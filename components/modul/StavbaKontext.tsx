@@ -1,6 +1,6 @@
 'use client'
 
-import { animate, stagger, utils } from 'animejs'
+import { animate, utils } from 'animejs'
 import {
   createContext,
   use,
@@ -20,7 +20,7 @@ import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { dalsiaBezCeny as dalsiaZoZoznamu } from '@/lib/konfigurator/riadok'
 import { poziadajStavbu, prevezmiCakajucu, registrujStavbu, type ZiadostStavby } from '@/lib/konfigurator/skoky'
-import { jePoHydratacii, KOD_STAVBY } from '@/lib/konfigurator/stavba'
+import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
 import type { Operacia } from '@/lib/operacie'
 import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunku } from '@/lib/operacie'
 import type { PolozkaPalety } from '@/lib/paleta'
@@ -112,13 +112,9 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
   const indexBezCeny = useRef(0)
   const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
 
-  // koreň obsahu a jeho animácie; nábeh obsahu (Main:1150–1155: opacity 0 → 1, y 16 → 0, stagger 35 od 170 ms,
-  // 260 ms) iba pri otvorení z inej obrazovky – pri priamom načítaní stránky nie (Main:1062)
-  const { ref: korenRef, spusti } = useAnime<HTMLDivElement>(() => {
-    if (!jePoHydratacii()) return
-    utils.set('[data-rise]', { opacity: 0, y: 16 })
-    animate('[data-rise]', { opacity: 1, y: 0, delay: stagger(35, { start: 170 }), duration: 260, ease: 'outCubic' })
-  }, [])
+  // koreň obsahu a jeho animácie (rozbalenie, zvýraznenie riadku); nábeh `[data-rise]` pri otvorení robí rám
+  // (zdieľaný prechod z dlaždice, lib/anim/useSharedTransition)
+  const { ref: korenRef, spusti } = useAnime<HTMLDivElement>(() => {}, [])
 
   useEffect(() => {
     const zoznam = casovace.current

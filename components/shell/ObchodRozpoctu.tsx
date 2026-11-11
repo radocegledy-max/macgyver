@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSkokVStavbe } from '@/components/modul/useSkokVStavbe'
-import { KOD_STAVBY, oznacHydrataciu } from '@/lib/konfigurator/stavba'
+import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { plytkoRovnake, vytvorObchod, type PociatocnyStav } from '@/lib/store'
 import { ObchodProvider, useRozpocet, useVysledok } from '@/lib/store/react'
@@ -38,10 +38,6 @@ function Obchod({ pociatocny, children }: { pociatocny: PociatocnyStav; children
     posledny.current = pociatocny
     if (pred !== pociatocny && pred.rezim !== pociatocny.rezim) obchod.nahradStav(pociatocny)
   }, [obchod, pociatocny])
-
-  useEffect(() => {
-    oznacHydrataciu()
-  }, [])
 
   return (
     <ObchodProvider obchod={obchod}>

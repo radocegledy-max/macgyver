@@ -3,13 +3,12 @@
 import { useRoll } from '@/lib/anim/useRoll'
 import type { Cislo } from '@/lib/kalkulacia'
 import { eur, prirazkaVPoli } from '@/lib/kalkulacia'
-import { eurPretocenia } from '@/lib/konfigurator/riadok'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { Pole } from './Pole'
 import { useStavba } from './StavbaKontext'
 
 function Suma({ hodnota }: { hodnota: Cislo }) {
-  const ref = useRoll<HTMLSpanElement>(hodnota, eurPretocenia)
+  const ref = useRoll<HTMLSpanElement>(hodnota, eur)
   return (
     <span ref={ref} className="ml-auto font-display text-base font-bold num">
       {eur(hodnota)}

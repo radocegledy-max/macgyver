@@ -1,4 +1,5 @@
 import { BEZ_PRIHLASENIA, emailZmenyHesla, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
+import { otvorStranku } from './priprava/hydratacia'
 import { expect, test } from './priprava/test'
 
 // Prihlásenie, stráž trás a CSP. Používateľov zakladá globálna príprava (e2e/priprava).
@@ -26,7 +27,7 @@ test.describe('bez prihlásenia', () => {
   })
 
   test('zlé heslo ukáže slovenskú hlášku a neprezradí, či účet existuje', async ({ page }) => {
-    await page.goto('/prihlasenie')
+    await otvorStranku(page, '/prihlasenie')
     await page.getByLabel('E-mail').fill(POUZIVATELIA_E2E.rozpoctar.email)
     await page.getByLabel('Heslo', { exact: true }).fill('Nespravne-heslo-123')
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()
@@ -40,13 +41,13 @@ test.describe('bez prihlásenia', () => {
   })
 
   test('prázdny formulár ukáže slovenskú hlášku', async ({ page }) => {
-    await page.goto('/prihlasenie')
+    await otvorStranku(page, '/prihlasenie')
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()
     await expect(page.locator('form [role="alert"]')).toHaveText('Zadajte e-mail.')
   })
 
   test('prihlásenie vráti používateľa na pôvodnú stránku', async ({ page }) => {
-    await page.goto('/ucet')
+    await otvorStranku(page, '/ucet')
     await expect(page).toHaveURL(/\/prihlasenie\?spat=%2Fucet/)
     await page.getByLabel('E-mail').fill(POUZIVATELIA_E2E.citatel.email)
     await page.getByLabel('Heslo', { exact: true }).fill(HESLO_E2E)
@@ -58,7 +59,7 @@ test.describe('bez prihlásenia', () => {
 
   test('vynútená zmena hesla: kým ho nezmení, pustí ho iba na zmenu hesla', async ({ page }, testInfo) => {
     const email = emailZmenyHesla(testInfo.project.name)
-    await page.goto('/prihlasenie')
+    await otvorStranku(page, '/prihlasenie')
     await page.getByLabel('E-mail').fill(email)
     await page.getByLabel('Heslo', { exact: true }).fill(HESLO_E2E)
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()
@@ -66,7 +67,7 @@ test.describe('bez prihlásenia', () => {
     await expect(page.getByRole('heading', { name: 'Nastavte si heslo' })).toBeVisible()
 
     // iná stránka ho vráti na zmenu hesla
-    await page.goto('/ucet')
+    await otvorStranku(page, '/ucet')
     await expect(page).toHaveURL(/\/zmena-hesla$/)
 
     // rovnaké heslo nestačí, nezhoda hesiel sa ohlási po slovensky
@@ -84,7 +85,7 @@ test.describe('bez prihlásenia', () => {
   })
 
   test('odhlásenie zruší reláciu', async ({ page }) => {
-    await page.goto('/prihlasenie?spat=%2Fucet')
+    await otvorStranku(page, '/prihlasenie?spat=%2Fucet')
     await page.getByLabel('E-mail').fill(POUZIVATELIA_E2E.admin.email)
     await page.getByLabel('Heslo', { exact: true }).fill(HESLO_E2E)
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()

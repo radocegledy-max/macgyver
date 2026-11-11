@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { otvorStranku } from './priprava/hydratacia'
 
 // Shell: horná lišta, navigácia medzi trasami, rozcestník pod prekrytím, téma, paleta Ctrl K,
 // rozloženie lišty podľa šírky (projekty 1440 / 1024 / 390) a pretáčanie súčtov.
@@ -23,7 +24,7 @@ test.afterEach(() => {
 
 test.describe('navigácia', () => {
   test('obrazovky a aria-current; rozcestník ostáva pripojený pod prekrytím', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     const nav = navigacia(page)
     await expect(nav.getByRole('link', { name: 'Rozcestník' })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current]')).toHaveCount(1)
@@ -62,7 +63,7 @@ test.describe('navigácia', () => {
   })
 
   test('stránky mimo rozcestníka', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     const nav = navigacia(page)
     for (const [odkaz, url, nadpis] of [
       ['Výmery', '/vymery', 'Výmery zákazky'],
@@ -79,7 +80,7 @@ test.describe('navigácia', () => {
   })
 
   test('priama URL konfigurátora: prekrytie nad rozcestníkom, neznámy kód = 404', async ({ page }) => {
-    await page.goto('/modul/stavba-praca')
+    await otvorStranku(page, '/modul/stavba-praca')
     await expect(page.getByRole('heading', { level: 1, name: 'Stavba – práca' })).toBeVisible()
     await expect(page.getByText('Konfigurátor 01 · Stavebné práce a inštalácie')).toBeVisible()
     await expect(page.locator('[data-rz="hub"]')).toBeAttached()
@@ -87,7 +88,7 @@ test.describe('navigácia', () => {
     await expect(page).toHaveTitle('Stavba – práca – Rozpočet')
 
     // prekrytie začína pod celou lištou (pod 768 px aj pod druhým riadkom navigácie)
-    const lista = await page.locator('header').first().boundingBox() // hlavička modulu je tiež <header> (Main:374)
+    const lista = await page.getByRole('banner').boundingBox()
     const prekrytie = await page.locator('[data-rz="ovl"]').boundingBox()
     expect(lista && prekrytie && Math.round(prekrytie.y)).toBe(lista && Math.round(lista.y + lista.height))
 
@@ -96,7 +97,7 @@ test.describe('navigácia', () => {
   })
 
   test('preskočenie na obsah', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     await page.keyboard.press('Tab')
     const skok = page.getByRole('link', { name: 'Preskočiť na obsah' })
     await expect(skok).toBeFocused()
@@ -109,7 +110,7 @@ test.describe('navigácia', () => {
 test.describe('téma', () => {
   test('prepnutie uloží cookie a po novom načítaní nebliká', async ({ page, context }) => {
     await page.emulateMedia({ colorScheme: 'light' })
-    await page.goto('/')
+    await otvorStranku(page, '/')
     const html = page.locator('html')
     await expect(html).toHaveAttribute('data-theme', 'light')
     const naTmavy = page.getByRole('button', { name: 'Prepnúť na tmavý režim' })
@@ -143,7 +144,7 @@ test.describe('téma', () => {
 
 test.describe('paleta Ctrl K', () => {
   test('Ctrl K, hľadanie bez diakritiky „okna“ → 7 Okná, Enter naviguje', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     await page.keyboard.press('Control+k')
     const dialog = page.getByRole('dialog', { name: 'Hľadať' })
     await expect(dialog).toBeVisible()
@@ -164,7 +165,7 @@ test.describe('paleta Ctrl K', () => {
   })
 
   test('šípky cyklicky, prázdny výsledok, Esc zavrie a vráti focus', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     const tlacidlo = page.getByRole('button', { name: /Hľadať/ })
     await tlacidlo.click()
     const dialog = page.getByRole('dialog', { name: 'Hľadať' })
@@ -189,7 +190,7 @@ test.describe('paleta Ctrl K', () => {
   })
 
   test('Cmd K (Mac), klik na pozadie zavrie, klik na položku naviguje', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     const dialog = page.getByRole('dialog', { name: 'Hľadať' })
     await page.keyboard.press('Meta+k')
     await expect(dialog).toBeVisible()
@@ -205,9 +206,9 @@ test.describe('paleta Ctrl K', () => {
 
 test.describe('rozloženie lišty', () => {
   test('mini súčty od 1 360 px, zákazka od 1 280 px, navigácia pod lištou pod 768 px', async ({ page }) => {
-    await page.goto('/')
+    await otvorStranku(page, '/')
     const w = sirka(page)
-    const header = page.locator('header')
+    const header = page.getByRole('banner')
     const sucty = header.locator('dl')
     const zakazka = header.getByRole('link', { name: /VZOR – s klimatizáciami/ })
     const navVListe = header.locator('nav').first()
@@ -242,7 +243,7 @@ test.describe('rozloženie lišty', () => {
   test('medzi 1 280 a 1 360 px: zákazka áno, mini súčty nie', async ({ page }) => {
     test.skip(sirka(page) < 1280, 'iba desktopový projekt')
     await page.setViewportSize({ width: 1300, height: 900 })
-    await page.goto('/')
+    await otvorStranku(page, '/')
     await expect(page.locator('header dl')).toBeHidden()
     await expect(page.locator('header').getByRole('link', { name: /VZOR – s klimatizáciami/ })).toBeVisible()
   })
@@ -256,7 +257,7 @@ test.describe('pretáčanie súčtov v lište', () => {
       await page.addInitScript(() => {
         window.__rzE2E = true
       })
-      await page.goto('/')
+      await otvorStranku(page, '/')
       await page.waitForFunction(() => typeof window.__rzE2E === 'object')
 
       const suma = page.locator('header dl dd').first()

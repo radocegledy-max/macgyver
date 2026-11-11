@@ -6,7 +6,7 @@
  * `usePolozkyPalety` z components/shell/PaletaProvider.
  */
 import { MODULY, TRASY, ZHRNUTIE, type Skupina } from './moduly'
-import { norm } from './text'
+import { norm } from './kalkulacia/format'
 
 /** Kam položka vedie: trasa (Link/router) alebo akcia v aplikácii. */
 export type CielPalety =

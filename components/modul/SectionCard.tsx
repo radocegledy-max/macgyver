@@ -8,7 +8,7 @@ import { cx } from '@/components/ui/cx'
 import { useRoll } from '@/lib/anim/useRoll'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie } from '@/lib/kalkulacia'
 import { eur, pct, plural } from '@/lib/kalkulacia'
-import { eurPretocenia, stitokBezCeny } from '@/lib/konfigurator/riadok'
+import { stitokBezCeny } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
 import { useStavba } from './StavbaKontext'
 
@@ -30,7 +30,7 @@ export type SectionCardProps = {
 
 /** Suma, ktorá sa pri zmene pretočí (280 ms) a zasvieti farbou skupiny (Main:1095–1111). */
 function RolovanaSuma({ hodnota, className }: { hodnota: Cislo; className: string }) {
-  const ref = useRoll<HTMLSpanElement>(hodnota, eurPretocenia)
+  const ref = useRoll<HTMLSpanElement>(hodnota, eur)
   return (
     <span ref={ref} className={className}>
       {eur(hodnota)}
