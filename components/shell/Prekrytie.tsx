@@ -45,10 +45,11 @@ export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 
   useLayoutEffect(() => {
     const html = document.documentElement
     const predtym = { overflow: html.style.overflow, gutter: html.style.scrollbarGutter }
-    html.style.overflow = 'hidden'
     // miesto po posuvníku ostane – rozcestník pod prekrytím sa pri zamknutí ani odomknutí neposunie
-    // (inak by sa pri klasickom posuvníku preskladal o jeho šírku: posun rozloženia, iná poloha dlaždice)
-    html.style.scrollbarGutter = 'stable'
+    // (inak by sa pri klasickom posuvníku preskladal o jeho šírku: posun rozloženia, iná poloha dlaždice).
+    // Iba ak dokument posuvník naozaj má (prekrývajúce posuvníky ani skryté v headless miesto nezaberajú).
+    if (window.innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable'
+    html.style.overflow = 'hidden'
     return () => {
       html.style.overflow = predtym.overflow
       html.style.scrollbarGutter = predtym.gutter
