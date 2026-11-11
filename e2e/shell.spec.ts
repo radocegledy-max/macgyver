@@ -86,6 +86,11 @@ test.describe('navigácia', () => {
     await expect(page.locator('[data-rz="ovl"]')).toHaveAttribute('data-g', 'stavba')
     await expect(page).toHaveTitle('Stavba – práca – Rozpočet')
 
+    // prekrytie začína pod celou lištou (pod 768 px aj pod druhým riadkom navigácie)
+    const lista = await page.locator('header').boundingBox()
+    const prekrytie = await page.locator('[data-rz="ovl"]').boundingBox()
+    expect(lista && prekrytie && Math.round(prekrytie.y)).toBe(lista && Math.round(lista.y + lista.height))
+
     const odpoved = await page.request.get('/modul/neexistuje')
     expect(odpoved.status()).toBe(404)
   })

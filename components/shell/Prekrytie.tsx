@@ -23,6 +23,10 @@ export type PrekrytieProps = {
  * Prekrytie je kontajner (`@container`) – obsah konfigurátora môže prevziať triedy `@tab:` / `@lap:` /
  * `@desk:` z Main.dc.html doslova. Šírka kontajnera = šírka okna (dokument pod ním posuvník nemá),
  * takže problém z R25 tu nevzniká. Vnútorné odsadenie a šírka obsahu sú z dizajnu.
+ *
+ * Odchýlka od dizajnu: pod 768 px má lišta druhý riadok s navigáciou (64 + 52 = 116 px), prototyp však
+ * prekrytie začína vždy na 64 px – horných 52 px prekrytia (aj tlačidlo „Rozcestník“) by bolo trvalo
+ * pod lištou. Preto `top-[116px]` pod 768 px a `top-16` od 768 px.
  */
 export function Prekrytie({ skupina, children, plavajuce, ref, posunRef, 'aria-labelledby': labelledBy }: PrekrytieProps) {
   useLayoutEffect(() => {
@@ -40,7 +44,7 @@ export function Prekrytie({ skupina, children, plavajuce, ref, posunRef, 'aria-l
       data-rz="ovl"
       data-g={skupina}
       aria-labelledby={labelledBy}
-      className="@container fixed inset-x-0 bottom-0 top-16 z-40 bg-bg dots"
+      className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots md:top-16"
     >
       <div ref={posunRef} data-rz="ovl-scroll" className="absolute inset-0 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-[1400px] px-4 pb-28 pt-4 @tab:px-6 @desk:px-10">{children}</div>
