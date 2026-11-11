@@ -62,7 +62,7 @@ Dlaždica (hover s naklopením, focus, „N bez ceny“, „chýbajú množstvá
 
 ## 3. Excel – prehľad a mapovanie importu
 
-Zdroj: `docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx` – 18 hárkov modulov, hárok Zhrnutie a hárok Opravy; sadzba DPH je iba v `Zhrnutie!H3`. Spolu **365 položiek**. Podrobnosti po hárkoch (rozsah, hlavička, stĺpce, sekcie, vzorce) sú v `docs/analyza/excel.md` kap. 3 – 6, strojové mapovanie vrátane očakávaného výsledku importu každej položky v `excel-mapovanie.json`, zlaté hodnoty v `excel-sucty.json`. Overenie sa dá zopakovať: `python3 docs/analyza/skripty/over_excel.py` (525 kontrol, 0 nezhôd).
+Zdroj: `docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx` – 18 hárkov modulov, hárok Zhrnutie a hárok Opravy; sadzba DPH je iba v `Zhrnutie!H3`. Spolu **365 položiek**. Podrobnosti po hárkoch (rozsah, hlavička, stĺpce, sekcie, vzorce) sú v `docs/analyza/excel.md` kap. 3 – 6, strojové mapovanie vrátane očakávaného výsledku importu každej položky v `excel-mapovanie.json`, zlaté hodnoty v `excel-sucty.json`. Overenie sa dá zopakovať: `python3 docs/analyza/skripty/over_excel.py` (545 kontrol, 0 nezhôd).
 
 ### Moduly a zlaté súčty (bez DPH, všetky sedia so Zhrnutím na cent)
 
