@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Rozpočet – handoff</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="rozpocet.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#3550E6}a:hover{color:#12141C}
+</style>
+</helmet>
+<div data-theme="light" data-g="stavba" class="@container min-h-screen bg-bg font-sans text-[15px] leading-6 text-ink antialiased dots">
+<div class="mx-auto max-w-[1400px] px-4 pb-24 pt-10 @tab:px-6 @desk:px-10">
+
+  <p class="text-sm font-medium text-ink-2">Rozpočet v2 · Základ + Stavba</p>
+  <h1 class="mt-2 font-display text-[40px] font-extrabold leading-tight tracking-tight @tab:text-[56px]">Handoff</h1>
+  <p class="mt-3 max-w-3xl text-ink-2">Next.js (App Router) · Tailwind CSS v4 · anime.js v4 · three.js cez @react-three/fiber. Prototyp je jediný artboard so stavom v pamäti; v aplikácii sa rozdelí na komponenty nižšie. Tokeny, animácie a scéna sú na artboarde „Dizajnový systém“.</p>
+
+  <div class="mt-10 grid items-start gap-4 @lap:grid-cols-2">
+
+    <!-- 1 štruktúra -->
+    <section class="rounded-3xl bg-card p-6 elev-card" aria-labelledby="h1">
+      <h2 id="h1" class="font-display text-[22px] font-bold tracking-tight">1 · Štruktúra komponentov</h2>
+      <pre class="mt-4 overflow-x-auto rounded-2xl bg-night p-4 text-[12.5px] leading-5 text-night-ink"><code>app/
+  layout.tsx              ThemeProvider (data-theme), fonty Sora + Inter
+  globals.css             @theme tokeny (z Dizajnového systému)
+  (rozpocet)/
+    layout.tsx            TopBar · CommandPalette (Ctrl K)
+    page.tsx              Rozcestník
+    modul/[kod]/page.tsx  Konfigurátor (vzor: stavba-praca)
+    zhrnutie/page.tsx     Zhrnutie
+    vymery/page.tsx       Výmery zákazky
+    zakazky/page.tsx      Prehľad zákaziek
+    novy/page.tsx         Sprievodca s AI plánom
+
+components/
+  shell/      TopBar · NavPills · TotalsMini · ThemeToggle · CommandPalette
+  hub/        Hero · SumCountUp · StatChips · GroupStrip · TodoCard
+              HubFilters · GroupSection · ModuleTile · SummaryTile
+              MaketaScene (R3F, "use client") · MaketaFallback
+  modul/      ModuleHeader · LiveTotals · MarkupControl · ViewToggle
+              UndoButton · VymeraChip · SectionCard · ItemRow · ItemCell
+              ItemDetail · PriceModeEditor · GhostRow · NotesCard
+              TermCard · PaymentsTimeline · ClientPreview
+  asistent/   AssistantFab · AssistantPanel · CommandLine
+              PriceSuggestions · RelationChecks · WarningList · AiTag
+  zhrnutie/   SummaryStats · GroupDonut · ModuleTable · ShareBar
+  ui/         Card · Badge · Segmented · NumberInput · Kbd · Icon
+
+lib/
+  kalkulacia/ engine.ts (čisté funkcie) · vymery.ts · format.ts (sk-SK)
+  anim/       useAnime.ts · useRoll.ts · useSharedTransition.ts
+  store/      rozpocet.ts (stav modulu + história pre Ctrl Z)
+
+public/assets/  ikona-01 … ikona-19.png · byt-maketa.png · byt-maketa.glb</code></pre>
+      <p class="mt-3 text-[13px] text-ink-2">Zdieľaný prechod dlaždica → konfigurátor: v Next.js cez paralelnú trasu alebo prekrytie nad rozcestníkom, aby rozcestník ostal vykreslený a dlaždica sa vedela zbaliť späť na svoje miesto.</p>
+    </section>
+
+    <!-- 2 stavy a engine -->
+    <section class="rounded-3xl bg-card p-6 elev-card" aria-labelledby="h2">
+      <h2 id="h2" class="font-display text-[22px] font-bold tracking-tight">2 · Stavy a výpočtový engine</h2>
+      <pre class="mt-4 overflow-x-auto rounded-2xl bg-night p-4 text-[12.5px] leading-5 text-night-ink"><code>type RezimCeny = 'inherit' | 'own' | 'fixed' | 'list'
+
+type Polozka = {
+  id; sekcia; predmet; mj; vykres; dodavatel; poznamka
+  mnozstvo: number | null
+  vazba: KodVymery | null        // ↔ výmera
+  vazbaPrerusena: boolean        // ručne prepísané
+  nakupMj: number | null         // null = bez ceny (nie 0)
+  rezim: RezimCeny
+  vlastnaPrirazka; pevnaCena; cennikovaCena; rabat
+}
+type Modul = {
+  prirazka: number               // 0.20
+  vymery: Record&lt;KodVymery, number&gt;
+  polozky: Polozka[]
+  poznamky: string[]
+  termin: { rezim: 'dohoda' | 'datumy'; od; do }
+  platby: { podiel: number; udalost: string }[]
+}</code></pre>
+      <ul class="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-sm">
+        <sc-for list="{{ rules }}" as="r" hint-placeholder-count="8"><li>{{ r }}</li></sc-for>
+      </ul>
+    </section>
+
+    <!-- 3 stavy UI -->
+    <section class="rounded-3xl bg-card p-6 elev-card" aria-labelledby="h3">
+      <h2 id="h3" class="font-display text-[22px] font-bold tracking-tight">3 · Stavy rozhrania</h2>
+      <sc-for list="{{ states }}" as="s" hint-placeholder-count="8">
+        <div class="grid gap-x-4 gap-y-1 border-b border-line py-3 last:border-0 @tab:grid-cols-[170px_minmax(0,1fr)]">
+          <span class="text-sm font-semibold">{{ s.k }}</span>
+          <span class="text-[13px] leading-5 text-ink-2">{{ s.v }}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <!-- 4 animácie -->
+    <section class="rounded-3xl bg-card p-6 elev-card" aria-labelledby="h4">
+      <h2 id="h4" class="font-display text-[22px] font-bold tracking-tight">4 · Animácie</h2>
+      <ul class="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-sm">
+        <sc-for list="{{ animNotes }}" as="a" hint-placeholder-count="7"><li>{{ a }}</li></sc-for>
+      </ul>
+      <pre class="mt-4 overflow-x-auto rounded-2xl bg-night p-4 text-[12.5px] leading-5 text-night-ink"><code>import { animate, stagger, spring, onScroll,
+         createTimeline, createAnimatable } from 'animejs'
+
+// vysunutie skupiny pri scrolle
+onScroll({ target: section, enter: 'bottom-=40 top', onEnter: () =&gt; {
+  animate(tiles, { opacity: [0, 1], y: [34, 0], scale: [.94, 1],
+    delay: stagger(55, { from: 'center', start: 80 }),
+    duration: 460, ease: 'outCubic' })
+  animate(icons, { y: [-54, 0], opacity: [0, 1],
+    delay: stagger(55, { from: 'center', start: 240 }),
+    ease: spring({ bounce: .58, duration: 620 }) })
+} })
+
+// dlaždica → konfigurátor (zdieľaný prvok, 430 ms)
+animate(inset, { t: 0, r: 0, b: 0, l: 0, rad: 0,
+  duration: 430, ease: 'inOutCubic',
+  onUpdate: () =&gt; overlay.style.clipPath =
+    `inset(${inset.t}px ${inset.r}px ${inset.b}px ${inset.l}px
+           round ${inset.rad}px)` })</code></pre>
+    </section>
+
+    <!-- 5 assety -->
+    <section class="rounded-3xl bg-card p-6 elev-card @lap:col-span-2" aria-labelledby="h5">
+      <h2 id="h5" class="font-display text-[22px] font-bold tracking-tight">5 · Zoznam assetov (Higgsfield)</h2>
+      <p class="mt-1 text-sm text-ink-2">Izometrické makety s priehľadným pozadím, 1024 × 1024 px PNG (maketa bytu 1168 × 880 px). V prototype sú ikony zmenšené na 512 px WebP; model je rozdelený na geometriu a textúru, v Next.js sa načíta priamo <code class="rounded bg-card-2 px-1 text-[13px]">byt-maketa.glb</code>.</p>
+      <ul class="mt-5 grid grid-cols-2 gap-3 @tab:grid-cols-4 @desk:grid-cols-7">
+        <sc-for list="{{ assets }}" as="a" hint-placeholder-count="21">
+          <li data-g="{{ a.g }}" class="rounded-2xl bg-card-2 p-2">
+            <span class="relative block h-24 rounded-xl bg-(--g-soft) dots-g"><img src="{{ a.src }}" alt="" class="absolute inset-0 size-full object-contain p-1"></span>
+            <span class="mt-2 block text-xs font-semibold">{{ a.file }}</span>
+            <span class="block text-xs leading-4 text-ink-2">{{ a.use }}</span>
+          </li>
+        </sc-for>
+      </ul>
+    </section>
+
+    <!-- 6 zástupné texty -->
+    <section class="rounded-3xl bg-card p-6 elev-card" aria-labelledby="h6">
+      <h2 id="h6" class="font-display text-[22px] font-bold tracking-tight">6 · Zástupné texty – čaká na údaje</h2>
+      <p class="mt-1 text-sm text-ink-2">V prototype nie je žiadny vymyslený obsah. Tam, kde zadanie nedalo údaj, je viditeľný zástupný text.</p>
+      <ul class="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-sm">
+        <sc-for list="{{ todo }}" as="t" hint-placeholder-count="7"><li>{{ t }}</li></sc-for>
+      </ul>
+    </section>
+
+    <!-- 7 rozloženia -->
+    <section class="rounded-3xl bg-card p-6 elev-card" aria-labelledby="h7">
+      <h2 id="h7" class="font-display text-[22px] font-bold tracking-tight">7 · Rozloženia a kontrolné súčty</h2>
+      <ul class="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-sm">
+        <sc-for list="{{ layout }}" as="l" hint-placeholder-count="5"><li>{{ l }}</li></sc-for>
+      </ul>
+      <dl class="mt-5 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 rounded-2xl bg-card-2 px-4 py-3 text-sm num">
+        <sc-for list="{{ sums }}" as="s" hint-placeholder-count="8"><div class="contents"><dt class="text-ink-2">{{ s.k }}</dt><dd class="text-right font-semibold">{{ s.v }}</dd></div></sc-for>
+      </dl>
+    </section>
+  </div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3360}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rules = [
+      'Množstvo: ak má položka aktívnu väzbu, berie sa hodnota výmery; inak vlastné množstvo. Prepísanie množstva väzbu preruší, „vrátiť väzbu“ ju obnoví.',
+      'Odvodené výmery: Podlahy spolu = Laminát + Dlažba; Maľba biela = Steny + Stropy − Zelená.',
+      'Predaj / MJ: inherit = nákup × (1 + prirážka modulu) · own = nákup × (1 + vlastná prirážka) · fixed = pevná cena · list = cenníková cena, nákup = cenník × (1 − rabat).',
+      'Riadok = množstvo × cena bez zaokrúhlenia; zaokrúhľuje sa až súčet na 2 desatinné miesta (zhoda s Excelom na cent).',
+      'Položka bez nákupnej ceny má cenu null, nie 0: do súčtov nevstupuje a je označená „bez ceny“.',
+      'Prirážka = zisk / náklad, marža = zisk / predaj. DPH 23 % zo súčtu modulu.',
+      'Splátky: každá = zaokrúhlený podiel zo sumy s DPH, posledná = zvyšok. Ak súčet podielov nie je 100 %, zobrazí sa chyba.',
+      'Zmena prirážky modulu prepočíta iba položky v režime inherit; own, fixed a list sa nemenia.',
+      'Príkaz „zaokrúhli predaj na X“: nová prirážka = (X − súčet položiek s vlastnou cenou) / náklad zdedených položiek − 1.',
+      'História: každá potvrdená zmena uloží predchádzajúci model (Ctrl Z, najviac 80 krokov); ťahanie posuvníka sa zlúči do jedného kroku.'
+    ];
+    const states = [
+      ['Dlaždica', 'predvolená · hover (naklopenie) · focus · „N bez ceny“ · „chýbajú množstvá“ · Hotové · skrytá filtrom'],
+      ['Bunka mriežky', 'predvolená · focus s označeným textom · rozpracovaná hodnota · potvrdená (Enter, Tab, blur) · zrušená (Esc) · iba na čítanie'],
+      ['Riadok', 'predvolený · naviazaný ↔ · ručne prepísaný · vlastná prirážka · pevná cena · cenník − rabat · bez ceny · zvýraznený čipom výmery · s duchovým riadkom AI · s otvoreným detailom'],
+      ['Sekcia', 'zbalená · otvorená · s upozornením (otvorená predvolene)'],
+      ['Čip výmery', 'predvolený · hover · úprava · odvodený (výraz)'],
+      ['Zobrazenie modulu', 'Interné · Pre klienta (skryje nákup, prirážku, zisk aj asistenta)'],
+      ['Asistent', 'zatvorený (tlačidlo s počtom) · otvorený · návrh príkazu čaká na Prijať / Zamietnuť · nerozpoznaný príkaz · žiadne návrhy'],
+      ['Platobné podmienky', 'súčet 100 % · chyba súčtu'],
+      ['3D maketa', 'načítava sa (obrázok) · beží · zvýraznená skupina · ťahanie · chyba alebo mobil (obrázok)'],
+      ['Režim', 'svetlý · tmavý (data-theme="dark")']
+    ].map((s) => ({ k: s[0], v: s[1] }));
+    const animNotes = [
+      'Všetky parametre sú v tabuľke „Pravidlá animácií“ na artboarde Dizajnový systém.',
+      'Animácie spúšťať v useEffect / useLayoutEffect cez spoločný hook useAnime, ktorý pri odpojení zavolá revert().',
+      'Hook najprv prečíta prefers-reduced-motion; ak je zapnuté, nič nespustí.',
+      'Skrytý počiatočný stav nastavuje až skript (utils.set), nikdy CSS – bez JavaScriptu ostane obsah viditeľný.',
+      'Čísla sa pretáčajú animáciou pomocného objektu { v } a zápisom do textu; cieľová hodnota je vždy z engine.',
+      'Naklopenie dlaždíc cez createAnimatable – jedna inštancia na dlaždicu, nie nová animácia pri každom pohybe myši.',
+      'three.js: vykresľovať iba viditeľnú scénu; azimut kamery animovať cez animate na obyčajnom objekte.'
+    ];
+    const N = { 1: 'Stavba – práca', 2: 'Stavba – materiál', 3: 'Zdravotechnika', 4: 'Elektroinštalácia', 5: 'Podlaha', 6: 'Kamenárstvo', 7: 'Okná', 8: 'Kovovýroba', 9: 'Batérie / sanita / obklad / dlažba / radiátory', 10: 'Svietidlá', 11: 'Dvere', 12: 'Drez, batéria a vybavenie kuchyne', 13: 'Vstavaný nábytok', 14: 'Elektrospotrebiče', 15: 'Čalúnenie', 16: 'Mobiliár', 17: 'Klimatizácie', 18: 'Režijné náklady', 19: 'Zhrnutie' };
+    const G = { stavba: [1, 2, 3, 4, 17], povrchy: [5, 6, 7, 8, 9, 11], interier: [10, 12, 13, 14, 15, 16], rezia: [18, 19] };
+    const gOf = (i) => Object.keys(G).filter((k) => G[k].indexOf(i) >= 0)[0];
+    const SRC = { 1: "/_blob/4bbd661f15980fe8a7d8aa701491910f", 2: "/_blob/3d83a2ca28e0ce3aea1af512f6d6464b", 3: "/_blob/ca8a17bac3dc70167fcdefbcb1615225", 4: "/_blob/b0207841cb0c347e44d95e1aa47b406b", 5: "/_blob/f876b6f10439f495ca20fa93cd181c1b", 6: "/_blob/519ce070d4f88c9a13aeadbeaf8da1e7", 7: "/_blob/c58f08fd77a0e33811a685a8eaab96e6", 8: "/_blob/b3ddd0ac26a96352a0e386f4c6976423", 9: "/_blob/127e0a6e4e4d598f82c1762651a60705", 10: "/_blob/e2df057de10764175583b85d2119c060", 11: "/_blob/a294e650e878f52ea3fab34e5d853659", 12: "/_blob/ca348c92695e790874a7b119724bcee4", 13: "/_blob/2fd8ba3ad55a05441b5b0443b5f98b53", 14: "/_blob/40e2090f2b4df343b36be5ae3aadfc90", 15: "/_blob/c9a76092ac49d7d4a28599a001adb516", 16: "/_blob/a7aa011300538f0998a105a986f58514", 17: "/_blob/926c623f68c8c7110d9d693afd8c3097", 18: "/_blob/68851dfc0973e390d293ce4cd86f40a9", 19: "/_blob/977aad9ef20c716e136f81e134f69592" };
+    const assets = [];
+    for (let i = 1; i <= 19; i++) assets.push({ g: gOf(i), src: SRC[i], file: 'ikona-' + (i < 10 ? '0' : '') + i + '.png', use: (i < 19 ? i + ' ' : '') + N[i] });
+    assets.push({ g: 'stavba', src: "/_blob/94c924ec26152e1f9af638a4487e518a", file: 'byt-maketa.png', use: 'Záloha za 3D, mobil, obmedzený pohyb' });
+    assets.push({ g: 'stavba', src: "/_blob/94c924ec26152e1f9af638a4487e518a", file: 'byt-maketa.glb', use: '3D model pre three.js (GLTFLoader)' });
+    const todo = [
+      '[LOGO FIRMY] a [ČÍSLO PONUKY] v náhľade pre klienta.',
+      '[KLIENT] a [ADRESA] v prehľade zákaziek.',
+      'Návrhy cien AI: hodnotu a zdroj má iba „Osadenie interiérových dverí“ (35,00 €/ks). Montáž kovania, Skrátenie/úprava dverí a Montáž rozvodov - vzduchotechnika majú [CENA] a [ODÔVODNENIE A ZDROJ NÁVRHU].',
+      'Sprievodca: [ODHAD] m² pri výmerách, [ODHAD SUMY] € ± [ROZPTYL] %, [OTÁZKA NA OBHLIADKU 1 – 3] a [ODÔVODNENIE VÝBERU KONFIGURÁTOROV A ZDROJ]. Polia Typ objektu, Rozsah a Štandard sú voľný text, kým nie sú známe možnosti.',
+      'Konfigurátory 2 – 18: hlavička a prechod sú hotové, obsah vznikne podľa vzoru „1 · Stavba – práca“.',
+      'Položka pridaná kontrolou súvislostí („Hydroizolácia sprchového kúta“) vznikne bez množstva, MJ aj ceny.',
+      'Stav „Rozpracované“: zadanie neurčuje, ktoré moduly sú rozpracované; prototyp tak označuje moduly s upozornením (1, 2, 13, 17).'
+    ];
+    const layout = [
+      'Prototyp používa container queries (@tab 768 · @lap 1024 · @desk 1280 px), aby rozloženie reagovalo aj v rámoch na plátne. V Next.js sa dajú nahradiť za md / lg / xl s rovnakými hodnotami.',
+      '1440 px: 5 stĺpcov dlaždíc, 7 stĺpcov mriežky. 1024 px: 3 stĺpce, nákup / MJ v detaile riadku, panel asistenta vysúvací. 390 px: 1 stĺpec, riadky ako karty.',
+      'Texty riadkov sú presne zo seed súboru (vrátane pôvodného pravopisu); poznámky sú v znení zo zadania.',
+      'Sumy modulov 2 – 18 sú z hárkov ROZPOCET_VZOR.xlsx; Vstavaný nábytok a Mobiliár z opravených súčtov, ktoré sedia so zadaním.'
+    ];
+    const sums = [['Stavba – náklad', '7 411,32 €'], ['Stavba – predaj bez DPH', '8 893,58 €'], ['Stavba – zisk', '1 482,26 €'], ['Stavba – s DPH 23 %', '10 939,11 €'], ['Zákazka – spolu bez DPH', '66 131,21 €'], ['Zákazka – DPH', '15 210,18 €'], ['Zákazka – s DPH', '81 341,39 €'], ['Zákazka – zisk', '10 659,20 €']].map((s) => ({ k: s[0], v: s[1] }));
+    return { rules, states, animNotes, assets, todo, layout, sums };
+  }
+}
+</script>
+</body>
+</html>

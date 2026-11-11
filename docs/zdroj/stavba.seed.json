@@ -1,0 +1,634 @@
+{
+  "harok": "Stavba",
+  "kod": "1",
+  "nazov": "Stavba_Práca",
+  "prirazka_default": 0.2,
+  "dph_excel": 0.2,
+  "sekcie": [
+    {
+      "nazov": "Práce búracie",
+      "polozky": [
+        {
+          "riadok": 7,
+          "predmet": "Demontáž časti nenosných murovaných stien do hr. 100cm",
+          "mnozstvo": 3.7,
+          "mj": "m2",
+          "vykres": "02_01",
+          "nakup_cena_mj": 50,
+          "predaj_vzorec_excel": "=F7*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 8,
+          "predmet": "Demontáž parapetných dosiek",
+          "mnozstvo": 2,
+          "mj": "ks",
+          "vykres": "02_01",
+          "nakup_cena_mj": 50,
+          "predaj_vzorec_excel": "=F8*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 9,
+          "predmet": "Demontáž pôvodných vchodových dverí a zárubne (výsek zárubne a príprava staveb. otvoru)",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "02_01",
+          "nakup_cena_mj": 56,
+          "predaj_vzorec_excel": "=F9*1.2",
+          "dodavatel": "Majer",
+          "poznamka": "bezpecnostne dvere"
+        },
+        {
+          "riadok": 10,
+          "predmet": "Odstránenie starej omietky vo všetkých miestnostiach",
+          "mnozstvo": 72.8,
+          "mj": "m2",
+          "vykres": "02_01",
+          "nakup_cena_mj": 4,
+          "predaj_vzorec_excel": "=F10*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 11,
+          "predmet": "Odstránenie časti kovovej konštrukcie pôvodnej stúpačky",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "02_01",
+          "nakup_cena_mj": 20,
+          "predaj_vzorec_excel": "=F11*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 12,
+          "predmet": "Odstránenie oceľovej zárubne",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "02_01",
+          "nakup_cena_mj": 30,
+          "predaj_vzorec_excel": "=F12*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Práce murárske",
+      "polozky": [
+        {
+          "riadok": 18,
+          "predmet": "Murovanie do hrúbky 50 mm",
+          "mnozstvo": 2.3,
+          "mj": "m2",
+          "vykres": "03_01",
+          "nakup_cena_mj": 15,
+          "predaj_vzorec_excel": "=F18*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 19,
+          "predmet": "Murovanie do hrúbky 100 mm",
+          "mnozstvo": 8,
+          "mj": "m2",
+          "vykres": "03_01",
+          "nakup_cena_mj": 15.5,
+          "predaj_vzorec_excel": "=F19*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 20,
+          "predmet": "Úprava dverného otvoru",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "03_01",
+          "nakup_cena_mj": 35,
+          "predaj_vzorec_excel": "=F20*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 21,
+          "predmet": "Montáž sádrokartónových stien",
+          "mnozstvo": 7.4,
+          "mj": "m2",
+          "vykres": "08_02",
+          "nakup_cena_mj": 22.98,
+          "predaj_vzorec_excel": "=F21*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 22,
+          "predmet": "Montáž sádrokartónových stropov",
+          "mnozstvo": 36,
+          "mj": "m2",
+          "vykres": "08_02",
+          "nakup_cena_mj": 30,
+          "predaj_vzorec_excel": "=F22*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 23,
+          "predmet": "Úprava okenných špaliet a parapetov",
+          "mnozstvo": 2,
+          "mj": "ks",
+          "vykres": "03_01",
+          "nakup_cena_mj": 60,
+          "predaj_vzorec_excel": "=F23*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 24,
+          "predmet": "Vyspravenie drážkovania rozvodov",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 120,
+          "predaj_vzorec_excel": "=F24*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 25,
+          "predmet": "Penetrovanie stien murárske práce",
+          "mnozstvo": 72.8,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 0.8,
+          "predaj_vzorec_excel": "=F25*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 26,
+          "predmet": "Montáž podomietkovej sieťky steny",
+          "mnozstvo": 72.8,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 8.5,
+          "predaj_vzorec_excel": "=F26*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 27,
+          "predmet": "Stierkovanie stien - sadrová omietka",
+          "mnozstvo": 72.8,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 10,
+          "predaj_vzorec_excel": "=F27*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 28,
+          "predmet": "Montáž rozvodov - vzduchotechnika",
+          "mnozstvo": 2,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": null,
+          "predaj_vzorec_excel": "=F28*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 29,
+          "predmet": "Nivelizácia do hr. 3 mm",
+          "mnozstvo": 36.64,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 6.493,
+          "predaj_vzorec_excel": "=F29*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Montáž dverí",
+      "polozky": [
+        {
+          "riadok": 35,
+          "predmet": "Montáž stavebného púzdra",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "08_01",
+          "nakup_cena_mj": 80,
+          "predaj_vzorec_excel": "=F35*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 36,
+          "predmet": "Osadenie zárubne 150 mm a vybetónovanie",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "08_01",
+          "nakup_cena_mj": 66,
+          "predaj_vzorec_excel": "=F36*1.2",
+          "dodavatel": "Majer",
+          "poznamka": null
+        },
+        {
+          "riadok": 37,
+          "predmet": "Osadenie a nastavenie bezpečnostných dverí",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "08_01",
+          "nakup_cena_mj": 44.7,
+          "predaj_vzorec_excel": "=F37*1.2",
+          "dodavatel": "Majer",
+          "poznamka": null
+        },
+        {
+          "riadok": 38,
+          "predmet": "Montáž príslušenstva prahu a vysprávka špaliet",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "08_01",
+          "nakup_cena_mj": 66.8,
+          "predaj_vzorec_excel": "=F38*1.2",
+          "dodavatel": "Majer",
+          "poznamka": null
+        },
+        {
+          "riadok": 39,
+          "predmet": "Osadenie interiérových dverí",
+          "mnozstvo": 3,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": null,
+          "predaj_vzorec_excel": "=F39*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 40,
+          "predmet": "Montáž kovania",
+          "mnozstvo": 3,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": null,
+          "predaj_vzorec_excel": "=F40*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 41,
+          "predmet": "Skrátenie/úprava dverí",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": null,
+          "predaj_vzorec_excel": "=F41*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 42,
+          "predmet": "Doprava odvoz odpadu",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "08_01",
+          "nakup_cena_mj": 62.5,
+          "predaj_vzorec_excel": "=F42*1.2",
+          "dodavatel": "Majer",
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Montáž podláh",
+      "polozky": [
+        {
+          "riadok": 47,
+          "predmet": "Montáž soklových profilov",
+          "mnozstvo": 15,
+          "mj": "bm",
+          "vykres": "08_01",
+          "nakup_cena_mj": 3,
+          "predaj_vzorec_excel": "=F47*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 48,
+          "predmet": "Montáž prechodových profilov",
+          "mnozstvo": 1,
+          "mj": "bm",
+          "vykres": "08_01",
+          "nakup_cena_mj": 12,
+          "predaj_vzorec_excel": "=F48*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 49,
+          "predmet": "Pokládka plávajúcej podlahy",
+          "mnozstvo": 30.24,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 6.95,
+          "predaj_vzorec_excel": "=F49*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 50,
+          "predmet": "Pokládka dlažby 60 x 60cm",
+          "mnozstvo": 6.4,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 35,
+          "predaj_vzorec_excel": "=F50*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 51,
+          "predmet": "Špárovanie dlažby s rozmerom 60 x 60 cm",
+          "mnozstvo": 6.4,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 3,
+          "predaj_vzorec_excel": "=F51*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Práce obkladačské",
+      "polozky": [
+        {
+          "riadok": 56,
+          "predmet": "Montáž obkladu s rozmerom 120 x 60 cm",
+          "mnozstvo": 14.3,
+          "mj": "m2",
+          "vykres": "09_02",
+          "nakup_cena_mj": 40,
+          "predaj_vzorec_excel": "=F56*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 57,
+          "predmet": "Špárovanie obkladu s rozmerom 120 x 60 cm",
+          "mnozstvo": 14.3,
+          "mj": "m2",
+          "vykres": "09_02",
+          "nakup_cena_mj": 4,
+          "predaj_vzorec_excel": "=F57*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 58,
+          "predmet": "Montáž obkladu s rozmerom 30 x 30cm podložené na sieťke (5 x 15) cm",
+          "mnozstvo": 2.5,
+          "mj": "m2",
+          "vykres": "09_02",
+          "nakup_cena_mj": 65,
+          "predaj_vzorec_excel": "=F58*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 59,
+          "predmet": "Špárovanie obkladu s rozmerom 30 x 30 (5 x 15) cm",
+          "mnozstvo": 2.5,
+          "mj": "m2",
+          "vykres": "09_02",
+          "nakup_cena_mj": 15,
+          "predaj_vzorec_excel": "=F59*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 60,
+          "predmet": "Osadenie ukončovacách líšt L rofil do dverného prechodu",
+          "mnozstvo": 4.5,
+          "mj": "bm",
+          "vykres": "09_02",
+          "nakup_cena_mj": 10,
+          "predaj_vzorec_excel": "=F60*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 61,
+          "predmet": "Jolly hrana",
+          "mnozstvo": 7.7,
+          "mj": "m",
+          "vykres": "09_02",
+          "nakup_cena_mj": 30,
+          "predaj_vzorec_excel": "=F61*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 62,
+          "predmet": "Silikónovanie",
+          "mnozstvo": 12.5,
+          "mj": "bm",
+          "vykres": "09_02",
+          "nakup_cena_mj": 4,
+          "predaj_vzorec_excel": "=F62*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 63,
+          "predmet": "Vykružovanie otvorov",
+          "mnozstvo": 15,
+          "mj": "ks",
+          "vykres": "09_02",
+          "nakup_cena_mj": 4,
+          "predaj_vzorec_excel": "=F63*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 64,
+          "predmet": "Osadenie poličiek pod obklad sprch kút 1 ks",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": "09_02",
+          "nakup_cena_mj": 20,
+          "predaj_vzorec_excel": "=F64*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Práce maliarske",
+      "polozky": [
+        {
+          "riadok": 70,
+          "predmet": "Penetrovanie maliarske, steny",
+          "mnozstvo": 72.8,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 1.4973,
+          "predaj_vzorec_excel": "=F70*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 71,
+          "predmet": "Maľovanie jednofarebne steny, DULUX K 5.07.77 zelená",
+          "mnozstvo": 13.2,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 3.485,
+          "predaj_vzorec_excel": "=F71*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 72,
+          "predmet": "Maľovanie jednofarebne steny a stropy, DULUX GN.01.89 biela",
+          "mnozstvo": 95.6,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 3.034,
+          "predaj_vzorec_excel": "=F72*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 73,
+          "predmet": "Penetrovanie maliarske, stropy",
+          "mnozstvo": 36,
+          "mj": "m2",
+          "vykres": "08_01",
+          "nakup_cena_mj": 2,
+          "predaj_vzorec_excel": "=F73*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Ostatné práce",
+      "polozky": [
+        {
+          "riadok": 79,
+          "predmet": "Hrubé čistenie",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 150,
+          "predaj_vzorec_excel": "=F79*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 80,
+          "predmet": "Zakrývanie",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 80,
+          "predaj_vzorec_excel": "=F80*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 81,
+          "predmet": "Vynáška materiálu",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 220,
+          "predaj_vzorec_excel": "=F81*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Montáž doplnkov",
+      "polozky": [
+        {
+          "riadok": 87,
+          "predmet": "Montáž vešiaka pre uteráky",
+          "mnozstvo": 2,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 10,
+          "predaj_vzorec_excel": "=F87*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 88,
+          "predmet": "Montáž garniže",
+          "mnozstvo": 2,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 20,
+          "predaj_vzorec_excel": "=F88*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    },
+    {
+      "nazov": "Iné náklady",
+      "polozky": [
+        {
+          "riadok": 94,
+          "predmet": "Prenájom a odvoz kontajnera na odpad",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 160,
+          "predaj_vzorec_excel": "=F94*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        },
+        {
+          "riadok": 95,
+          "predmet": "Presun stavebných hmôt (1t)",
+          "mnozstvo": 1,
+          "mj": "ks",
+          "vykres": null,
+          "nakup_cena_mj": 150,
+          "predaj_vzorec_excel": "=F95*1.2",
+          "dodavatel": null,
+          "poznamka": null
+        }
+      ]
+    }
+  ],
+  "poznamky": [
+    "V cene nieje zahrnutý prípadný náter zarubne vchodových dverí",
+    "Nivelizácia do hrúbky 3 mm"
+  ],
+  "termin_realizacie": "Termín bude určený vzájomnou dohodou",
+  "platobne_podmienky": [
+    {
+      "podiel": 0.5,
+      "udalost": "po podpise ZoD"
+    },
+    {
+      "podiel": 0.5,
+      "udalost": "po ukončení prác a podpise preberacieho protokolu"
+    }
+  ],
+  "kontrolne_sucty_excel": {
+    "naklad_bez_dph": 7411.31936,
+    "predaj_bez_dph": 8893.583231999999
+  }
+}

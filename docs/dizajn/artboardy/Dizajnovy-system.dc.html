@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Rozpočet – dizajnový systém</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="rozpocet.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#3550E6}a:hover{color:#12141C}
+</style>
+</helmet>
+<div data-theme="light" data-g="stavba" class="@container min-h-screen bg-bg font-sans text-[15px] leading-6 text-ink antialiased dots">
+<div class="mx-auto max-w-[1400px] px-4 pb-24 pt-10 @tab:px-6 @desk:px-10">
+
+  <p class="text-sm font-medium text-ink-2">Rozpočet v2 · Základ + Stavba</p>
+  <h1 class="mt-2 font-display text-[40px] font-extrabold leading-tight tracking-tight @tab:text-[56px]">Dizajnový systém „Izometrická maketa“</h1>
+  <p class="mt-3 max-w-3xl text-ink-2">Biele štúdiové makety s farebnými detailmi. Jedna hlavná vec na obrazovku, veľké sumy, vzdušné rozostupy; detaily sa otvárajú až na požiadanie. Čísla sú vždy v sk-SK formáte a s <code class="rounded bg-card-2 px-1 text-[13px]">tabular-nums</code>.</p>
+
+  <!-- ============ 1 · TOKENY ============ -->
+  <h2 class="mt-14 font-display text-[28px] font-bold tracking-tight">1 · Tokeny – svetlý a tmavý režim</h2>
+  <p class="mt-1 text-sm text-ink-2">Tmavý režim sa zapína atribútom <code class="rounded bg-card-2 px-1 text-[13px]">data-theme="dark"</code>. Bodka pri názve = hodnota je zo zadania; ostatné sú odvodené tak, aby text držal kontrast aspoň 4,5 : 1.</p>
+  <div class="mt-5 grid gap-4 @lap:grid-cols-2">
+    <sc-for list="{{ themes }}" as="th" hint-placeholder-count="2">
+      <section data-theme="{{ th.key }}" class="rounded-3xl bg-bg p-5 text-ink elev-card dots" aria-label="{{ th.title }}">
+        <h3 class="font-display text-lg font-bold">{{ th.title }}</h3>
+        <sc-for list="{{ th.groups }}" as="tg">
+          <p class="mt-4 text-[13px] font-semibold text-ink-2">{{ tg.title }}</p>
+          <ul class="mt-2 grid grid-cols-2 gap-2 @tab:grid-cols-3">
+            <sc-for list="{{ tg.items }}" as="t">
+              <li class="rounded-2xl bg-card p-2 elev-card">
+                <span class="block h-11 rounded-xl ring-1 ring-inset ring-line" style="background: var({{ t.v }})"></span>
+                <span class="mt-2 flex items-center gap-1 text-xs font-semibold"><sc-if value="{{ t.src }}"><span class="size-1.5 shrink-0 rounded-full bg-ink" aria-label="zo zadania"></span></sc-if><span class="min-w-0 truncate">{{ t.name }}</span></span>
+                <span class="block text-xs text-ink-2 num">{{ t.hex }}</span>
+              </li>
+            </sc-for>
+          </ul>
+        </sc-for>
+      </section>
+    </sc-for>
+  </div>
+
+  <h3 class="mt-8 font-display text-lg font-bold">Tailwind CSS v4 – <code>@theme</code> (prebrať do <code>app/globals.css</code>)</h3>
+  <div class="mt-3 grid gap-4 @lap:grid-cols-2">
+    <pre class="overflow-x-auto rounded-3xl bg-night p-5 text-[12.5px] leading-5 text-night-ink"><code>@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 1.5rem;
+
+  --color-bg: #F5F6FA;        --color-card: #FFFFFF;
+  --color-card-2: #EEF0F6;    --color-line: #E1E4EE;
+  --color-ink: #12141C;       --color-ink-2: #474D63;
+  --color-ink-3: #5E657B;     --color-dot: #D5D8E3;
+  --color-night: #12141C;     --color-night-ink: #FFFFFF;
+  --color-focus: #3550E6;
+
+  --color-stavba: #5B74FF;    --color-stavba-ink: #3550E6;
+  --color-stavba-soft: #E8ECFF;
+  --color-povrchy: #FF6B9A;   --color-povrchy-ink: #C2185B;
+  --color-povrchy-soft: #FFE7EF;
+  --color-interier: #2CCB97;  --color-interier-ink: #0B7F5A;
+  --color-interier-soft: #DDF7EE;
+  --color-rezia: #9B6BFF;     --color-rezia-ink: #6D3FE0;
+  --color-rezia-soft: #EFE7FF;
+
+  --color-profit: #0B7A4C;    --color-profit-soft: #DFF5EA;
+  --color-warn: #FFB21E;      --color-warn-ink: #7A5300;
+  --color-warn-soft: #FFF1CF;
+  --color-error: #C62828;     --color-error-soft: #FDE8E8;
+  --color-ai: #4F5567;        --color-ai-soft: #ECEEF4;
+
+  --container-tab: 48rem;     /* 768 px  */
+  --container-lap: 64rem;     /* 1024 px */
+  --container-desk: 80rem;    /* 1280 px */
+}</code></pre>
+    <pre class="overflow-x-auto rounded-3xl bg-night p-5 text-[12.5px] leading-5 text-night-ink"><code>@layer base {
+  [data-theme="dark"] {
+    --color-bg: #12141C;        --color-card: #1A1D28;
+    --color-card-2: #242838;    --color-line: #2C3142;
+    --color-ink: #F2F4FA;       --color-ink-2: #C3C8D8;
+    --color-ink-3: #9CA3B8;     --color-dot: #262A39;
+    --color-night: #2A2F45;     --color-night-ink: #F2F4FA;
+    --color-focus: #AEBAFF;
+
+    --color-stavba: #8093FF;    --color-stavba-ink: #AEBAFF;
+    --color-stavba-soft: #252C55;
+    --color-povrchy: #FF8FB3;   --color-povrchy-ink: #FF9DBD;
+    --color-povrchy-soft: #4A2032;
+    --color-interier: #4FDDB0;  --color-interier-ink: #5FE0B7;
+    --color-interier-soft: #143A2F;
+    --color-rezia: #B594FF;     --color-rezia-ink: #C7AEFF;
+    --color-rezia-soft: #30265A;
+
+    --color-profit: #4ADE9A;    --color-profit-soft: #133527;
+    --color-warn: #FFC24D;      --color-warn-ink: #FFD27A;
+    --color-warn-soft: #3D3112;
+    --color-error: #FF8A8A;     --color-error-soft: #451C1C;
+    --color-ai: #B4BACB;        --color-ai-soft: #2A2E3E;
+  }
+  /* farba skupiny ako lokálna premenná */
+  [data-g="stavba"] { --g: var(--color-stavba);
+    --g-ink: var(--color-stavba-ink); --g-soft: var(--color-stavba-soft); }
+  /* rovnako povrchy, interier, rezia */
+}
+@utility dots { /* bodková mriežka 22 px */
+  background-image: radial-gradient(var(--color-dot) 1.25px, transparent 1.25px);
+  background-size: 22px 22px; }
+@utility elev-card { /* mäkký dvojitý tieň, bez okrajov */
+  box-shadow: 0 1px 2px rgb(22 26 45 / .05),
+              0 14px 34px -12px rgb(22 26 45 / .16); }
+@utility num { font-variant-numeric: tabular-nums; }</code></pre>
+  </div>
+
+  <!-- ============ 2 · TYPOGRAFIA ============ -->
+  <h2 class="mt-14 font-display text-[28px] font-bold tracking-tight">2 · Typografická škála</h2>
+  <p class="mt-1 text-sm text-ink-2">Sora = nadpisy a veľké sumy. Inter = text a tabuľky.</p>
+  <div class="mt-5 rounded-3xl bg-card p-6 elev-card">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="font-display text-[56px] font-extrabold leading-none tracking-tight num @desk:text-[82px]">66 131,21 €</span><span class="text-[13px] text-ink-2">Suma zákazky · Sora 800 · 82 / 60 / 42 px · tracking-tight · tabular-nums</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="font-display text-[44px] font-extrabold leading-[52px] tracking-tight num">8 893,58 €</span><span class="text-[13px] text-ink-2">Súčet modulu · Sora 800 · 44 / 34 px</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="font-display text-[40px] font-extrabold leading-[48px] tracking-tight">Stavba – práca</span><span class="text-[13px] text-ink-2">H1 obrazovky · Sora 800 · 40 / 34 / 28 px</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="font-display text-[25px] font-bold tracking-tight">Stavebné práce a inštalácie</span><span class="text-[13px] text-ink-2">H2 skupiny · Sora 700 · 25 / 21 px</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="font-display text-[22px] font-bold tracking-tight num">25 866,05 €</span><span class="text-[13px] text-ink-2">Suma na dlaždici · Sora 700 · 22 px</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="font-display text-[17px] font-bold tracking-tight">Práce murárske</span><span class="text-[13px] text-ink-2">H3 sekcie a karty · Sora 700 · 17 – 18 px</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="text-[15px]">Montáž sádrokartónových stropov</span><span class="text-[13px] text-ink-2">Text · Inter 400 – 600 · 15 px / 24 px, v riadkoch 14 px / 20 px</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="text-sm font-semibold num">1 296,00 € · 36,00 m² · 20,0 %</span><span class="text-[13px] text-ink-2">Čísla v mriežke · Inter 600 · 14 px · tabular-nums · zarovnané vpravo</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3"><span class="text-[13px] text-ink-2">4 položky · 1 prepísaná</span><span class="text-[13px] text-ink-2">Doplnkový text · Inter 400 – 500 · 13 px · ink-2</span></div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3"><span class="text-[11px] font-semibold uppercase tracking-wide text-ink-3">Predaj / MJ</span><span class="text-[13px] text-ink-2">Hlavička stĺpca · Inter 600 · 11 px · verzálky · ink-3</span></div>
+  </div>
+
+  <!-- ============ 3 · KOMPONENTY ============ -->
+  <h2 class="mt-14 font-display text-[28px] font-bold tracking-tight">3 · Komponenty vo všetkých stavoch</h2>
+
+  <h3 class="mt-6 font-display text-lg font-bold">Dlaždica konfigurátora</h3>
+  <div class="mt-8 grid grid-cols-1 gap-x-5 gap-y-10 @tab:grid-cols-3 @desk:grid-cols-6">
+    <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="5">
+      <div>
+        <div data-g="{{ t.g }}" class="{{ t.wrap }}">
+          <div class="relative block h-full rounded-3xl bg-card p-2 pb-0 elev-card [transform-style:preserve-3d]" style="{{ t.tilt }}">
+            <div class="relative h-[124px] rounded-[20px] bg-(--g-soft) dots-g [transform-style:preserve-3d]" style="{{ t.plate }}">
+              <div class="absolute inset-x-0 -bottom-3 -top-8 flex items-center justify-center [transform-style:preserve-3d]">
+                <img src="{{ t.icon }}" alt="" class="h-full w-auto max-w-none object-contain drop-shadow-[0_12px_12px_rgb(22_26_45/0.16)]" style="{{ t.ico }}">
+              </div>
+            </div>
+            <div class="px-3 pb-5 pt-6">
+              <div class="flex items-baseline justify-between gap-2"><span class="{{ t.numCls }}">{{ t.num }}</span><span class="text-xs font-medium text-ink-3 num">{{ t.share }}</span></div>
+              <p class="mt-1 min-h-10 text-[15px] font-semibold leading-5">{{ t.name }}</p>
+              <p class="mt-2 font-display text-[22px] font-bold leading-7 tracking-tight num">{{ t.sum }}</p>
+              <p class="mt-3 flex"><span class="{{ t.badge }}"><span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>{{ t.status }}</span></p>
+            </div>
+          </div>
+        </div>
+        <p class="mt-3 text-[13px] font-semibold">{{ t.state }}</p>
+        <p class="text-xs text-ink-2">{{ t.note }}</p>
+      </div>
+    </sc-for>
+    <div>
+      <div data-g="rezia" class="relative rounded-3xl">
+        <div class="relative flex h-full min-h-[300px] flex-col justify-between rounded-3xl bg-night p-5 text-night-ink elev-card">
+          <div class="absolute inset-0 rounded-3xl opacity-25 dots-g"></div>
+          <img src="/_blob/977aad9ef20c716e136f81e134f69592" alt="" class="absolute -top-9 right-1 h-[120px] w-auto object-contain drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]">
+          <div class="relative mt-16"><p class="font-display text-sm font-bold opacity-80">Súhrn zákazky</p><p class="mt-1 font-display text-[22px] font-bold tracking-tight">Zhrnutie</p></div>
+          <div class="relative"><p class="text-sm opacity-80">Spolu bez DPH</p><p class="font-display text-[24px] font-extrabold tracking-tight num">66 131,21 €</p></div>
+        </div>
+      </div>
+      <p class="mt-3 text-[13px] font-semibold">Tmavá dlaždica Zhrnutie</p>
+      <p class="text-xs text-ink-2">2 stĺpce od 1024 px; --color-night</p>
+    </div>
+  </div>
+
+  <h3 class="mt-12 font-display text-lg font-bold">Riadok položky (7 stĺpcov + ⋯)</h3>
+  <div class="mt-3 rounded-3xl bg-card p-3 elev-card">
+    <div aria-hidden="true" class="{{ headGrid }}"><span>Stav</span><span>Položka</span><span class="text-right">Množstvo</span><span>MJ</span><span class="text-right">Nákup / MJ</span><span class="text-right">Predaj / MJ</span><span class="text-right">Spolu</span><span></span></div>
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+      <div class="{{ r.cls }}">
+        <div class="{{ rowGrid }}">
+          <span class="col-span-2 text-xs font-semibold text-ink-2 @lap:col-span-1">{{ r.state }}</span>
+          <div class="col-span-2 min-w-0 @lap:col-span-1">
+            <p class="text-sm font-medium leading-5">{{ r.name }}</p>
+            <sc-if value="{{ r.hasTags }}"><p class="mt-1.5 flex flex-wrap items-center gap-1.5"><sc-for list="{{ r.tags }}" as="t"><span class="{{ t.cls }}">{{ t.t }}</span></sc-for></p></sc-if>
+          </div>
+          <span class="{{ r.qCls }}">{{ r.q }}</span>
+          <span class="hidden text-[13px] text-ink-2 @lap:block">{{ r.mj }}</span>
+          <span class="{{ r.cCls }}">{{ r.c }}</span>
+          <span class="{{ r.sCls }}">{{ r.s }}</span>
+          <span class="text-right text-sm font-semibold num">{{ r.tot }}</span>
+          <span class="hidden size-11 place-items-center justify-self-end rounded-xl text-ink-2 @lap:grid" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></span>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div class="mt-12 grid gap-8 @lap:grid-cols-2">
+    <div>
+      <h3 class="font-display text-lg font-bold">Čip výmery</h3>
+      <div class="mt-3 flex flex-wrap items-start gap-3">
+        <div><div class="rounded-2xl bg-card px-3.5 py-2.5 elev-card"><span class="block text-xs font-medium text-ink-2">Plocha stien</span><span class="mt-1 flex items-center gap-1.5"><span class="grid h-11 w-[88px] items-center rounded-xl bg-card-2 px-2 text-right font-display text-base font-bold num">72,80</span><span class="text-sm text-ink-2">m²</span></span><span class="mt-1 block text-xs text-ink-3">4 položky · 1 prepísaná</span></div><p class="mt-2 text-xs text-ink-2">Predvolený</p></div>
+        <div><div class="rounded-2xl bg-card px-3.5 py-2.5 ring-2 ring-(--g) elev-card"><span class="block text-xs font-medium text-ink-2">Plocha stropov</span><span class="mt-1 flex items-center gap-1.5"><span class="grid h-11 w-[88px] items-center rounded-xl bg-card-2 px-2 text-right font-display text-base font-bold num">36,00</span><span class="text-sm text-ink-2">m²</span></span><span class="mt-1 block text-xs text-ink-3">2 položky</span></div><p class="mt-2 text-xs text-ink-2">Hover – zvýrazní naviazané riadky</p></div>
+        <div><div class="rounded-2xl bg-card px-3.5 py-2.5 ring-2 ring-(--g) elev-card"><span class="block text-xs font-medium text-ink-2">Dlažba 60 × 60</span><span class="mt-1 flex items-center gap-1.5"><span class="grid h-11 w-[88px] items-center rounded-xl bg-card-2 px-2 text-right font-display text-base font-bold outline-3 outline-offset-2 outline-focus num">6,4</span><span class="text-sm text-ink-2">m²</span></span><span class="mt-1 block text-xs text-ink-3">2 položky</span></div><p class="mt-2 text-xs text-ink-2">Úprava – focus, čiarka aj bodka</p></div>
+        <div><div class="rounded-2xl bg-card px-3.5 py-2.5 elev-card"><span class="block text-xs font-medium text-ink-2">Maľba biela</span><span class="mt-1 flex min-h-11 flex-wrap items-center gap-1 text-sm"><span class="rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)">Steny</span><span class="text-ink-2">+</span><span class="rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)">Stropy</span><span class="text-ink-2">−</span><span class="rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)">Zelená</span><span class="text-ink-2">=</span><span class="font-display text-base font-bold num">95,60</span><span class="text-ink-2">m²</span></span><span class="mt-1 block text-xs text-ink-3">1 položka</span></div><p class="mt-2 text-xs text-ink-2">Odvodený – výraz z čipov, needituje sa</p></div>
+      </div>
+
+      <h3 class="mt-10 font-display text-lg font-bold">Duchový riadok AI</h3>
+      <div class="mt-3 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-dashed border-ai bg-card px-3 py-2.5 text-sm">
+          <span class="rounded-md bg-ai-soft px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-ai">AI</span>
+          <span class="num"><span class="text-ink-2">nákup / MJ</span> — → <span class="font-semibold">35,00 €/ks</span></span>
+          <span class="num"><span class="text-ink-2">rozdiel</span> <span class="font-semibold">+126,00 €</span></span>
+          <span class="min-w-0 flex-1 basis-56 text-[13px] text-ink-2">Zdroj: priemer zo 6 zákaziek za 12 mesiacov.</span>
+          <span class="flex gap-2"><span class="grid h-11 place-items-center rounded-xl bg-ink px-4 text-sm font-semibold text-bg">Prijať</span><span class="grid h-11 place-items-center rounded-xl bg-card-2 px-4 text-sm font-semibold">Zamietnuť</span></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-dashed border-ai bg-card px-3 py-2.5 text-sm">
+          <span class="rounded-md bg-ai-soft px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-ai">AI</span>
+          <span class="num"><span class="text-ink-2">nákup / MJ</span> — → <span class="font-semibold">[CENA]</span></span>
+          <span class="min-w-0 flex-1 basis-56 text-[13px] text-ink-2">[ODÔVODNENIE A ZDROJ NÁVRHU]</span>
+          <span class="flex gap-2"><span class="grid h-11 place-items-center rounded-xl bg-ink px-4 text-sm font-semibold text-bg opacity-50">Prijať</span><span class="grid h-11 place-items-center rounded-xl bg-card-2 px-4 text-sm font-semibold">Zamietnuť</span></span>
+        </div>
+        <p class="text-xs text-ink-2">Prerušovaný okraj, neutrálny štítok „AI“, jedna veta odôvodnenia a zdroj. Bez hodnoty je „Prijať“ neaktívne. Čísla vždy počíta výpočtový engine.</p>
+      </div>
+    </div>
+
+    <div>
+      <h3 class="font-display text-lg font-bold">Editor ceny – tri režimy</h3>
+      <div class="mt-3 flex flex-col gap-3">
+        <sc-for list="{{ editors }}" as="e" hint-placeholder-count="3">
+          <div class="rounded-2xl bg-card-2 p-4">
+            <div class="flex flex-wrap gap-1 rounded-2xl bg-card p-1">
+              <sc-for list="{{ e.modes }}" as="md"><span class="{{ md.cls }}">{{ md.label }}</span></sc-for>
+            </div>
+            <div class="mt-3 grid grid-cols-3 gap-3">
+              <sc-for list="{{ e.fields }}" as="f">
+                <div><span class="block text-xs text-ink-2">{{ f.label }}</span><span class="{{ f.box }}"><span class="w-full text-right text-sm font-semibold num">{{ f.v }}</span><span class="text-sm text-ink-2">{{ f.unit }}</span></span></div>
+              </sc-for>
+            </div>
+            <p class="mt-3 text-[13px] text-ink-2 num">{{ e.read }}</p>
+          </div>
+        </sc-for>
+        <p class="text-xs text-ink-2">Prirážka = zisk / náklad, marža = zisk / predaj – vždy pod svojím názvom a prepočítané okamžite. Pole s tenkým obrysom je vypočítané, nedá sa upraviť.</p>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="mt-12 font-display text-lg font-bold">Karta sekcie</h3>
+  <div class="mt-3 flex flex-col gap-3">
+    <sc-for list="{{ secs }}" as="sc" hint-placeholder-count="3">
+      <div>
+        <div class="rounded-3xl bg-card elev-card">
+          <div class="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl px-5 py-3">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" class="{{ sc.chev }}"><path d="m9 6 6 6-6 6"></path></svg>
+            <span class="font-display text-sm font-bold text-ink-3 num">{{ sc.num }}</span>
+            <span class="font-display text-[17px] font-bold tracking-tight">{{ sc.name }}</span>
+            <span class="text-[13px] text-ink-2">{{ sc.cnt }}</span>
+            <sc-if value="{{ sc.miss }}"><span class="inline-flex h-7 items-center gap-1.5 rounded-full bg-warn-soft px-2.5 text-xs font-semibold text-warn-ink"><span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>{{ sc.miss }}</span></sc-if>
+            <span class="ml-auto flex items-center gap-5 text-right">
+              <span class="hidden text-[13px] text-ink-2 num @tab:block">{{ sc.share }} modulu</span>
+              <span class="hidden @lap:block"><span class="block text-[11px] leading-4 text-ink-3">náklad</span><span class="block text-sm font-medium leading-5 num">{{ sc.n }}</span></span>
+              <span><span class="block text-[11px] leading-4 text-ink-3">predaj</span><span class="block font-display text-base font-bold leading-5 num">{{ sc.p }}</span></span>
+            </span>
+          </div>
+          <sc-if value="{{ sc.open }}"><p class="px-5 pb-4 text-[13px] text-ink-2">Otvorená sekcia: hlavička stĺpcov a riadky položiek (pozri vyššie).</p></sc-if>
+        </div>
+        <p class="mt-2 text-xs text-ink-2">{{ sc.state }}</p>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- ============ 4 · ANIMÁCIE ============ -->
+  <h2 class="mt-14 font-display text-[28px] font-bold tracking-tight">4 · Pravidlá animácií – anime.js v4</h2>
+  <p class="mt-1 max-w-3xl text-sm text-ink-2">Všetok pohyb robí anime.js (<code class="rounded bg-card-2 px-1 text-[13px]">animate</code>, <code class="rounded bg-card-2 px-1 text-[13px]">stagger</code>, <code class="rounded bg-card-2 px-1 text-[13px]">createTimeline</code>, <code class="rounded bg-card-2 px-1 text-[13px]">onScroll</code>, <code class="rounded bg-card-2 px-1 text-[13px]">spring</code>, <code class="rounded bg-card-2 px-1 text-[13px]">createAnimatable</code>). Mikrointerakcie do 300 ms, prechod dlaždice do 450 ms. Počiatočný skrytý stav nastavuje až skript, takže bez JavaScriptu je obsah viditeľný. Pri <code class="rounded bg-card-2 px-1 text-[13px]">prefers-reduced-motion</code> sa neanimuje nič a 3D sa nespustí.</p>
+  <div class="mt-5 rounded-3xl bg-card p-3 elev-card @tab:p-5">
+    <div aria-hidden="true" class="hidden grid-cols-[200px_210px_minmax(0,1fr)] gap-4 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-3 @lap:grid"><span>Animácia</span><span>Spúšťač a cieľ</span><span>Parametre</span></div>
+    <sc-for list="{{ anims }}" as="a" hint-placeholder-count="12">
+      <div class="grid gap-x-4 gap-y-1 border-t border-line px-2 py-3 @lap:grid-cols-[200px_210px_minmax(0,1fr)]">
+        <span class="text-sm font-semibold">{{ a.name }}</span>
+        <span class="text-[13px] text-ink-2">{{ a.trig }}</span>
+        <code class="text-[12.5px] leading-5 text-ink-2">{{ a.par }}</code>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- ============ 5 · THREE.JS ============ -->
+  <h2 class="mt-14 font-display text-[28px] font-bold tracking-tight">5 · Nastavenie three.js scény</h2>
+  <div class="mt-5 grid gap-4 @lap:grid-cols-[minmax(0,1fr)_420px]">
+    <div class="rounded-3xl bg-card p-3 elev-card @tab:p-5">
+      <sc-for list="{{ three }}" as="t" hint-placeholder-count="10">
+        <div class="grid gap-x-4 gap-y-1 border-b border-line px-2 py-3 last:border-0 @tab:grid-cols-[170px_minmax(0,1fr)]">
+          <span class="text-sm font-semibold">{{ t.k }}</span>
+          <span class="text-[13px] leading-5 text-ink-2">{{ t.v }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <figure class="m-0 self-start rounded-3xl bg-card p-5 elev-card">
+      <img src="/_blob/94c924ec26152e1f9af638a4487e518a" alt="Izometrická maketa bytu – statická záloha" class="w-full">
+      <figcaption class="mt-2 text-xs text-ink-2">byt-maketa.png – zobrazí sa, kým sa model nenačíta, pri chybe, na mobile a pri obmedzenom pohybe.</figcaption>
+    </figure>
+  </div>
+
+  <!-- ============ 6 · PRÍSTUPNOSŤ ============ -->
+  <h2 class="mt-14 font-display text-[28px] font-bold tracking-tight">6 · Prístupnosť a rozloženia</h2>
+  <div class="mt-5 grid gap-4 @lap:grid-cols-2">
+    <ul class="flex list-disc flex-col gap-2 rounded-3xl bg-card p-6 pl-10 text-sm elev-card">
+      <li>Kontrast textu aspoň 4,5 : 1 v oboch režimoch. Farby skupín na text iba v odtieni <code class="rounded bg-card-2 px-1 text-[13px]">-ink</code>.</li>
+      <li>Výnimka z dodaných farieb: mätová <code class="rounded bg-card-2 px-1 text-[13px]">#0B7F5A</code> na <code class="rounded bg-card-2 px-1 text-[13px]">#DDF7EE</code> má 4,43 : 1. Preto sa text skupiny Interiér kladie na bielu kartu (5,0 : 1) alebo ako biely text na <code class="rounded bg-card-2 px-1 text-[13px]">-ink</code>.</li>
+      <li>Viditeľný focus všade: 3 px obrys <code class="rounded bg-card-2 px-1 text-[13px]">--color-focus</code> s odstupom 2 px.</li>
+      <li>Skutočné <code class="rounded bg-card-2 px-1 text-[13px]">button</code>, <code class="rounded bg-card-2 px-1 text-[13px]">input</code> a <code class="rounded bg-card-2 px-1 text-[13px]">label</code>; ikonové tlačidlá majú <code class="rounded bg-card-2 px-1 text-[13px]">aria-label</code>.</li>
+      <li>Dotykové ciele aspoň 44 px (tablet na obhliadke).</li>
+      <li>Stav sa nikdy neoznamuje iba farbou: vždy aj text („4 bez ceny“, „Hotové“).</li>
+    </ul>
+    <ul class="flex list-disc flex-col gap-2 rounded-3xl bg-card p-6 pl-10 text-sm elev-card">
+      <li><span class="font-semibold">1440 px</span> (<code class="rounded bg-card-2 px-1 text-[13px]">@desk</code>, od 1280): 5 stĺpcov dlaždíc, 7 stĺpcov mriežky, súčty v hornej lište.</li>
+      <li><span class="font-semibold">1024 px</span> (<code class="rounded bg-card-2 px-1 text-[13px]">@lap</code>): 3 stĺpce dlaždíc, nákup / MJ sa presunie do detailu riadku, panel asistenta je vysúvací.</li>
+      <li><span class="font-semibold">768 px</span> (<code class="rounded bg-card-2 px-1 text-[13px]">@tab</code>): 2 stĺpce dlaždíc.</li>
+      <li><span class="font-semibold">390 px</span>: 1 stĺpec, dlaždice naležato, riadky ako karty, 3D nahradí obrázok.</li>
+      <li>Klávesnica: šípky medzi dlaždicami, Enter, čísla 1 – 18, Ctrl + K, Esc; v mriežke Enter a šípky medzi bunkami, Ctrl + Z.</li>
+    </ul>
+  </div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":8280}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [
+      ['Plochy a text', [['bg', '#F5F6FA', '#12141C', 1], ['card', '#FFFFFF', '#1A1D28', 1], ['card-2', '#EEF0F6', '#242838'], ['ink', '#12141C', '#F2F4FA'], ['ink-2', '#474D63', '#C3C8D8'], ['ink-3', '#5E657B', '#9CA3B8'], ['line', '#E1E4EE', '#2C3142'], ['dot', '#D5D8E3', '#262A39'], ['focus', '#3550E6', '#AEBAFF']]],
+      ['Skupiny konfigurátorov', [['stavba', '#5B74FF', '#8093FF', 1], ['stavba-ink', '#3550E6', '#AEBAFF', 1], ['stavba-soft', '#E8ECFF', '#252C55', 1], ['povrchy', '#FF6B9A', '#FF8FB3', 1], ['povrchy-ink', '#C2185B', '#FF9DBD', 1], ['povrchy-soft', '#FFE7EF', '#4A2032', 1], ['interier', '#2CCB97', '#4FDDB0', 1], ['interier-ink', '#0B7F5A', '#5FE0B7', 1], ['interier-soft', '#DDF7EE', '#143A2F', 1], ['rezia', '#9B6BFF', '#B594FF', 1], ['rezia-ink', '#6D3FE0', '#C7AEFF', 1], ['rezia-soft', '#EFE7FF', '#30265A', 1]]],
+      ['Sémantika', [['profit', '#0B7A4C', '#4ADE9A', 1], ['profit-soft', '#DFF5EA', '#133527'], ['warn', '#FFB21E', '#FFC24D', 1], ['warn-ink', '#7A5300', '#FFD27A', 1], ['warn-soft', '#FFF1CF', '#3D3112'], ['error', '#C62828', '#FF8A8A', 1], ['error-soft', '#FDE8E8', '#451C1C'], ['ai', '#4F5567', '#B4BACB'], ['ai-soft', '#ECEEF4', '#2A2E3E']]]
+    ];
+    const themes = [['light', 'Svetlý režim', 1], ['dark', 'Tmavý režim – data-theme="dark"', 2]].map((th) => ({ key: th[0], title: th[1], groups: T.map((g) => ({ title: g[0], items: g[1].map((t) => ({ name: '--color-' + t[0], v: '--color-' + t[0], hex: t[th[2]], src: th[2] === 1 ? !!t[3] : t[0] === 'bg' || t[0] === 'card' })) })) }));
+
+    const badge = (warn) => 'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ' + (warn ? 'bg-warn-soft text-warn-ink' : 'bg-profit-soft text-profit');
+    const num = 'font-display text-sm font-bold num ';
+    const tiles = [
+      { g: 'stavba', icon: "/_blob/ca8a17bac3dc70167fcdefbcb1615225", num: '03', name: 'Zdravotechnika', sum: '2 522,74 €', share: '3,8 % zákazky', status: 'Hotové', badge: badge(false), wrap: 'relative rounded-3xl', tilt: '', plate: '', ico: '', numCls: num + 'text-ink-3', state: 'Predvolená · Hotové', note: 'Ikona sa jemne vznáša (y −3 ↔ 4 px)' },
+      { g: 'povrchy', icon: "/_blob/c58f08fd77a0e33811a685a8eaab96e6", num: '07', name: 'Okná', sum: '2 078,69 €', share: '3,1 % zákazky', status: 'Hotové', badge: badge(false), wrap: 'relative rounded-3xl [perspective:1000px]', tilt: 'transform: rotateX(7deg) rotateY(-9deg)', plate: 'transform: scale(1.04)', ico: 'transform: translateZ(44px) scale(1.1)', numCls: num + 'text-(--g-ink)', state: 'Hover', note: 'Naklopenie za kurzorom, ikona translateZ 44 px, číslo vo farbe skupiny' },
+      { g: 'interier', icon: "/_blob/2fd8ba3ad55a05441b5b0443b5f98b53", num: '13', name: 'Vstavaný nábytok', sum: '25 866,05 €', share: '39,1 % zákazky', status: '3 bez ceny', badge: badge(true), wrap: 'relative rounded-3xl outline-3 outline-offset-2 outline-focus', tilt: '', plate: '', ico: '', numCls: num + 'text-(--g-ink)', state: 'Focus klávesnicou · „N bez ceny“', note: 'Obrys 3 px --color-focus; šípky, Enter, čísla 1 – 18' },
+      { g: 'stavba', icon: "/_blob/926c623f68c8c7110d9d693afd8c3097", num: '17', name: 'Klimatizácie', sum: '0,00 €', share: '0,0 % zákazky', status: 'chýbajú množstvá', badge: badge(true), wrap: 'relative rounded-3xl', tilt: '', plate: '', ico: '', numCls: num + 'text-ink-3', state: 'Rozpracované s upozornením', note: 'Jantárový odznak; filter „Rozpracované“ a „S upozornením“' },
+      { g: 'rezia', icon: "/_blob/68851dfc0973e390d293ce4cd86f40a9", num: '18', name: 'Režijné náklady', sum: '1 820,00 €', share: '2,8 % zákazky', status: 'Hotové', badge: badge(false), wrap: 'relative rounded-3xl', tilt: 'transform: scale(0.96)', plate: '', ico: 'transform: scaleY(0.86) scaleX(1.05)', numCls: num + 'text-ink-3', state: 'Žmurknutie', note: 'Občas jedna dlaždica: scaleY 1 → 0,86 → 1, 280 ms' }
+    ];
+
+    const chip = 'inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium ';
+    const cell = 'grid h-11 w-full items-center rounded-xl px-2.5 text-right text-sm num ';
+    const row = (state, name, q, mj, c, s, tot, o) => { o = o || {}; const bg = o.warm || o.hov ? 'bg-card' : 'bg-card-2'; return { state, name, q, mj, c: c || '—', s: s || '—', tot, hasTags: !!o.tags, tags: o.tags || [],
+      cls: 'rounded-2xl px-2 py-1.5 ' + (o.warm ? 'bg-warn-soft' : o.hov ? 'bg-(--g-soft)' : ''),
+      qCls: cell + (o.link ? 'bg-(--g-soft) font-semibold text-(--g-ink)' : bg) + (o.focus ? ' outline-3 outline-offset-2 outline-focus' : ''),
+      cCls: cell + (c ? bg : 'bg-card ring-2 ring-inset ring-warn text-ink-3'),
+      sCls: cell + (o.bold ? bg + ' font-semibold' : 'ring-1 ring-inset ring-line' + (s ? '' : ' text-ink-3')) }; };
+    const rows = [
+      row('Predvolený', 'Murovanie do hrúbky 100 mm', '8,00', 'm²', '15,50', '18,60', '148,80 €'),
+      row('Naviazané na výmeru', 'Stierkovanie stien - sadrová omietka', '72,80', 'm²', '10,00', '12,00', '873,60 €', { link: 1, tags: [{ t: '↔ Plocha stien', cls: chip + 'bg-(--g-soft) text-(--g-ink)' }] }),
+      row('Zvýraznený čipom výmery', 'Montáž podomietkovej sieťky steny', '72,80', 'm²', '8,50', '10,20', '742,56 €', { link: 1, hov: 1, tags: [{ t: '↔ Plocha stien', cls: chip + 'bg-(--g-soft) text-(--g-ink)' }] }),
+      row('Ručne prepísané', 'Penetrovanie stien murárske práce', '72,80', 'm²', '0,80', '0,96', '69,89 €', { tags: [{ t: 'ručne prepísané', cls: chip + 'bg-card-2 text-ink-2' }, { t: 'vrátiť väzbu ↔ Plocha stien', cls: 'inline-flex h-11 items-center rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)' }] }),
+      row('Vlastná prirážka', 'Prenájom a odvoz kontajnera na odpad', '1', 'ks', '160,00', '192,00', '192,00 €', { bold: 1, tags: [{ t: 'vlastná prirážka 20,0 %', cls: chip + 'bg-card-2 text-ink-2' }] }),
+      row('Pevná predajná cena', 'Doprava odvoz odpadu', '1', 'ks', '62,50', '75,00', '75,00 €', { bold: 1, tags: [{ t: 'pevná predajná cena', cls: chip + 'bg-card-2 text-ink-2' }] }),
+      row('4 desatinné miesta', 'Nivelizácia do hr. 3 mm', '36,64', 'm²', '6,4930', '7,7916', '285,48 €', { link: 1, tags: [{ t: '↔ Podlahy spolu', cls: chip + 'bg-(--g-soft) text-(--g-ink)' }] }),
+      row('Bez ceny', 'Osadenie interiérových dverí', '3', 'ks', '', '', '—', { warm: 1, tags: [{ t: 'bez ceny', cls: chip + 'bg-warn font-semibold text-[#12141C]' }, { t: 'Doplniť cenu', cls: 'inline-flex h-11 items-center rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-bg' }] }),
+      row('Focus bunky', 'Montáž garniže', '2', 'ks', '20,00', '24,00', '48,00 €', { focus: 1 })
+    ];
+    const cols = '@lap:grid-cols-[150px_minmax(0,1fr)_100px_40px_112px_112px_116px_44px]';
+
+    const mb = (on) => 'flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-[13px] font-semibold ' + (on ? 'bg-ink text-bg' : 'text-ink-2');
+    const box = (ro) => 'mt-1 flex h-11 items-center gap-1 rounded-xl px-2.5 ' + (ro ? 'ring-1 ring-inset ring-line' : 'bg-card');
+    const ML = ['Nákup + prirážka', 'Pevná predajná', 'Cenník − rabat'];
+    const ed = (i, fields, read) => ({ modes: ML.map((l, j) => ({ label: l, cls: mb(i === j) })), fields: fields.map((f) => ({ label: f[0], v: f[1], unit: f[2], box: box(f[3]) })), read });
+    const editors = [
+      ed(0, [['Nákup / MJ', '10,00', '€'], ['Prirážka (zdedená z modulu)', '20', '%'], ['Predaj / MJ', '12,00', '€', 1]], 'Prirážka 20,0 % · marža 16,7 %'),
+      ed(1, [['Nákup / MJ', '62,50', '€'], ['Pevná predajná cena / MJ', '75,00', '€'], ['Prirážka', '20', '%', 1]], 'Prirážka 20,0 % · marža 16,7 %'),
+      ed(2, [['Cenníková cena / MJ', '[CENNÍK]', '€'], ['Rabat', '[RABAT]', '%'], ['Nákup / MJ', '[VÝPOČET]', '€', 1]], 'Nákup = cenník × (1 − rabat); predaj = cenníková cena')
+    ];
+
+    const secs = [
+      { num: '01', name: 'Práce búracie', cnt: '6 položiek', miss: '', share: '9,2 %', n: '682,20 €', p: '818,64 €', open: false, chev: 'shrink-0 text-ink-3', state: 'Zbalená – predvolený stav sekcie bez upozornení' },
+      { num: '03', name: 'Montáž dverí', cnt: '8 položiek', miss: '3 bez ceny', share: '4,3 %', n: '320,00 €', p: '384,00 €', open: true, chev: 'shrink-0 rotate-90 text-ink-3', state: 'Otvorená s upozornením – sekcie s položkami bez ceny sú otvorené predvolene' },
+      { num: '08', name: 'Montáž doplnkov', cnt: '2 položky', miss: '', share: '0,8 %', n: '60,00 €', p: '72,00 €', open: true, chev: 'shrink-0 rotate-90 text-ink-3', state: 'Otvorená – rozbalenie: opacity 0 → 1, y −8 → 0, 220 ms' }
+    ];
+
+    const anims = [
+      ['Nábeh sumy zákazky', 'Načítanie · hero suma', "animate(obj, { v: [0, 66131.21], duration: 1100, ease: 'outExpo' }) → text"],
+      ['Nástup hero blokov', 'Načítanie · [data-hero]', "opacity [0,1], y [18,0], delay: stagger(70), duration: 420, ease: 'outCubic'"],
+      ['Pás rozdelenia', 'Načítanie · segmenty', "scaleX [0,1], delay: stagger(90, { start: 380 }), duration: 520, ease: 'outCubic'"],
+      ['Kruh „bez upozornení“', 'Načítanie · SVG kruh', "strokeDashoffset [188.5, hodnota], duration: 900, delay: 300, ease: 'outCubic'"],
+      ['Vysunutie skupiny', "onScroll({ target, enter: 'bottom-=40 top' })", "hlavička: opacity, x [-24,0], 380 ms · dlaždice: opacity, y [34,0], scale [.94,1], delay: stagger(55, { from: 'center', start: 80 }), 460 ms"],
+      ['Dopad ikon', 'Po vysunutí skupiny · ikony', "y [-54,0], opacity [0,1], delay: stagger(55, { from: 'center', start: 240 }), ease: spring({ bounce: .58, duration: 620 })"],
+      ['Vznášanie ikon', 'Stále · [data-float]', "y [-3,4], duration: 2600 + (i % 5) · 260, delay: (i · 137) % 900, ease: 'inOutSine', alternate: true, loop: true"],
+      ['Žmurknutie', 'Každých 5,2 s · jedna viditeľná ikona', "scaleY [1,.86,1], scaleX [1,1.05,1], duration: 280, ease: 'inOutSine'"],
+      ['Naklopenie dlaždice', 'mousemove · dlaždica', "createAnimatable(tilt, { rotateX: 140, rotateY: 140, ease: 'out(3)' }); rotateY = px · 13, rotateX = −py · 11 · ikona: translateZ 44, scale 1.1, 240 ms · plocha: scale 1.04 · číslo: color → --g-ink, 200 ms"],
+      ['Návrat dlaždice', 'mouseleave', 'rotateX 0, rotateY 0, translateZ 0, scale 1 – ease: spring({ bounce: .5, duration: 480 })'],
+      ['Dlaždica → konfigurátor', 'Klik · zdieľaný prvok', "clip-path: inset(obdĺžnik dlaždice → 0) round 24 → 0, duration: 430, ease: 'inOutCubic' · ikona: left/top/width/height do hlavičky, 430 ms · obsah [data-rise]: opacity, y [16,0], delay: stagger(35, { start: 170 }), 260 ms"],
+      ['Späť na rozcestník', 'Esc alebo tlačidlo', 'To isté v opačnom smere, 400 ms; focus sa vráti na dlaždicu'],
+      ['Pretočenie súčtov', 'Zmena hodnoty · [data-roll]', "číslo: stará → nová, duration: 280, ease: 'outCubic' · zasvietenie: color [--g, pôvodná], 300 ms"],
+      ['Rozbalenie sekcie a detailu', 'Klik', "opacity [0,1], y [-8,0], duration: 220, ease: 'outCubic'"],
+      ['Panel asistenta', 'Plávajúce tlačidlo', "opacity [0,1], x [36,0], duration: 240, ease: 'outCubic'"],
+      ['Kamera a štítok v 3D', 'Hover dlaždice skupiny · onScroll', "animate(scene, { az: cieľ }, 700 ms, 'outCubic') · štítok: opacity 260 ms, mierka spring({ bounce: .5, duration: 420 }) · onScroll({ sync: true }) pootočí model o 1,1 rad"],
+      ['Graf podielov v Zhrnutí', 'Otvorenie Zhrnutia', "kruh: stroke-dasharray 0 → podiel, 700 ms, delay 200 + i · 110 · pruhy: scaleX [0,1], delay: stagger(28, { start: 260 }), 420 ms"],
+      ['prefers-reduced-motion', 'Systémové nastavenie', 'Žiadny pohyb ani 3D; stavy sa prepnú okamžite, namiesto modelu je obrázok']
+    ].map((a) => ({ name: a[0], trig: a[1], par: a[2] }));
+
+    const three = [
+      ['Renderer', 'WebGLRenderer({ antialias: true, alpha: true }), pixelRatio najviac 2, outputColorSpace sRGB, shadowMap zapnutá'],
+      ['Kamera', 'OrthographicCamera v izometrickom uhle: elevácia 35,26°, štartový azimut 0,35 rad, vzdialenosť 9, polovičná výška záberu 1,06'],
+      ['Svetlo', 'HemisphereLight(#FFFFFF, #E9ECF7, 2.15) + DirectionalLight(2.0) na (2.4, 5.4, 2.0) s tieňom 2048², radius 8, bias −0.0006 + výplň DirectionalLight(0.9) na (−3, 2.4, −2.2)'],
+      ['Podložka', 'CircleGeometry(2.7) s ShadowMaterial({ opacity: 0.2 }) – na podklade ostane iba mäkký tieň'],
+      ['Model', 'byt-maketa.glb cez GLTFLoader, vycentrovaný na podložku, castShadow aj receiveShadow'],
+      ['Samootáčanie', '0,0022 rad na snímku; zastaví sa pri ťahaní a pri zvýraznení skupiny'],
+      ['Ťahanie myšou', 'pointerdown / pointermove na plátne: azimut −= Δx · 0,009; touch-action: pan-y'],
+      ['Hover skupiny', 'Kamera sa plynulo natočí na azimut skupiny (stavba 0,0 · povrchy 5,6 · interiér 0,85 · réžia 3,9 rad) a zasvieti farebný 3D štítok (Sprite s CanvasTexture vo farbe -ink)'],
+      ['Scroll', 'onScroll so sync: priebeh 0 → 1 pridá k azimutu až 1,1 rad'],
+      ['Výkon', 'Vykresľuje sa iba vtedy, keď je scéna viditeľná (IntersectionObserver) a rozcestník je navrchu'],
+      ['Záloha', 'Ak sa GLB alebo WebGL nenačíta, ostane byt-maketa.png. Pod 768 px a pri prefers-reduced-motion sa three.js vôbec nespustí'],
+      ['@react-three/fiber', 'Canvas orthographic shadows dpr={[1, 2]} · useGLTF("/assets/byt-maketa.glb") · useFrame na otáčanie · drei Html alebo Sprite na štítky']
+    ].map((t) => ({ k: t[0], v: t[1] }));
+
+    return { themes, tiles, rows, editors, secs, anims, three,
+      headGrid: 'hidden items-center gap-x-2 px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3 @lap:grid ' + cols,
+      rowGrid: 'grid grid-cols-2 items-center gap-x-2 gap-y-2 ' + cols };
+  }
+}
+</script>
+</body>
+</html>

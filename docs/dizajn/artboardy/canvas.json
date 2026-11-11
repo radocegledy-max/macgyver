@@ -1,0 +1,38 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-10T12:20:00Z" },
+  "title": "Rozpočet v2 – Izometrická maketa",
+  "launch": { "view": "canvas", "page": "prototyp" },
+  "pages": [
+    { "id": "prototyp", "name": "Prototyp" },
+    { "id": "rezimy", "name": "Tmavý režim a zariadenia" },
+    { "id": "system", "name": "Dizajnový systém a handoff" }
+  ],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 3300, "title": "Rozcestník konfigurátorov · 1440 (celý prototyp)", "page": "prototyp", "expand": "fill", "is_interactive": true },
+    "Stavba.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 3580, "title": "Konfigurátor 1 · Stavba – práca · 1440", "page": "prototyp", "expand": "fill", "is_interactive": true },
+    "Zhrnutie.dc.html": { "x": 3040, "y": 0, "w": 1440, "h": 1820, "title": "Zhrnutie · 1440", "page": "prototyp", "expand": "fill", "is_interactive": true },
+    "Vymery.dc.html": { "x": 4560, "y": 0, "w": 1440, "h": 1360, "title": "Výmery zákazky · 1440", "page": "prototyp", "expand": "fill", "is_interactive": true },
+    "Sprievodca.dc.html": { "x": 6080, "y": 0, "w": 1440, "h": 1560, "title": "Sprievodca nového rozpočtu · 1440", "page": "prototyp", "expand": "fill", "is_interactive": true },
+    "Zakazky.dc.html": { "x": 7600, "y": 0, "w": 1440, "h": 560, "title": "Prehľad zákaziek · 1440", "page": "prototyp", "expand": "fill", "is_interactive": true },
+    "Rozcestnik-tmavy.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 3300, "title": "Rozcestník · tmavý režim · 1440", "page": "rezimy", "expand": "fill", "is_interactive": true },
+    "Stavba-tmava.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 3580, "title": "Stavba – práca · tmavý režim · 1440", "page": "rezimy", "expand": "fill", "is_interactive": true },
+    "Rozcestnik-1024.dc.html": { "x": 3040, "y": 0, "w": 1024, "h": 3740, "title": "Rozcestník · 1024", "page": "rezimy", "expand": "fill", "is_interactive": true },
+    "Stavba-1024.dc.html": { "x": 4144, "y": 0, "w": 1024, "h": 3700, "title": "Stavba – práca · 1024", "page": "rezimy", "expand": "fill", "is_interactive": true },
+    "Rozcestnik-390.dc.html": { "x": 5248, "y": 0, "w": 390, "h": 5260, "title": "Rozcestník · 390", "page": "rezimy", "expand": "fill", "is_interactive": true },
+    "Stavba-390.dc.html": { "x": 5718, "y": 0, "w": 390, "h": 7700, "title": "Stavba – práca · 390", "page": "rezimy", "expand": "fill", "is_interactive": true },
+    "Dizajnovy-system.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 8280, "title": "Dizajnový systém", "page": "system", "expand": "fill" },
+    "Handoff.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 3360, "title": "Handoff", "page": "system", "expand": "fill" }
+  },
+  "order": [
+    "Main.dc.html", "Stavba.dc.html", "Zhrnutie.dc.html", "Vymery.dc.html", "Sprievodca.dc.html", "Zakazky.dc.html",
+    "Rozcestnik-tmavy.dc.html", "Stavba-tmava.dc.html", "Rozcestnik-1024.dc.html", "Stavba-1024.dc.html", "Rozcestnik-390.dc.html", "Stavba-390.dc.html",
+    "Dizajnovy-system.dc.html", "Handoff.dc.html"
+  ],
+  "notes": {
+    "t-prototyp": { "x": 0, "y": -560, "text": "Prototyp · svetlý režim · 1440 px", "kind": "title1", "maxW": 9040, "page": "prototyp" },
+    "t-rezimy": { "x": 0, "y": -560, "text": "Tmavý režim · 1024 px · 390 px", "kind": "title1", "maxW": 6108, "page": "rezimy" },
+    "t-system": { "x": 0, "y": -560, "text": "Dizajnový systém a handoff", "kind": "title1", "maxW": 2960, "page": "system" }
+  },
+  "designSystems": []
+}

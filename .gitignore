@@ -1,0 +1,20 @@
+# závislosti a build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# tajomstvá – nikdy do gitu
+.env
+.env.*
+!.env.example
+
+# lokálne a systémové
+.DS_Store
+*.log
+.tmp/
+zalohy/

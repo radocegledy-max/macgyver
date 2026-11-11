@@ -1,0 +1,1872 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Rozpočet – rozcestník konfigurátorov</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="rozpocet.css">
+<script src="/_blob/7be9121505e0683bec38cdb9c36dba34"></script>
+<script src="/_blob/b6a94283493341204cf081c3344ea6c8"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#3550E6}a:hover{color:#12141C}
+</style>
+</helmet>
+<div data-rz-root data-theme="{{ theme }}" ref="{{ setRoot }}" tabIndex="-1" onKeyDown="{{ rootKey }}" onFocus="{{ cellFocus }}" onBlur="{{ cellBlur }}" onChange="{{ cellChange }}" class="relative min-h-screen outline-none bg-bg font-sans text-[15px] leading-6 text-ink antialiased dots">
+
+<!-- ============ HORNÁ LIŠTA ============ -->
+<header data-rz="top" class="@container sticky top-0 z-50 bg-bg dots">
+  <div class="mx-auto flex h-16 max-w-[1400px] items-center gap-2 px-4 @tab:px-6 @desk:gap-3 @desk:px-10">
+    <button type="button" onClick="{{ goHub }}" aria-label="rozpočet – späť na rozcestník" class="flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl pr-2">
+      <span aria-hidden="true" class="grid grid-cols-2 gap-[3px]">
+        <span class="size-[9px] rounded-[3px] bg-stavba"></span><span class="size-[9px] rounded-[3px] bg-povrchy"></span>
+        <span class="size-[9px] rounded-[3px] bg-interier"></span><span class="size-[9px] rounded-[3px] bg-rezia"></span>
+      </span>
+      <span class="font-display text-[19px] font-bold tracking-tight">rozpočet</span>
+    </button>
+    <button type="button" onClick="{{ goZakazky }}" class="hidden min-h-11 min-w-0 max-w-[250px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-card @desk:flex">
+      <span class="truncate font-semibold text-ink">VZOR – s klimatizáciami</span><span class="shrink-0">· verzia 1</span>
+    </button>
+    <nav aria-label="Obrazovky" class="hidden items-center gap-1 @tab:flex">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="4">
+        <button type="button" onClick="{{ n.go }}" aria-current="{{ n.cur }}" class="{{ n.cls }}">{{ n.label }}</button>
+      </sc-for>
+    </nav>
+    <dl class="ml-auto hidden items-center gap-4 @min-[1360px]:flex">
+      <div class="text-right"><dt class="text-[11px] font-medium leading-4 text-ink-3">bez DPH</dt><dd data-roll="tp" class="text-sm font-semibold leading-5 num">{{ totP }}</dd></div>
+      <div class="text-right"><dt class="text-[11px] font-medium leading-4 text-ink-3">s DPH</dt><dd data-roll="tv" class="text-sm font-semibold leading-5 num">{{ totV }}</dd></div>
+      <div class="text-right"><dt class="text-[11px] font-medium leading-4 text-ink-3">zisk</dt><dd data-roll="tz" class="text-sm font-semibold leading-5 text-profit num">{{ totZ }}</dd></div>
+    </dl>
+    <button type="button" onClick="{{ openPalette }}" class="ml-auto flex h-11 shrink-0 items-center gap-2 rounded-2xl bg-card px-3 text-sm text-ink-2 elev-card @min-[1360px]:ml-1">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <span class="hidden @tab:inline">Hľadať</span>
+      <kbd class="hidden rounded-md bg-card-2 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-2 @tab:inline">Ctrl K</kbd>
+      <span class="sr-only @tab:hidden">Hľadať</span>
+    </button>
+    <button type="button" onClick="{{ toggleTheme }}" aria-label="{{ themeLabel }}" aria-pressed="{{ isDark }}" class="grid size-11 shrink-0 place-items-center rounded-2xl bg-card text-ink-2 elev-card">
+      <sc-if value="{{ !isDark }}" hint-placeholder-val="{{ true }}">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"></path></svg>
+      </sc-if>
+      <sc-if value="{{ isDark }}">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+      </sc-if>
+    </button>
+  </div>
+  <nav aria-label="Obrazovky" class="flex gap-1 overflow-x-auto px-4 pb-2 @tab:hidden">
+    <sc-for list="{{ nav }}" as="n" hint-placeholder-count="4">
+      <button type="button" onClick="{{ n.go }}" aria-current="{{ n.cur }}" class="{{ n.cls }}">{{ n.label }}</button>
+    </sc-for>
+  </nav>
+</header>
+
+<!-- ============ OBRAZOVKA 1 · ROZCESTNÍK ============ -->
+<main data-rz="hub" class="{{ hubCls }}">
+
+  <section data-rz="hero" class="mx-auto grid max-w-[1400px] items-center gap-6 px-4 pt-4 @tab:px-6 @lap:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] @lap:gap-4 @desk:px-10 @desk:pt-6">
+    <div class="min-w-0">
+      <p data-hero class="text-sm font-medium text-ink-2">Zákazka VZOR – s klimatizáciami · verzia 1</p>
+      <p data-hero class="mt-3 flex flex-wrap items-baseline gap-x-3 font-display font-extrabold tracking-tight">
+        <span data-roll="tp" data-rz="hero-sum" class="text-[42px] leading-none num @tab:text-[60px] @desk:text-[82px]">{{ totP }}</span>
+        <span class="text-base font-semibold text-ink-2 @desk:text-xl">bez DPH</span>
+      </p>
+      <ul data-hero class="mt-6 flex flex-wrap gap-2">
+        <li class="flex h-11 items-center gap-2 rounded-full bg-card px-4 text-sm elev-card"><span class="text-ink-2">s DPH 23 %</span><span data-roll="tv" class="font-semibold num">{{ totV }}</span></li>
+        <li class="flex h-11 items-center gap-2 rounded-full bg-card px-4 text-sm elev-card"><span class="text-ink-2">zisk</span><span data-roll="tz" class="font-semibold text-profit num">{{ totZ }}</span></li>
+        <li class="flex h-11 items-center gap-2 rounded-full bg-card px-4 text-sm elev-card"><span class="text-ink-2">prirážka</span><span data-roll="tr" class="font-semibold num">{{ totPrir }}</span></li>
+        <li class="flex h-11 items-center gap-2 rounded-full bg-card px-4 text-sm elev-card"><span class="text-ink-2">marža</span><span data-roll="tm" class="font-semibold num">{{ totMarza }}</span></li>
+      </ul>
+      <div data-hero class="mt-8">
+        <p class="text-[13px] font-medium text-ink-2">Rozdelenie sumy podľa skupín</p>
+        <div class="mt-2 flex h-4 gap-1" role="img" aria-label="{{ stripAria }}">
+          <sc-for list="{{ strip }}" as="s" hint-placeholder-count="4">
+            <span data-seg data-g="{{ s.key }}" class="h-full min-w-1.5 origin-left rounded-full bg-(--g)" style="flex-grow: {{ s.grow }}"></span>
+          </sc-for>
+        </div>
+        <ul class="mt-4 grid gap-x-6 gap-y-2 @tab:grid-cols-2 @lap:grid-cols-1 @desk:grid-cols-2">
+          <sc-for list="{{ strip }}" as="s" hint-placeholder-count="4">
+            <li data-g="{{ s.key }}" class="flex items-baseline gap-2 text-[13px]">
+              <span aria-hidden="true" class="size-2.5 shrink-0 translate-y-px rounded-[4px] bg-(--g)"></span>
+              <span class="min-w-0 truncate text-ink-2">{{ s.name }}</span>
+              <span class="ml-auto shrink-0 font-semibold num">{{ s.sum }}</span>
+              <span class="w-12 shrink-0 text-right text-ink-2 num">{{ s.share }}</span>
+            </li>
+          </sc-for>
+        </ul>
+      </div>
+    </div>
+    <div data-rz="stage" class="relative mx-auto aspect-[1168/880] w-full max-w-[680px] select-none">
+      <img data-rz="stage-img" src="/_blob/94c924ec26152e1f9af638a4487e518a" alt="Izometrická maketa bytu" class="absolute inset-0 size-full object-contain">
+      <sc-if value="{{ use3d }}">
+        <canvas data-rz="three" aria-hidden="true" onPointerDown="{{ dragStart }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onPointerCancel="{{ dragEnd }}" class="absolute inset-0 size-full cursor-grab touch-pan-y opacity-0"></canvas>
+      </sc-if>
+    </div>
+  </section>
+
+  <section class="mx-auto mt-6 max-w-[1400px] px-4 @tab:px-6 @desk:px-10" aria-labelledby="rz-todo">
+    <div data-rz="todo" class="rounded-3xl bg-card p-5 elev-card @desk:flex @desk:items-center @desk:gap-8 @desk:p-6">
+      <div class="flex shrink-0 items-center gap-4">
+        <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label="{{ ringAria }}" class="shrink-0 -rotate-90">
+          <circle cx="38" cy="38" r="30" fill="none" strokeWidth="9" class="stroke-card-2"></circle>
+          <circle data-rz="ring" cx="38" cy="38" r="30" fill="none" strokeWidth="9" strokeLinecap="round" strokeDasharray="188.5" strokeDashoffset="{{ ringOff }}" class="stroke-profit"></circle>
+        </svg>
+        <div>
+          <h2 id="rz-todo" class="font-display text-xl font-bold tracking-tight">Zostáva doriešiť</h2>
+          <p class="text-sm text-ink-2"><span class="font-semibold text-ink num">{{ okCount }}</span> bez upozornení</p>
+        </div>
+      </div>
+      <ul class="mt-4 grid flex-1 gap-2 @tab:grid-cols-2 @desk:mt-0 @desk:grid-cols-4">
+        <sc-for list="{{ todo }}" as="t" hint-placeholder-count="4">
+          <li>
+            <button type="button" data-g="{{ t.g }}" onClick="{{ t.go }}" class="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-card-2 px-3 py-2 text-left">
+              <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-(--g-ink) text-sm font-bold text-card num">{{ t.id }}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold">{{ t.name }}</span>
+                <span class="block truncate text-[13px] font-medium text-warn-ink">{{ t.text }}</span>
+              </span>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" class="shrink-0 text-ink-3"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+    </div>
+  </section>
+
+  <section class="mx-auto mt-10 flex max-w-[1400px] flex-wrap items-center gap-3 px-4 @tab:px-6 @desk:px-10">
+    <div role="group" aria-label="Filter konfigurátorov" class="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
+      <sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+        <button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" class="{{ f.cls }}">{{ f.label }}<span class="ml-1.5 text-xs font-semibold opacity-75 num">{{ f.n }}</span></button>
+      </sc-for>
+    </div>
+    <label class="relative ml-auto block w-full @tab:w-72">
+      <span class="sr-only">Hľadať konfigurátor</span>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input type="search" value="{{ q }}" onChange="{{ onQ }}" placeholder="Hľadať konfigurátor" class="h-11 w-full rounded-2xl bg-card pl-11 pr-3 text-sm elev-card">
+    </label>
+  </section>
+
+  <div data-rz="groups" onKeyDown="{{ tilesKey }}" class="pb-16">
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+      <section data-group="{{ g.key }}" data-g="{{ g.key }}" class="mx-auto mt-10 max-w-[1400px] px-4 @tab:px-6 @desk:px-10" aria-label="{{ g.name }}">
+        <header data-ghead class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span aria-hidden="true" class="size-3.5 translate-y-px rounded-[5px] bg-(--g)"></span>
+          <h2 class="font-display text-[21px] font-bold tracking-tight @desk:text-[25px]">{{ g.name }}</h2>
+          <p class="ml-auto flex items-baseline gap-2 text-sm text-ink-2"><span class="font-display text-lg font-bold text-ink num">{{ g.sum }}</span><span class="num">{{ g.share }} zákazky</span></p>
+        </header>
+        <div class="mt-5 grid grid-cols-1 gap-x-4 gap-y-4 @tab:mt-9 @tab:grid-cols-2 @tab:gap-y-10 @lap:grid-cols-3 @desk:grid-cols-5 @desk:gap-x-5">
+          <sc-for list="{{ g.tiles }}" as="t" hint-placeholder-count="5">
+            <sc-if value="{{ t.std }}" hint-placeholder-val="{{ true }}">
+              <button type="button" data-tile="{{ t.id }}" data-g="{{ t.g }}" aria-label="{{ t.aria }}" onClick="{{ t.open }}" onMouseEnter="{{ tileEnter }}" onMouseMove="{{ tileMove }}" onMouseLeave="{{ tileLeave }}" onFocus="{{ tileEnter }}" onBlur="{{ tileLeave }}" class="relative block w-full rounded-3xl text-left [perspective:1000px]">
+                <span data-tilt class="relative flex h-full items-stretch rounded-3xl bg-card p-2 elev-card [transform-style:preserve-3d] @tab:block @tab:pb-0">
+                  <span data-plate class="relative block min-h-[112px] w-[112px] shrink-0 rounded-[20px] bg-(--g-soft) dots-g [transform-style:preserve-3d] @tab:h-[124px] @tab:w-auto">
+                    <span data-float class="absolute inset-x-0 -bottom-1 -top-3 flex items-center justify-center [transform-style:preserve-3d] @tab:-bottom-3 @tab:-top-8">
+                      <img data-icon src="{{ t.icon }}" alt="" class="h-full w-auto max-w-none object-contain drop-shadow-[0_12px_12px_rgb(22_26_45/0.16)]">
+                    </span>
+                  </span>
+                  <span class="block min-w-0 flex-1 px-3 py-2 @tab:pb-5 @tab:pt-6">
+                    <span class="flex items-baseline justify-between gap-2">
+                      <span data-num class="font-display text-sm font-bold text-ink-3 num">{{ t.num }}</span>
+                      <span class="text-xs font-medium text-ink-3 num">{{ t.share }} zákazky</span>
+                    </span>
+                    <span class="mt-1 block text-[15px] font-semibold leading-5 @tab:min-h-10">{{ t.name }}</span>
+                    <span class="mt-1 block font-display text-[22px] font-bold leading-7 tracking-tight num @tab:mt-2">{{ t.sum }}</span>
+                    <span class="mt-2 flex @tab:mt-3"><span class="{{ t.badge }}"><span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>{{ t.status }}</span></span>
+                  </span>
+                </span>
+              </button>
+            </sc-if>
+            <sc-if value="{{ t.sum19 }}">
+              <button type="button" data-tile="19" data-g="rezia" aria-label="{{ t.aria }}" onClick="{{ t.open }}" onMouseEnter="{{ tileEnter }}" onMouseMove="{{ tileMove }}" onMouseLeave="{{ tileLeave }}" onFocus="{{ tileEnter }}" onBlur="{{ tileLeave }}" class="relative block w-full rounded-3xl text-left [perspective:1000px] @lap:col-span-2">
+                <span data-tilt class="relative flex h-full min-h-[300px] flex-col justify-between rounded-3xl bg-night p-6 text-night-ink elev-card [transform-style:preserve-3d]">
+                  <span data-plate class="absolute inset-0 rounded-3xl opacity-25 dots-g [transform-style:preserve-3d]"></span>
+                  <span data-float class="absolute -top-9 right-3 block h-[210px] [transform-style:preserve-3d] @tab:right-6 @tab:h-[250px]">
+                    <img data-icon src="/_blob/977aad9ef20c716e136f81e134f69592" alt="" class="h-full w-auto max-w-none object-contain drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]">
+                  </span>
+                  <span class="relative block">
+                    <span data-num class="font-display text-sm font-bold opacity-80">Súhrn zákazky</span>
+                    <span class="mt-1 block font-display text-[26px] font-bold tracking-tight">Zhrnutie</span>
+                  </span>
+                  <span class="relative block">
+                    <span class="block text-sm opacity-80">Spolu bez DPH</span>
+                    <span class="block font-display text-[30px] font-extrabold leading-10 tracking-tight num @tab:text-[36px]">{{ totP }}</span>
+                    <span class="mt-1 block text-sm num">s DPH {{ totV }} · zisk {{ totZ }}</span>
+                  </span>
+                </span>
+              </button>
+            </sc-if>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+    <sc-if value="{{ noTiles }}">
+      <p class="mx-auto mt-10 max-w-[1400px] px-4 text-ink-2 @tab:px-6 @desk:px-10">Filtru nezodpovedá žiadny konfigurátor.</p>
+    </sc-if>
+  </div>
+</main>
+
+<!-- ============ VÝMERY ZÁKAZKY ============ -->
+<sc-if value="{{ pgVymery }}">
+  <main class="@container" data-g="stavba">
+    <div class="mx-auto max-w-[1400px] px-4 pb-20 pt-4 @tab:px-6 @desk:px-10 @desk:pt-6">
+      <p class="text-sm font-medium text-ink-2">Zákazka VZOR – s klimatizáciami · verzia 1</p>
+      <h1 class="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight @tab:text-[44px]">Výmery zákazky</h1>
+      <p class="mt-2 max-w-2xl text-sm text-ink-2">Po zmene výmery sa množstvá aj sumy naviazaných položiek prepočítajú. Odvodené výmery sú výraz z ostatných.</p>
+      <div class="mt-8 grid items-start gap-4 @tab:grid-cols-2 @desk:grid-cols-3">
+        <sc-for list="{{ pvCards }}" as="v" hint-placeholder-count="9">
+          <section data-pcard class="rounded-3xl bg-card p-5 elev-card" aria-label="{{ v.name }}">
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="font-display text-lg font-bold tracking-tight">{{ v.name }}</h2>
+              <span class="inline-flex h-6 shrink-0 items-center rounded-md bg-card-2 px-1.5 text-xs font-medium text-ink-2">{{ v.kind }}</span>
+            </div>
+            <sc-if value="{{ v.base }}" hint-placeholder-val="{{ true }}">
+              <label class="mt-3 flex items-center gap-2">
+                <span class="sr-only">{{ v.name }} v m²</span>
+                <input data-k="{{ v.key }}" type="text" inputMode="decimal" value="{{ v.val }}" class="h-14 w-40 rounded-2xl bg-card-2 px-3 text-right font-display text-[26px] font-extrabold tracking-tight num">
+                <span class="text-base text-ink-2">m²</span>
+              </label>
+            </sc-if>
+            <sc-if value="{{ v.derived }}">
+              <p class="mt-3 flex min-h-14 flex-wrap items-center gap-1.5 text-sm">
+                <sc-for list="{{ v.expr }}" as="x"><span class="{{ x.cls }}">{{ x.t }}</span></sc-for>
+                <span class="text-ink-2">=</span>
+                <span class="font-display text-[26px] font-extrabold tracking-tight num">{{ v.val }}</span>
+                <span class="text-base text-ink-2">m²</span>
+              </p>
+            </sc-if>
+            <p class="mt-4 text-[13px] font-semibold text-ink-2">{{ v.cnt }}</p>
+            <ul class="mt-1 flex flex-col">
+              <sc-for list="{{ v.items }}" as="it">
+                <li><button type="button" onClick="{{ it.go }}" class="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 py-1 text-left text-sm hover:bg-card-2">
+                  <span class="min-w-0 flex-1">{{ it.name }}</span>
+                  <span class="shrink-0 text-xs text-ink-3">{{ it.tag }}</span>
+                </button></li>
+              </sc-for>
+            </ul>
+          </section>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+</sc-if>
+
+<!-- ============ PREHĽAD ZÁKAZIEK ============ -->
+<sc-if value="{{ pgZakazky }}">
+  <main class="@container">
+    <div class="mx-auto max-w-[1400px] px-4 pb-20 pt-4 @tab:px-6 @desk:px-10 @desk:pt-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="font-display text-[32px] font-extrabold leading-tight tracking-tight @tab:text-[44px]">Prehľad zákaziek</h1>
+          <p class="mt-2 text-sm text-ink-2">1 zákazka</p>
+        </div>
+        <button type="button" onClick="{{ goWizard }}" class="flex h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-bg">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+          Nový rozpočet
+        </button>
+      </div>
+      <button type="button" data-pcard onClick="{{ goHub }}" class="mt-8 grid w-full gap-x-6 gap-y-4 rounded-3xl bg-card p-5 text-left elev-card @tab:grid-cols-3 @desk:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))_auto] @desk:items-center @desk:p-6">
+        <span class="flex items-center gap-4 @tab:col-span-3 @desk:col-span-1">
+          <img src="/_blob/94c924ec26152e1f9af638a4487e518a" alt="" class="h-16 w-auto shrink-0">
+          <span class="min-w-0">
+            <span class="block font-display text-xl font-bold tracking-tight">VZOR – s klimatizáciami</span>
+            <span class="mt-0.5 block text-sm text-ink-2">verzia 1 · [KLIENT] · [ADRESA]</span>
+          </span>
+        </span>
+        <span><span class="block text-xs text-ink-2">Bez DPH</span><span class="block font-display text-lg font-bold num">{{ totP }}</span></span>
+        <span><span class="block text-xs text-ink-2">S DPH</span><span class="block font-display text-lg font-bold num">{{ totV }}</span></span>
+        <span><span class="block text-xs text-ink-2">Zisk</span><span class="block font-display text-lg font-bold text-profit num">{{ totZ }}</span></span>
+        <span class="inline-flex h-8 items-center gap-1.5 justify-self-start rounded-full bg-warn-soft px-3 text-[13px] font-semibold text-warn-ink @tab:col-span-3 @desk:col-span-1"><span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>{{ okCount }} bez upozornení</span>
+      </button>
+    </div>
+  </main>
+</sc-if>
+
+<!-- ============ SPRIEVODCA NOVÉHO ROZPOČTU S AI PLÁNOM ============ -->
+<sc-if value="{{ pgWizard }}">
+  <main class="@container" data-g="interier">
+    <div class="mx-auto max-w-[1400px] px-4 pb-20 pt-4 @tab:px-6 @desk:px-10 @desk:pt-6">
+      <p class="text-sm font-medium text-ink-2">Nový rozpočet</p>
+      <h1 class="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight @tab:text-[44px]">Sprievodca s AI plánom</h1>
+      <div class="mt-8 grid items-start gap-4 @lap:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <section data-pcard class="rounded-3xl bg-card p-5 elev-card @tab:p-6" aria-labelledby="rz-w1">
+          <h2 id="rz-w1" class="font-display text-lg font-bold tracking-tight">Vstupy</h2>
+          <div class="mt-4 grid grid-cols-2 gap-3">
+            <sc-for list="{{ wizFields }}" as="f" hint-placeholder-count="10">
+              <label class="{{ f.wrap }}">
+                <span class="block text-xs text-ink-2">{{ f.label }}</span>
+                <span class="mt-1 flex h-11 items-center gap-1.5 rounded-xl bg-card-2 px-3">
+                  <input data-w="{{ f.k }}" type="{{ f.type }}" inputMode="{{ f.im }}" value="{{ f.v }}" onChange="{{ onWiz }}" autoComplete="off" class="w-full min-w-0 bg-transparent text-sm num">
+                  <span class="shrink-0 text-sm text-ink-2">{{ f.unit }}</span>
+                </span>
+              </label>
+            </sc-for>
+            <label class="col-span-2 block">
+              <span class="block text-xs text-ink-2">PDF výkres</span>
+              <input type="file" accept="application/pdf" onChange="{{ onWizFile }}" class="mt-1 block w-full rounded-xl bg-card-2 p-1.5 text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-card file:px-4 file:text-sm file:font-semibold file:text-ink">
+            </label>
+          </div>
+          <button type="button" onClick="{{ makePlan }}" class="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-bg">Vytvoriť AI plán</button>
+        </section>
+        <section data-pcard class="rounded-3xl bg-card p-5 elev-card @tab:p-6" aria-labelledby="rz-w2">
+          <div class="flex items-center gap-3">
+            <h2 id="rz-w2" class="font-display text-lg font-bold tracking-tight">AI plán – kontrolný zoznam</h2>
+            <span class="rounded-md bg-ai-soft px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-ai">AI</span>
+          </div>
+          <sc-if value="{{ !plan }}" hint-placeholder-val="{{ true }}">
+            <p class="mt-4 text-sm text-ink-2">Plán sa zobrazí po kliknutí na „Vytvoriť AI plán“.</p>
+          </sc-if>
+          <sc-if value="{{ plan }}">
+            <div data-rz="plan">
+              <h3 class="mt-5 text-[13px] font-semibold text-ink-2">Konfigurátory na zapnutie</h3>
+              <ul class="mt-2 grid gap-x-4 @tab:grid-cols-2">
+                <sc-for list="{{ wizMods }}" as="c" hint-placeholder-count="18">
+                  <li><label data-g="{{ c.g }}" class="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2">
+                    <input type="checkbox" checked="{{ c.on }}" onChange="{{ c.toggle }}" class="size-5 shrink-0 accent-(--g-ink)">
+                    <span class="w-6 shrink-0 text-right text-[13px] text-ink-3 num">{{ c.id }}</span>
+                    <span class="min-w-0 flex-1 truncate">{{ c.name }}</span>
+                  </label></li>
+                </sc-for>
+              </ul>
+              <p class="mt-2 text-[13px] text-ink-2">[ODÔVODNENIE VÝBERU KONFIGURÁTOROV A ZDROJ]</p>
+              <h3 class="mt-6 text-[13px] font-semibold text-ink-2">Odhad výmer</h3>
+              <ul class="mt-2 flex flex-col">
+                <sc-for list="{{ wizVym }}" as="v" hint-placeholder-count="7">
+                  <li class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-1.5 text-sm last:border-0">
+                    <span class="min-w-0 flex-1">{{ v.name }}</span>
+                    <span class="font-semibold num">[ODHAD] m²</span>
+                    <span class="inline-flex h-6 items-center rounded-md bg-warn-soft px-1.5 text-xs font-medium text-warn-ink">odhad, overiť zameraním</span>
+                  </li>
+                </sc-for>
+              </ul>
+              <h3 class="mt-6 text-[13px] font-semibold text-ink-2">Odhad sumy s rozptylom</h3>
+              <p class="mt-2 font-display text-[26px] font-extrabold tracking-tight num">[ODHAD SUMY] € <span class="text-base font-semibold text-ink-2">± [ROZPTYL] %</span></p>
+              <p class="mt-1 text-sm text-ink-2">Rozpočet klienta: <span class="font-semibold text-ink num">{{ wizBudget }}</span></p>
+              <h3 class="mt-6 text-[13px] font-semibold text-ink-2">Otázky na obhliadku</h3>
+              <ol class="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm">
+                <li>[OTÁZKA NA OBHLIADKU 1]</li>
+                <li>[OTÁZKA NA OBHLIADKU 2]</li>
+                <li>[OTÁZKA NA OBHLIADKU 3]</li>
+              </ol>
+              <button type="button" onClick="{{ goHub }}" class="mt-6 flex h-12 w-full items-center justify-center rounded-2xl bg-ink px-5 text-sm font-semibold text-bg">Založiť rozpočet</button>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+    </div>
+  </main>
+</sc-if>
+
+<!-- ============ KONFIGURÁTOR (zdieľaný prvok s dlaždicou) ============ -->
+<sc-if value="{{ modulOpen }}">
+  <div data-rz="ovl" data-g="{{ mod.g }}" class="@container fixed inset-x-0 bottom-0 top-16 z-40 bg-bg dots">
+    <div data-rz="ovl-scroll" class="absolute inset-0 overflow-y-auto overscroll-contain">
+      <div class="mx-auto max-w-[1400px] px-4 pb-28 pt-4 @tab:px-6 @desk:px-10">
+        <button type="button" data-rz="back" onClick="{{ closeModul }}" class="flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+          Rozcestník
+          <kbd class="rounded-md bg-card-2 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-2">Esc</kbd>
+        </button>
+
+        <!-- hlavička modulu -->
+        <header data-rise class="mt-8 rounded-3xl bg-card p-5 elev-card @lap:flex @lap:items-center @lap:gap-8 @lap:p-6">
+          <div class="flex min-w-0 flex-1 items-center gap-4 @tab:gap-6">
+            <span class="relative block size-24 shrink-0 rounded-[20px] bg-(--g-soft) dots-g @tab:size-[132px]">
+              <img data-rz="hdr-icon" src="{{ mod.icon }}" alt="" class="absolute -top-7 left-1/2 h-[128%] w-auto max-w-none -translate-x-1/2 object-contain drop-shadow-[0_14px_14px_rgb(22_26_45/0.18)]">
+            </span>
+            <div class="min-w-0">
+              <p class="text-[13px] font-semibold text-(--g-ink)">{{ mod.over }}</p>
+              <h1 class="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight @tab:text-[34px] @tab:leading-[42px] @desk:text-[40px] @desk:leading-[48px]">{{ mod.name }}</h1>
+              <sc-if value="{{ hasMiss }}">
+                <button type="button" onClick="{{ nextMiss }}" class="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-warn-soft px-4 text-sm font-semibold text-warn-ink">
+                  <span aria-hidden="true" class="size-2 rounded-full bg-warn"></span>{{ missLabel }}
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
+                </button>
+              </sc-if>
+              <sc-if value="{{ stavbaDone }}">
+                <p class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-profit-soft px-3 text-[13px] font-semibold text-profit"><span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>Hotové</p>
+              </sc-if>
+              <sc-if value="{{ isOther }}">
+                <p class="mt-2 text-sm text-ink-2">Predaj bez DPH <span class="font-semibold text-ink num">{{ mod.sum }}</span> · {{ mod.status }}</p>
+              </sc-if>
+            </div>
+          </div>
+          <sc-if value="{{ isStavba }}">
+            <dl class="mt-5 grid shrink-0 grid-cols-2 gap-x-6 gap-y-3 @tab:grid-cols-3 @lap:mt-0 @lap:w-[380px] @desk:w-[460px]">
+              <div class="col-span-2 @tab:col-span-3"><dt class="text-[13px] text-ink-2">Predaj bez DPH</dt><dd data-roll="mp" class="font-display text-[34px] font-extrabold leading-10 tracking-tight num @tab:text-[44px] @tab:leading-[52px]">{{ sP }}</dd></div>
+              <div><dt class="text-xs text-ink-2">Náklad</dt><dd data-roll="mn" class="text-[15px] font-semibold num">{{ sN }}</dd></div>
+              <div><dt class="text-xs text-ink-2">Zisk</dt><dd data-roll="mz" class="text-[15px] font-semibold text-profit num">{{ sZ }}</dd></div>
+              <div><dt class="text-xs text-ink-2">S DPH 23 %</dt><dd data-roll="mv" class="text-[15px] font-semibold num">{{ sV }}</dd></div>
+              <div><dt class="text-xs text-ink-2">Prirážka</dt><dd data-roll="mr" class="text-[15px] font-semibold num">{{ sR }}</dd></div>
+              <div><dt class="text-xs text-ink-2">Marža</dt><dd data-roll="mm" class="text-[15px] font-semibold num">{{ sM }}</dd></div>
+            </dl>
+          </sc-if>
+        </header>
+
+        <!-- ============ OBRAZOVKA 2 · STAVBA – PRÁCA ============ -->
+        <sc-if value="{{ isStavba }}">
+          <div data-rise class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-card p-3 elev-card @tab:px-5">
+            <label for="rz-mk" class="text-sm font-semibold">Prirážka modulu</label>
+            <input id="rz-mk" type="range" min="0" max="50" step="0.5" value="{{ mkRange }}" onChange="{{ onSlider }}" aria-valuetext="{{ mkText }}" class="h-11 min-w-36 flex-1 accent-stavba-ink @tab:max-w-72">
+            <label class="flex h-11 items-center gap-1 rounded-xl bg-card-2 px-3">
+              <span class="sr-only">Prirážka modulu presne, v percentách</span>
+              <input data-k="mk:m" type="text" inputMode="decimal" value="{{ mkV }}" class="w-14 bg-transparent text-right text-sm font-semibold num">
+              <span class="text-sm text-ink-2">%</span>
+            </label>
+            <div role="group" aria-label="Zobrazenie" class="ml-auto flex gap-1 rounded-2xl bg-card-2 p-1">
+              <button type="button" onClick="{{ viewInt }}" aria-pressed="{{ isInt }}" class="{{ vIntCls }}">Interné</button>
+              <button type="button" onClick="{{ viewKli }}" aria-pressed="{{ isClient }}" class="{{ vKliCls }}">Pre klienta</button>
+            </div>
+            <button type="button" onClick="{{ undoBtn }}" disabled="{{ noHist }}" class="flex h-11 items-center gap-2 rounded-2xl bg-card-2 px-3.5 text-sm font-medium disabled:cursor-default disabled:opacity-50">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg>
+              Späť
+              <span class="text-xs text-ink-2 num">{{ histN }}</span>
+              <kbd class="hidden rounded-md bg-card px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-2 @tab:inline">Ctrl Z</kbd>
+            </button>
+          </div>
+
+          <sc-if value="{{ isInt }}">
+            <!-- výmery bytu -->
+            <section data-rise class="mt-7" aria-labelledby="rz-vym">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="rz-vym" class="font-display text-lg font-bold tracking-tight">Výmery bytu</h2>
+                <button type="button" onClick="{{ goVymery }}" class="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-(--g-ink)">Výmery zákazky
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                </button>
+              </div>
+              <ul class="mt-1 flex flex-wrap gap-2">
+                <sc-for list="{{ vym }}" as="v" hint-placeholder-count="9">
+                  <li onMouseEnter="{{ v.enter }}" onMouseLeave="{{ vymLeave }}" class="{{ v.cls }}">
+                    <span class="block text-xs font-medium text-ink-2">{{ v.name }}</span>
+                    <sc-if value="{{ v.base }}" hint-placeholder-val="{{ true }}">
+                      <label class="mt-1 flex items-center gap-1.5">
+                        <span class="sr-only">{{ v.name }} v m²</span>
+                        <input data-k="{{ v.key }}" type="text" inputMode="decimal" value="{{ v.val }}" class="h-11 w-[88px] rounded-xl bg-card-2 px-2 text-right font-display text-base font-bold num">
+                        <span class="text-sm text-ink-2">m²</span>
+                      </label>
+                    </sc-if>
+                    <sc-if value="{{ v.derived }}">
+                      <span class="mt-1 flex min-h-11 flex-wrap items-center gap-1 text-sm">
+                        <sc-for list="{{ v.expr }}" as="x"><span class="{{ x.cls }}">{{ x.t }}</span></sc-for>
+                        <span class="text-ink-2">=</span>
+                        <span class="font-display text-base font-bold num">{{ v.val }}</span>
+                        <span class="text-ink-2">m²</span>
+                      </span>
+                    </sc-if>
+                    <span class="mt-1 block text-xs text-ink-3">{{ v.cnt }}</span>
+                  </li>
+                </sc-for>
+              </ul>
+            </section>
+
+            <!-- sekcie a položky -->
+            <div class="mt-7 flex flex-col gap-3" onKeyDown="{{ gridKey }}" onPaste="{{ gridPaste }}">
+              <sc-for list="{{ secs }}" as="sc" hint-placeholder-count="9">
+                <section data-rise data-sec="{{ sc.i }}" class="rounded-3xl bg-card elev-card" aria-label="{{ sc.name }}">
+                  <h3 class="m-0">
+                    <button type="button" onClick="{{ sc.toggle }}" aria-expanded="{{ sc.open }}" class="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl px-4 py-3 text-left @tab:px-5">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" class="{{ sc.chev }}"><path d="m9 6 6 6-6 6"></path></svg>
+                      <span class="font-display text-sm font-bold text-ink-3 num">{{ sc.num }}</span>
+                      <span class="font-display text-[17px] font-bold tracking-tight">{{ sc.name }}</span>
+                      <span class="text-[13px] text-ink-2">{{ sc.cnt }}</span>
+                      <sc-if value="{{ sc.hasMiss }}"><span class="inline-flex h-7 items-center gap-1.5 rounded-full bg-warn-soft px-2.5 text-xs font-semibold text-warn-ink"><span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>{{ sc.missT }}</span></sc-if>
+                      <span class="ml-auto flex items-center gap-5 text-right">
+                        <span class="hidden text-[13px] text-ink-2 num @tab:block">{{ sc.share }} modulu</span>
+                        <span class="hidden @lap:block"><span class="block text-[11px] leading-4 text-ink-3">náklad</span><span class="block text-sm font-medium leading-5 num">{{ sc.n }}</span></span>
+                        <span><span class="block text-[11px] leading-4 text-ink-3">predaj</span><span class="block font-display text-base font-bold leading-5 num">{{ sc.p }}</span></span>
+                      </span>
+                    </button>
+                  </h3>
+                  <sc-if value="{{ sc.open }}">
+                    <div data-secbody class="px-2 pb-3 @tab:px-3">
+                      <div aria-hidden="true" class="{{ headGrid }}">
+                        <span>#</span><span>Položka</span><span class="text-right">Množstvo</span><span>MJ</span><span class="hidden text-right @desk:block">Nákup / MJ</span><span class="text-right">Predaj / MJ</span><span class="text-right">Spolu</span><span></span>
+                      </div>
+                      <sc-for list="{{ sc.rows }}" as="r" hint-placeholder-count="4">
+                        <div data-row="{{ r.id }}" class="{{ r.cls }}">
+                          <div class="{{ rowGrid }}">
+                            <span class="hidden text-[13px] text-ink-3 num @tab:block">{{ r.n }}</span>
+                            <div class="col-span-2 min-w-0 @tab:col-span-1">
+                              <p class="text-sm font-medium leading-5">{{ r.name }}</p>
+                              <sc-if value="{{ r.hasTags }}">
+                                <p class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  <sc-for list="{{ r.tags }}" as="t">
+                                    <sc-if value="{{ t.btn }}"><button type="button" onClick="{{ t.act }}" class="{{ t.cls }}">{{ t.t }}</button></sc-if>
+                                    <sc-if value="{{ !t.btn }}"><span class="{{ t.cls }}">{{ t.t }}</span></sc-if>
+                                  </sc-for>
+                                </p>
+                              </sc-if>
+                            </div>
+                            <label class="block">
+                              <span class="block text-[11px] text-ink-3 @tab:sr-only">Množstvo {{ r.mjS }}</span>
+                              <input data-k="{{ r.kq }}" data-r="{{ r.ri }}" data-c="0" type="text" inputMode="decimal" aria-label="{{ r.aq }}" value="{{ r.qV }}" class="{{ r.qCls }}">
+                            </label>
+                            <span class="hidden text-[13px] text-ink-2 @tab:block">{{ r.mj }}</span>
+                            <label class="hidden @desk:block">
+                              <span class="sr-only">Nákup / MJ</span>
+                              <input data-k="{{ r.kc }}" data-r="{{ r.ri }}" data-c="1" type="text" inputMode="decimal" aria-label="{{ r.ac }}" value="{{ r.cV }}" readOnly="{{ r.cRo }}" placeholder="—" class="{{ r.cCls }}">
+                            </label>
+                            <label class="block">
+                              <span class="block text-[11px] text-ink-3 @tab:sr-only">Predaj / MJ</span>
+                              <input data-k="{{ r.ks }}" data-r="{{ r.ri }}" data-c="2" type="text" inputMode="decimal" aria-label="{{ r.as }}" value="{{ r.sV }}" placeholder="—" class="{{ r.sCls }}">
+                            </label>
+                            <p class="text-right text-sm font-semibold num"><span class="block text-[11px] font-normal text-ink-3 @tab:hidden">Spolu</span>{{ r.tot }}</p>
+                            <button type="button" onClick="{{ r.toggle }}" aria-expanded="{{ r.detail }}" aria-label="{{ r.ad }}" class="grid size-11 place-items-center justify-self-end rounded-xl text-ink-2 hover:bg-card-2">
+                              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+                            </button>
+                          </div>
+
+                          <!-- duchový riadok AI -->
+                          <sc-if value="{{ r.ghost }}">
+                            <div data-ghost class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-dashed border-ai bg-card px-3 py-2.5 text-sm">
+                              <span class="rounded-md bg-ai-soft px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-ai">AI</span>
+                              <span class="num"><span class="text-ink-2">nákup / MJ</span> — → <span class="font-semibold">{{ r.gCost }}</span></span>
+                              <span class="num"><span class="text-ink-2">predaj / MJ</span> — → <span class="font-semibold">{{ r.gSell }}</span></span>
+                              <span class="num"><span class="text-ink-2">rozdiel</span> <span class="font-semibold">{{ r.gDiff }}</span></span>
+                              <span class="min-w-0 flex-1 basis-56 text-[13px] text-ink-2">{{ r.gWhy }}</span>
+                              <span class="flex gap-2">
+                                <button type="button" onClick="{{ r.gAccept }}" disabled="{{ r.gNo }}" class="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50">Prijať</button>
+                                <button type="button" onClick="{{ r.gReject }}" class="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">Zamietnuť</button>
+                              </span>
+                            </div>
+                          </sc-if>
+
+                          <!-- detail riadku -->
+                          <sc-if value="{{ r.detail }}">
+                            <div data-detail class="mt-2 rounded-2xl bg-card-2 p-4">
+                              <div class="grid gap-6 @lap:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+                                <div>
+                                  <p class="text-[13px] font-semibold">Režim ceny</p>
+                                  <div role="group" aria-label="Režim ceny" class="mt-2 flex flex-wrap gap-1 rounded-2xl bg-card p-1">
+                                    <sc-for list="{{ r.modes }}" as="md"><button type="button" onClick="{{ md.pick }}" aria-pressed="{{ md.on }}" class="{{ md.cls }}">{{ md.label }}</button></sc-for>
+                                  </div>
+                                  <div class="mt-3 grid grid-cols-1 gap-3 @tab:grid-cols-3">
+                                    <sc-for list="{{ r.fields }}" as="f">
+                                      <label class="block">
+                                        <span class="block text-xs text-ink-2">{{ f.label }}</span>
+                                        <span class="{{ f.box }}">
+                                          <input data-k="{{ f.k }}" type="text" inputMode="decimal" value="{{ f.v }}" readOnly="{{ f.ro }}" placeholder="—" class="w-full min-w-0 bg-transparent text-right text-sm font-semibold num">
+                                          <span class="text-sm text-ink-2">{{ f.unit }}</span>
+                                        </span>
+                                      </label>
+                                    </sc-for>
+                                  </div>
+                                  <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-2">
+                                    <div><dt class="text-xs text-ink-2">Prirážka = zisk / náklad</dt><dd class="font-display text-lg font-bold num">{{ r.dPrir }}</dd></div>
+                                    <div><dt class="text-xs text-ink-2">Marža = zisk / predaj</dt><dd class="font-display text-lg font-bold num">{{ r.dMarza }}</dd></div>
+                                    <div><dt class="text-xs text-ink-2">Zisk na položke</dt><dd class="font-display text-lg font-bold text-profit num">{{ r.dZisk }}</dd></div>
+                                  </dl>
+                                </div>
+                                <div class="grid content-start gap-3 @tab:grid-cols-2">
+                                  <label class="block"><span class="block text-xs text-ink-2">Výkres</span><input data-k="{{ r.kVy }}" type="text" value="{{ r.vyV }}" placeholder="—" class="mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm"></label>
+                                  <label class="block"><span class="block text-xs text-ink-2">Dodávateľ</span><input data-k="{{ r.kDo }}" type="text" value="{{ r.doV }}" placeholder="—" class="mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm"></label>
+                                  <label class="block @tab:col-span-2"><span class="block text-xs text-ink-2">Poznámka</span><input data-k="{{ r.kNt }}" type="text" value="{{ r.ntV }}" placeholder="—" class="mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm"></label>
+                                  <p class="text-[13px] text-ink-2 @tab:col-span-2">{{ r.linkInfo }}</p>
+                                </div>
+                              </div>
+                            </div>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </section>
+              </sc-for>
+            </div>
+
+            <!-- spodné karty -->
+            <div class="mt-7 grid gap-4 @lap:grid-cols-3">
+              <section data-rise class="rounded-3xl bg-card p-5 elev-card" aria-labelledby="rz-pozn">
+                <h2 id="rz-pozn" class="font-display text-lg font-bold tracking-tight">Poznámky</h2>
+                <ul class="mt-3 flex flex-col gap-2">
+                  <sc-for list="{{ notes }}" as="nt">
+                    <li><label class="block"><span class="sr-only">{{ nt.label }}</span><textarea data-k="{{ nt.k }}" rows="2" value="{{ nt.v }}" class="block min-h-11 w-full resize-none rounded-xl bg-card-2 px-3 py-2.5 text-sm leading-5"></textarea></label></li>
+                  </sc-for>
+                </ul>
+              </section>
+              <section data-rise class="rounded-3xl bg-card p-5 elev-card" aria-labelledby="rz-term">
+                <h2 id="rz-term" class="font-display text-lg font-bold tracking-tight">Termín</h2>
+                <div role="group" aria-label="Spôsob určenia termínu" class="mt-3 flex gap-1 rounded-2xl bg-card-2 p-1">
+                  <button type="button" onClick="{{ termDohoda }}" aria-pressed="{{ tDohoda }}" class="{{ tDohodaCls }}">Dohodou</button>
+                  <button type="button" onClick="{{ termDatumy }}" aria-pressed="{{ tDatumy }}" class="{{ tDatumyCls }}">Dátumy</button>
+                </div>
+                <sc-if value="{{ tDohoda }}"><p class="mt-4 text-sm text-ink-2">Termín bude určený vzájomnou dohodou.</p></sc-if>
+                <sc-if value="{{ tDatumy }}">
+                  <div class="mt-4 grid grid-cols-2 gap-3">
+                    <label class="block"><span class="block text-xs text-ink-2">Začiatok</span><input type="date" value="{{ tOd }}" onChange="{{ termOd }}" class="mt-1 h-11 w-full rounded-xl bg-card-2 px-3 text-sm num"></label>
+                    <label class="block"><span class="block text-xs text-ink-2">Ukončenie</span><input type="date" value="{{ tDo }}" onChange="{{ termDo }}" class="mt-1 h-11 w-full rounded-xl bg-card-2 px-3 text-sm num"></label>
+                  </div>
+                </sc-if>
+              </section>
+              <section data-rise class="rounded-3xl bg-card p-5 elev-card" aria-labelledby="rz-plat">
+                <h2 id="rz-plat" class="font-display text-lg font-bold tracking-tight">Platobné podmienky</h2>
+                <ol class="mt-4 flex flex-col">
+                  <sc-for list="{{ platby }}" as="pl">
+                    <li class="relative flex gap-3 pb-4 last:pb-0">
+                      <span aria-hidden="true" class="{{ pl.line }}"></span>
+                      <span aria-hidden="true" class="relative mt-3.5 size-3.5 shrink-0 rounded-full bg-(--g) ring-4 ring-card"></span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                          <label class="flex h-11 items-center gap-1 rounded-xl bg-card-2 px-2.5"><span class="sr-only">{{ pl.aria }}</span><input data-k="{{ pl.k }}" type="text" inputMode="decimal" value="{{ pl.v }}" class="w-10 bg-transparent text-right text-sm font-semibold num"><span class="text-sm text-ink-2">%</span></label>
+                          <span class="ml-auto font-display text-base font-bold num">{{ pl.amt }}</span>
+                        </div>
+                        <p class="mt-1 text-[13px] text-ink-2">{{ pl.text }}</p>
+                      </div>
+                    </li>
+                  </sc-for>
+                </ol>
+                <sc-if value="{{ platErr }}"><p role="alert" class="mt-3 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">{{ platErrT }}</p></sc-if>
+              </section>
+            </div>
+          </sc-if>
+
+          <!-- náhľad pre klienta -->
+          <sc-if value="{{ isClient }}">
+            <article data-rise class="mx-auto mt-6 max-w-[940px] rounded-3xl bg-card p-5 elev-card @tab:p-10">
+              <header class="flex flex-wrap items-start justify-between gap-4">
+                <span class="grid h-14 w-44 place-items-center rounded-xl border-2 border-dashed border-line text-sm font-semibold text-ink-2">[LOGO FIRMY]</span>
+                <div class="text-right"><p class="text-[13px] text-ink-2">Cenová ponuka</p><p class="font-display text-lg font-bold">[ČÍSLO PONUKY]</p></div>
+              </header>
+              <h2 class="mt-8 font-display text-[26px] font-extrabold tracking-tight">Stavba – práca</h2>
+              <p class="text-sm text-ink-2">VZOR – s klimatizáciami · verzia 1</p>
+              <sc-if value="{{ hasMiss }}"><p role="status" class="mt-4 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink">Interné upozornenie, v PDF nebude: {{ missLabel }}.</p></sc-if>
+              <div class="mt-6 hidden grid-cols-[minmax(0,1fr)_96px_104px_112px] gap-3 text-[11px] font-semibold uppercase tracking-wide text-ink-3 @tab:grid" aria-hidden="true"><span>Položka</span><span class="text-right">Množstvo</span><span class="text-right">Cena / MJ</span><span class="text-right">Spolu</span></div>
+              <sc-for list="{{ kSecs }}" as="ks">
+                <section class="mt-5">
+                  <h3 class="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-1.5 font-display text-base font-bold"><span>{{ ks.name }}</span><span class="num">{{ ks.p }}</span></h3>
+                  <sc-for list="{{ ks.rows }}" as="kr">
+                    <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm @tab:grid-cols-[minmax(0,1fr)_96px_104px_112px]">
+                      <span class="col-span-2 @tab:col-span-1">{{ kr.name }}</span>
+                      <span class="text-ink-2 num @tab:text-right">{{ kr.qty }}</span>
+                      <span class="hidden text-right num @tab:block">{{ kr.price }}</span>
+                      <span class="text-right font-medium num">{{ kr.tot }}</span>
+                    </div>
+                  </sc-for>
+                </section>
+              </sc-for>
+              <dl class="ml-auto mt-8 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
+                <dt class="text-ink-2">Spolu bez DPH</dt><dd class="text-right font-semibold num">{{ sP }}</dd>
+                <dt class="text-ink-2">DPH 23 %</dt><dd class="text-right font-semibold num">{{ sDph }}</dd>
+                <dt class="font-display text-lg font-bold">Spolu s DPH</dt><dd class="text-right font-display text-lg font-bold num">{{ sV }}</dd>
+              </dl>
+              <div class="mt-8 grid gap-6 @tab:grid-cols-3">
+                <section><h3 class="text-[13px] font-semibold">Poznámky</h3><ul class="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-sm text-ink-2"><sc-for list="{{ notes }}" as="nt"><li>{{ nt.v }}</li></sc-for></ul></section>
+                <section><h3 class="text-[13px] font-semibold">Termín</h3><p class="mt-1.5 text-sm text-ink-2">{{ kTermin }}</p></section>
+                <section><h3 class="text-[13px] font-semibold">Platobné podmienky</h3><ul class="mt-1.5 flex flex-col gap-1 text-sm text-ink-2"><sc-for list="{{ platby }}" as="pl"><li><span class="font-semibold text-ink num">{{ pl.v }} %</span> {{ pl.text }} – <span class="num">{{ pl.amt }}</span></li></sc-for></ul></section>
+              </div>
+            </article>
+          </sc-if>
+        </sc-if>
+
+        <!-- ostatné konfigurátory: vzniknú podľa vzoru Stavba – práca -->
+        <sc-if value="{{ isOther }}">
+          <div data-rise class="mt-4 grid min-h-56 place-items-center rounded-3xl border-2 border-dashed border-line p-8 text-center">
+            <p class="max-w-xl text-sm font-semibold text-ink-2">{{ mod.placeholder }}</p>
+          </div>
+        </sc-if>
+
+        <!-- ============ ZHRNUTIE ============ -->
+        <sc-if value="{{ isZhrnutie }}">
+          <div class="mt-4 grid grid-cols-1 gap-3 @tab:grid-cols-2 @desk:grid-cols-4">
+            <sc-for list="{{ zStats }}" as="st" hint-placeholder-count="4">
+              <div data-rise class="rounded-3xl bg-card p-5 elev-card">
+                <p class="text-[13px] text-ink-2">{{ st.label }}</p>
+                <p class="{{ st.cls }}">{{ st.v }}</p>
+                <p class="mt-1 min-h-4 text-xs text-ink-2 num">{{ st.sub }}</p>
+              </div>
+            </sc-for>
+          </div>
+          <div class="mt-4 grid gap-4 @lap:grid-cols-[320px_minmax(0,1fr)] @desk:grid-cols-[380px_minmax(0,1fr)]">
+            <section data-rise class="self-start rounded-3xl bg-card p-5 elev-card" aria-labelledby="rz-z1">
+              <h2 id="rz-z1" class="font-display text-lg font-bold tracking-tight">Podiely skupín</h2>
+              <div class="relative mx-auto mt-4 size-56">
+                <svg viewBox="0 0 120 120" class="size-full -rotate-90" role="img" aria-label="{{ stripAria }}">
+                  <circle cx="60" cy="60" r="46" fill="none" strokeWidth="15" class="stroke-card-2"></circle>
+                  <sc-for list="{{ zDonut }}" as="d" hint-placeholder-count="4">
+                    <circle data-donut="{{ d.len }}" data-g="{{ d.key }}" cx="60" cy="60" r="46" fill="none" strokeWidth="15" strokeDasharray="{{ d.dash }}" strokeDashoffset="{{ d.off }}" class="stroke-(--g)"></circle>
+                  </sc-for>
+                </svg>
+                <div class="absolute inset-0 grid place-items-center text-center"><div><p class="text-xs text-ink-2">Spolu bez DPH</p><p class="font-display text-[19px] font-extrabold tracking-tight num">{{ totP }}</p></div></div>
+              </div>
+              <ul class="mt-5 flex flex-col gap-2">
+                <sc-for list="{{ strip }}" as="s" hint-placeholder-count="4">
+                  <li data-g="{{ s.key }}" class="flex items-baseline gap-2 text-[13px]">
+                    <span aria-hidden="true" class="size-2.5 shrink-0 translate-y-px rounded-[4px] bg-(--g)"></span>
+                    <span class="min-w-0 truncate text-ink-2">{{ s.name }}</span>
+                    <span class="ml-auto shrink-0 font-semibold num">{{ s.sum }}</span>
+                    <span class="w-12 shrink-0 text-right text-ink-2 num">{{ s.share }}</span>
+                  </li>
+                </sc-for>
+              </ul>
+            </section>
+            <section data-rise class="rounded-3xl bg-card p-3 elev-card @tab:p-5" aria-labelledby="rz-z2">
+              <h2 id="rz-z2" class="px-2 font-display text-lg font-bold tracking-tight">Moduly 1 – 17</h2>
+              <div aria-hidden="true" class="{{ zHead }}"><span>#</span><span>Modul</span><span class="hidden text-right @desk:block">Náklad</span><span class="text-right">Predaj bez DPH</span><span class="text-right">Zisk</span><span class="hidden text-right @desk:block">Prirážka</span><span>Podiel</span></div>
+              <sc-for list="{{ zRows }}" as="z" hint-placeholder-count="17">
+                <button type="button" data-g="{{ z.g }}" onClick="{{ z.go }}" aria-label="{{ z.aria }}" class="{{ zRow }}">
+                  <span class="hidden text-[13px] text-ink-3 num @tab:block">{{ z.id }}</span>
+                  <span class="col-span-2 min-w-0 text-sm font-medium leading-5 @tab:col-span-1">{{ z.name }}</span>
+                  <span class="hidden text-right text-sm text-ink-2 num @desk:block">{{ z.n }}</span>
+                  <span class="text-sm font-semibold num @tab:text-right">{{ z.p }}</span>
+                  <span class="hidden text-right text-sm text-profit num @tab:block">{{ z.z }}</span>
+                  <span class="hidden text-right text-sm text-ink-2 num @desk:block">{{ z.r }}</span>
+                  <span class="flex items-center gap-2"><span class="block h-2 min-w-0 flex-1 rounded-full bg-card-2"><span data-zbar class="block h-full origin-left rounded-full bg-(--g)" style="width: {{ z.w }}"></span></span><span class="w-12 shrink-0 text-right text-xs text-ink-2 num">{{ z.share }}</span></span>
+                </button>
+              </sc-for>
+              <dl class="mt-2 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 rounded-2xl bg-card-2 px-4 py-3 text-sm">
+                <dt class="text-ink-2">Moduly 1 – 17 spolu bez DPH</dt><dd class="text-right font-semibold num">{{ zSub }}</dd>
+              </dl>
+              <h2 class="mt-6 px-2 font-display text-lg font-bold tracking-tight">Režijné náklady</h2>
+              <button type="button" data-g="rezia" onClick="{{ z18.go }}" aria-label="{{ z18.aria }}" class="{{ zRow }}">
+                <span class="hidden text-[13px] text-ink-3 num @tab:block">18</span>
+                <span class="col-span-2 min-w-0 truncate text-sm font-medium @tab:col-span-1">{{ z18.name }}</span>
+                <span class="hidden text-right text-sm text-ink-2 num @desk:block">{{ z18.n }}</span>
+                <span class="text-sm font-semibold num @tab:text-right">{{ z18.p }}</span>
+                <span class="hidden text-right text-sm text-profit num @tab:block">{{ z18.z }}</span>
+                <span class="hidden text-right text-sm text-ink-2 num @desk:block">{{ z18.r }}</span>
+                <span class="flex items-center gap-2"><span class="block h-2 min-w-0 flex-1 rounded-full bg-card-2"><span data-zbar class="block h-full origin-left rounded-full bg-(--g)" style="width: {{ z18.w }}"></span></span><span class="w-12 shrink-0 text-right text-xs text-ink-2 num">{{ z18.share }}</span></span>
+              </button>
+              <dl class="mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-2xl bg-card-2 px-4 py-4 text-sm">
+                <dt class="text-ink-2">Spolu bez DPH</dt><dd class="text-right font-semibold num">{{ totP }}</dd>
+                <dt class="text-ink-2">DPH 23 %</dt><dd class="text-right font-semibold num">{{ totDph }}</dd>
+                <dt class="font-display text-lg font-bold">Spolu s DPH</dt><dd class="text-right font-display text-lg font-bold num">{{ totV }}</dd>
+                <dt class="text-ink-2">Zisk</dt><dd class="text-right font-semibold text-profit num">{{ totZ }}</dd>
+              </dl>
+            </section>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <!-- asistent a kontrola -->
+    <sc-if value="{{ fabOn }}">
+      <button type="button" data-rz="fab" onClick="{{ toggleAsst }}" aria-expanded="{{ asst }}" class="absolute bottom-5 right-5 z-10 flex h-14 items-center gap-3 rounded-full bg-ink pl-5 pr-4 text-sm font-semibold text-bg elev-pop">
+        Asistent a kontrola
+        <span class="grid h-7 min-w-7 place-items-center rounded-full bg-warn px-1.5 text-[13px] font-bold text-[#12141C] num" aria-label="{{ warnAria }}">{{ warnN }}</span>
+      </button>
+    </sc-if>
+    <sc-if value="{{ asst }}">
+      <aside data-rz="asst" role="dialog" aria-label="Asistent a kontrola" class="absolute inset-0 z-20 flex flex-col bg-card elev-pop @tab:inset-y-3 @tab:left-auto @tab:right-3 @tab:w-[460px] @tab:rounded-3xl">
+        <header class="flex items-center gap-3 px-5 pb-3 pt-5">
+          <h2 class="font-display text-xl font-bold tracking-tight">Asistent a kontrola</h2>
+          <span class="rounded-md bg-ai-soft px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-ai">AI</span>
+          <button type="button" data-rz="asst-x" onClick="{{ toggleAsst }}" aria-label="Zavrieť panel" class="ml-auto grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+          </button>
+        </header>
+        <div class="flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
+          <!-- príkazový riadok -->
+          <section aria-labelledby="rz-a1">
+            <h3 id="rz-a1" class="text-[13px] font-semibold text-ink-2">Príkaz v prirodzenom jazyku</h3>
+            <div class="mt-2 flex gap-2">
+              <label class="min-w-0 flex-1"><span class="sr-only">Príkaz</span><input data-rz="cmd" type="text" value="{{ cmd }}" onChange="{{ cmdType }}" onKeyDown="{{ cmdKey }}" placeholder="zaokrúhli predaj na 9 000 €" autoComplete="off" class="h-11 w-full rounded-xl bg-card-2 px-3 text-sm"></label>
+              <button type="button" onClick="{{ cmdRun }}" class="h-11 shrink-0 rounded-xl bg-ink px-4 text-sm font-semibold text-bg">Spustiť</button>
+            </div>
+            <sc-if value="{{ cmdErr }}"><p role="status" class="mt-2 text-[13px] text-ink-2">Príkaz sa nepodarilo rozpoznať. Prototyp pozná príkaz „zaokrúhli predaj na 9 000 €“.</p></sc-if>
+            <sc-if value="{{ cmdOk }}">
+              <div data-rz="cmd-res" class="mt-3 rounded-2xl border-2 border-dashed border-ai p-3">
+                <dl class="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
+                  <dt class="text-ink-2">prirážka</dt><dd class="num"><span class="text-ink-2">{{ cmdR.m0 }}</span> → <span class="font-semibold">{{ cmdR.m1 }}</span></dd>
+                  <dt class="text-ink-2">predaj</dt><dd class="num"><span class="text-ink-2">{{ cmdR.p0 }}</span> → <span class="font-semibold">{{ cmdR.p1 }}</span></dd>
+                </dl>
+                <p class="mt-2 text-[13px] text-ink-2">{{ cmdR.why }}</p>
+                <div class="mt-3 flex gap-2">
+                  <button type="button" onClick="{{ cmdAccept }}" class="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg">Prijať</button>
+                  <button type="button" onClick="{{ cmdReject }}" class="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">Zamietnuť</button>
+                </div>
+              </div>
+            </sc-if>
+          </section>
+          <!-- návrhy cien -->
+          <section class="mt-7" aria-labelledby="rz-a2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="rz-a2" class="text-[13px] font-semibold text-ink-2">{{ sugTitle }}</h3>
+              <sc-if value="{{ sugAny }}"><button type="button" onClick="{{ sugAll }}" disabled="{{ sugAllNo }}" class="h-11 rounded-xl px-2 text-sm font-semibold text-(--g-ink) disabled:cursor-default disabled:opacity-50">Prijať všetky</button></sc-if>
+            </div>
+            <sc-if value="{{ !sugAny }}"><p class="mt-1 text-sm text-ink-2">Žiadne návrhy.</p></sc-if>
+            <ul class="mt-1 flex flex-col gap-2">
+              <sc-for list="{{ sugs }}" as="g">
+                <li class="rounded-2xl bg-card-2 p-3">
+                  <p class="text-sm font-semibold">{{ g.name }}</p>
+                  <p class="mt-0.5 text-sm num"><span class="font-semibold">{{ g.price }}</span> <span class="text-ink-2">– {{ g.why }}</span></p>
+                  <div class="mt-2 flex gap-2">
+                    <button type="button" onClick="{{ g.accept }}" disabled="{{ g.no }}" class="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50">Prijať</button>
+                    <button type="button" onClick="{{ g.reject }}" class="h-11 rounded-xl bg-card px-4 text-sm font-semibold">Zamietnuť</button>
+                    <button type="button" onClick="{{ g.show }}" class="ml-auto h-11 rounded-xl px-2 text-sm font-semibold text-(--g-ink)">Ukázať riadok</button>
+                  </div>
+                </li>
+              </sc-for>
+            </ul>
+          </section>
+          <!-- kontrola súvislostí -->
+          <section class="mt-7" aria-labelledby="rz-a3">
+            <h3 id="rz-a3" class="text-[13px] font-semibold text-ink-2">Kontrola súvislostí</h3>
+            <ul class="mt-2 flex flex-col gap-1">
+              <sc-for list="{{ checks }}" as="c">
+                <li class="flex min-h-11 items-center gap-3 text-sm">
+                  <span aria-hidden="true" class="{{ c.ico }}">{{ c.mark }}</span>
+                  <span class="min-w-0 flex-1">{{ c.t }}</span>
+                  <sc-if value="{{ c.add }}"><button type="button" onClick="{{ addHydro }}" class="h-11 shrink-0 rounded-xl bg-ink px-3.5 text-sm font-semibold text-bg">Pridať položku</button></sc-if>
+                </li>
+              </sc-for>
+            </ul>
+          </section>
+          <!-- zoznam upozornení -->
+          <section class="mt-7" aria-labelledby="rz-a4">
+            <h3 id="rz-a4" class="text-[13px] font-semibold text-ink-2">{{ warnTitle }}</h3>
+            <sc-if value="{{ !warnAny }}"><p class="mt-1 text-sm text-ink-2">Žiadne upozornenia.</p></sc-if>
+            <ul class="mt-2 flex flex-col gap-1">
+              <sc-for list="{{ warns }}" as="w">
+                <li><button type="button" onClick="{{ w.go }}" class="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-card-2">
+                  <span aria-hidden="true" class="size-2 shrink-0 rounded-full bg-warn"></span>
+                  <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ w.name }}</span><span class="block text-[13px] text-warn-ink">{{ w.t }}</span></span>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" class="shrink-0 text-ink-3"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                </button></li>
+              </sc-for>
+            </ul>
+          </section>
+        </div>
+      </aside>
+    </sc-if>
+  </div>
+</sc-if>
+
+<!-- letiaca ikona pri prechode dlaždica → hlavička -->
+<img data-rz="fly" src="{{ flySrc }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-0 top-0 z-[60] size-0 object-contain opacity-0">
+
+<!-- ============ HĽADANIE (Ctrl K) ============ -->
+<sc-if value="{{ palette }}">
+  <div class="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-4 pt-[10vh]" onMouseDown="{{ paletteBg }}">
+    <div role="dialog" aria-modal="true" aria-label="Hľadať" data-rz="palette" class="w-full max-w-xl overflow-hidden rounded-3xl bg-card elev-pop">
+      <label class="flex items-center gap-3 px-5">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" class="shrink-0 text-ink-3"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <span class="sr-only">Hľadať konfigurátor, obrazovku alebo položku</span>
+        <input data-rz="pal-in" type="text" value="{{ pq }}" onChange="{{ palType }}" onKeyDown="{{ palKey }}" placeholder="Hľadať konfigurátor, obrazovku alebo položku" autoComplete="off" class="h-14 w-full bg-transparent text-base">
+        <kbd class="shrink-0 rounded-md bg-card-2 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-2">Esc</kbd>
+      </label>
+      <ul class="max-h-[52vh] overflow-auto p-2 pt-0">
+        <sc-for list="{{ palItems }}" as="r" hint-placeholder-count="6">
+          <li>
+            <button type="button" data-g="{{ r.g }}" onClick="{{ r.go }}" class="{{ r.cls }}">
+              <span class="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-(--g-ink) px-1.5 text-xs font-bold text-card num">{{ r.tag }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ r.label }}</span>
+              <span class="shrink-0 text-xs text-ink-3">{{ r.kind }}</span>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+      <sc-if value="{{ palEmpty }}"><p class="px-5 pb-5 text-sm text-ink-2">Nič sa nenašlo.</p></sc-if>
+    </div>
+  </div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Prototyp"},"screen":{"editor":"enum","options":["hub","stavba","zhrnutie","vymery","sprievodca","zakazky"],"default":"hub","section":"Prototyp"},"plan":{"editor":"boolean","default":false,"section":"Prototyp"},"$preview":{"width":1440,"height":3300}}'>
+/* ===== Rozpočet v2 · prototyp · logika (čísla počíta engine, AI iba navrhuje) ===== */
+const NF2 = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NF4 = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const NF1 = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const NF02 = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const NB = ' ';
+const eur = (x) => NF2.format(x) + NB + '€';
+const pct = (x) => NF1.format(x * 100) + NB + '%';
+const DPH = 0.23;
+
+const ICON = {
+  1: "/_blob/4bbd661f15980fe8a7d8aa701491910f", 2: "/_blob/3d83a2ca28e0ce3aea1af512f6d6464b", 3: "/_blob/ca8a17bac3dc70167fcdefbcb1615225",
+  4: "/_blob/b0207841cb0c347e44d95e1aa47b406b", 5: "/_blob/f876b6f10439f495ca20fa93cd181c1b", 6: "/_blob/519ce070d4f88c9a13aeadbeaf8da1e7",
+  7: "/_blob/c58f08fd77a0e33811a685a8eaab96e6", 8: "/_blob/b3ddd0ac26a96352a0e386f4c6976423", 9: "/_blob/127e0a6e4e4d598f82c1762651a60705",
+  10: "/_blob/e2df057de10764175583b85d2119c060", 11: "/_blob/a294e650e878f52ea3fab34e5d853659", 12: "/_blob/ca348c92695e790874a7b119724bcee4",
+  13: "/_blob/2fd8ba3ad55a05441b5b0443b5f98b53", 14: "/_blob/40e2090f2b4df343b36be5ae3aadfc90", 15: "/_blob/c9a76092ac49d7d4a28599a001adb516",
+  16: "/_blob/a7aa011300538f0998a105a986f58514", 17: "/_blob/926c623f68c8c7110d9d693afd8c3097", 18: "/_blob/68851dfc0973e390d293ce4cd86f40a9",
+  19: "/_blob/977aad9ef20c716e136f81e134f69592"
+};
+const MESH_URL = "/_blob/e5a3089ce1b30bd4af2727aa3c2793e4";
+const TEX_URL = "/_blob/fbbb02dcf46203b8545218d1d33f0bdb";
+
+const GROUPS = [
+  { key: 'stavba', name: 'Stavebné práce a inštalácie', ids: [1, 2, 3, 4, 17], hex: '#3550E6', az: 0.0 },
+  { key: 'povrchy', name: 'Povrchy, okná a dvere', ids: [5, 6, 7, 8, 9, 11], hex: '#C2185B', az: 5.6 },
+  { key: 'interier', name: 'Interiér a vybavenie', ids: [10, 12, 13, 14, 15, 16], hex: '#0B7F5A', az: 0.85 },
+  { key: 'rezia', name: 'Réžia a súhrn', ids: [18], hex: '#6D3FE0', az: 3.9 }
+];
+/* náklad (n) a predaj (p) bez DPH z ROZPOCET_VZOR.xlsx; modul 1 sa počíta naživo zo seedu */
+const MODS = {
+  1: { name: 'Stavba – práca', g: 'stavba', n: 7411.31936, p: 8893.583232 },
+  2: { name: 'Stavba – materiál', g: 'stavba', n: 1709.998, p: 1880.9978, warn: '20 bez ceny' },
+  3: { name: 'Zdravotechnika', g: 'stavba', n: 2293.4, p: 2522.74 },
+  4: { name: 'Elektroinštalácia', g: 'stavba', n: 3218.4919, p: 3615.490822 },
+  5: { name: 'Podlaha', g: 'povrchy', n: 738.578825, p: 955.042196 },
+  6: { name: 'Kamenárstvo', g: 'povrchy', n: 220, p: 242 },
+  7: { name: 'Okná', g: 'povrchy', n: 1855.19, p: 2078.69 },
+  8: { name: 'Kovovýroba', g: 'povrchy', n: 519.11, p: 574.651 },
+  9: { name: 'Batérie / sanita / obklad / dlažba / radiátory', g: 'povrchy', n: 3995.5026, p: 4780.382 },
+  10: { name: 'Svietidlá', g: 'interier', n: 681.6456, p: 983.608 },
+  11: { name: 'Dvere', g: 'povrchy', n: 2376.39, p: 2739.8041 },
+  12: { name: 'Drez, batéria a vybavenie kuchyne', g: 'interier', n: 544.456, p: 653.3472 },
+  13: { name: 'Vstavaný nábytok', g: 'interier', n: 21946.71, p: 25866.052, warn: '3 bez ceny' },
+  14: { name: 'Elektrospotrebiče', g: 'interier', n: 2277.48, p: 2798.5762 },
+  15: { name: 'Čalúnenie', g: 'interier', n: 430, p: 500 },
+  16: { name: 'Mobiliár', g: 'interier', n: 4343.734, p: 5226.2428 },
+  17: { name: 'Klimatizácie', g: 'stavba', n: 0, p: 0, warn: 'chýbajú množstvá' },
+  18: { name: 'Režijné náklady', g: 'rezia', n: 910, p: 1820 },
+  19: { name: 'Zhrnutie', g: 'rezia' }
+};
+const SECS = ['Práce búracie', 'Práce murárske', 'Montáž dverí', 'Montáž podláh', 'Práce obkladačské', 'Práce maliarske', 'Ostatné práce', 'Montáž doplnkov', 'Iné náklady'];
+/* [sekcia, riadok Excelu, predmet, množstvo, MJ, výkres, nákup/MJ, dodávateľ, poznámka, väzba na výmeru, špeciálny režim] */
+const SEED = [
+  [0, 7, 'Demontáž časti nenosných murovaných stien do hr. 100cm', 3.7, 'm2', '02_01', 50],
+  [0, 8, 'Demontáž parapetných dosiek', 2, 'ks', '02_01', 50],
+  [0, 9, 'Demontáž pôvodných vchodových dverí a zárubne (výsek zárubne a príprava staveb. otvoru)', 1, 'ks', '02_01', 56, 'Majer', 'bezpecnostne dvere'],
+  [0, 10, 'Odstránenie starej omietky vo všetkých miestnostiach', 72.8, 'm2', '02_01', 4, null, null, 'steny'],
+  [0, 11, 'Odstránenie časti kovovej konštrukcie pôvodnej stúpačky', 1, 'ks', '02_01', 20],
+  [0, 12, 'Odstránenie oceľovej zárubne', 1, 'ks', '02_01', 30],
+  [1, 18, 'Murovanie do hrúbky 50 mm', 2.3, 'm2', '03_01', 15],
+  [1, 19, 'Murovanie do hrúbky 100 mm', 8, 'm2', '03_01', 15.5],
+  [1, 20, 'Úprava dverného otvoru', 1, 'ks', '03_01', 35],
+  [1, 21, 'Montáž sádrokartónových stien', 7.4, 'm2', '08_02', 22.98],
+  [1, 22, 'Montáž sádrokartónových stropov', 36, 'm2', '08_02', 30, null, null, 'stropy'],
+  [1, 23, 'Úprava okenných špaliet a parapetov', 2, 'ks', '03_01', 60],
+  [1, 24, 'Vyspravenie drážkovania rozvodov', 1, 'ks', null, 120],
+  [1, 25, 'Penetrovanie stien murárske práce', 72.8, 'm2', '08_01', 0.8, null, null, 'steny', { broken: true }],
+  [1, 26, 'Montáž podomietkovej sieťky steny', 72.8, 'm2', '08_01', 8.5, null, null, 'steny'],
+  [1, 27, 'Stierkovanie stien - sadrová omietka', 72.8, 'm2', '08_01', 10, null, null, 'steny'],
+  [1, 28, 'Montáž rozvodov - vzduchotechnika', 2, 'ks', null, null],
+  [1, 29, 'Nivelizácia do hr. 3 mm', 36.64, 'm2', '08_01', 6.493, null, null, 'podlahy'],
+  [2, 35, 'Montáž stavebného púzdra', 1, 'ks', '08_01', 80],
+  [2, 36, 'Osadenie zárubne 150 mm a vybetónovanie', 1, 'ks', '08_01', 66, 'Majer'],
+  [2, 37, 'Osadenie a nastavenie bezpečnostných dverí', 1, 'ks', '08_01', 44.7, 'Majer'],
+  [2, 38, 'Montáž príslušenstva prahu a vysprávka špaliet', 1, 'ks', '08_01', 66.8, 'Majer'],
+  [2, 39, 'Osadenie interiérových dverí', 3, 'ks', null, null],
+  [2, 40, 'Montáž kovania', 3, 'ks', null, null],
+  [2, 41, 'Skrátenie/úprava dverí', 1, 'ks', null, null],
+  [2, 42, 'Doprava odvoz odpadu', 1, 'ks', '08_01', 62.5, 'Majer', null, null, { fixed: 75 }],
+  [3, 47, 'Montáž soklových profilov', 15, 'bm', '08_01', 3],
+  [3, 48, 'Montáž prechodových profilov', 1, 'bm', '08_01', 12],
+  [3, 49, 'Pokládka plávajúcej podlahy', 30.24, 'm2', '08_01', 6.95, null, null, 'laminat'],
+  [3, 50, 'Pokládka dlažby 60 x 60cm', 6.4, 'm2', '08_01', 35, null, null, 'dlazba'],
+  [3, 51, 'Špárovanie dlažby s rozmerom 60 x 60 cm', 6.4, 'm2', '08_01', 3, null, null, 'dlazba'],
+  [4, 56, 'Montáž obkladu s rozmerom 120 x 60 cm', 14.3, 'm2', '09_02', 40, null, null, 'obklad'],
+  [4, 57, 'Špárovanie obkladu s rozmerom 120 x 60 cm', 14.3, 'm2', '09_02', 4, null, null, 'obklad'],
+  [4, 58, 'Montáž obkladu s rozmerom 30 x 30cm podložené na sieťke (5 x 15) cm', 2.5, 'm2', '09_02', 65, null, null, 'mozaika'],
+  [4, 59, 'Špárovanie obkladu s rozmerom 30 x 30 (5 x 15) cm', 2.5, 'm2', '09_02', 15, null, null, 'mozaika'],
+  [4, 60, 'Osadenie ukončovacách líšt L rofil do dverného prechodu', 4.5, 'bm', '09_02', 10],
+  [4, 61, 'Jolly hrana', 7.7, 'm', '09_02', 30],
+  [4, 62, 'Silikónovanie', 12.5, 'bm', '09_02', 4],
+  [4, 63, 'Vykružovanie otvorov', 15, 'ks', '09_02', 4],
+  [4, 64, 'Osadenie poličiek pod obklad sprch kút 1 ks', 1, 'ks', '09_02', 20],
+  [5, 70, 'Penetrovanie maliarske, steny', 72.8, 'm2', '08_01', 1.4973, null, null, 'steny'],
+  [5, 71, 'Maľovanie jednofarebne steny, DULUX K 5.07.77 zelená', 13.2, 'm2', '08_01', 3.485, null, null, 'zelena'],
+  [5, 72, 'Maľovanie jednofarebne steny a stropy, DULUX GN.01.89 biela', 95.6, 'm2', '08_01', 3.034, null, null, 'biela'],
+  [5, 73, 'Penetrovanie maliarske, stropy', 36, 'm2', '08_01', 2, null, null, 'stropy'],
+  [6, 79, 'Hrubé čistenie', 1, 'ks', null, 150],
+  [6, 80, 'Zakrývanie', 1, 'ks', null, 80],
+  [6, 81, 'Vynáška materiálu', 1, 'ks', null, 220],
+  [7, 87, 'Montáž vešiaka pre uteráky', 2, 'ks', null, 10],
+  [7, 88, 'Montáž garniže', 2, 'ks', null, 20],
+  [8, 94, 'Prenájom a odvoz kontajnera na odpad', 1, 'ks', null, 160, null, null, null, { own: 0.2 }],
+  [8, 95, 'Presun stavebných hmôt (1t)', 1, 'ks', null, 150]
+];
+const VYM = [
+  { k: 'steny', name: 'Plocha stien' }, { k: 'stropy', name: 'Plocha stropov' }, { k: 'laminat', name: 'Podlaha – laminát' },
+  { k: 'dlazba', name: 'Dlažba 60 × 60' }, { k: 'podlahy', name: 'Podlahy spolu', expr: [['laminat', 'Laminát'], '+', ['dlazba', 'Dlažba']] },
+  { k: 'obklad', name: 'Obklad 120 × 60' }, { k: 'mozaika', name: 'Mozaika 30 × 30' }, { k: 'zelena', name: 'Maľba zelená' },
+  { k: 'biela', name: 'Maľba biela', expr: [['steny', 'Steny'], '+', ['stropy', 'Stropy'], '−', ['zelena', 'Zelená']] }
+];
+const VNAME = {}; VYM.forEach((v) => { VNAME[v.k] = v.name; });
+
+function seedModel() {
+  return {
+    markup: 0.2,
+    vym: { steny: 72.8, stropy: 36, laminat: 30.24, dlazba: 6.4, obklad: 14.3, mozaika: 2.5, zelena: 13.2 },
+    items: SEED.map((r) => {
+      const x = r[10] || {};
+      return { id: 'r' + r[1], sec: r[0], name: r[2], qty: r[3], mj: r[4], vykres: r[5] || '', cost: r[6] == null ? null : r[6], dod: r[7] || '', note: r[8] || '',
+        link: r[9] || null, broken: !!x.broken, mode: x.fixed != null ? 'fixed' : x.own != null ? 'own' : 'inherit', own: x.own != null ? x.own : 0.2, fixed: x.fixed != null ? x.fixed : null, list: null, rabat: 0 };
+    }),
+    notes: ['V cene nie je zahrnutý prípadný náter zárubne vchodových dverí.', 'Nivelácia do hrúbky 3 mm.'],
+    termin: { mode: 'dohoda', od: '', do: '' },
+    platby: [{ pct: 50, text: 'po podpise ZoD' }, { pct: 50, text: 'po ukončení prác a podpise preberacieho protokolu' }]
+  };
+}
+function vymVal(m, k) {
+  const v = m.vym;
+  if (k === 'podlahy') return v.laminat + v.dlazba;
+  if (k === 'biela') return v.steny + v.stropy - v.zelena;
+  return v[k];
+}
+function calcItem(m, it) {
+  const linked = !!(it.link && !it.broken);
+  const qty = linked ? vymVal(m, it.link) : it.qty;
+  let cost = it.cost, sell = null;
+  if (it.mode === 'fixed') sell = it.fixed;
+  else if (it.mode === 'list') { sell = it.list; cost = it.list != null ? it.list * (1 - (it.rabat || 0)) : null; }
+  else if (it.mode === 'own') sell = cost != null ? cost * (1 + it.own) : null;
+  else sell = cost != null ? cost * (1 + m.markup) : null;
+  const miss = cost == null || sell == null;
+  const q = qty == null ? 0 : qty;
+  return { linked, qty, cost, sell, miss, tc: miss ? 0 : q * cost, ts: miss ? 0 : q * sell };
+}
+function calcModel(m) {
+  const secs = SECS.map(() => ({ n: 0, p: 0, cnt: 0, miss: 0 }));
+  let n = 0, p = 0, miss = 0;
+  const rows = m.items.map((it) => {
+    const c = calcItem(m, it), s = secs[it.sec];
+    s.n += c.tc; s.p += c.ts; s.cnt += 1; if (c.miss) { s.miss += 1; miss += 1; }
+    n += c.tc; p += c.ts;
+    return c;
+  });
+  return { rows, secs, n, p, z: p - n, miss, prir: n ? (p - n) / n : 0, marza: p ? (p - n) / p : 0, v: p * (1 + DPH) };
+}
+const plural = (n, a, b, c) => n + NB + (n === 1 ? a : n >= 2 && n <= 4 ? b : c);
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const p = props || {};
+    const scr = p.screen || 'hub';
+    this.state = {
+      theme: p.theme === 'dark' ? 'dark' : 'light',
+      page: ['vymery', 'sprievodca', 'zakazky'].indexOf(scr) >= 0 ? scr : 'hub',
+      modul: scr === 'stavba' ? 1 : scr === 'zhrnutie' ? 19 : null,
+      filter: 'all', q: '', palette: false, pq: '', pi: 0, use3d: false, flySrc: ICON[1],
+      m: seedModel(), hist: [],
+      open: { 1: true, 2: true }, detail: null, edit: null, hoverVym: null, view: 'int', asst: false,
+      cmd: '', cmdRes: null, sug: {}, hydro: false, missIdx: 0,
+      wiz: { typ: '', plocha: '', vyska: '', izby: '', kup: '', wc: '', rozsah: '', standard: '', rozpocet: '', termin: '', pdf: '' }, plan: !!p.plan && p.plan !== 'false'
+    };
+    this._an = new WeakMap();
+    this._rollPrev = {};
+    this._rv = {};
+    this._revealed = {};
+    this._timers = [];
+    this._obs = [];
+    this.setRoot = (el) => { if (el) this.root = el; };
+    const bind = ['rootKey', 'tilesKey', 'tileEnter', 'tileMove', 'tileLeave', 'toggleTheme', 'openPalette', 'paletteBg', 'palType', 'palKey', 'onQ', 'dragStart', 'dragMove', 'dragEnd', 'cellFocus', 'cellBlur', 'cellChange', 'closeModul', 'gridKey', 'gridPaste', 'onSlider', 'nextMiss', 'toggleAsst', 'cmdType', 'cmdKey', 'cmdRun', 'cmdAccept', 'cmdReject', 'sugAll', 'addHydro', 'onWiz', 'onWizFile', 'makePlan'];
+    bind.forEach((k) => { this[k] = this[k].bind(this); });
+    this.goHub = () => this.go('hub');
+    this.goZakazky = () => this.go('zakazky');
+  }
+
+  /* ---------- životný cyklus ---------- */
+  componentDidMount() {
+    this.A = window.anime || null;
+    this.rm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!this.root) this.root = document.querySelector('[data-rz-root]');
+    if (this.root) this.root.__rz = this;
+    const w = this.root ? this.root.clientWidth : 0;
+    if (!this.rm && w >= 768 && window.THREE) this.setState({ use3d: true });
+    this.syncRolls(true);
+    if (this.state.modul) this.lockScroll(true);
+    if (this.state.modul === 19) this.animZhrnutie();
+    if (this.state.page !== 'hub') this.animPage();
+    if (this.hubVisible()) this.introHub();
+    this.afterRender();
+  }
+  componentDidUpdate(prev) {
+    if (prev && this.props && prev.theme !== this.props.theme && this.props.theme) this.setState({ theme: this.props.theme === 'dark' ? 'dark' : 'light' });
+    if (this.state.use3d && !this.t3) this.initThree();
+    this.syncRolls(false);
+    if (this.hubVisible()) { if (!this._introDone) this.introHub(); else this.startFloat(); }
+    this.afterRender();
+  }
+  componentWillUnmount() {
+    this._timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
+    this._obs.forEach((o) => { try { o.revert ? o.revert() : o.disconnect(); } catch (e) {} });
+    if (this.t3) { cancelAnimationFrame(this.t3.raf); try { this.t3.renderer.dispose(); } catch (e) {} this.t3 = null; }
+    this.lockScroll(false);
+  }
+  /* keď sa prvok s focusom odpojí (hľadanie, panel), vráti focus do aplikácie, aby ďalej fungovali skratky */
+  afterRender() {
+    if (!this._hadFocus || this._rf) return;
+    this._rf = setTimeout(() => { this._rf = 0; if (this.root && (!document.activeElement || document.activeElement === document.body)) { try { this.root.focus({ preventScroll: true }); } catch (e) {} } }, 80);
+    this._timers.push(this._rf);
+  }
+  hubVisible() { return this.state.page === 'hub' && !this.state.modul; }
+  lockScroll(on) { try { document.documentElement.style.overflow = on ? 'hidden' : ''; } catch (e) {} }
+  $(sel) { return this.root ? this.root.querySelector(sel) : null; }
+  $$(sel) { return this.root ? Array.prototype.slice.call(this.root.querySelectorAll(sel)) : []; }
+
+  /* ---------- čísla, ktoré sa pri zmene plynulo pretočia ---------- */
+  fmtRoll(key, v) { return key === 'tr' || key === 'tm' || key === 'mr' || key === 'mm' ? pct(v) : eur(v); }
+  syncRolls(first) {
+    const A = this.A, rv = this._rv, prev = this._rollPrev, changed = {};
+    Object.keys(rv).forEach((k) => { if (prev[k] !== undefined && Math.abs(prev[k] - rv[k]) > 0.00005) changed[k] = prev[k]; });
+    if (A && !this.rm && !first) {
+      this.$$('[data-roll]').forEach((el) => {
+        const k = el.getAttribute('data-roll');
+        if (changed[k] === undefined) return;
+        const span = el.querySelector('.sc-interp') || el, tn = span.firstChild;
+        if (!tn || tn.nodeType !== 3) return;
+        if (el._rzRoll) el._rzRoll.pause();
+        const o = { v: changed[k] };
+        el._rzRoll = A.animate(o, { v: rv[k], duration: 280, ease: 'outCubic', onUpdate: () => { tn.nodeValue = this.fmtRoll(k, o.v); }, onComplete: () => { tn.nodeValue = this.fmtRoll(k, this._rv[k]); } });
+        if (!el._rzFl) { el._rzFl = 1; const base = getComputedStyle(el).color; A.animate(el, { color: [this.cssVar(el, '--g') || this.cssVar(this.root, '--color-stavba'), base], duration: 300, ease: 'outCubic', onComplete: () => { el._rzFl = 0; el.style.color = ''; } }); }
+      });
+    }
+    Object.keys(rv).forEach((k) => { prev[k] = rv[k]; });
+  }
+
+  /* ---------- navigácia ---------- */
+  go(page) {
+    const done = () => { try { window.scrollTo(0, 0); } catch (e) {} this.animPage(); };
+    if (this.state.modul) { this.lockScroll(false); }
+    this.setState({ page, modul: null, detail: null, asst: false, palette: false }, done);
+  }
+  toggleTheme() { this.setState({ theme: this.state.theme === 'dark' ? 'light' : 'dark' }); }
+  rect(el) { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; }
+  openModul(id, extra) {
+    if (this.state.modul === id) { if (extra) this.setState(extra); return; }
+    const tile = this.state.page === 'hub' && !this.state.modul ? this.$('[data-tile="' + id + '"]') : null;
+    const from = tile ? this.rect(tile) : null;
+    const iconEl = tile ? tile.querySelector('[data-icon]') : null;
+    const iFrom = iconEl ? this.rect(iconEl) : null;
+    this.blur3d();
+    this.setState(Object.assign({ page: 'hub', modul: id, palette: false, detail: null, asst: false, flySrc: ICON[id] || ICON[1] }, extra || {}), () => this.animOpen(from, iFrom, iconEl));
+  }
+  animOpen(from, iFrom, iconEl) {
+    const A = this.A, ovl = this.$('[data-rz="ovl"]');
+    this.lockScroll(true);
+    if (!ovl) return;
+    if (this.state.modul === 19) this.animZhrnutie();
+    const sc = this.$('[data-rz="ovl-scroll"]'); if (sc) sc.scrollTop = 0;
+    const back = this.$('[data-rz="back"]'); if (back) { try { back.focus({ preventScroll: true }); } catch (e) {} }
+    if (!A || this.rm) return;
+    try {
+      if (!from) { A.animate(ovl, { opacity: [0, 1], duration: 200, ease: 'outCubic', onComplete: () => { ovl.style.opacity = ''; } }); return; }
+      const o = ovl.getBoundingClientRect();
+      const ins = { t: Math.max(0, from.top - o.top), r: Math.max(0, o.right - from.right), b: Math.max(0, o.bottom - from.bottom), l: Math.max(0, from.left - o.left), rad: 24 };
+      const put = () => { ovl.style.clipPath = 'inset(' + ins.t + 'px ' + ins.r + 'px ' + ins.b + 'px ' + ins.l + 'px round ' + ins.rad + 'px)'; };
+      put();
+      A.animate(ins, { t: 0, r: 0, b: 0, l: 0, rad: 0, duration: 430, ease: 'inOutCubic', onUpdate: put, onComplete: () => { ovl.style.clipPath = ''; } });
+      const fly = this.$('[data-rz="fly"]'), hi = ovl.querySelector('[data-rz="hdr-icon"]');
+      if (fly && hi && iFrom) {
+        const to = hi.getBoundingClientRect();
+        hi.style.opacity = '0'; iconEl.style.opacity = '0';
+        Object.assign(fly.style, { left: iFrom.left + 'px', top: iFrom.top + 'px', width: iFrom.width + 'px', height: iFrom.height + 'px', opacity: '1' });
+        A.animate(fly, { left: to.left, top: to.top, width: to.width, height: to.height, duration: 430, ease: 'inOutCubic', onComplete: () => { fly.style.opacity = '0'; hi.style.opacity = ''; iconEl.style.opacity = ''; } });
+      }
+      const rise = Array.prototype.slice.call(ovl.querySelectorAll('[data-rise]'));
+      if (rise.length) A.animate(rise, { opacity: [0, 1], y: [16, 0], delay: A.stagger(35, { start: 170 }), duration: 260, ease: 'outCubic', onComplete: () => { rise.forEach((el) => { el.style.opacity = ''; el.style.transform = ''; }); } });
+    } catch (e) { ovl.style.clipPath = ''; ovl.style.opacity = ''; console.error('[rz] animOpen', e); }
+  }
+  closeModul() {
+    const id = this.state.modul; if (!id || this._closing) return;
+    const A = this.A, ovl = this.$('[data-rz="ovl"]'), tile = this.$('[data-tile="' + id + '"]');
+    const finish = () => {
+      this._closing = false; this.lockScroll(false);
+      this.setState({ modul: null, detail: null, asst: false }, () => { const t = this.$('[data-tile="' + id + '"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (e) {} } });
+    };
+    if (!A || this.rm || !ovl || !tile) { finish(); return; }
+    try {
+      this._closing = true;
+      const o = ovl.getBoundingClientRect(), to = tile.getBoundingClientRect();
+      const ins = { t: 0, r: 0, b: 0, l: 0, rad: 0 };
+      const put = () => { ovl.style.clipPath = 'inset(' + ins.t + 'px ' + ins.r + 'px ' + ins.b + 'px ' + ins.l + 'px round ' + ins.rad + 'px)'; };
+      A.animate(ins, { t: Math.max(0, Math.min(o.height, to.top - o.top)), r: Math.max(0, o.right - to.right), b: Math.max(0, Math.min(o.height, o.bottom - to.bottom)), l: Math.max(0, to.left - o.left), rad: 24, duration: 400, ease: 'inOutCubic', onUpdate: put, onComplete: finish });
+      const fly = this.$('[data-rz="fly"]'), hi = ovl.querySelector('[data-rz="hdr-icon"]'), iconEl = tile.querySelector('[data-icon]');
+      if (fly && hi && iconEl) {
+        const a = hi.getBoundingClientRect(), b = iconEl.getBoundingClientRect();
+        hi.style.opacity = '0'; iconEl.style.opacity = '0';
+        Object.assign(fly.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', opacity: '1' });
+        A.animate(fly, { left: b.left, top: b.top, width: b.width, height: b.height, duration: 400, ease: 'inOutCubic', onComplete: () => { fly.style.opacity = '0'; iconEl.style.opacity = ''; } });
+      }
+    } catch (e) { console.error('[rz] closeModul', e); finish(); }
+  }
+
+  /* ---------- klávesnica ---------- */
+  rootKey(e) {
+    const k = e.key, t = e.target, tag = ((t && t.tagName) || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (k === 'k' || k === 'K')) { e.preventDefault(); this.openPalette(); return; }
+    if (mod && (k === 'z' || k === 'Z') && this.state.modul === 1 && !this.state.edit) { e.preventDefault(); this.undo(); return; }
+    if (k === 'Escape') {
+      if (this.state.palette) { this.setState({ palette: false }); return; }
+      if (this.state.edit) return;
+      if (this.state.asst) { this.setState({ asst: false }); return; }
+      if (this.state.detail) { this.setState({ detail: null }); return; }
+      if (this.state.modul) { this.closeModul(); return; }
+    }
+    if (!typing && !mod && this.hubVisible() && !this.state.palette && /^[0-9]$/.test(k)) {
+      this._dig = (this._dig || '') + k;
+      clearTimeout(this._digT);
+      const fire = () => { const n = parseInt(this._dig, 10); this._dig = ''; if (n >= 1 && n <= 18) this.openModul(n); };
+      if (this._dig.length >= 2 || this._dig !== '1') fire(); else { this._digT = setTimeout(fire, 600); this._timers.push(this._digT); }
+    }
+  }
+  tilesKey(e) {
+    const k = e.key; if (k.indexOf('Arrow') !== 0) return;
+    const cur = e.target && e.target.closest ? e.target.closest('[data-tile]') : null; if (!cur) return;
+    const all = this.$$('[data-tile]'); const i = all.indexOf(cur); if (i < 0) return;
+    let next = null;
+    if (k === 'ArrowRight') next = all[i + 1]; else if (k === 'ArrowLeft') next = all[i - 1];
+    else {
+      const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, dir = k === 'ArrowDown' ? 1 : -1;
+      let best = Infinity;
+      all.forEach((el) => {
+        const b = el.getBoundingClientRect(); const dy = (b.top - r.top) * dir; if (dy < 20) return;
+        const d = dy * 3 + Math.abs(b.left + b.width / 2 - cx); if (d < best) { best = d; next = el; }
+      });
+    }
+    if (next) { e.preventDefault(); next.focus(); }
+  }
+
+  /* ---------- dlaždice: naklopenie za kurzorom ---------- */
+  cssVar(el, name) { return getComputedStyle(el).getPropertyValue(name).trim(); }
+  tileEnter(e) {
+    const el = e.currentTarget; this.focus3d(el.getAttribute('data-g'));
+    const A = this.A; if (!A || this.rm) return;
+    const icon = el.querySelector('[data-icon]'), plate = el.querySelector('[data-plate]'), num = el.querySelector('[data-num]');
+    if (icon) A.animate(icon, { translateZ: 44, scale: 1.1, duration: 240, ease: 'outCubic' });
+    if (plate) A.animate(plate, { scale: 1.04, duration: 240, ease: 'outCubic' });
+    if (num && el.getAttribute('data-tile') !== '19') A.animate(num, { color: this.cssVar(el, '--g-ink'), duration: 200, ease: 'outCubic' });
+  }
+  tileMove(e) {
+    const A = this.A; if (!A || this.rm) return;
+    const el = e.currentTarget, r = el.getBoundingClientRect(), tilt = el.querySelector('[data-tilt]'); if (!tilt) return;
+    const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
+    let an = this._an.get(tilt);
+    if (!an) { an = A.createAnimatable(tilt, { rotateX: 140, rotateY: 140, ease: 'out(3)' }); this._an.set(tilt, an); }
+    an.rotateY(px * 13); an.rotateX(-py * 11);
+  }
+  tileLeave(e) {
+    const el = e.currentTarget; this.blur3d();
+    const A = this.A; if (!A || this.rm) return;
+    const tilt = el.querySelector('[data-tilt]'), icon = el.querySelector('[data-icon]'), plate = el.querySelector('[data-plate]'), num = el.querySelector('[data-num]');
+    const sp = A.spring({ bounce: 0.5, duration: 480 });
+    const an = this._an.get(tilt);
+    if (an) { an.rotateX(0, 480, sp); an.rotateY(0, 480, sp); }
+    if (icon) A.animate(icon, { translateZ: 0, scale: 1, ease: sp });
+    if (plate) A.animate(plate, { scale: 1, ease: sp });
+    if (num && el.getAttribute('data-tile') !== '19') A.animate(num, { color: this.cssVar(this.root, '--color-ink-3'), duration: 220, ease: 'outCubic', onComplete: () => { num.style.color = ''; } });
+  }
+
+  /* ---------- život na rozcestníku (anime.js) ---------- */
+  introHub() {
+    const A = this.A; this._introDone = true;
+    if (!A || this.rm || !this.root) return;
+    try {
+      const total = this._rv.tp;
+      const sumEl = this.$('[data-rz="hero-sum"]');
+      if (sumEl) { const span = sumEl.querySelector('.sc-interp') || sumEl, tn = span.firstChild; if (tn && tn.nodeType === 3) { const o = { v: 0 }; sumEl._rzRoll = A.animate(o, { v: total, duration: 1100, ease: 'outExpo', onUpdate: () => { tn.nodeValue = eur(o.v); }, onComplete: () => { tn.nodeValue = eur(this._rv.tp); } }); } }
+      /* nástup hero bloku: jedna časová os */
+      const hero = this.$$('[data-hero]'), segs = this.$$('[data-seg]'), ring = this.$('[data-rz="ring"]'), todo = this.$('[data-rz="todo"]');
+      const tl = A.createTimeline({ defaults: { ease: 'outCubic' }, onComplete: () => { hero.concat(todo ? [todo] : []).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; }); if (ring) ring.style.strokeDashoffset = ''; } });
+      tl.add(hero, { opacity: [0, 1], y: [18, 0], delay: A.stagger(70), duration: 420 }, 0);
+      if (todo) tl.add(todo, { opacity: [0, 1], y: [22, 0], duration: 420 }, 260);
+      if (ring) tl.add(ring, { strokeDashoffset: [188.5, parseFloat(ring.getAttribute('stroke-dashoffset')) || 0], duration: 900 }, 300);
+      if (segs.length) tl.add(segs, { scaleX: [0, 1], delay: A.stagger(90), duration: 520 }, 380);
+      /* skupiny sa vysúvajú postupne pri scrolle */
+      this.$$('[data-group]').forEach((sec) => {
+        const key = sec.getAttribute('data-group');
+        A.utils.set(sec, { opacity: 0 });
+        const show = () => this.revealGroup(sec, key);
+        try { this._obs.push(A.onScroll({ target: sec, enter: 'bottom-=40 top', onEnter: show })); } catch (e2) {}
+        if (sec.getBoundingClientRect().top < (window.innerHeight || 900) - 40) show();
+      });
+      const safety = setTimeout(() => this.$$('[data-group]').forEach((sec) => { if (!this._revealed[sec.getAttribute('data-group')] && sec.getBoundingClientRect().top < (window.innerHeight || 900)) this.revealGroup(sec, sec.getAttribute('data-group')); }), 1200);
+      this._timers.push(safety);
+      /* 3D model sa pri scrolle pootočí */
+      const heroSec = this.$('[data-rz="hero"]');
+      if (heroSec) { try { this._obs.push(A.onScroll({ target: heroSec, enter: 'top top', leave: 'top bottom', sync: true, onUpdate: (ob) => { if (this.t3) this.t3.scrollAz = (ob.progress || 0) * 1.1; } })); } catch (e3) {} }
+      /* občas jedna dlaždica „zažmurká“ */
+      const blink = setInterval(() => {
+        if (!this.hubVisible() || document.hidden) return;
+        const icons = this.$$('[data-tile] [data-icon]').filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < (window.innerHeight || 900); });
+        const el = icons[Math.floor(Math.random() * icons.length)];
+        if (el && !el.matches(':hover')) A.animate(el, { scaleY: [1, 0.86, 1], scaleX: [1, 1.05, 1], duration: 280, ease: 'inOutSine' });
+      }, 5200);
+      this._timers.push(blink);
+    } catch (e) { console.error('[rz] introHub', e); this.$$('[data-group],[data-hero],[data-tile],[data-icon]').forEach((el) => { el.style.opacity = ''; }); }
+  }
+  revealGroup(sec, key) {
+    const A = this.A; if (this._revealed[key]) return; this._revealed[key] = true;
+    try {
+      const head = sec.querySelector('[data-ghead]');
+      const tiles = Array.prototype.slice.call(sec.querySelectorAll('[data-tile]'));
+      const icons = Array.prototype.slice.call(sec.querySelectorAll('[data-icon]'));
+      A.utils.set(sec, { opacity: 1 });
+      if (head) A.animate(head, { opacity: [0, 1], x: [-24, 0], duration: 380, ease: 'outCubic', onComplete: () => { head.style.opacity = ''; head.style.transform = ''; } });
+      A.animate(tiles, { opacity: [0, 1], y: [34, 0], scale: [0.94, 1], delay: A.stagger(55, { from: 'center', start: 80 }), duration: 460, ease: 'outCubic', onComplete: () => tiles.forEach((el) => { el.style.opacity = ''; el.style.transform = ''; }) });
+      A.animate(icons, { y: [-54, 0], opacity: [0, 1], delay: A.stagger(55, { from: 'center', start: 240 }), ease: A.spring({ bounce: 0.58, duration: 620 }), onComplete: () => this.startFloat() });
+    } catch (e) { console.error('[rz] revealGroup', e); sec.style.opacity = ''; }
+  }
+  startFloat() {
+    const A = this.A; if (!A || this.rm) return;
+    this.$$('[data-float]').forEach((el, i) => {
+      if (el._rzFloat) return;
+      const sec = el.closest('[data-group]'); if (sec && !this._revealed[sec.getAttribute('data-group')]) return;
+      el._rzFloat = A.animate(el, { y: [-3, 4], duration: 2600 + (i % 5) * 260, delay: (i * 137) % 900, ease: 'inOutSine', alternate: true, loop: true });
+    });
+  }
+
+  /* ---------- three.js: maketa bytu ---------- */
+  initThree() {
+    const T = window.THREE, canvas = this.$('[data-rz="three"]');
+    if (!T || !canvas) return;
+    const stage = canvas.parentElement;
+    const fail = (why) => { console.warn('[rz] 3D sa nenačítalo, ostáva obrázok', why); const t = this.t3; if (t) { cancelAnimationFrame(t.raf); try { t.renderer.dispose(); } catch (e) {} } this.t3 = { dead: true }; this.setState({ use3d: false }); };
+    let renderer;
+    try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { this.t3 = { dead: true }; this.setState({ use3d: false }); return; }
+    const t = this.t3 = { renderer, az: 0.35, scrollAz: 0, focus: null, drag: false, visible: true, raf: 0, labels: {}, ready: false };
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    const scene = new T.Scene();
+    const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
+    scene.add(new T.HemisphereLight(0xffffff, 0xe9ecf7, 2.15));
+    const key = new T.DirectionalLight(0xffffff, 2.0); key.position.set(2.4, 5.4, 2.0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    const sc = key.shadow.camera; sc.left = -2.4; sc.right = 2.4; sc.top = 2.4; sc.bottom = -2.4; sc.near = 0.5; sc.far = 14; key.shadow.radius = 8; key.shadow.bias = -0.0006; scene.add(key);
+    const fill = new T.DirectionalLight(0xffffff, 0.9); fill.position.set(-3, 2.4, -2.2); scene.add(fill);
+    const ground = new T.Mesh(new T.CircleGeometry(2.7, 72), new T.ShadowMaterial({ opacity: 0.2 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
+    const pivot = new T.Group(); scene.add(pivot);
+    let lookY = 0.25;
+    const size = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); const s = 1.06, a = w / h; cam.left = -s * a; cam.right = s * a; cam.top = s; cam.bottom = -s; cam.updateProjectionMatrix(); };
+    const place = () => { const az = t.az + t.scrollAz, el = 0.6155, r = 9; cam.position.set(r * Math.cos(el) * Math.sin(az), r * Math.sin(el) + lookY, r * Math.cos(el) * Math.cos(az)); cam.lookAt(0, lookY, 0); };
+    size();
+    /* farebné 3D štítky skupín */
+    GROUPS.forEach((g, i) => {
+      const c = document.createElement('canvas'); c.width = 768; c.height = 220; const x = c.getContext('2d');
+      x.font = '600 40px Inter, system-ui, sans-serif'; const tw = Math.min(700, x.measureText(g.name).width + 72), px = (768 - tw) / 2;
+      x.fillStyle = g.hex; x.beginPath(); if (x.roundRect) x.roundRect(px, 8, tw, 92, 46); else x.rect(px, 8, tw, 92); x.fill();
+      x.fillRect(381, 100, 6, 78); x.beginPath(); x.arc(384, 190, 16, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#FFFFFF'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(g.name, 384, 55);
+      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false })); sp.center.set(0.5, 0.06); sp.renderOrder = 10;
+      const a = g.az + Math.PI; sp.position.set(Math.sin(a) * -0.45, 0.52, Math.cos(a) * -0.45); sp.userData.s = 1; sp.scale.set(1.5, 0.43, 1);
+      scene.add(sp); t.labels[g.key] = sp;
+    });
+    const loop = () => {
+      t.raf = requestAnimationFrame(loop);
+      if (!t.ready || !t.visible || !this.hubVisible() || document.hidden) return;
+      if (!t.drag && t.focus == null) t.az += 0.0022;
+      Object.keys(t.labels).forEach((k) => { const sp = t.labels[k], s = sp.userData.s; sp.scale.set(1.5 * s, 0.43 * s, 1); sp.visible = sp.material.opacity > 0.01; });
+      place(); renderer.render(scene, cam);
+    };
+    const ready = () => {
+      t.ready = true; place(); renderer.render(scene, cam);
+      const img = this.$('[data-rz="stage-img"]');
+      if (this.A) { this.A.animate(canvas, { opacity: [0, 1], duration: 300, ease: 'outCubic' }); if (img) this.A.animate(img, { opacity: [1, 0], duration: 300, ease: 'outCubic' }); }
+      else { canvas.style.opacity = '1'; if (img) img.style.opacity = '0'; }
+    };
+    fetch(MESH_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((j) => {
+      const bin = atob(j.glb), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      new T.GLTFLoader().parse(u8.buffer, '', (gltf) => {
+        if (this.t3 !== t) return;
+        const model = gltf.scene, box = new T.Box3().setFromObject(model), c = box.getCenter(new T.Vector3());
+        model.position.set(-c.x, -box.min.y, -c.z); lookY = (box.max.y - box.min.y) * 0.42;
+        const meshes = []; model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; meshes.push(o); } });
+        pivot.add(model);
+        const img = new Image();
+        img.onload = () => { if (this.t3 !== t) return; const tex = new T.CanvasTexture(img); tex.flipY = false; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; meshes.forEach((m) => { m.material.map = tex; m.material.needsUpdate = true; }); ready(); };
+        img.onerror = () => fail('textúra');
+        img.src = TEX_URL;
+      }, (err) => fail(err));
+    }).catch((err) => fail(err));
+    try { const ro = new ResizeObserver(size); ro.observe(stage); this._obs.push(ro); const io = new IntersectionObserver((en) => { t.visible = en[0].isIntersecting; }); io.observe(stage); this._obs.push(io); } catch (e) {}
+    loop();
+  }
+  focus3d(key) {
+    const t = this.t3, A = this.A; if (!t || t.dead || !A || !key) return;
+    const g = GROUPS.filter((x) => x.key === key)[0]; if (!g) return;
+    t.focus = key;
+    const two = Math.PI * 2; let target = g.az - t.scrollAz; target += Math.round((t.az - target) / two) * two;
+    if (t._azAn) t._azAn.pause();
+    t._azAn = A.animate(t, { az: target, duration: 700, ease: 'outCubic' });
+    Object.keys(t.labels).forEach((k) => { const sp = t.labels[k], on = k === key; A.animate(sp.material, { opacity: on ? 1 : 0, duration: on ? 260 : 160, ease: 'outCubic' }); if (on) A.animate(sp.userData, { s: [0.7, 1], ease: A.spring({ bounce: 0.5, duration: 420 }) }); });
+  }
+  blur3d() {
+    const t = this.t3, A = this.A; if (!t || t.dead || !A) return;
+    t.focus = null;
+    Object.keys(t.labels).forEach((k) => A.animate(t.labels[k].material, { opacity: 0, duration: 200, ease: 'outCubic' }));
+  }
+  dragStart(e) { const t = this.t3; if (!t || t.dead) return; t.drag = true; t.lastX = e.clientX; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} }
+  dragMove(e) { const t = this.t3; if (!t || !t.drag) return; t.az -= (e.clientX - t.lastX) * 0.009; t.lastX = e.clientX; }
+  dragEnd() { const t = this.t3; if (t) t.drag = false; }
+
+  /* ---------- hľadanie (Ctrl K) ---------- */
+  openPalette() { this.setState({ palette: true, pq: '', pi: 0 }, () => { const i = this.$('[data-rz="pal-in"]'); if (i) i.focus(); const d = this.$('[data-rz="palette"]'); if (d && this.A && !this.rm) this.A.animate(d, { opacity: [0, 1], y: [-12, 0], scale: [0.98, 1], duration: 200, ease: 'outCubic' }); }); }
+  paletteBg(e) { if (e.target === e.currentTarget) this.setState({ palette: false }); }
+  palType(e) { this.setState({ pq: e.target.value, pi: 0 }); }
+  palKey(e) {
+    const n = (this._pal || []).length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ pi: n ? (this.state.pi + 1) % n : 0 }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ pi: n ? (this.state.pi - 1 + n) % n : 0 }); }
+    else if (e.key === 'Enter') { e.preventDefault(); const r = (this._pal || [])[this.state.pi]; if (r) r.go(); }
+  }
+  onQ(e) { this.setState({ q: e.target.value }); }
+  norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+  /* ---------- ďalšie obrazovky: Zhrnutie, Výmery, Zákazky, Sprievodca ---------- */
+  onWiz(e) { const k = e.target.getAttribute('data-w'); if (!k) return; const wiz = Object.assign({}, this.state.wiz); wiz[k] = e.target.value; this.setState({ wiz }); }
+  onWizFile(e) { const f = e.target.files && e.target.files[0]; const wiz = Object.assign({}, this.state.wiz); wiz.pdf = f ? f.name : ''; this.setState({ wiz }); }
+  makePlan() { this.setState({ plan: true }, () => { const el = this.$('[data-rz="plan"]'); if (el && this.A && !this.rm) this.A.animate(Array.prototype.slice.call(el.children), { opacity: [0, 1], y: [12, 0], delay: this.A.stagger(25), duration: 240, ease: 'outCubic', onComplete: () => Array.prototype.slice.call(el.children).forEach((c) => { c.style.opacity = ''; c.style.transform = ''; }) }); }); }
+  animPage() {
+    const A = this.A; if (!A || this.rm) return;
+    const cards = this.$$('[data-pcard]');
+    if (cards.length) A.animate(cards, { opacity: [0, 1], y: [20, 0], delay: A.stagger(40), duration: 280, ease: 'outCubic', onComplete: () => cards.forEach((c) => { c.style.opacity = ''; c.style.transform = ''; }) });
+  }
+  animZhrnutie() {
+    const A = this.A; if (!A || this.rm) return;
+    const C = 2 * Math.PI * 46;
+    this.$$('[data-donut]').forEach((c, i) => { const len = parseFloat(c.getAttribute('data-donut')) || 0, o = { l: 0 }; A.animate(o, { l: len, duration: 700, delay: 200 + i * 110, ease: 'outCubic', onBegin: () => c.setAttribute('stroke-dasharray', '0 ' + C), onUpdate: () => c.setAttribute('stroke-dasharray', o.l + ' ' + (C - o.l)) }); c.setAttribute('stroke-dasharray', '0 ' + C); });
+    const bars = this.$$('[data-zbar]');
+    if (bars.length) A.animate(bars, { scaleX: [0, 1], delay: A.stagger(28, { start: 260 }), duration: 420, ease: 'outCubic', onComplete: () => bars.forEach((b) => { b.style.transform = ''; }) });
+  }
+  pageVals(s, calc, mods, T) {
+    const m = s.m, ed = s.edit, ev = (k, v) => (ed && ed.k === k ? ed.t : v);
+    const out = { pgVymery: s.page === 'vymery', pgZakazky: s.page === 'zakazky', pgWizard: s.page === 'sprievodca', goWizard: () => this.go('sprievodca'), goHub: this.goHub, totDph: eur(T.tp * DPH), plan: s.plan };
+    if (out.pgVymery) {
+      out.pvCards = VYM.map((v) => {
+        const items = m.items.filter((it) => it.link === v.k);
+        const act = items.filter((it) => !it.broken).length;
+        return { key: 'v:' + v.k, name: v.name, base: !v.expr, derived: !!v.expr, kind: v.expr ? 'odvodená' : 'zadaná', val: ev('v:' + v.k, NF2.format(vymVal(m, v.k))),
+          expr: (v.expr || []).map((x) => (typeof x === 'string' ? { t: x, cls: 'text-ink-2' } : { t: x[1], cls: 'rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)' })),
+          cnt: 'Naviazané položky: ' + act + (items.length > act ? ' (+' + (items.length - act) + ' prepísaná)' : ''),
+          items: items.map((it) => ({ name: it.name, tag: it.broken ? 'ručne prepísané' : '1 · Stavba – práca', go: () => this.jumpTo(it.id) })) };
+      });
+    }
+    if (out.pgWizard) {
+      const w = s.wiz;
+      const F = (k, label, type, im, unit, wide) => ({ k, label, type, im, unit: unit || '', v: w[k], wrap: wide ? 'col-span-2 block' : 'col-span-2 block @tab:col-span-1' });
+      out.wizFields = [F('typ', 'Typ objektu', 'text', 'text'), F('rozsah', 'Rozsah', 'text', 'text'), F('plocha', 'Plocha', 'text', 'decimal', 'm²'), F('vyska', 'Výška', 'text', 'decimal', 'm'), F('izby', 'Izby', 'text', 'numeric'), F('kup', 'Kúpeľne', 'text', 'numeric'), F('wc', 'WC', 'text', 'numeric'), F('standard', 'Štandard', 'text', 'text'), F('rozpocet', 'Rozpočet klienta', 'text', 'decimal', '€'), F('termin', 'Termín', 'date', 'text')];
+      out.onWiz = this.onWiz; out.onWizFile = this.onWizFile; out.makePlan = this.makePlan;
+      const off = s.wizOff || {};
+      out.wizMods = []; for (let i = 1; i <= 18; i++) out.wizMods.push({ id: i, g: mods[i].g, name: mods[i].name, on: !off[i], toggle: () => { const o = Object.assign({}, this.state.wizOff || {}); o[i] = !o[i]; this.setState({ wizOff: o }); } });
+      out.wizVym = VYM.filter((v) => !v.expr).map((v) => ({ name: v.name }));
+      const b = this.parseNum(w.rozpocet); out.wizBudget = b != null ? eur(b) : '—';
+    }
+    if (s.modul === 19) {
+      const row = (i) => { const d = mods[i], z = d.p - d.n; return { id: i, g: d.g, name: d.name, n: eur(d.n), p: eur(d.p), z: eur(z), r: d.n ? pct(z / d.n) : '—', share: pct(T.tp ? d.p / T.tp : 0), raw: d.p, go: () => this.swapModul(i), aria: i + ' ' + d.name + ', predaj ' + eur(d.p) + ' bez DPH' }; };
+      const rows = []; let sub = 0, max = 0; for (let i = 1; i <= 17; i++) { const r = row(i); rows.push(r); sub += r.raw; if (r.raw > max) max = r.raw; }
+      const r18 = row(18); max = Math.max(max, r18.raw);
+      rows.concat([r18]).forEach((r) => { r.w = (max ? Math.max(r.raw / max * 100, r.raw > 0 ? 1.5 : 0) : 0).toFixed(2) + '%'; });
+      out.zRows = rows; out.z18 = r18; out.zSub = eur(sub);
+      const big = 'mt-1 font-display text-[26px] font-extrabold leading-8 tracking-tight num ';
+      out.zStats = [{ label: 'Spolu bez DPH', v: eur(T.tp), sub: '17 modulov + režijné náklady', cls: big }, { label: 'DPH 23 %', v: eur(T.tp * DPH), sub: '', cls: big }, { label: 'Spolu s DPH', v: eur(T.tp * (1 + DPH)), sub: '', cls: big }, { label: 'Zisk', v: eur(T.tz), sub: 'prirážka ' + pct(T.tn ? T.tz / T.tn : 0) + ' · marža ' + pct(T.tp ? T.tz / T.tp : 0), cls: big + 'text-profit' }];
+      const C = 2 * Math.PI * 46; let acc = 0;
+      out.zDonut = GROUPS.map((g) => { const gp = g.ids.reduce((a, id) => a + mods[id].p, 0), len = Math.max(0, (T.tp ? gp / T.tp : 0) * C - 1.6); const d = { key: g.key, len: len.toFixed(3), dash: len.toFixed(3) + ' ' + (C - len).toFixed(3), off: (-acc).toFixed(3) }; acc += (T.tp ? gp / T.tp : 0) * C; return d; });
+      const cols = '@tab:grid-cols-[28px_minmax(0,1fr)_116px_104px_150px] @desk:grid-cols-[28px_minmax(0,1fr)_104px_116px_104px_72px_170px]';
+      out.zHead = 'mt-3 hidden items-center gap-x-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3 @tab:grid ' + cols;
+      out.zRow = 'grid min-h-11 w-full grid-cols-2 items-center gap-x-3 gap-y-1 rounded-xl px-2 py-1.5 text-left hover:bg-card-2 ' + cols;
+    }
+    return out;
+  }
+  swapModul(id) {
+    const A = this.A, sc = this.$('[data-rz="ovl-scroll"]');
+    this.setState({ modul: id, detail: null, asst: false, flySrc: ICON[id] || ICON[1] }, () => { if (sc) sc.scrollTop = 0; const o = this.$('[data-rz="ovl"]'); if (o && A && !this.rm) A.animate(o, { opacity: [0.2, 1], duration: 220, ease: 'outCubic', onComplete: () => { o.style.opacity = ''; } }); });
+  }
+
+  /* ---------- hodnoty pre šablónu ---------- */
+  renderVals() {
+    const s = this.state, m = s.m, calc = calcModel(m);
+    this._calc = calc;
+    const mods = {}; Object.keys(MODS).forEach((id) => { mods[id] = MODS[id]; });
+    mods[1] = Object.assign({}, MODS[1], { n: calc.n, p: calc.p, warn: calc.miss ? calc.miss + NB + 'bez ceny' : null });
+    this._mods = mods;
+    let tn = 0, tp = 0; for (let i = 1; i <= 18; i++) { tn += mods[i].n; tp += mods[i].p; }
+    const tz = tp - tn;
+    this._rv = { tp, tv: tp * (1 + DPH), tz, tr: tn ? tz / tn : 0, tm: tp ? tz / tp : 0, mp: calc.p, mn: calc.n, mz: calc.z, mr: calc.prir, mm: calc.marza, mv: calc.v };
+    const isDark = s.theme === 'dark';
+    const navCls = (on) => 'flex h-11 shrink-0 items-center rounded-xl px-2.5 text-[13px] font-medium ' + (on ? 'bg-card text-ink elev-card' : 'text-ink-2 hover:bg-card');
+    const navDef = [['Rozcestník', s.page === 'hub' && !s.modul, () => this.go('hub')], ['Výmery', s.page === 'vymery', () => this.go('vymery')], ['Zhrnutie', s.modul === 19, () => this.openModul(19)], ['Zákazky', s.page === 'zakazky', () => this.go('zakazky')], ['Nový rozpočet', s.page === 'sprievodca', () => this.go('sprievodca')]];
+    const nav = navDef.map((d) => ({ label: d[0], cur: d[1] ? 'page' : null, go: d[2], cls: navCls(d[1]) }));
+
+    /* stav dlaždíc */
+    const stat = (id) => { const w = mods[id].warn; return w ? { warn: true, done: false, text: w } : { warn: false, done: true, text: 'Hotové' }; };
+    const warnIds = []; for (let i = 1; i <= 18; i++) if (mods[i].warn) warnIds.push(i);
+    const badgeCls = (st) => 'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ' + (st.warn ? 'bg-warn-soft text-warn-ink' : 'bg-profit-soft text-profit');
+    const qn = this.norm(s.q.trim());
+    const pass = (id) => {
+      const st = stat(id);
+      if (s.filter === 'wip' && st.done) return false;
+      if (s.filter === 'warn' && !st.warn) return false;
+      if (s.filter === 'done' && !st.done) return false;
+      if (qn && this.norm(id + ' ' + mods[id].name).indexOf(qn) < 0) return false;
+      return true;
+    };
+    const tile = (id) => { const d = mods[id], st = stat(id); return { std: true, sum19: false, id, g: d.g, num: (id < 10 ? '0' : '') + id, name: d.name, sum: eur(d.p), share: pct(tp ? d.p / tp : 0), icon: ICON[id], status: st.text, badge: badgeCls(st), open: () => this.openModul(id), aria: id + ' ' + d.name + ', predaj ' + eur(d.p) + ' bez DPH, ' + st.text + ', podiel ' + pct(tp ? d.p / tp : 0) }; };
+    const groups = GROUPS.map((g) => {
+      const gp = g.ids.reduce((a, id) => a + mods[id].p, 0);
+      const tiles = g.ids.filter(pass).map(tile);
+      if (g.key === 'rezia' && s.filter === 'all' && (!qn || this.norm('zhrnutie suhrn').indexOf(qn) >= 0)) tiles.push({ std: false, sum19: true, id: 19, g: 'rezia', open: () => this.openModul(19), aria: 'Zhrnutie, spolu ' + eur(tp) + ' bez DPH' });
+      return { key: g.key, name: g.name, sum: eur(gp), share: pct(tp ? gp / tp : 0), grow: gp, tiles };
+    });
+    const strip = groups.map((g) => ({ key: g.key, name: g.name, sum: g.sum, share: g.share, grow: Math.max(g.grow, 1) }));
+    const shown = groups.filter((g) => g.tiles.length);
+    const cnt = { all: 18, wip: warnIds.length, warn: warnIds.length, done: 18 - warnIds.length };
+    const fCls = (on) => 'flex h-11 items-center rounded-xl px-3.5 text-sm font-medium ' + (on ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2');
+    const filters = [['all', 'Všetky'], ['wip', 'Rozpracované'], ['warn', 'S upozornením'], ['done', 'Hotové']].map((f) => ({ label: f[0] === 'all' ? f[1] : f[1], n: cnt[f[0]], on: s.filter === f[0], cls: fCls(s.filter === f[0]), pick: () => this.setState({ filter: f[0] }) }));
+    const todoText = { 1: plural(calc.miss, 'položka', 'položky', 'položiek') + ' bez ceny' };
+    const todo = warnIds.map((id) => ({ id, g: mods[id].g, name: mods[id].name, text: todoText[id] || mods[id].warn, go: () => (id === 1 ? this.openStavbaMiss() : this.openModul(id)) }));
+    const ok = 18 - warnIds.length;
+
+    /* hľadanie */
+    let palItems = [];
+    if (s.palette) {
+      const pq = this.norm(s.pq.trim());
+      const all = [];
+      for (let i = 1; i <= 18; i++) all.push({ g: mods[i].g, tag: String(i), label: mods[i].name, kind: 'Konfigurátor', go: () => this.openModul(i) });
+      all.push({ g: 'rezia', tag: 'Σ', label: 'Zhrnutie', kind: 'Obrazovka', go: () => this.openModul(19) });
+      all.push({ g: 'stavba', tag: 'm²', label: 'Výmery zákazky', kind: 'Obrazovka', go: () => this.go('vymery') });
+      all.push({ g: 'rezia', tag: '≡', label: 'Prehľad zákaziek', kind: 'Obrazovka', go: () => this.go('zakazky') });
+      all.push({ g: 'interier', tag: '+', label: 'Nový rozpočet – sprievodca s AI plánom', kind: 'Obrazovka', go: () => this.go('sprievodca') });
+      if (pq.length >= 2) m.items.forEach((it) => all.push({ g: 'stavba', tag: '1', label: it.name, kind: 'Položka · Stavba – práca', go: () => this.jumpTo(it.id) }));
+      palItems = all.filter((r) => !pq || this.norm(r.tag + ' ' + r.label).indexOf(pq) >= 0).slice(0, 24);
+      palItems.forEach((r, i) => { r.cls = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left text-sm ' + (i === s.pi ? 'bg-card-2 font-semibold' : 'hover:bg-card-2'); });
+    }
+    this._pal = palItems;
+
+    const mod = s.modul ? Object.assign({ id: s.modul }, mods[s.modul]) : { g: 'stavba' };
+    const base = {
+      setRoot: this.setRoot, rootKey: this.rootKey, cellFocus: this.cellFocus, cellBlur: this.cellBlur, cellChange: this.cellChange, goHub: this.goHub, goZakazky: this.goZakazky,
+      openPalette: this.openPalette, toggleTheme: this.toggleTheme, tilesKey: this.tilesKey, tileEnter: this.tileEnter, tileMove: this.tileMove, tileLeave: this.tileLeave, onQ: this.onQ,
+      dragStart: this.dragStart, dragMove: this.dragMove, dragEnd: this.dragEnd, paletteBg: this.paletteBg, palType: this.palType, palKey: this.palKey,
+      theme: s.theme, isDark, themeLabel: isDark ? 'Prepnúť na svetlý režim' : 'Prepnúť na tmavý režim',
+      nav, totP: eur(tp), totV: eur(tp * (1 + DPH)), totZ: eur(tz), totPrir: pct(tn ? tz / tn : 0), totMarza: pct(tp ? tz / tp : 0),
+      strip, stripAria: strip.map((x) => x.name + ' ' + x.share).join(', '),
+      ringOff: 188.5 * (1 - ok / 18), ringAria: ok + ' z 18 konfigurátorov bez upozornení', okCount: ok + ' z 18', todo,
+      filters, q: s.q, groups: shown, noTiles: shown.length === 0,
+      hubCls: '@container ' + (s.page === 'hub' ? 'block' : 'hidden'), use3d: s.use3d, flySrc: s.flySrc,
+      palette: s.palette, pq: s.pq, palItems, palEmpty: s.palette && palItems.length === 0,
+      modulOpen: !!s.modul, mod
+    };
+    return Object.assign(base, this.modulVals ? this.modulVals(s, calc, mods, { tp, tn, tz }) : {}, this.pageVals ? this.pageVals(s, calc, mods, { tp, tn, tz }) : {});
+  }
+  /* ================= KONFIGURÁTOR 1 · STAVBA – PRÁCA ================= */
+  item(id) { return this.state.m.items.filter((x) => x.id === id)[0]; }
+  parseNum(t) {
+    const c = String(t == null ? '' : t).replace(/[\s €%]/g, '').replace('m²', '').replace(',', '.');
+    if (c === '') return null;
+    const n = Number(c);
+    return isFinite(n) ? n : null;
+  }
+  commit(nm, tag, extra) {
+    const s = this.state, now = Date.now();
+    const co = !!tag && this._lastTag === tag && now - (this._lastT || 0) < 900;
+    this._lastTag = tag || null; this._lastT = now;
+    this.setState(Object.assign({ m: nm, hist: co ? s.hist : s.hist.concat([s.m]).slice(-80) }, extra || {}));
+  }
+  undo() { const h = this.state.hist; if (!h.length) return; this._lastTag = null; this.setState({ m: h[h.length - 1], hist: h.slice(0, -1), edit: null, cmdRes: null }); }
+  /* čistá funkcia: jedna bunka → nový model (alebo ten istý, ak sa nič nezmenilo) */
+  applyCell(m, k, text) {
+    const i = k.indexOf(':'), type = k.slice(0, i), id = k.slice(i + 1);
+    const raw = String(text == null ? '' : text), empty = raw.trim() === '', num = this.parseNum(raw);
+    const up = (fn) => Object.assign({}, m, { items: m.items.map((it) => (it.id === id ? fn(Object.assign({}, it)) : it)) });
+    const cur = () => calcItem(m, m.items.filter((x) => x.id === id)[0]);
+    switch (type) {
+      case 'q': return up((it) => { const c = cur(); if (empty) { it.qty = null; if (it.link) it.broken = true; return it; } if (num == null || num < 0) return it; if (it.link && !it.broken) { if (Math.abs(num - c.qty) < 0.005) return it; it.broken = true; } it.qty = num; return it; });
+      case 'c': return up((it) => { if (it.mode === 'list') return it; if (empty) it.cost = null; else if (num != null && num >= 0) it.cost = num; return it; });
+      case 's': return up((it) => { const c = cur(); if (empty) { it.mode = 'inherit'; it.fixed = null; return it; } if (num == null || num < 0) return it; if (c.sell != null && Math.abs(c.sell - num) < 0.00006) return it; it.mode = 'fixed'; it.fixed = num; return it; });
+      case 'om': return up((it) => { if (num == null) return it; if (it.mode === 'inherit' && Math.abs(num / 100 - m.markup) < 0.00006) return it; it.mode = 'own'; it.own = num / 100; return it; });
+      case 'fp': return up((it) => { it.fixed = empty ? null : num != null && num >= 0 ? num : it.fixed; return it; });
+      case 'lp': return up((it) => { it.list = empty ? null : num != null && num >= 0 ? num : it.list; return it; });
+      case 'rb': return up((it) => { if (num != null && num >= 0 && num <= 100) it.rabat = num / 100; return it; });
+      case 'vy': return up((it) => { it.vykres = raw.trim(); return it; });
+      case 'do': return up((it) => { it.dod = raw.trim(); return it; });
+      case 'nt': return up((it) => { it.note = raw.trim(); return it; });
+      case 'v': return num != null && num >= 0 ? Object.assign({}, m, { vym: Object.assign({}, m.vym, { [id]: num }) }) : m;
+      case 'mk': return num != null && num >= 0 ? Object.assign({}, m, { markup: num / 100 }) : m;
+      case 'pl': return num != null && num >= 0 ? Object.assign({}, m, { platby: m.platby.map((p, j) => (String(j) === id ? Object.assign({}, p, { pct: num }) : p)) }) : m;
+      case 'note': return Object.assign({}, m, { notes: m.notes.map((t, j) => (String(j) === id ? raw : t)) });
+      default: return m;
+    }
+  }
+  cellFocus(e) {
+    this._hadFocus = true;
+    const el = e.target, k = el && el.getAttribute ? el.getAttribute('data-k') : null;
+    if (!k || el.readOnly) return;
+    const st = { edit: { k, t: el.value } };
+    if (k.indexOf('v:') === 0) st.hoverVym = k.slice(2);
+    this.setState(st);
+    if (el.tagName !== 'TEXTAREA') setTimeout(() => { try { if (document.activeElement === el) el.select(); } catch (x) {} }, 0);
+  }
+  cellChange(e) {
+    const el = e.target, k = el && el.getAttribute ? el.getAttribute('data-k') : null;
+    if (!k || el.readOnly) return;
+    this.setState({ edit: { k, t: el.value } });
+  }
+  cellBlur(e) {
+    const el = e.target, k = el && el.getAttribute ? el.getAttribute('data-k') : null;
+    const ed = this.state.edit;
+    if (!k || !ed || ed.k !== k) return;
+    const extra = { edit: null }; if (k.indexOf('v:') === 0) extra.hoverVym = null;
+    if (this._cancel) { this._cancel = false; this.setState(extra); return; }
+    const m = this.state.m, nm = this.applyCell(m, k, ed.t);
+    if (JSON.stringify(nm) !== JSON.stringify(m)) this.commit(nm, null, extra); else this.setState(extra);
+  }
+  gridKey(e) {
+    const t = e.target; if (!t || !t.getAttribute || t.getAttribute('data-r') == null) return;
+    const k = e.key, r = +t.getAttribute('data-r'), c = +t.getAttribute('data-c');
+    if (k === 'Escape') { this._cancel = true; t.blur(); e.stopPropagation(); return; }
+    let nr = r, nc = c, dir = 0;
+    if (k === 'Enter' || k === 'ArrowDown') nr = r + 1; else if (k === 'ArrowUp') nr = r - 1;
+    else if (k === 'ArrowLeft' && t.selectionStart === 0) { nc = c - 1; dir = -1; }
+    else if (k === 'ArrowRight' && t.selectionEnd === t.value.length) { nc = c + 1; dir = 1; }
+    else return;
+    let el = null;
+    for (let tries = 0; tries < 3 && !el; tries++) {
+      const cand = this.$('[data-r="' + nr + '"][data-c="' + nc + '"]');
+      if (cand && cand.offsetParent !== null) el = cand; else if (dir) nc += dir; else break;
+    }
+    e.preventDefault();
+    if (el) el.focus();
+  }
+  gridPaste(e) {
+    const t = e.target; if (!t || !t.getAttribute || t.getAttribute('data-r') == null) return;
+    const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+    if (!/[\n\t]/.test(text.replace(/\s+$/, ''))) return;
+    e.preventDefault();
+    const vals = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map((l) => l.split('\t')[0]);
+    const r = +t.getAttribute('data-r'), c = t.getAttribute('data-c');
+    let m = this.state.m;
+    vals.forEach((v, i) => { const el = this.$('[data-r="' + (r + i) + '"][data-c="' + c + '"]'); if (el) m = this.applyCell(m, el.getAttribute('data-k'), v); });
+    if (JSON.stringify(m) !== JSON.stringify(this.state.m)) this.commit(m, null, { edit: null }); else this.setState({ edit: null });
+  }
+  onSlider(e) { const v = Number(e.target.value); if (isFinite(v)) this.commit(Object.assign({}, this.state.m, { markup: v / 100 }), 'mk'); }
+  setMode(id, mode) {
+    const m = this.state.m;
+    const nm = Object.assign({}, m, { items: m.items.map((it) => {
+      if (it.id !== id) return it;
+      const c = calcItem(m, it), x = Object.assign({}, it);
+      if (mode === 'markup') { if (x.mode === 'inherit' || x.mode === 'own') return it; x.mode = 'inherit'; }
+      else if (mode === 'fixed') { if (x.mode === 'fixed') return it; x.fixed = c.sell; x.mode = 'fixed'; }
+      else if (mode === 'list') { if (x.mode === 'list') return it; x.list = c.sell; x.rabat = c.sell && c.cost != null ? Math.max(0, 1 - c.cost / c.sell) : 0; x.mode = 'list'; }
+      return x;
+    }) });
+    if (JSON.stringify(nm) !== JSON.stringify(m)) this.commit(nm);
+  }
+  patchItem(id, patch) { const m = this.state.m; this.commit(Object.assign({}, m, { items: m.items.map((it) => (it.id === id ? Object.assign({}, it, patch) : it)) })); }
+  toggleSec(i) {
+    const open = Object.assign({}, this.state.open); open[i] = !open[i];
+    this.setState({ open }, () => { const b = this.$('[data-sec="' + i + '"] [data-secbody]'); if (b && this.A && !this.rm) this.A.animate(b, { opacity: [0, 1], y: [-8, 0], duration: 220, ease: 'outCubic', onComplete: () => { b.style.opacity = ''; b.style.transform = ''; } }); });
+  }
+  toggleDetail(id) {
+    const on = this.state.detail === id;
+    this.setState({ detail: on ? null : id }, () => { if (on) return; const d = this.$('[data-row="' + id + '"] [data-detail]'); if (d && this.A && !this.rm) this.A.animate(d, { opacity: [0, 1], y: [-8, 0], duration: 220, ease: 'outCubic', onComplete: () => { d.style.opacity = ''; d.style.transform = ''; } }); });
+  }
+  flashRow(id) {
+    const row = this.$('[data-row="' + id + '"]'); if (!row) return;
+    try { row.scrollIntoView({ block: 'center', behavior: this.rm ? 'auto' : 'smooth' }); } catch (e) { row.scrollIntoView(); }
+    row.style.outline = '3px solid ' + this.cssVar(row, '--g'); row.style.outlineOffset = '-3px';
+    const t = setTimeout(() => { row.style.outline = ''; row.style.outlineOffset = ''; }, 1100); this._timers.push(t);
+    if (this.A && !this.rm) this.A.animate(row, { scale: [1, 1.012, 1], duration: 300, ease: 'outCubic', onComplete: () => { row.style.transform = ''; } });
+  }
+  fillPrice(id, noFocus) {
+    const it = this.item(id); if (!it) return;
+    const open = Object.assign({}, this.state.open); open[it.sec] = true;
+    const find = () => this.$$('[data-k="c:' + id + '"]').filter((el) => el.offsetParent !== null)[0];
+    this.setState({ open, view: 'int' }, () => {
+      this.flashRow(id);
+      if (noFocus) return;
+      const el = find(); if (el) { el.focus({ preventScroll: true }); return; }
+      this.setState({ detail: id }, () => { const e2 = find(); if (e2) e2.focus({ preventScroll: true }); });
+    });
+  }
+  missIds() { const c = this._calc; return this.state.m.items.filter((it, i) => c.rows[i].miss).map((it) => it.id); }
+  nextMiss() { const ids = this.missIds(); if (!ids.length) return; const i = this.state.missIdx % ids.length; this.setState({ missIdx: i + 1 }); this.fillPrice(ids[i]); }
+  jumpTo(id, noFocus) {
+    const go = () => this.fillPrice(id, noFocus !== false);
+    if (this.state.modul === 1) { this.setState({ palette: false }); go(); return; }
+    this.openModul(1, { view: 'int' });
+    const t = setTimeout(go, this.rm ? 30 : 520); this._timers.push(t);
+  }
+  openStavbaMiss() { this.openModul(1, { view: 'int', missIdx: 0 }); const t = setTimeout(() => this.nextMiss(), this.rm ? 30 : 520); this._timers.push(t); }
+
+  /* ---------- asistent a kontrola (AI iba navrhuje, čísla počíta engine) ---------- */
+  toggleAsst() {
+    const on = !this.state.asst;
+    this.setState({ asst: on }, () => {
+      if (!on) { const f = this.$('[data-rz="fab"]'); if (f) f.focus(); return; }
+      const a = this.$('[data-rz="asst"]'); if (a && this.A && !this.rm) this.A.animate(a, { opacity: [0, 1], x: [36, 0], duration: 240, ease: 'outCubic', onComplete: () => { a.style.opacity = ''; a.style.transform = ''; } });
+      const c = this.$('[data-rz="cmd"]'); if (c) c.focus({ preventScroll: true });
+    });
+  }
+  cmdType(e) { this.setState({ cmd: e.target.value, cmdRes: null }); }
+  cmdKey(e) { if (e.key === 'Enter') { e.preventDefault(); this.cmdRun(); } }
+  cmdRun() {
+    const s = this.state, m = s.m, txt = this.norm(s.cmd.trim() || 'zaokrúhli predaj na 9 000 €');
+    const mt = txt.match(/zaokruhli\s+predaj\s+na\s+([\d\s .,]+)/);
+    const target = mt ? this.parseNum(mt[1]) : null;
+    let fixed = 0, base = 0, keep = 0;
+    m.items.forEach((it) => { const c = calcItem(m, it); if (c.miss) return; if (it.mode === 'inherit') base += c.qty * c.cost; else { fixed += c.ts; keep += 1; } });
+    const nm = target != null && base > 0 ? (target - fixed) / base - 1 : null;
+    const res = nm == null || nm < 0 ? { err: true } : { markup: nm, target, keep };
+    this.setState({ cmd: s.cmd.trim() ? s.cmd : 'zaokrúhli predaj na 9 000 €', cmdRes: res }, () => { const el = this.$('[data-rz="cmd-res"]'); if (el && this.A && !this.rm) this.A.animate(el, { opacity: [0, 1], y: [8, 0], duration: 220, ease: 'outCubic', onComplete: () => { el.style.opacity = ''; el.style.transform = ''; } }); });
+  }
+  cmdAccept() { const r = this.state.cmdRes; if (!r || r.err) return; this.commit(Object.assign({}, this.state.m, { markup: r.markup }), null, { cmdRes: null, cmd: '' }); }
+  cmdReject() { this.setState({ cmdRes: null, cmd: '' }); }
+  acceptSug(id) { const sg = Component.SUG[id]; if (!sg || sg.cost == null) return; this.patchItem(id, { cost: sg.cost }); }
+  rejectSug(id) { const sug = Object.assign({}, this.state.sug); sug[id] = 'rej'; this.setState({ sug }); }
+  sugAll() {
+    const m = this.state.m, miss = this.missIds();
+    const nm = Object.assign({}, m, { items: m.items.map((it) => { const sg = Component.SUG[it.id]; return sg && sg.cost != null && miss.indexOf(it.id) >= 0 && it.cost == null && this.state.sug[it.id] !== 'rej' ? Object.assign({}, it, { cost: sg.cost }) : it; }) });
+    if (JSON.stringify(nm) !== JSON.stringify(m)) this.commit(nm);
+  }
+  addHydro() {
+    const m = this.state.m; if (m.items.some((x) => x.id === 'h1')) return;
+    const items = m.items.slice(); let at = 0; items.forEach((it, i) => { if (it.sec === 4) at = i + 1; });
+    items.splice(at, 0, { id: 'h1', sec: 4, name: 'Hydroizolácia sprchového kúta', qty: null, mj: '', vykres: '', cost: null, dod: '', note: '', link: null, broken: false, mode: 'inherit', own: 0.2, fixed: null, list: null, rabat: 0 });
+    const open = Object.assign({}, this.state.open); open[4] = true;
+    this.commit(Object.assign({}, m, { items }), null, { open });
+    const t = setTimeout(() => this.flashRow('h1'), 60); this._timers.push(t);
+  }
+
+  modulVals(s, calc, mods, T) {
+    const m = s.m, id = s.modul;
+    const isStavba = id === 1, isOther = !!id && id !== 1 && id !== 19, isZhrnutie = id === 19;
+    const mod = id ? Object.assign({ id }, mods[id]) : { g: 'stavba', icon: ICON[1] };
+    if (id) {
+      const g = GROUPS.filter((x) => x.key === mod.g)[0], pad = (id < 10 ? '0' : '') + id;
+      mod.icon = ICON[id];
+      mod.over = id === 19 ? 'Súhrn zákazky · VZOR – s klimatizáciami · verzia 1' : 'Konfigurátor ' + pad + ' · ' + g.name;
+      if (isOther) { mod.sum = eur(mod.p); mod.status = mod.warn || 'Hotové'; mod.placeholder = '[KONFIGURÁTOR ' + pad + ' · ' + mod.name.toUpperCase() + ' – obsah vznikne podľa vzoru „1 · Stavba – práca“]'; }
+    }
+    const seg = (on) => 'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold ' + (on ? 'bg-card text-ink elev-card' : 'text-ink-2');
+    const out = { mod, isStavba, isOther, isZhrnutie, closeModul: this.closeModul, hasMiss: isStavba && calc.miss > 0, stavbaDone: isStavba && calc.miss === 0,
+      missLabel: plural(calc.miss, 'položka', 'položky', 'položiek') + ' bez ceny', nextMiss: this.nextMiss,
+      sP: eur(calc.p), sN: eur(calc.n), sZ: eur(calc.z), sV: eur(calc.v), sR: pct(calc.prir), sM: pct(calc.marza), sDph: eur(calc.p * DPH),
+      isInt: s.view === 'int', isClient: s.view === 'kli', fabOn: false, asst: false };
+    if (!isStavba) return out;
+
+    const ed = s.edit, ev = (k, v) => (ed && ed.k === k ? ed.t : v);
+    const fq = (q, mj) => (q == null ? '' : mj === 'm2' || mj === 'bm' || mj === 'm' ? NF2.format(q) : NF02.format(q));
+    const fpr = (x) => (x == null ? '' : Math.abs(x * 100 - Math.round(x * 100)) > 1e-6 ? NF4.format(x) : NF2.format(x));
+    const mjL = (mj) => (mj === 'm2' ? 'm²' : mj || '—');
+    const uses = (hov, link) => link === hov || (link === 'podlahy' && (hov === 'laminat' || hov === 'dlazba')) || (link === 'biela' && (hov === 'steny' || hov === 'stropy' || hov === 'zelena'));
+    const chip = 'inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium ';
+    const inp = 'h-11 w-full min-w-0 rounded-xl px-2.5 text-right text-sm num ';
+    const SUG = Component.SUG;
+
+    /* výmery */
+    const vym = VYM.map((v) => {
+      let act = 0, brk = 0; m.items.forEach((it) => { if (it.link === v.k) { if (it.broken) brk++; else act++; } });
+      return { k: v.k, key: 'v:' + v.k, name: v.name, base: !v.expr, derived: !!v.expr, val: ev('v:' + v.k, NF2.format(vymVal(m, v.k))),
+        expr: (v.expr || []).map((x) => (typeof x === 'string' ? { t: x, cls: 'text-ink-2' } : { t: x[1], cls: 'rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)' })),
+        cnt: plural(act, 'položka', 'položky', 'položiek') + (brk ? ' · ' + brk + NB + (brk === 1 ? 'prepísaná' : 'prepísané') : ''),
+        cls: 'rounded-2xl bg-card px-3.5 py-2.5 elev-card ' + (s.hoverVym === v.k ? 'ring-2 ring-(--g)' : ''), enter: () => { if (this.state.hoverVym !== v.k) this.setState({ hoverVym: v.k }); } };
+    });
+
+    /* sekcie a riadky */
+    let ri = 0, n = 0;
+    const kSecs = [];
+    const secs = SECS.map((name, i) => {
+      const st = calc.secs[i], open = !!s.open[i], rows = [], kRows = [];
+      m.items.forEach((it, idx) => {
+        if (it.sec !== i) return;
+        n++;
+        const c = calc.rows[idx], mj = mjL(it.mj);
+        kRows.push({ name: it.name, qty: (fq(c.qty, it.mj) || '—') + NB + mj, price: c.miss ? '—' : fpr(c.sell) + NB + '€', tot: c.miss ? '—' : eur(c.ts) });
+        if (!open) return;
+        const hov = !!(s.hoverVym && c.linked && uses(s.hoverVym, it.link));
+        const warm = c.miss, bg = warm || hov ? 'bg-card' : 'bg-card-2';
+        const tags = [];
+        if (c.linked) tags.push({ t: '↔ ' + VNAME[it.link], cls: chip + 'bg-(--g-soft) text-(--g-ink)' });
+        if (it.link && it.broken) { tags.push({ t: 'ručne prepísané', cls: chip + 'bg-card-2 text-ink-2' }); tags.push({ btn: true, t: 'vrátiť väzbu ↔ ' + VNAME[it.link], cls: 'inline-flex h-11 items-center rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)', act: () => this.patchItem(it.id, { broken: false }) }); }
+        if (it.mode === 'own') { tags.push({ t: 'vlastná prirážka ' + pct(it.own), cls: chip + 'bg-card-2 text-ink-2' }); }
+        if (it.mode === 'fixed') tags.push({ t: 'pevná predajná cena', cls: chip + 'bg-card-2 text-ink-2' });
+        if (it.mode === 'list') tags.push({ t: 'cenník − rabat ' + pct(it.rabat || 0), cls: chip + 'bg-card-2 text-ink-2' });
+        if (c.miss) { tags.push({ t: 'bez ceny', cls: chip + 'bg-warn font-semibold text-[#12141C]' }); tags.push({ btn: true, t: 'Doplniť cenu', cls: 'inline-flex h-11 items-center rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-bg', act: () => this.fillPrice(it.id) }); }
+        const isDet = s.detail === it.id;
+        const r = { id: it.id, n, ri, name: it.name, mj, mjS: '(' + mj + ')', hasTags: tags.length > 0, tags,
+          cls: 'rounded-2xl px-2 py-1.5 ' + (warm ? 'bg-warn-soft' : hov ? 'bg-(--g-soft)' : ''),
+          kq: 'q:' + it.id, kc: 'c:' + it.id, ks: 's:' + it.id,
+          aq: 'Množstvo – ' + it.name, ac: 'Nákup za MJ – ' + it.name, as: 'Predaj za MJ – ' + it.name, ad: 'Detail položky ' + it.name,
+          qV: ev('q:' + it.id, fq(c.qty, it.mj)), cV: ev('c:' + it.id, fpr(c.cost)), sV: ev('s:' + it.id, fpr(c.sell)), cRo: it.mode === 'list',
+          qCls: inp + (c.linked ? 'bg-(--g-soft) font-semibold text-(--g-ink)' : bg),
+          cCls: inp + (it.mode === 'list' ? 'bg-transparent text-ink-2' : c.cost == null ? 'bg-card ring-2 ring-inset ring-warn' : bg),
+          sCls: inp + (it.mode === 'inherit' ? 'bg-transparent ring-1 ring-inset ring-line' : bg + ' font-semibold'),
+          tot: c.miss ? '—' : eur(c.ts), detail: isDet, toggle: () => this.toggleDetail(it.id), ghost: false };
+        ri++;
+        const sg = SUG[it.id];
+        if (c.miss && it.cost == null && it.mode === 'inherit' && sg && s.sug[it.id] !== 'rej') {
+          r.ghost = true; r.gNo = sg.cost == null;
+          r.gCost = sg.cost == null ? '[CENA]' : NF2.format(sg.cost) + NB + '€/' + mj;
+          r.gSell = sg.cost == null ? '[CENA]' : fpr(sg.cost * (1 + m.markup)) + NB + '€/' + mj;
+          r.gDiff = sg.cost == null ? '[ROZDIEL]' : '+' + eur((c.qty || 0) * sg.cost * (1 + m.markup));
+          r.gWhy = sg.cost == null ? '[ODÔVODNENIE A ZDROJ NÁVRHU]' : 'Zdroj: ' + sg.why + '.';
+          r.gAccept = () => this.acceptSug(it.id); r.gReject = () => this.rejectSug(it.id);
+        }
+        if (isDet) {
+          const mk = it.mode === 'inherit' || it.mode === 'own';
+          const mb = (on) => 'flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-[13px] font-semibold ' + (on ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2');
+          r.modes = [['markup', 'Nákup + prirážka', mk], ['fixed', 'Pevná predajná', it.mode === 'fixed'], ['list', 'Cenník − rabat', it.mode === 'list']].map((x) => ({ label: x[1], on: x[2], cls: mb(x[2]), pick: () => this.setMode(it.id, x[0]) }));
+          const box = (ro) => 'mt-1 flex h-11 items-center gap-1 rounded-xl px-2.5 ' + (ro ? 'ring-1 ring-inset ring-line' : 'bg-card');
+          const F = (label, k, v, unit, ro) => ({ label, k, v: ro ? v : ev(k, v), unit, ro: !!ro, box: box(ro) });
+          const prirNow = c.cost && c.sell != null ? NF02.format(((c.sell - c.cost) / c.cost) * 100) : '';
+          if (mk) r.fields = [F('Nákup / MJ', 'c:' + it.id, fpr(c.cost), '€'), F(it.mode === 'own' ? 'Vlastná prirážka' : 'Prirážka (zdedená z modulu)', 'om:' + it.id, NF02.format((it.mode === 'own' ? it.own : m.markup) * 100), '%'), F('Predaj / MJ', 'x1:' + it.id, fpr(c.sell), '€', true)];
+          else if (it.mode === 'fixed') r.fields = [F('Nákup / MJ', 'c:' + it.id, fpr(c.cost), '€'), F('Pevná predajná cena / MJ', 'fp:' + it.id, fpr(it.fixed), '€'), F('Prirážka', 'x2:' + it.id, prirNow, '%', true)];
+          else r.fields = [F('Cenníková cena / MJ', 'lp:' + it.id, fpr(it.list), '€'), F('Rabat', 'rb:' + it.id, NF02.format((it.rabat || 0) * 100), '%'), F('Nákup / MJ', 'x3:' + it.id, fpr(c.cost), '€', true)];
+          const ok = !c.miss && c.cost > 0 && c.sell > 0;
+          r.dPrir = ok ? pct((c.sell - c.cost) / c.cost) : '—'; r.dMarza = ok ? pct((c.sell - c.cost) / c.sell) : '—'; r.dZisk = c.miss ? '—' : eur(c.ts - c.tc);
+          r.kVy = 'vy:' + it.id; r.kDo = 'do:' + it.id; r.kNt = 'nt:' + it.id;
+          r.vyV = ev(r.kVy, it.vykres); r.doV = ev(r.kDo, it.dod); r.ntV = ev(r.kNt, it.note);
+          r.linkInfo = c.linked ? 'Množstvo je naviazané na výmeru „' + VNAME[it.link] + '“. Prepísaním množstva sa väzba preruší.' : it.link ? 'Množstvo je ručne prepísané. Pôvodná väzba: „' + VNAME[it.link] + '“.' : 'Množstvo nie je naviazané na výmeru.';
+        }
+        rows.push(r);
+      });
+      kSecs.push({ name, p: eur(st.p), rows: kRows });
+      return { i, num: '0' + (i + 1), name, cnt: plural(st.cnt, 'položka', 'položky', 'položiek'), hasMiss: st.miss > 0, missT: st.miss + NB + 'bez ceny', share: pct(calc.p ? st.p / calc.p : 0), n: eur(st.n), p: eur(st.p), open, rows,
+        chev: 'shrink-0 text-ink-3 ' + (open ? 'rotate-90' : ''), toggle: () => this.toggleSec(i) };
+    });
+
+    /* spodné karty */
+    const notes = m.notes.map((t, i) => ({ k: 'note:' + i, v: ev('note:' + i, t), label: 'Poznámka ' + (i + 1) }));
+    const tot = Math.round(calc.v * 100) / 100, sumPct = m.platby.reduce((a, p) => a + p.pct, 0);
+    let paid = 0;
+    const platby = m.platby.map((p, i) => {
+      const last = i === m.platby.length - 1;
+      const amt = last && Math.abs(sumPct - 100) < 1e-9 ? tot - paid : Math.round(tot * p.pct) / 100;
+      paid += amt;
+      return { k: 'pl:' + i, v: ev('pl:' + i, NF02.format(p.pct)), text: p.text, amt: eur(amt), aria: 'Podiel ' + (i + 1) + '. splátky v percentách', line: last ? 'hidden' : 'absolute bottom-0 left-[6px] top-7 w-0.5 bg-line' };
+    });
+    const fd = (d) => { const p = String(d || '').split('-'); return p.length === 3 ? +p[2] + '. ' + +p[1] + '. ' + p[0] : ''; };
+
+    /* asistent */
+    const missIds = m.items.filter((it, i) => calc.rows[i].miss).map((it) => it.id);
+    const sugs = m.items.filter((it) => missIds.indexOf(it.id) >= 0 && it.cost == null && it.mode === 'inherit' && SUG[it.id] && s.sug[it.id] !== 'rej').map((it) => {
+      const sg = SUG[it.id], mj = mjL(it.mj);
+      return { name: it.name, price: sg.cost == null ? '[CENA] €/' + mj : NF2.format(sg.cost) + NB + '€/' + mj, why: sg.cost == null ? '[ODÔVODNENIE A ZDROJ NÁVRHU]' : sg.why, no: sg.cost == null, accept: () => this.acceptSug(it.id), reject: () => this.rejectSug(it.id), show: () => this.jumpTo(it.id) };
+    });
+    const hydro = m.items.some((x) => x.id === 'h1');
+    const ico = (ok) => 'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold ' + (ok ? 'bg-profit-soft text-profit' : 'bg-warn text-[#12141C]');
+    const checks = [[true, 'Stierkovanie má penetráciu'], [true, 'Obklad má špárovanie a silikón'], [true, 'Dlažba má niveláciu'], [hydro, hydro ? 'Sprchový kút má hydroizoláciu' : 'Sprchový kút nemá hydroizoláciu']].map((c) => ({ ok: c[0], t: c[1], mark: c[0] ? '✓' : '!', ico: ico(c[0]), add: !c[0] }));
+    const warns = m.items.filter((it) => missIds.indexOf(it.id) >= 0).map((it) => ({ name: it.name, t: 'bez ceny · ' + SECS[it.sec], go: () => { if (this.root && this.root.clientWidth < 768) this.setState({ asst: false }); this.jumpTo(it.id); } }));
+    const warnN = missIds.length + (hydro ? 0 : 1);
+    const cr = s.cmdRes, cmdOk = !!cr && !cr.err;
+    const keepT = (k) => (k === 0 ? '' : k === 1 ? '1 položka s vlastnou cenou sa nemení. ' : k <= 4 ? k + ' položky s vlastnou cenou sa nemenia. ' : k + ' položiek s vlastnou cenou sa nemení. ');
+
+    return Object.assign(out, {
+      mkRange: Math.max(0, Math.min(50, Math.round(m.markup * 1000) / 10)), mkV: ev('mk:m', NF02.format(m.markup * 100)), mkText: NF02.format(m.markup * 100) + ' %', onSlider: this.onSlider,
+      vIntCls: seg(s.view === 'int'), vKliCls: seg(s.view === 'kli'), viewInt: () => this.setState({ view: 'int' }), viewKli: () => this.setState({ view: 'kli', asst: false, detail: null }),
+      undoBtn: () => this.undo(), noHist: s.hist.length === 0, histN: s.hist.length ? String(s.hist.length) : '',
+      goVymery: () => this.go('vymery'), vym, vymLeave: () => { if (this.state.hoverVym && !(this.state.edit && this.state.edit.k.indexOf('v:') === 0)) this.setState({ hoverVym: null }); },
+      gridKey: this.gridKey, gridPaste: this.gridPaste, secs, kSecs,
+      headGrid: 'hidden items-center gap-x-2 px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3 @tab:grid @tab:grid-cols-[32px_minmax(0,1fr)_96px_36px_112px_112px_44px] @desk:grid-cols-[32px_minmax(0,1fr)_100px_40px_112px_112px_116px_44px]',
+      rowGrid: 'grid grid-cols-2 items-center gap-x-2 gap-y-2 @tab:grid-cols-[32px_minmax(0,1fr)_96px_36px_112px_112px_44px] @desk:grid-cols-[32px_minmax(0,1fr)_100px_40px_112px_112px_116px_44px]',
+      notes, platby, platErr: Math.abs(sumPct - 100) > 1e-9, platErrT: 'Súčet splátok je ' + NF02.format(sumPct) + ' %, musí byť 100 %.',
+      tDohoda: m.termin.mode === 'dohoda', tDatumy: m.termin.mode === 'datumy', tDohodaCls: seg(m.termin.mode === 'dohoda'), tDatumyCls: seg(m.termin.mode === 'datumy'),
+      termDohoda: () => { if (m.termin.mode !== 'dohoda') this.commit(Object.assign({}, m, { termin: Object.assign({}, m.termin, { mode: 'dohoda' }) })); },
+      termDatumy: () => { if (m.termin.mode !== 'datumy') this.commit(Object.assign({}, m, { termin: Object.assign({}, m.termin, { mode: 'datumy' }) })); },
+      tOd: m.termin.od, tDo: m.termin.do,
+      termOd: (e) => this.commit(Object.assign({}, m, { termin: Object.assign({}, m.termin, { od: e.target.value }) })),
+      termDo: (e) => this.commit(Object.assign({}, m, { termin: Object.assign({}, m.termin, { do: e.target.value }) })),
+      kTermin: m.termin.mode === 'dohoda' ? 'Termín bude určený vzájomnou dohodou.' : (fd(m.termin.od) || '[ZAČIATOK]') + ' – ' + (fd(m.termin.do) || '[UKONČENIE]'),
+      fabOn: s.view === 'int' && !s.asst, asst: s.view === 'int' && s.asst, toggleAsst: this.toggleAsst, warnN: String(warnN), warnAria: plural(warnN, 'upozornenie', 'upozornenia', 'upozornení'),
+      cmd: s.cmd, cmdType: this.cmdType, cmdKey: this.cmdKey, cmdRun: this.cmdRun, cmdErr: !!cr && !!cr.err, cmdOk,
+      cmdR: cmdOk ? { m0: pct(m.markup), m1: NF2.format(cr.markup * 100) + NB + '%', p0: eur(calc.p), p1: eur(cr.target), why: keepT(cr.keep) + 'Prirážka zdedených položiek sa prepočíta tak, aby predaj modulu vyšiel presne na ' + eur(cr.target) + '. Zdroj: výpočtový engine.' } : {},
+      cmdAccept: this.cmdAccept, cmdReject: this.cmdReject,
+      sugs, sugAny: sugs.length > 0, sugTitle: 'Návrhy cien pre položky bez ceny (' + sugs.length + ')', sugAll: this.sugAll, sugAllNo: !sugs.some((x) => !x.no),
+      checks, addHydro: this.addHydro, warns, warnAny: warns.length > 0, warnTitle: 'Upozornenia (' + warns.length + ')'
+    });
+  }
+}
+/* návrhy cien: hodnotu a zdroj má iba položka uvedená v zadaní, ostatné čakajú na údaje */
+Component.SUG = { r39: { cost: 35, why: 'priemer zo 6 zákaziek za 12 mesiacov' }, r40: { cost: null }, r41: { cost: null }, r28: { cost: null } };
+</script>
+</body>
+</html>
