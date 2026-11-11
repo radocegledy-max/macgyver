@@ -1,6 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
+import { nextCookies } from 'better-auth/next-js'
 import { admin, twoFactor } from 'better-auth/plugins'
 import type { Databaza } from '../db/klient.ts'
 import { dvojfaktor, obmedzeniePokusov, overenie, pouzivatel, relacia, ucetPrihlasenia } from '../db/schema/auth.ts'
@@ -158,6 +159,9 @@ export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookie
         defaultBanReason: 'Deaktivovaný administrátorom',
         bannedUserMessage: 'Účet je deaktivovaný. Obráťte sa na administrátora.',
       }),
+      // musí byť posledný: cookies z auth.api v server actions a route handleroch (predĺženie relácie);
+      // v RSC predĺženie preskočí, lebo tam cookies zapísať nejde
+      nextCookies(),
     ],
   })
 }

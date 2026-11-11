@@ -20,7 +20,7 @@ import { ChybaPristupu, smieUpravovat, vyzadujPouzivatela, vyzadujRolu, vyzadujU
 
 // Serverové stráže čítajú hlavičky požiadavky cez next/headers – v teste ich podstrčíme.
 const poziadavka = vi.hoisted(() => ({ hlavicky: new Headers() }))
-vi.mock('next/headers', () => ({ headers: async () => poziadavka.hlavicky }))
+vi.mock('next/headers', () => ({ headers: async () => poziadavka.hlavicky, cookies: async () => ({ set() {} }) }))
 
 /** Nastaví „aktuálnu požiadavku“ pre stráže: cookies prihláseného používateľa a cestu z proxy. */
 function akoPoziadavka(cookie: string | null, cesta = '/') {
@@ -186,6 +186,13 @@ describe('vynútená zmena hesla', () => {
       cookie,
     })
     expect(await kod(kratke)).toBe('PASSWORD_TOO_SHORT')
+    const zleSucasne = await poziadavkaAuth('/change-password', {
+      telo: { currentPassword: 'Nie-je-to-moje-heslo', newPassword: 'Nove-dlhe-heslo-2026', revokeOtherSessions: true },
+      cookie,
+    })
+    expect(await kod(zleSucasne)).toBe('INVALID_PASSWORD')
+    // neúspešné pokusy príznak nezrušia
+    expect((await db().select().from(pouzivatel).where(eq(pouzivatel.id, u.id)))[0]?.musiZmenitHeslo).toBe(true)
 
     const zmena = await poziadavkaAuth('/change-password', {
       telo: { currentPassword: u.heslo, newPassword: 'Nove-dlhe-heslo-2026', revokeOtherSessions: true },
