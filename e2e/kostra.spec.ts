@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 // Základ aplikácie: healthcheck, téma bez bliknutia, tokeny a žiadne volania na cudzie domény.
-// Testy nezávisia od obsahu úvodnej stránky (tá je dočasná).
+// Bežia na rozcestníku (/) a nezávisia od jeho obsahu; shell a navigáciu testuje e2e/shell.spec.ts.
 
 test('GET /api/zdravie vráti ok, verziu a čas bez cache', async ({ request }) => {
   const odpoved = await request.get('/api/zdravie')

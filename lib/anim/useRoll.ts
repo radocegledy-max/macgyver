@@ -1,0 +1,130 @@
+/**
+ * Pretáčanie čísel (Main:1093–1111, rozbor §6.3).
+ *
+ * Komponent vykresľuje cieľový text sám (presný formát z enginu); hook pri zmene cieľa animuje pomocný
+ * objekt `{ v }` zo starej hodnoty na novú a medzihodnoty zapisuje do textového uzla prvku. Na konci vráti
+ * presne ten text, ktorý vykreslil React. Prvé vykreslenie sa neanimuje (okrem voliteľného `nabeh`).
+ * Pri obmedzenom pohybe sa hodnota zobrazí hneď.
+ *
+ * ```tsx
+ * const ref = useRoll<HTMLElement>(sumy.bezDph, eur)
+ * return <dd ref={ref} className="… num">{eur(sumy.bezDph)}</dd>
+ * ```
+ *
+ * Podmienky: cieľový text je jediný (alebo prvý) textový uzol v prvku; medzihodnoty formátuje `formatuj`.
+ */
+import { animate, type EasingParam, type JSAnimation } from 'animejs'
+import { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
+import { jeObmedzenyPohyb } from './pohyb'
+
+/** Zmena menšia ako toto sa neanimuje (Main:1097). */
+export const PRAH_ZMENY = 0.00005
+
+export type MoznostiRoll = {
+  /** Trvanie pretočenia v ms (predvolene 280). */
+  trvanie?: number
+  /** Krivka (predvolene 'outCubic'). */
+  ease?: EasingParam
+  /** Zasvietenie farbou skupiny `--g` (inak `--color-stavba`) na 300 ms pri zmene (predvolene áno). */
+  zasvietit?: boolean
+  /** Úvodný nábeh pri pripojení, napr. suma zákazky `{ od: 0, trvanie: 1100, ease: 'outExpo' }` (Main:1255). */
+  nabeh?: { od: number; trvanie?: number; ease?: EasingParam }
+}
+
+/**
+ * Odkiaľ pretáčať, alebo null, ak sa nemá pretáčať nič.
+ * `predosla` = predchádzajúci cieľ (null pri prvom vykreslení), `bezi` = aktuálna medzihodnota bežiacej animácie.
+ */
+export function zaciatokPretocenia(
+  predosla: number | null,
+  nova: number,
+  bezi: number | null,
+  nabehOd?: number,
+): number | null {
+  if (!Number.isFinite(nova)) return null
+  if (predosla === null) return nabehOd === undefined ? null : nabehOd
+  if (Math.abs(predosla - nova) <= PRAH_ZMENY) return null
+  return bezi ?? predosla
+}
+
+function prvyTextovyUzol(prvok: Element): Text | null {
+  const prechod = document.createTreeWalker(prvok, NodeFilter.SHOW_TEXT)
+  return prechod.nextNode() as Text | null
+}
+
+function premenna(prvok: Element, meno: string): string {
+  return getComputedStyle(prvok).getPropertyValue(meno).trim()
+}
+
+export function useRoll<T extends HTMLElement = HTMLElement>(
+  ciel: number | string,
+  formatuj: (hodnota: number) => string,
+  moznosti: MoznostiRoll = {},
+): RefObject<T | null> {
+  const ref = useRef<T | null>(null)
+  const predosla = useRef<number | null>(null)
+  const beh = useRef<{ animacia: JSAnimation; pomocny: { v: number } } | null>(null)
+  const sviet = useRef(false)
+  const cislo = Number(ciel)
+  const { trvanie = 280, ease = 'outCubic', zasvietit = true, nabeh } = moznosti
+
+  const pretoc = useEffectEvent((prvok: T) => {
+    const text = prvyTextovyUzol(prvok)
+    const bezi = beh.current && !beh.current.animacia.completed ? beh.current.pomocny.v : null
+    const prvy = predosla.current === null
+    const od = zaciatokPretocenia(predosla.current, cislo, bezi, nabeh?.od)
+    predosla.current = Number.isFinite(cislo) ? cislo : predosla.current
+    if (od === null || !text) return
+
+    beh.current?.animacia.cancel()
+    beh.current = null
+    if (jeObmedzenyPohyb()) return // React už vykreslil cieľový text
+
+    const koncovy = text.nodeValue ?? ''
+    const pomocny = { v: od }
+    text.nodeValue = formatuj(od)
+    const animacia = animate(pomocny, {
+      v: cislo,
+      duration: prvy && nabeh ? (nabeh.trvanie ?? 1100) : trvanie,
+      ease: prvy && nabeh ? (nabeh.ease ?? 'outExpo') : ease,
+      onUpdate: () => {
+        text.nodeValue = formatuj(pomocny.v)
+      },
+      onComplete: () => {
+        text.nodeValue = koncovy
+      },
+    })
+    beh.current = { animacia, pomocny }
+
+    if (zasvietit && !prvy && !sviet.current) {
+      sviet.current = true
+      const zaklad = getComputedStyle(prvok).color
+      const farba = premenna(prvok, '--g') || premenna(document.documentElement, '--color-stavba')
+      animate(prvok, {
+        color: [farba, zaklad],
+        duration: 300,
+        ease: 'outCubic',
+        onComplete: () => {
+          sviet.current = false
+          prvok.style.color = ''
+        },
+      })
+    }
+  })
+
+  useLayoutEffect(() => {
+    if (ref.current) pretoc(ref.current)
+  }, [cislo])
+
+  // pri odpojení zastaviť a zabudnúť predchádzajúci cieľ (v StrictMode sa nábeh po opätovnom pripojení zopakuje)
+  useLayoutEffect(() => {
+    const stav = { beh, predosla }
+    return () => {
+      stav.beh.current?.animacia.cancel()
+      stav.beh.current = null
+      stav.predosla.current = null
+    }
+  }, [])
+
+  return ref
+}

@@ -1,0 +1,149 @@
+import type { ReactNode, SVGProps } from 'react'
+
+/**
+ * Ikony z Main.dc.html – rovnaké cesty, hrúbky a zakončenia čiar. Žiadna knižnica ikon.
+ * Ikona je vždy dekorácia (`aria-hidden`); názov patrí tlačidlu (text alebo `aria-label`).
+ * Predvolená veľkosť a hrúbka sú z najčastejšieho použitia v dizajne (odkaz na riadok pri každej).
+ */
+
+type Definicia = {
+  velkost: number
+  /** hrúbka čiary; null = plná výplň (ikona ⋯) */
+  hrubka: number | null
+  /** strokeLinejoin="round" (nie všetky ikony v dizajne ho majú) */
+  zaobleneSpoje: boolean
+  obsah: ReactNode
+}
+
+const IKONY = {
+  /** lupa – Hľadať (Main:46 18 px, paleta Main:844 20 px, filter Main:147) */
+  hladat: {
+    velkost: 18,
+    hrubka: 2,
+    zaobleneSpoje: false,
+    obsah: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </>
+    ),
+  },
+  /** mesiac – prepnúť na tmavý režim (Main:53) */
+  mesiac: {
+    velkost: 18,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />,
+  },
+  /** slnko – prepnúť na svetlý režim (Main:56) */
+  slnko: {
+    velkost: 18,
+    hrubka: 2,
+    zaobleneSpoje: false,
+    obsah: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </>
+    ),
+  },
+  /** šípka doľava – Rozcestník (späť) (Main:368) */
+  spat: {
+    velkost: 16,
+    hrubka: 2.2,
+    zaobleneSpoje: true,
+    obsah: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  },
+  /** šípka doprava – položka zoznamu, odkaz (Main:131, Main:825; 14 px / 2,4 v Main:436) */
+  sipkaVpravo: {
+    velkost: 16,
+    hrubka: 2.2,
+    zaobleneSpoje: true,
+    obsah: <path d="M5 12h14M13 6l6 6-6 6" />,
+  },
+  /** šípka dole – ďalšia položka bez ceny (Main:385) */
+  sipkaDole: {
+    velkost: 14,
+    hrubka: 2.4,
+    zaobleneSpoje: true,
+    obsah: <path d="M12 5v14M6 13l6 6 6-6" />,
+  },
+  /** zobáčik – rozbalenie sekcie, otočiť `rotate-90` (Main:470) */
+  chevron: {
+    velkost: 18,
+    hrubka: 2.4,
+    zaobleneSpoje: true,
+    obsah: <path d="m9 6 6 6-6 6" />,
+  },
+  /** späť (undo) – tlačidlo Späť (Main:423) */
+  vratit: {
+    velkost: 16,
+    hrubka: 2.2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+      </>
+    ),
+  },
+  /** plus – Nový rozpočet (Main:266) */
+  plus: {
+    velkost: 16,
+    hrubka: 2.6,
+    zaobleneSpoje: false,
+    obsah: <path d="M12 5v14M5 12h14" />,
+  },
+  /** krížik – Zavrieť panel (Main:756) */
+  zavriet: {
+    velkost: 18,
+    hrubka: 2.4,
+    zaobleneSpoje: false,
+    obsah: <path d="M6 6l12 12M18 6 6 18" />,
+  },
+  /** tri bodky – detail položky (Main:517) */
+  viac: {
+    velkost: 20,
+    hrubka: null,
+    zaobleneSpoje: false,
+    obsah: (
+      <>
+        <circle cx="5" cy="12" r="1.8" />
+        <circle cx="12" cy="12" r="1.8" />
+        <circle cx="19" cy="12" r="1.8" />
+      </>
+    ),
+  },
+} satisfies Record<string, Definicia>
+
+export type IconName = keyof typeof IKONY
+
+export type IconProps = Omit<SVGProps<SVGSVGElement>, 'children' | 'width' | 'height' | 'strokeWidth'> & {
+  name: IconName
+  /** šírka aj výška v px (predvolene podľa dizajnu) */
+  size?: number
+  /** hrúbka čiary (predvolene podľa dizajnu) */
+  strokeWidth?: number
+}
+
+export function Icon({ name, size, strokeWidth, ...rest }: IconProps) {
+  const d: Definicia = IKONY[name]
+  const velkost = size ?? d.velkost
+  const ciary =
+    d.hrubka === null
+      ? { fill: 'currentColor' }
+      : {
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: strokeWidth ?? d.hrubka,
+          strokeLinecap: 'round' as const,
+          ...(d.zaobleneSpoje ? { strokeLinejoin: 'round' as const } : {}),
+        }
+  return (
+    <svg aria-hidden="true" focusable="false" width={velkost} height={velkost} viewBox="0 0 24 24" {...ciary} {...rest}>
+      {d.obsah}
+    </svg>
+  )
+}
+
+export const NAZVY_IKON = Object.keys(IKONY) as IconName[]
