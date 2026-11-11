@@ -1,0 +1,633 @@
+{
+  "popis": "Očakávané hodnoty pre zlaté testy (Rozpočet v2). Vygenerované skriptom docs/analyza/skripty/over_excel.py --zapis z ROZPOCET_VZOR_opraveny.xlsx; ručne needitovať. Sumy sú reťazce s bodkou, zaokrúhlené ROUND_HALF_UP.",
+  "zaokruhlovanie": {
+    "riadok": "množstvo × cena MJ bez zaokrúhlenia",
+    "modul": "náklad a predaj = zaokrúhlený súčet nezaokrúhlených riadkov; zisk = round(predaj − náklad) (pri týchto dátach = round(predaj) − round(náklad) pre všetky moduly)",
+    "zakazka": "bez DPH = round(Σ nezaokrúhlených predajov 18 modulov vrátane réžie); DPH = round(Σ × sadzba); s DPH = round(Σ × (1 + sadzba)); zisk = round(Σ predajov − Σ nákladov) – variant A vo výpise skriptu",
+    "sDphModulu": "round(nezaokrúhlený predaj × (1 + sadzba)); Stavba: 10939.11 (z round(predaj) by vyšlo 10939.10)",
+    "splatky": "podiel × nezaokrúhlená suma s DPH, zaokrúhliť; posledná = zaokrúhlená suma s DPH − Σ predchádzajúcich"
+  },
+  "sadzbaDph": "0.23",
+  "moduly": [
+    {
+      "poradie": 1,
+      "kod": "stavba-praca",
+      "nazov": "Stavba – práca",
+      "harok": "Stavba",
+      "skupina": "stavba",
+      "prirazkaModulu": "0.2",
+      "naklad": "7411.32",
+      "predaj": "8893.58",
+      "zisk": "1482.26",
+      "pocetPoloziek": 51,
+      "bezCeny": 4,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "7411.31936",
+      "predajNezaokruhleny": "8893.583232",
+      "prirazkaEfektivna": "0.2",
+      "dph": "2045.52",
+      "sDph": "10939.11",
+      "pocetPodlaRezimu": {
+        "inherit": 51
+      },
+      "zhrnutieRiadok": 6
+    },
+    {
+      "poradie": 2,
+      "kod": "stavba-material",
+      "nazov": "Stavba – materiál",
+      "harok": "Stavba_materiál",
+      "skupina": "stavba",
+      "prirazkaModulu": "0.1",
+      "naklad": "1710.00",
+      "predaj": "1881.00",
+      "zisk": "171.00",
+      "pocetPoloziek": 53,
+      "bezCeny": 46,
+      "bezMnozstva": 0,
+      "bezMj": 45,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "1709.998",
+      "predajNezaokruhleny": "1880.9978",
+      "prirazkaEfektivna": "0.1",
+      "dph": "432.63",
+      "sDph": "2313.63",
+      "pocetPodlaRezimu": {
+        "inherit": 53
+      },
+      "zhrnutieRiadok": 7
+    },
+    {
+      "poradie": 3,
+      "kod": "zdravotechnika",
+      "nazov": "Zdravotechnika",
+      "harok": "Zdravotechnika",
+      "skupina": "stavba",
+      "prirazkaModulu": "0.1",
+      "naklad": "2293.40",
+      "predaj": "2522.74",
+      "zisk": "229.34",
+      "pocetPoloziek": 27,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 1,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "2293.4",
+      "predajNezaokruhleny": "2522.74",
+      "prirazkaEfektivna": "0.1",
+      "dph": "580.23",
+      "sDph": "3102.97",
+      "pocetPodlaRezimu": {
+        "inherit": 27
+      },
+      "zhrnutieRiadok": 8
+    },
+    {
+      "poradie": 4,
+      "kod": "elektroinstalacia",
+      "nazov": "Elektroinštalácia",
+      "harok": "Elektroinštalácia",
+      "skupina": "stavba",
+      "prirazkaModulu": "0.1",
+      "naklad": "3218.49",
+      "predaj": "3615.49",
+      "zisk": "397.00",
+      "pocetPoloziek": 63,
+      "bezCeny": 1,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "3218.4919",
+      "predajNezaokruhleny": "3615.490822",
+      "prirazkaEfektivna": "0.123349361854848850171100321861925456453688760254453335737772",
+      "dph": "831.56",
+      "sDph": "4447.05",
+      "pocetPodlaRezimu": {
+        "inherit": 48,
+        "fixed": 1,
+        "own": 14
+      },
+      "zhrnutieRiadok": 9
+    },
+    {
+      "poradie": 5,
+      "kod": "podlaha",
+      "nazov": "Podlaha",
+      "harok": "Podlaha",
+      "skupina": "povrchy",
+      "prirazkaModulu": null,
+      "naklad": "738.58",
+      "predaj": "955.04",
+      "zisk": "216.46",
+      "pocetPoloziek": 4,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "738.578825",
+      "predajNezaokruhleny": "955.042196",
+      "prirazkaEfektivna": "0.29308093283069684539087618711516675285132903722226263391724",
+      "dph": "219.66",
+      "sDph": "1174.70",
+      "pocetPodlaRezimu": {
+        "fixed": 1,
+        "own": 3
+      },
+      "zhrnutieRiadok": 10
+    },
+    {
+      "poradie": 6,
+      "kod": "kamenarstvo",
+      "nazov": "Kamenárstvo",
+      "harok": "Kamenárstvo",
+      "skupina": "povrchy",
+      "prirazkaModulu": "0.1",
+      "naklad": "220.00",
+      "predaj": "242.00",
+      "zisk": "22.00",
+      "pocetPoloziek": 1,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "220",
+      "predajNezaokruhleny": "242",
+      "prirazkaEfektivna": "0.1",
+      "dph": "55.66",
+      "sDph": "297.66",
+      "pocetPodlaRezimu": {
+        "inherit": 1
+      },
+      "zhrnutieRiadok": 11
+    },
+    {
+      "poradie": 7,
+      "kod": "okna",
+      "nazov": "Okná",
+      "harok": "Okná",
+      "skupina": "povrchy",
+      "prirazkaModulu": "0",
+      "naklad": "1855.19",
+      "predaj": "2078.69",
+      "zisk": "223.50",
+      "pocetPoloziek": 2,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "1855.19",
+      "predajNezaokruhleny": "2078.69",
+      "prirazkaEfektivna": "0.120472835666427697432607980853713096771759226817738344859556",
+      "dph": "478.10",
+      "sDph": "2556.79",
+      "pocetPodlaRezimu": {
+        "fixed": 1,
+        "inherit": 1
+      },
+      "zhrnutieRiadok": 12
+    },
+    {
+      "poradie": 8,
+      "kod": "kovovyroba",
+      "nazov": "Kovovýroba",
+      "harok": "Kovovýroba",
+      "skupina": "povrchy",
+      "prirazkaModulu": "0.1",
+      "naklad": "519.11",
+      "predaj": "574.65",
+      "zisk": "55.54",
+      "pocetPoloziek": 3,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "519.11",
+      "predajNezaokruhleny": "574.651",
+      "prirazkaEfektivna": "0.106992737570071853749686964227235075417541561518753250756102",
+      "dph": "132.17",
+      "sDph": "706.82",
+      "pocetPodlaRezimu": {
+        "own": 1,
+        "inherit": 2
+      },
+      "zhrnutieRiadok": 13
+    },
+    {
+      "poradie": 9,
+      "kod": "baterie-sanita-obklad-dlazba-radiatory",
+      "nazov": "Batérie / sanita / obklad / dlažba / radiátory",
+      "harok": "Bateria_sanita_dlažba",
+      "skupina": "povrchy",
+      "prirazkaModulu": "0.2",
+      "naklad": "3995.50",
+      "predaj": "4780.38",
+      "zisk": "784.88",
+      "pocetPoloziek": 37,
+      "bezCeny": 2,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [
+        35,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "nakladNezaokruhleny": "3995.5026",
+      "predajNezaokruhleny": "4780.382",
+      "prirazkaEfektivna": "0.19644071812141981837278744356216912485553131663585952866105",
+      "dph": "1099.49",
+      "sDph": "5879.87",
+      "pocetPodlaRezimu": {
+        "fixed": 34,
+        "inherit": 3
+      },
+      "zhrnutieRiadok": 14
+    },
+    {
+      "poradie": 10,
+      "kod": "svietidla",
+      "nazov": "Svietidlá",
+      "harok": "Svietidlá ",
+      "skupina": "interier",
+      "prirazkaModulu": "0.5",
+      "naklad": "681.65",
+      "predaj": "983.61",
+      "zisk": "301.96",
+      "pocetPoloziek": 11,
+      "bezCeny": 2,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "681.6456",
+      "predajNezaokruhleny": "983.608",
+      "prirazkaEfektivna": "0.442990316375547645286641621393873884024190869859645540145788",
+      "dph": "226.23",
+      "sDph": "1209.84",
+      "pocetPodlaRezimu": {
+        "fixed": 4,
+        "inherit": 7
+      },
+      "zhrnutieRiadok": 15
+    },
+    {
+      "poradie": 11,
+      "kod": "dvere",
+      "nazov": "Dvere",
+      "harok": "Dvere",
+      "skupina": "povrchy",
+      "prirazkaModulu": "0.25",
+      "naklad": "2376.39",
+      "predaj": "2739.80",
+      "zisk": "363.41",
+      "pocetPoloziek": 14,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "2376.39",
+      "predajNezaokruhleny": "2739.8041",
+      "prirazkaEfektivna": "0.152926960641982166226924031829792247905436397224361321163614",
+      "dph": "630.15",
+      "sDph": "3369.96",
+      "pocetPodlaRezimu": {
+        "fixed": 5,
+        "own": 4,
+        "list": 1,
+        "inherit": 4
+      },
+      "zhrnutieRiadok": 16
+    },
+    {
+      "poradie": 12,
+      "kod": "drez-bateria-a-vybavenie-kuchyne",
+      "nazov": "Drez, batéria a vybavenie kuchyne",
+      "harok": "Drez a bateria",
+      "skupina": "interier",
+      "prirazkaModulu": "0.2",
+      "naklad": "544.46",
+      "predaj": "653.35",
+      "zisk": "108.89",
+      "pocetPoloziek": 3,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "544.456",
+      "predajNezaokruhleny": "653.3472",
+      "prirazkaEfektivna": "0.2",
+      "dph": "150.27",
+      "sDph": "803.62",
+      "pocetPodlaRezimu": {
+        "inherit": 3
+      },
+      "zhrnutieRiadok": 17
+    },
+    {
+      "poradie": 13,
+      "kod": "vstavany-nabytok",
+      "nazov": "Vstavaný nábytok",
+      "harok": "Vstavaný nábytok",
+      "skupina": "interier",
+      "prirazkaModulu": "0.2",
+      "naklad": "21946.71",
+      "predaj": "25866.05",
+      "zisk": "3919.34",
+      "pocetPoloziek": 20,
+      "bezCeny": 6,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "21946.71",
+      "predajNezaokruhleny": "25866.052",
+      "prirazkaEfektivna": "0.178584489429167287488648640274555958501297005337018623748161",
+      "dph": "5949.19",
+      "sDph": "31815.24",
+      "pocetPodlaRezimu": {
+        "inherit": 19,
+        "own": 1
+      },
+      "zhrnutieRiadok": 18
+    },
+    {
+      "poradie": 14,
+      "kod": "elektrospotrebice",
+      "nazov": "Elektrospotrebiče",
+      "harok": "Elektrospotrebiče",
+      "skupina": "interier",
+      "prirazkaModulu": "0.25",
+      "naklad": "2277.48",
+      "predaj": "2798.58",
+      "zisk": "521.10",
+      "pocetPoloziek": 7,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "2277.48",
+      "predajNezaokruhleny": "2798.5762",
+      "prirazkaEfektivna": "0.228803853381807963187382545620598205033633665279168203452939",
+      "dph": "643.67",
+      "sDph": "3442.25",
+      "pocetPodlaRezimu": {
+        "own": 4,
+        "inherit": 3
+      },
+      "zhrnutieRiadok": 19
+    },
+    {
+      "poradie": 15,
+      "kod": "calunenie",
+      "nazov": "Čalúnenie",
+      "harok": "Čalúnenie",
+      "skupina": "interier",
+      "prirazkaModulu": null,
+      "naklad": "430.00",
+      "predaj": "500.00",
+      "zisk": "70.00",
+      "pocetPoloziek": 2,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "430",
+      "predajNezaokruhleny": "500",
+      "prirazkaEfektivna": "0.162790697674418604651162790697674418604651162790697674418605",
+      "dph": "115.00",
+      "sDph": "615.00",
+      "pocetPodlaRezimu": {
+        "own": 2
+      },
+      "zhrnutieRiadok": 20
+    },
+    {
+      "poradie": 16,
+      "kod": "mobiliar",
+      "nazov": "Mobiliár",
+      "harok": "Mobiliár",
+      "skupina": "interier",
+      "prirazkaModulu": "0",
+      "naklad": "4343.73",
+      "predaj": "5226.24",
+      "zisk": "882.51",
+      "pocetPoloziek": 10,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "4343.734",
+      "predajNezaokruhleny": "5226.2428",
+      "prirazkaEfektivna": "0.203168241885898169639301117425698719120461796233378931582827",
+      "dph": "1202.04",
+      "sDph": "6428.28",
+      "pocetPodlaRezimu": {
+        "inherit": 6,
+        "fixed": 2,
+        "list": 1,
+        "own": 1
+      },
+      "zhrnutieRiadok": 21
+    },
+    {
+      "poradie": 17,
+      "kod": "klimatizacie",
+      "nazov": "Klimatizácie",
+      "harok": "Klimatizácie",
+      "skupina": "stavba",
+      "prirazkaModulu": "0.1",
+      "naklad": "0.00",
+      "predaj": "0.00",
+      "zisk": "0.00",
+      "pocetPoloziek": 36,
+      "bezCeny": 6,
+      "bezMnozstva": 36,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "0",
+      "predajNezaokruhleny": "0",
+      "prirazkaEfektivna": null,
+      "dph": "0.00",
+      "sDph": "0.00",
+      "pocetPodlaRezimu": {
+        "inherit": 36
+      },
+      "zhrnutieRiadok": 22
+    },
+    {
+      "poradie": 18,
+      "kod": "rezijne-naklady",
+      "nazov": "Režijné náklady",
+      "harok": "Režijne náklady",
+      "skupina": "rezia",
+      "prirazkaModulu": "1",
+      "naklad": "910.00",
+      "predaj": "1820.00",
+      "zisk": "910.00",
+      "pocetPoloziek": 21,
+      "bezCeny": 0,
+      "bezMnozstva": 0,
+      "bezMj": 0,
+      "mimoSuctuExcelu": [],
+      "nakladNezaokruhleny": "910",
+      "predajNezaokruhleny": "1820",
+      "prirazkaEfektivna": "1",
+      "dph": "418.60",
+      "sDph": "2238.60",
+      "pocetPodlaRezimu": {
+        "inherit": 21
+      },
+      "zhrnutieRiadok": 28
+    }
+  ],
+  "zakazka": {
+    "bezDph": "66131.21",
+    "dph": "15210.18",
+    "sDph": "81341.39",
+    "zisk": "10659.20",
+    "naklad": "55472.01",
+    "sadzba": "0.23",
+    "bezDphNezaokruhlene": "66131.20735",
+    "nakladNezaokruhleny": "55472.006285",
+    "bezRezie": {
+      "bezDph": "64311.21",
+      "naklad": "54562.01",
+      "zisk": "9749.20"
+    },
+    "rezia": {
+      "predaj": "1820.00",
+      "naklad": "910.00",
+      "zisk": "910.00"
+    },
+    "prirazka": "0.192155"
+  },
+  "stavba": {
+    "sekcie": [
+      {
+        "poradie": 1,
+        "nazov": "Práce búracie",
+        "riadok": 3,
+        "naklad": "682.20",
+        "predaj": "818.64",
+        "pocetPoloziek": 6
+      },
+      {
+        "poradie": 2,
+        "nazov": "Práce murárske",
+        "riadok": 14,
+        "naklad": "3326.50",
+        "predaj": "3991.79",
+        "pocetPoloziek": 12
+      },
+      {
+        "poradie": 3,
+        "nazov": "Montáž dverí",
+        "riadok": 31,
+        "naklad": "320.00",
+        "predaj": "384.00",
+        "pocetPoloziek": 8
+      },
+      {
+        "poradie": 4,
+        "nazov": "Montáž podláh",
+        "riadok": 44,
+        "naklad": "510.37",
+        "predaj": "612.44",
+        "pocetPoloziek": 5
+      },
+      {
+        "poradie": 5,
+        "nazov": "Práce obkladačské",
+        "riadok": 53,
+        "naklad": "1235.20",
+        "predaj": "1482.24",
+        "pocetPoloziek": 9
+      },
+      {
+        "poradie": 6,
+        "nazov": "Práce maliarske",
+        "riadok": 66,
+        "naklad": "517.06",
+        "predaj": "620.47",
+        "pocetPoloziek": 4
+      },
+      {
+        "poradie": 7,
+        "nazov": "Ostatné práce",
+        "riadok": 75,
+        "naklad": "450.00",
+        "predaj": "540.00",
+        "pocetPoloziek": 3
+      },
+      {
+        "poradie": 8,
+        "nazov": "Montáž doplnkov",
+        "riadok": 83,
+        "naklad": "60.00",
+        "predaj": "72.00",
+        "pocetPoloziek": 2
+      },
+      {
+        "poradie": 9,
+        "nazov": "Iné náklady",
+        "riadok": 90,
+        "naklad": "310.00",
+        "predaj": "372.00",
+        "pocetPoloziek": 2
+      }
+    ],
+    "sDph": "10939.11",
+    "dph": "2045.52",
+    "splatky": [
+      "5469.55",
+      "5469.56"
+    ],
+    "ciel9000": {
+      "prirazka": "0.2143586807",
+      "prirazkaZobrazena": "21.44",
+      "predaj": "9000.00"
+    }
+  },
+  "alternativy": {
+    "baterieVsetkyPolozky": {
+      "popis": "Batérie: započítať aj položky, ktoré Excel vynechal zo súčtu (riadky 35, 41–45)",
+      "modul": {
+        "naklad": "4696.13",
+        "predaj": "5633.89",
+        "zisk": "937.76"
+      },
+      "zakazka": {
+        "bezDph": "66984.72",
+        "dph": "15406.49",
+        "sDph": "82391.20",
+        "zisk": "10812.08"
+      }
+    },
+    "elektroR29PodlaVzorca": {
+      "popis": "Elektroinštalácia: riadok 29 podľa vzorca H29 (inherit 10 %, predaj 15,40 € namiesto 30,80 €)",
+      "modul": {
+        "naklad": "3218.49",
+        "predaj": "3600.09",
+        "zisk": "381.60"
+      },
+      "zakazka": {
+        "bezDph": "66115.81",
+        "dph": "15206.64",
+        "sDph": "81322.44",
+        "zisk": "10643.80"
+      }
+    },
+    "oboje": {
+      "popis": "obe opravy naraz",
+      "modul": null,
+      "zakazka": {
+        "bezDph": "66969.32",
+        "dph": "15402.94",
+        "sDph": "82372.26",
+        "zisk": "10796.68"
+      }
+    }
+  }
+}
