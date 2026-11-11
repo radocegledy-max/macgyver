@@ -7,3 +7,8 @@ peerDependencyRules:
     eslint-plugin-import>eslint: '10'
     eslint-plugin-jsx-a11y>eslint: '10'
     eslint-plugin-react>eslint: '10'
+
+# Inštalačné skripty závislostí sú predvolene zakázané. esbuild (drizzle-kit) funguje aj bez
+# svojho postinstall – binárku dodáva balík @esbuild/linux-x64.
+allowBuilds:
+  esbuild: false
