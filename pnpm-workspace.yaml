@@ -1,0 +1,9 @@
+# Nastavenia pnpm pre tento repozitár (jedna aplikácia, nie monorepo).
+
+peerDependencyRules:
+  allowedVersions:
+    # eslint-config-next 16.4 podporuje ESLint 10 (dokumentácia Next.js: config/eslint),
+    # tieto jeho pluginy však ESLint 10 zatiaľ neuvádzajú v peerDependencies.
+    eslint-plugin-import>eslint: '10'
+    eslint-plugin-jsx-a11y>eslint: '10'
+    eslint-plugin-react>eslint: '10'

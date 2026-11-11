@@ -1,0 +1,46 @@
+{
+  "name": "rozpocet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rozpočet v2 – interná aplikácia na rozpočty rekonštrukcií a zariadenia bytov",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port ${PORT:-3320}",
+    "build": "next build && node scripts/pripravit-standalone.mjs",
+    "start": "HOSTNAME=127.0.0.1 PORT=${PORT:-3320} node .next/standalone/server.js",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:pokrytie": "vitest run --coverage",
+    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/srv/macguyver/browsers} playwright test"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "animejs": "4.5.0",
+    "decimal.js": "10.6.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitest/coverage-v8": "5.1.0",
+    "eslint": "10.14.0",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "^8.3.0",
+    "vitest": "5.1.0"
+  }
+}
