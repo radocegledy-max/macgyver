@@ -296,9 +296,22 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const odhlas = registrujStavbu((z) => spracuj(z))
     const cakajuca = prevezmiCakajucu()
-    if (cakajuca) neskor(() => spracuj(cakajuca), jeObmedzenyPohyb() ? 30 : 520)
-    return odhlas
-  }, [neskor])
+    if (!cakajuca) return odhlas
+    let vykonana = false
+    const t = setTimeout(
+      () => {
+        vykonana = true
+        spracuj(cakajuca)
+      },
+      jeObmedzenyPohyb() ? 30 : 520,
+    )
+    return () => {
+      clearTimeout(t)
+      odhlas()
+      // odpojenie pred vykonaním (StrictMode, rýchle zatvorenie): žiadosť znova čaká na ďalšie otvorenie
+      if (!vykonana) poziadajStavbu(cakajuca)
+    }
+  }, [])
 
   // akcie modulu v palete Ctrl K (idú cez žiadosti – vykonajú sa až po výbere, nie počas vykreslenia)
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)

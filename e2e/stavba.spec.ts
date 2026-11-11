@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
+import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Konfigurátor „1 · Stavba – práca“: súčty zo zlatých testov, výmery a väzby, mriežka a klávesnica, detail s režimami
@@ -54,13 +55,14 @@ test.afterEach(async () => {
 
 /** Aktivuje testovaciu zákazku (cookie) a otvorí Stavbu; počká na hydratáciu. */
 async function otvor(page: Page) {
-  await page.goto(`/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}`)
   await expect(page).toHaveURL(/\/$/)
-  await page.goto('/modul/stavba-praca')
+  await otvorStranku(page, '/modul/stavba-praca')
   await pripravena(page)
 }
 
 async function pripravena(page: Page) {
+  await pockajNaHydrataciu(page)
   await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
 }
 
@@ -77,6 +79,8 @@ const poleDetailu = (page: Page, predmet: string, typ: string) => riadok(page, p
 const sucet = (page: Page, popis: string) =>
   page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: presne(popis) }) }).locator('dd')
 const sekcia = (page: Page, nazov: string) => page.getByRole('region', { name: nazov, exact: true })
+/** Tlačidlo „N položiek bez ceny ↓“ v hlavičke modulu (rozcestník pod prekrytím má rovnaký text v „Zostáva doriešiť“). */
+const bezCeny = (page: Page, text: string) => page.locator('[data-rz="ovl"]').getByRole('button', { name: new RegExp(`^${text.replace(' ', '\\s')}`) })
 const spat = (page: Page) => stavba(page).getByRole('button', { name: /^Späť/ })
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 
@@ -115,7 +119,7 @@ test.describe('súčty a výmery', () => {
     await expect(sucet(page, 'Marža')).toHaveText(suma('16,7 %'))
     const platby = page.getByRole('region', { name: 'Platobné podmienky' })
     await expect(platby.locator('li')).toHaveText([/5\s469,55\s€/, /5\s469,56\s€/])
-    await expect(page.getByRole('button', { name: /4\spoložky bez ceny/ })).toBeVisible()
+    await expect(bezCeny(page, '4 položky bez ceny')).toBeVisible()
     // predvolene otvorené sekcie s upozornením
     await expect(sekcia(page, 'Práce murárske').getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
     await expect(sekcia(page, 'Montáž dverí').getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
@@ -168,12 +172,12 @@ test.describe('súčty a výmery', () => {
 test.describe('mriežka a detail', () => {
   test('nákupná cena pri položke bez ceny zníži počet „bez ceny“ (ďalšia bez ceny, Doplniť cenu)', async ({ page }) => {
     await otvor(page)
-    await page.getByRole('button', { name: /4\spoložky bez ceny/ }).click()
+    await bezCeny(page, '4 položky bez ceny').click()
     // od 1 280 px bunka Nákup / MJ v mriežke, pod ním pole v detaile riadku
     expect(await focus(page)).toBe(sirka(page) >= 1280 ? `${P.vzduchotechnika}|1` : `${P.vzduchotechnika}|c`)
     await page.keyboard.type('50')
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: /3\spoložky bez ceny/ })).toBeVisible()
+    await expect(bezCeny(page, '3 položky bez ceny')).toBeVisible()
     await expect(sekcia(page, 'Práce murárske')).not.toContainText('bez ceny')
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('9 013,58 €'))
     await riadok(page, P.interierDvere).getByRole('button', { name: 'Doplniť cenu' }).click()
@@ -264,7 +268,8 @@ test.describe('mriežka a detail', () => {
     await expect(sekcia(page, 'Práce murárske')).toContainText('13 položiek')
     await expect(sekcia(page, 'Práce murárske')).toContainText(/2\sbez ceny/)
     await expect(riadok(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
-    await expect(page.getByRole('button', { name: /5\spoložiek bez ceny/ })).toBeVisible()
+    // nová položka nemá ani množstvo – stav modulu z enginu má prednosť „chýbajú množstvá“
+    await expect(page.locator('[data-rz="ovl"] header')).toContainText('chýbajú množstvá')
     await ulozene(page)
     await page.reload()
     await pripravena(page)
@@ -341,7 +346,7 @@ test.describe('ukladanie', () => {
   test('súbežná úprava: druhá karta uvidí, kto a kedy riadok zmenil', async ({ page, context }) => {
     await otvor(page)
     const druha = await context.newPage()
-    await druha.goto('/modul/stavba-praca')
+    await otvorStranku(druha, '/modul/stavba-praca')
     await pripravena(druha)
     await zapis(bunka(page, P.mur50, 0), '3')
     await ulozene(page)
@@ -354,6 +359,31 @@ test.describe('ukladanie', () => {
     await hlaska.getByRole('button', { name: 'Zavrieť' }).click()
     await expect(hlaska).not.toContainText('medzitým')
     await druha.close()
+  })
+})
+
+test.describe('rozcestník', () => {
+  test('zmeny zo Stavby sa po zatvorení prejavia na rozcestníku (dlaždica, hero suma, Zostáva doriešiť)', async ({ page }) => {
+    await otvor(page)
+    await zapis(pole(page, 'v:steny'), '80')
+    await bezCeny(page, '4 položky bez ceny').click()
+    await page.keyboard.type('50')
+    await page.keyboard.press('Enter')
+    await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('9 254,05 €'))
+    await page.getByRole('button', { name: /^Rozcestník/ }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(suma('66 491,67 €'))
+    const dlazdica = page.locator('[data-rz="hub"] [data-tile="1"]')
+    await expect(dlazdica).toContainText(/9\s254,05\s€/)
+    await expect(dlazdica).toContainText(/3\sbez ceny/)
+    await expect(page.locator('[data-rz="todo"]')).toContainText(/3\spoložky bez ceny/)
+  })
+
+  test('„Zostáva doriešiť“ otvorí Stavbu na prvej položke bez ceny', async ({ page }) => {
+    await otvorStranku(page, `/zakazky/${zakazkaId}`)
+    await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
+    await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
+    await expect.poll(() => focus(page)).toBe(sirka(page) >= 1280 ? `${P.vzduchotechnika}|1` : `${P.vzduchotechnika}|c`)
   })
 })
 
