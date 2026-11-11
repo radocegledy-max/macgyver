@@ -71,6 +71,8 @@ export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 
       ref={refPrekrytia}
       data-rz="ovl"
       data-g={skupina}
+      // oblasť s názvom modulu: <header> hlavičky modulu tak nie je ďalší „banner“ popri hornej lište
+      role="region"
       aria-labelledby={labelledBy}
       className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots md:top-16"
     >

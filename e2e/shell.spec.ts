@@ -88,7 +88,7 @@ test.describe('navigácia', () => {
     await expect(page).toHaveTitle('Stavba – práca – Rozpočet')
 
     // prekrytie začína pod celou lištou (pod 768 px aj pod druhým riadkom navigácie)
-    const lista = await page.locator('header').boundingBox()
+    const lista = await page.getByRole('banner').boundingBox()
     const prekrytie = await page.locator('[data-rz="ovl"]').boundingBox()
     expect(lista && prekrytie && Math.round(prekrytie.y)).toBe(lista && Math.round(lista.y + lista.height))
 
@@ -208,7 +208,7 @@ test.describe('rozloženie lišty', () => {
   test('mini súčty od 1 360 px, zákazka od 1 280 px, navigácia pod lištou pod 768 px', async ({ page }) => {
     await otvorStranku(page, '/')
     const w = sirka(page)
-    const header = page.locator('header')
+    const header = page.getByRole('banner')
     const sucty = header.locator('dl')
     const zakazka = header.getByRole('link', { name: /VZOR – s klimatizáciami/ })
     const navVListe = header.locator('nav').first()

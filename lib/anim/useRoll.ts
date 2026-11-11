@@ -68,7 +68,7 @@ function zastav(beh: { current: Beh | null }) {
   beh.current = null
   if (!b) return
   b.animacia.cancel()
-  b.text.nodeValue = b.koncovy
+  if (b.text.nodeValue !== b.koncovy) b.text.nodeValue = b.koncovy
 }
 
 function prvyTextovyUzol(prvok: Element): Text | null {
@@ -105,7 +105,7 @@ export function useRoll<T extends HTMLElement = HTMLElement>(
     // po prerušenej animácii ukazovať medzihodnotu, ktorú React neprepíše (jeho text sa nezmenil)
     const koncovy = ciel === null ? (text.nodeValue ?? '') : formatuj(ciel)
     if (jeObmedzenyPohyb()) {
-      text.nodeValue = koncovy
+      if (text.nodeValue !== koncovy) text.nodeValue = koncovy
       return
     }
 

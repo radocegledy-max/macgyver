@@ -13,7 +13,8 @@ import './globals.css'
 // ako u Google, preto je každá podmnožina samostatné volanie s rovnakým menom rodiny. Prvé volanie rodiny nesie
 // premennú pre globals.css a záložné písmo s upravenými metrikami; latin-ext sa nepreloaduje (slovenské znaky).
 // Argumenty next/font musia byť literály (unicode-range sa preto opakuje), konštanty kompilátor nevyhodnotí.
-const inter = localFont({
+// Názov konštanty = názov rodiny: Turbopack z neho skladá hodnotu CSS premennej („Inter, "Inter Fallback"“).
+const Inter = localFont({
   src: [{ path: './pisma/inter-latin.woff2', weight: '400 700', style: 'normal' }],
   declarations: [
     { prop: 'font-family', value: 'Inter' },
@@ -23,7 +24,7 @@ const inter = localFont({
   variable: '--pismo-inter',
 })
 
-const interExt = localFont({
+const InterExt = localFont({
   src: [{ path: './pisma/inter-latin-ext.woff2', weight: '400 700', style: 'normal' }],
   declarations: [
     { prop: 'font-family', value: 'Inter' },
@@ -35,7 +36,7 @@ const interExt = localFont({
   variable: '--pismo-inter-ext',
 })
 
-const sora = localFont({
+const Sora = localFont({
   src: [{ path: './pisma/sora-latin.woff2', weight: '500 800', style: 'normal' }],
   declarations: [
     { prop: 'font-family', value: 'Sora' },
@@ -45,7 +46,7 @@ const sora = localFont({
   variable: '--pismo-sora',
 })
 
-const soraExt = localFont({
+const SoraExt = localFont({
   src: [{ path: './pisma/sora-latin-ext.woff2', weight: '500 800', style: 'normal' }],
   declarations: [
     { prop: 'font-family', value: 'Sora' },
@@ -57,7 +58,7 @@ const soraExt = localFont({
   variable: '--pismo-sora-ext',
 })
 
-const TRIEDY_PISIEM = [inter, interExt, sora, soraExt].map((p) => p.variable).join(' ')
+const TRIEDY_PISIEM = [Inter, InterExt, Sora, SoraExt].map((p) => p.variable).join(' ')
 
 export const metadata: Metadata = {
   title: { default: 'Rozpočet', template: '%s – Rozpočet' },

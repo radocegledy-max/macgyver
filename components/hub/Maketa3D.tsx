@@ -116,6 +116,7 @@ export default function Maketa3D({ navrchu, ovladac, obrazok, onPripravene, onCh
       zvyrazni: (kluc) => {
         const t = stav.current
         t.fokus = kluc
+        if (obal.current) obal.current.dataset.skupina = kluc // stav „zvýraznená skupina“ (aj pre testy)
         azAnimacia?.pause()
         azAnimacia = animate(t, { az: cielovyAzimut(skupinaKatalogu(kluc).azimut, t.az, t.scrollAz), duration: SCENA.natocenie.trvanie, ease: SCENA.natocenie.ease })
         for (const [k, sp] of stitky.current) {
@@ -126,6 +127,7 @@ export default function Maketa3D({ navrchu, ovladac, obrazok, onPripravene, onCh
       },
       zrus: () => {
         stav.current.fokus = null
+        delete obal.current?.dataset.skupina
         for (const sp of stitky.current.values()) animate(sp.material, { opacity: 0, duration: 200, ease: 'outCubic' })
       },
     }
