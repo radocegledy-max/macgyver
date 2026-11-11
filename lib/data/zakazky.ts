@@ -7,7 +7,7 @@
  * prihlásenie (`vyzadujPouzivatela`) a pri zápise právo upravovať (rola Admin / Rozpočtár); vstup overí Zod.
  * Zápis vráti `Odpoved` (`ok` alebo `{ ok: false, dovod, sprava }` so slovenskou hláškou), nikdy vnútorné detaily.
  */
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { stavZakazky } from '@/lib/db/schema'

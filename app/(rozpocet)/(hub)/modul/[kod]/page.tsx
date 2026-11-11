@@ -6,6 +6,7 @@ import { Stavba } from '@/components/modul/Stavba'
 import { StavbaProvider } from '@/components/modul/StavbaKontext'
 import { Prekrytie } from '@/components/shell/Prekrytie'
 import { Pripravuje } from '@/components/shell/Pripravuje'
+import { nacitajAktivnyRozpocet } from '@/lib/data/rozpocet'
 import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
 import { cisloNaDveMiesta, modulPodlaKodu, skupina } from '@/lib/moduly'
 
@@ -22,6 +23,8 @@ export default async function KonfiguratorStranka({ params }: PageProps<'/modul/
   const nadtitulok = `Konfigurátor ${cisloNaDveMiesta(modul.cislo)} · ${skupina(modul.skupina).nazov}`
 
   if (modul.kod === KOD_STAVBY) {
+    // obsah Stavby je z obchodu rozpočtu (layout); bez aktívnej zákazky presmeruje na /zakazky
+    await nacitajAktivnyRozpocet()
     // StavbaProvider obaľuje celé prekrytie: stav Stavby vidí hlavička aj plávajúci asistent (slot `plavajuce`)
     return (
       <StavbaProvider>

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { zakazka } from '../../lib/db/schema/zakazka.ts'
-import { archivujZakazkuDb, zalozPrazdnuZakazkuDb } from '../../lib/data/jadro/zakazky.ts'
+import { archivujZakazkuDb, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
 
 /**
  * Priamy prístup E2E testov do testovacej databázy (príprava dát mimo UI). Každá funkcia si otvorí a zatvorí
@@ -30,4 +30,9 @@ export async function archivujTestovaciuZakazku(id: string): Promise<void> {
     const [z] = await databaza.select({ id: zakazka.id }).from(zakazka).where(eq(zakazka.id, id))
     if (z) await databaza.transaction((tx) => archivujZakazkuDb(tx, id, null))
   })
+}
+
+/** Kópia vzorovej zákazky (verzia 1 s rovnakými dátami, nové id riadkov) – izolované dáta pre test, ktorý ukladá. */
+export async function zalozZakazkuZoVzoru(nazov: string): Promise<string> {
+  return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov }, null))).zakazkaId)
 }

@@ -1,47 +1,84 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Konfigurátor „1 · Stavba – práca“: súčty zo zlatých testov, výmery a väzby, mriežka a klávesnica, detail s režimami
-// ceny, posuvník a história, schránka, pridanie položky, splátky, rola Len na čítanie, rozloženie 1440 / 1024 / 390.
-// Vzorová zákazka = Excel (ANALYZA R1): všetky položky Stavby `inherit`, r25 naviazaná.
+// ceny, posuvník a história, schránka, pridanie položky, splátky, ukladanie do DB a konflikt, rola Len na čítanie,
+// rozloženie 1440 / 1024 / 390. Každý test pracuje na vlastnej kópii vzorovej zákazky (zmeny sa ukladajú do DB);
+// vzorová zákazka = Excel (ANALYZA R1): všetky položky Stavby `inherit`, „Penetrovanie stien“ naviazané.
 
 const sirka = (page: Page) => page.viewportSize()?.width ?? 0
-const ID = (riadok: number) => `stavba-praca-r${riadok}`
 /** „8 893,58 €“ s ľubovoľnou (aj pevnou) medzerou */
 const suma = (text: string) => new RegExp(`^${text.replace(/ /g, '\\s')}$`)
+const presne = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+
+const P = {
+  omietka: 'Odstránenie starej omietky vo všetkých miestnostiach',
+  mur50: 'Murovanie do hrúbky 50 mm',
+  mur100: 'Murovanie do hrúbky 100 mm',
+  dvernyOtvor: 'Úprava dverného otvoru',
+  penetraciaMur: 'Penetrovanie stien murárske práce',
+  sietka: 'Montáž podomietkovej sieťky steny',
+  stierka: 'Stierkovanie stien - sadrová omietka',
+  vzduchotechnika: 'Montáž rozvodov - vzduchotechnika',
+  nivelizacia: 'Nivelizácia do hr. 3 mm',
+  interierDvere: 'Osadenie interiérových dverí',
+  dlazba: 'Pokládka dlažby 60 x 60cm',
+  penetraciaMal: 'Penetrovanie maliarske, steny',
+  biela: 'Maľovanie jednofarebne steny a stropy, DULUX GN.01.89 biela',
+} as const
 
 const chyby: string[] = []
+let zakazkaId: string | null = null
+
 test.beforeEach(async ({ page }) => {
   chyby.length = 0
   page.on('console', (sprava) => {
     if (sprava.type() === 'error') chyby.push(sprava.text())
   })
   page.on('pageerror', (chyba) => chyby.push(chyba.message))
-  // porušenia CSP (napr. `new Function` v Zod) – prehliadač ich hlási udalosťou aj keď výnimku niekto zachytí
+  // porušenia CSP (napr. `new Function` v Zod) – prehliadač ich hlási udalosťou, aj keď výnimku niekto zachytí
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (e) => {
       console.error(`CSP: ${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`)
     })
   })
+  zakazkaId = await zalozZakazkuZoVzoru(`E2E Stavba ${test.info().project.name} ${test.info().title}`.slice(0, 200))
 })
-test.afterEach(() => {
+
+test.afterEach(async () => {
+  if (zakazkaId) await archivujTestovaciuZakazku(zakazkaId)
+  zakazkaId = null
   expect(chyby, 'chyby a porušenia CSP v konzole prehliadača').toEqual([])
 })
 
+/** Aktivuje testovaciu zákazku (cookie) a otvorí Stavbu; počká na hydratáciu. */
 async function otvor(page: Page) {
+  await page.goto(`/zakazky/${zakazkaId}`)
+  await expect(page).toHaveURL(/\/$/)
   await page.goto('/modul/stavba-praca')
-  // hydratácia: obsah Stavby je pripravený na klikanie
+  await pripravena(page)
+}
+
+async function pripravena(page: Page) {
   await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
 }
 
 const stavba = (page: Page) => page.locator('[data-rz="stavba"]')
-/** Viditeľné pole s kľúčom `data-k` (bunka mriežky alebo pole detailu). */
+/** Pole s kľúčom bez id položky (`v:steny`, `mk:m`, `pl:0`). */
 const pole = (page: Page, kluc: string) => page.locator(`[data-rz="ovl"] [data-k="${kluc}"]:visible`)
-const riadok = (page: Page, r: number) => page.locator(`[data-row="${ID(r)}"]`)
+const riadok = (page: Page, predmet: string) =>
+  page.locator('[data-row]').filter({ has: page.locator('p', { hasText: presne(predmet) }) })
+/** Bunka mriežky riadku: 0 množstvo, 1 nákup / MJ, 2 predaj / MJ. */
+const bunka = (page: Page, predmet: string, stlpec: 0 | 1 | 2) => riadok(page, predmet).locator(`input[data-c="${stlpec}"]`)
+/** Pole detailu riadku podľa typu kľúča (`fp`, `rb`, `x2`, `om`, `c` …). */
+const poleDetailu = (page: Page, predmet: string, typ: string) => riadok(page, predmet).locator(`[data-detail] [data-k^="${typ}:"]`)
 /** Hodnota v hlavičke modulu podľa popisu (Predaj bez DPH, Náklad, Zisk, S DPH 23 %, …). */
 const sucet = (page: Page, popis: string) =>
-  page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${popis}$`) }) }).locator('dd')
+  page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: presne(popis) }) }).locator('dd')
 const sekcia = (page: Page, nazov: string) => page.getByRole('region', { name: nazov, exact: true })
+const spat = (page: Page) => stavba(page).getByRole('button', { name: /^Späť/ })
+const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 
 async function otvorSekciu(page: Page, nazov: string) {
   const tlacidlo = sekcia(page, nazov).getByRole('button').first()
@@ -49,14 +86,22 @@ async function otvorSekciu(page: Page, nazov: string) {
   await expect(tlacidlo).toHaveAttribute('aria-expanded', 'true')
 }
 
-async function zapis(bunka: Locator, text: string) {
-  await bunka.click()
-  await bunka.fill(text)
-  await bunka.press('Tab')
+async function zapis(pole: Locator, text: string) {
+  await pole.click()
+  await pole.fill(text)
+  await pole.press('Tab')
 }
 
-async function aktivnyKluc(page: Page): Promise<string | null> {
-  return page.evaluate(() => document.activeElement?.getAttribute('data-k') ?? null)
+/** Kde je focus: „predmet riadku|stĺpec“ (bunka mriežky), „predmet|typ kľúča“ (pole detailu) alebo kľúč poľa. */
+async function focus(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null
+    const kluc = el?.getAttribute('data-k')
+    if (!el || !kluc) return null
+    const predmet = el.closest('[data-row]')?.querySelector('p')?.textContent
+    if (!predmet) return kluc
+    return `${predmet}|${el.dataset.c ?? kluc.slice(0, kluc.indexOf(':'))}`
+  })
 }
 
 test.describe('súčty a výmery', () => {
@@ -82,8 +127,8 @@ test.describe('súčty a výmery', () => {
     await otvorSekciu(page, 'Práce búracie')
     await otvorSekciu(page, 'Práce maliarske')
     await zapis(pole(page, 'v:steny'), '80')
-    for (const r of [10, 25, 26, 27, 70]) await expect(pole(page, `q:${ID(r)}`)).toHaveValue('80,00')
-    await expect(pole(page, `q:${ID(72)}`)).toHaveValue('102,80')
+    for (const p of [P.omietka, P.penetraciaMur, P.sietka, P.stierka, P.penetraciaMal]) await expect(bunka(page, p, 0)).toHaveValue('80,00')
+    await expect(bunka(page, P.biela, 0)).toHaveValue('102,80')
     await expect(page.locator('li').filter({ hasText: /^Maľba biela/ })).toContainText(/102,80/)
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('9 134,05 €'))
     await expect(sucet(page, 'Náklad')).toHaveText(suma('7 611,70 €'))
@@ -92,128 +137,138 @@ test.describe('súčty a výmery', () => {
     if (sirka(page) >= 1360) {
       await expect(page.locator('header dl dd')).toHaveText([/66\s371,67\s€/, /81\s637,15\s€/, /10\s699,28\s€/])
     }
+    // uložené do DB: po obnovení stránky ostáva
+    await ulozene(page)
+    await page.reload()
+    await pripravena(page)
+    await expect(pole(page, 'v:steny')).toHaveValue('80,00')
+    await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('9 134,05 €'))
   })
 
   test('úprava množstva preruší väzbu, „vrátiť väzbu“ ju obnoví', async ({ page }) => {
     await otvor(page)
-    await zapis(pole(page, `q:${ID(26)}`), '70')
-    await expect(riadok(page, 26)).toContainText('ručne prepísané')
+    await zapis(bunka(page, P.sietka, 0), '70')
+    await expect(riadok(page, P.sietka)).toContainText('ručne prepísané')
     await expect(page.locator('li').filter({ hasText: /^Plocha stien/ })).toContainText(/4\spoložky · 1\sprepísaná/)
-    await riadok(page, 26).getByRole('button', { name: 'vrátiť väzbu ↔ Plocha stien' }).click()
-    await expect(riadok(page, 26)).toContainText('↔ Plocha stien')
-    await expect(riadok(page, 26)).not.toContainText('ručne prepísané')
-    await expect(pole(page, `q:${ID(26)}`)).toHaveValue('72,80')
+    await riadok(page, P.sietka).getByRole('button', { name: 'vrátiť väzbu ↔ Plocha stien' }).click()
+    await expect(riadok(page, P.sietka)).toContainText('↔ Plocha stien')
+    await expect(riadok(page, P.sietka)).not.toContainText('ručne prepísané')
+    await expect(bunka(page, P.sietka, 0)).toHaveValue('72,80')
   })
 
   test('čip výmery zvýrazní naviazané riadky (aj cez odvodenú výmeru)', async ({ page }) => {
     await otvor(page)
     await page.locator('li').filter({ hasText: /^Dlažba 60 × 60/ }).hover()
-    // Nivelizácia (r29) je naviazaná na Podlahy spolu = Laminát + Dlažba
-    await expect(riadok(page, 29)).toHaveClass(/bg-\(--g-soft\)/)
-    await expect(riadok(page, 27)).not.toHaveClass(/bg-\(--g-soft\)/)
+    // Nivelizácia je naviazaná na Podlahy spolu = Laminát + Dlažba
+    await expect(riadok(page, P.nivelizacia)).toHaveClass(/bg-\(--g-soft\)/)
+    await expect(riadok(page, P.stierka)).not.toHaveClass(/bg-\(--g-soft\)/)
   })
 })
 
 test.describe('mriežka a detail', () => {
-  test('nákupná cena pri položke bez ceny zníži počet „bez ceny“ (Doplniť cenu, ďalšia bez ceny)', async ({ page }) => {
+  test('nákupná cena pri položke bez ceny zníži počet „bez ceny“ (ďalšia bez ceny, Doplniť cenu)', async ({ page }) => {
     await otvor(page)
     await page.getByRole('button', { name: /4\spoložky bez ceny/ }).click()
-    expect(await aktivnyKluc(page)).toBe(`c:${ID(28)}`)
+    // od 1 280 px bunka Nákup / MJ v mriežke, pod ním pole v detaile riadku
+    expect(await focus(page)).toBe(sirka(page) >= 1280 ? `${P.vzduchotechnika}|1` : `${P.vzduchotechnika}|c`)
     await page.keyboard.type('50')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: /3\spoložky bez ceny/ })).toBeVisible()
     await expect(sekcia(page, 'Práce murárske')).not.toContainText('bez ceny')
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('9 013,58 €'))
-    // „Doplniť cenu“ pri ďalšej
-    await riadok(page, 39).getByRole('button', { name: 'Doplniť cenu' }).click()
-    expect(await aktivnyKluc(page)).toBe(`c:${ID(39)}`)
+    await riadok(page, P.interierDvere).getByRole('button', { name: 'Doplniť cenu' }).click()
+    expect(await focus(page)).toMatch(new RegExp(`^${P.interierDvere}\\|(1|c)$`))
   })
 
   test('pevná cena a cenník − rabat v detaile', async ({ page }) => {
     await otvor(page)
-    await riadok(page, 19).getByRole('button', { name: 'Detail položky Murovanie do hrúbky 100 mm' }).click()
-    const detail = riadok(page, 19).locator('[data-detail]')
+    const r = riadok(page, P.mur100)
+    await r.getByRole('button', { name: `Detail položky ${P.mur100}` }).click()
+    const detail = r.locator('[data-detail]')
     await expect(detail).toContainText('Množstvo nie je naviazané na výmeru.')
     await detail.getByRole('button', { name: 'Pevná predajná' }).click()
-    await expect(riadok(page, 19)).toContainText('pevná predajná cena')
-    await zapis(pole(page, `fp:${ID(19)}`), '20')
-    await expect(riadok(page, 19).locator('p.text-right')).toHaveText(/160,00\s€/)
-    await expect(pole(page, `x2:${ID(19)}`)).toHaveValue('29,03')
+    await expect(r).toContainText('pevná predajná cena')
+    await zapis(poleDetailu(page, P.mur100, 'fp'), '20')
+    await expect(r.locator('p.text-right').first()).toHaveText(/160,00\s€/)
+    await expect(poleDetailu(page, P.mur100, 'x2')).toHaveValue('29,03')
     await detail.getByRole('button', { name: 'Cenník − rabat' }).click()
-    await expect(riadok(page, 19)).toContainText(/cenník − rabat 22,5\s%/)
-    await zapis(pole(page, `rb:${ID(19)}`), '10')
-    await expect(riadok(page, 19)).toContainText(/cenník − rabat 10,0\s%/)
-    await expect(pole(page, `x3:${ID(19)}`)).toHaveValue('18,00')
+    await expect(r).toContainText(/cenník − rabat 22,5\s%/)
+    await zapis(poleDetailu(page, P.mur100, 'rb'), '10')
+    await expect(r).toContainText(/cenník − rabat 10,0\s%/)
+    await expect(poleDetailu(page, P.mur100, 'x3')).toHaveValue('18,00')
     await expect(detail).toContainText(/Zisk na položke\s*16,00\s€/)
     await detail.getByRole('button', { name: 'Nákup + prirážka' }).click()
-    await expect(pole(page, `om:${ID(19)}`)).toHaveValue('20')
-    await expect(riadok(page, 19)).not.toContainText('cenník')
-    // Esc zavrie detail
-    await page.locator('body').click({ position: { x: 2, y: 300 } })
+    await expect(poleDetailu(page, P.mur100, 'om')).toHaveValue('20')
+    await expect(r).not.toContainText('cenník')
+    // Esc (mimo poľa) zavrie detail
+    await page.getByRole('heading', { name: 'Výmery bytu' }).click()
     await page.keyboard.press('Escape')
     await expect(detail).toHaveCount(0)
   })
 
   test('Enter, šípky, Esc a F2 v mriežke', async ({ page }) => {
     await otvor(page)
-    await pole(page, `q:${ID(18)}`).click()
+    await bunka(page, P.mur50, 0).click()
     await page.keyboard.type('4')
     await page.keyboard.press('Enter')
-    expect(await aktivnyKluc(page)).toBe(`q:${ID(19)}`)
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('4,00')
+    expect(await focus(page)).toBe(`${P.mur100}|0`)
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('4,00')
     await page.keyboard.press('ArrowUp')
-    expect(await aktivnyKluc(page)).toBe(`q:${ID(18)}`)
+    expect(await focus(page)).toBe(`${P.mur50}|0`)
     await page.keyboard.press('ArrowRight')
     // pod 1 280 px je Nákup / MJ skrytý – šípka ho preskočí
-    expect(await aktivnyKluc(page)).toBe(sirka(page) >= 1280 ? `c:${ID(18)}` : `s:${ID(18)}`)
+    expect(await focus(page)).toBe(sirka(page) >= 1280 ? `${P.mur50}|1` : `${P.mur50}|2`)
     await page.keyboard.press('ArrowLeft')
-    expect(await aktivnyKluc(page)).toBe(`q:${ID(18)}`)
+    expect(await focus(page)).toBe(`${P.mur50}|0`)
     // Esc zahodí rozpracovanú hodnotu a opustí pole, prekrytie ostane otvorené
     await page.keyboard.type('99')
     await page.keyboard.press('Escape')
-    expect(await aktivnyKluc(page)).toBeNull()
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('4,00')
+    expect(await focus(page)).toBeNull()
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('4,00')
     await expect(page.locator('[data-rz="ovl"]')).toBeVisible()
-    // F2: kurzor na koniec, šípky ← → ostávajú v poli
-    await pole(page, `q:${ID(19)}`).click()
+    // F2: kurzor na koniec, šípky ← → ostávajú v poli, ↓ ide o riadok
+    await bunka(page, P.mur100, 0).click()
     await page.keyboard.press('F2')
     await page.keyboard.press('ArrowLeft')
-    expect(await aktivnyKluc(page)).toBe(`q:${ID(19)}`)
+    expect(await focus(page)).toBe(`${P.mur100}|0`)
     await page.keyboard.press('ArrowRight')
-    expect(await aktivnyKluc(page)).toBe(`q:${ID(19)}`)
+    expect(await focus(page)).toBe(`${P.mur100}|0`)
     await page.keyboard.press('ArrowDown')
-    expect(await aktivnyKluc(page)).toBe(`q:${ID(20)}`)
+    expect(await focus(page)).toBe(`${P.dvernyOtvor}|0`)
   })
 
   test('vloženie troch hodnôt zo schránky = jeden krok Späť', async ({ page }) => {
     await otvor(page)
-    await pole(page, `q:${ID(18)}`).click()
-    await pole(page, `q:${ID(18)}`).evaluate((el) => {
+    await bunka(page, P.mur50, 0).click()
+    await bunka(page, P.mur50, 0).evaluate((el) => {
       const data = new DataTransfer()
       data.setData('text/plain', '5\n6,5\n7\n')
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
     })
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('5,00')
-    await expect(pole(page, `q:${ID(19)}`)).toHaveValue('6,50')
-    await expect(pole(page, `q:${ID(20)}`)).toHaveValue('7')
-    const spat = stavba(page).getByRole('button', { name: /^Späť/ })
-    await expect(spat).toContainText('1')
-    await spat.click()
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('2,30')
-    await expect(pole(page, `q:${ID(19)}`)).toHaveValue('8,00')
-    await expect(pole(page, `q:${ID(20)}`)).toHaveValue('1')
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('5,00')
+    await expect(bunka(page, P.mur100, 0)).toHaveValue('6,50')
+    await expect(bunka(page, P.dvernyOtvor, 0)).toHaveValue('7')
+    await expect(spat(page)).toContainText('1')
+    await spat(page).click()
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('2,30')
+    await expect(bunka(page, P.mur100, 0)).toHaveValue('8,00')
+    await expect(bunka(page, P.dvernyOtvor, 0)).toHaveValue('1')
   })
 
-  test('pridanie položky na konci sekcie', async ({ page }) => {
+  test('pridanie položky na konci sekcie (uloží sa)', async ({ page }) => {
     await otvor(page)
     await sekcia(page, 'Práce murárske').getByRole('button', { name: 'Pridať položku' }).click()
-    expect(await aktivnyKluc(page)).toMatch(/^pr:/)
+    expect(await focus(page)).toBe('Nová položka|pr')
     await page.keyboard.type('Hydroizolácia sprchového kúta')
     await page.keyboard.press('Enter')
     await expect(sekcia(page, 'Práce murárske')).toContainText('13 položiek')
     await expect(sekcia(page, 'Práce murárske')).toContainText(/2\sbez ceny/)
-    await expect(page.locator('[data-row]').filter({ hasText: 'Hydroizolácia sprchového kúta' })).toBeVisible()
+    await expect(riadok(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
     await expect(page.getByRole('button', { name: /5\spoložiek bez ceny/ })).toBeVisible()
+    await ulozene(page)
+    await page.reload()
+    await pripravena(page)
+    await expect(riadok(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
   })
 })
 
@@ -225,35 +280,35 @@ test.describe('prirážka, história, spodné karty', () => {
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
     await expect(pole(page, 'mk:m')).toHaveValue('22')
     await expect(sucet(page, 'Prirážka')).toHaveText(suma('22,0 %'))
-    const spat = stavba(page).getByRole('button', { name: /^Späť/ })
-    await expect(spat).toContainText('1')
-    await spat.click()
+    await expect(spat(page)).toContainText('1')
+    await spat(page).click()
     await expect(pole(page, 'mk:m')).toHaveValue('20')
-    await expect(spat).toBeDisabled()
+    await expect(spat(page)).toBeDisabled()
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('8 893,58 €'))
   })
 
   test('Ctrl+Z späť a Ctrl+Shift+Z znova (mimo poľa)', async ({ page }) => {
     await otvor(page)
-    await zapis(pole(page, `q:${ID(18)}`), '3')
+    await zapis(bunka(page, P.mur50, 0), '3')
     await page.keyboard.press('Escape') // opustí pole, kam sa dostal focus Tabom
     await page.keyboard.press('ControlOrMeta+z')
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('2,30')
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('2,30')
     await page.keyboard.press('ControlOrMeta+Shift+z')
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('3,00')
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('3,00')
     // v poli patrí Ctrl+Z poľu (natívne späť), nie histórii
-    await pole(page, `q:${ID(19)}`).click()
+    await bunka(page, P.mur100, 0).click()
     await page.keyboard.press('ControlOrMeta+z')
-    await expect(pole(page, `q:${ID(18)}`)).toHaveValue('3,00')
+    await expect(bunka(page, P.mur50, 0)).toHaveValue('3,00')
   })
 
-  test('splátky 40 + 50 → chyba súčtu; poznámky a termín', async ({ page }) => {
+  test('splátky 40 + 50 → chyba súčtu; termín a poznámky', async ({ page }) => {
     await otvor(page)
     await zapis(pole(page, 'pl:0'), '40')
-    await expect(page.getByRole('alert')).toHaveText('Súčet splátok je 90 %, musí byť 100 %.')
-    await expect(page.getByRole('region', { name: 'Platobné podmienky' }).locator('li').first()).toContainText(/4\s375,64\s€/)
+    const platby = page.getByRole('region', { name: 'Platobné podmienky' })
+    await expect(platby.getByRole('alert')).toHaveText('Súčet splátok je 90 %, musí byť 100 %.')
+    await expect(platby.locator('li').first()).toContainText(/4\s375,64\s€/)
     await zapis(pole(page, 'pl:0'), '50')
-    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(platby.getByRole('alert')).toHaveCount(0)
 
     const termin = page.getByRole('region', { name: 'Termín' })
     await expect(termin).toContainText('Termín bude určený vzájomnou dohodou.')
@@ -278,7 +333,27 @@ test.describe('prirážka, história, spodné karty', () => {
     await page.getByRole('combobox').fill('pokladka dlazby')
     await page.keyboard.press('Enter')
     await expect(sekcia(page, 'Montáž podláh').getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
-    await expect(riadok(page, 50)).toBeInViewport()
+    await expect(riadok(page, P.dlazba)).toBeInViewport()
+  })
+})
+
+test.describe('ukladanie', () => {
+  test('súbežná úprava: druhá karta uvidí, kto a kedy riadok zmenil', async ({ page, context }) => {
+    await otvor(page)
+    const druha = await context.newPage()
+    await druha.goto('/modul/stavba-praca')
+    await pripravena(druha)
+    await zapis(bunka(page, P.mur50, 0), '3')
+    await ulozene(page)
+    // druhá karta ešte vidí pôvodnú verziu riadku
+    await zapis(bunka(druha, P.mur50, 0), '4')
+    const hlaska = druha.locator('[data-rz="ukladanie"]')
+    await expect(hlaska).toContainText(`Položku „${P.mur50}“ medzitým zmenil používateľ E2E Rozpočtár`)
+    // obchod prevzal stav servera
+    await expect(bunka(druha, P.mur50, 0)).toHaveValue('3,00')
+    await hlaska.getByRole('button', { name: 'Zavrieť' }).click()
+    await expect(hlaska).not.toContainText('medzitým')
+    await druha.close()
   })
 })
 
@@ -290,17 +365,17 @@ test.describe('rozloženie', () => {
     if (w >= 1280) {
       await expect(hlavicka).toBeVisible()
       await expect(hlavicka.getByText('Nákup / MJ')).toBeVisible()
-      await expect(pole(page, `c:${ID(18)}`)).toBeVisible()
+      await expect(bunka(page, P.mur50, 1)).toBeVisible()
     } else if (w >= 768) {
       await expect(hlavicka).toBeVisible()
       await expect(hlavicka.getByText('Nákup / MJ')).toBeHidden()
-      await expect(pole(page, `c:${ID(18)}`)).toHaveCount(0)
-      await riadok(page, 18).getByRole('button', { name: /^Detail položky/ }).click()
-      await expect(pole(page, `c:${ID(18)}`)).toHaveValue('15,00')
+      await expect(bunka(page, P.mur50, 1)).toBeHidden()
+      await riadok(page, P.mur50).getByRole('button', { name: /^Detail položky/ }).click()
+      await expect(poleDetailu(page, P.mur50, 'c')).toHaveValue('15,00')
     } else {
       await expect(hlavicka).toBeHidden()
-      await expect(riadok(page, 18).getByText('Množstvo (m²)')).toBeVisible()
-      await expect(riadok(page, 18).getByText('Spolu', { exact: true })).toBeVisible()
+      await expect(riadok(page, P.mur50).getByText('Množstvo (m²)')).toBeVisible()
+      await expect(riadok(page, P.mur50).getByText('Spolu', { exact: true })).toBeVisible()
     }
   })
 })
@@ -321,6 +396,6 @@ test.describe('Len na čítanie', () => {
     expect(editovatelne).toEqual([])
     await expect(page.getByRole('button', { name: 'Doplniť cenu' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Pridať položku' })).toHaveCount(0)
-    await expect(stavba(page).getByRole('button', { name: /^Späť/ })).toBeDisabled()
+    await expect(spat(page)).toBeDisabled()
   })
 })

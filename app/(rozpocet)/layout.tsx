@@ -6,8 +6,8 @@ import { PaletaProvider } from '@/components/shell/PaletaProvider'
 import { ShellProvider } from '@/components/shell/ShellProvider'
 import { SkokNaObsah } from '@/components/shell/SkokNaObsah'
 import { TopBar } from '@/components/shell/TopBar'
-import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
-import { nacitajAktivnyRozpocet } from '@/lib/data/rozpocet'
+import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { nacitajShell } from '@/lib/pohlady/shell'
 import type { RezimUprav } from '@/lib/store'
 
@@ -18,15 +18,19 @@ import type { RezimUprav } from '@/lib/store'
  * Bez prihlásenia sa sem nikto nedostane: proxy presmeruje bez cookie, stráž overí reláciu na serveri.
  */
 export default async function RozpocetLayout({ children }: { children: ReactNode }) {
-  const pouzivatel = await vyzadujPouzivatela()
-  const [udaje, aktivny, smie] = await Promise.all([nacitajShell(), nacitajAktivnyRozpocet(), smieUpravovat(pouzivatel)])
-  // odoslaná verzia je uzamknutá; rola Len na čítanie (alebo dátová vrstva) úpravy nepovolí
-  const rezim: RezimUprav = aktivny.verzia.uzamknuta ? 'zamknute' : aktivny.smieUpravovat && smie ? 'uprava' : 'iba-citanie'
+  await vyzadujPouzivatela()
+  // aktívny rozpočet sa načíta raz za požiadavku (React cache) – zdieľa ho aj nacitajShell
+  const [udaje, aktivny] = await Promise.all([nacitajShell(), nacitajAktivnyRozpocetAkJe()])
+  // odoslaná verzia je uzamknutá; rola Len na čítanie úpravy nepovolí
+  const rezim: RezimUprav | null = aktivny && (aktivny.verzia.uzamknuta ? 'zamknute' : aktivny.smieUpravovat ? 'uprava' : 'iba-citanie')
   return (
     <ShellProvider udaje={udaje}>
       <PaletaProvider>
+        {/* bez aktívnej zákazky (prázdna databáza) obchod nie je – /zakazky a /novy ho nepotrebujú */}
         <ObchodRozpoctu
-          pociatocny={{ rozpocet: aktivny.rozpocet, verziaRozpoctuId: aktivny.verzia.id, verzie: aktivny.verzieRiadkov, rezim }}
+          pociatocny={
+            aktivny && rezim && { rozpocet: aktivny.rozpocet, verziaRozpoctuId: aktivny.verzia.id, verzie: aktivny.verzieRiadkov, rezim }
+          }
         >
           <SkokNaObsah />
           <TopBar />

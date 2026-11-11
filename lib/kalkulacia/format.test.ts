@@ -48,6 +48,9 @@ describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
     expect(fpr('0.8')).toBe('0,80')
     expect(fpr('1.4973')).toBe('1,4973')
     expect(fpr('1045')).toBe(s('1_045,00'))
+    // tolerancia ako v prototype: vypočítaný nákup cenník − rabat
+    expect(fpr('15.49999999938')).toBe('15,50')
+    expect(fpr('15.4999')).toBe('15,4999')
     expect(fpr(null)).toBe('')
   })
 

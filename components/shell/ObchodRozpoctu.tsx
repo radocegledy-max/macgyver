@@ -15,20 +15,28 @@ import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
  * konfigurátory aj obrazovku Výmery. Dáta prídu zo servera (`nacitajAktivnyRozpocet`), zmeny idú cez `ulozit`
  * (lib/store/transport.ts).
  *
- * - nová verzia rozpočtu alebo iný režim úprav zo servera → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
+ * - iná verzia rozpočtu zo servera → nový obchod; iný režim úprav → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
  * - živé súčty zákazky → mini súčty v lište (`useNastavSumyShellu`), pretočia sa po každej zmene;
  * - položky Stavby v palete Ctrl K (od 2 znakov), výber skočí na riadok.
  */
-export function ObchodRozpoctu({ pociatocny, children }: { pociatocny: PociatocnyStav; children: ReactNode }) {
+export function ObchodRozpoctu({ pociatocny, children }: { pociatocny: PociatocnyStav | null; children: ReactNode }) {
+  if (!pociatocny) return children
+  // iná zákazka alebo verzia = nový obchod (história a front sa neprenášajú)
+  return (
+    <Obchod key={pociatocny.verziaRozpoctuId} pociatocny={pociatocny}>
+      {children}
+    </Obchod>
+  )
+}
+
+function Obchod({ pociatocny, children }: { pociatocny: PociatocnyStav; children: ReactNode }) {
   const [obchod] = useState(() => vytvorObchod(pociatocny, { ulozit }))
   const posledny = useRef(pociatocny)
 
   useEffect(() => {
     const pred = posledny.current
     posledny.current = pociatocny
-    if (pred !== pociatocny && (pred.verziaRozpoctuId !== pociatocny.verziaRozpoctuId || pred.rezim !== pociatocny.rezim)) {
-      obchod.nahradStav(pociatocny)
-    }
+    if (pred !== pociatocny && pred.rezim !== pociatocny.rezim) obchod.nahradStav(pociatocny)
   }, [obchod, pociatocny])
 
   useEffect(() => {

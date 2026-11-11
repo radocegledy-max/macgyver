@@ -16,7 +16,6 @@ export const TEXTY = {
   nicNaZopakovanie: 'Nie je čo zopakovať.',
   krokNeplatny: 'Tento krok sa už nedá vrátiť, lebo sa medzitým zmenili súvisiace údaje.',
   navrhNeexistuje: 'Návrh už nie je k dispozícii.',
-  neplatne: 'Zmenu sa nepodarilo uložiť, lebo údaje nie sú platné. Obnovte stránku a skúste to znova.',
   skusitZnova: 'Skúsiť znova',
 } as const
 

@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon'
 import { useRoll } from '@/lib/anim/useRoll'
 import { ikonaModulu } from '@/lib/assety'
 import type { Cislo } from '@/lib/kalkulacia'
-import { NB, prirazkaVPoli } from '@/lib/kalkulacia'
+import { prirazkaVPoli } from '@/lib/kalkulacia'
 import { eurPretocenia as formatEur, pctPretocenia as formatPct, textBezCeny } from '@/lib/konfigurator/riadok'
 import { useVysledok } from '@/lib/store/react'
 import { useStavba } from './StavbaKontext'
@@ -84,7 +84,7 @@ export function HlavickaStavbyDocasna({ nadtitulok }: { nadtitulok: string }) {
           <Hodnota hodnota={vm.zisk.zaokruhlene} format={formatEur} className="text-[15px] font-semibold text-profit num" />
         </div>
         <div>
-          <dt className="text-xs text-ink-2">S DPH {prirazkaVPoli(vm.dph.sadzba) + NB + '%'}</dt>
+          <dt className="text-xs text-ink-2">S DPH {prirazkaVPoli(vm.dph.sadzba)} %</dt>
           <Hodnota hodnota={vm.dph.sDph} format={formatEur} className="text-[15px] font-semibold num" />
         </div>
         <div>
