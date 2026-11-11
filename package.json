@@ -19,7 +19,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/migruj.ts",
     "db:migrate:test": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/migruj.ts --test",
-    "db:test:obnov": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/obnov-testovaciu.ts"
+    "db:test:obnov": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/obnov-testovaciu.ts",
+    "vytvor-admina": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vytvor-admina.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

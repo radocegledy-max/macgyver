@@ -1,0 +1,174 @@
+import { betterAuth, type BetterAuthOptions } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
+import { admin, twoFactor } from 'better-auth/plugins'
+import type { Databaza } from '../db/klient.ts'
+import { dvojfaktor, obmedzeniePokusov, overenie, pouzivatel, relacia, ucetPrihlasenia } from '../db/schema/auth.ts'
+import { PREDPONA_COOKIES } from './cesty.ts'
+import { ac, PREDVOLENA_ROLA, roly } from './role.ts'
+
+/**
+ * Konfigurácia Better Auth (1.7). Továreň, aby testy a skripty vedeli vytvoriť inštanciu
+ * nad vlastnou databázou; aplikácia používa singleton z `lib/auth/server.ts`.
+ *
+ * - e-mail a heslo, **registrácia vypnutá** (používateľov zakladá admin),
+ * - voliteľné 2FA (TOTP + záložné kódy), plugin two-factor,
+ * - roly admin / rozpoctar / citatel a deaktivácia (ban) cez plugin admin,
+ * - relácie v DB (bez cookie cache, aby deaktivácia a odhlásenie platili hneď),
+ * - obmedzenie pokusov v DB (zdieľajú ho obe inštancie), IP klienta z X-Forwarded-For od nginx,
+ * - príznak „musí zmeniť heslo“: kým je nastavený, Better Auth pustí iba zmenu hesla a odhlásenie.
+ */
+
+/** Minimálna dĺžka hesla (2FA je voliteľné, preto prísnejšie než predvolených 8). */
+export const MIN_DLZKA_HESLA = 12
+export const MAX_DLZKA_HESLA = 128
+
+/** Kód chyby, keď používateľ s dočasným heslom volá niečo iné než zmenu hesla. */
+export const KOD_MUSI_ZMENIT_HESLO = 'MUSI_ZMENIT_HESLO'
+/** Kód chyby, keď je nové heslo rovnaké ako súčasné. */
+export const KOD_ROVNAKE_HESLO = 'NOVE_HESLO_ROVNAKE'
+
+/** Cesty Better Auth, ktoré smie volať aj používateľ s vynútenou zmenou hesla. */
+const POVOLENE_PRI_ZMENE_HESLA = new Set(['/get-session', '/change-password', '/sign-out', '/ok', '/error'])
+
+/**
+ * Proxy pred aplikáciou. nginx beží na tom istom stroji a pripája skutočnú IP klienta na koniec
+ * X-Forwarded-For; Better Auth číta hlavičku sprava a preskočí tieto adresy (podvrhnutá ľavá časť sa ignoruje).
+ */
+export const DOVERYHODNE_PROXY = ['127.0.0.1', '::1']
+
+export type NastaveniaAuth = {
+  db: Databaza
+  /** Verejná adresa aplikácie (statická) alebo dynamická pre vývoj na 127.0.0.1/localhost. */
+  baseURL: BetterAuthOptions['baseURL']
+  secret: string
+  /** Dôveryhodné pôvody (origin) – APP_URL a BETTER_AUTH_URL. */
+  trustedOrigins: string[]
+  /** Secure cookies (HTTPS). */
+  bezpecneCookies: boolean
+}
+
+export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookies }: NastaveniaAuth) {
+  return betterAuth({
+    appName: 'Rozpočet',
+    baseURL,
+    secret,
+    trustedOrigins,
+    telemetry: { enabled: false },
+    database: drizzleAdapter(db, {
+      provider: 'pg',
+      transaction: true,
+      schema: {
+        user: pouzivatel,
+        session: relacia,
+        account: ucetPrihlasenia,
+        verification: overenie,
+        twoFactor: dvojfaktor,
+        rateLimit: obmedzeniePokusov,
+      },
+    }),
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: MIN_DLZKA_HESLA,
+      maxPasswordLength: MAX_DLZKA_HESLA,
+      revokeSessionsOnPasswordReset: true,
+    },
+    user: {
+      additionalFields: {
+        musiZmenitHeslo: { type: 'boolean', required: true, defaultValue: false, input: false },
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7, // 7 dní
+      updateAge: 60 * 60 * 24, // predĺženie najviac raz za deň
+      cookieCache: { enabled: false },
+    },
+    rateLimit: {
+      enabled: true,
+      storage: 'database',
+      window: 60,
+      max: 100,
+      customRules: {
+        '/sign-in/email': { window: 60, max: 5 },
+        '/two-factor/*': { window: 60, max: 10 },
+        '/change-password': { window: 60, max: 5 },
+      },
+    },
+    advanced: {
+      cookiePrefix: PREDPONA_COOKIES,
+      useSecureCookies: bezpecneCookies,
+      ipAddress: { trustedProxies: DOVERYHODNE_PROXY },
+      // výslovne zapnuté: Better Auth by kontrolu pôvodu pri NODE_ENV=test inak vypol
+      disableOriginCheck: false,
+      disableCSRFCheck: false,
+    },
+    // nepotrebné cesty: bez registrácie, bez e-mailov (reset hesla robí admin), bez mazania účtov
+    // a bez vydávania sa za iného používateľa
+    disabledPaths: [
+      '/sign-up/email',
+      '/request-password-reset',
+      '/reset-password',
+      '/change-email',
+      '/delete-user',
+      '/admin/impersonate-user',
+      '/admin/stop-impersonating',
+      '/admin/remove-user',
+    ],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/change-password') {
+          const telo = (ctx.body ?? {}) as { currentPassword?: unknown; newPassword?: unknown }
+          if (typeof telo.newPassword === 'string' && telo.newPassword === telo.currentPassword) {
+            throw new APIError('BAD_REQUEST', {
+              message: 'Nové heslo musí byť iné ako súčasné.',
+              code: KOD_ROVNAKE_HESLO,
+            })
+          }
+        }
+        if (POVOLENE_PRI_ZMENE_HESLA.has(ctx.path) || ctx.path.startsWith('/sign-in') || ctx.path.startsWith('/two-factor/verify')) {
+          return
+        }
+        if (!ctx.headers?.get('cookie')) return
+        const relaciaPouzivatela = await getSessionFromCtx(ctx)
+        if ((relaciaPouzivatela?.user as { musiZmenitHeslo?: boolean } | undefined)?.musiZmenitHeslo) {
+          throw new APIError('FORBIDDEN', { message: 'Najprv si zmeňte heslo.', code: KOD_MUSI_ZMENIT_HESLO })
+        }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const vysledok = ctx.context.returned
+        if (vysledok instanceof Error) return
+        if (ctx.path === '/change-password') {
+          // heslo sa zmenilo → príznak „musí zmeniť heslo“ zhasne
+          const id = ctx.context.session?.user.id
+          if (id) await ctx.context.internalAdapter.updateUser(id, { musiZmenitHeslo: false })
+        }
+        if (ctx.path === '/admin/set-user-password') {
+          // heslo nastavil admin → pri ďalšom prihlásení si ho používateľ musí zmeniť; staré relácie zaniknú
+          const userId = (ctx.body as { userId?: unknown } | undefined)?.userId
+          if (typeof userId === 'string') {
+            await ctx.context.internalAdapter.updateUser(userId, { musiZmenitHeslo: true })
+            await ctx.context.internalAdapter.deleteUserSessions(userId)
+          }
+        }
+      }),
+    },
+    plugins: [
+      twoFactor({
+        issuer: 'Rozpočet',
+        backupCodeOptions: { amount: 10, length: 10 },
+      }),
+      admin({
+        ac,
+        roles: roly,
+        defaultRole: PREDVOLENA_ROLA,
+        adminRoles: ['admin'],
+        defaultBanReason: 'Deaktivovaný administrátorom',
+        bannedUserMessage: 'Účet je deaktivovaný. Obráťte sa na administrátora.',
+      }),
+    ],
+  })
+}
+
+export type Auth = ReturnType<typeof vytvorAuth>
+export type RelaciaAuth = Auth['$Infer']['Session']
