@@ -1,6 +1,11 @@
+import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
+import { RozcestnikKontajner } from '@/components/hub/RozcestnikKontajner'
+import { SkriptNabehu } from '@/components/hub/SkriptNabehu'
 import { PodPrekrytim } from '@/components/shell/PodPrekrytim'
-import { Pripravuje } from '@/components/shell/Pripravuje'
+import { PrechodProvider } from '@/lib/anim/useSharedTransition'
+import { pohladRozcestnika } from '@/lib/pohlady/rozcestnik'
+import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 
 /**
  * Rozcestník a jeho prekrytia (R13). Tento layout ostáva pripojený pri prechodoch
@@ -8,20 +13,18 @@ import { Pripravuje } from '@/components/shell/Pripravuje'
  * Rozcestník je preto pod prekrytím stále vykreslený (zdieľaný prechod dlaždica ↔ konfigurátor,
  * dlaždica má pri zatváraní platnú polohu) a pri priamom otvorení URL konfigurátora je pod ním.
  *
- * Zástupný blok nahradí komponent rozcestníka (components/hub); šírka a odsadenie zástupného bloku
- * sú z hero sekcie (Main:70).
+ * Dáta: aktívny rozpočet → engine → pohľad rozcestníka (všetko z enginu, nič natvrdo).
  */
-export default function HubLayout({ children }: { children: ReactNode }) {
+export default async function HubLayout({ children }: { children: ReactNode }) {
+  const [vstup, hlavicky] = await Promise.all([nacitajVypocitanuZakazku(), headers()])
+  const pohlad = pohladRozcestnika(vstup)
   return (
-    <>
+    <PrechodProvider>
+      <SkriptNabehu nonce={hlavicky.get('x-nonce') ?? undefined} />
       <PodPrekrytim>
-        <main data-rz="hub" className="mx-auto max-w-[1400px] px-4 pb-16 pt-4 md:px-6 xl:px-10 xl:pt-6">
-          {/* dizajn rozcestníka nemá h1 – nadpis stránky pre čítačky */}
-          <h1 className="sr-only">Rozcestník</h1>
-          <Pripravuje />
-        </main>
+        <RozcestnikKontajner pohlad={pohlad} />
       </PodPrekrytim>
       {children}
-    </>
+    </PrechodProvider>
   )
 }

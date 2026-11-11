@@ -1,22 +1,17 @@
 import type { Metadata } from 'next'
-import { Prekrytie } from '@/components/shell/Prekrytie'
-import { Pripravuje } from '@/components/shell/Pripravuje'
-import { ZHRNUTIE } from '@/lib/moduly'
-import { nacitajShell, popisZakazky } from '@/lib/pohlady/shell'
+import { RamKonfiguratora } from '@/components/modul/RamKonfiguratora'
+import { ObsahZhrnutia } from '@/components/zhrnutie/ObsahZhrnutia'
+import { pohladHlavickyZhrnutia } from '@/lib/pohlady/rozcestnik'
+import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 
 export const metadata: Metadata = { title: 'Zhrnutie' }
 
-/** Zhrnutie v tom istom prekrytí ako konfigurátor – „modul 19“ (zatiaľ zástupný blok). */
+/** Zhrnutie v tom istom ráme ako konfigurátor – „modul 19“ (rozbor §0 bod 2, §3.4). */
 export default async function ZhrnutieStranka() {
-  const { zakazka } = await nacitajShell()
+  const vstup = await nacitajVypocitanuZakazku()
   return (
-    <Prekrytie skupina={ZHRNUTIE.skupina} aria-labelledby="nadpis-zhrnutia">
-      <Pripravuje>
-        <p className="text-[13px] font-semibold text-(--g-ink)">Súhrn zákazky · {popisZakazky(zakazka)}</p>
-        <h1 id="nadpis-zhrnutia" className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight">
-          {ZHRNUTIE.nazov}
-        </h1>
-      </Pripravuje>
-    </Prekrytie>
+    <RamKonfiguratora hlavicka={pohladHlavickyZhrnutia(vstup)}>
+      <ObsahZhrnutia />
+    </RamKonfiguratora>
   )
 }
