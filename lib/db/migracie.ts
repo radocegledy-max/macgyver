@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { overTestovaciuDatabazu, vytvorDatabazu, type Databaza } from './klient.ts'
@@ -9,7 +9,11 @@ import { overTestovaciuDatabazu, vytvorDatabazu, type Databaza } from './klient.
  * migráciách je v tabuľke drizzle.__drizzle_migrations.
  */
 
-export const PRIECINOK_MIGRACII = fileURLToPath(new URL('./migracie', import.meta.url))
+/**
+ * Priečinok s migráciami. Príkazy (pnpm skripty, Vitest, Playwright) bežia z koreňa repozitára;
+ * `import.meta` tu zámerne nie je, lebo Playwright načítava TypeScript ako CommonJS.
+ */
+export const PRIECINOK_MIGRACII = resolve(process.cwd(), 'lib/db/migracie')
 
 /** Ľubovoľné číslo, ktoré všetky procesy používajú na vzájomné vylúčenie migrácií. */
 const ZAMOK_MIGRACII = 724_310_001
