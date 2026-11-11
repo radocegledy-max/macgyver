@@ -5,6 +5,7 @@ import { admin, twoFactor } from 'better-auth/plugins'
 import type { Databaza } from '../db/klient.ts'
 import { dvojfaktor, obmedzeniePokusov, overenie, pouzivatel, relacia, ucetPrihlasenia } from '../db/schema/auth.ts'
 import { PREDPONA_COOKIES } from './cesty.ts'
+import { KOD_MUSI_ZMENIT_HESLO, KOD_ROVNAKE_HESLO, MAX_DLZKA_HESLA, MIN_DLZKA_HESLA } from './pravidla.ts'
 import { ac, PREDVOLENA_ROLA, roly } from './role.ts'
 
 /**
@@ -18,15 +19,6 @@ import { ac, PREDVOLENA_ROLA, roly } from './role.ts'
  * - obmedzenie pokusov v DB (zdieľajú ho obe inštancie), IP klienta z X-Forwarded-For od nginx,
  * - príznak „musí zmeniť heslo“: kým je nastavený, Better Auth pustí iba zmenu hesla a odhlásenie.
  */
-
-/** Minimálna dĺžka hesla (2FA je voliteľné, preto prísnejšie než predvolených 8). */
-export const MIN_DLZKA_HESLA = 12
-export const MAX_DLZKA_HESLA = 128
-
-/** Kód chyby, keď používateľ s dočasným heslom volá niečo iné než zmenu hesla. */
-export const KOD_MUSI_ZMENIT_HESLO = 'MUSI_ZMENIT_HESLO'
-/** Kód chyby, keď je nové heslo rovnaké ako súčasné. */
-export const KOD_ROVNAKE_HESLO = 'NOVE_HESLO_ROVNAKE'
 
 /** Cesty Better Auth, ktoré smie volať aj používateľ s vynútenou zmenou hesla. */
 const POVOLENE_PRI_ZMENE_HESLA = new Set(['/get-session', '/change-password', '/sign-out', '/ok', '/error'])
@@ -169,6 +161,8 @@ export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookie
     ],
   })
 }
+
+export { KOD_MUSI_ZMENIT_HESLO, KOD_ROVNAKE_HESLO, MAX_DLZKA_HESLA, MIN_DLZKA_HESLA }
 
 export type Auth = ReturnType<typeof vytvorAuth>
 export type RelaciaAuth = Auth['$Infer']['Session']

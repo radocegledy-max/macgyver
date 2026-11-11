@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { vygenerujDocasneHeslo } from './heslo.ts'
-import { MIN_DLZKA_HESLA } from './konfiguracia.ts'
+import { MIN_DLZKA_HESLA } from './pravidla.ts'
 
 describe('dočasné heslo', () => {
   it('má 4 skupiny po 4 znakoch bez zameniteľných znakov a je vždy iné', () => {
