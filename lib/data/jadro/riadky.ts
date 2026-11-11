@@ -24,11 +24,10 @@ export async function nacitajRiadkyVerzii(tx: DbAleboTransakcia, verziaIds: read
   const moduly = await tx.select().from(modul).where(inArray(modul.verziaId, ids)).orderBy(asc(modul.poradie))
   const verziaModulu = new Map(moduly.map((m) => [m.id, m.verziaId]))
   const idModulov = [...verziaModulu.keys()]
-  const [sekcie, polozky, vymery] = await Promise.all([
-    idModulov.length ? tx.select().from(sekcia).where(inArray(sekcia.modulId, idModulov)) : Promise.resolve([]),
-    idModulov.length ? tx.select().from(polozka).where(inArray(polozka.modulId, idModulov)) : Promise.resolve([]),
-    tx.select().from(vymera).where(inArray(vymera.verziaId, ids)),
-  ])
+  // za sebou: v transakcii je jedno spojenie (node-postgres neodporúča súbežné dotazy na jednom spojení)
+  const sekcie = idModulov.length ? await tx.select().from(sekcia).where(inArray(sekcia.modulId, idModulov)) : []
+  const polozky = idModulov.length ? await tx.select().from(polozka).where(inArray(polozka.modulId, idModulov)) : []
+  const vymery = await tx.select().from(vymera).where(inArray(vymera.verziaId, ids))
   for (const m of moduly) mapa.get(m.verziaId)?.moduly.push(m)
   for (const s of sekcie) mapa.get(verziaModulu.get(s.modulId) as string)?.sekcie.push(s)
   for (const p of polozky) mapa.get(verziaModulu.get(p.modulId) as string)?.polozky.push(p)

@@ -74,7 +74,10 @@ function zaznam(k: KontextAuditu, entita: string, entitaId: string, nova: unknow
   }
 }
 
-/** Záznamy auditu o založení všetkých entít verzie (modul, sekcia, položka, výmera); pri importe aj pôvod v Exceli. */
+/**
+ * Záznamy auditu o založení všetkých entít verzie; pri importe aj pôvod v Exceli. Id entity v AuditLogu je rovnaké
+ * ako v kľúčoch entít (lib/operacie): položka a sekcia = UUID riadku, modul a výmera = kód (jedinečný vo verzii).
+ */
 function auditEntitVerzie(
   k: KontextAuditu,
   rozpocet: Rozpocet,
@@ -82,11 +85,9 @@ function auditEntitVerzie(
   povod?: Readonly<Record<string, ZdrojPolozky>>,
 ): ZaznamAuditu[] {
   const zaznamy: ZaznamAuditu[] = []
-  const idModulu = new Map(riadky.moduly.map((m) => [m.kod, m.id]))
-  const idVymery = new Map(riadky.vymery.map((v) => [v.kod, v.id]))
   for (const m of rozpocet.moduly) {
     const { sekcie, polozky, ...hlavicka } = m
-    zaznamy.push(zaznam(k, 'modul', idModulu.get(m.kod) as string, hlavicka))
+    zaznamy.push(zaznam(k, 'modul', m.kod, hlavicka))
     for (const s of sekcie) {
       const id = riadky.idSekcii.get(s.id) as string
       zaznamy.push(zaznam(k, 'sekcia', id, { ...s, id, modul: m.kod }))
@@ -104,7 +105,7 @@ function auditEntitVerzie(
       zaznamy.push(zaznam(k, 'polozka', id, novaPolozka))
     }
   }
-  for (const v of rozpocet.vymery) zaznamy.push(zaznam(k, 'vymera', idVymery.get(v.kod) as string, v))
+  for (const v of rozpocet.vymery) zaznamy.push(zaznam(k, 'vymera', v.kod, v))
   return zaznamy
 }
 
@@ -539,20 +540,18 @@ export async function aktivneZakazky(tx: DbAleboTransakcia): Promise<
   const zakazky = await tx.select().from(zakazka).where(isNull(zakazka.archivovanaKedy))
   if (zakazky.length === 0) return []
   const ids = zakazky.map((z) => z.id)
-  const [klienti, cisla, zmeny, menaZakaziek] = await Promise.all([
-    tx.select().from(zakazkaKlient).where(inArray(zakazkaKlient.zakazkaId, ids)),
-    tx
-      .select({ zakazkaId: verziaRozpoctu.zakazkaId, cislo: max(verziaRozpoctu.cislo), pocet: sql<number>`count(*)::int` })
-      .from(verziaRozpoctu)
-      .where(inArray(verziaRozpoctu.zakazkaId, ids))
-      .groupBy(verziaRozpoctu.zakazkaId),
-    posledneZmeny(tx, ids),
-    tx
-      .select({ id: zakazka.id, meno: pouzivatel.name })
-      .from(zakazka)
-      .leftJoin(pouzivatel, eq(pouzivatel.id, zakazka.zmenilId))
-      .where(inArray(zakazka.id, ids)),
-  ])
+  const klienti = await tx.select().from(zakazkaKlient).where(inArray(zakazkaKlient.zakazkaId, ids))
+  const cisla = await tx
+    .select({ zakazkaId: verziaRozpoctu.zakazkaId, cislo: max(verziaRozpoctu.cislo), pocet: sql<number>`count(*)::int` })
+    .from(verziaRozpoctu)
+    .where(inArray(verziaRozpoctu.zakazkaId, ids))
+    .groupBy(verziaRozpoctu.zakazkaId)
+  const zmeny = await posledneZmeny(tx, ids)
+  const menaZakaziek = await tx
+    .select({ id: zakazka.id, meno: pouzivatel.name })
+    .from(zakazka)
+    .leftJoin(pouzivatel, eq(pouzivatel.id, zakazka.zmenilId))
+    .where(inArray(zakazka.id, ids))
   const verzie = cisla.length
     ? await tx
         .select()

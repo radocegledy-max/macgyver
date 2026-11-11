@@ -1,6 +1,7 @@
 /**
  * AuditLog: zápis (v transakcii zmeny) a čítanie histórie. Jeden riadok = jedno pole jednej entity;
  * založenie / zmazanie celej entity má `pole = null` a hodnotou je celý objekt (čísla ako desatinné reťazce).
+ * `entita_id`: položka a sekcia = UUID riadku, modul a výmera = kód (s `verzia_id` jednoznačné), verzia = UUID verzie.
  *
  * Osobné údaje klienta sa do AuditLogu nezapisujú: pri zmene klienta ostane iba záznam, ktoré pole sa zmenilo.
  */
@@ -55,6 +56,16 @@ export type ZmenaVHistorii = {
   cisloVerzie: number | null
 }
 
+/**
+ * Hodnota jsonb ako text → JS. Drizzle pri čítaní jsonb reťazec ešte raz parsuje (`"40"` by sa zmenilo na číslo 40),
+ * preto sa stará a nová hodnota čítajú ako text a parsujú tu – čísla ostanú desatinnými reťazcami.
+ */
+export const jsonbAkoText = (stlpec: typeof auditLog.staraHodnota | typeof auditLog.novaHodnota) => sql<string | null>`${stlpec}::text`
+
+function zJsonu(text: string | null): unknown {
+  return text === null ? null : JSON.parse(text)
+}
+
 /** Záznamy auditu podľa podmienky, najnovšie prvé. */
 export async function citajAudit(
   tx: DbAleboTransakcia,
@@ -64,6 +75,8 @@ export async function citajAudit(
   const riadky = await tx
     .select({
       a: auditLog,
+      stara: jsonbAkoText(auditLog.staraHodnota),
+      nova: jsonbAkoText(auditLog.novaHodnota),
       ktoMeno: pouzivatel.name,
       cisloVerzie: verziaRozpoctu.cislo,
     })
@@ -73,7 +86,7 @@ export async function citajAudit(
     .where(podmienka)
     .orderBy(desc(auditLog.kedy), desc(auditLog.id))
     .limit(limit)
-  return riadky.map(({ a, ktoMeno, cisloVerzie }) => ({
+  return riadky.map(({ a, stara, nova, ktoMeno, cisloVerzie }) => ({
     id: a.id,
     kedy: a.kedy.toISOString(),
     kto: a.ktoId ? { id: a.ktoId, meno: ktoMeno ?? '' } : null,
@@ -81,12 +94,12 @@ export async function citajAudit(
     entita: a.entita,
     entitaId: a.entitaId,
     pole: a.pole,
-    stara: a.staraHodnota,
-    nova: a.novaHodnota,
+    stara: zJsonu(stara),
+    nova: zJsonu(nova),
     operacia: a.operacia,
     davkaId: a.davkaId,
     aiNavrhId: a.aiNavrhId,
-    spatZnova: (a as { spatZnova?: 'spat' | 'znova' | null }).spatZnova ?? null,
+    spatZnova: a.spatZnova === 'spat' || a.spatZnova === 'znova' ? a.spatZnova : null,
     verziaId: a.verziaId,
     cisloVerzie: cisloVerzie ?? null,
   }))
@@ -137,7 +150,7 @@ export async function historiaModuluDb(
     .from(modul)
     .where(and(eq(modul.verziaId, verziaId), eq(modul.kod, kod)))
   if (!m) return []
-  const podmienkaModulu = and(eq(auditLog.entita, 'modul'), eq(auditLog.entitaId, m.id))
+  const podmienkaModulu = and(eq(auditLog.verziaId, verziaId), eq(auditLog.entita, 'modul'), eq(auditLog.entitaId, kod))
   if (!moznosti.ajPolozky) return citajAudit(tx, podmienkaModulu, moznosti.limit)
   // položky a sekcie modulu (aj zmazané – tie majú v novej hodnote / starej hodnote kód modulu)
   return citajAudit(

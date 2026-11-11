@@ -95,10 +95,8 @@ export async function zistiAktivnu(tx: DbAleboTransakcia, volba: VolbaZakazky | 
     verzia = z ? await verziaPreZakazku(tx, z.id, null) : null
   }
   if (!z || !verzia) return null
-  const [[klient], [posledna]] = await Promise.all([
-    tx.select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, z.id)),
-    tx.select({ cislo: max(verziaRozpoctu.cislo) }).from(verziaRozpoctu).where(eq(verziaRozpoctu.zakazkaId, z.id)),
-  ])
+  const [klient] = await tx.select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, z.id))
+  const [posledna] = await tx.select({ cislo: max(verziaRozpoctu.cislo) }).from(verziaRozpoctu).where(eq(verziaRozpoctu.zakazkaId, z.id))
   return { zakazka: z, klient: klient ?? null, verzia, cisloPoslednej: posledna?.cislo ?? verzia.cislo, zCookie }
 }
 

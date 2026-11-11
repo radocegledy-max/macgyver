@@ -4,7 +4,7 @@ import { citajSubor } from '@/lib/testy/data'
 import { eur } from './format'
 import { popisZakazky, udajeShelluZRozpoctu } from './shell'
 
-const NB = ' '
+const NB = '\u00a0'
 
 describe('eur (dočasné formátovanie shellu)', () => {
   it('sk-SK, 2 desatinné miesta, U+00A0 v tisícoch aj pred €', () => {
