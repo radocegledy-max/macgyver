@@ -1,0 +1,72 @@
+#=========================================================================#
+# Rozpočet (MacGuyver) – HTTPS: reverzné proxy na Next.js                 #
+# Zdroj: repozitár MacGuyver, deploy/hestia/macguyver.stpl                #
+#                                                                         #
+# Dva porty (3310 a 3311) = modro-zelené nasadenie. Beží vždy aspoň jeden #
+# proces; na nebežiaci port dostane nginx „connection refused“ a tú istú  #
+# požiadavku hneď pošle na druhý, takže nasadenie je bez výpadku.         #
+#=========================================================================#
+
+upstream rozpocet_macguyver {
+	server 127.0.0.1:3310 max_fails=1 fail_timeout=3s;
+	server 127.0.0.1:3311 max_fails=1 fail_timeout=3s;
+	keepalive 8;
+}
+
+server {
+	listen      %ip%:%proxy_ssl_port% ssl;
+	server_name %domain_idn% %alias_idn%;
+	error_log   /var/log/%web_system%/domains/%domain%.error.log error;
+
+	ssl_certificate     %ssl_pem%;
+	ssl_certificate_key %ssl_key%;
+
+	include %home%/%user%/conf/web/%domain%/nginx.hsts.conf*;
+
+	location ~ /\.(?!well-known\/) {
+		deny all;
+		return 404;
+	}
+
+	client_max_body_size 50M;
+	charset utf-8;
+
+	# CSP posiela aplikácia (potrebuje nonce); ostatné hlavičky sú tu.
+	add_header X-Content-Type-Options nosniff always;
+	add_header Referrer-Policy strict-origin-when-cross-origin always;
+	add_header X-Frame-Options SAMEORIGIN always;
+	add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+	# Stránka údržby, keď aplikácia nebeží (pred prvým nasadením, pri poruche).
+	error_page 502 503 504 /udrzba.html;
+	location = /udrzba.html {
+		root %docroot%;
+		internal;
+		add_header Cache-Control "no-store" always;
+		add_header Retry-After 30 always;
+	}
+
+	location / {
+		access_log /var/log/%web_system%/domains/%domain%.log combined;
+		access_log /var/log/%web_system%/domains/%domain%.bytes bytes;
+		proxy_pass         http://rozpocet_macguyver;
+		proxy_http_version 1.1;
+		proxy_set_header   Host $host;
+		proxy_set_header   X-Real-IP $remote_addr;
+		proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+		proxy_set_header   X-Forwarded-Proto $scheme;
+		proxy_set_header   Connection "";
+		proxy_buffering    off;
+		proxy_read_timeout 300s;
+		proxy_send_timeout 300s;
+		proxy_next_upstream error timeout http_502 http_503;
+		proxy_next_upstream_tries 2;
+	}
+
+	location /error/ {
+		alias %home%/%user%/web/%domain%/document_errors/;
+	}
+
+	include %home%/%user%/conf/web/%domain%/nginx.conf_*;
+	include %home%/%user%/conf/web/%domain%/nginx.ssl.conf_*;
+}
