@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nasadenie Rozpočtu (MacGuyver) bez výpadku.
 #
-#   scripts/deploy.sh             build → záloha DB → migrácie → nové vydanie do voľného slotu
+#   scripts/deploy.sh             build → záloha DB → migrácie → seed vzoru → nové vydanie do voľného slotu
 #                                 → kontrola zdravia → prepnutie → zastavenie starého slotu
 #   scripts/deploy.sh --skuska    to isté do slotu „test“ (port 3319), bez migrácií a bez prepnutia;
 #                                 po kontrole sa skúšobný slot zastaví
@@ -96,6 +96,12 @@ else
 
     krok "Migrácie"
     nice -n 15 corepack pnpm db:migrate
+  fi
+
+  if grep -q '"db:seed"' package.json; then
+    # vzorová zákazka (iba ak v databáze ešte nie je; opakované spustenie nič nezmení)
+    krok "Seed vzorovej zákazky"
+    nice -n 15 corepack pnpm db:seed
   fi
 fi
 PORT="$(port_slotu "$NOVY")"

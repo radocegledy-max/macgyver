@@ -3,7 +3,8 @@
   "zaokruhlovanie": {
     "riadok": "množstvo × cena MJ bez zaokrúhlenia",
     "modul": "náklad a predaj = zaokrúhlený súčet nezaokrúhlených riadkov; zisk = round(predaj − náklad) (pri týchto dátach = round(predaj) − round(náklad) pre všetky moduly)",
-    "zakazka": "bez DPH = round(Σ nezaokrúhlených predajov 18 modulov vrátane réžie); DPH = round(Σ × sadzba); s DPH = round(Σ × (1 + sadzba)); zisk = round(Σ predajov − Σ nákladov) – variant A vo výpise skriptu",
+    "zakazka": "bez DPH = round(Σ nezaokrúhlených predajov 18 modulov vrátane réžie); s DPH = round(Σ × (1 + sadzba)); DPH = s DPH − bez DPH; zisk = round(Σ predajov − Σ nákladov) – variant A vo výpise skriptu",
+    "dph": "ANALYZA R4: DPH = zaokrúhlená suma s DPH − zaokrúhlený základ (doklad vždy sedí); v moduloch aj v zákazke. Stavba: 10939.11 − 8893.58 = 2045.53 (round(základ × 0,23) by dalo 2045.52)",
     "sDphModulu": "round(nezaokrúhlený predaj × (1 + sadzba)); Stavba: 10939.11 (z round(predaj) by vyšlo 10939.10)",
     "splatky": "podiel × nezaokrúhlená suma s DPH, zaokrúhliť; posledná = zaokrúhlená suma s DPH − Σ predchádzajúcich"
   },
@@ -27,7 +28,7 @@
       "nakladNezaokruhleny": "7411.31936",
       "predajNezaokruhleny": "8893.583232",
       "prirazkaEfektivna": "0.2",
-      "dph": "2045.52",
+      "dph": "2045.53",
       "sDph": "10939.11",
       "pocetPodlaRezimu": {
         "inherit": 51
@@ -291,7 +292,7 @@
       "nakladNezaokruhleny": "2376.39",
       "predajNezaokruhleny": "2739.8041",
       "prirazkaEfektivna": "0.152926960641982166226924031829792247905436397224361321163614",
-      "dph": "630.15",
+      "dph": "630.16",
       "sDph": "3369.96",
       "pocetPodlaRezimu": {
         "fixed": 5,
@@ -579,7 +580,7 @@
       }
     ],
     "sDph": "10939.11",
-    "dph": "2045.52",
+    "dph": "2045.53",
     "splatky": [
       "5469.55",
       "5469.56"
@@ -600,7 +601,7 @@
       },
       "zakazka": {
         "bezDph": "66984.72",
-        "dph": "15406.49",
+        "dph": "15406.48",
         "sDph": "82391.20",
         "zisk": "10812.08"
       }
@@ -614,7 +615,7 @@
       },
       "zakazka": {
         "bezDph": "66115.81",
-        "dph": "15206.64",
+        "dph": "15206.63",
         "sDph": "81322.44",
         "zisk": "10643.80"
       }

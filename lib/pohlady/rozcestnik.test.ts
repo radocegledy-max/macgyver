@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { nacitajAktivnyRozpocet } from '@/lib/data/rozpocet'
+import { vzorovaZakazkaZExcelu } from '@/lib/import'
+import { citajSubor } from '@/lib/testy/data'
 import { eur, NB, pct } from '@/lib/kalkulacia/format'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import type { Rozpocet } from '@/lib/kalkulacia/typy'
@@ -27,7 +28,7 @@ const ZAKAZKA = { nazov: 'VZOR – s klimatizáciami', verzia: 1 }
 let rozpocet: Rozpocet
 let pohlad: PohladRozcestnika
 beforeAll(async () => {
-  rozpocet = (await nacitajAktivnyRozpocet()).rozpocet
+  rozpocet = (await vzorovaZakazkaZExcelu(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))).rozpocet
   pohlad = pohladRozcestnika({ zakazka: ZAKAZKA, vysledok: vypocitajZakazku(rozpocet) })
 })
 

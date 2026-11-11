@@ -38,6 +38,7 @@ export type NovaKatalogCenaRiadok = typeof s.katalogCena.$inferInsert
 
 export type AuditLogRiadok = typeof s.auditLog.$inferSelect
 export type NovyAuditLogRiadok = typeof s.auditLog.$inferInsert
+export type UlozenaDavkaRiadok = typeof s.ulozenaDavka.$inferSelect
 export type AiNavrhRiadok = typeof s.aiNavrh.$inferSelect
 export type NovyAiNavrhRiadok = typeof s.aiNavrh.$inferInsert
 export type AiSpotrebaRiadok = typeof s.aiSpotreba.$inferSelect

@@ -10,6 +10,7 @@ import { useUdajeShellu } from './ShellProvider'
  */
 export function TotalsMini() {
   const { sumy } = useUdajeShellu()
+  if (!sumy) return null
   return (
     <dl className="ml-auto hidden items-center gap-4 min-[1360px]:flex">
       <Suma popis="bez DPH" hodnota={sumy.bezDph} />

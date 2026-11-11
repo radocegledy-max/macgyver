@@ -1,4 +1,5 @@
-import { bigint, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { bigint, check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { aiNavrh } from './ai.ts'
 import { pouzivatel } from './auth.ts'
 import { zdrojZmeny } from './enumy.ts'
@@ -33,11 +34,42 @@ export const auditLog = pgTable(
     /** Všetky zmeny jednej dávky (jedna transakcia, jedno Späť) majú rovnaké id. */
     davkaId: uuid('davka_id'),
     aiNavrhId: uuid('ai_navrh_id').references(() => aiNavrh.id, { onDelete: 'set null' }),
+    /** Zmena vznikla tlačidlom Späť alebo Znova (`spat` | `znova`), inak `null`. */
+    spatZnova: text('spat_znova'),
   },
   (t) => [
     index('audit_zakazka_idx').on(t.zakazkaId, t.kedy.desc()),
     index('audit_entita_idx').on(t.entita, t.entitaId),
     index('audit_davka_idx').on(t.davkaId),
     index('audit_kto_idx').on(t.ktoId, t.kedy.desc()),
+    check('audit_spat_znova', sql`${t.spatZnova} is null or ${t.spatZnova} in ('spat', 'znova')`),
+  ],
+)
+
+/**
+ * Uložené dávky operácií (idempotentný kľúč `Davka.id` z lib/operacie/protokol.ts): opakované doručenie tej istej
+ * dávky (napr. po výpadku siete) vráti uložený výsledok a zmenu nevykoná druhýkrát. Ukladajú sa iba úspešné dávky.
+ */
+export const ulozenaDavka = pgTable(
+  'ulozena_davka',
+  {
+    /** `Davka.id` (UUID od klienta) */
+    id: uuid('id').primaryKey(),
+    verziaId: uuid('verzia_id')
+      .notNull()
+      .references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
+    ktoId: text('kto_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+    kedy: casovaPeciatka('kedy').notNull().defaultNow(),
+    zdroj: zdrojZmeny('zdroj').notNull(),
+    spatZnova: text('spat_znova'),
+    /** id prijatého návrhu (AI návrh, príkaz, plán sprievodcu) – text, nemusí byť v tabuľke ai_navrh */
+    navrhId: text('navrh_id'),
+    pocetOperacii: integer('pocet_operacii').notNull(),
+    /** `VysledokUlozenia` vrátený pri prvom uložení */
+    vysledok: jsonb('vysledok').notNull(),
+  },
+  (t) => [
+    index('ulozena_davka_verzia_idx').on(t.verziaId, t.kedy.desc()),
+    check('ulozena_davka_spat_znova', sql`${t.spatZnova} is null or ${t.spatZnova} in ('spat', 'znova')`),
   ],
 )

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { nacitajAktivnyRozpocet } from './data/rozpocet'
+import { vzorovaZakazkaZExcelu } from './import'
+import { citajSubor } from './testy/data'
 import {
   MODULY,
   SKUPINY,
@@ -55,7 +56,7 @@ describe('katalóg modulov', () => {
 
 describe('katalóg = moduly vzorovej zákazky z importéra', () => {
   it('kódy, názvy, čísla (poradie) a skupiny sa zhodujú s Excelom (R19)', async () => {
-    const { rozpocet } = await nacitajAktivnyRozpocet()
+    const { rozpocet } = await vzorovaZakazkaZExcelu(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))
     const zImportu = [...rozpocet.moduly]
       .sort((a, b) => a.poradie - b.poradie)
       .map((m) => ({ cislo: m.poradie, kod: m.kod, nazov: m.nazov, skupina: m.skupina }))

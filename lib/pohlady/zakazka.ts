@@ -2,7 +2,7 @@
  * Aktívna zákazka spolu s výsledkom enginu pre serverové komponenty rozcestníka a konfigurátora.
  *
  * `cache` = jedno načítanie a jeden výpočet na požiadavku, aj keď ho volá layout rozcestníka aj stránka
- * v prekrytí. Iba server (lib/data/rozpocet číta disk a databázu).
+ * v prekrytí. Iba server (lib/data/rozpocet číta databázu; bez zákazky presmeruje na /zakazky).
  */
 import { cache } from 'react'
 import { nacitajAktivnyRozpocet, type AktivnyRozpocet } from '@/lib/data/rozpocet'

@@ -61,6 +61,7 @@ describe('migrácie', () => {
       'relacia',
       'sekcia',
       'ucet_prihlasenia',
+      'ulozena_davka',
       'verzia_rozpoctu',
       'vykres',
       'vymera',

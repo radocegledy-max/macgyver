@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { nacitajShell, popisZakazky } from './shell'
+import { vytvorVzorovuZakazku, importujExcel } from '@/lib/import'
+import { citajSubor } from '@/lib/testy/data'
+import { popisZakazky, udajeShelluZRozpoctu } from './shell'
 
-describe('nacitajShell', () => {
-  it('vzorová zákazka z dizajnu so zlatými súčtami', async () => {
-    const udaje = await nacitajShell()
+describe('údaje shellu', () => {
+  it('súčty vzorovej zákazky z enginu = zlaté hodnoty', async () => {
+    const { rozpocet } = await importujExcel(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))
+    const udaje = udajeShelluZRozpoctu('VZOR – s klimatizáciami', 1, vytvorVzorovuZakazku(rozpocet))
     expect(udaje).toEqual({
       zakazka: { nazov: 'VZOR – s klimatizáciami', verzia: 1 },
       sumy: { bezDph: '66131.21', sDph: '81341.39', zisk: '10659.20' },
@@ -11,9 +14,7 @@ describe('nacitajShell', () => {
     expect(popisZakazky(udaje.zakazka)).toBe('VZOR – s klimatizáciami · verzia 1')
   })
 
-  it('každé volanie vráti vlastnú kópiu', async () => {
-    const a = await nacitajShell()
-    a.sumy.bezDph = '0'
-    expect((await nacitajShell()).sumy.bezDph).toBe('66131.21')
+  it('bez zákazky je popis prázdny', () => {
+    expect(popisZakazky(null)).toBe('')
   })
 })

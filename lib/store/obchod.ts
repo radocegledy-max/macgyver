@@ -1,0 +1,529 @@
+/**
+ * Obchod stavu rozpočtu na klientovi (nezávislý od Reactu).
+ *
+ * - `vykonaj(operacie)` aplikuje dávku optimisticky, uloží inverziu do histórie (najviac 80 krokov, rovnaká značka
+ *   do 900 ms = jeden krok) a zaradí dávku na uloženie.
+ * - `spat()` / `znova()` aplikujú inverznú / pôvodnú dávku a tiež ju ukladajú (zdroj „ručne“, príznak späť / znova).
+ * - Ukladanie: dávky idú na server v poradí, naraz letí jedna požiadavka; rýchle zmeny tých istých entít sa pred
+ *   odoslaním zlúčia. Dávka nesie očakávané verzie dotknutých entít (optimistic locking).
+ * - Konflikt: obchod prevezme stav servera, zahodí dávku a ďalšie neuložené zmeny tých istých (alebo inými zmenených)
+ *   entít, odstráni z histórie kroky, ktoré už neplatia, a vystaví hlášku, kto a kedy riadok zmenil.
+ * - Návrhy (AI, príkaz, plán sprievodcu) čakajú s rozdielom voči aktuálnemu stavu; prijatie = jedna dávka, jedno Späť.
+ */
+import type { Cislo, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
+import type {
+  Davka,
+  KlucEntity,
+  KonfliktUlozenia,
+  Operacia,
+  RozdielDavky,
+  Ulozit,
+  VerzieEntit,
+  VysledokUlozenia,
+  ZdrojZmeny,
+} from '@/lib/operacie'
+import { aplikujDavku, dotknuteEntity, rozdielDavky, zlucOperacie } from '@/lib/operacie'
+
+import { nazovEntity, textKonfliktu, TEXTY } from './texty'
+import type { Vypocitaj } from './vypocet'
+import { vytvorVypocet } from './vypocet'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Typy
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Režim úprav: „zamknute“ = odoslaná verzia, „iba-citanie“ = rola bez práva meniť. */
+export type RezimUprav = 'uprava' | 'zamknute' | 'iba-citanie'
+
+export type StavUkladania = 'ulozene' | 'uklada' | 'chyba' | 'konflikt' | 'zamknute' | 'iba-citanie'
+
+export type Ukladanie = {
+  stav: StavUkladania
+  /** počet dávok, ktoré ešte nie sú uložené (vrátane tej, ktorá práve letí) */
+  cakajuce: number
+  /** text stavu pre riadok `role="status"` */
+  sprava: string
+}
+
+export type Hlaska = {
+  druh: 'konflikt' | 'zamietnute' | 'chyba'
+  text: string
+  /** pri konflikte: entita, kto a kedy (ISO) ju zmenil */
+  entita?: KlucEntity
+  kto?: string
+  kedy?: string
+}
+
+export type NovyNavrh = {
+  id: string
+  zdroj: ZdrojZmeny
+  /** krátky popis na zobrazenie, napr. „Cieľ predaja 9 000 €“ */
+  nazov: string
+  operacie: Operacia[]
+}
+
+export type Navrh = NovyNavrh & {
+  /** dotknuté entity – UI podľa „polozka:<id>“ nájde duchový riadok */
+  entity: KlucEntity[]
+  /** rozdiel voči aktuálnemu stavu; null, ak sa návrh už nedá aplikovať */
+  rozdiel: RozdielDavky | null
+  /** prečo sa návrh nedá aplikovať */
+  chyba: string | null
+}
+
+export type StavObchodu = {
+  readonly rozpocet: Rozpocet
+  /** výsledok enginu pre celú zákazku (aj `moduly[kod]` pre otvorený modul) – počíta sa lenivo a pamätá sa */
+  readonly vysledok: VysledokZakazky
+  readonly rezim: RezimUprav
+  readonly historia: { readonly spat: number; readonly znova: number }
+  readonly ukladanie: Ukladanie
+  readonly hlaska: Hlaska | null
+  /** návrhy s rozdielom voči tomuto stavu – počítajú sa lenivo pri prvom čítaní */
+  readonly navrhy: readonly Navrh[]
+}
+
+export type PociatocnyStav = {
+  rozpocet: Rozpocet
+  /** id verzie rozpočtu (VerziaRozpočtu) */
+  verziaRozpoctuId: string
+  /** verzie riadkov entít zo servera */
+  verzie: VerzieEntit
+  rezim?: RezimUprav
+}
+
+export type MoznostiObchodu = {
+  /** transport (dátová vrstva); výnimka = chyba siete */
+  ulozit: Ulozit
+  /** minimálna prirážka z Nastavení (upozornenia enginu) */
+  minimalnaPrirazka?: Cislo | null
+  /** hodiny v ms (testy podajú falošné) */
+  hodiny?: () => number
+  /** id novej dávky (predvolene crypto.randomUUID) */
+  noveId?: () => string
+  /** najviac krokov histórie (predvolene 80) */
+  maxKrokov?: number
+  /** okno zlúčenia krokov s rovnakou značkou v ms (predvolene 900) */
+  oknoZlucenia?: number
+  /** zapamätaný výpočet zákazky (predvolene `vytvorVypocet(minimalnaPrirazka)`) */
+  vypocitaj?: Vypocitaj
+}
+
+export type MoznostiVykonania = {
+  /** rovnaká značka do 900 ms od predchádzajúcej zmeny = jeden krok histórie (ťahanie posuvníka prirážky) */
+  znacka?: string
+  zdroj?: ZdrojZmeny
+  navrhId?: string
+}
+
+export type VysledokVykonania = { ok: true } | { ok: false; chyba: string }
+
+export type Obchod = {
+  /** aktuálna snímka stavu (rovnaký objekt, kým sa nič nezmení) */
+  stav(): StavObchodu
+  /** prihlásenie na zmeny; vráti odhlásenie */
+  prihlas(posluchac: () => void): () => void
+  vykonaj(operacie: readonly Operacia[], moznosti?: MoznostiVykonania): VysledokVykonania
+  spat(): VysledokVykonania
+  znova(): VysledokVykonania
+  /** znova pošle dávku, ktorej uloženie zlyhalo (stav „chyba“) */
+  zopakujUlozenie(): void
+  /** počká, kým sa front vyprázdni (aj zamknutím verzie) alebo ukladanie zlyhá na chybe siete */
+  cakajNaUlozenie(): Promise<void>
+  pridajNavrh(navrh: NovyNavrh): VysledokVykonania
+  prijmiNavrh(id: string): VysledokVykonania
+  zamietniNavrh(id: string): void
+  zavriHlasku(): void
+  /** výsledok jedného modulu (z výsledku zákazky) */
+  vysledokModulu(kod: string): VysledokModulu | undefined
+  /** nahradí celý stav (iná verzia, obnovenie zo servera); zahodí históriu, front a návrhy */
+  nahradStav(stav: PociatocnyStav): void
+}
+
+type Krok = { dopredu: Operacia[]; spat: Operacia[]; znacka: string | null; entity: Set<KlucEntity> }
+
+type Cakajuca = {
+  id: string
+  operacie: Operacia[]
+  zdroj: ZdrojZmeny
+  spatZnova: Davka['spatZnova']
+  navrhId: string | null
+  entity: Set<KlucEntity>
+  /** dávka už raz odišla (server ju mohol uložiť) – nesmie sa do nej nič zlúčiť */
+  odoslana: boolean
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+const prienik = (a: ReadonlySet<string>, b: ReadonlySet<string>) => [...a].some((x) => b.has(x))
+const rovnakeMnoziny = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x))
+
+/** Aplikuje dávku, o ktorej obchod vie, že platí (už raz sa na ten istý stav aplikovala). */
+export function aplikujIsto(r: Rozpocet, operacie: readonly Operacia[]): Rozpocet {
+  const v = aplikujDavku(r, operacie)
+  if (!v.ok) throw new Error(`Obchod: potvrdená dávka sa nedá aplikovať (${v.chyba.sprava}).`)
+  return v.rozpocet
+}
+
+export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObchodu): Obchod {
+  const hodiny = moznosti.hodiny ?? (() => Date.now())
+  const noveId = moznosti.noveId ?? (() => globalThis.crypto.randomUUID())
+  const maxKrokov = moznosti.maxKrokov ?? 80
+  const okno = moznosti.oknoZlucenia ?? 900
+  const vypocitaj = moznosti.vypocitaj ?? vytvorVypocet(moznosti.minimalnaPrirazka ?? null)
+
+  let verziaRozpoctuId = pociatocny.verziaRozpoctuId
+  let rozpocet = pociatocny.rozpocet
+  /** stav potvrdený serverom (rozpocet = potvrdeny + čakajúce dávky) */
+  let potvrdeny = pociatocny.rozpocet
+  let verzie: VerzieEntit = { ...pociatocny.verzie }
+  let rezim: RezimUprav = pociatocny.rezim ?? 'uprava'
+  let spat: Krok[] = []
+  let znova: Krok[] = []
+  let posledna: { znacka: string | null; cas: number } | null = null
+  let fronta: Cakajuca[] = []
+  let letiaca: Cakajuca | null = null
+  let chybaSiete = false
+  /** text posledného konfliktu, kým používateľ niečo nezmení alebo hlášku nezavrie */
+  let konflikt: string | null = null
+  let hlaska: Hlaska | null = null
+  /** čakajúce návrhy bez rozdielu (rozdiel sa počíta lenivo pri čítaní snímky) */
+  let navrhy: (NovyNavrh & { entity: KlucEntity[] })[] = []
+  let pamatNavrhov: { r: Rozpocet; zoznam: typeof navrhy; vysledok: Navrh[] } | null = null
+  /** zvýši sa pri nahradení stavu – odpovede na staršie požiadavky sa zahodia */
+  let generacia = 0
+
+  const posluchaci = new Set<() => void>()
+  const cakajuci: (() => void)[] = []
+  let snimka: StavObchodu
+
+  // ---------------------------------------------------------------------------------------------------------- stav
+
+  function stavUkladania(): StavUkladania {
+    if (rezim !== 'uprava') return rezim
+    if (chybaSiete) return 'chyba'
+    if (fronta.length > 0) return 'uklada'
+    return konflikt === null ? 'ulozene' : 'konflikt'
+  }
+
+  function textStavu(stav: StavUkladania): string {
+    switch (stav) {
+      case 'zamknute':
+        return TEXTY.zamknute
+      case 'iba-citanie':
+        return TEXTY.ibaCitanie
+      case 'chyba':
+        return TEXTY.chyba
+      case 'uklada':
+        return TEXTY.uklada
+      case 'konflikt':
+        return konflikt as string
+      case 'ulozene':
+        return TEXTY.ulozene
+    }
+  }
+
+  /** Návrhy s rozdielom voči stavu `r` (zapamätané, kým sa nezmení stav ani zoznam návrhov). */
+  function navrhyPre(r: Rozpocet, zoznam: typeof navrhy): Navrh[] {
+    if (pamatNavrhov?.r === r && pamatNavrhov.zoznam === zoznam) return pamatNavrhov.vysledok
+    const vysledok = zoznam.map((n): Navrh => {
+      const v = rozdielDavky(r, n.operacie, { vypocitaj })
+      return v.ok ? { ...n, rozdiel: v.rozdiel, chyba: null } : { ...n, rozdiel: null, chyba: v.chyba.dovod }
+    })
+    pamatNavrhov = { r, zoznam, vysledok }
+    return vysledok
+  }
+
+  function vytvorSnimku(predosla: StavObchodu | undefined): StavObchodu {
+    const r = rozpocet
+    const zoznam = navrhy
+    const stav = stavUkladania()
+    const ukladanie: Ukladanie = { stav, cakajuce: fronta.length, sprava: textStavu(stav) }
+    const historia = { spat: spat.length, znova: znova.length }
+    return {
+      rozpocet: r,
+      get vysledok() {
+        return vypocitaj(r)
+      },
+      rezim,
+      historia:
+        predosla && predosla.historia.spat === historia.spat && predosla.historia.znova === historia.znova ? predosla.historia : historia,
+      ukladanie:
+        predosla &&
+        predosla.ukladanie.stav === ukladanie.stav &&
+        predosla.ukladanie.cakajuce === ukladanie.cakajuce &&
+        predosla.ukladanie.sprava === ukladanie.sprava
+          ? predosla.ukladanie
+          : ukladanie,
+      hlaska,
+      get navrhy() {
+        return navrhyPre(r, zoznam)
+      },
+    }
+  }
+
+  function zmena(): void {
+    snimka = vytvorSnimku(snimka)
+    for (const p of [...posluchaci]) p()
+    // front sa pri zamknutí vyprázdni, takže stačí prázdny front alebo chyba siete
+    if (letiaca === null && (fronta.length === 0 || chybaSiete)) {
+      for (const c of cakajuci.splice(0)) c()
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------- front
+
+  function zarad(operacie: Operacia[], zdroj: ZdrojZmeny, spatZnova: Davka['spatZnova'], navrhId: string | null): void {
+    const entity = new Set(dotknuteEntity(operacie))
+    const koniec = fronta[fronta.length - 1]
+    const zlucit =
+      koniec !== undefined &&
+      !koniec.odoslana &&
+      koniec.zdroj === zdroj &&
+      koniec.spatZnova === spatZnova &&
+      koniec.navrhId === null &&
+      navrhId === null &&
+      rovnakeMnoziny(koniec.entity, entity)
+    if (zlucit) {
+      koniec.operacie = zlucOperacie([...koniec.operacie, ...operacie])
+    } else {
+      fronta.push({ id: noveId(), operacie, zdroj, spatZnova, navrhId, entity, odoslana: false })
+    }
+  }
+
+  function ocakavaneVerzie(d: Cakajuca): Davka['ocakavaneVerzie'] {
+    return Object.fromEntries([...d.entity].map((k) => [k, verzie[k] ?? null]))
+  }
+
+  function odosli(): void {
+    if (letiaca !== null || fronta.length === 0 || rezim !== 'uprava') return
+    const d = fronta[0] as Cakajuca
+    letiaca = d
+    d.odoslana = true
+    chybaSiete = false
+    const davka: Davka = {
+      id: d.id,
+      verziaRozpoctuId,
+      operacie: d.operacie,
+      ocakavaneVerzie: ocakavaneVerzie(d),
+      zdroj: d.zdroj,
+      spatZnova: d.spatZnova,
+      navrhId: d.navrhId,
+    }
+    const gen = generacia
+    void (async () => {
+      let vysledok: VysledokUlozenia
+      try {
+        vysledok = await moznosti.ulozit(davka)
+      } catch {
+        if (gen !== generacia) return
+        letiaca = null
+        chybaSiete = true
+        zmena()
+        return
+      }
+      if (gen !== generacia) return
+      letiaca = null
+      spracuj(d, vysledok)
+      odosli()
+      zmena()
+    })()
+  }
+
+  /** Nový stav = základ + čakajúce dávky, ktoré sa nedotýkajú zahodených entít a stále sa dajú aplikovať. */
+  function prestav(zaklad: Rozpocet, zahodene: Set<KlucEntity>): void {
+    let r = zaklad
+    const ponechane: Cakajuca[] = []
+    for (const d of fronta) {
+      const v = prienik(d.entity, zahodene) ? null : aplikujDavku(r, d.operacie)
+      if (v?.ok) {
+        r = v.rozpocet
+        ponechane.push(d)
+      } else {
+        for (const k of d.entity) zahodene.add(k)
+      }
+    }
+    fronta = ponechane
+    rozpocet = r
+    spat = spat.filter((k) => !prienik(k.entity, zahodene))
+    znova = []
+    posledna = null
+  }
+
+  function spracujKonflikt(d: Cakajuca, v: KonfliktUlozenia): void {
+    const server = v.aktualnyStav
+    const zahodene = new Set<KlucEntity>([...d.entity, v.entita])
+    // entity, ktoré medzitým zmenil niekto iný (verzia na serveri sa líši od potvrdenej)
+    for (const k of new Set([...Object.keys(server.verzie), ...Object.keys(verzie)])) {
+      if (server.verzie[k] !== verzie[k]) zahodene.add(k)
+    }
+    const nazov = nazovEntity(v.entita, server.rozpocet, rozpocet)
+    verzie = { ...server.verzie }
+    potvrdeny = server.rozpocet
+    prestav(server.rozpocet, zahodene)
+    konflikt = textKonfliktu(nazov, v.kto, v.kedy)
+    hlaska = { druh: 'konflikt', text: konflikt, entita: v.entita, kto: v.kto, kedy: v.kedy }
+  }
+
+  function spracuj(d: Cakajuca, v: VysledokUlozenia): void {
+    fronta.shift()
+    if (v.ok) {
+      for (const [k, verzia] of Object.entries(v.verzie)) {
+        if (verzia === null) delete verzie[k]
+        else verzie[k] = verzia
+      }
+      potvrdeny = aplikujIsto(potvrdeny, d.operacie)
+      return
+    }
+    if (v.dovod === 'konflikt') {
+      spracujKonflikt(d, v)
+      return
+    }
+    if (v.dovod === 'neplatne') {
+      prestav(potvrdeny, new Set(d.entity))
+      hlaska = { druh: 'zamietnute', text: v.sprava }
+      return
+    }
+    // zamknutá verzia alebo rola bez práva meniť: všetky neuložené zmeny sa vrátia
+    rezim = v.dovod === 'zamknute' ? 'zamknute' : 'iba-citanie'
+    fronta = []
+    rozpocet = potvrdeny
+    spat = []
+    znova = []
+    posledna = null
+    hlaska = { druh: 'zamietnute', text: v.sprava }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------- akcie
+
+  function zakaz(): VysledokVykonania | null {
+    if (rezim === 'uprava') return null
+    return { ok: false, chyba: rezim === 'zamknute' ? TEXTY.zamknute : TEXTY.ibaCitanie }
+  }
+
+  function vykonaj(operacie: readonly Operacia[], m: MoznostiVykonania = {}): VysledokVykonania {
+    const z = zakaz()
+    if (z) return z
+    const v = aplikujDavku(rozpocet, operacie)
+    if (!v.ok) return { ok: false, chyba: v.chyba.sprava }
+    if (v.rozpocet === rozpocet) return { ok: true }
+    const cas = hodiny()
+    const znacka = m.znacka ?? null
+    const vrch = spat[spat.length - 1]
+    const ops = [...operacie]
+    const entity = new Set(dotknuteEntity(ops))
+    if (vrch && znacka !== null && posledna?.znacka === znacka && vrch.znacka === znacka && cas - posledna.cas < okno) {
+      vrch.dopredu = zlucOperacie([...vrch.dopredu, ...ops])
+      vrch.spat = zlucOperacie([...v.inverzne, ...vrch.spat])
+      for (const k of entity) vrch.entity.add(k)
+    } else {
+      spat.push({ dopredu: ops, spat: v.inverzne, znacka, entity })
+      if (spat.length > maxKrokov) spat.shift()
+    }
+    posledna = { znacka, cas }
+    znova = []
+    konflikt = null
+    rozpocet = v.rozpocet
+    zarad(ops, m.zdroj ?? 'rucne', null, m.navrhId ?? null)
+    odosli()
+    zmena()
+    return { ok: true }
+  }
+
+  function krokHistorie(odkial: Krok[], kam: Krok[], smer: 'spat' | 'znova'): VysledokVykonania {
+    const z = zakaz()
+    if (z) return z
+    const krok = odkial.pop()
+    if (!krok) return { ok: false, chyba: smer === 'spat' ? TEXTY.nicNaVratenie : TEXTY.nicNaZopakovanie }
+    const operacie = smer === 'spat' ? krok.spat : krok.dopredu
+    const v = aplikujDavku(rozpocet, operacie)
+    posledna = null
+    if (!v.ok) {
+      hlaska = { druh: 'chyba', text: TEXTY.krokNeplatny }
+      zmena()
+      return { ok: false, chyba: TEXTY.krokNeplatny }
+    }
+    kam.push(krok)
+    konflikt = null
+    if (v.rozpocet !== rozpocet) {
+      rozpocet = v.rozpocet
+      zarad(operacie, 'rucne', smer, null)
+      odosli()
+    }
+    zmena()
+    return { ok: true }
+  }
+
+  function pridajNavrh(n: NovyNavrh): VysledokVykonania {
+    const v = rozdielDavky(rozpocet, n.operacie, { vypocitaj })
+    if (!v.ok) return { ok: false, chyba: v.chyba.sprava }
+    navrhy = [...navrhy.filter((x) => x.id !== n.id), { ...n, operacie: [...n.operacie], entity: dotknuteEntity(n.operacie) }]
+    zmena()
+    return { ok: true }
+  }
+
+  function prijmiNavrh(id: string): VysledokVykonania {
+    const n = navrhy.find((x) => x.id === id)
+    if (!n) return { ok: false, chyba: TEXTY.navrhNeexistuje }
+    navrhy = navrhy.filter((x) => x.id !== id)
+    const pred = snimka
+    const v = vykonaj(n.operacie, { zdroj: n.zdroj, navrhId: n.id })
+    if (!v.ok) navrhy = [...navrhy, n]
+    // vykonaj obnoví snímku iba pri zmene rozpočtu
+    if (snimka === pred) zmena()
+    return v
+  }
+
+  function nahradStav(s: PociatocnyStav): void {
+    generacia++
+    verziaRozpoctuId = s.verziaRozpoctuId
+    rozpocet = s.rozpocet
+    potvrdeny = s.rozpocet
+    verzie = { ...s.verzie }
+    rezim = s.rezim ?? 'uprava'
+    spat = []
+    znova = []
+    posledna = null
+    fronta = []
+    letiaca = null
+    chybaSiete = false
+    konflikt = null
+    hlaska = null
+    navrhy = []
+    zmena()
+  }
+
+  snimka = vytvorSnimku(undefined)
+
+  return {
+    stav: () => snimka,
+    prihlas(posluchac) {
+      posluchaci.add(posluchac)
+      return () => posluchaci.delete(posluchac)
+    },
+    vykonaj,
+    spat: () => krokHistorie(spat, znova, 'spat'),
+    znova: () => krokHistorie(znova, spat, 'znova'),
+    zopakujUlozenie() {
+      odosli()
+      zmena()
+    },
+    cakajNaUlozenie() {
+      if (letiaca === null && (fronta.length === 0 || chybaSiete)) return Promise.resolve()
+      return new Promise<void>((resolve) => cakajuci.push(resolve))
+    },
+    pridajNavrh,
+    prijmiNavrh,
+    zamietniNavrh(id) {
+      navrhy = navrhy.filter((x) => x.id !== id)
+      zmena()
+    },
+    zavriHlasku() {
+      hlaska = null
+      konflikt = null
+      zmena()
+    },
+    vysledokModulu: (kod) => snimka.vysledok.moduly[kod],
+    nahradStav,
+  }
+}

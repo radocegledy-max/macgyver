@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -10,6 +11,7 @@ import {
   pgTable,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
@@ -117,7 +119,8 @@ export const vymera = pgTable(
     kod: text('kod').notNull(),
     nazov: text('nazov').notNull(),
     mj: textPrazdny('mj'),
-    poradie: integer('poradie').notNull().default(0),
+    /** Kľúč triedenia (môže byť desatinný – vkladanie medzi susedov v lib/operacie). */
+    poradie: doublePrecision('poradie').notNull().default(0),
     hodnota: mnozstvo('hodnota'),
     vyraz: text('vyraz'),
     miestnostId: uuid('miestnost_id').references(() => miestnost.id, { onDelete: 'set null' }),
@@ -174,8 +177,14 @@ export const sekcia = pgTable(
     modulId: uuid('modul_id')
       .notNull()
       .references(() => modul.id, { onDelete: 'cascade' }),
+    /**
+     * Stabilný identifikátor sekcie naprieč verziami: kópia verzie dostane nové `id`, ale `kluc` zachová
+     * (porovnanie verzií páruje podľa neho). Nová sekcia má `kluc = id`.
+     */
+    kluc: uuid('kluc').notNull().defaultRandom(),
     nazov: textPrazdny('nazov'),
-    poradie: integer('poradie').notNull(),
+    /** Kľúč triedenia (môže byť desatinný – vkladanie medzi susedov v lib/operacie). */
+    poradie: doublePrecision('poradie').notNull(),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
@@ -183,6 +192,7 @@ export const sekcia = pgTable(
   (t) => [
     // cieľ zloženého cudzieho kľúča z položky (sekcia musí patriť tomu istému modulu)
     unique('sekcia_id_modul_uq').on(t.id, t.modulId),
+    uniqueIndex('sekcia_kluc_v_module_uq').on(t.modulId, t.kluc),
     index('sekcia_poradie_idx').on(t.modulId, t.poradie),
   ],
 )
@@ -199,7 +209,13 @@ export const polozka = pgTable(
       .notNull()
       .references(() => modul.id, { onDelete: 'cascade' }),
     sekciaId: uuid('sekcia_id').notNull(),
-    poradie: integer('poradie').notNull(),
+    /**
+     * Stabilný identifikátor položky naprieč verziami: kópia verzie dostane nové `id`, ale `kluc` zachová
+     * (porovnanie verzií páruje podľa neho). Nová položka má `kluc = id`.
+     */
+    kluc: uuid('kluc').notNull().defaultRandom(),
+    /** Kľúč triedenia v sekcii (môže byť desatinný – vkladanie medzi susedov v lib/operacie). */
+    poradie: doublePrecision('poradie').notNull(),
     predmet: textPrazdny('predmet'),
     mj: textPrazdny('mj'),
     /** Kód výkresu (text ako v Exceli, napr. „V-03“). */
@@ -236,6 +252,7 @@ export const polozka = pgTable(
       foreignColumns: [sekcia.id, sekcia.modulId],
     }).onDelete('cascade'),
     index('polozka_poradie_idx').on(t.modulId, t.poradie),
+    uniqueIndex('polozka_kluc_v_module_uq').on(t.modulId, t.kluc),
     index('polozka_sekcia_idx').on(t.sekciaId),
     index('polozka_vazba_idx').on(t.vazba).where(sql`${t.vazba} is not null`),
     check('polozka_rabat', sql`${t.rabat} is null or (${t.rabat} >= 0 and ${t.rabat} <= 1)`),
