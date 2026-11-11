@@ -1,0 +1,96 @@
+'use client'
+
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import {
+  ATRIBUT_TEMY,
+  DOTAZ_TMAVY_SYSTEM,
+  cookieTemy,
+  vyriesTemu,
+  type Tema,
+  type VolbaTemy,
+} from '@/lib/tema'
+
+export type HodnotaTemy = {
+  /** Aktuálna téma na <html> (light | dark). */
+  tema: Tema
+  /** Voľba používateľa; „system“ = bez cookie, riadi sa prefers-color-scheme. */
+  volba: VolbaTemy
+  /** Uloží voľbu do cookie a hneď prepne data-theme. */
+  nastav: (volba: VolbaTemy) => void
+  /** Prepne svetlý ↔ tmavý (pre ThemeToggle v TopBar). Voľba sa uloží. */
+  prepni: () => void
+}
+
+const KontextTemy = createContext<HodnotaTemy | null>(null)
+
+function temaZDom(): Tema {
+  return document.documentElement.getAttribute(ATRIBUT_TEMY) === 'dark' ? 'dark' : 'light'
+}
+
+function nastavAtribut(tema: Tema) {
+  document.documentElement.setAttribute(ATRIBUT_TEMY, tema)
+}
+
+function systemJeTmavy(): boolean {
+  return window.matchMedia(DOTAZ_TMAVY_SYSTEM).matches
+}
+
+/** Sleduje zmeny data-theme na <html> (aj z iného miesta než z tohto providera). */
+function odoberajTemu(zmena: () => void) {
+  const pozorovatel = new MutationObserver(zmena)
+  pozorovatel.observe(document.documentElement, { attributes: true, attributeFilter: [ATRIBUT_TEMY] })
+  return () => pozorovatel.disconnect()
+}
+
+/**
+ * Poskytuje tému celej aplikácii (vkladá ho app/layout.tsx).
+ *
+ * `volba` je voľba, ktorú server prečítal z cookie. Ak je „system“, server tému nepozná:
+ * počas hydratácie je `tema` = „light“ a hneď po nej sa opraví podľa <html> (atribút už predtým
+ * nastavil inline skript, takže farby nebliknú; zmení sa iba to, čo komponenty vykresľujú z `tema`).
+ */
+export function ThemeProvider({ volba: volbaZoServera, children }: { volba: VolbaTemy; children: ReactNode }) {
+  const [volba, setVolba] = useState<VolbaTemy>(volbaZoServera)
+  const tema = useSyncExternalStore(odoberajTemu, temaZDom, () =>
+    volbaZoServera === 'system' ? 'light' : volbaZoServera,
+  )
+
+  // Pri voľbe „podľa systému“ sleduj zmenu prefers-color-scheme za behu.
+  useEffect(() => {
+    if (volba !== 'system') return
+    const dotaz = window.matchMedia(DOTAZ_TMAVY_SYSTEM)
+    const zmena = () => nastavAtribut(dotaz.matches ? 'dark' : 'light')
+    dotaz.addEventListener('change', zmena)
+    return () => dotaz.removeEventListener('change', zmena)
+  }, [volba])
+
+  const nastav = useCallback((nova: VolbaTemy) => {
+    document.cookie = cookieTemy(nova, window.location.protocol === 'https:')
+    nastavAtribut(vyriesTemu(nova, systemJeTmavy()))
+    setVolba(nova)
+  }, [])
+
+  const prepni = useCallback(() => {
+    nastav(temaZDom() === 'dark' ? 'light' : 'dark')
+  }, [nastav])
+
+  const hodnota = useMemo<HodnotaTemy>(() => ({ tema, volba, nastav, prepni }), [tema, volba, nastav, prepni])
+
+  return <KontextTemy value={hodnota}>{children}</KontextTemy>
+}
+
+/** Téma a jej prepínanie. Volať iba vnútri ThemeProvider (teda kdekoľvek v aplikácii). */
+export function useTema(): HodnotaTemy {
+  const hodnota = use(KontextTemy)
+  if (!hodnota) throw new Error('useTema() musí byť vnútri <ThemeProvider>.')
+  return hodnota
+}
