@@ -135,7 +135,7 @@ test.describe('súčty a výmery', () => {
     await expect(sucet(page, 'Zisk')).toHaveText(suma('1 522,34 €'))
     await expect(sucet(page, 'S DPH 23 %')).toHaveText(suma('11 234,88 €'))
     if (sirka(page) >= 1360) {
-      await expect(page.locator('header dl dd')).toHaveText([/66\s371,67\s€/, /81\s637,15\s€/, /10\s699,28\s€/])
+      await expect(page.locator('header').first().locator('dl dd')).toHaveText([/66\s371,67\s€/, /81\s637,15\s€/, /10\s699,28\s€/])
     }
     // uložené do DB: po obnovení stránky ostáva
     await ulozene(page)

@@ -87,7 +87,7 @@ test.describe('navigácia', () => {
     await expect(page).toHaveTitle('Stavba – práca – Rozpočet')
 
     // prekrytie začína pod celou lištou (pod 768 px aj pod druhým riadkom navigácie)
-    const lista = await page.locator('header').boundingBox()
+    const lista = await page.locator('header').first().boundingBox() // hlavička modulu je tiež <header> (Main:374)
     const prekrytie = await page.locator('[data-rz="ovl"]').boundingBox()
     expect(lista && prekrytie && Math.round(prekrytie.y)).toBe(lista && Math.round(lista.y + lista.height))
 
