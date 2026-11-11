@@ -204,3 +204,17 @@ export function dalsiaBezCeny(idsBezCeny: readonly string[], index: number): { i
   const i = ((index % idsBezCeny.length) + idsBezCeny.length) % idsBezCeny.length
   return { id: idsBezCeny[i] as string, dalsiIndex: i + 1 }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Medzihodnoty pretáčania (useRoll animuje obyčajné číslo; cieľový text vykreslí React z enginu)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Medzihodnota pretáčanej sumy: „8 893,58 €“. */
+export function eurPretocenia(x: number): string {
+  return eur(x.toFixed(6))
+}
+
+/** Medzihodnota pretáčaného percenta (prirážka, marža): 0.2 → „20,0 %“. */
+export function pctPretocenia(x: number): string {
+  return pct(x.toFixed(8))
+}

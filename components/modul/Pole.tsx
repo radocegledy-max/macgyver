@@ -1,0 +1,144 @@
+'use client'
+
+import { useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react'
+
+type Spolocne = {
+  /** kľúč bunky `typ:id` (data-k, Main:20) – podľa neho sa zápis prevedie na operácie */
+  kluc: string
+  /** zobrazený text, keď sa pole neupravuje (už naformátovaný: „72,80“, „6,4930“, „20“) */
+  hodnota: string
+  /** potvrdenie zmeny (blur – Tab, klik inam, presun v mriežke – alebo Enter); iba ak sa text zmenil */
+  onPotvrd: (text: string) => void
+}
+
+/** Rozpracovaný text poľa: hodnota v stave (vykreslenie) aj v refe (potvrdenie bez zastaraného uzáveru). */
+function useRozpracovane(hodnota: string, onPotvrd: (text: string) => void) {
+  const [text, setText] = useState<string | null>(null)
+  const textRef = useRef<string | null>(null)
+  const zrusit = useRef(false)
+  const [uprava, setUprava] = useState(false)
+
+  const ukonci = () => {
+    textRef.current = null
+    setText(null)
+    setUprava(false)
+  }
+  const potvrd = () => {
+    const t = textRef.current
+    ukonci()
+    if (t !== null && t !== hodnota) onPotvrd(t)
+  }
+  return {
+    text,
+    uprava,
+    setUprava,
+    zmen: (t: string) => {
+      textRef.current = t
+      setText(t)
+    },
+    potvrd,
+    /** blur: potvrdí, alebo po Esc zahodí */
+    opusti: () => {
+      if (zrusit.current) {
+        zrusit.current = false
+        ukonci()
+      } else {
+        potvrd()
+      }
+    },
+    /** Esc: zahodiť rozpracovanú hodnotu pri najbližšom blur */
+    zrus: () => {
+      zrusit.current = true
+    },
+  }
+}
+
+export type PoleProps = Spolocne &
+  Omit<ComponentProps<'input'>, 'value' | 'defaultValue' | 'onChange' | 'type' | 'children'>
+
+/**
+ * Editovateľné pole ako v prototype (Main:1579–1605, rozbor §5.3, §5.9):
+ * - focus označí celý text; písanie mení iba rozpracovaný text;
+ * - potvrdenie pri blur (Tab, klik inam, šípky / Enter v mriežke presúvajú focus) alebo Enter;
+ * - Esc rozpracovanú hodnotu zahodí, opustí pole a kláves spotrebuje (`preventDefault`) – Esc tak nezavrie detail
+ *   ani modul;
+ * - F2 = režim úpravy (kurzor na koniec textu, šípky ← → ostávajú v texte – `data-uprava`, ANALYZA R24);
+ * - iba na čítanie: žiadna úprava, Esc patrí aplikácii.
+ * Neplatné číslo zápis ignoruje (pole sa vráti na hodnotu z enginu). Vzhľad určuje volajúci (`className`).
+ */
+export function Pole({ kluc, hodnota, onPotvrd, readOnly, onFocus, onBlur, onKeyDown, inputMode = 'decimal', ...rest }: PoleProps) {
+  const r = useRozpracovane(hodnota, onPotvrd)
+  return (
+    <input
+      type="text"
+      inputMode={inputMode}
+      autoComplete="off"
+      spellCheck={false}
+      data-k={kluc}
+      data-uprava={r.uprava ? '1' : undefined}
+      readOnly={readOnly}
+      value={r.text ?? hodnota}
+      onChange={(e) => r.zmen(e.target.value)}
+      onFocus={(e: FocusEvent<HTMLInputElement>) => {
+        onFocus?.(e)
+        if (readOnly) return
+        const pole = e.currentTarget
+        setTimeout(() => {
+          if (document.activeElement === pole && pole.dataset.uprava !== '1') pole.select()
+        }, 0)
+      }}
+      onBlur={(e: FocusEvent<HTMLInputElement>) => {
+        r.opusti()
+        onBlur?.(e)
+      }}
+      onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+        if (readOnly || e.nativeEvent.isComposing) return onKeyDown?.(e)
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          r.zrus()
+          e.currentTarget.blur()
+          return
+        }
+        if (e.key === 'F2') {
+          e.preventDefault()
+          r.setUprava(true)
+          const koniec = e.currentTarget.value.length
+          e.currentTarget.setSelectionRange(koniec, koniec)
+          return
+        }
+        if (e.key === 'Enter') r.potvrd()
+        onKeyDown?.(e)
+      }}
+      {...rest}
+    />
+  )
+}
+
+export type PoleTextuProps = Spolocne & Omit<ComponentProps<'textarea'>, 'value' | 'defaultValue' | 'onChange' | 'children'>
+
+/** Viacriadkové pole (poznámky, Main:585): potvrdenie pri blur, Esc zahodí; Enter = nový riadok. */
+export function PoleTextu({ kluc, hodnota, onPotvrd, readOnly, onBlur, onKeyDown, ...rest }: PoleTextuProps) {
+  const r = useRozpracovane(hodnota, onPotvrd)
+  return (
+    <textarea
+      data-k={kluc}
+      readOnly={readOnly}
+      value={r.text ?? hodnota}
+      onChange={(e) => r.zmen(e.target.value)}
+      onBlur={(e) => {
+        r.opusti()
+        onBlur?.(e)
+      }}
+      onKeyDown={(e) => {
+        if (!readOnly && e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          r.zrus()
+          e.currentTarget.blur()
+          return
+        }
+        onKeyDown?.(e)
+      }}
+      {...rest}
+    />
+  )
+}

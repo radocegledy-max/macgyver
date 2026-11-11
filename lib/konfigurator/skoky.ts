@@ -11,6 +11,8 @@ export type ZiadostStavby =
   | { druh: 'polozka'; id: string; fokus: boolean }
   /** ďalšia položka bez ceny (cyklicky); `odZaciatku` = od prvej (otvorenie z rozcestníka) */
   | { druh: 'bezCeny'; odZaciatku: boolean }
+  /** nová položka na konci sekcie (R23, akcia palety) */
+  | { druh: 'pridat'; sekciaId: string }
 
 type Spracovatel = (ziadost: ZiadostStavby) => void
 

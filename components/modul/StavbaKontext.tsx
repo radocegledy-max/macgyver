@@ -1,0 +1,385 @@
+'use client'
+
+import { animate, stagger, utils } from 'animejs'
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { flushSync } from 'react-dom'
+import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
+import { useAnime } from '@/lib/anim/useAnime'
+import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
+import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
+import { dalsiaBezCeny as dalsiaZoZoznamu } from '@/lib/konfigurator/riadok'
+import { poziadajStavbu, prevezmiCakajucu, registrujStavbu, type ZiadostStavby } from '@/lib/konfigurator/skoky'
+import { jePoHydratacii, KOD_STAVBY } from '@/lib/konfigurator/stavba'
+import type { Operacia } from '@/lib/operacie'
+import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunku } from '@/lib/operacie'
+import type { PolozkaPalety } from '@/lib/paleta'
+import type { MoznostiVykonania } from '@/lib/store'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+
+export type Zobrazenie = 'interne' | 'klient'
+
+/** Kam dať focus po skoku na riadok: Nákup / MJ („Doplniť cenu“) alebo názov novej položky. */
+type Fokus = 'nakup' | 'predmet' | null
+
+export type HodnotaStavby = {
+  /** kód modulu (stavba-praca) */
+  kod: string
+  /** úpravy sú povolené (nie iba na čítanie ani uzamknutá verzia) */
+  upravy: boolean
+  zobrazenie: Zobrazenie
+  /** Interné / Pre klienta; Pre klienta zatvorí detail (Main:1845) */
+  nastavZobrazenie: (z: Zobrazenie) => void
+  /** otvorené sekcie (id) */
+  otvorene: ReadonlySet<string>
+  /** prepne sekciu; pri otvorení klikom sa rozbalí animáciou (vracia, či je otvorená) */
+  prepniSekciu: (sekciaId: string) => boolean
+  /** id položky s otvoreným detailom */
+  detail: string | null
+  prepniDetail: (id: string) => boolean
+  /** výmera zvýraznená čipom (hover / focus) – riadky naviazané na ňu (aj cez odvodenú) sú zvýraznené */
+  aktivnaVymera: string | null
+  nastavAktivnuVymeru: (kod: string | null) => void
+  /** položky pridané v tejto relácii – detail im ukáže pole Položka a MJ */
+  nove: ReadonlySet<string>
+  /** zápis bunky (`zapisBunku`, kľúče `q:`, `c:`, `s:`, `om:`, `fp:`, `lp:`, `rb:`, `vy:`, `do:`, `nt:`, `v:`, `mk:m`, `pl:`, `note:`, `pr:`, `mj:`) */
+  zapis: (kluc: string, text: string, moznosti?: MoznostiVykonania) => void
+  /** dávka operácií (jedno Späť) */
+  vykonaj: (operacie: readonly Operacia[], moznosti?: MoznostiVykonania) => void
+  /** „Pridať položku“ na konci sekcie (R23) */
+  pridajPolozku: (sekciaId: string) => void
+  /** skok na riadok (`jumpTo` / `fillPrice`) */
+  skocNaPolozku: (id: string, moznosti?: { fokus?: boolean }) => void
+  /** ďalšia položka bez ceny (`nextMiss`) */
+  dalsiaBezCeny: (moznosti?: { odZaciatku?: boolean }) => void
+  /** rozbalenie sekcie / detailu (opacity 0 → 1, y −8 → 0, 220 ms) */
+  animujRozbalenie: (prvok: Element) => void
+  /** koreň obsahu Stavby (mriežka, riadky) */
+  korenRef: RefObject<HTMLDivElement | null>
+}
+
+const KontextStavby = createContext<HodnotaStavby | null>(null)
+
+export function useStavba(): HodnotaStavby {
+  const h = use(KontextStavby)
+  if (!h) throw new Error('Stavba: komponent musí byť vnútri <StavbaProvider>.')
+  return h
+}
+
+/** Či sa práve upravuje textové pole (Ctrl Z vtedy patrí poľu – Main:1186). */
+function upravujeSaPole(prvok: Element | null): boolean {
+  if (prvok instanceof HTMLTextAreaElement) return !prvok.readOnly
+  return prvok instanceof HTMLInputElement && !prvok.readOnly && !['range', 'checkbox', 'radio', 'button'].includes(prvok.type)
+}
+
+/** Viditeľné pole s kľúčom `data-k` (bunka mriežky alebo pole detailu). */
+function viditelnePole(koren: Element, kluc: string): HTMLElement | null {
+  const polia = koren.querySelectorAll<HTMLElement>(`[data-k="${CSS.escape(kluc)}"]`)
+  return [...polia].find((el) => el.offsetParent !== null) ?? null
+}
+
+/**
+ * Stav konfigurátora Stavba pre obsah pod hlavičkou aj pre prvky mimo neho (hlavička modulu, plávajúci asistent):
+ * zobrazenie Interné / Pre klienta, otvorené sekcie a detail, čip výmery, skoky na riadok a klávesové skratky
+ * (Ctrl/Cmd + Z Späť, Ctrl/Cmd + Shift + Z Znova – iba keď sa neupravuje pole; Esc zavrie detail).
+ *
+ * Obal patrí okolo celého prekrytia (`Prekrytie`), aby stav videla aj hlavička a slot `plavajuce`.
+ */
+export function StavbaProvider({ children }: { children: ReactNode }) {
+  const obchod = useObchod()
+  const kod = KOD_STAVBY
+  const upravy = useRozpocet((s) => s.rezim === 'uprava')
+
+  const [zobrazenie, setZobrazenie] = useState<Zobrazenie>('interne')
+  // predvolene otvorené sekcie s upozornením (bez ceny) – Handoff:188
+  const [otvorene, setOtvorene] = useState<ReadonlySet<string>>(() => {
+    const vm = obchod.stav().vysledok.moduly[kod]
+    return new Set(vm?.sekcie.filter((s) => s.bezCeny > 0).map((s) => s.sekciaId))
+  })
+  const [detail, setDetail] = useState<string | null>(null)
+  const [aktivnaVymera, nastavAktivnuVymeru] = useState<string | null>(null)
+  const [nove, setNove] = useState<ReadonlySet<string>>(() => new Set())
+  const indexBezCeny = useRef(0)
+  const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
+
+  // koreň obsahu a jeho animácie; nábeh obsahu (Main:1150–1155: opacity 0 → 1, y 16 → 0, stagger 35 od 170 ms,
+  // 260 ms) iba pri otvorení z inej obrazovky – pri priamom načítaní stránky nie (Main:1062)
+  const { ref: korenRef, spusti } = useAnime<HTMLDivElement>(() => {
+    if (!jePoHydratacii()) return
+    utils.set('[data-rise]', { opacity: 0, y: 16 })
+    animate('[data-rise]', { opacity: 1, y: 0, delay: stagger(35, { start: 170 }), duration: 260, ease: 'outCubic' })
+  }, [])
+
+  useEffect(() => {
+    const zoznam = casovace.current
+    return () => {
+      for (const t of zoznam) clearTimeout(t)
+      zoznam.clear()
+    }
+  }, [])
+
+  const neskor = useCallback((fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      casovace.current.delete(t)
+      fn()
+    }, ms)
+    casovace.current.add(t)
+  }, [])
+
+  const vykonaj = useCallback(
+    (operacie: readonly Operacia[], moznosti?: MoznostiVykonania) => {
+      if (operacie.length > 0) obchod.vykonaj(operacie, moznosti)
+    },
+    [obchod],
+  )
+
+  const zapis = useCallback(
+    (kluc: string, text: string, moznosti?: MoznostiVykonania) => {
+      const r = obchod.stav().rozpocet
+      const i = kluc.indexOf(':')
+      const typ = kluc.slice(0, i)
+      const id = kluc.slice(i + 1)
+      // názov a MJ novej položky (dizajn ich v detaile nemá – R23)
+      if (typ === 'pr') return vykonaj(upravPolozku(r, kod, id, { predmet: text.trim().slice(0, 500) }), moznosti)
+      if (typ === 'mj') return vykonaj(upravPolozku(r, kod, id, { mj: text.trim().replace('m²', 'm2').slice(0, 20) }), moznosti)
+      vykonaj(zapisBunku(r, kod, kluc, text), moznosti)
+    },
+    [obchod, kod, vykonaj],
+  )
+
+  const animujRozbalenie = useCallback(
+    (prvok: Element) => {
+      spusti(() => {
+        animate(prvok, {
+          opacity: [0, 1],
+          y: [-8, 0],
+          duration: 220,
+          ease: 'outCubic',
+          onComplete: (a) => utils.cleanInlineStyles(a),
+        })
+      })
+    },
+    [spusti],
+  )
+
+  /** Zvýraznenie riadku (Main:1652–1658): obrys 3 px farbou skupiny na 1 100 ms a mierne „pulznutie“. */
+  const blikni = useCallback(
+    (riadok: HTMLElement) => {
+      riadok.style.outline = '3px solid var(--g)'
+      riadok.style.outlineOffset = '-3px'
+      neskor(() => {
+        riadok.style.outline = ''
+        riadok.style.outlineOffset = ''
+      }, 1100)
+      spusti(() => {
+        animate(riadok, { scale: [1, 1.012, 1], duration: 300, ease: 'outCubic', onComplete: (a) => utils.cleanInlineStyles(a) })
+      })
+    },
+    [neskor, spusti],
+  )
+
+  const skoc = useCallback(
+    (id: string, fokus: Fokus) => {
+      const modul = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
+      const polozka = modul?.polozky.find((p) => p.id === id)
+      if (!polozka) return
+      flushSync(() => {
+        setZobrazenie('interne')
+        setOtvorene((o) => (o.has(polozka.sekciaId) ? o : new Set([...o, polozka.sekciaId])))
+      })
+      const koren = korenRef.current
+      const riadok = koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
+      if (!koren || !riadok) return
+      try {
+        riadok.scrollIntoView({ block: 'center', behavior: jeObmedzenyPohyb() ? 'auto' : 'smooth' })
+      } catch {
+        riadok.scrollIntoView()
+      }
+      blikni(riadok)
+      if (fokus === null) return
+      const kluc = fokus === 'nakup' ? `c:${id}` : `pr:${id}`
+      let pole = viditelnePole(koren, kluc)
+      // pod 1 280 px je Nákup / MJ iba v detaile riadku (Main:1666–1667)
+      if (!pole) {
+        flushSync(() => setDetail(id))
+        pole = viditelnePole(koren, kluc)
+      }
+      pole?.focus({ preventScroll: true })
+    },
+    [obchod, kod, korenRef, blikni],
+  )
+
+  const skocNaPolozku = useCallback((id: string, { fokus = false }: { fokus?: boolean } = {}) => skoc(id, fokus ? 'nakup' : null), [skoc])
+
+  const dalsiaBezCeny = useCallback(
+    ({ odZaciatku = false }: { odZaciatku?: boolean } = {}) => {
+      const vm = obchod.stav().vysledok.moduly[kod]
+      const ids = vm ? vm.poradiePoloziek.filter((id) => vm.polozky[id]?.bezCeny) : []
+      const dalsia = dalsiaZoZoznamu(ids, odZaciatku ? 0 : indexBezCeny.current)
+      if (!dalsia) return
+      indexBezCeny.current = dalsia.dalsiIndex
+      skoc(dalsia.id, 'nakup')
+    },
+    [obchod, kod, skoc],
+  )
+
+  const pridajPolozku = useCallback(
+    (sekciaId: string) => {
+      const id = globalThis.crypto.randomUUID()
+      const v = obchod.vykonaj(operaciePridania(kod, sekciaId, novaPolozka(id)))
+      if (!v.ok) return
+      flushSync(() => {
+        setNove((n) => new Set([...n, id]))
+        setDetail(id)
+      })
+      skoc(id, 'predmet')
+    },
+    [obchod, kod, skoc],
+  )
+
+  const nastavZobrazenie = useCallback((z: Zobrazenie) => {
+    setZobrazenie(z)
+    if (z === 'klient') setDetail(null)
+  }, [])
+
+  const prepniSekciu = useCallback(
+    (sekciaId: string) => {
+      const otvorit = !otvorene.has(sekciaId)
+      setOtvorene((o) => {
+        const n = new Set(o)
+        if (otvorit) n.add(sekciaId)
+        else n.delete(sekciaId)
+        return n
+      })
+      return otvorit
+    },
+    [otvorene],
+  )
+
+  const prepniDetail = useCallback(
+    (id: string) => {
+      const otvorit = detail !== id
+      setDetail(otvorit ? id : null)
+      return otvorit
+    },
+    [detail],
+  )
+
+  // Esc zavrie detail (poradie §5.9: paleta → bunka → asistent → detail → modul)
+  useEsc(detail !== null, PRIORITA_ESC.detail, () => setDetail(null))
+
+  // Ctrl/Cmd + Z = Späť, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole (inak natívne späť v poli)
+  useEffect(() => {
+    const naKlaves = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || e.key.toLowerCase() !== 'z') return
+      if (e.defaultPrevented || upravujeSaPole(document.activeElement)) return
+      e.preventDefault()
+      if (e.shiftKey) obchod.znova()
+      else obchod.spat()
+    }
+    document.addEventListener('keydown', naKlaves)
+    return () => document.removeEventListener('keydown', naKlaves)
+  }, [obchod])
+
+  // žiadosti zvonka (paleta, hlavička, rozcestník, Výmery); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
+  const spracuj = useEffectEvent((z: ZiadostStavby) => {
+    if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : null)
+    else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
+    else dalsiaBezCeny({ odZaciatku: z.odZaciatku })
+  })
+  useEffect(() => {
+    const odhlas = registrujStavbu((z) => spracuj(z))
+    const cakajuca = prevezmiCakajucu()
+    if (cakajuca) neskor(() => spracuj(cakajuca), jeObmedzenyPohyb() ? 30 : 520)
+    return odhlas
+  }, [neskor])
+
+  // akcie modulu v palete Ctrl K (idú cez žiadosti – vykonajú sa až po výbere, nie počas vykreslenia)
+  const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
+  const pocetBezCeny = useVysledok((v) => v.moduly[kod]?.bezCeny ?? 0)
+  const akcie = useMemo<PolozkaPalety[]>(() => {
+    const druh = 'Akcia · Stavba – práca'
+    const out: PolozkaPalety[] = []
+    if (pocetBezCeny > 0) {
+      const ziadost = { druh: 'bezCeny', odZaciatku: false } as const
+      out.push({ id: 'akcia-bez-ceny', tag: '!', nazov: 'Ďalšia položka bez ceny', druh, skupina: 'stavba', odZnakov: 1, ciel: { akcia: () => poziadajStavbu(ziadost) } })
+    }
+    out.push({
+      id: 'akcia-zobrazenie',
+      tag: '⇄',
+      nazov: zobrazenie === 'interne' ? 'Zobrazenie pre klienta' : 'Interné zobrazenie',
+      druh,
+      skupina: 'stavba',
+      odZnakov: 1,
+      ciel: { akcia: () => nastavZobrazenie(zobrazenie === 'interne' ? 'klient' : 'interne') },
+    })
+    if (upravy) {
+      for (const s of [...(sekcie ?? [])].sort((a, b) => a.poradie - b.poradie)) {
+        out.push({
+          id: `akcia-pridat-${s.id}`,
+          tag: '+',
+          nazov: `Pridať položku – ${s.nazov}`,
+          druh,
+          skupina: 'stavba',
+          odZnakov: 1,
+          ciel: { akcia: () => poziadajStavbu({ druh: 'pridat', sekciaId: s.id }) },
+        })
+      }
+    }
+    return out
+  }, [pocetBezCeny, zobrazenie, upravy, sekcie, nastavZobrazenie])
+  usePolozkyPalety(akcie)
+
+  const hodnota = useMemo<HodnotaStavby>(
+    () => ({
+      kod,
+      upravy,
+      zobrazenie,
+      nastavZobrazenie,
+      otvorene,
+      prepniSekciu,
+      detail,
+      prepniDetail,
+      aktivnaVymera,
+      nastavAktivnuVymeru,
+      nove,
+      zapis,
+      vykonaj,
+      pridajPolozku,
+      skocNaPolozku,
+      dalsiaBezCeny,
+      animujRozbalenie,
+      korenRef,
+    }),
+    [
+      kod,
+      upravy,
+      zobrazenie,
+      nastavZobrazenie,
+      otvorene,
+      prepniSekciu,
+      detail,
+      prepniDetail,
+      aktivnaVymera,
+      nove,
+      zapis,
+      vykonaj,
+      pridajPolozku,
+      skocNaPolozku,
+      dalsiaBezCeny,
+      animujRozbalenie,
+      korenRef,
+    ],
+  )
+  return <KontextStavby value={hodnota}>{children}</KontextStavby>
+}
