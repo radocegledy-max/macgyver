@@ -19,3 +19,6 @@ next-env.d.ts
 *.log
 .tmp/
 zalohy/
+
+# uložené prihlásenia E2E testov (cookies relácií testovacej DB)
+e2e/.auth/

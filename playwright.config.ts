@@ -1,13 +1,26 @@
+import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
+import { STAV_PRIHLASENIA } from './e2e/priprava/stav'
 
 /**
  * E2E testy. Predvolene beží proti zostavenej standalone verzii na 127.0.0.1:$PORT (predvolene 3320);
  * Playwright ju sám spustí cez `pnpm start` a po testoch ukončí – najprv treba `pnpm build`.
- * S PLAYWRIGHT_BASE_URL beží proti už bežiacemu serveru a žiadny nespúšťa.
+ * Server pod testom beží proti **testovacej** databáze (DATABASE_URL = DATABASE_URL_TEST), ktorú pred
+ * štartom vymaže a zmigruje (`pnpm db:test:obnov`). Globálna príprava (e2e/priprava) založí používateľov
+ * troch rol a uloží ich prihlásenie; každý test je predvolene prihlásený ako rozpočtár.
+ * S PLAYWRIGHT_BASE_URL beží proti už bežiacemu serveru (musí používať testovaciu DB) a žiadny nespúšťa.
  * Prehliadače sú v PLAYWRIGHT_BROWSERS_PATH (skript test:e2e nastaví /srv/macguyver/browsers).
  */
+if (existsSync('.env')) process.loadEnvFile('.env')
+
 const vlastnaAdresa = process.env.PLAYWRIGHT_BASE_URL
-const baseURL = vlastnaAdresa ?? `http://127.0.0.1:${process.env.PORT ?? '3320'}`
+const port = process.env.PORT ?? '3320'
+const baseURL = vlastnaAdresa ?? `http://127.0.0.1:${port}`
+
+const testovaciaDb = process.env.DATABASE_URL_TEST
+if (!testovaciaDb || !new URL(testovaciaDb).pathname.endsWith('_test')) {
+  throw new Error('E2E testy potrebujú DATABASE_URL_TEST s databázou …_test (nikdy nie ostrú databázu).')
+}
 
 const chromium = devices['Desktop Chrome']
 
@@ -19,11 +32,13 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
+  globalSetup: './e2e/priprava/globalna-priprava.ts',
   use: {
     baseURL,
     locale: 'sk-SK',
     timezoneId: 'Europe/Bratislava',
     trace: 'retain-on-failure',
+    storageState: STAV_PRIHLASENIA.rozpoctar,
   },
   projects: [
     {
@@ -48,9 +63,16 @@ export default defineConfig({
   webServer: vlastnaAdresa
     ? undefined
     : {
-        command: 'corepack pnpm start',
+        command: 'corepack pnpm db:test:obnov && corepack pnpm start',
         url: `${baseURL}/api/zdravie`,
         reuseExistingServer: false,
-        timeout: 60_000,
+        timeout: 120_000,
+        env: {
+          ...(process.env as Record<string, string>),
+          PORT: port,
+          DATABASE_URL: testovaciaDb,
+          APP_URL: baseURL,
+          BETTER_AUTH_URL: baseURL,
+        },
       },
 })

@@ -1,0 +1,14 @@
+/**
+ * Schéma databázy Rozpočet v2 (PostgreSQL 16, Drizzle ORM).
+ * Každá zmena schémy = nová migrácia: `corepack pnpm db:generate` (súbory v lib/db/migracie, v gite).
+ * Triggery a počiatočný riadok nastavení sú v ručnej migrácii 0001 (drizzle-kit ich negeneruje).
+ */
+export * from './enumy.ts'
+export * from './auth.ts'
+export * from './zakazka.ts'
+export * from './katalog.ts'
+export * from './rozpocet.ts'
+export * from './ai.ts'
+export * from './audit.ts'
+export * from './nastavenia.ts'
+export * from './vztahy.ts'

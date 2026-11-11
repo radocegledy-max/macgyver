@@ -2,13 +2,15 @@ import { expect, test } from '@playwright/test'
 
 // Základ aplikácie: healthcheck, téma bez bliknutia, tokeny a žiadne volania na cudzie domény.
 // Bežia na rozcestníku (/) a nezávisia od jeho obsahu; shell a navigáciu testuje e2e/shell.spec.ts.
+// Bežia prihlásené ako rozpočtár (predvolený storageState zo spoločnej prípravy e2e/priprava).
 
-test('GET /api/zdravie vráti ok, verziu a čas bez cache', async ({ request }) => {
+test('GET /api/zdravie vráti ok, db, verziu a čas bez cache', async ({ request }) => {
   const odpoved = await request.get('/api/zdravie')
   expect(odpoved.status()).toBe(200)
   expect(odpoved.headers()['cache-control']).toContain('no-store')
-  const telo = (await odpoved.json()) as { ok: boolean; verzia: string; cas: string }
+  const telo = (await odpoved.json()) as { ok: boolean; db: boolean; verzia: string; cas: string }
   expect(telo.ok).toBe(true)
+  expect(telo.db).toBe(true)
   expect(telo.verzia).toMatch(/\S/)
   expect(Number.isNaN(Date.parse(telo.cas))).toBe(false)
 })
@@ -26,11 +28,12 @@ test.describe('téma', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   })
 
-  test('uložená voľba v cookie má prednosť a server ju vyrenderuje rovno', async ({ page, context, request, baseURL }) => {
-    const html = await (await request.get('/', { headers: { cookie: 'tema=light' } })).text()
+  test('uložená voľba v cookie má prednosť a server ju vyrenderuje rovno', async ({ page, context, baseURL }) => {
+    // cookie témy ide do kontextu (spolu s cookie prihlásenia), nie ako ručná hlavička
+    await context.addCookies([{ name: 'tema', value: 'light', url: baseURL ?? '' }])
+    const html = await (await context.request.get('/')).text()
     expect(html).toMatch(/<html[^>]*data-theme="light"/)
 
-    await context.addCookies([{ name: 'tema', value: 'light', url: baseURL ?? '' }])
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

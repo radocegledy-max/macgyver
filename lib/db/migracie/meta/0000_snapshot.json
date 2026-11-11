@@ -1,0 +1,3443 @@
+{
+  "id": "7b1fcb65-7503-4022-ac9e-c4976c4d7a2f",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.dvojfaktor": {
+      "name": "dvojfaktor",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tajomstvo": {
+          "name": "tajomstvo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zalozne_kody": {
+          "name": "zalozne_kody",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pouzivatel_id": {
+          "name": "pouzivatel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "overeny": {
+          "name": "overeny",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "neuspesne_overenia": {
+          "name": "neuspesne_overenia",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 0
+        },
+        "zamknute_do": {
+          "name": "zamknute_do",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "dvojfaktor_tajomstvo_idx": {
+          "name": "dvojfaktor_tajomstvo_idx",
+          "columns": [
+            {
+              "expression": "tajomstvo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "dvojfaktor_pouzivatel_idx": {
+          "name": "dvojfaktor_pouzivatel_idx",
+          "columns": [
+            {
+              "expression": "pouzivatel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "dvojfaktor_pouzivatel_id_pouzivatel_id_fk": {
+          "name": "dvojfaktor_pouzivatel_id_pouzivatel_id_fk",
+          "tableFrom": "dvojfaktor",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "pouzivatel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.obmedzenie_pokusov": {
+      "name": "obmedzenie_pokusov",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kluc": {
+          "name": "kluc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pocet": {
+          "name": "pocet",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posledna_poziadavka": {
+          "name": "posledna_poziadavka",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "obmedzenie_pokusov_kluc_unique": {
+          "name": "obmedzenie_pokusov_kluc_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "kluc"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.overenie": {
+      "name": "overenie",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifikator": {
+          "name": "identifikator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hodnota": {
+          "name": "hodnota",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vyprsi": {
+          "name": "vyprsi",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "overenie_identifikator_idx": {
+          "name": "overenie_identifikator_idx",
+          "columns": [
+            {
+              "expression": "identifikator",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pouzivatel": {
+      "name": "pouzivatel",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "meno": {
+          "name": "meno",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_overeny": {
+          "name": "email_overeny",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "obrazok": {
+          "name": "obrazok",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rola": {
+          "name": "rola",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'citatel'"
+        },
+        "deaktivovany": {
+          "name": "deaktivovany",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "dovod_deaktivacie": {
+          "name": "dovod_deaktivacie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deaktivovany_do": {
+          "name": "deaktivovany_do",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dvojfaktor_zapnuty": {
+          "name": "dvojfaktor_zapnuty",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "musi_zmenit_heslo": {
+          "name": "musi_zmenit_heslo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pouzivatel_email_unique": {
+          "name": "pouzivatel_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "pouzivatel_rola_platna": {
+          "name": "pouzivatel_rola_platna",
+          "value": "\"pouzivatel\".\"rola\" in ('admin', 'rozpoctar', 'citatel')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.relacia": {
+      "name": "relacia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vyprsi": {
+          "name": "vyprsi",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ip_adresa": {
+          "name": "ip_adresa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prehliadac": {
+          "name": "prehliadac",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pouzivatel_id": {
+          "name": "pouzivatel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zastupuje_id": {
+          "name": "zastupuje_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "relacia_pouzivatel_idx": {
+          "name": "relacia_pouzivatel_idx",
+          "columns": [
+            {
+              "expression": "pouzivatel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "relacia_vyprsi_idx": {
+          "name": "relacia_vyprsi_idx",
+          "columns": [
+            {
+              "expression": "vyprsi",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "relacia_pouzivatel_id_pouzivatel_id_fk": {
+          "name": "relacia_pouzivatel_id_pouzivatel_id_fk",
+          "tableFrom": "relacia",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "pouzivatel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "relacia_token_unique": {
+          "name": "relacia_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ucet_prihlasenia": {
+      "name": "ucet_prihlasenia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "externe_id": {
+          "name": "externe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poskytovatel": {
+          "name": "poskytovatel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pouzivatel_id": {
+          "name": "pouzivatel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pristupovy_token": {
+          "name": "pristupovy_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "obnovovaci_token": {
+          "name": "obnovovaci_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pristupovy_token_vyprsi": {
+          "name": "pristupovy_token_vyprsi",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "obnovovaci_token_vyprsi": {
+          "name": "obnovovaci_token_vyprsi",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rozsah": {
+          "name": "rozsah",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "heslo": {
+          "name": "heslo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ucet_prihlasenia_pouzivatel_idx": {
+          "name": "ucet_prihlasenia_pouzivatel_idx",
+          "columns": [
+            {
+              "expression": "pouzivatel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ucet_prihlasenia_pouzivatel_id_pouzivatel_id_fk": {
+          "name": "ucet_prihlasenia_pouzivatel_id_pouzivatel_id_fk",
+          "tableFrom": "ucet_prihlasenia",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "pouzivatel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.vykres": {
+      "name": "vykres",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "zakazka_id": {
+          "name": "zakazka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "subor_cesta": {
+          "name": "subor_cesta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subor_nazov": {
+          "name": "subor_nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subor_typ": {
+          "name": "subor_typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subor_velkost": {
+          "name": "subor_velkost",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "vytvoril_id": {
+          "name": "vytvoril_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "vykres_zakazka_id_zakazka_id_fk": {
+          "name": "vykres_zakazka_id_zakazka_id_fk",
+          "tableFrom": "vykres",
+          "tableTo": "zakazka",
+          "columnsFrom": [
+            "zakazka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "vykres_vytvoril_id_pouzivatel_id_fk": {
+          "name": "vykres_vytvoril_id_pouzivatel_id_fk",
+          "tableFrom": "vykres",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "vytvoril_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "vykres_zmenil_id_pouzivatel_id_fk": {
+          "name": "vykres_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "vykres",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vykres_kod_v_zakazke_uq": {
+          "name": "vykres_kod_v_zakazke_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "zakazka_id",
+            "kod"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "vykres_subor_velkost": {
+          "name": "vykres_subor_velkost",
+          "value": "\"vykres\".\"subor_velkost\" is null or \"vykres\".\"subor_velkost\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.zakazka": {
+      "name": "zakazka",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stav": {
+          "name": "stav",
+          "type": "stav_zakazky",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rozpracovane'"
+        },
+        "zodpovedny_id": {
+          "name": "zodpovedny_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_povolene": {
+          "name": "ai_povolene",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "archivovana_kedy": {
+          "name": "archivovana_kedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archivoval_id": {
+          "name": "archivoval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "vytvoril_id": {
+          "name": "vytvoril_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "zakazka_stav_idx": {
+          "name": "zakazka_stav_idx",
+          "columns": [
+            {
+              "expression": "stav",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zakazka_zodpovedny_idx": {
+          "name": "zakazka_zodpovedny_idx",
+          "columns": [
+            {
+              "expression": "zodpovedny_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zakazka_aktivne_idx": {
+          "name": "zakazka_aktivne_idx",
+          "columns": [
+            {
+              "expression": "zmenene",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"zakazka\".\"archivovana_kedy\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "zakazka_zodpovedny_id_pouzivatel_id_fk": {
+          "name": "zakazka_zodpovedny_id_pouzivatel_id_fk",
+          "tableFrom": "zakazka",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zodpovedny_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "zakazka_archivoval_id_pouzivatel_id_fk": {
+          "name": "zakazka_archivoval_id_pouzivatel_id_fk",
+          "tableFrom": "zakazka",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "archivoval_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "zakazka_vytvoril_id_pouzivatel_id_fk": {
+          "name": "zakazka_vytvoril_id_pouzivatel_id_fk",
+          "tableFrom": "zakazka",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "vytvoril_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "zakazka_zmenil_id_pouzivatel_id_fk": {
+          "name": "zakazka_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "zakazka",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.zakazka_klient": {
+      "name": "zakazka_klient",
+      "schema": "",
+      "columns": {
+        "zakazka_id": {
+          "name": "zakazka_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "meno": {
+          "name": "meno",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "adresa": {
+          "name": "adresa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "telefon": {
+          "name": "telefon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poznamka": {
+          "name": "poznamka",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "zakazka_klient_zakazka_id_zakazka_id_fk": {
+          "name": "zakazka_klient_zakazka_id_zakazka_id_fk",
+          "tableFrom": "zakazka_klient",
+          "tableTo": "zakazka",
+          "columnsFrom": [
+            "zakazka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "zakazka_klient_zmenil_id_pouzivatel_id_fk": {
+          "name": "zakazka_klient_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "zakazka_klient",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dodavatel": {
+      "name": "dodavatel",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ico": {
+          "name": "ico",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "kontakt": {
+          "name": "kontakt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "telefon": {
+          "name": "telefon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "web": {
+          "name": "web",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poznamka": {
+          "name": "poznamka",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "aktivny": {
+          "name": "aktivny",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "dodavatel_nazov_uq": {
+          "name": "dodavatel_nazov_uq",
+          "columns": [
+            {
+              "expression": "lower(\"nazov\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "dodavatel_zmenil_id_pouzivatel_id_fk": {
+          "name": "dodavatel_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "dodavatel",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.katalog_cena": {
+      "name": "katalog_cena",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "katalog_polozka_id": {
+          "name": "katalog_polozka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platnost_od": {
+          "name": "platnost_od",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nakup_mj": {
+          "name": "nakup_mj",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cennikova_cena": {
+          "name": "cennikova_cena",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rabat": {
+          "name": "rabat",
+          "type": "numeric(14, 10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "predaj_mj": {
+          "name": "predaj_mj",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zdroj": {
+          "name": "zdroj",
+          "type": "zdroj_ceny",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zdroj_popis": {
+          "name": "zdroj_popis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zdroj_zakazka_id": {
+          "name": "zdroj_zakazka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dodavatel_id": {
+          "name": "dodavatel_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "vytvoril_id": {
+          "name": "vytvoril_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "katalog_cena_platnost_idx": {
+          "name": "katalog_cena_platnost_idx",
+          "columns": [
+            {
+              "expression": "katalog_polozka_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "platnost_od",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "katalog_cena_katalog_polozka_id_katalog_polozka_id_fk": {
+          "name": "katalog_cena_katalog_polozka_id_katalog_polozka_id_fk",
+          "tableFrom": "katalog_cena",
+          "tableTo": "katalog_polozka",
+          "columnsFrom": [
+            "katalog_polozka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "katalog_cena_zdroj_zakazka_id_zakazka_id_fk": {
+          "name": "katalog_cena_zdroj_zakazka_id_zakazka_id_fk",
+          "tableFrom": "katalog_cena",
+          "tableTo": "zakazka",
+          "columnsFrom": [
+            "zdroj_zakazka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "katalog_cena_dodavatel_id_dodavatel_id_fk": {
+          "name": "katalog_cena_dodavatel_id_dodavatel_id_fk",
+          "tableFrom": "katalog_cena",
+          "tableTo": "dodavatel",
+          "columnsFrom": [
+            "dodavatel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "katalog_cena_vytvoril_id_pouzivatel_id_fk": {
+          "name": "katalog_cena_vytvoril_id_pouzivatel_id_fk",
+          "tableFrom": "katalog_cena",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "vytvoril_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "katalog_cena_rabat": {
+          "name": "katalog_cena_rabat",
+          "value": "\"katalog_cena\".\"rabat\" is null or (\"katalog_cena\".\"rabat\" >= 0 and \"katalog_cena\".\"rabat\" <= 1)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.katalog_polozka": {
+      "name": "katalog_polozka",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mj": {
+          "name": "mj",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "popis": {
+          "name": "popis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "modul_kod": {
+          "name": "modul_kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dodavatel_id": {
+          "name": "dodavatel_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aktivna": {
+          "name": "aktivna",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "katalog_polozka_kod_uq": {
+          "name": "katalog_polozka_kod_uq",
+          "columns": [
+            {
+              "expression": "kod",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"katalog_polozka\".\"kod\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "katalog_polozka_modul_idx": {
+          "name": "katalog_polozka_modul_idx",
+          "columns": [
+            {
+              "expression": "modul_kod",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "katalog_polozka_dodavatel_idx": {
+          "name": "katalog_polozka_dodavatel_idx",
+          "columns": [
+            {
+              "expression": "dodavatel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "katalog_polozka_dodavatel_id_dodavatel_id_fk": {
+          "name": "katalog_polozka_dodavatel_id_dodavatel_id_fk",
+          "tableFrom": "katalog_polozka",
+          "tableTo": "dodavatel",
+          "columnsFrom": [
+            "dodavatel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "katalog_polozka_zmenil_id_pouzivatel_id_fk": {
+          "name": "katalog_polozka_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "katalog_polozka",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.miestnost": {
+      "name": "miestnost",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "verzia_id": {
+          "name": "verzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "plocha": {
+          "name": "plocha",
+          "type": "numeric(14, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "miestnost_verzia_id_verzia_rozpoctu_id_fk": {
+          "name": "miestnost_verzia_id_verzia_rozpoctu_id_fk",
+          "tableFrom": "miestnost",
+          "tableTo": "verzia_rozpoctu",
+          "columnsFrom": [
+            "verzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "miestnost_zmenil_id_pouzivatel_id_fk": {
+          "name": "miestnost_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "miestnost",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "miestnost_kod_vo_verzii_uq": {
+          "name": "miestnost_kod_vo_verzii_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "verzia_id",
+            "kod"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.modul": {
+      "name": "modul",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "verzia_id": {
+          "name": "verzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skupina": {
+          "name": "skupina",
+          "type": "skupina_modulu",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zapnuty": {
+          "name": "zapnuty",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "prirazka": {
+          "name": "prirazka",
+          "type": "numeric(14, 10)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0.2'"
+        },
+        "poznamky": {
+          "name": "poznamky",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "termin": {
+          "name": "termin",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"rezim\":\"dohoda\",\"od\":null,\"do\":null,\"text\":\"\"}'::jsonb"
+        },
+        "platby": {
+          "name": "platby",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "modul_poradie_idx": {
+          "name": "modul_poradie_idx",
+          "columns": [
+            {
+              "expression": "verzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "poradie",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "modul_verzia_id_verzia_rozpoctu_id_fk": {
+          "name": "modul_verzia_id_verzia_rozpoctu_id_fk",
+          "tableFrom": "modul",
+          "tableTo": "verzia_rozpoctu",
+          "columnsFrom": [
+            "verzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "modul_zmenil_id_pouzivatel_id_fk": {
+          "name": "modul_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "modul",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "modul_kod_vo_verzii_uq": {
+          "name": "modul_kod_vo_verzii_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "verzia_id",
+            "kod"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "modul_poznamky_pole": {
+          "name": "modul_poznamky_pole",
+          "value": "jsonb_typeof(\"modul\".\"poznamky\") = 'array'"
+        },
+        "modul_platby_pole": {
+          "name": "modul_platby_pole",
+          "value": "jsonb_typeof(\"modul\".\"platby\") = 'array'"
+        },
+        "modul_termin_objekt": {
+          "name": "modul_termin_objekt",
+          "value": "jsonb_typeof(\"modul\".\"termin\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.polozka": {
+      "name": "polozka",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "modul_id": {
+          "name": "modul_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sekcia_id": {
+          "name": "sekcia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "predmet": {
+          "name": "predmet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mj": {
+          "name": "mj",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "vykres": {
+          "name": "vykres",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "dodavatel": {
+          "name": "dodavatel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poznamka": {
+          "name": "poznamka",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "interna_poznamka": {
+          "name": "interna_poznamka",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mnozstvo": {
+          "name": "mnozstvo",
+          "type": "numeric(14, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vazba": {
+          "name": "vazba",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vazba_prerusena": {
+          "name": "vazba_prerusena",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "nakup_mj": {
+          "name": "nakup_mj",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rezim": {
+          "name": "rezim",
+          "type": "rezim_ceny",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'inherit'"
+        },
+        "vlastna_prirazka": {
+          "name": "vlastna_prirazka",
+          "type": "numeric(14, 10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pevna_cena": {
+          "name": "pevna_cena",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cennikova_cena": {
+          "name": "cennikova_cena",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rabat": {
+          "name": "rabat",
+          "type": "numeric(14, 10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zapocitana": {
+          "name": "zapocitana",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "udaje": {
+          "name": "udaje",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "katalog_polozka_id": {
+          "name": "katalog_polozka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "polozka_poradie_idx": {
+          "name": "polozka_poradie_idx",
+          "columns": [
+            {
+              "expression": "modul_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "poradie",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "polozka_sekcia_idx": {
+          "name": "polozka_sekcia_idx",
+          "columns": [
+            {
+              "expression": "sekcia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "polozka_vazba_idx": {
+          "name": "polozka_vazba_idx",
+          "columns": [
+            {
+              "expression": "vazba",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"polozka\".\"vazba\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "polozka_modul_id_modul_id_fk": {
+          "name": "polozka_modul_id_modul_id_fk",
+          "tableFrom": "polozka",
+          "tableTo": "modul",
+          "columnsFrom": [
+            "modul_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "polozka_katalog_polozka_id_katalog_polozka_id_fk": {
+          "name": "polozka_katalog_polozka_id_katalog_polozka_id_fk",
+          "tableFrom": "polozka",
+          "tableTo": "katalog_polozka",
+          "columnsFrom": [
+            "katalog_polozka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "polozka_zmenil_id_pouzivatel_id_fk": {
+          "name": "polozka_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "polozka",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "polozka_sekcia_v_module_fk": {
+          "name": "polozka_sekcia_v_module_fk",
+          "tableFrom": "polozka",
+          "tableTo": "sekcia",
+          "columnsFrom": [
+            "sekcia_id",
+            "modul_id"
+          ],
+          "columnsTo": [
+            "id",
+            "modul_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "polozka_rabat": {
+          "name": "polozka_rabat",
+          "value": "\"polozka\".\"rabat\" is null or (\"polozka\".\"rabat\" >= 0 and \"polozka\".\"rabat\" <= 1)"
+        },
+        "polozka_udaje_objekt": {
+          "name": "polozka_udaje_objekt",
+          "value": "jsonb_typeof(\"polozka\".\"udaje\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sekcia": {
+      "name": "sekcia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "modul_id": {
+          "name": "modul_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sekcia_poradie_idx": {
+          "name": "sekcia_poradie_idx",
+          "columns": [
+            {
+              "expression": "modul_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "poradie",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sekcia_modul_id_modul_id_fk": {
+          "name": "sekcia_modul_id_modul_id_fk",
+          "tableFrom": "sekcia",
+          "tableTo": "modul",
+          "columnsFrom": [
+            "modul_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sekcia_zmenil_id_pouzivatel_id_fk": {
+          "name": "sekcia_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "sekcia",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sekcia_id_modul_uq": {
+          "name": "sekcia_id_modul_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "modul_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verzia_rozpoctu": {
+      "name": "verzia_rozpoctu",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "zakazka_id": {
+          "name": "zakazka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cislo": {
+          "name": "cislo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stav": {
+          "name": "stav",
+          "type": "stav_verzie",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rozpracovana'"
+        },
+        "zdrojova_verzia_id": {
+          "name": "zdrojova_verzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sadzba_dph": {
+          "name": "sadzba_dph",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0.23'"
+        },
+        "prenesenie_danovej_povinnosti": {
+          "name": "prenesenie_danovej_povinnosti",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "cislo_ponuky": {
+          "name": "cislo_ponuky",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "poznamka": {
+          "name": "poznamka",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "uzamknuta_kedy": {
+          "name": "uzamknuta_kedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uzamkol_id": {
+          "name": "uzamkol_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "vytvoril_id": {
+          "name": "vytvoril_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "verzia_rozpoctu_zakazka_id_zakazka_id_fk": {
+          "name": "verzia_rozpoctu_zakazka_id_zakazka_id_fk",
+          "tableFrom": "verzia_rozpoctu",
+          "tableTo": "zakazka",
+          "columnsFrom": [
+            "zakazka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "verzia_rozpoctu_zdrojova_verzia_id_verzia_rozpoctu_id_fk": {
+          "name": "verzia_rozpoctu_zdrojova_verzia_id_verzia_rozpoctu_id_fk",
+          "tableFrom": "verzia_rozpoctu",
+          "tableTo": "verzia_rozpoctu",
+          "columnsFrom": [
+            "zdrojova_verzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "verzia_rozpoctu_uzamkol_id_pouzivatel_id_fk": {
+          "name": "verzia_rozpoctu_uzamkol_id_pouzivatel_id_fk",
+          "tableFrom": "verzia_rozpoctu",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "uzamkol_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "verzia_rozpoctu_vytvoril_id_pouzivatel_id_fk": {
+          "name": "verzia_rozpoctu_vytvoril_id_pouzivatel_id_fk",
+          "tableFrom": "verzia_rozpoctu",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "vytvoril_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "verzia_rozpoctu_zmenil_id_pouzivatel_id_fk": {
+          "name": "verzia_rozpoctu_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "verzia_rozpoctu",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "verzia_cislo_v_zakazke_uq": {
+          "name": "verzia_cislo_v_zakazke_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "zakazka_id",
+            "cislo"
+          ]
+        },
+        "verzia_cislo_ponuky_uq": {
+          "name": "verzia_cislo_ponuky_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "cislo_ponuky"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "verzia_cislo_kladne": {
+          "name": "verzia_cislo_kladne",
+          "value": "\"verzia_rozpoctu\".\"cislo\" > 0"
+        },
+        "verzia_sadzba_dph": {
+          "name": "verzia_sadzba_dph",
+          "value": "\"verzia_rozpoctu\".\"sadzba_dph\" >= 0 and \"verzia_rozpoctu\".\"sadzba_dph\" <= 1"
+        },
+        "verzia_stav_uzamknutie": {
+          "name": "verzia_stav_uzamknutie",
+          "value": "(\"verzia_rozpoctu\".\"stav\" = 'rozpracovana') = (\"verzia_rozpoctu\".\"uzamknuta_kedy\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.vymera": {
+      "name": "vymera",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "verzia_id": {
+          "name": "verzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mj": {
+          "name": "mj",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "hodnota": {
+          "name": "hodnota",
+          "type": "numeric(14, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vyraz": {
+          "name": "vyraz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "miestnost_id": {
+          "name": "miestnost_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "vymera_poradie_idx": {
+          "name": "vymera_poradie_idx",
+          "columns": [
+            {
+              "expression": "verzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "poradie",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "vymera_verzia_id_verzia_rozpoctu_id_fk": {
+          "name": "vymera_verzia_id_verzia_rozpoctu_id_fk",
+          "tableFrom": "vymera",
+          "tableTo": "verzia_rozpoctu",
+          "columnsFrom": [
+            "verzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "vymera_miestnost_id_miestnost_id_fk": {
+          "name": "vymera_miestnost_id_miestnost_id_fk",
+          "tableFrom": "vymera",
+          "tableTo": "miestnost",
+          "columnsFrom": [
+            "miestnost_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "vymera_zmenil_id_pouzivatel_id_fk": {
+          "name": "vymera_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "vymera",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vymera_kod_vo_verzii_uq": {
+          "name": "vymera_kod_vo_verzii_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "verzia_id",
+            "kod"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ai_navrh": {
+      "name": "ai_navrh",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "verzia_id": {
+          "name": "verzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modul_id": {
+          "name": "modul_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operacie": {
+          "name": "operacie",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vysvetlenie": {
+          "name": "vysvetlenie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zdroje": {
+          "name": "zdroje",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "stav": {
+          "name": "stav",
+          "type": "stav_ai_navrhu",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'caka'"
+        },
+        "vytvoril_id": {
+          "name": "vytvoril_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rozhodol_id": {
+          "name": "rozhodol_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rozhodnute": {
+          "name": "rozhodnute",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ai_navrh_verzia_idx": {
+          "name": "ai_navrh_verzia_idx",
+          "columns": [
+            {
+              "expression": "verzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "vytvorene",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_navrh_cakajuce_idx": {
+          "name": "ai_navrh_cakajuce_idx",
+          "columns": [
+            {
+              "expression": "verzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"ai_navrh\".\"stav\" = 'caka'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_navrh_verzia_id_verzia_rozpoctu_id_fk": {
+          "name": "ai_navrh_verzia_id_verzia_rozpoctu_id_fk",
+          "tableFrom": "ai_navrh",
+          "tableTo": "verzia_rozpoctu",
+          "columnsFrom": [
+            "verzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_navrh_modul_id_modul_id_fk": {
+          "name": "ai_navrh_modul_id_modul_id_fk",
+          "tableFrom": "ai_navrh",
+          "tableTo": "modul",
+          "columnsFrom": [
+            "modul_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_navrh_vytvoril_id_pouzivatel_id_fk": {
+          "name": "ai_navrh_vytvoril_id_pouzivatel_id_fk",
+          "tableFrom": "ai_navrh",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "vytvoril_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_navrh_rozhodol_id_pouzivatel_id_fk": {
+          "name": "ai_navrh_rozhodol_id_pouzivatel_id_fk",
+          "tableFrom": "ai_navrh",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "rozhodol_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_navrh_operacie_pole": {
+          "name": "ai_navrh_operacie_pole",
+          "value": "jsonb_typeof(\"ai_navrh\".\"operacie\") = 'array'"
+        },
+        "ai_navrh_rozhodnutie": {
+          "name": "ai_navrh_rozhodnutie",
+          "value": "(\"ai_navrh\".\"stav\" = 'caka') = (\"ai_navrh\".\"rozhodnute\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ai_spotreba": {
+      "name": "ai_spotreba",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "ai_spotreba_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "pouzivatel_id": {
+          "name": "pouzivatel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kedy": {
+          "name": "kedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tokeny_vstup": {
+          "name": "tokeny_vstup",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tokeny_vystup": {
+          "name": "tokeny_vystup",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tokeny_cache_citanie": {
+          "name": "tokeny_cache_citanie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tokeny_cache_zapis": {
+          "name": "tokeny_cache_zapis",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "naklad_usd": {
+          "name": "naklad_usd",
+          "type": "numeric(14, 6)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "ucel": {
+          "name": "ucel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zakazka_id": {
+          "name": "zakazka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_navrh_id": {
+          "name": "ai_navrh_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ai_spotreba_pouzivatel_idx": {
+          "name": "ai_spotreba_pouzivatel_idx",
+          "columns": [
+            {
+              "expression": "pouzivatel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kedy",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_spotreba_pouzivatel_id_pouzivatel_id_fk": {
+          "name": "ai_spotreba_pouzivatel_id_pouzivatel_id_fk",
+          "tableFrom": "ai_spotreba",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "pouzivatel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_spotreba_zakazka_id_zakazka_id_fk": {
+          "name": "ai_spotreba_zakazka_id_zakazka_id_fk",
+          "tableFrom": "ai_spotreba",
+          "tableTo": "zakazka",
+          "columnsFrom": [
+            "zakazka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_spotreba_ai_navrh_id_ai_navrh_id_fk": {
+          "name": "ai_spotreba_ai_navrh_id_ai_navrh_id_fk",
+          "tableFrom": "ai_spotreba",
+          "tableTo": "ai_navrh",
+          "columnsFrom": [
+            "ai_navrh_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_spotreba_nezaporne": {
+          "name": "ai_spotreba_nezaporne",
+          "value": "\"ai_spotreba\".\"tokeny_vstup\" >= 0 and \"ai_spotreba\".\"tokeny_vystup\" >= 0 and \"ai_spotreba\".\"tokeny_cache_citanie\" >= 0 and \"ai_spotreba\".\"tokeny_cache_zapis\" >= 0 and \"ai_spotreba\".\"naklad_usd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.audit_log": {
+      "name": "audit_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "audit_log_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "kedy": {
+          "name": "kedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kto_id": {
+          "name": "kto_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zakazka_id": {
+          "name": "zakazka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verzia_id": {
+          "name": "verzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entita": {
+          "name": "entita",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entita_id": {
+          "name": "entita_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pole": {
+          "name": "pole",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stara_hodnota": {
+          "name": "stara_hodnota",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nova_hodnota": {
+          "name": "nova_hodnota",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zdroj": {
+          "name": "zdroj",
+          "type": "zdroj_zmeny",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operacia": {
+          "name": "operacia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "davka_id": {
+          "name": "davka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_navrh_id": {
+          "name": "ai_navrh_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "audit_zakazka_idx": {
+          "name": "audit_zakazka_idx",
+          "columns": [
+            {
+              "expression": "zakazka_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kedy",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_entita_idx": {
+          "name": "audit_entita_idx",
+          "columns": [
+            {
+              "expression": "entita",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entita_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_davka_idx": {
+          "name": "audit_davka_idx",
+          "columns": [
+            {
+              "expression": "davka_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_kto_idx": {
+          "name": "audit_kto_idx",
+          "columns": [
+            {
+              "expression": "kto_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kedy",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "audit_log_kto_id_pouzivatel_id_fk": {
+          "name": "audit_log_kto_id_pouzivatel_id_fk",
+          "tableFrom": "audit_log",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "kto_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "audit_log_zakazka_id_zakazka_id_fk": {
+          "name": "audit_log_zakazka_id_zakazka_id_fk",
+          "tableFrom": "audit_log",
+          "tableTo": "zakazka",
+          "columnsFrom": [
+            "zakazka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "audit_log_verzia_id_verzia_rozpoctu_id_fk": {
+          "name": "audit_log_verzia_id_verzia_rozpoctu_id_fk",
+          "tableFrom": "audit_log",
+          "tableTo": "verzia_rozpoctu",
+          "columnsFrom": [
+            "verzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "audit_log_ai_navrh_id_ai_navrh_id_fk": {
+          "name": "audit_log_ai_navrh_id_ai_navrh_id_fk",
+          "tableFrom": "audit_log",
+          "tableTo": "ai_navrh",
+          "columnsFrom": [
+            "ai_navrh_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.nastavenia": {
+      "name": "nastavenia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "firma_nazov": {
+          "name": "firma_nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma_ico": {
+          "name": "firma_ico",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma_dic": {
+          "name": "firma_dic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma_ic_dph": {
+          "name": "firma_ic_dph",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma_adresa": {
+          "name": "firma_adresa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma_logo": {
+          "name": "firma_logo",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "firma_logo_typ": {
+          "name": "firma_logo_typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "predvolena_sadzba_dph": {
+          "name": "predvolena_sadzba_dph",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0.23'"
+        },
+        "predvolena_prirazka": {
+          "name": "predvolena_prirazka",
+          "type": "numeric(14, 10)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0.2'"
+        },
+        "minimalna_prirazka": {
+          "name": "minimalna_prirazka",
+          "type": "numeric(14, 10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_zapnute": {
+          "name": "ai_zapnute",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "ai_denny_limit_tokenov": {
+          "name": "ai_denny_limit_tokenov",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 1000000
+        },
+        "ai_denny_limit_nakladov_usd": {
+          "name": "ai_denny_limit_nakladov_usd",
+          "type": "numeric(12, 4)",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'5'"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "nastavenia_zmenil_id_pouzivatel_id_fk": {
+          "name": "nastavenia_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "nastavenia",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "nastavenia_jediny_riadok": {
+          "name": "nastavenia_jediny_riadok",
+          "value": "\"nastavenia\".\"id\" = 1"
+        },
+        "nastavenia_sadzba_dph": {
+          "name": "nastavenia_sadzba_dph",
+          "value": "\"nastavenia\".\"predvolena_sadzba_dph\" >= 0 and \"nastavenia\".\"predvolena_sadzba_dph\" <= 1"
+        },
+        "nastavenia_limity": {
+          "name": "nastavenia_limity",
+          "value": "(\"nastavenia\".\"ai_denny_limit_tokenov\" is null or \"nastavenia\".\"ai_denny_limit_tokenov\" >= 0) and (\"nastavenia\".\"ai_denny_limit_nakladov_usd\" is null or \"nastavenia\".\"ai_denny_limit_nakladov_usd\" >= 0)"
+        },
+        "nastavenia_logo": {
+          "name": "nastavenia_logo",
+          "value": "(\"nastavenia\".\"firma_logo\" is null) = (\"nastavenia\".\"firma_logo_typ\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.rezim_ceny": {
+      "name": "rezim_ceny",
+      "schema": "public",
+      "values": [
+        "inherit",
+        "own",
+        "fixed",
+        "list"
+      ]
+    },
+    "public.skupina_modulu": {
+      "name": "skupina_modulu",
+      "schema": "public",
+      "values": [
+        "stavba",
+        "povrchy",
+        "interier",
+        "rezia"
+      ]
+    },
+    "public.stav_ai_navrhu": {
+      "name": "stav_ai_navrhu",
+      "schema": "public",
+      "values": [
+        "caka",
+        "prijaty",
+        "zamietnuty"
+      ]
+    },
+    "public.stav_verzie": {
+      "name": "stav_verzie",
+      "schema": "public",
+      "values": [
+        "rozpracovana",
+        "odoslana",
+        "schvalena",
+        "zamietnuta"
+      ]
+    },
+    "public.stav_zakazky": {
+      "name": "stav_zakazky",
+      "schema": "public",
+      "values": [
+        "rozpracovane",
+        "odoslane",
+        "schvalene",
+        "realizacia",
+        "ukoncene"
+      ]
+    },
+    "public.zdroj_ceny": {
+      "name": "zdroj_ceny",
+      "schema": "public",
+      "values": [
+        "rucne",
+        "cennik",
+        "ponuka_dodavatela",
+        "zakazka",
+        "import"
+      ]
+    },
+    "public.zdroj_zmeny": {
+      "name": "zdroj_zmeny",
+      "schema": "public",
+      "values": [
+        "rucne",
+        "ai",
+        "import",
+        "system"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

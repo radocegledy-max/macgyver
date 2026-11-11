@@ -1,0 +1,44 @@
+import { sql } from 'drizzle-orm'
+import { bigint, boolean, check, numeric, pgTable, smallint, text } from 'drizzle-orm/pg-core'
+import { pouzivatel } from './auth.ts'
+import { bytea, podiel, sadzbaDph, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+
+/**
+ * Nastavenia aplikácie – vždy presne jeden riadok (`id = 1`, vloží ho migrácia 0001).
+ * Údaje firmy idú do PDF ponuky; prázdne pole = v PDF ostane zástupný text (`[IČO]` …).
+ */
+export const nastavenia = pgTable(
+  'nastavenia',
+  {
+    id: smallint('id').primaryKey().default(1),
+    firmaNazov: textPrazdny('firma_nazov'),
+    firmaIco: textPrazdny('firma_ico'),
+    firmaDic: textPrazdny('firma_dic'),
+    firmaIcDph: textPrazdny('firma_ic_dph'),
+    firmaAdresa: textPrazdny('firma_adresa'),
+    /** Logo do PDF (obrázok) a jeho MIME typ; `null` = `[LOGO FIRMY]`. */
+    firmaLogo: bytea('firma_logo'),
+    firmaLogoTyp: text('firma_logo_typ'),
+    predvolenaSadzbaDph: sadzbaDph('predvolena_sadzba_dph').notNull().default('0.23'),
+    predvolenaPrirazka: podiel('predvolena_prirazka').notNull().default('0.2'),
+    /** Minimálna prirážka pre kontrolu „prirážka pod minimom“; `null` = bez kontroly. */
+    minimalnaPrirazka: podiel('minimalna_prirazka'),
+    /** AI pre celú aplikáciu (zákazka ju vie vypnúť zvlášť). */
+    aiZapnute: boolean('ai_zapnute').notNull().default(true),
+    /** Denný limit tokenov (vstup + výstup) na používateľa; `null` = bez limitu. */
+    aiDennyLimitTokenov: bigint('ai_denny_limit_tokenov', { mode: 'number' }).default(1_000_000),
+    /** Denný limit nákladov na používateľa v USD; `null` = bez limitu. */
+    aiDennyLimitNakladovUsd: numeric('ai_denny_limit_nakladov_usd', { precision: 12, scale: 4 }).default('5'),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    check('nastavenia_jediny_riadok', sql`${t.id} = 1`),
+    check('nastavenia_sadzba_dph', sql`${t.predvolenaSadzbaDph} >= 0 and ${t.predvolenaSadzbaDph} <= 1`),
+    check(
+      'nastavenia_limity',
+      sql`(${t.aiDennyLimitTokenov} is null or ${t.aiDennyLimitTokenov} >= 0) and (${t.aiDennyLimitNakladovUsd} is null or ${t.aiDennyLimitNakladovUsd} >= 0)`,
+    ),
+    check('nastavenia_logo', sql`(${t.firmaLogo} is null) = (${t.firmaLogoTyp} is null)`),
+  ],
+)

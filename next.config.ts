@@ -28,6 +28,21 @@ const nextConfig: NextConfig = {
   env: {
     APP_VERZIA: verziaAplikacie(),
   },
+  // Bezpečnostné hlavičky, ktoré neposiela nginx (ten posiela HSTS, X-Content-Type-Options,
+  // Referrer-Policy, X-Frame-Options a Permissions-Policy). CSP s nonce posiela proxy.ts.
+  async headers() {
+    return [
+      {
+        source: '/:cesta*',
+        headers: [
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+          { key: 'Origin-Agent-Cluster', value: '?1' },
+          { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+        ],
+      },
+    ]
+  },
 }
 
 export default nextConfig

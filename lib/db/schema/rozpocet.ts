@@ -1,0 +1,244 @@
+import { sql } from 'drizzle-orm'
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { pouzivatel } from './auth.ts'
+import { rezimCeny, skupinaModulu, stavVerzie } from './enumy.ts'
+import { katalogPolozka } from './katalog.ts'
+import {
+  casovaPeciatka,
+  cenaMj,
+  mnozstvo,
+  podiel,
+  sadzbaDph,
+  sledovanieZmienBezOdkazu,
+  textPrazdny,
+} from './spolocne.ts'
+import { zakazka } from './zakazka.ts'
+
+/** Desatinné číslo ako reťazec (rovnaké ako `Cislo` v lib/kalkulacia). */
+type CisloText = string
+
+/** Termín modulu (jsonb). Zodpovedá `Modul.termin` z Handoffu; `od`/`do` sú dátumy `YYYY-MM-DD`. */
+export type TerminModuluJson = {
+  rezim: 'dohoda' | 'datumy'
+  od: string | null
+  do: string | null
+  text: string
+}
+
+/** Jedna splátka platobných podmienok (jsonb). `podiel` je podiel zo sumy s DPH (0,5 = 50 %). */
+export type PlatbaModuluJson = { podiel: CisloText; udalost: string }
+
+/** Voľné údaje položky z Excelu (miestnosť, výrobca, materiál, rozmer, kód produktu …). */
+export type UdajePolozkyJson = Record<string, string>
+
+/**
+ * Verzia rozpočtu zákazky. Odoslaná verzia je **nemenná**: kým je `uzamknuta_kedy` vyplnené,
+ * triggery v DB (migrácia 0001) nedovolia meniť ju ani jej moduly, sekcie, položky, výmery
+ * a miestnosti. Ďalšia zmena = nová verzia so `zdrojova_verzia_id`.
+ */
+export const verziaRozpoctu = pgTable(
+  'verzia_rozpoctu',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    zakazkaId: uuid('zakazka_id')
+      .notNull()
+      .references(() => zakazka.id, { onDelete: 'cascade' }),
+    /** Poradové číslo verzie v zákazke (1, 2, …). */
+    cislo: integer('cislo').notNull(),
+    stav: stavVerzie('stav').notNull().default('rozpracovana'),
+    zdrojovaVerziaId: uuid('zdrojova_verzia_id').references((): AnyPgColumn => verziaRozpoctu.id, {
+      onDelete: 'set null',
+    }),
+    sadzbaDph: sadzbaDph('sadzba_dph').notNull().default('0.23'),
+    /** Prenesenie daňovej povinnosti (§ 69 ods. 12 písm. j) zákona č. 222/2004 Z. z.) → DPH 0 % a doložka v PDF. */
+    prenesenieDanovejPovinnosti: boolean('prenesenie_danovej_povinnosti').notNull().default(false),
+    /** Číslo ponuky v PDF; prideľuje sa pri odoslaní. */
+    cisloPonuky: text('cislo_ponuky'),
+    poznamka: textPrazdny('poznamka'),
+    uzamknutaKedy: casovaPeciatka('uzamknuta_kedy'),
+    uzamkolId: text('uzamkol_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    vytvorilId: text('vytvoril_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    unique('verzia_cislo_v_zakazke_uq').on(t.zakazkaId, t.cislo),
+    unique('verzia_cislo_ponuky_uq').on(t.cisloPonuky),
+    check('verzia_cislo_kladne', sql`${t.cislo} > 0`),
+    check('verzia_sadzba_dph', sql`${t.sadzbaDph} >= 0 and ${t.sadzbaDph} <= 1`),
+    // rozpracovaná ⇔ neuzamknutá
+    check('verzia_stav_uzamknutie', sql`(${t.stav} = 'rozpracovana') = (${t.uzamknutaKedy} is null)`),
+  ],
+)
+
+/** Miestnosť (kód 1.01 …, názov). */
+export const miestnost = pgTable(
+  'miestnost',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    verziaId: uuid('verzia_id')
+      .notNull()
+      .references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
+    kod: text('kod').notNull(),
+    nazov: textPrazdny('nazov'),
+    poradie: integer('poradie').notNull().default(0),
+    plocha: mnozstvo('plocha'),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [unique('miestnost_kod_vo_verzii_uq').on(t.verziaId, t.kod)],
+)
+
+/**
+ * Výmera zákazky (pomenovaná premenná, napr. `steny`). Zadaná má `hodnota`, odvodená `vyraz`
+ * (napr. `steny + stropy - malba_zelena`); hodnotu odvodenej počíta engine.
+ */
+export const vymera = pgTable(
+  'vymera',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    verziaId: uuid('verzia_id')
+      .notNull()
+      .references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
+    kod: text('kod').notNull(),
+    nazov: text('nazov').notNull(),
+    mj: textPrazdny('mj'),
+    poradie: integer('poradie').notNull().default(0),
+    hodnota: mnozstvo('hodnota'),
+    vyraz: text('vyraz'),
+    miestnostId: uuid('miestnost_id').references(() => miestnost.id, { onDelete: 'set null' }),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    unique('vymera_kod_vo_verzii_uq').on(t.verziaId, t.kod),
+    index('vymera_poradie_idx').on(t.verziaId, t.poradie),
+  ],
+)
+
+/** Modul (konfigurátor) verzie: Stavba – práca … Režijné náklady. */
+export const modul = pgTable(
+  'modul',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    verziaId: uuid('verzia_id')
+      .notNull()
+      .references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
+    /** Kód modulu (napr. `stavba-praca`), jedinečný vo verzii. */
+    kod: text('kod').notNull(),
+    poradie: integer('poradie').notNull(),
+    nazov: text('nazov').notNull(),
+    skupina: skupinaModulu('skupina').notNull(),
+    zapnuty: boolean('zapnuty').notNull().default(true),
+    /** Prirážka modulu ako podiel (0,2 = 20 %); dedia ju položky v režime `inherit`. */
+    prirazka: podiel('prirazka').notNull().default('0.2'),
+    poznamky: jsonb('poznamky').$type<string[]>().notNull().default([]),
+    termin: jsonb('termin')
+      .$type<TerminModuluJson>()
+      .notNull()
+      .default({ rezim: 'dohoda', od: null, do: null, text: '' }),
+    platby: jsonb('platby').$type<PlatbaModuluJson[]>().notNull().default([]),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    unique('modul_kod_vo_verzii_uq').on(t.verziaId, t.kod),
+    index('modul_poradie_idx').on(t.verziaId, t.poradie),
+    check('modul_poznamky_pole', sql`jsonb_typeof(${t.poznamky}) = 'array'`),
+    check('modul_platby_pole', sql`jsonb_typeof(${t.platby}) = 'array'`),
+    check('modul_termin_objekt', sql`jsonb_typeof(${t.termin}) = 'object'`),
+  ],
+)
+
+/** Sekcia modulu (podfarbený riadok v Exceli). */
+export const sekcia = pgTable(
+  'sekcia',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    modulId: uuid('modul_id')
+      .notNull()
+      .references(() => modul.id, { onDelete: 'cascade' }),
+    nazov: textPrazdny('nazov'),
+    poradie: integer('poradie').notNull(),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    // cieľ zloženého cudzieho kľúča z položky (sekcia musí patriť tomu istému modulu)
+    unique('sekcia_id_modul_uq').on(t.id, t.modulId),
+    index('sekcia_poradie_idx').on(t.modulId, t.poradie),
+  ],
+)
+
+/**
+ * Položka rozpočtu (typ `Polozka` z Handoffu). Predajná cena MJ sa **neukladá**, vždy ju počíta engine.
+ * `null` v číselných poliach = bez hodnoty (bez ceny, bez množstva), nie 0.
+ */
+export const polozka = pgTable(
+  'polozka',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    modulId: uuid('modul_id')
+      .notNull()
+      .references(() => modul.id, { onDelete: 'cascade' }),
+    sekciaId: uuid('sekcia_id').notNull(),
+    poradie: integer('poradie').notNull(),
+    predmet: textPrazdny('predmet'),
+    mj: textPrazdny('mj'),
+    /** Kód výkresu (text ako v Exceli, napr. „V-03“). */
+    vykres: textPrazdny('vykres'),
+    dodavatel: textPrazdny('dodavatel'),
+    /** Poznámka pre klienta (ide do ponuky). */
+    poznamka: textPrazdny('poznamka'),
+    /** Interná poznámka (do ponuky nikdy nejde). */
+    internaPoznamka: textPrazdny('interna_poznamka'),
+    mnozstvo: mnozstvo('mnozstvo'),
+    /** Kód výmery, z ktorej sa berie množstvo (aktívna väzba), `null` = bez väzby. */
+    vazba: text('vazba'),
+    /** Ručne prepísané množstvo preruší väzbu; „vrátiť väzbu“ ju obnoví. */
+    vazbaPrerusena: boolean('vazba_prerusena').notNull().default(false),
+    nakupMj: cenaMj('nakup_mj'),
+    rezim: rezimCeny('rezim').notNull().default('inherit'),
+    vlastnaPrirazka: podiel('vlastna_prirazka'),
+    pevnaCena: cenaMj('pevna_cena'),
+    cennikovaCena: cenaMj('cennikova_cena'),
+    rabat: podiel('rabat'),
+    /** `false` = položka „mimo súčtu“ (rozhodnutie E1). */
+    zapocitana: boolean('zapocitana').notNull().default(true),
+    udaje: jsonb('udaje').$type<UdajePolozkyJson>().notNull().default({}),
+    /** Voliteľný odkaz na katalóg (pôvod položky). */
+    katalogPolozkaId: uuid('katalog_polozka_id').references(() => katalogPolozka.id, { onDelete: 'set null' }),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    foreignKey({
+      name: 'polozka_sekcia_v_module_fk',
+      columns: [t.sekciaId, t.modulId],
+      foreignColumns: [sekcia.id, sekcia.modulId],
+    }).onDelete('cascade'),
+    index('polozka_poradie_idx').on(t.modulId, t.poradie),
+    index('polozka_sekcia_idx').on(t.sekciaId),
+    index('polozka_vazba_idx').on(t.vazba).where(sql`${t.vazba} is not null`),
+    check('polozka_rabat', sql`${t.rabat} is null or (${t.rabat} >= 0 and ${t.rabat} <= 1)`),
+    check('polozka_udaje_objekt', sql`jsonb_typeof(${t.udaje}) = 'object'`),
+  ],
+)

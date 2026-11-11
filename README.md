@@ -32,15 +32,25 @@ PORT=3320 corepack pnpm dev                  # vývojový server na 127.0.0.1:$P
 
 nice -n 15 corepack pnpm typecheck           # next typegen + tsc
 nice -n 15 corepack pnpm lint                # ESLint (flat config, eslint-config-next)
-nice -n 15 corepack pnpm test                # Vitest (jednotkové testy, prostredie node)
+nice -n 15 corepack pnpm test                # Vitest: jednotkové testy + integračné *.db.test.ts nad testovacou DB
 nice -n 15 corepack pnpm test:pokrytie       # Vitest s pokrytím v8; lib/kalkulacia/** musí mať 100 %
 
 nice -n 15 corepack pnpm build               # standalone build + skopírovanie public/ a .next/static/
 PORT=3320 corepack pnpm start                # spustí .next/standalone/server.js na 127.0.0.1:$PORT
 nice -n 15 corepack pnpm test:e2e            # Playwright 1440 / 1024 / 390 px; sám spustí a ukončí `pnpm start`
+
+corepack pnpm db:generate                    # nová migrácia zo schémy lib/db/schema (súbory do gitu)
+corepack pnpm db:migrate                     # migrácie ostrej DB (DATABASE_URL) – pri nasadení
+corepack pnpm db:migrate:test                # migrácie testovacej DB (DATABASE_URL_TEST)
+corepack pnpm db:test:obnov                  # vymaže a zmigruje testovaciu DB (iba názov …_test)
+corepack pnpm vytvor-admina <e-mail> "<Meno>"  # prvý admin (heslo vypíše raz); --test = testovacia DB
 ```
 
 - E2E testy proti už bežiacemu serveru: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3320 corepack pnpm test:e2e`. Prehliadač je spoločné Chromium v `/srv/macguyver/browsers`.
 - Tokeny dizajnu sú v `app/globals.css` (1 : 1 z `docs/dizajn/artboardy/rozpocet.css`, zhodu stráži `app/globals.test.ts`). Téma: `useTema()` z `components/shell/ThemeProvider.tsx`. Cesty k assetom: `lib/assety.ts`.
-- `GET /api/zdravie` → `{ ok, verzia, cas }` (verzia = krátky git hash z buildu alebo `APP_VERZIA`).
+- `GET /api/zdravie` → `{ ok, db, verzia, cas }` (verzia = krátky git hash z buildu alebo `APP_VERZIA`; nedostupná DB → 503).
+- Databáza: schéma `lib/db/schema`, klient `db()` z `lib/db/klient.ts`, typy riadkov `lib/db/typy.ts`. `next dev` a Vitest idú vždy na `DATABASE_URL_TEST`; do ostrej DB zapisuje iba produkčný server a `db:migrate`.
+- Prihlásenie: Better Auth (`lib/auth`). Každý layout, stránka, route handler a server action volá stráž z `lib/auth/straz.ts` (`vyzadujPouzivatela`, `vyzadujRolu`, `vyzadujUpravu`, `smieUpravovat`); `proxy.ts` iba presmeruje bez cookie a posiela CSP s nonce.
+- Vo vývoji sa prihlásite účtom z testovacej DB: `corepack pnpm vytvor-admina vy@firma.sk "Meno" --test`.
+- E2E: každý test je predvolene prihlásený ako rozpočtár (spoločná príprava `e2e/priprava`); iná rola `test.use({ storageState: STAV_PRIHLASENIA.admin })`, bez prihlásenia `BEZ_PRIHLASENIA`. Testy s prihlasovaním cez formulár importujú `test` z `e2e/priprava/test` (vlastná IP kvôli obmedzeniu pokusov).
 - Dokumentácia nainštalovanej verzie Next.js je v `node_modules/next/dist/docs/` (pozri `AGENTS.md`).
