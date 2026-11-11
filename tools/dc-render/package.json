@@ -1,0 +1,13 @@
+{
+  "name": "dc-render",
+  "private": true,
+  "description": "Vykreslenie artboardov .dc.html z dizajnového nástroja a referenčné snímky (Playwright)",
+  "type": "module",
+  "scripts": {
+    "server": "node server.mjs",
+    "snimky": "node snimky.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.0"
+  }
+}

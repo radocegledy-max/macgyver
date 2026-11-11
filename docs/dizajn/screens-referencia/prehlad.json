@@ -1,0 +1,1013 @@
+{
+  "vytvorene": "2026-11-11T21:28:40.856Z",
+  "runtime": {
+    "druh": "povodny",
+    "subor": "tools/dc-render/.runtime/dc-runtime.js",
+    "sha256": "b795ee21261f2e7da1b10cb25b4a4cfa275d1b96165f89396f1fed426e191844"
+  },
+  "prehliadac": "Chromium 158.0.8127.18 (headless shell, SwiftShader)",
+  "artboardy": {
+    "Main": {
+      "subor": "Main.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 3300,
+      "titul": "Rozcestník konfigurátorov · 1440 (celý prototyp)",
+      "pokoj": {
+        "png": "pokoj/Main.png",
+        "rozmer": "1440×3252",
+        "vyska": 3252,
+        "odchylka": -48,
+        "odchylkaPct": -1.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 5,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 5
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Main.png",
+        "rozmer": "1440×3252",
+        "vyska": 3252,
+        "odchylka": -48,
+        "odchylkaPct": -1.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 5,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 5
+        }
+      }
+    },
+    "Stavba": {
+      "subor": "Stavba.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 3580,
+      "titul": "Konfigurátor 1 · Stavba – práca · 1440",
+      "pokoj": {
+        "png": "pokoj/Stavba.png",
+        "rozmer": "1440×3524",
+        "vyska": 3524,
+        "odchylka": -56,
+        "odchylkaPct": -1.6,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": 8,
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Stavba.png",
+        "rozmer": "1440×3524",
+        "vyska": 3524,
+        "odchylka": -56,
+        "odchylkaPct": -1.6,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": 8,
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Zakazky": {
+      "subor": "Zakazky.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 560,
+      "titul": "Prehľad zákaziek · 1440",
+      "pokoj": {
+        "png": "pokoj/Zakazky.png",
+        "rozmer": "1440×395",
+        "vyska": 395,
+        "odchylka": -165,
+        "odchylkaPct": -29.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Zakazky.png",
+        "rozmer": "1440×395",
+        "vyska": 395,
+        "odchylka": -165,
+        "odchylkaPct": -29.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Stavba-390": {
+      "subor": "Stavba-390.dc.html",
+      "sirka": 390,
+      "vyskaCanvas": 7700,
+      "titul": "Stavba – práca · 390",
+      "pokoj": {
+        "png": "pokoj/Stavba-390.png",
+        "rozmer": "390×7510",
+        "vyska": 7510,
+        "odchylka": -190,
+        "odchylkaPct": -2.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": "karty (hlavička skrytá)",
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Stavba-390.png",
+        "rozmer": "390×7510",
+        "vyska": 7510,
+        "odchylka": -190,
+        "odchylkaPct": -2.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": "karty (hlavička skrytá)",
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Zhrnutie": {
+      "subor": "Zhrnutie.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 1820,
+      "titul": "Zhrnutie · 1440",
+      "pokoj": {
+        "png": "pokoj/Zhrnutie.png",
+        "rozmer": "1440×1774",
+        "vyska": 1774,
+        "odchylka": -46,
+        "odchylkaPct": -2.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": null,
+          "naklad": null,
+          "otvoreneSekcie": 0
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Zhrnutie.png",
+        "rozmer": "1440×1774",
+        "vyska": 1774,
+        "odchylka": -46,
+        "odchylkaPct": -2.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": null,
+          "naklad": null,
+          "otvoreneSekcie": 0
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Vymery": {
+      "subor": "Vymery.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 1360,
+      "titul": "Výmery zákazky · 1440",
+      "pokoj": {
+        "png": "pokoj/Vymery.png",
+        "rozmer": "1440×1319",
+        "vyska": 1319,
+        "odchylka": -41,
+        "odchylkaPct": -3,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Vymery.png",
+        "rozmer": "1440×1319",
+        "vyska": 1319,
+        "odchylka": -41,
+        "odchylkaPct": -3,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Sprievodca": {
+      "subor": "Sprievodca.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 1560,
+      "titul": "Sprievodca nového rozpočtu · 1440",
+      "pokoj": {
+        "png": "pokoj/Sprievodca.png",
+        "rozmer": "1440×1510",
+        "vyska": 1510,
+        "odchylka": -50,
+        "odchylkaPct": -3.2,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Sprievodca.png",
+        "rozmer": "1440×1510",
+        "vyska": 1510,
+        "odchylka": -50,
+        "odchylkaPct": -3.2,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Rozcestnik-tmavy": {
+      "subor": "Rozcestnik-tmavy.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 3300,
+      "titul": "Rozcestník · tmavý režim · 1440",
+      "pokoj": {
+        "png": "pokoj/Rozcestnik-tmavy.png",
+        "rozmer": "1440×3252",
+        "vyska": 3252,
+        "odchylka": -48,
+        "odchylkaPct": -1.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "dark",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 5,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Rozcestnik-tmavy.png",
+        "rozmer": "1440×3252",
+        "vyska": 3252,
+        "odchylka": -48,
+        "odchylkaPct": -1.5,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "dark",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 5,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Stavba-tmava": {
+      "subor": "Stavba-tmava.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 3580,
+      "titul": "Stavba – práca · tmavý režim · 1440",
+      "pokoj": {
+        "png": "pokoj/Stavba-tmava.png",
+        "rozmer": "1440×3524",
+        "vyska": 3524,
+        "odchylka": -56,
+        "odchylkaPct": -1.6,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "dark",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": 8,
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Stavba-tmava.png",
+        "rozmer": "1440×3524",
+        "vyska": 3524,
+        "odchylka": -56,
+        "odchylkaPct": -1.6,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "dark",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": 8,
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Rozcestnik-1024": {
+      "subor": "Rozcestnik-1024.dc.html",
+      "sirka": 1024,
+      "vyskaCanvas": 3740,
+      "titul": "Rozcestník · 1024",
+      "pokoj": {
+        "png": "pokoj/Rozcestnik-1024.png",
+        "rozmer": "1024×3696",
+        "vyska": 3696,
+        "odchylka": -44,
+        "odchylkaPct": -1.2,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 3,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Rozcestnik-1024.png",
+        "rozmer": "1024×3696",
+        "vyska": 3696,
+        "odchylka": -44,
+        "odchylkaPct": -1.2,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 3,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Stavba-1024": {
+      "subor": "Stavba-1024.dc.html",
+      "sirka": 1024,
+      "vyskaCanvas": 3700,
+      "titul": "Stavba – práca · 1024",
+      "pokoj": {
+        "png": "pokoj/Stavba-1024.png",
+        "rozmer": "1024×3660",
+        "vyska": 3660,
+        "odchylka": -40,
+        "odchylkaPct": -1.1,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": 7,
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Stavba-1024.png",
+        "rozmer": "1024×3660",
+        "vyska": 3660,
+        "odchylka": -40,
+        "odchylkaPct": -1.1,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "predaj": "8 893,58 €",
+          "naklad": "7 411,32 €",
+          "stlpceMriezky": 7,
+          "otvoreneSekcie": 2
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Rozcestnik-390": {
+      "subor": "Rozcestnik-390.dc.html",
+      "sirka": 390,
+      "vyskaCanvas": 5260,
+      "titul": "Rozcestník · 390",
+      "pokoj": {
+        "png": "pokoj/Rozcestnik-390.png",
+        "rozmer": "390×5204",
+        "vyska": 5204,
+        "odchylka": -56,
+        "odchylkaPct": -1.1,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 1,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Rozcestnik-390.png",
+        "rozmer": "390×5204",
+        "vyska": 5204,
+        "odchylka": -56,
+        "odchylkaPct": -1.1,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true,
+          "suma": "66 131,21 €",
+          "stlpceDlazdic": 1,
+          "dlazdice": 19
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 0
+        }
+      }
+    },
+    "Dizajnovy-system": {
+      "subor": "Dizajnovy-system.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 8280,
+      "titul": "Dizajnový systém",
+      "pokoj": {
+        "png": "pokoj/Dizajnovy-system.png",
+        "rozmer": "1440×8222",
+        "vyska": 8222,
+        "odchylka": -58,
+        "odchylkaPct": -0.7,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 1
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Dizajnovy-system.png",
+        "rozmer": "1440×8222",
+        "vyska": 8222,
+        "odchylka": -58,
+        "odchylkaPct": -0.7,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 1
+        }
+      }
+    },
+    "Handoff": {
+      "subor": "Handoff.dc.html",
+      "sirka": 1440,
+      "vyskaCanvas": 3360,
+      "titul": "Handoff",
+      "pokoj": {
+        "png": "pokoj/Handoff.png",
+        "rozmer": "1440×3316",
+        "vyska": 3316,
+        "odchylka": -44,
+        "odchylkaPct": -1.3,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 1
+        }
+      },
+      "pohyb": {
+        "png": "pohyb/Handoff.png",
+        "rozmer": "1440×3316",
+        "vyska": 3316,
+        "odchylka": -44,
+        "odchylkaPct": -1.3,
+        "kontroly": {
+          "nevyhodnotene": 0,
+          "chybyRuntime": 0,
+          "tema": "light",
+          "font": true
+        },
+        "konzola": {
+          "chyby": [],
+          "varovania": [],
+          "http": [],
+          "sablona": 1
+        }
+      }
+    }
+  },
+  "stavy": {
+    "pokoj/Stavba--detail-nakup-prirazka": {
+      "png": "pokoj/stavy/Stavba--detail-nakup-prirazka.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "detail riadku „Stierkovanie stien“ – režim Nákup + prirážka, naviazané množstvo",
+      "rozmer": "1440×3784",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 2
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--detail-pevna-cena": {
+      "png": "pokoj/stavy/Stavba--detail-pevna-cena.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "detail riadku „Doprava odvoz odpadu“ – režim Pevná predajná",
+      "rozmer": "1440×3784",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 2
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--detail-cennik-rabat": {
+      "png": "pokoj/stavy/Stavba--detail-cennik-rabat.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "detail riadku „Murovanie do hrúbky 100 mm“ prepnutý na Cenník − rabat (zmení dáta)",
+      "rozmer": "1440×3790",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 2
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--asistent": {
+      "png": "pokoj/stavy/Stavba--asistent.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "otvorený panel Asistent a kontrola (celá výška artboardu)",
+      "rozmer": "1440×3524",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 2
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--asistent-okno-900": {
+      "png": "pokoj/stavy/Stavba--asistent-okno-900.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "otvorený panel Asistent a kontrola v okne 1440 × 900",
+      "rozmer": "1440×900",
+      "okno": "1440×900",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 2
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--asistent-prikaz": {
+      "png": "pokoj/stavy/Stavba--asistent-prikaz.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "panel asistenta po „Spustiť“ s predvoleným príkazom (návrh čaká na Prijať/Zamietnuť), okno 1440 × 900",
+      "rozmer": "1440×900",
+      "okno": "1440×900",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 2
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--pre-klienta": {
+      "png": "pokoj/stavy/Stavba--pre-klienta.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "zobrazenie „Pre klienta“ (náhľad ponuky)",
+      "rozmer": "1440×3537",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "otvoreneSekcie": 0
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--zbalena-sekcia": {
+      "png": "pokoj/stavy/Stavba--zbalena-sekcia.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "zbalená sekcia 02 Práce murárske (s upozornením „bez ceny“)",
+      "rozmer": "1440×2656",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 1
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Stavba--vsetky-sekcie": {
+      "png": "pokoj/stavy/Stavba--vsetky-sekcie.png",
+      "artboard": "Stavba.dc.html",
+      "popis": "všetky sekcie rozbalené (aj riadky s vlastnou prirážkou a pevnou cenou)",
+      "rozmer": "1440×5646",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "predaj": "8 893,58 €",
+        "naklad": "7 411,32 €",
+        "stlpceMriezky": 8,
+        "otvoreneSekcie": 9
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 0
+      }
+    },
+    "pokoj/Rozcestnik--focus-dlazdice": {
+      "png": "pokoj/stavy/Rozcestnik--focus-dlazdice.png",
+      "artboard": "Main.dc.html",
+      "popis": "focus klávesnicou (Tab) na dlaždici 13 Vstavaný nábytok",
+      "rozmer": "1440×3252",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "suma": "66 131,21 €",
+        "stlpceDlazdic": 5,
+        "dlazdice": 19
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 5
+      }
+    },
+    "pohyb/Rozcestnik--focus-dlazdice": {
+      "png": "pohyb/stavy/Rozcestnik--focus-dlazdice.png",
+      "artboard": "Main.dc.html",
+      "popis": "focus klávesnicou (Tab) na dlaždici 13 Vstavaný nábytok",
+      "rozmer": "1440×3252",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "suma": "66 131,21 €",
+        "stlpceDlazdic": 5,
+        "dlazdice": 19
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 5
+      }
+    },
+    "pohyb/Rozcestnik--hover-dlazdice": {
+      "png": "pohyb/stavy/Rozcestnik--hover-dlazdice.png",
+      "artboard": "Main.dc.html",
+      "popis": "kurzor nad dlaždicou 7 Okná (naklopenie, ikona, štítok a natočenie 3D) – v pokoji hover nič nemení",
+      "rozmer": "1440×3252",
+      "okno": "výška obsahu",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "suma": "66 131,21 €",
+        "stlpceDlazdic": 5,
+        "dlazdice": 19
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 5
+      }
+    },
+    "pokoj/Rozcestnik--paleta": {
+      "png": "pokoj/stavy/Rozcestnik--paleta.png",
+      "artboard": "Main.dc.html",
+      "popis": "otvorená paleta Ctrl K v okne 1440 × 900",
+      "rozmer": "1440×900",
+      "okno": "1440×900",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "suma": "66 131,21 €",
+        "stlpceDlazdic": 5,
+        "dlazdice": 19
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 5
+      }
+    },
+    "pokoj/Rozcestnik--paleta-hladanie": {
+      "png": "pokoj/stavy/Rozcestnik--paleta-hladanie.png",
+      "artboard": "Main.dc.html",
+      "popis": "paleta Ctrl K s dopytom „stierk“ (nájdené položky Stavby)",
+      "rozmer": "1440×900",
+      "okno": "1440×900",
+      "kontroly": {
+        "nevyhodnotene": 0,
+        "chybyRuntime": 0,
+        "tema": "light",
+        "font": true,
+        "suma": "66 131,21 €",
+        "stlpceDlazdic": 5,
+        "dlazdice": 19
+      },
+      "konzola": {
+        "chyby": [],
+        "varovania": [],
+        "http": [],
+        "sablona": 5
+      }
+    }
+  },
+  "sablonaPredRuntime": [
+    "/{{ t.icon }}",
+    "/{{ mod.icon }}",
+    "/{{ flySrc }}",
+    "/{{ a.src }}"
+  ]
+}

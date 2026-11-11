@@ -1,0 +1,3 @@
+# pôvodný runtime a asset z dizajnového artefaktu zadávateľa – cudzí kód, necommitovať
+.runtime/
+node_modules/
