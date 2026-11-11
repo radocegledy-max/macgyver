@@ -1,10 +1,10 @@
 /**
- * Údaje pre shell (horná lišta, mini súčty, paleta).
- *
- * `nacitajShell()` zatiaľ vracia vzorovú zákazku z dizajnu (Main:33, Main:1530; súčty = zlaté hodnoty
- * docs/ANALYZA.md §3). Neskôr ju nahradí dátová vrstva (aktívna zákazka a verzia z cookie, súčty z enginu);
- * typ `UdajeShellu` ostáva.
+ * Údaje pre shell (horná lišta, mini súčty, paleta): aktívna zákazka a verzia (cookie, lib/data/rozpocet)
+ * a súčty zákazky z enginu. Bez aktívnej zákazky (prázdna databáza, všetko archivované) sú `zakazka` aj `sumy`
+ * `null` – shell sa vykreslí aj na /zakazky a /novy, kam ostatné obrazovky v tom prípade presmerujú.
  */
+import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
+import { vypocitajZakazku } from '@/lib/kalkulacia'
 
 /** Súčty zákazky – desatinné reťazce s bodkou (napr. „66131.21“), nikdy `number`. */
 export type SumyShellu = {
@@ -13,21 +13,29 @@ export type SumyShellu = {
   zisk: string
 }
 
-export type UdajeShellu = {
-  zakazka: { nazov: string; verzia: number }
-  sumy: SumyShellu
-}
+export type ZakazkaShellu = { nazov: string; verzia: number }
 
-const VZOROVA_ZAKAZKA: UdajeShellu = {
-  zakazka: { nazov: 'VZOR – s klimatizáciami', verzia: 1 },
-  sumy: { bezDph: '66131.21', sDph: '81341.39', zisk: '10659.20' },
+export type UdajeShellu = {
+  zakazka: ZakazkaShellu | null
+  sumy: SumyShellu | null
 }
 
 export async function nacitajShell(): Promise<UdajeShellu> {
-  return structuredClone(VZOROVA_ZAKAZKA)
+  const aktivny = await nacitajAktivnyRozpocetAkJe()
+  if (!aktivny) return { zakazka: null, sumy: null }
+  return udajeShelluZRozpoctu(aktivny.zakazka.nazov, aktivny.verzia.cislo, aktivny.rozpocet)
 }
 
-/** „VZOR – s klimatizáciami · verzia 1“ (riadok zákazky na obrazovkách, Main:72, Main:215). */
+/** Údaje shellu z rozpočtu (súčty počíta engine). */
+export function udajeShelluZRozpoctu(nazov: string, verzia: number, rozpocet: Parameters<typeof vypocitajZakazku>[0]): UdajeShellu {
+  const vysledok = vypocitajZakazku(rozpocet)
+  return {
+    zakazka: { nazov, verzia },
+    sumy: { bezDph: vysledok.dph.zaklad, sDph: vysledok.dph.sDph, zisk: vysledok.zisk.zaokruhlene },
+  }
+}
+
+/** „VZOR – s klimatizáciami · verzia 1“ (riadok zákazky na obrazovkách, Main:72, Main:215); bez zákazky prázdny. */
 export function popisZakazky(zakazka: UdajeShellu['zakazka']): string {
-  return `${zakazka.nazov} · verzia ${zakazka.verzia}`
+  return zakazka ? `${zakazka.nazov} · verzia ${zakazka.verzia}` : ''
 }

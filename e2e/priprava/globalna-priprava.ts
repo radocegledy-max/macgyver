@@ -1,8 +1,9 @@
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { request, type FullConfig } from '@playwright/test'
 import { like } from 'drizzle-orm'
 import { vytvorAuth } from '../../lib/auth/konfiguracia.ts'
+import { SUBOR_VZORU, seedVzorovejZakazky } from '../../lib/data/jadro/seed.ts'
 import { nastaveniaZProstredia } from '../../lib/auth/server.ts'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { migrujAdresu } from '../../lib/db/migracie.ts'
@@ -14,7 +15,8 @@ import { emailZmenyHesla, HESLO_E2E, POUZIVATELIA_E2E, STAV_PRIHLASENIA, type Ro
  * 1. zmigruje testovaciu databázu (server pod testom beží proti DATABASE_URL_TEST),
  * 2. nanovo založí používateľov e2e-*@test.sk pre roly admin / rozpoctar / citatel
  *    a pre každý projekt jedného s dočasným heslom,
- * 3. prihlási tri roly cez /api/auth a uloží cookies do e2e/.auth/<rola>.json.
+ * 3. naseeduje vzorovú zákazku „VZOR – s klimatizáciami“ (ako `db:seed`; ak už je, nič nezmení),
+ * 4. prihlási tri roly cez /api/auth a uloží cookies do e2e/.auth/<rola>.json.
  */
 export default async function globalnaPriprava(config: FullConfig) {
   const adresa = process.env.DATABASE_URL_TEST
@@ -49,6 +51,7 @@ export default async function globalnaPriprava(config: FullConfig) {
         },
       })
     }
+    await seedVzorovejZakazky(databaza, readFileSync(resolve(process.cwd(), SUBOR_VZORU)))
   } finally {
     await databaza.$client.end()
   }
