@@ -1,0 +1,96 @@
+/**
+ * Formátovanie sk-SK presne podľa dizajnu (docs/analyza/dizajn.md §5.1, Main.dc.html NF1/NF2/NF4/NF02, eur, pct,
+ * fq, fpr, mjL, fd, plural, parseNum, norm).
+ *
+ * Bez `Intl`: výsledok nezávisí od verzie ICU (niektoré prostredia dávajú ako oddeľovač tisícov U+202F).
+ * Oddeľovač tisícov aj medzera pred „€“ a „%“ je vždy pevná medzera U+00A0, desatinná čiarka, mínus „-“.
+ * Zaokrúhľuje sa ROUND_HALF_UP z presnej desatinnej hodnoty (Intl by zaokrúhľoval binárny float).
+ * Jediný vedomý rozdiel oproti `Intl`: hodnota, ktorá sa zaokrúhli na nulu, sa zobrazí bez mínusu („0,00“, nie „-0,00“).
+ */
+import type { CisloVstup } from './desatinne'
+import { cislo, d, D, STO } from './desatinne'
+import type { Cislo } from './typy'
+
+/** pevná medzera */
+export const NB = '\u00A0'
+
+const POMLCKA = '—'
+
+/** Číslo s `minDes` až `maxDes` desatinnými miestami („1 234,5“). */
+export function fcislo(x: CisloVstup, minDes: number, maxDes: number): string {
+  const v = d(x).toDecimalPlaces(maxDes, D.ROUND_HALF_UP)
+  const text = v.abs().toFixed(maxDes)
+  const bodka = text.indexOf('.')
+  const cele = bodka < 0 ? text : text.slice(0, bodka)
+  const desatinne = (bodka < 0 ? '' : text.slice(bodka + 1)).replace(/0+$/, '').padEnd(minDes, '0')
+  const znamienko = v.isNeg() && !v.isZero() ? '-' : ''
+  return znamienko + cele.replace(/\B(?=(\d{3})+(?!\d))/g, NB) + (desatinne ? ',' + desatinne : '')
+}
+
+/** Suma v eurách: „8 893,58 €“. null → „—“. */
+export function eur(x: CisloVstup | null): string {
+  return x === null ? POMLCKA : fcislo(x, 2, 2) + NB + '€'
+}
+
+/** Percentá s 1 desatinným miestom: 0.2 → „20,0 %“. null (napr. prirážka pri nulovom náklade) → „—“. */
+export function pct(x: CisloVstup | null): string {
+  return x === null ? POMLCKA : fcislo(d(x).times(STO), 1, 1) + NB + '%'
+}
+
+/** Percentá s 2 desatinnými miestami (výsledok príkazu): 0.2143586807 → „21,44 %“. null → „—“. */
+export function pct2(x: CisloVstup | null): string {
+  return x === null ? POMLCKA : fcislo(d(x).times(STO), 2, 2) + NB + '%'
+}
+
+/** Prirážka v editovateľnom poli (0–2 desatinné miesta, bez znaku %): 0.2 → „20“, 0.266 → „26,6“. */
+export function prirazkaVPoli(x: CisloVstup): string {
+  return fcislo(d(x).times(STO), 0, 2)
+}
+
+/** Množstvo podľa MJ: m2, bm, m → 2 desatinné miesta; inak 0–2. null → „“. */
+export function fq(q: CisloVstup | null, mj: string): string {
+  if (q === null) return ''
+  return mj === 'm2' || mj === 'bm' || mj === 'm' ? fcislo(q, 2, 2) : fcislo(q, 0, 2)
+}
+
+/** Cena za MJ: 2 desatinné miesta, ak ich má viac → 4 („6,4930“, „0,80“). null → „“. */
+export function fpr(x: CisloVstup | null): string {
+  if (x === null) return ''
+  return d(x).times(STO).isInteger() ? fcislo(x, 2, 2) : fcislo(x, 4, 4)
+}
+
+/** Zobrazenie MJ: „m2“ → „m²“, prázdne → „—“. */
+export function mjL(mj: string): string {
+  if (mj === 'm2') return 'm²'
+  return mj === '' ? POMLCKA : mj
+}
+
+/** Dátum „YYYY-MM-DD“ → „D. M. YYYY“; iný text → „“. */
+export function fd(datum: string | null): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum ?? '')
+  return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : ''
+}
+
+/** Číslo a slovo v správnom tvare: plural(4, 'položka', 'položky', 'položiek') → „4 položky“. */
+export function plural(n: number, jeden: string, dvaAzStyri: string, inak: string): string {
+  return n + NB + (n === 1 ? jeden : n >= 2 && n <= 4 ? dvaAzStyri : inak)
+}
+
+/**
+ * Číslo z textu poľa: odstráni medzery (aj pevné), „€“, „%“, „m²“, prvú čiarku zmení na bodku.
+ * „9 000“ → „9000“, „12,5 %“ → „12.5“, „1.234,5“ → null, „“ → null, nečíslo → null.
+ * Vracia desatinný reťazec (nie `number`), aby sa hodnota nestratila vo float.
+ */
+export function parseNum(text: string | null | undefined): Cislo | null {
+  const c = String(text ?? '')
+    .replace(/[\s€%]/g, '')
+    .replace('m²', '')
+    .replace(',', '.')
+    .replace('−', '-')
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(c) ? cislo(d(c)) : null
+}
+
+/** Normalizácia na vyhľadávanie: malé písmená bez diakritiky („Zaokrúhli“ → „zaokruhli“). */
+export function norm(text: string): string {
+  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+}

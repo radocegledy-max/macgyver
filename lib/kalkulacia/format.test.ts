@@ -1,0 +1,119 @@
+import Decimal from 'decimal.js'
+import { describe, expect, it } from 'vitest'
+
+import { eur, fcislo, fd, fpr, fq, mjL, NB, norm, parseNum, pct, pct2, plural, prirazkaVPoli } from './format'
+
+/** text s „_“ namiesto pevnej medzery – čitateľnejšie očakávania */
+const s = (text: string) => text.replaceAll('_', NB)
+
+describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
+  it('eur', () => {
+    expect(eur('8893.583232')).toBe(s('8_893,58_€'))
+    expect(eur('66131.20735')).toBe(s('66_131,21_€'))
+    expect(eur('1234567.891')).toBe(s('1_234_567,89_€'))
+    expect(eur('999.995')).toBe(s('1_000,00_€'))
+    expect(eur('0.005')).toBe(s('0,01_€'))
+    expect(eur('-1234.5')).toBe(s('-1_234,50_€'))
+    expect(eur('-0.001')).toBe(s('0,00_€'))
+    expect(eur('0')).toBe(s('0,00_€'))
+    expect(eur(new Decimal('42.1'))).toBe(s('42,10_€'))
+    expect(eur(null)).toBe('—')
+  })
+
+  it('pct, pct2 a prirážka v poli', () => {
+    expect(pct('0.2')).toBe(s('20,0_%'))
+    expect(pct('0.2148')).toBe(s('21,5_%'))
+    expect(pct(null)).toBe('—')
+    expect(pct2('0.2143586807')).toBe(s('21,44_%'))
+    expect(pct2('0.2148032473')).toBe(s('21,48_%'))
+    expect(pct2(null)).toBe('—')
+    expect(prirazkaVPoli('0.2')).toBe('20')
+    expect(prirazkaVPoli('0.266')).toBe('26,6')
+    expect(prirazkaVPoli('0.2143586807')).toBe('21,44')
+  })
+
+  it('množstvo podľa MJ', () => {
+    expect(fq('3.7', 'm2')).toBe('3,70')
+    expect(fq('2', 'ks')).toBe('2')
+    expect(fq('1', 'bm')).toBe('1,00')
+    expect(fq('7.7', 'm')).toBe('7,70')
+    expect(fq('2.5', 'ks')).toBe('2,5')
+    expect(fq('33.155', 'm2')).toBe('33,16')
+    expect(fq(null, 'ks')).toBe('')
+  })
+
+  it('cena za MJ na 2 alebo 4 desatinné miesta', () => {
+    expect(fpr('6.493')).toBe('6,4930')
+    expect(fpr('27.576')).toBe('27,5760')
+    expect(fpr('0.8')).toBe('0,80')
+    expect(fpr('1.4973')).toBe('1,4973')
+    expect(fpr('1045')).toBe(s('1_045,00'))
+    expect(fpr(null)).toBe('')
+  })
+
+  it('MJ, dátum, plural', () => {
+    expect(mjL('m2')).toBe('m²')
+    expect(mjL('')).toBe('—')
+    expect(mjL('ks')).toBe('ks')
+    expect(fd('2027-03-01')).toBe('1. 3. 2027')
+    expect(fd('2026-11-11')).toBe('11. 11. 2026')
+    expect(fd('1. 3. 2027')).toBe('')
+    expect(fd(null)).toBe('')
+    expect(plural(1, 'položka', 'položky', 'položiek')).toBe(s('1_položka'))
+    expect(plural(2, 'položka', 'položky', 'položiek')).toBe(s('2_položky'))
+    expect(plural(4, 'položka', 'položky', 'položiek')).toBe(s('4_položky'))
+    expect(plural(5, 'položka', 'položky', 'položiek')).toBe(s('5_položiek'))
+    expect(plural(0, 'položka', 'položky', 'položiek')).toBe(s('0_položiek'))
+  })
+
+  it('parseNum', () => {
+    expect(parseNum('9 000')).toBe('9000')
+    expect(parseNum(s('9_000_€'))).toBe('9000')
+    expect(parseNum('9' + String.fromCharCode(0x202f) + '000')).toBe('9000')
+    expect(parseNum('12,5 %')).toBe('12.5')
+    expect(parseNum('6.4')).toBe('6.4')
+    expect(parseNum('36 m²')).toBe('36')
+    expect(parseNum('1.234,5')).toBeNull()
+    expect(parseNum('')).toBeNull()
+    expect(parseNum('   ')).toBeNull()
+    expect(parseNum(null)).toBeNull()
+    expect(parseNum(undefined)).toBeNull()
+    expect(parseNum('abc')).toBeNull()
+    expect(parseNum('1e3')).toBeNull()
+    expect(parseNum('0x10')).toBeNull()
+    expect(parseNum('−5')).toBe('-5')
+    expect(parseNum('-0')).toBe('0')
+    expect(parseNum('.5')).toBe('0.5')
+    expect(parseNum('5.')).toBe('5')
+    expect(parseNum('+7,25')).toBe('7.25')
+  })
+
+  it('norm', () => {
+    expect(norm('Zaokrúhli')).toBe('zaokruhli')
+    expect(norm('ŽLTÉ Štvorce, ľad')).toBe('zlte stvorce, lad')
+  })
+
+  it('fcislo – rozsah desatinných miest', () => {
+    expect(fcislo('1234.5678', 0, 0)).toBe(s('1_235'))
+    expect(fcislo('-0.4', 0, 0)).toBe('0')
+    expect(fcislo('12345', 0, 2)).toBe(s('12_345'))
+    expect(fcislo('1000', 0, 2)).toBe(s('1_000'))
+    expect(fcislo('999', 0, 2)).toBe('999')
+    expect(fcislo('2.5', 1, 3)).toBe('2,5')
+    expect(fcislo('2', 1, 3)).toBe('2,0')
+  })
+
+  it('zhoda s Intl sk-SK (U+202F normalizované na U+00A0), bez závislosti na ICU', () => {
+    const uzka = new RegExp(String.fromCharCode(0x202f), 'g')
+    const hodnoty = ['0', '1', '12.3', '999.99', '1000', '8893.583232', '66131.20735', '-1234.5', '1234567.891', '0.8777']
+    for (const [min, max] of [
+      [2, 2],
+      [1, 1],
+      [0, 2],
+      [4, 4],
+    ] as const) {
+      const nf = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: min, maximumFractionDigits: max })
+      for (const h of hodnoty) expect(fcislo(h, min, max), `${h} ${min}–${max}`).toBe(nf.format(Number(h)).replace(uzka, NB))
+    }
+  })
+})

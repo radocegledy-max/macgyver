@@ -1,0 +1,32 @@
+/**
+ * Výpočtový engine Rozpočtu v2 – verejné API.
+ *
+ * Čisté funkcie bez závislosti na UI, DB a Next.js. Vstupy aj výstupy sú serializovateľné (čísla ako desatinné
+ * reťazce s bodkou). Peniaze a množstvá sa počítajú výhradne v decimal.js; riadok sa nezaokrúhľuje, zaokrúhľuje sa
+ * až súčet (ROUND_HALF_UP na 2 desatinné miesta).
+ */
+export type * from './typy'
+
+export { vyhodnotVymery, vyhodnotVyraz, rozoberVyraz, tokenizujVyraz, zavislostiVyrazu, zavisiOd } from './vymery'
+export type { UzolVyrazu, VysledokRozboru, VysledokTokenizacie, VysledokVyrazu } from './vymery'
+
+export { vypocitajPolozku } from './polozka'
+export type { KontextPolozky } from './polozka'
+
+export { vypocitajModul } from './modul'
+export type { KontextModulu } from './modul'
+
+export { vypocitajZakazku } from './zakazka'
+export type { MoznostiZakazky } from './zakazka'
+
+export { efektivnaSadzba, vypocitajDph, vypocitajSplatky } from './dph'
+
+export { prirazkaPreCiel } from './ciel'
+export type { Ciel, VysledokCiela } from './ciel'
+
+export { skontrolujModul } from './kontroly'
+export type { VstupKontrol } from './kontroly'
+
+export { NB, eur, fcislo, fd, fpr, fq, mjL, norm, parseNum, pct, pct2, plural, prirazkaVPoli } from './format'
+
+export type { CisloVstup } from './desatinne'

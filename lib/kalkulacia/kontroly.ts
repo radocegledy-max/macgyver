@@ -1,0 +1,49 @@
+/**
+ * Kontroly modulu (ANALYZA R30): bez ceny, bez množstva, mimo súčtu, prirážka riadku alebo modulu pod minimom,
+ * súčet splátok ≠ 100 %, väzba na neexistujúcu výmeru, chyba výrazu výmery.
+ * Text v číselnom poli hlási importér (v dátach enginu text v číselnom poli byť nemôže).
+ */
+import { d } from './desatinne'
+import { pct } from './format'
+import type { Cislo, Modul, Upozornenie, VysledokPolozky, VysledokSplatok } from './typy'
+
+export type VstupKontrol = {
+  modul: Modul
+  polozky: Record<string, VysledokPolozky>
+  splatky: VysledokSplatok
+  /** minimálna prirážka z Nastavení (napr. „0.1“); null = nekontroluje sa */
+  minimalnaPrirazka: Cislo | null
+}
+
+export function skontrolujModul({ modul, polozky, splatky, minimalnaPrirazka }: VstupKontrol): Upozornenie[] {
+  const min = minimalnaPrirazka === null ? null : d(minimalnaPrirazka)
+  const out: Upozornenie[] = []
+  let dedi = false
+  for (const p of modul.polozky) {
+    const v = polozky[p.id] as VysledokPolozky
+    const nazov = `„${p.predmet || 'bez názvu'}“`
+    const polozkaId = p.id
+    if (v.chybaVazby) {
+      out.push({ kod: v.chybaVazby.kod, zavaznost: 'chyba', sprava: v.chybaVazby.sprava, polozkaId, vymera: v.chybaVazby.vymera })
+    }
+    if (v.bezCeny) out.push({ kod: 'bezCeny', zavaznost: 'varovanie', sprava: `Položka ${nazov} nemá cenu.`, polozkaId })
+    if (v.bezMnozstva) out.push({ kod: 'bezMnozstva', zavaznost: 'varovanie', sprava: `Položka ${nazov} nemá množstvo.`, polozkaId })
+    if (v.mimoSuctu) {
+      const sprava = `Položka ${nazov} je mimo súčtu – do ponuky sa nezapočíta.`
+      out.push({ kod: 'mimoSuctu', zavaznost: 'varovanie', sprava, polozkaId })
+    }
+    if (!v.vSucte) continue
+    if (p.rezim === 'inherit') {
+      dedi = true
+    } else if (min && v.prirazka !== null && d(v.prirazka).lt(min)) {
+      const sprava = `Prirážka položky ${nazov} je ${pct(v.prirazka)}, minimum je ${pct(min)}.`
+      out.push({ kod: 'prirazkaPolozkyPodMinimom', zavaznost: 'varovanie', sprava, polozkaId })
+    }
+  }
+  if (min && dedi && d(modul.prirazka).lt(min)) {
+    const sprava = `Prirážka modulu je ${pct(modul.prirazka)}, minimum je ${pct(min)}.`
+    out.push({ kod: 'prirazkaModuluPodMinimom', zavaznost: 'varovanie', sprava })
+  }
+  if (splatky.chyba) out.push({ kod: 'sucetSplatok', zavaznost: 'chyba', sprava: splatky.chyba })
+  return out
+}
