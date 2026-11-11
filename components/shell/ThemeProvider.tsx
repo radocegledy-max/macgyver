@@ -18,6 +18,7 @@ import {
   type Tema,
   type VolbaTemy,
 } from '@/lib/tema'
+import { ATRIBUT_HYDRATACIE } from '@/lib/hydratacia'
 
 export type HodnotaTemy = {
   /** Aktuálna téma na <html> (light | dark). */
@@ -63,6 +64,11 @@ export function ThemeProvider({ volba: volbaZoServera, children }: { volba: Volb
   const tema = useSyncExternalStore(odoberajTemu, temaZDom, () =>
     volbaZoServera === 'system' ? 'light' : volbaZoServera,
   )
+
+  // Znak dokončenej hydratácie pre E2E testy (lib/hydratacia.ts) – beží po efektoch celej stránky.
+  useEffect(() => {
+    document.documentElement.setAttribute(ATRIBUT_HYDRATACIE, '')
+  }, [])
 
   // Pri voľbe „podľa systému“ sleduj zmenu prefers-color-scheme za behu.
   useEffect(() => {
