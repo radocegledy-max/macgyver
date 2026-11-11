@@ -26,7 +26,8 @@ export function HubFilters({ filter, pocty, dopyt, onFilter, onDopyt }: HubFilte
               className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
             >
               {f.nazov}
-              <span className="ml-1.5 text-xs font-semibold opacity-75 num">{pocty[f.kluc]}</span>
+              {/* opacity-80 namiesto 75 z dizajnu: pri 75 % má počet na bielej kontrast 4,27 : 1 (< AA 4,5 : 1) */}
+              <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty[f.kluc]}</span>
             </button>
           )
         })}

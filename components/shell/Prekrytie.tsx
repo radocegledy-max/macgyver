@@ -44,10 +44,14 @@ export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 
 
   useLayoutEffect(() => {
     const html = document.documentElement
-    const predtym = html.style.overflow
+    const predtym = { overflow: html.style.overflow, gutter: html.style.scrollbarGutter }
     html.style.overflow = 'hidden'
+    // miesto po posuvníku ostane – rozcestník pod prekrytím sa pri zamknutí ani odomknutí neposunie
+    // (inak by sa pri klasickom posuvníku preskladal o jeho šírku: posun rozloženia, iná poloha dlaždice)
+    html.style.scrollbarGutter = 'stable'
     return () => {
-      html.style.overflow = predtym
+      html.style.overflow = predtym.overflow
+      html.style.scrollbarGutter = predtym.gutter
     }
   }, [])
 
