@@ -1,0 +1,247 @@
+'use server'
+
+/**
+ * Zákazky: prehľad, založenie (prázdna, zo vzoru, z Excelu), úprava údajov a klienta, archivácia, aktivovanie.
+ *
+ * Server actions – volajú ich obrazovky (formuláre, klient) aj serverový kód. Každá funkcia sama overí
+ * prihlásenie (`vyzadujPouzivatela`) a pri zápise právo upravovať (rola Admin / Rozpočtár); vstup overí Zod.
+ * Zápis vráti `Odpoved` (`ok` alebo `{ ok: false, dovod, sprava }` so slovenskou hláškou), nikdy vnútorné detaily.
+ */
+import { z } from 'zod'
+import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { db } from '@/lib/db/klient'
+import { stavZakazky } from '@/lib/db/schema'
+import type { PrehladHarku, ProblemImportu } from '@/lib/import'
+import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { overVolbu } from './jadro/aktivna'
+import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
+import { nacitajRiadkyVerzii } from './jadro/riadky'
+import {
+  aktivneZakazky,
+  archivujZakazkuDb,
+  upravZakazkuDb,
+  zalozPrazdnuZakazkuDb,
+  zalozZakazkuZImportuDb,
+  zalozZakazkuZoVzoruDb,
+} from './jadro/zakazky'
+import { importujSubor, klientSchema, novaZakazkaSchema, prvaChyba, sumyZVysledku, type VstupNovejZakazky } from './import'
+import { nastavAktivnu, zapis } from './spolocne'
+import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
+import type { PrehladZakazky, SumyZakazky } from './typy'
+
+const zmenyZakazkySchema = z.strictObject({
+  nazov: z.string().trim().min(1, { error: 'Zadajte názov zákazky.' }).max(200, { error: 'Názov je príliš dlhý.' }).optional(),
+  stav: z.enum(stavZakazky.enumValues).optional(),
+  aiPovolene: z.boolean().optional(),
+  klient: klientSchema.optional(),
+})
+
+/** Najväčší súbor Excelu na import (server actions majú predvolený limit tela 1 MB). */
+const MAX_EXCEL_B = 1_000_000
+
+// ---------------------------------------------------------------------------------------------------------------
+// Prehľad zákaziek
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Prehľad zákaziek (R34): nearchivované zákazky, najnovšie zmenené prvé, s klientom, stavom, poslednou verziou,
+ * súčtami z enginu a poslednou zmenou (kedy, kto). Načíta sa 8 dotazmi bez ohľadu na počet zákaziek.
+ */
+export async function zoznamZakaziek(): Promise<PrehladZakazky[]> {
+  await vyzadujPouzivatela()
+  return db().transaction(
+    async (tx) => {
+      const zakazky = await aktivneZakazky(tx)
+      const ids = zakazky.flatMap((z) => (z.verzia ? [z.verzia.id] : []))
+      const riadky = await nacitajRiadkyVerzii(tx, ids)
+      return zakazky.map(({ zakazka, klient, verzia, pocetVerzii, zmena }) => {
+        const prazdne = { moduly: [], sekcie: [], polozky: [], vymery: [] }
+        const sumy: SumyZakazky | null = verzia
+          ? sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(verzia, riadky.get(verzia.id) ?? prazdne)))
+          : null
+        return {
+          id: zakazka.id,
+          nazov: zakazka.nazov,
+          stav: zakazka.stav,
+          klient: { meno: klient?.meno || null, adresa: klient?.adresa || null },
+          verzia: verzia
+            ? { id: verzia.id, cislo: verzia.cislo, stav: verzia.stav, uzamknuta: verzia.uzamknutaKedy !== null }
+            : null,
+          pocetVerzii,
+          sumy,
+          zmenene: { kedy: zmena.kedy.toISOString(), kto: zmena.ktoMeno },
+          verziaRiadku: zakazka.verziaRiadku,
+        }
+      })
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Aktivovanie
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Aktivuje zákazku (a voliteľne konkrétnu verziu) – zapíše cookie aktívnej zákazky. Bez verzie platí vždy
+ * posledná verzia. Smie každý prihlásený (aj Len na čítanie). Volá ju `/zakazky/[id]` a prepínač zákaziek.
+ */
+export async function aktivujZakazku(
+  zakazkaId: string,
+  verziaId: string | null = null,
+): Promise<Odpoved<{ zakazkaId: string; verziaId: string | null }>> {
+  await vyzadujPouzivatela()
+  if (!jeUuid(zakazkaId) || (verziaId !== null && !jeUuid(verziaId))) {
+    return chyba('neexistuje', 'Zákazka neexistuje alebo je archivovaná.')
+  }
+  try {
+    const volba = await overVolbu(db(), zakazkaId, verziaId)
+    if (!volba) return chyba('neexistuje', 'Zákazka neexistuje alebo je archivovaná.')
+    await nastavAktivnu(volba.zakazkaId, volba.verziaId)
+    return { ok: true, ...volba }
+  } catch (e) {
+    if (jeVynimkaNext(e)) throw e
+    return odpovedZChyby(e, 'aktivujZakazku')
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Založenie
+// ---------------------------------------------------------------------------------------------------------------
+
+export type { VstupNovejZakazky }
+
+/**
+ * Založí zákazku a aktivuje ju:
+ * - `prazdna`: 18 modulov podľa katalógu modulov (lib/moduly), prirážka a DPH z Nastavení, bez položiek,
+ * - `vzor`: hlboká kópia poslednej verzie vzorovej zákazky (seed).
+ */
+export async function zalozZakazku(
+  vstup: VstupNovejZakazky,
+  zdroj: 'prazdna' | 'vzor' = 'prazdna',
+): Promise<Odpoved<{ zakazkaId: string; verziaId: string }>> {
+  return zapis('zalozZakazku', async (ktoId) => {
+    const overeny = novaZakazkaSchema.safeParse(vstup)
+    if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
+    const zalozena = await db().transaction((tx) =>
+      zdroj === 'vzor' ? zalozZakazkuZoVzoruDb(tx, overeny.data, ktoId) : zalozPrazdnuZakazkuDb(tx, overeny.data, ktoId),
+    )
+    await nastavAktivnu(zalozena.zakazkaId, null)
+    return { ok: true, zakazkaId: zalozena.zakazkaId, verziaId: zalozena.verziaId }
+  })
+}
+
+export type NahladImportu = {
+  nazovSuboru: string
+  prehlad: PrehladHarku[]
+  problemy: ProblemImportu[]
+  pocetPoloziek: number
+  sumy: SumyZakazky
+}
+
+async function suborZFormulara(formular: FormData): Promise<{ data: Uint8Array; nazov: string } | string> {
+  const subor = formular.get('subor')
+  if (!(subor instanceof Blob) || subor.size === 0) return 'Vyberte súbor Excelu (.xlsx).'
+  if (subor.size > MAX_EXCEL_B) return 'Súbor je väčší ako 1 MB.'
+  const nazov = subor instanceof File ? subor.name : 'import.xlsx'
+  if (!/\.xlsx$/i.test(nazov)) return 'Súbor musí byť Excel vo formáte .xlsx.'
+  return { data: new Uint8Array(await subor.arrayBuffer()), nazov }
+}
+
+/**
+ * Náhľad importu Excelu pred uložením (formulár s poľom `subor`): prehľad hárkov, problémy importéra a súčty
+ * z enginu. Nič neukladá.
+ */
+export async function nahladImportu(formular: FormData): Promise<Odpoved<NahladImportu>> {
+  return zapis('nahladImportu', async () => {
+    const subor = await suborZFormulara(formular)
+    if (typeof subor === 'string') return chyba('neplatne', subor)
+    let vysledok
+    try {
+      vysledok = await importujSubor(subor.data)
+    } catch {
+      return chyba('neplatne', 'Súbor sa nepodarilo prečítať ako zošit Excelu.')
+    }
+    return {
+      ok: true,
+      nazovSuboru: subor.nazov,
+      prehlad: vysledok.prehlad,
+      problemy: vysledok.problemy,
+      pocetPoloziek: vysledok.rozpocet.moduly.reduce((n, m) => n + m.polozky.length, 0),
+      sumy: sumyZVysledku(vypocitajZakazku(vysledok.rozpocet)),
+    }
+  })
+}
+
+/**
+ * Založí zákazku z Excelu (formulár: `subor`, `nazov`, voliteľne `klientMeno`, `klientAdresa`) a aktivuje ju.
+ * Vráti aj problémy importu (rovnaké ako náhľad). Pôvod položiek (hárok, riadok) je v AuditLogu so zdrojom `import`.
+ */
+export async function zalozZakazkuZExcelu(
+  formular: FormData,
+): Promise<Odpoved<{ zakazkaId: string; verziaId: string; problemy: ProblemImportu[] }>> {
+  return zapis('zalozZakazkuZExcelu', async (ktoId) => {
+    const subor = await suborZFormulara(formular)
+    if (typeof subor === 'string') return chyba('neplatne', subor)
+    const text = (k: string) => {
+      const h = formular.get(k)
+      return typeof h === 'string' ? h : undefined
+    }
+    const overeny = novaZakazkaSchema.safeParse({
+      nazov: text('nazov') ?? '',
+      klient: { meno: text('klientMeno') ?? '', adresa: text('klientAdresa') ?? '' },
+    })
+    if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
+    let vysledok
+    try {
+      vysledok = await importujSubor(subor.data)
+    } catch {
+      return chyba('neplatne', 'Súbor sa nepodarilo prečítať ako zošit Excelu.')
+    }
+    const zalozena = await db().transaction((tx) => zalozZakazkuZImportuDb(tx, vysledok, overeny.data, ktoId, subor.nazov))
+    await nastavAktivnu(zalozena.zakazkaId, null)
+    return { ok: true, zakazkaId: zalozena.zakazkaId, verziaId: zalozena.verziaId, problemy: vysledok.problemy }
+  })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Úprava a archivácia
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ZmenyZakazkyVstup = z.input<typeof zmenyZakazkySchema>
+
+/**
+ * Úprava údajov zákazky (názov, stav, AI) a klienta (meno, adresa, e-mail, telefón, poznámka).
+ * `ocakavanaVerzia` = `verziaRiadku` zákazky, ktorú používateľ videl – pri súbežnej zmene `konflikt`.
+ */
+export async function upravZakazku(
+  zakazkaId: string,
+  zmeny: ZmenyZakazkyVstup,
+  ocakavanaVerzia?: number,
+): Promise<Odpoved<{ verziaRiadku: number }>> {
+  return zapis('upravZakazku', async (ktoId) => {
+    if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
+    const overeny = zmenyZakazkySchema.safeParse(zmeny)
+    if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
+    const { zakazka } = await db().transaction((tx) => upravZakazkuDb(tx, zakazkaId, overeny.data, ktoId, ocakavanaVerzia))
+    return { ok: true, verziaRiadku: zakazka.verziaRiadku }
+  })
+}
+
+/** Archivuje zákazku (zmizne z prehľadu, dáta ostanú). */
+export async function archivujZakazku(zakazkaId: string): Promise<Odpoved> {
+  return zapis('archivujZakazku', async (ktoId) => {
+    if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
+    await db().transaction((tx) => archivujZakazkuDb(tx, zakazkaId, ktoId, true))
+    return { ok: true }
+  })
+}
+
+/** Vráti archivovanú zákazku do prehľadu. */
+export async function obnovZakazku(zakazkaId: string): Promise<Odpoved> {
+  return zapis('obnovZakazku', async (ktoId) => {
+    if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
+    await db().transaction((tx) => archivujZakazkuDb(tx, zakazkaId, ktoId, false))
+    return { ok: true }
+  })
+}

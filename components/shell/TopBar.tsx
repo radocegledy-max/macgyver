@@ -16,7 +16,8 @@ import { TotalsMini } from './TotalsMini'
  * namiesto container queries `@tab`, `@desk`, `@min-[1360px]` z prototypu.
  *
  * 390 px: logo, lupa, téma; navigácia v druhom riadku · 1024 px: + navigácia v lište, „Hľadať“ s Ctrl K ·
- * 1280 px: + zákazka · 1360 px: + mini súčty.
+ * 1280 px: + zákazka · 1360 px: + mini súčty. Bez aktívnej zákazky (prehľad zákaziek pri prázdnej databáze)
+ * sa zákazka ani súčty nezobrazia.
  */
 export function TopBar() {
   const { zakazka } = useUdajeShellu()
@@ -41,13 +42,15 @@ export function TopBar() {
           <span className="font-display text-[19px] font-bold tracking-tight">rozpočet</span>
         </Link>
 
-        <Link
-          href={TRASY.zakazky}
-          className="hidden min-h-11 min-w-0 max-w-[250px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-card xl:flex"
-        >
-          <span className="truncate font-semibold text-ink">{zakazka.nazov}</span>
-          <span className="shrink-0">· verzia {zakazka.verzia}</span>
-        </Link>
+        {zakazka && (
+          <Link
+            href={TRASY.zakazky}
+            className="hidden min-h-11 min-w-0 max-w-[250px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] text-ink-2 hover:bg-card xl:flex"
+          >
+            <span className="truncate font-semibold text-ink">{zakazka.nazov}</span>
+            <span className="shrink-0">· verzia {zakazka.verzia}</span>
+          </Link>
+        )}
 
         <NavPills placement="bar" />
 

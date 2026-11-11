@@ -1,17 +1,22 @@
 /**
- * Prístup k aktívnemu rozpočtu pre serverové komponenty a akcie.
+ * Aktívny rozpočet pre serverové komponenty, route handlery a server actions.
  *
- * DOČASNÁ IMPLEMENTÁCIA: kým nie je hotová dátová vrstva nad databázou, vracia vzorovú zákazku
- * načítanú importérom zo `docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx` (súčty = zlaté hodnoty). Typ
- * `AktivnyRozpocet` a funkcia `nacitajAktivnyRozpocet()` ostanú – dátová vrstva vymení iba vnútro
- * (aktívna zákazka a verzia z cookie, dáta a verzie riadkov z DB, oprávnenie z roly).
+ * Aktívna zákazka a verzia sú v cookie `rozpocet.zakazka` (R12; podrobnosti v lib/data/jadro/aktivna.ts). Cookie
+ * sa pri každom načítaní overí; neplatná alebo archivovaná zákazka → naposledy zmenená zákazka; žiadna zákazka →
+ * presmerovanie na /zakazky. Celá verzia sa načíta 5 dotazmi z jedného snímku DB a raz za požiadavku (React `cache`).
  *
- * Iba server: číta súbor z disku a používa ExcelJS. Neimportuj z klientskych komponentov.
+ * Iba server. Typ `AktivnyRozpocet` je zmluva pre obrazovky, obchod na klientovi a AI.
  */
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { vzorovaZakazkaZExcelu } from '@/lib/import'
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { cache } from 'react'
+import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { db } from '@/lib/db/klient'
+import type { StavVerzie, StavZakazky } from '@/lib/db/typy'
 import type { Rozpocet } from '@/lib/kalkulacia'
+import { TRASY } from '@/lib/moduly'
+import { citajVolbu, COOKIE_AKTIVNEJ, zistiAktivnu } from './jadro/aktivna'
+import { nacitajVerziu } from './jadro/riadky'
 
 export type AktivnyRozpocet = {
   zakazka: {
@@ -20,39 +25,75 @@ export type AktivnyRozpocet = {
     /** Osobné údaje klienta – nikdy sa neposielajú AI. `null` = zástupný text [KLIENT] / [ADRESA]. */
     klient: string | null
     adresa: string | null
+    stav: StavZakazky
+    /** AI pre túto zákazku (admin ju vie vypnúť aj globálne v Nastaveniach) */
+    aiPovolene: boolean
+    /** verzia riadku zákazky (súbežná úprava údajov zákazky, `upravZakazku`) */
+    verziaRiadku: number
   }
   verzia: {
     id: string
     cislo: number
     /** Odoslaná verzia je uzamknutá – iba na čítanie. */
     uzamknuta: boolean
+    stav: StavVerzie
+    /** ISO 8601; null = neodoslaná */
+    uzamknutaKedy: string | null
+    /** je to najnovšia verzia zákazky (inak si používateľ prezerá staršiu) */
+    posledna: boolean
   }
   rozpocet: Rozpocet
-  /** Verzie riadkov pre kontrolu súbežnej úpravy; kľúče `polozka:<id>`, `vymera:<kod>`, `modul:<kod>`, `rozpocet`. */
+  /** Verzie riadkov pre kontrolu súbežnej úpravy; kľúče `polozka:<id>`, `sekcia:<id>`, `vymera:<kod>`, `modul:<kod>`, `rozpocet`. */
   verzieRiadkov: Record<string, number>
   /** Rola a stav verzie dovoľujú úpravy. */
   smieUpravovat: boolean
 }
 
-const SUBOR_VZORU = path.join(process.cwd(), 'docs', 'zdroj', 'ROZPOCET_VZOR_opraveny.xlsx')
+const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
+  const pouzivatel = await vyzadujPouzivatela()
+  const volba = citajVolbu((await cookies()).get(COOKIE_AKTIVNEJ)?.value)
+  const aktivna = await zistiAktivnu(db(), volba)
+  if (!aktivna) return null
+  const nacitana = await nacitajVerziu(db(), aktivna.verzia.id)
+  if (!nacitana) return null
+  const { verzia } = nacitana
+  const uzamknuta = verzia.uzamknutaKedy !== null
+  return {
+    zakazka: {
+      id: aktivna.zakazka.id,
+      nazov: aktivna.zakazka.nazov,
+      klient: aktivna.klient?.meno || null,
+      adresa: aktivna.klient?.adresa || null,
+      stav: aktivna.zakazka.stav,
+      aiPovolene: aktivna.zakazka.aiPovolene,
+      verziaRiadku: aktivna.zakazka.verziaRiadku,
+    },
+    verzia: {
+      id: verzia.id,
+      cislo: verzia.cislo,
+      uzamknuta,
+      stav: verzia.stav,
+      uzamknutaKedy: verzia.uzamknutaKedy?.toISOString() ?? null,
+      posledna: verzia.cislo >= aktivna.cisloPoslednej,
+    },
+    rozpocet: nacitana.rozpocet,
+    verzieRiadkov: nacitana.verzieRiadkov,
+    smieUpravovat: !uzamknuta && (await smieUpravovat(pouzivatel)),
+  }
+})
 
-type Pamat = { vzor?: Promise<Rozpocet> }
-const pamat = globalThis as typeof globalThis & { __rozpocetVzor?: Pamat }
-
-async function nacitajVzor(): Promise<Rozpocet> {
-  const p = (pamat.__rozpocetVzor ??= {})
-  p.vzor ??= readFile(SUBOR_VZORU).then(async (data) => (await vzorovaZakazkaZExcelu(data)).rozpocet)
-  return p.vzor
+/**
+ * Aktívna zákazka a verzia prihláseného používateľa spolu s celým rozpočtom.
+ * Neprihlásený → /prihlasenie; žiadna zákazka v databáze → /zakazky. Každé volanie vráti vlastnú kópiu.
+ */
+export async function nacitajAktivnyRozpocet(): Promise<AktivnyRozpocet> {
+  const aktivny = await nacitaj()
+  if (!aktivny) redirect(TRASY.zakazky)
+  return structuredClone(aktivny)
 }
 
-/** Aktívna zákazka a verzia prihláseného používateľa spolu s celým rozpočtom. */
-export async function nacitajAktivnyRozpocet(): Promise<AktivnyRozpocet> {
-  const rozpocet = structuredClone(await nacitajVzor())
-  return {
-    zakazka: { id: 'vzor', nazov: 'VZOR – s klimatizáciami', klient: null, adresa: null },
-    verzia: { id: 'vzor-1', cislo: 1, uzamknuta: false },
-    rozpocet,
-    verzieRiadkov: {},
-    smieUpravovat: true,
-  }
+/** Ako {@link nacitajAktivnyRozpocet}, ale bez presmerovania: `null` = žiadna zákazka (shell na /zakazky). */
+export async function nacitajAktivnyRozpocetAkJe(): Promise<AktivnyRozpocet | null> {
+  const aktivny = await nacitaj()
+  return aktivny && structuredClone(aktivny)
 }
