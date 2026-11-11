@@ -28,6 +28,8 @@ Restart=always
 RestartSec=2
 TimeoutStopSec=20
 KillMode=mixed
+# Node po SIGTERM končí kódom 143 – je to riadne zastavenie, nie porucha.
+SuccessExitStatus=143
 UMask=0027
 
 # Obmedzenia: aplikácia smie zapisovať iba do /srv/macguyver/shared a do vlastného /tmp.
