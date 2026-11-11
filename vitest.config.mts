@@ -26,6 +26,19 @@ export default defineConfig({
           branches: 100,
           statements: 100,
         },
+        // Operácie a stav na klientovi sú čistá logika, na ktorej stojí ukladanie – rovnaký prah.
+        'lib/operacie/**': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        'lib/store/**': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
       },
     },
     projects: [

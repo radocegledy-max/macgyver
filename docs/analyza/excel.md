@@ -17,7 +17,11 @@ python3 docs/analyza/skripty/over_excel.py --zapis    # navyše prepíše oba JS
 python3 docs/analyza/skripty/over_excel.py --podrobne # vypíše aj každú položku s režimom ceny
 ```
 
-Posledný beh: **525 kontrol v poriadku, 0 nezhôd** (vrátane kontroly, že JSON súbory nie sú zastarané).
+Posledný beh: **545 kontrol v poriadku, 0 nezhôd** (vrátane kontroly, že JSON súbory nie sú zastarané).
+
+DPH vo všetkých výstupoch platí podľa rozhodnutia ANALYZA R4: **DPH = zaokrúhlená suma s DPH − zaokrúhlený základ**
+(doklad vždy sedí). Excel počíta round(základ × sadzba); líši sa to pri Stavbe (2 045,53 namiesto 2 045,52) a pri
+Dverách (630,16 namiesto 630,15), pri zákazke nie (15 210,18).
 
 ---
 
@@ -366,7 +370,7 @@ Engine z položiek podľa kap. 7 dáva **presne** hodnoty Zhrnutia (C, D, E riad
 
 | Spôsob | bez DPH | DPH | s DPH | zisk | zlaté? |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **A**: Σ nezaokrúhlených modulov → zaokrúhliť; DPH = round(Σ × 0,23); s DPH = round(Σ × 1,23); zisk = round(Σ predaj − Σ náklad) | **66 131,21** | **15 210,18** | **81 341,39** | **10 659,20** | **áno** |
+| **A**: Σ nezaokrúhlených modulov → zaokrúhliť; s DPH = round(Σ × 1,23); DPH = s DPH − bez DPH (R4, tu zhodné s round(Σ × 0,23)); zisk = round(Σ predaj − Σ náklad) | **66 131,21** | **15 210,18** | **81 341,39** | **10 659,20** | **áno** |
 | B: Σ zaokrúhlených modulov; DPH zo zaokrúhleného základu; s DPH = základ + DPH | 66 131,20 | 15 210,18 | 81 341,38 | 10 659,19 | nie |
 | C: ako B, zisk = Σ zaokrúhlených ziskov | 66 131,20 | 15 210,18 | 81 341,38 | 10 659,19 | nie |
 | Excel C30 / C31 / C32 / E30 | 66 131,20735 | 15 210,1776905 | 81 341,3850405 | 10 659,201065 | |
@@ -394,8 +398,10 @@ Pre moduly platí round(predaj − náklad) = round(predaj) − round(náklad) p
 - Modul: náklad 7 411,32, predaj 8 893,58, zisk 1 482,26, prirážka presne 0,2. **Súčet zaokrúhlených sekcií
   dáva náklad 7 411,33** (predaj 8 893,58) → súčet modulu sa nesmie skladať zo zaokrúhlených sekcií.
 - S DPH: round(8 893,583232 × 1,23) = **10 939,11** (Excel I99 = 10 939,10737536). Zo zaokrúhleného základu by vyšlo
-  8 893,58 + round(8 893,58 × 0,23) = 8 893,58 + 2 045,52 = **10 939,10**. DPH round(8 893,583232 × 0,23) = 2 045,52.
-  Zobrazené 8 893,58 + 2 045,52 ≠ 10 939,11 (otvorená otázka č. 16).
+  8 893,58 + round(8 893,58 × 0,23) = 8 893,58 + 2 045,52 = **10 939,10**.
+- DPH podľa ANALYZA R4: s DPH − základ = 10 939,11 − 8 893,58 = **2 045,53**, takže 8 893,58 + 2 045,53 = 10 939,11.
+  Excel (I98) počíta round(8 893,583232 × 0,23) = 2 045,52 – tá hodnota sa so základom na 10 939,11 nesčíta a pre
+  aplikáciu neplatí (bývalá otázka č. 16).
 - Splátky 50/50: z **nezaokrúhlenej** sumy s DPH round(10 939,10737536 × 0,5) = **5 469,55**, posledná
   10 939,11 − 5 469,55 = **5 469,56** → presne zlaté poradie. Zo zaokrúhlenej 10 939,11 by prvá bola 5 469,56
   (5 469,555 → HALF_UP) a posledná 5 469,55 – opačné poradie.
@@ -419,10 +425,12 @@ Predaj MJ pri `inherit`/`own` sa preto **nesmie ukladať** – počíta sa vždy
 
 ### 8.7 Alternatívy, ak sa chyby Excelu opravia v dátach (nie sú to zlaté hodnoty zadania)
 
+DPH = s DPH − bez DPH (ANALYZA R4).
+
 | Variant | Modul náklad / predaj / zisk | Zákazka bez DPH | DPH | s DPH | zisk |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Batérie so všetkými položkami (aj 35, 41–45) | 4 696,13 / 5 633,89 / 937,76 | 66 984,72 | 15 406,49 | 82 391,20 | 10 812,08 |
-| Elektro R29 podľa vzorca (inherit, 15,40 €) | 3 218,49 / 3 600,09 / 381,60 | 66 115,81 | 15 206,64 | 81 322,44 | 10 643,80 |
+| Batérie so všetkými položkami (aj 35, 41–45) | 4 696,13 / 5 633,89 / 937,76 | 66 984,72 | 15 406,48 | 82 391,20 | 10 812,08 |
+| Elektro R29 podľa vzorca (inherit, 15,40 €) | 3 218,49 / 3 600,09 / 381,60 | 66 115,81 | 15 206,63 | 81 322,44 | 10 643,80 |
 | Obe opravy | — | 66 969,32 | 15 402,94 | 82 372,26 | 10 796,68 |
 
 ## 9. Položky bez ceny a bez množstva (bod 5)
@@ -535,14 +543,15 @@ Zadanie, dizajn, seed:
 13. Dodávateľ zo sekcie (MVBB, Motešický, SECAM, HH) dediť do položiek (navrhnuté) alebo nechať prázdny?
 14. Stavba – poznámky: text z opraveného Excelu (navrhnuté), zo seedu, alebo z prototypu?
 15. Splátky: počítať z nezaokrúhlenej sumy s DPH (dáva zlaté poradie 5 469,55 + 5 469,56)?
-16. Zobrazenie DPH modulu: round(základ × 0,23) = 2 045,52 (nesčíta sa s 8 893,58 na 10 939,11) alebo s DPH − základ = 2 045,53?
+16. ~~Zobrazenie DPH modulu: round(základ × 0,23) = 2 045,52 alebo s DPH − základ = 2 045,53?~~ Rozhodnuté (ANALYZA R4):
+    DPH = s DPH − základ = 2 045,53; `excel-sucty.json` a skript to tak počítajú.
 
 ## 14. Popis JSON výstupov
 
 `excel-sucty.json`
 - `moduly[]`: `poradie, kod, nazov, harok, skupina, prirazkaModulu, naklad, predaj, zisk, pocetPoloziek, bezCeny,
   bezMnozstva` (podľa zadania) + `bezMj, mimoSuctuExcelu (riadky), nakladNezaokruhleny, predajNezaokruhleny,
-  prirazkaEfektivna, dph, sDph, pocetPodlaRezimu, zhrnutieRiadok`.
+  prirazkaEfektivna, dph, sDph, pocetPodlaRezimu, zhrnutieRiadok`; `dph` = `sDph` − `predaj` (ANALYZA R4).
 - `zakazka`: `bezDph, dph, sDph, zisk, naklad, sadzba` + nezaokrúhlené hodnoty, `bezRezie`, `rezia`, `prirazka`.
 - `stavba`: `sekcie[]`, `sDph`, `dph`, `splatky`, `ciel9000`. `alternativy`: kap. 8.7. `zaokruhlovanie`: pravidlá z kap. 8.
 
