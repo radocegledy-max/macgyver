@@ -1,0 +1,44 @@
+/**
+ * Typy verejného API lib/data (prehľad zákaziek, verzie). Čísla sú desatinné reťazce s bodkou, časy ISO 8601.
+ */
+import type { StavVerzie, StavZakazky } from '@/lib/db/typy'
+
+/** Súčty zákazky z enginu (zaokrúhlené na centy). */
+export type SumyZakazky = {
+  naklad: string
+  bezDph: string
+  dph: string
+  sDph: string
+  zisk: string
+  /** počet zapnutých modulov */
+  pocetModulov: number
+  pocetSUpozornenim: number
+}
+
+/** Karta zákazky v Prehľade zákaziek. */
+export type PrehladZakazky = {
+  id: string
+  nazov: string
+  stav: StavZakazky
+  /** Osobné údaje klienta (iba pre obrazovku, nikdy pre AI); null = nevyplnené. */
+  klient: { meno: string | null; adresa: string | null }
+  /** posledná verzia zákazky (tá sa otvorí po aktivovaní) */
+  verzia: { id: string; cislo: number; stav: StavVerzie; uzamknuta: boolean } | null
+  pocetVerzii: number
+  sumy: SumyZakazky | null
+  /** posledná zmena zákazky alebo jej rozpočtu (AuditLog) */
+  zmenene: { kedy: string; kto: string | null }
+  verziaRiadku: number
+}
+
+/** Verzia v zozname verzií zákazky. */
+export type PrehladVerzie = {
+  id: string
+  cislo: number
+  stav: StavVerzie
+  uzamknuta: { kedy: string; kto: string | null } | null
+  vytvorene: { kedy: string; kto: string | null }
+  zdrojovaVerziaId: string | null
+  cisloPonuky: string | null
+  sumy: SumyZakazky
+}

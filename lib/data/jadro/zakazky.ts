@@ -1,0 +1,617 @@
+/**
+ * Zákazky a verzie nad databázou (bez kontroly oprávnení – tú robia verejné funkcie v lib/data).
+ * Každá funkcia beží v transakcii, ktorú dostane, a zapisuje AuditLog.
+ */
+import { and, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
+import type { Polozka, Rozpocet } from '@/lib/kalkulacia'
+import type { DbAleboTransakcia } from '@/lib/db/klient'
+import {
+  auditLog,
+  miestnost,
+  modul,
+  nastavenia,
+  polozka,
+  pouzivatel,
+  sekcia,
+  verziaRozpoctu,
+  vykres,
+  vymera,
+  zakazka,
+  zakazkaKlient,
+} from '@/lib/db/schema'
+import type { StavZakazky, VerziaRozpoctuRiadok, ZakazkaKlientRiadok, ZakazkaRiadok, ZdrojZmeny } from '@/lib/db/typy'
+import type { VysledokImportu, ZdrojPolozky } from '@/lib/import'
+import { MODULY } from '@/lib/moduly'
+import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
+import { hlavickaZRozpoctu, kanonicke, riadkyZRozpoctu, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
+import { nacitajRiadkyVerzii, vlozPoKusoch, vlozRiadky } from './riadky'
+
+/** Pevné id vzorovej zákazky – seed ju podľa neho spozná a druhý raz nezaloží. */
+export const VZOR_ZAKAZKA_ID = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
+export const NAZOV_VZORU = 'VZOR – s klimatizáciami'
+
+/** Chyba, ktorú má vidieť používateľ (slovenská hláška bez vnútorných detailov). */
+export class ChybaDat extends Error {
+  constructor(
+    readonly dovod: 'neexistuje' | 'zamknute' | 'neplatne' | 'konflikt',
+    sprava: string,
+  ) {
+    super(sprava)
+    this.name = 'ChybaDat'
+  }
+}
+
+export type UdajeKlienta = { meno: string; adresa: string; email: string; telefon: string; poznamka: string }
+
+export type UdajeZakazky = {
+  nazov: string
+  stav?: StavZakazky
+  /** zodpovedný rozpočtár; predvolene ten, kto zákazku zakladá */
+  zodpovednyId?: string | null
+  klient?: Partial<UdajeKlienta>
+}
+
+const POLIA_KLIENTA = ['meno', 'adresa', 'email', 'telefon', 'poznamka'] as const
+
+// ---------------------------------------------------------------------------------------------------------------
+// Audit založenia
+// ---------------------------------------------------------------------------------------------------------------
+
+type KontextAuditu = { ktoId: string | null; zakazkaId: string; verziaId: string | null; zdroj: ZdrojZmeny; operacia: string }
+
+function zaznam(k: KontextAuditu, entita: string, entitaId: string, nova: unknown, pole: string | null = null): ZaznamAuditu {
+  return {
+    ktoId: k.ktoId,
+    zakazkaId: k.zakazkaId,
+    verziaId: k.verziaId,
+    entita,
+    entitaId,
+    pole,
+    staraHodnota: null,
+    novaHodnota: hodnotaAuditu(nova),
+    zdroj: k.zdroj,
+    operacia: k.operacia,
+  }
+}
+
+/** Záznamy auditu o založení všetkých entít verzie (modul, sekcia, položka, výmera); pri importe aj pôvod v Exceli. */
+function auditEntitVerzie(
+  k: KontextAuditu,
+  rozpocet: Rozpocet,
+  riadky: RiadkyNaZapis,
+  povod?: Readonly<Record<string, ZdrojPolozky>>,
+): ZaznamAuditu[] {
+  const zaznamy: ZaznamAuditu[] = []
+  const idModulu = new Map(riadky.moduly.map((m) => [m.kod, m.id]))
+  const idVymery = new Map(riadky.vymery.map((v) => [v.kod, v.id]))
+  for (const m of rozpocet.moduly) {
+    const { sekcie, polozky, ...hlavicka } = m
+    zaznamy.push(zaznam(k, 'modul', idModulu.get(m.kod) as string, hlavicka))
+    for (const s of sekcie) {
+      const id = riadky.idSekcii.get(s.id) as string
+      zaznamy.push(zaznam(k, 'sekcia', id, { ...s, id, modul: m.kod }))
+    }
+    for (const p of polozky) {
+      const id = riadky.idPoloziek.get(p.id) as string
+      const novaPolozka: Polozka & { modul: string; povod?: ZdrojPolozky } = {
+        ...p,
+        id,
+        sekciaId: riadky.idSekcii.get(p.sekciaId) as string,
+        modul: m.kod,
+      }
+      const odkial = povod?.[p.id]
+      if (odkial) novaPolozka.povod = odkial
+      zaznamy.push(zaznam(k, 'polozka', id, novaPolozka))
+    }
+  }
+  for (const v of rozpocet.vymery) zaznamy.push(zaznam(k, 'vymera', idVymery.get(v.kod) as string, v))
+  return zaznamy
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Založenie zákazky
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ZalozenaZakazka = { zakazkaId: string; verziaId: string; riadky: RiadkyNaZapis | null }
+
+async function vlozZakazku(
+  tx: DbAleboTransakcia,
+  udaje: UdajeZakazky,
+  ktoId: string | null,
+  id?: string,
+): Promise<ZakazkaRiadok> {
+  const nazov = udaje.nazov.trim()
+  if (!nazov) throw new ChybaDat('neplatne', 'Zadajte názov zákazky.')
+  const [z] = await tx
+    .insert(zakazka)
+    .values({
+      ...(id ? { id } : {}),
+      nazov,
+      stav: udaje.stav ?? 'rozpracovane',
+      zodpovednyId: udaje.zodpovednyId === undefined ? ktoId : udaje.zodpovednyId,
+      vytvorilId: ktoId,
+      zmenilId: ktoId,
+    })
+    .returning()
+  const klient = udaje.klient ?? {}
+  await tx.insert(zakazkaKlient).values({
+    zakazkaId: (z as ZakazkaRiadok).id,
+    ...Object.fromEntries(POLIA_KLIENTA.map((p) => [p, (klient[p] ?? '').trim()])),
+    zmenilId: ktoId,
+  })
+  return z as ZakazkaRiadok
+}
+
+async function vlozVerziu(
+  tx: DbAleboTransakcia,
+  hodnoty: {
+    zakazkaId: string
+    cislo: number
+    rozpocet: Pick<Rozpocet, 'sadzbaDph' | 'prenesenieDanovejPovinnosti'>
+    ktoId: string | null
+    zdrojovaVerziaId?: string | null
+    poznamka?: string
+  },
+): Promise<VerziaRozpoctuRiadok> {
+  const [v] = await tx
+    .insert(verziaRozpoctu)
+    .values({
+      zakazkaId: hodnoty.zakazkaId,
+      cislo: hodnoty.cislo,
+      ...hlavickaZRozpoctu(hodnoty.rozpocet),
+      zdrojovaVerziaId: hodnoty.zdrojovaVerziaId ?? null,
+      poznamka: hodnoty.poznamka ?? '',
+      vytvorilId: hodnoty.ktoId,
+      zmenilId: hodnoty.ktoId,
+    })
+    .returning()
+  return v as VerziaRozpoctuRiadok
+}
+
+/** Výkresy zákazky z kódov v položkách (bez súboru); existujúce kódy ostanú. */
+export async function doplnVykresy(tx: DbAleboTransakcia, zakazkaId: string, ktoId: string | null): Promise<string[]> {
+  const kody = await tx.execute<{ kod: string }>(sql`
+    select distinct trim(p.vykres) as kod
+    from ${polozka} p
+    join ${modul} m on m.id = p.modul_id
+    join ${verziaRozpoctu} v on v.id = m.verzia_id
+    where v.zakazka_id = ${zakazkaId} and trim(p.vykres) <> ''
+    order by 1`)
+  const zoznam = kody.rows.map((r) => r.kod)
+  if (zoznam.length === 0) return []
+  const vlozene = await tx
+    .insert(vykres)
+    .values(zoznam.map((kod) => ({ zakazkaId, kod, vytvorilId: ktoId, zmenilId: ktoId })))
+    .onConflictDoNothing()
+    .returning({ kod: vykres.kod })
+  return vlozene.map((r) => r.kod)
+}
+
+/**
+ * Založí zákazku s prvou verziou z `Rozpocet` (importér, prázdny rozpočet). Id domény sa premapujú na UUID.
+ * Audit: zákazka, klient (bez hodnôt), verzia a každá entita verzie (pri importe aj pôvod v Exceli).
+ */
+export async function zalozZakazkuSRozpoctom(
+  tx: DbAleboTransakcia,
+  vstup: {
+    udaje: UdajeZakazky
+    rozpocet: Rozpocet
+    ktoId: string | null
+    zdroj: ZdrojZmeny
+    operacia: string
+    id?: string
+    povod?: Readonly<Record<string, ZdrojPolozky>>
+    katalog?: MoznostiZapisu['katalog']
+    /** doplňujúce údaje do auditu založenia zákazky (napr. názov súboru importu) */
+    poznamkaAuditu?: Record<string, unknown>
+  },
+): Promise<ZalozenaZakazka> {
+  const z = await vlozZakazku(tx, vstup.udaje, vstup.ktoId, vstup.id)
+  const v = await vlozVerziu(tx, { zakazkaId: z.id, cislo: 1, rozpocet: vstup.rozpocet, ktoId: vstup.ktoId })
+  const riadky = riadkyZRozpoctu(vstup.rozpocet, v.id, { ktoId: vstup.ktoId, katalog: vstup.katalog })
+  await vlozRiadky(tx, riadky)
+  await doplnVykresy(tx, z.id, vstup.ktoId)
+  const k: KontextAuditu = { ktoId: vstup.ktoId, zakazkaId: z.id, verziaId: v.id, zdroj: vstup.zdroj, operacia: vstup.operacia }
+  await zapisAudit(tx, [
+    zaznam(k, 'zakazka', z.id, { nazov: z.nazov, stav: z.stav, ...vstup.poznamkaAuditu }),
+    zaznam(k, 'zakazka_klient', z.id, null),
+    zaznam(k, 'verzia', v.id, { cislo: v.cislo, sadzbaDph: v.sadzbaDph, prenesenieDanovejPovinnosti: v.prenesenieDanovejPovinnosti }),
+    ...auditEntitVerzie(k, vstup.rozpocet, riadky, vstup.povod),
+  ])
+  return { zakazkaId: z.id, verziaId: v.id, riadky }
+}
+
+/** Prázdny rozpočet: 18 modulov podľa katalógu modulov, prirážka a DPH z Nastavení, bez sekcií a položiek. */
+export function prazdnyRozpocet(predvolene: { sadzbaDph: string; prirazka: string }): Rozpocet {
+  return {
+    sadzbaDph: kanonicke(predvolene.sadzbaDph),
+    prenesenieDanovejPovinnosti: false,
+    vymery: [],
+    moduly: MODULY.map((m) => ({
+      kod: m.kod,
+      poradie: m.cislo,
+      nazov: m.nazov,
+      skupina: m.skupina,
+      zapnuty: true,
+      prirazka: kanonicke(predvolene.prirazka),
+      sekcie: [],
+      polozky: [],
+      poznamky: [],
+      termin: { rezim: 'dohoda', od: null, do: null, text: '' },
+      platby: [],
+    })),
+  }
+}
+
+export async function predvoleneZNastaveni(tx: DbAleboTransakcia): Promise<{ sadzbaDph: string; prirazka: string }> {
+  const [n] = await tx
+    .select({ sadzbaDph: nastavenia.predvolenaSadzbaDph, prirazka: nastavenia.predvolenaPrirazka })
+    .from(nastavenia)
+    .where(eq(nastavenia.id, 1))
+  return n ?? { sadzbaDph: '0.23', prirazka: '0.2' }
+}
+
+export async function zalozPrazdnuZakazkuDb(tx: DbAleboTransakcia, udaje: UdajeZakazky, ktoId: string | null): Promise<ZalozenaZakazka> {
+  const rozpocet = prazdnyRozpocet(await predvoleneZNastaveni(tx))
+  return zalozZakazkuSRozpoctom(tx, { udaje, rozpocet, ktoId, zdroj: 'rucne', operacia: 'zakazka.zaloz' })
+}
+
+/** Zákazka z výsledku importéra Excelu (problémy importu vráti volajúci na náhľad). */
+export async function zalozZakazkuZImportuDb(
+  tx: DbAleboTransakcia,
+  vysledok: Pick<VysledokImportu, 'rozpocet' | 'zdroj'>,
+  udaje: UdajeZakazky,
+  ktoId: string | null,
+  nazovSuboru?: string,
+): Promise<ZalozenaZakazka> {
+  return zalozZakazkuSRozpoctom(tx, {
+    udaje,
+    rozpocet: vysledok.rozpocet,
+    ktoId,
+    zdroj: 'import',
+    operacia: 'zakazka.import',
+    povod: vysledok.zdroj,
+    poznamkaAuditu: nazovSuboru ? { subor: nazovSuboru } : undefined,
+  })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Kópia verzie (nová verzia, zákazka zo vzoru)
+// ---------------------------------------------------------------------------------------------------------------
+
+const SLEDOVANIE = new Set(['verziaRiadku', 'vytvorene', 'zmenene'])
+
+/**
+ * Hlboká kópia riadkov verzie do inej (prázdnej) verzie: moduly, sekcie, položky, výmery, miestnosti.
+ * Nové id, zachované väzby (sekcia ↔ položka, výmera ↔ miestnosť, odkaz na katalóg) a `kluc` sekcií a položiek.
+ */
+export async function kopirujRiadkyVerzie(
+  tx: DbAleboTransakcia,
+  zdrojId: string,
+  cielId: string,
+  ktoId: string | null,
+): Promise<{ poloziek: number }> {
+  const riadky = (await nacitajRiadkyVerzii(tx, [zdrojId])).get(zdrojId)
+  if (!riadky) return { poloziek: 0 }
+  const miestnosti = await tx.select().from(miestnost).where(eq(miestnost.verziaId, zdrojId))
+  const nove = new Map<string, string>()
+  const noveId = (stare: string) => {
+    const id = crypto.randomUUID()
+    nove.set(stare, id)
+    return id
+  }
+  // kópia začína s verziou riadku 1 a novým časom vzniku a zmeny
+  const bez = <T extends { verziaRiadku: number; vytvorene: Date; zmenene: Date }>(r: T) =>
+    Object.fromEntries(Object.entries(r).filter(([k]) => !SLEDOVANIE.has(k))) as Omit<T, 'verziaRiadku' | 'vytvorene' | 'zmenene'>
+  await vlozPoKusoch(
+    miestnosti.map((m) => ({ ...bez(m), id: noveId(m.id), verziaId: cielId, zmenilId: ktoId })),
+    (kus) => tx.insert(miestnost).values(kus),
+  )
+  await vlozRiadky(tx, {
+    moduly: riadky.moduly.map((m) => ({ ...bez(m), id: noveId(m.id), verziaId: cielId, zmenilId: ktoId })),
+    sekcie: riadky.sekcie.map((s) => ({ ...bez(s), id: noveId(s.id), modulId: nove.get(s.modulId) as string, zmenilId: ktoId })),
+    polozky: riadky.polozky.map((p) => ({
+      ...bez(p),
+      id: noveId(p.id),
+      modulId: nove.get(p.modulId) as string,
+      sekciaId: nove.get(p.sekciaId) as string,
+      zmenilId: ktoId,
+    })),
+    vymery: riadky.vymery.map((v) => ({
+      ...bez(v),
+      id: noveId(v.id),
+      verziaId: cielId,
+      miestnostId: v.miestnostId ? (nove.get(v.miestnostId) ?? null) : null,
+      zmenilId: ktoId,
+    })),
+  })
+  return { poloziek: riadky.polozky.length }
+}
+
+/** Najnovšia verzia zákazky (najvyššie číslo). */
+export async function poslednaVerzia(tx: DbAleboTransakcia, zakazkaId: string): Promise<VerziaRozpoctuRiadok | null> {
+  const [v] = await tx
+    .select()
+    .from(verziaRozpoctu)
+    .where(eq(verziaRozpoctu.zakazkaId, zakazkaId))
+    .orderBy(desc(verziaRozpoctu.cislo))
+    .limit(1)
+  return v ?? null
+}
+
+/** Nová verzia zákazky ako hlboká kópia poslednej (číslo + 1, `zdrojova_verzia_id`, rozpracovaná). */
+export async function novaVerziaDb(tx: DbAleboTransakcia, zakazkaId: string, ktoId: string | null): Promise<VerziaRozpoctuRiadok> {
+  // zámok zákazky: dve súbežné „nová verzia“ nedostanú rovnaké číslo
+  const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, zakazkaId)).for('update')
+  if (!z) throw new ChybaDat('neexistuje', 'Zákazka neexistuje.')
+  if (z.archivovanaKedy) throw new ChybaDat('neplatne', 'Zákazka je archivovaná.')
+  const zdroj = await poslednaVerzia(tx, zakazkaId)
+  if (!zdroj) throw new ChybaDat('neexistuje', 'Zákazka nemá žiadnu verziu.')
+  const v = await vlozVerziu(tx, {
+    zakazkaId,
+    cislo: zdroj.cislo + 1,
+    rozpocet: { sadzbaDph: zdroj.sadzbaDph, prenesenieDanovejPovinnosti: zdroj.prenesenieDanovejPovinnosti },
+    ktoId,
+    zdrojovaVerziaId: zdroj.id,
+    poznamka: zdroj.poznamka,
+  })
+  await kopirujRiadkyVerzie(tx, zdroj.id, v.id, ktoId)
+  const k: KontextAuditu = { ktoId, zakazkaId, verziaId: v.id, zdroj: 'rucne', operacia: 'verzia.nova' }
+  await zapisAudit(tx, [zaznam(k, 'verzia', v.id, { cislo: v.cislo, zdrojovaVerziaId: zdroj.id, zdrojoveCislo: zdroj.cislo })])
+  return v
+}
+
+/** Zákazka zo vzoru: kópia poslednej verzie vzorovej zákazky ako verzia 1 novej zákazky. */
+export async function zalozZakazkuZoVzoruDb(tx: DbAleboTransakcia, udaje: UdajeZakazky, ktoId: string | null): Promise<ZalozenaZakazka> {
+  const zdroj = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
+  if (!zdroj) throw new ChybaDat('neexistuje', 'Vzorová zákazka v databáze nie je (pri nasadení ju založí db:seed).')
+  const z = await vlozZakazku(tx, udaje, ktoId)
+  const v = await vlozVerziu(tx, {
+    zakazkaId: z.id,
+    cislo: 1,
+    rozpocet: { sadzbaDph: zdroj.sadzbaDph, prenesenieDanovejPovinnosti: zdroj.prenesenieDanovejPovinnosti },
+    ktoId,
+  })
+  await kopirujRiadkyVerzie(tx, zdroj.id, v.id, ktoId)
+  await doplnVykresy(tx, z.id, ktoId)
+  const k: KontextAuditu = { ktoId, zakazkaId: z.id, verziaId: v.id, zdroj: 'rucne', operacia: 'zakazka.zoVzoru' }
+  await zapisAudit(tx, [
+    zaznam(k, 'zakazka', z.id, { nazov: z.nazov, stav: z.stav, vzorZakazkaId: VZOR_ZAKAZKA_ID, vzorVerziaId: zdroj.id }),
+    zaznam(k, 'zakazka_klient', z.id, null),
+    zaznam(k, 'verzia', v.id, { cislo: 1, zdrojovaZakazkaId: VZOR_ZAKAZKA_ID, zdrojovaVerziaId: zdroj.id }),
+  ])
+  return { zakazkaId: z.id, verziaId: v.id, riadky: null }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Úprava, archivácia, odoslanie
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ZmenyZakazky = {
+  nazov?: string
+  stav?: StavZakazky
+  zodpovednyId?: string | null
+  aiPovolene?: boolean
+  klient?: Partial<UdajeKlienta>
+}
+
+/**
+ * Úprava údajov zákazky a klienta. S `ocakavanaVerzia` (verzia riadku zákazky, ktorú používateľ videl) kontroluje
+ * súbežnú úpravu. Audit: zmeny polí zákazky so starou a novou hodnotou, pri klientovi iba názov poľa.
+ */
+export async function upravZakazkuDb(
+  tx: DbAleboTransakcia,
+  zakazkaId: string,
+  zmeny: ZmenyZakazky,
+  ktoId: string | null,
+  ocakavanaVerzia?: number,
+): Promise<{ zakazka: ZakazkaRiadok; klient: ZakazkaKlientRiadok }> {
+  const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, zakazkaId)).for('update')
+  if (!z) throw new ChybaDat('neexistuje', 'Zákazka neexistuje.')
+  if (ocakavanaVerzia !== undefined && z.verziaRiadku !== ocakavanaVerzia) {
+    throw new ChybaDat('konflikt', 'Zákazku medzitým zmenil niekto iný. Načítajte ju znova.')
+  }
+  const k: KontextAuditu = { ktoId, zakazkaId, verziaId: null, zdroj: 'rucne', operacia: 'zakazka.uprav' }
+  const zaznamy: ZaznamAuditu[] = []
+  const nove: Partial<ZakazkaRiadok> = {}
+  if (zmeny.nazov !== undefined) {
+    const nazov = zmeny.nazov.trim()
+    if (!nazov) throw new ChybaDat('neplatne', 'Zadajte názov zákazky.')
+    if (nazov !== z.nazov) nove.nazov = nazov
+  }
+  if (zmeny.stav !== undefined && zmeny.stav !== z.stav) nove.stav = zmeny.stav
+  if (zmeny.zodpovednyId !== undefined && zmeny.zodpovednyId !== z.zodpovednyId) nove.zodpovednyId = zmeny.zodpovednyId
+  if (zmeny.aiPovolene !== undefined && zmeny.aiPovolene !== z.aiPovolene) nove.aiPovolene = zmeny.aiPovolene
+  for (const [pole, hodnota] of Object.entries(nove)) {
+    zaznamy.push({ ...zaznam(k, 'zakazka', zakazkaId, hodnota, pole), staraHodnota: hodnotaAuditu(z[pole as keyof ZakazkaRiadok]) })
+  }
+  let upravena = z
+  if (Object.keys(nove).length > 0) {
+    const [u] = await tx.update(zakazka).set({ ...nove, zmenilId: ktoId }).where(eq(zakazka.id, zakazkaId)).returning()
+    upravena = u as ZakazkaRiadok
+  }
+
+  const [povodnyKlient] = await tx.select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, zakazkaId))
+  let klient = povodnyKlient
+  if (zmeny.klient) {
+    const noveKlienta: Partial<UdajeKlienta> = {}
+    for (const pole of POLIA_KLIENTA) {
+      const h = zmeny.klient[pole]
+      if (h !== undefined && h.trim() !== (povodnyKlient?.[pole] ?? '')) noveKlienta[pole] = h.trim()
+    }
+    if (Object.keys(noveKlienta).length > 0) {
+      const [u] = await tx
+        .insert(zakazkaKlient)
+        .values({ zakazkaId, ...noveKlienta, zmenilId: ktoId })
+        .onConflictDoUpdate({ target: zakazkaKlient.zakazkaId, set: { ...noveKlienta, zmenilId: ktoId } })
+        .returning()
+      klient = u
+      // osobné údaje do auditu nejdú – iba ktoré pole sa zmenilo
+      for (const pole of Object.keys(noveKlienta)) zaznamy.push(zaznam(k, 'zakazka_klient', zakazkaId, null, pole))
+    }
+  }
+  await zapisAudit(tx, zaznamy)
+  return { zakazka: upravena, klient: klient as ZakazkaKlientRiadok }
+}
+
+export async function archivujZakazkuDb(tx: DbAleboTransakcia, zakazkaId: string, ktoId: string | null, archivovat = true): Promise<void> {
+  const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, zakazkaId)).for('update')
+  if (!z) throw new ChybaDat('neexistuje', 'Zákazka neexistuje.')
+  if (Boolean(z.archivovanaKedy) === archivovat) return
+  const kedy = archivovat ? new Date() : null
+  await tx
+    .update(zakazka)
+    .set({ archivovanaKedy: kedy, archivovalId: archivovat ? ktoId : null, zmenilId: ktoId })
+    .where(eq(zakazka.id, zakazkaId))
+  const k: KontextAuditu = {
+    ktoId,
+    zakazkaId,
+    verziaId: null,
+    zdroj: 'rucne',
+    operacia: archivovat ? 'zakazka.archivuj' : 'zakazka.obnov',
+  }
+  await zapisAudit(tx, [
+    { ...zaznam(k, 'zakazka', zakazkaId, kedy?.toISOString() ?? null, 'archivovanaKedy'), staraHodnota: z.archivovanaKedy?.toISOString() ?? null },
+  ])
+}
+
+/**
+ * Odoslanie verzie = uzamknutie (kto, kedy). Uzamknutú verziu triggery v DB nedovolia meniť (RZ001).
+ * Zákazka v stave Rozpracované prejde do stavu Odoslané.
+ */
+export async function odosliVerziuDb(tx: DbAleboTransakcia, verziaId: string, ktoId: string | null): Promise<VerziaRozpoctuRiadok> {
+  const [v] = await tx.select().from(verziaRozpoctu).where(eq(verziaRozpoctu.id, verziaId)).for('update')
+  if (!v) throw new ChybaDat('neexistuje', 'Verzia rozpočtu neexistuje.')
+  if (v.uzamknutaKedy) throw new ChybaDat('zamknute', 'Verzia je už odoslaná (uzamknutá).')
+  const kedy = new Date()
+  const [u] = await tx
+    .update(verziaRozpoctu)
+    .set({ stav: 'odoslana', uzamknutaKedy: kedy, uzamkolId: ktoId, zmenilId: ktoId })
+    .where(eq(verziaRozpoctu.id, verziaId))
+    .returning()
+  const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, v.zakazkaId)).for('update')
+  const k: KontextAuditu = { ktoId, zakazkaId: v.zakazkaId, verziaId, zdroj: 'rucne', operacia: 'verzia.odosli' }
+  const zaznamy: ZaznamAuditu[] = [
+    { ...zaznam(k, 'verzia', verziaId, 'odoslana', 'stav'), staraHodnota: v.stav },
+    { ...zaznam(k, 'verzia', verziaId, kedy.toISOString(), 'uzamknutaKedy'), staraHodnota: null },
+  ]
+  if (z?.stav === 'rozpracovane') {
+    await tx.update(zakazka).set({ stav: 'odoslane', zmenilId: ktoId }).where(eq(zakazka.id, v.zakazkaId))
+    zaznamy.push({ ...zaznam({ ...k, verziaId: null }, 'zakazka', v.zakazkaId, 'odoslane', 'stav'), staraHodnota: 'rozpracovane' })
+  }
+  await zapisAudit(tx, zaznamy)
+  return u as VerziaRozpoctuRiadok
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zoznamy
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Posledná zmena zákazky: najnovší záznam AuditLogu alebo zmena riadku zákazky (čo je neskôr). */
+export async function posledneZmeny(
+  tx: DbAleboTransakcia,
+  zakazkaIds: readonly string[],
+): Promise<Map<string, { kedy: Date; ktoId: string | null; ktoMeno: string | null }>> {
+  const mapa = new Map<string, { kedy: Date; ktoId: string | null; ktoMeno: string | null }>()
+  if (zakazkaIds.length === 0) return mapa
+  const riadky = await tx.execute<{ zakazka_id: string; kedy: Date | string; kto_id: string | null; meno: string | null }>(sql`
+    select distinct on (a.zakazka_id) a.zakazka_id, a.kedy, a.kto_id, u.meno
+    from ${auditLog} a left join ${pouzivatel} u on u.id = a.kto_id
+    where a.zakazka_id in (${sql.join(
+      zakazkaIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )})
+    order by a.zakazka_id, a.kedy desc, a.id desc`)
+  for (const r of riadky.rows) mapa.set(r.zakazka_id, { kedy: new Date(r.kedy), ktoId: r.kto_id, ktoMeno: r.meno })
+  return mapa
+}
+
+/** Aktívne (nearchivované) zákazky s klientom, poslednou verziou a poslednou zmenou; najnovšie zmenené prvé. */
+export async function aktivneZakazky(tx: DbAleboTransakcia): Promise<
+  {
+    zakazka: ZakazkaRiadok
+    klient: ZakazkaKlientRiadok | null
+    verzia: VerziaRozpoctuRiadok | null
+    pocetVerzii: number
+    zmena: { kedy: Date; ktoId: string | null; ktoMeno: string | null }
+  }[]
+> {
+  const zakazky = await tx.select().from(zakazka).where(isNull(zakazka.archivovanaKedy))
+  if (zakazky.length === 0) return []
+  const ids = zakazky.map((z) => z.id)
+  const [klienti, cisla, zmeny, menaZakaziek] = await Promise.all([
+    tx.select().from(zakazkaKlient).where(inArray(zakazkaKlient.zakazkaId, ids)),
+    tx
+      .select({ zakazkaId: verziaRozpoctu.zakazkaId, cislo: max(verziaRozpoctu.cislo), pocet: sql<number>`count(*)::int` })
+      .from(verziaRozpoctu)
+      .where(inArray(verziaRozpoctu.zakazkaId, ids))
+      .groupBy(verziaRozpoctu.zakazkaId),
+    posledneZmeny(tx, ids),
+    tx
+      .select({ id: zakazka.id, meno: pouzivatel.name })
+      .from(zakazka)
+      .leftJoin(pouzivatel, eq(pouzivatel.id, zakazka.zmenilId))
+      .where(inArray(zakazka.id, ids)),
+  ])
+  const verzie = cisla.length
+    ? await tx
+        .select()
+        .from(verziaRozpoctu)
+        .where(
+          sql`(${verziaRozpoctu.zakazkaId}, ${verziaRozpoctu.cislo}) in (${sql.join(
+            cisla.map((c) => sql`(${c.zakazkaId}::uuid, ${c.cislo})`),
+            sql`, `,
+          )})`,
+        )
+    : []
+  const klientPodla = new Map(klienti.map((k) => [k.zakazkaId, k]))
+  const verziaPodla = new Map(verzie.map((v) => [v.zakazkaId, v]))
+  const pocetPodla = new Map(cisla.map((c) => [c.zakazkaId, c.pocet]))
+  const menoPodla = new Map(menaZakaziek.map((m) => [m.id, m.meno]))
+  return zakazky
+    .map((z) => {
+      const audit = zmeny.get(z.id)
+      const zmena =
+        audit && audit.kedy >= z.zmenene
+          ? audit
+          : { kedy: z.zmenene, ktoId: z.zmenilId, ktoMeno: menoPodla.get(z.id) ?? null }
+      return {
+        zakazka: z,
+        klient: klientPodla.get(z.id) ?? null,
+        verzia: verziaPodla.get(z.id) ?? null,
+        pocetVerzii: pocetPodla.get(z.id) ?? 0,
+        zmena,
+      }
+    })
+    .sort((a, b) => b.zmena.kedy.getTime() - a.zmena.kedy.getTime())
+}
+
+export async function verzieZakazky(tx: DbAleboTransakcia, zakazkaId: string) {
+  const vytvoril = sql<string | null>`(select meno from pouzivatel where id = ${verziaRozpoctu.vytvorilId})`
+  const uzamkol = sql<string | null>`(select meno from pouzivatel where id = ${verziaRozpoctu.uzamkolId})`
+  return tx
+    .select({ verzia: verziaRozpoctu, vytvorilMeno: vytvoril, uzamkolMeno: uzamkol })
+    .from(verziaRozpoctu)
+    .where(eq(verziaRozpoctu.zakazkaId, zakazkaId))
+    .orderBy(desc(verziaRozpoctu.cislo))
+}
+
+/** Verzia patrí zákazke? (pri aktivovaní z cookie / URL) */
+export async function verziaZakazky(tx: DbAleboTransakcia, zakazkaId: string, verziaId: string): Promise<VerziaRozpoctuRiadok | null> {
+  const [v] = await tx
+    .select()
+    .from(verziaRozpoctu)
+    .where(and(eq(verziaRozpoctu.id, verziaId), eq(verziaRozpoctu.zakazkaId, zakazkaId)))
+  return v ?? null
+}
+
+/** Pre testy a seed: id všetkých sekcií a položiek verzie (počty). */
+export async function pocetRiadkovVerzie(tx: DbAleboTransakcia, verziaId: string) {
+  const [r] = await tx.execute<{ moduly: number; sekcie: number; polozky: number; vymery: number }>(sql`
+    select
+      (select count(*)::int from ${modul} where verzia_id = ${verziaId}) as moduly,
+      (select count(*)::int from ${sekcia} s join ${modul} m on m.id = s.modul_id where m.verzia_id = ${verziaId}) as sekcie,
+      (select count(*)::int from ${polozka} p join ${modul} m on m.id = p.modul_id where m.verzia_id = ${verziaId}) as polozky,
+      (select count(*)::int from ${vymera} where verzia_id = ${verziaId}) as vymery`).then((x) => x.rows)
+  return r as { moduly: number; sekcie: number; polozky: number; vymery: number }
+}
