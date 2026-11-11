@@ -1,11 +1,14 @@
 'use client'
 
-import { useLayoutEffect, type ReactNode, type Ref } from 'react'
+import { useCallback, useLayoutEffect, type ReactNode, type Ref } from 'react'
+import { usePrekrytiePrechodu } from '@/lib/anim/useSharedTransition'
 import type { Skupina } from '@/lib/moduly'
 
 export type PrekrytieProps = {
   /** Farebný rozsah obsahu (`data-g`): skupina modulu, pri Zhrnutí `rezia`. */
   skupina: Skupina
+  /** Číslo modulu (1–18, Zhrnutie 19) – zdieľaný prechod z dlaždice a návrat focusu na ňu. */
+  cislo?: number
   children: ReactNode
   /** Obsah mimo posúvanej časti, ukotvený k prekrytiu: plávajúce tlačidlo a panel asistenta (Main:743–832). */
   plavajuce?: ReactNode
@@ -16,6 +19,11 @@ export type PrekrytieProps = {
   'aria-labelledby'?: string
 }
 
+function nastavRef<T>(ref: Ref<T> | undefined, hodnota: T | null) {
+  if (typeof ref === 'function') ref(hodnota)
+  else if (ref) ref.current = hodnota
+}
+
 /**
  * Prekrytie konfigurátora a Zhrnutia nad rozcestníkom (Main:364–366): `fixed` pod hornou lištou,
  * vlastný zvislý posun, dokument sa medzitým neposúva (`overflow: hidden` na <html>, Main:1089).
@@ -24,11 +32,16 @@ export type PrekrytieProps = {
  * `@desk:` z Main.dc.html doslova. Šírka kontajnera = šírka okna (dokument pod ním posuvník nemá),
  * takže problém z R25 tu nevzniká. Vnútorné odsadenie a šírka obsahu sú z dizajnu.
  *
+ * S číslom modulu sa prihlási do zdieľaného prechodu (lib/anim/useSharedTransition): pri otvorení
+ * z dlaždice sa roztiahne z nej, pri zatvorení sa do nej zbalí.
+ *
  * Odchýlka od dizajnu: pod 768 px má lišta druhý riadok s navigáciou (64 + 52 = 116 px), prototyp však
  * prekrytie začína vždy na 64 px – horných 52 px prekrytia (aj tlačidlo „Rozcestník“) by bolo trvalo
  * pod lištou. Preto `top-[116px]` pod 768 px a `top-16` od 768 px.
  */
-export function Prekrytie({ skupina, children, plavajuce, ref, posunRef, 'aria-labelledby': labelledBy }: PrekrytieProps) {
+export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 'aria-labelledby': labelledBy }: PrekrytieProps) {
+  const { prekrytie, posun } = usePrekrytiePrechodu(cislo)
+
   useLayoutEffect(() => {
     const html = document.documentElement
     const predtym = html.style.overflow
@@ -38,15 +51,30 @@ export function Prekrytie({ skupina, children, plavajuce, ref, posunRef, 'aria-l
     }
   }, [])
 
+  const refPrekrytia = useCallback(
+    (el: HTMLDivElement | null) => {
+      prekrytie(el)
+      nastavRef(ref, el)
+    },
+    [prekrytie, ref],
+  )
+  const refPosunu = useCallback(
+    (el: HTMLDivElement | null) => {
+      posun(el)
+      nastavRef(posunRef, el)
+    },
+    [posun, posunRef],
+  )
+
   return (
     <div
-      ref={ref}
+      ref={refPrekrytia}
       data-rz="ovl"
       data-g={skupina}
       aria-labelledby={labelledBy}
       className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots md:top-16"
     >
-      <div ref={posunRef} data-rz="ovl-scroll" className="absolute inset-0 overflow-y-auto overscroll-contain">
+      <div ref={refPosunu} data-rz="ovl-scroll" className="absolute inset-0 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-[1400px] px-4 pb-28 pt-4 @tab:px-6 @desk:px-10">{children}</div>
       </div>
       {plavajuce}
