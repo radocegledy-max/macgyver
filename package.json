@@ -15,7 +15,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:pokrytie": "vitest run --coverage",
-    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/srv/macguyver/browsers} playwright test"
+    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/srv/macguyver/browsers} playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/migruj.ts",
+    "db:migrate:test": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/migruj.ts --test",
+    "db:test:obnov": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/obnov-testovaciu.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
