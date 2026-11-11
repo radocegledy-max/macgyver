@@ -1,0 +1,59 @@
+# Rozpočet (MacGuyver) – aplikácia Next.js (standalone), jedna inštancia na „slot“.
+# Sloty: a (port 3310), b (port 3311) = modro-zelené nasadenie; test (port 3319) = skúška nasadenia.
+# Inštalácia: cp deploy/systemd/macguyver@.service /etc/systemd/system/ && systemctl daemon-reload
+# Spúšťa a prepína ich scripts/deploy.sh – ručne netreba nič.
+
+[Unit]
+Description=Rozpočet (MacGuyver) – Next.js, slot %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=macguyver
+Group=macguyver
+# Slot je symbolický odkaz na vydanie v /srv/macguyver/releases/…
+WorkingDirectory=/srv/macguyver/sloty/%i
+# Tajomstvá číta systemd ako root ešte pred znížením oprávnení; proces sa do /home nedostane.
+EnvironmentFile=/home/obrazkovo/MacGuyver/.env
+EnvironmentFile=/srv/macguyver/sloty/%i.env
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=HOME=/srv/macguyver/shared/domov
+Environment=PATH=/opt/node22/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PLAYWRIGHT_BROWSERS_PATH=/srv/macguyver/browsers
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/opt/node22/bin/node server.js
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+KillMode=mixed
+UMask=0027
+
+# Obmedzenia: aplikácia smie zapisovať iba do /srv/macguyver/shared a do vlastného /tmp.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/srv/macguyver/shared
+
+# Server je zdieľaný: aplikácia nesmie vytlačiť ostatné weby.
+Nice=5
+CPUWeight=60
+MemoryHigh=1500M
+MemoryMax=2G
+TasksMax=512
+LimitNOFILE=65536
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=macguyver-%i
+
+[Install]
+WantedBy=multi-user.target
