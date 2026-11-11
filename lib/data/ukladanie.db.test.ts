@@ -6,7 +6,7 @@ import { aiNavrh, auditLog, polozka, ulozenaDavka } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { aplikujDavku, dotknuteEntity, novaPolozka, type Davka, type Operacia, type VysledokUlozenia } from '@/lib/operacie'
+import { aplikujDavku, dotknuteEntity, novaPolozka, type Davka, type Operacia, type Ulozit, type VysledokUlozenia } from '@/lib/operacie'
 import { citajSubor } from '@/lib/testy/data'
 import { historiaPolozky } from './historia'
 import { jsonbAkoText } from './jadro/audit'
@@ -18,6 +18,9 @@ import { prihlasenyAko } from './testy/poziadavka'
 import { ulozDavku } from './ukladanie'
 
 vi.mock('next/headers', async () => (await import('./testy/poziadavka')).nextHeaders)
+
+// server action má presne podpis transportu obchodu (lib/store dostane `ulozit: ulozDavku`)
+ulozDavku satisfies Ulozit
 
 let eva: TestovaciPouzivatel & { cookie: string }
 let jan: TestovaciPouzivatel & { cookie: string }
