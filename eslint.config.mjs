@@ -6,6 +6,10 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    settings: {
+      // useAnime(nastav, zavislosti) sa správa ako useEffect – kontrola úplnosti závislostí (lib/anim/useAnime.ts)
+      'react-hooks': { additionalEffectHooks: '^useAnime$' },
+    },
     rules: {
       // Prototyp odkazuje na assety cez /_blob/<id>; v aplikácii nesmie ostať ani jeden (docs/PRAVIDLA-VYVOJA.md).
       'no-restricted-syntax': [
