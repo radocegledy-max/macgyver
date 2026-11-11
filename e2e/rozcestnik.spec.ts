@@ -204,6 +204,27 @@ test.describe('prechod dlaždica ↔ konfigurátor', () => {
     await expect(ram).toContainText(suma('46 položiek bez ceny'))
   })
 
+  test('otvorenie z palety Ctrl K: iba prelínanie (bez clip-path)', async ({ page }) => {
+    await otvorStranku(page, '/')
+    await page.evaluate(() => {
+      const z: string[] = []
+      ;(window as unknown as { __styl: string[] }).__styl = z
+      new MutationObserver(() => {
+        const o = document.querySelector<HTMLElement>('[data-rz="ovl"]')
+        if (o) z.push(`${o.style.opacity}|${o.style.clipPath}`)
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'], childList: true })
+    })
+    await page.keyboard.press('Control+k')
+    await page.getByRole('combobox').fill('okna')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL('/modul/okna')
+    await expect(page.getByRole('heading', { level: 1, name: 'Okná' })).toBeVisible()
+    await expect(page.locator('[data-rz="ovl"]')).not.toHaveAttribute('style', /opacity|clip-path/)
+    const styly = await page.evaluate(() => (window as unknown as { __styl: string[] }).__styl)
+    expect(styly.some((x) => /^0\.\d+\|$/.test(x)), 'prelínanie opacity 0 → 1').toBe(true)
+    expect(styly.some((x) => x.includes('inset(')), 'bez clip-path').toBe(false)
+  })
+
   test('Späť a Dopredu v prehliadači, priama URL', async ({ page }) => {
     await otvorStranku(page, '/')
     await dlazdica(page, 3).click()
