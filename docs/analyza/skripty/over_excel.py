@@ -56,6 +56,7 @@ JEDNA = Decimal(1)
 # Zlaté hodnoty zo zadania (pôvodné zadanie bod 4, 04_stavba bod 6)
 # --------------------------------------------------------------------------
 ZLATE_STAVBA = {"naklad": "7411.32", "predaj": "8893.58", "zisk": "1482.26", "sDph": "10939.11",
+                "dph": "2045.53",  # ANALYZA R4: s DPH − základ (round(základ × 0,23) by dalo 2045.52)
                 "splatky": ["5469.55", "5469.56"], "ciel": "9000.00", "cielPrirazka": "21.44"}
 ZLATE_ZAKAZKA = {"bezDph": "66131.21", "dph": "15210.18", "sDph": "81341.39", "zisk": "10659.20"}
 ZLATE_SEKCIE_STAVBY = [  # (názov, náklad, predaj) – staršie zadanie bod 6
@@ -185,6 +186,12 @@ PLATBA_RE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*%\s*(.*)$")
 
 def r2(x: Decimal) -> Decimal:
     return x.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def dph_r4(zaklad: Decimal, sadzba: Decimal) -> Decimal:
+    """DPH podľa ANALYZA R4: zaokrúhlená suma s DPH − zaokrúhlený základ (obe z nezaokrúhleného základu),
+    aby doklad vždy sedel (základ + DPH = s DPH). Nie round(základ × sadzba)."""
+    return r2(zaklad * (1 + sadzba)) - r2(zaklad)
 
 
 def dnum(v):
@@ -942,8 +949,8 @@ def main():
     sum_n_r = sum((r2(rb["engine"][0]) for rb in rozbory), NULA)
     sum_z_r = sum((r2(rb["engine"][1] - rb["engine"][0]) for rb in rozbory), NULA)
     varianty = {
-        "A: nezaokrúhlené moduly → súčet → zaokrúhliť (ako Excel)": dict(
-            bezDph=r2(sum_p), dph=r2(sum_p * sadzba), sDph=r2(sum_p * (1 + sadzba)), zisk=r2(sum_p - sum_n)),
+        "A: nezaokrúhlené moduly → súčet → zaokrúhliť; DPH = s DPH − základ (R4)": dict(
+            bezDph=r2(sum_p), dph=dph_r4(sum_p, sadzba), sDph=r2(sum_p * (1 + sadzba)), zisk=r2(sum_p - sum_n)),
         "B: zaokrúhlené moduly → súčet; DPH zo zaokr. základu; s DPH = základ + DPH": dict(
             bezDph=sum_p_r, dph=r2(sum_p_r * sadzba), sDph=sum_p_r + r2(sum_p_r * sadzba), zisk=sum_p_r - sum_n_r),
         "C: zaokrúhlené moduly; zisk = Σ zaokr. ziskov modulov": dict(
@@ -959,9 +966,12 @@ def main():
                    ds(dnum(zv["C30"].value)), ds(dnum(zv["C31"].value)), ds(dnum(zv["C32"].value)),
                    ds(dnum(zv["E30"].value)), ""])
     tab(riadky, ["variant", "", "bez DPH", "DPH", "s DPH", "zisk", "zlaté"])
-    va = varianty["A: nezaokrúhlené moduly → súčet → zaokrúhliť (ako Excel)"]
+    va = varianty["A: nezaokrúhlené moduly → súčet → zaokrúhliť; DPH = s DPH − základ (R4)"]
     for x in ZLATE_ZAKAZKA:
         V.over(d2(va[x]) == ZLATE_ZAKAZKA[x], f"Zákazka {x}: {d2(va[x])} ≠ zlaté {ZLATE_ZAKAZKA[x]}")
+    V.over(va["bezDph"] + va["dph"] == va["sDph"], "Zákazka: základ + DPH ≠ s DPH (R4)")
+    print(f"\n   DPH zákazky podľa R4 = {d2(va['dph'])}; round(Σ × sadzba) = {d2(sum_p * sadzba)} "
+          f"(pri zákazke zhodné; rozdiel pri Stavbe a ďalších moduloch vypíše časť 4)")
     print(f"\n   Σ nezaokrúhlených predajov = {ds(sum_p)}; Σ zaokrúhlených = {ds(sum_p_r)}; "
           f"Σ nezaokr. nákladov = {ds(sum_n)}; Σ zaokr. = {ds(sum_n_r)}")
     print(f"   Excel C23 (bez réžie) = {ds(dnum(zv['C23'].value))}, engine = {ds(sum_p - rez['engine'][1])}; "
@@ -988,10 +998,19 @@ def main():
     print(f"\n   modul: náklad {d2(n)} predaj {d2(p)} zisk {d2(p - n)} prirážka {ds((p - n) / n)}; "
           f"Σ zaokrúhlených sekcií: náklad {ds(sum_sek_n_r)} / predaj {ds(sum_sek_p_r)}")
     print(f"   s DPH: round(predaj × 1,23) = {d2(s_dph_presne)};  round(predaj) + round(round(predaj) × 0,23) = "
-          f"{d2(r2(p) + r2(r2(p) * sadzba))};  DPH round(predaj × 0,23) = {d2(p * sadzba)}; Excel I98 = "
+          f"{d2(r2(p) + r2(r2(p) * sadzba))};  DPH (R4) = s DPH − základ = {d2(dph_r4(p, sadzba))} "
+          f"(round(predaj × 0,23) = {d2(p * sadzba)} by doklad o cent nezatvoril); Excel I98 = "
           f"{ds(dnum(st['wv']['I98'].value))}, I99 = {ds(dnum(st['wv']['I99'].value))}")
-    for x, hod in (("naklad", n), ("predaj", p), ("zisk", p - n), ("sDph", s_dph_presne)):
+    for x, hod in (("naklad", n), ("predaj", p), ("zisk", p - n), ("sDph", s_dph_presne), ("dph", dph_r4(p, sadzba))):
         V.over(d2(hod) == ZLATE_STAVBA[x], f"Stavba {x}: {d2(hod)} ≠ {ZLATE_STAVBA[x]}")
+    # doklad sedí v každom module: základ + DPH = s DPH (R4); kde sa R4 líši od round(základ × sadzba), vypíše sa
+    odlisne = []
+    for rb in rozbory:
+        zm = rb["engine"][1]
+        V.over(r2(zm) + dph_r4(zm, sadzba) == r2(zm * (1 + sadzba)), f"{rb['k']['harok']}: základ + DPH ≠ s DPH")
+        if dph_r4(zm, sadzba) != r2(zm * sadzba):
+            odlisne.append(f"{rb['k']['harok']} {d2(dph_r4(zm, sadzba))} (nie {d2(zm * sadzba)})")
+    print(f"   moduly, kde DPH podľa R4 ≠ round(základ × sadzba): {', '.join(odlisne) or 'žiadne'}")
     sdph_r = r2(s_dph_presne)
     spl_a1 = r2(s_dph_presne * Decimal("0.5"))
     spl_b1 = r2(sdph_r * Decimal("0.5"))
@@ -1255,7 +1274,7 @@ def alternativy(rozbory, sadzba):
             n, p = nahrady.get(rb["k"]["kod"], rb["engine"])
             tot_n += n
             tot_p += p
-        return dict(bezDph=d2(tot_p), dph=d2(tot_p * sadzba), sDph=d2(tot_p * (1 + sadzba)), zisk=d2(tot_p - tot_n))
+        return dict(bezDph=d2(tot_p), dph=d2(dph_r4(tot_p, sadzba)), sDph=d2(tot_p * (1 + sadzba)), zisk=d2(tot_p - tot_n))
 
     rb_b = next(rb for rb in rozbory if rb["k"]["kod"].startswith("baterie"))
     rb_e = next(rb for rb in rozbory if rb["k"]["kod"] == "elektroinstalacia")
@@ -1427,7 +1446,7 @@ def vytvor_sucty(rozbory, sadzba, varianty, alt, st):
             "mimoSuctuExcelu": [x["riadok"] for x in pol if x.get("mimoSuctuExcelu")],
             "nakladNezaokruhleny": ds(n), "predajNezaokruhleny": ds(p),
             "prirazkaEfektivna": ds((p - n) / n) if n else None,
-            "dph": d2(p * sadzba), "sDph": d2(p * (1 + sadzba)),
+            "dph": d2(dph_r4(p, sadzba)), "sDph": d2(p * (1 + sadzba)),
             "pocetPodlaRezimu": {x: c for x, c in Counter(y["rezim"] for y in pol).items()},
             "zhrnutieRiadok": k["zhrnutie"],
         })
@@ -1449,15 +1468,17 @@ def vytvor_sucty(rozbory, sadzba, varianty, alt, st):
             "riadok": "množstvo × cena MJ bez zaokrúhlenia",
             "modul": "náklad a predaj = zaokrúhlený súčet nezaokrúhlených riadkov; zisk = round(predaj − náklad) "
                      "(pri týchto dátach = round(predaj) − round(náklad) pre všetky moduly)",
-            "zakazka": "bez DPH = round(Σ nezaokrúhlených predajov 18 modulov vrátane réžie); DPH = round(Σ × sadzba); "
-                       "s DPH = round(Σ × (1 + sadzba)); zisk = round(Σ predajov − Σ nákladov) – variant A vo výpise skriptu",
+            "zakazka": "bez DPH = round(Σ nezaokrúhlených predajov 18 modulov vrátane réžie); s DPH = round(Σ × (1 + sadzba)); "
+                       "DPH = s DPH − bez DPH; zisk = round(Σ predajov − Σ nákladov) – variant A vo výpise skriptu",
+            "dph": "ANALYZA R4: DPH = zaokrúhlená suma s DPH − zaokrúhlený základ (doklad vždy sedí); v moduloch aj v zákazke. "
+                   "Stavba: 10939.11 − 8893.58 = 2045.53 (round(základ × 0,23) by dalo 2045.52)",
             "sDphModulu": "round(nezaokrúhlený predaj × (1 + sadzba)); Stavba: 10939.11 (z round(predaj) by vyšlo 10939.10)",
             "splatky": "podiel × nezaokrúhlená suma s DPH, zaokrúhliť; posledná = zaokrúhlená suma s DPH − Σ predchádzajúcich",
         },
         "sadzbaDph": ds(sadzba),
         "moduly": moduly,
         "zakazka": {
-            "bezDph": d2(sum_p), "dph": d2(sum_p * sadzba), "sDph": d2(sum_p * (1 + sadzba)), "zisk": d2(sum_p - sum_n),
+            "bezDph": d2(sum_p), "dph": d2(dph_r4(sum_p, sadzba)), "sDph": d2(sum_p * (1 + sadzba)), "zisk": d2(sum_p - sum_n),
             "naklad": d2(sum_n), "sadzba": ds(sadzba),
             "bezDphNezaokruhlene": ds(sum_p), "nakladNezaokruhleny": ds(sum_n),
             "bezRezie": {"bezDph": d2(sum_p - rez[1]), "naklad": d2(sum_n - rez[0]), "zisk": d2(sum_p - rez[1] - sum_n + rez[0])},
@@ -1466,7 +1487,7 @@ def vytvor_sucty(rozbory, sadzba, varianty, alt, st):
         },
         "stavba": {
             "sekcie": sek,
-            "sDph": d2(sdph), "dph": d2(p * sadzba),
+            "sDph": d2(sdph), "dph": d2(dph_r4(p, sadzba)),
             "splatky": [d2(spl1), d2(r2(sdph) - spl1)],
             "ciel9000": {"prirazka": ds(((Decimal("9000") / n) - 1).quantize(Decimal("1e-10"), ROUND_HALF_UP)),
                          "prirazkaZobrazena": "21.44", "predaj": "9000.00"},

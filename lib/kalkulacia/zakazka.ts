@@ -8,12 +8,18 @@ import type { Desatinne } from './desatinne'
 import { d, NULA, podiel, suma } from './desatinne'
 import { efektivnaSadzba, vypocitajDph } from './dph'
 import { vypocitajModul } from './modul'
-import type { Cislo, Rozpocet, Skupina, SuctySkupiny, VysledokModulu, VysledokZakazky } from './typy'
+import type { KontextModulu } from './modul'
+import type { Cislo, Modul, Rozpocet, Skupina, SuctySkupiny, VysledokModulu, VysledokZakazky } from './typy'
 import { vyhodnotVymery } from './vymery'
 
 export type MoznostiZakazky = {
   /** minimálna prirážka z Nastavení (kontrola „pod minimom“); neuvedené = nekontroluje sa */
   minimalnaPrirazka?: Cislo | null
+  /**
+   * Výpočet modulu (predvolene `vypocitajModul`). Obchod na klientovi sem podá zapamätanú verziu, aby sa pri zmene
+   * jednej bunky neprepočítavali nezmenené moduly. Musí vrátiť to isté ako `vypocitajModul(modul, kontext)`.
+   */
+  vypocitajModul?: (modul: Modul, kontext: KontextModulu) => VysledokModulu
 }
 
 const SKUPINY: Skupina[] = ['stavba', 'povrchy', 'interier', 'rezia']
@@ -45,8 +51,9 @@ export function vypocitajZakazku(rozpocet: Rozpocet, moznosti: MoznostiZakazky =
   let pocetZapnutych = 0
   let pocetSUpozornenim = 0
 
+  const vypocet = moznosti.vypocitajModul ?? vypocitajModul
   for (const m of moduly) {
-    const v = vypocitajModul(m, { vymery, sadzbaDph, minimalnaPrirazka: moznosti.minimalnaPrirazka ?? null })
+    const v = vypocet(m, { vymery, sadzbaDph, minimalnaPrirazka: moznosti.minimalnaPrirazka ?? null })
     vysledky[m.kod] = v
     predajeModulov[m.kod] = null
     if (!m.zapnuty) continue

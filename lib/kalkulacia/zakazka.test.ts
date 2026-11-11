@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { novaPolozka, novyModul, novyRozpocet } from '@/lib/testy/tvorba'
 
 import { cislo, d } from './desatinne'
+import type { KontextModulu } from './modul'
+import { vypocitajModul } from './modul'
+import type { Modul } from './typy'
 import { vypocitajZakazku } from './zakazka'
 
 const rozpocet = novyRozpocet({
@@ -47,6 +50,19 @@ describe('zákazka', () => {
     const z = vypocitajZakazku(rozpocet, { minimalnaPrirazka: '0.5' })
     expect([z.pocetModulovBezUpozornenia, z.pocetModulovSUpozornenim]).toEqual([1, 2])
     expect(z.moduly.a?.stav.text).toContain('upozornenie')
+  })
+
+  it('vlastný výpočet modulu (zapamätaný v obchode) dostane modul a kontext a výsledok je rovnaký', () => {
+    const volania: [string, KontextModulu][] = []
+    const vypocet = (m: Modul, k: KontextModulu) => {
+      volania.push([m.kod, k])
+      return vypocitajModul(m, k)
+    }
+    expect(vypocitajZakazku(rozpocet, { vypocitajModul: vypocet, minimalnaPrirazka: '0.1' })).toEqual(
+      vypocitajZakazku(rozpocet, { minimalnaPrirazka: '0.1' }),
+    )
+    expect(volania.map(([kod]) => kod)).toEqual(['a', 'b', 'r', 'v'])
+    expect(volania[0]?.[1]).toMatchObject({ sadzbaDph: '0.23', minimalnaPrirazka: '0.1', vymery: { hodnoty: { steny: '10' } } })
   })
 
   it('prázdna zákazka: nuly a prirážka / marža null', () => {
