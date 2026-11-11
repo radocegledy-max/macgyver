@@ -60,6 +60,17 @@ export function cisloZMedzihodnoty(hodnota: number): Cislo {
   return Number.isFinite(hodnota) && hodnota !== 0 ? String(hodnota) : '0'
 }
 
+type Beh = { animacia: JSAnimation; pomocny: { v: number }; text: Text; koncovy: string }
+
+/** Zastaví bežiace pretáčanie a vráti do textu cieľovú hodnotu (nikdy neostane visieť medzihodnota). */
+function zastav(beh: { current: Beh | null }) {
+  const b = beh.current
+  beh.current = null
+  if (!b) return
+  b.animacia.cancel()
+  b.text.nodeValue = b.koncovy
+}
+
 function prvyTextovyUzol(prvok: Element): Text | null {
   const prechod = document.createTreeWalker(prvok, NodeFilter.SHOW_TEXT)
   return prechod.nextNode() as Text | null
@@ -76,7 +87,7 @@ export function useRoll<T extends HTMLElement = HTMLElement>(
 ): RefObject<T | null> {
   const ref = useRef<T | null>(null)
   const predosla = useRef<number | null>(null)
-  const beh = useRef<{ animacia: JSAnimation; pomocny: { v: number } } | null>(null)
+  const beh = useRef<Beh | null>(null)
   const sviet = useRef(false)
   const cislo = ciel === null ? Number.NaN : Number(ciel)
   const { trvanie = 280, ease = 'outCubic', zasvietit = true, nabeh } = moznosti
@@ -89,11 +100,15 @@ export function useRoll<T extends HTMLElement = HTMLElement>(
     predosla.current = Number.isFinite(cislo) ? cislo : predosla.current
     if (od === null || !text) return
 
-    beh.current?.animacia.cancel()
-    beh.current = null
-    if (jeObmedzenyPohyb()) return // React už vykreslil cieľový text
+    zastav(beh)
+    // cieľový text = to isté, čo vykreslil React (rovnaká funkcia formátovania); nie text.nodeValue – ten môže
+    // po prerušenej animácii ukazovať medzihodnotu, ktorú React neprepíše (jeho text sa nezmenil)
+    const koncovy = ciel === null ? (text.nodeValue ?? '') : formatuj(ciel)
+    if (jeObmedzenyPohyb()) {
+      text.nodeValue = koncovy
+      return
+    }
 
-    const koncovy = text.nodeValue ?? ''
     const pomocny = { v: od }
     text.nodeValue = formatuj(cisloZMedzihodnoty(od))
     const animacia = animate(pomocny, {
@@ -107,7 +122,7 @@ export function useRoll<T extends HTMLElement = HTMLElement>(
         text.nodeValue = koncovy
       },
     })
-    beh.current = { animacia, pomocny }
+    beh.current = { animacia, pomocny, text, koncovy }
 
     if (zasvietit && !prvy && !sviet.current) {
       sviet.current = true
@@ -133,8 +148,7 @@ export function useRoll<T extends HTMLElement = HTMLElement>(
   useLayoutEffect(() => {
     const stav = { beh, predosla }
     return () => {
-      stav.beh.current?.animacia.cancel()
-      stav.beh.current = null
+      zastav(stav.beh)
       stav.predosla.current = null
     }
   }, [])
