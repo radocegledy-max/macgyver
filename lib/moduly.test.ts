@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nacitajAktivnyRozpocet } from './data/rozpocet'
 import {
   MODULY,
   SKUPINY,
@@ -49,5 +50,15 @@ describe('katalóg modulov', () => {
     expect(bezPosunuDokumentu('/zhrnutie', '/')).toBe(true)
     expect(bezPosunuDokumentu('/vymery', '/')).toBe(false)
     expect(bezPosunuDokumentu('/', '/vymery')).toBe(false)
+  })
+})
+
+describe('katalóg = moduly vzorovej zákazky z importéra', () => {
+  it('kódy, názvy, čísla (poradie) a skupiny sa zhodujú s Excelom (R19)', async () => {
+    const { rozpocet } = await nacitajAktivnyRozpocet()
+    const zImportu = [...rozpocet.moduly]
+      .sort((a, b) => a.poradie - b.poradie)
+      .map((m) => ({ cislo: m.poradie, kod: m.kod, nazov: m.nazov, skupina: m.skupina }))
+    expect(zImportu).toEqual(MODULY.map((m) => ({ cislo: m.cislo, kod: m.kod, nazov: m.nazov, skupina: m.skupina })))
   })
 })

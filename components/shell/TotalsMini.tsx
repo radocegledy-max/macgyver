@@ -1,7 +1,7 @@
 'use client'
 
 import { useRoll } from '@/lib/anim/useRoll'
-import { eur } from '@/lib/pohlady/format'
+import { eur } from '@/lib/kalkulacia/format'
 import { useUdajeShellu } from './ShellProvider'
 
 /**

@@ -7,14 +7,19 @@
  * Pri obmedzenom pohybe sa hodnota zobrazí hneď.
  *
  * ```tsx
+ * import { eur } from '@/lib/kalkulacia/format'
  * const ref = useRoll<HTMLElement>(sumy.bezDph, eur)
  * return <dd ref={ref} className="… num">{eur(sumy.bezDph)}</dd>
  * ```
  *
- * Podmienky: cieľový text je jediný (alebo prvý) textový uzol v prvku; medzihodnoty formátuje `formatuj`.
+ * Podmienky: cieľový text je jediný (alebo prvý) textový uzol v prvku. Medzihodnoty formátuje `formatuj` – tá istá
+ * funkcia enginu ako pre cieľ (`eur`, `pct` z lib/kalkulacia/format). Medzihodnota animácie je `number`; na
+ * desatinný reťazec ju prevedie jediné miesto, `cisloZMedzihodnoty`, takže formátovanie je iba v engine.
+ * `ciel` = null (napr. prirážka pri nulovom náklade, „—“) sa nepretáča.
  */
 import { animate, type EasingParam, type JSAnimation } from 'animejs'
 import { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
+import type { Cislo } from '@/lib/kalkulacia/typy'
 import { jeObmedzenyPohyb } from './pohyb'
 
 /** Zmena menšia ako toto sa neanimuje (Main:1097). */
@@ -47,6 +52,14 @@ export function zaciatokPretocenia(
   return bezi ?? predosla
 }
 
+/**
+ * Medzihodnota animácie (`number`) → desatinný reťazec pre formátovanie enginu. Jediné miesto, kde sa číslo
+ * z animácie mení na `Cislo`; zápis s exponentom („1e-7“) decimal.js prijme. Neplatné číslo → „0“.
+ */
+export function cisloZMedzihodnoty(hodnota: number): Cislo {
+  return Number.isFinite(hodnota) && hodnota !== 0 ? String(hodnota) : '0'
+}
+
 function prvyTextovyUzol(prvok: Element): Text | null {
   const prechod = document.createTreeWalker(prvok, NodeFilter.SHOW_TEXT)
   return prechod.nextNode() as Text | null
@@ -57,15 +70,15 @@ function premenna(prvok: Element, meno: string): string {
 }
 
 export function useRoll<T extends HTMLElement = HTMLElement>(
-  ciel: number | string,
-  formatuj: (hodnota: number) => string,
+  ciel: Cislo | null,
+  formatuj: (hodnota: Cislo) => string,
   moznosti: MoznostiRoll = {},
 ): RefObject<T | null> {
   const ref = useRef<T | null>(null)
   const predosla = useRef<number | null>(null)
   const beh = useRef<{ animacia: JSAnimation; pomocny: { v: number } } | null>(null)
   const sviet = useRef(false)
-  const cislo = Number(ciel)
+  const cislo = ciel === null ? Number.NaN : Number(ciel)
   const { trvanie = 280, ease = 'outCubic', zasvietit = true, nabeh } = moznosti
 
   const pretoc = useEffectEvent((prvok: T) => {
@@ -82,13 +95,13 @@ export function useRoll<T extends HTMLElement = HTMLElement>(
 
     const koncovy = text.nodeValue ?? ''
     const pomocny = { v: od }
-    text.nodeValue = formatuj(od)
+    text.nodeValue = formatuj(cisloZMedzihodnoty(od))
     const animacia = animate(pomocny, {
       v: cislo,
       duration: prvy && nabeh ? (nabeh.trvanie ?? 1100) : trvanie,
       ease: prvy && nabeh ? (nabeh.ease ?? 'outExpo') : ease,
       onUpdate: () => {
-        text.nodeValue = formatuj(pomocny.v)
+        text.nodeValue = formatuj(cisloZMedzihodnoty(pomocny.v))
       },
       onComplete: () => {
         text.nodeValue = koncovy

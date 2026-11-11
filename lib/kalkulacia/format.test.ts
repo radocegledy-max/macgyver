@@ -91,6 +91,11 @@ describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
   it('norm', () => {
     expect(norm('Zaokrúhli')).toBe('zaokruhli')
     expect(norm('ŽLTÉ Štvorce, ľad')).toBe('zlte stvorce, lad')
+    expect(norm('7 Okná')).toBe('7 okna')
+    expect(norm('Čalúnenie, Ľ, Ď, Ň, Š, Ť, Ž, Ĺ, Ŕ, Ä, Ô')).toBe('calunenie, l, d, n, s, t, z, l, r, a, o')
+    // symboly palety ostávajú (Main:1513–1517)
+    expect(norm('m² Výmery zákazky')).toBe('m² vymery zakazky')
+    expect(norm('Σ Zhrnutie')).toBe('σ zhrnutie')
   })
 
   it('fcislo – rozsah desatinných miest', () => {
