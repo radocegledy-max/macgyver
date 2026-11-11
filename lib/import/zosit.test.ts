@@ -16,6 +16,7 @@ async function zositExcelJS() {
   ws.getCell('A8').value = { formula: 'A1*2', result: 10 }
   ws.getCell('A9').value = { formula: 'A1*3' }
   ws.getCell('A10').value = { formula: '1/0', result: { error: '#DIV/0!' } }
+  ws.getCell('A11').value = { formula: 'A1*0', result: 0 }
   // zdieľaný vzorec (typy ExcelJS shareType/ref nepoznajú, zápis ich podporuje)
   ws.getCell('B1').value = { formula: 'A1+1', result: 6, shareType: 'shared', ref: 'B1:B2' } as ExcelJS.CellFormulaValue
   ws.getCell('B2').value = { sharedFormula: 'B1', result: 3 }
@@ -35,7 +36,7 @@ describe('načítanie .xlsx cez ExcelJS', () => {
     if (!h) throw new Error('chýba hárok')
     const b = (a: string) => h.bunka(a.replace(/\d+/, ''), Number(/\d+/.exec(a)?.[0]))
     expect(h.nazov).toBe('Hárok ')
-    expect(h.maxRiadok).toBe(10)
+    expect(h.maxRiadok).toBe(11)
     expect(b('A1')).toEqual({ hodnota: 5, vzorec: null, chyba: null })
     expect(b('A2')).toEqual({ hodnota: 'text', vzorec: null, chyba: null })
     expect(b('A3')).toEqual({ hodnota: true, vzorec: null, chyba: null })
@@ -46,6 +47,7 @@ describe('načítanie .xlsx cez ExcelJS', () => {
     expect(b('A8')).toEqual({ hodnota: 10, vzorec: '=A1*2', chyba: null })
     expect(b('A9')).toEqual({ hodnota: null, vzorec: '=A1*3', chyba: null })
     expect(b('A10')).toEqual({ hodnota: null, vzorec: '=1/0', chyba: '#DIV/0!' })
+    expect(b('A11')).toEqual({ hodnota: 0, vzorec: '=A1*0', chyba: null })
     expect(b('B2')).toEqual({ hodnota: 3, vzorec: '=A2+1', chyba: null })
     expect(b('C1')).toEqual({ hodnota: 'zlúčené', vzorec: null, chyba: null })
     expect(b('D2')).toEqual({ hodnota: null, vzorec: null, chyba: null })

@@ -70,8 +70,9 @@ function prevedBunku(c: ExcelJS.Cell): Bunka {
   if (c.type === ExcelJS.ValueType.Merge) return PRAZDNA_BUNKA
   const v = c.value
   if (v !== null && typeof v === 'object' && ('formula' in v || 'sharedFormula' in v)) {
-    // `c.formula` vráti aj preložený zdieľaný vzorec
-    return { vzorec: '=' + c.formula, ...prevedHodnotu(v.result) }
+    // `c.formula` vráti aj preložený zdieľaný vzorec; výsledok sa berie z `c.result`, lebo `c.value` v ExcelJS 4.4
+    // vynechá „nepravdivý“ výsledok (0, false, prázdny text)
+    return { vzorec: '=' + c.formula, ...prevedHodnotu(c.result as HodnotaExcelJS) }
   }
   return { vzorec: null, ...prevedHodnotu(v) }
 }

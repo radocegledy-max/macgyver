@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Cislo, Polozka, Rozpocet } from '@/lib/kalkulacia'
 import { NB, vypocitajPolozku, vypocitajZakazku } from '@/lib/kalkulacia'
-import { importujExcel, idPolozky, idSekcie } from '@/lib/import'
-import type { VysledokImportu } from '@/lib/import'
+import { importujExcel, idPolozky, idSekcie, nacitajZositExcel } from '@/lib/import'
+import type { VysledokImportu, Zosit } from '@/lib/import'
 import type { PolozkaMapovania } from '@/lib/testy/data'
 import { citajSubor, mapovanieImportu, seedStavby, zlateSucty } from '@/lib/testy/data'
 
@@ -18,8 +18,10 @@ const blizko = (a: Cislo, b: Cislo, tolerancia: string) => new Decimal(a).minus(
 
 let opraveny: VysledokImportu
 let povodny: VysledokImportu
+let zosit: Zosit
 
 beforeAll(async () => {
+  zosit = await nacitajZositExcel(citajSubor(OPRAVENY))
   opraveny = await importujExcel(citajSubor(OPRAVENY))
   povodny = await importujExcel(citajSubor(POVODNY))
 })
@@ -145,6 +147,34 @@ describe('import ROZPOCET_VZOR_opraveny.xlsx', () => {
       expect([v?.naklad.presne, v?.predaj.presne], m.kod).toEqual([n(m.nakladNezaokruhleny), n(m.predajNezaokruhleny)])
       expect([v?.bezCeny, v?.bezMnozstva, v?.mimoSuctu], m.kod).toEqual([m.bezCeny, m.bezMnozstva, m.mimoSuctuExcelu.length])
     }
+  })
+
+  it('súčty modulov a zákazky = uložené hodnoty priamo v hárku Zhrnutie (C predaj, D náklad, E zisk; C30–C32, E30)', () => {
+    const zhrnutie = zosit.harok('Zhrnutie')
+    if (!zhrnutie) throw new Error('chýba Zhrnutie')
+    const bunka = (stlpec: string, riadok: number) => {
+      const v = zhrnutie.bunka(stlpec, riadok).hodnota
+      if (typeof v !== 'number') throw new Error(`Zhrnutie!${stlpec}${riadok} nie je číslo`)
+      return new Decimal(String(v)).toFixed(2, Decimal.ROUND_HALF_UP)
+    }
+    const z = vypocitajZakazku(opraveny.rozpocet)
+    for (const m of zlateSucty().moduly) {
+      const v = z.moduly[m.kod]
+      const r = (m as { zhrnutieRiadok?: number }).zhrnutieRiadok as number
+      expect([v?.predaj.zaokruhlene, v?.naklad.zaokruhlene, v?.zisk.zaokruhlene], `${m.kod} (Zhrnutie riadok ${r})`).toEqual([
+        bunka('C', r),
+        bunka('D', r),
+        bunka('E', r),
+      ])
+    }
+    expect([z.predaj.zaokruhlene, z.dph.dph, z.dph.sDph, z.zisk.zaokruhlene, z.naklad.zaokruhlene]).toEqual([
+      bunka('C', 30),
+      bunka('C', 31),
+      bunka('C', 32),
+      bunka('E', 30),
+      bunka('D', 30),
+    ])
+    expect(z.bezRezie.predaj.zaokruhlene).toBe(bunka('C', 23))
   })
 
   it('súčty zákazky = Zhrnutie (66 131,21 / 15 210,18 / 81 341,39 €, zisk 10 659,20 €)', () => {
