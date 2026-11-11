@@ -5,7 +5,7 @@
  * Presnosť sa počíta bez koncových núl („12.50“ má 1 desatinné miesto). Pri aplikovaní sa číslo uloží
  * v kanonickom tvare (`kanonicke`), takže „12.50“ a „12.5“ sú v stave rozpočtu to isté.
  */
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 import type { Cislo } from '@/lib/kalkulacia'
 import { plural } from '@/lib/kalkulacia'

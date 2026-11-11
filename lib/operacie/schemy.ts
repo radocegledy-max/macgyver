@@ -4,7 +4,7 @@
  *
  * Objekty sú striktné – neznáme pole je chyba. Čísla sú desatinné reťazce (`cisla.ts`).
  */
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 import { schemaCisla } from './cisla'
 

@@ -1,7 +1,7 @@
 /**
  * Validácia operácií Zod schémami so slovenskými hláškami (bez zásahu do globálneho nastavenia Zod).
  */
-import type { z } from 'zod'
+import type { z } from '@/lib/zod'
 
 import { operaciaSchema, TYPY_OPERACII } from './schemy'
 import type { Operacia } from './typy'
