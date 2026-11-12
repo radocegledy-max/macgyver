@@ -87,5 +87,7 @@ export {
 } from './bunka'
 export type { RezimEditora, VysledokCielovejPrirazky } from './bunka'
 
+export { nastavVazbuPolozky, odstranPolozku, presunPolozku, upravUdajPolozky } from './polozky'
+
 export { davkaSchema, vysledokUlozeniaSchema } from './protokol'
 export type { Davka, KonfliktUlozenia, Ulozit, VerzieEntit, VysledokUlozenia, ZdrojZmeny } from './protokol'
