@@ -227,8 +227,10 @@ test.describe('Admin', () => {
     await page.keyboard.type('30')
     await page.keyboard.press('Enter')
     await expect(historia(page)).toHaveCount(4)
-    await page.getByRole('button', { name: 'Zavrieť panel' }).click()
+    // Späť v prehliadači zavrie panel (otvorenie pridalo záznam histórie); zoznam má novú cenu
+    await page.goBack()
     await expect(panel(page)).toBeHidden()
+    await expect(page).toHaveURL(new RegExp(`hladat=`))
     await expect(riadok(page, nazov)).toContainText(`30,00${NB}€`)
     expect(chyby).toEqual([])
   })

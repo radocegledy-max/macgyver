@@ -3,10 +3,10 @@
  * všetkých konfigurátorov, dodávatelia, merné jednotky, známe väzby na výmeru, prirážky konfigurátorov a dnešok.
  */
 import type { Cislo } from '@/lib/kalkulacia'
-import type { SablonaSekcie } from '@/lib/sprava/typy'
+import type { SekciaSablony } from './stav'
 
 export type KontextCennika = {
-  sablony: SablonaSekcie[]
+  sablony: SekciaSablony[]
   dodavatelia: { id: string; nazov: string; aktivny: boolean }[]
   jednotky: { znacka: string; nazov: string; aktivna: boolean }[]
   /** kódy výmer, na ktoré sú položky cenníka naviazané (návrhy pre pole „Väzba na výmeru“) */

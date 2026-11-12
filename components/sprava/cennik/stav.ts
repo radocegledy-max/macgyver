@@ -9,6 +9,9 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, modulPodlaKodu, MODULY } from '@/lib/moduly'
 import type { CenaPolozkyCennika, PolozkaCennika, SablonaSekcie, Strana } from '@/lib/sprava/typy'
+
+/** Šablóna sekcie, ako ju obrazovka potrebuje (bez verzie a počtov). */
+export type SekciaSablony = Pick<SablonaSekcie, 'id' | 'modulKod' | 'nazov' | 'poradie' | 'aktivna'>
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 
 /** Položiek na stranu (dátová vrstva dovolí 1–500). */
@@ -260,7 +263,7 @@ export type MoznostSekcie = {
 }
 
 /** Aktívne sekcie šablóny konfigurátora v poradí krokov (bez duplicít podľa kľúča). */
-export function sablonaModulu(sablony: readonly SablonaSekcie[], modulKod: string | null): SablonaSekcie[] {
+export function sablonaModulu<S extends SekciaSablony>(sablony: readonly S[], modulKod: string | null): S[] {
   if (modulKod === null) return []
   const videne = new Set<string>()
   return sablony
@@ -278,7 +281,7 @@ export function sablonaModulu(sablony: readonly SablonaSekcie[], modulKod: strin
  * Možnosti filtra sekcie zvoleného konfigurátora: sekcie šablóny v poradí (aj prázdne), potom sekcie mimo šablóny,
  * ktoré majú položky (podľa názvu), nakoniec „Nezaradené“ (ak v nich niečo je). Zvolená sekcia je v zozname vždy.
  */
-export function moznostiSekcii(sablona: readonly SablonaSekcie[], pocty: readonly PocetSekcie[], zvolena: string | null): MoznostSekcie[] {
+export function moznostiSekcii(sablona: readonly SekciaSablony[], pocty: readonly PocetSekcie[], zvolena: string | null): MoznostSekcie[] {
   const podlaKluca = new Map(pocty.map((p) => [p.kluc, p]))
   const out: MoznostSekcie[] = sablona.map((s) => ({ hodnota: s.nazov.trim(), nazov: s.nazov.trim(), pocet: podlaKluca.get(klucSekcie(s.nazov))?.pocet ?? 0, mimoSablony: false }))
   const vSablone = new Set(out.map((m) => klucSekcie(m.hodnota)))

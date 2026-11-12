@@ -63,7 +63,7 @@ export default async function CennikStranka({ searchParams }: PageProps<'/sprava
   for (const p of cely.polozky) if (p.modulKod) prirazky[p.modulKod] ??= p.prirazka
   if (nastavenia?.ok) for (const m of nastavenia.moduly) prirazky[m.kod] = m.efektivnaPrirazka
   const kontext: KontextCennika = {
-    sablony: sablony.sablony,
+    sablony: sablony.sablony.map(({ id, modulKod, nazov, poradie, aktivna }) => ({ id, modulKod, nazov, poradie, aktivna })),
     dodavatelia: dodavatelia.dodavatelia.map((d) => ({ id: d.id, nazov: d.nazov, aktivny: d.aktivny })),
     jednotky: jednotky.jednotky.map((j) => ({ znacka: j.znacka, nazov: j.nazov, aktivna: j.aktivna })),
     vazby: [...new Set(cely.polozky.flatMap((p) => (p.predvolenaVazba ? [p.predvolenaVazba] : [])))].sort(),
