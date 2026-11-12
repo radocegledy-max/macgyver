@@ -229,7 +229,7 @@ ${zaokr(z.zaokruhlenieModulov)}
     <tbody>${moduly}</tbody>
   </table>
   ${rezia}
-  ${sucty(z.sumy, p.prenesenieDanovejPovinnosti)}
+  <div class="zaver">${sucty(z.sumy, p.prenesenieDanovejPovinnosti)}</div>
 </section>`
 }
 
