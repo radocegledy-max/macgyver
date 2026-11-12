@@ -46,6 +46,8 @@ import { zamietniNavrhVsade } from './zamietnutie'
 
 /** Automatická kontrola po zmene modulu – až po pauze, nie pri každej zmene (ms). */
 export const ODSTUP_KONTROLY = 700
+/** Prvá kontrola po otvorení Stavby (ms) – až po prechode z dlaždice a nábehu obsahu. */
+export const PRVA_KONTROLA = 600
 
 /** Panel prekrýva celé prekrytie (pod 768 px – `@tab`) → modálny dialóg. */
 const DOTAZ_MODALNY = '(width < 48rem)'
@@ -435,7 +437,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   )
   useEffect(() => {
     if (podpisKontroly === null) return
-    const t = setTimeout(() => void kontroluj(), prvaKontrola.current ? 0 : ODSTUP_KONTROLY)
+    // prvá kontrola až po otvorení Stavby a nábehu (nepretekať sa s prvými úpravami), potom vždy po pauze
+    const t = setTimeout(() => void kontroluj(), prvaKontrola.current ? PRVA_KONTROLA : ODSTUP_KONTROLY)
     return () => clearTimeout(t)
   }, [podpisKontroly])
 
