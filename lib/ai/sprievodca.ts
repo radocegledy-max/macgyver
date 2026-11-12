@@ -23,7 +23,8 @@ import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import type { Davka, Operacia } from '@/lib/operacie'
 import { aplikujDavku, dotknuteEntity, naPresnost, operacieSchema, rozdielDavky } from '@/lib/operacie'
-import { predvoleneZNastaveni, prazdnyRozpocet, zalozPrazdnuZakazkuDb } from '@/lib/data/jadro/zakazky'
+import { operacieChybajucichSekcii } from '@/lib/cennik/sekcie'
+import { predvoleneZNastaveni, prazdnyRozpocet, sablonaNovejZakazkyDb, sablonaPreSprievodcu, zalozPrazdnuZakazkuDb, type SablonaNovejZakazky } from '@/lib/data/jadro/zakazky'
 import { nacitajVerziuVTransakcii } from '@/lib/data/jadro/riadky'
 import { ulozDavkuDb } from '@/lib/data/jadro/ukladanie'
 
@@ -200,9 +201,16 @@ function operacieVymer(odhad: { kod: string; hodnota: Cislo }[]): Operacia[] {
  * množstvo × koeficient kategórie položky, koeficient 0 = položka (a prázdna sekcia) vypadne. Väzby na výmery ostanú
  * (množstvá sa prepočítajú z odhadu výmer); opakované sekcie (3 × „Interiérové dvere“) sa vezmú toľkokrát, koľko treba.
  */
-function operacieModuluZoVzoru(vzor: Modul | undefined, kod: string, noveId: () => string, vymery: ReadonlySet<string>, odhad: KontextOdhadu): Operacia[] {
+function operacieModuluZoVzoru(
+  vzor: Modul | undefined,
+  kod: string,
+  noveId: () => string,
+  vymery: ReadonlySet<string>,
+  odhad: KontextOdhadu,
+  prirazka: Cislo | undefined,
+): Operacia[] {
   if (!vzor) return []
-  const ops: Operacia[] = [{ typ: 'modul.uprav', modul: kod, zmeny: { prirazka: vzor.prirazka, poznamky: vzor.poznamky, termin: vzor.termin, platby: vzor.platby } }]
+  const ops: Operacia[] = [{ typ: 'modul.uprav', modul: kod, zmeny: { prirazka: prirazka ?? vzor.prirazka, poznamky: vzor.poznamky, termin: vzor.termin, platby: vzor.platby } }]
   const sekcie = [...vzor.sekcie].sort((a, b) => a.poradie - b.poradie)
   const polozkySekcie = (id: string) => vzor.polozky.filter((x) => x.sekciaId === id).sort((a, b) => a.poradie - b.poradie)
   // opakované výskyty: pravidlo s `vyskyty` → poradie sekcie medzi sekciami toho istého pravidla
@@ -252,9 +260,30 @@ export type ZakladPlanu = {
   chyba: readonly string[]
 }
 
-/** Deterministický základ plánu nad prázdnym rozpočtom (18 modulov z Nastavení). */
-export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpocet | null, noveId: () => string): ZakladPlanu {
-  const moduly = sablonaModulov(v)
+/** Čo zo Správy (Konfigurátory) platí pre plán sprievodcu. */
+export type SpravaPrePlan = {
+  /** moduly, ktoré sú v Správe pre nové zákazky vypnuté – plán ich ponúkne vypnuté (používateľ ich môže zapnúť) */
+  vypnute?: ReadonlySet<string>
+  /** predvolené prirážky modulov zo Správy (prednosť pred prirážkou modulu vzoru) */
+  prirazky?: Readonly<Record<string, Cislo>>
+}
+
+/** Plán zo Správy: vypnuté moduly a nastavené prirážky (moduly bez nastavenej prirážky si ju vezmú zo vzoru). */
+export function spravaPrePlan(s: SablonaNovejZakazky): SpravaPrePlan {
+  const vypnute = new Set<string>()
+  const prirazky: Record<string, Cislo> = {}
+  for (const [kod, m] of Object.entries(s.moduly)) {
+    if (!m.zapnuty) vypnute.add(kod)
+    if (m.prirazka !== null) prirazky[kod] = m.prirazka
+  }
+  return { vypnute, prirazky }
+}
+
+const DOVOD_VYPNUTY_V_SPRAVE = 'V Správe je tento konfigurátor pre nové zákazky vypnutý – zapnite ho, ak ho zákazka potrebuje.'
+
+/** Deterministický základ plánu nad prázdnym rozpočtom (18 modulov z Nastavení a Správy). */
+export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpocet | null, noveId: () => string, sprava: SpravaPrePlan = {}): ZakladPlanu {
+  const moduly = sablonaModulov(v).map((m) => (m.zapnuty && sprava.vypnute?.has(m.kod) ? { ...m, zapnuty: false, dovod: DOVOD_VYPNUTY_V_SPRAVE } : m))
   const vymery = odhadVymer(v)
   const rozsah = druhRozsahu(v)
   const ops: Operacia[] = operacieVymer(vymery)
@@ -274,7 +303,7 @@ export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpoce
   }
   for (const m of moduly) {
     if (!m.zapnuty) ops.push({ typ: 'modul.uprav', modul: m.kod, zmeny: { zapnuty: false } })
-    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody, odhad))
+    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody, odhad, sprava.prirazky?.[m.kod]))
   }
   const a = aplikujDavku(prazdny, ops)
   if (!a.ok) throw new Error(`Základ plánu: ${a.chyba.sprava}`)
@@ -440,9 +469,10 @@ function nazovPlanu(v: VstupSprievodcu): string {
 export async function planSprievodcu(k: KontextPoziadavky, vstup: VstupSprievodcu, pdf?: { nazov: string; base64: string } | null): Promise<VysledokSprievodcu> {
   const noveId = k.noveId ?? (() => crypto.randomUUID())
   const data = dataPoziadavky(k)
-  const prazdny = prazdnyRozpocet(await predvoleneZNastaveni(k.db))
+  const sablona = await sablonaNovejZakazkyDb(k.db)
+  const prazdny = prazdnyRozpocet(await predvoleneZNastaveni(k.db), sablonaPreSprievodcu(sablona))
   const vzor = await data.vzor()
-  const zaklad = zakladPlanu(vstup, prazdny, vzor, noveId)
+  const zaklad = zakladPlanu(vstup, prazdny, vzor, noveId, spravaPrePlan(sablona))
   const rozsah = druhRozsahu(vstup)
   const dovodyVymer = new Map(zaklad.vymery.map((x) => [x.kod, x.dovod]))
   const upozornenia: string[] = vzor ? [...zaklad.chyba] : ['Vzorová zákazka v databáze nie je – plán nemá úvodné položky.']
@@ -544,9 +574,10 @@ export function operaciePodlaVolby(operacie: readonly Operacia[], planModuly: re
 }
 
 /**
- * Použije plán: v jednej transakcii založí prázdnu zákazku (18 modulov z Nastavení) a uloží jednu dávku operácií
- * plánu so zdrojom `ai` a `navrhId` (návrh sa označí ako prijatý). Vráti aj inverzné operácie (jedno Späť).
- * Oprávnenie overuje volajúci (`akcie.ts`).
+ * Použije plán: v jednej transakcii založí prázdnu zákazku (18 modulov, prirážky z Nastavení a Správy, bez sekcií)
+ * a uloží jednu dávku operácií plánu so zdrojom `ai` a `navrhId` (návrh sa označí ako prijatý); dávka na konci doplní
+ * sekcie šablóny, ktoré plán nemá (konfigurátor nie je prázdny ani pri vypnutom module). Vráti aj inverzné operácie
+ * (jedno Späť). Oprávnenie overuje volajúci (`akcie.ts`).
  */
 export async function pouziPlanDb(db: Databaza, ktoId: string, planId: string, volby: VolbyPlanu): Promise<VysledokPouzitiaPlanu> {
   const [n] = await db.select().from(aiNavrh).where(and(eq(aiNavrh.id, planId), eq(aiNavrh.typ, 'plan')))
@@ -559,9 +590,18 @@ export async function pouziPlanDb(db: Databaza, ktoId: string, planId: string, v
   const nazov = volby.nazov?.trim() || (obsah.vstup ? nazovPlanu(obsah.vstup) : n.nazov) || 'Nový rozpočet'
 
   return db.transaction(async (tx) => {
-    const zalozena = await zalozPrazdnuZakazkuDb(tx, { nazov: nazov.slice(0, 200), klient: { meno: '', adresa: '', email: '', telefon: '', poznamka: '' } }, ktoId)
+    const sablona = await sablonaNovejZakazkyDb(tx)
+    const zalozena = await zalozPrazdnuZakazkuDb(
+      tx,
+      { nazov: nazov.slice(0, 200), klient: { meno: '', adresa: '', email: '', telefon: '', poznamka: '' } },
+      ktoId,
+      sablonaPreSprievodcu(sablona),
+    )
     const stav = await nacitajVerziuVTransakcii(tx, zalozena.verziaId)
     if (!stav) throw new Error('Nová verzia sa nenačítala.')
+    const plan = aplikujDavku(stav.rozpocet, operacie)
+    if (!plan.ok) return { ok: false as const, dovod: 'neplatne' as const, sprava: `Plán sa nedá použiť: ${plan.chyba.dovod}` }
+    operacie.push(...operacieChybajucichSekcii(plan.rozpocet, sablona.sekcie, () => crypto.randomUUID()))
     const a = aplikujDavku(stav.rozpocet, operacie)
     if (!a.ok) return { ok: false as const, dovod: 'neplatne' as const, sprava: `Plán sa nedá použiť: ${a.chyba.dovod}` }
     await tx.update(aiNavrh).set({ verziaId: zalozena.verziaId, operacie }).where(eq(aiNavrh.id, planId))

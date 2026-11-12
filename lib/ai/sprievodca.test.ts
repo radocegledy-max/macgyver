@@ -5,7 +5,7 @@ import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
 import { aplikujDavku } from '@/lib/operacie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
-import { druhRozsahu, odhadSumy, odhadVymer, operaciePodlaVolby, overVstupSprievodcu, sablonaModulov, zakladPlanu } from './sprievodca'
+import { druhRozsahu, odhadSumy, odhadVymer, operaciePodlaVolby, overVstupSprievodcu, sablonaModulov, spravaPrePlan, zakladPlanu } from './sprievodca'
 import type { VstupSprievodcu } from './typy'
 
 function vstup(z: Partial<VstupSprievodcu>): VstupSprievodcu {
@@ -77,6 +77,22 @@ describe('sprievodca – deterministický základ bez AI', () => {
     expect(z.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')!.polozky).toHaveLength(51)
     // tá istá dávka sa dá aplikovať znova na prázdny rozpočet (pouziPlan)
     expect(aplikujDavku(prazdny(), z.operacie).ok).toBe(true)
+  })
+
+  it('Správa: modul vypnutý pre nové zákazky plán ponúkne vypnutý s dôvodom; nastavená prirážka má prednosť pred vzorom', () => {
+    const sprava = spravaPrePlan({
+      moduly: { svietidla: { zapnuty: false, prirazka: null }, 'stavba-praca': { zapnuty: true, prirazka: '0.33' } },
+      sekcie: { 'stavba-praca': ['Práce búracie'] },
+    })
+    expect([...(sprava.vypnute ?? [])]).toEqual(['svietidla'])
+    expect(sprava.prirazky).toEqual({ 'stavba-praca': '0.33' })
+    const z = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId, sprava)
+    expect(z.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, dovod: expect.stringContaining('V Správe') })
+    expect(z.rozpocet.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, polozky: [] })
+    expect(z.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')?.prirazka).toBe('0.33')
+    // modul, ktorý sprievodca aj tak vypína, ostane s vlastným dôvodom
+    const k = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId, { vypnute: new Set(['klimatizacie']) })
+    expect(k.moduly.find((m) => m.kod === 'klimatizacie')?.dovod).not.toContain('V Správe')
   })
 
   it('odhad sumy s rozptylom počíta engine; najmenší rozptyl podľa rozsahu', () => {

@@ -2,6 +2,8 @@
  * Cenník modulu po sekciách v poradí šablóny (kroky konfigurátora) a párovanie názvov sekcií. Názov sekcie sa páruje
  * bez ohľadu na veľkosť písmen a okrajové medzery (rovnako ako jedinečnosť v `sablona_sekcie`).
  */
+import type { Rozpocet } from '@/lib/kalkulacia'
+import type { Operacia } from '@/lib/operacie'
 import type { SablonaSekcieCennika } from './typy'
 
 /** Kľúč názvu sekcie na párovanie: orezaný, malými písmenami („ Práce búracie “ = „práce búracie“). */
@@ -76,4 +78,21 @@ export function chybajuceSekcie(sablona: readonly SablonaSekcieCennika[], sekcie
       return true
     })
     .map((s) => s.nazov.trim())
+}
+
+/**
+ * Operácie `sekcia.pridaj` (na koniec modulu) pre sekcie šablóny, ktoré modul zákazky ešte nemá – napr. po použití
+ * plánu sprievodcu. `sekcie` = kód modulu → názvy šablóny v poradí; neznámy modul sa preskočí.
+ */
+export function operacieChybajucichSekcii(
+  rozpocet: Rozpocet,
+  sekcie: Readonly<Record<string, readonly string[]>>,
+  noveId: () => string,
+): Operacia[] {
+  const ops: Operacia[] = []
+  for (const m of rozpocet.moduly) {
+    const sablona = (sekcie[m.kod] ?? []).map((nazov, i) => ({ id: String(i), nazov, poradie: i }))
+    for (const nazov of chybajuceSekcie(sablona, m.sekcie)) ops.push({ typ: 'sekcia.pridaj', modul: m.kod, sekcia: { id: noveId(), nazov } })
+  }
+  return ops
 }

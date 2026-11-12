@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Vymera } from '@/lib/kalkulacia'
-import { aplikujOperaciu, pridajPolozku } from '@/lib/operacie'
+import { aplikujDavku, aplikujOperaciu, pridajPolozku } from '@/lib/operacie'
 import { malyRozpocet } from '@/lib/testy/operacie'
 import { novaPolozka as polozkaTestu } from '@/lib/testy/tvorba'
 
@@ -15,6 +15,7 @@ import {
   jeMjVymery,
   klucPredmetu,
   klucSekcie,
+  operacieChybajucichSekcii,
   najdiVCenniku,
   parovanieModulu,
   polozkaZCennika,
@@ -219,6 +220,18 @@ describe('sekcie', () => {
     expect(chybajuceSekcie(sablona, [{ nazov: 'práce murárske' }])).toEqual(['Práce búracie'])
     expect(chybajuceSekcie([...sablona, { id: 'x', nazov: ' ', poradie: 9 }], [])).toEqual(['Práce búracie', 'Práce murárske'])
     expect(klucSekcie('  Práce  ')).toBe('práce')
+  })
+
+  it('operácie chýbajúcich sekcií šablóny: na koniec modulu, existujúce (aj inak napísané) a neznámy modul sa preskočia', () => {
+    const r = malyRozpocet()
+    let i = 0
+    const ops = operacieChybajucichSekcii(r, { m1: ['Druhá', 'Nová A', 'nová a', 'Nová B'], m9: ['X'] }, () => `n${++i}`)
+    expect(ops).toEqual([
+      { typ: 'sekcia.pridaj', modul: 'm1', sekcia: { id: 'n1', nazov: 'Nová A' } },
+      { typ: 'sekcia.pridaj', modul: 'm1', sekcia: { id: 'n2', nazov: 'Nová B' } },
+    ])
+    const v = aplikujDavku(r, ops)
+    expect(v.ok && v.rozpocet.moduly[0]?.sekcie.map((s) => s.nazov)).toEqual(['Prvá', 'Druhá', 'Tretia', 'Nová A', 'Nová B'])
   })
 })
 
