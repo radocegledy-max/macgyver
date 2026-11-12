@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { otvorStranku } from './priprava/hydratacia'
+import { otvorTabulku } from './priprava/modul'
 
 // Rozcestník: hodnoty z enginu, rozloženie 1440 / 1024 / 390, filtre a hľadanie, klávesnica, prechod
 // dlaždica ↔ konfigurátor (klik, Esc, Späť v prehliadači), obmedzený pohyb a 3D maketa.
@@ -177,7 +178,9 @@ test.describe('prechod dlaždica ↔ konfigurátor', () => {
     await expect(ram.locator('dl')).toContainText(suma('Prirážka20,0 %'))
     await expect(ram.locator('dl')).toContainText(suma('Marža16,7 %'))
     await expect(ram).toContainText(suma('4 položky bez ceny'))
-    // obsah konfigurátora Stavby pod hlavičkou
+    // obsah konfigurátora Stavby pod hlavičkou: predvolený pohľad Konfigurátor (kroky = sekcie), v Tabuľke výmery bytu
+    await expect(ram.getByRole('navigation', { name: 'Sekcie konfigurátora' })).toBeVisible()
+    await otvorTabulku(page)
     await expect(ram.getByRole('heading', { level: 2, name: 'Výmery bytu' })).toBeVisible()
     const clip = await page.evaluate(() => (window as unknown as { __clip: string[] }).__clip)
     expect(clip.some((c) => /^inset\(.+round \d/.test(c)), 'clip-path počas otvárania').toBe(true)

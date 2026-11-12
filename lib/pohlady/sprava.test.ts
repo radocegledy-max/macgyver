@@ -34,14 +34,16 @@ describe('zoznam obrazoviek Správy', () => {
   })
 
   it('Admin vidí všetko; Rozpočtár iba dodávateľov a číselníky (na čítanie); Len na čítanie Správu nevidí', () => {
-    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['dodavatelia', 'ciselniky', 'konfiguratory', 'pouzivatelia', 'firma', 'ai', 'historia'])
-    expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['dodavatelia', 'ciselniky'])
+    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky', 'konfiguratory', 'pouzivatelia', 'firma', 'ai', 'historia'])
+    expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky'])
     expect(obrazovkySpravy('citatel')).toEqual([])
     expect(vidiSpravu('admin')).toBe(true)
     expect(vidiSpravu('rozpoctar')).toBe(true)
     expect(vidiSpravu('citatel')).toBe(false)
     expect(smieVidietSpravu('ai', 'admin')).toBe(true)
     expect(smieVidietSpravu('ai', 'rozpoctar')).toBe(false)
+    expect(smieVidietSpravu('cennik', 'rozpoctar')).toBe(true)
+    expect(smieVidietSpravu('cennik', 'citatel')).toBe(false)
     expect(smieVidietSpravu('ciselniky', 'rozpoctar')).toBe(true)
     expect(smieVidietSpravu('konfiguratory', 'rozpoctar')).toBe(false)
     expect(smieVidietSpravu('historia', 'rozpoctar')).toBe(false)
@@ -60,6 +62,7 @@ describe('zoznam obrazoviek Správy', () => {
   it('paleta: obrazovky Správy podľa roly, až pri hľadaní', () => {
     const p = polozkySpravyVPalete('admin')
     expect(p.map((x) => [x.tag, x.nazov, x.druh, x.odZnakov, 'href' in x.ciel ? x.ciel.href : ''])).toEqual([
+      ['C', 'Cenník', 'Správa', 1, '/sprava/cennik'],
       ['D', 'Dodávatelia', 'Správa', 1, '/sprava/dodavatelia'],
       ['#', 'Číselníky', 'Správa', 1, '/sprava/ciselniky'],
       ['K', 'Konfigurátory', 'Správa', 1, '/sprava/konfiguratory'],
@@ -68,7 +71,7 @@ describe('zoznam obrazoviek Správy', () => {
       ['AI', 'AI', 'Správa', 1, '/sprava/ai'],
       ['H', 'História zmien', 'Správa', 1, '/sprava/historia'],
     ])
-    expect(polozkySpravyVPalete('rozpoctar').map((x) => x.nazov)).toEqual(['Dodávatelia', 'Číselníky'])
+    expect(polozkySpravyVPalete('rozpoctar').map((x) => x.nazov)).toEqual(['Cenník', 'Dodávatelia', 'Číselníky'])
     expect(polozkySpravyVPalete('citatel')).toEqual([])
   })
 })

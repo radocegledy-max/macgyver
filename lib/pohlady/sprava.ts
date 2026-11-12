@@ -34,6 +34,13 @@ export type ObrazovkaSpravy = {
 /** Obrazovky Správy v poradí navigácie (poradie podľa Koncept 2 §4). */
 export const OBRAZOVKY_SPRAVY = [
   {
+    kluc: 'cennik',
+    nazov: 'Cenník',
+    popis: 'Položky, z ktorých sa skladajú konfigurátory: nákup, predaj a história cien, dodávatelia, import a export.',
+    vidia: ['admin', 'rozpoctar'],
+    tag: 'C',
+  },
+  {
     kluc: 'dodavatelia',
     nazov: 'Dodávatelia',
     popis: 'Firmy, od ktorých nakupujete: kontakty, IČO a ich položky v cenníku.',

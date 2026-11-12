@@ -196,7 +196,7 @@ test.describe('Rozpočtár', () => {
   test('vidí dodávateľov na čítanie: Správa v navigácii, bez pridania a úprav, detail bez formulára', async ({ page }) => {
     iba1440()
     await otvorStranku(page, '/sprava')
-    await expect(page.getByRole('navigation', { name: 'Správa' }).getByRole('link')).toHaveText(['Prehľad', 'Dodávatelia', 'Číselníky'])
+    await expect(page.getByRole('navigation', { name: 'Správa' }).getByRole('link')).toHaveText(['Prehľad', 'Cenník', 'Dodávatelia', 'Číselníky'])
     await page.getByRole('navigation', { name: 'Správa' }).getByRole('link', { name: 'Dodávatelia' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Dodávatelia' })).toBeVisible()
     await expect(page.getByText('Dodávateľov upravuje administrátor')).toBeVisible()

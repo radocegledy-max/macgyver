@@ -15,7 +15,7 @@ import { useObchod, useRozpocet } from '@/lib/store/react'
 import { oznamCitacke } from './oznamenie'
 import { Pole, PoleTextu } from './Pole'
 import { PriceModeEditor } from './PriceModeEditor'
-import { useKonfigurator } from './KonfiguratorKontext'
+import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
 
 const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm'
 /** popis (pri Oknách a Svietidlách desiatky riadkov): výška podľa textu, Enter = nový riadok ako v Poznámkach */
@@ -33,6 +33,16 @@ export type ItemDetailProps = {
   /** vyhodnotené výmery zákazky (engine) – hodnoty vo výbere väzby */
   vymery: VyhodnoteneVymery
   nazovVymery: (kod: string) => string
+  /**
+   * Kam dať focus po „Odstrániť položku“ (Konfigurátor: „Pridať“ karty cenníka). Bez neho ďalší riadok sekcie, za
+   * poslednou „Pridať položku“ (Tabuľka).
+   */
+  poOdstraneni?: () => void
+  /**
+   * `karta` = detail v karte Konfigurátora (užší stĺpec): editor ceny nad poľami, nie vedľa nich. Predvolene vedľa
+   * seba od 1 024 px (riadok Tabuľky, Main:538–569).
+   */
+  rozlozenie?: 'riadok' | 'karta'
 }
 
 /**
@@ -48,7 +58,7 @@ export type ItemDetailProps = {
  * - riadok akcií (R58, iba s právom meniť): „Presunúť do sekcie“ (výber + tlačidlo – výber sám nič nepresúva, šípky
  *   v zatvorenom výbere by inak presúvali položku pri každom stlačení) a „Odstrániť položku“ (tvar „Odstrániť výmeru“).
  */
-export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVymery }: ItemDetailProps) {
+export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVymery, poOdstraneni, rozlozenie = 'riadok' }: ItemDetailProps) {
   const obchod = useObchod()
   const { kod, upravy, zapis, vykonaj, nove, prepniDetail, skocNaPolozku, korenRef } = useKonfigurator()
   const zoznamVymer = useRozpocet((s) => s.rozpocet.vymery)
@@ -109,11 +119,15 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
       prepniDetail(p.id)
       vykonaj(ops)
     })
-    const sekcia = koren?.querySelector(`[data-sec="${CSS.escape(p.sekciaId)}"]`)
-    const fokus = dalsia
-      ? koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(dalsia)}"] button[aria-expanded]`)
-      : [...(sekcia?.querySelectorAll<HTMLElement>('button') ?? [])].find((b) => b.textContent?.trim() === 'Pridať položku')
-    fokus?.focus()
+    if (poOdstraneni) {
+      poOdstraneni()
+    } else {
+      const sekcia = koren?.querySelector(`[data-sec="${CSS.escape(p.sekciaId)}"]`)
+      const fokus = dalsia
+        ? koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(dalsia)}"] [${ATRIBUT_TLACIDLA_DETAILU}]`)
+        : [...(sekcia?.querySelectorAll<HTMLElement>('button') ?? [])].find((b) => b.textContent?.trim() === 'Pridať položku')
+      fokus?.focus()
+    }
     oznamCitacke(koren ?? null, `Položka „${nazov}“ je odstránená.`)
   }
 
@@ -132,7 +146,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
 
   return (
     <div data-detail className="mt-2 rounded-2xl bg-card-2 p-4">
-      <div className="grid gap-6 @lap:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <div className={rozlozenie === 'karta' ? 'grid gap-5' : 'grid gap-6 @lap:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]'}>
         <PriceModeEditor polozka={p} vysledok={vysledok} prirazkaModulu={prirazkaModulu} />
         <div className="grid min-w-0 content-start gap-3 @tab:grid-cols-2">
           {(nove.has(p.id) || p.predmet === '') && (

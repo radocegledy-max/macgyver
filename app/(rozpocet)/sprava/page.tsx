@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { cache } from 'react'
 import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
+import { textPoctuCennika } from '@/components/sprava/cennik/stav'
 import { PrehladSpravy, type KartaSpravy } from '@/components/sprava/PrehladSpravy'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { udajeNastaveni } from '@/lib/data/nastavenia'
@@ -20,6 +21,7 @@ import {
 import {
   historiaZmien,
   nastaveniaKonfiguratorov,
+  zoznamCennika,
   zoznamDodavatelov,
   zoznamMernychJednotiek,
   zoznamSablonMiestnosti,
@@ -38,6 +40,10 @@ const nastavenia = cache(() => udajeNastaveni())
  * Nová obrazovka Správy sem môže pridať riadok; bez neho má karta iba popis. Zlyhanie dotazu stav iba vynechá.
  */
 const POCTY: Partial<Record<KlucSpravy, Pocet>> = {
+  cennik: async () => {
+    const [vsetky, bezCeny] = await Promise.all([zoznamCennika({ naStranu: 1 }), zoznamCennika({ naStranu: 1, bezCeny: true })])
+    return vsetky.ok && bezCeny.ok ? textPoctuCennika(vsetky.spolu, bezCeny.spolu) : null
+  },
   pouzivatelia: async () => {
     const v = await zoznamPouzivatelov()
     return v.ok ? textPoctuPouzivatelov(v.pouzivatelia) : null

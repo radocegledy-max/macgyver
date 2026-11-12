@@ -8,6 +8,7 @@ import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { zostavHlavicku, zostavPonuku } from '../lib/klient/zostav.ts'
 import { bezUdajov, najdiZakazane, normalizujText, textyUdajov, zakazanePodoby } from '../lib/testy/strazca.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { otvorTabulku } from './priprava/modul'
 import { archivujZakazkyPodlaNazvu, rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { test } from './priprava/test'
@@ -116,6 +117,8 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
   await page.locator('[data-rz="hub"] [data-tile="1"]').click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
   await stavbaPripravena(page)
+  // výmery bytu a mriežka sú v pohľade Tabuľka (predvolený je Konfigurátor – výber z cenníka)
+  await otvorTabulku(page)
   const steny = page.locator('[data-rz="ovl"] [data-k="v:steny"]:visible')
   const povodneSteny = await steny.inputValue()
   expect(povodneSteny).toBe('144,20')

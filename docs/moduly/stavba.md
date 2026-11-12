@@ -10,6 +10,25 @@ nad rámec dizajnu, je v `docs/ODCHYLKY.md`. Návod pre rozpočtára je v `docs/
 Záväzné ostáva: `docs/PRAVIDLA-VYVOJA.md` (pravidlá kódu), dizajn `docs/dizajn/artboardy/Main.dc.html`, rozhodnutia
 `docs/ANALYZA.md` §4 a architektúra §5.
 
+## Pohľady modulu (KONCEPT-2 §3)
+
+Lišta modulu prepína tri pohľady; zvolený je aj v adrese (`?pohlad=tabulka`, `?pohlad=klient`, Konfigurátor je bez
+parametra), takže sa dá poslať odkaz a testy vedia otvoriť Tabuľku priamo (`e2e/priprava/modul.ts`).
+
+| Pohľad | Čo ukazuje | Kde |
+|---|---|---|
+| **Konfigurátor** (predvolený) | výber z cenníka firmy: kroky = sekcie (vľavo, pod 1 024 px vodorovný pás), karty položiek cenníka (Pridať → stepper, z výmery, Podrobnosti = `ItemDetail`, Odobrať, Pridať ďalšiu), hľadanie v celom cenníku modulu a filter dodávateľa, položky mimo cenníka s „Uložiť do cenníka“, vlastná položka s našepkávaním z cenníka firmy, súhrn (od 1 280 px vpravo, inak lepkavý pás dole) s prirážkou a „Ponuka pre klienta“ (`/ponuka`) | `components/modul/vyber/*`, čisté funkcie `lib/konfigurator/vyber.ts` |
+| **Tabuľka** | dnešná mriežka (všetko nižšie v tomto dokumente) | `Tabulka` v `Konfigurator.tsx` |
+| **Pre klienta** | náhľad zo serverom zostaveného objektu bez nákupu (R40) | `ClientPreview.tsx` |
+
+Cenník modulu (`cennikModulu`) a merné jednotky (`zoznamMernychJednotiek`) načíta stránka modulu na serveri; Čitateľ
+cenník nedostane (`pristup`) a vidí kroky a vybrané položky bez ovládania. Krok je sekcia cenníka v poradí šablóny
+spárovaná so sekciou zákazky podľa názvu (`krokyVyberu`), za nimi sekcie zákazky mimo cenníka; sekcia, ktorú zákazka
+ešte nemá, vznikne pri prvom výbere v tej istej dávke (`pridanieZCennika`, vloží sa za sekciu predchádzajúceho kroku).
+Každá akcia je jedna dávka operácií (Späť, AuditLog, kontrola verzií); množstvo 0 alebo „−“ pri 1 položku odoberie.
+Skoky (paleta, hlavička, „Zostáva doriešiť“, Výmery, asistent) otvoria krok položky, zvýraznia ju a dajú focus do
+Množstva (stepper `q:`) alebo do Nákup / MJ v Podrobnostiach; v Tabuľke ostávajú v Tabuľke.
+
 ## Ako je konfigurátor poskladaný
 
 ```

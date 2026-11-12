@@ -12,7 +12,7 @@ import { useObchod } from '@/lib/store/react'
 import { GhostRowPolozky } from './GhostRow'
 import { ItemCell } from './ItemCell'
 import { ItemDetail } from './ItemDetail'
-import { useKonfigurator } from './KonfiguratorKontext'
+import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
 
 /** Mriežka riadku a hlavičky stĺpcov (Main:1849–1850): < 768 px karta, od 768 px 7 stĺpcov, od 1 280 px 8. */
 export const MRIEZKA_RIADKU =
@@ -154,6 +154,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
         </p>
         <button
           type="button"
+          {...{ [ATRIBUT_TLACIDLA_DETAILU]: '' }}
           onClick={prepni}
           aria-expanded={otvoreny}
           aria-label={`Detail položky ${nazov}`}

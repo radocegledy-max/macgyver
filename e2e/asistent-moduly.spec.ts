@@ -8,6 +8,7 @@ import { aplikujDavku } from '../lib/operacie/aplikuj.ts'
 import { doplnCenu } from '../lib/operacie/bunka.ts'
 import { odstranPolozkuZakazky, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 
 // Asistent a kontrola mimo Stavby (ANALYZA R41, R56): návrh ceny z mocku AI (e2e/ai-mock.json) → Prijať → súčet
@@ -103,7 +104,7 @@ const spat = (page: Page) => page.locator('[data-rz="konfigurator"]').getByRole(
 async function otvorModul(page: Page, kod: string) {
   await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, `/modul/${kod}`)
+  await otvorStranku(page, adresaModulu(kod))
   await pockajNaHydrataciu(page)
   await expect(page.locator(`[data-rz="konfigurator"][data-modul="${kod}"][data-pripravene]`)).toBeVisible()
 }

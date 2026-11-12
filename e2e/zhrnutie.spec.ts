@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Zhrnutie („modul 19“ v ráme konfigurátora): zlaté súčty, réžia zvlášť, prepnutie modulu riadkom tabuľky, DPH zákazky
@@ -140,7 +141,8 @@ test('prenesenie daňovej povinnosti: DPH 0 %, suma s DPH = základ; zmena sadzb
 })
 
 test('zmena v Stavbe sa prejaví v Zhrnutí bez načítania stránky', async ({ page }) => {
-  await otvor(page, '/modul/stavba-praca')
+  // výmery bytu sú v pohľade Tabuľka
+  await otvor(page, adresaModulu('stavba-praca'))
   await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
   await zapis(page.locator('[data-rz="ovl"] [data-k="v:steny"]:visible'), '80')
   await expect(page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: /^Predaj bez DPH$/ }) }).locator('dd')).toHaveText(

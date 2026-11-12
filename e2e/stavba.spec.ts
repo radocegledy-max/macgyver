@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, krokKonfiguratora, polozkaVKonfiguratore } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Konfigurátor „1 · Stavba – práca“: súčty zo zlatých testov, výmery a väzby, mriežka a klávesnica, detail s režimami
@@ -57,7 +58,7 @@ test.afterEach(async () => {
 async function otvor(page: Page) {
   await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, '/modul/stavba-praca')
+  await otvorStranku(page, adresaModulu('stavba-praca'))
   await pripravena(page)
 }
 
@@ -423,7 +424,7 @@ test.describe('ukladanie', () => {
   test('súbežná úprava: druhá karta uvidí, kto a kedy riadok zmenil', async ({ page, context }) => {
     await otvor(page)
     const druha = await context.newPage()
-    await otvorStranku(druha, '/modul/stavba-praca')
+    await otvorStranku(druha, adresaModulu('stavba-praca'))
     await pripravena(druha)
     await zapis(bunka(page, P.mur50, 0), '3')
     await ulozene(page)
@@ -460,7 +461,11 @@ test.describe('rozcestník', () => {
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
-    await expect.poll(() => focus(page)).toBe(sirka(page) >= 1280 ? `${P.vzduchotechnika}|1` : `${P.vzduchotechnika}|c`)
+    // skok otvorí pohľad Konfigurátor na kroku položky; Nákup / MJ je v jej Podrobnostiach
+    await expect(stavba(page)).toHaveAttribute('data-pohlad', 'konfigurator')
+    await expect(krokKonfiguratora(page, /^02 Práce murárske/)).toHaveAttribute('aria-current', 'step')
+    await expect(polozkaVKonfiguratore(page, P.vzduchotechnika).locator('[data-detail] [data-k^="c:"]')).toBeFocused()
+    await expect(polozkaVKonfiguratore(page, P.vzduchotechnika)).toBeInViewport()
   })
 })
 

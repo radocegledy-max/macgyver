@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { eur } from '../lib/kalkulacia/format.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { otvorTabulku } from './priprava/modul'
 import { archivujZakazkyPodlaNazvu, rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { test } from './priprava/test'
@@ -192,6 +193,7 @@ test.describe('AI plán (mock)', () => {
     await page.locator('[data-rz="hub"] [data-tile="1"]').click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
     await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
+    await otvorTabulku(page)
     await expect(page.locator('[data-rz="ovl"] [data-k="v:steny"]:visible')).toHaveValue('144,20')
     await expect(page.locator('[data-rz="ovl"] [data-k="v:malba_zelena"]:visible')).toHaveValue('12,00')
   })

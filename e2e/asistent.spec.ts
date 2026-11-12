@@ -3,6 +3,7 @@ import { HLASKY } from '../lib/ai/hlasky'
 import { textBezCeny } from '../lib/konfigurator/riadok'
 import { nastavAiZakazky, odosliPoslednuVerziu, odstranPolozkuZakazky, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Asistent a kontrola v Stavbe (Main:743–832): tlačidlo s počtom, panel (Esc, focus, rozloženie), príkazový riadok
@@ -59,7 +60,7 @@ test.afterEach(async ({ page }) => {
 async function otvor(page: Page) {
   await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, '/modul/stavba-praca')
+  await otvorStranku(page, adresaModulu('stavba-praca'))
   await pockajNaHydrataciu(page)
   await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
 }
@@ -126,7 +127,7 @@ test.describe('panel a tlačidlo', () => {
     await expect(riadok(page, P.kovanie).locator('[data-detail]')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(riadok(page, P.kovanie).locator('[data-detail]')).toHaveCount(0)
-    await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
+    await expect(page).toHaveURL(adresaModulu('stavba-praca'))
   })
 
   test('rozloženie: 1440 a 1024 panel 460 px vpravo (nemodálny), 390 cez celé prekrytie (modálny)', async ({ page }) => {
@@ -164,7 +165,7 @@ test.describe('panel a tlačidlo', () => {
     await page.keyboard.press('Escape')
     await page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: 'Pre klienta' }).click()
     await expect(fab(page)).toHaveCount(0)
-    await page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: 'Interné' }).click()
+    await page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: 'Tabuľka' }).click()
     await expect(fab(page)).toBeVisible()
   })
 })
