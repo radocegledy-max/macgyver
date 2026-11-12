@@ -14,18 +14,24 @@ export const aiNavrh = pgTable(
   'ai_navrh',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    verziaId: uuid('verzia_id')
-      .notNull()
-      .references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
+    /**
+     * Verzia rozpočtu, ku ktorej sa návrh viaže. `null` = plán sprievodcu, ktorý ešte nie je použitý
+     * (zákazka a verzia vzniknú až pri „Založiť rozpočet“; potom sa sem zapíše nová verzia).
+     */
+    verziaId: uuid('verzia_id').references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
     /** Modul, ku ktorému sa návrh viaže (`null` = celá verzia, napr. plán sprievodcu). */
     modulId: uuid('modul_id').references(() => modul.id, { onDelete: 'set null' }),
     /** Typ návrhu, napr. `cena`, `polozky`, `prirazka`, `plan`, `kontrola`. */
     typ: text('typ').notNull(),
+    /** Krátky názov na zobrazenie, napr. „Cieľ predaja 9 000 €“. */
+    nazov: textPrazdny('nazov'),
     /** Navrhnuté operácie (Zod schémy z lib/operacie), validované pred uložením. */
     operacie: jsonb('operacie').$type<unknown[]>().notNull(),
     /** Vysvetlenie a zdroje návrhu (katalóg, história zákaziek) pre používateľa. */
     vysvetlenie: textPrazdny('vysvetlenie'),
     zdroje: jsonb('zdroje').$type<unknown[]>().notNull().default([]),
+    /** Celý obsah návrhu pre UI a pre neskoršie použitie (napr. plán sprievodcu: konfigurátory, výmery, otázky). */
+    obsah: jsonb('obsah').$type<Record<string, unknown>>().notNull().default({}),
     stav: stavAiNavrhu('stav').notNull().default('caka'),
     /** Kto si návrh vyžiadal a kedy. */
     vytvorilId: text('vytvoril_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
@@ -37,6 +43,7 @@ export const aiNavrh = pgTable(
   (t) => [
     index('ai_navrh_verzia_idx').on(t.verziaId, t.vytvorene.desc()),
     index('ai_navrh_cakajuce_idx').on(t.verziaId).where(sql`${t.stav} = 'caka'`),
+    index('ai_navrh_vytvoril_idx').on(t.vytvorilId, t.vytvorene.desc()),
     check('ai_navrh_operacie_pole', sql`jsonb_typeof(${t.operacie}) = 'array'`),
     check('ai_navrh_rozhodnutie', sql`(${t.stav} = 'caka') = (${t.rozhodnute} is null)`),
   ],

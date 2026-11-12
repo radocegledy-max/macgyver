@@ -25,6 +25,7 @@
     "vytvor-admina": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vytvor-admina.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.8.0",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "animejs": "4.5.0",

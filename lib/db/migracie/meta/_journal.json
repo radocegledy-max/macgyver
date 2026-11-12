@@ -29,6 +29,13 @@
       "when": 1794437930818,
       "tag": "0003_ulozene_davky",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794441547411,
+      "tag": "0004_ai_navrhy",
+      "breakpoints": true
     }
   ]
 }
