@@ -201,7 +201,19 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     const bezQ = upravPolozku(r, 'stavba-praca', 50, { mnozstvo: null, vazba: null })
     const vysledok = vypocitajZakazku(bezQ).moduly[SANITA]
     const k = vyhodnotSuvislosti(bezQ, SANITA, { noveId, vysledok }).find((x) => x.pravidlo === 'dlazba-pokladka')!
-    expect(k).toMatchObject({ stav: 'upozornenie', text: 'Dlažba má pokládku', poznamka: 'Pokládka nemá zadané množstvo.' })
+    // poznámka menuje konfigurátor – v otvorenom module (Batérie a sanita) rozpočtár pokládku nenájde
+    expect(k).toMatchObject({ stav: 'upozornenie', text: 'Dlažba má pokládku', poznamka: 'Pokládka v konfigurátore „Stavba – práca“ nemá zadané množstvo.' })
+    // ten istý výsledok s výsledkom celej zákazky (ako server aj panel)
+    expect(vyhodnotSuvislosti(bezQ, SANITA, { noveId, vysledok, vysledokZakazky: vypocitajZakazku(bezQ) }).find((x) => x.pravidlo === 'dlazba-pokladka')).toEqual(k)
+
+    // iba mimo súčtu v inom module: chyba, poznámka s konfigurátorom, bez návrhu
+    const mimo = upravPolozku(r, 'stavba-praca', 50, { zapocitana: false })
+    expect(kontrola(mimo, SANITA, 'dlazba-pokladka')).toMatchObject({
+      stav: 'chyba',
+      text: 'Dlažba nemá pokládku',
+      poznamka: 'Pokládka je iba v položke mimo súčtu v konfigurátore „Stavba – práca“ – v ponuke nebude.',
+      novyNavrh: null,
+    })
   })
 
   it('Podlaha: chýba podložka (návrh v Podlahe) aj pokládka (poznámka o Stavbe – práca) naraz', () => {

@@ -6,8 +6,8 @@
  * - Zoznam upozornení (R30) je všeobecný: všetky upozornenia enginu po položkách (bez ceny, bez množstva, mimo súčtu,
  *   prirážka pod minimom, chybná väzba) + ceny mimo rozsahu katalógu a histórie, potom upozornenia modulu
  *   (prirážka modulu pod minimom, súčet splátok). Položka je v zozname raz („bez ceny, bez množstva · sekcia“).
- * - Počet na tlačidle = položky zoznamu upozornení + chýbajúce súvisiace položky + čakajúce návrhy, ktoré sa netýkajú
- *   položky so zoznamu (napr. výsledok príkazu). Pri vzore: 4 bez ceny + chýbajúca hydroizolácia = 5 ako v dizajne.
+ * - Počet na tlačidle = riadky panela, ktoré žiadajú pozornosť (pravidlo pri `pocetNaTlacidle`, to isté počíta server
+ *   v `kontrolaModulu`). Pri vzore: 4 bez ceny + chýbajúca hydroizolácia = 5 ako v dizajne.
  */
 import type { Cislo, KodUpozornenia, Modul, Upozornenie, VysledokModulu } from '@/lib/kalkulacia'
 import { eur, fpr, mjL, NB, pct, pct2, plural } from '@/lib/kalkulacia'
@@ -101,8 +101,18 @@ export function zoznamUpozorneni(
 export const nadpisUpozorneni = (pocet: number) => `Upozornenia (${pocet})`
 
 /**
- * Počet na tlačidle „Asistent a kontrola“: položky zoznamu upozornení + nesplnené súvislosti (chýba súvisiaca položka
- * alebo je iba mimo súčtu) + čakajúce platné návrhy, ktoré sa netýkajú položky so zoznamu upozornení.
+ * Počet na tlačidle „Asistent a kontrola“ – **jedno pravidlo** pre tlačidlo aj server (`kontrolaModulu` v
+ * lib/ai/poradca.ts volá túto funkciu s `navrhy: []`): počet riadkov panela, ktoré žiadajú pozornosť, teda
+ *
+ * 1. položky zoznamu Upozornenia – každá položka **raz**, aj keď má viac dôvodov (bez ceny a zároveň bez množstva,
+ *    mimo súčtu, nákup mimo rozsahu katalógu a histórie), a upozornenia modulu (prirážka modulu pod minimom, súčet
+ *    splátok); nie počet upozornení enginu (Klimatizácie: 36 položiek, nie 42 upozornení);
+ * 2. súvislosti „!“ (stav `chyba`: súvisiaca položka chýba, je iba mimo súčtu alebo vo vypnutom konfigurátore) – aj
+ *    keď patrí do iného konfigurátora a panel ukáže iba poznámku bez „Pridať položku“; súvislosť ✓ so súvisiacou
+ *    položkou bez množstva (`upozornenie`) nie – tá položka je v zozname upozornení svojho modulu;
+ * 3. čakajúce platné návrhy v obchode, ktoré sa netýkajú položky so zoznamu (výsledok príkazu, AI doplnenie). Návrh
+ *    ceny položky bez ceny sa nepočíta druhýkrát; zamietnutý návrh z obchodu zmizne a položka bez ceny ostane v bode 1.
+ *    Server čakajúce návrhy prehliadača nevidí – jeho `pocet` je 1 + 2.
  */
 export function pocetNaTlacidle(o: {
   upozornenia: readonly PolozkaUpozornenia[]
@@ -264,9 +274,6 @@ export function riadkySuvislosti(kontroly: readonly (Pick<KontrolaSuvislosti, 'p
 // ---------------------------------------------------------------------------------------------------------------
 // Príkaz
 // ---------------------------------------------------------------------------------------------------------------
-
-/** Ukážkový príkaz – prázdne pole ho spustí a doplní (Main:1692). */
-export const UKAZKOVY_PRIKAZ = 'zaokrúhli predaj na 9 000 €'
 
 export type TonSpravy = 'tichy' | 'upozornenie' | 'chyba'
 

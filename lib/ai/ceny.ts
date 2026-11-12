@@ -27,6 +27,8 @@ export type KatalogovaCena = {
   rabat: Cislo | null
   zdroj: ZdrojCenyKatalogu
   zdrojPopis: string
+  /** cena pochádza z aktívnej zákazky (`zdroj_zakazka_id`) – kontrola rozsahu ju s ňou samou neporovnáva */
+  zAktivnejZakazky?: boolean
 }
 
 export type KatalogovaPolozka = {
@@ -241,6 +243,9 @@ export function kandidatiCeny(
 /**
  * Cena mimo rozsahu: nákup položky je o viac než toleranciu pod minimom alebo nad maximom presne zhodných cien
  * z katalógu (história cien za obdobie) alebo z histórie zákaziek. Bez porovnateľných cien → null.
+ * Ceny katalógu, ktoré pochádzajú z aktívnej zákazky (`zAktivnejZakazky` – import alebo seed jej rozpočtu), sa
+ * nerátajú, rovnako ako jej vlastné položky v histórii zákaziek: inak by sa zákazka porovnávala sama so sebou (vo
+ * vzore „Rámček“ za 1,53 € proti poslednému „Rámčeku“ toho istého rozpočtu za 7,98 €).
  */
 export function cenaMimoRozsahu(
   polozka: { id: string; predmet: string; mj: string; nakupMj: Cislo },
@@ -257,7 +262,7 @@ export function cenaMimoRozsahu(
     if (normalizuj(p.nazov) !== pred || normalizujMj(p.mj) !== mj) continue
     for (const c of p.ceny) {
       const n = nakupKatalogu(c)
-      if (n !== null && c.platnostOd >= od && c.platnostOd <= dnes) hodnoty.push({ x: d(n), zdroj: 'katalog' })
+      if (n !== null && !c.zAktivnejZakazky && c.platnostOd >= od && c.platnostOd <= dnes) hodnoty.push({ x: d(n), zdroj: 'katalog' })
     }
   }
   for (const h of historia) {

@@ -135,6 +135,58 @@ describe('zoznam upozornení a počet na tlačidle (R30, Main:1838–1839)', () 
     expect(textPoctu(1)).toBe(`1${NB}upozornenie`)
     expect(textPoctu(3)).toBe(`3${NB}upozornenia`)
   })
+
+  /** Počet ako na serveri (`kontrolaModulu`: navrhy []) pre modul rozpočtu. */
+  function pocetModulu(rozpocet: Rozpocet, kod: string, cenyMimo: CenaMimoRozsahu[] = []) {
+    const vz = vypocitajZakazku(rozpocet)
+    const m = rozpocet.moduly.find((x) => x.kod === kod)!
+    const v = vz.moduly[kod]!
+    const upozornenia = zoznamUpozorneni(m, v, cenyMimo)
+    const suvislosti = vyhodnotSuvislosti(rozpocet, kod, { vysledok: v, vysledokZakazky: vz, noveId: () => 'x' })
+    return { pocet: pocetNaTlacidle({ upozornenia, suvislosti, navrhy: [] }), upozornenia, suvislosti, enginu: v.upozornenia.length }
+  }
+
+  it('jedno pravidlo (aj server): položka raz, aj keď je bez ceny aj bez množstva (Klimatizácie 36, nie 42 upozornení enginu)', () => {
+    const k = pocetModulu(VZOR, 'klimatizacie')
+    expect([k.pocet, k.upozornenia.length, k.enginu]).toEqual([36, 36, 42])
+    expect(k.upozornenia.filter((u) => u.popis.startsWith('bez ceny, bez množstva'))).toHaveLength(6)
+  })
+
+  it('jedno pravidlo: nákup mimo rozsahu pri položke bez množstva je jeden riadok; súvislosť cez dva moduly „!“ áno, ✓ bez množstva nie', () => {
+    const bezQ: Rozpocet = {
+      ...VZOR,
+      moduly: VZOR.moduly.map((x) => (x.kod !== S ? x : { ...x, polozky: x.polozky.map((p) => (p.id === r(18) ? { ...p, mnozstvo: null } : p)) })),
+    }
+    const mimo: CenaMimoRozsahu = { polozkaId: r(18), predmet: 'Murovanie do hrúbky 50 mm', mj: 'm2', nakupMj: '150', rozsah: { min: '15', max: '15', pocet: 2, zdroj: 'katalog' }, smer: 'vysoka', sprava: '…' }
+    const a = pocetModulu(bezQ, S, [mimo])
+    expect(a.upozornenia.find((u) => u.ciel.druh === 'polozka' && u.ciel.id === r(18))?.popis).toBe('bez množstva, nákup nad obvyklým rozsahom · Práce murárske')
+    // 4 bez ceny + murovanie (bez množstva a mimo rozsahu) + chýbajúca hydroizolácia
+    expect(a.pocet).toBe(6)
+
+    // Dvere: osadenie patrí do Stavby – práca; chýba → „!“ s poznámkou (bez návrhu) sa počíta
+    const osadenia = VZOR.moduly.find((x) => x.kod === S)!.polozky.filter((p) => p.predmet.startsWith('Osadenie') && p.predmet.includes('dverí'))
+    expect(osadenia).toHaveLength(2)
+    const bezOsadenia: Rozpocet = {
+      ...VZOR,
+      moduly: VZOR.moduly.map((x) => (x.kod !== S ? x : { ...x, polozky: x.polozky.filter((p) => !osadenia.includes(p)) })),
+    }
+    const dvere = pocetModulu(bezOsadenia, 'dvere')
+    expect(dvere.suvislosti.map((x) => [x.stav, x.novyNavrh, x.poznamka])).toEqual([
+      ['chyba', null, 'Osadenie patrí do konfigurátora „Stavba – práca“ – doplňte položku tam.'],
+    ])
+    expect([pocetModulu(VZOR, 'dvere').pocet, dvere.pocet]).toEqual([0, 1])
+
+    // osadenie v Stavbe bez množstva: v Dverách ✓ s poznámkou (nepočíta sa), v Stavbe je „bez množstva“ v zozname
+    const bezMnozstva: Rozpocet = {
+      ...VZOR,
+      moduly: VZOR.moduly.map((x) => (x.kod !== S ? x : { ...x, polozky: x.polozky.map((p) => (osadenia.includes(p) ? { ...p, mnozstvo: null, vazba: null } : p)) })),
+    }
+    const q = pocetModulu(bezMnozstva, 'dvere')
+    expect(q.suvislosti.map((x) => [x.stav, x.poznamka])).toEqual([['upozornenie', 'Osadenie v konfigurátore „Stavba – práca“ nemá zadané množstvo.']])
+    expect(q.pocet).toBe(0)
+    // „Osadenie interiérových dverí“ je už v zozname (bez ceny) – pribudne iba druhé osadenie
+    expect(pocetModulu(bezMnozstva, S).pocet).toBe(5 + 1)
+  })
 })
 
 describe('návrhy cien (Main:1831–1834) a duchový riadok', () => {

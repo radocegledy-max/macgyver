@@ -8,9 +8,11 @@ const ikona = (ok: boolean) =>
   cx('grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold', ok ? 'bg-profit-soft text-profit' : 'bg-warn text-[#12141C]')
 
 /**
- * Kontrola súvislostí (Main:804–815): pravidlá v kóde (stierkovanie → penetrácia, obklad → špárovanie a silikón,
- * dlažba → nivelácia, sprcha → hydroizolácia) – fungujú bez AI. „Pridať položku“ pridá chýbajúcu položku bez množstva,
- * MJ a ceny na koniec sekcie (jedna dávka, jedno Späť), sekcia sa otvorí a riadok sa zvýrazní (Main:1710–1717).
+ * Kontrola súvislostí (Main:804–815): pravidlá v kóde (`lib/ai/suvislosti.ts` – v Stavbe stierkovanie → penetrácia,
+ * obklad → špárovanie a silikón, dlažba → nivelácia, sprcha → hydroizolácia; pravidlá ďalších modulov) – fungujú bez AI.
+ * „Pridať položku“ pridá chýbajúcu položku bez množstva, MJ a ceny na koniec sekcie (jedna dávka, jedno Späť), sekcia sa
+ * otvorí a riadok sa zvýrazní (Main:1710–1717). Chýbajúca položka, ktorá patrí do iného konfigurátora (dvere →
+ * osadenie v Stavbe – práca), tlačidlo nemá – tichá poznámka pod textom povie, kam ju doplniť.
  */
 export function RelationChecks() {
   const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost } = useAsistent()
@@ -22,7 +24,7 @@ export function RelationChecks() {
       {suvislosti.length === 0 && <p className="mt-1 text-sm text-ink-2">Žiadne súvislosti na kontrolu.</p>}
       <ul className="mt-2 flex flex-col gap-1">
         {suvislosti.map((s) => (
-          <li key={s.pravidlo} data-pravidlo={s.pravidlo} className="flex min-h-11 items-center gap-3 text-sm">
+          <li key={s.pravidlo} data-pravidlo={s.pravidlo} data-ok={s.ok} className="flex min-h-11 items-center gap-3 text-sm">
             <span aria-hidden="true" className={ikona(s.ok)}>
               {s.ok ? '✓' : '!'}
             </span>

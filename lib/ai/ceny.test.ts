@@ -113,6 +113,17 @@ describe('zdroje cien bez AI', () => {
     expect(cenaMimoRozsahu({ ...p, predmet: 'Niečo iné', nakupMj: '1' }, katalog, h, DNES)).toBeNull()
   })
 
+  it('cena mimo rozsahu: katalógová cena z aktívnej zákazky sa nepočíta (zákazka sa neporovnáva sama so sebou)', () => {
+    const p = { id: 'p', predmet: 'Osadenie interiérových dverí', mj: 'ks', nakupMj: '20' }
+    const zTejto = katalog.map((k) => ({ ...k, ceny: k.ceny.map((c) => ({ ...c, zAktivnejZakazky: true })) }))
+    expect(cenaMimoRozsahu(p, zTejto, [], DNES)).toBeNull()
+    // iná zákazka v histórii sa porovnáva ďalej
+    expect(cenaMimoRozsahu(p, zTejto, historia('Osadenie interiérových dverí', 'ks', [['z1', '38', '2026-10-01']]), DNES)).toMatchObject({
+      smer: 'nizka',
+      rozsah: { min: '38', max: '38', pocet: 1, zdroj: 'historia' },
+    })
+  })
+
   it('pomôcky: mesiace späť, predložka z/zo, podobnosť', () => {
     expect(mesiacovSpat('2026-11-11', 12)).toBe('2025-11-11')
     expect(mesiacovSpat('2026-03-31', 1)).toBe('2026-02-28')

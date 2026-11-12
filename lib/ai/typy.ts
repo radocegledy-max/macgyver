@@ -212,7 +212,11 @@ export type VysledokKontrolyModulu = {
   upozornenia: Upozornenie[]
   suvislosti: KontrolaSuvislosti[]
   cenyMimoRozsahu: CenaMimoRozsahu[]
-  /** počet na odznaku „Asistent a kontrola“ = upozornenia + nesplnené súvislosti + ceny mimo rozsahu */
+  /**
+   * počet na odznaku „Asistent a kontrola“ bez čakajúcich návrhov prehliadača – to isté pravidlo ako tlačidlo
+   * (`pocetNaTlacidle` v lib/asistent/pohlad.ts): položky so zoznamu upozornení (každá raz, aj s cenou mimo rozsahu),
+   * upozornenia modulu a súvislosti „!“
+   */
   pocet: number
 }
 

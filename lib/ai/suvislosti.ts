@@ -20,7 +20,9 @@
  *   alebo iba položka vypnutého konfigurátora, je to chyba (v ponuke nebude), ak iba položka bez množstva, upozornenie;
  * - nesplnené pravidlo dostane návrh „Pridať položku“ (položka bez množstva, MJ a ceny na koniec sekcie spúšťača, ako
  *   „Hydroizolácia sprchového kúta“ v dizajne) iba pre požiadavky, ktoré patria do otvoreného modulu. Požiadavka
- *   iného konfigurátora návrh nemá (položka by pribudla mimo otvoreného modulu) – poznámka povie, kam patrí.
+ *   iného konfigurátora návrh nemá (položka by pribudla mimo otvoreného modulu) – poznámka povie, kam patrí; panel
+ *   asistenta ju ukáže ako tichý riadok bez tlačidla. Aj poznámky „iba mimo súčtu“ a „nemá zadané množstvo“ menujú
+ *   konfigurátor, keď je nájdená položka iba v inom (rozpočtár ju v otvorenom module nenájde).
  * AI smie pravidlá doplniť a vysvetliť (lib/ai/poradca.ts), nie nahradiť.
  */
 import type { Modul, Polozka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
@@ -382,6 +384,12 @@ export function vyhodnotSuvislosti(
     return m ? { m, polozky: m.polozky } : null
   }
 
+  /** jediný iný konfigurátor, v ktorom sú nájdené položky; null = otvorený modul alebo viac konfigurátorov */
+  const inyModul = (najdene: readonly { kod: string }[]): string | null => {
+    const kody = [...new Set(najdene.map((x) => x.kod))]
+    return kody.length === 1 && kody[0] !== modulKod ? (kody[0] as string) : null
+  }
+
   const out: (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] = []
   for (const pravidlo of pravidla) {
     const jePoziadavkou = (p: Polozka) => pravidlo.poziadavky.some((z) => zodpoveda(p.predmet, z))
@@ -389,9 +397,10 @@ export function vyhodnotSuvislosti(
     if (spustace.length === 0) continue
 
     const chybajuce: Poziadavka[] = []
-    const lenMimo: Poziadavka[] = []
+    /** `kod` = iný konfigurátor, v ktorom sú jediné nájdené položky (null = otvorený modul alebo viac modulov) */
+    const lenMimo: { z: Poziadavka; kod: string | null }[] = []
     const lenVypnute: { z: Poziadavka; kod: string }[] = []
-    const lenBezMnozstva: Poziadavka[] = []
+    const lenBezMnozstva: { z: Poziadavka; kod: string | null }[] = []
     const splnajuce: Polozka[] = []
     for (const z of pravidlo.poziadavky) {
       const najdene: { p: Polozka; kod: string; zapnuty: boolean }[] = []
@@ -403,24 +412,26 @@ export function vyhodnotSuvislosti(
       const vPonuke = najdene.filter((x) => x.p.zapocitana && x.zapnuty)
       if (vPonuke.length === 0) {
         const vypnuty = najdene.find((x) => !x.zapnuty)
-        if (najdene.some((x) => x.zapnuty)) lenMimo.push(z)
+        const zapnute = najdene.filter((x) => x.zapnuty)
+        if (zapnute.length > 0) lenMimo.push({ z, kod: inyModul(zapnute) })
         else if (vypnuty) lenVypnute.push({ z, kod: vypnuty.kod })
         else chybajuce.push(z)
         continue
       }
       splnajuce.push(...vPonuke.map((x) => x.p))
-      if (vPonuke.every((x) => bezMnozstva(x.p, x.kod))) lenBezMnozstva.push(z)
+      if (vPonuke.every((x) => bezMnozstva(x.p, x.kod))) lenBezMnozstva.push({ z, kod: inyModul(vPonuke) })
     }
 
-    const nesplnene = [...chybajuce, ...lenMimo, ...lenVypnute.map((x) => x.z)]
+    const nesplnene = [...chybajuce, ...lenMimo.map((x) => x.z), ...lenVypnute.map((x) => x.z)]
     const stav = nesplnene.length > 0 ? 'chyba' : lenBezMnozstva.length > 0 ? 'upozornenie' : 'splnene'
     const text =
       nesplnene.length > 0
         ? `${pravidlo.podmet} ${pravidlo.mnozne ? 'nemajú' : 'nemá'} ${zoznamA(pravidlo.poziadavky.filter((z) => nesplnene.includes(z)).map((z) => z.nazov))}`
         : pravidlo.textSplnene
     const poznamky: string[] = []
-    if (lenMimo.length > 0) {
-      poznamky.push(`${zoznamA(lenMimo.map((z) => z.nominativ))} ${sloveso(lenMimo.length, 'je', 'sú')} iba v položke mimo súčtu – v ponuke nebude.`)
+    for (const [kod, z] of poModuloch(lenMimo)) {
+      const kde = kod === null ? '' : ` v konfigurátore „${nazovModulu(rozpocet, kod)}“`
+      poznamky.push(`${zoznamA(z)} ${sloveso(z.length, 'je', 'sú')} iba v položke mimo súčtu${kde} – v ponuke nebude.`)
     }
     for (const kod of new Set(lenVypnute.map((x) => x.kod))) {
       const z = lenVypnute.filter((x) => x.kod === kod).map((x) => x.z.nominativ)
@@ -431,8 +442,9 @@ export function vyhodnotSuvislosti(
       const z = inde.filter((x) => domovPoziadavky(x, modulKod) === kod).map((x) => x.nominativ)
       poznamky.push(`${zoznamA(z)} ${sloveso(z.length, 'patrí', 'patria')} do konfigurátora „${nazovModulu(rozpocet, kod)}“ – doplňte ${z.length > 1 ? 'ich' : 'položku'} tam.`)
     }
-    if (lenBezMnozstva.length > 0) {
-      poznamky.push(`${zoznamA(lenBezMnozstva.map((z) => z.nominativ))} ${sloveso(lenBezMnozstva.length, 'nemá', 'nemajú')} zadané množstvo.`)
+    for (const [kod, z] of poModuloch(lenBezMnozstva)) {
+      const kde = kod === null ? '' : ` v konfigurátore „${nazovModulu(rozpocet, kod)}“`
+      poznamky.push(`${zoznamA(z)}${kde} ${sloveso(z.length, 'nemá', 'nemajú')} zadané množstvo.`)
     }
 
     const doModulu = chybajuce.filter((z) => domovPoziadavky(z, modulKod) === modulKod)
@@ -450,6 +462,13 @@ export function vyhodnotSuvislosti(
     })
   }
   return out
+}
+
+/** Požiadavky (nominatív) podľa konfigurátora poznámky, v poradí pravidla. */
+function poModuloch(x: readonly { z: Poziadavka; kod: string | null }[]): [string | null, string[]][] {
+  const out = new Map<string | null, string[]>()
+  for (const { z, kod } of x) out.set(kod, [...(out.get(kod) ?? []), z.nominativ])
+  return [...out]
 }
 
 function unikatne(p: Polozka[]): Polozka[] {

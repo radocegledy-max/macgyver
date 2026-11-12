@@ -4,7 +4,8 @@
  * E2E: premenná prostredia `AI_MOCK_SUBOR=e2e/ai-mock.json` (cesta od koreňa repozitára). Súbor:
  *
  *   { "scenare": [
- *       { "ucel": "sprievodca", "obsahuje": "garzónka",          ← voliteľne: text, ktorý musí byť v prvej správe
+ *       { "ucel": "sprievodca", "obsahuje": "garzónka",          ← voliteľne: text (alebo zoznam textov – všetky),
+ *                                                                  ktorý musí byť v prvej správe
  *         "kroky": [
  *           { "nastroje": [{ "nazov": "navrhni_moduly", "vstup": { … } }] },
  *           { "text": "{\"dovodVyberu\": \"…\", \"kroky\": [], \"otazky\": []}" }
@@ -21,7 +22,10 @@
  *   „{{id:Osadenie interiérových dverí}}“ → id položky s týmto predmetom,
  *   „{{id:ZÁRUBŇA OBLÔŽKOVÁ#2}}“ → id druhej položky s týmto predmetom (rovnaké predmety v moduloch 2 – 18),
  *   „{{sekcia:Práce obkladačské}}“ → id sekcie s týmto názvom.
- * Scenár pre konkrétny konfigurátor: „obsahuje“ s textom z pokynu úlohy, napr. „(kód pre nástroje: dvere)“.
+ * Scenár pre konkrétny konfigurátor: „obsahuje“ s textom z pokynu úlohy, napr. „(kód pre nástroje: dvere)“; pre
+ * konfigurátor a príkaz naraz zoznam: ["(kód pre nástroje: stavba-praca)", "<prikaz>pridaj hydroizoláciu"]. Scenár
+ * napísaný pre jeden konfigurátor (predmety, sekcie, texty) patrí zúžiť na jeho kód – v inom module by sa inak chytil
+ * a navrhoval jeho položky; pre ostatné moduly je za ním neutrálny scenár toho istého účelu.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
@@ -40,7 +44,7 @@ export type KrokMocku = {
   usage?: Partial<{ input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number }>
 }
 
-export type ScenarMocku = { ucel?: string; obsahuje?: string; kroky: KrokMocku[] }
+export type ScenarMocku = { ucel?: string; obsahuje?: string | readonly string[]; kroky: KrokMocku[] }
 
 export type ZaznamVolania = { params: BetaMessageStreamParams; ucel: string }
 
@@ -139,6 +143,15 @@ function sprava(params: BetaMessageStreamParams, krok: KrokMocku, poradie: numbe
   } as unknown as BetaMessage
 }
 
+/** Scenár pre požiadavku: prvý, ktorému sedí účel a ktorého všetky texty `obsahuje` sú v prvej správe. */
+export function vyberScenar(scenare: readonly ScenarMocku[], ucel: string, prvaSprava: string): ScenarMocku | undefined {
+  return scenare.find((s) => {
+    if (s.ucel && s.ucel !== ucel) return false
+    const texty = s.obsahuje === undefined ? [] : typeof s.obsahuje === 'string' ? [s.obsahuje] : s.obsahuje
+    return texty.every((t) => prvaSprava.includes(t))
+  })
+}
+
 /** Mock z pole scenárov (Vitest). */
 export function vytvorMock(scenare: ScenarMocku[]): Mock {
   const volania: ZaznamVolania[] = []
@@ -148,8 +161,7 @@ export function vytvorMock(scenare: ScenarMocku[]): Mock {
     volania,
     spusti(params: BetaMessageStreamParams, { ucel }: MoznostiVolania): PrudModelu {
       volania.push({ params: structuredClone(params), ucel })
-      const prva = textSpravy(params.messages[0])
-      const scenar = scenare.find((s) => (!s.ucel || s.ucel === ucel) && (!s.obsahuje || prva.includes(s.obsahuje)))
+      const scenar = vyberScenar(scenare, ucel, textSpravy(params.messages[0]))
       const index = params.messages.filter((m) => m.role === 'assistant').length
       const krok: KrokMocku = scenar?.kroky[index] ?? scenar?.kroky.at(-1) ?? { text: 'Mock nemá scenár pre túto požiadavku.' }
       const cislo = ++poradie

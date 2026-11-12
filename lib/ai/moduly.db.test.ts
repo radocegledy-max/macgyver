@@ -10,13 +10,15 @@ import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth
 import { COOKIE_AKTIVNEJ, hodnotaVolby } from '@/lib/data/jadro/aktivna'
 import { nacitajVerziu, type NacitanaVerzia } from '@/lib/data/jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '@/lib/data/jadro/seed'
-import { zalozZakazkuZoVzoruDb } from '@/lib/data/jadro/zakazky'
+import { VZOR_ZAKAZKA_ID, zalozZakazkuZoVzoruDb } from '@/lib/data/jadro/zakazky'
 import { cookiesAplikacie, prihlasenyAko } from '@/lib/data/testy/poziadavka'
 import { ulozDavku } from '@/lib/data/ukladanie'
 import { db, zatvorDb } from '@/lib/db/klient'
 import { aiNavrh, katalogCena, katalogPolozka, nastavenia, polozka } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
+import { pocetNaTlacidle, zoznamUpozorneni } from '@/lib/asistent/pohlad'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { MODULY } from '@/lib/moduly'
 import { dotknuteEntity, novaPolozka, type Operacia } from '@/lib/operacie'
 import { vytvorObchod } from '@/lib/store'
 import { citajSubor } from '@/lib/testy/data'
@@ -24,6 +26,7 @@ import { citajSubor } from '@/lib/testy/data'
 import { cakajuceNavrhy, kontrolaModulu, navrhyCien, prikazPoradcu, skontrolujSuvislosti, zamietniNavrh } from './akcie'
 import { nastavTransport } from './klient'
 import { vytvorMock } from './mock'
+import { vyhodnotSuvislosti } from './suvislosti'
 import type { NavrhAi, VysledokNavrhovCien, VysledokSuvislosti } from './typy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -202,6 +205,66 @@ describe('návrhy cien v moduloch 2 – 18 (vzorová zákazka, katalóg zo vzoru
 })
 
 describe('kontrola a súvislosti v moduloch 2 – 18', () => {
+  it('počet kontroly modulu = počet na tlačidle asistenta v každom z 18 modulov (položka raz, súvislosti „!“)', async () => {
+    const s = await stav()
+    const vz = vypocitajZakazku(s.rozpocet)
+    const pocty: Record<string, number> = {}
+    for (const { kod } of MODULY) {
+      const k = await kontrolaModulu(kod)
+      if ('stav' in k) throw new Error(k.sprava)
+      // tlačidlo v prehliadači: ten istý rozpočet, výsledok enginu celej zákazky, ceny mimo rozsahu zo servera
+      const m = s.rozpocet.moduly.find((x) => x.kod === kod)!
+      const v = vz.moduly[kod]!
+      const tlacidlo = pocetNaTlacidle({
+        upozornenia: zoznamUpozorneni(m, v, k.cenyMimoRozsahu),
+        suvislosti: vyhodnotSuvislosti(s.rozpocet, kod, { vysledok: v, vysledokZakazky: vz }),
+        navrhy: [],
+      })
+      expect(k.pocet, kod).toBe(tlacidlo)
+      pocty[kod] = k.pocet
+    }
+    expect(pocty).toEqual({
+      'stavba-praca': 5,
+      'stavba-material': 46,
+      zdravotechnika: 0,
+      elektroinstalacia: 1,
+      podlaha: 0,
+      kamenarstvo: 0,
+      okna: 0,
+      kovovyroba: 0,
+      [SANITA]: 8,
+      svietidla: 2,
+      dvere: 0,
+      'drez-bateria-a-vybavenie-kuchyne': 0,
+      'vstavany-nabytok': 6,
+      elektrospotrebice: 0,
+      calunenie: 0,
+      mobiliar: 0,
+      // 6 položiek je bez ceny aj bez množstva – rátajú sa raz (upozornení enginu je 42)
+      klimatizacie: 36,
+      'rezijne-naklady': 0,
+    })
+  })
+
+  it('ceny mimo rozsahu: vzor sa neporovnáva so svojimi cenami v katalógu; kópia s cenou mimo histórie áno', async () => {
+    cookiesAplikacie().set(COOKIE_AKTIVNEJ, hodnotaVolby({ zakazkaId: VZOR_ZAKAZKA_ID, verziaId: null }))
+    for (const kod of ['elektroinstalacia', SANITA]) {
+      const k = await kontrolaModulu(kod)
+      if ('stav' in k) throw new Error(k.sprava)
+      // predtým napr. „Rámček“ 1,53 € proti poslednému „Rámčeku“ vzoru 7,98 € (katalóg zo seedu vzoru)
+      expect(k.cenyMimoRozsahu, kod).toEqual([])
+    }
+    // kópia vzoru (aktívna z beforeEach): história zákaziek = vzor; zjavne nízka cena sa nahlási
+    cookiesAplikacie().set(COOKIE_AKTIVNEJ, hodnotaVolby({ zakazkaId: (await stav()).verzia.zakazkaId, verziaId: null }))
+    const s = await stav()
+    const ramcek = s.rozpocet.moduly.find((m) => m.kod === 'elektroinstalacia')!.polozky.find((p) => p.predmet === 'Rámček')!
+    expect((await kontrolaModulu('elektroinstalacia')) as { cenyMimoRozsahu: unknown[] }).toMatchObject({ cenyMimoRozsahu: [] })
+    await zmen([{ typ: 'polozka.uprav', modul: 'elektroinstalacia', id: ramcek.id, zmeny: { nakupMj: '0.1' } }])
+    const k = await kontrolaModulu('elektroinstalacia')
+    if ('stav' in k) throw new Error(k.sprava)
+    expect(k.cenyMimoRozsahu).toEqual([expect.objectContaining({ polozkaId: ramcek.id, smer: 'nizka', rozsah: expect.objectContaining({ zdroj: 'historia' }) })])
+  })
+
   it('Batérie a sanita: kontrola modulu bez falošného poplachu súvislostí; chýbajúci sifón → čakajúci návrh (opakovane ten istý)', async () => {
     const k = await kontrolaModulu(SANITA)
     if ('stav' in k) throw new Error(k.sprava)
@@ -291,6 +354,21 @@ describe('cieľové príkazy v moduloch 2 – 18 (bez AI)', () => {
         'Prirážka zdedených položiek sa prepočíta tak, aby predaj modulu vyšiel presne na 5 020,00 €. Zdroj: výpočtový engine.',
     )
     expect(v.riadky.find((r) => r.popis === 'predaj')).toMatchObject({ po: '5020.00' })
+  })
+
+  it('hlášky s ukážkovým príkazom otvoreného modulu (R56): prázdny a nerozpoznaný príkaz, bez AI aj s AI (mock)', async () => {
+    expect(await prikazPoradcu('svietidla', '  ')).toEqual({ stav: 'nerozpoznany', sprava: 'Zadajte príkaz, napríklad „zaokrúhli predaj na 1 000 €“.' })
+    expect(await prikazPoradcu('stavba-praca', '')).toEqual({ stav: 'nerozpoznany', sprava: 'Zadajte príkaz, napríklad „zaokrúhli predaj na 9 000 €“.' })
+    // bez AI (Vitest nikdy nevolá API): cieľová ukážka funguje aj bez AI, ukážka pre AI (Podlaha) sa neponúkne
+    expect(await prikazPoradcu('dvere', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\. Skúste napríklad „zaokrúhli predaj na 3 000 €“\.$/) })
+    expect(await prikazPoradcu('podlaha', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\.$/) })
+    // AI bez návrhu a bez textu → R27 s ukážkou modulu
+    nastavTransport(vytvorMock([{ ucel: 'poradca', kroky: [{ text: '' }] }]))
+    expect(await prikazPoradcu('podlaha', 'qwerty')).toEqual({ stav: 'nerozpoznany', sprava: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „pridaj položku Doprava“.' })
+    expect(await prikazPoradcu('klimatizacie', 'qwerty')).toEqual({ stav: 'nerozpoznany', sprava: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zvýš prirážku na 15 %“.' })
+    // ukážka mimo Stavby vytvorí návrh bez AI
+    const v = await prikazPoradcu('klimatizacie', 'zvýš prirážku na 15 %')
+    expect(v).toMatchObject({ stav: 'navrh', ai: false, riadky: [{ popis: 'prirážka', pred: '0.1', po: '0.15' }, { popis: 'predaj', pred: '0.00', po: '0.00' }] })
   })
 
   it('Podlaha a Klimatizácie: nedosiahnuteľný cieľ → pokojná chyba s dôvodom, návrh sa neuloží', async () => {

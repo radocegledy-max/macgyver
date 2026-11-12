@@ -7,7 +7,10 @@
  * --pismo-sora = "Sora", "Sora Fallback"). next/font ich samohostuje (bez volaní na Google za behu)
  * a pridáva záložnú rodinu s upravenými metrikami, aby sa pri načítaní neposúval text.
  * Ďalej dve doplnenia prístupnosti bez vplyvu na vzhľad (docs/ODCHYLKY.md): `scroll-padding-top` pod lepiacou
- * lištou a obrys focusu na poli dátumu, keď má focus jeho tlačidlo kalendára.
+ * lištou a obrys focusu na poli dátumu, keď má focus jeho tlačidlo kalendára. A jedna vedomá zmena farby (ANALYZA R55):
+ * text skupiny Interiér vo svetlom režime `--color-interier-ink` je #0B7D59 namiesto #0B7F5A z prototypu – najbližší
+ * tmavší odtieň toho istého tónu (HSL 161°, 84 %, svetlosť 27,1 % → 26,7 %) s kontrastom aspoň 4,5 : 1 na card,
+ * card-2, bg aj --color-interier-soft (prototyp mal na card-2 4,39 : 1 a na soft 4,43 : 1).
  *
  * Predvolené tokeny Tailwindu, ktoré prototyp používa (--spacing, --text-*, --font-weight-*,
  * --tracking-tight/-wide, --leading-tight, --radius-md … -3xl, --container-sm … -3xl, --color-black),
@@ -43,7 +46,7 @@
   --color-povrchy-ink: #C2185B;
   --color-povrchy-soft: #FFE7EF;
   --color-interier: #2CCB97;
-  --color-interier-ink: #0B7F5A;
+  --color-interier-ink: #0B7D59;
   --color-interier-soft: #DDF7EE;
   --color-rezia: #9B6BFF;
   --color-rezia-ink: #6D3FE0;
