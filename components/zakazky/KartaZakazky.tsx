@@ -24,6 +24,8 @@ export type KartaZakazkyProps = {
   /** hláška po úprave (null = zrušené) */
   onUpravene: (sprava: string | null) => void
   zaneprazdnena: boolean
+  /** prihlásený je Admin – v úprave zákazky vidí vypínač AI pre zákazku */
+  admin?: boolean
 }
 
 /**
@@ -34,7 +36,18 @@ export type KartaZakazkyProps = {
  * s poslednou zmenou, štítkom „otvorená“ pri aktívnej zákazke a akciami Verzie / Upraviť / Archivovať; panel verzií
  * a úpravy klienta sa rozbalí pod ním. Rozloženie cez media queries (R25): `md` = @tab, `xl` = @desk.
  */
-export function KartaZakazky({ karta: k, upravy, otvorenaVerziaId, panel, onPanel, onOtvor, onArchivuj, onUpravene, zaneprazdnena }: KartaZakazkyProps) {
+export function KartaZakazky({
+  karta: k,
+  upravy,
+  otvorenaVerziaId,
+  panel,
+  onPanel,
+  onOtvor,
+  onArchivuj,
+  onUpravene,
+  zaneprazdnena,
+  admin = false,
+}: KartaZakazkyProps) {
   const prepni = (p: Exclude<PanelKarty, null>) => onPanel(panel === p ? null : p)
   return (
     <li data-pcard data-zakazka={k.id} className="rounded-3xl bg-card elev-card">
@@ -113,6 +126,7 @@ export function KartaZakazky({ karta: k, upravy, otvorenaVerziaId, panel, onPane
       {panel === 'uprava' && upravy && (
         <UpravaZakazky
           karta={k}
+          admin={admin}
           onHotovo={(sprava) => {
             onPanel(null)
             onUpravene(sprava)
