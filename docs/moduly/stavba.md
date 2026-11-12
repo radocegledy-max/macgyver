@@ -34,7 +34,7 @@ AuditLog). Komponenty nič nepočítajú, iba formátujú výsledok enginu.
 | Časť | Kde | Poznámka |
 |---|---|---|
 | Stav konfigurátora | `components/modul/KonfiguratorKontext.tsx` (`KonfiguratorProvider kod`, `useKonfigurator`) | zobrazenie, otvorené sekcie, detail, čip výmery, nové položky, zápis buniek, skoky, akcie palety s názvom modulu; `katalog` = číslo, názov a skupina modulu (`lib/moduly`). `key={kod}` v `KonfiguratorModulu`: iný modul = nový stav, nič nepretečie (dlaždica → modul, riadok Zhrnutia, paleta) |
-| Čisté funkcie | `lib/konfigurator/modul.ts` | `predvoleneOtvoreneSekcie` (R51), `polozkySUpozornenim` (R52, pole na focus), `polozkyModulovVPalete` (R52) |
+| Čisté funkcie | `lib/konfigurator/modul.ts` | `predvoleneOtvoreneSekcie` (R51), `polozkySUpozornenim` (R52, pole na focus), `polozkyModulovVPalete` (R52), `nazvyRegionovSekcii` (jedinečné názvy regiónov sekcií) |
 | Skoky | `lib/konfigurator/skoky.ts` (`poziadajModul`, `registrujModul`, `prevezmiCakajucu`, `vratCakajucu`), `components/modul/useSkokVModule.ts` | otvorený je najviac jeden konfigurátor; žiadosť pre iný modul čaká, kým sa jeho konfigurátor otvorí (520 ms po prechode dlaždice), zastaraná žiadosť iného modulu sa zahodí. Druhy: `polozka` (aj `fokus` = Doplniť cenu), `bezCeny`, `upozornenie` (bez ceny alebo bez množstva), `pridat` |
 | Kto skáče | `ObchodRozpoctu` (položky všetkých modulov v palete, od 2 znakov), `Rozcestnik` („Zostáva doriešiť“ → `upozornenie` od začiatku), `VymeryZakazky` (naviazaná položka v jej module), hlavička (štítok stavu), asistent (upozornenia, Ukázať riadok) | |
 | Rám a prekrytie | `RamModulu.tsx`, `RamKonfiguratora.tsx`, `ModuleHeader.tsx`, `LiveTotals.tsx` | hlavička z `pohladHlavickyModulu` (`lib/pohlady/rozcestnik.ts`); štítok stavu je tlačidlo, keď sú položky bez ceny alebo bez množstva |
@@ -63,13 +63,13 @@ AuditLog). Komponenty nič nepočítajú, iba formátujú výsledok enginu.
 
 | Modul | Čo je iné | Ako to konfigurátor ukáže |
 |---|---|---|
-| hárky bez sekcie (Podlaha, Kamenárstvo, Okná, Kovovýroba, Svietidlá, Drez, Vstavaný nábytok, Elektrospotrebiče, Čalúnenie, Mobiliár, Réžia) | importér vytvorí jednu sekciu (názov z hárku alebo modulu) | jedna sekcia, otvorená (R51) |
+| 11 modulov s jedinou sekciou (Podlaha, Kamenárstvo, Okná, Kovovýroba, Svietidlá, Drez, Vstavaný nábytok, Elektrospotrebiče, Čalúnenie, Mobiliár, Réžia) | sekcia z hárku, alebo – keď hárok sekciu nemá – jedna sekcia, ktorú vytvorí importér | jedna sekcia, otvorená (R51) |
 | Klimatizácie | 36 položiek bez množstva, 6 bez ceny, súčty 0,00 € | stav „chýbajú množstvá“ (tlačidlo → Množstvo ďalšej položky), všetky sekcie otvorené, prirážka a marža „—“ |
 | Batérie a sanita | 6 položiek mimo súčtu (E1), 34 pevných cien | „mimo súčtu“ + „započítať do súčtu“, sekcie s nimi otvorené (aj „Vaňa / Batéria“ s 0,00 €) |
 | Dvere, Mobiliár | režim cenník − rabat | štítok „cenník − rabat N %“, v detaile Cenníková cena, Rabat, vypočítaný Nákup / MJ |
 | Podlaha, Čalúnenie | bez prirážky hárku (E3) | prirážka modulu z Nastavení (20 %), súčty bez zmeny |
 | Elektroinštalácia | 63 položiek, ceny MJ na 4 desatinné miesta, pevná cena s chybou vzorca (E2) | bunky 112 px hodnotu zmestia; interná poznámka v detaile |
-| Dvere | dve sekcie s rovnakým názvom „Interiérové dvere“ | dva regióny s rovnakým prístupným názvom (dáta z Excelu, nemenené) |
+| Dvere | dve sekcie s rovnakým názvom „Interiérové dvere“ (dáta z Excelu, nemenené) | prístupný názov regiónu s poradovým číslom („03 Interiérové dvere“, `nazvyRegionovSekcii`), viditeľný text bez zmeny |
 | Réžia | prirážka 100 %, zobrazuje sa v Zhrnutí zvlášť | konfigurátor ako ostatné |
 
 ## Kam patria ďalšie údaje položky (ďalšia úloha)

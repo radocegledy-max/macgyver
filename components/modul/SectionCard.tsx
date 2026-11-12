@@ -14,6 +14,8 @@ import { useKonfigurator } from './KonfiguratorKontext'
 
 export type SectionCardProps = {
   sekcia: VysledokSekcie
+  /** prístupný názov regiónu – názov sekcie, pri rovnakých názvoch v module s poradovým číslom (`nazvyRegionovSekcii`) */
+  nazovRegionu: string
   /** položky sekcie v poradí (id → položka a výsledok enginu) */
   polozky: readonly Polozka[]
   vysledokModulu: VysledokModulu
@@ -45,6 +47,7 @@ function RolovanaSuma({ hodnota, className }: { hodnota: Cislo; className: strin
  */
 export function SectionCard({
   sekcia,
+  nazovRegionu,
   polozky,
   vysledokModulu,
   cisla,
@@ -68,7 +71,7 @@ export function SectionCard({
   }
 
   return (
-    <section ref={ref} data-rise data-sec={sekcia.sekciaId} className="rounded-3xl bg-card elev-card" aria-label={sekcia.nazov}>
+    <section ref={ref} data-rise data-sec={sekcia.sekciaId} className="rounded-3xl bg-card elev-card" aria-label={nazovRegionu}>
       <h3 className="m-0">
         <button
           type="button"

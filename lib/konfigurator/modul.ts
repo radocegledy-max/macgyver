@@ -17,6 +17,17 @@ export function predvoleneOtvoreneSekcie(vm: VysledokModulu): Set<string> {
   return otvorene
 }
 
+/**
+ * Prístupné názvy sekcií (`<section aria-label>`, región): názov sekcie. Ak má modul viac sekcií s rovnakým názvom
+ * (Dvere: dve „Interiérové dvere“), dostanú aj poradové číslo z hlavičky sekcie („03 Interiérové dvere“), aby boli
+ * regióny rozlíšiteľné (axe `landmark-unique`). Jedinečné názvy (Stavba) ostávajú bez zmeny.
+ */
+export function nazvyRegionovSekcii(sekcie: readonly { sekciaId: string; nazov: string }[]): Map<string, string> {
+  const pocet = new Map<string, number>()
+  for (const s of sekcie) pocet.set(s.nazov, (pocet.get(s.nazov) ?? 0) + 1)
+  return new Map(sekcie.map((s, i) => [s.sekciaId, (pocet.get(s.nazov) ?? 0) > 1 ? `${String(i + 1).padStart(2, '0')} ${s.nazov}` : s.nazov]))
+}
+
 /** Pole, do ktorého ide focus po skoku na položku s upozornením. */
 export type PoleUpozornenia = 'mnozstvo' | 'nakup'
 

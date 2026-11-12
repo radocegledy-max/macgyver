@@ -8,7 +8,7 @@ import { vytvorObchod } from '@/lib/store'
 import { malyRozpocet, vzorovaZakazka } from '@/lib/testy/operacie'
 import { simulovanyServer, verzieRozpoctu } from '@/lib/testy/server'
 
-import { polozkyModulovVPalete, polozkySUpozornenim, predvoleneOtvoreneSekcie } from './modul'
+import { nazvyRegionovSekcii, polozkyModulovVPalete, polozkySUpozornenim, predvoleneOtvoreneSekcie } from './modul'
 import { stitkyRiadku } from './riadok'
 import { maVazbyNaVymery, pocetVazieb, zvyraznenyRiadok } from './vymery'
 
@@ -54,6 +54,22 @@ describe('predvolene otvorené sekcie (R51)', () => {
     const splatky = { kod: 'sucetSplatok', zavaznost: 'chyba', sprava: 'Súčet splátok je 90 %, musí byť 100 %.' } as const
     expect([...predvoleneOtvoreneSekcie({ ...dvere, upozornenia: [splatky] })]).toEqual([dvere.sekcie[0]!.sekciaId])
     expect(predvoleneOtvoreneSekcie({ ...dvere, sekcie: [] }).size).toBe(0)
+  })
+})
+
+describe('prístupné názvy sekcií', () => {
+  it('Dvere: dve „Interiérové dvere“ s poradovým číslom, ostatné bez zmeny; Stavba bez zmeny', () => {
+    const dvere = VYSLEDOK.moduly['dvere']!
+    expect([...nazvyRegionovSekcii(dvere.sekcie).values()]).toEqual([
+      'Vstupné dvere bezpečnostné',
+      'Bezobložkové stavebné púzdro',
+      '03 Interiérové dvere',
+      '04 Interiérové dvere',
+      'Interiérové dvere posuvné do púzdra',
+      'Kovanie',
+    ])
+    const stavba = VYSLEDOK.moduly['stavba-praca']!
+    expect([...nazvyRegionovSekcii(stavba.sekcie).values()]).toEqual(stavba.sekcie.map((s) => s.nazov))
   })
 })
 

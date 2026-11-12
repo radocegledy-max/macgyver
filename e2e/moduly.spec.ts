@@ -165,6 +165,12 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne(eur('4780.38')))
     await expect(vana).toContainText('mimo súčtu')
     await expect(spat(page, kod)).toBeDisabled()
+
+    // „Doplniť cenu“ (R52): focus do Nákup / MJ položky bez ceny
+    const jolly = riadok(page, 'Ukončovacie profily jolly')
+    const idJolly = await jolly.getAttribute('data-row')
+    await jolly.getByRole('button', { name: 'Doplniť cenu' }).click()
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-k') ?? null)).toBe(`c:${idJolly}`)
   })
 
   test('Dvere: cenník − rabat v detaile, úprava množstva, uloženie po obnovení', async ({ page }) => {

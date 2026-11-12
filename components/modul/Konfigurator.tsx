@@ -4,6 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore, type ClipboardEvent, type K
 import { Pripravuje } from '@/components/shell/Pripravuje'
 import type { Polozka } from '@/lib/kalkulacia'
 import { cielPosunu, kurzorPola, posunMriezky } from '@/lib/konfigurator/mriezka'
+import { nazvyRegionovSekcii } from '@/lib/konfigurator/modul'
 import { maVazbyNaVymery } from '@/lib/konfigurator/vymery'
 import { vlozZoSchranky } from '@/lib/operacie'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
@@ -57,6 +58,7 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
 
   const podlaId = useMemo(() => new Map<string, Polozka>((modul?.polozky ?? []).map((p) => [p.id, p])), [modul])
   const cisla = useMemo(() => new Map((vysledokModulu?.poradiePoloziek ?? []).map((id, i) => [id, i + 1])), [vysledokModulu])
+  const nazvyRegionov = useMemo(() => nazvyRegionovSekcii(vysledokModulu?.sekcie ?? []), [vysledokModulu])
 
   const naKlaves = (e: KeyboardEvent<HTMLDivElement>) => {
     const pole = bunkaMriezky(e.target)
@@ -105,6 +107,7 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
     <SectionCard
       key={sekcia.sekciaId}
       sekcia={sekcia}
+      nazovRegionu={nazvyRegionov.get(sekcia.sekciaId) ?? sekcia.nazov}
       polozky={polozky}
       vysledokModulu={vysledokModulu}
       cisla={cisla}
