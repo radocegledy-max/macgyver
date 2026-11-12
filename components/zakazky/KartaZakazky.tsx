@@ -81,12 +81,12 @@ export function KartaZakazky({ karta: k, upravy, otvorenaVerziaId, panel, onPane
       </button>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-3 py-1.5 md:px-4">
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-1 text-xs text-ink-3">
+        <span className="flex min-w-0 basis-full flex-wrap items-center gap-2 px-1 pt-1.5 text-xs text-ink-3 md:basis-0 md:grow md:pt-0">
           {k.aktivna && <Stitok ton="skupina">otvorená</Stitok>}
           {k.odoslana && <Stitok ton="profit">odoslaná</Stitok>}
           {k.zmenene && <span>zmenené {k.zmenene}</span>}
         </span>
-        <span className="flex flex-wrap gap-x-1">
+        <span className="-ml-1 flex flex-wrap gap-x-1 md:ml-0">
           <Button
             variant="ghost"
             size="tight"

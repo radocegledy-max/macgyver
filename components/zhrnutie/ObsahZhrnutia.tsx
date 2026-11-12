@@ -56,7 +56,7 @@ export function ObsahZhrnutia() {
     <div ref={ref} data-rz="zhrnutie">
       <StavUkladania />
       <SummaryStats statistiky={pohlad.statistiky} />
-      <div className="mt-4 grid gap-4 @lap:grid-cols-[320px_minmax(0,1fr)] @desk:grid-cols-[380px_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-4 @lap:grid-cols-[320px_minmax(0,1fr)] @desk:grid-cols-[380px_minmax(0,1fr)]">
         <GroupDonut skupiny={pohlad.skupiny} bezDph={pohlad.sucty.bezDph} />
         <ModuleTable
           pohlad={pohlad}
