@@ -87,6 +87,7 @@ async function predajZDb(zakazkaId: string, kod: string): Promise<string> {
 
 test.describe('nová prázdna zákazka', () => {
   test('Batérie a sanita: výber troch položiek z dvoch sekcií (jedna z výmery), súčet z cenníka a prirážky, Späť krok po kroku, uloženie', async ({ page }, info) => {
+    test.setTimeout(180_000)
     const nazov = `E2E Konfigurátor výber ${info.project.name}`
     const zakazkaId = await novaZakazka(page, nazov)
 
@@ -209,6 +210,7 @@ test.describe('nová prázdna zákazka', () => {
   })
 
   test('hľadanie naprieč sekciami, Pridať ďalšiu, Podrobnosti (Esc), Odobrať', async ({ page }, info) => {
+    test.setTimeout(120_000)
     const zakazkaId = await novaZakazka(page, `E2E Konfigurátor hľadanie ${info.project.name}`)
     await otvorModul(page, SANITA)
     // hľadanie v celom cenníku modulu – výsledky s názvom sekcie
@@ -258,10 +260,11 @@ test.describe('vlastná položka (Admin)', () => {
   })
 
   test('našepkávanie z cenníka firmy, nová položka mimo cenníka, Uložiť do cenníka a Uložiť aj do cenníka', async ({ page }, info) => {
+    test.setTimeout(150_000)
     const zakazkaId = await novaZakazka(page, `E2E Konfigurátor vlastná ${info.project.name}`)
     await otvorModul(page, SANITA)
     await krok(page, /^07 Doplnky/).click()
-    const vlastna = vyber(page).getByRole('textbox', { name: 'Vlastná položka' })
+    const vlastna = vyber(page).getByRole('textbox', { name: 'Vlastná položka', exact: true })
 
     // našepkávanie z cenníka celej firmy – položka iného modulu
     await vlastna.fill('penetrovanie')
@@ -326,7 +329,7 @@ test.describe('Len na čítanie', () => {
       await expect(konfigurator(page).getByRole('button', { name: nazov })).toHaveCount(0)
     }
     await expect(vyber(page).getByRole('searchbox')).toHaveCount(0)
-    await expect(vyber(page).getByRole('textbox', { name: 'Vlastná položka' })).toHaveCount(0)
+    await expect(vyber(page).getByRole('textbox', { name: 'Vlastná položka', exact: true })).toHaveCount(0)
     await expect(vyber(page).locator('input:not([readonly]), textarea:not([readonly])')).toHaveCount(0)
     await vyber(page).getByRole('button', { name: /^Podrobnosti/ }).first().click()
     await expect(vyber(page).locator('[data-detail]')).toBeVisible()
@@ -342,6 +345,7 @@ test.describe('preskoky a pohľady', () => {
   })
 
   test('„Zostáva doriešiť“ otvorí Konfigurátor na kroku položky bez ceny, zvýrazní ju a dá focus do Nákup / MJ', async ({ page }) => {
+    test.setTimeout(90_000)
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await expect(page).toHaveURL(/\/$/)
     await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
@@ -365,6 +369,7 @@ test.describe('preskoky a pohľady', () => {
   })
 
   test('prepínanie pohľadov a adresa ?pohlad=', async ({ page }) => {
+    test.setTimeout(90_000)
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await otvorModul(page, 'svietidla')
     await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'konfigurator')

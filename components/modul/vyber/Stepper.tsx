@@ -51,6 +51,8 @@ export function Stepper({ kluc, hodnota, mj, nazov, bezMnozstva, readOnly, onKro
       zrusit.current = true
       e.currentTarget.blur()
     } else if (e.key === 'Enter') {
+      // bez keypress: po odobratí (0) ide focus na „Pridať“ a Enter by ho inak hneď stlačil
+      e.preventDefault()
       potvrd()
     } else if (e.key === '+' || e.key === 'ArrowUp') {
       e.preventDefault()
