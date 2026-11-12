@@ -2,13 +2,15 @@
 
 import { useDeferredValue, useMemo } from 'react'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
-import { pohladRozcestnika, type PohladRozcestnika } from '@/lib/pohlady/rozcestnik'
+import { pohladRozcestnika, type PohladRozcestnika, type ZobrazenieDlazdice } from '@/lib/pohlady/rozcestnik'
 import { useVysledok } from '@/lib/store/react'
 import { Rozcestnik } from './Rozcestnik'
 
 export type RozcestnikKontajnerProps = {
   /** pohľad zo servera (layout rozcestníka: nacitajAktivnyRozpocet → vypocitajZakazku → pohladRozcestnika) */
   pohlad: PohladRozcestnika
+  /** poradie a skrytie dlaždíc zo Správy → Konfigurátory (layout rozcestníka, `zobrazenieKonfiguratorov`) */
+  zobrazenie?: readonly ZobrazenieDlazdice[]
 }
 
 /**
@@ -21,9 +23,9 @@ export type RozcestnikKontajnerProps = {
  *
  * Sem patrí aj akcia „Zapnúť“ pre vypnutý modul (R31) – operácia `modul.uprav { zapnuty: true }`.
  */
-export function RozcestnikKontajner({ pohlad }: RozcestnikKontajnerProps) {
+export function RozcestnikKontajner({ pohlad, zobrazenie }: RozcestnikKontajnerProps) {
   const zakazka = useUdajeShellu().zakazka
   const vysledok = useDeferredValue(useVysledok((v) => v))
-  const zivy = useMemo(() => (zakazka ? pohladRozcestnika({ zakazka, vysledok }) : pohlad), [zakazka, vysledok, pohlad])
+  const zivy = useMemo(() => (zakazka ? pohladRozcestnika({ zakazka, vysledok, zobrazenie }) : pohlad), [zakazka, vysledok, zobrazenie, pohlad])
   return <Rozcestnik pohlad={zivy} />
 }

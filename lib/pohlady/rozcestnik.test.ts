@@ -4,16 +4,18 @@ import { citajSubor } from '@/lib/testy/data'
 import { eur, NB, pct } from '@/lib/kalkulacia/format'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import type { Rozpocet } from '@/lib/kalkulacia/typy'
-import { modulPodlaKodu, ZHRNUTIE } from '@/lib/moduly'
+import { MODULY, modulPodlaKodu, SKUPINY, ZHRNUTIE } from '@/lib/moduly'
 import {
   oznacenieVerzie,
   popisZakazky,
   dlhyTextStavu,
+  dlazdiceSkupiny,
   pohladHlavickyModulu,
   pohladHlavickyZhrnutia,
   pohladRozcestnika,
   popisPasu,
   poctyFiltrov,
+  vlozSkupinu,
   posunKruhu,
   prejdeFiltrom,
   zobrazitZhrnutie,
@@ -176,5 +178,80 @@ describe('označenie verzie iba na čítanie', () => {
     expect(oznacenieVerzie({ uzamknuta: false, posledna: true })).toBeNull()
     expect(popisZakazky({ ...ZAKAZKA, oznacenie: 'staršia verzia' })).toBe('VZOR – s klimatizáciami · verzia 1 · staršia verzia')
     expect(popisZakazky(ZAKAZKA)).toBe('VZOR – s klimatizáciami · verzia 1')
+  })
+})
+
+describe('poradie a skrytie dlaždíc zo Správy → Konfigurátory', () => {
+  const vsetky = (pohlad: PohladRozcestnika) => pohlad.dlazdice.map((d) => d.cislo)
+
+  it('bez nastavení aj s predvoleným poradím (poradie = číslo) je poradie dizajnu a nič nie je skryté', () => {
+    const predvolene = MODULY.map((m) => ({ kod: m.kod, poradie: m.cislo, skryty: false }))
+    const p = pohladRozcestnika({ zakazka: ZAKAZKA, vysledok: vypocitajZakazku(rozpocet), zobrazenie: predvolene })
+    expect(vsetky(p)).toEqual([1, 2, 3, 4, 17, 5, 6, 7, 8, 9, 11, 10, 12, 13, 14, 15, 16, 18])
+    expect(p.skupiny.map((s) => s.moduly)).toEqual(SKUPINY.map((s) => s.moduly))
+    expect(p.dlazdice.every((d) => !d.skryta)).toBe(true)
+    expect(vsetky(pohlad)).toEqual(vsetky(p))
+  })
+
+  it('poradie platí v rámci skupiny; skupiny, čísla, sumy a podiely sa nemenia', () => {
+    const zobrazenie = MODULY.map((m) => ({ kod: m.kod, poradie: m.cislo, skryty: false }))
+    // Klimatizácie (17) pred Elektroinštaláciu (4), Dvere (11) na začiatok globálne – ostanú v Povrchoch
+    const z = zobrazenie.map((x) => (x.kod === 'klimatizacie' ? { ...x, poradie: 4 } : x.kod === 'elektroinstalacia' ? { ...x, poradie: 17 } : x.kod === 'dvere' ? { ...x, poradie: 0 } : x))
+    const p = pohladRozcestnika({ zakazka: ZAKAZKA, vysledok: vypocitajZakazku(rozpocet), zobrazenie: z })
+    expect(p.skupiny.map((s) => s.moduly)).toEqual([
+      [1, 2, 3, 17, 4],
+      [11, 5, 6, 7, 8, 9],
+      [10, 12, 13, 14, 15, 16],
+      [18],
+    ])
+    expect(vsetky(p)).toEqual([1, 2, 3, 17, 4, 11, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 18])
+    expect(p.dlazdice.find((d) => d.cislo === 17)).toMatchObject({ kod: 'klimatizacie', href: '/modul/klimatizacie', ikona: '/assets/ikony/ikona-17.webp' })
+    expect(p.sumy).toEqual(pohlad.sumy)
+    expect(p.skupiny.map((s) => [s.predaj, s.podiel])).toEqual(pohlad.skupiny.map((s) => [s.predaj, s.podiel]))
+  })
+
+  it('skrytá dlaždica bez položiek zmizne (aj z filtrov a Zostáva doriešiť), s položkami ostane označená', () => {
+    // Mobiliár (16) bez položiek, Svietidlá (10) s položkami
+    const bezMobiliaru = { ...rozpocet, moduly: rozpocet.moduly.map((m) => (m.kod === 'mobiliar' ? { ...m, polozky: [] } : m)) }
+    const vysledok = vypocitajZakazku(bezMobiliaru)
+    expect(vysledok.moduly.mobiliar?.pocetPoloziek).toBe(0)
+    expect(vysledok.moduly.svietidla?.pocetPoloziek).toBeGreaterThan(0)
+    const zobrazenie = [
+      { kod: 'mobiliar', poradie: 16, skryty: true },
+      { kod: 'svietidla', poradie: 10, skryty: true },
+    ]
+    const p = pohladRozcestnika({ zakazka: ZAKAZKA, vysledok, zobrazenie })
+    expect(vsetky(p)).not.toContain(16)
+    expect(p.skupiny.find((s) => s.kluc === 'interier')?.moduly).toEqual([10, 12, 13, 14, 15])
+    expect(p.dlazdice.find((d) => d.cislo === 10)?.skryta).toBe(true)
+    expect(p.dlazdice.filter((d) => d.skryta).map((d) => d.cislo)).toEqual([10])
+    expect(poctyFiltrov(p.dlazdice).all).toBe(17)
+    // peniaze sa nestratia: súčty zákazky sú tie isté ako bez skrytia
+    expect(p.sumy).toEqual(pohladRozcestnika({ zakazka: ZAKAZKA, vysledok }).sumy)
+  })
+
+  it('dlazdiceSkupiny: zhoda poradia → poradie dizajnu; neznámy kód v nastaveniach nevadí', () => {
+    const r = dlazdiceSkupiny([10, 12, 13], [{ kod: 'vstavany-nabytok', poradie: 10, skryty: false }, { kod: 'neexistuje', poradie: 1, skryty: true }], () => 0)
+    expect(r.map((x) => x.modul.cislo)).toEqual([10, 13, 12])
+  })
+})
+
+describe('poradie dlaždíc skupiny v celkovom poradí (Správa → Konfigurátory)', () => {
+  const moduly = MODULY.map((m) => ({ kod: m.kod, skupina: m.skupina }))
+  const kody = (cisla: number[]) => cisla.map((c) => MODULY.find((m) => m.cislo === c)?.kod)
+  const skupiny = (cisla: number[]) => cisla.map((c) => moduly.find((m) => m.kod === MODULY.find((x) => x.cislo === c)?.kod)!)
+
+  it('skupina dostane svoje miesta v novom poradí, ostatné skupiny ostanú', () => {
+    // Stavba: Klimatizácie (17) pred Elektroinštaláciu (4)
+    expect(vlozSkupinu(moduly, 'stavba', skupiny([1, 2, 3, 17, 4])).map((m) => m.kod)).toEqual(kody([1, 2, 3, 17, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 4, 18]))
+    // Povrchy: Dvere (11) pred Batérie (9) – Svietidlá (10, interiér) ostanú na svojom mieste
+    expect(vlozSkupinu(moduly, 'povrchy', skupiny([5, 6, 7, 8, 11, 9])).map((m) => m.kod)).toEqual(kody([1, 2, 3, 4, 5, 6, 7, 8, 11, 10, 9, 12, 13, 14, 15, 16, 17, 18]))
+  })
+
+  it('tam a späť = pôvodné poradie; nesúhlasný zoznam nič nestratí', () => {
+    const tam = vlozSkupinu(moduly, 'interier', skupiny([12, 10, 13, 14, 15, 16]))
+    expect(vlozSkupinu(tam, 'interier', skupiny([10, 12, 13, 14, 15, 16]))).toEqual(moduly)
+    expect(vlozSkupinu(moduly, 'rezia', [])).toEqual(moduly)
+    expect(vlozSkupinu(moduly.slice(0, 17), 'rezia', skupiny([18])).map((m) => m.kod)).toEqual(moduly.map((m) => m.kod))
   })
 })
