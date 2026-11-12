@@ -223,7 +223,7 @@ describe('sekcie', () => {
 })
 
 describe('hľadanie', () => {
-  const cennik = [
+  const cennik: { nazov: string; kod: string | null; udaje: Record<string, string> }[] = [
     { nazov: 'Dlažba Marazzi 60 × 60', kod: null, udaje: { vyrobca: 'Marazzi' } },
     { nazov: 'Penetrácia hĺbková', kod: 'PEN-01', udaje: {} },
     { nazov: 'Batéria umývadlová', kod: null, udaje: { vyrobca: 'Grohe', kodProduktu: '23455000' } },

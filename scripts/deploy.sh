@@ -103,6 +103,12 @@ else
     krok "Seed vzorovej zákazky"
     nice -n 15 corepack pnpm db:seed
   fi
+
+  if grep -q '"db:napln-spravu"' package.json; then
+    # Správa (cenník po sekciách, šablóny, číselníky, nastavenia konfigurátorov) zo vzorovej zákazky; doplní iba chýbajúce
+    krok "Naplnenie Správy"
+    nice -n 15 corepack pnpm db:napln-spravu
+  fi
 fi
 PORT="$(port_slotu "$NOVY")"
 [ -n "$PORT" ] || chyba "Slot $NOVY nemá port v $ZAKLAD/sloty/$NOVY.env."
