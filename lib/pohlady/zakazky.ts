@@ -6,6 +6,7 @@
  */
 import type { PorovnanieVerzii, ZmenaPola } from '@/lib/data/porovnanie'
 import type { PrehladVerzie, PrehladZakazky } from '@/lib/data/typy'
+import type { StavZakazky } from '@/lib/db/typy'
 import type { KodProblemu, ProblemImportu } from '@/lib/import/typy'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, fpr, mjL, pct, plural } from '@/lib/kalkulacia/format'
@@ -42,6 +43,11 @@ export type KartaZakazky = {
   odoslana: boolean
   /** posledná zmena: „12. 11. 2026 o 10:05 · Eva Nováková“ */
   zmenene: string
+  /** posledná zmena – ISO 8601 (triedenie) a kto */
+  zmeneneKedy: string
+  zmeneneKto: string | null
+  /** stav zákazky (evidencia, Koncept 2 §5) */
+  stav: StavZakazky
   klient: PrehladZakazky['klient']
   verziaRiadku: number
   archivovana: boolean
@@ -68,6 +74,9 @@ export function kartaZakazky(z: PrehladZakazky, aktivnaId: string | null): Karta
     aktivna: z.id === aktivnaId,
     odoslana: z.verzia?.uzamknuta ?? false,
     zmenene: [kedy, z.zmenene.kto].filter(Boolean).join(' · '),
+    zmeneneKedy: z.zmenene.kedy,
+    zmeneneKto: z.zmenene.kto,
+    stav: z.stav,
     klient: z.klient,
     verziaRiadku: z.verziaRiadku,
     archivovana: z.archivovana !== null,
