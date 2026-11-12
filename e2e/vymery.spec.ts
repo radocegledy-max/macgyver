@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { krokKonfiguratora, otvorTabulku, polozkaVKonfiguratore } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Výmery zákazky: karty zadaných a odvodených výmer, zmena hodnoty cez obchod (súčty aj horná lišta, Späť),
@@ -80,8 +81,11 @@ test('naviazaná položka otvorí Stavbu na riadku', async ({ page }) => {
   await pockajNaHydrataciu(page)
   await karta(page, 'Plocha stien').getByRole('button', { name: /^Penetrovanie stien murárske práce/ }).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
-  const riadok = page.locator('[data-row]').filter({ has: page.locator('p', { hasText: /^Penetrovanie stien murárske práce$/ }) })
-  await expect(riadok).toBeInViewport()
+  // Konfigurátor na kroku položky, položka v pohľade
+  await expect(krokKonfiguratora(page, /^02 Práce murárske/)).toHaveAttribute('aria-current', 'step')
+  await expect(polozkaVKonfiguratore(page, 'Penetrovanie stien murárske práce')).toBeInViewport()
+  // v Tabuľke je jej sekcia otvorená
+  await otvorTabulku(page)
   await expect(page.getByRole('region', { name: 'Práce murárske', exact: true }).getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
 })
 

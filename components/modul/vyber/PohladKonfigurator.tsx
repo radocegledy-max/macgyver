@@ -1,0 +1,236 @@
+'use client'
+
+import Link from 'next/link'
+import { useCallback, useId, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { Icon } from '@/components/ui/Icon'
+import type { Polozka } from '@/lib/kalkulacia'
+import {
+  aktivnyKrok,
+  hladajVKrokoch,
+  krokyVyberu,
+  obsahKroku,
+  sekciaPredKrokom,
+  zodpovedaDodavatelovi,
+  type CielPridania,
+  type KrokVyberu,
+  type VybranyKrok,
+} from '@/lib/konfigurator/vyber'
+import { TRASY } from '@/lib/moduly'
+import { useRozpocet, useVysledok } from '@/lib/store/react'
+import { useKonfigurator } from '../KonfiguratorKontext'
+import { NotesCard } from '../NotesCard'
+import { PaymentsTimeline } from '../PaymentsTimeline'
+import { TermCard } from '../TermCard'
+import { useDataVyberu } from './DataVyberu'
+import { KartaCennika, KartaMimo, type SpolocneKariet } from './KartyVyberu'
+import { KrokyKonfiguratora } from './KrokyKonfiguratora'
+import { PasSuhrnu, SuhrnKonfiguratora } from './SuhrnKonfiguratora'
+import { VlastnaPolozka } from './VlastnaPolozka'
+
+/** Odkaz do Správy → Cenník (Admin). */
+const TRASA_CENNIKA = `${TRASY.sprava}/cennik`
+
+const PRAZDNE: readonly Polozka[] = []
+
+/**
+ * Pohľad Konfigurátor (predvolený pohľad modulu, KONCEPT-2 §3): kroky = sekcie, výber z cenníka firmy pre zvolenú
+ * sekciu (karty s „Pridať“, stepperom, „z výmery“, Podrobnosťami), hľadanie v celom cenníku modulu, filter
+ * dodávateľa, položky mimo cenníka, vlastná položka a súhrn s „Ponuka pre klienta“. Rozpočtár vyberá, nepíše.
+ * Bez práva meniť (Čitateľ, odoslaná verzia) iba kroky a vybrané položky.
+ */
+export function PohladKonfigurator() {
+  const { kod, upravy, krok, nastavKrok, dotaz, nastavDotaz, korenRef } = useKonfigurator()
+  const data = useDataVyberu()
+  const idNadpisu = useId()
+  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
+  const zoznamVymer = useRozpocet((s) => s.rozpocet.vymery)
+  const vm = useVysledok((v) => v.moduly[kod])
+  const vymery = useVysledok((v) => v.vymery)
+  const polozky = modul?.polozky ?? PRAZDNE
+
+  const kroky = useMemo(() => krokyVyberu(data.cennik?.sekcie ?? null, modul?.sekcie ?? []), [data.cennik, modul?.sekcie])
+  const aktivny = aktivnyKrok(kroky, krok)
+  const index = aktivny ? kroky.indexOf(aktivny) : -1
+  const dalsi = index >= 0 ? (kroky[index + 1] ?? null) : null
+  // filter dodávateľa platí pre všetky kroky; vybrané položky ostávajú vidieť vždy
+  const [dodavatel, setDodavatel] = useState('')
+  const nazovVymery = useCallback((k: string) => zoznamVymer.find((v) => v.kod === k)?.nazov ?? k, [zoznamVymer])
+
+  const vyberKrok = (k: VybranyKrok) => {
+    flushSync(() => nastavKrok(k))
+    const nadpis = korenRef.current?.querySelector<HTMLElement>('[data-rz="vyber-nadpis"]')
+    if (!nadpis) return
+    nadpis.focus({ preventScroll: true })
+    // „Ďalej“ na konci dlhého zoznamu: nový krok sa ukáže od začiatku
+    const posun = nadpis.closest<HTMLElement>('[data-rz="ovl-scroll"]')
+    if (posun && nadpis.getBoundingClientRect().top < posun.getBoundingClientRect().top) nadpis.scrollIntoView({ block: 'start' })
+  }
+
+  if (!modul || !vm) return null
+
+  const spolocne: SpolocneKariet = { prirazka: modul.prirazka, vysledky: vm.polozky, vymery, zoznamVymer, nazovVymery }
+  const ciel = (k: KrokVyberu): CielPridania => ({ sekciaId: k.sekciaId, nazov: k.nazov, za: sekciaPredKrokom(kroky, kroky.indexOf(k)) })
+  const hladanie = upravy && dotaz.trim() !== ''
+  const vysledky = hladanie ? hladajVKrokoch(kroky, polozky, data.cennikPodlaId, dotaz, dodavatel) : []
+  const obsah = aktivny ? obsahKroku(aktivny, polozky, data.cennikPodlaId) : { ine: [], karty: [] }
+  const karty = obsah.karty.filter((k) => (upravy ? zodpovedaDodavatelovi(k, dodavatel) : k.instancie.length > 0))
+  const dodavatelia = data.cennik?.dodavatelia ?? []
+  const prazdnyModul = vm.pocetPoloziek === 0
+  const bezCennika = data.cennik !== null && data.cennik.pocetPoloziek === 0
+
+  return (
+    // vlastný blok: lepkavý pás súhrnu sa drží iba v ňom (nie nad hlavičkou a lištou modulu); prvok s focusom sa
+    // posunie nad pás súhrnu a tlačidlo asistenta (pod 768 px sú nad sebou) – WCAG 2.4.11
+    <div
+      data-rz="pohlad-konfigurator"
+      className="[&_:is(a,button,input,select,textarea)]:scroll-mb-44 @tab:[&_:is(a,button,input,select,textarea)]:scroll-mb-28 @desk:[&_:is(a,button,input,select,textarea)]:scroll-mb-0"
+    >
+      {upravy && prazdnyModul && (
+        <p data-rise className="mt-6 text-[15px] text-ink-2">
+          {bezCennika ? 'Tento konfigurátor zatiaľ nemá cenník – pridajte vlastnú položku.' : 'Vyberte z cenníka, čo patrí do ponuky – suma sa počíta sama.'}
+          {bezCennika && data.spravaCennika && (
+            <>
+              {' '}
+              <Link href={TRASA_CENNIKA} prefetch={false} className="font-semibold text-(--g-ink) underline underline-offset-2">
+                Doplniť cenník
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      <div
+        data-rise
+        className="mt-4 grid items-start gap-4 @lap:grid-cols-[15rem_minmax(0,1fr)] @desk:grid-cols-[16rem_minmax(0,1fr)_21rem]"
+      >
+        <KrokyKonfiguratora kroky={kroky} aktivny={aktivny} vm={vm} onVyber={vyberKrok} />
+
+        <section aria-labelledby={idNadpisu} data-rz="vyber" className="min-w-0 rounded-3xl bg-card p-3 elev-card @tab:p-5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <h2
+              id={idNadpisu}
+              data-rz="vyber-nadpis"
+              tabIndex={-1}
+              className="min-w-0 flex-1 basis-56 scroll-mt-4 px-1 font-display text-[22px] font-bold leading-7 tracking-tight wrap-break-word"
+            >
+              {hladanie ? 'Hľadanie v cenníku' : (aktivny?.nazov ?? modul.nazov)}
+            </h2>
+            {upravy && data.cennik !== null && data.cennik.pocetPoloziek > 0 && (
+              <div className="flex w-full flex-wrap gap-2 @tab:w-auto">
+                <label className="relative block w-full min-w-0 @tab:w-64">
+                  <span className="sr-only">Hľadať v cenníku</span>
+                  <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+                  <input
+                    type="search"
+                    value={dotaz}
+                    onChange={(e) => nastavDotaz(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape' && dotaz !== '') {
+                        e.preventDefault()
+                        nastavDotaz('')
+                      }
+                    }}
+                    placeholder="Hľadať v cenníku"
+                    className="h-11 w-full rounded-2xl bg-card-2 pl-11 pr-3 text-sm"
+                  />
+                </label>
+                {dodavatelia.length > 1 && (
+                  <label className="block w-full min-w-0 @tab:w-48">
+                    <span className="sr-only">Dodávateľ</span>
+                    <select
+                      value={dodavatel}
+                      onChange={(e) => setDodavatel(e.target.value)}
+                      className="h-11 w-full min-w-0 rounded-2xl bg-card-2 px-3 text-sm"
+                    >
+                      <option value="">Všetci dodávatelia</option>
+                      {dodavatelia.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.nazov}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+          </div>
+
+          {hladanie ? (
+            vysledky.length > 0 ? (
+              <div className="mt-4 flex flex-col gap-5">
+                {vysledky.map((s) => (
+                  <div key={s.krok.id}>
+                    <h3 className="px-1 text-[13px] font-semibold text-ink-2">
+                      {String(kroky.indexOf(s.krok) + 1).padStart(2, '0')} · {s.krok.nazov}
+                    </h3>
+                    <ul className="mt-2 flex flex-col gap-2">
+                      {s.karty.map((k) => (
+                        <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(s.krok)} spolocne={spolocne} uroven={4} />
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-4 rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">V cenníku tohto konfigurátora nič také nie je.</p>
+            )
+          ) : (
+            <>
+              {obsah.ine.length + karty.length > 0 ? (
+                <ul className="mt-4 flex flex-col gap-2">
+                  {obsah.ine.map((x) => (
+                    <KartaMimo key={x.polozka.id} polozka={x.polozka} mimoCennika={x.mimoCennika} cennik={x.cennik} spolocne={spolocne} />
+                  ))}
+                  {aktivny &&
+                    karty.map((k) => <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(aktivny)} spolocne={spolocne} />)}
+                </ul>
+              ) : (
+                <p className="mt-4 rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">
+                  {!upravy
+                    ? 'Nič nevybrané.'
+                    : data.cennik === null
+                      ? 'Cenník sa nepodarilo načítať – pridajte vlastnú položku.'
+                      : 'V tejto sekcii zatiaľ nie je nič z cenníka.'}
+                  {upravy && data.spravaCennika && data.cennik !== null && (
+                    <>
+                      {' '}
+                      <Link href={TRASA_CENNIKA} prefetch={false} className="font-semibold text-(--g-ink) underline underline-offset-2">
+                        Doplniť cenník
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
+              {upravy && aktivny && <VlastnaPolozka ciel={ciel(aktivny)} prirazka={modul.prirazka} />}
+              {upravy && aktivny === null && <VlastnaPolozka ciel={{ sekciaId: null, nazov: modul.nazov }} prirazka={modul.prirazka} />}
+            </>
+          )}
+
+          {!hladanie && dalsi && (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => vyberKrok({ sekciaId: dalsi.sekciaId, klucCennika: dalsi.klucCennika })}
+                className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-(--g-ink) hover:bg-card-2"
+              >
+                <span className="min-w-0">
+                  Ďalej: {String(index + 2).padStart(2, '0')} {dalsi.nazov}
+                </span>
+                <Icon name="sipkaVpravo" size={16} />
+              </button>
+            </div>
+          )}
+        </section>
+
+        <SuhrnKonfiguratora />
+      </div>
+
+      <div className="mt-7 grid gap-4 @lap:grid-cols-3">
+        <NotesCard />
+        <TermCard />
+        <PaymentsTimeline />
+      </div>
+      <PasSuhrnu />
+    </div>
+  )
+}

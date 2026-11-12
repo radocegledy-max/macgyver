@@ -10,6 +10,7 @@ import { upravPolozku, zapisBunku } from '../lib/operacie/bunka.ts'
 import type { Operacia } from '../lib/operacie/typy.ts'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku, polozkaVKonfiguratore } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
@@ -85,7 +86,7 @@ function poOperaciach(r: Rozpocet, operacie: (r: Rozpocet) => Operacia[]) {
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
   await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, `/modul/${kod}`)
+  await otvorStranku(page, adresaModulu(kod))
   await pripraveny(page, kod)
 }
 
@@ -107,6 +108,11 @@ test.describe('moduly 2 – 18', () => {
       await page.locator(`[data-rz="hub"] [data-tile="${katalog.cislo}"]`).click()
       await expect(page).toHaveURL(`/modul/${z.kod}`)
       await pripraveny(page, z.kod)
+      // predvolený pohľad Konfigurátor: kroky = sekcie, nič nepreteká; mriežka je v pohľade Tabuľka
+      await expect(konfigurator(page, z.kod)).toHaveAttribute('data-pohlad', 'konfigurator')
+      await expect(page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('listitem').first()).toBeVisible()
+      expect(await page.locator('[data-rz="ovl-scroll"]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      await otvorTabulku(page)
       await expect(page.getByRole('heading', { level: 1, name: katalog.nazov, exact: true })).toBeVisible()
       await expect(sucet(page, 'Náklad')).toHaveText(presne(eur(z.naklad)))
       await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne(eur(z.predaj)))
@@ -221,13 +227,14 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await expect(page).toHaveURL(`/modul/${kod}`)
     await pripraveny(page, kod)
     await expect(page.locator('[data-rz="ovl"] header')).toContainText('chýbajú množstvá')
-    // focus do Množstva prvej položky modulu
-    const prva = page.locator('[data-row]').first()
-    const idPrvej = await prva.getAttribute('data-row')
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-k') ?? null)).toBe(`q:${idPrvej}`)
+    // Konfigurátor na prvom kroku, focus do Množstva prvej položky modulu (stepper)
+    await expect(konfigurator(page, kod)).toHaveAttribute('data-pohlad', 'konfigurator')
+    const prvaId = (await page.evaluate(() => document.querySelector('[data-rz="vyber"] [data-row]')?.getAttribute('data-row'))) ?? ''
+    expect(prvaId).not.toBe('')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-k') ?? null)).toBe(`q:${prvaId}`)
     await page.keyboard.type('2')
     await page.keyboard.press('Enter')
-    await expect(prva.locator('input[data-c="0"]')).toHaveValue(/^2/)
+    await expect(page.locator(`[data-k="q:${prvaId}"]`)).toHaveValue(/^2/)
     await ulozene(page)
 
     // upozornenia asistenta: o jednu položku „bez množstva“ menej (36 → 35)
@@ -253,16 +260,18 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL('/modul/mobiliar')
     await pripraveny(page, 'mobiliar')
-    await expect(riadok(page, 'Konferenčný stolík – Claris')).toBeInViewport()
+    await expect(polozkaVKonfiguratore(page, 'Konferenčný stolík – Claris')).toBeInViewport()
     await expect(page.locator('[data-detail]')).toHaveCount(0)
     // späť do Stavby: predvolený stav (sekcie s upozornením), bez detailu
     await page.keyboard.press('ControlOrMeta+k')
-    await page.getByRole('combobox').fill('stavba')
-    await expect(page.getByRole('option', { selected: true })).toContainText(/Stavba – práca\s*Konfigurátor/)
+    // Konfigurátor Mobiliáru má výber dodávateľa (rola combobox) – pole palety podľa názvu
+    await page.getByRole('combobox', { name: /^Hľadať konfigurátor/ }).fill('stavba')
+    await expect(page.getByRole('dialog', { name: 'Hľadať' }).getByRole('option', { selected: true })).toContainText(/Stavba – práca\s*Konfigurátor/)
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL('/modul/stavba-praca')
     await pripraveny(page, 'stavba-praca')
     await expect(page.locator('[data-detail]')).toHaveCount(0)
+    await otvorTabulku(page)
     await expect(sekcia(page, 'Práce búracie').getByRole('button').first()).toHaveAttribute('aria-expanded', 'false')
     await expect(sekcia(page, 'Práce murárske').getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
   })
@@ -312,7 +321,7 @@ test.describe('Len na čítanie v module mimo Stavby', () => {
 
   test('Batérie a sanita: žiadne editovateľné polia ani akcie na zápis', async ({ page }) => {
     const kod = 'baterie-sanita-obklad-dlazba-radiatory'
-    await otvorStranku(page, `/modul/${kod}`)
+    await otvorStranku(page, adresaModulu(kod))
     await pripraveny(page, kod)
     await expect(page.getByRole('status').filter({ hasText: 'Máte prístup iba na čítanie' })).toBeVisible()
     const koren = konfigurator(page, kod)

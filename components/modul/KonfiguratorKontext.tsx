@@ -21,6 +21,7 @@ import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { polozkySUpozornenim, predvoleneOtvoreneSekcie, type PoleUpozornenia } from '@/lib/konfigurator/modul'
 import { dalsiaBezCeny as dalsiaZoZoznamu } from '@/lib/konfigurator/riadok'
 import { poziadajModul, prevezmiCakajucu, registrujModul, vratCakajucu, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
+import { adresaPohladu, type Pohlad, type VybranyKrok } from '@/lib/konfigurator/vyber'
 import { modulPodlaKodu, type ModulKatalog } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunku } from '@/lib/operacie'
@@ -30,6 +31,10 @@ import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKlavesyHistorie } from './useKlavesyHistorie'
 
 export type Zobrazenie = 'interne' | 'klient'
+export type { Pohlad }
+
+/** Tlačidlo, ktoré otvára a zatvára detail položky (⋯ v Tabuľke, „Podrobnosti“ v Konfigurátore) – sem sa vráti focus po Esc. */
+export const ATRIBUT_TLACIDLA_DETAILU = 'data-detail-tlacidlo'
 
 /** Kam dať focus po skoku na riadok: Množstvo, Nákup / MJ („Doplniť cenu“) alebo názov novej položky. */
 type Fokus = PoleUpozornenia | 'predmet' | null
@@ -41,9 +46,20 @@ export type HodnotaKonfiguratora = {
   katalog: ModulKatalog
   /** úpravy sú povolené (nie iba na čítanie ani uzamknutá verzia) */
   upravy: boolean
+  /** pohľad modulu: Konfigurátor (predvolený, výber z cenníka), Tabuľka (mriežka), Pre klienta (náhľad) – aj v adrese `?pohlad=` */
+  pohlad: Pohlad
+  /** prepne pohľad a zapíše ho do adresy (bez načítania stránky); Pre klienta zatvorí detail */
+  nastavPohlad: (p: Pohlad) => void
+  /** Interné (Konfigurátor aj Tabuľka) / Pre klienta – pre asistenta a staršie časti */
   zobrazenie: Zobrazenie
-  /** Interné / Pre klienta; Pre klienta zatvorí detail (Main:1845) */
+  /** Interné / Pre klienta; Pre klienta zatvorí detail (Main:1845). Interné z Pre klienta = Konfigurátor, inak sa pohľad nemení. */
   nastavZobrazenie: (z: Zobrazenie) => void
+  /** krok (sekcia) otvorený v Konfigurátore; null = prvý */
+  krok: VybranyKrok | null
+  nastavKrok: (k: VybranyKrok | null) => void
+  /** hľadanie v cenníku modulu (Konfigurátor) – skok na položku ho vymaže, aby bola položka vidieť */
+  dotaz: string
+  nastavDotaz: (d: string) => void
   /** otvorené sekcie (id) */
   otvorene: ReadonlySet<string>
   /** prepne sekciu; pri otvorení klikom sa rozbalí animáciou (vracia, či je otvorená) */
@@ -74,6 +90,8 @@ export type HodnotaKonfiguratora = {
    * focus do Množstva, ak chýba, inak do Nákup / MJ
    */
   dalsiaSUpozornenim: (moznosti?: { odZaciatku?: boolean }) => void
+  /** ďalšia položka bez množstva – focus do Množstva */
+  dalsiaBezMnozstva: () => void
   /** rozbalenie sekcie / detailu (opacity 0 → 1, y −8 → 0, 220 ms) */
   animujRozbalenie: (prvok: Element) => void
   /** koreň obsahu konfigurátora (mriežka, riadky) */
@@ -103,13 +121,24 @@ function viditelnePole(koren: Element, kluc: string): HTMLElement | null {
  * Obal patrí okolo celého prekrytia (`Prekrytie`), aby stav videla aj hlavička a slot `plavajuce`. Stav patrí jednému
  * modulu: iný modul = nový obal (`key={kod}` v `KonfiguratorModulu`), nič z neho nepretečie.
  */
-export function KonfiguratorProvider({ kod, children }: { kod: string; children: ReactNode }) {
+export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigurator', children }: { kod: string; pohlad?: Pohlad; children: ReactNode }) {
   const obchod = useObchod()
   const katalog = modulPodlaKodu(kod)
   if (!katalog) throw new Error(`Neznámy modul ${kod}.`)
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
 
-  const [zobrazenie, setZobrazenie] = useState<Zobrazenie>('interne')
+  const [pohlad, setPohlad] = useState<Pohlad>(pociatocnyPohlad)
+  const zobrazenie: Zobrazenie = pohlad === 'klient' ? 'klient' : 'interne'
+  // posledný interný pohľad (Konfigurátor / Tabuľka) – skok alebo „Interné“ z Pre klienta sa vráti doň
+  const [poslednyInterny, setPoslednyInterny] = useState<Exclude<Pohlad, 'klient'>>(pociatocnyPohlad === 'tabulka' ? 'tabulka' : 'konfigurator')
+  const [krok, nastavKrok] = useState<VybranyKrok | null>(null)
+  const [dotaz, nastavDotaz] = useState('')
+  // adresa so `?pohlad=` (odkaz, Späť v prehliadači na inú stránku) – iný pohľad v adrese (Link na ten istý modul) prepne
+  const [predoslyPociatocny, setPredoslyPociatocny] = useState(pociatocnyPohlad)
+  if (predoslyPociatocny !== pociatocnyPohlad) {
+    setPredoslyPociatocny(pociatocnyPohlad)
+    setPohlad(pociatocnyPohlad)
+  }
   // predvolene otvorené sekcie s upozornením (Handoff:188), inak prvá sekcia (R51)
   const [otvorene, setOtvorene] = useState<ReadonlySet<string>>(() => {
     const vm = obchod.stav().vysledok.moduly[kod]
@@ -120,6 +149,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
   const [nove, setNove] = useState<ReadonlySet<string>>(() => new Set())
   const indexBezCeny = useRef(0)
   const indexUpozornenia = useRef(0)
+  const indexBezMnozstva = useRef(0)
   const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
 
   // koreň obsahu a jeho animácie (rozbalenie, zvýraznenie riadku); nábeh `[data-rise]` pri otvorení robí rám
@@ -200,8 +230,12 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       const polozka = modul?.polozky.find((p) => p.id === id)
       if (!polozka) return
       flushSync(() => {
-        setZobrazenie('interne')
+        // Pre klienta → posledný interný pohľad (Konfigurátor, alebo Tabuľka, ak bola otvorená); v Konfigurátore sa
+        // otvorí krok položky bez hľadania
+        setPohlad((p) => (p === 'klient' ? poslednyInterny : p))
         setOtvorene((o) => (o.has(polozka.sekciaId) ? o : new Set([...o, polozka.sekciaId])))
+        nastavKrok({ sekciaId: polozka.sekciaId })
+        nastavDotaz('')
       })
       const koren = korenRef.current
       const riadok = koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
@@ -222,7 +256,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       }
       pole?.focus({ preventScroll: true })
     },
-    [obchod, kod, korenRef, blikni],
+    [obchod, kod, korenRef, blikni, poslednyInterny],
   )
 
   const skocNaPolozku = useCallback(
@@ -260,6 +294,15 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
     [obchod, kod, skoc],
   )
 
+  const dalsiaBezMnozstva = useCallback(() => {
+    const vm = obchod.stav().vysledok.moduly[kod]
+    const ids = vm ? vm.poradiePoloziek.filter((id) => vm.polozky[id]?.bezMnozstva) : []
+    const dalsia = dalsiaZoZoznamu(ids, indexBezMnozstva.current)
+    if (!dalsia) return
+    indexBezMnozstva.current = dalsia.dalsiIndex
+    skoc(dalsia.id, 'mnozstvo')
+  }, [obchod, kod, skoc])
+
   const pridajPolozku = useCallback(
     (sekciaId: string) => {
       const id = globalThis.crypto.randomUUID()
@@ -274,10 +317,27 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
     [obchod, kod, skoc],
   )
 
-  const nastavZobrazenie = useCallback((z: Zobrazenie) => {
-    setZobrazenie(z)
-    if (z === 'klient') setDetail(null)
+  const nastavPohlad = useCallback((p: Pohlad) => {
+    setPohlad(p)
+    if (p !== 'klient') setPoslednyInterny(p)
+    if (p === 'klient') setDetail(null)
+    // adresa bez načítania stránky (Next.js zosúladí useSearchParams); Konfigurátor = bez parametra
+    try {
+      const url = new URL(window.location.href)
+      const nova = `${url.pathname}${adresaPohladu(url.search, p)}${url.hash}`
+      if (nova !== `${url.pathname}${url.search}${url.hash}`) window.history.replaceState(window.history.state, '', nova)
+    } catch {
+      // bez adresy (testy bez okna) – pohľad sa prepne aj tak
+    }
   }, [])
+
+  const nastavZobrazenie = useCallback(
+    (z: Zobrazenie) => {
+      if (z === 'klient') nastavPohlad('klient')
+      else if (pohlad === 'klient') nastavPohlad(poslednyInterny)
+    },
+    [pohlad, poslednyInterny, nastavPohlad],
+  )
 
   const prepniSekciu = useCallback(
     (sekciaId: string) => {
@@ -308,7 +368,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
     const riadok = detail === null ? null : korenRef.current?.querySelector(`[data-row="${CSS.escape(detail)}"]`)
     const vDetaile = riadok?.querySelector('[data-detail]')?.contains(document.activeElement) ?? false
     flushSync(() => setDetail(null))
-    if (vDetaile) riadok?.querySelector<HTMLElement>(':scope > div > button[aria-expanded]')?.focus()
+    if (vDetaile) riadok?.querySelector<HTMLElement>(`[${ATRIBUT_TLACIDLA_DETAILU}]`)?.focus()
   })
 
   // Ctrl/Cmd + Z = Späť, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole (inak natívne späť v poli)
@@ -352,15 +412,13 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       const ziadost = { druh: 'bezCeny', odZaciatku: false } as const
       out.push({ id: 'akcia-bez-ceny', tag: '!', nazov: 'Ďalšia položka bez ceny', druh, skupina, odZnakov: 1, ciel: { akcia: () => poziadajModul(kod, ziadost) } })
     }
-    out.push({
-      id: 'akcia-zobrazenie',
-      tag: '⇄',
-      nazov: zobrazenie === 'interne' ? 'Zobrazenie pre klienta' : 'Interné zobrazenie',
-      druh,
-      skupina,
-      odZnakov: 1,
-      ciel: { akcia: () => nastavZobrazenie(zobrazenie === 'interne' ? 'klient' : 'interne') },
-    })
+    for (const [p, nazov] of [
+      ['konfigurator', 'Pohľad Konfigurátor'],
+      ['tabulka', 'Pohľad Tabuľka'],
+      ['klient', 'Zobrazenie pre klienta'],
+    ] as const) {
+      if (p !== pohlad) out.push({ id: `akcia-pohlad-${p}`, tag: '⇄', nazov, druh, skupina, odZnakov: 1, ciel: { akcia: () => nastavPohlad(p) } })
+    }
     if (upravy) {
       for (const s of [...(sekcie ?? [])].sort((a, b) => a.poradie - b.poradie)) {
         out.push({
@@ -375,7 +433,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       }
     }
     return out
-  }, [kod, katalog, pocetBezCeny, zobrazenie, upravy, sekcie, nastavZobrazenie])
+  }, [kod, katalog, pocetBezCeny, pohlad, upravy, sekcie, nastavPohlad])
   usePolozkyPalety(akcie)
 
   const hodnota = useMemo<HodnotaKonfiguratora>(
@@ -383,8 +441,14 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       kod,
       katalog,
       upravy,
+      pohlad,
+      nastavPohlad,
       zobrazenie,
       nastavZobrazenie,
+      krok,
+      nastavKrok,
+      dotaz,
+      nastavDotaz,
       otvorene,
       prepniSekciu,
       detail,
@@ -398,6 +462,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       skocNaPolozku,
       dalsiaBezCeny,
       dalsiaSUpozornenim,
+      dalsiaBezMnozstva,
       animujRozbalenie,
       korenRef,
     }),
@@ -405,8 +470,12 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       kod,
       katalog,
       upravy,
+      pohlad,
+      nastavPohlad,
       zobrazenie,
       nastavZobrazenie,
+      krok,
+      dotaz,
       otvorene,
       prepniSekciu,
       detail,
@@ -419,6 +488,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       skocNaPolozku,
       dalsiaBezCeny,
       dalsiaSUpozornenim,
+      dalsiaBezMnozstva,
       animujRozbalenie,
       korenRef,
     ],

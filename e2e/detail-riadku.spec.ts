@@ -11,6 +11,7 @@ import { nastavVazbuPolozky, odstranPolozku } from '../lib/operacie/polozky.ts'
 import type { Operacia } from '../lib/operacie/typy.ts'
 import { zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku, polozkaVKonfiguratore } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
@@ -72,7 +73,7 @@ const fokusRiadku = (page: Page) =>
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
   await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, `/modul/${kod}`)
+  await otvorStranku(page, adresaModulu(kod))
   await pripraveny(page, kod)
 }
 
@@ -223,6 +224,10 @@ test.describe('detail riadku – jadro', () => {
     await karta.getByRole('button', { name: new RegExp(`^${vyraz(LAMINAT)}`) }).click()
     await expect(page).toHaveURL(`/modul/${PODLAHA}`)
     await pripraveny(page, PODLAHA)
+    // skok otvorí Konfigurátor na položke; ďalej v Tabuľke (riadok s detailom)
+    await expect(polozkaVKonfiguratore(page, LAMINAT)).toBeInViewport()
+    await otvorTabulku(page)
+    await r.scrollIntoViewIfNeeded()
     await expect(r).toBeInViewport()
 
     // Bez väzby: množstvo ostane také, aké bolo z výmery; pás zmizne s poslednou väzbou
@@ -399,7 +404,7 @@ test.describe('Len na čítanie', () => {
   test.skip(({ viewport }) => viewport?.width !== 1440, 'správanie nezávisí od šírky okna')
 
   test('Podlaha: údaje vidno v riadku aj detaile, polia nejdú meniť, väzba ani akcie nie sú', async ({ page }) => {
-    await otvorStranku(page, `/modul/${PODLAHA}`)
+    await otvorStranku(page, adresaModulu(PODLAHA))
     await pripraveny(page, PODLAHA)
     await expect(page.getByRole('status').filter({ hasText: 'Máte prístup iba na čítanie' })).toBeVisible()
     const r = riadok(page, LAMINAT)
