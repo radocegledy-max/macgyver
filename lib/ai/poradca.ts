@@ -10,7 +10,7 @@ import { doplnCenu, naPresnost, rozdielDavky, upravPolozku } from '@/lib/operaci
 import { novyKontextBehu, type KontextBehu, type ZaznamCeny } from './beh'
 import { cenaMimoRozsahu, kandidatiCeny } from './ceny'
 import { HLASKY } from './hlasky'
-import { textKontextu } from './kontext'
+import { textKontextu, udajePreModel } from './kontext'
 import { klucZdrojaCeny, ulozNavrh, zamietnuteCenyDb } from './navrhy'
 import { NASTROJE } from './nastroje'
 import { navrhCiela, rozoberPrikaz, type NovyNavrh } from './prikaz'
@@ -136,8 +136,18 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
 // Návrhy cien
 // ---------------------------------------------------------------------------------------------------------------
 
-type PolozkaBezCeny = { id: string; predmet: string; mj: string; sekcia: string }
+type PolozkaBezCeny = {
+  id: string
+  predmet: string
+  mj: string
+  sekcia: string
+  /** efektívne množstvo (engine) – položka bez množstva je „bez množstva“, nie dôvod na cenu ani prekážka */
+  mnozstvo: Cislo | null
+  /** technické údaje pre model (výrobca, kód produktu, rozmer …) */
+  udaje: Record<string, string> | undefined
+}
 
+/** Položky modulu bez nákupnej ceny (nie cenník − rabat) v poradí modulu. Položka bez množstva sem nepatrí sama osebe. */
 function polozkyBezCeny(r: Rozpocet, modulKod: string): PolozkaBezCeny[] {
   const m = r.moduly.find((x) => x.kod === modulKod)
   const v = vypocitajZakazku(r).moduly[modulKod]
@@ -146,11 +156,29 @@ function polozkyBezCeny(r: Rozpocet, modulKod: string): PolozkaBezCeny[] {
   return v.poradiePoloziek
     .map((id) => podlaId.get(id))
     .filter((p): p is NonNullable<typeof p> => p !== undefined && p.nakupMj === null && p.rezim !== 'list')
-    .map((p) => ({ id: p.id, predmet: p.predmet, mj: p.mj, sekcia: m.sekcie.find((s) => s.id === p.sekciaId)?.nazov ?? '' }))
+    .map((p) => ({
+      id: p.id,
+      predmet: p.predmet,
+      mj: p.mj,
+      sekcia: m.sekcie.find((s) => s.id === p.sekciaId)?.nazov ?? '',
+      mnozstvo: v.polozky[p.id]?.mnozstvo ?? null,
+      udaje: udajePreModel(p),
+    }))
+}
+
+/**
+ * Položka bez MJ, ktorá má množstvo, nemá istú jednotku (Stavba – materiál: 45 riadkov s množstvom v stĺpci „ks/kg“
+ * alebo „m2/bm“ bez MJ) – cena v inej MJ by násobila neznámu jednotku. Takú cenu nenavrhne ani engine, ani AI.
+ */
+export function mjNesedi(p: { mj: string; mnozstvo: Cislo | null }, zdroj: { mj: string }): boolean {
+  const mj = normalizujMj(p.mj)
+  if (mj !== '') return mj !== normalizujMj(zdroj.mj)
+  return p.mnozstvo !== null && normalizujMj(zdroj.mj) !== ''
 }
 
 /** Návrh ceny pre položku zo záznamu (ceny zo zdroja, nie od modelu) s rozdielom enginu. */
 function navrhZoZaznamu(r: Rozpocet, modulKod: string, p: PolozkaBezCeny, zdroj: ZaznamCeny, povod: 'engine' | 'ai'): NovyNavrh | null {
+  if (mjNesedi(p, zdroj)) return null
   const operacie =
     normalizujMj(p.mj) === ''
       ? upravPolozku(r, modulKod, p.id, { mj: zdroj.mj, nakupMj: naPresnost(zdroj.nakupMj, 'cena') })
@@ -211,7 +239,9 @@ export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznost
   const vysledky = new Map<string, NavrhCeny>()
   const bezZdroja: PolozkaBezCeny[] = []
   for (const p of polozky) {
-    const kandidati = kandidatiCeny(p.predmet, p.mj || '', katalog, historia, dnes).filter((x) => !zamietnuty(p.id, x.zdroj))
+    const kandidati = kandidatiCeny(p.predmet, p.mj || '', katalog, historia, dnes, undefined, p.udaje?.kodProduktu ?? null).filter(
+      (x) => !zamietnuty(p.id, x.zdroj),
+    )
     const najlepsi = kandidati[0]?.zdroj ?? null
     const novy = najlepsi ? navrhZoZaznamu(r, modulKod, p, najlepsi, 'engine') : null
     const ulozeny = novy ? await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r }) : null
@@ -225,7 +255,8 @@ export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznost
     if (jeBezAi(beh)) ai = beh
     else {
       const kontext: KontextBehu = novyKontextBehu({ rozpocet: r, modulKod, data, dnes, minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
-      const zoznam = bezZdroja.map((p) => ({ id: p.id, predmet: p.predmet, mj: p.mj, sekcia: p.sekcia }))
+      // id a predmet prvé (zástupné id mocku „{{id:predmet}}“, lib/ai/mock.ts)
+      const zoznam = bezZdroja.map((p) => ({ id: p.id, predmet: p.predmet, mj: p.mj, mnozstvo: p.mnozstvo, sekcia: p.sekcia, ...(p.udaje ? { udaje: p.udaje } : {}) }))
       const v = await spustiSlucku({
         ...beh,
         nastroje: NASTROJE,

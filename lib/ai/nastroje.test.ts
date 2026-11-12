@@ -107,4 +107,40 @@ describe('nástroje modelu', () => {
     expect(c.vysledok).toHaveProperty('zakazka.sucty.predaj', '66131.21')
     expect(c.vysledok).toHaveProperty('modul.kod', 'stavba-praca')
   })
+
+  it('navrhni_cenu: položka bez MJ s množstvom (Stavba – materiál) cenu z inej MJ nedostane; bez množstva áno', async () => {
+    const r = vzorovaZakazka()
+    const k = novyKontextBehu({ rozpocet: r, modulKod: 'stavba-material', data, dnes: '2026-11-11' })
+    await spusti('hladaj_v_katalogu', { dotaz: 'hydroizolácia' }, k)
+    const lepidlo = polozka(r, 'stavba-material', 15)
+    expect(lepidlo).toMatchObject({ mj: '', mnozstvo: '200', nakupMj: null })
+    await expect(spusti('navrhni_cenu', { polozkaId: lepidlo.id, zdrojId: 'K1' }, k)).rejects.toThrow('nemá MJ, ale má množstvo')
+    expect(k.operacie).toHaveLength(0)
+  })
+
+  it('hľadanie v katalógu podľa kódu produktu; história s kódom produktu má prednosť', async () => {
+    const sKodom: DataAi = {
+      ...data,
+      katalog: async () => [
+        {
+          id: 'kb',
+          nazov: 'Drezová batéria, nerez',
+          mj: 'ks',
+          modulKod: 'drez-bateria-a-vybavenie-kuchyne',
+          kod: '523118',
+          popis: 'Nerez, leštený',
+          ceny: [{ id: 'cb', platnostOd: '2026-05-01', nakupMj: '149.9', cennikovaCena: null, rabat: null, zdroj: 'cennik', zdrojPopis: '' }],
+        },
+      ],
+      historiaCien: async () => [
+        { zakazka: 'z1', predmet: 'Batéria drezová pákova', mj: 'ks', nakupMj: '90', kedy: '2026-10-01' },
+        { zakazka: 'z2', predmet: 'Drezová batéria nerez', mj: 'ks', nakupMj: '150', kedy: '2026-10-01', kodProduktu: '523118' },
+      ],
+    }
+    const k = novyKontextBehu({ rozpocet: vzorovaZakazka(), modulKod: 'vstavany-nabytok', data: sKodom, dnes: '2026-11-11' })
+    const { vysledok } = await spusti('hladaj_v_katalogu', { dotaz: '523118' }, k)
+    expect(vysledok.vysledky).toEqual([expect.objectContaining({ zdrojId: 'K1', kodProduktu: '523118', popis: 'Nerez, leštený', nakupMj: '149.9' })])
+    const h = await spusti('historia_podobnych_zakaziek', { predmet: 'BATÉRIA BLANCO AMBIS', mj: 'ks', kodProduktu: '523118' }, k)
+    expect((h.vysledok.ceny as { predmet: string; rovnakyKodProduktu?: boolean }[])[0]).toMatchObject({ predmet: 'Drezová batéria nerez', rovnakyKodProduktu: true })
+  })
 })

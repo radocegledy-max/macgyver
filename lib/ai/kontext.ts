@@ -3,16 +3,44 @@
  *
  * Do kontextu ide iba `Rozpocet` (moduly, sekcie, položky, výmery, DPH) a výsledky enginu. Nejde tam:
  * meno, adresa ani kontakty klienta (`zakazka_klient`), názov zákazky (môže obsahovať meno), poznámky položiek
- * (pre klienta aj interné – voľný text môže niesť osobné údaje) ani voľné údaje okrem technických polí.
+ * (pre klienta aj interné – voľný text môže niesť osobné údaje), dodávateľ ani voľné údaje okrem technických polí
+ * (`udajePreModel`). Nákupné ceny a prirážky sú iba v kontexte modulu (rozpočtár ich vidí; klient nie).
  *
  * Poistka: `maskujPoziadavku` pred odoslaním nahradí v celej požiadavke každý výskyt citlivých reťazcov zákazky
  * (meno, adresa, e-mail, telefón klienta, názov zákazky) zástupným textom – aj keby sa dostali do textu položky.
  */
-import type { Cislo, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
+import type { Cislo, Polozka, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 
-/** Technické voľné údaje položky, ktoré model smie vidieť. */
-const POVOLENE_UDAJE = ['miestnost', 'vyrobca', 'rozmer', 'kodProduktu', 'popis', 'material', 'typ', 'profesia', 'orientacia'] as const
+import { normalizuj } from './text'
+
+/**
+ * Technické voľné údaje položky (stĺpce hárkov modulov 2 – 18, excel.md kap. 3), ktoré model smie vidieť: výrobca,
+ * kód produktu a rozmer určujú výrobok (návrh ceny), blok je výrobok alebo skupina v hárku („02_ KUCHYNSKÁ LINKA
+ * VYBAVENIE“), miestnosť je číslo miestnosti („1.02“). Dodávateľ, poznámky a interné poznámky nie (voľný text, môže
+ * niesť mená a kontakty).
+ */
+const POVOLENE_UDAJE = ['miestnost', 'vyrobca', 'rozmer', 'kodProduktu', 'typ', 'orientacia', 'profesia', 'material', 'blok', 'popis'] as const
+
+/** Najdlhší údaj v kontexte (viacriadkové popisy okien a svietidiel majú stovky znakov). */
+const MAX_UDAJ = 240
+
+/**
+ * Technické údaje položky pre model: povolené polia, biele znaky zlúčené, dlhý text skrátený, výkres („10_13“);
+ * blok sa vynechá, ak je už začiatkom predmetu (predmet = „blok – podnázov“). Žiadny údaj → undefined.
+ */
+export function udajePreModel(p: Pick<Polozka, 'predmet' | 'vykres' | 'udaje'>): Record<string, string> | undefined {
+  const out: Record<string, string> = {}
+  for (const k of POVOLENE_UDAJE) {
+    const v = p.udaje[k]?.replace(/\s+/g, ' ').trim()
+    if (!v) continue
+    if (k === 'blok' && normalizuj(p.predmet).startsWith(normalizuj(v))) continue
+    out[k] = v.length > MAX_UDAJ ? `${v.slice(0, MAX_UDAJ - 1)}…` : v
+  }
+  const vykres = p.vykres.trim()
+  if (vykres) out.vykres = vykres
+  return Object.keys(out).length > 0 ? out : undefined
+}
 
 /** Citlivé údaje aktívnej zákazky (z `zakazka` a `zakazka_klient`) – iba na maskovanie, nikdy do kontextu. */
 export type CitliveUdaje = {
@@ -114,9 +142,13 @@ export type KontextModulu = {
     rezim: string
     vlastnaPrirazka: Cislo | null
     pevnaCena: Cislo | null
+    /** iba režim „list“: predaj = cenníková cena, nákup = cenník × (1 − rabat) */
+    cennikovaCena?: Cislo | null
+    rabat?: Cislo | null
     predajMj: Cislo | null
     predaj: Cislo | null
     stav: string[]
+    /** technické údaje (`udajePreModel`) */
     udaje?: Record<string, string>
   }[]
   upozornenia: string[]
@@ -163,7 +195,7 @@ export function kontextModulu(rozpocet: Rozpocet, modulKod: string, vysledok: Vy
       const stav = [v.bezCeny ? 'bez ceny' : null, v.bezMnozstva ? 'bez množstva' : null, v.mimoSuctu ? 'mimo súčtu' : null].filter(
         (x): x is string => x !== null,
       )
-      const udaje = Object.fromEntries(POVOLENE_UDAJE.filter((k) => p.udaje[k]?.trim()).map((k) => [k, p.udaje[k] as string]))
+      const udaje = udajePreModel(p)
       return {
         id: p.id,
         sekciaId: p.sekciaId,
@@ -175,10 +207,11 @@ export function kontextModulu(rozpocet: Rozpocet, modulKod: string, vysledok: Vy
         rezim: p.rezim,
         vlastnaPrirazka: p.vlastnaPrirazka,
         pevnaCena: p.pevnaCena,
+        ...(p.rezim === 'list' ? { cennikovaCena: p.cennikovaCena, rabat: p.rabat } : {}),
         predajMj: v.predajMj,
         predaj: v.predaj,
         stav,
-        ...(Object.keys(udaje).length > 0 ? { udaje } : {}),
+        ...(udaje ? { udaje } : {}),
       }
     }),
     upozornenia: r.upozornenia.map((u) => u.sprava),

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { polozka, upravPolozku } from '@/lib/testy/data'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
-import { citliveRetazce, kontextModulu, maskujPoziadavku, maskujText, textKontextu, ZASTUPNY_TEXT } from './kontext'
+import { citliveRetazce, kontextModulu, maskujPoziadavku, maskujText, textKontextu, udajePreModel, ZASTUPNY_TEXT } from './kontext'
 
 describe('kontext pre model a súkromie', () => {
   it('kontext je iba z rozpočtu: bez poznámok položiek, s výsledkami enginu', () => {
@@ -52,5 +52,43 @@ describe('kontext pre model a súkromie', () => {
     expect(JSON.stringify(m.content.slice(0, 2))).not.toContain('Mrkvička')
     expect(m.content[2]).toEqual(poziadavka.content[2])
     expect(maskujPoziadavku(poziadavka, [])).toBe(poziadavka)
+  })
+
+  it('moduly 2 – 18: technické údaje (výrobca, kód produktu, rozmer, blok, výkres) a cenník − rabat; bez dodávateľa a poznámok', () => {
+    const r = vzorovaZakazka()
+    const sanita = kontextModulu(r, 'baterie-sanita-obklad-dlazba-radiatory')!
+    const umyvadlo = sanita.polozky.find((p) => p.id === polozka(r, 'baterie-sanita-obklad-dlazba-radiatory', 19).id)!
+    expect(umyvadlo).toMatchObject({
+      predmet: 'Umývadlo na dosku',
+      rezim: 'fixed',
+      pevnaCena: expect.any(String),
+      udaje: { miestnost: '1.02', vyrobca: 'SAPHO', rozmer: '600x405x140', kodProduktu: 'CA590', popis: expect.stringContaining('bez otvoru') },
+    })
+    expect(umyvadlo).not.toHaveProperty('rabat')
+    // mimo súčtu (ANALYZA E1) je v stave položky
+    expect(sanita.polozky.filter((p) => p.stav.includes('mimo súčtu'))).toHaveLength(6)
+
+    const dvere = kontextModulu(r, 'dvere')!
+    expect(dvere.polozky.find((p) => p.rezim === 'list')).toMatchObject({ cennikovaCena: '1045', rabat: '0.15', nakupMj: '888.25', predajMj: '1045' })
+    // blok, ktorý nie je začiatkom predmetu (zárubňa patrí k posuvným dverám)
+    const zarubna = dvere.polozky.find((p) => p.id === polozka(r, 'dvere', 24).id)!
+    expect(zarubna.udaje).toMatchObject({ blok: 'Interiérové dvere posuvné do púzdra', kodProduktu: 'CPL 60 biela' })
+    // blok = začiatok predmetu sa neopakuje
+    expect(dvere.polozky.find((p) => p.id === polozka(r, 'dvere', 15).id)!.udaje).not.toHaveProperty('blok')
+
+    const nabytok = kontextModulu(r, 'vstavany-nabytok')!
+    expect(nabytok.polozky.find((p) => p.id === polozka(r, 'vstavany-nabytok', 12).id)!.udaje).toMatchObject({ blok: '02_ KUCHYNSKÁ LINKA VYBAVENIE', kodProduktu: '523118' })
+    expect(nabytok.polozky.find((p) => p.id === polozka(r, 'vstavany-nabytok', 52).id)!.udaje).toMatchObject({ vykres: '10_13' })
+
+    // dlhý viacriadkový popis (Okná) je jeden riadok s najviac 240 znakmi
+    const okno = kontextModulu(r, 'okna')!.polozky[0]!
+    expect(okno.udaje!.popis!.length).toBeLessThanOrEqual(240)
+    expect(okno.udaje!.popis).not.toContain('\n')
+
+    // dodávateľ a poznámky do kontextu nejdú
+    const text = textKontextu(upravPolozku(r, 'mobiliar', 8, { internaPoznamka: 'volať pánovi Novákovi' }), 'mobiliar')
+    expect(text).not.toContain('Novák')
+    expect(text).not.toContain('dodavatel')
+    expect(udajePreModel({ predmet: 'X', vykres: '', udaje: { cislo: '5', dodavatel: 'Majer' } })).toBeUndefined()
   })
 })
