@@ -164,7 +164,8 @@ test.describe('Admin', () => {
     await expect(dlazdica(page, 8)).toContainText('Vypnutý')
     await expect(dlazdica(page, 7)).not.toContainText('Vypnutý')
     await otvorStranku(page, '/modul/okna')
-    await expect(page.getByLabel('Prirážka modulu presne, v percentách')).toHaveValue('33')
+    // pohľad Konfigurátor má prirážku v súhrne (od 1 280 px vpravo, inak pás dole) – stačí prvé pole
+    await expect(page.getByLabel('Prirážka modulu presne, v percentách').first()).toHaveValue('33')
 
     // späť
     await otvorStranku(page, '/sprava/konfiguratory')
