@@ -20,6 +20,7 @@ import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
+import { UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from '@/lib/ai/ukazka'
 import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, VysledokPrikazu } from '@/lib/ai/typy'
 import { odoberajPamat, pamatAsistenta, zmenPamat } from '@/lib/asistent/pamat'
 import {
@@ -29,7 +30,6 @@ import {
   polozkyNaNavrhCien,
   prikazReducer,
   riadkySuvislosti,
-  UKAZKOVY_PRIKAZ,
   zoznamNavrhovCien,
   zoznamUpozorneni,
   type CielUpozornenia,
@@ -76,6 +76,8 @@ export type HodnotaAsistenta = {
   prikazRef: RefObject<HTMLInputElement | null>
 
   prikaz: string
+  /** ukážkový príkaz otvoreného modulu (placeholder; prázdne pole ho spustí) – R56 */
+  ukazka: string
   nastavPrikaz: (text: string) => void
   stavPrikazu: StavPrikazu
   spustiPrikaz: () => void
@@ -281,6 +283,12 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [modul, vysledok, cenyMimoRozsahu],
   )
   const pocet = useMemo(() => pocetNaTlacidle({ upozornenia, suvislosti: kontrolySuvislosti, navrhy }), [upozornenia, kontrolySuvislosti, navrhy])
+
+  // ukážkový príkaz zo súčtu otvoreného modulu (R56) – iba pri otvorenom paneli (pole je v ňom)
+  const ukazka = useMemo(
+    () => (otvoreny ? ukazkovyPrikaz(rozpocet, kod, vysledokZakazky).text : UKAZKOVY_PRIKAZ_STAVBY),
+    [otvoreny, rozpocet, kod, vysledokZakazky],
+  )
 
   // ------------------------------------------------------------------------------------------------- návrhy cien
 
@@ -561,8 +569,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   const spustiPrikaz = useCallback(async () => {
     if (!upravy) return
-    const text = prikaz.trim() || UKAZKOVY_PRIKAZ
-    if (!prikaz.trim()) setPrikaz(UKAZKOVY_PRIKAZ)
+    const text = prikaz.trim() || ukazka
+    if (!prikaz.trim()) setPrikaz(ukazka)
     ovladacPrikazu.current?.abort()
     zahodNavrhPrikazu()
     const ovladac = new AbortController()
@@ -608,7 +616,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       const k = await kontrolaAsistenta(kod, {})
       if (k?.stavAi && !odpojeny.current) setStavAi(k.stavAi)
     }
-  }, [upravy, prikaz, zahodNavrhPrikazu, obchod, kod])
+  }, [upravy, prikaz, ukazka, zahodNavrhPrikazu, obchod, kod])
 
   const poRozhodnuti = useCallback(() => {
     navrhPrikazu.current = null
@@ -668,6 +676,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       fabRef,
       prikazRef,
       prikaz,
+      ukazka,
       nastavPrikaz,
       stavPrikazu,
       spustiPrikaz: () => void spustiPrikaz(),
@@ -698,6 +707,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       rezim,
       stavAi,
       prikaz,
+      ukazka,
       nastavPrikaz,
       stavPrikazu,
       spustiPrikaz,

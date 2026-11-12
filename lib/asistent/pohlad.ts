@@ -275,9 +275,6 @@ export function riadkySuvislosti(kontroly: readonly (Pick<KontrolaSuvislosti, 'p
 // Príkaz
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Ukážkový príkaz – prázdne pole ho spustí a doplní (Main:1692). */
-export const UKAZKOVY_PRIKAZ = 'zaokrúhli predaj na 9 000 €'
-
 export type TonSpravy = 'tichy' | 'upozornenie' | 'chyba'
 
 export type StavPrikazu =

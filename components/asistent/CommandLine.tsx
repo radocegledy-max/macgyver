@@ -19,13 +19,14 @@ const TON: Record<TonSpravy, string> = {
 }
 
 /**
- * Príkaz v prirodzenom jazyku (Main:761–781): pole a „Spustiť“ (aj Enter); prázdne pole spustí ukážkový príkaz.
+ * Príkaz v prirodzenom jazyku (Main:761–781): pole a „Spustiť“ (aj Enter); prázdne pole spustí ukážkový príkaz –
+ * v Stavbe text dizajnu, v ostatných moduloch zo súčtu otvoreného modulu (R56, `ukazkovyPrikaz`).
  * Priebeh (stav a text modelu) je tichý riadok `role="status"` (R28); nerozpoznaný príkaz vetou z R27. Výsledok –
  * návrh v prerušovanom rámčeku so starou → novou hodnotou a rozdielom z enginu, Prijať / Zamietnuť.
  * Bez práva meniť (Len na čítanie, odoslaná alebo staršia verzia) je pole neaktívne a riadok povie prečo.
  */
 export function CommandLine() {
-  const { upravy, rezim, stavAi, prikaz, nastavPrikaz, stavPrikazu, spustiPrikaz, prikazRef } = useAsistent()
+  const { upravy, rezim, stavAi, prikaz, ukazka, nastavPrikaz, stavPrikazu, spustiPrikaz, prikazRef } = useAsistent()
   const naKlaves = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault()
@@ -51,7 +52,7 @@ export function CommandLine() {
             value={prikaz}
             onChange={(e) => nastavPrikaz(e.target.value)}
             onKeyDown={naKlaves}
-            placeholder="zaokrúhli predaj na 9 000 €"
+            placeholder={ukazka}
             autoComplete="off"
             disabled={!upravy}
             aria-describedby={bezPrava ? 'rz-a1-pravo' : undefined}

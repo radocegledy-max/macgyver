@@ -10,7 +10,7 @@ import { doplnCenu, naPresnost, rozdielDavky, upravPolozku } from '@/lib/operaci
 
 import { novyKontextBehu, type KontextBehu, type ZaznamCeny } from './beh'
 import { cenaMimoRozsahu, kandidatiCeny } from './ceny'
-import { HLASKY } from './hlasky'
+import { HLASKY, hlaskaNerozpoznany, hlaskaPrazdnyPrikaz } from './hlasky'
 import { textKontextu, udajePreModel } from './kontext'
 import { klucZdrojaCeny, ulozNavrh, zamietnuteCenyDb } from './navrhy'
 import { NASTROJE } from './nastroje'
@@ -20,6 +20,7 @@ import { spustiSlucku } from './slucka'
 import { dataPoziadavky, dnesPoziadavky, jeBezAi, pripravBeh, type KontextPoziadavky } from './spolocne'
 import { vyhodnotSuvislosti } from './suvislosti'
 import { normalizujMj } from './text'
+import { ukazkovyPrikaz } from './ukazka'
 import type {
   KontrolaSuvislosti,
   NavrhCeny,
@@ -85,7 +86,9 @@ function riadkyModulu(navrh: NovyNavrh, modulKod: string): RiadokZhrnutia[] {
 export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text: string): Promise<VysledokPrikazu> {
   const r = rozpocetPoziadavky(k)
   if (!maModul(r, modulKod)) return { stav: 'chyba', sprava: HLASKY.modulNeexistuje }
-  if (text.trim() === '') return { stav: 'nerozpoznany', sprava: HLASKY.prazdnyPrikaz }
+  // ukážka v hláškach podľa otvoreného modulu (R56; v Stavbe text dizajnu) – počíta sa, iba keď ju treba
+  const ukazka = () => ukazkovyPrikaz(r, modulKod, vypocitajZakazku(r, { minimalnaPrirazka: k.minimalnaPrirazka }))
+  if (text.trim() === '') return { stav: 'nerozpoznany', sprava: hlaskaPrazdnyPrikaz(ukazka().text) }
 
   const ciel = rozoberPrikaz(text)
   if (ciel) {
@@ -97,7 +100,11 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
 
   const data = dataPoziadavky(k)
   const beh = await pripravBeh(k, 'poradca', data)
-  if (jeBezAi(beh)) return { stav: beh.stav, sprava: `${beh.sprava} ${HLASKY.nerozpoznany}` }
+  if (jeBezAi(beh)) {
+    // bez AI neponúknuť ukážku, ktorá AI potrebuje (modul bez zdedenej prirážky)
+    const u = ukazka()
+    return { stav: beh.stav, sprava: `${beh.sprava} ${hlaskaNerozpoznany(u.ai ? null : u.text)}` }
+  }
 
   const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
   const vysledok = await spustiSlucku({
@@ -111,7 +118,7 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
 
   const textModelu = 'text' in vysledok ? vysledok.text : ''
   if (kontext.operacie.length === 0) {
-    return textModelu ? { stav: 'odpoved', text: skratText(textModelu, 1200) } : { stav: 'nerozpoznany', sprava: HLASKY.nerozpoznany }
+    return textModelu ? { stav: 'odpoved', text: skratText(textModelu, 1200) } : { stav: 'nerozpoznany', sprava: hlaskaNerozpoznany(ukazka().text) }
   }
   const rozdiel = rozdielDavky(r, kontext.operacie, { minimalnaPrirazka: k.minimalnaPrirazka })
   if (!rozdiel.ok) return { stav: 'chyba', sprava: rozdiel.chyba.dovod }

@@ -337,6 +337,21 @@ describe('cieľové príkazy v moduloch 2 – 18 (bez AI)', () => {
     expect(v.riadky.find((r) => r.popis === 'predaj')).toMatchObject({ po: '5020.00' })
   })
 
+  it('hlášky s ukážkovým príkazom otvoreného modulu (R56): prázdny a nerozpoznaný príkaz, bez AI aj s AI (mock)', async () => {
+    expect(await prikazPoradcu('svietidla', '  ')).toEqual({ stav: 'nerozpoznany', sprava: 'Zadajte príkaz, napríklad „zaokrúhli predaj na 1 000 €“.' })
+    expect(await prikazPoradcu('stavba-praca', '')).toEqual({ stav: 'nerozpoznany', sprava: 'Zadajte príkaz, napríklad „zaokrúhli predaj na 9 000 €“.' })
+    // bez AI (Vitest nikdy nevolá API): cieľová ukážka funguje aj bez AI, ukážka pre AI (Podlaha) sa neponúkne
+    expect(await prikazPoradcu('dvere', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\. Skúste napríklad „zaokrúhli predaj na 3 000 €“\.$/) })
+    expect(await prikazPoradcu('podlaha', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\.$/) })
+    // AI bez návrhu a bez textu → R27 s ukážkou modulu
+    nastavTransport(vytvorMock([{ ucel: 'poradca', kroky: [{ text: '' }] }]))
+    expect(await prikazPoradcu('podlaha', 'qwerty')).toEqual({ stav: 'nerozpoznany', sprava: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „pridaj položku Doprava“.' })
+    expect(await prikazPoradcu('klimatizacie', 'qwerty')).toEqual({ stav: 'nerozpoznany', sprava: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zvýš prirážku na 15 %“.' })
+    // ukážka mimo Stavby vytvorí návrh bez AI
+    const v = await prikazPoradcu('klimatizacie', 'zvýš prirážku na 15 %')
+    expect(v).toMatchObject({ stav: 'navrh', ai: false, riadky: [{ popis: 'prirážka', pred: '0.1', po: '0.15' }, { popis: 'predaj', pred: '0.00', po: '0.00' }] })
+  })
+
   it('Podlaha a Klimatizácie: nedosiahnuteľný cieľ → pokojná chyba s dôvodom, návrh sa neuloží', async () => {
     const pocet = async () => (await db().select({ n: sql<number>`count(*)::int` }).from(aiNavrh).where(and(eq(aiNavrh.verziaId, verziaId), inArray(aiNavrh.typ, ['prikaz']))))[0]!.n
     expect(await prikazPoradcu('podlaha', 'predaj 1 000 €')).toMatchObject({ stav: 'chyba', sprava: expect.stringContaining('žiadna položka ju nededí') })
