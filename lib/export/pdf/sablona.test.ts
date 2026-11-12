@@ -5,7 +5,7 @@ import { DOLOZKA_PRENESENIA } from '@/lib/klient/zobrazenie'
 import { HLAVICKA_VZORU } from '@/lib/testy/ponuka'
 import { textHtml } from '@/lib/testy/strazca'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
-import { cssText, esc, htmlPonuky } from './sablona'
+import { cssText, esc, htmlPonuky, odhadRiadkovPolozky } from './sablona'
 
 const VZOR = vzorovaZakazka()
 const ponuka = zostavPonuku({ rozpocet: VZOR, hlavicka: HLAVICKA_VZORU }) as PonukaPreKlienta
@@ -59,6 +59,46 @@ describe('HTML šablóna PDF ponuky', () => {
       `Platobné podmienky 50 % po podpise ZoD – 5 469,55 € 50 % po ukončení prác a podpise preberacieho protokolu – 5 469,56 €`,
     )
     expect(text).not.toContain('Interné upozornenie')
+  })
+
+  it('ďalšie údaje položky (R54): ako v náhľade – krátke údaje v riadku, popis celý viacriadkový, potom výkres a poznámka', () => {
+    expect(text).toContain('Dlažba Miestnosť 1.02 · Výrobca RAKO · Rozmer (mm) 600 x 600 · Kód produktu DAK63793 Materiál / popis svetlo béžová 7,56 m²')
+    expect(html).toContain('<span class="udaj"><span class="ink3">Miestnosť\u00a0</span>1.02\u00a0· <span class="ink3">Výrobca\u00a0</span>RAKO\u00a0· ')
+    expect(html).toContain('<span class="udaj popis"><span class="ink3">Materiál\u00a0/\u00a0popis\u00a0</span>svetlo béžová</span>')
+    expect(html).toContain('.udaj{display:block;margin-top:1px;font-size:8pt;color:#474D63;overflow-wrap:anywhere}')
+    // Okná: celý popis (12 riadkov) so zachovanými riadkami
+    const popis = VZOR.moduly.find((m) => m.kod === 'okna')?.polozky[0]?.udaje.popis?.trim() ?? ''
+    expect(popis.split('\n')).toHaveLength(12)
+    expect(html).toContain(`<span class="udaj popis"><span class="ink3">Popis\u00a0</span>${esc(popis)}</span>`)
+    // pevné poradie: názov → krátke údaje → popis → výkres · poznámka pre klienta
+    const r = ponuka.moduly.find((m) => m.kod === 'vstavany-nabytok')?.sekcie[0]?.polozky[0]
+    expect(r?.vykres).toBe('10_01')
+    const kratke = r?.udaje.filter((u) => u.pole !== 'popis').map((u) => `${u.popis} ${u.hodnota}`).join(' · ')
+    const p = r?.udaje.find((u) => u.pole === 'popis')
+    expect(kratke && p).toBeTruthy()
+    const sPoznamkou = { ...ponuka, moduly: ponuka.moduly.map((m) => (m.kod !== 'vstavany-nabytok' ? m : { ...m, sekcie: m.sekcie.map((s, i) => (i !== 0 ? s : { ...s, polozky: s.polozky.map((x, j) => (j === 0 ? { ...x, poznamka: 'Farba podľa vzorkovníka' } : x)) })) })) }
+    expect(textHtml(htmlPonuky(sPoznamkou, null)).replace(/\s+/g, ' ')).toContain(`${r?.predmet} ${kratke} ${p?.popis} ${p?.hodnota.replace(/\s+/g, ' ')} Výkres 10_01 · Farba podľa vzorkovníka`)
+  })
+
+  it('zalomenie strán: riadok položky sa nedelí; iba veľmi dlhý (≈ pol strany a viac) sa smie rozdeliť', () => {
+    expect(html).toContain('table.polozky tr.r{break-inside:avoid}')
+    expect(html).toContain('table.polozky tr.r.delitelny{break-inside:auto}')
+    expect(html).toContain('.udaj.popis{white-space:pre-line;orphans:3;widows:3}')
+    // vo vzorovej zákazke sa nedelí žiadny riadok – ani okno s 12-riadkovým popisom
+    const riadky = ponuka.moduly.flatMap((m) => m.sekcie.flatMap((s) => s.polozky))
+    const okno = ponuka.moduly.find((m) => m.kod === 'okna')?.sekcie[0]?.polozky[0]
+    expect(odhadRiadkovPolozky(okno as NonNullable<typeof okno>)).toBeGreaterThan(12)
+    expect(Math.max(...riadky.map(odhadRiadkovPolozky))).toBeLessThan(30)
+    expect(html).not.toContain('class="r delitelny"')
+    // popis so 40 riadkami: riadok sa smie rozdeliť (inak by odskočil celý a nechal prázdnu stranu)
+    const dlhy = Array.from({ length: 40 }, (_, i) => `Pole ${i + 1}: otváravo-sklopné`).join('\n')
+    const sDlhym = {
+      ...ponuka,
+      moduly: ponuka.moduly.map((m) =>
+        m.kod !== 'okna' ? m : { ...m, sekcie: m.sekcie.map((s) => ({ ...s, polozky: s.polozky.map((r, i) => (i === 0 ? { ...r, udaje: [{ pole: 'popis' as const, popis: 'Popis', hodnota: dlhy }] } : r)) })) },
+      ),
+    }
+    expect(htmlPonuky(sDlhym, null).match(/class="r delitelny"/g)).toHaveLength(1)
   })
 
   it('prenesenie daňovej povinnosti: DPH 0 % a doložka (zhrnutie aj každý modul)', () => {

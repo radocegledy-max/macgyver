@@ -12,7 +12,7 @@ import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { zostavPonuku } from '@/lib/klient/zostav'
 import { DOLOZKA_PRENESENIA } from '@/lib/klient/zobrazenie'
 import { HLAVICKA_VZORU, INTERNE_TEXTY, podkladyStraze, vzorZExcelu } from '@/lib/testy/ponuka'
-import { najdiZakazane, normalizujText } from '@/lib/testy/strazca'
+import { bezUdajov, najdiZakazane, normalizujText, textyUdajov } from '@/lib/testy/strazca'
 import { stavPdf, vytvorPdfPonuky, zatvorPrehliadac } from '.'
 
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= '/srv/macguyver/browsers'
@@ -67,7 +67,10 @@ describe('PDF ponuka v Chromiu', { timeout: 120_000 }, () => {
     ]) {
       expect(text, t).toContain(t)
     }
-    expect(najdiZakazane(text, P.zakazane).map((z) => `${z.podoba} (${z.popis})`)).toEqual([])
+    // ďalšie údaje položiek (R54) klient vidí: čísla miestností („1.02“) sa náhodou zhodujú s nákupom inej položky
+    expect(text).toContain('Miestnosť 1.02 · Výrobca RAKO · Rozmer (mm) 600 x 600 · Kód produktu DAK63793')
+    expect(text).toContain('Kľučka okenná Hoppe Toulon hranatá biela WS 32-42 Hliníkový parapet 1mm 38,19')
+    expect(najdiZakazane(bezUdajov(text, textyUdajov(P.ponuka.moduly)), P.zakazane).map((z) => `${z.podoba} (${z.popis})`)).toEqual([])
     for (const t of INTERNE_TEXTY) expect(text, t).not.toContain(t)
     expect(text).not.toMatch(/nákup|prirážk|zisk|marž|rabat|Interné upozornenie/i)
     expect(text).not.toContain(DOLOZKA_PRENESENIA.slice(0, 40))

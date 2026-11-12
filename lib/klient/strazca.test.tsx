@@ -26,6 +26,7 @@ import {
   klucePonuky,
   najdiZakazane,
   nakupneHodnoty,
+  normalizujText,
   povolenePodoby,
   textHtml,
   textyUdajov,
@@ -136,6 +137,7 @@ describe('strážca: objekt pre klienta nemá nákupné údaje', () => {
     const html = htmlPonuky(P.ponuka, null)
     const text = textHtml(html)
     expect(text).toContain('66 131,21 €'.replace(/ /g, ' '))
+    expect(normalizujText(text)).toContain('Dlažba Miestnosť 1.02 · Výrobca RAKO · Rozmer (mm) 600 x 600 · Kód produktu DAK63793')
     expect(najdiZakazane(bezUdajov(text, UDAJE), P.zakazane).map((z) => `${z.podoba} (${z.popis})`)).toEqual([])
     for (const t of INTERNE_TEXTY) expect(text, t).not.toContain(t)
     expect(text).not.toMatch(/nákup|prirážk|zisk|marž|rabat|interné upozornenie/i)
@@ -212,6 +214,10 @@ const Q = await podkladyStraze(soZnackami)
 const nahlad = Q.nahlady.find((m) => m.kod === 'podlaha') as ModulPreKlienta
 const polozka = nahlad.sekcie[0]?.polozky[0]
 const UDAJE_Q = textyUdajov([...Q.ponuka.moduly, ...Q.nahlady])
+const KRATKE =
+  'Miestnosť MiestnostQX 2.07 · Výrobca VyrobcaQX · Rozmer (mm) RozmerQX 600 x 1200 · ' +
+  `Kód produktu ${VIDITELNE_UDAJE.kodProduktu} · Typ TypQX · Orientácia OrientaciaQX · Profesia ProfesiaQX`
+const POPIS = 'Materiál / popis PopisQX prvý riadok PopisQX druhý riadok'
 
 describe('strážca: položka so všetkými internými poľami vyplnenými rozpoznateľnými reťazcami', () => {
   const vystupy = () => {
@@ -238,7 +244,7 @@ describe('strážca: položka so všetkými internými poľami vyplnenými rozpo
     expect(Object.keys(polozka ?? {}).sort()).toEqual(['cenaMj', 'cislo', 'mj', 'mnozstvo', 'poznamka', 'predmet', 'spolu', 'udaje', 'vykres'])
   })
 
-  it('JSON, HTML náhľadu aj HTML PDF (modul aj celá ponuka): dodávateľ, interná poznámka, interné kľúče ani nákup nie', () => {
+  it('JSON, HTML náhľadu aj HTML PDF (modul aj celá ponuka): údaje áno; dodávateľ, interná poznámka, interné kľúče ani nákup nie', () => {
     const v = vystupy()
     // podstrčený nákup a prirážka sú medzi zakázanými podobami (stráž by ich našla)
     expect(Q.zakazane.some((z) => z.podoba.startsWith('987,65'))).toBe(true)
@@ -249,7 +255,11 @@ describe('strážca: položka so všetkými internými poľami vyplnenými rozpo
       const zakazane = najdiZakazane(kde === 'json' ? bezUdajovJson(JSON.parse(obsah)) : bezUdajov(text, UDAJE_Q), Q.zakazane)
       expect(zakazane.map((z) => `${kde}: ${z.podoba} (${z.popis})`)).toEqual([])
       if (kde === 'json') continue
+      expect(normalizujText(text), kde).toContain(`${polozka?.predmet} ${KRATKE} ${POPIS}`)
       expect(text, kde).not.toMatch(/nákup|prirážk|zisk|marž|rabat/i)
     }
+    // popis ostáva viacriadkový (CSS pre-line), nič sa neoreže
+    expect(v.nahlad).toContain('PopisQX prvý riadok\nPopisQX druhý riadok')
+    expect(v.pdfModulu).toContain('PopisQX prvý riadok\nPopisQX druhý riadok')
   })
 })

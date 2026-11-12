@@ -8,9 +8,12 @@
  * - Interné upozornenia náhľadu („4 položky bez ceny“) objekt ponuky nemá, takže v PDF nikdy nie sú.
  */
 import { NB } from '@/lib/kalkulacia'
-import type { HlavickaPonuky, ObsahModulu, PonukaPreKlienta, RiadokZhrnutia, SumyPreKlienta } from '@/lib/klient/typy'
+import type { HlavickaPonuky, ObsahModulu, PolozkaPreKlienta, PonukaPreKlienta, RiadokZhrnutia, SumyPreKlienta } from '@/lib/klient/typy'
 import {
   DOLOZKA_PRENESENIA,
+  ODDELOVAC_UDAJOV,
+  popisUdaja,
+  rozdelUdaje,
   textCenyMj,
   textDatumu,
   textDph,
@@ -137,12 +140,15 @@ table.polozky tr.sekcia th,table.polozky tr.sekcia td{font-family:Sora,Inter,san
 table.polozky tr.sekcia td{text-align:right}
 table.polozky tr.sekcia{break-after:avoid;break-inside:avoid}
 table.polozky tr.r{break-inside:avoid}
+table.polozky tr.r.delitelny{break-inside:auto}
 table.polozky tr.r td{padding:5px 0 5px 10px;border-bottom:1px solid #E1E4EE;vertical-align:top;text-align:right}
 table.polozky tr.r td.c{padding-left:0;text-align:left;color:#5E657B;font-size:8.5pt;padding-top:6px}
 table.polozky tr.r td.p{padding-left:0;text-align:left;white-space:normal}
 table.polozky tr.r td.q{color:#474D63}
 table.polozky tr.r td.sp{font-weight:500}
 .pozn{display:block;margin-top:1px;font-size:8pt;color:#474D63}
+.udaj{display:block;margin-top:1px;font-size:8pt;color:#474D63;overflow-wrap:anywhere}
+.udaj.popis{white-space:pre-line;orphans:3;widows:3}
 .zaver{break-inside:avoid}
 .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:20px}
 .tri h3{font-size:9pt;font-weight:600}
@@ -233,6 +239,43 @@ ${zaokr(z.zaokruhlenieModulov)}
 </section>`
 }
 
+/**
+ * Ďalšie údaje položky pod názvom (R54) – tvar a poradie ako v náhľade pre klienta (`rozdelUdaje`): riadok krátkych
+ * údajov „popis hodnota“ oddelených „ · “, potom materiál / popis celý so zachovanými riadkami; výkres a poznámka
+ * pre klienta až za nimi. Popis poľa je tichší než hodnota.
+ */
+function udajePolozky(r: PolozkaPreKlienta): string {
+  const { kratke, popis } = rozdelUdaje(r.udaje)
+  const udaj = (u: { popis: string; hodnota: string }) => `<span class="ink3">${esc(popisUdaja(u))}</span>${esc(u.hodnota)}`
+  return (
+    (kratke.length > 0 ? `<span class="udaj">${kratke.map(udaj).join(ODDELOVAC_UDAJOV)}</span>` : '') +
+    (popis ? `<span class="udaj popis">${udaj(popis)}</span>` : '')
+  )
+}
+
+/** Približne znakov na riadok v stĺpci Položka (≈ 99 mm): názov 9,5 pt, údaje 8 pt. */
+const ZNAKOV_NAZVU = 55
+const ZNAKOV_UDAJA = 70
+/**
+ * Od koľkých riadkov údajov (8 pt, ≈ 11,6 pt na riadok; strana má ≈ 740 pt) sa riadok položky smie rozdeliť medzi
+ * strany. Kratší riadok sa nedelí (`break-inside: avoid`) – radšej odskočí celý. Dlhší (≈ pol strany a viac, napr.
+ * popis okna s desiatkami riadkov) by odskočil a nechal prázdnu stranu a vyšší než strana by sa rozdelil aj tak.
+ */
+const DELITELNY_OD_RIADKOV = 30
+
+/** Odhad výšky bunky Položka v riadkoch písma údajov (názov počíta 1,2 ×). */
+export function odhadRiadkovPolozky(r: PolozkaPreKlienta): number {
+  const riadky = (text: string, znakov: number) => text.split('\n').reduce((s, x) => s + Math.max(1, Math.ceil(x.length / znakov)), 0)
+  const { kratke, popis } = rozdelUdaje(r.udaje)
+  const pozn = [r.vykres, r.poznamka].filter((x) => x.trim() !== '').join(' · ')
+  return (
+    1.2 * riadky(r.predmet, ZNAKOV_NAZVU) +
+    (kratke.length > 0 ? riadky(kratke.map((u) => `${u.popis} ${u.hodnota}`).join(ODDELOVAC_UDAJOV), ZNAKOV_UDAJA) : 0) +
+    (popis ? riadky(`${popis.popis} ${popis.hodnota}`, ZNAKOV_UDAJA) : 0) +
+    (pozn ? riadky(pozn, ZNAKOV_UDAJA) : 0)
+  )
+}
+
 function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boolean): string {
   const f = FARBY_SKUPIN[m.skupina]
   const sekcie = m.sekcie
@@ -244,7 +287,8 @@ function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boo
     .map((r) => {
       const doplnky = [r.vykres ? `Výkres ${r.vykres}` : '', r.poznamka].filter((x) => x.trim() !== '')
       const pozn = doplnky.length > 0 ? `<span class="pozn">${esc(doplnky.join(' · '))}</span>` : ''
-      return `<tr class="r"><td class="c num">${r.cislo}</td><td class="p">${esc(r.predmet)}${pozn}</td><td class="q num">${esc(textMnozstva(r))}</td><td class="cm num">${esc(textCenyMj(r.cenaMj))}</td><td class="sp num">${textSumy(r.spolu)}</td></tr>`
+      const trieda = odhadRiadkovPolozky(r) >= DELITELNY_OD_RIADKOV ? 'r delitelny' : 'r'
+      return `<tr class="${trieda}"><td class="c num">${r.cislo}</td><td class="p">${esc(r.predmet)}${udajePolozky(r)}${pozn}</td><td class="q num">${esc(textMnozstva(r))}</td><td class="cm num">${esc(textCenyMj(r.cenaMj))}</td><td class="sp num">${textSumy(r.spolu)}</td></tr>`
     })
     .join('\n  ')}
 </tbody>`,
