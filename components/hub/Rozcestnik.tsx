@@ -1,16 +1,17 @@
 'use client'
 
 /**
- * Rozcestník konfigurátorov (Main:67–209, rozbor §3.1): hero so sumou a 3D maketou, „Zostáva doriešiť“,
- * filtre s hľadaním, štyri skupiny dlaždíc a dlaždica Zhrnutie.
+ * Rozcestník = výber konfigurátora (Main:67–209, rozbor §3.1, Koncept 2 §7.1): hlavička s nadpisom „Vyberte
+ * konfigurátor“, hľadaním a 3D maketou, štyri skupiny dlaždíc a na konci dlaždice-akcie Zhrnutie a Ponuka pre
+ * klienta. Žiadne peniaze – sumy a kontrola „čo treba doriešiť“ sú v konfigurátore, v Zhrnutí a na obrazovke Ponuka.
  *
- * Všetky hodnoty prídu hotové v `pohlad` (lib/pohlady/rozcestnik – z enginu); tu je iba stav UI (filter,
- * dopyt), animácie (§6.1), klávesnica (§5.9) a otvorenie modulu so zdieľaným prechodom.
+ * Všetky hodnoty prídu hotové v `pohlad` (lib/pohlady/rozcestnik – z enginu); tu je iba stav UI (dopyt hľadania),
+ * animácie (§6.1), klávesnica (§5.9) a otvorenie modulu so zdieľaným prechodom.
  *
- * Nástup: suma nabehne z nuly, hero bloky a karta sa vysunú, kruh a pás narastú, skupiny sa vysunú pri
- * scrolle (dlaždice od stredu, ikony dopadnú pružinou) a potom sa ikony vznášajú; raz za 5,2 s jedna
- * viditeľná ikona žmurkne. Spustí sa pri prvom zobrazení rozcestníka (aj keď sa najprv otvorila URL modulu).
- * Pri `prefers-reduced-motion` sa nespustí nič a obsah je hneď viditeľný; bez JavaScriptu tiež.
+ * Nástup: bloky hlavičky sa vysunú, skupiny sa vysúvajú pri scrolle (dlaždice od stredu, ikony dopadnú pružinou)
+ * a potom sa ikony vznášajú; raz za 5,2 s jedna viditeľná ikona žmurkne. Spustí sa pri prvom zobrazení rozcestníka
+ * (aj keď sa najprv otvorila URL modulu). Pri `prefers-reduced-motion` sa nespustí nič a obsah je hneď viditeľný;
+ * bez JavaScriptu tiež.
  */
 import { animate, createTimeline, onScroll, spring, stagger, utils, type JSAnimation } from 'animejs'
 import { usePathname } from 'next/navigation'
@@ -18,32 +19,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { usePaleta } from '@/components/shell/PaletaProvider'
 import { useAnime } from '@/lib/anim/useAnime'
 import { useSharedTransition } from '@/lib/anim/useSharedTransition'
-import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { CAKANIE_NA_CISLICU, dalsiaDlazdica, dokonciCislice, jeSipka, spracujCislicu } from '@/lib/klavesnica/dlazdice'
 import { jeTrasaPrekrytia, ZHRNUTIE, type Skupina } from '@/lib/moduly'
-import {
-  OBVOD_KRUHU,
-  poctyFiltrov,
-  prejdeFiltrom,
-  zobrazitZhrnutie,
-  zostavaDoriesit,
-  type FilterRozcestnika,
-  type PohladDlazdice,
-  type PohladRozcestnika,
-} from '@/lib/pohlady/rozcestnik'
+import { prejdeHladanim, zobrazitAkciu, type PohladDlazdice, type PohladRozcestnika } from '@/lib/pohlady/rozcestnik'
 import { GroupSection } from './GroupSection'
 import { Hero } from './Hero'
-import { HubFilters } from './HubFilters'
 import type { OvladacMakety } from './MaketaScene'
 import { ModuleTile } from './ModuleTile'
+import { PonukaTile } from './PonukaTile'
 import { SummaryTile } from './SummaryTile'
-import { TodoCard } from './TodoCard'
 import { ATRIBUT_NABEHU } from './SkriptNabehu'
 
 export type RozcestnikProps = {
   pohlad: PohladRozcestnika
-  /** zapnutie vypnutého modulu (R31); zapojí ho dátová vrstva */
-  onZapnut?: (kod: string) => void
+  /** zapnutie vypnutého modulu (R31) – operácia z obchodu; chýba = iba na čítanie (tlačidlo neaktívne) */
+  onZapnut?: ((kod: string) => void) | undefined
 }
 
 /** Prvý riadok dlaždíc je nad ohybom aj pri 1 440 × 900 – tie sa nenačítavajú lenivo. */
@@ -52,7 +42,6 @@ const BEZ_LENIVOSTI = 0
 export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
   const cesta = usePathname()
   const navrchu = !jeTrasaPrekrytia(cesta)
-  const [filter, setFilter] = useState<FilterRozcestnika>('all')
   const [dopyt, setDopyt] = useState('')
   // nástup sa spustí pri prvom zobrazení rozcestníka navrchu
   const [nabeh, setNabeh] = useState(navrchu)
@@ -87,25 +76,17 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
       const odkryte = new WeakSet<Element>()
 
       const hero = [...koren.querySelectorAll<HTMLElement>('[data-hero]')]
-      const todo = koren.querySelector<HTMLElement>('[data-rz="todo"]')
-      const kruh = koren.querySelector<SVGCircleElement>('[data-rz="ring"]')
-      const segmenty = [...koren.querySelectorAll<HTMLElement>('[data-seg]')]
       const sekcie = [...koren.querySelectorAll<HTMLElement>('[data-group]')]
 
-      const tl = createTimeline({
+      createTimeline({
         defaults: { ease: 'outCubic' },
         onComplete: () => {
-          for (const el of [...hero, ...(todo ? [todo] : [])]) {
+          for (const el of hero) {
             el.style.opacity = ''
             el.style.transform = ''
           }
-          if (kruh) kruh.style.strokeDashoffset = ''
         },
-      })
-      tl.add(hero, { opacity: [0, 1], y: [18, 0], delay: stagger(70), duration: 420 }, 0)
-      if (todo) tl.add(todo, { opacity: [0, 1], y: [22, 0], duration: 420 }, 260)
-      if (kruh) tl.add(kruh, { strokeDashoffset: [OBVOD_KRUHU, Number.parseFloat(kruh.getAttribute('stroke-dashoffset') ?? '0') || 0], duration: 900 }, 300)
-      if (segmenty.length) tl.add(segmenty, { scaleX: [0, 1], delay: stagger(90), duration: 520 }, 380)
+      }).add(hero, { opacity: [0, 1], y: [18, 0], delay: stagger(70), duration: 420 }, 0)
 
       const spustiVznasanie = (sekcia: HTMLElement) => {
         const vsetky = [...koren.querySelectorAll<HTMLElement>('[data-float]')]
@@ -121,7 +102,8 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
         odkryte.add(sekcia)
         scope.execute(() => {
           const hlavicka = sekcia.querySelector<HTMLElement>('[data-ghead]')
-          const dlazdice = [...sekcia.querySelectorAll<HTMLElement>('[data-tile]')]
+          // celá bunka (dlaždica aj skratky „Nastaviť“ / „Zapnúť“ nad ňou)
+          const bunky = [...sekcia.querySelectorAll<HTMLElement>('[data-bunka]')]
           const ikony = [...sekcia.querySelectorAll<HTMLElement>('[data-icon]')]
           utils.set(sekcia, { opacity: 1 })
           if (hlavicka) {
@@ -136,7 +118,7 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
               },
             })
           }
-          animate(dlazdice, {
+          animate(bunky, {
             opacity: [0, 1],
             y: [34, 0],
             scale: [0.94, 1],
@@ -144,7 +126,7 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
             duration: 460,
             ease: 'outCubic',
             onComplete: () =>
-              dlazdice.forEach((el) => {
+              bunky.forEach((el) => {
                 el.style.opacity = ''
                 el.style.transform = ''
               }),
@@ -260,47 +242,39 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
 
   // ------------------------------------------------------------------ dáta pre vykreslenie
 
-  const pocty = useMemo(() => poctyFiltrov(pohlad.dlazdice), [pohlad.dlazdice])
-  const todo = useMemo(() => zostavaDoriesit(pohlad.dlazdice), [pohlad.dlazdice])
   const skupiny = useMemo(() => {
     const podlaCisla = new Map(pohlad.dlazdice.map((d) => [d.cislo, d]))
+    const akcie = { zhrnutie: zobrazitAkciu('zhrnutie', dopyt), ponuka: zobrazitAkciu('ponuka', dopyt) }
     return pohlad.skupiny
-      .map((s) => ({
-        skupina: s,
-        dlazdice: s.moduly.map((c) => podlaCisla.get(c)).filter((d): d is PohladDlazdice => !!d && prejdeFiltrom(d, filter, dopyt)),
-        zhrnutie: s.kluc === ZHRNUTIE.skupina && zobrazitZhrnutie(filter, dopyt),
-      }))
-      .filter((s) => s.dlazdice.length > 0 || s.zhrnutie)
-  }, [pohlad.dlazdice, pohlad.skupiny, filter, dopyt])
+      .map((s) => {
+        // dlaždice-akcie sú na konci poslednej skupiny (Réžia a súhrn, Main:182)
+        const naKonci = s.kluc === ZHRNUTIE.skupina
+        return {
+          skupina: s,
+          dlazdice: s.moduly.map((c) => podlaCisla.get(c)).filter((d): d is PohladDlazdice => !!d && prejdeHladanim(d, dopyt)),
+          zhrnutie: naKonci && akcie.zhrnutie,
+          ponuka: naKonci && akcie.ponuka,
+        }
+      })
+      .filter((s) => s.dlazdice.length > 0 || s.zhrnutie || s.ponuka)
+  }, [pohlad.dlazdice, pohlad.skupiny, dopyt])
+
+  // odkazy skupín v hlavičke: iba skupiny, ktoré majú na rozcestníku dlaždicu (bez ohľadu na hľadanie)
+  const skupinyVHlavicke = useMemo(() => pohlad.skupiny.filter((s) => s.moduly.length > 0 || s.kluc === ZHRNUTIE.skupina), [pohlad.skupiny])
 
   return (
     <main ref={ref} data-rz="hub">
-      {/* dizajn rozcestníka nemá h1 – nadpis stránky pre čítačky */}
-      <h1 className="sr-only">Rozcestník</h1>
       <Hero
         zakazka={pohlad.zakazka}
-        sumy={pohlad.sumy}
-        sadzbaDph={pohlad.sadzbaDph}
-        skupiny={pohlad.skupiny}
+        skupiny={skupinyVHlavicke}
+        dopyt={dopyt}
+        onDopyt={setDopyt}
         navrchu={navrchu}
-        nabeh={nabeh}
         ovladacMakety={maketa}
         onZvyrazniSkupinu={zvyrazni}
       />
-      <TodoCard
-        polozky={todo}
-        bezUpozorneni={pohlad.bezUpozorneni}
-        spolu={pohlad.zapnutych}
-        onOtvor={(d) => {
-          // modul sa otvorí rovno na prvej položke s upozornením – bez ceny alebo bez množstva (`openStavbaMiss`,
-          // Main:1678, R52); žiadosť prevezme konfigurátor po otvorení
-          poziadajModul(d.kod, { druh: 'upozornenie', odZaciatku: true })
-          otvorModul(d, dlazdicaPodlaCisla(d.cislo))
-        }}
-      />
-      <HubFilters filter={filter} pocty={pocty} dopyt={dopyt} onFilter={setFilter} onDopyt={setDopyt} />
       <div data-rz="groups" onKeyDown={sipky} className="pb-16">
-        {skupiny.map(({ skupina, dlazdice, zhrnutie }, iSkupiny) => (
+        {skupiny.map(({ skupina, dlazdice, zhrnutie, ponuka }, iSkupiny) => (
           <GroupSection key={skupina.kluc} skupina={skupina}>
             {dlazdice.map((d) => (
               <ModuleTile
@@ -314,22 +288,21 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
             ))}
             {zhrnutie && (
               <SummaryTile
-                sumy={pohlad.sumy}
                 href={pohlad.zhrnutie.href}
                 ikona={pohlad.zhrnutie.ikona}
                 onZvyrazni={zvyrazni}
                 onOtvor={(zdroj) => otvorModul({ cislo: ZHRNUTIE.cislo, href: pohlad.zhrnutie.href, ikona: pohlad.zhrnutie.ikona }, zdroj)}
               />
             )}
+            {ponuka && <PonukaTile href={pohlad.ponuka.href} stav={pohlad.ponuka.stav} onZrusZvyraznenie={() => zvyrazni(null)} />}
           </GroupSection>
         ))}
         {skupiny.length === 0 && (
           <p role="status" className="mx-auto mt-10 max-w-[1400px] px-4 text-ink-2 md:px-6 xl:px-10">
-            Filtru nezodpovedá žiadny konfigurátor.
+            Hľadaniu nezodpovedá žiadny konfigurátor.
           </p>
         )}
       </div>
     </main>
   )
 }
-

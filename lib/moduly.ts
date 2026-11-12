@@ -3,7 +3,8 @@
  *
  * Názvy, skupiny, farby štítkov a azimuty 3D sú z Main.dc.html (GROUPS Main:890–895, MODS Main:897–917),
  * kódy modulov podľa rozhodnutia R19 v docs/ANALYZA.md. Čísla 1–18 podľa hárku Zhrnutie, 19 = Zhrnutie.
- * Sumy a stavy modulov sem nepatria – tie dodá dátová vrstva a engine.
+ * Sumy a stavy modulov sem nepatria – tie dodá dátová vrstva a engine. Predvolené popisy dlaždíc sú tu (Koncept 2
+ * §7.1); popis z nastavenia konfigurátora v Správe má prednosť.
  */
 
 /** Skupina konfigurátorov = farebný rozsah `data-g` (tokeny --g, --g-ink, --g-soft). */
@@ -59,6 +60,37 @@ export const MODULY: readonly ModulKatalog[] = [
   { cislo: 17, kod: 'klimatizacie', nazov: 'Klimatizácie', skupina: 'stavba' },
   { cislo: 18, kod: 'rezijne-naklady', nazov: 'Režijné náklady', skupina: 'rezia' },
 ]
+
+/**
+ * Predvolený krátky popis dlaždice na rozcestníku (Koncept 2 §7.1): čo sa v konfigurátore skladá – jedna veta, na
+ * dlaždici najviac dva riadky. Podľa krokov (šablóny sekcií) a položiek cenníka vzorovej zákazky. Popis vyplnený
+ * v nastavení konfigurátora (Správa → Konfigurátory) má prednosť; tento sa použije, keď tam popis nie je.
+ */
+export const POPISY_MODULOV: Readonly<Record<string, string>> = {
+  'stavba-praca': 'Búracie, murárske, maliarske a obkladačské práce.',
+  'stavba-material': 'Murivo, sadrokartón, omietky, farby a inštalačný materiál.',
+  zdravotechnika: 'Voda, kanalizácia, montáž sanity a ústredné kúrenie.',
+  elektroinstalacia: 'Káble, rozvádzač, zásuvky a vypínače, elektromontáže.',
+  podlaha: 'Laminát, podložka, soklové a prechodové lišty.',
+  kamenarstvo: 'Dosky a prvky z technického či prírodného kameňa.',
+  okna: 'Plastové okná s montážou a demontážou pôvodných.',
+  kovovyroba: 'Kovové prvky na mieru – háčiky, rámy a zrkadlá.',
+  'baterie-sanita-obklad-dlazba-radiatory': 'Obklady a dlažby, umývadlá, sprchy, vane, WC a radiátory.',
+  svietidla: 'Stropné, závesné a nástenné svietidlá a LED pásy.',
+  dvere: 'Vstupné a interiérové dvere, zárubne, púzdra a kovanie.',
+  'drez-bateria-a-vybavenie-kuchyne': 'Kuchynský drez, batéria a košový systém.',
+  'vstavany-nabytok': 'Kuchynská linka, skrine a nábytok na mieru.',
+  elektrospotrebice: 'Vstavaná rúra, varná doska, chladnička a práčka.',
+  calunenie: 'Čalúnené panely a postele na mieru s dopravou.',
+  mobiliar: 'Stoly, stoličky, sedačky, koberce, tapety a doplnky.',
+  klimatizacie: 'Rozvody, konzoly, kondenzát a montáž klimatizácií.',
+  'rezijne-naklady': 'Koordinácia prác, dohľad na stavbe a odovzdanie stavby.',
+}
+
+/** Predvolený popis dlaždice konfigurátora (neznámy kód → prázdny reťazec). */
+export function predvolenyPopis(kod: string): string {
+  return POPISY_MODULOV[kod] ?? ''
+}
 
 /** Zhrnutie je v dizajne „modul 19“ v tom istom prekrytí (ikona 19, skupina réžia). */
 export const ZHRNUTIE = { cislo: 19, nazov: 'Zhrnutie', skupina: 'rezia' } as const satisfies Omit<ModulKatalog, 'kod'>

@@ -3,6 +3,7 @@ import { vzorovaZakazkaZExcelu } from './import'
 import { citajSubor } from './testy/data'
 import {
   MODULY,
+  POPISY_MODULOV,
   SKUPINY,
   TRASY,
   bezPosunuDokumentu,
@@ -10,6 +11,7 @@ import {
   jeTrasaPrekrytia,
   modulPodlaCisla,
   modulPodlaKodu,
+  predvolenyPopis,
   skupina,
 } from './moduly'
 
@@ -42,6 +44,18 @@ describe('katalóg modulov', () => {
     expect(jeTrasaPrekrytia('/zhrnutie')).toBe(true)
     expect(jeTrasaPrekrytia('/')).toBe(false)
     expect(jeTrasaPrekrytia('/vymery')).toBe(false)
+  })
+
+  it('predvolené popisy dlaždíc: každý z 18 konfigurátorov má jednu krátku vetu (najviac dva riadky dlaždice)', () => {
+    expect(Object.keys(POPISY_MODULOV).sort()).toEqual(MODULY.map((m) => m.kod).sort())
+    for (const m of MODULY) {
+      const p = predvolenyPopis(m.kod)
+      expect(p, m.kod).toMatch(/^[A-ZÁČĎÉÍĽĹŇÓÔŔŠŤÚÝŽ].+\.$/)
+      // 2 riadky × ~32 znakov pri najužšej dlaždici (5 stĺpcov pri 1 280 px)
+      expect(p.length, m.kod).toBeLessThanOrEqual(64)
+      expect(p, m.kod).not.toMatch(/[€%]/)
+    }
+    expect(predvolenyPopis('neexistuje')).toBe('')
   })
 
   it('dokument sa neposúva pri otvorení prekrytia a pri návrate z neho na rozcestník', () => {
