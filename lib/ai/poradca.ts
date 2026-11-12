@@ -2,6 +2,7 @@
  * Poradca v konfigurátore (iba server): príkaz v prirodzenom jazyku, návrhy cien pre položky bez ceny, kontrola
  * súvislostí a automatická kontrola modulu. Deterministické časti fungujú bez AI; AI sa volá iba tam, kde treba.
  */
+import { pocetNaTlacidle, zoznamUpozorneni } from '@/lib/asistent/pohlad'
 import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import type { Operacia } from '@/lib/operacie'
@@ -381,6 +382,8 @@ export async function kontrolaModulu(k: KontextPoziadavky, modulKod: string): Pr
   const cenyMimoRozsahu = nacenene
     .map((p) => cenaMimoRozsahu({ id: p.id, predmet: p.predmet, mj: p.mj, nakupMj: p.nakupMj as Cislo }, katalog, historia, dnes))
     .filter((x) => x !== null)
-  const pocet = vysledok.upozornenia.length + suvislosti.filter((s) => s.stav !== 'splnene').length + cenyMimoRozsahu.length
+  // jedno pravidlo s tlačidlom asistenta (lib/asistent/pohlad.ts): položka raz, súvislosti „!“; čakajúce návrhy
+  // prehliadača server nevidí
+  const pocet = pocetNaTlacidle({ upozornenia: zoznamUpozorneni(m, vysledok, cenyMimoRozsahu), suvislosti, navrhy: [] })
   return { modul: modulKod, upozornenia: vysledok.upozornenia, suvislosti, cenyMimoRozsahu, pocet }
 }

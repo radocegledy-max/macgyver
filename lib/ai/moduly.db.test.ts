@@ -16,7 +16,9 @@ import { ulozDavku } from '@/lib/data/ukladanie'
 import { db, zatvorDb } from '@/lib/db/klient'
 import { aiNavrh, katalogCena, katalogPolozka, nastavenia, polozka } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
+import { pocetNaTlacidle, zoznamUpozorneni } from '@/lib/asistent/pohlad'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { MODULY } from '@/lib/moduly'
 import { dotknuteEntity, novaPolozka, type Operacia } from '@/lib/operacie'
 import { vytvorObchod } from '@/lib/store'
 import { citajSubor } from '@/lib/testy/data'
@@ -24,6 +26,7 @@ import { citajSubor } from '@/lib/testy/data'
 import { cakajuceNavrhy, kontrolaModulu, navrhyCien, prikazPoradcu, skontrolujSuvislosti, zamietniNavrh } from './akcie'
 import { nastavTransport } from './klient'
 import { vytvorMock } from './mock'
+import { vyhodnotSuvislosti } from './suvislosti'
 import type { NavrhAi, VysledokNavrhovCien, VysledokSuvislosti } from './typy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -202,6 +205,47 @@ describe('návrhy cien v moduloch 2 – 18 (vzorová zákazka, katalóg zo vzoru
 })
 
 describe('kontrola a súvislosti v moduloch 2 – 18', () => {
+  it('počet kontroly modulu = počet na tlačidle asistenta v každom z 18 modulov (položka raz, súvislosti „!“)', async () => {
+    const s = await stav()
+    const vz = vypocitajZakazku(s.rozpocet)
+    const pocty: Record<string, number> = {}
+    for (const { kod } of MODULY) {
+      const k = await kontrolaModulu(kod)
+      if ('stav' in k) throw new Error(k.sprava)
+      // tlačidlo v prehliadači: ten istý rozpočet, výsledok enginu celej zákazky, ceny mimo rozsahu zo servera
+      const m = s.rozpocet.moduly.find((x) => x.kod === kod)!
+      const v = vz.moduly[kod]!
+      const tlacidlo = pocetNaTlacidle({
+        upozornenia: zoznamUpozorneni(m, v, k.cenyMimoRozsahu),
+        suvislosti: vyhodnotSuvislosti(s.rozpocet, kod, { vysledok: v, vysledokZakazky: vz }),
+        navrhy: [],
+      })
+      expect(k.pocet, kod).toBe(tlacidlo)
+      pocty[kod] = k.pocet
+    }
+    expect(pocty).toEqual({
+      'stavba-praca': 5,
+      'stavba-material': 46,
+      zdravotechnika: 0,
+      elektroinstalacia: 1,
+      podlaha: 0,
+      kamenarstvo: 0,
+      okna: 0,
+      kovovyroba: 0,
+      [SANITA]: 8,
+      svietidla: 2,
+      dvere: 0,
+      'drez-bateria-a-vybavenie-kuchyne': 0,
+      'vstavany-nabytok': 6,
+      elektrospotrebice: 0,
+      calunenie: 0,
+      mobiliar: 0,
+      // 6 položiek je bez ceny aj bez množstva – rátajú sa raz (upozornení enginu je 42)
+      klimatizacie: 36,
+      'rezijne-naklady': 0,
+    })
+  })
+
   it('Batérie a sanita: kontrola modulu bez falošného poplachu súvislostí; chýbajúci sifón → čakajúci návrh (opakovane ten istý)', async () => {
     const k = await kontrolaModulu(SANITA)
     if ('stav' in k) throw new Error(k.sprava)
