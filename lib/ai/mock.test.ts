@@ -13,6 +13,17 @@ describe('mock API pre E2E', () => {
     ).toEqual({ a: 'p-9', b: ['s-1'], c: 'p-3', d: '{{id:Nie je}}', e: 1 })
   })
 
+  it('rovnaký predmet viac položiek (moduly 2 – 18): „#n“ je n-tá iná položka; opakovanie tej istej sa nepočíta', () => {
+    const z = (id: string, sekcia: string) => `{"id":"${id}","sekciaId":"${sekcia}","predmet":"ZÁRUBŇA OBLÔŽKOVÁ"}`
+    const rozhovor = `${z('z-1', 's-2')} ${z('z-2', 's-3')} {"id":"s-2","nazov":"Interiérové dvere"} {"id":"s-3","nazov":"Interiérové dvere"} ${z('z-1', 's-2')} ${z('z-3', 's-4')}`
+    expect(
+      doplnZastupne(
+        ['{{id:ZÁRUBŇA OBLÔŽKOVÁ}}', '{{id:ZÁRUBŇA OBLÔŽKOVÁ#2}}', '{{id:ZÁRUBŇA OBLÔŽKOVÁ#3}}', '{{id:ZÁRUBŇA OBLÔŽKOVÁ#4}}', '{{sekcia:Interiérové dvere#2}}'],
+        rozhovor,
+      ),
+    ).toEqual(['z-1', 'z-2', 'z-3', '{{id:ZÁRUBŇA OBLÔŽKOVÁ#4}}', 's-3'])
+  })
+
   it('e2e/ai-mock.json: platné scenáre so známymi nástrojmi', () => {
     const subor = JSON.parse(readFileSync('e2e/ai-mock.json', 'utf8')) as { scenare: ScenarMocku[] }
     expect(subor.scenare.map((s) => s.ucel)).toEqual(expect.arrayContaining(['sprievodca', 'navrh_ceny', 'poradca']))

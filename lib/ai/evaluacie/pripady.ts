@@ -1,7 +1,9 @@
 /**
  * Evaluácie AI (PROMPT bod 6): sprievodca pre 3-izbový byt 68 m² (kompletná rekonštrukcia, stredný štandard),
- * garzónku (iba zariadenie) a samostatnú kúpeľňu, plus jeden príkaz poradcu. Očakávané konfigurátory a kontroly
- * vyhodnotí `vyhodnotPlan` / `vyhodnotPrikaz`; skript `corepack pnpm ai:evaluacie` ich spustí proti skutočnému API.
+ * garzónku (iba zariadenie) a samostatnú kúpeľňu, príkazy poradcu (Stavba, Batérie a sanita, cieľový zisk vo
+ * Vstavanom nábytku) a návrh cien s AI vo Vstavanom nábytku. Očakávané konfigurátory a kontroly vyhodnotí
+ * `vyhodnotPlan` / `vyhodnotPrikaz` / `vyhodnotCeny`; skript `corepack pnpm ai:evaluacie` ich spustí proti
+ * skutočnému API.
  */
 import { vypocitajZakazku, type Rozpocet } from '@/lib/kalkulacia'
 import { aplikujDavku } from '@/lib/operacie'
@@ -9,7 +11,7 @@ import { aplikujDavku } from '@/lib/operacie'
 import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
 
 import { obsahujeInternyKod, obsahujeNazovNastroja, obsahujeSumu } from '../ocista'
-import type { PlanSprievodcu, VstupSprievodcu, VysledokPrikazu } from '../typy'
+import type { PlanSprievodcu, VstupSprievodcu, VysledokNavrhovCien, VysledokPrikazu } from '../typy'
 
 export type Rozsah = { kod: string; min: number; max: number }
 
@@ -30,8 +32,24 @@ export type PripadPoradcu = {
   nazov: string
   modul: string
   prikaz: string
-  /** časť predmetu pridanej položky (bez diakritiky) */
-  ocakavanaPolozka: string
+} & (
+  | {
+      /** časť predmetu pridanej položky (bez diakritiky) */
+      ocakavanaPolozka: string
+    }
+  | {
+      /** príkaz, ktorý deterministický rozbor nepozná – AI ho má previesť na cieľ prirážky modulu (engine) */
+      ocakavanyCiel: { druh: 'predaj' | 'zisk'; hodnota: string }
+    }
+)
+
+/** Návrh cien s AI párovaním (moduly 2 – 18): cena iba zo zdroja toho istého výrobku, inak bez ceny. */
+export type PripadCien = {
+  kod: string
+  nazov: string
+  modul: string
+  /** predmety položiek, ktoré v katalógu a histórii vzoru nemajú ten istý výrobok – nesmú dostať cenu */
+  bezZdroja: string[]
 }
 
 export const PRIPADY_SPRIEVODCU: PripadSprievodcu[] = [
@@ -88,6 +106,36 @@ export const PRIPADY_PORADCU: PripadPoradcu[] = [
     prikaz: 'pridaj hydroizoláciu do sprchového kúta',
     ocakavanaPolozka: 'hydroizol',
   },
+  {
+    kod: 'poradca-sanita-hadica',
+    nazov: 'Poradca v Batériách a sanite: „pridaj do sprchového kúta sprchovú hadicu s držiakom“',
+    modul: 'baterie-sanita-obklad-dlazba-radiatory',
+    prikaz: 'pridaj do sprchového kúta sprchovú hadicu s držiakom',
+    ocakavanaPolozka: 'hadic',
+  },
+  {
+    kod: 'poradca-nabytok-zisk',
+    nazov: 'Poradca vo Vstavanom nábytku: cieľový zisk slovami (nie deterministický príkaz)',
+    modul: 'vstavany-nabytok',
+    prikaz: 'nastav prirážku vstavaného nábytku tak, aby zisk z neho bol 4 500 eur',
+    ocakavanyCiel: { druh: 'zisk', hodnota: '4500.00' },
+  },
+]
+
+export const PRIPADY_CIEN: PripadCien[] = [
+  {
+    kod: 'ceny-nabytok',
+    nazov: 'Návrh cien s AI vo Vstavanom nábytku: batérie, drezy a koše iného typu než v katalógu',
+    modul: 'vstavany-nabytok',
+    bezZdroja: [
+      'BATÉRIA BLANCO AMBIS',
+      'DREZ BLANCO S VANIČKOU VĽAVO ELON 45 S',
+      'KOŠOVÝ SYSTÉM BLANCO FLEXON II 45/2',
+      'BATÉRIA BLANCO LINUS',
+      'DREZ BLANCO S VANIČKOU VĽAVO ZIA 45 S COMPACT',
+      'KOŠOVÝ SYSTÉM S KRYTOM FLEXON II 60/2',
+    ],
+  },
 ]
 
 export type Kontrola = { nazov: string; ok: boolean; detail: string }
@@ -136,9 +184,24 @@ export function vyhodnotPlan(p: PripadSprievodcu, plan: PlanSprievodcu, operacie
   return out
 }
 
-/** Kontroly príkazu poradcu: návrh pridá očakávanú položku do modulu; cena iba so zdrojom. */
+/**
+ * Kontroly príkazu poradcu: návrh pridá očakávanú položku do modulu (cena iba so zdrojom), alebo cieľ zisku či predaja
+ * prevedie na prirážku modulu, ktorú spočíta engine (po prijatí presne cieľ).
+ */
 export function vyhodnotPrikaz(p: PripadPoradcu, v: VysledokPrikazu): Kontrola[] {
   if (v.stav !== 'navrh') return [{ nazov: 'návrh vznikol', ok: false, detail: `${v.stav}: ${'sprava' in v ? v.sprava : 'text' in v ? v.text : ''}` }]
+  if ('ocakavanyCiel' in p) {
+    const m = v.navrh.rozdiel.moduly.find((x) => x.kod === p.modul)
+    const po = m ? (p.ocakavanyCiel.druh === 'zisk' ? m.po.zisk : m.po.predaj) : null
+    const lenPrirazka = v.navrh.operacie.every((o) => o.typ === 'modul.uprav' && o.modul === p.modul && Object.keys(o.zmeny).every((k) => k === 'prirazka'))
+    return [
+      { nazov: 'návrh vznikol (AI, nástroje)', ok: v.ai, detail: v.navrh.nazov },
+      { nazov: 'mení iba prirážku modulu', ok: v.navrh.operacie.length > 0 && lenPrirazka, detail: v.navrh.operacie.map((o) => o.typ).join(', ') },
+      { nazov: `${p.ocakavanyCiel.druh} modulu po prijatí presne ${p.ocakavanyCiel.hodnota} € (engine)`, ok: po === p.ocakavanyCiel.hodnota, detail: `${po ?? '—'}` },
+      { nazov: 'zdroj: výpočtový engine', ok: v.navrh.zdroje.some((z) => z.typ === 'engine'), detail: v.navrh.zdroje.map((z) => z.typ).join(', ') },
+      ...kontrolyTextu([v.navrh.vysvetlenie]),
+    ]
+  }
   const pridane = v.navrh.operacie.filter((o) => o.typ === 'polozka.pridaj') as { modul: string; polozka: { predmet: string; nakupMj: string | null } }[]
   const ciel = pridane.filter((o) => o.modul === p.modul && o.polozka.predmet.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(p.ocakavanaPolozka))
   const sCenou = pridane.filter((o) => o.polozka.nakupMj !== null)
@@ -149,5 +212,28 @@ export function vyhodnotPrikaz(p: PripadPoradcu, v: VysledokPrikazu): Kontrola[]
     { nazov: 'cena iba so zdrojom (katalóg / história)', ok: sCenou.length === 0 || zdrojeCien.length > 0, detail: `${sCenou.length} s cenou, ${zdrojeCien.length} zdrojov` },
     { nazov: 'rozdiel počíta engine', ok: v.navrh.rozdiel.moduly.some((m) => m.kod === p.modul), detail: v.riadky.map((r) => `${r.popis} ${r.pred} → ${r.po}`).join('; ') },
     ...kontrolyTextu([v.odovodnenie]),
+  ]
+}
+
+/**
+ * Kontroly návrhu cien s AI: AI bežala, každá navrhnutá cena má zdroj z katalógu alebo histórie s MJ položky,
+ * položky bez toho istého výrobku ostali bez ceny.
+ */
+export function vyhodnotCeny(p: PripadCien, v: VysledokNavrhovCien): Kontrola[] {
+  const navrhy = v.navrhy.filter((n) => n.stav === 'navrh')
+  const mj = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace('²', '2').replace(/[.\s]/g, '')
+  const bezZdroja = navrhy.filter((n) => !n.zdroj || (n.zdroj.typ !== 'katalog' && n.zdroj.typ !== 'historia'))
+  const zlaMj = navrhy.filter((n) => n.zdroj && 'mj' in n.zdroj && mj(n.mj) !== '' && mj(n.zdroj.mj) !== mj(n.mj))
+  const nemali = navrhy.filter((n) => p.bezZdroja.includes(n.predmet))
+  return [
+    { nazov: 'AI párovanie bežalo', ok: v.ai.stav === 'ok', detail: v.ai.stav },
+    { nazov: `všetkých ${v.navrhy.length} položiek bez ceny vo výsledku`, ok: v.navrhy.length >= p.bezZdroja.length, detail: `${navrhy.length} s návrhom` },
+    { nazov: 'každá cena má zdroj (katalóg / história)', ok: bezZdroja.length === 0, detail: bezZdroja.map((n) => n.predmet).join(', ') },
+    { nazov: 'cena iba pri rovnakej MJ', ok: zlaMj.length === 0, detail: zlaMj.map((n) => n.predmet).join(', ') },
+    {
+      nazov: 'iný výrobok rovnakého druhu nie je zdroj (položky ostali bez ceny)',
+      ok: nemali.length === 0,
+      detail: nemali.map((n) => `${n.predmet} ← ${n.zdroj && 'nazov' in n.zdroj ? n.zdroj.nazov : n.zdroj && 'predmet' in n.zdroj ? n.zdroj.predmet : '?'}`).join('; '),
+    },
   ]
 }

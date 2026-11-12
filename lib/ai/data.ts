@@ -20,7 +20,14 @@ import type { CitliveUdaje } from './kontext'
 /** Katalóg (aktívne položky) s celou históriou cien, zoradený deterministicky (modul, názov, MJ). */
 export async function nacitajKatalog(db: DbAleboTransakcia): Promise<KatalogovaPolozka[]> {
   const polozky = await db
-    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, modulKod: katalogPolozka.modulKod })
+    .select({
+      id: katalogPolozka.id,
+      nazov: katalogPolozka.nazov,
+      mj: katalogPolozka.mj,
+      modulKod: katalogPolozka.modulKod,
+      kod: katalogPolozka.kod,
+      popis: katalogPolozka.popis,
+    })
     .from(katalogPolozka)
     .where(eq(katalogPolozka.aktivna, true))
     .orderBy(asc(katalogPolozka.modulKod), asc(katalogPolozka.nazov), asc(katalogPolozka.mj), asc(katalogPolozka.id))
@@ -60,13 +67,20 @@ async function posledneVerzie(db: DbAleboTransakcia, okrem: string | null, limit
   return limit === undefined ? vsetky : vsetky.slice(0, limit)
 }
 
-/** Nákupné ceny započítaných položiek z posledných verzií iných zákaziek. */
+/** Nákupné ceny započítaných položiek z posledných verzií iných zákaziek (s kódom produktu z údajov položky). */
 export async function nacitajHistoriuCien(db: DbAleboTransakcia, okremZakazky: string | null): Promise<HistorickaCena[]> {
   const verzie = await posledneVerzie(db, okremZakazky)
   if (verzie.length === 0) return []
   const zakazkaVerzie = new Map(verzie.map((v) => [v.verziaId, v.zakazkaId]))
   const riadky = await db
-    .select({ verziaId: modul.verziaId, predmet: polozka.predmet, mj: polozka.mj, nakupMj: polozka.nakupMj, zmenene: polozka.zmenene })
+    .select({
+      verziaId: modul.verziaId,
+      predmet: polozka.predmet,
+      mj: polozka.mj,
+      nakupMj: polozka.nakupMj,
+      zmenene: polozka.zmenene,
+      kodProduktu: sql<string | null>`${polozka.udaje}->>'kodProduktu'`,
+    })
     .from(polozka)
     .innerJoin(modul, eq(modul.id, polozka.modulId))
     .where(and(inArray(modul.verziaId, [...zakazkaVerzie.keys()]), sql`${polozka.nakupMj} is not null`, eq(polozka.zapocitana, true), ne(polozka.predmet, '')))
@@ -76,6 +90,7 @@ export async function nacitajHistoriuCien(db: DbAleboTransakcia, okremZakazky: s
     mj: r.mj,
     nakupMj: cislo(d(r.nakupMj as string)),
     kedy: r.zmenene.toISOString().slice(0, 10),
+    ...(r.kodProduktu ? { kodProduktu: r.kodProduktu } : {}),
   }))
 }
 

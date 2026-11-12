@@ -34,6 +34,10 @@ export type KatalogovaPolozka = {
   nazov: string
   mj: string
   modulKod: string | null
+  /** kód produktu dodávateľa (`katalog_polozka.kod`), ak ho katalóg má */
+  kod?: string | null
+  /** technický popis (farba, prevedenie) – model podľa neho rozlíši výrobky */
+  popis?: string
   /** história cien, najnovšia prvá */
   ceny: KatalogovaCena[]
 }
@@ -47,6 +51,8 @@ export type HistorickaCena = {
   nakupMj: Cislo
   /** kedy bola cena naposledy zmenená alebo verzia vytvorená, RRRR-MM-DD */
   kedy: string
+  /** kód produktu položky (`udaje.kodProduktu`), ak ho má */
+  kodProduktu?: string | null
 }
 
 const POPIS_ZDROJA: Record<ZdrojCenyKatalogu, string> = {
@@ -153,6 +159,29 @@ export function statistikaHistorie(
   }
 }
 
+/**
+ * Kód produktu na porovnanie: bez diakritiky, veľkosti písmen, oddeľovačov a predpony „EAN“ („174-92200000-00“ →
+ * „1749220000000“). Kratší než 4 znaky → null (krátke kódy sa medzi výrobcami opakujú).
+ */
+export function normalizujKod(kod: string | null | undefined): string | null {
+  const k = normalizuj(kod ?? '')
+    .replace(/\s+/g, '')
+    .replace(/^ean/, '')
+  return k.length >= 4 ? k : null
+}
+
+/**
+ * Ten istý výrobok podľa kódu: rovnaký kód produktu, rovnaká MJ a aspoň jedno spoločné významné slovo predmetu
+ * (poistka proti zhode kódov rôznych výrobcov). Bez kódu položky → false.
+ */
+export function rovnakyVyrobok(
+  a: { predmet: string; mj: string; kod: string | null | undefined },
+  b: { predmet: string; mj: string; kod: string | null | undefined },
+): boolean {
+  const k = normalizujKod(a.kod)
+  return k !== null && normalizujKod(b.kod) === k && normalizujMj(a.mj) === normalizujMj(b.mj) && podobnost(a.predmet, b.predmet) > 0
+}
+
 export type KandidatCeny = {
   zdroj: Extract<ZdrojNavrhu, { typ: 'katalog' | 'historia' }>
   zhoda: 'presna' | 'priblizna'
@@ -163,7 +192,8 @@ export type KandidatCeny = {
 /**
  * Kandidáti ceny pre predmet a MJ z katalógu (platná cena) a histórie zákaziek (za obdobie), najlepší prvý.
  * Poradie: presný katalóg s cenou z obdobia · presná história z ≥ 2 zákaziek · presný starší katalóg · presná história
- * z 1 zákazky · to isté pre približnú zhodu.
+ * z 1 zákazky · to isté pre približnú zhodu. Presná zhoda je rovnaký predmet a MJ, alebo rovnaký kód produktu a MJ
+ * (`rovnakyVyrobok`) – moduly 2 – 18 majú kód produktu v údajoch položky.
  */
 export function kandidatiCeny(
   predmet: string,
@@ -172,12 +202,14 @@ export function kandidatiCeny(
   historia: readonly HistorickaCena[],
   dnes: string,
   obdobieMesiacov = OBDOBIE_HISTORIE_MESIACOV,
+  kodProduktu: string | null = null,
 ): KandidatCeny[] {
   if (normalizuj(predmet) === '') return []
   const od = mesiacovSpat(dnes, obdobieMesiacov)
+  const ja = { predmet, mj, kod: kodProduktu }
   const out: KandidatCeny[] = []
   for (const p of katalog) {
-    const z = zhoda(predmet, mj, p.nazov, p.mj)
+    const z = zhoda(predmet, mj, p.nazov, p.mj) ?? (rovnakyVyrobok(ja, { predmet: p.nazov, mj: p.mj, kod: p.kod }) ? 'presna' : null)
     if (!z) continue
     const c = platnaCena(p, dnes)
     if (!c) continue
@@ -186,13 +218,17 @@ export function kandidatiCeny(
   }
   // história: zoskupiť podľa normalizovaného predmetu (presná zhoda) alebo podobného predmetu
   const vObdobi = historia.filter((h) => h.kedy >= od && normalizujMj(h.mj) === normalizujMj(mj))
-  const presne = vObdobi.filter((h) => normalizuj(h.predmet) === normalizuj(predmet))
+  const kodom = (h: HistorickaCena) => rovnakyVyrobok(ja, { predmet: h.predmet, mj: h.mj, kod: h.kodProduktu })
+  const presne = vObdobi
+    .filter((h) => normalizuj(h.predmet) === normalizuj(predmet) || kodom(h))
+    // deterministicky: záznamy s rovnakým predmetom prvé (predmet zdroja = kľúč zamietnutia, navrhy.ts)
+    .sort((a, b) => Number(normalizuj(a.predmet) !== normalizuj(predmet)) - Number(normalizuj(b.predmet) !== normalizuj(predmet)) || (a.zakazka < b.zakazka ? -1 : a.zakazka > b.zakazka ? 1 : 0))
   const sPresne = statistikaHistorie(presne, obdobieMesiacov)
   if (sPresne) out.push({ zdroj: sPresne, zhoda: 'presna', poradie: sPresne.pocetZakaziek >= 2 ? 2 : 4 })
   const skupiny = new Map<string, HistorickaCena[]>()
   for (const h of vObdobi) {
     const n = normalizuj(h.predmet)
-    if (n === normalizuj(predmet) || podobnost(predmet, h.predmet) < 0.75) continue
+    if (n === normalizuj(predmet) || kodom(h) || podobnost(predmet, h.predmet) < 0.75) continue
     skupiny.set(n, [...(skupiny.get(n) ?? []), h])
   }
   for (const zaznamy of skupiny.values()) {

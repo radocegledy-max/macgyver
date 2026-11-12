@@ -15,7 +15,7 @@ import { aplikujDavku, doplnCenu, naPresnost, novaPolozka, PRAVIDLA_CISEL, uprav
 import { d } from '@/lib/kalkulacia/desatinne'
 
 import type { KontextBehu, ZaznamCeny } from './beh'
-import { cenaMimoRozsahu, mesiacovSpat, nakupKatalogu, platnaCena, statistikaHistorie, zdrojZKatalogu } from './ceny'
+import { cenaMimoRozsahu, mesiacovSpat, nakupKatalogu, normalizujKod, platnaCena, statistikaHistorie, zdrojZKatalogu } from './ceny'
 import { OBDOBIE_HISTORIE_MESIACOV } from './konfiguracia'
 import { kontextModulu, kontextZakazky } from './kontext'
 import { navrhCiela } from './prikaz'
@@ -48,7 +48,7 @@ function nastroj<S extends z.ZodType>(n: { nazov: string; popis: string; schema:
 // ---------------------------------------------------------------------------------------------------------------
 
 const KODY_MODULOV = MODULY.map((m) => m.kod) as [string, ...string[]]
-const kodModulu = z.enum(KODY_MODULOV).describe('Kód konfigurátora (modulu), napr. „stavba-praca“.')
+const kodModulu = z.enum(KODY_MODULOV).describe('Kód konfigurátora (modulu), napr. „stavba-praca“, „dvere“.')
 const cislo = (popis: string) => z.union([z.string().max(40), z.number()]).describe(`${popis} Číslo s desatinnou bodkou, napr. „12.5“.`)
 
 /** Známe výmery (ANALYZA R10/R11): názvy na obrazovke (ako vo vzore a v dizajne, Main:973–978) a odvodené výrazy. */
@@ -130,9 +130,9 @@ const citajZakazku = nastroj({
 const hladajVKatalogu = nastroj({
   nazov: 'hladaj_v_katalogu',
   popis:
-    'Vyhľadá položky katalógu podľa textu (bez diakritiky, podľa podobnosti slov) s platnou nákupnou cenou a históriou cien. Každý výsledok s cenou má zdrojId – iba ten sa smie použiť v navrhni_cenu alebo navrhni_polozky.',
+    'Vyhľadá položky katalógu podľa textu (bez diakritiky, podľa podobnosti slov) alebo kódu produktu s platnou nákupnou cenou a históriou cien. Každý výsledok s cenou má zdrojId – iba ten sa smie použiť v navrhni_cenu alebo navrhni_polozky, a iba ak je to ten istý výrobok alebo práca (kód produktu, výrobca, rozmer).',
   schema: z.strictObject({
-    dotaz: z.string().min(2).max(200).describe('Hľadaný predmet, napr. „hydroizolácia sprchy“.'),
+    dotaz: z.string().min(2).max(200).describe('Hľadaný predmet alebo kód produktu, napr. „hydroizolácia sprchy“, „K926230001“.'),
     mj: z.string().max(20).optional().describe('Iba položky s touto MJ, napr. „m2“, „ks“.'),
     modul: kodModulu.optional().describe('Uprednostniť položky tohto modulu.'),
     limit: z.number().int().min(1).max(15).optional().describe('Najviac výsledkov (predvolene 8).'),
@@ -141,9 +141,17 @@ const hladajVKatalogu = nastroj({
   async spusti({ dotaz, mj, modul: kod, limit }, k) {
     const katalog = await k.data.katalog()
     const ciel = normalizuj(dotaz)
+    const kodDotazu = normalizujKod(dotaz)
     const vysledky = katalog
       .filter((p) => mj === undefined || normalizujMj(p.mj) === normalizujMj(mj))
-      .map((p) => ({ p, skore: (normalizuj(p.nazov).includes(ciel) ? 0.5 : 0) + podobnost(dotaz, p.nazov) + (kod && p.modulKod === kod ? 0.05 : 0) }))
+      .map((p) => ({
+        p,
+        skore:
+          (normalizuj(p.nazov).includes(ciel) ? 0.5 : 0) +
+          podobnost(dotaz, p.nazov) +
+          (kod && p.modulKod === kod ? 0.05 : 0) +
+          (kodDotazu !== null && normalizujKod(p.kod) === kodDotazu ? 1 : 0),
+      }))
       .filter((x) => x.skore > 0.15)
       .sort((a, b) => b.skore - a.skore)
       .slice(0, limit ?? 8)
@@ -156,6 +164,8 @@ const hladajVKatalogu = nastroj({
           nazov: p.nazov,
           mj: p.mj,
           modul: p.modulKod,
+          ...(p.kod ? { kodProduktu: p.kod } : {}),
+          ...(p.popis?.trim() ? { popis: p.popis.replace(/\s+/g, ' ').trim().slice(0, 160) } : {}),
           nakupMj: c ? nakupKatalogu(c) : null,
           platnaOd: c?.platnostOd ?? null,
           historiaCien: p.ceny.slice(0, 5).map((x) => ({ platnostOd: x.platnostOd, nakupMj: nakupKatalogu(x), zdroj: x.zdroj })),
@@ -173,27 +183,43 @@ const historiaPodobnychZakaziek = nastroj({
   schema: z.strictObject({
     predmet: z.string().min(2).max(200).optional().describe('Predmet položky, ktorej cenu hľadáš.'),
     mj: z.string().max(20).optional().describe('MJ predmetu (ceny sa porovnávajú iba pri rovnakej MJ).'),
+    kodProduktu: z.string().max(80).optional().describe('Kód produktu položky – nájde aj záznamy s iným názvom a rovnakým kódom.'),
     zakazky: z.boolean().optional().describe('true = vrátiť prehľad podobných zákaziek (sprievodca).'),
   }),
   stav: 'Prezerám históriu zákaziek…',
-  async spusti({ predmet, mj, zakazky }, k) {
+  async spusti({ predmet, mj, kodProduktu, zakazky }, k) {
     const out: Record<string, unknown> = {}
     if (predmet) {
       const historia = (await k.data.historiaCien()).filter((h) => mj === undefined || normalizujMj(h.mj) === normalizujMj(mj))
       const od = mesiacovSpat(k.dnes, OBDOBIE_HISTORIE_MESIACOV)
-      const skupiny = new Map<string, typeof historia>()
+      const kodHladany = normalizujKod(kodProduktu)
+      const skupiny = new Map<string, { zaznamy: typeof historia; rovnakyKod: boolean }>()
       for (const h of historia) {
         if (h.kedy < od) continue
-        if (normalizuj(h.predmet) !== normalizuj(predmet) && podobnost(predmet, h.predmet) < 0.4) continue
+        const rovnakyKod = kodHladany !== null && normalizujKod(h.kodProduktu) === kodHladany
+        if (!rovnakyKod && normalizuj(h.predmet) !== normalizuj(predmet) && podobnost(predmet, h.predmet) < 0.4) continue
         const kluc = `${normalizuj(h.predmet)}|${normalizujMj(h.mj)}`
-        skupiny.set(kluc, [...(skupiny.get(kluc) ?? []), h])
+        const s = skupiny.get(kluc) ?? { zaznamy: [], rovnakyKod: false }
+        skupiny.set(kluc, { zaznamy: [...s.zaznamy, h], rovnakyKod: s.rovnakyKod || rovnakyKod })
       }
+      // skupiny s rovnakým kódom produktu prvé, potom podľa podobnosti predmetu
+      const skore = (x: { rovnakyKod: boolean; s: { predmet: string } }) => (x.rovnakyKod ? 1 : 0) + podobnost(predmet, x.s.predmet)
       out.ceny = [...skupiny.values()]
-        .map((zaznamy) => statistikaHistorie(zaznamy))
-        .filter((s) => s !== null)
-        .sort((a, b) => podobnost(predmet, b.predmet) - podobnost(predmet, a.predmet))
+        .map(({ zaznamy, rovnakyKod }) => ({ s: statistikaHistorie(zaznamy), rovnakyKod }))
+        .filter((x): x is { s: NonNullable<typeof x.s>; rovnakyKod: boolean } => x.s !== null)
+        .sort((a, b) => skore(b) - skore(a))
         .slice(0, 8)
-        .map((s) => ({ zdrojId: registruj(k, s, 'H'), predmet: s.predmet, mj: s.mj, nakupMj: s.nakupMj, popis: s.popis, pocetZakaziek: s.pocetZakaziek, min: s.min, max: s.max }))
+        .map(({ s, rovnakyKod }) => ({
+          zdrojId: registruj(k, s, 'H'),
+          predmet: s.predmet,
+          mj: s.mj,
+          nakupMj: s.nakupMj,
+          popis: s.popis,
+          pocetZakaziek: s.pocetZakaziek,
+          min: s.min,
+          max: s.max,
+          ...(rovnakyKod ? { rovnakyKodProduktu: true } : {}),
+        }))
       if ((out.ceny as unknown[]).length === 0) out.poznamka = 'V histórii zákaziek sa nič nenašlo – cenu bez zdroja nenavrhuj.'
     }
     if (zakazky) out.zakazky = (await k.data.podobneZakazky()).slice(0, 8)
@@ -279,7 +305,7 @@ const navrhniPolozky = nastroj({
       .array(
         z.strictObject({
           predmet: z.string().min(2).max(500),
-          mj: z.string().max(20).optional().describe('MJ: m2, bm, m, ks, kpl; vynechané = bez MJ.'),
+          mj: z.string().max(20).optional().describe('MJ: m2, bm, m, ks, kpl, set, hod, km; vynechané = bez MJ.'),
           mnozstvo: cislo('Odhad množstva v MJ.').optional(),
           vazba: z.string().max(60).optional().describe('Kód výmery, na ktorú sa množstvo naviaže (napr. „steny“).'),
           zdrojId: z.string().max(20).optional().describe('zdrojId ceny z hladaj_v_katalogu / historia_podobnych_zakaziek.'),
@@ -360,6 +386,11 @@ const navrhniCenu = nastroj({
     if (mjPolozky !== '' && mjPolozky !== normalizujMj(z.mj)) {
       throw new ChybaNastroja(`MJ nesedí: položka „${p.mj}“, záznam „${z.mj}“ – cena sa nedá použiť.`)
     }
+    if (mjPolozky === '' && normalizujMj(z.mj) !== '' && (p.mnozstvo !== null || (p.vazba !== null && !p.vazbaPrerusena))) {
+      throw new ChybaNastroja(
+        `Položka „${p.predmet}“ nemá MJ, ale má množstvo – nie je isté, v akej jednotke je, cenu za „${z.mj}“ nepoužiješ. MJ doplní rozpočtár.`,
+      )
+    }
     const pred = suctyModulu(k.pracovny, m.kod)
     const ops = mjPolozky === '' ? upravPolozku(k.pracovny, m.kod, p.id, { mj: z.mj, nakupMj: naPresnost(z.nakupMj, 'cena') }) : doplnCenu(k.pracovny, m.kod, p.id, z.nakupMj)
     pouzi(k, ops)
@@ -388,6 +419,7 @@ const navrhniZmenuPrirazky = nastroj({
     if (!r.ok) throw new ChybaNastroja(r.sprava)
     pouzi(k, r.navrh.operacie)
     k.zdroje.push({ typ: 'engine', popis: 'výpočtový engine' })
+    k.odovodneniaEnginu.push(r.odovodnenie)
     return { riadky: r.riadky, odovodnenie: r.odovodnenie }
   },
 })
@@ -399,12 +431,13 @@ const skontrolujModul = nastroj({
   stav: 'Kontrolujem modul…',
   async spusti({ modul: kod }, k) {
     modul(k.pracovny, kod)
-    const v = vypocitajZakazku(k.pracovny, { minimalnaPrirazka: k.minimalnaPrirazka }).moduly[kod]!
+    const vz = vypocitajZakazku(k.pracovny, { minimalnaPrirazka: k.minimalnaPrirazka })
+    const v = vz.moduly[kod]!
     const [katalog, historia] = await Promise.all([k.data.katalog(), k.data.historiaCien()])
     const m = modul(k.pracovny, kod)
     return {
       upozornenia: v.upozornenia.map((u) => u.sprava),
-      suvislosti: vyhodnotSuvislosti(k.pracovny, kod, { noveId: k.noveId, vysledok: v }).map((s) => ({ text: s.text, stav: s.stav, poznamka: s.poznamka })),
+      suvislosti: vyhodnotSuvislosti(k.pracovny, kod, { noveId: k.noveId, vysledok: v, vysledokZakazky: vz }).map((s) => ({ text: s.text, stav: s.stav, poznamka: s.poznamka })),
       cenyMimoRozsahu: m.polozky
         .filter((p) => p.nakupMj !== null)
         .map((p) => cenaMimoRozsahu({ id: p.id, predmet: p.predmet, mj: p.mj, nakupMj: p.nakupMj as Cislo }, katalog, historia, k.dnes))

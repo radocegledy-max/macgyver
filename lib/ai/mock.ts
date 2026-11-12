@@ -19,7 +19,9 @@
  * Id v nahranom vstupe nástroja (nie sú vopred známe – UUID z DB) sa dajú zapísať zástupne a mock ich doplní
  * z doterajšieho rozhovoru (kontext zákazky, výsledky nástrojov):
  *   „{{id:Osadenie interiérových dverí}}“ → id položky s týmto predmetom,
+ *   „{{id:ZÁRUBŇA OBLÔŽKOVÁ#2}}“ → id druhej položky s týmto predmetom (rovnaké predmety v moduloch 2 – 18),
  *   „{{sekcia:Práce obkladačské}}“ → id sekcie s týmto názvom.
+ * Scenár pre konkrétny konfigurátor: „obsahuje“ s textom z pokynu úlohy, napr. „(kód pre nástroje: dvere)“.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
@@ -68,17 +70,23 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** Doplní „{{id:predmet}}“ a „{{sekcia:názov}}“ v hodnotách vstupu nástroja. */
+/**
+ * Doplní „{{id:predmet}}“ a „{{sekcia:názov}}“ v hodnotách vstupu nástroja. Rovnaký predmet alebo názov sekcie
+ * má v module viac položiek (Dvere: 3× „ZÁRUBŇA OBLÔŽKOVÁ“, 2× sekcia „Interiérové dvere“) – „{{id:predmet#2}}“ je
+ * druhá **iná** položka s týmto predmetom v poradí rozhovoru (opakovanie tej istej v ďalších správach sa nepočíta).
+ */
 export function doplnZastupne(vstup: unknown, rozhovor: string): unknown {
   if (typeof vstup === 'string') {
-    const m = /^\{\{(id|sekcia):(.+)\}\}$/.exec(vstup)
+    const m = /^\{\{(id|sekcia):(.+?)(?:#(\d+))?\}\}$/.exec(vstup)
     if (!m) return vstup
     const nazov = escapeRe(m[2] as string)
+    const poradie = Number(m[3] ?? '1')
     const re =
       m[1] === 'id'
-        ? new RegExp(`"id":"([^"]+)"(?:,"sekciaId":"[^"]+")?,"predmet":"${nazov}"`)
-        : new RegExp(`"id":"([^"]+)","nazov":"${nazov}"`)
-    return re.exec(rozhovor)?.[1] ?? vstup
+        ? new RegExp(`"id":"([^"]+)"(?:,"sekciaId":"[^"]+")?,"predmet":"${nazov}"`, 'g')
+        : new RegExp(`"id":"([^"]+)","nazov":"${nazov}"`, 'g')
+    const ids = [...new Set([...rozhovor.matchAll(re)].map((x) => x[1] as string))]
+    return ids[poradie - 1] ?? vstup
   }
   if (Array.isArray(vstup)) return vstup.map((x) => doplnZastupne(x, rozhovor))
   if (vstup && typeof vstup === 'object') return Object.fromEntries(Object.entries(vstup).map(([k, v]) => [k, doplnZastupne(v, rozhovor)]))

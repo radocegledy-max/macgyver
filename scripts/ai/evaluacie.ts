@@ -1,17 +1,18 @@
 // Evaluácie AI proti skutočnému Claude API (stojí peniaze – spúšťať zriedka):
 //   DATABASE_URL_TEST=… corepack pnpm ai:evaluacie [kód prípadu …]
 // Beží výhradne nad testovacou databázou (DATABASE_URL_TEST, názov končí na _test): zmigruje ju, doplní vzorovú
-// zákazku a používateľa „AI evaluácie“, spustí sprievodcu pre 3 prípady a jeden príkaz poradcu a vypíše kontroly
-// a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka a návratový kód 0 / 1.
+// zákazku a používateľa „AI evaluácie“, spustí sprievodcu pre 3 prípady, príkazy poradcu (aj mimo Stavby) a návrh
+// cien s AI a vypíše kontroly a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka
+// a návratový kód 0 / 1.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { and, eq, gte, sql } from 'drizzle-orm'
 
-import { PRIPADY_PORADCU, PRIPADY_SPRIEVODCU, vyhodnotPlan, vyhodnotPrikaz, type Kontrola } from '../../lib/ai/evaluacie/pripady.ts'
+import { PRIPADY_CIEN, PRIPADY_PORADCU, PRIPADY_SPRIEVODCU, vyhodnotCeny, vyhodnotPlan, vyhodnotPrikaz, type Kontrola } from '../../lib/ai/evaluacie/pripady.ts'
 import { ziskajTransport } from '../../lib/ai/klient.ts'
 import { modelZProstredia } from '../../lib/ai/konfiguracia.ts'
-import { vykonajPrikaz } from '../../lib/ai/poradca.ts'
+import { navrhyCien, vykonajPrikaz } from '../../lib/ai/poradca.ts'
 import type { KontextPoziadavky } from '../../lib/ai/spolocne.ts'
 import { planSprievodcu } from '../../lib/ai/sprievodca.ts'
 import { nacitajVerziu } from '../../lib/data/jadro/riadky.ts'
@@ -100,6 +101,16 @@ try {
     const v = await vykonajPrikaz({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.modul, p.prikaz)
     vypis(p.nazov, vyhodnotPrikaz(p, v), await spotrebaOd(od), Date.now() - od.getTime())
     if (v.stav === 'navrh') console.log(`   vysvetlenie: ${v.odovodnenie}`)
+  }
+
+  for (const p of PRIPADY_CIEN) {
+    if (vyber.length && !vyber.includes(p.kod)) continue
+    const z = await db.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'AI evaluácia – ceny' }, POUZIVATEL))
+    const s = await nacitajVerziu(db, z.verziaId)
+    const od = new Date()
+    const v = await navrhyCien({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.modul, { sAi: true })
+    vypis(p.nazov, vyhodnotCeny(p, v), await spotrebaOd(od), Date.now() - od.getTime())
+    for (const n of v.navrhy.filter((x) => x.stav === 'navrh')) console.log(`   cena: ${n.predmet} ← ${n.zdroj?.popis ?? '—'}`)
   }
 
   const spolu = await spotrebaOd(zaciatok)

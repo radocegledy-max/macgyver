@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HistorickaCena, KatalogovaPolozka } from './ceny'
-import { cenaMimoRozsahu, kandidatiCeny, mesiacovSpat, nakupKatalogu, platnaCena, predlozkaZ, statistikaHistorie } from './ceny'
+import { cenaMimoRozsahu, kandidatiCeny, mesiacovSpat, nakupKatalogu, normalizujKod, platnaCena, predlozkaZ, rovnakyVyrobok, statistikaHistorie } from './ceny'
 import { podobnost, zhoda } from './text'
 
 const DNES = '2026-11-11'
@@ -122,5 +122,40 @@ describe('zdroje cien bez AI', () => {
     expect(podobnost('Pokládka dlažby 60 x 60cm', 'pokladka dlazba 60x60')).toBeGreaterThan(0.3)
     expect(zhoda('Špárovanie dlažby', 'm²', 'sparovanie dlazby', 'm2')).toBe('presna')
     expect(zhoda('a', 'ks', 'b', 'm2')).toBeNull()
+  })
+
+  it('kód produktu (moduly 2 – 18): rovnaký kód a MJ s aspoň jedným spoločným slovom = presná zhoda aj pri inom názve', () => {
+    expect(normalizujKod('174-92200000-00')).toBe('1749220000000')
+    expect(normalizujKod('EAN: 8584138207446')).toBe('8584138207446')
+    expect(normalizujKod('A43')).toBeNull()
+    expect(normalizujKod(null)).toBeNull()
+    const ambis = { predmet: 'BATÉRIA BLANCO AMBIS', mj: 'ks', kod: '523118' }
+    expect(rovnakyVyrobok(ambis, { predmet: 'Drezová batéria Ambis, nerez', mj: 'ks', kod: '523 118' })).toBe(true)
+    expect(rovnakyVyrobok(ambis, { predmet: 'Drezová batéria Ambis, nerez', mj: 'set', kod: '523118' })).toBe(false)
+    // zhoda kódov rôznych výrobkov bez spoločného slova sa neráta
+    expect(rovnakyVyrobok(ambis, { predmet: 'Sifón', mj: 'ks', kod: '523118' })).toBe(false)
+    expect(rovnakyVyrobok({ ...ambis, kod: '' }, { predmet: 'Batéria Ambis', mj: 'ks', kod: '' })).toBe(false)
+
+    const kat: KatalogovaPolozka[] = [
+      {
+        id: 'kb',
+        nazov: 'Drezová batéria Ambis, nerez',
+        mj: 'ks',
+        modulKod: 'drez-bateria-a-vybavenie-kuchyne',
+        kod: '523118',
+        ceny: [{ id: 'cb', platnostOd: '2026-05-01', nakupMj: '149.9', cennikovaCena: null, rabat: null, zdroj: 'cennik', zdrojPopis: 'Blanco 2026' }],
+      },
+    ]
+    // podobnosť názvov je pod prahom približnej zhody – bez kódu žiadny zdroj
+    expect(kandidatiCeny(ambis.predmet, 'ks', kat, [], DNES)).toEqual([])
+    expect(kandidatiCeny(ambis.predmet, 'ks', kat, [], DNES, undefined, '523118')[0]).toMatchObject({ zhoda: 'presna', poradie: 1, zdroj: { typ: 'katalog', nakupMj: '149.9' } })
+    const h: HistorickaCena[] = [
+      { zakazka: 'z2', predmet: 'Batéria drezová Ambis', mj: 'ks', nakupMj: '150', kedy: '2026-09-01', kodProduktu: '523118' },
+      { zakazka: 'z1', predmet: 'BATÉRIA BLANCO AMBIS', mj: 'ks', nakupMj: '140', kedy: '2026-08-01' },
+    ]
+    const zHistorie = kandidatiCeny(ambis.predmet, 'ks', [], h, DNES, undefined, '523118')
+    expect(zHistorie).toHaveLength(1)
+    // predmet zdroja = záznam s rovnakým predmetom (stabilný kľúč zamietnutia)
+    expect(zHistorie[0]).toMatchObject({ zhoda: 'presna', zdroj: { typ: 'historia', predmet: 'BATÉRIA BLANCO AMBIS', nakupMj: '145', pocetZakaziek: 2 } })
   })
 })
