@@ -7,7 +7,7 @@ import type { VysledokImportu } from '@/lib/ai/typy'
 
 /**
  * POST /api/ai/import – import cenovej ponuky dodávateľa z PDF, stream NDJSON (`UdalostImportu`).
- * Telo `multipart/form-data`: `pdf` (súbor, najviac 8 MB), `modul` (kód), voliteľne `sekciaId`.
+ * Telo `multipart/form-data`: `pdf` (súbor, najviac 10 MB), `modul` (kód), voliteľne `sekciaId`.
  * Výsledok je náhľad s validáciou a návrh „pridať položky“ – nič sa nezapíše bez Prijať.
  */
 export async function POST(poziadavka: Request): Promise<Response> {

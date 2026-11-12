@@ -9,7 +9,7 @@ import type { VysledokSprievodcu } from '@/lib/ai/typy'
 /**
  * POST /api/ai/sprievodca – plán nového rozpočtu, stream NDJSON (`UdalostSprievodcu`).
  * Telo `multipart/form-data` s poľami `VstupSprievodcu` (typ, rozsah, standard, plocha, vyska, izby, kupelne, wc,
- * rozpocet, termin, poznamka) a voliteľne `pdf` (výkres, najviac 8 MB). Bez AI vráti deterministický základ.
+ * rozpocet, termin, poznamka) a voliteľne `pdf` (výkres, najviac 10 MB). Bez AI vráti deterministický základ.
  * Plán sa použije server action `pouziPlan(plan.id, volby)`.
  */
 export async function POST(poziadavka: Request): Promise<Response> {

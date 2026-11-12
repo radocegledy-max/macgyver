@@ -7,11 +7,15 @@ import { Segmented } from '@/components/ui/Segmented'
 import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
+import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { zoskupProblemy } from '@/lib/pohlady/zakazky'
 import { ProblemyImportu } from './ProblemyImportu'
 import { PoleFormulara, RiadokStavu, type Hlasenie } from './spolocne'
 
 export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel'
+
+/** Server action zlyhala skôr, než odpovedala (sieť, limit tela) – pokojná veta namiesto výnimky. */
+const CHYBA_ODOSLANIA = `Súbor sa nepodarilo odoslať. Skontrolujte pripojenie a veľkosť súboru (najviac ${MAX_SUBOR_TEXT}) a skúste to znova.`
 
 const ZDROJE: { value: ZdrojZakazky; label: string }[] = [
   { value: 'vzor', label: 'Zo vzoru' },
@@ -46,9 +50,16 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
   }
 
   const skontroluj = async () => {
+    // veľkosť sa kontroluje pred odoslaním (server to overí znova); väčší súbor by narazil na limit tela Next.js
+    if (subor && subor.size > MAX_SUBOR_B) return setHlasenie({ druh: 'chyba', text: HLASKA_VELKY_SUBOR })
     setHlasenie({ druh: 'pracuje', text: 'Súbor sa kontroluje…' })
     setNahlad(null)
-    const v = await nahladImportu(formular())
+    let v: Awaited<ReturnType<typeof nahladImportu>>
+    try {
+      v = await nahladImportu(formular())
+    } catch {
+      return setHlasenie({ druh: 'chyba', text: CHYBA_ODOSLANIA })
+    }
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setHlasenie(null)
     setNahlad(v)
@@ -56,10 +67,15 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
 
   const zaloz = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Zákazka sa zakladá…' })
-    const v =
-      zdroj === 'excel'
-        ? await zalozZakazkuZExcelu(formular())
-        : await zalozZakazku({ nazov: udaje.nazov, klient: { meno: udaje.meno, adresa: udaje.adresa } }, zdroj === 'vzor' ? 'vzor' : 'prazdna')
+    let v: Awaited<ReturnType<typeof zalozZakazku>> | Awaited<ReturnType<typeof zalozZakazkuZExcelu>>
+    try {
+      v =
+        zdroj === 'excel'
+          ? await zalozZakazkuZExcelu(formular())
+          : await zalozZakazku({ nazov: udaje.nazov, klient: { meno: udaje.meno, adresa: udaje.adresa } }, zdroj === 'vzor' ? 'vzor' : 'prazdna')
+    } catch {
+      return setHlasenie({ druh: 'chyba', text: CHYBA_ODOSLANIA })
+    }
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setHlasenie({ druh: 'pracuje', text: 'Zákazka je založená, otvára sa rozcestník…' })
     router.push(TRASY.rozcestnik)
@@ -101,7 +117,7 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
           ? 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.'
           : zdroj === 'prazdna'
             ? '18 konfigurátorov bez položiek, prirážka a DPH z Nastavení.'
-            : 'Rozpočet zo zošita Excelu (.xlsx, najviac 1 MB). Pred uložením uvidíte, čo importér našiel.'}
+            : `Rozpočet zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`}
       </p>
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={(e) => setUdaje({ ...udaje, nazov: e.target.value })} required autoFocus />
@@ -115,9 +131,10 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => {
-                setSubor(e.target.files?.[0] ?? null)
+                const novy = e.target.files?.[0] ?? null
+                setSubor(novy)
                 setNahlad(null)
-                setHlasenie(null)
+                setHlasenie(novy && novy.size > MAX_SUBOR_B ? { druh: 'chyba', text: HLASKA_VELKY_SUBOR } : null)
               }}
               className="mt-1 block w-full rounded-xl bg-card-2 p-1.5 text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-card file:px-4 file:text-sm file:font-semibold file:text-ink"
             />
@@ -151,7 +168,7 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
       <RiadokStavu hlasenie={hlasenie} />
       <div className="mt-4 flex flex-wrap gap-2">
         {zdroj === 'excel' && !nahlad ? (
-          <Button type="submit" size="md" disabled={pracuje || !subor}>
+          <Button type="submit" size="md" disabled={pracuje || !subor || subor.size > MAX_SUBOR_B}>
             Skontrolovať súbor
           </Button>
         ) : (

@@ -162,12 +162,13 @@ describe('validácia a prevod na VstupSprievodcu', () => {
 })
 
 describe('PDF výkres a odoslanie', () => {
-  it('PDF: iba PDF do 8 MB', () => {
+  it('PDF: iba PDF do 10 MB', () => {
     expect(chybaPdf(null)).toBeNull()
     expect(chybaPdf({ name: 'vykres.pdf', type: 'application/pdf', size: 1000 })).toBeNull()
     expect(chybaPdf({ name: 'VYKRES.PDF', type: '', size: 1000 })).toBeNull()
     expect(chybaPdf({ name: 'foto.jpg', type: 'image/jpeg', size: 1000 })).toBe('Súbor nie je PDF.')
-    expect(chybaPdf({ name: 'velky.pdf', type: 'application/pdf', size: 8 * 1024 * 1024 + 1 })).toBe('PDF je príliš veľké (najviac 8 MB).')
+    expect(chybaPdf({ name: 'velky.pdf', type: 'application/pdf', size: 10 * 1024 * 1024 + 1 })).toBe('PDF je príliš veľké (najviac 10 MB).')
+    expect(chybaPdf({ name: 'vykres.pdf', type: 'application/pdf', size: 9 * 1024 * 1024 })).toBeNull()
   })
 
   it('formulár pre POST /api/ai/sprievodca s PDF', () => {

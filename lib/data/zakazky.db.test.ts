@@ -7,6 +7,7 @@ import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { nacitajShell } from '@/lib/pohlady/shell'
 import { citajSubor } from '@/lib/testy/data'
+import { zvacsenyZosit } from '@/lib/testy/velky-excel'
 import { historiaModulu, historiaPolozky } from './historia'
 import { COOKIE_AKTIVNEJ } from './jadro/aktivna'
 import { nacitajVerziu } from './jadro/riadky'
@@ -303,6 +304,15 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     const zly = new FormData()
     zly.set('subor', new File([new Uint8Array([1, 2, 3])], 'zly.xlsx'))
     expect(await nahladImportu(zly)).toMatchObject({ ok: false, dovod: 'neplatne', sprava: 'Súbor sa nepodarilo prečítať ako zošit Excelu.' })
+    // súbor nad 1 MB (predvolený limit server actions) prejde, nad 10 MB vlastná slovenská hláška
+    const velky = await zvacsenyZosit(excel)
+    expect(velky.length).toBeGreaterThan(1024 * 1024)
+    const sVelkym = new FormData()
+    sVelkym.set('subor', new File([velky as BlobPart], 'velky.xlsx'))
+    expect(await nahladImportu(sVelkym)).toMatchObject({ ok: true, nazovSuboru: 'velky.xlsx', pocetPoloziek: 365, sumy: { bezDph: '66131.21' } })
+    const prilis = new FormData()
+    prilis.set('subor', new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'prilis.xlsx'))
+    expect(await nahladImportu(prilis)).toMatchObject({ ok: false, dovod: 'neplatne', sprava: 'Súbor je väčší ako 10 MB.' })
 
     const z = await zalozZakazkuZExcelu(excelFormular({ nazov: 'Import', klientMeno: 'Eva' }))
     if (!z.ok) throw new Error(z.sprava)
