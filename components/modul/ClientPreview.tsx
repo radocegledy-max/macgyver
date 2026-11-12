@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { Fragment, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { nahladModuluPreKlienta } from '@/lib/klient/akcie'
-import type { ModulPreKlienta } from '@/lib/klient/typy'
+import type { ModulPreKlienta, UdajPreKlienta } from '@/lib/klient/typy'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import {
   DOLOZKA_PRENESENIA,
+  ODDELOVAC_UDAJOV,
+  popisUdaja,
+  rozdelUdaje,
   textCenyMj,
   textDph,
   textMnozstva,
@@ -16,6 +19,38 @@ import {
 } from '@/lib/klient/zobrazenie'
 
 const STLPCE = '@tab:grid-cols-[minmax(0,1fr)_96px_104px_112px]'
+
+/** Tichý text pod názvom položky (ako poznámka pre klienta); dlhý kód bez medzier sa zalomí, nepretečie. */
+const POD_NAZVOM = 'block text-[13px] text-ink-2 wrap-anywhere'
+
+/**
+ * Ďalšie údaje položky pod názvom (R54, poradie ako v PDF – `rozdelUdaje`): riadok krátkych údajov „popis hodnota“
+ * oddelených „ · “ a pod ním materiál / popis celý so zachovanými riadkami. Popis poľa je tichší než hodnota.
+ */
+function UdajePolozky({ udaje }: { udaje: readonly UdajPreKlienta[] }) {
+  const { kratke, popis } = rozdelUdaje(udaje)
+  return (
+    <>
+      {kratke.length > 0 ? (
+        <span className={POD_NAZVOM}>
+          {kratke.map((u, i) => (
+            <Fragment key={u.pole}>
+              {i > 0 ? ODDELOVAC_UDAJOV : null}
+              <span className="text-ink-3">{popisUdaja(u)}</span>
+              {u.hodnota}
+            </Fragment>
+          ))}
+        </span>
+      ) : null}
+      {popis ? (
+        <span className={`${POD_NAZVOM} whitespace-pre-line`}>
+          <span className="text-ink-3">{popisUdaja(popis)}</span>
+          {popis.hodnota}
+        </span>
+      ) : null}
+    </>
+  )
+}
 
 export type ClientPreviewProps = {
   /** objekt zo servera (`nahladModuluPreKlienta`) – nemá nákup, prirážku ani zisk */
@@ -86,6 +121,7 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
             <div key={r.cislo} className={`grid grid-cols-2 gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm ${STLPCE}`}>
               <span className="col-span-2 @tab:col-span-1">
                 {r.predmet}
+                {r.udaje.length > 0 ? <UdajePolozky udaje={r.udaje} /> : null}
                 {r.poznamka ? <span className="block text-[13px] text-ink-2">{r.poznamka}</span> : null}
               </span>
               <span className="text-ink-2 num @tab:text-right">{textMnozstva(r)}</span>

@@ -6,7 +6,7 @@
 import { eur, fcislo, fd, fpr, fq, mjL, NB } from '@/lib/kalkulacia'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d, STO } from '@/lib/kalkulacia/desatinne'
-import type { PolozkaPreKlienta } from './typy'
+import type { PolozkaPreKlienta, UdajPreKlienta } from './typy'
 
 const POMLCKA = '—'
 
@@ -38,6 +38,26 @@ export function textCenyMj(cena: Cislo | null): string {
 /** Suma: „8 893,58 €“; bez sumy „—“. */
 export function textSumy(suma: Cislo | null): string {
   return eur(suma)
+}
+
+/**
+ * Oddeľovač krátkych údajov položky v jednom riadku („Miestnosť 1.02 · Výrobca RAKO“): bodka ostáva pri
+ * predchádzajúcej hodnote, riadok sa zalomí až za ňou.
+ */
+export const ODDELOVAC_UDAJOV = `${NB}· `
+
+/** Popis poľa údaja s pevnými medzerami aj za ním – „Kód produktu“ sa nerozdelí a neostane na konci riadku bez hodnoty. */
+export function popisUdaja(u: Pick<UdajPreKlienta, 'popis'>): string {
+  return `${u.popis.replace(/ /g, NB)}${NB}`
+}
+
+/**
+ * Ďalšie údaje položky pod názvom (R54) – rovnaké poradie v náhľade aj v PDF: najprv riadok krátkych údajov
+ * (všetko okrem popisu, v poradí hárku modulu, „popis hodnota“ oddelené „ · “), potom materiál / popis na vlastnom
+ * riadku celý so zachovanými riadkami. Výkres a poznámka pre klienta idú až za ne.
+ */
+export function rozdelUdaje(udaje: readonly UdajPreKlienta[]): { kratke: UdajPreKlienta[]; popis: UdajPreKlienta | null } {
+  return { kratke: udaje.filter((u) => u.pole !== 'popis'), popis: udaje.find((u) => u.pole === 'popis') ?? null }
 }
 
 /** Percentá s 0–2 desatinnými miestami z podielu: 0.23 → „23 %“, 0.045 → „4,5 %“. */
