@@ -5,6 +5,8 @@
  *   a poradie (Kód, Názov, Konfigurátor, Sekcia, MJ, Nákup / MJ, Cenníková cena, Rabat %, Platí od, Dodávateľ,
  *   Výrobca, Materiál / popis, Typ, Orientácia, Rozmer, Kód produktu, Profesia, Popis, Predvolené množstvo,
  *   Väzba na výmeru, Interná poznámka, Aktívna); neznáme stĺpce sa ignorujú (náhľad ich vypíše);
+ * - dodávateľ podľa názvu (bez ohľadu na veľkosť písmen a medzery); neznámy = **nový dodávateľ** – náhľad ho vypíše
+ *   (názov, počet riadkov) a použitie importu ho založí v tej istej transakcii;
  * - párovanie s cenníkom: **kód**, inak **názov + konfigurátor** (bez ohľadu na veľkosť písmen; pri viacerých zhodách aj
  *   MJ); nepárovaný riadok = nová položka;
  * - stĺpec, ktorý v súbore je, je záväzný (prázdna bunka textu = prázdna hodnota); výnimky: prázdny kód, konfigurátor
@@ -31,6 +33,7 @@ import type { NahladImportuCennika, PolozkaCennika, RiadokImportuNovy, RiadokImp
 import { cisloZTextu, datumZTextu, podielZPercent, type FilterCennika, type ZmenyPolozkyCennika } from '@/lib/sprava/vstupy'
 import { ChybaDat } from '../jadro/zakazky'
 import { archivujPolozkyCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
+import { zalozDodavatelaDb } from './dodavatelia'
 import { kanon } from './spolocne'
 
 /** Najviac riadkov súboru (ochrana servera). */
@@ -252,18 +255,36 @@ type NovaZImportu = {
   }
   aktivna: boolean
   cena: ZaznamCeny | null
+  /** kľúč nového dodávateľa (založí sa pri použití) – nahradí `dodavatelId` položky aj ceny */
+  novyDodavatel: string | null
 }
 
-type ZmenaZImportu = { druh: 'zmena'; riadok: number; id: string; zmeny: ZmenyPolozkyCennika; aktivna: boolean | null; cena: ZaznamCeny | null }
+type ZmenaZImportu = {
+  druh: 'zmena'
+  riadok: number
+  id: string
+  zmeny: ZmenyPolozkyCennika
+  aktivna: boolean | null
+  cena: ZaznamCeny | null
+  /** kľúč nového dodávateľa (založí sa pri použití) – zmení dodávateľa položky a ceny */
+  novyDodavatel: string | null
+}
+
+/** Nový dodávateľ z importu: kľúč (normalizovaný názov) a názov v prvom tvare zo súboru. */
+type NovyDodavatelImportu = { kluc: string; nazov: string; pocetRiadkov: number }
 
 export type PlanImportu = {
   zmeny: (NovaZImportu | ZmenaZImportu)[]
+  noviDodavatelia: NovyDodavatelImportu[]
   nahlad: Omit<NahladImportuCennika, 'nazovSuboru' | 'odtlacok'>
   odtlacok: string
 }
 
 const PRAVDA = new Set(['ano', 'a', 'true', '1', 'x', 'yes', 'aktivna', 'aktivny'])
 const NEPRAVDA = new Set(['nie', 'n', 'false', '0', 'no', 'archivovana', 'neaktivna'])
+
+/** Názov dodávateľa na párovanie: orezaný, jedna medzera, malými písmenami. */
+const klucDodavatela = (nazov: string) => nazov.trim().replace(/\s+/g, ' ').toLowerCase()
 
 const nazovModulu = (kod: string | null) => (kod ? (MODULY.find((m) => m.kod === kod)?.nazov ?? kod) : '—')
 const textCeny = (x: Cislo | null) => (x === null ? '—' : `${fpr(x)} €`)
@@ -325,7 +346,8 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
   const podlaNazvu = new Map<string, ExistujucaPolozka[]>()
   for (const p of existujuce) podlaNazvu.set(klucNazvu(p.modulKod, p.nazov), [...(podlaNazvu.get(klucNazvu(p.modulKod, p.nazov)) ?? []), p])
   const dodavatelia = await tx.select({ id: dodavatel.id, nazov: dodavatel.nazov }).from(dodavatel)
-  const dodavatelPodla = new Map(dodavatelia.map((x) => [x.nazov.trim().toLowerCase(), x]))
+  const dodavatelPodla = new Map(dodavatelia.map((x) => [klucDodavatela(x.nazov), x]))
+  const noviDodavatelia = new Map<string, NovyDodavatelImportu>()
   const menoDodavatela = new Map(dodavatelia.map((x) => [x.id, x.nazov]))
   const mj = (await tx.select({ znacka: mernaJednotka.znacka }).from(mernaJednotka).where(eq(mernaJednotka.aktivna, true))).map((r) => r.znacka)
   const sablony = await tx.select({ modulKod: sablonaSekcie.modulKod, nazov: sablonaSekcie.nazov }).from(sablonaSekcie).where(eq(sablonaSekcie.aktivna, true))
@@ -416,9 +438,11 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     const platnostText = bunka(r, 'platnostOd')
     const platnostOd = platnostText === '' ? datum : datumZTextu(platnostText)
     if (platnostOd === null) problemy.push(`Dátum „${platnostText}“ nie je platný (D. M. RRRR alebo RRRR-MM-DD).`)
-    const textDodavatela = bunka(r, 'dodavatel')
-    const dodavatelZ = textDodavatela === '' ? null : (dodavatelPodla.get(textDodavatela.toLowerCase()) ?? null)
-    if (textDodavatela !== '' && !dodavatelZ) problemy.push(`Dodávateľ „${textDodavatela}“ neexistuje – založte ho v Dodávateľoch.`)
+    const textDodavatela = bunka(r, 'dodavatel').replace(/\s+/g, ' ')
+    const dodavatelZ = textDodavatela === '' ? null : (dodavatelPodla.get(klucDodavatela(textDodavatela)) ?? null)
+    // neznámy dodávateľ sa pri použití založí (náhľad ho vypíše); neplatný je iba príliš dlhý názov
+    const novyDodavatel = textDodavatela !== '' && !dodavatelZ ? klucDodavatela(textDodavatela) : null
+    if (novyDodavatel && textDodavatela.length > 200) problemy.push('Názov dodávateľa má viac ako 200 znakov.')
     const vazba = bunka(r, 'predvolenaVazba') || null
     if (vazba !== null && !/^[a-z_][a-z0-9_]{0,59}$/.test(vazba)) problemy.push(`Väzba „${vazba}“ nie je kód výmery (napr. „steny“).`)
     const textAktivna = norm(bunka(r, 'aktivna'))
@@ -431,6 +455,11 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     if (problemy.length > 0) {
       chyba(problemy.join(' '))
       continue
+    }
+    if (novyDodavatel) {
+      const nd = noviDodavatelia.get(novyDodavatel) ?? { kluc: novyDodavatel, nazov: textDodavatela, pocetRiadkov: 0 }
+      nd.pocetRiadkov += 1
+      noviDodavatelia.set(novyDodavatel, nd)
     }
     if (ma('mj') && mjText !== '' && !mj.some((x) => rovnakaMj(x, mjText))) upozornenia.push(`MJ „${mjText}“ nie je v číselníku merných jednotiek.`)
     const cielModul = modulKod ?? polozka?.modulKod ?? null
@@ -480,7 +509,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
         poznamka: bunka(r, 'poznamka').slice(0, 4000),
         dodavatelId: dodavatelZ?.id ?? null,
       }
-      zmeny.push({ druh: 'nova', riadok: r.riadok, hodnoty, aktivna: aktivna ?? true, cena: platna ? zaznamCeny(platna, hodnoty.dodavatelId) : null })
+      zmeny.push({ druh: 'nova', riadok: r.riadok, hodnoty, aktivna: aktivna ?? true, cena: platna ? zaznamCeny(platna, hodnoty.dodavatelId) : null, novyDodavatel })
       nove.push({ riadok: r.riadok, nazov, modulKod: hodnoty.modulKod, kod, sekcia, mj: mjText, cena: platna ? { ...platna, platnostOd: platnostOd as string } : null, upozornenia })
       continue
     }
@@ -510,7 +539,11 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     if (ma('predvoleneMnozstvo')) porovnaj('predvoleneMnozstvo', polozka.predvoleneMnozstvo, predvoleneMnozstvo, (x) => (x === null || x === undefined ? '1 (predvolené)' : fcislo(x as string, 0, 3)), 'Predvolené množstvo')
     if (ma('predvolenaVazba')) porovnaj('predvolenaVazba', polozka.predvolenaVazba, vazba, t2, 'Väzba na výmeru')
     if (ma('poznamka')) porovnaj('poznamka', polozka.poznamka, bunka(r, 'poznamka').slice(0, 4000), t2, 'Interná poznámka')
-    if (ma('dodavatel')) porovnaj('dodavatelId', polozka.dodavatelId, dodavatelZ?.id ?? null, (x) => (x ? (menoDodavatela.get(x as string) ?? '?') : '—'), 'Dodávateľ')
+    if (ma('dodavatel') && novyDodavatel) {
+      rozdiel.push({ pole: 'dodavatelId', popis: 'Dodávateľ', stara: polozka.dodavatelId ? (menoDodavatela.get(polozka.dodavatelId) ?? '?') : '—', nova: `${textDodavatela} (nový)` })
+    } else if (ma('dodavatel')) {
+      porovnaj('dodavatelId', polozka.dodavatelId, dodavatelZ?.id ?? null, (x) => (x ? (menoDodavatela.get(x as string) ?? '?') : '—'), 'Dodávateľ')
+    }
     const zmenaAktivnej = aktivna !== null && aktivna !== undefined && aktivna !== polozka.aktivna ? aktivna : null
     if (zmenaAktivnej !== null) rozdiel.push({ pole: 'aktivna', popis: 'Aktívna', stara: polozka.aktivna ? 'áno' : 'nie', nova: zmenaAktivnej ? 'áno' : 'nie' })
     const aktualna = aktualnaCena(polozka.ceny, platnostOd as string)
@@ -525,32 +558,55 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       bezZmeny.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov })
       continue
     }
-    zmeny.push({ druh: 'zmena', riadok: r.riadok, id: polozka.id, zmeny: z, aktivna: zmenaAktivnej, cena })
+    zmeny.push({ druh: 'zmena', riadok: r.riadok, id: polozka.id, zmeny: z, aktivna: zmenaAktivnej, cena, novyDodavatel })
     zmenene.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulKod ?? polozka.modulKod, rozdiel, upozornenia })
   }
 
-  const odtlacok = createHash('sha256').update(JSON.stringify({ zmeny, datum })).digest('hex')
-  return { zmeny, nahlad: { stlpce: { rozpoznane, ignorovane }, nove, zmenene, bezZmeny, chybne }, odtlacok }
+  const novi = [...noviDodavatelia.values()]
+  const odtlacok = createHash('sha256').update(JSON.stringify({ zmeny, novi, datum })).digest('hex')
+  return {
+    zmeny,
+    noviDodavatelia: novi,
+    nahlad: {
+      stlpce: { rozpoznane, ignorovane },
+      nove,
+      zmenene,
+      bezZmeny,
+      chybne,
+      noviDodavatelia: novi.map((d) => ({ nazov: d.nazov, pocetRiadkov: d.pocetRiadkov })).sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk')),
+    },
+    odtlacok,
+  }
 }
 
-/** Zapíše plán importu (v transakcii volajúceho): nové položky, zmeny polí, archivácia a nové ceny (zdroj `import`). */
+/**
+ * Zapíše plán importu (v transakcii volajúceho): najprv nových dodávateľov, potom nové položky, zmeny polí, archiváciu
+ * a nové ceny (zdroj `import`).
+ */
 export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu, nazovSuboru: string, ktoId: string): Promise<VysledokImportuCennika> {
   const k: KontextZapisu = { ktoId, zdroj: 'import', operacia: 'cennik.import' }
   const zdrojPopis = `import ${nazovSuboru}`.slice(0, 300)
+  const idDodavatela = new Map<string, string>()
+  for (const d of plan.noviDodavatelia) {
+    idDodavatela.set(d.kluc, await zalozDodavatelaDb(tx, { nazov: d.nazov, ico: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '' }, k))
+  }
+  const dodavatel = (kluc: string | null, inak: string | null) => (kluc ? (idDodavatela.get(kluc) as string) : inak)
   let noveCeny = 0
   for (const z of plan.zmeny) {
     if (z.druh === 'nova') {
-      const id = await zalozPolozkuCennikaDb(tx, { ...z.hodnoty, poradie: undefined, cena: undefined }, k)
+      const dodavatelId = dodavatel(z.novyDodavatel, z.hodnoty.dodavatelId)
+      const id = await zalozPolozkuCennikaDb(tx, { ...z.hodnoty, dodavatelId, poradie: undefined, cena: undefined }, k)
       if (!z.aktivna) await archivujPolozkyCennikaDb(tx, [id], true, k)
       if (z.cena) {
-        await vlozCenuDb(tx, id, { ...z.cena, zdrojPopis }, k, 'import')
+        await vlozCenuDb(tx, id, { ...z.cena, dodavatelId: dodavatel(z.novyDodavatel, z.cena.dodavatelId), zdrojPopis }, k, 'import')
         noveCeny += 1
       }
     } else {
-      if (Object.keys(z.zmeny).length > 0) await upravPolozkuCennikaDb(tx, z.id, z.zmeny, k)
+      const zmeny = z.novyDodavatel ? { ...z.zmeny, dodavatelId: dodavatel(z.novyDodavatel, null) } : z.zmeny
+      if (Object.keys(zmeny).length > 0) await upravPolozkuCennikaDb(tx, z.id, zmeny, k)
       if (z.aktivna !== null) await archivujPolozkyCennikaDb(tx, [z.id], !z.aktivna, k)
       if (z.cena) {
-        await vlozCenuDb(tx, z.id, { ...z.cena, zdrojPopis }, k, 'import')
+        await vlozCenuDb(tx, z.id, { ...z.cena, dodavatelId: dodavatel(z.novyDodavatel, z.cena.dodavatelId), zdrojPopis }, k, 'import')
         noveCeny += 1
       }
     }
@@ -561,6 +617,7 @@ export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu,
     bezZmeny: plan.nahlad.bezZmeny.length,
     chybne: plan.nahlad.chybne.length,
     noveCeny,
+    noviDodavatelia: idDodavatela.size,
   }
 }
 

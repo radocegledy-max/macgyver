@@ -55,8 +55,8 @@ Typy vstupov sú v `lib/sprava/vstupy.ts`, výstupov v `lib/sprava/typy.ts`. „
 | `novaCenaPolozky(id, cena)` | `VstupNovejCeny`: `nakupMj?`, `cennikovaCena?` (aspoň jedna), `rabat?` (v %), `platnostOd?` (prázdne = dnes), `zdrojPopis?`, `dodavatelId?` | `{ polozka }` | A | Nový záznam histórie cien (zdroj „ručne“); budúca platnosť sa uplatní až od dátumu (`buducaCena`). |
 | `zmenCenyOPercento(vstup)` | `VstupZmenyCien`: `ids`, `percento` (`"5"`, `"-3,5"`; −99,99 až 1 000, nie 0), `platnostOd?`, `zdrojPopis?` | `VysledokHromadnejAkcie` (bez ceny → preskočené) | A | Každej položke nová cena = cena platná k dátumu × (1 + p/100), 4 desatinné miesta, rabat ostáva. |
 | `presunDoSekcie(ids, sekcia)` | `string[]`, názov sekcie (`''` = nezaradené) | `VysledokHromadnejAkcie` | A | Presun do sekcie (poradie ostáva). |
-| `nahladImportuCennika(formular)` | `FormData` s poľom `subor` (.xlsx / .csv, najviac 10 MB) | `{ nahlad: NahladImportuCennika }` = `{ nazovSuboru, stlpce: { rozpoznane, ignorovane }, nove, zmenene (s `rozdiel`), bezZmeny, chybne (s `dovod`), odtlacok }` | A | Náhľad importu, nič neuloží. Formát: KONCEPT-2 „Formát importu cenníka“. |
-| `pouziImportCennika(formular, odtlacok)` | ten istý `FormData` + `odtlacok` z náhľadu | `VysledokImportuCennika` = `{ nove, zmenene, bezZmeny, chybne, noveCeny }` | A | Zapíše platné riadky v jednej transakcii; zmenený súbor alebo cenník od náhľadu → `konflikt`. |
+| `nahladImportuCennika(formular)` | `FormData` s poľom `subor` (.xlsx / .csv, najviac 10 MB) | `{ nahlad: NahladImportuCennika }` = `{ nazovSuboru, stlpce: { rozpoznane, ignorovane }, nove, zmenene (s `rozdiel`), bezZmeny, chybne (s `dovod`), noviDodavatelia: { nazov, pocetRiadkov }[], odtlacok }` | A | Náhľad importu, nič neuloží (ani dodávateľov). `noviDodavatelia` = dodávatelia zo súboru, ktorí v Správe nie sú (podľa názvu); použitie ich založí. Formát: KONCEPT-2 „Formát importu cenníka“. |
+| `pouziImportCennika(formular, odtlacok)` | ten istý `FormData` + `odtlacok` z náhľadu | `VysledokImportuCennika` = `{ nove, zmenene, bezZmeny, chybne, noveCeny, noviDodavatelia }` (`noviDodavatelia` = počet založených) | A | Založí nových dodávateľov a zapíše platné riadky v jednej transakcii (zdroj `import`); zmenený súbor alebo cenník od náhľadu → `konflikt`. |
 | `exportCennika(format, filter?)` | `'xlsx' \| 'csv'`, `VstupFiltraCennika` (stránkovanie sa ignoruje) | `{ subor: SuborNaStiahnutie }` = `{ nazov, typ (MIME), base64 }` | A, R | Export v rovnakom formáte ako import (+ Predaj / MJ, Prirážka modulu %, Použitá v zákazkách). CSV: UTF-8 s BOM, `;`, desatinná čiarka. |
 
 `PolozkaCennika` (riadok): `id, kod, nazov, mj, popis` (voľný popis pre AI), `modulKod, sekcia, udaje, poradie,
@@ -167,7 +167,9 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …).
 ## Zmeny mimo Správy, ktoré obrazovky ovplyvnia
 
 - **Doménová položka** (`Polozka` v `lib/kalkulacia/typy.ts`) má pole `katalogPolozkaId: string | null`; operácie
-  `polozka.pridaj` a `polozka.uprav` ho prenášajú, `novaPolozka(id)` ho dáva `null`.
+  `polozka.pridaj` a `polozka.uprav` ho prenášajú, `novaPolozka(id)` ho dáva `null`. Na vstupe schém je pole
+  nepovinné: v novej položke a v celom rozpočte vynechané = `null` (uložené AI návrhy a plány spred zavedenia cenníka
+  prejdú), v `polozka.uprav` vynechané = bez zmeny. Výstup schémy (`Operacia`, `Polozka`) ho má vždy.
 - **Nová prázdna zákazka** (`zalozZakazku(…, 'prazdna')`, sprievodca) dostane moduly zapnuté a s prirážkou podľa
   Správy → Konfigurátory a **sekcie zo šablóny** (konfigurátor nie je prázdny). Sprievodca: modul vypnutý v Správe
   ponúkne vypnutý, prirážka zo Správy má prednosť pred vzorom, chýbajúce sekcie šablóny sa doplnia pri použití plánu.
