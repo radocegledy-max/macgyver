@@ -231,7 +231,11 @@ test.describe('AI plán (mock)', () => {
     await vytvorPlan(page)
     await expect(stavPlanu(page)).toContainText('Odhad bez AI – šablóna podľa rozsahu a štandardu.')
     await expect(stavPlanu(page)).toContainText('AI asistent je práve nedostupný.')
-    await expect(plan(page)).toContainText('Šablóna podľa rozsahu „kompletná rekonštrukcia“ a štandardu „stredný“; úvodné položky zo vzorovej zákazky.')
+    await expect(plan(page)).toContainText(
+      'Šablóna podľa rozsahu „kompletná rekonštrukcia“ a štandardu „stredný“; úvodné položky zo vzorovej zákazky zúžené podľa rozsahu a počtu miestností.',
+    )
+    // čo sa zo vzoru poctivo odhadnúť nedá, plán povie (lib/ai/rozsah-odhadu.ts)
+    await expect(plan(page)).toContainText('Vstavaný nábytok je odhadnutý podľa jedného bytu zo vzoru')
     await expect(plan(page).getByRole('checkbox', { checked: true })).toHaveCount(15)
     await expect(konfigurator(page, 17, 'Klimatizácie')).toHaveAccessibleDescription('Klimatizácia iba pri vyššom štandarde alebo na želanie.')
     await expect(vymera(page, 'malba_zelena')).toContainText(/0,00\sm²/)
