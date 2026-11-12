@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filtrujPaletu, MAX_POLOZIEK_PALETY, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from './paleta'
+import { filtrujPaletu, inicialy, MAX_POLOZIEK_PALETY, polozkyUctu, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from './paleta'
 
 const zaklad = zakladnePolozkyPalety()
 
@@ -66,5 +66,38 @@ describe('posunAktivnu', () => {
     expect(posunAktivnu(2, 3, 1)).toBe(0)
     expect(posunAktivnu(0, 3, -1)).toBe(2)
     expect(posunAktivnu(0, 0, 1)).toBe(0)
+  })
+})
+
+describe('účet a správa v palete (R20)', () => {
+  const odhlasit = () => undefined
+
+  it('iniciály mena na štítku Môj účet', () => {
+    expect(inicialy('Eva Nováková')).toBe('EN')
+    expect(inicialy('  Ján  Peter Malý ')).toBe('JM')
+    expect(inicialy('admin')).toBe('AD')
+    expect(inicialy('')).toBe('@')
+  })
+
+  it('Rozpočtár: Môj účet a Odhlásiť sa; Admin aj Nastavenia a Používatelia – až pri hľadaní', () => {
+    const rozpoctar = polozkyUctu({ meno: 'Eva Nováková', admin: false, odhlasit })
+    expect(rozpoctar.map((p) => [p.tag, p.nazov, p.druh])).toEqual([
+      ['EN', 'Môj účet', 'Účet'],
+      ['→', 'Odhlásiť sa', 'Účet'],
+    ])
+    const admin = polozkyUctu({ meno: 'Admin', admin: true, odhlasit })
+    expect(admin.map((p) => [p.nazov, 'href' in p.ciel ? p.ciel.href : 'akcia'])).toEqual([
+      ['Môj účet', '/ucet'],
+      ['Nastavenia', '/nastavenia'],
+      ['Používatelia', '/nastavenia/pouzivatelia'],
+      ['Odhlásiť sa', 'akcia'],
+    ])
+    const vsetky = [...zaklad, ...admin]
+    // prázdna paleta ostáva podľa dizajnu (22 položiek)
+    expect(filtrujPaletu(vsetky, '')).toHaveLength(22)
+    expect(filtrujPaletu(vsetky, 'nastav').map((p) => p.nazov)).toEqual(['Nastavenia'])
+    expect(filtrujPaletu(vsetky, 'ucet').map((p) => p.nazov)).toEqual(['Môj účet'])
+    expect(filtrujPaletu(vsetky, 'odhlas').map((p) => p.nazov)).toEqual(['Odhlásiť sa'])
+    expect(filtrujPaletu([...zaklad, ...rozpoctar], 'pouzivat')).toEqual([])
   })
 })
