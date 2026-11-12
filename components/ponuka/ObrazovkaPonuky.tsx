@@ -18,11 +18,12 @@ import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { eur } from '@/lib/kalkulacia/format'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { textDatumu } from '@/lib/klient/zobrazenie'
+import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import type { VydanaPonuka } from '@/lib/pohlady/evidencia'
 import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
-import { ADRESA_XLSX, adresaPdf, obsahPonuky, textPoctuVPonuke, zmenaVPonuke, type RiadokObsahu } from '@/lib/pohlady/ponuka'
+import { ADRESA_XLSX, adresaPdf, obsahPonuky, textPoctuVPonuke, zmenaVPonuke, type Brzda, type RiadokObsahu } from '@/lib/pohlady/ponuka'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { formatujCas } from '@/lib/store/texty'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
@@ -188,6 +189,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const { ref } = useNabehStranky<HTMLDivElement>()
   const pracuje = hlasenie?.druh === 'pracuje'
   const smieOdoslat = upravy && verzia.posledna && !verzia.uzamknuta
+
+  // „Doplniť“: prvá položka bez ceny alebo bez množstva v poradí konfigurátora – focus do Množstva, ak chýba, inak do
+  // Nákup / MJ (kontrola „čo treba doriešiť“ z rozcestníka, R52); „Skontrolovať“: prvá položka s iným upozornením
+  const doplnit = (b: Brzda) => {
+    if (b.ine) return b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId) : router.push(TRASY.modul(b.kod), { scroll: false })
+    if (!poziadajModul(b.kod, { druh: 'upozornenie', odZaciatku: true })) router.push(TRASY.modul(b.kod), { scroll: false })
+  }
 
   const prepni = (r: RiadokObsahu, vPonuke: boolean) => {
     const v = obchod.vykonaj(zmenaVPonuke(r.kod, vPonuke))
@@ -472,7 +480,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                       variant="link"
                       size="tight"
                       aria-label={`${b.ine ? 'Skontrolovať' : 'Doplniť'} – ${b.nazov}: ${b.text}`}
-                      onClick={() => (b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId, { fokus: b.bezCeny }) : router.push(TRASY.modul(b.kod), { scroll: false }))}
+                      onClick={() => doplnit(b)}
                     >
                       {b.ine ? 'Skontrolovať' : 'Doplniť'}
                     </Button>

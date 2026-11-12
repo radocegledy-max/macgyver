@@ -45,6 +45,10 @@ describe('obsah ponuky vzorovej zákazky', () => {
     const klima = o.brzdy.find((b) => b.kod === 'klimatizacie')
     expect(klima && t(klima.text)).toBe('6 položiek bez ceny · 36 bez množstva')
     expect(o.brzdy.filter((b) => b.kod === 'klimatizacie')).toHaveLength(1)
+    // skok na prvú položku bez ceny alebo bez množstva v poradí modulu (v Klimatizáciách nemajú množstvo všetky)
+    const k = v.moduly.klimatizacie!
+    expect(klima?.polozkaId).toBe(k.poradiePoloziek[0])
+    expect(klima?.bezCeny).toBe(k.polozky[k.poradiePoloziek[0]!]?.bezCeny)
     // každý konfigurátor s upozornením (bez ceny, bez množstva aj iné) má práve jeden riadok – kontrola „čo treba
     // doriešiť“ sa presunula z rozcestníka sem (Koncept 2 §7.1)
     const kody = o.brzdy.map((b) => b.kod)

@@ -12,6 +12,11 @@ export type ZiadostKonfiguratora =
   | { druh: 'polozka'; id: string; fokus: boolean }
   /** ďalšia položka bez ceny (cyklicky); `odZaciatku` = od prvej */
   | { druh: 'bezCeny'; odZaciatku: boolean }
+  /**
+   * ďalšia položka s upozornením – bez ceny alebo bez množstva (cyklicky; focus do Množstva, ak chýba, inak do
+   * Nákup / MJ); `odZaciatku` = od prvej (kontrola pred odoslaním na obrazovke Ponuka, `openStavbaMiss`)
+   */
+  | { druh: 'upozornenie'; odZaciatku: boolean }
   /** nová položka na konci sekcie (R23, akcia palety) */
   | { druh: 'pridat'; sekciaId: string }
 

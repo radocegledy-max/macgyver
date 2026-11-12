@@ -55,9 +55,12 @@ export type Brzda = {
    * „2 upozornenia“
    */
   text: string
-  /** prvá položka s problémom (skok v konfigurátore); null = otvoriť modul */
+  /**
+   * prvá položka s problémom v poradí modulu (bez ceny alebo bez množstva; pri iných upozorneniach prvá dotknutá
+   * položka); null = otvoriť modul
+   */
   polozkaId: string | null
-  /** prvá položka je bez ceny – skok dá fokus do ceny */
+  /** prvá položka je bez ceny (skok dá fokus do Nákup / MJ, inak do Množstva) */
   bezCeny: boolean
   /** iné upozornenie než bez ceny / bez množstva – akcia „Skontrolovať“ namiesto „Doplniť“ */
   ine: boolean
@@ -116,9 +119,9 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
       r.bezCeny > 0 && `${plural(r.bezCeny, 'položka', 'položky', 'položiek')} bez ceny`,
       r.bezMnozstva > 0 && (r.bezCeny > 0 ? `${r.bezMnozstva} bez množstva` : `${plural(r.bezMnozstva, 'položka', 'položky', 'položiek')} bez množstva`),
     ].filter(Boolean)
-    // skok na prvú položku bez ceny (fokus do ceny), inak na prvú bez množstva
-    const prva = r.poradiePoloziek.find((id) => r.polozky[id]?.bezCeny) ?? r.poradiePoloziek.find((id) => r.polozky[id]?.bezMnozstva) ?? null
-    brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text: casti.join(' · '), polozkaId: prva, bezCeny: r.bezCeny > 0, ine: false })
+    // skok na prvú položku bez ceny alebo bez množstva v poradí modulu (ako „Zostáva doriešiť“ na rozcestníku kedysi)
+    const prva = r.poradiePoloziek.find((id) => r.polozky[id]?.bezCeny || r.polozky[id]?.bezMnozstva) ?? null
+    brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text: casti.join(' · '), polozkaId: prva, bezCeny: prva !== null && r.polozky[prva]?.bezCeny === true, ine: false })
   }
   return {
     moduly: riadky.filter((r) => r.skupina !== 'rezia'),
