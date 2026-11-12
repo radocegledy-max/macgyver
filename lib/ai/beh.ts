@@ -62,6 +62,8 @@ export type KontextBehu = {
   plan: StavPlanu | null
   /** položky, ktorým už nástroj navrhol cenu (id → zdrojId) */
   navrhnuteCeny: Map<string, string>
+  /** odôvodnenia enginu z návrhových nástrojov (cieľ prirážky: čo sa nemení a prečo) – idú k vysvetleniu návrhu */
+  odovodneniaEnginu: string[]
 }
 
 export function novyKontextBehu(v: {
@@ -86,6 +88,7 @@ export function novyKontextBehu(v: {
     minimalnaPrirazka: v.minimalnaPrirazka ?? null,
     plan: v.plan ? { dovodyModulov: new Map(), dovodyVymer: new Map() } : null,
     navrhnuteCeny: new Map(),
+    odovodneniaEnginu: [],
   }
 }
 

@@ -129,7 +129,10 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
   const navrh = await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r })
   await beh.priradNavrh(vysledok.spotrebaIds, navrh.id)
   const zdrojText = zdroje.length > 0 ? ` Zdroj: ${zdroje.map((z) => z.popis).join('; ')}.` : ''
-  return { stav: 'navrh', navrh, riadky: riadkyModulu(novy, modulKod), odovodnenie: `${vysvetlenie}${zdrojText}`, ai: true }
+  // pravdivé vety enginu k cieľu prirážky (napr. „28 položiek s pevnou cenou sa nemení.“) – nie text modelu
+  const enginu = [...new Set(kontext.odovodneniaEnginu.map((t) => t.replace(/\s*Zdroj: výpočtový engine\.$/, '')))]
+  const odovodnenie = [vysvetlenie, ...enginu].join(' ')
+  return { stav: 'navrh', navrh, riadky: riadkyModulu(novy, modulKod), odovodnenie: `${odovodnenie}${zdrojText}`, ai: true }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

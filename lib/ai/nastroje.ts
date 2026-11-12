@@ -419,6 +419,7 @@ const navrhniZmenuPrirazky = nastroj({
     if (!r.ok) throw new ChybaNastroja(r.sprava)
     pouzi(k, r.navrh.operacie)
     k.zdroje.push({ typ: 'engine', popis: 'výpočtový engine' })
+    k.odovodneniaEnginu.push(r.odovodnenie)
     return { riadky: r.riadky, odovodnenie: r.odovodnenie }
   },
 })

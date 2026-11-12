@@ -257,6 +257,30 @@ describe('cieľové príkazy v moduloch 2 – 18 (bez AI)', () => {
     expect(vypocitajZakazku((await stav()).rozpocet).moduly[SANITA]?.predaj.zaokruhlene).toBe('5020.00')
   })
 
+  it('AI príkaz (mock) na cieľ v Batériách a sanite: k vysvetleniu modelu sa pridá pravdivé odôvodnenie enginu', async () => {
+    nastavTransport(
+      vytvorMock([
+        {
+          ucel: 'poradca',
+          obsahuje: '(kód pre nástroje: baterie-sanita-obklad-dlazba-radiatory)',
+          kroky: [
+            { nastroje: [{ nazov: 'navrhni_zmenu_prirazky', vstup: { modul: SANITA, ciel: 'predaj', hodnota: '5020' } }] },
+            { text: 'Upravil som prirážku modulu podľa cieľa.' },
+          ],
+        },
+      ]),
+    )
+    const v = await prikazPoradcu(SANITA, 'chcem predaj kúpeľne okolo päťtisíc dvadsať')
+    if (v.stav !== 'navrh') throw new Error(JSON.stringify(v))
+    expect(v.ai).toBe(true)
+    expect(v.odovodnenie.replace(/\u00a0/g, ' ')).toBe(
+      'Upravil som prirážku modulu podľa cieľa. 28 položiek s pevnou cenou sa nemení. 6 položiek mimo súčtu sa nezapočítava. ' +
+        'Prirážku modulu dedí iba 1 z 29 nacenených položiek – celý rozdiel sa premietne do jej ceny. ' +
+        'Prirážka zdedených položiek sa prepočíta tak, aby predaj modulu vyšiel presne na 5 020,00 €. Zdroj: výpočtový engine.',
+    )
+    expect(v.riadky.find((r) => r.popis === 'predaj')).toMatchObject({ po: '5020.00' })
+  })
+
   it('Podlaha a Klimatizácie: nedosiahnuteľný cieľ → pokojná chyba s dôvodom, návrh sa neuloží', async () => {
     const pocet = async () => (await db().select({ n: sql<number>`count(*)::int` }).from(aiNavrh).where(and(eq(aiNavrh.verziaId, verziaId), inArray(aiNavrh.typ, ['prikaz']))))[0]!.n
     expect(await prikazPoradcu('podlaha', 'predaj 1 000 €')).toMatchObject({ stav: 'chyba', sprava: expect.stringContaining('žiadna položka ju nededí') })
