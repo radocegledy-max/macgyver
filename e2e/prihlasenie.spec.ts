@@ -54,7 +54,8 @@ test.describe('bez prihlásenia', () => {
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()
     await expect(page).toHaveURL(/\/ucet$/)
     await expect(page.getByRole('heading', { name: 'Môj účet' })).toBeVisible()
-    await expect(page.getByText('Len na čítanie')).toBeVisible()
+    // rola v karte Prihlasovacie údaje (to isté je aj nad nadpisom a v pätičke shellu)
+    await expect(page.getByRole('main').getByText('Len na čítanie', { exact: true })).toBeVisible()
   })
 
   test('vynútená zmena hesla: kým ho nezmení, pustí ho iba na zmenu hesla', async ({ page }, testInfo) => {
