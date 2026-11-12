@@ -1,0 +1,197 @@
+/**
+ * Kontext pre model a súkromie – **jediné miesto**, ktoré skladá údaje zákazky do textu pre Claude API.
+ *
+ * Do kontextu ide iba `Rozpocet` (moduly, sekcie, položky, výmery, DPH) a výsledky enginu. Nejde tam:
+ * meno, adresa ani kontakty klienta (`zakazka_klient`), názov zákazky (môže obsahovať meno), poznámky položiek
+ * (pre klienta aj interné – voľný text môže niesť osobné údaje) ani voľné údaje okrem technických polí.
+ *
+ * Poistka: `maskujPoziadavku` pred odoslaním nahradí v celej požiadavke každý výskyt citlivých reťazcov zákazky
+ * (meno, adresa, e-mail, telefón klienta, názov zákazky) zástupným textom – aj keby sa dostali do textu položky.
+ */
+import type { Cislo, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
+import { vypocitajZakazku } from '@/lib/kalkulacia'
+
+/** Technické voľné údaje položky, ktoré model smie vidieť. */
+const POVOLENE_UDAJE = ['miestnost', 'vyrobca', 'rozmer', 'kodProduktu', 'popis', 'material', 'typ', 'profesia', 'orientacia'] as const
+
+/** Citlivé údaje aktívnej zákazky (z `zakazka` a `zakazka_klient`) – iba na maskovanie, nikdy do kontextu. */
+export type CitliveUdaje = {
+  nazovZakazky?: string | null
+  meno?: string | null
+  adresa?: string | null
+  email?: string | null
+  telefon?: string | null
+  poznamkaKlienta?: string | null
+}
+
+export const ZASTUPNY_TEXT = '[OSOBNÝ ÚDAJ]'
+
+/** Reťazce, ktoré sa v požiadavke maskujú: celé hodnoty a slová mena (≥ 3 znaky), časti adresy pred čiarkou. */
+export function citliveRetazce(u: CitliveUdaje): string[] {
+  const out = new Set<string>()
+  const pridaj = (s: string | null | undefined) => {
+    const t = s?.trim()
+    if (t && t.length >= 3) out.add(t)
+  }
+  pridaj(u.nazovZakazky)
+  pridaj(u.meno)
+  for (const slovo of u.meno?.split(/\s+/) ?? []) if (slovo.length >= 3 && !/^(ing|mgr|bc|phd|mudr|judr)\.?$/i.test(slovo)) pridaj(slovo)
+  pridaj(u.adresa)
+  for (const cast of u.adresa?.split(/[,\n]/) ?? []) pridaj(cast)
+  pridaj(u.email)
+  pridaj(u.telefon)
+  if (u.telefon) pridaj(u.telefon.replace(/\s+/g, ''))
+  pridaj(u.poznamkaKlienta)
+  // dlhšie skôr (aby sa celé meno nahradilo celé, nie po slovách)
+  return [...out].sort((a, b) => b.length - a.length)
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Nahradí citlivé reťazce v texte (bez ohľadu na veľkosť písmen). */
+export function maskujText(text: string, citlive: readonly string[]): string {
+  let t = text
+  for (const c of citlive) t = t.replace(new RegExp(escapeRe(c), 'giu'), ZASTUPNY_TEXT)
+  return t
+}
+
+/**
+ * Hlboké maskovanie požiadavky (system, messages, výsledky nástrojov). Base64 dáta dokumentov (`data`) sa nemenia.
+ */
+export function maskujPoziadavku<T>(hodnota: T, citlive: readonly string[]): T {
+  if (citlive.length === 0) return hodnota
+  const prejdi = (x: unknown, kluc: string | null): unknown => {
+    if (typeof x === 'string') return kluc === 'data' ? x : maskujText(x, citlive)
+    if (Array.isArray(x)) return x.map((y) => prejdi(y, null))
+    if (x && typeof x === 'object') {
+      return Object.fromEntries(Object.entries(x as Record<string, unknown>).map(([k, v]) => [k, prejdi(v, k)]))
+    }
+    return x
+  }
+  return prejdi(hodnota, null) as T
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Kontext rozpočtu
+// ---------------------------------------------------------------------------------------------------------------
+
+type Sucty = { naklad: Cislo; predaj: Cislo; zisk: Cislo }
+
+export type KontextZakazky = {
+  sadzbaDph: Cislo
+  prenesenieDanovejPovinnosti: boolean
+  sucty: Sucty & { sDph: Cislo }
+  vymery: { kod: string; nazov: string; mj: string; hodnota: Cislo | null; vyraz: string | null }[]
+  moduly: {
+    kod: string
+    nazov: string
+    zapnuty: boolean
+    prirazka: Cislo
+    pocetPoloziek: number
+    bezCeny: number
+    sucty: Sucty
+  }[]
+}
+
+export type KontextModulu = {
+  kod: string
+  nazov: string
+  zapnuty: boolean
+  prirazka: Cislo
+  sucty: Sucty
+  sekcie: { id: string; nazov: string }[]
+  polozky: {
+    id: string
+    sekciaId: string
+    predmet: string
+    mj: string
+    /** efektívne množstvo (výmera pri väzbe) */
+    mnozstvo: Cislo | null
+    vazba: string | null
+    nakupMj: Cislo | null
+    rezim: string
+    vlastnaPrirazka: Cislo | null
+    pevnaCena: Cislo | null
+    predajMj: Cislo | null
+    predaj: Cislo | null
+    stav: string[]
+    udaje?: Record<string, string>
+  }[]
+  upozornenia: string[]
+}
+
+/** Prehľad zákazky (všetky moduly) bez osobných údajov. */
+export function kontextZakazky(rozpocet: Rozpocet, vysledok: VysledokZakazky = vypocitajZakazku(rozpocet)): KontextZakazky {
+  return {
+    sadzbaDph: vysledok.sadzbaDph,
+    prenesenieDanovejPovinnosti: rozpocet.prenesenieDanovejPovinnosti,
+    sucty: { naklad: vysledok.naklad.zaokruhlene, predaj: vysledok.dph.zaklad, zisk: vysledok.zisk.zaokruhlene, sDph: vysledok.dph.sDph },
+    vymery: rozpocet.vymery.map((v) => ({ kod: v.kod, nazov: v.nazov, mj: v.mj, hodnota: vysledok.vymery.hodnoty[v.kod] ?? v.hodnota, vyraz: v.vyraz })),
+    moduly: rozpocet.moduly.map((m) => {
+      const r = vysledok.moduly[m.kod]
+      return {
+        kod: m.kod,
+        nazov: m.nazov,
+        zapnuty: m.zapnuty,
+        prirazka: m.prirazka,
+        pocetPoloziek: m.polozky.length,
+        bezCeny: r?.bezCeny ?? 0,
+        sucty: { naklad: r?.naklad.zaokruhlene ?? '0.00', predaj: r?.predaj.zaokruhlene ?? '0.00', zisk: r?.zisk.zaokruhlene ?? '0.00' },
+      }
+    }),
+  }
+}
+
+/** Jeden modul s položkami (bez poznámok) a výsledkami enginu. */
+export function kontextModulu(rozpocet: Rozpocet, modulKod: string, vysledok: VysledokZakazky = vypocitajZakazku(rozpocet)): KontextModulu | null {
+  const m = rozpocet.moduly.find((x) => x.kod === modulKod)
+  const r = vysledok.moduly[modulKod]
+  if (!m || !r) return null
+  const podlaId = new Map(m.polozky.map((p) => [p.id, p]))
+  return {
+    kod: m.kod,
+    nazov: m.nazov,
+    zapnuty: m.zapnuty,
+    prirazka: m.prirazka,
+    sucty: { naklad: r.naklad.zaokruhlene, predaj: r.predaj.zaokruhlene, zisk: r.zisk.zaokruhlene },
+    sekcie: [...m.sekcie].sort((a, b) => a.poradie - b.poradie).map((s) => ({ id: s.id, nazov: s.nazov })),
+    polozky: r.poradiePoloziek.map((id) => {
+      const p = podlaId.get(id)!
+      const v = r.polozky[id]!
+      const stav = [v.bezCeny ? 'bez ceny' : null, v.bezMnozstva ? 'bez množstva' : null, v.mimoSuctu ? 'mimo súčtu' : null].filter(
+        (x): x is string => x !== null,
+      )
+      const udaje = Object.fromEntries(POVOLENE_UDAJE.filter((k) => p.udaje[k]?.trim()).map((k) => [k, p.udaje[k] as string]))
+      return {
+        id: p.id,
+        sekciaId: p.sekciaId,
+        predmet: p.predmet,
+        mj: p.mj,
+        mnozstvo: v.mnozstvo,
+        vazba: v.naviazana ? p.vazba : null,
+        nakupMj: v.nakupMj,
+        rezim: p.rezim,
+        vlastnaPrirazka: p.vlastnaPrirazka,
+        pevnaCena: p.pevnaCena,
+        predajMj: v.predajMj,
+        predaj: v.predaj,
+        stav,
+        ...(Object.keys(udaje).length > 0 ? { udaje } : {}),
+      }
+    }),
+    upozornenia: r.upozornenia.map((u) => u.sprava),
+  }
+}
+
+/** Text kontextu do prvej správy (JSON bez medzier – menej tokenov, deterministické poradie kľúčov). */
+export function textKontextu(rozpocet: Rozpocet, modulKod: string | null): string {
+  const vysledok = vypocitajZakazku(rozpocet)
+  const casti: string[] = [`<zakazka>${JSON.stringify(kontextZakazky(rozpocet, vysledok))}</zakazka>`]
+  if (modulKod) {
+    const k = kontextModulu(rozpocet, modulKod, vysledok)
+    if (k) casti.push(`<otvoreny_modul>${JSON.stringify(k)}</otvoreny_modul>`)
+  }
+  return casti.join('\n')
+}
