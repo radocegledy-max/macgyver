@@ -126,6 +126,7 @@ function ZoznamSekcii({
         otvoreny={otvorena}
         onOtvor={setOtvorena}
         posun={poradie.posun}
+        uklada={poradie.uklada}
         kontajner={poradie.kontajner}
         prazdny={
           upravy

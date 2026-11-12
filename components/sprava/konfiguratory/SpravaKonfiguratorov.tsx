@@ -108,7 +108,7 @@ function SkupinaKonfiguratorov({
     [vsetky, skupina, onStav],
   )
   const onChyba = useCallback((sprava: string) => onHlasenie({ druh: 'chyba', text: sprava }), [onHlasenie])
-  const { posun, oznam, kontajner } = usePoradie({
+  const { posun, oznam, kontajner, uklada } = usePoradie({
     polozky: moduly,
     nastav,
     kluc: (m: NastavenieKonfiguratora) => m.kod,
@@ -125,7 +125,7 @@ function SkupinaKonfiguratorov({
           {nazov}
         </h2>
       </header>
-      <div ref={kontajner}>
+      <div ref={kontajner} aria-busy={uklada || undefined} data-rz="zoznam-konfiguratorov">
         <div aria-hidden="true" className={cx(HLAVICKA_STLPCOV, 'xl:grid', STLPCE)}>
           <span />
           <span>Konfigurátor</span>
@@ -179,6 +179,10 @@ function RiadokKonfiguratora({
   const ulozena = useMemo(() => textPrirazky(m), [m])
   const [chyba, setChyba] = useState<string | null>(null)
   const [pracuje, setPracuje] = useState(false)
+  // zaškrtávacie polia sa prepnú hneď (pri chybe sa vrátia), uloženie beží na pozadí
+  const [zobrazene, setZobrazene] = useState<{ skryty: boolean; predvoleneZapnuty: boolean } | null>(null)
+  const skryty = zobrazene?.skryty ?? m.skryty
+  const predvoleneZapnuty = zobrazene?.predvoleneZapnuty ?? m.predvoleneZapnuty
 
   const uloz = async (zmeny: VstupZmienKonfiguratora, text: string) => {
     if (pracuje) return false
@@ -186,6 +190,7 @@ function RiadokKonfiguratora({
     onHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const v = await upravNastavenieKonfiguratora(m.kod, zmeny, m.verziaRiadku ?? undefined)
     setPracuje(false)
+    setZobrazene(null)
     if (!v.ok) {
       onHlasenie({ druh: 'chyba', text: v.sprava })
       return false
@@ -208,17 +213,17 @@ function RiadokKonfiguratora({
   return (
     <li data-konfigurator={m.kod} className="border-b border-line last:border-b-0">
       <div className={cx('grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl px-2 py-2.5', STLPCE)}>
-        <span aria-hidden="true" className={cx('relative grid size-14 place-items-center rounded-2xl bg-(--g-soft) dots-g', m.skryty && 'opacity-60 grayscale')}>
+        <span aria-hidden="true" className={cx('relative grid size-14 place-items-center rounded-2xl bg-(--g-soft) dots-g', skryty && 'opacity-60 grayscale')}>
           {/* eslint-disable-next-line @next/next/no-img-element -- izometrická ikona dlaždice z public/assets (R15) */}
           <img src={ikonaModulu(m.cislo)} alt="" width={512} height={512} decoding="async" className="h-12 w-auto object-contain" />
         </span>
         <span className="min-w-0">
           <span className="flex items-baseline gap-2">
             <span className="font-display text-sm font-bold text-ink-3 num">{cisloNaDveMiesta(m.cislo)}</span>
-            <span className={cx('text-[15px] font-semibold leading-5', m.skryty && 'text-ink-2')}>{m.nazov}</span>
+            <span className={cx('text-[15px] font-semibold leading-5', skryty && 'text-ink-2')}>{m.nazov}</span>
           </span>
           <span className="mt-0.5 block text-xs text-ink-2">
-            {m.skryty ? 'skrytá dlaždica' : `${poradieVSkupine}. dlaždica v skupine`}
+            {skryty ? 'skrytá dlaždica' : `${poradieVSkupine}. dlaždica v skupine`}
           </span>
         </span>
         <TlacidlaPoradia
@@ -278,9 +283,11 @@ function RiadokKonfiguratora({
           <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2 xl:col-start-4 xl:row-start-1 xl:self-start">
             <input
               type="checkbox"
-              checked={m.predvoleneZapnuty}
+              checked={predvoleneZapnuty}
               onChange={(e) => {
                 const zapnuty = e.currentTarget.checked
+                if (pracuje) return
+                setZobrazene({ skryty, predvoleneZapnuty: zapnuty })
                 void uloz({ predvoleneZapnuty: zapnuty }, zapnuty ? `${m.nazov} bude v novej zákazke zapnutý.` : `${m.nazov} bude v novej zákazke vypnutý.`)
               }}
               className="size-5 shrink-0 accent-(--g-ink)"
@@ -293,10 +300,12 @@ function RiadokKonfiguratora({
           <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2 xl:col-start-5 xl:row-start-1 xl:self-start">
             <input
               type="checkbox"
-              checked={m.skryty}
+              checked={skryty}
               onChange={(e) => {
-                const skryty = e.currentTarget.checked
-                void uloz({ skryty }, skryty ? `Dlaždica ${m.nazov} je skrytá na rozcestníku.` : `Dlaždica ${m.nazov} je znova na rozcestníku.`)
+                const skryt = e.currentTarget.checked
+                if (pracuje) return
+                setZobrazene({ skryty: skryt, predvoleneZapnuty })
+                void uloz({ skryty: skryt }, skryt ? `Dlaždica ${m.nazov} je skrytá na rozcestníku.` : `Dlaždica ${m.nazov} je znova na rozcestníku.`)
               }}
               className="size-5 shrink-0 accent-(--g-ink)"
             />

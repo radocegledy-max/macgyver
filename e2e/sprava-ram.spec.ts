@@ -6,8 +6,8 @@ import { expect, test } from './priprava/test'
 /**
  * Rám Správy (Koncept 2 §4): „Správa“ v hlavnej navigácii a palete podľa roly, úvodná stránka s kartami, bočná
  * navigácia (od 1 024 px stĺpec vľavo, pod tým vodorovný pás), presunuté obrazovky Firma a ponuka, AI a Používatelia,
- * presmerovanie starých adries a oprávnenia (zatiaľ všetko iba Admin). Funkčné toky pri 1 440 px, rozloženie vo
- * všetkých projektoch.
+ * presmerovanie starých adries a oprávnenia (Rozpočtár vidí Dodávateľov a Číselníky, Čitateľ nič). Funkčné toky pri
+ * 1 440 px, rozloženie vo všetkých projektoch.
  */
 
 const sirka = (page: Page) => page.viewportSize()?.width ?? 0
@@ -38,16 +38,24 @@ test.describe('Admin', () => {
     await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toHaveAttribute('aria-current', 'page')
 
     const karty = page.getByRole('list', { name: 'Obrazovky Správy' }).getByRole('link')
-    await expect(karty).toHaveCount(3)
-    await expect(karty.nth(0)).toContainText('Používatelia')
-    await expect(karty.nth(0)).toContainText(/\d+\spoužívate/)
-    await expect(karty.nth(1)).toContainText('Firma a ponuka')
-    await expect(karty.nth(1)).toContainText(/údaj|vyplnené/)
-    await expect(karty.nth(2)).toContainText('AI')
-    await expect(karty.nth(2)).toContainText(/Zapnutá|Vypnutá/)
+    await expect(karty).toHaveCount(7)
+    await expect(karty.nth(0)).toContainText('Dodávatelia')
+    await expect(karty.nth(0)).toContainText(/\d+\sdodávate/)
+    await expect(karty.nth(1)).toContainText('Číselníky')
+    await expect(karty.nth(1)).toContainText(/mern.*sekci.*miestnos/)
+    await expect(karty.nth(2)).toContainText('Konfigurátory')
+    await expect(karty.nth(2)).toContainText(/18\skonfigurátorov/)
+    await expect(karty.nth(3)).toContainText('Používatelia')
+    await expect(karty.nth(3)).toContainText(/\d+\spoužívate/)
+    await expect(karty.nth(4)).toContainText('Firma a ponuka')
+    await expect(karty.nth(4)).toContainText(/údaj|vyplnené/)
+    await expect(karty.nth(5)).toContainText('AI')
+    await expect(karty.nth(5)).toContainText(/Zapnutá|Vypnutá/)
+    await expect(karty.nth(6)).toContainText('História zmien')
+    await expect(karty.nth(6)).toContainText(/Posledná zmena|Zatiaľ bez zmien/)
 
     const nav = bocna(page)
-    await expect(nav.getByRole('link')).toHaveText(['Prehľad', 'Používatelia', 'Firma a ponuka', 'AI'])
+    await expect(nav.getByRole('link')).toHaveText(['Prehľad', 'Dodávatelia', 'Číselníky', 'Konfigurátory', 'Používatelia', 'Firma a ponuka', 'AI', 'História zmien'])
     await expect(nav.getByRole('link', { name: 'Prehľad' })).toHaveAttribute('aria-current', 'page')
 
     for (const [odkaz, url, nadpis] of [
@@ -110,15 +118,15 @@ test.describe('Admin', () => {
     const prehlad = bocna(page).getByRole('link', { name: 'Prehľad' })
     await prehlad.focus()
     await page.keyboard.press('Tab')
-    await expect(bocna(page).getByRole('link', { name: 'Používatelia' })).toBeFocused()
+    await expect(bocna(page).getByRole('link', { name: 'Dodávatelia' })).toBeFocused()
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/sprava\/firma$/)
+    await expect(page).toHaveURL(/\/sprava\/ciselniky$/)
   })
 
   test('rozloženie: bočná navigácia vľavo od 1 024 px, pod tým vodorovný pás; bez vodorovného posuvu stránky', async ({ page }) => {
     const chyby = sledujChyby(page)
-    for (const cesta of ['/sprava', '/sprava/firma', '/sprava/ai', '/sprava/pouzivatelia']) {
+    for (const cesta of ['/sprava', '/sprava/firma', '/sprava/ai', '/sprava/pouzivatelia', '/sprava/dodavatelia', '/sprava/ciselniky', '/sprava/konfiguratory', '/sprava/historia']) {
       await otvorStranku(page, cesta)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const nav = await bocna(page).boundingBox()
@@ -140,39 +148,70 @@ test.describe('Admin', () => {
   })
 })
 
-for (const [rola, popis] of [
-  ['rozpoctar', 'Rozpočtár'],
-  ['citatel', 'Len na čítanie'],
-] as const) {
-  test.describe(popis, () => {
-    test.use({ storageState: STAV_PRIHLASENIA[rola] })
+test.describe('Rozpočtár', () => {
+  test('Správa v navigácii a palete s obrazovkami na čítanie (Dodávatelia, Číselníky); ostatné „Nemáte oprávnenie“', async ({ page }) => {
+    iba1440()
+    await otvorStranku(page, '/')
+    await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toBeVisible()
+    await page.keyboard.press('Control+k')
+    const dialog = page.getByRole('dialog', { name: 'Hľadať' })
+    await expect(dialog.getByRole('option')).toHaveCount(24)
+    await dialog.getByRole('combobox').fill('číseln')
+    await expect(dialog.getByRole('option')).toHaveText([/#\s*Číselníky\s*Správa/])
+    await page.keyboard.press('Escape')
 
-    test('Správa nie je v navigácii ani v palete; adresy Správy ukážu „Nemáte oprávnenie“ bez bočnej navigácie', async ({ page }) => {
-      iba1440()
-      await otvorStranku(page, '/')
-      await expect(hlavna(page).getByRole('link', { name: 'Ponuka' })).toBeVisible()
-      await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toHaveCount(0)
-      await page.keyboard.press('Control+k')
-      const dialog = page.getByRole('dialog', { name: 'Hľadať' })
-      await expect(dialog.getByRole('option')).toHaveCount(23)
-      await dialog.getByRole('combobox').fill('správa')
-      await expect(dialog.getByRole('option', { name: /Správa/ })).toHaveCount(0)
-      await page.keyboard.press('Escape')
-
-      for (const [cesta, nadpis] of [
-        ['/sprava', 'Správa'],
-        ['/sprava/firma', 'Firma a ponuka'],
-        ['/sprava/ai', 'AI'],
-        ['/sprava/pouzivatelia', 'Používatelia'],
-        ['/nastavenia', 'Firma a ponuka'],
-      ] as const) {
-        const odpoved = await otvorStranku(page, cesta)
-        expect(odpoved?.status(), cesta).toBe(200)
-        await expect(page.getByRole('heading', { level: 1, name: nadpis, exact: true })).toBeVisible()
-        await expect(page.getByRole('heading', { name: 'Nemáte oprávnenie' })).toBeVisible()
-        await expect(page.getByRole('form')).toHaveCount(0)
-        await expect(bocna(page)).toHaveCount(0)
-      }
-    })
+    await otvorStranku(page, '/sprava')
+    await expect(page.getByRole('list', { name: 'Obrazovky Správy' }).getByRole('link')).toHaveCount(2)
+    await expect(bocna(page).getByRole('link')).toHaveText(['Prehľad', 'Dodávatelia', 'Číselníky'])
+    for (const [cesta, nadpis] of [
+      ['/sprava/firma', 'Firma a ponuka'],
+      ['/sprava/ai', 'AI'],
+      ['/sprava/pouzivatelia', 'Používatelia'],
+      ['/sprava/konfiguratory', 'Konfigurátory'],
+      ['/sprava/historia', 'História zmien'],
+      ['/nastavenia', 'Firma a ponuka'],
+    ] as const) {
+      const odpoved = await otvorStranku(page, cesta)
+      expect(odpoved?.status(), cesta).toBe(200)
+      await expect(page.getByRole('heading', { level: 1, name: nadpis, exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Nemáte oprávnenie' })).toBeVisible()
+      await expect(page.getByRole('form')).toHaveCount(0)
+    }
   })
-}
+})
+
+test.describe('Len na čítanie', () => {
+  test.use({ storageState: STAV_PRIHLASENIA.citatel })
+
+  test('Správa nie je v navigácii ani v palete; adresy Správy ukážu „Nemáte oprávnenie“ bez bočnej navigácie', async ({ page }) => {
+    iba1440()
+    await otvorStranku(page, '/')
+    await expect(hlavna(page).getByRole('link', { name: 'Ponuka' })).toBeVisible()
+    await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toHaveCount(0)
+    await page.keyboard.press('Control+k')
+    const dialog = page.getByRole('dialog', { name: 'Hľadať' })
+    await expect(dialog.getByRole('option')).toHaveCount(23)
+    await dialog.getByRole('combobox').fill('správa')
+    await expect(dialog.getByRole('option', { name: /Správa/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    for (const [cesta, nadpis] of [
+      ['/sprava', 'Správa'],
+      ['/sprava/firma', 'Firma a ponuka'],
+      ['/sprava/ai', 'AI'],
+      ['/sprava/pouzivatelia', 'Používatelia'],
+      ['/sprava/dodavatelia', 'Dodávatelia'],
+      ['/sprava/ciselniky', 'Číselníky'],
+      ['/sprava/konfiguratory', 'Konfigurátory'],
+      ['/sprava/historia', 'História zmien'],
+      ['/nastavenia', 'Firma a ponuka'],
+    ] as const) {
+      const odpoved = await otvorStranku(page, cesta)
+      expect(odpoved?.status(), cesta).toBe(200)
+      await expect(page.getByRole('heading', { level: 1, name: nadpis, exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Nemáte oprávnenie' })).toBeVisible()
+      await expect(page.getByRole('form')).toHaveCount(0)
+      await expect(bocna(page)).toHaveCount(0)
+    }
+  })
+})

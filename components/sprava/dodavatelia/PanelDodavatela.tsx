@@ -110,6 +110,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
   }
 
   const uloz = async () => {
+    if (pracuje) return
     const v = dodavatelSchema.safeParse(polia)
     const noveChyby = v.success ? {} : chybyPoli(v.error)
     const nazov = polia.nazov.trim().toLocaleLowerCase('sk')
@@ -136,7 +137,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
   }
 
   const prepniAktivny = async () => {
-    if (!d) return
+    if (!d || pracuje) return
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const v = await nastavAktivnehoDodavatela(d.id, !d.aktivny)
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
@@ -184,7 +185,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
           <TextSpravy popis="Poznámka (iba interná)" rows={3} value={polia.poznamka} onChange={zmen('poznamka')} chyba={chyby.poznamka} />
           <RiadokStavu hlasenie={hlasenie} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="md" disabled={pracuje}>
+            <Button type="submit" size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
               {novy ? 'Pridať dodávateľa' : 'Uložiť zmeny'}
             </Button>
             <Button variant="secondary" size="md" onClick={onZavri}>
@@ -244,15 +245,23 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
                 {d.aktivny ? 'Spolupracujete s ním.' : 'Ostáva pri svojich položkách v cenníku.'}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="secondary" size="md" disabled={pracuje} onClick={() => void prepniAktivny()}>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  aria-disabled={pracuje || undefined}
+                  onClick={() => void prepniAktivny()}
+                  className="aria-disabled:cursor-default aria-disabled:opacity-50"
+                >
                   {d.aktivny ? 'Deaktivovať' : 'Aktivovať'}
                 </Button>
                 <Button
                   variant="secondary"
                   size="md"
-                  disabled={pracuje || d.pocetPoloziek > 0}
+                  disabled={d.pocetPoloziek > 0}
                   aria-describedby={d.pocetPoloziek > 0 ? `${id}-zmazat` : undefined}
-                  onClick={() => setMazanie(true)}
+                  onClick={() => {
+                    if (!pracuje) setMazanie(true)
+                  }}
                 >
                   Zmazať
                 </Button>

@@ -8,7 +8,7 @@ import { posun, textPoradia, type Smer } from './poradie'
 /**
  * Zmena poradia v zoznamoch Správy: tlačidlá Hore / Dole (ovládateľné klávesnicou), okamžitý posun v zozname,
  * ukladanie na server za sebou (rýchle klikanie nepreskočí ani neprehádže poradie), návrat focusu na to isté
- * tlačidlo po presune riadku a oznámenie nového miesta pre čítačky.
+ * tlačidlo po presune riadku (aj na okraji) a oznámenie nového miesta pre čítačky.
  */
 
 const TLACIDLO = 'grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-card-2 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
@@ -70,7 +70,7 @@ export type VysledokZoradenia<T> = { ok: true; zoznam: T[] } | { ok: false; spra
  * Stav poradia zoznamu: `posun(index, smer)` posunie riadok hneď (optimisticky), uloží celé poradie cez `uloz`
  * (za sebou, nie súbežne) a po poslednej odpovedi prevezme zoznam zo servera. Pri chybe vráti posledné potvrdené
  * poradie a zavolá `onChyba`. `oznam` = text pre `role="status"` (čítačky), `kontajner` = callback ref prvku so
- * zoznamom (v ňom sa po presune hľadá tlačidlo na návrat focusu).
+ * zoznamom (v ňom sa po presune hľadá tlačidlo na návrat focusu), `uklada` = poradie sa práve ukladá (`aria-busy`).
  */
 export function usePoradie<T>({
   polozky,
@@ -96,22 +96,21 @@ export function usePoradie<T>({
     kontajner.current = el
   }, [])
   const [oznam, setOznam] = useState('')
+  const [uklada, setUklada] = useState(false)
 
   // zoznam zo servera (založenie, úprava, odpoveď poradia) je potvrdený, kým nečaká žiadny posun
   useEffect(() => {
     if (cakajuce.current === 0) potvrdene.current = polozky
   }, [polozky])
 
-  // presun riadku v DOM zoberie focus – vráti sa na to isté tlačidlo (na okraji na opačné)
+  // presun riadku v DOM zoberie focus – vráti sa na to isté tlačidlo
   useLayoutEffect(() => {
     const f = fokus.current
     if (!f || !kontajner.current) return
     fokus.current = null
     const skupina = [...kontajner.current.querySelectorAll<HTMLElement>('[data-poradie]')].find((el) => el.dataset.poradie === f.kluc)
-    const tlacidlo = skupina?.querySelector<HTMLButtonElement>(`[data-smer="${f.smer}"]`)
-    if (!tlacidlo) return
-    if (tlacidlo.getAttribute('aria-disabled') === 'true') skupina?.querySelector<HTMLButtonElement>(`[data-smer="${f.smer === 'hore' ? 'dole' : 'hore'}"]`)?.focus()
-    else tlacidlo.focus()
+    // aj na okraji ostáva focus na tom istom tlačidle (je `aria-disabled`, nie `disabled`)
+    skupina?.querySelector<HTMLButtonElement>(`[data-smer="${f.smer}"]`)?.focus()
   }, [polozky])
 
   const posunRiadok = useCallback(
@@ -123,6 +122,7 @@ export function usePoradie<T>({
       nastav(novy)
       setOznam(textPoradia(nazov(riadok), smer === 'hore' ? index - 1 : index + 1, novy.length))
       cakajuce.current += 1
+      setUklada(true)
       fronta.current = fronta.current.then(async () => {
         let v: VysledokZoradenia<T>
         try {
@@ -131,6 +131,7 @@ export function usePoradie<T>({
           v = { ok: false, sprava: 'Poradie sa nepodarilo uložiť. Skontrolujte pripojenie a skúste to znova.' }
         }
         cakajuce.current -= 1
+        if (cakajuce.current === 0) setUklada(false)
         if (v.ok) {
           potvrdene.current = v.zoznam
           if (cakajuce.current === 0) nastav(v.zoznam)
@@ -143,7 +144,7 @@ export function usePoradie<T>({
     [polozky, nastav, kluc, nazov, uloz, onChyba],
   )
 
-  return { posun: posunRiadok, oznam, kontajner: nastavKontajner }
+  return { posun: posunRiadok, oznam, kontajner: nastavKontajner, uklada }
 }
 
 /** Oznámenie pre čítačky (posun v poradí) – neviditeľné. */

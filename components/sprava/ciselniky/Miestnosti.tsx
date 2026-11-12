@@ -51,6 +51,7 @@ export function Miestnosti({ miestnosti: pociatocne, upravy }: { miestnosti: Sab
         otvoreny={otvorena}
         onOtvor={setOtvorena}
         posun={poradie.posun}
+        uklada={poradie.uklada}
         kontajner={poradie.kontajner}
         prazdny="Číselník je prázdny. Pridajte prvú miestnosť, napríklad „1.01 Chodba“."
         editor={(m) => (

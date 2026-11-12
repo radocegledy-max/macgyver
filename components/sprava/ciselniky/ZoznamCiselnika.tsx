@@ -34,6 +34,8 @@ export type ZoznamCiselnikaProps<T> = {
   /** obsah úpravy riadku (pod riadkom na sivom podklade) */
   editor: (t: T) => ReactNode
   posun: (index: number, smer: Smer) => void
+  /** poradie sa práve ukladá (`aria-busy` zoznamu) */
+  uklada?: boolean
   /** callback ref zoznamu (návrat focusu po presune) */
   kontajner: (el: HTMLElement | null) => void
   /** text, keď je zoznam prázdny */
@@ -58,7 +60,7 @@ export function ZoznamCiselnika<T>({ kontajner, ...p }: ZoznamCiselnikaProps<T>)
     )
   }
   return (
-    <div ref={kontajner}>
+    <div ref={kontajner} aria-busy={p.uklada || undefined} data-rz="zoznam-ciselnika">
       <div aria-hidden="true" className={cx(HLAVICKA_STLPCOV, 'md:grid', stlpce)}>
         <span>Por.</span>
         <span>{p.stlpce[0]}</span>

@@ -27,7 +27,7 @@ function zapisDoAdresy(druh: DruhCiselnika, modulKod: string) {
   p.set('ciselnik', druh)
   if (druh === 'sekcie') p.set('konfigurator', modulKod)
   else p.delete('konfigurator')
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}?${p.toString()}`)
+  window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`)
 }
 
 /**

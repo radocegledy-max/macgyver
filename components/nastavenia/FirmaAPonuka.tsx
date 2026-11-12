@@ -104,6 +104,7 @@ function KartaTextovPonuky({
         className="mt-4 grid gap-3"
         onSubmit={async (e) => {
           e.preventDefault()
+          if (hlasenie?.druh === 'pracuje') return
           const dni = polia.platnostDni.trim()
           const platnostDni = /^\d+$/.test(dni) ? Number(dni) : Number.NaN
           const vstup = { uvod: polia.uvod, zaver: polia.zaver, platnostDni }
@@ -158,7 +159,7 @@ function KartaTextovPonuky({
         />
         <RiadokStavu hlasenie={hlasenie} />
         <div>
-          <Button type="submit" size="md" disabled={hlasenie?.druh === 'pracuje'}>
+          <Button type="submit" size="md" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
             Uložiť texty ponuky
           </Button>
         </div>

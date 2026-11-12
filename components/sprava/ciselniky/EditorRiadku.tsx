@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 
 /**
+ * Tlačidlá počas ukladania nie sú `disabled` (focus by spadol na `body`), ale `aria-disabled` a klik nič neurobí.
+ *
  * Úprava riadku číselníka pod riadkom: polia, Uložiť / Zrušiť (Enter uloží, Esc zavrie a focus sa vráti na
  * „Upraviť“), stav riadku s jednou vetou, čo deaktivácia znamená, a tichý riadok hlásenia.
  */
@@ -32,9 +34,16 @@ export function EditorRiadku({
 }) {
   const formular = useRef<HTMLFormElement>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
-  // focus do prvého poľa pri otvorení
-  useEffect(() => {
+  // focus do prvého poľa pri otvorení; po zatvorení (Uložiť, Zrušiť, Esc) späť na „Upraviť“ riadku, ak by inak
+  // spadol na začiatok stránky
+  useLayoutEffect(() => {
+    const tlacidlo = formular.current?.closest('li')?.querySelector<HTMLButtonElement>('button[aria-expanded]')
     formular.current?.querySelector<HTMLInputElement>('input')?.focus()
+    return () => {
+      requestAnimationFrame(() => {
+        if (tlacidlo?.isConnected && (document.activeElement === document.body || document.activeElement === null)) tlacidlo.focus()
+      })
+    }
   }, [])
   const zrus = () => {
     // focus späť na „Upraviť“ riadku (editor zmizne)
@@ -50,7 +59,7 @@ export function EditorRiadku({
         aria-label={nazov}
         onSubmit={(e) => {
           e.preventDefault()
-          onUloz()
+          if (!pracuje) onUloz()
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
@@ -62,7 +71,7 @@ export function EditorRiadku({
         <div className="flex flex-wrap items-start gap-3">
           {children}
           <div className="mt-5 flex gap-2">
-            <Button type="submit" size="md" disabled={pracuje}>
+            <Button type="submit" size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
               Uložiť
             </Button>
             <Button variant="plain" size="md" onClick={zrus}>
@@ -73,7 +82,15 @@ export function EditorRiadku({
       </form>
       <RiadokStavu hlasenie={hlasenie} />
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
-        <Button variant="plain" size="md" disabled={pracuje} onClick={onPrepniAktivnu}>
+        <Button
+          variant="plain"
+          size="md"
+          aria-disabled={pracuje || undefined}
+          onClick={() => {
+            if (!pracuje) onPrepniAktivnu()
+          }}
+          className="aria-disabled:cursor-default aria-disabled:opacity-50"
+        >
           {aktivna ? 'Deaktivovať' : 'Aktivovať'}
         </Button>
         <p className="min-w-0 flex-1 basis-60 text-xs text-ink-2">{popisStavu}</p>
@@ -102,7 +119,7 @@ export function PridanieDoCiselnika({
       aria-label={nazov}
       onSubmit={(e) => {
         e.preventDefault()
-        onPridaj()
+        if (hlasenie?.druh !== 'pracuje') onPridaj()
       }}
       className="mt-4 rounded-2xl bg-card-2 p-3 md:p-4"
     >
@@ -111,7 +128,7 @@ export function PridanieDoCiselnika({
       </p>
       <div className="mt-2 flex flex-wrap items-start gap-3 [&>div]:min-w-0">
         {children}
-        <Button type="submit" size="md" disabled={hlasenie?.druh === 'pracuje'} className="mt-5">
+        <Button type="submit" size="md" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="mt-5 aria-disabled:cursor-default aria-disabled:opacity-50">
           {tlacidlo}
         </Button>
       </div>

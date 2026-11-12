@@ -24,6 +24,29 @@ export type PanelSpravyProps = {
  * krížik zavrú, focus ide na prvé pole (alebo prvok s `data-autofocus`) a po zatvorení sa vráti na tlačidlo, ktoré
  * panel otvorilo. Nábeh ako panel asistenta (opacity, x 36 → 0, 240 ms; pri obmedzenom pohybe nič).
  */
+/** Koľko panelov je otvorených (aj krátko dva naraz pri prekreslení) – pozadie sa odblokuje až po poslednom. */
+let otvorenych = 0
+const ZNACKA = 'data-inert-panel'
+
+/** Celý obsah `body` okrem panelov dostane `inert` (iba prvky, ktoré inert ešte nemali – tie sa označia). */
+function zablokujPozadie() {
+  otvorenych += 1
+  for (const el of document.body.children) {
+    if (!(el instanceof HTMLElement) || el.dataset.rz === 'panel-spravy-pozadie' || el.hasAttribute('inert')) continue
+    el.setAttribute('inert', '')
+    el.setAttribute(ZNACKA, '')
+  }
+}
+
+function odblokujPozadie() {
+  otvorenych = Math.max(0, otvorenych - 1)
+  if (otvorenych > 0) return
+  for (const el of document.querySelectorAll(`[${ZNACKA}]`)) {
+    el.removeAttribute('inert')
+    el.removeAttribute(ZNACKA)
+  }
+}
+
 export function PanelSpravy(props: PanelSpravyProps) {
   // panel sa otvára až akciou používateľa (nikdy pri vykreslení na serveri)
   return typeof document === 'undefined' ? null : createPortal(<Panel {...props} />, document.body)
@@ -31,7 +54,6 @@ export function PanelSpravy(props: PanelSpravyProps) {
 
 function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
   const id = useId()
-  const pozadie = useRef<HTMLDivElement>(null)
   const zavri = useRef(onZavri)
   useEffect(() => {
     zavri.current = onZavri
@@ -54,23 +76,28 @@ function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
   // obsah stránky pod panelom je nedostupný (čítačky aj Tab); focus dnu, po zatvorení späť
   useLayoutEffect(() => {
     const predtym = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const ostatne = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== pozadie.current && !el.hasAttribute('inert'))
-    for (const el of ostatne) el.setAttribute('inert', '')
+    zablokujPozadie()
     const panel = ref.current
     const prvy = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>('input, textarea, select') ?? panel?.querySelector<HTMLElement>(FOKUSOVATELNE)
     prvy?.focus({ preventScroll: true })
     return () => {
-      for (const el of ostatne) el.removeAttribute('inert')
-      if (predtym?.isConnected) predtym.focus({ preventScroll: true })
+      odblokujPozadie()
+      if (predtym?.isConnected && !panel?.contains(predtym)) predtym.focus({ preventScroll: true })
     }
   }, [ref])
 
-  const naKlaves = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Escape' && !e.defaultPrevented) {
+  // Esc zavrie panel, aj keď focus nie je v ňom (napr. po kliknutí na pozadie panela)
+  useEffect(() => {
+    const naEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
       e.preventDefault()
       zavri.current()
-      return
     }
+    document.addEventListener('keydown', naEsc)
+    return () => document.removeEventListener('keydown', naEsc)
+  }, [])
+
+  const naKlaves = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Tab' || !ref.current) return
     const prvky = [...ref.current.querySelectorAll<HTMLElement>(FOKUSOVATELNE)].filter((el) => el.offsetParent !== null)
     const prvy = prvky[0]
@@ -87,7 +114,6 @@ function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
 
   return (
     <div
-      ref={pozadie}
       data-rz="panel-spravy-pozadie"
       className="fixed inset-0 z-[70] flex justify-end bg-black/50 md:p-3"
       onMouseDown={(e) => {

@@ -56,6 +56,7 @@ export function MerneJednotky({ jednotky: pociatocne, upravy }: { jednotky: Mern
         otvoreny={otvorena}
         onOtvor={setOtvorena}
         posun={poradie.posun}
+        uklada={poradie.uklada}
         kontajner={poradie.kontajner}
         prazdny="Číselník je prázdny. Pridajte prvú jednotku, napríklad „m²“."
         editor={(j) => (
