@@ -10,6 +10,7 @@ import { auth } from '@/lib/auth/server'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { formatCasu, popisZariadenia } from '@/lib/auth/zariadenie'
 import { TRASY } from '@/lib/moduly'
+import { vidiSpravu } from '@/lib/pohlady/sprava'
 
 export const metadata: Metadata = { title: 'Môj účet' }
 
@@ -35,11 +36,11 @@ export default async function StrankaUctu() {
     <main data-g="rezia" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
       <p className="text-sm font-medium text-ink-2">
         Účet · {NAZVY_ROL[pouzivatel.rola]}
-        {pouzivatel.rola === 'admin' && (
+        {vidiSpravu(pouzivatel.rola) && (
           <>
             {' · '}
-            <Link href={TRASY.nastavenia} className="rounded-md underline-offset-2 hover:text-ink hover:underline">
-              Nastavenia aplikácie
+            <Link href={TRASY.sprava} className="rounded-md underline-offset-2 hover:text-ink hover:underline">
+              Správa aplikácie
             </Link>
           </>
         )}

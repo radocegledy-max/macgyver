@@ -101,7 +101,7 @@ const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).to
 const spat = (page: Page) => page.locator('[data-rz="konfigurator"]').getByRole('button', { name: /^Späť/ })
 
 async function otvorModul(page: Page, kod: string) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, `/modul/${kod}`)
   await pockajNaHydrataciu(page)

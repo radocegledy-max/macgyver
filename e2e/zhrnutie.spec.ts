@@ -33,7 +33,7 @@ test.afterEach(async () => {
 })
 
 async function otvor(page: Page, cesta = '/zhrnutie') {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, cesta)
 }

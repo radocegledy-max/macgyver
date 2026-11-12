@@ -55,7 +55,7 @@ test.afterEach(async () => {
 
 /** Aktivuje testovaciu zákazku (cookie) a otvorí Stavbu; počká na hydratáciu. */
 async function otvor(page: Page) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, '/modul/stavba-praca')
   await pripravena(page)
@@ -457,7 +457,7 @@ test.describe('rozcestník', () => {
   })
 
   test('„Zostáva doriešiť“ otvorí Stavbu na prvej položke bez ceny', async ({ page }) => {
-    await otvorStranku(page, `/zakazky/${zakazkaId}`)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
     await expect.poll(() => focus(page)).toBe(sirka(page) >= 1280 ? `${P.vzduchotechnika}|1` : `${P.vzduchotechnika}|c`)

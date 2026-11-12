@@ -9,7 +9,8 @@ import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E, STAV_PRIHLASENIA } from '
 import { expect, test } from './priprava/test'
 
 /**
- * Nastavenia (iba Admin), pätička shellu, paleta Ctrl K a Môj účet v shelli (R20).
+ * Nastavenia v Správe (Firma a ponuka, AI – iba Admin), pätička shellu, paleta Ctrl K a Môj účet v shelli (R20).
+ * Rám Správy (navigácia, úvodná stránka, presmerovania, oprávnenia) testuje e2e/sprava-ram.spec.ts.
  * Testy, ktoré menia Nastavenia, ich na konci vrátia (obnovNastavenia) – ostatné testy rátajú s DPH 23 % a bez minima.
  * Funkčné toky bežia iba v desk-1440; rozloženie obrazoviek správy pri 1 440 / 1 024 / 390 px vo všetkých projektoch.
  */
@@ -55,8 +56,8 @@ test.describe('Admin', () => {
   test('údaje firmy a logo → PDF ich obsahuje a zástupné texty zmiznú', async ({ page }) => {
     iba1440()
     const chyby = sledujChyby(page)
-    await otvorStranku(page, '/nastavenia')
-    await expect(page.getByRole('heading', { level: 1, name: 'Nastavenia' })).toBeVisible()
+    await otvorStranku(page, '/sprava/firma')
+    await expect(page.getByRole('heading', { level: 1, name: 'Firma a ponuka' })).toBeVisible()
     const chybaju = page.getByRole('list', { name: 'Chýbajúce údaje firmy' })
     await expect(chybaju.getByRole('listitem')).toHaveText(['[LOGO FIRMY]', '[NÁZOV FIRMY]', '[ADRESA FIRMY]', '[IČO]', '[DIČ]', '[IČ DPH]'])
     const pred = await textPdf(page)
@@ -106,7 +107,7 @@ test.describe('Admin', () => {
     iba1440()
     const nazov = 'E2E Nastavenia DPH 20'
     try {
-      await otvorStranku(page, '/nastavenia')
+      await otvorStranku(page, '/sprava/firma')
       const rozpocty = page.getByRole('form', { name: 'Rozpočty' })
       await expect(rozpocty.getByLabel('Predvolená sadzba DPH')).toHaveValue('23')
       await rozpocty.getByLabel('Predvolená sadzba DPH').fill('20')
@@ -132,13 +133,13 @@ test.describe('Admin', () => {
     const nazov = 'E2E Nastavenia minimum'
     const id = await zalozZakazkuZoVzoru(nazov)
     try {
-      await otvorStranku(page, `/zakazky/${id}`)
+      await otvorStranku(page, `/zakazky/${id}/otvorit`)
       const dlazdica = page.locator('[data-rz="hub"] [data-tile="3"]')
       await expect(dlazdica).toContainText('Hotové')
       await otvorStranku(page, '/modul/stavba-praca')
       await expect(page.locator('[data-rz="prirazka-pod-minimom"]')).toBeEmpty()
 
-      await otvorStranku(page, '/nastavenia')
+      await otvorStranku(page, '/sprava/firma')
       const rozpocty = page.getByRole('form', { name: 'Rozpočty' })
       await rozpocty.getByLabel('Minimálna prirážka').fill('25')
       await rozpocty.getByRole('button', { name: 'Uložiť rozpočty' }).click()
@@ -159,7 +160,7 @@ test.describe('Admin', () => {
     const nazov = 'E2E Nastavenia AI zákazky'
     const id = await zalozTestovaciuZakazku(nazov)
     try {
-      await otvorStranku(page, '/nastavenia')
+      await otvorStranku(page, '/sprava/ai')
       const ai = page.getByRole('form', { name: 'AI asistent' })
       await ai.getByRole('button', { name: 'Vypnutá' }).click()
       await ai.getByLabel('Denný limit tokenov na používateľa').fill('50 000')
@@ -173,9 +174,9 @@ test.describe('Admin', () => {
       await expect(page.getByRole('form', { name: 'AI asistent' }).getByRole('button', { name: 'Vypnutá' })).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByRole('form', { name: 'AI asistent' }).getByLabel('Denný limit tokenov na používateľa')).toHaveValue(/^50\s000$/)
 
-      // AI pre jednu zákazku (Prehľad zákaziek → Upraviť) – iba Admin
-      await otvorStranku(page, '/zakazky')
-      const karta = page.locator(`[data-zakazka="${id}"]`)
+      // AI pre jednu zákazku (detail zákazky → Klient → Upraviť) – iba Admin
+      await otvorStranku(page, `/zakazky/${id}`)
+      const karta = page.locator('[data-rz="klient-zakazky"]')
       await karta.getByRole('button', { name: `Upraviť – ${nazov}` }).click()
       const prepinac = karta.getByLabel('AI asistent pre túto zákazku')
       await expect(prepinac).toBeChecked()
@@ -187,40 +188,13 @@ test.describe('Admin', () => {
       await archivujZakazkyPodlaNazvu(nazov)
     }
   })
-
-  test('pätička a paleta: Nastavenia a Používatelia pre Admina', async ({ page }) => {
-    iba1440()
-    await otvorStranku(page, '/zakazky')
-    const pata = page.getByRole('contentinfo', { name: 'Účet' })
-    await expect(pata).toContainText(`Prihlásený: ${POUZIVATELIA_E2E.admin.meno}`)
-    await pata.getByRole('link', { name: 'Nastavenia' }).click()
-    await expect(page).toHaveURL(/\/nastavenia$/)
-    await expect(pata.getByRole('link', { name: 'Nastavenia' })).toHaveAttribute('aria-current', 'page')
-
-    await page.keyboard.press('Control+k')
-    const dialog = page.getByRole('dialog', { name: 'Hľadať' })
-    await dialog.getByRole('combobox').fill('použ')
-    await expect(dialog.getByRole('option')).toHaveText([/@\s*Používatelia\s*Správa/])
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/nastavenia\/pouzivatelia$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Používatelia' })).toBeVisible()
-  })
 })
 
 test.describe('Rozpočtár', () => {
-  test('na /nastavenia ani /nastavenia/pouzivatelia sa nedostane; pätička a paleta ich neponúkajú', async ({ page }) => {
+  test('pätička a paleta neponúkajú Nastavenia ani Používateľov', async ({ page }) => {
     iba1440()
     const chyby = sledujChyby(page)
-    for (const [cesta, nadpis] of [
-      ['/nastavenia', 'Nastavenia'],
-      ['/nastavenia/pouzivatelia', 'Používatelia'],
-    ] as const) {
-      const odpoved = await otvorStranku(page, cesta)
-      expect(odpoved?.status()).toBe(200)
-      await expect(page.getByRole('heading', { level: 1, name: nadpis })).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Nemáte oprávnenie' })).toBeVisible()
-      await expect(page.getByRole('form')).toHaveCount(0)
-    }
+    await otvorStranku(page, '/vymery')
     const pata = page.getByRole('contentinfo', { name: 'Účet' })
     await expect(pata).toContainText(`Prihlásený: ${POUZIVATELIA_E2E.rozpoctar.meno}`)
     await expect(pata.getByRole('link', { name: 'Môj účet' })).toBeVisible()
@@ -229,10 +203,10 @@ test.describe('Rozpočtár', () => {
 
     await page.keyboard.press('Control+k')
     const dialog = page.getByRole('dialog', { name: 'Hľadať' })
-    // „nastav“ nájde iba položky modulov („Osadenie a nastavenie …“), nie Nastavenia ani Používateľov
+    // „nastav“ nájde iba položky modulov („Osadenie a nastavenie …“), nie obrazovky Správy
     await dialog.getByRole('combobox').fill('nastav')
     await expect(dialog.getByRole('option').first()).toBeVisible()
-    await expect(dialog.getByRole('option', { name: /Nastavenia\s*Správa/ })).toHaveCount(0)
+    await expect(dialog.getByRole('option', { name: /Správa$/ })).toHaveCount(0)
     await dialog.getByRole('combobox').fill('použ')
     await expect(dialog.getByRole('option', { name: /Používatelia/ })).toHaveCount(0)
     await dialog.getByRole('combobox').fill('účet')
@@ -323,7 +297,7 @@ test.describe('odhlásenie z pätičky a z palety', () => {
 test.describe('rozloženie obrazoviek správy', () => {
   test.use({ storageState: STAV_PRIHLASENIA.admin })
 
-  for (const cesta of ['/nastavenia', '/nastavenia/pouzivatelia', '/ucet']) {
+  for (const cesta of ['/sprava', '/sprava/firma', '/sprava/ai', '/sprava/pouzivatelia', '/ucet']) {
     test(`${cesta}: bez vodorovného posuvu, bez chýb v konzole`, async ({ page }) => {
       const chyby = sledujChyby(page)
       await otvorStranku(page, cesta)

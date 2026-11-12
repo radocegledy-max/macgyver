@@ -26,7 +26,7 @@ const ZAMERNE_ROZDIELY: [hladaj: string, nahrad: string][] = [
   // prístupnosť (docs/ODCHYLKY.md): focus Tabom sa neschová pod lepiacu lištu (WCAG 2.4.11)…
   [
     '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n  }\n',
-    '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n    scroll-padding-top: 124px;\n    @media (width >= 48rem) {\n      scroll-padding-top: 72px;\n    }\n  }\n',
+    '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n    scroll-padding-top: 124px;\n    @media (width >= 64rem) {\n      scroll-padding-top: 72px;\n    }\n  }\n',
   ],
   // …a tlačidlo kalendára v poli dátumu má viditeľný focus (WCAG 2.4.7)
   [

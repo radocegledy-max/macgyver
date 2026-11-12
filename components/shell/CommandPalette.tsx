@@ -12,27 +12,37 @@ import { filtrujPaletu, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety 
 import { useStavPalety } from './PaletaProvider'
 
 const ZAKLAD = zakladnePolozkyPalety()
+const ZAKLAD_SO_SPRAVOU = zakladnePolozkyPalety({ sprava: true })
 const POPIS = 'Hľadať konfigurátor, obrazovku alebo položku'
 
 /**
- * Príkazová paleta Ctrl K (Main:839–863, logika Main:1392–1402 a Main:1508–1522).
+ * Príkazová paleta Ctrl K (Main:839–863, logika Main:1392–1402 a Main:1508–1522). `sprava` = v základe aj „Správa“
+ * (rola vidí aspoň jednu obrazovku Správy).
  * Vstup je combobox so zoznamom (listbox): šípky ↑/↓ cyklicky, Enter vykoná, Esc zavrie,
  * klik na pozadie zavrie. Focus ostáva v poli, aktívna položka je `aria-activedescendant`.
  */
-export function CommandPalette() {
+export function CommandPalette({ sprava = false }: { sprava?: boolean }) {
   const { otvorena, otvorenie, zavri, doplnkove } = useStavPalety()
   if (!otvorena) return null
-  return <OknoPalety key={otvorenie} doplnkove={doplnkove} zavri={zavri} />
+  return <OknoPalety key={otvorenie} zaklad={sprava ? ZAKLAD_SO_SPRAVOU : ZAKLAD} doplnkove={doplnkove} zavri={zavri} />
 }
 
-function OknoPalety({ doplnkove, zavri }: { doplnkove: readonly PolozkaPalety[]; zavri: () => void }) {
+function OknoPalety({
+  zaklad,
+  doplnkove,
+  zavri,
+}: {
+  zaklad: readonly PolozkaPalety[]
+  doplnkove: readonly PolozkaPalety[]
+  zavri: () => void
+}) {
   const router = useRouter()
   const id = useId()
   const [dopyt, setDopyt] = useState('')
   const [aktivna, setAktivna] = useState(0)
   const vstup = useRef<HTMLInputElement>(null)
 
-  const vsetky = useMemo(() => [...ZAKLAD, ...doplnkove], [doplnkove])
+  const vsetky = useMemo(() => [...zaklad, ...doplnkove], [zaklad, doplnkove])
   const vysledky = useMemo(() => filtrujPaletu(vsetky, dopyt), [vsetky, dopyt])
   const idPolozky = (i: number) => `${id}-p${i}`
 

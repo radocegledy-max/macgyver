@@ -7,8 +7,9 @@ import { zoznamZakaziek } from '@/lib/data/zakazky'
 export const metadata: Metadata = { title: 'Prehľad zákaziek' }
 
 /**
- * Prehľad zákaziek (Main:256–285, R34). Funguje aj bez aktívnej zákazky (prázdna databáza) – nepotrebuje obchod
- * rozpočtu. Zákazky, archivované zákazky a právo meniť načíta server; verzie dočíta panel karty.
+ * Prehľad zákaziek – evidencia (Main:256–285, R34, Koncept 2 §5). Funguje aj bez aktívnej zákazky (prázdna databáza)
+ * – nepotrebuje obchod rozpočtu. Zákazky, archivované zákazky a právo meniť načíta server; filtre, hľadanie
+ * a triedenie bežia v prehliadači. Detail zákazky je na `/zakazky/[id]`.
  */
 export default async function ZakazkyStranka() {
   const pouzivatel = await vyzadujPouzivatela()
@@ -24,9 +25,7 @@ export default async function ZakazkyStranka() {
         zakazky={zakazky}
         archivovane={archivovane}
         aktivnaId={aktivny?.zakazka.id ?? null}
-        aktivnaVerziaId={aktivny?.verzia.id ?? null}
         upravy={upravy}
-        admin={pouzivatel.rola === 'admin'}
       />
     </main>
   )

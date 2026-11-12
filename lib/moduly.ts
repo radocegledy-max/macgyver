@@ -87,13 +87,25 @@ export const TRASY = {
   rozcestnik: '/',
   vymery: '/vymery',
   zhrnutie: '/zhrnutie',
+  /** ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5) */
+  ponuka: '/ponuka',
   zakazky: '/zakazky',
+  /** detail zákazky v evidencii (zákazku neaktivuje) */
+  zakazka: (id: string) => `/zakazky/${id}`,
+  /**
+   * aktivuje zákazku (cookie) a otvorí rozcestník; s `verziaId` konkrétnu verziu (inak vždy poslednú),
+   * s `ciel` namiesto rozcestníka Ponuku, Výmery alebo Zhrnutie
+   */
+  otvoritZakazku: (id: string, { verziaId, ciel }: { verziaId?: string | null; ciel?: 'ponuka' | 'vymery' | 'zhrnutie' } = {}) => {
+    const parametre = new URLSearchParams({ ...(verziaId ? { verzia: verziaId } : {}), ...(ciel ? { ciel } : {}) }).toString()
+    return `/zakazky/${id}/otvorit${parametre ? `?${parametre}` : ''}`
+  },
   novy: '/novy',
   modul: (kod: string) => `/modul/${kod}`,
-  /** správa a účet (R20): pätička shellu a paleta Ctrl K, nie horná lišta */
+  /** účet (R20): pätička shellu a paleta Ctrl K */
   ucet: '/ucet',
-  nastavenia: '/nastavenia',
-  pouzivatelia: '/nastavenia/pouzivatelia',
+  /** Správa (Koncept 2 §4); trasy jej obrazoviek sú v zozname `lib/pohlady/sprava.ts` */
+  sprava: '/sprava',
 } as const
 
 /** Trasa, ktorá sa vykresľuje v prekrytí nad rozcestníkom (R13). */

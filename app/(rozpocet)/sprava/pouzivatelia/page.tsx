@@ -1,0 +1,22 @@
+import type { Metadata } from 'next'
+import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
+import { SpravaPouzivatelov } from '@/components/pouzivatelia/SpravaPouzivatelov'
+import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
+import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { zoznamPouzivatelov } from '@/lib/data/pouzivatelia'
+import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
+
+const OBRAZOVKA = obrazovkaSpravy('pouzivatelia')
+export const metadata: Metadata = { title: OBRAZOVKA.nazov }
+
+/**
+ * Správa · Používatelia (R20, dnešné /nastavenia/pouzivatelia) – iba Admin: zoznam, založenie s dočasným heslom,
+ * zmena roly, reset hesla, deaktivácia a aktivácia.
+ */
+export default async function PouzivateliaStranka() {
+  const pouzivatel = await vyzadujPouzivatela()
+  if (!smieVidietSpravu('pouzivatelia', pouzivatel.rola)) return <BezOpravnenia nazov={OBRAZOVKA.nazov} />
+  const zoznam = await zoznamPouzivatelov()
+  if (!zoznam.ok) return zoznam.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={zoznam.sprava} />
+  return <SpravaPouzivatelov pouzivatelia={zoznam.pouzivatelia} />
+}
