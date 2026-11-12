@@ -173,7 +173,7 @@ Zákazka: náklad 55 472,01 €, bez DPH **66 131,21 €**, DPH 15 210,18 €, s
 | R45 | Výmery zákazky: tlačidlo ⋯ na karte (úprava výrazu, odstránenie výmery) a „Pridať výmeru“ – operácie `vymera.*` potrebujú ovládanie; poskladané z prvkov dizajnu. |
 | R46 | Sprievodca: pole „Názov zákazky“ pred založením (nová zákazka potrebuje názov, AI sa neposiela) a časť „Poradie krokov“ v pláne. PROMPT §6 poradie krokov nemenuje, žiada ho starší prompt (staršie zadanie, riadok 50) – doplnok plánu, dizajn ho nemá. |
 | R47 | Náhľad pre klienta a PDF: sumy riadkov sa rozpočítajú na centy metódou najväčších zvyškov (`lib/klient/zaokruhlenie.ts`), aby súčet riadkov dal súčet sekcie z enginu; riadok sa preto môže líšiť o 0,01 € od samostatne zaokrúhlenej hodnoty (napr. 130,81 € namiesto 130,80 €). Čaká na potvrdenie zadávateľa. |
-| R48 | Stavba: „Pridať poznámku“ a „Pridať splátku“ (riadok ako „Pridať položku“, R23), odstránenie krížikom (ghost + ikona ako Zavrieť) a pole udalosti splátky (typografia riadku pod podielom). Sprievodca: tiché riadky upozornení nad plánom (R28), čo sa z odhadu nedá určiť. |
+| R48 | Stavba: „Pridať poznámku“ a „Pridať splátku“ (riadok ako „Pridať položku“, R23), odstránenie krížikom (ghost + ikona ako Zavrieť) a viacriadkové pole udalosti splátky (písmo, riadkovanie a zalomenie ako text pod podielom v dizajne). Sprievodca: tiché riadky upozornení nad plánom (R28), čo sa z odhadu nedá určiť. |
 
 ---
 
