@@ -53,8 +53,12 @@ AuditLog). Komponenty nič nepočítajú, iba formátujú výsledok enginu.
   import hárku. Preto má pás „Výmery bytu“ vo vzorovej zákazke iba Stavba (R50).
 - **Krátke názvy výmer** v čipoch výrazu (`KRATKE_NAZVY` v `lib/konfigurator/vymery.ts`: Steny, Stropy, Laminát …) – sú
   pri výmerach, nie pri module, platia všade.
-- **Pravidlá súvislostí a úvodné položky sprievodcu** (`lib/ai/suvislosti.ts`, `lib/ai/rozsah-odhadu.ts`) – vlastní
-  ich `lib/ai`; konfigurátor ukáže, čo pre modul vrátia (bez pravidiel „Žiadne súvislosti na kontrolu.“).
+- **Texty súvislostí Stavby podľa dizajnu** (stierkovanie → penetrácia, obklad → špárovanie a silikón, dlažba →
+  nivelácia, sprcha → hydroizolácia). Pravidlá súvislostí už nie sú iba pre Stavbu: `lib/ai/suvislosti.ts` má
+  pravidlá aj pre Batérie a sanitu, Elektroinštaláciu, Podlahu, Svietidlá, Dvere, kuchyňu, Vstavaný nábytok,
+  Elektrospotrebiče a Mobiliár vrátane požiadaviek cez dva konfigurátory (dvere → osadenie v Stavbe – práca: poznámka
+  bez „Pridať položku“). Vlastní ich `lib/ai` spolu s úvodnými položkami sprievodcu (`lib/ai/rozsah-odhadu.ts`);
+  panel asistenta ukáže, čo pre otvorený modul vrátia (modul bez pravidiel: „Žiadne súvislosti na kontrolu.“).
 - **Ukážkový príkaz asistenta** „zaokrúhli predaj na 9 000 €“ (placeholder a prázdne pole, R27) je text dizajnu Stavby
   a ostáva rovnaký vo všetkých moduloch.
 - **Testy zlatých súčtov Stavby** (`e2e/stavba.spec.ts`, `lib/import/vzor.test.ts`).
