@@ -91,7 +91,7 @@ export function PohladKonfigurator() {
       )}
       <div
         data-rise
-        className="mt-4 grid items-start gap-4 @lap:grid-cols-[15rem_minmax(0,1fr)] @desk:grid-cols-[16rem_minmax(0,1fr)_20rem]"
+        className="mt-4 grid items-start gap-4 @lap:grid-cols-[15rem_minmax(0,1fr)] @desk:grid-cols-[16rem_minmax(0,1fr)_21rem]"
       >
         <KrokyKonfiguratora kroky={kroky} aktivny={aktivny} vm={vm} onVyber={vyberKrok} />
 
@@ -107,7 +107,7 @@ export function PohladKonfigurator() {
             </h2>
             {upravy && data.cennik !== null && data.cennik.pocetPoloziek > 0 && (
               <div className="flex w-full flex-wrap gap-2 @tab:w-auto">
-                <label className="relative block min-w-0 flex-1 @tab:w-64 @tab:flex-none">
+                <label className="relative block w-full min-w-0 @tab:w-64">
                   <span className="sr-only">Hľadať v cenníku</span>
                   <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
                   <input
@@ -125,7 +125,7 @@ export function PohladKonfigurator() {
                   />
                 </label>
                 {dodavatelia.length > 1 && (
-                  <label className="block min-w-0 flex-1 @tab:w-48 @tab:flex-none">
+                  <label className="block w-full min-w-0 @tab:w-48">
                     <span className="sr-only">Dodávateľ</span>
                     <select
                       value={dodavatel}

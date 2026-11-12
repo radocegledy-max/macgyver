@@ -63,7 +63,11 @@ export function SuhrnKonfiguratora() {
     <aside aria-label="Súhrn konfigurátora" className="hidden rounded-3xl bg-card p-5 elev-card @desk:sticky @desk:top-4 @desk:block">
       <p className="text-[13px] text-ink-2">Predaj bez DPH</p>
       <Suma hodnota={vm.predaj.zaokruhlene} className="font-display text-[34px] font-extrabold leading-10 tracking-tight num" />
-      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+      <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'xl', className: 'mt-4' })}>
+        Ponuka pre klienta
+        <Icon name="sipkaVpravo" size={16} />
+      </Link>
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
         <div>
           <p className="text-xs text-ink-2">Náklad</p>
           <Suma hodnota={vm.naklad.zaokruhlene} className="text-[15px] font-semibold whitespace-nowrap num" />
@@ -78,18 +82,15 @@ export function SuhrnKonfiguratora() {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-        <Upozornenia bezCeny={vm.bezCeny} bezMnozstva={vm.bezMnozstva} />
+        <Upozornenia bezCeny={vm.bezCeny} bezMnozstva={vm.bezMnozstva} kompaktne />
       </div>
-      <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'xl', className: 'mt-4' })}>
-        Ponuka pre klienta
-        <Icon name="sipkaVpravo" size={16} />
-      </Link>
-      <button type="button" onClick={() => nastavPohlad('klient')} className={buttonClass({ variant: 'secondary', size: 'xl', className: 'mt-2' })}>
-        Náhľad tohto konfigurátora
-      </button>
-      <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-card-2 p-3">
+      {/* názov nad posuvníkom, presné pole vedľa neho (úzka karta) */}
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-2xl bg-card-2 p-3 [&>input]:w-full [&>input]:min-w-0 [&>label:first-child]:col-span-2 [&>label:last-child]:bg-card">
         <MarkupControl />
       </div>
+      <button type="button" onClick={() => nastavPohlad('klient')} className={buttonClass({ variant: 'secondary', size: 'xl', className: 'mt-3' })}>
+        Náhľad tohto konfigurátora
+      </button>
     </aside>
   )
 }
@@ -123,7 +124,7 @@ export function PasSuhrnu() {
               Náhľad
             </button>
           </span>
-          <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'md' })}>
+          <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'sm' })}>
             Ponuka pre klienta
           </Link>
         </span>
