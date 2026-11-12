@@ -25,23 +25,24 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
           <p className="font-display text-lg font-bold">{h.cisloPonuky}</p>
         </div>
       </header>
+      {/* štítky blokov sú odseky, nie nadpisy – poradie nadpisov ostáva h1 obrazovky → h2 zákazky (axe heading-order) */}
       <div className="mt-6 grid gap-5 text-sm @tab:grid-cols-3">
-        <section>
-          <h3 className={NADPIS_BLOKU}>Dodávateľ</h3>
+        <div>
+          <p className={NADPIS_BLOKU}>Dodávateľ</p>
           <p className="mt-1 font-semibold">{h.firma.nazov}</p>
           <p className="whitespace-pre-line text-ink-2">{h.firma.adresa}</p>
           <p className="text-ink-2">
             IČO {h.firma.ico} · DIČ {h.firma.dic}
           </p>
           <p className="text-ink-2">IČ DPH {h.firma.icDph}</p>
-        </section>
-        <section>
-          <h3 className={NADPIS_BLOKU}>Odberateľ</h3>
+        </div>
+        <div>
+          <p className={NADPIS_BLOKU}>Odberateľ</p>
           <p className="mt-1 font-semibold">{h.klient}</p>
           <p className="whitespace-pre-line text-ink-2">{h.adresa}</p>
-        </section>
-        <section>
-          <h3 className={NADPIS_BLOKU}>Ponuka</h3>
+        </div>
+        <div>
+          <p className={NADPIS_BLOKU}>Ponuka</p>
           <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
             <dt className="text-ink-2">Dátum vystavenia</dt>
             <dd className="text-right num">{textDatumu(h.datum)}</dd>
@@ -50,7 +51,7 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
             <dt className="text-ink-2">Verzia</dt>
             <dd className="text-right num">{h.verzia}</dd>
           </dl>
-        </section>
+        </div>
       </div>
       <h2 className="mt-8 font-display text-[26px] font-extrabold tracking-tight">{h.zakazka}</h2>
       <p className="text-sm text-ink-2">
