@@ -3,7 +3,8 @@
  *
  * Do objektu sa kopírujú iba vymenované polia (predmet, množstvo, MJ, predajná cena, súčty z enginu, texty pre
  * klienta) – nákup, náklad, prirážka, marža, zisk, režim ceny, cenník, rabat, dodávateľ ani interná poznámka
- * nemajú v typoch `typy.ts` kam ísť.
+ * nemajú v typoch `typy.ts` kam ísť. Z `polozka.udaje` idú iba ďalšie údaje položky z `udajePolozky` (R54:
+ * miestnosť, výrobca, popis …); interné kľúče (`cislo`, `blok`, výrazy) a neznáme kľúče sa nekopírujú.
  *
  * Pravidlá zobrazenia (rozhodnutie pre klienta, náhľad = PDF):
  * - položka **bez ceny** sa zobrazí s „—“ v cene aj v sume (nie 0 €), náhľad na ňu interne upozorní;
@@ -18,6 +19,7 @@
 import type { Modul, Polozka, Rozpocet, Termin, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { fd, plural, vypocitajZakazku } from '@/lib/kalkulacia'
 import { centy, cislo, d, D } from '@/lib/kalkulacia/desatinne'
+import { udajePolozky } from '@/lib/konfigurator/udaje'
 import type {
   HlavickaPonuky,
   LogoFirmy,
@@ -28,6 +30,7 @@ import type {
   RiadokZhrnutia,
   SekciaPreKlienta,
   SumyPreKlienta,
+  UdajPreKlienta,
   ZhrnutiePonuky,
 } from './typy'
 import { rozpocitajCenty } from './zaokruhlenie'
@@ -102,6 +105,11 @@ export function textTerminu(t: Termin): string {
 
 type Zostavene = { obsah: ObsahModulu; upozornenia: string[] }
 
+/** Ďalšie údaje položky pre klienta: iba vyplnené polia z `udajePolozky`, každý údaj skopírovaný po poliach. */
+function udajePreKlienta(kod: string, p: Polozka): UdajPreKlienta[] {
+  return udajePolozky(kod, p.udaje).map(({ pole, popis, hodnota }) => ({ pole, popis, hodnota }))
+}
+
 function sumy(v: VysledokModulu | VysledokZakazky, sadzba: string): SumyPreKlienta {
   return { zaklad: v.dph.zaklad, sadzbaDph: sadzba, dph: v.dph.dph, sDph: v.dph.sDph }
 }
@@ -145,6 +153,7 @@ function zostavObsah(modul: Modul, v: VysledokModulu, sadzba: string): Zostavene
         spolu: sumyRiadkov.get(id) ?? null,
         vykres: p.vykres,
         poznamka: p.poznamka,
+        udaje: udajePreKlienta(modul.kod, p),
       }
     })
     return { nazov: s.nazov, spolu: sumySekcii[i] as string, polozky }
