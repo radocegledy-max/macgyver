@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { nahladModuluPreKlienta } from '@/lib/klient/akcie'
 import type { ModulPreKlienta } from '@/lib/klient/typy'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import {
   DOLOZKA_PRENESENIA,
   textCenyMj,
@@ -209,4 +210,17 @@ export function NahladPreKlienta({ kod, cakajNaUlozenie, zmena }: NahladPreKlien
       )}
     </>
   )
+}
+
+/**
+ * Náhľad pre klienta v konfigurátore (vnútri `ObchodProvider`): pred načítaním počká na uloženie zmien v obchode
+ * a obnoví sa pri každej zmene modulu (položky, poznámky, termín, splátky) aj jeho výsledku (výmery, prirážka).
+ * Zapojenie: `<KonfiguratorStavby nahladPreKlienta={<NahladPreKlientaVObchode kod={modul.kod} />} … />`.
+ */
+export function NahladPreKlientaVObchode({ kod }: { kod: string }) {
+  const obchod = useObchod()
+  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
+  const vysledok = useVysledok((v) => v.moduly[kod])
+  const zmena = useMemo(() => [modul, vysledok], [modul, vysledok])
+  return <NahladPreKlienta kod={kod} cakajNaUlozenie={() => obchod.cakajNaUlozenie()} zmena={zmena} />
 }
