@@ -11,6 +11,7 @@ import { novaPolozka, novyModul, novyRozpocet } from '@/lib/testy/tvorba'
 
 import { aplikujDavku } from './aplikuj'
 import { nastavVazbuPolozky, odstranPolozku, presunPolozku, upravUdajPolozky } from './polozky'
+import { rozdielDavky } from './rozdiel'
 import type { Operacia } from './typy'
 
 const R = malyRozpocet()
@@ -155,5 +156,15 @@ describe('odstranPolozku a presunPolozku (R58)', () => {
     expect(presunPolozku(R, 'm1', 'p1', 's1')).toEqual([])
     expect(presunPolozku(R, 'm1', 'p1', 't1')).toEqual([])
     expect(presunPolozku(R, 'm1', 'neexistuje', 's2')).toEqual([])
+  })
+
+  it('návrh AI na odstránenú položku: rozdiel návrhu je chyba, nie výnimka; po Späť platí znova, po presune ostáva', () => {
+    const navrh: Operacia[] = [{ typ: 'polozka.uprav', modul: 'm1', id: 'p2', zmeny: { nakupMj: '12' } }]
+    const bez = po(R, odstranPolozku(R, 'm1', 'p2'))
+    const v = rozdielDavky(bez.r, navrh)
+    expect(v.ok).toBe(false)
+    expect(v.ok ? null : v.chyba.kod).toBe('neexistuje')
+    expect(rozdielDavky(po(bez.r, bez.spat).r, navrh).ok).toBe(true)
+    expect(rozdielDavky(po(R, presunPolozku(R, 'm1', 'p2', 's3')).r, navrh).ok).toBe(true)
   })
 })

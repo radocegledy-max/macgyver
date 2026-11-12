@@ -247,7 +247,8 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await page.getByRole('button', { name: 'Detail položky Murovanie do hrúbky 50 mm' }).click()
     await expect(page.locator('[data-detail]')).toHaveCount(1)
     await page.keyboard.press('ControlOrMeta+k')
-    await page.getByRole('combobox').fill('konferencny stolik')
+    // otvorený detail má aj výbery (väzba na výmeru, presun) s rolou combobox – pole palety podľa názvu
+    await page.getByRole('combobox', { name: /^Hľadať konfigurátor/ }).fill('konferencny stolik')
     await expect(page.getByRole('option', { name: /Konferenčný stolík – Claris\s*Položka · Mobiliár/ })).toBeVisible()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL('/modul/mobiliar')
