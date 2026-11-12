@@ -232,10 +232,12 @@ function RiadokZmeny({ r }: { r: RiadokHistorie }) {
             {r.spatZnova && <Chip>{r.spatZnova}</Chip>}
           </span>
           <span className="min-w-0 xl:col-start-3 xl:row-start-1 xl:text-sm">
-            {r.zakazka ? (
+            {r.zakazka?.id ? (
               <Link href={TRASY.zakazka(r.zakazka.id)} className="text-ink underline-offset-2 hover:underline [overflow-wrap:anywhere]">
                 {r.zakazka.text}
               </Link>
+            ) : r.zakazka ? (
+              <span>{r.zakazka.text}</span>
             ) : (
               <span>Správa</span>
             )}

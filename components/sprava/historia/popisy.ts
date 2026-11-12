@@ -311,6 +311,43 @@ export function predmetZaznamu(z: Pick<ZaznamHistorie, 'entita' | 'entitaId' | '
 // Riadok histórie
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Entita, ktorej sa operácia týka predovšetkým (pri iných entitách tej istej dávky sa predmet doplní o druh). */
+const HLAVNA_ENTITA: Record<string, string> = {
+  polozka: 'polozka',
+  sekcia: 'sekcia',
+  vymera: 'vymera',
+  modul: 'modul',
+  rozpocet: 'verzia',
+  zakazka: 'zakazka',
+  verzia: 'verzia',
+  cennik: 'katalog_polozka',
+  dodavatel: 'dodavatel',
+  mj: 'merna_jednotka',
+  sablonaSekcie: 'sablona_sekcie',
+  sablonaMiestnosti: 'sablona_miestnosti',
+  konfigurator: 'nastavenie_modulu',
+  nastavenia: 'nastavenia',
+  pouzivatel: 'pouzivatel',
+}
+
+/** Entity zákazky – bez zákazky v zázname (zákazka bola zmazaná) sa to povie, nie „Správa“. */
+const ENTITY_ZAKAZKY = new Set(['zakazka', 'zakazka_klient', 'verzia', 'modul', 'sekcia', 'polozka', 'vymera'])
+
+const velke = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
+
+/**
+ * Predmet riadku: pri zázname inej entity, než ktorej sa operácia týka (založenie zákazky zapíše aj jej sekcie a
+ * položky, naplnenie Správy viac číselníkov), sa doplní druh – „Sekcia: Práce búracie“.
+ */
+function predmetRiadku(z: ZaznamHistorie, mena: Readonly<Record<string, string>>): string | null {
+  const predmet = predmetZaznamu(z, mena)
+  const hlavna = z.operacia ? HLAVNA_ENTITA[z.operacia.split('.')[0] as string] : undefined
+  if (hlavna === z.entita || (hlavna === 'zakazka' && z.entita === 'zakazka_klient')) return predmet
+  const druh = ENTITY[z.entita]
+  if (!druh) return predmet
+  return predmet ? `${velke(druh)}: ${predmet}` : velke(druh)
+}
+
 export type RiadokHistorie = {
   id: number
   /** „12. 11. 2026 o 21:05“ */
@@ -321,7 +358,8 @@ export type RiadokHistorie = {
   zdroj: string | null
   /** „Späť“ / „Znova“ (vrátenie zmeny) */
   spatZnova: string | null
-  zakazka: { id: string; text: string } | null
+  /** zákazka s odkazom; `id` null = zákazka už neexistuje; celé null = zmena Správy (mimo zákaziek) */
+  zakazka: { id: string | null; text: string } | null
   /** čo sa stalo: „Upravená položka cenníka“ */
   co: string
   /** čoho sa týka: „Demontáž …“, „m²“, „Stavba – práca“ */
@@ -344,9 +382,13 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
     // bez používateľa je zdroj už v mene („Systém“, „Import“)
     zdroj: z.kto ? ZDROJE[z.zdroj] : null,
     spatZnova: z.spatZnova === 'spat' ? 'Späť' : z.spatZnova === 'znova' ? 'Znova' : null,
-    zakazka: z.zakazka ? { id: z.zakazka.id, text: `${z.zakazka.nazov || 'Zákazka'}${z.verziaCislo ? ` · verzia ${z.verziaCislo}` : ''}` } : null,
+    zakazka: z.zakazka
+      ? { id: z.zakazka.id, text: `${z.zakazka.nazov || 'Zákazka'}${z.verziaCislo ? ` · verzia ${z.verziaCislo}` : ''}` }
+      : ENTITY_ZAKAZKY.has(z.entita)
+        ? { id: null, text: 'zákazka už neexistuje' }
+        : null,
     co: popisOperacie(z),
-    predmet: predmetZaznamu(z, mena),
+    predmet: predmetRiadku(z, mena),
     pole: zalozenie ? null : popisPola(z.entita, z.pole as string),
     stara: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.stara, mena),
     nova: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.nova, mena),

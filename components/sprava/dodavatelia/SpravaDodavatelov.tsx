@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { Segmented } from '@/components/ui/Segmented'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
@@ -17,6 +16,12 @@ import { HLAVICKA_STLPCOV } from '../ciselniky/spolocne'
 import { odkazNaCennik, PanelDodavatela, textWebu, webAdresa } from './PanelDodavatela'
 
 type Filter = 'vsetci' | 'aktivni' | 'neaktivni'
+
+const FILTRE: readonly { kluc: Filter; nazov: string }[] = [
+  { kluc: 'vsetci', nazov: 'Všetci' },
+  { kluc: 'aktivni', nazov: 'Aktívni' },
+  { kluc: 'neaktivni', nazov: 'Neaktívni' },
+]
 type Panel = { druh: 'novy' } | { druh: 'detail'; id: string } | null
 
 /** Stĺpce od 1 280 px: Dodávateľ · Kontakt · Web · Položky v cenníku · Stav · akcia. */
@@ -91,17 +96,24 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
 
       {dodavatelia.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-dodavatelov">
-          <Segmented<Filter>
-            label="Filter dodávateľov"
-            variant="filter"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'vsetci', label: 'Všetci', count: pocty.vsetci },
-              { value: 'aktivni', label: 'Aktívni', count: pocty.aktivni },
-              { value: 'neaktivni', label: 'Neaktívni', count: pocty.neaktivni },
-            ]}
-          />
+          {/* filtre ako v Prehľade zákaziek (Main:139–150): počet opacity-80 kvôli kontrastu AA */}
+          <div role="group" aria-label="Filter dodávateľov" className="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
+            {FILTRE.map((f) => {
+              const zap = filter === f.kluc
+              return (
+                <button
+                  key={f.kluc}
+                  type="button"
+                  onClick={() => setFilter(f.kluc)}
+                  aria-pressed={zap}
+                  className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
+                >
+                  {f.nazov}
+                  <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty[f.kluc]}</span>
+                </button>
+              )
+            })}
+          </div>
           <label className="relative block w-full md:w-72 xl:ml-auto">
             <span className="sr-only">Hľadať dodávateľa (názov, IČO, kontakt)</span>
             <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />

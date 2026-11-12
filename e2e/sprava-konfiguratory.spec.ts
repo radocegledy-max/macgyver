@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { notInArray, sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { nastavenieModulu } from '../lib/db/schema/sprava.ts'
-import { zalozTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
+import { archivujZakazkyPodlaNazvu, zalozTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -45,6 +45,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   for (const id of zakazky.splice(0)) await zmazTestovaciuZakazku(id)
+  // zákazka založená cez UI, ktorej id test nestihol zapísať (zlyhanie pred presmerovaním) – aspoň do archívu
+  await archivujZakazkyPodlaNazvu('E2E Konfigurátory')
   await sDatabazou(async (db) => {
     const kody = zaloha.map((r) => r.modul_kod)
     for (const r of zaloha) {

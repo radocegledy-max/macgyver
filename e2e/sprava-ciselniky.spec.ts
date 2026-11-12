@@ -1,7 +1,7 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
-import { zmazTestovaciuZakazku } from './priprava/databaza'
+import { archivujZakazkyPodlaNazvu, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -46,6 +46,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   for (const id of zakazky.splice(0)) await zmazTestovaciuZakazku(id)
+  // zákazka založená cez UI, ktorej id test nestihol zapísať (zlyhanie pred presmerovaním) – aspoň do archívu
+  await archivujZakazkyPodlaNazvu('E2E Číselníky')
   await sDatabazou(async (db) => {
     for (const s of zaloha.sekcie) await db.execute(sql`update sablona_sekcie set nazov = ${s.nazov}, poradie = ${s.poradie}, aktivna = ${s.aktivna} where id = ${s.id}`)
     await db.execute(sql`delete from sablona_sekcie where modul_kod = 'mobiliar' and nazov like 'E2E %'`)

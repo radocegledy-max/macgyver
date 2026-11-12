@@ -129,7 +129,7 @@ function SkupinaKonfiguratorov({
         <div aria-hidden="true" className={cx(HLAVICKA_STLPCOV, 'xl:grid', STLPCE)}>
           <span />
           <span>Konfigurátor</span>
-          <span>Predvolená prirážka</span>
+          <span>Prirážka</span>
           <span>V novej zákazke</span>
           <span>Na rozcestníku</span>
           <span>Poradie</span>
@@ -236,43 +236,46 @@ function RiadokKonfiguratora({
         />
 
         {/* pod 1 280 px druhý riadok pod názvom; od 1 280 px bunky (contents) */}
-        <span className="col-span-3 flex flex-wrap items-start gap-x-4 gap-y-2 xl:contents">
-          <span className="w-40 xl:col-start-3 xl:row-start-1 xl:w-auto">
-            <label htmlFor={`${id}-prirazka`} className="block text-xs text-ink-2 xl:sr-only">
-              Predvolená prirážka<span className="sr-only"> – {m.nazov}</span>
-            </label>
-            <span
-              className={cx(
-                'mt-1 flex h-11 items-center gap-1.5 rounded-xl bg-card-2 px-3 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus xl:mt-0',
-                chyba && 'ring-2 ring-inset ring-error',
-              )}
-            >
-              <input
-                id={`${id}-prirazka`}
-                inputMode="decimal"
-                autoComplete="off"
-                value={prirazka}
-                placeholder={prirazkaVPoli(predvolenaPrirazka)}
-                aria-invalid={chyba ? true : undefined}
-                aria-describedby={chyba || m.predvolenaPrirazka === null ? `${id}-prirazka-n` : undefined}
-                onChange={(e) => {
-                  setPrirazka(e.currentTarget.value)
-                  setChyba(null)
-                }}
-                onBlur={() => void ulozPrirazku()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void ulozPrirazku()
-                  }
-                  if (e.key === 'Escape') {
-                    setPrirazka(ulozena)
+        <span className="col-span-3 flex flex-wrap items-center gap-x-4 gap-y-1 xl:contents">
+          <span className="w-full xl:col-start-3 xl:row-start-1 xl:w-auto">
+            {/* pod 1 280 px štítok vľavo od poľa (kompaktný riadok), od 1 280 px pod hlavičkou stĺpca */}
+            <span className="flex items-center gap-3 xl:block">
+              <label htmlFor={`${id}-prirazka`} className="text-sm text-ink-2 xl:sr-only">
+                Predvolená prirážka<span className="sr-only"> – {m.nazov}</span>
+              </label>
+              <span
+                className={cx(
+                  'flex h-11 w-28 items-center gap-1.5 rounded-xl bg-card-2 px-3 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus xl:w-auto',
+                  chyba && 'ring-2 ring-inset ring-error',
+                )}
+              >
+                <input
+                  id={`${id}-prirazka`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={prirazka}
+                  placeholder={prirazkaVPoli(predvolenaPrirazka)}
+                  aria-invalid={chyba ? true : undefined}
+                  aria-describedby={chyba || m.predvolenaPrirazka === null ? `${id}-prirazka-n` : undefined}
+                  onChange={(e) => {
+                    setPrirazka(e.currentTarget.value)
                     setChyba(null)
-                  }
-                }}
-                className="w-full min-w-0 bg-transparent text-right text-sm font-semibold num focus-visible:outline-none"
-              />
-              <span className="shrink-0 text-sm text-ink-2">%</span>
+                  }}
+                  onBlur={() => void ulozPrirazku()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void ulozPrirazku()
+                    }
+                    if (e.key === 'Escape') {
+                      setPrirazka(ulozena)
+                      setChyba(null)
+                    }
+                  }}
+                  className="w-full min-w-0 bg-transparent text-right text-sm font-semibold num focus-visible:outline-none"
+                />
+                <span className="shrink-0 text-sm text-ink-2">%</span>
+              </span>
             </span>
             {(chyba || m.predvolenaPrirazka === null) && (
               <span id={`${id}-prirazka-n`} className={cx('mt-1 block text-xs', chyba ? 'font-medium text-error' : 'text-ink-2')}>
@@ -280,7 +283,7 @@ function RiadokKonfiguratora({
               </span>
             )}
           </span>
-          <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2 xl:col-start-4 xl:row-start-1 xl:self-start">
+          <label className="-ml-2 flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2 xl:col-start-4 xl:row-start-1 xl:ml-0 xl:self-start">
             <input
               type="checkbox"
               checked={predvoleneZapnuty}
@@ -297,7 +300,7 @@ function RiadokKonfiguratora({
               <span className="sr-only"> – {m.nazov}</span>
             </span>
           </label>
-          <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2 xl:col-start-5 xl:row-start-1 xl:self-start">
+          <label className="-ml-2 flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2 xl:col-start-5 xl:row-start-1 xl:ml-0 xl:self-start">
             <input
               type="checkbox"
               checked={skryty}

@@ -120,8 +120,25 @@ describe('predmet a riadok histórie', () => {
 
   it('založenie bez poľa a bez stará → nová; systém a import bez používateľa', () => {
     const r = riadokHistorie(zaznam({ kto: null, zdroj: 'system', entita: 'sablona_sekcie', operacia: 'sprava.naplnenie', nova: { nazov: 'Práce búracie' } }))
-    expect(r).toMatchObject({ kto: 'Systém', zdroj: null, co: 'Naplnenie Správy zo vzoru', predmet: 'Práce búracie', pole: null, stara: null, nova: null })
+    expect(r).toMatchObject({ kto: 'Systém', zdroj: null, co: 'Naplnenie Správy zo vzoru', predmet: 'Sekcia konfigurátora: Práce búracie', pole: null, stara: null, nova: null })
+    expect(r.zakazka).toBeNull()
     expect(riadokHistorie(zaznam({ kto: null, zdroj: 'import' })).kto).toBe('Import')
+  })
+})
+
+describe('druh predmetu a zmazaná zákazka', () => {
+  it('iná entita v dávke operácie dostane druh; hlavná entita nie', () => {
+    const sekcia = riadokHistorie(zaznam({ operacia: 'zakazka.zaloz', entita: 'sekcia', zakazka: { id: 'z', nazov: 'Byt' }, nova: { nazov: 'Práca' } }))
+    expect(sekcia.co).toBe('Založená zákazka')
+    expect(sekcia.predmet).toBe('Sekcia: Práca')
+    expect(riadokHistorie(zaznam({ operacia: 'zakazka.zaloz', entita: 'zakazka', nova: { nazov: 'Byt' } })).predmet).toBe('Byt')
+    expect(riadokHistorie(zaznam({ operacia: 'polozka.uprav', entita: 'polozka', pole: 'mnozstvo' })).predmet).toBeNull()
+    expect(riadokHistorie(zaznam({ operacia: 'zakazka.zaloz', entita: 'modul', entitaId: 'okna' })).predmet).toBe('Konfigurátor zákazky: Okná')
+  })
+
+  it('záznam zákazky bez zákazky = zákazka už neexistuje; Správa bez zákazky', () => {
+    expect(riadokHistorie(zaznam({ entita: 'polozka', zakazka: null })).zakazka).toEqual({ id: null, text: 'zákazka už neexistuje' })
+    expect(riadokHistorie(zaznam({ entita: 'dodavatel', zakazka: null })).zakazka).toBeNull()
   })
 })
 
