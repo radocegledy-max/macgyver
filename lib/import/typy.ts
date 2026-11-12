@@ -30,6 +30,8 @@ export type RolaStlpca =
   | 'predajCelkom'
   | 'dodavatel'
   | 'poznamkaInterna'
+  /** poznámka pre klienta (doplnkový stĺpec exportu – lib/export/xlsx) */
+  | 'poznamka'
   /** vypočítané stĺpce Excelu (zisk a prirážka riadku) – neimportujú sa */
   | 'ziskRiadku'
   | 'prirazkaRiadku'

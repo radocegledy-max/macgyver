@@ -23,6 +23,12 @@ function verziaAplikacie(): string {
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // PDF ponuky: playwright-core je v predvolenom zozname serverExternalPackages Next.js (načíta ho Node a trasovanie
+  // pribalí jeho kód), ale súbor browsers.json (revízie prehliadačov) číta za behu cez require s vypočítanou cestou –
+  // trasovanie ho nenájde a bez neho sa Chromium nespustí. Statické rezy písiem číta lib/export/pdf/pisma.ts.
+  outputFileTracingIncludes: {
+    '/api/export/pdf': ['./node_modules/playwright-core/browsers.json', './lib/export/pdf/pisma/*.woff2'],
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   env: {

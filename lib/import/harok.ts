@@ -33,6 +33,23 @@ const POVINNE_ROLY: RolaStlpca[] = ['predmet', 'mnozstvo', 'nakupMj', 'nakupCelk
 const POPISNE_ROLY = ['miestnost', 'vyrobca', 'rozmer', 'kodProduktu', 'typ', 'orientacia', 'profesia'] as const
 const TOLERANCIA = d('0.000001')
 
+/**
+ * Doplnkové stĺpce, ktoré pridáva export (lib/export/xlsx), ak ich hárok v konfigurácii nemá: spoznajú sa podľa
+ * textu v prvom riadku hlavičky (pôvodný Excel ich nemá, takže jeho import to nemení).
+ */
+export const DOPLNKOVE_STLPCE: readonly (readonly [RolaStlpca, string])[] = [
+  ['poznamkaInterna', 'interná poznámka'],
+  ['poznamka', 'poznámka pre klienta'],
+]
+const MAX_STLPEC = 52
+
+/** Písmeno stĺpca podľa čísla od 1 (1 → „A“, 27 → „AA“). */
+function pismenoStlpca(n: number): string {
+  let s = ''
+  for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s
+  return s
+}
+
 export type VysledokHarku = {
   modul: Modul
   problemy: ProblemImportu[]
@@ -51,6 +68,7 @@ type PolozkaHarku = {
   vykres: string
   dodavatel: string
   internaPoznamka: string
+  poznamka: string
   udaje: Record<string, string>
   nakup: Desatinne | null
   cennik: Desatinne | null
@@ -154,6 +172,19 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
     return prazdnyModul()
   }
   const hlavickoveRiadky = new Set(hlavicky.flatMap((h) => [h, h + 1]))
+
+  // doplnkové stĺpce exportu (interná poznámka, poznámka pre klienta) v stĺpcoch mimo konfigurácie
+  for (const [r, text] of DOPLNKOVE_STLPCE) {
+    if (rola[r]) continue
+    for (let n = 1; n <= MAX_STLPEC && !rola[r]; n++) {
+      const stlpec = pismenoStlpca(n)
+      if (stlpce.includes(stlpec)) continue
+      if (hlavicky.some((h) => txt(raw(stlpec, h))?.toLowerCase() === text)) {
+        rola[r] = stlpec
+        stlpce.push(stlpec)
+      }
+    }
+  }
   const prvaHlavicka = hlavicky[0] as number
 
   const prazdnyRiadok = (r: number) => stlpce.every((c) => jePrazdna(raw(c, r)))
@@ -305,6 +336,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
     }
     const dodavatel = (rola.dodavatel ? txt(raw(rola.dodavatel, r)) : null) ?? (sekcie[sekcia] as SekciaHarku).dodavatel
     const internaPoznamka = rola.poznamkaInterna ? txt(raw(rola.poznamkaInterna, r)) : null
+    const poznamka = rola.poznamka ? txt(raw(rola.poznamka, r)) : null
 
     // nákup
     const bNakup = bunka(sNakup, r)
@@ -384,6 +416,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
       vykres: vykres ?? '',
       dodavatel: dodavatel ?? '',
       internaPoznamka: internaPoznamka ?? '',
+      poznamka: poznamka ?? '',
       udaje,
       nakup,
       cennik,
@@ -495,7 +528,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
       mj: p.mj,
       vykres: p.vykres,
       dodavatel: p.dodavatel,
-      poznamka: '',
+      poznamka: p.poznamka,
       internaPoznamka,
       mnozstvo: p.mnozstvo && cislo(p.mnozstvo),
       vazba: null,
