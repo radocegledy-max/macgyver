@@ -5,7 +5,7 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { INTERNE_TEXTY, podkladyStraze } from '@/lib/testy/ponuka'
+import { INTERNE_TEXTY, podkladyStraze, TEXTY_VZORU } from '@/lib/testy/ponuka'
 import { bezUdajov, najdiZakazane, normalizujText, textHtml, textyUdajov } from '@/lib/testy/strazca'
 
 vi.mock('@/lib/klient/akcie', () => ({ nahladModuluPreKlienta: vi.fn() }))
@@ -27,6 +27,13 @@ describe('strážca: náhľad ponuky pre klienta', () => {
     expect(n).toContain('Spolu bez DPH 66 131,21 €')
     expect(n).toContain('Spolu s DPH 81 341,39 €')
     expect(n).toContain('Moduly 1 – 17 spolu bez DPH')
+    // texty ponuky z Nastavení: úvod za hlavičkou, záver za súčtami Zhrnutia (riadky ostávajú)
+    expect(html).toContain(`data-rz="text-ponuky-uvod" class="mt-5 whitespace-pre-line text-[15px]">${TEXTY_VZORU.uvod}<`)
+    expect(html.indexOf('text-ponuky-uvod')).toBeLessThan(html.indexOf('Zhrnutie ponuky'))
+    expect(html.indexOf('text-ponuky-zaver')).toBeGreaterThan(html.indexOf('Spolu s DPH'))
+    expect(n).toContain(normalizujText(TEXTY_VZORU.zaver.replace('\n', ' ')))
+    const bezTextov = renderToStaticMarkup(<NahladPonuky ponuka={{ ...P.ponuka, texty: { uvod: '', zaver: '' } }} />)
+    expect(bezTextov).not.toContain('text-ponuky')
     for (const m of P.ponuka.moduly) expect(html).toContain(`>${m.nazov.replaceAll('&', '&amp;')}<`)
   })
 

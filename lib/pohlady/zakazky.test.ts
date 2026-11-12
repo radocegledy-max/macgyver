@@ -34,6 +34,7 @@ function po(r: Rozpocet, operacie: Operacia[]): Rozpocet {
 
 const ZAKAZKA: PrehladZakazky = {
   id: 'z1',
+  cislo: '2026-001',
   nazov: 'VZOR – s klimatizáciami',
   stav: 'rozpracovane',
   klient: { meno: null, adresa: null, email: null, telefon: null },

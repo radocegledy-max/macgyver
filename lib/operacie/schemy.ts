@@ -75,6 +75,12 @@ export const rezimCenySchema = z
       '„fixed“ = pevná predajná cena, „list“ = predaj je cenníková cena a nákup = cenník × (1 − rabat).',
   )
 
+/** Odkaz položky na cenník (`katalog_polozka.id`); null = mimo cenníka. */
+const katalogPolozkaIdSchema = z
+  .string()
+  .regex(RE_UUID, { error: 'Odkaz na cenník musí byť id položky cenníka (UUID malými písmenami).' })
+  .nullable()
+
 const poliaPolozky = {
   id: idSchema.describe('Id položky (jedinečné v celej zákazke; novej položke ho pridelí klient).'),
   sekciaId: idSchema.describe('Id sekcie modulu, do ktorej položka patrí.'),
@@ -102,11 +108,11 @@ const poliaPolozky = {
   udaje: z
     .record(z.string().max(60), z.string().max(4000))
     .describe('Ďalšie údaje položky podľa hárku (miestnosť, výrobca, rozmer, kód produktu, popis …).'),
-  katalogPolozkaId: z
-    .string()
-    .regex(RE_UUID, { error: 'Odkaz na cenník musí byť id položky cenníka (UUID malými písmenami).' })
-    .nullable()
-    .describe('Id položky cenníka, z ktorej položka vznikla; null = mimo cenníka. Nové položky mimo cenníka majú null.'),
+  // nepovinné s predvolenou hodnotou null: uložené AI návrhy, plány sprievodcu a rozpočty spred zavedenia cenníka
+  // pole nemajú a musia prejsť bez zmeny (výstup schémy ho má vždy – typ `Polozka` ostáva povinný)
+  katalogPolozkaId: katalogPolozkaIdSchema
+    .default(null)
+    .describe('Id položky cenníka, z ktorej položka vznikla; null alebo vynechané = mimo cenníka.'),
 }
 
 export const polozkaSchema = z.strictObject(poliaPolozky).describe('Položka rozpočtu.')
@@ -205,7 +211,13 @@ const za = (coho: string) =>
     )
 
 export const polozkaZmenySchema = z
-  .strictObject(polozkaSchema.omit({ id: true, sekciaId: true, poradie: true }).partial().shape)
+  .strictObject({
+    ...polozkaSchema.omit({ id: true, sekciaId: true, poradie: true }).partial().shape,
+    // bez predvolenej hodnoty: vynechaný odkaz sa nemení (default by ho pri každej úprave vynuloval)
+    katalogPolozkaId: katalogPolozkaIdSchema
+      .optional()
+      .describe('Nový odkaz na položku cenníka; null = odpojiť od cenníka, vynechané = bez zmeny.'),
+  })
   .refine(neprazdne, NEPRAZDNE)
   .describe('Polia položky, ktoré sa menia (iba tie, ktoré sa majú zmeniť).')
 

@@ -341,19 +341,44 @@ describe('Uložiť do cenníka', () => {
     expect(a).toMatchObject({ zdroj: 'rucne', operacia: 'polozka.uprav', ktoId: pouzivatelia.admin.id })
   })
 
-  it('existujúca položka cenníka: nová cena iba pri zmene; bez ceny → chyba; rozpočtár nesmie', async () => {
+  it('existujúca položka cenníka: nová cena iba pri zmene; bez ceny → chyba', async () => {
     const z = await zakazkaSPolozkouMimoCennika()
     const cielId = await idPodlaNazvu('Penetrácia hĺbková')
     const v = ok(await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: z.polozkaId, ciel: { druh: 'existujuca', katalogPolozkaId: cielId } }))
     expect(v).toMatchObject({ katalogPolozkaId: cielId, novaPolozka: false, cenaId: expect.any(String) })
     expect(ok(await detailPolozkyCennika(cielId)).polozka.cena).toMatchObject({ nakupMj: '18.9', zdroj: 'zakazka' })
     expect(ok(await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: z.polozkaId, ciel: { druh: 'existujuca', katalogPolozkaId: cielId } })).cenaId).toBeNull()
-    ako('rozpoctar')
-    expect(await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: z.polozkaId, ciel: { druh: 'nova' } })).toMatchObject({ ok: false, dovod: 'pristup' })
-    ako('admin')
     expect(await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: crypto.randomUUID(), ciel: { druh: 'nova' } })).toMatchObject({ ok: false, dovod: 'neexistuje' })
     const vzor = (await poslednaVerzia(db(), VZOR_ZAKAZKA_ID))!
     const bezCeny = (await nacitajVerziu(db(), vzor.id))!.rozpocet.moduly.flatMap((m) => m.polozky.map((p) => ({ m: m.kod, p }))).find((x) => x.p.nakupMj === null && x.p.cennikovaCena === null)!
     expect(await ulozDoCennika({ verziaId: vzor.id, modulKod: bezCeny.m, polozkaId: bezCeny.p.id, ciel: { druh: 'existujuca', katalogPolozkaId: cielId } })).toMatchObject({ ok: false, dovod: 'neplatne' })
+  })
+
+  it('Rozpočtár smie uložiť do cenníka (nová položka aj nová cena, audit na jeho meno); Čitateľ nie; ostatná správa cenníka ostáva Adminovi', async () => {
+    const z = await zakazkaSPolozkouMimoCennika()
+    ako('rozpoctar')
+    const v = ok(
+      await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: z.polozkaId, ciel: { druh: 'nova' }, zapisatOdkaz: { davkaId: crypto.randomUUID(), ocakavanaVerziaPolozky: z.verzia } }),
+    )
+    expect(v).toMatchObject({ novaPolozka: true, cenaId: expect.any(String), ulozenie: { ok: true } })
+    const d = ok(await detailPolozkyCennika(v.katalogPolozkaId)).polozka
+    expect(d.cena).toMatchObject({ zdroj: 'zakazka', vytvoril: 'Test rozpoctar' })
+    expect(d.zmenene.kto).toBe('Test rozpoctar')
+    const audit = await db().select().from(auditLog).where(and(eq(auditLog.entitaId, v.katalogPolozkaId), eq(auditLog.operacia, 'cennik.zZakazky')))
+    expect(audit.map((a) => [a.pole, a.ktoId])).toEqual([
+      [null, pouzivatelia.rozpoctar.id],
+      ['cena', pouzivatelia.rozpoctar.id],
+    ])
+    const cielId = await idPodlaNazvu('Samonivelizačná hmota')
+    expect(ok(await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: z.polozkaId, ciel: { druh: 'existujuca', katalogPolozkaId: cielId } })).cenaId).toEqual(expect.any(String))
+    // ostatná správa cenníka ostáva Adminovi
+    expect(await novaCenaPolozky(cielId, { nakupMj: '1' })).toMatchObject({ ok: false, dovod: 'pristup' })
+    expect(await upravPolozkuCennika(v.katalogPolozkaId, { nazov: 'Iný' })).toMatchObject({ ok: false, dovod: 'pristup' })
+    ako('citatel')
+    expect(await ulozDoCennika({ verziaId: z.verziaId, modulKod: 'podlaha', polozkaId: z.polozkaId, ciel: { druh: 'nova' } })).toEqual({
+      ok: false,
+      dovod: 'pristup',
+      sprava: 'Máte prístup len na čítanie – položku ani cenu do cenníka uložiť nemôžete.',
+    })
   })
 })

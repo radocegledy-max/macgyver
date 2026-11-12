@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, index, integer, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
 import { stavZakazky } from './enumy.ts'
 import { casovaPeciatka, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
@@ -12,6 +12,12 @@ export const zakazka = pgTable(
   'zakazka',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    /**
+     * Číslo zákazky `RRRR-NNN` (rok založenia v Europe/Bratislava a poradie v roku, aspoň 3 číslice). Prideľuje ho
+     * trigger `pridel_cislo` pri vložení (prázdny reťazec = prideliť) z počítadla `cislovanie_zakazok` – súbežné
+     * založenia dostanú rôzne čísla (vrátená transakcia vráti aj počítadlo). Nemení sa.
+     */
+    cislo: text('cislo').notNull().default(''),
     nazov: text('nazov').notNull(),
     stav: stavZakazky('stav').notNull().default('rozpracovane'),
     /** Zodpovedný rozpočtár. */
@@ -27,6 +33,8 @@ export const zakazka = pgTable(
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },
   (t) => [
+    uniqueIndex('zakazka_cislo_uq').on(t.cislo),
+    check('zakazka_cislo', sql`${t.cislo} ~ '^[0-9]{4}-[0-9]{3,}$'`),
     index('zakazka_stav_idx').on(t.stav),
     index('zakazka_zodpovedny_idx').on(t.zodpovednyId),
     index('zakazka_aktivne_idx').on(t.zmenene).where(sql`${t.archivovanaKedy} is null`),
@@ -78,3 +86,9 @@ export const vykres = pgTable(
     check('vykres_subor_velkost', sql`${t.suborVelkost} is null or ${t.suborVelkost} >= 0`),
   ],
 )
+
+/** Počítadlo čísel zákaziek po rokoch (posledné pridelené poradie); používa ho iba trigger `pridel_cislo`. */
+export const cislovanieZakazok = pgTable('cislovanie_zakazok', {
+  rok: integer('rok').primaryKey(),
+  posledne: integer('posledne').notNull(),
+})

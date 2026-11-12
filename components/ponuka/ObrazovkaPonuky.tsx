@@ -51,8 +51,8 @@ export type VerziaPonuky = {
 }
 
 /**
- * Texty ponuky (úvod, záver) – pribudnú v Správe · Firma a ponuka (dátová vrstva „základ“); kým nie sú, obrazovka
- * ich miesto nekreslí. Tvar je zámerne jednoduchý, aby sa dal dopojiť bez zmeny obrazovky.
+ * Texty ponuky (úvod, záver) z Nastavení (Správa · Firma a ponuka) – stránka ich dodá z podkladov ponuky
+ * (`nacitajPodkladyPonuky().texty`); prázdne texty obrazovka nekreslí.
  */
 export type TextyPonuky = { uvod: string; zaver: string } | null
 

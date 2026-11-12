@@ -25,6 +25,8 @@ export function textPoctuZakaziek(n: number): string {
 
 export type KartaZakazky = {
   id: string
+  /** číslo zákazky „RRRR-NNN“ */
+  cislo: string
   nazov: string
   /** „verzia 1 · [KLIENT] · [ADRESA]“ – zástupné texty, kým údaj chýba (Main:275) */
   popis: string
@@ -61,6 +63,7 @@ export function kartaZakazky(z: PrehladZakazky, aktivnaId: string | null): Karta
   const kedy = formatujCas(z.zmenene.kedy)
   return {
     id: z.id,
+    cislo: z.cislo,
     nazov: z.nazov,
     popis: [z.verzia ? `verzia ${z.verzia.cislo}` : 'bez verzie', z.klient.meno ?? '[KLIENT]', z.klient.adresa ?? '[ADRESA]'].join(' · '),
     verziaId: z.verzia?.id ?? null,

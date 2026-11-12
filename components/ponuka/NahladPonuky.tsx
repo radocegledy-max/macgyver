@@ -90,6 +90,16 @@ function Sucty({ s, prenesenie }: { s: SumyPreKlienta; prenesenie: boolean }) {
   )
 }
 
+/** Text ponuky z Nastavení (úvod, záver) – prázdny = nič; riadky ostávajú. Ako v PDF. */
+function TextPonuky({ text, druh }: { text: string; druh: 'uvod' | 'zaver' }) {
+  if (text.trim() === '') return null
+  return (
+    <p data-rz={`text-ponuky-${druh}`} className={druh === 'uvod' ? 'mt-5 whitespace-pre-line text-[15px]' : 'mt-8 whitespace-pre-line text-[15px]'}>
+      {text.trim()}
+    </p>
+  )
+}
+
 export type NahladPonukyProps = {
   /** objekt zo servera (`nahladPonuky`, ten istý ako pre PDF) – nemá nákup, prirážku, zisk ani dodávateľa */
   ponuka: PonukaPreKlienta
@@ -99,8 +109,8 @@ export type NahladPonukyProps = {
 
 /**
  * Náhľad celej ponuky tak, ako pôjde klientovi (rovnaká štruktúra ako PDF – lib/export/pdf/sablona.ts): titulná
- * strana s logom, dodávateľom, odberateľom, dátumom a platnosťou, zhrnutie konfigurátorov s réžiou zvlášť a súčtami,
- * potom každý konfigurátor ako náhľad pre klienta v module (ClientPreview). Vykresľuje iba objekt pre klienta,
+ * strana s logom, dodávateľom, odberateľom, dátumom a platnosťou, úvod ponuky, zhrnutie konfigurátorov s réžiou zvlášť
+ * a súčtami, záver ponuky (texty z Nastavení; prázdne sa nekreslia), potom každý konfigurátor ako náhľad pre klienta v module (ClientPreview). Vykresľuje iba objekt pre klienta,
  * nič nepočíta; interné upozornenia v ňom nie sú (tie má obrazovka Ponuka zvlášť).
  */
 export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
@@ -110,6 +120,7 @@ export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
     <div data-rz="nahlad-ponuky" aria-busy={nacitava || undefined} className="@container">
       <article className="mx-auto max-w-[940px] rounded-3xl bg-card p-5 elev-card @tab:p-10">
         <Hlavicka h={h} />
+        <TextPonuky text={ponuka.texty.uvod} druh="uvod" />
         {z && (
           <section aria-label="Zhrnutie ponuky" className="mt-6">
             <h3 className="border-b-2 border-ink pb-1.5 font-display text-base font-bold">Zhrnutie</h3>
@@ -147,6 +158,7 @@ export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
             <Sucty s={z.sumy} prenesenie={ponuka.prenesenieDanovejPovinnosti} />
           </section>
         )}
+        <TextPonuky text={ponuka.texty.zaver} druh="zaver" />
       </article>
       {ponuka.moduly.map((m) => (
         <ClientPreview key={m.kod} modul={{ ...m, hlavicka: h, prenesenieDanovejPovinnosti: ponuka.prenesenieDanovejPovinnosti, upozornenia: [] }} />
