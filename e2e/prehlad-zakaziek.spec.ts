@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
     // varovanie Reactu iba vo vývojovom režime (inline skript nástupu rozcestníka pri prechode v aplikácii)
     if (sprava.type() === 'error' && !sprava.text().startsWith('Encountered a script tag')) chyby.push(sprava.text())
   })
-  nazov = `E2E Zákazka ${test.info().project.name} ${test.info().title}`.slice(0, 120)
+  nazov = `E2E Zákazka ${test.info().project.name} ${test.info().title}`.slice(0, 120).trim()
   zakazkaId = await zalozZakazkuZoVzoru(nazov)
 })
 
@@ -205,6 +205,8 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
   // staršia verzia sa otvorí iba na prezretie
   await verzie.getByRole('button', { name: 'Otvoriť verziu 1' }).click()
   await expect(page).toHaveURL(/\/$/)
+  // viditeľné označenie verzie iba na čítanie (riadok zákazky na rozcestníku)
+  await expect(hero(page)).toContainText(`Zákazka ${nazov} · verzia 1 · odoslaná`)
   await otvorStranku(page, '/zhrnutie')
   await expect(page.getByRole('status').filter({ hasText: /iba na čítanie/ })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Prenesenie daňovej povinnosti' })).toBeDisabled()

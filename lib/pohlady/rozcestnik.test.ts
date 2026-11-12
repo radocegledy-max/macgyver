@@ -6,6 +6,8 @@ import { vypocitajZakazku } from '@/lib/kalkulacia'
 import type { Rozpocet } from '@/lib/kalkulacia/typy'
 import { modulPodlaKodu, ZHRNUTIE } from '@/lib/moduly'
 import {
+  oznacenieVerzie,
+  popisZakazky,
   dlhyTextStavu,
   pohladHlavickyModulu,
   pohladHlavickyZhrnutia,
@@ -176,5 +178,16 @@ describe('hlavička konfigurátora', () => {
       '[KONFIGURÁTOR 02 · STAVBA – MATERIÁL – obsah vznikne podľa vzoru „1 · Stavba – práca“]',
     )
     expect(zastupnyTextModulu(15, 'Čalúnenie')).toBe('[KONFIGURÁTOR 15 · ČALÚNENIE – obsah vznikne podľa vzoru „1 · Stavba – práca“]')
+  })
+})
+
+describe('označenie verzie iba na čítanie', () => {
+  it('odoslaná, staršia verzia, upraviteľná bez označenia; popis zákazky', () => {
+    expect(oznacenieVerzie({ uzamknuta: true, posledna: true })).toBe('odoslaná')
+    expect(oznacenieVerzie({ uzamknuta: true, posledna: false })).toBe('odoslaná')
+    expect(oznacenieVerzie({ uzamknuta: false, posledna: false })).toBe('staršia verzia')
+    expect(oznacenieVerzie({ uzamknuta: false, posledna: true })).toBeNull()
+    expect(popisZakazky({ ...ZAKAZKA, oznacenie: 'staršia verzia' })).toBe('VZOR – s klimatizáciami · verzia 1 · staršia verzia')
+    expect(popisZakazky(ZAKAZKA)).toBe('VZOR – s klimatizáciami · verzia 1')
   })
 })
