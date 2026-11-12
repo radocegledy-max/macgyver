@@ -116,7 +116,8 @@ export function PasSuhrnu() {
           </p>
           <Suma hodnota={vm.predaj.zaokruhlene} className="font-display text-[22px] font-extrabold leading-7 tracking-tight num" />
         </div>
-        <div className="flex flex-wrap gap-2 empty:hidden">
+        {/* pod 768 px pás iba so sumou a tlačidlom (upozornenia sú v hlavičke a pri krokoch) */}
+        <div className="hidden flex-wrap gap-2 empty:hidden @tab:flex">
           <Upozornenia bezCeny={vm.bezCeny} bezMnozstva={vm.bezMnozstva} kompaktne />
         </div>
         <span className="ml-auto flex flex-wrap justify-end gap-2">
