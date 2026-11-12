@@ -4,8 +4,8 @@
  *
  * - **Stavba – práca:** text dizajnu doslova („zaokrúhli predaj na 9 000 €“, Main:764, Main:1692).
  * - **Ostatné moduly – cieľ predaja:** okrúhla suma blízko predaja otvoreného modulu. Krok zaokrúhlenia závisí od prvej
- *   platnej číslice (rád e): 1 → 10^(e − 1), 2 – 9 → 5 × 10^(e − 1), najmenej 10 € – suma je okrúhla a líši sa od
- *   predaja najviac o 5 % (prvá číslica 1) alebo 12,5 %: 983,61 € → krok 50 → 1 000 €; 1 881 € → krok 100 → 1 900 €;
+ *   platnej číslice (rád e): 1 → 10^(e − 1), 2 – 9 → 5 × 10^(e − 1), najmenej 10 € – najbližší násobok je okrúhly
+ *   a líši sa od predaja najviac o 5 % (prvá číslica 1) alebo 12,5 %: 983,61 € → krok 50 → 1 000 €; 1 881 € → krok 100 → 1 900 €;
  *   4 780,38 € → krok 500 → 5 000 €; 25 866,05 € → krok 5 000 → 25 000 €; pri 300 € a 40 000 € (už okrúhle) ďalší
  *   krok nahor – 350 € a 45 000 €. Pre Stavbu by pravidlo dalo tiež 9 000 € (súlad s dizajnom).
  *   Najprv sa skúsi najbližší násobok, potom násobok nad predajom; použije sa prvý, ktorý engine naozaj dosiahne

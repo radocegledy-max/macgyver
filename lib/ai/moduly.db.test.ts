@@ -10,7 +10,7 @@ import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth
 import { COOKIE_AKTIVNEJ, hodnotaVolby } from '@/lib/data/jadro/aktivna'
 import { nacitajVerziu, type NacitanaVerzia } from '@/lib/data/jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '@/lib/data/jadro/seed'
-import { zalozZakazkuZoVzoruDb } from '@/lib/data/jadro/zakazky'
+import { VZOR_ZAKAZKA_ID, zalozZakazkuZoVzoruDb } from '@/lib/data/jadro/zakazky'
 import { cookiesAplikacie, prihlasenyAko } from '@/lib/data/testy/poziadavka'
 import { ulozDavku } from '@/lib/data/ukladanie'
 import { db, zatvorDb } from '@/lib/db/klient'
@@ -244,6 +244,25 @@ describe('kontrola a súvislosti v moduloch 2 – 18', () => {
       klimatizacie: 36,
       'rezijne-naklady': 0,
     })
+  })
+
+  it('ceny mimo rozsahu: vzor sa neporovnáva so svojimi cenami v katalógu; kópia s cenou mimo histórie áno', async () => {
+    cookiesAplikacie().set(COOKIE_AKTIVNEJ, hodnotaVolby({ zakazkaId: VZOR_ZAKAZKA_ID, verziaId: null }))
+    for (const kod of ['elektroinstalacia', SANITA]) {
+      const k = await kontrolaModulu(kod)
+      if ('stav' in k) throw new Error(k.sprava)
+      // predtým napr. „Rámček“ 1,53 € proti poslednému „Rámčeku“ vzoru 7,98 € (katalóg zo seedu vzoru)
+      expect(k.cenyMimoRozsahu, kod).toEqual([])
+    }
+    // kópia vzoru (aktívna z beforeEach): história zákaziek = vzor; zjavne nízka cena sa nahlási
+    cookiesAplikacie().set(COOKIE_AKTIVNEJ, hodnotaVolby({ zakazkaId: (await stav()).verzia.zakazkaId, verziaId: null }))
+    const s = await stav()
+    const ramcek = s.rozpocet.moduly.find((m) => m.kod === 'elektroinstalacia')!.polozky.find((p) => p.predmet === 'Rámček')!
+    expect((await kontrolaModulu('elektroinstalacia')) as { cenyMimoRozsahu: unknown[] }).toMatchObject({ cenyMimoRozsahu: [] })
+    await zmen([{ typ: 'polozka.uprav', modul: 'elektroinstalacia', id: ramcek.id, zmeny: { nakupMj: '0.1' } }])
+    const k = await kontrolaModulu('elektroinstalacia')
+    if ('stav' in k) throw new Error(k.sprava)
+    expect(k.cenyMimoRozsahu).toEqual([expect.objectContaining({ polozkaId: ramcek.id, smer: 'nizka', rozsah: expect.objectContaining({ zdroj: 'historia' }) })])
   })
 
   it('Batérie a sanita: kontrola modulu bez falošného poplachu súvislostí; chýbajúci sifón → čakajúci návrh (opakovane ten istý)', async () => {

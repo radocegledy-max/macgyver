@@ -17,8 +17,11 @@ import type { DataAi, PodobnaZakazka } from './beh'
 import type { HistorickaCena, KatalogovaPolozka, ZdrojCenyKatalogu } from './ceny'
 import type { CitliveUdaje } from './kontext'
 
-/** Katalóg (aktívne položky) s celou históriou cien, zoradený deterministicky (modul, názov, MJ). */
-export async function nacitajKatalog(db: DbAleboTransakcia): Promise<KatalogovaPolozka[]> {
+/**
+ * Katalóg (aktívne položky) s celou históriou cien, zoradený deterministicky (modul, názov, MJ). Ceny so zdrojom
+ * v aktívnej zákazke sú označené `zAktivnejZakazky` (kontrola rozsahu ich vynechá).
+ */
+export async function nacitajKatalog(db: DbAleboTransakcia, aktivnaZakazkaId: string | null = null): Promise<KatalogovaPolozka[]> {
   const polozky = await db
     .select({
       id: katalogPolozka.id,
@@ -48,6 +51,7 @@ export async function nacitajKatalog(db: DbAleboTransakcia): Promise<KatalogovaP
       rabat: c.rabat === null ? null : cislo(d(c.rabat)),
       zdroj: c.zdroj as ZdrojCenyKatalogu,
       zdrojPopis: c.zdrojPopis,
+      ...(aktivnaZakazkaId !== null && c.zdrojZakazkaId === aktivnaZakazkaId ? { zAktivnejZakazky: true } : {}),
     })
     podla.set(c.katalogPolozkaId, zoznam)
   }
@@ -141,7 +145,7 @@ export async function nacitajVzor(db: DbAleboTransakcia): Promise<Rozpocet | nul
 /** DataAi nad databázou (bez aktívnej zákazky v histórii). */
 export function dataZDatabazy(db: DbAleboTransakcia, zakazkaId: string | null): DataAi {
   return {
-    katalog: () => nacitajKatalog(db),
+    katalog: () => nacitajKatalog(db, zakazkaId),
     historiaCien: () => nacitajHistoriuCien(db, zakazkaId),
     podobneZakazky: () => nacitajPodobneZakazky(db, zakazkaId),
     vzor: () => nacitajVzor(db),
