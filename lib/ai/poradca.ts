@@ -11,7 +11,7 @@ import { novyKontextBehu, type KontextBehu, type ZaznamCeny } from './beh'
 import { cenaMimoRozsahu, kandidatiCeny } from './ceny'
 import { HLASKY } from './hlasky'
 import { textKontextu } from './kontext'
-import { ulozNavrh } from './navrhy'
+import { klucZdrojaCeny, ulozNavrh, zamietnuteCenyDb } from './navrhy'
 import { NASTROJE } from './nastroje'
 import { navrhCiela, rozoberPrikaz, type NovyNavrh } from './prikaz'
 import { POKYNY } from './prompty'
@@ -190,18 +190,28 @@ function navrhCenyZ(p: PolozkaBezCeny, navrh: NovyNavrh | null, ulozeny: NavrhCe
  * Návrhy cien pre všetky položky modulu bez ceny. Deterministicky: presná alebo približná zhoda predmetu a MJ
  * v katalógu a histórii zákaziek. S `sAi` AI pomôže spárovať podobné predmety, cenu však vezme iba zo záznamu,
  * ktorý vrátil nástroj. Bez zdroja ostane položka „bez ceny“ (`stav: 'bezZdroja'`).
+ *
+ * Dvojica položka + zdroj, ktorej návrh rozpočtár zamietol, sa znova neponúkne (ani ako alternatíva, ani od AI);
+ * iný zdroj (nová cena v katalógu, iný priemer histórie) áno.
  */
 export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznosti: { sAi?: boolean } = {}): Promise<VysledokNavrhovCien> {
   const r = rozpocetPoziadavky(k)
   const polozky = polozkyBezCeny(r, modulKod)
   const data = dataPoziadavky(k)
   const dnes = dnesPoziadavky(k)
-  const [katalog, historia] = polozky.length > 0 ? await Promise.all([data.katalog(), data.historiaCien()]) : [[], []]
+  const [katalog, historia, zamietnute] =
+    polozky.length > 0
+      ? await Promise.all([data.katalog(), data.historiaCien(), k.verziaId ? zamietnuteCenyDb(k.db, k.verziaId) : new Set<string>()])
+      : [[], [], new Set<string>()]
+  const zamietnuty = (polozkaId: string, z: ZdrojNavrhu) => {
+    const kluc = klucZdrojaCeny(polozkaId, z)
+    return kluc !== null && zamietnute.has(kluc)
+  }
 
   const vysledky = new Map<string, NavrhCeny>()
   const bezZdroja: PolozkaBezCeny[] = []
   for (const p of polozky) {
-    const kandidati = kandidatiCeny(p.predmet, p.mj || '', katalog, historia, dnes)
+    const kandidati = kandidatiCeny(p.predmet, p.mj || '', katalog, historia, dnes).filter((x) => !zamietnuty(p.id, x.zdroj))
     const najlepsi = kandidati[0]?.zdroj ?? null
     const novy = najlepsi ? navrhZoZaznamu(r, modulKod, p, najlepsi, 'engine') : null
     const ulozeny = novy ? await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r }) : null
@@ -227,7 +237,7 @@ export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznost
       for (const p of bezZdroja) {
         const zdrojId = kontext.navrhnuteCeny.get(p.id)
         const zaznam = zdrojId ? kontext.zaznamy.get(zdrojId) : undefined
-        if (!zaznam) continue
+        if (!zaznam || zamietnuty(p.id, zaznam)) continue
         const novy = navrhZoZaznamu(r, modulKod, p, zaznam, 'ai')
         if (!novy) continue
         const ulozeny = await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r })

@@ -5,6 +5,9 @@
  *
  * Operácie sa pred uložením overia `operacieSchema` (Zod). Opakované vyžiadanie rovnakého návrhu (rovnaká verzia,
  * typ, modul a operácie, alebo rovnaké pravidlo súvislostí) vráti existujúci čakajúci návrh – tabuľka sa nezahltí.
+ *
+ * Zamietnutý návrh ceny ostane v tabuľke (`zamietnuty`) a `zamietnuteCenyDb` z neho vráti dvojice položka + zdroj
+ * ceny, ktoré párovanie cien znova neponúkne (`klucZdrojaCeny`).
  */
 import { and, desc, eq } from 'drizzle-orm'
 
@@ -15,6 +18,7 @@ import type { Operacia } from '@/lib/operacie'
 import { operacieSchema, rozdielDavky } from '@/lib/operacie'
 
 import type { NovyNavrh } from './prikaz'
+import { normalizuj, normalizujMj } from './text'
 import type { NavrhAi, TypNavrhu, ZdrojNavrhu } from './typy'
 
 export type VstupNavrhu = {
@@ -97,6 +101,38 @@ export async function zamietniNavrhDb(db: DbAleboTransakcia, navrhId: string, kt
     .where(and(eq(aiNavrh.id, navrhId), eq(aiNavrh.stav, 'caka')))
     .returning({ id: aiNavrh.id })
   return r.length > 0
+}
+
+/**
+ * Kľúč dvojice položka + zdroj ceny. Katalóg = konkrétna cena v histórii cien (nová cena v katalógu má nové id → iný
+ * zdroj), história zákaziek = predmet, MJ a priemerná cena (iný priemer → iný zdroj). Iný zdroj (odhad, engine) → null.
+ */
+export function klucZdrojaCeny(polozkaId: string, z: ZdrojNavrhu): string | null {
+  if (z.typ === 'katalog') return `${polozkaId}|katalog|${z.katalogCenaId}`
+  if (z.typ === 'historia') return `${polozkaId}|historia|${normalizuj(z.predmet)}|${normalizujMj(z.mj)}|${z.nakupMj}`
+  return null
+}
+
+/**
+ * Dvojice položka + zdroj zo zamietnutých návrhov ceny verzie (návrh ceny = `polozka.uprav` s nákupom). Párovanie
+ * cien (`navrhyCien`) ich znova neponúkne – ani po obnovení stránky.
+ */
+export async function zamietnuteCenyDb(db: DbAleboTransakcia, verziaId: string): Promise<Set<string>> {
+  const riadky = await db
+    .select({ operacie: aiNavrh.operacie, zdroje: aiNavrh.zdroje })
+    .from(aiNavrh)
+    .where(and(eq(aiNavrh.verziaId, verziaId), eq(aiNavrh.typ, 'cena'), eq(aiNavrh.stav, 'zamietnuty')))
+  const out = new Set<string>()
+  for (const r of riadky) {
+    const polozky = (r.operacie as Operacia[]).flatMap((o) => (o.typ === 'polozka.uprav' && o.zmeny.nakupMj !== undefined ? [o.id] : []))
+    for (const id of polozky) {
+      for (const z of r.zdroje as ZdrojNavrhu[]) {
+        const k = klucZdrojaCeny(id, z)
+        if (k) out.add(k)
+      }
+    }
+  }
+  return out
 }
 
 /** Čakajúce návrhy verzie (voliteľne modulu) s rozdielom voči aktuálnemu stavu; neaplikovateľné sa vynechajú. */
