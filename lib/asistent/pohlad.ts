@@ -11,6 +11,7 @@
  */
 import type { Cislo, KodUpozornenia, Modul, Upozornenie, VysledokModulu } from '@/lib/kalkulacia'
 import { eur, fpr, mjL, NB, pct, pct2, plural } from '@/lib/kalkulacia'
+import { jePokojnaChyba } from '@/lib/ai/stream-klient'
 import type { CenaMimoRozsahu, KontrolaSuvislosti, RiadokZhrnutia, UdalostPrikazu, VysledokPrikazu } from '@/lib/ai/typy'
 import type { KlucEntity, Operacia, RozdielDavky } from '@/lib/operacie'
 import { klucPolozky } from '@/lib/operacie'
@@ -302,7 +303,8 @@ export function prikazReducer(stav: StavPrikazu, akcia: AkciaPrikazu): StavPrika
       if (u.typ === 'stav') return { ...stav, stav: u.text }
       if (u.typ === 'nastroj') return { ...stav, stav: u.popis }
       if (u.typ === 'text') return { ...stav, text: stav.text + u.text }
-      if (u.typ === 'chyba') return { druh: 'sprava', ton: 'chyba', text: u.sprava }
+      // bez práva, neprihlásený, uzamknutá verzia: pokojne (warn-soft), nie ako porucha
+      if (u.typ === 'chyba') return { druh: 'sprava', ton: jePokojnaChyba(u) ? 'upozornenie' : 'chyba', text: u.sprava }
       return prikazReducer(stav, { typ: 'vysledok', vysledok: u.vysledok })
     }
     case 'vysledok': {

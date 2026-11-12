@@ -13,6 +13,9 @@ import type { VysledokSprievodcu } from '@/lib/ai/typy'
  * Plán sa použije server action `pouziPlan(plan.id, volby)`.
  */
 export async function POST(poziadavka: Request): Promise<Response> {
+  // prihlásenie a právo upravovať ešte pred čítaním formulára a streamom (401 / 403)
+  const p = await kontextBezZakazky({})
+  if (!p.ok) return chybaJson(p.http, p.sprava)
   const dlzka = Number(poziadavka.headers.get('content-length') ?? '0')
   if (dlzka > MAX_PDF_BAJTOV + 64 * 1024) return chybaJson(413, HLASKY.pdfVelke)
   let formular: FormData
@@ -36,10 +39,8 @@ export async function POST(poziadavka: Request): Promise<Response> {
   }
   return streamujNdjson<VysledokSprievodcu>(
     async (udalost, signal) => {
-      const p = await kontextBezZakazky({ udalost, signal })
-      if (!p.ok) return { stav: 'chyba', sprava: p.sprava }
       udalost({ typ: 'stav', text: 'Pripravujem plán…' })
-      return planSprievodcu(p.k, overeny.vstup, pdf)
+      return planSprievodcu({ ...p.k, udalost, signal }, overeny.vstup, pdf)
     },
     { signal: poziadavka.signal, kde: 'sprievodca' },
   )

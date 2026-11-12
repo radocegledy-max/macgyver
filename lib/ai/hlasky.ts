@@ -15,6 +15,7 @@ export const HLASKY = {
   /** ANALYZA R27 – jediný vedome zmenený text dizajnu */
   nerozpoznany: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zaokrúhli predaj na 9 000 €“.',
   pristup: 'Máte prístup len na čítanie – AI návrhy nemôžete vytvárať.',
+  neprihlaseny: 'Prihlásenie vypršalo. Obnovte stránku a prihláste sa znova.',
   zakazkaNeexistuje: 'Aktívna zákazka neexistuje. Vyberte zákazku v Prehľade zákaziek.',
   modulNeexistuje: 'Konfigurátor neexistuje.',
   zamknute: 'Verzia rozpočtu je odoslaná (uzamknutá) – návrhy na zmenu nie sú možné. Vytvorte novú verziu.',

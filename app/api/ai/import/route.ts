@@ -11,6 +11,9 @@ import type { VysledokImportu } from '@/lib/ai/typy'
  * Výsledok je náhľad s validáciou a návrh „pridať položky“ – nič sa nezapíše bez Prijať.
  */
 export async function POST(poziadavka: Request): Promise<Response> {
+  // prihlásenie, právo upravovať a neuzamknutá verzia ešte pred čítaním súboru a streamom (401 / 403 / 409)
+  const p = await kontextAktivnejZakazky({ zapis: true })
+  if (!p.ok) return chybaJson(p.http, p.sprava)
   const dlzka = Number(poziadavka.headers.get('content-length') ?? '0')
   if (dlzka > MAX_PDF_BAJTOV + 64 * 1024) return chybaJson(413, HLASKY.pdfVelke)
   let formular: FormData
@@ -29,10 +32,8 @@ export async function POST(poziadavka: Request): Promise<Response> {
   const nazov = subor.name.replace(/[^\p{L}\p{N} ._()-]/gu, '_').slice(0, 200) || 'ponuka.pdf'
   return streamujNdjson<VysledokImportu>(
     async (udalost, signal) => {
-      const p = await kontextAktivnejZakazky({ zapis: true, udalost, signal })
-      if (!p.ok) return { stav: 'chyba', sprava: p.sprava }
       udalost({ typ: 'stav', text: 'Čítam ponuku dodávateľa…' })
-      return importujPonuku(p.k, { nazov, bajty }, { modulKod: modul, sekciaId })
+      return importujPonuku({ ...p.k, udalost, signal }, { nazov, bajty }, { modulKod: modul, sekciaId })
     },
     { signal: poziadavka.signal, kde: 'import' },
   )

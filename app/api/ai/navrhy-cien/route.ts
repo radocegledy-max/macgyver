@@ -21,12 +21,11 @@ export async function POST(poziadavka: Request): Promise<Response> {
   const modul = typeof telo.modul === 'string' && /^[a-z0-9-]{1,80}$/.test(telo.modul) ? telo.modul : null
   if (!modul) return chybaJson(422, HLASKY.modulNeexistuje)
   const sAi = telo.sAi === true
-  return streamujNdjson<VysledokNavrhovCien | ChybaAi>(
-    async (udalost, signal) => {
-      const p = await kontextAktivnejZakazky({ zapis: true, udalost, signal })
-      if (!p.ok) return { stav: 'chyba', sprava: p.sprava }
-      return navrhyCien(p.k, modul, { sAi })
-    },
-    { signal: poziadavka.signal, kde: 'navrhy-cien' },
-  )
+  // prihlásenie, právo upravovať a neuzamknutá verzia ešte pred streamom (401 / 403 / 409)
+  const p = await kontextAktivnejZakazky({ zapis: true })
+  if (!p.ok) return chybaJson(p.http, p.sprava)
+  return streamujNdjson<VysledokNavrhovCien | ChybaAi>((udalost, signal) => navrhyCien({ ...p.k, udalost, signal }, modul, { sAi }), {
+    signal: poziadavka.signal,
+    kde: 'navrhy-cien',
+  })
 }

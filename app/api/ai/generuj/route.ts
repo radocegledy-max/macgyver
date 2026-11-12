@@ -18,18 +18,20 @@ export async function POST(poziadavka: Request): Promise<Response> {
     return chybaJson(422, 'Telo požiadavky musí byť JSON.')
   }
   if (!vstup || !['text_ponuky', 'poznamky', 'email', 'zhrnutie_zmien'].includes(vstup.typ)) return chybaJson(422, 'Neznámy typ textu.')
+  // text nič nemení – smie aj pri odoslanej (uzamknutej) verzii, ale iba s právom upravovať (náklady AI);
+  // prihlásenie a právo ešte pred streamom (401 / 403)
+  const p = await kontextAktivnejZakazky({ zapis: false })
+  if (!p.ok) return chybaJson(p.http, p.sprava)
+  if (!(await smieUpravovat(p.pouzivatel))) return chybaJson(403, HLASKY.pristup)
   return streamujNdjson<VysledokGenerovania>(
     async (udalost, signal) => {
-      // text nič nemení – smie aj pri odoslanej (uzamknutej) verzii, ale iba s právom upravovať (náklady AI)
-      const p = await kontextAktivnejZakazky({ zapis: false, udalost, signal })
-      if (!p.ok) return { stav: 'chyba', sprava: p.sprava }
-      if (!(await smieUpravovat(p.pouzivatel))) return { stav: 'chyba', sprava: HLASKY.pristup }
+      const k = { ...p.k, udalost, signal }
       if (vstup.typ === 'zhrnutie_zmien') {
         const porovnanie = await porovnajVerzie(String(vstup.staraVerziaId), String(vstup.novaVerziaId))
         if (!porovnanie.ok) return { stav: 'chyba', sprava: porovnanie.sprava }
-        return generuj(p.k, vstup, porovnanie.porovnanie)
+        return generuj(k, vstup, porovnanie.porovnanie)
       }
-      return generuj(p.k, vstup)
+      return generuj(k, vstup)
     },
     { signal: poziadavka.signal, kde: 'generuj' },
   )

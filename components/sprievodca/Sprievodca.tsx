@@ -19,7 +19,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AiTag } from '@/components/ui/AiTag'
 import { pouziPlan } from '@/lib/ai/akcie'
-import { citajStreamAi } from '@/lib/ai/stream-klient'
+import { citajStreamAi, jePokojnaChyba } from '@/lib/ai/stream-klient'
 import type { PlanSprievodcu as Plan, VysledokSprievodcu } from '@/lib/ai/typy'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import {
@@ -51,6 +51,8 @@ export function Sprievodca() {
   /** priebeh streamu („Pripravujem plán…“, „Odhadujem výmery…“); null = nebeží */
   const [priebeh, setPriebeh] = useState<string | null>(null)
   const [chybaPlanu, setChybaPlanu] = useState<string | null>(null)
+  /** chyba plánu nie je porucha (bez práva, neprihlásený) – tichý riadok warn, nie error */
+  const [chybaPlanuPokojna, setChybaPlanuPokojna] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [zapnute, setZapnute] = useState<ReadonlySet<string>>(new Set())
   const [nazov, setNazov] = useState('')
@@ -105,13 +107,17 @@ export function Sprievodca() {
     const ac = new AbortController()
     prebieha.current = ac
     let vysledok: VysledokSprievodcu | null = null
+    let pokojna = false
     try {
       const odpoved = await fetch('/api/ai/sprievodca', { method: 'POST', body: naFormData(overeny.vstup, pdf), signal: ac.signal })
       for await (const u of citajStreamAi<VysledokSprievodcu>(odpoved)) {
         if (u.typ === 'stav') setPriebeh(u.text)
         else if (u.typ === 'nastroj') setPriebeh(u.popis)
         else if (u.typ === 'vysledok') vysledok = u.vysledok
-        else if (u.typ === 'chyba') vysledok = { stav: 'chyba', sprava: u.sprava }
+        else if (u.typ === 'chyba') {
+          vysledok = { stav: 'chyba', sprava: u.sprava }
+          pokojna = jePokojnaChyba(u)
+        }
       }
     } catch {
       if (ac.signal.aborted) return
@@ -122,6 +128,7 @@ export function Sprievodca() {
     setPriebeh(null)
     if (!vysledok || vysledok.stav === 'chyba') {
       setChybaPlanu(vysledok?.sprava ?? CHYBA_SIETE)
+      setChybaPlanuPokojna(pokojna)
       return
     }
     setPlan(vysledok.plan)
@@ -190,7 +197,7 @@ export function Sprievodca() {
           </div>
           <div role="status" data-rz="stav-planu">
             {priebeh !== null && <RiadokStavu ton="ai">{priebeh}</RiadokStavu>}
-            {chybaPlanu && <RiadokStavu ton="error">{chybaPlanu}</RiadokStavu>}
+            {chybaPlanu && <RiadokStavu ton={chybaPlanuPokojna ? 'warn' : 'error'}>{chybaPlanu}</RiadokStavu>}
             {pohlad?.bezAi && priebeh === null && <RiadokStavu ton="warn">{pohlad.bezAi}</RiadokStavu>}
           </div>
           {!pohlad && priebeh === null && <p className="mt-4 text-sm text-ink-2">Plán sa zobrazí po kliknutí na „Vytvoriť AI plán“.</p>}
