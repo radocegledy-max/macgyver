@@ -151,8 +151,8 @@ test.describe('paleta Ctrl K', () => {
     await expect(dialog).toBeVisible()
     const vstup = dialog.getByRole('combobox', { name: 'Hľadať konfigurátor, obrazovku alebo položku' })
     await expect(vstup).toBeFocused()
-    // rozpočtár: 18 konfigurátorov, Zhrnutie, Výmery, Ponuka, Prehľad zákaziek, Nový rozpočet (Správu nevidí)
-    await expect(dialog.getByRole('option')).toHaveCount(23)
+    // rozpočtár: 18 konfigurátorov, Zhrnutie, Výmery, Ponuka, Prehľad zákaziek, Správa (Cenník na čítanie), Nový rozpočet
+    await expect(dialog.getByRole('option')).toHaveCount(24)
 
     await vstup.fill('okna')
     await expect(dialog.getByRole('option')).toHaveCount(1)

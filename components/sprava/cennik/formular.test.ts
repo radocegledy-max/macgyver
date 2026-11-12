@@ -175,21 +175,23 @@ describe('import', () => {
     zmenene: [],
     bezZmeny: [],
     chybne: [],
+    noviDodavatelia: [],
     odtlacok: 'x',
     ...x,
   })
 
-  it('noví dodávatelia: tolerantne pred aj po rozšírení náhľadu', () => {
+  it('noví dodávatelia podľa názvu', () => {
     expect(noviDodavateliaImportu(nahlad())).toEqual([])
-    expect(noviDodavateliaImportu(nahlad({ noviDodavatelia: [{ nazov: 'Siko', pocetRiadkov: 3 }] }))).toEqual([{ nazov: 'Siko', pocetRiadkov: 3 }])
-    expect(noviDodavateliaImportu(nahlad({ noviDodavatelia: ['Rako', 5] }))).toEqual([{ nazov: 'Rako', pocetRiadkov: 0 }])
+    expect(
+      noviDodavateliaImportu(nahlad({ noviDodavatelia: [{ nazov: 'Siko', pocetRiadkov: 3 }, { nazov: 'Čierny', pocetRiadkov: 1 }, { nazov: 'Albio', pocetRiadkov: 2 }] })).map((d) => d.nazov),
+    ).toEqual(['Albio', 'Čierny', 'Siko'])
   })
 
   it('výsledok jednou vetou', () => {
-    expect(t(textVysledkuImportu({ nove: 1, zmenene: 5, bezZmeny: 300, chybne: 2, noveCeny: 4 }))).toBe(
+    expect(t(textVysledkuImportu({ nove: 1, zmenene: 5, bezZmeny: 300, chybne: 2, noveCeny: 4, noviDodavatelia: 0 }))).toBe(
       'Import je hotový: 1 nová položka, 5 zmenených položiek, 4 nové ceny. 2 chybné riadky sa preskočili.',
     )
-    expect(t(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 2 } as never))).toBe('Import je hotový: 2 noví dodávatelia.')
-    expect(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0 })).toBe('Import je hotový, v cenníku sa nič nezmenilo.')
+    expect(t(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 2 }))).toBe('Import je hotový: 2 noví dodávatelia.')
+    expect(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 0 })).toBe('Import je hotový, v cenníku sa nič nezmenilo.')
   })
 })

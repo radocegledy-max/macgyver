@@ -281,23 +281,11 @@ export function nahladZmenyCien(vybrane: readonly PolozkaCennika[], percento: st
 // Import
 // ---------------------------------------------------------------------------------------------------------------
 
-export type NovyDodavatelImportu = { nazov: string; pocetRiadkov: number }
+export type NovyDodavatelImportu = NahladImportuCennika['noviDodavatelia'][number]
 
-/**
- * Noví dodávatelia z náhľadu importu (`noviDodavatelia: { nazov, pocetRiadkov }[]`); staršia dátová vrstva ich nemá
- * – potom prázdne. Číta sa tolerantne, aby obrazovka fungovala pred aj po rozšírení náhľadu.
- */
-export function noviDodavateliaImportu(n: NahladImportuCennika): NovyDodavatelImportu[] {
-  const x = (n as { noviDodavatelia?: unknown }).noviDodavatelia
-  if (!Array.isArray(x)) return []
-  return x.flatMap((v: unknown): NovyDodavatelImportu[] => {
-    if (typeof v === 'string') return [{ nazov: v, pocetRiadkov: 0 }]
-    if (v && typeof v === 'object' && typeof (v as { nazov?: unknown }).nazov === 'string') {
-      const pocet = (v as { pocetRiadkov?: unknown }).pocetRiadkov
-      return [{ nazov: (v as { nazov: string }).nazov, pocetRiadkov: typeof pocet === 'number' ? pocet : 0 }]
-    }
-    return []
-  })
+/** Noví dodávatelia z náhľadu importu podľa názvu (slovenské poradie) – použitie importu ich založí. */
+export function noviDodavateliaImportu(n: Pick<NahladImportuCennika, 'noviDodavatelia'>): NovyDodavatelImportu[] {
+  return [...(n.noviDodavatelia ?? [])].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))
 }
 
 /** Súhrn výsledku importu jednou vetou. */
@@ -306,8 +294,7 @@ export function textVysledkuImportu(v: VysledokImportuCennika): string {
   if (v.nove > 0) casti.push(plural(v.nove, 'nová položka', 'nové položky', 'nových položiek'))
   if (v.zmenene > 0) casti.push(plural(v.zmenene, 'zmenená položka', 'zmenené položky', 'zmenených položiek'))
   if (v.noveCeny > 0) casti.push(plural(v.noveCeny, 'nová cena', 'nové ceny', 'nových cien'))
-  const dodavatelia = (v as { noviDodavatelia?: unknown }).noviDodavatelia
-  if (typeof dodavatelia === 'number' && dodavatelia > 0) casti.push(plural(dodavatelia, 'nový dodávateľ', 'noví dodávatelia', 'nových dodávateľov'))
+  if (v.noviDodavatelia > 0) casti.push(plural(v.noviDodavatelia, 'nový dodávateľ', 'noví dodávatelia', 'nových dodávateľov'))
   const hlavna = casti.length > 0 ? `Import je hotový: ${casti.join(', ')}.` : 'Import je hotový, v cenníku sa nič nezmenilo.'
   const chybne = v.chybne > 0 ? ` ${plural(v.chybne, 'chybný riadok sa preskočil', 'chybné riadky sa preskočili', 'chybných riadkov sa preskočilo')}.` : ''
   return hlavna + chybne
