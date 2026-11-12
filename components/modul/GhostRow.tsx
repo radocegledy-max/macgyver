@@ -1,16 +1,13 @@
 'use client'
 
+import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
 import { AiTag } from '@/components/ui/AiTag'
+import { navrhPolozky } from '@/lib/asistent/pohlad'
 import { eur, fpr, NB } from '@/lib/kalkulacia'
-import { klucPolozky } from '@/lib/operacie'
 import type { Navrh } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 
-/** Návrh, ktorý sa týka iba tejto položky (duchový riadok); návrh pre viac položiek patrí panelu asistenta. */
-export function navrhPolozky(navrhy: readonly Navrh[], id: string): Navrh | undefined {
-  const kluc = klucPolozky(id)
-  return navrhy.find((n) => n.entity.length === 1 && n.entity[0] === kluc)
-}
+export { navrhPolozky }
 
 export type GhostRowProps = {
   navrh: Navrh
@@ -21,9 +18,11 @@ export type GhostRowProps = {
 
 /**
  * Duchový riadok návrhu AI (Main:521–534, rozbor §3.3.5): nákup / MJ a predaj / MJ stará → nová hodnota, rozdiel
- * predaja v € a odôvodnenie so zdrojom (`navrh.nazov`), Prijať / Zamietnuť. Všetky čísla sú z rozdielu, ktorý spočítal
- * engine (`navrh.rozdiel`). Návrh bez hodnoty (rozdiel sa nedá spočítať) ukáže zástupné texty a Prijať je neaktívne.
- * Návrhy pridáva asistent cez `obchod.pridajNavrh`; prijatie = jedna dávka, jedno Späť.
+ * predaja v € a odôvodnenie so zdrojom (`navrh.nazov`, pri návrhu ceny „Zdroj: …“), Prijať / Zamietnuť. Všetky čísla
+ * sú z rozdielu, ktorý spočítal engine (`navrh.rozdiel`). Návrh bez hodnoty (rozdiel sa nedá spočítať) ukáže zástupné
+ * texty a Prijať je neaktívne. Návrhy pridáva asistent cez `obchod.pridajNavrh`; prijatie = jedna dávka, jedno Späť,
+ * zamietnutie aj na serveri (asistent si položku zapamätá a jej cenu znova nenavrhne). Bez práva meniť (rola Len
+ * na čítanie, uzamknutá verzia) sú obe tlačidlá neaktívne.
  */
 export function GhostRow({ navrh, polozkaId, mj }: GhostRowProps) {
   const obchod = useObchod()
@@ -59,7 +58,12 @@ export function GhostRow({ navrh, polozkaId, mj }: GhostRowProps) {
         >
           Prijať
         </button>
-        <button type="button" onClick={() => obchod.zamietniNavrh(navrh.id)} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">
+        <button
+          type="button"
+          onClick={() => zamietniNavrhVsade(obchod, navrh.id, polozkaId)}
+          disabled={!upravy}
+          className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-50"
+        >
           Zamietnuť
         </button>
       </span>

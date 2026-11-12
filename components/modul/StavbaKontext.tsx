@@ -58,8 +58,11 @@ export type HodnotaStavby = {
   vykonaj: (operacie: readonly Operacia[], moznosti?: MoznostiVykonania) => void
   /** „Pridať položku“ na konci sekcie (R23) */
   pridajPolozku: (sekciaId: string) => void
-  /** skok na riadok (`jumpTo` / `fillPrice`) */
-  skocNaPolozku: (id: string, moznosti?: { fokus?: boolean }) => void
+  /**
+   * skok na riadok (`jumpTo` / `fillPrice`); `nova` = položka pridaná inak než „Pridať položku“ v sekcii (prijatý návrh
+   * asistenta) – detail jej ukáže pole Položka a MJ
+   */
+  skocNaPolozku: (id: string, moznosti?: { fokus?: boolean; nova?: boolean }) => void
   /** ďalšia položka bez ceny (`nextMiss`) */
   dalsiaBezCeny: (moznosti?: { odZaciatku?: boolean }) => void
   /** rozbalenie sekcie / detailu (opacity 0 → 1, y −8 → 0, 220 ms) */
@@ -215,7 +218,13 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
     [obchod, kod, korenRef, blikni],
   )
 
-  const skocNaPolozku = useCallback((id: string, { fokus = false }: { fokus?: boolean } = {}) => skoc(id, fokus ? 'nakup' : null), [skoc])
+  const skocNaPolozku = useCallback(
+    (id: string, { fokus = false, nova = false }: { fokus?: boolean; nova?: boolean } = {}) => {
+      if (nova) flushSync(() => setNove((n) => (n.has(id) ? n : new Set([...n, id]))))
+      skoc(id, fokus ? 'nakup' : null)
+    },
+    [skoc],
+  )
 
   const dalsiaBezCeny = useCallback(
     ({ odZaciatku = false }: { odZaciatku?: boolean } = {}) => {
