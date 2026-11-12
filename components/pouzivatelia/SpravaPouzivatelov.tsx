@@ -127,7 +127,7 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink-2">
-            <Link href={TRASY.nastavenia} className="rounded-md underline-offset-2 hover:text-ink hover:underline">
+            <Link href={TRASY.nastavenia} className="rounded-md underline underline-offset-2 hover:text-ink">
               Nastavenia
             </Link>{' '}
             · iba administrátor
