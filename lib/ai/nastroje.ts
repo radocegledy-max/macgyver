@@ -431,12 +431,13 @@ const skontrolujModul = nastroj({
   stav: 'Kontrolujem modul…',
   async spusti({ modul: kod }, k) {
     modul(k.pracovny, kod)
-    const v = vypocitajZakazku(k.pracovny, { minimalnaPrirazka: k.minimalnaPrirazka }).moduly[kod]!
+    const vz = vypocitajZakazku(k.pracovny, { minimalnaPrirazka: k.minimalnaPrirazka })
+    const v = vz.moduly[kod]!
     const [katalog, historia] = await Promise.all([k.data.katalog(), k.data.historiaCien()])
     const m = modul(k.pracovny, kod)
     return {
       upozornenia: v.upozornenia.map((u) => u.sprava),
-      suvislosti: vyhodnotSuvislosti(k.pracovny, kod, { noveId: k.noveId, vysledok: v }).map((s) => ({ text: s.text, stav: s.stav, poznamka: s.poznamka })),
+      suvislosti: vyhodnotSuvislosti(k.pracovny, kod, { noveId: k.noveId, vysledok: v, vysledokZakazky: vz }).map((s) => ({ text: s.text, stav: s.stav, poznamka: s.poznamka })),
       cenyMimoRozsahu: m.polozky
         .filter((p) => p.nakupMj !== null)
         .map((p) => cenaMimoRozsahu({ id: p.id, predmet: p.predmet, mj: p.mj, nakupMj: p.nakupMj as Cislo }, katalog, historia, k.dnes))

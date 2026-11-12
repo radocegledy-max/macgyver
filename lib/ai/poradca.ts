@@ -362,8 +362,9 @@ export async function kontrolaModulu(k: KontextPoziadavky, modulKod: string): Pr
   const r = rozpocetPoziadavky(k)
   const m = r.moduly.find((x) => x.kod === modulKod)
   if (!m) return { modul: modulKod, upozornenia: [], suvislosti: [], cenyMimoRozsahu: [], pocet: 0 }
-  const vysledok = vypocitajZakazku(r, { minimalnaPrirazka: k.minimalnaPrirazka }).moduly[modulKod]!
-  const suvislosti = vyhodnotSuvislosti(r, modulKod, { noveId: k.noveId, vysledok }).map((s): KontrolaSuvislosti => ({
+  const vysledokZakazky = vypocitajZakazku(r, { minimalnaPrirazka: k.minimalnaPrirazka })
+  const vysledok = vysledokZakazky.moduly[modulKod]!
+  const suvislosti = vyhodnotSuvislosti(r, modulKod, { noveId: k.noveId, vysledok, vysledokZakazky }).map((s): KontrolaSuvislosti => ({
     pravidlo: s.pravidlo,
     stav: s.stav,
     text: s.text,
