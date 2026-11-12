@@ -19,7 +19,7 @@ import { TotalsMini } from './TotalsMini'
  * 1280 px: + zákazka · 1360 px: + mini súčty. Bez aktívnej zákazky (prehľad zákaziek pri prázdnej databáze)
  * sa zákazka ani súčty nezobrazia.
  */
-export function TopBar() {
+export function TopBar({ sprava }: { sprava: boolean }) {
   const { zakazka } = useUdajeShellu()
   const { otvor, otvorena } = usePaleta()
   const cesta = usePathname()
@@ -54,7 +54,7 @@ export function TopBar() {
           </Link>
         )}
 
-        <NavPills placement="bar" />
+        <NavPills placement="bar" sprava={sprava} />
 
         <TotalsMini />
 
@@ -75,7 +75,7 @@ export function TopBar() {
         <ThemeToggle />
       </div>
 
-      <NavPills placement="below" />
+      <NavPills placement="below" sprava={sprava} />
     </header>
   )
 }

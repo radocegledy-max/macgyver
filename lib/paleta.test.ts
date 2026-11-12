@@ -1,18 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { filtrujPaletu, inicialy, MAX_POLOZIEK_PALETY, polozkyUctu, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from './paleta'
+import { polozkySpravyVPalete } from './pohlady/sprava'
 
 const zaklad = zakladnePolozkyPalety()
 
-describe('základ palety (Main:1513–1517)', () => {
-  it('18 konfigurátorov a 4 obrazovky v poradí dizajnu', () => {
-    expect(zaklad).toHaveLength(22)
+describe('základ palety (Main:1513–1517 + Koncept 2)', () => {
+  it('18 konfigurátorov a obrazovky v poradí hlavnej navigácie (Ponuka áno, Správa iba s oprávnením)', () => {
+    expect(zaklad).toHaveLength(23)
     expect(zaklad.slice(0, 18).every((p) => p.druh === 'Konfigurátor')).toBe(true)
     expect(zaklad.slice(18).map((p) => [p.tag, p.nazov, p.druh])).toEqual([
       ['Σ', 'Zhrnutie', 'Obrazovka'],
       ['m²', 'Výmery zákazky', 'Obrazovka'],
+      ['€', 'Ponuka pre klienta', 'Obrazovka'],
       ['≡', 'Prehľad zákaziek', 'Obrazovka'],
       ['+', 'Nový rozpočet – sprievodca s AI plánom', 'Obrazovka'],
     ])
+    const soSpravou = zakladnePolozkyPalety({ sprava: true })
+    // 24 = najviac riadkov palety: prázdna paleta ukáže celý základ
+    expect(soSpravou).toHaveLength(MAX_POLOZIEK_PALETY)
+    expect(soSpravou.slice(21).map((p) => [p.tag, p.nazov, 'href' in p.ciel ? p.ciel.href : ''])).toEqual([
+      ['≡', 'Prehľad zákaziek', '/zakazky'],
+      ['§', 'Správa', '/sprava'],
+      ['+', 'Nový rozpočet – sprievodca s AI plánom', '/novy'],
+    ])
+    expect(filtrujPaletu(soSpravou, '')).toHaveLength(MAX_POLOZIEK_PALETY)
   })
 
   it('konfigurátory a Zhrnutie sa otvárajú v prekrytí bez posunu dokumentu', () => {
@@ -24,8 +35,8 @@ describe('základ palety (Main:1513–1517)', () => {
 
 describe('filtrujPaletu', () => {
   it('prázdny dopyt = celý základ', () => {
-    expect(filtrujPaletu(zaklad, '')).toHaveLength(22)
-    expect(filtrujPaletu(zaklad, '   ')).toHaveLength(22)
+    expect(filtrujPaletu(zaklad, '')).toHaveLength(23)
+    expect(filtrujPaletu(zaklad, '   ')).toHaveLength(23)
   })
 
   it('bez diakritiky aj s ňou: „okna“ → 7 Okná', () => {
@@ -43,7 +54,7 @@ describe('filtrujPaletu', () => {
 
   it('položky s odZnakov sa ukážu až od 2 znakov a najviac 24 riadkov', () => {
     const polozky: PolozkaPalety[] = Array.from({ length: 40 }, (_, i) => ({
-      id: `p${i}`,
+      id: `polozka-${i}`,
       tag: '1',
       nazov: `Stierkovanie ${i}`,
       druh: 'Položka · Stavba – práca',
@@ -52,8 +63,8 @@ describe('filtrujPaletu', () => {
       ciel: { href: '/modul/stavba-praca' },
     }))
     const vsetky = [...zaklad, ...polozky]
-    expect(filtrujPaletu(vsetky, '').some((p) => p.id.startsWith('p'))).toBe(false)
-    expect(filtrujPaletu(vsetky, 's').some((p) => p.id.startsWith('p'))).toBe(false)
+    expect(filtrujPaletu(vsetky, '').some((p) => p.id.startsWith('polozka-'))).toBe(false)
+    expect(filtrujPaletu(vsetky, 's').some((p) => p.id.startsWith('polozka-'))).toBe(false)
     const vysledok = filtrujPaletu(vsetky, 'st')
     expect(vysledok).toHaveLength(MAX_POLOZIEK_PALETY)
     expect(vysledok[0]?.nazov).toBe('Stavba – práca')
@@ -69,7 +80,7 @@ describe('posunAktivnu', () => {
   })
 })
 
-describe('účet a správa v palete (R20)', () => {
+describe('účet a správa v palete (R20, Koncept 2)', () => {
   const odhlasit = () => undefined
 
   it('iniciály mena na štítku Môj účet', () => {
@@ -79,25 +90,23 @@ describe('účet a správa v palete (R20)', () => {
     expect(inicialy('')).toBe('@')
   })
 
-  it('Rozpočtár: Môj účet a Odhlásiť sa; Admin aj Nastavenia a Používatelia – až pri hľadaní', () => {
-    const rozpoctar = polozkyUctu({ meno: 'Eva Nováková', admin: false, odhlasit })
-    expect(rozpoctar.map((p) => [p.tag, p.nazov, p.druh])).toEqual([
-      ['EN', 'Môj účet', 'Účet'],
-      ['→', 'Odhlásiť sa', 'Účet'],
+  it('účet: Môj účet a Odhlásiť sa – až pri hľadaní; obrazovky Správy podľa roly (lib/pohlady/sprava)', () => {
+    const ucet = polozkyUctu({ meno: 'Eva Nováková', odhlasit })
+    expect(ucet.map((p) => [p.tag, p.nazov, p.druh, 'href' in p.ciel ? p.ciel.href : 'akcia'])).toEqual([
+      ['EN', 'Môj účet', 'Účet', '/ucet'],
+      ['→', 'Odhlásiť sa', 'Účet', 'akcia'],
     ])
-    const admin = polozkyUctu({ meno: 'Admin', admin: true, odhlasit })
-    expect(admin.map((p) => [p.nazov, 'href' in p.ciel ? p.ciel.href : 'akcia'])).toEqual([
-      ['Môj účet', '/ucet'],
-      ['Nastavenia', '/nastavenia'],
-      ['Používatelia', '/nastavenia/pouzivatelia'],
-      ['Odhlásiť sa', 'akcia'],
+    const admin = [...zakladnePolozkyPalety({ sprava: true }), ...ucet, ...polozkySpravyVPalete('admin')]
+    // prázdna paleta ostáva základ (24 riadkov)
+    expect(filtrujPaletu(admin, '').map((p) => p.druh)).not.toContain('Správa')
+    expect(filtrujPaletu(admin, 'pouzivat').map((p) => [p.nazov, 'href' in p.ciel ? p.ciel.href : ''])).toEqual([
+      ['Používatelia', '/sprava/pouzivatelia'],
     ])
-    const vsetky = [...zaklad, ...admin]
-    // prázdna paleta ostáva podľa dizajnu (22 položiek)
-    expect(filtrujPaletu(vsetky, '')).toHaveLength(22)
-    expect(filtrujPaletu(vsetky, 'nastav').map((p) => p.nazov)).toEqual(['Nastavenia'])
-    expect(filtrujPaletu(vsetky, 'ucet').map((p) => p.nazov)).toEqual(['Môj účet'])
-    expect(filtrujPaletu(vsetky, 'odhlas').map((p) => p.nazov)).toEqual(['Odhlásiť sa'])
-    expect(filtrujPaletu([...zaklad, ...rozpoctar], 'pouzivat')).toEqual([])
+    expect(filtrujPaletu(admin, 'firma').map((p) => p.nazov)).toEqual(['Firma a ponuka'])
+    expect(filtrujPaletu(admin, 'ucet').map((p) => p.nazov)).toEqual(['Môj účet'])
+    expect(filtrujPaletu(admin, 'odhlas').map((p) => p.nazov)).toEqual(['Odhlásiť sa'])
+    const rozpoctar = [...zaklad, ...ucet, ...polozkySpravyVPalete('rozpoctar')]
+    expect(filtrujPaletu(rozpoctar, 'pouzivat')).toEqual([])
+    expect(filtrujPaletu(rozpoctar, 'sprava')).toEqual([])
   })
 })
