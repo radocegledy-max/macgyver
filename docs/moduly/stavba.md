@@ -68,9 +68,11 @@ AuditLog). Komponenty nič nepočítajú, iba formátujú výsledok enginu.
 | Batérie a sanita | 6 položiek mimo súčtu (E1), 34 pevných cien | „mimo súčtu“ + „započítať do súčtu“, sekcie s nimi otvorené (aj „Vaňa / Batéria“ s 0,00 €) |
 | Dvere, Mobiliár | režim cenník − rabat | štítok „cenník − rabat N %“, v detaile Cenníková cena, Rabat, vypočítaný Nákup / MJ |
 | Podlaha, Čalúnenie | bez prirážky hárku (E3) | prirážka modulu z Nastavení (20 %), súčty bez zmeny |
-| Elektroinštalácia | 63 položiek, ceny MJ na 4 desatinné miesta, pevná cena s chybou vzorca (E2) | bunky 112 px hodnotu zmestia; interná poznámka v detaile |
+| Elektroinštalácia | 63 položiek, ceny MJ na 4 desatinné miesta, pevná cena 30,80 € s chybou vzorca (E2) | bunky 112 px hodnotu zmestia (overené aj pri 1024 a 390 px) |
 | Dvere | dve sekcie s rovnakým názvom „Interiérové dvere“ (dáta z Excelu, nemenené) | prístupný názov regiónu s poradovým číslom („03 Interiérové dvere“, `nazvyRegionovSekcii`), viditeľný text bez zmeny |
 | Réžia | prirážka 100 %, zobrazuje sa v Zhrnutí zvlášť | konfigurátor ako ostatné |
+| moduly 10, 12 – 16 (skupina Interiér) | farba skupiny #0B7F5A na sivej ploche má kontrast 4,39 : 1 | **otvorené** – tlačidlá „Pridať …“, „Ukázať riadok“, „vrátiť väzbu“ sú pod limitom 4,5 : 1 (`docs/ODCHYLKY.md`, „Ostáva – otvorené“) |
+| Elektrospotrebiče, Elektroinštalácia | dlhý jednoslovný názov | pri 390 px sa nadpis hlavičky zalomí (`wrap-break-word`) |
 
 ## Kam patria ďalšie údaje položky (ďalšia úloha)
 

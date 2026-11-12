@@ -2,7 +2,7 @@
 
 Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commitu b03e065; posledná zmena kódu – viacriadkové pole udalosti splátky (35d53df) – je premeraná zvlášť (Platobné podmienky: pixely, výšky, axe, kontrast, klávesnica, E2E Stavby). Ďalšie commity menia iba dokumentáciu. Zapracované je predchádzajúce kolo (vetva `kontrola`, build bb675a4); čo som v záverečnom kole znova nemeral, je pri tom uvedené. Zadanie: PROMPT bod 9 (vizuálna kontrola, Lighthouse) a 3.10 (prístupnosť).
 
-**Doplnok – vetva `moduly-jadro` (12. 11. 2026):** konfigurátory 2 – 18 už nemajú zástupný blok z dizajnu (Main:663 – 668, „[KONFIGURÁTOR NN · … – obsah vznikne podľa vzoru …]“) – všetkých 18 modulov používa ten istý konfigurátor ako Stavba (ANALYZA R49 – R52). Artboard pre moduly 2 – 18 dizajn nemá, platí vzor Stavby 1 : 1. Merania nižšie vznikli ešte so zástupným blokom (napr. stav „Zdravotechnika“ v axe); Stavba sa zovšeobecnením nezmenila – snímky pred / po pri 1440 a 390 px vo svetlom režime (úvod, všetky sekcie s detailom riadku, panel asistenta, Pre klienta; 40 úsekov) sú **na pixel zhodné**. Jediná zmena vzhľadu je v hlavičke modulu pri dlhom jednoslovnom názve (tabuľka „Opravené pri kontrole“).
+**Doplnok – vetva `moduly-jadro` (12. 11. 2026):** konfigurátory 2 – 18 už nemajú zástupný blok z dizajnu (Main:663 – 668, „[KONFIGURÁTOR NN · … – obsah vznikne podľa vzoru …]“) – všetkých 18 modulov používa ten istý konfigurátor ako Stavba (ANALYZA R49 – R52). Artboard pre moduly 2 – 18 dizajn nemá, platí vzor Stavby 1 : 1. Merania nižšie vznikli ešte so zástupným blokom (napr. stav „Zdravotechnika“ v axe); Stavba sa zovšeobecnením nezmenila – snímky pred / po pri 1440 a 390 px vo svetlom režime (úvod, všetky sekcie s detailom riadku, panel asistenta, Pre klienta; 40 úsekov) sú **na pixel zhodné**. Jediná zmena vzhľadu je v hlavičke modulu pri dlhom jednoslovnom názve (tabuľka „Opravené pri kontrole“). axe-core 4.14 nad všetkými 18 konfigurátormi (interné so všetkými sekciami a detailom riadku, panel asistenta, Pre klienta) pri 1440 a 390 px vo svetlom aj tmavom režime (216 behov): Stavba 0 porušení; jediné porušenie je kontrast farby skupiny Interiér na sivej ploche (6 behov, „Ostáva – otvorené“).
 
 ## Ako sa porovnávalo
 
@@ -19,6 +19,8 @@ Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commi
 | Obrazovka | Šírka | Režim | Rozdiel | Oprava |
 |---|---|---|---|---|
 | Konfigurátory 4, 14 – hlavička modulu (`moduly-jadro`) | 390 | oba | názov „Elektrospotrebiče“ (jedno slovo, 28 px) pretiekol z karty hlavičky o 14 px (vodorovný posun prekrytia); „Elektroinštalácia“ sa zmestila tesne | `wrap-break-word` na nadpise – slovo, ktoré sa nezmestí na riadok, sa zalomí; kratšie názvy (aj Stavba) bez zmeny |
+| Konfigurátory 2 – 18 – nadpisy (`moduly-jadro`) | všetky | oba | bez pásu „Výmery bytu“ (R50) nasledovali hlavičky sekcií (h3) hneď za názvom modulu (h1) – axe `heading-order` v 17 moduloch × 2 stavy (Stavba pás má, preto ju to nepostihlo) | pred zoznamom sekcií nadpis `h2` „Položky“ iba pre čítačky (`sr-only`) – vo všetkých moduloch vrátane Stavby; vzhľad bez zmeny |
+| Dvere – sekcie (`moduly-jadro`) | všetky | oba | dve sekcie „Interiérové dvere“ = dva regióny s rovnakým prístupným názvom – čítačka ich v zozname orientačných bodov nerozlíši (zásada axe `landmark-unique`; opravené skôr, než som axe nad modulmi pustil) | prístupný názov s poradovým číslom z hlavičky sekcie („03 Interiérové dvere“, „04 Interiérové dvere“); viditeľný text bez zmeny, jedinečné názvy (Stavba) bez zmeny |
 | Stavba – panel asistenta | všetky | oba | `<aside role="dialog">` (Main:750): rola `dialog` na `<aside>` nie je povolená (axe `aria-allowed-role`) | `<section role="dialog">` – vzhľad bez zmeny, `<header>` panela ostáva mimo landmarku „banner“ |
 | Konfigurátory 1 – 18, Zhrnutie – hlavička modulu | všetky | oba | `<header>` mimo sekčného obsahu = druhý „banner“ vnorený v prekrytí (axe `landmark-banner-is-top-level`) | `<header role="none">` |
 | Sprievodca (Termín), Stavba – Termín „Dátumy“ | všetky | oba | tlačidlo kalendára v poli dátumu dostane focus Tabom bez akéhokoľvek obrysu (pole má vtedy iba `:focus-within`; rovnako v prototype) – WCAG 2.4.7 | `input[type=date]:focus-within` má rovnaký obrys ako `:focus-visible` |
@@ -66,7 +68,9 @@ Vizuálnu chybu typu (a) – iné triedy, rozostupy, texty alebo poradie prvkov 
 
 ## Ostáva – otvorené (na rozhodnutie)
 
-Nič. Orezaný text udalosti splátky z predchádzajúcej verzie tohto súboru je opravený (tabuľka „Opravené“).
+- **Kontrast farby skupiny „Interiér a vybavenie“ v konfigurátoroch 10, 12 – 16 (`moduly-jadro`, svetlý režim):** token dizajnu `--color-interier-ink` #0B7F5A má na sivej ploche `--color-card-2` #EEF0F6 kontrast **4,39 : 1** a na `--color-interier-soft` #DDF7EE **4,43 : 1** (limit 4,5 : 1 pre text 13 – 14 px). V Stavbe (modrá, 5,36 : 1) to nevadí; v interiérových moduloch to postihuje „Pridať položku“, „Pridať poznámku“, „Pridať splátku“, „Ukázať riadok“ v paneli asistenta, „vrátiť väzbu“, „započítať do súčtu“ a – keď vzniknú väzby (R53) – čipy výmer a naviazané množstvo. Axe ich hlási iba čiastočne (pri bodkovanom podklade väčšinu označí ako nejasné); ostatné skupiny (stavba, povrchy, réžia) a tmavý režim vyhovujú. Token je zo `rozpocet.css` (stráž `app/globals.test.ts`), preto som ho nemenil. Návrh: tmavší odtieň iba pre text interiéru v konfigurátore, napr. #0A7956 (5,41 : 1 na bielej, 4,75 : 1 na card-2, 4,79 : 1 na soft), alebo úprava tokenu v celej aplikácii.
+
+Orezaný text udalosti splátky z predchádzajúcej verzie tohto súboru je opravený (tabuľka „Opravené“).
 
 ## Animácie a 3D (namerané, nie odhadnuté)
 
