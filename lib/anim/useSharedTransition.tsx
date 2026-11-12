@@ -306,6 +306,7 @@ export function PrechodProvider({ children }: { children: ReactNode }) {
       const klon = p.el.cloneNode(true) as HTMLDivElement
       klon.dataset.rzKlon = ''
       klon.dataset.rz = 'ovl-klon' // nie je to prekrytie, iba jeho obraz počas zbalenia
+      klon.removeAttribute('role') // druhý landmark `main` vedľa rozcestníka nesmie vzniknúť ani na chvíľu
       klon.removeAttribute('aria-labelledby')
       klon.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'))
       klon.setAttribute('aria-hidden', 'true')

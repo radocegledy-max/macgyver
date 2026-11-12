@@ -37,7 +37,10 @@ function nastavRef<T>(ref: Ref<T> | undefined, hodnota: T | null) {
  *
  * Odchýlka od dizajnu: pod 768 px má lišta druhý riadok s navigáciou (64 + 52 = 116 px), prototyp však
  * prekrytie začína vždy na 64 px – horných 52 px prekrytia (aj tlačidlo „Rozcestník“) by bolo trvalo
- * pod lištou. Preto `top-[116px]` pod 768 px a `top-16` od 768 px.
+ * pod lištou. Preto `top-[116px]` pod 768 px a `top-16` od 768 px (R43).
+ *
+ * Landmark: prekrytie je `main` – rozcestník (jeho `<main>`) je pod ním `inert`, a klon prekrytia počas zbalenia
+ * (useSharedTransition) je `aria-hidden` bez roly, takže `main` je v strome prístupnosti v každom okamihu práve jeden.
  */
 export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 'aria-labelledby': labelledBy }: PrekrytieProps) {
   const { prekrytie, posun } = usePrekrytiePrechodu(cislo)
@@ -76,8 +79,9 @@ export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 
       ref={refPrekrytia}
       data-rz="ovl"
       data-g={skupina}
-      // oblasť s názvom modulu: <header> hlavičky modulu tak nie je ďalší „banner“ popri hornej lište
-      role="region"
+      // hlavný obsah s názvom modulu: rozcestník pod prekrytím je `inert` (PodPrekrytim), takže v strome prístupnosti
+      // je aj s otvoreným prekrytím práve jeden `main`; <header> hlavičky modulu tak nie je ďalší „banner“
+      role="main"
       aria-labelledby={labelledBy}
       className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots md:top-16"
     >
