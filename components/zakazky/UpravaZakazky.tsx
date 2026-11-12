@@ -1,0 +1,68 @@
+'use client'
+
+import { useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import type { KartaZakazky } from '@/lib/pohlady/zakazky'
+import { upravZakazku } from '@/lib/data/zakazky'
+import { PoleFormulara, RiadokStavu, type Hlasenie } from './spolocne'
+
+/**
+ * Úprava názvu zákazky a údajov klienta (nad rámec dizajnu): polia v štýle Sprievodcu. Osobné údaje klienta
+ * (meno, adresa, e-mail, telefón) sú iba tu – AI ani náhľad pre klienta ich odtiaľto nedostanú.
+ * Súbežná úprava: `verziaRiadku` zákazky, ktorú používateľ videl (konflikt = hláška).
+ */
+export function UpravaZakazky({ karta, onHotovo }: { karta: KartaZakazky; onHotovo: (sprava: string | null) => void }) {
+  const [udaje, setUdaje] = useState({
+    nazov: karta.nazov,
+    meno: karta.klient.meno ?? '',
+    adresa: karta.klient.adresa ?? '',
+    email: karta.klient.email ?? '',
+    telefon: karta.klient.telefon ?? '',
+  })
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const zmen = (k: keyof typeof udaje) => (e: React.ChangeEvent<HTMLInputElement>) => setUdaje((u) => ({ ...u, [k]: e.target.value }))
+
+  return (
+    <form
+      noValidate
+      aria-label={`Upraviť zákazku ${karta.nazov}`}
+      className="border-t border-line p-3 md:p-5"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
+        const v = await upravZakazku(
+          karta.id,
+          { nazov: udaje.nazov, klient: { meno: udaje.meno, adresa: udaje.adresa, email: udaje.email, telefon: udaje.telefon } },
+          karta.verziaRiadku,
+        )
+        if (v.ok) onHotovo(`Údaje zákazky „${udaje.nazov.trim()}“ sú uložené.`)
+        else setHlasenie({ druh: 'chyba', text: v.sprava })
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          onHotovo(null)
+        }
+      }}
+    >
+      <h3 className="px-1 font-display text-lg font-bold tracking-tight">Zákazka a klient</h3>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus className="md:col-span-2" />
+        <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="[KLIENT]" />
+        <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="[ADRESA]" />
+        <PoleFormulara popis="E-mail" type="email" inputMode="email" value={udaje.email} onChange={zmen('email')} />
+        <PoleFormulara popis="Telefón" type="tel" inputMode="tel" value={udaje.telefon} onChange={zmen('telefon')} />
+      </div>
+      <p className="mt-2 px-1 text-xs text-ink-2">Kontakty klienta sa zobrazujú iba tu, asistent AI ich nedostane.</p>
+      <RiadokStavu hlasenie={hlasenie} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="submit" size="md" disabled={hlasenie?.druh === 'pracuje'}>
+          Uložiť
+        </Button>
+        <Button variant="secondary" size="md" onClick={() => onHotovo(null)}>
+          Zrušiť
+        </Button>
+      </div>
+    </form>
+  )
+}
