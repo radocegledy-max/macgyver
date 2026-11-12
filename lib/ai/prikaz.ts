@@ -7,12 +7,13 @@
  *
  * Výsledok počíta engine: cieľový predaj a zisk spätným výpočtom prirážky (`cielovaPrirazka`), prirážka priamo.
  */
-import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
+import type { Cislo, Modul, Rozpocet, VysledokModulu } from '@/lib/kalkulacia'
 import { eur, norm, parseNum, pct2, plural, vypocitajZakazku } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import type { Operacia } from '@/lib/operacie'
-import { cielovaPrirazka, naPresnost, rozdielDavky, upravModul } from '@/lib/operacie'
+import { cielovaPrirazka, naPresnost, PRAVIDLA_CISEL, rozdielDavky, upravModul } from '@/lib/operacie'
 
+import { predlozkaZ } from './ceny'
 import type { NavrhAi, RiadokZhrnutia } from './typy'
 
 export type CielPrikazu = {
@@ -68,7 +69,118 @@ export type VysledokCiela =
 
 const POPIS = { predaj: 'predaj', zisk: 'zisk', prirazka: 'prirážka' } as const
 
-/** Cieľový príkaz → návrh `modul.uprav` (prirážka) s rozdielom od enginu. */
+type RezimVlastnejCeny = 'fixed' | 'own' | 'list'
+const REZIMY: readonly RezimVlastnejCeny[] = ['fixed', 'own', 'list']
+const S_REZIMOM: Record<RezimVlastnejCeny, string> = { fixed: 's pevnou cenou', own: 's vlastnou prirážkou', list: 's cenníkovou cenou' }
+const CENA_REZIMU: Record<RezimVlastnejCeny, string> = { fixed: 'pevnú cenu', own: 'vlastnú prirážku', list: 'cenníkovú cenu' }
+
+/**
+ * Počty položiek modulu podľa toho, či ich zmena prirážky modulu mení (iba počty – sumy počíta engine).
+ * „V súčte“ = položka vstupuje do súčtov (má cenu aj množstvo a je započítaná, `vSucte` enginu).
+ */
+export type PoctyModulu = {
+  /** položky „inherit“ v súčte – tie jediné zmena prirážky modulu mení */
+  zdedene: number
+  /** položky s vlastnou cenou v súčte podľa režimu */
+  vlastne: Record<RezimVlastnejCeny, number>
+  /** všetky položky s vlastnou cenou (aj bez ceny, bez množstva, mimo súčtu) podľa režimu */
+  vlastneVsetky: Record<RezimVlastnejCeny, number>
+  /** všetky položky „inherit“ (aj mimo súčtu) */
+  zdedeneVsetky: number
+  /** položky „inherit“ započítané, ale mimo súčtov enginu: bez ceny / bez množstva (môžu sa prekrývať) */
+  zdedeneBezCeny: number
+  zdedeneBezMnozstva: number
+  /** položky mimo súčtu (ANALYZA E1) */
+  mimoSuctu: number
+}
+
+export function poctyModulu(modul: Modul, vysledok: VysledokModulu): PoctyModulu {
+  const p: PoctyModulu = {
+    zdedene: 0,
+    vlastne: { fixed: 0, own: 0, list: 0 },
+    vlastneVsetky: { fixed: 0, own: 0, list: 0 },
+    zdedeneVsetky: 0,
+    zdedeneBezCeny: 0,
+    zdedeneBezMnozstva: 0,
+    mimoSuctu: 0,
+  }
+  for (const x of modul.polozky) {
+    const v = vysledok.polozky[x.id]
+    if (!x.zapocitana) p.mimoSuctu++
+    if (x.rezim === 'inherit') {
+      p.zdedeneVsetky++
+      if (v?.vSucte) p.zdedene++
+      else if (x.zapocitana) {
+        if (v?.bezCeny) p.zdedeneBezCeny++
+        if (v?.bezMnozstva) p.zdedeneBezMnozstva++
+      }
+    } else {
+      p.vlastneVsetky[x.rezim]++
+      if (v?.vSucte) p.vlastne[x.rezim]++
+    }
+  }
+  return p
+}
+
+const sucet = (r: Record<RezimVlastnejCeny, number>) => r.fixed + r.own + r.list
+
+/** „(5 s pevnou cenou, 4 s vlastnou prirážkou a 1 s cenníkovou cenou)“ */
+function rozpisRezimov(r: Record<RezimVlastnejCeny, number>): string {
+  const casti = REZIMY.filter((x) => r[x] > 0).map((x) => `${r[x]} ${S_REZIMOM[x]}`)
+  return casti.length <= 1 ? (casti[0] ?? '') : `${casti.slice(0, -1).join(', ')} a ${casti.at(-1)}`
+}
+
+/**
+ * „28 položiek s pevnou cenou sa nemení.“ · „10 položiek s vlastnou cenou sa nemení (5 s pevnou cenou, …).“ ·
+ * null = žiadna položka s vlastnou cenou v súčte. (Dizajn: „N položky s vlastnou cenou sa nemenia.“, Main:1841.)
+ */
+function vetaNemenia(r: Record<RezimVlastnejCeny, number>): string | null {
+  const n = sucet(r)
+  if (n === 0) return null
+  const jediny = REZIMY.filter((x) => r[x] > 0)
+  const s = jediny.length === 1 ? S_REZIMOM[jediny[0] as RezimVlastnejCeny] : 's vlastnou cenou'
+  const veta = plural(n, `položka ${s} sa nemení`, `položky ${s} sa nemenia`, `položiek ${s} sa nemení`)
+  return jediny.length === 1 ? `${veta}.` : `${veta} (${rozpisRezimov(r)}).`
+}
+
+function vetaMimoSuctu(p: PoctyModulu): string | null {
+  return p.mimoSuctu === 0
+    ? null
+    : `${plural(p.mimoSuctu, 'položka mimo súčtu sa nezapočítava', 'položky mimo súčtu sa nezapočítavajú', 'položiek mimo súčtu sa nezapočítava')}.`
+}
+
+/** Zdedenú prirážku má menšina nacenených položiek – celý rozdiel ponesú tie (Batérie a sanita: 1 z 29). */
+function vetaSustredenia(p: PoctyModulu, ciel: boolean): string | null {
+  const vlastne = sucet(p.vlastne)
+  if (p.zdedene === 0 || p.zdedene >= vlastne) return null
+  const n = p.zdedene + vlastne
+  const dedi = p.zdedene === 1 || p.zdedene >= 5 ? 'dedí' : 'dedia'
+  const veta = `Prirážku modulu ${dedi} iba ${p.zdedene} ${predlozkaZ(n)} ${n} nacenených položiek`
+  return ciel ? `${veta} – celý rozdiel sa premietne do ${p.zdedene === 1 ? 'jej ceny' : 'ich cien'}.` : `${veta}.`
+}
+
+/** Prečo prirážka modulu nič nezmení: žiadna položka ju nededí, alebo žiadna zdedená nie je v súčte. */
+function dovodBezZdedenych(p: PoctyModulu): string {
+  if (p.zdedeneVsetky === 0) {
+    const vsetky = sucet(p.vlastneVsetky)
+    const rezimy = REZIMY.filter((x) => p.vlastneVsetky[x] > 0)
+    const co = rezimy.length === 1 ? CENA_REZIMU[rezimy[0] as RezimVlastnejCeny] : `vlastnú cenu (${rozpisRezimov(p.vlastneVsetky)})`
+    return `žiadna položka ju nededí – ${plural(vsetky, 'položka má', 'položky majú', 'položiek má')} ${co}`
+  }
+  const casti = [
+    p.zdedeneBezMnozstva > 0 ? `${p.zdedeneBezMnozstva} bez množstva` : null,
+    p.zdedeneBezCeny > 0 ? `${p.zdedeneBezCeny} bez ceny` : null,
+  ].filter((x) => x !== null)
+  return `žiadna položka so zdedenou prirážkou nie je v súčte${casti.length > 0 ? ` (${casti.join(', ')})` : ''}`
+}
+
+const vety = (...v: (string | null)[]) => v.filter((x) => x !== null && x !== '').join(' ')
+
+/**
+ * Cieľový príkaz → návrh `modul.uprav` (prirážka) s rozdielom od enginu. Odôvodnenie je pravdivé aj v moduloch,
+ * kde väčšina položiek prirážku modulu nededí (pevná cena, vlastná prirážka, cenník − rabat): povie, koľko položiek
+ * a v akom režime sa nemení, koľko je mimo súčtu a či celý rozdiel neponesie iba zopár zdedených položiek.
+ */
 export function navrhCiela(
   rozpocet: Rozpocet,
   modulKod: string,
@@ -79,6 +191,8 @@ export function navrhCiela(
   if (!modul) return { ok: false, sprava: 'Konfigurátor neexistuje.' }
   const vysledokPred = vypocitajZakazku(rozpocet, { minimalnaPrirazka: moznosti.minimalnaPrirazka ?? null }).moduly[modulKod]
   if (!vysledokPred) return { ok: false, sprava: 'Konfigurátor neexistuje.' }
+  const pocty = poctyModulu(modul, vysledokPred)
+  const nemenia = vetaNemenia(pocty.vlastne)
 
   let operacie: Operacia[]
   let odovodnenie: string
@@ -88,30 +202,49 @@ export function navrhCiela(
     const percenta = ciel.zmena === 'na' ? d(ciel.hodnota) : ciel.zmena === 'plus' ? aktualna.plus(ciel.hodnota) : aktualna.minus(ciel.hodnota)
     if (percenta.isNeg()) return { ok: false, sprava: 'Prirážka nemôže byť záporná.' }
     if (percenta.gt(10_000)) return { ok: false, sprava: 'Prirážka smie byť najviac 10 000 %.' }
+    if (pocty.zdedeneVsetky === 0) {
+      return { ok: false, sprava: `Zmena prirážky modulu predaj ani zisk nezmení: ${dovodBezZdedenych(pocty)}. Ceny upravte v detaile položiek.` }
+    }
     const nova = naPresnost(cislo(percenta.div(100)), 'prirazka')
     operacie = upravModul(rozpocet, modulKod, { prirazka: nova })
     cielovyText = `Prirážka modulu ${pct2(nova)}`
-    const vlastne = modul.polozky.filter((p) => p.rezim !== 'inherit').length
     odovodnenie =
-      `${vlastne === 0 ? 'Všetky položky dedia prirážku modulu.' : `${plural(vlastne, 'položka s vlastnou cenou sa nemení', 'položky s vlastnou cenou sa nemenia', 'položiek s vlastnou cenou sa nemení')}.`} ` +
-      'Zmení sa iba prirážka položiek, ktoré ju dedia z modulu. Zdroj: výpočtový engine.'
+      pocty.zdedene === 0
+        ? vety(
+            nemenia,
+            vetaMimoSuctu(pocty),
+            `Predaj sa teraz nezmení: ${dovodBezZdedenych(pocty)}. Nová prirážka sa prejaví na položkách, ktoré ju dedia, keď budú mať cenu aj množstvo. Zdroj: výpočtový engine.`,
+          )
+        : vety(
+            nemenia ?? 'Všetky položky dedia prirážku modulu.',
+            vetaMimoSuctu(pocty),
+            vetaSustredenia(pocty, false),
+            'Zmení sa iba prirážka položiek, ktoré ju dedia z modulu. Zdroj: výpočtový engine.',
+          )
   } else {
     const aktualny = ciel.druh === 'predaj' ? vysledokPred.predaj.zaokruhlene : vysledokPred.zisk.zaokruhlene
     const cielova = ciel.zmena === 'na' ? d(ciel.hodnota) : ciel.zmena === 'plus' ? d(aktualny).plus(ciel.hodnota) : d(aktualny).minus(ciel.hodnota)
     if (cielova.isNeg()) return { ok: false, sprava: `Cieľový ${POPIS[ciel.druh]} nemôže byť záporný.` }
     const hodnota = cislo(cielova)
+    if (pocty.zdedene === 0) {
+      return { ok: false, sprava: `Cieľ sa nedá dosiahnuť zmenou prirážky modulu: ${dovodBezZdedenych(pocty)}.${pocty.zdedeneVsetky === 0 ? ' Ceny upravte v detaile položiek.' : ' Doplňte najprv ceny a množstvá.'}` }
+    }
     const v = cielovaPrirazka(rozpocet, modulKod, { typ: ciel.druh, hodnota })
-    if (!v.ok) return { ok: false, sprava: v.chyba }
+    if (!v.ok) return { ok: false, sprava: vety(v.chyba, nemenia) }
+    if (d(v.vysledok.prirazka).gt(PRAVIDLA_CISEL.prirazka.max)) {
+      return {
+        ok: false,
+        sprava: vety(`Cieľ by vyžadoval prirážku ${pct2(v.vysledok.prirazka)} – najviac sa dá 10 000 %.`, vetaSustredenia(pocty, true), nemenia),
+      }
+    }
     operacie = v.operacie
     cielovyText = `Cieľ ${ciel.druh === 'predaj' ? 'predaja' : 'zisku'} ${eur(hodnota)}`
-    const n = v.vysledok.pocetOstatnych
-    const nemenia =
-      n === 0
-        ? 'Všetky nacenené položky dedia prirážku modulu.'
-        : `${plural(n, 'položka s vlastnou cenou sa nemení', 'položky s vlastnou cenou sa nemenia', 'položiek s vlastnou cenou sa nemení')}.`
-    odovodnenie =
-      `${nemenia} Prirážka zdedených položiek sa prepočíta tak, aby ${ciel.druh === 'predaj' ? 'predaj' : 'zisk'} modulu ` +
-      `vyšiel presne na ${eur(hodnota)}. Zdroj: výpočtový engine.`
+    odovodnenie = vety(
+      nemenia ?? 'Všetky nacenené položky dedia prirážku modulu.',
+      vetaMimoSuctu(pocty),
+      vetaSustredenia(pocty, true),
+      `Prirážka zdedených položiek sa prepočíta tak, aby ${ciel.druh === 'predaj' ? 'predaj' : 'zisk'} modulu vyšiel presne na ${eur(hodnota)}. Zdroj: výpočtový engine.`,
+    )
   }
 
   if (operacie.length === 0) return { ok: false, sprava: 'Modul už má túto hodnotu – nie je čo meniť.' }
