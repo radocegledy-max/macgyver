@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { cx } from '@/components/ui/cx'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
@@ -108,7 +108,7 @@ function SkupinaKonfiguratorov({
     [vsetky, skupina, onStav],
   )
   const onChyba = useCallback((sprava: string) => onHlasenie({ druh: 'chyba', text: sprava }), [onHlasenie])
-  const poradie = usePoradie({
+  const { posun, oznam, kontajner } = usePoradie({
     polozky: moduly,
     nastav,
     kluc: (m: NastavenieKonfiguratora) => m.kod,
@@ -125,7 +125,7 @@ function SkupinaKonfiguratorov({
           {nazov}
         </h2>
       </header>
-      <div ref={poradie.kontajner as RefObject<HTMLDivElement | null>}>
+      <div ref={kontajner}>
         <div aria-hidden="true" className={cx(HLAVICKA_STLPCOV, 'xl:grid', STLPCE)}>
           <span />
           <span>Konfigurátor</span>
@@ -143,14 +143,14 @@ function SkupinaKonfiguratorov({
               predvolenaPrirazka={predvolenaPrirazka}
               prvy={i === 0}
               posledny={i === moduly.length - 1}
-              onPosun={(smer) => poradie.posun(i, smer)}
+              onPosun={(smer) => posun(i, smer)}
               onStav={onStav}
               onHlasenie={onHlasenie}
             />
           ))}
         </ul>
       </div>
-      <OznamPoradia text={poradie.oznam} />
+      <OznamPoradia text={oznam} />
     </section>
   )
 }

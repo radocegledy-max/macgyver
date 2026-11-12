@@ -64,7 +64,7 @@ export const OBRAZOVKY_SPRAVY = [
   {
     kluc: 'firma',
     nazov: 'Firma a ponuka',
-    popis: 'Údaje firmy a logo do PDF ponuky, predvolená sadzba DPH a prirážky nových rozpočtov.',
+    popis: 'Údaje firmy a logo do PDF ponuky, sadzba DPH a prirážky nových rozpočtov, úvod a záver ponuky.',
     vidia: ['admin'],
     tag: 'F',
   },

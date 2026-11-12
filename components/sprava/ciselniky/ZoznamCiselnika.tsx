@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type ReactNode, type RefObject } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
@@ -34,7 +34,8 @@ export type ZoznamCiselnikaProps<T> = {
   /** obsah úpravy riadku (pod riadkom na sivom podklade) */
   editor: (t: T) => ReactNode
   posun: (index: number, smer: Smer) => void
-  kontajner: RefObject<HTMLElement | null>
+  /** callback ref zoznamu (návrat focusu po presune) */
+  kontajner: (el: HTMLElement | null) => void
   /** text, keď je zoznam prázdny */
   prazdny: ReactNode
   /** atribút riadku pre testy (`data-<atribut>="<kluc>"`) */
@@ -46,7 +47,7 @@ export type ZoznamCiselnikaProps<T> = {
  * so stĺpcami, pod tým dva riadky (údaje, potom stav a poradie). Admin mení poradie tlačidlami Hore / Dole a otvára
  * úpravu riadku pod ním; Rozpočtár vidí iba údaje.
  */
-export function ZoznamCiselnika<T>(p: ZoznamCiselnikaProps<T>) {
+export function ZoznamCiselnika<T>({ kontajner, ...p }: ZoznamCiselnikaProps<T>) {
   const id = useId()
   const stlpce = p.upravy ? STLPCE_UPRAVY : STLPCE_CITANIE
   if (p.polozky.length === 0) {
@@ -57,7 +58,7 @@ export function ZoznamCiselnika<T>(p: ZoznamCiselnikaProps<T>) {
     )
   }
   return (
-    <div ref={p.kontajner as RefObject<HTMLDivElement | null>}>
+    <div ref={kontajner}>
       <div aria-hidden="true" className={cx(HLAVICKA_STLPCOV, 'md:grid', stlpce)}>
         <span>Por.</span>
         <span>{p.stlpce[0]}</span>

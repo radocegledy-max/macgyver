@@ -1,7 +1,7 @@
 'use client'
 
 import { animate, utils } from 'animejs'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/Icon'
 import { useAnime } from '@/lib/anim/useAnime'
@@ -25,19 +25,13 @@ export type PanelSpravyProps = {
  * panel otvorilo. Nábeh ako panel asistenta (opacity, x 36 → 0, 240 ms; pri obmedzenom pohybe nič).
  */
 export function PanelSpravy(props: PanelSpravyProps) {
-  const [koren, setKoren] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => {
-    const el = document.createElement('div')
-    el.dataset.rz = 'panel-spravy-koren'
-    document.body.append(el)
-    setKoren(el)
-    return () => el.remove()
-  }, [])
-  return koren ? createPortal(<Panel {...props} koren={koren} />, koren) : null
+  // panel sa otvára až akciou používateľa (nikdy pri vykreslení na serveri)
+  return typeof document === 'undefined' ? null : createPortal(<Panel {...props} />, document.body)
 }
 
-function Panel({ nadpis, podnadpis, onZavri, children, koren }: PanelSpravyProps & { koren: HTMLElement }) {
+function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
   const id = useId()
+  const pozadie = useRef<HTMLDivElement>(null)
   const zavri = useRef(onZavri)
   useEffect(() => {
     zavri.current = onZavri
@@ -60,7 +54,7 @@ function Panel({ nadpis, podnadpis, onZavri, children, koren }: PanelSpravyProps
   // obsah stránky pod panelom je nedostupný (čítačky aj Tab); focus dnu, po zatvorení späť
   useLayoutEffect(() => {
     const predtym = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const ostatne = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== koren && !el.hasAttribute('inert'))
+    const ostatne = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== pozadie.current && !el.hasAttribute('inert'))
     for (const el of ostatne) el.setAttribute('inert', '')
     const panel = ref.current
     const prvy = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>('input, textarea, select') ?? panel?.querySelector<HTMLElement>(FOKUSOVATELNE)
@@ -69,7 +63,7 @@ function Panel({ nadpis, podnadpis, onZavri, children, koren }: PanelSpravyProps
       for (const el of ostatne) el.removeAttribute('inert')
       if (predtym?.isConnected) predtym.focus({ preventScroll: true })
     }
-  }, [koren, ref])
+  }, [ref])
 
   const naKlaves = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape' && !e.defaultPrevented) {
@@ -93,6 +87,8 @@ function Panel({ nadpis, podnadpis, onZavri, children, koren }: PanelSpravyProps
 
   return (
     <div
+      ref={pozadie}
+      data-rz="panel-spravy-pozadie"
       className="fixed inset-0 z-[70] flex justify-end bg-black/50 md:p-3"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) zavri.current()

@@ -69,7 +69,8 @@ export type VysledokZoradenia<T> = { ok: true; zoznam: T[] } | { ok: false; spra
 /**
  * Stav poradia zoznamu: `posun(index, smer)` posunie riadok hneď (optimisticky), uloží celé poradie cez `uloz`
  * (za sebou, nie súbežne) a po poslednej odpovedi prevezme zoznam zo servera. Pri chybe vráti posledné potvrdené
- * poradie a zavolá `onChyba`. `oznam` = text pre `role="status"` (čítačky), `kontajner` = ref prvku so zoznamom.
+ * poradie a zavolá `onChyba`. `oznam` = text pre `role="status"` (čítačky), `kontajner` = callback ref prvku so
+ * zoznamom (v ňom sa po presune hľadá tlačidlo na návrat focusu).
  */
 export function usePoradie<T>({
   polozky,
@@ -91,6 +92,9 @@ export function usePoradie<T>({
   const potvrdene = useRef<readonly T[]>(polozky)
   const fokus = useRef<{ kluc: string; smer: Smer } | null>(null)
   const kontajner = useRef<HTMLElement | null>(null)
+  const nastavKontajner = useCallback((el: HTMLElement | null) => {
+    kontajner.current = el
+  }, [])
   const [oznam, setOznam] = useState('')
 
   // zoznam zo servera (založenie, úprava, odpoveď poradia) je potvrdený, kým nečaká žiadny posun
@@ -139,7 +143,7 @@ export function usePoradie<T>({
     [polozky, nastav, kluc, nazov, uloz, onChyba],
   )
 
-  return { posun: posunRiadok, oznam, kontajner }
+  return { posun: posunRiadok, oznam, kontajner: nastavKontajner }
 }
 
 /** Oznámenie pre čítačky (posun v poradí) – neviditeľné. */

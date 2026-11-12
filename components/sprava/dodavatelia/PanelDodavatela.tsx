@@ -94,7 +94,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
   const zmen = (k: keyof Polia) => (e: { currentTarget: { value: string } }) => {
     const hodnota = e.currentTarget.value
     setPolia((p) => ({ ...p, [k]: hodnota }))
-    if (chyby[k]) setChyby(({ [k]: _, ...zvysok }) => zvysok)
+    if (chyby[k]) setChyby((c) => Object.fromEntries(Object.entries(c).filter(([pole]) => pole !== k)))
   }
 
   const nacitajZnova = async () => {
