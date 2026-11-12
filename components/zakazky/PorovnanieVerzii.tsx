@@ -46,7 +46,7 @@ export function PorovnanieVerzii({ pohlad: p, stara, nova }: { pohlad: PohladPor
               <div key={s.popis} className={cx('grid grid-cols-2 items-center gap-x-3 px-2 py-1', STLPCE_SUM)}>
                 <dt className="col-span-2 text-ink-2 md:col-span-1">{s.popis}</dt>
                 <dd className="hidden text-right num md:block">{eur(s.stara)}</dd>
-                <dd className="text-right font-semibold num md:font-normal">{eur(s.nova)}</dd>
+                <dd className="font-semibold num md:text-right md:font-normal">{eur(s.nova)}</dd>
                 <dd className={cx('text-right font-semibold num', s.zmenene ? 'text-ink' : 'text-ink-3')}>{s.rozdiel}</dd>
               </div>
             ))}
