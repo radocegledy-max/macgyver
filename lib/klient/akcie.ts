@@ -6,7 +6,7 @@
  * Neuložené zmeny v prehliadači sa prejavia až po uložení – volajúci preto pred volaním počká na uloženie
  * (`obchod.cakajNaUlozenie()`), pozri `components/modul/ClientPreview.tsx`.
  */
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { ziskajPouzivatela } from '@/lib/auth/straz'
 import { chyba, jeVynimkaNext, type Odpoved } from '@/lib/data/odpovede'
 import { nacitajModulPreKlienta } from './server'
