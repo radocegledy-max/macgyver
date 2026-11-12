@@ -210,7 +210,7 @@ export function popisDlazdice(d: PohladDlazdice): string {
 }
 
 /** aria-label pásu skupín: „Stavebné práce a inštalácie 25,6 %, …“ (Main:1531). */
-export function popisPasu(skupiny: readonly PohladSkupiny[]): string {
+export function popisPasu(skupiny: readonly Pick<PohladSkupiny, 'nazov' | 'podiel'>[]): string {
   return skupiny.map((s) => `${s.nazov} ${pct(s.podiel)}`).join(', ')
 }
 

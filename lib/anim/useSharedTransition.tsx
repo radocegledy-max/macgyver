@@ -51,6 +51,11 @@ export type OtvorenieModulu = {
 export type HodnotaPrechodu = {
   /** Otvorí modul v prekrytí; z viditeľnej dlaždice so zdieľaným prechodom. */
   otvor: (moznosti: OtvorenieModulu) => void
+  /**
+   * Prepne modul priamo v prekrytí, bez návratu na rozcestník (`swapModul` zo Zhrnutia, Main:1459–1462):
+   * nové prekrytie sa iba prelína z 0,2 (220 ms), odroluje navrch a focus dostane „Rozcestník“.
+   */
+  prepni: (moznosti: { cislo: number; href: string }) => void
   /** Zatvorí prekrytie a vráti sa na rozcestník (tlačidlo „Rozcestník“, Esc). */
   zatvor: () => void
 }
@@ -91,6 +96,8 @@ export function PrechodProvider({ children }: { children: ReactNode }) {
   const cesta = usePathname()
   const letiaca = useRef<HTMLImageElement>(null)
   const zdroj = useRef<Zdroj | null>(null)
+  /** prepnutie modulu zo Zhrnutia (číslo cieľa a čas) – nové prekrytie sa iba prelína */
+  const prepnutie = useRef<{ cislo: number; cas: number } | null>(null)
   const aktivne = useRef<Prekrytie | null>(null)
   const zatvaranie = useRef<Zatvaranie | null>(null)
   const pushZHubu = useRef<string | null>(null)
@@ -156,10 +163,18 @@ export function PrechodProvider({ children }: { children: ReactNode }) {
       if (posun) posun.scrollTop = 0
       const z = zdroj.current
       zdroj.current = null
+      const prepnute = prepnutie.current
+      prepnutie.current = null
       // prvé načítanie stránky (priama URL): obsah je zo servera, nič sa neanimuje ani nepresúva focus
       if (!pripojeny.current) return
       el.querySelector<HTMLElement>('[data-rz="back"]')?.focus({ preventScroll: true })
       if (jeObmedzenyPohyb()) return
+
+      if (prepnute && prepnute.cislo === cislo && performance.now() - prepnute.cas < PLATNOST_ZDROJA) {
+        const { od, trvanie } = PRECHOD.prepnutie
+        sleduj(animate(el, { opacity: [od, 1], duration: trvanie, ease: 'outCubic', onComplete: () => vycisti(el, 'opacity') }))
+        return
+      }
 
       const platny = z && z.cislo === cislo && performance.now() - z.cas < PLATNOST_ZDROJA
       if (!platny) {
@@ -354,6 +369,17 @@ export function PrechodProvider({ children }: { children: ReactNode }) {
     [router],
   )
 
+  const prepni = useCallback(
+    ({ cislo, href }: { cislo: number; href: string }) => {
+      zdroj.current = null
+      prepnutie.current = { cislo, cas: performance.now() }
+      // „Rozcestník“ potom vedie na rozcestník (nie Späť do Zhrnutia), ako `closeModul` v prototype
+      pushZHubu.current = null
+      router.push(href, { scroll: false })
+    },
+    [router],
+  )
+
   // po návrate na rozcestník: focus na dlaždicu, ak zatváranie skončilo skôr než navigácia
   useEffect(() => {
     if (jeTrasaPrekrytia(cesta)) return
@@ -381,7 +407,7 @@ export function PrechodProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(t)
   }, [])
 
-  const hodnota = useMemo<InternaHodnota>(() => ({ otvor, zatvor, registruj }), [otvor, zatvor, registruj])
+  const hodnota = useMemo<InternaHodnota>(() => ({ otvor, prepni, zatvor, registruj }), [otvor, prepni, zatvor, registruj])
 
   return (
     <KontextPrechodu value={hodnota}>
@@ -402,6 +428,7 @@ export function PrechodProvider({ children }: { children: ReactNode }) {
 
 const BEZ_PREKRYTIA: HodnotaPrechodu = {
   otvor: () => {},
+  prepni: () => {},
   zatvor: () => {},
 }
 
