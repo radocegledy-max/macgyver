@@ -168,6 +168,12 @@ Zákazka: náklad 55 472,01 €, bez DPH **66 131,21 €**, DPH 15 210,18 €, s
 | R35 | Sprievodca: polia ostávajú ako v dizajne, hodnoty ponúka `datalist` (typ: byt / dom / komerčný priestor; rozsah: kompletná / čiastočná / iba zariadenie; štandard: základný / stredný / vyšší). Pribudne pole Poznámka. |
 | R40 | Náhľad pre klienta a PDF sa vykresľujú z objektu, ktorý nákup, prirážku ani zisk vôbec neobsahuje. Zostavuje ho server. |
 | R41 | Asistent je v Stavbe; moduly 2 – 18 ho dostanú s obsahom mriežky v ďalších zadaniach. |
+| R43 | Pod 768 px začína prekrytie konfigurátora a Zhrnutia na 116 px (pod oboma riadkami navigácie), nie na 64 px: v prototype je tlačidlo „Rozcestník“ a hlavička panela asistenta trvalo pod druhým riadkom lišty. |
+| R44 | Prístupný názov dlaždíc rozcestníka a riadkov tabuľky Zhrnutia je ich viditeľný text v poradí (WCAG 2.5.3), napr. „01 13,4 % zákazky Stavba – práca 8 893,58 € 4 bez ceny“; `aria-label` z dizajnu (Main:1444, Main:1492), ktorý viditeľný text neobsahoval, sa nepoužíva. Vzhľad bez zmeny. |
+| R45 | Výmery zákazky: tlačidlo ⋯ na karte (úprava výrazu, odstránenie výmery) a „Pridať výmeru“ – operácie `vymera.*` potrebujú ovládanie; poskladané z prvkov dizajnu. |
+| R46 | Sprievodca: pole „Názov zákazky“ pred založením (nová zákazka potrebuje názov, AI sa neposiela) a časť „Poradie krokov“ v pláne. PROMPT §6 poradie krokov nemenuje, žiada ho starší prompt (staršie zadanie, riadok 50) – doplnok plánu, dizajn ho nemá. |
+| R47 | Náhľad pre klienta a PDF: sumy riadkov sa rozpočítajú na centy metódou najväčších zvyškov (`lib/klient/zaokruhlenie.ts`), aby súčet riadkov dal súčet sekcie z enginu; riadok sa preto môže líšiť o 0,01 € od samostatne zaokrúhlenej hodnoty (napr. 130,81 € namiesto 130,80 €). Čaká na potvrdenie zadávateľa. |
+| R48 | Stavba: „Pridať poznámku“ a „Pridať splátku“ (riadok ako „Pridať položku“, R23), odstránenie krížikom (ghost + ikona ako Zavrieť) a pole udalosti splátky (typografia riadku pod podielom). Sprievodca: tiché riadky upozornení nad plánom (R28), čo sa z odhadu nedá určiť. |
 
 ---
 
