@@ -31,6 +31,7 @@ import { novyKontextBehu } from './beh'
 import { textKontextu } from './kontext'
 import { ulozNavrh } from './navrhy'
 import { NASTROJE, VYMERY_ZAKAZKY } from './nastroje'
+import { ocistiText, ocistiZoznam } from './ocista'
 import type { NovyNavrh } from './prikaz'
 import { POKYNY } from './prompty'
 import { spustiSlucku } from './slucka'
@@ -326,7 +327,7 @@ function zostavPlan(
         hodnota: vys.vymery.hodnoty[def.kod] ?? v?.hodnota ?? null,
         vyraz: def.vyraz,
         odhad: true,
-        dovod: def.vyraz ? `Odvodená: ${def.vyraz.replace(/_/g, ' ')}.` : (dovodyVymer.get(def.kod) ?? ''),
+        dovod: def.vyraz ? `Odvodená: ${vyrazNazvami(def.vyraz)}.` : (dovodyVymer.get(def.kod) ?? ''),
       }
     }),
     polozky: r.moduly
@@ -346,13 +347,21 @@ function zostavPlan(
   }
 }
 
+/** „steny + stropy - malba_zelena“ → „Plocha stien + Plocha stropov − Maľba zelená“ (bez interných kódov). */
+function vyrazNazvami(vyraz: string): string {
+  return vyraz
+    .split(/\s+/)
+    .map((t) => (t === '-' ? '−' : (VYMERY_ZAKAZKY.find((x) => x.kod === t)?.nazov ?? t)))
+    .join(' ')
+}
+
 const SCHEMA_VYSTUPU = {
   type: 'object',
   additionalProperties: false,
   required: ['dovodVyberu', 'kroky', 'otazky'],
   properties: {
-    dovodVyberu: { type: 'string', description: 'Odôvodnenie výberu konfigurátorov a zdroj (1 – 3 vety).' },
-    kroky: { type: 'array', items: { type: 'string' }, description: 'Poradie krokov rozpočtára (4 – 7).' },
+    dovodVyberu: { type: 'string', description: 'Odôvodnenie výberu konfigurátorov a zdroj (1 – 3 vety, názvy konfigurátorov, bez kódov a súm v €).' },
+    kroky: { type: 'array', items: { type: 'string' }, description: 'Poradie krokov rozpočtára v aplikácii (4 – 7), slovami – bez názvov nástrojov.' },
     otazky: { type: 'array', items: { type: 'string' }, description: 'Otázky na obhliadku (3 – 5).' },
   },
 } as const
@@ -430,10 +439,17 @@ export async function planSprievodcu(k: KontextPoziadavky, vstup: VstupSprievodc
       stavAi = { stav: 'ok' }
       rozpocet = kontext.pracovny
       operacie = [...zaklad.operacie, ...kontext.operacie]
-      moduly = zaklad.moduly.map((m) => ({ ...m, dovod: kontext.plan?.dovodyModulov.get(m.kod) ?? m.dovod }))
-      for (const [kod, dovod] of kontext.plan?.dovodyVymer ?? []) dovodyVymer.set(kod, dovod)
-      if (vystup) text = { dovodVyberu: vystup.dovodVyberu, kroky: vystup.kroky.length ? vystup.kroky : text.kroky, otazky: vystup.otazky.length ? vystup.otazky : text.otazky }
-      else upozornenia.push('AI nevrátila otázky a kroky v očakávanom tvare – použili sa predvolené.')
+      // texty modelu pre rozpočtára prejdú poistkou (bez názvov nástrojov a interných kódov)
+      moduly = zaklad.moduly.map((m) => ({ ...m, dovod: ocistiText(kontext.plan?.dovodyModulov.get(m.kod) ?? '') || m.dovod }))
+      for (const [kod, dovod] of kontext.plan?.dovodyVymer ?? []) {
+        const cisty = ocistiText(dovod)
+        if (cisty) dovodyVymer.set(kod, cisty)
+      }
+      if (vystup) {
+        const kroky = ocistiZoznam(vystup.kroky)
+        const otazky = ocistiZoznam(vystup.otazky)
+        text = { dovodVyberu: ocistiText(vystup.dovodVyberu) || text.dovodVyberu, kroky: kroky.length ? kroky : text.kroky, otazky: otazky.length ? otazky : text.otazky }
+      } else upozornenia.push('AI nevrátila otázky a kroky v očakávanom tvare – použili sa predvolené.')
     }
   }
 

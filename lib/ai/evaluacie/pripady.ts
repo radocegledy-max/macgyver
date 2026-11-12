@@ -8,6 +8,7 @@ import { aplikujDavku } from '@/lib/operacie'
 
 import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
 
+import { obsahujeInternyKod, obsahujeNazovNastroja, obsahujeSumu } from '../ocista'
 import type { PlanSprievodcu, VstupSprievodcu, VysledokPrikazu } from '../typy'
 
 export type Rozsah = { kod: string; min: number; max: number }
@@ -93,6 +94,22 @@ export type Kontrola = { nazov: string; ok: boolean; detail: string }
 
 const n = (x: string | null | undefined) => (x === null || x === undefined ? NaN : Number(x))
 
+/**
+ * Kontroly textu pre rozpočtára (prompty.ts, pravidlá 2 a 3): bez názvov nástrojov a interných kódov (tie by
+ * zachytila aj serverová poistka `ocista.ts`) a bez peňažných súm (tie poistka nemení – overuje sa prompt).
+ */
+export function kontrolyTextu(texty: readonly string[]): Kontrola[] {
+  const ukazka = (f: (t: string) => boolean) => texty.filter(f).map((t) => `„${t.slice(0, 90)}“`).join(' · ')
+  const nastroje = ukazka(obsahujeNazovNastroja)
+  const kody = ukazka(obsahujeInternyKod)
+  const sumy = ukazka(obsahujeSumu)
+  return [
+    { nazov: 'text bez názvov nástrojov', ok: nastroje === '', detail: nastroje },
+    { nazov: 'text bez interných kódov a id', ok: kody === '', detail: kody },
+    { nazov: 'text bez peňažných súm', ok: sumy === '', detail: sumy },
+  ]
+}
+
 /** Kontroly plánu: AI beží, očakávané konfigurátory, výmery v rozsahu, otázky, suma z enginu sedí s operáciami plánu. */
 export function vyhodnotPlan(p: PripadSprievodcu, plan: PlanSprievodcu, operacie: unknown[] | null): Kontrola[] {
   const zap = new Map(plan.moduly.map((m) => [m.kod, m.zapnuty]))
@@ -109,6 +126,7 @@ export function vyhodnotPlan(p: PripadSprievodcu, plan: PlanSprievodcu, operacie
   out.push({ nazov: `aspoň ${p.ocakavane.minOtazok} otázky na obhliadku`, ok: plan.otazky.length >= p.ocakavane.minOtazok, detail: `${plan.otazky.length}` })
   out.push({ nazov: 'dôvod výberu konfigurátorov', ok: plan.dovodVyberu.trim().length > 20, detail: plan.dovodVyberu.slice(0, 120) })
   out.push({ nazov: 'každý konfigurátor má dôvod', ok: plan.moduly.every((m) => m.dovod.trim().length > 0), detail: '' })
+  out.push(...kontrolyTextu([plan.dovodVyberu, ...plan.kroky, ...plan.otazky, ...plan.moduly.map((m) => m.dovod), ...plan.vymery.map((v) => v.dovod)]))
   if (operacie) {
     const prazdny: Rozpocet = prazdnyRozpocet({ sadzbaDph: '0.23', prirazka: '0.2' })
     const a = aplikujDavku(prazdny, operacie as never)
@@ -130,5 +148,6 @@ export function vyhodnotPrikaz(p: PripadPoradcu, v: VysledokPrikazu): Kontrola[]
     { nazov: 'pridá očakávanú položku do modulu', ok: ciel.length > 0, detail: ciel.map((o) => o.polozka.predmet).join(', ') || 'nič' },
     { nazov: 'cena iba so zdrojom (katalóg / história)', ok: sCenou.length === 0 || zdrojeCien.length > 0, detail: `${sCenou.length} s cenou, ${zdrojeCien.length} zdrojov` },
     { nazov: 'rozdiel počíta engine', ok: v.navrh.rozdiel.moduly.some((m) => m.kod === p.modul), detail: v.riadky.map((r) => `${r.popis} ${r.pred} → ${r.po}`).join('; ') },
+    ...kontrolyTextu([v.odovodnenie]),
   ]
 }

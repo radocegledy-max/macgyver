@@ -89,6 +89,18 @@ describe('slučka nástrojov (mock API)', () => {
     expect(JSON.stringify(druha.at(-1))).toContain('"zdrojId\\":\\"K1\\"')
   })
 
+  it('poistka: názov nástroja ani kód modulu sa nedostane do streamu ani do koncového textu', async () => {
+    const t = vstup([
+      { text: 'Najprv spustím hladaj_v_katalogu. ', nastroje: [{ nazov: 'hladaj_v_katalogu', vstup: { dotaz: 'dvere' } }] },
+      { text: 'Cenu som našiel nástrojom hladaj_v_katalogu v module stavba-praca. Ďalej treba spustiť skontroluj_modul.' },
+    ])
+    const r = await spustiSlucku(t.v)
+    expect(r).toMatchObject({ stav: 'ok', text: 'Cenu som našiel v module „Stavba – práca“. Ďalej treba skontrolovať konfigurátor.' })
+    const stream = t.udalosti.filter((u) => u.typ === 'text').map((u) => (u as { text: string }).text).join('')
+    expect(stream).toBe('Cenu som našiel v module „Stavba – práca“. Ďalej treba skontrolovať konfigurátor.')
+    expect(stream).not.toMatch(/hladaj_v_katalogu|skontroluj_modul|stavba-praca/)
+  })
+
   it('cenu bez zdroja nástroj odmietne: neznámy zdrojId aj cena v argumente (striktná schéma)', async () => {
     const t = vstup([
       {

@@ -387,10 +387,17 @@ describe('sprievodca nového rozpočtu', () => {
           {
             nastroje: [
               { nazov: 'navrhni_moduly', vstup: { moduly: [{ kod: 'klimatizacie', zapnuty: true, dovod: 'Klient chce klimatizáciu (poznámka).' }] } },
-              { nazov: 'navrhni_vymery', vstup: { vymery: [{ kod: 'steny', hodnota: '150', dovod: 'Podľa počtu izieb.' }] } },
+              { nazov: 'navrhni_vymery', vstup: { vymery: [{ kod: 'steny', hodnota: '150', dovod: 'Podľa počtu izieb.' }, { kod: 'podlaha_laminat', hodnota: '55', dovod: 'Overené cez prepocitaj_scenar.' }] } },
             ],
           },
-          { text: JSON.stringify({ dovodVyberu: 'Kompletná rekonštrukcia s klimatizáciou.', kroky: ['Obhliadka', 'Ceny'], otazky: ['Kde bude vonkajšia jednotka?', 'Mení sa kúrenie?', 'Ostávajú okná?'] }) },
+          {
+            text: JSON.stringify({
+              dovodVyberu: 'Kompletná rekonštrukcia s klimatizáciou.',
+              // poistka: názov nástroja a kód modulu z textu modelu vypadnú (ostré volanie 11. 11. 2026)
+              kroky: ['Obhliadka', 'Ceny', 'Spustiť skontroluj_modul pre stavba-praca.', 'navrhni_cenu'],
+              otazky: ['Kde bude vonkajšia jednotka?', 'Mení sa kúrenie?', 'Ostávajú okná?'],
+            }),
+          },
         ],
       },
     ])
@@ -401,6 +408,9 @@ describe('sprievodca nového rozpočtu', () => {
     expect(v.plan).toMatchObject({ ai: true, stavAi: { stav: 'ok' }, dovodVyberu: 'Kompletná rekonštrukcia s klimatizáciou.', otazky: ['Kde bude vonkajšia jednotka?', 'Mení sa kúrenie?', 'Ostávajú okná?'] })
     expect(v.plan.moduly.find((x) => x.kod === 'klimatizacie')).toMatchObject({ zapnuty: true, dovod: 'Klient chce klimatizáciu (poznámka).' })
     expect(v.plan.vymery.find((x) => x.kod === 'steny')).toMatchObject({ hodnota: '150', dovod: 'Podľa počtu izieb.', odhad: true })
+    expect(v.plan.vymery.find((x) => x.kod === 'podlaha_laminat')).toMatchObject({ hodnota: '55', dovod: 'Overené.' })
+    expect(v.plan.vymery.find((x) => x.kod === 'podlahy_spolu')?.dovod).toBe('Odvodená: Podlaha – laminát + Dlažba 60 × 60.')
+    expect(v.plan.kroky).toEqual(['Obhliadka', 'Ceny', 'Skontrolovať konfigurátor pre „Stavba – práca“.'])
     expect(m.volania[0]!.params.output_config).toMatchObject({ effort: 'medium', format: { type: 'json_schema' } })
     const spotreba = await db().select().from(aiSpotreba).where(and(eq(aiSpotreba.ucel, 'sprievodca'), eq(aiSpotreba.aiNavrhId, v.plan.id)))
     expect(spotreba).toHaveLength(2)

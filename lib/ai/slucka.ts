@@ -12,6 +12,9 @@
  * Súkromie: systémový prompt a každá správa používateľa (aj výsledky nástrojov) prejdú `maskujPoziadavku`.
  * Odmietnutie (`stop_reason: refusal`) sa nevykoná – vráti sa pokojná hláška. Pre Sonnet / Opus 5.5 je zapnutý
  * serverový záložný model (`fallbacks: "default"`, beta server-side-fallback-2026-07-01).
+ *
+ * Text pre používateľa (bez štruktúrovaného výstupu) prejde poistkou `ocista.ts` – stream po celých vetách aj koncová
+ * odpoveď: bez názvov nástrojov a interných kódov. Štruktúrovaný výstup (JSON) očistí volajúci po poliach.
  */
 import { z } from '@/lib/zod'
 import type {
@@ -37,6 +40,7 @@ import { BEH, MODELY, POCET_OPAKOVANI, ZAKLAD_CAKANIA_MS } from './konfiguracia'
 import { maskujPoziadavku } from './kontext'
 import { nakladVolania, tokenyZUsage, type Tokeny } from './naklad'
 import { ChybaNastroja, type NastrojAi } from './nastroje'
+import { ocistiText, ocistovacPrudu } from './ocista'
 import type { BezAi } from './typy'
 
 /** Záznam spotreby jedného volania (stĺpce `ai_spotreba`). */
@@ -217,14 +221,19 @@ export async function spustiSlucku(v: VstupSlucky): Promise<VysledokSlucky> {
     let sprava: BetaMessage | null = null
     for (let pokus = 0; ; pokus++) {
       let vypisane = false
+      const ocista = ocistovacPrudu()
+      const posliText = (text: string) => {
+        if (text !== '' && !v.format) v.udalost?.({ typ: 'text', text })
+      }
       try {
         const prud = v.transport.spusti(params, { signal: v.signal, ucel: v.ucel })
         for await (const e of prud) {
           if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') {
             vypisane = true
-            if (!v.format) v.udalost?.({ typ: 'text', text: e.delta.text })
+            posliText(ocista.pridaj(e.delta.text))
           }
         }
+        posliText(ocista.dokonci())
         sprava = await prud.finalMessage()
         break
       } catch (e) {
@@ -260,7 +269,7 @@ export async function spustiSlucku(v: VstupSlucky): Promise<VysledokSlucky> {
     }
     return {
       stav: sprava.stop_reason === 'max_tokens' ? 'max_tokenov' : 'ok',
-      text: textOdpovede(sprava.content),
+      text: v.format ? textOdpovede(sprava.content) : ocistiText(textOdpovede(sprava.content)),
       krokov: krok + 1,
       spotrebaIds,
       tokeny,
