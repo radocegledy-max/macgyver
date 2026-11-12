@@ -23,6 +23,11 @@ function verziaAplikacie(): string {
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // PDF ponuky: statické rezy písiem čítané za behu (lib/export/pdf/pisma.ts) – standalone ich inak nepribalí.
+  // playwright-core je v predvolenom zozname serverExternalPackages Next.js (načíta ho Node, trasovanie ho pribalí).
+  outputFileTracingIncludes: {
+    '/api/export/pdf': ['./lib/export/pdf/pisma/*.woff2'],
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   env: {
