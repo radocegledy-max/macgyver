@@ -86,8 +86,15 @@ test('filtre podľa stavu s počtami, hľadanie bez diakritiky a triedenie', asy
   await expect(riadok(page, a)).toBeVisible()
   await expect(riadok(page, c)).toHaveCount(0)
 
-  // hľadanie: klient a adresa bez diakritiky, viac slov
+  // hľadanie podľa čísla zákazky (RRRR-NNN pod názvom)
   await filter(page, 'Všetky').click()
+  const cisloA = (await riadok(page, a).locator('[data-rz="cislo-zakazky"]').textContent())?.trim() ?? ''
+  expect(cisloA).toMatch(/^\d{4}-\d{3,}$/)
+  await hladat(page).fill(cisloA)
+  await expect(page.locator('li[data-zakazka]')).toHaveCount(1)
+  await expect(riadok(page, a)).toBeVisible()
+
+  // hľadanie: klient a adresa bez diakritiky, viac slov
   await hladat(page).fill('testovic zilinska')
   await expect(page.locator('li[data-zakazka]')).toHaveCount(1)
   await expect(riadok(page, a)).toContainText('Ján Testovič · Žilinská 5, Košice')

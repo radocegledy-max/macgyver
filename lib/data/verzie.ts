@@ -5,8 +5,11 @@
  * a porovnanie dvoch verzií. Každá funkcia overí prihlásenie, zápis aj právo upravovať.
  */
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db/klient'
+import { zakazka } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { cisloPonukyZakazky } from '@/lib/klient/zostav'
 import { overVolbu } from './jadro/aktivna'
 import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
@@ -31,6 +34,7 @@ export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> 
       )
       // počet modulov s upozornením rátá aj „prirážku pod minimom“ z Nastavení
       const minimalnaPrirazka = await minimalnaPrirazkaDb(tx)
+      const [z] = await tx.select({ cislo: zakazka.cislo }).from(zakazka).where(eq(zakazka.id, zakazkaId))
       return verzie.map(({ verzia: v, vytvorilMeno, uzamkolMeno }) => ({
         id: v.id,
         cislo: v.cislo,
@@ -38,7 +42,8 @@ export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> 
         uzamknuta: v.uzamknutaKedy ? { kedy: v.uzamknutaKedy.toISOString(), kto: uzamkolMeno } : null,
         vytvorene: { kedy: v.vytvorene.toISOString(), kto: vytvorilMeno },
         zdrojovaVerziaId: v.zdrojovaVerziaId,
-        cisloPonuky: v.cisloPonuky,
+        // uložené pri odoslaní, inak odvodené (rozpracovaná verzia, verzia odoslaná pred zavedením čísel)
+        cisloPonuky: v.cisloPonuky ?? (z ? cisloPonukyZakazky(z.cislo, v.cislo) : null),
         sumy: sumyZVysledku(
           vypocitajZakazku(rozpocetZRiadkov(v, riadky.get(v.id) as NonNullable<ReturnType<typeof riadky.get>>), { minimalnaPrirazka }),
         ),

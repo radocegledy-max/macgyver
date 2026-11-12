@@ -150,6 +150,8 @@ table.polozky tr.r td.sp{font-weight:500}
 .udaj{display:block;margin-top:1px;font-size:8pt;color:#474D63;overflow-wrap:anywhere}
 .udaj.popis{white-space:pre-line;orphans:3;widows:3}
 .zaver{break-inside:avoid}
+.text-ponuky{margin-top:14px;white-space:pre-line;color:#12141C;orphans:3;widows:3}
+.text-ponuky.zaverecny{margin-top:18px}
 .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:20px}
 .tri h3{font-size:9pt;font-weight:600}
 .tri ul{margin-top:5px;padding-left:14px;color:#474D63}
@@ -189,6 +191,14 @@ function hlavickaDokladu(h: HlavickaPonuky): string {
   <h1>${esc(h.zakazka)}</h1>
   <p class="pod">Cenová ponuka ${esc(h.cisloPonuky)} · verzia ${h.verzia}</p>
 </section>`
+}
+
+/**
+ * Text ponuky z Nastavení (úvod pred položkami, záver za súčtami) – prázdny text = nič (rozloženie strán ostáva).
+ * Riadky textu ostávajú (`white-space: pre-line`).
+ */
+function textPonuky(text: string, trieda: 'uvodny' | 'zaverecny'): string {
+  return text.trim() === '' ? '' : `\n<section class="text-ponuky ${trieda}" data-text="${trieda}"><p>${esc(text.trim())}</p></section>`
 }
 
 function sucty(s: SumyPreKlienta, prenesenie: boolean): string {
@@ -235,7 +245,7 @@ ${zaokr(z.zaokruhlenieModulov)}
     <tbody>${moduly}</tbody>
   </table>
   ${rezia}
-  <div class="zaver">${sucty(z.sumy, p.prenesenieDanovejPovinnosti)}</div>
+  <div class="zaver">${sucty(z.sumy, p.prenesenieDanovejPovinnosti)}</div>${textPonuky(p.texty.zaver, 'zaverecny')}
 </section>`
 }
 
@@ -276,7 +286,7 @@ export function odhadRiadkovPolozky(r: PolozkaPreKlienta): number {
   )
 }
 
-function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boolean): string {
+function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boolean, zaver = ''): string {
   const f = FARBY_SKUPIN[m.skupina]
   const sekcie = m.sekcie
     .map(
@@ -321,7 +331,7 @@ function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boo
     <section><h3>Termín</h3><p>${esc(m.termin)}</p></section>
     <section><h3>Platobné podmienky</h3>${platby}</section>
   </div>
-  </div>
+  </div>${textPonuky(zaver, 'zaverecny')}
 </section>`
 }
 
@@ -345,9 +355,14 @@ ${STYL}
 </style>
 </head>
 <body>
-${hlavickaDokladu(h)}
+${hlavickaDokladu(h)}${textPonuky(p.texty.uvod, 'uvodny')}
 ${zhrnutie(p)}
-${p.moduly.map((m, i) => modul(m, h, p.prenesenieDanovejPovinnosti, i === 0 && p.zhrnutie === null)).join('\n')}
+${p.moduly
+  .map((m, i) =>
+    // záver za súčtami: pri celej ponuke za súčtami Zhrnutia, pri ponuke jedného modulu za modulom
+    modul(m, h, p.prenesenieDanovejPovinnosti, i === 0 && p.zhrnutie === null, p.zhrnutie === null && i === p.moduly.length - 1 ? p.texty.zaver : ''),
+  )
+  .join('\n')}
 </body>
 </html>
 `

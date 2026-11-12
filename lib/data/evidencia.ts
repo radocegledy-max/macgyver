@@ -106,6 +106,7 @@ export async function detailZakazky(zakazkaId: string, moznosti: { zmien?: numbe
   return {
     zakazka: {
       id: z.id,
+      cislo: z.cislo,
       nazov: z.nazov,
       stav: z.stav,
       klient: {

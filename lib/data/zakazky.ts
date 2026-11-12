@@ -64,6 +64,7 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
           : null
         return {
           id: zakazka.id,
+          cislo: zakazka.cislo,
           nazov: zakazka.nazov,
           stav: zakazka.stav,
           klient: {

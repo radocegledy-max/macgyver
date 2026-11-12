@@ -71,7 +71,7 @@ náhľad). Čitateľ vidí Konfigurátor iba na čítanie.
 ## 4. Správa (nová časť, v hlavnej navigácii „Správa“)
 
 Jedna časť s bočnou navigáciou. Zapisovať smie Admin; Rozpočtár cenník, dodávateľov a číselníky vidí (číta), ostatné
-nie. Čitateľ Správu nevidí.
+nie. Rozpočtár smie z konfigurátora uložiť položku alebo cenu do cenníka; história cien ostáva. Čitateľ Správu nevidí.
 
 | Obrazovka | Obsah |
 |---|---|
@@ -93,7 +93,7 @@ vyexportovať, upraviť a naimportovať späť. Implementácia a podrobnosti: `l
 - **Hlavička** = prvý riadok s bunkou „Názov“ (riadky nad ňou sa preskočia). Stĺpce sa spoznajú podľa názvu bez
   ohľadu na diakritiku, veľkosť písmen a poradie: **Kód**, **Názov** (povinný), **Konfigurátor** (kód alebo názov
   modulu, napr. „Stavba – práca“), **Sekcia**, **MJ**, **Nákup / MJ**, **Cenníková cena**, **Rabat %**,
-  **Platí od** (D. M. RRRR alebo RRRR-MM-DD, prázdne = dnes), **Dodávateľ** (názov existujúceho dodávateľa),
+  **Platí od** (D. M. RRRR alebo RRRR-MM-DD, prázdne = dnes), **Dodávateľ** (názov; neznámy sa pri importe založí),
   **Výrobca**, **Materiál / popis**, **Typ**, **Orientácia**, **Rozmer**, **Kód produktu**, **Profesia**, **Popis**,
   **Predvolené množstvo**, **Väzba na výmeru** (kód výmery, napr. `steny`), **Interná poznámka**, **Aktívna**
   (áno / nie). Export pridáva stĺpce iba na čítanie (Predaj / MJ, Prirážka modulu %, Použitá v zákazkách) – import
@@ -104,10 +104,14 @@ vyexportovať, upraviť a naimportovať späť. Implementácia a podrobnosti: `l
   znamenajú „bez zmeny“. Stĺpec, ktorý v súbore **nie je**, sa nemení.
 - **Ceny**: zmenený nákup, cenníková cena alebo rabat = nový záznam histórie cien (zdroj `import`, platnosť zo stĺpca
   „Platí od“); história sa neprepisuje, rovnaká cena nový záznam nevytvorí.
-- **Náhľad** ukáže nové, zmenené (s rozdielom stará → nová), bez zmeny a **chybné** riadky s dôvodom (chýba názov,
-  neznámy konfigurátor alebo dodávateľ, neplatné číslo či dátum, kód dvakrát v súbore, nejednoznačný názov) a
-  upozornenia (MJ mimo číselníka, sekcia mimo šablóny). **Použitie** zapíše všetky platné riadky v jednej transakcii;
-  chybné preskočí. Ak sa súbor alebo cenník od náhľadu zmenil, použitie odmietne a treba nový náhľad.
+- **Dodávatelia** sa párujú podľa názvu (bez ohľadu na veľkosť písmen a medzery). Dodávateľa, ktorý v Správe nie je,
+  náhľad vypíše medzi **novými dodávateľmi** (názov, počet riadkov) a použitie importu ho založí v tej istej
+  transakcii; riadok kvôli nemu chybný nie je.
+- **Náhľad** ukáže nové, zmenené (s rozdielom stará → nová), bez zmeny a **chybné** riadky s dôvodom (iba naozaj
+  neplatný údaj: chýba názov, neznámy konfigurátor, neplatné číslo či dátum, príliš dlhý text, kód dvakrát v súbore,
+  nejednoznačný názov), upozornenia (MJ mimo číselníka, sekcia mimo šablóny) a nových dodávateľov. **Použitie**
+  zapíše všetky platné riadky aj nových dodávateľov v jednej transakcii; chybné preskočí. Ak sa súbor alebo cenník od
+  náhľadu zmenil, použitie odmietne a treba nový náhľad.
 
 ## 5. Evidencia zákaziek a ponuky
 

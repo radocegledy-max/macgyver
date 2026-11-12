@@ -19,7 +19,7 @@ import { htmlPonuky } from '@/lib/export/pdf/sablona'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { POLIA_UDAJOV, popisPola } from '@/lib/konfigurator/udaje'
-import { INTERNE_TEXTY, podkladyStraze, vzorZExcelu } from '@/lib/testy/ponuka'
+import { INTERNE_TEXTY, podkladyStraze, TEXTY_VZORU, vzorZExcelu } from '@/lib/testy/ponuka'
 import {
   bezUdajov,
   ciselneListy,
@@ -59,6 +59,7 @@ const POVOLENE_KLUCE = new Set([
   ...['zaokruhlenieCelku', 'sumy', 'zaklad', 'sadzbaDph', 'dph', 'sDph', 'cislo', 'kod', 'skupina', 'suma', 'sekcie', 'spolu'],
   ...['polozky', 'predmet', 'mnozstvo', 'mj', 'cenaMj', 'vykres', 'poznamka', 'poznamky', 'termin', 'splatky', 'podiel', 'udalost'],
   ...['udaje', 'pole', 'popis', 'hodnota'],
+  ...['platnostDni', 'texty', 'uvod', 'zaver'],
   'upozornenia',
 ])
 const ZAKAZANE_SLOVA = /nakup|naklad|prirazk|marz|zisk|rezim|cennik|rabat|dodavatel|interna/i
@@ -141,6 +142,19 @@ describe('strážca: objekt pre klienta nemá nákupné údaje', () => {
     expect(najdiZakazane(bezUdajov(text, UDAJE), P.zakazane).map((z) => `${z.podoba} (${z.popis})`)).toEqual([])
     for (const t of INTERNE_TEXTY) expect(text, t).not.toContain(t)
     expect(text).not.toMatch(/nákup|prirážk|zisk|marž|rabat|interné upozornenie/i)
+    // texty ponuky z Nastavení: úvod za hlavičkou (pred Zhrnutím), záver za súčtami Zhrnutia; riadky ostávajú
+    const uvod = html.indexOf('data-text="uvodny"')
+    const zaver = html.indexOf('data-text="zaverecny"')
+    expect(uvod).toBeGreaterThan(html.indexOf('class="titul"'))
+    expect(uvod).toBeLessThan(html.indexOf('id="zhrnutie"'))
+    expect(zaver).toBeGreaterThan(html.indexOf('class="sucty"'))
+    expect(zaver).toBeLessThan(html.indexOf('class="modul'))
+    expect(html).toContain(`${TEXTY_VZORU.uvod.split('\n')[0]}\n`)
+    expect(normalizujText(text)).toContain(normalizujText(TEXTY_VZORU.zaver.replace('\n', ' ')))
+    // ponuka jedného modulu: záver za modulom; bez textov nič (rozloženie ostáva)
+    const jeden = htmlPonuky({ ...P.ponuka, zhrnutie: null, moduly: P.ponuka.moduly.slice(0, 1) }, null)
+    expect(jeden.indexOf('data-text="zaverecny"')).toBeGreaterThan(jeden.indexOf('Platobné podmienky'))
+    expect(htmlPonuky({ ...P.ponuka, texty: { uvod: '', zaver: ' ' } }, null)).not.toContain('text-ponuky ')
   })
 
   it('HTML náhľadu pre klienta (ClientPreview) všetkých 18 modulov: žiadna nákupná hodnota ani interný text', () => {
