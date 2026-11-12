@@ -158,9 +158,11 @@ test.describe('Admin', () => {
     await expect(page).toHaveURL(/\/$/, { timeout: 30_000 })
     zakazky.push(await aktivnaZakazka(context))
     await otvorStranku(page, '/modul/stavba-praca')
-    const konfigurator = page.locator('[data-rz="konfigurator"][data-modul="stavba-praca"]')
+    const konfigurator = page.locator('[data-rz="konfigurator"][data-modul="stavba-praca"][data-pripravene]')
     await expect(konfigurator).toBeVisible()
-    const text = await konfigurator.innerText()
+    // kroky konfigurátora (pohľad Konfigurátor), inak sekcie tabuľky – v oboch sú názvy sekcií v poradí
+    const kroky = konfigurator.getByRole('navigation', { name: 'Sekcie konfigurátora' })
+    const text = (await kroky.count()) > 0 ? await kroky.innerText() : await konfigurator.innerText()
     expect(text.indexOf('Práce murárske')).toBeGreaterThan(-1)
     expect(text.indexOf('Práce murárske')).toBeLessThan(text.indexOf('Práce búracie'))
 
