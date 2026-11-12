@@ -133,3 +133,39 @@ vyexportovať, upraviť a naimportovať späť. Implementácia a podrobnosti: `l
 
 Neskôr (nie teraz): balíky položiek s pravidlami množstva, výkresy s náhľadom PDF, načítanie ponuky dodávateľa z PDF
 do cenníka, obrázky položiek cenníka.
+
+## 7. Doplnenie po prvom nasadení Konceptu 2 (12. 11. 2026, 23:10 UTC)
+
+Zadávateľ po otvorení nasadeného Konfigurátora: „ten rozcestník musí byť výber konfigurátora, žiadne ceny – nemá
+význam tie ceny, keď vyberám typ konfigurátora … a komplet nastavenia chcem k tým cenám ku všetkému, proste
+plnohodnotné konfigurátory“.
+
+### 7.1 Rozcestník = výber konfigurátora
+
+- Na rozcestníku **nie sú žiadne peniaze**: zmizne veľká suma zákazky, čipy (s DPH, zisk, prirážka, marža), pás
+  „Rozdelenie sumy podľa skupín“, sumy a percentá pri skupinách, predaj a „% zákazky“ na dlaždici, stavy viazané na
+  cenu („N bez ceny“), karta „Zostáva doriešiť“ a dlaždica Zhrnutie so sumou. Mini súčty v hornej lište sa na
+  rozcestníku neukazujú (v konfigurátore, Zhrnutí a Ponuke ostávajú).
+- Obrazovka: nadpis „Vyberte konfigurátor“, pod ním zákazka (číslo, názov) a jedna veta; hľadanie konfigurátora;
+  skupiny s nadpisom; dlaždice.
+- **Dlaždica:** obrázok, číslo, názov, krátky popis, čo sa v konfigurátore skladá (z nastavenia konfigurátora; ak
+  popis nie je, prvé sekcie šablóny), tichý stav „Nič nevybrané“ / „N položiek v ponuke“. Žiadna suma. Klik otvorí
+  konfigurátor (prechod dlaždica → konfigurátor ostáva).
+- Na konci dve dlaždice-akcie bez súm: **Ponuka pre klienta** a **Zhrnutie**.
+- Kontrola „čo treba doriešiť“ (bez ceny, bez množstva) je na obrazovke Ponuka („Kontrola pred odoslaním“) a
+  v konfigurátore – na rozcestníku nie.
+- Admin má na dlaždici tichú skratku „Nastaviť“ (→ nastavenia toho konfigurátora).
+
+### 7.2 Kompletné nastavenia
+
+- **Nastavenia konfigurátora** (`/sprava/konfiguratory/<kód>`, jedna stránka na konfigurátor): popis na dlaždici,
+  zapnutý v novej zákazke, poradie a skrytie; **prirážka** (predvolená, minimálna); **kroky** (sekcie – pridať,
+  premenovať, poradie); **položky a ceny** tohto konfigurátora (ten istý zoznam a panel ako Cenník, filtrovaný);
+  **predvolené texty** novej zákazky: poznámky, termín, platobné podmienky (splátky v % s udalosťou).
+- **Ceny a prirážky** (`/sprava/ceny`): predvolená a minimálna prirážka, prirážky všetkých konfigurátorov v jednej
+  tabuľke, **rabaty dodávateľov** (predvolený rabat z cenníkovej ceny), sadzba DPH, upozornenie na starú cenu
+  (cena staršia než N mesiacov sa v konfigurátore tichým štítkom označí).
+- **Skratky z práce** (iba Admin): v konfigurátore „Nastavenia konfigurátora“, pri karte z cenníka „Upraviť
+  v cenníku“ (otvorí panel položky v Cenníku).
+- Nič, čo konfigurátor používa, nesmie byť natvrdo v kóde bez možnosti zmeny v Správe: názvy krokov, položky, ceny,
+  prirážky, jednotky, miestnosti, texty ponuky, predvolené texty konfigurátorov.
