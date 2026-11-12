@@ -8,8 +8,11 @@
 #
 # Spúšťa ju cron (deploy/cron/macguyver-zaloha) ako root. Zálohy sú v /srv/macguyver/zalohy
 # (čitateľné iba pre root). Obnova: scripts/obnova.sh, postup v docs/NASADENIE.md.
-# Ak existuje /srv/macguyver/zalohy/.mimo-servera (riadok „pouzivatel@server:/cesta“ pre rsync cez SSH,
-# napr. Hetzner Storage Box), záloha sa skopíruje aj tam.
+# Ak existuje /srv/macguyver/zalohy/.mimo-servera, záloha sa skopíruje aj do každého cieľa v ňom: jeden cieľ na riadok
+# (prázdne riadky a riadky s # sa preskočia) – buď „pouzivatel@server:/cesta“ pre rsync cez SSH (napr. Hetzner
+# Storage Box), alebo miestny priečinok na inom disku. Voľby SSH pre vzdialené ciele (kľúč, known_hosts …) sú
+# v prvom riadku súboru .mimo-servera.ssh. Zlyhanie kópie zálohu neznehodnotí: zapíše sa do denníka, zvyšok dobehne
+# a skript skončí s chybou.
 set -euo pipefail
 KOREN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZALOHY=/srv/macguyver/zalohy
@@ -41,13 +44,18 @@ fi
 # 30 dní histórie (zálohy pred nasadením si spravuje scripts/deploy.sh)
 find "$ZALOHY" -maxdepth 1 -type f -name 'macguyver-*' -mtime +"$DNI" -print -delete | sed 's/^/  zmazané: /'
 
+ZLYHALO=0
 if [ -s "$ZALOHY/.mimo-servera" ]; then
-  CIEL="$(head -1 "$ZALOHY/.mimo-servera")"
-  if rsync -a --delete --include='macguyver-*' --exclude='*' "$ZALOHY/" "$CIEL/"; then
-    echo "  mimo servera: skopírované do $CIEL"
-  else
-    echo "CHYBA: kópia mimo servera zlyhala ($CIEL)" >&2; exit 1
-  fi
+  SSH_VOLBY=""
+  [ -s "$ZALOHY/.mimo-servera.ssh" ] && SSH_VOLBY="$(head -1 "$ZALOHY/.mimo-servera.ssh")"
+  while IFS= read -r CIEL; do
+    case "$CIEL" in ''|'#'*) continue ;; esac
+    if rsync -a --delete --include='macguyver-*' --exclude='*' -e "ssh -o BatchMode=yes -o ConnectTimeout=20 $SSH_VOLBY" "$ZALOHY/" "${CIEL%/}/" < /dev/null; then
+      echo "  kópia: skopírované do $CIEL"
+    else
+      echo "CHYBA: kópia zálohy zlyhala ($CIEL)" >&2; ZLYHALO=1
+    fi
+  done < "$ZALOHY/.mimo-servera"
 fi
 echo "  hotovo, záloh spolu: $(find "$ZALOHY" -maxdepth 1 -name 'macguyver-*.dump' | wc -l)"
 
@@ -61,3 +69,5 @@ elif UPRATOVANIE="$("$NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scrip
 else
   echo "CHYBA upratovania (záloha je v poriadku): $UPRATOVANIE" >&2
 fi
+
+exit "$ZLYHALO"

@@ -35,6 +35,9 @@ Priečinky v `/srv/macguyver`:
 4. **systemd:** `/etc/systemd/system/macguyver@.service` (zdroj: `deploy/systemd/`).
 5. **cron a logrotate:** `/etc/cron.d/macguyver-zaloha`, `/etc/logrotate.d/macguyver` (zdroj: `deploy/cron/`, `deploy/logrotate/`).
 
+6. **fail2ban** (12. 11. 2026): v `/etc/fail2ban/jail.d/drevessio.conf` je vypnutý jail `drevessio-auth`. Sledoval log domény `pro100.napadovo.sk`, ktorá už v Hestii nie je, a fail2ban kvôli chýbajúcemu logu od 3. 11. 2026 vôbec neštartoval. Pôvodný súbor je vedľa ako `drevessio.conf.pred-20261112`. Po vypnutí beží 7 jailov Hestie (SSH, pošta, FTP, panel, phpMyAdmin, recidive).
+7. **Druhý disk:** priečinok `/mnt/espro-data/zalohy-macguyver` (iba root) s kópiou nočných záloh.
+
 Nič iné sa nemenilo. Oproti pôvodnému zadaniu sa **zámerne nerobilo**: Docker a Caddy (porty 80 a 443 drží nginx Hestie), ufw (firewall spravuje Hestia), vypnutie root SSH a hesiel, zmena časového pásma servera (ostáva UTC; aplikácia počíta v `Europe/Bratislava`), používateľ `deploy`. Dôvod: zásahy do celého servera by ohrozili ostatné weby.
 
 Kontrola, že ostatné weby odpovedajú (spúšťa ju aj nasadenie pred sebou a po sebe):
@@ -92,7 +95,9 @@ Po zmene `.env` reštartuj bežiaci slot: `systemctl restart macguyver@$(cat /sr
 
 - **Nočná záloha:** každý deň o 00:45 UTC `scripts/zaloha.sh` (cron): `pg_dump` do `/srv/macguyver/zalohy/macguyver-<čas>.dump` + kontrolný súčet, overenie čitateľnosti, nahraté súbory ako `…-subory.tar.gz`, **30 dní histórie**. Po úspešnej zálohe beží upratovanie databázy (`scripts/db/uprac.ts`, ručne `corepack pnpm db:uprac`): zmaže uložené dávky ukladania staršie než 30 dní a prijaté / zamietnuté AI návrhy staršie než 180 dní a vypíše počty; jeho chyba zálohu neznehodnotí, iba sa zapíše do denníka. Denník: `/srv/macguyver/zalohy/zaloha.log`.
 - **Pred každým nasadením:** `pred-nasadenim-<čas>-<verzia>.dump`.
-- **Mimo servera:** ak existuje `/srv/macguyver/zalohy/.mimo-servera` s jedným riadkom `pouzivatel@server:/cesta` (napr. Hetzner Storage Box, prihlásenie SSH kľúčom roota), záloha sa tam po vytvorení skopíruje cez `rsync`. Zatiaľ nie je nastavené.
+- **Kópie zálohy:** každý riadok súboru `/srv/macguyver/zalohy/.mimo-servera` je jeden cieľ, kam sa nočné zálohy po vytvorení skopírujú cez `rsync` (30 dní histórie sa zrkadlí) – miestny priečinok na inom disku alebo `pouzivatel@server:/cesta` cez SSH (napr. Hetzner Storage Box). Voľby SSH pre vzdialené ciele (kľúč, `known_hosts`) sú v prvom riadku `.mimo-servera.ssh`. Zlyhanie kópie zálohu neznehodnotí: zapíše sa do denníka a skript skončí s chybou.
+  - **Nastavené:** druhý disk servera `/mnt/espro-data/zalohy-macguyver` (Hetzner Volume). Chráni pred stratou systémového disku, nie pred stratou celého servera ani účtu.
+  - **Pripravené, nezapnuté:** kópia na render server (iný stroj, cez WireGuard). Kľúč je v `/srv/macguyver/zalohy/.ssh/`, zapne ju jednorazový skript `/srv/macguyver/zalohy/zapni-kopiu-na-render.sh` (pridá obmedzený kľúč `rrsync` na render server a cieľ do `.mimo-servera`).
 
 Skúška obnovy (nič ostré nemení: obnoví poslednú zálohu do dočasnej databázy, porovná počty riadkov s ostrou a dočasnú zmaže):
 
@@ -132,7 +137,7 @@ Služba sa pri páde sama reštartuje (`Restart=always`) a po reštarte servera 
 | Hestia prestavala domény (aktualizácia) a doména nejde | over, že šablóny existujú: `ls /usr/local/hestia/data/templates/web/nginx/macguyver.*`; ak nie: `cp deploy/hestia/macguyver.{tpl,stpl} /usr/local/hestia/data/templates/web/nginx/ && v-change-web-domain-proxy-tpl obrazkovo macguyver.napadovo.sk macguyver "" yes` |
 | Chýba stránka údržby | `cp deploy/hestia/udrzba.html /home/obrazkovo/web/macguyver.napadovo.sk/public_html/` |
 | PDF sa nevytvorí | `journalctl -u 'macguyver@*' \| grep 'PDF:'`; over `ls /srv/macguyver/browsers` |
-| Admin zabudol heslo | iný admin mu ho obnoví v Nastavenia › Používatelia; ak iný nie je, spusti `corepack pnpm vytvor-admina` s novým e-mailom |
+| Admin zabudol heslo | iný admin mu ho obnoví v Nastavenia › Používatelia; ak iný nie je, spusti na serveri `corepack pnpm obnov-heslo <e-mail>` – vypíše nové dočasné heslo (raz), zruší jeho prihlásenia a pri prihlásení vyžiada zmenu hesla |
 
 ## 8. Vývoj na tomto serveri
 
@@ -142,5 +147,6 @@ GitHub Actions nie sú zapojené: repozitár nemá vzdialený pôvod a nasadzuje
 
 ## 9. Otvorené
 
-- **fail2ban** je na serveri nefunkčný od 7. 11. 2026 (týka sa celého servera, nie tejto aplikácie). Prihlásenie do aplikácie má vlastné obmedzenie počtu pokusov.
-- **Zálohy mimo servera** čakajú na prístup k úložisku.
+- **Zálohy mimo servera:** kópia je zatiaľ iba na druhom disku toho istého servera. Kópiu na iný stroj zapne `/srv/macguyver/zalohy/zapni-kopiu-na-render.sh` (časť 5) alebo cieľ na Hetzner Storage Box v `.mimo-servera`.
+- **Údaje firmy do PDF** (názov, IČO, DIČ, IČ DPH, adresa, logo) vyplní admin v Nastaveniach; dovtedy sú v PDF zástupné texty.
+- **Kľúč Claude API** bol poslaný cez chat – po projekte ho treba v konzole Anthropic vymeniť, nový zapísať do `.env` a reštartovať slot (časť 4).
