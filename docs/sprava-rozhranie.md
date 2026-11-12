@@ -175,3 +175,22 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …).
   ponúkne vypnutý, prirážka zo Správy má prednosť pred vzorom, chýbajúce sekcie šablóny sa doplnia pri použití plánu.
 - `lib/data/sprava/*Db` funkcie sú pre server (napr. PDF ponuky: `nacitajTextyPonukyDb(tx)` z
   `lib/data/sprava/ponuka.ts`).
+
+## Číslo zákazky, číslo ponuky a texty ponuky (migrácia 0007)
+
+- **Číslo zákazky** `RRRR-NNN` (rok založenia v Europe/Bratislava + poradie v roku, aspoň 3 číslice, jedinečné) prideľuje
+  trigger `pridel_cislo` pri každom vložení zákazky (prázdna, zo vzoru, import, sprievodca, seed) z počítadla
+  `cislovanie_zakazok`; súbežné založenia dostanú rôzne čísla. Číslo sa nemení. Pribudlo v:
+  `PrehladZakazky.cislo` (`lib/data/typy.ts` – `zoznamZakaziek`, `detailZakazky`), `KartaZakazky.cislo`
+  (`lib/pohlady/zakazky.ts`), `AktivnyRozpocet.zakazka.cislo` (`lib/data/rozpocet.ts`),
+  `HladanaZakazka.cislo?` (`lib/pohlady/evidencia.ts` – hľadanie v evidencii hľadá aj podľa čísla).
+- **Číslo ponuky** = `<číslo zákazky>/<číslo verzie>` (`cisloPonukyZakazky` v `lib/klient/zostav.ts`). Rozpracovaná
+  verzia ho má odvodené (náhľad, PDF, obrazovka Ponuka); `odosliVerziuDb` ho uloží do `verzia_rozpoctu.cislo_ponuky`
+  (audit pole `cisloPonuky`), takže vydaná ponuka sa už neprečísluje. Verzia odoslaná pred zavedením čísel ho má
+  odvodené (číslo zákazky sa nemení). `PrehladVerzie.cisloPonuky` je teraz vždy vyplnené (uložené, inak odvodené).
+  Názov súboru PDF / XLSX berie číslo ponuky iba po odoslaní (`subor.cisloPonuky`), dovtedy názov zákazky.
+- **Texty ponuky** z Nastavení: `HlavickaPonuky.platnostDni` (platnosť do = dátum + dni, predvolene 30),
+  `PonukaPreKlienta.texty: { uvod, zaver }` (`TextyPonukyPreKlienta`; prázdne = nič sa nekreslí), `VstupPonuky.texty`,
+  `nastaveniaPonuky()` v `lib/klient/server.ts` (firma, texty, platnosť – pre aktívnu aj vydanú verziu). PDF
+  (`lib/export/pdf/sablona.ts`): úvod za titulom (pred Zhrnutím), záver za súčtami Zhrnutia (pri ponuke jedného modulu
+  za modulom). Náhľad (`components/ponuka/NahladPonuky`) rovnako; obrazovka Ponuka dostane `texty` zo stránky.

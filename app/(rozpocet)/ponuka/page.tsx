@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: 'Ponuka pre klienta' }
 /**
  * Ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5, stabilná adresa `/ponuka`). Obsah ponuky, súčty
  * a upozornenia počíta klient z obchodu rozpočtu (layout) – prepínač „v ponuke“ je operácia ako na rozcestníku.
- * Server dodá hlavičku ponuky (z objektu pre klienta), zákazku na úpravu klienta a vydané ponuky. Bez aktívnej
+ * Server dodá hlavičku ponuky (z objektu pre klienta, platnosť z Nastavení), texty ponuky z Nastavení (úvod, záver),
+ * zákazku na úpravu klienta a vydané ponuky. Bez aktívnej
  * zákazky presmeruje na /zakazky.
  */
 export default async function PonukaStranka() {
@@ -35,8 +36,9 @@ export default async function PonukaStranka() {
           cisloPonuky: h?.cisloPonuky ?? '[ČÍSLO PONUKY]',
           datum: h?.datum ?? '',
           platnostDo: h?.platnostDo ?? '',
-          platnostDni: PLATNOST_PONUKY_DNI,
+          platnostDni: h?.platnostDni ?? PLATNOST_PONUKY_DNI,
         }}
+        texty={podklady?.texty ?? null}
         verzia={{
           id: aktivny.verzia.id,
           cislo: aktivny.verzia.cislo,

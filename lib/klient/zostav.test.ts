@@ -4,7 +4,7 @@ import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 import type { PonukaPreKlienta } from './typy'
-import { dnesVBratislave, pridajDni, textTerminu, zostavHlavicku, zostavModulPreKlienta, zostavPonuku } from './zostav'
+import { cisloPonukyZakazky, dnesVBratislave, pridajDni, textTerminu, zostavHlavicku, zostavModulPreKlienta, zostavPonuku } from './zostav'
 import { textDph, textMnozstva, textPercent } from './zobrazenie'
 
 const HLAVICKA = zostavHlavicku({ firma: {}, zakazka: 'VZOR – s klimatizáciami', verzia: 1, datum: '2026-11-12' })
@@ -29,9 +29,15 @@ describe('hlavička ponuky', () => {
       cisloPonuky: '[ČÍSLO PONUKY]',
       datum: '2026-11-12',
       platnostDo: '2026-12-12',
+      platnostDni: 30,
       zakazka: 'VZOR – s klimatizáciami',
       verzia: 1,
     })
+  })
+
+  it('platnosť z Nastavení (dni) a číslo ponuky = číslo zákazky / verzia', () => {
+    const h = zostavHlavicku({ firma: {}, zakazka: 'Byt', verzia: 2, datum: '2026-12-20', platnostDni: 14, cisloPonuky: cisloPonukyZakazky('2026-014', 2) })
+    expect([h.platnostDni, h.platnostDo, h.cisloPonuky]).toEqual([14, '2027-01-03', '2026-014/2'])
   })
 
   it('vyplnené údaje firmy, klienta a logo; prázdny text = zástupný', () => {

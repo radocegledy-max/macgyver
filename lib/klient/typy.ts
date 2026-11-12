@@ -32,11 +32,16 @@ export type HlavickaPonuky = {
   cisloPonuky: string
   /** dátum vystavenia „YYYY-MM-DD“ (Europe/Bratislava); odoslaná verzia = deň odoslania */
   datum: string
-  /** platnosť ponuky do „YYYY-MM-DD“ */
+  /** platnosť ponuky do „YYYY-MM-DD“ (dátum + `platnostDni`) */
   platnostDo: string
+  /** platnosť ponuky v dňoch (Nastavenia → texty ponuky, predvolene 30) */
+  platnostDni: number
   zakazka: string
   verzia: number
 }
+
+/** Texty ponuky z Nastavení (úvod pred položkami, záver za súčtami); prázdny text = nič sa nekreslí. */
+export type TextyPonukyPreKlienta = { uvod: string; zaver: string }
 
 /**
  * Ďalší údaj položky pre klienta (R54): miestnosť, výrobca, materiál / popis, typ, orientácia, rozmer, kód produktu
@@ -130,9 +135,10 @@ export type ZhrnutiePonuky = {
   sumy: SumyPreKlienta
 }
 
-/** Celá ponuka (PDF): hlavička, zhrnutie (pri ponuke jedného modulu null) a moduly. */
+/** Celá ponuka (PDF): hlavička, texty, zhrnutie (pri ponuke jedného modulu null) a moduly. */
 export type PonukaPreKlienta = {
   hlavicka: HlavickaPonuky
+  texty: TextyPonukyPreKlienta
   prenesenieDanovejPovinnosti: boolean
   zhrnutie: ZhrnutiePonuky | null
   moduly: ObsahModulu[]

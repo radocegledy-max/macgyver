@@ -97,6 +97,9 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
           </p>
           <h1 className={`${NADPIS_STRANKY} break-words`}>{z.nazov}</h1>
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+            <span data-rz="cislo-zakazky" className="font-semibold text-ink num">
+              č. {z.cislo}
+            </span>
             <StitokStavu stav={z.stav} />
             {karta.aktivna && <Stitok ton="skupina">otvorená</Stitok>}
             {archivovana && <Stitok>archivovaná</Stitok>}

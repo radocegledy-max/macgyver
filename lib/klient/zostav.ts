@@ -30,6 +30,7 @@ import type {
   RiadokZhrnutia,
   SekciaPreKlienta,
   SumyPreKlienta,
+  TextyPonukyPreKlienta,
   UdajPreKlienta,
   ZhrnutiePonuky,
 } from './typy'
@@ -39,8 +40,16 @@ import { ZASTUPNE } from './zobrazenie'
 export { ZASTUPNE }
 
 
-/** Platnosť ponuky v dňoch od vystavenia. */
+/** Predvolená platnosť ponuky v dňoch od vystavenia (Nastavenia ju menia – `nastavenia.ponuka_platnost_dni`). */
 export const PLATNOST_PONUKY_DNI = 30
+
+/** Číslo ponuky = `<číslo zákazky>/<číslo verzie>`, napr. „2026-014/2“ (pri odoslaní sa uloží do verzie). */
+export function cisloPonukyZakazky(cisloZakazky: string, cisloVerzie: number): string {
+  return `${cisloZakazky}/${cisloVerzie}`
+}
+
+/** Bez textov ponuky (prázdne – nič sa nekreslí). */
+export const BEZ_TEXTOV: TextyPonukyPreKlienta = { uvod: '', zaver: '' }
 
 /** Text termínu podľa dizajnu (Main:1858) a ANALYZA E4 (voľný text má prednosť). */
 export const TERMIN_DOHODOU = 'Termín bude určený vzájomnou dohodou.'
@@ -61,6 +70,8 @@ export type VstupHlavicky = {
   cisloPonuky?: string | null
   /** dátum vystavenia „YYYY-MM-DD“ */
   datum: string
+  /** platnosť ponuky v dňoch (predvolene {@link PLATNOST_PONUKY_DNI}) */
+  platnostDni?: number
 }
 
 const alebo = (hodnota: string | null | undefined, zastupny: string) => hodnota?.trim() || zastupny
@@ -91,7 +102,8 @@ export function zostavHlavicku(v: VstupHlavicky): HlavickaPonuky {
     adresa: alebo(v.adresa, ZASTUPNE.adresa),
     cisloPonuky: alebo(v.cisloPonuky, ZASTUPNE.cisloPonuky),
     datum: v.datum,
-    platnostDo: pridajDni(v.datum, PLATNOST_PONUKY_DNI),
+    platnostDo: pridajDni(v.datum, v.platnostDni ?? PLATNOST_PONUKY_DNI),
+    platnostDni: v.platnostDni ?? PLATNOST_PONUKY_DNI,
     zakazka: v.zakazka,
     verzia: v.verzia,
   }
@@ -186,6 +198,14 @@ export type VstupPonuky = {
   /** výsledok enginu pre `rozpocet` (ak chýba, vypočíta sa) */
   vysledok?: VysledokZakazky
   hlavicka: HlavickaPonuky
+  /** texty ponuky z Nastavení (úvod, záver); vynechané = bez textov */
+  texty?: TextyPonukyPreKlienta
+}
+
+/** Texty do ponuky: orezané, zjednotené konce riadkov. */
+function textyPonuky(t: TextyPonukyPreKlienta | undefined): TextyPonukyPreKlienta {
+  const cisty = (x: string | undefined) => (x ?? '').replace(/\r\n?/g, '\n').trim()
+  return { uvod: cisty(t?.uvod), zaver: cisty(t?.zaver) }
 }
 
 function vysledokPre(vstup: VstupPonuky): VysledokZakazky {
@@ -223,6 +243,7 @@ export function zostavPonuku(vstup: VstupPonuky, moznosti: { modul?: string } = 
   const sadzba = vysledok.sadzbaDph
   const zaklad = {
     hlavicka: vstup.hlavicka,
+    texty: textyPonuky(vstup.texty),
     prenesenieDanovejPovinnosti: vysledok.prenesenieDanovejPovinnosti,
   }
 

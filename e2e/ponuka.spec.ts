@@ -46,7 +46,8 @@ test('hlavička, obsah so súčtami a prepínač „v ponuke“: vypnutý konfig
   await expect(page.locator('main')).toContainText(`Zákazka ${nazov} · verzia 1`)
   const hlavicka = page.locator('[data-rz="hlavicka-ponuky"]')
   await expect(hlavicka).toContainText('Klient[KLIENT]')
-  await expect(hlavicka).toContainText('Číslo ponuky[ČÍSLO PONUKY]')
+  // číslo ponuky = číslo zákazky / verzia (odvodené už na rozpracovanej verzii)
+  await expect(hlavicka).toContainText(/Číslo ponuky\d{4}-\d{3,}\/1/)
   await expect(hlavicka).toContainText(/Platnosť do\d+\.\s\d+\.\s\d{4}\s\(30 dní\)/)
 
   await expect(obsah(page).getByRole('checkbox')).toHaveCount(18)

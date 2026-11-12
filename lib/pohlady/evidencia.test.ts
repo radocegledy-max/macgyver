@@ -78,6 +78,15 @@ describe('hľadanie (bez diakritiky, viac slov)', () => {
     expect(najdi('novak senec')).toEqual([])
     expect(najdi('cierny')).toEqual(['d'])
   })
+
+  it('číslo zákazky: celé, časť aj spolu s názvom; zákazka bez čísla (starý tvar) sa hľadá ďalej podľa textu', () => {
+    const sCislami = ZAKAZKY.map((x, i) => (x.id === 'e' ? x : { ...x, cislo: `2026-${String(i + 7).padStart(3, '0')}` }))
+    const najdi = (q: string) => sCislami.filter((x) => zhodaHladania(x, q)).map((x) => x.id)
+    expect(najdi('2026-008')).toEqual(['b'])
+    expect(najdi('2026-0')).toEqual(['a', 'b', 'c', 'd'])
+    expect(najdi('2026-007 ruzinov')).toEqual(['a'])
+    expect(najdi('senec')).toEqual(['e'])
+  })
 })
 
 describe('triedenie', () => {

@@ -22,6 +22,8 @@ import { nacitajVerziu } from './jadro/riadky'
 export type AktivnyRozpocet = {
   zakazka: {
     id: string
+    /** číslo zákazky „RRRR-NNN“ */
+    cislo: string
     nazov: string
     /** Osobné údaje klienta – nikdy sa neposielajú AI. `null` = zástupný text [KLIENT] / [ADRESA]. */
     klient: string | null
@@ -68,6 +70,7 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
   return {
     zakazka: {
       id: aktivna.zakazka.id,
+      cislo: aktivna.zakazka.cislo,
       nazov: aktivna.zakazka.nazov,
       klient: aktivna.klient?.meno || null,
       adresa: aktivna.klient?.adresa || null,
