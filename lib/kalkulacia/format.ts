@@ -53,11 +53,18 @@ export function fq(q: CisloVstup | null, mj: string): string {
   return mj === 'm2' || mj === 'bm' || mj === 'm' ? fcislo(q, 2, 2) : fcislo(q, 0, 2)
 }
 
-/** Cena za MJ: 2 desatinné miesta, ak ich má viac → 4 („6,4930“, „0,80“). null → „“. */
+/**
+ * Cena za MJ: 2 desatinné miesta, ak ich má viac → 4 („6,4930“, „0,80“). null → „“.
+ * Tolerancia 1e-6 centu ako v prototype (Main:1738): vypočítaný nákup v režime cenník − rabat (18,6 × (1 − 0,1666666667)
+ * = 15,49999999938) sa zobrazí „15,50“, nie „15,5000“.
+ */
 export function fpr(x: CisloVstup | null): string {
   if (x === null) return ''
-  return d(x).times(STO).isInteger() ? fcislo(x, 2, 2) : fcislo(x, 4, 4)
+  const centy = d(x).times(STO)
+  return centy.minus(centy.round()).abs().lte(TOLERANCIA_CENTOV) ? fcislo(x, 2, 2) : fcislo(x, 4, 4)
 }
+
+const TOLERANCIA_CENTOV = '0.000001'
 
 /** Zobrazenie MJ: „m2“ → „m²“, prázdne → „—“. */
 export function mjL(mj: string): string {

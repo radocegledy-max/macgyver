@@ -175,7 +175,8 @@ test.describe('prechod dlaždica ↔ konfigurátor', () => {
     await expect(ram.locator('dl')).toContainText(suma('Prirážka20,0 %'))
     await expect(ram.locator('dl')).toContainText(suma('Marža16,7 %'))
     await expect(ram).toContainText(suma('4 položky bez ceny'))
-    await expect(ram).toContainText('[KONFIGURÁTOR 01 · STAVBA – PRÁCA')
+    // obsah konfigurátora Stavba (vetva stavba) pod hlavičkou
+    await expect(ram.getByRole('heading', { level: 2, name: 'Výmery bytu' })).toBeVisible()
     const clip = await page.evaluate(() => (window as unknown as { __clip: string[] }).__clip)
     expect(clip.some((c) => /^inset\(.+round \d/.test(c)), 'clip-path počas otvárania').toBe(true)
     await expect(ram).not.toHaveAttribute('style', /clip-path/)

@@ -1,6 +1,6 @@
 import { isAPIError } from 'better-auth/api'
 import { headers } from 'next/headers'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { vygenerujDocasneHeslo } from './heslo.ts'
 import { ROLY, type Rola } from './role.ts'
 import { auth } from './server.ts'

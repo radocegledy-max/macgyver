@@ -16,6 +16,7 @@ export const TEXTY = {
   nicNaZopakovanie: 'Nie je čo zopakovať.',
   krokNeplatny: 'Tento krok sa už nedá vrátiť, lebo sa medzitým zmenili súvisiace údaje.',
   navrhNeexistuje: 'Návrh už nie je k dispozícii.',
+  skusitZnova: 'Skúsiť znova',
 } as const
 
 const CAS = new Intl.DateTimeFormat('en-GB', {

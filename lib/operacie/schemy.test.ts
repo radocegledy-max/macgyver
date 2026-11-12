@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 import { vzorovaZakazkaZExcelu } from '@/lib/import'
 import { citajSubor } from '@/lib/testy/data'

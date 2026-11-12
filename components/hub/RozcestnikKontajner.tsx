@@ -1,6 +1,9 @@
 'use client'
 
-import type { PohladRozcestnika } from '@/lib/pohlady/rozcestnik'
+import { useDeferredValue, useMemo } from 'react'
+import { useUdajeShellu } from '@/components/shell/ShellProvider'
+import { pohladRozcestnika, type PohladRozcestnika } from '@/lib/pohlady/rozcestnik'
+import { useVysledok } from '@/lib/store/react'
 import { Rozcestnik } from './Rozcestnik'
 
 export type RozcestnikKontajnerProps = {
@@ -11,18 +14,16 @@ export type RozcestnikKontajnerProps = {
 /**
  * JEDINÉ miesto, kde rozcestník berie dáta. Komponenty pod ním dostávajú hotové hodnoty cez props.
  *
- * Dnes: pohľad zo servera (statický do ďalšej navigácie). Keď vetva `operacie` dodá klientský obchod
- * (lib/store, `useRozpocet(selektor)` s rozpočtom a výsledkom enginu), zmení sa iba tento súbor:
+ * Pohľad sa zostaví z obchodu rozpočtu (výsledok enginu, app/(rozpocet)/layout.tsx): rozcestník pod prekrytím
+ * živo odráža zmeny z konfigurátora (dlaždice, hero suma, „Zostáva doriešiť“; sumy sa pretočia cez useRoll).
+ * Prepočet pohľadu je odložený (`useDeferredValue`), aby písanie v mriežke nad ním nespomaľoval. Pohľad zo servera
+ * ostáva iba zálohou, keby v shelli nebola zákazka.
  *
- * ```tsx
- * const vysledok = useRozpocet((s) => s.vysledok)
- * const zakazka = useRozpocet((s) => s.zakazka)
- * const pohlad = useMemo(() => pohladRozcestnika({ zakazka, vysledok }), [zakazka, vysledok])
- * ```
- *
- * a rozcestník bude živo odrážať zmeny z konfigurátora (sumy sa pretočia cez useRoll). Sem patrí aj akcia
- * „Zapnúť“ pre vypnutý modul (R31) – operácia `modul.uprav { zapnuty: true }`.
+ * Sem patrí aj akcia „Zapnúť“ pre vypnutý modul (R31) – operácia `modul.uprav { zapnuty: true }`.
  */
 export function RozcestnikKontajner({ pohlad }: RozcestnikKontajnerProps) {
-  return <Rozcestnik pohlad={pohlad} />
+  const zakazka = useUdajeShellu().zakazka
+  const vysledok = useDeferredValue(useVysledok((v) => v))
+  const zivy = useMemo(() => (zakazka ? pohladRozcestnika({ zakazka, vysledok }) : pohlad), [zakazka, vysledok, pohlad])
+  return <Rozcestnik pohlad={zivy} />
 }

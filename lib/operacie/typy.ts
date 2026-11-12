@@ -1,7 +1,7 @@
 /**
  * Typy operácií (odvodené zo Zod schém) a výsledkov ich aplikovania.
  */
-import type { z } from 'zod'
+import type { z } from '@/lib/zod'
 
 import type { Modul, Platba, Polozka, Rozpocet, Sekcia, Termin, Vymera } from '@/lib/kalkulacia'
 

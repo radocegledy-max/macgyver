@@ -18,6 +18,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { usePaleta } from '@/components/shell/PaletaProvider'
 import { useAnime } from '@/lib/anim/useAnime'
 import { useSharedTransition } from '@/lib/anim/useSharedTransition'
+import { poziadajStavbu } from '@/lib/konfigurator/skoky'
+import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
 import { CAKANIE_NA_CISLICU, dalsiaDlazdica, dokonciCislice, jeSipka, spracujCislicu } from '@/lib/klavesnica/dlazdice'
 import { jeTrasaPrekrytia, ZHRNUTIE, type Skupina } from '@/lib/moduly'
 import {
@@ -286,7 +288,16 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
         ovladacMakety={maketa}
         onZvyrazniSkupinu={zvyrazni}
       />
-      <TodoCard polozky={todo} bezUpozorneni={pohlad.bezUpozorneni} spolu={pohlad.zapnutych} onOtvor={(d) => otvorModul(d, dlazdicaPodlaCisla(d.cislo))} />
+      <TodoCard
+        polozky={todo}
+        bezUpozorneni={pohlad.bezUpozorneni}
+        spolu={pohlad.zapnutych}
+        onOtvor={(d) => {
+          // Stavba sa otvorí rovno na prvej položke bez ceny (`openStavbaMiss`, Main:1678) – žiadosť prevezme po otvorení
+          if (d.kod === KOD_STAVBY) poziadajStavbu({ druh: 'bezCeny', odZaciatku: true })
+          otvorModul(d, dlazdicaPodlaCisla(d.cislo))
+        }}
+      />
       <HubFilters filter={filter} pocty={pocty} dopyt={dopyt} onFilter={setFilter} onDopyt={setDopyt} />
       <div data-rz="groups" onKeyDown={sipky} className="pb-16">
         {skupiny.map(({ skupina, dlazdice, zhrnutie }, iSkupiny) => (

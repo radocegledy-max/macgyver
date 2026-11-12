@@ -3,7 +3,7 @@
  * ktorý nesmie prísť z klienta). Formulár obrazovky volá `nahladImportu` a `zalozZakazkuZExcelu`
  * z lib/data/zakazky.ts; tie súbor spracujú na serveri.
  */
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { db } from '@/lib/db/klient'
 import { importujExcel, type ProblemImportu, type VysledokImportu } from '@/lib/import'
 import type { VysledokZakazky } from '@/lib/kalkulacia'

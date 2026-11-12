@@ -1,0 +1,206 @@
+/**
+ * Stav riadku mriežky a detailu položky – čisté mapovanie položky a výsledku enginu na štítky, triedy a texty
+ * (Main:1754–1809, rozbor §3.3.4 a §3.3.6). Komponenty nič nepočítajú: hodnoty sú z enginu, tu sa iba formátujú.
+ *
+ * Stavy riadku (Handoff:187): naviazaný ↔, ručne prepísaný s „vrátiť väzbu“, vlastná prirážka, pevná cena,
+ * cenník − rabat, bez ceny s „Doplniť cenu“, mimo súčtu (ANALYZA E1), zvýraznený čipom výmery.
+ */
+import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
+import { eur, fpr, fq, mjL, NB, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia'
+
+export type DruhStitku =
+  | 'vazba'
+  | 'prepisane'
+  | 'vratitVazbu'
+  | 'vlastnaPrirazka'
+  | 'pevnaCena'
+  | 'cennik'
+  | 'mimoSuctu'
+  | 'zapocitat'
+  | 'bezCeny'
+  | 'doplnitCenu'
+
+export type Stitok = {
+  druh: DruhStitku
+  text: string
+  /** tlačidlo (akcia), inak štítok */
+  tlacidlo: boolean
+  trieda: string
+}
+
+/** Štítok pod názvom položky (`chip`, Main:1741). */
+const CHIP = 'inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium '
+const CHIP_SKUPINY = CHIP + 'bg-(--g-soft) text-(--g-ink)'
+const CHIP_NEUTRALNY = CHIP + 'bg-card-2 text-ink-2'
+/** „vrátiť väzbu ↔ …“ (Main:1769); rovnaký tvar má „započítať do súčtu“ */
+const TLACIDLO_VAZBY = 'inline-flex h-11 items-center rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)'
+/** „Doplniť cenu“ (Main:1773) */
+const TLACIDLO_CENY = 'inline-flex h-11 items-center rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-bg'
+
+/**
+ * Štítky a akcie pod názvom položky v poradí dizajnu. `upravy` = false (iba na čítanie) → bez tlačidiel.
+ * `nazovVymery(kod)` = názov výmery na obrazovke („Plocha stien“).
+ */
+export function stitkyRiadku(
+  p: Polozka,
+  v: VysledokPolozky,
+  nazovVymery: (kod: string) => string,
+  upravy: boolean,
+): Stitok[] {
+  const out: Stitok[] = []
+  const stitok = (druh: DruhStitku, text: string, trieda: string) => out.push({ druh, text, tlacidlo: false, trieda })
+  const tlacidlo = (druh: DruhStitku, text: string, trieda: string) => {
+    if (upravy) out.push({ druh, text, tlacidlo: true, trieda })
+  }
+  if (p.vazba !== null && v.naviazana) stitok('vazba', '↔ ' + nazovVymery(p.vazba), CHIP_SKUPINY)
+  if (p.vazba !== null && p.vazbaPrerusena) {
+    stitok('prepisane', 'ručne prepísané', CHIP_NEUTRALNY)
+    tlacidlo('vratitVazbu', 'vrátiť väzbu ↔ ' + nazovVymery(p.vazba), TLACIDLO_VAZBY)
+  }
+  if (p.rezim === 'own') stitok('vlastnaPrirazka', 'vlastná prirážka ' + pct(p.vlastnaPrirazka), CHIP_NEUTRALNY)
+  if (p.rezim === 'fixed') stitok('pevnaCena', 'pevná predajná cena', CHIP_NEUTRALNY)
+  if (p.rezim === 'list') stitok('cennik', 'cenník − rabat ' + pct(p.rabat ?? '0'), CHIP_NEUTRALNY)
+  if (!p.zapocitana) {
+    // ANALYZA E1 – dizajn stav nemá; poskladané z neutrálneho štítku a tlačidla v tvare „vrátiť väzbu“
+    stitok('mimoSuctu', 'mimo súčtu', CHIP_NEUTRALNY)
+    tlacidlo('zapocitat', 'započítať do súčtu', TLACIDLO_VAZBY)
+  }
+  if (v.bezCeny) {
+    stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn font-semibold text-[#12141C]')
+    tlacidlo('doplnitCenu', 'Doplniť cenu', TLACIDLO_CENY)
+  }
+  return out
+}
+
+/** Bunka mriežky (`inp`, Main:1742). */
+const BUNKA = 'h-11 w-full min-w-0 rounded-xl px-2.5 text-right text-sm num '
+
+export type VzhladRiadku = {
+  /** obal riadku: bez ceny `bg-warn-soft`, zvýraznený čipom `bg-(--g-soft)` */
+  riadok: string
+  mnozstvo: string
+  nakup: string
+  predaj: string
+  /** v režime cenník − rabat je nákup vypočítaný (iba na čítanie) */
+  nakupVypocitany: boolean
+  /** hodnota „Spolu“ sa nezapočítava (mimo súčtu) */
+  spoluMimoSuctu: boolean
+}
+
+/** Triedy riadku a jeho buniek (Main:1765–1782). `zvyrazneny` = riadok zvýraznený čipom výmery. */
+export function vzhladRiadku(p: Polozka, v: VysledokPolozky, zvyrazneny: boolean): VzhladRiadku {
+  const teply = v.bezCeny
+  const podklad = teply || zvyrazneny ? 'bg-card' : 'bg-card-2'
+  return {
+    riadok: 'rounded-2xl px-2 py-1.5 ' + (teply ? 'bg-warn-soft' : zvyrazneny ? 'bg-(--g-soft)' : ''),
+    mnozstvo: BUNKA + (v.naviazana ? 'bg-(--g-soft) font-semibold text-(--g-ink)' : podklad),
+    nakup:
+      BUNKA +
+      (p.rezim === 'list' ? 'bg-transparent text-ink-2' : p.nakupMj === null ? 'bg-card ring-2 ring-inset ring-warn' : podklad),
+    predaj: BUNKA + (p.rezim === 'inherit' ? 'bg-transparent ring-1 ring-inset ring-line' : podklad + ' font-semibold'),
+    nakupVypocitany: p.rezim === 'list',
+    spoluMimoSuctu: !p.zapocitana,
+  }
+}
+
+export type HodnotyRiadku = { mnozstvo: string; mj: string; nakup: string; predaj: string; spolu: string }
+
+/** Zobrazené hodnoty riadku (Main:1762–1783). */
+export function hodnotyRiadku(p: Polozka, v: VysledokPolozky): HodnotyRiadku {
+  return {
+    mnozstvo: fq(v.mnozstvo, p.mj),
+    mj: mjL(p.mj),
+    nakup: fpr(v.nakupMj),
+    predaj: fpr(v.predajMj),
+    spolu: v.bezCeny ? '—' : eur(v.predaj),
+  }
+}
+
+/** Veta o väzbe v detaile (Main:1808). */
+export function infoVazby(p: Polozka, v: VysledokPolozky, nazovVymery: (kod: string) => string): string {
+  if (p.vazba !== null && v.naviazana) {
+    return `Množstvo je naviazané na výmeru „${nazovVymery(p.vazba)}“. Prepísaním množstva sa väzba preruší.`
+  }
+  if (p.vazba !== null) return `Množstvo je ručne prepísané. Pôvodná väzba: „${nazovVymery(p.vazba)}“.`
+  return 'Množstvo nie je naviazané na výmeru.'
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Editor režimu ceny (Main:1795–1805)
+// ---------------------------------------------------------------------------------------------------------------
+
+export type RezimEditora = 'prirazka' | 'fixed' | 'list'
+
+export function rezimEditora(p: Polozka): RezimEditora {
+  return p.rezim === 'fixed' || p.rezim === 'list' ? p.rezim : 'prirazka'
+}
+
+export type PoleEditora = {
+  popis: string
+  /** kľúč bunky (`zapisBunku`); vypočítané polia `x1`–`x3` sa nezapisujú */
+  kluc: string
+  hodnota: string
+  jednotka: '€' | '%'
+  vypocitane: boolean
+}
+
+/** Tri polia editora podľa režimu: nákup + prirážka, pevná predajná, cenník − rabat. */
+export function poliaEditora(p: Polozka, v: VysledokPolozky, prirazkaModulu: Cislo): PoleEditora[] {
+  const pole = (popis: string, kluc: string, hodnota: string, jednotka: '€' | '%', vypocitane = false): PoleEditora => ({
+    popis,
+    kluc: `${kluc}:${p.id}`,
+    hodnota,
+    jednotka,
+    vypocitane,
+  })
+  switch (rezimEditora(p)) {
+    case 'prirazka': {
+      const vlastna = p.rezim === 'own'
+      const prirazka = vlastna ? p.vlastnaPrirazka : prirazkaModulu
+      return [
+        pole('Nákup / MJ', 'c', fpr(v.nakupMj), '€'),
+        pole(vlastna ? 'Vlastná prirážka' : 'Prirážka (zdedená z modulu)', 'om', prirazka === null ? '' : prirazkaVPoli(prirazka), '%'),
+        pole('Predaj / MJ', 'x1', fpr(v.predajMj), '€', true),
+      ]
+    }
+    case 'fixed':
+      return [
+        pole('Nákup / MJ', 'c', fpr(v.nakupMj), '€'),
+        pole('Pevná predajná cena / MJ', 'fp', fpr(p.pevnaCena), '€'),
+        pole('Prirážka', 'x2', v.prirazka === null ? '' : prirazkaVPoli(v.prirazka), '%', true),
+      ]
+    case 'list':
+      return [
+        pole('Cenníková cena / MJ', 'lp', fpr(p.cennikovaCena), '€'),
+        pole('Rabat', 'rb', prirazkaVPoli(p.rabat ?? '0'), '%'),
+        pole('Nákup / MJ', 'x3', fpr(v.nakupMj), '€', true),
+      ]
+  }
+}
+
+/** „Prirážka = zisk / náklad“, „Marža = zisk / predaj“, „Zisk na položke“ (Main:1804–1805); „—“ bez ceny. */
+export function ukazovateleDetailu(v: VysledokPolozky): { prirazka: string; marza: string; zisk: string } {
+  const ok = !v.bezCeny && v.prirazka !== null && v.marza !== null
+  return { prirazka: ok ? pct(v.prirazka) : '—', marza: ok ? pct(v.marza) : '—', zisk: v.bezCeny ? '—' : eur(v.zisk) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Počty
+// ---------------------------------------------------------------------------------------------------------------
+
+/** „4 položky bez ceny“ (Main:1731). */
+export function textBezCeny(pocet: number): string {
+  return plural(pocet, 'položka', 'položky', 'položiek') + ' bez ceny'
+}
+
+/** „3 bez ceny“ – štítok hlavičky sekcie (Main:1813). */
+export function stitokBezCeny(pocet: number): string {
+  return pocet + NB + 'bez ceny'
+}
+
+/** Ďalšia položka bez ceny v poradí modulu (`nextMiss`, Main:1671): index cyklicky. */
+export function dalsiaBezCeny(idsBezCeny: readonly string[], index: number): { id: string; dalsiIndex: number } | null {
+  if (idsBezCeny.length === 0) return null
+  const i = ((index % idsBezCeny.length) + idsBezCeny.length) % idsBezCeny.length
+  return { id: idsBezCeny[i] as string, dalsiIndex: i + 1 }
+}

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { ObsahStavby } from '@/components/modul/ObsahStavby'
-import { RamKonfiguratora } from '@/components/modul/RamKonfiguratora'
+import { KonfiguratorStavby } from '@/components/modul/KonfiguratorStavby'
+import { RamModulu } from '@/components/modul/RamModulu'
 import { ZastupnyObsahModulu } from '@/components/modul/ZastupnyObsahModulu'
+import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
 import { modulPodlaKodu } from '@/lib/moduly'
-import { pohladHlavickyModulu, zastupnyTextModulu } from '@/lib/pohlady/rozcestnik'
+import { zastupnyTextModulu } from '@/lib/pohlady/rozcestnik'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 
 export async function generateMetadata({ params }: PageProps<'/modul/[kod]'>): Promise<Metadata> {
@@ -13,18 +14,20 @@ export async function generateMetadata({ params }: PageProps<'/modul/[kod]'>): P
 }
 
 /**
- * Konfigurátor v prekrytí nad rozcestníkom (R13): rám s hlavičkou a súčtami modulu z enginu.
- * Obsah: „1 · Stavba – práca“ má vlastný komponent (ObsahStavby), moduly 2–18 zástupný blok z dizajnu.
+ * Konfigurátor v prekrytí nad rozcestníkom (R13): rám s hlavičkou a živými súčtami modulu z enginu (obchod rozpočtu).
+ * Obsah: „1 · Stavba – práca“ kompletný konfigurátor, moduly 2–18 zástupný blok z dizajnu.
  */
 export default async function KonfiguratorStranka({ params }: PageProps<'/modul/[kod]'>) {
   const { kod } = await params
   const modul = modulPodlaKodu(kod)
   if (!modul) notFound()
-  const { vysledok } = await nacitajVypocitanuZakazku()
+  // aktívna zákazka (bez nej presmeruje na /zakazky); hlavičku a obsah počíta klient z obchodu rozpočtu (layout)
+  await nacitajVypocitanuZakazku()
 
+  if (modul.kod === KOD_STAVBY) return <KonfiguratorStavby />
   return (
-    <RamKonfiguratora hlavicka={pohladHlavickyModulu(modul, vysledok)}>
-      {modul.kod === 'stavba-praca' ? <ObsahStavby /> : <ZastupnyObsahModulu text={zastupnyTextModulu(modul.cislo, modul.nazov)} />}
-    </RamKonfiguratora>
+    <RamModulu kod={modul.kod}>
+      <ZastupnyObsahModulu text={zastupnyTextModulu(modul.cislo, modul.nazov)} />
+    </RamModulu>
   )
 }

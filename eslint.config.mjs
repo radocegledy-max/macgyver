@@ -23,7 +23,16 @@ const eslintConfig = defineConfig([
           message: 'Odkaz na _blob je z prototypu. Použi cestu z lib/assety.ts.',
         },
       ],
+      // Zod iba cez lib/zod.ts (jitless pred prvou schémou – inak porušenie CSP v prehliadači).
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'zod', message: 'Importuj z „@/lib/zod“ (nastavuje jitless kvôli CSP).' }] },
+      ],
     },
+  },
+  {
+    files: ['lib/zod.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   globalIgnores([
     // predvolené ignorovania eslint-config-next

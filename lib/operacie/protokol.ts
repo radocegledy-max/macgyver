@@ -10,7 +10,7 @@
  * - Server dávku overí (`davkaSchema`), aplikuje (`aplikujDavku`) v jednej transakcii, zvýši verzie dotknutých riadkov
  *   a zapíše AuditLog so zdrojom „ručne“ alebo „AI“ a príznakom späť/znova.
  */
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 import type { Rozpocet } from '@/lib/kalkulacia'
 
