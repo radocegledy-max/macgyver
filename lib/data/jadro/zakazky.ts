@@ -2,7 +2,7 @@
  * Zákazky a verzie nad databázou (bez kontroly oprávnení – tú robia verejné funkcie v lib/data).
  * Každá funkcia beží v transakcii, ktorú dostane, a zapisuje AuditLog.
  */
-import { and, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
 import type { Polozka, Rozpocet } from '@/lib/kalkulacia'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import {
@@ -527,8 +527,11 @@ export async function posledneZmeny(
   return mapa
 }
 
-/** Aktívne (nearchivované) zákazky s klientom, poslednou verziou a poslednou zmenou; najnovšie zmenené prvé. */
-export async function aktivneZakazky(tx: DbAleboTransakcia): Promise<
+/**
+ * Aktívne (nearchivované) zákazky s klientom, poslednou verziou a poslednou zmenou; najnovšie zmenené prvé.
+ * S `archivovane` naopak iba archivované (Prehľad zákaziek – obnovenie).
+ */
+export async function aktivneZakazky(tx: DbAleboTransakcia, { archivovane = false }: { archivovane?: boolean } = {}): Promise<
   {
     zakazka: ZakazkaRiadok
     klient: ZakazkaKlientRiadok | null
@@ -537,7 +540,10 @@ export async function aktivneZakazky(tx: DbAleboTransakcia): Promise<
     zmena: { kedy: Date; ktoId: string | null; ktoMeno: string | null }
   }[]
 > {
-  const zakazky = await tx.select().from(zakazka).where(isNull(zakazka.archivovanaKedy))
+  const zakazky = await tx
+    .select()
+    .from(zakazka)
+    .where(archivovane ? isNotNull(zakazka.archivovanaKedy) : isNull(zakazka.archivovanaKedy))
   if (zakazky.length === 0) return []
   const ids = zakazky.map((z) => z.id)
   const klienti = await tx.select().from(zakazkaKlient).where(inArray(zakazkaKlient.zakazkaId, ids))

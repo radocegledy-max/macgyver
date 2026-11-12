@@ -14,6 +14,7 @@ import { SUBOR_VZORU, seedVzorovejZakazky } from './jadro/seed'
 import { VZOR_ZAKAZKA_ID } from './jadro/zakazky'
 import { nacitajAktivnyRozpocet, nacitajAktivnyRozpocetAkJe } from './rozpocet'
 import { cookiesAplikacie, prihlasenyAko, presmerovanie } from './testy/poziadavka'
+import { ulozDavku } from './ukladanie'
 import { aktivujVerziu, odosliVerziu, porovnajVerzie, vytvorNovuVerziu, zoznamVerzii } from './verzie'
 import {
   aktivujZakazku,
@@ -195,6 +196,13 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
       ['zakazka', 'nazov', 'Byt Ružinov', 'Byt Ružinov – 3 izby'],
       ['zakazka_klient', 'telefon', null, null],
     ])
+    // kontakty klienta sú iba v Prehľade zákaziek
+    expect((await zoznamZakaziek()).find((x) => x.id === z.id)?.klient).toEqual({
+      meno: 'Ján Novák',
+      adresa: 'Hlavná 1, Bratislava',
+      email: null,
+      telefon: '+421 900 000 000',
+    })
   })
 
   it('archivácia: zákazka zmizne z prehľadu, aktívnou sa stane iná; obnovenie ju vráti', async () => {
@@ -203,10 +211,15 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     await aktivujZakazku(z.id)
     expect(await archivujZakazku(z.id)).toEqual({ ok: true })
     expect((await zoznamZakaziek()).some((x) => x.id === z.id)).toBe(false)
+    const archivovane = await zoznamZakaziek({ archivovane: true })
+    expect(archivovane.map((x) => x.id)).toEqual([z.id])
+    expect(archivovane[0]?.archivovana).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     expect((await nacitajAktivnyRozpocet()).zakazka.id).not.toBe(z.id)
     expect(await aktivujZakazku(z.id)).toMatchObject({ ok: false, dovod: 'neexistuje' })
     expect(await obnovZakazku(z.id)).toEqual({ ok: true })
     expect((await zoznamZakaziek()).some((x) => x.id === z.id)).toBe(true)
+    expect(await zoznamZakaziek({ archivovane: true })).toEqual([])
+    expect((await zoznamZakaziek()).find((x) => x.id === z.id)?.archivovana).toBeNull()
   })
 
   it('odoslanie uzamkne verziu; nová verzia je hlboká kópia; zmena v novej nezmení starú; porovnanie podľa kľúča', async () => {
@@ -257,6 +270,26 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     expect((await nacitajAktivnyRozpocet()).verzia).toMatchObject({ cislo: 1, posledna: false, uzamknuta: true })
     expect(await aktivujVerziu(crypto.randomUUID())).toMatchObject({ ok: false, dovod: 'neexistuje' })
     expect(await porovnajVerzie(crypto.randomUUID(), z.verziaId)).toMatchObject({ ok: false, dovod: 'neexistuje' })
+
+    // neodoslaná staršia verzia (po vytvorení novšej) je tiež iba na prezretie – ukladanie ju odmietne
+    const v3 = await vytvorNovuVerziu(z.zakazkaId)
+    if (!v3.ok) throw new Error(v3.sprava)
+    expect(await aktivujVerziu(nova.verziaId)).toMatchObject({ ok: true })
+    const a3 = await nacitajAktivnyRozpocet()
+    expect(a3.verzia).toMatchObject({ cislo: 2, uzamknuta: false, posledna: false })
+    expect(a3.smieUpravovat).toBe(false)
+    const zmena = [{ typ: 'vymera.uprav' as const, kod: 'steny', zmeny: { hodnota: '80' } }]
+    expect(
+      await ulozDavku({
+        id: crypto.randomUUID(),
+        verziaRozpoctuId: nova.verziaId,
+        operacie: zmena,
+        ocakavaneVerzie: { 'vymera:steny': a3.verzieRiadkov['vymera:steny'] ?? null },
+        zdroj: 'rucne',
+        spatZnova: null,
+        navrhId: null,
+      }),
+    ).toMatchObject({ ok: false, dovod: 'zamknute', sprava: expect.stringContaining('staršia verzia') })
   })
 
   it('import Excelu: náhľad s problémami a súčtami, potom založenie s pôvodom položiek v AuditLogu', async () => {

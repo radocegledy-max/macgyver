@@ -20,14 +20,16 @@ export type PrehladZakazky = {
   id: string
   nazov: string
   stav: StavZakazky
-  /** Osobné údaje klienta (iba pre obrazovku, nikdy pre AI); null = nevyplnené. */
-  klient: { meno: string | null; adresa: string | null }
+  /** Osobné údaje klienta (iba pre obrazovku Prehľad zákaziek, nikdy pre AI); null = nevyplnené. */
+  klient: { meno: string | null; adresa: string | null; email: string | null; telefon: string | null }
   /** posledná verzia zákazky (tá sa otvorí po aktivovaní) */
   verzia: { id: string; cislo: number; stav: StavVerzie; uzamknuta: boolean } | null
   pocetVerzii: number
   sumy: SumyZakazky | null
   /** posledná zmena zákazky alebo jej rozpočtu (AuditLog) */
   zmenene: { kedy: string; kto: string | null }
+  /** kedy bola zákazka archivovaná (ISO); null = je v prehľade */
+  archivovana: string | null
   verziaRiadku: number
 }
 

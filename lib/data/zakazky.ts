@@ -46,12 +46,13 @@ const MAX_EXCEL_B = 1_000_000
 /**
  * Prehľad zákaziek (R34): nearchivované zákazky, najnovšie zmenené prvé, s klientom, stavom, poslednou verziou,
  * súčtami z enginu a poslednou zmenou (kedy, kto). Načíta sa 8 dotazmi bez ohľadu na počet zákaziek.
+ * `{ archivovane: true }` = iba archivované zákazky (obnovenie v Prehľade zákaziek).
  */
-export async function zoznamZakaziek(): Promise<PrehladZakazky[]> {
+export async function zoznamZakaziek({ archivovane = false }: { archivovane?: boolean } = {}): Promise<PrehladZakazky[]> {
   await vyzadujPouzivatela()
   return db().transaction(
     async (tx) => {
-      const zakazky = await aktivneZakazky(tx)
+      const zakazky = await aktivneZakazky(tx, { archivovane })
       const ids = zakazky.flatMap((z) => (z.verzia ? [z.verzia.id] : []))
       const riadky = await nacitajRiadkyVerzii(tx, ids)
       return zakazky.map(({ zakazka, klient, verzia, pocetVerzii, zmena }) => {
@@ -63,13 +64,19 @@ export async function zoznamZakaziek(): Promise<PrehladZakazky[]> {
           id: zakazka.id,
           nazov: zakazka.nazov,
           stav: zakazka.stav,
-          klient: { meno: klient?.meno || null, adresa: klient?.adresa || null },
+          klient: {
+            meno: klient?.meno || null,
+            adresa: klient?.adresa || null,
+            email: klient?.email || null,
+            telefon: klient?.telefon || null,
+          },
           verzia: verzia
             ? { id: verzia.id, cislo: verzia.cislo, stav: verzia.stav, uzamknuta: verzia.uzamknutaKedy !== null }
             : null,
           pocetVerzii,
           sumy,
           zmenene: { kedy: zmena.kedy.toISOString(), kto: zmena.ktoMeno },
+          archivovana: zakazka.archivovanaKedy?.toISOString() ?? null,
           verziaRiadku: zakazka.verziaRiadku,
         }
       })
