@@ -46,7 +46,7 @@ Typy vstupov sú v `lib/sprava/vstupy.ts`, výstupov v `lib/sprava/typy.ts`. „
 
 | Funkcia | Vstup | Výstup (`ok: true`) | Kto | Čo robí |
 |---|---|---|---|---|
-| `zoznamCennika(filter?)` | `VstupFiltraCennika`: `modul?` (kód), `sekcia?` (názov, `''` = nezaradené), `dodavatelId?` (id alebo `'bez'`), `bezCeny?`, `archivovane?: 'aktivne' \| 'archivovane' \| 'vsetky'` (predvolene aktívne), `hladat?`, `strana?` (od 1), `naStranu?` (1–500, predvolene 50) | `Strana<PolozkaCennika>` = `{ polozky, spolu, strana, naStranu, pocetStran }` | A, R | Cenník s filtrami a stránkovaním; poradie modul → sekcia podľa šablóny → `poradie` → názov; hľadá v názve, kóde, výrobcovi a kóde produktu bez diakritiky. |
+| `zoznamCennika(filter?)` | `VstupFiltraCennika`: `modul?` (kód), `sekcia?` (názov, `''` = nezaradené), `dodavatelId?` (id alebo `'bez'`), `bezCeny?`, `archivovane?: 'aktivne' \| 'archivovane' \| 'vsetky'` (predvolene aktívne), `hladat?`, `strana?` (od 1), `naStranu?` (1–500, predvolene 50) | `Strana<PolozkaCennika>` = `{ polozky, spolu, strana, naStranu, pocetStran }` | A, R | Cenník s filtrami a stránkovaním; poradie modul → sekcia podľa šablóny → `poradie` → názov; hľadá v názve, kóde, výrobcovi, kóde produktu, materiáli / popise a type bez diakritiky. |
 | `detailPolozkyCennika(id)` | id položky | `{ polozka: DetailPolozkyCennika }` (`ceny` = celá história, najnovšia prvá; `zakazky` = najviac 50 zákaziek, ktoré ju používajú) | A, R | Detail s históriou cien a použitím. |
 | `zalozPolozkuCennika(vstup)` | `VstupPolozkyCennika`: `nazov`, `modulKod` (povinné), `mj?`, `sekcia?`, `kod?`, `popis?`, `udaje?` (iba `vyrobca, popis, typ, orientacia, rozmer, kodProduktu, profesia`), `poradie?` (vynechané = na koniec sekcie), `predvoleneMnozstvo?` (text, `''` = 1), `predvolenaVazba?` (kód výmery), `poznamka?`, `dodavatelId?`, `cena?: VstupNovejCeny` | `{ polozka: DetailPolozkyCennika }` | A | Nová položka cenníka, voliteľne s prvou cenou (zdroj „ručne“). Kód je jedinečný (`konflikt`). |
 | `upravPolozkuCennika(id, zmeny, ocakavanaVerzia?)` | `VstupZmienPolozkyCennika` = ľubovoľná podmnožina polí založenia (bez ceny) | `{ polozka }` | A | Zmení iba polia, ktoré sa naozaj líšia (audit stará → nová). |
@@ -160,7 +160,7 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …).
 | `rovnakaMj(a, b)`, `znackaMj(mj)`, `jeMjVymery(mj)` | | Porovnanie MJ (m² = m2), značka do číselníka, plošná / dĺžková MJ (výber „z výmery“). |
 | `zoskupDoSekcii(polozky, sablona)` | → `SkupinaCennika<T>[]` | Sekcie v poradí šablóny + mimo šablóny + nezaradené. |
 | `klucSekcie(nazov)`, `sekciaZakazky(sekcie, nazov)`, `chybajuceSekcie(sablona, sekcie)`, `operacieChybajucichSekcii(rozpocet, sekcie, noveId)` | | Párovanie sekcií podľa názvu (bez ohľadu na veľkosť písmen), sekcia zákazky k sekcii cenníka, `sekcia.pridaj` pre chýbajúce sekcie šablóny. |
-| `hladajVCenniku(polozky, dotaz)`, `zhodaHladania(p, dotaz)` | | Hľadanie (názov, kód, výrobca, kód produktu; bez diakritiky; všetky slová). |
+| `hladajVCenniku(polozky, dotaz)`, `zhodaHladania(p, dotaz)` | | Hľadanie (názov, kód, výrobca, kód produktu, materiál / popis, typ; bez diakritiky; všetky slová). |
 | `parovanieModulu(polozky, cennikIds)` | → `{ podlaCennika: Record<katalogId, polozkaId[]>, mimoCennika: { polozkaId, dovod }[] }` | Ktoré položky modulu sú z cenníka (aj viackrát) a ktoré „mimo cenníka“. |
 | `najdiVCenniku(polozka, cennik)` | → položka cenníka \| `null` | Návrh existujúcej položky pre „Aktualizovať cenník touto cenou“ (názov a MJ). |
 

@@ -64,7 +64,7 @@ export function SuhrnKonfiguratora() {
     <aside aria-label="Súhrn konfigurátora" className="hidden rounded-3xl bg-card p-5 elev-card @desk:sticky @desk:top-4 @desk:block">
       <p className="text-[13px] text-ink-2">Predaj bez DPH</p>
       <Suma hodnota={vm.predaj.zaokruhlene} className="font-display text-[34px] font-extrabold leading-10 tracking-tight num" />
-      <Link href={TRASA_PONUKY} prefetch={false} className={buttonClass({ variant: 'primary', size: 'xl', className: 'mt-4' })}>
+      <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'xl', className: 'mt-4' })}>
         Ponuka pre klienta
         <Icon name="sipkaVpravo" size={16} />
       </Link>
@@ -126,7 +126,7 @@ export function PasSuhrnu() {
               Náhľad
             </button>
           </span>
-          <Link href={TRASA_PONUKY} prefetch={false} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+          <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'sm' })}>
             Ponuka pre klienta
           </Link>
         </span>

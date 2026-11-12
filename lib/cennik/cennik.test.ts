@@ -251,6 +251,18 @@ describe('hľadanie', () => {
     expect(zhodaHladania(cennik[1]!, '')).toBe(true)
     expect(zhodaHladania(cennik[1]!, 'grohe')).toBe(false)
   })
+
+  it('aj materiál / popis a typ („chróm“ nájde chrómové batérie); ostatné kľúče údajov nie', () => {
+    const sPopisom = [
+      ...cennik,
+      { nazov: 'Batéria umývadlová podom.', kod: null, udaje: { vyrobca: 'Tres', popis: 'chróm, s termostatom' } },
+      { nazov: 'Sprchová hlavica', kod: null, udaje: { typ: 'Chróm lesk' } },
+      { nazov: 'Radiátor', kod: null, udaje: { rozmer: 'chrom 600' } },
+    ]
+    expect(hladajVCenniku(sPopisom, 'chrom').map((x) => x.nazov)).toEqual(['Batéria umývadlová podom.', 'Sprchová hlavica'])
+    expect(hladajVCenniku(sPopisom, 'tres termostat')).toHaveLength(1)
+    expect(hladajVCenniku(sPopisom, 'chróm dlažba')).toHaveLength(0)
+  })
 })
 
 describe('párovanie so zákazkou', () => {

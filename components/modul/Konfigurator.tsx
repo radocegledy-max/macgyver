@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Pripravuje } from '@/components/shell/Pripravuje'
+import { cx } from '@/components/ui/cx'
 import type { Polozka } from '@/lib/kalkulacia'
 import { cielPosunu, kurzorPola, posunMriezky } from '@/lib/konfigurator/mriezka'
 import { nazvyRegionovSekcii } from '@/lib/konfigurator/modul'
@@ -54,7 +55,14 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
 
   return (
     <div ref={korenRef} data-rz="konfigurator" data-modul={kod} data-pohlad={pohlad} data-pripravene={pripravene || undefined}>
-      <div data-rise className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-card p-3 elev-card @tab:px-5">
+      {/* v Konfigurátore od 1 280 px je prepínač a Späť v riadku s „Rozcestník“ (ListaHore), prirážka v súhrne */}
+      <div
+        data-rise
+        className={cx(
+          'mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-card p-3 elev-card @tab:px-5',
+          pohlad === 'konfigurator' && '@desk:hidden',
+        )}
+      >
         {/* v Konfigurátore je prirážka od 1 280 px v súhrne vpravo */}
         <div className={pohlad === 'konfigurator' ? 'contents @desk:hidden' : 'contents'}>
           <MarkupControl />
@@ -79,6 +87,22 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
           </div>
         ))
       )}
+    </div>
+  )
+}
+
+/**
+ * Prepínač pohľadu a Späť v riadku s tlačidlom „Rozcestník“ – iba v pohľade Konfigurátor od 1 280 px (lišta modulu tam
+ * nemá prirážku, tá je v súhrne); hlavička modulu ostáva podľa dizajnu a cenník je bez posúvania vidno vyššie.
+ * V Tabuľke a v Pre klienta ostáva lišta pod hlavičkou ako v dizajne.
+ */
+export function ListaHore() {
+  const { pohlad } = useKonfigurator()
+  if (pohlad !== 'konfigurator') return null
+  return (
+    <div data-rz="lista-hore" className="ml-auto hidden items-center gap-1 rounded-2xl bg-card p-1 elev-card @desk:flex">
+      <ViewToggle />
+      <UndoButton />
     </div>
   )
 }

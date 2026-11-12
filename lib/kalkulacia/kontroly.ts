@@ -1,6 +1,7 @@
 /**
  * Kontroly modulu (ANALYZA R30): bez ceny, bez množstva, mimo súčtu, prirážka riadku alebo modulu pod minimom,
- * súčet splátok ≠ 100 %, väzba na neexistujúcu výmeru, chyba výrazu výmery.
+ * súčet splátok ≠ 100 % (iba v module s aspoň jednou započítanou položkou), väzba na neexistujúcu výmeru, chyba výrazu
+ * výmery.
  * Text v číselnom poli hlási importér (v dátach enginu text v číselnom poli byť nemôže).
  */
 import { d } from './desatinne'
@@ -44,6 +45,8 @@ export function skontrolujModul({ modul, polozky, splatky, minimalnaPrirazka }: 
     const sprava = `Prirážka modulu je ${pct(modul.prirazka)}, minimum je ${pct(min)}.`
     out.push({ kod: 'prirazkaModuluPodMinimom', zavaznost: 'varovanie', sprava })
   }
-  if (splatky.chyba) out.push({ kod: 'sucetSplatok', zavaznost: 'chyba', sprava: splatky.chyba })
+  // súčet splátok sa hlási iba v module, ktorý má čo fakturovať – aspoň jednu započítanú položku (prázdny modul novej
+  // zákazky so splátkami 0 % nemá kričať „1 upozornenie“)
+  if (splatky.chyba && modul.polozky.some((p) => p.zapocitana)) out.push({ kod: 'sucetSplatok', zavaznost: 'chyba', sprava: splatky.chyba })
   return out
 }

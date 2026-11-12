@@ -13,13 +13,15 @@ export type RamModuluProps = {
   plavajuce?: ReactNode
   /** skok na ďalšiu položku s upozornením (štítok stavu v hlavičke) */
   naDalsiuSUpozornenim?: () => void
+  /** vpravo v riadku s tlačidlom „Rozcestník“ */
+  vpravoHore?: ReactNode
 }
 
 /**
  * Rám konfigurátora so živou hlavičkou: pohľad hlavičky (stav, súčty `LiveTotals`) sa zostaví z výsledku enginu
  * v obchode rozpočtu, takže sa po každej zmene (bunka, výmera, prirážka) pretočí bez načítania zo servera.
  */
-export function RamModulu({ kod, children, plavajuce, naDalsiuSUpozornenim }: RamModuluProps) {
+export function RamModulu({ kod, children, plavajuce, naDalsiuSUpozornenim, vpravoHore }: RamModuluProps) {
   const vysledok = useVysledok((v) => v)
   const hlavicka = useMemo(() => {
     const modul = modulPodlaKodu(kod)
@@ -27,7 +29,7 @@ export function RamModulu({ kod, children, plavajuce, naDalsiuSUpozornenim }: Ra
     return pohladHlavickyModulu(modul, vysledok)
   }, [kod, vysledok])
   return (
-    <RamKonfiguratora hlavicka={hlavicka} plavajuce={plavajuce} naDalsiuSUpozornenim={naDalsiuSUpozornenim}>
+    <RamKonfiguratora hlavicka={hlavicka} plavajuce={plavajuce} naDalsiuSUpozornenim={naDalsiuSUpozornenim} vpravoHore={vpravoHore}>
       {children}
     </RamKonfiguratora>
   )
