@@ -11,8 +11,7 @@ import { cx } from '@/components/ui/cx'
 import { useRoll } from '@/lib/anim/useRoll'
 import { jeMjVymery, najdiVCenniku, predajCennika, rovnakaMj } from '@/lib/cennik'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky, Vymera } from '@/lib/kalkulacia'
-import { eur, fcislo, fpr, fq, mjL, NB } from '@/lib/kalkulacia'
-import { d } from '@/lib/kalkulacia/desatinne'
+import { eur, fcislo, fq, mjL, NB } from '@/lib/kalkulacia'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { stitkyRiadku, udajeRiadku, type DruhStitku } from '@/lib/konfigurator/riadok'
 import type { CielPridania, KartaVyberu } from '@/lib/konfigurator/vyber'
@@ -68,9 +67,12 @@ export function UdajePolozky({ kod, udaje }: { kod: string; udaje: Readonly<Reco
   )
 }
 
-/** Predaj / MJ výrazne, pod ním nákup a dodávateľ (interné, menším písmom). */
+/**
+ * Predaj / MJ výrazne, pod ním nákup a dodávateľ (interné, menším písmom). Ceny za MJ ako bežné sumy na 2 desatinné
+ * miesta (`eur`); presné hodnoty na 4 miesta sú v Podrobnostiach a v Tabuľke, súčty riadkov počíta engine z presných.
+ */
 function Cena({ predajMj, nakupMj, mj, dodavatel }: { predajMj: Cislo | null; nakupMj: Cislo | null; mj: string; dodavatel: string }) {
-  const interne = [nakupMj === null ? null : `nákup ${fpr(nakupMj)}${NB}€`, dodavatel || null].filter(Boolean).join(' · ')
+  const interne = [nakupMj === null ? null : `nákup ${eur(nakupMj)}`, dodavatel || null].filter(Boolean).join(' · ')
   return (
     <div className="ml-auto min-w-0 text-right">
       {predajMj === null ? (
@@ -79,8 +81,8 @@ function Cena({ predajMj, nakupMj, mj, dodavatel }: { predajMj: Cislo | null; na
         </p>
       ) : (
         <p className="font-display text-[17px] font-bold leading-6 whitespace-nowrap num">
-          {fpr(predajMj)}
-          {NB}€<span className="font-sans text-[13px] font-medium text-ink-2"> / {mjL(mj)}</span>
+          {eur(predajMj)}
+          <span className="font-sans text-[13px] font-medium text-ink-2"> / {mjL(mj)}</span>
         </p>
       )}
       {interne && <p className="text-xs leading-5 text-ink-3 wrap-anywhere num">{interne}</p>}
@@ -167,8 +169,8 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
   const naviazana = p.vazba !== null && v.naviazana
   const miestnost = p.udaje.miestnost?.trim()
   const stitky = stitkyRiadku(p, v, spolocne.nazovVymery, upravy).filter((s) => STITKY_VYBERU.has(s.druh))
-  const inaCena =
-    cenaCennika !== undefined && v.predajMj !== null && (cenaCennika === null || !d(cenaCennika).eq(d(v.predajMj)))
+  // iná cena ako v cenníku (v zobrazení na centy) – riadok ukáže cenu položky
+  const inaCena = cenaCennika !== undefined && v.predajMj !== null && eur(cenaCennika) !== eur(v.predajMj)
 
   const prepni = () => {
     let otvorit = false
@@ -253,8 +255,7 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
             <Suma hodnota={v.bezCeny ? null : v.predaj} mimoSuctu={v.mimoSuctu} />
             {inaCena && (
               <span className="block text-xs leading-4 text-ink-2 whitespace-nowrap num">
-                × {fpr(v.predajMj)}
-                {NB}€
+                × {eur(v.predajMj)}
               </span>
             )}
           </span>

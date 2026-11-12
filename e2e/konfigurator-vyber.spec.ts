@@ -54,7 +54,7 @@ const konfigurator = (page: Page) => page.locator('[data-rz="konfigurator"][data
 const vyber = (page: Page) => page.locator('[data-rz="vyber"]')
 const krok = (page: Page, nazov: string | RegExp) => page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('button', { name: nazov })
 const karta = (page: Page, nazov: string) => vyber(page).locator('[data-karta]').filter({ has: page.getByRole('heading', { name: nazov, exact: true }) })
-const spat = (page: Page) => konfigurator(page).getByRole('button', { name: /^Späť/ })
+const spat = (page: Page) => page.locator('[data-rz="ovl"]').getByRole('button', { name: /^Späť/ })
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene', { timeout: 20_000 })
 /** Predaj bez DPH v hlavičke modulu (dl > dt / dd). */
 const predajHlavicky = (page: Page) => page.locator('[data-rz="ovl"] header dl > div').filter({ has: page.locator('dt', { hasText: presne('Predaj bez DPH') }) }).locator('dd')
@@ -112,7 +112,8 @@ test.describe('nová prázdna zákazka', () => {
     await expect(vyber(page).getByRole('heading', { level: 2 })).toHaveText('Dlažba / Obklad')
     await expect(karta(page, 'Dlažba').getByRole('button', { name: 'Pridať Dlažba' })).toBeVisible()
     // cena z cenníka: predaj / MJ výrazne, nákup a dodávateľ menšie
-    await expect(karta(page, 'Dlažba')).toContainText(/nákup\s27,6830\s€\s·\sIBV/)
+    await expect(karta(page, 'Dlažba')).toContainText(/33,22\s€\s\/ m²/)
+    await expect(karta(page, 'Dlažba')).toContainText(/nákup\s27,68\s€\s·\sIBV/)
 
     // 1) Dlažba – Pridať (klávesnicou: Enter), potom množstvo z výmery
     await karta(page, 'Dlažba').getByRole('button', { name: 'Pridať Dlažba' }).focus()
@@ -263,6 +264,16 @@ test.describe('vlastná položka (Admin)', () => {
     test.setTimeout(150_000)
     const zakazkaId = await novaZakazka(page, `E2E Konfigurátor vlastná ${info.project.name}`)
     await otvorModul(page, SANITA)
+    // sekcia, ktorú cenník nemá: veta a pre Admina odkaz do Správy → Cenník (existujúca obrazovka)
+    await page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('button', { name: 'Pridať sekciu' }).click()
+    await page.getByRole('textbox', { name: 'Názov sekcie' }).fill('Montáž na mieru')
+    await page.getByRole('textbox', { name: 'Názov sekcie' }).press('Enter')
+    await expect(krok(page, /^08 Montáž na mieru/)).toHaveAttribute('aria-current', 'step')
+    await expect(vyber(page)).toContainText('V tejto sekcii zatiaľ nie je nič z cenníka.')
+    const doplnit = vyber(page).getByRole('link', { name: 'Doplniť cenník' })
+    await expect(doplnit).toHaveAttribute('href', '/sprava/cennik')
+    await spat(page).click()
+    await expect(krok(page, /Montáž na mieru/)).toHaveCount(0)
     await krok(page, /^07 Doplnky/).click()
     const vlastna = vyber(page).getByRole('textbox', { name: 'Vlastná položka', exact: true })
 
@@ -313,6 +324,60 @@ test.describe('vlastná položka (Admin)', () => {
     )
     const r = await rozpocetZakazky(zakazkaId)
     expect(r.moduly.find((m) => m.kod === SANITA)!.polozky.every((p) => p.katalogPolozkaId !== null)).toBe(true)
+  })
+})
+
+test.describe('Uložiť do cenníka – Rozpočtár áno, Čitateľ nie', () => {
+  const ZACIATOK = 'E2E rozpočtár do cenníka'
+  test.afterAll(async () => {
+    await sDatabazou((db) => db.delete(katalogPolozka).where(like(katalogPolozka.nazov, `${ZACIATOK}%`)))
+  })
+
+  test('Rozpočtár uloží položku mimo cenníka do cenníka; Čitateľ akciu nevidí', async ({ page, browser }, info) => {
+    test.setTimeout(150_000)
+    const zakazkaId = await novaZakazka(page, `E2E Konfigurátor rozpočtár cenník ${info.project.name}`)
+    await otvorModul(page, SANITA)
+    await krok(page, /^07 Doplnky/).click()
+    const vlastna = vyber(page).getByRole('textbox', { name: 'Vlastná položka', exact: true })
+    const formular = vyber(page).getByRole('form', { name: 'Nová položka' })
+    const pridajNovu = async (meno: string, nakup: string) => {
+      await vlastna.fill(meno)
+      await vyber(page).getByRole('button', { name: `Pridať ako novú položku „${meno}“` }).click()
+      await formular.getByRole('textbox', { name: 'Nákup / MJ (€)' }).fill(nakup)
+      await formular.getByRole('button', { name: 'Pridať položku' }).click()
+      await expect(vyber(page).locator('[data-karta-mimo]').filter({ hasText: meno })).toBeVisible()
+    }
+    const ulozena = `${ZACIATOK} háčik ${info.project.name}`
+    const mimo = `${ZACIATOK} lišta ${info.project.name}`
+    await pridajNovu(ulozena, '4')
+    // Rozpočtár: „Uložiť aj do cenníka“ aj „Uložiť do cenníka“ ponúknuté
+    await vlastna.fill(mimo)
+    await vyber(page).getByRole('button', { name: `Pridať ako novú položku „${mimo}“` }).click()
+    await expect(formular.getByRole('checkbox', { name: 'Uložiť aj do cenníka' })).toBeVisible()
+    await formular.getByRole('textbox', { name: 'Nákup / MJ (€)' }).fill('3')
+    await formular.getByRole('button', { name: 'Pridať položku' }).click()
+    const kartaUlozenej = vyber(page).locator('[data-karta-mimo]').filter({ hasText: ulozena })
+    await kartaUlozenej.getByRole('button', { name: 'Uložiť do cenníka' }).click()
+    await expect(karta(page, ulozena)).toBeVisible({ timeout: 20_000 })
+    await expect(vyber(page).locator('[data-karta-mimo]').filter({ hasText: mimo })).toContainText('mimo cenníka')
+    await ulozene(page)
+    const vCenniku = await sDatabazou((db) => db.select({ nazov: katalogPolozka.nazov }).from(katalogPolozka).where(like(katalogPolozka.nazov, `${ZACIATOK}%`)))
+    expect(vCenniku.map((x) => x.nazov)).toEqual([ulozena])
+
+    // Čitateľ tej istej zákazky: položka mimo cenníka bez akcie (a bez označenia), žiadne ovládanie
+    const citatel = await browser.newContext({ storageState: STAV_PRIHLASENIA.citatel, baseURL: info.project.use.baseURL, viewport: page.viewportSize(), locale: 'sk-SK' })
+    const stranka = await citatel.newPage()
+    try {
+      await otvorStranku(stranka, `/zakazky/${zakazkaId}/otvorit`)
+      await otvorStranku(stranka, adresaModulu(SANITA, 'konfigurator'))
+      await expect(konfigurator(stranka)).toBeVisible()
+      await krok(stranka, /^07 Doplnky/).click()
+      await expect(vyber(stranka).locator('[data-karta-mimo]').filter({ hasText: mimo })).toBeVisible()
+      await expect(vyber(stranka).getByRole('button', { name: /Uložiť do cenníka|Aktualizovať cenník/ })).toHaveCount(0)
+      await expect(vyber(stranka)).not.toContainText('mimo cenníka')
+    } finally {
+      await citatel.close()
+    }
   })
 })
 

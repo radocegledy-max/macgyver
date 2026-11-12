@@ -6,6 +6,7 @@ import { Konfigurator } from './Konfigurator'
 import { KonfiguratorProvider, useKonfigurator } from './KonfiguratorKontext'
 import { MiestoAsistenta } from './MiestoAsistenta'
 import { RamModulu } from './RamModulu'
+import { ListaHore } from './Konfigurator'
 import { DataVyberuProvider, type DataVyberu } from './vyber/DataVyberu'
 
 export type KonfiguratorModuluProps = {
@@ -40,7 +41,12 @@ export function KonfiguratorModulu({ kod, pohlad, vyber, asistent, nahladPreKlie
 function Ram({ kod, asistent, nahladPreKlienta }: Pick<KonfiguratorModuluProps, 'kod' | 'asistent' | 'nahladPreKlienta'>) {
   const { dalsiaSUpozornenim } = useKonfigurator()
   return (
-    <RamModulu kod={kod} naDalsiuSUpozornenim={() => dalsiaSUpozornenim()} plavajuce={<MiestoAsistenta>{asistent}</MiestoAsistenta>}>
+    <RamModulu
+      kod={kod}
+      naDalsiuSUpozornenim={() => dalsiaSUpozornenim()}
+      plavajuce={<MiestoAsistenta>{asistent}</MiestoAsistenta>}
+      vpravoHore={<ListaHore />}
+    >
       <Konfigurator nahladPreKlienta={nahladPreKlienta} />
     </RamModulu>
   )

@@ -12,7 +12,7 @@ Záväzné ostáva: `docs/PRAVIDLA-VYVOJA.md` (pravidlá kódu), dizajn `docs/di
 
 ## Pohľady modulu (KONCEPT-2 §3)
 
-Lišta modulu prepína tri pohľady; zvolený je aj v adrese (`?pohlad=tabulka`, `?pohlad=klient`, Konfigurátor je bez
+Lišta modulu prepína tri pohľady (v Konfigurátore od 1 280 px je prepínač so Späť v riadku s „Rozcestník“); zvolený je aj v adrese (`?pohlad=tabulka`, `?pohlad=klient`, Konfigurátor je bez
 parametra), takže sa dá poslať odkaz a testy vedia otvoriť Tabuľku priamo (`e2e/priprava/modul.ts`).
 
 | Pohľad | Čo ukazuje | Kde |

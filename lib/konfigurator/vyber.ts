@@ -142,7 +142,7 @@ export function zodpovedaDodavatelovi(karta: KartaVyberu, dodavatel: string): bo
 export type SkupinaHladania = { krok: KrokVyberu; karty: KartaVyberu[] }
 
 /**
- * Hľadanie v celom cenníku modulu (názov, kód, výrobca, kód produktu – `zhodaHladania`): výsledky po krokoch v ich
+ * Hľadanie v celom cenníku modulu (názov, kód, výrobca, kód produktu, popis, typ – `zhodaHladania`): výsledky po krokoch v ich
  * poradí, iba kroky s výsledkom. Karta nesie vybrané položky zákazky svojej sekcie.
  */
 export function hladajVKrokoch(

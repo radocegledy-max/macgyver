@@ -6,7 +6,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import { predajCennika } from '@/lib/cennik'
-import { fpr, mjL, NB, type Cislo } from '@/lib/kalkulacia'
+import { eur, mjL, type Cislo } from '@/lib/kalkulacia'
 import { mjPolozky, vlastnaPolozka, type CielPridania, type PoleVlastnej, type VstupVlastnejPolozky } from '@/lib/konfigurator/vyber'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { hladajVCenniku, ulozDoCennika } from '@/lib/sprava/akcie'
@@ -177,7 +177,7 @@ export function VlastnaPolozka({ ciel, prirazka }: { ciel: CielPridania; prirazk
                     <span className="block text-xs text-ink-3">{inyModul ? `${inyModul} · ${p.sekcia || 'bez sekcie'}` : p.sekcia || 'bez sekcie'}</span>
                   </span>
                   <span className="text-sm font-semibold whitespace-nowrap num">
-                    {predaj.predajMj === null ? 'bez ceny' : `${fpr(predaj.predajMj)}${NB}€ / ${mjL(p.mj)}`}
+                    {predaj.predajMj === null ? 'bez ceny' : `${eur(predaj.predajMj)} / ${mjL(p.mj)}`}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-(--g-ink)">
                     <Icon name="plus" size={14} />

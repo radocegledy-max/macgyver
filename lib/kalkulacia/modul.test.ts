@@ -73,7 +73,9 @@ describe('modul', () => {
     })
     expect(stav([novaPolozka({ nakupMj: null }), novaPolozka({ id: 'b', nakupMj: null })]).text).toBe(`2${NB}bez ceny`)
     expect(stav([novaPolozka({ zapocitana: false })]).text).toBe(`1${NB}upozornenie`)
-    expect(stav([], { platby: [{ podiel: '0.5', udalost: 'x' }] }).text).toBe(`1${NB}upozornenie`)
+    expect(stav([novaPolozka()], { platby: [{ podiel: '0.5', udalost: 'x' }] }).text).toBe(`1${NB}upozornenie`)
+    // prázdny modul (nová zákazka): súčet splátok sa nehlási
+    expect(stav([], { platby: [{ podiel: '0.5', udalost: 'x' }] })).toEqual({ druh: 'hotove', text: 'Hotové', pocetUpozorneni: 0 })
     expect(stav([novaPolozka({ nakupMj: null })], { zapnuty: false })).toEqual({ druh: 'vypnuty', text: 'Vypnutý', pocetUpozorneni: 1 })
   })
 

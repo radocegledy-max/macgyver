@@ -1,6 +1,7 @@
 /**
- * Hľadanie v cenníku: názov, kód, výrobca a kód produktu, bez diakritiky a veľkosti písmen (`norm` z lib/kalkulacia).
- * Viac slov = všetky musia sedieť (v ľubovoľnom poradí a poli).
+ * Hľadanie v cenníku: názov, kód, výrobca, kód produktu, materiál / popis a typ (napr. „chróm“ nájde chrómové
+ * batérie), bez diakritiky a veľkosti písmen (`norm` z lib/kalkulacia). Viac slov = všetky musia sedieť (v ľubovoľnom
+ * poradí a poli).
  */
 import { norm } from '@/lib/kalkulacia'
 
@@ -8,7 +9,7 @@ type Hladatelna = { nazov: string; kod: string | null; udaje: Readonly<Record<st
 
 /** Text, v ktorom sa hľadá (normalizovaný). */
 export function textHladania(p: Hladatelna): string {
-  return norm([p.nazov, p.kod ?? '', p.udaje.vyrobca ?? '', p.udaje.kodProduktu ?? ''].join(' '))
+  return norm([p.nazov, p.kod ?? '', p.udaje.vyrobca ?? '', p.udaje.kodProduktu ?? '', p.udaje.popis ?? '', p.udaje.typ ?? ''].join(' '))
 }
 
 /** Slová dotazu (normalizované, bez prázdnych). */

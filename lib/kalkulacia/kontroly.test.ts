@@ -78,9 +78,19 @@ describe('kontroly modulu', () => {
     expect(upozornenia(modul, '0.1')).toEqual([])
   })
 
-  it('súčet splátok ≠ 100 %', () => {
-    expect(upozornenia(novyModul({ platby: [{ podiel: '0.9', udalost: 'x' }] }))).toEqual([
+  it('súčet splátok ≠ 100 % v module s započítanou položkou', () => {
+    const polozky = [novaPolozka({ id: 'a', mnozstvo: '1', nakupMj: '10' })]
+    expect(upozornenia(novyModul({ polozky, platby: [{ podiel: '0.9', udalost: 'x' }] }))).toEqual([
       { kod: 'sucetSplatok', zavaznost: 'chyba', sprava: 'Súčet splátok je 90 %, musí byť 100 %.' },
     ])
+    // aj položka bez ceny a množstva sa fakturuje (doplní sa) – súčet splátok sa hlási
+    expect(upozornenia(novyModul({ polozky: [novaPolozka({ id: 'b' })], platby: [] })).map((u) => u.kod)).toContain('sucetSplatok')
+  })
+
+  it('prázdny modul a modul iba s položkami mimo súčtu súčet splátok nehlási (nová prázdna zákazka)', () => {
+    expect(upozornenia(novyModul({ platby: [] }))).toEqual([])
+    expect(upozornenia(novyModul({ platby: [{ podiel: '0.5', udalost: 'x' }] }))).toEqual([])
+    const mimo = novyModul({ polozky: [novaPolozka({ id: 'm', mnozstvo: '1', nakupMj: '10', zapocitana: false })], platby: [] })
+    expect(upozornenia(mimo).map((u) => u.kod)).toEqual(['mimoSuctu'])
   })
 })
