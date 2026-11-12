@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
+import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { NAZVY_ROL, type Rola } from '@/lib/auth/role'
@@ -19,6 +20,7 @@ import {
 } from '@/lib/data/pouzivatelia'
 import { plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
+import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
 import { DocasneHeslo, type ZobrazeneHeslo } from './DocasneHeslo'
 import { MOZNOSTI_ROLY, NovyPouzivatel, POPIS_ROLY } from './NovyPouzivatel'
@@ -46,7 +48,7 @@ function textPotvrdenia(x: Potvrdenie): { otazka: string; popis: string; tlacidl
       return {
         otazka: x.p.ja ? `Zmeniť vlastnú rolu na ${NAZVY_ROL[x.rola]}?` : `Zmeniť rolu ${x.p.meno} na ${NAZVY_ROL[x.rola]}?`,
         popis: x.p.ja
-          ? 'Prídete o prístup k Nastaveniam a správe používateľov. Vrátiť ho môže iba iný admin.'
+          ? 'Prídete o prístup k Správe (firma, AI, používatelia). Vrátiť ho môže iba iný admin.'
           : `${POPIS_ROLY[x.rola]} Zmena platí hneď, aj v otvorených oknách po ich obnovení.`,
         tlacidlo: 'Zmeniť rolu',
       }
@@ -72,7 +74,7 @@ function textPotvrdenia(x: Potvrdenie): { otazka: string; popis: string; tlacidl
 }
 
 /**
- * Používatelia (R20, iba Admin) – poskladané z prvkov dizajnu: nadpis ako Prehľad zákaziek, „Pridať používateľa“
+ * Správa · Používatelia (R20, iba Admin) – poskladané z prvkov dizajnu: nadpis Správy, „Pridať používateľa“
  * (formulár ako „Založiť zákazku“), zoznam v štýle tabuľky modulov Zhrnutia (pri 390 px karty), štítky stavu
  * a úprava v rozbalenom paneli riadku (zmena roly, reset hesla, deaktivácia / aktivácia) – všetko s potvrdením.
  * Dočasné heslo sa ukáže raz s kopírovaním a upozornením. Poistky (vlastný účet, posledný admin) stráži server;
@@ -124,33 +126,29 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
 
   return (
     <div ref={ref}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-2">
-            <Link href={TRASY.nastavenia} className="rounded-md underline underline-offset-2 hover:text-ink">
-              Nastavenia
-            </Link>{' '}
-            · iba administrátor
-          </p>
-          <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Používatelia</h1>
-          <p className="mt-2 text-sm text-ink-2" data-rz="pocet-pouzivatelov">
+      <HlavickaSpravy
+        obrazovka={obrazovkaSpravy('pouzivatelia')}
+        pod={
+          <p className="mt-2 text-sm font-semibold" data-rz="pocet-pouzivatelov">
             {textPoctu(pouzivatelia)}
           </p>
-        </div>
-        {!novy && (
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => {
-              setHeslo(null)
-              setNovy(true)
-            }}
-          >
-            <Icon name="plus" />
-            Pridať používateľa
-          </Button>
-        )}
-      </div>
+        }
+        akcie={
+          !novy && (
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => {
+                setHeslo(null)
+                setNovy(true)
+              }}
+            >
+              <Icon name="plus" />
+              Pridať používateľa
+            </Button>
+          )
+        }
+      />
 
       {novy && (
         <NovyPouzivatel
