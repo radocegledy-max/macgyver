@@ -1,14 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useMemo } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
-import { useSkokVStavbe } from '@/components/modul/useSkokVStavbe'
+import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
-import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
-import { TRASY } from '@/lib/moduly'
 import { zapisBunku, type Operacia } from '@/lib/operacie'
 import { popisZakazky } from '@/lib/pohlady/rozcestnik'
 import {
@@ -24,15 +21,17 @@ import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { KartaVymery } from './KartaVymery'
 import { PridanieVymery } from './PridanieVymery'
 
+/** Výmera je na zákazke, nie na module – `zapisBunku` kód modulu pri kľúči `v:` nepoužije. */
+const VYMERA_ZAKAZKY = ''
+
 /**
  * Výmery zákazky (Main:211–254, rozbor §3.5): karty zadaných a odvodených výmer z obchodu rozpočtu. Zmena hodnoty
- * je tá istá operácia `vymera.uprav` ako čip v Stavbe (Späť Ctrl Z aj tu), naviazané položky otvoria Stavbu
- * na riadku (`jumpTo`). Nad rámec dizajnu (R10, R42): pridanie a odstránenie výmery, úprava výrazu, stav ukladania.
+ * je tá istá operácia `vymera.uprav` ako čip v konfigurátore (Späť Ctrl Z aj tu), naviazaná položka otvorí svoj modul
+ * na riadku (`jumpTo`, R52). Nad rámec dizajnu (R10, R42): pridanie a odstránenie výmery, úprava výrazu, stav ukladania.
  */
 export function VymeryZakazky() {
   const obchod = useObchod()
-  const router = useRouter()
-  const { skocNaPolozku } = useSkokVStavbe()
+  const { skocNaPolozku } = useSkokVModule()
   const zakazka = useUdajeShellu().zakazka
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
@@ -51,10 +50,7 @@ export function VymeryZakazky() {
   const zapis = (operacie: Operacia[]) => {
     if (operacie.length > 0) obchod.vykonaj(operacie)
   }
-  const otvorPolozku = (p: PolozkaVymery) => {
-    if (p.modul === KOD_STAVBY) skocNaPolozku(p.id)
-    else router.push(TRASY.modul(p.modul), { scroll: false })
-  }
+  const otvorPolozku = (p: PolozkaVymery) => skocNaPolozku(p.modul, p.id)
 
   return (
     <div ref={ref}>
@@ -73,7 +69,7 @@ export function VymeryZakazky() {
             karta={k}
             upravy={upravy}
             cipy={k.odvodena ? cipyNaVlozenie(rozpocet, k.kod) : []}
-            onHodnota={(text) => zapis(zapisBunku(obchod.stav().rozpocet, KOD_STAVBY, `v:${k.kod}`, text))}
+            onHodnota={(text) => zapis(zapisBunku(obchod.stav().rozpocet, VYMERA_ZAKAZKY, `v:${k.kod}`, text))}
             onPolozka={otvorPolozku}
             onVyraz={(text) => vykonaj((r) => navrhVyrazu(r, k.kod, text))}
             onOdstran={() => vykonaj((r) => navrhOdstranenia(r, k.kod))}

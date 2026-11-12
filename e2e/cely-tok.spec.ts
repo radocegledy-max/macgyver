@@ -63,7 +63,7 @@ const riadok = (page: Page, predmet: string) => page.locator('[data-row]').filte
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 const stavbaPripravena = async (page: Page) => {
   await pockajNaHydrataciu(page)
-  await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
 }
 
 test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → výmera → súčty → AI cena → Zhrnutie → PDF bez nákupných cien', async ({ page }) => {

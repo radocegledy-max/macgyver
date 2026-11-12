@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { odstranPoznamku, pridajPoznamku } from '@/lib/operacie'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 import { PoleTextu } from './Pole'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 /**
  * Poznámky modulu (Main:581–588): textarea pre každú poznámku, zápis pri blur (`note:<index>`), Esc zahodí.
@@ -15,7 +15,7 @@ import { useStavba } from './StavbaKontext'
  * čítanie tlačidlá nie sú.
  */
 export function NotesCard() {
-  const { kod, upravy, zapis, vykonaj } = useStavba()
+  const { kod, upravy, zapis, vykonaj } = useKonfigurator()
   const obchod = useObchod()
   const poznamky = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.poznamky ?? PRAZDNE)
   const ref = useRef<HTMLElement>(null)

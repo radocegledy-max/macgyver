@@ -18,8 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { usePaleta } from '@/components/shell/PaletaProvider'
 import { useAnime } from '@/lib/anim/useAnime'
 import { useSharedTransition } from '@/lib/anim/useSharedTransition'
-import { poziadajStavbu } from '@/lib/konfigurator/skoky'
-import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
+import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { CAKANIE_NA_CISLICU, dalsiaDlazdica, dokonciCislice, jeSipka, spracujCislicu } from '@/lib/klavesnica/dlazdice'
 import { jeTrasaPrekrytia, ZHRNUTIE, type Skupina } from '@/lib/moduly'
 import {
@@ -293,8 +292,9 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
         bezUpozorneni={pohlad.bezUpozorneni}
         spolu={pohlad.zapnutych}
         onOtvor={(d) => {
-          // Stavba sa otvorí rovno na prvej položke bez ceny (`openStavbaMiss`, Main:1678) – žiadosť prevezme po otvorení
-          if (d.kod === KOD_STAVBY) poziadajStavbu({ druh: 'bezCeny', odZaciatku: true })
+          // modul sa otvorí rovno na prvej položke s upozornením – bez ceny alebo bez množstva (`openStavbaMiss`,
+          // Main:1678, R52); žiadosť prevezme konfigurátor po otvorení
+          poziadajModul(d.kod, { druh: 'upozornenie', odZaciatku: true })
           otvorModul(d, dlazdicaPodlaCisla(d.cislo))
         }}
       />

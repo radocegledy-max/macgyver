@@ -4,21 +4,22 @@ import { useCallback, useMemo, useSyncExternalStore, type ClipboardEvent, type K
 import { Pripravuje } from '@/components/shell/Pripravuje'
 import type { Polozka } from '@/lib/kalkulacia'
 import { cielPosunu, kurzorPola, posunMriezky } from '@/lib/konfigurator/mriezka'
+import { maVazbyNaVymery } from '@/lib/konfigurator/vymery'
 import { vlozZoSchranky } from '@/lib/operacie'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { MarkupControl } from './MarkupControl'
 import { NotesCard } from './NotesCard'
 import { PaymentsTimeline } from './PaymentsTimeline'
+import { useKonfigurator } from './KonfiguratorKontext'
 import { SectionCard } from './SectionCard'
 import { StavUkladania } from './StavUkladania'
-import { useStavba } from './StavbaKontext'
 import { TermCard } from './TermCard'
 import { UndoButton } from './UndoButton'
 import { UpozorneniePrirazky } from './UpozorneniePrirazky'
 import { ViewToggle } from './ViewToggle'
 import { VymeryBytu } from './VymeraChip'
 
-export type StavbaProps = {
+export type KonfiguratorProps = {
   /**
    * Náhľad pre klienta (ClientPreview) – vykreslí ho iný komponent zo serverom zostaveného objektu bez nákupných cien,
    * prirážok a zisku (R40). Kým nie je, ukáže sa zástupný blok.
@@ -34,16 +35,17 @@ function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
 }
 
 /**
- * Konfigurátor „1 · Stavba – práca“ – všetko pod hlavičkou modulu (Main:408–622, 625–660): lišta s prirážkou,
- * Interné / Pre klienta a Späť; stav ukladania; výmery bytu; sekcie s mriežkou; poznámky, termín a platobné
- * podmienky. Pri „Pre klienta“ miesto náhľadu pre klienta.
+ * Konfigurátor modulu – všetko pod hlavičkou (vzor „1 · Stavba – práca“, Main:408–622, 625–660; R49 – rovnaký pre
+ * všetkých 18 modulov): lišta s prirážkou, Interné / Pre klienta a Späť; stav ukladania; výmery bytu (iba v module
+ * s väzbou na výmeru, R50); sekcie s mriežkou; poznámky, termín a platobné podmienky. Pri „Pre klienta“ miesto
+ * náhľadu pre klienta.
  *
  * Mriežka (Main:1602–1629): Enter / ↓ / ↑ o riadok, ← → na okraji textu o stĺpec (skryté stĺpce preskočí), F2 režim
- * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie. Musí byť vnútri `StavbaProvider`.
+ * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie. Musí byť vnútri `KonfiguratorProvider`.
  */
-export function Stavba({ nahladPreKlienta }: StavbaProps) {
+export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
   const obchod = useObchod()
-  const { kod, zobrazenie, otvorene, korenRef, vykonaj } = useStavba()
+  const { kod, zobrazenie, otvorene, korenRef, vykonaj } = useKonfigurator()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
   const vymery = useRozpocet((s) => s.rozpocet.vymery)
   const vysledokModulu = useVysledok((v) => v.moduly[kod])
@@ -115,7 +117,7 @@ export function Stavba({ nahladPreKlienta }: StavbaProps) {
   ))
 
   return (
-    <div ref={korenRef} data-rz="stavba" data-pripravene={pripravene || undefined}>
+    <div ref={korenRef} data-rz="konfigurator" data-modul={kod} data-pripravene={pripravene || undefined}>
       <div data-rise className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-card p-3 elev-card @tab:px-5">
         <MarkupControl />
         <ViewToggle />
@@ -126,7 +128,7 @@ export function Stavba({ nahladPreKlienta }: StavbaProps) {
 
       {zobrazenie === 'interne' ? (
         <>
-          <VymeryBytu />
+          {maVazbyNaVymery(modul.polozky) && <VymeryBytu />}
           <div className="mt-7 flex flex-col gap-3" onKeyDown={naKlaves} onPaste={naVlozenie}>
             {sekcie}
           </div>

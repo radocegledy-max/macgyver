@@ -1,45 +1,67 @@
 /**
- * Žiadosti o skok v konfigurátore Stavba zvonka (paleta Ctrl K, štítok „N položiek bez ceny“ v hlavičke modulu,
- * „Zostáva doriešiť“ na rozcestníku, Výmery zákazky, asistent): `jumpTo` a `nextMiss` z Main:1671–1678.
+ * Žiadosti o skok v konfigurátore modulu zvonka (paleta Ctrl K, štítok stavu v hlavičke modulu, „Zostáva doriešiť“
+ * na rozcestníku, Výmery zákazky, asistent): `jumpTo` a `nextMiss` z Main:1671–1678 pre každý z 18 modulov (R52).
  *
- * Kým je Stavba otvorená, žiadosť spracuje hneď. Inak čaká – Stavba ju prevezme po otvorení (s oneskorením na prechod
- * dlaždice, ako `jumpTo` v prototype) a volajúci zatiaľ otvorí trasu konfigurátora.
+ * Otvorený je vždy najviac jeden konfigurátor – ten sa prihlási ako spracovateľ so svojím kódom. Žiadosť pre otvorený
+ * modul spracuje hneď. Žiadosť pre iný modul čaká – konfigurátor toho modulu ju prevezme po otvorení (s oneskorením
+ * na prechod dlaždice, ako `jumpTo` v prototype) a volajúci zatiaľ otvorí trasu modulu.
  */
 
-export type ZiadostStavby =
+export type ZiadostKonfiguratora =
   /** odroluje na riadok, otvorí jeho sekciu a zvýrazní ho; `fokus` = aj focus do Nákup / MJ (Doplniť cenu) */
   | { druh: 'polozka'; id: string; fokus: boolean }
-  /** ďalšia položka bez ceny (cyklicky); `odZaciatku` = od prvej (otvorenie z rozcestníka) */
+  /** ďalšia položka bez ceny (cyklicky); `odZaciatku` = od prvej */
   | { druh: 'bezCeny'; odZaciatku: boolean }
+  /**
+   * ďalšia položka s upozornením – bez ceny alebo bez množstva (cyklicky); `odZaciatku` = od prvej (otvorenie
+   * z „Zostáva doriešiť“ na rozcestníku, `openStavbaMiss`)
+   */
+  | { druh: 'upozornenie'; odZaciatku: boolean }
   /** nová položka na konci sekcie (R23, akcia palety) */
   | { druh: 'pridat'; sekciaId: string }
 
-type Spracovatel = (ziadost: ZiadostStavby) => void
+type Spracovatel = { kod: string; fn: (ziadost: ZiadostKonfiguratora) => void }
+type Cakajuca = { kod: string; ziadost: ZiadostKonfiguratora }
 
 let spracovatel: Spracovatel | null = null
-let cakajuca: ZiadostStavby | null = null
+let cakajuca: Cakajuca | null = null
 
-/** Odošle žiadosť. Vráti true, ak ju otvorená Stavba hneď spracovala; false = čaká na otvorenie Stavby. */
-export function poziadajStavbu(ziadost: ZiadostStavby): boolean {
-  if (spracovatel) {
-    spracovatel(ziadost)
+/**
+ * Odošle žiadosť pre modul `kod`. Vráti true, ak ju otvorený konfigurátor toho modulu hneď spracoval; false = čaká
+ * na otvorenie modulu (volajúci otvorí jeho trasu). Novšia čakajúca žiadosť nahradí staršiu.
+ */
+export function poziadajModul(kod: string, ziadost: ZiadostKonfiguratora): boolean {
+  if (spracovatel?.kod === kod) {
+    spracovatel.fn(ziadost)
     return true
   }
-  cakajuca = ziadost
+  cakajuca = { kod, ziadost }
   return false
 }
 
-/** Stavba sa prihlási ako spracovateľ; vráti odhlásenie. Čakajúcu žiadosť si prevezme cez `prevezmiCakajucu`. */
-export function registrujStavbu(fn: Spracovatel): () => void {
-  spracovatel = fn
+/** Konfigurátor modulu `kod` sa prihlási ako spracovateľ; vráti odhlásenie (iba vlastnej registrácie). */
+export function registrujModul(kod: string, fn: Spracovatel['fn']): () => void {
+  const s: Spracovatel = { kod, fn }
+  spracovatel = s
   return () => {
-    if (spracovatel === fn) spracovatel = null
+    if (spracovatel === s) spracovatel = null
   }
 }
 
-/** Čakajúca žiadosť (a zabudne ju). */
-export function prevezmiCakajucu(): ZiadostStavby | null {
-  const z = cakajuca
+/**
+ * Čakajúca žiadosť pre modul `kod` (a zabudne ju). Žiadosť pre iný modul je zastaraná (jej modul sa neotvoril) –
+ * zahodí sa, aby sa nevykonala pri jeho neskoršom otvorení.
+ */
+export function prevezmiCakajucu(kod: string): ZiadostKonfiguratora | null {
+  const c = cakajuca
   cakajuca = null
-  return z
+  return c && c.kod === kod ? c.ziadost : null
+}
+
+/**
+ * Vráti prevzatú, ešte nevykonanú žiadosť (konfigurátor sa odpojil skôr – StrictMode, rýchle zatvorenie): znova čaká
+ * na otvorenie modulu, ak medzitým neprišla novšia.
+ */
+export function vratCakajucu(kod: string, ziadost: ZiadostKonfiguratora): void {
+  cakajuca ??= { kod, ziadost }
 }

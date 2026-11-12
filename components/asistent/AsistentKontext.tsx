@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
-import { useStavba } from '@/components/modul/StavbaKontext'
+import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
@@ -46,7 +46,7 @@ import { zamietniNavrhVsade } from './zamietnutie'
 
 /** Automatická kontrola po zmene modulu – až po pauze, nie pri každej zmene (ms). */
 export const ODSTUP_KONTROLY = 700
-/** Prvá kontrola po otvorení Stavby (ms) – až po prechode z dlaždice a nábehu obsahu. */
+/** Prvá kontrola po otvorení modulu (ms) – až po prechode z dlaždice a nábehu obsahu. */
 export const PRVA_KONTROLA = 600
 
 /** Panel prekrýva celé prekrytie (pod 768 px – `@tab`) → modálny dialóg. */
@@ -136,9 +136,9 @@ async function kontrolaAsistenta(
 const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
 
 /**
- * Stav panela „Asistent a kontrola“ v Stavbe (AI iba navrhuje, čísla počíta engine, zápis až po Prijať):
+ * Stav panela „Asistent a kontrola“ v konfigurátore modulu (AI iba navrhuje, čísla počíta engine, zápis až po Prijať):
  *
- * - po otvorení Stavby: stav AI, čakajúce návrhy cien zo servera (duchové riadky), hľadanie cien bez AI v katalógu
+ * - po otvorení modulu: stav AI, čakajúce návrhy cien zo servera (duchové riadky), hľadanie cien bez AI v katalógu
  *   a histórii (route handler `/api/ai/navrhy-cien`) a automatická kontrola modulu (`/api/ai/asistent`: ceny mimo
  *   rozsahu) – znova vždy po pauze `ODSTUP_KONTROLY` od poslednej zmeny modulu a po uložení zmien;
  * - po otvorení panela: AI hľadá podobné predmety pre položky, pre ktoré sa cena bez AI nenašla (raz za reláciu);
@@ -150,7 +150,7 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
  */
 export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
-  const { kod, zobrazenie, nastavZobrazenie, skocNaPolozku, korenRef } = useStavba()
+  const { kod, katalog, zobrazenie, nastavZobrazenie, skocNaPolozku, korenRef } = useKonfigurator()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const rozpocet = useRozpocet((s) => s.rozpocet)
@@ -228,8 +228,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         id: 'akcia-asistent',
         tag: 'AI',
         nazov: 'Asistent a kontrola',
-        druh: 'Akcia · Stavba – práca',
-        skupina: 'stavba',
+        druh: `Akcia · ${katalog.nazov}`,
+        skupina: katalog.skupina,
         odZnakov: 1,
         ciel: {
           akcia: () => {
@@ -239,7 +239,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         },
       },
     ],
-    [nastavZobrazenie, otvor],
+    [katalog, nastavZobrazenie, otvor],
   )
   usePolozkyPalety(akcie)
 
@@ -360,7 +360,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   // ------------------------------------------------------------------------------------------------- kontrola
 
-  /** Čakajúce návrhy cien zo servera (po otvorení Stavby) → duchové riadky, iba pre položky stále bez ceny. */
+  /** Čakajúce návrhy cien zo servera (po otvorení modulu) → duchové riadky, iba pre položky stále bez ceny. */
   const pridajCakajuce = useCallback(
     (cakajuce: readonly NavrhAi[]) => {
       const m = obchod.stav().rozpocet.moduly.find((x) => x.kod === kod)
@@ -437,7 +437,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   )
   useEffect(() => {
     if (podpisKontroly === null) return
-    // prvá kontrola až po otvorení Stavby a nábehu (nepretekať sa s prvými úpravami), potom vždy po pauze
+    // prvá kontrola až po otvorení modulu a nábehu (nepretekať sa s prvými úpravami), potom vždy po pauze
     const t = setTimeout(() => void kontroluj(), prvaKontrola.current ? PRVA_KONTROLA : ODSTUP_KONTROLY)
     return () => clearTimeout(t)
   }, [podpisKontroly])

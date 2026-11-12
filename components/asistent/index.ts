@@ -1,8 +1,8 @@
 /**
  * Asistent a kontrola (Handoff: AssistantFab, AssistantPanel, CommandLine, PriceSuggestions, RelationChecks,
- * WarningList; AiTag je v components/ui). Do Stavby sa vkladá ako `<KonfiguratorStavby asistent={<AsistentStavby />} />`.
+ * WarningList; AiTag je v components/ui). Do konfigurátora sa vkladá ako `<KonfiguratorModulu kod={kod} asistent={<AsistentModulu />} />`.
  */
-export { AsistentStavby } from './AsistentStavby'
+export { AsistentModulu } from './AsistentModulu'
 export { AsistentProvider, useAsistent, type HodnotaAsistenta } from './AsistentKontext'
 export { AssistantFab } from './AssistantFab'
 export { AssistantPanel } from './AssistantPanel'

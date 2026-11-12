@@ -191,7 +191,7 @@ test.describe('AI plán (mock)', () => {
     // výmery podľa plánu v Stavbe
     await page.locator('[data-rz="hub"] [data-tile="1"]').click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
-    await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+    await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
     await expect(page.locator('[data-rz="ovl"] [data-k="v:steny"]:visible')).toHaveValue('144,20')
     await expect(page.locator('[data-rz="ovl"] [data-k="v:malba_zelena"]:visible')).toHaveValue('12,00')
   })

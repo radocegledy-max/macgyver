@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useSkokVStavbe } from '@/components/modul/useSkokVStavbe'
+import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import type { Cislo } from '@/lib/kalkulacia'
-import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
+import { polozkyModulovVPalete, type PolozkaModuluVPalete } from '@/lib/konfigurator/modul'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { plytkoRovnake, vytvorObchod, type PociatocnyStav } from '@/lib/store'
 import { ObchodProvider, useRozpocet, useVysledok } from '@/lib/store/react'
@@ -20,7 +20,7 @@ import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
  *   nepripája (Prehľad zákaziek si pri aktivovaní, archivácii či novej verzii drží otvorené panely a hlášky);
  * - iný režim úprav tej istej verzie → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
  * - živé súčty zákazky → mini súčty v lište (`useNastavSumyShellu`), pretočia sa po každej zmene;
- * - položky Stavby v palete Ctrl K (od 2 znakov), výber skočí na riadok;
+ * - položky všetkých modulov v palete Ctrl K (od 2 znakov), výber otvorí modul a skočí na riadok (R52);
  * - minimálna prirážka z Nastavení ide do enginu obchodu (upozornenie „prirážka pod minimom“); keď ju admin zmení,
  *   vznikne nový obchod s novou hodnotou (ako pri inej verzii).
  */
@@ -69,7 +69,7 @@ function Obchod({ pociatocny, minimalnaPrirazka, children }: { pociatocny: Pocia
   return (
     <ObchodProvider obchod={obchod}>
       <SumyDoListy />
-      <PolozkyStavbyVPalete />
+      <PolozkyModulovVPalete />
       {children}
     </ObchodProvider>
   )
@@ -87,31 +87,27 @@ function SumyDoListy() {
   return null
 }
 
-/** Položky Stavby v palete Ctrl K (Main:1515–1517): „Položka · Stavba – práca“, od 2 znakov dopytu. */
-function PolozkyStavbyVPalete() {
-  // id a predmet v poradí modulu ako jeden reťazec – paleta sa preregistruje iba pri zmene názvu alebo poradia
-  const kluc = useVysledok((v) => v.moduly[KOD_STAVBY]?.poradiePoloziek.join(ODDELOVAC) ?? '')
-  const nazvy = useRozpocet((s) => {
-    const m = s.rozpocet.moduly.find((x) => x.kod === KOD_STAVBY)
-    return m ? m.polozky.map((p) => p.id + ODDELOVAC + p.predmet).join(ODDELOVAC) : ''
-  })
-  const { skocNaPolozku } = useSkokVStavbe()
-  const zoznam = useMemo<PolozkaPalety[]>(() => {
-    const casti = nazvy ? nazvy.split(ODDELOVAC) : []
-    const predmet = new Map<string, string>()
-    for (let i = 0; i + 1 < casti.length; i += 2) predmet.set(casti[i] as string, casti[i + 1] as string)
-    return (kluc ? kluc.split(ODDELOVAC) : []).map((id) => ({
-      id: `polozka-${id}`,
-      tag: '1',
-      nazov: predmet.get(id) || 'Nová položka',
-      druh: 'Položka · Stavba – práca',
-      skupina: 'stavba',
-      odZnakov: 2,
-      ciel: { akcia: () => skocNaPolozku(id) },
-    }))
-  }, [kluc, nazvy, skocNaPolozku])
+/**
+ * Položky všetkých 18 modulov v palete Ctrl K (Main:1515–1517, R52): „Položka · Dvere“, od 2 znakov dopytu; výber
+ * otvorí modul položky a skočí na riadok.
+ */
+function PolozkyModulovVPalete() {
+  // zoznam ako reťazec – paleta sa preregistruje iba pri zmene názvu, poradia alebo počtu položiek, nie pri každej úprave
+  const json = useRozpocet((s) => JSON.stringify(polozkyModulovVPalete(s.rozpocet, s.vysledok)))
+  const { skocNaPolozku } = useSkokVModule()
+  const zoznam = useMemo<PolozkaPalety[]>(
+    () =>
+      (JSON.parse(json) as PolozkaModuluVPalete[]).map((p) => ({
+        id: `polozka-${p.id}`,
+        tag: String(p.cislo),
+        nazov: p.nazov,
+        druh: p.druh,
+        skupina: p.skupina,
+        odZnakov: 2,
+        ciel: { akcia: () => skocNaPolozku(p.kod, p.id) },
+      })),
+    [json, skocNaPolozku],
+  )
   usePolozkyPalety(zoznam)
   return null
 }
-
-const ODDELOVAC = '\u0000'

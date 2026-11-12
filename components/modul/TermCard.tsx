@@ -4,7 +4,7 @@ import { Segmented } from '@/components/ui/Segmented'
 import type { Termin } from '@/lib/kalkulacia'
 import { zmenTermin } from '@/lib/operacie'
 import { useObchod, useRozpocet } from '@/lib/store/react'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 const PREDVOLENY: Termin = { rezim: 'dohoda', od: null, do: null, text: '' }
 
@@ -19,7 +19,7 @@ export function textDohody(termin: Termin): string {
  */
 export function TermCard() {
   const obchod = useObchod()
-  const { kod, upravy, vykonaj } = useStavba()
+  const { kod, upravy, vykonaj } = useKonfigurator()
   const termin = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.termin ?? PREDVOLENY)
   const zmen = (zmena: Partial<Termin>) => vykonaj(zmenTermin(obchod.stav().rozpocet, kod, zmena))
   return (

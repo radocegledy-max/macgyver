@@ -16,7 +16,6 @@ import {
   poctyFiltrov,
   posunKruhu,
   prejdeFiltrom,
-  zastupnyTextModulu,
   zobrazitZhrnutie,
   zostavaDoriesit,
   type FilterRozcestnika,
@@ -140,7 +139,7 @@ describe('hlavička konfigurátora', () => {
     const h = pohladHlavickyModulu(modulPodlaKodu('stavba-praca')!, v)
     expect(h.nadtitul).toBe('Konfigurátor 01 · Stavebné práce a inštalácie')
     expect(h.ikona).toBe('/assets/ikony/ikona-01.webp')
-    expect(h.stav).toEqual({ druh: 'upozornenie', text: s('4_položky bez ceny'), bezCeny: 4 })
+    expect(h.stav).toEqual({ druh: 'upozornenie', text: s('4_položky bez ceny'), bezCeny: 4, bezMnozstva: 0 })
     expect(h.sadzbaDph).toBe('23 %')
     const t = h.sucty!
     expect([eur(t.predaj), eur(t.naklad), eur(t.zisk), eur(t.sDph), pct(t.prirazka), pct(t.marza)]).toEqual([
@@ -155,24 +154,17 @@ describe('hlavička konfigurátora', () => {
 
   it('Klimatizácie: nulový náklad → prirážka a marža „—“, stav „chýbajú množstvá“', () => {
     const h = pohladHlavickyModulu(modulPodlaKodu('klimatizacie')!, vypocitajZakazku(rozpocet))
-    expect(h.stav?.text).toBe('chýbajú množstvá')
+    expect(h.stav).toEqual({ druh: 'upozornenie', text: 'chýbajú množstvá', bezCeny: 6, bezMnozstva: 36 })
     expect([pct(h.sucty!.prirazka), pct(h.sucty!.marza)]).toEqual(['—', '—'])
   })
 
   it('Hotový modul a Zhrnutie (modul 19)', () => {
     const v = vypocitajZakazku(rozpocet)
-    expect(pohladHlavickyModulu(modulPodlaKodu('okna')!, v).stav).toEqual({ druh: 'hotove', text: 'Hotové', bezCeny: 0 })
+    expect(pohladHlavickyModulu(modulPodlaKodu('okna')!, v).stav).toEqual({ druh: 'hotove', text: 'Hotové', bezCeny: 0, bezMnozstva: 0 })
     const z = pohladHlavickyZhrnutia({ zakazka: ZAKAZKA, vysledok: v })
     expect(z).toMatchObject({ cislo: ZHRNUTIE.cislo, nazov: 'Zhrnutie', skupina: 'rezia', stav: null, sucty: null })
     expect(z.nadtitul).toBe('Súhrn zákazky · VZOR – s klimatizáciami · verzia 1')
     expect(dlhyTextStavu(v.moduly['okna']!)).toBe('Hotové')
-  })
-
-  it('zástupný text modulov 2–18 (Main:1727)', () => {
-    expect(zastupnyTextModulu(2, 'Stavba – materiál')).toBe(
-      '[KONFIGURÁTOR 02 · STAVBA – MATERIÁL – obsah vznikne podľa vzoru „1 · Stavba – práca“]',
-    )
-    expect(zastupnyTextModulu(15, 'Čalúnenie')).toBe('[KONFIGURÁTOR 15 · ČALÚNENIE – obsah vznikne podľa vzoru „1 · Stavba – práca“]')
   })
 })
 

@@ -136,7 +136,7 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
 }
 
 export type NahladPreKlientaProps = {
-  /** kód modulu (`stavba-praca`) */
+  /** kód modulu (`stavba-praca`, `dvere` …) */
   kod: string
   /**
    * Počká, kým sa uložia rozpracované zmeny (obchod: `obchod.cakajNaUlozenie()`). Server zostaví náhľad z uloženého
@@ -215,7 +215,7 @@ export function NahladPreKlienta({ kod, cakajNaUlozenie, zmena }: NahladPreKlien
 /**
  * Náhľad pre klienta v konfigurátore (vnútri `ObchodProvider`): pred načítaním počká na uloženie zmien v obchode
  * a obnoví sa pri každej zmene modulu (položky, poznámky, termín, splátky) aj jeho výsledku (výmery, prirážka).
- * Zapojenie: `<KonfiguratorStavby nahladPreKlienta={<NahladPreKlientaVObchode kod={modul.kod} />} … />`.
+ * Zapojenie: `<KonfiguratorModulu kod={kod} nahladPreKlienta={<NahladPreKlientaVObchode kod={kod} />} … />`.
  */
 export function NahladPreKlientaVObchode({ kod }: { kod: string }) {
   const obchod = useObchod()

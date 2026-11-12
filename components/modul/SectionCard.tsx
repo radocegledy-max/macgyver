@@ -10,7 +10,7 @@ import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie 
 import { eur, pct, plural } from '@/lib/kalkulacia'
 import { stitokBezCeny } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 export type SectionCardProps = {
   sekcia: VysledokSekcie
@@ -54,7 +54,7 @@ export function SectionCard({
   vymery,
   nazovVymery,
 }: SectionCardProps) {
-  const { otvorene, prepniSekciu, animujRozbalenie, upravy, pridajPolozku } = useStavba()
+  const { otvorene, prepniSekciu, animujRozbalenie, upravy, pridajPolozku } = useKonfigurator()
   const ref = useRef<HTMLElement>(null)
   const otvorena = otvorene.has(sekcia.sekciaId)
 

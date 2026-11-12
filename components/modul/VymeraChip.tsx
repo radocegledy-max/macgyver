@@ -9,7 +9,7 @@ import { castiVyrazu, pocetVazieb, textPoctuVazieb } from '@/lib/konfigurator/vy
 import { TRASY } from '@/lib/moduly'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { Pole } from './Pole'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 /** Hodnota výmery v čipe (Main:1748: 2 desatinné miesta); bez hodnoty alebo pri chybe výrazu prázdne. */
 function hodnotaVymery(v: VysledokVymery | undefined): string {
@@ -84,7 +84,7 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
 
 /** Výmery bytu (Main:432–462): nadpis, odkaz na Výmery zákazky a čipy všetkých výmer zákazky. */
 export function VymeryBytu() {
-  const { kod, upravy, zapis, aktivnaVymera, nastavAktivnuVymeru } = useStavba()
+  const { kod, upravy, zapis, aktivnaVymera, nastavAktivnuVymeru } = useKonfigurator()
   const vymery = useRozpocet((s) => s.rozpocet.vymery)
   const polozky = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.polozky ?? PRAZDNE)
   const vysledky = useVysledok((v) => v.vymery.vymery)

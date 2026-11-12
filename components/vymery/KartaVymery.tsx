@@ -12,7 +12,7 @@ export type KartaVymeryProps = {
   upravy: boolean
   /** potvrdenie hodnoty zadanej výmery (text poľa) */
   onHodnota: (text: string) => void
-  /** klik na naviazanú položku – otvorí Stavbu na riadku (alebo modul položky) */
+  /** klik na naviazanú položku – otvorí jej modul na riadku (R52) */
   onPolozka: (p: PolozkaVymery) => void
   /** uloženie výrazu odvodenej výmery; vráti chybu na zobrazenie pri poli */
   onVyraz: (text: string) => NavrhZmeny

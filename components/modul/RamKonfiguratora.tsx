@@ -12,12 +12,12 @@ import { ID_NADPISU_MODULU, ModuleHeader } from './ModuleHeader'
 export type RamKonfiguratoraProps = {
   /** hlavička modulu (lib/pohlady/rozcestnik: pohladHlavickyModulu / pohladHlavickyZhrnutia) */
   hlavicka: PohladHlavicky
-  /** obsah konfigurátora pod hlavičkou: Stavba, zástupný blok modulov 2–18, Zhrnutie */
+  /** obsah pod hlavičkou: konfigurátor modulu 1–18 (`Konfigurator`) alebo Zhrnutie */
   children: ReactNode
   /** plávajúce prvky ukotvené k prekrytiu (asistent – Main:743–832) */
   plavajuce?: ReactNode
-  /** skok na ďalšiu položku bez ceny (tlačidlo v hlavičke Stavby) */
-  naDalsiuBezCeny?: () => void
+  /** skok na ďalšiu položku s upozornením (štítok stavu v hlavičke modulu ako tlačidlo) */
+  naDalsiuSUpozornenim?: () => void
 }
 
 /**
@@ -25,7 +25,7 @@ export type RamKonfiguratoraProps = {
  * prechodom z dlaždice, tlačidlo „Rozcestník“ (aj Esc) a hlavička modulu so súčtami. Obsah modulu
  * je `children`; prvky, ktoré majú nabehnúť po otvorení, označ `data-rise`.
  */
-export function RamKonfiguratora({ hlavicka, children, plavajuce, naDalsiuBezCeny }: RamKonfiguratoraProps) {
+export function RamKonfiguratora({ hlavicka, children, plavajuce, naDalsiuSUpozornenim }: RamKonfiguratoraProps) {
   const { zatvor } = useSharedTransition()
   useEsc(true, PRIORITA_ESC.modul, zatvor)
 
@@ -42,7 +42,7 @@ export function RamKonfiguratora({ hlavicka, children, plavajuce, naDalsiuBezCen
         Rozcestník
         <Kbd>Esc</Kbd>
       </button>
-      <ModuleHeader hlavicka={hlavicka} naDalsiuBezCeny={naDalsiuBezCeny} />
+      <ModuleHeader hlavicka={hlavicka} naDalsiuSUpozornenim={naDalsiuSUpozornenim} />
       {children}
     </Prekrytie>
   )

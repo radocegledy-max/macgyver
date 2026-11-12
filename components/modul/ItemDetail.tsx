@@ -4,7 +4,7 @@ import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
 import { infoVazby } from '@/lib/konfigurator/riadok'
 import { Pole } from './Pole'
 import { PriceModeEditor } from './PriceModeEditor'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm'
 
@@ -21,7 +21,7 @@ export type ItemDetailProps = {
  * nedá zadať.
  */
 export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, nazovVymery }: ItemDetailProps) {
-  const { upravy, zapis, nove } = useStavba()
+  const { upravy, zapis, nove } = useKonfigurator()
   const textove = (popis: string, kluc: string, hodnota: string, trieda?: string) => (
     <label className={trieda ?? 'block'}>
       <span className="block text-xs text-ink-2">{popis}</span>

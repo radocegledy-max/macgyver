@@ -17,7 +17,7 @@ import {
   ukazovateleDetailu,
   vzhladRiadku,
 } from './riadok'
-import { poziadajStavbu, prevezmiCakajucu, registrujStavbu, type ZiadostStavby } from './skoky'
+import { poziadajModul, prevezmiCakajucu, registrujModul, vratCakajucu, type ZiadostKonfiguratora } from './skoky'
 import { castiVyrazu, pocetVazieb, textPoctuVazieb, zvyraznenyRiadok } from './vymery'
 
 const NB = ' '
@@ -207,21 +207,35 @@ describe('výmery – čipy výrazu, počty, zvýraznenie', () => {
   })
 })
 
-describe('skoky do Stavby', () => {
-  it('bez otvorenej Stavby žiadosť čaká; otvorená ju spracuje hneď', () => {
-    const z: ZiadostStavby = { druh: 'polozka', id: 'r28', fokus: false }
-    expect(poziadajStavbu(z)).toBe(false)
-    expect(prevezmiCakajucu()).toEqual(z)
-    expect(prevezmiCakajucu()).toBeNull()
-    const prijate: ZiadostStavby[] = []
-    const odhlas = registrujStavbu((x) => prijate.push(x))
-    expect(poziadajStavbu({ druh: 'bezCeny', odZaciatku: true })).toBe(true)
-    expect(prijate).toEqual([{ druh: 'bezCeny', odZaciatku: true }])
-    const iny = registrujStavbu(() => {})
+describe('skoky do konfigurátora modulu (R52)', () => {
+  it('bez otvoreného modulu žiadosť čaká; otvorený modul ju spracuje hneď, iný modul nie', () => {
+    const z: ZiadostKonfiguratora = { druh: 'polozka', id: 'r28', fokus: false }
+    expect(poziadajModul('dvere', z)).toBe(false)
+    expect(prevezmiCakajucu('dvere')).toEqual(z)
+    expect(prevezmiCakajucu('dvere')).toBeNull()
+    const prijate: ZiadostKonfiguratora[] = []
+    const odhlas = registrujModul('dvere', (x) => prijate.push(x))
+    expect(poziadajModul('dvere', { druh: 'upozornenie', odZaciatku: true })).toBe(true)
+    expect(prijate).toEqual([{ druh: 'upozornenie', odZaciatku: true }])
+    // žiadosť pre iný modul čaká na jeho otvorenie
+    expect(poziadajModul('okna', z)).toBe(false)
+    expect(prijate).toHaveLength(1)
+    const iny = registrujModul('okna', () => {})
     odhlas() // starý spracovateľ už nie je aktívny – nového neodhlási
-    expect(poziadajStavbu(z)).toBe(true)
+    expect(prevezmiCakajucu('okna')).toEqual(z)
+    expect(poziadajModul('okna', z)).toBe(true)
     iny()
-    expect(poziadajStavbu(z)).toBe(false)
-    prevezmiCakajucu()
+    expect(poziadajModul('okna', z)).toBe(false)
+    prevezmiCakajucu('okna')
+  })
+
+  it('zastaraná žiadosť iného modulu sa zahodí; nevykonanú možno vrátiť, ak nečaká novšia', () => {
+    poziadajModul('dvere', { druh: 'bezCeny', odZaciatku: false })
+    expect(prevezmiCakajucu('okna')).toBeNull()
+    expect(prevezmiCakajucu('dvere')).toBeNull()
+    const z: ZiadostKonfiguratora = { druh: 'pridat', sekciaId: 's1' }
+    vratCakajucu('dvere', z)
+    vratCakajucu('okna', { druh: 'bezCeny', odZaciatku: true })
+    expect(prevezmiCakajucu('dvere')).toEqual(z)
   })
 })

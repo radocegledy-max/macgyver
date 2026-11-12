@@ -1,7 +1,7 @@
 'use client'
 
 import { nadpisNavrhovCien } from '@/lib/asistent/pohlad'
-import { useStavba } from '@/components/modul/StavbaKontext'
+import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import { useAsistent } from './AsistentKontext'
 
 /**
@@ -13,7 +13,7 @@ import { useAsistent } from './AsistentKontext'
  */
 export function PriceSuggestions() {
   const { navrhyCien, upravy, hladanieCien, chybaCien, prijmiCenu, zamietniCenu, prijmiVsetkyCeny, modalny, zavri } = useAsistent()
-  const { skocNaPolozku } = useStavba()
+  const { skocNaPolozku } = useKonfigurator()
   const niektoryPrijatelny = navrhyCien.some((r) => r.stav === 'navrh' && r.prijatelny)
   const ukaz = (id: string) => {
     // pod 768 px panel prekrýva celý konfigurátor – riadok by nebolo vidno
