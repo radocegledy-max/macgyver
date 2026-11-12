@@ -11,6 +11,7 @@ import { NAJDLHSI_NAZOV_SEKCIE, NAZOV_NOVEJ_SEKCIE, odstranSekciu, polozkySekcie
 import type { PolozkaPalety } from '@/lib/paleta'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 import { useKonfigurator, type HodnotaKonfiguratora } from './KonfiguratorKontext'
+import { oznamCitacke } from './oznamenie'
 
 /**
  * Ručná správa sekcií (ANALYZA R57 – dizajn ju nemá, poskladaná z jeho prvkov):
@@ -20,7 +21,8 @@ import { useKonfigurator, type HodnotaKonfiguratora } from './KonfiguratorKontex
  *   Home / End, Esc vráti focus na ⋯);
  * - pole „Názov sekcie“ (štýl polí detailu riadku): Enter / blur uloží, Esc zahodí, prázdny názov ukáže hlášku;
  * - odstránenie neprázdnej sekcie potvrdí tichý `alertdialog` (ako „Odoslať verziu“) a vykoná sa jednou dávkou.
- * Každá zmena je operácia (`lib/operacie/sekcie.ts`), každá akcia jedno Späť; oznámenia pre čítačky sú v `oznam`.
+ * Každá zmena je operácia (`lib/operacie/sekcie.ts`), každá akcia jedno Späť; oznámenia pre čítačky idú do toho istého
+ * skrytého riadku ako odstránenie a presun položky (`oznamCitacke`) – aj tá istá akcia dvakrát za sebou sa oznámi znova.
  */
 
 export type UpravaSekcie =
@@ -32,8 +34,6 @@ export type UpravaSekcie =
 export type SpravaSekcii = {
   /** otvorená ponuka, pole názvu alebo potvrdenie (najviac jedno v module) */
   uprava: UpravaSekcie | null
-  /** posledné oznámenie pre čítačky */
-  oznam: string
   pridaj: () => void
   /** otvorí / zavrie ponuku ⋯; `fokus` = ktorá voľba dostane focus (↑ na tlačidle = posledná) */
   prepniPonuku: (sekciaId: string, fokus?: 'prva' | 'posledna') => void
@@ -63,7 +63,7 @@ export function useSpravaSekcii(): SpravaSekcii {
   const { kod, katalog, upravy, korenRef } = k
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
   const [uprava, setUprava] = useState<UpravaSekcie | null>(null)
-  const [oznam, setOznam] = useState('')
+  const oznam = (text: string) => oznamCitacke(korenRef.current, text)
 
   // akcie volajú aj paleta a obsluhy udalostí – vždy s posledným stavom konfigurátora
   const posledne = useRef<{ k: HodnotaKonfiguratora; uprava: UpravaSekcie | null }>({ k, uprava })
@@ -81,8 +81,8 @@ export function useSpravaSekcii(): SpravaSekcii {
       nastavZobrazenie('interne')
       if (!otvorene.has(id)) prepniSekciu(id)
       setUprava({ sekciaId: id, druh: 'nazov', nova: true })
-      setOznam(oznamSekcie({ druh: 'pridana', nazov: NAZOV_NOVEJ_SEKCIE }))
     })
+    oznam(oznamSekcie({ druh: 'pridana', nazov: NAZOV_NOVEJ_SEKCIE }))
     // pole názvu si focus a výber textu vezme samo pri pripojení
     const sekcia = korenRef.current?.querySelector(SEL.sekcia(id))
     if (sekcia) posledne.current.k.animujRozbalenie(sekcia)
@@ -111,8 +111,8 @@ export function useSpravaSekcii(): SpravaSekcii {
       setUprava(null)
       // otvorený detail odstránenej položky sa zavrie (inak by Esc najprv „zatváral“ neexistujúci detail)
       if (detail !== null && polozky.some((p) => p.id === detail)) prepniDetail(detail)
-      setOznam(oznamSekcie({ druh: 'odstranena', nazov: s.nazov, pocet: polozky.length }))
     })
+    oznam(oznamSekcie({ druh: 'odstranena', nazov: s.nazov, pocet: polozky.length }))
     fokusuj(dalsia ? SEL.hlavicka(dalsia) : SEL.pridatSekciu)
   }
 
@@ -140,7 +140,6 @@ export function useSpravaSekcii(): SpravaSekcii {
 
   return {
     uprava: aktivna,
-    oznam,
     pridaj,
     prepniPonuku: (sekciaId, fokus = 'prva') => {
       const u = posledne.current.uprava
@@ -158,7 +157,7 @@ export function useSpravaSekcii(): SpravaSekcii {
       if (v.operacie.length > 0) {
         const x = obchod.vykonaj(v.operacie)
         if (!x.ok) return x.chyba
-        setOznam(oznamSekcie({ druh: 'premenovana', nazov: sekciaModulu(obchod.stav().rozpocet, kod, sekciaId)?.nazov ?? text }))
+        oznam(oznamSekcie({ druh: 'premenovana', nazov: sekciaModulu(obchod.stav().rozpocet, kod, sekciaId)?.nazov ?? text }))
       }
       if (zBlur) setUprava(null)
       else zavri(sekciaId)
