@@ -332,11 +332,14 @@ test.describe('pri 1440 px', () => {
 
     const s = sekcia(page, 'Montáž dverí')
     await otvorSekciu(s)
+    // duchové riadky mimo sekcie ostanú – ich počet závisí od „histórie zákaziek“, ktorú zanechali skoršie testy
+    // (napr. „Montáž rozvodov - vzduchotechnika“ s cenou z inej zákazky), preto sa počíta pred odstránením
+    const mimoSekcie = (await page.locator('[data-ghost]').count()) - (await s.locator('[data-ghost]').count())
     await akcie(s).click()
     await volba(page, 'Odstrániť sekciu').click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Odstrániť sekciu' }).click()
     await expect(s).toHaveCount(0)
-    await expect(page.locator('[data-ghost]')).toHaveCount(0)
+    await expect(page.locator('[data-ghost]')).toHaveCount(mimoSekcie)
     await expect(fab).toContainText('2')
     await fab.click()
     await expect(panel.getByRole('heading', { name: 'Návrhy cien pre položky bez ceny (1)' })).toBeVisible()
