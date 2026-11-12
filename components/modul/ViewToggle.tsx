@@ -1,20 +1,20 @@
 'use client'
 
 import { Segmented } from '@/components/ui/Segmented'
-import { useKonfigurator, type Zobrazenie } from './KonfiguratorKontext'
+import { useKonfigurator, type Pohlad } from './KonfiguratorKontext'
 
 const MOZNOSTI = [
-  { value: 'interne', label: 'Interné' },
+  { value: 'konfigurator', label: 'Konfigurátor' },
+  { value: 'tabulka', label: 'Tabuľka' },
   { value: 'klient', label: 'Pre klienta' },
 ] as const
 
 /**
- * Interné / Pre klienta (Main:418–421). Pre klienta skryje výmery, mriežku, spodné karty a asistenta a ukáže náhľad
- * pre klienta (vykreslí ho zo serverom zostaveného objektu bez nákupných cien – R40).
+ * Pohľad modulu (KONCEPT-2 §3, Main:418–421 – tvar Interné / Pre klienta): Konfigurátor (predvolený – výber z cenníka),
+ * Tabuľka (mriežka na jemné doladenie) a Pre klienta (náhľad zo serverom zostaveného objektu bez nákupných cien – R40).
+ * Pohľad sa zapíše do adresy (`?pohlad=tabulka`), takže sa dá poslať odkaz.
  */
 export function ViewToggle() {
-  const { zobrazenie, nastavZobrazenie } = useKonfigurator()
-  return (
-    <Segmented<Zobrazenie> label="Zobrazenie" value={zobrazenie} onChange={nastavZobrazenie} options={MOZNOSTI} className="ml-auto" />
-  )
+  const { pohlad, nastavPohlad } = useKonfigurator()
+  return <Segmented<Pohlad> label="Zobrazenie" value={pohlad} onChange={nastavPohlad} options={MOZNOSTI} className="ml-auto" />
 }

@@ -8,6 +8,7 @@ import { nazvyRegionovSekcii } from '@/lib/konfigurator/modul'
 import { maVazbyNaVymery } from '@/lib/konfigurator/vymery'
 import { vlozZoSchranky } from '@/lib/operacie'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { PohladKonfigurator } from './vyber/PohladKonfigurator'
 import { MarkupControl } from './MarkupControl'
 import { NotesCard } from './NotesCard'
 import { PaymentsTimeline } from './PaymentsTimeline'
@@ -37,24 +38,66 @@ function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
 }
 
 /**
- * Konfigurátor modulu – všetko pod hlavičkou (vzor „1 · Stavba – práca“, Main:408–622, 625–660; R49 – rovnaký pre
- * všetkých 18 modulov): lišta s prirážkou, Interné / Pre klienta a Späť; stav ukladania; výmery bytu (iba v module
- * s väzbou na výmeru, R50); sekcie s mriežkou a „Pridať sekciu“, prázdny modul s tichou vetou (R57); poznámky,
- * termín a platobné podmienky. Pri „Pre klienta“ miesto náhľadu pre klienta.
- *
- * Mriežka (Main:1602–1629): Enter / ↓ / ↑ o riadok, ← → na okraji textu o stĺpec (skryté stĺpce preskočí), F2 režim
- * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie. Musí byť vnútri `KonfiguratorProvider`.
+ * Konfigurátor modulu – všetko pod hlavičkou (R49 – rovnaký pre všetkých 18 modulov): lišta s prirážkou, pohľadom
+ * (Konfigurátor · Tabuľka · Pre klienta, KONCEPT-2 §3) a Späť; stav ukladania; potom zvolený pohľad – výber
+ * z cenníka (`PohladKonfigurator`, predvolený), mriežka (`Tabulka`, vzor „1 · Stavba – práca“, Main:408–622) alebo
+ * náhľad pre klienta. Musí byť vnútri `KonfiguratorProvider`.
  */
 export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
+  const { kod, pohlad, korenRef } = useKonfigurator()
+  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
+  const maVysledok = useVysledok((v) => v.moduly[kod] !== undefined)
+  // po hydratácii (testy čakajú na `data-pripravene`, kým začnú klikať)
+  const pripravene = useSyncExternalStore(bezOdberu, () => true, () => false)
+
+  if (!modul || !maVysledok) return null
+
+  return (
+    <div ref={korenRef} data-rz="konfigurator" data-modul={kod} data-pohlad={pohlad} data-pripravene={pripravene || undefined}>
+      <div data-rise className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-card p-3 elev-card @tab:px-5">
+        {/* v Konfigurátore je prirážka od 1 280 px v súhrne vpravo */}
+        <div className={pohlad === 'konfigurator' ? 'contents @desk:hidden' : 'contents'}>
+          <MarkupControl />
+        </div>
+        <ViewToggle />
+        <UndoButton />
+      </div>
+      <StavUkladania />
+      {pohlad !== 'klient' && <UpozorneniePrirazky />}
+
+      {pohlad === 'konfigurator' ? (
+        <PohladKonfigurator />
+      ) : pohlad === 'tabulka' ? (
+        <Tabulka />
+      ) : (
+        (nahladPreKlienta ?? (
+          // miesto náhľadu pre klienta (Main:627) – ClientPreview vykreslí iná vetva
+          <div data-rise data-rz="nahlad-pre-klienta" className="mx-auto mt-6 max-w-[940px]">
+            <Pripravuje className="@tab:p-10">
+              <h2 className="font-display text-[26px] font-extrabold tracking-tight">{modul.nazov}</h2>
+            </Pripravuje>
+          </div>
+        ))
+      )}
+    </div>
+  )
+}
+
+/**
+ * Pohľad Tabuľka – dnešná mriežka (Main:408–622): výmery bytu (iba v module s väzbou na výmeru, R50), sekcie
+ * s riadkami a „Pridať sekciu“, prázdny modul s tichou vetou (R57), poznámky, termín a platobné podmienky.
+ *
+ * Mriežka (Main:1602–1629): Enter / ↓ / ↑ o riadok, ← → na okraji textu o stĺpec (skryté stĺpce preskočí), F2 režim
+ * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie.
+ */
+function Tabulka() {
   const obchod = useObchod()
-  const { kod, zobrazenie, otvorene, korenRef, vykonaj, upravy } = useKonfigurator()
+  const { kod, otvorene, korenRef, vykonaj, upravy } = useKonfigurator()
   const sprava = useSpravaSekcii()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
   const vymery = useRozpocet((s) => s.rozpocet.vymery)
   const vysledokModulu = useVysledok((v) => v.moduly[kod])
   const vyhodnoteneVymery = useVysledok((v) => v.vymery)
-  // po hydratácii (testy čakajú na `data-pripravene`, kým začnú klikať)
-  const pripravene = useSyncExternalStore(bezOdberu, () => true, () => false)
 
   const nazovVymery = useCallback((k: string) => vymery.find((v) => v.kod === k)?.nazov ?? k, [vymery])
 
@@ -123,46 +166,25 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
   ))
 
   return (
-    <div ref={korenRef} data-rz="konfigurator" data-modul={kod} data-pripravene={pripravene || undefined}>
-      <div data-rise className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-card p-3 elev-card @tab:px-5">
-        <MarkupControl />
-        <ViewToggle />
-        <UndoButton />
-      </div>
-      <StavUkladania />
-      {zobrazenie === 'interne' && <UpozorneniePrirazky />}
-
-      {zobrazenie === 'interne' ? (
+    <>
+      {maVazbyNaVymery(modul.polozky) && <VymeryBytu />}
+      {/* nadpis zoznamu sekcií pre čítačky: hlavičky sekcií (h3) tak nasledujú h2 aj bez pásu výmer (R50, axe heading-order) */}
+      <h2 className="sr-only">Položky</h2>
+      {sekcie.length > 0 ? (
         <>
-          {maVazbyNaVymery(modul.polozky) && <VymeryBytu />}
-          {/* nadpis zoznamu sekcií pre čítačky: hlavičky sekcií (h3) tak nasledujú h2 aj bez pásu výmer (R50, axe heading-order) */}
-          <h2 className="sr-only">Položky</h2>
-          {sekcie.length > 0 ? (
-            <>
-              <div className="mt-7 flex flex-col gap-3" onKeyDown={naKlaves} onPaste={naVlozenie}>
-                {sekcie}
-              </div>
-              {upravy && <PridatSekciu sprava={sprava} className="mt-3" />}
-            </>
-          ) : (
-            <ModulBezSekcii sprava={sprava} upravy={upravy} />
-          )}
-          <div className="mt-7 grid gap-4 @lap:grid-cols-3">
-            <NotesCard />
-            <TermCard />
-            <PaymentsTimeline />
+          <div className="mt-7 flex flex-col gap-3" onKeyDown={naKlaves} onPaste={naVlozenie}>
+            {sekcie}
           </div>
+          {upravy && <PridatSekciu sprava={sprava} className="mt-3" />}
         </>
       ) : (
-        (nahladPreKlienta ?? (
-          // miesto náhľadu pre klienta (Main:627) – ClientPreview vykreslí iná vetva
-          <div data-rise data-rz="nahlad-pre-klienta" className="mx-auto mt-6 max-w-[940px]">
-            <Pripravuje className="@tab:p-10">
-              <h2 className="font-display text-[26px] font-extrabold tracking-tight">{modul.nazov}</h2>
-            </Pripravuje>
-          </div>
-        ))
+        <ModulBezSekcii sprava={sprava} upravy={upravy} />
       )}
-    </div>
+      <div className="mt-7 grid gap-4 @lap:grid-cols-3">
+        <NotesCard />
+        <TermCard />
+        <PaymentsTimeline />
+      </div>
+    </>
   )
 }
