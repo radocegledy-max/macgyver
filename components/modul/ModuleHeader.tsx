@@ -42,9 +42,10 @@ export function ModuleHeader({ hlavicka, naDalsiuSUpozornenim }: ModuleHeaderPro
         </span>
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-(--g-ink)">{hlavicka.nadtitul}</p>
+          {/* wrap-break-word: dlhé jednoslovné názvy („Elektrospotrebiče“) pri 390 px nepretečú z karty; kratšie bez zmeny */}
           <h1
             id={ID_NADPISU_MODULU}
-            className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight @tab:text-[34px] @tab:leading-[42px] @desk:text-[40px] @desk:leading-[48px]"
+            className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight wrap-break-word @tab:text-[34px] @tab:leading-[42px] @desk:text-[40px] @desk:leading-[48px]"
           >
             {hlavicka.nazov}
           </h1>
