@@ -9,11 +9,13 @@
  *   4 780,38 € → krok 500 → 5 000 €; 25 866,05 € → krok 5 000 → 25 000 €; pri 300 € a 40 000 € (už okrúhle) ďalší
  *   krok nahor – 350 € a 45 000 €. Pre Stavbu by pravidlo dalo tiež 9 000 € (súlad s dizajnom).
  *   Najprv sa skúsi najbližší násobok, potom násobok nad predajom; použije sa prvý, ktorý engine naozaj dosiahne
- *   (`prirazkaPreCiel`: aspoň jedna nacenená položka dedí prirážku modulu, prirážka nevyjde záporná ani nad 10 000 %).
- *   Ukážka tak vždy vytvorí návrh, keď ju prázdne pole spustí.
- * - **Nulový predaj alebo nedosiahnuteľný cieľ** (Klimatizácie bez množstiev): ak niektorá položka dedí prirážku
- *   modulu, príkaz na prirážku („zvýš prirážku na 15 %“ – najbližší vyšší násobok 5 %); `lib/ai/prikaz.ts` ho rozozná
- *   bez AI a engine ukáže, že sa predaj zatiaľ nezmení.
+ *   (`prirazkaPreCiel`: aspoň jedna nacenená položka dedí prirážku modulu, prirážka nevyjde záporná) s prirážkou modulu
+ *   najviac 100 % (`NAJVIAC_PRIRAZKA_UKAZKY`) – cieľ, ktorý by vyžadoval vyššiu prirážku (Batérie a sanita: 5 000 € pri
+ *   165,79 %, Okná: 2 500 € pri 152 %), ako príklad nedáva zmysel. Ukážka tak vždy vytvorí návrh, keď ju prázdne pole
+ *   spustí.
+ * - **Nulový predaj alebo cieľ nedosiahnuteľný s prirážkou do 100 %** (Klimatizácie bez množstiev, Batérie a sanita,
+ *   Okná): ak niektorá položka dedí prirážku modulu, príkaz na prirážku („zvýš prirážku na 15 %“ – najbližší vyšší
+ *   násobok 5 %); `lib/ai/prikaz.ts` ho rozozná bez AI a engine ukáže zmenu predaja (pri nulovom predaji žiadnu).
  * - **Žiadna položka prirážku nededí** (Podlaha, Čalúnenie – pevné a vlastné ceny): cieľ ani prirážka nič nezmenia,
  *   ukážka je pridanie položky – to rieši AI nástrojom navrhni_polozky (`ai: true`).
  *
@@ -56,10 +58,16 @@ export function kandidatiCiela(predaj: Desatinne): Desatinne[] {
   return [blizko, nahor].filter((c, i, v) => c.gt(0) && !c.eq(predaj) && v.findIndex((x) => x.eq(c)) === i)
 }
 
-/** Cieľ predaja, ktorý engine dosiahne zmenou prirážky modulu (rovnaké podmienky ako `navrhCiela`). */
+/** Najvyššia prirážka modulu (podiel, 1 = 100 %), pri ktorej je cieľ predaja ešte rozumný príklad. */
+export const NAJVIAC_PRIRAZKA_UKAZKY = '1'
+
+/**
+ * Cieľ predaja, ktorý engine dosiahne zmenou prirážky modulu (rovnaké podmienky ako `navrhCiela`) s prirážkou najviac
+ * `NAJVIAC_PRIRAZKA_UKAZKY` (aj presne 100 %).
+ */
 function dosiahnutelny(modul: Modul, ciel: Desatinne, vysledok: VysledokZakazky): boolean {
   const v = prirazkaPreCiel(modul, { typ: 'predaj', hodnota: cislo(ciel) }, { vymery: vysledok.vymery })
-  return v.ok && !d(v.prirazka).gt(PRAVIDLA_CISEL.prirazka.max)
+  return v.ok && !d(v.prirazka).gt(NAJVIAC_PRIRAZKA_UKAZKY)
 }
 
 /** Ukážkový príkaz pre otvorený modul (pravidlá v hlavičke súboru). `vysledok` = výsledok enginu celej zákazky. */
