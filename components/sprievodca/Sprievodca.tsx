@@ -12,17 +12,16 @@
  * Mriežky majú `grid-cols-1` (minmax(0, 1fr)) navyše oproti dizajnu: bez neho by pri 390 px nezalomený názov
  * konfigurátora 9 rozšíril stĺpec a karta by pretiekla na 426 px (prototyp to robí tiež).
  *
- * Animácie (§6.1): karty stránky nabehnú (opacity, y 20 → 0, 280 ms, stagger 40), časti plánu po vytvorení
- * (y 12 → 0, 240 ms, stagger 25); pri obmedzenom pohybe nič.
+ * Animácie (§6.1): karty stránky nabehnú po prechode v aplikácii (`useNabehStranky` – opacity, y 20 → 0, 280 ms,
+ * stagger 40), časti plánu po vytvorení (y 12 → 0, 240 ms, stagger 25); pri obmedzenom pohybe nič.
  */
-import { animate, stagger } from 'animejs'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AiTag } from '@/components/ui/AiTag'
 import { pouziPlan } from '@/lib/ai/akcie'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { PlanSprievodcu as Plan, VysledokSprievodcu } from '@/lib/ai/typy'
-import { useAnime } from '@/lib/anim/useAnime'
+import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import {
   chybaNazvu,
   chybaPdf,
@@ -65,21 +64,8 @@ export function Sprievodca() {
   // stream sa pri odchode zo stránky zruší
   useEffect(() => () => prebieha.current?.abort(), [])
 
-  // nábeh kariet stránky (Main:1408–1412)
-  const { ref } = useAnime<HTMLElement>(({ koren }) => {
-    const karty = [...koren.querySelectorAll<HTMLElement>('[data-pcard]')]
-    animate(karty, {
-      opacity: [0, 1],
-      y: [20, 0],
-      delay: stagger(40),
-      duration: 280,
-      ease: 'outCubic',
-      onComplete: () => karty.forEach((k) => {
-          k.style.opacity = ''
-          k.style.transform = ''
-        }),
-    })
-  }, [])
+  // nábeh kariet stránky (Main:1408–1412) – iba po prechode v aplikácii, ako Výmery a Zákazky
+  const { ref } = useNabehStranky<HTMLElement>()
 
   const zmenPole = (k: PoleFormulara, v: string) => {
     setFormular((f) => ({ ...f, [k]: v }))

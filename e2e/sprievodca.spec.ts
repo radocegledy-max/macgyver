@@ -18,17 +18,10 @@ const presne = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]
 const chyby: string[] = []
 let nazov = ''
 
-/**
- * Iba vývojový server (`next dev`, PLAYWRIGHT_BASE_URL): React varuje pred inline skriptom SkriptNabehu, keď sa layout
- * rozcestníka vykreslí pri navigácii na klientovi (sprievodca → rozcestník). Skript je iba poistka proti bliknutiu
- * pri načítaní zo servera; produkčný build (`pnpm test:e2e`) toto varovanie nemá.
- */
-const LEN_VYVOJ = /^Encountered a script tag while rendering React component/
-
 test.beforeEach(async ({ page }, info) => {
   chyby.length = 0
   page.on('console', (sprava) => {
-    if (sprava.type() === 'error' && !LEN_VYVOJ.test(sprava.text())) chyby.push(sprava.text())
+    if (sprava.type() === 'error') chyby.push(sprava.text())
   })
   page.on('pageerror', (chyba) => chyby.push(chyba.message))
   await page.addInitScript(() => {
