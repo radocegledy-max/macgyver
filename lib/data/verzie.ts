@@ -9,6 +9,7 @@ import { db } from '@/lib/db/klient'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { overVolbu } from './jadro/aktivna'
 import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
+import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { nacitajRiadkyVerzii, nacitajVerziuVTransakcii, riadkySKlucmi } from './jadro/riadky'
 import { novaVerziaDb, odosliVerziuDb, verzieZakazky } from './jadro/zakazky'
 import { sumyZVysledku } from './import'
@@ -28,6 +29,8 @@ export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> 
         tx,
         verzie.map((v) => v.verzia.id),
       )
+      // počet modulov s upozornením rátá aj „prirážku pod minimom“ z Nastavení
+      const minimalnaPrirazka = await minimalnaPrirazkaDb(tx)
       return verzie.map(({ verzia: v, vytvorilMeno, uzamkolMeno }) => ({
         id: v.id,
         cislo: v.cislo,
@@ -36,7 +39,9 @@ export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> 
         vytvorene: { kedy: v.vytvorene.toISOString(), kto: vytvorilMeno },
         zdrojovaVerziaId: v.zdrojovaVerziaId,
         cisloPonuky: v.cisloPonuky,
-        sumy: sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(v, riadky.get(v.id) as NonNullable<ReturnType<typeof riadky.get>>))),
+        sumy: sumyZVysledku(
+          vypocitajZakazku(rozpocetZRiadkov(v, riadky.get(v.id) as NonNullable<ReturnType<typeof riadky.get>>), { minimalnaPrirazka }),
+        ),
       }))
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

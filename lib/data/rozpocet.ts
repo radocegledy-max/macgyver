@@ -13,9 +13,10 @@ import { cache } from 'react'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import type { StavVerzie, StavZakazky } from '@/lib/db/typy'
-import type { Rozpocet } from '@/lib/kalkulacia'
+import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
 import { TRASY } from '@/lib/moduly'
 import { citajVolbu, COOKIE_AKTIVNEJ, zistiAktivnu } from './jadro/aktivna'
+import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { nacitajVerziu } from './jadro/riadky'
 
 export type AktivnyRozpocet = {
@@ -47,6 +48,11 @@ export type AktivnyRozpocet = {
   verzieRiadkov: Record<string, number>
   /** Rola a stav verzie dovoľujú úpravy (neodoslaná a zároveň posledná verzia zákazky). */
   smieUpravovat: boolean
+  /**
+   * Minimálna prirážka z Nastavení (kontrola enginu „prirážka pod minimom“); null = bez kontroly.
+   * Obrazovky ju podajú enginu: `vypocitajZakazku(rozpocet, { minimalnaPrirazka })`, obchod `vytvorObchod(…, { minimalnaPrirazka })`.
+   */
+  minimalnaPrirazka: Cislo | null
 }
 
 const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
@@ -54,7 +60,7 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
   const volba = citajVolbu((await cookies()).get(COOKIE_AKTIVNEJ)?.value)
   const aktivna = await zistiAktivnu(db(), volba)
   if (!aktivna) return null
-  const nacitana = await nacitajVerziu(db(), aktivna.verzia.id)
+  const [nacitana, minimalnaPrirazka] = await Promise.all([nacitajVerziu(db(), aktivna.verzia.id), minimalnaPrirazkaDb(db())])
   if (!nacitana) return null
   const { verzia } = nacitana
   const uzamknuta = verzia.uzamknutaKedy !== null
@@ -81,6 +87,7 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
     verzieRiadkov: nacitana.verzieRiadkov,
     // staršia verzia je iba na prezretie – zmeny sa robia v poslednej (ukladanie ju odmietne tiež)
     smieUpravovat: !uzamknuta && posledna && (await smieUpravovat(pouzivatel)),
+    minimalnaPrirazka,
   }
 })
 

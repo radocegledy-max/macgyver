@@ -43,6 +43,7 @@ const ZAKAZKA: PrehladZakazky = {
   zmenene: { kedy: '2026-11-12T09:05:00Z', kto: 'Eva Nováková' },
   archivovana: null,
   verziaRiadku: 3,
+  aiPovolene: true,
 }
 
 describe('karty zákaziek (Main:270–282, R34)', () => {

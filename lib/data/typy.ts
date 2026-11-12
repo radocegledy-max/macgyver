@@ -31,6 +31,8 @@ export type PrehladZakazky = {
   /** kedy bola zákazka archivovaná (ISO); null = je v prehľade */
   archivovana: string | null
   verziaRiadku: number
+  /** AI asistent pre zákazku (vypínač v úprave zákazky, iba Admin) */
+  aiPovolene: boolean
 }
 
 /** Verzia v zozname verzií zákazky. */

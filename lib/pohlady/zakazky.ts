@@ -45,6 +45,8 @@ export type KartaZakazky = {
   klient: PrehladZakazky['klient']
   verziaRiadku: number
   archivovana: boolean
+  /** AI asistent pre zákazku (vypínač v úprave zákazky, iba Admin) */
+  aiPovolene: boolean
 }
 
 export function kartaZakazky(z: PrehladZakazky, aktivnaId: string | null): KartaZakazky {
@@ -69,6 +71,7 @@ export function kartaZakazky(z: PrehladZakazky, aktivnaId: string | null): Karta
     klient: z.klient,
     verziaRiadku: z.verziaRiadku,
     archivovana: z.archivovana !== null,
+    aiPovolene: z.aiPovolene,
   }
 }
 
