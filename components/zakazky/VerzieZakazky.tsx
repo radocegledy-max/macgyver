@@ -15,11 +15,22 @@ import { RiadokStavu, Stitok, type Hlasenie } from './spolocne'
 const SELECT = 'h-11 rounded-xl bg-card-2 px-3 text-sm font-medium'
 
 /**
- * Verzie rozpočtu zákazky (nad rámec dizajnu, R20) – panel pod kartou zákazky: zoznam verzií (číslo, stav, kto
+ * Verzie rozpočtu zákazky (nad rámec dizajnu, R20) – karta v detaile zákazky: zoznam verzií (číslo, stav, kto
  * a kedy odoslal, suma bez DPH), otvorenie verzie (staršia = iba na čítanie), „Odoslať verziu“ s potvrdením
  * (uzamkne ju), „Nová verzia“ (kópia poslednej) a porovnanie dvoch verzií.
  */
-export function VerzieZakazky({ karta, upravy, otvorenaVerziaId }: { karta: KartaZakazky; upravy: boolean; otvorenaVerziaId: string | null }) {
+export function VerzieZakazky({
+  karta,
+  upravy,
+  otvorenaVerziaId,
+  className = 'border-t border-line p-3 md:p-5',
+}: {
+  karta: KartaZakazky
+  upravy: boolean
+  otvorenaVerziaId: string | null
+  /** obal sekcie (predvolene panel pod kartou; v detaile zákazky samostatná karta) */
+  className?: string
+}) {
   const router = useRouter()
   const id = useId()
   const [verzie, setVerzie] = useState<RiadokVerzie[] | null>(null)
@@ -87,10 +98,10 @@ export function VerzieZakazky({ karta, upravy, otvorenaVerziaId }: { karta: Kart
   const posledna = verzie?.find((v) => v.posledna)
 
   return (
-    <section id={`zakazka-${karta.id}-verzie`} aria-labelledby={`${id}-nadpis`} data-rz="verzie" className="border-t border-line p-3 md:p-5">
-      <h3 id={`${id}-nadpis`} className="px-1 font-display text-lg font-bold tracking-tight">
+    <section id={`zakazka-${karta.id}-verzie`} aria-labelledby={`${id}-nadpis`} data-rz="verzie" className={className}>
+      <h2 id={`${id}-nadpis`} className="px-1 font-display text-lg font-bold tracking-tight">
         Verzie rozpočtu
-      </h3>
+      </h2>
       {verzie === null ? (
         <p role="status" className="mt-2 px-1 text-sm text-ink-2">
           Načítava sa…

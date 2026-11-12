@@ -173,11 +173,21 @@ export type NahladImportuCennika = {
   zmenene: RiadokImportuZmeneny[]
   bezZmeny: { riadok: number; katalogPolozkaId: string; nazov: string }[]
   chybne: { riadok: number; nazov: string; dovod: string }[]
+  /** dodávatelia zo súboru, ktorí v Správe nie sú – použitie importu ich založí (názov, počet platných riadkov), podľa názvu */
+  noviDodavatelia: { nazov: string; pocetRiadkov: number }[]
   /** odtlačok plánu zmien – `pouziImportCennika` ho porovná, aby sa použilo presne to, čo bolo v náhľade */
   odtlacok: string
 }
 
-export type VysledokImportuCennika = { nove: number; zmenene: number; bezZmeny: number; chybne: number; noveCeny: number }
+export type VysledokImportuCennika = {
+  nove: number
+  zmenene: number
+  bezZmeny: number
+  chybne: number
+  noveCeny: number
+  /** počet založených dodávateľov */
+  noviDodavatelia: number
+}
 
 export type SuborNaStiahnutie = { nazov: string; typ: string; base64: string }
 

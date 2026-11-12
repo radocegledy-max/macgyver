@@ -8,6 +8,7 @@ import { NAZVY_ROL, type Rola } from '@/lib/auth/role'
 import { odhlasitSa } from '@/lib/auth/klient'
 import { jeTrasaPrekrytia, TRASY } from '@/lib/moduly'
 import { polozkyUctu } from '@/lib/paleta'
+import { polozkySpravyVPalete } from '@/lib/pohlady/sprava'
 import { usePolozkyPalety } from './PaletaProvider'
 
 export type PouzivatelShellu = { meno: string; rola: Rola }
@@ -17,8 +18,9 @@ const POLOZKA = 'inline-flex min-h-11 items-center rounded-xl px-1.5 hover:text-
 
 /**
  * Pätička shellu pod obsahom každej obrazovky (R20, nad rámec dizajnu – horná lišta je pri 1 440 px plná):
- * „Prihlásený: {meno} · Môj účet · Nastavenia (iba Admin) · Odhlásiť sa“. Rola Len na čítanie je pri mene
- * (nenápadne, farbou upozornenia). Tie isté ciele pridá aj do palety Ctrl K (po napísaní dopytu).
+ * „Prihlásený: {meno} · Môj účet · Odhlásiť sa“. Rola Len na čítanie je pri mene (nenápadne, farbou upozornenia).
+ * Tie isté ciele pridá aj do palety Ctrl K (po napísaní dopytu) spolu s obrazovkami Správy, ktoré rola vidí –
+ * Nastavenia a Používatelia sú od Konceptu 2 v Správe (hlavná navigácia), v pätičke už nie sú.
  *
  * Pod prekrytím konfigurátora a Zhrnutia ostáva vykreslená (rozcestník pod ním nesmie zmeniť výšku), ale je `inert`
  * – klávesnica ani čítačka sa k nej nedostanú a prekrytie ju zakrýva.
@@ -26,7 +28,6 @@ const POLOZKA = 'inline-flex min-h-11 items-center rounded-xl px-1.5 hover:text-
 export function PataShellu({ pouzivatel }: { pouzivatel: PouzivatelShellu }) {
   const cesta = usePathname()
   const prekryte = jeTrasaPrekrytia(cesta)
-  const admin = pouzivatel.rola === 'admin'
   const [odhlasuje, setOdhlasuje] = useState(false)
 
   const odhlasit = () => {
@@ -34,7 +35,10 @@ export function PataShellu({ pouzivatel }: { pouzivatel: PouzivatelShellu }) {
     void odhlasitSa()
   }
 
-  const polozky = useMemo(() => polozkyUctu({ meno: pouzivatel.meno, admin, odhlasit: () => void odhlasitSa() }), [pouzivatel.meno, admin])
+  const polozky = useMemo(
+    () => [...polozkyUctu({ meno: pouzivatel.meno, odhlasit: () => void odhlasitSa() }), ...polozkySpravyVPalete(pouzivatel.rola)],
+    [pouzivatel.meno, pouzivatel.rola],
+  )
   usePolozkyPalety(polozky)
 
   const odkaz = (href: string, text: string) => {
@@ -60,12 +64,6 @@ export function PataShellu({ pouzivatel }: { pouzivatel: PouzivatelShellu }) {
         </p>
         <span aria-hidden="true">·</span>
         {odkaz(TRASY.ucet, 'Môj účet')}
-        {admin && (
-          <>
-            <span aria-hidden="true">·</span>
-            {odkaz(TRASY.nastavenia, 'Nastavenia')}
-          </>
-        )}
         <span aria-hidden="true">·</span>
         <button type="button" onClick={odhlasit} disabled={odhlasuje} className={POLOZKA}>
           {odhlasuje ? 'Odhlasujem…' : 'Odhlásiť sa'}

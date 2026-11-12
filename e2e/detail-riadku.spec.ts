@@ -71,7 +71,7 @@ const fokusRiadku = (page: Page) =>
   })
 
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, adresaModulu(kod))
   await pripraveny(page, kod)

@@ -1,86 +1,95 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useId, useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button, ButtonLink } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
-import { aktivujZakazku, archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
+import { aktivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import type { PrehladZakazky as Zakazka } from '@/lib/data/typy'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
-import { kartaZakazky, textPoctuZakaziek } from '@/lib/pohlady/zakazky'
-import { KartaZakazky, type PanelKarty } from './KartaZakazky'
+import {
+  FILTRE_EVIDENCIE,
+  poctyEvidencie,
+  textPoctuVyberu,
+  textPrazdnehoVyberu,
+  TRIEDENIA_EVIDENCIE,
+  vyberZakazky,
+  type FilterEvidencie,
+  type TriedenieEvidencie,
+} from '@/lib/pohlady/evidencia'
+import { kartaZakazky } from '@/lib/pohlady/zakazky'
+import { HLAVICKA_EVIDENCIE, RiadokZakazky } from './RiadokZakazky'
 import { RiadokStavu, type Hlasenie } from './spolocne'
 import { ZalozenieZakazky, type ZdrojZakazky } from './ZalozenieZakazky'
 
 export type PrehladZakaziekProps = {
   zakazky: Zakazka[]
   archivovane: Zakazka[]
-  /** aktívna zákazka a otvorená verzia (cookie) */
+  /** aktívna zákazka (cookie) */
   aktivnaId: string | null
-  aktivnaVerziaId: string | null
   /** rola smie zakladať a meniť (Admin, Rozpočtár) */
   upravy: boolean
-  /** Admin – v úprave zákazky aj vypínač AI pre zákazku */
-  admin?: boolean
 }
 
+const SELECT = 'h-11 rounded-2xl bg-card px-3 text-sm font-medium elev-card'
+
 /**
- * Prehľad zákaziek (Main:256–285, R34): nadpis, počet so skloňovaním, „Nový rozpočet“ (→ /novy) a karty zákaziek.
- * Klik na kartu aktivuje zákazku (cookie) a otvorí rozcestník.
- *
- * Nad rámec dizajnu (R20, R42): „Založiť zákazku“ (zo vzoru, prázdna, z Excelu s náhľadom), úprava zákazky
- * a klienta, archivácia s „Vrátiť“, archivované zákazky na obnovenie, verzie rozpočtu a ich porovnanie, tiché
- * riadky stavu. Rola Len na čítanie vidí iba zoznam, verzie a porovnanie.
+ * Prehľad zákaziek = evidencia (Main:256–285, R34, Koncept 2 §5): nadpis s počtom, „Založiť zákazku“ a „Nový
+ * rozpočet“; filtre podľa stavu s počtami (Všetky = bez ukončených, „Ukončené“ = archív hotových), hľadanie v názve,
+ * klientovi a adrese bez diakritiky, triedenie a tabuľka zákaziek (od 1 280 px, inak karty). Klik na názov aktivuje
+ * zákazku a otvorí rozcestník; „Detail“ vedie na detail zákazky (údaje klienta, verzie, vydané ponuky, archivácia).
+ * Archivované (skryté) zákazky sú na konci s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav.
  */
-export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, aktivnaVerziaId, upravy, admin = false }: PrehladZakaziekProps) {
+export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: PrehladZakaziekProps) {
   const router = useRouter()
+  const id = useId()
   const karty = useMemo(() => zakazky.map((z) => kartaZakazky(z, aktivnaId)), [zakazky, aktivnaId])
   const archiv = useMemo(() => archivovane.map((z) => kartaZakazky(z, null)), [archivovane])
-  const [panely, setPanely] = useState<Record<string, PanelKarty>>({})
+  const [filter, setFilter] = useState<FilterEvidencie>('vsetky')
+  const [dopyt, setDopyt] = useState('')
+  const [triedenie, setTriedenie] = useState<TriedenieEvidencie>('zmena')
   const [zalozenie, setZalozenie] = useState<ZdrojZakazky | null>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [ukazArchiv, setUkazArchiv] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
   const { ref } = useNabehStranky<HTMLDivElement>()
 
-  const otvor = async (id: string, aktivna: boolean) => {
+  const pocty = useMemo(() => poctyEvidencie(karty), [karty])
+  const odlozenyDopyt = useDeferredValue(dopyt)
+  const vybrane = useMemo(() => vyberZakazky(karty, { filter, dopyt: odlozenyDopyt, triedenie }), [karty, filter, odlozenyDopyt, triedenie])
+
+  const otvor = async (zakazkaId: string, aktivna: boolean) => {
     setHlasenie({ druh: 'pracuje', text: 'Otvára sa zákazka…' })
     if (!aktivna) {
-      const v = await aktivujZakazku(id)
+      const v = await aktivujZakazku(zakazkaId)
       if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     }
     router.push(TRASY.rozcestnik)
   }
 
-  const obnov = async (id: string, nazov: string) => {
+  const obnov = async (zakazkaId: string, nazov: string) => {
     setHlasenie({ druh: 'pracuje', text: 'Zákazka sa obnovuje…' })
-    const v = await obnovZakazku(id)
+    const v = await obnovZakazku(zakazkaId)
     setHlasenie(v.ok ? { druh: 'ok', text: `Zákazka „${nazov}“ je späť v prehľade.` } : { druh: 'chyba', text: v.sprava })
   }
 
-  const archivuj = async (id: string, nazov: string) => {
-    setHlasenie({ druh: 'pracuje', text: 'Zákazka sa archivuje…' })
-    const v = await archivujZakazku(id)
-    setHlasenie(
-      v.ok
-        ? { druh: 'ok', text: `Zákazka „${nazov}“ je archivovaná.`, akcia: { text: 'Vrátiť', onClick: () => void obnov(id, nazov) } }
-        : { druh: 'chyba', text: v.sprava },
-    )
-  }
-
-  // paleta Ctrl K: zákazky (otvoriť) a akcie tejto obrazovky
+  // paleta Ctrl K: zákazky (otvoriť, detail) a akcie tejto obrazovky
   const polozkyPalety = useMemo<PolozkaPalety[]>(() => {
-    const out: PolozkaPalety[] = karty.map((k) => ({
-      id: `zakazka-${k.id}`,
-      tag: '≡',
-      nazov: k.nazov,
-      druh: k.aktivna ? 'Zákazka · otvorená' : 'Zákazka',
-      skupina: 'rezia',
-      ciel: { akcia: () => void otvor(k.id, k.aktivna) },
-    }))
+    const out: PolozkaPalety[] = karty.flatMap((k): PolozkaPalety[] => [
+      {
+        id: `zakazka-${k.id}`,
+        tag: '≡',
+        nazov: k.nazov,
+        druh: k.aktivna ? 'Zákazka · otvorená' : 'Zákazka',
+        skupina: 'rezia',
+        ciel: { akcia: () => void otvor(k.id, k.aktivna) },
+      },
+      { id: `detail-${k.id}`, tag: '≡', nazov: `Detail – ${k.nazov}`, druh: 'Zákazka', skupina: 'rezia', odZnakov: 1, ciel: { href: TRASY.zakazka(k.id) } },
+    ])
     if (upravy) {
       for (const [zdroj, nazov] of [
         ['vzor', 'Založiť zákazku zo vzoru'],
@@ -101,7 +110,9 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, aktivnaVerzia
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Prehľad zákaziek</h1>
-          <p className="mt-2 text-sm text-ink-2">{textPoctuZakaziek(karty.length)}</p>
+          <p className="mt-2 text-sm text-ink-2" data-rz="pocet-zakaziek">
+            {textPoctuVyberu(vybrane.length, karty.length)}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {upravy && zalozenie === null && (
@@ -118,39 +129,105 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, aktivnaVerzia
 
       {upravy && zalozenie !== null && <ZalozenieZakazky key={zalozenie} zdrojNaZaciatku={zalozenie} onZrus={() => setZalozenie(null)} />}
 
+      {karty.length > 0 && (
+        <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-zakaziek">
+          {/* filtre ako na rozcestníku (Main:139–150): počet opacity-80 kvôli kontrastu AA */}
+          <div role="group" aria-label="Filter podľa stavu" className="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
+            {FILTRE_EVIDENCIE.map((f) => {
+              const zap = filter === f.kluc
+              return (
+                <button
+                  key={f.kluc}
+                  type="button"
+                  onClick={() => setFilter(f.kluc)}
+                  aria-pressed={zap}
+                  className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
+                >
+                  {f.nazov}
+                  <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty[f.kluc]}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-3 xl:ml-auto xl:w-auto">
+            <label className="relative block w-full md:w-auto md:min-w-0 md:flex-1 xl:w-72 xl:flex-none">
+              <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>
+              <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input
+                type="search"
+                value={dopyt}
+                onChange={(e) => setDopyt(e.target.value)}
+                placeholder="Hľadať číslo, názov, klienta, adresu"
+                className="h-11 w-full rounded-2xl bg-card pl-11 pr-3 text-sm elev-card"
+              />
+            </label>
+            <span className="flex items-center gap-2">
+              <label htmlFor={`${id}-triedenie`} className="text-sm text-ink-2">
+                Triediť
+              </label>
+              <select id={`${id}-triedenie`} value={triedenie} onChange={(e) => setTriedenie(e.currentTarget.value as TriedenieEvidencie)} className={SELECT}>
+                {TRIEDENIA_EVIDENCIE.map((t) => (
+                  <option key={t.kluc} value={t.kluc}>
+                    {t.nazov}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </div>
+        </div>
+      )}
+
       <RiadokStavu hlasenie={hlasenie} className="max-w-2xl" />
 
       {karty.length === 0 ? (
-        <p role="status" className="mt-8 max-w-2xl text-sm text-ink-2">
-          {upravy
-            ? 'Zatiaľ tu nie je žiadna zákazka. Založte ju zo vzoru, prázdnu alebo z Excelu, prípadne začnite sprievodcom „Nový rozpočet“.'
-            : 'Zatiaľ tu nie je žiadna zákazka.'}
-        </p>
+        <section role="status" aria-labelledby={`${id}-prazdne`} className="mt-8 max-w-2xl rounded-3xl bg-card p-5 elev-card md:p-6">
+          <h2 id={`${id}-prazdne`} className="font-display text-lg font-bold tracking-tight">
+            Zatiaľ tu nie je žiadna zákazka
+          </h2>
+          <p className="mt-2 text-sm text-ink-2">
+            {upravy
+              ? 'Založte ju zo vzoru, prázdnu alebo z Excelu (Založiť zákazku), prípadne začnite sprievodcom „Nový rozpočet“.'
+              : 'Zákazky zakladá Admin alebo Rozpočtár. Keď nejakú založia, uvidíte ju tu.'}
+          </p>
+        </section>
       ) : (
-        <ul className="mt-8 flex flex-col gap-4" aria-label="Zákazky">
-          {karty.map((k) => (
-            <KartaZakazky
-              key={k.id}
-              karta={k}
-              upravy={upravy}
-              admin={admin}
-              otvorenaVerziaId={k.aktivna ? aktivnaVerziaId : null}
-              panel={panely[k.id] ?? null}
-              onPanel={(p) => setPanely((x) => ({ ...x, [k.id]: p }))}
-              onOtvor={() => void otvor(k.id, k.aktivna)}
-              onArchivuj={() => void archivuj(k.id, k.nazov)}
-              onUpravene={(sprava) => {
-                if (sprava) setHlasenie({ druh: 'ok', text: sprava })
-              }}
-              zaneprazdnena={pracuje}
-            />
-          ))}
-        </ul>
+        <section aria-labelledby={`${id}-zoznam`} className="mt-4 rounded-3xl bg-card p-3 elev-card md:p-5" data-pcard>
+          <h2 id={`${id}-zoznam`} className="sr-only">
+            Zákazky
+          </h2>
+          <div aria-hidden="true" className={HLAVICKA_EVIDENCIE}>
+            <span>Zákazka · klient · adresa</span>
+            <span>Stav</span>
+            <span>Verzia</span>
+            <span className="text-right">Predaj bez DPH</span>
+            <span className="text-right">Zisk</span>
+            <span>Posledná zmena</span>
+            <span />
+          </div>
+          {vybrane.length === 0 ? (
+            <p role="status" className="px-2 py-6 text-sm text-ink-2">
+              {textPrazdnehoVyberu(filter, odlozenyDopyt)}
+            </p>
+          ) : (
+            <ul aria-label="Zákazky">
+              {vybrane.map((k) => (
+                <RiadokZakazky
+                  key={k.id}
+                  karta={k}
+                  upravy={upravy}
+                  onOtvor={() => void otvor(k.id, k.aktivna)}
+                  zaneprazdnena={pracuje}
+                  onHlasenie={setHlasenie}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       {archiv.length > 0 && (
-        <section className="mt-10" aria-labelledby="archiv-nadpis">
-          <h2 id="archiv-nadpis">
+        <section className="mt-10" aria-labelledby={`${id}-archiv`}>
+          <h2 id={`${id}-archiv`}>
             <Button variant="ghost" size="tight" aria-expanded={ukazArchiv} onClick={() => setUkazArchiv((u) => !u)}>
               <Icon name="chevron" size={16} className={ukazArchiv ? 'rotate-90' : undefined} />
               Archivované zákazky <span className="num">({archiv.length})</span>

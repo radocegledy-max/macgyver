@@ -1,0 +1,491 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useEffect, useEffectEvent, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import { StavUkladania } from '@/components/modul/StavUkladania'
+import { useSkokVModule } from '@/components/modul/useSkokVModule'
+import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
+import { Badge } from '@/components/ui/Badge'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { Segmented } from '@/components/ui/Segmented'
+import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { UpravaZakazky } from '@/components/zakazky/UpravaZakazky'
+import { VydanePonuky } from '@/components/zakazky/VydanePonuky'
+import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
+import { eur } from '@/lib/kalkulacia/format'
+import type { PonukaPreKlienta } from '@/lib/klient/typy'
+import { textDatumu } from '@/lib/klient/zobrazenie'
+import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
+import type { PolozkaPalety } from '@/lib/paleta'
+import type { VydanaPonuka } from '@/lib/pohlady/evidencia'
+import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
+import { ADRESA_XLSX, adresaPdf, obsahPonuky, textPoctuVPonuke, zmenaVPonuke, type RiadokObsahu } from '@/lib/pohlady/ponuka'
+import type { KartaZakazky } from '@/lib/pohlady/zakazky'
+import { formatujCas } from '@/lib/store/texty'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { NahladPonuky } from './NahladPonuky'
+
+/** Hlavička ponuky na obrazovke (bez loga a údajov firmy – tie sú v náhľade a v PDF). */
+export type HlavickaObrazovky = {
+  zakazka: string
+  klient: string
+  adresa: string
+  cisloPonuky: string
+  /** „YYYY-MM-DD“ */
+  datum: string
+  platnostDo: string
+  platnostDni: number
+}
+
+export type VerziaPonuky = {
+  id: string
+  cislo: number
+  uzamknuta: boolean
+  /** ISO 8601; null = neodoslaná */
+  uzamknutaKedy: string | null
+  /** najnovšia verzia zákazky (iba tá sa dá odoslať) */
+  posledna: boolean
+}
+
+/**
+ * Texty ponuky (úvod, záver) z Nastavení (Správa · Firma a ponuka) – stránka ich dodá z podkladov ponuky
+ * (`nacitajPodkladyPonuky().texty`); prázdne texty obrazovka nekreslí.
+ */
+export type TextyPonuky = { uvod: string; zaver: string } | null
+
+export type ObrazovkaPonukyProps = {
+  hlavicka: HlavickaObrazovky
+  verzia: VerziaPonuky
+  /** zákazka pre úpravu údajov klienta (panel z Prehľadu zákaziek) */
+  karta: KartaZakazky
+  vydane: VydanaPonuka[]
+  /** rola smie meniť zákazky (Admin, Rozpočtár) */
+  upravy: boolean
+  /** Admin – vo formulári klienta aj vypínač AI */
+  admin: boolean
+  texty?: TextyPonuky
+}
+
+const KARTA = 'rounded-3xl bg-card p-5 elev-card md:p-6'
+const NADPIS = 'font-display text-lg font-bold tracking-tight'
+
+function Karta({ nadpis, akcia, children, className, rz }: { nadpis: string; akcia?: ReactNode; children: ReactNode; className?: string; rz?: string }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={`${id}-n`} data-pcard data-rz={rz} className={cx(KARTA, className)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id={`${id}-n`} className={`${NADPIS} py-2.5`}>
+          {nadpis}
+        </h2>
+        {akcia}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * Stiahnutie súboru (PDF, XLSX): server kreslí z uloženého stavu – pri rozpracovaných zmenách sa najprv počká na
+ * uloženie, až potom sa súbor stiahne. Bez JavaScriptu je to obyčajný odkaz.
+ */
+function OdkazStiahnutia({ href, children, className, ...rest }: { href: string; children: ReactNode; className: string; 'aria-label'?: string }) {
+  const obchod = useObchod()
+  const naKlik = async (e: MouseEvent<HTMLAnchorElement>) => {
+    if (obchod.stav().ukladanie.cakajuce === 0) return
+    e.preventDefault()
+    try {
+      await obchod.cakajNaUlozenie()
+    } finally {
+      window.location.assign(href)
+    }
+  }
+  return (
+    <a href={href} onClick={(e) => void naKlik(e)} className={className} {...rest}>
+      {children}
+    </a>
+  )
+}
+
+type StavNahladu = { zmena: unknown; ponuka: PonukaPreKlienta | null; chyba: string | null }
+
+/** Náhľad celej ponuky zo servera (po uložení zmien); pri ďalšej zmene ostáva posledný s `aria-busy`. */
+function NahladZoServera({ zmena }: { zmena: unknown }) {
+  const obchod = useObchod()
+  const [stav, setStav] = useState<StavNahladu>({ zmena: undefined, ponuka: null, chyba: null })
+  const pockaj = useEffectEvent(async () => {
+    try {
+      await obchod.cakajNaUlozenie()
+    } catch {
+      // uloženie zlyhalo – náhľad ukáže posledný uložený stav (chybu ukazuje stav ukladania)
+    }
+  })
+  useEffect(() => {
+    let platne = true
+    void (async () => {
+      await pockaj()
+      try {
+        const o = await nahladPonuky()
+        if (!platne) return
+        setStav((s) => (o.ok ? { zmena, ponuka: o.ponuka, chyba: null } : { zmena, ponuka: s.ponuka, chyba: o.sprava }))
+      } catch {
+        if (platne) setStav((s) => ({ zmena, ponuka: s.ponuka, chyba: 'Náhľad ponuky sa nepodarilo načítať. Skúste to znova.' }))
+      }
+    })()
+    return () => {
+      platne = false
+    }
+  }, [zmena])
+  const nacitava = !Object.is(stav.zmena, zmena)
+  return (
+    <>
+      {stav.chyba && (
+        <p role="alert" className="mb-4 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">
+          {stav.chyba}
+        </p>
+      )}
+      {stav.ponuka ? (
+        <NahladPonuky ponuka={stav.ponuka} nacitava={nacitava} />
+      ) : (
+        <div aria-busy={nacitava || undefined} className="grid min-h-56 place-items-center rounded-3xl bg-card p-5 elev-card">
+          <p role="status" className="text-sm text-ink-2">
+            {nacitava ? 'Načítava sa náhľad ponuky…' : ''}
+          </p>
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * Obrazovka Ponuka (Koncept 2 §5) pre aktívnu zákazku a verziu – generovanie ponuky je tu hlavná vec:
+ * - hlavička ponuky (klient, adresa, číslo ponuky, dátum, platnosť, verzia) s úpravou údajov klienta,
+ * - obsah: konfigurátory s predajom bez DPH a prepínačom „v ponuke“ (= `modul.zapnuty`, operácia `modul.uprav` cez
+ *   obchod – Späť, AuditLog, živé súčty), réžia zvlášť, súčty bez DPH / DPH / s DPH, PDF jednotlivého konfigurátora,
+ * - upozornenia, ktoré ponuku brzdia (bez ceny, bez množstva) so skokom na prvú takú položku v konfigurátore,
+ * - náhľad tak, ako pôjde klientovi (objekt pre klienta zo servera – bez nákupu, prirážky, zisku a dodávateľa),
+ * - výrazné akcie: Stiahnuť ponuku (PDF), Rozpočet (XLSX), Odoslať verziu (uzamkne ju, s potvrdením),
+ * - vydané ponuky tejto zákazky (odoslané verzie s PDF).
+ * Rozloženie: od 1 024 px obsah vľavo a hlavička, odoslanie, kontrola a vydané ponuky vpravo; pod tým pod sebou.
+ */
+export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, texty = null }: ObrazovkaPonukyProps) {
+  const router = useRouter()
+  const id = useId()
+  const obchod = useObchod()
+  const rozpocet = useRozpocet((s) => s.rozpocet)
+  const vysledok = useVysledok((v) => v)
+  const menitelna = useRozpocet((s) => s.rezim === 'uprava')
+  const obsah = useMemo(() => obsahPonuky(rozpocet, vysledok), [rozpocet, vysledok])
+  const zmenaNahladu = useMemo(() => [rozpocet, vysledok], [rozpocet, vysledok])
+  const { skocNaPolozku } = useSkokVModule()
+  const [pohlad, setPohlad] = useState<'obsah' | 'nahlad'>('obsah')
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const [potvrdit, setPotvrdit] = useState(false)
+  const [uprava, setUprava] = useState(false)
+  const { ref } = useNabehStranky<HTMLDivElement>()
+  const pracuje = hlasenie?.druh === 'pracuje'
+  const smieOdoslat = upravy && verzia.posledna && !verzia.uzamknuta
+
+  const prepni = (r: RiadokObsahu, vPonuke: boolean) => {
+    const v = obchod.vykonaj(zmenaVPonuke(r.kod, vPonuke))
+    setHlasenie(v.ok ? null : { druh: 'chyba', text: v.chyba })
+  }
+
+  const odosli = async () => {
+    setPotvrdit(false)
+    setHlasenie({ druh: 'pracuje', text: `Odosiela sa verzia ${verzia.cislo}…` })
+    try {
+      await obchod.cakajNaUlozenie()
+    } catch {
+      // chyba siete – stav ukladania ju ukáže; neodoslané zmeny by v uzamknutej verzii chýbali
+    }
+    if (obchod.stav().ukladanie.cakajuce > 0) {
+      return setHlasenie({ druh: 'chyba', text: 'Rozpracované zmeny sa nepodarilo uložiť – verziu zatiaľ neodosielam. Skúste uloženie znova.' })
+    }
+    const o = await odosliVerziu(verzia.id)
+    if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
+    setHlasenie({ druh: 'ok', text: `Verzia ${verzia.cislo} je odoslaná a uzamknutá. Ďalšie zmeny urobte v novej verzii.` })
+    router.refresh()
+  }
+
+  const novaVerzia = async () => {
+    setHlasenie({ druh: 'pracuje', text: 'Vytvára sa nová verzia…' })
+    const o = await vytvorNovuVerziu(karta.id)
+    if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
+    setHlasenie({ druh: 'ok', text: `Vytvorená verzia ${o.cislo} (kópia poslednej) – je otvorená na úpravy.` })
+    router.refresh()
+  }
+
+  // paleta Ctrl K: akcie ponuky
+  const polozkyPalety = useMemo<PolozkaPalety[]>(
+    () => [
+      { id: 'ponuka-pdf', tag: '€', nazov: 'Stiahnuť ponuku (PDF)', druh: 'Akcia · Ponuka', skupina: 'rezia', odZnakov: 1, ciel: { akcia: () => window.location.assign(adresaPdf()) } },
+      { id: 'ponuka-nahlad', tag: '€', nazov: 'Náhľad ponuky pre klienta', druh: 'Akcia · Ponuka', skupina: 'rezia', odZnakov: 1, ciel: { akcia: () => setPohlad('nahlad') } },
+    ],
+    [],
+  )
+  usePolozkyPalety(polozkyPalety)
+
+  const riadok = (r: RiadokObsahu) => (
+    <li key={r.kod} data-g={r.skupina} data-modul={r.kod} className="border-b border-line last:border-b-0">
+      <div className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl px-2 py-1.5 md:grid-cols-[auto_28px_minmax(0,1fr)_128px_auto]">
+        <input
+          id={`${id}-${r.kod}`}
+          type="checkbox"
+          checked={r.vPonuke}
+          disabled={!menitelna}
+          onChange={(e) => prepni(r, e.currentTarget.checked)}
+          aria-describedby={r.upozornenie || r.prazdny ? `${id}-${r.kod}-u` : undefined}
+          className="col-start-1 row-span-2 row-start-1 size-5 shrink-0 accent-(--g-ink) disabled:cursor-default md:row-span-1"
+        />
+        <span className="hidden text-[13px] text-ink-3 num md:col-start-2 md:row-start-1 md:block">{cisloNaDveMiesta(r.cislo)}</span>
+        <label
+          htmlFor={`${id}-${r.kod}`}
+          className={cx(
+            'col-start-2 row-span-2 row-start-1 min-w-0 cursor-pointer text-sm font-medium leading-5 md:col-start-3 md:row-span-1',
+            !r.vPonuke && 'text-ink-2',
+          )}
+        >
+          <span className="sr-only">V ponuke – </span>
+          <span className="md:hidden">{r.cislo} · </span>
+          {r.nazov}
+          {(r.upozornenie || r.prazdny) && (
+            <span id={`${id}-${r.kod}-u`} className="block text-xs font-normal text-ink-2">
+              {r.prazdny ? 'bez položiek – do PDF nepôjde' : r.upozornenie}
+            </span>
+          )}
+        </label>
+        <span className={cx('col-start-3 row-start-1 text-right text-sm font-semibold num md:col-start-4', !r.vPonuke && 'text-ink-2 line-through decoration-ink-3')}>
+          {eur(r.predaj)}
+        </span>
+        <OdkazStiahnutia
+          href={adresaPdf(r.kod)}
+          aria-label={`PDF konfigurátora ${r.nazov}`}
+          className={buttonClass({ variant: 'link', size: 'tight', className: 'col-start-3 row-start-2 justify-self-end md:col-start-5 md:row-start-1' })}
+        >
+          <Icon name="sipkaDole" size={14} strokeWidth={2.4} />
+          PDF
+        </OdkazStiahnutia>
+      </div>
+    </li>
+  )
+
+  return (
+    <div ref={ref} data-rz="ponuka">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-ink-2">
+            Zákazka {h.zakazka} · verzia {verzia.cislo}
+            {verzia.uzamknuta && <span className="font-semibold text-warn-ink"> · odoslaná</span>}
+          </p>
+          <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Ponuka pre klienta</h1>
+          <p className="mt-2 text-sm text-ink-2" data-rz="pocet-v-ponuke">
+            {textPoctuVPonuke(obsah.vPonuke)} · spolu {eur(obsah.sucty.sDph)} s DPH
+          </p>
+        </div>
+        <div className="flex w-full flex-col gap-2 sm:flex-row md:w-auto">
+          <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', size: 'lg' })}>
+            <Icon name="sipkaDole" size={16} strokeWidth={2.4} />
+            Stiahnuť ponuku (PDF)
+          </OdkazStiahnutia>
+          {upravy && (
+            <OdkazStiahnutia href={ADRESA_XLSX} className={buttonClass({ variant: 'raised', size: 'lg' })}>
+              <Icon name="sipkaDole" size={16} strokeWidth={2.4} />
+              Rozpočet (XLSX)
+            </OdkazStiahnutia>
+          )}
+        </div>
+      </div>
+
+      <StavUkladania />
+      <RiadokStavu hlasenie={hlasenie} className="max-w-2xl" />
+
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0">
+          <Segmented
+            label="Zobrazenie ponuky"
+            value={pohlad}
+            onChange={setPohlad}
+            options={[
+              { value: 'obsah', label: 'Obsah ponuky' },
+              { value: 'nahlad', label: 'Náhľad pre klienta' },
+            ]}
+            className="mb-4 max-w-md"
+          />
+          {pohlad === 'nahlad' ? (
+            <NahladZoServera zmena={zmenaNahladu} />
+          ) : (
+            <section aria-labelledby={`${id}-obsah`} data-pcard data-rz="obsah-ponuky" className="rounded-3xl bg-card p-3 elev-card md:p-5">
+              <h2 id={`${id}-obsah`} className="px-2 font-display text-lg font-bold tracking-tight">
+                Čo ponuka obsahuje
+              </h2>
+              <p className="px-2 text-sm text-ink-2">
+                Zaškrtnuté konfigurátory idú do ponuky aj do súčtov. Vypnutý konfigurátor ostane v zákazke, klient ho nedostane.
+              </p>
+              <div aria-hidden="true" className="mt-3 hidden grid-cols-[20px_28px_minmax(0,1fr)_128px_76px] gap-x-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3 md:grid">
+                <span />
+                <span>#</span>
+                <span>Konfigurátor</span>
+                <span className="text-right">Predaj bez DPH</span>
+                <span />
+              </div>
+              <ul aria-label="Konfigurátory v ponuke">{obsah.moduly.map(riadok)}</ul>
+              {obsah.rezia.length > 0 && (
+                <>
+                  <h3 className="mt-5 px-2 font-display text-base font-bold tracking-tight">Režijné náklady</h3>
+                  <ul aria-label="Režijné náklady v ponuke">{obsah.rezia.map(riadok)}</ul>
+                </>
+              )}
+              <dl data-rz="sucty-ponuky" className="mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-2xl bg-card-2 px-4 py-4 text-sm">
+                <dt className="text-ink-2">Spolu bez DPH</dt>
+                <dd className="text-right font-semibold num">{eur(obsah.sucty.bezDph)}</dd>
+                <dt className="text-ink-2">{obsah.sucty.textDph}</dt>
+                <dd className="text-right font-semibold num">{eur(obsah.sucty.dph)}</dd>
+                <dt className="font-display text-lg font-bold">Spolu s DPH</dt>
+                <dd className="text-right font-display text-lg font-bold num">{eur(obsah.sucty.sDph)}</dd>
+              </dl>
+            </section>
+          )}
+        </div>
+
+        <div className="grid min-w-0 gap-4">
+          <Karta
+            nadpis="Hlavička ponuky"
+            rz="hlavicka-ponuky"
+            akcia={
+              upravy &&
+              !uprava && (
+                <Button variant="link" size="tight" className="-mr-2" onClick={() => setUprava(true)}>
+                  Upraviť klienta
+                </Button>
+              )
+            }
+          >
+            {uprava && upravy ? (
+              <UpravaZakazky
+                karta={karta}
+                admin={admin}
+                nadpis={false}
+                className="mt-1"
+                onHotovo={(sprava) => {
+                  setUprava(false)
+                  if (sprava) setHlasenie({ druh: 'ok', text: sprava })
+                }}
+              />
+            ) : (
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm">
+                <dt className="text-ink-2">Klient</dt>
+                <dd className="font-semibold">{h.klient}</dd>
+                <dt className="text-ink-2">Adresa</dt>
+                <dd className="font-semibold">{h.adresa}</dd>
+                <dt className="text-ink-2">Číslo ponuky</dt>
+                <dd className="font-semibold">{h.cisloPonuky}</dd>
+                <dt className="text-ink-2">Dátum</dt>
+                <dd className="font-semibold num">{textDatumu(h.datum)}</dd>
+                <dt className="text-ink-2">Platnosť do</dt>
+                <dd className="font-semibold num">
+                  {textDatumu(h.platnostDo)} <span className="font-normal text-ink-2">({h.platnostDni} dní)</span>
+                </dd>
+                <dt className="text-ink-2">Verzia</dt>
+                <dd className="font-semibold num">{verzia.cislo}</dd>
+              </dl>
+            )}
+            {texty && (texty.uvod || texty.zaver) && (
+              <div className="mt-4 border-t border-line pt-3 text-sm">
+                {texty.uvod && <p className="whitespace-pre-line text-ink-2">{texty.uvod}</p>}
+                {texty.zaver && <p className="mt-2 whitespace-pre-line text-ink-2">{texty.zaver}</p>}
+              </div>
+            )}
+          </Karta>
+
+          <Karta nadpis="Odoslanie klientovi" rz="odoslanie">
+            {verzia.uzamknuta ? (
+              <>
+                <Badge tone="profit" size="md" as="p">
+                  Verzia {verzia.cislo} je odoslaná{verzia.uzamknutaKedy ? ` ${formatujCas(verzia.uzamknutaKedy)}` : ''}
+                </Badge>
+                <p className="mt-2 text-sm text-ink-2">Ostáva presne taká, akú dostal klient. Ďalšie zmeny urobíte v novej verzii (kópii).</p>
+                {upravy && verzia.posledna && (
+                  <Button variant="secondary" size="md" className="mt-3" disabled={pracuje} onClick={() => void novaVerzia()}>
+                    Vytvoriť novú verziu
+                  </Button>
+                )}
+              </>
+            ) : !verzia.posledna ? (
+              <p className="text-sm text-ink-2">Prezeráte staršiu verziu. Odoslať sa dá iba najnovšia verzia zákazky.</p>
+            ) : (
+              <>
+                <p className="text-sm text-ink-2">
+                  Odoslaním sa verzia {verzia.cislo} uzamkne – položky, ceny, výmery ani DPH v nej už nepôjde zmeniť a zákazka prejde do stavu
+                  Odoslaná. PDF si môžete stiahnuť pred odoslaním aj po ňom.
+                </p>
+                {obsah.brzdy.length > 0 && (
+                  <p className="mt-2 text-sm font-medium text-warn-ink">Ponuka má upozornenia – pred odoslaním ich skontrolujte.</p>
+                )}
+                {smieOdoslat ? (
+                  potvrdit ? (
+                    <div role="alertdialog" aria-labelledby={`${id}-potvrdit`} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
+                      <p id={`${id}-potvrdit`} className="text-sm font-semibold">
+                        Odoslať verziu {verzia.cislo} klientovi a uzamknúť ju?
+                      </p>
+                      <p className="mt-1 text-sm">Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button size="md" autoFocus onClick={() => void odosli()}>
+                          Odoslať a uzamknúť
+                        </Button>
+                        <Button variant="plain" size="md" onClick={() => setPotvrdit(false)}>
+                          Zrušiť
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button size="xl" className="mt-3" disabled={pracuje} onClick={() => setPotvrdit(true)}>
+                      Odoslať verziu {verzia.cislo}
+                    </Button>
+                  )
+                ) : (
+                  <p className="mt-2 text-sm text-ink-2">Verziu odosiela Admin alebo Rozpočtár.</p>
+                )}
+              </>
+            )}
+          </Karta>
+
+          <Karta nadpis="Kontrola pred odoslaním" rz="brzdy-ponuky">
+            {obsah.brzdy.length === 0 ? (
+              <Badge tone="profit" size="md" as="p">
+                Všetky položky v ponuke majú cenu aj množstvo
+              </Badge>
+            ) : (
+              <ul className="-mt-1" aria-label="Upozornenia ponuky">
+                {obsah.brzdy.map((b) => (
+                  <li key={b.kod} data-g={rozpocet.moduly.find((m) => m.kod === b.kod)?.skupina} className="flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="font-medium">
+                        {b.cislo} · {b.nazov}
+                      </span>
+                      <span className="block text-xs font-semibold text-warn-ink">{b.text}</span>
+                    </span>
+                    <Button
+                      variant="link"
+                      size="tight"
+                      aria-label={`Doplniť – ${b.nazov}: ${b.text}`}
+                      onClick={() => (b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId, { fokus: b.bezCeny }) : router.push(TRASY.modul(b.kod), { scroll: false }))}
+                    >
+                      Doplniť
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Karta>
+
+          <Karta nadpis="Vydané ponuky" rz="vydane-ponuky">
+            <VydanePonuky ponuky={vydane} prazdne="Táto zákazka zatiaľ nemá odoslanú žiadnu verziu." />
+          </Karta>
+        </div>
+      </div>
+    </div>
+  )
+}

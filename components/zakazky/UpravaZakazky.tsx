@@ -18,10 +18,16 @@ export function UpravaZakazky({
   karta,
   admin = false,
   onHotovo,
+  className = 'border-t border-line p-3 md:p-5',
+  nadpis = true,
 }: {
   karta: KartaZakazky
   admin?: boolean
   onHotovo: (sprava: string | null) => void
+  /** obal formulára (predvolene panel pod kartou; v detaile zákazky vnútri karty Klient) */
+  className?: string
+  /** nadpis „Zákazka a klient“ (v karte, ktorá má vlastný nadpis, bez neho) */
+  nadpis?: boolean
 }) {
   const [udaje, setUdaje] = useState({
     nazov: karta.nazov,
@@ -38,7 +44,7 @@ export function UpravaZakazky({
     <form
       noValidate
       aria-label={`Upraviť zákazku ${karta.nazov}`}
-      className="border-t border-line p-3 md:p-5"
+      className={className}
       onSubmit={async (e) => {
         e.preventDefault()
         setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
@@ -61,8 +67,8 @@ export function UpravaZakazky({
         }
       }}
     >
-      <h3 className="px-1 font-display text-lg font-bold tracking-tight">Zákazka a klient</h3>
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
+      {nadpis && <h3 className="px-1 font-display text-lg font-bold tracking-tight">Zákazka a klient</h3>}
+      <div className={nadpis ? 'mt-3 grid gap-3 md:grid-cols-2' : 'grid gap-3 md:grid-cols-2'}>
         <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus className="md:col-span-2" />
         <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="[KLIENT]" />
         <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="[ADRESA]" />
@@ -82,7 +88,7 @@ export function UpravaZakazky({
             AI asistent pre túto zákazku
           </label>
           <p className="px-1 text-xs text-ink-2">
-            Vypnutý asistent sa v zákazke neponúka; kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ho vypnete v Nastaveniach.
+            Vypnutý asistent sa v zákazke neponúka; kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ho vypnete v Správe (AI).
           </p>
         </div>
       )}

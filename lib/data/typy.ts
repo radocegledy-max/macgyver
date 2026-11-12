@@ -18,6 +18,8 @@ export type SumyZakazky = {
 /** Karta zákazky v Prehľade zákaziek. */
 export type PrehladZakazky = {
   id: string
+  /** číslo zákazky „RRRR-NNN“ (rok založenia a poradie v roku) */
+  cislo: string
   nazov: string
   stav: StavZakazky
   /** Osobné údaje klienta (iba pre obrazovku Prehľad zákaziek, nikdy pre AI); null = nevyplnené. */
@@ -43,6 +45,7 @@ export type PrehladVerzie = {
   uzamknuta: { kedy: string; kto: string | null } | null
   vytvorene: { kedy: string; kto: string | null }
   zdrojovaVerziaId: string | null
+  /** číslo ponuky `<číslo zákazky>/<číslo verzie>` – uložené pri odoslaní, inak odvodené; null iba bez zákazky */
   cisloPonuky: string | null
   sumy: SumyZakazky
 }

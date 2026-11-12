@@ -1,7 +1,8 @@
 /**
  * Oprávnenia Správy (docs/KONCEPT-2.md §4) pre server actions lib/sprava/akcie.ts:
  *
- * - **zápis** (cenník, dodávatelia, číselníky, konfigurátory, texty ponuky): iba Admin,
+ * - **zápis** (cenník, dodávatelia, číselníky, konfigurátory, texty ponuky): iba Admin – výnimka: „Uložiť do cenníka“
+ *   z konfigurátora (nová položka cenníka alebo nová cena so zdrojom `zakazka`) smie aj Rozpočtár,
  * - **čítanie cenníka, dodávateľov a číselníkov** a cenník modulu v konfigurátore: Admin a Rozpočtár (Čitateľ nie),
  * - **čítanie nastavení konfigurátorov a histórie zmien**: iba Admin,
  * - texty ponuky a poradie dlaždíc: každý prihlásený (idú do ponuky a na rozcestník).
@@ -20,6 +21,11 @@ export const IBA_ADMIN_SPRAVA: ChybaOdpovede = chyba(
 )
 
 export const BEZ_PRISTUPU_SPRAVA: ChybaOdpovede = chyba('pristup', 'Nemáte oprávnenie. Správu vidí iba administrátor a rozpočtár.')
+
+export const BEZ_PRAVA_ULOZIT_DO_CENNIKA: ChybaOdpovede = chyba(
+  'pristup',
+  'Máte prístup len na čítanie – položku ani cenu do cenníka uložiť nemôžete.',
+)
 
 export const IBA_ADMIN_CITANIE: ChybaOdpovede = chyba('pristup', 'Nemáte oprávnenie. Túto časť Správy vidí iba administrátor.')
 
@@ -49,6 +55,18 @@ export function zapisSpravy<T extends object>(
   moznosti: { prelozit?: (e: unknown) => ChybaOdpovede | Odpoved<T> | null } = {},
 ): Promise<Odpoved<T>> {
   return sRolou(kde, ['admin'], IBA_ADMIN_SPRAVA, akcia, { obnovit: true, ...moznosti })
+}
+
+/**
+ * „Uložiť do cenníka“ z konfigurátora – Admin a Rozpočtár (rozhodnutie koordinátora 12. 11. 2026: cenník
+ * v konfigurátore používa hlavne Rozpočtár); po úspechu obnoví serverové komponenty.
+ */
+export function zapisZKonfiguratora<T extends object>(
+  kde: string,
+  akcia: (p: PrihlasenyPouzivatel) => Promise<Odpoved<T>>,
+  moznosti: { prelozit?: (e: unknown) => ChybaOdpovede | Odpoved<T> | null } = {},
+): Promise<Odpoved<T>> {
+  return sRolou(kde, ['admin', 'rozpoctar'], BEZ_PRAVA_ULOZIT_DO_CENNIKA, akcia, { obnovit: true, ...moznosti })
 }
 
 /** Čítanie cenníka, dodávateľov, číselníkov a cenníka modulu – Admin a Rozpočtár. */

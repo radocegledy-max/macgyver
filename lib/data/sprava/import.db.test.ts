@@ -1,13 +1,14 @@
 /**
  * Import a export cenníka nad testovacou databázou: export XLSX / CSV, úprava súboru, náhľad (nové / zmenené
- * s rozdielom / bez zmeny / chybné s dôvodom), použitie v jednej transakcii (ceny so zdrojom import, AuditLog),
+ * s rozdielom / bez zmeny / chybné s dôvodom / noví dodávatelia), použitie v jednej transakcii (noví dodávatelia, ceny
+ * so zdrojom import, AuditLog),
  * odtlačok náhľadu, CSV v UTF-8 aj Windows-1250, oprávnenia.
  */
 import ExcelJS from 'exceljs'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, katalogCena, katalogPolozka } from '@/lib/db/schema'
+import { auditLog, dodavatel, katalogCena, katalogPolozka } from '@/lib/db/schema'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, zalozDodavatela, zoznamCennika } from '@/lib/sprava/akcie'
 import { citajCsv, citajXlsx, dekodujCsv, modulZTextu, parsujCsv, STLPCE_CENNIKA } from './import'
 import { ok, pripravSpravu, type Rola } from './testy'
@@ -88,7 +89,7 @@ describe('export', () => {
 })
 
 describe('import', () => {
-  it('export → úprava → náhľad → použitie: nové, zmenené s rozdielom, bez zmeny, chybné; ceny so zdrojom import', async () => {
+  it('export → úprava → náhľad → použitie: nové, zmenené s rozdielom, bez zmeny, chybné, noví dodávatelia; ceny so zdrojom import', async () => {
     await zalozDodavatela({ nazov: 'Drevo Import s.r.o.' })
     const zosit = await exportXlsx()
     const h = zosit.worksheets[0]!
@@ -108,6 +109,8 @@ describe('import', () => {
     zarubna.getCell(stlpec('Dodávateľ')).value = 'drevo import s.r.o.'
     // archivácia
     riadokPodla('Doprava').getCell(stlpec('Aktívna')).value = 'nie'
+    // existujúca položka s dodávateľom, ktorý v Správe nie je
+    riadokPodla('Bezpečnostná kľučka').getCell(stlpec('Dodávateľ')).value = 'Kľučky Nové'
     // nové, chybné a duplicitné riadky
     h.addRow(['NOVA-1', 'Posuvné dvere sklenené', 'Dvere', 'Interiérové dvere', 'ks', 420, null, null, '', '', 'Sevax'])
     h.addRow(['', 'Neznámy modul', 'Bazény', '', 'ks', 10])
@@ -115,6 +118,8 @@ describe('import', () => {
     h.addRow(['', 'Zlá cena', 'Dvere', '', 'ks', 'desať'])
     h.addRow(['', 'Neznámy dodávateľ', 'Dvere', '', 'ks', 5, null, null, '', 'Nikto s.r.o.'])
     h.addRow(['', 'Nová v novej sekcii', 'dvere', 'Garážové brány', 'kpl', null, 1200, 12])
+    h.addRow(['', 'Druhý od nového', 'Dvere', '', 'ks', 7, null, null, '', ' NIKTO  s.r.o. '])
+    h.addRow(['', 'Dlhý dodávateľ', 'Dvere', '', 'ks', 1, null, null, '', 'X'.repeat(201)])
     h.getRow(1).getCell(40).value = 'Môj stĺpec'
 
     const subor = await naBajty(zosit)
@@ -123,30 +128,54 @@ describe('import', () => {
     expect(n.stlpce.ignorovane).toEqual(['Môj stĺpec'])
     expect(n.nove.map((r) => [r.nazov, r.kod, r.modulKod, r.sekcia, r.cena])).toEqual([
       ['Posuvné dvere sklenené', 'NOVA-1', 'dvere', 'Interiérové dvere', { nakupMj: '420', cennikovaCena: null, rabat: null, platnostOd: expect.any(String) }],
+      ['Neznámy dodávateľ', null, 'dvere', '', { nakupMj: '5', cennikovaCena: null, rabat: null, platnostOd: expect.any(String) }],
       ['Nová v novej sekcii', null, 'dvere', 'Garážové brány', { nakupMj: null, cennikovaCena: '1200', rabat: '0.12', platnostOd: expect.any(String) }],
+      ['Druhý od nového', null, 'dvere', '', { nakupMj: '7', cennikovaCena: null, rabat: null, platnostOd: expect.any(String) }],
     ])
-    expect(n.nove[1]!.upozornenia).toEqual(['MJ „kpl“ nie je v číselníku merných jednotiek.', 'Sekcia „Garážové brány“ nie je v šablóne konfigurátora.'])
-    expect(n.zmenene.map((r) => r.nazov).sort()).toEqual(['Doprava', 'ZÁRUBŇA OBLÔŽKOVÁ'])
+    // noví dodávatelia: názov v prvom tvare zo súboru, riadky bez ohľadu na veľkosť písmen a medzery
+    expect(n.noviDodavatelia).toEqual([
+      { nazov: 'Kľučky Nové', pocetRiadkov: 1 },
+      { nazov: 'Nikto s.r.o.', pocetRiadkov: 2 },
+    ])
+    expect(n.nove[2]!.upozornenia).toEqual(['MJ „kpl“ nie je v číselníku merných jednotiek.', 'Sekcia „Garážové brány“ nie je v šablóne konfigurátora.'])
+    expect(n.zmenene.map((r) => r.nazov).sort((a, b) => a.localeCompare(b, 'sk'))).toEqual(['Bezpečnostná kľučka', 'Doprava', 'ZÁRUBŇA OBLÔŽKOVÁ'])
+    expect(n.zmenene.find((r) => r.nazov === 'Bezpečnostná kľučka')!.rozdiel).toEqual([{ pole: 'dodavatelId', popis: 'Dodávateľ', stara: expect.any(String), nova: 'Kľučky Nové (nový)' }])
     const zmenaZarubne = n.zmenene.find((r) => r.nazov === 'ZÁRUBŇA OBLÔŽKOVÁ')!
     expect(zmenaZarubne.rozdiel.map((x) => x.pole).sort()).toEqual(['cena', 'dodavatelId', 'udaje.vyrobca'])
     expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'cena')).toMatchObject({ popis: 'Cena (od 2026-01-01)', nova: 'nákup 99,50 €' })
     expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'udaje.vyrobca')).toMatchObject({ stara: 'Solodoor', nova: 'Sapeli' })
     expect(n.zmenene.find((r) => r.nazov === 'Doprava')!.rozdiel).toEqual([{ pole: 'aktivna', popis: 'Aktívna', stara: 'áno', nova: 'nie' }])
-    expect(n.bezZmeny).toHaveLength(9)
+    expect(n.bezZmeny).toHaveLength(8)
     expect(n.chybne).toEqual([
       { riadok: 14, nazov: 'Neznámy modul', dovod: 'Neznámy konfigurátor „Bazény“.' },
       { riadok: 15, nazov: 'Duplicitný kód', dovod: 'Kód „NOVA-1“ je v súbore aj v riadku 13.' },
       { riadok: 16, nazov: 'Zlá cena', dovod: 'Nákup / MJ „desať“ nie je platné nezáporné číslo.' },
-      { riadok: 17, nazov: 'Neznámy dodávateľ', dovod: 'Dodávateľ „Nikto s.r.o.“ neexistuje – založte ho v Dodávateľoch.' },
+      { riadok: 20, nazov: 'Dlhý dodávateľ', dovod: 'Názov dodávateľa má viac ako 200 znakov.' },
     ])
     // náhľad nič nezapísal
     expect(ok(await zoznamCennika({ hladat: 'Posuvné dvere sklenené' })).spolu).toBe(0)
+    expect(await db().select().from(dodavatel).where(eq(dodavatel.nazov, 'Nikto s.r.o.'))).toEqual([])
 
     // iný odtlačok (súbor alebo cenník sa zmenil) → konflikt
     expect(await pouziImportCennika(formular(subor, 'cennik-dvere.xlsx'), 'x')).toMatchObject({ ok: false, dovod: 'konflikt' })
 
     const v = ok(await pouziImportCennika(formular(subor, 'cennik-dvere.xlsx'), n.odtlacok))
-    expect(v).toEqual({ ok: true, nove: 2, zmenene: 2, bezZmeny: 9, chybne: 4, noveCeny: 3 })
+    expect(v).toEqual({ ok: true, nove: 4, zmenene: 3, bezZmeny: 8, chybne: 4, noveCeny: 5, noviDodavatelia: 2 })
+    // noví dodávatelia sú založení a položky aj ich ceny na nich odkazujú
+    const [nikto] = await db().select().from(dodavatel).where(eq(dodavatel.nazov, 'Nikto s.r.o.'))
+    const [klucky] = await db().select().from(dodavatel).where(eq(dodavatel.nazov, 'Kľučky Nové'))
+    expect(nikto).toMatchObject({ aktivny: true, ico: '' })
+    const odNiktoho = await db().select().from(katalogPolozka).where(eq(katalogPolozka.dodavatelId, nikto!.id))
+    expect(odNiktoho.map((p) => p.nazov).sort()).toEqual(['Druhý od nového', 'Neznámy dodávateľ'])
+    const cenyNiktoho = await db().select().from(katalogCena).where(eq(katalogCena.dodavatelId, nikto!.id))
+    expect(cenyNiktoho).toHaveLength(2)
+    const [klucka] = await db().select().from(katalogPolozka).where(and(eq(katalogPolozka.nazov, 'Bezpečnostná kľučka'), eq(katalogPolozka.modulKod, 'dvere')))
+    expect(klucka?.dodavatelId).toBe(klucky!.id)
+    const auditDodavatelov = await db().select().from(auditLog).where(and(eq(auditLog.entita, 'dodavatel'), eq(auditLog.operacia, 'cennik.import')))
+    expect(auditDodavatelov.map((a) => [a.pole, a.zdroj])).toEqual([
+      [null, 'import'],
+      [null, 'import'],
+    ])
     const [zarubnaDb] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.nazov, 'ZÁRUBŇA OBLÔŽKOVÁ'))
     expect(zarubnaDb).toMatchObject({ udaje: expect.objectContaining({ vyrobca: 'Sapeli' }) })
     const ceny = await db().select().from(katalogCena).where(eq(katalogCena.katalogPolozkaId, zarubnaDb!.id))
@@ -163,7 +192,8 @@ describe('import', () => {
     const n2 = ok(await nahladImportuCennika(formular(subor, 'cennik-dvere.xlsx'))).nahlad
     expect(n2.nove).toEqual([])
     expect(n2.zmenene).toEqual([])
-    expect(n2.bezZmeny).toHaveLength(13)
+    expect(n2.noviDodavatelia).toEqual([])
+    expect(n2.bezZmeny).toHaveLength(15)
   })
 
   it('CSV vo Windows-1250 s „;“ a desatinnou čiarkou; párovanie podľa názvu a konfigurátora; chýbajúci názov', async () => {

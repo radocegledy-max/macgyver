@@ -23,6 +23,7 @@ import {
 } from '@/lib/db/schema'
 import type { StavZakazky, VerziaRozpoctuRiadok, ZakazkaKlientRiadok, ZakazkaRiadok, ZdrojZmeny } from '@/lib/db/typy'
 import type { VysledokImportu, ZdrojPolozky } from '@/lib/import'
+import { cisloPonukyZakazky } from '@/lib/klient/zostav'
 import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { hlavickaZRozpoctu, kanonicke, riadkyZRozpoctu, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
@@ -536,24 +537,27 @@ export async function archivujZakazkuDb(tx: DbAleboTransakcia, zakazkaId: string
 }
 
 /**
- * Odoslanie verzie = uzamknutie (kto, kedy). Uzamknutú verziu triggery v DB nedovolia meniť (RZ001).
- * Zákazka v stave Rozpracované prejde do stavu Odoslané.
+ * Odoslanie verzie = uzamknutie (kto, kedy) a pridelenie čísla ponuky `<číslo zákazky>/<číslo verzie>` (uložené, aby
+ * sa vydaná ponuka už nikdy neprečíslovala; dovtedy sa odvodzuje). Uzamknutú verziu triggery v DB nedovolia meniť
+ * (RZ001). Zákazka v stave Rozpracované prejde do stavu Odoslané.
  */
 export async function odosliVerziuDb(tx: DbAleboTransakcia, verziaId: string, ktoId: string | null): Promise<VerziaRozpoctuRiadok> {
   const [v] = await tx.select().from(verziaRozpoctu).where(eq(verziaRozpoctu.id, verziaId)).for('update')
   if (!v) throw new ChybaDat('neexistuje', 'Verzia rozpočtu neexistuje.')
   if (v.uzamknutaKedy) throw new ChybaDat('zamknute', 'Verzia je už odoslaná (uzamknutá).')
+  const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, v.zakazkaId)).for('update')
   const kedy = new Date()
+  const cisloPonuky = v.cisloPonuky ?? (z ? cisloPonukyZakazky(z.cislo, v.cislo) : null)
   const [u] = await tx
     .update(verziaRozpoctu)
-    .set({ stav: 'odoslana', uzamknutaKedy: kedy, uzamkolId: ktoId, zmenilId: ktoId })
+    .set({ stav: 'odoslana', uzamknutaKedy: kedy, uzamkolId: ktoId, zmenilId: ktoId, cisloPonuky })
     .where(eq(verziaRozpoctu.id, verziaId))
     .returning()
-  const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, v.zakazkaId)).for('update')
   const k: KontextAuditu = { ktoId, zakazkaId: v.zakazkaId, verziaId, zdroj: 'rucne', operacia: 'verzia.odosli' }
   const zaznamy: ZaznamAuditu[] = [
     { ...zaznam(k, 'verzia', verziaId, 'odoslana', 'stav'), staraHodnota: v.stav },
     { ...zaznam(k, 'verzia', verziaId, kedy.toISOString(), 'uzamknutaKedy'), staraHodnota: null },
+    ...(cisloPonuky !== v.cisloPonuky ? [{ ...zaznam(k, 'verzia', verziaId, cisloPonuky, 'cisloPonuky'), staraHodnota: v.cisloPonuky }] : []),
   ]
   if (z?.stav === 'rozpracovane') {
     await tx.update(zakazka).set({ stav: 'odoslane', zmenilId: ktoId }).where(eq(zakazka.id, v.zakazkaId))

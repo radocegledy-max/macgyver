@@ -4,8 +4,8 @@
  * Server actions Správy (docs/KONCEPT-2.md §4): cenník, import / export cenníka, uloženie položky zákazky do cenníka,
  * cenník modulu pre konfigurátor, dodávatelia, číselníky, nastavenia konfigurátorov, texty ponuky a história zmien.
  *
- * Oprávnenia (lib/data/sprava/pristup.ts): zapisuje iba Admin; cenník, dodávateľov, číselníky a cenník modulu číta
- * Admin aj Rozpočtár; nastavenia konfigurátorov a históriu iba Admin; texty ponuky a poradie dlaždíc každý prihlásený.
+ * Oprávnenia (lib/data/sprava/pristup.ts): zapisuje iba Admin (výnimka: „Uložiť do cenníka“ smie aj Rozpočtár);
+ * cenník, dodávateľov, číselníky a cenník modulu číta Admin aj Rozpočtár; nastavenia konfigurátorov a históriu iba Admin; texty ponuky a poradie dlaždíc každý prihlásený.
  * Každá akcia overí vstup Zod schémou (lib/sprava/vstupy.ts) a vráti `{ ok: true, … }` alebo
  * `{ ok: false, dovod, sprava }` so slovenskou hláškou – nikdy vnútorné detaily. Prehľad: docs/sprava-rozhranie.md.
  */
@@ -55,7 +55,7 @@ import { filtreHistorieDb, historiaZmienDb } from '@/lib/data/sprava/historia'
 import { citajSuborCennika, exportCennikaDb, naplanujImport, pouziPlanImportu } from '@/lib/data/sprava/import'
 import { nastaveniaKonfiguratorovDb, upravNastavenieKonfiguratoraDb, zobrazenieKonfiguratorovDb, zoradKonfiguratoryDb } from '@/lib/data/sprava/konfiguratory'
 import { nacitajTextyPonukyDb, ulozTextyPonukyDb } from '@/lib/data/sprava/ponuka'
-import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy } from '@/lib/data/sprava/pristup'
+import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy, zapisZKonfiguratora } from '@/lib/data/sprava/pristup'
 import { OdkazNeulozeny, ulozDoCennikaDb } from '@/lib/data/sprava/zakazka'
 import type {
   CennikModulu,
@@ -283,15 +283,16 @@ export async function exportCennika(format: 'xlsx' | 'csv', filter: VstupFiltraC
 /**
  * „Uložiť do cenníka“ z položky zákazky: nová položka cenníka s cenou, alebo nová cena existujúcej (zdroj
  * `zakazka`). Odkaz `katalogPolozkaId` do položky zákazky: so `zapisatOdkaz` ho uloží server v tej istej transakcii
- * (dávka, kontrola verzie riadku), inak vráti operáciu na `obchod.vykonaj` – Admin (zápis do cenníka).
+ * (dávka, kontrola verzie riadku), inak vráti operáciu na `obchod.vykonaj` – Admin aj Rozpočtár (ostatná správa
+ * cenníka iba Admin).
  */
 export async function ulozDoCennika(vstup: VstupUlozeniaDoCennika): Promise<Odpoved<VysledokUlozeniaDoCennika>> {
-  return zapisSpravy<VysledokUlozeniaDoCennika>(
+  return zapisZKonfiguratora<VysledokUlozeniaDoCennika>(
     'ulozDoCennika',
-    async (admin) => {
+    async (pouzivatel) => {
       const v = ulozDoCennikaSchema.safeParse(vstup)
       if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
-      return { ok: true, ...(await db().transaction((tx) => ulozDoCennikaDb(tx, v.data, admin.id))) }
+      return { ok: true, ...(await db().transaction((tx) => ulozDoCennikaDb(tx, v.data, pouzivatel.id))) }
     },
     {
       prelozit: (e) => {
