@@ -14,7 +14,7 @@
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Modul, Polozka, Rozpocet, Sekcia, Vymera } from '@/lib/kalkulacia'
 import type { Databaza, DbAleboTransakcia } from '@/lib/db/klient'
-import { aiNavrh, auditLog, modul, polozka, pouzivatel, sekcia, ulozenaDavka, verziaRozpoctu, vymera } from '@/lib/db/schema'
+import { aiNavrh, auditLog, katalogPolozka, modul, polozka, pouzivatel, sekcia, ulozenaDavka, verziaRozpoctu, vymera } from '@/lib/db/schema'
 import {
   aplikujDavku,
   dotknuteEntity,
@@ -99,6 +99,7 @@ const POLIA_POLOZKY = [
   'rabat',
   'zapocitana',
   'udaje',
+  'katalogPolozkaId',
 ] as const satisfies readonly (keyof Polozka)[]
 const POLIA_SEKCIE = ['nazov', 'poradie'] as const satisfies readonly (keyof Sekcia)[]
 const POLIA_VYMERY = ['nazov', 'mj', 'poradie', 'hodnota', 'vyraz'] as const satisfies readonly (keyof Vymera)[]
@@ -434,6 +435,22 @@ async function zapisZmeny(k: Kontext, stare: Entity, nove: Entity, novyRozpocet:
   }
 }
 
+/**
+ * Odkazy na cenník, ktoré dávka zapisuje (nová položka alebo zmenený `katalogPolozkaId`), musia existovať – inak by
+ * zápis zlyhal na cudzom kľúči. Vráti hlášku o prvom chýbajúcom, inak null.
+ */
+async function chybajuciCennik(tx: DbAleboTransakcia, stare: Entity, nove: Entity): Promise<string | null> {
+  const ids = new Set<string>()
+  for (const [id, { p }] of nove.polozky) {
+    if (p.katalogPolozkaId !== null && stare.polozky.get(id)?.p.katalogPolozkaId !== p.katalogPolozkaId) ids.add(p.katalogPolozkaId)
+  }
+  if (ids.size === 0) return null
+  const existuju = await tx.select({ id: katalogPolozka.id }).from(katalogPolozka).where(inArray(katalogPolozka.id, [...ids]))
+  const najdene = new Set(existuju.map((r) => r.id))
+  const chyba = [...ids].find((id) => !najdene.has(id))
+  return chyba ? `Položka cenníka „${chyba}“ neexistuje – načítajte cenník znova.` : null
+}
+
 /** Typy operácií podľa entity (do AuditLogu, napr. „polozka.uprav“ alebo „polozka.pridaj, polozka.uprav“). */
 function operaciePodlaEntity(davka: Davka): Map<KlucEntity, string> {
   const mapa = new Map<KlucEntity, string[]>()
@@ -507,6 +524,10 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
 
       const aplikovane = aplikujDavku(stav.rozpocet, davka.operacie)
       if (!aplikovane.ok) return neplatne(aplikovane.chyba.sprava)
+      const stareEntity = entity(stav.rozpocet)
+      const noveEntity = entity(aplikovane.rozpocet)
+      const bezCennika = await chybajuciCennik(tx, stareEntity, noveEntity)
+      if (bezCennika) return neplatne(bezCennika)
 
       // AI návrh tejto verzie: dávka musí niesť presne jeho operácie a návrh musí čakať; v tej istej
       // transakcii sa označí ako prijatý (kto, kedy). Iné navrhId (napr. bez záznamu) sa uloží iba pri dávke.
@@ -538,7 +559,7 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
         audit: [],
         verzie: {},
       }
-      await zapisZmeny(k, entity(stav.rozpocet), entity(aplikovane.rozpocet), aplikovane.rozpocet)
+      await zapisZmeny(k, stareEntity, noveEntity, aplikovane.rozpocet)
 
       // dotknuté entity bez skutočnej zmeny ostávajú na svojej verzii
       for (const kluc of dotknute) {

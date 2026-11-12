@@ -81,6 +81,7 @@ function polozkaZ(p: NovaPolozka, sekciaId: string, poradie: number): Polozka {
     rabat: kanonickeN(p.rabat),
     zapocitana: p.zapocitana,
     udaje: { ...p.udaje },
+    katalogPolozkaId: p.katalogPolozkaId,
   }
 }
 

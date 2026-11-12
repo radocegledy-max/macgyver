@@ -218,6 +218,7 @@ const NAZVY_POLI: Record<string, string> = {
   cennikovaCena: 'Cenníková cena',
   rabat: 'Rabat',
   zapocitana: 'Započítaná do súčtu',
+  katalogPolozkaId: 'Položka cenníka',
   poradie: 'Poradie',
   modul: 'Modul',
   sekcia: 'Sekcia',

@@ -541,6 +541,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
       rabat: p.rabat && cislo(p.rabat),
       zapocitana: !p.mimoSuctu,
       udaje: p.udaje,
+      katalogPolozkaId: null,
     }
   })
 
