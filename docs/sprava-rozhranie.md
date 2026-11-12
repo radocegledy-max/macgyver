@@ -18,8 +18,9 @@ a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4). Stav k 12.
   `{ ok: false, dovod: 'pristup' | 'neexistuje' | 'zamknute' | 'neplatne' | 'konflikt' | 'chyba', sprava: string }`.
   `sprava` je hotová slovenská veta na zobrazenie (nikdy SQL ani stack). Neprihlásený používateľ = presmerovanie na
   /prihlasenie (výnimka Next.js, nezachytávať).
-- **Oprávnenia**: zapisuje iba **Admin**. **Rozpočtár** číta cenník, dodávateľov, číselníky, cenník modulu
-  a hľadanie v cenníku (a exportuje cenník). **Čitateľ** zo Správy nedostane nič (`pristup`) – okrem textov ponuky
+- **Oprávnenia**: zapisuje iba **Admin** – výnimka: **„Uložiť do cenníka“** (`ulozDoCennika`) z konfigurátora smie
+  aj **Rozpočtár** (nová položka cenníka alebo nový cenový záznam so zdrojom `zakazka`; história cien ostáva).
+  **Rozpočtár** číta cenník, dodávateľov, číselníky, cenník modulu a hľadanie v cenníku (a exportuje cenník). **Čitateľ** zo Správy nedostane nič (`pristup`) – okrem textov ponuky
   a poradia dlaždíc (tie potrebuje každý). Nastavenia konfigurátorov a História zmien číta iba Admin.
 - **Čísla** sú desatinné reťazce s bodkou (`Cislo`, napr. `"12.5"`, prirážka a rabat ako podiel `"0.2"` = 20 %).
   **Vstupy z polí** (ceny, množstvá, percentá) sa posielajú **tak, ako ich používateľ napísal** (`"12,50"`,
@@ -72,7 +73,7 @@ dodavatel, zdrojZakazka: { id, nazov } | null, vytvoril` (meno).
 |---|---|---|---|---|
 | `cennikModulu(modulKod, { prirazka? })` | kód modulu; `prirazka` = prirážka modulu **zákazky** ako podiel (`"0.25"`), vynechaná = predvolená zo Správy | `CennikModulu` = `{ modulKod, prirazka, datum, sekcie: SekciaKonfiguratora[], dodavatelia, pocetPoloziek }` | A, R | Celý cenník modulu jedným volaním (bez N+1): sekcie šablóny v poradí (aj prázdne), potom sekcie mimo šablóny, nakoniec „nezaradené“ (iba ak niečo majú); v sekcii položky podľa `poradie` a názvu; iba aktívne položky s aktuálnou cenou. |
 | `hladajVCenniku(dotaz, { modulKod?, limit?, prirazka? })` | text, kód modulu (jeho položky prvé), limit 1–100 (20) | `{ polozky: PolozkaKonfiguratora[] }` | A, R | Našepkávanie pre „Vlastná položka“ z cenníka celej firmy. Prázdny dotaz → `[]`. |
-| `ulozDoCennika(vstup)` | `VstupUlozeniaDoCennika`: `verziaId, modulKod, polozkaId` (položka zákazky), `ciel: { druh: 'nova', katalogPolozkaId?, sekcia? } \| { druh: 'existujuca', katalogPolozkaId }`, `platnostOd?`, `zapisatOdkaz?: { davkaId, ocakavanaVerziaPolozky }` | `VysledokUlozeniaDoCennika` = `{ katalogPolozkaId, cenaId \| null, novaPolozka, operacie, ulozenie }` | **A** | „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“: nová položka cenníka s cenou zo zákazky (zdroj `zakazka`), alebo nová cena existujúcej (iba ak sa líši). Viď nižšie. |
+| `ulozDoCennika(vstup)` | `VstupUlozeniaDoCennika`: `verziaId, modulKod, polozkaId` (položka zákazky), `ciel: { druh: 'nova', katalogPolozkaId?, sekcia? } \| { druh: 'existujuca', katalogPolozkaId }`, `platnostOd?`, `zapisatOdkaz?: { davkaId, ocakavanaVerziaPolozky }` | `VysledokUlozeniaDoCennika` = `{ katalogPolozkaId, cenaId \| null, novaPolozka, operacie, ulozenie }` | **A, R** | „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“: nová položka cenníka s cenou zo zákazky (zdroj `zakazka`), alebo nová cena existujúcej (iba ak sa líši). Viď nižšie. |
 
 `PolozkaKonfiguratora` = `PolozkaCennikaZaklad` (`id, nazov, mj, udaje, dodavatel, predvoleneMnozstvo,
 predvolenaVazba, cena: { nakupMj, cennikovaCena, rabat } | null`) + `kod, modulKod, sekcia, poradie, cenaPlatiOd,
@@ -96,7 +97,9 @@ až do `polozka.katalog_polozka_id`; Späť ho zachová.
 
 Cena do cenníka: režim `list` → cenníková cena a rabat (nákup = efektívny z enginu); inak nákup / MJ; `predajMj` =
 predaj z enginu. Dodávateľ sa spáruje podľa názvu (text položky). Položka bez ceny: pri `existujuca` → `neplatne`.
-Zápis do cenníka smie **iba Admin** (KONCEPT-2 §4) – Rozpočtár dostane `pristup`.
+Smie **Admin aj Rozpočtár** (KONCEPT-2 §4); Čitateľ dostane `pristup` („Máte prístup len na čítanie – položku ani
+cenu do cenníka uložiť nemôžete.“). Ostatná správa cenníka (úprava, archivácia, ceny, import, hromadné zmeny) ostáva
+iba Adminovi – preto v konfigurátore Rozpočtár položku cenníka iba založí alebo jej pridá cenu, neupravuje ju.
 
 ### Dodávatelia
 

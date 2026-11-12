@@ -71,7 +71,7 @@ náhľad). Čitateľ vidí Konfigurátor iba na čítanie.
 ## 4. Správa (nová časť, v hlavnej navigácii „Správa“)
 
 Jedna časť s bočnou navigáciou. Zapisovať smie Admin; Rozpočtár cenník, dodávateľov a číselníky vidí (číta), ostatné
-nie. Čitateľ Správu nevidí.
+nie. Rozpočtár smie z konfigurátora uložiť položku alebo cenu do cenníka; história cien ostáva. Čitateľ Správu nevidí.
 
 | Obrazovka | Obsah |
 |---|---|
