@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   // trasovanie ho nenájde a bez neho sa Chromium nespustí. Statické rezy písiem číta lib/export/pdf/pisma.ts.
   outputFileTracingIncludes: {
     '/api/export/pdf': ['./node_modules/playwright-core/browsers.json', './lib/export/pdf/pisma/*.woff2'],
+    // Nastavenia: logo SVG sa pred uložením vykreslí v tom istom Chromiu do PNG (lib/nastavenia/logo.ts)
+    '/nastavenia': ['./node_modules/playwright-core/browsers.json'],
   },
   poweredByHeader: false,
   reactStrictMode: true,
