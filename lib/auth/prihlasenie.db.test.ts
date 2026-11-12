@@ -6,7 +6,7 @@ import { vycistiDatabazu } from '../db/testy/pomocky.ts'
 import { cookiesZOdpovede, novaIp, poziadavkaAuth, prihlas, zalozTestovacieho } from './testy/pomocky.ts'
 import { tajomstvoZUri, totpKod } from './testy/totp.ts'
 import { HLAVICKA_CESTY } from './cesty.ts'
-import { zalozPrvehoAdmina } from './prvy-admin.ts'
+import { obnovHesloZoServera, zalozPrvehoAdmina } from './prvy-admin.ts'
 import { auth } from './server.ts'
 import {
   aktivujPouzivatela,
@@ -303,6 +303,29 @@ describe('správa používateľov (admin)', () => {
     const { cookie } = await prihlas('admin@firma.sk', prvy.docasneHeslo)
     akoPoziadavka(cookie)
     expect(await ciel(vyzadujRolu('admin'))).toBe('/zmena-hesla')
+  })
+
+  it('obnova hesla zo servera: nové dočasné heslo, staré neplatí, relácie zaniknú, zmena hesla je povinná', async () => {
+    const u = await zalozTestovacieho('admin')
+    await prihlas(u.email, u.heslo)
+    expect(await db().select().from(relacia).where(eq(relacia.userId, u.id))).toHaveLength(1)
+
+    const vysledok = await obnovHesloZoServera(auth(), db(), `  ${u.email.toUpperCase()} `)
+    expect(vysledok).toMatchObject({ stav: 'obnovene', id: u.id, email: u.email, rola: 'admin' })
+    if (vysledok.stav !== 'obnovene') return
+    expect(vysledok.docasneHeslo).toMatch(/^[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){3}$/)
+    expect(await db().select().from(relacia).where(eq(relacia.userId, u.id))).toEqual([])
+    expect((await db().select().from(pouzivatel).where(eq(pouzivatel.id, u.id)))[0]?.musiZmenitHeslo).toBe(true)
+    expect((await prihlas(u.email, u.heslo)).odpoved.status).toBe(401)
+
+    const { cookie, odpoved } = await prihlas(u.email, vysledok.docasneHeslo)
+    expect(odpoved.status).toBe(200)
+    akoPoziadavka(cookie)
+    expect(await ciel(vyzadujRolu('admin'))).toBe('/zmena-hesla')
+  })
+
+  it('obnova hesla zo servera: neznámy e-mail nič nezmení', async () => {
+    expect(await obnovHesloZoServera(auth(), db(), 'nikto@firma.sk')).toEqual({ stav: 'neexistuje', email: 'nikto@firma.sk' })
   })
 })
 

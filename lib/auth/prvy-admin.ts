@@ -45,3 +45,32 @@ export async function zalozPrvehoAdmina(
   })
   return { stav: 'zalozeny', id: user.id, email: user.email, docasneHeslo }
 }
+
+export type VysledokObnovyHesla =
+  | { stav: 'obnovene'; id: string; email: string; rola: string; docasneHeslo: string }
+  | { stav: 'neexistuje'; email: string }
+  | { stav: 'bezHesla'; id: string; email: string }
+
+/**
+ * Obnova hesla zo servera (skript `scripts/obnov-heslo.ts`) – pre prípad, že heslo zabudol jediný admin a v aplikácii
+ * mu ho nemá kto obnoviť. Robí to isté ako reset adminom (`resetujHeslo`): nové dočasné heslo, zánik všetkých
+ * relácií a vynútená zmena hesla pri ďalšom prihlásení. Bez relácie, preto priamo cez kontext Better Auth.
+ */
+export async function obnovHesloZoServera(a: Auth, databaza: Databaza, emailVstup: string): Promise<VysledokObnovyHesla> {
+  const email = emailVstup.trim().toLowerCase()
+  const [u] = await databaza
+    .select({ id: pouzivatel.id, email: pouzivatel.email, rola: pouzivatel.role })
+    .from(pouzivatel)
+    .where(eq(pouzivatel.email, email))
+    .limit(1)
+  if (!u) return { stav: 'neexistuje', email }
+
+  const kontext = await a.$context
+  if (!(await kontext.internalAdapter.findCredentialAccount(u.id))) return { stav: 'bezHesla', id: u.id, email: u.email }
+
+  const docasneHeslo = vygenerujDocasneHeslo()
+  await kontext.internalAdapter.updatePassword(u.id, await kontext.password.hash(docasneHeslo))
+  await kontext.internalAdapter.updateUser(u.id, { musiZmenitHeslo: true })
+  await kontext.internalAdapter.deleteUserSessions(u.id)
+  return { stav: 'obnovene', id: u.id, email: u.email, rola: u.rola, docasneHeslo }
+}
