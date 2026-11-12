@@ -35,7 +35,7 @@ Zdroj: `docs/dizajn/artboardy/Main.dc.html` (1 872 riadkov, jeden komponent so s
 | Obrazovka | Trasa | Poznámka |
 |---|---|---|
 | Rozcestník | `/` | hero s pretáčaním sumy, štítky, pás skupín, 3D maketa, „Zostáva doriešiť“, filtre, 4 skupiny dlaždíc, dlaždica Zhrnutie |
-| Konfigurátor | `/modul/[kod]` | prekrytie nad rozcestníkom; Stavba – práca kompletná, moduly 2 – 18 hlavička a súčty |
+| Konfigurátor | `/modul/[kod]` | prekrytie nad rozcestníkom; jeden generický konfigurátor pre všetkých 18 modulov (R49), Stavba – práca je jeho inštancia |
 | Zhrnutie | `/zhrnutie` | v dizajne „modul 19“ v tom istom prekrytí (štatistiky, prstenec skupín, tabuľka modulov) |
 | Výmery zákazky | `/vymery` | zadané a odvodené výmery, väzby |
 | Prehľad zákaziek | `/zakazky` | karty zákaziek |
@@ -167,13 +167,17 @@ Zákazka: náklad 55 472,01 €, bez DPH **66 131,21 €**, DPH 15 210,18 €, s
 | R34 | Prehľad zákaziek: zoznam kariet podľa dizajnu, počet so skloňovaním. |
 | R35 | Sprievodca: polia ostávajú ako v dizajne, hodnoty ponúka `datalist` (typ: byt / dom / komerčný priestor; rozsah: kompletná / čiastočná / iba zariadenie; štandard: základný / stredný / vyšší). Pribudne pole Poznámka. |
 | R40 | Náhľad pre klienta a PDF sa vykresľujú z objektu, ktorý nákup, prirážku ani zisk vôbec neobsahuje. Zostavuje ho server. |
-| R41 | Asistent je v Stavbe; moduly 2 – 18 ho dostanú s obsahom mriežky v ďalších zadaniach. |
+| R41 | Asistent je vo všetkých moduloch (FAB a panel, kontrola, príkazy, návrhy cien a duchové riadky pre otvorený modul; texty s názvom modulu). |
 | R43 | Pod 768 px začína prekrytie konfigurátora a Zhrnutia na 116 px (pod oboma riadkami navigácie), nie na 64 px: v prototype je tlačidlo „Rozcestník“ a hlavička panela asistenta trvalo pod druhým riadkom lišty. |
 | R44 | Prístupný názov dlaždíc rozcestníka a riadkov tabuľky Zhrnutia je ich viditeľný text v poradí (WCAG 2.5.3), napr. „01 13,4 % zákazky Stavba – práca 8 893,58 € 4 bez ceny“; `aria-label` z dizajnu (Main:1444, Main:1492), ktorý viditeľný text neobsahoval, sa nepoužíva. Vzhľad bez zmeny. |
 | R45 | Výmery zákazky: tlačidlo ⋯ na karte (úprava výrazu, odstránenie výmery) a „Pridať výmeru“ – operácie `vymera.*` potrebujú ovládanie; poskladané z prvkov dizajnu. |
 | R46 | Sprievodca: pole „Názov zákazky“ pred založením (nová zákazka potrebuje názov, AI sa neposiela) a časť „Poradie krokov“ v pláne. PROMPT §6 poradie krokov nemenuje, žiada ho starší prompt (staršie zadanie, riadok 50) – doplnok plánu, dizajn ho nemá. |
 | R47 | Náhľad pre klienta a PDF: sumy riadkov sa rozpočítajú na centy metódou najväčších zvyškov (`lib/klient/zaokruhlenie.ts`), aby súčet riadkov dal súčet sekcie z enginu; riadok sa preto môže líšiť o 0,01 € od samostatne zaokrúhlenej hodnoty (napr. 130,81 € namiesto 130,80 €). Čaká na potvrdenie zadávateľa. |
 | R48 | Stavba: „Pridať poznámku“ a „Pridať splátku“ (riadok ako „Pridať položku“, R23), odstránenie krížikom (ghost + ikona ako Zavrieť) a viacriadkové pole udalosti splátky (písmo, riadkovanie a zalomenie ako text pod podielom v dizajne). Sprievodca: tiché riadky upozornení nad plánom (R28), čo sa z odhadu nedá určiť. |
+| R49 | Jeden generický konfigurátor pre všetkých 18 modulov (`KonfiguratorModulu`, `KonfiguratorProvider` s kódom modulu): rovnaká lišta (prirážka, Interné / Pre klienta, Späť), mriežka so stĺpcami Stavby (Množstvo · Nákup / MJ · Predaj / MJ), sekcie, detail riadku s režimom ceny, duchové riadky, Poznámky, Termín, Platobné podmienky, náhľad Pre klienta a asistent. Stavba je jeho inštancia, nie osobitná vetva; zástupný blok modulov 2 – 18 (Main:663 – 668) sa nepoužíva. Artboard pre moduly 2 – 18 nie je – platí vzor Stavby 1 : 1 (triedy, texty, rozostupy). |
+| R50 | Pás „Výmery bytu“ sa zobrazí iba v module, ktorý má aspoň jednu položku s väzbou na výmeru (vo vzorovej zákazke iba Stavba); počíta sa z obchodu, takže sa objaví s prvou väzbou a zmizne s poslednou bez obnovenia stránky. Väzbu vytvára rozpočtár v detaile riadku (R53). |
+| R51 | Predvolene sú otvorené sekcie s upozornením (ako v Stavbe, Handoff:188) – sekcia s položkou, ktorú hlási engine (bez ceny, bez množstva, mimo súčtu, prirážka pod minimom, chybná väzba); ak modul žiadnu takú nemá, otvorí sa prvá sekcia. |
+| R52 | Skoky fungujú pre každý modul: paleta Ctrl K hľadá položky všetkých modulov („Položka · Dvere“) a otvorí správny modul na riadku; „Zostáva doriešiť“ na rozcestníku otvorí modul na prvej položke s upozornením (bez ceny alebo bez množstva; focus do Množstva, ak chýba, inak do Nákup / MJ); Výmery skočia na naviazanú položku v jej module; „Doplniť cenu“ a ďalšia položka bez ceny fungujú v každom module. Štítok stavu v hlavičke („N položiek bez ceny“ aj „chýbajú množstvá“) je tlačidlo na ďalšiu položku s upozornením. |
 
 ---
 

@@ -2,6 +2,8 @@
 
 Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commitu b03e065; posledná zmena kódu – viacriadkové pole udalosti splátky (35d53df) – je premeraná zvlášť (Platobné podmienky: pixely, výšky, axe, kontrast, klávesnica, E2E Stavby). Ďalšie commity menia iba dokumentáciu. Zapracované je predchádzajúce kolo (vetva `kontrola`, build bb675a4); čo som v záverečnom kole znova nemeral, je pri tom uvedené. Zadanie: PROMPT bod 9 (vizuálna kontrola, Lighthouse) a 3.10 (prístupnosť).
 
+**Doplnok – vetva `moduly-jadro` (12. 11. 2026):** konfigurátory 2 – 18 už nemajú zástupný blok z dizajnu (Main:663 – 668, „[KONFIGURÁTOR NN · … – obsah vznikne podľa vzoru …]“) – všetkých 18 modulov používa ten istý konfigurátor ako Stavba (ANALYZA R49 – R52). Artboard pre moduly 2 – 18 dizajn nemá, platí vzor Stavby 1 : 1. Merania nižšie vznikli ešte so zástupným blokom (napr. stav „Zdravotechnika“ v axe); Stavba sa zovšeobecnením nezmenila – snímky pred / po pri 1440 a 390 px vo svetlom režime (úvod, všetky sekcie s detailom riadku, panel asistenta, Pre klienta; 40 úsekov) sú **na pixel zhodné**. Jediná zmena vzhľadu je v hlavičke modulu pri dlhom jednoslovnom názve (tabuľka „Opravené pri kontrole“).
+
 ## Ako sa porovnávalo
 
 - **Aplikácia:** zostavená verzia (`build` + `start`) na `127.0.0.1:3328`, testovacia DB so vzorovou zákazkou (`e2e/priprava`), prihlásený rozpočtár, AI mock.
@@ -16,6 +18,7 @@ Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commi
 
 | Obrazovka | Šírka | Režim | Rozdiel | Oprava |
 |---|---|---|---|---|
+| Konfigurátory 4, 14 – hlavička modulu (`moduly-jadro`) | 390 | oba | názov „Elektrospotrebiče“ (jedno slovo, 28 px) pretiekol z karty hlavičky o 14 px (vodorovný posun prekrytia); „Elektroinštalácia“ sa zmestila tesne | `wrap-break-word` na nadpise – slovo, ktoré sa nezmestí na riadok, sa zalomí; kratšie názvy (aj Stavba) bez zmeny |
 | Stavba – panel asistenta | všetky | oba | `<aside role="dialog">` (Main:750): rola `dialog` na `<aside>` nie je povolená (axe `aria-allowed-role`) | `<section role="dialog">` – vzhľad bez zmeny, `<header>` panela ostáva mimo landmarku „banner“ |
 | Konfigurátory 1 – 18, Zhrnutie – hlavička modulu | všetky | oba | `<header>` mimo sekčného obsahu = druhý „banner“ vnorený v prekrytí (axe `landmark-banner-is-top-level`) | `<header role="none">` |
 | Sprievodca (Termín), Stavba – Termín „Dátumy“ | všetky | oba | tlačidlo kalendára v poli dátumu dostane focus Tabom bez akéhokoľvek obrysu (pole má vtedy iba `:focus-within`; rovnako v prototype) – WCAG 2.4.7 | `input[type=date]:focus-within` má rovnaký obrys ako `:focus-visible` |
