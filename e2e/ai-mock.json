@@ -58,6 +58,31 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": "<prikaz>pridaj hydroizoláciu do sprchového kúta",
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_polozky",
+              "vstup": {
+                "modul": "stavba-praca",
+                "sekciaId": "{{sekcia:Práce obkladačské}}",
+                "polozky": [{ "predmet": "Hydroizolácia sprchového kúta", "mj": "m2" }],
+                "dovod": "Sprchový kút potrebuje hydroizoláciu pod obklad."
+              }
+            }
+          ]
+        },
+        { "text": "Navrhujem pridať hydroizoláciu sprchového kúta do sekcie Práce obkladačské. Cenu a množstvo doplňte." }
+      ]
+    },
+    {
+      "ucel": "poradca",
+      "obsahuje": "<prikaz>qwerty",
+      "kroky": [{ "text": "" }]
+    },
+    {
+      "ucel": "poradca",
       "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
     },
     {

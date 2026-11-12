@@ -453,6 +453,23 @@ describe('návrhy (AI, príkaz, plán sprievodcu)', () => {
     expect(o.stav().rozpocet).toEqual(VZOR)
   })
 
+  it('„Prijať všetky“: návrhy so značkou = jeden krok Späť, ale každý vlastnou dávkou so svojím id', async () => {
+    const server = simulovanyServer(VZOR)
+    const o = obchod(VZOR, server.ulozit)
+    ok(o.pridajNavrh({ id: 'c39', zdroj: 'ai', nazov: 'r39', operacie: doplnCenu(VZOR, S, r(39), '35') }))
+    ok(o.pridajNavrh({ id: 'c40', zdroj: 'ai', nazov: 'r40', operacie: doplnCenu(VZOR, S, r(40), '12') }))
+    ok(o.prijmiNavrh('c39', { znacka: 'vsetky-1' }))
+    ok(o.prijmiNavrh('c40', { znacka: 'vsetky-1' }))
+    expect([o.stav().navrhy, o.stav().historia.spat, predajStavby(o)]).toEqual([[], 1, '9062.78'])
+    await o.cakajNaUlozenie()
+    expect(server.prijate.map((d) => [d.zdroj, d.navrhId])).toEqual([
+      ['ai', 'c39'],
+      ['ai', 'c40'],
+    ])
+    ok(o.spat())
+    expect(predajStavby(o)).toBe('8893.58')
+  })
+
   it('zamietnutie, neznámy návrh, chybný návrh, návrh, ktorý prestal platiť', () => {
     const o = obchod(M, simulovanyServer(M).ulozit)
     expect(o.pridajNavrh({ id: 'zly', zdroj: 'ai', nazov: 'x', operacie: [{ typ: 'polozka.odstran', modul: 'm1', id: 'nie' }] })).toEqual({

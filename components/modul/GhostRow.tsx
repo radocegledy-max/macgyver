@@ -1,16 +1,13 @@
 'use client'
 
+import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
 import { AiTag } from '@/components/ui/AiTag'
+import { navrhPolozky } from '@/lib/asistent/pohlad'
 import { eur, fpr, NB } from '@/lib/kalkulacia'
-import { klucPolozky } from '@/lib/operacie'
 import type { Navrh } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 
-/** Návrh, ktorý sa týka iba tejto položky (duchový riadok); návrh pre viac položiek patrí panelu asistenta. */
-export function navrhPolozky(navrhy: readonly Navrh[], id: string): Navrh | undefined {
-  const kluc = klucPolozky(id)
-  return navrhy.find((n) => n.entity.length === 1 && n.entity[0] === kluc)
-}
+export { navrhPolozky }
 
 export type GhostRowProps = {
   navrh: Navrh
@@ -21,9 +18,11 @@ export type GhostRowProps = {
 
 /**
  * Duchový riadok návrhu AI (Main:521–534, rozbor §3.3.5): nákup / MJ a predaj / MJ stará → nová hodnota, rozdiel
- * predaja v € a odôvodnenie so zdrojom (`navrh.nazov`), Prijať / Zamietnuť. Všetky čísla sú z rozdielu, ktorý spočítal
- * engine (`navrh.rozdiel`). Návrh bez hodnoty (rozdiel sa nedá spočítať) ukáže zástupné texty a Prijať je neaktívne.
- * Návrhy pridáva asistent cez `obchod.pridajNavrh`; prijatie = jedna dávka, jedno Späť.
+ * predaja v € a odôvodnenie so zdrojom (`navrh.nazov`, pri návrhu ceny „Zdroj: …“), Prijať / Zamietnuť. Všetky čísla
+ * sú z rozdielu, ktorý spočítal engine (`navrh.rozdiel`). Návrh bez hodnoty (rozdiel sa nedá spočítať) ukáže zástupné
+ * texty a Prijať je neaktívne. Návrhy pridáva asistent cez `obchod.pridajNavrh`; prijatie = jedna dávka, jedno Späť,
+ * zamietnutie aj na serveri (asistent si položku zapamätá a jej cenu znova nenavrhne). Bez práva meniť (rola Len
+ * na čítanie, odoslaná alebo staršia verzia) tlačidlá nie sú – ako „Doplniť cenu“ v mriežke.
  */
 export function GhostRow({ navrh, polozkaId, mj }: GhostRowProps) {
   const obchod = useObchod()
@@ -50,19 +49,21 @@ export function GhostRow({ navrh, polozkaId, mj }: GhostRowProps) {
         <span className="font-semibold">{ok && rozdiel ? (rozdiel.startsWith('-') ? '' : '+') + eur(rozdiel) : '[ROZDIEL]'}</span>
       </span>
       <span className="min-w-0 flex-1 basis-56 text-[13px] text-ink-2">{ok ? navrh.nazov : navrh.chyba || '[ODÔVODNENIE A ZDROJ NÁVRHU]'}</span>
-      <span className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => obchod.prijmiNavrh(navrh.id)}
-          disabled={!ok || !upravy}
-          className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-        >
-          Prijať
-        </button>
-        <button type="button" onClick={() => obchod.zamietniNavrh(navrh.id)} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">
-          Zamietnuť
-        </button>
-      </span>
+      {upravy && (
+        <span className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => obchod.prijmiNavrh(navrh.id)}
+            disabled={!ok}
+            className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
+          >
+            Prijať
+          </button>
+          <button type="button" onClick={() => zamietniNavrhVsade(obchod, navrh.id, polozkaId)} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">
+            Zamietnuť
+          </button>
+        </span>
+      )}
     </div>
   )
 }
