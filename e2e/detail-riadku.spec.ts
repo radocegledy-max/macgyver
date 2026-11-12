@@ -197,7 +197,12 @@ test.describe('detail riadku – jadro', () => {
     await expect(detail(r)).toContainText('Množstvo je naviazané na výmeru „Podlaha – laminát“. Prepísaním množstva sa väzba preruší.')
     await expect(detail(r).getByText(/^MJ nesedí/)).toHaveCount(0)
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne(eur(naviazane.vysledok.moduly[PODLAHA]!.predaj.zaokruhlene)))
-    await expect(koren.locator('li').filter({ hasText: /^Podlaha – laminát/ })).toContainText('1 položka')
+    const cip = koren.locator('li').filter({ hasText: /^Podlaha – laminát/ })
+    await expect(cip).toContainText('1 položka')
+    // čip výmery zvýrazní naviazaný riadok
+    await cip.hover()
+    await expect(r).toHaveClass(/bg-\(--g-soft\)/)
+    await expect(riadok(page, SOKEL)).not.toHaveClass(/bg-\(--g-soft\)/)
 
     // položka s inou MJ: tiché upozornenie, MJ sa nemení
     await page.keyboard.press('Escape')
