@@ -18,6 +18,13 @@ export const BEZ_PRAVA: ChybaOdpovede = {
   sprava: 'Máte prístup len na čítanie – zmeny nemôžete ukladať.',
 }
 
+/** Nastavenia a správa používateľov – iba rola Admin. */
+export const IBA_ADMIN: ChybaOdpovede = {
+  ok: false,
+  dovod: 'pristup',
+  sprava: 'Nemáte oprávnenie. Nastavenia a používateľov spravuje iba administrátor.',
+}
+
 export const ZAMKNUTA: ChybaOdpovede = {
   ok: false,
   dovod: 'zamknute',
@@ -44,6 +51,7 @@ export function odpovedZChyby(e: unknown, kde: string): ChybaOdpovede {
   if (e instanceof ChybaPrevodu) return chyba('neplatne', e.message)
   const kod = kodChybyDb(e)
   if (kod === 'RZ001') return ZAMKNUTA
+  if (kod === 'RZ002') return chyba('konflikt', 'Aplikácia musí mať aspoň jedného aktívneho admina.')
   if (kod === '40001' || kod === '40P01' || kod === '55P03') {
     return chyba('konflikt', 'Rozpočet práve upravuje niekto iný. Skúste to znova.')
   }

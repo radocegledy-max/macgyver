@@ -1,6 +1,28 @@
 {
-  "popis": "Nahrané odpovede Claude API pre E2E (AI_MOCK_SUBOR=e2e/ai-mock.json). Formát a zástupné id: lib/ai/mock.ts.",
+  "popis": "Nahrané odpovede Claude API pre E2E (AI_MOCK_SUBOR=e2e/ai-mock.json, predvolene z playwright.config.ts). Formát a zástupné id: lib/ai/mock.ts. Scenár s „obsahuje“ patrí pred všeobecný scenár toho istého účelu (vyhrá prvý zhodný).",
   "scenare": [
+    {
+      "ucel": "sprievodca",
+      "obsahuje": "E2E-AI-NEDOSTUPNA",
+      "kroky": [{ "chyba": "nedostupne" }]
+    },
+    {
+      "ucel": "sprievodca",
+      "obsahuje": "Priložený je PDF výkres",
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_vymery",
+              "vstup": { "vymery": [{ "kod": "steny", "hodnota": "150", "dovod": "Odčítané z priloženého PDF výkresu." }] }
+            }
+          ]
+        },
+        {
+          "text": "{\"dovodVyberu\":\"Plocha stien je odčítaná z priloženého PDF výkresu; konfigurátory podľa vzorovej zákazky.\",\"kroky\":[\"Overiť výmery z výkresu na obhliadke.\",\"Doplniť ceny položiek bez ceny.\",\"Odoslať ponuku.\"],\"otazky\":[\"Zodpovedá výkres skutočnému stavu?\",\"Mení sa dispozícia bytu?\",\"Ostávajú pôvodné okná?\"]}"
+        }
+      ]
+    },
     {
       "ucel": "sprievodca",
       "kroky": [

@@ -10,8 +10,19 @@ import { PoleFormulara, RiadokStavu, type Hlasenie } from './spolocne'
  * Úprava názvu zákazky a údajov klienta (nad rámec dizajnu): polia v štýle Sprievodcu. Osobné údaje klienta
  * (meno, adresa, e-mail, telefón) sú iba tu – AI ani náhľad pre klienta ich odtiaľto nedostanú.
  * Súbežná úprava: `verziaRiadku` zákazky, ktorú používateľ videl (konflikt = hláška).
+ *
+ * Admin tu navyše zapína a vypína AI asistenta pre zákazku (PROMPT bod 6) – zaškrtávacie políčko ako v Sprievodcovi
+ * (Main:327). Ostatné roly ho nevidia (server zmenu `aiPovolene` od nich odmietne).
  */
-export function UpravaZakazky({ karta, onHotovo }: { karta: KartaZakazky; onHotovo: (sprava: string | null) => void }) {
+export function UpravaZakazky({
+  karta,
+  admin = false,
+  onHotovo,
+}: {
+  karta: KartaZakazky
+  admin?: boolean
+  onHotovo: (sprava: string | null) => void
+}) {
   const [udaje, setUdaje] = useState({
     nazov: karta.nazov,
     meno: karta.klient.meno ?? '',
@@ -19,6 +30,7 @@ export function UpravaZakazky({ karta, onHotovo }: { karta: KartaZakazky; onHoto
     email: karta.klient.email ?? '',
     telefon: karta.klient.telefon ?? '',
   })
+  const [aiPovolene, setAiPovolene] = useState(karta.aiPovolene)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const zmen = (k: keyof typeof udaje) => (e: React.ChangeEvent<HTMLInputElement>) => setUdaje((u) => ({ ...u, [k]: e.target.value }))
 
@@ -32,7 +44,11 @@ export function UpravaZakazky({ karta, onHotovo }: { karta: KartaZakazky; onHoto
         setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
         const v = await upravZakazku(
           karta.id,
-          { nazov: udaje.nazov, klient: { meno: udaje.meno, adresa: udaje.adresa, email: udaje.email, telefon: udaje.telefon } },
+          {
+            nazov: udaje.nazov,
+            klient: { meno: udaje.meno, adresa: udaje.adresa, email: udaje.email, telefon: udaje.telefon },
+            ...(admin && aiPovolene !== karta.aiPovolene ? { aiPovolene } : {}),
+          },
           karta.verziaRiadku,
         )
         if (v.ok) onHotovo(`Údaje zákazky „${udaje.nazov.trim()}“ sú uložené.`)
@@ -54,6 +70,22 @@ export function UpravaZakazky({ karta, onHotovo }: { karta: KartaZakazky; onHoto
         <PoleFormulara popis="Telefón" type="tel" inputMode="tel" value={udaje.telefon} onChange={zmen('telefon')} />
       </div>
       <p className="mt-2 px-1 text-xs text-ink-2">Kontakty klienta sa zobrazujú iba tu, asistent AI ich nedostane.</p>
+      {admin && (
+        <div className="mt-2">
+          <label className="flex min-h-11 items-center gap-3 rounded-xl px-1 text-sm hover:bg-card-2">
+            <input
+              type="checkbox"
+              checked={aiPovolene}
+              onChange={(e) => setAiPovolene(e.currentTarget.checked)}
+              className="size-5 shrink-0 accent-(--g-ink)"
+            />
+            AI asistent pre túto zákazku
+          </label>
+          <p className="px-1 text-xs text-ink-2">
+            Vypnutý asistent sa v zákazke neponúka; kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ho vypnete v Nastaveniach.
+          </p>
+        </div>
+      )}
       <RiadokStavu hlasenie={hlasenie} />
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="submit" size="md" disabled={hlasenie?.druh === 'pracuje'}>

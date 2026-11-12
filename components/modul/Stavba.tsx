@@ -14,6 +14,7 @@ import { StavUkladania } from './StavUkladania'
 import { useStavba } from './StavbaKontext'
 import { TermCard } from './TermCard'
 import { UndoButton } from './UndoButton'
+import { UpozorneniePrirazky } from './UpozorneniePrirazky'
 import { ViewToggle } from './ViewToggle'
 import { VymeryBytu } from './VymeraChip'
 
@@ -121,6 +122,7 @@ export function Stavba({ nahladPreKlienta }: StavbaProps) {
         <UndoButton />
       </div>
       <StavUkladania />
+      {zobrazenie === 'interne' && <UpozorneniePrirazky />}
 
       {zobrazenie === 'interne' ? (
         <>

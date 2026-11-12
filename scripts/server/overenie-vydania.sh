@@ -27,18 +27,23 @@ set -a; . ./.env; set +a
 case "$DATABASE_URL_TEST" in */macguyver_test) ;; *) echo "DATABASE_URL_TEST musí byť macguyver_test." >&2; exit 1 ;; esac
 
 # Prostredie skúšobného slotu: prepíše databázu a adresu z .env (druhý EnvironmentFile má prednosť).
+# AI sa v skúšobnom slote NIKDY nevolá naostro: odpovede dáva mock z e2e/ai-mock.json (služba nevidí /home,
+# preto kópia v zdieľanom priečinku).
+MOCK="$ZAKLAD/shared/tmp/ai-mock.json"
+install -m 640 -o root -g macguyver e2e/ai-mock.json "$MOCK"
 umask 077
 cat > "$ZAKLAD/sloty/test.env" <<ENV
 PORT=$PORT
 DATABASE_URL=$DATABASE_URL_TEST
 APP_URL=http://127.0.0.1:$PORT
 BETTER_AUTH_URL=http://127.0.0.1:$PORT
+AI_MOCK_SUBOR=$MOCK
 ENV
 
 upratat() {
   if [ "${NECHAT_BEZAT:-0}" != 1 ]; then
     systemctl stop macguyver@test 2>/dev/null || true
-    rm -f "$ZAKLAD/sloty/test"
+    rm -f "$ZAKLAD/sloty/test" "$MOCK"
     printf 'PORT=%s\n' "$PORT" > "$ZAKLAD/sloty/test.env"
   else
     echo "Slot test beží ďalej na http://127.0.0.1:$PORT (zastav: systemctl stop macguyver@test)."

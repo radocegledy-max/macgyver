@@ -26,6 +26,7 @@ export default async function ZakazkyStranka() {
         aktivnaId={aktivny?.zakazka.id ?? null}
         aktivnaVerziaId={aktivny?.verzia.id ?? null}
         upravy={upravy}
+        admin={pouzivatel.rola === 'admin'}
       />
     </main>
   )

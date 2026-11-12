@@ -1,0 +1,146 @@
+# Nasadenie a prevádzka – Rozpočet (MacGuyver)
+
+Aplikácia beží na **https://macguyver.napadovo.sk** na serveri `panel.obrazkovo.store` (46.224.112.15). Server je zdieľaný s ďalšími ostrými webmi (ESPRO, Drevessio a iné), preto je nasadenie urobené tak, aby sa ich nedotklo.
+
+Všetky príkazy sa spúšťajú ako `root` z koreňa repozitára `/home/obrazkovo/MacGuyver`.
+
+## 1. Ako to beží
+
+| Vrstva | Riešenie |
+|---|---|
+| Doména a HTTPS | web doména v Hestii (používateľ `obrazkovo`), nginx šablóna `macguyver`, certifikát Let's Encrypt (obnovuje Hestia), vynútené HTTPS a HSTS |
+| Aplikácia | Next.js (standalone) ako systemd služba `macguyver@<slot>` pod používateľom `macguyver`, iba na `127.0.0.1` |
+| Sloty | `a` = port 3310, `b` = port 3311 (beží vždy jeden, pri nasadení sa striedajú), `test` = port 3319 (skúšky) |
+| Databáza | PostgreSQL 16 na localhoste, databáza `macguyver`, rola `macguyver` (limit 40 spojení) |
+| PDF | Chromium z `/srv/macguyver/browsers` spúšťaný aplikáciou na požiadanie v pieskovisku |
+| Tajomstvá | `/home/obrazkovo/MacGuyver/.env` (práva 600, mimo gitu); číta ich systemd pri štarte služby |
+
+Priečinky v `/srv/macguyver`:
+
+| Cesta | Obsah |
+|---|---|
+| `releases/<čas>-<verzia>/` | vydania (posledných 5) |
+| `sloty/a`, `sloty/b`, `sloty/test` | odkazy na vydanie, ktoré v slote beží; `sloty/*.env` = port slotu |
+| `aktivny-slot` | ktorý slot práve obsluhuje doménu |
+| `shared/` | jediné miesto, kam smie aplikácia zapisovať (nahraté súbory, dočasný domov) |
+| `browsers/` | Chromium pre PDF a testy |
+| `zalohy/` | zálohy databázy (iba root) |
+| `wt/` | pracovné kópie repozitára pri vývoji |
+
+## 2. Čo sa na serveri zmenilo
+
+1. **Hestia:** pridaná web doména `macguyver.napadovo.sk` (bez aliasov), vlastná proxy šablóna `macguyver.tpl` / `macguyver.stpl` v `/usr/local/hestia/data/templates/web/nginx/` (zdroj: `deploy/hestia/`), certifikát Let's Encrypt, vynútené HTTPS, HSTS, stránka údržby `udrzba.html` v koreni domény.
+2. **Používateľ a priečinky:** systémový používateľ `macguyver` (bez prihlásenia) a `/srv/macguyver`.
+3. **PostgreSQL:** rola `macguyver`, databázy `macguyver` (ostrá) a testovacie `macguyver_test`, `macguyver_hub_test`, `macguyver_stavba_test`, `macguyver_w3_test`, `macguyver_w4_test`.
+4. **systemd:** `/etc/systemd/system/macguyver@.service` (zdroj: `deploy/systemd/`).
+5. **cron a logrotate:** `/etc/cron.d/macguyver-zaloha`, `/etc/logrotate.d/macguyver` (zdroj: `deploy/cron/`, `deploy/logrotate/`).
+
+Nič iné sa nemenilo. Oproti pôvodnému zadaniu sa **zámerne nerobilo**: Docker a Caddy (porty 80 a 443 drží nginx Hestie), ufw (firewall spravuje Hestia), vypnutie root SSH a hesiel, zmena časového pásma servera (ostáva UTC; aplikácia počíta v `Europe/Bratislava`), používateľ `deploy`. Dôvod: zásahy do celého servera by ohrozili ostatné weby.
+
+Kontrola, že ostatné weby odpovedajú (spúšťa ju aj nasadenie pred sebou a po sebe):
+
+```bash
+scripts/server/kontrola-webov.sh
+```
+
+## 3. Aktualizácia aplikácie
+
+```bash
+scripts/deploy.sh
+```
+
+Skript nasadzuje vetvu `main` (strom musí byť čistý) a robí postupne: kontrolu ostatných webov → inštaláciu závislostí → typecheck, lint, testy → build → nové vydanie → **zálohu databázy** (`zalohy/pred-nasadenim-…`, posledných 10) → migrácie → seed vzorovej zákazky (iba ak chýba) → štart v druhom slote → kontrolu `/api/zdravie` so správnou verziou → prepnutie a zastavenie starého slotu → upratanie starých vydaní → kontrolu ostatných webov.
+
+Nasadenie je bez výpadku: nginx má oba porty a na zastavený slot dostane „connection refused“, takže požiadavku hneď pošle na druhý. Ak nové vydanie nenabehne, starý slot beží ďalej a skript skončí chybou.
+
+| Príkaz | Kedy |
+|---|---|
+| `scripts/deploy.sh --skuska` | skúška celého postupu v slote `test`, bez migrácií a bez prepnutia |
+| `scripts/deploy.sh --bez-kontrol` | núdzové nasadenie bez typechecku, lintu a testov |
+| `scripts/server/overenie-vydania.sh [testy]` | spustí práve bežiace vydanie v slote `test` nad **testovacou** databázou a pustí naň E2E testy |
+| `scripts/navrat.sh` | vypíše vydania na serveri |
+| `scripts/navrat.sh <vydanie>` | návrat k staršiemu vydaniu bez výpadku |
+
+Návrat nemení databázu. Ak nové vydanie prinieslo migráciu, ktorú staré nepozná, obnov aj databázu zo zálohy pred nasadením (časť 5).
+
+Prvé nasadenie na čistej databáze navyše potrebuje admina (heslo sa vypíše raz a pri prvom prihlásení sa musí zmeniť):
+
+```bash
+export PATH=/opt/node22/bin:$PATH
+corepack pnpm vytvor-admina <e-mail> "<Meno Priezvisko>"
+```
+
+## 4. Tajomstvá a nastavenia
+
+`.env` (vzor s komentármi je `.env.example`):
+
+| Premenná | Význam |
+|---|---|
+| `APP_URL`, `BETTER_AUTH_URL` | verejná adresa aplikácie |
+| `DATABASE_URL` | ostrá databáza |
+| `DATABASE_URL_TEST` | testovacia databáza (názov musí končiť `_test`) |
+| `BETTER_AUTH_SECRET` | tajomstvo relácií; zmena odhlási všetkých |
+| `ANTHROPIC_API_KEY` | kľúč Claude API; bez neho aplikácia funguje a asistent oznámi, že AI nie je dostupná |
+| `ANTHROPIC_MODEL` | model (predvolene `claude-sonnet-5-5`) |
+| `TZ` | `Europe/Bratislava` |
+
+Po zmene `.env` reštartuj bežiaci slot: `systemctl restart macguyver@$(cat /srv/macguyver/aktivny-slot)` (pár sekúnd ukazuje doména stránku údržby).
+
+Údaje firmy do PDF, sadzba DPH, prirážky, limity AI a používatelia sa spravujú v aplikácii v **Nastaveniach** (iba rola Admin).
+
+## 5. Zálohy a obnova
+
+- **Nočná záloha:** každý deň o 00:45 UTC `scripts/zaloha.sh` (cron): `pg_dump` do `/srv/macguyver/zalohy/macguyver-<čas>.dump` + kontrolný súčet, overenie čitateľnosti, nahraté súbory ako `…-subory.tar.gz`, **30 dní histórie**. Denník: `/srv/macguyver/zalohy/zaloha.log`.
+- **Pred každým nasadením:** `pred-nasadenim-<čas>-<verzia>.dump`.
+- **Mimo servera:** ak existuje `/srv/macguyver/zalohy/.mimo-servera` s jedným riadkom `pouzivatel@server:/cesta` (napr. Hetzner Storage Box, prihlásenie SSH kľúčom roota), záloha sa tam po vytvorení skopíruje cez `rsync`. Zatiaľ nie je nastavené.
+
+Skúška obnovy (nič ostré nemení: obnoví poslednú zálohu do dočasnej databázy, porovná počty riadkov s ostrou a dočasnú zmaže):
+
+```bash
+scripts/obnova.sh --skuska                # posledná nočná záloha
+scripts/obnova.sh --skuska <súbor.dump>   # konkrétna záloha
+```
+
+Vyskúšané 12. 11. 2026: počty riadkov v 11 kľúčových tabuľkách, migrácie aj triggery sedeli.
+
+Obnova naostro (prepíše ostrú databázu; skript si najprv urobí poistnú zálohu súčasného stavu a pýta potvrdenie):
+
+```bash
+systemctl stop macguyver@a macguyver@b
+scripts/obnova.sh --naostro /srv/macguyver/zalohy/<súbor.dump>
+systemctl start macguyver@$(cat /srv/macguyver/aktivny-slot)
+```
+
+## 6. Logy a stav
+
+| Čo | Kde |
+|---|---|
+| Aplikácia | `journalctl -u 'macguyver@*' -f` (rotuje journald) |
+| Prístupy a chyby nginx | `/var/log/apache2/domains/macguyver.napadovo.sk.log`, `….error.log` (rotuje Hestia) |
+| Zálohy | `/srv/macguyver/zalohy/zaloha.log` |
+| Zdravie | `curl https://macguyver.napadovo.sk/api/zdravie` → `{ ok, db, verzia, cas }`; pri nedostupnej databáze stav 503 |
+| Služba | `systemctl status macguyver@$(cat /srv/macguyver/aktivny-slot)` |
+
+Služba sa pri páde sama reštartuje (`Restart=always`) a po reštarte servera nabehne aktívny slot. Má obmedzenú pamäť (2 GB) a nižšiu prioritu procesora, aby nevytlačila ostatné weby.
+
+## 7. Keď sa niečo pokazí
+
+| Príznak | Postup |
+|---|---|
+| Doména ukazuje „Rozpočet sa práve aktualizuje“ | aplikácia nebeží: `systemctl status macguyver@$(cat /srv/macguyver/aktivny-slot)`, `journalctl -u 'macguyver@*' -n 100` |
+| Po nasadení chyby | `scripts/navrat.sh` a návrat k predošlému vydaniu |
+| Hestia prestavala domény (aktualizácia) a doména nejde | over, že šablóny existujú: `ls /usr/local/hestia/data/templates/web/nginx/macguyver.*`; ak nie: `cp deploy/hestia/macguyver.{tpl,stpl} /usr/local/hestia/data/templates/web/nginx/ && v-change-web-domain-proxy-tpl obrazkovo macguyver.napadovo.sk macguyver "" yes` |
+| Chýba stránka údržby | `cp deploy/hestia/udrzba.html /home/obrazkovo/web/macguyver.napadovo.sk/public_html/` |
+| PDF sa nevytvorí | `journalctl -u 'macguyver@*' \| grep 'PDF:'`; over `ls /srv/macguyver/browsers` |
+| Admin zabudol heslo | iný admin mu ho obnoví v Nastavenia › Používatelia; ak iný nie je, spusti `corepack pnpm vytvor-admina` s novým e-mailom |
+
+## 8. Vývoj na tomto serveri
+
+Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`).
+
+GitHub Actions nie sú zapojené: repozitár nemá vzdialený pôvod a nasadzuje sa priamo zo servera skriptom, ktorý robí tie isté kontroly. Ak pribudne vzdialený repozitár, `scripts/deploy.sh` si pred nasadením sám stiahne zmeny (`git pull --ff-only`).
+
+## 9. Otvorené
+
+- **fail2ban** je na serveri nefunkčný od 7. 11. 2026 (týka sa celého servera, nie tejto aplikácie). Prihlásenie do aplikácie má vlastné obmedzenie počtu pokusov.
+- **Zálohy mimo servera** čakajú na prístup k úložisku.

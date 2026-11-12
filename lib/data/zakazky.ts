@@ -14,6 +14,7 @@ import { stavZakazky } from '@/lib/db/schema'
 import type { PrehladHarku, ProblemImportu } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { overVolbu } from './jadro/aktivna'
+import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
 import { nacitajRiadkyVerzii } from './jadro/riadky'
 import {
@@ -55,10 +56,12 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
       const zakazky = await aktivneZakazky(tx, { archivovane })
       const ids = zakazky.flatMap((z) => (z.verzia ? [z.verzia.id] : []))
       const riadky = await nacitajRiadkyVerzii(tx, ids)
+      // odznak „N z M bez upozornení“ rátá aj „prirážku pod minimom“ z Nastavení (ako rozcestník)
+      const minimalnaPrirazka = await minimalnaPrirazkaDb(tx)
       return zakazky.map(({ zakazka, klient, verzia, pocetVerzii, zmena }) => {
         const prazdne = { moduly: [], sekcie: [], polozky: [], vymery: [] }
         const sumy: SumyZakazky | null = verzia
-          ? sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(verzia, riadky.get(verzia.id) ?? prazdne)))
+          ? sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(verzia, riadky.get(verzia.id) ?? prazdne), { minimalnaPrirazka }))
           : null
         return {
           id: zakazka.id,
@@ -78,6 +81,7 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
           zmenene: { kedy: zmena.kedy.toISOString(), kto: zmena.ktoMeno },
           archivovana: zakazka.archivovanaKedy?.toISOString() ?? null,
           verziaRiadku: zakazka.verziaRiadku,
+          aiPovolene: zakazka.aiPovolene,
         }
       })
     },
@@ -220,16 +224,20 @@ export type ZmenyZakazkyVstup = z.input<typeof zmenyZakazkySchema>
 /**
  * Úprava údajov zákazky (názov, stav, AI) a klienta (meno, adresa, e-mail, telefón, poznámka).
  * `ocakavanaVerzia` = `verziaRiadku` zákazky, ktorú používateľ videl – pri súbežnej zmene `konflikt`.
+ * AI pre zákazku (`aiPovolene`) zapína a vypína iba Admin (PROMPT bod 6).
  */
 export async function upravZakazku(
   zakazkaId: string,
   zmeny: ZmenyZakazkyVstup,
   ocakavanaVerzia?: number,
 ): Promise<Odpoved<{ verziaRiadku: number }>> {
-  return zapis('upravZakazku', async (ktoId) => {
+  return zapis('upravZakazku', async (ktoId, pouzivatel) => {
     if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
     const overeny = zmenyZakazkySchema.safeParse(zmeny)
     if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
+    if (overeny.data.aiPovolene !== undefined && pouzivatel.rola !== 'admin') {
+      return chyba('pristup', 'AI asistenta pre zákazku zapína a vypína iba administrátor.')
+    }
     const { zakazka } = await db().transaction((tx) => upravZakazkuDb(tx, zakazkaId, overeny.data, ktoId, ocakavanaVerzia))
     return { ok: true, verziaRiadku: zakazka.verziaRiadku }
   })

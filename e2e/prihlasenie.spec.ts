@@ -1,5 +1,5 @@
 import { BEZ_PRIHLASENIA, emailZmenyHesla, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
-import { otvorStranku } from './priprava/hydratacia'
+import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { expect, test } from './priprava/test'
 
 // Prihlásenie, stráž trás a CSP. Používateľov zakladá globálna príprava (e2e/priprava).
@@ -54,7 +54,8 @@ test.describe('bez prihlásenia', () => {
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()
     await expect(page).toHaveURL(/\/ucet$/)
     await expect(page.getByRole('heading', { name: 'Môj účet' })).toBeVisible()
-    await expect(page.getByText('Len na čítanie')).toBeVisible()
+    // rola v karte Prihlasovacie údaje (to isté je aj nad nadpisom a v pätičke shellu)
+    await expect(page.getByRole('main').getByText('Len na čítanie', { exact: true })).toBeVisible()
   })
 
   test('vynútená zmena hesla: kým ho nezmení, pustí ho iba na zmenu hesla', async ({ page }, testInfo) => {
@@ -91,7 +92,9 @@ test.describe('bez prihlásenia', () => {
     await page.getByRole('button', { name: 'Prihlásiť sa' }).click()
     await expect(page.getByRole('heading', { name: 'Môj účet' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Odhlásiť sa', exact: true }).click()
+    // tlačidlo karty „Prihlásené zariadenia“ (to isté je aj v pätičke shellu – e2e/nastavenia.spec.ts)
+    await pockajNaHydrataciu(page)
+    await page.getByRole('main').getByRole('button', { name: 'Odhlásiť sa', exact: true }).click()
     await expect(page).toHaveURL(/\/prihlasenie$/)
     await page.goto('/ucet')
     await expect(page).toHaveURL(/\/prihlasenie\?spat=%2Fucet/)

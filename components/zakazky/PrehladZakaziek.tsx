@@ -23,6 +23,8 @@ export type PrehladZakaziekProps = {
   aktivnaVerziaId: string | null
   /** rola smie zakladať a meniť (Admin, Rozpočtár) */
   upravy: boolean
+  /** Admin – v úprave zákazky aj vypínač AI pre zákazku */
+  admin?: boolean
 }
 
 /**
@@ -33,7 +35,7 @@ export type PrehladZakaziekProps = {
  * a klienta, archivácia s „Vrátiť“, archivované zákazky na obnovenie, verzie rozpočtu a ich porovnanie, tiché
  * riadky stavu. Rola Len na čítanie vidí iba zoznam, verzie a porovnanie.
  */
-export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, aktivnaVerziaId, upravy }: PrehladZakaziekProps) {
+export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, aktivnaVerziaId, upravy, admin = false }: PrehladZakaziekProps) {
   const router = useRouter()
   const karty = useMemo(() => zakazky.map((z) => kartaZakazky(z, aktivnaId)), [zakazky, aktivnaId])
   const archiv = useMemo(() => archivovane.map((z) => kartaZakazky(z, null)), [archivovane])
@@ -131,6 +133,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, aktivnaVerzia
               key={k.id}
               karta={k}
               upravy={upravy}
+              admin={admin}
               otvorenaVerziaId={k.aktivna ? aktivnaVerziaId : null}
               panel={panely[k.id] ?? null}
               onPanel={(p) => setPanely((x) => ({ ...x, [k.id]: p }))}

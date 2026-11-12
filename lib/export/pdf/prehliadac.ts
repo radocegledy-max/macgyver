@@ -11,7 +11,7 @@
  *   nedovolí (vývoj, testy). Profil je dočasný priečinok v /tmp (systemd PrivateTmp), HOME je zapisovateľný
  *   /srv/macguyver/shared/domov.
  */
-import type { Browser } from 'playwright-core'
+import type { Browser, Page } from 'playwright-core'
 
 export const MAX_NARAZ = 2
 export const MAX_VO_FRONTE = 8
@@ -132,7 +132,10 @@ function uvolniMiesto() {
   naplanujZatvorenie()
 }
 
-async function vykresli(html: string, zrusene: { stav: boolean }): Promise<Buffer> {
+/** Výstup z načítanej stránky (PDF, PNG). */
+type Vystup = (stranka: Page) => Promise<Buffer>
+
+async function vykresli(html: string, zrusene: { stav: boolean }, vystup: Vystup, viewport?: { width: number; height: number }): Promise<Buffer> {
   let b: Browser
   try {
     b = await ziskajPrehliadac()
@@ -140,7 +143,13 @@ async function vykresli(html: string, zrusene: { stav: boolean }): Promise<Buffe
     console.error(`PDF: prehliadač sa nespustil${e instanceof Error ? ` (${e.message.split('\n')[0]})` : ''}.`)
     throw new ChybaPdf(HLASKY_PDF.prehliadac, 503)
   }
-  const kontext = await b.newContext({ javaScriptEnabled: false, acceptDownloads: false, serviceWorkers: 'block', locale: 'sk-SK' })
+  const kontext = await b.newContext({
+    javaScriptEnabled: false,
+    acceptDownloads: false,
+    serviceWorkers: 'block',
+    locale: 'sk-SK',
+    ...(viewport ? { viewport, deviceScaleFactor: 1 } : {}),
+  })
   try {
     if (zrusene.stav) throw new ChybaPdf(HLASKY_PDF.limit, 504)
     const stranka = await kontext.newPage()
@@ -151,14 +160,7 @@ async function vykresli(html: string, zrusene: { stav: boolean }): Promise<Buffe
     )
     await stranka.goto(ADRESA_DOKUMENTU, { waitUntil: 'load', timeout: LIMIT_MS })
     if (zrusene.stav) throw new ChybaPdf(HLASKY_PDF.limit, 504)
-    const pdf = await stranka.pdf({
-      format: 'A4',
-      printBackground: true,
-      preferCSSPageSize: true,
-      tagged: true,
-      outline: true,
-    })
-    return pdf
+    return await vystup(stranka)
   } finally {
     await kontext.close().catch(() => undefined)
   }
@@ -168,12 +170,47 @@ async function vykresli(html: string, zrusene: { stav: boolean }): Promise<Buffe
  * HTML → PDF (A4). Výnimka je vždy {@link ChybaPdf} so slovenskou hláškou; podrobnosti idú iba do logu servera.
  */
 export async function vykresliPdf(html: string): Promise<Buffer> {
+  return vRade(html, (stranka) =>
+    stranka.pdf({
+      format: 'A4',
+      printBackground: true,
+      preferCSSPageSize: true,
+      tagged: true,
+      outline: true,
+    }),
+  )
+}
+
+/**
+ * HTML → PNG s priehľadným pozadím (rastrovanie loga SVG v Nastaveniach). Okno má presne `sirka` × `vyska` px.
+ * `kontrola` sa spustí pred snímkou (napr. či sa obrázok načítal); `false` = bez snímky, výsledok `null`.
+ * JavaScript stránky je vypnutý, kontrola beží cez Playwright mimo stránky.
+ */
+export async function vykresliPng(
+  html: string,
+  rozmer: { sirka: number; vyska: number },
+  kontrola?: (stranka: Page) => Promise<boolean>,
+): Promise<Buffer | null> {
+  const viewport = { width: rozmer.sirka, height: rozmer.vyska }
+  const png = await vRade(
+    html,
+    async (stranka) => {
+      if (kontrola && !(await kontrola(stranka))) return Buffer.alloc(0)
+      return stranka.screenshot({ type: 'png', omitBackground: true, clip: { x: 0, y: 0, ...viewport } })
+    },
+    viewport,
+  )
+  return png.length > 0 ? png : null
+}
+
+/** Vykreslenie vo fronte zdieľaného prehliadača s časovým limitom. */
+async function vRade(html: string, vystup: Vystup, viewport?: { width: number; height: number }): Promise<Buffer> {
   await obsadMiesto()
   const zrusene = { stav: false }
   let limit: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
-      vykresli(html, zrusene),
+      vykresli(html, zrusene, vystup, viewport),
       new Promise<never>((_, zlyhaj) => {
         limit = setTimeout(() => {
           zrusene.stav = true

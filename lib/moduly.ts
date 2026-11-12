@@ -90,6 +90,10 @@ export const TRASY = {
   zakazky: '/zakazky',
   novy: '/novy',
   modul: (kod: string) => `/modul/${kod}`,
+  /** správa a účet (R20): pätička shellu a paleta Ctrl K, nie horná lišta */
+  ucet: '/ucet',
+  nastavenia: '/nastavenia',
+  pouzivatelia: '/nastavenia/pouzivatelia',
 } as const
 
 /** Trasa, ktorá sa vykresľuje v prekrytí nad rozcestníkom (R13). */

@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { smieUpravovat, vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
 import { COOKIE_AKTIVNEJ, hodnotaVolby, PLATNOST_COOKIE_S } from './jadro/aktivna'
-import { BEZ_PRAVA, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
+import { BEZ_PRAVA, IBA_ADMIN, jeVynimkaNext, odpovedZChyby, type ChybaOdpovede, type Odpoved } from './odpovede'
 
 /** Cookie aktívnej zákazky: iba pre server (httpOnly), cez HTTPS so Secure, rok. */
 export function moznostiCookie() {
@@ -52,5 +52,27 @@ export async function zapis<T extends object>(
   } catch (e) {
     if (jeVynimkaNext(e)) throw e
     return odpovedZChyby(e, kde)
+  }
+}
+
+/**
+ * Akcia správy aplikácie (Nastavenia, Používatelia) – iba rola Admin; Rozpočtár a Len na čítanie dostanú `pristup`
+ * so zrozumiteľnou hláškou (nie výnimku). Výnimky ako pri {@link zapis}; `prelozit` premení vlastné chyby
+ * (napr. správy používateľov) na hlášku skôr než všeobecný preklad.
+ */
+export async function akciaAdmina<T extends object>(
+  kde: string,
+  akcia: (admin: PrihlasenyPouzivatel) => Promise<Odpoved<T>>,
+  moznosti: { obnovit?: boolean; prelozit?: (e: unknown) => ChybaOdpovede | null } = {},
+): Promise<Odpoved<T>> {
+  const pouzivatel = await vyzadujPouzivatela()
+  if (pouzivatel.rola !== 'admin') return IBA_ADMIN
+  try {
+    const vysledok = await akcia(pouzivatel)
+    if (vysledok.ok && moznosti.obnovit !== false) obnovStranky()
+    return vysledok
+  } catch (e) {
+    if (jeVynimkaNext(e)) throw e
+    return moznosti.prelozit?.(e) ?? odpovedZChyby(e, kde)
   }
 }

@@ -8,7 +8,9 @@ import { STAV_PRIHLASENIA } from './e2e/priprava/stav'
  * Server pod testom beží proti **testovacej** databáze (DATABASE_URL = DATABASE_URL_TEST), ktorú pred
  * štartom vymaže a zmigruje (`pnpm db:test:obnov`). Globálna príprava (e2e/priprava) založí používateľov
  * troch rol a uloží ich prihlásenie; každý test je predvolene prihlásený ako rozpočtár.
- * S PLAYWRIGHT_BASE_URL beží proti už bežiacemu serveru (musí používať testovaciu DB) a žiadny nespúšťa.
+ * S PLAYWRIGHT_BASE_URL beží proti už bežiacemu serveru (musí používať testovaciu DB a AI mock) a žiadny nespúšťa.
+ * AI: server pod testom nikdy nevolá skutočné Claude API (.env kľúč má) – predvolene nahrané odpovede
+ * z e2e/ai-mock.json (AI_MOCK_SUBOR, formát v lib/ai/mock.ts).
  * Prehliadače sú v PLAYWRIGHT_BROWSERS_PATH (skript test:e2e nastaví /srv/macguyver/browsers).
  */
 if (existsSync('.env')) process.loadEnvFile('.env')
