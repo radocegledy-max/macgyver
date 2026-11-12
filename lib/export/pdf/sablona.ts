@@ -35,11 +35,11 @@ const UNICODE_LATIN =
 const UNICODE_LATIN_EXT =
   'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF'
 
-/** Farby skupín (svetlý režim, app/globals.css): bodka a nadtitulok modulu. */
-const FARBY_SKUPIN = {
+/** Farby skupín (svetlý režim, app/globals.css – stráži test šablóny): bodka a nadtitulok modulu. */
+export const FARBY_SKUPIN = {
   stavba: { g: '#5B74FF', ink: '#3550E6', soft: '#E8ECFF' },
   povrchy: { g: '#FF6B9A', ink: '#C2185B', soft: '#FFE7EF' },
-  interier: { g: '#2CCB97', ink: '#0B7F5A', soft: '#DDF7EE' },
+  interier: { g: '#2CCB97', ink: '#0B7D59', soft: '#DDF7EE' },
   rezia: { g: '#9B6BFF', ink: '#6D3FE0', soft: '#EFE7FF' },
 } as const
 
