@@ -57,7 +57,7 @@ test.afterEach(async ({ page }) => {
 })
 
 async function otvor(page: Page) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, '/modul/stavba-praca')
   await pockajNaHydrataciu(page)

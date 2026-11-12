@@ -35,9 +35,9 @@ function nastavRef<T>(ref: Ref<T> | undefined, hodnota: T | null) {
  * S číslom modulu sa prihlási do zdieľaného prechodu (lib/anim/useSharedTransition): pri otvorení
  * z dlaždice sa roztiahne z nej, pri zatvorení sa do nej zbalí.
  *
- * Odchýlka od dizajnu: pod 768 px má lišta druhý riadok s navigáciou (64 + 52 = 116 px), prototyp však
+ * Odchýlka od dizajnu: pod 1 024 px (Koncept 2, v dizajne pod 768 px) má lišta druhý riadok s navigáciou (64 + 52 = 116 px), prototyp však
  * prekrytie začína vždy na 64 px – horných 52 px prekrytia (aj tlačidlo „Rozcestník“) by bolo trvalo
- * pod lištou. Preto `top-[116px]` pod 768 px a `top-16` od 768 px (R43).
+ * pod lištou. Preto `top-[116px]` pod 1 024 px a `top-16` od 1 024 px (R43).
  *
  * Landmark: prekrytie je `main` – rozcestník (jeho `<main>`) je pod ním `inert`, a klon prekrytia počas zbalenia
  * (useSharedTransition) je `aria-hidden` bez roly, takže `main` je v strome prístupnosti v každom okamihu práve jeden.
@@ -83,7 +83,7 @@ export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 
       // je aj s otvoreným prekrytím práve jeden `main`; <header> hlavičky modulu tak nie je ďalší „banner“
       role="main"
       aria-labelledby={labelledBy}
-      className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots md:top-16"
+      className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots lg:top-16"
     >
       {/* scroll-padding-bottom 96 px: prvok, ktorý dostane focus klávesnicou, sa posunie nad plávajúce tlačidlo asistenta
           (56 px, 20 px od spodku) – inak by ostal čiastočne pod ním (WCAG 2.4.11 / 2.4.12); vzhľad bez zmeny */}

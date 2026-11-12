@@ -56,7 +56,7 @@ test.describe('Admin', () => {
   test('založenie → dočasné heslo raz → prihlásenie dočasným heslom → vynútená zmena hesla', async ({ page, browser, context }) => {
     iba1440()
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await otvorStranku(page, '/nastavenia/pouzivatelia')
+    await otvorStranku(page, '/sprava/pouzivatelia')
     await expect(page.getByRole('heading', { level: 1, name: 'Používatelia' })).toBeVisible()
     const e = email()
     const heslo = await zalozCezUi(page, 'E2E Nová Kolegyňa', e)
@@ -92,7 +92,7 @@ test.describe('Admin', () => {
 
   test('zmena roly, reset hesla, deaktivácia a aktivácia – s potvrdením', async ({ page, browser }) => {
     iba1440()
-    await otvorStranku(page, '/nastavenia/pouzivatelia')
+    await otvorStranku(page, '/sprava/pouzivatelia')
     const e = email()
     const heslo = await zalozCezUi(page, 'E2E Spravovaný', e)
     await page.getByRole('button', { name: 'Hotovo, heslo som odovzdal' }).click()
@@ -150,7 +150,7 @@ test.describe('Admin', () => {
 
   test('poistky: vlastný účet a jediný aktívny admin', async ({ page }) => {
     iba1440()
-    await otvorStranku(page, '/nastavenia/pouzivatelia')
+    await otvorStranku(page, '/sprava/pouzivatelia')
     const ja = riadok(page, POUZIVATELIA_E2E.admin.email)
     await expect(ja).toContainText('vy')
     await ja.getByRole('button', { name: `Upraviť – ${POUZIVATELIA_E2E.admin.meno}` }).click()
@@ -168,7 +168,7 @@ test.describe('Admin', () => {
 test.describe('Rozpočtár', () => {
   test('na Používateľov sa nedostane', async ({ page }) => {
     iba1440()
-    await otvorStranku(page, '/nastavenia/pouzivatelia')
+    await otvorStranku(page, '/sprava/pouzivatelia')
     await expect(page.getByRole('heading', { name: 'Nemáte oprávnenie' })).toBeVisible()
     await expect(page.locator('[data-pouzivatel]')).toHaveCount(0)
     await expect(page.getByText(POUZIVATELIA_E2E.admin.email)).toHaveCount(0)

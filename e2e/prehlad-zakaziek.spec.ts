@@ -5,9 +5,10 @@ import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { zvacsenyZosit } from '../lib/testy/velky-excel.ts'
 
-// Prehľad zákaziek (R34) a verzie rozpočtu: zoznam kariet, aktivácia, založenie zo vzoru, úprava klienta,
-// archivácia a obnovenie, import z Excelu s náhľadom, odoslanie verzie (Stavba potom iba na čítanie), nová verzia,
-// porovnanie verzií po zmene jednej ceny, rola Len na čítanie. Každý test má vlastnú kópiu vzorovej zákazky.
+// Prehľad zákaziek (R34, evidencia z Konceptu 2) a detail zákazky: zoznam, aktivácia kliknutím na názov, založenie
+// zo vzoru, úprava klienta a archivácia v detaile, import z Excelu s náhľadom, odoslanie verzie (Stavba potom iba na
+// čítanie), nová verzia, porovnanie verzií po zmene jednej ceny, rola Len na čítanie. Filtre, hľadanie, triedenie
+// a zmenu stavu testuje e2e/zakazky-evidencia.spec.ts. Každý test má vlastnú kópiu vzorovej zákazky.
 
 const unikni = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -33,11 +34,17 @@ test.afterEach(async () => {
   expect(chyby, 'chyby v konzole prehliadača').toEqual([])
 })
 
-/** Karta zákazky podľa názvu (li s tlačidlom, riadkom akcií a panelmi). */
+/** Riadok zákazky v evidencii podľa názvu. */
 const karta = (page: Page, n = nazov) =>
   page.locator('li[data-zakazka]').filter({ has: page.locator('span', { hasText: new RegExp(`^${unikni(n)}$`) }) })
-/** Hlavné tlačidlo karty (aktivácia). */
-const tlacidloKarty = (page: Page, n = nazov) => karta(page, n).locator(':scope > button')
+/** Názov zákazky v riadku = tlačidlo aktivácie („otvoriť do práce“). */
+const tlacidloKarty = (page: Page, n = nazov) => karta(page, n).getByRole('button').first()
+/** Detail zákazky tejto testovacej zákazky. */
+async function otvorDetail(page: Page) {
+  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await expect(page.getByRole('heading', { level: 1, name: nazov })).toBeVisible()
+  await pockajNaHydrataciu(page)
+}
 const hero = (page: Page) => page.locator('[data-rz="hub"]')
 
 async function otvorPrehlad(page: Page) {
@@ -47,17 +54,17 @@ async function otvorPrehlad(page: Page) {
 
 const VZOR = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
 
-test('zoznam kariet so skloňovaným počtom, zástupné texty klienta; klik aktivuje zákazku a otvorí rozcestník', async ({ page }) => {
+test('zoznam so skloňovaným počtom, zástupné texty klienta; klik na názov aktivuje zákazku a otvorí rozcestník', async ({ page }) => {
   // aktívna je vzorová zákazka (bez cookie by bola aktívna naposledy zmenená = práve založená kópia)
-  await otvorStranku(page, `/zakazky/${VZOR}`)
+  await otvorStranku(page, `/zakazky/${VZOR}/otvorit`)
   await otvorPrehlad(page)
-  await expect(page.getByText(/^\d+\s(zákazka|zákazky|zákaziek)$/)).toBeVisible()
-  await expect(karta(page)).toContainText('verzia 1 · [KLIENT] · [ADRESA]')
+  await expect(page.locator('[data-rz="pocet-zakaziek"]')).toHaveText(/^\d+\s(zákazka|zákazky|zákaziek)$/)
+  await expect(karta(page)).toContainText('[KLIENT] · [ADRESA]')
+  await expect(karta(page)).toContainText('Rozpracovaná')
   await expect(karta(page)).toContainText(/66\s131,21\s€/)
-  await expect(karta(page)).toContainText(/81\s341,39\s€/)
   await expect(karta(page)).toContainText(/10\s659,20\s€/)
-  await expect(karta(page)).toContainText(/\d+ z 18 bez upozornení/)
   await expect(karta(page)).not.toContainText('otvorená')
+  await expect(karta(page).getByRole('link', { name: `Detail – ${nazov}` })).toHaveAttribute('href', `/zakazky/${zakazkaId}`)
   await tlacidloKarty(page).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(hero(page)).toContainText(`Zákazka ${nazov} · verzia 1`)
@@ -84,36 +91,44 @@ test('založenie zákazky zo vzoru otvorí jej rozcestník so zlatými súčtami
   await expect(hero(page)).toContainText(/66\s131,21\s€/)
 })
 
-test('úprava názvu a klienta (meno, adresa, e-mail, telefón)', async ({ page }) => {
-  await otvorPrehlad(page)
-  await pockajNaHydrataciu(page)
-  await karta(page).getByRole('button', { name: `Upraviť – ${nazov}` }).click()
-  const formular = karta(page).getByRole('form', { name: `Upraviť zákazku ${nazov}` })
+test('detail: úprava názvu a klienta (meno, adresa, e-mail, telefón)', async ({ page }) => {
+  await otvorDetail(page)
+  const klient = page.locator('[data-rz="klient-zakazky"]')
+  await klient.getByRole('button', { name: `Upraviť – ${nazov}` }).click()
+  const formular = klient.getByRole('form', { name: `Upraviť zákazku ${nazov}` })
   await formular.getByLabel('Klient', { exact: true }).fill('Ján Novák')
   await formular.getByLabel('Adresa', { exact: true }).fill('Hlavná 1, Bratislava')
   await formular.getByLabel('E-mail', { exact: true }).fill('jan.novak@example.sk')
   await formular.getByLabel('Telefón', { exact: true }).fill('+421 900 123 456')
   await formular.getByRole('button', { name: 'Uložiť' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'sú uložené' })).toBeVisible()
-  await expect(karta(page)).toContainText('verzia 1 · Ján Novák · Hlavná 1, Bratislava')
+  await expect(klient).toContainText('Ján Novák')
+  await expect(klient).toContainText('jan.novak@example.sk')
+  await expect(page.getByRole('main')).toContainText('verzia 1 · Ján Novák · Hlavná 1, Bratislava')
   await page.reload()
   await pockajNaHydrataciu(page)
-  await karta(page).getByRole('button', { name: `Upraviť – ${nazov}` }).click()
-  await expect(karta(page).getByLabel('E-mail', { exact: true })).toHaveValue('jan.novak@example.sk')
-  await expect(karta(page).getByLabel('Telefón', { exact: true })).toHaveValue('+421 900 123 456')
+  await klient.getByRole('button', { name: `Upraviť – ${nazov}` }).click()
+  await expect(klient.getByLabel('E-mail', { exact: true })).toHaveValue('jan.novak@example.sk')
+  await expect(klient.getByLabel('Telefón', { exact: true })).toHaveValue('+421 900 123 456')
+  // v evidencii klient a adresa pod názvom
+  await otvorPrehlad(page)
+  await expect(karta(page)).toContainText('Ján Novák · Hlavná 1, Bratislava')
 })
 
-test('archivácia skryje zákazku, „Vrátiť“ aj „Obnoviť“ ju vrátia', async ({ page }) => {
-  await otvorPrehlad(page)
-  await pockajNaHydrataciu(page)
-  await karta(page).getByRole('button', { name: `Archivovať – ${nazov}` }).click()
-  await expect(karta(page)).toHaveCount(0)
-  const hlaska = page.getByRole('status').filter({ hasText: `Zákazka „${nazov}“ je archivovaná.` })
+test('archivácia v detaile skryje zákazku, „Vrátiť“ aj „Obnoviť“ ju vrátia', async ({ page }) => {
+  await otvorDetail(page)
+  await page.getByRole('button', { name: 'Archivovať zákazku' }).click()
+  const hlaska = page.getByRole('status').filter({ hasText: `Zákazka „${nazov}“ je archivovaná` })
   await expect(hlaska).toBeVisible()
   await hlaska.getByRole('button', { name: 'Vrátiť' }).click()
+  await expect(page.getByRole('status').filter({ hasText: `Zákazka „${nazov}“ je späť v prehľade.` })).toBeVisible()
+  await otvorPrehlad(page)
   await expect(karta(page)).toHaveCount(1)
   // archivovať znova a obnoviť zo zoznamu archivovaných
-  await karta(page).getByRole('button', { name: `Archivovať – ${nazov}` }).click()
+  await otvorDetail(page)
+  await page.getByRole('button', { name: 'Archivovať zákazku' }).click()
+  await expect(page.getByRole('main')).toContainText('archivovaná')
+  await otvorPrehlad(page)
   await expect(karta(page)).toHaveCount(0)
   await page.getByRole('button', { name: /^Archivované zákazky/ }).click()
   // najnovšia archivovaná je prvá (staršie behy testu mohli nechať rovnaký názov)
@@ -169,7 +184,7 @@ test('import z Excelu nad 1 MB prejde (limit tela 10 MB); nad 10 MB slovenská h
 })
 
 test('PDF dodávateľa: telo blízko 10 MB prejde proxy aj kontrolou, nad 10 MB 413 so slovenskou hláškou', async ({ page }) => {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   const origin = new URL(page.url()).origin
   const pdf = (bajtov: number) => Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bajtov - 9, 0x20)])
   const posli = (bajtov: number) =>
@@ -188,10 +203,9 @@ test('PDF dodávateľa: telo blízko 10 MB prejde proxy aj kontrolou, nad 10 MB 
 
 test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej ceny, staršia verzia iba na čítanie', async ({ page }) => {
   test.setTimeout(120_000)
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
-  await otvorPrehlad(page)
-  await karta(page).getByRole('button', { name: `Verzie (1) – ${nazov}` }).click()
-  const verzie = karta(page).locator('[data-rz="verzie"]')
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
+  await otvorDetail(page)
+  const verzie = page.locator('[data-rz="verzie"]')
   await expect(verzie.locator('li[data-verzia="1"]')).toContainText('rozpracovaná')
   await expect(verzie.locator('li[data-verzia="1"]')).toContainText('otvorená')
 
@@ -216,9 +230,13 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
     .evaluateAll((polia) => polia.filter((el) => !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled).length)
   expect(editovatelne).toBe(0)
 
+  // vydaná ponuka: verzia 1 s PDF tej verzie
+  await otvorDetail(page)
+  const vydane = page.locator('[data-rz="vydane-ponuky"]')
+  await expect(vydane.locator('li[data-vydana="1"]')).toContainText(/66\s131,21\s€/)
+  await expect(vydane.locator('li[data-vydana="1"]')).toContainText('E2E Rozpočtár')
+
   // nová verzia (kópia) je otvorená na úpravy
-  await otvorPrehlad(page)
-  await karta(page).getByRole('button', { name: `Verzie (1) – ${nazov}` }).click()
   await verzie.getByRole('button', { name: /^Nová verzia/ }).click()
   await expect(verzie.getByRole('status').filter({ hasText: 'Vytvorená verzia 2' })).toBeVisible()
   await expect(verzie.locator('li[data-verzia="2"]')).toContainText('rozpracovaná')
@@ -234,8 +252,7 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
   await expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 
   // porovnanie verzií
-  await otvorPrehlad(page)
-  await karta(page).getByRole('button', { name: `Verzie (2) – ${nazov}` }).click()
+  await otvorDetail(page)
   await verzie.getByRole('group', { name: 'Porovnanie verzií' }).getByRole('button', { name: 'Porovnať' }).click()
   const porovnanie = verzie.locator('[data-rz="porovnanie"]')
   await expect(porovnanie).toContainText('Verzia 1 → Verzia 2')
@@ -258,14 +275,17 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
 test.describe('Len na čítanie', () => {
   test.use({ storageState: STAV_PRIHLASENIA.citatel })
 
-  test('čitateľ vidí zákazky a verzie, ale nezakladá, neupravuje, nearchivuje ani neodosiela', async ({ page }) => {
+  test('čitateľ vidí zákazky, detail a verzie, ale nezakladá, nemení stav, neupravuje, nearchivuje ani neodosiela', async ({ page }) => {
     await otvorPrehlad(page)
     await expect(karta(page)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Založiť zákazku' })).toHaveCount(0)
-    await expect(karta(page).getByRole('button', { name: /^Upraviť/ })).toHaveCount(0)
-    await expect(karta(page).getByRole('button', { name: /^Archivovať/ })).toHaveCount(0)
-    await karta(page).getByRole('button', { name: `Verzie (1) – ${nazov}` }).click()
-    const verzie = karta(page).locator('[data-rz="verzie"]')
+    await expect(karta(page).locator('select')).toHaveCount(0)
+    await expect(karta(page)).toContainText('Rozpracovaná')
+    await otvorDetail(page)
+    await expect(page.getByRole('button', { name: /^Upraviť/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Archivovať/ })).toHaveCount(0)
+    await expect(page.locator('[data-rz="stav-zakazky"]')).toHaveCount(0)
+    const verzie = page.locator('[data-rz="verzie"]')
     await expect(verzie.locator('li[data-verzia="1"]')).toBeVisible()
     await expect(verzie.getByRole('button', { name: 'Odoslať verziu' })).toHaveCount(0)
     await expect(verzie.getByRole('button', { name: /^Nová verzia/ })).toHaveCount(0)

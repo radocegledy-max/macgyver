@@ -6,7 +6,7 @@ import { otvorStranku } from './priprava/hydratacia'
 
 const sirka = (page: Page) => page.viewportSize()?.width ?? 0
 
-/** Viditeľná navigácia „Obrazovky“ (v lište od 768 px, pod lištou pod 768 px). */
+/** Viditeľná navigácia „Obrazovky“ (v lište od 1 024 px, pod lištou pod 1 024 px). */
 const navigacia = (page: Page) => page.getByRole('navigation', { name: 'Obrazovky' })
 
 const chyby: string[] = []
@@ -67,6 +67,7 @@ test.describe('navigácia', () => {
     const nav = navigacia(page)
     for (const [odkaz, url, nadpis] of [
       ['Výmery', '/vymery', 'Výmery zákazky'],
+      ['Ponuka', '/ponuka', 'Ponuka pre klienta'],
       ['Zákazky', '/zakazky', 'Prehľad zákaziek'],
       ['Nový rozpočet', '/novy', 'Sprievodca s AI plánom'],
       ['Rozcestník', '/', 'Rozcestník'],
@@ -150,7 +151,8 @@ test.describe('paleta Ctrl K', () => {
     await expect(dialog).toBeVisible()
     const vstup = dialog.getByRole('combobox', { name: 'Hľadať konfigurátor, obrazovku alebo položku' })
     await expect(vstup).toBeFocused()
-    await expect(dialog.getByRole('option')).toHaveCount(22)
+    // rozpočtár: 18 konfigurátorov, Zhrnutie, Výmery, Ponuka, Prehľad zákaziek, Nový rozpočet (Správu nevidí)
+    await expect(dialog.getByRole('option')).toHaveCount(23)
 
     await vstup.fill('okna')
     await expect(dialog.getByRole('option')).toHaveCount(1)
@@ -205,7 +207,7 @@ test.describe('paleta Ctrl K', () => {
 })
 
 test.describe('rozloženie lišty', () => {
-  test('mini súčty od 1 360 px, zákazka od 1 280 px, navigácia pod lištou pod 768 px', async ({ page }) => {
+  test('mini súčty od 1 360 px, zákazka od 1 280 px, navigácia pod lištou pod 1 024 px', async ({ page }) => {
     await otvorStranku(page, '/')
     const w = sirka(page)
     const header = page.getByRole('banner')
@@ -225,14 +227,27 @@ test.describe('rozloženie lišty', () => {
     if (w >= 1280) await expect(zakazka).toBeVisible()
     else await expect(zakazka).toBeHidden()
 
-    if (w >= 768) {
+    if (w >= 1024) {
       await expect(navVListe).toBeVisible()
       await expect(navPodListou).toBeHidden()
       await expect(hladat.getByText('Ctrl K')).toBeVisible()
+      // navigácia sa nezužuje ani pri 1 440 px s mini súčtami – žiadny odkaz nepretečie z lišty ani cez súčty
+      const prekryvy = await header.evaluate((h) => {
+        const nav = h.querySelector('nav') as HTMLElement
+        const odkazy = [...nav.querySelectorAll('a')].map((a) => a.getBoundingClientRect())
+        const suctyBox = h.querySelector('dl')?.getBoundingClientRect()
+        const posledny = odkazy.at(-1) as DOMRect
+        return {
+          vnutri: posledny.right <= nav.getBoundingClientRect().right + 0.5,
+          suctyOk: !suctyBox || suctyBox.width === 0 || posledny.right <= suctyBox.left,
+          sirka: h.firstElementChild ? (h.firstElementChild as HTMLElement).scrollWidth <= (h.firstElementChild as HTMLElement).clientWidth : true,
+        }
+      })
+      expect(prekryvy).toEqual({ vnutri: true, suctyOk: true, sirka: true })
     } else {
       await expect(navVListe).toBeHidden()
       await expect(navPodListou).toBeVisible()
-      await expect(hladat.getByText('Ctrl K')).toBeHidden()
+      if (w < 768) await expect(hladat.getByText('Ctrl K')).toBeHidden()
       // druhý riadok sa posúva vodorovne, stránka nie
       expect(await navPodListou.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(w)

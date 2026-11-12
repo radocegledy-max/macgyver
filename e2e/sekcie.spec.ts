@@ -62,7 +62,7 @@ const oznam = (page: Page) => konfigurator(page).locator('p.sr-only[role="status
 const pripraveny = (page: Page) => expect(page.locator(`[data-rz="konfigurator"][data-modul="${KOD}"][data-pripravene]`)).toBeVisible()
 
 async function otvorModul(page: Page, zakazkaId: string) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, `/modul/${KOD}`)
   await pripraveny(page)

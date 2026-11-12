@@ -1,8 +1,9 @@
 /**
  * Položky príkazovej palety (Ctrl K) a ich filtrovanie – čisté funkcie (Main:1508–1522).
  *
- * Základ palety: konfigurátory 1–18, Zhrnutie, Výmery zákazky, Prehľad zákaziek a Nový rozpočet.
- * Ďalšie položky (napr. položky Stavby od 2 znakov dopytu, akcie) pridávajú obrazovky cez
+ * Základ palety: konfigurátory 1–18 a obrazovky hlavnej navigácie (Zhrnutie, Výmery zákazky, Ponuka pre klienta,
+ * Prehľad zákaziek, Správa – iba rola, ktorá ju vidí – a Nový rozpočet), spolu najviac 24 riadkov.
+ * Ďalšie položky (napr. položky Stavby od 2 znakov dopytu, obrazovky Správy, akcie) pridávajú obrazovky cez
  * `usePolozkyPalety` z components/shell/PaletaProvider.
  */
 import { MODULY, TRASY, ZHRNUTIE, type Skupina } from './moduly'
@@ -32,7 +33,11 @@ export type PolozkaPalety = {
 /** Najviac toľko riadkov palety naraz (Main:1519). */
 export const MAX_POLOZIEK_PALETY = 24
 
-export function zakladnePolozkyPalety(): PolozkaPalety[] {
+/**
+ * Základ palety v poradí hlavnej navigácie (Main:1513–1517 + Ponuka a Správa z Koncept 2). `sprava` = rola vidí
+ * aspoň jednu obrazovku Správy (lib/pohlady/sprava.ts `vidiSpravu`).
+ */
+export function zakladnePolozkyPalety({ sprava = false }: { sprava?: boolean } = {}): PolozkaPalety[] {
   const moduly: PolozkaPalety[] = MODULY.map((m) => ({
     id: `modul-${m.cislo}`,
     tag: String(m.cislo),
@@ -45,7 +50,9 @@ export function zakladnePolozkyPalety(): PolozkaPalety[] {
     ...moduly,
     { id: 'zhrnutie', tag: 'Σ', nazov: ZHRNUTIE.nazov, druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.zhrnutie, scroll: false } },
     { id: 'vymery', tag: 'm²', nazov: 'Výmery zákazky', druh: 'Obrazovka', skupina: 'stavba', ciel: { href: TRASY.vymery } },
+    { id: 'ponuka', tag: '€', nazov: 'Ponuka pre klienta', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.ponuka } },
     { id: 'zakazky', tag: '≡', nazov: 'Prehľad zákaziek', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.zakazky } },
+    ...(sprava ? [{ id: 'sprava', tag: '§', nazov: 'Správa', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.sprava } } as const] : []),
     {
       id: 'novy',
       tag: '+',
@@ -66,20 +73,14 @@ export function inicialy(meno: string): string {
 }
 
 /**
- * Účet a správa v palete (R20, nad rámec dizajnu – horná lišta je pri 1 440 px plná): „Môj účet“, „Nastavenia“
- * a „Používatelia“ (iba Admin), „Odhlásiť sa“. Ukážu sa až pri hľadaní (od 1 znaku) – prázdna paleta ostáva
- * podľa dizajnu (konfigurátory a obrazovky, najviac 24 riadkov).
+ * Účet v palete (R20): „Môj účet“ a „Odhlásiť sa“. Ukážu sa až pri hľadaní (od 1 znaku) – prázdna paleta ostáva
+ * podľa dizajnu. Obrazovky Správy (Používatelia, Firma a ponuka, AI …) pridáva `polozkySpravyVPalete`
+ * (lib/pohlady/sprava.ts) podľa roly.
  */
-export function polozkyUctu({ meno, admin, odhlasit }: { meno: string; admin: boolean; odhlasit: () => void }): PolozkaPalety[] {
+export function polozkyUctu({ meno, odhlasit }: { meno: string; odhlasit: () => void }): PolozkaPalety[] {
   const spolocne = { druh: 'Účet', skupina: 'rezia', odZnakov: 1 } as const
   return [
     { ...spolocne, id: 'ucet', tag: inicialy(meno), nazov: 'Môj účet', ciel: { href: TRASY.ucet } },
-    ...(admin
-      ? ([
-          { ...spolocne, id: 'nastavenia', tag: '§', nazov: 'Nastavenia', druh: 'Správa', ciel: { href: TRASY.nastavenia } },
-          { ...spolocne, id: 'pouzivatelia', tag: '@', nazov: 'Používatelia', druh: 'Správa', ciel: { href: TRASY.pouzivatelia } },
-        ] satisfies PolozkaPalety[])
-      : []),
     { ...spolocne, id: 'odhlasit', tag: '→', nazov: 'Odhlásiť sa', ciel: { akcia: odhlasit } },
   ]
 }

@@ -84,7 +84,7 @@ function nakupVTexte(r: Rozpocet, kod: string, text: string): string[] {
 const pretecenie = (page: Page) => page.locator('[data-rz="ovl-scroll"]').evaluate((el) => el.scrollWidth - el.clientWidth)
 
 async function otvorPreKlienta(page: Page, zakazkaId: string, kod: string) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, `/modul/${kod}`)
   await expect(page.locator(`[data-rz="konfigurator"][data-modul="${kod}"][data-pripravene]`)).toBeVisible()
@@ -156,7 +156,7 @@ test.describe('ďalšie údaje položky pre klienta', () => {
 
   test('PDF modulu obsahuje údaje položky, nie dodávateľa ani nákup', async ({ page }, info) => {
     test.skip(info.project.name !== 'desk-1440', 'PDF nezávisí od šírky okna')
-    await otvorStranku(page, `/zakazky/${zakazkaId}`)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await expect(page).toHaveURL(/\/$/)
     const baterie = await textPdf(page, BATERIE)
     expect(baterie).toContain(`Dlažba ${DLAZBA} Materiál / popis svetlo béžová`)
