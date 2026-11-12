@@ -1,0 +1,191 @@
+/**
+ * Import a export cenníka nad testovacou databázou: export XLSX / CSV, úprava súboru, náhľad (nové / zmenené
+ * s rozdielom / bez zmeny / chybné s dôvodom), použitie v jednej transakcii (ceny so zdrojom import, AuditLog),
+ * odtlačok náhľadu, CSV v UTF-8 aj Windows-1250, oprávnenia.
+ */
+import ExcelJS from 'exceljs'
+import { and, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db, zatvorDb } from '@/lib/db/klient'
+import { auditLog, katalogCena, katalogPolozka } from '@/lib/db/schema'
+import { exportCennika, nahladImportuCennika, pouziImportCennika, zalozDodavatela, zoznamCennika } from '@/lib/sprava/akcie'
+import { citajCsv, citajXlsx, dekodujCsv, modulZTextu, parsujCsv, STLPCE_CENNIKA } from './import'
+import { ok, pripravSpravu, type Rola } from './testy'
+
+vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
+
+let ako: (rola: Rola) => void
+
+function formular(data: Uint8Array | string, nazov: string): FormData {
+  const f = new FormData()
+  f.set('subor', new File([typeof data === 'string' ? data : Buffer.from(data)], nazov))
+  return f
+}
+
+async function exportXlsx(): Promise<ExcelJS.Workbook> {
+  const e = ok(await exportCennika('xlsx', { modul: 'dvere', archivovane: 'vsetky' }))
+  const zosit = new ExcelJS.Workbook()
+  await zosit.xlsx.load(Buffer.from(e.subor.base64, 'base64') as unknown as ArrayBuffer)
+  return zosit
+}
+
+async function naBajty(zosit: ExcelJS.Workbook): Promise<Uint8Array> {
+  return new Uint8Array(await zosit.xlsx.writeBuffer())
+}
+
+beforeAll(async () => {
+  ;({ ako } = await pripravSpravu())
+})
+
+beforeEach(() => ako('admin'))
+
+afterAll(async () => {
+  await zatvorDb()
+})
+
+describe('čítanie súborov', () => {
+  it('CSV: oddeľovač, úvodzovky, nový riadok v bunke, BOM a Windows-1250', () => {
+    expect(parsujCsv('Názov;MJ\r\n"Dlažba ""Marazzi""; 60×60";m2\n"dva\nriadky";ks')).toEqual([
+      ['Názov', 'MJ'],
+      ['Dlažba "Marazzi"; 60×60', 'm2'],
+      ['dva\nriadky', 'ks'],
+    ])
+    expect(parsujCsv('a,b\n1,2')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ])
+    expect(dekodujCsv(new Uint8Array([0xef, 0xbb, 0xbf, ...Buffer.from('Názov', 'utf8')]))).toBe('Názov')
+    // „Kód;Názov“ vo Windows-1250 (ó = 0xF3, á = 0xE1)
+    expect(dekodujCsv(new Uint8Array([0x4b, 0xf3, 0x64, 0x3b, 0x4e, 0xe1, 0x7a, 0x6f, 0x76]))).toBe('Kód;Názov')
+    expect(() => citajCsv(new TextEncoder().encode('a;b\n1;2'))).toThrow('chýba hlavička')
+    const t = citajCsv(new TextEncoder().encode('Cenník firmy\n\nNázov;MJ\nA;ks\n;\n'))
+    expect(t).toMatchObject({ hlavicka: ['Názov', 'MJ'], riadokHlavicky: 3, riadky: [{ riadok: 4, bunky: ['A', 'ks'] }] })
+    expect(modulZTextu('Stavba – práca')).toBe('stavba-praca')
+    expect(modulZTextu('stavba-praca')).toBe('stavba-praca')
+    expect(modulZTextu('Batérie / sanita / obklad / dlažba / radiátory')).toBe('baterie-sanita-obklad-dlazba-radiatory')
+    expect(modulZTextu('nič')).toBeNull()
+  })
+})
+
+describe('export', () => {
+  it('XLSX má stĺpce importu + stĺpce iba na čítanie a všetky položky filtra; CSV v UTF-8 s BOM a „;“', async () => {
+    const zosit = await exportXlsx()
+    const harok = zosit.worksheets[0]!
+    const hlavicka = (harok.getRow(1).values as unknown[]).slice(1)
+    expect(hlavicka).toEqual([...STLPCE_CENNIKA.map((s) => s.hlavicka), 'Predaj / MJ', 'Prirážka modulu %', 'Použitá v zákazkách'])
+    expect(harok.actualRowCount).toBe(12)
+    const t = await citajXlsx(await naBajty(zosit))
+    expect(t.riadky).toHaveLength(11)
+    expect(t.riadky[0]!.bunky[1]).toBe('Vstupné dvere bezpečnostné – plné bezfalcové, DPB 2')
+
+    const csv = ok(await exportCennika('csv', { modul: 'dvere' }))
+    expect(csv.subor).toMatchObject({ nazov: expect.stringMatching(/^cennik-\d{4}-\d{2}-\d{2}\.csv$/), typ: 'text/csv; charset=utf-8' })
+    const text = Buffer.from(csv.subor.base64, 'base64').toString('utf8')
+    expect(text.startsWith('﻿Kód;Názov;Konfigurátor;Sekcia')).toBe(true)
+    expect(citajCsv(Buffer.from(csv.subor.base64, 'base64')).riadky).toHaveLength(11)
+    expect(await exportCennika('pdf' as 'csv')).toMatchObject({ ok: false, dovod: 'neplatne' })
+  })
+})
+
+describe('import', () => {
+  it('export → úprava → náhľad → použitie: nové, zmenené s rozdielom, bez zmeny, chybné; ceny so zdrojom import', async () => {
+    await zalozDodavatela({ nazov: 'Drevo Import s.r.o.' })
+    const zosit = await exportXlsx()
+    const h = zosit.worksheets[0]!
+    const stlpec = (hlavicka: string) => STLPCE_CENNIKA.findIndex((s) => s.hlavicka === hlavicka) + 1
+    const riadokPodla = (nazov: string) => {
+      let najdeny = 0
+      h.eachRow((r, i) => {
+        if (r.getCell(stlpec('Názov')).value === nazov) najdeny = i
+      })
+      return h.getRow(najdeny)
+    }
+    // zmena ceny a sekcie, údaj, dodávateľ
+    const zarubna = riadokPodla('ZÁRUBŇA OBLÔŽKOVÁ')
+    zarubna.getCell(stlpec('Nákup / MJ')).value = 99.5
+    zarubna.getCell(stlpec('Platí od')).value = '1. 1. 2026'
+    zarubna.getCell(stlpec('Výrobca')).value = 'Sapeli'
+    zarubna.getCell(stlpec('Dodávateľ')).value = 'drevo import s.r.o.'
+    // archivácia
+    riadokPodla('Doprava').getCell(stlpec('Aktívna')).value = 'nie'
+    // nové, chybné a duplicitné riadky
+    h.addRow(['NOVA-1', 'Posuvné dvere sklenené', 'Dvere', 'Interiérové dvere', 'ks', 420, null, null, '', '', 'Sevax'])
+    h.addRow(['', 'Neznámy modul', 'Bazény', '', 'ks', 10])
+    h.addRow(['NOVA-1', 'Duplicitný kód', 'Dvere', '', 'ks'])
+    h.addRow(['', 'Zlá cena', 'Dvere', '', 'ks', 'desať'])
+    h.addRow(['', 'Neznámy dodávateľ', 'Dvere', '', 'ks', 5, null, null, '', 'Nikto s.r.o.'])
+    h.addRow(['', 'Nová v novej sekcii', 'dvere', 'Garážové brány', 'kpl', null, 1200, 12])
+    h.getRow(1).getCell(40).value = 'Môj stĺpec'
+
+    const subor = await naBajty(zosit)
+    const n = ok(await nahladImportuCennika(formular(subor, 'cennik-dvere.xlsx'))).nahlad
+    expect(n.nazovSuboru).toBe('cennik-dvere.xlsx')
+    expect(n.stlpce.ignorovane).toEqual(['Môj stĺpec'])
+    expect(n.nove.map((r) => [r.nazov, r.kod, r.modulKod, r.sekcia, r.cena])).toEqual([
+      ['Posuvné dvere sklenené', 'NOVA-1', 'dvere', 'Interiérové dvere', { nakupMj: '420', cennikovaCena: null, rabat: null, platnostOd: expect.any(String) }],
+      ['Nová v novej sekcii', null, 'dvere', 'Garážové brány', { nakupMj: null, cennikovaCena: '1200', rabat: '0.12', platnostOd: expect.any(String) }],
+    ])
+    expect(n.nove[1]!.upozornenia).toEqual(['MJ „kpl“ nie je v číselníku merných jednotiek.', 'Sekcia „Garážové brány“ nie je v šablóne konfigurátora.'])
+    expect(n.zmenene.map((r) => r.nazov).sort()).toEqual(['Doprava', 'ZÁRUBŇA OBLÔŽKOVÁ'])
+    const zmenaZarubne = n.zmenene.find((r) => r.nazov === 'ZÁRUBŇA OBLÔŽKOVÁ')!
+    expect(zmenaZarubne.rozdiel.map((x) => x.pole).sort()).toEqual(['cena', 'dodavatelId', 'udaje.vyrobca'])
+    expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'cena')).toMatchObject({ popis: 'Cena (od 2026-01-01)', nova: 'nákup 99,50 €' })
+    expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'udaje.vyrobca')).toMatchObject({ stara: 'Solodoor', nova: 'Sapeli' })
+    expect(n.zmenene.find((r) => r.nazov === 'Doprava')!.rozdiel).toEqual([{ pole: 'aktivna', popis: 'Aktívna', stara: 'áno', nova: 'nie' }])
+    expect(n.bezZmeny).toHaveLength(9)
+    expect(n.chybne).toEqual([
+      { riadok: 14, nazov: 'Neznámy modul', dovod: 'Neznámy konfigurátor „Bazény“.' },
+      { riadok: 15, nazov: 'Duplicitný kód', dovod: 'Kód „NOVA-1“ je v súbore aj v riadku 13.' },
+      { riadok: 16, nazov: 'Zlá cena', dovod: 'Nákup / MJ „desať“ nie je platné nezáporné číslo.' },
+      { riadok: 17, nazov: 'Neznámy dodávateľ', dovod: 'Dodávateľ „Nikto s.r.o.“ neexistuje – založte ho v Dodávateľoch.' },
+    ])
+    // náhľad nič nezapísal
+    expect(ok(await zoznamCennika({ hladat: 'Posuvné dvere sklenené' })).spolu).toBe(0)
+
+    // iný odtlačok (súbor alebo cenník sa zmenil) → konflikt
+    expect(await pouziImportCennika(formular(subor, 'cennik-dvere.xlsx'), 'x')).toMatchObject({ ok: false, dovod: 'konflikt' })
+
+    const v = ok(await pouziImportCennika(formular(subor, 'cennik-dvere.xlsx'), n.odtlacok))
+    expect(v).toEqual({ ok: true, nove: 2, zmenene: 2, bezZmeny: 9, chybne: 4, noveCeny: 3 })
+    const [zarubnaDb] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.nazov, 'ZÁRUBŇA OBLÔŽKOVÁ'))
+    expect(zarubnaDb).toMatchObject({ udaje: expect.objectContaining({ vyrobca: 'Sapeli' }) })
+    const ceny = await db().select().from(katalogCena).where(eq(katalogCena.katalogPolozkaId, zarubnaDb!.id))
+    expect(ceny.find((c) => c.zdroj === 'import' && c.platnostOd === '2026-01-01')).toMatchObject({ nakupMj: '99.5000', zdrojPopis: 'import cennik-dvere.xlsx' })
+    const [doprava] = await db().select().from(katalogPolozka).where(and(eq(katalogPolozka.nazov, 'Doprava'), eq(katalogPolozka.modulKod, 'dvere')))
+    expect(doprava?.aktivna).toBe(false)
+    const [nova] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.kod, 'NOVA-1'))
+    expect(nova).toMatchObject({ nazov: 'Posuvné dvere sklenené', sekcia: 'Interiérové dvere', udaje: { vyrobca: 'Sevax' }, aktivna: true })
+    const audit = await db().select().from(auditLog).where(eq(auditLog.operacia, 'cennik.import'))
+    expect(audit.every((a) => a.zdroj === 'import')).toBe(true)
+    expect(audit.length).toBeGreaterThanOrEqual(2 + 3 + 3)
+
+    // druhý náhľad toho istého súboru: zmeny sú už v cenníku
+    const n2 = ok(await nahladImportuCennika(formular(subor, 'cennik-dvere.xlsx'))).nahlad
+    expect(n2.nove).toEqual([])
+    expect(n2.zmenene).toEqual([])
+    expect(n2.bezZmeny).toHaveLength(13)
+  })
+
+  it('CSV vo Windows-1250 s „;“ a desatinnou čiarkou; párovanie podľa názvu a konfigurátora; chýbajúci názov', async () => {
+    const text = 'Názov;Konfigurátor;Nákup / MJ;Rabat %\r\nPenetrácia hĺbková;Stavba – materiál;4,20;\r\n;Dvere;1;\r\nPenetrácia hĺbková;;;\r\n'
+    const cp1250: Record<string, number> = { á: 0xe1, ĺ: 0xe5, '–': 0x96 }
+    const bajty = new Uint8Array([...text].map((z) => cp1250[z] ?? z.charCodeAt(0)))
+    const n = ok(await nahladImportuCennika(formular(bajty, 'cennik.csv'))).nahlad
+    expect(n.zmenene.map((r) => [r.nazov, r.rozdiel.map((x) => x.nova)])).toEqual([['Penetrácia hĺbková', ['nákup 4,20 €']]])
+    expect(n.chybne).toEqual([
+      { riadok: 3, nazov: '', dovod: 'Chýba názov.' },
+      { riadok: 4, nazov: 'Penetrácia hĺbková', dovod: 'Zadajte konfigurátor (bez kódu sa položka páruje podľa názvu a konfigurátora).' },
+    ])
+  })
+
+  it('zlé súbory a oprávnenia: prípona, prázdny súbor, poškodený XLSX; Rozpočtár exportuje, ale neimportuje', async () => {
+    expect(await nahladImportuCennika(formular('abc', 'cennik.pdf'))).toMatchObject({ ok: false, sprava: 'Súbor musí byť Excel (.xlsx) alebo CSV (.csv).' })
+    expect(await nahladImportuCennika(new FormData())).toMatchObject({ ok: false, sprava: 'Vyberte súbor cenníka (.xlsx alebo .csv).' })
+    expect(await nahladImportuCennika(formular('nie je zip', 'cennik.xlsx'))).toMatchObject({ ok: false, dovod: 'neplatne', sprava: expect.stringContaining('.xlsx') })
+    ako('rozpoctar')
+    expect((await exportCennika('csv')).ok).toBe(true)
+    expect(await nahladImportuCennika(formular('Názov\nA', 'c.csv'))).toMatchObject({ ok: false, dovod: 'pristup' })
+    ako('citatel')
+    expect(await exportCennika('csv')).toMatchObject({ ok: false, dovod: 'pristup' })
+  })
+})
