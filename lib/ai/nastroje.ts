@@ -51,15 +51,15 @@ const KODY_MODULOV = MODULY.map((m) => m.kod) as [string, ...string[]]
 const kodModulu = z.enum(KODY_MODULOV).describe('Kód konfigurátora (modulu), napr. „stavba-praca“.')
 const cislo = (popis: string) => z.union([z.string().max(40), z.number()]).describe(`${popis} Číslo s desatinnou bodkou, napr. „12.5“.`)
 
-/** Známe výmery (ANALYZA R10/R11): názvy na obrazovke a odvodené výrazy. */
+/** Známe výmery (ANALYZA R10/R11): názvy na obrazovke (ako vo vzore a v dizajne, Main:973–978) a odvodené výrazy. */
 export const VYMERY_ZAKAZKY = [
   { kod: 'steny', nazov: 'Plocha stien', vyraz: null },
   { kod: 'stropy', nazov: 'Plocha stropov', vyraz: null },
   { kod: 'podlaha_laminat', nazov: 'Podlaha – laminát', vyraz: null },
-  { kod: 'dlazba', nazov: 'Dlažba', vyraz: null },
+  { kod: 'dlazba', nazov: 'Dlažba 60 × 60', vyraz: null },
   { kod: 'podlahy_spolu', nazov: 'Podlahy spolu', vyraz: 'podlaha_laminat + dlazba' },
   { kod: 'obklad_120x60', nazov: 'Obklad 120 × 60', vyraz: null },
-  { kod: 'mozaika', nazov: 'Mozaika', vyraz: null },
+  { kod: 'mozaika', nazov: 'Mozaika 30 × 30', vyraz: null },
   { kod: 'malba_zelena', nazov: 'Maľba zelená', vyraz: null },
   { kod: 'malba_biela', nazov: 'Maľba biela', vyraz: 'steny + stropy - malba_zelena' },
 ] as const
