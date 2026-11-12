@@ -23,6 +23,8 @@ const P = {
   vzduchotechnika: 'Montáž rozvodov - vzduchotechnika',
   interierDvere: 'Osadenie interiérových dverí',
   kovanie: 'Montáž kovania',
+  /** položka, ktorej cenu žiadny test neprijíma (história zákaziek ju nemá) */
+  skratenie: 'Skrátenie/úprava dverí',
   penetraciaMur: 'Penetrovanie stien murárske práce',
   hydro: 'Hydroizolácia sprchového kúta',
   novaPenetracia: 'Penetrovanie stien pod stierku',
@@ -242,7 +244,7 @@ test.describe('návrhy cien', () => {
     const navrh = navrhCeny(page, P.interierDvere)
     await expect(navrh).toHaveAttribute('data-stav', 'navrh', SERVER)
     await expect(navrh).toContainText(t('44,70 €/ks –'))
-    await expect(navrhCeny(page, P.kovanie)).toContainText('cena sa nenavrhla – v katalógu ani v histórii zákaziek nie je podklad', SERVER)
+    await expect(navrhCeny(page, P.skratenie)).toContainText('cena sa nenavrhla – v katalógu ani v histórii zákaziek nie je podklad', SERVER)
     await expect(panel(page).getByRole('heading', { name: 'Návrhy cien pre položky bez ceny (4)' })).toBeVisible()
     await page.keyboard.press('Escape')
     const duch = riadok(page, P.interierDvere).locator('[data-ghost]')
@@ -341,7 +343,7 @@ test.describe('stavy AI a práva', () => {
     await otvor(page)
     await otvorPanel(page)
     await expect(panel(page).locator('[data-rz="cmd-stav"]')).toHaveText(HLASKY.vypnuteZakazka, SERVER)
-    await expect(navrhCeny(page, P.interierDvere)).toContainText('cena sa nenavrhla', SERVER)
+    await expect(navrhCeny(page, P.skratenie)).toContainText('cena sa nenavrhla', SERVER)
     await spusti(page, 'zaokrúhli predaj na 9 000 €')
     await expect(vysledok(page)).toBeVisible(SERVER)
     await klikni(vysledok(page).getByRole('button', { name: 'Prijať' }))
@@ -354,7 +356,7 @@ test.describe('stavy AI a práva', () => {
     await otvor(page)
     await otvorPanel(page)
     await expect(panel(page).locator('[data-rz="cmd-stav"]')).toHaveText(HLASKY.bezKluca, SERVER)
-    await expect(navrhCeny(page, P.interierDvere)).toContainText('cena sa nenavrhla', SERVER)
+    await expect(navrhCeny(page, P.skratenie)).toContainText('cena sa nenavrhla', SERVER)
     await spusti(page, 'pridaj hydroizoláciu do sprchového kúta')
     await expect(panel(page).locator('[data-rz="cmd-stav"]')).toHaveText(`${HLASKY.bezKluca} ${HLASKY.nerozpoznany}`, SERVER)
     await spusti(page, 'zaokrúhli predaj na 9 000 €')

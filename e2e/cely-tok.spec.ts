@@ -7,7 +7,7 @@ import { eur } from '../lib/kalkulacia/format.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { najdiZakazane, normalizujText, zakazanePodoby } from '../lib/testy/strazca.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
-import { archivujZakazkyPodlaNazvu, prijmiNavrhCenyAi, rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
+import { archivujZakazkyPodlaNazvu, rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { test } from './priprava/test'
 
@@ -138,23 +138,28 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
     await expect(page.locator('header').first().locator('dl dd').first()).toHaveText(presne(eur(poVymere.vysledok.dph.zaklad)))
   }
 
-  // 7. AI návrh ceny prijatý
-  // PO ZLÚČENÍ (vetva asistent): namiesto prijmiNavrhCenyAi + reload otvoriť panel asistenta v Stavbe (FAB „Asistent
-  // a kontrola“), počkať na duchový riadok pri „Osadenie interiérových dverí“ (`[data-ghost]` v riadku, text zdroja
-  // „Osadenie a nastavenie bezpečnostných dverí“ z mocku navrh_ceny) a kliknúť v ňom „Prijať“ (alebo Prijať
-  // v zozname návrhov cien panelu); potom `ulozene(page)` a rovnaké kontroly ako nižšie bez page.reload().
+  // 7. AI návrh ceny prijatý: panel „Asistent a kontrola“ (AI z mocku navrh_ceny spáruje predmet s katalógom)
+  // → duchový riadok pri položke → Prijať (jedna dávka so zdrojom „ai“ a id návrhu)
   const bezCenyPred = poVymere.vysledok.moduly['stavba-praca']!.bezCeny
-  const prijaty = await prijmiNavrhCenyAi(zakazkaId, 'stavba-praca', 'Osadenie interiérových dverí', POUZIVATELIA_E2E.rozpoctar.email)
-  await page.reload()
-  await stavbaPripravena(page)
+  const predmet = 'Osadenie interiérových dverí'
+  await page.locator('[data-rz="fab"]').click()
+  await expect(page.getByRole('dialog', { name: 'Asistent a kontrola' })).toBeVisible()
+  const duch = riadok(page, predmet).locator('[data-ghost]')
+  await expect(duch).toContainText(obsahuje('44,70 €/ks'), { timeout: 20_000 })
+  await expect(duch).toContainText('Zdroj: ')
+  // panel prekrýva pravú časť konfigurátora (pod 768 px celý) – Prijať v duchovom riadku až po jeho zatvorení
+  await page.keyboard.press('Escape')
+  await duch.getByRole('button', { name: 'Prijať' }).click()
+  await expect(duch).toHaveCount(0)
+  await ulozene(page)
   const poCene = await vysledokZakazky(zakazkaId)
   const stavbaPoCene = poCene.vysledok.moduly['stavba-praca']!
   expect(stavbaPoCene.bezCeny).toBe(bezCenyPred - 1)
-  const polozka = poCene.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')!.polozky.find((p) => p.predmet === prijaty.predmet)!
-  expect(polozka.nakupMj).toBe(prijaty.nakupMj)
+  const polozka = poCene.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')!.polozky.find((p) => p.predmet === predmet)!
+  expect(Number(polozka.nakupMj)).toBe(44.7)
   await expect(sucetStavby(page, 'Predaj bez DPH')).toHaveText(presne(eur(stavbaPoCene.predaj.zaokruhlene)))
-  await expect(riadok(page, prijaty.predmet)).not.toContainText('bez ceny')
-  await expect(riadok(page, prijaty.predmet)).toContainText(obsahuje(eur(stavbaPoCene.polozky[polozka.id]!.predaj!)))
+  await expect(riadok(page, predmet)).not.toContainText('bez ceny')
+  await expect(riadok(page, predmet)).toContainText(obsahuje(eur(stavbaPoCene.polozky[polozka.id]!.predaj!)))
   await expect(page.getByRole('button', { name: new RegExp(`^${bezCenyPred - 1}${NB}položk`) }).first()).toBeVisible()
 
   // 8. Zhrnutie (z rozcestníka cez dlaždicu Zhrnutie): súčty novej zákazky v tabuľke modulov
@@ -192,7 +197,7 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
   expect(text).toContain(normalizujText(eur(poCene.vysledok.dph.zaklad)))
   expect(text).toContain(normalizujText(eur(poCene.vysledok.dph.sDph)))
   expect(text).toContain(normalizujText(eur(stavbaPoCene.predaj.zaokruhlene)))
-  expect(text).toContain(prijaty.predmet)
+  expect(text).toContain(predmet)
   const uniknute = najdiZakazane(text, zakazanePodoby(poCene.rozpocet, poCene.vysledok))
   expect(uniknute.map((z) => `${z.podoba} (${z.popis})`), 'nákupné hodnoty v PDF').toEqual([])
   expect(text).not.toMatch(/nákupn|zisk|prirážk|marž/i)
