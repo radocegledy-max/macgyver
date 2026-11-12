@@ -50,6 +50,9 @@ describe('predvolene otvorené sekcie (R51)', () => {
     const dvere = VYSLEDOK.moduly['dvere']!
     expect(dvere.upozornenia).toEqual([])
     expect([...predvoleneOtvoreneSekcie(dvere)]).toEqual([dvere.sekcie[0]!.sekciaId])
+    // upozornenie modulu (súčet splátok) sa netýka žiadnej sekcie
+    const splatky = { kod: 'sucetSplatok', zavaznost: 'chyba', sprava: 'Súčet splátok je 90 %, musí byť 100 %.' } as const
+    expect([...predvoleneOtvoreneSekcie({ ...dvere, upozornenia: [splatky] })]).toEqual([dvere.sekcie[0]!.sekciaId])
     expect(predvoleneOtvoreneSekcie({ ...dvere, sekcie: [] }).size).toBe(0)
   })
 })
