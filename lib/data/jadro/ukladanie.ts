@@ -109,6 +109,20 @@ function rovnake(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** JSON so zoradenými kľúčmi – jsonb poradie kľúčov nezachová (porovnanie operácií AI návrhu a dávky). */
+function kanonickyJson(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(kanonickyJson).join(',')}]`
+  if (x && typeof x === 'object') {
+    const o = x as Record<string, unknown>
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${kanonickyJson(o[k])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(x)
+}
+
 function zmenenePolia<T extends object, K extends keyof T & string>(stary: T, novy: T, polia: readonly K[]): K[] {
   return polia.filter((p) => !rovnake(stary[p], novy[p]))
 }
@@ -477,13 +491,24 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
       const aplikovane = aplikujDavku(stav.rozpocet, davka.operacie)
       if (!aplikovane.ok) return neplatne(aplikovane.chyba.sprava)
 
+      // AI návrh tejto verzie: dávka musí niesť presne jeho operácie a návrh musí čakať; v tej istej
+      // transakcii sa označí ako prijatý (kto, kedy). Iné navrhId (napr. bez záznamu) sa uloží iba pri dávke.
       let aiNavrhId: string | null = null
       if (davka.navrhId && jeUuid(davka.navrhId)) {
         const [n] = await tx
-          .select({ id: aiNavrh.id })
+          .select({ id: aiNavrh.id, stav: aiNavrh.stav, operacie: aiNavrh.operacie })
           .from(aiNavrh)
           .where(and(eq(aiNavrh.id, davka.navrhId.toLowerCase()), eq(aiNavrh.verziaId, verziaId)))
-        aiNavrhId = n?.id ?? null
+          .for('update')
+        if (n) {
+          if (davka.zdroj !== 'ai') return neplatne('Dávka s AI návrhom musí mať zdroj „ai“.')
+          if (n.stav !== 'caka') return neplatne(n.stav === 'prijaty' ? 'Návrh už bol prijatý.' : 'Návrh bol zamietnutý.')
+          if (kanonickyJson(n.operacie) !== kanonickyJson(davka.operacie)) {
+            return neplatne('Operácie dávky sa nezhodujú s AI návrhom – vyžiadajte si návrh znova.')
+          }
+          aiNavrhId = n.id
+          await tx.update(aiNavrh).set({ stav: 'prijaty', rozhodolId: ktoId, rozhodnute: new Date() }).where(eq(aiNavrh.id, n.id))
+        }
       }
 
       const k: Kontext = {
