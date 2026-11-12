@@ -361,8 +361,11 @@ test.describe('súhra pri 1440 px', () => {
     await page.keyboard.press('Escape')
     await expect(hladat).toHaveCount(0)
     await expect(detail(r)).toBeVisible()
+    await expect(ciel(r)).toBeFocused()
+    // Esc s focusom v detaile: detail sa zavrie a focus sa vráti na ⋯ riadku (nie na <body>)
     await page.keyboard.press('Escape')
     await expect(detail(r)).toHaveCount(0)
+    await expect(r.getByRole('button', { name: 'Detail položky Silikón' })).toBeFocused()
 
     // skok paletou na položku inej sekcie (zbalenej) pri otvorenom detaile
     await otvorDetail(page, 'Silikón')
