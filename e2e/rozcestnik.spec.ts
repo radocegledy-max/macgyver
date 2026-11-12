@@ -51,11 +51,13 @@ test.describe('hodnoty z enginu', () => {
     await expect(karta.getByRole('img', { name: '11 z 18 konfigurátorov bez upozornení' })).toBeAttached()
     await expect(karta.getByRole('button')).toHaveCount(7)
     await expect(karta.getByRole('button').first()).toContainText(suma('Stavba – práca4 položky bez ceny'))
-    await expect(dlazdica(page, 1)).toHaveAccessibleName(suma('1 Stavba – práca, predaj 8 893,58 € bez DPH, 4 bez ceny, podiel 13,4 %'))
+    // prístupný názov = viditeľný text dlaždice v jeho poradí (R44, WCAG 2.5.3), bez aria-label
+    await expect(dlazdica(page, 1)).not.toHaveAttribute('aria-label')
+    await expect(dlazdica(page, 1)).toHaveAccessibleName(suma('^01 13,4 % zákazky Stavba – práca 8 893,58 € 4 bez ceny$'))
     await expect(dlazdica(page, 2)).toContainText(suma('46 bez ceny'))
     await expect(dlazdica(page, 17)).toContainText('chýbajú množstvá')
     await expect(dlazdica(page, 3)).toContainText('Hotové')
-    await expect(dlazdica(page, 19)).toHaveAccessibleName(suma('Zhrnutie, spolu 66 131,21 € bez DPH'))
+    await expect(dlazdica(page, 19)).toHaveAccessibleName(suma('^Súhrn zákazky Zhrnutie Spolu bez DPH 66 131,21 € s DPH 81 341,39 € · zisk 10 659,20 €$'))
   })
 })
 

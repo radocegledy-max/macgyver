@@ -63,7 +63,6 @@ describe('pohľad Zhrnutia zo vzorovej zákazky (zlaté hodnoty)', () => {
       s('20,0_%'),
       s('13,4_%'),
     ])
-    expect(pohlad.moduly[2]?.popis).toBe(s('3 Zdravotechnika, predaj 2_522,74_€ bez DPH'))
     // Klimatizácie: nulový náklad → prirážka „—“, prázdny pruh
     const klima = pohlad.moduly[16]
     expect(klima && [eur(klima.predaj), pct(klima.prirazka), klima.sirka]).toEqual([s('0,00_€'), '—', '0.00%'])
@@ -79,7 +78,6 @@ describe('pohľad Zhrnutia zo vzorovej zákazky (zlaté hodnoty)', () => {
 
   it('mimo súčtu (E1) a vypnutý modul sú v tabuľke označené podľa dát', () => {
     expect(pohlad.moduly.find((r) => r.cislo === 9)?.poznamka).toBe(s('6_položiek mimo súčtu'))
-    expect(pohlad.moduly.find((r) => r.cislo === 9)?.popis).toMatch(/bez DPH, 6\u00A0položiek mimo súčtu$/)
     expect(pohlad.moduly.find((r) => r.cislo === 3)?.poznamka).toBe('')
     const vypnuty = po(rozpocet, [{ typ: 'modul.uprav', modul: 'okna', zmeny: { zapnuty: false } }])
     const p = pohladZhrnutia(vypocitajZakazku(vypnuty), vypnuty.sadzbaDph)
