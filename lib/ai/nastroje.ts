@@ -255,8 +255,14 @@ const navrhniVymery = nastroj({
         ops.push({ typ: 'vymera.pridaj', vymera: { kod: v.kod, nazov: def.nazov, mj: 'm2', hodnota, vyraz: null } })
       }
     }
+    const a = aplikujDavku(k.pracovny, ops)
+    if (!a.ok) throw new ChybaNastroja(a.chyba.dovod)
+    const vys = vypocitajZakazku(a.rozpocet)
+    const zaporne = a.rozpocet.vymery.filter((v) => v.vyraz !== null && d(vys.vymery.hodnoty[v.kod] ?? '0').isNeg())
+    if (zaporne.length > 0) {
+      throw new ChybaNastroja(`Odvodená výmera ${zaporne.map((v) => v.kod).join(', ')} by bola záporná – uprav odhad (napr. malba_zelena ≤ steny + stropy).`)
+    }
     pouzi(k, ops)
-    const vys = vypocitajZakazku(k.pracovny)
     return { vymery: k.pracovny.vymery.map((v) => ({ kod: v.kod, hodnota: vys.vymery.hodnoty[v.kod] ?? null, odvodena: v.vyraz !== null })), zakazka: suctyZakazky(k.pracovny) }
   },
 })

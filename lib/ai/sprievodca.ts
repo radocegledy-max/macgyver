@@ -185,7 +185,11 @@ function operacieVymer(odhad: { kod: string; hodnota: Cislo }[]): Operacia[] {
 }
 
 /** Úvodné položky zo vzoru pre zapnutý modul (nové id; väzby na výmery ostanú, množstvá sa prepočítajú). */
-function operacieModuluZoVzoru(vzor: Modul | undefined, kod: string, noveId: () => string, vymery: ReadonlySet<string>): Operacia[] {
+/**
+ * Úvodné položky zo vzoru pre zapnutý modul (nové id). Väzby na výmery ostanú (množstvá sa prepočítajú z odhadu);
+ * ručné množstvá v m², bm a m sa prepočítajú pomerom plochy k ploche vzoru, kusy ostanú ako vo vzore (odhad).
+ */
+function operacieModuluZoVzoru(vzor: Modul | undefined, kod: string, noveId: () => string, vymery: ReadonlySet<string>, pomerPlochy: string): Operacia[] {
   if (!vzor) return []
   const ops: Operacia[] = [{ typ: 'modul.uprav', modul: kod, zmeny: { prirazka: vzor.prirazka, poznamky: vzor.poznamky, termin: vzor.termin, platby: vzor.platby } }]
   const sekcie = [...vzor.sekcie].sort((a, b) => a.poradie - b.poradie)
@@ -197,7 +201,9 @@ function operacieModuluZoVzoru(vzor: Modul | undefined, kod: string, noveId: () 
       delete zvysok.sekciaId
       delete zvysok.poradie
       const vazba = p.vazba !== null && vymery.has(p.vazba) ? p.vazba : null
-      ops.push({ typ: 'polozka.pridaj', modul: kod, sekciaId, polozka: { ...zvysok, id: noveId(), vazba, vazbaPrerusena: vazba ? p.vazbaPrerusena : false } })
+      const plosne = ['m2', 'bm', 'm'].includes(p.mj) && (vazba === null || p.vazbaPrerusena)
+      const mnozstvo = plosne && p.mnozstvo !== null ? naPresnost(cislo(d(p.mnozstvo).times(pomerPlochy).toDecimalPlaces(1)), 'mnozstvo') : p.mnozstvo
+      ops.push({ typ: 'polozka.pridaj', modul: kod, sekciaId, polozka: { ...zvysok, id: noveId(), mnozstvo, vazba, vazbaPrerusena: vazba ? p.vazbaPrerusena : false } })
     }
   }
   return ops
@@ -216,9 +222,11 @@ export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpoce
   const vymery = odhadVymer(v)
   const ops: Operacia[] = operacieVymer(vymery)
   const kody = new Set<string>(VYMERY_ZAKAZKY.map((x) => x.kod))
+  const plochaVzoru = vzor ? vypocitajZakazku(vzor).vymery.hodnoty.podlahy_spolu : null
+  const pomer = plochaVzoru && d(plochaVzoru).gt(0) ? cislo(d(v.plocha).div(plochaVzoru)) : '1'
   for (const m of moduly) {
     if (!m.zapnuty) ops.push({ typ: 'modul.uprav', modul: m.kod, zmeny: { zapnuty: false } })
-    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody))
+    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody, pomer))
   }
   const a = aplikujDavku(prazdny, ops)
   if (!a.ok) throw new Error(`Základ plánu: ${a.chyba.sprava}`)

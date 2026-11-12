@@ -94,6 +94,8 @@ describe('nástroje modelu', () => {
     expect(k.operacie).toHaveLength(3)
     expect(s.vysledok.moduly).toEqual(expect.arrayContaining([expect.objectContaining({ kod: 'stavba-praca', predajPo: expect.any(String) })]))
     await expect(spusti('navrhni_vymery', { vymery: [{ kod: 'steny', hodnota: '-1', dovod: '' }] }, k)).rejects.toThrow('nezáporné číslo')
+    await expect(spusti('navrhni_vymery', { vymery: [{ kod: 'malba_zelena', hodnota: '500', dovod: '' }] }, k)).rejects.toThrow('malba_biela by bola záporná')
+    expect(k.operacie).toHaveLength(3)
     await expect(spusti('prepocitaj_scenar', { zmeny: [{ typ: 'vymera', kod: 'malba_biela', hodnota: 1 }] }, k)).rejects.toThrow('Zadaná výmera')
   })
 

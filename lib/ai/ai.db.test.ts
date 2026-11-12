@@ -22,7 +22,7 @@ import { citajSubor } from '@/lib/testy/data'
 
 import { cakajuceNavrhy, kontrolaModulu, navrhyCien, pouziPlan, prikazPoradcu, skontrolujSuvislosti, stavAi, zamietniNavrh } from './akcie'
 import { nastavTransport } from './klient'
-import { vytvorMock, type ScenarMocku } from './mock'
+import { mockZoSuboru, vytvorMock, type ScenarMocku } from './mock'
 import { importujPonuku } from './generovanie'
 import { kontextAktivnejZakazky, kontextBezZakazky } from './poziadavka'
 import { planSprievodcu } from './sprievodca'
@@ -217,6 +217,18 @@ describe('príkaz poradcu', () => {
 })
 
 describe('návrhy cien', () => {
+  it('E2E mock (e2e/ai-mock.json): AI spáruje podobnú položku katalógu so zástupným id', async () => {
+    nastavTransport(mockZoSuboru('e2e/ai-mock.json'))
+    const v = (await navrhyCien('stavba-praca', { sAi: true })) as VysledokNavrhovCien
+    expect(v.ai).toEqual({ stav: 'ok' })
+    expect(v.navrhy.find((n) => n.predmet === 'Osadenie interiérových dverí')).toMatchObject({
+      stav: 'navrh',
+      nakupMj: '44.7',
+      zdroj: { typ: 'katalog', nazov: 'Osadenie a nastavenie bezpečnostných dverí' },
+      navrh: { povod: 'ai' },
+    })
+  })
+
   it('cena so zdrojom z histórie zákaziek sa zapíše až po prijatí; súčty sa zmenia presne o prijatú sumu; bez zdroja ostane bez ceny', async () => {
     // história: dve iné zákazky s cenou „Osadenie interiérových dverí“
     for (const cena of ['34', '36']) {
