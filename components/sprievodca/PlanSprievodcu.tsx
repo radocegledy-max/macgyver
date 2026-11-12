@@ -56,7 +56,7 @@ export function PlanSprievodcu({ pohlad, onPrepni, nazov, chybaNazvu, onNazov, z
         </RiadokStavu>
       ))}
       <h3 className="mt-5 text-[13px] font-semibold text-ink-2">Konfigurátory na zapnutie</h3>
-      <ul className="mt-2 grid gap-x-4 md:grid-cols-2">
+      <ul className="mt-2 grid grid-cols-1 gap-x-4 md:grid-cols-2">
         {pohlad.moduly.map((m) => (
           <li key={m.kod}>
             <label data-g={m.skupina} className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2">
@@ -86,12 +86,11 @@ export function PlanSprievodcu({ pohlad, onPrepni, nazov, chybaNazvu, onNazov, z
       <ul className="mt-2 flex flex-col">
         {pohlad.vymery.map((v) => (
           <li key={v.kod} data-vymera={v.kod} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-1.5 text-sm last:border-0">
-            <span className="min-w-0 flex-1">
-              {v.nazov}
-              {v.dovod && <span className="block text-xs text-ink-2">{v.dovod}</span>}
-            </span>
+            <span className="min-w-0 flex-1">{v.nazov}</span>
             <span className="font-semibold num">{v.hodnota}</span>
             <span className="inline-flex h-6 items-center rounded-md bg-warn-soft px-1.5 text-xs font-medium text-warn-ink">odhad, overiť zameraním</span>
+            {/* dôvod odhadu na vlastnom riadku pod výmerou (dizajn ho nemá) */}
+            {v.dovod && <span className="-mt-0.5 basis-full text-xs text-ink-2">{v.dovod}</span>}
           </li>
         ))}
       </ul>

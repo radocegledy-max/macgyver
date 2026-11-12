@@ -9,6 +9,9 @@
  * transakcia, zákazka sa aktivuje) → rozcestník s hláškou a jedným „Späť“ (HlaskaPlanu). Bez AI príde plán
  * z deterministického základu s pokojnou vetou. Všetky sumy počítal engine na serveri; tu sa iba zobrazujú.
  *
+ * Mriežky majú `grid-cols-1` (minmax(0, 1fr)) navyše oproti dizajnu: bez neho by pri 390 px nezalomený názov
+ * konfigurátora 9 rozšíril stĺpec a karta by pretiekla na 426 px (prototyp to robí tiež).
+ *
  * Animácie (§6.1): karty stránky nabehnú (opacity, y 20 → 0, 280 ms, stagger 40), časti plánu po vytvorení
  * (y 12 → 0, 240 ms, stagger 25); pri obmedzenom pohybe nič.
  */
@@ -173,7 +176,7 @@ export function Sprievodca() {
     <main ref={ref} data-g="interier" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
       <p className="text-sm font-medium text-ink-2">Nový rozpočet</p>
       <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Sprievodca s AI plánom</h1>
-      <div className="mt-8 grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="mt-8 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <section data-pcard className="rounded-3xl bg-card p-5 elev-card md:p-6" aria-labelledby="rz-w1">
           <h2 id="rz-w1" className="font-display text-lg font-bold tracking-tight">
             Vstupy
