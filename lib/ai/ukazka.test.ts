@@ -9,7 +9,7 @@ import { novaPolozka, novyModul, novyRozpocet } from '@/lib/testy/tvorba'
 
 import { HLASKY, hlaskaNerozpoznany, hlaskaPrazdnyPrikaz } from './hlasky'
 import { navrhCiela, rozoberPrikaz } from './prikaz'
-import { kandidatiCiela, krokZaokruhlenia, UKAZKOVY_PRIKAZ_POLOZKY, UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from './ukazka'
+import { kandidatiCiela, krokZaokruhlenia, NAJVIAC_PRIRAZKA_UKAZKY, UKAZKOVY_PRIKAZ_POLOZKY, UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from './ukazka'
 
 const VZOR = vzorovaZakazka()
 const ciele = (x: string) => kandidatiCiela(d(x)).map((c) => c.toString())
@@ -66,12 +66,34 @@ describe('ukážkový príkaz asistenta (R56)', () => {
     expect(ukazkovyPrikaz(jednaPolozka('1000000', '0'), 'x').text).toBe('zaokrúhli predaj na 1 100 000 €')
   })
 
-  it('cieľ pod predajom by vyžadoval zápornú prirážku → násobok nad predajom; nad 10 000 % → príkaz na prirážku', () => {
-    // prirážka 0 %: menej sa nedá
+  it('cieľ pod predajom by vyžadoval zápornú prirážku → násobok nad predajom', () => {
+    // prirážka 0 %: menej sa nedá (2 500 € = prirážka 20,27 %)
     expect(ukazkovyPrikaz(jednaPolozka('2078.69', '0'), 'x').text).toBe('zaokrúhli predaj na 2 500 €')
-    // 1 € nákupu by na 15 € potreboval 1 400 % – ide; na 10 € pri 0,01 € nákupu nie (99 900 %)
-    expect(ukazkovyPrikaz(jednaPolozka('1', '0'), 'x').text).toBe('zaokrúhli predaj na 10 €')
+  })
+
+  it('cieľ s prirážkou modulu nad 100 % nie je príklad → príkaz na prirážku; presne 100 % ešte áno', () => {
+    expect(NAJVIAC_PRIRAZKA_UKAZKY).toBe('1')
+    // predaj 190 € (nákup 100 €, 90 %) → 200 € = presne 100 %
+    expect(ukazkovyPrikaz(jednaPolozka('100', '0.9'), 'x')).toEqual({ text: 'zaokrúhli predaj na 200 €', druh: 'predaj', ai: false })
+    // 1 € nákupu by na 10 € potreboval 900 %, 0,01 € 99 900 %
+    expect(ukazkovyPrikaz(jednaPolozka('1', '0'), 'x')).toEqual({ text: 'zvýš prirážku na 5 %', druh: 'prirazka', ai: false })
     expect(ukazkovyPrikaz(jednaPolozka('0.01', '0'), 'x')).toEqual({ text: 'zvýš prirážku na 5 %', druh: 'prirazka', ai: false })
+    // pevná cena 1 000 € + zdedená položka 10 € (prirážka 20 %): 1 000 € by chcelo −100 %, 1 100 € 900 % → prirážka
+    const pevna = novyRozpocet({
+      moduly: [
+        novyModul({
+          kod: 'x',
+          prirazka: '0.2',
+          polozky: [
+            novaPolozka({ id: 'f', mnozstvo: '1', nakupMj: '800', rezim: 'fixed', pevnaCena: '1000' }),
+            novaPolozka({ id: 'p', mnozstvo: '1', nakupMj: '10' }),
+          ],
+        }),
+      ],
+    })
+    expect(ukazkovyPrikaz(pevna, 'x')).toEqual({ text: 'zvýš prirážku na 25 %', druh: 'prirazka', ai: false })
+    // modul už s prirážkou 150 %: predaj 250 € → 300 € = 200 % → príkaz na prirážku
+    expect(ukazkovyPrikaz(jednaPolozka('100', '1.5'), 'x')).toEqual({ text: 'zvýš prirážku na 155 %', druh: 'prirazka', ai: false })
   })
 
   it('vzorová zákazka: ukážka v každom module mimo Stavby vytvorí návrh (bez AI), presne na cieľ', () => {
@@ -84,13 +106,14 @@ describe('ukážkový príkaz asistenta (R56)', () => {
       elektroinstalacia: 'zaokrúhli predaj na 3 500 €',
       podlaha: UKAZKOVY_PRIKAZ_POLOZKY,
       kamenarstvo: 'zaokrúhli predaj na 250 €',
-      // prirážka 0 % – pod 2 078,69 € sa nedá, preto nahor
-      okna: 'zaokrúhli predaj na 2 500 €',
+      // prirážka 0 %: pod 2 078,69 € sa nedá, 2 500 € by chcelo 152,09 % → prirážka
+      okna: 'zvýš prirážku na 5 %',
       kovovyroba: 'zaokrúhli predaj na 550 €',
-      'baterie-sanita-obklad-dlazba-radiatory': 'zaokrúhli predaj na 5 000 €',
+      // 5 000 € by chcelo 165,79 % (34 pevných cien, prirážku dedí málo položiek)
+      'baterie-sanita-obklad-dlazba-radiatory': 'zvýš prirážku na 25 %',
       svietidla: 'zaokrúhli predaj na 1 000 €',
-      // 2 500 € by vyžadovalo zápornú prirážku 4 zdedených položiek
-      dvere: 'zaokrúhli predaj na 3 000 €',
+      // 2 500 € by vyžadovalo zápornú prirážku 4 zdedených položiek, 3 000 € 127,49 %
+      dvere: 'zvýš prirážku na 30 %',
       'drez-bateria-a-vybavenie-kuchyne': 'zaokrúhli predaj na 650 €',
       'vstavany-nabytok': 'zaokrúhli predaj na 25 000 €',
       elektrospotrebice: 'zaokrúhli predaj na 3 000 €',
@@ -98,6 +121,7 @@ describe('ukážkový príkaz asistenta (R56)', () => {
       mobiliar: 'zaokrúhli predaj na 5 500 €',
       // predaj 0 € (36 položiek bez množstva) – ukážka na prirážku
       klimatizacie: 'zvýš prirážku na 15 %',
+      // 1 800 € = 97,80 % (v limite 100 %)
       'rezijne-naklady': 'zaokrúhli predaj na 1 800 €',
     })
     for (const m of VZOR.moduly) {
@@ -111,7 +135,10 @@ describe('ukážkový príkaz asistenta (R56)', () => {
       }
       const v = navrhCiela(VZOR, m.kod, ciel!)
       if (!v.ok) throw new Error(`${m.kod}: ${v.sprava}`)
-      if (ciel!.druh === 'predaj') expect(v.riadky.find((x) => x.popis === 'predaj')?.po, m.kod).toBe(d(ciel!.hodnota).toFixed(2))
+      if (ciel!.druh !== 'predaj') continue
+      expect(v.riadky.find((x) => x.popis === 'predaj')?.po, m.kod).toBe(d(ciel!.hodnota).toFixed(2))
+      // cieľ predaja je príklad iba s prirážkou modulu do 100 %
+      expect(d(v.riadky.find((x) => x.popis === 'prirážka')?.po ?? 'NaN').lte(NAJVIAC_PRIRAZKA_UKAZKY), m.kod).toBe(true)
     }
   })
 

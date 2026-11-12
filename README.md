@@ -9,6 +9,12 @@ Prijať. Celé UI je po slovensky.
 - **Obrazovky:** rozcestník s 3D maketou bytu, konfigurátory 1 – 18 (jeden konfigurátor podľa vzoru „1 · Stavba –
   práca“: mriežka, režimy ceny, výmery a väzby, poznámky, termín, splátky, asistent, náhľad pre klienta), Zhrnutie,
   Výmery, Prehľad zákaziek a verzií, sprievodca nového rozpočtu, Nastavenia, Používatelia, Môj účet.
+- **Moduly 2 – 18** vedia všetko, čo Stavba: živé súčty a prirážku, štyri režimy ceny, Späť / Znova, skoky z palety
+  Ctrl K, zo „Zostáva doriešiť“ aj zo stránky Výmery, asistenta s kontrolami a návrhmi cien a náhľad aj PDF pre klienta. Navyše v každom
+  module: ďalšie údaje položky z hárku Excelu (miestnosť, výrobca, materiál / popis, rozmer, kód produktu …) v riadku
+  aj v detaile – klient ich vidí v náhľade a PDF; väzba množstva na výmeru zákazky výberom v detaile (rezerva cez
+  odvodenú výmeru); ručné pridanie, premenovanie a odstránenie sekcií; odstránenie a presun položky do inej sekcie.
+  Návod pre rozpočtára: `docs/moduly/navod.md`.
 - **Technológie:** Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS 4, PostgreSQL 16 + Drizzle,
   Better Auth, decimal.js, Zod, Claude API (`@anthropic-ai/sdk`), Playwright (testy aj PDF), ExcelJS, Vitest.
 - **Prevádzka:** https://macguyver.napadovo.sk – systemd služba v dvoch striedajúcich sa slotoch za nginx, nočná
@@ -19,9 +25,11 @@ Prijať. Celé UI je po slovensky.
 | Súbor | Na čo |
 |---|---|
 | `docs/PRAVIDLA-VYVOJA.md` | **záväzné pravidlá vývoja** (zdieľaný ostrý server, porty, databázy, pravidlá kódu) |
-| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R52), architektúra, dáta, bezpečnosť |
+| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R58), architektúra, dáta, bezpečnosť |
 | `docs/NASADENIE.md` | ako aplikácia beží, aktualizácia, zálohy a obnova, logy, čo robiť pri výpadku |
-| `docs/moduly/stavba.md` | generický konfigurátor modulov 1 – 18 (Stavba ako vzor): ako je poskladaný, čo ostáva špecifické pre Stavbu, kam pridať ďalšie údaje položky |
+| `docs/moduly/stavba.md` | generický konfigurátor modulov 1 – 18 (Stavba ako vzor): ako je poskladaný, detail riadku, sekcie, údaje položky a väzby, čo ostáva špecifické pre Stavbu |
+| `docs/moduly/navod.md` | krátky návod pre rozpočtára: sekcie, položky, údaje, väzba na výmeru a rezerva, čo vidí klient |
+| `docs/ODCHYLKY.md` | odchýlky aplikácie od dizajnu (opravené, zámerné, otvorené) a merania prístupnosti |
 | `docs/analyza/` | rozbor dizajnu a Excelu, zlaté súčty a mapovanie importu |
 | `docs/dizajn/artboardy/` | záväzný dizajn (`Main.dc.html`, `Handoff.dc.html`, `rozpocet.css`) a referenčné snímky |
 | `docs/zdroj/` | Excel klienta (vzorová zákazka), `stavba.seed.json`, chyby v Exceli |

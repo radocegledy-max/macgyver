@@ -7,7 +7,8 @@ import { fixturaZPrototypu, malyRozpocet, vzorovaZakazka } from '@/lib/testy/ope
 
 import { kanonicke, naPresnost, pocetDesatinnych, rovnakeCisla, schemaCisla, vRozsahu } from './cisla'
 import { davkaSchema, vysledokUlozeniaSchema } from './protokol'
-import { operaciaSchema, operacieSchema, rozpocetSchema, TYPY_OPERACII } from './schemy'
+import { CHYBA_NAZVU_SEKCIE, operaciaSchema, operacieSchema, rozpocetSchema, TYPY_OPERACII } from './schemy'
+import { aplikujDavku } from './aplikuj'
 import { mapaChyb, overOperaciu } from './validacia'
 
 const dovod = (op: unknown) => {
@@ -90,6 +91,20 @@ describe('schémy entít', () => {
     expect(rozpocetSchema.safeParse(rozpocet).error?.issues ?? []).toEqual([])
   })
 
+  it('sekcia bez názvu: celý rozpočet ju pripúšťa (načítaná zákazka sa neodmietne); vzor a import Excelu ju nemajú', async () => {
+    const r = malyRozpocet()
+    const m = r.moduly[0]!
+    const bezNazvu = { ...r, moduly: [{ ...m, sekcie: [...m.sekcie, { id: 'prazdna', nazov: '', poradie: 99 }] }, ...r.moduly.slice(1)] }
+    expect(rozpocetSchema.safeParse(bezNazvu).error?.issues ?? []).toEqual([])
+    // sprievodca kopíruje sekcie vzoru aj s názvom (lib/ai/sprievodca.ts) – žiadna nesmie byť prázdna
+    const { rozpocet } = await vzorovaZakazkaZExcelu(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))
+    for (const vzor of [vzorovaZakazka(), rozpocet]) {
+      const sekcie = vzor.moduly.flatMap((x) => x.sekcie)
+      expect(sekcie.length).toBeGreaterThan(18)
+      expect(sekcie.filter((x) => x.nazov.trim() === '')).toEqual([])
+    }
+  })
+
   it('termín: platné dátumy, neplatný deň', () => {
     const termin = (od: string) => ({ typ: 'modul.uprav', modul: 'm1', zmeny: { termin: { rezim: 'datumy', od, do: null, text: '' } } })
     expect(dovod(termin('2027-03-01'))).toBeNull()
@@ -144,6 +159,36 @@ describe('schémy operácií', () => {
     expect(dovod({ typ: 'polozka.presun', modul: 'm1', id: 'p1', sekciaId: 's1', poradie: Number.NaN })).toBe(
       'Pole „poradie“: Poradie musí byť konečné číslo.',
     )
+  })
+
+  it('sekcia.pridaj a sekcia.uprav: prázdny názov ani názov iba z medzier neprejde (slovenská hláška, aj v dávke); JSON schéma pre AI', () => {
+    const pridaj = (nazov: unknown) => ({ typ: 'sekcia.pridaj', modul: 'm1', sekcia: { id: 'n1', nazov } })
+    const premenuj = (nazov: unknown) => ({ typ: 'sekcia.uprav', modul: 'm1', id: 's1', zmeny: { nazov } })
+    for (const nazov of ['', ' ', '   ', '\t', '\n \u00a0', '\u202f']) {
+      expect(dovod(pridaj(nazov)), JSON.stringify(nazov)).toBe(`Pole „sekcia.nazov“: ${CHYBA_NAZVU_SEKCIE}`)
+      expect(dovod(premenuj(nazov)), JSON.stringify(nazov)).toBe(`Pole „zmeny.nazov“: ${CHYBA_NAZVU_SEKCIE}`)
+    }
+    expect(CHYBA_NAZVU_SEKCIE).toBe('Názov sekcie nesmie byť prázdny ani iba z medzier, napr. „Práce murárske“.')
+    // názov s medzerami okolo, jedno písmeno a najdlhší názov prejdú; dlhší nie; neznáme pole stále nie
+    for (const nazov of [' Obklady ', 'A', 'x'.repeat(200)]) {
+      expect(dovod(pridaj(nazov))).toBeNull()
+      expect(dovod(premenuj(nazov))).toBeNull()
+    }
+    expect(dovod(pridaj('x'.repeat(201)))).toBe('Pole „sekcia.nazov“: Text smie mať najviac 200 znakov.')
+    expect(dovod(premenuj(5))).toBe('Pole „zmeny.nazov“: Očakáva sa text, prišlo číslo.')
+    expect(dovod({ ...pridaj('A'), sekcia: { id: 'n1', nazov: 'A', poradie: 1 } })).toBe('Pole „sekcia“: Neznáme pole: „poradie“.')
+    expect(dovod(pridaj(undefined))).toBe('Pole „sekcia.nazov“: Chýba povinné pole.')
+    // dávka s prázdnym názvom sa neaplikuje celá (atomicky)
+    const r = malyRozpocet()
+    const m = r.moduly[0]!
+    const v = aplikujDavku(r, [{ typ: 'sekcia.pridaj', modul: m.kod, sekcia: { id: 'n1', nazov: 'Dobrá' } }, { typ: 'sekcia.pridaj', modul: m.kod, sekcia: { id: 'n2', nazov: '  ' } }])
+    expect(v.ok).toBe(false)
+    if (!v.ok) expect(v.chyba.dovod).toContain(CHYBA_NAZVU_SEKCIE)
+    // AI vidí v JSON schéme, že názov nesmie byť prázdny
+    const js = JSON.stringify(z.toJSONSchema(operaciaSchema))
+    expect(js.match(/"pattern":"\\\\S"/g)?.length).toBe(2)
+    expect(js).toContain('Názov sekcie, napr. „Práce murárske“ (nie prázdny).')
+    expect(js).toContain('Nový názov sekcie (nie prázdny).')
   })
 
   it('mapa chýb: neznámy očakávaný typ, príliš malá hodnota, iný kód', () => {

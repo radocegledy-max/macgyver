@@ -85,7 +85,9 @@ export function Prekrytie({ skupina, cislo, children, plavajuce, ref, posunRef, 
       aria-labelledby={labelledBy}
       className="@container fixed inset-x-0 bottom-0 top-[116px] z-40 bg-bg dots md:top-16"
     >
-      <div ref={refPosunu} data-rz="ovl-scroll" className="absolute inset-0 overflow-y-auto overscroll-contain">
+      {/* scroll-padding-bottom 96 px: prvok, ktorý dostane focus klávesnicou, sa posunie nad plávajúce tlačidlo asistenta
+          (56 px, 20 px od spodku) – inak by ostal čiastočne pod ním (WCAG 2.4.11 / 2.4.12); vzhľad bez zmeny */}
+      <div ref={refPosunu} data-rz="ovl-scroll" className="absolute inset-0 scroll-pb-24 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-[1400px] px-4 pb-28 pt-4 @tab:px-6 @desk:px-10">{children}</div>
       </div>
       {plavajuce}

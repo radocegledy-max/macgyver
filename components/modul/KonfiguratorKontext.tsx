@@ -302,8 +302,14 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
     [detail],
   )
 
-  // Esc zavrie detail (poradie §5.9: paleta → bunka → asistent → detail → modul)
-  useEsc(detail !== null, PRIORITA_ESC.detail, () => setDetail(null))
+  // Esc zavrie detail (poradie §5.9: paleta → bunka → asistent → detail → modul); ak bol focus v detaile (pole, výber,
+  // tlačidlo), vráti sa na ⋯ riadku – inak by zanikol s detailom a ostal na <body>
+  useEsc(detail !== null, PRIORITA_ESC.detail, () => {
+    const riadok = detail === null ? null : korenRef.current?.querySelector(`[data-row="${CSS.escape(detail)}"]`)
+    const vDetaile = riadok?.querySelector('[data-detail]')?.contains(document.activeElement) ?? false
+    flushSync(() => setDetail(null))
+    if (vDetaile) riadok?.querySelector<HTMLElement>(':scope > div > button[aria-expanded]')?.focus()
+  })
 
   // Ctrl/Cmd + Z = Späť, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole (inak natívne späť v poli)
   useKlavesyHistorie()

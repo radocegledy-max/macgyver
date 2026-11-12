@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { zostavHlavicku, zostavPonuku } from '@/lib/klient/zostav'
@@ -5,7 +6,7 @@ import { DOLOZKA_PRENESENIA } from '@/lib/klient/zobrazenie'
 import { HLAVICKA_VZORU } from '@/lib/testy/ponuka'
 import { textHtml } from '@/lib/testy/strazca'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
-import { cssText, esc, htmlPonuky, odhadRiadkovPolozky } from './sablona'
+import { cssText, esc, FARBY_SKUPIN, htmlPonuky, odhadRiadkovPolozky } from './sablona'
 
 const VZOR = vzorovaZakazka()
 const ponuka = zostavPonuku({ rozpocet: VZOR, hlavicka: HLAVICKA_VZORU }) as PonukaPreKlienta
@@ -13,6 +14,15 @@ const html = htmlPonuky(ponuka, [{ rodina: 'Inter', vaha: 400, podmnozina: 'lati
 const text = textHtml(html).replace(/\s+/g, ' ')
 
 describe('HTML šablóna PDF ponuky', () => {
+  it('farby skupín sú tokeny svetlého režimu z app/globals.css (Interiér #0B7D59 podľa R55, jedna farba skupiny všade)', () => {
+    const css = readFileSync('app/globals.css', 'utf8')
+    const token = (nazov: string) => new RegExp(`\\n  --color-${nazov}: (#[0-9A-F]{6});`).exec(css)?.[1]
+    for (const [skupina, f] of Object.entries(FARBY_SKUPIN)) {
+      expect({ skupina, ...f }).toEqual({ skupina, g: token(skupina), ink: token(`${skupina}-ink`), soft: token(`${skupina}-soft`) })
+    }
+    expect(FARBY_SKUPIN.interier.ink).toBe('#0B7D59')
+  })
+
   it('bez JavaScriptu, bez externých zdrojov, CSP v <meta>, písmo ako data: URI', () => {
     expect(html).not.toMatch(/<script|javascript:|\son[a-z]+=/i)
     expect(html).not.toMatch(/(?:src|href)="(?!data:)/)

@@ -95,6 +95,8 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
     vykonaj(nastavVazbuPolozky(obchod.stav().rozpocet, kod, p.id, kodVymery), { znacka: ZNACKA_VAZBY + p.id })
 
   const ciele = sekcie ? sekcieNaPresun(sekcie, p.sekciaId) : []
+  // vybraná sekcia, ktorá medzičasom zmizla (odstránená sekcia, Späť), sa neponúka – výber aj tlačidlo sa vrátia
+  const vybrana = ciele.some((s) => s.id === ciel) ? ciel : ''
 
   /** Odstránenie: detail sa zavrie, focus na ďalší riadok sekcie, inak na „Pridať položku“; čítačka dostane oznámenie. */
   const odstran = () => {
@@ -117,7 +119,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
 
   /** Presun na koniec cieľovej sekcie: tá sa otvorí, detail ostane otvorený na položke a focus na výbere sekcie. */
   const presun = () => {
-    const sekciaCiela = ciele.find((s) => s.id === ciel)
+    const sekciaCiela = ciele.find((s) => s.id === vybrana)
     if (!sekciaCiela) return
     const ops = presunPolozku(obchod.stav().rozpocet, kod, p.id, sekciaCiela.id)
     if (ops.length === 0) return
@@ -189,7 +191,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
             <div className="flex min-w-0 flex-1 basis-64 items-end gap-2 @tab:flex-none @tab:basis-auto">
               <label className="block min-w-0 flex-1">
                 <span className={POPIS}>Presunúť do sekcie</span>
-                <select data-rz="presun" value={ciel} onChange={(e) => setCiel(e.target.value)} className={VYBER}>
+                <select data-rz="presun" value={vybrana} onChange={(e) => setCiel(e.target.value)} className={VYBER}>
                   <option value="">Vyberte sekciu</option>
                   {ciele.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -198,7 +200,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
                   ))}
                 </select>
               </label>
-              <Button variant="plain" size="sm" className="shrink-0" disabled={ciel === ''} onClick={presun}>
+              <Button variant="plain" size="sm" className="shrink-0" disabled={vybrana === ''} onClick={presun}>
                 Presunúť
               </Button>
             </div>

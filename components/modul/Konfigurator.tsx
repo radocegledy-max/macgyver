@@ -147,10 +147,6 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
           ) : (
             <ModulBezSekcii sprava={sprava} upravy={upravy} />
           )}
-          {/* oznámenia akcií so sekciami pre čítačky (pridaná, premenovaná, odstránená – R57) */}
-          <p role="status" className="sr-only">
-            {sprava.oznam}
-          </p>
           <div className="mt-7 grid gap-4 @lap:grid-cols-3">
             <NotesCard />
             <TermCard />

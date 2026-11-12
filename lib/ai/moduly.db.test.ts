@@ -360,7 +360,8 @@ describe('cieľové príkazy v moduloch 2 – 18 (bez AI)', () => {
     expect(await prikazPoradcu('svietidla', '  ')).toEqual({ stav: 'nerozpoznany', sprava: 'Zadajte príkaz, napríklad „zaokrúhli predaj na 1 000 €“.' })
     expect(await prikazPoradcu('stavba-praca', '')).toEqual({ stav: 'nerozpoznany', sprava: 'Zadajte príkaz, napríklad „zaokrúhli predaj na 9 000 €“.' })
     // bez AI (Vitest nikdy nevolá API): cieľová ukážka funguje aj bez AI, ukážka pre AI (Podlaha) sa neponúkne
-    expect(await prikazPoradcu('dvere', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\. Skúste napríklad „zaokrúhli predaj na 3 000 €“\.$/) })
+    expect(await prikazPoradcu('dvere', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\. Skúste napríklad „zvýš prirážku na 30 %“\.$/) })
+    expect(await prikazPoradcu('kovovyroba', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Skúste napríklad „zaokrúhli predaj na 550 €“\.$/) })
     expect(await prikazPoradcu('podlaha', 'qwerty')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringMatching(/ Príkaz sa nepodarilo rozpoznať\.$/) })
     // AI bez návrhu a bez textu → R27 s ukážkou modulu
     nastavTransport(vytvorMock([{ ucel: 'poradca', kroky: [{ text: '' }] }]))

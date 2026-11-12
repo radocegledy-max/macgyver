@@ -245,11 +245,24 @@ const polozkaPresun = z
   })
   .describe('Presunie položku v rámci modulu (do inej sekcie alebo na iné miesto).')
 
+/** Hláška, keď operácia so sekciou dostane prázdny názov (alebo iba medzery). */
+export const CHYBA_NAZVU_SEKCIE = 'Názov sekcie nesmie byť prázdny ani iba z medzier, napr. „Práce murárske“.'
+
+/**
+ * Názov sekcie v operácii `sekcia.pridaj` / `sekcia.uprav`: aspoň jeden znak okrem medzier. Celý rozpočet
+ * (`sekciaSchema`) prázdny názov pripúšťa – načítaná zákazka (DB má predvolený prázdny názov) sa tak neodmietne;
+ * nová sekcia ani premenovanie ho už nevytvoria. V JSON schéme pre AI je to `pattern: "\\S"`.
+ */
+const nazovSekcieOp = (popis: string) => text(200, popis).regex(/\S/, { error: CHYBA_NAZVU_SEKCIE }).describe(popis)
+
 const sekciaPridaj = z
   .strictObject({
     typ: z.literal('sekcia.pridaj'),
     modul: modulOp,
-    sekcia: sekciaSchema.omit({ poradie: true }).describe('Nová sekcia (id určí klient).'),
+    sekcia: sekciaSchema
+      .omit({ poradie: true })
+      .extend({ nazov: nazovSekcieOp('Názov sekcie, napr. „Práce murárske“ (nie prázdny).') })
+      .describe('Nová sekcia (id určí klient).'),
     za: za('sekcie'),
     poradie: poradieSchema.optional(),
   })
@@ -260,7 +273,7 @@ const sekciaUprav = z
     typ: z.literal('sekcia.uprav'),
     modul: modulOp,
     id: idSchema.describe('Id sekcie.'),
-    zmeny: z.strictObject({ nazov: text(200, 'Nový názov sekcie.') }),
+    zmeny: z.strictObject({ nazov: nazovSekcieOp('Nový názov sekcie (nie prázdny).') }),
   })
   .describe('Premenuje sekciu.')
 

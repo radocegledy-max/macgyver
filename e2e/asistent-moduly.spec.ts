@@ -156,11 +156,11 @@ async function predajPoCene(kod: string, predmet: string, nakupMj: string): Prom
 test.describe('asistent mimo Stavby', () => {
   test.skip(process.env.E2E_AI === 'bez', 'beží s mockom AI')
 
-  test('Batérie a sanita: počet 8 = panel; návrh ceny z mocku → Prijať → súčet podľa enginu → Späť; ukážka 5 000 €', async ({ page }) => {
+  test('Batérie a sanita: počet 8 = panel; návrh ceny z mocku → Prijať → súčet podľa enginu → Späť; ukážka na prirážku (5 000 € by chcelo 165,79 %)', async ({ page }) => {
     await otvorModul(page, SANITA)
     // 2 bez ceny + 6 mimo súčtu, súvislosti splnené
     await overPocet(page, 8)
-    await expect(prikaz(page)).toHaveAttribute('placeholder', 'zaokrúhli predaj na 5 000 €')
+    await expect(prikaz(page)).toHaveAttribute('placeholder', 'zvýš prirážku na 25 %')
     const dvierka = navrhCeny(page, 'Revízne dvierka')
     await expect(dvierka).toHaveAttribute('data-stav', 'navrh', SERVER)
     await expect(dvierka).toContainText(volne('18,90 €/ks – posledná cena z katalógu (cenník – cenník E2E, platná od 1. 6. 2026)'))
@@ -209,7 +209,7 @@ test.describe('asistent mimo Stavby', () => {
     await expect(pocetNaTlacidle(page)).toHaveText('2')
   })
 
-  test('Dvere bez osadenia v Stavbe – práca: poznámka bez „Pridať položku“, počet 1; ukážkový príkaz 3 000 € z prázdneho poľa', async ({ page }) => {
+  test('Dvere bez osadenia v Stavbe – práca: poznámka bez „Pridať položku“, počet 1; ukážkový príkaz na prirážku z prázdneho poľa', async ({ page }) => {
     expect(await odstranPolozkuZakazky(zakazkaId as string, 'Osadenie interiérových dverí')).toBe(1)
     expect(await odstranPolozkuZakazky(zakazkaId as string, 'Osadenie a nastavenie bezpečnostných dverí')).toBe(1)
     await otvorModul(page, 'dvere')
@@ -221,18 +221,20 @@ test.describe('asistent mimo Stavby', () => {
     await expect(panel(page).getByRole('button', { name: 'Pridať položku' })).toHaveCount(0)
     await expect(panel(page).getByRole('heading', { name: 'Upozornenia (0)' })).toBeVisible()
 
-    // prázdne pole spustí ukážku modulu (2 500 € by vyžadovalo zápornú prirážku – preto 3 000 €)
-    await expect(prikaz(page)).toHaveAttribute('placeholder', 'zaokrúhli predaj na 3 000 €')
+    // prázdne pole spustí ukážku modulu (2 500 € by vyžadovalo zápornú prirážku, 3 000 € prirážku 127,49 % – nad 100 %
+    // to nie je príklad, preto príkaz na prirážku)
+    await expect(prikaz(page)).toHaveAttribute('placeholder', 'zvýš prirážku na 30 %')
     await klikni(panel(page).getByRole('button', { name: 'Spustiť' }))
-    await expect(prikaz(page)).toHaveValue('zaokrúhli predaj na 3 000 €')
-    await expect(vysledok(page)).toContainText(volne('predaj 2 739,80 € → 3 000,00 €'), SERVER)
+    await expect(prikaz(page)).toHaveValue('zvýš prirážku na 30 %')
+    await expect(vysledok(page)).toContainText(volne('prirážka 25,0 % → 30,00 %'), SERVER)
+    await expect(vysledok(page)).toContainText(volne('predaj 2 739,80 € → 2 752,50 €'))
     await expect(vysledok(page)).toContainText(volne('10 položiek s vlastnou cenou sa nemení (5 s pevnou cenou, 4 s vlastnou prirážkou a 1 s cenníkovou cenou).'))
-    await expect(vysledok(page)).toContainText(volne('Prirážku modulu dedia iba 4 zo 14 nacenených položiek'))
+    await expect(vysledok(page)).toContainText(volne('Prirážku modulu dedia iba 4 zo 14 nacenených položiek.'))
     // čakajúci výsledok príkazu je riadok na pozornosť: tlačidlo 2 = panel 2
     await zavriPanel(page)
     await overPocet(page, 2)
     await klikni(vysledok(page).getByRole('button', { name: 'Prijať' }))
-    await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne(eur('3000.00')))
+    await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne(eur('2752.50')))
     await ulozene(page)
     await zavriPanel(page)
     await expect(pocetNaTlacidle(page)).toHaveText('1')

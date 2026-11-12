@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { eur } from '../lib/kalkulacia/format.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
-import { najdiZakazane, normalizujText, zakazanePodoby } from '../lib/testy/strazca.ts'
+import { zostavHlavicku, zostavPonuku } from '../lib/klient/zostav.ts'
+import { bezUdajov, najdiZakazane, normalizujText, textyUdajov, zakazanePodoby } from '../lib/testy/strazca.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { archivujZakazkyPodlaNazvu, rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
@@ -198,7 +199,12 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
   expect(text).toContain(normalizujText(eur(poCene.vysledok.dph.sDph)))
   expect(text).toContain(normalizujText(eur(stavbaPoCene.predaj.zaokruhlene)))
   expect(text).toContain(predmet)
-  const uniknute = najdiZakazane(text, zakazanePodoby(poCene.rozpocet, poCene.vysledok))
+  // ďalšie údaje položiek (R54) klient vidieť má – čísla miestností („1.02“), rozmery („600 x 1200“) a popisy („Šírka
+  // 9.00cm“) sa môžu zhodovať s podobou nákupu inej položky; hľadá sa v texte bez nich (ako lib/klient/strazca.test.tsx),
+  // v poradí obsahu strany (-raw: riadky bunky idú za sebou, nie premiešané so stĺpcami súm)
+  const ponuka = zostavPonuku({ rozpocet: poCene.rozpocet, hlavicka: zostavHlavicku({ firma: {}, zakazka: 'E2E', verzia: 1, datum: '2026-11-12' }) })
+  const bezUdajovPolozky = bezUdajov(normalizujText(pdfNaText(pdf, true)), textyUdajov(ponuka?.moduly ?? []))
+  const uniknute = najdiZakazane(bezUdajovPolozky, zakazanePodoby(poCene.rozpocet, poCene.vysledok))
   expect(uniknute.map((z) => `${z.podoba} (${z.popis})`), 'nákupné hodnoty v PDF').toEqual([])
   expect(text).not.toMatch(/nákupn|zisk|prirážk|marž/i)
 
@@ -210,13 +216,13 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
   await expect(karta.getByRole('button').first()).toHaveAttribute('aria-current', 'true')
 })
 
-/** Text PDF cez `pdftotext` (poppler-utils na serveri). */
-function pdfNaText(pdf: Buffer): string {
+/** Text PDF cez `pdftotext` (poppler-utils na serveri): rozloženie strany, s `raw` poradie obsahu strany. */
+function pdfNaText(pdf: Buffer, raw = false): string {
   const priecinok = mkdtempSync(join(tmpdir(), 'rozpocet-pdf-'))
   try {
     const subor = join(priecinok, 'ponuka.pdf')
     writeFileSync(subor, pdf)
-    return execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', subor, '-'], { encoding: 'utf8' })
+    return execFileSync('pdftotext', ['-enc', 'UTF-8', raw ? '-raw' : '-layout', subor, '-'], { encoding: 'utf8' })
   } finally {
     rmSync(priecinok, { recursive: true, force: true })
   }
