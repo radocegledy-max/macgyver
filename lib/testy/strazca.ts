@@ -183,3 +183,28 @@ export function ciselneListy(o: unknown, out: string[] = []): string[] {
   else if (o && typeof o === 'object') Object.values(o).forEach((x) => ciselneListy(x, out))
   return out
 }
+
+/** Obsah modulu pre klienta – stačí to, čo majú náhľad (`ModulPreKlienta`) aj ponuka (`PonukaPreKlienta.moduly`). */
+type ModulSUdajmi = { sekcie: readonly { polozky: readonly { udaje: readonly { popis: string; hodnota: string }[] }[] }[] }
+
+/**
+ * Ďalšie údaje položiek (R54) ako text „popis hodnota“ (normalizovaný). Sú to údaje z hárku, ktoré klient vidieť má
+ * (čísla miestností „1.02“, rozmery, kódy) a ktoré sa môžu náhodou zhodovať s podobou nákupnej hodnoty („1.02“ =
+ * nákup / MJ inej položky). Že v údajoch nie je nič iné než polia z `udajePolozky`, overuje strážny test zvlášť.
+ */
+export function textyUdajov(moduly: readonly ModulSUdajmi[]): string[] {
+  const out = new Set<string>()
+  for (const m of moduly) for (const s of m.sekcie) for (const r of s.polozky) for (const u of r.udaje) out.add(normalizujText(`${u.popis} ${u.hodnota}`))
+  // dlhšie skôr („Miestnosť 1.02 A“ pred „Miestnosť 1.02“)
+  return [...out].sort((a, b) => b.length - a.length)
+}
+
+/**
+ * Text bez ďalších údajov položiek – pred hľadaním zakázaných podôb. Vyreže sa vždy celý „popis hodnota“ (napr.
+ * „Miestnosť 1.02“), takže tá istá hodnota inde v texte (podstrčený nákup „1.02“) sa stále nájde.
+ */
+export function bezUdajov(text: string, udaje: readonly string[]): string {
+  let t = normalizujText(text)
+  for (const u of udaje) t = t.split(u).join(' ‹údaj› ')
+  return t
+}

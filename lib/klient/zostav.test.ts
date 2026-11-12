@@ -101,10 +101,45 @@ describe('ponuka vzorovej zákazky', () => {
   it('riadky: predajná cena na zobrazenú presnosť, množstvo z väzby, výkres; bez ceny ako „—“, nie 0 €', () => {
     const riadky = ponuka.moduly[0]?.sekcie.flatMap((s) => s.polozky) ?? []
     const r = (predmet: string) => riadky.find((x) => x.predmet.startsWith(predmet))
-    expect(r('Nivelizácia')).toEqual({ cislo: 18, predmet: 'Nivelizácia do hr. 3 mm', mnozstvo: '36.64', mj: 'm2', cenaMj: '7.7916', spolu: '285.48', vykres: '08_01', poznamka: '' })
+    expect(r('Nivelizácia')).toEqual({ cislo: 18, predmet: 'Nivelizácia do hr. 3 mm', mnozstvo: '36.64', mj: 'm2', cenaMj: '7.7916', spolu: '285.48', vykres: '08_01', poznamka: '', udaje: [] })
     expect(r('Montáž sádrokartónových stien')?.cenaMj).toBe('27.576')
     expect(r('Montáž rozvodov')).toMatchObject({ mnozstvo: '2', cenaMj: null, spolu: null })
     expect(textMnozstva({ mnozstvo: '72.8', mj: 'm2' })).toBe('72,80 m²')
+  })
+
+  it('ďalšie údaje položky (R54): vyplnené polia v poradí hárku, popis celý a viacriadkový, bez interných kľúčov', () => {
+    const riadky = (kod: string) => ponuka.moduly.find((m) => m.kod === kod)?.sekcie.flatMap((s) => s.polozky) ?? []
+    expect(riadky('baterie-sanita-obklad-dlazba-radiatory').find((r) => r.predmet === 'Dlažba')?.udaje).toEqual([
+      { pole: 'miestnost', popis: 'Miestnosť', hodnota: '1.02' },
+      { pole: 'vyrobca', popis: 'Výrobca', hodnota: 'RAKO' },
+      { pole: 'popis', popis: 'Materiál / popis', hodnota: 'svetlo béžová' },
+      { pole: 'rozmer', popis: 'Rozmer (mm)', hodnota: '600 x 600' },
+      { pole: 'kodProduktu', popis: 'Kód produktu', hodnota: 'DAK63793' },
+    ])
+    // Okná: „Popis“ (nie materiál) s 12 riadkami, celý; „cislo“ a „blok“ z hárku sa nezobrazia
+    const okno = riadky('okna')[0]
+    const vzorOkna = VZOR.moduly.find((m) => m.kod === 'okna')?.polozky[0]
+    expect(vzorOkna?.udaje).toMatchObject({ cislo: '1', blok: 'Plastové okno 3-dielne DESIGN' })
+    expect(okno?.udaje.map((u) => [u.pole, u.popis])).toEqual([
+      ['vyrobca', 'Výrobca'],
+      ['popis', 'Popis'],
+    ])
+    expect(okno?.udaje[1]?.hodnota).toBe(vzorOkna?.udaje.popis?.trim())
+    expect(okno?.udaje[1]?.hodnota.split('\n')).toHaveLength(12)
+    // Svietidlá: výrazy nákupu a predaja z Excelu („=21.2664+3.2664“, import ich ukladá do `udaje`) sú interné
+    const sVyrazom: Rozpocet = {
+      ...VZOR,
+      moduly: VZOR.moduly.map((m) =>
+        m.kod !== 'svietidla' ? m : { ...m, polozky: m.polozky.map((p) => ({ ...p, udaje: { ...p.udaje, nakupVyraz: '=21.2664+3.2664', predajVyraz: '=26.583+4.083' } })) },
+      ),
+    }
+    const svietidla = zostavPonuku({ rozpocet: sVyrazom, hlavicka: HLAVICKA }, { modul: 'svietidla' })
+    const svietidlo = svietidla?.moduly[0]?.sekcie.flatMap((s) => s.polozky).find((r) => r.predmet.startsWith('Nástenné kúpeľňové'))
+    expect(svietidlo?.udaje.map((u) => u.pole)).toEqual(['vyrobca', 'popis', 'kodProduktu'])
+    expect(JSON.stringify(svietidla)).not.toMatch(/21\.2664|26\.583|Vyraz/)
+    // Réžia: profesia; Stavba, materiál a Klimatizácie údaje nemajú
+    expect(riadky('rezijne-naklady').find((r) => r.udaje.length > 0)?.udaje.map((u) => u.popis)).toEqual(['Profesia'])
+    for (const kod of ['stavba-praca', 'stavba-material', 'klimatizacie']) expect(riadky(kod).every((r) => r.udaje.length === 0), kod).toBe(true)
   })
 
   it('každý doklad sedí: riadky → sekcia → modul (súčet z enginu), základ + DPH = s DPH, splátky = s DPH', () => {

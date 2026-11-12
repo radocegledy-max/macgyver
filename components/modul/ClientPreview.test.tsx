@@ -49,6 +49,43 @@ describe('ClientPreview (Main:625–660)', () => {
     expect(text(html)).toContain(`DPH 0 % 0,00 € Spolu s DPH 2 078,69 € ${DOLOZKA_PRENESENIA}`)
   })
 
+  it('ďalšie údaje položky (R54): krátke údaje v riadku „popis hodnota“ · …, popis celý so zachovanými riadkami, tiché tokeny', () => {
+    const m = zostavModulPreKlienta({ rozpocet: VZOR, hlavicka: HLAVICKA_VZORU }, 'baterie-sanita-obklad-dlazba-radiatory')
+    if (!m) throw new Error('chýbajú Batérie')
+    const html = renderToStaticMarkup(<ClientPreview modul={m} />)
+    expect(text(html)).toContain('Dlažba Miestnosť 1.02 · Výrobca RAKO · Rozmer (mm) 600 x 600 · Kód produktu DAK63793 Materiál / popis svetlo béžová')
+    // popis poľa tichší (ink-3) než hodnota (ink-2 ako poznámka); dlhý kód bez medzier sa zalomí
+    // pevné medzery: popis poľa ostáva pri hodnote („Kód produktu“ sa nerozdelí), bodka pri predchádzajúcej hodnote
+    expect(html).toContain(
+      '<span class="block text-[13px] text-ink-2 wrap-anywhere"><span class="text-ink-3">Miestnosť\u00a0</span>1.02\u00a0· <span class="text-ink-3">Výrobca\u00a0</span>RAKO\u00a0· ',
+    )
+    expect(html).toContain('<span class="text-ink-3">Kód\u00a0produktu\u00a0</span>DAK63793</span>')
+    expect(html).toContain(
+      '<span class="block text-[13px] text-ink-2 wrap-anywhere whitespace-pre-line"><span class="text-ink-3">Materiál\u00a0/\u00a0popis\u00a0</span>svetlo béžová</span>',
+    )
+
+    const okna = zostavModulPreKlienta({ rozpocet: VZOR, hlavicka: HLAVICKA_VZORU }, 'okna')
+    const popis = VZOR.moduly.find((x) => x.kod === 'okna')?.polozky[0]?.udaje.popis?.trim() ?? ''
+    expect(popis.length).toBeGreaterThan(400)
+    // celý popis okna (12 riadkov), nič sa neoreže; riadky ostávajú (whitespace-pre-line)
+    expect(renderToStaticMarkup(<ClientPreview modul={okna as NonNullable<typeof okna>} />)).toContain(
+      `<span class="text-ink-3">Popis\u00a0</span>${popis.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`,
+    )
+  })
+
+  it('položka bez údajov sa vykreslí ako doteraz (iba názov, prípadne poznámka)', () => {
+    const m = zostavModulPreKlienta({ rozpocet: VZOR, hlavicka: HLAVICKA_VZORU }, 'stavba-praca')
+    if (!m) throw new Error('chýba Stavba')
+    const html = renderToStaticMarkup(<ClientPreview modul={m} />)
+    expect(m.sekcie.flatMap((s) => s.polozky).every((r) => r.udaje.length === 0)).toBe(true)
+    expect(html).toContain('<span class="col-span-2 @tab:col-span-1">Nivelizácia do hr. 3 mm</span>')
+    expect(html).not.toContain('wrap-anywhere')
+    const sPoznamkou = { ...m, sekcie: [{ ...(m.sekcie[0] as (typeof m.sekcie)[number]), polozky: [{ ...(m.sekcie[0]?.polozky[0] as (typeof m.sekcie)[number]['polozky'][number]), poznamka: 'Pre klienta' }] }] }
+    expect(renderToStaticMarkup(<ClientPreview modul={sPoznamkou} />)).toMatch(
+      /<span class="col-span-2 @tab:col-span-1">[^<]+<span class="block text-\[13px\] text-ink-2">Pre klienta<\/span><\/span>/,
+    )
+  })
+
   it('NahladPreKlientaVObchode: v obchode sa pred načítaním zo servera ukáže tichý stav načítania', () => {
     const obchod = vytvorObchod({ rozpocet: VZOR, verziaRozpoctuId: 'v1', verzie: verzieRozpoctu(VZOR) }, { ulozit: async () => ({ ok: true, verzie: {} }) })
     const html = renderToStaticMarkup(

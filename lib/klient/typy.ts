@@ -9,6 +9,7 @@
  * Texty, ktoré chýbajú, sú už nahradené zástupnými textami z Handoffu (`[KLIENT]`, `[ČÍSLO PONUKY]` …).
  */
 import type { Cislo, Skupina } from '@/lib/kalkulacia'
+import type { PoleUdaja } from '@/lib/konfigurator/udaje'
 
 /** Logo firmy z Nastavení (obrázok ako base64, do stránky ide ako `data:` URI – bez sieťových požiadaviek). */
 export type LogoFirmy = { typ: string; base64: string }
@@ -37,6 +38,19 @@ export type HlavickaPonuky = {
   verzia: number
 }
 
+/**
+ * Ďalší údaj položky pre klienta (R54): miestnosť, výrobca, materiál / popis, typ, orientácia, rozmer, kód produktu
+ * alebo profesia – iba vyplnené polia z `udajePolozky` (`lib/konfigurator/udaje.ts`). Interné kľúče `udaje`
+ * (`cislo`, `blok`, výrazy) ani iné kľúče sem nejdú.
+ */
+export type UdajPreKlienta = {
+  pole: PoleUdaja
+  /** popis poľa v module („Miestnosť“, „Materiál / popis“ …) */
+  popis: string
+  /** orezaná hodnota; `popis` môže mať viac riadkov */
+  hodnota: string
+}
+
 export type PolozkaPreKlienta = {
   /** poradové číslo položky v module (iba položky, ktoré klient vidí) */
   cislo: number
@@ -51,6 +65,8 @@ export type PolozkaPreKlienta = {
   vykres: string
   /** poznámka pre klienta (interná poznámka sem nikdy nejde) */
   poznamka: string
+  /** ďalšie údaje položky v poradí hárku modulu; prázdne = položka bez údajov */
+  udaje: UdajPreKlienta[]
 }
 
 export type SekciaPreKlienta = {
