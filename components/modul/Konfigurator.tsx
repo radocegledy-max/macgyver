@@ -13,6 +13,7 @@ import { NotesCard } from './NotesCard'
 import { PaymentsTimeline } from './PaymentsTimeline'
 import { useKonfigurator } from './KonfiguratorKontext'
 import { SectionCard } from './SectionCard'
+import { ModulBezSekcii, PridatSekciu, useSpravaSekcii } from './SpravaSekcii'
 import { StavUkladania } from './StavUkladania'
 import { TermCard } from './TermCard'
 import { UndoButton } from './UndoButton'
@@ -38,15 +39,16 @@ function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
 /**
  * Konfigurátor modulu – všetko pod hlavičkou (vzor „1 · Stavba – práca“, Main:408–622, 625–660; R49 – rovnaký pre
  * všetkých 18 modulov): lišta s prirážkou, Interné / Pre klienta a Späť; stav ukladania; výmery bytu (iba v module
- * s väzbou na výmeru, R50); sekcie s mriežkou; poznámky, termín a platobné podmienky. Pri „Pre klienta“ miesto
- * náhľadu pre klienta.
+ * s väzbou na výmeru, R50); sekcie s mriežkou a „Pridať sekciu“, prázdny modul s tichou vetou (R57); poznámky,
+ * termín a platobné podmienky. Pri „Pre klienta“ miesto náhľadu pre klienta.
  *
  * Mriežka (Main:1602–1629): Enter / ↓ / ↑ o riadok, ← → na okraji textu o stĺpec (skryté stĺpce preskočí), F2 režim
  * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie. Musí byť vnútri `KonfiguratorProvider`.
  */
 export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
   const obchod = useObchod()
-  const { kod, zobrazenie, otvorene, korenRef, vykonaj } = useKonfigurator()
+  const { kod, zobrazenie, otvorene, korenRef, vykonaj, upravy } = useKonfigurator()
+  const sprava = useSpravaSekcii()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
   const vymery = useRozpocet((s) => s.rozpocet.vymery)
   const vysledokModulu = useVysledok((v) => v.moduly[kod])
@@ -116,6 +118,7 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
       prirazkaModulu={modul.prirazka}
       vymery={vyhodnoteneVymery}
       nazovVymery={nazovVymery}
+      sprava={sprava}
     />
   ))
 
@@ -134,9 +137,20 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
           {maVazbyNaVymery(modul.polozky) && <VymeryBytu />}
           {/* nadpis zoznamu sekcií pre čítačky: hlavičky sekcií (h3) tak nasledujú h2 aj bez pásu výmer (R50, axe heading-order) */}
           <h2 className="sr-only">Položky</h2>
-          <div className="mt-7 flex flex-col gap-3" onKeyDown={naKlaves} onPaste={naVlozenie}>
-            {sekcie}
-          </div>
+          {sekcie.length > 0 ? (
+            <>
+              <div className="mt-7 flex flex-col gap-3" onKeyDown={naKlaves} onPaste={naVlozenie}>
+                {sekcie}
+              </div>
+              {upravy && <PridatSekciu sprava={sprava} className="mt-3" />}
+            </>
+          ) : (
+            <ModulBezSekcii sprava={sprava} upravy={upravy} />
+          )}
+          {/* oznámenia akcií so sekciami pre čítačky (pridaná, premenovaná, odstránená – R57) */}
+          <p role="status" className="sr-only">
+            {sprava.oznam}
+          </p>
           <div className="mt-7 grid gap-4 @lap:grid-cols-3">
             <NotesCard />
             <TermCard />

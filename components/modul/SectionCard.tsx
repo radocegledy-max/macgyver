@@ -11,6 +11,7 @@ import { eur, pct, plural } from '@/lib/kalkulacia'
 import { stitokBezCeny } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
 import { useKonfigurator } from './KonfiguratorKontext'
+import { OvladanieSekcie, type SpravaSekcii } from './SpravaSekcii'
 
 export type SectionCardProps = {
   sekcia: VysledokSekcie
@@ -28,6 +29,8 @@ export type SectionCardProps = {
   prirazkaModulu: Cislo
   vymery: VyhodnoteneVymery
   nazovVymery: (kod: string) => string
+  /** ručná správa sekcií (R57): ⋯ s Premenovať / Odstrániť sekciu, pole názvu, potvrdenie */
+  sprava: SpravaSekcii
 }
 
 /** Suma, ktorá sa pri zmene pretočí (280 ms) a zasvieti farbou skupiny (Main:1095–1111). */
@@ -42,8 +45,9 @@ function RolovanaSuma({ hodnota, className }: { hodnota: Cislo; className: strin
 
 /**
  * Zbaliteľná sekcia (Main:467–575): hlavička s počtom položiek, štítkom „N bez ceny“, podielom na module (od 768 px),
- * nákladom (od 1 024 px) a predajom; telo s hlavičkou stĺpcov, riadkami a „Pridať položku“ (R23). Sumy sekcie sa pri
- * zmene pretočia, rozbalenie klikom má animáciu (opacity, y −8 → 0, 220 ms).
+ * nákladom (od 1 024 px) a predajom; telo s hlavičkou stĺpcov, riadkami a „Pridať položku“ (R23) s tlačidlom ⋯ na
+ * premenovanie a odstránenie sekcie (R57; hlavička ostáva podľa dizajnu). Prázdna sekcia hlavičku stĺpcov nemá. Sumy
+ * sekcie sa pri zmene pretočia, rozbalenie klikom má animáciu (opacity, y −8 → 0, 220 ms).
  */
 export function SectionCard({
   sekcia,
@@ -56,6 +60,7 @@ export function SectionCard({
   prirazkaModulu,
   vymery,
   nazovVymery,
+  sprava,
 }: SectionCardProps) {
   const { otvorene, prepniSekciu, animujRozbalenie, upravy, pridajPolozku } = useKonfigurator()
   const ref = useRef<HTMLElement>(null)
@@ -81,7 +86,8 @@ export function SectionCard({
         >
           <Icon name="chevron" className={cx('shrink-0 text-ink-3', otvorena && 'rotate-90')} />
           <span className="font-display text-sm font-bold text-ink-3 num">{String(poradie).padStart(2, '0')}</span>
-          <span className="font-display text-[17px] font-bold tracking-tight">{sekcia.nazov}</span>
+          {/* min-w-0 + zalomenie: dlhý ručne zadaný názov (R57) nepretečie pri 390 px; bežné názvy sa nezmenia */}
+          <span className="min-w-0 font-display text-[17px] font-bold tracking-tight wrap-break-word">{sekcia.nazov}</span>
           <span className="text-[13px] text-ink-2">{plural(sekcia.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
           {sekcia.bezCeny > 0 && (
             <Badge tone="warn" dot="accent">
@@ -103,16 +109,18 @@ export function SectionCard({
       </h3>
       {otvorena && (
         <div data-secbody className="px-2 pb-3 @tab:px-3">
-          <div aria-hidden="true" className={MRIEZKA_HLAVICKY}>
-            <span>#</span>
-            <span>Položka</span>
-            <span className="text-right">Množstvo</span>
-            <span>MJ</span>
-            <span className="hidden text-right @desk:block">Nákup / MJ</span>
-            <span className="text-right">Predaj / MJ</span>
-            <span className="text-right">Spolu</span>
-            <span></span>
-          </div>
+          {polozky.length > 0 && (
+            <div aria-hidden="true" className={MRIEZKA_HLAVICKY}>
+              <span>#</span>
+              <span>Položka</span>
+              <span className="text-right">Množstvo</span>
+              <span>MJ</span>
+              <span className="hidden text-right @desk:block">Nákup / MJ</span>
+              <span className="text-right">Predaj / MJ</span>
+              <span className="text-right">Spolu</span>
+              <span></span>
+            </div>
+          )}
           {polozky.map((p, i) => {
             const v = vysledokModulu.polozky[p.id]
             return v ? (
@@ -129,15 +137,24 @@ export function SectionCard({
             ) : null
           })}
           {upravy && (
-            // R23: dizajn riadok nemá – tvar tlačidla „vrátiť väzbu“ (bg-card-2, farba skupiny) cez celú šírku
-            <button
-              type="button"
-              onClick={() => pridajPolozku(sekcia.sekciaId)}
-              className="mt-1 flex h-11 w-full items-center gap-2 rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)"
+            <OvladanieSekcie
+              sekciaId={sekcia.sekciaId}
+              nazov={sekcia.nazov}
+              nazovRegionu={nazovRegionu}
+              pocetPoloziek={polozky.length}
+              sprava={sprava}
             >
-              <Icon name="plus" size={14} />
-              Pridať položku
-            </button>
+              {/* R23: dizajn riadok nemá – tvar tlačidla „vrátiť väzbu“ (bg-card-2, farba skupiny), vpravo ⋯ sekcie (R57) */}
+              <button
+                type="button"
+                data-rz="pridat-polozku"
+                onClick={() => pridajPolozku(sekcia.sekciaId)}
+                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)"
+              >
+                <Icon name="plus" size={14} />
+                Pridať položku
+              </button>
+            </OvladanieSekcie>
           )}
         </div>
       )}
