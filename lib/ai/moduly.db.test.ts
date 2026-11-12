@@ -226,6 +226,18 @@ describe('kontrola a súvislosti v moduloch 2 – 18', () => {
     expect(po.kontroly.find((x) => x.pravidlo === 'umyvadlo-bateria-sifon')).toMatchObject({ stav: 'upozornenie', poznamka: 'Sifón nemá zadané množstvo.', navrh: null })
   })
 
+  it('zamietnutý návrh „Pridať položku“ sa pri ďalšej kontrole ponúkne znova (pravidlo stále nie je splnené)', async () => {
+    const s = await stav()
+    await zmen([{ typ: 'polozka.odstran', modul: SANITA, id: polozkaModulu(s, SANITA, 'Tlačítko ovládacie').id }])
+    const navrh = async () => ((await skontrolujSuvislosti(SANITA)) as VysledokSuvislosti).kontroly.find((x) => x.pravidlo === 'zavesne-wc-modul-tlacidlo')!.navrh!
+    const a = await navrh()
+    expect(a.nazov).toBe('Pridať „Ovládacie tlačidlo WC“')
+    expect(await zamietniNavrh(a.id)).toEqual({ ok: true })
+    const b = await navrh()
+    expect(b.id).not.toBe(a.id)
+    expect(b.nazov).toBe(a.nazov)
+  })
+
   it('súvislosť cez dva konfigurátory: dvere bez osadenia v Stavbe – práca → chyba s poznámkou, bez návrhu a bez zápisu', async () => {
     const s = await stav()
     const osadenia = s.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')!.polozky.filter((p) => p.predmet.startsWith('Osadenie') && p.predmet.includes('dverí'))
