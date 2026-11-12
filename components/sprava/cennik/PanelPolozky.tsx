@@ -182,7 +182,7 @@ function DetailPanela({
               Platná cena
             </h3>
             <SuhrnCeny p={p} />
-            {upravy && <NovaCena key={`${p.id}:${p.cena?.id ?? ''}`} p={p} dnes={kontext.dnes} fokus={ciel.fokus === 'cena'} onUlozena={setDetail} />}
+            {upravy && <NovaCena key={p.id} p={p} dnes={kontext.dnes} fokus={ciel.fokus === 'cena'} onUlozena={setDetail} />}
           </section>
           <HistoriaCien p={p} ceny={detail?.ceny ?? null} dnes={kontext.dnes} />
           {chybaNacitania && <RiadokStavu hlasenie={{ druh: 'chyba', text: chybaNacitania, akcia: { text: 'Skúsiť znova', onClick: () => void nacitaj() } }} />}

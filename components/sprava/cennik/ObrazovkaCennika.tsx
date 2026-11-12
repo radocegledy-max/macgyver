@@ -237,9 +237,11 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
         </label>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:flex xl:flex-wrap xl:items-end">
-        <label className="col-span-2 block min-w-0 md:col-span-1 xl:w-72">
-          <span className="block pb-1 text-xs text-ink-2">Konfigurátor</span>
-          <select value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className={VYBER}>
+        <div className="col-span-2 min-w-0 md:col-span-1 xl:w-72">
+          <label htmlFor={`${id}-modul`} className="block pb-1 text-xs text-ink-2">
+            Konfigurátor
+          </label>
+          <select id={`${id}-modul`} value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className={VYBER}>
             <option value="">Všetky konfigurátory ({pocty.spoluModuly})</option>
             {MODULY.map((m) => (
               <option key={m.kod} value={m.kod}>
@@ -247,10 +249,13 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
               </option>
             ))}
           </select>
-        </label>
-        <label className="block min-w-0 xl:w-60">
-          <span className="block pb-1 text-xs text-ink-2">Sekcia</span>
+        </div>
+        <div className="min-w-0 xl:w-60">
+          <label htmlFor={`${id}-sekcia-vyber`} className="block pb-1 text-xs text-ink-2">
+            Sekcia
+          </label>
           <select
+            id={`${id}-sekcia-vyber`}
             value={stav.sekcia === null ? '\u0000' : stav.sekcia}
             disabled={stav.modul === null}
             aria-describedby={stav.modul === null ? `${id}-sekcia` : undefined}
@@ -270,10 +275,12 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
               Sekcie sa dajú filtrovať po výbere konfigurátora.
             </span>
           )}
-        </label>
-        <label className="block min-w-0 xl:w-60">
-          <span className="block pb-1 text-xs text-ink-2">Dodávateľ</span>
-          <select value={stav.dodavatel ?? ''} onChange={(e) => prejdi({ dodavatel: e.currentTarget.value || null })} className={VYBER}>
+        </div>
+        <div className="min-w-0 xl:w-60">
+          <label htmlFor={`${id}-dodavatel`} className="block pb-1 text-xs text-ink-2">
+            Dodávateľ
+          </label>
+          <select id={`${id}-dodavatel`} value={stav.dodavatel ?? ''} onChange={(e) => prejdi({ dodavatel: e.currentTarget.value || null })} className={VYBER}>
             <option value="">Všetci dodávatelia ({pocty.spoluDodavatelia})</option>
             <option value="bez">Bez dodávateľa ({pocty.dodavatelia.bez ?? 0})</option>
             {dodavatelia.map((d) => (
@@ -282,7 +289,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
               </option>
             ))}
           </select>
-        </label>
+        </div>
         {(maFilter(stav) || stav.sekcia !== null) && (
           <Button
             variant="ghost"

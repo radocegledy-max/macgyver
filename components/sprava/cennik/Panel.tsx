@@ -30,6 +30,12 @@ export function Panel({ nadpisId, hlavicka, onZavri, children, rz }: PanelProps)
     zavri.current = onZavri
   }, [onZavri])
 
+  // dialóg sa zavrie hneď (obsah pod ním prestane byť `inert`), React ho odpojí po zmene adresy / stavu
+  const zavriHned = () => {
+    if (dialog.current?.open) dialog.current.close()
+    zavri.current()
+  }
+
   const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
     utils.set(koren, { opacity: 0, x: 36 })
     animate(koren, {
@@ -64,9 +70,9 @@ export function Panel({ nadpisId, hlavicka, onZavri, children, rz }: PanelProps)
       aria-labelledby={nadpisId}
       data-rz={rz}
       onCancel={(e) => {
-        // Esc: stav panela drží obrazovka (adresa), nie prehliadač
+        // Esc: stav panela drží obrazovka (adresa) – zavrieť hneď a oznámiť obrazovke
         e.preventDefault()
-        zavri.current()
+        zavriHned()
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-black/50 md:left-auto md:right-3 md:top-3 md:h-[calc(100dvh-24px)] md:w-[560px]"
     >
@@ -75,7 +81,7 @@ export function Panel({ nadpisId, hlavicka, onZavri, children, rz }: PanelProps)
           <div className="min-w-0 flex-1">{hlavicka}</div>
           <button
             type="button"
-            onClick={() => zavri.current()}
+            onClick={zavriHned}
             aria-label="Zavrieť panel"
             className="-mr-2 -mt-1 grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-card-2"
           >
