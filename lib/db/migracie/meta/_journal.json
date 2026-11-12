@@ -43,6 +43,13 @@
       "when": 1794447612070,
       "tag": "0005_sprava_pouzivatelov",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794514973369,
+      "tag": "0006_sprava_cennika",
+      "breakpoints": true
     }
   ]
 }

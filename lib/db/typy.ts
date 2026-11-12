@@ -44,6 +44,10 @@ export type NovyAiNavrhRiadok = typeof s.aiNavrh.$inferInsert
 export type AiSpotrebaRiadok = typeof s.aiSpotreba.$inferSelect
 export type NovaAiSpotrebaRiadok = typeof s.aiSpotreba.$inferInsert
 export type NastaveniaRiadok = typeof s.nastavenia.$inferSelect
+export type MernaJednotkaRiadok = typeof s.mernaJednotka.$inferSelect
+export type SablonaSekcieRiadok = typeof s.sablonaSekcie.$inferSelect
+export type SablonaMiestnostiRiadok = typeof s.sablonaMiestnosti.$inferSelect
+export type NastavenieModuluRiadok = typeof s.nastavenieModulu.$inferSelect
 
 export type StavZakazky = (typeof s.stavZakazky.enumValues)[number]
 export type StavVerzie = (typeof s.stavVerzie.enumValues)[number]
@@ -54,3 +58,4 @@ export type StavAiNavrhu = (typeof s.stavAiNavrhu.enumValues)[number]
 export type ZdrojCeny = (typeof s.zdrojCeny.enumValues)[number]
 
 export type { PlatbaModuluJson, TerminModuluJson, UdajePolozkyJson } from './schema/rozpocet.ts'
+export type { UdajeCennikaJson } from './schema/katalog.ts'

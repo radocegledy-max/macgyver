@@ -51,14 +51,18 @@ describe('migrácie', () => {
       'dvojfaktor',
       'katalog_cena',
       'katalog_polozka',
+      'merna_jednotka',
       'miestnost',
       'modul',
       'nastavenia',
+      'nastavenie_modulu',
       'obmedzenie_pokusov',
       'overenie',
       'polozka',
       'pouzivatel',
       'relacia',
+      'sablona_miestnosti',
+      'sablona_sekcie',
       'sekcia',
       'ucet_prihlasenia',
       'ulozena_davka',
@@ -71,7 +75,7 @@ describe('migrácie', () => {
     const triggery = await db().execute<{ pocet: number }>(
       sql`select count(*)::int as pocet from information_schema.triggers where trigger_schema = 'public'`,
     )
-    expect(triggery.rows[0]?.pocet).toBeGreaterThanOrEqual(18)
+    expect(triggery.rows[0]?.pocet).toBeGreaterThanOrEqual(22)
     const [n] = await db().select().from(nastavenia)
     expect(n).toMatchObject({ id: 1, predvolenaSadzbaDph: '0.2300', predvolenaPrirazka: '0.2000000000', aiZapnute: true })
 
