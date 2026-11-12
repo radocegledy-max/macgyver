@@ -33,6 +33,9 @@ const ZAMERNE_ROZDIELY: [hladaj: string, nahrad: string][] = [
     '  :focus-visible {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n',
     '  :focus-visible {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n  input[type="date"]:focus-within {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n',
   ],
+  // vedomá výnimka ANALYZA R55: text skupiny Interiér vo svetlom režime o odtieň tmavší (#0B7F5A má na card-2 4,39 : 1
+  // a na --color-interier-soft 4,43 : 1) – kontrast stráži test nižšie; rozpocet.css ostáva nezmenený
+  ['    --color-interier-ink: #0B7F5A;\n', '    --color-interier-ink: #0B7D59;\n'],
 ]
 
 function nacitajStyl(id: string, zaklad: string) {
@@ -70,6 +73,23 @@ function premenne(css: string, selektor: string): Map<string, string> {
 function bezHlavicky(css: string) {
   return css.replace(/^\/\*! tailwindcss v[^*]*\*\/\n/, '')
 }
+
+/** Relatívna jas farby #RRGGBB podľa WCAG 2.2 (sRGB). */
+function jas(hex: string): number {
+  const [r, g, b] = (hex.slice(1).match(/../g) ?? []).map((x) => {
+    const c = parseInt(x, 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** Kontrastný pomer dvoch farieb (1 – 21). */
+function kontrast(a: string, b: string): number {
+  const [x, y] = [jas(a), jas(b)].sort((p, q) => q - p) as [number, number]
+  return (x + 0.05) / (y + 0.05)
+}
+
+const SKUPINY = ['stavba', 'povrchy', 'interier', 'rezia'] as const
 
 describe('tokeny v app/globals.css', () => {
   it('používa ten istý Tailwind ako prototyp (4.3.5)', async () => {
@@ -109,6 +129,42 @@ describe('tokeny v app/globals.css', () => {
       expect(vystup).toMatch(new RegExp(`@media \\(width >= ${rem}\\) \\{\\s*\\.${media}\\\\:flex`))
       expect(vystup).toMatch(new RegExp(`@container \\(width >= ${rem}\\) \\{\\s*\\.\\\\@${kontajner}\\\\:flex`))
     }
+  })
+
+  it('R55: text skupiny (--g-ink) má kontrast aspoň 4,5 : 1 na card, card-2, bg a --g-soft vo svetlom aj tmavom režime', async () => {
+    const vystup = await skompiluj(triedyPrototypu())
+    const svetly = premenne(vystup, ':root, :host')
+    const tmavy = premenne(vystup, '[data-theme="dark"]')
+    const pomery: Record<string, number> = {}
+    for (const [rezim, tokeny] of [['svetly', svetly], ['tmavy', tmavy]] as const) {
+      const farba = (nazov: string) => {
+        const v = tokeny.get(nazov)
+        if (!v || !/^#[0-9A-F]{6}$/i.test(v)) throw new Error(`${rezim}: ${nazov} = ${v}`)
+        return v
+      }
+      for (const g of SKUPINY) {
+        const ink = farba(`--color-${g}-ink`)
+        for (const podklad of ['card', 'card-2', 'bg', `${g}-soft`]) {
+          pomery[`${rezim} ${g} na ${podklad}`] = kontrast(ink, farba(`--color-${podklad}`))
+        }
+      }
+    }
+    const pod = Object.entries(pomery).filter(([, x]) => x < 4.5)
+    expect(pod, 'pod 4,5 : 1').toEqual([])
+    // Interiér: nová farba tesne vyhovie na card-2 (4,50), odtieň prototypu nie
+    expect(svetly.get('--color-interier-ink')).toBe('#0B7D59')
+    expect(pomery['svetly interier na card-2']).toBeGreaterThan(4.5)
+    expect(kontrast('#0B7F5A', '#EEF0F6')).toBeLessThan(4.4)
+    expect(kontrast('#0B7F5A', '#DDF7EE')).toBeLessThan(4.5)
+    // o krok svetlejší odtieň toho istého tónu (HSL svetlosť 26,9 %) ešte nevyhovie – #0B7D59 je najbližší vyhovujúci
+    expect(kontrast('#0B7E5A', '#EEF0F6')).toBeLessThan(4.5)
+  })
+
+  it('farba 3D štítku skupiny je jej svetlý odtieň -ink z tokenov (aj Interiér podľa R55)', async () => {
+    const { SKUPINY: katalog } = await import('@/lib/moduly')
+    const vystup = await skompiluj(triedyPrototypu())
+    const svetly = premenne(vystup, ':root, :host')
+    expect(Object.fromEntries(katalog.map((s) => [s.kluc, s.farbaStitku]))).toEqual(Object.fromEntries(SKUPINY.map((g) => [g, svetly.get(`--color-${g}-ink`)])))
   })
 
   it('variant dark: sa riadi data-theme, nie systémom', async () => {

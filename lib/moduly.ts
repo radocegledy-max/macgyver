@@ -30,7 +30,7 @@ export type ModulKatalog = {
 export const SKUPINY: readonly SkupinaKatalog[] = [
   { kluc: 'stavba', nazov: 'Stavebné práce a inštalácie', moduly: [1, 2, 3, 4, 17], farbaStitku: '#3550E6', azimut: 0 },
   { kluc: 'povrchy', nazov: 'Povrchy, okná a dvere', moduly: [5, 6, 7, 8, 9, 11], farbaStitku: '#C2185B', azimut: 5.6 },
-  { kluc: 'interier', nazov: 'Interiér a vybavenie', moduly: [10, 12, 13, 14, 15, 16], farbaStitku: '#0B7F5A', azimut: 0.85 },
+  { kluc: 'interier', nazov: 'Interiér a vybavenie', moduly: [10, 12, 13, 14, 15, 16], farbaStitku: '#0B7D59', azimut: 0.85 },
   { kluc: 'rezia', nazov: 'Réžia a súhrn', moduly: [18], farbaStitku: '#6D3FE0', azimut: 3.9 },
 ]
 
