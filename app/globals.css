@@ -6,6 +6,8 @@
  * Jediný zámerný rozdiel: písma odkazujú na premenné z next/font (--pismo-inter = "Inter", "Inter Fallback";
  * --pismo-sora = "Sora", "Sora Fallback"). next/font ich samohostuje (bez volaní na Google za behu)
  * a pridáva záložnú rodinu s upravenými metrikami, aby sa pri načítaní neposúval text.
+ * Ďalej dve doplnenia prístupnosti bez vplyvu na vzhľad (docs/ODCHYLKY.md): `scroll-padding-top` pod lepiacou
+ * lištou a obrys focusu na poli dátumu, keď má focus jeho tlačidlo kalendára.
  *
  * Predvolené tokeny Tailwindu, ktoré prototyp používa (--spacing, --text-*, --font-weight-*,
  * --tracking-tight/-wide, --leading-tight, --radius-md … -3xl, --container-sm … -3xl, --color-black),
