@@ -215,8 +215,8 @@ describe('skoky do konfigurátora modulu (R52)', () => {
     expect(prevezmiCakajucu('dvere')).toBeNull()
     const prijate: ZiadostKonfiguratora[] = []
     const odhlas = registrujModul('dvere', (x) => prijate.push(x))
-    expect(poziadajModul('dvere', { druh: 'upozornenie', odZaciatku: true })).toBe(true)
-    expect(prijate).toEqual([{ druh: 'upozornenie', odZaciatku: true }])
+    expect(poziadajModul('dvere', { druh: 'bezCeny', odZaciatku: true })).toBe(true)
+    expect(prijate).toEqual([{ druh: 'bezCeny', odZaciatku: true }])
     // žiadosť pre iný modul čaká na jeho otvorenie
     expect(poziadajModul('okna', z)).toBe(false)
     expect(prijate).toHaveLength(1)

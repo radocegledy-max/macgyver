@@ -164,7 +164,8 @@ function NahladZoServera({ zmena }: { zmena: unknown }) {
  * - hlavička ponuky (klient, adresa, číslo ponuky, dátum, platnosť, verzia) s úpravou údajov klienta,
  * - obsah: konfigurátory s predajom bez DPH a prepínačom „v ponuke“ (= `modul.zapnuty`, operácia `modul.uprav` cez
  *   obchod – Späť, AuditLog, živé súčty), réžia zvlášť, súčty bez DPH / DPH / s DPH, PDF jednotlivého konfigurátora,
- * - upozornenia, ktoré ponuku brzdia (bez ceny, bez množstva) so skokom na prvú takú položku v konfigurátore,
+ * - kontrola pred odoslaním (bez ceny, bez množstva, inak ostatné upozornenia konfigurátora – presunutá sem z rozcestníka)
+ *   so skokom na prvú takú položku v konfigurátore,
  * - náhľad tak, ako pôjde klientovi (objekt pre klienta zo servera – bez nákupu, prirážky, zisku a dodávateľa),
  * - výrazné akcie: Stiahnuť ponuku (PDF), Rozpočet (XLSX), Odoslať verziu (uzamkne ju, s potvrdením),
  * - vydané ponuky tejto zákazky (odoslané verzie s PDF).
@@ -470,10 +471,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                     <Button
                       variant="link"
                       size="tight"
-                      aria-label={`Doplniť – ${b.nazov}: ${b.text}`}
+                      aria-label={`${b.ine ? 'Skontrolovať' : 'Doplniť'} – ${b.nazov}: ${b.text}`}
                       onClick={() => (b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId, { fokus: b.bezCeny }) : router.push(TRASY.modul(b.kod), { scroll: false }))}
                     >
-                      Doplniť
+                      {b.ine ? 'Skontrolovať' : 'Doplniť'}
                     </Button>
                   </li>
                 ))}

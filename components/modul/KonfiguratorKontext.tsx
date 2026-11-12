@@ -86,7 +86,7 @@ export type HodnotaKonfiguratora = {
   /** ďalšia položka bez ceny (`nextMiss`) – focus do Nákup / MJ */
   dalsiaBezCeny: (moznosti?: { odZaciatku?: boolean }) => void
   /**
-   * ďalšia položka s upozornením – bez ceny alebo bez množstva (štítok stavu v hlavičke, „Zostáva doriešiť“, R52);
+   * ďalšia položka s upozornením – bez ceny alebo bez množstva (štítok stavu v hlavičke, R52);
    * focus do Množstva, ak chýba, inak do Nákup / MJ
    */
   dalsiaSUpozornenim: (moznosti?: { odZaciatku?: boolean }) => void
@@ -374,11 +374,10 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
   // Ctrl/Cmd + Z = Späť, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole (inak natívne späť v poli)
   useKlavesyHistorie()
 
-  // žiadosti zvonka (paleta, hlavička, rozcestník, Výmery); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
+  // žiadosti zvonka (paleta, Ponuka, Výmery, asistent); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
   const spracuj = useEffectEvent((z: ZiadostKonfiguratora) => {
     if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : null)
     else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
-    else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
     else dalsiaBezCeny({ odZaciatku: z.odZaciatku })
   })
   useEffect(() => {
