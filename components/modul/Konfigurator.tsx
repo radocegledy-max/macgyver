@@ -132,6 +132,8 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
       {zobrazenie === 'interne' ? (
         <>
           {maVazbyNaVymery(modul.polozky) && <VymeryBytu />}
+          {/* nadpis zoznamu sekcií pre čítačky: hlavičky sekcií (h3) tak nasledujú h2 aj bez pásu výmer (R50, axe heading-order) */}
+          <h2 className="sr-only">Položky</h2>
           <div className="mt-7 flex flex-col gap-3" onKeyDown={naKlaves} onPaste={naVlozenie}>
             {sekcie}
           </div>

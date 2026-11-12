@@ -20,7 +20,7 @@ export function predvoleneOtvoreneSekcie(vm: VysledokModulu): Set<string> {
 /**
  * Prístupné názvy sekcií (`<section aria-label>`, región): názov sekcie. Ak má modul viac sekcií s rovnakým názvom
  * (Dvere: dve „Interiérové dvere“), dostanú aj poradové číslo z hlavičky sekcie („03 Interiérové dvere“), aby boli
- * regióny rozlíšiteľné (axe `landmark-unique`). Jedinečné názvy (Stavba) ostávajú bez zmeny.
+ * regióny pre čítačky rozlíšiteľné (zásada axe `landmark-unique`). Jedinečné názvy (Stavba) ostávajú bez zmeny.
  */
 export function nazvyRegionovSekcii(sekcie: readonly { sekciaId: string; nazov: string }[]): Map<string, string> {
   const pocet = new Map<string, number>()
