@@ -43,10 +43,10 @@ function StitokModulu({ kod }: { kod: string | null }) {
 }
 
 /** „predaj pri prirážke 20 %“ – predvolená prirážka konfigurátora, pri ktorej je počítaný predaj (Správa → Konfigurátory). */
-function PrirazkaModulu({ s }: { s: SkupinaStrany<PolozkaCennika> }) {
+function PrirazkaModulu({ s, className = 'ml-auto' }: { s: SkupinaStrany<PolozkaCennika>; className?: string }) {
   const p = s.polozky[0]
   if (!p) return null
-  return <span className="ml-auto text-xs font-normal text-ink-2">predaj pri prirážke {textPrirazky(p.prirazka)}</span>
+  return <span className={cx('text-xs font-normal text-ink-2', className)}>predaj pri prirážke {textPrirazky(p.prirazka)}</span>
 }
 
 function pocetSkupiny(s: SkupinaStrany<PolozkaCennika>, pocty: Readonly<Record<string, number>>): number {
@@ -73,7 +73,7 @@ function ZaskrtnutiePolozky({ p, vybrana, onVyber, className }: { p: PolozkaCenn
 }
 
 /** Predaj / MJ: Admin ho klikom mení (panel rovno na novej cene); bez ceny „Doplniť cenu“. */
-function Predaj({ p, upravy, onOtvor, className }: { p: PolozkaCennika; upravy: boolean; onOtvor: ZoznamCennikaProps['onOtvor']; className?: string }) {
+function Predaj({ p, upravy, onOtvor, className, sMj = false }: { p: PolozkaCennika; upravy: boolean; onOtvor: ZoznamCennikaProps['onOtvor']; className?: string; sMj?: boolean }) {
   if (p.rezim === 'bezCeny') {
     return upravy ? (
       <Button size="sm" className={className} aria-label={`Doplniť cenu – ${p.nazov}`} onClick={() => onOtvor(p, 'cena')}>
@@ -84,6 +84,7 @@ function Predaj({ p, upravy, onOtvor, className }: { p: PolozkaCennika; upravy: 
     )
   }
   const text = cenaMj(p.predajMj)
+  const mj = sMj ? <span className="ml-1 font-normal text-ink-2">/ {mjL(p.mj)}</span> : null
   return upravy ? (
     <button
       type="button"
@@ -92,9 +93,13 @@ function Predaj({ p, upravy, onOtvor, className }: { p: PolozkaCennika; upravy: 
       className={cx('inline-flex min-h-11 items-center rounded-xl px-2 font-semibold underline-offset-2 hover:bg-card-2 hover:underline num', className)}
     >
       {text}
+      {mj}
     </button>
   ) : (
-    <span className={cx('font-semibold num', className)}>{text}</span>
+    <span className={cx('inline-flex min-h-11 items-center font-semibold num', className)}>
+      {text}
+      {mj}
+    </span>
   )
 }
 
@@ -222,10 +227,12 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, 
         {skupiny.map((s, i) => (
           <section key={s.kluc} data-g={skupinaModulu(s.modulKod)} aria-labelledby={`${id}-s${i}`} className={cx(i > 0 && 'mt-2')}>
             {s.prvaVModule && (
-              <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2 pt-3">
+              <p className="flex items-start gap-2.5 px-2 pt-3">
                 <StitokModulu kod={s.modulKod} />
-                <span className="font-display text-base font-bold tracking-tight">{nazovModulu(s.modulKod)}</span>
-                <PrirazkaModulu s={s} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-base font-bold leading-7 tracking-tight">{nazovModulu(s.modulKod)}</span>
+                  <PrirazkaModulu s={s} className="block" />
+                </span>
               </p>
             )}
             <h3 id={`${id}-s${i}`} className="border-b border-line px-2 pb-1.5 pt-3 text-[13px] font-semibold text-ink-2">
@@ -247,11 +254,10 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, 
                         <Stitky p={p} />
                       </span>
                       {udaje.length > 0 && <span className="-mt-1.5 block text-xs text-ink-2">{udaje.join(' · ')}</span>}
-                      <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-ink-2">
-                        <span className="flex items-center text-ink">
+                      <span className="flex flex-wrap items-center gap-x-4 text-[13px] text-ink-2">
+                        <span className="text-sm text-ink">
                           <span className="sr-only">Predaj </span>
-                          <Predaj p={p} upravy={upravy} onOtvor={onOtvor} className="-ml-2" />
-                          <span className="text-[13px] text-ink-2">/{mjL(p.mj)}</span>
+                          <Predaj p={p} upravy={upravy} onOtvor={onOtvor} sMj className={upravy && p.rezim !== 'bezCeny' ? '-ml-2' : undefined} />
                         </span>
                         {p.rezim !== 'bezCeny' && <span className="num">Nákup {cenaMj(p.nakupMj)}</span>}
                         {p.cena?.cennikovaCena && (
@@ -259,10 +265,8 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, 
                             Cenník {cenaMj(p.cena.cennikovaCena)} {textRabatu(p.cena.rabat)}
                           </span>
                         )}
-                      </span>
-                      <span className="mt-0.5 flex flex-wrap gap-x-4 text-[13px] text-ink-2">
                         {p.dodavatel && <span>{p.dodavatel.nazov}</span>}
-                        {p.cena && <span className="num">platí od {fd(p.cena.platnostOd)}</span>}
+                        {p.cena && <span className="num">od {fd(p.cena.platnostOd)}</span>}
                         {p.buducaCena && <span className="num">nová od {fd(p.buducaCena.platnostOd)}</span>}
                       </span>
                     </div>

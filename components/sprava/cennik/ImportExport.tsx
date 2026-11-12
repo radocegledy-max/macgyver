@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } fr
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { plural } from '@/lib/kalkulacia/format'
+import { mjL, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika } from '@/lib/sprava/akcie'
 import type { NahladImportuCennika, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
@@ -137,9 +137,9 @@ function Skupina<T>({ nazov, polozky, riadok, rz, ton = 'neutralny' }: { nazov: 
   const ukazane = vsetky ? polozky : polozky.slice(0, NAHLAD_RIADKOV)
   return (
     <section aria-labelledby={`${id}-h`} className="mt-5" data-rz={rz}>
-      <h4 id={`${id}-h`} className={cx('text-sm font-semibold', ton === 'chyba' && 'text-error')}>
+      <h3 id={`${id}-h`} className={cx('text-sm font-semibold', ton === 'chyba' && 'text-error')}>
         {nazov} <span className="font-normal text-ink-2 num">({polozky.length})</span>
-      </h4>
+      </h3>
       <ul className="mt-1">{ukazane.map(riadok)}</ul>
       {polozky.length > ukazane.length && (
         <Button variant="link" size="tight" onClick={() => setVsetky(true)}>
@@ -319,7 +319,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
                 {' '}
                 · {nazovModulu(r.modulKod)}
                 {r.sekcia ? ` · ${r.sekcia}` : ''}
-                {r.mj ? ` · ${r.mj}` : ''}
+                {r.mj ? ` · ${mjL(r.mj)}` : ''}
                 {r.cena === null ? ' · bez ceny' : ''}
               </span>
               {r.upozornenia.map((u) => (

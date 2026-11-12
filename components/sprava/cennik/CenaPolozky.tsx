@@ -246,7 +246,7 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
       ) : ceny.length === 0 ? (
         <p className="mt-2 text-sm text-ink-2">Položka zatiaľ nemá žiadnu cenu.</p>
       ) : (
-        <div role="region" aria-labelledby={`${id}-h`} tabIndex={0} className="-mx-1 mt-2 overflow-x-auto px-1">
+        <div role="region" aria-label="Tabuľka histórie cien" tabIndex={0} className="-mx-1 mt-2 overflow-x-auto px-1">
           <table className="w-full min-w-[480px] border-collapse text-[13px]">
             <caption className="sr-only">História cien, najnovšia hore; platná cena je označená</caption>
             <thead>
@@ -287,7 +287,7 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
                     </td>
                     <td className={cx('whitespace-nowrap px-2 py-2 text-right align-top num', platna && 'font-semibold')}>{cenaMj(v.predajMj)}</td>
                     <td className="py-2 pl-2 align-top">
-                      <span className="block break-words">{textZdroja(c)}</span>
+                      <span className="block wrap-anywhere">{textZdroja(c)}</span>
                       <span className="text-xs text-ink-2">{c.vytvoril ?? 'systém'}</span>
                     </td>
                   </tr>

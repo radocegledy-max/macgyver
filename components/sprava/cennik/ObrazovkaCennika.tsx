@@ -8,7 +8,6 @@ import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { Segmented } from '@/components/ui/Segmented'
 import type { Hlasenie } from '@/components/zakazky/spolocne'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
@@ -196,7 +195,9 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
             {upravy && (
               <Button variant="primary" size="lg" onClick={() => otvorPanel('nova', null, 'nazov')}>
                 <Icon name="plus" />
-                Pridať<span className="max-sm:sr-only"> položku</span>
+                <span>
+                  Pridať<span className="max-sm:sr-only"> položku</span>
+                </span>
               </Button>
             )}
             {upravy && (
@@ -211,13 +212,24 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
 
       {/* filtre: zobrazenie a hľadanie, pod tým konfigurátor, sekcia a dodávateľ (s počtami) */}
       <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-cennika">
-        <Segmented
-          variant="filter"
-          label="Zobraziť"
-          value={stav.zobrazenie}
-          onChange={(zobrazenie) => prejdi({ zobrazenie })}
-          options={ZOBRAZENIA.map((z) => ({ value: z.kluc, label: z.nazov, count: pocty.zobrazenie[z.kluc] }))}
-        />
+        {/* filter ako v Prehľade zákaziek (Main:139–150): počet opacity-80 kvôli kontrastu AA (Segmented má 75 %) */}
+        <div role="group" aria-label="Zobraziť" className="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
+          {ZOBRAZENIA.map((z) => {
+            const zap = stav.zobrazenie === z.kluc
+            return (
+              <button
+                key={z.kluc}
+                type="button"
+                onClick={() => !zap && prejdi({ zobrazenie: z.kluc })}
+                aria-pressed={zap}
+                className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
+              >
+                {z.nazov}
+                <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty.zobrazenie[z.kluc]}</span>
+              </button>
+            )
+          })}
+        </div>
         <label className="relative block w-full md:w-auto md:min-w-0 md:flex-1 xl:ml-auto xl:w-80 xl:flex-none">
           <span className="sr-only">Hľadať v cenníku (názov, kód, výrobca)</span>
           <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
