@@ -155,7 +155,9 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const upravy = rezim === 'uprava'
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
-  const vysledok = useRozpocet((s) => s.vysledok.moduly[kod])
+  /** výsledok enginu celej zákazky z obchodu (zapamätaný pre stav rozpočtu – žiadny nový výpočet) */
+  const vysledokZakazky = useRozpocet((s) => s.vysledok)
+  const vysledok = vysledokZakazky.moduly[kod]
   const navrhy = useRozpocet((s) => s.navrhy)
   const pamat = pamatAsistenta(obchod)
   useSyncExternalStore(
@@ -263,9 +265,11 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [polozkyBezCeny, navrhy, pamat, pamat.verzia, upravy, stavAi, aiDostupna],
   )
 
+  // výsledok celej zákazky: požiadavky cez dva konfigurátory (dvere → osadenie v Stavbe – práca) sa vyhodnotia ako na
+  // serveri (`kontrolaModulu`, nástroj skontroluj_modul) – množstvá položiek iného modulu bez ďalšieho výpočtu
   const kontrolySuvislosti = useMemo(
-    () => (modul && vysledok ? vyhodnotSuvislosti(rozpocet, kod, { vysledok, noveId: () => 'navrh-suvislosti' }) : []),
-    [rozpocet, kod, modul, vysledok],
+    () => (modul && vysledok ? vyhodnotSuvislosti(rozpocet, kod, { vysledok, vysledokZakazky, noveId: () => 'navrh-suvislosti' }) : []),
+    [rozpocet, kod, modul, vysledok, vysledokZakazky],
   )
   const suvislosti = useMemo(
     () => riadkySuvislosti(kontrolySuvislosti.map((k) => ({ ...k, pridat: k.novyNavrh !== null }))),
@@ -396,7 +400,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         const vPred = pred.vysledok.moduly[kod]
         const chybaju =
           upravy && vPred
-            ? vyhodnotSuvislosti(pred.rozpocet, kod, { vysledok: vPred, noveId: () => 'navrh-suvislosti' }).some(
+            ? vyhodnotSuvislosti(pred.rozpocet, kod, { vysledok: vPred, vysledokZakazky: pred.vysledok, noveId: () => 'navrh-suvislosti' }).some(
                 (x) => x.novyNavrh !== null && !navrhySuvislosti.current.has(x.pravidlo),
               )
             : false
