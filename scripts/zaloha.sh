@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Nočná záloha Rozpočtu (MacGuyver): databáza + nahraté súbory, 30 dní histórie.
 #
-#   scripts/zaloha.sh            vytvorí zálohu, overí ju a zmaže zálohy staršie než 30 dní
+#   scripts/zaloha.sh            vytvorí zálohu, overí ju, zmaže zálohy staršie než 30 dní a uprace databázu
+#
+# Upratovanie (scripts/db/uprac.ts – staré dávky ukladania a vybavené AI návrhy) beží až po úspešnej zálohe;
+# jeho chyba zálohu neznehodnotí – zapíše sa iba do denníka (zaloha.log) a skript skončí úspešne.
 #
 # Spúšťa ju cron (deploy/cron/macguyver-zaloha) ako root. Zálohy sú v /srv/macguyver/zalohy
 # (čitateľné iba pre root). Obnova: scripts/obnova.sh, postup v docs/NASADENIE.md.
@@ -47,3 +50,14 @@ if [ -s "$ZALOHY/.mimo-servera" ]; then
   fi
 fi
 echo "  hotovo, záloh spolu: $(find "$ZALOHY" -maxdepth 1 -name 'macguyver-*.dump' | wc -l)"
+
+# upratovanie databázy až po úspešnej zálohe; chyba sa iba zapíše do denníka (cron nemá Node v PATH)
+NODE="${NODE:-/opt/node22/bin/node}"
+[ -x "$NODE" ] || NODE="$(command -v node || true)"
+if [ -z "$NODE" ]; then
+  echo "CHYBA upratovania: Node sa nenašiel (záloha je v poriadku)" >&2
+elif UPRATOVANIE="$("$NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/uprac.ts 2>&1)"; then
+  echo "  $UPRATOVANIE"
+else
+  echo "CHYBA upratovania (záloha je v poriadku): $UPRATOVANIE" >&2
+fi
