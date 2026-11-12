@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { NahladPreKlientaVObchode } from '@/components/modul/ClientPreview'
 import { KonfiguratorStavby } from '@/components/modul/KonfiguratorStavby'
 import { RamModulu } from '@/components/modul/RamModulu'
 import { ZastupnyObsahModulu } from '@/components/modul/ZastupnyObsahModulu'
@@ -24,7 +25,10 @@ export default async function KonfiguratorStranka({ params }: PageProps<'/modul/
   // aktívna zákazka (bez nej presmeruje na /zakazky); hlavičku a obsah počíta klient z obchodu rozpočtu (layout)
   await nacitajVypocitanuZakazku()
 
-  if (modul.kod === KOD_STAVBY) return <KonfiguratorStavby />
+  if (modul.kod === KOD_STAVBY) {
+    // náhľad pre klienta vykresľuje objekt zostavený serverom – bez nákupných cien, prirážok a zisku (R40)
+    return <KonfiguratorStavby nahladPreKlienta={<NahladPreKlientaVObchode kod={modul.kod} />} />
+  }
   return (
     <RamModulu kod={modul.kod}>
       <ZastupnyObsahModulu text={zastupnyTextModulu(modul.cislo, modul.nazov)} />

@@ -332,7 +332,14 @@ test.describe('prirážka, história, spodné karty', () => {
     await page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: 'Pre klienta' }).click()
     await expect(page.getByRole('heading', { name: 'Výmery bytu' })).toHaveCount(0)
     await expect(page.locator('[data-row]')).toHaveCount(0)
-    await expect(page.locator('[data-rz="nahlad-pre-klienta"]')).toBeVisible()
+    const nahlad = page.locator('[data-rz="nahlad-pre-klienta"]')
+    await expect(nahlad).toBeVisible()
+    // náhľad zostavuje server: predajné sumy áno, nákup, zisk ani prirážka nie
+    await expect(nahlad).toContainText('8 893,58 €')
+    await expect(nahlad).toContainText('10 939,11 €')
+    await expect(nahlad).not.toContainText('7 411,32')
+    await expect(nahlad).not.toContainText('1 482,26')
+    await expect(nahlad).not.toContainText(/prirážka|nákup|zisk/i)
     // paleta: položka zo zbalenej sekcie prepne na Interné, otvorí sekciu a zvýrazní riadok
     await page.keyboard.press('ControlOrMeta+k')
     await page.getByRole('combobox').fill('pokladka dlazby')
