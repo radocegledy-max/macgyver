@@ -1,0 +1,415 @@
+/**
+ * Vstupy Správy: Zod schémy so slovenskými hláškami pre formuláre aj server actions (rovnaké pravidlá na oboch
+ * stranách, bez serverových závislostí). Čísla sa píšu ako v poliach aplikácie („12,50“, „1 200“, „12 %“) a ukladajú
+ * ako desatinné reťazce s presnosťou stĺpca (ceny 4, množstvá 3 desatinné miesta); percentá → podiel (12 → 0,12).
+ */
+import { z } from '@/lib/zod'
+import { POLIA_UDAJOV_CENNIKA } from '@/lib/cennik/polozka'
+import type { Cislo } from '@/lib/kalkulacia'
+import { parseNum } from '@/lib/kalkulacia/format'
+import { cislo, d, D, STO } from '@/lib/kalkulacia/desatinne'
+import { MODULY } from '@/lib/moduly'
+import { naPresnost, PRAVIDLA_CISEL } from '@/lib/operacie'
+
+/** Prvá hláška validácie. */
+export function prvaChybaSpravy(e: z.ZodError): string {
+  return e.issues[0]?.message ?? 'Údaje nie sú platné.'
+}
+
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const RE_KOD_VYMERY = /^[a-z_][a-z0-9_]{0,59}$/
+
+export const idSpravySchema = z.string().regex(RE_UUID, { error: 'Záznam neexistuje.' })
+
+export const KODY_MODULOV: readonly string[] = MODULY.map((m) => m.kod)
+
+export const modulKodSchema = z.string().refine((k) => KODY_MODULOV.includes(k), { error: 'Vyberte konfigurátor.' })
+
+const text = (max: number, nazov: string) => z.string().max(max, { error: `${nazov} smie mať najviac ${max} znakov.` })
+
+/** Platný dátum `YYYY-MM-DD`; pripúšťa aj „12. 11. 2026“ / „12.11.2026“. */
+export function datumZTextu(vstup: string): string | null {
+  const t = vstup.trim()
+  let r: number, m: number, dd: number
+  let x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  if (x) [r, m, dd] = [Number(x[1]), Number(x[2]), Number(x[3])]
+  else {
+    x = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(t)
+    if (!x) return null
+    ;[dd, m, r] = [Number(x[1]), Number(x[2]), Number(x[3])]
+  }
+  const datum = new Date(Date.UTC(r, m - 1, dd))
+  if (datum.getUTCFullYear() !== r || datum.getUTCMonth() !== m - 1 || datum.getUTCDate() !== dd) return null
+  return datum.toISOString().slice(0, 10)
+}
+
+export const datumSchema = z.string().transform((t, ctx) => {
+  const datum = datumZTextu(t)
+  if (datum === null) {
+    ctx.addIssue({ code: 'custom', message: 'Dátum zadajte v tvare D. M. RRRR alebo RRRR-MM-DD, napríklad 1. 12. 2026.' })
+    return z.NEVER
+  }
+  return datum
+})
+
+/** Číslo z poľa (cena, množstvo); prázdne = null. Záporné, neplatné alebo príliš veľké číslo je chyba. */
+export function cisloZTextu(vstup: string, druh: 'cena' | 'mnozstvo'): { ok: true; hodnota: Cislo | null } | { ok: false } {
+  if (vstup.trim() === '') return { ok: true, hodnota: null }
+  const num = parseNum(vstup.replace(/€|eur/gi, ''))
+  if (num === null || d(num).isNeg()) return { ok: false }
+  const x = naPresnost(num, druh)
+  if (d(x).gt(PRAVIDLA_CISEL[druh].max)) return { ok: false }
+  return { ok: true, hodnota: x }
+}
+
+/** Percentá z poľa → podiel (12 → 0,12) na 10 desatinných miest; prázdne = null. */
+export function podielZPercent(vstup: string, max: number): { ok: true; hodnota: Cislo | null } | { ok: false } {
+  if (vstup.trim() === '') return { ok: true, hodnota: null }
+  const num = parseNum(vstup)
+  if (num === null || d(num).isNeg() || d(num).gt(max)) return { ok: false }
+  return { ok: true, hodnota: cislo(d(num).div(STO).toDecimalPlaces(10, D.ROUND_HALF_UP)) }
+}
+
+const poleCeny = (nazov: string) =>
+  z.string().transform((t, ctx): Cislo | null => {
+    const v = cisloZTextu(t, 'cena')
+    if (v.ok) return v.hodnota
+    ctx.addIssue({ code: 'custom', message: `${nazov} musí byť nezáporná suma v €, napríklad „12,50“.` })
+    return z.NEVER
+  })
+
+const poleRabatu = z.string().transform((t, ctx): Cislo | null => {
+  const v = podielZPercent(t, 100)
+  if (v.ok) return v.hodnota
+  ctx.addIssue({ code: 'custom', message: 'Rabat musí byť od 0 do 100 %, napríklad „12“.' })
+  return z.NEVER
+})
+
+const poleMnozstva = z.string().transform((t, ctx): Cislo | null => {
+  const v = cisloZTextu(t, 'mnozstvo')
+  if (v.ok && (v.hodnota === null || d(v.hodnota).gt(0))) return v.hodnota
+  ctx.addIssue({ code: 'custom', message: 'Predvolené množstvo musí byť kladné číslo, napríklad „1“ alebo „2,5“; prázdne = 1.' })
+  return z.NEVER
+})
+
+const poleVazby = z.string().transform((t, ctx): string | null => {
+  const x = t.trim()
+  if (x === '') return null
+  if (!RE_KOD_VYMERY.test(x)) {
+    ctx.addIssue({ code: 'custom', message: 'Väzba musí byť kód výmery, napríklad „steny“ alebo „podlaha_laminat“.' })
+    return z.NEVER
+  }
+  return x
+})
+
+/** Údaje položky cenníka: iba polia cenníka (výrobca, popis, typ, orientácia, rozmer, kodProduktu, profesia). */
+export const udajeCennikaSchema = z
+  .record(z.string(), text(4000, 'Údaj'))
+  .refine((u) => Object.keys(u).every((k) => (POLIA_UDAJOV_CENNIKA as readonly string[]).includes(k)), {
+    error: `Údaje cenníka smú mať iba polia ${POLIA_UDAJOV_CENNIKA.join(', ')}.`,
+  })
+  .transform((u) => Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.replace(/\r\n?/g, '\n').trim()]).filter(([, v]) => v !== '')))
+
+const kodSchema = text(100, 'Kód').transform((t) => (t.trim() === '' ? null : t.trim()))
+
+/** Polia položky cenníka (bez predvolených hodnôt – spoločné pre založenie aj úpravu). */
+const poliaPolozky = {
+  nazov: z.string().trim().min(1, { error: 'Zadajte názov položky.' }).max(500, { error: 'Názov smie mať najviac 500 znakov.' }),
+  mj: z.string().trim().max(20, { error: 'MJ smie mať najviac 20 znakov.' }),
+  modulKod: modulKodSchema,
+  sekcia: z.string().trim().max(200, { error: 'Sekcia smie mať najviac 200 znakov.' }),
+  kod: kodSchema,
+  popis: z.string().trim().max(4000, { error: 'Popis smie mať najviac 4000 znakov.' }),
+  udaje: udajeCennikaSchema,
+  poradie: z.int({ error: 'Poradie musí byť celé číslo.' }).min(0).max(1_000_000),
+  predvoleneMnozstvo: poleMnozstva,
+  predvolenaVazba: poleVazby,
+  poznamka: text(4000, 'Poznámka'),
+  dodavatelId: idSpravySchema.nullable(),
+}
+
+/** Nová cena položky (platí od dátumu; aspoň nákup alebo cenníková cena). */
+export const novaCenaSchema = z
+  .strictObject({
+    /** prázdne = dnes */
+    platnostOd: z.string().optional(),
+    nakupMj: poleCeny('Nákup / MJ').optional(),
+    cennikovaCena: poleCeny('Cenníková cena').optional(),
+    /** v percentách */
+    rabat: poleRabatu.optional(),
+    zdrojPopis: text(300, 'Popis zdroja').optional(),
+    dodavatelId: idSpravySchema.nullable().optional(),
+  })
+  .transform((c, ctx) => {
+    const datum = c.platnostOd === undefined || c.platnostOd.trim() === '' ? null : datumZTextu(c.platnostOd)
+    if (c.platnostOd !== undefined && c.platnostOd.trim() !== '' && datum === null) {
+      ctx.addIssue({ code: 'custom', message: 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.' })
+      return z.NEVER
+    }
+    const nakupMj = c.nakupMj ?? null
+    const cennikovaCena = c.cennikovaCena ?? null
+    if (nakupMj === null && cennikovaCena === null) {
+      ctx.addIssue({ code: 'custom', message: 'Zadajte nákup / MJ alebo cenníkovú cenu.' })
+      return z.NEVER
+    }
+    return {
+      platnostOd: datum,
+      nakupMj,
+      cennikovaCena,
+      rabat: cennikovaCena === null ? null : (c.rabat ?? null),
+      zdrojPopis: (c.zdrojPopis ?? '').trim(),
+      dodavatelId: c.dodavatelId ?? null,
+    }
+  })
+
+export type VstupNovejCeny = z.input<typeof novaCenaSchema>
+export type NovaCena = z.output<typeof novaCenaSchema>
+
+export const polozkaCennikaSchema = z.strictObject({
+  nazov: poliaPolozky.nazov,
+  mj: poliaPolozky.mj.default(''),
+  modulKod: poliaPolozky.modulKod,
+  sekcia: poliaPolozky.sekcia.default(''),
+  // prefault: predvolená hodnota prejde transformáciou ('' → null)
+  kod: poliaPolozky.kod.prefault(''),
+  popis: poliaPolozky.popis.default(''),
+  udaje: poliaPolozky.udaje.prefault({}),
+  /** vynechané = na koniec sekcie */
+  poradie: poliaPolozky.poradie.optional(),
+  predvoleneMnozstvo: poliaPolozky.predvoleneMnozstvo.prefault(''),
+  predvolenaVazba: poliaPolozky.predvolenaVazba.prefault(''),
+  poznamka: poliaPolozky.poznamka.default(''),
+  dodavatelId: poliaPolozky.dodavatelId.default(null),
+  /** prvá cena (voliteľná) */
+  cena: novaCenaSchema.optional(),
+})
+
+export type VstupPolozkyCennika = z.input<typeof polozkaCennikaSchema>
+export type NovaPolozkaCennika = z.output<typeof polozkaCennikaSchema>
+
+export const zmenyPolozkyCennikaSchema = z
+  .strictObject(poliaPolozky)
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+export type VstupZmienPolozkyCennika = z.input<typeof zmenyPolozkyCennikaSchema>
+export type ZmenyPolozkyCennika = z.output<typeof zmenyPolozkyCennikaSchema>
+
+const archivovaneSchema = z.enum(['aktivne', 'archivovane', 'vsetky'])
+
+export const filterCennikaSchema = z.strictObject({
+  /** kód modulu; vynechané = všetky */
+  modul: modulKodSchema.optional(),
+  /** názov sekcie; '' = nezaradené; vynechané = všetky */
+  sekcia: z.string().max(200).optional(),
+  /** id dodávateľa alebo „bez“ (položky bez dodávateľa) */
+  dodavatelId: z.union([idSpravySchema, z.literal('bez')]).optional(),
+  bezCeny: z.boolean().optional(),
+  archivovane: archivovaneSchema.default('aktivne'),
+  hladat: z.string().max(200).optional(),
+  strana: z.int().min(1).default(1),
+  naStranu: z.int().min(1).max(500).default(50),
+})
+
+export type VstupFiltraCennika = z.input<typeof filterCennikaSchema>
+export type FilterCennika = z.output<typeof filterCennikaSchema>
+
+const zoznamIdSchema = z
+  .array(idSpravySchema)
+  .min(1, { error: 'Vyberte aspoň jednu položku.' })
+  .max(5000, { error: 'Naraz najviac 5 000 položiek.' })
+
+export const zmenaCienSchema = z.strictObject({
+  ids: zoznamIdSchema,
+  /** percentá, napr. „5“ alebo „-3,5“ */
+  percento: z.string().transform((t, ctx): Cislo => {
+    const num = parseNum(t)
+    if (num === null || d(num).isZero() || d(num).lt('-99.99') || d(num).gt('1000')) {
+      ctx.addIssue({ code: 'custom', message: 'Zmena ceny musí byť percento od −99,99 do 1 000 (nie 0), napríklad „5“ alebo „-3,5“.' })
+      return z.NEVER
+    }
+    return cislo(d(num))
+  }),
+  /** prázdne = dnes */
+  platnostOd: z.string().optional(),
+  zdrojPopis: text(300, 'Popis zdroja').optional(),
+})
+
+export type VstupZmenyCien = z.input<typeof zmenaCienSchema>
+
+export const presunDoSekcieSchema = z.strictObject({ ids: zoznamIdSchema, sekcia: poliaPolozky.sekcia })
+
+export const archivaciaSchema = z.strictObject({ ids: zoznamIdSchema, archivovat: z.boolean() })
+
+// ---------------------------------------------------------------------------------------------------------------
+// Uloženie položky zákazky do cenníka
+// ---------------------------------------------------------------------------------------------------------------
+
+export const ulozDoCennikaSchema = z.strictObject({
+  verziaId: idSpravySchema,
+  modulKod: modulKodSchema,
+  /** id položky zákazky */
+  polozkaId: idSpravySchema,
+  ciel: z.discriminatedUnion('druh', [
+    z.strictObject({
+      druh: z.literal('nova'),
+      /** id novej položky cenníka od klienta (`crypto.randomUUID()`) – opakované odoslanie nevytvorí druhú */
+      katalogPolozkaId: idSpravySchema.optional(),
+      /** sekcia v cenníku; vynechané = názov sekcie položky v zákazke */
+      sekcia: poliaPolozky.sekcia.optional(),
+    }),
+    z.strictObject({ druh: z.literal('existujuca'), katalogPolozkaId: idSpravySchema }),
+  ]),
+  /** platnosť ceny; prázdne = dnes */
+  platnostOd: z.string().optional(),
+  /** zapísať odkaz do položky na serveri v tej istej transakcii (dávka s kontrolou verzie riadku) */
+  zapisatOdkaz: z.strictObject({ davkaId: idSpravySchema, ocakavanaVerziaPolozky: z.int().min(0) }).optional(),
+})
+
+export type VstupUlozeniaDoCennika = z.input<typeof ulozDoCennikaSchema>
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dodávatelia
+// ---------------------------------------------------------------------------------------------------------------
+
+const poliaDodavatela = {
+  nazov: z.string().trim().min(1, { error: 'Zadajte názov dodávateľa.' }).max(200, { error: 'Názov smie mať najviac 200 znakov.' }),
+  ico: z
+    .string()
+    .transform((x) => x.replace(/[\s ]+/g, ''))
+    .refine((x) => x === '' || /^\d{6,8}$/.test(x), { error: 'IČO má 6 až 8 číslic, napríklad 12345678.' }),
+  kontakt: z.string().trim().max(200, { error: 'Kontakt smie mať najviac 200 znakov.' }),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .refine((x) => x === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x), { error: 'E-mail nie je platný.' }),
+  telefon: z.string().trim().max(50, { error: 'Telefón smie mať najviac 50 znakov.' }),
+  web: z.string().trim().max(300, { error: 'Web smie mať najviac 300 znakov.' }),
+  poznamka: z.string().trim().max(4000, { error: 'Poznámka smie mať najviac 4000 znakov.' }),
+}
+
+export const dodavatelSchema = z.strictObject({
+  nazov: poliaDodavatela.nazov,
+  ico: poliaDodavatela.ico.default(''),
+  kontakt: poliaDodavatela.kontakt.default(''),
+  email: poliaDodavatela.email.default(''),
+  telefon: poliaDodavatela.telefon.default(''),
+  web: poliaDodavatela.web.default(''),
+  poznamka: poliaDodavatela.poznamka.default(''),
+})
+
+export type VstupDodavatela = z.input<typeof dodavatelSchema>
+
+export const zmenyDodavatelaSchema = z
+  .strictObject(poliaDodavatela)
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+export type VstupZmienDodavatela = z.input<typeof zmenyDodavatelaSchema>
+
+export const filterDodavatelovSchema = z.strictObject({
+  stav: z.enum(['aktivni', 'neaktivni', 'vsetci']).default('vsetci'),
+  hladat: z.string().max(200).optional(),
+})
+
+export type VstupFiltraDodavatelov = z.input<typeof filterDodavatelovSchema>
+
+// ---------------------------------------------------------------------------------------------------------------
+// Číselníky
+// ---------------------------------------------------------------------------------------------------------------
+
+export const mernaJednotkaSchema = z.strictObject({
+  znacka: z
+    .string()
+    .trim()
+    .min(1, { error: 'Zadajte značku MJ, napríklad „m²“.' })
+    .max(20, { error: 'Značka MJ smie mať najviac 20 znakov.' }),
+  nazov: z.string().trim().max(100, { error: 'Názov smie mať najviac 100 znakov.' }).default(''),
+})
+
+export const zmenyMernejJednotkySchema = z
+  .strictObject({ nazov: z.string().trim().max(100, { error: 'Názov smie mať najviac 100 znakov.' }), aktivna: z.boolean() })
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+const nazovSablonySekcie = z
+  .string()
+  .trim()
+  .min(1, { error: 'Zadajte názov sekcie, napríklad „Práce murárske“.' })
+  .max(200, { error: 'Názov sekcie smie mať najviac 200 znakov.' })
+
+export const sablonaSekcieSchema = z.strictObject({ modulKod: modulKodSchema, nazov: nazovSablonySekcie })
+
+export const zmenySablonySekcieSchema = z
+  .strictObject({ nazov: nazovSablonySekcie, aktivna: z.boolean() })
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+const kodMiestnosti = z
+  .string()
+  .trim()
+  .min(1, { error: 'Zadajte kód miestnosti, napríklad „1.01“.' })
+  .max(20, { error: 'Kód miestnosti smie mať najviac 20 znakov.' })
+
+export const sablonaMiestnostiSchema = z.strictObject({
+  kod: kodMiestnosti,
+  nazov: z.string().trim().max(200, { error: 'Názov smie mať najviac 200 znakov.' }).default(''),
+})
+
+export const zmenySablonyMiestnostiSchema = z
+  .strictObject({ kod: kodMiestnosti, nazov: z.string().trim().max(200, { error: 'Názov smie mať najviac 200 znakov.' }), aktivna: z.boolean() })
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+/** Nové poradie: zoznam id (alebo značiek MJ, kódov modulov) v želanom poradí. */
+export const poradieSchema = z.array(z.string().min(1).max(100)).min(1, { error: 'Poradie je prázdne.' }).max(1000)
+
+// ---------------------------------------------------------------------------------------------------------------
+// Konfigurátory, texty ponuky, história
+// ---------------------------------------------------------------------------------------------------------------
+
+export const zmenyKonfiguratoraSchema = z
+  .strictObject({
+    skryty: z.boolean(),
+    predvoleneZapnuty: z.boolean(),
+    /** v percentách; prázdne = z Nastavení */
+    predvolenaPrirazka: z.string().transform((t, ctx): Cislo | null => {
+      const v = podielZPercent(t, 1000)
+      if (v.ok) return v.hodnota
+      ctx.addIssue({ code: 'custom', message: 'Predvolená prirážka musí byť od 0 do 1 000 %, prázdna = z Nastavení.' })
+      return z.NEVER
+    }),
+  })
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+export type VstupZmienKonfiguratora = z.input<typeof zmenyKonfiguratoraSchema>
+
+export const textyPonukySchema = z.strictObject({
+  uvod: z.string().max(10_000, { error: 'Úvod smie mať najviac 10 000 znakov.' }).transform((t) => t.replace(/\r\n?/g, '\n').trim()),
+  zaver: z.string().max(10_000, { error: 'Záver smie mať najviac 10 000 znakov.' }).transform((t) => t.replace(/\r\n?/g, '\n').trim()),
+  platnostDni: z.int({ error: 'Platnosť ponuky musí byť celé číslo dní.' }).min(1, { error: 'Platnosť ponuky je 1 až 365 dní.' }).max(365, { error: 'Platnosť ponuky je 1 až 365 dní.' }),
+})
+
+export type VstupTextovPonuky = z.input<typeof textyPonukySchema>
+
+export const filterHistorieSchema = z.strictObject({
+  zakazkaId: idSpravySchema.optional(),
+  /** id používateľa (Better Auth – text) */
+  ktoId: z.string().min(1).max(100).optional(),
+  /** od dátumu (vrátane), Europe/Bratislava */
+  od: datumSchema.optional(),
+  /** do dátumu (vrátane), Europe/Bratislava */
+  do: datumSchema.optional(),
+  /** typ operácie, napr. „polozka.uprav“; s bodkou na konci predpona („cennik.“ = všetky operácie cenníka) */
+  operacia: z.string().min(1).max(100).optional(),
+  /** typ entity, napr. „katalog_polozka“ */
+  entita: z.string().min(1).max(60).optional(),
+  zdroj: z.enum(['rucne', 'ai', 'import', 'system']).optional(),
+  strana: z.int().min(1).default(1),
+  naStranu: z.int().min(1).max(500).default(50),
+})
+
+export type VstupFiltraHistorie = z.input<typeof filterHistorieSchema>
+export type FilterHistorie = z.output<typeof filterHistorieSchema>

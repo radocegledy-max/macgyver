@@ -1,0 +1,288 @@
+/**
+ * Typy výstupov Správy pre obrazovky (cenník, dodávatelia, číselníky, konfigurátory, texty ponuky, história zmien).
+ * Bez serverových závislostí – importuje ich UI aj server. Čísla sú desatinné reťazce (`Cislo`), dátumy `YYYY-MM-DD`,
+ * časy ISO 8601. Prehľad funkcií je v docs/sprava-rozhranie.md.
+ */
+import type { CenaCennika, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
+import type { Cislo } from '@/lib/kalkulacia'
+import type { Operacia, VysledokUlozenia } from '@/lib/operacie'
+
+/** Posledná zmena riadku: kedy (ISO) a kto (meno; null = systém, import alebo zmazaný používateľ). */
+export type Zmenene = { kedy: string; kto: string | null }
+
+export type DodavatelOdkaz = { id: string; nazov: string }
+
+/** Stránkovaný zoznam. */
+export type Strana<T> = { polozky: T[]; spolu: number; strana: number; naStranu: number; pocetStran: number }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Cenník
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Cena v histórii cien položky. */
+export type CenaPolozkyCennika = CenaCennika & {
+  dodavatel: DodavatelOdkaz | null
+  /** zákazka, z ktorej cena prišla („Uložiť do cenníka“, seed) */
+  zdrojZakazka: { id: string; nazov: string } | null
+  /** meno toho, kto cenu zapísal (null = systém / import) */
+  vytvoril: string | null
+}
+
+/** Riadok cenníka (obrazovka Cenník). */
+export type PolozkaCennika = {
+  id: string
+  kod: string | null
+  nazov: string
+  mj: string
+  /** voľný popis (číta ho AI); do zákazky sa prenášajú `udaje` */
+  popis: string
+  modulKod: string | null
+  /** názov sekcie, prázdny = nezaradená */
+  sekcia: string
+  /** výrobca, popis (materiál), typ, orientácia, rozmer, kodProduktu, profesia */
+  udaje: Record<string, string>
+  poradie: number
+  /** null = 1 */
+  predvoleneMnozstvo: Cislo | null
+  predvolenaVazba: string | null
+  /** interná poznámka */
+  poznamka: string
+  dodavatel: DodavatelOdkaz | null
+  aktivna: boolean
+  /** aktuálna cena (posledná s platnosťou ≤ dnes), null = bez ceny */
+  cena: CenaPolozkyCennika | null
+  /** cena s budúcou platnosťou (najbližšia), null = nie je */
+  buducaCena: CenaPolozkyCennika | null
+  /** režim, ktorý dostane položka zákazky (`list` / `inherit` / `bezCeny`) */
+  rezim: RezimCennika
+  /** predvolená prirážka modulu (Správa → Konfigurátory, inak Nastavenia), pri ktorej je počítaný predaj */
+  prirazka: Cislo
+  /** efektívny nákup / MJ (pri `list` = cenník × (1 − rabat)) */
+  nakupMj: Cislo | null
+  /** predaj / MJ pri predvolenej prirážke modulu (počíta engine) */
+  predajMj: Cislo | null
+  /** počet zákaziek (aj archivovaných a vzoru), ktorých niektorá verzia položku obsahuje */
+  pouzitaVZakazkach: number
+  verziaRiadku: number
+  zmenene: Zmenene
+}
+
+export type ZakazkaSPolozkou = { id: string; nazov: string; archivovana: boolean; poslednaVerzia: number }
+
+/** Detail položky cenníka: história cien (najnovšia prvá) a zákazky, ktoré ju používajú (najviac 50). */
+export type DetailPolozkyCennika = PolozkaCennika & { ceny: CenaPolozkyCennika[]; zakazky: ZakazkaSPolozkou[] }
+
+/** Výsledok hromadnej akcie: koľko položiek sa zmenilo a ktoré sa preskočili a prečo. */
+export type VysledokHromadnejAkcie = { zmenene: number; preskocene: { id: string; nazov: string; dovod: string }[] }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Konfigurátor (výber z cenníka)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Položka cenníka pre konfigurátor – priamo vstup `polozkaZCennika` (lib/cennik). Nesie nákup (prehliadač
+ * rozpočtára); do náhľadu Pre klienta ani PDF sa nedostane (tie sa skladajú zo zákazky na serveri).
+ */
+export type PolozkaKonfiguratora = PolozkaCennikaZaklad & {
+  kod: string | null
+  modulKod: string
+  sekcia: string
+  poradie: number
+  /** dátum platnosti aktuálnej ceny, null = bez ceny */
+  cenaPlatiOd: string | null
+  rezim: RezimCennika
+  /** efektívny nákup / MJ */
+  nakupMj: Cislo | null
+  /** predaj / MJ pri prirážke, s ktorou bol cenník načítaný */
+  predajMj: Cislo | null
+}
+
+export type SekciaKonfiguratora = {
+  /** kľúč sekcie (`klucSekcie`; nezaradené = '') */
+  kluc: string
+  /** názov sekcie; nezaradené = '' */
+  nazov: string
+  /** id šablóny sekcie; null = sekcia mimo šablóny alebo nezaradené */
+  sablonaId: string | null
+  nezaradene: boolean
+  polozky: PolozkaKonfiguratora[]
+}
+
+/** Cenník modulu pre konfigurátor: sekcie v poradí šablóny (aj prázdne) + sekcie mimo šablóny + nezaradené. */
+export type CennikModulu = {
+  modulKod: string
+  /** prirážka, pri ktorej je počítaný `predajMj` */
+  prirazka: Cislo
+  /** dátum, ku ktorému sú ceny aktuálne */
+  datum: string
+  sekcie: SekciaKonfiguratora[]
+  /** dodávatelia položiek modulu (filter), podľa názvu */
+  dodavatelia: DodavatelOdkaz[]
+  pocetPoloziek: number
+}
+
+/** Výsledok „Uložiť do cenníka“ z položky zákazky. */
+export type VysledokUlozeniaDoCennika = {
+  katalogPolozkaId: string
+  /** id nového cenového záznamu; null = cena sa nezmenila (alebo položka zákazky cenu nemá) */
+  cenaId: string | null
+  /** true = vznikla nová položka cenníka */
+  novaPolozka: boolean
+  /**
+   * Operácia, ktorá zapíše odkaz na cenník do položky zákazky (`polozka.uprav` s `katalogPolozkaId`); prázdne =
+   * položka odkaz už má. Bez `zapisatOdkaz` ju klient vykoná sám (`obchod.vykonaj`) – Späť a ukladanie ako pri
+   * každej zmene.
+   */
+  operacie: Operacia[]
+  /** výsledok uloženia dávky, ak sa odkaz zapísal na serveri (`zapisatOdkaz`); inak null */
+  ulozenie: VysledokUlozenia | null
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Import cenníka
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ZmenaPolaImportu = { pole: string; popis: string; stara: string; nova: string }
+
+export type RiadokImportuNovy = {
+  riadok: number
+  nazov: string
+  modulKod: string
+  kod: string | null
+  sekcia: string
+  mj: string
+  cena: (ZakladCeny & { platnostOd: string }) | null
+  upozornenia: string[]
+}
+
+export type RiadokImportuZmeneny = {
+  riadok: number
+  katalogPolozkaId: string
+  nazov: string
+  modulKod: string | null
+  /** zmenené polia (cena ako „Cena“ so starou a novou hodnotou) */
+  rozdiel: ZmenaPolaImportu[]
+  upozornenia: string[]
+}
+
+export type NahladImportuCennika = {
+  nazovSuboru: string
+  /** rozpoznané stĺpce (hlavičky zo súboru) a stĺpce, ktoré import nepozná (ignorujú sa) */
+  stlpce: { rozpoznane: string[]; ignorovane: string[] }
+  nove: RiadokImportuNovy[]
+  zmenene: RiadokImportuZmeneny[]
+  bezZmeny: { riadok: number; katalogPolozkaId: string; nazov: string }[]
+  chybne: { riadok: number; nazov: string; dovod: string }[]
+  /** odtlačok plánu zmien – `pouziImportCennika` ho porovná, aby sa použilo presne to, čo bolo v náhľade */
+  odtlacok: string
+}
+
+export type VysledokImportuCennika = { nove: number; zmenene: number; bezZmeny: number; chybne: number; noveCeny: number }
+
+export type SuborNaStiahnutie = { nazov: string; typ: string; base64: string }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dodávatelia
+// ---------------------------------------------------------------------------------------------------------------
+
+export type Dodavatel = {
+  id: string
+  nazov: string
+  ico: string
+  kontakt: string
+  email: string
+  telefon: string
+  web: string
+  poznamka: string
+  aktivny: boolean
+  /** položky cenníka s týmto dodávateľom (aj archivované) / z nich aktívne */
+  pocetPoloziek: number
+  pocetAktivnychPoloziek: number
+  verziaRiadku: number
+  zmenene: Zmenene
+}
+
+export type DetailDodavatela = Dodavatel & {
+  polozky: { id: string; nazov: string; mj: string; modulKod: string | null; sekcia: string; aktivna: boolean }[]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Číselníky a konfigurátory
+// ---------------------------------------------------------------------------------------------------------------
+
+export type MernaJednotka = { znacka: string; nazov: string; poradie: number; aktivna: boolean; verziaRiadku: number; zmenene: Zmenene }
+
+export type SablonaSekcie = {
+  id: string
+  modulKod: string
+  nazov: string
+  poradie: number
+  aktivna: boolean
+  /** položky cenníka modulu v tejto sekcii (aj archivované) */
+  pocetPoloziek: number
+  verziaRiadku: number
+  zmenene: Zmenene
+}
+
+export type SablonaMiestnosti = { id: string; kod: string; nazov: string; poradie: number; aktivna: boolean; verziaRiadku: number; zmenene: Zmenene }
+
+export type NastavenieKonfiguratora = {
+  kod: string
+  nazov: string
+  /** číslo modulu 1–18 (poradie v zákazke a ponuke) */
+  cislo: number
+  skupina: 'stavba' | 'povrchy' | 'interier' | 'rezia'
+  /** poradie dlaždice na rozcestníku */
+  poradie: number
+  skryty: boolean
+  predvoleneZapnuty: boolean
+  /** null = z Nastavení */
+  predvolenaPrirazka: Cislo | null
+  /** prirážka, ktorú dostane nová zákazka (`predvolenaPrirazka` alebo z Nastavení) */
+  efektivnaPrirazka: Cislo
+  /** verzia riadku (súbežná úprava); null = riadok ešte nie je (platia predvolené hodnoty) */
+  verziaRiadku: number | null
+  zmenene: Zmenene | null
+}
+
+export type NastaveniaKonfiguratorov = {
+  /** predvolená prirážka z Nastavení (pre moduly bez vlastnej) */
+  predvolenaPrirazka: Cislo
+  moduly: NastavenieKonfiguratora[]
+}
+
+/** Poradie a skrytie dlaždíc rozcestníka (pre každého prihláseného). */
+export type ZobrazenieKonfiguratora = { kod: string; poradie: number; skryty: boolean }
+
+export type TextyPonuky = { uvod: string; zaver: string; platnostDni: number; verziaRiadku: number }
+
+// ---------------------------------------------------------------------------------------------------------------
+// História zmien
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ZaznamHistorie = {
+  id: number
+  kedy: string
+  kto: { id: string; meno: string } | null
+  zdroj: 'rucne' | 'ai' | 'import' | 'system'
+  zakazka: { id: string; nazov: string } | null
+  verziaCislo: number | null
+  /** typ entity: zakazka, verzia, modul, sekcia, polozka, vymera, katalog_polozka, katalog_cena, dodavatel, merna_jednotka, … */
+  entita: string
+  entitaId: string
+  /** null = založenie alebo zmazanie celej entity */
+  pole: string | null
+  stara: unknown
+  nova: unknown
+  operacia: string | null
+  davkaId: string | null
+  aiNavrhId: string | null
+  spatZnova: 'spat' | 'znova' | null
+}
+
+export type FiltreHistorie = {
+  operacie: string[]
+  entity: string[]
+  pouzivatelia: { id: string; meno: string }[]
+  zakazky: { id: string; nazov: string }[]
+}
