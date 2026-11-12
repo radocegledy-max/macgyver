@@ -131,7 +131,11 @@ export type Obchod = {
   /** počká, kým sa front vyprázdni (aj zamknutím verzie) alebo ukladanie zlyhá na chybe siete */
   cakajNaUlozenie(): Promise<void>
   pridajNavrh(navrh: NovyNavrh): VysledokVykonania
-  prijmiNavrh(id: string): VysledokVykonania
+  /**
+   * Prijme návrh = jedna dávka so zdrojom a id návrhu. `znacka` zlúči rýchlo za sebou prijaté návrhy do jedného kroku
+   * histórie („Prijať všetky“ = jedno Späť); každý návrh sa aj tak uloží vlastnou dávkou so svojím id.
+   */
+  prijmiNavrh(id: string, moznosti?: { znacka?: string }): VysledokVykonania
   zamietniNavrh(id: string): void
   zavriHlasku(): void
   /** výsledok jedného modulu (z výsledku zákazky) */
@@ -462,12 +466,12 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     return { ok: true }
   }
 
-  function prijmiNavrh(id: string): VysledokVykonania {
+  function prijmiNavrh(id: string, m: { znacka?: string } = {}): VysledokVykonania {
     const n = navrhy.find((x) => x.id === id)
     if (!n) return { ok: false, chyba: TEXTY.navrhNeexistuje }
     navrhy = navrhy.filter((x) => x.id !== id)
     const pred = snimka
-    const v = vykonaj(n.operacie, { zdroj: n.zdroj, navrhId: n.id })
+    const v = vykonaj(n.operacie, { zdroj: n.zdroj, navrhId: n.id, znacka: m.znacka })
     if (!v.ok) navrhy = [...navrhy, n]
     // vykonaj obnoví snímku iba pri zmene rozpočtu
     if (snimka === pred) zmena()
