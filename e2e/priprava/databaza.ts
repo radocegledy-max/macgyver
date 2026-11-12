@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
+import { nastavenia } from '../../lib/db/schema/nastavenia.ts'
 import { zakazka } from '../../lib/db/schema/zakazka.ts'
 import { archivujZakazkuDb, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
 
@@ -44,5 +45,37 @@ export async function archivujZakazkyPodlaNazvu(zaciatok: string): Promise<void>
     for (const z of zakazky) {
       if (z.nazov.startsWith(zaciatok) && z.archivovana === null) await databaza.transaction((tx) => archivujZakazkuDb(tx, z.id, null))
     }
+  })
+}
+
+/** Nastavenia späť na hodnoty z migrácie (údaje firmy prázdne, bez loga, DPH 23 %, prirážka 20 %, bez minima, AI zapnutá). */
+export async function obnovNastavenia(): Promise<void> {
+  await sDatabazou(async (databaza) => {
+    await databaza
+      .update(nastavenia)
+      .set({
+        firmaNazov: '',
+        firmaAdresa: '',
+        firmaIco: '',
+        firmaDic: '',
+        firmaIcDph: '',
+        firmaLogo: null,
+        firmaLogoTyp: null,
+        predvolenaSadzbaDph: '0.23',
+        predvolenaPrirazka: '0.2',
+        minimalnaPrirazka: null,
+        aiZapnute: true,
+        aiDennyLimitTokenov: 1_000_000,
+        aiDennyLimitNakladovUsd: '5',
+      })
+      .where(eq(nastavenia.id, 1))
+  })
+}
+
+/** AI povolená pre zákazku (vypínač v úprave zákazky). */
+export async function aiZakazky(id: string): Promise<boolean | null> {
+  return sDatabazou(async (databaza) => {
+    const [z] = await databaza.select({ ai: zakazka.aiPovolene }).from(zakazka).where(eq(zakazka.id, id))
+    return z?.ai ?? null
   })
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSkokVStavbe } from '@/components/modul/useSkokVStavbe'
+import type { Cislo } from '@/lib/kalkulacia'
 import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { plytkoRovnake, vytvorObchod, type PociatocnyStav } from '@/lib/store'
@@ -19,21 +20,39 @@ import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
  *   nepripája (Prehľad zákaziek si pri aktivovaní, archivácii či novej verzii drží otvorené panely a hlášky);
  * - iný režim úprav tej istej verzie → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
  * - živé súčty zákazky → mini súčty v lište (`useNastavSumyShellu`), pretočia sa po každej zmene;
- * - položky Stavby v palete Ctrl K (od 2 znakov), výber skočí na riadok.
+ * - položky Stavby v palete Ctrl K (od 2 znakov), výber skočí na riadok;
+ * - minimálna prirážka z Nastavení ide do enginu obchodu (upozornenie „prirážka pod minimom“); keď ju admin zmení,
+ *   vznikne nový obchod s novou hodnotou (ako pri inej verzii).
  */
-export function ObchodRozpoctu({ pociatocny, children }: { pociatocny: PociatocnyStav | null; children: ReactNode }) {
+export function ObchodRozpoctu({
+  pociatocny,
+  minimalnaPrirazka = null,
+  children,
+}: {
+  pociatocny: PociatocnyStav | null
+  minimalnaPrirazka?: Cislo | null
+  children: ReactNode
+}) {
   if (!pociatocny) return children
-  return <Obchod pociatocny={pociatocny}>{children}</Obchod>
+  return (
+    <Obchod pociatocny={pociatocny} minimalnaPrirazka={minimalnaPrirazka}>
+      {children}
+    </Obchod>
+  )
 }
 
-type DrzanyObchod = { verziaRozpoctuId: string; obchod: ReturnType<typeof vytvorObchod> }
+type DrzanyObchod = { verziaRozpoctuId: string; minimalnaPrirazka: Cislo | null; obchod: ReturnType<typeof vytvorObchod> }
 
-function Obchod({ pociatocny, children }: { pociatocny: PociatocnyStav; children: ReactNode }) {
-  const [drzany, setDrzany] = useState<DrzanyObchod>(() => ({ verziaRozpoctuId: pociatocny.verziaRozpoctuId, obchod: vytvorObchod(pociatocny, { ulozit }) }))
+function novyObchod(pociatocny: PociatocnyStav, minimalnaPrirazka: Cislo | null): DrzanyObchod {
+  return { verziaRozpoctuId: pociatocny.verziaRozpoctuId, minimalnaPrirazka, obchod: vytvorObchod(pociatocny, { ulozit, minimalnaPrirazka }) }
+}
+
+function Obchod({ pociatocny, minimalnaPrirazka, children }: { pociatocny: PociatocnyStav; minimalnaPrirazka: Cislo | null; children: ReactNode }) {
+  const [drzany, setDrzany] = useState<DrzanyObchod>(() => novyObchod(pociatocny, minimalnaPrirazka))
   let obchod = drzany.obchod
-  if (drzany.verziaRozpoctuId !== pociatocny.verziaRozpoctuId) {
-    // iná zákazka alebo verzia = nový obchod (odvodený stav počas vykreslenia, bez nového pripojenia obsahu)
-    const novy = { verziaRozpoctuId: pociatocny.verziaRozpoctuId, obchod: vytvorObchod(pociatocny, { ulozit }) }
+  if (drzany.verziaRozpoctuId !== pociatocny.verziaRozpoctuId || drzany.minimalnaPrirazka !== minimalnaPrirazka) {
+    // iná zákazka, verzia alebo minimálna prirážka = nový obchod (odvodený stav počas vykreslenia, bez nového pripojenia obsahu)
+    const novy = novyObchod(pociatocny, minimalnaPrirazka)
     setDrzany(novy)
     obchod = novy.obchod
   }

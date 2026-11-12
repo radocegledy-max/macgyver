@@ -1,19 +1,27 @@
 import { isAPIError } from 'better-auth/api'
+import { and, eq, ne } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { z } from '@/lib/zod'
+import { db } from '../db/klient.ts'
+import { pouzivatel } from '../db/schema/auth.ts'
 import { vygenerujDocasneHeslo } from './heslo.ts'
 import { ROLY, type Rola } from './role.ts'
 import { auth } from './server.ts'
 import { vyzadujRolu } from './straz.ts'
 
 /**
- * Serverové funkcie správy používateľov (iba Admin). Obrazovku Používatelia doplní iný vývojár;
- * tu sú hotové operácie, ktoré iba zavolá zo server actions.
+ * Serverové funkcie správy používateľov (iba Admin). Volá ich obrazovka Používatelia (`lib/data/pouzivatelia.ts`).
  *
  * Každá funkcia sama overí rolu (`vyzadujRolu('admin')`) a volá plugin admin Better Auth
  * s hlavičkami požiadavky, takže oprávnenie skontroluje aj Better Auth.
  * Chyby, ktoré má vidieť admin, sú {@link ChybaSpravyPouzivatelov} so slovenskou hláškou.
+ *
+ * Poistka posledného admina: vlastný účet admin nedeaktivuje a rolu admina si odoberie, iba ak ostane iný aktívny
+ * admin. Súbežné zmeny (dvaja admini naraz) stráži aj trigger `strazit_admina` v DB (migrácia 0005, SQLSTATE RZ002).
  */
+
+/** Hláška poistky posledného admina (aj pre preklad chyby RZ002 z DB). */
+export const HLASKA_POSLEDNY_ADMIN = 'Ste jediný aktívny admin – rolu admina si nemôžete odobrať. Najprv urobte adminom niekoho iného.'
 
 export class ChybaSpravyPouzivatelov extends Error {
   constructor(sprava: string) {
@@ -32,7 +40,18 @@ const schemaNovehoPouzivatela = z.object({
 
 const schemaId = z.string().min(1).max(200)
 
+/** SQLSTATE výnimky DB aj zabalenej (Drizzle `cause`, Better Auth). */
+function kodDb(chyba: unknown): string | undefined {
+  let x = chyba as { code?: unknown; cause?: unknown } | undefined
+  for (let i = 0; x && i < 4; i++) {
+    if (typeof x.code === 'string' && /^[0-9A-Z]{5}$/.test(x.code)) return x.code
+    x = x.cause as typeof x
+  }
+  return undefined
+}
+
 function prelozChybu(chyba: unknown): never {
+  if (kodDb(chyba) === 'RZ002') throw new ChybaSpravyPouzivatelov('Aplikácia musí mať aspoň jedného aktívneho admina.')
   if (isAPIError(chyba)) {
     const kod = (chyba.body as { code?: string } | undefined)?.code
     switch (kod) {
@@ -68,12 +87,25 @@ export async function zalozPouzivatela(vstup: { email: string; meno: string; rol
   }
 }
 
-/** Zmení rolu používateľa. Vlastnú rolu admin meniť nemôže (aby vždy ostal aspoň jeden admin). */
+/** Je okrem `okrem` ešte iný aktívny (nedeaktivovaný) admin? */
+export async function jeInyAktivnyAdmin(okrem: string): Promise<boolean> {
+  const [r] = await db()
+    .select({ id: pouzivatel.id })
+    .from(pouzivatel)
+    .where(and(ne(pouzivatel.id, okrem), eq(pouzivatel.role, 'admin'), eq(pouzivatel.banned, false)))
+    .limit(1)
+  return r !== undefined
+}
+
+/**
+ * Zmení rolu používateľa. Vlastnú rolu admina si admin odoberie, iba ak ostane iný aktívny admin
+ * (aplikácia musí mať vždy aspoň jedného).
+ */
 export async function zmenRolu(pouzivatelId: string, rola: Rola): Promise<void> {
   const spravca = await vyzadujRolu('admin')
   const id = schemaId.parse(pouzivatelId)
   if (!(ROLY as readonly string[]).includes(rola)) throw new ChybaSpravyPouzivatelov('Neznáma rola.')
-  if (id === spravca.id) throw new ChybaSpravyPouzivatelov('Vlastnú rolu nemôžete zmeniť.')
+  if (id === spravca.id && rola !== 'admin' && !(await jeInyAktivnyAdmin(id))) throw new ChybaSpravyPouzivatelov(HLASKA_POSLEDNY_ADMIN)
   try {
     await auth().api.setRole({ body: { userId: id, role: rola }, headers: await headers() })
   } catch (chyba) {

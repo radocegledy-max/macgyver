@@ -271,7 +271,7 @@ describe('správa používateľov (admin)', () => {
 
     await zmenRolu(novy.id, 'citatel')
     expect((await db().select().from(pouzivatel).where(eq(pouzivatel.id, novy.id)))[0]?.role).toBe('citatel')
-    await expect(zmenRolu(admin.id, 'citatel')).rejects.toThrow('Vlastnú rolu nemôžete zmeniť.')
+    // vlastnú rolu admina si odoberie iba pri inom aktívnom adminovi – poistky posledného admina: lib/data/pouzivatelia.db.test.ts
     await expect(deaktivujPouzivatela(admin.id)).rejects.toThrow('Vlastný účet nemôžete deaktivovať.')
 
     // nový používateľ sa prihlási dočasným heslom a zmení ho

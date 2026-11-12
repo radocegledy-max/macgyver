@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { HlavickaUctu } from '@/components/ucet/HlavickaUctu'
 
 /**
- * Obrazovky prihlásenia a účtu (/prihlasenie, /zmena-hesla, /ucet). Layout sám nič nestráži,
- * lebo /prihlasenie je verejné – každá stránka volá svoju stráž.
+ * Obrazovky prihlásenia mimo shellu aplikácie (/prihlasenie, /zmena-hesla). Môj účet (/ucet) je v shelli
+ * (app/(rozpocet)/ucet). Layout sám nič nestráži, lebo /prihlasenie je verejné – každá stránka volá svoju stráž.
  */
 export default function LayoutUctu({ children }: { children: ReactNode }) {
   return (

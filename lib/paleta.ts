@@ -57,6 +57,33 @@ export function zakladnePolozkyPalety(): PolozkaPalety[] {
   ]
 }
 
+/** Iniciály mena na štítok „Môj účet“: „Eva Nováková“ → „EN“, jedno slovo → prvé dve písmená. */
+export function inicialy(meno: string): string {
+  const slova = meno.trim().split(/\s+/).filter(Boolean)
+  if (slova.length === 0) return '@'
+  const text = slova.length === 1 ? (slova[0] as string).slice(0, 2) : (slova[0] as string)[0]! + (slova.at(-1) as string)[0]!
+  return text.toLocaleUpperCase('sk')
+}
+
+/**
+ * Účet a správa v palete (R20, nad rámec dizajnu – horná lišta je pri 1 440 px plná): „Môj účet“, „Nastavenia“
+ * a „Používatelia“ (iba Admin), „Odhlásiť sa“. Ukážu sa až pri hľadaní (od 1 znaku) – prázdna paleta ostáva
+ * podľa dizajnu (konfigurátory a obrazovky, najviac 24 riadkov).
+ */
+export function polozkyUctu({ meno, admin, odhlasit }: { meno: string; admin: boolean; odhlasit: () => void }): PolozkaPalety[] {
+  const spolocne = { druh: 'Účet', skupina: 'rezia', odZnakov: 1 } as const
+  return [
+    { ...spolocne, id: 'ucet', tag: inicialy(meno), nazov: 'Môj účet', ciel: { href: TRASY.ucet } },
+    ...(admin
+      ? ([
+          { ...spolocne, id: 'nastavenia', tag: '§', nazov: 'Nastavenia', druh: 'Správa', ciel: { href: TRASY.nastavenia } },
+          { ...spolocne, id: 'pouzivatelia', tag: '@', nazov: 'Používatelia', druh: 'Správa', ciel: { href: TRASY.pouzivatelia } },
+        ] satisfies PolozkaPalety[])
+      : []),
+    { ...spolocne, id: 'odhlasit', tag: '→', nazov: 'Odhlásiť sa', ciel: { akcia: odhlasit } },
+  ]
+}
+
 /**
  * Filtrovanie ako v prototype: `norm(tag + ' ' + názov)` obsahuje `norm(dopyt)`; prázdny dopyt = všetko
  * (okrem položiek s `odZnakov`), najviac `max` výsledkov v pôvodnom poradí.

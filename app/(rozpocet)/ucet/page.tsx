@@ -9,9 +9,14 @@ import { NAZVY_ROL } from '@/lib/auth/role'
 import { auth } from '@/lib/auth/server'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { formatCasu, popisZariadenia } from '@/lib/auth/zariadenie'
+import { TRASY } from '@/lib/moduly'
 
 export const metadata: Metadata = { title: 'Môj účet' }
 
+/**
+ * Môj účet (R20) v shelli aplikácie (horná lišta, pätička): prihlasovacie údaje, zmena hesla, 2FA so záložnými kódmi,
+ * prihlásené zariadenia, odhlásenie z ostatných zariadení a odhlásenie. /prihlasenie a /zmena-hesla ostávajú mimo shellu.
+ */
 export default async function StrankaUctu() {
   const pouzivatel = await vyzadujPouzivatela()
   const zoznam = await auth().api.listSessions({ headers: await headers() })
@@ -27,11 +32,19 @@ export default async function StrankaUctu() {
     }))
 
   return (
-    <main className="pb-20 pt-4 md:pt-6">
-      <Link href="/" className="inline-flex min-h-11 items-center rounded-xl text-sm font-medium text-ink-2 hover:text-ink">
-        ← Späť na rozcestník
-      </Link>
-      <h1 className="mt-1 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Môj účet</h1>
+    <main data-g="rezia" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
+      <p className="text-sm font-medium text-ink-2">
+        Účet · {NAZVY_ROL[pouzivatel.rola]}
+        {pouzivatel.rola === 'admin' && (
+          <>
+            {' · '}
+            <Link href={TRASY.nastavenia} className="rounded-md underline-offset-2 hover:text-ink hover:underline">
+              Nastavenia aplikácie
+            </Link>
+          </>
+        )}
+      </p>
+      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Môj účet</h1>
       <div className="mt-8 grid items-start gap-4 lg:grid-cols-2">
         <div className="grid gap-4">
           <section aria-labelledby="ucet-udaje" className={KARTA}>

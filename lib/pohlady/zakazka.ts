@@ -22,6 +22,7 @@ export const nacitajVypocitanuZakazku = cache(async (): Promise<VypocitanaZakazk
   return {
     aktivny,
     zakazka: { nazov: aktivny.zakazka.nazov, verzia: aktivny.verzia.cislo, ...oznacenie(aktivny.verzia) },
-    vysledok: vypocitajZakazku(aktivny.rozpocet),
+    // minimálna prirážka z Nastavení → upozornenia „prirážka pod minimom“ (rovnaké ako obchod na klientovi)
+    vysledok: vypocitajZakazku(aktivny.rozpocet, { minimalnaPrirazka: aktivny.minimalnaPrirazka }),
   }
 })
