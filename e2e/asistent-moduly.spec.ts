@@ -8,7 +8,7 @@ import { aplikujDavku } from '../lib/operacie/aplikuj.ts'
 import { doplnCenu } from '../lib/operacie/bunka.ts'
 import { odstranPolozkuZakazky, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
-import { adresaModulu, otvorTabulku } from './priprava/modul'
+import { adresaModulu } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 
 // Asistent a kontrola mimo Stavby (ANALYZA R41, R56): návrh ceny z mocku AI (e2e/ai-mock.json) → Prijať → súčet

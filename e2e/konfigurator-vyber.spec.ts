@@ -1,5 +1,5 @@
 import { inArray, like } from 'drizzle-orm'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { katalogPolozka } from '../lib/db/schema/katalog.ts'
 import { eur } from '../lib/kalkulacia/format.ts'
@@ -342,7 +342,7 @@ test.describe('preskoky a pohľady', () => {
   })
 
   test('„Zostáva doriešiť“ otvorí Konfigurátor na kroku položky bez ceny, zvýrazní ju a dá focus do Nákup / MJ', async ({ page }) => {
-    await otvorStranku(page, `/zakazky/${zakazkaId}`)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await expect(page).toHaveURL(/\/$/)
     await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
     await expect(page).toHaveURL('/modul/stavba-praca')
@@ -365,7 +365,7 @@ test.describe('preskoky a pohľady', () => {
   })
 
   test('prepínanie pohľadov a adresa ?pohlad=', async ({ page }) => {
-    await otvorStranku(page, `/zakazky/${zakazkaId}`)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await otvorModul(page, 'svietidla')
     await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'konfigurator')
     await prepniPohlad(page, 'tabulka')

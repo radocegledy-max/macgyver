@@ -103,6 +103,9 @@ test('prázdna zákazka založená v UI → sekcie zo šablóny → Pridať sekc
   await page.locator('[data-rz="hub"] [data-tile="1"]').click()
   await expect(page).toHaveURL(`/modul/${KOD}`)
   await pripraveny(page)
+  // nová zákazka: Konfigurátor s krokmi zo šablóny; správa sekcií je v Tabuľke
+  await expect(page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('listitem')).toHaveCount(SEKCIE_SABLONY)
+  await otvorTabulku(page)
   await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(SEKCIE_SABLONY)
   await expect(page.locator('[data-rz="bez-sekcii"]')).toHaveCount(0)
   await expect(hlavicka(sekcia(page, 'Práce búracie'))).toContainText(volne('01 Práce búracie 0 položiek'))
@@ -209,7 +212,7 @@ test.describe('pri 1440 px', () => {
     await poleNazvu(page).press('Escape')
     await expect(poleNazvu(page)).toHaveCount(0)
     await expect(akcie(s)).toBeFocused()
-    await expect(page).toHaveURL(`/modul/${KOD}`)
+    await expect(page).toHaveURL(adresaModulu(KOD))
     await expect(hlavicka(s)).toContainText(volne('01 Práce búracie 6 položiek'))
 
     // Enter uloží (orezaný názov), focus späť na ⋯
@@ -282,7 +285,7 @@ test.describe('pri 1440 px', () => {
     await page.keyboard.press('Escape')
     await expect(potvrdenie).toHaveCount(0)
     await expect(akcie(s)).toBeFocused()
-    await expect(page).toHaveURL(`/modul/${KOD}`)
+    await expect(page).toHaveURL(adresaModulu(KOD))
 
     await akcie(s).click()
     await volba(page, 'Odstrániť sekciu').click()
@@ -383,7 +386,7 @@ test.describe('pri 1440 px', () => {
     await expect(ponuka(page)).toHaveCount(0)
     await expect(akcie(s)).toBeFocused()
     await expect(akcie(s)).toHaveAttribute('aria-expanded', 'false')
-    await expect(page).toHaveURL(`/modul/${KOD}`)
+    await expect(page).toHaveURL(adresaModulu(KOD))
     // ↑ na ⋯ otvorí s focusom na poslednej voľbe, ↓ na prvej
     await page.keyboard.press('ArrowUp')
     await expect(odstranit).toBeFocused()

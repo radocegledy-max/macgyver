@@ -11,7 +11,7 @@ import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { normalizujText } from '../lib/testy/strazca.ts'
 import { zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
-import { adresaModulu, otvorTabulku } from './priprava/modul'
+import { adresaModulu } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
@@ -281,7 +281,7 @@ test.describe('súhra sekcií, detailu a väzieb', () => {
     }
 
     // Späť v internom zobrazení vráti údaje aj v náhľade
-    await page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: 'Interné' }).click()
+    await page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: 'Tabuľka' }).click()
     for (let i = 0; i < 5; i++) await spat(page, SANITA).click()
     await expect(spat(page, SANITA)).toBeDisabled()
     await ulozene(page)

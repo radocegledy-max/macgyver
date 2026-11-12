@@ -16,6 +16,7 @@ import {
   type KrokVyberu,
   type VybranyKrok,
 } from '@/lib/konfigurator/vyber'
+import { TRASY } from '@/lib/moduly'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { NotesCard } from '../NotesCard'
@@ -28,7 +29,7 @@ import { PasSuhrnu, SuhrnKonfiguratora } from './SuhrnKonfiguratora'
 import { VlastnaPolozka } from './VlastnaPolozka'
 
 /** Odkaz do Správy → Cenník (Admin). */
-const TRASA_CENNIKA = '/sprava/cennik'
+const TRASA_CENNIKA = `${TRASY.sprava}/cennik`
 
 const PRAZDNE: readonly Polozka[] = []
 

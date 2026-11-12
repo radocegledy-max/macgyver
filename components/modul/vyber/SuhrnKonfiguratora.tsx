@@ -6,12 +6,13 @@ import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import { useRoll } from '@/lib/anim/useRoll'
 import { eur, NB, plural, type Cislo } from '@/lib/kalkulacia'
+import { TRASY } from '@/lib/moduly'
 import { useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { MarkupControl } from '../MarkupControl'
 
-/** Obrazovka Ponuka (stavia ju rám aplikácie). */
-export const TRASA_PONUKY = '/ponuka'
+/** Obrazovka Ponuka aktívnej zákazky. */
+const TRASA_PONUKY = TRASY.ponuka
 
 function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
   const ref = useRoll<HTMLParagraphElement>(hodnota, eur)
