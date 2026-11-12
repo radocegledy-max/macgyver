@@ -25,7 +25,8 @@ export type ModuleHeaderProps = {
 export function ModuleHeader({ hlavicka, naDalsiuBezCeny }: ModuleHeaderProps) {
   const { stav, sucty } = hlavicka
   return (
-    <header data-rise className="mt-8 rounded-3xl bg-card p-5 elev-card @lap:flex @lap:items-center @lap:gap-8 @lap:p-6">
+    // role="none": <header> mimo sekčného obsahu by bol druhý „banner“ vnorený v prekrytí (axe landmark-banner-is-top-level)
+    <header data-rise role="none" className="mt-8 rounded-3xl bg-card p-5 elev-card @lap:flex @lap:items-center @lap:gap-8 @lap:p-6">
       <div className="flex min-w-0 flex-1 items-center gap-4 @tab:gap-6">
         <span className="relative block size-24 shrink-0 rounded-[20px] bg-(--g-soft) dots-g @tab:size-[132px]">
           {/* eslint-disable-next-line @next/next/no-img-element -- izometrická ikona 512 px z public/assets, cieľ letiacej ikony */}

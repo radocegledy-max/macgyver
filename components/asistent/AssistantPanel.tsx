@@ -65,7 +65,9 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
   }
 
   return (
-    <aside
+    // <section>, nie <aside> z dizajnu (Main:750): rola dialog na <aside> nie je v ARIA in HTML povolená (axe aria-allowed-role);
+    // <section> ju povoľuje a ako sekčný obsah zároveň drží <header> panela mimo landmarku „banner“
+    <section
       ref={ref}
       data-rz="asst"
       role="dialog"
@@ -93,6 +95,6 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
         <RelationChecks />
         <WarningList />
       </div>
-    </aside>
+    </section>
   )
 }

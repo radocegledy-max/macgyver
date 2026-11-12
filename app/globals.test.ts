@@ -23,6 +23,16 @@ const ZAMERNE_ROZDIELY: [hladaj: string, nahrad: string][] = [
   ['--font-display: "Sora",', '--font-display: var(--pismo-sora),'],
   // .sc-interp patrí iba runtime-u dizajnového nástroja (rozbor §8.4)
   ['  .sc-interp {\n    font: inherit;\n    color: inherit;\n  }\n', ''],
+  // prístupnosť (docs/ODCHYLKY.md): focus Tabom sa neschová pod lepiacu lištu (WCAG 2.4.11)…
+  [
+    '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n  }\n',
+    '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n    scroll-padding-top: 124px;\n    @media (width >= 48rem) {\n      scroll-padding-top: 72px;\n    }\n  }\n',
+  ],
+  // …a tlačidlo kalendára v poli dátumu má viditeľný focus (WCAG 2.4.7)
+  [
+    '  :focus-visible {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n',
+    '  :focus-visible {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n  input[type="date"]:focus-within {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n',
+  ],
 ]
 
 function nacitajStyl(id: string, zaklad: string) {
