@@ -45,7 +45,7 @@ export type AktivnyRozpocet = {
   rozpocet: Rozpocet
   /** Verzie riadkov pre kontrolu súbežnej úpravy; kľúče `polozka:<id>`, `sekcia:<id>`, `vymera:<kod>`, `modul:<kod>`, `rozpocet`. */
   verzieRiadkov: Record<string, number>
-  /** Rola a stav verzie dovoľujú úpravy. */
+  /** Rola a stav verzie dovoľujú úpravy (neodoslaná a zároveň posledná verzia zákazky). */
   smieUpravovat: boolean
 }
 
@@ -58,6 +58,7 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
   if (!nacitana) return null
   const { verzia } = nacitana
   const uzamknuta = verzia.uzamknutaKedy !== null
+  const posledna = verzia.cislo >= aktivna.cisloPoslednej
   return {
     zakazka: {
       id: aktivna.zakazka.id,
@@ -74,11 +75,12 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
       uzamknuta,
       stav: verzia.stav,
       uzamknutaKedy: verzia.uzamknutaKedy?.toISOString() ?? null,
-      posledna: verzia.cislo >= aktivna.cisloPoslednej,
+      posledna,
     },
     rozpocet: nacitana.rozpocet,
     verzieRiadkov: nacitana.verzieRiadkov,
-    smieUpravovat: !uzamknuta && (await smieUpravovat(pouzivatel)),
+    // staršia verzia je iba na prezretie – zmeny sa robia v poslednej (ukladanie ju odmietne tiež)
+    smieUpravovat: !uzamknuta && posledna && (await smieUpravovat(pouzivatel)),
   }
 })
 

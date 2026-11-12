@@ -26,6 +26,7 @@ import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunk
 import type { PolozkaPalety } from '@/lib/paleta'
 import type { MoznostiVykonania } from '@/lib/store'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { useKlavesyHistorie } from './useKlavesyHistorie'
 
 export type Zobrazenie = 'interne' | 'klient'
 
@@ -77,12 +78,6 @@ export function useStavba(): HodnotaStavby {
   const h = use(KontextStavby)
   if (!h) throw new Error('Stavba: komponent musí byť vnútri <StavbaProvider>.')
   return h
-}
-
-/** Či sa práve upravuje textové pole (Ctrl Z vtedy patrí poľu – Main:1186). */
-function upravujeSaPole(prvok: Element | null): boolean {
-  if (prvok instanceof HTMLTextAreaElement) return !prvok.readOnly
-  return prvok instanceof HTMLInputElement && !prvok.readOnly && !['range', 'checkbox', 'radio', 'button'].includes(prvok.type)
 }
 
 /** Viditeľné pole s kľúčom `data-k` (bunka mriežky alebo pole detailu). */
@@ -284,17 +279,7 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
   useEsc(detail !== null, PRIORITA_ESC.detail, () => setDetail(null))
 
   // Ctrl/Cmd + Z = Späť, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole (inak natívne späť v poli)
-  useEffect(() => {
-    const naKlaves = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || e.key.toLowerCase() !== 'z') return
-      if (e.defaultPrevented || upravujeSaPole(document.activeElement)) return
-      e.preventDefault()
-      if (e.shiftKey) obchod.znova()
-      else obchod.spat()
-    }
-    document.addEventListener('keydown', naKlaves)
-    return () => document.removeEventListener('keydown', naKlaves)
-  }, [obchod])
+  useKlavesyHistorie()
 
   // žiadosti zvonka (paleta, hlavička, rozcestník, Výmery); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
   const spracuj = useEffectEvent((z: ZiadostStavby) => {

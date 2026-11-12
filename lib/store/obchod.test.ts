@@ -360,6 +360,15 @@ describe('ukladanie', () => {
     await citanie.cakajNaUlozenie()
   })
 
+  it('staršia verzia zákazky (prezeranie): iba na čítanie s vlastným textom, Späť nič nevráti', () => {
+    const server = simulovanyServer(M)
+    const stara = obchod(M, server.ulozit, { rezim: 'stara' })
+    expect(stara.stav().ukladanie).toEqual({ stav: 'stara', cakajuce: 0, sprava: TEXTY.stara })
+    expect(stara.vykonaj(mnozstvo(stara, 'p1', '3'))).toEqual({ ok: false, chyba: TEXTY.stara })
+    expect(stara.spat()).toEqual({ ok: false, chyba: TEXTY.stara })
+    expect(server.prijate).toHaveLength(0)
+  })
+
   it('neplatná dávka (server ju odmietne): zmena sa vráti, krok zmizne, ostatné čakajúce sa uložia', async () => {
     const t = rucnyTransport()
     const o = obchod(M, t.ulozit)

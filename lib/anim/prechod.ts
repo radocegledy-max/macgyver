@@ -17,6 +17,8 @@ export const PRECHOD = {
   otvorenie: 430,
   zatvorenie: 400,
   prelinanie: 200,
+  /** prepnutie modulu zo Zhrnutia (`swapModul`, Main:1461): opacity 0,2 → 1, 220 ms `outCubic` */
+  prepnutie: { od: 0.2, trvanie: 220 },
   ease: 'inOutCubic',
   /** nábeh obsahu `[data-rise]`: opacity 0 → 1, y 16 → 0, stagger 35 ms od 170 ms, 260 ms */
   nabeh: { posun: 16, stagger: 35, zaciatok: 170, trvanie: 260 },

@@ -36,7 +36,7 @@ export function StavUkladania() {
         </button>
       </p>
     )
-  } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'iba-citanie') {
+  } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara' || ukladanie.stav === 'iba-citanie') {
     obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{ukladanie.sprava}</p>
   } else if (ukladanie.stav === 'uklada' || zmenene) {
     obsah = <p className="mt-2 px-1 text-right text-[13px] text-ink-3">{ukladanie.sprava}</p>

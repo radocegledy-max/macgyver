@@ -1,0 +1,5 @@
+# Rozpočet (MacGuyver) – nočná záloha databázy a nahratých súborov (čas servera je UTC).
+# Inštalácia: cp deploy/cron/macguyver-zaloha /etc/cron.d/ && chmod 644 /etc/cron.d/macguyver-zaloha
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+45 0 * * * root /home/obrazkovo/MacGuyver/scripts/zaloha.sh >> /srv/macguyver/zalohy/zaloha.log 2>&1

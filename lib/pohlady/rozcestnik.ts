@@ -78,13 +78,23 @@ export type PohladRozcestnika = {
 }
 
 export type VstupPohladu = {
-  zakazka: { nazov: string; verzia: number }
+  /** `oznacenie` = odoslaná alebo staršia verzia (iba na čítanie), inak chýba */
+  zakazka: { nazov: string; verzia: number; oznacenie?: string }
   vysledok: VysledokZakazky
 }
 
-/** „VZOR – s klimatizáciami · verzia 1“ */
+/**
+ * Označenie otvorenej verzie, ktorá je iba na čítanie (nad rámec dizajnu): „odoslaná“ (uzamknutá) alebo „staršia
+ * verzia“ (nie posledná, otvorená na prezretie); upraviteľná verzia null.
+ */
+export function oznacenieVerzie(verzia: { uzamknuta: boolean; posledna: boolean }): string | null {
+  if (verzia.uzamknuta) return 'odoslaná'
+  return verzia.posledna ? null : 'staršia verzia'
+}
+
+/** „VZOR – s klimatizáciami · verzia 1“, pri verzii iba na čítanie „… · verzia 1 · odoslaná“. */
 export function popisZakazky(zakazka: VstupPohladu['zakazka']): string {
-  return `${zakazka.nazov} · verzia ${zakazka.verzia}`
+  return `${zakazka.nazov} · verzia ${zakazka.verzia}${zakazka.oznacenie ? ` · ${zakazka.oznacenie}` : ''}`
 }
 
 /** Sadzba DPH ako „23 %“ (Main:78 – medzera pred % je obyčajná ako v dizajne). */
@@ -210,7 +220,7 @@ export function popisDlazdice(d: PohladDlazdice): string {
 }
 
 /** aria-label pásu skupín: „Stavebné práce a inštalácie 25,6 %, …“ (Main:1531). */
-export function popisPasu(skupiny: readonly PohladSkupiny[]): string {
+export function popisPasu(skupiny: readonly Pick<PohladSkupiny, 'nazov' | 'podiel'>[]): string {
   return skupiny.map((s) => `${s.nazov} ${pct(s.podiel)}`).join(', ')
 }
 

@@ -32,10 +32,13 @@ import { vytvorVypocet } from './vypocet'
 // Typy
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Režim úprav: „zamknute“ = odoslaná verzia, „iba-citanie“ = rola bez práva meniť. */
-export type RezimUprav = 'uprava' | 'zamknute' | 'iba-citanie'
+/**
+ * Režim úprav: „zamknute“ = odoslaná verzia, „stara“ = staršia verzia zákazky otvorená na prezretie,
+ * „iba-citanie“ = rola bez práva meniť.
+ */
+export type RezimUprav = 'uprava' | 'zamknute' | 'stara' | 'iba-citanie'
 
-export type StavUkladania = 'ulozene' | 'uklada' | 'chyba' | 'konflikt' | 'zamknute' | 'iba-citanie'
+export type StavUkladania = 'ulozene' | 'uklada' | 'chyba' | 'konflikt' | 'zamknute' | 'stara' | 'iba-citanie'
 
 export type Ukladanie = {
   stav: StavUkladania
@@ -214,6 +217,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     switch (stav) {
       case 'zamknute':
         return TEXTY.zamknute
+      case 'stara':
+        return TEXTY.stara
       case 'iba-citanie':
         return TEXTY.ibaCitanie
       case 'chyba':
@@ -402,7 +407,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
 
   function zakaz(): VysledokVykonania | null {
     if (rezim === 'uprava') return null
-    return { ok: false, chyba: rezim === 'zamknute' ? TEXTY.zamknute : TEXTY.ibaCitanie }
+    return { ok: false, chyba: rezim === 'zamknute' ? TEXTY.zamknute : rezim === 'stara' ? TEXTY.stara : TEXTY.ibaCitanie }
   }
 
   function vykonaj(operacie: readonly Operacia[], m: MoznostiVykonania = {}): VysledokVykonania {
