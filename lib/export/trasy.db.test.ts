@@ -51,7 +51,8 @@ describe('podklady ponuky z databázy', () => {
   it('bez údajov firmy zástupné texty; s údajmi z Nastavení firma a logo', async () => {
     const prazdne = await nacitajPodkladyPonuky()
     expect(prazdne?.hlavicka.firma).toEqual({ nazov: '[NÁZOV FIRMY]', adresa: '[ADRESA FIRMY]', ico: '[IČO]', dic: '[DIČ]', icDph: '[IČ DPH]', logo: null })
-    expect(prazdne?.hlavicka).toMatchObject({ klient: '[KLIENT]', adresa: '[ADRESA]', cisloPonuky: '[ČÍSLO PONUKY]', zakazka: 'VZOR – s klimatizáciami', verzia: 1 })
+    // číslo ponuky rozpracovanej verzie je odvodené: číslo zákazky / verzia
+    expect(prazdne?.hlavicka).toMatchObject({ klient: '[KLIENT]', adresa: '[ADRESA]', cisloPonuky: expect.stringMatching(/^\d{4}-\d{3,}\/1$/), zakazka: 'VZOR – s klimatizáciami', verzia: 1 })
     const firma = {
       firmaNazov: 'Testovacia firma s. r. o.',
       firmaIco: '12345678',

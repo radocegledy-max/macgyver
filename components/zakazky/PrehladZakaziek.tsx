@@ -151,13 +151,13 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
           </div>
           <div className="flex w-full flex-wrap items-center gap-3 xl:ml-auto xl:w-auto">
             <label className="relative block w-full md:w-auto md:min-w-0 md:flex-1 xl:w-72 xl:flex-none">
-              <span className="sr-only">Hľadať zákazku (názov, klient, adresa)</span>
+              <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>
               <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
               <input
                 type="search"
                 value={dopyt}
                 onChange={(e) => setDopyt(e.target.value)}
-                placeholder="Hľadať názov, klienta, adresu"
+                placeholder="Hľadať číslo, názov, klienta, adresu"
                 className="h-11 w-full rounded-2xl bg-card pl-11 pr-3 text-sm elev-card"
               />
             </label>

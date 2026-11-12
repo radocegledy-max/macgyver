@@ -28,7 +28,8 @@ export type RiadokZakazkyProps = {
 }
 
 /**
- * Riadok evidencie zákaziek (Koncept 2 §5). Od 1 280 px riadok tabuľky, pod tým karta: názov s klientom a adresou,
+ * Riadok evidencie zákaziek (Koncept 2 §5). Od 1 280 px riadok tabuľky, pod tým karta: názov, pod ním číslo zákazky,
+ * klient a adresa,
  * pod ním stav, verzia, sumy a posledná zmena. Názov je tlačidlo „otvoriť do práce“ (aktivuje zákazku a otvorí
  * rozcestník – jeden klik ako doteraz), „Detail“ vedie na detail zákazky. Stav mení výber stavu (s potvrdením,
  * kde je zmena nevratná vo vzťahu k verzii); Len na čítanie vidí iba štítok.
@@ -55,7 +56,10 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
             {k.aktivna && <Stitok ton="skupina">otvorená</Stitok>}
           </button>
           <span id={`zakazka-${k.id}-klient`} className="block truncate text-sm text-ink-2">
-            {klient} · {adresa}
+            <span data-rz="cislo-zakazky" className="font-semibold num">
+              {k.cislo}
+            </span>{' '}
+            · {klient} · {adresa}
           </span>
         </span>
 

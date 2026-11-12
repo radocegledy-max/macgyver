@@ -19,6 +19,7 @@ import {
   aplikujDavku,
   dotknuteEntity,
   klucOperacie,
+  operacieSchema,
   type Davka,
   type KlucEntity,
   type VysledokUlozenia,
@@ -108,6 +109,15 @@ const POLIA_ROZPOCTU = ['sadzbaDph', 'prenesenieDanovejPovinnosti'] as const sat
 
 function rovnake(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b)
+}
+
+/**
+ * Operácie po prechode schémou (doplnené predvolené hodnoty, napr. `katalogPolozkaId: null` v návrhu spred zavedenia
+ * cenníka) – uložený návrh a dávka zo server action (už prešla schémou) sa tak porovnajú rovnako. Neplatné ostanú.
+ */
+function normalizovane(operacie: unknown): unknown {
+  const v = operacieSchema.safeParse(operacie, { jitless: true })
+  return v.success ? v.data : operacie
 }
 
 /** JSON so zoradenými kľúčmi – jsonb poradie kľúčov nezachová (porovnanie operácií AI návrhu a dávky). */
@@ -541,7 +551,7 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
         if (n) {
           if (davka.zdroj !== 'ai') return neplatne('Dávka s AI návrhom musí mať zdroj „ai“.')
           if (n.stav !== 'caka') return neplatne(n.stav === 'prijaty' ? 'Návrh už bol prijatý.' : 'Návrh bol zamietnutý.')
-          if (kanonickyJson(n.operacie) !== kanonickyJson(davka.operacie)) {
+          if (kanonickyJson(normalizovane(n.operacie)) !== kanonickyJson(normalizovane(davka.operacie))) {
             return neplatne('Operácie dávky sa nezhodujú s AI návrhom – vyžiadajte si návrh znova.')
           }
           aiNavrhId = n.id

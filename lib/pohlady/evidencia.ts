@@ -73,16 +73,21 @@ export function poctyEvidencie(zakazky: readonly { stav: StavZakazky }[]): Pocty
   return pocty
 }
 
-export type HladanaZakazka = { nazov: string; klient: { meno: string | null; adresa: string | null } }
+export type HladanaZakazka = {
+  nazov: string
+  /** číslo zákazky „RRRR-NNN“ (hľadá sa aj podľa neho) */
+  cislo?: string
+  klient: { meno: string | null; adresa: string | null }
+}
 
 /**
- * Hľadanie v názve, klientovi a adrese – bez diakritiky a veľkosti písmen; viac slov = každé musí niekde sedieť
- * („novak hlavna“ nájde Jána Nováka z Hlavnej ulice). Prázdny dopyt = všetko.
+ * Hľadanie v čísle zákazky, názve, klientovi a adrese – bez diakritiky a veľkosti písmen; viac slov = každé musí niekde
+ * sedieť („novak hlavna“ nájde Jána Nováka z Hlavnej ulice, „2026-014“ zákazku podľa čísla). Prázdny dopyt = všetko.
  */
 export function zhodaHladania(z: HladanaZakazka, dopyt: string): boolean {
   const slova = norm(dopyt).split(/\s+/).filter(Boolean)
   if (slova.length === 0) return true
-  const text = norm([z.nazov, z.klient.meno ?? '', z.klient.adresa ?? ''].join(' '))
+  const text = norm([z.cislo ?? '', z.nazov, z.klient.meno ?? '', z.klient.adresa ?? ''].join(' '))
   return slova.every((s) => text.includes(s))
 }
 

@@ -6,6 +6,7 @@ import { malyRozpocet, zmraz } from '@/lib/testy/operacie'
 import { novaPolozka as polozkaTestu, novyModul, novyRozpocet } from '@/lib/testy/tvorba'
 
 import { aplikujDavku, aplikujOperaciu, rovnake } from './aplikuj'
+import { rozpocetSchema } from './schemy'
 import { novaPolozka } from './bunka'
 import type { NovaPolozka, Operacia, VysledokAplikovania } from './typy'
 
@@ -179,16 +180,28 @@ describe('odkaz na cenník (katalogPolozkaId)', () => {
     overInverziu(R, [op, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: null } }])
   })
 
-  it('iba UUID malými písmenami alebo null; chýbajúci odkaz v novej položke je chyba schémy', () => {
+  it('iba UUID malými písmenami alebo null', () => {
     for (const zly of ['abc', K.toUpperCase(), '']) {
       const c = chyba(aplikujOperaciu(R, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: zly } }))
       expect(c.kod).toBe('neplatna')
       expect(c.dovod).toContain('Odkaz na cenník musí byť id položky cenníka')
     }
+  })
+
+  it('spätná zlučiteľnosť: nová položka bez poľa (návrh spred cenníka) prejde s null; úprava bez poľa odkaz nezmení', () => {
     const bezOdkazu = { ...nova('n2') } as Partial<NovaPolozka>
     delete bezOdkazu.katalogPolozkaId
-    const c = chyba(aplikujOperaciu(R, { typ: 'polozka.pridaj', modul: 'm1', sekciaId: 's1', polozka: bezOdkazu as NovaPolozka }))
-    expect(c.dovod).toBe('Pole „polozka.katalogPolozkaId“: Chýba povinné pole.')
+    const stara = { typ: 'polozka.pridaj', modul: 'm1', sekciaId: 's1', polozka: bezOdkazu } as unknown as Operacia
+    const r = overInverziu(R, [stara])
+    expect(pol(r, 'n2').katalogPolozkaId).toBeNull()
+    expect(Object.keys(pol(r, 'n2'))).toContain('katalogPolozkaId')
+    // celý rozpočet bez poľa (uložený stav spred cenníka) prejde schémou s null
+    const bezPola = JSON.parse(JSON.stringify(R, (k, v) => (k === 'katalogPolozkaId' ? undefined : v))) as Rozpocet
+    expect(rozpocetSchema.parse(bezPola).moduly[0]?.polozky[0]?.katalogPolozkaId).toBeNull()
+    // úprava iného poľa prepojenej položky odkaz nevynuluje
+    const prepojena = ok(aplikujOperaciu(R, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: K } })).rozpocet
+    const upravena = ok(aplikujOperaciu(prepojena, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { mnozstvo: '3' } })).rozpocet
+    expect(pol(upravena, 'p1')).toMatchObject({ mnozstvo: '3', katalogPolozkaId: K })
   })
 })
 
