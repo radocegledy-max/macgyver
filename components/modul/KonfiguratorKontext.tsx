@@ -129,6 +129,8 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
 
   const [pohlad, setPohlad] = useState<Pohlad>(pociatocnyPohlad)
   const zobrazenie: Zobrazenie = pohlad === 'klient' ? 'klient' : 'interne'
+  // posledný interný pohľad (Konfigurátor / Tabuľka) – skok alebo „Interné“ z Pre klienta sa vráti doň
+  const [poslednyInterny, setPoslednyInterny] = useState<Exclude<Pohlad, 'klient'>>(pociatocnyPohlad === 'tabulka' ? 'tabulka' : 'konfigurator')
   const [krok, nastavKrok] = useState<VybranyKrok | null>(null)
   const [dotaz, nastavDotaz] = useState('')
   // adresa so `?pohlad=` (odkaz, Späť v prehliadači na inú stránku) – iný pohľad v adrese (Link na ten istý modul) prepne
@@ -228,8 +230,9 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       const polozka = modul?.polozky.find((p) => p.id === id)
       if (!polozka) return
       flushSync(() => {
-        // Pre klienta → Konfigurátor (Tabuľka ostane Tabuľkou); v Konfigurátore sa otvorí krok položky bez hľadania
-        setPohlad((p) => (p === 'klient' ? 'konfigurator' : p))
+        // Pre klienta → posledný interný pohľad (Konfigurátor, alebo Tabuľka, ak bola otvorená); v Konfigurátore sa
+        // otvorí krok položky bez hľadania
+        setPohlad((p) => (p === 'klient' ? poslednyInterny : p))
         setOtvorene((o) => (o.has(polozka.sekciaId) ? o : new Set([...o, polozka.sekciaId])))
         nastavKrok({ sekciaId: polozka.sekciaId })
         nastavDotaz('')
@@ -253,7 +256,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       }
       pole?.focus({ preventScroll: true })
     },
-    [obchod, kod, korenRef, blikni],
+    [obchod, kod, korenRef, blikni, poslednyInterny],
   )
 
   const skocNaPolozku = useCallback(
@@ -316,6 +319,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
 
   const nastavPohlad = useCallback((p: Pohlad) => {
     setPohlad(p)
+    if (p !== 'klient') setPoslednyInterny(p)
     if (p === 'klient') setDetail(null)
     // adresa bez načítania stránky (Next.js zosúladí useSearchParams); Konfigurátor = bez parametra
     try {
@@ -330,9 +334,9 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
   const nastavZobrazenie = useCallback(
     (z: Zobrazenie) => {
       if (z === 'klient') nastavPohlad('klient')
-      else if (pohlad === 'klient') nastavPohlad('konfigurator')
+      else if (pohlad === 'klient') nastavPohlad(poslednyInterny)
     },
-    [pohlad, nastavPohlad],
+    [pohlad, poslednyInterny, nastavPohlad],
   )
 
   const prepniSekciu = useCallback(

@@ -424,7 +424,7 @@ test.describe('ukladanie', () => {
   test('súbežná úprava: druhá karta uvidí, kto a kedy riadok zmenil', async ({ page, context }) => {
     await otvor(page)
     const druha = await context.newPage()
-    await otvorStranku(druha, '/modul/stavba-praca')
+    await otvorStranku(druha, adresaModulu('stavba-praca'))
     await pripravena(druha)
     await zapis(bunka(page, P.mur50, 0), '3')
     await ulozene(page)

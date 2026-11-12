@@ -264,7 +264,8 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await expect(page.locator('[data-detail]')).toHaveCount(0)
     // späť do Stavby: predvolený stav (sekcie s upozornením), bez detailu
     await page.keyboard.press('ControlOrMeta+k')
-    await page.getByRole('combobox').fill('stavba')
+    // Konfigurátor Mobiliáru má výber dodávateľa (rola combobox) – pole palety podľa názvu
+    await page.getByRole('combobox', { name: /^Hľadať konfigurátor/ }).fill('stavba')
     await expect(page.getByRole('option', { selected: true })).toContainText(/Stavba – práca\s*Konfigurátor/)
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL('/modul/stavba-praca')
