@@ -21,8 +21,8 @@
  *   „{{id:Osadenie interiérových dverí}}“ → id položky s týmto predmetom,
  *   „{{sekcia:Práce obkladačské}}“ → id sekcie s týmto názvom.
  */
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, resolve } from 'node:path'
 
 import type { BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaRawMessageStreamEvent } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 
@@ -185,9 +185,16 @@ export function vytvorMock(scenare: ScenarMocku[]): Mock {
 
 const nacitane = new Map<string, Mock>()
 
-/** Mock zo súboru (E2E, `AI_MOCK_SUBOR`); súbor sa načíta raz za proces. */
+/**
+ * Mock zo súboru (E2E, `AI_MOCK_SUBOR`); súbor sa načíta raz za proces. Relatívna cesta sa hľadá od pracovného
+ * priečinka a od priečinka, z ktorého bol proces spustený (`PWD` – standalone server Next.js mení pracovný priečinok
+ * na .next/standalone). Nenájdený alebo chybný súbor → výnimka.
+ */
 export function mockZoSuboru(cesta: string): Mock {
-  const plna = resolve(process.cwd(), cesta)
+  const kandidati = isAbsolute(cesta)
+    ? [cesta]
+    : [resolve(/*turbopackIgnore: true*/ process.cwd(), cesta), ...(process.env.PWD ? [resolve(/*turbopackIgnore: true*/ process.env.PWD, cesta)] : [])]
+  const plna = kandidati.find((k) => existsSync(k)) ?? (kandidati[0] as string)
   let m = nacitane.get(plna)
   if (!m) {
     const obsah = JSON.parse(readFileSync(plna, 'utf8')) as { scenare: ScenarMocku[] }

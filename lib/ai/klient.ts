@@ -53,7 +53,14 @@ function claude(kluc: string): TransportModelu {
 export function ziskajTransport(env: Record<string, string | undefined> = process.env): TransportModelu | null {
   if (globalne.__rozpocetAiTransport !== undefined) return globalne.__rozpocetAiTransport
   const mock = env.AI_MOCK_SUBOR?.trim()
-  if (mock) return mockZoSuboru(mock)
+  if (mock) {
+    try {
+      return mockZoSuboru(mock)
+    } catch {
+      console.error('AI: súbor AI_MOCK_SUBOR sa nedá načítať – AI je nedostupná.')
+      return null
+    }
+  }
   if (env.NODE_ENV === 'test' && env.AI_SKUTOCNE_VOLANIA !== '1') return null
   const kluc = env.ANTHROPIC_API_KEY?.trim()
   return kluc ? claude(kluc) : null
