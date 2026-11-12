@@ -298,7 +298,7 @@ export function cielovaPrirazka(rozpocet: Rozpocet, modulKod: string, ciel: Ciel
 // Pridanie položky
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Nová položka s predvolenými hodnotami: bez množstva, MJ a ceny, režim inherit, započítaná. */
+/** Nová položka s predvolenými hodnotami: bez množstva, MJ a ceny, režim inherit, započítaná, mimo cenníka. */
 export function novaPolozka(id: string, zmeny: Partial<Omit<NovaPolozka, 'id'>> = {}): NovaPolozka {
   return {
     id,
@@ -319,6 +319,7 @@ export function novaPolozka(id: string, zmeny: Partial<Omit<NovaPolozka, 'id'>> 
     rabat: null,
     zapocitana: true,
     udaje: {},
+    katalogPolozkaId: null,
     ...zmeny,
   }
 }

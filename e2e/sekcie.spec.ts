@@ -3,8 +3,9 @@ import { zalozTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } fr
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
-// Ručná správa sekcií (ANALYZA R57): prázdna zákazka založená v UI bez AI → modul bez sekcií → Pridať sekciu →
-// položka → súčet modulu aj dlaždica → po obnovení uložené (vo všetkých šírkach); premenovanie (Enter, blur, Esc,
+// Ručná správa sekcií (ANALYZA R57): prázdna zákazka založená v UI bez AI → modul so sekciami zo šablóny (Správa,
+// KONCEPT-2) → Pridať sekciu → položka → súčet modulu aj dlaždica → po obnovení uložené (vo všetkých šírkach); modul
+// bez sekcií (zákazka bez šablóny) v palete a pri čítaní; premenovanie (Enter, blur, Esc,
 // prázdny názov), odstránenie prázdnej a neprázdnej sekcie + Späť, Výmery a AI návrhy po odstránení, ponuka ⋯
 // klávesnicou, paleta Ctrl K a Len na čítanie (pri 1440 px). Každý test zmaže zákazky, ktoré založil.
 
@@ -42,6 +43,8 @@ test.afterEach(async ({ page }) => {
 })
 
 const KOD = 'stavba-praca'
+/** sekcie šablóny Stavby – práce (db:napln-spravu zo vzoru; E2E príprava napĺňa Správu ako nasadenie) */
+const SEKCIE_SABLONY = 9
 const konfigurator = (page: Page) => page.locator(`[data-rz="konfigurator"][data-modul="${KOD}"]`)
 const sekcia = (page: Page, nazov: string) => page.getByRole('region', { name: nazov, exact: true })
 const hlavicka = (s: Locator) => s.locator(':scope > h3 > button')
@@ -80,7 +83,7 @@ async function aktivnaZakazka(context: BrowserContext): Promise<string> {
 /** Výber textu v poli (focus + celý text označený). */
 const vyber = (pole: Locator) => pole.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd, el.value.length])
 
-test('prázdna zákazka založená v UI → modul bez sekcií → Pridať sekciu → položka → súčet modulu a dlaždica → po obnovení uložené', async ({
+test('prázdna zákazka založená v UI → sekcie zo šablóny → Pridať sekciu → položka → súčet modulu a dlaždica → po obnovení uložené', async ({
   page,
   context,
 }, info) => {
@@ -95,12 +98,13 @@ test('prázdna zákazka založená v UI → modul bez sekcií → Pridať sekciu
   zakazky.push(await aktivnaZakazka(context))
   await expect(page.locator('[data-rz="hub"]')).toContainText(`Zákazka ${nazov} · verzia 1`)
 
-  // dlaždica → prázdny modul: tichá veta a „Pridať sekciu“
+  // dlaždica → modul so sekciami zo šablóny (zatiaľ bez položiek) a „Pridať sekciu“
   await page.locator('[data-rz="hub"] [data-tile="1"]').click()
   await expect(page).toHaveURL(`/modul/${KOD}`)
   await pripraveny(page)
-  await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(0)
-  await expect(page.locator('[data-rz="bez-sekcii"] [role="status"]')).toHaveText('Modul zatiaľ nemá žiadne sekcie. Pridajte sekciu a v nej položky.')
+  await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(SEKCIE_SABLONY)
+  await expect(page.locator('[data-rz="bez-sekcii"]')).toHaveCount(0)
+  await expect(hlavicka(sekcia(page, 'Práce búracie'))).toContainText(volne('01 Práce búracie 0 položiek'))
 
   // Pridať sekciu: otvorená sekcia „Nová sekcia“, pole názvu s focusom a vybraným textom, jeden krok histórie
   await pridatSekciu(page).click()
@@ -115,7 +119,7 @@ test('prázdna zákazka založená v UI → modul bez sekcií → Pridať sekciu
   await poleNazvu(page).pressSequentially('Obklady a dlažby')
   await poleNazvu(page).press('Enter')
   const obklady = sekcia(page, 'Obklady a dlažby')
-  await expect(hlavicka(obklady)).toContainText(volne('01 Obklady a dlažby 0 položiek'))
+  await expect(hlavicka(obklady)).toContainText(volne(`${SEKCIE_SABLONY + 1} Obklady a dlažby 0 položiek`))
   await expect(poleNazvu(page)).toHaveCount(0)
   // po pomenovaní novej sekcie ide focus na „Pridať položku“
   const pridatPolozku = obklady.getByRole('button', { name: 'Pridať položku' })
@@ -158,9 +162,10 @@ test('prázdna zákazka založená v UI → modul bez sekcií → Pridať sekciu
   // po obnovení stránky je všetko uložené
   await otvorStranku(page, `/modul/${KOD}`)
   await pripraveny(page)
-  await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(1)
-  await expect(hlavicka(obklady)).toHaveAttribute('aria-expanded', 'true')
-  await expect(hlavicka(obklady)).toContainText(volne('01 Obklady a dlažby 1 položka'))
+  await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(SEKCIE_SABLONY + 1)
+  // predvolene je otvorená prvá sekcia (R51) – tou je teraz prázdna „Práce búracie“ zo šablóny
+  await otvorSekciu(obklady)
+  await expect(hlavicka(obklady)).toContainText(volne(`${SEKCIE_SABLONY + 1} Obklady a dlažby 1 položka`))
   await expect(riadok(page, 'Pokládka obkladu')).toContainText(obsahuje('270,00 €'))
   await expect(page.locator(`[data-k="q:${id}"]`)).toHaveValue('12,50')
   await expect(sucet(page, 'Náklad')).toHaveText(presne('225,00 €'))

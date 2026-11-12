@@ -34,6 +34,9 @@ export type ZmenyNastaveni = Partial<
     | 'aiZapnute'
     | 'aiDennyLimitTokenov'
     | 'aiDennyLimitNakladovUsd'
+    | 'ponukaUvod'
+    | 'ponukaZaver'
+    | 'ponukaPlatnostDni'
   >
 > & { logo?: { data: Buffer; typ: string } | null }
 

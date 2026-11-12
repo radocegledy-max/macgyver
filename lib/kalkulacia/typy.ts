@@ -45,6 +45,8 @@ export type Polozka = {
   zapocitana: boolean
   /** polia špecifické pre hárok (miestnosť, výrobca, rozmer, kód produktu, popis …) */
   udaje: Record<string, string>
+  /** položka cenníka, z ktorej položka vznikla (`katalog_polozka.id`); null = mimo cenníka. Engine ho nepoužíva. */
+  katalogPolozkaId: string | null
 }
 
 export type Sekcia = { id: string; nazov: string; poradie: number }

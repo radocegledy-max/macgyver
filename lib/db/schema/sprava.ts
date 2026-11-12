@@ -1,0 +1,93 @@
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { pouzivatel } from './auth.ts'
+import { casovaPeciatka, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+
+/**
+ * Číselníky a nastavenia konfigurátorov (časť Správa, docs/KONCEPT-2.md §4). Zapisuje iba Admin cez lib/sprava,
+ * každá zmena ide do AuditLogu. Riadky sa nemažú, deaktivujú sa (`aktivna = false`) – staré zákazky a cenník
+ * ich hodnoty používajú ako text.
+ */
+
+/** Merná jednotka (m², bm, ks …). Značka je kľúč a nemení sa; položky zákaziek a cenníka ju majú ako text. */
+export const mernaJednotka = pgTable(
+  'merna_jednotka',
+  {
+    znacka: text('znacka').primaryKey(),
+    nazov: textPrazdny('nazov'),
+    poradie: integer('poradie').notNull().default(0),
+    aktivna: boolean('aktivna').notNull().default(true),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    uniqueIndex('merna_jednotka_znacka_uq').on(sql`lower(${t.znacka})`),
+    check('merna_jednotka_znacka', sql`${t.znacka} <> '' and ${t.znacka} = btrim(${t.znacka}) and char_length(${t.znacka}) <= 20`),
+  ],
+)
+
+/** Šablóna sekcie konfigurátora: sekcie, ktoré dostane nová zákazka a podľa ktorých sa delí cenník modulu. */
+export const sablonaSekcie = pgTable(
+  'sablona_sekcie',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    modulKod: text('modul_kod').notNull(),
+    nazov: text('nazov').notNull(),
+    poradie: integer('poradie').notNull().default(0),
+    aktivna: boolean('aktivna').notNull().default(true),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    // názov je v module jedinečný bez ohľadu na veľkosť písmen (párovanie s `katalog_polozka.sekcia` a sekciami zákazky)
+    uniqueIndex('sablona_sekcie_nazov_uq').on(t.modulKod, sql`lower(${t.nazov})`),
+    index('sablona_sekcie_poradie_idx').on(t.modulKod, t.poradie),
+    check('sablona_sekcie_nazov', sql`${t.nazov} <> '' and ${t.nazov} = btrim(${t.nazov}) and char_length(${t.nazov}) <= 200`),
+    check('sablona_sekcie_modul', sql`${t.modulKod} ~ '^[a-z0-9-]{1,80}$'`),
+  ],
+)
+
+/** Šablóna miestnosti (kód 1.01 … a názov, napr. Chodba) – ponuka miestností pre zákazky. */
+export const sablonaMiestnosti = pgTable(
+  'sablona_miestnosti',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kod: text('kod').notNull(),
+    nazov: textPrazdny('nazov'),
+    poradie: integer('poradie').notNull().default(0),
+    aktivna: boolean('aktivna').notNull().default(true),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    uniqueIndex('sablona_miestnosti_kod_uq').on(sql`lower(${t.kod})`),
+    check('sablona_miestnosti_kod', sql`${t.kod} <> '' and ${t.kod} = btrim(${t.kod}) and char_length(${t.kod}) <= 20`),
+  ],
+)
+
+/**
+ * Nastavenie konfigurátora (modulu) pre celú firmu: poradie a skrytie dlaždice, zapnutie a prirážka v novej zákazke.
+ * Chýbajúci riadok = predvolené hodnoty (poradie podľa lib/moduly, zobrazený, zapnutý, prirážka z Nastavení).
+ */
+export const nastavenieModulu = pgTable(
+  'nastavenie_modulu',
+  {
+    modulKod: text('modul_kod').primaryKey(),
+    /** Poradie dlaždice na rozcestníku (menšie skôr). Poradie modulov v zákazke a v ponuke sa nemení. */
+    poradie: integer('poradie').notNull().default(0),
+    skryty: boolean('skryty').notNull().default(false),
+    predvoleneZapnuty: boolean('predvolene_zapnuty').notNull().default(true),
+    /** Prirážka modulu v novej zákazke (podiel, 0,2 = 20 %); `null` = predvolená prirážka z Nastavení. */
+    predvolenaPrirazka: podiel('predvolena_prirazka'),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+    ...sledovanieZmienBezOdkazu(),
+    zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    check('nastavenie_modulu_kod', sql`${t.modulKod} ~ '^[a-z0-9-]{1,80}$'`),
+    check('nastavenie_modulu_prirazka', sql`${t.predvolenaPrirazka} is null or (${t.predvolenaPrirazka} >= 0 and ${t.predvolenaPrirazka} <= 100)`),
+  ],
+)

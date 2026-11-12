@@ -23,6 +23,8 @@
     "db:uprac": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/uprac.ts",
     "db:seed": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/seed.ts",
     "db:seed:test": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/seed.ts --test",
+    "db:napln-spravu": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/napln-spravu.ts",
+    "db:napln-spravu:test": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/napln-spravu.ts --test",
     "vytvor-admina": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vytvor-admina.ts",
     "obnov-heslo": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/obnov-heslo.ts",
     "ai:overenie": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ai/overenie.ts",

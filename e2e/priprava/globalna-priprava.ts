@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { request, type FullConfig } from '@playwright/test'
 import { like } from 'drizzle-orm'
 import { vytvorAuth } from '../../lib/auth/konfiguracia.ts'
+import { naplnSpravu } from '../../lib/data/jadro/naplnenie-spravy.ts'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../../lib/data/jadro/seed.ts'
 import { nastaveniaZProstredia } from '../../lib/auth/server.ts'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
@@ -15,7 +16,8 @@ import { emailZmenyHesla, HESLO_E2E, POUZIVATELIA_E2E, STAV_PRIHLASENIA, type Ro
  * 1. zmigruje testovaciu databázu (server pod testom beží proti DATABASE_URL_TEST),
  * 2. nanovo založí používateľov e2e-*@test.sk pre roly admin / rozpoctar / citatel
  *    a pre každý projekt jedného s dočasným heslom,
- * 3. naseeduje vzorovú zákazku „VZOR – s klimatizáciami“ (ako `db:seed`; ak už je, nič nezmení),
+ * 3. naseeduje vzorovú zákazku „VZOR – s klimatizáciami“ (ako `db:seed`; ak už je, nič nezmení) a naplní z nej Správu
+ *    – cenník po sekciách, šablóny, číselníky, nastavenia konfigurátorov (ako `db:napln-spravu` pri nasadení),
  * 4. prihlási tri roly cez /api/auth a uloží cookies do e2e/.auth/<rola>.json.
  */
 export default async function globalnaPriprava(config: FullConfig) {
@@ -52,6 +54,7 @@ export default async function globalnaPriprava(config: FullConfig) {
       })
     }
     await seedVzorovejZakazky(databaza, readFileSync(resolve(process.cwd(), SUBOR_VZORU)))
+    await naplnSpravu(databaza)
   } finally {
     await databaza.$client.end()
   }

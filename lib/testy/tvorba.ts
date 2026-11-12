@@ -25,6 +25,7 @@ export function novaPolozka(zmena: Partial<Polozka> = {}): Polozka {
     rabat: null,
     zapocitana: true,
     udaje: {},
+    katalogPolozkaId: null,
     ...zmena,
   }
 }

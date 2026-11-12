@@ -215,6 +215,7 @@ export function polozkaZMapovania(kod: string, p: PolozkaMapovania, index: numbe
     rabat: p.rabat ?? null,
     zapocitana: !p.mimoSuctuExcelu,
     udaje,
+    katalogPolozkaId: null,
   }
 }
 

@@ -140,6 +140,7 @@ export function polozkaZRiadku(r: PolozkaRiadok): Polozka {
     rabat: kanonickeN(r.rabat),
     zapocitana: r.zapocitana,
     udaje: { ...r.udaje },
+    katalogPolozkaId: r.katalogPolozkaId,
   }
 }
 
@@ -269,7 +270,8 @@ export function polozkaNaRiadok(
   id: string,
   kluc: string,
   ktoId: string | null,
-  katalogPolozkaId: string | null = null,
+  /** prepíše odkaz na cenník z domény (seed páruje položky Excelu s katalógom až pri zápise) */
+  katalogPolozkaId: string | null = p.katalogPolozkaId,
 ): NovaPolozkaRiadok & { id: string } {
   const kde = `Položka „${p.predmet || p.id}“`
   return {
@@ -353,7 +355,7 @@ export function riadkyZRozpoctu(rozpocet: Rozpocet, verziaId: string, moznosti: 
       if (vysledok.idPoloziek.has(p.id)) throw new ChybaPrevodu(`Položka ${p.id} je v rozpočte dvakrát.`)
       const id = noveId()
       vysledok.idPoloziek.set(p.id, id)
-      vysledok.polozky.push(polozkaNaRiadok(p, modulId, sekciaId, id, id, ktoId, moznosti.katalog?.get(p.id) ?? null))
+      vysledok.polozky.push(polozkaNaRiadok(p, modulId, sekciaId, id, id, ktoId, moznosti.katalog?.get(p.id) ?? p.katalogPolozkaId))
     }
   }
 

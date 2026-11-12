@@ -17,6 +17,8 @@ const RE_KOD_MODULU = /^[a-z0-9-]{1,80}$/
 /** rovnaký tvar ako kód vo výraze výmery (lib/kalkulacia/vymery.ts) */
 export const RE_KOD_VYMERY = /^[a-z_][a-z0-9_]{0,59}$/
 const RE_DATUM = /^(\d{4})-(\d{2})-(\d{2})$/
+/** UUID malými písmenami (id riadku v DB) – odkaz položky na cenník. */
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export const idSchema = z
   .string()
@@ -100,6 +102,11 @@ const poliaPolozky = {
   udaje: z
     .record(z.string().max(60), z.string().max(4000))
     .describe('Ďalšie údaje položky podľa hárku (miestnosť, výrobca, rozmer, kód produktu, popis …).'),
+  katalogPolozkaId: z
+    .string()
+    .regex(RE_UUID, { error: 'Odkaz na cenník musí byť id položky cenníka (UUID malými písmenami).' })
+    .nullable()
+    .describe('Id položky cenníka, z ktorej položka vznikla; null = mimo cenníka. Nové položky mimo cenníka majú null.'),
 }
 
 export const polozkaSchema = z.strictObject(poliaPolozky).describe('Položka rozpočtu.')

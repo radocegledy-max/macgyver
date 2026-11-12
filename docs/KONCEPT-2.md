@@ -84,6 +84,31 @@ nie. Čitateľ Správu nevidí.
 | **AI** | dnešné nastavenia a spotreba AI. |
 | **História zmien** | AuditLog: kto, kedy, čo, stará → nová hodnota; filter zákazka / používateľ / obdobie. |
 
+### Formát importu cenníka
+
+Import (Správa → Cenník → Import) číta **XLSX** (prvý hárok s dátami) alebo **CSV** (UTF-8 aj Windows-1250,
+oddeľovač `;`, `,` alebo tabulátor, desatinná čiarka aj bodka). Export dáva ten istý formát, takže sa dá
+vyexportovať, upraviť a naimportovať späť. Implementácia a podrobnosti: `lib/data/sprava/import.ts`.
+
+- **Hlavička** = prvý riadok s bunkou „Názov“ (riadky nad ňou sa preskočia). Stĺpce sa spoznajú podľa názvu bez
+  ohľadu na diakritiku, veľkosť písmen a poradie: **Kód**, **Názov** (povinný), **Konfigurátor** (kód alebo názov
+  modulu, napr. „Stavba – práca“), **Sekcia**, **MJ**, **Nákup / MJ**, **Cenníková cena**, **Rabat %**,
+  **Platí od** (D. M. RRRR alebo RRRR-MM-DD, prázdne = dnes), **Dodávateľ** (názov existujúceho dodávateľa),
+  **Výrobca**, **Materiál / popis**, **Typ**, **Orientácia**, **Rozmer**, **Kód produktu**, **Profesia**, **Popis**,
+  **Predvolené množstvo**, **Väzba na výmeru** (kód výmery, napr. `steny`), **Interná poznámka**, **Aktívna**
+  (áno / nie). Export pridáva stĺpce iba na čítanie (Predaj / MJ, Prirážka modulu %, Použitá v zákazkách) – import
+  ich preskočí; iné neznáme stĺpce náhľad vypíše ako ignorované.
+- **Párovanie** s cenníkom: **kód**, inak **názov + konfigurátor** (bez ohľadu na veľkosť písmen; pri viacerých
+  zhodách aj MJ). Riadok bez zhody je **nová** položka (potrebuje konfigurátor).
+- Stĺpec, ktorý v súbore **je**, je záväzný – prázdna bunka textu vymaže hodnotu; prázdny kód, konfigurátor a ceny
+  znamenajú „bez zmeny“. Stĺpec, ktorý v súbore **nie je**, sa nemení.
+- **Ceny**: zmenený nákup, cenníková cena alebo rabat = nový záznam histórie cien (zdroj `import`, platnosť zo stĺpca
+  „Platí od“); história sa neprepisuje, rovnaká cena nový záznam nevytvorí.
+- **Náhľad** ukáže nové, zmenené (s rozdielom stará → nová), bez zmeny a **chybné** riadky s dôvodom (chýba názov,
+  neznámy konfigurátor alebo dodávateľ, neplatné číslo či dátum, kód dvakrát v súbore, nejednoznačný názov) a
+  upozornenia (MJ mimo číselníka, sekcia mimo šablóny). **Použitie** zapíše všetky platné riadky v jednej transakcii;
+  chybné preskočí. Ak sa súbor alebo cenník od náhľadu zmenil, použitie odmietne a treba nový náhľad.
+
 ## 5. Evidencia zákaziek a ponuky
 
 - **Zákazky**: tabuľka (číslo, názov, klient, adresa, stav, verzia, predaj bez DPH, zisk, posledná zmena – kto a

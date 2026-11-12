@@ -20,9 +20,12 @@ async function sDatabazou<T>(akcia: (databaza: ReturnType<typeof vytvorDatabazu>
   }
 }
 
-/** Prázdna zákazka (18 modulov) – vráti id zákazky. */
+/**
+ * Prázdna zákazka (18 zapnutých modulov bez sekcií, bez šablóny zo Správy – stav „modul bez sekcií“) – vráti id
+ * zákazky. Novú zákazku so sekciami zo šablóny zakladá UI (`zalozZakazku`).
+ */
 export async function zalozTestovaciuZakazku(nazov: string): Promise<string> {
-  return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov }, null))).zakazkaId)
+  return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov }, null, null))).zakazkaId)
 }
 
 /** Archivuje zákazku (zmizne z prehľadu; aktívnou bez cookie ostane vzor). */

@@ -160,6 +160,38 @@ describe('polozka.pridaj', () => {
   })
 })
 
+describe('odkaz na cenník (katalogPolozkaId)', () => {
+  const K = '0b0e8a52-2f3c-4c55-9d6a-1d2e3f405162'
+
+  it('polozka.pridaj ho prenesie do stavu; Späť (odstránenie a znovu pridanie) ho zachová', () => {
+    const r = overInverziu(R, [{ typ: 'polozka.pridaj', modul: 'm1', sekciaId: 's1', polozka: nova('n1', { katalogPolozkaId: K }) }])
+    expect(pol(r, 'n1').katalogPolozkaId).toBe(K)
+    const bez = ok(aplikujOperaciu(r, { typ: 'polozka.odstran', modul: 'm1', id: 'n1' }))
+    expect(bez.inverzne[0]).toMatchObject({ typ: 'polozka.pridaj', polozka: { id: 'n1', katalogPolozkaId: K } })
+    expect(pol(ok(aplikujDavku(bez.rozpocet, bez.inverzne)).rozpocet, 'n1').katalogPolozkaId).toBe(K)
+  })
+
+  it('polozka.uprav ho nastaví aj zruší (Uložiť do cenníka, odpojenie); inverzia vráti pôvodný', () => {
+    const op: Operacia = { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: K } }
+    const v = ok(aplikujOperaciu(R, op))
+    expect(pol(v.rozpocet, 'p1').katalogPolozkaId).toBe(K)
+    expect(v.inverzne).toEqual([{ typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: null } }])
+    overInverziu(R, [op, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: null } }])
+  })
+
+  it('iba UUID malými písmenami alebo null; chýbajúci odkaz v novej položke je chyba schémy', () => {
+    for (const zly of ['abc', K.toUpperCase(), '']) {
+      const c = chyba(aplikujOperaciu(R, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { katalogPolozkaId: zly } }))
+      expect(c.kod).toBe('neplatna')
+      expect(c.dovod).toContain('Odkaz na cenník musí byť id položky cenníka')
+    }
+    const bezOdkazu = { ...nova('n2') } as Partial<NovaPolozka>
+    delete bezOdkazu.katalogPolozkaId
+    const c = chyba(aplikujOperaciu(R, { typ: 'polozka.pridaj', modul: 'm1', sekciaId: 's1', polozka: bezOdkazu as NovaPolozka }))
+    expect(c.dovod).toBe('Pole „polozka.katalogPolozkaId“: Chýba povinné pole.')
+  })
+})
+
 describe('polozka.odstran', () => {
   it('inverzia vráti položku s pôvodným poradím na pôvodné miesto (stred, začiatok, jediná v sekcii)', () => {
     for (const id of ['p2', 'p1', 'p3', 'q1', 'x1']) {

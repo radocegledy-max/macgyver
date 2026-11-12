@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, numeric, pgTable, smallint, text } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, integer, numeric, pgTable, smallint, text } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
 import { bytea, podiel, sadzbaDph, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 
@@ -29,6 +29,11 @@ export const nastavenia = pgTable(
     aiDennyLimitTokenov: bigint('ai_denny_limit_tokenov', { mode: 'number' }).default(1_000_000),
     /** Denný limit nákladov na používateľa v USD; `null` = bez limitu. */
     aiDennyLimitNakladovUsd: numeric('ai_denny_limit_nakladov_usd', { precision: 12, scale: 4 }).default('5'),
+    /** Texty ponuky pre klienta (PDF, obrazovka Ponuka): úvod nad položkami, záver pod nimi. */
+    ponukaUvod: textPrazdny('ponuka_uvod'),
+    ponukaZaver: textPrazdny('ponuka_zaver'),
+    /** Platnosť ponuky v dňoch od vydania. */
+    ponukaPlatnostDni: integer('ponuka_platnost_dni').notNull().default(30),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },
@@ -40,5 +45,6 @@ export const nastavenia = pgTable(
       sql`(${t.aiDennyLimitTokenov} is null or ${t.aiDennyLimitTokenov} >= 0) and (${t.aiDennyLimitNakladovUsd} is null or ${t.aiDennyLimitNakladovUsd} >= 0)`,
     ),
     check('nastavenia_logo', sql`(${t.firmaLogo} is null) = (${t.firmaLogoTyp} is null)`),
+    check('nastavenia_platnost_ponuky', sql`${t.ponukaPlatnostDni} between 1 and 365`),
   ],
 )
