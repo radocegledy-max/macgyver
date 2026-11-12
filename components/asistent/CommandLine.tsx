@@ -6,6 +6,8 @@ import { cx } from '@/components/ui/cx'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { vysledokPrikazu, type StavPrikazu, type TonSpravy } from '@/lib/asistent/pohlad'
 import { useAnime } from '@/lib/anim/useAnime'
+import { vycisti } from './anim'
+import { TEXTY } from '@/lib/store'
 import { useRozpocet } from '@/lib/store/react'
 import { useAsistent } from './AsistentKontext'
 
@@ -20,7 +22,7 @@ const TON: Record<TonSpravy, string> = {
  * Príkaz v prirodzenom jazyku (Main:761–781): pole a „Spustiť“ (aj Enter); prázdne pole spustí ukážkový príkaz.
  * Priebeh (stav a text modelu) je tichý riadok `role="status"` (R28); nerozpoznaný príkaz vetou z R27. Výsledok –
  * návrh v prerušovanom rámčeku so starou → novou hodnotou a rozdielom z enginu, Prijať / Zamietnuť.
- * Bez práva meniť (Len na čítanie, uzamknutá verzia) je pole neaktívne a riadok povie prečo.
+ * Bez práva meniť (Len na čítanie, odoslaná alebo staršia verzia) je pole neaktívne a riadok povie prečo.
  */
 export function CommandLine() {
   const { upravy, rezim, stavAi, prikaz, nastavPrikaz, stavPrikazu, spustiPrikaz, prikazRef } = useAsistent()
@@ -30,7 +32,7 @@ export function CommandLine() {
       spustiPrikaz()
     }
   }
-  const bezPrava = upravy ? null : rezim === 'zamknute' ? HLASKY.zamknute : HLASKY.pristup
+  const bezPrava = upravy ? null : rezim === 'zamknute' ? HLASKY.zamknute : rezim === 'stara' ? TEXTY.stara : HLASKY.pristup
   // pokojná veta, keď AI nebeží – cieľové príkazy fungujú ďalej (pri odpovedi na príkaz ju nesie odpoveď)
   const aiSprava = upravy && stavAi && stavAi.stav !== 'ok' && stavPrikazu.druh !== 'sprava' ? stavAi.sprava : null
 
@@ -92,7 +94,7 @@ function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' 
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
   const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
     utils.set(koren, { opacity: 0, y: 8 })
-    animate(koren, { opacity: 1, y: 0, duration: 220, ease: 'outCubic', onComplete: (a) => utils.cleanInlineStyles(a) })
+    animate(koren, { opacity: 1, y: 0, duration: 220, ease: 'outCubic', onComplete: () => vycisti(koren) })
   }, [])
   // návrh medzitým prijatý alebo zamietnutý inde (duchový riadok) – rámček zmizne
   if (!navrh) return null
@@ -137,7 +139,7 @@ function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' 
         >
           Prijať
         </button>
-        <button type="button" onClick={zamietniPrikaz} disabled={!upravy} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-50">
+        <button type="button" onClick={zamietniPrikaz} disabled={!upravy} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">
           Zamietnuť
         </button>
       </div>

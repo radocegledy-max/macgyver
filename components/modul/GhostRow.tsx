@@ -22,7 +22,7 @@ export type GhostRowProps = {
  * sú z rozdielu, ktorý spočítal engine (`navrh.rozdiel`). Návrh bez hodnoty (rozdiel sa nedá spočítať) ukáže zástupné
  * texty a Prijať je neaktívne. Návrhy pridáva asistent cez `obchod.pridajNavrh`; prijatie = jedna dávka, jedno Späť,
  * zamietnutie aj na serveri (asistent si položku zapamätá a jej cenu znova nenavrhne). Bez práva meniť (rola Len
- * na čítanie, uzamknutá verzia) sú obe tlačidlá neaktívne.
+ * na čítanie, odoslaná alebo staršia verzia) tlačidlá nie sú – ako „Doplniť cenu“ v mriežke.
  */
 export function GhostRow({ navrh, polozkaId, mj }: GhostRowProps) {
   const obchod = useObchod()
@@ -49,24 +49,21 @@ export function GhostRow({ navrh, polozkaId, mj }: GhostRowProps) {
         <span className="font-semibold">{ok && rozdiel ? (rozdiel.startsWith('-') ? '' : '+') + eur(rozdiel) : '[ROZDIEL]'}</span>
       </span>
       <span className="min-w-0 flex-1 basis-56 text-[13px] text-ink-2">{ok ? navrh.nazov : navrh.chyba || '[ODÔVODNENIE A ZDROJ NÁVRHU]'}</span>
-      <span className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => obchod.prijmiNavrh(navrh.id)}
-          disabled={!ok || !upravy}
-          className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-        >
-          Prijať
-        </button>
-        <button
-          type="button"
-          onClick={() => zamietniNavrhVsade(obchod, navrh.id, polozkaId)}
-          disabled={!upravy}
-          className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-50"
-        >
-          Zamietnuť
-        </button>
-      </span>
+      {upravy && (
+        <span className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => obchod.prijmiNavrh(navrh.id)}
+            disabled={!ok}
+            className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
+          >
+            Prijať
+          </button>
+          <button type="button" onClick={() => zamietniNavrhVsade(obchod, navrh.id, polozkaId)} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">
+            Zamietnuť
+          </button>
+        </span>
+      )}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, type KeyboardEvent } from 'react'
 import { AiTag } from '@/components/ui/AiTag'
 import { Icon } from '@/components/ui/Icon'
 import { useAnime } from '@/lib/anim/useAnime'
+import { vycisti } from './anim'
 import { useAsistent } from './AsistentKontext'
 import { CommandLine } from './CommandLine'
 import { PriceSuggestions } from './PriceSuggestions'
@@ -30,7 +31,8 @@ export function AssistantPanel() {
 function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => void; prikazRef: ReturnType<typeof useAsistent>['prikazRef'] }) {
   const { ref } = useAnime<HTMLElement>(({ koren }) => {
     utils.set(koren, { opacity: 0, x: 36 })
-    animate(koren, { opacity: 1, x: 0, duration: 240, ease: 'outCubic', onComplete: (a) => utils.cleanInlineStyles(a) })
+    // po nábehu inline štýly preč (Main:1685) – `cleanInlineStyles` by vrátil skrytý stav z `utils.set`
+    animate(koren, { opacity: 1, x: 0, duration: 240, ease: 'outCubic', onComplete: () => vycisti(koren) })
   }, [])
 
   // focus do príkazového poľa pri otvorení (Main:1686)

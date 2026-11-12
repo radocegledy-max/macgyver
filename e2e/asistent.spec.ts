@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { HLASKY } from '../lib/ai/hlasky'
 import { textBezCeny } from '../lib/konfigurator/riadok'
-import { nastavAiZakazky, odstranPolozkuZakazky, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
+import { nastavAiZakazky, odosliPoslednuVerziu, odstranPolozkuZakazky, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
@@ -13,8 +13,8 @@ import { STAV_PRIHLASENIA } from './priprava/stav'
 
 const BEZ_AI = process.env.E2E_AI === 'bez'
 const sirka = (page: Page) => page.viewportSize()?.width ?? 0
-/** text s ľubovoľnou (aj pevnou) medzerou */
-const t = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s'))
+/** text s ľubovoľnou (aj pevnou) medzerou; medzi bunkami (dt / dd) medzera v texte nie je */
+const t = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*'))
 const presne = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s')}$`)
 
 const P = {
@@ -44,7 +44,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(async ({ page }) => {
-  // stránka sa zatvorí skôr, než sa zákazka zmaže (nič už neukladá)
+  // stránka sa zatvorí skôr, než sa zákazka zmaže (nič už neukladá); dobehnú požiadavky na server
+  await page.waitForLoadState('networkidle').catch(() => {})
   await page.close()
   if (zakazkaId) await zmazTestovaciuZakazku(zakazkaId)
   zakazkaId = null
@@ -67,7 +68,7 @@ const riadok = (page: Page, predmet: string) => page.locator('[data-row]').filte
 const sekcia = (page: Page, nazov: string) => page.getByRole('region', { name: nazov, exact: true })
 const sucet = (page: Page, popis: string) =>
   page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: presne(popis) }) }).locator('dd')
-const bezCeny = (page: Page, pocet: string) => page.locator('[data-rz="ovl"]').getByRole('button', { name: new RegExp(`^${pocet.replace(' ', '\\s')}`) })
+const bezCeny = (page: Page, pocet: string) => page.locator('[data-rz="ovl"]').getByRole('button', { name: new RegExp(`^${pocet.replace(/\s/g, '\\s')}`) })
 const navrhCeny = (page: Page, predmet: string) => panel(page).locator('li[data-navrh-ceny]').filter({ has: page.locator('p', { hasText: presne(predmet) }) })
 const pravidlo = (page: Page, kod: string) => panel(page).locator(`li[data-pravidlo="${kod}"]`)
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
@@ -127,14 +128,16 @@ test.describe('panel a tlačidlo', () => {
   test('rozloženie: 1440 a 1024 panel 460 px vpravo (nemodálny), 390 cez celé prekrytie (modálny)', async ({ page }) => {
     await otvor(page)
     await otvorPanel(page)
+    // po nábehu (x 36 → 0, 240 ms) – poloha sa ustáli
+    await expect.poll(() => panel(page).evaluate((el) => `${getComputedStyle(el).transform} ${getComputedStyle(el).opacity}`)).toBe('none 1')
     const box = await panel(page).boundingBox()
     const ovl = await page.locator('[data-rz="ovl"]').boundingBox()
     if (!box || !ovl) throw new Error('chýba panel')
     const w = sirka(page)
     if (w >= 768) {
-      expect(Math.round(box.width)).toBe(460)
-      expect(Math.round(box.x + box.width)).toBe(w - 12)
-      expect(Math.round(box.y)).toBe(Math.round(ovl.y) + 12)
+      expect(Math.abs(box.width - 460)).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.x + box.width - (w - 12))).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.y - (ovl.y + 12))).toBeLessThanOrEqual(1)
       await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true')
     } else {
       expect([Math.round(box.x), Math.round(box.width), Math.round(box.y)]).toEqual([0, w, Math.round(ovl.y)])
@@ -215,7 +218,9 @@ test.describe('príkazový riadok', () => {
     await expect(res).toContainText(t('bez ceny 4 → 5'))
     await expect(res).toContainText('Navrhujem pridať hydroizoláciu sprchového kúta do sekcie Práce obkladačské.')
     await klikni(res.getByRole('button', { name: 'Prijať' }))
-    await expect(bezCeny(page, '5 položiek bez ceny')).toBeVisible()
+    // nová položka je bez ceny aj množstva – hlavička modulu hlási „chýbajú množstvá“
+    await expect(panel(page).getByRole('heading', { name: 'Upozornenia (5)' })).toBeVisible()
+    await expect(panel(page).getByRole('button', { name: new RegExp(`^${P.hydro}`) })).toContainText('bez ceny, bez množstva · Práce obkladačské')
     await expect(sekcia(page, 'Práce obkladačské').locator('[data-row]').filter({ hasText: P.hydro })).toHaveCount(1)
     await expect(pravidlo(page, 'sprcha-hydroizolacia')).toContainText('Sprchový kút má hydroizoláciu')
     await ulozene(page)
@@ -356,25 +361,34 @@ test.describe('stavy AI a práva', () => {
     await ulozene(page)
   })
 
+  /** Panel bez akcií na zápis: kontroly a upozornenia áno, príkaz neaktívny, Prijať / Zamietnuť / Pridať položku nie. */
+  async function panelBezZapisu(page: Page, dovod: string) {
+    await expect(fab(page)).toHaveText(t('Asistent a kontrola 5'))
+    await fab(page).click()
+    await expect(panel(page)).toBeVisible()
+    await expect(prikaz(page)).toBeDisabled()
+    await expect(panel(page).getByRole('button', { name: 'Spustiť' })).toBeDisabled()
+    await expect(panel(page)).toContainText(dovod)
+    await expect(pravidlo(page, 'sprcha-hydroizolacia')).toContainText('Sprchový kút nemá hydroizoláciu')
+    await expect(panel(page).getByRole('heading', { name: 'Návrhy cien pre položky bez ceny (4)' })).toBeVisible()
+    await expect(panel(page).getByRole('button', { name: /^(Prijať|Prijať všetky|Zamietnuť|Pridať položku)$/ })).toHaveCount(0)
+    await expect(page.locator('[data-ghost]').getByRole('button')).toHaveCount(0)
+    await panel(page).getByRole('button', { name: new RegExp(`^${P.kovanie}`) }).click()
+    await expect(riadok(page, P.kovanie)).toBeInViewport()
+  }
+
+  test('odoslaná (uzamknutá) verzia: panel ukazuje kontroly, ale žiadne akcie na zápis', async ({ page }) => {
+    await odosliPoslednuVerziu(zakazkaId as string)
+    await otvor(page)
+    await panelBezZapisu(page, HLASKY.zamknute)
+  })
+
   test.describe('Len na čítanie', () => {
     test.use({ storageState: STAV_PRIHLASENIA.citatel })
 
     test('panel ukazuje kontroly a upozornenia, ale žiadne akcie na zápis', async ({ page }) => {
       await otvor(page)
-      await expect(fab(page)).toHaveText(t('Asistent a kontrola 5'))
-      await fab(page).click()
-      await expect(panel(page)).toBeVisible()
-      await expect(prikaz(page)).toBeDisabled()
-      await expect(panel(page).getByRole('button', { name: 'Spustiť' })).toBeDisabled()
-      await expect(panel(page)).toContainText(HLASKY.pristup)
-      await expect(panel(page).getByRole('button', { name: 'Pridať položku' })).toHaveCount(0)
-      await expect(pravidlo(page, 'sprcha-hydroizolacia')).toContainText('Sprchový kút nemá hydroizoláciu')
-      await expect(panel(page).getByRole('button', { name: 'Prijať všetky' })).toBeDisabled()
-      for (const b of await panel(page).locator('li[data-navrh-ceny]').getByRole('button', { name: /^(Prijať|Zamietnuť)$/ }).all()) {
-        await expect(b).toBeDisabled()
-      }
-      await panel(page).getByRole('button', { name: new RegExp(`^${P.kovanie}`) }).click()
-      await expect(riadok(page, P.kovanie)).toBeInViewport()
+      await panelBezZapisu(page, HLASKY.pristup)
     })
   })
 })

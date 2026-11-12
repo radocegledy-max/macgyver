@@ -8,7 +8,8 @@ import { useAsistent } from './AsistentKontext'
  * Návrhy cien pre položky bez ceny (Main:783–802): položka, nákup / MJ so zdrojom („35,00 €/ks – priemer zo 6 zákaziek
  * za 12 mesiacov“), Prijať / Zamietnuť / Ukázať riadok a „Prijať všetky“ (jedno Späť). Ceny sú iba zo zdroja (katalóg,
  * história zákaziek); bez zdroja riadok vecne povie, že cena sa nenavrhla (PROMPT 3.11 – zástupné texty už neplatia).
- * Prijatý návrh sa zapíše až po Prijať; ten istý návrh ukazuje aj duchový riadok v mriežke.
+ * Prijatý návrh sa zapíše až po Prijať; ten istý návrh ukazuje aj duchový riadok v mriežke. Bez práva meniť (Len na
+ * čítanie, odoslaná alebo staršia verzia) zoznam ostane, ale bez akcií na zápis (iba „Ukázať riadok“).
  */
 export function PriceSuggestions() {
   const { navrhyCien, upravy, hladanieCien, chybaCien, prijmiCenu, zamietniCenu, prijmiVsetkyCeny, modalny, zavri } = useAsistent()
@@ -26,11 +27,11 @@ export function PriceSuggestions() {
         <h3 id="rz-a2" className="text-[13px] font-semibold text-ink-2">
           {nadpisNavrhovCien(navrhyCien.length)}
         </h3>
-        {navrhyCien.length > 0 && (
+        {navrhyCien.length > 0 && upravy && (
           <button
             type="button"
             onClick={prijmiVsetkyCeny}
-            disabled={!upravy || !niektoryPrijatelny}
+            disabled={!niektoryPrijatelny}
             className="h-11 rounded-xl px-2 text-sm font-semibold text-(--g-ink) disabled:cursor-default disabled:opacity-50"
           >
             Prijať všetky
@@ -52,24 +53,27 @@ export function PriceSuggestions() {
               <span className="font-semibold">{r.cena}</span> <span className="text-ink-2">– {r.preco}</span>
             </p>
             <div className="mt-2 flex gap-2">
-              <button
-                type="button"
-                onClick={() => r.navrhId && prijmiCenu(r.navrhId)}
-                disabled={!upravy || !r.prijatelny}
-                aria-describedby={`rz-cena-${r.polozkaId}`}
-                className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-              >
-                Prijať
-              </button>
-              <button
-                type="button"
-                onClick={() => zamietniCenu(r.polozkaId, r.navrhId)}
-                disabled={!upravy}
-                aria-describedby={`rz-cena-${r.polozkaId}`}
-                className="h-11 rounded-xl bg-card px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-50"
-              >
-                Zamietnuť
-              </button>
+              {upravy && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => r.navrhId && prijmiCenu(r.navrhId)}
+                    disabled={!r.prijatelny}
+                    aria-describedby={`rz-cena-${r.polozkaId}`}
+                    className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
+                  >
+                    Prijať
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => zamietniCenu(r.polozkaId, r.navrhId)}
+                    aria-describedby={`rz-cena-${r.polozkaId}`}
+                    className="h-11 rounded-xl bg-card px-4 text-sm font-semibold"
+                  >
+                    Zamietnuť
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => ukaz(r.polozkaId)}

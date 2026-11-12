@@ -582,13 +582,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   const prijmiPrikaz = useCallback(() => {
     if (stavPrikazu.druh !== 'navrh') return
+    const n = obchod.stav().navrhy.find((x) => x.id === stavPrikazu.navrhId)
     const v = obchod.prijmiNavrh(stavPrikazu.navrhId)
     if (!v.ok) {
       posliPrikaz({ typ: 'chyba', sprava: v.chyba })
       return
     }
+    // pridaná položka: sekcia sa otvorí a riadok zvýrazní (ako „Pridať položku“)
+    const nova = n?.operacie.find((op) => op.typ === 'polozka.pridaj')
+    if (nova?.typ === 'polozka.pridaj' && nova.modul === kod) skocNaPolozku(nova.polozka.id, { nova: true })
     poRozhodnuti()
-  }, [stavPrikazu, obchod, poRozhodnuti])
+  }, [stavPrikazu, obchod, poRozhodnuti, kod, skocNaPolozku])
 
   const zamietniPrikaz = useCallback(() => {
     if (stavPrikazu.druh === 'navrh') zamietniNavrhVsade(obchod, stavPrikazu.navrhId)

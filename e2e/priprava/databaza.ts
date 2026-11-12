@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { zakazka } from '../../lib/db/schema/zakazka.ts'
-import { archivujZakazkuDb, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
+import { archivujZakazkuDb, odosliVerziuDb, poslednaVerzia, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
 
 /**
  * Priamy prístup E2E testov do testovacej databázy (príprava dát mimo UI). Každá funkcia si otvorí a zatvorí
@@ -76,5 +76,16 @@ export async function archivujZakazkyPodlaNazvu(zaciatok: string): Promise<void>
     for (const z of zakazky) {
       if (z.nazov.startsWith(zaciatok) && z.archivovana === null) await databaza.transaction((tx) => archivujZakazkuDb(tx, z.id, null))
     }
+  })
+}
+
+/** Odošle (uzamkne) poslednú verziu zákazky – Stavba je potom iba na čítanie. */
+export async function odosliPoslednuVerziu(zakazkaId: string): Promise<void> {
+  await sDatabazou(async (databaza) => {
+    await databaza.transaction(async (tx) => {
+      const v = await poslednaVerzia(tx, zakazkaId)
+      if (!v) throw new Error('Zákazka nemá verziu.')
+      await odosliVerziuDb(tx, v.id, null)
+    })
   })
 }
