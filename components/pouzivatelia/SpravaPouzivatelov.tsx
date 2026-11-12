@@ -25,9 +25,9 @@ import { formatujCas } from '@/lib/store/texty'
 import { DocasneHeslo, type ZobrazeneHeslo } from './DocasneHeslo'
 import { MOZNOSTI_ROLY, NovyPouzivatel, POPIS_ROLY } from './NovyPouzivatel'
 
-/** Stĺpce zoznamu ako tabuľka modulov Zhrnutia (Main:1453): 1 stĺpec → lg 6. */
-const STLPCE = 'lg:grid-cols-[minmax(0,1.5fr)_120px_minmax(0,1fr)_48px_190px_auto]'
-const HLAVICKA = `hidden items-center gap-x-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3 lg:grid ${STLPCE}`
+/** Stĺpce zoznamu ako tabuľka modulov Zhrnutia (Main:1453): 1 stĺpec → xl 6 (vedľa bočnej navigácie Správy). */
+const STLPCE = 'xl:grid-cols-[minmax(0,1.5fr)_120px_minmax(0,1fr)_48px_190px_auto]'
+const HLAVICKA = `hidden items-center gap-x-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3 xl:grid ${STLPCE}`
 
 type Potvrdenie =
   | { druh: 'rola'; p: PouzivatelVSprave; rola: Rola }
@@ -234,25 +234,25 @@ function RiadokPouzivatela({
           </span>
           <span className="block truncate text-xs text-ink-2">{p.email}</span>
         </span>
-        <span className="col-span-2 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2 lg:contents">
-          <span className="lg:text-sm lg:text-ink">
-            <span className="lg:hidden">Rola: </span>
+        <span className="col-span-2 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2 xl:contents">
+          <span className="xl:text-sm xl:text-ink">
+            <span className="xl:hidden">Rola: </span>
             {NAZVY_ROL[p.rola]}
           </span>
           <span className="flex flex-wrap gap-1">
             {p.aktivny ? <Badge tone="profit">aktívny</Badge> : <Stitok>deaktivovaný</Stitok>}
             {p.aktivny && p.musiZmenitHeslo && <Stitok>čaká na zmenu hesla</Stitok>}
           </span>
-          <span className="lg:text-sm lg:text-ink">
-            <span className="lg:hidden">2FA: </span>
+          <span className="xl:text-sm xl:text-ink">
+            <span className="xl:hidden">2FA: </span>
             {p.dvojfaktor ? 'áno' : 'nie'}
           </span>
-          <span className="num lg:text-sm lg:text-ink">
-            <span className="lg:hidden">Posledné prihlásenie: </span>
+          <span className="num xl:text-sm xl:text-ink">
+            <span className="xl:hidden">Posledné prihlásenie: </span>
             {prihlasenie}
           </span>
         </span>
-        <span className="col-start-2 row-start-1 self-start lg:col-start-auto lg:row-start-auto lg:self-center">
+        <span className="col-start-2 row-start-1 self-start xl:col-start-auto xl:row-start-auto xl:self-center">
           <Button
             variant="ghost"
             size="tight"

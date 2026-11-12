@@ -150,7 +150,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
             })}
           </div>
           <div className="flex w-full flex-wrap items-center gap-3 xl:ml-auto xl:w-auto">
-            <label className="relative block min-w-0 flex-1 xl:w-72 xl:flex-none">
+            <label className="relative block w-full md:w-auto md:min-w-0 md:flex-1 xl:w-72 xl:flex-none">
               <span className="sr-only">Hľadať zákazku (názov, klient, adresa)</span>
               <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
               <input
@@ -161,16 +161,18 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
                 className="h-11 w-full rounded-2xl bg-card pl-11 pr-3 text-sm elev-card"
               />
             </label>
-            <label htmlFor={`${id}-triedenie`} className="sr-only">
-              Triediť zákazky
-            </label>
-            <select id={`${id}-triedenie`} value={triedenie} onChange={(e) => setTriedenie(e.currentTarget.value as TriedenieEvidencie)} className={SELECT}>
-              {TRIEDENIA_EVIDENCIE.map((t) => (
-                <option key={t.kluc} value={t.kluc}>
-                  {t.nazov}
-                </option>
-              ))}
-            </select>
+            <span className="flex items-center gap-2">
+              <label htmlFor={`${id}-triedenie`} className="text-sm text-ink-2">
+                Triediť
+              </label>
+              <select id={`${id}-triedenie`} value={triedenie} onChange={(e) => setTriedenie(e.currentTarget.value as TriedenieEvidencie)} className={SELECT}>
+                {TRIEDENIA_EVIDENCIE.map((t) => (
+                  <option key={t.kluc} value={t.kluc}>
+                    {t.nazov}
+                  </option>
+                ))}
+              </select>
+            </span>
           </div>
         </div>
       )}

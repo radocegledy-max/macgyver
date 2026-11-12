@@ -5,7 +5,14 @@ import { usePathname } from 'next/navigation'
 import { cx } from '@/components/ui/cx'
 import { TRASY, bezPosunuDokumentu } from '@/lib/moduly'
 
-type Polozka = { text: string; href: string; aktivna: (cesta: string) => boolean; iba?: 'sprava' }
+type Polozka = {
+  text: string
+  /** časť textu, ktorá sa od 1 360 px (lišta s mini súčtami) skryje vizuálne – čítačka ju prečíta ďalej */
+  skrat?: string
+  href: string
+  aktivna: (cesta: string) => boolean
+  iba?: 'sprava'
+}
 
 const podTrasou = (trasa: string) => (c: string) => c === trasa || c.startsWith(`${trasa}/`)
 
@@ -20,11 +27,16 @@ export const POLOZKY_NAVIGACIE: readonly Polozka[] = [
   { text: 'Ponuka', href: TRASY.ponuka, aktivna: podTrasou(TRASY.ponuka) },
   { text: 'Zákazky', href: TRASY.zakazky, aktivna: podTrasou(TRASY.zakazky) },
   { text: 'Správa', href: TRASY.sprava, aktivna: podTrasou(TRASY.sprava), iba: 'sprava' },
-  { text: 'Nový rozpočet', href: TRASY.novy, aktivna: (c) => c === TRASY.novy },
+  { text: 'Nový', skrat: ' rozpočet', href: TRASY.novy, aktivna: (c) => c === TRASY.novy },
 ]
 
 export type NavPillsProps = {
-  /** `bar` = v hornej lište (Main:35); `below` = druhý riadok lišty s vodorovným posunom (Main:60). */
+  /**
+   * `bar` = v hornej lište od 1 024 px (Main:35); `below` = druhý riadok lišty pod 1 024 px s vodorovným posunom
+   * (Main:60). Dizajn má navigáciu v lište od @tab (768 px) – so 7 položkami sa tam s logom, Hľadať a témou
+   * nezmestí (887 px), preto je v lište až od 1 024 px. Od 1 360 px (pribudnú mini súčty) je „Nový rozpočet“
+   * skrátený na „Nový“ – celý názov ostáva pre čítačku.
+   */
   placement: 'bar' | 'below'
   /** rola vidí Správu (`vidiSpravu`) */
   sprava: boolean
@@ -36,7 +48,7 @@ export function NavPills({ placement, sprava }: NavPillsProps) {
   return (
     <nav
       aria-label="Obrazovky"
-      className={placement === 'bar' ? 'hidden items-center gap-1 md:flex' : 'flex gap-1 overflow-x-auto px-4 pb-2 md:hidden'}
+      className={placement === 'bar' ? 'hidden shrink-0 items-center gap-1 lg:flex' : 'flex gap-1 overflow-x-auto px-4 pb-2 md:px-6 lg:hidden'}
     >
       {POLOZKY_NAVIGACIE.filter((p) => p.iba !== 'sprava' || sprava).map((p) => {
         const zapnuta = p.aktivna(cesta)
@@ -51,7 +63,10 @@ export function NavPills({ placement, sprava }: NavPillsProps) {
               zapnuta ? 'bg-card text-ink elev-card' : 'text-ink-2 hover:bg-card',
             )}
           >
-            {p.text}
+            <span>
+              {p.text}
+              {p.skrat && <span className={placement === 'bar' ? 'min-[1360px]:sr-only' : undefined}>{p.skrat}</span>}
+            </span>
           </Link>
         )
       })}

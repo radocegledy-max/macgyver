@@ -23,7 +23,7 @@ export function HlavickaSpravy({ obrazovka, nazov, popis, pod, akcie }: Hlavicka
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-ink-2">{ibaAdmin ? 'Správa · iba administrátor' : 'Správa'}</p>
+        <p className="text-sm font-medium text-ink-2">{obrazovka ? (ibaAdmin ? 'Správa · iba administrátor' : 'Správa') : 'Správa aplikácie'}</p>
         <h1 className={NADPIS_STRANKY}>{obrazovka?.nazov ?? nazov}</h1>
         {(obrazovka?.popis ?? popis) && <p className="mt-2 max-w-2xl text-sm text-ink-2">{obrazovka?.popis ?? popis}</p>}
         {pod}

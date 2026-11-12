@@ -49,10 +49,12 @@ export type Brzda = {
   kod: string
   cislo: number
   nazov: string
-  /** „4 položky bez ceny“ */
+  /** „4 položky bez ceny“, „6 položiek bez ceny · 36 bez množstva“ */
   text: string
   /** prvá položka s problémom (skok v konfigurátore); null = otvoriť modul */
   polozkaId: string | null
+  /** prvá položka je bez ceny – skok dá fokus do ceny */
+  bezCeny: boolean
 }
 
 export type ObsahPonuky = {
@@ -91,21 +93,14 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
   const brzdy: Brzda[] = []
   for (const m of poradie) {
     const r = v.moduly[m.kod]
-    if (!m.zapnuty || !r) continue
-    const prvaBezCeny = r.poradiePoloziek.find((id) => r.polozky[id]?.bezCeny) ?? null
-    const prvaBezMnozstva = r.poradiePoloziek.find((id) => r.polozky[id]?.bezMnozstva) ?? null
-    if (r.bezCeny > 0) {
-      brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text: `${plural(r.bezCeny, 'položka', 'položky', 'položiek')} bez ceny`, polozkaId: prvaBezCeny })
-    }
-    if (r.bezMnozstva > 0) {
-      brzdy.push({
-        kod: m.kod,
-        cislo: m.poradie,
-        nazov: m.nazov,
-        text: `${plural(r.bezMnozstva, 'položka', 'položky', 'položiek')} bez množstva`,
-        polozkaId: prvaBezMnozstva,
-      })
-    }
+    if (!m.zapnuty || !r || (r.bezCeny === 0 && r.bezMnozstva === 0)) continue
+    const casti = [
+      r.bezCeny > 0 && `${plural(r.bezCeny, 'položka', 'položky', 'položiek')} bez ceny`,
+      r.bezMnozstva > 0 && (r.bezCeny > 0 ? `${r.bezMnozstva} bez množstva` : `${plural(r.bezMnozstva, 'položka', 'položky', 'položiek')} bez množstva`),
+    ].filter(Boolean)
+    // skok na prvú položku bez ceny (fokus do ceny), inak na prvú bez množstva
+    const prva = r.poradiePoloziek.find((id) => r.polozky[id]?.bezCeny) ?? r.poradiePoloziek.find((id) => r.polozky[id]?.bezMnozstva) ?? null
+    brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text: casti.join(' · '), polozkaId: prva, bezCeny: r.bezCeny > 0 })
   }
   return {
     moduly: riadky.filter((r) => r.skupina !== 'rezia'),

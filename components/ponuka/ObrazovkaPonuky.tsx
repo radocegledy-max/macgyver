@@ -238,10 +238,16 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
           disabled={!menitelna}
           onChange={(e) => prepni(r, e.currentTarget.checked)}
           aria-describedby={r.upozornenie || r.prazdny ? `${id}-${r.kod}-u` : undefined}
-          className="size-5 shrink-0 accent-(--g-ink) disabled:cursor-default"
+          className="col-start-1 row-span-2 row-start-1 size-5 shrink-0 accent-(--g-ink) disabled:cursor-default md:row-span-1"
         />
-        <span className="hidden text-[13px] text-ink-3 num md:block">{cisloNaDveMiesta(r.cislo)}</span>
-        <label htmlFor={`${id}-${r.kod}`} className={cx('min-w-0 cursor-pointer text-sm font-medium leading-5', !r.vPonuke && 'text-ink-2')}>
+        <span className="hidden text-[13px] text-ink-3 num md:col-start-2 md:row-start-1 md:block">{cisloNaDveMiesta(r.cislo)}</span>
+        <label
+          htmlFor={`${id}-${r.kod}`}
+          className={cx(
+            'col-start-2 row-span-2 row-start-1 min-w-0 cursor-pointer text-sm font-medium leading-5 md:col-start-3 md:row-span-1',
+            !r.vPonuke && 'text-ink-2',
+          )}
+        >
           <span className="sr-only">V ponuke – </span>
           <span className="md:hidden">{r.cislo} · </span>
           {r.nazov}
@@ -251,13 +257,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             </span>
           )}
         </label>
-        <span className={cx('col-start-3 row-start-1 text-right text-sm font-semibold num md:col-start-auto', !r.vPonuke && 'text-ink-2 line-through decoration-ink-3')}>
+        <span className={cx('col-start-3 row-start-1 text-right text-sm font-semibold num md:col-start-4', !r.vPonuke && 'text-ink-2 line-through decoration-ink-3')}>
           {eur(r.predaj)}
         </span>
         <OdkazStiahnutia
           href={adresaPdf(r.kod)}
           aria-label={`PDF konfigurátora ${r.nazov}`}
-          className={buttonClass({ variant: 'link', size: 'tight', className: 'col-start-3 row-start-2 justify-self-end md:col-start-auto md:row-start-auto' })}
+          className={buttonClass({ variant: 'link', size: 'tight', className: 'col-start-3 row-start-2 justify-self-end md:col-start-5 md:row-start-1' })}
         >
           <Icon name="sipkaDole" size={14} strokeWidth={2.4} />
           PDF
@@ -279,13 +285,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             {textPoctuVPonuke(obsah.vPonuke)} · spolu {eur(obsah.sucty.sDph)} s DPH
           </p>
         </div>
-        <div className="flex w-full flex-wrap gap-2 md:w-auto">
-          <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', size: 'lg', className: 'flex-1 md:flex-none' })}>
+        <div className="flex w-full flex-col gap-2 sm:flex-row md:w-auto">
+          <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', size: 'lg' })}>
             <Icon name="sipkaDole" size={16} strokeWidth={2.4} />
             Stiahnuť ponuku (PDF)
           </OdkazStiahnutia>
           {upravy && (
-            <OdkazStiahnutia href={ADRESA_XLSX} className={buttonClass({ variant: 'raised', size: 'lg', className: 'flex-1 md:flex-none' })}>
+            <OdkazStiahnutia href={ADRESA_XLSX} className={buttonClass({ variant: 'raised', size: 'lg' })}>
               <Icon name="sipkaDole" size={16} strokeWidth={2.4} />
               Rozpočet (XLSX)
             </OdkazStiahnutia>
@@ -454,7 +460,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             ) : (
               <ul className="-mt-1" aria-label="Upozornenia ponuky">
                 {obsah.brzdy.map((b) => (
-                  <li key={`${b.kod}-${b.text}`} data-g={rozpocet.moduly.find((m) => m.kod === b.kod)?.skupina} className="flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+                  <li key={b.kod} data-g={rozpocet.moduly.find((m) => m.kod === b.kod)?.skupina} className="flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">
                     <span className="min-w-0 flex-1 text-sm">
                       <span className="font-medium">
                         {b.cislo} · {b.nazov}
@@ -465,7 +471,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                       variant="link"
                       size="tight"
                       aria-label={`Doplniť – ${b.nazov}: ${b.text}`}
-                      onClick={() => (b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId, { fokus: b.text.endsWith('bez ceny') }) : router.push(TRASY.modul(b.kod), { scroll: false }))}
+                      onClick={() => (b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId, { fokus: b.bezCeny }) : router.push(TRASY.modul(b.kod), { scroll: false }))}
                     >
                       Doplniť
                     </Button>

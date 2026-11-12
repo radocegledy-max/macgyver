@@ -38,7 +38,12 @@ describe('obsah ponuky vzorovej zákazky', () => {
     const o = obsahPonuky(vzor, v)
     const stavba = o.brzdy.find((b) => b.kod === 'stavba-praca')
     expect(stavba && t(stavba.text)).toBe('4 položky bez ceny')
+    expect(stavba?.bezCeny).toBe(true)
     expect(v.moduly['stavba-praca']?.polozky[stavba?.polozkaId as string]?.bezCeny).toBe(true)
+    // jeden riadok na konfigurátor, aj keď má položky bez ceny aj bez množstva
+    const klima = o.brzdy.find((b) => b.kod === 'klimatizacie')
+    expect(klima && t(klima.text)).toBe('6 položiek bez ceny · 36 bez množstva')
+    expect(o.brzdy.filter((b) => b.kod === 'klimatizacie')).toHaveLength(1)
     const kody = new Set(o.brzdy.map((b) => b.kod))
     for (const kod of Object.keys(v.moduly)) {
       const r = v.moduly[kod]

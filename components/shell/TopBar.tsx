@@ -12,12 +12,14 @@ import { ThemeToggle } from './ThemeToggle'
 import { TotalsMini } from './TotalsMini'
 
 /**
- * Horná lišta (Main:22–65). Rozloženie cez media queries (R25): `md` 768, `xl` 1280, `min-[1360px]`
+ * Horná lišta (Main:22–65). Rozloženie cez media queries (R25): `md` 768, `lg` 1024, `xl` 1280, `min-[1360px]`
  * namiesto container queries `@tab`, `@desk`, `@min-[1360px]` z prototypu.
  *
- * 390 px: logo, lupa, téma; navigácia v druhom riadku · 1024 px: + navigácia v lište, „Hľadať“ s Ctrl K ·
- * 1280 px: + zákazka · 1360 px: + mini súčty. Bez aktívnej zákazky (prehľad zákaziek pri prázdnej databáze)
- * sa zákazka ani súčty nezobrazia.
+ * 390 px: logo, lupa, téma; navigácia v druhom riadku · 768 px: + „Hľadať“ s Ctrl K · 1024 px: + navigácia v lište
+ * (Koncept 2: 7 položiek, v dizajne od 768 px) · 1280 px: + zákazka · 1360 px: + mini súčty, „Hľadať“ a „rozpočet“
+ * v „Nový rozpočet“ iba pre čítačku (inak sa lišta pri 1 440 px nezmestí). Zákazka sa zúži (názov sa skráti),
+ * navigácia ani súčty nie. Bez aktívnej zákazky (prehľad zákaziek pri prázdnej databáze) sa zákazka ani súčty
+ * nezobrazia.
  */
 export function TopBar({ sprava }: { sprava: boolean }) {
   const { zakazka } = useUdajeShellu()
@@ -67,7 +69,8 @@ export function TopBar({ sprava }: { sprava: boolean }) {
           className="ml-auto flex h-11 shrink-0 items-center gap-2 rounded-2xl bg-card px-3 text-sm text-ink-2 elev-card min-[1360px]:ml-1"
         >
           <Icon name="hladat" />
-          <span className="hidden md:inline">Hľadať</span>
+          {/* od 1 360 px (mini súčty a 7 položiek navigácie) iba lupa a Ctrl K – „Hľadať“ ostáva pre čítačku */}
+          <span className="hidden md:inline min-[1360px]:sr-only">Hľadať</span>
           <Kbd className="hidden md:inline">Ctrl K</Kbd>
           <span className="sr-only md:hidden">Hľadať</span>
         </button>
