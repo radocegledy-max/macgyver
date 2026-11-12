@@ -266,7 +266,7 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await page.keyboard.press('ControlOrMeta+k')
     // Konfigurátor Mobiliáru má výber dodávateľa (rola combobox) – pole palety podľa názvu
     await page.getByRole('combobox', { name: /^Hľadať konfigurátor/ }).fill('stavba')
-    await expect(page.getByRole('option', { selected: true })).toContainText(/Stavba – práca\s*Konfigurátor/)
+    await expect(page.getByRole('dialog', { name: 'Hľadať' }).getByRole('option', { selected: true })).toContainText(/Stavba – práca\s*Konfigurátor/)
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL('/modul/stavba-praca')
     await pripraveny(page, 'stavba-praca')
