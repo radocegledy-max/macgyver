@@ -1,11 +1,11 @@
 'use client'
 
-import { useRef } from 'react'
+import { Fragment, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky } from '@/lib/kalkulacia'
-import { hodnotyRiadku, stitkyRiadku, vzhladRiadku, type DruhStitku } from '@/lib/konfigurator/riadok'
+import { hodnotyRiadku, stitkyRiadku, udajeRiadku, vzhladRiadku, type DruhStitku } from '@/lib/konfigurator/riadok'
 import { zvyraznenyRiadok } from '@/lib/konfigurator/vymery'
 import { upravPolozku, vratVazbu } from '@/lib/operacie'
 import { useObchod } from '@/lib/store/react'
@@ -35,6 +35,11 @@ export type ItemRowProps = {
 /**
  * Riadok položky (Main:488–570): číslo, predmet so štítkami stavu, množstvo, MJ, nákup / MJ (od 1 280 px), predaj / MJ,
  * spolu a ⋯ detail; pod ním duchový riadok návrhu a detail. Hodnoty sú z enginu, zápis ide cez `zapisBunku`.
+ *
+ * Ďalšie údaje položky (R54, dizajn ich nemá) sú tichý text pod názvom, nie stĺpce mriežky: krátke polia v jednom
+ * riadku („Miestnosť 1.02 · Výrobca RAKO“, popis poľa tichší než hodnota), materiál / popis na vlastnom riadku orezaný
+ * na 2 riadky (celý je v detaile). Písmo a farby ako veta o väzbe v detaile (`text-[13px] text-ink-2`, `text-ink-3`
+ * ako číslo riadku). Položka bez údajov ostáva bez zmeny.
  */
 export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu, vymery, nazovVymery }: ItemRowProps) {
   const obchod = useObchod()
@@ -44,6 +49,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
   const vzhlad = vzhladRiadku(p, v, zvyrazneny)
   const hodnoty = hodnotyRiadku(p, v)
   const stitky = stitkyRiadku(p, v, nazovVymery, upravy)
+  const udaje = udajeRiadku(kod, p.udaje)
   const otvoreny = detail === p.id
   const nazov = p.predmet || 'Nová položka'
 
@@ -69,6 +75,21 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
         <span className="hidden text-[13px] text-ink-3 num @tab:block">{cislo}</span>
         <div className="col-span-2 min-w-0 @tab:col-span-1">
           <p className={cx('text-sm font-medium leading-5', !p.predmet && 'text-ink-3')}>{nazov}</p>
+          {udaje.kratke.length > 0 && (
+            <p data-udaje="kratke" className="mt-0.5 text-[13px] leading-5 text-ink-2 wrap-break-word">
+              {udaje.kratke.map((u, i) => (
+                <Fragment key={u.pole}>
+                  {i > 0 && <span className="text-ink-3"> · </span>}
+                  <span className="text-ink-3">{u.popis}</span> {u.hodnota}
+                </Fragment>
+              ))}
+            </p>
+          )}
+          {udaje.popis !== null && (
+            <p data-udaje="popis" className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-ink-2 wrap-break-word">
+              {udaje.popis}
+            </p>
+          )}
           {stitky.length > 0 && (
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {stitky.map((s) =>
@@ -142,7 +163,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
         </button>
       </div>
       <GhostRowPolozky polozkaId={p.id} mj={hodnoty.mj} />
-      {otvoreny && <ItemDetail polozka={p} vysledok={v} prirazkaModulu={prirazkaModulu} nazovVymery={nazovVymery} />}
+      {otvoreny && <ItemDetail polozka={p} vysledok={v} prirazkaModulu={prirazkaModulu} vymery={vymery} nazovVymery={nazovVymery} />}
     </div>
   )
 }
