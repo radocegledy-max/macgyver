@@ -29,16 +29,18 @@ describe('zoznam obrazoviek Správy', () => {
     expect(obrazovkaSpravy('pouzivatelia').nazov).toBe('Používatelia')
   })
 
-  it('presunuté obrazovky (Používatelia, Firma a ponuka, AI) vidí iba Admin; Len na čítanie Správu nevidí', () => {
-    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['pouzivatelia', 'firma', 'ai'])
-    expect(obrazovkySpravy('rozpoctar')).toEqual([])
+  it('presunuté obrazovky (Používatelia, Firma a ponuka, AI) vidí iba Admin, Cenník aj Rozpočtár; Len na čítanie Správu nevidí', () => {
+    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'pouzivatelia', 'firma', 'ai'])
+    expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik'])
     expect(obrazovkySpravy('citatel')).toEqual([])
     expect(vidiSpravu('admin')).toBe(true)
-    // Rozpočtár uvidí Správu, až keď v nej bude obrazovka na čítanie (Cenník, Dodávatelia, Číselníky)
-    expect(vidiSpravu('rozpoctar')).toBe(false)
+    // Rozpočtár vidí Správu kvôli obrazovke na čítanie (Cenník)
+    expect(vidiSpravu('rozpoctar')).toBe(true)
     expect(vidiSpravu('citatel')).toBe(false)
     expect(smieVidietSpravu('ai', 'admin')).toBe(true)
     expect(smieVidietSpravu('ai', 'rozpoctar')).toBe(false)
+    expect(smieVidietSpravu('cennik', 'rozpoctar')).toBe(true)
+    expect(smieVidietSpravu('cennik', 'citatel')).toBe(false)
     for (const rola of ROLY) expect(vidiSpravu(rola)).toBe(obrazovkySpravy(rola).length > 0)
   })
 
@@ -53,6 +55,7 @@ describe('zoznam obrazoviek Správy', () => {
   it('paleta: obrazovky Správy podľa roly, až pri hľadaní', () => {
     const p = polozkySpravyVPalete('admin')
     expect(p.map((x) => [x.tag, x.nazov, x.druh, x.odZnakov, 'href' in x.ciel ? x.ciel.href : ''])).toEqual([
+      ['C', 'Cenník', 'Správa', 1, '/sprava/cennik'],
       ['@', 'Používatelia', 'Správa', 1, '/sprava/pouzivatelia'],
       ['F', 'Firma a ponuka', 'Správa', 1, '/sprava/firma'],
       ['AI', 'AI', 'Správa', 1, '/sprava/ai'],
