@@ -243,9 +243,17 @@ test.describe('Admin', () => {
     await expect(panel(page).getByRole('heading', { name: nazov })).toBeVisible()
     await expect(panel(page).locator('[data-rz="pouzitie-polozky"]')).toContainText('Zatiaľ nie je v žiadnej zákazke')
 
-    // úprava kódu a poznámky
+    // kód, ktorý už má iná položka → hláška servera pri poli Kód
+    await zalozPolozku(`${PREDPONA} Iná ${tag}`, { kod: `E2E-DUP-${tag}` })
     const udaje = panel(page).getByRole('form', { name: 'Údaje položky' })
-    await udaje.getByLabel('Kód v cenníku', { exact: true }).fill(`E2E-${tag}`)
+    const kod = udaje.getByLabel('Kód v cenníku', { exact: true })
+    await kod.fill(`E2E-DUP-${tag}`)
+    await udaje.getByRole('button', { name: 'Uložiť zmeny' }).click()
+    await expect(udaje.getByText(`Kód „E2E-DUP-${tag}“ už má položka cenníka „${PREDPONA} Iná ${tag}“.`)).toBeVisible()
+    await expect(kod).toHaveAttribute('aria-invalid', 'true')
+
+    // úprava kódu a poznámky
+    await kod.fill(`E2E-${tag}`)
     await udaje.getByLabel('Interná poznámka', { exact: true }).fill('Iba pre nás')
     await udaje.getByRole('button', { name: 'Uložiť zmeny' }).click()
     await expect(udaje.getByText('Údaje položky sú uložené.')).toBeVisible()
@@ -273,7 +281,7 @@ test.describe('Admin', () => {
     await expect(panel(page).getByText('archivovaná – konfigurátor ju neponúka')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(panel(page)).toBeHidden()
-    await page.getByRole('searchbox', { name: /Hľadať v cenníku/ }).fill(tag)
+    await page.getByRole('searchbox', { name: /Hľadať v cenníku/ }).fill(`Lišta ${tag}`)
     await expect(rozsah(page)).toHaveText(/^1\spoložka$/)
     await page.getByRole('group', { name: 'Zobraziť' }).getByRole('button', { name: /^Archív/ }).click()
     await expect(rozsah(page)).toHaveText(/^1\spoložka$/)
@@ -389,6 +397,34 @@ test.describe('Admin', () => {
     expect(chyby).toEqual([])
   })
 
+  test('mobil: karty po sekciách, hľadanie, nová cena z karty v paneli cez celú obrazovku', async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobil-390', 'jadro na mobile')
+    const chyby = sledujChyby(page)
+    const tag = znacka()
+    const nazov = `${PREDPONA} Mobil ${tag}`
+    await zalozPolozku(nazov, { nakup: '10' })
+    await otvorCennik(page)
+    await expect(page.locator('[data-rz="karty-cennika"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Pridať položku' })).toBeVisible()
+    await page.getByRole('searchbox', { name: /Hľadať v cenníku/ }).fill(`mobil ${tag}`)
+    await expect(rozsah(page)).toHaveText(/^1\spoložka$/)
+    const karta = page.locator('[data-rz="karty-cennika"] li[data-polozka]')
+    await expect(karta).toHaveCount(1)
+    await expect(karta).toContainText(nazov)
+    await karta.getByRole('button', { name: /zmeniť cenu/ }).click()
+    const dialog = panel(page)
+    await expect(dialog).toBeVisible()
+    expect(Math.round((await dialog.locator(':scope > div').boundingBox())?.width ?? 0)).toBe(page.viewportSize()?.width)
+    await expect(dialog.getByLabel('Nákup / m²', { exact: true })).toBeFocused()
+    await page.keyboard.type('12')
+    await dialog.getByRole('button', { name: 'Uložiť cenu' }).click()
+    await expect(historia(page)).toHaveCount(2)
+    await dialog.getByRole('button', { name: 'Zavrieť panel' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(karta).toContainText(`12,00${NB}€`)
+    expect(chyby).toEqual([])
+  })
+
   test('rozloženie: tabuľka od 1 280 px, inak karty; panel cez celú šírku na mobile; bez vodorovného posuvu', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorCennik(page)
@@ -406,7 +442,7 @@ test.describe('Admin', () => {
     await expect(panel(page)).toBeVisible()
     const box = await panel(page).locator(':scope > div').boundingBox()
     if (sirka < 768) expect(Math.round(box?.width ?? 0)).toBe(sirka)
-    else expect(box?.width ?? 0).toBeLessThanOrEqual(560)
+    else expect(Math.round(box?.width ?? 0)).toBeLessThanOrEqual(560)
     expect(chyby).toEqual([])
   })
 })
