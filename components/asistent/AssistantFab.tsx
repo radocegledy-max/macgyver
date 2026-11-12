@@ -21,7 +21,7 @@ export function AssistantFab() {
       aria-haspopup="dialog"
       className="absolute bottom-5 right-5 z-10 flex h-14 items-center gap-3 rounded-full bg-ink pl-5 pr-4 text-sm font-semibold text-bg elev-pop"
     >
-      Asistent a kontrola
+      Asistent a kontrola{' '}
       <span
         role="img"
         aria-label={textPoctu(pocet)}

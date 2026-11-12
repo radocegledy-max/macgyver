@@ -274,7 +274,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         }
         if (doObchodu(obchod, n.navrh, nazovNavrhuCeny(n.navrh))) {
           najdene.add(n.polozkaId)
-          if (n.zdroj) pamat.zdroje.set(n.navrh.id, n.zdroj.popis)
+          pamat.zdroje.set(n.navrh.id, n.zdroj?.popis ?? nazovNavrhuCeny(n.navrh))
         }
       }
       zmenPamat(pamat, (p) => {
@@ -326,6 +326,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [kod, pamat, spracujCeny],
   )
 
+  // návrh ceny položky, ktorej medzitým niekto cenu zadal ručne, už nemá zmysel – z obchodu (duchový riadok) zmizne;
+  // na serveri ostane čakať a po Späť (položka znova bez ceny) sa ponúkne znova
+  useEffect(() => {
+    if (!modul) return
+    for (const n of navrhy) {
+      if (!pamat.zdroje.has(n.id)) continue
+      const p = modul.polozky.find((x) => n.entity.length === 1 && n.entity[0] === `polozka:${x.id}`)
+      if (p && p.nakupMj !== null) obchod.zamietniNavrh(n.id)
+    }
+  }, [navrhy, modul, pamat, obchod])
+
   // ------------------------------------------------------------------------------------------------- kontrola
 
   /** Automatická kontrola modulu (po uložení zmien): ceny mimo rozsahu, hľadanie cien bez AI, návrhy súvislostí. */
@@ -354,7 +365,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
             if (!p || p.nakupMj !== null || pamat.zamietnute.has(p.id) || navrhCenyPolozky(obchod.stav().navrhy, p.id)) continue
             if (doObchodu(obchod, n, nazovNavrhuCeny(n))) {
               const zdroj = n.zdroje.find((z) => z.typ === 'katalog' || z.typ === 'historia')
-              if (zdroj) pamat.zdroje.set(n.id, zdroj.popis)
+              pamat.zdroje.set(n.id, zdroj?.popis ?? nazovNavrhuCeny(n))
             }
           }
         }

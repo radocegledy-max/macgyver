@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { zakazka } from '../../lib/db/schema/zakazka.ts'
 import { archivujZakazkuDb, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
@@ -35,4 +35,36 @@ export async function archivujTestovaciuZakazku(id: string): Promise<void> {
 /** Kópia vzorovej zákazky (verzia 1 s rovnakými dátami, nové id riadkov) – izolované dáta pre test, ktorý ukladá. */
 export async function zalozZakazkuZoVzoru(nazov: string): Promise<string> {
   return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov }, null))).zakazkaId)
+}
+
+/**
+ * Zmaže testovaciu zákazku aj s verziami, položkami a AI návrhmi (kaskáda) – jej ceny sa tak nedostanú do „histórie
+ * zákaziek“, z ktorej asistent navrhuje ceny ďalším testom. Uzamknutú verziu databáza zmazať nedovolí → archivuje sa.
+ */
+export async function zmazTestovaciuZakazku(id: string): Promise<void> {
+  await sDatabazou(async (databaza) => {
+    try {
+      await databaza.delete(zakazka).where(eq(zakazka.id, id))
+    } catch {
+      const [z] = await databaza.select({ id: zakazka.id }).from(zakazka).where(eq(zakazka.id, id))
+      if (z) await databaza.transaction((tx) => archivujZakazkuDb(tx, id, null))
+    }
+  })
+}
+
+/** Odstráni z poslednej verzie zákazky položky s daným predmetom (príprava stavu, ktorý UI nevie vytvoriť). */
+export async function odstranPolozkuZakazky(zakazkaId: string, predmet: string): Promise<number> {
+  return sDatabazou(async (databaza) => {
+    const r = await databaza.execute(sql`
+      delete from polozka p using modul m, verzia_rozpoctu v
+      where p.modul_id = m.id and m.verzia_id = v.id and v.zakazka_id = ${zakazkaId}::uuid and p.predmet = ${predmet}`)
+    return r.rowCount ?? 0
+  })
+}
+
+/** AI pre zákazku zapnutá / vypnutá (Nastavenia zákazky – stav „AI vypnutá“). */
+export async function nastavAiZakazky(zakazkaId: string, povolene: boolean): Promise<void> {
+  await sDatabazou(async (databaza) => {
+    await databaza.update(zakazka).set({ aiPovolene: povolene }).where(eq(zakazka.id, zakazkaId))
+  })
 }

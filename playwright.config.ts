@@ -22,6 +22,14 @@ if (!testovaciaDb || !new URL(testovaciaDb).pathname.endsWith('_test')) {
   throw new Error('E2E testy potrebujú DATABASE_URL_TEST s databázou …_test (nikdy nie ostrú databázu).')
 }
 
+/**
+ * AI pod testom nikdy nevolá skutočné Claude API (kľúč z .env sa serveru nepodá): predvolene nahrané odpovede
+ * `e2e/ai-mock.json` (lib/ai/mock.ts), s `E2E_AI=bez` server bez kľúča aj mocku (stav „AI nedostupná“ –
+ * `E2E_AI=bez corepack pnpm test:e2e e2e/asistent.spec.ts`).
+ */
+const bezAi = process.env.E2E_AI === 'bez'
+const mockAi = bezAi ? '' : process.env.AI_MOCK_SUBOR || 'e2e/ai-mock.json'
+
 const chromium = devices['Desktop Chrome']
 
 export default defineConfig({
@@ -73,6 +81,8 @@ export default defineConfig({
           DATABASE_URL: testovaciaDb,
           APP_URL: baseURL,
           BETTER_AUTH_URL: baseURL,
+          ANTHROPIC_API_KEY: '',
+          AI_MOCK_SUBOR: mockAi,
         },
       },
 })
