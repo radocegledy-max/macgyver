@@ -16,7 +16,7 @@ import {
 } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useStavba } from '@/components/modul/StavbaKontext'
-import { cakajuceNavrhy, kontrolaModulu, skontrolujSuvislosti, stavAi as nacitajStavAi } from '@/lib/ai/akcie'
+import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
@@ -113,6 +113,23 @@ function doObchodu(obchod: Obchod, n: NavrhAi, nazov = n.nazov): boolean {
   return obchod.pridajNavrh({ id: n.id, zdroj: 'ai', nazov, operacie: n.operacie }).ok
 }
 
+/** Automatická kontrola na serveri (`POST /api/ai/asistent`); pri chybe siete alebo servera null. */
+async function kontrolaAsistenta(
+  modul: string,
+  o: { cakajuce?: boolean; suvislosti?: boolean },
+): Promise<OdpovedKontrolyAsistenta | null> {
+  try {
+    const odpoved = await fetch('/api/ai/asistent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modul, cakajuce: o.cakajuce === true, suvislosti: o.suvislosti === true }),
+    })
+    return odpoved.ok ? ((await odpoved.json()) as OdpovedKontrolyAsistenta) : null
+  } catch {
+    return null
+  }
+}
+
 /** Vysvetlenie návrhu ceny do duchového riadka („Zdroj: priemer zo 6 zákaziek za 12 mesiacov.“). */
 const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
 
@@ -120,11 +137,13 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
  * Stav panela „Asistent a kontrola“ v Stavbe (AI iba navrhuje, čísla počíta engine, zápis až po Prijať):
  *
  * - po otvorení Stavby: stav AI, čakajúce návrhy cien zo servera (duchové riadky), hľadanie cien bez AI v katalógu
- *   a histórii (route handler `/api/ai/navrhy-cien`) a automatická kontrola modulu (`kontrolaModulu`, ceny mimo
+ *   a histórii (route handler `/api/ai/navrhy-cien`) a automatická kontrola modulu (`/api/ai/asistent`: ceny mimo
  *   rozsahu) – znova vždy po pauze `ODSTUP_KONTROLY` od poslednej zmeny modulu a po uložení zmien;
  * - po otvorení panela: AI hľadá podobné predmety pre položky, pre ktoré sa cena bez AI nenašla (raz za reláciu);
  * - kontrola súvislostí sa vyhodnocuje hneď v prehliadači (tie isté pravidlá ako na serveri); „Pridať položku“
- *   použije návrh zo servera (`skontrolujSuvislosti`), aby sa zapísal ako prijatý AI návrh;
+ *   použije návrh zo servera (`skontrolujSuvislosti` v `/api/ai/asistent`), aby sa zapísal ako prijatý AI návrh;
+ * - všetko na pozadí ide cez route handlery (fetch), nie server actions – tie klient posiela po jednej a kontrola
+ *   by zdržala ukladanie zmien;
  * - príkaz ide streamom `/api/ai/prikaz` (`citajStreamAi`); cieľové príkazy rieši server bez AI.
  */
 export function AsistentProvider({ children }: { children: ReactNode }) {
@@ -339,6 +358,23 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   // ------------------------------------------------------------------------------------------------- kontrola
 
+  /** Čakajúce návrhy cien zo servera (po otvorení Stavby) → duchové riadky, iba pre položky stále bez ceny. */
+  const pridajCakajuce = useCallback(
+    (cakajuce: readonly NavrhAi[]) => {
+      const m = obchod.stav().rozpocet.moduly.find((x) => x.kod === kod)
+      for (const n of cakajuce) {
+        const id = n.typ === 'cena' && n.operacie[0]?.typ === 'polozka.uprav' ? n.operacie[0].id : null
+        const p = id ? m?.polozky.find((x) => x.id === id) : undefined
+        if (!p || p.nakupMj !== null || pamat.zamietnute.has(p.id) || navrhCenyPolozky(obchod.stav().navrhy, p.id)) continue
+        if (doObchodu(obchod, n, nazovNavrhuCeny(n))) {
+          const zdroj = n.zdroje.find((z) => z.typ === 'katalog' || z.typ === 'historia')
+          pamat.zdroje.set(n.id, zdroj?.popis ?? nazovNavrhuCeny(n))
+        }
+      }
+    },
+    [obchod, kod, pamat],
+  )
+
   /** Automatická kontrola modulu (po uložení zmien): ceny mimo rozsahu, hľadanie cien bez AI, návrhy súvislostí. */
   const kontroluj = useEffectEvent(async () => {
     if (kontrolaBezi.current) {
@@ -351,27 +387,25 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         kontrolaZnova.current = false
         await obchod.cakajNaUlozenie()
         if (odpojeny.current) return
-        if (prvaKontrola.current) {
-          prvaKontrola.current = false
-          const [s, cakajuce] = await Promise.all([nacitajStavAi().catch(() => null), cakajuceNavrhy(kod).catch(() => [])])
-          if (odpojeny.current) return
-          if (s) setStavAi(s)
-          const stav = obchod.stav()
-          const m = stav.rozpocet.moduly.find((x) => x.kod === kod)
-          for (const n of cakajuce) {
-            // čakajúce návrhy cien (duchové riadky) – iba pre položky, ktoré sú stále bez ceny
-            const id = n.typ === 'cena' && n.operacie[0]?.typ === 'polozka.uprav' ? n.operacie[0].id : null
-            const p = id ? m?.polozky.find((x) => x.id === id) : undefined
-            if (!p || p.nakupMj !== null || pamat.zamietnute.has(p.id) || navrhCenyPolozky(obchod.stav().navrhy, p.id)) continue
-            if (doObchodu(obchod, n, nazovNavrhuCeny(n))) {
-              const zdroj = n.zdroje.find((z) => z.typ === 'katalog' || z.typ === 'historia')
-              pamat.zdroje.set(n.id, zdroj?.popis ?? nazovNavrhuCeny(n))
-            }
-          }
-        }
-        const k = await kontrolaModulu(kod).catch(() => null)
+        const prva = prvaKontrola.current
+        prvaKontrola.current = false
+        // návrhy „Pridať položku“ treba iba pre nesplnené pravidlá, ktoré ich ešte nemajú (klik je potom okamžitý)
+        const pred = obchod.stav()
+        const vPred = pred.vysledok.moduly[kod]
+        const chybaju =
+          upravy && vPred
+            ? vyhodnotSuvislosti(pred.rozpocet, kod, { vysledok: vPred, noveId: () => 'navrh-suvislosti' }).some(
+                (x) => x.novyNavrh !== null && !navrhySuvislosti.current.has(x.pravidlo),
+              )
+            : false
+        const k = await kontrolaAsistenta(kod, { cakajuce: prva, suvislosti: chybaju })
         if (odpojeny.current) return
-        if (k && !('stav' in k)) setCenyMimoRozsahu(k.cenyMimoRozsahu)
+        if (k) {
+          if (k.stavAi) setStavAi(k.stavAi)
+          setCenyMimoRozsahu(k.kontrola.cenyMimoRozsahu)
+          if (k.cakajuce) pridajCakajuce(k.cakajuce)
+          if (k.suvislosti) for (const x of k.suvislosti.kontroly) if (x.navrh) navrhySuvislosti.current.set(x.pravidlo, x.navrh)
+        }
         if (!upravy) continue
 
         const stav = obchod.stav()
@@ -387,27 +421,23 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         })
         if (deterministicky.length > 0) await hladajCeny(deterministicky, false)
         if (odpojeny.current) return
-
-        // návrhy „Pridať položku“ pre nesplnené pravidlá (pripravené vopred, klik je okamžitý)
-        const chybaju = vyhodnotSuvislosti(stav.rozpocet, kod, { vysledok: v, noveId: () => 'navrh-suvislosti' }).filter(
-          (x) => x.novyNavrh !== null && !navrhySuvislosti.current.has(x.pravidlo),
-        )
-        if (chybaju.length > 0) {
-          const s = await skontrolujSuvislosti(kod).catch(() => null)
-          if (odpojeny.current) return
-          if (s && !('stav' in s)) for (const x of s.kontroly) if (x.navrh) navrhySuvislosti.current.set(x.pravidlo, x.navrh)
-        }
       } while (kontrolaZnova.current)
     } finally {
       kontrolaBezi.current = false
     }
   })
 
+  // podpis toho, z čoho server počíta (ceny mimo rozsahu, hľadanie cien, návrhy súvislostí): predmet, MJ, nákup,
+  // započítanie a režim položiek – zmena množstva, výmery či prirážky kontrolu na serveri nespustí (engine je živý)
+  const podpisKontroly = useMemo(
+    () => (modul ? JSON.stringify(modul.polozky.map((p) => [p.id, p.predmet, p.mj, p.nakupMj, p.zapocitana, p.rezim])) : null),
+    [modul],
+  )
   useEffect(() => {
-    if (!modul) return
+    if (podpisKontroly === null) return
     const t = setTimeout(() => void kontroluj(), prvaKontrola.current ? 0 : ODSTUP_KONTROLY)
     return () => clearTimeout(t)
-  }, [modul])
+  }, [podpisKontroly])
 
   // AI pre položky bez zdroja – až keď je panel otvorený (šetrí limit), raz za reláciu
   const naAi = useMemo(
@@ -469,9 +499,9 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         const ziskaj = async (znova: boolean) => {
           if (!znova && navrhySuvislosti.current.has(pravidlo)) return navrhySuvislosti.current.get(pravidlo) ?? null
           await obchod.cakajNaUlozenie()
-          const s = await skontrolujSuvislosti(kod)
-          if ('stav' in s) throw new Error(s.sprava)
-          for (const x of s.kontroly) if (x.navrh) navrhySuvislosti.current.set(x.pravidlo, x.navrh)
+          const k = await kontrolaAsistenta(kod, { suvislosti: true })
+          if (!k?.suvislosti) throw new Error(HLASKY.chyba)
+          for (const x of k.suvislosti.kontroly) if (x.navrh) navrhySuvislosti.current.set(x.pravidlo, x.navrh)
           return navrhySuvislosti.current.get(pravidlo) ?? null
         }
         let n = await ziskaj(false)
@@ -568,8 +598,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       if (ovladacPrikazu.current === ovladac) ovladacPrikazu.current = null
     }
     if (bezAi && !odpojeny.current) {
-      const s = await nacitajStavAi().catch(() => null)
-      if (s && !odpojeny.current) setStavAi(s)
+      const k = await kontrolaAsistenta(kod, {})
+      if (k?.stavAi && !odpojeny.current) setStavAi(k.stavAi)
     }
   }, [upravy, prikaz, zahodNavrhPrikazu, obchod, kod])
 
