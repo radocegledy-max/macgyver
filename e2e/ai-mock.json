@@ -1,0 +1,46 @@
+{
+  "popis": "Nahrané odpovede Claude API pre E2E (AI_MOCK_SUBOR=e2e/ai-mock.json). Formát a zástupné id: lib/ai/mock.ts.",
+  "scenare": [
+    {
+      "ucel": "sprievodca",
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_moduly",
+              "vstup": {
+                "moduly": [
+                  { "kod": "klimatizacie", "zapnuty": false, "dovod": "Klimatizácia nie je v zadaní." },
+                  { "kod": "kovovyroba", "zapnuty": false, "dovod": "Atypické kovové prvky sa nepredpokladajú." }
+                ]
+              }
+            },
+            {
+              "nazov": "navrhni_vymery",
+              "vstup": { "vymery": [{ "kod": "malba_zelena", "hodnota": "12", "dovod": "Jedna farebná stena v obývačke." }] }
+            }
+          ]
+        },
+        {
+          "text": "{\"dovodVyberu\":\"Kompletná rekonštrukcia bytu: stavebné práce, inštalácie, povrchy, dvere a vybavenie podľa vzorovej zákazky; klimatizácia a kovovýroba nie sú v zadaní.\",\"kroky\":[\"Obhliadka a zameranie výmer.\",\"Doplniť ceny položiek bez ceny.\",\"Upraviť položky podľa výberu klienta.\",\"Skontrolovať súvislosti v Stavbe.\",\"Odoslať ponuku.\"],\"otazky\":[\"Mení sa dispozícia bytu?\",\"V akom stave sú rozvody vody a elektriny?\",\"Ostávajú pôvodné okná?\"]}"
+        }
+      ]
+    },
+    {
+      "ucel": "navrh_ceny",
+      "kroky": [
+        { "nastroje": [{ "nazov": "hladaj_v_katalogu", "vstup": { "dotaz": "osadenie bezpečnostných dverí", "mj": "ks" } }] },
+        { "nastroje": [{ "nazov": "navrhni_cenu", "vstup": { "polozkaId": "{{id:Osadenie interiérových dverí}}", "zdrojId": "K1" } }] },
+        { "text": "Pre osadenie interiérových dverí som použil cenu podobnej položky z katalógu." }
+      ]
+    },
+    {
+      "ucel": "poradca",
+      "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
+    },
+    {
+      "ucel": "suvislosti",
+      "kroky": [{ "text": "Penetrácia zlepšuje priľnavosť stierky a hydroizolácia chráni sprchový kút pred vlhkosťou." }]
+    }
+  ]
+}

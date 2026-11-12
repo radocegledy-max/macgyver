@@ -1,0 +1,116 @@
+// Evaluácie AI proti skutočnému Claude API (stojí peniaze – spúšťať zriedka):
+//   DATABASE_URL_TEST=… corepack pnpm ai:evaluacie [kód prípadu …]
+// Beží výhradne nad testovacou databázou (DATABASE_URL_TEST, názov končí na _test): zmigruje ju, doplní vzorovú
+// zákazku a používateľa „AI evaluácie“, spustí sprievodcu pre 3 prípady a jeden príkaz poradcu a vypíše kontroly
+// a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka a návratový kód 0 / 1.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { and, eq, gte, sql } from 'drizzle-orm'
+
+import { PRIPADY_PORADCU, PRIPADY_SPRIEVODCU, vyhodnotPlan, vyhodnotPrikaz, type Kontrola } from '../../lib/ai/evaluacie/pripady.ts'
+import { ziskajTransport } from '../../lib/ai/klient.ts'
+import { modelZProstredia } from '../../lib/ai/konfiguracia.ts'
+import { vykonajPrikaz } from '../../lib/ai/poradca.ts'
+import type { KontextPoziadavky } from '../../lib/ai/spolocne.ts'
+import { planSprievodcu } from '../../lib/ai/sprievodca.ts'
+import { nacitajVerziu } from '../../lib/data/jadro/riadky.ts'
+import { SUBOR_VZORU, seedVzorovejZakazky } from '../../lib/data/jadro/seed.ts'
+import { zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
+import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
+import { migrujDatabazu } from '../../lib/db/migracie.ts'
+import { aiNavrh, aiSpotreba, nastavenia, pouzivatel } from '../../lib/db/schema/index.ts'
+
+const adresa = process.env.DATABASE_URL_TEST
+if (!adresa) {
+  console.error('Chýba DATABASE_URL_TEST – evaluácie bežia iba nad testovacou databázou.')
+  process.exit(1)
+}
+overTestovaciuDatabazu(adresa)
+const transport = ziskajTransport()
+if (!transport) {
+  console.error('Chýba ANTHROPIC_API_KEY – evaluácie potrebujú skutočné API (alebo AI_MOCK_SUBOR na suchý beh).')
+  process.exit(1)
+}
+
+const vyber = process.argv.slice(2)
+const db = vytvorDatabazu(adresa, { maxSpojeni: 3, nazov: 'rozpocet-ai-evaluacie', limitPrikazuMs: 120_000 })
+const POUZIVATEL = 'ai-evaluacie'
+let zlyhalo = 0
+
+type Spotreba = { volania: number; vstup: number; vystup: number; cacheCitanie: number; cacheZapis: number; naklad: number }
+
+async function spotrebaOd(od: Date): Promise<Spotreba> {
+  const [r] = await db
+    .select({
+      volania: sql<number>`count(*)::int`,
+      vstup: sql<number>`coalesce(sum(${aiSpotreba.tokenyVstup}), 0)::int`,
+      vystup: sql<number>`coalesce(sum(${aiSpotreba.tokenyVystup}), 0)::int`,
+      cacheCitanie: sql<number>`coalesce(sum(${aiSpotreba.tokenyCacheCitanie}), 0)::int`,
+      cacheZapis: sql<number>`coalesce(sum(${aiSpotreba.tokenyCacheZapis}), 0)::int`,
+      naklad: sql<string>`coalesce(sum(${aiSpotreba.nakladUsd}), 0)::text`,
+    })
+    .from(aiSpotreba)
+    .where(and(eq(aiSpotreba.pouzivatelId, POUZIVATEL), gte(aiSpotreba.kedy, od)))
+  return { ...(r as Omit<Spotreba, 'naklad'>), naklad: Number(r?.naklad ?? 0) }
+}
+
+function vypis(nazov: string, kontroly: Kontrola[], spotreba: Spotreba, ms: number) {
+  const ok = kontroly.every((k) => k.ok)
+  if (!ok) zlyhalo++
+  console.log(`\n${ok ? '✔' : '✘'} ${nazov}  (${(ms / 1000).toFixed(1)} s)`)
+  for (const k of kontroly) console.log(`   ${k.ok ? '✔' : '✘'} ${k.nazov}${k.detail ? ` – ${k.detail}` : ''}`)
+  console.log(
+    `   spotreba: ${spotreba.volania} volaní, vstup ${spotreba.vstup}, výstup ${spotreba.vystup}, cache čítanie ${spotreba.cacheCitanie}, zápis ${spotreba.cacheZapis}, náklad ${spotreba.naklad.toFixed(4)} USD`,
+  )
+}
+
+try {
+  await migrujDatabazu(db)
+  await db.execute(sql`insert into nastavenia (id) values (1) on conflict (id) do nothing`)
+  await db.update(nastavenia).set({ aiZapnute: true }).where(eq(nastavenia.id, 1))
+  await seedVzorovejZakazky(db, readFileSync(resolve(process.cwd(), SUBOR_VZORU)))
+  await db.insert(pouzivatel).values({ id: POUZIVATEL, name: 'AI evaluácie', email: 'ai-evaluacie@rozpocet.invalid', role: 'rozpoctar', emailVerified: true }).onConflictDoNothing()
+
+  console.log(`Evaluácie AI – model ${modelZProstredia()}, transport ${transport.druh}`)
+  const zaciatok = new Date()
+  const k: KontextPoziadavky = { db, pouzivatelId: POUZIVATEL, zakazkaId: null, verziaId: null, rozpocet: null, citlive: {}, minimalnaPrirazka: null }
+
+  for (const p of PRIPADY_SPRIEVODCU) {
+    if (vyber.length && !vyber.includes(p.kod)) continue
+    const od = new Date()
+    const v = await planSprievodcu({ ...k, udalost: (u) => u.typ === 'nastroj' && process.stdout.write(`   · ${u.nazov}\n`) }, p.vstup)
+    if (v.stav !== 'plan') {
+      vypis(p.nazov, [{ nazov: 'plán vznikol', ok: false, detail: v.sprava }], await spotrebaOd(od), Date.now() - od.getTime())
+      continue
+    }
+    const [n] = await db.select({ operacie: aiNavrh.operacie }).from(aiNavrh).where(eq(aiNavrh.id, v.plan.id))
+    vypis(p.nazov, vyhodnotPlan(p, v.plan, n?.operacie ?? null), await spotrebaOd(od), Date.now() - od.getTime())
+    console.log(`   konfigurátory: ${v.plan.moduly.filter((m) => m.zapnuty).map((m) => m.kod).join(', ')}`)
+    console.log(`   výmery: ${v.plan.vymery.map((x) => `${x.kod} ${x.hodnota}`).join(', ')}`)
+    console.log(`   odhad: ${v.plan.odhadSumy.bezDph} € bez DPH ± ${v.plan.odhadSumy.rozptylPercent} % (${v.plan.odhadSumy.bezCeny} bez ceny)`)
+    console.log(`   otázky: ${v.plan.otazky.join(' | ')}`)
+  }
+
+  for (const p of PRIPADY_PORADCU) {
+    if (vyber.length && !vyber.includes(p.kod)) continue
+    const z = await db.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'AI evaluácia – poradca' }, POUZIVATEL))
+    const s = await nacitajVerziu(db, z.verziaId)
+    const od = new Date()
+    const v = await vykonajPrikaz({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.modul, p.prikaz)
+    vypis(p.nazov, vyhodnotPrikaz(p, v), await spotrebaOd(od), Date.now() - od.getTime())
+    if (v.stav === 'navrh') console.log(`   vysvetlenie: ${v.odovodnenie}`)
+  }
+
+  const spolu = await spotrebaOd(zaciatok)
+  console.log(
+    `\nSpolu: ${spolu.volania} volaní, vstup ${spolu.vstup}, výstup ${spolu.vystup}, cache čítanie ${spolu.cacheCitanie}, zápis ${spolu.cacheZapis}, náklad ${spolu.naklad.toFixed(4)} USD`,
+  )
+  console.log(zlyhalo === 0 ? 'Všetky evaluácie prešli.' : `Neprešlo: ${zlyhalo}.`)
+  process.exitCode = zlyhalo === 0 ? 0 : 1
+} catch (e) {
+  console.error('Evaluácie zlyhali:', e instanceof Error ? e.message.split('\n')[0] : e)
+  process.exitCode = 1
+} finally {
+  await db.$client.end()
+}

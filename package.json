@@ -22,7 +22,9 @@
     "db:test:obnov": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/obnov-testovaciu.ts",
     "db:seed": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/seed.ts",
     "db:seed:test": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/seed.ts --test",
-    "vytvor-admina": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vytvor-admina.ts"
+    "vytvor-admina": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vytvor-admina.ts",
+    "ai:overenie": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ai/overenie.ts",
+    "ai:evaluacie": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ai/evaluacie.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",

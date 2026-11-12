@@ -15,6 +15,11 @@
  * Krok sa vyberá podľa počtu odpovedí asistenta, ktoré už v rozhovore sú (bez stavu – rovnaký súbor zvládne
  * súbežné požiadavky). Prvý scenár, ktorému sedí `ucel` a `obsahuje`, vyhrá. Bez scenára → odpoveď „Mock nemá
  * scenár“ (end_turn), aby test zlyhal čitateľne, nie výnimkou.
+ *
+ * Id v nahranom vstupe nástroja (nie sú vopred známe – UUID z DB) sa dajú zapísať zástupne a mock ich doplní
+ * z doterajšieho rozhovoru (kontext zákazky, výsledky nástrojov):
+ *   „{{id:Osadenie interiérových dverí}}“ → id položky s týmto predmetom,
+ *   „{{sekcia:Práce obkladačské}}“ → id sekcie s týmto názvom.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -50,6 +55,36 @@ function textSpravy(m: BetaMessageParam | undefined): string {
   return obsah.map((b: { type?: string; text?: string }) => (b.type === 'text' ? (b.text ?? '') : '')).join('\n')
 }
 
+/** Celý text požiadaviek používateľa (správy aj výsledky nástrojov) na doplnenie zástupných id. */
+function textRozhovoru(params: BetaMessageStreamParams): string {
+  return params.messages
+    .filter((m) => m.role === 'user')
+    .map((m) => JSON.stringify(m.content))
+    .join('\n')
+    .replace(/\\"/g, '"')
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Doplní „{{id:predmet}}“ a „{{sekcia:názov}}“ v hodnotách vstupu nástroja. */
+export function doplnZastupne(vstup: unknown, rozhovor: string): unknown {
+  if (typeof vstup === 'string') {
+    const m = /^\{\{(id|sekcia):(.+)\}\}$/.exec(vstup)
+    if (!m) return vstup
+    const nazov = escapeRe(m[2] as string)
+    const re =
+      m[1] === 'id'
+        ? new RegExp(`"id":"([^"]+)"(?:,"sekciaId":"[^"]+")?,"predmet":"${nazov}"`)
+        : new RegExp(`"id":"([^"]+)","nazov":"${nazov}"`)
+    return re.exec(rozhovor)?.[1] ?? vstup
+  }
+  if (Array.isArray(vstup)) return vstup.map((x) => doplnZastupne(x, rozhovor))
+  if (vstup && typeof vstup === 'object') return Object.fromEntries(Object.entries(vstup).map(([k, v]) => [k, doplnZastupne(v, rozhovor)]))
+  return vstup
+}
+
 class ChybaMocku extends Error {
   constructor(
     sprava: string,
@@ -63,8 +98,9 @@ class ChybaMocku extends Error {
 function sprava(params: BetaMessageStreamParams, krok: KrokMocku, poradie: number): BetaMessage {
   const content: unknown[] = []
   if (krok.text !== undefined) content.push({ type: 'text', text: krok.text, citations: null })
+  const rozhovor = (krok.nastroje?.length ?? 0) > 0 ? textRozhovoru(params) : ''
   for (const [i, n] of (krok.nastroje ?? []).entries()) {
-    content.push({ type: 'tool_use', id: `toolu_mock_${poradie}_${i}`, name: n.nazov, input: n.vstup, caller: { type: 'direct' } })
+    content.push({ type: 'tool_use', id: `toolu_mock_${poradie}_${i}`, name: n.nazov, input: doplnZastupne(n.vstup, rozhovor), caller: { type: 'direct' } })
   }
   const odmietnutie = krok.chyba === 'odmietnutie'
   return {
