@@ -141,7 +141,7 @@ test('prenesenie daňovej povinnosti: DPH 0 %, suma s DPH = základ; zmena sadzb
 
 test('zmena v Stavbe sa prejaví v Zhrnutí bez načítania stránky', async ({ page }) => {
   await otvor(page, '/modul/stavba-praca')
-  await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
   await zapis(page.locator('[data-rz="ovl"] [data-k="v:steny"]:visible'), '80')
   await expect(page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: /^Predaj bez DPH$/ }) }).locator('dd')).toHaveText(
     suma('9 134,05 €'),

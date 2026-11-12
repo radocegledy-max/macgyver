@@ -177,7 +177,7 @@ test.describe('prechod dlaždica ↔ konfigurátor', () => {
     await expect(ram.locator('dl')).toContainText(suma('Prirážka20,0 %'))
     await expect(ram.locator('dl')).toContainText(suma('Marža16,7 %'))
     await expect(ram).toContainText(suma('4 položky bez ceny'))
-    // obsah konfigurátora Stavba (vetva stavba) pod hlavičkou
+    // obsah konfigurátora Stavby pod hlavičkou
     await expect(ram.getByRole('heading', { level: 2, name: 'Výmery bytu' })).toBeVisible()
     const clip = await page.evaluate(() => (window as unknown as { __clip: string[] }).__clip)
     expect(clip.some((c) => /^inset\(.+round \d/.test(c)), 'clip-path počas otvárania').toBe(true)
@@ -189,7 +189,7 @@ test.describe('prechod dlaždica ↔ konfigurátor', () => {
     await expect(prva).toBeFocused()
   })
 
-  test('tlačidlo „Rozcestník“, Zhrnutie a moduly 2–18 so zástupným obsahom', async ({ page }) => {
+  test('tlačidlo „Rozcestník“, Zhrnutie a modul 2 s konfigurátorom (R49)', async ({ page }) => {
     await otvorStranku(page, '/')
     await dlazdica(page, 19).click()
     await expect(page).toHaveURL('/zhrnutie')
@@ -202,7 +202,8 @@ test.describe('prechod dlaždica ↔ konfigurátor', () => {
     await dlazdica(page, 2).click()
     await expect(page).toHaveURL('/modul/stavba-material')
     const ram = page.locator('[data-rz="ovl"]')
-    await expect(ram).toContainText('[KONFIGURÁTOR 02 · STAVBA – MATERIÁL – obsah vznikne podľa vzoru „1 · Stavba – práca“]')
+    await expect(ram.locator('[data-rz="konfigurator"][data-modul="stavba-material"][data-pripravene]')).toBeVisible()
+    await expect(ram).not.toContainText('KONFIGURÁTOR 02')
     await expect(ram.locator('dl')).toContainText(suma('Predaj bez DPH1 881,00 €'))
     await expect(ram).toContainText(suma('46 položiek bez ceny'))
   })

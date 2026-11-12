@@ -229,7 +229,7 @@ test.describe('Rozpočtár', () => {
 
     await page.keyboard.press('Control+k')
     const dialog = page.getByRole('dialog', { name: 'Hľadať' })
-    // „nastav“ nájde iba položku Stavby („Osadenie a nastavenie …“), nie Nastavenia ani Používateľov
+    // „nastav“ nájde iba položky modulov („Osadenie a nastavenie …“), nie Nastavenia ani Používateľov
     await dialog.getByRole('combobox').fill('nastav')
     await expect(dialog.getByRole('option').first()).toBeVisible()
     await expect(dialog.getByRole('option', { name: /Nastavenia\s*Správa/ })).toHaveCount(0)

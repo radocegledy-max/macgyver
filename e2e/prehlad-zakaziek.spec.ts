@@ -208,10 +208,10 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
 
   // Stavba odoslanej verzie je iba na čítanie
   await otvorStranku(page, '/modul/stavba-praca')
-  await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Táto verzia rozpočtu je odoslaná a je iba na čítanie.' })).toBeVisible()
   const editovatelne = await page
-    .locator('[data-rz="stavba"]')
+    .locator('[data-rz="konfigurator"]')
     .locator('input, textarea')
     .evaluateAll((polia) => polia.filter((el) => !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled).length)
   expect(editovatelne).toBe(0)
@@ -226,7 +226,7 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
 
   // zmena jednej ceny v novej verzii: nákup chýbajúcej položky
   await otvorStranku(page, '/modul/stavba-praca')
-  await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
   await page.locator('[data-rz="ovl"]').getByRole('button', { name: /^4\spoložky bez ceny/ }).click()
   await page.keyboard.type('50')
   await page.keyboard.press('Enter')

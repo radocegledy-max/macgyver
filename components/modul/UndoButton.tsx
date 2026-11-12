@@ -6,7 +6,7 @@ import { useObchod, useRozpocet } from '@/lib/store/react'
 
 /**
  * Späť (Main:422–427): počet krokov histórie (najviac 80), Ctrl Z od 768 px; neaktívne pri prázdnej histórii.
- * Klávesy Ctrl/Cmd + Z a Ctrl/Cmd + Shift + Z (Znova, R24) obsluhuje StavbaProvider.
+ * Klávesy Ctrl/Cmd + Z a Ctrl/Cmd + Shift + Z (Znova, R24) obsluhuje KonfiguratorProvider.
  */
 export function UndoButton() {
   const obchod = useObchod()

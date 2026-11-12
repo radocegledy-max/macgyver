@@ -12,7 +12,7 @@ import { useObchod } from '@/lib/store/react'
 import { GhostRowPolozky } from './GhostRow'
 import { ItemCell } from './ItemCell'
 import { ItemDetail } from './ItemDetail'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 /** Mriežka riadku a hlavičky stĺpcov (Main:1849–1850): < 768 px karta, od 768 px 7 stĺpcov, od 1 280 px 8. */
 export const MRIEZKA_RIADKU =
@@ -38,7 +38,7 @@ export type ItemRowProps = {
  */
 export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu, vymery, nazovVymery }: ItemRowProps) {
   const obchod = useObchod()
-  const { kod, upravy, zapis, vykonaj, detail, prepniDetail, aktivnaVymera, skocNaPolozku, animujRozbalenie } = useStavba()
+  const { kod, upravy, zapis, vykonaj, detail, prepniDetail, aktivnaVymera, skocNaPolozku, animujRozbalenie } = useKonfigurator()
   const ref = useRef<HTMLDivElement>(null)
   const zvyrazneny = zvyraznenyRiadok(p, aktivnaVymera, vymery)
   const vzhlad = vzhladRiadku(p, v, zvyrazneny)

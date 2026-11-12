@@ -63,10 +63,10 @@ async function otvor(page: Page) {
 
 async function pripravena(page: Page) {
   await pockajNaHydrataciu(page)
-  await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
 }
 
-const stavba = (page: Page) => page.locator('[data-rz="stavba"]')
+const stavba = (page: Page) => page.locator('[data-rz="konfigurator"]')
 /** Pole s kľúčom bez id položky (`v:steny`, `mk:m`, `pl:0`). */
 const pole = (page: Page, kluc: string) => page.locator(`[data-rz="ovl"] [data-k="${kluc}"]:visible`)
 const riadok = (page: Page, predmet: string) =>

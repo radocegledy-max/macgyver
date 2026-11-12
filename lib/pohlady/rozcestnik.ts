@@ -240,7 +240,7 @@ export type PohladHlavicky = {
   /** „Konfigurátor 01 · Stavebné práce a inštalácie“ alebo pri Zhrnutí „Súhrn zákazky · VZOR … · verzia 1“ */
   nadtitul: string
   /** stav modulu; Zhrnutie null */
-  stav: { druh: StavDlazdice; text: string; bezCeny: number } | null
+  stav: { druh: StavDlazdice; text: string; bezCeny: number; bezMnozstva: number } | null
   /** súčty modulu z enginu; Zhrnutie null (dizajn ich v hlavičke Zhrnutia nemá) */
   sucty: SuctyModulu | null
   /** „23 %“ pre „S DPH 23 %“ */
@@ -255,7 +255,7 @@ export function pohladHlavickyModulu(m: ModulKatalog, vysledok: VysledokZakazky)
     skupina: m.skupina,
     ikona: ikonaModulu(m.cislo),
     nadtitul: `Konfigurátor ${cisloNaDveMiesta(m.cislo)} · ${skupinaKatalogu(m.skupina).nazov}`,
-    stav: { druh: v.stav.druh, text: dlhyTextStavu(v), bezCeny: v.bezCeny },
+    stav: { druh: v.stav.druh, text: dlhyTextStavu(v), bezCeny: v.bezCeny, bezMnozstva: v.bezMnozstva },
     sucty: {
       predaj: v.predaj.zaokruhlene,
       naklad: v.naklad.zaokruhlene,
@@ -279,9 +279,4 @@ export function pohladHlavickyZhrnutia(vstup: VstupPohladu): PohladHlavicky {
     sucty: null,
     sadzbaDph: textSadzbyDph(vstup.vysledok.sadzbaDph),
   }
-}
-
-/** Zástupný text konfigurátorov 2–18 (Main:1727): číslo dvojmiestne, názov verzálkami. */
-export function zastupnyTextModulu(cislo: number, nazov: string): string {
-  return `[KONFIGURÁTOR ${cisloNaDveMiesta(cislo)} · ${nazov.toLocaleUpperCase('sk')} – obsah vznikne podľa vzoru „1 · Stavba – práca“]`
 }

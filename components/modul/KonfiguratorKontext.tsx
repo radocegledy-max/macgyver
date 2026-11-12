@@ -18,9 +18,10 @@ import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useAnime } from '@/lib/anim/useAnime'
 import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
+import { polozkySUpozornenim, predvoleneOtvoreneSekcie, type PoleUpozornenia } from '@/lib/konfigurator/modul'
 import { dalsiaBezCeny as dalsiaZoZoznamu } from '@/lib/konfigurator/riadok'
-import { poziadajStavbu, prevezmiCakajucu, registrujStavbu, type ZiadostStavby } from '@/lib/konfigurator/skoky'
-import { KOD_STAVBY } from '@/lib/konfigurator/stavba'
+import { poziadajModul, prevezmiCakajucu, registrujModul, vratCakajucu, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
+import { modulPodlaKodu, type ModulKatalog } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunku } from '@/lib/operacie'
 import type { PolozkaPalety } from '@/lib/paleta'
@@ -30,12 +31,14 @@ import { useKlavesyHistorie } from './useKlavesyHistorie'
 
 export type Zobrazenie = 'interne' | 'klient'
 
-/** Kam dať focus po skoku na riadok: Nákup / MJ („Doplniť cenu“) alebo názov novej položky. */
-type Fokus = 'nakup' | 'predmet' | null
+/** Kam dať focus po skoku na riadok: Množstvo, Nákup / MJ („Doplniť cenu“) alebo názov novej položky. */
+type Fokus = PoleUpozornenia | 'predmet' | null
 
-export type HodnotaStavby = {
-  /** kód modulu (stavba-praca) */
+export type HodnotaKonfiguratora = {
+  /** kód modulu (`stavba-praca`, `dvere` …) */
   kod: string
+  /** číslo, názov a skupina modulu z katalógu (lib/moduly) */
+  katalog: ModulKatalog
   /** úpravy sú povolené (nie iba na čítanie ani uzamknutá verzia) */
   upravy: boolean
   zobrazenie: Zobrazenie
@@ -64,19 +67,24 @@ export type HodnotaStavby = {
    * asistenta) – detail jej ukáže pole Položka a MJ
    */
   skocNaPolozku: (id: string, moznosti?: { fokus?: boolean; nova?: boolean }) => void
-  /** ďalšia položka bez ceny (`nextMiss`) */
+  /** ďalšia položka bez ceny (`nextMiss`) – focus do Nákup / MJ */
   dalsiaBezCeny: (moznosti?: { odZaciatku?: boolean }) => void
+  /**
+   * ďalšia položka s upozornením – bez ceny alebo bez množstva (štítok stavu v hlavičke, „Zostáva doriešiť“, R52);
+   * focus do Množstva, ak chýba, inak do Nákup / MJ
+   */
+  dalsiaSUpozornenim: (moznosti?: { odZaciatku?: boolean }) => void
   /** rozbalenie sekcie / detailu (opacity 0 → 1, y −8 → 0, 220 ms) */
   animujRozbalenie: (prvok: Element) => void
-  /** koreň obsahu Stavby (mriežka, riadky) */
+  /** koreň obsahu konfigurátora (mriežka, riadky) */
   korenRef: RefObject<HTMLDivElement | null>
 }
 
-const KontextStavby = createContext<HodnotaStavby | null>(null)
+const KontextKonfiguratora = createContext<HodnotaKonfiguratora | null>(null)
 
-export function useStavba(): HodnotaStavby {
-  const h = use(KontextStavby)
-  if (!h) throw new Error('Stavba: komponent musí byť vnútri <StavbaProvider>.')
+export function useKonfigurator(): HodnotaKonfiguratora {
+  const h = use(KontextKonfiguratora)
+  if (!h) throw new Error('Konfigurátor: komponent musí byť vnútri <KonfiguratorProvider>.')
   return h
 }
 
@@ -87,27 +95,31 @@ function viditelnePole(koren: Element, kluc: string): HTMLElement | null {
 }
 
 /**
- * Stav konfigurátora Stavba pre obsah pod hlavičkou aj pre prvky mimo neho (hlavička modulu, plávajúci asistent):
- * zobrazenie Interné / Pre klienta, otvorené sekcie a detail, čip výmery, skoky na riadok a klávesové skratky
- * (Ctrl/Cmd + Z Späť, Ctrl/Cmd + Shift + Z Znova – iba keď sa neupravuje pole; Esc zavrie detail).
+ * Stav konfigurátora modulu `kod` (R49 – rovnaký pre všetkých 18 modulov) pre obsah pod hlavičkou aj pre prvky mimo
+ * neho (hlavička modulu, plávajúci asistent): zobrazenie Interné / Pre klienta, otvorené sekcie a detail, čip výmery,
+ * skoky na riadok a klávesové skratky (Ctrl/Cmd + Z Späť, Ctrl/Cmd + Shift + Z Znova – iba keď sa neupravuje pole;
+ * Esc zavrie detail).
  *
- * Obal patrí okolo celého prekrytia (`Prekrytie`), aby stav videla aj hlavička a slot `plavajuce`.
+ * Obal patrí okolo celého prekrytia (`Prekrytie`), aby stav videla aj hlavička a slot `plavajuce`. Stav patrí jednému
+ * modulu: iný modul = nový obal (`key={kod}` v `KonfiguratorModulu`), nič z neho nepretečie.
  */
-export function StavbaProvider({ children }: { children: ReactNode }) {
+export function KonfiguratorProvider({ kod, children }: { kod: string; children: ReactNode }) {
   const obchod = useObchod()
-  const kod = KOD_STAVBY
+  const katalog = modulPodlaKodu(kod)
+  if (!katalog) throw new Error(`Neznámy modul ${kod}.`)
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
 
   const [zobrazenie, setZobrazenie] = useState<Zobrazenie>('interne')
-  // predvolene otvorené sekcie s upozornením (bez ceny) – Handoff:188
+  // predvolene otvorené sekcie s upozornením (Handoff:188), inak prvá sekcia (R51)
   const [otvorene, setOtvorene] = useState<ReadonlySet<string>>(() => {
     const vm = obchod.stav().vysledok.moduly[kod]
-    return new Set(vm?.sekcie.filter((s) => s.bezCeny > 0).map((s) => s.sekciaId))
+    return vm ? predvoleneOtvoreneSekcie(vm) : new Set()
   })
   const [detail, setDetail] = useState<string | null>(null)
   const [aktivnaVymera, nastavAktivnuVymeru] = useState<string | null>(null)
   const [nove, setNove] = useState<ReadonlySet<string>>(() => new Set())
   const indexBezCeny = useRef(0)
+  const indexUpozornenia = useRef(0)
   const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
 
   // koreň obsahu a jeho animácie (rozbalenie, zvýraznenie riadku); nábeh `[data-rise]` pri otvorení robí rám
@@ -201,10 +213,10 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
       }
       blikni(riadok)
       if (fokus === null) return
-      const kluc = fokus === 'nakup' ? `c:${id}` : `pr:${id}`
+      const kluc = fokus === 'nakup' ? `c:${id}` : fokus === 'mnozstvo' ? `q:${id}` : `pr:${id}`
       let pole = viditelnePole(koren, kluc)
       // pod 1 280 px je Nákup / MJ iba v detaile riadku (Main:1666–1667)
-      if (!pole) {
+      if (!pole && fokus !== 'mnozstvo') {
         flushSync(() => setDetail(id))
         pole = viditelnePole(koren, kluc)
       }
@@ -229,6 +241,21 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
       if (!dalsia) return
       indexBezCeny.current = dalsia.dalsiIndex
       skoc(dalsia.id, 'nakup')
+    },
+    [obchod, kod, skoc],
+  )
+
+  const dalsiaSUpozornenim = useCallback(
+    ({ odZaciatku = false }: { odZaciatku?: boolean } = {}) => {
+      const vm = obchod.stav().vysledok.moduly[kod]
+      const zoznam = vm ? polozkySUpozornenim(vm) : []
+      const dalsia = dalsiaZoZoznamu(
+        zoznam.map((x) => x.id),
+        odZaciatku ? 0 : indexUpozornenia.current,
+      )
+      if (!dalsia) return
+      indexUpozornenia.current = dalsia.dalsiIndex
+      skoc(dalsia.id, zoznam.find((x) => x.id === dalsia.id)?.pole ?? 'nakup')
     },
     [obchod, kod, skoc],
   )
@@ -282,14 +309,15 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
   useKlavesyHistorie()
 
   // žiadosti zvonka (paleta, hlavička, rozcestník, Výmery); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
-  const spracuj = useEffectEvent((z: ZiadostStavby) => {
+  const spracuj = useEffectEvent((z: ZiadostKonfiguratora) => {
     if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : null)
     else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
+    else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
     else dalsiaBezCeny({ odZaciatku: z.odZaciatku })
   })
   useEffect(() => {
-    const odhlas = registrujStavbu((z) => spracuj(z))
-    const cakajuca = prevezmiCakajucu()
+    const odhlas = registrujModul(kod, (z) => spracuj(z))
+    const cakajuca = prevezmiCakajucu(kod)
     if (!cakajuca) return odhlas
     let vykonana = false
     const t = setTimeout(
@@ -303,26 +331,27 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
       clearTimeout(t)
       odhlas()
       // odpojenie pred vykonaním (StrictMode, rýchle zatvorenie): žiadosť znova čaká na ďalšie otvorenie
-      if (!vykonana) poziadajStavbu(cakajuca)
+      if (!vykonana) vratCakajucu(kod, cakajuca)
     }
-  }, [])
+  }, [kod])
 
   // akcie modulu v palete Ctrl K (idú cez žiadosti – vykonajú sa až po výbere, nie počas vykreslenia)
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
   const pocetBezCeny = useVysledok((v) => v.moduly[kod]?.bezCeny ?? 0)
   const akcie = useMemo<PolozkaPalety[]>(() => {
-    const druh = 'Akcia · Stavba – práca'
+    const druh = `Akcia · ${katalog.nazov}`
+    const skupina = katalog.skupina
     const out: PolozkaPalety[] = []
     if (pocetBezCeny > 0) {
       const ziadost = { druh: 'bezCeny', odZaciatku: false } as const
-      out.push({ id: 'akcia-bez-ceny', tag: '!', nazov: 'Ďalšia položka bez ceny', druh, skupina: 'stavba', odZnakov: 1, ciel: { akcia: () => poziadajStavbu(ziadost) } })
+      out.push({ id: 'akcia-bez-ceny', tag: '!', nazov: 'Ďalšia položka bez ceny', druh, skupina, odZnakov: 1, ciel: { akcia: () => poziadajModul(kod, ziadost) } })
     }
     out.push({
       id: 'akcia-zobrazenie',
       tag: '⇄',
       nazov: zobrazenie === 'interne' ? 'Zobrazenie pre klienta' : 'Interné zobrazenie',
       druh,
-      skupina: 'stavba',
+      skupina,
       odZnakov: 1,
       ciel: { akcia: () => nastavZobrazenie(zobrazenie === 'interne' ? 'klient' : 'interne') },
     })
@@ -333,19 +362,20 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
           tag: '+',
           nazov: `Pridať položku – ${s.nazov}`,
           druh,
-          skupina: 'stavba',
+          skupina,
           odZnakov: 1,
-          ciel: { akcia: () => poziadajStavbu({ druh: 'pridat', sekciaId: s.id }) },
+          ciel: { akcia: () => poziadajModul(kod, { druh: 'pridat', sekciaId: s.id }) },
         })
       }
     }
     return out
-  }, [pocetBezCeny, zobrazenie, upravy, sekcie, nastavZobrazenie])
+  }, [kod, katalog, pocetBezCeny, zobrazenie, upravy, sekcie, nastavZobrazenie])
   usePolozkyPalety(akcie)
 
-  const hodnota = useMemo<HodnotaStavby>(
+  const hodnota = useMemo<HodnotaKonfiguratora>(
     () => ({
       kod,
+      katalog,
       upravy,
       zobrazenie,
       nastavZobrazenie,
@@ -361,11 +391,13 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
       pridajPolozku,
       skocNaPolozku,
       dalsiaBezCeny,
+      dalsiaSUpozornenim,
       animujRozbalenie,
       korenRef,
     }),
     [
       kod,
+      katalog,
       upravy,
       zobrazenie,
       nastavZobrazenie,
@@ -380,9 +412,10 @@ export function StavbaProvider({ children }: { children: ReactNode }) {
       pridajPolozku,
       skocNaPolozku,
       dalsiaBezCeny,
+      dalsiaSUpozornenim,
       animujRozbalenie,
       korenRef,
     ],
   )
-  return <KontextStavby value={hodnota}>{children}</KontextStavby>
+  return <KontextKonfiguratora value={hodnota}>{children}</KontextKonfiguratora>
 }

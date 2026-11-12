@@ -44,6 +44,14 @@ export function castiVyrazu(vyraz: string, vymery: readonly Vymera[]): CastVyraz
   })
 }
 
+/**
+ * Ukázať pás „Výmery bytu“ v module (R50)? Áno, ak má modul aspoň jednu položku s väzbou na výmeru (aj prerušenou –
+ * „vrátiť väzbu“ ju obnoví). Počíta sa z obchodu, takže pás sa objaví s prvou väzbou a zmizne s poslednou.
+ */
+export function maVazbyNaVymery(polozky: readonly Pick<Polozka, 'vazba'>[]): boolean {
+  return polozky.some((p) => p.vazba !== null)
+}
+
 /** Počet položiek naviazaných priamo na výmeru: aktívne väzby a prerušené (ručne prepísané). */
 export function pocetVazieb(polozky: readonly Polozka[], kod: string): { aktivne: number; prerusene: number } {
   let aktivne = 0

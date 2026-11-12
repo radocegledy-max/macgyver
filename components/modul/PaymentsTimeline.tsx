@@ -9,7 +9,7 @@ import { eur, prirazkaVPoli } from '@/lib/kalkulacia'
 import { odstranSplatku, pridajSplatkuDoSuctu } from '@/lib/operacie'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { Pole, PoleTextu } from './Pole'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 function Suma({ hodnota }: { hodnota: Cislo }) {
   const ref = useRoll<HTMLSpanElement>(hodnota, eur)
@@ -31,7 +31,7 @@ function Suma({ hodnota }: { hodnota: Cislo }) {
  * dostane zvyšok do 100 %. Každá zmena je operácia (jedno Späť); iba na čítanie bez úprav.
  */
 export function PaymentsTimeline() {
-  const { kod, upravy, zapis, vykonaj } = useStavba()
+  const { kod, upravy, zapis, vykonaj } = useKonfigurator()
   const obchod = useObchod()
   const platby = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.platby)
   const splatky = useVysledok((v) => v.moduly[kod]?.splatky)

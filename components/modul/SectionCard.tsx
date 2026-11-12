@@ -10,10 +10,12 @@ import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie 
 import { eur, pct, plural } from '@/lib/kalkulacia'
 import { stitokBezCeny } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 export type SectionCardProps = {
   sekcia: VysledokSekcie
+  /** prístupný názov regiónu – názov sekcie, pri rovnakých názvoch v module s poradovým číslom (`nazvyRegionovSekcii`) */
+  nazovRegionu: string
   /** položky sekcie v poradí (id → položka a výsledok enginu) */
   polozky: readonly Polozka[]
   vysledokModulu: VysledokModulu
@@ -45,6 +47,7 @@ function RolovanaSuma({ hodnota, className }: { hodnota: Cislo; className: strin
  */
 export function SectionCard({
   sekcia,
+  nazovRegionu,
   polozky,
   vysledokModulu,
   cisla,
@@ -54,7 +57,7 @@ export function SectionCard({
   vymery,
   nazovVymery,
 }: SectionCardProps) {
-  const { otvorene, prepniSekciu, animujRozbalenie, upravy, pridajPolozku } = useStavba()
+  const { otvorene, prepniSekciu, animujRozbalenie, upravy, pridajPolozku } = useKonfigurator()
   const ref = useRef<HTMLElement>(null)
   const otvorena = otvorene.has(sekcia.sekciaId)
 
@@ -68,7 +71,7 @@ export function SectionCard({
   }
 
   return (
-    <section ref={ref} data-rise data-sec={sekcia.sekciaId} className="rounded-3xl bg-card elev-card" aria-label={sekcia.nazov}>
+    <section ref={ref} data-rise data-sec={sekcia.sekciaId} className="rounded-3xl bg-card elev-card" aria-label={nazovRegionu}>
       <h3 className="m-0">
         <button
           type="button"

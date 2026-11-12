@@ -61,7 +61,7 @@ async function otvor(page: Page) {
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, '/modul/stavba-praca')
   await pockajNaHydrataciu(page)
-  await expect(page.locator('[data-rz="stavba"][data-pripravene]')).toBeVisible()
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
 }
 
 const fab = (page: Page) => page.locator('[data-rz="fab"]')
@@ -202,7 +202,7 @@ test.describe('príkazový riadok', () => {
     await expect(vysledok(page)).toHaveCount(0)
     await expect(prikaz(page)).toHaveValue('')
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne('8 893,58 €'))
-    await expect(page.locator('[data-rz="stavba"]').getByRole('button', { name: /^Späť/ })).toBeDisabled()
+    await expect(page.locator('[data-rz="konfigurator"]').getByRole('button', { name: /^Späť/ })).toBeDisabled()
   })
 
   test('nerozpoznaný príkaz – veta z R27', async ({ page }) => {

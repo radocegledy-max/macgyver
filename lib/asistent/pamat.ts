@@ -1,6 +1,6 @@
 /**
  * Pamäť asistenta počas práce s jednou verziou rozpočtu (jeden obchod): čo sa už hľadalo a čo používateľ zamietol.
- * Prežije zatvorenie a znovuotvorenie Stavby aj prepnutie Interné / Pre klienta (obchod ostáva), zabudne sa s obchodom
+ * Prežije zatvorenie a znovuotvorenie modulu aj prepnutie Interné / Pre klienta (obchod ostáva), zabudne sa s obchodom
  * (iná verzia, obnovenie stránky).
  *
  * - `overene` – položky, pre ktoré hľadanie ceny v katalógu a histórii (bez AI) nenašlo zdroj,

@@ -10,10 +10,10 @@ export const ID_NADPISU_MODULU = 'nadpis-modulu'
 export type ModuleHeaderProps = {
   hlavicka: PohladHlavicky
   /**
-   * Skok na ďalšiu položku bez ceny (Stavba, Main:383–386). S ním je stav „N položiek bez ceny“ tlačidlo
-   * so šípkou; bez neho iba štítok.
+   * Skok na ďalšiu položku s upozornením – bez ceny alebo bez množstva (Main:383–386, R52). S ním je stav
+   * „N položiek bez ceny“ / „chýbajú množstvá“ tlačidlo so šípkou; bez neho iba štítok.
    */
-  naDalsiuBezCeny?: () => void
+  naDalsiuSUpozornenim?: () => void
 }
 
 /**
@@ -22,7 +22,7 @@ export type ModuleHeaderProps = {
  * (v dizajne iba pri Stavbe – zadanie ich chce všade); Zhrnutie (modul 19) ich nemá.
  * `[data-rise]` = nábeh obsahu pri zdieľanom prechode; `hdr-icon` = cieľ letiacej ikony.
  */
-export function ModuleHeader({ hlavicka, naDalsiuBezCeny }: ModuleHeaderProps) {
+export function ModuleHeader({ hlavicka, naDalsiuSUpozornenim }: ModuleHeaderProps) {
   const { stav, sucty } = hlavicka
   return (
     // role="none": <header> mimo sekčného obsahu by bol druhý „banner“ vnorený v prekrytí (axe landmark-banner-is-top-level)
@@ -42,13 +42,14 @@ export function ModuleHeader({ hlavicka, naDalsiuBezCeny }: ModuleHeaderProps) {
         </span>
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-(--g-ink)">{hlavicka.nadtitul}</p>
+          {/* wrap-break-word: dlhé jednoslovné názvy („Elektrospotrebiče“) pri 390 px nepretečú z karty; kratšie bez zmeny */}
           <h1
             id={ID_NADPISU_MODULU}
-            className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight @tab:text-[34px] @tab:leading-[42px] @desk:text-[40px] @desk:leading-[48px]"
+            className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight wrap-break-word @tab:text-[34px] @tab:leading-[42px] @desk:text-[40px] @desk:leading-[48px]"
           >
             {hlavicka.nazov}
           </h1>
-          {stav && <Stav stav={stav} naDalsiuBezCeny={naDalsiuBezCeny} />}
+          {stav && <Stav stav={stav} naDalsiuSUpozornenim={naDalsiuSUpozornenim} />}
         </div>
       </div>
       {sucty && <LiveTotals sucty={sucty} sadzbaDph={hlavicka.sadzbaDph} />}
@@ -56,12 +57,12 @@ export function ModuleHeader({ hlavicka, naDalsiuBezCeny }: ModuleHeaderProps) {
   )
 }
 
-function Stav({ stav, naDalsiuBezCeny }: { stav: NonNullable<PohladHlavicky['stav']>; naDalsiuBezCeny?: (() => void) | undefined }) {
-  if (stav.druh === 'upozornenie' && stav.bezCeny > 0 && naDalsiuBezCeny) {
+function Stav({ stav, naDalsiuSUpozornenim }: { stav: NonNullable<PohladHlavicky['stav']>; naDalsiuSUpozornenim?: (() => void) | undefined }) {
+  if (stav.druh === 'upozornenie' && (stav.bezCeny > 0 || stav.bezMnozstva > 0) && naDalsiuSUpozornenim) {
     return (
       <button
         type="button"
-        onClick={naDalsiuBezCeny}
+        onClick={naDalsiuSUpozornenim}
         className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-warn-soft px-4 text-sm font-semibold text-warn-ink"
       >
         <span aria-hidden="true" className="size-2 rounded-full bg-warn" />

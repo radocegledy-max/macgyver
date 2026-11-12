@@ -1,7 +1,7 @@
 'use client'
 
 import { Segmented } from '@/components/ui/Segmented'
-import { useStavba, type Zobrazenie } from './StavbaKontext'
+import { useKonfigurator, type Zobrazenie } from './KonfiguratorKontext'
 
 const MOZNOSTI = [
   { value: 'interne', label: 'Interné' },
@@ -13,7 +13,7 @@ const MOZNOSTI = [
  * pre klienta (vykreslí ho zo serverom zostaveného objektu bez nákupných cien – R40).
  */
 export function ViewToggle() {
-  const { zobrazenie, nastavZobrazenie } = useStavba()
+  const { zobrazenie, nastavZobrazenie } = useKonfigurator()
   return (
     <Segmented<Zobrazenie> label="Zobrazenie" value={zobrazenie} onChange={nastavZobrazenie} options={MOZNOSTI} className="ml-auto" />
   )

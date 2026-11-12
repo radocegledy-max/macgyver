@@ -78,6 +78,26 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": "<prikaz>pridaj montáž LED pásu",
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_polozky",
+              "vstup": {
+                "modul": "svietidla",
+                "sekciaId": "{{sekcia:Svietidlá}}",
+                "polozky": [{ "predmet": "Montáž LED pásu", "mj": "m" }],
+                "dovod": "LED pásy v kúpeľni a v izbe treba namontovať."
+              }
+            }
+          ]
+        },
+        { "text": "Navrhujem pridať montáž LED pásu do sekcie Svietidlá. Cenu a množstvo doplňte." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "<prikaz>qwerty",
       "kroky": [{ "text": "" }]
     },

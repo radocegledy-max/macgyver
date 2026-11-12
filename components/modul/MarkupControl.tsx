@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { prirazkaVPoli } from '@/lib/kalkulacia'
 import { useRozpocet } from '@/lib/store/react'
 import { Pole } from './Pole'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 /** Značka histórie: celé ťahanie posuvníka (zmeny do 900 ms) = jeden krok Späť (Main:1630). */
 export const ZNACKA_POSUVNIKA = 'mk'
@@ -14,7 +14,7 @@ export const ZNACKA_POSUVNIKA = 'mk'
  * histórie (značka `mk`); presné pole ide bez značky. Mení iba položky `inherit` (počíta engine).
  */
 export function MarkupControl() {
-  const { kod, zapis, upravy } = useStavba()
+  const { kod, zapis, upravy } = useKonfigurator()
   const prirazka = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.prirazka ?? '0')
   const id = useId()
   const vPoli = prirazkaVPoli(prirazka)

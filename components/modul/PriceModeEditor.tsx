@@ -7,7 +7,7 @@ import { poliaEditora, rezimEditora, ukazovateleDetailu, type RezimEditora } fro
 import { zmenRezim } from '@/lib/operacie'
 import { useObchod } from '@/lib/store/react'
 import { Pole } from './Pole'
-import { useStavba } from './StavbaKontext'
+import { useKonfigurator } from './KonfiguratorKontext'
 
 const REZIMY = [
   { value: 'prirazka', label: 'Nákup + prirážka' },
@@ -28,7 +28,7 @@ export type PriceModeEditorProps = {
  */
 export function PriceModeEditor({ polozka, vysledok, prirazkaModulu }: PriceModeEditorProps) {
   const obchod = useObchod()
-  const { kod, upravy, zapis, vykonaj } = useStavba()
+  const { kod, upravy, zapis, vykonaj } = useKonfigurator()
   const ukazovatele = ukazovateleDetailu(vysledok)
   return (
     <div>

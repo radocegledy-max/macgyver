@@ -6,9 +6,9 @@ pripraví zákazku (zo vzoru, prázdnu, z Excelu alebo sprievodcom s AI plánom)
 AI asistent (Claude API) iba navrhuje – každý návrh sa zobrazí ako rozdiel z výpočtového enginu a zapíše sa až po
 Prijať. Celé UI je po slovensky.
 
-- **Obrazovky:** rozcestník s 3D maketou bytu, konfigurátor „1 · Stavba – práca“ (mriežka, režimy ceny, výmery
-  a väzby, poznámky, termín, splátky, asistent, náhľad pre klienta), hlavičky a súčty modulov 2 – 18, Zhrnutie, Výmery,
-  Prehľad zákaziek a verzií, sprievodca nového rozpočtu, Nastavenia, Používatelia, Môj účet.
+- **Obrazovky:** rozcestník s 3D maketou bytu, konfigurátory 1 – 18 (jeden konfigurátor podľa vzoru „1 · Stavba –
+  práca“: mriežka, režimy ceny, výmery a väzby, poznámky, termín, splátky, asistent, náhľad pre klienta), Zhrnutie,
+  Výmery, Prehľad zákaziek a verzií, sprievodca nového rozpočtu, Nastavenia, Používatelia, Môj účet.
 - **Technológie:** Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS 4, PostgreSQL 16 + Drizzle,
   Better Auth, decimal.js, Zod, Claude API (`@anthropic-ai/sdk`), Playwright (testy aj PDF), ExcelJS, Vitest.
 - **Prevádzka:** https://macguyver.napadovo.sk – systemd služba v dvoch striedajúcich sa slotoch za nginx, nočná
@@ -19,9 +19,9 @@ Prijať. Celé UI je po slovensky.
 | Súbor | Na čo |
 |---|---|
 | `docs/PRAVIDLA-VYVOJA.md` | **záväzné pravidlá vývoja** (zdieľaný ostrý server, porty, databázy, pravidlá kódu) |
-| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R42), architektúra, dáta, bezpečnosť |
+| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R52), architektúra, dáta, bezpečnosť |
 | `docs/NASADENIE.md` | ako aplikácia beží, aktualizácia, zálohy a obnova, logy, čo robiť pri výpadku |
-| `docs/moduly/stavba.md` | modul Stavba ako vzor pre konfigurátory 2 – 18: čo je generické, čo špecifické, postup |
+| `docs/moduly/stavba.md` | generický konfigurátor modulov 1 – 18 (Stavba ako vzor): ako je poskladaný, čo ostáva špecifické pre Stavbu, kam pridať ďalšie údaje položky |
 | `docs/analyza/` | rozbor dizajnu a Excelu, zlaté súčty a mapovanie importu |
 | `docs/dizajn/artboardy/` | záväzný dizajn (`Main.dc.html`, `Handoff.dc.html`, `rozpocet.css`) a referenčné snímky |
 | `docs/zdroj/` | Excel klienta (vzorová zákazka), `stavba.seed.json`, chyby v Exceli |

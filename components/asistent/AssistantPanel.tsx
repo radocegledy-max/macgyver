@@ -16,7 +16,7 @@ const FOKUSOVATELNE = 'button:not([disabled]), input:not([disabled]), [href], [t
 
 /**
  * Panel „Asistent a kontrola“ (Main:750–832). Od 768 px vysúvací panel vpravo (460 px, `inset-y-3 right-3`), ktorý
- * prekrýva časť obsahu, ale Stavba vedľa neho ostáva ovládateľná – nemodálny dialóg (aj „Ukázať riadok“ funguje pri
+ * prekrýva časť obsahu, ale konfigurátor vedľa neho ostáva ovládateľný – nemodálny dialóg (aj „Ukázať riadok“ funguje pri
  * otvorenom paneli). Pod 768 px prekrýva celé prekrytie – modálny dialóg: obsah pod ním je `inert` a Tab neopustí panel.
  *
  * Otvorenie: opacity 0 → 1, x 36 → 0, 240 ms `outCubic` (Main:1685); focus do príkazového poľa. Zatvorenie (krížik,
