@@ -36,6 +36,8 @@ export const pouzivatel = pgTable(
     twoFactorEnabled: boolean('dvojfaktor_zapnuty').notNull().default(false),
     // vlastné pole: po založení a po resete hesla adminom ho pustí iba na zmenu hesla
     musiZmenitHeslo: boolean('musi_zmenit_heslo').notNull().default(false),
+    // vlastné pole: čas posledného prihlásenia (vznik relácie) pre správu používateľov; null = neznámy
+    poslednePrihlasenie: casovaPeciatka('posledne_prihlasenie'),
   },
   (t) => [check('pouzivatel_rola_platna', sql`${t.role} in ('admin', 'rozpoctar', 'citatel')`)],
 )

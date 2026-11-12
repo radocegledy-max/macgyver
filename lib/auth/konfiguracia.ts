@@ -1,8 +1,9 @@
-import { betterAuth, type BetterAuthOptions } from 'better-auth'
+import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 import { admin, twoFactor } from 'better-auth/plugins'
+import { eq, sql } from 'drizzle-orm'
 import type { Databaza } from '../db/klient.ts'
 import { dvojfaktor, obmedzeniePokusov, overenie, pouzivatel, relacia, ucetPrihlasenia } from '../db/schema/auth.ts'
 import { PREDPONA_COOKIES } from './cesty.ts'
@@ -39,6 +40,32 @@ export type NastaveniaAuth = {
   trustedOrigins: string[]
   /** Secure cookies (HTTPS). */
   bezpecneCookies: boolean
+}
+
+/**
+ * Čas posledného prihlásenia (správa používateľov). Hook beží za pluginom two-factor: pri čakajúcom 2FA
+ * plugin reláciu zahodí (`newSession = null`) a čas sa zapíše až po overení kódu. Stĺpec `zmenene` ostáva –
+ * prihlásenie nie je zmena používateľa.
+ */
+function poslednePrihlasenie(db: Databaza) {
+  return {
+    id: 'posledne-prihlasenie',
+    hooks: {
+      after: [
+        {
+          matcher: (ctx) => Boolean(ctx.path?.startsWith('/sign-in') || ctx.path?.startsWith('/two-factor/verify')),
+          handler: createAuthMiddleware(async (ctx) => {
+            const id = ctx.context.newSession?.user.id
+            if (!id) return
+            await db
+              .update(pouzivatel)
+              .set({ poslednePrihlasenie: new Date(), updatedAt: sql`${pouzivatel.updatedAt}` })
+              .where(eq(pouzivatel.id, id))
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin
 }
 
 export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookies }: NastaveniaAuth) {
@@ -159,6 +186,7 @@ export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookie
         defaultBanReason: 'Deaktivovaný administrátorom',
         bannedUserMessage: 'Účet je deaktivovaný. Obráťte sa na administrátora.',
       }),
+      poslednePrihlasenie(db),
       // musí byť posledný: cookies z auth.api v server actions a route handleroch (predĺženie relácie);
       // v RSC predĺženie preskočí, lebo tam cookies zapísať nejde
       nextCookies(),
