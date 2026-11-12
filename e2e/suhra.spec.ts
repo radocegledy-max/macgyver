@@ -75,7 +75,7 @@ const fab = (page: Page) => page.locator('[data-rz="fab"]')
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Asistent a kontrola' })
 
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, `/modul/${kod}`)
   await pripraveny(page, kod)

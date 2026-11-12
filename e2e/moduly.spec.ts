@@ -83,7 +83,7 @@ function poOperaciach(r: Rozpocet, operacie: (r: Rozpocet) => Operacia[]) {
 }
 
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
-  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
   await expect(page).toHaveURL(/\/$/)
   await otvorStranku(page, `/modul/${kod}`)
   await pripraveny(page, kod)
@@ -102,7 +102,7 @@ test.describe('moduly 2 – 18', () => {
   for (const z of ZLATE.filter((m) => m.poradie >= 2)) {
     const katalog = MODULY.find((m) => m.kod === z.kod)!
     test(`${z.poradie} · ${katalog.nazov}: dlaždica, zlaté súčty, ${z.pocetPoloziek} položiek, Pre klienta`, async ({ page }) => {
-      await otvorStranku(page, `/zakazky/${zakazkaId}`)
+      await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
       await expect(page).toHaveURL(/\/$/)
       await page.locator(`[data-rz="hub"] [data-tile="${katalog.cislo}"]`).click()
       await expect(page).toHaveURL(`/modul/${z.kod}`)
@@ -216,7 +216,7 @@ test.describe('hlbšie testy pri 1440 px', () => {
 
   test('Klimatizácie: „Zostáva doriešiť“ otvorí modul na prvej položke bez množstva; doplnenie zníži počet', async ({ page }) => {
     const kod = 'klimatizacie'
-    await otvorStranku(page, `/zakazky/${zakazkaId}`)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await page.locator('[data-rz="todo"]').getByRole('button', { name: /Klimatizácie/ }).click()
     await expect(page).toHaveURL(`/modul/${kod}`)
     await pripraveny(page, kod)
