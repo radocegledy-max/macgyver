@@ -14,6 +14,24 @@ export function dnesnyDatum(teraz: Date = new Date()): string {
 }
 
 /**
+ * Hranica starej ceny (Správa → Ceny a prirážky): deň pred `mesiacov` kalendárnymi mesiacmi k dátumu `dnes`
+ * (31. 8. − 6 mesiacov = 28. 2.). Cena platná od skoršieho dňa je stará.
+ */
+export function hranicaStarejCeny(mesiacov: number, dnes: string = dnesnyDatum()): string {
+  const [r, m, d] = dnes.split('-').map(Number) as [number, number, number]
+  const index = r * 12 + (m - 1) - mesiacov
+  const rok = Math.floor(index / 12)
+  const mesiac = index - rok * 12 + 1
+  const posledny = new Date(Date.UTC(rok, mesiac, 0)).getUTCDate()
+  return `${String(rok).padStart(4, '0')}-${String(mesiac).padStart(2, '0')}-${String(Math.min(d, posledny)).padStart(2, '0')}`
+}
+
+/** Je cena stará? (platí od dňa pred hranicou; bez ceny alebo bez hranice nie) */
+export function jeStaraCena(platnostOd: string | null, hranica: string | null): boolean {
+  return platnostOd !== null && hranica !== null && platnostOd < hranica
+}
+
+/**
  * Aktuálna cena k dátumu = záznam s najneskorším `platnostOd` ≤ dátum; pri rovnakom dátume neskôr zapísaný
  * (`vytvorene`, potom id). Cena s budúcou platnosťou sa ešte nepoužije. Žiadna platná cena → null.
  */

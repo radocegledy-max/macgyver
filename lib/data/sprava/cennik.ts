@@ -11,6 +11,8 @@ import {
   aktualnaCena,
   cenaZmenenaOPercento,
   dnesnyDatum,
+  hranicaStarejCeny,
+  jeStaraCena,
   predajCennika,
   rezimCeny,
   zhodaHladania,
@@ -20,7 +22,7 @@ import {
 } from '@/lib/cennik'
 import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { dodavatel, katalogCena, katalogPolozka, modul, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
+import { dodavatel, katalogCena, katalogPolozka, modul, nastavenia, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { ZdrojZmeny } from '@/lib/db/typy'
 import type { Cislo } from '@/lib/kalkulacia'
 import type {
@@ -585,7 +587,17 @@ async function aktualneCeny(tx: DbAleboTransakcia, ids: readonly string[], datum
   return mapa
 }
 
-function polozkaKonfiguratora(r: RiadokSDodavatelom, ceny: CenaVyberu | null, prirazka: Cislo): PolozkaKonfiguratora {
+/**
+ * Upozornenie na starú cenu (Správa → Ceny a prirážky): po koľkých mesiacoch a hranica k dátumu (cena platná od
+ * skoršieho dňa je stará); vypnuté → null.
+ */
+export async function staraCenaDb(tx: DbAleboTransakcia, datum: string = dnesnyDatum()): Promise<{ mesiacov: number; hranica: string } | null> {
+  const [n] = await tx.select({ m: nastavenia.staraCenaMesiacov }).from(nastavenia).where(eq(nastavenia.id, 1))
+  const mesiacov = n?.m ?? null
+  return mesiacov === null ? null : { mesiacov, hranica: hranicaStarejCeny(mesiacov, datum) }
+}
+
+function polozkaKonfiguratora(r: RiadokSDodavatelom, ceny: CenaVyberu | null, prirazka: Cislo, hranica: string | null): PolozkaKonfiguratora {
   const k = r.k
   const cena = ceny ? { nakupMj: ceny.nakupMj, cennikovaCena: ceny.cennikovaCena, rabat: ceny.rabat } : null
   const predaj = predajCennika(cena, prirazka)
@@ -606,6 +618,7 @@ function polozkaKonfiguratora(r: RiadokSDodavatelom, ceny: CenaVyberu | null, pr
     rezim: predaj.rezim,
     nakupMj: predaj.nakupMj,
     predajMj: predaj.predajMj,
+    staraCena: predaj.rezim !== 'bezCeny' && jeStaraCena(ceny?.platnostOd ?? null, hranica),
   }
 }
 
@@ -627,7 +640,8 @@ export async function cennikModuluDb(
     .select({ id: sablonaSekcie.id, nazov: sablonaSekcie.nazov, poradie: sablonaSekcie.poradie })
     .from(sablonaSekcie)
     .where(and(eq(sablonaSekcie.modulKod, modulKod), eq(sablonaSekcie.aktivna, true)))
-  const polozky = riadky.map((r) => polozkaKonfiguratora(r, aktualnaCena(ceny.get(r.k.id) ?? [], datum), prirazka))
+  const staraCena = await staraCenaDb(tx, datum)
+  const polozky = riadky.map((r) => polozkaKonfiguratora(r, aktualnaCena(ceny.get(r.k.id) ?? [], datum), prirazka, staraCena?.hranica ?? null))
   const dodavatelia = new Map<string, DodavatelOdkaz>()
   for (const p of polozky) if (p.dodavatel) dodavatelia.set(p.dodavatel.id, p.dodavatel)
   return {
@@ -637,6 +651,7 @@ export async function cennikModuluDb(
     sekcie: zoskupDoSekcii(polozky, sablona),
     dodavatelia: [...dodavatelia.values()].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk')),
     pocetPoloziek: polozky.length,
+    staraCena,
   }
 }
 
@@ -663,8 +678,9 @@ export async function hladajVCennikuDb(
     .slice(0, limit)
   const ceny = await aktualneCeny(tx, riadky.map((r) => r.k.id), datum)
   const { moduly, globalna } = await prirazkyModulov(tx)
+  const hranica = (await staraCenaDb(tx, datum))?.hranica ?? null
   return riadky.map((r) => {
     const prirazka = r.k.modulKod === moznosti.modulKod && moznosti.prirazka ? moznosti.prirazka : ((r.k.modulKod ? moduly.get(r.k.modulKod) : undefined) ?? globalna)
-    return polozkaKonfiguratora(r, aktualnaCena(ceny.get(r.k.id) ?? [], datum), prirazka)
+    return polozkaKonfiguratora(r, aktualnaCena(ceny.get(r.k.id) ?? [], datum), prirazka, hranica)
   })
 }

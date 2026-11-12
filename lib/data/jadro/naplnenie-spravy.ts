@@ -18,6 +18,9 @@
  *   prázdny; názov z miestností vzoru, inak prázdny.
  * - **nastavenia konfigurátorov**: 18 modulov (poradie podľa lib/moduly, zobrazené, zapnuté v novej zákazke,
  *   predvolená prirážka = prirážka modulu vzoru), iba chýbajúce.
+ * - **predvolené texty konfigurátorov** (poznámky, termín, splátky novej zákazky) = poznámky, termín (dohodou s textom
+ *   vzoru; dátumy vzoru sa neprenášajú) a splátky modulu vzoru – pole sa doplní, iba ak má predvolenú hodnotu (žiadne
+ *   poznámky, termín dohodou bez textu, žiadne splátky) a v AuditLogu k nemu nie je záznam (ako pri cenníku).
  *
  * Všetko v jednej transakcii so zámkom; každý zápis ide do AuditLogu so zdrojom `system` a operáciou
  * `sprava.naplnenie`.
@@ -29,6 +32,7 @@ import type { Databaza, DbAleboTransakcia } from '@/lib/db/klient'
 import type { VerziaRozpoctuRiadok } from '@/lib/db/typy'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { auditLog, katalogPolozka, mernaJednotka, miestnost, nastavenieModulu, polozka, sablonaMiestnosti, sablonaSekcie } from '@/lib/db/schema'
+import type { Termin } from '@/lib/kalkulacia'
 import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { rozpocetZRiadkov } from './prevod'
@@ -71,7 +75,13 @@ export type VysledokNaplnenia = {
   merneJednotky: number
   sablonyMiestnosti: number
   nastaveniaModulov: number
+  /** konfigurátory, ktorým sa doplnili predvolené texty, a počty doplnených polí */
+  predvoleneTexty: { moduly: number } & Record<PoleTextov, number>
 }
+
+/** Polia predvolených textov konfigurátora (názvy ako v AuditLogu) a kľúče vo výsledku. */
+const POLIA_TEXTOV = { predvolenePoznamky: 'poznamky', predvolenyTermin: 'terminy', predvolenePlatby: 'platby' } as const
+type PoleTextov = (typeof POLIA_TEXTOV)[keyof typeof POLIA_TEXTOV]
 
 function klucKatalogu(modulKod: string, nazov: string, mj: string): string {
   return `${modulKod}\u0000${nazov.trim().toLowerCase()}\u0000${mj.trim().toLowerCase()}`
@@ -123,6 +133,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
       merneJednotky: 0,
       sablonyMiestnosti: 0,
       nastaveniaModulov: 0,
+      predvoleneTexty: { moduly: 0, poznamky: 0, terminy: 0, platby: 0 },
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
@@ -136,6 +147,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
     }
     await naplnMerneJednotky(tx, vysledok, audit, zaznam, ktoId)
     await naplnNastaveniaModulov(tx, vzor, vysledok, audit, zaznam, ktoId)
+    if (vzor) await naplnPredvoleneTexty(tx, vzor, vysledok, audit, zaznam, ktoId)
     await zapisAudit(tx, audit)
     return vysledok
   })
@@ -380,6 +392,52 @@ async function naplnNastaveniaModulov(
   }
 }
 
+/** Termín vzoru pre novú zákazku: dohodou s textom vzoru (konkrétne dátumy jednej zákazky sa neprenášajú). */
+export function terminPreNovuZakazku(t: Termin): Termin {
+  return { rezim: 'dohoda', od: null, do: null, text: t.text.trim().slice(0, 500) }
+}
+
+async function naplnPredvoleneTexty(
+  tx: DbAleboTransakcia,
+  vzor: Vzor,
+  vysledok: VysledokNaplnenia,
+  audit: ZaznamAuditu[],
+  zaznam: Zaznam,
+  ktoId: string | null,
+): Promise<void> {
+  const riadky = new Map((await tx.select().from(nastavenieModulu)).map((r) => [r.modulKod, r]))
+  const polia = Object.keys(POLIA_TEXTOV) as (keyof typeof POLIA_TEXTOV)[]
+  const zapisane = new Set(
+    (
+      await tx
+        .selectDistinct({ id: auditLog.entitaId, pole: auditLog.pole })
+        .from(auditLog)
+        .where(and(eq(auditLog.entita, 'nastavenie_modulu'), inArray(auditLog.pole, polia)))
+    ).map((r) => `${r.id}\u0000${r.pole}`),
+  )
+  for (const m of vzor.moduly) {
+    const r = riadky.get(m.kod)
+    if (!r) continue
+    const volne = (pole: keyof typeof POLIA_TEXTOV) => !zapisane.has(`${m.kod}\u0000${pole}`)
+    const zmeny: Partial<Pick<typeof r, keyof typeof POLIA_TEXTOV>> = {}
+    const poznamky = m.poznamky.map((x) => x.trim()).filter((x) => x !== '').slice(0, 50)
+    if (r.predvolenePoznamky.length === 0 && poznamky.length > 0 && volne('predvolenePoznamky')) zmeny.predvolenePoznamky = poznamky
+    const termin = terminPreNovuZakazku(m.termin)
+    const terminPrazdny = r.predvolenyTermin.rezim === 'dohoda' && (r.predvolenyTermin.text ?? '') === '' && !r.predvolenyTermin.od && !r.predvolenyTermin.do
+    if (terminPrazdny && termin.text !== '' && volne('predvolenyTermin')) zmeny.predvolenyTermin = termin
+    const platby = m.platby.slice(0, 20).map((p) => ({ podiel: p.podiel, udalost: p.udalost.slice(0, 300) }))
+    if (r.predvolenePlatby.length === 0 && platby.length > 0 && volne('predvolenePlatby')) zmeny.predvolenePlatby = platby
+    const zmenene = Object.keys(zmeny) as (keyof typeof POLIA_TEXTOV)[]
+    if (zmenene.length === 0) continue
+    await tx.update(nastavenieModulu).set({ ...zmeny, zmenilId: ktoId }).where(eq(nastavenieModulu.modulKod, m.kod))
+    vysledok.predvoleneTexty.moduly += 1
+    for (const pole of zmenene) {
+      vysledok.predvoleneTexty[POLIA_TEXTOV[pole]] += 1
+      audit.push(zaznam('nastavenie_modulu', m.kod, pole, r[pole], zmeny[pole]))
+    }
+  }
+}
+
 /** Riadky výpisu skriptu: čo naplnenie doplnilo. */
 export function popisNaplnenia(v: VysledokNaplnenia): string[] {
   const riadky: string[] = []
@@ -395,7 +453,9 @@ export function popisNaplnenia(v: VysledokNaplnenia): string[] {
   if (v.merneJednotky > 0) riadky.push(`merné jednotky: ${v.merneJednotky}`)
   if (v.sablonyMiestnosti > 0) riadky.push(`šablóny miestností: ${v.sablonyMiestnosti}`)
   if (v.nastaveniaModulov > 0) riadky.push(`nastavenia konfigurátorov: ${v.nastaveniaModulov}`)
-  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov
+  const t = v.predvoleneTexty
+  if (t.moduly > 0) riadky.push(`predvolené texty konfigurátorov: ${t.moduly} (poznámky ${t.poznamky}, termín ${t.terminy}, splátky ${t.platby})`)
+  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly
   if (doplnene === 0) riadky.push('Nič nebolo treba doplniť.')
   return riadky
 }

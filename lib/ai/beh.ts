@@ -5,7 +5,7 @@
  * Register záznamov je poistka pravidla „cena iba so zdrojom“: nástroj `navrhni_cenu` prijme iba `zdrojId`, ktorý
  * v tomto behu vrátil `hladaj_v_katalogu` alebo `historia_podobnych_zakaziek`, a cenu vezme zo záznamu – nie od modelu.
  */
-import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
+import type { Cislo, MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
 import type { Operacia } from '@/lib/operacie'
 
 import type { HistorickaCena, KatalogovaPolozka } from './ceny'
@@ -57,7 +57,7 @@ export type KontextBehu = {
   /** dnešný dátum v Europe/Bratislava, RRRR-MM-DD */
   dnes: string
   noveId: () => string
-  minimalnaPrirazka: Cislo | null
+  minimalnaPrirazka: MinimalnaPrirazka
   /** sprievodca: dôvody výberu modulov a odhadu výmer */
   plan: StavPlanu | null
   /** položky, ktorým už nástroj navrhol cenu (id → zdrojId) */
@@ -71,7 +71,7 @@ export function novyKontextBehu(v: {
   modulKod: string | null
   data: DataAi
   dnes: string
-  minimalnaPrirazka?: Cislo | null
+  minimalnaPrirazka?: MinimalnaPrirazka
   noveId?: () => string
   plan?: boolean
 }): KontextBehu {

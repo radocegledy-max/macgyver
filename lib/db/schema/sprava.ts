@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
+import type { PlatbaModuluJson, TerminModuluJson } from './rozpocet.ts'
 import { casovaPeciatka, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 
 /**
@@ -69,8 +70,10 @@ export const sablonaMiestnosti = pgTable(
 )
 
 /**
- * Nastavenie konfigurátora (modulu) pre celú firmu: poradie a skrytie dlaždice, zapnutie a prirážka v novej zákazke.
- * Chýbajúci riadok = predvolené hodnoty (poradie podľa lib/moduly, zobrazený, zapnutý, prirážka z Nastavení).
+ * Nastavenie konfigurátora (modulu) pre celú firmu: poradie a skrytie dlaždice, popis na dlaždici, zapnutie a prirážka
+ * v novej zákazke, minimálna prirážka (upozornenie „pod minimom“) a predvolené texty novej zákazky (poznámky, termín,
+ * platobné podmienky). Chýbajúci riadok = predvolené hodnoty (poradie podľa lib/moduly, zobrazený, zapnutý, prirážky
+ * z Nastavení, bez popisu a predvolených textov).
  */
 export const nastavenieModulu = pgTable(
   'nastavenie_modulu',
@@ -82,6 +85,19 @@ export const nastavenieModulu = pgTable(
     predvoleneZapnuty: boolean('predvolene_zapnuty').notNull().default(true),
     /** Prirážka modulu v novej zákazke (podiel, 0,2 = 20 %); `null` = predvolená prirážka z Nastavení. */
     predvolenaPrirazka: podiel('predvolena_prirazka'),
+    /** Popis na dlaždici rozcestníka (čo sa v konfigurátore skladá); prázdny = predvolený text aplikácie. */
+    popis: textPrazdny('popis'),
+    /** Minimálna prirážka konfigurátora (podiel) pre upozornenie „prirážka pod minimom“; `null` = spoločná z Nastavení. */
+    minimalnaPrirazka: podiel('minimalna_prirazka'),
+    /** Poznámky modulu, ktoré dostane nová zákazka (zoznam textov ako `modul.poznamky`). */
+    predvolenePoznamky: jsonb('predvolene_poznamky').$type<string[]>().notNull().default([]),
+    /** Termín modulu novej zákazky (tvar `modul.termin`; Správa ponúka „dohodou“ s voľným textom). */
+    predvolenyTermin: jsonb('predvoleny_termin')
+      .$type<TerminModuluJson>()
+      .notNull()
+      .default({ rezim: 'dohoda', od: null, do: null, text: '' }),
+    /** Platobné podmienky novej zákazky (splátky ako `modul.platby`; súčet podielov 1 alebo prázdne). */
+    predvolenePlatby: jsonb('predvolene_platby').$type<PlatbaModuluJson[]>().notNull().default([]),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
@@ -89,5 +105,11 @@ export const nastavenieModulu = pgTable(
   (t) => [
     check('nastavenie_modulu_kod', sql`${t.modulKod} ~ '^[a-z0-9-]{1,80}$'`),
     check('nastavenie_modulu_prirazka', sql`${t.predvolenaPrirazka} is null or (${t.predvolenaPrirazka} >= 0 and ${t.predvolenaPrirazka} <= 100)`),
+    check('nastavenie_modulu_minimalna_prirazka', sql`${t.minimalnaPrirazka} is null or (${t.minimalnaPrirazka} >= 0 and ${t.minimalnaPrirazka} <= 100)`),
+    // rovnaký limit ako MAX_POPIS_KONFIGURATORA v lib/sprava/vstupy.ts
+    check('nastavenie_modulu_popis', sql`char_length(${t.popis}) <= 160`),
+    check('nastavenie_modulu_poznamky_pole', sql`jsonb_typeof(${t.predvolenePoznamky}) = 'array'`),
+    check('nastavenie_modulu_termin_objekt', sql`jsonb_typeof(${t.predvolenyTermin}) = 'object'`),
+    check('nastavenie_modulu_platby_pole', sql`jsonb_typeof(${t.predvolenePlatby}) = 'array'`),
   ],
 )

@@ -6,12 +6,11 @@
  * 403 a uzamknutá verzia 409 ako JSON so slovenskou hláškou (`chybaJson`), nie HTTP 200 s chybou v streame.
  * `udalost` a `signal` streamu sa do kontextu doplnia až potom (`{ ...p.k, udalost, signal }`).
  */
-import { eq } from 'drizzle-orm'
-
 import { smieUpravovat, ziskajPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
+import { minimalnaPrirazkaDb } from '@/lib/data/jadro/nastavenia'
 import { nacitajAktivnyRozpocetAkJe, type AktivnyRozpocet } from '@/lib/data/rozpocet'
 import { db } from '@/lib/db/klient'
-import { nastavenia } from '@/lib/db/schema'
+import type { MinimalnaPrirazka } from '@/lib/kalkulacia'
 
 import { citliveUdajeZakazky } from './data'
 import { HLASKY } from './hlasky'
@@ -20,9 +19,9 @@ import type { UdalostSlucky } from './slucka'
 
 export type ChybaPoziadavky = { stav: 'chyba'; sprava: string; http: 401 | 403 | 404 | 409 }
 
-export async function minimalnaPrirazka(): Promise<string | null> {
-  const [n] = await db().select({ m: nastavenia.minimalnaPrirazka }).from(nastavenia).where(eq(nastavenia.id, 1))
-  return n?.m ?? null
+/** Minimálna prirážka pre engine: spoločná z Nastavení a vlastná konfigurátorov zo Správy (ako obrazovky). */
+export async function minimalnaPrirazka(): Promise<MinimalnaPrirazka> {
+  return minimalnaPrirazkaDb(db())
 }
 
 /**

@@ -12,7 +12,9 @@
  * - stĺpec, ktorý v súbore je, je záväzný (prázdna bunka textu = prázdna hodnota); výnimky: prázdny kód, konfigurátor
  *   a ceny = bez zmeny; stĺpec, ktorý v súbore nie je, sa nemení;
  * - zmenená cena (nákup, cenníková cena, rabat) = nový záznam histórie cien so zdrojom `import` a platnosťou zo stĺpca
- *   „Platí od“ (prázdne = dnes); história sa neprepisuje.
+ *   „Platí od“ (prázdne = dnes); história sa neprepisuje;
+ * - riadok s cenníkovou cenou bez rabatu (stĺpec chýba alebo je prázdny) dostane **predvolený rabat dodávateľa**
+ *   (dodávateľ zo stĺpca, inak dodávateľ položky), ak ho dodávateľ má – náhľad to pri riadku vypíše.
  *
  * Náhľad (nové / zmenené s rozdielom / bez zmeny / chybné s dôvodom) nič neukladá; použitie prepočíta plán, porovná
  * odtlačok s náhľadom a zapíše všetko v jednej transakcii volajúceho. Bez kontroly oprávnení.
@@ -345,10 +347,11 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
   const klucNazvu = (modulKod: string | null, nazov: string) => `${modulKod ?? ''}\u0000${nazov.trim().replace(/\s+/g, ' ').toLowerCase()}`
   const podlaNazvu = new Map<string, ExistujucaPolozka[]>()
   for (const p of existujuce) podlaNazvu.set(klucNazvu(p.modulKod, p.nazov), [...(podlaNazvu.get(klucNazvu(p.modulKod, p.nazov)) ?? []), p])
-  const dodavatelia = await tx.select({ id: dodavatel.id, nazov: dodavatel.nazov }).from(dodavatel)
+  const dodavatelia = await tx.select({ id: dodavatel.id, nazov: dodavatel.nazov, rabat: dodavatel.predvolenyRabat }).from(dodavatel)
   const dodavatelPodla = new Map(dodavatelia.map((x) => [klucDodavatela(x.nazov), x]))
   const noviDodavatelia = new Map<string, NovyDodavatelImportu>()
   const menoDodavatela = new Map(dodavatelia.map((x) => [x.id, x.nazov]))
+  const rabatDodavatela = new Map(dodavatelia.flatMap((x) => (x.rabat === null ? [] : [[x.id, kanon(x.rabat) as Cislo] as const])))
   const mj = (await tx.select({ znacka: mernaJednotka.znacka }).from(mernaJednotka).where(eq(mernaJednotka.aktivna, true))).map((r) => r.znacka)
   const sablony = await tx.select({ modulKod: sablonaSekcie.modulKod, nazov: sablonaSekcie.nazov }).from(sablonaSekcie).where(eq(sablonaSekcie.aktivna, true))
   const sablonaPodla = new Set(sablony.map((s) => `${s.modulKod}\u0000${klucSekcie(s.nazov)}`))
@@ -434,7 +437,9 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     if (predvoleneMnozstvo !== null && d(predvoleneMnozstvo).isZero()) problemy.push('Predvolené množstvo musí byť väčšie ako 0 (prázdne = 1).')
     const rabatV = podielZPercent(bunka(r, 'rabat'), 100)
     if (!rabatV.ok) problemy.push(`Rabat „${bunka(r, 'rabat')}“ musí byť od 0 do 100 %.`)
-    const rabat = rabatV.ok ? rabatV.hodnota : null
+    let rabat = rabatV.ok ? rabatV.hodnota : null
+    // rabat v riadku chýba (stĺpec nie je alebo je prázdny)
+    const bezRabatu = !ma('rabat') || bunka(r, 'rabat') === ''
     const platnostText = bunka(r, 'platnostOd')
     const platnostOd = platnostText === '' ? datum : datumZTextu(platnostText)
     if (platnostOd === null) problemy.push(`Dátum „${platnostText}“ nie je platný (D. M. RRRR alebo RRRR-MM-DD).`)
@@ -476,13 +481,19 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       }
       return u
     }
+    // predvolený rabat dodávateľa riadku (zo stĺpca, inak dodávateľ položky) pri cenníkovej cene bez rabatu
+    const idDodavatelaRiadku = ma('dodavatel') ? (dodavatelZ?.id ?? null) : (polozka?.dodavatelId ?? null)
+    const rabatZDodavatela = cennikovaCena !== null && bezRabatu && idDodavatelaRiadku ? (rabatDodavatela.get(idDodavatelaRiadku) ?? null) : null
+    const zDodavatela = rabatZDodavatela === null ? null : { dodavatel: menoDodavatela.get(idDodavatelaRiadku as string) ?? '', rabat: rabatZDodavatela }
+    if (rabatZDodavatela !== null) rabat = rabatZDodavatela
+    const pouzitRabat = ma('rabat') || rabatZDodavatela !== null
     const maCenu = ma('nakupMj') || ma('cennikovaCena') || ma('rabat')
     const cenaZoSuboru = (aktualna: ZakladCeny | null): ZakladCeny | null => {
       if (!maCenu || (nakupMj === null && cennikovaCena === null && (!ma('rabat') || rabat === null))) return null
       return {
         nakupMj: ma('nakupMj') ? nakupMj : (aktualna?.nakupMj ?? null),
         cennikovaCena: ma('cennikovaCena') ? cennikovaCena : (aktualna?.cennikovaCena ?? null),
-        rabat: ma('rabat') ? rabat : (aktualna?.rabat ?? null),
+        rabat: pouzitRabat ? rabat : (aktualna?.rabat ?? null),
       }
     }
     const zaznamCeny = (c: ZakladCeny, dodavatelId: string | null): ZaznamCeny => ({
@@ -510,7 +521,17 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
         dodavatelId: dodavatelZ?.id ?? null,
       }
       zmeny.push({ druh: 'nova', riadok: r.riadok, hodnoty, aktivna: aktivna ?? true, cena: platna ? zaznamCeny(platna, hodnoty.dodavatelId) : null, novyDodavatel })
-      nove.push({ riadok: r.riadok, nazov, modulKod: hodnoty.modulKod, kod, sekcia, mj: mjText, cena: platna ? { ...platna, platnostOd: platnostOd as string } : null, upozornenia })
+      nove.push({
+        riadok: r.riadok,
+        nazov,
+        modulKod: hodnoty.modulKod,
+        kod,
+        sekcia,
+        mj: mjText,
+        cena: platna ? { ...platna, platnostOd: platnostOd as string } : null,
+        upozornenia,
+        rabatDodavatela: platna ? zDodavatela : null,
+      })
       continue
     }
 
@@ -559,7 +580,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       continue
     }
     zmeny.push({ druh: 'zmena', riadok: r.riadok, id: polozka.id, zmeny: z, aktivna: zmenaAktivnej, cena, novyDodavatel })
-    zmenene.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulKod ?? polozka.modulKod, rozdiel, upozornenia })
+    zmenene.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulKod ?? polozka.modulKod, rozdiel, upozornenia, rabatDodavatela: cena ? zDodavatela : null })
   }
 
   const novi = [...noviDodavatelia.values()]

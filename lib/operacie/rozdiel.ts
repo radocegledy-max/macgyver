@@ -3,7 +3,7 @@
  * a po a výsledok povie, čo sa zmení po poliach (stará → nová hodnota), ako sa zmenia vypočítané hodnoty položiek
  * a o koľko eur sa zmení predaj, náklad a zisk modulov a zákazky.
  */
-import type { Cislo, Modul, Rozpocet, VysledokModulu, VysledokPolozky, VysledokZakazky } from '@/lib/kalkulacia'
+import type { Cislo, MinimalnaPrirazka, Modul, Rozpocet, VysledokModulu, VysledokPolozky, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { centy, d } from '@/lib/kalkulacia/desatinne'
 
@@ -72,7 +72,7 @@ export type RozdielDavky = {
 }
 
 export type MoznostiRozdielu = {
-  minimalnaPrirazka?: Cislo | null
+  minimalnaPrirazka?: MinimalnaPrirazka
   /** výpočet zákazky (obchod podá svoj zapamätaný); predvolene `vypocitajZakazku` */
   vypocitaj?: (rozpocet: Rozpocet) => VysledokZakazky
 }

@@ -87,14 +87,45 @@ describe('prázdna zákazka podľa Správy', () => {
     await db().update(nastavenieModulu).set({ predvolenaPrirazka: null }).where(eq(nastavenieModulu.modulKod, 'stavba-material'))
     await db().update(sablonaSekcie).set({ aktivna: false }).where(and(eq(sablonaSekcie.modulKod, 'dvere'), eq(sablonaSekcie.nazov, 'Kovanie')))
     const s = await sablonaNovejZakazkyDb(db())
-    expect(s.moduly.klimatizacie).toEqual({ zapnuty: false, prirazka: '0.1' })
-    expect(s.moduly['stavba-material']).toEqual({ zapnuty: true, prirazka: null })
+    expect(s.moduly.klimatizacie).toMatchObject({ zapnuty: false, prirazka: '0.1' })
+    expect(s.moduly['stavba-material']).toMatchObject({ zapnuty: true, prirazka: null })
     const z = await db().transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'Bez klimy' }, rozpoctar.id))
     const r = await rozpocetZakazky(z.verziaId)
     expect(modul(r, 'klimatizacie')).toMatchObject({ zapnuty: false, prirazka: '0.1' })
     expect(modul(r, 'stavba-material').prirazka).toBe('0.2')
     expect(modul(r, 'dvere').sekcie.map((s) => s.nazov)).not.toContain('Kovanie')
     await db().update(nastavenieModulu).set({ predvolenaPrirazka: '0.1' }).where(eq(nastavenieModulu.modulKod, 'stavba-material'))
+  })
+
+  it('predvolené poznámky, termín a splátky zo Správy dostane nová zákazka; zmena Správy existujúcu zákazku nezmení', async () => {
+    const texty = {
+      predvolenePoznamky: ['Cena platí pri prístupe výťahom.', 'Lišty sú v cene.'],
+      predvolenyTermin: { rezim: 'dohoda' as const, od: null, do: null, text: 'do 3 týždňov od objednávky' },
+      predvolenePlatby: [
+        { podiel: '0.3', udalost: 'záloha pri objednávke' },
+        { podiel: '0.7', udalost: 'po pokládke' },
+      ],
+    }
+    const [povodne] = await db().select().from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    await db().update(nastavenieModulu).set(texty).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    const z = await zalozZakazku({ nazov: 'S textami zo Správy' })
+    if (!z.ok) throw new Error(z.sprava)
+    const r = await rozpocetZakazky(z.verziaId)
+    expect(modul(r, 'podlaha')).toMatchObject({ poznamky: texty.predvolenePoznamky, termin: texty.predvolenyTermin, platby: texty.predvolenePlatby })
+    // ostatné konfigurátory majú texty z naplnenia (vzor)
+    expect(modul(r, 'stavba-praca').poznamky).toEqual(['V cene nie je zahrnutý prípadný náter zárubne vchodových dverí.', 'Nivelácia do hrúbky 3 mm.'])
+    expect(modul(r, 'stavba-praca').platby.map((p) => p.podiel)).toEqual(['0.5', '0.5'])
+    expect(modul(r, 'okna').termin.text).toBe('cca. 5 týždňov')
+
+    // zmena Správy: existujúca zákazka ostane, ďalšia nová dostane nové texty
+    await db().update(nastavenieModulu).set({ predvolenePoznamky: [], predvolenePlatby: [] }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    expect(modul(await rozpocetZakazky(z.verziaId), 'podlaha').poznamky).toEqual(texty.predvolenePoznamky)
+    const z2 = await db().transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'Bez textov' }, rozpoctar.id))
+    expect(modul(await rozpocetZakazky(z2.verziaId), 'podlaha')).toMatchObject({ poznamky: [], platby: [], termin: texty.predvolenyTermin })
+    await db()
+      .update(nastavenieModulu)
+      .set({ predvolenePoznamky: povodne!.predvolenePoznamky, predvolenyTermin: povodne!.predvolenyTermin, predvolenePlatby: povodne!.predvolenePlatby })
+      .where(eq(nastavenieModulu.modulKod, 'podlaha'))
   })
 
   it('bez šablóny (null): 18 zapnutých modulov s prirážkou z Nastavení a bez sekcií; prazdnyRozpocet bez šablóny rovnako', async () => {
@@ -112,9 +143,13 @@ describe('sprievodca so Správou', () => {
   }
   const VSTUP = { typ: 'byt', rozsah: 'kompletná rekonštrukcia', standard: 'stredný', plocha: '68', vyska: '2.65', izby: 3, kupelne: 1, wc: 1, rozpocet: '90000', termin: null, poznamka: '' }
 
-  it('plán: modul vypnutý v Správe je ponúknutý vypnutý s dôvodom; prirážka zo Správy má prednosť pred vzorom', async () => {
+  it('plán: modul vypnutý v Správe je ponúknutý vypnutý s dôvodom; prirážka a texty zo Správy majú prednosť pred vzorom', async () => {
     await db().update(nastavenieModulu).set({ predvoleneZapnuty: false }).where(eq(nastavenieModulu.modulKod, 'svietidla'))
-    await db().update(nastavenieModulu).set({ predvolenaPrirazka: '0.33' }).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+    const [povodne] = await db().select().from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+    await db()
+      .update(nastavenieModulu)
+      .set({ predvolenaPrirazka: '0.33', predvolenePoznamky: ['Poznámka zo Správy'], predvolenePlatby: [{ podiel: '1', udalost: 'pri odovzdaní' }] })
+      .where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
     const v = await planSprievodcu(kontext(), VSTUP)
     if (v.stav !== 'plan') throw new Error(v.sprava)
     expect(v.plan.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, dovod: expect.stringContaining('V Správe') })
@@ -126,6 +161,8 @@ describe('sprievodca so Správou', () => {
     const r = await rozpocetZakazky(u.verziaId)
     expect(modul(r, 'svietidla').zapnuty).toBe(true)
     expect(modul(r, 'stavba-praca').prirazka).toBe('0.33')
+    // predvolené texty zo Správy majú prednosť pred vzorom (aj pri module, ktorý plán naplnil zo vzoru)
+    expect(modul(r, 'stavba-praca')).toMatchObject({ poznamky: ['Poznámka zo Správy'], platby: [{ podiel: '1', udalost: 'pri odovzdaní' }] })
     for (const m of r.moduly) {
       const kluce = m.sekcie.map((s) => klucSekcie(s.nazov))
       // dve „Interiérové dvere“ sú z plánu (dve dvere vzoru), inak žiadna sekcia dvakrát
@@ -136,6 +173,9 @@ describe('sprievodca so Správou', () => {
     const vypnuty = r.moduly.find((m) => !m.zapnuty)!
     expect(vypnuty.polozky).toHaveLength(0)
     expect(vypnuty.sekcie.length).toBeGreaterThan(0)
-    await db().update(nastavenieModulu).set({ predvolenaPrirazka: '0.2' }).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+    await db()
+      .update(nastavenieModulu)
+      .set({ predvolenaPrirazka: '0.2', predvolenePoznamky: povodne!.predvolenePoznamky, predvolenePlatby: povodne!.predvolenePlatby })
+      .where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
   })
 })

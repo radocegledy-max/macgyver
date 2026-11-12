@@ -3,7 +3,7 @@
  * Každá funkcia beží v transakcii, ktorú dostane, a zapisuje AuditLog.
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
-import type { Cislo, Polozka, Rozpocet } from '@/lib/kalkulacia'
+import type { Cislo, Platba, Polozka, Rozpocet, Termin } from '@/lib/kalkulacia'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import {
   auditLog,
@@ -225,13 +225,19 @@ export async function zalozZakazkuSRozpoctom(
   return { zakazkaId: z.id, verziaId: v.id, riadky }
 }
 
+/** Predvolené texty modulu novej zákazky zo Správy (poznámky, termín, platobné podmienky). */
+export type PredvoleneTextyModulu = { poznamky: readonly string[]; termin: Termin; platby: readonly Platba[] }
+
 /**
  * Šablóna novej zákazky zo Správy (Konfigurátory a Číselníky → Sekcie konfigurátorov). Modul, ktorý v `moduly` nie
- * je, je zapnutý s prirážkou z Nastavení; modul bez `sekcie` nemá sekcie.
+ * je, je zapnutý s prirážkou z Nastavení a bez poznámok, termínu a splátok; modul bez `sekcie` nemá sekcie.
  */
 export type SablonaNovejZakazky = {
-  /** kód modulu → zapnutý v novej zákazke a predvolená prirážka (null = z Nastavení) */
-  moduly: Readonly<Record<string, { zapnuty: boolean; prirazka: Cislo | null }>>
+  /**
+   * kód modulu → zapnutý v novej zákazke, predvolená prirážka (null = z Nastavení) a predvolené texty (vynechané =
+   * bez poznámok, termín dohodou, bez splátok)
+   */
+  moduly: Readonly<Record<string, { zapnuty: boolean; prirazka: Cislo | null; texty?: PredvoleneTextyModulu }>>
   /** kód modulu → názvy aktívnych šablón sekcií v poradí */
   sekcie: Readonly<Record<string, readonly string[]>>
 }
@@ -251,7 +257,18 @@ export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<Sabl
   for (const s of sablony) (sekcie[s.modulKod] ??= []).push(s.nazov)
   return {
     moduly: Object.fromEntries(
-      nastaveniaModulov.map((n) => [n.modulKod, { zapnuty: n.predvoleneZapnuty, prirazka: n.predvolenaPrirazka === null ? null : kanonicke(n.predvolenaPrirazka) }]),
+      nastaveniaModulov.map((n) => [
+        n.modulKod,
+        {
+          zapnuty: n.predvoleneZapnuty,
+          prirazka: n.predvolenaPrirazka === null ? null : kanonicke(n.predvolenaPrirazka),
+          texty: {
+            poznamky: [...n.predvolenePoznamky],
+            termin: { ...n.predvolenyTermin },
+            platby: n.predvolenePlatby.map((p) => ({ podiel: kanonicke(p.podiel), udalost: p.udalost })),
+          },
+        },
+      ]),
     ),
     sekcie,
   }
@@ -266,8 +283,9 @@ export function sablonaPreSprievodcu(s: SablonaNovejZakazky): SablonaNovejZakazk
 }
 
 /**
- * Prázdny rozpočet: 18 modulov podľa katalógu modulov, DPH z Nastavení; zapnutie a prirážka modulu zo šablóny
- * (Správa → Konfigurátory, prirážka `null` = z Nastavení), sekcie zo šablóny sekcií, bez položiek.
+ * Prázdny rozpočet: 18 modulov podľa katalógu modulov, DPH z Nastavení; zapnutie, prirážka a predvolené poznámky,
+ * termín a splátky modulu zo šablóny (Správa → Konfigurátory, prirážka `null` = z Nastavení), sekcie zo šablóny
+ * sekcií, bez položiek.
  */
 export function prazdnyRozpocet(predvolene: { sadzbaDph: string; prirazka: string }, sablona: SablonaNovejZakazky = BEZ_SABLONY): Rozpocet {
   return {
@@ -285,9 +303,9 @@ export function prazdnyRozpocet(predvolene: { sadzbaDph: string; prirazka: strin
         prirazka: kanonicke(nastavenie?.prirazka ?? predvolene.prirazka),
         sekcie: (sablona.sekcie[m.kod] ?? []).map((nazov, i) => ({ id: `${m.kod}-s${i + 1}`, nazov, poradie: i + 1 })),
         polozky: [],
-        poznamky: [],
-        termin: { rezim: 'dohoda', od: null, do: null, text: '' },
-        platby: [],
+        poznamky: [...(nastavenie?.texty?.poznamky ?? [])],
+        termin: { ...(nastavenie?.texty?.termin ?? { rezim: 'dohoda', od: null, do: null, text: '' }) },
+        platby: (nastavenie?.texty?.platby ?? []).map((p) => ({ ...p })),
       }
     }),
   }

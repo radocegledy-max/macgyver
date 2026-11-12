@@ -3,7 +3,7 @@
  * každý objekt modulu. Vďaka zdieľaniu nezmenených častí (lib/operacie) sa pri zmene jednej bunky prepočíta iba
  * jej modul a súčty zákazky. Modul s aktívnou väzbou závisí aj od hodnôt naviazaných výmer.
  */
-import type { Cislo, KontextModulu, Modul, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
+import type { KontextModulu, MinimalnaPrirazka, Modul, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajModul, vypocitajZakazku } from '@/lib/kalkulacia'
 
 export type Vypocitaj = (rozpocet: Rozpocet) => VysledokZakazky
@@ -23,7 +23,7 @@ function podpis(modul: Modul, kontext: KontextModulu): string {
  * Vytvorí zapamätaný výpočet. Výsledok je vždy rovnaký ako `vypocitajZakazku(rozpocet, { minimalnaPrirazka })`.
  * @param pocitadlo voliteľne dostane kód každého naozaj prepočítaného modulu (testy)
  */
-export function vytvorVypocet(minimalnaPrirazka: Cislo | null = null, pocitadlo?: (kod: string) => void): Vypocitaj {
+export function vytvorVypocet(minimalnaPrirazka: MinimalnaPrirazka = null, pocitadlo?: (kod: string) => void): Vypocitaj {
   const moduly = new WeakMap<Modul, { podpis: string; vysledok: VysledokModulu }>()
   const zakazky = new WeakMap<Rozpocet, VysledokZakazky>()
   const modul = (m: Modul, kontext: KontextModulu): VysledokModulu => {

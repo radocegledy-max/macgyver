@@ -12,7 +12,9 @@ import {
   chybajuceSekcie,
   dnesnyDatum,
   hladajVCenniku,
+  hranicaStarejCeny,
   jeMjVymery,
+  jeStaraCena,
   klucPredmetu,
   klucSekcie,
   operacieChybajucichSekcii,
@@ -119,6 +121,23 @@ describe('aktuálna cena a režim', () => {
     expect(rovnakaCena({ nakupMj: '12.5', cennikovaCena: null, rabat: null }, { nakupMj: null, cennikovaCena: null, rabat: null })).toBe(false)
     expect(rovnakaCena(null, { nakupMj: null, cennikovaCena: null, rabat: null })).toBe(true)
     expect(rovnakaCena({ nakupMj: '1', cennikovaCena: '2', rabat: '0.1' }, { nakupMj: '1', cennikovaCena: '2', rabat: '0.2' })).toBe(false)
+  })
+})
+
+describe('stará cena', () => {
+  it('hranica = rovnaký deň pred N mesiacmi (koniec mesiaca sa skráti), cez rok', () => {
+    expect(hranicaStarejCeny(6, '2026-11-12')).toBe('2026-05-12')
+    expect(hranicaStarejCeny(6, '2026-08-31')).toBe('2026-02-28')
+    expect(hranicaStarejCeny(1, '2028-03-31')).toBe('2028-02-29')
+    expect(hranicaStarejCeny(13, '2026-01-15')).toBe('2024-12-15')
+    expect(hranicaStarejCeny(12)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('stará = platí od dňa pred hranicou; presne N mesiacov ešte nie; bez ceny alebo bez prahu nie', () => {
+    expect(jeStaraCena('2026-05-11', '2026-05-12')).toBe(true)
+    expect(jeStaraCena('2026-05-12', '2026-05-12')).toBe(false)
+    expect(jeStaraCena(null, '2026-05-12')).toBe(false)
+    expect(jeStaraCena('2020-01-01', null)).toBe(false)
   })
 })
 

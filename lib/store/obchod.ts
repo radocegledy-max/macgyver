@@ -10,7 +10,7 @@
  *   entít, odstráni z histórie kroky, ktoré už neplatia, a vystaví hlášku, kto a kedy riadok zmenil.
  * - Návrhy (AI, príkaz, plán sprievodcu) čakajú s rozdielom voči aktuálnemu stavu; prijatie = jedna dávka, jedno Späť.
  */
-import type { Cislo, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
+import type { MinimalnaPrirazka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import type {
   Davka,
   KlucEntity,
@@ -98,8 +98,8 @@ export type PociatocnyStav = {
 export type MoznostiObchodu = {
   /** transport (dátová vrstva); výnimka = chyba siete */
   ulozit: Ulozit
-  /** minimálna prirážka z Nastavení (upozornenia enginu) */
-  minimalnaPrirazka?: Cislo | null
+  /** minimálna prirážka z Nastavení a Správy (upozornenia enginu) */
+  minimalnaPrirazka?: MinimalnaPrirazka
   /** hodiny v ms (testy podajú falošné) */
   hodiny?: () => number
   /** id novej dávky (predvolene crypto.randomUUID) */

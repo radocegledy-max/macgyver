@@ -33,7 +33,7 @@ export default async function KonfiguratorStranka({ params, searchParams }: Page
     zoznamMernychJednotiek({ ibaAktivne: true }),
   ])
   const vyber: DataVyberu = {
-    cennik: cennik.ok ? { modulKod: cennik.modulKod, prirazka: cennik.prirazka, datum: cennik.datum, sekcie: cennik.sekcie, dodavatelia: cennik.dodavatelia, pocetPoloziek: cennik.pocetPoloziek } : null,
+    cennik: cennik.ok ? { modulKod: cennik.modulKod, prirazka: cennik.prirazka, datum: cennik.datum, sekcie: cennik.sekcie, dodavatelia: cennik.dodavatelia, pocetPoloziek: cennik.pocetPoloziek, staraCena: cennik.staraCena } : null,
     merneJednotky: jednotky.ok ? jednotky.jednotky.map((j) => j.znacka) : [],
     verziaId: vstup.aktivny.verzia.id,
     ulozitDoCennika: pouzivatel.rola === 'admin' || pouzivatel.rola === 'rozpoctar',

@@ -13,7 +13,7 @@ import { cache } from 'react'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import type { StavVerzie, StavZakazky } from '@/lib/db/typy'
-import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
+import type { MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
 import { TRASY } from '@/lib/moduly'
 import { citajVolbu, COOKIE_AKTIVNEJ, zistiAktivnu } from './jadro/aktivna'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
@@ -51,10 +51,11 @@ export type AktivnyRozpocet = {
   /** Rola a stav verzie dovoľujú úpravy (neodoslaná a zároveň posledná verzia zákazky). */
   smieUpravovat: boolean
   /**
-   * Minimálna prirážka z Nastavení (kontrola enginu „prirážka pod minimom“); null = bez kontroly.
-   * Obrazovky ju podajú enginu: `vypocitajZakazku(rozpocet, { minimalnaPrirazka })`, obchod `vytvorObchod(…, { minimalnaPrirazka })`.
+   * Minimálna prirážka z Nastavení a Správy (kontrola enginu „prirážka pod minimom“): spoločná, alebo spoločná
+   * a vlastná podľa konfigurátora; null = bez kontroly. Obrazovky ju podajú enginu:
+   * `vypocitajZakazku(rozpocet, { minimalnaPrirazka })`, obchod `vytvorObchod(…, { minimalnaPrirazka })`.
    */
-  minimalnaPrirazka: Cislo | null
+  minimalnaPrirazka: MinimalnaPrirazka
 }
 
 const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {

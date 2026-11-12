@@ -9,7 +9,8 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { parseNum } from '@/lib/kalkulacia/format'
 import { cislo, d, D, STO } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
-import { naPresnost, PRAVIDLA_CISEL } from '@/lib/operacie'
+import { rozpoctySchema } from '@/lib/nastavenia/vstupy'
+import { naPresnost, PRAVIDLA_CISEL, terminSchema } from '@/lib/operacie'
 
 /** Prvá hláška validácie. */
 export function prvaChybaSpravy(e: z.ZodError): string {
@@ -287,6 +288,13 @@ const poliaDodavatela = {
   telefon: z.string().trim().max(50, { error: 'Telefón smie mať najviac 50 znakov.' }),
   web: z.string().trim().max(300, { error: 'Web smie mať najviac 300 znakov.' }),
   poznamka: z.string().trim().max(4000, { error: 'Poznámka smie mať najviac 4000 znakov.' }),
+  /** predvolený rabat z cenníkovej ceny v %; prázdne = žiadny */
+  predvolenyRabat: z.string().transform((t, ctx): Cislo | null => {
+    const v = podielZPercent(t, 100)
+    if (v.ok) return v.hodnota
+    ctx.addIssue({ code: 'custom', message: 'Rabat musí byť od 0 do 100 %, napríklad „12“; prázdne = žiadny.' })
+    return z.NEVER
+  }),
 }
 
 export const dodavatelSchema = z.strictObject({
@@ -297,6 +305,7 @@ export const dodavatelSchema = z.strictObject({
   telefon: poliaDodavatela.telefon.default(''),
   web: poliaDodavatela.web.default(''),
   poznamka: poliaDodavatela.poznamka.default(''),
+  predvolenyRabat: poliaDodavatela.predvolenyRabat.prefault(''),
 })
 
 export type VstupDodavatela = z.input<typeof dodavatelSchema>
@@ -369,22 +378,112 @@ export const poradieSchema = z.array(z.string().min(1).max(100)).min(1, { error:
 // Konfigurátory, texty ponuky, história
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Najdlhší popis konfigurátora na dlaždici (rovnaký limit ako v DB). */
+export const MAX_POPIS_KONFIGURATORA = 160
+/** Najviac predvolených poznámok a splátok (rovnako ako modul zákazky). */
+export const MAX_POZNAMOK = 50
+export const MAX_SPLATOK = 20
+
+const prirazkaVPercentach = (hlaska: string) =>
+  z.string().transform((t, ctx): Cislo | null => {
+    const v = podielZPercent(t, 1000)
+    if (v.ok) return v.hodnota
+    ctx.addIssue({ code: 'custom', message: hlaska })
+    return z.NEVER
+  })
+
+/** Podiel splátky v % („50“, „33,33“) → podiel s presnosťou splátky (6 desatinných miest, 0 až 1). */
+export function podielSplatky(t: string): Cislo | null {
+  const num = parseNum(t)
+  if (num === null || d(num).lte(0) || d(num).gt(100)) return null
+  const podiel = d(num).div(STO)
+  return podiel.decimalPlaces() > PRAVIDLA_CISEL.podiel.miest ? null : cislo(podiel)
+}
+
+/** Súčet splátok je 100 % (podiely ako desatinné reťazce). */
+export function sucetSplatokSedi(podiely: readonly Cislo[]): boolean {
+  return podiely.reduce((s, p) => s.plus(d(p)), d('0')).eq(1)
+}
+
+const predvoleneSplatkySchema = z
+  .array(
+    z.strictObject({
+      /** v percentách */
+      podiel: z.string().transform((t, ctx): Cislo => {
+        const v = podielSplatky(t)
+        if (v !== null) return v
+        ctx.addIssue({ code: 'custom', message: 'Podiel splátky musí byť od 0 do 100 %, napríklad „50“ (najviac 4 desatinné miesta).' })
+        return z.NEVER
+      }),
+      udalost: z.string().trim().max(300, { error: 'Text splátky smie mať najviac 300 znakov.' }),
+    }),
+  )
+  .max(MAX_SPLATOK, { error: `Najviac ${MAX_SPLATOK} splátok.` })
+  .superRefine((splatky, ctx) => {
+    if (splatky.length > 0 && !sucetSplatokSedi(splatky.map((s) => s.podiel))) {
+      const sucet = splatky.reduce((x, s) => x.plus(d(s.podiel)), d('0')).times(100)
+      ctx.addIssue({ code: 'custom', message: `Súčet splátok je ${cislo(sucet).replace('.', ',')} %, musí byť 100 % (alebo bez splátok).` })
+    }
+  })
+
 export const zmenyKonfiguratoraSchema = z
   .strictObject({
     skryty: z.boolean(),
     predvoleneZapnuty: z.boolean(),
     /** v percentách; prázdne = z Nastavení */
-    predvolenaPrirazka: z.string().transform((t, ctx): Cislo | null => {
-      const v = podielZPercent(t, 1000)
-      if (v.ok) return v.hodnota
-      ctx.addIssue({ code: 'custom', message: 'Predvolená prirážka musí byť od 0 do 1 000 %, prázdna = z Nastavení.' })
-      return z.NEVER
-    }),
+    predvolenaPrirazka: prirazkaVPercentach('Predvolená prirážka musí byť od 0 do 1 000 %, prázdna = spoločná.'),
+    /** v percentách; prázdne = spoločná minimálna prirážka */
+    minimalnaPrirazka: prirazkaVPercentach('Minimálna prirážka musí byť od 0 do 1 000 %, prázdna = spoločná.'),
+    /** text na dlaždici rozcestníka; prázdny = predvolený text aplikácie */
+    popis: z
+      .string()
+      .transform((t) => t.replace(/\s+/g, ' ').trim())
+      .pipe(z.string().max(MAX_POPIS_KONFIGURATORA, { error: `Popis smie mať najviac ${MAX_POPIS_KONFIGURATORA} znakov.` })),
+    /** poznámky novej zákazky (prázdne riadky sa vynechajú) */
+    predvolenePoznamky: z
+      .array(z.string().max(4000, { error: 'Poznámka smie mať najviac 4000 znakov.' }))
+      .transform((p) => p.map((x) => x.replace(/\r\n?/g, '\n').trim()).filter((x) => x !== ''))
+      .pipe(z.array(z.string()).max(MAX_POZNAMOK, { error: `Najviac ${MAX_POZNAMOK} poznámok.` })),
+    /** termín novej zákazky (tvar termínu modulu; Správa ponúka „dohodou“ s voľným textom) */
+    predvolenyTermin: z
+      .strictObject({
+        rezim: terminSchema.shape.rezim.default('dohoda'),
+        od: terminSchema.shape.od.default(null),
+        do: terminSchema.shape.do.default(null),
+        text: z.string().trim().max(500, { error: 'Text termínu smie mať najviac 500 znakov.' }),
+      }),
+    /** splátky novej zákazky (podiel v %, súčet 100 % alebo žiadne) */
+    predvolenePlatby: predvoleneSplatkySchema,
   })
   .partial()
   .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
 
 export type VstupZmienKonfiguratora = z.input<typeof zmenyKonfiguratoraSchema>
+export type ZmenyKonfiguratora = z.output<typeof zmenyKonfiguratoraSchema>
+
+/** Pravidlá cien (Správa → Ceny a prirážky): polia v % ako vo Firma a ponuka, upozornenie na starú cenu v mesiacoch. */
+export const MAX_MESIACOV_STAREJ_CENY = 120
+
+export const pravidlaCienSchema = z
+  .strictObject({
+    sadzbaDph: rozpoctySchema.shape.sadzbaDph,
+    predvolenaPrirazka: rozpoctySchema.shape.predvolenaPrirazka,
+    minimalnaPrirazka: rozpoctySchema.shape.minimalnaPrirazka,
+    /** mesiace; prázdne = vypnuté */
+    staraCenaMesiacov: z.string().transform((t, ctx): number | null => {
+      const x = t.trim()
+      if (x === '') return null
+      if (!/^\d+$/.test(x) || Number(x) < 1 || Number(x) > MAX_MESIACOV_STAREJ_CENY) {
+        ctx.addIssue({ code: 'custom', message: `Zadajte celý počet mesiacov od 1 do ${MAX_MESIACOV_STAREJ_CENY}, napríklad „6“; prázdne = bez upozornenia.` })
+        return z.NEVER
+      }
+      return Number(x)
+    }),
+  })
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+export type VstupPravidielCien = z.input<typeof pravidlaCienSchema>
 
 export const textyPonukySchema = z.strictObject({
   uvod: z.string().max(10_000, { error: 'Úvod smie mať najviac 10 000 znakov.' }).transform((t) => t.replace(/\r\n?/g, '\n').trim()),

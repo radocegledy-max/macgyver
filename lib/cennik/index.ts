@@ -4,7 +4,7 @@
  * v docs/sprava-rozhranie.md.
  */
 export type * from './typy'
-export { aktualnaCena, cenaZmenenaOPercento, cenyPolozky, dnesnyDatum, predajCennika, rezimCeny, rovnakaCena } from './cena'
+export { aktualnaCena, cenaZmenenaOPercento, cenyPolozky, dnesnyDatum, hranicaStarejCeny, jeStaraCena, predajCennika, rezimCeny, rovnakaCena } from './cena'
 export type { PredajCennika } from './cena'
 export { jeMjVymery, polozkaZCennika, POLIA_UDAJOV_CENNIKA, rovnakaMj, udajeCennika, vazbaZCennika, znackaMj } from './polozka'
 export type { MoznostiPolozkyZCennika, PoleUdajaCennika } from './polozka'

@@ -5,7 +5,10 @@ import { zdrojCeny } from './enumy.ts'
 import { casovaPeciatka, cenaMj, mnozstvo, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 import { zakazka } from './zakazka.ts'
 
-/** Dodávateľ (materiálu, práce). Položka má dodávateľa ako text (z Excelu), katalóg aj odkazom. */
+/**
+ * Dodávateľ (materiálu, práce). Položka má dodávateľa ako text (z Excelu), katalóg aj odkazom. Predvolený rabat
+ * z cenníkovej ceny sa predvyplní pri novej cene jeho položky a použije pri importe riadku bez rabatu.
+ */
 export const dodavatel = pgTable(
   'dodavatel',
   {
@@ -17,12 +20,17 @@ export const dodavatel = pgTable(
     telefon: textPrazdny('telefon'),
     web: textPrazdny('web'),
     poznamka: textPrazdny('poznamka'),
+    /** Predvolený rabat z cenníkovej ceny (podiel 0 – 1, 0,12 = 12 %); `null` = žiadny. */
+    predvolenyRabat: podiel('predvoleny_rabat'),
     aktivny: boolean('aktivny').notNull().default(true),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },
-  (t) => [uniqueIndex('dodavatel_nazov_uq').on(sql`lower(${t.nazov})`)],
+  (t) => [
+    uniqueIndex('dodavatel_nazov_uq').on(sql`lower(${t.nazov})`),
+    check('dodavatel_predvoleny_rabat', sql`${t.predvolenyRabat} is null or (${t.predvolenyRabat} >= 0 and ${t.predvolenyRabat} <= 1)`),
+  ],
 )
 
 /**

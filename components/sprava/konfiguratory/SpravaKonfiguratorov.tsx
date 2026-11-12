@@ -102,7 +102,7 @@ function SkupinaKonfiguratorov({
       ).map((m) => m.kod)
       const v = await zoradKonfiguratory(poradie)
       if (!v.ok) return { ok: false as const, sprava: v.sprava }
-      onStav({ predvolenaPrirazka: v.predvolenaPrirazka, moduly: v.moduly })
+      onStav({ predvolenaPrirazka: v.predvolenaPrirazka, minimalnaPrirazka: v.minimalnaPrirazka, moduly: v.moduly })
       return { ok: true as const, zoznam: v.moduly.filter((m) => m.skupina === skupina) }
     },
     [vsetky, skupina, onStav],
