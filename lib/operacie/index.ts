@@ -72,6 +72,7 @@ export {
   pridajPolozku,
   pridajPoznamku,
   pridajSplatku,
+  pridajSplatkuDoSuctu,
   upravModul,
   upravPolozku,
   upravPoznamku,

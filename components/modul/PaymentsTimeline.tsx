@@ -1,9 +1,13 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Icon } from '@/components/ui/Icon'
 import { useRoll } from '@/lib/anim/useRoll'
 import type { Cislo } from '@/lib/kalkulacia'
 import { eur, prirazkaVPoli } from '@/lib/kalkulacia'
-import { useRozpocet, useVysledok } from '@/lib/store/react'
+import { odstranSplatku, pridajSplatkuDoSuctu } from '@/lib/operacie'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { Pole } from './Pole'
 import { useStavba } from './StavbaKontext'
 
@@ -20,14 +24,39 @@ function Suma({ hodnota }: { hodnota: Cislo }) {
  * Platobné podmienky (Main:603–621): časová os splátok s podielom v % (`pl:<index>`) a sumou s DPH z enginu
  * (každá okrem poslednej = zaokrúhlený podiel z nezaokrúhlenej sumy s DPH, posledná zvyšok – ANALYZA R3). Súčet
  * podielov ≠ 100 % → chyba `role="alert"` z enginu („Súčet splátok je 90 %, musí byť 100 %.“).
+ *
+ * Úpravy, ktoré dizajn nemá (poskladané z jeho prvkov): text udalosti splátky je pole (`pu:<index>`) s typografiou
+ * riadku pod podielom, krížik odstráni splátku (ghost + icon) a „Pridať splátku“ je riadok ako „Pridať položku“
+ * (R23) – nová splátka dostane zvyšok do 100 %. Každá zmena je operácia (jedno Späť); iba na čítanie bez úprav.
  */
 export function PaymentsTimeline() {
-  const { kod, upravy, zapis } = useStavba()
+  const { kod, upravy, zapis, vykonaj } = useStavba()
+  const obchod = useObchod()
   const platby = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.platby)
   const splatky = useVysledok((v) => v.moduly[kod]?.splatky)
+  const ref = useRef<HTMLElement>(null)
+  // po pridaní focus do podielu novej splátky, po odobratí na „Pridať splátku“
+  const fokus = useRef<string | null>(null)
+  const pocet = platby?.length ?? 0
+  useEffect(() => {
+    const ciel = fokus.current
+    if (!ciel) return
+    fokus.current = null
+    ref.current?.querySelector<HTMLElement>(ciel)?.focus()
+  }, [pocet])
   if (!platby || !splatky) return null
+
+  const pridaj = () => {
+    fokus.current = `[data-k="pl:${platby.length}"]`
+    vykonaj(pridajSplatkuDoSuctu(obchod.stav().rozpocet, kod))
+  }
+  const odstran = (i: number) => {
+    fokus.current = '[data-rz="pridat-splatku"]'
+    vykonaj(odstranSplatku(obchod.stav().rozpocet, kod, i))
+  }
+
   return (
-    <section data-rise className="rounded-3xl bg-card p-5 elev-card" aria-labelledby="rz-plat">
+    <section ref={ref} data-rise className="rounded-3xl bg-card p-5 elev-card" aria-labelledby="rz-plat">
       <h2 id="rz-plat" className="font-display text-lg font-bold tracking-tight">
         Platobné podmienky
       </h2>
@@ -53,13 +82,44 @@ export function PaymentsTimeline() {
                     <span className="text-sm text-ink-2">%</span>
                   </label>
                   <Suma hodnota={suma} />
+                  {upravy && (
+                    <Button variant="ghost" size="icon" className="-mr-2 shrink-0" aria-label={`Odstrániť ${i + 1}. splátku`} onClick={() => odstran(i)}>
+                      <Icon name="zavriet" size={14} />
+                    </Button>
+                  )}
                 </div>
-                <p className="mt-1 text-[13px] text-ink-2">{p.udalost}</p>
+                {upravy ? (
+                  <label className="mt-1 block">
+                    <span className="sr-only">Kedy sa platí {i + 1}. splátka</span>
+                    <Pole
+                      kluc={`pu:${i}`}
+                      hodnota={p.udalost}
+                      inputMode="text"
+                      maxLength={300}
+                      placeholder="napr. po dokončení prác"
+                      onPotvrd={(t) => zapis(`pu:${i}`, t)}
+                      className="block h-7 w-full rounded-lg bg-transparent text-[13px] text-ink-2 placeholder:text-ink-3"
+                    />
+                  </label>
+                ) : (
+                  <p className="mt-1 text-[13px] text-ink-2">{p.udalost}</p>
+                )}
               </div>
             </li>
           )
         })}
       </ol>
+      {upravy && (
+        <button
+          type="button"
+          data-rz="pridat-splatku"
+          onClick={pridaj}
+          className="mt-3 flex h-11 w-full items-center gap-2 rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)"
+        >
+          <Icon name="plus" size={14} />
+          Pridať splátku
+        </button>
+      )}
       {splatky.chyba !== null && (
         <p role="alert" className="mt-3 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">
           {splatky.chyba}

@@ -19,6 +19,7 @@ import {
   pridajPolozku,
   pridajPoznamku,
   pridajSplatku,
+  pridajSplatkuDoSuctu,
   upravModul,
   upravPolozku,
   upravPoznamku,
@@ -140,6 +141,12 @@ describe('zápis bunky (dizajn §5.3)', () => {
     for (const k of ['pl:5', 'pl:x', 'pl:-1']) expect(bunka(VZOR, k, '40')).toEqual([])
     expect(bunka(VZOR, 'pl:0', '150')).toEqual([])
     expect(bunka(VZOR, 'pl:0', '50')).toEqual([])
+    // pu: udalosť splátky (text, orezaný)
+    expect(bunka(VZOR, 'pu:1', '  po odovzdaní diela ')).toEqual([
+      { typ: 'modul.uprav', modul: S, zmeny: { platby: [platby[0], { podiel: platby[1]!.podiel, udalost: 'po odovzdaní diela' }] } },
+    ])
+    for (const k of ['pu:5', 'pu:x']) expect(bunka(VZOR, k, 'x')).toEqual([])
+    expect(bunka(VZOR, 'pu:0', platby[0]!.udalost)).toEqual([])
     expect(bunka(VZOR, 'note:1', '  Nivelácia.  ')).toEqual([
       { typ: 'modul.uprav', modul: S, zmeny: { poznamky: [(VZOR.moduly[0] as Modul).poznamky[0], '  Nivelácia.  '] } },
     ])
@@ -362,6 +369,12 @@ describe('termín, poznámky, splátky, nastavenia zákazky', () => {
     expect((po(d, odstranSplatku(d, 'm1', 0)).moduly[0] as Modul).platby).toEqual((c.moduly[0] as Modul).platby)
     expect(odstranSplatku(d, 'm1', 9)).toEqual([])
     expect([pridajSplatku(M, 'xx'), upravSplatku(M, 'xx', 0, {}), odstranSplatku(M, 'xx', 0)]).toEqual([[], [], []])
+    // „Pridať splátku“: zvyšok do 100 %, pri plnom súčte 0 %
+    const e = po(c, upravSplatku(c, 'm1', 1, { podielPercenta: '15' }))
+    expect((po(e, pridajSplatkuDoSuctu(e, 'm1')).moduly[0] as Modul).platby[2]).toEqual({ podiel: '0.25', udalost: '' })
+    expect(vypocitajZakazku(po(e, pridajSplatkuDoSuctu(e, 'm1'))).moduly.m1?.splatky.ok).toBe(true)
+    expect((po(c, pridajSplatkuDoSuctu(c, 'm1', 'doplatok')).moduly[0] as Modul).platby[2]).toEqual({ podiel: '0', udalost: 'doplatok' })
+    expect(pridajSplatkuDoSuctu(M, 'xx')).toEqual([])
   })
 
   it('minimálne úpravy: iba zmenené polia, čísla porovnané hodnotou', () => {
