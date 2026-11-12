@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Konfigurátor „1 · Stavba – práca“: súčty zo zlatých testov, výmery a väzby, mriežka a klávesnica, detail s režimami
@@ -57,7 +58,7 @@ test.afterEach(async () => {
 async function otvor(page: Page) {
   await otvorStranku(page, `/zakazky/${zakazkaId}`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, '/modul/stavba-praca')
+  await otvorStranku(page, adresaModulu('stavba-praca'))
   await pripravena(page)
 }
 

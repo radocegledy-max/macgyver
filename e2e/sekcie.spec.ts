@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { zalozTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Ručná správa sekcií (ANALYZA R57): prázdna zákazka založená v UI bez AI → modul so sekciami zo šablóny (Správa,
@@ -64,7 +65,7 @@ const pripraveny = (page: Page) => expect(page.locator(`[data-rz="konfigurator"]
 async function otvorModul(page: Page, zakazkaId: string) {
   await otvorStranku(page, `/zakazky/${zakazkaId}`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, `/modul/${KOD}`)
+  await otvorStranku(page, adresaModulu(KOD))
   await pripraveny(page)
 }
 
@@ -160,7 +161,7 @@ test('prázdna zákazka založená v UI → sekcie zo šablóny → Pridať sekc
   await expect(dlazdica).toContainText(obsahuje('270,00 €'))
 
   // po obnovení stránky je všetko uložené
-  await otvorStranku(page, `/modul/${KOD}`)
+  await otvorStranku(page, adresaModulu(KOD))
   await pripraveny(page)
   await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(SEKCIE_SABLONY + 1)
   // predvolene je otvorená prvá sekcia (R51) – tou je teraz prázdna „Práce búracie“ zo šablóny
@@ -236,7 +237,7 @@ test.describe('pri 1440 px', () => {
     await spat(page).click()
     await expect(hlavicka(b)).toBeVisible()
     await ulozene(page)
-    await otvorStranku(page, `/modul/${KOD}`)
+    await otvorStranku(page, adresaModulu(KOD))
     await pripraveny(page)
     await expect(hlavicka(sekcia(page, 'Búracie práce'))).toContainText(volne('01 Búracie práce 6 položiek'))
     await expect(sekcia(page, 'Práce búracie')).toHaveCount(0)
@@ -315,7 +316,7 @@ test.describe('pri 1440 px', () => {
     const steny = page.locator('[data-vymera="steny"]')
     await expect(steny).toContainText('Naviazané položky: 4')
     await expect(steny).not.toContainText('Odstránenie starej omietky')
-    await otvorStranku(page, `/modul/${KOD}`)
+    await otvorStranku(page, adresaModulu(KOD))
     await pripraveny(page)
     await expect(konfigurator(page).locator('[data-sec]')).toHaveCount(pocet - 1)
     await expect(sekcia(page, 'Práce búracie')).toHaveCount(0)

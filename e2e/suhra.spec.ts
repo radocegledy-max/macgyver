@@ -11,6 +11,7 @@ import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { normalizujText } from '../lib/testy/strazca.ts'
 import { zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
@@ -77,7 +78,7 @@ const panel = (page: Page) => page.getByRole('dialog', { name: 'Asistent a kontr
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
   await otvorStranku(page, `/zakazky/${zakazkaId}`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, `/modul/${kod}`)
+  await otvorStranku(page, adresaModulu(kod))
   await pripraveny(page, kod)
 }
 
@@ -321,7 +322,7 @@ test.describe('súhra sekcií, detailu a väzieb', () => {
     await ulozene(page)
 
     // späť do Podlahy: výber má obe výmery s hodnotou
-    await otvorStranku(page, `/modul/${PODLAHA}`)
+    await otvorStranku(page, adresaModulu(PODLAHA))
     await pripraveny(page, PODLAHA)
     r = await otvorDetail(page, LAMINAT)
     await expect(vazba(r).locator('option')).toHaveText(['Bez väzby', presne('Podlaha obývačka · 25,50 m²'), presne('Podlaha s rezervou · 28,05 m²')])
@@ -337,7 +338,7 @@ test.describe('súhra sekcií, detailu a väzieb', () => {
     const hodnota = page.getByRole('region', { name: 'Podlaha obývačka', exact: true }).locator('input[data-k^="v:"]')
     await zapis(hodnota, '30')
     await ulozene(page)
-    await otvorStranku(page, `/modul/${PODLAHA}`)
+    await otvorStranku(page, adresaModulu(PODLAHA))
     await pripraveny(page, PODLAHA)
     await expect(riadok(page, LAMINAT).locator('input[data-c="0"]')).toHaveValue('33,00')
     const db = (await rozpocetZakazky(zakazkaId)).moduly.find((m) => m.kod === PODLAHA)!.polozky.find((p) => p.predmet === LAMINAT)!
@@ -505,7 +506,7 @@ test.describe('Len na čítanie naprieč novými prvkami', () => {
 
   for (const kod of [PODLAHA, SANITA, 'svietidla', 'stavba-praca']) {
     test(`${kod}: žiadne akcie sekcií ani detailu, všetky polia iba na čítanie, paleta bez akcií na zápis`, async ({ page }) => {
-      await otvorStranku(page, `/modul/${kod}`)
+      await otvorStranku(page, adresaModulu(kod))
       await pripraveny(page, kod)
       const k = konfigurator(page, kod)
       const zbalene = k.locator('[data-sec] > h3 > button[aria-expanded="false"]')

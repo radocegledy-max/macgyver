@@ -10,6 +10,7 @@ import { upravPolozku, zapisBunku } from '../lib/operacie/bunka.ts'
 import type { Operacia } from '../lib/operacie/typy.ts'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku } from './priprava/modul'
 import { rozpocetZakazky } from './priprava/plan'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
@@ -85,7 +86,7 @@ function poOperaciach(r: Rozpocet, operacie: (r: Rozpocet) => Operacia[]) {
 async function otvorModul(page: Page, zakazkaId: string, kod: string) {
   await otvorStranku(page, `/zakazky/${zakazkaId}`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, `/modul/${kod}`)
+  await otvorStranku(page, adresaModulu(kod))
   await pripraveny(page, kod)
 }
 
@@ -312,7 +313,7 @@ test.describe('Len na čítanie v module mimo Stavby', () => {
 
   test('Batérie a sanita: žiadne editovateľné polia ani akcie na zápis', async ({ page }) => {
     const kod = 'baterie-sanita-obklad-dlazba-radiatory'
-    await otvorStranku(page, `/modul/${kod}`)
+    await otvorStranku(page, adresaModulu(kod))
     await pripraveny(page, kod)
     await expect(page.getByRole('status').filter({ hasText: 'Máte prístup iba na čítanie' })).toBeVisible()
     const koren = konfigurator(page, kod)

@@ -316,8 +316,8 @@ export type KartaCennikaProps = {
   /** kam pridať (krok karty) */
   ciel: CielPridania
   spolocne: SpolocneKariet
-  /** názov sekcie (výsledky hľadania naprieč sekciami) */
-  sekcia?: string
+  /** úroveň nadpisu karty (vo výsledkoch hľadania pod nadpisom sekcie 4) */
+  uroven?: 3 | 4
 }
 
 /**
@@ -325,7 +325,8 @@ export type KartaCennikaProps = {
  * Nevybraná: „Pridať“. Vybraná (farba skupiny): jej položky v zákazke (stepper, suma, Podrobnosti, Odobrať)
  * a „Pridať ďalšiu“ (tá istá položka napr. do inej miestnosti).
  */
-export function KartaCennika({ karta, ciel, spolocne, sekcia }: KartaCennikaProps) {
+export function KartaCennika({ karta, ciel, spolocne, uroven = 3 }: KartaCennikaProps) {
+  const Nadpis = uroven === 4 ? 'h4' : 'h3'
   const { kod, upravy } = useKonfigurator()
   const akcie = useAkcieVyberu()
   const p = karta.polozka
@@ -336,9 +337,8 @@ export function KartaCennika({ karta, ciel, spolocne, sekcia }: KartaCennikaProp
     <li data-karta={p.id} className={cx('rounded-2xl p-3 @tab:p-4', vybrana ? 'bg-(--g-soft)' : 'bg-card-2')}>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-52">
-          <h3 className="text-[15px] font-semibold leading-6 wrap-break-word">{p.nazov}</h3>
+          <Nadpis className="text-[15px] font-semibold leading-6 wrap-break-word">{p.nazov}</Nadpis>
           <UdajePolozky kod={kod} udaje={p.udaje} />
-          {sekcia && <p className="mt-0.5 text-xs font-medium text-ink-3">{sekcia}</p>}
         </div>
         <Cena predajMj={predaj.predajMj} nakupMj={predaj.nakupMj} mj={p.mj} dodavatel={p.dodavatel?.nazov ?? ''} />
         {upravy && !vybrana && (

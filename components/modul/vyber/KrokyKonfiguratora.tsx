@@ -9,7 +9,8 @@ import { eur, NB, plural, type VysledokModulu } from '@/lib/kalkulacia'
 import { stavKroku, suhrnKroku, type KrokVyberu, type VybranyKrok } from '@/lib/konfigurator/vyber'
 import { CHYBA_PRAZDNEHO_NAZVU, NAJDLHSI_NAZOV_SEKCIE, pridajSekciu } from '@/lib/operacie'
 import type { PolozkaPalety } from '@/lib/paleta'
-import { useObchod } from '@/lib/store/react'
+import { navrhPolozky } from '@/lib/asistent/pohlad'
+import { useObchod, useRozpocet } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { oznamCitacke } from '../oznamenie'
 
@@ -18,6 +19,15 @@ export type KrokyKonfiguratoraProps = {
   aktivny: KrokVyberu | null
   vm: VysledokModulu
   onVyber: (k: VybranyKrok) => void
+}
+
+/** Návrhy asistenta k položkám kroku (duchové riadky sú pri položkách) – tichá zmienka pod stavom. */
+function NavrhyKroku({ krok, vm }: { krok: KrokVyberu; vm: VysledokModulu }) {
+  const navrhy = useRozpocet((s) => s.navrhy)
+  const ids = krok.sekciaId === null ? [] : (vm.sekcie.find((x) => x.sekciaId === krok.sekciaId)?.polozky ?? [])
+  const pocet = ids.filter((id) => navrhPolozky(navrhy, id) !== undefined).length
+  if (pocet === 0) return null
+  return <span className="block text-[13px] leading-5 text-ink-2">AI: {plural(pocet, 'návrh', 'návrhy', 'návrhov')}</span>
 }
 
 /** Stav kroku pod názvom: počet a suma, upozornenie, alebo „Nič nevybrané“. */
@@ -132,6 +142,7 @@ export function KrokyKonfiguratora({ kroky, aktivny, vm, onVyber }: KrokyKonfigu
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold leading-5 @lap:whitespace-normal @lap:wrap-break-word">{k.nazov}</span>
                   <TextStavu krok={k} vm={vm} />
+                  <NavrhyKroku krok={k} vm={vm} />
                 </span>
               </button>
             </li>

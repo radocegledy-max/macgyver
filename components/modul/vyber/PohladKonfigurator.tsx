@@ -58,7 +58,12 @@ export function PohladKonfigurator() {
 
   const vyberKrok = (k: VybranyKrok) => {
     flushSync(() => nastavKrok(k))
-    korenRef.current?.querySelector<HTMLElement>('[data-rz="vyber-nadpis"]')?.focus({ preventScroll: true })
+    const nadpis = korenRef.current?.querySelector<HTMLElement>('[data-rz="vyber-nadpis"]')
+    if (!nadpis) return
+    nadpis.focus({ preventScroll: true })
+    // „Ďalej“ na konci dlhého zoznamu: nový krok sa ukáže od začiatku
+    const posun = nadpis.closest<HTMLElement>('[data-rz="ovl-scroll"]')
+    if (posun && nadpis.getBoundingClientRect().top < posun.getBoundingClientRect().top) nadpis.scrollIntoView({ block: 'start' })
   }
 
   if (!modul || !vm) return null
@@ -82,7 +87,7 @@ export function PohladKonfigurator() {
           {bezCennika && data.spravaCennika && (
             <>
               {' '}
-              <Link href={TRASA_CENNIKA} className="font-semibold text-(--g-ink) underline underline-offset-2">
+              <Link href={TRASA_CENNIKA} prefetch={false} className="font-semibold text-(--g-ink) underline underline-offset-2">
                 Doplniť cenník
               </Link>
             </>
@@ -101,7 +106,7 @@ export function PohladKonfigurator() {
               id={idNadpisu}
               data-rz="vyber-nadpis"
               tabIndex={-1}
-              className="min-w-0 flex-1 basis-56 px-1 font-display text-[22px] font-bold leading-7 tracking-tight wrap-break-word"
+              className="min-w-0 flex-1 basis-56 scroll-mt-4 px-1 font-display text-[22px] font-bold leading-7 tracking-tight wrap-break-word"
             >
               {hladanie ? 'Hľadanie v cenníku' : (aktivny?.nazov ?? modul.nazov)}
             </h2>
@@ -155,7 +160,7 @@ export function PohladKonfigurator() {
                     </h3>
                     <ul className="mt-2 flex flex-col gap-2">
                       {s.karty.map((k) => (
-                        <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(s.krok)} spolocne={spolocne} />
+                        <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(s.krok)} spolocne={spolocne} uroven={4} />
                       ))}
                     </ul>
                   </div>
@@ -184,7 +189,7 @@ export function PohladKonfigurator() {
                   {upravy && data.spravaCennika && data.cennik !== null && (
                     <>
                       {' '}
-                      <Link href={TRASA_CENNIKA} className="font-semibold text-(--g-ink) underline underline-offset-2">
+                      <Link href={TRASA_CENNIKA} prefetch={false} className="font-semibold text-(--g-ink) underline underline-offset-2">
                         Doplniť cenník
                       </Link>
                     </>

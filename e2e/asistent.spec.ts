@@ -3,6 +3,7 @@ import { HLASKY } from '../lib/ai/hlasky'
 import { textBezCeny } from '../lib/konfigurator/riadok'
 import { nastavAiZakazky, odosliPoslednuVerziu, odstranPolozkuZakazky, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { adresaModulu, otvorTabulku } from './priprava/modul'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Asistent a kontrola v Stavbe (Main:743–832): tlačidlo s počtom, panel (Esc, focus, rozloženie), príkazový riadok
@@ -59,7 +60,7 @@ test.afterEach(async ({ page }) => {
 async function otvor(page: Page) {
   await otvorStranku(page, `/zakazky/${zakazkaId}`)
   await expect(page).toHaveURL(/\/$/)
-  await otvorStranku(page, '/modul/stavba-praca')
+  await otvorStranku(page, adresaModulu('stavba-praca'))
   await pockajNaHydrataciu(page)
   await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
 }
