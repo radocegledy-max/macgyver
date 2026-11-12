@@ -80,8 +80,12 @@ export function PohladKonfigurator() {
   const bezCennika = data.cennik !== null && data.cennik.pocetPoloziek === 0
 
   return (
-    // vlastný blok: lepkavý pás súhrnu sa drží iba v ňom (nie nad hlavičkou a lištou modulu)
-    <div data-rz="pohlad-konfigurator">
+    // vlastný blok: lepkavý pás súhrnu sa drží iba v ňom (nie nad hlavičkou a lištou modulu); prvok s focusom sa
+    // posunie nad pás súhrnu a tlačidlo asistenta (pod 768 px sú nad sebou) – WCAG 2.4.11
+    <div
+      data-rz="pohlad-konfigurator"
+      className="[&_:is(a,button,input,select,textarea)]:scroll-mb-44 @tab:[&_:is(a,button,input,select,textarea)]:scroll-mb-28 @desk:[&_:is(a,button,input,select,textarea)]:scroll-mb-0"
+    >
       {upravy && prazdnyModul && (
         <p data-rise className="mt-6 text-[15px] text-ink-2">
           {bezCennika ? 'Tento konfigurátor zatiaľ nemá cenník – pridajte vlastnú položku.' : 'Vyberte z cenníka, čo patrí do ponuky – suma sa počíta sama.'}
