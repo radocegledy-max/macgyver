@@ -1,0 +1,236 @@
+'use client'
+
+/**
+ * Sprievodca nového rozpočtu s AI plánom (Main:287–360, rozbor §3.7): karta „Vstupy“ a karta „AI plán – kontrolný
+ * zoznam“; od 1 024 px vedľa seba (5fr / 6fr).
+ *
+ * Tok: formulár → overenie pri poliach → POST /api/ai/sprievodca (stream NDJSON, priebeh v tichom riadku – R28) →
+ * plán (konfigurátory s dôvodom sa dajú pred použitím vypnúť / zapnúť) → „Založiť rozpočet“ = `pouziPlan` (jedna
+ * transakcia, zákazka sa aktivuje) → rozcestník s hláškou a jedným „Späť“ (HlaskaPlanu). Bez AI príde plán
+ * z deterministického základu s pokojnou vetou. Všetky sumy počítal engine na serveri; tu sa iba zobrazujú.
+ *
+ * Animácie (§6.1): karty stránky nabehnú (opacity, y 20 → 0, 280 ms, stagger 40), časti plánu po vytvorení
+ * (y 12 → 0, 240 ms, stagger 25); pri obmedzenom pohybe nič.
+ */
+import { animate, stagger } from 'animejs'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AiTag } from '@/components/ui/AiTag'
+import { pouziPlan } from '@/lib/ai/akcie'
+import { citajStreamAi } from '@/lib/ai/stream-klient'
+import type { PlanSprievodcu as Plan, VysledokSprievodcu } from '@/lib/ai/typy'
+import { useAnime } from '@/lib/anim/useAnime'
+import {
+  chybaNazvu,
+  chybaPdf,
+  naFormData,
+  overFormular,
+  PRAZDNY_FORMULAR,
+  predvolenyNazov,
+  prvePoleSChybou,
+  type ChybyFormulara,
+  type FormularSprievodcu,
+  type PoleFormulara,
+} from '@/lib/sprievodca/formular'
+import { pohladPlanu, zapnuteNaVolbu, zapnutePodlaPlanu } from '@/lib/sprievodca/plan'
+import { odlozVratenie } from '@/lib/sprievodca/vratenie'
+import { PlanSprievodcu } from './PlanSprievodcu'
+import { RiadokStavu } from './RiadokStavu'
+import { VstupySprievodcu } from './VstupySprievodcu'
+
+const CHYBA_SIETE = 'Plán sa nepodarilo vytvoriť – skontrolujte pripojenie a skúste to znova.'
+
+export function Sprievodca() {
+  const router = useRouter()
+  const [formular, setFormular] = useState<FormularSprievodcu>(PRAZDNY_FORMULAR)
+  const [chyby, setChyby] = useState<ChybyFormulara>({})
+  const [pdf, setPdf] = useState<File | null>(null)
+  const [chybaSuboru, setChybaSuboru] = useState<string | null>(null)
+  /** priebeh streamu („Pripravujem plán…“, „Odhadujem výmery…“); null = nebeží */
+  const [priebeh, setPriebeh] = useState<string | null>(null)
+  const [chybaPlanu, setChybaPlanu] = useState<string | null>(null)
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [zapnute, setZapnute] = useState<ReadonlySet<string>>(new Set())
+  const [nazov, setNazov] = useState('')
+  const [chybaNazvuZakazky, setChybaNazvuZakazky] = useState<string | null>(null)
+  const [zaklada, setZaklada] = useState(false)
+  const [chybaZalozenia, setChybaZalozenia] = useState<string | null>(null)
+  const nazovUpraveny = useRef(false)
+  const prebieha = useRef<AbortController | null>(null)
+  const formularRef = useRef<HTMLFormElement | null>(null)
+
+  // stream sa pri odchode zo stránky zruší
+  useEffect(() => () => prebieha.current?.abort(), [])
+
+  // nábeh kariet stránky (Main:1408–1412)
+  const { ref } = useAnime<HTMLElement>(({ koren }) => {
+    const karty = [...koren.querySelectorAll<HTMLElement>('[data-pcard]')]
+    animate(karty, {
+      opacity: [0, 1],
+      y: [20, 0],
+      delay: stagger(40),
+      duration: 280,
+      ease: 'outCubic',
+      onComplete: () => karty.forEach((k) => {
+          k.style.opacity = ''
+          k.style.transform = ''
+        }),
+    })
+  }, [])
+
+  const zmenPole = (k: PoleFormulara, v: string) => {
+    setFormular((f) => ({ ...f, [k]: v }))
+    // hláška pri poli zmizne, keď ho používateľ opravuje (znova sa overí pri odoslaní)
+    if (chyby[k]) {
+      setChyby((c) => {
+        const ostatne = { ...c }
+        delete ostatne[k]
+        return ostatne
+      })
+    }
+  }
+
+  const zmenPdf = (subor: File | null) => {
+    setPdf(subor)
+    setChybaSuboru(chybaPdf(subor))
+  }
+
+  async function vytvorPlan(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (priebeh !== null) return
+    const overeny = overFormular(formular)
+    const zlyPdf = chybaPdf(pdf)
+    setChybaSuboru(zlyPdf)
+    if (!overeny.ok || zlyPdf) {
+      const chybyPoli = overeny.ok ? {} : overeny.chyby
+      setChyby(chybyPoli)
+      const prve = prvePoleSChybou(chybyPoli)
+      const pole = prve ? formularRef.current?.querySelector<HTMLElement>(`[data-w="${prve}"]`) : formularRef.current?.querySelector<HTMLElement>('[data-w="pdf"]')
+      pole?.focus()
+      return
+    }
+    setChyby({})
+    setChybaPlanu(null)
+    setChybaZalozenia(null)
+    setPriebeh('Odosielam vstupy…')
+    const ac = new AbortController()
+    prebieha.current = ac
+    let vysledok: VysledokSprievodcu | null = null
+    try {
+      const odpoved = await fetch('/api/ai/sprievodca', { method: 'POST', body: naFormData(overeny.vstup, pdf), signal: ac.signal })
+      for await (const u of citajStreamAi<VysledokSprievodcu>(odpoved)) {
+        if (u.typ === 'stav') setPriebeh(u.text)
+        else if (u.typ === 'nastroj') setPriebeh(u.popis)
+        else if (u.typ === 'vysledok') vysledok = u.vysledok
+        else if (u.typ === 'chyba') vysledok = { stav: 'chyba', sprava: u.sprava }
+      }
+    } catch {
+      if (ac.signal.aborted) return
+      vysledok = { stav: 'chyba', sprava: CHYBA_SIETE }
+    } finally {
+      if (prebieha.current === ac) prebieha.current = null
+    }
+    setPriebeh(null)
+    if (!vysledok || vysledok.stav === 'chyba') {
+      setChybaPlanu(vysledok?.sprava ?? CHYBA_SIETE)
+      return
+    }
+    setPlan(vysledok.plan)
+    setZapnute(zapnutePodlaPlanu(vysledok.plan))
+    if (!nazovUpraveny.current) setNazov(predvolenyNazov(formular))
+    setChybaNazvuZakazky(null)
+  }
+
+  async function zalozit() {
+    if (!plan || zaklada) return
+    const chyba = chybaNazvu(nazov)
+    setChybaNazvuZakazky(chyba)
+    if (chyba) {
+      document.getElementById('rz-w-nazov')?.focus()
+      return
+    }
+    setZaklada(true)
+    setChybaZalozenia(null)
+    try {
+      const v = await pouziPlan(plan.id, { nazov: nazov.trim(), zapnuteModuly: zapnuteNaVolbu(zapnute) })
+      if (!v.ok) {
+        setChybaZalozenia(v.sprava)
+        setZaklada(false)
+        return
+      }
+      // nová zákazka je aktívna (cookie); rozcestník ponúkne jedným krokom vrátiť plán
+      odlozVratenie({ verziaId: v.verziaId, inverzne: v.inverzne })
+      router.push('/')
+    } catch {
+      setChybaZalozenia('Rozpočet sa nepodarilo založiť – skontrolujte pripojenie a skúste to znova.')
+      setZaklada(false)
+    }
+  }
+
+  const pohlad = plan ? pohladPlanu(plan, zapnute) : null
+
+  return (
+    <main ref={ref} data-g="interier" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
+      <p className="text-sm font-medium text-ink-2">Nový rozpočet</p>
+      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Sprievodca s AI plánom</h1>
+      <div className="mt-8 grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <section data-pcard className="rounded-3xl bg-card p-5 elev-card md:p-6" aria-labelledby="rz-w1">
+          <h2 id="rz-w1" className="font-display text-lg font-bold tracking-tight">
+            Vstupy
+          </h2>
+          <form ref={formularRef} noValidate onSubmit={vytvorPlan} aria-busy={priebeh !== null}>
+            <VstupySprievodcu formular={formular} chyby={chyby} chybaSuboru={chybaSuboru} onZmena={zmenPole} onPdf={zmenPdf} />
+            <button
+              type="submit"
+              disabled={priebeh !== null}
+              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
+            >
+              Vytvoriť AI plán
+            </button>
+            <div role="status" data-rz="stav-vstupov">
+              {Object.keys(chyby).length > 0 && <RiadokStavu ton="error">Skontrolujte zvýraznené polia.</RiadokStavu>}
+            </div>
+          </form>
+        </section>
+        <section data-pcard className="rounded-3xl bg-card p-5 elev-card md:p-6" aria-labelledby="rz-w2" aria-busy={priebeh !== null}>
+          <div className="flex items-center gap-3">
+            <h2 id="rz-w2" className="font-display text-lg font-bold tracking-tight">
+              AI plán – kontrolný zoznam
+            </h2>
+            <AiTag />
+          </div>
+          <div role="status" data-rz="stav-planu">
+            {priebeh !== null && <RiadokStavu ton="ai">{priebeh}</RiadokStavu>}
+            {chybaPlanu && <RiadokStavu ton="error">{chybaPlanu}</RiadokStavu>}
+            {pohlad?.bezAi && priebeh === null && <RiadokStavu ton="warn">{pohlad.bezAi}</RiadokStavu>}
+          </div>
+          {!pohlad && priebeh === null && <p className="mt-4 text-sm text-ink-2">Plán sa zobrazí po kliknutí na „Vytvoriť AI plán“.</p>}
+          {pohlad && plan && (
+            <PlanSprievodcu
+              key={plan.id}
+              pohlad={pohlad}
+              onPrepni={(kod) =>
+                setZapnute((z) => {
+                  const nove = new Set(z)
+                  if (nove.has(kod)) nove.delete(kod)
+                  else nove.add(kod)
+                  return nove
+                })
+              }
+              nazov={nazov}
+              chybaNazvu={chybaNazvuZakazky}
+              onNazov={(t) => {
+                nazovUpraveny.current = true
+                setNazov(t)
+                if (chybaNazvuZakazky) setChybaNazvuZakazky(null)
+              }}
+              zaklada={zaklada}
+              chybaZalozenia={chybaZalozenia}
+              onZalozit={zalozit}
+            />
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}
