@@ -18,7 +18,7 @@ export const VYBER_V_KARTE = 'h-11 min-w-0 max-w-full rounded-xl bg-card-2 px-3 
 export const HLAVICKA_STLPCOV = 'hidden items-end gap-x-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3'
 
 const BOX =
-  'mt-1 flex h-11 items-center gap-1.5 rounded-xl bg-card-2 px-3 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus'
+  'mt-1 flex h-11 items-center gap-1.5 rounded-xl px-3 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus'
 
 /** Pole so štítkom, jednotkou, nápovedou a hláškou pri poli (`chyba`). */
 export function PoleSpravy({
@@ -26,6 +26,7 @@ export function PoleSpravy({
   jednotka,
   napoveda,
   chyba,
+  naSivom = false,
   className,
   ...rest
 }: Omit<ComponentProps<'input'>, 'className' | 'id'> & {
@@ -33,6 +34,8 @@ export function PoleSpravy({
   jednotka?: ReactNode
   napoveda?: ReactNode
   chyba?: string | null
+  /** pole na sivom podklade (úprava riadku) – biely box */
+  naSivom?: boolean
   className?: string
 }) {
   const id = useId()
@@ -42,7 +45,7 @@ export function PoleSpravy({
       <label htmlFor={id} className="block text-xs text-ink-2">
         {popis}
       </label>
-      <span className={cx(BOX, chyba && 'ring-2 ring-inset ring-error')}>
+      <span className={cx(BOX, naSivom ? 'bg-card' : 'bg-card-2', chyba && 'ring-2 ring-inset ring-error')}>
         <input
           id={id}
           autoComplete="off"
