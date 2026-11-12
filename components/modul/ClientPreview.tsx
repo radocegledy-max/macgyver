@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { nahladModuluPreKlienta } from '@/lib/klient/akcie'
 import type { ModulPreKlienta } from '@/lib/klient/typy'
 import {
@@ -138,51 +138,55 @@ export type NahladPreKlientaProps = {
   /** kód modulu (`stavba-praca`) */
   kod: string
   /**
-   * Počká, kým sa uložia rozpracované zmeny (obchod: `cakajNaUlozenie`). Server zostaví náhľad z uloženého stavu,
-   * takže bez čakania by náhľad nemusel obsahovať poslednú úpravu.
+   * Počká, kým sa uložia rozpracované zmeny (obchod: `obchod.cakajNaUlozenie()`). Server zostaví náhľad z uloženého
+   * stavu, takže bez čakania by náhľad nemusel obsahovať poslednú úpravu. Identita funkcie nemusí byť stála.
    */
   cakajNaUlozenie?: () => Promise<void>
   /**
-   * Hodnota, ktorá sa zmení po každom uložení (napr. počet uložených dávok alebo čas posledného uloženia).
-   * Pri zmene sa náhľad načíta znova; dovtedy ostáva posledný s `aria-busy`.
+   * Hodnota, ktorá sa zmení pri každej zmene modulu – napr. výsledok modulu z obchodu
+   * (`useVysledok((v) => v.moduly[kod])`). Pri zmene sa po uložení náhľad načíta znova; dovtedy ostáva posledný
+   * s `aria-busy`. Porovnáva sa identitou (`Object.is`).
    */
-  verziaUlozenia?: string | number
+  zmena?: unknown
 }
 
-type Stav = { ziadost: string | null; modul: ModulPreKlienta | null; chyba: string | null }
+type Stav = { kod: string | null; zmena: unknown; modul: ModulPreKlienta | null; chyba: string | null }
 
 /**
  * Náhľad pre klienta s načítaním zo servera (server action `nahladModuluPreKlienta`): klient pošle iba kód modulu,
  * interný rozpočet do prehliadača nejde. Prepínač „Interné / Pre klienta“ ho vloží namiesto mriežky.
+ * Pri rýchlych zmenách sa uplatní iba odpoveď na poslednú z nich.
  */
-export function NahladPreKlienta({ kod, cakajNaUlozenie, verziaUlozenia = 0 }: NahladPreKlientaProps) {
-  const ziadost = `${kod}|${verziaUlozenia}`
-  const [stav, setStav] = useState<Stav>({ ziadost: null, modul: null, chyba: null })
+export function NahladPreKlienta({ kod, cakajNaUlozenie, zmena }: NahladPreKlientaProps) {
+  const [stav, setStav] = useState<Stav>({ kod: null, zmena: undefined, modul: null, chyba: null })
+  const pockaj = useEffectEvent(async () => {
+    try {
+      await cakajNaUlozenie?.()
+    } catch {
+      // uloženie zlyhalo – náhľad ukáže posledný uložený stav (chybu ukladania ukazuje stav ukladania)
+    }
+  })
 
   useEffect(() => {
     let platne = true
     void (async () => {
-      try {
-        await cakajNaUlozenie?.()
-      } catch {
-        // uloženie zlyhalo – náhľad ukáže posledný uložený stav (hlášku o chybe ukazuje stav ukladania)
-      }
+      await pockaj()
       try {
         const odpoved = await nahladModuluPreKlienta(kod)
         if (!platne) return
         setStav((s) =>
-          odpoved.ok ? { ziadost, modul: odpoved.modul, chyba: null } : { ziadost, modul: s.modul, chyba: odpoved.sprava },
+          odpoved.ok ? { kod, zmena, modul: odpoved.modul, chyba: null } : { kod, zmena, modul: s.modul, chyba: odpoved.sprava },
         )
       } catch {
-        if (platne) setStav((s) => ({ ziadost, modul: s.modul, chyba: 'Náhľad pre klienta sa nepodarilo načítať. Skúste to znova.' }))
+        if (platne) setStav((s) => ({ kod, zmena, modul: s.modul, chyba: 'Náhľad pre klienta sa nepodarilo načítať. Skúste to znova.' }))
       }
     })()
     return () => {
       platne = false
     }
-  }, [kod, ziadost, cakajNaUlozenie])
+  }, [kod, zmena])
 
-  const nacitava = stav.ziadost !== ziadost
+  const nacitava = stav.kod !== kod || !Object.is(stav.zmena, zmena)
   return (
     <>
       {stav.chyba ? (
