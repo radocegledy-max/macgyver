@@ -38,6 +38,13 @@ describe('poistka textu modelu – názvy nástrojov a interné kódy', () => {
     expect(ocistiText('Cena je z katalógu (zdrojId K3).')).toBe('Cena je z katalógu.')
     // bežné slová, ktoré sú zároveň kódom bez spojovníka, ostanú
     expect(ocistiText('Podlaha a dvere sa menia, steny sa maľujú.')).toBe('Podlaha a dvere sa menia, steny sa maľujú.')
+    expect(ocistiText('Svietidla do okna a zdravotechnika ostávajú.')).toBe('Svietidla do okna a zdravotechnika ostávajú.')
+    // kódy modulov 2 – 18 bez diakritiky (nie sú slovom) → názov; so spojovníkom vždy
+    expect(ocistiText('V module mobiliar a calunenie chýba doprava, v baterie-sanita-obklad-dlazba-radiatory nie.')).toBe(
+      'V module „Mobiliár“ a „Čalúnenie“ chýba doprava, v „Batérie / sanita / obklad / dlažba / radiátory“ nie.',
+    )
+    expect(ocistiText('Mobiliár a Elektroinštalácia sú v poriadku.')).toBe('Mobiliár a Elektroinštalácia sú v poriadku.')
+    expect(obsahujeInternyKod('montáž v module elektroinstalacia')).toBe(true)
   })
 
   it('text bez nástrojov a kódov sa nemení', () => {

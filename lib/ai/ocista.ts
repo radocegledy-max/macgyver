@@ -6,7 +6,7 @@
  * 1. „spustiť skontroluj_modul“ → „skontrolovať konfigurátor“ (sloveso v neurčitku + nástroj → vecná činnosť),
  * 2. „… nástrojom navrhni_cenu“, „(prepocitaj_scenar)“, „cez hladaj_v_katalogu“ → vynechá sa iba odkaz,
  * 3. veta, v ktorej názov nástroja aj tak ostal, sa vynechá celá,
- * 4. kódy konfigurátorov a výmer („stavba-praca“, „podlaha_laminat“) → názov, ako ho vidí rozpočtár,
+ * 4. kódy konfigurátorov a výmer („stavba-praca“, „podlaha_laminat“, „mobiliar“) → názov, ako ho vidí rozpočtár,
  *    UUID a „zdrojId K3“ sa vynechajú.
  *
  * Peňažné sumy poistka nemení (nedajú sa spoľahlivo odlíšiť od množstiev bez rizika, že pokazí vetu) – tie
@@ -50,9 +50,15 @@ const RE_ODKAZ_V_ZATVORKE = new RegExp(`\\s*\\(\\s*(?:(?:pomocou|cez|použitím|
 const RE_ODKAZ_PREDLOZKOU = new RegExp(`\\s+(?:pomocou|cez|použitím|nástrojom|funkciou)\\s+(?:nástroja\\s+)?${UVODZOVKA_L}${NASTROJ}${UVODZOVKA_P}`, 'giu')
 const RE_NASTROJ = new RegExp(NASTROJ, 'iu')
 
-/** Kódy, ktoré sa v bežnom texte nevyskytnú (so spojovníkom alebo podčiarkovníkom) → názov pre rozpočtára. */
+/**
+ * Jednoslovné kódy konfigurátorov, ktoré nie sú slovenským slovom (chýba im diakritika: „mobiliar“, „calunenie“).
+ * Kódy, ktoré slovom sú („dvere“, „podlaha“, „okna“ = 2. pád od „okno“, „svietidla“, „zdravotechnika“), sa nemenia.
+ */
+const KODY_BEZ_SPOJOVNIKA = ['elektroinstalacia', 'kamenarstvo', 'kovovyroba', 'elektrospotrebice', 'calunenie', 'mobiliar', 'klimatizacie']
+
+/** Kódy, ktoré sa v bežnom texte nevyskytnú (so spojovníkom, podčiarkovníkom alebo bez diakritiky) → názov. */
 const KODY: ReadonlyMap<string, string> = new Map<string, string>([
-  ...MODULY.filter((m) => /[-_]/.test(m.kod)).map((m) => [m.kod, m.nazov] as [string, string]),
+  ...MODULY.filter((m) => /[-_]/.test(m.kod) || KODY_BEZ_SPOJOVNIKA.includes(m.kod)).map((m) => [m.kod, m.nazov] as [string, string]),
   ...VYMERY_ZAKAZKY.filter((v) => /[-_]/.test(v.kod)).map((v) => [v.kod, v.nazov] as [string, string]),
 ])
 const RE_KOD = new RegExp(`${UVODZOVKA_L}${NIE_PISMENO_PRED}(${podlaDlzky([...KODY.keys()])})${NIE_PISMENO_ZA}[\`“"”'«»‘]?`, 'giu')
