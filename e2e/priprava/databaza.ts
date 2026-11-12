@@ -36,3 +36,13 @@ export async function archivujTestovaciuZakazku(id: string): Promise<void> {
 export async function zalozZakazkuZoVzoru(nazov: string): Promise<string> {
   return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov }, null))).zakazkaId)
 }
+
+/** Archivuje všetky nearchivované zákazky, ktorých názov začína `zaciatok` (zákazky založené cez UI v teste). */
+export async function archivujZakazkyPodlaNazvu(zaciatok: string): Promise<void> {
+  await sDatabazou(async (databaza) => {
+    const zakazky = await databaza.select({ id: zakazka.id, nazov: zakazka.nazov, archivovana: zakazka.archivovanaKedy }).from(zakazka)
+    for (const z of zakazky) {
+      if (z.nazov.startsWith(zaciatok) && z.archivovana === null) await databaza.transaction((tx) => archivujZakazkuDb(tx, z.id, null))
+    }
+  })
+}

@@ -15,28 +15,36 @@ import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
  * konfigurátory aj obrazovku Výmery. Dáta prídu zo servera (`nacitajAktivnyRozpocet`), zmeny idú cez `ulozit`
  * (lib/store/transport.ts).
  *
- * - iná verzia rozpočtu zo servera → nový obchod; iný režim úprav → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
+ * - iná zákazka alebo verzia zo servera → nový obchod (história a front sa neprenášajú), obrazovka pod ním sa však znova
+ *   nepripája (Prehľad zákaziek si pri aktivovaní, archivácii či novej verzii drží otvorené panely a hlášky);
+ * - iný režim úprav tej istej verzie → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
  * - živé súčty zákazky → mini súčty v lište (`useNastavSumyShellu`), pretočia sa po každej zmene;
  * - položky Stavby v palete Ctrl K (od 2 znakov), výber skočí na riadok.
  */
 export function ObchodRozpoctu({ pociatocny, children }: { pociatocny: PociatocnyStav | null; children: ReactNode }) {
   if (!pociatocny) return children
-  // iná zákazka alebo verzia = nový obchod (história a front sa neprenášajú)
-  return (
-    <Obchod key={pociatocny.verziaRozpoctuId} pociatocny={pociatocny}>
-      {children}
-    </Obchod>
-  )
+  return <Obchod pociatocny={pociatocny}>{children}</Obchod>
 }
 
+type DrzanyObchod = { verziaRozpoctuId: string; obchod: ReturnType<typeof vytvorObchod> }
+
 function Obchod({ pociatocny, children }: { pociatocny: PociatocnyStav; children: ReactNode }) {
-  const [obchod] = useState(() => vytvorObchod(pociatocny, { ulozit }))
+  const [drzany, setDrzany] = useState<DrzanyObchod>(() => ({ verziaRozpoctuId: pociatocny.verziaRozpoctuId, obchod: vytvorObchod(pociatocny, { ulozit }) }))
+  let obchod = drzany.obchod
+  if (drzany.verziaRozpoctuId !== pociatocny.verziaRozpoctuId) {
+    // iná zákazka alebo verzia = nový obchod (odvodený stav počas vykreslenia, bez nového pripojenia obsahu)
+    const novy = { verziaRozpoctuId: pociatocny.verziaRozpoctuId, obchod: vytvorObchod(pociatocny, { ulozit }) }
+    setDrzany(novy)
+    obchod = novy.obchod
+  }
   const posledny = useRef(pociatocny)
 
   useEffect(() => {
     const pred = posledny.current
     posledny.current = pociatocny
-    if (pred !== pociatocny && pred.rezim !== pociatocny.rezim) obchod.nahradStav(pociatocny)
+    if (pred !== pociatocny && pred.verziaRozpoctuId === pociatocny.verziaRozpoctuId && pred.rezim !== pociatocny.rezim) {
+      obchod.nahradStav(pociatocny)
+    }
   }, [obchod, pociatocny])
 
   return (

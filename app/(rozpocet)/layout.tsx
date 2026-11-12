@@ -21,8 +21,10 @@ export default async function RozpocetLayout({ children }: { children: ReactNode
   await vyzadujPouzivatela()
   // aktívny rozpočet sa načíta raz za požiadavku (React cache) – zdieľa ho aj nacitajShell
   const [udaje, aktivny] = await Promise.all([nacitajShell(), nacitajAktivnyRozpocetAkJe()])
-  // odoslaná verzia je uzamknutá; rola Len na čítanie úpravy nepovolí
-  const rezim: RezimUprav | null = aktivny && (aktivny.verzia.uzamknuta ? 'zamknute' : aktivny.smieUpravovat ? 'uprava' : 'iba-citanie')
+  // odoslaná verzia je uzamknutá, staršia verzia je iba na prezretie; rola Len na čítanie úpravy nepovolí
+  const rezim: RezimUprav | null =
+    aktivny &&
+    (aktivny.verzia.uzamknuta ? 'zamknute' : !aktivny.verzia.posledna ? 'stara' : aktivny.smieUpravovat ? 'uprava' : 'iba-citanie')
   return (
     <ShellProvider udaje={udaje}>
       <PaletaProvider>

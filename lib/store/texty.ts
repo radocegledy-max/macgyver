@@ -11,6 +11,7 @@ export const TEXTY = {
   uklada: 'Ukladá sa…',
   chyba: 'Zmeny sa nepodarilo uložiť. Skontrolujte pripojenie a skúste to znova.',
   zamknute: 'Táto verzia rozpočtu je odoslaná a je iba na čítanie. Zmeny urobte v novej verzii.',
+  stara: 'Prezeráte staršiu verziu rozpočtu – je iba na čítanie. Zmeny robte v poslednej verzii.',
   ibaCitanie: 'Máte prístup iba na čítanie – zmeny nie je možné uložiť.',
   nicNaVratenie: 'Nie je čo vrátiť.',
   nicNaZopakovanie: 'Nie je čo zopakovať.',
