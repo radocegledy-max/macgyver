@@ -52,7 +52,7 @@ describe('import ponuky dodávateľa – validácia (bez AI)', () => {
   it('PDF: hlavička a veľkosť', () => {
     expect(overPdf(new TextEncoder().encode('%PDF-1.7 …'))).toBeNull()
     expect(overPdf(new TextEncoder().encode('<html>'))).toBe('Súbor nie je PDF.')
-    expect(overPdf(new Uint8Array(9 * 1024 * 1024))).toBe('PDF je príliš veľké (najviac 8 MB).')
+    expect(overPdf(new Uint8Array(10 * 1024 * 1024 + 1))).toBe('PDF je príliš veľké (najviac 10 MB).')
   })
 })
 

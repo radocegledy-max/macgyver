@@ -13,6 +13,7 @@ import { db } from '@/lib/db/klient'
 import { stavZakazky } from '@/lib/db/schema'
 import type { PrehladHarku, ProblemImportu } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B } from '@/lib/subory'
 import { overVolbu } from './jadro/aktivna'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
@@ -37,8 +38,6 @@ const zmenyZakazkySchema = z.strictObject({
   klient: klientSchema.optional(),
 })
 
-/** Najväčší súbor Excelu na import (server actions majú predvolený limit tela 1 MB). */
-const MAX_EXCEL_B = 1_000_000
 
 // ---------------------------------------------------------------------------------------------------------------
 // Prehľad zákaziek
@@ -153,7 +152,8 @@ export type NahladImportu = {
 async function suborZFormulara(formular: FormData): Promise<{ data: Uint8Array; nazov: string } | string> {
   const subor = formular.get('subor')
   if (!(subor instanceof Blob) || subor.size === 0) return 'Vyberte súbor Excelu (.xlsx).'
-  if (subor.size > MAX_EXCEL_B) return 'Súbor je väčší ako 1 MB.'
+  // najviac 10 MB (lib/subory.ts; limit tela server actions je v next.config.ts zvýšený s rezervou)
+  if (subor.size > MAX_SUBOR_B) return HLASKA_VELKY_SUBOR
   const nazov = subor instanceof File ? subor.name : 'import.xlsx'
   if (!/\.xlsx$/i.test(nazov)) return 'Súbor musí byť Excel vo formáte .xlsx.'
   return { data: new Uint8Array(await subor.arrayBuffer()), nazov }

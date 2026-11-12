@@ -11,7 +11,7 @@ const eslintConfig = defineConfig([
       'react-hooks': { additionalEffectHooks: '^useAnime$' },
     },
     rules: {
-      // Prototyp odkazuje na assety cez /_blob/<id>; v aplikácii nesmie ostať ani jeden (docs/PRAVIDLA-VYVOJA.md).
+      // Prototyp odkazuje na assety cez cestu „_blob/<id>“; v aplikácii nesmie ostať ani jeden taký odkaz (docs/PRAVIDLA-VYVOJA.md).
       'no-restricted-syntax': [
         'error',
         {

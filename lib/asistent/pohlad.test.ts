@@ -274,6 +274,8 @@ describe('príkaz (Main:1689–1702) – stavy a výsledok', () => {
     expect(v({ stav: 'nedostupne', sprava: 'AI nie je.' })).toEqual({ druh: 'sprava', ton: 'upozornenie', text: 'AI nie je.' })
     expect(v(vysledok, 'Návrh už neplatí.')).toEqual({ druh: 'sprava', ton: 'upozornenie', text: 'Návrh už neplatí.' })
     expect(prikazReducer(bezi, { typ: 'udalost', udalost: { typ: 'chyba', sprava: 'Sieť.' } })).toEqual({ druh: 'sprava', ton: 'chyba', text: 'Sieť.' })
+    // bez práva / neprihlásený (pred streamom): pokojne, nie ako porucha
+    expect(prikazReducer(bezi, { typ: 'udalost', udalost: { typ: 'chyba', sprava: 'Len na čítanie.', http: 403 } })).toEqual({ druh: 'sprava', ton: 'upozornenie', text: 'Len na čítanie.' })
     expect(prikazReducer(bezi, { typ: 'chyba', sprava: 'Sieť.' })).toEqual({ druh: 'sprava', ton: 'chyba', text: 'Sieť.' })
   })
 

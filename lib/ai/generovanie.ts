@@ -17,6 +17,7 @@ import { naPresnost, novaPolozka, rozdielDavky } from '@/lib/operacie'
 import { HLASKY } from './hlasky'
 import { MAX_PDF_BAJTOV, MAX_POLOZIEK_IMPORTU } from './konfiguracia'
 import { ulozNavrh } from './navrhy'
+import { ocistiZoznam } from './ocista'
 import { POKYNY } from './prompty'
 import { spustiSlucku } from './slucka'
 import { dataPoziadavky, jeBezAi, pripravBeh, type KontextPoziadavky } from './spolocne'
@@ -133,7 +134,7 @@ export async function generuj(k: KontextPoziadavky, vstup: VstupGenerovania, por
   if (vstup.typ === 'poznamky') {
     const p = z.object({ poznamky: z.array(z.string().max(4000)).max(50) }).safeParse(jsonZTextu(v.text))
     if (!p.success) return { stav: 'chyba', sprava: HLASKY.chyba }
-    const zoznam = p.data.poznamky.map((x) => x.trim()).filter(Boolean)
+    const zoznam = ocistiZoznam(p.data.poznamky)
     return { stav: 'ok', typ: vstup.typ, text: zoznam.join('\n'), zoznam, ai: true }
   }
   return { stav: 'ok', typ: vstup.typ, text: v.text.trim(), zoznam: null, ai: true }

@@ -90,7 +90,7 @@ Po zmene `.env` reštartuj bežiaci slot: `systemctl restart macguyver@$(cat /sr
 
 ## 5. Zálohy a obnova
 
-- **Nočná záloha:** každý deň o 00:45 UTC `scripts/zaloha.sh` (cron): `pg_dump` do `/srv/macguyver/zalohy/macguyver-<čas>.dump` + kontrolný súčet, overenie čitateľnosti, nahraté súbory ako `…-subory.tar.gz`, **30 dní histórie**. Denník: `/srv/macguyver/zalohy/zaloha.log`.
+- **Nočná záloha:** každý deň o 00:45 UTC `scripts/zaloha.sh` (cron): `pg_dump` do `/srv/macguyver/zalohy/macguyver-<čas>.dump` + kontrolný súčet, overenie čitateľnosti, nahraté súbory ako `…-subory.tar.gz`, **30 dní histórie**. Po úspešnej zálohe beží upratovanie databázy (`scripts/db/uprac.ts`, ručne `corepack pnpm db:uprac`): zmaže uložené dávky ukladania staršie než 30 dní a prijaté / zamietnuté AI návrhy staršie než 180 dní a vypíše počty; jeho chyba zálohu neznehodnotí, iba sa zapíše do denníka. Denník: `/srv/macguyver/zalohy/zaloha.log`.
 - **Pred každým nasadením:** `pred-nasadenim-<čas>-<verzia>.dump`.
 - **Mimo servera:** ak existuje `/srv/macguyver/zalohy/.mimo-servera` s jedným riadkom `pouzivatel@server:/cesta` (napr. Hetzner Storage Box, prihlásenie SSH kľúčom roota), záloha sa tam po vytvorení skopíruje cez `rsync`. Zatiaľ nie je nastavené.
 

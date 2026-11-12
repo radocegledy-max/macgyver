@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, archivujZakazkyPodlaNazvu, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
+import { zvacsenyZosit } from '../lib/testy/velky-excel.ts'
 
 // Prehľad zákaziek (R34) a verzie rozpočtu: zoznam kariet, aktivácia, založenie zo vzoru, úprava klienta,
 // archivácia a obnovenie, import z Excelu s náhľadom, odoslanie verzie (Stavba potom iba na čítanie), nová verzia,
@@ -141,6 +143,47 @@ test('import z Excelu: náhľad so súčtami a zoskupenými problémami pred ulo
   await formular.getByRole('button', { name: 'Založiť zákazku z Excelu' }).click()
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 })
   await expect(hero(page)).toContainText(`Zákazka ${novy} · verzia 1`)
+})
+
+test('import z Excelu nad 1 MB prejde (limit tela 10 MB); nad 10 MB slovenská hláška ešte pred odoslaním', async ({ page }) => {
+  const velky = await zvacsenyZosit(readFileSync('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))
+  expect(velky.length).toBeGreaterThan(1024 * 1024)
+  await otvorPrehlad(page)
+  await pockajNaHydrataciu(page)
+  await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+  const formular = page.locator('[data-rz="nova-zakazka"]')
+  await formular.getByRole('button', { name: 'Z Excelu' }).click()
+  await expect(formular).toContainText('najviac 10 MB')
+  await formular.getByLabel('Názov zákazky').fill(`E2E Nová ${test.info().project.name} veľký Excel`)
+  const subor = formular.getByLabel('Súbor Excelu')
+  await subor.setInputFiles({ name: 'velky.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: velky })
+  await formular.getByRole('button', { name: 'Skontrolovať súbor' }).click()
+  const nahlad = formular.locator('[data-rz="nahlad-importu"]')
+  await expect(nahlad).toContainText(/velky\.xlsx · 365\spoložiek · 18\shárkov/, { timeout: 30_000 })
+  await expect(nahlad).toContainText(/66\s131,21\s€/)
+  // nad 10 MB: hláška hneď po výbere, súbor sa neodošle
+  await formular.getByRole('button', { name: 'Iný súbor' }).click()
+  await subor.setInputFiles({ name: 'prilis.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) })
+  await expect(formular.getByRole('status').filter({ hasText: 'Súbor je väčší ako 10 MB.' })).toBeVisible()
+  await expect(formular.getByRole('button', { name: 'Skontrolovať súbor' })).toBeDisabled()
+})
+
+test('PDF dodávateľa: telo blízko 10 MB prejde proxy aj kontrolou, nad 10 MB 413 so slovenskou hláškou', async ({ page }) => {
+  await otvorStranku(page, `/zakazky/${zakazkaId}`)
+  const origin = new URL(page.url()).origin
+  const pdf = (bajtov: number) => Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bajtov - 9, 0x20)])
+  const posli = (bajtov: number) =>
+    page.request.post('/api/ai/import', {
+      multipart: { modul: 'stavba-praca', pdf: { name: 'ponuka.pdf', mimeType: 'application/pdf', buffer: pdf(bajtov) } },
+      headers: { origin },
+    })
+  // 10 MB − 1 kB: celé telo je nad predvoleným limitom proxy Next.js (10 MiB) – musí prejsť celé
+  const takmer = await posli(10 * 1024 * 1024 - 1024)
+  expect(takmer.status()).toBe(200)
+  expect(takmer.headers()['content-type']).toContain('application/x-ndjson')
+  const prilis = await posli(10 * 1024 * 1024 + 1)
+  expect(prilis.status()).toBe(413)
+  expect(await prilis.json()).toEqual({ stav: 'chyba', sprava: 'PDF je príliš veľké (najviac 10 MB).' })
 })
 
 test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej ceny, staršia verzia iba na čítanie', async ({ page }) => {

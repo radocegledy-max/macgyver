@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import type { NextConfig } from 'next'
+import { LIMIT_TELA_NEXT } from './lib/subory'
 
 /**
  * Verzia aplikácie pre /api/zdravie. Zapečie sa pri builde:
@@ -30,6 +31,12 @@ const nextConfig: NextConfig = {
     '/api/export/pdf': ['./node_modules/playwright-core/browsers.json', './lib/export/pdf/pisma/*.woff2'],
     // Nastavenia: logo SVG sa pred uložením vykreslí v tom istom Chromiu do PNG (lib/nastavenia/logo.ts)
     '/nastavenia': ['./node_modules/playwright-core/browsers.json'],
+  },
+  // Import Excelu a PDF (najviac 10 MB, lib/subory.ts): server actions majú predvolene limit tela 1 MB a proxy
+  // bufferuje 10 MB – oba limity s rezervou na multipart. Väčší súbor odmietne vlastná kontrola so slovenskou hláškou.
+  experimental: {
+    serverActions: { bodySizeLimit: LIMIT_TELA_NEXT },
+    proxyClientMaxBodySize: LIMIT_TELA_NEXT,
   },
   poweredByHeader: false,
   reactStrictMode: true,

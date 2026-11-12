@@ -1,59 +1,77 @@
-# Rozpočet v2
+# Rozpočet v2 (MacGuyver)
 
-Tento priečinok je koreň repozitára.
+Interná webová aplikácia firmy na rekonštrukcie a zariadenie bytov, ktorá nahrádza Excel rozpočet. Rozpočtár v nej
+pripraví zákazku (zo vzoru, prázdnu, z Excelu alebo sprievodcom s AI plánom), upraví položky v konfigurátoroch
+1 – 18, vidí živé súčty, prirážku, maržu a zisk, porovná verzie a klientovi pošle ponuku v PDF bez nákupných cien.
+AI asistent (Claude API) iba navrhuje – každý návrh sa zobrazí ako rozdiel z výpočtového enginu a zapíše sa až po
+Prijať. Celé UI je po slovensky.
 
-## Postup
+- **Obrazovky:** rozcestník s 3D maketou bytu, konfigurátor „1 · Stavba – práca“ (mriežka, režimy ceny, výmery
+  a väzby, poznámky, termín, splátky, asistent, náhľad pre klienta), hlavičky a súčty modulov 2 – 18, Zhrnutie, Výmery,
+  Prehľad zákaziek a verzií, sprievodca nového rozpočtu, Nastavenia, Používatelia, Môj účet.
+- **Technológie:** Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS 4, PostgreSQL 16 + Drizzle,
+  Better Auth, decimal.js, Zod, Claude API (`@anthropic-ai/sdk`), Playwright (testy aj PDF), ExcelJS, Vitest.
+- **Prevádzka:** https://macguyver.napadovo.sk – systemd služba v dvoch striedajúcich sa slotoch za nginx, nočná
+  záloha, nasadzovací skript; podrobne v `docs/NASADENIE.md`.
 
-2. Nahraj balík na server a rozbaľ ho:
-   `scp rozpocet.zip root@IP_SERVERA:/opt/`
-   `ssh root@IP_SERVERA`
-   `cd /opt && unzip rozpocet.zip && cd rozpocet && git init`
-4. Pri doméne nastav A záznam na IP servera.
-5. Kľúč Claude API vlož sám do súboru `.env` (premenná `ANTHROPIC_API_KEY`). Do chatu ho nepíš.
+## Dokumentácia
 
-Voliteľne: artboardy ulož ako PNG do `docs/dizajn/screens/`.
-
-## Obsah
-
-- `docs/dizajn/artboardy/` – záväzný dizajn z dizajnového nástroja (Main.dc.html, Handoff, Dizajnový systém, rozpocet.css, canvas.json)
-- `docs/dizajn/assets/` – 19 izometrických ikon, maketa bytu (obrázok), 3D model `byt-maketa.glb` a jeho textúra
-- `docs/dizajn/blob-mapa.json` – ktorý súbor zodpovedá odkazu `/_blob/…` v dizajne
-- `docs/zdroj/` – opravený aj pôvodný Excel klienta, `stavba.seed.json`, zoznam chýb v Exceli
-- `docs/predchadzajuce-prompty/` – staršie zadania (výpočty, AI, nasadenie); pre vzhľad platí iba dizajn
+| Súbor | Na čo |
+|---|---|
+| `docs/PRAVIDLA-VYVOJA.md` | **záväzné pravidlá vývoja** (zdieľaný ostrý server, porty, databázy, pravidlá kódu) |
+| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R42), architektúra, dáta, bezpečnosť |
+| `docs/NASADENIE.md` | ako aplikácia beží, aktualizácia, zálohy a obnova, logy, čo robiť pri výpadku |
+| `docs/moduly/stavba.md` | modul Stavba ako vzor pre konfigurátory 2 – 18: čo je generické, čo špecifické, postup |
+| `docs/analyza/` | rozbor dizajnu a Excelu, zlaté súčty a mapovanie importu |
+| `docs/dizajn/artboardy/` | záväzný dizajn (`Main.dc.html`, `Handoff.dc.html`, `rozpocet.css`) a referenčné snímky |
+| `docs/zdroj/` | Excel klienta (vzorová zákazka), `stavba.seed.json`, chyby v Exceli |
 
 ## Vývoj
 
-Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md` (zdieľaný ostrý server: iba `127.0.0.1:3320–3329`, ťažké príkazy cez `nice -n 15`, po sebe všetko ukončiť).
+Server je zdieľaný a ostrý: vývoj iba na `127.0.0.1:3320–3329` (3310 a 3311 sú produkcia), ťažké príkazy cez
+`nice -n 15` a nie viac naraz, po sebe ukončiť server aj prehliadače. Tajomstvá sú iba v `.env` (vzor `.env.example`).
 
 ```bash
 export PATH=/opt/node22/bin:$PATH
-corepack pnpm install                        # závislosti (pnpm z poľa packageManager)
-PORT=3320 corepack pnpm dev                  # vývojový server na 127.0.0.1:$PORT (predvolene 3320)
-
-nice -n 15 corepack pnpm typecheck           # next typegen + tsc
-nice -n 15 corepack pnpm lint                # ESLint (flat config, eslint-config-next)
-nice -n 15 corepack pnpm test                # Vitest: jednotkové testy + integračné *.db.test.ts nad testovacou DB
-nice -n 15 corepack pnpm test:pokrytie       # Vitest s pokrytím v8; lib/kalkulacia/** musí mať 100 %
-
-nice -n 15 corepack pnpm build               # standalone build + skopírovanie public/ a .next/static/
-PORT=3320 corepack pnpm start                # spustí .next/standalone/server.js na 127.0.0.1:$PORT
-nice -n 15 corepack pnpm test:e2e            # Playwright 1440 / 1024 / 390 px; sám spustí a ukončí `pnpm start`
-
-corepack pnpm db:generate                    # nová migrácia zo schémy lib/db/schema (súbory do gitu)
-corepack pnpm db:migrate                     # migrácie ostrej DB (DATABASE_URL) – pri nasadení
-corepack pnpm db:migrate:test                # migrácie testovacej DB (DATABASE_URL_TEST)
-corepack pnpm db:test:obnov                  # vymaže a zmigruje testovaciu DB (iba názov …_test)
-corepack pnpm db:seed                        # vzorová zákazka z docs/zdroj (ostrá DB, po db:migrate; opakovanie nič nezmení)
-corepack pnpm db:seed:test                   # to isté do testovacej DB
-corepack pnpm vytvor-admina <e-mail> "<Meno>"  # prvý admin (heslo vypíše raz); --test = testovacia DB
+corepack pnpm install --frozen-lockfile                 # závislosti (pnpm z poľa packageManager)
+PORT=3320 corepack pnpm dev                             # vývojový server na 127.0.0.1:$PORT, vždy nad testovacou DB
+corepack pnpm vytvor-admina vy@firma.sk "Meno" --test   # účet na prihlásenie vo vývoji (heslo vypíše raz)
 ```
 
-- E2E testy proti už bežiacemu serveru: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3320 corepack pnpm test:e2e`. Prehliadač je spoločné Chromium v `/srv/macguyver/browsers`.
-- Tokeny dizajnu sú v `app/globals.css` (1 : 1 z `docs/dizajn/artboardy/rozpocet.css`, zhodu stráži `app/globals.test.ts`). Téma: `useTema()` z `components/shell/ThemeProvider.tsx`. Cesty k assetom: `lib/assety.ts`.
-- `GET /api/zdravie` → `{ ok, db, verzia, cas }` (verzia = krátky git hash z buildu alebo `APP_VERZIA`; nedostupná DB → 503).
-- Databáza: schéma `lib/db/schema`, klient `db()` z `lib/db/klient.ts`, typy riadkov `lib/db/typy.ts`. `next dev` a Vitest idú vždy na `DATABASE_URL_TEST`; do ostrej DB zapisuje iba produkčný server a `db:migrate`.
-- Dátová vrstva: `lib/data` (iba server). Aktívna zákazka a verzia sú v cookie `rozpocet.zakazka` (`/zakazky/[id]` ju nastaví), `nacitajAktivnyRozpocet()` vráti rozpočet, verzie riadkov a právo upravovať; zápis zákaziek a verzií v `lib/data/zakazky.ts` a `lib/data/verzie.ts`, ukladanie operácií `ulozDavku` v `lib/data/ukladanie.ts`. Jadro bez stráží (pre skripty a testy) je v `lib/data/jadro`. Skripty, ktoré importujú kód z `lib/` s aliasom `@/`, bežia so zavádzačom `scripts/zavadzac.mjs` (pozri `db:seed`).
-- Prihlásenie: Better Auth (`lib/auth`). Každý layout, stránka, route handler a server action volá stráž z `lib/auth/straz.ts` (`vyzadujPouzivatela`, `vyzadujRolu`, `vyzadujUpravu`, `smieUpravovat`); `proxy.ts` iba presmeruje bez cookie a posiela CSP s nonce.
-- Vo vývoji sa prihlásite účtom z testovacej DB: `corepack pnpm vytvor-admina vy@firma.sk "Meno" --test`.
-- E2E: každý test je predvolene prihlásený ako rozpočtár (spoločná príprava `e2e/priprava`); iná rola `test.use({ storageState: STAV_PRIHLASENIA.admin })`, bez prihlásenia `BEZ_PRIHLASENIA`. Testy s prihlasovaním cez formulár importujú `test` z `e2e/priprava/test` (vlastná IP kvôli obmedzeniu pokusov).
+- `next dev` a Vitest pracujú vždy s `DATABASE_URL_TEST` (databáza `…_test`); do ostrej DB zapisuje iba produkčný
+  server, `db:migrate`, `db:seed` a `db:uprac`.
+- Výpočty robí iba `lib/kalkulacia` (decimal.js); každá zmena dát je operácia z `lib/operacie` (ručne, Späť, AI aj
+  plán sprievodcu); komponenty nič nepočítajú.
+- Skripty, ktoré importujú kód z `lib/` s aliasom `@/`, bežia so zavádzačom `scripts/zavadzac.mjs` (pozri `db:seed`).
 - Dokumentácia nainštalovanej verzie Next.js je v `node_modules/next/dist/docs/` (pozri `AGENTS.md`).
+
+## Testy
+
+```bash
+nice -n 15 corepack pnpm typecheck           # next typegen + tsc
+nice -n 15 corepack pnpm lint                # ESLint
+nice -n 15 corepack pnpm test                # Vitest: jednotkové + integračné *.db.test.ts nad testovacou DB
+nice -n 15 corepack pnpm test:pokrytie       # pokrytie v8; lib/kalkulacia, lib/operacie a lib/store musia mať 100 %
+nice -n 15 corepack pnpm build               # standalone build
+PORT=3325 nice -n 15 corepack pnpm test:e2e  # Playwright 1440 / 1024 / 390 px; obnoví testovaciu DB, spustí a ukončí server
+```
+
+- E2E beží proti zostavenej aplikácii (najprv `build`) nad testovacou DB; AI je vždy z nahraných odpovedí
+  `e2e/ai-mock.json`, s `E2E_AI=bez` bez AI. Prihlásenie troch rol pripraví `e2e/priprava`; predvolene je test
+  prihlásený ako rozpočtár. Proti bežiacemu serveru: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3320 corepack pnpm test:e2e`.
+- Evaluácie AI proti skutočnému Claude API (stoja peniaze, spúšťať zriedka): `corepack pnpm ai:evaluacie` – tri
+  prípady sprievodcu a príkaz poradcu, vypíše kontroly a spotrebu; beží iba nad testovacou DB.
+
+## Databáza a údržba
+
+```bash
+corepack pnpm db:generate        # nová migrácia zo schémy lib/db/schema (súbory lib/db/migracie do gitu)
+corepack pnpm db:migrate         # migrácie ostrej DB – pri nasadení (scripts/deploy.sh)
+corepack pnpm db:migrate:test    # migrácie testovacej DB
+corepack pnpm db:test:obnov      # vymaže a zmigruje testovaciu DB (iba názov …_test)
+corepack pnpm db:seed            # vzorová zákazka z docs/zdroj (opakovanie nič nezmení); db:seed:test do testovacej
+corepack pnpm db:uprac           # zmaže dávky ukladania staršie než 30 dní a vybavené AI návrhy staršie než 180 dní
+```
+
+Nasadenie (`scripts/deploy.sh`), zálohy (`scripts/zaloha.sh` – každú noc, potom `db:uprac`), obnovu
+(`scripts/obnova.sh`) a návrat na predchádzajúcu verziu (`scripts/navrat.sh`) opisuje `docs/NASADENIE.md`.

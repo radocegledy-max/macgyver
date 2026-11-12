@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { HLASKY } from './hlasky'
 import { streamujNdjson } from './stream'
-import { citajStreamAi } from './stream-klient'
+import { citajStreamAi, jePokojnaChyba } from './stream-klient'
 
 async function vsetko<V>(r: Response) {
   const out = []
@@ -53,9 +54,22 @@ describe('stream NDJSON (server → prehliadač)', () => {
     console.error = povodna
   })
 
-  it('chybová odpoveď pred streamom → udalosť chyba so správou servera', async () => {
+  it('chybová odpoveď pred streamom → udalosť chyba so správou servera a stavom http', async () => {
     const r = Response.json({ stav: 'chyba', sprava: 'Máte prístup len na čítanie.' }, { status: 403 })
-    expect(await vsetko(r)).toEqual([{ typ: 'chyba', sprava: 'Máte prístup len na čítanie.' }])
-    expect(await vsetko(new Response('x', { status: 500 }))).toEqual([{ typ: 'chyba', sprava: 'Požiadavku sa nepodarilo spracovať. Skúste to znova.' }])
+    expect(await vsetko(r)).toEqual([{ typ: 'chyba', sprava: 'Máte prístup len na čítanie.', http: 403 }])
+    expect(await vsetko(new Response('x', { status: 500 }))).toEqual([{ typ: 'chyba', sprava: 'Požiadavku sa nepodarilo spracovať. Skúste to znova.', http: 500 }])
+  })
+
+  it('bez slovenskej správy v tele (401 z proxy, 403) → pokojná veta podľa stavu; pokojná vs. porucha', async () => {
+    const proxy = Response.json({ chyba: 'Neprihlásený používateľ.' }, { status: 401 })
+    const [neprihlaseny] = await vsetko(proxy)
+    expect(neprihlaseny).toEqual({ typ: 'chyba', sprava: HLASKY.neprihlaseny, http: 401 })
+    const [bezPrava] = await vsetko(new Response(null, { status: 403 }))
+    expect(bezPrava).toEqual({ typ: 'chyba', sprava: HLASKY.pristup, http: 403 })
+    expect(jePokojnaChyba(neprihlaseny!)).toBe(true)
+    expect(jePokojnaChyba(bezPrava!)).toBe(true)
+    expect(jePokojnaChyba({ typ: 'chyba', http: 409 })).toBe(true)
+    expect(jePokojnaChyba({ typ: 'chyba', http: 500 })).toBe(false)
+    expect(jePokojnaChyba({ typ: 'chyba' })).toBe(false)
   })
 })

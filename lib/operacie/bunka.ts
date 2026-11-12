@@ -155,7 +155,7 @@ function indexZoznamu(id: string, dlzka: number): number | null {
  * Zápis bunky s kľúčom `typ:id` (data-k v dizajne) → operácie. Kľúče: `q` množstvo, `c` nákup, `s` predaj, `om`
  * prirážka položky v %, `fp` pevná cena, `lp` cenníková cena, `rb` rabat v %, `vy` výkres, `do` dodávateľ,
  * `nt` poznámka v detaile (interná), `v:<kód>` výmera, `mk:m` prirážka modulu v %, `pl:<index>` podiel splátky v %,
- * `note:<index>` poznámka modulu. Vypočítané polia (`x1`–`x3`) a neznáme kľúče → [].
+ * `pu:<index>` udalosť splátky (text), `note:<index>` poznámka modulu. Vypočítané polia (`x1`–`x3`) a neznáme kľúče → [].
  */
 export function zapisBunku(rozpocet: Rozpocet, modulKod: string, kluc: string, text: string | null | undefined): Operacia[] {
   const i = kluc.indexOf(':')
@@ -181,6 +181,11 @@ export function zapisBunku(rozpocet: Rozpocet, modulKod: string, kluc: string, t
       const podiel = cisloPola(num, 'podiel', 100)
       if (j === null || podiel === null) return []
       return upravModul(rozpocet, m.kod, { platby: m.platby.map((p, k) => (k === j ? { ...p, podiel } : p)) })
+    }
+    case 'pu': {
+      const j = indexZoznamu(id, m.platby.length)
+      if (j === null) return []
+      return upravSplatku(rozpocet, m.kod, j, { udalost: raw })
     }
     case 'note': {
       const j = indexZoznamu(id, m.poznamky.length)
@@ -389,6 +394,17 @@ export function pridajSplatku(rozpocet: Rozpocet, modulKod: string, platba: Plat
   const j = index === undefined ? m.platby.length : Math.max(0, Math.min(index, m.platby.length))
   const nova = { podiel: kanonickeN(platba.podiel) as Cislo, udalost: platba.udalost }
   return upravModul(rozpocet, m.kod, { platby: [...m.platby.slice(0, j), nova, ...m.platby.slice(j)] })
+}
+
+/**
+ * Pridá splátku na koniec s podielom, ktorý dopĺňa súčet do 100 % (pri plnom alebo vyššom súčte 0 %) – tlačidlo
+ * „Pridať splátku“ v Platobných podmienkach.
+ */
+export function pridajSplatkuDoSuctu(rozpocet: Rozpocet, modulKod: string, udalost = ''): Operacia[] {
+  const m = modulRozpoctu(rozpocet, modulKod)
+  if (!m) return []
+  const zvysok = m.platby.reduce((s, p) => s.minus(p.podiel), d('1'))
+  return pridajSplatku(rozpocet, m.kod, { podiel: zvysok.gt(0) ? (zvysok.toFixed() as Cislo) : '0', udalost })
 }
 
 /** Odstráni splátku. */

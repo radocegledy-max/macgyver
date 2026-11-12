@@ -5,6 +5,7 @@
  * Cenník je z platform.claude.com/docs/en/about-claude/pricing (overené 11. 11. 2026), v USD za milión tokenov.
  * Náklad každého volania sa počíta z neho (`naklad.ts`) a ukladá do `ai_spotreba.naklad_usd`.
  */
+import { MAX_SUBOR_B } from '@/lib/subory'
 
 /** Model, ktorý sa použije, ak `ANTHROPIC_MODEL` nie je nastavený (pôvodné zadanie bod 2). */
 export const PREDVOLENY_MODEL = 'claude-sonnet-5-5'
@@ -114,10 +115,11 @@ export const POCET_OPAKOVANI = 2
 export const ZAKLAD_CAKANIA_MS = 500
 
 /**
- * Najväčší PDF (výkres v sprievodcovi, ponuka dodávateľa). Proxy Next.js (proxy.ts) bufferuje telo požiadavky
- * najviac 10 MB (`proxyClientMaxBodySize`), preto 8 MB aj s rezervou na multipart.
+ * Najväčší PDF (výkres v sprievodcovi, ponuka dodávateľa): 10 MB ako ostatné importy (lib/subory.ts). Proxy Next.js
+ * (proxy.ts) bufferuje telo s rezervou na multipart (`proxyClientMaxBodySize` v next.config.ts); v base64 je to
+ * ≈ 14 MB, pod limitom požiadavky Claude API (32 MB).
  */
-export const MAX_PDF_BAJTOV = 8 * 1024 * 1024
+export const MAX_PDF_BAJTOV = MAX_SUBOR_B
 /** Najviac položiek importovaných z jednej ponuky dodávateľa. */
 export const MAX_POLOZIEK_IMPORTU = 300
 

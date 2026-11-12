@@ -231,7 +231,11 @@ test.describe('AI plán (mock)', () => {
     await vytvorPlan(page)
     await expect(stavPlanu(page)).toContainText('Odhad bez AI – šablóna podľa rozsahu a štandardu.')
     await expect(stavPlanu(page)).toContainText('AI asistent je práve nedostupný.')
-    await expect(plan(page)).toContainText('Šablóna podľa rozsahu „kompletná rekonštrukcia“ a štandardu „stredný“; úvodné položky zo vzorovej zákazky.')
+    await expect(plan(page)).toContainText(
+      'Šablóna podľa rozsahu „kompletná rekonštrukcia“ a štandardu „stredný“; úvodné položky zo vzorovej zákazky zúžené podľa rozsahu a počtu miestností.',
+    )
+    // čo sa zo vzoru poctivo odhadnúť nedá, plán povie (lib/ai/rozsah-odhadu.ts)
+    await expect(plan(page)).toContainText('Vstavaný nábytok je odhadnutý podľa jedného bytu zo vzoru')
     await expect(plan(page).getByRole('checkbox', { checked: true })).toHaveCount(15)
     await expect(konfigurator(page, 17, 'Klimatizácie')).toHaveAccessibleDescription('Klimatizácia iba pri vyššom štandarde alebo na želanie.')
     await expect(vymera(page, 'malba_zelena')).toContainText(/0,00\sm²/)
@@ -307,11 +311,9 @@ test.describe('Len na čítanie', () => {
       multipart: { typ: 'byt', rozsah: 'kompletná rekonštrukcia', standard: 'stredný', plocha: '68' },
       headers: { origin: new URL(page.url()).origin },
     })
-    // prístup sa overuje v streame: posledná udalosť je výsledok s chybou, plán nevznikne
-    const udalosti = (await odpoved.text())
-      .trim()
-      .split('\n')
-      .map((r) => JSON.parse(r) as unknown)
-    expect(udalosti.at(-1)).toEqual({ typ: 'vysledok', vysledok: { stav: 'chyba', sprava: 'Máte prístup len na čítanie – AI návrhy nemôžete vytvárať.' } })
+    // prístup sa overuje pred streamom: 403 JSON so slovenskou hláškou, plán nevznikne
+    expect(odpoved.status()).toBe(403)
+    expect(odpoved.headers()['content-type']).toMatch(/^application\/json/)
+    expect(await odpoved.json()).toEqual({ stav: 'chyba', sprava: 'Máte prístup len na čítanie – AI návrhy nemôžete vytvárať.' })
   })
 })

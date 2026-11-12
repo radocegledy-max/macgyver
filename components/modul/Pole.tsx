@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 
 type Spolocne = {
   /** kľúč bunky `typ:id` (data-k, Main:20) – podľa neho sa zápis prevedie na operácie */
@@ -56,9 +56,17 @@ function useRozpracovane(hodnota: string, onPotvrd: (text: string) => void) {
 export type PoleProps = Spolocne &
   Omit<ComponentProps<'input'>, 'value' | 'defaultValue' | 'onChange' | 'type' | 'children'>
 
+/** Označí celý text poľa (nie v režime úpravy F2, kde kurzor ostáva tam, kam ho dal používateľ). */
+function oznacText(pole: HTMLInputElement) {
+  if (pole.dataset.uprava !== '1') pole.select()
+}
+
 /**
  * Editovateľné pole ako v prototype (Main:1579–1605, rozbor §5.3, §5.9):
- * - focus označí celý text; písanie mení iba rozpracovaný text;
+ * - focus označí celý text (bez časovača): pri focuse klávesnicou alebo programom hneď vo `focus`, pri kliknutí myšou
+ *   do neaktívneho poľa už v `mousedown` – predvolené správanie (focus + kurzor na miesto kliknutia + výber ťahaním,
+ *   ktorý by pri `mouseup` označenie zrušil) sa zastaví a pole dostane focus a označenie samo; druhé kliknutie do už
+ *   aktívneho poľa kurzor umiestni normálne; písanie mení iba rozpracovaný text;
  * - potvrdenie pri blur (Tab, klik inam, šípky / Enter v mriežke presúvajú focus) alebo Enter;
  * - Esc rozpracovanú hodnotu zahodí, opustí pole a kláves spotrebuje (`preventDefault`) – Esc tak nezavrie detail
  *   ani modul;
@@ -66,7 +74,7 @@ export type PoleProps = Spolocne &
  * - iba na čítanie: žiadna úprava, Esc patrí aplikácii.
  * Neplatné číslo zápis ignoruje (pole sa vráti na hodnotu z enginu). Vzhľad určuje volajúci (`className`).
  */
-export function Pole({ kluc, hodnota, onPotvrd, readOnly, onFocus, onBlur, onKeyDown, inputMode = 'decimal', ...rest }: PoleProps) {
+export function Pole({ kluc, hodnota, onPotvrd, readOnly, onFocus, onBlur, onKeyDown, onMouseDown, inputMode = 'decimal', ...rest }: PoleProps) {
   const r = useRozpracovane(hodnota, onPotvrd)
   return (
     <input
@@ -79,13 +87,17 @@ export function Pole({ kluc, hodnota, onPotvrd, readOnly, onFocus, onBlur, onKey
       readOnly={readOnly}
       value={r.text ?? hodnota}
       onChange={(e) => r.zmen(e.target.value)}
+      onMouseDown={(e: MouseEvent<HTMLInputElement>) => {
+        onMouseDown?.(e)
+        const pole = e.currentTarget
+        if (readOnly || e.defaultPrevented || e.button !== 0 || document.activeElement === pole) return
+        e.preventDefault()
+        pole.focus({ preventScroll: true })
+        oznacText(pole)
+      }}
       onFocus={(e: FocusEvent<HTMLInputElement>) => {
         onFocus?.(e)
-        if (readOnly) return
-        const pole = e.currentTarget
-        setTimeout(() => {
-          if (document.activeElement === pole && pole.dataset.uprava !== '1') pole.select()
-        }, 0)
+        if (!readOnly) oznacText(e.currentTarget)
       }}
       onBlur={(e: FocusEvent<HTMLInputElement>) => {
         r.opusti()

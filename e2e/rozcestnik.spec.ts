@@ -24,7 +24,7 @@ test.afterEach(async ({ baseURL }) => {
   const povod = new URL(baseURL ?? '').origin
   const cudzie = poziadavky.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && new URL(u).origin !== povod)
   expect(cudzie, 'požiadavky na cudzie domény').toEqual([])
-  // prototyp odkazoval na assety cez /_blob/<id>; v aplikácii nesmie byť ani jeden
+  // prototyp odkazoval na assety cez cestu „_blob/<id>“; v aplikácii nesmie byť ani jeden taký odkaz
   expect(poziadavky.filter((u) => u.includes(`/_${'blob'}/`)), 'odkazy na blob prototypu').toEqual([])
 })
 

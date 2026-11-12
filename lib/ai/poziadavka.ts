@@ -1,6 +1,10 @@
 /**
  * Zostavenie `KontextPoziadavky` z prihláseného používateľa a aktívnej zákazky (iba server) – spoločné pre server
  * actions (`akcie.ts`) a route handlery (app/api/ai/**). Overuje prihlásenie a právo.
+ *
+ * Route handlery volajú tieto funkcie **pred** začiatkom streamu: neprihlásený dostane 401, rola bez práva upravovať
+ * 403 a uzamknutá verzia 409 ako JSON so slovenskou hláškou (`chybaJson`), nie HTTP 200 s chybou v streame.
+ * `udalost` a `signal` streamu sa do kontextu doplnia až potom (`{ ...p.k, udalost, signal }`).
  */
 import { eq } from 'drizzle-orm'
 
@@ -31,7 +35,7 @@ export async function kontextAktivnejZakazky(moznosti: {
   signal?: AbortSignal
 }): Promise<{ ok: true; k: KontextPoziadavky; aktivny: AktivnyRozpocet; pouzivatel: PrihlasenyPouzivatel } | ({ ok: false } & ChybaPoziadavky)> {
   const pouzivatel = await ziskajPouzivatela()
-  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, stav: 'chyba', sprava: 'Neprihlásený používateľ.', http: 401 }
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, stav: 'chyba', sprava: HLASKY.neprihlaseny, http: 401 }
   const aktivny = await nacitajAktivnyRozpocetAkJe()
   if (!aktivny) return { ok: false, stav: 'chyba', sprava: HLASKY.zakazkaNeexistuje, http: 404 }
   if (moznosti.zapis) {
@@ -58,7 +62,7 @@ export async function kontextBezZakazky(moznosti: {
   signal?: AbortSignal
 }): Promise<{ ok: true; k: KontextPoziadavky; pouzivatel: PrihlasenyPouzivatel } | ({ ok: false } & ChybaPoziadavky)> {
   const pouzivatel = await ziskajPouzivatela()
-  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, stav: 'chyba', sprava: 'Neprihlásený používateľ.', http: 401 }
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, stav: 'chyba', sprava: HLASKY.neprihlaseny, http: 401 }
   if (!(await smieUpravovat(pouzivatel))) return { ok: false, stav: 'chyba', sprava: HLASKY.pristup, http: 403 }
   return {
     ok: true,

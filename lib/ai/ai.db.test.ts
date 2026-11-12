@@ -259,6 +259,35 @@ describe('návrhy cien', () => {
     expect(polozkaPodla(po, 'Montáž kovania').nakupMj).toBeNull()
   })
 
+  it('zamietnutý návrh ceny sa po obnovení znova neponúkne; nová cena v katalógu (iný zdroj) áno', async () => {
+    const [kp] = await db().insert(katalogPolozka).values({ nazov: 'Montáž kovania', mj: 'ks', modulKod: 'stavba-praca' }).returning()
+    await db().insert(katalogCena).values({ katalogPolozkaId: kp!.id, platnostOd: '2026-06-01', nakupMj: '8', zdroj: 'cennik' })
+    try {
+      const kovanie = async () => ((await navrhyCien('stavba-praca')) as VysledokNavrhovCien).navrhy.find((n) => n.predmet === 'Montáž kovania')!
+      const prvy = await kovanie()
+      expect(prvy).toMatchObject({ stav: 'navrh', nakupMj: '8', zdroj: { typ: 'katalog' } })
+      // opakované hľadanie (obnovenie stránky) pred rozhodnutím vráti ten istý čakajúci návrh
+      expect((await kovanie()).navrh!.id).toBe(prvy.navrh!.id)
+      expect(await zamietniNavrh(prvy.navrh!.id)).toEqual({ ok: true })
+      const [zamietnuty] = await db().select({ stav: aiNavrh.stav }).from(aiNavrh).where(eq(aiNavrh.id, prvy.navrh!.id))
+      expect(zamietnuty!.stav).toBe('zamietnuty')
+      // po obnovení: dvojica položka + zdroj sa znova neponúkne
+      expect(await kovanie()).toMatchObject({ stav: 'bezZdroja', navrh: null, zdroj: null, alternativy: [] })
+      const pocet = async () => (await db().select({ n: sql<number>`count(*)::int` }).from(aiNavrh).where(eq(aiNavrh.typ, 'cena')))[0]!.n
+      const predNovou = await pocet()
+      // nová cena v katalógu = iný zdroj → ponúkne sa
+      await db().insert(katalogCena).values({ katalogPolozkaId: kp!.id, platnostOd: '2026-10-01', nakupMj: '9.5', zdroj: 'cennik' })
+      const novy = await kovanie()
+      expect(novy).toMatchObject({ stav: 'navrh', nakupMj: '9.5', zdroj: { typ: 'katalog' } })
+      expect(novy.navrh!.id).not.toBe(prvy.navrh!.id)
+      expect(await pocet()).toBe(predNovou + 1)
+    } finally {
+      // katalóg je spoločný pre všetky testy súboru
+      await db().delete(katalogCena).where(eq(katalogCena.katalogPolozkaId, kp!.id))
+      await db().delete(katalogPolozka).where(eq(katalogPolozka.id, kp!.id))
+    }
+  })
+
   it('AI párovanie podobného predmetu: cena iba zo záznamu, ktorý vrátil nástroj', async () => {
     const [kp] = await db().insert(katalogPolozka).values({ nazov: 'Montáž kľučky a kovania dverí', mj: 'ks', modulKod: 'stavba-praca' }).returning()
     await db().insert(katalogCena).values({ katalogPolozkaId: kp!.id, platnostOd: '2026-06-01', nakupMj: '9', zdroj: 'cennik' })
@@ -387,10 +416,17 @@ describe('sprievodca nového rozpočtu', () => {
           {
             nastroje: [
               { nazov: 'navrhni_moduly', vstup: { moduly: [{ kod: 'klimatizacie', zapnuty: true, dovod: 'Klient chce klimatizáciu (poznámka).' }] } },
-              { nazov: 'navrhni_vymery', vstup: { vymery: [{ kod: 'steny', hodnota: '150', dovod: 'Podľa počtu izieb.' }] } },
+              { nazov: 'navrhni_vymery', vstup: { vymery: [{ kod: 'steny', hodnota: '150', dovod: 'Podľa počtu izieb.' }, { kod: 'podlaha_laminat', hodnota: '55', dovod: 'Overené cez prepocitaj_scenar.' }] } },
             ],
           },
-          { text: JSON.stringify({ dovodVyberu: 'Kompletná rekonštrukcia s klimatizáciou.', kroky: ['Obhliadka', 'Ceny'], otazky: ['Kde bude vonkajšia jednotka?', 'Mení sa kúrenie?', 'Ostávajú okná?'] }) },
+          {
+            text: JSON.stringify({
+              dovodVyberu: 'Kompletná rekonštrukcia s klimatizáciou.',
+              // poistka: názov nástroja a kód modulu z textu modelu vypadnú (ostré volanie 11. 11. 2026)
+              kroky: ['Obhliadka', 'Ceny', 'Spustiť skontroluj_modul pre stavba-praca.', 'navrhni_cenu'],
+              otazky: ['Kde bude vonkajšia jednotka?', 'Mení sa kúrenie?', 'Ostávajú okná?'],
+            }),
+          },
         ],
       },
     ])
@@ -401,6 +437,9 @@ describe('sprievodca nového rozpočtu', () => {
     expect(v.plan).toMatchObject({ ai: true, stavAi: { stav: 'ok' }, dovodVyberu: 'Kompletná rekonštrukcia s klimatizáciou.', otazky: ['Kde bude vonkajšia jednotka?', 'Mení sa kúrenie?', 'Ostávajú okná?'] })
     expect(v.plan.moduly.find((x) => x.kod === 'klimatizacie')).toMatchObject({ zapnuty: true, dovod: 'Klient chce klimatizáciu (poznámka).' })
     expect(v.plan.vymery.find((x) => x.kod === 'steny')).toMatchObject({ hodnota: '150', dovod: 'Podľa počtu izieb.', odhad: true })
+    expect(v.plan.vymery.find((x) => x.kod === 'podlaha_laminat')).toMatchObject({ hodnota: '55', dovod: 'Overené.' })
+    expect(v.plan.vymery.find((x) => x.kod === 'podlahy_spolu')?.dovod).toBe('Odvodená: Podlaha – laminát + Dlažba 60 × 60.')
+    expect(v.plan.kroky).toEqual(['Obhliadka', 'Ceny', 'Skontrolovať konfigurátor pre „Stavba – práca“.'])
     expect(m.volania[0]!.params.output_config).toMatchObject({ effort: 'medium', format: { type: 'json_schema' } })
     const spotreba = await db().select().from(aiSpotreba).where(and(eq(aiSpotreba.ucel, 'sprievodca'), eq(aiSpotreba.aiNavrhId, v.plan.id)))
     expect(spotreba).toHaveLength(2)

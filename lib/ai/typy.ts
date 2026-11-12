@@ -386,7 +386,8 @@ export type UdalostAi<V> =
   /** model zavolal nástroj (na zobrazenie priebehu) */
   | { typ: 'nastroj'; nazov: string; popis: string }
   | { typ: 'vysledok'; vysledok: V }
-  | { typ: 'chyba'; sprava: string }
+  /** `http` = chyba pred streamom (401 neprihlásený, 403 bez práva, 409 uzamknutá verzia, 413, 422 …) */
+  | { typ: 'chyba'; sprava: string; http?: number }
 
 export type UdalostPrikazu = UdalostAi<VysledokPrikazu>
 export type VysledokSprievodcu = { stav: 'plan'; plan: PlanSprievodcu } | { stav: 'chyba'; sprava: string }

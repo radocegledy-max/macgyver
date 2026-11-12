@@ -207,7 +207,7 @@ const navrhniModuly = nastroj({
   popis: 'Navrhne, ktoré konfigurátory majú byť zapnuté (s dôvodom). Vypnutý modul nevstupuje do súčtov zákazky.',
   schema: z.strictObject({
     moduly: z
-      .array(z.strictObject({ kod: kodModulu, zapnuty: z.boolean(), dovod: z.string().max(300).describe('Prečo (jedna krátka veta).') }))
+      .array(z.strictObject({ kod: kodModulu, zapnuty: z.boolean(), dovod: z.string().max(300).describe('Prečo (jedna krátka veta pre rozpočtára: názvy, nie kódy; bez súm v €).') }))
       .min(1)
       .max(18),
   }),
@@ -234,7 +234,7 @@ const navrhniVymery = nastroj({
         z.strictObject({
           kod: z.enum(['steny', 'stropy', 'podlaha_laminat', 'dlazba', 'obklad_120x60', 'mozaika', 'malba_zelena']).describe('Kód zadanej výmery.'),
           hodnota: cislo('Hodnota v m².'),
-          dovod: z.string().max(300).describe('Ako si odhad urobil (krátko).'),
+          dovod: z.string().max(300).describe('Ako si odhad urobil (krátko, pre rozpočtára: názvy, nie kódy; bez súm v €).'),
         }),
       )
       .min(1)
