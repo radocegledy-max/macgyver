@@ -7,6 +7,7 @@
  */
 import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
 import { eur, fpr, fq, mjL, NB, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia'
+import { udajePolozky, type UdajPolozky } from './udaje'
 
 export type DruhStitku =
   | 'vazba'
@@ -114,6 +115,22 @@ export function hodnotyRiadku(p: Polozka, v: VysledokPolozky): HodnotyRiadku {
     predaj: fpr(v.predajMj),
     spolu: v.bezCeny ? '—' : eur(v.predaj),
   }
+}
+
+export type UdajeRiadku = {
+  /** krátke polia v poradí hárku („Miestnosť 1.02 · Výrobca RAKO · Rozmer (mm) 600 x 600“) */
+  kratke: UdajPolozky[]
+  /** materiál / popis na vlastnom riadku (orezaný na 2 riadky, celý v detaile); null = bez popisu */
+  popis: string | null
+}
+
+/**
+ * Ďalšie údaje položky pod názvom v riadku (R54): vyplnené polia modulu (`udajePolozky`) – krátke v jednom tichom
+ * riadku, popis zvlášť. Položka bez údajov → prázdne (riadok ostane ako bez nich).
+ */
+export function udajeRiadku(kod: string, udaje: Readonly<Record<string, string>>): UdajeRiadku {
+  const vsetky = udajePolozky(kod, udaje)
+  return { kratke: vsetky.filter((u) => u.pole !== 'popis'), popis: vsetky.find((u) => u.pole === 'popis')?.hodnota ?? null }
 }
 
 /** Veta o väzbe v detaile (Main:1808). */
