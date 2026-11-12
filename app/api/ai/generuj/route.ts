@@ -1,7 +1,9 @@
 import { generuj } from '@/lib/ai/generovanie'
+import { HLASKY } from '@/lib/ai/hlasky'
 import { kontextAktivnejZakazky } from '@/lib/ai/poziadavka'
 import { chybaJson, streamujNdjson } from '@/lib/ai/stream'
 import type { VstupGenerovania, VysledokGenerovania } from '@/lib/ai/typy'
+import { smieUpravovat } from '@/lib/auth/straz'
 import { porovnajVerzie } from '@/lib/data/verzie'
 
 /**
@@ -18,8 +20,10 @@ export async function POST(poziadavka: Request): Promise<Response> {
   if (!vstup || !['text_ponuky', 'poznamky', 'email', 'zhrnutie_zmien'].includes(vstup.typ)) return chybaJson(422, 'Neznámy typ textu.')
   return streamujNdjson<VysledokGenerovania>(
     async (udalost, signal) => {
-      const p = await kontextAktivnejZakazky({ zapis: true, udalost, signal })
+      // text nič nemení – smie aj pri odoslanej (uzamknutej) verzii, ale iba s právom upravovať (náklady AI)
+      const p = await kontextAktivnejZakazky({ zapis: false, udalost, signal })
       if (!p.ok) return { stav: 'chyba', sprava: p.sprava }
+      if (!(await smieUpravovat(p.pouzivatel))) return { stav: 'chyba', sprava: HLASKY.pristup }
       if (vstup.typ === 'zhrnutie_zmien') {
         const porovnanie = await porovnajVerzie(String(vstup.staraVerziaId), String(vstup.novaVerziaId))
         if (!porovnanie.ok) return { stav: 'chyba', sprava: porovnanie.sprava }
