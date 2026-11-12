@@ -1,0 +1,10 @@
+# Rozpočet (MacGuyver) – rotácia denníka záloh. Logy aplikácie sú v journald (journalctl -u 'macguyver@*').
+# Inštalácia: cp deploy/logrotate/macguyver /etc/logrotate.d/
+/srv/macguyver/zalohy/zaloha.log {
+	monthly
+	rotate 12
+	compress
+	missingok
+	notifempty
+	create 600 root root
+}

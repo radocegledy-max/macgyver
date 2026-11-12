@@ -7,7 +7,13 @@
 import { cache } from 'react'
 import { nacitajAktivnyRozpocet, type AktivnyRozpocet } from '@/lib/data/rozpocet'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import type { VstupPohladu } from './rozcestnik'
+import { oznacenieVerzie, type VstupPohladu } from './rozcestnik'
+
+/** `{ oznacenie }` iba pri verzii na čítanie (inak pole chýba – rovnaký tvar ako doteraz). */
+export function oznacenie(verzia: { uzamknuta: boolean; posledna: boolean }): { oznacenie?: string } {
+  const o = oznacenieVerzie(verzia)
+  return o ? { oznacenie: o } : {}
+}
 
 export type VypocitanaZakazka = VstupPohladu & { aktivny: AktivnyRozpocet }
 
@@ -15,7 +21,7 @@ export const nacitajVypocitanuZakazku = cache(async (): Promise<VypocitanaZakazk
   const aktivny = await nacitajAktivnyRozpocet()
   return {
     aktivny,
-    zakazka: { nazov: aktivny.zakazka.nazov, verzia: aktivny.verzia.cislo },
+    zakazka: { nazov: aktivny.zakazka.nazov, verzia: aktivny.verzia.cislo, ...oznacenie(aktivny.verzia) },
     vysledok: vypocitajZakazku(aktivny.rozpocet),
   }
 })

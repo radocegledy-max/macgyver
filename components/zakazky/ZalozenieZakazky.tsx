@@ -1,0 +1,182 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useId, useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Segmented } from '@/components/ui/Segmented'
+import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
+import { eur, plural } from '@/lib/kalkulacia/format'
+import { TRASY } from '@/lib/moduly'
+import { zoskupProblemy } from '@/lib/pohlady/zakazky'
+import { ProblemyImportu } from './ProblemyImportu'
+import { PoleFormulara, RiadokStavu, type Hlasenie } from './spolocne'
+
+export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel'
+
+const ZDROJE: { value: ZdrojZakazky; label: string }[] = [
+  { value: 'vzor', label: 'Zo vzoru' },
+  { value: 'prazdna', label: 'Prázdna' },
+  { value: 'excel', label: 'Z Excelu' },
+]
+
+/**
+ * Založenie zákazky (nad rámec dizajnu, R20): karta v štýle Sprievodcu – zdroj (zo vzoru = kópia vzorovej zákazky,
+ * prázdna = 18 konfigurátorov bez položiek, z Excelu), názov a klient. Import z Excelu má náhľad pred uložením:
+ * počet položiek, súčty z enginu a problémy importéra zoskupené podľa závažnosti a druhu. Nová zákazka sa otvorí
+ * na rozcestníku.
+ */
+export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; onZrus: () => void }) {
+  const router = useRouter()
+  const id = useId()
+  const [zdroj, setZdroj] = useState<ZdrojZakazky>(zdrojNaZaciatku)
+  const [udaje, setUdaje] = useState({ nazov: '', meno: '', adresa: '' })
+  const [subor, setSubor] = useState<File | null>(null)
+  const [nahlad, setNahlad] = useState<NahladImportu | null>(null)
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const poleSuboru = useRef<HTMLInputElement>(null)
+  const pracuje = hlasenie?.druh === 'pracuje'
+
+  const formular = () => {
+    const f = new FormData()
+    if (subor) f.set('subor', subor)
+    f.set('nazov', udaje.nazov)
+    f.set('klientMeno', udaje.meno)
+    f.set('klientAdresa', udaje.adresa)
+    return f
+  }
+
+  const skontroluj = async () => {
+    setHlasenie({ druh: 'pracuje', text: 'Súbor sa kontroluje…' })
+    setNahlad(null)
+    const v = await nahladImportu(formular())
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
+    setHlasenie(null)
+    setNahlad(v)
+  }
+
+  const zaloz = async () => {
+    setHlasenie({ druh: 'pracuje', text: 'Zákazka sa zakladá…' })
+    const v =
+      zdroj === 'excel'
+        ? await zalozZakazkuZExcelu(formular())
+        : await zalozZakazku({ nazov: udaje.nazov, klient: { meno: udaje.meno, adresa: udaje.adresa } }, zdroj === 'vzor' ? 'vzor' : 'prazdna')
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
+    setHlasenie({ druh: 'pracuje', text: 'Zákazka je založená, otvára sa rozcestník…' })
+    router.push(TRASY.rozcestnik)
+  }
+
+  return (
+    <form
+      noValidate
+      data-rz="nova-zakazka"
+      aria-labelledby={`${id}-nadpis`}
+      className="mt-8 rounded-3xl bg-card p-5 elev-card xl:p-6"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (zdroj === 'excel' && !nahlad) void skontroluj()
+        else void zaloz()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          onZrus()
+        }
+      }}
+    >
+      <h2 id={`${id}-nadpis`} className="font-display text-lg font-bold tracking-tight">
+        Nová zákazka
+      </h2>
+      <Segmented
+        label="Zdroj zákazky"
+        value={zdroj}
+        onChange={(z) => {
+          setZdroj(z)
+          setHlasenie(null)
+        }}
+        options={ZDROJE}
+        className="mt-4 md:max-w-md"
+      />
+      <p className="mt-2 px-1 text-xs text-ink-2">
+        {zdroj === 'vzor'
+          ? 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.'
+          : zdroj === 'prazdna'
+            ? '18 konfigurátorov bez položiek, prirážka a DPH z Nastavení.'
+            : 'Rozpočet zo zošita Excelu (.xlsx, najviac 1 MB). Pred uložením uvidíte, čo importér našiel.'}
+      </p>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={(e) => setUdaje({ ...udaje, nazov: e.target.value })} required autoFocus />
+        <PoleFormulara popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="[KLIENT]" />
+        <PoleFormulara popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="[ADRESA]" />
+        {zdroj === 'excel' && (
+          <label className="block md:col-span-3">
+            <span className="block text-xs text-ink-2">Súbor Excelu</span>
+            <input
+              ref={poleSuboru}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(e) => {
+                setSubor(e.target.files?.[0] ?? null)
+                setNahlad(null)
+                setHlasenie(null)
+              }}
+              className="mt-1 block w-full rounded-xl bg-card-2 p-1.5 text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-card file:px-4 file:text-sm file:font-semibold file:text-ink"
+            />
+          </label>
+        )}
+      </div>
+
+      {zdroj === 'excel' && nahlad && (
+        <section data-rz="nahlad-importu" aria-label="Náhľad importu" className="mt-4 rounded-2xl bg-card-2 p-3 md:p-4">
+          <p className="px-1 text-sm">
+            <span className="font-semibold">{nahlad.nazovSuboru}</span> · {plural(nahlad.pocetPoloziek, 'položka', 'položky', 'položiek')} ·{' '}
+            {plural(nahlad.prehlad.filter((h) => h.harok !== null).length, 'hárok', 'hárky', 'hárkov')}
+          </p>
+          <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 px-1 text-sm md:max-w-md">
+            <dt className="text-ink-2">Spolu bez DPH</dt>
+            <dd className="text-right font-semibold num">{eur(nahlad.sumy.bezDph)}</dd>
+            <dt className="text-ink-2">Spolu s DPH</dt>
+            <dd className="text-right font-semibold num">{eur(nahlad.sumy.sDph)}</dd>
+            <dt className="text-ink-2">Zisk</dt>
+            <dd className="text-right font-semibold text-profit num">{eur(nahlad.sumy.zisk)}</dd>
+          </dl>
+          <div className="mt-3 rounded-2xl bg-card p-2 md:p-3">
+            <h3 className="px-1 text-[13px] font-semibold text-ink-2">
+              Čo importér našiel <span className="num">({nahlad.problemy.length})</span>
+            </h3>
+            <ProblemyImportu skupiny={zoskupProblemy(nahlad.problemy)} />
+          </div>
+        </section>
+      )}
+
+      <RiadokStavu hlasenie={hlasenie} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        {zdroj === 'excel' && !nahlad ? (
+          <Button type="submit" size="md" disabled={pracuje || !subor}>
+            Skontrolovať súbor
+          </Button>
+        ) : (
+          <Button type="submit" size="md" disabled={pracuje}>
+            {zdroj === 'excel' ? 'Založiť zákazku z Excelu' : 'Založiť zákazku'}
+          </Button>
+        )}
+        {zdroj === 'excel' && nahlad && (
+          <Button
+            variant="secondary"
+            size="md"
+            disabled={pracuje}
+            onClick={() => {
+              setNahlad(null)
+              setSubor(null)
+              if (poleSuboru.current) poleSuboru.current.value = ''
+            }}
+          >
+            Iný súbor
+          </Button>
+        )}
+        <Button variant="secondary" size="md" onClick={onZrus}>
+          Zrušiť
+        </Button>
+      </div>
+    </form>
+  )
+}

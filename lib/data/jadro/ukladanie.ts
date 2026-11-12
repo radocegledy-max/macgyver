@@ -3,7 +3,7 @@
  *
  * 1. zámok riadku verzie (`for update`) – dávky jednej verzie idú za sebou, odoslanie verzie počká,
  * 2. idempotencia: dávka s rovnakým id už uložená → jej pôvodný výsledok (nič sa nevykoná druhýkrát),
- * 3. uzamknutá verzia → `zamknute`,
+ * 3. uzamknutá verzia alebo staršia (nie posledná) verzia zákazky → `zamknute` (staršia je iba na prezretie),
  * 4. očakávané verzie dotknutých riadkov (nezhoda → `konflikt` s tým, kto a kedy riadok zmenil, a s aktuálnym stavom),
  * 5. `aplikujDavku` na stav z DB (neplatná → `neplatne` so slovenskou hláškou),
  * 6. zápis iba zmenených riadkov (`where verzia_riadku = načítaná`), AuditLog po poliach (stará → nová hodnota,
@@ -458,7 +458,12 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
   try {
     return await databaza.transaction(async (tx) => {
       const [zamknuta] = await tx
-        .select({ id: verziaRozpoctu.id, uzamknutaKedy: verziaRozpoctu.uzamknutaKedy })
+        .select({
+          id: verziaRozpoctu.id,
+          uzamknutaKedy: verziaRozpoctu.uzamknutaKedy,
+          zakazkaId: verziaRozpoctu.zakazkaId,
+          cislo: verziaRozpoctu.cislo,
+        })
         .from(verziaRozpoctu)
         .where(eq(verziaRozpoctu.id, verziaId))
         .for('update')
@@ -475,6 +480,18 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
           ok: false,
           dovod: 'zamknute',
           sprava: 'Verzia rozpočtu je odoslaná (uzamknutá) a nedá sa meniť. Na ďalšie zmeny vytvorte novú verziu.',
+        }
+      }
+      const [novsia] = await tx
+        .select({ id: verziaRozpoctu.id })
+        .from(verziaRozpoctu)
+        .where(and(eq(verziaRozpoctu.zakazkaId, zamknuta.zakazkaId), sql`${verziaRozpoctu.cislo} > ${zamknuta.cislo}`))
+        .limit(1)
+      if (novsia) {
+        return {
+          ok: false,
+          dovod: 'zamknute',
+          sprava: 'Toto je staršia verzia rozpočtu – je iba na prezretie. Zmeny robte v poslednej verzii.',
         }
       }
 

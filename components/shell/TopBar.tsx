@@ -49,6 +49,8 @@ export function TopBar() {
           >
             <span className="truncate font-semibold text-ink">{zakazka.nazov}</span>
             <span className="shrink-0">· verzia {zakazka.verzia}</span>
+            {/* verzia iba na čítanie (nad rámec dizajnu): „odoslaná“ / „staršia verzia“ farbou upozornenia */}
+            {zakazka.oznacenie && <span className="shrink-0 font-semibold text-warn-ink">· {zakazka.oznacenie}</span>}
           </Link>
         )}
 

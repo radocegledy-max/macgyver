@@ -17,4 +17,11 @@ describe('údaje shellu', () => {
   it('bez zákazky je popis prázdny', () => {
     expect(popisZakazky(null)).toBe('')
   })
+
+  it('verzia iba na čítanie má v popise označenie (odoslaná, staršia verzia)', async () => {
+    const { rozpocet } = await importujExcel(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))
+    const udaje = udajeShelluZRozpoctu('Byt', 2, vytvorVzorovuZakazku(rozpocet), 'odoslaná')
+    expect(udaje.zakazka).toEqual({ nazov: 'Byt', verzia: 2, oznacenie: 'odoslaná' })
+    expect(popisZakazky(udaje.zakazka)).toBe('Byt · verzia 2 · odoslaná')
+  })
 })
