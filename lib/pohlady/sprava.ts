@@ -16,6 +16,7 @@ import type { Rola } from '@/lib/auth/role'
 import { plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
+import { formatujCas } from '@/lib/store/texty'
 
 export type ObrazovkaSpravy = {
   /** kľúč = posledná časť trasy (`/sprava/<kluc>`) */
@@ -40,6 +41,27 @@ export const OBRAZOVKY_SPRAVY = [
     tag: 'C',
   },
   {
+    kluc: 'dodavatelia',
+    nazov: 'Dodávatelia',
+    popis: 'Firmy, od ktorých nakupujete: kontakty, IČO a ich položky v cenníku.',
+    vidia: ['admin', 'rozpoctar'],
+    tag: 'D',
+  },
+  {
+    kluc: 'ciselniky',
+    nazov: 'Číselníky',
+    popis: 'Merné jednotky, kroky konfigurátorov a miestnosti, z ktorých sa skladajú nové zákazky.',
+    vidia: ['admin', 'rozpoctar'],
+    tag: '#',
+  },
+  {
+    kluc: 'konfiguratory',
+    nazov: 'Konfigurátory',
+    popis: 'Poradie a skrytie dlaždíc na rozcestníku, predvolená prirážka a zapnutie v novej zákazke.',
+    vidia: ['admin'],
+    tag: 'K',
+  },
+  {
     kluc: 'pouzivatelia',
     nazov: 'Používatelia',
     popis: 'Prístupy kolegov: založenie s dočasným heslom, rola, reset hesla a deaktivácia.',
@@ -49,7 +71,7 @@ export const OBRAZOVKY_SPRAVY = [
   {
     kluc: 'firma',
     nazov: 'Firma a ponuka',
-    popis: 'Údaje firmy a logo do PDF ponuky, predvolená sadzba DPH a prirážky nových rozpočtov.',
+    popis: 'Údaje firmy a logo do PDF ponuky, sadzba DPH a prirážky nových rozpočtov, úvod a záver ponuky.',
     vidia: ['admin'],
     tag: 'F',
   },
@@ -59,6 +81,13 @@ export const OBRAZOVKY_SPRAVY = [
     popis: 'Asistent AI pre celú aplikáciu: vypínač, denné limity, stav kľúča a spotreba.',
     vidia: ['admin'],
     tag: 'AI',
+  },
+  {
+    kluc: 'historia',
+    nazov: 'História zmien',
+    popis: 'Kto, kedy a čo zmenil v zákazkách, cenníku a Správe – so starou a novou hodnotou.',
+    vidia: ['admin'],
+    tag: 'H',
   },
 ] as const satisfies readonly ObrazovkaSpravy[]
 
@@ -127,4 +156,40 @@ export function textUdajovFirmy(chybaju: readonly string[]): string {
 /** „Zapnutá · dnes 12 volaní“ / „Vypnutá“. */
 export function textStavuAi(zapnute: boolean, volaniaDnes: number): string {
   return zapnute ? `Zapnutá · dnes ${plural(volaniaDnes, 'volanie', 'volania', 'volaní')}` : 'Vypnutá pre celú aplikáciu'
+}
+
+/** „27 dodávateľov“, „27 dodávateľov · 2 neaktívni“; prázdne „Zatiaľ žiadny dodávateľ“. */
+export function textPoctuDodavatelov(dodavatelia: readonly { aktivny: boolean }[]): string {
+  if (dodavatelia.length === 0) return 'Zatiaľ žiadny dodávateľ'
+  const neaktivni = dodavatelia.filter((x) => !x.aktivny).length
+  const pocet = plural(dodavatelia.length, 'dodávateľ', 'dodávatelia', 'dodávateľov')
+  return neaktivni > 0 ? `${pocet} · ${plural(neaktivni, 'neaktívny', 'neaktívni', 'neaktívnych')}` : pocet
+}
+
+/** „9 merných jednotiek · 48 sekcií · 8 miestností“ (iba aktívne záznamy). */
+export function textPoctuCiselnikov(pocty: { jednotky: number; sekcie: number; miestnosti: number }): string {
+  return [
+    plural(pocty.jednotky, 'merná jednotka', 'merné jednotky', 'merných jednotiek'),
+    plural(pocty.sekcie, 'sekcia', 'sekcie', 'sekcií'),
+    plural(pocty.miestnosti, 'miestnosť', 'miestnosti', 'miestností'),
+  ].join(' · ')
+}
+
+/** „18 konfigurátorov · 2 skryté · 1 vypnutý v novej zákazke“ (iba nenulové doplnky). */
+export function textPoctuKonfiguratorov(moduly: readonly { skryty: boolean; predvoleneZapnuty: boolean }[]): string {
+  const skryte = moduly.filter((m) => m.skryty).length
+  const vypnute = moduly.filter((m) => !m.predvoleneZapnuty).length
+  return [
+    plural(moduly.length, 'konfigurátor', 'konfigurátory', 'konfigurátorov'),
+    skryte > 0 ? plural(skryte, 'skrytý', 'skryté', 'skrytých') : 'všetky na rozcestníku',
+    vypnute > 0 ? `${plural(vypnute, 'vypnutý', 'vypnuté', 'vypnutých')} v novej zákazke` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** „Posledná zmena 12. 11. 2026 o 21:05 · Eva“; bez záznamov „Zatiaľ bez zmien“. */
+export function textPoslednejZmeny(posledna: { kedy: string; kto: { meno: string } | null } | null): string {
+  if (!posledna) return 'Zatiaľ bez zmien'
+  return [`Posledná zmena ${formatujCas(posledna.kedy)}`, posledna.kto?.meno].filter(Boolean).join(' · ')
 }

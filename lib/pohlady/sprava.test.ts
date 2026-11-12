@@ -8,7 +8,11 @@ import {
   OBRAZOVKY_SPRAVY,
   polozkySpravyVPalete,
   smieVidietSpravu,
+  textPoctuCiselnikov,
+  textPoctuDodavatelov,
+  textPoctuKonfiguratorov,
   textPoctuPouzivatelov,
+  textPoslednejZmeny,
   textStavuAi,
   textUdajovFirmy,
   trasaSpravy,
@@ -29,18 +33,21 @@ describe('zoznam obrazoviek Správy', () => {
     expect(obrazovkaSpravy('pouzivatelia').nazov).toBe('Používatelia')
   })
 
-  it('presunuté obrazovky (Používatelia, Firma a ponuka, AI) vidí iba Admin, Cenník aj Rozpočtár; Len na čítanie Správu nevidí', () => {
-    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'pouzivatelia', 'firma', 'ai'])
-    expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik'])
+  it('Admin vidí všetko; Rozpočtár iba dodávateľov a číselníky (na čítanie); Len na čítanie Správu nevidí', () => {
+    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky', 'konfiguratory', 'pouzivatelia', 'firma', 'ai', 'historia'])
+    expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky'])
     expect(obrazovkySpravy('citatel')).toEqual([])
     expect(vidiSpravu('admin')).toBe(true)
-    // Rozpočtár vidí Správu kvôli obrazovke na čítanie (Cenník)
     expect(vidiSpravu('rozpoctar')).toBe(true)
     expect(vidiSpravu('citatel')).toBe(false)
     expect(smieVidietSpravu('ai', 'admin')).toBe(true)
     expect(smieVidietSpravu('ai', 'rozpoctar')).toBe(false)
     expect(smieVidietSpravu('cennik', 'rozpoctar')).toBe(true)
     expect(smieVidietSpravu('cennik', 'citatel')).toBe(false)
+    expect(smieVidietSpravu('ciselniky', 'rozpoctar')).toBe(true)
+    expect(smieVidietSpravu('konfiguratory', 'rozpoctar')).toBe(false)
+    expect(smieVidietSpravu('historia', 'rozpoctar')).toBe(false)
+    expect(smieVidietSpravu('dodavatelia', 'citatel')).toBe(false)
     for (const rola of ROLY) expect(vidiSpravu(rola)).toBe(obrazovkySpravy(rola).length > 0)
   })
 
@@ -56,10 +63,15 @@ describe('zoznam obrazoviek Správy', () => {
     const p = polozkySpravyVPalete('admin')
     expect(p.map((x) => [x.tag, x.nazov, x.druh, x.odZnakov, 'href' in x.ciel ? x.ciel.href : ''])).toEqual([
       ['C', 'Cenník', 'Správa', 1, '/sprava/cennik'],
+      ['D', 'Dodávatelia', 'Správa', 1, '/sprava/dodavatelia'],
+      ['#', 'Číselníky', 'Správa', 1, '/sprava/ciselniky'],
+      ['K', 'Konfigurátory', 'Správa', 1, '/sprava/konfiguratory'],
       ['@', 'Používatelia', 'Správa', 1, '/sprava/pouzivatelia'],
       ['F', 'Firma a ponuka', 'Správa', 1, '/sprava/firma'],
       ['AI', 'AI', 'Správa', 1, '/sprava/ai'],
+      ['H', 'História zmien', 'Správa', 1, '/sprava/historia'],
     ])
+    expect(polozkySpravyVPalete('rozpoctar').map((x) => x.nazov)).toEqual(['Cenník', 'Dodávatelia', 'Číselníky'])
     expect(polozkySpravyVPalete('citatel')).toEqual([])
   })
 })
@@ -82,5 +94,20 @@ describe('texty na kartách úvodnej stránky', () => {
     expect(t(textStavuAi(true, 0))).toBe('Zapnutá · dnes 0 volaní')
     expect(t(textStavuAi(true, 1))).toBe('Zapnutá · dnes 1 volanie')
     expect(t(textStavuAi(false, 12))).toBe('Vypnutá pre celú aplikáciu')
+  })
+
+  it('dodávatelia, číselníky, konfigurátory a posledná zmena', () => {
+    expect(t(textPoctuDodavatelov([]))).toBe('Zatiaľ žiadny dodávateľ')
+    expect(t(textPoctuDodavatelov([{ aktivny: true }]))).toBe('1 dodávateľ')
+    expect(t(textPoctuDodavatelov([{ aktivny: true }, { aktivny: false }, { aktivny: false }]))).toBe('3 dodávatelia · 2 neaktívni')
+    expect(t(textPoctuDodavatelov(Array.from({ length: 27 }, (_, i) => ({ aktivny: i > 0 }))))).toBe('27 dodávateľov · 1 neaktívny')
+    expect(t(textPoctuCiselnikov({ jednotky: 9, sekcie: 48, miestnosti: 1 }))).toBe('9 merných jednotiek · 48 sekcií · 1 miestnosť')
+    expect(t(textPoctuCiselnikov({ jednotky: 2, sekcie: 1, miestnosti: 0 }))).toBe('2 merné jednotky · 1 sekcia · 0 miestností')
+    const moduly = Array.from({ length: 18 }, (_, i) => ({ skryty: i < 2, predvoleneZapnuty: i !== 5 }))
+    expect(t(textPoctuKonfiguratorov(moduly))).toBe('18 konfigurátorov · 2 skryté · 1 vypnutý v novej zákazke')
+    expect(t(textPoctuKonfiguratorov(moduly.map(() => ({ skryty: false, predvoleneZapnuty: true }))))).toBe('18 konfigurátorov · všetky na rozcestníku')
+    expect(textPoslednejZmeny(null)).toBe('Zatiaľ bez zmien')
+    expect(textPoslednejZmeny({ kedy: '2026-11-12T20:05:00.000Z', kto: { meno: 'Eva' } })).toBe('Posledná zmena 12. 11. 2026 o 21:05 · Eva')
+    expect(textPoslednejZmeny({ kedy: '2026-11-12T20:05:00.000Z', kto: null })).toBe('Posledná zmena 12. 11. 2026 o 21:05')
   })
 })

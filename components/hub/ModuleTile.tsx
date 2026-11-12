@@ -23,7 +23,8 @@ export type ModuleTileProps = {
 /**
  * Dlaždica konfigurátora (Main:163–180): pod 768 px naležato (plocha 112 × 112 vľavo), od 768 px na výšku
  * s ikonou prečnievajúcou nad plochu. Stav: „N bez ceny“ / „chýbajú množstvá“ (jantárový), „Hotové“
- * (zelený), vypnutý modul (R31) stlmený s tlačidlom „Zapnúť“.
+ * (zelený), vypnutý modul (R31) stlmený s tlačidlom „Zapnúť“. Dlaždica skrytá v Správe → Konfigurátory, ktorá má
+ * v zákazke položky, sa ukáže s tichým označením „skrytá v Správe“.
  *
  * Prístupný názov je viditeľný text dlaždice v jeho poradí („01 13,4 % zákazky Stavba – práca 8 893,58 € 4 bez ceny“),
  * nie `aria-label` z dizajnu, ktorý viditeľný text neobsahoval (R44, WCAG 2.5.3). Ikona má prázdny `alt`.
@@ -81,7 +82,7 @@ export function ModuleTile({ dlazdica: d, onOtvor, onZvyrazni, onZapnut, lenivo 
           <span className={cx('mt-1 block font-display text-[22px] font-bold leading-7 tracking-tight num md:mt-2', vypnuty && 'text-ink-2')}>
             {eur(d.predaj)}
           </span>
-          <span className="mt-2 flex md:mt-3">
+          <span className="mt-2 flex flex-wrap items-center gap-1.5 md:mt-3">
             {vypnuty ? (
               <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-ink-2">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
@@ -89,6 +90,11 @@ export function ModuleTile({ dlazdica: d, onOtvor, onZvyrazni, onZapnut, lenivo 
               </span>
             ) : (
               <Badge tone={d.stav === 'hotove' ? 'profit' : 'warn'}>{d.stavText}</Badge>
+            )}
+            {d.skryta && (
+              <span data-rz="skryta" className="inline-flex h-7 items-center rounded-full px-1 text-xs font-medium text-ink-2">
+                skrytá v Správe
+              </span>
             )}
           </span>
         </span>

@@ -43,6 +43,8 @@ export type PohladDlazdice = {
   stavText: string
   /** dlhý text stavu (Zostáva doriešiť, hlavička modulu): „4 položky bez ceny“, „chýbajú množstvá“ … */
   stavDlhy: string
+  /** skrytá v Správe → Konfigurátory, ale zákazka v nej má položky – ukáže sa s tichým označením */
+  skryta: boolean
 }
 
 export type PohladSkupiny = {
@@ -50,7 +52,7 @@ export type PohladSkupiny = {
   nazov: string
   predaj: Cislo
   podiel: Cislo | null
-  /** čísla modulov skupiny v poradí dizajnu */
+  /** čísla zobrazených modulov skupiny v poradí dlaždíc (Správa → Konfigurátory, inak poradie dizajnu) */
   moduly: readonly number[]
 }
 
@@ -77,10 +79,15 @@ export type PohladRozcestnika = {
   zapnutych: number
 }
 
+/** Poradie a skrytie dlaždice zo Správy → Konfigurátory (`zobrazenieKonfiguratorov`). */
+export type ZobrazenieDlazdice = { kod: string; poradie: number; skryty: boolean }
+
 export type VstupPohladu = {
   /** `oznacenie` = odoslaná alebo staršia verzia (iba na čítanie), inak chýba */
   zakazka: { nazov: string; verzia: number; oznacenie?: string }
   vysledok: VysledokZakazky
+  /** poradie a skrytie dlaždíc zo Správy; chýba = poradie dizajnu, nič skryté */
+  zobrazenie?: readonly ZobrazenieDlazdice[]
 }
 
 /**
@@ -119,7 +126,7 @@ export function dlhyTextStavu(v: VysledokModulu): string {
   return v.stav.text
 }
 
-function dlazdica(m: ModulKatalog, vysledok: VysledokZakazky): PohladDlazdice {
+function dlazdica(m: ModulKatalog, vysledok: VysledokZakazky, skryta: boolean): PohladDlazdice {
   const v = vysledokModulu(vysledok, m.kod)
   return {
     cislo: m.cislo,
@@ -133,25 +140,44 @@ function dlazdica(m: ModulKatalog, vysledok: VysledokZakazky): PohladDlazdice {
     stav: v.stav.druh,
     stavText: v.stav.text,
     stavDlhy: dlhyTextStavu(v),
+    skryta,
   }
 }
 
-export function pohladRozcestnika({ zakazka, vysledok }: VstupPohladu): PohladRozcestnika {
-  const podlaCisla = new Map(MODULY.map((m) => [m.cislo, m]))
-  const skupiny: PohladSkupiny[] = SKUPINY.map((s) => ({
+/**
+ * Dlaždice skupiny podľa Správy → Konfigurátory: poradie v rámci skupiny (`poradie`, pri zhode poradie dizajnu),
+ * skrytý modul bez položiek v zákazke vynechá; skrytý modul s položkami ostane (inak by peniaze zmizli z očí)
+ * s príznakom `skryta`. Čísla modulov ani poradie v zákazke a ponuke sa nemenia.
+ */
+export function dlazdiceSkupiny(
+  cisla: readonly number[],
+  zobrazenie: readonly ZobrazenieDlazdice[] | undefined,
+  pocetPoloziek: (kod: string) => number,
+): { modul: ModulKatalog; skryta: boolean }[] {
+  const podlaKodu = new Map((zobrazenie ?? []).map((z) => [z.kod, z]))
+  return cisla
+    .map((cislo, i) => {
+      const modul = MODULY.find((m) => m.cislo === cislo)
+      if (!modul) throw new Error(`Katalóg nemá modul ${cislo}.`)
+      const z = podlaKodu.get(modul.kod)
+      return { modul, poradie: z?.poradie ?? modul.cislo, i, skryty: z?.skryty === true }
+    })
+    .sort((a, b) => a.poradie - b.poradie || a.i - b.i)
+    .filter((x) => !x.skryty || pocetPoloziek(x.modul.kod) > 0)
+    .map((x) => ({ modul: x.modul, skryta: x.skryty }))
+}
+
+export function pohladRozcestnika({ zakazka, vysledok, zobrazenie }: VstupPohladu): PohladRozcestnika {
+  const pocetPoloziek = (kod: string) => vysledokModulu(vysledok, kod).pocetPoloziek
+  const poSkupinach = SKUPINY.map((s) => ({ s, dlazdice: dlazdiceSkupiny(s.moduly, zobrazenie, pocetPoloziek) }))
+  const skupiny: PohladSkupiny[] = poSkupinach.map(({ s, dlazdice }) => ({
     kluc: s.kluc,
     nazov: s.nazov,
     predaj: vysledok.skupiny[s.kluc].predaj.zaokruhlene,
     podiel: vysledok.skupiny[s.kluc].podiel,
-    moduly: s.moduly,
+    moduly: dlazdice.map((x) => x.modul.cislo),
   }))
-  const dlazdice = SKUPINY.flatMap((s) =>
-    s.moduly.map((cislo) => {
-      const m = podlaCisla.get(cislo)
-      if (!m) throw new Error(`Katalóg nemá modul ${cislo}.`)
-      return dlazdica(m, vysledok)
-    }),
-  )
+  const dlazdice = poSkupinach.flatMap(({ dlazdice }) => dlazdice.map((x) => dlazdica(x.modul, vysledok, x.skryta)))
   return {
     zakazka: popisZakazky(zakazka),
     sadzbaDph: textSadzbyDph(vysledok.sadzbaDph),
@@ -279,4 +305,20 @@ export function pohladHlavickyZhrnutia(vstup: VstupPohladu): PohladHlavicky {
     sucty: null,
     sadzbaDph: textSadzbyDph(vstup.vysledok.sadzbaDph),
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Správa → Konfigurátory: poradie dlaždíc v rámci skupiny
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Nové poradie všetkých konfigurátorov, keď sa zmení poradie dlaždíc v jednej skupine: miesta, ktoré skupina v
+ * celkovom poradí zaberá, dostanú jej dlaždice v novom poradí; ostatné skupiny ostanú na svojich miestach.
+ * `vsetky` = moduly v aktuálnom poradí dlaždíc, `nova` = moduly skupiny v novom poradí (tie isté, iba poprehadzované).
+ */
+export function vlozSkupinu<T extends { kod: string; skupina: Skupina }>(vsetky: readonly T[], skupina: Skupina, nova: readonly T[]): T[] {
+  const zvysne = [...nova]
+  const out = vsetky.map((m) => (m.skupina === skupina ? (zvysne.shift() ?? m) : m))
+  // nesedí počet (zoznam sa medzitým zmenil) – zvyšné na koniec, aby sa nič nestratilo
+  return [...out, ...zvysne.filter((m) => !out.some((x) => x.kod === m.kod))]
 }

@@ -1,0 +1,402 @@
+/**
+ * História zmien (Správa): záznam AuditLogu → čitateľný riadok (kedy, kto, zákazka, čo sa stalo, pole, stará →
+ * nová hodnota) a druhy zmien pre filter. Čisté funkcie bez Reactu a servera – testuje ich popisy.test.ts.
+ */
+import type { StavZakazky } from '@/lib/db/typy'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo, fd, fpr, mjL, pct, plural } from '@/lib/kalkulacia/format'
+import { modulPodlaKodu } from '@/lib/moduly'
+import { nazovStavu, STAVY_ZAKAZKY } from '@/lib/pohlady/evidencia'
+import { hodnotaPola, nazovPola } from '@/lib/pohlady/zakazky'
+import type { ZaznamHistorie } from '@/lib/sprava/typy'
+import { formatujCas } from '@/lib/store/texty'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Druhy zmien (filter) – skupiny operácií podľa predpony
+// ---------------------------------------------------------------------------------------------------------------
+
+export type DruhZmeny = { kluc: string; nazov: string; skupina: string; operacia: string }
+
+/**
+ * Druhy zmien vo filtri: rozhranie filtruje jednou operáciou (presne alebo predponou „cennik.“), preto má rozpočet
+ * zákazky viac druhov (položky, sekcie, výmery …) namiesto jedného.
+ */
+export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
+  { kluc: 'polozky', nazov: 'Položky', skupina: 'Rozpočet zákazky', operacia: 'polozka.' },
+  { kluc: 'sekcie-rozpoctu', nazov: 'Sekcie', skupina: 'Rozpočet zákazky', operacia: 'sekcia.' },
+  { kluc: 'vymery', nazov: 'Výmery', skupina: 'Rozpočet zákazky', operacia: 'vymera.' },
+  { kluc: 'moduly', nazov: 'Konfigurátory zákazky', skupina: 'Rozpočet zákazky', operacia: 'modul.' },
+  { kluc: 'dph', nazov: 'DPH zákazky', skupina: 'Rozpočet zákazky', operacia: 'rozpocet.' },
+  { kluc: 'zakazky', nazov: 'Zákazky a ich údaje', skupina: 'Zákazky', operacia: 'zakazka.' },
+  { kluc: 'verzie', nazov: 'Verzie a odoslanie', skupina: 'Zákazky', operacia: 'verzia.' },
+  { kluc: 'cennik', nazov: 'Cenník', skupina: 'Správa', operacia: 'cennik.' },
+  { kluc: 'dodavatelia', nazov: 'Dodávatelia', skupina: 'Správa', operacia: 'dodavatel.' },
+  { kluc: 'jednotky', nazov: 'Merné jednotky', skupina: 'Správa', operacia: 'mj.' },
+  { kluc: 'sekcie', nazov: 'Sekcie konfigurátorov', skupina: 'Správa', operacia: 'sablonaSekcie.' },
+  { kluc: 'miestnosti', nazov: 'Miestnosti', skupina: 'Správa', operacia: 'sablonaMiestnosti.' },
+  { kluc: 'konfiguratory', nazov: 'Nastavenia konfigurátorov', skupina: 'Správa', operacia: 'konfigurator.' },
+  { kluc: 'nastavenia', nazov: 'Firma, ponuka a AI', skupina: 'Správa', operacia: 'nastavenia.' },
+  { kluc: 'pouzivatelia', nazov: 'Používatelia', skupina: 'Používatelia', operacia: 'pouzivatel.' },
+  { kluc: 'naplnenie', nazov: 'Naplnenie Správy zo vzoru', skupina: 'Systém', operacia: 'sprava.' },
+  { kluc: 'seed', nazov: 'Vzorová zákazka z Excelu', skupina: 'Systém', operacia: 'seed' },
+]
+
+const zhodaDruhu = (druh: DruhZmeny, operacia: string) => (druh.operacia.endsWith('.') ? operacia.startsWith(druh.operacia) : operacia === druh.operacia)
+
+/** Druhy, ktoré v AuditLogu naozaj sú (podľa `filtreHistorie().operacie`), zoskupené na `optgroup`. */
+export function dostupneDruhy(operacie: readonly string[]): { skupina: string; druhy: DruhZmeny[] }[] {
+  const druhy = DRUHY_ZMIEN.filter((d) => operacie.some((o) => zhodaDruhu(d, o)))
+  const skupiny = [...new Set(druhy.map((d) => d.skupina))]
+  return skupiny.map((skupina) => ({ skupina, druhy: druhy.filter((d) => d.skupina === skupina) }))
+}
+
+export function druhZmeny(kluc: string | undefined): DruhZmeny | null {
+  return DRUHY_ZMIEN.find((d) => d.kluc === kluc) ?? null
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Popis operácie
+// ---------------------------------------------------------------------------------------------------------------
+
+const OPERACIE: Record<string, string> = {
+  'zakazka.zaloz': 'Založená zákazka',
+  'zakazka.zoVzoru': 'Založená zákazka zo vzoru',
+  'zakazka.import': 'Zákazka z Excelu',
+  'zakazka.uprav': 'Upravená zákazka',
+  'zakazka.archivuj': 'Archivovaná zákazka',
+  'zakazka.obnov': 'Obnovená zákazka z archívu',
+  'verzia.nova': 'Nová verzia rozpočtu',
+  'verzia.odosli': 'Odoslaná verzia (ponuka vydaná)',
+  'polozka.pridaj': 'Pridaná položka',
+  'polozka.uprav': 'Upravená položka',
+  'polozka.odstran': 'Odstránená položka',
+  'polozka.presun': 'Presunutá položka',
+  'sekcia.pridaj': 'Pridaná sekcia',
+  'sekcia.uprav': 'Upravená sekcia',
+  'sekcia.odstran': 'Odstránená sekcia',
+  'vymera.pridaj': 'Pridaná výmera',
+  'vymera.uprav': 'Upravená výmera',
+  'vymera.odstran': 'Odstránená výmera',
+  'modul.uprav': 'Upravený konfigurátor zákazky',
+  'rozpocet.uprav': 'Zmenená DPH zákazky',
+  'cennik.zaloz': 'Nová položka cenníka',
+  'cennik.uprav': 'Upravená položka cenníka',
+  'cennik.archivuj': 'Archivovaná položka cenníka',
+  'cennik.obnov': 'Obnovená položka cenníka',
+  'cennik.duplikuj': 'Kópia položky cenníka',
+  'cennik.cena': 'Nová cena v cenníku',
+  'cennik.zmenaCien': 'Hromadná zmena cien',
+  'cennik.presun': 'Presun v cenníku',
+  'cennik.import': 'Import cenníka',
+  'cennik.zZakazky': 'Uložené do cenníka zo zákazky',
+  'dodavatel.zaloz': 'Nový dodávateľ',
+  'dodavatel.uprav': 'Upravený dodávateľ',
+  'dodavatel.deaktivuj': 'Deaktivovaný dodávateľ',
+  'dodavatel.aktivuj': 'Aktivovaný dodávateľ',
+  'dodavatel.zmaz': 'Zmazaný dodávateľ',
+  'mj.zaloz': 'Nová merná jednotka',
+  'mj.uprav': 'Upravená merná jednotka',
+  'mj.zorad': 'Poradie merných jednotiek',
+  'sablonaSekcie.zaloz': 'Nová sekcia konfigurátora',
+  'sablonaSekcie.uprav': 'Upravená sekcia konfigurátora',
+  'sablonaSekcie.zorad': 'Poradie sekcií konfigurátora',
+  'sablonaMiestnosti.zaloz': 'Nová miestnosť',
+  'sablonaMiestnosti.uprav': 'Upravená miestnosť',
+  'sablonaMiestnosti.zorad': 'Poradie miestností',
+  'konfigurator.uprav': 'Nastavenie konfigurátora',
+  'konfigurator.zorad': 'Poradie dlaždíc na rozcestníku',
+  'nastavenia.firma': 'Údaje firmy',
+  'nastavenia.logo': 'Logo firmy',
+  'nastavenia.rozpocty': 'Nastavenia rozpočtov',
+  'nastavenia.ai': 'Nastavenia AI',
+  'nastavenia.ponuka': 'Texty ponuky',
+  'pouzivatel.zaloz': 'Nový používateľ',
+  'pouzivatel.rola': 'Zmenená rola používateľa',
+  'pouzivatel.reset_hesla': 'Reset hesla',
+  'pouzivatel.deaktivuj': 'Deaktivovaný používateľ',
+  'pouzivatel.aktivuj': 'Aktivovaný používateľ',
+  'sprava.naplnenie': 'Naplnenie Správy zo vzoru',
+  seed: 'Vzorová zákazka z Excelu',
+}
+
+const ENTITY: Record<string, string> = {
+  zakazka: 'zákazka',
+  zakazka_klient: 'údaje klienta',
+  verzia: 'verzia',
+  modul: 'konfigurátor zákazky',
+  sekcia: 'sekcia',
+  polozka: 'položka',
+  vymera: 'výmera',
+  katalog_polozka: 'položka cenníka',
+  katalog_cena: 'cena v cenníku',
+  dodavatel: 'dodávateľ',
+  merna_jednotka: 'merná jednotka',
+  sablona_sekcie: 'sekcia konfigurátora',
+  sablona_miestnosti: 'miestnosť',
+  nastavenie_modulu: 'nastavenie konfigurátora',
+  nastavenia: 'nastavenia',
+  pouzivatel: 'používateľ',
+}
+
+/** Čo sa stalo – ľudský popis operácie (nie technický kľúč); neznámu operáciu opíše podľa entity. */
+export function popisOperacie(z: Pick<ZaznamHistorie, 'operacia' | 'entita' | 'pole' | 'stara' | 'nova'>): string {
+  if (z.operacia === 'zakazka.uprav') {
+    if (z.entita === 'zakazka_klient') return 'Upravené údaje klienta'
+    if (z.pole === 'stav') return 'Zmenený stav zákazky'
+    if (z.pole === 'nazov') return 'Premenovaná zákazka'
+  }
+  if (z.operacia === 'seed' || z.operacia === 'sprava.naplnenie') return OPERACIE[z.operacia] as string
+  const znama = z.operacia ? OPERACIE[z.operacia] : undefined
+  if (znama) return znama
+  const entita = ENTITY[z.entita] ?? z.entita
+  if (z.pole === null && z.stara === null) return `Založené – ${entita}`
+  if (z.pole === null && z.nova === null) return `Zmazané – ${entita}`
+  return `Zmena – ${entita}`
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Polia a hodnoty
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Entity rozpočtu zákazky – ich polia pomenuje lib/pohlady/zakazky (`nazovPola`). */
+const ENTITY_ROZPOCTU = new Set(['polozka', 'sekcia', 'modul', 'vymera', 'verzia', 'zakazka'])
+
+const POLIA_SPRAVY: Record<string, string> = {
+  nazov: 'Názov',
+  mj: 'MJ',
+  sekcia: 'Sekcia',
+  kod: 'Kód',
+  popis: 'Popis',
+  udaje: 'Údaje',
+  poradie: 'Poradie',
+  predvoleneMnozstvo: 'Predvolené množstvo',
+  predvolenaVazba: 'Väzba na výmeru',
+  poznamka: 'Poznámka',
+  dodavatelId: 'Dodávateľ',
+  aktivna: 'Aktívna',
+  modulKod: 'Konfigurátor',
+  cena: 'Cena',
+  ico: 'IČO',
+  kontakt: 'Kontakt',
+  email: 'E-mail',
+  telefon: 'Telefón',
+  web: 'Web',
+  aktivny: 'Aktívny',
+  znacka: 'Značka',
+  skryty: 'Skrytá dlaždica',
+  predvoleneZapnuty: 'Zapnutý v novej zákazke',
+  predvolenaPrirazka: 'Predvolená prirážka',
+  firmaNazov: 'Názov firmy',
+  firmaAdresa: 'Adresa firmy',
+  firmaIco: 'IČO firmy',
+  firmaDic: 'DIČ firmy',
+  firmaIcDph: 'IČ DPH firmy',
+  firmaLogo: 'Logo',
+  predvolenaSadzbaDph: 'Predvolená sadzba DPH',
+  minimalnaPrirazka: 'Minimálna prirážka',
+  aiZapnute: 'AI zapnutá',
+  aiDennyLimitTokenov: 'Denný limit tokenov',
+  aiDennyLimitNakladovUsd: 'Denný limit nákladov (USD)',
+  ponukaUvod: 'Úvod ponuky',
+  ponukaZaver: 'Záver ponuky',
+  ponukaPlatnostDni: 'Platnosť ponuky',
+  rola: 'Rola',
+  deaktivovany: 'Deaktivovaný',
+  heslo: 'Heslo',
+  stav: 'Stav',
+  aiPovolene: 'AI pre zákazku',
+  cisloPonuky: 'Číslo ponuky',
+  odoslana: 'Odoslaná',
+}
+
+/** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
+export function popisPola(entita: string, pole: string): string {
+  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov') return nazovPola(pole)
+  return POLIA_SPRAVY[pole] ?? nazovPola(pole)
+}
+
+const ROLY: Record<string, string> = { admin: 'Admin', rozpoctar: 'Rozpočtár', citatel: 'Len na čítanie' }
+const PODIELY = new Set(['predvolenaPrirazka', 'prirazka', 'vlastnaPrirazka', 'rabat', 'sadzbaDph', 'predvolenaSadzbaDph', 'minimalnaPrirazka'])
+const CENY = new Set(['nakupMj', 'cennikovaCena', 'pevnaCena', 'predajMj'])
+const POLIA_UDAJOV: Record<string, string> = {
+  vyrobca: 'výrobca',
+  popis: 'materiál',
+  typ: 'typ',
+  orientacia: 'orientácia',
+  rozmer: 'rozmer',
+  kodProduktu: 'kód produktu',
+  profesia: 'profesia',
+  miestnost: 'miestnosť',
+}
+const NAJVIAC_ZNAKOV = 140
+
+const skrat = (t: string) => (t.length > NAJVIAC_ZNAKOV ? `${t.slice(0, NAJVIAC_ZNAKOV - 1).trimEnd()}…` : t)
+const jeCislo = (x: unknown): x is string => typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x)
+const cena = (x: unknown) => (jeCislo(x) ? `${fpr(x)} €` : null)
+
+/** Cena položky cenníka v histórii: „cenník 20,00 €, rabat 10,0 % · od 1. 12. 2026“. */
+function textCeny(c: Record<string, unknown>): string {
+  const casti: string[] = []
+  const cennik = cena(c.cennikovaCena)
+  if (cennik) casti.push(`cenník ${cennik}${jeCislo(c.rabat) && !d(c.rabat).isZero() ? `, rabat ${pct(c.rabat)}` : ''}`)
+  const nakup = cena(c.nakupMj)
+  if (nakup && !cennik) casti.push(`nákup ${nakup}`)
+  if (casti.length === 0) casti.push('bez ceny')
+  const od = typeof c.platnostOd === 'string' ? fd(c.platnostOd) : ''
+  return od ? `${casti.join(', ')} · od ${od}` : casti.join(', ')
+}
+
+/** Hodnota v histórii na zobrazenie („—“ = prázdna). Mena (dodávateľ) dopĺňa `mena`. */
+export function hodnotaHistorie(entita: string, pole: string | null, x: unknown, mena: Readonly<Record<string, string>> = {}): string {
+  if (x === null || x === undefined || x === '') return '—'
+  if (pole === null) return typeof x === 'object' ? (predmetZObjektu(x) ?? 'záznam') : skrat(String(x))
+  if (typeof x === 'boolean') return x ? 'áno' : 'nie'
+  if (pole === 'cena' && typeof x === 'object' && !Array.isArray(x)) return textCeny(x as Record<string, unknown>)
+  if (pole === 'udaje' && typeof x === 'object' && !Array.isArray(x)) {
+    const u = Object.entries(x as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+    return u.length ? skrat(u.map(([k, v]) => `${POLIA_UDAJOV[k] ?? k}: ${String(v)}`).join(', ')) : '—'
+  }
+  if (pole === 'firmaLogo' && typeof x === 'object') {
+    const typ = (x as { typ?: unknown }).typ
+    return typeof typ === 'string' ? `logo (${typ.replace(/^image\//, '').toUpperCase()})` : 'logo'
+  }
+  if (pole === 'dodavatelId' && typeof x === 'string') return mena[`dodavatel:${x}`] ?? 'iný dodávateľ'
+  if (pole === 'rola' && typeof x === 'string') return ROLY[x] ?? x
+  if (pole === 'stav' && typeof x === 'string' && entita === 'zakazka' && STAVY_ZAKAZKY.some((s) => s.kluc === x)) return nazovStavu(x as StavZakazky)
+  if (pole === 'ponukaPlatnostDni' && typeof x === 'number') return plural(x, 'deň', 'dni', 'dní')
+  if (pole === 'modulKod' && typeof x === 'string') return modulPodlaKodu(x)?.nazov ?? x
+  if (pole === 'mj' && typeof x === 'string') return mjL(x)
+  if (jeCislo(x)) {
+    if (PODIELY.has(pole)) return pct(x)
+    if (CENY.has(pole)) return `${fpr(x)} €`
+    if (pole === 'predvoleneMnozstvo' || pole === 'mnozstvo' || pole === 'hodnota') return fcislo(x, 0, 3)
+  }
+  if (typeof x === 'number') return fcislo(String(x), 0, 4)
+  if (ENTITY_ROZPOCTU.has(entita)) return skrat(hodnotaPola(pole, x))
+  if (typeof x === 'object') return Array.isArray(x) ? plural(x.length, 'záznam', 'záznamy', 'záznamov') : 'zmenené'
+  return skrat(String(x))
+}
+
+/** Názov z objektu založenia / zmazania (predmet položky, názov, značka, kód). */
+function predmetZObjektu(x: unknown): string | null {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null
+  const o = x as Record<string, unknown>
+  // miestnosť: „1.01 Chodba“
+  if (typeof o.kod === 'string' && o.kod && !('mj' in o) && !('modulKod' in o)) return skrat([o.kod, o.nazov].filter((x) => typeof x === 'string' && x).join(' '))
+  for (const k of ['predmet', 'znacka', 'nazov', 'meno']) {
+    const h = o[k]
+    if (typeof h === 'string' && h.trim()) return skrat(h.trim())
+  }
+  return null
+}
+
+/**
+ * Čoho sa zmena týka (názov položky, dodávateľa, značka MJ …): z hodnoty pri založení / zmazaní, z čitateľného
+ * id (značka MJ, kód konfigurátora, kód výmery) alebo z mien, ktoré dodala stránka (`entita:id` → názov).
+ */
+export function predmetZaznamu(z: Pick<ZaznamHistorie, 'entita' | 'entitaId' | 'stara' | 'nova' | 'pole'>, mena: Readonly<Record<string, string>> = {}): string | null {
+  const zMien = mena[`${z.entita}:${z.entitaId}`]
+  if (zMien) return zMien
+  if (z.pole === null) {
+    const zObjektu = predmetZObjektu(z.nova) ?? predmetZObjektu(z.stara)
+    if (zObjektu) return zObjektu
+  }
+  if (z.pole === 'nazov' && typeof z.nova === 'string' && z.entita !== 'zakazka') return z.nova
+  if (z.entita === 'merna_jednotka' || z.entita === 'vymera') return z.entitaId
+  if (z.entita === 'nastavenie_modulu' || z.entita === 'modul') return modulPodlaKodu(z.entitaId)?.nazov ?? z.entitaId
+  return null
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Riadok histórie
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Entita, ktorej sa operácia týka predovšetkým (pri iných entitách tej istej dávky sa predmet doplní o druh). */
+const HLAVNA_ENTITA: Record<string, string> = {
+  polozka: 'polozka',
+  sekcia: 'sekcia',
+  vymera: 'vymera',
+  modul: 'modul',
+  rozpocet: 'verzia',
+  zakazka: 'zakazka',
+  verzia: 'verzia',
+  cennik: 'katalog_polozka',
+  dodavatel: 'dodavatel',
+  mj: 'merna_jednotka',
+  sablonaSekcie: 'sablona_sekcie',
+  sablonaMiestnosti: 'sablona_miestnosti',
+  konfigurator: 'nastavenie_modulu',
+  nastavenia: 'nastavenia',
+  pouzivatel: 'pouzivatel',
+}
+
+/** Entity zákazky – bez zákazky v zázname (zákazka bola zmazaná) sa to povie, nie „Správa“. */
+const ENTITY_ZAKAZKY = new Set(['zakazka', 'zakazka_klient', 'verzia', 'modul', 'sekcia', 'polozka', 'vymera'])
+
+const velke = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
+
+/**
+ * Predmet riadku: pri zázname inej entity, než ktorej sa operácia týka (založenie zákazky zapíše aj jej sekcie a
+ * položky, naplnenie Správy viac číselníkov), sa doplní druh – „Sekcia: Práce búracie“.
+ */
+function predmetRiadku(z: ZaznamHistorie, mena: Readonly<Record<string, string>>): string | null {
+  const predmet = predmetZaznamu(z, mena)
+  const hlavna = z.operacia ? HLAVNA_ENTITA[z.operacia.split('.')[0] as string] : undefined
+  if (hlavna === z.entita || (hlavna === 'zakazka' && z.entita === 'zakazka_klient')) return predmet
+  const druh = ENTITY[z.entita]
+  if (!druh) return predmet
+  return predmet ? `${velke(druh)}: ${predmet}` : velke(druh)
+}
+
+export type RiadokHistorie = {
+  id: number
+  /** „12. 11. 2026 o 21:05“ */
+  kedy: string
+  /** meno; bez používateľa „Systém“ / „Import“ */
+  kto: string
+  /** „AI“, „import“, „systém“; ručná zmena null */
+  zdroj: string | null
+  /** „Späť“ / „Znova“ (vrátenie zmeny) */
+  spatZnova: string | null
+  /** zákazka s odkazom; `id` null = zákazka už neexistuje; celé null = zmena Správy (mimo zákaziek) */
+  zakazka: { id: string | null; text: string } | null
+  /** čo sa stalo: „Upravená položka cenníka“ */
+  co: string
+  /** čoho sa týka: „Demontáž …“, „m²“, „Stavba – práca“ */
+  predmet: string | null
+  /** pole: „Množstvo“; pri založení / zmazaní null */
+  pole: string | null
+  stara: string | null
+  nova: string | null
+}
+
+const ZDROJE: Record<ZaznamHistorie['zdroj'], string | null> = { rucne: null, ai: 'AI', import: 'import', system: 'systém' }
+
+/** Záznam AuditLogu → riadok histórie na zobrazenie. */
+export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, string>> = {}): RiadokHistorie {
+  const zalozenie = z.pole === null
+  return {
+    id: z.id,
+    kedy: formatujCas(z.kedy),
+    kto: z.kto?.meno ?? (z.zdroj === 'import' ? 'Import' : 'Systém'),
+    // bez používateľa je zdroj už v mene („Systém“, „Import“)
+    zdroj: z.kto ? ZDROJE[z.zdroj] : null,
+    spatZnova: z.spatZnova === 'spat' ? 'Späť' : z.spatZnova === 'znova' ? 'Znova' : null,
+    zakazka: z.zakazka
+      ? { id: z.zakazka.id, text: `${z.zakazka.nazov || 'Zákazka'}${z.verziaCislo ? ` · verzia ${z.verziaCislo}` : ''}` }
+      : ENTITY_ZAKAZKY.has(z.entita)
+        ? { id: null, text: 'zákazka už neexistuje' }
+        : null,
+    co: popisOperacie(z),
+    predmet: predmetRiadku(z, mena),
+    pole: zalozenie ? null : popisPola(z.entita, z.pole as string),
+    stara: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.stara, mena),
+    nova: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.nova, mena),
+  }
+}
+
+/** „Strana 2 z 14 · 680 záznamov“. */
+export function textStrany(s: { strana: number; pocetStran: number; spolu: number }): string {
+  const zaznamy = plural(s.spolu, 'záznam', 'záznamy', 'záznamov')
+  return s.pocetStran > 1 ? `Strana ${s.strana} z ${s.pocetStran} · ${zaznamy}` : zaznamy
+}

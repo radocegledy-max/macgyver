@@ -7,8 +7,26 @@ import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { udajeNastaveni } from '@/lib/data/nastavenia'
 import { zoznamPouzivatelov } from '@/lib/data/pouzivatelia'
 import { chybajuceUdajeFirmy } from '@/lib/nastavenia/vstupy'
-import { obrazovkySpravy, textPoctuPouzivatelov, textStavuAi, textUdajovFirmy, type KlucSpravy } from '@/lib/pohlady/sprava'
-import { zoznamCennika } from '@/lib/sprava/akcie'
+import {
+  obrazovkySpravy,
+  textPoctuCiselnikov,
+  textPoctuDodavatelov,
+  textPoctuKonfiguratorov,
+  textPoctuPouzivatelov,
+  textPoslednejZmeny,
+  textStavuAi,
+  textUdajovFirmy,
+  type KlucSpravy,
+} from '@/lib/pohlady/sprava'
+import {
+  historiaZmien,
+  nastaveniaKonfiguratorov,
+  zoznamCennika,
+  zoznamDodavatelov,
+  zoznamMernychJednotiek,
+  zoznamSablonMiestnosti,
+  zoznamSablonSekcii,
+} from '@/lib/sprava/akcie'
 
 export const metadata: Metadata = { title: 'Správa' }
 
@@ -37,6 +55,23 @@ const POCTY: Partial<Record<KlucSpravy, Pocet>> = {
   ai: async () => {
     const v = await nastavenia()
     return v.ok ? textStavuAi(v.nastavenia.ai.zapnute, v.spotreba.spolu.dnes.volania) : null
+  },
+  dodavatelia: async () => {
+    const v = await zoznamDodavatelov()
+    return v.ok ? textPoctuDodavatelov(v.dodavatelia) : null
+  },
+  ciselniky: async () => {
+    const [j, s, m] = await Promise.all([zoznamMernychJednotiek({ ibaAktivne: true }), zoznamSablonSekcii(), zoznamSablonMiestnosti({ ibaAktivne: true })])
+    if (!j.ok || !s.ok || !m.ok) return null
+    return textPoctuCiselnikov({ jednotky: j.jednotky.length, sekcie: s.sablony.filter((x) => x.aktivna).length, miestnosti: m.miestnosti.length })
+  },
+  konfiguratory: async () => {
+    const v = await nastaveniaKonfiguratorov()
+    return v.ok ? textPoctuKonfiguratorov(v.moduly) : null
+  },
+  historia: async () => {
+    const v = await historiaZmien({ naStranu: 1 })
+    return v.ok ? textPoslednejZmeny(v.polozky[0] ?? null) : null
   },
 }
 

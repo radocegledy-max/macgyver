@@ -6,8 +6,8 @@ import { expect, test } from './priprava/test'
 /**
  * Rám Správy (Koncept 2 §4): „Správa“ v hlavnej navigácii a palete podľa roly, úvodná stránka s kartami, bočná
  * navigácia (od 1 024 px stĺpec vľavo, pod tým vodorovný pás), presunuté obrazovky Firma a ponuka, AI a Používatelia,
- * presmerovanie starých adries a oprávnenia (Cenník vidí aj Rozpočtár, ostatné iba Admin). Funkčné toky pri 1 440 px,
- * rozloženie vo všetkých projektoch.
+ * presmerovanie starých adries a oprávnenia (Cenník, Dodávateľov a Číselníky vidí aj Rozpočtár, ostatné iba Admin).
+ * Funkčné toky pri 1 440 px, rozloženie vo všetkých projektoch.
  */
 
 const sirka = (page: Page) => page.viewportSize()?.width ?? 0
@@ -38,18 +38,26 @@ test.describe('Admin', () => {
     await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toHaveAttribute('aria-current', 'page')
 
     const karty = page.getByRole('list', { name: 'Obrazovky Správy' }).getByRole('link')
-    await expect(karty).toHaveCount(4)
+    await expect(karty).toHaveCount(8)
     await expect(karty.nth(0)).toContainText('Cenník')
     await expect(karty.nth(0)).toContainText(/\d+\spoložiek/)
-    await expect(karty.nth(1)).toContainText('Používatelia')
-    await expect(karty.nth(1)).toContainText(/\d+\spoužívate/)
-    await expect(karty.nth(2)).toContainText('Firma a ponuka')
-    await expect(karty.nth(2)).toContainText(/údaj|vyplnené/)
-    await expect(karty.nth(3)).toContainText('AI')
-    await expect(karty.nth(3)).toContainText(/Zapnutá|Vypnutá/)
+    await expect(karty.nth(1)).toContainText('Dodávatelia')
+    await expect(karty.nth(1)).toContainText(/\d+\sdodávate/)
+    await expect(karty.nth(2)).toContainText('Číselníky')
+    await expect(karty.nth(2)).toContainText(/mern.*sekci.*miestnos/)
+    await expect(karty.nth(3)).toContainText('Konfigurátory')
+    await expect(karty.nth(3)).toContainText(/18\skonfigurátorov/)
+    await expect(karty.nth(4)).toContainText('Používatelia')
+    await expect(karty.nth(4)).toContainText(/\d+\spoužívate/)
+    await expect(karty.nth(5)).toContainText('Firma a ponuka')
+    await expect(karty.nth(5)).toContainText(/údaj|vyplnené/)
+    await expect(karty.nth(6)).toContainText('AI')
+    await expect(karty.nth(6)).toContainText(/Zapnutá|Vypnutá/)
+    await expect(karty.nth(7)).toContainText('História zmien')
+    await expect(karty.nth(7)).toContainText(/Posledná zmena|Zatiaľ bez zmien/)
 
     const nav = bocna(page)
-    await expect(nav.getByRole('link')).toHaveText(['Prehľad', 'Cenník', 'Používatelia', 'Firma a ponuka', 'AI'])
+    await expect(nav.getByRole('link')).toHaveText(['Prehľad', 'Cenník', 'Dodávatelia', 'Číselníky', 'Konfigurátory', 'Používatelia', 'Firma a ponuka', 'AI', 'História zmien'])
     await expect(nav.getByRole('link', { name: 'Prehľad' })).toHaveAttribute('aria-current', 'page')
 
     for (const [odkaz, url, nadpis] of [
@@ -114,15 +122,25 @@ test.describe('Admin', () => {
     await page.keyboard.press('Tab')
     await expect(bocna(page).getByRole('link', { name: 'Cenník' })).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(bocna(page).getByRole('link', { name: 'Používatelia' })).toBeFocused()
+    await expect(bocna(page).getByRole('link', { name: 'Dodávatelia' })).toBeFocused()
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/sprava\/firma$/)
+    await expect(page).toHaveURL(/\/sprava\/ciselniky$/)
   })
 
   test('rozloženie: bočná navigácia vľavo od 1 024 px, pod tým vodorovný pás; bez vodorovného posuvu stránky', async ({ page }) => {
     const chyby = sledujChyby(page)
-    for (const cesta of ['/sprava', '/sprava/cennik', '/sprava/firma', '/sprava/ai', '/sprava/pouzivatelia']) {
+    for (const cesta of [
+      '/sprava',
+      '/sprava/cennik',
+      '/sprava/dodavatelia',
+      '/sprava/ciselniky',
+      '/sprava/konfiguratory',
+      '/sprava/firma',
+      '/sprava/ai',
+      '/sprava/pouzivatelia',
+      '/sprava/historia',
+    ]) {
       await otvorStranku(page, cesta)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const nav = await bocna(page).boundingBox()
@@ -147,7 +165,7 @@ test.describe('Admin', () => {
 test.describe('Rozpočtár', () => {
   test.use({ storageState: STAV_PRIHLASENIA.rozpoctar })
 
-  test('Správa v navigácii a palete iba s Cenníkom; obrazovky Admina ukážu „Nemáte oprávnenie“', async ({ page }) => {
+  test('Správa v navigácii a palete s obrazovkami na čítanie (Cenník, Dodávatelia, Číselníky); ostatné „Nemáte oprávnenie“', async ({ page }) => {
     iba1440()
     await otvorStranku(page, '/')
     await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toBeVisible()
@@ -157,17 +175,21 @@ test.describe('Rozpočtár', () => {
     await expect(dialog.getByRole('option', { name: /§\s*Správa\s*Obrazovka/ })).toBeVisible()
     await dialog.getByRole('combobox').fill('cenn')
     await expect(dialog.getByRole('option')).toHaveText([/C\s*Cenník\s*Správa/])
+    await dialog.getByRole('combobox').fill('číseln')
+    await expect(dialog.getByRole('option')).toHaveText([/#\s*Číselníky\s*Správa/])
     await dialog.getByRole('combobox').fill('použ')
     await expect(dialog.getByRole('option', { name: /Používatelia/ })).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     await otvorStranku(page, '/sprava')
-    await expect(page.getByRole('list', { name: 'Obrazovky Správy' }).getByRole('link')).toHaveText([/Cenník/])
-    await expect(bocna(page).getByRole('link')).toHaveText(['Prehľad', 'Cenník'])
+    await expect(page.getByRole('list', { name: 'Obrazovky Správy' }).getByRole('link')).toHaveText([/Cenník/, /Dodávatelia/, /Číselníky/])
+    await expect(bocna(page).getByRole('link')).toHaveText(['Prehľad', 'Cenník', 'Dodávatelia', 'Číselníky'])
     for (const [cesta, nadpis] of [
       ['/sprava/firma', 'Firma a ponuka'],
       ['/sprava/ai', 'AI'],
       ['/sprava/pouzivatelia', 'Používatelia'],
+      ['/sprava/konfiguratory', 'Konfigurátory'],
+      ['/sprava/historia', 'História zmien'],
       ['/nastavenia', 'Firma a ponuka'],
     ] as const) {
       const odpoved = await otvorStranku(page, cesta)
@@ -198,6 +220,10 @@ for (const [rola, popis] of [['citatel', 'Len na čítanie']] as const) {
       for (const [cesta, nadpis] of [
         ['/sprava', 'Správa'],
         ['/sprava/cennik', 'Cenník'],
+        ['/sprava/dodavatelia', 'Dodávatelia'],
+        ['/sprava/ciselniky', 'Číselníky'],
+        ['/sprava/konfiguratory', 'Konfigurátory'],
+        ['/sprava/historia', 'História zmien'],
         ['/sprava/firma', 'Firma a ponuka'],
         ['/sprava/ai', 'AI'],
         ['/sprava/pouzivatelia', 'Používatelia'],
