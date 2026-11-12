@@ -163,17 +163,31 @@ describe('ulozDavku – úspešné uloženie', () => {
     expect(povodny).not.toBe(zmazana.id)
   })
 
-  it('prijatý AI návrh: zdroj ai a id návrhu v AuditLogu', async () => {
+  it('prijatý AI návrh: zdroj ai a id návrhu v AuditLogu, návrh je prijatý (kto, kedy)', async () => {
     const s = await stav()
+    const p = stavba(s.rozpocet).polozky.find((x) => x.nakupMj === null) as Rozpocet['moduly'][number]['polozky'][number]
+    const ops: Operacia[] = [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { nakupMj: '40' } }]
     const [navrh] = await db()
       .insert(aiNavrh)
-      .values({ verziaId: s.verzia.id, typ: 'cena', operacie: [], vytvorilId: eva.id })
+      .values({ verziaId: s.verzia.id, typ: 'cena', operacie: ops, vytvorilId: eva.id })
       .returning()
-    const p = stavba(s.rozpocet).polozky.find((x) => x.nakupMj === null) as Rozpocet['moduly'][number]['polozky'][number]
-    const d = davka(s, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { nakupMj: '40' } }], { zdroj: 'ai', navrhId: navrh?.id as string })
+    // dávka s inými operáciami, než má návrh, alebo so zdrojom „ručne“ sa odmietne
+    const ina = davka(s, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { nakupMj: '45' } }], { zdroj: 'ai', navrhId: navrh?.id as string })
+    expect(await ulozDavku(ina)).toMatchObject({ ok: false, dovod: 'neplatne' })
+    expect(await ulozDavku(davka(s, ops, { zdroj: 'rucne', navrhId: navrh?.id as string }))).toMatchObject({ ok: false, dovod: 'neplatne' })
+    const d = davka(s, ops, { zdroj: 'ai', navrhId: navrh?.id as string })
     ok(await ulozDavku(d))
     const [a] = await auditDavky(d.id)
     expect(a).toMatchObject({ zdroj: 'ai', aiNavrhId: navrh?.id, stara: null, nova: '40' })
+    const [n] = await db().select().from(aiNavrh).where(eq(aiNavrh.id, navrh?.id as string))
+    expect(n).toMatchObject({ stav: 'prijaty', rozhodolId: eva.id })
+    expect(n?.rozhodnute).toBeInstanceOf(Date)
+    // druhé prijatie toho istého návrhu (iná dávka) sa odmietne
+    expect(await ulozDavku(davka(await stav(), ops, { zdroj: 'ai', navrhId: navrh?.id as string }))).toMatchObject({
+      ok: false,
+      dovod: 'neplatne',
+      sprava: 'Návrh už bol prijatý.',
+    })
     // navrhId, ktorý nie je v tabuľke návrhov (napr. plán sprievodcu), sa uloží iba pri dávke
     const d2 = davka(await stav(), [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { nakupMj: '41' } }], { zdroj: 'ai', navrhId: 'plan-1' })
     ok(await ulozDavku(d2))

@@ -1,0 +1,341 @@
+/**
+ * Poradca v konfigurátore (iba server): príkaz v prirodzenom jazyku, návrhy cien pre položky bez ceny, kontrola
+ * súvislostí a automatická kontrola modulu. Deterministické časti fungujú bez AI; AI sa volá iba tam, kde treba.
+ */
+import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
+import { vypocitajZakazku } from '@/lib/kalkulacia'
+import type { Operacia } from '@/lib/operacie'
+import { doplnCenu, naPresnost, rozdielDavky, upravPolozku } from '@/lib/operacie'
+
+import { novyKontextBehu, type KontextBehu, type ZaznamCeny } from './beh'
+import { cenaMimoRozsahu, kandidatiCeny } from './ceny'
+import { HLASKY } from './hlasky'
+import { textKontextu } from './kontext'
+import { ulozNavrh } from './navrhy'
+import { NASTROJE } from './nastroje'
+import { navrhCiela, rozoberPrikaz, type NovyNavrh } from './prikaz'
+import { POKYNY } from './prompty'
+import { spustiSlucku } from './slucka'
+import { dataPoziadavky, dnesPoziadavky, jeBezAi, pripravBeh, type KontextPoziadavky } from './spolocne'
+import { vyhodnotSuvislosti } from './suvislosti'
+import { normalizujMj } from './text'
+import type {
+  KontrolaSuvislosti,
+  NavrhCeny,
+  RiadokZhrnutia,
+  StavCastiAi,
+  TypNavrhu,
+  VysledokKontrolyModulu,
+  VysledokNavrhovCien,
+  VysledokPrikazu,
+  VysledokSuvislosti,
+  ZdrojNavrhu,
+} from './typy'
+
+function rozpocetPoziadavky(k: KontextPoziadavky): Rozpocet {
+  if (!k.rozpocet) throw new Error('Požiadavka nemá rozpočet.')
+  return k.rozpocet
+}
+
+function maModul(r: Rozpocet, kod: string): boolean {
+  return r.moduly.some((m) => m.kod === kod)
+}
+
+/** Zdroje bez duplicít (podľa popisu a typu). */
+function unikatneZdroje(z: readonly ZdrojNavrhu[]): ZdrojNavrhu[] {
+  return [...new Map(z.map((x) => [`${x.typ}|${x.popis}`, x])).values()]
+}
+
+function skratText(t: string, max = 600): string {
+  const s = t.replace(/\s+/g, ' ').trim()
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+}
+
+/** Typ AI návrhu podľa operácií (na zobrazenie a štatistiku). */
+function typNavrhu(operacie: readonly Operacia[]): TypNavrhu {
+  const typy = new Set(operacie.map((o) => o.typ))
+  if (typy.size === 1 && typy.has('polozka.uprav')) return 'cena'
+  if ([...typy].every((t) => t === 'polozka.pridaj' || t === 'sekcia.pridaj')) return 'polozky'
+  if ([...typy].every((t) => t === 'modul.uprav')) return 'prirazka'
+  if ([...typy].every((t) => t === 'vymera.uprav' || t === 'vymera.pridaj')) return 'vymery'
+  return 'prikaz'
+}
+
+/** Riadky „stará → nová“ pre modul z rozdielu enginu. */
+function riadkyModulu(navrh: NovyNavrh, modulKod: string): RiadokZhrnutia[] {
+  const m = navrh.rozdiel.moduly.find((x) => x.kod === modulKod)
+  if (!m) return []
+  const out: RiadokZhrnutia[] = []
+  if (m.prirazkaModulu.pred !== m.prirazkaModulu.po) out.push({ popis: 'prirážka', pred: m.prirazkaModulu.pred, po: m.prirazkaModulu.po, format: 'percento' })
+  out.push({ popis: 'predaj', pred: m.pred.predaj, po: m.po.predaj, format: 'eur' })
+  if (m.pred.zisk !== m.po.zisk) out.push({ popis: 'zisk', pred: m.pred.zisk, po: m.po.zisk, format: 'eur' })
+  if (m.bezCeny.pred !== m.bezCeny.po) out.push({ popis: 'bez ceny', pred: String(m.bezCeny.pred), po: String(m.bezCeny.po), format: 'cislo' })
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Príkaz
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Príkaz poradcu. Cieľové príkazy (predaj, zisk, prirážka) rozoberie deterministicky a spočíta engine – bez AI.
+ * Ostatné rieši AI nástrojmi; výsledok je jeden návrh (jedna dávka) alebo odpoveď bez návrhu.
+ */
+export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text: string): Promise<VysledokPrikazu> {
+  const r = rozpocetPoziadavky(k)
+  if (!maModul(r, modulKod)) return { stav: 'chyba', sprava: HLASKY.modulNeexistuje }
+  if (text.trim() === '') return { stav: 'nerozpoznany', sprava: HLASKY.prazdnyPrikaz }
+
+  const ciel = rozoberPrikaz(text)
+  if (ciel) {
+    const v = navrhCiela(r, modulKod, ciel, { minimalnaPrirazka: k.minimalnaPrirazka })
+    if (!v.ok) return { stav: 'chyba', sprava: v.sprava }
+    const navrh = await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: v.navrh, ktoId: k.pouzivatelId, rozpocet: r })
+    return { stav: 'navrh', navrh, riadky: v.riadky, odovodnenie: v.odovodnenie, ai: false }
+  }
+
+  const data = dataPoziadavky(k)
+  const beh = await pripravBeh(k, 'poradca', data)
+  if (jeBezAi(beh)) return { stav: beh.stav, sprava: `${beh.sprava} ${HLASKY.nerozpoznany}` }
+
+  const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
+  const vysledok = await spustiSlucku({
+    ...beh,
+    nastroje: NASTROJE,
+    kontext,
+    sprava: `${POKYNY.poradca(modulKod)}\n\n${textKontextu(r, modulKod)}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
+  })
+  if (vysledok.stav === 'odmietnute') return { stav: 'chyba', sprava: vysledok.sprava }
+  if (jeBezAi(vysledok) && kontext.operacie.length === 0) return { stav: vysledok.stav, sprava: vysledok.sprava }
+
+  const textModelu = 'text' in vysledok ? vysledok.text : ''
+  if (kontext.operacie.length === 0) {
+    return textModelu ? { stav: 'odpoved', text: skratText(textModelu, 1200) } : { stav: 'nerozpoznany', sprava: HLASKY.nerozpoznany }
+  }
+  const rozdiel = rozdielDavky(r, kontext.operacie, { minimalnaPrirazka: k.minimalnaPrirazka })
+  if (!rozdiel.ok) return { stav: 'chyba', sprava: rozdiel.chyba.dovod }
+  const zdroje = unikatneZdroje(kontext.zdroje)
+  const vysvetlenie = skratText(textModelu || 'Návrh pripravil AI asistent nástrojmi aplikácie.')
+  const novy: NovyNavrh = {
+    typ: typNavrhu(kontext.operacie),
+    nazov: skratText(text, 80),
+    modul: modulKod,
+    operacie: kontext.operacie,
+    rozdiel: rozdiel.rozdiel,
+    vysvetlenie,
+    zdroje,
+    povod: 'ai',
+  }
+  const navrh = await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r })
+  await beh.priradNavrh(vysledok.spotrebaIds, navrh.id)
+  const zdrojText = zdroje.length > 0 ? ` Zdroj: ${zdroje.map((z) => z.popis).join('; ')}.` : ''
+  return { stav: 'navrh', navrh, riadky: riadkyModulu(novy, modulKod), odovodnenie: `${vysvetlenie}${zdrojText}`, ai: true }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Návrhy cien
+// ---------------------------------------------------------------------------------------------------------------
+
+type PolozkaBezCeny = { id: string; predmet: string; mj: string; sekcia: string }
+
+function polozkyBezCeny(r: Rozpocet, modulKod: string): PolozkaBezCeny[] {
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  const v = vypocitajZakazku(r).moduly[modulKod]
+  if (!m || !v) return []
+  const podlaId = new Map(m.polozky.map((p) => [p.id, p]))
+  return v.poradiePoloziek
+    .map((id) => podlaId.get(id))
+    .filter((p): p is NonNullable<typeof p> => p !== undefined && p.nakupMj === null && p.rezim !== 'list')
+    .map((p) => ({ id: p.id, predmet: p.predmet, mj: p.mj, sekcia: m.sekcie.find((s) => s.id === p.sekciaId)?.nazov ?? '' }))
+}
+
+/** Návrh ceny pre položku zo záznamu (ceny zo zdroja, nie od modelu) s rozdielom enginu. */
+function navrhZoZaznamu(r: Rozpocet, modulKod: string, p: PolozkaBezCeny, zdroj: ZaznamCeny, povod: 'engine' | 'ai'): NovyNavrh | null {
+  const operacie =
+    normalizujMj(p.mj) === ''
+      ? upravPolozku(r, modulKod, p.id, { mj: zdroj.mj, nakupMj: naPresnost(zdroj.nakupMj, 'cena') })
+      : doplnCenu(r, modulKod, p.id, zdroj.nakupMj)
+  if (operacie.length === 0) return null
+  const rozdiel = rozdielDavky(r, operacie)
+  if (!rozdiel.ok) return null
+  return {
+    typ: 'cena',
+    nazov: `Cena „${p.predmet}“`,
+    modul: modulKod,
+    operacie,
+    rozdiel: rozdiel.rozdiel,
+    vysvetlenie: `Zdroj: ${zdroj.popis}.`,
+    zdroje: [zdroj],
+    povod,
+  }
+}
+
+function navrhCenyZ(p: PolozkaBezCeny, navrh: NovyNavrh | null, ulozeny: NavrhCeny['navrh'], zdroj: ZaznamCeny | null, alternativy: ZdrojNavrhu[]): NavrhCeny {
+  const zmena = navrh?.rozdiel.polozky.find((x) => x.id === p.id)
+  return {
+    polozkaId: p.id,
+    predmet: p.predmet,
+    mj: p.mj,
+    stav: ulozeny ? 'navrh' : 'bezZdroja',
+    navrh: ulozeny,
+    nakupMj: zdroj?.nakupMj ?? null,
+    predajMj: zmena?.po?.predajMj ?? null,
+    rozdielPredaja: zmena ? zmena.rozdiel.predaj : null,
+    zdroj,
+    alternativy,
+  }
+}
+
+/**
+ * Návrhy cien pre všetky položky modulu bez ceny. Deterministicky: presná alebo približná zhoda predmetu a MJ
+ * v katalógu a histórii zákaziek. S `sAi` AI pomôže spárovať podobné predmety, cenu však vezme iba zo záznamu,
+ * ktorý vrátil nástroj. Bez zdroja ostane položka „bez ceny“ (`stav: 'bezZdroja'`).
+ */
+export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznosti: { sAi?: boolean } = {}): Promise<VysledokNavrhovCien> {
+  const r = rozpocetPoziadavky(k)
+  const polozky = polozkyBezCeny(r, modulKod)
+  const data = dataPoziadavky(k)
+  const dnes = dnesPoziadavky(k)
+  const [katalog, historia] = polozky.length > 0 ? await Promise.all([data.katalog(), data.historiaCien()]) : [[], []]
+
+  const vysledky = new Map<string, NavrhCeny>()
+  const bezZdroja: PolozkaBezCeny[] = []
+  for (const p of polozky) {
+    const kandidati = kandidatiCeny(p.predmet, p.mj || '', katalog, historia, dnes)
+    const najlepsi = kandidati[0]?.zdroj ?? null
+    const novy = najlepsi ? navrhZoZaznamu(r, modulKod, p, najlepsi, 'engine') : null
+    const ulozeny = novy ? await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r }) : null
+    if (!ulozeny) bezZdroja.push(p)
+    vysledky.set(p.id, navrhCenyZ(p, novy, ulozeny, ulozeny ? najlepsi : null, kandidati.slice(1, 4).map((x) => x.zdroj)))
+  }
+
+  let ai: StavCastiAi = { stav: 'nepouzite' }
+  if (moznosti.sAi && bezZdroja.length > 0) {
+    const beh = await pripravBeh(k, 'navrh_ceny', data)
+    if (jeBezAi(beh)) ai = beh
+    else {
+      const kontext: KontextBehu = novyKontextBehu({ rozpocet: r, modulKod, data, dnes, minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
+      const zoznam = bezZdroja.map((p) => ({ id: p.id, predmet: p.predmet, mj: p.mj, sekcia: p.sekcia }))
+      const v = await spustiSlucku({
+        ...beh,
+        nastroje: NASTROJE,
+        kontext,
+        sprava: `${POKYNY.navrh_ceny(modulKod)}\n\n<polozky_bez_ceny>${JSON.stringify(zoznam)}</polozky_bez_ceny>`,
+      })
+      ai = jeBezAi(v) ? { stav: v.stav, sprava: v.sprava } : v.stav === 'odmietnute' ? { stav: 'nedostupne', sprava: v.sprava } : { stav: 'ok' }
+      // cena vždy zo záznamu registra (vráteného nástrojom), nikdy z textu modelu
+      for (const p of bezZdroja) {
+        const zdrojId = kontext.navrhnuteCeny.get(p.id)
+        const zaznam = zdrojId ? kontext.zaznamy.get(zdrojId) : undefined
+        if (!zaznam) continue
+        const novy = navrhZoZaznamu(r, modulKod, p, zaznam, 'ai')
+        if (!novy) continue
+        const ulozeny = await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novy, ktoId: k.pouzivatelId, rozpocet: r })
+        await beh.priradNavrh(v.spotrebaIds, ulozeny.id)
+        vysledky.set(p.id, navrhCenyZ(p, novy, ulozeny, zaznam, []))
+      }
+    }
+  }
+  return { modul: modulKod, navrhy: polozky.map((p) => vysledky.get(p.id) as NavrhCeny), ai }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Kontrola súvislostí a kontrola modulu
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Kontrola súvislostí (pravidlá v kóde) s návrhmi „Pridať položku“ uloženými ako čakajúce AI návrhy. S `sAi`
+ * AI doplní ďalšie chýbajúce súvisiace položky (ako návrh) a vysvetlí ich – pravidlá nenahrádza.
+ */
+export async function skontrolujSuvislosti(k: KontextPoziadavky, modulKod: string, moznosti: { sAi?: boolean } = {}): Promise<VysledokSuvislosti> {
+  const r = rozpocetPoziadavky(k)
+  const kontroly: KontrolaSuvislosti[] = []
+  for (const s of vyhodnotSuvislosti(r, modulKod, { noveId: k.noveId })) {
+    const { novyNavrh, ...kontrola } = s
+    const navrh = novyNavrh
+      ? await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novyNavrh, ktoId: k.pouzivatelId, kluc: `suvislost:${s.pravidlo}`, rozpocet: r })
+      : null
+    kontroly.push({ ...kontrola, navrh })
+  }
+  if (!moznosti.sAi) return { modul: modulKod, kontroly, ai: { stav: 'nepouzite' }, vysvetlenie: null }
+
+  const data = dataPoziadavky(k)
+  const beh = await pripravBeh(k, 'suvislosti', data, false)
+  if (jeBezAi(beh)) return { modul: modulKod, kontroly, ai: beh, vysvetlenie: null }
+  const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
+  const pravidla = kontroly.map((x) => ({ text: x.text, stav: x.stav, poznamka: x.poznamka }))
+  const v = await spustiSlucku({
+    ...beh,
+    nastroje: NASTROJE,
+    kontext,
+    sprava: `${POKYNY.suvislosti(modulKod)}\n\n<vysledky_pravidiel>${JSON.stringify(pravidla)}</vysledky_pravidiel>\n\n${textKontextu(r, modulKod)}`,
+  })
+  if (jeBezAi(v) || v.stav === 'odmietnute') {
+    return { modul: modulKod, kontroly, ai: jeBezAi(v) ? { stav: v.stav, sprava: v.sprava } : { stav: 'nedostupne', sprava: v.sprava }, vysvetlenie: null }
+  }
+  const pridane = kontext.operacie.filter((o): o is Extract<Operacia, { typ: 'polozka.pridaj' }> => o.typ === 'polozka.pridaj')
+  if (pridane.length > 0) {
+    const rozdiel = rozdielDavky(r, kontext.operacie)
+    if (rozdiel.ok) {
+      const nazvy = pridane.map((o) => `„${o.polozka.predmet}“`).join(', ')
+      const navrh = await ulozNavrh(k.db, {
+        verziaId: k.verziaId,
+        modulKod,
+        ktoId: k.pouzivatelId,
+        rozpocet: r,
+        navrh: {
+          typ: 'suvislost',
+          nazov: `Pridať ${nazvy}`,
+          modul: modulKod,
+          operacie: kontext.operacie,
+          rozdiel: rozdiel.rozdiel,
+          vysvetlenie: skratText(v.text || `AI navrhuje doplniť ${nazvy}.`),
+          zdroje: [{ typ: 'odhad', popis: 'návrh AI asistenta – overte' }],
+          povod: 'ai',
+        },
+      })
+      await beh.priradNavrh(v.spotrebaIds, navrh.id)
+      kontroly.push({
+        pravidlo: 'ai-doplnenie',
+        stav: 'chyba',
+        text: `AI navrhuje doplniť ${nazvy}`,
+        poznamka: null,
+        spustace: [],
+        splnajuce: [],
+        navrh,
+        povod: 'ai',
+      })
+    }
+  }
+  return { modul: modulKod, kontroly, ai: { stav: 'ok' }, vysvetlenie: v.text ? skratText(v.text) : null }
+}
+
+/**
+ * Automatická kontrola po zmene modulu (UI volá s debounce): upozornenia enginu, súvislosti a ceny mimo rozsahu
+ * katalógu a histórie. Bez AI a bez zápisu do DB (návrh „Pridať položku“ dá `skontrolujSuvislosti`).
+ */
+export async function kontrolaModulu(k: KontextPoziadavky, modulKod: string): Promise<VysledokKontrolyModulu> {
+  const r = rozpocetPoziadavky(k)
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  if (!m) return { modul: modulKod, upozornenia: [], suvislosti: [], cenyMimoRozsahu: [], pocet: 0 }
+  const vysledok = vypocitajZakazku(r, { minimalnaPrirazka: k.minimalnaPrirazka }).moduly[modulKod]!
+  const suvislosti = vyhodnotSuvislosti(r, modulKod, { noveId: k.noveId, vysledok }).map((s): KontrolaSuvislosti => ({
+    pravidlo: s.pravidlo,
+    stav: s.stav,
+    text: s.text,
+    poznamka: s.poznamka,
+    spustace: s.spustace,
+    splnajuce: s.splnajuce,
+    navrh: null,
+    povod: s.povod,
+  }))
+  const data = dataPoziadavky(k)
+  const dnes = dnesPoziadavky(k)
+  const nacenene = m.polozky.filter((p) => p.nakupMj !== null && p.zapocitana)
+  const [katalog, historia] = nacenene.length > 0 ? await Promise.all([data.katalog(), data.historiaCien()]) : [[], []]
+  const cenyMimoRozsahu = nacenene
+    .map((p) => cenaMimoRozsahu({ id: p.id, predmet: p.predmet, mj: p.mj, nakupMj: p.nakupMj as Cislo }, katalog, historia, dnes))
+    .filter((x) => x !== null)
+  const pocet = vysledok.upozornenia.length + suvislosti.filter((s) => s.stav !== 'splnene').length + cenyMimoRozsahu.length
+  return { modul: modulKod, upozornenia: vysledok.upozornenia, suvislosti, cenyMimoRozsahu, pocet }
+}

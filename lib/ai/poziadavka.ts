@@ -1,0 +1,78 @@
+/**
+ * Zostavenie `KontextPoziadavky` z prihláseného používateľa a aktívnej zákazky (iba server) – spoločné pre server
+ * actions (`akcie.ts`) a route handlery (app/api/ai/**). Overuje prihlásenie a právo.
+ */
+import { eq } from 'drizzle-orm'
+
+import { smieUpravovat, ziskajPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
+import { nacitajAktivnyRozpocetAkJe, type AktivnyRozpocet } from '@/lib/data/rozpocet'
+import { db } from '@/lib/db/klient'
+import { nastavenia } from '@/lib/db/schema'
+
+import { citliveUdajeZakazky } from './data'
+import { HLASKY } from './hlasky'
+import type { KontextPoziadavky } from './spolocne'
+import type { UdalostSlucky } from './slucka'
+
+export type ChybaPoziadavky = { stav: 'chyba'; sprava: string; http: 401 | 403 | 404 | 409 }
+
+export async function minimalnaPrirazka(): Promise<string | null> {
+  const [n] = await db().select({ m: nastavenia.minimalnaPrirazka }).from(nastavenia).where(eq(nastavenia.id, 1))
+  return n?.m ?? null
+}
+
+/**
+ * Kontext aktívnej zákazky. `zapis` = požiadavka vytvára návrhy (AI alebo pravidlá) – vyžaduje právo upravovať
+ * a neuzamknutú verziu. Čítanie (kontrola modulu) smie každý prihlásený.
+ */
+export async function kontextAktivnejZakazky(moznosti: {
+  zapis: boolean
+  udalost?: (u: UdalostSlucky) => void
+  signal?: AbortSignal
+}): Promise<{ ok: true; k: KontextPoziadavky; aktivny: AktivnyRozpocet; pouzivatel: PrihlasenyPouzivatel } | ({ ok: false } & ChybaPoziadavky)> {
+  const pouzivatel = await ziskajPouzivatela()
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, stav: 'chyba', sprava: 'Neprihlásený používateľ.', http: 401 }
+  const aktivny = await nacitajAktivnyRozpocetAkJe()
+  if (!aktivny) return { ok: false, stav: 'chyba', sprava: HLASKY.zakazkaNeexistuje, http: 404 }
+  if (moznosti.zapis) {
+    if (!(await smieUpravovat(pouzivatel))) return { ok: false, stav: 'chyba', sprava: HLASKY.pristup, http: 403 }
+    if (aktivny.verzia.uzamknuta) return { ok: false, stav: 'chyba', sprava: HLASKY.zamknute, http: 409 }
+  }
+  const k: KontextPoziadavky = {
+    db: db(),
+    pouzivatelId: pouzivatel.id,
+    zakazkaId: aktivny.zakazka.id,
+    verziaId: aktivny.verzia.id,
+    rozpocet: aktivny.rozpocet,
+    citlive: await citliveUdajeZakazky(db(), aktivny.zakazka.id),
+    minimalnaPrirazka: await minimalnaPrirazka(),
+    udalost: moznosti.udalost,
+    signal: moznosti.signal,
+  }
+  return { ok: true, k, aktivny, pouzivatel }
+}
+
+/** Kontext mimo zákazky (sprievodca nového rozpočtu): prihlásený používateľ s právom upravovať. */
+export async function kontextBezZakazky(moznosti: {
+  udalost?: (u: UdalostSlucky) => void
+  signal?: AbortSignal
+}): Promise<{ ok: true; k: KontextPoziadavky; pouzivatel: PrihlasenyPouzivatel } | ({ ok: false } & ChybaPoziadavky)> {
+  const pouzivatel = await ziskajPouzivatela()
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, stav: 'chyba', sprava: 'Neprihlásený používateľ.', http: 401 }
+  if (!(await smieUpravovat(pouzivatel))) return { ok: false, stav: 'chyba', sprava: HLASKY.pristup, http: 403 }
+  return {
+    ok: true,
+    pouzivatel,
+    k: {
+      db: db(),
+      pouzivatelId: pouzivatel.id,
+      zakazkaId: null,
+      verziaId: null,
+      rozpocet: null,
+      citlive: {},
+      minimalnaPrirazka: await minimalnaPrirazka(),
+      udalost: moznosti.udalost,
+      signal: moznosti.signal,
+    },
+  }
+}

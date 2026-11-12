@@ -1,0 +1,523 @@
+/**
+ * Sprievodca nového rozpočtu (iba server).
+ *
+ * 1. Deterministický základ (funguje bez AI): šablóna konfigurátorov podľa rozsahu a štandardu, odhad výmer z plochy,
+ *    výšky a počtu kúpeľní / WC (ANALYZA R10/R11), úvodné položky zo vzorovej zákazky (s väzbami na výmery).
+ * 2. AI plán: model základ upraví nástrojmi (navrhni_moduly, navrhni_vymery, navrhni_polozky, prepocitaj_scenar)
+ *    a vráti dôvod výberu, poradie krokov a otázky na obhliadku (štruktúrovaný výstup).
+ * 3. Odhad sumy s rozptylom počíta engine: stred z odhadu výmer, spodok a vrch pri výmerách × 0,9 a × 1,15,
+ *    rozšírený na najmenší rozptyl šablóny (položky s pevným množstvom sú tiež iba odhad).
+ *
+ * Plán sa uloží ako AI návrh typu `plan` (bez verzie). `pouziPlan` založí zákazku a v tej istej transakcii uloží
+ * jednu dávku operácií plánu (zdroj `ai`, `navrhId`) – jedno Späť.
+ */
+import type { BetaContentBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+import { and, eq } from 'drizzle-orm'
+import { z } from '@/lib/zod'
+
+import type { Databaza } from '@/lib/db/klient'
+import { aiNavrh } from '@/lib/db/schema'
+import type { Cislo, Modul, Rozpocet } from '@/lib/kalkulacia'
+import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { cislo, d } from '@/lib/kalkulacia/desatinne'
+import { MODULY } from '@/lib/moduly'
+import type { Davka, Operacia } from '@/lib/operacie'
+import { aplikujDavku, dotknuteEntity, naPresnost, operacieSchema, rozdielDavky } from '@/lib/operacie'
+import { predvoleneZNastaveni, prazdnyRozpocet, zalozPrazdnuZakazkuDb } from '@/lib/data/jadro/zakazky'
+import { nacitajVerziuVTransakcii } from '@/lib/data/jadro/riadky'
+import { ulozDavkuDb } from '@/lib/data/jadro/ukladanie'
+
+import { novyKontextBehu } from './beh'
+import { textKontextu } from './kontext'
+import { ulozNavrh } from './navrhy'
+import { NASTROJE, VYMERY_ZAKAZKY } from './nastroje'
+import type { NovyNavrh } from './prikaz'
+import { POKYNY } from './prompty'
+import { spustiSlucku } from './slucka'
+import { dataPoziadavky, dnesPoziadavky, jeBezAi, pripravBeh, type KontextPoziadavky } from './spolocne'
+import { normalizuj } from './text'
+import type { ModulPlanu, PlanSprievodcu, StavCastiAi, VolbyPlanu, VstupSprievodcu, VymeraPlanu, VysledokPouzitiaPlanu, VysledokSprievodcu } from './typy'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Vstup
+// ---------------------------------------------------------------------------------------------------------------
+
+const textPola = (max: number) => z.string().trim().max(max, { error: `Text smie mať najviac ${max} znakov.` })
+const kladne = (co: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((x) => x.replace(/\s/g, '').replace(',', '.'))
+    .refine((x) => /^\d+(\.\d+)?$/.test(x) && Number(x) > 0 && Number(x) <= max, { error: `${co} musí byť kladné číslo (najviac ${max}).` })
+const pocet = (co: string) => z.coerce.number({ error: `${co} musí byť číslo.` }).int({ error: `${co} musí byť celé číslo.` }).min(0).max(50)
+
+/** Validácia vstupu sprievodcu (formulár → server). */
+export const vstupSprievodcuSchema = z.strictObject({
+  typ: textPola(100).default('byt'),
+  rozsah: textPola(100).default('kompletná rekonštrukcia'),
+  standard: textPola(100).default('stredný'),
+  plocha: kladne('Plocha', 5000),
+  vyska: z.union([kladne('Výška', 10), z.literal(''), z.null()]).optional().transform((x) => (x ? x : null)),
+  izby: pocet('Počet izieb').default(0),
+  kupelne: pocet('Počet kúpeľní').default(0),
+  wc: pocet('Počet WC').default(0),
+  rozpocet: z.union([kladne('Rozpočet klienta', 100_000_000), z.literal(''), z.null()]).optional().transform((x) => (x ? x : null)),
+  termin: z
+    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'Termín musí byť dátum.' }), z.literal(''), z.null()])
+    .optional()
+    .transform((x) => (x ? x : null)),
+  poznamka: textPola(2000).default(''),
+})
+
+export function overVstupSprievodcu(x: unknown): { ok: true; vstup: VstupSprievodcu } | { ok: false; sprava: string } {
+  const r = vstupSprievodcuSchema.safeParse(x)
+  if (!r.success) return { ok: false, sprava: r.error.issues[0]?.message ?? 'Neplatné vstupy.' }
+  return { ok: true, vstup: r.data as VstupSprievodcu }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Deterministický základ
+// ---------------------------------------------------------------------------------------------------------------
+
+type Rozsah = 'kompletna' | 'ciastocna' | 'zariadenie' | 'kupelna'
+
+export function druhRozsahu(v: VstupSprievodcu): Rozsah {
+  const t = normalizuj(`${v.typ} ${v.rozsah}`)
+  if (t.includes('kupeln') && (v.izby === 0 || normalizuj(v.rozsah).includes('kupeln') || normalizuj(v.typ).includes('kupeln'))) return 'kupelna'
+  if (t.includes('zariad') || t.includes('vybaven')) return 'zariadenie'
+  if (t.includes('ciastoc')) return 'ciastocna'
+  return 'kompletna'
+}
+
+function druhStandardu(v: VstupSprievodcu): 'zakladny' | 'stredny' | 'vyssi' {
+  const t = normalizuj(v.standard)
+  if (t.includes('vyss') || t.includes('premium') || t.includes('nadstand')) return 'vyssi'
+  if (t.includes('zaklad')) return 'zakladny'
+  return 'stredny'
+}
+
+const INTERIER = ['svietidla', 'drez-bateria-a-vybavenie-kuchyne', 'vstavany-nabytok', 'elektrospotrebice', 'calunenie', 'mobiliar']
+
+/** Šablóna konfigurátorov podľa rozsahu a štandardu (všetkých 18 s dôvodom). */
+export function sablonaModulov(v: VstupSprievodcu): ModulPlanu[] {
+  const rozsah = druhRozsahu(v)
+  const std = druhStandardu(v)
+  const mokre = v.kupelne + v.wc > 0
+  const zap = (kod: string): [boolean, string] => {
+    if (kod === 'rezijne-naklady') return [true, 'Réžia (doprava, odvoz, koordinácia) patrí ku každej zákazke.']
+    switch (rozsah) {
+      case 'zariadenie':
+        if (INTERIER.includes(kod)) {
+          if (kod === 'calunenie' && std === 'zakladny') return [false, 'Čalúnenie sa pri základnom štandarde zvyčajne nerieši.']
+          return [true, 'Rozsah „iba zariadenie“ – interiér a vybavenie.']
+        }
+        return [false, 'Rozsah „iba zariadenie“ – stavebné práce a povrchy sa nerobia.']
+      case 'kupelna':
+        if (['stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia', 'baterie-sanita-obklad-dlazba-radiatory'].includes(kod)) {
+          return [true, 'Samostatná kúpeľňa – búranie, rozvody, obklad, dlažba a sanita.']
+        }
+        if (kod === 'svietidla' || kod === 'dvere') return [true, 'Kúpeľňa potrebuje svietidlo a zvyčajne aj nové dvere.']
+        return [false, 'Mimo rozsahu samostatnej kúpeľne.']
+      case 'ciastocna':
+        if (['stavba-praca', 'stavba-material', 'elektroinstalacia', 'podlaha', 'svietidla', 'dvere'].includes(kod)) return [true, 'Čiastočná rekonštrukcia – povrchy, elektro a dvere.']
+        if (kod === 'zdravotechnika' || kod === 'baterie-sanita-obklad-dlazba-radiatory') {
+          return mokre ? [true, 'Zákazka má kúpeľňu alebo WC.'] : [false, 'Bez kúpeľne a WC.']
+        }
+        return [false, 'Pri čiastočnej rekonštrukcii sa predvolene nerieši – zapnite podľa obhliadky.']
+      case 'kompletna':
+        if (kod === 'zdravotechnika' || kod === 'baterie-sanita-obklad-dlazba-radiatory') {
+          return mokre ? [true, 'Kompletná rekonštrukcia s kúpeľňou alebo WC.'] : [false, 'Bez kúpeľne a WC.']
+        }
+        if (kod === 'klimatizacie') return std === 'vyssi' ? [true, 'Vyšší štandard – klimatizácia.'] : [false, 'Klimatizácia iba pri vyššom štandarde alebo na želanie.']
+        if (kod === 'kovovyroba' || kod === 'calunenie') return std === 'vyssi' ? [true, 'Vyšší štandard – atypické prvky.'] : [false, 'Iba pri vyššom štandarde alebo na želanie.']
+        if (kod === 'kamenarstvo') return std === 'zakladny' ? [false, 'Pri základnom štandarde bez kamenných prvkov.'] : [true, 'Parapety a kamenné prvky.']
+        return [true, 'Kompletná rekonštrukcia.']
+    }
+  }
+  return MODULY.map((m) => {
+    const [zapnuty, dovod] = zap(m.kod)
+    return { kod: m.kod, cislo: m.cislo, nazov: m.nazov, zapnuty, dovod }
+  })
+}
+
+const r1 = (x: ReturnType<typeof d>) => naPresnost(cislo(x.toDecimalPlaces(1)), 'vymera')
+
+/** Odhad zadaných výmer z plochy, výšky a počtu kúpeľní / WC (m², 1 desatinné miesto). */
+export function odhadVymer(v: VstupSprievodcu): { kod: string; hodnota: Cislo; dovod: string }[] {
+  const P = d(v.plocha)
+  const h = d(v.vyska ?? '2.6')
+  const rozsah = druhRozsahu(v)
+  if (rozsah === 'kupelna') {
+    const obvod = P.sqrt().times(4)
+    const steny = obvod.times(h)
+    return [
+      { kod: 'steny', hodnota: r1(steny.times('0.25')), dovod: 'Steny mimo obkladu ≈ ¼ plochy stien kúpeľne (obvod × výška).' },
+      { kod: 'stropy', hodnota: r1(P), dovod: 'Strop = podlahová plocha.' },
+      { kod: 'podlaha_laminat', hodnota: '0', dovod: 'Kúpeľňa nemá laminát.' },
+      { kod: 'dlazba', hodnota: r1(P), dovod: 'Dlažba na celej podlahe kúpeľne.' },
+      { kod: 'obklad_120x60', hodnota: r1(steny.times('0.75')), dovod: 'Obklad ≈ ¾ plochy stien (obvod × výška).' },
+      { kod: 'mozaika', hodnota: '2.5', dovod: 'Mozaika v sprchovom kúte (typicky 2 – 3 m²).' },
+      { kod: 'malba_zelena', hodnota: '0', dovod: 'Farebná stena sa v kúpeľni nepredpokladá.' },
+    ]
+  }
+  const dlazba = D_MIN(P.times('0.3'), d(String(v.kupelne)).times(5).plus(d(String(v.wc)).times('1.5')).plus(rozsah === 'zariadenie' ? '0' : '3'))
+  return [
+    { kod: 'steny', hodnota: r1(P.times(h).times('0.8')), dovod: 'Steny ≈ plocha × výška × 0,8 (bez otvorov a obkladu).' },
+    { kod: 'stropy', hodnota: r1(P), dovod: 'Stropy = podlahová plocha.' },
+    { kod: 'podlaha_laminat', hodnota: r1(P.minus(dlazba)), dovod: 'Laminát = plocha bez dlažby.' },
+    { kod: 'dlazba', hodnota: r1(dlazba), dovod: 'Dlažba ≈ 5 m² na kúpeľňu, 1,5 m² na WC a 3 m² chodba / kuchyňa.' },
+    { kod: 'obklad_120x60', hodnota: r1(d(String(v.kupelne)).times(18).plus(d(String(v.wc)).times(6))), dovod: 'Obklad ≈ 18 m² na kúpeľňu a 6 m² na WC.' },
+    { kod: 'mozaika', hodnota: r1(d(String(v.kupelne)).times('2.5')), dovod: 'Mozaika ≈ 2,5 m² na sprchový kút.' },
+    { kod: 'malba_zelena', hodnota: '0', dovod: 'Farebnú stenu doplňte podľa návrhu interiéru.' },
+  ]
+}
+
+function D_MIN(a: ReturnType<typeof d>, b: ReturnType<typeof d>) {
+  return a.lt(b) ? a : b
+}
+
+/** Operácie výmer plánu (7 zadaných + 2 odvodené, ANALYZA R10/R11). */
+function operacieVymer(odhad: { kod: string; hodnota: Cislo }[]): Operacia[] {
+  return VYMERY_ZAKAZKY.map((def) => ({
+    typ: 'vymera.pridaj',
+    vymera: { kod: def.kod, nazov: def.nazov, mj: 'm2', hodnota: def.vyraz === null ? (odhad.find((o) => o.kod === def.kod)?.hodnota ?? '0') : null, vyraz: def.vyraz },
+  }))
+}
+
+/** Úvodné položky zo vzoru pre zapnutý modul (nové id; väzby na výmery ostanú, množstvá sa prepočítajú). */
+/**
+ * Úvodné položky zo vzoru pre zapnutý modul (nové id). Väzby na výmery ostanú (množstvá sa prepočítajú z odhadu);
+ * ručné množstvá v m², bm a m sa prepočítajú pomerom plochy k ploche vzoru, kusy ostanú ako vo vzore (odhad).
+ */
+function operacieModuluZoVzoru(vzor: Modul | undefined, kod: string, noveId: () => string, vymery: ReadonlySet<string>, pomerPlochy: string): Operacia[] {
+  if (!vzor) return []
+  const ops: Operacia[] = [{ typ: 'modul.uprav', modul: kod, zmeny: { prirazka: vzor.prirazka, poznamky: vzor.poznamky, termin: vzor.termin, platby: vzor.platby } }]
+  const sekcie = [...vzor.sekcie].sort((a, b) => a.poradie - b.poradie)
+  for (const s of sekcie) {
+    const sekciaId = noveId()
+    ops.push({ typ: 'sekcia.pridaj', modul: kod, sekcia: { id: sekciaId, nazov: s.nazov } })
+    for (const p of vzor.polozky.filter((x) => x.sekciaId === s.id).sort((a, b) => a.poradie - b.poradie)) {
+      const zvysok: Omit<typeof p, 'sekciaId' | 'poradie'> & { sekciaId?: string; poradie?: number } = { ...p }
+      delete zvysok.sekciaId
+      delete zvysok.poradie
+      const vazba = p.vazba !== null && vymery.has(p.vazba) ? p.vazba : null
+      const plosne = ['m2', 'bm', 'm'].includes(p.mj) && (vazba === null || p.vazbaPrerusena)
+      const mnozstvo = plosne && p.mnozstvo !== null ? naPresnost(cislo(d(p.mnozstvo).times(pomerPlochy).toDecimalPlaces(1)), 'mnozstvo') : p.mnozstvo
+      ops.push({ typ: 'polozka.pridaj', modul: kod, sekciaId, polozka: { ...zvysok, id: noveId(), mnozstvo, vazba, vazbaPrerusena: vazba ? p.vazbaPrerusena : false } })
+    }
+  }
+  return ops
+}
+
+export type ZakladPlanu = {
+  rozpocet: Rozpocet
+  operacie: Operacia[]
+  moduly: ModulPlanu[]
+  vymery: { kod: string; hodnota: Cislo; dovod: string }[]
+}
+
+/** Deterministický základ plánu nad prázdnym rozpočtom (18 modulov z Nastavení). */
+export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpocet | null, noveId: () => string): ZakladPlanu {
+  const moduly = sablonaModulov(v)
+  const vymery = odhadVymer(v)
+  const ops: Operacia[] = operacieVymer(vymery)
+  const kody = new Set<string>(VYMERY_ZAKAZKY.map((x) => x.kod))
+  const plochaVzoru = vzor ? vypocitajZakazku(vzor).vymery.hodnoty.podlahy_spolu : null
+  const pomer = plochaVzoru && d(plochaVzoru).gt(0) ? cislo(d(v.plocha).div(plochaVzoru)) : '1'
+  for (const m of moduly) {
+    if (!m.zapnuty) ops.push({ typ: 'modul.uprav', modul: m.kod, zmeny: { zapnuty: false } })
+    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody, pomer))
+  }
+  const a = aplikujDavku(prazdny, ops)
+  if (!a.ok) throw new Error(`Základ plánu: ${a.chyba.sprava}`)
+  return { rozpocet: a.rozpocet, operacie: ops, moduly, vymery }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Odhad sumy (engine)
+// ---------------------------------------------------------------------------------------------------------------
+
+const MIN_ROZPTYL: Record<Rozsah, string> = { kompletna: '15', ciastocna: '15', kupelna: '15', zariadenie: '10' }
+
+function skalujVymery(r: Rozpocet, koef: string): Rozpocet {
+  return { ...r, vymery: r.vymery.map((v) => (v.vyraz === null && v.hodnota !== null ? { ...v, hodnota: naPresnost(cislo(d(v.hodnota).times(koef)), 'vymera') } : v)) }
+}
+
+export function odhadSumy(r: Rozpocet, rozsah: Rozsah): PlanSprievodcu['odhadSumy'] {
+  const stred = vypocitajZakazku(r)
+  const spodok = vypocitajZakazku(skalujVymery(r, '0.9'))
+  const vrch = vypocitajZakazku(skalujVymery(r, '1.15'))
+  const s = d(stred.dph.zaklad)
+  let min = d(spodok.dph.zaklad)
+  let max = d(vrch.dph.zaklad)
+  const minimalny = d(MIN_ROZPTYL[rozsah]).div(100)
+  if (s.gt(0)) {
+    if (min.gt(s.times(d('1').minus(minimalny)))) min = s.times(d('1').minus(minimalny))
+    if (max.lt(s.times(d('1').plus(minimalny)))) max = s.times(d('1').plus(minimalny))
+  }
+  const rozptyl = s.gt(0) ? max.minus(min).div(2).div(s).times(100).toDecimalPlaces(1) : d('0')
+  const bezCeny = Object.values(stred.moduly).reduce((n, m) => n + (m.zapnuty ? m.bezCeny : 0), 0)
+  return {
+    bezDph: stred.dph.zaklad,
+    sDph: stred.dph.sDph,
+    rozptylPercent: cislo(rozptyl),
+    min: cislo(min.toDecimalPlaces(2)),
+    max: cislo(max.toDecimalPlaces(2)),
+    bezCeny,
+    metoda:
+      `Súčet úvodných položiek vypočítal engine pri odhadnutých výmerách; rozptyl z prepočtu pri výmerách × 0,9 a × 1,15` +
+      ` (najmenej ± ${MIN_ROZPTYL[rozsah]} %).${bezCeny > 0 ? ` ${bezCeny} položiek bez ceny v odhade chýba.` : ''}`,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Plán
+// ---------------------------------------------------------------------------------------------------------------
+
+const ZAKLADNE_OTAZKY: Record<Rozsah, string[]> = {
+  kompletna: [
+    'Mení sa dispozícia – búrajú sa alebo pribúdajú priečky?',
+    'V akom stave sú rozvody elektriny, vody a kanalizácie, menia sa stúpačky?',
+    'Ostávajú pôvodné okná a vchodové dvere?',
+    'Mení sa kúrenie alebo radiátory?',
+    'Aké sú požiadavky na kuchyňu a vstavaný nábytok?',
+  ],
+  ciastocna: ['Ktoré miestnosti sa rekonštruujú?', 'Menia sa podlahy v celom byte alebo iba v časti?', 'Robí sa aj elektroinštalácia, alebo iba povrchy?'],
+  zariadenie: ['Je k dispozícii návrh interiéru alebo výber spotrebičov?', 'Aké sú rozmery kuchyne a výklenkov pre vstavaný nábytok?', 'Ostávajú svietidlá, alebo sa menia všetky?'],
+  kupelna: ['Mení sa vaňa za sprchový kút?', 'Menia sa rozvody vody a odpady?', 'Aký obklad a dlažba (formát, výška obkladu)?', 'Je potrebné nové vetranie?'],
+}
+
+const ZAKLADNE_KROKY = [
+  'Obhliadka a zameranie výmer (odhad overiť).',
+  'Doplniť ceny položiek bez ceny.',
+  'Upraviť položky podľa požiadaviek klienta a výberu materiálov.',
+  'Skontrolovať súvislosti a upozornenia v konfigurátoroch.',
+  'Odoslať ponuku klientovi.',
+]
+
+function zostavPlan(
+  vstup: VstupSprievodcu,
+  r: Rozpocet,
+  moduly: ModulPlanu[],
+  dovodyVymer: Map<string, string>,
+  text: { dovodVyberu: string; kroky: string[]; otazky: string[] },
+  ai: boolean,
+  stavAi: StavCastiAi,
+  upozornenia: string[],
+): Omit<PlanSprievodcu, 'id'> {
+  const vys = vypocitajZakazku(r)
+  const zapnute = new Map(r.moduly.map((m) => [m.kod, m.zapnuty]))
+  const odhad = odhadSumy(r, druhRozsahu(vstup))
+  const sDph = d(odhad.sDph)
+  const porovnanie =
+    vstup.rozpocet === null ? null : sDph.gt(d(vstup.rozpocet).times('1.05')) ? 'nad' : sDph.lt(d(vstup.rozpocet).times('0.85')) ? 'pod' : 'v-rozpocte'
+  return {
+    ai,
+    stavAi,
+    oznacenie: ai ? 'AI plán – odhad, overiť obhliadkou' : 'Odhad bez AI – šablóna podľa rozsahu a štandardu',
+    moduly: moduly.map((m) => ({ ...m, zapnuty: zapnute.get(m.kod) ?? m.zapnuty })),
+    dovodVyberu: text.dovodVyberu,
+    vymery: VYMERY_ZAKAZKY.map((def): VymeraPlanu => {
+      const v = r.vymery.find((x) => x.kod === def.kod)
+      return {
+        kod: def.kod,
+        nazov: def.nazov,
+        mj: 'm2',
+        hodnota: vys.vymery.hodnoty[def.kod] ?? v?.hodnota ?? null,
+        vyraz: def.vyraz,
+        odhad: true,
+        dovod: def.vyraz ? `Odvodená: ${def.vyraz.replace(/_/g, ' ')}.` : (dovodyVymer.get(def.kod) ?? ''),
+      }
+    }),
+    polozky: r.moduly
+      .filter((m) => m.zapnuty && m.polozky.length > 0)
+      .map((m) => ({
+        modul: m.kod,
+        pocet: m.polozky.length,
+        bezCeny: vys.moduly[m.kod]?.bezCeny ?? 0,
+        priklady: m.polozky.slice(0, 3).map((p) => p.predmet),
+      })),
+    odhadSumy: odhad,
+    rozpocetKlienta: vstup.rozpocet,
+    porovnanieSRozpoctom: porovnanie,
+    kroky: text.kroky,
+    otazky: text.otazky,
+    upozornenia,
+  }
+}
+
+const SCHEMA_VYSTUPU = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['dovodVyberu', 'kroky', 'otazky'],
+  properties: {
+    dovodVyberu: { type: 'string', description: 'Odôvodnenie výberu konfigurátorov a zdroj (1 – 3 vety).' },
+    kroky: { type: 'array', items: { type: 'string' }, description: 'Poradie krokov rozpočtára (4 – 7).' },
+    otazky: { type: 'array', items: { type: 'string' }, description: 'Otázky na obhliadku (3 – 5).' },
+  },
+} as const
+
+const vystupSchema = z.object({ dovodVyberu: z.string().max(2000), kroky: z.array(z.string().max(300)).max(10), otazky: z.array(z.string().max(300)).max(8) })
+
+function parsujVystup(text: string): z.infer<typeof vystupSchema> | null {
+  const t = text.replace(/^```(?:json)?\s*|\s*```$/g, '').trim()
+  try {
+    const r = vystupSchema.safeParse(JSON.parse(t))
+    return r.success ? r.data : null
+  } catch {
+    return null
+  }
+}
+
+/** Názov novej zákazky z plánu: „Byt 68 m² – kompletná rekonštrukcia“. */
+function nazovPlanu(v: VstupSprievodcu): string {
+  const typ = v.typ.trim() || 'Byt'
+  return `${typ.charAt(0).toUpperCase()}${typ.slice(1)} ${v.plocha.replace('.', ',')} m² – ${v.rozsah.trim() || 'rekonštrukcia'}`
+}
+
+/**
+ * Plán sprievodcu. Bez AI (kľúč, vypnutie, limit, výpadok) vráti deterministický základ s označením a pokojnou vetou.
+ * `pdf` = voliteľný výkres (base64, už overený veľkosťou a hlavičkou).
+ */
+export async function planSprievodcu(k: KontextPoziadavky, vstup: VstupSprievodcu, pdf?: { nazov: string; base64: string } | null): Promise<VysledokSprievodcu> {
+  const noveId = k.noveId ?? (() => crypto.randomUUID())
+  const data = dataPoziadavky(k)
+  const prazdny = prazdnyRozpocet(await predvoleneZNastaveni(k.db))
+  const vzor = await data.vzor()
+  const zaklad = zakladPlanu(vstup, prazdny, vzor, noveId)
+  const rozsah = druhRozsahu(vstup)
+  const dovodyVymer = new Map(zaklad.vymery.map((x) => [x.kod, x.dovod]))
+  const upozornenia: string[] = vzor ? [] : ['Vzorová zákazka v databáze nie je – plán nemá úvodné položky.']
+  let text = {
+    dovodVyberu: `Šablóna podľa rozsahu „${vstup.rozsah}“ a štandardu „${vstup.standard}“; úvodné položky zo vzorovej zákazky.`,
+    kroky: ZAKLADNE_KROKY,
+    otazky: ZAKLADNE_OTAZKY[rozsah],
+  }
+  let rozpocet = zaklad.rozpocet
+  let operacie = zaklad.operacie
+  let moduly = zaklad.moduly
+  let ai = false
+  let stavAi: StavCastiAi = { stav: 'nepouzite' }
+  let spotrebaIds: number[] = []
+  let priradNavrh: ((ids: number[], id: string) => Promise<void>) | null = null
+
+  const beh = await pripravBeh(k, 'sprievodca', data)
+  if (jeBezAi(beh)) stavAi = beh
+  else {
+    priradNavrh = beh.priradNavrh
+    const kontext = novyKontextBehu({ rozpocet: zaklad.rozpocet, modulKod: null, data, dnes: dnesPoziadavky(k), noveId, plan: true })
+    const zakladText = {
+      moduly: zaklad.moduly.map((m) => ({ kod: m.kod, zapnuty: m.zapnuty, dovod: m.dovod })),
+      vymery: zaklad.vymery,
+      odhadSumy: odhadSumy(zaklad.rozpocet, rozsah),
+    }
+    const obsah: BetaContentBlockParam[] = []
+    if (pdf) obsah.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.base64 }, title: 'Výkres' })
+    obsah.push({
+      type: 'text',
+      text:
+        `${POKYNY.sprievodca}\n\n<vstupy>${JSON.stringify(vstup)}</vstupy>\n\n<zaklad_planu>${JSON.stringify(zakladText)}</zaklad_planu>\n\n` +
+        `${textKontextu(zaklad.rozpocet, null)}${pdf ? '\n\nPriložený je PDF výkres – použi ho na odhad výmer.' : ''}`,
+    })
+    const v = await spustiSlucku({ ...beh, nastroje: NASTROJE, kontext, sprava: obsah, format: SCHEMA_VYSTUPU as unknown as Record<string, unknown> })
+    if (jeBezAi(v) || v.stav === 'odmietnute') {
+      stavAi = jeBezAi(v) ? { stav: v.stav, sprava: v.sprava } : { stav: 'nedostupne', sprava: v.sprava }
+      spotrebaIds = v.spotrebaIds
+    } else {
+      spotrebaIds = v.spotrebaIds
+      const vystup = parsujVystup(v.text)
+      ai = true
+      stavAi = { stav: 'ok' }
+      rozpocet = kontext.pracovny
+      operacie = [...zaklad.operacie, ...kontext.operacie]
+      moduly = zaklad.moduly.map((m) => ({ ...m, dovod: kontext.plan?.dovodyModulov.get(m.kod) ?? m.dovod }))
+      for (const [kod, dovod] of kontext.plan?.dovodyVymer ?? []) dovodyVymer.set(kod, dovod)
+      if (vystup) text = { dovodVyberu: vystup.dovodVyberu, kroky: vystup.kroky.length ? vystup.kroky : text.kroky, otazky: vystup.otazky.length ? vystup.otazky : text.otazky }
+      else upozornenia.push('AI nevrátila otázky a kroky v očakávanom tvare – použili sa predvolené.')
+    }
+  }
+
+  const plan = zostavPlan(vstup, rozpocet, moduly, dovodyVymer, text, ai, stavAi, upozornenia)
+  const overene = operacieSchema.safeParse(operacie)
+  const rozdiel = rozdielDavky(prazdny, operacie)
+  if (!overene.success || !rozdiel.ok) return { stav: 'chyba', sprava: 'Plán sa nepodarilo zostaviť – skúste to znova.' }
+  const novy: NovyNavrh = {
+    typ: 'plan',
+    nazov: nazovPlanu(vstup),
+    modul: null,
+    operacie,
+    // rozdiel voči prázdnemu rozpočtu (súčty plánu)
+    rozdiel: rozdiel.rozdiel,
+    vysvetlenie: plan.dovodVyberu,
+    zdroje: [{ typ: 'vzor', popis: 'vzorová zákazka' }, ...(ai ? [{ typ: 'odhad' as const, popis: 'odhad AI asistenta – overiť obhliadkou' }] : [])],
+    povod: ai ? 'ai' : 'engine',
+  }
+  const ulozeny = await ulozNavrh(k.db, { verziaId: null, modulKod: null, navrh: novy, ktoId: k.pouzivatelId, obsah: { plan, vstup } })
+  if (priradNavrh) await priradNavrh(spotrebaIds, ulozeny.id)
+  return { stav: 'plan', plan: { ...plan, id: ulozeny.id } }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Použitie plánu
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Operácie plánu podľa voľby konfigurátorov: vypnuté moduly bez položiek, zapnuté s položkami plánu. */
+export function operaciePodlaVolby(operacie: readonly Operacia[], planModuly: readonly { kod: string; zapnuty: boolean }[], zapnute: readonly string[] | undefined): Operacia[] {
+  if (!zapnute) return [...operacie]
+  const ma = new Set(zapnute)
+  const modulOperacie = (o: Operacia): string | null => ('modul' in o && typeof o.modul === 'string' ? o.modul : null)
+  const out = operacie.filter((o) => {
+    const kod = modulOperacie(o)
+    if (kod === null) return true
+    if (!ma.has(kod)) return false
+    // modul, ktorý plán vypol a používateľ zapol: zrušiť „vypnúť“
+    return !(o.typ === 'modul.uprav' && o.zmeny.zapnuty === false && Object.keys(o.zmeny).length === 1)
+  })
+  for (const m of planModuly) if (!ma.has(m.kod)) out.push({ typ: 'modul.uprav', modul: m.kod, zmeny: { zapnuty: false } })
+  return out
+}
+
+/**
+ * Použije plán: v jednej transakcii založí prázdnu zákazku (18 modulov z Nastavení) a uloží jednu dávku operácií
+ * plánu so zdrojom `ai` a `navrhId` (návrh sa označí ako prijatý). Vráti aj inverzné operácie (jedno Späť).
+ * Oprávnenie overuje volajúci (`akcie.ts`).
+ */
+export async function pouziPlanDb(db: Databaza, ktoId: string, planId: string, volby: VolbyPlanu): Promise<VysledokPouzitiaPlanu> {
+  const [n] = await db.select().from(aiNavrh).where(and(eq(aiNavrh.id, planId), eq(aiNavrh.typ, 'plan')))
+  if (!n) return { ok: false, dovod: 'neexistuje', sprava: 'Plán neexistuje – vytvorte ho znova.' }
+  if (n.stav !== 'caka') return { ok: false, dovod: 'neplatne', sprava: 'Plán už bol použitý alebo zamietnutý.' }
+  const obsah = n.obsah as { plan?: Omit<PlanSprievodcu, 'id'>; vstup?: VstupSprievodcu }
+  const modulyPlanu = obsah.plan?.moduly ?? []
+  const zapnute = volby.zapnuteModuly?.filter((kod) => MODULY.some((m) => m.kod === kod))
+  const operacie = operaciePodlaVolby(n.operacie as Operacia[], modulyPlanu, zapnute)
+  const nazov = volby.nazov?.trim() || (obsah.vstup ? nazovPlanu(obsah.vstup) : n.nazov) || 'Nový rozpočet'
+
+  return db.transaction(async (tx) => {
+    const zalozena = await zalozPrazdnuZakazkuDb(tx, { nazov: nazov.slice(0, 200), klient: { meno: '', adresa: '', email: '', telefon: '', poznamka: '' } }, ktoId)
+    const stav = await nacitajVerziuVTransakcii(tx, zalozena.verziaId)
+    if (!stav) throw new Error('Nová verzia sa nenačítala.')
+    const a = aplikujDavku(stav.rozpocet, operacie)
+    if (!a.ok) return { ok: false as const, dovod: 'neplatne' as const, sprava: `Plán sa nedá použiť: ${a.chyba.dovod}` }
+    await tx.update(aiNavrh).set({ verziaId: zalozena.verziaId, operacie }).where(eq(aiNavrh.id, planId))
+    const davka: Davka = {
+      id: crypto.randomUUID(),
+      verziaRozpoctuId: zalozena.verziaId,
+      operacie,
+      ocakavaneVerzie: Object.fromEntries(dotknuteEntity(operacie).map((kluc) => [kluc, stav.verzieRiadkov[kluc] ?? null])),
+      zdroj: 'ai',
+      spatZnova: null,
+      navrhId: planId,
+    }
+    // vnorená transakcia (savepoint) – zákazka aj dávka sa uložia spolu alebo vôbec
+    const ulozenie = await ulozDavkuDb(tx as unknown as Databaza, davka, ktoId)
+    if (!ulozenie.ok) {
+      const sprava = 'sprava' in ulozenie ? ulozenie.sprava : 'Súbežná zmena.'
+      throw Object.assign(new Error(sprava), { odpoved: { ok: false as const, dovod: 'neplatne' as const, sprava } })
+    }
+    return { ok: true as const, zakazkaId: zalozena.zakazkaId, verziaId: zalozena.verziaId, navrhId: planId, inverzne: a.inverzne }
+  }).catch((e: unknown) => {
+    const odpoved = (e as { odpoved?: VysledokPouzitiaPlanu }).odpoved
+    if (odpoved) return odpoved
+    throw e
+  })
+}
