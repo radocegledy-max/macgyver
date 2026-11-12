@@ -1,5 +1,5 @@
 {
-  "popis": "Nahrané odpovede Claude API pre E2E (AI_MOCK_SUBOR=e2e/ai-mock.json, predvolene z playwright.config.ts). Formát a zástupné id: lib/ai/mock.ts. Scenár s „obsahuje“ patrí pred všeobecný scenár toho istého účelu (vyhrá prvý zhodný).",
+  "popis": "Nahrané odpovede Claude API pre E2E (AI_MOCK_SUBOR=e2e/ai-mock.json, predvolene z playwright.config.ts). Formát a zástupné id: lib/ai/mock.ts. Scenár s „obsahuje“ patrí pred všeobecný scenár toho istého účelu (vyhrá prvý zhodný). Scenár napísaný pre jeden konfigurátor je zúžený na jeho kód („(kód pre nástroje: …)“ z pokynu úlohy, s príkazom ako zoznam); posledný scenár každého účelu je neutrálny – dáva zmysel v ľubovoľnom module (lib/ai/mock.test.ts).",
   "scenare": [
     {
       "ucel": "sprievodca",
@@ -50,6 +50,7 @@
     },
     {
       "ucel": "navrh_ceny",
+      "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [
         { "nastroje": [{ "nazov": "hladaj_v_katalogu", "vstup": { "dotaz": "osadenie bezpečnostných dverí", "mj": "ks" } }] },
         { "nastroje": [{ "nazov": "navrhni_cenu", "vstup": { "polozkaId": "{{id:Osadenie interiérových dverí}}", "zdrojId": "K1" } }] },
@@ -57,8 +58,30 @@
       ]
     },
     {
+      "ucel": "navrh_ceny",
+      "obsahuje": "(kód pre nástroje: baterie-sanita-obklad-dlazba-radiatory)",
+      "kroky": [
+        { "nastroje": [{ "nazov": "hladaj_v_katalogu", "vstup": { "dotaz": "revízne dvierka", "mj": "ks", "modul": "baterie-sanita-obklad-dlazba-radiatory" } }] },
+        { "nastroje": [{ "nazov": "navrhni_cenu", "vstup": { "polozkaId": "{{id:Revízne dvierka}}", "zdrojId": "K1" } }] },
+        { "text": "Pre revízne dvierka som v katalógu našiel ten istý výrobok s rovnakou MJ; ukončovacie profily ostávajú bez ceny." }
+      ]
+    },
+    {
+      "ucel": "navrh_ceny",
+      "obsahuje": "(kód pre nástroje: svietidla)",
+      "kroky": [
+        { "nastroje": [{ "nazov": "hladaj_v_katalogu", "vstup": { "dotaz": "LED pás do kúpeľne", "mj": "ks", "modul": "svietidla" } }] },
+        { "nastroje": [{ "nazov": "navrhni_cenu", "vstup": { "polozkaId": "{{id:LED pás kúpeľňa}}", "zdrojId": "K1" } }] },
+        { "text": "Pre LED pás v kúpeľni som v katalógu našiel ten istý výrobok; LED pás v izbe ostáva bez ceny." }
+      ]
+    },
+    {
+      "ucel": "navrh_ceny",
+      "kroky": [{ "text": "V katalógu ani v histórii zákaziek som pre tieto položky nenašiel ten istý výrobok alebo prácu s rovnakou MJ – ostávajú bez ceny." }]
+    },
+    {
       "ucel": "poradca",
-      "obsahuje": "<prikaz>pridaj hydroizoláciu do sprchového kúta",
+      "obsahuje": ["(kód pre nástroje: stavba-praca)", "<prikaz>pridaj hydroizoláciu do sprchového kúta"],
       "kroky": [
         {
           "nastroje": [
@@ -78,7 +101,7 @@
     },
     {
       "ucel": "poradca",
-      "obsahuje": "<prikaz>pridaj montáž LED pásu",
+      "obsahuje": ["(kód pre nástroje: svietidla)", "<prikaz>pridaj montáž LED pásu"],
       "kroky": [
         {
           "nastroje": [
@@ -103,11 +126,21 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
     },
     {
+      "ucel": "poradca",
+      "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu tohto konfigurátora. Napíšte, ktorú položku pridať alebo aký cieľ predaja či prirážky chcete." }]
+    },
+    {
       "ucel": "suvislosti",
+      "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [{ "text": "Penetrácia zlepšuje priľnavosť stierky a hydroizolácia chráni sprchový kút pred vlhkosťou." }]
+    },
+    {
+      "ucel": "suvislosti",
+      "kroky": [{ "text": "Súvisiace položky – príprava podkladu, príslušenstvo, montáž či doprava – patria do ponuky spolu s hlavnou položkou, inak by v nej chýbali." }]
     }
   ]
 }
