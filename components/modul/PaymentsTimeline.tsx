@@ -8,7 +8,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { eur, prirazkaVPoli } from '@/lib/kalkulacia'
 import { odstranSplatku, pridajSplatkuDoSuctu } from '@/lib/operacie'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
-import { Pole } from './Pole'
+import { Pole, PoleTextu } from './Pole'
 import { useStavba } from './StavbaKontext'
 
 function Suma({ hodnota }: { hodnota: Cislo }) {
@@ -25,9 +25,10 @@ function Suma({ hodnota }: { hodnota: Cislo }) {
  * (každá okrem poslednej = zaokrúhlený podiel z nezaokrúhlenej sumy s DPH, posledná zvyšok – ANALYZA R3). Súčet
  * podielov ≠ 100 % → chyba `role="alert"` z enginu („Súčet splátok je 90 %, musí byť 100 %.“).
  *
- * Úpravy, ktoré dizajn nemá (poskladané z jeho prvkov): text udalosti splátky je pole (`pu:<index>`) s typografiou
- * riadku pod podielom, krížik odstráni splátku (ghost + icon) a „Pridať splátku“ je riadok ako „Pridať položku“
- * (R23) – nová splátka dostane zvyšok do 100 %. Každá zmena je operácia (jedno Späť); iba na čítanie bez úprav.
+ * Úpravy, ktoré dizajn nemá (poskladané z jeho prvkov): text udalosti splátky je viacriadkové pole (`pu:<index>`,
+ * `PoleTextu` ako Poznámky) s typografiou a zalomením textu pod podielom – výška rastie s textom, Enter potvrdí;
+ * krížik odstráni splátku (ghost + icon) a „Pridať splátku“ je riadok ako „Pridať položku“ (R23) – nová splátka
+ * dostane zvyšok do 100 %. Každá zmena je operácia (jedno Späť); iba na čítanie bez úprav.
  */
 export function PaymentsTimeline() {
   const { kod, upravy, zapis, vykonaj } = useStavba()
@@ -91,14 +92,16 @@ export function PaymentsTimeline() {
                 {upravy ? (
                   <label className="mt-1 block">
                     <span className="sr-only">Kedy sa platí {i + 1}. splátka</span>
-                    <Pole
+                    {/* viacriadkové ako text v dizajne (Main:615): rovnaké písmo, riadkovanie a šírka, zalomí sa ako <p> */}
+                    <PoleTextu
                       kluc={`pu:${i}`}
                       hodnota={p.udalost}
-                      inputMode="text"
+                      odstavec
+                      rows={1}
                       maxLength={300}
                       placeholder="napr. po dokončení prác"
                       onPotvrd={(t) => zapis(`pu:${i}`, t)}
-                      className="block h-7 w-full rounded-lg bg-transparent text-[13px] text-ink-2 placeholder:text-ink-3"
+                      className="block w-full resize-none rounded-lg bg-transparent text-[13px] text-ink-2 placeholder:text-ink-3"
                     />
                   </label>
                 ) : (

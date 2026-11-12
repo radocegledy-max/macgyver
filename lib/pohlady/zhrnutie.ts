@@ -7,7 +7,7 @@
  * (dĺžky oblúkov, šírky pruhov) je zobrazenie, nie peniaze – počíta sa tu, aby komponent nepočítal nič.
  */
 import { d } from '@/lib/kalkulacia/desatinne'
-import { eur, NB, parseNum, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { NB, parseNum, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import type { Cislo, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia/typy'
 import { MODULY, SKUPINY, TRASY, type ModulKatalog, type Skupina } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
@@ -62,8 +62,6 @@ export type RiadokZhrnutia = {
   zapnuty: boolean
   /** „6 položiek mimo súčtu“ (ANALYZA E1) alebo „Vypnutý“; prázdne = nič */
   poznamka: string
-  /** aria-label riadku: „3 Zdravotechnika, predaj 2 522,74 € bez DPH“ (Main:1444), prípadne s poznámkou */
-  popis: string
 }
 
 export type PohladZhrnutia = {
@@ -82,11 +80,6 @@ export type PohladZhrnutia = {
   /** „Moduly 1 – 17 spolu bez DPH“ = zapnuté moduly bez réžie */
   modulySpolu: Cislo
   sucty: { bezDph: Cislo; dph: Cislo; sDph: Cislo; zisk: Cislo }
-}
-
-function popisModulu(m: ModulKatalog, v: VysledokModulu): string {
-  const poznamka = poznamkaModulu(v)
-  return `${m.cislo} ${m.nazov}, predaj ${eur(v.predaj.zaokruhlene)} bez DPH${poznamka ? `, ${poznamka}` : ''}`
 }
 
 function poznamkaModulu(v: VysledokModulu): string {
@@ -146,7 +139,6 @@ export function pohladZhrnutia(vysledok: VysledokZakazky, sadzbaZakazky: Cislo):
     sirka: v.zapnuty ? sirkaPruhu(v.predaj.zaokruhlene, najviac.toFixed()) : '0.00%',
     zapnuty: v.zapnuty,
     poznamka: poznamkaModulu(v),
-    popis: popisModulu(m, v),
   })
   const moduly = riadky.filter((r) => r.m.cislo !== CISLO_REZIE).map(riadok)
   const rezia = riadky.find((r) => r.m.cislo === CISLO_REZIE)

@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { cx } from '@/components/ui/cx'
 
 type Spolocne = {
   /** kľúč bunky `typ:id` (data-k, Main:20) – podľa neho sa zápis prevedie na operácie */
@@ -126,30 +127,73 @@ export function Pole({ kluc, hodnota, onPotvrd, readOnly, onFocus, onBlur, onKey
   )
 }
 
-export type PoleTextuProps = Spolocne & Omit<ComponentProps<'textarea'>, 'value' | 'defaultValue' | 'onChange' | 'children'>
+export type PoleTextuProps = Spolocne &
+  Omit<ComponentProps<'textarea'>, 'value' | 'defaultValue' | 'onChange' | 'children'> & {
+    /**
+     * Jeden odstavec (udalosť splátky): Enter potvrdí ako v poli `Pole` (focus ostane), nový riadok sa nevloží
+     * a zalomenia z vloženého textu sa zmenia na medzery. Výška rastie s textom – text sa zalamuje ako `<p>`.
+     */
+    odstavec?: boolean
+  }
 
-/** Viacriadkové pole (poznámky, Main:585): potvrdenie pri blur, Esc zahodí; Enter = nový riadok. */
-export function PoleTextu({ kluc, hodnota, onPotvrd, readOnly, onBlur, onKeyDown, ...rest }: PoleTextuProps) {
+/** Výška podľa textu: CSS `field-sizing: content`; kde ho prehliadač nepozná, dopočíta sa zo `scrollHeight`. */
+function useVyskaPodlaTextu(ref: { current: HTMLTextAreaElement | null }, zapnute: boolean, text: string) {
+  useLayoutEffect(() => {
+    const pole = ref.current
+    if (!zapnute || !pole || CSS.supports('field-sizing', 'content')) return
+    const prisposob = () => {
+      pole.style.height = 'auto'
+      pole.style.height = `${pole.scrollHeight}px`
+    }
+    prisposob()
+    window.addEventListener('resize', prisposob)
+    return () => window.removeEventListener('resize', prisposob)
+  }, [ref, zapnute, text])
+}
+
+/**
+ * Viacriadkové pole (poznámky, Main:585): potvrdenie pri blur, Esc zahodí; Enter = nový riadok.
+ * S `odstavec` (udalosť splátky) Enter potvrdí a výška rastie s textom.
+ */
+export function PoleTextu({ kluc, hodnota, onPotvrd, readOnly, onBlur, onKeyDown, odstavec = false, className, ...rest }: PoleTextuProps) {
   const r = useRozpracovane(hodnota, onPotvrd)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const text = r.text ?? hodnota
+  useVyskaPodlaTextu(ref, odstavec, text)
   return (
     <textarea
+      ref={ref}
       data-k={kluc}
       readOnly={readOnly}
-      value={r.text ?? hodnota}
-      onChange={(e) => r.zmen(e.target.value)}
+      value={text}
+      onChange={(e) => r.zmen(odstavec ? e.target.value.replace(/\s*[\r\n]+\s*/g, ' ') : e.target.value)}
       onBlur={(e) => {
         r.opusti()
         onBlur?.(e)
       }}
       onKeyDown={(e) => {
-        if (!readOnly && e.key === 'Escape' && !e.nativeEvent.isComposing) {
+        if (readOnly || e.nativeEvent.isComposing) return onKeyDown?.(e)
+        if (e.key === 'Escape') {
           e.preventDefault()
           r.zrus()
-          e.currentTarget.blur()
+          const pole = e.currentTarget
+          pole.blur()
+          // React pri kontrolovanom <textarea> prepisuje aj jeho text v DOM (defaultValue); Chromium tým stratí miesto,
+          // od ktorého pokračuje Tab, a ďalší Tab by skočil na začiatok stránky. Po vrátení textu ho obnoví focus + blur.
+          requestAnimationFrame(() => {
+            if (!pole.isConnected || document.activeElement !== document.body) return
+            pole.focus({ preventScroll: true })
+            pole.blur()
+          })
           return
+        }
+        if (odstavec && e.key === 'Enter') {
+          e.preventDefault()
+          r.potvrd()
         }
         onKeyDown?.(e)
       }}
+      className={cx(className, odstavec && 'field-sizing-content overflow-hidden')}
       {...rest}
     />
   )

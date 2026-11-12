@@ -10,7 +10,7 @@
  * kontajner rozcestníka v klientovi (components/hub/RozcestnikKontajner.tsx) – komponenty sa nemenia.
  */
 import { ikonaModulu } from '@/lib/assety'
-import { eur, norm, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { norm, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import type { Cislo, Skupina, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia/typy'
 import { MODULY, SKUPINY, TRASY, ZHRNUTIE, cisloNaDveMiesta, skupina as skupinaKatalogu, type ModulKatalog } from '@/lib/moduly'
 
@@ -212,11 +212,6 @@ export const OBVOD_KRUHU = 188.5
 
 export function posunKruhu(bezUpozorneni: number, spolu: number): number {
   return spolu > 0 ? OBVOD_KRUHU * (1 - bezUpozorneni / spolu) : OBVOD_KRUHU
-}
-
-/** aria-label dlaždice: „1 Stavba – práca, predaj 8 893,58 € bez DPH, 4 bez ceny, podiel 13,4 %“ (Main:1492). */
-export function popisDlazdice(d: PohladDlazdice): string {
-  return `${d.cislo} ${d.nazov}, predaj ${eur(d.predaj)} bez DPH, ${d.stavText}, podiel ${pct(d.podiel)}`
 }
 
 /** aria-label pásu skupín: „Stavebné práce a inštalácie 25,6 %, …“ (Main:1531). */

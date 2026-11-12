@@ -12,7 +12,6 @@ import {
   pohladHlavickyModulu,
   pohladHlavickyZhrnutia,
   pohladRozcestnika,
-  popisDlazdice,
   popisPasu,
   poctyFiltrov,
   posunKruhu,
@@ -94,10 +93,6 @@ describe('pohľad rozcestníka zo vzorovej zákazky', () => {
     expect([pohlad.bezUpozorneni, pohlad.zapnutych]).toEqual([11, 18])
     expect(posunKruhu(11, 18)).toBeCloseTo(188.5 * (7 / 18), 6)
     expect(posunKruhu(0, 0)).toBe(188.5)
-  })
-
-  it('aria-label dlaždice (Main:1492)', () => {
-    expect(popisDlazdice(pohlad.dlazdice[0]!)).toBe(s('1 Stavba – práca, predaj 8_893,58_€ bez DPH, 4_bez ceny, podiel 13,4_%'))
   })
 })
 

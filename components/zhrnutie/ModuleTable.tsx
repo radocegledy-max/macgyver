@@ -21,7 +21,9 @@ export type ModuleTableProps = {
 
 /**
  * Tabuľka modulov (Main:704–737): moduly 1 – 17 s nákladom, predajom, ziskom, prirážkou a pruhom podielu, súčet
- * modulov, réžia (18) zvlášť a súčty zákazky. Riadok je tlačidlo – otvorí modul v tom istom prekrytí.
+ * modulov, réžia (18) zvlášť a súčty zákazky. Riadok je tlačidlo – otvorí modul v tom istom prekrytí. Jeho prístupný
+ * názov je viditeľný text riadku v poradí stĺpcov (pri užšom kontajneri bez skrytých stĺpcov), nie `aria-label`
+ * z dizajnu, ktorý viditeľný text neobsahoval (R44, WCAG 2.5.3).
  */
 export function ModuleTable({ pohlad, onOtvor, doplnok }: ModuleTableProps) {
   return (
@@ -73,7 +75,6 @@ function Riadok({ riadok: r, onOtvor, rezia = false }: { riadok: RiadokZhrnutia;
       data-g={r.skupina}
       data-modul={r.cislo}
       onClick={() => onOtvor(r)}
-      aria-label={r.popis}
       className={cx(RIADOK_TABULKY, !r.zapnuty && 'opacity-60')}
     >
       <span className="hidden text-[13px] text-ink-3 num @tab:block">{r.cislo}</span>

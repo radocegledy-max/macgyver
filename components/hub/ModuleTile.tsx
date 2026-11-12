@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/ui/Badge'
 import { eur, pct } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, type Skupina } from '@/lib/moduly'
-import { popisDlazdice, type PohladDlazdice } from '@/lib/pohlady/rozcestnik'
+import type { PohladDlazdice } from '@/lib/pohlady/rozcestnik'
 import { cx } from '@/components/ui/cx'
 import { useNaklopenie } from './useNaklopenie'
 
@@ -24,6 +24,9 @@ export type ModuleTileProps = {
  * Dlaždica konfigurátora (Main:163–180): pod 768 px naležato (plocha 112 × 112 vľavo), od 768 px na výšku
  * s ikonou prečnievajúcou nad plochu. Stav: „N bez ceny“ / „chýbajú množstvá“ (jantárový), „Hotové“
  * (zelený), vypnutý modul (R31) stlmený s tlačidlom „Zapnúť“.
+ *
+ * Prístupný názov je viditeľný text dlaždice v jeho poradí („01 13,4 % zákazky Stavba – práca 8 893,58 € 4 bez ceny“),
+ * nie `aria-label` z dizajnu, ktorý viditeľný text neobsahoval (R44, WCAG 2.5.3). Ikona má prázdny `alt`.
  */
 export function ModuleTile({ dlazdica: d, onOtvor, onZvyrazni, onZapnut, lenivo = true }: ModuleTileProps) {
   const router = useRouter()
@@ -41,7 +44,6 @@ export function ModuleTile({ dlazdica: d, onOtvor, onZvyrazni, onZapnut, lenivo 
       type="button"
       data-tile={d.cislo}
       data-g={d.skupina}
-      aria-label={popisDlazdice(d)}
       onClick={(e) => onOtvor(d, e.currentTarget)}
       {...udalosti}
       className="relative block w-full rounded-3xl text-left [perspective:1000px]"

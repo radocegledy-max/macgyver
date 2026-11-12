@@ -46,6 +46,16 @@ const podStatistikou = (page: Page, popis: string) => zhrnutie(page).locator(`[d
 const sucet = (page: Page, popis: string) =>
   page.locator('[data-rz="sucty-zhrnutia"] dt').filter({ hasText: presne(popis) }).locator('xpath=following-sibling::dd[1]')
 const riadokModulu = (page: Page, cislo: number) => zhrnutie(page).locator(`button[data-modul="${cislo}"]`)
+/**
+ * Prístupný názov riadku = viditeľný text v poradí stĺpcov (R44, WCAG 2.5.3), bez aria-label. Kontajner prekrytia
+ * má šírku okna: číslo a zisk sa ukazujú od @tab (768 px), náklad a prirážka od @desk (1 280 px).
+ */
+type StlpceRiadku = { cislo: number; nazov: string; naklad: string; predaj: string; zisk: string; prirazka: string; podiel: string }
+function nazovRiadku(page: Page, r: StlpceRiadku): RegExp {
+  const tab = sirka(page) >= 768
+  const desk = sirka(page) >= 1280
+  return suma([tab && String(r.cislo), r.nazov, desk && r.naklad, r.predaj, tab && r.zisk, desk && r.prirazka, r.podiel].filter(Boolean).join(' '))
+}
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 
 async function zapis(pole: Locator, text: string) {
@@ -72,8 +82,13 @@ test('zlaté súčty, 4 štatistiky, prstenec skupín, moduly 1 – 17 a réžia
 
   await expect(zhrnutie(page).locator('button[data-modul]')).toHaveCount(18)
   await expect(page.getByRole('heading', { name: 'Režijné náklady' })).toBeVisible()
-  await expect(riadokModulu(page, 18)).toHaveAccessibleName(suma('18 Režijné náklady, predaj 1 820,00 € bez DPH'))
-  await expect(riadokModulu(page, 1)).toHaveAccessibleName(suma('1 Stavba – práca, predaj 8 893,58 € bez DPH'))
+  await expect(riadokModulu(page, 18)).not.toHaveAttribute('aria-label')
+  await expect(riadokModulu(page, 18)).toHaveAccessibleName(
+    nazovRiadku(page, { cislo: 18, nazov: 'Režijné náklady', naklad: '910,00 €', predaj: '1 820,00 €', zisk: '910,00 €', prirazka: '100,0 %', podiel: '2,8 %' }),
+  )
+  await expect(riadokModulu(page, 1)).toHaveAccessibleName(
+    nazovRiadku(page, { cislo: 1, nazov: 'Stavba – práca', naklad: '7 411,32 €', predaj: '8 893,58 €', zisk: '1 482,26 €', prirazka: '20,0 %', podiel: '13,4 %' }),
+  )
   // mimo súčtu (E1) je pri module podľa dát
   await expect(riadokModulu(page, 9)).toContainText(/6\spoložiek mimo súčtu/)
   await expect(zhrnutie(page).getByRole('img', { name: /^Stavebné práce a inštalácie 25,6\s%, Povrchy, okná a dvere 17,2\s%/ })).toBeVisible()
@@ -137,7 +152,7 @@ test('zmena v Stavbe sa prejaví v Zhrnutí bez načítania stránky', async ({ 
   await expect(statistika(page, 'Spolu bez DPH')).toHaveText(suma('66 371,67 €'))
   await expect(statistika(page, 'Spolu s DPH')).toHaveText(suma('81 637,15 €'))
   await expect(statistika(page, 'Zisk')).toHaveText(suma('10 699,28 €'))
-  await expect(riadokModulu(page, 1)).toHaveAccessibleName(suma('1 Stavba – práca, predaj 9 134,05 € bez DPH'))
+  await expect(riadokModulu(page, 1)).toHaveAccessibleName(/Stavba – práca\s(.+\s)?9\s134,05\s€\s/)
 })
 
 test.describe('Len na čítanie', () => {

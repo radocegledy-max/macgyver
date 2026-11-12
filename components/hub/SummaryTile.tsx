@@ -14,7 +14,10 @@ export type SummaryTileProps = {
   onZvyrazni: (skupina: Skupina | null) => void
 }
 
-/** Tmavá dlaždica Zhrnutie (Main:182–200), od 1 024 px cez dva stĺpce. */
+/**
+ * Tmavá dlaždica Zhrnutie (Main:182–200), od 1 024 px cez dva stĺpce. Prístupný názov = viditeľný text v jeho poradí
+ * („Súhrn zákazky Zhrnutie Spolu bez DPH …“), bez `aria-label` z dizajnu (R44, WCAG 2.5.3).
+ */
 export function SummaryTile({ sumy, href, ikona, onOtvor, onZvyrazni }: SummaryTileProps) {
   const router = useRouter()
   const { ref, ...udalosti } = useNaklopenie<HTMLButtonElement>({
@@ -29,7 +32,6 @@ export function SummaryTile({ sumy, href, ikona, onOtvor, onZvyrazni }: SummaryT
       type="button"
       data-tile="19"
       data-g="rezia"
-      aria-label={`Zhrnutie, spolu ${eur(sumy.bezDph)} bez DPH`}
       onClick={(e) => onOtvor(e.currentTarget)}
       {...udalosti}
       className="relative block w-full rounded-3xl text-left [perspective:1000px] lg:col-span-2"
