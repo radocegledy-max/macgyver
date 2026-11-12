@@ -1,19 +1,31 @@
 /**
- * Kontrola súvislostí – pravidlá v kóde ako dáta (fungujú bez AI; PROMPT bod 6, 04_stavba bod 5):
- *   stierkovanie → penetrácia (a sieťka) · obklad → špárovanie (a silikón) · dlažba → nivelizácia ·
- *   sprcha → hydroizolácia.
+ * Kontrola súvislostí – pravidlá v kóde ako dáta (fungujú bez AI; PROMPT bod 6, 04_stavba bod 5).
  *
- * Vyhodnotenie nad položkami modulu, hľadanie bez diakritiky a veľkosti písmen:
- * - spúšťač = započítaná položka, ktorej predmet obsahuje vzor spúšťača a nie je sama požiadavkou pravidla
+ * Stavba – práca (texty podľa dizajnu): stierkovanie → penetrácia (a sieťka) · obklad → špárovanie (a silikón) ·
+ * dlažba → nivelizácia · sprcha → hydroizolácia.
+ * Ďalšie moduly (striedmo – iba vecne isté súvislosti, ktoré vzorová zákazka splní, docs/moduly/stavba.md bod 7):
+ *   Batérie a sanita: umývadlo → batéria a sifón · sprchový kút → batéria a odtok · závesné WC → podomietkový modul
+ *   a tlačidlo · dlažba → pokládka a obklad → montáž (v Stavbe – práca) · Elektroinštalácia: prístroje zásuviek
+ *   a vypínačov → rámček a montáž · Podlaha: laminát → podložka, soklová lišta a pokládka (v Stavbe – práca) ·
+ *   Svietidlá → montáž a zapojenie (v Elektroinštalácii) · Dvere → zárubňa alebo púzdro, kovanie a osadenie
+ *   (v Stavbe – práca) · drez → batéria (Drez a batéria, Vstavaný nábytok) · Vstavaný nábytok → montáž a doprava ·
+ *   Elektrospotrebiče a Mobiliár → doprava.
+ *
+ * Vyhodnotenie nad položkami modulu, hľadanie bez diakritiky a veľkosti písmen; vzor je **začiatok slova** alebo
+ * slovného spojenia („montaz“ nesedí na „demontáž“, „sifon“ nesedí na „polsifón“):
+ * - spúšťač = započítaná položka, ktorej predmet zodpovedá vzoru spúšťača a nie je sama požiadavkou pravidla
  *   („Špárovanie obkladu“ nespustí pravidlo obkladu);
- * - požiadavka je splnená započítanou položkou; ak ju spĺňa iba položka „mimo súčtu“, je to chyba (v ponuke nebude),
- *   ak iba položka bez množstva, je to upozornenie;
- * - nesplnené pravidlo dostane návrh „Pridať položku“: položka bez množstva, MJ a ceny na koniec sekcie spúšťača
- *   (ako „Hydroizolácia sprchového kúta“ v dizajne).
+ * - požiadavka sa hľadá v module pravidla, alebo v moduloch `moduly` (súvislosť cez dva konfigurátory, napr. dvere →
+ *   osadenie v Stavbe – práca). Splní ju započítaná položka zapnutého modulu; ak ju spĺňa iba položka „mimo súčtu“
+ *   alebo iba položka vypnutého konfigurátora, je to chyba (v ponuke nebude), ak iba položka bez množstva, upozornenie;
+ * - nesplnené pravidlo dostane návrh „Pridať položku“ (položka bez množstva, MJ a ceny na koniec sekcie spúšťača, ako
+ *   „Hydroizolácia sprchového kúta“ v dizajne) iba pre požiadavky, ktoré patria do otvoreného modulu. Požiadavka
+ *   iného konfigurátora návrh nemá (položka by pribudla mimo otvoreného modulu) – poznámka povie, kam patrí.
  * AI smie pravidlá doplniť a vysvetliť (lib/ai/poradca.ts), nie nahradiť.
  */
-import type { Modul, Polozka, Rozpocet, VysledokModulu } from '@/lib/kalkulacia'
+import type { Modul, Polozka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { MODULY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { novaPolozka, pridajPolozku, rozdielDavky } from '@/lib/operacie'
 
@@ -21,18 +33,28 @@ import { normalizuj } from './text'
 import type { KontrolaSuvislosti } from './typy'
 import type { NovyNavrh } from './prikaz'
 
-export type Poziadavka = {
+/** Vzor predmetu: začiatky slov bez diakritiky (stačí jeden), voliteľne druhá skupina (aj) a vylúčenia. */
+export type Vzor = {
+  vzory: string[]
+  /** predmet musí obsahovať aj jeden z týchto začiatkov slov (napr. „zaves“ pri WC) */
+  aj?: string[]
+  /** položky s týmito začiatkami slov sa nerátajú (napr. maliarska penetrácia nie je penetrácia pod stierku) */
+  vylucit?: string[]
+}
+
+export type Poziadavka = Vzor & {
   kod: string
   /** v akuzatíve do vety „… má penetráciu“ */
   nazov: string
   /** v nominatíve do poznámky „Penetrácia je iba v položke mimo súčtu“ */
   nominativ: string
-  /** časti slov bez diakritiky; stačí jedna */
-  vzory: string[]
-  /** položky s týmito časťami požiadavku nespĺňajú (napr. maliarska penetrácia nie je penetrácia pod stierku) */
-  vylucit?: string[]
   /** predmet novej položky v návrhu „Pridať položku“ */
   novaPolozka: string
+  /**
+   * Konfigurátory, v ktorých sa požiadavka hľadá; prvý je ten, kam patrí (návrh „Pridať položku“ vznikne iba vtedy,
+   * keď je to modul pravidla). Vynechané = iba modul pravidla.
+   */
+  moduly?: string[]
 }
 
 export type Pravidlo = {
@@ -41,16 +63,23 @@ export type Pravidlo = {
   moduly: string[]
   /** podmet vety: „Stierkovanie“, „Sprchový kút“ */
   podmet: string
-  spustac: { vzory: string[]; vylucit?: string[] }
+  /** podmet v množnom čísle („Dvere“, „Svietidlá“) → „nemajú“, „vyžadujú“ */
+  mnozne?: boolean
+  spustac: Vzor
   poziadavky: Poziadavka[]
-  /** veta pri splnení (presne podľa dizajnu) */
+  /** veta pri splnení (Stavba – práca presne podľa dizajnu) */
   textSplnene: string
 }
 
+const STAVBA = 'stavba-praca'
+const SANITA = 'baterie-sanita-obklad-dlazba-radiatory'
+const DOPRAVA = { vzory: ['doprav', 'dovoz', 'vynask'] }
+
 export const PRAVIDLA: readonly Pravidlo[] = [
+  // --- Stavba – práca (dizajn) -------------------------------------------------------------------------------
   {
     kod: 'stierkovanie-penetracia',
-    moduly: ['stavba-praca'],
+    moduly: [STAVBA],
     podmet: 'Stierkovanie',
     spustac: { vzory: ['stierk'] },
     poziadavky: [
@@ -61,7 +90,7 @@ export const PRAVIDLA: readonly Pravidlo[] = [
   },
   {
     kod: 'obklad-sparovanie',
-    moduly: ['stavba-praca'],
+    moduly: [STAVBA],
     podmet: 'Obklad',
     spustac: { vzory: ['obklad'] },
     poziadavky: [
@@ -72,7 +101,7 @@ export const PRAVIDLA: readonly Pravidlo[] = [
   },
   {
     kod: 'dlazba-nivelizacia',
-    moduly: ['stavba-praca'],
+    moduly: [STAVBA],
     podmet: 'Dlažba',
     spustac: { vzory: ['dlazb'] },
     poziadavky: [{ kod: 'nivelizacia', nazov: 'niveláciu', nominativ: 'Nivelácia', vzory: ['nivel'], novaPolozka: 'Nivelizácia podlahy pod dlažbu' }],
@@ -80,11 +109,212 @@ export const PRAVIDLA: readonly Pravidlo[] = [
   },
   {
     kod: 'sprcha-hydroizolacia',
-    moduly: ['stavba-praca'],
+    moduly: [STAVBA],
     podmet: 'Sprchový kút',
     spustac: { vzory: ['sprch'] },
     poziadavky: [{ kod: 'hydroizolacia', nazov: 'hydroizoláciu', nominativ: 'Hydroizolácia', vzory: ['hydroizol'], novaPolozka: 'Hydroizolácia sprchového kúta' }],
     textSplnene: 'Sprchový kút má hydroizoláciu',
+  },
+
+  // --- Batérie a sanita ------------------------------------------------------------------------------------------
+  {
+    kod: 'umyvadlo-bateria-sifon',
+    moduly: [SANITA],
+    podmet: 'Umývadlo',
+    spustac: { vzory: ['umyvadl'], vylucit: ['modul', 'pilet', 'kotv', 'skrin', 'montaz', 'zrkadl'] },
+    poziadavky: [
+      { kod: 'bateria', nazov: 'batériu', nominativ: 'Batéria', vzory: ['bateri'], vylucit: ['sprch', 'vanov', 'drez'], novaPolozka: 'Batéria umývadlová' },
+      { kod: 'sifon', nazov: 'sifón', nominativ: 'Sifón', vzory: ['sifon', 'polsifon'], vylucit: ['vanov', 'pracko', 'drez', 'sprch'], novaPolozka: 'Sifón umývadlový' },
+    ],
+    textSplnene: 'Umývadlo má batériu a sifón',
+  },
+  {
+    kod: 'sprchovy-kut-bateria-odtok',
+    moduly: [SANITA],
+    podmet: 'Sprchový kút',
+    spustac: { vzory: ['sprchovy kut', 'sprchove dvere', 'sprchova zasten', 'sprchove zasten', 'sprchova vanick'] },
+    poziadavky: [
+      {
+        kod: 'bateria',
+        nazov: 'batériu',
+        nominativ: 'Batéria',
+        vzory: ['bateri', 'sprchovy set', 'sprchova sada', 'sprchovy system', 'termostat'],
+        vylucit: ['umyvadl', 'vanov', 'drez'],
+        novaPolozka: 'Sprchová batéria',
+      },
+      { kod: 'odtok', nazov: 'odtok', nominativ: 'Odtok', vzory: ['zlab', 'vpust', 'sifon', 'odtok'], vylucit: ['umyvadl', 'vanov', 'pracko', 'drez', 'nabytk'], novaPolozka: 'Podlahový žľab alebo vpusť' },
+    ],
+    textSplnene: 'Sprchový kút má batériu a odtok',
+  },
+  {
+    kod: 'zavesne-wc-modul-tlacidlo',
+    moduly: [SANITA],
+    podmet: 'Závesné WC',
+    spustac: { vzory: ['wc', 'zachod', 'misa', 'misy', 'klozet'], aj: ['zaves'], vylucit: ['sedat', 'kef', 'drziak', 'papier'] },
+    poziadavky: [
+      {
+        kod: 'modul',
+        nazov: 'podomietkový modul',
+        nominativ: 'Podomietkový modul',
+        vzory: ['modul', 'predsten', 'instalacny prvok', 'instalacny system', 'nadrz'],
+        vylucit: ['umyvadl', 'bateri', 'sprch'],
+        novaPolozka: 'Podomietkový modul pre závesné WC',
+      },
+      { kod: 'tlacidlo', nazov: 'ovládacie tlačidlo', nominativ: 'Ovládacie tlačidlo', vzory: ['tlacid', 'tlacitk', 'splachov'], novaPolozka: 'Ovládacie tlačidlo WC' },
+    ],
+    textSplnene: 'Závesné WC má podomietkový modul a ovládacie tlačidlo',
+  },
+  {
+    kod: 'dlazba-pokladka',
+    moduly: [SANITA],
+    podmet: 'Dlažba',
+    spustac: { vzory: ['dlazb'], vylucit: ['list', 'profil', 'skarov', 'sparov', 'lepid', 'poklad', 'montaz', 'kladen'] },
+    poziadavky: [
+      { kod: 'pokladka', nazov: 'pokládku', nominativ: 'Pokládka', vzory: ['poklad', 'montaz', 'kladen'], aj: ['dlazb'], moduly: [STAVBA, SANITA], novaPolozka: 'Pokládka dlažby' },
+    ],
+    textSplnene: 'Dlažba má pokládku',
+  },
+  {
+    kod: 'obklad-montaz',
+    moduly: [SANITA],
+    podmet: 'Obklad',
+    spustac: { vzory: ['obklad'], vylucit: ['list', 'profil', 'skarov', 'sparov', 'lepid', 'polic', 'montaz', 'poklad', 'kladen'] },
+    poziadavky: [
+      { kod: 'montaz', nazov: 'montáž', nominativ: 'Montáž', vzory: ['montaz', 'poklad', 'kladen', 'obkladan'], aj: ['obklad'], moduly: [STAVBA, SANITA], novaPolozka: 'Montáž obkladu' },
+    ],
+    textSplnene: 'Obklad má montáž',
+  },
+
+  // --- Elektroinštalácia ---------------------------------------------------------------------------------------
+  {
+    kod: 'zasuvky-vypinace-ramcek-montaz',
+    moduly: ['elektroinstalacia'],
+    podmet: 'Zásuvky a vypínače',
+    mnozne: true,
+    spustac: { vzory: ['pristroj'], aj: ['zasuv', 'spinac', 'vypinac'] },
+    poziadavky: [
+      { kod: 'ramcek', nazov: 'rámček', nominativ: 'Rámček', vzory: ['ramc'], novaPolozka: 'Rámček' },
+      { kod: 'montaz', nazov: 'montáž', nominativ: 'Montáž', vzory: ['montaz', 'osaden', 'zapoj'], aj: ['zasuv', 'spinac', 'vypinac'], novaPolozka: 'Montáž zásuviek a vypínačov' },
+    ],
+    textSplnene: 'Zásuvky a vypínače majú rámčeky a montáž',
+  },
+
+  // --- Podlaha ---------------------------------------------------------------------------------------------------
+  {
+    kod: 'laminat-podlozka-lista-pokladka',
+    moduly: ['podlaha'],
+    podmet: 'Laminátová podlaha',
+    spustac: { vzory: ['lamin', 'plavajuc'], vylucit: ['podlozk', 'list', 'sokl', 'profil', 'poklad', 'montaz'] },
+    poziadavky: [
+      { kod: 'podlozka', nazov: 'podložku', nominativ: 'Podložka', vzory: ['podlozk'], novaPolozka: 'Podložka pod laminátovú podlahu' },
+      { kod: 'lista', nazov: 'soklovú lištu', nominativ: 'Soklová lišta', vzory: ['sokl'], novaPolozka: 'Soklová lišta' },
+      {
+        kod: 'pokladka',
+        nazov: 'pokládku',
+        nominativ: 'Pokládka',
+        vzory: ['poklad', 'montaz', 'kladen'],
+        aj: ['podlah', 'lamin', 'plavajuc'],
+        vylucit: ['dlazb'],
+        moduly: [STAVBA, 'podlaha'],
+        novaPolozka: 'Pokládka plávajúcej podlahy',
+      },
+    ],
+    textSplnene: 'Laminátová podlaha má podložku, soklovú lištu a pokládku',
+  },
+
+  // --- Svietidlá -------------------------------------------------------------------------------------------------
+  {
+    kod: 'svietidla-montaz',
+    moduly: ['svietidla'],
+    podmet: 'Svietidlá',
+    mnozne: true,
+    spustac: {
+      vzory: ['svietid', 'stropn', 'zavesn', 'nastenn', 'prisaden', 'led pas', 'lamp', 'plafon', 'bodov', 'luster', 'reflektor'],
+      vylucit: ['doplnk', 'montaz', 'ziarov'],
+    },
+    poziadavky: [
+      {
+        kod: 'montaz',
+        nazov: 'montáž a zapojenie',
+        nominativ: 'Montáž a zapojenie',
+        vzory: ['montaz', 'zapoj', 'osaden'],
+        aj: ['svietid', 'led pas', 'osvetl'],
+        moduly: ['elektroinstalacia', 'svietidla'],
+        novaPolozka: 'Montáž a zapojenie svietidiel',
+      },
+    ],
+    textSplnene: 'Svietidlá majú montáž a zapojenie',
+  },
+
+  // --- Dvere -----------------------------------------------------------------------------------------------------
+  {
+    kod: 'dvere-zarubna-kovanie-osadenie',
+    moduly: ['dvere'],
+    podmet: 'Dvere',
+    mnozne: true,
+    spustac: { vzory: ['dver'], vylucit: ['zarub', 'prah', 'kluck', 'kovan', 'vlozk', 'doprav', 'osaden', 'montaz', 'sprchov', 'zamok', 'kukatk', 'doraz'] },
+    poziadavky: [
+      { kod: 'zarubna', nazov: 'zárubňu alebo púzdro', nominativ: 'Zárubňa alebo púzdro', vzory: ['zarub', 'puzdr', 'oblozk'], novaPolozka: 'Zárubňa' },
+      { kod: 'kovanie', nazov: 'kovanie', nominativ: 'Kovanie', vzory: ['kovan', 'kluck', 'musl', 'rozet', 'madl'], novaPolozka: 'Kovanie dverí (kľučka a rozeta)' },
+      {
+        kod: 'osadenie',
+        nazov: 'osadenie',
+        nominativ: 'Osadenie',
+        vzory: ['osaden', 'montaz'],
+        // tvary podstatného mena „dvere“ (nie prídavné meno: „osadenie lišty do dverného prechodu“ dvere neosadí)
+        aj: ['dvere', 'dveri', 'dveram', 'dverach', 'dvermi'],
+        moduly: [STAVBA, 'dvere'],
+        novaPolozka: 'Osadenie dverí',
+      },
+    ],
+    textSplnene: 'Dvere majú zárubňu, kovanie a osadenie',
+  },
+
+  // --- Kuchyňa a nábytok -----------------------------------------------------------------------------------------
+  {
+    kod: 'drez-bateria',
+    moduly: ['drez-bateria-a-vybavenie-kuchyne', 'vstavany-nabytok'],
+    podmet: 'Drez',
+    spustac: { vzory: ['drez'], vylucit: ['bateri', 'sifon', 'montaz', 'skrin'] },
+    poziadavky: [{ kod: 'bateria', nazov: 'batériu', nominativ: 'Batéria', vzory: ['bateri'], vylucit: ['umyvadl', 'sprch', 'vanov'], novaPolozka: 'Drezová batéria' }],
+    textSplnene: 'Drez má batériu',
+  },
+  {
+    kod: 'nabytok-montaz-doprava',
+    moduly: ['vstavany-nabytok'],
+    podmet: 'Vstavaný nábytok',
+    spustac: {
+      vzory: ['skrin', 'link', 'stolik', 'komod', 'zasten', 'polic', 'satnik', 'postel', 'regal', 'kuchyn', 'nabytok', 'vestav', 'lavic'],
+      vylucit: ['montaz', 'doprav', 'vynask'],
+    },
+    poziadavky: [
+      { kod: 'montaz', nazov: 'montáž', nominativ: 'Montáž', vzory: ['montaz'], novaPolozka: 'Montáž nábytku' },
+      { kod: 'doprava', nazov: 'dopravu', nominativ: 'Doprava', ...DOPRAVA, novaPolozka: 'Doprava a vynáška nábytku' },
+    ],
+    textSplnene: 'Vstavaný nábytok má montáž a dopravu',
+  },
+  {
+    kod: 'spotrebice-doprava',
+    moduly: ['elektrospotrebice'],
+    podmet: 'Spotrebiče',
+    mnozne: true,
+    spustac: {
+      vzory: ['umyvack', 'pracka', 'odsavac', 'digestor', 'rura', 'varn', 'chladnick', 'mraznick', 'mikrovln', 'susick', 'sporak', 'kavovar', 'spotrebic'],
+      vylucit: ['doprav', 'vynask', 'montaz', 'zapoj'],
+    },
+    poziadavky: [{ kod: 'doprava', nazov: 'dopravu', nominativ: 'Doprava', ...DOPRAVA, novaPolozka: 'Doprava a vynáška spotrebičov' }],
+    textSplnene: 'Spotrebiče majú dopravu',
+  },
+  {
+    kod: 'mobiliar-doprava',
+    moduly: ['mobiliar'],
+    podmet: 'Mobiliár',
+    spustac: {
+      vzory: ['stol', 'sedack', 'kresl', 'postel', 'koberec', 'skrin', 'komod', 'polic', 'lavic', 'taburet', 'gauc', 'pohovk', 'nabytok', 'matrac', 'regal'],
+      vylucit: ['doprav', 'vynask', 'montaz', 'drziak'],
+    },
+    poziadavky: [{ kod: 'doprava', nazov: 'dopravu', nominativ: 'Doprava', ...DOPRAVA, novaPolozka: 'Doprava nábytku' }],
+    textSplnene: 'Mobiliár má dopravu',
   },
 ]
 
@@ -93,74 +323,120 @@ export function pravidlaModulu(modulKod: string): Pravidlo[] {
   return PRAVIDLA.filter((p) => p.moduly.includes(modulKod))
 }
 
-function zodpoveda(predmet: string, vzory: readonly string[], vylucit: readonly string[] = []): boolean {
-  const t = normalizuj(predmet)
-  return vzory.some((v) => t.includes(v)) && !vylucit.some((v) => t.includes(v))
+/** Predmet zodpovedá vzoru: niektorý vzor (a niektorý z `aj`) je začiatkom slova, žiadne vylúčenie nie je. */
+export function zodpoveda(predmet: string, vzor: Vzor): boolean {
+  const t = ` ${normalizuj(predmet)}`
+  const ma = (v: string) => t.includes(` ${v}`)
+  return vzor.vzory.some(ma) && (vzor.aj === undefined || vzor.aj.some(ma)) && !(vzor.vylucit ?? []).some(ma)
 }
 
 function zoznamA(slova: string[]): string {
   return slova.length <= 1 ? (slova[0] ?? '') : `${slova.slice(0, -1).join(', ')} a ${slova.at(-1)}`
 }
 
+/** „je“ / „sú“, „patrí“ / „patria“ … podľa počtu požiadaviek vo vete. */
+function sloveso(pocet: number, jedno: string, viac: string): string {
+  return pocet > 1 ? viac : jedno
+}
+
+function nazovModulu(rozpocet: Rozpocet, kod: string): string {
+  return rozpocet.moduly.find((m) => m.kod === kod)?.nazov ?? MODULY.find((m) => m.kod === kod)?.nazov ?? kod
+}
+
 /** Generátor id nových položiek (UUID; testy podajú deterministický). */
 export type NoveId = () => string
 
+/** Modul, kam požiadavka patrí (prvý v `moduly`, inak modul pravidla). */
+function domovPoziadavky(z: Poziadavka, modulKod: string): string {
+  return z.moduly?.[0] ?? modulKod
+}
+
 /**
  * Vyhodnotí pravidlá modulu. Návrhy na doplnenie majú operácie `polozka.pridaj` a rozdiel od enginu;
- * id návrhu pridelí server pri uložení do `ai_navrh`.
+ * id návrhu pridelí server pri uložení do `ai_navrh`. `vysledok` je výsledok enginu otvoreného modulu; výsledky
+ * ostatných modulov (množstvá položiek pri súvislosti cez dva konfigurátory) sa dopočítajú, iba ak treba.
  */
 export function vyhodnotSuvislosti(
   rozpocet: Rozpocet,
   modulKod: string,
-  moznosti: { noveId?: NoveId; vysledok?: VysledokModulu } = {},
+  moznosti: { noveId?: NoveId; vysledok?: VysledokModulu; vysledokZakazky?: VysledokZakazky } = {},
 ): (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] {
   const modul = rozpocet.moduly.find((m) => m.kod === modulKod)
   if (!modul) return []
+  const pravidla = pravidlaModulu(modulKod)
+  if (pravidla.length === 0) return []
   const noveId = moznosti.noveId ?? (() => crypto.randomUUID())
-  const vysledok = moznosti.vysledok ?? vypocitajZakazku(rozpocet).moduly[modulKod]
+  let zakazka = moznosti.vysledokZakazky
+  const vysledokZakazky = () => (zakazka ??= vypocitajZakazku(rozpocet))
+  const vysledok = moznosti.vysledok ?? moznosti.vysledokZakazky?.moduly[modulKod] ?? vysledokZakazky().moduly[modulKod]
   const poradie = vysledok?.poradiePoloziek ?? modul.polozky.map((p) => p.id)
   const polozky = poradie.map((id) => modul.polozky.find((p) => p.id === id)).filter((p): p is Polozka => p !== undefined)
-  const bezMnozstva = (p: Polozka) => vysledok?.polozky[p.id]?.bezMnozstva ?? p.mnozstvo === null
+  const bezMnozstva = (p: Polozka, kod: string) => {
+    const v = kod === modulKod ? vysledok : vysledokZakazky().moduly[kod]
+    return v?.polozky[p.id]?.bezMnozstva ?? p.mnozstvo === null
+  }
+  /** položky, v ktorých sa požiadavka hľadá (modul pravidla v poradí enginu, ostatné v poradí modulu) */
+  const polozkyModulu = (kod: string): { m: Modul; polozky: readonly Polozka[] } | null => {
+    if (kod === modulKod) return { m: modul, polozky }
+    const m = rozpocet.moduly.find((x) => x.kod === kod)
+    return m ? { m, polozky: m.polozky } : null
+  }
 
   const out: (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] = []
-  for (const pravidlo of pravidlaModulu(modulKod)) {
-    const jePoziadavkou = (p: Polozka) => pravidlo.poziadavky.some((z) => zodpoveda(p.predmet, z.vzory, z.vylucit))
-    const spustace = polozky.filter(
-      (p) => p.zapocitana && zodpoveda(p.predmet, pravidlo.spustac.vzory, pravidlo.spustac.vylucit) && !jePoziadavkou(p),
-    )
+  for (const pravidlo of pravidla) {
+    const jePoziadavkou = (p: Polozka) => pravidlo.poziadavky.some((z) => zodpoveda(p.predmet, z))
+    const spustace = polozky.filter((p) => p.zapocitana && zodpoveda(p.predmet, pravidlo.spustac) && !jePoziadavkou(p))
     if (spustace.length === 0) continue
 
     const chybajuce: Poziadavka[] = []
     const lenMimo: Poziadavka[] = []
+    const lenVypnute: { z: Poziadavka; kod: string }[] = []
     const lenBezMnozstva: Poziadavka[] = []
     const splnajuce: Polozka[] = []
     for (const z of pravidlo.poziadavky) {
-      const vsetky = polozky.filter((p) => zodpoveda(p.predmet, z.vzory, z.vylucit))
-      const zapocitane = vsetky.filter((p) => p.zapocitana)
-      if (zapocitane.length === 0) {
-        if (vsetky.length > 0) lenMimo.push(z)
+      const najdene: { p: Polozka; kod: string; zapnuty: boolean }[] = []
+      for (const kod of z.moduly ?? [modulKod]) {
+        const x = polozkyModulu(kod)
+        if (!x) continue
+        for (const p of x.polozky) if (zodpoveda(p.predmet, z)) najdene.push({ p, kod, zapnuty: kod === modulKod || x.m.zapnuty })
+      }
+      const vPonuke = najdene.filter((x) => x.p.zapocitana && x.zapnuty)
+      if (vPonuke.length === 0) {
+        const vypnuty = najdene.find((x) => !x.zapnuty)
+        if (najdene.some((x) => x.zapnuty)) lenMimo.push(z)
+        else if (vypnuty) lenVypnute.push({ z, kod: vypnuty.kod })
         else chybajuce.push(z)
         continue
       }
-      splnajuce.push(...zapocitane)
-      if (zapocitane.every(bezMnozstva)) lenBezMnozstva.push(z)
+      splnajuce.push(...vPonuke.map((x) => x.p))
+      if (vPonuke.every((x) => bezMnozstva(x.p, x.kod))) lenBezMnozstva.push(z)
     }
 
-    const nesplnene = [...chybajuce, ...lenMimo]
+    const nesplnene = [...chybajuce, ...lenMimo, ...lenVypnute.map((x) => x.z)]
     const stav = nesplnene.length > 0 ? 'chyba' : lenBezMnozstva.length > 0 ? 'upozornenie' : 'splnene'
-    const text = nesplnene.length > 0 ? `${pravidlo.podmet} nemá ${zoznamA(nesplnene.map((z) => z.nazov))}` : pravidlo.textSplnene
+    const text =
+      nesplnene.length > 0
+        ? `${pravidlo.podmet} ${pravidlo.mnozne ? 'nemajú' : 'nemá'} ${zoznamA(pravidlo.poziadavky.filter((z) => nesplnene.includes(z)).map((z) => z.nazov))}`
+        : pravidlo.textSplnene
     const poznamky: string[] = []
     if (lenMimo.length > 0) {
-      poznamky.push(`${zoznamA(lenMimo.map((z) => z.nominativ))} ${lenMimo.length > 1 ? 'sú' : 'je'} iba v položke mimo súčtu – v ponuke nebude.`)
+      poznamky.push(`${zoznamA(lenMimo.map((z) => z.nominativ))} ${sloveso(lenMimo.length, 'je', 'sú')} iba v položke mimo súčtu – v ponuke nebude.`)
+    }
+    for (const kod of new Set(lenVypnute.map((x) => x.kod))) {
+      const z = lenVypnute.filter((x) => x.kod === kod).map((x) => x.z.nominativ)
+      poznamky.push(`${zoznamA(z)} ${sloveso(z.length, 'je', 'sú')} iba v konfigurátore „${nazovModulu(rozpocet, kod)}“, ktorý je vypnutý – v ponuke nebude.`)
+    }
+    const inde = chybajuce.filter((z) => domovPoziadavky(z, modulKod) !== modulKod)
+    for (const kod of new Set(inde.map((z) => domovPoziadavky(z, modulKod)))) {
+      const z = inde.filter((x) => domovPoziadavky(x, modulKod) === kod).map((x) => x.nominativ)
+      poznamky.push(`${zoznamA(z)} ${sloveso(z.length, 'patrí', 'patria')} do konfigurátora „${nazovModulu(rozpocet, kod)}“ – doplňte ${z.length > 1 ? 'ich' : 'položku'} tam.`)
     }
     if (lenBezMnozstva.length > 0) {
-      poznamky.push(`${zoznamA(lenBezMnozstva.map((z) => z.nominativ))} ${lenBezMnozstva.length > 1 ? 'nemajú' : 'nemá'} zadané množstvo.`)
+      poznamky.push(`${zoznamA(lenBezMnozstva.map((z) => z.nominativ))} ${sloveso(lenBezMnozstva.length, 'nemá', 'nemajú')} zadané množstvo.`)
     }
 
-    let novyNavrh: NovyNavrh | null = null
-    if (chybajuce.length > 0) {
-      novyNavrh = navrhDoplnenia(rozpocet, modul, spustace.at(-1) as Polozka, chybajuce, pravidlo, noveId)
-    }
+    const doModulu = chybajuce.filter((z) => domovPoziadavky(z, modulKod) === modulKod)
+    const novyNavrh = doModulu.length > 0 ? navrhDoplnenia(rozpocet, modul, spustace.at(-1) as Polozka, doModulu, pravidlo, noveId) : null
     out.push({
       pravidlo: pravidlo.kod,
       stav,
@@ -201,7 +477,7 @@ function navrhDoplnenia(
     operacie,
     rozdiel: r.rozdiel,
     vysvetlenie:
-      `${pravidlo.podmet} vyžaduje aj ${zoznamA(chybajuce.map((z) => z.nazov))}. Položka sa pridá na koniec sekcie` +
+      `${pravidlo.podmet} ${pravidlo.mnozne ? 'vyžadujú' : 'vyžaduje'} aj ${zoznamA(chybajuce.map((z) => z.nazov))}. Položka sa pridá na koniec sekcie` +
       `${sekcia ? ` „${sekcia}“` : ''} bez množstva, MJ a ceny – doplňte ich. Zdroj: pravidlo kontroly súvislostí.`,
     zdroje: [{ typ: 'pravidlo', popis: 'pravidlo kontroly súvislostí', pravidlo: pravidlo.kod }],
     povod: 'engine',
