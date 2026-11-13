@@ -10,6 +10,7 @@
  * Iba server (rastrovanie potrebuje Chromium z PLAYWRIGHT_BROWSERS_PATH, rovnaké ako PDF ponuky).
  */
 import { ChybaPdf, vykresliPng } from '@/lib/export/pdf/prehliadac'
+import { PODPIS_JPEG, PODPIS_PNG, rozmerJpeg, rozmerPng, zacinaNa } from '@/lib/obrazky/hlavicka'
 
 /** Najväčší nahratý súbor (server actions majú limit tela 1 MB vrátane multipart). */
 export const MAX_LOGO_B = 512 * 1024
@@ -35,52 +36,6 @@ export type RozpoznaneLogo =
   | { ok: true; druh: 'png' | 'jpeg'; sirka: number; vyska: number }
   | { ok: true; druh: 'svg'; text: string; pomer: number }
   | { ok: false; sprava: string }
-
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-
-function zacinaNa(data: Uint8Array, vzor: readonly number[]): boolean {
-  return vzor.every((b, i) => data[i] === b)
-}
-
-function u16(data: Uint8Array, i: number): number {
-  return ((data[i] ?? 0) << 8) | (data[i + 1] ?? 0)
-}
-
-function u32(data: Uint8Array, i: number): number {
-  return (((data[i] ?? 0) << 24) >>> 0) + ((data[i + 1] ?? 0) << 16) + ((data[i + 2] ?? 0) << 8) + (data[i + 3] ?? 0)
-}
-
-/** Rozmery PNG z hlavičky IHDR; null = poškodený súbor. */
-function rozmerPng(data: Uint8Array): { sirka: number; vyska: number } | null {
-  if (data.length < 33) return null
-  if (String.fromCharCode(...data.subarray(12, 16)) !== 'IHDR') return null
-  return { sirka: u32(data, 16), vyska: u32(data, 20) }
-}
-
-/** Rozmery JPEG zo segmentu SOFn; null = poškodený súbor. */
-function rozmerJpeg(data: Uint8Array): { sirka: number; vyska: number } | null {
-  let i = 2
-  while (i + 9 < data.length) {
-    if (data[i] !== 0xff) return null
-    const znacka = data[i + 1] as number
-    // výplň 0xFF a značky bez dĺžky
-    if (znacka === 0xff) {
-      i += 1
-      continue
-    }
-    if (znacka === 0xd8 || (znacka >= 0xd0 && znacka <= 0xd7) || znacka === 0x01) {
-      i += 2
-      continue
-    }
-    const dlzka = u16(data, i + 2)
-    if (dlzka < 2) return null
-    const sof = znacka >= 0xc0 && znacka <= 0xcf && znacka !== 0xc4 && znacka !== 0xc8 && znacka !== 0xcc
-    if (sof) return { vyska: u16(data, i + 5), sirka: u16(data, i + 7) }
-    if (znacka === 0xd9 || znacka === 0xda) return null
-    i += 2 + dlzka
-  }
-  return null
-}
 
 /** Atribút koreňového prvku `<svg …>` (jednoduché aj dvojité úvodzovky). */
 function atribut(tag: string, nazov: string): string | null {
@@ -128,13 +83,13 @@ function koren(text: string): { zvysok: string } | null {
 export function rozpoznajLogo(data: Uint8Array): RozpoznaneLogo {
   if (data.length === 0) return { ok: false, sprava: HLASKY_LOGA.prazdne }
   if (data.length > MAX_LOGO_B) return { ok: false, sprava: HLASKY_LOGA.velke }
-  if (zacinaNa(data, PNG)) {
+  if (zacinaNa(data, PODPIS_PNG)) {
     const r = rozmerPng(data)
     if (!r || r.sirka === 0 || r.vyska === 0) return { ok: false, sprava: HLASKY_LOGA.poskodene }
     if (r.sirka > MAX_ROZMER_PX || r.vyska > MAX_ROZMER_PX) return { ok: false, sprava: HLASKY_LOGA.rozmer }
     return { ok: true, druh: 'png', ...r }
   }
-  if (zacinaNa(data, [0xff, 0xd8, 0xff])) {
+  if (zacinaNa(data, PODPIS_JPEG)) {
     const r = rozmerJpeg(data)
     if (!r || r.sirka === 0 || r.vyska === 0) return { ok: false, sprava: HLASKY_LOGA.poskodene }
     if (r.sirka > MAX_ROZMER_PX || r.vyska > MAX_ROZMER_PX) return { ok: false, sprava: HLASKY_LOGA.rozmer }

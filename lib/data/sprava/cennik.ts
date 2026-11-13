@@ -25,7 +25,8 @@ import {
 } from '@/lib/cennik'
 import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { dodavatel, katalogCena, katalogPolozka, modul, nastavenia, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
+import type { ObrazokCennika } from '@/lib/cennik/obrazok'
+import { dodavatel, katalogCena, katalogPolozka, modul, nastavenia, obrazokCennika, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { ZdrojZmeny } from '@/lib/db/typy'
 import type { Cislo } from '@/lib/kalkulacia'
 import { MODULY } from '@/lib/moduly'
@@ -45,10 +46,11 @@ import type { FilterCennika, NovaCena, NovaPolozkaCennika, ZmenyPolozkyCennika }
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
 import { doStlpca } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
+import { nastavObrazokPolozkyDb } from './obrazky'
 import { indexModulu, kanon, menaPouzivatelov, overVerziu, prirazkyModulov, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
 type RiadokKatalogu = typeof katalogPolozka.$inferSelect
-type RiadokSDodavatelom = { k: RiadokKatalogu; dodavatelNazov: string | null; dodavatelAktivny: boolean | null }
+type RiadokSDodavatelom = { k: RiadokKatalogu; dodavatelNazov: string | null; dodavatelAktivny: boolean | null; obrazok: ObrazokCennika | null }
 
 /** Kontext zápisu: kto, zdroj a operácia do AuditLogu. */
 export type KontextZapisu = { ktoId: string | null; zdroj: ZdrojZmeny; operacia: string }
@@ -75,12 +77,31 @@ const CISELNE = new Set<string>(['predvoleneMnozstvo'])
 // Načítanie
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Riadky katalógu s dodávateľom a údajmi obrázka (bez jeho dát). */
 async function riadkyKatalogu(tx: DbAleboTransakcia, podmienka: SQL | undefined): Promise<RiadokSDodavatelom[]> {
-  return tx
-    .select({ k: katalogPolozka, dodavatelNazov: dodavatel.nazov, dodavatelAktivny: dodavatel.aktivny })
+  const riadky = await tx
+    .select({
+      k: katalogPolozka,
+      dodavatelNazov: dodavatel.nazov,
+      dodavatelAktivny: dodavatel.aktivny,
+      obrazokTyp: obrazokCennika.typ,
+      obrazokSirka: obrazokCennika.sirka,
+      obrazokVyska: obrazokCennika.vyska,
+      obrazokVelkost: obrazokCennika.velkost,
+    })
     .from(katalogPolozka)
     .leftJoin(dodavatel, eq(dodavatel.id, katalogPolozka.dodavatelId))
+    .leftJoin(obrazokCennika, eq(obrazokCennika.id, katalogPolozka.obrazokId))
     .where(podmienka)
+  return riadky.map((r) => ({
+    k: r.k,
+    dodavatelNazov: r.dodavatelNazov,
+    dodavatelAktivny: r.dodavatelAktivny,
+    obrazok:
+      r.k.obrazokId && r.obrazokTyp !== null && r.obrazokSirka !== null && r.obrazokVyska !== null && r.obrazokVelkost !== null
+        ? { id: r.k.obrazokId, typ: r.obrazokTyp, sirka: r.obrazokSirka, vyska: r.obrazokVyska, velkost: r.obrazokVelkost }
+        : null,
+  }))
 }
 
 /** História cien položiek (najnovšia prvá) s dodávateľom, zdrojovou zákazkou a menom toho, kto cenu zapísal. */
@@ -150,7 +171,7 @@ async function zostav(
   const pouzitie = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZakazkachDb(tx, ids)
   const { globalna, moduly } = await prirazkyModulov(tx)
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.k.zmenilId))
-  const polozky = riadky.map(({ k, dodavatelNazov }): PolozkaCennika => {
+  const polozky = riadky.map(({ k, dodavatelNazov, obrazok }): PolozkaCennika => {
     const historia = ceny.get(k.id) ?? []
     const cena = aktualnaCena(historia, datum)
     const prirazka = (k.modulKod ? moduly.get(k.modulKod) : undefined) ?? globalna
@@ -169,6 +190,7 @@ async function zostav(
       predvolenaVazba: k.predvolenaVazba,
       poznamka: k.poznamka,
       dodavatel: k.dodavatelId && dodavatelNazov !== null ? { id: k.dodavatelId, nazov: dodavatelNazov } : null,
+      obrazok,
       aktivna: k.aktivna,
       cena,
       buducaCena: buducaCena(historia, datum),
@@ -577,7 +599,10 @@ export async function zmazPolozkuCennikaDb(tx: DbAleboTransakcia, id: string, k:
   await zapisAudit(tx, [zaznamSpravy(k, 'katalog_polozka', id, null, stara, null)])
 }
 
-/** Kópia položky (názov „… (kópia)“, bez kódu, rovnaká sekcia a poradie) s aktuálnou cenou platnou od dnes. */
+/**
+ * Kópia položky (názov „… (kópia)“, bez kódu, rovnaká sekcia a poradie) s aktuálnou cenou platnou od dnes. Obrázok
+ * kópia zdieľa (ten istý riadok `obrazok_cennika` podľa obsahu – nič sa nekopíruje).
+ */
 export async function duplikujPolozkuCennikaDb(tx: DbAleboTransakcia, id: string, k: KontextZapisu): Promise<string> {
   const [r] = await tx.select().from(katalogPolozka).where(eq(katalogPolozka.id, id))
   if (!r) throw new ChybaDat('neexistuje', 'Položka cenníka neexistuje.')
@@ -601,6 +626,7 @@ export async function duplikujPolozkuCennikaDb(tx: DbAleboTransakcia, id: string
     k,
   )
   if (r.modulKod === null) await tx.update(katalogPolozka).set({ modulKod: null }).where(eq(katalogPolozka.id, novaId))
+  if (r.obrazokId) await nastavObrazokPolozkyDb(tx, novaId, r.obrazokId, k)
   const ceny = (await cenyPoloziek(tx, [id])).get(id) ?? []
   const cena = aktualnaCena(ceny)
   if (cena) {
@@ -722,6 +748,7 @@ function polozkaKonfiguratora(r: RiadokSDodavatelom, ceny: CenaVyberu | null, pr
     nakupMj: predaj.nakupMj,
     predajMj: predaj.predajMj,
     staraCena: predaj.rezim !== 'bezCeny' && jeStaraCena(ceny?.platnostOd ?? null, hranica),
+    obrazok: r.obrazok ? { id: r.obrazok.id, sirka: r.obrazok.sirka, vyska: r.obrazok.vyska } : null,
   }
 }
 
