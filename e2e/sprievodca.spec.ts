@@ -344,7 +344,7 @@ test.describe('AI plán (mock)', () => {
     await expect(vymera(page, 'dlazba')).toContainText(/12,00\sm²/)
     await expect(vymera(page, 'podlaha_laminat')).toContainText(/0,00\sm²/)
     await expect(plan(page)).toContainText('Kuchynská linka je odhadnutá podľa linky zo vzoru')
-    await expect(plan(page).getByLabel('Názov zákazky')).toHaveValue('Byt 12 m² – Kuchyňa')
+    await expect(plan(page).getByLabel('Názov zákazky')).toHaveValue('Byt 12 m² – kuchyňa')
 
     // Podlahy a maľovanie: podlaha, stavebné práce a materiál, réžia; dlažba a obklad sa nemenia
     await navrhy.getByRole('button', { name: 'Podlahy a maľovanie', exact: true }).click()

@@ -9,7 +9,7 @@ const nic = () => {}
 describe('PoleDatumu – D. M. RRRR bez ohľadu na jazyk prehliadača', () => {
   it('textové pole so slovenským tvarom, tlačidlo kalendára a skrytý natívny výber dátumu', () => {
     const html = renderToStaticMarkup(<PoleDatumu id="d" value="2026-03-01" min="2026-01-01" max="2026-12-31" onChange={nic} className="mt-1 h-11" triedaPola="text-sm num" />)
-    expect(html).toMatch(/<input id="d" type="text" placeholder="D\. M\. RRRR" autoComplete="off" spellCheck="false" class="[^"]*text-sm num" value="1\. 3\. 2026"\/>/)
+    expect(html).toMatch(/<input id="d" type="text" placeholder="D\. M\. RRRR" size="11" autoComplete="off" spellCheck="false" class="[^"]*text-sm num" value="1\. 3\. 2026"\/>/)
     expect(html).toContain('<button type="button" aria-label="Vybrať dátum v kalendári"')
     // natívny type="date" je iba pre kalendár: mimo poradia Tab, skrytý pre čítačky, s hodnotou a hranicami ISO
     expect(html).toMatch(/<input type="date" tabindex="-1" aria-hidden="true" min="2026-01-01" max="2026-12-31" class="pointer-events-none absolute [^"]*opacity-0" value="2026-03-01"\/>/)

@@ -134,6 +134,8 @@ export function PoleDatumu({
           data-w={dataW}
           value={text}
           placeholder={TVAR_DATUMU}
+          // prirodzená šírka ako natívne pole dátumu („31. 12. 2026“) – v riadku filtrov sa pole neroztiahne
+          size={11}
           autoComplete="off"
           spellCheck={false}
           readOnly={readOnly}
@@ -154,12 +156,13 @@ export function PoleDatumu({
           }}
           className={cx('h-full w-full min-w-0 bg-transparent focus-visible:outline-none', triedaPola)}
         />
+        {/* cieľ dotyku 44 px na mobile; od 768 px užší, aby sa „31. 12. 2026“ zmestil aj do úzkej karty Termín pri 1 024 px */}
         <button
           type="button"
           onClick={otvorKalendar}
           disabled={!upravy}
           aria-label={nazovKalendara}
-          className="grid h-full w-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:text-ink disabled:cursor-default disabled:opacity-50 md:w-10"
+          className="grid h-full w-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:text-ink disabled:cursor-default disabled:opacity-50 md:w-8"
         >
           <Icon name="kalendar" />
         </button>

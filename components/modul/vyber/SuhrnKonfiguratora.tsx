@@ -57,6 +57,7 @@ function useVyskaNadAsistentom(ref: RefObject<HTMLElement | null>, zobrazeny: bo
       // pod 1 280 px je súhrn skrytý (pás dole) – bez obmedzenia
       if (!fab || el.offsetParent === null) {
         el.style.maxHeight = ''
+        el.removeAttribute('data-pretieka')
         return
       }
       const r = el.getBoundingClientRect()
@@ -64,12 +65,15 @@ function useVyskaNadAsistentom(ref: RefObject<HTMLElement | null>, zobrazeny: bo
       const vedla = r.left < t.right && r.right > t.left
       const hore = r.top - posunTransformacii(el, posun)
       el.style.maxHeight = vedla ? `${Math.max(0, Math.floor(t.top - MEDZERA_NAD_ASISTENTOM - hore))}px` : ''
+      // kým je v súhrne čo posunúť, spodok prejde do pozadia karty (prechod nižšie) – je vidno, že pokračuje
+      el.toggleAttribute('data-pretieka', el.scrollHeight - el.clientHeight - el.scrollTop > 2)
     }
     const naplanuj = () => {
       if (!snimka) snimka = requestAnimationFrame(uprav)
     }
     uprav()
     posun?.addEventListener('scroll', naplanuj, { passive: true })
+    el.addEventListener('scroll', naplanuj, { passive: true })
     window.addEventListener('resize', naplanuj)
     // obsah nad súhrnom (hlavička modulu, pás „vypnutý“, upozornenia) mení jeho polohu
     const velkost = new ResizeObserver(naplanuj)
@@ -80,10 +84,12 @@ function useVyskaNadAsistentom(ref: RefObject<HTMLElement | null>, zobrazeny: bo
     return () => {
       if (snimka) cancelAnimationFrame(snimka)
       posun?.removeEventListener('scroll', naplanuj)
+      el.removeEventListener('scroll', naplanuj)
       window.removeEventListener('resize', naplanuj)
       velkost.disconnect()
       deti.disconnect()
       el.style.maxHeight = ''
+      el.removeAttribute('data-pretieka')
     }
   }, [ref, zobrazeny])
 }
@@ -167,6 +173,8 @@ export function SuhrnKonfiguratora() {
       <button type="button" onClick={() => nastavPohlad('klient')} className={buttonClass({ variant: 'secondary', size: 'xl', className: 'mt-3' })}>
         Náhľad tohto konfigurátora
       </button>
+      {/* prechod do pozadia karty na spodku, kým je v súhrne čo posunúť (nízke okno, `useVyskaNadAsistentom`) */}
+      <div aria-hidden="true" className="pointer-events-none sticky bottom-0 -mx-5 -mb-5 hidden h-10 bg-linear-to-t from-card [[data-pretieka]>&]:block" />
     </aside>
   )
 }

@@ -193,6 +193,8 @@ test('potvrdenie zmeny stavu je modálne: pasca focusu cez tri tlačidlá, Esc a
   await hladat(page).fill(n)
   const r = riadok(page, n)
   const stav = r.getByLabel(`Stav zákazky ${n}`)
+  // výber stavu má focus (klik alebo Tab) – Playwright selectOption focus sám nepresunie
+  await stav.focus()
   await stav.selectOption('schvalene')
   const potvrdenie = r.getByRole('alertdialog')
   await overModalnePotvrdenie(page, potvrdenie, {
@@ -205,6 +207,7 @@ test('potvrdenie zmeny stavu je modálne: pasca focusu cez tri tlačidlá, Esc a
   await expect(stav).toBeFocused()
   await expect(stav).toHaveValue('rozpracovane')
   await stav.selectOption('schvalene')
+  await expect(potvrdenie).toBeVisible()
   await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
   await expect(potvrdenie).toHaveCount(0)
   await expect(stav).toBeFocused()
