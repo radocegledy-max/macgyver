@@ -1,16 +1,18 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { Stranka } from '@/components/ram/Stranka'
 import { DetailZakazky } from '@/components/zakazky/DetailZakazky'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { detailZakazky } from '@/lib/data/evidencia'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 
-export const metadata: Metadata = { title: 'Detail zákazky' }
+export const metadata: Metadata = { title: 'Údaje zákazky' }
 
 /**
- * Detail zákazky v evidencii (Koncept 2 §5): údaje klienta, stav, súčty, vydané ponuky, verzie a ich porovnanie,
- * posledné zmeny a archivácia. Zákazku neaktivuje – „Otvoriť do práce“ vedie na `/zakazky/[id]/otvorit`.
- * Neexistujúca zákazka (aj neplatné id) → 404. Funguje aj pre archivovanú zákazku (obnovenie).
+ * Údaje zákazky (Koncept 3 §4.6): klient a adresa, stav, verzie s vydanými ponukami a porovnaním, posledné zmeny
+ * a archivácia – jeden stĺpec. Zákazku neaktivuje – „Otvoriť zákazku“ vedie na `/zakazky/[id]/otvorit`. Vedie sem názov
+ * zákazky v hornej lište a „Údaje a verzie“ v Zákazkách. Neexistujúca zákazka (aj neplatné id) → 404. Funguje aj pre
+ * archivovanú zákazku (obnovenie).
  */
 export default async function DetailZakazkyStranka({ params }: PageProps<'/zakazky/[id]'>) {
   const pouzivatel = await vyzadujPouzivatela()
@@ -18,7 +20,7 @@ export default async function DetailZakazkyStranka({ params }: PageProps<'/zakaz
   const [detail, aktivny, upravy] = await Promise.all([detailZakazky(id), nacitajAktivnyRozpocetAkJe(), smieUpravovat(pouzivatel)])
   if (!detail) notFound()
   return (
-    <main data-g="rezia" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
+    <Stranka>
       <DetailZakazky
         zakazka={detail.zakazka}
         verzie={detail.verzie}
@@ -28,6 +30,6 @@ export default async function DetailZakazkyStranka({ params }: PageProps<'/zakaz
         upravy={upravy}
         admin={pouzivatel.rola === 'admin'}
       />
-    </main>
+    </Stranka>
   )
 }

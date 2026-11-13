@@ -127,6 +127,7 @@ export const TRASY = {
     const p = new URLSearchParams({ z: kod, ...(polozka ? { polozka } : {}), ...(zostava ? { zostava } : {}), ...(mj ? { mj } : {}) })
     return `/vymery?${p.toString()}`
   },
+  /** zaniknuté Zhrnutie – trvalo presmeruje na Ponuku (Koncept 3 §4.5) */
   zhrnutie: '/zhrnutie',
   /** ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5) */
   ponuka: '/ponuka',
@@ -135,9 +136,9 @@ export const TRASY = {
   zakazka: (id: string) => `/zakazky/${id}`,
   /**
    * aktivuje zákazku (cookie) a otvorí rozcestník; s `verziaId` konkrétnu verziu (inak vždy poslednú),
-   * s `ciel` namiesto rozcestníka Ponuku, Výmery alebo Zhrnutie
+   * s `ciel` namiesto rozcestníka Ponuku alebo Výmery
    */
-  otvoritZakazku: (id: string, { verziaId, ciel }: { verziaId?: string | null; ciel?: 'ponuka' | 'vymery' | 'zhrnutie' } = {}) => {
+  otvoritZakazku: (id: string, { verziaId, ciel }: { verziaId?: string | null; ciel?: 'ponuka' | 'vymery' } = {}) => {
     const parametre = new URLSearchParams({ ...(verziaId ? { verzia: verziaId } : {}), ...(ciel ? { ciel } : {}) }).toString()
     return `/zakazky/${id}/otvorit${parametre ? `?${parametre}` : ''}`
   },

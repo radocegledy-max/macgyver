@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { ObrazovkaPonuky } from '@/components/ponuka/ObrazovkaPonuky'
+import { StrankaNahladu } from '@/components/ponuka/StrankaNahladu'
+import { Stranka } from '@/components/ram/Stranka'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { detailZakazky } from '@/lib/data/evidencia'
 import { nacitajPodkladyPonuky, nastaveniaPonuky } from '@/lib/klient/server'
-import { TRASY } from '@/lib/moduly'
 import { PLATNOST_PONUKY_DNI } from '@/lib/klient/zostav'
+import { TRASY } from '@/lib/moduly'
 import { chybajuceUdajeFirmy } from '@/lib/nastavenia/vstupy'
 import { vydanePonuky } from '@/lib/pohlady/evidencia'
 import { kartaZakazky } from '@/lib/pohlady/zakazky'
@@ -14,26 +16,33 @@ import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 export const metadata: Metadata = { title: 'Ponuka pre klienta' }
 
 /**
- * Ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5, stabilná adresa `/ponuka`). Obsah ponuky, súčty
- * a upozornenia počíta klient z obchodu rozpočtu (layout) – prepínač „v ponuke“ je operácia ako na rozcestníku.
- * Server dodá hlavičku ponuky a texty (úvod, záver) z objektu pre klienta – rozpracovaná verzia z aktuálnych Nastavení
- * a klienta zákazky, odoslaná zo snímky z času odoslania –, zákazku na úpravu klienta a vydané ponuky. Bez aktívnej
- * zákazky presmeruje na /zakazky.
+ * Krok 4 – Ponuka (Koncept 3 §4.5) aktívnej zákazky a verzie; s `?nahlad=1` náhľad pre klienta (jediný náhľad
+ * v aplikácii). Obsah ponuky, súčty a kontrolu počíta klient z obchodu rozpočtu (layout) – zmeny sú operácie. Server
+ * dodá hlavičku ponuky a texty (úvod, záver) z objektu pre klienta – rozpracovaná verzia z aktuálnych Nastavení
+ * a klienta zákazky, odoslaná zo snímky z času odoslania –, chýbajúce údaje hlavičky, zákazku na úpravu klienta a vydané
+ * ponuky. Bez aktívnej zákazky presmeruje na /zakazky.
  */
-export default async function PonukaStranka() {
+export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka'>) {
   const pouzivatel = await vyzadujPouzivatela()
   const { aktivny } = await nacitajVypocitanuZakazku()
+  if ((await searchParams).nahlad !== undefined) {
+    return (
+      <Stranka>
+        <StrankaNahladu />
+      </Stranka>
+    )
+  }
   const [podklady, detail, upravy, { firma }] = await Promise.all([
     nacitajPodkladyPonuky(),
     detailZakazky(aktivny.zakazka.id, { zmien: 1 }),
     smieUpravovat(pouzivatel),
     nastaveniaPonuky(),
   ])
-  // aktívna zákazka existuje (inak by nacitajVypocitanuZakazku presmerovala); súbežne zmazaná → prehľad zákaziek
+  // aktívna zákazka existuje (inak by nacitajVypocitanuZakazku presmerovala); súbežne zmazaná → zoznam zákaziek
   if (!detail) redirect(TRASY.zakazky)
   const h = podklady?.hlavicka
   return (
-    <main data-g="rezia" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
+    <Stranka>
       <ObrazovkaPonuky
         hlavicka={{
           zakazka: aktivny.zakazka.nazov,
@@ -63,6 +72,6 @@ export default async function PonukaStranka() {
         upravy={upravy}
         admin={pouzivatel.rola === 'admin'}
       />
-    </main>
+    </Stranka>
   )
 }
