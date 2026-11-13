@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { nacitajKatalog } from '@/lib/ai/data'
 import { polozkaZCennika } from '@/lib/cennik'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, katalogCena, katalogPolozka } from '@/lib/db/schema'
+import { auditLog, dodavatel, katalogCena, katalogPolozka } from '@/lib/db/schema'
 import { pridajPolozku, type Davka } from '@/lib/operacie'
 import { nacitajVerziu } from '../jadro/riadky'
 import { ulozDavkuDb } from '../jadro/ukladanie'
@@ -235,6 +235,17 @@ describe('konfigurátor', () => {
     const z25 = s25.sekcie[2]!.polozky.find((p) => p.id === zarubna.id)!
     expect(z25.predajMj).toBe(String(Number(zarubna.nakupMj) * 1.25))
     expect(c.dodavatelia.map((d) => d.nazov)).toEqual([...c.dodavatelia.map((d) => d.nazov)].sort((a, b) => a.localeCompare(b, 'sk')))
+    expect(c.dodavatelia.every((d) => d.aktivny)).toBe(true)
+    // dodávateľ deaktivovaný v Správe, ktorý má položky, ostane vo filtri označený a na konci
+    const prvy = c.dodavatelia[0]!
+    await db().update(dodavatel).set({ aktivny: false }).where(eq(dodavatel.id, prvy.id))
+    try {
+      const bez = ok(await cennikModulu('dvere')).dodavatelia
+      expect(bez.at(-1)).toEqual({ id: prvy.id, nazov: prvy.nazov, aktivny: false })
+      expect(bez.slice(0, -1).every((d) => d.aktivny)).toBe(true)
+    } finally {
+      await db().update(dodavatel).set({ aktivny: true }).where(eq(dodavatel.id, prvy.id))
+    }
     expect(await cennikModulu('nic')).toMatchObject({ ok: false, dovod: 'neexistuje' })
     expect(await cennikModulu('dvere', { prirazka: '-1' })).toMatchObject({ ok: false, dovod: 'neplatne' })
     // archivovaná položka v konfigurátore nie je

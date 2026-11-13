@@ -33,7 +33,7 @@ import type {
   CenaPolozkyCennika,
   CennikModulu,
   DetailPolozkyCennika,
-  DodavatelOdkaz,
+  DodavatelFiltra,
   PolozkaCennika,
   PoctyCennika,
   PolozkaKonfiguratora,
@@ -48,7 +48,7 @@ import { ChybaDat } from '../jadro/zakazky'
 import { indexModulu, kanon, menaPouzivatelov, overVerziu, prirazkyModulov, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
 type RiadokKatalogu = typeof katalogPolozka.$inferSelect
-type RiadokSDodavatelom = { k: RiadokKatalogu; dodavatelNazov: string | null }
+type RiadokSDodavatelom = { k: RiadokKatalogu; dodavatelNazov: string | null; dodavatelAktivny: boolean | null }
 
 /** Kontext zápisu: kto, zdroj a operácia do AuditLogu. */
 export type KontextZapisu = { ktoId: string | null; zdroj: ZdrojZmeny; operacia: string }
@@ -77,7 +77,7 @@ const CISELNE = new Set<string>(['predvoleneMnozstvo'])
 
 async function riadkyKatalogu(tx: DbAleboTransakcia, podmienka: SQL | undefined): Promise<RiadokSDodavatelom[]> {
   return tx
-    .select({ k: katalogPolozka, dodavatelNazov: dodavatel.nazov })
+    .select({ k: katalogPolozka, dodavatelNazov: dodavatel.nazov, dodavatelAktivny: dodavatel.aktivny })
     .from(katalogPolozka)
     .leftJoin(dodavatel, eq(dodavatel.id, katalogPolozka.dodavatelId))
     .where(podmienka)
@@ -745,14 +745,18 @@ export async function cennikModuluDb(
     .where(and(eq(sablonaSekcie.modulKod, modulKod), eq(sablonaSekcie.aktivna, true)))
   const staraCena = await staraCenaDb(tx, datum)
   const polozky = riadky.map((r) => polozkaKonfiguratora(r, aktualnaCena(ceny.get(r.k.id) ?? [], datum), prirazka, staraCena?.hranica ?? null))
-  const dodavatelia = new Map<string, DodavatelOdkaz>()
-  for (const p of polozky) if (p.dodavatel) dodavatelia.set(p.dodavatel.id, p.dodavatel)
+  // filter dodávateľov: aktívni podľa názvu, deaktivovaní v Správe (položky v cenníku ostali) na konci
+  const dodavatelia = new Map<string, DodavatelFiltra>()
+  for (const r of riadky) {
+    const id = r.k.dodavatelId
+    if (id && r.dodavatelNazov !== null) dodavatelia.set(id, { id, nazov: r.dodavatelNazov, aktivny: r.dodavatelAktivny !== false })
+  }
   return {
     modulKod,
     prirazka,
     datum,
     sekcie: zoskupDoSekcii(polozky, sablona),
-    dodavatelia: [...dodavatelia.values()].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk')),
+    dodavatelia: [...dodavatelia.values()].sort((a, b) => Number(!a.aktivny) - Number(!b.aktivny) || a.nazov.localeCompare(b.nazov, 'sk')),
     pocetPoloziek: polozky.length,
     staraCena,
   }
