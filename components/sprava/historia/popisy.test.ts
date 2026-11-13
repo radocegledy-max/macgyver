@@ -97,6 +97,14 @@ describe('polia a hodnoty', () => {
     expect(hodnotaHistorie('katalog_polozka', 'udaje', { vyrobca: 'Grohe', rozmer: '60 × 40' })).toBe('výrobca: Grohe, rozmer: 60 × 40')
     expect(hodnotaHistorie('katalog_polozka', 'udaje', {})).toBe('—')
     expect(hodnotaHistorie('nastavenia', 'firmaLogo', { typ: 'image/png', sha256: 'x' })).toBe('logo (PNG)')
+    // obrázok položky cenníka: AuditLog má iba súhrn bez dát
+    expect(t(hodnotaHistorie('katalog_polozka', 'obrazok', { id: 'a'.repeat(64), typ: 'image/webp', sirka: 1200, vyska: 800, velkost: 188_416 }))).toBe(
+      'obrázok WebP 1 200 × 800 px, 184 kB',
+    )
+    expect(hodnotaHistorie('katalog_polozka', 'obrazok', {})).toBe('obrázok')
+    expect(hodnotaHistorie('katalog_polozka', 'obrazok', null)).toBe('—')
+    expect(popisOperacie(zaznam({ operacia: 'cennik.obrazok', entita: 'katalog_polozka', pole: 'obrazok' }))).toBe('Obrázok položky cenníka')
+    expect(popisPola('katalog_polozka', 'obrazok')).toBe('Obrázok')
     const dlhy = hodnotaHistorie('nastavenia', 'ponukaUvod', 'a'.repeat(300))
     expect(dlhy.length).toBe(140)
     expect(dlhy.endsWith('…')).toBe(true)

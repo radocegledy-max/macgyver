@@ -44,6 +44,7 @@ function polozkaCennika(zmena: Partial<PolozkaKonfiguratora> & { id: string; sek
     modulKod: 'm1',
     poradie: 0,
     staraCena: false,
+    obrazok: null,
     cenaPlatiOd: '2026-01-01',
     rezim: 'inherit',
     nakupMj: '10',

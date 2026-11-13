@@ -1,15 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { GhostRowPolozky } from '@/components/modul/GhostRow'
 import { buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
+import { NahladObrazka, VacsiNahlad, ZastupnyNahlad } from '@/components/ui/Obrazok'
 import { useRoll } from '@/lib/anim/useRoll'
 import { jednotkaNovejVymery, jeMjVymery, najdiVCenniku, predajCennika, rovnakaJednotkaVymery } from '@/lib/cennik'
+import type { ObrazokPolozky } from '@/lib/cennik/obrazok'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky, Vymera } from '@/lib/kalkulacia'
 import { eur, fcislo, fd, fq, mjL, NB } from '@/lib/kalkulacia'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
@@ -167,6 +169,47 @@ function Suma({ hodnota, mimoSuctu }: { hodnota: Cislo | null; mimoSuctu: boolea
     <span ref={ref} className={cx('font-display text-base font-bold whitespace-nowrap num', mimoSuctu && 'text-ink-3')}>
       {eur(hodnota)}
     </span>
+  )
+}
+
+/** Rozmer náhľadu na karte: 56 px pod 768 px (karta bez pretečenia pri 390 px), inak 80 px; cieľ dotyku ≥ 44 px. */
+const NAHLAD_KARTY = 'size-14 rounded-xl @tab:size-20'
+
+/**
+ * Náhľad obrázka na karte (ak ho má aspoň jedna karta zobrazeného zoznamu): s obrázkom tlačidlo, ktoré otvorí väčší
+ * náhľad (klik, Enter, medzerník), bez obrázka tichý zástupný štvorec, aby sa karty kroku zarovnali.
+ */
+function NahladKarty({ obrazok, nazov }: { obrazok: ObrazokPolozky | null; nazov: string }) {
+  const [otvoreny, setOtvoreny] = useState(false)
+  if (!obrazok) return <ZastupnyNahlad className={NAHLAD_KARTY} />
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Zväčšiť obrázok – ${nazov}`}
+        data-rz="zvacsit-obrazok"
+        onClick={() => setOtvoreny(true)}
+        className="shrink-0 rounded-xl"
+      >
+        <NahladObrazka obrazok={obrazok} className={NAHLAD_KARTY} />
+      </button>
+      {otvoreny && <VacsiNahlad obrazok={obrazok} nazov={nazov} onZavri={() => setOtvoreny(false)} />}
+    </>
+  )
+}
+
+/**
+ * Hlavička karty: názov a údaje; s náhľadom (`nahlad`) obrázok alebo zástupný štvorec vľavo. Bez náhľadu presne
+ * doterajšie rozloženie (karty kroku bez obrázkov sa nemenia).
+ */
+function TextKarty({ nahlad, obrazok, nazov, children }: { nahlad: boolean; obrazok: ObrazokPolozky | null; nazov: string; children: ReactNode }) {
+  if (!nahlad) return <div className="min-w-0 flex-1 basis-52">{children}</div>
+  return (
+    <div className="flex min-w-0 flex-1 basis-64 items-start gap-3 @tab:gap-4">
+      <NahladKarty obrazok={obrazok} nazov={nazov} />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
   )
 }
 
@@ -406,6 +449,8 @@ export type KartaCennikaProps = {
   spolocne: SpolocneKariet
   /** úroveň nadpisu karty (vo výsledkoch hľadania pod nadpisom sekcie 4) */
   uroven?: 3 | 4
+  /** miesto na náhľad obrázka (aspoň jedna karta zobrazeného zoznamu má obrázok) */
+  nahlad?: boolean
 }
 
 /**
@@ -413,7 +458,7 @@ export type KartaCennikaProps = {
  * Nevybraná: „Pridať“. Vybraná (farba skupiny): jej položky v zákazke (stepper, suma, Podrobnosti, Odobrať)
  * a „Pridať ďalšiu“ (tá istá položka napr. do inej miestnosti).
  */
-export function KartaCennika({ karta, ciel, spolocne, uroven = 3 }: KartaCennikaProps) {
+export function KartaCennika({ karta, ciel, spolocne, uroven = 3, nahlad = false }: KartaCennikaProps) {
   const Nadpis = uroven === 4 ? 'h4' : 'h3'
   const { kod, upravy } = useKonfigurator()
   const data = useDataVyberu()
@@ -425,10 +470,10 @@ export function KartaCennika({ karta, ciel, spolocne, uroven = 3 }: KartaCennika
   return (
     <li data-karta={p.id} className={cx('rounded-2xl p-3 @tab:p-4', vybrana ? 'bg-(--g-soft)' : 'bg-card-2')}>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-52">
+        <TextKarty nahlad={nahlad} obrazok={p.obrazok} nazov={p.nazov}>
           <Nadpis className="text-[15px] font-semibold leading-6 wrap-break-word">{p.nazov}</Nadpis>
           <UdajePolozky kod={kod} udaje={p.udaje} />
-        </div>
+        </TextKarty>
         <Cena
           predajMj={predaj.predajMj}
           nakupMj={predaj.nakupMj}
@@ -507,14 +552,27 @@ function UlozitDoCennika({ polozka, maCenu }: { polozka: Polozka; maCenu: boolea
  * Položka zákazky, ktorá nie je kartou cenníka tohto kroku (import, AI, ručne pridaná, alebo z inej sekcie cenníka):
  * hore v sekcii ako vybraná; mimo cenníka s tichým označením a „Uložiť do cenníka“.
  */
-export function KartaMimo({ polozka: p, mimoCennika, cennik, spolocne }: { polozka: Polozka; mimoCennika: boolean; cennik: PolozkaKonfiguratora | null; spolocne: SpolocneKariet }) {
+export function KartaMimo({
+  polozka: p,
+  mimoCennika,
+  cennik,
+  spolocne,
+  nahlad = false,
+}: {
+  polozka: Polozka
+  mimoCennika: boolean
+  cennik: PolozkaKonfiguratora | null
+  spolocne: SpolocneKariet
+  /** miesto na náhľad obrázka (ako `KartaCennika`) */
+  nahlad?: boolean
+}) {
   const { kod, upravy } = useKonfigurator()
   const v = spolocne.vysledky[p.id]
   const nazov = p.predmet || 'Nová položka'
   return (
     <li data-karta-mimo={p.id} className="rounded-2xl bg-(--g-soft) p-3 @tab:p-4">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-52">
+        <TextKarty nahlad={nahlad} obrazok={cennik?.obrazok ?? null} nazov={nazov}>
           <h3 className={cx('text-[15px] font-semibold leading-6 wrap-break-word', !p.predmet && 'text-ink-2')}>{nazov}</h3>
           <UdajePolozky kod={kod} udaje={cennik?.udaje ?? p.udaje} />
           {mimoCennika && upravy && (
@@ -530,7 +588,7 @@ export function KartaMimo({ polozka: p, mimoCennika, cennik, spolocne }: { poloz
               v cenníku tohto konfigurátora nie je (archivovaná alebo z iného) – cena ostáva zo zákazky
             </p>
           )}
-        </div>
+        </TextKarty>
         <Cena predajMj={v?.predajMj ?? null} nakupMj={v?.nakupMj ?? null} mj={p.mj} dodavatel={p.dodavatel} />
       </div>
       <RiadokVybranej polozka={p} nazov={nazov} spolocne={spolocne} />

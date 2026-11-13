@@ -76,6 +76,10 @@ export function PohladKonfigurator() {
   const vysledky = hladanie ? hladajVKrokoch(kroky, polozky, data.cennikPodlaId, dotaz, dodavatel) : []
   const obsah = aktivny ? obsahKroku(aktivny, polozky, data.cennikPodlaId) : { ine: [], karty: [] }
   const karty = obsah.karty.filter((k) => (upravy ? zodpovedaDodavatelovi(k, dodavatel) : k.instancie.length > 0))
+  // náhľady obrázkov: ak má obrázok aspoň jedna karta zobrazeného zoznamu, miesto naň majú všetky (bez obrázka
+  // zástupný štvorec); inak karty bez zmeny
+  const nahladKroku = karty.some((k) => k.polozka.obrazok !== null) || obsah.ine.some((x) => x.cennik?.obrazok != null)
+  const nahladHladania = vysledky.some((s) => s.karty.some((k) => k.polozka.obrazok !== null))
   const dodavatelia = data.cennik?.dodavatelia ?? []
   const prazdnyModul = vm.pocetPoloziek === 0
   const bezCennika = data.cennik !== null && data.cennik.pocetPoloziek === 0
@@ -195,7 +199,7 @@ export function PohladKonfigurator() {
                     </h3>
                     <ul className="mt-2 flex flex-col gap-2">
                       {s.karty.map((k) => (
-                        <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(s.krok)} spolocne={spolocne} uroven={4} />
+                        <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(s.krok)} spolocne={spolocne} uroven={4} nahlad={nahladHladania} />
                       ))}
                     </ul>
                   </div>
@@ -209,10 +213,10 @@ export function PohladKonfigurator() {
               {obsah.ine.length + karty.length > 0 ? (
                 <ul className="mt-4 flex flex-col gap-2">
                   {obsah.ine.map((x) => (
-                    <KartaMimo key={x.polozka.id} polozka={x.polozka} mimoCennika={x.mimoCennika} cennik={x.cennik} spolocne={spolocne} />
+                    <KartaMimo key={x.polozka.id} polozka={x.polozka} mimoCennika={x.mimoCennika} cennik={x.cennik} spolocne={spolocne} nahlad={nahladKroku} />
                   ))}
                   {aktivny &&
-                    karty.map((k) => <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(aktivny)} spolocne={spolocne} />)}
+                    karty.map((k) => <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(aktivny)} spolocne={spolocne} nahlad={nahladKroku} />)}
                 </ul>
               ) : (
                 <p className="mt-4 rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">

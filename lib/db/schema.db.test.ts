@@ -59,6 +59,7 @@ describe('migrácie', () => {
       'nastavenia',
       'nastavenie_modulu',
       'obmedzenie_pokusov',
+      'obrazok_cennika',
       'overenie',
       'polozka',
       'pouzivatel',

@@ -98,6 +98,7 @@ const OPERACIE: Record<string, string> = {
   'cennik.presun': 'Presun v cenníku',
   'cennik.import': 'Import cenníka',
   'cennik.zZakazky': 'Uložené do cenníka zo zákazky',
+  'cennik.obrazok': 'Obrázok položky cenníka',
   'dodavatel.zaloz': 'Nový dodávateľ',
   'dodavatel.uprav': 'Upravený dodávateľ',
   'dodavatel.deaktivuj': 'Deaktivovaný dodávateľ',
@@ -182,6 +183,7 @@ const POLIA_SPRAVY: Record<string, string> = {
   predvolenaVazba: 'Väzba na výmeru',
   poznamka: 'Poznámka',
   dodavatelId: 'Dodávateľ',
+  obrazok: 'Obrázok',
   aktivna: 'Aktívna',
   modulKod: 'Konfigurátor',
   cena: 'Cena',
@@ -260,6 +262,14 @@ function textCeny(c: Record<string, unknown>): string {
   return od ? `${casti.join(', ')} · od ${od}` : casti.join(', ')
 }
 
+/** Obrázok položky cenníka v histórii (AuditLog má iba súhrn bez dát): „obrázok WebP 1 200 × 800 px, 184 kB“. */
+function textObrazka(o: Record<string, unknown>): string {
+  const typ = typeof o.typ === 'string' ? ({ 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' } as Record<string, string>)[o.typ] : undefined
+  const rozmer = typeof o.sirka === 'number' && typeof o.vyska === 'number' ? ` ${fcislo(String(o.sirka), 0, 0)} × ${fcislo(String(o.vyska), 0, 0)} px` : ''
+  const kb = typeof o.velkost === 'number' ? `, ${fcislo(String(Math.max(1, Math.round(o.velkost / 1024))), 0, 0)} kB` : ''
+  return `obrázok${typ ? ` ${typ}` : ''}${rozmer}${kb}`
+}
+
 /** Hodnota v histórii na zobrazenie („—“ = prázdna). Mena (dodávateľ) dopĺňa `mena`. */
 export function hodnotaHistorie(entita: string, pole: string | null, x: unknown, mena: Readonly<Record<string, string>> = {}): string {
   if (x === null || x === undefined || x === '') return '—'
@@ -274,6 +284,7 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
     const typ = (x as { typ?: unknown }).typ
     return typeof typ === 'string' ? `logo (${typ.replace(/^image\//, '').toUpperCase()})` : 'logo'
   }
+  if (pole === 'obrazok' && typeof x === 'object' && !Array.isArray(x)) return textObrazka(x as Record<string, unknown>)
   if (pole === 'dodavatelId' && typeof x === 'string') return mena[`dodavatel:${x}`] ?? 'iný dodávateľ'
   if (pole === 'rola' && typeof x === 'string') return ROLY[x] ?? x
   if (pole === 'stav' && typeof x === 'string' && entita === 'zakazka' && STAVY_ZAKAZKY.some((s) => s.kluc === x)) return nazovStavu(x as StavZakazky)

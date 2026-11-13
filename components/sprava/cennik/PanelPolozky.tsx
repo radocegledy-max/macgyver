@@ -31,6 +31,7 @@ import {
 } from './formular'
 import { FormularUdajov } from './FormularUdajov'
 import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
+import { ObrazokPolozky } from './ObrazokPolozky'
 import { Panel } from './Panel'
 import { NADPIS_BLOKU } from './polia'
 import { cisloModulu, nazovModulu, nazovSekcie, skupinaModulu, textPouzitia } from './stav'
@@ -195,6 +196,7 @@ function DetailPanela({
         )
       ) : (
         <>
+          <ObrazokPolozky p={p} upravy={upravy} onZmena={setDetail} onNacitaj={nacitaj} />
           <section aria-labelledby={`${nadpisId}-c`}>
             <h3 id={`${nadpisId}-c`} className="sr-only">
               Platná cena
@@ -216,7 +218,9 @@ function DetailPanela({
           <Pouzitie p={p} detail={detail} />
           {upravy ? (
             <UpravaUdajov
-              key={`${p.id}:${p.verziaRiadku}`}
+              // formulár sa nanovo naplní, keď sa zmenia jeho údaje (uloženie, načítanie), nie pri každej verzii riadku –
+              // nahratie obrázka (nová verzia) rozpísané zmeny údajov nezahodí
+              key={`${p.id}:${JSON.stringify(formularZPolozky(p))}`}
               p={p}
               kontext={kontext}
               fokusNazov={ciel.fokus === 'nazov'}
@@ -496,10 +500,11 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
           rabatDodavatela={rabatDodavatela(kontext, f.dodavatelId)}
         />
       </fieldset>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="submit" size="md" disabled={pracuje}>
           Pridať do cenníka
         </Button>
+        <p className="min-w-0 flex-1 basis-48 text-xs text-ink-2">Obrázok položky nahráte po jej pridaní.</p>
       </div>
       <RiadokStavu hlasenie={hlasenie} />
     </form>

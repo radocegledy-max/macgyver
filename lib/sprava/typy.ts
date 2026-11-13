@@ -4,6 +4,7 @@
  * časy ISO 8601. Prehľad funkcií je v docs/sprava-rozhranie.md.
  */
 import type { CenaCennika, PoctyFiltrov, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
+import type { ObrazokCennika, ObrazokPolozky } from '@/lib/cennik/obrazok'
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
 import type { Operacia, VysledokUlozenia } from '@/lib/operacie'
 
@@ -60,6 +61,8 @@ export type PolozkaCennika = {
   /** interná poznámka */
   poznamka: string
   dodavatel: DodavatelOdkaz | null
+  /** obrázok položky (bez dát – načíta ho `adresaObrazka(id)`), null = bez obrázka */
+  obrazok: ObrazokCennika | null
   aktivna: boolean
   /** aktuálna cena (posledná s platnosťou ≤ dnes), null = bez ceny */
   cena: CenaPolozkyCennika | null
@@ -109,6 +112,8 @@ export type PolozkaKonfiguratora = PolozkaCennikaZaklad & {
   predajMj: Cislo | null
   /** cena platí dlhšie, než je nastavené upozornenie na starú cenu (Správa → Ceny a prirážky); bez upozornenia false */
   staraCena: boolean
+  /** obrázok položky (náhľad na karte), null = bez obrázka */
+  obrazok: ObrazokPolozky | null
 }
 
 export type SekciaKonfiguratora = {

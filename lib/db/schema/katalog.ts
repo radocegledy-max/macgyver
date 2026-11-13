@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
 import { zdrojCeny } from './enumy.ts'
-import { casovaPeciatka, cenaMj, mnozstvo, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+import { bytea, casovaPeciatka, cenaMj, mnozstvo, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 import { zakazka } from './zakazka.ts'
 
 /**
@@ -30,6 +30,31 @@ export const dodavatel = pgTable(
   (t) => [
     uniqueIndex('dodavatel_nazov_uq').on(sql`lower(${t.nazov})`),
     check('dodavatel_predvoleny_rabat', sql`${t.predvolenyRabat} is null or (${t.predvolenyRabat} >= 0 and ${t.predvolenyRabat} <= 1)`),
+  ],
+)
+
+/**
+ * Obrázky položiek cenníka podľa obsahu (migrácia 0011): `id` = SHA-256 dát (hex), riadok sa nikdy nemení (trigger).
+ * Duplikát položky zdieľa ten istý riadok; nepoužitý obrázok zmaže `db:uprac`. Typ (JPEG, PNG, WebP) a rozmery
+ * určil server z obsahu súboru (lib/cennik/obrazok.ts).
+ */
+export const obrazokCennika = pgTable(
+  'obrazok_cennika',
+  {
+    id: text('id').primaryKey(),
+    typ: text('typ').notNull(),
+    data: bytea('data').notNull(),
+    sirka: integer('sirka').notNull(),
+    vyska: integer('vyska').notNull(),
+    /** veľkosť dát v bajtoch (do zoznamu a AuditLogu bez čítania dát) */
+    velkost: integer('velkost').notNull(),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+  },
+  (t) => [
+    check('obrazok_cennika_id', sql`${t.id} ~ '^[0-9a-f]{64}$'`),
+    check('obrazok_cennika_typ', sql`${t.typ} in ('image/jpeg', 'image/png', 'image/webp')`),
+    check('obrazok_cennika_rozmer', sql`${t.sirka} between 1 and 4000 and ${t.vyska} between 1 and 4000`),
+    check('obrazok_cennika_velkost', sql`${t.velkost} = octet_length(${t.data}) and ${t.velkost} <= 1048576`),
   ],
 )
 
@@ -69,6 +94,11 @@ export const katalogPolozka = pgTable(
     /** Interná poznámka k položke cenníka (do zákazky ani ku klientovi nejde). */
     poznamka: textPrazdny('poznamka'),
     dodavatelId: uuid('dodavatel_id').references(() => dodavatel.id, { onDelete: 'set null' }),
+    /**
+     * Obrázok položky (`obrazok_cennika`, podľa obsahu); `null` = bez obrázka. `restrict`: obrázok, ktorý má niektorá
+     * položka, sa nedá zmazať – upratovanie maže iba nepoužité, žiadna chyba ho položke potichu nevezme.
+     */
+    obrazokId: text('obrazok_id').references(() => obrazokCennika.id, { onDelete: 'restrict' }),
     aktivna: boolean('aktivna').notNull().default(true),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
@@ -78,6 +108,7 @@ export const katalogPolozka = pgTable(
     uniqueIndex('katalog_polozka_kod_uq').on(t.kod).where(sql`${t.kod} is not null`),
     index('katalog_polozka_modul_idx').on(t.modulKod),
     index('katalog_polozka_dodavatel_idx').on(t.dodavatelId),
+    index('katalog_polozka_obrazok_idx').on(t.obrazokId).where(sql`${t.obrazokId} is not null`),
     check('katalog_polozka_udaje_objekt', sql`jsonb_typeof(${t.udaje}) = 'object'`),
     check('katalog_polozka_predvolene_mnozstvo', sql`${t.predvoleneMnozstvo} is null or ${t.predvoleneMnozstvo} > 0`),
     check('katalog_polozka_predvolena_vazba', sql`${t.predvolenaVazba} is null or ${t.predvolenaVazba} ~ '^[a-z_][a-z0-9_]{0,59}$'`),

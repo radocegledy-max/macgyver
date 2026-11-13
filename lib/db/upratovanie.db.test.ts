@@ -1,18 +1,21 @@
 /**
- * Upratovanie databázy (`db:uprac`) nad testovacou DB: zmaže iba dávky staršie než 30 dní a prijaté / zamietnuté
- * AI návrhy rozhodnuté pred viac než 180 dňami; čakajúce návrhy, novšie riadky ani AuditLog nezmení. Skript beží
- * aj ako samostatný proces (`node scripts/db/uprac.ts --test`) a vypíše počty.
+ * Upratovanie databázy (`db:uprac`) nad testovacou DB: zmaže iba dávky staršie než 30 dní, prijaté / zamietnuté
+ * AI návrhy rozhodnuté pred viac než 180 dňami a obrázky cenníka, ktoré nemá žiadna položka; čakajúce návrhy, novšie
+ * riadky, použité obrázky ani AuditLog nezmení. Skript beží aj ako samostatný proces (`node scripts/db/uprac.ts
+ * --test`) a vypíše počty.
  */
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { SUBOR_VZORU, seedVzorovejZakazky } from '@/lib/data/jadro/seed'
 import { citajSubor } from '@/lib/testy/data'
+import { png } from '@/lib/testy/obrazky'
 
 import { db, zatvorDb } from './klient'
-import { aiNavrh, auditLog, ulozenaDavka, verziaRozpoctu } from './schema'
+import { aiNavrh, auditLog, katalogPolozka, obrazokCennika, ulozenaDavka, verziaRozpoctu } from './schema'
 import { vycistiDatabazu } from './testy/pomocky'
 import { DNI_DAVKY, DNI_NAVRHY, popisUpratovania, upracDatabazu } from './upratovanie'
 
@@ -24,6 +27,15 @@ let verziaId: string
 async function davka(kedy: Date): Promise<string> {
   const id = crypto.randomUUID()
   await db().insert(ulozenaDavka).values({ id, verziaId, kedy, zdroj: 'rucne', pocetOperacii: 1, vysledok: { ok: true } })
+  return id
+}
+
+/** Obrázok cenníka priamo v DB (id = SHA-256 dát ako v aplikácii); `polozka` = priradiť ho novej položke cenníka. */
+async function obrazok(farba: number, polozka: boolean): Promise<string> {
+  const data = png(1, 1, () => [farba, 0, 0, 255])
+  const id = createHash('sha256').update(data).digest('hex')
+  await db().insert(obrazokCennika).values({ id, typ: 'image/png', data, sirka: 1, vyska: 1, velkost: data.byteLength })
+  if (polozka) await db().insert(katalogPolozka).values({ nazov: `Upratovanie ${farba}`, modulKod: 'dvere', obrazokId: id })
   return id
 }
 
@@ -62,10 +74,17 @@ describe('upratovanie databázy', () => {
       .values({ verziaId, entita: 'polozka', entitaId: crypto.randomUUID(), operacia: 'polozka.uprav', zdroj: 'ai', aiNavrhId: mazat[1]! })
       .returning({ id: auditLog.id })
     const auditPred = (await db().select({ n: sql<number>`count(*)::int` }).from(auditLog))[0]!.n
+    // obrázky cenníka: nepoužitý sa zmaže, použitý ostane
+    const nepouzity = await obrazok(10, false)
+    const pouzity = await obrazok(20, true)
 
     const v = await upracDatabazu(db(), TERAZ)
-    expect(v).toEqual({ davky: 2, navrhy: 2 })
-    expect(popisUpratovania(v)).toBe('zmazané dávky ukladania: 2 (staršie než 30 dní), AI návrhy: 2 (prijaté alebo zamietnuté pred viac než 180 dňami)')
+    expect(v).toEqual({ davky: 2, navrhy: 2, obrazky: 1 })
+    expect(popisUpratovania(v)).toBe(
+      'zmazané dávky ukladania: 2 (staršie než 30 dní), AI návrhy: 2 (prijaté alebo zamietnuté pred viac než 180 dňami), obrázky cenníka: 1 (nepoužité)',
+    )
+    expect((await db().select({ id: obrazokCennika.id }).from(obrazokCennika)).map((r) => r.id)).toEqual([pouzity])
+    expect(nepouzity).not.toBe(pouzity)
     expect(await db().select({ id: ulozenaDavka.id }).from(ulozenaDavka).where(inArray(ulozenaDavka.id, stare))).toEqual([])
     expect(await db().select({ id: ulozenaDavka.id }).from(ulozenaDavka).where(inArray(ulozenaDavka.id, nove))).toHaveLength(2)
     expect(await db().select({ id: aiNavrh.id }).from(aiNavrh).where(inArray(aiNavrh.id, mazat))).toEqual([])
@@ -74,7 +93,7 @@ describe('upratovanie databázy', () => {
     const [a] = await db().select({ zdroj: auditLog.zdroj, aiNavrhId: auditLog.aiNavrhId }).from(auditLog).where(eq(auditLog.id, audit!.id))
     expect(a).toEqual({ zdroj: 'ai', aiNavrhId: null })
     // opakované spustenie už nič nemaže
-    expect(await upracDatabazu(db(), TERAZ)).toEqual({ davky: 0, navrhy: 0 })
+    expect(await upracDatabazu(db(), TERAZ)).toEqual({ davky: 0, navrhy: 0, obrazky: 0 })
   })
 
   it('skript db:uprac --test beží ako samostatný proces a vypíše počty', async () => {

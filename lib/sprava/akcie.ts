@@ -16,6 +16,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { formatujCas } from '@/lib/store/texty'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B } from '@/lib/subory'
+import { HLASKY_OBRAZKA, MAX_OBRAZOK_B, overObrazok } from '@/lib/cennik/obrazok'
 import { chyba, type Odpoved } from '@/lib/data/odpovede'
 import {
   archivujPolozkyCennikaDb,
@@ -68,6 +69,7 @@ import {
   zobrazenieKonfiguratorovDb,
   zoradKonfiguratoryDb,
 } from '@/lib/data/sprava/konfiguratory'
+import { nastavObrazokPolozkyDb, ulozObrazokCennikaDb } from '@/lib/data/sprava/obrazky'
 import { nacitajTextyPonukyDb, ulozTextyPonukyDb } from '@/lib/data/sprava/ponuka'
 import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy, zapisZKonfiguratora } from '@/lib/data/sprava/pristup'
 import { OdkazNeulozeny, ulozDoCennikaDb } from '@/lib/data/sprava/zakazka'
@@ -241,6 +243,42 @@ export async function duplikujPolozkuCennika(id: string): Promise<Odpoved<{ polo
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     const nova = await db().transaction((tx) => duplikujPolozkuCennikaDb(tx, id, kontext(admin.id, 'cennik.duplikuj')))
     return detailAleboChyba(nova)
+  })
+}
+
+/**
+ * Obrázok položky cenníka (formulár: `id` položky, `obrazok` = súbor, `verzia` = verzia riadku, ktorú obrazovka
+ * zobrazila). Prehliadač ho pred odoslaním zmenší; server typ (JPEG, PNG, WebP) určí z obsahu, overí veľkosť do 1 MB
+ * a rozmery z hlavičky a uloží ho podľa obsahu. Nahradí doterajší obrázok položky – Admin.
+ */
+export async function nahrajObrazokPolozky(formular: FormData): Promise<Odpoved<{ polozka: DetailPolozkyCennika }>> {
+  return zapisSpravy('nahrajObrazokPolozky', async (admin) => {
+    const id = formular.get('id')
+    if (typeof id !== 'string' || !idSpravySchema.safeParse(id).success) return NEEXISTUJE
+    const textVerzie = formular.get('verzia')
+    const verzia = textVerzie === null || textVerzie === '' ? undefined : Number(textVerzie)
+    if (!platnaVerzia(verzia)) return ZLA_VERZIA
+    const subor = formular.get('obrazok')
+    if (!(subor instanceof Blob) || subor.size === 0) return chyba('neplatne', HLASKY_OBRAZKA.prazdny, { pole: 'obrazok' })
+    if (subor.size > MAX_OBRAZOK_B) return chyba('neplatne', HLASKY_OBRAZKA.velky, { pole: 'obrazok' })
+    const data = Buffer.from(await subor.arrayBuffer())
+    const o = overObrazok(data)
+    if (!o.ok) return chyba('neplatne', o.sprava, { pole: 'obrazok' })
+    await db().transaction(async (tx) => {
+      const obrazokId = await ulozObrazokCennikaDb(tx, { typ: o.typ, data, sirka: o.sirka, vyska: o.vyska })
+      await nastavObrazokPolozkyDb(tx, id, obrazokId, kontext(admin.id, 'cennik.obrazok'), verzia)
+    })
+    return detailAleboChyba(id)
+  })
+}
+
+/** Odstráni obrázok položky cenníka (v sklade ostane, kým ho nezmaže upratovanie, ak ho nemá iná položka) – Admin. */
+export async function odstranObrazokPolozky(id: string, ocakavanaVerzia?: number): Promise<Odpoved<{ polozka: DetailPolozkyCennika }>> {
+  return zapisSpravy('odstranObrazokPolozky', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    await db().transaction((tx) => nastavObrazokPolozkyDb(tx, id, null, kontext(admin.id, 'cennik.obrazok'), ocakavanaVerzia))
+    return detailAleboChyba(id)
   })
 }
 

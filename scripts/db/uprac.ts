@@ -1,5 +1,6 @@
-// Upratovanie databázy: zmaže uložené dávky (idempotencia ukladania) staršie než 30 dní a prijaté / zamietnuté
-// AI návrhy rozhodnuté pred viac než 180 dňami; vypíše počty. Nič iné (lib/db/upratovanie.ts).
+// Upratovanie databázy: zmaže uložené dávky (idempotencia ukladania) staršie než 30 dní, prijaté / zamietnuté
+// AI návrhy rozhodnuté pred viac než 180 dňami a obrázky cenníka, ktoré nemá žiadna položka; vypíše počty. Nič iné
+// (lib/db/upratovanie.ts).
 //   corepack pnpm db:uprac          → DATABASE_URL (ostrá databáza; spúšťa ho scripts/zaloha.sh po úspešnej zálohe)
 //   corepack pnpm db:uprac --test   → DATABASE_URL_TEST
 // Beží priamo v Node 22 (type stripping), .env načíta --env-file-if-exists (premenné prostredia majú prednosť).
