@@ -123,8 +123,11 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const odoslat = useRef<HTMLButtonElement>(null)
   const vetaRef = useRef<HTMLDivElement>(null)
   const koren = useRef<HTMLDivElement>(null)
-  // kam dať focus po najbližšom vykreslení (prvok, z ktorého čin prišiel, zanikol)
-  const fokusPo = useRef<string | null>(null)
+  // kam dať focus, keď sa prvok vykreslí (prvok, z ktorého čin prišiel, zanikol); po 5 s sa zabudne
+  const fokusPo = useRef<{ selektor: string; do: number } | null>(null)
+  const fokusNa = (selektor: string) => {
+    fokusPo.current = { selektor, do: Date.now() + 5000 }
+  }
   const fokusNaVetu = useRef(false)
 
   const pracuje = hlasenie?.druh === 'pracuje'
@@ -138,8 +141,9 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   useEffect(() => {
     const ciel = fokusPo.current
     if (!ciel) return
-    fokusPo.current = null
-    koren.current?.querySelector<HTMLElement>(ciel)?.focus()
+    const prvok = koren.current?.querySelector<HTMLElement>(ciel.selektor)
+    if (prvok) prvok.focus()
+    if (prvok || Date.now() > ciel.do) fokusPo.current = null
   })
   // po odoslaní ide focus na vetu odoslanej verzie (tlačidlo „Odoslať klientovi“ zmizne)
   useEffect(() => {
@@ -155,11 +159,11 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
     const nazov = oznacenieKonfiguratora(r)
     if (vPonuke) {
       // tlačidlo „Zapnúť“ zanikne – focus na Upraviť v jeho riadku zoznamu
-      fokusPo.current = `[data-rz="obsah-ponuky"] li[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] li[data-modul="${r.kod}"] button`
+      fokusNa(`[data-rz="obsah-ponuky"] li[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] li[data-modul="${r.kod}"] button`)
       setHlasenie({ druh: 'ok', text: `${nazov} je späť v ponuke.` })
     } else {
       // riadok zanikne – focus na riadok „Vypnuté z ponuky“, kam sa konfigurátor presunul
-      fokusPo.current = '[data-rz="vypnute-z-ponuky"] button'
+      fokusNa('[data-rz="vypnute-z-ponuky"] button')
       setHlasenie({ druh: 'ok', text: `${nazov} je vypnutý z ponuky – položky ostali v zákazke.`, akcia: { text: 'Vrátiť', onClick: () => zmenVPonuke(r, true) } })
     }
   }
@@ -176,7 +180,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
       case 'splatky':
         setTextyOtvorene(true)
         setOtvoreneTexty((o) => new Set([...o, b.kod]))
-        fokusPo.current = `[data-splatky="${b.kod}"] [data-k="pl:0"], [data-splatky="${b.kod}"] [data-rz="pridat-splatku"]`
+        fokusNa(`[data-splatky="${b.kod}"] [data-k="pl:0"], [data-splatky="${b.kod}"] [data-rz="pridat-splatku"]`)
         return
       case 'prirazka':
         setDialog({ druh: 'prirazka', kod: b.kod })
@@ -210,7 +214,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
     const o = await vytvorNovuVerziu(karta.id)
     if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
     setHlasenie({ druh: 'ok', text: `Vytvorená verzia ${o.cislo} (kópia poslednej) – je otvorená na úpravy.` })
-    fokusPo.current = '[data-rz="odoslat-klientovi"]'
+    fokusNa('[data-rz="odoslat-klientovi"]')
     router.refresh()
   }
 
