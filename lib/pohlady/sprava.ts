@@ -1,16 +1,17 @@
 /**
- * Časť Správa (Koncept 2 §4): zoznam obrazoviek – JEDINÉ miesto, z ktorého sa kreslí bočná navigácia Správy, úvodná
- * stránka `/sprava` (karty s popisom), položka „Správa“ v hlavnej navigácii a ciele v palete Ctrl K.
+ * Časť Správa (Koncept 3 §4.7): zoznam obrazoviek – JEDINÉ miesto, z ktorého sa kreslí bočné menu Správy (tri tiché
+ * skupiny Cenník · Konfigurátory · Firma), položka „Správa“ v hornej lište a ciele v palete Ctrl K.
  *
  * Nová obrazovka Správy = nový priečinok trasy `app/(rozpocet)/sprava/<kluc>/page.tsx` a jeden riadok v
- * `OBRAZOVKY_SPRAVY` (poradie riadkov = poradie v navigácii). Počet na karte úvodnej stránky je voliteľný – doplní
- * sa v `app/(rozpocet)/sprava/page.tsx` (`POCTY`), ak sa dá zistiť lacno.
+ * `OBRAZOVKY_SPRAVY` (poradie riadkov = poradie v menu, `skupina` = skupina menu). Kľúč je časť adresy – na
+ * `/sprava/cennik`, `/sprava/firma` … odkazujú aj iné obrazovky (Ponuka, Skladanie), preto sa pri premenovaní
+ * obrazovky nemení.
  *
- * `vidia` = roly, ktoré obrazovku vidia (v navigácii aj na adrese). Zapisovať v Správe smie iba Admin – to stráži
- * dátová vrstva každej obrazovky; Rozpočtár niektoré obrazovky iba číta (cenník, dodávatelia, číselníky).
- * Rola, ktorá nevidí žiadnu obrazovku, nevidí ani „Správa“ v hlavnej navigácii (Len na čítanie nikdy).
+ * `vidia` = roly, ktoré obrazovku vidia (v menu aj na adrese). Zapisovať v Správe smie iba Admin – to stráži
+ * dátová vrstva každej obrazovky; Rozpočtár niektoré obrazovky iba číta (cenník, dodávatelia, jednotky a miestnosti).
+ * Rola, ktorá nevidí žiadnu obrazovku, nevidí ani „Správa“ v hornej lište (Len na čítanie nikdy).
  *
- * Čisté údaje a funkcie bez servera – používa ich klient (navigácia, paleta) aj server (stránky, stráž).
+ * Čisté údaje a funkcie bez servera – používa ich klient (menu, paleta) aj server (stránky, stráž).
  */
 import type { Rola } from '@/lib/auth/role'
 import { plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
@@ -18,53 +19,70 @@ import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { formatujCas } from '@/lib/store/texty'
 
+/** Skupina menu Správy (Koncept 3 §4.7). */
+export type SkupinaSpravy = 'cennik' | 'konfiguratory' | 'firma'
+
+/** Skupiny menu v poradí s tichým názvom. */
+export const SKUPINY_SPRAVY: readonly { kluc: SkupinaSpravy; nazov: string }[] = [
+  { kluc: 'cennik', nazov: 'Cenník' },
+  { kluc: 'konfiguratory', nazov: 'Konfigurátory' },
+  { kluc: 'firma', nazov: 'Firma' },
+]
+
 export type ObrazovkaSpravy = {
   /** kľúč = posledná časť trasy (`/sprava/<kluc>`) */
   kluc: string
-  /** názov v navigácii a nadpis obrazovky */
+  /** názov v menu a nadpis obrazovky */
   nazov: string
-  /** jedna veta na karte úvodnej stránky a pod nadpisom obrazovky */
+  /** jedna veta pod nadpisom obrazovky */
   popis: string
+  /** skupina menu */
+  skupina: SkupinaSpravy
   /** roly, ktoré obrazovku vidia */
   vidia: readonly Rola[]
   /** štítok v palete Ctrl K (1–3 znaky) */
   tag: string
 }
 
-/** Obrazovky Správy v poradí navigácie (Koncept 2 §4 a §7.2). */
+/** Obrazovky Správy v poradí menu (Koncept 3 §4.7). */
 export const OBRAZOVKY_SPRAVY = [
   {
     kluc: 'cennik',
-    nazov: 'Cenník',
-    popis: 'Položky, z ktorých sa skladajú konfigurátory: nákup, predaj a história cien, dodávatelia, import a export.',
+    nazov: 'Položky a ceny',
+    popis: 'Položky, z ktorých sa skladajú konfigurátory: ceny a ich história, import a export.',
+    skupina: 'cennik',
     vidia: ['admin', 'rozpoctar'],
     tag: 'C',
   },
   {
+    kluc: 'dodavatelia',
+    nazov: 'Dodávatelia',
+    popis: 'Firmy, od ktorých nakupujete: kontakty, rabat a ich položky v cenníku.',
+    skupina: 'cennik',
+    vidia: ['admin', 'rozpoctar'],
+    tag: 'D',
+  },
+  {
     kluc: 'ceny',
     nazov: 'Ceny a prirážky',
-    popis: 'Pravidlá cien na jednom mieste: prirážky firmy aj konfigurátorov, sadzba DPH, rabaty dodávateľov a upozornenie na starú cenu.',
+    popis: 'Prirážky firmy aj konfigurátorov, sadzba DPH, rabaty dodávateľov a upozornenie na starú cenu.',
+    skupina: 'cennik',
     vidia: ['admin'],
     tag: '%',
   },
   {
     kluc: 'konfiguratory',
     nazov: 'Konfigurátory',
-    popis: 'Každý konfigurátor zvlášť: dlaždica na rozcestníku, prirážky, kroky, položky a texty novej zákazky.',
+    popis: 'Položky, zostavy, kroky, prirážka a texty ponuky každého konfigurátora.',
+    skupina: 'konfiguratory',
     vidia: ['admin'],
     tag: 'K',
   },
   {
-    kluc: 'dodavatelia',
-    nazov: 'Dodávatelia',
-    popis: 'Firmy, od ktorých nakupujete: kontakty, IČO, rabat a ich položky v cenníku.',
-    vidia: ['admin', 'rozpoctar'],
-    tag: 'D',
-  },
-  {
     kluc: 'ciselniky',
-    nazov: 'Číselníky',
-    popis: 'Merné jednotky, kroky konfigurátorov a miestnosti, z ktorých sa skladajú nové zákazky.',
+    nazov: 'Jednotky a miestnosti',
+    popis: 'Merné jednotky položiek a miestnosti, z ktorých sa skladá nová zákazka.',
+    skupina: 'konfiguratory',
     vidia: ['admin', 'rozpoctar'],
     tag: '#',
   },
@@ -72,6 +90,7 @@ export const OBRAZOVKY_SPRAVY = [
     kluc: 'firma',
     nazov: 'Firma a ponuka',
     popis: 'Údaje firmy a logo do PDF ponuky, úvod a záver ponuky a jej platnosť.',
+    skupina: 'firma',
     vidia: ['admin'],
     tag: 'F',
   },
@@ -79,6 +98,7 @@ export const OBRAZOVKY_SPRAVY = [
     kluc: 'pouzivatelia',
     nazov: 'Používatelia',
     popis: 'Prístupy kolegov: založenie s dočasným heslom, rola, reset hesla a deaktivácia.',
+    skupina: 'firma',
     vidia: ['admin'],
     tag: '@',
   },
@@ -86,6 +106,7 @@ export const OBRAZOVKY_SPRAVY = [
     kluc: 'ai',
     nazov: 'AI',
     popis: 'Asistent AI pre celú aplikáciu: vypínač, denné limity, stav kľúča a spotreba.',
+    skupina: 'firma',
     vidia: ['admin'],
     tag: 'AI',
   },
@@ -93,6 +114,7 @@ export const OBRAZOVKY_SPRAVY = [
     kluc: 'historia',
     nazov: 'História zmien',
     popis: 'Kto, kedy a čo zmenil v zákazkách, cenníku a Správe – so starou a novou hodnotou.',
+    skupina: 'firma',
     vidia: ['admin'],
     tag: 'H',
   },
@@ -109,9 +131,20 @@ export function obrazovkaSpravy(kluc: KlucSpravy): ObrazovkaSpravy {
   return OBRAZOVKY_SPRAVY.find((o) => o.kluc === kluc) as ObrazovkaSpravy
 }
 
-/** Obrazovky, ktoré rola vidí (v poradí navigácie). */
+/** Obrazovky, ktoré rola vidí (v poradí menu). */
 export function obrazovkySpravy(rola: Rola): ObrazovkaSpravy[] {
   return OBRAZOVKY_SPRAVY.filter((o) => (o.vidia as readonly Rola[]).includes(rola))
+}
+
+/** Menu Správy pre rolu: skupiny s obrazovkami, ktoré rola vidí (prázdne skupiny vynechané). */
+export function skupinySpravy(rola: Rola): { kluc: SkupinaSpravy; nazov: string; obrazovky: ObrazovkaSpravy[] }[] {
+  const vidi = obrazovkySpravy(rola)
+  return SKUPINY_SPRAVY.map((s) => ({ ...s, obrazovky: vidi.filter((o) => o.skupina === s.kluc) })).filter((s) => s.obrazovky.length > 0)
+}
+
+/** Prvá obrazovka, ktorú rola vidí (úvod `/sprava` na ňu presmeruje); bez oprávnenia null. */
+export function prvaObrazovkaSpravy(rola: Rola): KlucSpravy | null {
+  return (obrazovkySpravy(rola)[0]?.kluc as KlucSpravy | undefined) ?? null
 }
 
 /** Smie rola vidieť obrazovku? (stránka Správy bez oprávnenia ukáže „Nemáte oprávnenie“) */
@@ -119,7 +152,7 @@ export function smieVidietSpravu(kluc: KlucSpravy, rola: Rola): boolean {
   return (obrazovkaSpravy(kluc).vidia as readonly Rola[]).includes(rola)
 }
 
-/** „Správa“ v hlavnej navigácii a palete: iba rola, ktorá vidí aspoň jednu obrazovku. */
+/** „Správa“ v hornej lište a palete: iba rola, ktorá vidí aspoň jednu obrazovku. */
 export function vidiSpravu(rola: Rola): boolean {
   return obrazovkySpravy(rola).length > 0
 }
@@ -130,14 +163,22 @@ export function klucZCesty(cesta: string): string | null {
   return zhoda?.kluc ?? null
 }
 
-/** Obrazovky Správy v palete Ctrl K – ukážu sa až pri hľadaní (prázdna paleta ostáva podľa dizajnu). */
+/** Názov skupiny menu (pre druh v palete). */
+function nazovSkupiny(kluc: SkupinaSpravy): string {
+  return SKUPINY_SPRAVY.find((s) => s.kluc === kluc)?.nazov ?? ''
+}
+
+/**
+ * Obrazovky Správy v palete Ctrl K po skupinách menu („Správa · Cenník“) – ukážu sa až pri hľadaní (prázdna paleta
+ * ukazuje cestu zákazky).
+ */
 export function polozkySpravyVPalete(rola: Rola): PolozkaPalety[] {
   return obrazovkySpravy(rola).map((o) => ({
     id: `sprava-${o.kluc}`,
     tag: o.tag,
     nazov: o.nazov,
-    druh: 'Správa',
-    skupina: 'rezia',
+    druh: `Správa · ${nazovSkupiny(o.skupina)}`,
+    kluceHladania: `správa ${nazovSkupiny(o.skupina)}`,
     odZnakov: 1,
     ciel: { href: trasaSpravy(o.kluc as KlucSpravy) },
   }))

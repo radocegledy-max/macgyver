@@ -7,6 +7,8 @@ import {
   obrazovkySpravy,
   OBRAZOVKY_SPRAVY,
   polozkySpravyVPalete,
+  prvaObrazovkaSpravy,
+  skupinySpravy,
   smieVidietSpravu,
   textPoctuCiselnikov,
   textPoctuDodavatelov,
@@ -29,14 +31,33 @@ describe('zoznam obrazoviek Správy', () => {
       expect(o.kluc).toMatch(/^[a-z0-9-]+$/)
       expect(o.vidia).toContain('admin')
       expect(o.popis.length).toBeGreaterThan(20)
+      expect(o.popis.endsWith('.')).toBe(true)
       expect(o.tag.length).toBeLessThanOrEqual(3)
     }
     expect(trasaSpravy('firma')).toBe('/sprava/firma')
     expect(obrazovkaSpravy('pouzivatelia').nazov).toBe('Používatelia')
+    expect(obrazovkaSpravy('cennik').nazov).toBe('Položky a ceny')
+    expect(obrazovkaSpravy('ciselniky').nazov).toBe('Jednotky a miestnosti')
   })
 
-  it('Admin vidí všetko; Rozpočtár iba dodávateľov a číselníky (na čítanie); Len na čítanie Správu nevidí', () => {
-    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'ceny', 'konfiguratory', 'dodavatelia', 'ciselniky', 'firma', 'pouzivatelia', 'ai', 'historia'])
+  it('menu v troch skupinách v poradí Konceptu 3 §4.7', () => {
+    expect(skupinySpravy('admin').map((s) => [s.nazov, s.obrazovky.map((o) => o.nazov)])).toEqual([
+      ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
+      ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
+      ['Firma', ['Firma a ponuka', 'Používatelia', 'AI', 'História zmien']],
+    ])
+    expect(skupinySpravy('rozpoctar').map((s) => [s.nazov, s.obrazovky.map((o) => o.kluc)])).toEqual([
+      ['Cenník', ['cennik', 'dodavatelia']],
+      ['Konfigurátory', ['ciselniky']],
+    ])
+    expect(skupinySpravy('citatel')).toEqual([])
+    expect(prvaObrazovkaSpravy('admin')).toBe('cennik')
+    expect(prvaObrazovkaSpravy('rozpoctar')).toBe('cennik')
+    expect(prvaObrazovkaSpravy('citatel')).toBeNull()
+  })
+
+  it('Admin vidí všetko; Rozpočtár iba cenník, dodávateľov a jednotky (na čítanie); Len na čítanie Správu nevidí', () => {
+    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ceny', 'konfiguratory', 'ciselniky', 'firma', 'pouzivatelia', 'ai', 'historia'])
     expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky'])
     expect(obrazovkySpravy('citatel')).toEqual([])
     expect(vidiSpravu('admin')).toBe(true)
@@ -63,20 +84,20 @@ describe('zoznam obrazoviek Správy', () => {
     expect(klucZCesty('/zakazky')).toBeNull()
   })
 
-  it('paleta: obrazovky Správy podľa roly, až pri hľadaní', () => {
+  it('paleta: obrazovky Správy podľa roly po skupinách menu, až pri hľadaní', () => {
     const p = polozkySpravyVPalete('admin')
     expect(p.map((x) => [x.tag, x.nazov, x.druh, x.odZnakov, 'href' in x.ciel ? x.ciel.href : ''])).toEqual([
-      ['C', 'Cenník', 'Správa', 1, '/sprava/cennik'],
-      ['%', 'Ceny a prirážky', 'Správa', 1, '/sprava/ceny'],
-      ['K', 'Konfigurátory', 'Správa', 1, '/sprava/konfiguratory'],
-      ['D', 'Dodávatelia', 'Správa', 1, '/sprava/dodavatelia'],
-      ['#', 'Číselníky', 'Správa', 1, '/sprava/ciselniky'],
-      ['F', 'Firma a ponuka', 'Správa', 1, '/sprava/firma'],
-      ['@', 'Používatelia', 'Správa', 1, '/sprava/pouzivatelia'],
-      ['AI', 'AI', 'Správa', 1, '/sprava/ai'],
-      ['H', 'História zmien', 'Správa', 1, '/sprava/historia'],
+      ['C', 'Položky a ceny', 'Správa · Cenník', 1, '/sprava/cennik'],
+      ['D', 'Dodávatelia', 'Správa · Cenník', 1, '/sprava/dodavatelia'],
+      ['%', 'Ceny a prirážky', 'Správa · Cenník', 1, '/sprava/ceny'],
+      ['K', 'Konfigurátory', 'Správa · Konfigurátory', 1, '/sprava/konfiguratory'],
+      ['#', 'Jednotky a miestnosti', 'Správa · Konfigurátory', 1, '/sprava/ciselniky'],
+      ['F', 'Firma a ponuka', 'Správa · Firma', 1, '/sprava/firma'],
+      ['@', 'Používatelia', 'Správa · Firma', 1, '/sprava/pouzivatelia'],
+      ['AI', 'AI', 'Správa · Firma', 1, '/sprava/ai'],
+      ['H', 'História zmien', 'Správa · Firma', 1, '/sprava/historia'],
     ])
-    expect(polozkySpravyVPalete('rozpoctar').map((x) => x.nazov)).toEqual(['Cenník', 'Dodávatelia', 'Číselníky'])
+    expect(polozkySpravyVPalete('rozpoctar').map((x) => x.nazov)).toEqual(['Položky a ceny', 'Dodávatelia', 'Jednotky a miestnosti'])
     expect(polozkySpravyVPalete('citatel')).toEqual([])
   })
 })
