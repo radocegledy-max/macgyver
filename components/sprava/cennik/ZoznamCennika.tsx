@@ -101,7 +101,7 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
   const stlpcov = upravy ? 7 : 6
 
   return (
-    <BoxTabulky nazov="Položky cenníka">
+    <BoxTabulky nazov="Tabuľka položiek cenníka">
       <table className={cx(TABULKA.tabulka, 'min-w-[760px]')} data-rz="tabulka-cennika">
         <caption className="sr-only">Položky cenníka podľa konfigurátora a sekcie</caption>
         <thead>

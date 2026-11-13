@@ -6,14 +6,15 @@ import { Icon } from '@/components/ui/Icon'
 import { useVratenie, zrusVratenie } from '@/lib/sprievodca/vratenie'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 
-const AKCIA = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold underline underline-offset-2'
+const AKCIA = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold underline underline-offset-2'
 
 type Stav = { druh: 'vracia' | 'vratene' | 'chyba'; text: string }
 
 /**
- * Nenápadná hláška na rozcestníku hneď po založení rozpočtu zo sprievodcu: „Rozpočet založený podľa plánu“ so „Späť“,
- * ktoré plán jedným krokom vráti (`obchod.vykonaj(inverzne)` – jedna dávka; nová zákazka ostane prázdna, aktívna).
- * Dizajn ju nemá – tichý riadok `role="status"` ako hlášky ukladania (R28), nad hero rozcestníka.
+ * Nenápadná hláška na kroku 1 hneď po založení zákazky zo sprievodcu: „Zákazka je založená podľa plánu“ so „Späť“,
+ * ktoré plán jedným krokom vráti (`obchod.vykonaj(inverzne)` – jedna dávka; nová zákazka ostane prázdna, aktívna)
+ * a „Zavrieť“. Tichý riadok `role="status"` v šírke obsahu (960 px) nad obrazovkou kroku: úspech na ploche
+ * `profit-soft`, chyba na `error-soft`.
  *
  * Ukáže sa iba nad zákazkou, ktorú sprievodca práve založil (`verziaId` zo servera), kým v nej nikto nič nezmenil.
  */
@@ -25,7 +26,7 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
   const [stav, setStav] = useState<Stav | null>(null)
   const nasa = vratenie !== null && vratenie.verziaId === verziaId
 
-  // iná zmena v novej zákazke → vrátiť plán jedným krokom už nejde (Späť je v konfigurátore)
+  // iná zmena v novej zákazke → vrátiť plán jedným krokom už nejde (Vrátiť zmenu je v lište)
   useEffect(() => {
     if (nasa && stav === null && zmeny > 0) zrusVratenie()
   }, [nasa, stav, zmeny])
@@ -43,7 +44,7 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
     setStav({ druh: 'vracia', text: 'Vraciam plán…' })
     await obchod.cakajNaUlozenie()
     const u = obchod.stav().ukladanie
-    setStav(u.stav === 'ulozene' ? { druh: 'vratene', text: 'Plán je vrátený – rozpočet je prázdny.' } : { druh: 'chyba', text: u.sprava })
+    setStav(u.stav === 'ulozene' ? { druh: 'vratene', text: 'Plán je vrátený – zákazka je prázdna.' } : { druh: 'chyba', text: u.sprava })
   }
 
   function zavriet() {
@@ -51,7 +52,7 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
     setStav(null)
   }
 
-  const text = stav?.text ?? 'Rozpočet založený podľa plánu'
+  const text = stav?.text ?? 'Zákazka je založená podľa plánu.'
   return (
     <div role="status" data-rz="hlaska-planu" data-stav={stav?.druh ?? (viditelna ? 'zalozene' : undefined)}>
       {viditelna && (
@@ -62,7 +63,7 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
               stav?.druh === 'chyba' ? 'bg-error-soft text-error' : 'bg-profit-soft text-profit',
             )}
           >
-            <span className="min-w-0 flex-1 py-1.5">{text}</span>
+            <span className="min-w-0 flex-1 py-2.5">{text}</span>
             {nasa && stav === null && (
               <button type="button" onClick={spat} className={AKCIA}>
                 <Icon name="vratit" />

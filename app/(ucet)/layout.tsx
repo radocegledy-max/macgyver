@@ -1,15 +1,11 @@
 import type { ReactNode } from 'react'
-import { HlavickaUctu } from '@/components/ucet/HlavickaUctu'
+import { RamUctu } from '@/components/ucet/RamUctu'
 
 /**
- * Obrazovky prihlásenia mimo shellu aplikácie (/prihlasenie, /zmena-hesla). Môj účet (/ucet) je v shelli
- * (app/(rozpocet)/ucet). Layout sám nič nestráži, lebo /prihlasenie je verejné – každá stránka volá svoju stráž.
+ * Obrazovky prihlásenia mimo rámu aplikácie (/prihlasenie, /zmena-hesla): jeden úzky stĺpec v strede (`RamUctu`).
+ * Môj účet (/ucet) je v ráme aplikácie (app/(rozpocet)/ucet). Layout sám nič nestráži, lebo /prihlasenie je verejné –
+ * každá stránka volá svoju stráž.
  */
 export default function LayoutUctu({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto flex min-h-screen w-full max-w-obsah flex-col px-4 md:px-6">
-      <HlavickaUctu />
-      {children}
-    </div>
-  )
+  return <RamUctu>{children}</RamUctu>
 }

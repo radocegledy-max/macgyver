@@ -1,10 +1,13 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { Stranka } from '@/components/ram/Stranka'
+import { ButtonLink } from '@/components/ui/Button'
+import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { DvojstupnoveOverenie } from '@/components/ucet/DvojstupnoveOverenie'
-import { FormularZmenyHesla } from '@/components/ucet/FormularZmenyHesla'
-import { KARTA } from '@/components/ucet/Pole'
 import { Relacie, type RelaciaNaZobrazenie } from '@/components/ucet/Relacie'
+import { TlacidloOdhlasenia } from '@/components/ucet/TlacidloOdhlasenia'
+import { ZmenaHesla } from '@/components/ucet/ZmenaHesla'
 import { NAZVY_ROL } from '@/lib/auth/role'
 import { auth } from '@/lib/auth/server'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
@@ -14,9 +17,23 @@ import { vidiSpravu } from '@/lib/pohlady/sprava'
 
 export const metadata: Metadata = { title: 'Môj účet' }
 
+/** Časť stránky: nadpis 18 px / 700 a obsah – časti oddeľuje medzera, nie karta (Koncept 3 §2). */
+function Cast({ id, nadpis, children }: { id: string; nadpis: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="mt-12">
+      <h2 id={id} className="text-lg font-bold text-ink">
+        {nadpis}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
 /**
- * Môj účet (R20) v shelli aplikácie (horná lišta, pätička): prihlasovacie údaje, zmena hesla, 2FA so záložnými kódmi,
- * prihlásené zariadenia, odhlásenie z ostatných zariadení a odhlásenie. /prihlasenie a /zmena-hesla ostávajú mimo shellu.
+ * Môj účet (R20, Koncept 3 §4.8) v ráme aplikácie: jeden stĺpec (640 px) – hlavička s menom a rolou, potom časti
+ * s nadpismi: prihlasovacie údaje, zmena hesla (zbalená za tlačidlom), dvojstupňové overenie so záložnými kódmi,
+ * prihlásené zariadenia s odhlásením z ostatných a na konci Odhlásiť sa. Tmavý režim je v ponuke účtu v lište (na
+ * stránke nie je). /prihlasenie a /zmena-hesla sú mimo rámu.
  */
 export default async function StrankaUctu() {
   const pouzivatel = await vyzadujPouzivatela()
@@ -31,58 +48,45 @@ export default async function StrankaUctu() {
       ip: r.ipAddress ?? 'IP neznáma',
       posledna: formatCasu(r.updatedAt),
     }))
+  const rola = NAZVY_ROL[pouzivatel.rola]
 
   return (
-    <main data-g="rezia" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
-      <p className="text-sm font-medium text-ink-2">
-        Účet · {NAZVY_ROL[pouzivatel.rola]}
-        {vidiSpravu(pouzivatel.rola) && (
-          <>
-            {' · '}
-            <Link href={TRASY.sprava} className="rounded-md underline-offset-2 hover:text-ink hover:underline">
-              Správa aplikácie
-            </Link>
-          </>
-        )}
-      </p>
-      <h1 className="mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]">Môj účet</h1>
-      <div className="mt-8 grid items-start gap-4 lg:grid-cols-2">
-        <div className="grid gap-4">
-          <section aria-labelledby="ucet-udaje" className={KARTA}>
-            <h2 id="ucet-udaje" className="font-display text-lg font-bold tracking-tight">
-              Prihlasovacie údaje
-            </h2>
-            <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
-              <dt className="text-ink-2">Meno</dt>
-              <dd className="font-semibold">{pouzivatel.meno}</dd>
-              <dt className="text-ink-2">E-mail</dt>
-              <dd className="break-all font-semibold">{pouzivatel.email}</dd>
-              <dt className="text-ink-2">Rola</dt>
-              <dd className="font-semibold">{NAZVY_ROL[pouzivatel.rola]}</dd>
-            </dl>
-          </section>
-          <section aria-labelledby="ucet-heslo" className={KARTA}>
-            <h2 id="ucet-heslo" className="mb-4 font-display text-lg font-bold tracking-tight">
-              Zmena hesla
-            </h2>
-            <FormularZmenyHesla vynutena={false} />
-          </section>
-        </div>
-        <div className="grid gap-4">
-          <section aria-labelledby="ucet-2fa" className={KARTA}>
-            <h2 id="ucet-2fa" className="mb-2 font-display text-lg font-bold tracking-tight">
-              Dvojstupňové overenie
-            </h2>
-            <DvojstupnoveOverenie zapnute={pouzivatel.dvojfaktor} />
-          </section>
-          <section aria-labelledby="ucet-zariadenia" className={KARTA}>
-            <h2 id="ucet-zariadenia" className="font-display text-lg font-bold tracking-tight">
-              Prihlásené zariadenia
-            </h2>
-            <Relacie relacie={relacie} />
-          </section>
+    <Stranka>
+      <div className="max-w-[640px]">
+        <HlavickaObrazovky nadpis="Môj účet" popis={`${pouzivatel.meno} · ${rola}`} />
+
+        <Cast id="ucet-udaje" nadpis="Prihlasovacie údaje">
+          <dl className="mt-4 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-8 gap-y-2">
+            <dt className="text-ink-2">Meno</dt>
+            <dd className="font-semibold">{pouzivatel.meno}</dd>
+            <dt className="text-ink-2">E-mail</dt>
+            <dd className="font-semibold [overflow-wrap:anywhere]">{pouzivatel.email}</dd>
+            <dt className="text-ink-2">Rola</dt>
+            <dd className="font-semibold">{rola}</dd>
+          </dl>
+          {vidiSpravu(pouzivatel.rola) && (
+            <ButtonLink href={TRASY.sprava} variant="link" size="tight" className="mt-2 -ml-2">
+              Otvoriť Správu
+            </ButtonLink>
+          )}
+        </Cast>
+
+        <Cast id="ucet-heslo" nadpis="Zmena hesla">
+          <ZmenaHesla />
+        </Cast>
+
+        <Cast id="ucet-2fa" nadpis="Dvojstupňové overenie">
+          <DvojstupnoveOverenie zapnute={pouzivatel.dvojfaktor} />
+        </Cast>
+
+        <Cast id="ucet-zariadenia" nadpis="Prihlásené zariadenia">
+          <Relacie relacie={relacie} />
+        </Cast>
+
+        <div className="mt-12">
+          <TlacidloOdhlasenia variant="secondary" />
         </div>
       </div>
-    </main>
+    </Stranka>
   )
 }
