@@ -9,6 +9,7 @@ import { zoznamPouzivatelov } from '@/lib/data/pouzivatelia'
 import { chybajuceUdajeFirmy } from '@/lib/nastavenia/vstupy'
 import {
   obrazovkySpravy,
+  textPravidielCien,
   textPoctuCiselnikov,
   textPoctuDodavatelov,
   textPoctuKonfiguratorov,
@@ -68,6 +69,12 @@ const POCTY: Partial<Record<KlucSpravy, Pocet>> = {
   konfiguratory: async () => {
     const v = await nastaveniaKonfiguratorov()
     return v.ok ? textPoctuKonfiguratorov(v.moduly) : null
+  },
+  ceny: async () => {
+    const [n, k] = await Promise.all([nastavenia(), nastaveniaKonfiguratorov()])
+    if (!n.ok) return null
+    const vlastnych = k.ok ? k.moduly.filter((m) => m.predvolenaPrirazka !== null || m.minimalnaPrirazka !== null).length : 0
+    return textPravidielCien(n.nastavenia.rozpocty, vlastnych)
   },
   historia: async () => {
     const v = await historiaZmien({ naStranu: 1 })

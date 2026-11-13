@@ -13,8 +13,10 @@ import {
   textPoctuKonfiguratorov,
   textPoctuPouzivatelov,
   textPoslednejZmeny,
+  textPravidielCien,
   textStavuAi,
   textUdajovFirmy,
+  trasaKonfiguratora,
   trasaSpravy,
   vidiSpravu,
 } from './sprava'
@@ -34,7 +36,7 @@ describe('zoznam obrazoviek Správy', () => {
   })
 
   it('Admin vidí všetko; Rozpočtár iba dodávateľov a číselníky (na čítanie); Len na čítanie Správu nevidí', () => {
-    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky', 'konfiguratory', 'pouzivatelia', 'firma', 'ai', 'historia'])
+    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'ceny', 'konfiguratory', 'dodavatelia', 'ciselniky', 'firma', 'pouzivatelia', 'ai', 'historia'])
     expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky'])
     expect(obrazovkySpravy('citatel')).toEqual([])
     expect(vidiSpravu('admin')).toBe(true)
@@ -56,6 +58,8 @@ describe('zoznam obrazoviek Správy', () => {
     expect(klucZCesty('/sprava/pouzivatelia/novy')).toBe('pouzivatelia')
     expect(klucZCesty('/sprava')).toBeNull()
     expect(klucZCesty('/sprava/firmaX')).toBeNull()
+    expect(klucZCesty('/sprava/konfiguratory/stavba-praca')).toBe('konfiguratory')
+    expect(trasaKonfiguratora('dvere')).toBe('/sprava/konfiguratory/dvere')
     expect(klucZCesty('/zakazky')).toBeNull()
   })
 
@@ -63,11 +67,12 @@ describe('zoznam obrazoviek Správy', () => {
     const p = polozkySpravyVPalete('admin')
     expect(p.map((x) => [x.tag, x.nazov, x.druh, x.odZnakov, 'href' in x.ciel ? x.ciel.href : ''])).toEqual([
       ['C', 'Cenník', 'Správa', 1, '/sprava/cennik'],
+      ['%', 'Ceny a prirážky', 'Správa', 1, '/sprava/ceny'],
+      ['K', 'Konfigurátory', 'Správa', 1, '/sprava/konfiguratory'],
       ['D', 'Dodávatelia', 'Správa', 1, '/sprava/dodavatelia'],
       ['#', 'Číselníky', 'Správa', 1, '/sprava/ciselniky'],
-      ['K', 'Konfigurátory', 'Správa', 1, '/sprava/konfiguratory'],
-      ['@', 'Používatelia', 'Správa', 1, '/sprava/pouzivatelia'],
       ['F', 'Firma a ponuka', 'Správa', 1, '/sprava/firma'],
+      ['@', 'Používatelia', 'Správa', 1, '/sprava/pouzivatelia'],
       ['AI', 'AI', 'Správa', 1, '/sprava/ai'],
       ['H', 'História zmien', 'Správa', 1, '/sprava/historia'],
     ])
@@ -106,6 +111,8 @@ describe('texty na kartách úvodnej stránky', () => {
     const moduly = Array.from({ length: 18 }, (_, i) => ({ skryty: i < 2, predvoleneZapnuty: i !== 5 }))
     expect(t(textPoctuKonfiguratorov(moduly))).toBe('18 konfigurátorov · 2 skryté · 1 vypnutý v novej zákazke')
     expect(t(textPoctuKonfiguratorov(moduly.map(() => ({ skryty: false, predvoleneZapnuty: true }))))).toBe('18 konfigurátorov · všetky na rozcestníku')
+    expect(t(textPravidielCien({ predvolenaPrirazka: '0.2', minimalnaPrirazka: '0.15', sadzbaDph: '0.23' }, 2))).toBe('Prirážka 20 % · minimum 15 % · DPH 23 % · 2 konfigurátory s vlastnou')
+    expect(t(textPravidielCien({ predvolenaPrirazka: '0.225', minimalnaPrirazka: null, sadzbaDph: '0.2' }))).toBe('Prirážka 22,5 % · bez minima · DPH 20 %')
     expect(textPoslednejZmeny(null)).toBe('Zatiaľ bez zmien')
     expect(textPoslednejZmeny({ kedy: '2026-11-12T20:05:00.000Z', kto: { meno: 'Eva' } })).toBe('Posledná zmena 12. 11. 2026 o 21:05 · Eva')
     expect(textPoslednejZmeny({ kedy: '2026-11-12T20:05:00.000Z', kto: null })).toBe('Posledná zmena 12. 11. 2026 o 21:05')

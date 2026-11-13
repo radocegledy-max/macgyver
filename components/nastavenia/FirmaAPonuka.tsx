@@ -1,20 +1,19 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { PoleSpravy, TextSpravy } from '@/components/sprava/ciselniky/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { udajeNastaveni } from '@/lib/data/nastavenia'
 import type { NastaveniaAplikacie as Nastavenia } from '@/lib/nastavenia/vstupy'
-import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
+import { obrazovkaSpravy, textPravidielCien, trasaSpravy } from '@/lib/pohlady/sprava'
 import { ulozTextyPonuky } from '@/lib/sprava/akcie'
 import type { TextyPonuky } from '@/lib/sprava/typy'
 import { textyPonukySchema } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import { KartaFirmy } from './KartaFirmy'
-import { KartaRozpoctov } from './KartaRozpoctov'
 import { KARTA_SPRAVY, NADPIS_KARTY } from './spolocne'
 
 export type FirmaAPonukaProps = {
@@ -27,9 +26,9 @@ export type FirmaAPonukaProps = {
 
 /**
  * Správa · Firma a ponuka (Koncept 2 §4 – dnešné Nastavenia bez AI): karty Údaje firmy do PDF ponuky (logo, IČO …)
- * a Rozpočty (predvolená sadzba DPH, predvolená a minimálna prirážka) a Texty ponuky (úvod, záver, platnosť v dňoch).
- * Každá karta ukladá zvlášť; po uložení dostanú všetky čerstvú verziu riadku (súbežná úprava – nastavenia sú jeden
- * riadok). Od 1 280 px dva stĺpce (vedľa bočnej navigácie Správy), inak pod sebou.
+ * a Texty ponuky (úvod, záver, platnosť v dňoch). Sadzba DPH a prirážky sú na obrazovke Ceny a prirážky (§7.2) –
+ * tu je na ne odkaz s aktuálnymi hodnotami. Každá karta ukladá zvlášť; po uložení dostanú všetky čerstvú verziu
+ * riadku (súbežná úprava – nastavenia sú jeden riadok). Od 1 280 px dva stĺpce, inak pod sebou.
  */
 export function FirmaAPonuka({ nastavenia: pociatocne, texty, ukazkovePdf }: FirmaAPonukaProps) {
   const [nastavenia, setNastavenia] = useState(pociatocne)
@@ -47,7 +46,7 @@ export function FirmaAPonuka({ nastavenia: pociatocne, texty, ukazkovePdf }: Fir
           <KartaFirmy nastavenia={nastavenia} onUlozene={setNastavenia} ukazkovePdf={ukazkovePdf} />
         </div>
         <div className="grid min-w-0 gap-4">
-          <KartaRozpoctov nastavenia={nastavenia} onUlozene={setNastavenia} />
+          <KartaOdkazuNaCeny nastavenia={nastavenia} />
           <KartaTextovPonuky
             texty={texty}
             verziaRiadku={nastavenia.verziaRiadku}
@@ -60,6 +59,23 @@ export function FirmaAPonuka({ nastavenia: pociatocne, texty, ukazkovePdf }: Fir
         </div>
       </div>
     </div>
+  )
+}
+
+/** Sadzba DPH a prirážky sa presunuli na obrazovku Ceny a prirážky – tu ich aktuálne hodnoty a odkaz. */
+function KartaOdkazuNaCeny({ nastavenia }: { nastavenia: Nastavenia }) {
+  const id = useId()
+  return (
+    <section data-pcard aria-labelledby={`${id}-nadpis`} className={KARTA_SPRAVY} data-rz="odkaz-na-ceny">
+      <h2 id={`${id}-nadpis`} className={NADPIS_KARTY}>
+        Sadzba DPH a prirážky
+      </h2>
+      <p className="mt-1 text-sm text-ink-2">Pravidlá cien nových zákaziek – spoločné aj pre každý konfigurátor – sú teraz na jednom mieste.</p>
+      <p className="mt-3 rounded-2xl bg-card-2 px-3 py-2.5 text-sm font-semibold">{textPravidielCien(nastavenia.rozpocty)}</p>
+      <ButtonLink href={trasaSpravy('ceny')} variant="secondary" size="md" className="mt-3">
+        Otvoriť Ceny a prirážky
+      </ButtonLink>
+    </section>
   )
 }
 
