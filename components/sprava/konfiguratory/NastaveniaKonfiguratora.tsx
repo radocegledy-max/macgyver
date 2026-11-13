@@ -21,6 +21,7 @@ import type { DetailKonfiguratora, NastavenieKonfiguratora, SablonaSekcie } from
 import { MAX_POPIS_KONFIGURATORA, zmenyKonfiguratoraSchema, type VstupZmienKonfiguratora } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import type { DataObrazovkyCennika } from '../cennik/nacitanie'
+import { useStavZoServera } from '../useStavZoServera'
 import { chybyPoli } from '../ciselniky/spolocne'
 import { poliaCien, poliaZakladu, zmenenePolia, type PoliaCien, type PoliaZakladu } from './formular'
 import { PredvoleneTexty } from './PredvoleneTexty'
@@ -56,8 +57,9 @@ export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, ce
   const id = useId()
   const router = useRouter()
   const { ref } = useNabehStranky<HTMLDivElement>()
-  const [nastavenie, setNastavenie] = useState(detail.nastavenie)
-  const [sablony, setSablony] = useState(pociatocneSablony)
+  // zo servera po každom zápise (revalidatePath) aj po „Načítať znova“; lokálne hneď z odpovede zápisu
+  const [nastavenie, setNastavenie] = useStavZoServera(detail.nastavenie)
+  const [sablony, setSablony] = useStavZoServera(pociatocneSablony)
   const n = nastavenie
   const trasa = trasaKonfiguratora(n.kod)
 
@@ -130,11 +132,8 @@ export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, ce
             modulKod={n.kod}
             nazovModulu={n.nazov}
             sablony={sablony}
-            nastavModul={(nove) => {
-              setSablony(nove)
-              // filter sekcií v položkách nižšie berie šablónu zo servera
-              router.refresh()
-            }}
+            // filter sekcií v položkách nižšie berie šablónu zo servera – stránku obnoví zápis (revalidatePath)
+            nastavModul={setSablony}
             upravy
           />
         </div>

@@ -21,6 +21,7 @@ import type { CenyAPrirazky as Data, Dodavatel, NastavenieKonfiguratora, Pravidl
 import { MAX_MESIACOV_STAREJ_CENY, pravidlaCienSchema, type VstupPravidielCien } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import { chybyPoli } from '../ciselniky/spolocne'
+import { useStavZoServera } from '../useStavZoServera'
 
 const OBRAZOVKA = obrazovkaSpravy('ceny')
 
@@ -35,7 +36,7 @@ const vPoli = (x: Cislo | null) => (x === null ? '' : prirazkaVPoli(x))
  */
 export function CenyAPrirazky({ data }: { data: Data }) {
   const { ref } = useNabehStranky<HTMLDivElement>()
-  const [pravidla, setPravidla] = useState(data.pravidla)
+  const [pravidla, setPravidla] = useStavZoServera(data.pravidla)
   const zmenene = [formatujCas(pravidla.zmenene.kedy), pravidla.zmenene.kto].filter(Boolean).join(' · ')
 
   return (
@@ -118,7 +119,7 @@ function KartaPrirazok({ pravidla, onPravidla, konfiguratory: pociatocne }: Prop
   const id = useId()
   const [polia, setPolia] = useState({ predvolenaPrirazka: prirazkaVPoli(pravidla.predvolenaPrirazka), minimalnaPrirazka: vPoli(pravidla.minimalnaPrirazka) })
   const { uloz, chyby, setChyby, hlasenie } = useUlozeniePravidiel({ pravidla, onPravidla })
-  const [konfiguratory, setKonfiguratory] = useState(pociatocne)
+  const [konfiguratory, setKonfiguratory] = useStavZoServera(pociatocne)
   const zmeny: VstupPravidielCien = {}
   if (polia.predvolenaPrirazka.trim() !== prirazkaVPoli(pravidla.predvolenaPrirazka)) zmeny.predvolenaPrirazka = polia.predvolenaPrirazka
   if (polia.minimalnaPrirazka.trim() !== vPoli(pravidla.minimalnaPrirazka)) zmeny.minimalnaPrirazka = polia.minimalnaPrirazka
@@ -467,7 +468,7 @@ const STLPCE_DOD = 'md:grid-cols-[minmax(0,1fr)_160px_136px]'
 
 function KartaRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) {
   const id = useId()
-  const [dodavatelia, setDodavatelia] = useState(pociatocni)
+  const [dodavatelia, setDodavatelia] = useStavZoServera(pociatocni)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const sRabatom = dodavatelia.filter((x) => x.predvolenyRabat !== null).length
   const uloz = async (x: Dodavatel, text: string): Promise<string | null> => {
