@@ -278,7 +278,7 @@ test.describe('Admin', () => {
     const potvrdenie = akcie.getByRole('alertdialog')
     await overModalnePotvrdenie(page, potvrdenie, {
       nazov: `Zmazať položku „${nazov}“ natrvalo aj s históriou cien?`,
-      popis: 'Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju.',
+      popis: 'Nepoužíva ju žiadna zákazka ani zostava. Ak ju chcete iba skryť, archivujte ju.',
       tlacidla: ['Zmazať natrvalo', 'Nechať'],
     })
     // Esc zavrie potvrdenie, nie panel; „Zmazať“ (potvrdenie ho nahradilo) dostane focus späť
