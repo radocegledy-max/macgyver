@@ -38,6 +38,7 @@ import {
   vymeryNavrhu,
   zmenMnozstvo,
   zostavaZVyberu,
+  zostavyPasu,
   type PolozkaZostavy,
   type PravidloMnozstva,
   type RiadokZostavy,
@@ -498,6 +499,35 @@ describe('počet zostáv', () => {
     const n = rozvinZostavu(zostava, kontext())
     expect(textPoctu(n)).toBe('Násobí pevné množstvá a množstvá z cenníka, položky z výmery nie – výmera je za celú zákazku.')
     expect(textPoctu({ riadky: n.riadky.filter(nasobiPocet) })).toBe('Násobí množstvá všetkých položiek zostavy.')
+  })
+})
+
+describe('pás zostáv', () => {
+  const z = (id: string, polozky: PolozkaKonfiguratora[]) => ({ id, polozky: polozky.map((p) => ({ katalogPolozkaId: p.id })) })
+  // CENNIK: STENY a STROPY v sekcii „Prvá“, LAMINAT a SPRCHA v „Štvrtá“, LISTA nezaradená; MIMO v cenníku nie je
+  const a = z('a', [LAMINAT, SPRCHA])
+  const b = z('b', [STENY, MIMO])
+  const c = z('c', [MIMO])
+  const d = z('d', [LISTA, STROPY, LAMINAT])
+
+  it('vždy všetky použiteľné zostavy: najprv s položkou v otvorenom kroku, potom ostatné (poradie zo Správy); bez použiteľnej položky nie', () => {
+    const v = zostavyPasu([a, b, c, d], CENNIK, 'prvá')
+    expect(v.map((x) => [x.zostava.id, x.vKroku, x.pocet])).toEqual([
+      ['b', true, 1],
+      ['d', true, 3],
+      ['a', false, 2],
+    ])
+    expect(zostavyPasu([a, b, c, d], CENNIK, 'štvrtá').map((x) => x.zostava.id)).toEqual(['a', 'd', 'b'])
+    expect(zostavyPasu([a, b, c, d], CENNIK, '').map((x) => x.zostava.id)).toEqual(['d', 'a', 'b'])
+  })
+
+  it('krok mimo cenníka (null): všetky v poradí zo Správy, žiadna „v kroku“', () => {
+    expect(zostavyPasu([a, b, c, d], CENNIK, null).map((x) => [x.zostava.id, x.vKroku])).toEqual([
+      ['a', false],
+      ['b', false],
+      ['d', false],
+    ])
+    expect(zostavyPasu([], CENNIK, 'prvá')).toEqual([])
   })
 })
 

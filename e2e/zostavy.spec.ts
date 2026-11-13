@@ -554,6 +554,58 @@ test.describe('Konfigurátor (Rozpočtár)', () => {
     await expect(p).toHaveCount(0)
   })
 
+  test('pás: všetky zostavy aj v kroku bez ich položiek (zostavy kroku prvé), pri 8 zostavách dva riadky a „Zobraziť všetky“ (1440), vodorovný pás (390), pri hľadaní skrytý', async ({ page }, info) => {
+    jadro()
+    test.setTimeout(180_000)
+    const p0 = info.project.name
+    const desk = p0 === 'desk-1440'
+    const sekciaA = `E2E Zostavy krok A ${p0}`
+    const sekciaB = `E2E Zostavy krok B ${p0}`
+    const A = `${PREDPONA} sedák ${p0}`
+    const B = `${PREDPONA} operadlo ${p0}`
+    const aId = await zalozPolozkuCennika(A, sekciaA, 'ks')
+    const bId = await zalozPolozkuCennika(B, sekciaB, 'ks')
+    // 7 zostáv s položkou kroku B, ôsma (poslednou podľa názvu) s položkou kroku A
+    for (let i = 1; i <= 7; i += 1) await zalozZostavuZPoloziek('calunenie', `${PREDPONA} pás ${i} ${p0}`, [{ id: bId, pravidlo: 'pevne', mnozstvo: '1' }])
+    const vKrokuA = `${PREDPONA} pás 8 ${p0}`
+    await zalozZostavuZPoloziek('calunenie', vKrokuA, [{ id: aId, pravidlo: 'pevne', mnozstvo: '1' }])
+    await novaZakazka(page, `E2E Zostavy pás ${p0}`)
+    await otvorStranku(page, '/modul/calunenie')
+    await expect(konfigurator(page)).toBeVisible()
+    // neprázdny konfigurátor: položka A z jej kroku
+    await krok(page, new RegExp(sekciaA)).click()
+    await karta(page, A).getByRole('button', { name: `Pridať ${A}` }).click()
+    await ulozene(page)
+    const karty = pas(page).locator('[data-zostava]')
+    // krok A: zostava s položkou kroku je prvá, veta to povie
+    await expect(pas(page)).toContainText('najprv tie pre tento krok')
+    await expect(karty.first()).toContainText(vKrokuA)
+    // prvý krok (šablóna Čalúnenia) nemá položku žiadnej zostavy – pás aj tak ukáže všetky
+    await page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('button').first().click()
+    await expect(pas(page)).toContainText('Hotové sady položiek – klikom uvidíte, čo obsahujú, a vyberiete, čo pridať.')
+    const vsetky = pas(page).getByRole('button', { name: /^Zobraziť všetky zostavy/ })
+    if (desk) {
+      // 1440: dva riadky kariet a tiché „Zobraziť všetky zostavy (8)“; po rozbalení všetkých 8, stránka nepreteká
+      await expect(vsetky).toHaveText('Zobraziť všetky zostavy (8)')
+      await expect(vsetky).toHaveAttribute('aria-expanded', 'false')
+      const riadky = await karty.evaluateAll((el) => new Set(el.map((x) => Math.round(x.getBoundingClientRect().top))).size)
+      expect(riadky).toBeLessThanOrEqual(2)
+      expect(await karty.count()).toBeLessThan(8)
+      await vsetky.click()
+      await expect(karty).toHaveCount(8)
+      await expect(pas(page).getByRole('button', { name: 'Zobraziť menej zostáv' })).toHaveAttribute('aria-expanded', 'true')
+      expect(await pas(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    } else {
+      // 390: vodorovný pás so všetkými kartami, bez „Zobraziť všetky“, stránka nepreteká
+      await expect(karty).toHaveCount(8)
+      await expect(vsetky).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    }
+    // hľadanie v cenníku: pás sa skryje
+    await page.locator('[data-rz="vyber"]').getByRole('searchbox', { name: 'Hľadať v cenníku' }).fill(B)
+    await expect(pas(page)).toHaveCount(0)
+  })
+
   test('Uložiť výber ako zostavu: z kroku, položka mimo cenníka sa vynechá, nová zostava je v páse', async ({ page }, info) => {
     jadro()
     test.setTimeout(180_000)

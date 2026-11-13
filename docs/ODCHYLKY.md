@@ -37,6 +37,8 @@ opisujú stav po nej.
 | Konfigurátor – zostavy pri návrate na kartu | všetky | oba | zostavy upravené alebo pridané v Správe sa v otvorenom konfigurátore ukázali až po obnovení stránky (cenník sa obnovoval sám) | obnova zostáv rovnako ako cenníka (`useObnovaPriNavrate`); otvorený panel drží svoju zostavu – neprekreslí sa ani nezavrie a voľby (aj Počet) ostanú |
 | Konfigurátor – po pridaní zostavy | všetky | oba | otvoril sa krok prvej položky zostavy („Maľovanie bytu“ → Ostatné práce s jediným zakrývaním, tri maliarske položky boli v inom kroku) | otvorí sa krok, kam pribudlo najviac položiek (Práce maliarske) |
 | História zmien – Od a Do | všetky | oba | „Od“, Tab, „Do“ rýchlo za sebou: druhá zmena filtra vyšla z adresy pred prvou navigáciou a „Od“ zmizlo | druhá zmena vychádza z naposledy požadovaných filtrov |
+| Konfigurátor – pás Zostavy (vyriešené z „Ostáva – otvorené (k3)“) | všetky | oba | v neprázdnom konfigurátore iba zostavy s položkou v otvorenom kroku – po znovuotvorení zákazky (prvý krok) napr. „WC závesné“ nebolo vidieť, kým rozpočtár neprešiel do kroku WC | pás ukazuje vždy všetky aktívne zostavy konfigurátora (`zostavyPasu`): najprv tie s položkou v otvorenom kroku (veta „najprv tie pre tento krok“), potom ostatné, v poradí zo Správy; pri hľadaní v cenníku je skrytý ako doteraz. Od 768 px pri viacerých zostavách prvé dva riadky a tiché „Zobraziť všetky zostavy (N)“ (pri 1440 px 4 karty), pod 768 px vodorovný pás so všetkými |
+| Pole dátumu – neexistujúci deň (vyriešené z „Ostáva – otvorené (k3)“) | všetky | oba | „31. 2. 2027“ (správny tvar, deň neexistuje) dostal hlášku o tvare | „Taký dátum neexistuje.“ (`jeTvarDatumu` v `lib/kalkulacia/format.ts`) v poli dátumu aj vo vstupoch Správy (dátum, platnosť ceny); iný tvar ostáva s hláškou o tvare |
 
 Snímky pred / po: `podklady/k3/celok/snimky/`
 (`PRED-0N-…` – spojený stav pred kontrolou, `PO-NN-…` – po nej, `AXE-…` – stavy merania axe).
@@ -67,14 +69,9 @@ Snímky pred / po: `podklady/k3/celok/snimky/`
 
 ### Ostáva – otvorené (k3)
 
-- **Pás zostáv v neprázdnom konfigurátore** ukazuje iba zostavy s položkou v otvorenom kroku. Konfigurátor sa po
-  znovuotvorení otvára na prvom kroku – zostava, ktorej položky sú v inom kroku (WC v kroku „WC“), tam nie je vidieť,
-  kým rozpočtár nepreskočí do jej kroku. Zámer vetvy `k3-zostavy` (pás nemá zahlcovať); návod to hovorí.
 - **Pole Počet aj pri zostave „Maľovanie bytu“** (jediná pevná položka – zakrývanie 1 ks); podľa pravidla (aspoň jedna
   pevná / cenníková položka) sa ukáže a veta povie, že výmery nenásobí. Ak to bude mätúce, dá sa pridať nastavenie
   zostavy „ponúknuť počet“.
-- **Neplatný dátum, ktorý neexistuje** (31. 2. 2027), dostane hlášku „Dátum zadajte v tvare D. M. RRRR …“ – tvar je
-  správny, chýba veta „taký dátum neexistuje“.
 - **História zmien pri zmazanej zostave**: záznamy „Upravená zostava“ pred zmazaním ukazujú iba „Zostava“ bez názvu
   (názov má iba záznam zmazania).
 - **„Odstrániť obrázok“** v paneli položky je bez potvrdenia (obrázok sa dá nahrať znova; Späť pre Správu neexistuje).

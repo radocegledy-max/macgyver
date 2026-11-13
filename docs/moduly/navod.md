@@ -68,9 +68,11 @@ Zostava je hotová sada položiek z cenníka, ktorú pripravila firma – napr. 
 maľba) alebo **WC závesné – komplet** (modul, izolácia, tlačidlo, misa, sedátko). Namiesto piatich „Pridať“ ju pridáte
 naraz a pred pridaním si vyberiete, čo z nej chcete.
 
-**Kde ju nájdete:** nad položkami cenníka je pás **Zostavy** („Hotové sady položiek …“). V prázdnom konfigurátore sú
-v ňom všetky zostavy konfigurátora, inak tie, ktoré majú niečo v otvorenom kroku. Na mobile pás posúvate prstom do
-strany. Konfigurátor, pre ktorý firma zostavy nepripravila, pás nemá.
+**Kde ju nájdete:** nad položkami cenníka je pás **Zostavy** („Hotové sady položiek …“) so všetkými zostavami
+konfigurátora – v každom kroku. Prvé sú zostavy, ktoré majú položku v otvorenom kroku („najprv tie pre tento krok“),
+potom ostatné. Pri veľa zostavách vidíte na počítači prvé dva riadky a tlačidlo **Zobraziť všetky zostavy (N)**; na
+mobile pás posúvate prstom do strany. Pri hľadaní v cenníku je pás skrytý. Konfigurátor, pre ktorý firma zostavy
+nepripravila, pás nemá.
 
 **Postup:**
 

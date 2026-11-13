@@ -27,6 +27,7 @@ export {
   vymeryNavrhu,
   zmenMnozstvo,
   zostavaZVyberu,
+  zostavyPasu,
 } from './zostava'
 export type {
   ChybajucaVymera,
@@ -44,5 +45,6 @@ export type {
   VybranyRiadok,
   VynechanaPolozka,
   ZdrojMnozstva,
+  ZostavaPasu,
 } from './zostava'
 export { textKoeficientu, textNasobku, textPoctu, textPravidla, textPridania, textUpozornenia, textVynechania, textZdroja } from './texty'

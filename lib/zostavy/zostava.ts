@@ -481,6 +481,31 @@ export function operacieZostavy(
   return { operacie: ops, polozky: ids, sekcie }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Pás zostáv v konfigurátore
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Zostava v páse: počet položiek, ktoré cenník konfigurátora ponúka, a či má položku v otvorenom kroku. */
+export type ZostavaPasu<Z> = { zostava: Z; pocet: number; vKroku: boolean }
+
+/**
+ * Zostavy pre pás nad cenníkom: vždy všetky, ktoré cenník konfigurátora ponúka (aspoň jedna aktívna položka tohto
+ * konfigurátora – inak by panel nemal čo pridať); najprv tie s položkou v otvorenom kroku (`klucKroku` = kľúč sekcie
+ * cenníka, `null` = krok mimo cenníka), potom ostatné – v oboch skupinách v poradí zo Správy.
+ */
+export function zostavyPasu<Z extends { polozky: readonly Pick<PolozkaZostavy, 'katalogPolozkaId'>[] }>(
+  zostavy: readonly Z[],
+  cennik: ReadonlyMap<string, Pick<PolozkaKonfiguratora, 'sekcia'>>,
+  klucKroku: string | null,
+): ZostavaPasu<Z>[] {
+  const out = zostavy.flatMap((zostava): ZostavaPasu<Z>[] => {
+    const polozky = zostava.polozky.flatMap((p) => cennik.get(p.katalogPolozkaId) ?? [])
+    if (polozky.length === 0) return []
+    return [{ zostava, pocet: polozky.length, vKroku: klucKroku !== null && polozky.some((p) => klucSekcie(p.sekcia) === klucKroku) }]
+  })
+  return [...out.filter((z) => z.vKroku), ...out.filter((z) => !z.vKroku)]
+}
+
 /**
  * Krok, ktorý sa po pridaní zostavy otvorí, keď v aktívnom kroku nič nepribudlo: sekcia s najviac pridanými položkami
  * (pri zhode tá, do ktorej šla prvá z nich) – „Maľovanie bytu“ otvorí Práce maliarske, nie krok jediného zakrývania.

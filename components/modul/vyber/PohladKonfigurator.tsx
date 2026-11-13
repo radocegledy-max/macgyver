@@ -30,9 +30,9 @@ import { useDataVyberu } from './DataVyberu'
 import { KartaCennika, KartaMimo, type SpolocneKariet } from './KartyVyberu'
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
 import { oznamCitacke } from '../oznamenie'
-import { hlavnaSekcia } from '@/lib/zostavy'
+import { hlavnaSekcia, zostavyPasu } from '@/lib/zostavy'
 import { PanelZostavy, type VysledokPridaniaZostavy } from './PanelZostavy'
-import { PasZostav, zostavyKroku } from './PasZostav'
+import { PasZostav } from './PasZostav'
 import { PasSuhrnu, SuhrnKonfiguratora } from './SuhrnKonfiguratora'
 import { UlozitAkoZostavu } from './UlozitAkoZostavu'
 import { VlastnaPolozka } from './VlastnaPolozka'
@@ -102,8 +102,8 @@ export function PohladKonfigurator() {
   // vypnutý konfigurátor (Správa → „Zapnutý v novej zákazke“ alebo Ponuka): položky sa dajú vyberať, ale do ponuky
   // nepôjdu – povie to a ponúkne zapnutie (tá istá operácia ako „Zapnúť“ na rozcestníku a prepínač v Ponuke)
   const vypnuty = !modul.zapnuty
-  // zostavy: pás v kroku (v prázdnom konfigurátore všetky) a panel otvorenej zostavy
-  const zostavyVKroku = upravy && !hladanie ? zostavyKroku(data.zostavy, data.cennikPodlaId, aktivny, prazdnyModul) : []
+  // zostavy: pás so všetkými zostavami (najprv tie s položkou v otvorenom kroku; pri hľadaní skrytý) a panel otvorenej zostavy
+  const zostavyVPase = upravy && !hladanie ? zostavyPasu(data.zostavy, data.cennikPodlaId, aktivny?.klucCennika ?? null) : []
   const najdena = upravy && zostava !== null ? (data.zostavy.find((z) => z.id === zostava) ?? null) : null
   // otvorený panel drží zostavu, s ktorou sa otvoril – obnova zostáv pri návrate na kartu (úprava či zmazanie v Správe)
   // ho neprekreslí ani nezavrie a rozpracované voľby ostanú; nová podoba sa ukáže pri ďalšom otvorení
@@ -234,7 +234,7 @@ export function PohladKonfigurator() {
               {pridana.text}
             </p>
           )}
-          {zostavyVKroku.length > 0 && <PasZostav zostavy={zostavyVKroku} cennik={data.cennikPodlaId} prazdny={prazdnyModul} onOtvor={otvorZostavu} />}
+          {zostavyVPase.length > 0 && <PasZostav zostavy={zostavyVPase} prazdny={prazdnyModul} onOtvor={otvorZostavu} />}
 
           {hladanie ? (
             vysledky.length > 0 ? (
