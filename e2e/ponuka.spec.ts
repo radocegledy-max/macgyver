@@ -1,5 +1,9 @@
 import type { Page } from '@playwright/test'
-import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { archivujTestovaciuZakazku, nastavFirmuAPonuku, obnovNastavenia, odosliPoslednuVerziu, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -38,6 +42,42 @@ test.afterEach(async () => {
 })
 
 const obsah = (page: Page) => page.locator('[data-rz="obsah-ponuky"]')
+
+// dve rôzne PNG 1 × 1 (logo pred a po výmene)
+const LOGO_A = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+const LOGO_B = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+const FIRMA_A = {
+  firmaNazov: 'Pôvodná firma s. r. o.',
+  firmaAdresa: 'Pôvodná 1, 811 01 Bratislava',
+  firmaIco: '11111111',
+  firmaLogo: LOGO_A,
+  ponukaUvod: 'Úvod pôvodnej ponuky.',
+  ponukaZaver: 'Záver pôvodnej ponuky.',
+  ponukaPlatnostDni: 14,
+}
+const FIRMA_B = {
+  firmaNazov: 'Nová firma a. s.',
+  firmaAdresa: 'Nová 9, 040 01 Košice',
+  firmaIco: '22222222',
+  firmaLogo: LOGO_B,
+  ponukaUvod: 'Úvod novej ponuky.',
+  ponukaZaver: 'Záver novej ponuky.',
+  ponukaPlatnostDni: 45,
+}
+
+/** Text PDF (pdftotext, poppler-utils na serveri) z adresy exportu, medzery zjednotené. */
+async function textPdf(page: Page, adresa: string): Promise<string> {
+  const odpoved = await page.request.get(adresa)
+  expect(odpoved.status()).toBe(200)
+  const priecinok = mkdtempSync(join(tmpdir(), 'rozpocet-e2e-ponuka-'))
+  try {
+    const subor = join(priecinok, 'ponuka.pdf')
+    writeFileSync(subor, await odpoved.body())
+    return execFileSync('pdftotext', ['-raw', '-enc', 'UTF-8', subor, '-'], { encoding: 'utf8' }).replace(/[\s\u00a0\u202f]+/g, ' ')
+  } finally {
+    rmSync(priecinok, { recursive: true, force: true })
+  }
+}
 const sucty = (page: Page) => page.locator('[data-rz="sucty-ponuky"]')
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 
@@ -129,7 +169,7 @@ test('úprava klienta z hlavičky ponuky', async ({ page }) => {
   await expect(hlavicka).toContainText('AdresaPonuková 7, Trnava')
 })
 
-test('odoslanie verzie s potvrdením: uzamkne ju, objaví sa vo vydaných ponukách, nová verzia odomkne úpravy', async ({ page }) => {
+test('odoslanie verzie s potvrdením: uzamkne ju, jedna správa s ďalším krokom, vydané ponuky, nová verzia odomkne úpravy', async ({ page }) => {
   iba1440()
   test.setTimeout(90_000)
   const odoslanie = page.locator('[data-rz="odoslanie"]')
@@ -137,18 +177,85 @@ test('odoslanie verzie s potvrdením: uzamkne ju, objaví sa vo vydaných ponuk�
   const potvrdenie = odoslanie.getByRole('alertdialog')
   await expect(potvrdenie).toContainText('Odoslať verziu 1 klientovi a uzamknúť ju?')
   await potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Verzia 1 je odoslaná a uzamknutá.' })).toBeVisible()
-  await expect(odoslanie).toContainText('Verzia 1 je odoslaná')
+  // jedna správa (pruh pod nadpisom, dostane focus) – žiadny žltý pruh ukladania, riadok stavu ani karta odoslania
+  const pruh = page.locator('[data-rz="pruh-verzie"]')
+  await expect(pruh).toContainText(/Verzia 1 je odoslaná \d+\. \d+\. \d{4} o \d{2}:\d{2}\. Ostáva presne taká, akú dostal klient\./)
+  await expect(pruh.locator('[tabindex="-1"]')).toBeFocused()
+  await expect(page.getByText('Táto verzia rozpočtu je odoslaná a je iba na čítanie.')).toHaveCount(0)
+  await expect(page.getByText('Verzia 1 je odoslaná a uzamknutá.')).toHaveCount(0)
+  await expect(odoslanie).toHaveCount(0)
+  await expect(page.locator('[data-rz="brzdy-ponuky"]')).toHaveCount(0)
+  await expect(page.locator('[data-rz="hlavicka-snimka"]')).toContainText('z času odoslania')
   await expect(obsah(page).getByRole('checkbox').first()).toBeDisabled()
   const vydana = page.locator('[data-rz="vydane-ponuky"] li[data-vydana="1"]')
   await expect(vydana).toContainText('E2E Rozpočtár')
   await expect(vydana.getByRole('link', { name: 'PDF ponuky – Verzia 1' })).toHaveAttribute('href', /\/api\/export\/pdf\?verzia=/)
   await expect(page.locator('main')).toContainText('verzia 1 · odoslaná')
 
-  await odoslanie.getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
+  await pruh.getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
   await expect(page.locator('main')).toContainText(`Zákazka ${nazov} · verzia 2`)
   await expect(obsah(page).getByRole('checkbox').first()).toBeEnabled()
   await expect(odoslanie.getByRole('button', { name: 'Odoslať verziu 2' })).toBeVisible()
+  await expect(pruh).toBeEmpty()
+})
+
+test('odoslaná ponuka je presná kópia: po zmene firmy, loga, textov a klienta sa náhľad ani PDF odoslanej verzie nezmenia, nová verzia má nové údaje', async ({ page }) => {
+  iba1440()
+  test.setTimeout(120_000)
+  await nastavFirmuAPonuku(FIRMA_A)
+  try {
+    await page.reload()
+    await pockajNaHydrataciu(page)
+    const hlavicka = page.locator('[data-rz="hlavicka-ponuky"]')
+    await hlavicka.getByRole('button', { name: 'Upraviť klienta' }).click()
+    await hlavicka.getByLabel('Klient', { exact: true }).fill('Ján Pôvodný')
+    await hlavicka.getByLabel('Adresa', { exact: true }).fill('Stará 1, Trnava')
+    await hlavicka.getByRole('button', { name: 'Uložiť' }).click()
+    await expect(hlavicka).toContainText('AdresaStará 1, Trnava')
+    await page.locator('[data-rz="odoslanie"]').getByRole('button', { name: 'Odoslať verziu 1' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
+    await expect(page.locator('[data-rz="pruh-verzie"]')).toContainText('Verzia 1 je odoslaná')
+    const pdfVerzie = await page.locator('[data-rz="vydane-ponuky"] li[data-vydana="1"]').getByRole('link').getAttribute('href')
+    const pred = await textPdf(page, pdfVerzie as string)
+    for (const t of [FIRMA_A.firmaNazov, FIRMA_A.firmaAdresa, 'Ján Pôvodný', 'Stará 1, Trnava', FIRMA_A.ponukaUvod]) expect(pred).toContain(t)
+
+    // zmena firmy, loga, textov (Admin v Správe – tu priamo v DB) a adresy klienta (úprava upozorní na novú verziu)
+    await nastavFirmuAPonuku(FIRMA_B)
+    await hlavicka.getByRole('button', { name: 'Upraviť klienta' }).click()
+    await expect(hlavicka.locator('[data-rz="poznamka-upravy"]')).toContainText('nové údaje klienta budú až v novej verzii')
+    await hlavicka.getByLabel('Adresa', { exact: true }).fill('Nová 3, Žilina')
+    await hlavicka.getByRole('button', { name: 'Uložiť' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Odoslaná verzia 1 ostáva bez zmeny.' })).toBeVisible()
+    await page.reload()
+    await pockajNaHydrataciu(page)
+    // hlavička, náhľad aj PDF odoslanej verzie (aj PDF aktívnej) = údaje z času odoslania
+    await expect(hlavicka).toContainText('AdresaStará 1, Trnava')
+    await expect(hlavicka).toContainText(FIRMA_A.ponukaUvod)
+    await page.getByRole('group', { name: 'Zobrazenie ponuky' }).getByRole('button', { name: 'Náhľad pre klienta' }).click()
+    const nahlad = page.locator('[data-rz="nahlad-ponuky"]:not([aria-busy])')
+    await expect(nahlad).toContainText(FIRMA_A.firmaNazov, { timeout: 20_000 })
+    await expect(nahlad).toContainText('Stará 1, Trnava')
+    await expect(nahlad).not.toContainText(FIRMA_B.firmaNazov)
+    await expect(nahlad.locator('img').first()).toHaveAttribute('src', `data:image/png;base64,${LOGO_A.toString('base64')}`)
+    for (const adresa of [pdfVerzie as string, '/api/export/pdf']) {
+      const po = await textPdf(page, adresa)
+      for (const t of [FIRMA_A.firmaNazov, FIRMA_A.firmaAdresa, 'Stará 1, Trnava', FIRMA_A.ponukaUvod]) expect(po).toContain(t)
+      for (const t of [FIRMA_B.firmaNazov, FIRMA_B.firmaAdresa, 'Nová 3, Žilina', FIRMA_B.ponukaUvod]) expect(po).not.toContain(t)
+    }
+
+    // nová verzia = aktuálne údaje
+    await page.locator('[data-rz="pruh-verzie"]').getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
+    await expect(page.locator('main')).toContainText(`Zákazka ${nazov} · verzia 2`)
+    await expect(hlavicka).toContainText('AdresaNová 3, Žilina')
+    await expect(hlavicka).toContainText(FIRMA_B.ponukaUvod)
+    await page.getByRole('group', { name: 'Zobrazenie ponuky' }).getByRole('button', { name: 'Náhľad pre klienta' }).click()
+    await expect(nahlad).toContainText(FIRMA_B.firmaNazov, { timeout: 20_000 })
+    await expect(nahlad.locator('img').first()).toHaveAttribute('src', `data:image/png;base64,${LOGO_B.toString('base64')}`)
+    const nova = await textPdf(page, '/api/export/pdf')
+    for (const t of [FIRMA_B.firmaNazov, 'Nová 3, Žilina', FIRMA_B.ponukaUvod]) expect(nova).toContain(t)
+  } finally {
+    await obnovNastavenia()
+  }
 })
 
 test('Zhrnutie má tlačidlo „Ponuka“ (odkazy na PDF a XLSX ostali)', async ({ page }) => {
@@ -184,5 +291,15 @@ test.describe('Len na čítanie', () => {
     await expect(obsah(page).getByRole('checkbox').first()).toBeDisabled()
     await expect(page.locator('[data-rz="odoslanie"]').getByRole('button')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Upraviť klienta' })).toHaveCount(0)
+  })
+
+  test('odoslaná verzia: jedna správa bez „Vytvoriť novú verziu“', async ({ page }) => {
+    iba1440()
+    await odosliPoslednuVerziu(zakazkaId as string)
+    await page.reload()
+    await pockajNaHydrataciu(page)
+    await expect(page.locator('[data-rz="pruh-verzie"]')).toContainText('Ostáva presne taká, akú dostal klient.')
+    await expect(page.locator('[data-rz="pruh-verzie"]').getByRole('button')).toHaveCount(0)
+    await expect(page.locator('[data-rz="odoslanie"]')).toHaveCount(0)
   })
 })

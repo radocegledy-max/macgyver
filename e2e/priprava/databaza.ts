@@ -109,7 +109,31 @@ export async function odosliPoslednuVerziu(zakazkaId: string): Promise<void> {
   })
 }
 
-/** Nastavenia späť na hodnoty z migrácie (údaje firmy prázdne, bez loga, DPH 23 %, prirážka 20 %, bez minima, AI zapnutá). */
+/**
+ * Údaje firmy, logo (PNG) a texty ponuky priamo v Nastaveniach (zmena, ktorú inak robí Admin v Správe → Firma
+ * a ponuka) – test po sebe volá `obnovNastavenia`.
+ */
+export async function nastavFirmuAPonuku(hodnoty: {
+  firmaNazov: string
+  firmaAdresa: string
+  firmaIco: string
+  firmaLogo: Buffer
+  ponukaUvod: string
+  ponukaZaver: string
+  ponukaPlatnostDni: number
+}): Promise<void> {
+  await sDatabazou(async (databaza) => {
+    await databaza
+      .update(nastavenia)
+      .set({ ...hodnoty, firmaLogoTyp: 'image/png' })
+      .where(eq(nastavenia.id, 1))
+  })
+}
+
+/**
+ * Nastavenia späť na hodnoty z migrácie (údaje firmy prázdne, bez loga, DPH 23 %, prirážka 20 %, bez minima, AI zapnutá,
+ * texty ponuky prázdne, platnosť 30 dní).
+ */
 export async function obnovNastavenia(): Promise<void> {
   await sDatabazou(async (databaza) => {
     await databaza
@@ -129,6 +153,9 @@ export async function obnovNastavenia(): Promise<void> {
         aiDennyLimitTokenov: 1_000_000,
         aiDennyLimitNakladovUsd: '5',
         staraCenaMesiacov: null,
+        ponukaUvod: '',
+        ponukaZaver: '',
+        ponukaPlatnostDni: 30,
       })
       .where(eq(nastavenia.id, 1))
   })

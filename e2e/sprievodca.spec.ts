@@ -93,6 +93,31 @@ async function sumaZakazky(): Promise<string> {
 const stlpce = async (prvky: Locator) => prvky.evaluateAll((el) => new Set(el.map((x) => Math.round(x.getBoundingClientRect().left))).size)
 
 test.describe('formulár', () => {
+  test('návrhy hodnôt: klik vyplní typ, rozsah a štandard (dá sa prepísať), ostatné polia majú ukážky; plán z návrhov', async ({ page }) => {
+    await otvorSprievodcu(page)
+    const navrhy = (kluc: string) => page.locator(`[data-w="navrhy-${kluc}"]`)
+    await expect(navrhy('typ')).toHaveAccessibleName('Návrhy – Typ objektu')
+    await expect(navrhy('typ').getByRole('button')).toHaveText(['Byt', 'Rodinný dom', 'Nebytový priestor'])
+    await expect(navrhy('rozsah').getByRole('button')).toHaveText(['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie'])
+    await expect(navrhy('standard').getByRole('button')).toHaveText(['Základný', 'Stredný', 'Vyšší'])
+    await expect(pole(page, 'plocha')).toHaveAttribute('placeholder', 'napr. 68')
+    await expect(pole(page, 'poznamka')).toHaveAttribute('placeholder', /^napr\. /)
+
+    await navrhy('typ').getByRole('button', { name: 'Rodinný dom' }).click()
+    await expect(pole(page, 'typ')).toHaveValue('Rodinný dom')
+    await expect(navrhy('typ').getByRole('button', { name: 'Rodinný dom' })).toHaveAttribute('aria-pressed', 'true')
+    // vlastný text: žiadny návrh nie je zvolený
+    await pole(page, 'typ').fill('Chata')
+    await expect(navrhy('typ').locator('[aria-pressed="true"]')).toHaveCount(0)
+    await navrhy('typ').getByRole('button', { name: 'Byt', exact: true }).click()
+    await navrhy('rozsah').getByRole('button', { name: 'Kompletná rekonštrukcia' }).click()
+    await navrhy('standard').getByRole('button', { name: 'Stredný' }).click()
+    await pole(page, 'plocha').fill('68')
+    await vytvorPlan(page)
+    await expect(plan(page).getByLabel('Názov zákazky')).toHaveValue('Byt 68 m² – kompletná rekonštrukcia')
+  })
+
+
   test('validácia pri poliach po slovensky, Enter odošle formulár a focus ide na prvé chybné pole', async ({ page }) => {
     await otvorSprievodcu(page)
     await expect(page.getByText('Plán sa zobrazí po kliknutí na „Vytvoriť AI plán“.')).toBeVisible()
@@ -100,7 +125,7 @@ test.describe('formulár', () => {
     for (const stitok of ['Typ objektu', 'Rozsah', 'Plocha', 'Výška', 'Izby', 'Kúpeľne', 'WC', 'Štandard', 'Rozpočet klienta', 'Termín', 'Poznámka', 'PDF výkres']) {
       await expect(page.getByLabel(stitok, { exact: false }).first()).toBeVisible()
     }
-    await expect(page.locator('#rz-w-rozsah-moznosti option')).toHaveCount(3)
+    await expect(page.locator('#rz-w-rozsah-moznosti option')).toHaveCount(4)
     await expect(page.getByText('Poznámka a PDF výkres sa posielajú AI asistentovi – neuvádzajte meno, adresu ani kontakty klienta.')).toBeVisible()
 
     await pole(page, 'izby').fill('tri')
