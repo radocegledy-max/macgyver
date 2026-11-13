@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Stranka } from '@/components/ram/Stranka'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -35,6 +35,9 @@ import { ZostavyKroku } from './vyber/ZostavyKroku'
 
 const PRAZDNE: readonly Polozka[] = []
 
+/** Ako dlho ostane veta „Pridaná zostava …“ (ak sa medzitým nič nezmení). */
+const TRVANIE_HLASENIA_MS = 10_000
+
 /** Nadpis obrazovky (predloha `.h1`) – po zmene kroku naň ide focus. */
 export const TRIEDA_NADPISU = 'text-[30px] font-bold leading-[1.2] tracking-[-0.01em] wrap-break-word outline-none'
 
@@ -61,8 +64,14 @@ export function Skladanie() {
   const zapnute = useMemo(() => zapnuteKonfiguratory(moduly, poradie), [moduly, poradie])
   const nazovVymery = useCallback((k: string) => zoznamVymer.find((v) => v.kod === k)?.nazov ?? k, [zoznamVymer])
   const [dialog, setDialog] = useState<DialogSkladania>(null)
-  // posledná pridaná zostava (tichý riadok nad kartami jej kroku, kým sa krok nezmení)
-  const [pridana, setPridana] = useState<{ text: string; sekciaId: string | null } | null>(null)
+  // posledná pridaná zostava (tichý riadok nad kartami jej kroku): zmizne po zmene kroku, po ďalšej zmene položiek
+  // konfigurátora alebo po chvíli (pokojná obrazovka – Koncept 3 §1)
+  const [pridana, setPridana] = useState<{ text: string; sekciaId: string | null; polozky: readonly Polozka[] | undefined } | null>(null)
+  useEffect(() => {
+    if (!pridana) return
+    const t = window.setTimeout(() => setPridana(null), TRVANIE_HLASENIA_MS)
+    return () => window.clearTimeout(t)
+  }, [pridana])
   const [snimkaZostavy, setSnimkaZostavy] = useState<Zostava | null>(null)
   // iný krok – veta o pridanej zostave patrí iba kroku, do ktorého pribudla
   const [krokVety, setKrokVety] = useState(index)
@@ -111,7 +120,7 @@ export function Skladanie() {
       const i = indexKrokuSekcie(krokySkladania(data.cennik?.sekcie ?? null, r?.sekcie ?? [], katalog.nazov), hlavna)
       if (i >= 0) prejdi({ index: i })
     }
-    setPridana({ text: `${veta} Vrátiť zmenu (Ctrl Z) ju vráti celú.`, sekciaId: hlavna })
+    setPridana({ text: `${veta} Vrátiť zmenu (Ctrl Z) ju vráti celú.`, sekciaId: hlavna, polozky: r?.polozky })
     oznamCitacke(korenRef.current, veta)
   }
 
@@ -127,15 +136,18 @@ export function Skladanie() {
             className="-ml-1.5 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-left text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
           >
             <span className="min-w-0">
-              {castiHlavicky({ cislo: katalog.cislo, nazov: katalog.nazov, index, pocetKrokov: kroky.length, poradieKonfiguratora, pocetKonfiguratorov: zapnute.length }).map(
-                (c, i, vsetky) => (
-                  <span key={i} className={i > 0 ? 'whitespace-nowrap' : undefined}>
-                    {i > 0 && ' · '}
+              {/* na mobile iba číslo konfigurátora (plný názov je v prehľade krokov) – riadok sa nezalomí */}
+              {cisloKonfiguratora(katalog.cislo)}
+              <span className="hidden md:inline"> {katalog.nazov}</span>
+              {castiHlavicky({ cislo: katalog.cislo, nazov: katalog.nazov, index, pocetKrokov: kroky.length, poradieKonfiguratora, pocetKonfiguratorov: zapnute.length })
+                .slice(1)
+                .map((c, i, vsetky) => (
+                  <span key={i} className="whitespace-nowrap">
+                    {' · '}
                     {c}
                     {i === vsetky.length - 1 && <Icon name="dole" size={16} className="ml-1 inline-block align-[-3px]" />}
                   </span>
-                ),
-              )}
+                ))}
             </span>
           </button>
           <span className="flex shrink-0 items-center gap-2">
@@ -148,7 +160,7 @@ export function Skladanie() {
         </h1>
         <StavUkladania bezTichehoStavu />
         {interne && <UpozorneniePrirazky />}
-        {pridana && pridana.sekciaId === aktivny.sekciaId && (
+        {pridana && pridana.sekciaId === aktivny.sekciaId && pridana.polozky === modul.polozky && (
           <p role="status" data-rz="zostava-pridana" className="mt-3 text-base text-ink-2">
             {pridana.text}
           </p>

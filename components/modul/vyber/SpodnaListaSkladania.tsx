@@ -5,7 +5,7 @@ import { SpodnaLista, type CinListy } from '@/components/ram/SpodnaLista'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { eur, NB, pct } from '@/lib/kalkulacia'
-import { navigaciaKroku, textStavu, zapnuteKonfiguratory, type CielKroku } from '@/lib/konfigurator/skladanie'
+import { castiStavu, navigaciaKroku, zapnuteKonfiguratory, type CielKroku } from '@/lib/konfigurator/skladanie'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { MarkupControl } from '../MarkupControl'
@@ -16,9 +16,10 @@ const ODKAZ = '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 align-mid
 
 /**
  * Spodná lišta skladania (Koncept 3 §4.4): Späť (predošlý krok → posledný krok predošlého konfigurátora → Výmery),
- * stav „09 Batérie a sanita: 436,13 € · 5 položiek“ (predaj konfigurátora bez DPH z enginu; počet „bez ceny“
- * a „bez množstva“ ako tichý odkaz skoku), Ďalej / Ďalší konfigurátor / Na ponuku. So zapnutými internými údajmi
- * k stavu pribudne zisk konfigurátora a prirážka (otvorí malý dialóg s posuvníkom).
+ * stav „09 · 436,13 € · 5 položiek“ (predaj konfigurátora bez DPH z enginu; názov konfigurátora je v tichom riadku
+ * nad nadpisom, tu iba pre čítačku; počet „bez ceny“ a „bez množstva“ ako tichý odkaz skoku), Ďalej / Ďalší
+ * konfigurátor / Na ponuku. So zapnutými internými údajmi pribudne od 768 px druhý tichý riadok so ziskom
+ * konfigurátora a prirážkou (otvorí malý dialóg s posuvníkom).
  */
 export function SpodnaListaSkladania() {
   const { kod, katalog, index, kroky, prejdi, interne, nastavPrirazku, dalsiaBezCeny, dalsiaBezMnozstva } = useKonfigurator()
@@ -31,9 +32,14 @@ export function SpodnaListaSkladania() {
   const cin = (c: CielKroku, text: string | undefined, rz: string): CinListy =>
     c.druh === 'krok' ? { text, rz, onClick: () => prejdi({ index: c.index }) } : { text, rz, href: c.href }
 
+  const casti = castiStavu({ cislo: katalog.cislo, predaj: vm.predaj.zaokruhlene, pocet: vm.pocetPoloziek })
   const stav = (
     <>
-      <span>{textStavu({ cislo: katalog.cislo, nazov: katalog.nazov, predaj: vm.predaj.zaokruhlene, pocet: vm.pocetPoloziek })}</span>
+      <span>
+        {casti.cislo}
+        <span className="sr-only"> {katalog.nazov}</span>
+        {casti.zvysok}
+      </span>
       {vm.bezCeny > 0 && (
         <>
           {' · '}
@@ -53,8 +59,9 @@ export function SpodnaListaSkladania() {
         </>
       )}
       {interne && (
-        <span data-rz="interne-listy" className="font-normal text-ink-2">
-          {' · '}zisk {eur(vm.zisk.zaokruhlene)}
+        // interné údaje: druhý tichý riadok (na mobile nie – stav má najviac jeden riadok; náklad a zisk sú v Ponuke)
+        <span data-rz="interne-listy" className="hidden text-sm font-normal text-ink-2 md:block">
+          zisk {eur(vm.zisk.zaokruhlene)}
           {' · '}
           <button type="button" onClick={() => nastavPrirazku(true)} aria-haspopup="dialog" data-rz="prirazka-listy" className={`${ODKAZ} text-ink`}>
             prirážka {pct(vm.prirazkaModulu)}

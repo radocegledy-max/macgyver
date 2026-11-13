@@ -135,9 +135,7 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
               </Button>
             </>
           }
-        >
-          {null}
-        </Dialog>
+        />
       </Stranka>
       <SpodnaLista
         spat={{ href: TRASY.zakazky, text: 'Zákazky', rz: 'spat-kroku' }}

@@ -29,7 +29,7 @@ import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunk
 import type { PolozkaPalety } from '@/lib/paleta'
 import type { MoznostiVykonania } from '@/lib/store'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
-import { useInterneUdaje } from './useInterneUdaje'
+import { useInterneUdaje } from '@/lib/interne-udaje'
 import { useKlavesyHistorie } from './useKlavesyHistorie'
 import { useDataVyberu } from './vyber/DataVyberu'
 

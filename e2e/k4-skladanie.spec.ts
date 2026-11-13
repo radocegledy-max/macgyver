@@ -75,7 +75,7 @@ test('prázdna zákazka: krok za krokom cez dva konfigurátory až na ponuku; Sp
   await expect(riadokPostupu(page)).toHaveText(presne('05 Podlaha · krok 1 z 1 · konfigurátor 1 z 2'))
   await expect(nadpisKroku(page)).toHaveText('Materiál – čo pôjde do ponuky?')
   const s = spodnaLista(page)
-  await expect(s.stav).toHaveText(presne('05 Podlaha: 0,00 € · 0 položiek'))
+  await expect(s.stav).toHaveText(presne('05 Podlaha · 0,00 € · 0 položiek'))
   await expect(s.lista.getByRole('link', { name: 'Späť' })).toHaveAttribute('href', '/vymery')
   await expect(s.dalej).toHaveText('Ďalší konfigurátor')
 
@@ -84,7 +84,7 @@ test('prázdna zákazka: krok za krokom cez dva konfigurátory až na ponuku; Sp
   await laminat.getByRole('button', { name: `Pridať ${LAMINAT}` }).click()
   await expect(mnozstvo(laminat)).toBeFocused()
   await expect(mnozstvo(laminat)).toHaveValue('1,00')
-  await expect(s.stav).toHaveText(presne('05 Podlaha: 20,06 € · 1 položka'))
+  await expect(s.stav).toHaveText(presne('05 Podlaha · 20,06 € · 1 položka'))
   await cakajNaUlozenie(page)
 
   // Ďalší konfigurátor → prvý krok Batérií; Ďalej po krokoch (adresa ?krok=n)
@@ -311,17 +311,23 @@ test('interné údaje: predvolene nič interné; zapnuté – nákup a prirážk
 
   await nastavInterne(page, true)
   await expect(dlazba.locator('[data-rz="interne-karty"]')).toHaveText(obsahuje('nákup 27,68 € · prirážka 20,0 % · IBV'))
-  await expect(s.stav).toContainText(obsahuje('zisk 5,54 €'))
-  await s.lista.getByRole('button', { name: obsahuje('prirážka 20,0 %') }).click()
-  const d = dialog(page, 'Prirážka konfigurátora')
-  await expect(d).toBeVisible()
-  const presne_ = d.getByRole('textbox', { name: 'Prirážka konfigurátora presne, v percentách' })
-  await presne_.fill('25')
-  await presne_.press('Enter')
-  await d.getByRole('button', { name: 'Hotovo' }).click()
-  await expect(s.stav).toContainText(obsahuje('prirážka 25,0 %'))
-  await expect(dlazba).toContainText(obsahuje('34,60 €'))
-  await cakajNaUlozenie(page)
+  const interneListy = s.lista.locator('[data-rz="interne-listy"]')
+  if (testInfo.project.name === 'mobil-390') {
+    // na mobile má stav najviac jeden riadok – zisk a prirážka konfigurátora sú v Ponuke
+    await expect(interneListy).toBeHidden()
+  } else {
+    await expect(interneListy).toHaveText(obsahuje('zisk 5,54 € · prirážka 20,0 %'))
+    await s.lista.getByRole('button', { name: obsahuje('prirážka 20,0 %') }).click()
+    const d = dialog(page, 'Prirážka konfigurátora')
+    await expect(d).toBeVisible()
+    const presne_ = d.getByRole('textbox', { name: 'Prirážka konfigurátora presne, v percentách' })
+    await presne_.fill('25')
+    await presne_.press('Enter')
+    await d.getByRole('button', { name: 'Hotovo' }).click()
+    await expect(interneListy).toContainText(obsahuje('prirážka 25,0 %'))
+    await expect(dlazba).toContainText(obsahuje('34,60 €'))
+    await cakajNaUlozenie(page)
+  }
 
   // prehliadač si voľbu pamätá
   await page.reload()
@@ -347,7 +353,7 @@ test('Vrátiť zmenu: Ctrl Z / Ctrl Shift Z mimo poľa aj tlačidlo v hornej li�
   await expect(vratitZmenu(page)).toBeEnabled()
   await vratitZmenu(page).click()
   await expect(obklad.getByRole('button', { name: 'Pridať Obklad' })).toBeVisible()
-  await expect(spodnaLista(page).stav).toContainText(obsahuje(': 0,00 € · 0 položiek'))
+  await expect(spodnaLista(page).stav).toContainText(obsahuje(' · 0,00 € · 0 položiek'))
   await cakajNaUlozenie(page)
 })
 
@@ -361,7 +367,7 @@ test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákaz
   await expect(hornaLista(page).getByRole('button', { name: /^Asistent/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Zapnúť v zákazke' }).click()
   await expect(nadpisKroku(page)).toHaveText('Materiál a montáž – čo pôjde do ponuky?')
-  await expect(spodnaLista(page).stav).toHaveText(presne('07 Okná: 0,00 € · 0 položiek'))
+  await expect(spodnaLista(page).stav).toHaveText(presne('07 Okná · 0,00 € · 0 položiek'))
   await cakajNaUlozenie(page)
 })
 

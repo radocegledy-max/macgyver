@@ -16,6 +16,7 @@ import {
   textHlavicky,
   textInternych,
   textKrokuPrehladu,
+  castiStavu,
   textStavu,
   zapnuteKonfiguratory,
   zZo,
@@ -145,10 +146,12 @@ describe('texty', () => {
     ])
     expect(otazkaKroku('WC')).toBe('WC – čo pôjde do ponuky?')
     expect(cisloKonfiguratora(18)).toBe('18')
-    expect(t(textStavu({ cislo: 9, nazov: 'Batérie a sanita', predaj: '436.13', pocet: 5 }))).toBe('09 Batérie a sanita: 436,13 € · 5 položiek')
-    expect(t(textStavu({ cislo: 1, nazov: 'Stavba – práca', predaj: '0', pocet: 0 }))).toBe('01 Stavba – práca: 0,00 € · 0 položiek')
-    expect(t(textStavu({ cislo: 1, nazov: 'X', predaj: '1234.5', pocet: 1 }))).toBe('01 X: 1 234,50 € · 1 položka')
-    expect(t(textStavu({ cislo: 1, nazov: 'X', predaj: '2', pocet: 3 }))).toBe('01 X: 2,00 € · 3 položky')
+    // v lište iba číslo konfigurátora (názov je v tichom riadku nad nadpisom) – stav sa nezalamuje
+    expect(t(textStavu({ cislo: 9, predaj: '436.13', pocet: 5 }))).toBe('09 · 436,13 € · 5 položiek')
+    expect(t(textStavu({ cislo: 1, predaj: '0', pocet: 0 }))).toBe('01 · 0,00 € · 0 položiek')
+    expect(t(textStavu({ cislo: 1, predaj: '1234.5', pocet: 1 }))).toBe('01 · 1 234,50 € · 1 položka')
+    expect(t(textStavu({ cislo: 1, predaj: '2', pocet: 3 }))).toBe('01 · 2,00 € · 3 položky')
+    expect(castiStavu({ cislo: 9, predaj: '1', pocet: 1 }).cislo).toBe('09')
   })
 
   it('riadok kroku v prehľade', () => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Children, useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { cx } from './cx'
 import { Icon } from './Icon'
@@ -14,7 +14,8 @@ export type DialogProps = {
   nadpis: ReactNode
   /** jedna veta pod nadpisom – prístupný popis */
   popis?: ReactNode
-  children: ReactNode
+  /** telo dialógu; bez neho (potvrdenie s vetou a tlačidlami) sa telo nevykreslí – pod popisom nie je prázdne miesto */
+  children?: ReactNode
   /** spodok dialógu (tlačidlá) – pri dlhom obsahu ostáva viditeľný */
   paticka?: ReactNode
   /** `stred` = okno uprostred (predvolené), `panel` = panel sprava cez celú výšku (na mobile cez celú obrazovku) */
@@ -65,6 +66,7 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
   }, [])
 
   const panel = vzhlad === 'panel'
+  const maTelo = Children.toArray(children).length > 0
   return (
     <dialog
       ref={dialog}
@@ -91,7 +93,7 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
           panel ? 'h-full md:rounded-l-card' : 'max-h-[calc(100dvh-32px)] rounded-card',
         )}
       >
-        <header className="flex items-start gap-3 px-5 pt-4 md:px-6 md:pt-5">
+        <header className={cx('flex items-start gap-3 px-5 pt-4 md:px-6 md:pt-5', !maTelo && 'pb-3 md:pb-4')}>
           <div className="min-w-0 flex-1 py-2.5">
             <h2 id={`${id}-nadpis`} className="text-lg font-bold leading-6 wrap-break-word">
               {nadpis}
@@ -111,7 +113,7 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
             <Icon name="zavriet" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-2 md:px-6 md:pb-6">{children}</div>
+        {maTelo && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-2 md:px-6 md:pb-6">{children}</div>}
         {paticka && <footer className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 md:px-6">{paticka}</footer>}
       </div>
     </dialog>

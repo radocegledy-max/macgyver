@@ -161,9 +161,18 @@ export function otazkaKroku(nazov: string): string {
   return `${nazov} – čo pôjde do ponuky?`
 }
 
-/** Stav v spodnej lište: „09 Batérie a sanita: 436,13 € · 5 položiek“ (predaj konfigurátora bez DPH z enginu). */
-export function textStavu({ cislo, nazov, predaj, pocet }: { cislo: number; nazov: string; predaj: Cislo; pocet: number }): string {
-  return `${cisloKonfiguratora(cislo)} ${nazov}: ${eur(predaj)} · ${plural(pocet, 'položka', 'položky', 'položiek')}`
+/**
+ * Stav v spodnej lište: „09 · 436,13 € · 5 položiek“ (predaj konfigurátora bez DPH z enginu). Názov konfigurátora je
+ * v tichom riadku nad nadpisom – v lište iba číslo, aby sa stav nezalamoval ani pri dlhom názve (čítačka dostane
+ * názov skrytým textom, `components/modul/vyber/SpodnaListaSkladania`).
+ */
+export function castiStavu({ cislo, predaj, pocet }: { cislo: number; predaj: Cislo; pocet: number }): { cislo: string; zvysok: string } {
+  return { cislo: cisloKonfiguratora(cislo), zvysok: ` · ${eur(predaj)} · ${plural(pocet, 'položka', 'položky', 'položiek')}` }
+}
+
+export function textStavu(u: { cislo: number; predaj: Cislo; pocet: number }): string {
+  const c = castiStavu(u)
+  return c.cislo + c.zvysok
 }
 
 /** Riadok kroku v prehľade krokov: počet a suma, upozornenie, alebo „Nič nevybrané“. */
