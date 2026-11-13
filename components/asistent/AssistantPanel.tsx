@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from '@/components/shell/pozadie'
 import { AiTag } from '@/components/ui/AiTag'
 import { Icon } from '@/components/ui/Icon'
 import { useAsistent } from './AsistentKontext'
@@ -12,18 +14,19 @@ import { WarningList } from './WarningList'
 const FOKUSOVATELNE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Panel „Asistent a kontrola“ (otvára ho tlačidlo „Asistent“ v hornej lište, Koncept 3 §3). Od 768 px panel pri pravom
- * okraji okna (460 px, `inset-y-3 right-3`, pevný), ktorý prekrýva časť obsahu, ale konfigurátor vedľa neho ostáva
- * ovládateľný – nemodálny dialóg (aj „Ukázať riadok“ funguje pri otvorenom paneli). Pod 768 px cez celé okno – modálny
- * dialóg: obsah pod ním je `inert` a Tab neopustí panel.
+ * Panel „Asistent a kontrola“ (otvára ho tlačidlo „Asistent“ v hornej lište, Koncept 3 §3) v pokojnom vzhľade: biela
+ * plocha s rámikom, bez tieňa a nábehu. Od 768 px panel pri pravom okraji okna pod hornou lištou (460 px, pevný),
+ * ktorý prekrýva časť obsahu, ale skladanie vedľa neho ostáva ovládateľné – nemodálny dialóg (aj „Ukázať riadok“
+ * funguje pri otvorenom paneli). Pod 768 px cez celé okno – modálny dialóg vykreslený do `body`: všetko ostatné je
+ * `inert` a Tab neopustí panel.
  *
- * Bez nábehu (Koncept 3 §2); focus do príkazového poľa. Zatvorenie (krížik, Esc) vráti focus na tlačidlo „Asistent“
- * v lište.
+ * Focus do príkazového poľa. Zatvorenie (krížik, Esc) vráti focus na tlačidlo „Asistent“ v lište.
  */
 export function AssistantPanel() {
   const { otvoreny, zavri, modalny, prikazRef } = useAsistent()
   if (!otvoreny) return null
-  return <Panel modalny={modalny} zavri={zavri} prikazRef={prikazRef} />
+  const panel = <Panel modalny={modalny} zavri={zavri} prikazRef={prikazRef} />
+  return modalny && typeof document !== 'undefined' ? createPortal(panel, document.body) : panel
 }
 
 function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => void; prikazRef: ReturnType<typeof useAsistent>['prikazRef'] }) {
@@ -34,14 +37,12 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
     prikazRef.current?.focus({ preventScroll: true })
   }, [prikazRef])
 
-  // modálny panel: obsah prekrytia pod ním je nedostupný (čítačky aj Tab)
+  // modálny panel (pod 768 px): celý ostatný obsah stránky je nedostupný (čítačky aj Tab)
   useEffect(() => {
     if (!modalny) return
-    const obsah = ref.current?.closest('[data-rz="ovl"]')?.querySelector('[data-rz="ovl-scroll"]')
-    if (!obsah) return
-    obsah.setAttribute('inert', '')
-    return () => obsah.removeAttribute('inert')
-  }, [modalny, ref])
+    zablokujPozadie()
+    return () => odblokujPozadie()
+  }, [modalny])
 
   const naKlaves = (e: KeyboardEvent<HTMLElement>) => {
     if (!modalny || e.key !== 'Tab' || !ref.current) return
@@ -59,8 +60,7 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
   }
 
   return (
-    // <section>, nie <aside> z dizajnu (Main:750): rola dialog na <aside> nie je v ARIA in HTML povolená (axe aria-allowed-role);
-    // <section> ju povoľuje a ako sekčný obsah zároveň drží <header> panela mimo landmarku „banner“
+    // <section>, nie <aside> z dizajnu (Main:750): rola dialog na <aside> nie je v ARIA in HTML povolená (axe aria-allowed-role)
     <section
       ref={ref}
       data-rz="asst"
@@ -68,9 +68,11 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
       aria-modal={modalny || undefined}
       aria-label="Asistent a kontrola"
       onKeyDown={naKlaves}
-      className="fixed inset-0 z-50 flex flex-col bg-card elev-pop @tab:inset-y-3 @tab:left-auto @tab:right-3 @tab:w-[460px] @tab:rounded-card"
+      {...(modalny ? { [ATRIBUT_VRSTVY]: '' } : {})}
+      className="fixed inset-0 z-50 flex flex-col bg-card ramik md:inset-y-3 md:left-auto md:right-3 md:w-[460px] md:rounded-card"
     >
-      <header className="flex items-center gap-3 px-5 pb-3 pt-5">
+      {/* div, nie header: panel na širokej obrazovke nie je v <main> – <header> by bol druhý „banner“ (axe) */}
+      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
         <h2 className="text-lg font-bold">Asistent a kontrola</h2>
         <AiTag />
         <button
@@ -78,12 +80,12 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
           data-rz="asst-x"
           onClick={() => zavri()}
           aria-label="Zavrieť panel"
-          className="ml-auto grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2"
+          className="ml-auto grid size-11 place-items-center rounded-xl text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
         >
           <Icon name="zavriet" />
         </button>
-      </header>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
+      </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4">
         <CommandLine />
         <PriceSuggestions />
         <RelationChecks />

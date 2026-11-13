@@ -5,7 +5,7 @@ import { useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from './KonfiguratorKontext'
 
 /**
- * „Prirážka pod minimom“ (R30, R42 – dizajn ju nemá) pod lištou prirážky: tichý riadok `warn-soft` s vetou enginu
+ * „Prirážka pod minimom“ (R30, R42 – iba so zapnutými internými údajmi): riadok `warn-soft` s vetou enginu
  * („Prirážka modulu je 20,0 %, minimum je 25,0 %.“) a počtom položiek s vlastnou prirážkou pod minimom. Minimum
  * nastavuje admin v Nastaveniach; bez neho engine nič nehlási a riadok je prázdny.
  */
@@ -19,7 +19,7 @@ export function UpozorneniePrirazky() {
   ].filter(Boolean)
   return (
     <div role="status" data-rz="prirazka-pod-minimom">
-      {casti.length > 0 && <p className="mt-2 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink">{casti.join(' ')}</p>}
+      {casti.length > 0 && <p className="mt-3 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm font-medium text-warn-ink">{casti.join(' ')}</p>}
     </div>
   )
 }

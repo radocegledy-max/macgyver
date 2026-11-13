@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import {
   createContext,
   use,
@@ -15,28 +16,33 @@ import {
 import { flushSync } from 'react-dom'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
+import { klucSekcie } from '@/lib/cennik'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { polozkySUpozornenim, predvoleneOtvoreneSekcie, type PoleUpozornenia } from '@/lib/konfigurator/modul'
 import { dalsiaBezCeny as dalsiaZoZoznamu } from '@/lib/konfigurator/riadok'
+import { adresaSkladania, indexKrokuSekcie, krokySkladania, krokZAdresy, pohladZAdresy, type Pohlad } from '@/lib/konfigurator/skladanie'
 import { poziadajModul, prevezmiCakajucu, registrujModul, vratCakajucu, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
-import { adresaPohladu, type Pohlad, type VybranyKrok } from '@/lib/konfigurator/vyber'
-import { modulPodlaKodu, type ModulKatalog } from '@/lib/moduly'
+import type { KrokVyberu } from '@/lib/konfigurator/vyber'
+import { modulPodlaKodu, TRASY, type ModulKatalog } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { novaPolozka, pridajPolozku as operaciePridania, upravPolozku, zapisBunku } from '@/lib/operacie'
 import type { PolozkaPalety } from '@/lib/paleta'
 import type { MoznostiVykonania } from '@/lib/store'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { useInterneUdaje } from './useInterneUdaje'
 import { useKlavesyHistorie } from './useKlavesyHistorie'
+import { useDataVyberu } from './vyber/DataVyberu'
 
-export type Zobrazenie = 'interne' | 'klient'
 export type { Pohlad }
 
-/** Tlačidlo, ktoré otvára a zatvára detail položky (⋯ v Tabuľke, „Podrobnosti“ v Konfigurátore) – sem sa vráti focus po Esc. */
+/** Tlačidlo, ktoré otvára detail položky (⋯ v Tabuľke, „Upraviť“ na karte) – sem sa vráti focus po Esc. */
 export const ATRIBUT_TLACIDLA_DETAILU = 'data-detail-tlacidlo'
 
-/** Kam dať focus po skoku na riadok: Množstvo, Nákup / MJ („Doplniť cenu“) alebo názov novej položky. */
-/** kam po skoku na položku: pole riadku, `vymery` = otvorený výber „z výmery“ (prvá výmera), null = nikam */
+/** kam po skoku na položku: pole riadku, `predmet` = názov novej položky, `vymery` = otvorený výber „z výmery“, null = nikam */
 type Fokus = PoleUpozornenia | 'predmet' | 'vymery' | null
+
+/** Ako sa zmena kroku alebo pohľadu zapíše do adresy: nový záznam histórie (Späť prehliadača) alebo nahradenie. */
+type ZapisAdresy = 'push' | 'replace'
 
 export type HodnotaKonfiguratora = {
   /** kód modulu (`stavba-praca`, `dvere` …) */
@@ -45,58 +51,58 @@ export type HodnotaKonfiguratora = {
   katalog: ModulKatalog
   /** úpravy sú povolené (nie iba na čítanie ani uzamknutá verzia) */
   upravy: boolean
-  /** pohľad modulu: Konfigurátor (predvolený, výber z cenníka), Tabuľka (mriežka), Pre klienta (náhľad) – aj v adrese `?pohlad=` */
+  /** pohľad: Skladanie krok za krokom (predvolené) alebo Tabuľka – v adrese `?pohlad=tabulka` */
   pohlad: Pohlad
-  /** prepne pohľad a zapíše ho do adresy (bez načítania stránky); Pre klienta zatvorí detail */
-  nastavPohlad: (p: Pohlad) => void
-  /** Interné (Konfigurátor aj Tabuľka) / Pre klienta – pre asistenta a staršie časti */
-  zobrazenie: Zobrazenie
-  /** Interné / Pre klienta; Pre klienta zatvorí detail (Main:1845). Interné z Pre klienta = Konfigurátor, inak sa pohľad nemení. */
-  nastavZobrazenie: (z: Zobrazenie) => void
-  /** krok (sekcia) otvorený v Konfigurátore; null = prvý */
-  krok: VybranyKrok | null
-  nastavKrok: (k: VybranyKrok | null) => void
-  /** hľadanie v cenníku modulu (Konfigurátor) – skok na položku ho vymaže, aby bola položka vidieť */
-  dotaz: string
-  nastavDotaz: (d: string) => void
-  /** id zostavy s otvoreným panelom v Konfigurátore (aj po návrate z Výmer zákazky); null = zatvorený */
+  /** kroky skladania = sekcie (aspoň jeden; `krokySkladania`) */
+  kroky: readonly KrokVyberu[]
+  /** index otvoreného kroku (od 0) – v adrese `?krok=<index + 1>` */
+  index: number
+  /** otvorený krok */
+  aktivny: KrokVyberu
+  /**
+   * Prejde na krok alebo pohľad tohto konfigurátora bez načítania stránky (adresa sa zapíše ako nový záznam histórie,
+   * `nahradit` = nahradí ho). Nový krok sa ukáže od začiatku a focus ide na jeho nadpis.
+   */
+  prejdi: (ciel: { index?: number; pohlad?: Pohlad }, moznosti?: { nahradit?: boolean }) => void
+  /** id zostavy s otvoreným panelom (aj po návrate z Výmer zákazky); null = zatvorený */
   zostava: string | null
   nastavZostavu: (id: string | null) => void
-  /** otvorené sekcie (id) */
+  /** dialóg prirážky konfigurátora (interné údaje) – otvára ho aj asistent pri „prirážka pod minimom“ */
+  prirazka: boolean
+  nastavPrirazku: (otvorena: boolean) => void
+  /** interné údaje (nákup, prirážka, zisk) – voľba prehliadača, predvolene vypnuté */
+  interne: boolean
+  nastavInterne: (zapnute: boolean) => void
+  /** otvorené sekcie Tabuľky (id) */
   otvorene: ReadonlySet<string>
-  /** prepne sekciu; pri otvorení klikom sa rozbalí animáciou (vracia, či je otvorená) */
+  /** prepne sekciu Tabuľky (vracia, či je otvorená) */
   prepniSekciu: (sekciaId: string) => boolean
-  /** id položky s otvoreným detailom */
+  /** id položky s otvorenými Podrobnosťami (dialóg na karte / detail riadku v Tabuľke) */
   detail: string | null
   prepniDetail: (id: string) => boolean
-  /** výmera zvýraznená čipom (hover / focus) – riadky naviazané na ňu (aj cez odvodenú) sú zvýraznené */
+  /** výmera zvýraznená čipom v Tabuľke – riadky naviazané na ňu (aj cez odvodenú) sú zvýraznené */
   aktivnaVymera: string | null
   nastavAktivnuVymeru: (kod: string | null) => void
-  /** položky pridané v tejto relácii – detail im ukáže pole Položka a MJ */
+  /** položky pridané v tejto relácii – Podrobnosti im ukážu pole Položka a MJ */
   nove: ReadonlySet<string>
   /** zápis bunky (`zapisBunku`, kľúče `q:`, `c:`, `s:`, `om:`, `fp:`, `lp:`, `rb:`, `vy:`, `do:`, `nt:`, `v:`, `mk:m`, `pl:`, `note:`, `pr:`, `mj:`) */
   zapis: (kluc: string, text: string, moznosti?: MoznostiVykonania) => void
-  /** dávka operácií (jedno Späť) */
+  /** dávka operácií (jedno Vrátiť zmenu) */
   vykonaj: (operacie: readonly Operacia[], moznosti?: MoznostiVykonania) => void
-  /** „Pridať položku“ na konci sekcie (R23) */
+  /** nová prázdna položka na konci sekcie (akcia palety, „Pridať položku“ v Tabuľke) */
   pridajPolozku: (sekciaId: string) => void
   /**
-   * skok na riadok (`jumpTo` / `fillPrice`); `nova` = položka pridaná inak než „Pridať položku“ v sekcii (prijatý návrh
-   * asistenta) – detail jej ukáže pole Položka a MJ
+   * Skok na položku: otvorí jej krok (v Tabuľke sekciu), odroluje a zvýrazní kartu / riadok; `fokus` = aj focus do
+   * Nákup / MJ (otvorí Podrobnosti); `nova` = položka pridaná inak (návrh asistenta) – Podrobnosti ukážu pole Položka
    */
   skocNaPolozku: (id: string, moznosti?: { fokus?: boolean; nova?: boolean }) => void
-  /** ďalšia položka bez ceny (`nextMiss`) – focus do Nákup / MJ */
+  /** ďalšia položka bez ceny – focus do Nákup / MJ */
   dalsiaBezCeny: (moznosti?: { odZaciatku?: boolean }) => void
-  /**
-   * ďalšia položka s upozornením – bez ceny alebo bez množstva (štítok stavu v hlavičke, kontrola na obrazovke Ponuka, R52);
-   * focus do Množstva, ak chýba, inak do Nákup / MJ
-   */
+  /** ďalšia položka s upozornením – bez ceny alebo bez množstva (kontrola na obrazovke Ponuka) */
   dalsiaSUpozornenim: (moznosti?: { odZaciatku?: boolean }) => void
   /** ďalšia položka bez množstva – focus do Množstva */
   dalsiaBezMnozstva: () => void
-  /** rozbalenie sekcie / detailu (opacity 0 → 1, y −8 → 0, 220 ms) */
-  animujRozbalenie: (prvok: Element) => void
-  /** koreň obsahu konfigurátora (mriežka, riadky) */
+  /** koreň obsahu konfigurátora (karty, riadky, dialógy) */
   korenRef: RefObject<HTMLDivElement | null>
 }
 
@@ -108,41 +114,66 @@ export function useKonfigurator(): HodnotaKonfiguratora {
   return h
 }
 
-/** Viditeľné pole s kľúčom `data-k` (bunka mriežky alebo pole detailu). */
+/** Viditeľné pole s kľúčom `data-k` (stepper, bunka mriežky alebo pole Podrobností). */
 function viditelnePole(koren: Element, kluc: string): HTMLElement | null {
   const polia = koren.querySelectorAll<HTMLElement>(`[data-k="${CSS.escape(kluc)}"]`)
   return [...polia].find((el) => el.offsetParent !== null) ?? null
 }
 
+/** Nadpis otvoreného kroku / tabuľky (focus po zmene kroku). */
+export const SEL_NADPISU = '[data-rz="nadpis-kroku"]'
+
 /**
- * Stav konfigurátora modulu `kod` (R49 – rovnaký pre všetkých 18 modulov) pre obsah pod hlavičkou aj pre prvky mimo
- * neho (hlavička modulu, plávajúci asistent): zobrazenie Interné / Pre klienta, otvorené sekcie a detail, čip výmery,
- * skoky na riadok a klávesové skratky (Ctrl/Cmd + Z Späť, Ctrl/Cmd + Shift + Z Znova – iba keď sa neupravuje pole;
- * Esc zavrie detail).
+ * Stav konfigurátora modulu `kod` (krok 3 Skladanie, Koncept 3 §4.4 – rovnaký pre všetkých 18 modulov): kroky
+ * (sekcie) a otvorený krok v adrese (`?krok=<n>`; Späť / Vpred prehliadača fungujú, neplatný krok = prvý, `posledny`
+ * = posledný – adresa sa potom opraví na číslo), pohľad Tabuľka (`?pohlad=tabulka`), interné údaje, Podrobnosti
+ * položky, panel zostavy, skoky na položku zvonka (paleta, Ponuka, Výmery, asistent – `lib/konfigurator/skoky`)
+ * a klávesy Vrátiť zmenu / Znova (Ctrl Z, Ctrl Shift Z – iba keď sa neupravuje pole).
  *
- * Obal patrí okolo celého prekrytia (`Prekrytie`), aby stav videla aj hlavička a slot `plavajuce`. Stav patrí jednému
- * modulu: iný modul = nový obal (`key={kod}` v `KonfiguratorModulu`), nič z neho nepretečie.
+ * Zmena kroku nenačítava stránku: index je stav komponentu, do adresy sa zapíše cez `history.pushState` (Next.js
+ * ju zosúladí s `useSearchParams`); zmena adresy zvonka (Späť prehliadača) sa prevezme. Stav patrí jednému modulu:
+ * iný modul = nový obal (`key={kod}`). Musí byť vnútri `DataVyberuProvider` (kroky sú zo sekcií cenníka).
  */
-export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigurator', children }: { kod: string; pohlad?: Pohlad; children: ReactNode }) {
+export function KonfiguratorProvider({ kod, children }: { kod: string; children: ReactNode }) {
   const obchod = useObchod()
   const katalog = modulPodlaKodu(kod)
   if (!katalog) throw new Error(`Neznámy modul ${kod}.`)
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
+  const data = useDataVyberu()
+  const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
+  const kroky = useMemo(() => krokySkladania(data.cennik?.sekcie ?? null, sekcie ?? [], katalog.nazov), [data.cennik, sekcie, katalog.nazov])
 
-  const [pohlad, setPohlad] = useState<Pohlad>(pociatocnyPohlad)
-  const zobrazenie: Zobrazenie = pohlad === 'klient' ? 'klient' : 'interne'
-  // posledný interný pohľad (Konfigurátor / Tabuľka) – skok alebo „Interné“ z Pre klienta sa vráti doň
-  const [poslednyInterny, setPoslednyInterny] = useState<Exclude<Pohlad, 'klient'>>(pociatocnyPohlad === 'tabulka' ? 'tabulka' : 'konfigurator')
-  const [krok, nastavKrok] = useState<VybranyKrok | null>(null)
-  const [dotaz, nastavDotaz] = useState('')
-  const [zostava, nastavZostavu] = useState<string | null>(null)
-  // adresa so `?pohlad=` (odkaz, Späť v prehliadači na inú stránku) – iný pohľad v adrese (Link na ten istý modul) prepne
-  const [predoslyPociatocny, setPredoslyPociatocny] = useState(pociatocnyPohlad)
-  if (predoslyPociatocny !== pociatocnyPohlad) {
-    setPredoslyPociatocny(pociatocnyPohlad)
-    setPohlad(pociatocnyPohlad)
+  // krok a pohľad z adresy; zmena adresy zvonka (Späť / Vpred prehliadača, odkaz) sa prevezme do stavu
+  const parametre = useSearchParams()
+  const krokVAdrese = parametre.get('krok')
+  const pohladVAdrese = pohladZAdresy(parametre.get('pohlad'))
+  const [videnaAdresa, setVidenaAdresa] = useState({ krok: krokVAdrese, pohlad: pohladVAdrese })
+  // otvorený krok a pohľad; `zapis` = ako sa ich zmena zapíše do adresy (null = nahradiť, ak sa líši)
+  const [stav, setStav] = useState<{ index: number; pohlad: Pohlad; zapis: ZapisAdresy | null }>(() => ({
+    index: krokZAdresy(krokVAdrese, kroky.length),
+    pohlad: pohladVAdrese,
+    zapis: null,
+  }))
+  // počítadlo prevzatí adresy zvonka (Späť / Vpred prehliadača) – nový krok sa ukáže od začiatku
+  const [prevzatia, setPrevzatia] = useState(0)
+  if (videnaAdresa.krok !== krokVAdrese || videnaAdresa.pohlad !== pohladVAdrese) {
+    // Tabuľka krok v adrese nemá – „Späť na skladanie“ sa vráti na krok, z ktorého prišla
+    const novyIndex = pohladVAdrese === 'skladanie' ? krokZAdresy(krokVAdrese, kroky.length) : stav.index
+    setVidenaAdresa({ krok: krokVAdrese, pohlad: pohladVAdrese })
+    if (novyIndex !== stav.index || pohladVAdrese !== stav.pohlad) {
+      setPrevzatia((n) => n + 1)
+      setStav({ index: novyIndex, pohlad: pohladVAdrese, zapis: null })
+    }
   }
-  // predvolene otvorené sekcie s upozornením (Handoff:188), inak prvá sekcia (R51)
+  const pohlad = stav.pohlad
+  // kroky sa môžu zmeniť (odstránená sekcia, obnovený cenník) – index ostane v rozsahu
+  const index = Math.min(Math.max(stav.index, 0), kroky.length - 1)
+  const aktivny = kroky[index] as KrokVyberu
+
+  const [zostava, nastavZostavu] = useState<string | null>(null)
+  const [prirazka, nastavPrirazku] = useState(false)
+  const [interne, nastavInterne] = useInterneUdaje()
+  // otvorené sekcie Tabuľky: s upozornením, inak prvá (R51)
   const [otvorene, setOtvorene] = useState<ReadonlySet<string>>(() => {
     const vm = obchod.stav().vysledok.moduly[kod]
     return vm ? predvoleneOtvoreneSekcie(vm) : new Set()
@@ -154,10 +185,43 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
   const indexUpozornenia = useRef(0)
   const indexBezMnozstva = useRef(0)
   const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
-
-  // koreň obsahu konfigurátora (skoky na riadok, hľadanie polí) – bez animácií (Koncept 3 §2)
   const korenRef = useRef<HTMLDivElement>(null)
 
+  // ---------------------------------------------------------------------------------------------- adresa
+  // adresa podľa stavu: Skladanie `?krok=<n>` (prvý krok bez parametra), Tabuľka `?pohlad=tabulka`; krok mimo
+  // rozsahu (zmenené kroky) a neplatná adresa sa nahradia
+  const zapisKroku = index === stav.index ? stav.zapis : null
+  useEffect(() => {
+    const ciel = pohlad === 'tabulka' ? adresaSkladania(kod, { pohlad: 'tabulka' }) : adresaSkladania(kod, { krok: index })
+    // iba na stránke tohto konfigurátora (pri prechode na iný modul adresa už patrí jemu)
+    if (window.location.pathname !== TRASY.modul(kod) || `${window.location.pathname}${window.location.search}` === ciel) return
+    if (zapisKroku === 'push') window.history.pushState(null, '', ciel)
+    else window.history.replaceState(window.history.state, '', ciel)
+  }, [kod, pohlad, index, zapisKroku])
+
+  // Späť / Vpred prehliadača: iný krok sa ukáže od začiatku
+  useEffect(() => {
+    if (prevzatia > 0) window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [prevzatia])
+
+  const prejdi = useCallback(
+    (ciel: { index?: number; pohlad?: Pohlad }, { nahradit = false }: { nahradit?: boolean } = {}) => {
+      flushSync(() => {
+        setStav((s) => {
+          const i = ciel.index ?? s.index
+          const p = ciel.pohlad ?? s.pohlad
+          return i === s.index && p === s.pohlad ? s : { index: i, pohlad: p, zapis: nahradit ? 'replace' : 'push' }
+        })
+        setDetail(null)
+      })
+      // nový krok od začiatku, focus na jeho nadpis (čítačka ho prečíta)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      document.querySelector<HTMLElement>(SEL_NADPISU)?.focus({ preventScroll: true })
+    },
+    [],
+  )
+
+  // ---------------------------------------------------------------------------------------------- zmeny dát
   useEffect(() => {
     const zoznam = casovace.current
     return () => {
@@ -187,7 +251,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       const i = kluc.indexOf(':')
       const typ = kluc.slice(0, i)
       const id = kluc.slice(i + 1)
-      // názov a MJ novej položky (dizajn ich v detaile nemá – R23)
+      // názov a MJ novej položky
       if (typ === 'pr') return vykonaj(upravPolozku(r, kod, id, { predmet: text.trim().slice(0, 500) }), moznosti)
       if (typ === 'mj') return vykonaj(upravPolozku(r, kod, id, { mj: text.trim().replace('m²', 'm2').slice(0, 20) }), moznosti)
       vykonaj(zapisBunku(r, kod, kluc, text), moznosti)
@@ -195,46 +259,43 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
     [obchod, kod, vykonaj],
   )
 
-  /** Rozbalenie sekcie – od Konceptu 3 bez animácie (ostáva kvôli volajúcim). */
-  const animujRozbalenie = useCallback((prvok: Element) => {
-    void prvok
-  }, [])
-
-  /** Zvýraznenie riadku po skoku: obrys 2 px akcentom na 1 100 ms (bez „pulznutia“ – Koncept 3 §2). */
+  // ---------------------------------------------------------------------------------------------- skoky
+  /** Zvýraznenie karty / riadku po skoku: obrys 2 px akcentom na 1 100 ms (bez „pulznutia“ – Koncept 3 §2). */
   const blikni = useCallback(
-    (riadok: HTMLElement) => {
-      riadok.style.outline = '2px solid var(--color-accent)'
-      riadok.style.outlineOffset = '-2px'
+    (prvok: HTMLElement) => {
+      prvok.style.outline = '2px solid var(--color-accent)'
+      prvok.style.outlineOffset = '2px'
       neskor(() => {
-        riadok.style.outline = ''
-        riadok.style.outlineOffset = ''
+        prvok.style.outline = ''
+        prvok.style.outlineOffset = ''
       }, 1100)
     },
     [neskor],
   )
 
   const skoc = useCallback(
-    (id: string, fokus: Fokus) => {
+    (id: string, fokus: Fokus, { nahradit = false }: { nahradit?: boolean } = {}) => {
       const modul = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
       const polozka = modul?.polozky.find((p) => p.id === id)
       if (!polozka) return
+      const krokPolozky = indexKrokuSekcie(kroky, polozka.sekciaId)
       flushSync(() => {
-        // Pre klienta → posledný interný pohľad (Konfigurátor, alebo Tabuľka, ak bola otvorená); v Konfigurátore sa
-        // otvorí krok položky bez hľadania
-        setPohlad((p) => (p === 'klient' ? poslednyInterny : p))
+        // sekcia položky je otvorená aj v Tabuľke (aj keď sa do nej príde až neskôr); v Skladaní sa otvorí jej krok
         setOtvorene((o) => (o.has(polozka.sekciaId) ? o : new Set([...o, polozka.sekciaId])))
-        nastavKrok({ sekciaId: polozka.sekciaId })
-        nastavDotaz('')
+        if (pohlad === 'skladanie' && krokPolozky >= 0 && krokPolozky !== index) setStav((st) => ({ ...st, index: krokPolozky, zapis: nahradit ? 'replace' : 'push' }))
+        setDetail((d) => (d === id ? d : null))
       })
       const koren = korenRef.current
       const riadok = koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
       if (!koren || !riadok) return
+      // na karte sa zvýrazní celá karta, v Tabuľke riadok
+      const ciel = riadok.closest<HTMLElement>('[data-karta], [data-karta-mimo]') ?? riadok
       try {
-        riadok.scrollIntoView({ block: 'center', behavior: jeObmedzenyPohyb() ? 'auto' : 'smooth' })
+        ciel.scrollIntoView({ block: 'center', behavior: jeObmedzenyPohyb() ? 'auto' : 'smooth' })
       } catch {
-        riadok.scrollIntoView()
+        ciel.scrollIntoView()
       }
-      blikni(riadok)
+      blikni(ciel)
       if (fokus === null) return
       if (fokus === 'vymery') {
         // návrat z Výmer zákazky: výber „z výmery“ otvorený, focus na prvej výmere (inak na tlačidle)
@@ -245,14 +306,14 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       }
       const kluc = fokus === 'nakup' ? `c:${id}` : fokus === 'mnozstvo' ? `q:${id}` : `pr:${id}`
       let pole = viditelnePole(koren, kluc)
-      // pod 1 280 px je Nákup / MJ iba v detaile riadku (Main:1666–1667)
+      // Nákup / MJ a názov sú v Podrobnostiach (na karte dialóg, v Tabuľke pod 1 280 px detail riadku)
       if (!pole && fokus !== 'mnozstvo') {
         flushSync(() => setDetail(id))
         pole = viditelnePole(koren, kluc)
       }
       pole?.focus({ preventScroll: true })
     },
-    [obchod, kod, korenRef, blikni, poslednyInterny],
+    [obchod, kod, kroky, pohlad, index, blikni],
   )
 
   const skocNaPolozku = useCallback(
@@ -304,35 +365,10 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       const id = globalThis.crypto.randomUUID()
       const v = obchod.vykonaj(operaciePridania(kod, sekciaId, novaPolozka(id)))
       if (!v.ok) return
-      flushSync(() => {
-        setNove((n) => new Set([...n, id]))
-        setDetail(id)
-      })
+      flushSync(() => setNove((n) => new Set([...n, id])))
       skoc(id, 'predmet')
     },
     [obchod, kod, skoc],
-  )
-
-  const nastavPohlad = useCallback((p: Pohlad) => {
-    setPohlad(p)
-    if (p !== 'klient') setPoslednyInterny(p)
-    if (p === 'klient') setDetail(null)
-    // adresa bez načítania stránky (Next.js zosúladí useSearchParams); Konfigurátor = bez parametra
-    try {
-      const url = new URL(window.location.href)
-      const nova = `${url.pathname}${adresaPohladu(url.search, p)}${url.hash}`
-      if (nova !== `${url.pathname}${url.search}${url.hash}`) window.history.replaceState(window.history.state, '', nova)
-    } catch {
-      // bez adresy (testy bez okna) – pohľad sa prepne aj tak
-    }
-  }, [])
-
-  const nastavZobrazenie = useCallback(
-    (z: Zobrazenie) => {
-      if (z === 'klient') nastavPohlad('klient')
-      else if (pohlad === 'klient') nastavPohlad(poslednyInterny)
-    },
-    [pohlad, poslednyInterny, nastavPohlad],
   )
 
   const prepniSekciu = useCallback(
@@ -358,25 +394,32 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
     [detail],
   )
 
-  // Esc zavrie detail (poradie §5.9: paleta → bunka → asistent → detail → modul); ak bol focus v detaile (pole, výber,
-  // tlačidlo), vráti sa na ⋯ riadku – inak by zanikol s detailom a ostal na <body>
-  useEsc(detail !== null, PRIORITA_ESC.detail, () => {
+  // Esc zavrie detail riadku v Tabuľke (na karte sú Podrobnosti dialóg s vlastným Esc); ak bol focus v detaile,
+  // vráti sa na ⋯ riadku – inak by zanikol s detailom a ostal na <body>
+  useEsc(detail !== null && pohlad === 'tabulka', PRIORITA_ESC.detail, () => {
     const riadok = detail === null ? null : korenRef.current?.querySelector(`[data-row="${CSS.escape(detail)}"]`)
     const vDetaile = riadok?.querySelector('[data-detail]')?.contains(document.activeElement) ?? false
     flushSync(() => setDetail(null))
     if (vDetaile) riadok?.querySelector<HTMLElement>(`[${ATRIBUT_TLACIDLA_DETAILU}]`)?.focus()
   })
 
-  // Ctrl/Cmd + Z = Späť, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole (inak natívne späť v poli)
+  // Ctrl/Cmd + Z = Vrátiť zmenu, Ctrl/Cmd + Shift + Z = Znova (R24) – iba keď sa neupravuje pole
   useKlavesyHistorie()
 
-  // žiadosti zvonka (paleta, Ponuka, Výmery, asistent); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
-  const spracuj = useEffectEvent((z: ZiadostKonfiguratora) => {
-    if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : z.vymery ? 'vymery' : null)
+  // žiadosti zvonka (paleta, Ponuka, Výmery, asistent); čakajúca sa vykoná chvíľu po otvorení konfigurátora
+  // `poOtvoreni` = žiadosť čakala na otvorenie konfigurátora (prišla z inej obrazovky) – krok nahradí adresu, aby Späť
+  // prehliadača viedlo tam, odkiaľ prišla
+  const spracuj = useEffectEvent((z: ZiadostKonfiguratora, poOtvoreni = false) => {
+    if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : z.vymery ? 'vymery' : null, { nahradit: poOtvoreni })
     else if (z.druh === 'zostava') {
-      // návrat z Výmer zákazky: panel zostavy znova otvorený (v Konfigurátore)
-      setPohlad('konfigurator')
-      setPoslednyInterny('konfigurator')
+      // návrat z Výmer zákazky: panel zostavy znova otvorený v Skladaní, na prvom kroku s položkou zostavy
+      const zostava = data.zostavy.find((x) => x.id === z.id)
+      const kluce = new Set(zostava?.polozky.flatMap((p) => { const c = data.cennikPodlaId.get(p.katalogPolozkaId); return c ? [klucSekcie(c.sekcia)] : [] }))
+      const krokZostavy = kroky.findIndex((k) => k.klucCennika !== null && kluce.has(k.klucCennika))
+      setStav((st) => {
+        const i = krokZostavy >= 0 ? krokZostavy : st.index
+        return i === st.index && st.pohlad === 'skladanie' ? st : { index: i, pohlad: 'skladanie', zapis: poOtvoreni ? 'replace' : 'push' }
+      })
       nastavZostavu(z.id)
     } else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
     else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
@@ -390,9 +433,9 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
     const t = setTimeout(
       () => {
         vykonana = true
-        spracuj(cakajuca)
+        spracuj(cakajuca, true)
       },
-      jeObmedzenyPohyb() ? 30 : 520,
+      jeObmedzenyPohyb() ? 30 : 120,
     )
     return () => {
       clearTimeout(t)
@@ -402,8 +445,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
     }
   }, [kod])
 
-  // akcie modulu v palete Ctrl K (idú cez žiadosti – vykonajú sa až po výbere, nie počas vykreslenia)
-  const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
+  // akcie konfigurátora v palete Ctrl K (idú cez žiadosti – vykonajú sa až po výbere, nie počas vykreslenia)
   const pocetBezCeny = useVysledok((v) => v.moduly[kod]?.bezCeny ?? 0)
   const akcie = useMemo<PolozkaPalety[]>(() => {
     const druh = `Akcia · ${katalog.nazov}`
@@ -413,13 +455,11 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       const ziadost = { druh: 'bezCeny', odZaciatku: false } as const
       out.push({ id: 'akcia-bez-ceny', tag: '!', nazov: 'Ďalšia položka bez ceny', druh, skupina, odZnakov: 1, ciel: { akcia: () => poziadajModul(kod, ziadost) } })
     }
-    for (const [p, nazov] of [
-      ['konfigurator', 'Pohľad Konfigurátor'],
-      ['tabulka', 'Pohľad Tabuľka'],
-      ['klient', 'Zobrazenie pre klienta'],
-    ] as const) {
-      if (p !== pohlad) out.push({ id: `akcia-pohlad-${p}`, tag: '⇄', nazov, druh, skupina, odZnakov: 1, ciel: { akcia: () => nastavPohlad(p) } })
-    }
+    out.push(
+      pohlad === 'tabulka'
+        ? { id: 'akcia-pohlad-skladanie', tag: '⇄', nazov: 'Späť na skladanie', druh, skupina, odZnakov: 1, ciel: { akcia: () => prejdi({ pohlad: 'skladanie' }) } }
+        : { id: 'akcia-pohlad-tabulka', tag: '⇄', nazov: 'Upraviť v tabuľke', druh, skupina, odZnakov: 1, ciel: { akcia: () => prejdi({ pohlad: 'tabulka' }) } },
+    )
     if (upravy) {
       for (const s of [...(sekcie ?? [])].sort((a, b) => a.poradie - b.poradie)) {
         out.push({
@@ -434,7 +474,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       }
     }
     return out
-  }, [kod, katalog, pocetBezCeny, pohlad, upravy, sekcie, nastavPohlad])
+  }, [kod, katalog, pocetBezCeny, pohlad, upravy, sekcie, prejdi])
   usePolozkyPalety(akcie)
 
   const hodnota = useMemo<HodnotaKonfiguratora>(
@@ -443,15 +483,16 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       katalog,
       upravy,
       pohlad,
-      nastavPohlad,
-      zobrazenie,
-      nastavZobrazenie,
-      krok,
-      nastavKrok,
-      dotaz,
-      nastavDotaz,
+      kroky,
+      index,
+      aktivny,
+      prejdi,
       zostava,
       nastavZostavu,
+      prirazka,
+      nastavPrirazku,
+      interne,
+      nastavInterne,
       otvorene,
       prepniSekciu,
       detail,
@@ -466,7 +507,6 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       dalsiaBezCeny,
       dalsiaSUpozornenim,
       dalsiaBezMnozstva,
-      animujRozbalenie,
       korenRef,
     }),
     [
@@ -474,12 +514,14 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       katalog,
       upravy,
       pohlad,
-      nastavPohlad,
-      zobrazenie,
-      nastavZobrazenie,
-      krok,
-      dotaz,
+      kroky,
+      index,
+      aktivny,
+      prejdi,
       zostava,
+      prirazka,
+      interne,
+      nastavInterne,
       otvorene,
       prepniSekciu,
       detail,
@@ -493,8 +535,6 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       dalsiaBezCeny,
       dalsiaSUpozornenim,
       dalsiaBezMnozstva,
-      animujRozbalenie,
-      korenRef,
     ],
   )
   return <KontextKonfiguratora value={hodnota}>{children}</KontextKonfiguratora>

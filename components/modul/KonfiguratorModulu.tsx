@@ -1,53 +1,69 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import type { Pohlad } from '@/lib/konfigurator/vyber'
-import { Konfigurator } from './Konfigurator'
+import { useSyncExternalStore, type ReactNode } from 'react'
+import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { KonfiguratorProvider, useKonfigurator } from './KonfiguratorKontext'
-import { MiestoAsistenta } from './MiestoAsistenta'
-import { RamModulu } from './RamModulu'
-import { ListaHore } from './Konfigurator'
+import { Skladanie, VypnutyKonfigurator } from './Skladanie'
+import { TabulkaKonfiguratora } from './TabulkaKonfiguratora'
 import { DataVyberuProvider, type DataVyberu } from './vyber/DataVyberu'
+import { DialogPrirazky } from './vyber/SpodnaListaSkladania'
 
 export type KonfiguratorModuluProps = {
   /** kód modulu 1–18 (`stavba-praca`, `dvere` …) */
   kod: string
-  /** pohľad z adresy (`?pohlad=`); predvolene Konfigurátor */
-  pohlad?: Pohlad
-  /** cenník modulu a oprávnenia pre pohľad Konfigurátor (zo servera) */
+  /** cenník modulu, zostavy a oprávnenia (zo servera; Čitateľ cenník ani zostavy nedostane) */
   vyber?: DataVyberu
-  /** komponenty asistenta (AssistantFab, AssistantPanel) – ukážu sa iba v internom pohľade (Konfigurátor, Tabuľka) */
+  /** asistent obrazovky (`AsistentModulu` – tlačidlo v hornej lište a panel) */
   asistent?: ReactNode
-  /** náhľad pre klienta (ClientPreview) zo serverom zostaveného objektu bez nákupných cien */
-  nahladPreKlienta?: ReactNode
 }
 
+const bezOdberu = () => () => {}
+
 /**
- * Konfigurátor modulu v ráme (R49 – jeden pre všetkých 18 modulov, Stavba je jeho inštancia): `KonfiguratorProvider`
- * obaľuje celý rám, aby stav modulu videla hlavička (štítok stavu „N položiek bez ceny ↓“ = ďalšia položka
- * s upozornením) aj plávajúci asistent (slot `plavajuce`). `key={kod}`: iný modul = nový stav (pohľad, krok, otvorené
- * sekcie, detail a asistent nepretečú z jedného modulu do druhého).
+ * Krok 3 Skladanie pre konfigurátor `kod` (R49 – jeden pre všetkých 18 modulov): cenník a oprávnenia zo servera,
+ * stav konfigurátora (krok a pohľad v adrese, interné údaje, skoky) a obrazovka – Skladanie krok za krokom,
+ * Tabuľka (`?pohlad=tabulka`) alebo veta pri vypnutom konfigurátore. `key={kod}`: iný modul = nový stav (krok,
+ * dialógy a asistent nepretečú z jedného konfigurátora do druhého).
  */
-export function KonfiguratorModulu({ kod, pohlad, vyber, asistent, nahladPreKlienta }: KonfiguratorModuluProps) {
+export function KonfiguratorModulu({ kod, vyber, asistent }: KonfiguratorModuluProps) {
   return (
     <DataVyberuProvider data={vyber}>
-      <KonfiguratorProvider key={kod} kod={kod} pohlad={pohlad}>
-        <Ram kod={kod} asistent={asistent} nahladPreKlienta={nahladPreKlienta} />
+      <KonfiguratorProvider key={kod} kod={kod}>
+        <Obrazovka asistent={asistent} />
       </KonfiguratorProvider>
     </DataVyberuProvider>
   )
 }
 
-function Ram({ kod, asistent, nahladPreKlienta }: Pick<KonfiguratorModuluProps, 'kod' | 'asistent' | 'nahladPreKlienta'>) {
-  const { dalsiaSUpozornenim } = useKonfigurator()
+/**
+ * Koreň obrazovky (`data-rz="konfigurator"`, `data-pohlad`, `data-krok`, `data-pripravene` po hydratácii – testy
+ * naň čakajú): stĺpec, ktorý vyplní okno, aby spodná lišta stála dole. Dialógy a oznámenia pre čítačky sú v ňom.
+ */
+function Obrazovka({ asistent }: { asistent?: ReactNode }) {
+  const { kod, pohlad, index, korenRef } = useKonfigurator()
+  const zapnuty = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.zapnuty)
+  const maVysledok = useVysledok((v) => v.moduly[kod] !== undefined)
+  const pripravene = useSyncExternalStore(bezOdberu, () => true, () => false)
+  if (zapnuty === undefined || !maVysledok) return null
   return (
-    <RamModulu
-      kod={kod}
-      naDalsiuSUpozornenim={() => dalsiaSUpozornenim()}
-      plavajuce={<MiestoAsistenta>{asistent}</MiestoAsistenta>}
-      vpravoHore={<ListaHore />}
+    <div
+      ref={korenRef}
+      data-rz="konfigurator"
+      data-modul={kod}
+      data-pohlad={zapnuty ? pohlad : 'vypnuty'}
+      data-krok={index + 1}
+      data-pripravene={pripravene || undefined}
+      className="flex flex-1 flex-col"
     >
-      <Konfigurator nahladPreKlienta={nahladPreKlienta} />
-    </RamModulu>
+      {!zapnuty ? (
+        <VypnutyKonfigurator />
+      ) : (
+        <>
+          {pohlad === 'tabulka' ? <TabulkaKonfiguratora /> : <Skladanie />}
+          {asistent}
+          <DialogPrirazky />
+        </>
+      )}
+    </div>
   )
 }

@@ -19,6 +19,8 @@ export type KartaPolozkyProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
   cena?: ReactNode
   /** jednotka za cenou („m²“) – zobrazí sa ako „ / m²“ */
   jednotka?: ReactNode
+  /** tichý riadok tesne pod cenou (napr. interné údaje „nákup 27,68 € · prirážka 20,0 %“) */
+  podCenou?: ReactNode
   /** spodok karty (zarovnaný dole): „Pridať“ alebo stepper so sumou riadku a „Upraviť“ */
   children?: ReactNode
   as?: 'div' | 'article' | 'li'
@@ -46,6 +48,7 @@ export function KartaPolozky({
   stitky,
   cena,
   jednotka,
+  podCenou,
   children,
   as = 'div',
   className,
@@ -69,11 +72,12 @@ export function KartaPolozky({
         </div>
       )}
       {cena !== undefined && (
-        <p className="mb-3.5 mt-2.5 num">
+        <p className={cx('mt-2.5 num', podCenou === undefined ? 'mb-3.5' : 'mb-0.5')}>
           <span className="text-xl font-bold">{cena}</span>
           {jednotka !== undefined && <span className="text-sm text-ink-2"> / {jednotka}</span>}
         </p>
       )}
+      {podCenou !== undefined && <div className="mb-3.5 text-sm text-ink-2 num">{podCenou}</div>}
       {children !== undefined && <div className="mt-auto">{children}</div>}
     </Prvok>
   )

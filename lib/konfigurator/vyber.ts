@@ -1,8 +1,9 @@
 /**
- * Pohľad Konfigurátor (docs/KONCEPT-2.md §3) – čisté funkcie výberu z cenníka: kroky (sekcie cenníka v poradí šablóny
- * + sekcie zákazky mimo nich), obsah kroku (karty cenníka s vybranými položkami zákazky a položky mimo cenníka),
- * hľadanie naprieč sekciami, stepper množstva a operácie pridania. Peniaze a množstvá počíta engine a decimal.js,
- * zmeny dát sú operácie z `lib/operacie`. Párovanie s cenníkom a položku zákazky z cenníka robí `lib/cennik`.
+ * Výber z cenníka v kroku 3 Skladanie (Koncept 3 §4.4; postup krokov a adresa sú v `skladanie.ts`) – čisté funkcie:
+ * kroky (sekcie cenníka v poradí šablóny + sekcie zákazky mimo nich), obsah kroku (karty cenníka s vybranými
+ * položkami zákazky a položky mimo cenníka), hľadanie naprieč sekciami, stepper množstva a operácie pridania. Peniaze
+ * a množstvá počíta engine a decimal.js, zmeny dát sú operácie z `lib/operacie`. Párovanie s cenníkom a položku
+ * zákazky z cenníka robí `lib/cennik`.
  */
 import { polozkaZCennika, sekciaZakazky, zhodaHladania, type PolozkaCennikaZaklad } from '@/lib/cennik'
 import type { Cislo, Polozka, Rozpocet, Sekcia, VysledokModulu } from '@/lib/kalkulacia'
@@ -29,9 +30,6 @@ export type KrokVyberu = {
   /** položky cenníka kroku v poradí cenníka */
   cennik: PolozkaKonfiguratora[]
 }
-
-/** Výber kroku: sekcia zákazky má prednosť, inak kľúč sekcie cenníka (po Späť pridania sekcie ostane ten istý krok). */
-export type VybranyKrok = { sekciaId?: string | null; klucCennika?: string | null }
 
 /**
  * Kroky konfigurátora: sekcie cenníka modulu v poradí šablóny (aj prázdne), sekcie mimo šablóny a nezaradené
@@ -62,23 +60,6 @@ export function krokyVyberu(cennik: readonly SekciaKonfiguratora[] | null, sekci
     if (!pouzite.has(s.id)) kroky.push({ id: `s:${s.id}`, nazov: s.nazov, sekciaId: s.id, klucCennika: null, cennik: [] })
   }
   return kroky
-}
-
-/** Aktívny krok: podľa sekcie zákazky, potom podľa sekcie cenníka; inak prvý. */
-export function aktivnyKrok<K extends Pick<KrokVyberu, 'sekciaId' | 'klucCennika'>>(kroky: readonly K[], vybrany: VybranyKrok | null): K | null {
-  if (vybrany) {
-    const podlaSekcie = vybrany.sekciaId ? kroky.find((k) => k.sekciaId === vybrany.sekciaId) : undefined
-    if (podlaSekcie) return podlaSekcie
-    const podlaCennika =
-      vybrany.klucCennika !== undefined && vybrany.klucCennika !== null ? kroky.find((k) => k.klucCennika === vybrany.klucCennika) : undefined
-    if (podlaCennika) return podlaCennika
-  }
-  return kroky[0] ?? null
-}
-
-/** Krok, v ktorom je položka zákazky (podľa jej sekcie). */
-export function krokPolozky(kroky: readonly KrokVyberu[], sekciaId: string): KrokVyberu | null {
-  return kroky.find((k) => k.sekciaId === sekciaId) ?? null
 }
 
 /** Karta cenníka v kroku: položka cenníka a jej položky v zákazke (v tejto sekcii, v poradí sekcie). */
@@ -318,21 +299,4 @@ export function vlastnaPolozka(id: string, vstup: VstupVlastnejPolozky): Vysledo
   }
   if (Object.keys(chyby).length > 0) return { ok: false, chyby }
   return { ok: true, polozka: novaPolozka(id, { predmet: nazov, mj: mjPolozky(vstup.mj), mnozstvo, nakupMj: nakup, rezim: 'inherit' }) }
-}
-
-/** Pohľad modulu v adrese (`?pohlad=`): Konfigurátor je predvolený. */
-export type Pohlad = 'konfigurator' | 'tabulka' | 'klient'
-
-export function pohladZAdresy(hodnota: string | string[] | null | undefined): Pohlad {
-  const h = Array.isArray(hodnota) ? hodnota[0] : hodnota
-  return h === 'tabulka' || h === 'klient' ? h : 'konfigurator'
-}
-
-/** Hľadanie adresy so zmeneným pohľadom (Konfigurátor = bez parametra); ostatné parametre ostanú. */
-export function adresaPohladu(search: string, pohlad: Pohlad): string {
-  const p = new URLSearchParams(search)
-  if (pohlad === 'konfigurator') p.delete('pohlad')
-  else p.set('pohlad', pohlad)
-  const s = p.toString()
-  return s ? `?${s}` : ''
 }

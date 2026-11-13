@@ -9,18 +9,14 @@ import { malyRozpocet } from '@/lib/testy/operacie'
 import { novaPolozka as polozkaTestu } from '@/lib/testy/tvorba'
 
 import {
-  adresaPohladu,
-  aktivnyKrok,
   hladajVKrokoch,
   jeOdobratie,
   krokMnozstva,
-  krokPolozky,
   krokyVyberu,
   mjPolozky,
   NAZOV_NEZARADENYCH,
   obsahKroku,
   operacieMnozstva,
-  pohladZAdresy,
   polozkySekcie,
   pridanieVlastnej,
   pridanieZCennika,
@@ -138,18 +134,6 @@ describe('kroky konfigurátora (sekcie)', () => {
       { id: 'y', nazov: 'Prvá', poradie: 1 },
     ])
     expect(kroky.map((k) => k.id)).toEqual(['s:y', 's:z'])
-  })
-
-  it('aktívny krok: sekcia zákazky, potom sekcia cenníka (po Späť pridania sekcie), inak prvý', () => {
-    const kroky = krokyVyberu(CENNIK, modul(malyRozpocet()).sekcie)
-    expect(aktivnyKrok(kroky, { sekciaId: 's2' })?.id).toBe('s:s2')
-    expect(aktivnyKrok(kroky, { sekciaId: 'zmizla', klucCennika: 'štvrtá' })?.id).toBe('c:štvrtá')
-    expect(aktivnyKrok(kroky, { klucCennika: '' })?.id).toBe('c:')
-    expect(aktivnyKrok(kroky, { sekciaId: 'zmizla' })?.id).toBe('s:s1')
-    expect(aktivnyKrok(kroky, null)?.id).toBe('s:s1')
-    expect(aktivnyKrok([], null)).toBeNull()
-    expect(krokPolozky(kroky, 's3')?.id).toBe('s:s3')
-    expect(krokPolozky(kroky, 'nie')).toBeNull()
   })
 
   it('nová sekcia kroku sa vloží za sekciu predchádzajúceho kroku (inak na začiatok, bez sekcií na koniec)', () => {
@@ -331,22 +315,5 @@ describe('vlastná položka – formulár', () => {
     })
     expect(vlastnaPolozka('v', { nazov: 'x', mj: 'ks', mnozstvo: '0', nakup: '-1' })).toMatchObject({ ok: false, chyby: { mnozstvo: expect.any(String), nakup: expect.any(String) } })
     expect(mjPolozky(' m² ')).toBe('m2')
-  })
-})
-
-describe('pohľad v adrese', () => {
-  it('Konfigurátor je predvolený, Tabuľka a Pre klienta z ?pohlad=', () => {
-    expect(pohladZAdresy(undefined)).toBe('konfigurator')
-    expect(pohladZAdresy('tabulka')).toBe('tabulka')
-    expect(pohladZAdresy(['klient', 'tabulka'])).toBe('klient')
-    expect(pohladZAdresy('niečo')).toBe('konfigurator')
-    expect(pohladZAdresy(null)).toBe('konfigurator')
-  })
-
-  it('adresa so zmeneným pohľadom zachová ostatné parametre', () => {
-    expect(adresaPohladu('', 'tabulka')).toBe('?pohlad=tabulka')
-    expect(adresaPohladu('?pohlad=tabulka', 'konfigurator')).toBe('')
-    expect(adresaPohladu('?x=1&pohlad=klient', 'tabulka')).toBe('?x=1&pohlad=tabulka')
-    expect(adresaPohladu('?x=1', 'konfigurator')).toBe('?x=1')
   })
 })

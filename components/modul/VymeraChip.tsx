@@ -31,7 +31,7 @@ export type VymeraChipProps = {
 
 /**
  * Čip výmery (Main:441–459): zadaná výmera s poľom v m², odvodená ako výraz z čipov („Steny + Stropy − Zelená =
- * 95,60 m²“), počet naviazaných položiek. Hover a focus v poli zvýraznia čip (`ring-2 ring-(--g)`) aj naviazané riadky.
+ * 95,60 m²“), počet naviazaných položiek. Hover a focus v poli zvýraznia čip (rámik akcentom) aj naviazané riadky.
  */
 export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy, onAktivna, onPotvrd }: VymeraChipProps) {
   const hodnota = hodnotaVymery(vysledok)
@@ -42,9 +42,9 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
         // focus v poli výmery drží zvýraznenie (Main:1847)
         if (!e.currentTarget.contains(document.activeElement)) onAktivna(false)
       }}
-      className={cx('rounded-2xl bg-card px-3.5 py-2.5 elev-card', aktivna && 'ring-2 ring-(--g)')}
+      className={cx('rounded-xl bg-card px-3.5 py-2.5', aktivna ? 'ramik-vybrany' : 'ramik')}
     >
-      <span className="block text-xs font-medium text-ink-2">{vymera.nazov}</span>
+      <span className="block text-sm font-medium text-ink-2">{vymera.nazov}</span>
       {vymera.vyraz === null ? (
         <label className="mt-1 flex items-center gap-1.5">
           <span className="sr-only">{vymera.nazov} v m²</span>
@@ -55,7 +55,7 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
             onPotvrd={onPotvrd}
             onFocus={() => onAktivna(true)}
             onBlur={() => onAktivna(false)}
-            className="h-11 w-[88px] rounded-xl bg-card-2 px-2 text-right font-display text-base font-bold num"
+            className="h-11 w-[88px] rounded-xl bg-card-2 px-2 text-right text-base font-bold num"
           />
           <span className="text-sm text-ink-2">m²</span>
         </label>
@@ -63,7 +63,7 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
         <span className="mt-1 flex min-h-11 flex-wrap items-center gap-1 text-sm">
           {castiVyrazu(vymera.vyraz, vymery).map((c, i) =>
             c.druh === 'vymera' ? (
-              <span key={i} className="rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)">
+              <span key={i} className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent">
                 {c.text}
               </span>
             ) : (
@@ -73,11 +73,11 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
             ),
           )}
           <span className="text-ink-2">=</span>
-          <span className="font-display text-base font-bold num">{hodnota}</span>
+          <span className="text-base font-bold num">{hodnota}</span>
           <span className="text-ink-2">m²</span>
         </span>
       )}
-      <span className="mt-1 block text-xs text-ink-3">{textPoctuVazieb(pocetVazieb(polozky, vymera.kod))}</span>
+      <span className="mt-1 block text-sm text-ink-2">{textPoctuVazieb(pocetVazieb(polozky, vymera.kod))}</span>
     </li>
   )
 }
@@ -90,12 +90,12 @@ export function VymeryBytu() {
   const vysledky = useVysledok((v) => v.vymery.vymery)
   const zoradene = [...vymery].sort((a, b) => a.poradie - b.poradie)
   return (
-    <section data-rise className="mt-7" aria-labelledby="rz-vym">
+    <section className="mt-6" aria-labelledby="rz-vym">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="rz-vym" className="font-display text-lg font-bold tracking-tight">
+        <h2 id="rz-vym" className="text-lg font-bold">
           Výmery bytu
         </h2>
-        <Link href={TRASY.vymery} className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-(--g-ink)">
+        <Link href={TRASY.vymery} className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-accent hover:bg-card-2">
           Výmery zákazky
           <Icon name="sipkaVpravo" size={14} strokeWidth={2.4} />
         </Link>

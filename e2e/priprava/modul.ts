@@ -1,35 +1,41 @@
 import { expect, type Page } from '@playwright/test'
 
 /**
- * Pohľady modulu (KONCEPT-2 §3): Konfigurátor (predvolený – výber z cenníka), Tabuľka (mriežka) a Pre klienta.
- * Staršie testy mriežky otvárajú Tabuľku adresou (`adresaModulu`) alebo prepínačom (`otvorTabulku`).
+ * Pohľady konfigurátora (Koncept 3 §4.4): Skladanie krok za krokom (predvolené) a Tabuľka (`?pohlad=tabulka`,
+ * z ponuky ⋯ kroku). Pohľad „Pre klienta“ v module už nie je (náhľad je iba v Ponuke). Nové testy skladania majú
+ * pomocníkov v `k4-skladanie.ts`; tieto ostávajú pre staršie testy iných obrazoviek.
  */
-export type PohladModulu = 'konfigurator' | 'tabulka' | 'klient'
-
-const NAZVY: Record<PohladModulu, string> = { konfigurator: 'Konfigurátor', tabulka: 'Tabuľka', klient: 'Pre klienta' }
+export type PohladModulu = 'konfigurator' | 'tabulka'
 
 /** Adresa modulu v danom pohľade (predvolene Tabuľka – mriežka, s ktorou rátajú staršie testy). */
 export function adresaModulu(kod: string, pohlad: PohladModulu = 'tabulka'): string {
   return pohlad === 'konfigurator' ? `/modul/${kod}` : `/modul/${kod}?pohlad=${pohlad}`
 }
 
-/** Prepne pohľad otvoreného modulu prepínačom „Zobrazenie“ a počká, kým sa vykreslí. */
+/** Prepne pohľad otvoreného konfigurátora (ponuka ⋯ kroku „Upraviť v tabuľke“ / „Späť na skladanie“) a počká naň. */
 export async function prepniPohlad(page: Page, pohlad: PohladModulu): Promise<void> {
   const koren = page.locator('[data-rz="konfigurator"][data-pripravene]')
   await expect(koren).toBeVisible()
-  const tlacidlo = page.getByRole('group', { name: 'Zobrazenie' }).getByRole('button', { name: NAZVY[pohlad], exact: true })
-  if ((await tlacidlo.getAttribute('aria-pressed')) !== 'true') await tlacidlo.click()
-  await expect(page.locator(`[data-rz="konfigurator"][data-pohlad="${pohlad}"]`)).toBeVisible()
+  const ciel = pohlad === 'tabulka' ? 'tabulka' : 'skladanie'
+  if ((await koren.getAttribute('data-pohlad')) !== ciel) {
+    if (pohlad === 'tabulka') {
+      await page.locator('[data-rz="ponuka-kroku"] > button').click()
+      await page.getByRole('menuitem', { name: 'Upraviť v tabuľke' }).click()
+    } else {
+      await page.getByRole('button', { name: 'Späť na skladanie' }).click()
+    }
+  }
+  await expect(page.locator(`[data-rz="konfigurator"][data-pohlad="${ciel}"]`)).toBeVisible()
 }
 
-/** Otvorený modul → Tabuľka (mriežka). */
+/** Otvorený konfigurátor → Tabuľka (mriežka). */
 export function otvorTabulku(page: Page): Promise<void> {
   return prepniPohlad(page, 'tabulka')
 }
 
 /**
- * Vybraná položka v pohľade Konfigurátor (riadok `[data-row]` v karte s nadpisom položky). Skoky (paleta, Výmery,
- * „Zostáva doriešiť“) otvárajú Konfigurátor na kroku položky.
+ * Vybraná položka v skladaní (riadok `[data-row]` v karte s nadpisom položky). Skoky (paleta, Výmery, kontrola
+ * v Ponuke) otvárajú krok položky.
  */
 export function polozkaVKonfiguratore(page: Page, predmet: string | RegExp) {
   return page
@@ -38,7 +44,7 @@ export function polozkaVKonfiguratore(page: Page, predmet: string | RegExp) {
     .locator('[data-row]')
 }
 
-/** Krok (sekcia) v pohľade Konfigurátor. */
+/** Nadpis otvoreného kroku (sekcie), ak sedí na `nazov` („Práce murárske – čo pôjde do ponuky?“). */
 export function krokKonfiguratora(page: Page, nazov: string | RegExp) {
-  return page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('button', { name: nazov })
+  return page.locator('[data-rz="nadpis-kroku"]').filter({ hasText: nazov })
 }

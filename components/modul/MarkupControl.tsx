@@ -10,8 +10,9 @@ import { useKonfigurator } from './KonfiguratorKontext'
 export const ZNACKA_POSUVNIKA = 'mk'
 
 /**
- * Prirážka modulu (Main:411–417): posuvník 0–50 % po 0,5 a presné pole v percentách. Ťahanie posuvníka je jeden krok
- * histórie (značka `mk`); presné pole ide bez značky. Mení iba položky `inherit` (počíta engine).
+ * Prirážka konfigurátora (Main:411–417): posuvník 0–50 % po 0,5 a presné pole v percentách. Ťahanie posuvníka je
+ * jeden krok histórie (značka `mk`); presné pole ide bez značky. Mení iba položky `inherit` (počíta engine). V skladaní
+ * je v malom dialógu (interné údaje), v Tabuľke tiež.
  */
 export function MarkupControl() {
   const { kod, zapis, upravy } = useKonfigurator()
@@ -23,7 +24,7 @@ export function MarkupControl() {
   return (
     <>
       <label htmlFor={id} className="text-sm font-semibold">
-        Prirážka modulu
+        Prirážka konfigurátora
       </label>
       <input
         id={id}
@@ -35,10 +36,10 @@ export function MarkupControl() {
         disabled={!upravy}
         onChange={(e) => zapis('mk:m', e.target.value, { znacka: ZNACKA_POSUVNIKA })}
         aria-valuetext={`${vPoli} %`}
-        className="h-11 min-w-36 flex-1 accent-stavba-ink disabled:cursor-default @tab:max-w-72"
+        className="h-11 min-w-36 flex-1 accent-accent disabled:cursor-default"
       />
-      <label className="flex h-11 items-center gap-1 rounded-xl bg-card-2 px-3">
-        <span className="sr-only">Prirážka modulu presne, v percentách</span>
+      <label className="flex h-11 items-center gap-1 rounded-xl bg-card px-3 ramik-pola">
+        <span className="sr-only">Prirážka konfigurátora presne, v percentách</span>
         <Pole
           kluc="mk:m"
           hodnota={vPoli}

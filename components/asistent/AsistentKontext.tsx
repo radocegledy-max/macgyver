@@ -14,6 +14,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { useRouter } from 'next/navigation'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
@@ -40,6 +41,7 @@ import {
 } from '@/lib/asistent/pohlad'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import type { PolozkaPalety } from '@/lib/paleta'
+import { TRASY } from '@/lib/moduly'
 import type { Obchod, RezimUprav } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 import { zamietniNavrhVsade } from './zamietnutie'
@@ -152,7 +154,8 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
  */
 export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
-  const { kod, katalog, zobrazenie, nastavZobrazenie, skocNaPolozku, korenRef } = useKonfigurator()
+  const router = useRouter()
+  const { kod, katalog, skocNaPolozku, nastavPrirazku } = useKonfigurator()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const rozpocet = useRozpocet((s) => s.rozpocet)
@@ -216,15 +219,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     ;(fabRef.current ?? document.querySelector<HTMLElement>('[data-rz="asistent"]'))?.focus({ preventScroll: true })
   }, [otvoreny])
 
-  // Pre klienta zavrie panel (Main:1845) – úprava stavu počas vykreslenia pri zmene zobrazenia
-  const [predosleZobrazenie, setPredosleZobrazenie] = useState(zobrazenie)
-  if (zobrazenie !== predosleZobrazenie) {
-    setPredosleZobrazenie(zobrazenie)
-    if (zobrazenie !== 'interne') setOtvoreny(false)
-  }
-
-  // Esc v poradí §5.9: paleta → (bunka) → asistent → detail → modul
-  useEsc(otvoreny && zobrazenie === 'interne', PRIORITA_ESC.asistent, () => zavri())
+  // Esc v poradí §5.9: paleta → dialóg → (bunka) → asistent → detail
+  useEsc(otvoreny, PRIORITA_ESC.asistent, () => zavri())
 
   // akcia palety Ctrl K
   const akcie = useMemo<PolozkaPalety[]>(
@@ -236,15 +232,10 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         druh: `Akcia · ${katalog.nazov}`,
         skupina: katalog.skupina,
         odZnakov: 1,
-        ciel: {
-          akcia: () => {
-            nastavZobrazenie('interne')
-            otvor()
-          },
-        },
+        ciel: { akcia: () => otvor() },
       },
     ],
-    [katalog, nastavZobrazenie, otvor],
+    [katalog, otvor],
   )
   usePolozkyPalety(akcie)
 
@@ -655,19 +646,19 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         skocNaPolozku(ciel.id)
         return
       }
-      const kluc = ciel.druh === 'prirazka' ? 'mk:m' : 'pl:0'
-      const pole = [...(korenRef.current?.querySelectorAll<HTMLElement>(`[data-k="${kluc}"]`) ?? [])].find((el) => el.offsetParent !== null)
-      if (!pole) return
-      pole.scrollIntoView({ block: 'center' })
-      pole.focus({ preventScroll: true })
+      // prirážka konfigurátora je v malom dialógu (interné údaje); platobné podmienky sú v texte ponuky (krok 4)
+      if (ciel.druh === 'prirazka') {
+        if (!modalny) zavri({ fokus: false })
+        nastavPrirazku(true)
+      } else router.push(TRASY.ponuka)
     },
-    [modalny, zavri, skocNaPolozku, korenRef],
+    [modalny, zavri, skocNaPolozku, nastavPrirazku, router],
   )
 
   const hodnota = useMemo<HodnotaAsistenta>(
     () => ({
       kod,
-      otvoreny: otvoreny && zobrazenie === 'interne',
+      otvoreny,
       otvor,
       zavri,
       modalny,
@@ -700,7 +691,6 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [
       kod,
       otvoreny,
-      zobrazenie,
       otvor,
       zavri,
       modalny,

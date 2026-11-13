@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { useId, useMemo, useState, type KeyboardEvent } from 'react'
-import { buttonClass } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
+import { Dialog } from '@/components/ui/Dialog'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { eur, fq, mjL, NB, parseNum, plural, type Cislo, type VysledokPolozky } from '@/lib/kalkulacia'
@@ -40,20 +41,19 @@ import {
 } from '@/lib/zostavy'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDataVyberu } from './DataVyberu'
-import { NahladKarty, UdajePolozky } from './KartyVyberu'
-import { PanelKonfiguratora } from './PanelKonfiguratora'
+import { NahladKarty, UdajeKarty } from './KartyVyberu'
 import { Stepper } from '@/components/ui/Stepper'
 
 export type VysledokPridaniaZostavy = { nazov: string; polozky: string[]; /** počet zostáv (pole Počet) */ pocet: number }
 
-/** Akcia v tvare odkazu farbou skupiny (ako v kartách cenníka). */
-const AKCIA = 'inline-flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-semibold text-(--g-ink) hover:bg-card-2'
+/** Tiché tlačidlo v tvare odkazu akcentom. */
+const AKCIA = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-accent hover:bg-card-2'
 
 /** Tlačidlo − / + poľa Počet (tvar steppera množstva). */
 const TLACIDLO_POCTU =
-  'grid size-11 shrink-0 place-items-center rounded-xl font-display text-lg font-bold leading-none text-ink-2 hover:bg-(--g-soft) hover:text-(--g-ink) aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
+  'grid size-11 shrink-0 place-items-center rounded-xl text-xl font-semibold leading-none text-accent transition-colors duration-150 hover:bg-accent-2 aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
 
-/** Náhľad obrázka v riadku panela (menší ako na karte – panel má 560 px). */
+/** Náhľad obrázka v riadku panela. */
 const NAHLAD_RIADKU = 'size-14 rounded-xl'
 
 /** Hodnota výmery z poľa panela (nezáporné číslo na 3 desatinné miesta); prázdne = null, neplatné = 'chyba'. */
@@ -75,7 +75,7 @@ function mnozstvoZPola(text: string): Cislo | null | undefined {
 }
 
 /**
- * Panel zostavy v pohľade Konfigurátor: riadky zostavy so zaškrtávacím poľom (alternatívy ako „jedna zo skupiny“),
+ * Panel zostavy (dialóg z „Pridať celú zostavu“ v kroku alebo z prehľadu krokov): riadky zostavy so zaškrtávacím poľom (alternatívy ako „jedna zo skupiny“),
  * množstvom podľa pravidla (stepper, pri väzbe čip „z výmery …“, pri koeficiente tichý riadok výpočtu), predajom / MJ
  * a sumou riadku (počíta engine), stavmi riadku a živým súčtom; výmery, ktoré zákazka nemá, sa dajú doplniť priamo
  * tu (pridajú sa so zostavou) alebo na stránke Výmery (návrat do panela). **Počet** (napr. 5 × „Vypínač – komplet“)
@@ -85,7 +85,7 @@ function mnozstvoZPola(text: string): Cislo | null | undefined {
  */
 export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava; onZavri: () => void; onPridana: (v: VysledokPridaniaZostavy) => void }) {
   const obchod = useObchod()
-  const { kod, katalog } = useKonfigurator()
+  const { kod } = useKonfigurator()
   const data = useDataVyberu()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
   const vymeryZakazky = useRozpocet((s) => s.rozpocet.vymery)
@@ -152,39 +152,38 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
   const spolocne = { volby, vysledky, setVolby, navrh, nahlad, pocet, prvy: polaVymer.length === 0 ? (navrh.riadky[0]?.id ?? null) : null }
 
   return (
-    <PanelKonfiguratora
-      nadtitul={`Zostava · ${katalog.nazov}`}
-      nadpis={zostava.nazov}
-      podnadpis={zostava.popis || undefined}
-      skupina={katalog.skupina}
+    <Dialog
+      otvoreny
+      nadpis={`Hotová zostava: ${zostava.nazov}`}
+      popis={zostava.popis || undefined}
       onZavri={onZavri}
+      sirka="siroky"
       rz="panel-zostavy"
-      pata={
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+      paticka={
+        <>
           <div className="min-w-0 flex-1 basis-40" data-rz="suhrn-zostavy">
-            <p className="text-[13px] text-ink-2">Spolu predaj bez DPH</p>
-            <p className="font-display text-xl font-bold leading-7 whitespace-nowrap num">{eur(suhrn?.predaj.zaokruhlene ?? '0')}</p>
+            <p className="text-sm text-ink-2">Spolu bez DPH</p>
+            <p className="text-xl font-bold leading-7 whitespace-nowrap num">{eur(suhrn?.predaj.zaokruhlene ?? '0')}</p>
             {suhrn && (suhrn.bezCeny > 0 || suhrn.bezMnozstva > 0) && (
-              <p className="text-xs font-medium text-warn-ink">
+              <p className="text-sm font-medium text-warn-ink">
                 {[suhrn.bezCeny > 0 ? `${suhrn.bezCeny}${NB}bez ceny` : null, suhrn.bezMnozstva > 0 ? `${suhrn.bezMnozstva}${NB}bez množstva` : null].filter(Boolean).join(' · ')}{' '}
                 – do súčtu nevstupujú
               </p>
             )}
           </div>
-          <button type="button" data-rz="pridat-zostavu" onClick={pridaj} disabled={vybrane.length === 0} className={buttonClass({ variant: 'primary', size: 'md', className: 'shrink-0' })}>
-            <Icon name="plus" size={14} />
+          <Button data-rz="pridat-zostavu" onClick={pridaj} disabled={vybrane.length === 0} variant="primary" size="md" className="shrink-0">
             {textPridania(vybrane.length)}
-          </button>
+          </Button>
           {chyba && (
-            <p role="alert" className="w-full text-[13px] font-medium text-error">
+            <p role="alert" className="w-full text-sm font-medium text-error">
               {chyba}
             </p>
           )}
-        </div>
+        </>
       }
     >
       {navrh.vynechane.length > 0 && (
-        <div role="note" className="mb-3 rounded-2xl bg-warn-soft px-3 py-2.5 text-[13px] text-warn-ink" data-rz="vynechane-zostavy">
+        <div role="note" className="mb-4 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm text-warn-ink" data-rz="vynechane-zostavy">
           <p className="font-semibold">{plural(navrh.vynechane.length, 'položka sa vynechá', 'položky sa vynechajú', 'položiek sa vynechá')}:</p>
           <ul className="mt-0.5">
             {navrh.vynechane.map((v) => (
@@ -197,11 +196,11 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
       )}
 
       {polaVymer.length > 0 && (
-        <section aria-labelledby={idVymer} className="mb-3 rounded-2xl bg-card-2 p-3" data-rz="chybajuce-vymery">
-          <h3 id={idVymer} className="text-sm font-semibold">
+        <section aria-labelledby={idVymer} className="mb-4 rounded-card bg-card-2 p-4" data-rz="chybajuce-vymery">
+          <h3 id={idVymer} className="text-base font-semibold">
             Výmery zákazky
           </h3>
-          <p className="mt-0.5 text-[13px] text-ink-2">
+          <p className="mt-0.5 text-sm text-ink-2">
             Zostava počíta množstvo z výmer, ktoré zákazka ešte nemá. Zadajte ich – pridajú sa do zákazky spolu so zostavou. Inak doplňte množstvá pri
             položkách.
           </p>
@@ -221,12 +220,12 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
               )
             })}
           </div>
-          <p className="mt-2 text-[13px] text-ink-2">
+          <p className="mt-2 text-sm text-ink-2">
             Odvodené výmery a ostatné nastavíte na stránke{' '}
             <Link
               href={TRASY.vymeryZKonfiguratora(kod, { zostava: zostava.id, mj: polaVymer[0]?.mj })}
               data-rz="doplnit-vymery"
-              className="font-semibold text-ink underline underline-offset-2"
+              className="font-semibold text-accent underline-offset-2 hover:underline"
             >
               Doplniť výmery
             </Link>
@@ -238,7 +237,7 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
       {maPocet(navrh) && <PolePoctu pocet={pocet} onPocet={setPocet} veta={textPoctu(navrh)} nazov={zostava.nazov} />}
 
       {navrh.riadky.length === 0 ? (
-        <p className="rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">V zostave nie je nič, čo cenník tohto konfigurátora ponúka.</p>
+        <p className="rounded-card bg-card-2 px-4 py-3 text-sm text-ink-2">V zostave nie je nič, čo cenník tohto konfigurátora ponúka.</p>
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Položky zostavy">
           {bloky.map((b) =>
@@ -252,7 +251,7 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
           )}
         </ul>
       )}
-    </PanelKonfiguratora>
+    </Dialog>
   )
 }
 
@@ -286,12 +285,12 @@ function PolePoctu({ pocet, onPocet, veta, nazov }: { pocet: number; onPocet: (n
   }
   const neplatny = text !== null && pocetZTextu(text) === null
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-card-2 p-3" data-rz="pocet-zostavy">
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card-2 p-4" data-rz="pocet-zostavy">
       <div className="flex items-center gap-3">
         <label htmlFor={id} className="text-sm font-semibold">
           Počet
         </label>
-        <div className={cx('flex h-11 items-center rounded-xl bg-card', neplatny && 'ring-2 ring-inset ring-error')}>
+        <div className={cx('flex h-11 items-center rounded-xl bg-accent-soft', neplatny && 'ring-2 ring-inset ring-error')}>
           {/* pri 1 iba aria-disabled – vypnuté tlačidlo by stratilo focus (klávesnica) */}
           <button type="button" aria-label={`Menej – počet zostáv ${nazov}`} onClick={() => krok(-1)} aria-disabled={(pocet <= 1 && text === null) || undefined} className={TLACIDLO_POCTU}>
             −
@@ -314,7 +313,7 @@ function PolePoctu({ pocet, onPocet, veta, nazov }: { pocet: number; onPocet: (n
             onKeyDown={naKlaves}
             aria-describedby={`${id}-veta`}
             aria-invalid={neplatny || undefined}
-            className="h-11 w-14 min-w-0 bg-transparent text-center text-sm font-semibold num"
+            className="h-11 w-14 min-w-0 bg-transparent text-center text-base font-bold num"
           />
           <button type="button" aria-label={`Viac – počet zostáv ${nazov}`} onClick={() => krok(1)} className={TLACIDLO_POCTU}>
             +
@@ -324,7 +323,7 @@ function PolePoctu({ pocet, onPocet, veta, nazov }: { pocet: number; onPocet: (n
           ×
         </span>
       </div>
-      <p id={`${id}-veta`} className="min-w-0 flex-1 basis-52 text-[13px] text-ink-2">
+      <p id={`${id}-veta`} className="min-w-0 flex-1 basis-52 text-sm text-ink-2">
         {neplatny ? 'Zadajte celé číslo od 1 do 999. ' : ''}
         {veta}
       </p>
@@ -336,7 +335,7 @@ function PoleVymery({ nazov, mj, text, chyba, prve, onZmena }: { nazov: string; 
   const id = useId()
   return (
     <div>
-      <label htmlFor={id} className="block text-xs text-ink-2">
+      <label htmlFor={id} className="block text-sm font-semibold">
         {nazov} ({mjL(mj)})
       </label>
       <input
@@ -350,10 +349,10 @@ function PoleVymery({ nazov, mj, text, chyba, prve, onZmena }: { nazov: string; 
         {...(prve ? { 'data-autofocus': '' } : {})}
         aria-invalid={chyba ? true : undefined}
         aria-describedby={chyba ? `${id}-c` : undefined}
-        className={cx('mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm num', chyba && 'ring-2 ring-inset ring-error')}
+        className={cx('mt-1 h-11 w-full rounded-xl bg-card px-3 text-base ramik-pola num', chyba && 'ring-2 ring-inset ring-error')}
       />
       {chyba && (
-        <p id={`${id}-c`} className="mt-1 text-xs font-medium text-error">
+        <p id={`${id}-c`} className="mt-1 text-sm font-medium text-error">
           {chyba}
         </p>
       )}
@@ -379,8 +378,8 @@ function SkupinaAlternativ({ kluc, nazov, riadky, ...s }: Spolocne & { kluc: str
   const id = useId()
   const ziadna = riadky.every((r) => !(s.volby[r.id]?.vybrana ?? r.vybrana))
   return (
-    <fieldset className="rounded-2xl border border-line p-2" data-skupina-zostavy={kluc}>
-      <legend className="px-1.5 text-[13px] font-semibold text-ink-2">Vyberte jednu: {nazov}</legend>
+    <fieldset className="rounded-card border border-line p-2" data-skupina-zostavy={kluc}>
+      <legend className="px-1.5 text-sm font-semibold text-ink-2">Vyberte jednu: {nazov}</legend>
       <ul className="flex flex-col gap-2">
         {riadky.map((r) => (
           <RiadokPanela key={r.id} r={r} skupina={{ meno: id, kluc }} {...s} />
@@ -392,7 +391,7 @@ function SkupinaAlternativ({ kluc, nazov, riadky, ...s }: Spolocne & { kluc: str
             name={id}
             checked={ziadna}
             onChange={() => s.setVolby((v) => vyberRiadok(s.navrh, v, null, false, kluc))}
-            className="size-5 shrink-0 accent-(--g-ink)"
+            className="size-5 shrink-0 accent-accent"
           />
           <label htmlFor={`${id}-ziadna`} className="text-sm text-ink-2">
             Žiadnu z nich
@@ -419,7 +418,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
   const nastav = (q: Cislo | null | undefined) => setVolby((x) => zmenMnozstvo(x, r, q))
 
   return (
-    <li data-riadok-zostavy={r.id} className={cx('rounded-2xl p-3', volba.vybrana ? 'bg-(--g-soft)' : 'bg-card-2')}>
+    <li data-riadok-zostavy={r.id} data-vybrany={volba.vybrana || undefined} className={cx('rounded-card bg-card p-3 ramik', !volba.vybrana && '[&_label]:text-ink-2')}>
       <div className="flex items-start gap-3">
         <input
           id={id}
@@ -432,20 +431,22 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
           }}
           aria-describedby={upozornenia.length > 0 ? `${id}-u` : undefined}
           {...(prvy === r.id ? { 'data-autofocus': '' } : {})}
-          className="mt-0.5 size-5 shrink-0 accent-(--g-ink)"
+          className="mt-0.5 size-5 shrink-0 accent-accent"
         />
         {nahlad && <NahladKarty obrazok={p.obrazok} nazov={p.nazov} trieda={NAHLAD_RIADKU} />}
         <div className="min-w-0 flex-1">
-          <label htmlFor={id} className="block text-[15px] font-semibold leading-6 wrap-break-word">
+          <label htmlFor={id} className="block font-semibold leading-6 wrap-break-word">
             {p.nazov}
           </label>
-          <UdajePolozky kod={kod} udaje={p.udaje} />
+          <p className="text-sm text-ink-2">
+            <UdajeKarty kod={kod} udaje={p.udaje} />
+          </p>
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:pl-8">
         {naviazana ? (
-          <span className="inline-flex h-11 max-w-full items-center rounded-xl bg-card pl-3 text-sm text-(--g-ink)" data-rz="z-vymery-zostavy">
-            <span className="min-w-0 truncate font-medium">↔ {r.zdroj.druh === 'vymera' ? r.zdroj.nazov : r.vazba}</span>
+          <span className="inline-flex h-11 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent" data-rz="z-vymery-zostavy">
+            <span className="min-w-0 truncate font-medium">z výmery {r.zdroj.druh === 'vymera' ? r.zdroj.nazov : r.vazba}</span>
             <span className="ml-2 font-semibold whitespace-nowrap num">
               {mnozstvo === null ? '—' : fq(mnozstvo, mj)}
               {NB}
@@ -456,7 +457,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
               onClick={() => nastav(r.mnozstvo)}
               aria-label={`Zadať množstvo ručne – ${p.nazov}`}
               title="Zadať množstvo ručne (bez väzby na výmeru)"
-              className="ml-1 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-card-2"
+              className="ml-0.5 grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150 hover:bg-accent-2"
             >
               <Icon name="zavriet" size={14} />
             </button>
@@ -485,7 +486,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
           />
         )}
         <span className="ml-auto px-1 text-right">
-          <span className="block font-display text-base font-bold whitespace-nowrap num">{v?.bezCeny ? <Chip tone="missing">bez ceny</Chip> : eur(v?.predaj ?? null)}</span>
+          <span className="block font-bold whitespace-nowrap num">{v?.bezCeny ? <Chip tone="missing">bez ceny</Chip> : eur(v?.predaj ?? null)}</span>
           {v && !v.bezCeny && (
             <span className="block text-xs leading-4 text-ink-2 whitespace-nowrap num">
               {eur(v.predajMj)} / {mjL(mj)}
@@ -494,7 +495,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
         </span>
       </div>
       {(zdroj && !naviazana) || rucne || r.naJednu !== undefined ? (
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2 md:pl-8">
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-2 md:pl-8">
           {zdroj && !naviazana && !rucne && (
             <span data-rz="vypocet-zostavy">
               {zdroj}
@@ -514,7 +515,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
       {upozornenia.length > 0 && (
         <ul id={`${id}-u`} className="mt-1 flex flex-col gap-0.5 md:pl-8">
           {upozornenia.map((u) => (
-            <li key={u} className={cx('text-[13px]', u === 'uzVPonuke' ? 'text-ink-2' : 'font-medium text-warn-ink')} data-upozornenie={u}>
+            <li key={u} className={cx('text-sm', u === 'uzVPonuke' ? 'text-ink-2' : 'font-medium text-warn-ink')} data-upozornenie={u}>
               {textUpozornenia(u, r)}
             </li>
           ))}
