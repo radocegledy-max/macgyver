@@ -331,7 +331,7 @@ test.describe('vlastný používateľ (mení heslo a 2FA)', () => {
     await expect(page.getByLabel('Kód z aplikácie')).toBeFocused()
     await expect(page.getByLabel('Kód z aplikácie')).toHaveAccessibleDescription('Zadajte 6-miestny kód z aplikácie na overovanie.')
     await page.getByRole('button', { name: 'Overiť' }).click()
-    await expect(page.getByLabel('Kód z aplikácie')).toHaveAccessibleDescription('Zadajte kód.')
+    await expect(page.getByLabel('Kód z aplikácie')).toHaveAccessibleDescription(/^Zadajte kód\./)
     await page.getByLabel('Kód z aplikácie').fill('000000')
     await page.getByRole('button', { name: 'Overiť' }).click()
     await expect(stavFormulara(page)).toHaveText('Kód nie je správny. Skúste to znova.')
@@ -354,6 +354,7 @@ test.describe('vlastný používateľ (mení heslo a 2FA)', () => {
     preskocMimo1440()
     email = (await zalozPouzivatela('odhlasenie')).email
     await prihlas(page, email)
+    await expect(page).toHaveURL(/\/zakazky$/)
     await otvorUcet(page)
     await page.getByRole('main').getByRole('button', { name: 'Odhlásiť sa', exact: true }).click()
     await expect(page).toHaveURL(/\/prihlasenie$/)

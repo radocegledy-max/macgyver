@@ -43,11 +43,11 @@ async function akcie(page: Page, meno: string): Promise<Locator> {
 }
 
 async function zalozCezUi(page: Page, meno: string, e: string): Promise<string> {
-  await page.getByRole('button', { name: 'Nový používateľ' }).click()
+  await page.getByRole('button', { name: 'Nový používateľ', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nový používateľ' })
   await dialog.getByLabel('Meno a priezvisko').fill(meno)
   await dialog.getByLabel('E-mail').fill(e)
-  await expect(dialog.getByLabel('Rola')).toHaveValue('rozpoctar')
+  await expect(dialog.getByLabel('Rola', { exact: true })).toHaveValue('rozpoctar')
   await dialog.getByRole('button', { name: 'Založiť používateľa' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(heslo(page)).toBeFocused()
@@ -70,7 +70,7 @@ test.describe('Admin', () => {
     await pockajNaHydrataciu(page)
 
     // dialóg: focus v mene, prázdne polia → hlášky pri poliach, Esc zavrie a vráti focus
-    const nove = page.getByRole('button', { name: 'Nový používateľ' })
+    const nove = page.getByRole('button', { name: 'Nový používateľ', exact: true })
     await nove.click()
     const dialog = page.getByRole('dialog', { name: 'Nový používateľ' })
     await expect(dialog.getByLabel('Meno a priezvisko')).toBeFocused()
@@ -139,10 +139,10 @@ test.describe('Admin', () => {
     // zmena roly: dialóg s výberom a dôsledkami
     await menu.getByRole('menuitem', { name: 'Zmeniť rolu' }).click()
     const dialog = page.getByRole('dialog', { name: 'Zmeniť rolu' })
-    await expect(dialog.getByLabel('Rola')).toBeFocused()
+    await expect(dialog.getByLabel('Rola', { exact: true })).toBeFocused()
     await expect(dialog.getByRole('button', { name: 'Zmeniť rolu' })).toBeDisabled()
-    await dialog.getByLabel('Rola').selectOption('citatel')
-    await expect(dialog.getByLabel('Rola')).toHaveAccessibleDescription(/Iba prezerá zákazky.*Zmena platí hneď/)
+    await dialog.getByLabel('Rola', { exact: true }).selectOption('citatel')
+    await expect(dialog.getByLabel('Rola', { exact: true })).toHaveAccessibleDescription(/Iba prezerá zákazky.*Zmena platí hneď/)
     await dialog.getByRole('button', { name: 'Zmeniť rolu' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByRole('status').filter({ hasText: `${meno} má rolu Len na čítanie.` })).toBeVisible()
@@ -239,7 +239,7 @@ test.describe('Admin', () => {
     // E2E Admin je jediný aktívny admin – ostatné roly sú vypnuté a nápoveda to vysvetlí
     await expect(dialog.getByRole('option', { name: 'Rozpočtár' })).toBeDisabled()
     await expect(dialog.getByRole('option', { name: 'Len na čítanie' })).toBeDisabled()
-    await expect(dialog.getByLabel('Rola')).toHaveAccessibleDescription(/^Jediný aktívny admin si rolu nemôže odobrať/)
+    await expect(dialog.getByLabel('Rola', { exact: true })).toHaveAccessibleDescription(/^Jediný aktívny admin si rolu nemôže odobrať/)
     await expect(dialog.getByRole('button', { name: 'Zmeniť rolu' })).toBeDisabled()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -276,7 +276,7 @@ test.describe('rozloženie', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(sirka)
     }
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Nový používateľ' }).click()
+    await page.getByRole('button', { name: 'Nový používateľ', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Nový používateľ' })
     await expect(dialog.getByRole('button', { name: 'Založiť používateľa' })).toBeInViewport()
     await page.keyboard.press('Escape')

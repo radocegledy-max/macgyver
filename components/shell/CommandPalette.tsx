@@ -1,8 +1,9 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { jeTrasaZakazky } from '@/components/ram/kroky'
 import { usePrvyKonfigurator } from '@/components/ram/useKrokyZakazky'
 import { Icon } from '@/components/ui/Icon'
 import { Kbd } from '@/components/ui/Kbd'
@@ -22,8 +23,8 @@ const POPIS = 'Hľadať konfigurátor, obrazovku alebo položku'
 type Okno = { zaklad: readonly PolozkaPalety[]; doplnkove: readonly PolozkaPalety[]; zavri: () => void }
 
 /**
- * Príkazová paleta Ctrl K (Koncept 3 §4.8): na začiatku Zákazky a Nová zákazka, kroky otvorenej zákazky 1 – 4 a jej
- * zapnuté konfigurátory v poradí skladania; pri hľadaní aj obrazovky Správy po skupinách, Môj účet, Odhlásiť sa
+ * Príkazová paleta Ctrl K (Koncept 3 §4.8): Zákazky a Nová zákazka, kroky aktívnej zákazky 1 – 4 a jej zapnuté
+ * konfigurátory v poradí skladania (v zákazke na začiatku); pri hľadaní aj obrazovky Správy po skupinách, Môj účet, Odhlásiť sa
  * a položky konfigurátorov (pridávajú ich rám a obrazovky cez `usePolozkyPalety`). `novy` = rola smie založiť
  * zákazku; `sprava` sa už nepoužíva (obrazovky Správy pridáva ponuka účtu podľa roly).
  *
@@ -40,8 +41,12 @@ export function CommandPalette({ novy = true }: { sprava?: boolean; novy?: boole
   return createPortal(zakazka ? <OknoSoZakazkou key={otvorenie} {...okno} /> : <OknoPalety key={otvorenie} {...okno} />, document.body)
 }
 
-/** Paleta s otvorenou zákazkou: jej kroky a zapnuté konfigurátory (z obchodu rozpočtu) za základom. */
+/**
+ * Paleta s aktívnou zákazkou: jej kroky a zapnuté konfigurátory (z obchodu rozpočtu) – v zákazke na začiatku, mimo
+ * nej (Zákazky, Správa, účet) až za Zákazkami a Novou zákazkou.
+ */
 function OknoSoZakazkou({ zaklad, ...zvysok }: Okno) {
+  const vZakazke = jeTrasaZakazky(usePathname())
   const prvy = usePrvyKonfigurator()
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const poradie = useVysledok((v) => v.poradieModulov, plytkoRovnake)
@@ -49,7 +54,7 @@ function OknoSoZakazkou({ zaklad, ...zvysok }: Okno) {
     const zapnute = new Set(moduly.filter((m) => m.zapnuty).map((m) => m.kod))
     return polozkyZakazkyVPalete({ skladanie: prvy, konfiguratory: poradie.filter((kod) => zapnute.has(kod)) })
   }, [moduly, poradie, prvy])
-  const spolu = useMemo(() => [...zakazky, ...zaklad], [zakazky, zaklad])
+  const spolu = useMemo(() => (vZakazke ? [...zakazky, ...zaklad] : [...zaklad, ...zakazky]), [vZakazke, zakazky, zaklad])
   return <OknoPalety zaklad={spolu} {...zvysok} />
 }
 

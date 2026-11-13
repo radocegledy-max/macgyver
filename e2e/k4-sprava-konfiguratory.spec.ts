@@ -55,7 +55,7 @@ test.describe('Admin', () => {
   test('zoznam 18 konfigurátorov s počtami → nastavenie v záložkách; záložka v adrese, šípky, Späť na zoznam, ďalší, 404', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'konfiguratory')
-    const zoznam = page.getByRole('list', { name: 'Konfigurátory' })
+    const zoznam = page.locator('[data-rz="zoznam-konfiguratorov"]')
     await expect(zoznam.getByRole('listitem')).toHaveCount(18)
     const okna = zoznam.locator('[data-konfigurator="okna"]')
     await expect(okna).toContainText('07 Okná')

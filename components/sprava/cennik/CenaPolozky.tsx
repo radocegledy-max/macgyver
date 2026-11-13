@@ -266,7 +266,7 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
       ) : ceny.length === 0 ? (
         <p className="mt-1 text-sm text-ink-2">Položka zatiaľ nemá žiadnu cenu.</p>
       ) : (
-        <div role="region" aria-label="Tabuľka histórie cien" tabIndex={0} className="-mx-1 mt-1 overflow-x-auto px-1">
+        <div role="region" aria-label="Tabuľka histórie cien" tabIndex={0} className="relative -mx-1 mt-1 overflow-x-auto px-1">
           <table className="w-full min-w-[480px] border-collapse border-b border-line text-sm">
             <caption className="sr-only">História cien, najnovšia hore; platná cena je označená</caption>
             <thead>

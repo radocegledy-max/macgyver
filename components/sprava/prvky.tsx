@@ -75,11 +75,11 @@ export type BoxTabulkyProps = HTMLAttributes<HTMLDivElement> & {
 
 /**
  * Box širokej tabuľky: posúva sa vodorovne sám (stránka nepretečie), dá sa naň dostať klávesom Tab a posúvať šípkami
- * (WCAG 2.1.1), má prístupný názov.
+ * (WCAG 2.1.1), má prístupný názov. Je `relative`, aby texty `sr-only` (absolútne) v bunkách nerozťahovali stránku.
  */
 export function BoxTabulky({ nazov, children, className, ...rest }: BoxTabulkyProps) {
   return (
-    <div role="region" aria-label={nazov} tabIndex={0} className={cx('-mx-1 overflow-x-auto px-1 focus-visible:outline-offset-0', className)} {...rest}>
+    <div role="region" aria-label={nazov} tabIndex={0} className={cx('relative -mx-1 overflow-x-auto px-1 focus-visible:outline-offset-0', className)} {...rest}>
       {children}
     </div>
   )
