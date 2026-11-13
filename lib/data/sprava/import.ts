@@ -690,6 +690,77 @@ function bunkaCsv(x: string | number | null): string {
   return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
 }
 
+/** Šírky stĺpcov v XLSX (export aj vzor); ostatné podľa dĺžky hlavičky. */
+const SIRKY_STLPCOV: Record<string, number> = { Názov: 48, Konfigurátor: 26, Sekcia: 28, 'Materiál / popis': 32, Popis: 32, Dodávateľ: 22, 'Interná poznámka': 28 }
+
+/** Ukážkový riadok vzoru importu (kľúče `STLPCE_CENNIKA`; chýbajúci = prázdna bunka). */
+type RiadokVzoru = Partial<Record<KlucStlpca, string | number>>
+
+/**
+ * Vzor importu cenníka (Správa → Cenník → Import → „Stiahnuť vzor“): XLSX s vetou nad hlavičkou (import ju preskočí),
+ * hlavičkou podľa formátu importu (`STLPCE_CENNIKA`, KONCEPT-2 „Formát importu cenníka“, bez stĺpcov iba pre export)
+ * a dvoma ukážkovými riadkami – nákup / MJ a cenníková cena s rabatom. Konfigurátor, sekcia a MJ sú z číselníkov
+ * firmy, dodávateľ prázdny (import by ho založil), takže súbor sa dá hneď naimportovať bez chyby a upozornenia.
+ */
+export async function vzorImportuCennikaDb(tx: DbAleboTransakcia): Promise<SuborNaStiahnutie> {
+  const jednotky = await tx.select({ znacka: mernaJednotka.znacka }).from(mernaJednotka).where(eq(mernaJednotka.aktivna, true))
+  const sekcie = await tx
+    .select({ modulKod: sablonaSekcie.modulKod, nazov: sablonaSekcie.nazov, poradie: sablonaSekcie.poradie })
+    .from(sablonaSekcie)
+    .where(eq(sablonaSekcie.aktivna, true))
+  const mj = (chcena: string) => jednotky.find((j) => rovnakaMj(j.znacka, chcena))?.znacka ?? chcena
+  const prvaSekcia = (modulKod: string) => sekcie.filter((x) => x.modulKod === modulKod).sort((a, b) => a.poradie - b.poradie)[0]?.nazov ?? ''
+  const dnes = fd(dnesnyDatum())
+  const riadky: RiadokVzoru[] = [
+    {
+      kod: 'UKAZKA-001',
+      nazov: 'Penetračný náter (ukážka)',
+      konfigurator: nazovModulu('stavba-material'),
+      sekcia: prvaSekcia('stavba-material'),
+      mj: mj('m2'),
+      nakupMj: 1.85,
+      platnostOd: dnes,
+      vyrobca: 'Baumit',
+      popisAi: 'Ukážkový riadok – pred importom ho prepíšte vlastnou položkou alebo zmažte.',
+      predvoleneMnozstvo: 1,
+      predvolenaVazba: 'steny',
+      aktivna: 'áno',
+    },
+    {
+      kod: 'UKAZKA-002',
+      nazov: 'Zásuvka jednonásobná (ukážka)',
+      konfigurator: nazovModulu('elektroinstalacia'),
+      sekcia: prvaSekcia('elektroinstalacia'),
+      mj: mj('ks'),
+      cennikovaCena: 6.9,
+      rabat: 15,
+      platnostOd: dnes,
+      vyrobca: 'ABB',
+      typ: 'biela',
+      kodProduktu: '5518-2929 B',
+      popisAi: 'Cenníková cena s rabatom dodávateľa – nákup = cenník × (1 − rabat).',
+      poznamka: 'Interná poznámka klient nevidí.',
+      aktivna: 'áno',
+    },
+  ]
+  const hlavicka = STLPCE_CENNIKA.map((x) => x.hlavicka)
+  const zosit = new ExcelJS.Workbook()
+  zosit.creator = 'Rozpočet v2'
+  const harok = zosit.addWorksheet('Cenník', { views: [{ state: 'frozen', ySplit: 2 }] })
+  harok.addRow(['Vzor importu cenníka: vyplňte riadky pod hlavičkou (povinný je Názov, pri novej položke aj Konfigurátor). Ukážkové riadky prepíšte alebo zmažte.'])
+  harok.getRow(1).font = { italic: true }
+  harok.addRow(hlavicka)
+  harok.getRow(2).font = { bold: true }
+  for (const r of riadky) harok.addRow(STLPCE_CENNIKA.map((x) => r[x.kluc] ?? null))
+  hlavicka.forEach((h, i) => {
+    const stlpec = harok.getColumn(i + 1)
+    stlpec.width = SIRKY_STLPCOV[h] ?? Math.max(10, h.length + 2)
+    if (['Nákup / MJ', 'Cenníková cena'].includes(h)) stlpec.numFmt = '#,##0.00##'
+  })
+  const data = Buffer.from(await zosit.xlsx.writeBuffer())
+  return { nazov: 'cennik-vzor-importu.xlsx', typ: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', base64: data.toString('base64') }
+}
+
 /** Export cenníka (podľa filtra, všetky strany) do XLSX alebo CSV (UTF-8 s BOM, „;“). */
 export async function exportCennikaDb(tx: DbAleboTransakcia, format: 'xlsx' | 'csv', filter: FilterCennika): Promise<SuborNaStiahnutie> {
   const vsetky = await zoznamCennikaDb(tx, { ...filter, strana: 1, naStranu: Number.MAX_SAFE_INTEGER })
@@ -705,10 +776,9 @@ export async function exportCennikaDb(tx: DbAleboTransakcia, format: 'xlsx' | 'c
   harok.addRow(HLAVICKA_EXPORTU)
   harok.getRow(1).font = { bold: true }
   for (const r of riadky) harok.addRow(r)
-  const sirky: Record<string, number> = { Názov: 48, Konfigurátor: 26, Sekcia: 28, 'Materiál / popis': 32, Popis: 32, Dodávateľ: 22, 'Interná poznámka': 28 }
   HLAVICKA_EXPORTU.forEach((h, i) => {
     const stlpec = harok.getColumn(i + 1)
-    stlpec.width = sirky[h] ?? Math.max(10, h.length + 2)
+    stlpec.width = SIRKY_STLPCOV[h] ?? Math.max(10, h.length + 2)
     if (['Nákup / MJ', 'Cenníková cena', 'Predaj / MJ'].includes(h)) stlpec.numFmt = '#,##0.00##'
   })
   const data = Buffer.from(await zosit.xlsx.writeBuffer())

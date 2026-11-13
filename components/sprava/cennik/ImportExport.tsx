@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { mjL, pct, plural } from '@/lib/kalkulacia/format'
-import { exportCennika, nahladImportuCennika, pouziImportCennika } from '@/lib/sprava/akcie'
+import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
 import type { NahladImportuCennika, RabatDodavatelaImportu, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
@@ -28,14 +28,11 @@ export function stiahniSubor(s: SuborNaStiahnutie, nazov: string = s.nazov): voi
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** Filter, ktorému nevyhovie žiadna položka – export dá iba hlavičku (vzor importu). */
-const FILTER_VZORU: VstupFiltraCennika = { hladat: '#vzor#bez#poloziek#', archivovane: 'vsetky' }
-
-/** „Stiahnuť vzor“ = export cenníka s hlavičkou, bez riadkov. */
+/** „Stiahnuť vzor“ = XLSX s hlavičkou formátu importu a dvoma ukážkovými riadkami (dá sa hneď naimportovať). */
 export async function stiahniVzor(): Promise<string | null> {
-  const v = await exportCennika('xlsx', FILTER_VZORU)
+  const v = await vzorImportuCennika()
   if (!v.ok) return v.sprava
-  stiahniSubor(v.subor, 'cennik-vzor.xlsx')
+  stiahniSubor(v.subor)
   return null
 }
 

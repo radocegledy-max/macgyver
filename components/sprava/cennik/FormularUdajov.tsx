@@ -25,7 +25,8 @@ export type FormularUdajovProps = {
 /**
  * Polia položky cenníka (nová aj úprava): názov, konfigurátor, sekcia zo šablóny konfigurátora (alebo vlastná),
  * MJ z číselníka, údaje podľa konfigurátora (lib/konfigurator/udaje.ts, bez miestnosti), dodávateľ, kód, predvolené
- * množstvo, väzba na výmeru a interná poznámka. Chyba je pri poli (`chyby` podľa cesty Zod).
+ * množstvo, väzba na výmeru, popis (voľný opis pre asistenta AI) a interná poznámka. Chyba je pri poli (`chyby`
+ * podľa cesty Zod).
  */
 export function FormularUdajov({ f, onZmena, chyby, kontext, fokusNazov }: FormularUdajovProps) {
   const id = useId()
@@ -178,6 +179,14 @@ export function FormularUdajov({ f, onZmena, chyby, kontext, fokusNazov }: Formu
           <option key={v} value={v} />
         ))}
       </datalist>
+      <TextCennika
+        popis="Popis"
+        value={f.popis}
+        onChange={(e) => zmen('popis', e.currentTarget.value)}
+        chyba={chyby.popis}
+        napoveda="Nepovinný voľný opis položky – pomáha asistentovi AI vybrať ju správne. Do ponuky pre klienta nejde."
+        className="sm:col-span-2"
+      />
       <TextCennika
         popis="Interná poznámka"
         value={f.poznamka}

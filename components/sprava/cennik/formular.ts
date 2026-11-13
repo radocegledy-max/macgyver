@@ -50,6 +50,8 @@ export type FormularPolozky = {
   dodavatelId: string
   predvoleneMnozstvo: string
   predvolenaVazba: string
+  /** voľný opis položky (číta ho asistent AI); do zákazky ani ponuky nejde */
+  popis: string
   poznamka: string
   udaje: Partial<Record<PoleUdajaCennika, string>>
 }
@@ -66,6 +68,7 @@ export function formularZPolozky(p: PolozkaCennika): FormularPolozky {
     dodavatelId: p.dodavatel?.id ?? '',
     predvoleneMnozstvo: p.predvoleneMnozstvo === null ? '' : fcislo(p.predvoleneMnozstvo, 0, 3),
     predvolenaVazba: p.predvolenaVazba ?? '',
+    popis: p.popis,
     poznamka: p.poznamka,
     udaje,
   }
@@ -82,6 +85,7 @@ export function prazdnyFormular(modulKod: string | null, sekcia: string | null):
     dodavatelId: '',
     predvoleneMnozstvo: '',
     predvolenaVazba: '',
+    popis: '',
     poznamka: '',
     udaje: {},
   }
@@ -114,6 +118,7 @@ export function vstupNovejPolozky(f: FormularPolozky, cena: FormularCeny | null)
     udaje: udajeZFormulara(f),
     predvoleneMnozstvo: f.predvoleneMnozstvo,
     predvolenaVazba: f.predvolenaVazba,
+    popis: f.popis,
     poznamka: f.poznamka,
     dodavatelId: f.dodavatelId || null,
     ...(cena && maCenu(cena) ? { cena: vstupCeny(cena) } : {}),
@@ -136,7 +141,7 @@ const rovnakeUdaje = (a: Record<string, string>, b: Record<string, string>) => {
 /** Iba polia, ktoré sa naozaj zmenili (vstup `upravPolozkuCennika`); bez zmeny = prázdny objekt. */
 export function zmenyFormulara(povodny: FormularPolozky, novy: FormularPolozky): VstupZmienPolozkyCennika {
   const z: VstupZmienPolozkyCennika = {}
-  for (const k of ['nazov', 'mj', 'kod', 'poznamka', 'predvolenaVazba'] as const) {
+  for (const k of ['nazov', 'mj', 'kod', 'popis', 'poznamka', 'predvolenaVazba'] as const) {
     if (povodny[k].trim() !== novy[k].trim()) z[k] = novy[k]
   }
   if (povodny.modulKod !== novy.modulKod) z.modulKod = novy.modulKod
@@ -170,6 +175,7 @@ const POLIA_HLASOK: readonly [RegExp, string][] = [
   [/^Sekcia/, 'sekcia'],
   [/^MJ/, 'mj'],
   [/^Poznámka/, 'poznamka'],
+  [/^Popis smie/, 'popis'],
   [/konfigurátor/i, 'modulKod'],
   [/^Nákup/, 'cena.nakupMj'],
   [/^Cenníková cena/, 'cena.cennikovaCena'],

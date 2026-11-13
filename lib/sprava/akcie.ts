@@ -60,7 +60,7 @@ import {
 } from '@/lib/data/sprava/dodavatelia'
 import { filtreHistorieDb, historiaZmienDb } from '@/lib/data/sprava/historia'
 import { cenyAPrirazkyDb, ulozPravidlaCienDb } from '@/lib/data/sprava/ceny'
-import { citajSuborCennika, exportCennikaDb, naplanujImport, pouziPlanImportu } from '@/lib/data/sprava/import'
+import { citajSuborCennika, exportCennikaDb, naplanujImport, pouziPlanImportu, vzorImportuCennikaDb } from '@/lib/data/sprava/import'
 import {
   detailKonfiguratoraDb,
   nastaveniaKonfiguratorovDb,
@@ -330,6 +330,17 @@ export async function exportCennika(format: 'xlsx' | 'csv', filter: VstupFiltraC
     if (!f.success) return chybaVstupu(f.error)
     return { ok: true, subor: await db().transaction((tx) => exportCennikaDb(tx, format, f.data), { isolationLevel: 'repeatable read', accessMode: 'read only' }) }
   })
+}
+
+/**
+ * Vzor importu cenníka (XLSX): hlavička podľa formátu importu a dva ukážkové riadky, ktoré sa dajú hneď naimportovať
+ * – Admin, Rozpočtár (ako export).
+ */
+export async function vzorImportuCennika(): Promise<Odpoved<{ subor: SuborNaStiahnutie }>> {
+  return citanieSpravy('vzorImportuCennika', async () => ({
+    ok: true,
+    subor: await db().transaction((tx) => vzorImportuCennikaDb(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' }),
+  }))
 }
 
 // ---------------------------------------------------------------------------------------------------------------

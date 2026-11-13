@@ -254,12 +254,15 @@ test.describe('Admin', () => {
     await expect(udaje.getByText(`Kód „E2E-DUP-${tag}“ už má položka cenníka „${PREDPONA} Iná ${tag}“.`)).toBeVisible()
     await expect(kod).toHaveAttribute('aria-invalid', 'true')
 
-    // úprava kódu a poznámky
+    // úprava kódu, popisu (viacriadkový, pre asistenta) a poznámky
     await kod.fill(`E2E-${tag}`)
+    await udaje.getByLabel('Popis', { exact: true }).fill('Lišta k plávajúcej podlahe.\nDo chodby aj izieb.')
     await udaje.getByLabel('Interná poznámka', { exact: true }).fill('Iba pre nás')
     await udaje.getByRole('button', { name: 'Uložiť zmeny' }).click()
     await expect(udaje.getByText('Údaje položky sú uložené.')).toBeVisible()
     await expect(udaje.getByRole('button', { name: 'Uložiť zmeny' })).toBeDisabled()
+    const [ulozena] = await sDatabazou((db) => db.execute<{ popis: string }>(sql`select popis from katalog_polozka where id = ${id}`)).then((r) => r.rows)
+    expect(ulozena?.popis).toBe('Lišta k plávajúcej podlahe.\nDo chodby aj izieb.')
 
     // súbežná zmena: niekto iný medzitým položku premenoval
     await sDatabazou((db) => db.execute(sql`update katalog_polozka set nazov = ${`${nazov} B`} where id = ${id}`))
@@ -366,7 +369,13 @@ test.describe('Admin', () => {
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await expect(panel(page).getByRole('heading', { name: 'Import z Excelu alebo CSV' })).toBeVisible()
     const [vzor] = await Promise.all([page.waitForEvent('download'), panel(page).getByRole('button', { name: 'Stiahnuť vzor' }).click()])
-    expect(vzor.suggestedFilename()).toBe('cennik-vzor.xlsx')
+    expect(vzor.suggestedFilename()).toBe('cennik-vzor-importu.xlsx')
+    // vzor sa dá hneď naimportovať: náhľad 2 nové položky bez chýb (nepoužije sa)
+    await panel(page).getByLabel('Súbor cenníka').setInputFiles(await vzor.path())
+    const nahladVzoru = panel(page).locator('[data-rz="nahlad-importu"]')
+    await expect(nahladVzoru.locator('[data-pocet="nove"] dd')).toHaveText('2')
+    await expect(nahladVzoru.locator('[data-rz="import-chybne"]')).toHaveCount(0)
+    await panel(page).getByRole('button', { name: 'Vybrať iný súbor' }).click()
     const subor = [
       'Kód;Názov;Konfigurátor;MJ;Nákup / MJ;Dodávateľ',
       `${kod};${PREDPONA} Import ${tag};Podlaha;m2;12,5;`,
