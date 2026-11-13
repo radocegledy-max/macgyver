@@ -25,8 +25,9 @@ export type ZoznamCennikaProps = {
   onOtvor: (p: PolozkaCennika, ciel?: 'cena') => void
 }
 
-/** Prvý stĺpec (zaškrtnutie a názov) sa pri vodorovnom posune drží vľavo – názov ostáva vidieť aj na mobile. */
-const PRVY = 'sticky left-0 z-[1] min-w-60 max-w-[22rem]'
+/** Stĺpec zaškrtnutia (Admin) a názov sa pri vodorovnom posune držia vľavo – názov ostáva vidieť aj na mobile. */
+const VYBER = 'sticky left-0 z-[1] w-12 min-w-12 px-0'
+const nazovStlpca = (upravy: boolean) => cx('sticky z-[1] min-w-56', upravy ? 'left-12' : 'left-0')
 
 function pocetSkupiny(s: SkupinaStrany<PolozkaCennika>, pocty: Readonly<Record<string, number>>): number {
   return pocty[klucSkupiny(s.modulKod, s.sekcia)] ?? s.polozky.length
@@ -44,7 +45,7 @@ function Stitky({ p }: { p: PolozkaCennika }) {
 
 function ZaskrtnutiePolozky({ p, vybrana, onVyber }: { p: PolozkaCennika; vybrana: boolean; onVyber: ZoznamCennikaProps['onVyber'] }) {
   return (
-    <label className="-my-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
+    <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
       <span className="sr-only">Vybrať {p.nazov}</span>
       <input type="checkbox" checked={vybrana} onChange={(e) => onVyber(p, e.currentTarget.checked)} className="size-5 accent-accent" />
     </label>
@@ -97,7 +98,7 @@ function HlavickaSkupiny({ stlpcov, children, className }: { stlpcov: number; ch
 export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false, vybrane, onVyber, onVyberVsetky, onOtvor }: ZoznamCennikaProps) {
   const skupiny = skupinyStrany(polozky)
   const vsetkyVybrane = polozky.length > 0 && polozky.every((p) => vybrane.has(p.id))
-  const stlpcov = 6
+  const stlpcov = upravy ? 7 : 6
 
   return (
     <BoxTabulky nazov="Položky cenníka">
@@ -105,27 +106,27 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
         <caption className="sr-only">Položky cenníka podľa konfigurátora a sekcie</caption>
         <thead>
           <tr>
-            <th scope="col" className={cx(TABULKA.hlavicka, PRVY, 'bg-bg')}>
-              <span className="flex items-center gap-1">
-                {upravy && (
-                  <label className="-my-2 -ml-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
-                    <span className="sr-only">Vybrať všetky položky na strane</span>
-                    <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="size-5 accent-accent" />
-                  </label>
-                )}
-                Položka
-              </span>
+            {upravy && (
+              <td className={cx(VYBER, 'bg-bg pb-1 align-bottom')}>
+                <label className="grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
+                  <span className="sr-only">Vybrať všetky položky na strane</span>
+                  <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="size-5 accent-accent" />
+                </label>
+              </td>
+            )}
+            <th scope="col" className={cx(TABULKA.hlavicka, nazovStlpca(upravy), 'bg-bg')}>
+              Položka
             </th>
-            <th scope="col" className={cx(TABULKA.hlavicka, 'w-16')}>
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-14')}>
               MJ
             </th>
-            <th scope="col" className={cx(TABULKA.hlavicka, 'w-36 text-right')}>
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-32 text-right')}>
               Nákup / MJ
             </th>
-            <th scope="col" className={cx(TABULKA.hlavicka, 'w-32 text-right')}>
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-28 text-right')}>
               Predaj / MJ
             </th>
-            <th scope="col" className={cx(TABULKA.hlavicka, 'w-40')}>
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-32')}>
               Dodávateľ
             </th>
             <th scope="col" className={cx(TABULKA.hlavicka, 'w-28')}>
@@ -153,9 +154,13 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
               const vybrana = vybrane.has(p.id)
               return (
                 <tr key={p.id} data-polozka={p.id} className={cx(TABULKA.riadok, vybrana && 'bg-accent-soft')}>
-                  <th scope="row" className={cx(TABULKA.bunka, PRVY, 'py-2 text-left font-normal', vybrana ? 'bg-accent-soft' : 'bg-bg')}>
+                  {upravy && (
+                    <td className={cx(VYBER, 'py-1', vybrana ? 'bg-accent-soft' : 'bg-bg')}>
+                      <ZaskrtnutiePolozky p={p} vybrana={vybrana} onVyber={onVyber} />
+                    </td>
+                  )}
+                  <th scope="row" className={cx(TABULKA.bunka, nazovStlpca(upravy), 'py-2 text-left font-normal', upravy && 'pl-1', vybrana ? 'bg-accent-soft' : 'bg-bg')}>
                     <span className="flex items-center gap-2">
-                      {upravy && <ZaskrtnutiePolozky p={p} vybrana={vybrana} onVyber={onVyber} />}
                       {p.obrazok && <NahladObrazka obrazok={p.obrazok} className="size-10 shrink-0 rounded-lg" />}
                       <span className="block min-w-0">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -185,7 +190,7 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
                   <td className={cx(TABULKA.bunka, 'py-1 text-right')}>
                     <Predaj p={p} upravy={upravy} onOtvor={onOtvor} />
                   </td>
-                  <td className={cx(TABULKA.bunka, 'max-w-40 truncate')}>{p.dodavatel?.nazov ?? <span className="text-ink-2">—</span>}</td>
+                  <td className={cx(TABULKA.bunka, 'max-w-32 truncate')}>{p.dodavatel?.nazov ?? <span className="text-ink-2">—</span>}</td>
                   <td className={cx(TABULKA.bunka, 'num')}>
                     {p.cena ? fd(p.cena.platnostOd) : <span className="text-ink-2">—</span>}
                     {p.buducaCena && <span className="block text-[13px] text-ink-2">nová od {fd(p.buducaCena.platnostOd)}</span>}

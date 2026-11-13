@@ -229,7 +229,7 @@ function DetailPanela({
           )}
           <Pouzitie p={p} detail={detail} />
           {upravy && (
-            <section aria-labelledby={`${nadpisId}-a`} className="mt-6 border-t border-line pt-4" data-rz="akcie-polozky">
+            <section aria-labelledby={`${nadpisId}-a`} className="mt-8" data-rz="akcie-polozky">
               <h3 id={`${nadpisId}-a`} className={NADPIS_BLOKU}>
                 Akcie
               </h3>
@@ -289,7 +289,7 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
   const id = useId()
   const pocet = detail ? Math.max(detail.pouzitaVZakazkach, detail.zakazky.length) : p.pouzitaVZakazkach
   return (
-    <section aria-labelledby={`${id}-p`} className="mt-6" data-rz="pouzitie-polozky">
+    <section aria-labelledby={`${id}-p`} className="mt-8" data-rz="pouzitie-polozky">
       <h3 id={`${id}-p`} className={NADPIS_BLOKU}>
         {textPouzitia(pocet)}
       </h3>
@@ -371,7 +371,7 @@ function UpravaUdajov({ p, kontext, fokusNazov, hlasenie, onHlasenie, onUlozena,
   }
 
   return (
-    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-u`} className="mt-6 border-t border-line pt-4" data-rz="udaje-polozky">
+    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-u`} className="mt-8" data-rz="udaje-polozky">
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
@@ -425,7 +425,7 @@ function UdajeNaCitanie({ p }: { p: PolozkaCennika }) {
     ['Interná poznámka', p.poznamka.trim() || '—'],
   ]
   return (
-    <section aria-labelledby={`${id}-u`} className="mt-6 border-t border-line pt-4" data-rz="udaje-polozky">
+    <section aria-labelledby={`${id}-u`} className="mt-8" data-rz="udaje-polozky">
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
@@ -497,7 +497,7 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
         kontext={kontext}
         fokusNazov
       />
-      <fieldset className="mt-6 border-t border-line pt-4">
+      <fieldset className="mt-8">
         <legend className={`${NADPIS_BLOKU} float-left w-full`}>Cena (nepovinné)</legend>
         <p className="clear-both pt-1 text-[13px] text-ink-2">Bez ceny ju konfigurátor ponúkne označenú „bez ceny“. Cenu viete doplniť aj neskôr.</p>
         <PoliaCeny

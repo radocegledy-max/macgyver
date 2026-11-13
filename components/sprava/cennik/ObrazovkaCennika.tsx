@@ -237,7 +237,8 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 max-w-2xl">
             {vlozeny.popis && <p className="text-[15px] text-ink-2">{vlozeny.popis}</p>}
-            {suhrnRiadok}
+            {/* počet položiek ukazuje riadok nad zoznamom – tu iba to, čo treba doplniť */}
+            {(suhrn.bezCeny > 0 || !upravy) && suhrnRiadok}
           </div>
           <div className="flex flex-wrap items-center gap-3">{akcie}</div>
         </div>

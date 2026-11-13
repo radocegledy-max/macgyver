@@ -49,7 +49,7 @@ export const OBRAZOVKY_SPRAVY = [
   {
     kluc: 'cennik',
     nazov: 'Položky a ceny',
-    popis: 'Položky, z ktorých sa skladajú konfigurátory: ceny a ich história, import a export.',
+    popis: 'Položky, z ktorých sa skladajú konfigurátory, a ich ceny.',
     skupina: 'cennik',
     vidia: ['admin', 'rozpoctar'],
     tag: 'C',

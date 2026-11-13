@@ -19,7 +19,6 @@ import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { upravNastavenieKonfiguratora, zoradKonfiguratory } from '@/lib/sprava/akcie'
 import type { BeznaVymera, DetailKonfiguratora, NastavenieKonfiguratora, PolozkaKonfiguratora, SablonaSekcie, Zostava } from '@/lib/sprava/typy'
 import { zmenyKonfiguratoraSchema, type VstupZmienKonfiguratora } from '@/lib/sprava/vstupy'
-import { formatujCas } from '@/lib/store/texty'
 import type { DataObrazovkyCennika } from '../cennik/nacitanie'
 import { useStavZoServera } from '../useStavZoServera'
 import { CISELNE_POLIA_PRIRAZKY, poliaPrirazky, poradiePoPosune, poradieVSkupine, zmenenePolia, type PoliaPrirazky } from './formular'
@@ -79,25 +78,25 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
     setNastavenie(nove)
     return { ok: true, nastavenie: nove }
   }
-  const zmenene = n.zmenene ? [formatujCas(n.zmenene.kedy), n.zmenene.kto].filter(Boolean).join(' · ') : ''
 
   return (
     <div data-rz="nastavenie-konfiguratora">
       <HlavickaSpravy
         nadtitul={
-          <Link href={trasaSpravy('konfiguratory')} className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline" data-rz="spat-na-zoznam">
-            <Icon name="chevron" size={16} className="rotate-180" />
-            Konfigurátory
-          </Link>
+          <span className="flex items-center justify-between gap-3">
+            <Link href={trasaSpravy('konfiguratory')} className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline" data-rz="spat-na-zoznam">
+              <Icon name="chevron" size={16} className="rotate-180" />
+              Konfigurátory
+            </Link>
+            <NavigaciaKonfiguratorov detail={detail} />
+          </span>
         }
         nazov={
           <>
             <span className="text-ink-2 num">{cisloNaDveMiesta(n.cislo)}</span> {n.nazov}
           </>
         }
-        popis="Zmeny platia pre nové zákazky a pre výber v skladaní; zákazky, ktoré už sú, si svoje položky, ceny a texty nechajú."
-        akcie={<NavigaciaKonfiguratorov detail={detail} />}
-        pod={zmenene && <p className="mt-2 text-[13px] text-ink-2">Naposledy zmenené {zmenene}</p>}
+        popis="Zmeny platia pre nové zákazky – tie, ktoré už sú, si svoje položky, ceny a texty nechajú."
       />
 
       <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={ZALOZKY_KONFIGURATORA} aktivna={vybrana} onVyber={vyber} className="mt-8" />
@@ -114,11 +113,11 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
               trasa,
               popis: (
                 <>
-                  Cenník tohto konfigurátora – ten istý ako v{' '}
+                  Ten istý cenník ako v{' '}
                   <Link href={`${trasaSpravy('cennik')}?modul=${n.kod}`} className="font-semibold text-accent underline-offset-2 hover:underline">
                     Položkách a cenách
                   </Link>
-                  . Nová cena platí hneď pre výber v skladaní.
+                  , iba tohto konfigurátora.
                 </>
               ),
             }}
