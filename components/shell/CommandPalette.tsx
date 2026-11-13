@@ -56,10 +56,9 @@ function OknoPalety({
     animate(koren, { opacity: 1, y: 0, scale: 1, duration: 200, ease: 'outCubic' })
   }, [])
 
-  useEsc(true, PRIORITA_ESC.paleta, zavri)
-
-  // pozadie je počas palety nedostupné (čítačka, Tab, testy si jej combobox nepletú s výbermi stránky); pred akciou
-  // položky sa odblokuje hneď – akcia (skok na položku) dáva focus do stránky ešte pred zatvorením palety
+  // pozadie je počas palety nedostupné (čítačka, Tab, testy si jej combobox nepletú s výbermi stránky); pri zatvorení
+  // sa odblokuje hneď – zatvorenie vracia focus na prvok pod paletou a akcia (skok na položku) ho dáva do stránky ešte
+  // pred odpojením palety (do `inert` prvku by focus nešiel)
   const odblokovane = useRef(false)
   useLayoutEffect(() => {
     zablokujPozadie()
@@ -72,6 +71,12 @@ function OknoPalety({
     odblokovane.current = true
     odblokujPozadie()
   }
+  const zatvor = () => {
+    uvolniPozadie()
+    zavri()
+  }
+
+  useEsc(true, PRIORITA_ESC.paleta, zatvor)
 
   useEffect(() => {
     vstup.current?.focus()
@@ -82,8 +87,7 @@ function OknoPalety({
   }, [id, aktivna])
 
   const vyber = (polozka: PolozkaPalety) => {
-    uvolniPozadie()
-    zavri()
+    zatvor()
     if ('akcia' in polozka.ciel) polozka.ciel.akcia()
     else router.push(polozka.ciel.href, { scroll: polozka.ciel.scroll ?? true })
   }
@@ -103,7 +107,7 @@ function OknoPalety({
   }
 
   const naPozadie = (e: MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) zavri()
+    if (e.target === e.currentTarget) zatvor()
   }
 
   return (

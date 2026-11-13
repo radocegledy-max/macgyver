@@ -82,7 +82,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
         onPotvrd={(t) => zapis(`${kluc}:${p.id}`, t)}
         className={TEXTOVE_POLE}
         // MJ novej položky: návrhy z číselníka merných jednotiek
-        {...(kluc === 'mj' && upravy && data.merneJednotky.length > 0 ? { list: `${id}-mj` } : {})}
+        {...(kluc === 'mj' && upravy && data.merneJednotky.length > 0 ? { list: `${id}-navrhy-mj` } : {})}
       />
     </label>
   )
@@ -92,7 +92,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
     const hodnota = p.udaje[pole] ?? ''
     const uloz = (t: string) => vykonaj(upravUdajPolozky(obchod.stav().rozpocet, kod, p.id, pole, t))
     // miestnosť: návrhy z číselníka (Správa → Číselníky), pole ostáva voľné
-    const navrhy = pole === 'miestnost' && upravy && data.miestnosti && data.miestnosti.length > 0 ? { list: `${id}-miestnosti` } : {}
+    const navrhy = pole === 'miestnost' && upravy && data.miestnosti && data.miestnosti.length > 0 ? { list: `${id}-navrhy-miestnosti` } : {}
     const spolocne = { kluc, hodnota, readOnly: !upravy, placeholder: '—', maxLength: 4000, onPotvrd: uloz, ...navrhy }
     return (
       <label key={pole} className={pole === 'popis' ? 'block @tab:col-span-2' : 'block'}>
@@ -154,14 +154,14 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
   return (
     <div data-detail className="mt-2 rounded-2xl bg-card-2 p-4">
       {upravy && data.miestnosti && data.miestnosti.length > 0 && (
-        <datalist id={`${id}-miestnosti`}>
+        <datalist id={`${id}-navrhy-miestnosti`}>
           {data.miestnosti.map((m) => (
             <option key={m} value={m} />
           ))}
         </datalist>
       )}
       {upravy && data.merneJednotky.length > 0 && (
-        <datalist id={`${id}-mj`}>
+        <datalist id={`${id}-navrhy-mj`}>
           {data.merneJednotky.map((z) => (
             <option key={z} value={z} />
           ))}
