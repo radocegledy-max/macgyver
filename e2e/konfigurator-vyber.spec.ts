@@ -466,6 +466,38 @@ test.describe('preskoky a pohľady', () => {
     }
   })
 
+  test('súhrn vpravo nikdy nie je pod tlačidlom asistenta (1440 × 900, 1280 × 720, 1920 × 1080, pri každom posune) a dá sa v ňom na všetko kliknúť', async ({ page }) => {
+    test.skip(test.info().project.name !== 'desk-1440', 'okná od 1 280 px nastaví test sám')
+    test.setTimeout(90_000)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
+    const suhrn = page.locator('[data-rz="suhrn-konfiguratora"]')
+    const fab = page.locator('[data-rz="fab"]')
+    const posun = page.locator('[data-rz="ovl-scroll"]')
+    /** súhrn a tlačidlo asistenta sa prekrývajú (aj o 1 px) */
+    const prekryva = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('[data-rz="suhrn-konfiguratora"]')!.getBoundingClientRect()
+        const t = document.querySelector('[data-rz="fab"]')!.getBoundingClientRect()
+        return r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top
+      })
+    for (const [sirka, vyska] of [[1440, 900], [1280, 720], [1920, 1080]] as const) {
+      await page.setViewportSize({ width: sirka, height: vyska })
+      await otvorModul(page, 'stavba-praca')
+      await expect(suhrn).toBeVisible()
+      await expect(fab).toBeVisible()
+      const koniec = await posun.evaluate((el) => el.scrollHeight - el.clientHeight)
+      for (const y of [0, 30, 100, 250, 600, koniec]) {
+        await posun.evaluate((el, y) => el.scrollTo(0, y), y)
+        await expect.poll(prekryva, { message: `${sirka} × ${vyska}, posun ${y} px` }).toBe(false)
+      }
+      // pri prvom zobrazení (posun 0) sa dá kliknúť aj na spodok súhrnu – náhľad tohto konfigurátora
+      await posun.evaluate((el) => el.scrollTo(0, 0))
+      await expect.poll(prekryva).toBe(false)
+      await suhrn.getByRole('button', { name: 'Náhľad tohto konfigurátora' }).click()
+      await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'klient')
+    }
+  })
+
   test('prepínanie pohľadov a adresa ?pohlad=', async ({ page }) => {
     test.setTimeout(90_000)
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
