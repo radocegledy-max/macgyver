@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
-import { mjL, plural } from '@/lib/kalkulacia/format'
+import { mjL, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { detailDodavatela, nastavAktivnehoDodavatela, upravDodavatela, zalozDodavatela, zmazDodavatela } from '@/lib/sprava/akcie'
 import type { DetailDodavatela, Dodavatel } from '@/lib/sprava/typy'
@@ -31,12 +31,23 @@ export function textWebu(web: string): string {
   return web.trim().replace(/^https?:\/\//i, '').replace(/\/$/, '')
 }
 
-type Polia = { nazov: string; ico: string; kontakt: string; email: string; telefon: string; web: string; poznamka: string }
+type Polia = { nazov: string; ico: string; kontakt: string; email: string; telefon: string; web: string; poznamka: string; predvolenyRabat: string }
 
-const PRAZDNE: Polia = { nazov: '', ico: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '' }
+const PRAZDNE: Polia = { nazov: '', ico: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '', predvolenyRabat: '' }
 
 const poliaZ = (d: Dodavatel | null): Polia =>
-  d ? { nazov: d.nazov, ico: d.ico, kontakt: d.kontakt, email: d.email, telefon: d.telefon, web: d.web, poznamka: d.poznamka } : PRAZDNE
+  d
+    ? {
+        nazov: d.nazov,
+        ico: d.ico,
+        kontakt: d.kontakt,
+        email: d.email,
+        telefon: d.telefon,
+        web: d.web,
+        poznamka: d.poznamka,
+        predvolenyRabat: d.predvolenyRabat === null ? '' : prirazkaVPoli(d.predvolenyRabat),
+      }
+    : PRAZDNE
 
 /** Koľko položiek ukázať v paneli (ostatné sú v cenníku). */
 const NAJVIAC_POLOZIEK = 8
@@ -182,6 +193,17 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
             <PoleSpravy popis="Telefón" type="tel" inputMode="tel" value={polia.telefon} onChange={zmen('telefon')} chyba={chyby.telefon} maxLength={50} />
           </div>
           <PoleSpravy popis="Web" inputMode="url" value={polia.web} onChange={zmen('web')} chyba={chyby.web} placeholder="napr. www.siko.sk" maxLength={300} />
+          <PoleSpravy
+            popis="Predvolený rabat"
+            jednotka="%"
+            inputMode="decimal"
+            value={polia.predvolenyRabat}
+            onChange={zmen('predvolenyRabat')}
+            chyba={chyby.predvolenyRabat}
+            placeholder="žiadny"
+            napoveda="Zľava z cenníkovej ceny, ktorú vám dodávateľ dáva. Predvyplní sa pri novej cene jeho položky a pri importe cenníka bez rabatu. Existujúce ceny sa nemenia."
+            className="sm:max-w-64"
+          />
           <TextSpravy popis="Poznámka (iba interná)" rows={3} value={polia.poznamka} onChange={zmen('poznamka')} chyba={chyby.poznamka} />
           <RiadokStavu hlasenie={hlasenie} />
           <div className="flex flex-wrap gap-2">
@@ -324,6 +346,7 @@ function UdajeNaCitanie({ d }: { d: Dodavatel }) {
         </a>
       ) : null,
     ],
+    ['Predvolený rabat', d.predvolenyRabat === null ? null : <span className="num">{pct(d.predvolenyRabat)}</span>],
     ['Stav', d.aktivny ? <Badge tone="profit">aktívny</Badge> : <Stitok>neaktívny</Stitok>],
     ['Poznámka', d.poznamka ? <span className="whitespace-pre-line">{d.poznamka}</span> : null],
   ]

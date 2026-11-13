@@ -40,6 +40,18 @@ import { ZoznamCennika } from './ZoznamCennika'
 const OBRAZOVKA = obrazovkaSpravy('cennik')
 const TRASA = trasaSpravy('cennik')
 const VYBER = 'h-11 w-full min-w-0 rounded-2xl bg-card px-3 text-sm font-medium elev-card'
+/** výber vnútri karty (cenník na stránke konfigurátora) */
+const VYBER_V_KARTE = 'h-11 w-full min-w-0 rounded-xl bg-card-2 px-3 text-sm font-medium'
+
+/** Cenník vložený do stránky nastavení konfigurátora: pevný konfigurátor a vlastná trasa (adresa bez `modul`). */
+export type VlozenyCennik = {
+  modulKod: string
+  /** trasa stránky (`/sprava/konfiguratory/<kód>`); filtre a otvorený panel idú do jej adresy */
+  trasa: string
+  /** nadpis a popis karty */
+  nadpis: string
+  popis: ReactNode
+}
 
 export type ObrazovkaCennikaProps = {
   /** stav z adresy, ku ktorému server načítal stranu a počty */
@@ -53,6 +65,8 @@ export type ObrazovkaCennikaProps = {
   upravy: boolean
   /** detail položky z adresy `?polozka=` (načítaný na serveri) */
   detail: DetailPolozkyCennika | null
+  /** zoznam vložený do inej stránky (nastavenia konfigurátora) – bez nadpisu obrazovky a výberu konfigurátora */
+  vlozeny?: VlozenyCennik
 }
 
 /** Odkaz „Import“ / panel importu ide mimo adresy (nič sa nedá zdieľať, kým nie je súbor). */
@@ -64,12 +78,22 @@ type Pomocny = 'import' | null
  * stránkovaním, panel položky (cena, história, údaje, akcie) a hromadné akcie nad výberom. Admin zapisuje,
  * Rozpočtár vidí všetko vrátane nákupu, bez akcií.
  */
-export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, detail }: ObrazovkaCennikaProps) {
+export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, detail, vlozeny }: ObrazovkaCennikaProps) {
   const router = useRouter()
   const parametre = useSearchParams()
   const id = useId()
   const { ref } = useNabehStranky<HTMLDivElement>()
   const [nacitava, startTransition] = useTransition()
+  const trasa = vlozeny?.trasa ?? TRASA
+  const pevnyModul = vlozeny !== undefined
+  // adresa zo stavu (pri vloženom cenníku je konfigurátor v trase, nie v adrese)
+  const url = (s: StavCennika) => `${trasa}${adresaZoStavu(s, { bezModulu: pevnyModul })}`
+  // stav z aktuálnej adresy (vložený cenník doplní svoj konfigurátor)
+  const stavAdresy = () => {
+    const p = new URLSearchParams(parametre.toString())
+    if (vlozeny) p.set('modul', vlozeny.modulKod)
+    return stavZAdresy(p)
+  }
 
   // posledný požadovaný stav (rýchle zmeny filtrov za sebou sa neprepíšu, kým server odpovie)
   const posledny = useRef(stav)
@@ -78,10 +102,10 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   }, [stav])
 
   const prejdi = (zmena: Partial<StavCennika>, nahradit = false) => {
-    const novy = zmenStav({ ...posledny.current, polozka: null }, zmena)
+    const novy = zmenStav({ ...posledny.current, polozka: null }, vlozeny ? { ...zmena, modul: vlozeny.modulKod } : zmena)
     posledny.current = novy
-    const url = `${TRASA}${adresaZoStavu(novy)}`
-    startTransition(() => (nahradit ? router.replace(url, { scroll: false }) : router.push(url, { scroll: false })))
+    const ciel = url(novy)
+    startTransition(() => (nahradit ? router.replace(ciel, { scroll: false }) : router.push(ciel, { scroll: false })))
   }
 
   // hľadanie: pole sa mení hneď, adresa po 300 ms nečinnosti; zmena zvonka (Späť, Zrušiť filtre) prepíše pole
@@ -132,7 +156,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   const otvorenyPushom = useRef(false)
   const otvarac = useRef<HTMLElement | null>(null)
   const [pomocny, setPomocny] = useState<Pomocny>(null)
-  const adresaPanela = (polozka: string | null) => `${TRASA}${adresaZoStavu({ ...stavZAdresy(parametre), polozka })}`
+  const adresaPanela = (polozka: string | null) => url({ ...stavAdresy(), polozka })
 
   const otvorPanel = (polozka: string, p: PolozkaCennika | null, ciel?: 'cena' | 'nazov') => {
     otvarac.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -179,41 +203,65 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   const sekcie = stav.modul ? moznostiSekcii(sablona, pocty.sekcie, stav.sekcia) : []
   const prazdne = textPrazdneho(stav, upravy)
   const dodavatelia = kontext.dodavatelia.filter((d) => d.aktivny || (pocty.dodavatelia[d.id] ?? 0) > 0 || stav.dodavatel === d.id)
+  const filtrovane = maFilter(stav, { pevnyModul })
+  const triedaVyberu = pevnyModul ? VYBER_V_KARTE : VYBER
+
+  const akcie = (
+    <>
+      {upravy && (
+        <Button variant="primary" size={pevnyModul ? 'md' : 'lg'} onClick={() => otvorPanel('nova', null, 'nazov')}>
+          <Icon name="plus" />
+          <span>
+            Pridať<span className="max-sm:sr-only"> položku</span>
+          </span>
+        </Button>
+      )}
+      {upravy && (
+        <Button variant={pevnyModul ? 'secondary' : 'raised'} size={pevnyModul ? 'md' : 'lg'} onClick={() => setPomocny('import')}>
+          Import
+        </Button>
+      )}
+      <ExportCennika filter={filterExportu(stav)} pocet={strana.spolu} vKarte={pevnyModul} />
+    </>
+  )
+  const textSuhrnu = (
+    <>
+      {textPoctuCennika(suhrn.aktivne, suhrn.bezCeny)}
+      {!upravy && <span className="font-normal text-ink-2"> · iba na čítanie, upravuje administrátor</span>}
+    </>
+  )
 
   return (
-    <div ref={ref}>
-      <HlavickaSpravy
-        obrazovka={OBRAZOVKA}
-        pod={
-          <p className="mt-2 text-sm font-semibold" data-rz="suhrn-cennika">
-            {textPoctuCennika(suhrn.aktivne, suhrn.bezCeny)}
-            {!upravy && <span className="font-normal text-ink-2"> · iba na čítanie, upravuje administrátor</span>}
-          </p>
-        }
-        akcie={
-          <>
-            {upravy && (
-              <Button variant="primary" size="lg" onClick={() => otvorPanel('nova', null, 'nazov')}>
-                <Icon name="plus" />
-                <span>
-                  Pridať<span className="max-sm:sr-only"> položku</span>
-                </span>
-              </Button>
-            )}
-            {upravy && (
-              <Button variant="raised" size="lg" onClick={() => setPomocny('import')}>
-                Import
-              </Button>
-            )}
-            <ExportCennika filter={filterExportu(stav)} pocet={strana.spolu} />
-          </>
-        }
-      />
+    <div ref={pevnyModul ? undefined : ref} className={cx(pevnyModul && 'rounded-3xl bg-card p-3 elev-card md:p-5')} data-pcard={pevnyModul || undefined}>
+      {vlozeny ? (
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-md:px-2 max-md:pt-2">
+          <div className="min-w-0 max-w-2xl">
+            <h2 id={`${id}-karta`} className="font-display text-lg font-bold tracking-tight">
+              {vlozeny.nadpis}
+            </h2>
+            <p className="mt-1 text-sm text-ink-2">{vlozeny.popis}</p>
+            <p className="mt-1 text-sm font-semibold" data-rz="suhrn-cennika">
+              {textSuhrnu}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">{akcie}</div>
+        </div>
+      ) : (
+        <HlavickaSpravy
+          obrazovka={OBRAZOVKA}
+          pod={
+            <p className="mt-2 text-sm font-semibold" data-rz="suhrn-cennika">
+              {textSuhrnu}
+            </p>
+          }
+          akcie={akcie}
+        />
+      )}
 
       {/* filtre: zobrazenie a hľadanie, pod tým konfigurátor, sekcia a dodávateľ (s počtami) */}
-      <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-cennika">
+      <div className={cx('flex flex-wrap items-center gap-3', pevnyModul ? 'mt-5 max-md:px-2' : 'mt-8')} data-rz="filtre-cennika">
         {/* filter ako v Prehľade zákaziek (Main:139–150): počet opacity-80 kvôli kontrastu AA (Segmented má 75 %) */}
-        <div role="group" aria-label="Zobraziť" className="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
+        <div role="group" aria-label="Zobraziť" className={cx('flex flex-wrap gap-1 rounded-2xl p-1', pevnyModul ? 'bg-card-2' : 'bg-card elev-card')}>
           {ZOBRAZENIA.map((z) => {
             const zap = stav.zobrazenie === z.kluc
             return (
@@ -222,7 +270,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
                 type="button"
                 onClick={() => !zap && prejdi({ zobrazenie: z.kluc })}
                 aria-pressed={zap}
-                className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
+                className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : cx('text-ink-2', pevnyModul ? 'hover:bg-card' : 'hover:bg-card-2'))}
               >
                 {z.nazov}
                 <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty.zobrazenie[z.kluc]}</span>
@@ -244,24 +292,26 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
               }
             }}
             placeholder="Hľadať názov, kód, výrobcu"
-            className="h-11 w-full rounded-2xl bg-card pl-11 pr-3 text-sm elev-card"
+            className={cx('h-11 w-full rounded-2xl pl-11 pr-3 text-sm', pevnyModul ? 'bg-card-2' : 'bg-card elev-card')}
           />
         </label>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:flex xl:flex-wrap xl:items-end">
-        <div className="col-span-2 min-w-0 md:col-span-1 xl:w-72">
-          <label htmlFor={`${id}-modul`} className="block pb-1 text-xs text-ink-2">
-            Konfigurátor
-          </label>
-          <select id={`${id}-modul`} value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className={VYBER}>
-            <option value="">Všetky konfigurátory ({pocty.spoluModuly})</option>
-            {MODULY.map((m) => (
-              <option key={m.kod} value={m.kod}>
-                {cisloNaDveMiesta(m.cislo)} {m.nazov} ({pocty.moduly[m.kod] ?? 0})
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className={cx('mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:flex xl:flex-wrap xl:items-end', pevnyModul && 'max-md:px-2')}>
+        {!pevnyModul && (
+          <div className="col-span-2 min-w-0 md:col-span-1 xl:w-72">
+            <label htmlFor={`${id}-modul`} className="block pb-1 text-xs text-ink-2">
+              Konfigurátor
+            </label>
+            <select id={`${id}-modul`} value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className={VYBER}>
+              <option value="">Všetky konfigurátory ({pocty.spoluModuly})</option>
+              {MODULY.map((m) => (
+                <option key={m.kod} value={m.kod}>
+                  {cisloNaDveMiesta(m.cislo)} {m.nazov} ({pocty.moduly[m.kod] ?? 0})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="min-w-0 xl:w-60">
           <label htmlFor={`${id}-sekcia-vyber`} className="block pb-1 text-xs text-ink-2">
             Sekcia
@@ -272,7 +322,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
             disabled={stav.modul === null}
             aria-describedby={stav.modul === null ? `${id}-sekcia` : undefined}
             onChange={(e) => prejdi({ sekcia: e.currentTarget.value === '\u0000' ? null : e.currentTarget.value })}
-            className={cx(VYBER, 'disabled:opacity-60')}
+            className={cx(triedaVyberu, 'disabled:opacity-60')}
           >
             <option value={'\u0000'}>{stav.modul === null ? 'Najprv vyberte konfigurátor' : `Všetky sekcie (${pocty.spoluSekcie})`}</option>
             {sekcie.map((s) => (
@@ -292,7 +342,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
           <label htmlFor={`${id}-dodavatel`} className="block pb-1 text-xs text-ink-2">
             Dodávateľ
           </label>
-          <select id={`${id}-dodavatel`} value={stav.dodavatel ?? ''} onChange={(e) => prejdi({ dodavatel: e.currentTarget.value || null })} className={VYBER}>
+          <select id={`${id}-dodavatel`} value={stav.dodavatel ?? ''} onChange={(e) => prejdi({ dodavatel: e.currentTarget.value || null })} className={triedaVyberu}>
             <option value="">Všetci dodávatelia ({pocty.spoluDodavatelia})</option>
             <option value="bez">Bez dodávateľa ({pocty.dodavatelia.bez ?? 0})</option>
             {dodavatelia.map((d) => (
@@ -302,7 +352,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
             ))}
           </select>
         </div>
-        {(maFilter(stav) || stav.sekcia !== null) && (
+        {(filtrovane || stav.sekcia !== null) && (
           <Button
             variant="ghost"
             size="tight"
@@ -321,9 +371,9 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
       <section
         aria-labelledby={`${id}-zoznam`}
         aria-busy={nacitava || undefined}
-        data-pcard
+        data-pcard={pevnyModul ? undefined : true}
         data-rz="zoznam-cennika"
-        className={cx('mt-4 rounded-3xl bg-card p-3 elev-card transition-opacity md:p-5', nacitava && 'opacity-60')}
+        className={cx('mt-4 transition-opacity', !pevnyModul && 'rounded-3xl bg-card p-3 elev-card md:p-5', nacitava && 'opacity-60')}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-2 pb-1">
           <h2 id={`${id}-zoznam`} tabIndex={-1} className="font-display text-lg font-bold tracking-tight focus-visible:outline-none">
@@ -349,7 +399,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
                   </Button>
                 </>
               )}
-              {(maFilter(stav) || stav.zobrazenie !== 'aktivne') && (
+              {(filtrovane || stav.sekcia !== null || stav.zobrazenie !== 'aktivne') && (
                 <Button
                   variant="secondary"
                   size="md"
@@ -375,7 +425,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
             onOtvor={(p, ciel) => otvorPanel(p.id, p, ciel)}
           />
         )}
-        {strana.pocetStran > 1 && <Strankovanie strana={strana.strana} pocetStran={strana.pocetStran} stav={stav} onStrana={(s) => prejdi({ strana: s })} />}
+        {strana.pocetStran > 1 && <Strankovanie strana={strana.strana} pocetStran={strana.pocetStran} href={(s) => url({ ...stav, polozka: null, strana: s })} onStrana={(s) => prejdi({ strana: s })} />}
       </section>
 
       {upravy && vybrane.size > 0 && (
@@ -454,9 +504,8 @@ function Oznam({ hlasenie, onZavri }: { hlasenie: Hlasenie; onZavri: () => void 
 }
 
 /** Stránkovanie: odkazy (dajú sa otvoriť aj na novej karte), prechod v rámci obrazovky bez opätovného načítania. */
-function Strankovanie({ strana, pocetStran, stav, onStrana }: { strana: number; pocetStran: number; stav: StavCennika; onStrana: (s: number) => void }) {
+function Strankovanie({ strana, pocetStran, href, onStrana }: { strana: number; pocetStran: number; href: (s: number) => string; onStrana: (s: number) => void }) {
   const cisla = cislaStran(strana, pocetStran)
-  const href = (s: number) => `${TRASA}${adresaZoStavu({ ...stav, polozka: null, strana: s })}`
   const odkaz = (s: number, obsah: ReactNode, popis?: string, zapnuta = false) => (
     <Link
       href={href(s)}

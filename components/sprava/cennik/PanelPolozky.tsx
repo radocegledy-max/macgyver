@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { fcislo, mjL } from '@/lib/kalkulacia/format'
+import { fcislo, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { udajePolozky } from '@/lib/konfigurator/udaje'
 import { TRASY } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
@@ -28,7 +28,7 @@ import {
   type FormularPolozky,
 } from './formular'
 import { FormularUdajov } from './FormularUdajov'
-import { prirazkaModulu, type KontextCennika } from './kontext'
+import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
 import { Panel } from './Panel'
 import { NADPIS_BLOKU } from './polia'
 import { cisloModulu, nazovModulu, nazovSekcie, skupinaModulu, textPouzitia } from './stav'
@@ -182,7 +182,16 @@ function DetailPanela({
               Platná cena
             </h3>
             <SuhrnCeny p={p} />
-            {upravy && <NovaCena key={p.id} p={p} dnes={kontext.dnes} fokus={ciel.fokus === 'cena'} onUlozena={setDetail} />}
+            {upravy && (
+              <NovaCena
+                key={p.id}
+                p={p}
+                dnes={kontext.dnes}
+                fokus={ciel.fokus === 'cena'}
+                onUlozena={setDetail}
+                rabatDodavatela={rabatDodavatela(kontext, p.dodavatel?.id)}
+              />
+            )}
           </section>
           <HistoriaCien p={p} ceny={detail?.ceny ?? null} dnes={kontext.dnes} />
           {chybaNacitania && <RiadokStavu hlasenie={{ druh: 'chyba', text: chybaNacitania, akcia: { text: 'Skúsiť znova', onClick: () => void nacitaj() } }} />}
@@ -418,6 +427,12 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
       <FormularUdajov
         f={f}
         onZmena={(x) => {
+          // iný dodávateľ: rabat ceny sa predvyplní jeho predvoleným rabatom, ak ho používateľ ešte neprepísal
+          if (x.dodavatelId !== f.dodavatelId) {
+            const stary = rabatDodavatela(kontext, f.dodavatelId)
+            const novy = rabatDodavatela(kontext, x.dodavatelId)
+            setCena((c) => (c.rabat === '' || c.rabat === (stary ? prirazkaVPoli(stary.rabat) : '') ? { ...c, rabat: novy ? prirazkaVPoli(novy.rabat) : '' } : c))
+          }
           setF(x)
           setChyby({})
         }}
@@ -437,6 +452,7 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
           chyby={chybyCenyPola}
           mj={f.mj}
           prirazka={prirazka}
+          rabatDodavatela={rabatDodavatela(kontext, f.dodavatelId)}
         />
       </fieldset>
       <div className="mt-2 flex flex-wrap items-center gap-2">

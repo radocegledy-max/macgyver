@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { predajCennika } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
-import { fd, mjL } from '@/lib/kalkulacia/format'
+import { fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { novaCenaPolozky } from '@/lib/sprava/akcie'
 import type { CenaPolozkyCennika, DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import { Button } from '@/components/ui/Button'
@@ -83,10 +83,12 @@ export type PoliaCenyProps = {
   predosla?: { nakupMj: Cislo | null; cennikovaCena: Cislo | null }
   /** zdroj ceny (iba nová cena existujúcej položky) */
   bezZdroja?: boolean
+  /** predvolený rabat dodávateľa položky (nápoveda pri rabate) */
+  rabatDodavatela?: { nazov: string; rabat: Cislo } | null
 }
 
 /** Polia ceny: druh (nákup / cenník a rabat), suma, rabat, platnosť od, zdroj a náhľad predaja (engine). */
-export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosla, bezZdroja = false }: PoliaCenyProps) {
+export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null }: PoliaCenyProps) {
   const nahlad = prirazka === null ? null : nahladCeny(f, prirazka)
   const naMj = mj.trim() ? mjL(mj) : 'MJ'
   const zastupny = (x: Cislo | null | undefined) => (x ? cenaMj(x).replace(/\s€$/, '') : '0,00')
@@ -118,7 +120,16 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosl
               chyba={chyby.cennikovaCena}
               data-autofocus={fokus ? '' : undefined}
             />
-            <PoleCennika popis="Rabat" jednotka="%" inputMode="decimal" placeholder="0" value={f.rabat} onChange={(e) => zmen({ rabat: e.currentTarget.value })} chyba={chyby.rabat} />
+            <PoleCennika
+              popis="Rabat"
+              jednotka="%"
+              inputMode="decimal"
+              placeholder="0"
+              value={f.rabat}
+              onChange={(e) => zmen({ rabat: e.currentTarget.value })}
+              chyba={chyby.rabat}
+              napoveda={rabatDodavatela ? `Predvolený rabat dodávateľa ${rabatDodavatela.nazov}: ${prirazkaVPoli(rabatDodavatela.rabat)} %.` : undefined}
+            />
           </>
         )}
         <PoleCennika popis="Platí od" type="date" value={f.platnostOd} onChange={(e) => zmen({ platnostOd: e.currentTarget.value })} chyba={chyby.platnostOd} />
@@ -153,6 +164,8 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosl
 export type NovaCenaProps = {
   p: PolozkaCennika
   dnes: string
+  /** predvolený rabat dodávateľa položky (Ceny a prirážky) – predvyplní rabat; null = posledný rabat položky */
+  rabatDodavatela?: { nazov: string; rabat: Cislo } | null
   /** focus do poľa ceny pri otvorení panela (klik na cenu v zozname) */
   fokus: boolean
   onUlozena: (p: DetailPolozkyCennika) => void
@@ -163,9 +176,11 @@ export type NovaCenaProps = {
  * a popis zdroja. Pod poľami náhľad predaja pri prirážke konfigurátora (engine). Uloženie = nový záznam histórie
  * cien, staré sa neprepisujú. Enter v poli cenu uloží – zmena ceny zo zoznamu sú dva kliky.
  */
-export function NovaCena({ p, dnes, fokus, onUlozena }: NovaCenaProps) {
+export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: NovaCenaProps) {
   const id = useId()
-  const [f, setF] = useState<FormularCeny>(() => prazdnaCena(dnes, p.rezim, p.cena?.rabat ?? null))
+  // rabat: predvolený rabat dodávateľa, inak rabat platnej ceny
+  const rabat = (x: PolozkaCennika) => rabatDodavatela?.rabat ?? x.cena?.rabat ?? null
+  const [f, setF] = useState<FormularCeny>(() => prazdnaCena(dnes, p.rezim, rabat(p)))
   const [chyby, setChyby] = useState<ChybyFormulara>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
@@ -194,7 +209,7 @@ export function NovaCena({ p, dnes, fokus, onUlozena }: NovaCenaProps) {
       return
     }
     const od = f.platnostOd || dnes
-    setF(prazdnaCena(dnes, v.polozka.rezim, v.polozka.cena?.rabat ?? null))
+    setF(prazdnaCena(dnes, v.polozka.rezim, rabat(v.polozka)))
     setHlasenie({ druh: 'ok', text: od > dnes ? `Nová cena je uložená a začne platiť ${fd(od)}.` : `Nová cena je uložená a platí od ${fd(od)}.` })
     onUlozena(v.polozka)
   }
@@ -204,7 +219,16 @@ export function NovaCena({ p, dnes, fokus, onUlozena }: NovaCenaProps) {
       <h3 id={`${id}-n`} className={NADPIS_BLOKU}>
         Nová cena
       </h3>
-      <PoliaCeny f={f} zmen={zmen} chyby={chyby} mj={p.mj} prirazka={p.prirazka} fokus={fokus} predosla={{ nakupMj: p.nakupMj, cennikovaCena: p.cena?.cennikovaCena ?? null }} />
+      <PoliaCeny
+        f={f}
+        zmen={zmen}
+        chyby={chyby}
+        mj={p.mj}
+        prirazka={p.prirazka}
+        fokus={fokus}
+        predosla={{ nakupMj: p.nakupMj, cennikovaCena: p.cena?.cennikovaCena ?? null }}
+        rabatDodavatela={rabatDodavatela}
+      />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button type="submit" size="md" disabled={pracuje}>
           Uložiť cenu
