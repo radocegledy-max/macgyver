@@ -2,7 +2,7 @@
 
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
-import { Pole, TextovePole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
+import { Pole, TextovePole, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { PoleDatumu } from '@/components/ui/PoleDatumu'
 
 /**
@@ -10,9 +10,6 @@ import { PoleDatumu } from '@/components/ui/PoleDatumu'
  * 14 px nad poľom, box 48 px s rámikom, hláška pri poli s `aria-invalid` a `aria-describedby`) s menami, ktoré
  * používajú formuláre cenníka, a pole dátumu (D. M. RRRR s kalendárom) v tom istom vzhľade.
  */
-
-/** Výber (select) vo vzhľade poľa – pre výber bez štítku nad sebou (napr. v riadku). */
-export const VYBER = cx(TRIEDA_POLA, 'appearance-auto font-normal')
 
 export type PoleCennikaProps = Omit<ComponentProps<'input'>, 'className' | 'id'> & {
   popis: ReactNode

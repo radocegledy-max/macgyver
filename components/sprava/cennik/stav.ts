@@ -250,11 +250,6 @@ export function cisloModulu(kod: string | null): string {
   return m ? cisloNaDveMiesta(m.cislo) : '–'
 }
 
-/** Skupina farieb konfigurátora (`data-g`). */
-export function skupinaModulu(kod: string | null): string {
-  return (kod && modulPodlaKodu(kod)?.skupina) || 'rezia'
-}
-
 export function nazovSekcie(nazov: string): string {
   return nazov.trim() || 'Nezaradené'
 }

@@ -10,21 +10,52 @@ import type { NastavenieKonfiguratora } from '@/lib/sprava/typy'
 import { podielSplatky, zmenyKonfiguratoraSchema, type VstupZmienKonfiguratora } from '@/lib/sprava/vstupy'
 
 // ---------------------------------------------------------------------------------------------------------------
-// Základ a ceny
+// Prirážka a zobrazenie
 // ---------------------------------------------------------------------------------------------------------------
 
-export type PoliaZakladu = { popis: string; predvoleneZapnuty: boolean; skryty: boolean }
-export type PoliaCien = { predvolenaPrirazka: string; minimalnaPrirazka: string }
+/**
+ * Formulár záložky „Prirážka a zobrazenie“: predvolená a minimálna prirážka (prázdne = spoločná), zapnutie v novej
+ * zákazke a skrytie dlaždice v kroku 1. Popis na dlaždici sa v Koncepte 3 nikde nezobrazuje – z formulára vypadol
+ * (stĺpec v databáze ostáva).
+ */
+export type PoliaPrirazky = { predvolenaPrirazka: string; minimalnaPrirazka: string; predvoleneZapnuty: boolean; skryty: boolean }
 
-export function poliaZakladu(n: NastavenieKonfiguratora): PoliaZakladu {
-  return { popis: n.popis, predvoleneZapnuty: n.predvoleneZapnuty, skryty: n.skryty }
-}
+/** Číselné polia formulára (porovnávajú sa podľa hodnoty, nie zápisu). */
+export const CISELNE_POLIA_PRIRAZKY = ['predvolenaPrirazka', 'minimalnaPrirazka'] as const
 
-export function poliaCien(n: NastavenieKonfiguratora): PoliaCien {
+export function poliaPrirazky(n: NastavenieKonfiguratora): PoliaPrirazky {
   return {
     predvolenaPrirazka: n.predvolenaPrirazka === null ? '' : prirazkaVPoli(n.predvolenaPrirazka),
     minimalnaPrirazka: n.minimalnaPrirazka === null ? '' : prirazkaVPoli(n.minimalnaPrirazka),
+    predvoleneZapnuty: n.predvoleneZapnuty,
+    skryty: n.skryty,
   }
+}
+
+/**
+ * Nové poradie všetkých 18 konfigurátorov po posune jedného v rámci jeho skupiny (`smer` -1 = vyššie, 1 = nižšie);
+ * na kraji skupiny null. Vstup `zoradKonfiguratory` je celé poradie kódov.
+ */
+export function poradiePoPosune(vsetky: readonly Pick<NastavenieKonfiguratora, 'kod' | 'skupina' | 'poradie' | 'cislo'>[], kod: string, smer: -1 | 1): string[] | null {
+  const zoradene = [...vsetky].sort((a, b) => a.poradie - b.poradie || a.cislo - b.cislo)
+  const m = zoradene.find((x) => x.kod === kod)
+  if (!m) return null
+  const skupina = zoradene.filter((x) => x.skupina === m.skupina)
+  const i = skupina.indexOf(m)
+  const j = i + smer
+  if (j < 0 || j >= skupina.length) return null
+  const nova = [...skupina]
+  ;[nova[i], nova[j]] = [nova[j]!, nova[i]!]
+  let k = 0
+  return zoradene.map((x) => (x.skupina === m.skupina ? nova[k++]!.kod : x.kod))
+}
+
+/** Poradie konfigurátora v jeho skupine (1 …) a počet konfigurátorov skupiny. */
+export function poradieVSkupine(vsetky: readonly Pick<NastavenieKonfiguratora, 'kod' | 'skupina' | 'poradie' | 'cislo'>[], kod: string): { poradie: number; pocet: number } | null {
+  const m = vsetky.find((x) => x.kod === kod)
+  if (!m) return null
+  const skupina = vsetky.filter((x) => x.skupina === m.skupina).sort((a, b) => a.poradie - b.poradie || a.cislo - b.cislo)
+  return { poradie: skupina.findIndex((x) => x.kod === kod) + 1, pocet: skupina.length }
 }
 
 /** Iba polia, ktoré sa zmenili (text porovnáva bez okrajových medzier; čísla podľa hodnoty, nie zápisu). */

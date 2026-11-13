@@ -1,15 +1,13 @@
 'use client'
 
 import { useCallback, useId, useMemo, useState } from 'react'
-import { KARTA_SPRAVY, NADPIS_KARTY } from '@/components/nastavenia/spolocne'
 import { PridanieDoCiselnika } from '@/components/sprava/ciselniky/EditorRiadku'
 import { OznamPoradia, TlacidlaPoradia, usePoradie } from '@/components/sprava/ciselniky/Poradie'
 import { HLAVICKA_STLPCOV, PoleSpravy } from '@/components/sprava/ciselniky/spolocne'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { Stitok } from '@/components/zakazky/spolocne'
 import { plural } from '@/lib/kalkulacia/format'
 import { zalozZostavu, zoradZostavy } from '@/lib/sprava/akcie'
 import type { BeznaVymera, PolozkaKonfiguratora, Zostava } from '@/lib/sprava/typy'
@@ -18,7 +16,7 @@ import { useStavZoServera } from '../useStavZoServera'
 import { PanelZostavySpravy } from './PanelZostavySpravy'
 
 /** Stĺpce zoznamu od 768 px: poradie · zostava · položky · stav · Hore/Dole · Upraviť. */
-const STLPCE = 'md:grid-cols-[32px_minmax(0,1.6fr)_minmax(0,0.6fr)_104px_88px_104px]'
+const STLPCE = 'md:grid-cols-[32px_minmax(0,1.6fr)_minmax(0,0.6fr)_96px_88px_104px]'
 
 export type ZostavyKonfiguratoraProps = {
   modulKod: string
@@ -53,23 +51,23 @@ export function ZostavyKonfiguratora({ modulKod, nazovModulu, zostavy: zoServera
   const zostava = zostavy.find((z) => z.id === otvorena) ?? null
 
   return (
-    <section id="zostavy" aria-labelledby={`${id}-n`} className={cx('mt-4 scroll-mt-24', KARTA_SPRAVY, 'max-md:p-3')} data-pcard data-rz="zostavy-konfiguratora">
-      <div className="max-w-2xl max-md:px-2 max-md:pt-2">
-        <h2 id={`${id}-n`} className={NADPIS_KARTY}>
+    <section aria-labelledby={`${id}-n`} data-rz="zostavy-konfiguratora">
+      <div className="max-w-2xl">
+        <h2 id={`${id}-n`} className="text-lg font-bold leading-7 text-ink">
           Zostavy
         </h2>
         <p className="mt-1 text-sm text-ink-2">
-          Hotové sady položiek z cenníka tohto konfigurátora, ktoré rozpočtár pridá do ponuky jedným výberom. Množstvo každej položky sa vezme z výmery
-          zákazky, z pevného čísla alebo z cenníka. Zákazky, ktoré už sú, sa nezmenia.
+          Hotové sady položiek z cenníka tohto konfigurátora, ktoré rozpočtár v skladaní pridá jedným tlačidlom. Množstvo každej položky sa vezme z výmery
+          zákazky, z pevného čísla alebo z cenníka.
         </p>
       </div>
-      <RiadokStavu hlasenie={hlasenie} className="max-md:px-2" />
+      <RiadokStavu hlasenie={hlasenie} />
       {zostavy.length === 0 ? (
-        <p role="status" className="px-2 py-6 text-sm text-ink-2">
-          Konfigurátor zatiaľ nemá žiadnu zostavu. Založte prvú nižšie – napríklad sadu prác, ktorú dávate takmer do každej zákazky.
+        <p role="status" className="mt-4 rounded-card bg-card-2 px-[18px] py-4 text-sm text-ink-2">
+          Konfigurátor zatiaľ nemá žiadnu zostavu – napríklad sadu prác, ktorú dávate takmer do každej zákazky.
         </p>
       ) : (
-        <div ref={kontajner} aria-busy={uklada || undefined} className="mt-3" data-rz="zoznam-zostav">
+        <div ref={kontajner} aria-busy={uklada || undefined} className="mt-4" data-rz="zoznam-zostav">
           <div aria-hidden="true" className={cx(HLAVICKA_STLPCOV, 'md:grid', STLPCE)}>
             <span>Por.</span>
             <span>Zostava</span>
@@ -78,31 +76,31 @@ export function ZostavyKonfiguratora({ modulKod, nazovModulu, zostavy: zoServera
             <span>Poradie</span>
             <span />
           </div>
-          <ul aria-label={`Zostavy konfigurátora ${nazovModulu}`}>
+          <ul aria-label={`Zostavy konfigurátora ${nazovModulu}`} className="border-b border-line">
             {zostavy.map((z, i) => (
-              <li key={z.id} data-zostava={z.id} className="border-b border-line last:border-b-0">
-                <div className={cx('grid min-h-11 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2', STLPCE, !z.aktivna && 'opacity-80')}>
-                  <span className="row-start-1 self-start pt-0.5 text-[13px] text-ink-3 num md:col-start-1 md:self-center md:pt-0">
+              <li key={z.id} data-zostava={z.id} className="border-t border-line">
+                <div className={cx('grid min-h-11 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-1 py-2', STLPCE)}>
+                  <span className="row-start-1 self-start pt-0.5 text-sm text-ink-2 num md:col-start-1 md:self-center md:pt-0">
                     <span className="sr-only">Poradie </span>
                     {i + 1}.
                   </span>
                   <span className="col-start-2 row-start-1 min-w-0 md:contents">
                     <span className="block min-w-0 md:col-start-2 md:row-start-1">
-                      <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{z.nazov}</span>
-                      {z.popis && <span className="block text-[13px] text-ink-2 [overflow-wrap:anywhere] md:line-clamp-2">{z.popis}</span>}
+                      <span className={cx('block text-[15px] font-semibold [overflow-wrap:anywhere]', z.aktivna ? 'text-ink' : 'text-ink-2')}>{z.nazov}</span>
+                      {z.popis && <span className="block text-sm text-ink-2 [overflow-wrap:anywhere] md:line-clamp-2">{z.popis}</span>}
                     </span>
-                    <span className="block text-[13px] text-ink-2 num md:col-start-3 md:row-start-1 md:text-sm md:text-ink">
+                    <span className="block text-sm text-ink-2 num md:col-start-3 md:row-start-1 md:text-[15px]">
                       {plural(z.polozky.length, 'položka', 'položky', 'položiek')}
-                      {z.polozky.some((p) => !p.aktivna || p.modulKod !== modulKod) && <span className="block text-xs font-medium text-warn-ink">niektorá sa vynechá</span>}
+                      {z.polozky.some((p) => !p.aktivna || p.modulKod !== modulKod) && <span className="block text-[13px] font-medium text-warn-ink">niektorá sa vynechá</span>}
                     </span>
                   </span>
                   <span className="col-start-3 row-start-1 self-start md:col-start-6 md:self-center md:justify-self-end">
-                    <Button variant="ghost" size="tight" aria-haspopup="dialog" aria-label={`Upraviť zostavu ${z.nazov}`} onClick={() => setOtvorena(z.id)}>
+                    <Button variant="quiet" size="tight" aria-haspopup="dialog" aria-label={`Upraviť zostavu ${z.nazov}`} onClick={() => setOtvorena(z.id)}>
                       Upraviť
                     </Button>
                   </span>
                   <span className="col-span-2 col-start-2 row-start-2 flex items-center justify-between gap-2 md:contents">
-                    <span className="md:col-start-4 md:row-start-1">{z.aktivna ? <Badge tone="profit">aktívna</Badge> : <Stitok>neaktívna</Stitok>}</span>
+                    <span className="md:col-start-4 md:row-start-1">{!z.aktivna && <Chip>neaktívna</Chip>}</span>
                     <TlacidlaPoradia
                       nazov={z.nazov}
                       kluc={z.id}
