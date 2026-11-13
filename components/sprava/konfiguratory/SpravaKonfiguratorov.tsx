@@ -54,10 +54,8 @@ export function SpravaKonfiguratorov({ nastavenia: pociatocne }: { nastavenia: N
         }
       />
       <p className="mt-4 max-w-3xl text-sm text-ink-2">
-        Rýchly prehľad. Všetko o jednom konfigurátore – popis dlaždice, minimálnu prirážku, kroky, položky a texty novej zákazky – nájdete po
-        kliknutí na jeho názov alebo „Nastaviť“. Zmeny platia pre nové zákazky a pre rozcestník všetkých kolegov. Prázdna prirážka = spoločná (
-        {pct(stav.predvolenaPrirazka)}). Skrytý konfigurátor nemá dlaždicu na rozcestníku – ak má otvorená zákazka v ňom položky, dlaždica ostane
-        s označením „skrytá v Správe“.
+        Rýchly prehľad. Popis dlaždice, minimálnu prirážku, kroky, položky a texty novej zákazky nastavíte cez názov konfigurátora alebo
+        „Nastaviť“. Prázdna prirážka = spoločná ({pct(stav.predvolenaPrirazka)}). Zmeny platia pre nové zákazky a pre rozcestník všetkých kolegov.
       </p>
       <RiadokStavu hlasenie={hlasenie} className="max-w-2xl" />
       {SKUPINY.map((s) => (
