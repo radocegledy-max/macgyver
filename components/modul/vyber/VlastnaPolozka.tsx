@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
+import { NahladObrazka, ZastupnyNahlad } from '@/components/ui/Obrazok'
 import { predajCennika, rovnakaMj } from '@/lib/cennik'
 import { eur, mjL, type Cislo } from '@/lib/kalkulacia'
 import { mjPolozky, vlastnaPolozka, type CielPridania, type PoleVlastnej, type VstupVlastnejPolozky } from '@/lib/konfigurator/vyber'
@@ -19,6 +20,8 @@ import { useAkcieVyberu } from './useAkcieVyberu'
 
 const POLE = 'mt-1 h-11 w-full min-w-0 rounded-xl bg-card px-3 text-sm'
 const POPIS = 'block text-xs text-ink-2'
+/** Malý náhľad obrázka v návrhu z cenníka (návrh je celý tlačidlo – náhľad sa nezväčšuje, iba ukazuje). */
+const NAHLAD_NAVRHU = 'size-10 rounded-lg'
 /** od koľkých znakov našepkávať */
 const OD_ZNAKOV = 2
 
@@ -27,7 +30,8 @@ type Navrhy = { dotaz: string; polozky: PolozkaKonfiguratora[] } | null
 /**
  * „Vlastná položka“ (KONCEPT-2 §3.1): pole s našepkávaním z cenníka celej firmy (`hladajVCenniku`, položky modulu
  * prvé) – výber pridá položku cenníka do tohto kroku; keď nič nesedí, „Pridať ako novú položku“ (názov, MJ
- * z číselníka, množstvo, nákup / MJ) s voľbou „Uložiť aj do cenníka“.
+ * z číselníka, množstvo, nákup / MJ) s voľbou „Uložiť aj do cenníka“. Ak má obrázok aspoň jeden návrh, majú návrhy
+ * malý náhľad (bez obrázka zástupný štvorec) – rovnaké pravidlo ako karty cenníka.
  */
 export function VlastnaPolozka({ ciel, prirazka }: { ciel: CielPridania; prirazka: Cislo }) {
   const obchod = useObchod()
@@ -59,6 +63,8 @@ export function VlastnaPolozka({ ciel, prirazka }: { ciel: CielPridania; prirazk
     return () => clearTimeout(t)
   }, [dotaz, kod, prirazka])
   const aktualne = navrhy !== null && navrhy.dotaz === dotaz && dotaz.length >= OD_ZNAKOV ? navrhy.polozky : null
+  // náhľady: ak má obrázok aspoň jeden návrh, miesto naň majú všetky
+  const nahladNavrhov = aktualne?.some((p) => p.obrazok !== null) ?? false
 
   const vyber = (p: PolozkaKonfiguratora) => {
     if (akcie.pridajZCennika(ciel, p)) setText('')
@@ -173,6 +179,7 @@ export function VlastnaPolozka({ ciel, prirazka }: { ciel: CielPridania; prirazk
                   onClick={() => vyber(p)}
                   className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl bg-card px-3 py-2 text-left hover:ring-2 hover:ring-inset hover:ring-(--g)"
                 >
+                  {nahladNavrhov && (p.obrazok ? <NahladObrazka obrazok={p.obrazok} className={NAHLAD_NAVRHU} /> : <ZastupnyNahlad className={cx(NAHLAD_NAVRHU, 'ring-1 ring-line')} />)}
                   <span className="min-w-0 flex-1 basis-48">
                     <span className="block text-sm font-medium wrap-break-word">{p.nazov}</span>
                     <span className="block text-xs text-ink-3">{inyModul ? `${inyModul} · ${p.sekcia || 'bez sekcie'}` : p.sekcia || 'bez sekcie'}</span>

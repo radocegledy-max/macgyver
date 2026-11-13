@@ -6,12 +6,18 @@
 export type * from './typy'
 export {
   klucSkupiny,
+  krokPoctu,
+  maPocet,
+  NAJVIAC_ZOSTAV,
+  nasobiPocet,
   nasobokVymery,
   nazovVymery,
   novaPolozkaZRiadku,
   operacieVymer,
   operacieZostavy,
+  pocetZTextu,
   popisKodu,
+  navrhSPoctom,
   predvoleneVolby,
   rozvinZostavu,
   suhrnVyberu,
@@ -38,4 +44,4 @@ export type {
   VynechanaPolozka,
   ZdrojMnozstva,
 } from './zostava'
-export { textKoeficientu, textPravidla, textPridania, textUpozornenia, textVynechania, textZdroja } from './texty'
+export { textKoeficientu, textNasobku, textPoctu, textPravidla, textPridania, textUpozornenia, textVynechania, textZdroja } from './texty'

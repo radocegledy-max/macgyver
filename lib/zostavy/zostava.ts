@@ -35,7 +35,7 @@ export function nazovVymery(kod: string, vymery: readonly Pick<Vymera, 'kod' | '
   return vymery.find((v) => v.kod === kod)?.nazov ?? bezne.find((b) => b.kod === kod)?.nazov ?? popisKodu(kod)
 }
 
-/** Výmera × koeficient na presnosť množstva; mimo rozsahu množstva → null. */
+/** Výmera × koeficient (aj množstvo × počet zostáv) na presnosť množstva; mimo rozsahu množstva → null. */
 export function nasobokVymery(hodnota: Cislo, koeficient: Cislo): Cislo | null {
   const q = naPresnost(cislo(d(hodnota).times(d(koeficient))), 'mnozstvo')
   return vRozsahu(q, 'mnozstvo') ? q : null
@@ -92,6 +92,8 @@ export type RiadokZostavy = {
   upozornenia: UpozornenieRiadku[]
   /** koľkokrát už položka cenníka v konfigurátore zákazky je */
   pocetVPonuke: number
+  /** množstvo jednej zostavy, keď ho násobí počet zostáv (`navrhSPoctom`); inak vynechané */
+  naJednu?: Cislo
 }
 
 export type VynechanaPolozka = { id: string; nazov: string; dovod: DovodVynechania }
@@ -263,6 +265,53 @@ function naviaz(r: RiadokZostavy, v: Vymera, hodnoty: Readonly<Record<string, Ci
   r.vazba = v.kod
   r.mnozstvo = hodnoty[v.kod] ?? null
   if (r.mj === '') r.mj = v.mj.trim() || MJ_VYMERY
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Počet zostáv
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Najviac zostáv naraz (pole Počet v paneli zostavy). */
+export const NAJVIAC_ZOSTAV = 999
+
+/**
+ * Riadok, ktorého množstvo násobí počet zostáv: pevné množstvo a množstvo z cenníka. Množstvo z výmery (väzba aj
+ * výmera × koeficient, aj „ako v cenníku“ s predvolenou väzbou) sa nenásobí – výmera je už za celú zákazku.
+ */
+export function nasobiPocet(r: Pick<RiadokZostavy, 'zdroj'>): boolean {
+  return r.zdroj.druh !== 'vymera'
+}
+
+/** Pole Počet má zmysel: zostava má aspoň jeden riadok, ktorého množstvo počet násobí. */
+export function maPocet(navrh: Pick<NavrhZostavy, 'riadky'>): boolean {
+  return navrh.riadky.some(nasobiPocet)
+}
+
+/** Počet zostáv z poľa: celé číslo 1 – 999 (medzery okolo nevadia); prázdne, 0, desatinné a iné → null. */
+export function pocetZTextu(text: string): number | null {
+  const t = text.trim()
+  if (!/^\d{1,3}$/.test(t)) return null
+  const n = Number(t)
+  return n >= 1 ? n : null
+}
+
+/** − / + pri poli Počet: o 1, v rozsahu 1 – 999. */
+export function krokPoctu(pocet: number, smer: 1 | -1): number {
+  return Math.min(NAJVIAC_ZOSTAV, Math.max(1, pocet + smer))
+}
+
+/**
+ * Návrh pre N rovnakých zostáv (napr. 5 × „Vypínač – komplet“): riadkom, ktorých množstvo počet násobí, sa množstvo
+ * vynásobí N (presnosť množstva; mimo rozsahu množstva → bez množstva) a pri riadku ostane množstvo jednej zostavy
+ * (`naJednu`); riadky z výmery ostávajú. Výber, väzby, upozornenia a poradie sa nemenia. Počet 1 vráti ten istý návrh.
+ */
+export function navrhSPoctom<T extends Pick<NavrhZostavy, 'riadky'>>(navrh: T, pocet: number): T {
+  if (pocet === 1) return navrh
+  const krat = String(pocet)
+  return {
+    ...navrh,
+    riadky: navrh.riadky.map((r) => (!nasobiPocet(r) || r.mnozstvo === null ? r : { ...r, mnozstvo: nasobokVymery(r.mnozstvo, krat), naJednu: r.mnozstvo })),
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

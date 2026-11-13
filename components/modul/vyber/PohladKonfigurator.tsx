@@ -5,6 +5,7 @@ import { useCallback, useId, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '@/components/ui/Icon'
 import type { Polozka } from '@/lib/kalkulacia'
+import type { Zostava } from '@/lib/sprava/typy'
 import { plural } from '@/lib/kalkulacia/format'
 import {
   aktivnyKrok,
@@ -67,6 +68,7 @@ export function PohladKonfigurator() {
   const nazovVymery = useCallback((k: string) => zoznamVymer.find((v) => v.kod === k)?.nazov ?? k, [zoznamVymer])
   // posledná pridaná zostava (tichý riadok nad kartami, kým sa nezmení krok)
   const [pridana, setPridana] = useState<{ text: string; krok: string | null } | null>(null)
+  const [snimkaZostavy, setSnimkaZostavy] = useState<Zostava | null>(null)
 
   const vyberKrok = (k: VybranyKrok) => {
     flushSync(() => {
@@ -101,13 +103,18 @@ export function PohladKonfigurator() {
   const vypnuty = !modul.zapnuty
   // zostavy: pás v kroku (v prázdnom konfigurátore všetky) a panel otvorenej zostavy
   const zostavyVKroku = upravy && !hladanie ? zostavyKroku(data.zostavy, data.cennikPodlaId, aktivny, prazdnyModul) : []
-  const otvorenaZostava = upravy && zostava !== null ? (data.zostavy.find((z) => z.id === zostava) ?? null) : null
+  const najdena = upravy && zostava !== null ? (data.zostavy.find((z) => z.id === zostava) ?? null) : null
+  // otvorený panel drží zostavu, s ktorou sa otvoril – obnova zostáv pri návrate na kartu (úprava či zmazanie v Správe)
+  // ho neprekreslí ani nezavrie a rozpracované voľby ostanú; nová podoba sa ukáže pri ďalšom otvorení
+  if (zostava === null ? snimkaZostavy !== null : najdena !== null && snimkaZostavy?.id !== zostava) setSnimkaZostavy(zostava === null ? null : najdena)
+  const otvorenaZostava = upravy && zostava !== null ? (snimkaZostavy?.id === zostava ? snimkaZostavy : najdena) : null
   const otvorZostavu = (id: string) => nastavZostavu(id)
   const poPridani = (v: VysledokPridaniaZostavy) => {
     const r = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
     const sekcie = new Set(v.polozky.flatMap((id) => r?.polozky.find((p) => p.id === id)?.sekciaId ?? []))
     const prva = r?.polozky.find((p) => p.id === v.polozky[0])?.sekciaId ?? null
-    const text = `Pridaná zostava „${v.nazov}“ – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}. Späť (Ctrl Z) ju vráti celú.`
+    const kolko = v.pocet > 1 ? ` (${v.pocet}×)` : ''
+    const text = `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}. Späť (Ctrl Z) ju vráti celú.`
     // panel sa zavrie (focus sa vráti na kartu zostavy); ak v aktívnom kroku nič nepribudlo, otvorí sa krok prvej položky
     flushSync(() => nastavZostavu(null))
     const ostava = aktivny?.sekciaId != null && sekcie.has(aktivny.sekciaId)
@@ -115,7 +122,7 @@ export function PohladKonfigurator() {
       vyberKrok({ sekciaId: prva })
       setPridana({ text, krok: prva })
     } else setPridana({ text, krok: aktivny?.sekciaId ?? null })
-    oznamCitacke(korenRef.current, `Pridaná zostava „${v.nazov}“ – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}.`)
+    oznamCitacke(korenRef.current, `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}.`)
   }
 
   return (

@@ -30,8 +30,8 @@ export function zostavyKroku(
 
 /**
  * Pás „Zostavy“ nad kartami cenníka: karta zostavy (názov, popis, počet položiek) otvorí jej panel. Pod 768 px
- * vodorovný pás s posúvaním (stránka nepreteká), širšie karty v riadkoch. V prázdnom konfigurátore veta, že sa dá
- * začať hotovou zostavou.
+ * vodorovný pás s posúvaním (stránka nepreteká), širšie karty v riadkoch. Veta pri nadpise povie, čo je zostava
+ * (v prázdnom konfigurátore, že sa dá začať hotovou zostavou; inak, že klik najprv ukáže obsah).
  */
 export function PasZostav({
   zostavy,
@@ -51,7 +51,9 @@ export function PasZostav({
         <h3 id={id} className="text-[13px] font-semibold text-ink-2">
           Zostavy
         </h3>
-        {prazdny && <p className="text-[13px] text-ink-2">Začnite hotovou zostavou alebo vyberajte položky jednotlivo.</p>}
+        <p className="text-[13px] text-ink-2">
+          {prazdny ? 'Hotové sady položiek. Začnite hotovou zostavou alebo vyberajte položky jednotlivo.' : 'Hotové sady položiek – klikom uvidíte, čo obsahujú, a vyberiete, čo pridať.'}
+        </p>
       </div>
       <ul className="mt-2 flex snap-x gap-2 overflow-x-auto pb-1 @tab:flex-wrap @tab:overflow-visible @tab:pb-0">
         {zostavy.map((z) => {

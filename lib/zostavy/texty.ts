@@ -3,7 +3,7 @@
  * a upozornenia riadku. Čísla formátuje lib/kalkulacia (sk-SK).
  */
 import { fcislo, fq, mjL, NB, plural } from '@/lib/kalkulacia/format'
-import type { DovodVynechania, RiadokZostavy, UpozornenieRiadku, ZdrojMnozstva } from './zostava'
+import { nasobiPocet, type DovodVynechania, type NavrhZostavy, type RiadokZostavy, type UpozornenieRiadku, type ZdrojMnozstva } from './zostava'
 import type { PravidloMnozstva } from './typy'
 
 /** Koeficient na zobrazenie („1,1“, „0,85“). */
@@ -57,4 +57,16 @@ export function textVynechania(dovod: DovodVynechania): string {
 /** „Pridať do ponuky (3 položky)“. */
 export function textPridania(pocet: number): string {
   return pocet === 0 ? 'Pridať do ponuky' : `Pridať do ponuky (${plural(pocet, 'položka', 'položky', 'položiek')})`
+}
+
+/** Pri riadku, ktorého množstvo násobí počet zostáv: „1 ks × 5 zostáv“. */
+export function textNasobku(naJednu: string, mj: string, pocet: number): string {
+  return `${fq(naJednu, mj)}${NB}${mjL(mj)} × ${plural(pocet, 'zostava', 'zostavy', 'zostáv')}`
+}
+
+/** Veta pri poli Počet: čo počet násobí; ak má zostava aj položky z výmery, povie, že tie sa nenásobia. */
+export function textPoctu(navrh: Pick<NavrhZostavy, 'riadky'>): string {
+  return navrh.riadky.some((r) => !nasobiPocet(r))
+    ? 'Násobí pevné množstvá a množstvá z cenníka, položky z výmery nie – výmera je za celú zákazku.'
+    : 'Násobí množstvá všetkých položiek zostavy.'
 }
