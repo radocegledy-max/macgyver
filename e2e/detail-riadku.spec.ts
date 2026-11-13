@@ -61,7 +61,9 @@ const sucet = (page: Page, popis: string) =>
 const spat = (page: Page, kod: string) => konfigurator(page, kod).getByRole('button', { name: /^Späť/ })
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
 const vazba = (r: Locator) => detail(r).getByRole('combobox', { name: 'Väzba na výmeru' })
-const pole = (r: Locator, popis: string) => detail(r).getByRole('textbox', { name: popis, exact: true })
+// textové pole údaja; pole s návrhmi z číselníka (Miestnosť) má rolu combobox
+const pole = (r: Locator, popis: string) =>
+  detail(r).getByRole('textbox', { name: popis, exact: true }).or(detail(r).getByRole('combobox', { name: popis, exact: true }))
 const pretecenie = (page: Page) => page.locator('[data-rz="ovl-scroll"]').evaluate((el) => el.scrollWidth - el.clientWidth)
 const fokusRiadku = (page: Page) =>
   page.evaluate(() => {
@@ -394,8 +396,11 @@ test.describe('detail riadku pri 1440 px', () => {
     await expect(detail(r)).toContainText('Zákazka zatiaľ nemá žiadne výmery. Pridáte ich na stránke Výmery zákazky.')
     await expect(detail(r)).toContainText('Množstvo nie je naviazané na výmeru.')
     await detail(r).getByRole('link', { name: 'Výmery zákazky' }).click()
-    await expect(page).toHaveURL('/vymery')
+    // odkaz nesie návrat na položku a jej jednotku: formulár novej výmery je otvorený s m², cesta späť je hore
+    await expect(page).toHaveURL(/\/vymery\?z=podlaha&polozka=[^&]+&mj=m2$/)
     await expect(page.getByText('Zákazka zatiaľ nemá žiadne výmery.')).toBeVisible()
+    await expect(page.locator('[data-rz="nova-vymera"]').getByLabel('Jednotka')).toHaveValue('m2')
+    await expect(page.locator('[data-rz="spat-do-konfiguratora"]')).toHaveText(/Späť do konfigurátora \d{2} Podlaha/)
   })
 })
 

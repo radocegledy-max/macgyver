@@ -17,6 +17,15 @@ export function prvaChybaSpravy(e: z.ZodError): string {
   return e.issues[0]?.message ?? 'Údaje nie sú platné.'
 }
 
+/**
+ * Pole prvej chyby vstupu ako cesta s bodkami (`kod`, `cena.nakupMj`, `predvolenePlatby.0.podiel`) – obrazovka ňou
+ * priradí hlášku servera k vstupu formulára; chyba celého vstupu (bez cesty) = `undefined`.
+ */
+export function poleChybySpravy(e: z.ZodError): string | undefined {
+  const cesta = e.issues[0]?.path ?? []
+  return cesta.length > 0 ? cesta.map(String).join('.') : undefined
+}
+
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RE_KOD_VYMERY = /^[a-z_][a-z0-9_]{0,59}$/
 
@@ -214,6 +223,17 @@ export const filterCennikaSchema = z.strictObject({
 
 export type VstupFiltraCennika = z.input<typeof filterCennikaSchema>
 export type FilterCennika = z.output<typeof filterCennikaSchema>
+
+/** Filtre obrazovky Cenník pre počty (`poctyCennika`) – tie isté hodnoty ako stav v adrese, bez strany. */
+export const filterPoctovSchema = z.strictObject({
+  modul: modulKodSchema.nullable().default(null),
+  sekcia: z.string().max(200).nullable().default(null),
+  dodavatel: z.union([idSpravySchema, z.literal('bez')]).nullable().default(null),
+  zobrazenie: z.enum(['aktivne', 'bezCeny', 'archivovane']).default('aktivne'),
+  hladat: z.string().max(200).default(''),
+})
+
+export type VstupFiltraPoctov = z.input<typeof filterPoctovSchema>
 
 const zoznamIdSchema = z
   .array(idSpravySchema)
@@ -503,6 +523,10 @@ export const filterHistorieSchema = z.strictObject({
   do: datumSchema.optional(),
   /** typ operácie, napr. „polozka.uprav“; s bodkou na konci predpona („cennik.“ = všetky operácie cenníka) */
   operacia: z.string().min(1).max(100).optional(),
+  /** viac typov operácií naraz (stačí jedna zhoda), každá ako `operacia` – napr. celý rozpočet zákazky */
+  operacie: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
+  /** iba zmeny mimo zákaziek (cenník, číselníky, nastavenia, používatelia) */
+  mimoZakaziek: z.boolean().optional(),
   /** typ entity, napr. „katalog_polozka“ */
   entita: z.string().min(1).max(60).optional(),
   zdroj: z.enum(['rucne', 'ai', 'import', 'system']).optional(),

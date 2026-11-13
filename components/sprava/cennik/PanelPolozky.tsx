@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
@@ -9,7 +10,7 @@ import { fcislo, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { udajePolozky } from '@/lib/konfigurator/udaje'
 import { TRASY } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
-import { archivujPolozkyCennika, detailPolozkyCennika, duplikujPolozkuCennika, upravPolozkuCennika, zalozPolozkuCennika } from '@/lib/sprava/akcie'
+import { archivujPolozkyCennika, detailPolozkyCennika, duplikujPolozkuCennika, upravPolozkuCennika, zalozPolozkuCennika, zmazPolozkuCennika } from '@/lib/sprava/akcie'
 import type { DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import { HistoriaCien, NovaCena, PoliaCeny, SuhrnCeny } from './CenaPolozky'
 import {
@@ -52,10 +53,12 @@ export type PanelPolozkyProps = {
   onNova: (p: DetailPolozkyCennika, fokus?: 'nazov') => void
 }
 
-/** Kópia polí formulára a chyby so slovenskou hláškou zo servera pri poli (inak nad formulárom). */
-function chybaServera(sprava: string): { chyby: ChybyFormulara; hlasenie: Hlasenie | null } {
-  const pole = poleHlaskyServera(sprava)
-  return pole ? { chyby: { [pole]: sprava }, hlasenie: null } : { chyby: {}, hlasenie: { druh: 'chyba', text: sprava } }
+/**
+ * Hláška servera pri poli formulára (pole z odpovede, staršia odpoveď bez neho podľa textu), inak nad formulárom.
+ */
+function chybaServera(v: { sprava: string; pole?: string }): { chyby: ChybyFormulara; hlasenie: Hlasenie | null } {
+  const pole = v.pole ?? poleHlaskyServera(v.sprava)
+  return pole ? { chyby: { [pole]: v.sprava }, hlasenie: null } : { chyby: {}, hlasenie: { druh: 'chyba', text: v.sprava } }
 }
 
 /**
@@ -102,6 +105,8 @@ function DetailPanela({
   const [chybaNacitania, setChybaNacitania] = useState<string | null>(null)
   const [hlasenieUdajov, setHlasenieUdajov] = useState<Hlasenie | null>(null)
   const [hlasenieAkcii, setHlasenieAkcii] = useState<Hlasenie | null>(null)
+  const [mazanie, setMazanie] = useState(false)
+  const router = useRouter()
   const p: PolozkaCennika | null = detail ?? (zoZoznamu?.id === ciel.id ? zoZoznamu : null)
 
   const nacitaj = useCallback(async () => {
@@ -126,6 +131,17 @@ function DetailPanela({
     if (!v.ok) return setHlasenieAkcii({ druh: 'chyba', text: v.sprava })
     setHlasenieAkcii(null)
     onNova(v.polozka, 'nazov')
+  }
+
+  /** Zmazanie nepoužitej položky (aj s históriou cien) – po potvrdení; použitú server odmietne (archivovať). */
+  const zmaz = async () => {
+    if (!p) return
+    setMazanie(false)
+    setHlasenieAkcii({ druh: 'pracuje', text: 'Maže sa…' })
+    const v = await zmazPolozkuCennika(p.id, p.verziaRiadku)
+    if (!v.ok) return setHlasenieAkcii({ druh: 'chyba', text: v.sprava })
+    onZavri()
+    router.refresh()
   }
 
   const archivuj = async () => {
@@ -227,9 +243,31 @@ function DetailPanela({
                 <Button variant="secondary" size="sm" onClick={() => void archivuj()} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                   {p.aktivna ? 'Archivovať' : 'Obnoviť'}
                 </Button>
+                {p.pouzitaVZakazkach === 0 && !mazanie && (
+                  <Button variant="plain" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
+                    Zmazať
+                  </Button>
+                )}
               </div>
+              {mazanie && (
+                <div role="alertdialog" aria-labelledby={`${nadpisId}-z`} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
+                  <p id={`${nadpisId}-z`} className="text-sm font-semibold">
+                    Zmazať položku „{p.nazov}“ natrvalo aj s históriou cien?
+                  </p>
+                  <p className="mt-1 text-sm">Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" autoFocus onClick={() => void zmaz()}>
+                      Zmazať natrvalo
+                    </Button>
+                    <Button variant="plain" size="sm" onClick={() => setMazanie(false)}>
+                      Nechať
+                    </Button>
+                  </div>
+                </div>
+              )}
               <p className="mt-2 text-xs text-ink-2">
                 Kópia dostane „(kópia)“ v názve, bez kódu a s dnešnou cenou. Archivovaná položka ostane v histórii aj v zákazkách, len sa už neponúka.
+                {p.pouzitaVZakazkach === 0 ? ' Položku, ktorú nemá žiadna zákazka, môžete aj zmazať.' : ''}
               </p>
               <RiadokStavu hlasenie={hlasenieAkcii} />
             </section>
@@ -305,10 +343,10 @@ function UpravaUdajov({ p, kontext, fokusNazov, hlasenie, onHlasenie, onUlozena,
     onHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const v = await upravPolozkuCennika(p.id, zmeny, p.verziaRiadku)
     if (v.ok) return onUlozena(v.polozka)
-    if (v.dovod === 'konflikt' && poleHlaskyServera(v.sprava) !== 'kod') {
+    if (v.dovod === 'konflikt' && v.konflikt !== 'duplicita') {
       return onHlasenie({ druh: 'chyba', text: v.sprava, akcia: { text: 'Načítať aktuálne údaje', onClick: () => void onNacitaj() } })
     }
-    const ch2 = chybaServera(v.sprava)
+    const ch2 = chybaServera(v)
     setChyby(ch2.chyby)
     onHlasenie(ch2.hlasenie)
   }
@@ -408,7 +446,7 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
     setHlasenie({ druh: 'pracuje', text: 'Zakladá sa položka…' })
     const v = await zalozPolozkuCennika(vstupNovejPolozky(f, cena))
     if (!v.ok) {
-      const x = chybaServera(v.sprava)
+      const x = chybaServera(v)
       setChyby(x.chyby)
       return setHlasenie(x.hlasenie)
     }

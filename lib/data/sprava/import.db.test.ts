@@ -142,7 +142,7 @@ describe('import', () => {
     expect(n.zmenene.find((r) => r.nazov === 'Bezpečnostná kľučka')!.rozdiel).toEqual([{ pole: 'dodavatelId', popis: 'Dodávateľ', stara: expect.any(String), nova: 'Kľučky Nové (nový)' }])
     const zmenaZarubne = n.zmenene.find((r) => r.nazov === 'ZÁRUBŇA OBLÔŽKOVÁ')!
     expect(zmenaZarubne.rozdiel.map((x) => x.pole).sort()).toEqual(['cena', 'dodavatelId', 'udaje.vyrobca'])
-    expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'cena')).toMatchObject({ popis: 'Cena (od 2026-01-01)', nova: 'nákup 99,50 €' })
+    expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'cena')).toMatchObject({ popis: 'Cena (od 1. 1. 2026)', nova: 'nákup 99,50 €' })
     expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'udaje.vyrobca')).toMatchObject({ stara: 'Solodoor', nova: 'Sapeli' })
     expect(n.zmenene.find((r) => r.nazov === 'Doprava')!.rozdiel).toEqual([{ pole: 'aktivna', popis: 'Aktívna', stara: 'áno', nova: 'nie' }])
     expect(n.bezZmeny).toHaveLength(8)

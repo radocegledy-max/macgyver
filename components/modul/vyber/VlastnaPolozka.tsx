@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import { buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
-import { predajCennika } from '@/lib/cennik'
+import { predajCennika, rovnakaMj } from '@/lib/cennik'
 import { eur, mjL, type Cislo } from '@/lib/kalkulacia'
 import { mjPolozky, vlastnaPolozka, type CielPridania, type PoleVlastnej, type VstupVlastnejPolozky } from '@/lib/konfigurator/vyber'
 import { modulPodlaKodu } from '@/lib/moduly'
@@ -66,7 +66,8 @@ export function VlastnaPolozka({ ciel, prirazka }: { ciel: CielPridania; prirazk
 
   const otvorFormular = () => {
     flushSync(() => {
-      setFormular({ nazov: dotaz, mj: data.merneJednotky[0] ?? 'ks', mnozstvo: '1', nakup: '' })
+      // kus, ak ho číselník má – prvá jednotka číselníka (m²) by vlastnú položku (zrkadlo, batéria) ticho dala na plochu
+      setFormular({ nazov: dotaz, mj: data.merneJednotky.find((z) => rovnakaMj(z, 'ks')) ?? data.merneJednotky[0] ?? 'ks', mnozstvo: '1', nakup: '' })
       setChyby({})
       setHlaska(null)
     })

@@ -5,6 +5,7 @@ import { useDeferredValue, useId, useMemo, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { Segmented } from '@/components/ui/Segmented'
 import { Icon } from '@/components/ui/Icon'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
@@ -96,24 +97,14 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
 
       {dodavatelia.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-dodavatelov">
-          {/* filtre ako v Prehľade zákaziek (Main:139–150): počet opacity-80 kvôli kontrastu AA */}
-          <div role="group" aria-label="Filter dodávateľov" className="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
-            {FILTRE.map((f) => {
-              const zap = filter === f.kluc
-              return (
-                <button
-                  key={f.kluc}
-                  type="button"
-                  onClick={() => setFilter(f.kluc)}
-                  aria-pressed={zap}
-                  className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
-                >
-                  {f.nazov}
-                  <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty[f.kluc]}</span>
-                </button>
-              )
-            })}
-          </div>
+          {/* filtre ako v Prehľade zákaziek (Main:139–150) */}
+          <Segmented
+            variant="filter"
+            label="Filter dodávateľov"
+            value={filter}
+            onChange={setFilter}
+            options={FILTRE.map((f) => ({ value: f.kluc, label: f.nazov, count: pocty[f.kluc] }))}
+          />
           <label className="relative block w-full md:w-72 xl:ml-auto">
             <span className="sr-only">Hľadať dodávateľa (názov, IČO, kontakt)</span>
             <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />

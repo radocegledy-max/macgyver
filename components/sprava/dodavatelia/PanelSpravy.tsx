@@ -3,6 +3,7 @@
 import { animate, utils } from 'animejs'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from '@/components/shell/pozadie'
 import { Icon } from '@/components/ui/Icon'
 import { useAnime } from '@/lib/anim/useAnime'
 
@@ -24,28 +25,6 @@ export type PanelSpravyProps = {
  * krížik zavrú, focus ide na prvé pole (alebo prvok s `data-autofocus`) a po zatvorení sa vráti na tlačidlo, ktoré
  * panel otvorilo. Nábeh ako panel asistenta (opacity, x 36 → 0, 240 ms; pri obmedzenom pohybe nič).
  */
-/** Koľko panelov je otvorených (aj krátko dva naraz pri prekreslení) – pozadie sa odblokuje až po poslednom. */
-let otvorenych = 0
-const ZNACKA = 'data-inert-panel'
-
-/** Celý obsah `body` okrem panelov dostane `inert` (iba prvky, ktoré inert ešte nemali – tie sa označia). */
-function zablokujPozadie() {
-  otvorenych += 1
-  for (const el of document.body.children) {
-    if (!(el instanceof HTMLElement) || el.dataset.rz === 'panel-spravy-pozadie' || el.hasAttribute('inert')) continue
-    el.setAttribute('inert', '')
-    el.setAttribute(ZNACKA, '')
-  }
-}
-
-function odblokujPozadie() {
-  otvorenych = Math.max(0, otvorenych - 1)
-  if (otvorenych > 0) return
-  for (const el of document.querySelectorAll(`[${ZNACKA}]`)) {
-    el.removeAttribute('inert')
-    el.removeAttribute(ZNACKA)
-  }
-}
 
 export function PanelSpravy(props: PanelSpravyProps) {
   // panel sa otvára až akciou používateľa (nikdy pri vykreslení na serveri)
@@ -115,6 +94,7 @@ function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
   return (
     <div
       data-rz="panel-spravy-pozadie"
+      {...{ [ATRIBUT_VRSTVY]: '' }}
       className="fixed inset-0 z-[70] flex justify-end bg-black/50 md:p-3"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) zavri.current()

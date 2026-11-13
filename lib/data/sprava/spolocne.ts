@@ -12,7 +12,7 @@ import { MODULY } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
 import { hodnotaAuditu, type ZaznamAuditu } from '../jadro/audit'
 import { kanonicke } from '../jadro/prevod'
-import { ChybaDat } from '../jadro/zakazky'
+import { ChybaDat, KTO_SYSTEM } from '../jadro/zakazky'
 import type { Zmenene } from '@/lib/sprava/typy'
 
 /** Záznam AuditLogu entity Správy (bez zákazky). */
@@ -62,8 +62,11 @@ export async function overVerziu(
 ): Promise<void> {
   if (ocakavana === undefined || riadok.verziaRiadku === ocakavana) return
   const mena = await menaPouzivatelov(tx, [riadok.zmenilId])
-  const kto = riadok.zmenilId ? (mena.get(riadok.zmenilId) ?? 'niekto iný') : 'niekto iný'
-  throw new ChybaDat('konflikt', `${co} medzitým zmenil ${kto} (${formatujCas(riadok.zmenene.toISOString())}). Načítajte ho znova.`)
+  // bez autora zmenil záznam systém (naplnenie Správy, import, migrácia), nie „niekto iný“
+  const kto = riadok.zmenilId ? (mena.get(riadok.zmenilId) ?? 'niekto iný') : KTO_SYSTEM
+  throw new ChybaDat('konflikt', `${co} medzitým zmenil ${kto} (${formatujCas(riadok.zmenene.toISOString())}). Načítajte ho znova.`, {
+    konflikt: 'subezna',
+  })
 }
 
 /** Rovnaké hodnoty polí (čísla „0.2“ = „0.2000“, objekty podľa JSON so zoradenými kľúčmi). */

@@ -13,10 +13,13 @@ import {
   dnesnyDatum,
   hranicaStarejCeny,
   jeStaraCena,
+  poctyFiltrov,
   predajCennika,
   rezimCeny,
   zhodaHladania,
   zoskupDoSekcii,
+  type FilterPoctov,
+  type PolozkaFiltra,
   type ZakladCeny,
   type ZdrojCenyCennika,
 } from '@/lib/cennik'
@@ -25,12 +28,14 @@ import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { dodavatel, katalogCena, katalogPolozka, modul, nastavenia, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { ZdrojZmeny } from '@/lib/db/typy'
 import type { Cislo } from '@/lib/kalkulacia'
+import { MODULY } from '@/lib/moduly'
 import type {
   CenaPolozkyCennika,
   CennikModulu,
   DetailPolozkyCennika,
   DodavatelOdkaz,
   PolozkaCennika,
+  PoctyCennika,
   PolozkaKonfiguratora,
   Strana,
   VysledokHromadnejAkcie,
@@ -179,76 +184,153 @@ async function zostav(
   return { polozky, ceny }
 }
 
-/** Poradie sekcií šablóny podľa modulu (kľúč sekcie → index) na triedenie cenníka. */
-async function poradieSekcii(tx: DbAleboTransakcia): Promise<Map<string, Map<string, number>>> {
-  const sablony = await tx
-    .select({ modulKod: sablonaSekcie.modulKod, nazov: sablonaSekcie.nazov })
-    .from(sablonaSekcie)
-    .where(eq(sablonaSekcie.aktivna, true))
-    .orderBy(asc(sablonaSekcie.modulKod), asc(sablonaSekcie.poradie), sql`${sablonaSekcie.nazov} collate "sk-x-icu"`)
-  const mapa = new Map<string, Map<string, number>>()
-  for (const s of sablony) {
-    const m = mapa.get(s.modulKod) ?? new Map<string, number>()
-    if (!m.has(klucSekcie(s.nazov))) m.set(klucSekcie(s.nazov), m.size)
-    mapa.set(s.modulKod, m)
-  }
-  return mapa
+/**
+ * Položka nemá k dátumu cenu: posledný cenový záznam s `platnost_od ≤ dátum` (pri zhode neskôr zapísaný, ako
+ * `aktualnaCena`) nemá nákup ani cenníkovú cenu, alebo záznam vôbec nie je (`rezimCeny` = „bezCeny“).
+ */
+function bezCenySql(datum: string): SQL {
+  return sql`not coalesce((
+    select c.nakup_mj is not null or c.cennikova_cena is not null
+    from katalog_cena c
+    where c.katalog_polozka_id = ${katalogPolozka.id} and c.platnost_od <= ${datum}
+    order by c.platnost_od desc, c.vytvorene desc, c.id desc
+    limit 1), false)`
 }
 
-/** Triedenie cenníka: modul (poradie lib/moduly), sekcia (šablóna, potom ostatné podľa názvu, nezaradené na konci), poradie, názov. */
-function zorad(polozky: PolozkaCennika[], sekcie: Map<string, Map<string, number>>): PolozkaCennika[] {
-  const indexSekcie = (p: PolozkaCennika): [number, string] => {
-    const kluc = klucSekcie(p.sekcia)
-    if (kluc === '') return [Number.MAX_SAFE_INTEGER, '']
-    const i = sekcie.get(p.modulKod ?? '')?.get(kluc)
-    return i === undefined ? [1_000_000, kluc] : [i, '']
-  }
-  return polozky.sort((a, b) => {
-    const [sa, na] = indexSekcie(a)
-    const [sb, nb] = indexSekcie(b)
-    return (
-      indexModulu(a.modulKod) - indexModulu(b.modulKod) ||
-      sa - sb ||
-      na.localeCompare(nb, 'sk') ||
-      a.poradie - b.poradie ||
-      a.nazov.localeCompare(b.nazov, 'sk') ||
-      (a.id < b.id ? -1 : 1)
-    )
-  })
+/** Podmienky filtra cenníka v SQL (konfigurátor, sekcia, dodávateľ, archív, bez ceny k dátumu); hľadanie nie. */
+function podmienkyFiltra(f: Pick<FilterCennika, 'modul' | 'sekcia' | 'dodavatelId' | 'archivovane' | 'bezCeny'>, datum: string): SQL | undefined {
+  const podmienky: SQL[] = []
+  if (f.modul) podmienky.push(eq(katalogPolozka.modulKod, f.modul))
+  if (f.sekcia !== undefined) podmienky.push(sql`lower(btrim(${katalogPolozka.sekcia})) = ${klucSekcie(f.sekcia)}`)
+  if (f.dodavatelId === 'bez') podmienky.push(isNull(katalogPolozka.dodavatelId))
+  else if (f.dodavatelId) podmienky.push(eq(katalogPolozka.dodavatelId, f.dodavatelId))
+  if (f.archivovane !== 'vsetky') podmienky.push(eq(katalogPolozka.aktivna, f.archivovane === 'aktivne'))
+  if (f.bezCeny) podmienky.push(bezCenySql(datum))
+  return podmienky.length ? and(...podmienky) : undefined
+}
+
+/**
+ * Poradie cenníka v SQL: konfigurátor (poradie lib/moduly, všeobecné na konci), sekcia (kroky šablóny – aktívne
+ * sekcie v poradí šablóny, potom sekcie mimo šablóny podľa názvu, nezaradené na konci), poradie, názov, id.
+ */
+function poradieCennika(): SQL[] {
+  const kodyModulov = sql.join(
+    MODULY.map((m) => sql`${m.kod}`),
+    sql`, `,
+  )
+  const kluc = sql`lower(btrim(${katalogPolozka.sekcia}))`
+  const krokSablony = sql`(
+    select t.r from (
+      select lower(btrim(s.nazov)) as k, row_number() over (order by s.poradie, s.nazov collate "sk-x-icu") as r
+      from sablona_sekcie s
+      where s.modul_kod = ${katalogPolozka.modulKod} and s.aktivna
+    ) t
+    where t.k = ${kluc}
+    order by t.r
+    limit 1)`
+  return [
+    sql`coalesce(array_position(array[${kodyModulov}]::text[], ${katalogPolozka.modulKod}), ${MODULY.length + 1})`,
+    sql`case when ${kluc} = '' then 2 when ${krokSablony} is null then 1 else 0 end`,
+    sql`${krokSablony} nulls last`,
+    sql`${kluc} collate "sk-x-icu"`,
+    asc(katalogPolozka.poradie),
+    sql`${katalogPolozka.nazov} collate "sk-x-icu"`,
+    asc(katalogPolozka.id),
+  ]
 }
 
 /**
  * Zoznam cenníka s filtrami (konfigurátor, sekcia – '' = nezaradené, dodávateľ – „bez“ = bez dodávateľa, bez ceny,
  * archivované, hľadanie v názve, kóde a výrobcovi bez diakritiky) a stránkovaním. Poradie: modul, sekcia podľa
  * šablóny, poradie, názov.
+ *
+ * Filtre, poradie aj stránkovanie robí databáza; ceny, história, prirážky a použitie v zákazkách sa skladajú iba pre
+ * položky strany. Hľadanie (bez diakritiky v názve, kóde a údajoch – `zhodaHladania`, rovnako ako konfigurátor) ide
+ * nad ľahkými riadkami (id, názov, kód, údaje) už zoradenými databázou.
  */
 export async function zoznamCennikaDb(tx: DbAleboTransakcia, f: FilterCennika, datum: string = dnesnyDatum()): Promise<Strana<PolozkaCennika>> {
-  const podmienky: SQL[] = []
-  if (f.modul) podmienky.push(eq(katalogPolozka.modulKod, f.modul))
-  if (f.dodavatelId === 'bez') podmienky.push(isNull(katalogPolozka.dodavatelId))
-  else if (f.dodavatelId) podmienky.push(eq(katalogPolozka.dodavatelId, f.dodavatelId))
-  if (f.archivovane !== 'vsetky') podmienky.push(eq(katalogPolozka.aktivna, f.archivovane === 'aktivne'))
-  let riadky = await riadkyKatalogu(tx, podmienky.length ? and(...podmienky) : undefined)
-  if (f.sekcia !== undefined) {
-    const kluc = klucSekcie(f.sekcia)
-    riadky = riadky.filter((r) => klucSekcie(r.k.sekcia) === kluc)
+  const kde = podmienkyFiltra(f, datum)
+  const poradie = poradieCennika()
+  let spolu: number
+  let strana: number
+  let ids: string[]
+  const stranaZ = (n: number) => Math.min(f.strana, Math.max(1, Math.ceil(n / f.naStranu)))
+  if (f.hladat?.trim()) {
+    const lahke = await tx
+      .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, kod: katalogPolozka.kod, udaje: katalogPolozka.udaje })
+      .from(katalogPolozka)
+      .where(kde)
+      .orderBy(...poradie)
+    const sediace = lahke.filter((r) => zhodaHladania(r, f.hladat ?? ''))
+    spolu = sediace.length
+    strana = stranaZ(spolu)
+    ids = sediace.slice((strana - 1) * f.naStranu, strana * f.naStranu).map((r) => r.id)
+  } else {
+    const [c] = await tx.select({ pocet: sql<number>`count(*)::int` }).from(katalogPolozka).where(kde)
+    spolu = c?.pocet ?? 0
+    strana = stranaZ(spolu)
+    const riadky = await tx
+      .select({ id: katalogPolozka.id })
+      .from(katalogPolozka)
+      .where(kde)
+      .orderBy(...poradie)
+      .limit(f.naStranu)
+      .offset((strana - 1) * f.naStranu)
+    ids = riadky.map((r) => r.id)
   }
-  if (f.hladat?.trim()) riadky = riadky.filter((r) => zhodaHladania({ nazov: r.k.nazov, kod: r.k.kod, udaje: r.k.udaje }, f.hladat ?? ''))
-  // ceny pre všetky (filter „bez ceny“), použitie iba pre stránku
-  let { polozky } = await zostav(tx, riadky, datum, { pouzitie: false })
-  if (f.bezCeny) polozky = polozky.filter((p) => p.rezim === 'bezCeny')
-  zorad(polozky, await poradieSekcii(tx))
-  const spolu = polozky.length
-  const pocetStran = Math.max(1, Math.ceil(spolu / f.naStranu))
-  const strana = Math.min(f.strana, pocetStran)
-  const stranka = polozky.slice((strana - 1) * f.naStranu, strana * f.naStranu)
-  const pouzitie = await pouzitieVZakazkachDb(tx, stranka.map((p) => p.id))
+  const riadky = ids.length > 0 ? await riadkyKatalogu(tx, inArray(katalogPolozka.id, ids)) : []
+  const podlaId = new Map(riadky.map((r) => [r.k.id, r]))
+  const { polozky } = await zostav(
+    tx,
+    ids.flatMap((id) => podlaId.get(id) ?? []),
+    datum,
+  )
+  return { polozky, spolu, strana, naStranu: f.naStranu, pocetStran: Math.max(1, Math.ceil(spolu / f.naStranu)) }
+}
+
+/**
+ * Počty pri filtroch obrazovky Cenník (`poctyFiltrov` – každý filter s ostatnými zvolenými) z ľahkých riadkov celého
+ * cenníka (aj archivovaného; s `modul` iba cenníka jedného konfigurátora – cenník v nastaveniach konfigurátora):
+ * jeden dotaz bez cien, histórie a použitia. Navyše súhrn (aktívne, z nich bez ceny) a kódy väzieb na výmery
+ * (našepkávanie vo formulári položky).
+ */
+export async function poctyCennikaDb(
+  tx: DbAleboTransakcia,
+  filter: FilterPoctov,
+  moznosti: { modul?: string } = {},
+  datum: string = dnesnyDatum(),
+): Promise<PoctyCennika> {
+  const riadky = await tx
+    .select({
+      nazov: katalogPolozka.nazov,
+      kod: katalogPolozka.kod,
+      udaje: katalogPolozka.udaje,
+      modulKod: katalogPolozka.modulKod,
+      sekcia: katalogPolozka.sekcia,
+      dodavatelId: katalogPolozka.dodavatelId,
+      dodavatelNazov: dodavatel.nazov,
+      aktivna: katalogPolozka.aktivna,
+      predvolenaVazba: katalogPolozka.predvolenaVazba,
+      bezCeny: sql<boolean>`${bezCenySql(datum)}`,
+    })
+    .from(katalogPolozka)
+    .leftJoin(dodavatel, eq(dodavatel.id, katalogPolozka.dodavatelId))
+    .where(moznosti.modul ? eq(katalogPolozka.modulKod, moznosti.modul) : undefined)
+  const polozky: PolozkaFiltra[] = riadky.map((r) => ({
+    nazov: r.nazov,
+    kod: r.kod,
+    udaje: r.udaje,
+    modulKod: r.modulKod,
+    sekcia: r.sekcia,
+    dodavatel: r.dodavatelId && r.dodavatelNazov !== null ? { id: r.dodavatelId, nazov: r.dodavatelNazov } : null,
+    aktivna: r.aktivna,
+    rezim: r.bezCeny ? 'bezCeny' : 'inherit',
+  }))
+  const aktivne = polozky.filter((p) => p.aktivna)
   return {
-    polozky: stranka.map((p) => ({ ...p, pouzitaVZakazkach: pouzitie.get(p.id) ?? 0 })),
-    spolu,
-    strana,
-    naStranu: f.naStranu,
-    pocetStran,
+    ...poctyFiltrov(polozky, filter),
+    suhrn: { aktivne: aktivne.length, bezCeny: aktivne.filter((p) => p.rezim === 'bezCeny').length },
+    vazby: [...new Set(riadky.flatMap((r) => (r.predvolenaVazba ? [r.predvolenaVazba] : [])))].sort(),
   }
 }
 
@@ -291,7 +373,7 @@ async function overKod(tx: DbAleboTransakcia, kod: string | null | undefined, ok
     .select({ nazov: katalogPolozka.nazov })
     .from(katalogPolozka)
     .where(okrem ? and(eq(katalogPolozka.kod, kod), ne(katalogPolozka.id, okrem)) : eq(katalogPolozka.kod, kod))
-  if (x) throw new ChybaDat('konflikt', `Kód „${kod}“ už má položka cenníka „${x.nazov}“.`)
+  if (x) throw new ChybaDat('konflikt', `Kód „${kod}“ už má položka cenníka „${x.nazov}“.`, { pole: 'kod', konflikt: 'duplicita' })
 }
 
 /** Poradie na koniec sekcie modulu. */
@@ -472,6 +554,27 @@ export async function archivujPolozkyCennikaDb(tx: DbAleboTransakcia, ids: reado
       ...ids.filter((id) => !najdene.has(id)).map((id) => ({ id, nazov: '', dovod: 'neexistuje' })),
     ],
   }
+}
+
+/**
+ * Zmaže položku cenníka, ktorú nepoužíva žiadna zákazka (ani archivovaná, ani vzor) – s ňou aj jej históriu cien.
+ * Použitá → `neplatne` (archivujte ju: konfigurátor ju neponúkne, zákazky ju majú ďalej). Audit: pole null, stará
+ * hodnota = údaje položky.
+ */
+export async function zmazPolozkuCennikaDb(tx: DbAleboTransakcia, id: string, k: KontextZapisu, ocakavanaVerzia?: number): Promise<void> {
+  const [r] = await tx.select().from(katalogPolozka).where(eq(katalogPolozka.id, id)).for('update')
+  if (!r) throw new ChybaDat('neexistuje', 'Položka cenníka neexistuje.')
+  await overVerziu(tx, r, ocakavanaVerzia, `Položku „${r.nazov}“`)
+  const pocet = (await pouzitieVZakazkachDb(tx, [id])).get(id) ?? 0
+  if (pocet > 0) {
+    throw new ChybaDat(
+      'neplatne',
+      `Položku „${r.nazov}“ používa ${pocet === 1 ? '1 zákazka' : pocet < 5 ? `${pocet} zákazky` : `${pocet} zákaziek`} – nedá sa zmazať, môžete ju archivovať.`,
+    )
+  }
+  await tx.delete(katalogPolozka).where(eq(katalogPolozka.id, id))
+  const stara = { nazov: r.nazov, modulKod: r.modulKod, sekcia: r.sekcia, kod: r.kod, mj: r.mj, aktivna: r.aktivna }
+  await zapisAudit(tx, [zaznamSpravy(k, 'katalog_polozka', id, null, stara, null)])
 }
 
 /** Kópia položky (názov „… (kópia)“, bez kódu, rovnaká sekcia a poradie) s aktuálnou cenou platnou od dnes. */

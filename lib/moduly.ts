@@ -118,6 +118,15 @@ export function cisloNaDveMiesta(cislo: number): string {
 export const TRASY = {
   rozcestnik: '/',
   vymery: '/vymery',
+  /**
+   * Výmery zákazky s návratom do konfigurátora (`z` = kód modulu, `polozka` = položka, pri ktorej sa výmera hľadala,
+   * `mj` = jednotka novej výmery): stránka ukáže „Späť do konfigurátora“ a vráti sa na tú istú položku s výberom
+   * „z výmery“.
+   */
+  vymeryZKonfiguratora: (kod: string, { polozka, mj }: { polozka?: string; mj?: string } = {}) => {
+    const p = new URLSearchParams({ z: kod, ...(polozka ? { polozka } : {}), ...(mj ? { mj } : {}) })
+    return `/vymery?${p.toString()}`
+  },
   zhrnutie: '/zhrnutie',
   /** ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5) */
   ponuka: '/ponuka',

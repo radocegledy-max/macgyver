@@ -15,7 +15,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import type { NastaveniaAplikacie } from '@/lib/nastavenia/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
-import { ChybaDat } from './zakazky'
+import { ChybaDat, KTO_SYSTEM } from './zakazky'
 
 type RiadokNastaveni = typeof nastavenia.$inferSelect
 
@@ -117,10 +117,11 @@ export async function ulozNastaveniaDb(
   if (!n) throw new ChybaDat('neexistuje', 'Nastavenia chýbajú. Spustite migrácie databázy.')
   if (n.verziaRiadku !== ocakavanaVerzia) {
     const [kto] = n.zmenilId ? await tx.select({ meno: pouzivatel.name }).from(pouzivatel).where(eq(pouzivatel.id, n.zmenilId)) : []
-    throw new ChybaDat(
-      'konflikt',
-      `Nastavenia medzitým zmenil ${kto?.meno ?? 'niekto iný'} (${formatujCas(n.zmenene.toISOString())}). Načítajte stránku znova.`,
-    )
+    // bez autora zmenil nastavenia systém (naplnenie Správy, migrácia)
+    const meno = n.zmenilId ? (kto?.meno ?? 'niekto iný') : KTO_SYSTEM
+    throw new ChybaDat('konflikt', `Nastavenia medzitým zmenil ${meno} (${formatujCas(n.zmenene.toISOString())}). Načítajte stránku znova.`, {
+      konflikt: 'subezna',
+    })
   }
 
   const nove: Partial<RiadokNastaveni> = {}

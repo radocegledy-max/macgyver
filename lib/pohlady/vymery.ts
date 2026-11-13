@@ -136,7 +136,11 @@ function sOperaciami(rozpocet: Rozpocet, operacie: Operacia[], pole: 'vymera' | 
   return v.ok ? { ok: true, operacie } : { ok: false, chyba: v.chyba.dovod, pole }
 }
 
-export type NovaVymera = { nazov: string; odvodena: boolean; hodnota: string; vyraz: string }
+/** Jednotka novej výmery: plocha (m²) alebo dĺžka (m, bm – lišty, obvod, potrubie). */
+export type JednotkaVymery = 'm2' | 'm' | 'bm'
+
+/** Nová výmera z formulára; `mj` vynechaná = m². */
+export type NovaVymera = { nazov: string; odvodena: boolean; hodnota: string; vyraz: string; mj?: JednotkaVymery }
 
 /** Pridanie výmery z formulára (na koniec zoznamu). */
 export function navrhNovejVymery(rozpocet: Rozpocet, vstup: NovaVymera): NavrhZmeny {
@@ -151,7 +155,7 @@ export function navrhNovejVymery(rozpocet: Rozpocet, vstup: NovaVymera): NavrhZm
   let vyraz: string | null = null
   if (vstup.odvodena) {
     vyraz = vstup.vyraz.trim()
-    const chyba = chybaVyrazu([...rozpocet.vymery, { kod, nazov, mj: 'm2', poradie: Number.MAX_SAFE_INTEGER, hodnota: null, vyraz }], kod)
+    const chyba = chybaVyrazu([...rozpocet.vymery, { kod, nazov, mj: vstup.mj ?? 'm2', poradie: Number.MAX_SAFE_INTEGER, hodnota: null, vyraz }], kod)
     if (chyba) return { ok: false, chyba: chyba.sprava, pozicia: chyba.pozicia, dlzka: chyba.dlzka, pole: 'vyraz' }
   } else if (vstup.hodnota.trim() !== '') {
     const num = parseNum(vstup.hodnota)
@@ -161,7 +165,7 @@ export function navrhNovejVymery(rozpocet: Rozpocet, vstup: NovaVymera): NavrhZm
     }
     hodnota = h
   }
-  return sOperaciami(rozpocet, [{ typ: 'vymera.pridaj', vymera: { kod, nazov, mj: 'm2', hodnota, vyraz } }], 'vyraz')
+  return sOperaciami(rozpocet, [{ typ: 'vymera.pridaj', vymera: { kod, nazov, mj: vstup.mj ?? 'm2', hodnota, vyraz } }], 'vyraz')
 }
 
 /** Nový výraz odvodenej výmery (rovnaký výraz = žiadna operácia). */

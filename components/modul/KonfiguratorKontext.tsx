@@ -37,7 +37,8 @@ export type { Pohlad }
 export const ATRIBUT_TLACIDLA_DETAILU = 'data-detail-tlacidlo'
 
 /** Kam dať focus po skoku na riadok: Množstvo, Nákup / MJ („Doplniť cenu“) alebo názov novej položky. */
-type Fokus = PoleUpozornenia | 'predmet' | null
+/** kam po skoku na položku: pole riadku, `vymery` = otvorený výber „z výmery“ (prvá výmera), null = nikam */
+type Fokus = PoleUpozornenia | 'predmet' | 'vymery' | null
 
 export type HodnotaKonfiguratora = {
   /** kód modulu (`stavba-praca`, `dvere` …) */
@@ -247,6 +248,13 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       }
       blikni(riadok)
       if (fokus === null) return
+      if (fokus === 'vymery') {
+        // návrat z Výmer zákazky: výber „z výmery“ otvorený, focus na prvej výmere (inak na tlačidle)
+        const tlacidlo = riadok.querySelector<HTMLElement>('[data-rz="z-vymery"]')
+        if (tlacidlo && tlacidlo.getAttribute('aria-expanded') !== 'true') flushSync(() => tlacidlo.click())
+        ;(riadok.querySelector<HTMLElement>('[data-rz="vymery-polozky"] button') ?? tlacidlo)?.focus({ preventScroll: true })
+        return
+      }
       const kluc = fokus === 'nakup' ? `c:${id}` : fokus === 'mnozstvo' ? `q:${id}` : `pr:${id}`
       let pole = viditelnePole(koren, kluc)
       // pod 1 280 px je Nákup / MJ iba v detaile riadku (Main:1666–1667)
@@ -376,7 +384,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
 
   // žiadosti zvonka (paleta, Ponuka, Výmery, asistent); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
   const spracuj = useEffectEvent((z: ZiadostKonfiguratora) => {
-    if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : null)
+    if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : z.vymery ? 'vymery' : null)
     else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
     else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
     else dalsiaBezCeny({ odZaciatku: z.odZaciatku })

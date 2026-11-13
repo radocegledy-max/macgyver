@@ -95,7 +95,10 @@ test.describe('Admin', () => {
     await expect(page).toHaveURL(/\/sprava\/historia$/)
 
     // zákazka → riadky so zákazkou a odkazom na jej detail
-    await page.getByLabel('Zákazka').selectOption({ label: 'VZOR – s klimatizáciami' })
+    // možnosť má pred názvom číslo zákazky („2026-001 · VZOR – s klimatizáciami“)
+    const vyberZakazky = page.getByLabel('Zákazka')
+    const vzor = vyberZakazky.locator('option').filter({ hasText: /^\d{4}-\d{3,} · VZOR – s klimatizáciami$/ })
+    await vyberZakazky.selectOption((await vzor.first().getAttribute('value')) ?? '')
     await expect(page).toHaveURL(/zakazka=[0-9a-f-]{36}/)
     await expect(zaznamy(page).first().getByRole('link', { name: /VZOR – s klimatizáciami/ })).toHaveAttribute('href', /^\/zakazky\/[0-9a-f-]{36}$/)
 

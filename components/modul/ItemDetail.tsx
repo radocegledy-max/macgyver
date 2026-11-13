@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky } from '@/lib/kalkulacia'
+import { jednotkaNovejVymery } from '@/lib/cennik/polozka'
 import { moznostiVazby, sekcieNaPresun, upozornenieMj } from '@/lib/konfigurator/detail'
 import { infoVazby } from '@/lib/konfigurator/riadok'
 import { popisPola, upravitelnePolia, type PoleUdaja } from '@/lib/konfigurator/udaje'
@@ -16,6 +17,7 @@ import { oznamCitacke } from './oznamenie'
 import { Pole, PoleTextu } from './Pole'
 import { PriceModeEditor } from './PriceModeEditor'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
+import { useDataVyberu } from './vyber/DataVyberu'
 
 const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm'
 /** popis (pri Oknách a Svietidlách desiatky riadkov): výška podľa textu, Enter = nový riadok ako v Poznámkach */
@@ -61,6 +63,7 @@ export type ItemDetailProps = {
 export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVymery, poOdstraneni, rozlozenie = 'riadok' }: ItemDetailProps) {
   const obchod = useObchod()
   const { kod, upravy, zapis, vykonaj, nove, prepniDetail, skocNaPolozku, korenRef } = useKonfigurator()
+  const data = useDataVyberu()
   const zoznamVymer = useRozpocet((s) => s.rozpocet.vymery)
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
   const [ciel, setCiel] = useState('')
@@ -78,6 +81,8 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
         placeholder="—"
         onPotvrd={(t) => zapis(`${kluc}:${p.id}`, t)}
         className={TEXTOVE_POLE}
+        // MJ novej položky: návrhy z číselníka merných jednotiek
+        {...(kluc === 'mj' && upravy && data.merneJednotky.length > 0 ? { list: `${id}-navrhy-mj` } : {})}
       />
     </label>
   )
@@ -86,7 +91,9 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
     const kluc = `ud-${pole}:${p.id}`
     const hodnota = p.udaje[pole] ?? ''
     const uloz = (t: string) => vykonaj(upravUdajPolozky(obchod.stav().rozpocet, kod, p.id, pole, t))
-    const spolocne = { kluc, hodnota, readOnly: !upravy, placeholder: '—', maxLength: 4000, onPotvrd: uloz }
+    // miestnosť: návrhy z číselníka (Správa → Číselníky), pole ostáva voľné
+    const navrhy = pole === 'miestnost' && upravy && data.miestnosti && data.miestnosti.length > 0 ? { list: `${id}-navrhy-miestnosti` } : {}
+    const spolocne = { kluc, hodnota, readOnly: !upravy, placeholder: '—', maxLength: 4000, onPotvrd: uloz, ...navrhy }
     return (
       <label key={pole} className={pole === 'popis' ? 'block @tab:col-span-2' : 'block'}>
         <span className={POPIS}>{popisPola(kod, pole)}</span>
@@ -146,6 +153,20 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
 
   return (
     <div data-detail className="mt-2 rounded-2xl bg-card-2 p-4">
+      {upravy && data.miestnosti && data.miestnosti.length > 0 && (
+        <datalist id={`${id}-navrhy-miestnosti`}>
+          {data.miestnosti.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+      )}
+      {upravy && data.merneJednotky.length > 0 && (
+        <datalist id={`${id}-navrhy-mj`}>
+          {data.merneJednotky.map((z) => (
+            <option key={z} value={z} />
+          ))}
+        </datalist>
+      )}
       <div className={rozlozenie === 'karta' ? 'grid gap-5' : 'grid gap-6 @lap:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]'}>
         <PriceModeEditor polozka={p} vysledok={vysledok} prirazkaModulu={prirazkaModulu} />
         <div className="grid min-w-0 content-start gap-3 @tab:grid-cols-2">
@@ -182,7 +203,10 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
             ) : (
               <p className="text-[13px] text-ink-2 @tab:col-span-2">
                 Zákazka zatiaľ nemá žiadne výmery. Pridáte ich na stránke{' '}
-                <Link href={TRASY.vymery} className="font-semibold text-ink underline underline-offset-2">
+                <Link
+                  href={TRASY.vymeryZKonfiguratora(kod, { polozka: p.id, mj: jednotkaNovejVymery(p.mj) })}
+                  className="font-semibold text-ink underline underline-offset-2"
+                >
                   Výmery zákazky
                 </Link>
                 .

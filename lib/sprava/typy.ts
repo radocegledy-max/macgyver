@@ -3,7 +3,7 @@
  * Bez serverových závislostí – importuje ich UI aj server. Čísla sú desatinné reťazce (`Cislo`), dátumy `YYYY-MM-DD`,
  * časy ISO 8601. Prehľad funkcií je v docs/sprava-rozhranie.md.
  */
-import type { CenaCennika, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
+import type { CenaCennika, PoctyFiltrov, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
 import type { Operacia, VysledokUlozenia } from '@/lib/operacie'
 
@@ -14,6 +14,15 @@ export type DodavatelOdkaz = { id: string; nazov: string }
 
 /** Stránkovaný zoznam. */
 export type Strana<T> = { polozky: T[]; spolu: number; strana: number; naStranu: number; pocetStran: number }
+
+/**
+ * Počty pri filtroch obrazovky Cenník (`poctyCennika`): koľko položiek dá každá hodnota filtra pri ostatných zvolených
+ * filtroch, súhrn (aktívne, z nich bez ceny) a kódy väzieb na výmery použité v cenníku.
+ */
+export type PoctyCennika = PoctyFiltrov & {
+  suhrn: { aktivne: number; bezCeny: number }
+  vazby: string[]
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Cenník
@@ -349,11 +358,18 @@ export type ZaznamHistorie = {
   kedy: string
   kto: { id: string; meno: string } | null
   zdroj: 'rucne' | 'ai' | 'import' | 'system'
-  zakazka: { id: string; nazov: string } | null
+  /** zákazka s číslom (`RRRR-NNN`); null = zmena mimo zákaziek (Správa) alebo zmazaná zákazka */
+  zakazka: { id: string; nazov: string; cislo: string } | null
   verziaCislo: number | null
   /** typ entity: zakazka, verzia, modul, sekcia, polozka, vymera, katalog_polozka, katalog_cena, dodavatel, merna_jednotka, … */
   entita: string
   entitaId: string
+  /**
+   * Názov entity, ktorej sa zmena týka, ak ešte existuje: položka a sekcia zákazky, výmera, položka cenníka, dodávateľ,
+   * sekcia konfigurátora („Názov · Konfigurátor“), miestnosť („kód názov“), používateľ, zákazka; inak null (stránka
+   * ho doplní z hodnoty pri založení / zmazaní).
+   */
+  nazovEntity: string | null
   /** null = založenie alebo zmazanie celej entity */
   pole: string | null
   stara: unknown
@@ -368,5 +384,6 @@ export type FiltreHistorie = {
   operacie: string[]
   entity: string[]
   pouzivatelia: { id: string; meno: string }[]
-  zakazky: { id: string; nazov: string }[]
+  /** zákazky s číslom (`RRRR-NNN`) */
+  zakazky: { id: string; nazov: string; cislo: string }[]
 }

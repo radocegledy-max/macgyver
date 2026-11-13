@@ -78,9 +78,10 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
           </label>
           <select id={`${id}-zakazka`} value={vybrane.zakazka} onChange={(e) => zmen({ zakazka: e.currentTarget.value })} className={cx(VYBER, 'md:w-56')}>
             <option value="">Všetky zákazky</option>
+            <option value="mimo">Mimo zákaziek (Správa)</option>
             {filtre.zakazky.map((z) => (
               <option key={z.id} value={z.id}>
-                {z.nazov}
+                {z.cislo ? `${z.cislo} · ${z.nazov}` : z.nazov}
               </option>
             ))}
           </select>

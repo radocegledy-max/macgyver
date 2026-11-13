@@ -7,7 +7,7 @@ import { cx } from '@/components/ui/cx'
 import { useRoll } from '@/lib/anim/useRoll'
 import { eur, NB, plural, type Cislo } from '@/lib/kalkulacia'
 import { TRASY } from '@/lib/moduly'
-import { useVysledok } from '@/lib/store/react'
+import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { MarkupControl } from '../MarkupControl'
 
@@ -58,6 +58,7 @@ function Upozornenia({ bezCeny, bezMnozstva, kompaktne = false }: { bezCeny: num
 export function SuhrnKonfiguratora() {
   const { kod, nastavPohlad } = useKonfigurator()
   const vm = useVysledok((v) => v.moduly[kod])
+  const zapnuty = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.zapnuty ?? true)
   if (!vm) return null
   const pocet = plural(vm.pocetPoloziek, 'položka', 'položky', 'položiek')
   return (
@@ -79,7 +80,8 @@ export function SuhrnKonfiguratora() {
         </div>
         <div>
           <p className="text-xs text-ink-2">V ponuke</p>
-          <p className="text-[15px] font-semibold whitespace-nowrap num">{pocet}</p>
+          {/* vypnutý konfigurátor do ponuky nejde – nie „N položiek v ponuke“ */}
+          <p className={cx('text-[15px] font-semibold whitespace-nowrap num', !zapnuty && 'text-warn-ink')}>{zapnuty ? pocet : 'nie – vypnutý'}</p>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2 empty:hidden">

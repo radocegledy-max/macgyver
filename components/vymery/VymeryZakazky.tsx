@@ -1,10 +1,14 @@
 'use client'
 
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useMemo } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
+import { Icon } from '@/components/ui/Icon'
+import { cisloNaDveMiesta, modulPodlaKodu, TRASY } from '@/lib/moduly'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { zapisBunku, type Operacia } from '@/lib/operacie'
 import { popisZakazky } from '@/lib/pohlady/rozcestnik'
@@ -15,6 +19,7 @@ import {
   navrhVyrazu,
   pohladVymer,
   type NavrhZmeny,
+  type JednotkaVymery,
   type PolozkaVymery,
 } from '@/lib/pohlady/vymery'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
@@ -24,10 +29,25 @@ import { PridanieVymery } from './PridanieVymery'
 /** Výmera je na zákazke, nie na module – `zapisBunku` kód modulu pri kľúči `v:` nepoužije. */
 const VYMERA_ZAKAZKY = ''
 
+const JEDNOTKY_VYMERY: readonly string[] = ['m2', 'm', 'bm']
+
+/**
+ * Návrat do konfigurátora z adresy (`TRASY.vymeryZKonfiguratora`): modul, položka a jednotka novej výmery. Neznámy
+ * modul = bez návratu (stránka sa správa ako z navigácie).
+ */
+function navratZAdresy(p: URLSearchParams | null): { kod: string; nazov: string; cislo: number; polozka: string | null; mj: JednotkaVymery | undefined } | null {
+  const m = modulPodlaKodu(p?.get('z') ?? '')
+  if (!m) return null
+  const mj = p?.get('mj') ?? ''
+  return { kod: m.kod, nazov: m.nazov, cislo: m.cislo, polozka: p?.get('polozka') || null, mj: JEDNOTKY_VYMERY.includes(mj) ? (mj as JednotkaVymery) : undefined }
+}
+
 /**
  * Výmery zákazky (Main:211–254, rozbor §3.5): karty zadaných a odvodených výmer z obchodu rozpočtu. Zmena hodnoty
  * je tá istá operácia `vymera.uprav` ako čip v konfigurátore (Späť Ctrl Z aj tu), naviazaná položka otvorí svoj modul
  * na riadku (`jumpTo`, R52). Nad rámec dizajnu (R10, R42): pridanie a odstránenie výmery, úprava výrazu, stav ukladania.
+ * Z konfigurátora („Výmery zákazky“ / „Pridať výmeru“ pri položke) má stránka tlačidlo späť na tú istú položku
+ * s otvoreným výberom „z výmery“ a formulár novej výmery je hneď otvorený s jednotkou položky.
  */
 export function VymeryZakazky() {
   const obchod = useObchod()
@@ -39,6 +59,7 @@ export function VymeryZakazky() {
   const karty = useMemo(() => pohladVymer(rozpocet, vysledok), [rozpocet, vysledok])
   const { ref } = useNabehStranky<HTMLDivElement>()
   useKlavesyHistorie()
+  const navrat = navratZAdresy(useSearchParams())
 
   /** Návrh zmeny z aktuálneho stavu obchodu → vykonanie (chyba obchodu ide k poľu ako chyba výmery). */
   const vykonaj = (navrh: (r: typeof rozpocet) => NavrhZmeny): NavrhZmeny => {
@@ -54,6 +75,31 @@ export function VymeryZakazky() {
 
   return (
     <div ref={ref}>
+      {navrat && (
+        <div className="mb-5">
+          {navrat.polozka ? (
+            <button
+              type="button"
+              data-rz="spat-do-konfiguratora"
+              onClick={() => skocNaPolozku(navrat.kod, navrat.polozka as string, { vymery: true })}
+              className="flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card"
+            >
+              <Icon name="spat" />
+              Späť do konfigurátora {cisloNaDveMiesta(navrat.cislo)} {navrat.nazov}
+            </button>
+          ) : (
+            <Link
+              href={TRASY.modul(navrat.kod)}
+              scroll={false}
+              data-rz="spat-do-konfiguratora"
+              className="inline-flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card"
+            >
+              <Icon name="spat" />
+              Späť do konfigurátora {cisloNaDveMiesta(navrat.cislo)} {navrat.nazov}
+            </Link>
+          )}
+        </div>
+      )}
       <p className="text-sm font-medium text-ink-2">Zákazka {zakazka ? popisZakazky(zakazka) : ''}</p>
       <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Výmery zákazky</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
@@ -81,7 +127,9 @@ export function VymeryZakazky() {
           Zákazka zatiaľ nemá žiadne výmery.
         </p>
       )}
-      {upravy && <PridanieVymery cipy={cipyNaVlozenie(rozpocet, null)} onPridaj={(v) => vykonaj((r) => navrhNovejVymery(r, v))} />}
+      {upravy && (
+        <PridanieVymery mjNaZaciatku={navrat?.mj} cipy={cipyNaVlozenie(rozpocet, null)} onPridaj={(v) => vykonaj((r) => navrhNovejVymery(r, v))} />
+      )}
     </div>
   )
 }

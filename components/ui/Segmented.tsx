@@ -13,8 +13,9 @@ export type SegmentedOption<V extends string> = {
  * - `raised`: sivá dráha, aktívny segment = biela karta s tieňom – Interné / Pre klienta, Dohodou / Dátumy
  *   (Main:418, 591, trieda `seg` Main:1729);
  * - `solid`: biela dráha, aktívny = tmavý – Režim ceny v detaile riadku (Main:542, `mb` Main:1796);
- * - `filter`: biela dráha s tieňom, zalamuje sa, aktívny = tmavý, voliteľný počet – filtre rozcestníka
- *   (Main:140, `fCls` Main:1502).
+ * - `filter`: biela dráha s tieňom, zalamuje sa, aktívny = tmavý, voliteľný počet – filtre zoznamov (stav zákaziek,
+ *   dodávatelia; Main:140, `fCls` Main:1502). Počet je stlmený na 80 % (prototyp 75 % dával na bielej 4,27 : 1 – pod
+ *   WCAG AA; 80 % dá 4,9 : 1); na sivej dráhe ostatných variantov sa nestlmuje.
  */
 export type SegmentedVariant = 'raised' | 'solid' | 'filter'
 
@@ -73,7 +74,7 @@ export function Segmented<V extends string>({ label, value, onChange, options, v
             className={segment(variant, zapnuty)}
           >
             {o.label}
-            {o.count !== undefined && <span className="ml-1.5 text-xs font-semibold opacity-75 num">{o.count}</span>}
+            {o.count !== undefined && <span className={cx('ml-1.5 text-xs font-semibold num', variant === 'filter' && 'opacity-80')}>{o.count}</span>}
           </button>
         )
       })}

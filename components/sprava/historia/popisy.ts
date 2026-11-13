@@ -15,13 +15,21 @@ import { formatujCas } from '@/lib/store/texty'
 // Druhy zmien (filter) – skupiny operácií podľa predpony
 // ---------------------------------------------------------------------------------------------------------------
 
-export type DruhZmeny = { kluc: string; nazov: string; skupina: string; operacia: string }
+/**
+ * Druh zmeny vo filtri: `operacia` = jedna operácia (presne alebo predponou „cennik.“); `operacie` = viac naraz (stačí
+ * jedna zhoda, napr. celý rozpočet zákazky) – server dostane `historiaZmien({ operacie })`.
+ */
+export type DruhZmeny = { kluc: string; nazov: string; skupina: string; operacia: string; operacie?: readonly string[] }
+
+/** Operácie rozpočtu zákazky (položky, sekcie, výmery, konfigurátory zákazky, DPH). */
+const OPERACIE_ROZPOCTU = ['polozka.', 'sekcia.', 'vymera.', 'modul.', 'rozpocet.'] as const
 
 /**
- * Druhy zmien vo filtri: rozhranie filtruje jednou operáciou (presne alebo predponou „cennik.“), preto má rozpočet
- * zákazky viac druhov (položky, sekcie, výmery …) namiesto jedného.
+ * Druhy zmien vo filtri: celý rozpočet zákazky jedným druhom aj po častiach (položky, sekcie, výmery …), zákazky,
+ * Správa, používatelia a systém.
  */
 export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
+  { kluc: 'rozpocet', nazov: 'Celý rozpočet', skupina: 'Rozpočet zákazky', operacia: 'polozka.', operacie: OPERACIE_ROZPOCTU },
   { kluc: 'polozky', nazov: 'Položky', skupina: 'Rozpočet zákazky', operacia: 'polozka.' },
   { kluc: 'sekcie-rozpoctu', nazov: 'Sekcie', skupina: 'Rozpočet zákazky', operacia: 'sekcia.' },
   { kluc: 'vymery', nazov: 'Výmery', skupina: 'Rozpočet zákazky', operacia: 'vymera.' },
@@ -41,7 +49,8 @@ export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
   { kluc: 'seed', nazov: 'Vzorová zákazka z Excelu', skupina: 'Systém', operacia: 'seed' },
 ]
 
-const zhodaDruhu = (druh: DruhZmeny, operacia: string) => (druh.operacia.endsWith('.') ? operacia.startsWith(druh.operacia) : operacia === druh.operacia)
+const zhodaOperacie = (vzor: string, operacia: string) => (vzor.endsWith('.') ? operacia.startsWith(vzor) : operacia === vzor)
+const zhodaDruhu = (druh: DruhZmeny, operacia: string) => (druh.operacie ?? [druh.operacia]).some((vzor) => zhodaOperacie(vzor, operacia))
 
 /** Druhy, ktoré v AuditLogu naozaj sú (podľa `filtreHistorie().operacie`), zoskupené na `optgroup`. */
 export function dostupneDruhy(operacie: readonly string[]): { skupina: string; druhy: DruhZmeny[] }[] {
@@ -207,6 +216,11 @@ const POLIA_SPRAVY: Record<string, string> = {
   aiPovolene: 'AI pre zákazku',
   cisloPonuky: 'Číslo ponuky',
   odoslana: 'Odoslaná',
+  predvolenePoznamky: 'Predvolené poznámky',
+  predvolenyTermin: 'Predvolený termín',
+  predvolenePlatby: 'Predvolené splátky',
+  staraCenaMesiacov: 'Upozornenie na starú cenu',
+  predvolenyRabat: 'Predvolený rabat',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
@@ -216,7 +230,7 @@ export function popisPola(entita: string, pole: string): string {
 }
 
 const ROLY: Record<string, string> = { admin: 'Admin', rozpoctar: 'Rozpočtár', citatel: 'Len na čítanie' }
-const PODIELY = new Set(['predvolenaPrirazka', 'prirazka', 'vlastnaPrirazka', 'rabat', 'sadzbaDph', 'predvolenaSadzbaDph', 'minimalnaPrirazka'])
+const PODIELY = new Set(['predvolenaPrirazka', 'prirazka', 'vlastnaPrirazka', 'rabat', 'sadzbaDph', 'predvolenaSadzbaDph', 'minimalnaPrirazka', 'predvolenyRabat'])
 const CENY = new Set(['nakupMj', 'cennikovaCena', 'pevnaCena', 'predajMj'])
 const POLIA_UDAJOV: Record<string, string> = {
   vyrobca: 'výrobca',
@@ -264,6 +278,24 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
   if (pole === 'rola' && typeof x === 'string') return ROLY[x] ?? x
   if (pole === 'stav' && typeof x === 'string' && entita === 'zakazka' && STAVY_ZAKAZKY.some((s) => s.kluc === x)) return nazovStavu(x as StavZakazky)
   if (pole === 'ponukaPlatnostDni' && typeof x === 'number') return plural(x, 'deň', 'dni', 'dní')
+  if (pole === 'staraCenaMesiacov' && typeof x === 'number') return `po ${plural(x, 'mesiaci', 'mesiacoch', 'mesiacoch')}`
+  // predvolené texty konfigurátora: zoznam poznámok, termín a splátky čitateľne (nie „2 záznamy“)
+  if (pole === 'predvolenePoznamky' && Array.isArray(x)) return x.length ? skrat(x.filter((t) => typeof t === 'string').join(' · ')) : '—'
+  if (pole === 'predvolenyTermin' && x && typeof x === 'object' && !Array.isArray(x)) {
+    const text = (x as { text?: unknown }).text
+    return typeof text === 'string' && text.trim() ? skrat(text) : 'dohodou'
+  }
+  if (pole === 'predvolenePlatby' && Array.isArray(x)) {
+    if (x.length === 0) return 'bez splátok'
+    return skrat(
+      x
+        .map((p) => {
+          const o = (p ?? {}) as { podiel?: unknown; udalost?: unknown }
+          return `${jeCislo(o.podiel) ? pct(o.podiel) : '?'}${typeof o.udalost === 'string' && o.udalost ? ` ${o.udalost}` : ''}`
+        })
+        .join(', '),
+    )
+  }
   if (pole === 'modulKod' && typeof x === 'string') return modulPodlaKodu(x)?.nazov ?? x
   if (pole === 'mj' && typeof x === 'string') return mjL(x)
   if (jeCislo(x)) {
@@ -294,9 +326,14 @@ function predmetZObjektu(x: unknown): string | null {
  * Čoho sa zmena týka (názov položky, dodávateľa, značka MJ …): z hodnoty pri založení / zmazaní, z čitateľného
  * id (značka MJ, kód konfigurátora, kód výmery) alebo z mien, ktoré dodala stránka (`entita:id` → názov).
  */
-export function predmetZaznamu(z: Pick<ZaznamHistorie, 'entita' | 'entitaId' | 'stara' | 'nova' | 'pole'>, mena: Readonly<Record<string, string>> = {}): string | null {
+export function predmetZaznamu(
+  z: Pick<ZaznamHistorie, 'entita' | 'entitaId' | 'stara' | 'nova' | 'pole'> & { nazovEntity?: string | null },
+  mena: Readonly<Record<string, string>> = {},
+): string | null {
   const zMien = mena[`${z.entita}:${z.entitaId}`]
   if (zMien) return zMien
+  // názov entity, ktorá ešte existuje, dodal server (položka, sekcia, výmera, položka cenníka …)
+  if (z.nazovEntity) return z.nazovEntity
   if (z.pole === null) {
     const zObjektu = predmetZObjektu(z.nova) ?? predmetZObjektu(z.stara)
     if (zObjektu) return zObjektu
@@ -383,7 +420,10 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
     zdroj: z.kto ? ZDROJE[z.zdroj] : null,
     spatZnova: z.spatZnova === 'spat' ? 'Späť' : z.spatZnova === 'znova' ? 'Znova' : null,
     zakazka: z.zakazka
-      ? { id: z.zakazka.id, text: `${z.zakazka.nazov || 'Zákazka'}${z.verziaCislo ? ` · verzia ${z.verziaCislo}` : ''}` }
+      ? {
+          id: z.zakazka.id,
+          text: `${z.zakazka.cislo ? `${z.zakazka.cislo} · ` : ''}${z.zakazka.nazov || 'Zákazka'}${z.verziaCislo ? ` · verzia ${z.verziaCislo}` : ''}`,
+        }
       : ENTITY_ZAKAZKY.has(z.entita)
         ? { id: null, text: 'zákazka už neexistuje' }
         : null,

@@ -17,12 +17,14 @@ import { zatvorPrehliadac } from '@/lib/export/pdf/prehliadac'
 import { nacitajPodkladyPonuky } from '@/lib/klient/server'
 import { HLASKY_LOGA } from '@/lib/nastavenia/logo'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
+import { ulozPravidlaCien } from '@/lib/sprava/akcie'
 import { vytvorObchod } from '@/lib/store'
 import { citajSubor } from '@/lib/testy/data'
 import { citajAudit } from './jadro/audit'
 import { SUBOR_VZORU, seedVzorovejZakazky } from './jadro/seed'
-import { nahrajLogoFirmy, odstranLogoFirmy, udajeNastaveni, ulozNastaveniaAi, ulozNastaveniaRozpoctov, ulozUdajeFirmy } from './nastavenia'
+import { nahrajLogoFirmy, odstranLogoFirmy, udajeNastaveni, ulozNastaveniaAi, ulozUdajeFirmy } from './nastavenia'
 import { nacitajAktivnyRozpocet } from './rozpocet'
+import { ok } from './sprava/testy'
 import { cookiesAplikacie, prihlasenyAko } from './testy/poziadavka'
 import { zoznamZakaziek } from './zakazky'
 
@@ -105,7 +107,8 @@ describe('oprávnenie', () => {
       expect(await ulozUdajeFirmy(FIRMA, v)).toEqual(pristup)
       expect(await nahrajLogoFirmy(formular(new Blob([PNG]), v))).toEqual(pristup)
       expect(await odstranLogoFirmy(v)).toEqual(pristup)
-      expect(await ulozNastaveniaRozpoctov({ sadzbaDph: '20', predvolenaPrirazka: '20', minimalnaPrirazka: '10' }, v)).toEqual(pristup)
+      // sadzba DPH a prirážky sa ukladajú v Správe → Ceny a prirážky (bývalé „Nastavenia rozpočtov“)
+      expect(await ulozPravidlaCien({ sadzbaDph: '20', predvolenaPrirazka: '20', minimalnaPrirazka: '10' }, v)).toEqual(pristup)
       expect(await ulozNastaveniaAi({ zapnute: false, limitTokenov: '', limitNakladovUsd: '' }, v)).toEqual(pristup)
     }
     expect(await verzia()).toBe(v)
@@ -200,13 +203,15 @@ describe('logo', { timeout: 60_000 }, () => {
 
 describe('rozpočty a minimálna prirážka', () => {
   it('predvolená DPH a prirážka sa uložia ako podiel', async () => {
-    const v = await ulozNastaveniaRozpoctov({ sadzbaDph: '20', predvolenaPrirazka: '25,5', minimalnaPrirazka: '' }, await verzia())
+    const v = await ulozPravidlaCien({ sadzbaDph: '20', predvolenaPrirazka: '25,5', minimalnaPrirazka: '' }, await verzia())
     if (!v.ok) throw new Error(v.sprava)
-    expect(v.nastavenia.rozpocty).toEqual({ sadzbaDph: '0.2', predvolenaPrirazka: '0.255', minimalnaPrirazka: null })
-    expect(await ulozNastaveniaRozpoctov({ sadzbaDph: '120', predvolenaPrirazka: '20', minimalnaPrirazka: '' }, await verzia())).toEqual({
+    expect(v.pravidla).toMatchObject({ sadzbaDph: '0.2', predvolenaPrirazka: '0.255', minimalnaPrirazka: null })
+    expect(ok(await udajeNastaveni()).nastavenia.rozpocty).toEqual({ sadzbaDph: '0.2', predvolenaPrirazka: '0.255', minimalnaPrirazka: null })
+    expect(await ulozPravidlaCien({ sadzbaDph: '120', predvolenaPrirazka: '20', minimalnaPrirazka: '' }, await verzia())).toEqual({
       ok: false,
       dovod: 'neplatne',
       sprava: 'Sadzba DPH musí byť od 0 do 100 %.',
+      pole: 'sadzbaDph',
     })
   })
 
@@ -218,7 +223,7 @@ describe('rozpočty a minimálna prirážka', () => {
     const pocetBez = (await zoznamZakaziek())[0]?.sumy?.pocetSUpozornenim ?? 0
 
     ako('admin')
-    const v = await ulozNastaveniaRozpoctov({ sadzbaDph: '23', predvolenaPrirazka: '20', minimalnaPrirazka: '25' }, await verzia())
+    const v = await ulozPravidlaCien({ sadzbaDph: '23', predvolenaPrirazka: '20', minimalnaPrirazka: '25' }, await verzia())
     expect(v.ok).toBe(true)
 
     ako('rozpoctar')

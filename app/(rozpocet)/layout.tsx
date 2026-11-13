@@ -40,10 +40,10 @@ export default async function RozpocetLayout({ children }: { children: ReactNode
           minimalnaPrirazka={aktivny?.minimalnaPrirazka ?? null}
         >
           <SkokNaObsah />
-          <TopBar sprava={sprava} />
+          <TopBar sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
           <Obsah>{children}</Obsah>
           <PataShellu pouzivatel={{ meno: pouzivatel.meno, rola: pouzivatel.rola }} />
-          <CommandPalette sprava={sprava} />
+          <CommandPalette sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
         </ObchodRozpoctu>
       </PaletaProvider>
     </ShellProvider>

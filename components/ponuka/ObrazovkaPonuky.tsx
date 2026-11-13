@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
@@ -20,6 +21,7 @@ import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { textDatumu } from '@/lib/klient/zobrazenie'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
+import { trasaSpravy } from '@/lib/pohlady/sprava'
 import type { PolozkaPalety } from '@/lib/paleta'
 import type { VydanaPonuka } from '@/lib/pohlady/evidencia'
 import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
@@ -57,6 +59,12 @@ export type VerziaPonuky = {
  */
 export type TextyPonuky = { uvod: string; zaver: string } | null
 
+/**
+ * Čo v hlavičke ponuky chýba (kontrola pred odoslaním): meno a adresa klienta zákazky, údaje firmy zo Správy (zástupné
+ * texty `[NÁZOV FIRMY]` …, ktoré by klient v PDF dostal).
+ */
+export type ChybaHlavicky = { klient: boolean; adresa: boolean; firma: readonly string[] }
+
 export type ObrazovkaPonukyProps = {
   hlavicka: HlavickaObrazovky
   verzia: VerziaPonuky
@@ -68,9 +76,22 @@ export type ObrazovkaPonukyProps = {
   /** Admin – vo formulári klienta aj vypínač AI */
   admin: boolean
   texty?: TextyPonuky
+  /** chýbajúce údaje hlavičky – vynechané = nekontroluje sa */
+  chybaHlavicky?: ChybaHlavicky
 }
 
 const KARTA = 'rounded-3xl bg-card p-5 elev-card md:p-6'
+
+/** Riadky kontroly hlavičky: čo chýba a čo by klient namiesto toho v PDF dostal. */
+function textyChybHlavicky(c: ChybaHlavicky): { kluc: 'klient' | 'adresa' | 'firma'; nazov: string; text: string }[] {
+  const out: { kluc: 'klient' | 'adresa' | 'firma'; nazov: string; text: string }[] = []
+  if (c.klient) out.push({ kluc: 'klient', nazov: 'Hlavička ponuky', text: 'Chýba meno klienta – v PDF bude [KLIENT].' })
+  if (c.adresa) out.push({ kluc: 'adresa', nazov: 'Hlavička ponuky', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' })
+  if (c.firma.length > 0) {
+    out.push({ kluc: 'firma', nazov: 'Údaje firmy', text: `V PDF bude zástupný text ${c.firma.join(', ')} – doplní ich administrátor v Správe.` })
+  }
+  return out
+}
 const NADPIS = 'font-display text-lg font-bold tracking-tight'
 
 function Karta({ nadpis, akcia, children, className, rz }: { nadpis: string; akcia?: ReactNode; children: ReactNode; className?: string; rz?: string }) {
@@ -172,7 +193,7 @@ function NahladZoServera({ zmena }: { zmena: unknown }) {
  * - vydané ponuky tejto zákazky (odoslané verzie s PDF).
  * Rozloženie: od 1 024 px obsah vľavo a hlavička, odoslanie, kontrola a vydané ponuky vpravo; pod tým pod sebou.
  */
-export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, texty = null }: ObrazovkaPonukyProps) {
+export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, texty = null, chybaHlavicky }: ObrazovkaPonukyProps) {
   const router = useRouter()
   const id = useId()
   const obchod = useObchod()
@@ -180,15 +201,24 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const vysledok = useVysledok((v) => v)
   const menitelna = useRozpocet((s) => s.rezim === 'uprava')
   const obsah = useMemo(() => obsahPonuky(rozpocet, vysledok), [rozpocet, vysledok])
+  // konfigurátory bez položiek do ponuky nejdú – nezahlcujú zoznam, sú zbalené pod ním s odkazom do konfigurátora
+  const prazdne = useMemo(() => [...obsah.moduly, ...obsah.rezia].filter((r) => r.prazdny), [obsah])
+  const modulySPolozkami = obsah.moduly.filter((r) => !r.prazdny)
+  const reziaSPolozkami = obsah.rezia.filter((r) => !r.prazdny)
   const zmenaNahladu = useMemo(() => [rozpocet, vysledok], [rozpocet, vysledok])
   const { skocNaPolozku } = useSkokVModule()
   const [pohlad, setPohlad] = useState<'obsah' | 'nahlad'>('obsah')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [potvrdit, setPotvrdit] = useState(false)
-  const [uprava, setUprava] = useState(false)
+  // úprava klienta otvorená (s poľom, na ktoré ide focus – „Doplniť“ v kontrole hlavičky)
+  const [uprava, setUprava] = useState<false | 'nazov' | 'meno' | 'adresa'>(false)
   const { ref } = useNabehStranky<HTMLDivElement>()
   const pracuje = hlasenie?.druh === 'pracuje'
   const smieOdoslat = upravy && verzia.posledna && !verzia.uzamknuta
+  // hlavička: čo by klient v PDF dostal ako zástupný text (iba kým sa verzia dá odoslať)
+  const chybyHlavicky = verzia.uzamknuta || !chybaHlavicky ? [] : textyChybHlavicky(chybaHlavicky)
+  const prazdnaPonuka = obsah.vPonuke === 0
+  const maUpozornenia = obsah.brzdy.length > 0 || chybyHlavicky.length > 0 || prazdnaPonuka
 
   // „Doplniť“: prvá položka bez ceny alebo bez množstva v poradí konfigurátora – focus do Množstva, ak chýba, inak do
   // Nákup / MJ (kontrola „čo treba doriešiť“ z rozcestníka, R52); „Skontrolovať“: prvá položka s iným upozornením
@@ -340,12 +370,44 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 <span className="text-right">Predaj bez DPH</span>
                 <span />
               </div>
-              <ul aria-label="Konfigurátory v ponuke">{obsah.moduly.map(riadok)}</ul>
-              {obsah.rezia.length > 0 && (
+              {modulySPolozkami.length > 0 ? (
+                <ul aria-label="Konfigurátory v ponuke">{modulySPolozkami.map(riadok)}</ul>
+              ) : (
+                <p data-rz="prazdna-ponuka" className="mt-3 rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">
+                  Ponuka zatiaľ nemá žiadnu položku. Vyberte konfigurátor na{' '}
+                  <Link href={TRASY.rozcestnik} className="font-semibold text-ink underline underline-offset-2">
+                    rozcestníku
+                  </Link>{' '}
+                  a pridajte položky z cenníka.
+                </p>
+              )}
+              {reziaSPolozkami.length > 0 && (
                 <>
                   <h3 className="mt-5 px-2 font-display text-base font-bold tracking-tight">Režijné náklady</h3>
-                  <ul aria-label="Režijné náklady v ponuke">{obsah.rezia.map(riadok)}</ul>
+                  <ul aria-label="Režijné náklady v ponuke">{reziaSPolozkami.map(riadok)}</ul>
                 </>
+              )}
+              {prazdne.length > 0 && (
+                <details data-rz="bez-poloziek" className="group mt-4 rounded-2xl bg-card-2 px-4">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+                    <Icon name="chevron" size={14} className="rotate-90 transition-transform group-open:-rotate-90" />
+                    Bez položiek – do ponuky nepôjdu ({prazdne.length})
+                  </summary>
+                  <ul aria-label="Konfigurátory bez položiek" className="flex flex-wrap gap-2 pb-3">
+                    {prazdne.map((r) => (
+                      <li key={r.kod} data-g={r.skupina}>
+                        <Link
+                          href={TRASY.modul(r.kod)}
+                          scroll={false}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-card px-3 text-[13px] font-medium hover:text-(--g-ink)"
+                        >
+                          <span className="text-ink-3 num">{cisloNaDveMiesta(r.cislo)}</span>
+                          {r.nazov}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
               <dl data-rz="sucty-ponuky" className="mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-2xl bg-card-2 px-4 py-4 text-sm">
                 <dt className="text-ink-2">Spolu bez DPH</dt>
@@ -366,7 +428,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             akcia={
               upravy &&
               !uprava && (
-                <Button variant="link" size="tight" className="-mr-2" onClick={() => setUprava(true)}>
+                <Button variant="link" size="tight" className="-mr-2" onClick={() => setUprava('nazov')}>
                   Upraviť klienta
                 </Button>
               )
@@ -377,6 +439,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 karta={karta}
                 admin={admin}
                 nadpis={false}
+                fokus={uprava}
                 className="mt-1"
                 onHotovo={(sprava) => {
                   setUprava(false)
@@ -386,9 +449,9 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             ) : (
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm">
                 <dt className="text-ink-2">Klient</dt>
-                <dd className="font-semibold">{h.klient}</dd>
+                <dd className={cx('font-semibold', chybaHlavicky?.klient && 'text-warn-ink')}>{h.klient}</dd>
                 <dt className="text-ink-2">Adresa</dt>
-                <dd className="font-semibold">{h.adresa}</dd>
+                <dd className={cx('font-semibold', chybaHlavicky?.adresa && 'text-warn-ink')}>{h.adresa}</dd>
                 <dt className="text-ink-2">Číslo ponuky</dt>
                 <dd className="font-semibold">{h.cisloPonuky}</dd>
                 <dt className="text-ink-2">Dátum</dt>
@@ -430,7 +493,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                   Odoslaním sa verzia {verzia.cislo} uzamkne – položky, ceny, výmery ani DPH v nej už nepôjde zmeniť a zákazka prejde do stavu
                   Odoslaná. PDF si môžete stiahnuť pred odoslaním aj po ňom.
                 </p>
-                {obsah.brzdy.length > 0 && (
+                {maUpozornenia && (
                   <p className="mt-2 text-sm font-medium text-warn-ink">Ponuka má upozornenia – pred odoslaním ich skontrolujte.</p>
                 )}
                 {smieOdoslat ? (
@@ -462,10 +525,45 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
           </Karta>
 
           <Karta nadpis="Kontrola pred odoslaním" rz="brzdy-ponuky">
+            {(chybyHlavicky.length > 0 || prazdnaPonuka) && (
+              <ul className="-mt-1 mb-2" aria-label="Hlavička a obsah ponuky" data-rz="kontrola-hlavicky">
+                {prazdnaPonuka && !verzia.uzamknuta && (
+                  <li className="border-b border-line py-1.5 text-sm last:border-b-0">
+                    <span className="font-medium">Obsah ponuky</span>
+                    <span className="block text-xs font-semibold text-warn-ink">Ponuka zatiaľ nemá žiadnu položku.</span>
+                  </li>
+                )}
+                {chybyHlavicky.map((c) => (
+                  <li key={c.kluc} className="flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="font-medium">{c.nazov}</span>
+                      <span className="block text-xs font-semibold text-warn-ink">{c.text}</span>
+                    </span>
+                    {c.kluc === 'firma' ? (
+                      admin && (
+                        <Link href={trasaSpravy('firma')} className={buttonClass({ variant: 'link', size: 'tight' })}>
+                          Doplniť<span className="sr-only"> údaje firmy</span>
+                        </Link>
+                      )
+                    ) : (
+                      upravy && (
+                        <Button variant="link" size="tight" onClick={() => setUprava(c.kluc === 'klient' ? 'meno' : 'adresa')}>
+                          Doplniť<span className="sr-only"> – {c.text}</span>
+                        </Button>
+                      )
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
             {obsah.brzdy.length === 0 ? (
-              <Badge tone="profit" size="md" as="p">
-                Všetky položky v ponuke majú cenu aj množstvo
-              </Badge>
+              !prazdnaPonuka && (
+                // dlhší text sa v úzkom stĺpci zalomí – blok farby „Hotové“ namiesto odznaku s pevnou výškou
+                <p className="flex items-start gap-1.5 rounded-2xl bg-profit-soft px-3 py-1.5 text-[13px] font-semibold leading-5 text-profit">
+                  <span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-current" />
+                  Všetky položky v ponuke majú cenu aj množstvo
+                </p>
+              )
             ) : (
               <ul className="-mt-1" aria-label="Upozornenia ponuky">
                 {obsah.brzdy.map((b) => (

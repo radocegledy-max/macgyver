@@ -45,6 +45,8 @@ describe('upozornenieMj', () => {
     expect(upozornenieMj(p('m2', 'a'), VYMERY)).toBeNull()
     expect(upozornenieMj(p('m²', 'c'), VYMERY)).toBeNull()
     expect(upozornenieMj(p('BM.', 'd'), VYMERY)).toBeNull()
+    // dĺžka: m = bm (výber „z výmery“ ich ponúka rovnako)
+    expect(upozornenieMj(p('m', 'd'), VYMERY)).toBeNull()
     expect(upozornenieMj(p(' ', 'a'), VYMERY)).toBeNull()
     expect(upozornenieMj(p('ks', null), VYMERY)).toBeNull()
     expect(upozornenieMj(p('ks', 'a', true), VYMERY)).toBeNull()

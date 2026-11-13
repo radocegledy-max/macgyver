@@ -56,6 +56,21 @@ export async function zmazTestovaciuZakazku(id: string): Promise<void> {
   })
 }
 
+/**
+ * Zmaže testovacie zákazky s daným názvom (aj archivované, aj s odoslanými verziami – kaskádu zo zákazky databáza
+ * dovolí) a položky cenníka s daným názvom, ktoré test založil („Uložiť do cenníka“). Ceny zákazky sa tak nedostanú
+ * do „histórie zákaziek“, z ktorej asistent navrhuje ceny ďalším testom, a opakovaný beh začne s rovnakým cenníkom.
+ * Keď zmazanie zákazky zlyhá, archivuje sa (`zmazTestovaciuZakazku`).
+ */
+export async function zmazTestovacieDataPodlaNazvu(nazovZakazky: string, polozkyCennika: readonly string[] = []): Promise<void> {
+  const ids = await sDatabazou(async (databaza) => (await databaza.select({ id: zakazka.id }).from(zakazka).where(eq(zakazka.nazov, nazovZakazky))).map((z) => z.id))
+  for (const id of ids) await zmazTestovaciuZakazku(id)
+  if (polozkyCennika.length === 0) return
+  await sDatabazou(async (databaza) => {
+    for (const n of polozkyCennika) await databaza.execute(sql`delete from katalog_polozka where nazov = ${n}`)
+  })
+}
+
 /** Odstráni z poslednej verzie zákazky položky s daným predmetom (príprava stavu, ktorý UI nevie vytvoriť). */
 export async function odstranPolozkuZakazky(zakazkaId: string, predmet: string): Promise<number> {
   return sDatabazou(async (databaza) => {

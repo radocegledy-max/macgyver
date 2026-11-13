@@ -249,7 +249,8 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
                     Archivovať zákazku
                   </Button>
                 )}
-                <Button variant="plain" size="md" onClick={() => router.push(TRASY.zakazky)}>
+                {/* počas archivácie / obnovy až po potvrdení servera – prehľad by inak mohol ukázať ešte starý stav */}
+                <Button variant="plain" size="md" disabled={pracuje} onClick={() => router.push(TRASY.zakazky)}>
                   Späť na prehľad
                 </Button>
               </div>

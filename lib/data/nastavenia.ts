@@ -17,12 +17,10 @@ import { spracujLogo, HLASKY_LOGA, MAX_LOGO_B } from '@/lib/nastavenia/logo'
 import {
   aiSchema,
   prvaChybaVstupu,
-  rozpoctySchema,
   udajeFirmySchema,
   type NastaveniaAplikacie,
   type VstupAi,
   type VstupFirmy,
-  type VstupRozpoctov,
 } from '@/lib/nastavenia/vstupy'
 import { nacitajNastaveniaDb, prehladSpotrebyDb, ulozNastaveniaDb, type PrehladSpotreby, type ZmenyNastaveni } from './jadro/nastavenia'
 import { chyba, type Odpoved } from './odpovede'
@@ -111,24 +109,6 @@ export async function odstranLogoFirmy(ocakavanaVerzia: number): Promise<Odpoved
   return akciaAdmina('odstranLogoFirmy', async (admin) => {
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     return uloz({ logo: null }, admin.id, ocakavanaVerzia, 'nastavenia.logo')
-  })
-}
-
-/** Predvolená sadzba DPH a prirážka pre nové zákazky, minimálna prirážka pre kontrolu enginu (polia v %). */
-export async function ulozNastaveniaRozpoctov(
-  vstup: VstupRozpoctov,
-  ocakavanaVerzia: number,
-): Promise<Odpoved<{ nastavenia: NastaveniaAplikacie }>> {
-  return akciaAdmina('ulozNastaveniaRozpoctov', async (admin) => {
-    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
-    const v = rozpoctySchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaVstupu(v.error))
-    return uloz(
-      { predvolenaSadzbaDph: v.data.sadzbaDph, predvolenaPrirazka: v.data.predvolenaPrirazka, minimalnaPrirazka: v.data.minimalnaPrirazka },
-      admin.id,
-      ocakavanaVerzia,
-      'nastavenia.rozpocty',
-    )
   })
 }
 

@@ -3,7 +3,7 @@
  * upozornenie na nesúlad MJ položky a výmery a cieľové sekcie „Presunúť do sekcie“. Hodnoty výmer počíta engine,
  * tu sa iba formátujú; zmeny robia operácie z `lib/operacie/polozky.ts`.
  */
-import { normalizujMj } from '@/lib/ai/text'
+import { rovnakaJednotkaVymery } from '@/lib/cennik/polozka'
 import type { Polozka, Sekcia, VyhodnoteneVymery, Vymera } from '@/lib/kalkulacia'
 import { fcislo, mjL, NB } from '@/lib/kalkulacia'
 
@@ -33,13 +33,13 @@ export function moznostiVazby(vymery: readonly Vymera[], vyhodnotene: Vyhodnoten
 
 /**
  * Upozornenie pod výberom väzby: aktívna väzba a MJ položky iná než jednotka výmery (porovnanie ako pri návrhoch cien,
- * „m²“ = „m2“) – „MJ nesedí: položka „ks“, výmera „m²“.“. Položka bez MJ ju pri naviazaní dostane z výmery, preto
- * prázdna MJ upozornenie nemá. Bez nesúladu → null.
+ * „m²“ = „m2“; dĺžka m = bm ako vo výbere „z výmery“) – „MJ nesedí: položka „ks“, výmera „m²“.“. Položka bez MJ ju
+ * pri naviazaní dostane z výmery, preto prázdna MJ upozornenie nemá. Bez nesúladu → null.
  */
 export function upozornenieMj(p: Pick<Polozka, 'mj' | 'vazba' | 'vazbaPrerusena'>, vymery: readonly Vymera[]): string | null {
   if (p.vazba === null || p.vazbaPrerusena || p.mj.trim() === '') return null
   const v = vymery.find((x) => x.kod === p.vazba)
-  if (!v || normalizujMj(p.mj) === normalizujMj(mjVymery(v))) return null
+  if (!v || rovnakaJednotkaVymery(p.mj, mjVymery(v))) return null
   return `MJ nesedí: položka „${mjL(p.mj.trim())}“, výmera „${mjL(mjVymery(v))}“.`
 }
 

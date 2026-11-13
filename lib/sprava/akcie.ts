@@ -11,6 +11,7 @@
  * `{ ok: false, dovod, sprava }` so slovenskou hláškou – nikdy vnútorné detaily. Prehľad: docs/sprava-rozhranie.md.
  */
 import { db } from '@/lib/db/klient'
+import type { z } from '@/lib/zod'
 import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { formatujCas } from '@/lib/store/texty'
@@ -23,9 +24,11 @@ import {
   duplikujPolozkuCennikaDb,
   hladajVCennikuDb,
   novaCenaDb,
+  poctyCennikaDb,
   presunDoSekcieDb,
   upravPolozkuCennikaDb,
   zalozPolozkuCennikaDb,
+  zmazPolozkuCennikaDb,
   zmenCenyOPercentoDb,
   zoznamCennikaDb,
   type KontextZapisu,
@@ -40,6 +43,9 @@ import {
   zoradMerneJednotkyDb,
   zoradSablonyMiestnostiDb,
   zoradSablonySekciiDb,
+  zmazMernuJednotkuDb,
+  zmazSablonuMiestnostiDb,
+  zmazSablonuSekcieDb,
   zoznamMernychJednotiekDb,
   zoznamSablonMiestnostiDb,
   zoznamSablonSekciiDb,
@@ -78,6 +84,7 @@ import type {
   NastaveniaKonfiguratorov,
   PolozkaCennika,
   PravidlaCien,
+  PoctyCennika,
   PolozkaKonfiguratora,
   SablonaMiestnosti,
   SablonaSekcie,
@@ -96,6 +103,7 @@ import {
   filterCennikaSchema,
   filterDodavatelovSchema,
   filterHistorieSchema,
+  filterPoctovSchema,
   idSpravySchema,
   mernaJednotkaSchema,
   modulKodSchema,
@@ -104,6 +112,7 @@ import {
   poradieSchema,
   pravidlaCienSchema,
   presunDoSekcieSchema,
+  poleChybySpravy,
   prvaChybaSpravy,
   sablonaMiestnostiSchema,
   sablonaSekcieSchema,
@@ -121,6 +130,7 @@ import {
   type VstupFiltraCennika,
   type VstupFiltraDodavatelov,
   type VstupFiltraHistorie,
+  type VstupFiltraPoctov,
   type VstupNovejCeny,
   type VstupPolozkyCennika,
   type VstupPravidielCien,
@@ -136,6 +146,8 @@ const kontext = (ktoId: string, operacia: string): KontextZapisu => ({ ktoId, zd
 const NEEXISTUJE = chyba('neexistuje', 'Záznam neexistuje – načítajte stránku znova.')
 const platnaVerzia = (v: unknown): v is number | undefined => v === undefined || (typeof v === 'number' && Number.isInteger(v) && v > 0)
 const ZLA_VERZIA = chyba('neplatne', 'Neplatná verzia záznamu. Načítajte stránku znova.')
+/** Neplatný vstup: prvá hláška Zod schémy a pole, ku ktorému patrí (obrazovka ju ukáže pri ňom). */
+const chybaVstupu = (e: z.ZodError) => chyba('neplatne', prvaChybaSpravy(e), { pole: poleChybySpravy(e) })
 
 async function detailAleboChyba(id: string): Promise<Odpoved<{ polozka: DetailPolozkyCennika }>> {
   const polozka = await detailPolozkyCennikaDb(db(), id)
@@ -150,8 +162,26 @@ async function detailAleboChyba(id: string): Promise<Odpoved<{ polozka: DetailPo
 export async function zoznamCennika(filter: VstupFiltraCennika = {}): Promise<Odpoved<Strana<PolozkaCennika>>> {
   return citanieSpravy('zoznamCennika', async () => {
     const f = filterCennikaSchema.safeParse(filter)
-    if (!f.success) return chyba('neplatne', prvaChybaSpravy(f.error))
+    if (!f.success) return chybaVstupu(f.error)
     return { ok: true, ...(await db().transaction((tx) => zoznamCennikaDb(tx, f.data), { isolationLevel: 'repeatable read', accessMode: 'read only' })) }
+  })
+}
+
+/**
+ * Počty pri filtroch obrazovky Cenník (každá hodnota filtra pri ostatných zvolených), súhrn a kódy väzieb – jedným
+ * ľahkým dotazom bez cien a histórie. `modul` = iba cenník jedného konfigurátora (nastavenia konfigurátora) –
+ * Admin, Rozpočtár.
+ */
+export async function poctyCennika(filter: VstupFiltraPoctov = {}, moznosti: { modul?: string } = {}): Promise<Odpoved<{ pocty: PoctyCennika }>> {
+  return citanieSpravy('poctyCennika', async () => {
+    const f = filterPoctovSchema.safeParse(filter)
+    if (!f.success) return chybaVstupu(f.error)
+    if (moznosti.modul !== undefined && !modulKodSchema.safeParse(moznosti.modul).success) return chyba('neexistuje', 'Konfigurátor neexistuje.')
+    const pocty = await db().transaction((tx) => poctyCennikaDb(tx, f.data, moznosti.modul ? { modul: moznosti.modul } : {}), {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    })
+    return { ok: true, pocty }
   })
 }
 
@@ -164,7 +194,7 @@ export async function detailPolozkyCennika(id: string): Promise<Odpoved<{ polozk
 export async function zalozPolozkuCennika(vstup: VstupPolozkyCennika): Promise<Odpoved<{ polozka: DetailPolozkyCennika }>> {
   return zapisSpravy('zalozPolozkuCennika', async (admin) => {
     const v = polozkaCennikaSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     const id = await db().transaction((tx) => zalozPolozkuCennikaDb(tx, v.data, kontext(admin.id, 'cennik.zaloz')))
     return detailAleboChyba(id)
   })
@@ -176,7 +206,7 @@ export async function upravPolozkuCennika(id: string, zmeny: VstupZmienPolozkyCe
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenyPolozkyCennikaSchema.safeParse(zmeny)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => upravPolozkuCennikaDb(tx, id, v.data, kontext(admin.id, 'cennik.uprav'), ocakavanaVerzia))
     return detailAleboChyba(id)
   })
@@ -186,9 +216,22 @@ export async function upravPolozkuCennika(id: string, zmeny: VstupZmienPolozkyCe
 export async function archivujPolozkyCennika(ids: string[], archivovat = true): Promise<Odpoved<VysledokHromadnejAkcie>> {
   return zapisSpravy('archivujPolozkyCennika', async (admin) => {
     const v = archivaciaSchema.safeParse({ ids, archivovat })
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     const k = kontext(admin.id, archivovat ? 'cennik.archivuj' : 'cennik.obnov')
     return { ok: true, ...(await db().transaction((tx) => archivujPolozkyCennikaDb(tx, v.data.ids, v.data.archivovat, k))) }
+  })
+}
+
+/**
+ * Zmaže položku cenníka, ktorú nepoužíva žiadna zákazka (aj s históriou cien); použitá → `neplatne` (archivujte ju)
+ * – Admin.
+ */
+export async function zmazPolozkuCennika(id: string, ocakavanaVerzia?: number): Promise<Odpoved> {
+  return zapisSpravy('zmazPolozkuCennika', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    await db().transaction((tx) => zmazPolozkuCennikaDb(tx, id, kontext(admin.id, 'cennik.zmaz'), ocakavanaVerzia))
+    return { ok: true }
   })
 }
 
@@ -206,7 +249,7 @@ export async function novaCenaPolozky(id: string, cena: VstupNovejCeny): Promise
   return zapisSpravy('novaCenaPolozky', async (admin) => {
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     const v = novaCenaSchema.safeParse(cena)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => novaCenaDb(tx, id, v.data, kontext(admin.id, 'cennik.cena')))
     return detailAleboChyba(id)
   })
@@ -216,11 +259,11 @@ export async function novaCenaPolozky(id: string, cena: VstupNovejCeny): Promise
 export async function zmenCenyOPercento(vstup: VstupZmenyCien): Promise<Odpoved<VysledokHromadnejAkcie>> {
   return zapisSpravy('zmenCenyOPercento', async (admin) => {
     const v = zmenaCienSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     let platnostOd: string | null = null
     if (v.data.platnostOd?.trim()) {
       platnostOd = datumZTextu(v.data.platnostOd)
-      if (!platnostOd) return chyba('neplatne', 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.')
+      if (!platnostOd) return chyba('neplatne', 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.', { pole: 'platnostOd' })
     }
     const vysledok = await db().transaction((tx) =>
       zmenCenyOPercentoDb(tx, v.data.ids, v.data.percento, { platnostOd, zdrojPopis: v.data.zdrojPopis ?? '' }, kontext(admin.id, 'cennik.zmenaCien')),
@@ -233,7 +276,7 @@ export async function zmenCenyOPercento(vstup: VstupZmenyCien): Promise<Odpoved<
 export async function presunDoSekcie(ids: string[], sekcia: string): Promise<Odpoved<VysledokHromadnejAkcie>> {
   return zapisSpravy('presunDoSekcie', async (admin) => {
     const v = presunDoSekcieSchema.safeParse({ ids, sekcia })
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     return { ok: true, ...(await db().transaction((tx) => presunDoSekcieDb(tx, v.data.ids, v.data.sekcia, kontext(admin.id, 'cennik.presun')))) }
   })
 }
@@ -284,7 +327,7 @@ export async function exportCennika(format: 'xlsx' | 'csv', filter: VstupFiltraC
   return citanieSpravy('exportCennika', async () => {
     if (format !== 'xlsx' && format !== 'csv') return chyba('neplatne', 'Formát exportu je xlsx alebo csv.')
     const f = filterCennikaSchema.safeParse(filter)
-    if (!f.success) return chyba('neplatne', prvaChybaSpravy(f.error))
+    if (!f.success) return chybaVstupu(f.error)
     return { ok: true, subor: await db().transaction((tx) => exportCennikaDb(tx, format, f.data), { isolationLevel: 'repeatable read', accessMode: 'read only' }) }
   })
 }
@@ -304,7 +347,7 @@ export async function ulozDoCennika(vstup: VstupUlozeniaDoCennika): Promise<Odpo
     'ulozDoCennika',
     async (pouzivatel) => {
       const v = ulozDoCennikaSchema.safeParse(vstup)
-      if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+      if (!v.success) return chybaVstupu(v.error)
       return { ok: true, ...(await db().transaction((tx) => ulozDoCennikaDb(tx, v.data, pouzivatel.id))) }
     },
     {
@@ -312,7 +355,7 @@ export async function ulozDoCennika(vstup: VstupUlozeniaDoCennika): Promise<Odpo
         if (!(e instanceof OdkazNeulozeny)) return null
         const u = e.vysledok
         if (u.ok) return null
-        if (u.dovod === 'konflikt') return chyba('konflikt', `Položku medzitým zmenil ${u.kto} (${formatujCas(u.kedy)}). Načítajte rozpočet znova.`)
+        if (u.dovod === 'konflikt') return chyba('konflikt', `Položku medzitým zmenil ${u.kto} (${formatujCas(u.kedy)}). Načítajte rozpočet znova.`, { konflikt: 'subezna' })
         return chyba(u.dovod, u.sprava)
       },
     },
@@ -367,7 +410,7 @@ async function dodavatelAleboChyba(id: string): Promise<Odpoved<{ dodavatel: Det
 export async function zoznamDodavatelov(filter: VstupFiltraDodavatelov = {}): Promise<Odpoved<{ dodavatelia: Dodavatel[] }>> {
   return citanieSpravy('zoznamDodavatelov', async () => {
     const f = filterDodavatelovSchema.safeParse(filter)
-    if (!f.success) return chyba('neplatne', prvaChybaSpravy(f.error))
+    if (!f.success) return chybaVstupu(f.error)
     return { ok: true, dodavatelia: await zoznamDodavatelovDb(db(), f.data) }
   })
 }
@@ -380,7 +423,7 @@ export async function detailDodavatela(id: string): Promise<Odpoved<{ dodavatel:
 export async function zalozDodavatela(vstup: VstupDodavatela): Promise<Odpoved<{ dodavatel: DetailDodavatela }>> {
   return zapisSpravy('zalozDodavatela', async (admin) => {
     const v = dodavatelSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     const id = await db().transaction((tx) => zalozDodavatelaDb(tx, v.data, kontext(admin.id, 'dodavatel.zaloz')))
     return dodavatelAleboChyba(id)
   })
@@ -391,17 +434,22 @@ export async function upravDodavatela(id: string, zmeny: VstupZmienDodavatela, o
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenyDodavatelaSchema.safeParse(zmeny)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => upravDodavatelaDb(tx, id, v.data, kontext(admin.id, 'dodavatel.uprav'), ocakavanaVerzia))
     return dodavatelAleboChyba(id)
   })
 }
 
-/** Deaktivuje (`aktivny = false`) alebo znova aktivuje dodávateľa – Admin. */
-export async function nastavAktivnehoDodavatela(id: string, aktivny: boolean): Promise<Odpoved<{ dodavatel: DetailDodavatela }>> {
+/**
+ * Deaktivuje (`aktivny = false`) alebo znova aktivuje dodávateľa; `ocakavanaVerzia` = verzia riadku pre súbežnú
+ * úpravu – Admin.
+ */
+export async function nastavAktivnehoDodavatela(id: string, aktivny: boolean, ocakavanaVerzia?: number): Promise<Odpoved<{ dodavatel: DetailDodavatela }>> {
   return zapisSpravy('nastavAktivnehoDodavatela', async (admin) => {
     if (!idSpravySchema.safeParse(id).success || typeof aktivny !== 'boolean') return NEEXISTUJE
-    await db().transaction((tx) => nastavAktivnehoDodavatelaDb(tx, id, aktivny, kontext(admin.id, aktivny ? 'dodavatel.aktivuj' : 'dodavatel.deaktivuj')))
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    const k = kontext(admin.id, aktivny ? 'dodavatel.aktivuj' : 'dodavatel.deaktivuj')
+    await db().transaction((tx) => nastavAktivnehoDodavatelaDb(tx, id, aktivny, k, ocakavanaVerzia))
     return dodavatelAleboChyba(id)
   })
 }
@@ -429,7 +477,7 @@ export async function zoznamMernychJednotiek(moznosti: { ibaAktivne?: boolean } 
 export async function zalozMernuJednotku(vstup: { znacka: string; nazov?: string }): Promise<Odpoved<{ jednotky: MernaJednotka[] }>> {
   return zapisSpravy('zalozMernuJednotku', async (admin) => {
     const v = mernaJednotkaSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zalozMernuJednotkuDb(tx, v.data, kontext(admin.id, 'mj.zaloz')))
     return jednotky()
   })
@@ -441,8 +489,18 @@ export async function upravMernuJednotku(znacka: string, zmeny: { nazov?: string
     if (typeof znacka !== 'string' || znacka === '' || znacka.length > 20) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenyMernejJednotkySchema.safeParse(zmeny)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => upravMernuJednotkuDb(tx, znacka, v.data, kontext(admin.id, 'mj.uprav'), ocakavanaVerzia))
+    return jednotky()
+  })
+}
+
+/** Zmaže MJ, ktorú nepoužíva cenník ani zákazka; použitá → `neplatne` (deaktivujte ju) – Admin. */
+export async function zmazMernuJednotku(znacka: string, ocakavanaVerzia?: number): Promise<Odpoved<{ jednotky: MernaJednotka[] }>> {
+  return zapisSpravy('zmazMernuJednotku', async (admin) => {
+    if (typeof znacka !== 'string' || znacka === '' || znacka.length > 20) return NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    await db().transaction((tx) => zmazMernuJednotkuDb(tx, znacka, kontext(admin.id, 'mj.zmaz'), ocakavanaVerzia))
     return jednotky()
   })
 }
@@ -451,7 +509,7 @@ export async function upravMernuJednotku(znacka: string, zmeny: { nazov?: string
 export async function zoradMerneJednotky(znacky: string[]): Promise<Odpoved<{ jednotky: MernaJednotka[] }>> {
   return zapisSpravy('zoradMerneJednotky', async (admin) => {
     const v = poradieSchema.safeParse(znacky)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zoradMerneJednotkyDb(tx, v.data, kontext(admin.id, 'mj.zorad')))
     return jednotky()
   })
@@ -468,7 +526,7 @@ export async function zoznamSablonSekcii(modulKod?: string): Promise<Odpoved<{ s
 export async function zalozSablonuSekcie(vstup: { modulKod: string; nazov: string }): Promise<Odpoved<{ sablony: SablonaSekcie[] }>> {
   return zapisSpravy('zalozSablonuSekcie', async (admin) => {
     const v = sablonaSekcieSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zalozSablonuSekcieDb(tx, v.data, kontext(admin.id, 'sablonaSekcie.zaloz')))
     return { ok: true, sablony: await zoznamSablonSekciiDb(db(), v.data.modulKod) }
   })
@@ -484,11 +542,24 @@ export async function upravSablonuSekcie(
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenySablonySekcieSchema.safeParse(zmeny)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     const { premenovanePolozky } = await db().transaction((tx) => upravSablonuSekcieDb(tx, id, v.data, kontext(admin.id, 'sablonaSekcie.uprav'), ocakavanaVerzia))
     const sablony = await zoznamSablonSekciiDb(db())
     const modul = sablony.find((s) => s.id === id)?.modulKod
     return { ok: true, sablony: sablony.filter((s) => s.modulKod === modul), premenovanePolozky }
+  })
+}
+
+/**
+ * Zmaže krok (sekciu šablóny) bez položiek cenníka; sekcie existujúcich zákaziek ostávajú. S položkami → `neplatne`
+ * – Admin.
+ */
+export async function zmazSablonuSekcie(id: string, ocakavanaVerzia?: number): Promise<Odpoved<{ sablony: SablonaSekcie[] }>> {
+  return zapisSpravy('zmazSablonuSekcie', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    const modul = await db().transaction((tx) => zmazSablonuSekcieDb(tx, id, kontext(admin.id, 'sablonaSekcie.zmaz'), ocakavanaVerzia))
+    return { ok: true, sablony: await zoznamSablonSekciiDb(db(), modul) }
   })
 }
 
@@ -497,7 +568,7 @@ export async function zoradSablonySekcii(modulKod: string, ids: string[]): Promi
   return zapisSpravy('zoradSablonySekcii', async (admin) => {
     if (!modulKodSchema.safeParse(modulKod).success) return chyba('neexistuje', 'Konfigurátor neexistuje.')
     const v = poradieSchema.safeParse(ids)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zoradSablonySekciiDb(tx, modulKod, v.data, kontext(admin.id, 'sablonaSekcie.zorad')))
     return { ok: true, sablony: await zoznamSablonSekciiDb(db(), modulKod) }
   })
@@ -513,7 +584,7 @@ export async function zoznamSablonMiestnosti(moznosti: { ibaAktivne?: boolean } 
 export async function zalozSablonuMiestnosti(vstup: { kod: string; nazov?: string }): Promise<Odpoved<{ miestnosti: SablonaMiestnosti[] }>> {
   return zapisSpravy('zalozSablonuMiestnosti', async (admin) => {
     const v = sablonaMiestnostiSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zalozSablonuMiestnostiDb(tx, v.data, kontext(admin.id, 'sablonaMiestnosti.zaloz')))
     return miestnosti()
   })
@@ -528,8 +599,18 @@ export async function upravSablonuMiestnosti(
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenySablonyMiestnostiSchema.safeParse(zmeny)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => upravSablonuMiestnostiDb(tx, id, v.data, kontext(admin.id, 'sablonaMiestnosti.uprav'), ocakavanaVerzia))
+    return miestnosti()
+  })
+}
+
+/** Zmaže miestnosť šablóny, ktorú nemá žiadna položka zákazky; použitá → `neplatne` (deaktivujte ju) – Admin. */
+export async function zmazSablonuMiestnosti(id: string, ocakavanaVerzia?: number): Promise<Odpoved<{ miestnosti: SablonaMiestnosti[] }>> {
+  return zapisSpravy('zmazSablonuMiestnosti', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    await db().transaction((tx) => zmazSablonuMiestnostiDb(tx, id, kontext(admin.id, 'sablonaMiestnosti.zmaz'), ocakavanaVerzia))
     return miestnosti()
   })
 }
@@ -537,7 +618,7 @@ export async function upravSablonuMiestnosti(
 export async function zoradSablonyMiestnosti(ids: string[]): Promise<Odpoved<{ miestnosti: SablonaMiestnosti[] }>> {
   return zapisSpravy('zoradSablonyMiestnosti', async (admin) => {
     const v = poradieSchema.safeParse(ids)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zoradSablonyMiestnostiDb(tx, v.data, kontext(admin.id, 'sablonaMiestnosti.zorad')))
     return miestnosti()
   })
@@ -571,7 +652,7 @@ export async function upravNastavenieKonfiguratora(kod: string, zmeny: VstupZmie
     if (!modulKodSchema.safeParse(kod).success) return chyba('neexistuje', 'Konfigurátor neexistuje.')
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenyKonfiguratoraSchema.safeParse(zmeny)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => upravNastavenieKonfiguratoraDb(tx, kod, v.data, kontext(admin.id, 'konfigurator.uprav'), ocakavanaVerzia))
     return { ok: true, ...(await nastaveniaKonfiguratorovDb(db())) }
   })
@@ -581,7 +662,7 @@ export async function upravNastavenieKonfiguratora(kod: string, zmeny: VstupZmie
 export async function zoradKonfiguratory(kody: string[]): Promise<Odpoved<NastaveniaKonfiguratorov>> {
   return zapisSpravy('zoradKonfiguratory', async (admin) => {
     const v = poradieSchema.safeParse(kody)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     await db().transaction((tx) => zoradKonfiguratoryDb(tx, v.data, kontext(admin.id, 'konfigurator.zorad')))
     return { ok: true, ...(await nastaveniaKonfiguratorovDb(db())) }
   })
@@ -612,7 +693,7 @@ export async function ulozPravidlaCien(vstup: VstupPravidielCien, ocakavanaVerzi
   return zapisSpravy('ulozPravidlaCien', async (admin) => {
     if (!platnaVerzia(ocakavanaVerzia) || ocakavanaVerzia === undefined) return ZLA_VERZIA
     const v = pravidlaCienSchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     return { ok: true, pravidla: await db().transaction((tx) => ulozPravidlaCienDb(tx, v.data, admin.id, ocakavanaVerzia)) }
   })
 }
@@ -631,7 +712,7 @@ export async function ulozTextyPonuky(vstup: VstupTextovPonuky, ocakavanaVerzia:
   return zapisSpravy('ulozTextyPonuky', async (admin) => {
     if (!platnaVerzia(ocakavanaVerzia) || ocakavanaVerzia === undefined) return ZLA_VERZIA
     const v = textyPonukySchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    if (!v.success) return chybaVstupu(v.error)
     return { ok: true, texty: await db().transaction((tx) => ulozTextyPonukyDb(tx, v.data, admin.id, ocakavanaVerzia)) }
   })
 }
@@ -644,7 +725,7 @@ export async function ulozTextyPonuky(vstup: VstupTextovPonuky, ocakavanaVerzia:
 export async function historiaZmien(filter: VstupFiltraHistorie = {}): Promise<Odpoved<Strana<ZaznamHistorie>>> {
   return citanieAdmina('historiaZmien', async () => {
     const f = filterHistorieSchema.safeParse(filter)
-    if (!f.success) return chyba('neplatne', prvaChybaSpravy(f.error))
+    if (!f.success) return chybaVstupu(f.error)
     return { ok: true, ...(await historiaZmienDb(db(), f.data)) }
   })
 }

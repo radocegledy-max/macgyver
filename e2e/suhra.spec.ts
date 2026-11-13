@@ -63,7 +63,9 @@ const sekcia = (page: Page, nazov: string) => page.getByRole('region', { name: n
 const hlavicka = (s: Locator) => s.locator(':scope > h3 > button')
 const riadok = (page: Page, predmet: string) => page.locator('[data-row]').filter({ has: page.locator('p', { hasText: presne(predmet) }) })
 const detail = (r: Locator) => r.locator('[data-detail]')
-const pole = (r: Locator, popis: string) => detail(r).getByRole('textbox', { name: popis, exact: true })
+// textové pole údaja; pole s návrhmi z číselníka (Miestnosť) má rolu combobox
+const pole = (r: Locator, popis: string) =>
+  detail(r).getByRole('textbox', { name: popis, exact: true }).or(detail(r).getByRole('combobox', { name: popis, exact: true }))
 const vazba = (r: Locator) => detail(r).getByRole('combobox', { name: 'Väzba na výmeru' })
 const ciel = (r: Locator) => detail(r).getByRole('combobox', { name: 'Presunúť do sekcie' })
 const sucet = (page: Page, popis: string) =>
@@ -299,11 +301,10 @@ test.describe('súhra sekcií, detailu a väzieb', () => {
     await expect(vazba(r)).toHaveCount(0)
     await expect(detail(r)).toContainText('Zákazka zatiaľ nemá žiadne výmery. Pridáte ich na stránke Výmery zákazky.')
     await detail(r).getByRole('link', { name: 'Výmery zákazky' }).click()
-    await expect(page).toHaveURL('/vymery')
+    await expect(page).toHaveURL(/\/vymery\?z=podlaha&polozka=/)
     await pockajNaHydrataciu(page)
 
-    // zadaná výmera a odvodená s rezervou (čip vloží kód, „× 1,1“)
-    await page.getByRole('button', { name: 'Pridať výmeru' }).click()
+    // zadaná výmera a odvodená s rezervou (čip vloží kód, „× 1,1“); z položky je formulár už otvorený
     let formular = page.locator('[data-rz="nova-vymera"]')
     await formular.getByLabel('Názov').fill('Podlaha obývačka')
     await formular.getByLabel('Hodnota (môže ostať prázdna)').fill('25,5')

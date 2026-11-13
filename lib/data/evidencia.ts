@@ -32,6 +32,13 @@ export type ZmenaZakazky = {
   nova: string | null
   /** počet záznamov AuditLogu v zmene */
   pocet: number
+  /**
+   * čoho sa zmena týka: názov prvej položky, sekcie alebo výmery dávky (ak ešte existuje), inak null – „Pridané
+   * položky · „Dlažba““
+   */
+  predmet?: string | null
+  /** počet rôznych položiek, sekcií a výmer v dávke (pri viacerých „a ďalšie“) */
+  entit?: number
 }
 
 export type DetailZakazky = {
@@ -59,17 +66,35 @@ async function zmenyZakazkyDb(zakazkaId: string, limit: number): Promise<ZmenaZa
     pole: string | null
     nova: string | null
     pocet: number
+    predmet: string | null
+    entit: number
   }>(sql`
-    select max(a.kedy) as kedy, u.meno as kto, a.zdroj, min(a.operacia) as operacia, min(a.entita) as entita,
-      case when count(*) = 1 then min(a.pole) end as pole,
-      case when count(*) = 1 and min(a.entita) = 'zakazka' and min(a.pole) in ('stav', 'nazov')
-        then min(a.nova_hodnota #>> '{}') end as nova,
-      count(*)::int as pocet
-    from ${auditLog} a left join ${pouzivatel} u on u.id = a.kto_id
-    where a.zakazka_id = ${zakazkaId}::uuid
-    group by coalesce(a.davka_id::text, a.kedy::text || '|' || coalesce(a.operacia, '')), u.meno, a.zdroj
-    order by max(a.kedy) desc, max(a.id) desc
-    limit ${limit}`)
+    select g.*, coalesce(
+        (select nullif(p.predmet, '') from polozka p where p.id::text = g.prvy_id),
+        (select s.nazov from sekcia s where s.id::text = g.prvy_id),
+        (select v.nazov from vymera v where v.kod = g.vymera_kod and v.verzia_id::text = g.verzia_id limit 1),
+        g.predmet_zaznamu
+      ) as predmet
+    from (
+      select max(a.kedy) as kedy, u.meno as kto, a.zdroj, min(a.operacia) as operacia, min(a.entita) as entita,
+        case when count(*) = 1 then min(a.pole) end as pole,
+        case when count(*) = 1 and min(a.entita) = 'zakazka' and min(a.pole) in ('stav', 'nazov')
+          then min(a.nova_hodnota #>> '{}') end as nova,
+        count(*)::int as pocet,
+        min(a.entita_id) filter (where a.entita in ('polozka', 'sekcia')) as prvy_id,
+        min(a.entita_id) filter (where a.entita = 'vymera') as vymera_kod,
+        min(a.verzia_id::text) as verzia_id,
+        count(distinct a.entita_id) filter (where a.entita in ('polozka', 'sekcia', 'vymera'))::int as entit,
+        -- odstránená položka už v tabuľke nie je: predmet z hodnoty pri založení / zmazaní
+        nullif(min(coalesce(a.nova_hodnota ->> 'predmet', a.stara_hodnota ->> 'predmet')) filter (where a.entita = 'polozka' and a.pole is null), '') as predmet_zaznamu,
+        max(a.id) as posledne_id
+      from ${auditLog} a left join ${pouzivatel} u on u.id = a.kto_id
+      where a.zakazka_id = ${zakazkaId}::uuid
+      group by coalesce(a.davka_id::text, a.kedy::text || '|' || coalesce(a.operacia, '')), u.meno, a.zdroj
+      order by max(a.kedy) desc, max(a.id) desc
+      limit ${limit}
+    ) g
+    order by g.kedy desc, g.posledne_id desc`)
   return riadky.rows.map((r) => ({
     kedy: new Date(r.kedy).toISOString(),
     kto: r.kto,
@@ -79,6 +104,8 @@ async function zmenyZakazkyDb(zakazkaId: string, limit: number): Promise<ZmenaZa
     pole: r.pole,
     nova: r.nova,
     pocet: r.pocet,
+    predmet: r.predmet,
+    entit: r.entit,
   }))
 }
 

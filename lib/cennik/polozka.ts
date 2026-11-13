@@ -52,6 +52,20 @@ export function jeMjVymery(mj: string): boolean {
   return ['m2', 'm', 'bm'].includes(normalizujMj(mj.trim()))
 }
 
+/** Dĺžka: meter a bežný meter sú pre výmeru tá istá jednotka (obvod miestnosti v m sa hodí aj na lištu v bm). */
+const DLZKA = new Set(['m', 'bm'])
+
+/** Zhodná jednotka položky a výmery („z výmery“): rovnaká MJ, alebo obe dĺžkové (m = bm). */
+export function rovnakaJednotkaVymery(mjPolozky: string, mjVymery: string): boolean {
+  return rovnakaMj(mjPolozky, mjVymery) || (DLZKA.has(normalizujMj(mjPolozky.trim())) && DLZKA.has(normalizujMj(mjVymery.trim())))
+}
+
+/** Jednotka novej výmery pre položku (`m2`, `m`, `bm`); iná MJ položky = predvolená plocha `m2`. */
+export function jednotkaNovejVymery(mjPolozky: string): 'm2' | 'm' | 'bm' {
+  const x = normalizujMj(mjPolozky.trim())
+  return x === 'm' || x === 'bm' ? x : 'm2'
+}
+
 /** Výmera, na ktorú sa nová položka naviaže: predvolená väzba cenníka, ak ju zákazka má a MJ sedí (alebo chýba). */
 export function vazbaZCennika(p: Pick<PolozkaCennikaZaklad, 'mj' | 'predvolenaVazba'>, vymery: readonly Vymera[]): Vymera | null {
   if (p.predvolenaVazba === null) return null

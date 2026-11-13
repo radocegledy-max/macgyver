@@ -22,7 +22,7 @@ import { TotalsMini } from './TotalsMini'
  * nezobrazia. Na rozcestníku (výber konfigurátora) sú súčty skryté, no držia si miesto – lišta pri prechode
  * rozcestník ↔ konfigurátor neposkočí.
  */
-export function TopBar({ sprava }: { sprava: boolean }) {
+export function TopBar({ sprava, novy = true }: { sprava: boolean; novy?: boolean }) {
   const { zakazka } = useUdajeShellu()
   const { otvor, otvorena } = usePaleta()
   const cesta = usePathname()
@@ -57,7 +57,7 @@ export function TopBar({ sprava }: { sprava: boolean }) {
           </Link>
         )}
 
-        <NavPills placement="bar" sprava={sprava} />
+        <NavPills placement="bar" sprava={sprava} novy={novy} />
 
         <TotalsMini skryte={cesta === TRASY.rozcestnik} />
 
@@ -79,7 +79,7 @@ export function TopBar({ sprava }: { sprava: boolean }) {
         <ThemeToggle />
       </div>
 
-      <NavPills placement="below" sprava={sprava} />
+      <NavPills placement="below" sprava={sprava} novy={novy} />
     </header>
   )
 }

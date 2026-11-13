@@ -2,7 +2,7 @@
 
 import { useCallback, useId, useState } from 'react'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { upravMernuJednotku, zalozMernuJednotku, zoradMerneJednotky, zoznamMernychJednotiek } from '@/lib/sprava/akcie'
+import { upravMernuJednotku, zmazMernuJednotku, zalozMernuJednotku, zoradMerneJednotky, zoznamMernychJednotiek } from '@/lib/sprava/akcie'
 import type { MernaJednotka } from '@/lib/sprava/typy'
 import { mernaJednotkaSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
@@ -13,7 +13,8 @@ import { ZoznamCiselnika } from './ZoznamCiselnika'
 
 /**
  * Číselník merných jednotiek: značka (po založení sa nemení), názov, poradie (poradie vo výbere MJ), aktívna.
- * Admin pridáva na koniec, mení názov a poradie, deaktivuje (jednotky sa nemažú); Rozpočtár číta.
+ * Admin pridáva na koniec, mení názov a poradie, deaktivuje; nepoužitú jednotku (žiadna položka cenníka ani zákazky)
+ * môže zmazať. Rozpočtár číta.
  */
 export function MerneJednotky({ jednotky: pociatocne, upravy }: { jednotky: MernaJednotka[]; upravy: boolean }) {
   const id = useId()
@@ -145,6 +146,11 @@ function UpravaJednotky({
           j.aktivna ? `Jednotka „${j.znacka}“ je deaktivovaná.` : `Jednotka „${j.znacka}“ je znova aktívna.`,
           false,
         )
+      }}
+      coZmazat={`jednotku „${j.znacka}“`}
+      onZmaz={async () => {
+        setHlasenie({ druh: 'pracuje', text: 'Maže sa…' })
+        odpoved(await zmazMernuJednotku(j.znacka, j.verziaRiadku), `Jednotka „${j.znacka}“ je zmazaná.`, true)
       }}
     >
       <p className="w-full text-xs text-ink-2">
