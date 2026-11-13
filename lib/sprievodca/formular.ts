@@ -12,6 +12,7 @@ import { HLASKY } from '@/lib/ai/hlasky'
 import type { VstupSprievodcu } from '@/lib/ai/typy'
 import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
+import { parseDatum } from '@/lib/kalkulacia/format'
 
 export type PoleFormulara = 'typ' | 'rozsah' | 'plocha' | 'vyska' | 'izby' | 'kupelne' | 'wc' | 'standard' | 'rozpocet' | 'termin' | 'poznamka'
 
@@ -116,11 +117,9 @@ export function pocet(text: string): number | null {
   return n <= MAX_POCTU ? n : null
 }
 
+/** Platný dátum v tvare hodnoty poľa (`RRRR-MM-DD` – pole dátumu ho odovzdá z textu D. M. RRRR). */
 function platnyDatum(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
-  const [r, m, dn] = text.split('-').map(Number) as [number, number, number]
-  const datum = new Date(Date.UTC(r, m - 1, dn))
-  return datum.getUTCFullYear() === r && datum.getUTCMonth() === m - 1 && datum.getUTCDate() === dn
+  return parseDatum(text) === text
 }
 
 const NAZVY_POCTOV = { izby: 'Počet izieb', kupelne: 'Počet kúpeľní', wc: 'Počet WC' } as const

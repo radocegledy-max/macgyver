@@ -72,6 +72,23 @@ export function mjL(mj: string): string {
   return mj === '' ? POMLCKA : mj
 }
 
+/**
+ * Dátum z textu → „YYYY-MM-DD“; null = nie je platný dátum. Pripúšťa „1. 3. 2026“, „1.3.2026“, „01.03.2026“ aj
+ * „2026-03-01“ (okrajové medzery nevadia); deň musí v kalendári existovať (31. 2. nie). Pole dátumu, import cenníka
+ * a vstupy Správy.
+ */
+export function parseDatum(text: string | null | undefined): string | null {
+  const t = String(text ?? '').trim()
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  const sk = iso ? null : /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(t)
+  const casti = iso ? [iso[1], iso[2], iso[3]] : sk ? [sk[3], sk[2], sk[1]] : null
+  if (!casti) return null
+  const [r, m, d] = casti.map(Number) as [number, number, number]
+  const datum = new Date(Date.UTC(r, m - 1, d))
+  if (datum.getUTCFullYear() !== r || datum.getUTCMonth() !== m - 1 || datum.getUTCDate() !== d) return null
+  return datum.toISOString().slice(0, 10)
+}
+
 /** Dátum „YYYY-MM-DD“ → „D. M. YYYY“; iný text → „“. */
 export function fd(datum: string | null): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum ?? '')

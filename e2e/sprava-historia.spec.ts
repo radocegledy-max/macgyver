@@ -88,8 +88,18 @@ test.describe('Admin', () => {
     for (const text of await zaznamy(page).allInnerTexts()) expect(text).toContain('E2E Admin')
 
     // obdobie v budúcnosti → prázdny stav; Zrušiť filtre
-    await page.getByLabel('Od').fill('2099-01-01')
+    const od = page.getByLabel('Od', { exact: true })
+    await od.fill('1.1.2099')
     await expect(page).toHaveURL(/od=2099-01-01/)
+    await od.press('Tab')
+    await expect(od).toHaveValue('1. 1. 2099')
+    // Do pred Od: hláška pri poli, filter sa nezmení
+    const doPole = page.getByLabel('Do', { exact: true })
+    await doPole.fill('31. 12. 2098')
+    await doPole.press('Tab')
+    await expect(doPole).toHaveAttribute('aria-invalid', 'true')
+    await expect(doPole).toHaveAccessibleDescription('Dátum musí byť 1. 1. 2099 alebo neskôr.')
+    await expect(page).not.toHaveURL(/do=/)
     await expect(page.getByText('Pre tento výber nie sú žiadne zmeny.')).toBeVisible()
     await page.getByRole('link', { name: 'Zrušiť filtre' }).click()
     await expect(page).toHaveURL(/\/sprava\/historia$/)

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useId, useMemo, useTransition } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
+import { PoleDatumu } from '@/components/ui/PoleDatumu'
 import { cx } from '@/components/ui/cx'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
@@ -20,7 +21,8 @@ export type VybranyFilter = { zakazka: string; kto: string; druh: string; od: st
 /** Stĺpce od 1 280 px: Kedy · Kto · Zákazka · Čo · Zmena. */
 const STLPCE = 'xl:grid-cols-[156px_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)]'
 
-const DATUM = 'h-11 rounded-2xl bg-card px-3 text-sm font-medium elev-card'
+/** Box poľa dátumu ako výbery filtra (biela karta s tieňom, 44 px). */
+const DATUM = 'h-11 rounded-2xl bg-card pl-3 elev-card'
 
 export type HistoriaZmienProps = {
   strana: Strana<ZaznamHistorie>
@@ -121,13 +123,13 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
             <label htmlFor={`${id}-od`} className="text-xs text-ink-2">
               Od
             </label>
-            <input id={`${id}-od`} type="date" value={vybrane.od} max={vybrane.do || undefined} onChange={(e) => zmen({ od: e.currentTarget.value })} className={DATUM} />
+            <PoleDatumu id={`${id}-od`} value={vybrane.od} max={vybrane.do || undefined} onChange={(od) => zmen({ od })} className={DATUM} triedaPola="text-sm font-medium" nazovKalendara="Vybrať začiatok obdobia v kalendári" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor={`${id}-do`} className="text-xs text-ink-2">
               Do
             </label>
-            <input id={`${id}-do`} type="date" value={vybrane.do} min={vybrane.od || undefined} onChange={(e) => zmen({ do: e.currentTarget.value })} className={DATUM} />
+            <PoleDatumu id={`${id}-do`} value={vybrane.do} min={vybrane.od || undefined} onChange={(hodnota) => zmen({ do: hodnota })} className={DATUM} triedaPola="text-sm font-medium" nazovKalendara="Vybrať koniec obdobia v kalendári" />
           </span>
         </span>
         {filtrovane && (

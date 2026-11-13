@@ -92,6 +92,35 @@ async function sumaZakazky(): Promise<string> {
 
 const stlpce = async (prvky: Locator) => prvky.evaluateAll((el) => new Set(el.map((x) => Math.round(x.getBoundingClientRect().left))).size)
 
+test.describe('jazyk prehliadača en-US', () => {
+  test.use({ locale: 'en-US' })
+
+  test('termín a PDF výkres po slovensky: D. M. RRRR s kalendárom, „Vybrať súbor“ – natívne polia prehliadača nie sú vidieť', async ({ page }) => {
+    await otvorSprievodcu(page)
+    expect(await page.evaluate(() => navigator.language)).toBe('en-US')
+    const termin = pole(page, 'termin')
+    await expect(termin).toHaveAttribute('type', 'text')
+    await expect(termin).toHaveAttribute('placeholder', 'D. M. RRRR')
+    await termin.fill('01.03.2027')
+    await termin.press('Tab')
+    await expect(termin).toHaveValue('1. 3. 2027')
+    await expect(page.getByRole('button', { name: 'Vybrať dátum v kalendári' })).toBeFocused()
+    await termin.fill('3/1/2027')
+    await termin.press('Tab')
+    await expect(termin).toHaveAccessibleDescription('Dátum zadajte v tvare D. M. RRRR, napríklad 1. 3. 2026.')
+    const pdf = pole(page, 'pdf').locator('..')
+    await expect(pdf).toContainText('Vybrať súbor')
+    await expect(pdf).toContainText('Nie je vybraný žiadny súbor')
+    await pole(page, 'pdf').setInputFiles({ name: 'vykres.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') })
+    await expect(pdf).toContainText('vykres.pdf')
+    // natívne polia (prehliadač ich kreslí vo svojom jazyku – mm/dd/yyyy, Choose File) sú iba skryté (≤ 1 px)
+    const natívne = await page.locator('input[type="date"], input[type="file"]').evaluateAll((el) => el.map((x) => Math.max(x.getBoundingClientRect().width, x.getBoundingClientRect().height)))
+    expect(natívne.length).toBe(2)
+    for (const v of natívne) expect(v).toBeLessThanOrEqual(1)
+    await expect(page.locator('main')).not.toContainText(/mm\/dd\/yyyy|Choose File|No file chosen/)
+  })
+})
+
 test.describe('formulár', () => {
   test('návrhy hodnôt: klik vyplní typ, rozsah a štandard (dá sa prepísať), ostatné polia majú ukážky; plán z návrhov', async ({ page }) => {
     await otvorSprievodcu(page)
@@ -147,8 +176,19 @@ test.describe('formulár', () => {
     await expect(pole(page, 'plocha')).toHaveAccessibleDescription('Plocha musí byť kladné číslo, napríklad 68 alebo 68,5.')
     await expect(plan(page)).toHaveCount(0)
 
-    // PDF: iný súbor než PDF sa neodošle
+    // termín: neplatný dátum má hlášku pri poli a formulár sa neodošle; platný v tvare D. M. RRRR
     await pole(page, 'plocha').fill('68')
+    await pole(page, 'termin').fill('31. 2. 2027')
+    await pole(page, 'termin').press('Enter')
+    await expect(pole(page, 'termin')).toBeFocused()
+    await expect(pole(page, 'termin')).toHaveAttribute('aria-invalid', 'true')
+    await expect(pole(page, 'termin')).toHaveAccessibleDescription('Termín musí byť platný dátum.')
+    await expect(plan(page)).toHaveCount(0)
+    await pole(page, 'termin').fill('1.6.2027')
+    await pole(page, 'termin').press('Tab')
+    await expect(pole(page, 'termin')).toHaveValue('1. 6. 2027')
+
+    // PDF: iný súbor než PDF sa neodošle
     await pole(page, 'pdf').setInputFiles({ name: 'poznamky.txt', mimeType: 'text/plain', buffer: Buffer.from('nie je PDF') })
     await expect(pole(page, 'pdf')).toHaveAccessibleDescription(/^Súbor nie je PDF\./)
     let odoslane = false
@@ -329,8 +369,12 @@ test.describe('AI plán (mock)', () => {
   test('PDF výkres sa odošle s formulárom a AI (mock) z neho odhadne plochu stien', async ({ page }) => {
     await otvorSprievodcu(page)
     await vyplnByt(page)
+    await expect(pole(page, 'pdf').locator('..')).toContainText('Nie je vybraný žiadny súbor')
     await pole(page, 'pdf').setInputFiles({ name: 'vykres.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% E2E výkres\n%%EOF\n') })
     await expect(pole(page, 'pdf')).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(pole(page, 'pdf').locator('..')).toContainText('Vybrať súbor')
+    await expect(pole(page, 'pdf').locator('..')).toContainText('vykres.pdf')
+    await expect(pole(page, 'pdf')).toHaveAccessibleDescription(/vykres\.pdf$/)
     const poziadavka = page.waitForRequest((r) => r.url().endsWith('/api/ai/sprievodca'))
     await vytvorPlan(page)
     expect((await poziadavka).headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/)

@@ -2,6 +2,7 @@
 
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
+import { PoleDatumu } from '@/components/ui/PoleDatumu'
 
 /**
  * Polia formulárov Cenníka – vzhľad polí Nastavení (`Pole` v components/nastavenia/spolocne.tsx: štítok `text-xs`,
@@ -62,6 +63,47 @@ export function PoleCennika({ popis, jednotka, napoveda, chyba, className, ...re
         {jednotka !== undefined && <span className="shrink-0 text-sm text-ink-2">{jednotka}</span>}
       </span>
       <Popisy id={id} napoveda={napoveda} chyba={chyba} />
+    </div>
+  )
+}
+
+export type PoleDatumuCennikaProps = {
+  popis: ReactNode
+  /** `RRRR-MM-DD` alebo text, ktorý pole odovzdalo ako neplatný (overenie formulára ho odmietne) */
+  value: string
+  onChange: (hodnota: string) => void
+  napoveda?: ReactNode
+  chyba?: string | undefined
+  className?: string
+}
+
+/**
+ * Pole dátumu (D. M. RRRR s kalendárom – `PoleDatumu`) v boxe polí cenníka. Neplatný text ide do stavu formulára,
+ * aby ho overenie (rovnaké ako na serveri) odmietlo – nikdy sa ticho nezmení na prázdne (= dnes).
+ */
+export function PoleDatumuCennika({ popis, value, onChange, napoveda, chyba, className }: PoleDatumuCennikaProps) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className={STITOK}>
+        {popis}
+      </label>
+      <PoleDatumu
+        id={id}
+        value={value}
+        onChange={onChange}
+        onNeplatny={onChange}
+        chyba={chyba}
+        aria-describedby={napoveda ? `${id}-n` : undefined}
+        className="mt-1 h-11 rounded-xl bg-card-2 pl-3"
+        triedaChyby={BOX_CHYBA}
+        triedaPola="text-sm"
+      />
+      {napoveda && (
+        <p id={`${id}-n`} className="mt-1 text-xs text-ink-2">
+          {napoveda}
+        </p>
+      )}
     </div>
   )
 }

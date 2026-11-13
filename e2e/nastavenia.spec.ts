@@ -79,6 +79,9 @@ test.describe('Admin', () => {
     await expect(chybaju.getByRole('listitem')).toHaveText(['[LOGO FIRMY]'])
 
     // logo PNG – náhľad hneď po výbere súboru
+    // výber súboru po slovensky; po nahratí sa pole vyprázdni (logo je v náhľade)
+    await expect(page.getByLabel('Nahrať logo')).toHaveAccessibleDescription(/Nie je vybraný žiadny súbor$/)
+    await expect(page.getByLabel('Nahrať logo').locator('..')).toContainText('Vybrať súbor')
     await page.getByLabel('Nahrať logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
     await expect(page.locator('img[data-rz="logo-firmy"]')).toHaveAttribute('src', /^data:image\/png;base64,/)
     await expect(page.getByText('Všetky údaje firmy sú vyplnené')).toBeVisible()

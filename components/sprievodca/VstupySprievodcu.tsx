@@ -1,6 +1,8 @@
 'use client'
 
 import { cx } from '@/components/ui/cx'
+import { PoleDatumu } from '@/components/ui/PoleDatumu'
+import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { POLIA, ZASTUPNY_POZNAMKY, zvolenyNavrh, type ChybyFormulara, type DefiniciaPola, type FormularSprievodcu, type PoleFormulara } from '@/lib/sprievodca/formular'
 
 /** Povinné polia (lib/sprievodca/formular.ts – `overFormular`). */
@@ -12,6 +14,8 @@ export type VstupySprievodcuProps = {
   formular: FormularSprievodcu
   chyby: ChybyFormulara
   chybaSuboru: string | null
+  /** názov vybraného PDF (null = nevybrané) */
+  nazovPdf: string | null
   onZmena: (pole: PoleFormulara, hodnota: string) => void
   onPdf: (subor: File | null) => void
 }
@@ -21,9 +25,10 @@ export type VstupySprievodcuProps = {
  * box `h-11 rounded-xl bg-card-2`, jednotka vpravo. Typ objektu, rozsah a štandard majú pod poľom návrhy na klik
  * (tlačidlá s `aria-pressed`, vyplnia text, ktorý sa dá prepísať) a `datalist` (R35); ostatné polia ukážkový zástupný
  * text. Pribudla Poznámka s nenápadným upozornením, že text a PDF dostane AI (bez osobných údajov klienta).
- * Hláška pri poli: `aria-invalid` + `aria-describedby`, box s červeným obrysom.
+ * Hláška pri poli: `aria-invalid` + `aria-describedby`, box s červeným obrysom. Termín je pole dátumu D. M. RRRR
+ * s kalendárom (`PoleDatumu`), PDF výkres výber súboru po slovensky (`VyberSuboru`) – nezávisle od jazyka prehliadača.
  */
-export function VstupySprievodcu({ formular, chyby, chybaSuboru, onZmena, onPdf }: VstupySprievodcuProps) {
+export function VstupySprievodcu({ formular, chyby, chybaSuboru, nazovPdf, onZmena, onPdf }: VstupySprievodcuProps) {
   return (
     <div className="mt-4 grid grid-cols-2 gap-3">
       {POLIA.map((p) => (
@@ -58,17 +63,14 @@ export function VstupySprievodcu({ formular, chyby, chybaSuboru, onZmena, onPdf 
       <div className="col-span-2">
         <label className="block">
           <span className="block text-xs text-ink-2">PDF výkres</span>
-          <input
+          <VyberSuboru
             data-w="pdf"
-            type="file"
             accept="application/pdf"
+            nazovSuboru={nazovPdf}
             onChange={(e) => onPdf(e.target.files?.[0] ?? null)}
             aria-invalid={chybaSuboru ? true : undefined}
             aria-describedby={[chybaSuboru ? 'rz-w-pdf-chyba' : null, ID_UPOZORNENIA_AI].filter(Boolean).join(' ')}
-            className={cx(
-              'mt-1 block w-full rounded-xl bg-card-2 p-1.5 text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-card file:px-4 file:text-sm file:font-semibold file:text-ink',
-              chybaSuboru && 'ring-2 ring-inset ring-error',
-            )}
+            className={cx('mt-1', chybaSuboru && 'ring-2 ring-inset ring-error')}
           />
         </label>
         {chybaSuboru && (
@@ -83,6 +85,26 @@ export function VstupySprievodcu({ formular, chyby, chybaSuboru, onZmena, onPdf 
 
 function PoleVstupu({ def, hodnota, chyba, onZmena }: { def: DefiniciaPola; hodnota: string; chyba: string | null; onZmena: (v: string) => void }) {
   const id = `rz-w-${def.kluc}`
+  if (def.typ === 'date') {
+    // neplatný text ide do formulára – overenie ho odmietne s hláškou pri poli (nikdy sa ticho nezmení na „bez termínu“)
+    return (
+      <div className="col-span-2 md:col-span-1">
+        <label htmlFor={id} className="block text-xs text-ink-2">
+          {def.stitok}
+        </label>
+        <PoleDatumu
+          id={id}
+          data-w={def.kluc}
+          value={hodnota}
+          onChange={onZmena}
+          onNeplatny={onZmena}
+          chyba={chyba}
+          className="mt-1 h-11 rounded-xl bg-card-2 pl-3"
+          triedaPola="text-sm num"
+        />
+      </div>
+    )
+  }
   return (
     <div className="col-span-2 md:col-span-1">
       <label className="block">

@@ -199,10 +199,22 @@ test.describe('Admin', () => {
     expect(await text(historia(page).first())).toContain('22,50 €')
     await expect(historia(page).first()).toHaveAttribute('data-platna', 'true')
 
-    // budúca cena: zapíše sa, ale platná ostáva dnešná
+    // budúca cena: zapíše sa, ale platná ostáva dnešná; dátum sa píše D. M. RRRR (aj bez medzier), neplatný má hlášku
     const buduca = datumOd(30)
+    const platiOd = panel(page).getByLabel('Platí od', { exact: true })
+    await expect(platiOd).toHaveValue(fd(datumOd(0)))
+    await expect(platiOd).toHaveAttribute('placeholder', 'D. M. RRRR')
     await panel(page).getByLabel('Nákup / m²', { exact: true }).fill('25')
-    await panel(page).getByLabel('Platí od', { exact: true }).fill(buduca)
+    await platiOd.fill('31.2.2027')
+    await platiOd.press('Tab')
+    await expect(platiOd).toHaveAttribute('aria-invalid', 'true')
+    await expect(platiOd).toHaveAccessibleDescription('Dátum zadajte v tvare D. M. RRRR, napríklad 1. 3. 2026.')
+    await expect(panel(page).getByRole('button', { name: 'Vybrať dátum v kalendári' })).toBeFocused()
+    const [rok, mesiac, den] = buduca.split('-').map(Number)
+    await platiOd.fill(`${den}.${mesiac}.${rok}`)
+    await platiOd.press('Tab')
+    await expect(platiOd).toHaveValue(fd(buduca))
+    await expect(platiOd).not.toHaveAttribute('aria-invalid', 'true')
     await panel(page).getByLabel('Zdroj (nepovinné)', { exact: true }).fill('cenník 2027')
     await panel(page).getByRole('button', { name: 'Uložiť cenu' }).click()
     await expect(panel(page).getByText(`Nová cena je uložená a začne platiť ${fd(buduca)}.`)).toBeVisible()
@@ -234,6 +246,24 @@ test.describe('Admin', () => {
     await expect(page).toHaveURL(new RegExp(`hladat=`))
     await expect(riadok(page, nazov)).toContainText(`30,00${NB}€`)
     expect(chyby).toEqual([])
+  })
+
+  test('import: výber súboru po slovensky (Vybrať súbor, názov alebo „Nie je vybraný žiadny súbor“), ovládanie klávesnicou', async ({ page }) => {
+    await otvorCennik(page)
+    await page.getByRole('button', { name: 'Import', exact: true }).click()
+    const vyber = panel(page).locator('[data-rz="vyber-importu"]')
+    const pole = vyber.getByLabel('Súbor cenníka')
+    await expect(pole).toHaveAttribute('type', 'file')
+    await expect(pole).toHaveAttribute('accept', /\.xlsx/)
+    await expect(vyber).toContainText('Vybrať súbor')
+    await expect(vyber).toContainText('Nie je vybraný žiadny súbor')
+    await expect(pole).toHaveAccessibleDescription(/Môžete ho sem aj potiahnuť\. Nie je vybraný žiadny súbor$/)
+    // Shift+Tab zo „Stiahnuť vzor“ na pole súboru – focus na ňom, obrys má viditeľné tlačidlo
+    await panel(page).getByRole('button', { name: 'Stiahnuť vzor' }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(pole).toBeFocused()
+    const obrys = await vyber.getByText('Vybrať súbor', { exact: true }).evaluate((el) => getComputedStyle(el).outlineStyle)
+    expect(obrys).toBe('solid')
   })
 
   test('zmazanie položky: potvrdenie je modálne, Esc aj Nechať zavrú iba potvrdenie (panel ostane) a vrátia focus na „Zmazať“', async ({ page }) => {

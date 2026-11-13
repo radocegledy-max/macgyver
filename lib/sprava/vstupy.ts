@@ -6,7 +6,7 @@
 import { z } from '@/lib/zod'
 import { POLIA_UDAJOV_CENNIKA } from '@/lib/cennik/polozka'
 import type { Cislo } from '@/lib/kalkulacia'
-import { parseNum } from '@/lib/kalkulacia/format'
+import { parseDatum, parseNum } from '@/lib/kalkulacia/format'
 import { cislo, d, D, STO } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import { rozpoctySchema } from '@/lib/nastavenia/vstupy'
@@ -37,20 +37,9 @@ export const modulKodSchema = z.string().refine((k) => KODY_MODULOV.includes(k),
 
 const text = (max: number, nazov: string) => z.string().max(max, { error: `${nazov} smie mať najviac ${max} znakov.` })
 
-/** Platný dátum `YYYY-MM-DD`; pripúšťa aj „12. 11. 2026“ / „12.11.2026“. */
+/** Platný dátum `YYYY-MM-DD`; pripúšťa aj „12. 11. 2026“ / „12.11.2026“ (formátovač `parseDatum`, ako pole dátumu). */
 export function datumZTextu(vstup: string): string | null {
-  const t = vstup.trim()
-  let r: number, m: number, dd: number
-  let x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
-  if (x) [r, m, dd] = [Number(x[1]), Number(x[2]), Number(x[3])]
-  else {
-    x = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(t)
-    if (!x) return null
-    ;[dd, m, r] = [Number(x[1]), Number(x[2]), Number(x[3])]
-  }
-  const datum = new Date(Date.UTC(r, m - 1, dd))
-  if (datum.getUTCFullYear() !== r || datum.getUTCMonth() !== m - 1 || datum.getUTCDate() !== dd) return null
-  return datum.toISOString().slice(0, 10)
+  return parseDatum(vstup)
 }
 
 export const datumSchema = z.string().transform((t, ctx) => {
