@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { vzorovaZakazkaZExcelu } from './import'
 import { citajSubor } from './testy/data'
-import {
-  MODULY,
-  POPISY_MODULOV,
-  SKUPINY,
-  TRASY,
-  bezPosunuDokumentu,
-  cisloNaDveMiesta,
-  jeTrasaPrekrytia,
-  modulPodlaCisla,
-  modulPodlaKodu,
-  predvolenyPopis,
-  skupina,
-} from './moduly'
+import { MODULY, SKUPINY, TRASY, cisloNaDveMiesta, modulPodlaCisla, modulPodlaKodu, skupina } from './moduly'
 
 describe('katalóg modulov', () => {
   it('18 modulov s číslami 1–18 a jedinečnými kódmi (R19)', () => {
@@ -40,31 +28,6 @@ describe('katalóg modulov', () => {
     expect(cisloNaDveMiesta(1)).toBe('01')
     expect(cisloNaDveMiesta(19)).toBe('19')
     expect(TRASY.modul('stavba-praca')).toBe('/modul/stavba-praca')
-    expect(jeTrasaPrekrytia('/modul/okna')).toBe(true)
-    expect(jeTrasaPrekrytia('/zhrnutie')).toBe(true)
-    expect(jeTrasaPrekrytia('/')).toBe(false)
-    expect(jeTrasaPrekrytia('/vymery')).toBe(false)
-  })
-
-  it('predvolené popisy dlaždíc: každý z 18 konfigurátorov má jednu krátku vetu (najviac dva riadky dlaždice)', () => {
-    expect(Object.keys(POPISY_MODULOV).sort()).toEqual(MODULY.map((m) => m.kod).sort())
-    for (const m of MODULY) {
-      const p = predvolenyPopis(m.kod)
-      expect(p, m.kod).toMatch(/^[A-ZÁČĎÉÍĽĹŇÓÔŔŠŤÚÝŽ].+\.$/)
-      // 2 riadky × ~32 znakov pri najužšej dlaždici (5 stĺpcov pri 1 280 px)
-      expect(p.length, m.kod).toBeLessThanOrEqual(64)
-      expect(p, m.kod).not.toMatch(/[€%]/)
-    }
-    expect(predvolenyPopis('neexistuje')).toBe('')
-  })
-
-  it('dokument sa neposúva pri otvorení prekrytia a pri návrate z neho na rozcestník', () => {
-    expect(bezPosunuDokumentu('/', '/zhrnutie')).toBe(true)
-    expect(bezPosunuDokumentu('/vymery', '/modul/okna')).toBe(true)
-    expect(bezPosunuDokumentu('/modul/okna', '/')).toBe(true)
-    expect(bezPosunuDokumentu('/zhrnutie', '/')).toBe(true)
-    expect(bezPosunuDokumentu('/vymery', '/')).toBe(false)
-    expect(bezPosunuDokumentu('/', '/vymery')).toBe(false)
   })
 })
 

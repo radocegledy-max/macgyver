@@ -1,12 +1,12 @@
 /**
- * Klávesnica na rozcestníku (rozbor §5.9) – čisté funkcie.
- *
- * - šípky medzi dlaždicami (Main:1201–1216): ←/→ predchádzajúca/ďalšia v poradí DOM; ↑/↓ najbližšia dlaždica
- *   aspoň 20 px vyššie/nižšie, skóre `dy × 3 + |dx|` (dx medzi stredmi);
- * - číslice otvárajú moduly (Main:1194–1199): „1“ čaká 600 ms na druhú číslicu (10–18), iná číslica alebo
- *   dve číslice otvoria hneď; mimo 1–18 nič.
+ * Klávesnica medzi dlaždicami kroku 1 Konfigurátory (rozbor §5.9) – čisté funkcie: šípky medzi dlaždicami
+ * (Main:1201–1216): ←/→ predchádzajúca/ďalšia v poradí DOM; ↑/↓ najbližšia dlaždica aspoň 20 px vyššie/nižšie,
+ * skóre `dy × 3 + |dx|` (dx medzi stredmi). Číselné skratky doterajšieho rozcestníka (1 – 18 otvorí konfigurátor)
+ * sú zrušené – krok 1 iba vyberá, nikam nenaviguje (Koncept 3 §4.2).
  */
-import type { Obdlznik } from '@/lib/anim/prechod'
+
+/** Obdĺžnik dlaždice v okne (`getBoundingClientRect`). */
+export type Obdlznik = { left: number; top: number; right: number; bottom: number }
 
 export const SIPKY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] as const
 export type Sipka = (typeof SIPKY)[number]
@@ -35,33 +35,4 @@ export function dalsiaDlazdica(kluc: Sipka, aktualna: number, dlazdice: readonly
     }
   })
   return najlepsia
-}
-
-/** Čakanie na druhú číslicu po „1“ (ms). */
-export const CAKANIE_NA_CISLICU = 600
-
-export type VysledokCislice = {
-  /** rozpísané číslice (čaká sa na ďalšiu) */
-  zasobnik: string
-  /** číslo modulu na otvorenie (1–18), alebo null */
-  otvor: number | null
-  /** true = spustiť časovač; po ňom zavolať `dokonciCislice(zasobnik)` */
-  cakaj: boolean
-}
-
-function dokonci(zasobnik: string, maxModul: number): number | null {
-  const n = Number.parseInt(zasobnik, 10)
-  return n >= 1 && n <= maxModul ? n : null
-}
-
-/** Spracuje stlačenú číslicu `0`–`9` so zásobníkom z predchádzajúceho stlačenia. */
-export function spracujCislicu(zasobnik: string, cislica: string, maxModul = 18): VysledokCislice {
-  const z = zasobnik + cislica
-  if (z.length >= 2 || z !== '1') return { zasobnik: '', otvor: dokonci(z, maxModul), cakaj: false }
-  return { zasobnik: z, otvor: null, cakaj: true }
-}
-
-/** Po uplynutí čakania: otvor modul zo zásobníka („1“). */
-export function dokonciCislice(zasobnik: string, maxModul = 18): number | null {
-  return zasobnik ? dokonci(zasobnik, maxModul) : null
 }
