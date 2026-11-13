@@ -9,6 +9,7 @@ import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { fcislo, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { udajePolozky } from '@/lib/konfigurator/udaje'
 import { TRASY } from '@/lib/moduly'
+import { trasaKonfiguratora } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
 import { archivujPolozkyCennika, detailPolozkyCennika, duplikujPolozkuCennika, upravPolozkuCennika, zalozPolozkuCennika, zmazPolozkuCennika } from '@/lib/sprava/akcie'
 import type { DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
@@ -32,7 +33,7 @@ import { FormularUdajov } from './FormularUdajov'
 import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
 import { Panel } from './Panel'
 import { NADPIS_BLOKU } from './polia'
-import { cisloModulu, nazovModulu, nazovSekcie, skupinaModulu, textPouzitia } from './stav'
+import { cisloModulu, nazovModulu, nazovSekcie, skupinaModulu, textPouzitia, textPouzitiaVZostavach } from './stav'
 
 /** Čo je v paneli: položka (s cieľom focusu) alebo nová položka. */
 export type CielPanela = { druh: 'polozka'; id: string; fokus?: 'cena' | 'nazov' } | { druh: 'nova' }
@@ -243,7 +244,7 @@ function DetailPanela({
                 <Button variant="secondary" size="sm" onClick={() => void archivuj()} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                   {p.aktivna ? 'Archivovať' : 'Obnoviť'}
                 </Button>
-                {p.pouzitaVZakazkach === 0 && !mazanie && (
+                {p.pouzitaVZakazkach === 0 && p.pouzitaVZostavach === 0 && !mazanie && (
                   <Button variant="plain" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                     Zmazať
                   </Button>
@@ -254,7 +255,7 @@ function DetailPanela({
                   <p id={`${nadpisId}-z`} className="text-sm font-semibold">
                     Zmazať položku „{p.nazov}“ natrvalo aj s históriou cien?
                   </p>
-                  <p className="mt-1 text-sm">Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju.</p>
+                  <p className="mt-1 text-sm">Nepoužíva ju žiadna zákazka ani zostava. Ak ju chcete iba skryť, archivujte ju.</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button size="sm" autoFocus onClick={() => void zmaz()}>
                       Zmazať natrvalo
@@ -267,7 +268,11 @@ function DetailPanela({
               )}
               <p className="mt-2 text-xs text-ink-2">
                 Kópia dostane „(kópia)“ v názve, bez kódu a s dnešnou cenou. Archivovaná položka ostane v histórii aj v zákazkách, len sa už neponúka.
-                {p.pouzitaVZakazkach === 0 ? ' Položku, ktorú nemá žiadna zákazka, môžete aj zmazať.' : ''}
+                {p.pouzitaVZakazkach === 0 && p.pouzitaVZostavach === 0
+                  ? ' Položku, ktorú nemá žiadna zákazka ani zostava, môžete aj zmazať.'
+                  : p.pouzitaVZostavach > 0
+                    ? ' Položka zo zostavy sa nedá zmazať – archivovanú zostava pri použití vynechá.'
+                    : ''}
               </p>
               <RiadokStavu hlasenie={hlasenieAkcii} />
             </section>
@@ -305,6 +310,23 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
         </ul>
       )}
       {pocet > 0 && <p className="mt-1 text-xs text-ink-2">Zmena cenníka zákazky nezmení – ceny v nich ostávajú, kým ich rozpočtár neaktualizuje.</p>}
+      {(detail ? detail.zostavy.length : p.pouzitaVZostavach) > 0 && (
+        <div data-rz="zostavy-polozky" className="mt-3">
+          <h4 className="text-xs font-semibold text-ink-2">{textPouzitiaVZostavach(detail ? detail.zostavy.length : p.pouzitaVZostavach)}</h4>
+          {detail && (
+            <ul className="mt-1 flex flex-col">
+              {detail.zostavy.map((z) => (
+                <li key={z.id}>
+                  <Link href={`${trasaKonfiguratora(z.modulKod)}#zostavy`} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm hover:bg-card-2">
+                    <span className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{z.nazov}</span>
+                    <span className="shrink-0 text-xs text-ink-2">{nazovModulu(z.modulKod)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   )
 }

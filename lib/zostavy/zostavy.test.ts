@@ -435,6 +435,7 @@ describe('texty', () => {
     expect(textZdroja(z)).toBe(`z výmery Steny 182,40${NB}m²`)
     expect(textZdroja({ ...z, naviazana: false, nazov: 'Podlahy', hodnota: '54.2', koeficient: '1.1' })).toBe(`Podlahy 54,20${NB}m² × 1,1`)
     expect(textZdroja({ ...z, hodnota: null })).toBe('z výmery Steny —')
+    expect(textZdroja({ ...z, hodnota: null, naviazana: false })).toBeNull()
     expect(textZdroja({ druh: 'pevne' })).toBeNull()
     expect(textZdroja({ druh: 'cennik' })).toBeNull()
 

@@ -324,6 +324,11 @@ export function textPouzitia(n: number): string {
   return `Použitá v ${n === 1 ? '1 zákazke' : `${n}${NB}zákazkách`}`
 }
 
+/** „V 2 zostavách konfigurátorov“ (položku zo zostavy nemožno zmazať). */
+export function textPouzitiaVZostavach(n: number): string {
+  return `V ${n === 1 ? '1 zostave' : `${n}${NB}zostavách`} konfigurátorov`
+}
+
 /** Karta Cenník na úvodnej stránke Správy: „349 položiek · 67 bez ceny“. */
 export function textPoctuCennika(spolu: number, bezCeny: number): string {
   if (spolu === 0) return 'Zatiaľ bez položiek'

@@ -1,0 +1,421 @@
+'use client'
+
+import Link from 'next/link'
+import { useId, useMemo, useState } from 'react'
+import { buttonClass } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { eur, fq, mjL, NB, parseNum, plural, type Cislo, type VysledokPolozky } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { krokMnozstva } from '@/lib/konfigurator/vyber'
+import { TRASY } from '@/lib/moduly'
+import { naPresnost } from '@/lib/operacie'
+import { vRozsahu } from '@/lib/operacie/cisla'
+import type { Zostava } from '@/lib/sprava/typy'
+import { useObchod, useRozpocet } from '@/lib/store/react'
+import {
+  novaPolozkaZRiadku,
+  operacieZostavy,
+  predvoleneVolby,
+  rozvinZostavu,
+  suhrnVyberu,
+  textPridania,
+  textUpozornenia,
+  textVynechania,
+  textZdroja,
+  vybraneRiadky,
+  vyberRiadok,
+  vymeryNavrhu,
+  zmenMnozstvo,
+  type DoplnenaVymera,
+  type RiadokZostavy,
+  type VolbyZostavy,
+} from '@/lib/zostavy'
+import { useKonfigurator } from '../KonfiguratorKontext'
+import { useDataVyberu } from './DataVyberu'
+import { UdajePolozky } from './KartyVyberu'
+import { PanelKonfiguratora } from './PanelKonfiguratora'
+import { Stepper } from './Stepper'
+
+export type VysledokPridaniaZostavy = { nazov: string; polozky: string[] }
+
+/** Akcia v tvare odkazu farbou skupiny (ako v kartách cenníka). */
+const AKCIA = 'inline-flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-semibold text-(--g-ink) hover:bg-card-2'
+
+/** Hodnota výmery z poľa panela (nezáporné číslo na 3 desatinné miesta); prázdne = null, neplatné = 'chyba'. */
+function hodnotaVymery(text: string | undefined): Cislo | null | 'chyba' {
+  if (text === undefined || text.trim() === '') return null
+  const num = parseNum(text)
+  if (num === null || d(num).isNeg()) return 'chyba'
+  const h = naPresnost(num, 'vymera')
+  return vRozsahu(h, 'vymera') ? h : 'chyba'
+}
+
+/** Množstvo z poľa steppera; prázdne = bez množstva, neplatné = bez zmeny (undefined). */
+function mnozstvoZPola(text: string): Cislo | null | undefined {
+  if (text.trim() === '') return null
+  const num = parseNum(text)
+  if (num === null || d(num).isNeg()) return undefined
+  const q = naPresnost(num, 'mnozstvo')
+  return vRozsahu(q, 'mnozstvo') ? q : undefined
+}
+
+/**
+ * Panel zostavy v pohľade Konfigurátor: riadky zostavy so zaškrtávacím poľom (alternatívy ako „jedna zo skupiny“),
+ * množstvom podľa pravidla (stepper, pri väzbe čip „z výmery …“, pri koeficiente tichý riadok výpočtu), predajom / MJ
+ * a sumou riadku (počíta engine), stavmi riadku a živým súčtom; výmery, ktoré zákazka nemá, sa dajú doplniť priamo
+ * tu (pridajú sa so zostavou) alebo na stránke Výmery (návrat do panela). „Pridať do ponuky“ = jedna dávka operácií
+ * (jedno Späť vráti celú zostavu).
+ */
+export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava; onZavri: () => void; onPridana: (v: VysledokPridaniaZostavy) => void }) {
+  const obchod = useObchod()
+  const { kod, katalog } = useKonfigurator()
+  const data = useDataVyberu()
+  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
+  const vymeryZakazky = useRozpocet((s) => s.rozpocet.vymery)
+  const idVymer = useId()
+
+  const kontext = useMemo(
+    () => ({ cennik: data.cennikPodlaId, polozkyModulu: modul?.polozky ?? [], vymery: vymeryZakazky, bezneVymery: data.bezneVymery }),
+    [data.cennikPodlaId, data.bezneVymery, modul?.polozky, vymeryZakazky],
+  )
+  // návrh nad výmerami zákazky – z neho sú polia chýbajúcich výmer (nezmiznú počas písania) a predvolené voľby
+  const zaklad = useMemo(() => rozvinZostavu(zostava, kontext), [zostava, kontext])
+  const [texty, setTexty] = useState<Record<string, string>>({})
+  const doplnene = useMemo<DoplnenaVymera[]>(
+    () =>
+      zaklad.chybajuceVymery.flatMap((ch) => {
+        const h = hodnotaVymery(texty[ch.kod])
+        return h === null || h === 'chyba' ? [] : [{ ...ch, hodnota: h }]
+      }),
+    [zaklad.chybajuceVymery, texty],
+  )
+  const vymery = useMemo(() => vymeryNavrhu(vymeryZakazky, doplnene), [vymeryZakazky, doplnene])
+  const navrh = useMemo(() => (doplnene.length > 0 ? rozvinZostavu(zostava, { ...kontext, vymery }) : zaklad), [doplnene.length, zostava, kontext, vymery, zaklad])
+  const [volby, setVolby] = useState<VolbyZostavy>(() => predvoleneVolby(zaklad))
+  const [chyba, setChyba] = useState<string | null>(null)
+
+  const vybrane = vybraneRiadky(navrh, volby)
+  // polia chýbajúcich výmer: iba tie, ktoré potrebuje zaškrtnutý riadok (alebo sú už vyplnené)
+  const potrebne = new Set(vybrane.flatMap((v) => (v.riadok.zdroj.druh === 'vymera' && v.mnozstvo === null ? [v.riadok.zdroj.kod] : [])))
+  const polaVymer = zaklad.chybajuceVymery.filter((ch) => potrebne.has(ch.kod) || (texty[ch.kod] ?? '') !== '')
+  // výsledky riadkov (aj nezaškrtnutých – predaj / MJ a suma pri zvolenom množstve) a súčet vybraných počíta engine
+  const vsetky = vybraneRiadky(navrh, Object.fromEntries(navrh.riadky.map((r) => [r.id, { ...(volby[r.id] ?? {}), vybrana: true }])))
+  const vysledky = modul ? suhrnVyberu(modul, vymery, vsetky.map((v) => novaPolozkaZRiadku(v, v.riadok.id))).polozky : {}
+  const suhrn = modul ? suhrnVyberu(modul, vymery, vybrane.map((v) => novaPolozkaZRiadku(v, v.riadok.id))) : null
+  if (!modul) return null
+
+  const pridaj = () => {
+    if (vybrane.length === 0) return
+    const p = operacieZostavy(obchod.stav().rozpocet, kod, data.cennik?.sekcie ?? null, vybrane, doplnene, () => globalThis.crypto.randomUUID())
+    if (!p) return
+    const v = obchod.vykonaj(p.operacie)
+    if (!v.ok) {
+      setChyba(`Zostavu sa nepodarilo pridať: ${v.chyba}`)
+      return
+    }
+    onPridana({ nazov: zostava.nazov, polozky: p.polozky })
+  }
+
+  // skupiny alternatív v poradí prvej položky; samostatné riadky medzi nimi
+  const bloky: ({ druh: 'riadok'; r: RiadokZostavy } | { druh: 'skupina'; kluc: string; nazov: string; riadky: RiadokZostavy[] })[] = []
+  for (const r of navrh.riadky) {
+    if (r.skupina === null) bloky.push({ druh: 'riadok', r })
+    else {
+      const b = bloky.find((x) => x.druh === 'skupina' && x.kluc === r.skupina)
+      if (b && b.druh === 'skupina') b.riadky.push(r)
+      else bloky.push({ druh: 'skupina', kluc: r.skupina, nazov: r.nazovSkupiny ?? r.skupina, riadky: [r] })
+    }
+  }
+  // focus po otvorení: prvé pole chýbajúcej výmery, inak výber prvej položky
+  const spolocne = { volby, vysledky, setVolby, navrh, prvy: polaVymer.length === 0 ? (navrh.riadky[0]?.id ?? null) : null }
+
+  return (
+    <PanelKonfiguratora
+      nadtitul={`Zostava · ${katalog.nazov}`}
+      nadpis={zostava.nazov}
+      podnadpis={zostava.popis || undefined}
+      skupina={katalog.skupina}
+      onZavri={onZavri}
+      rz="panel-zostavy"
+      pata={
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1 basis-40" data-rz="suhrn-zostavy">
+            <p className="text-[13px] text-ink-2">Spolu predaj bez DPH</p>
+            <p className="font-display text-xl font-bold leading-7 whitespace-nowrap num">{eur(suhrn?.predaj.zaokruhlene ?? '0')}</p>
+            {suhrn && (suhrn.bezCeny > 0 || suhrn.bezMnozstva > 0) && (
+              <p className="text-xs font-medium text-warn-ink">
+                {[suhrn.bezCeny > 0 ? `${suhrn.bezCeny}${NB}bez ceny` : null, suhrn.bezMnozstva > 0 ? `${suhrn.bezMnozstva}${NB}bez množstva` : null].filter(Boolean).join(' · ')}{' '}
+                – do súčtu nevstupujú
+              </p>
+            )}
+          </div>
+          <button type="button" data-rz="pridat-zostavu" onClick={pridaj} disabled={vybrane.length === 0} className={buttonClass({ variant: 'primary', size: 'md', className: 'shrink-0' })}>
+            <Icon name="plus" size={14} />
+            {textPridania(vybrane.length)}
+          </button>
+          {chyba && (
+            <p role="alert" className="w-full text-[13px] font-medium text-error">
+              {chyba}
+            </p>
+          )}
+        </div>
+      }
+    >
+      {navrh.vynechane.length > 0 && (
+        <div role="note" className="mb-3 rounded-2xl bg-warn-soft px-3 py-2.5 text-[13px] text-warn-ink" data-rz="vynechane-zostavy">
+          <p className="font-semibold">{plural(navrh.vynechane.length, 'položka sa vynechá', 'položky sa vynechajú', 'položiek sa vynechá')}:</p>
+          <ul className="mt-0.5">
+            {navrh.vynechane.map((v) => (
+              <li key={v.id} className="wrap-anywhere">
+                {v.nazov} – {textVynechania(v.dovod)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {polaVymer.length > 0 && (
+        <section aria-labelledby={idVymer} className="mb-3 rounded-2xl bg-card-2 p-3" data-rz="chybajuce-vymery">
+          <h3 id={idVymer} className="text-sm font-semibold">
+            Výmery zákazky
+          </h3>
+          <p className="mt-0.5 text-[13px] text-ink-2">
+            Zostava počíta množstvo z výmer, ktoré zákazka ešte nemá. Zadajte ich – pridajú sa do zákazky spolu so zostavou. Inak doplňte množstvá pri
+            položkách.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {polaVymer.map((ch, i) => {
+              const h = hodnotaVymery(texty[ch.kod])
+              return (
+                <PoleVymery
+                  key={ch.kod}
+                  prve={i === 0}
+                  nazov={ch.nazov}
+                  mj={ch.mj}
+                  text={texty[ch.kod] ?? ''}
+                  chyba={h === 'chyba' ? 'Zadajte číslo, napr. 72,8.' : null}
+                  onZmena={(t) => setTexty((x) => ({ ...x, [ch.kod]: t }))}
+                />
+              )
+            })}
+          </div>
+          <p className="mt-2 text-[13px] text-ink-2">
+            Odvodené výmery a ostatné nastavíte na stránke{' '}
+            <Link
+              href={TRASY.vymeryZKonfiguratora(kod, { zostava: zostava.id, mj: polaVymer[0]?.mj })}
+              data-rz="doplnit-vymery"
+              className="font-semibold text-ink underline underline-offset-2"
+            >
+              Doplniť výmery
+            </Link>
+            .
+          </p>
+        </section>
+      )}
+
+      {navrh.riadky.length === 0 ? (
+        <p className="rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">V zostave nie je nič, čo cenník tohto konfigurátora ponúka.</p>
+      ) : (
+        <ul className="flex flex-col gap-2" aria-label="Položky zostavy">
+          {bloky.map((b) =>
+            b.druh === 'riadok' ? (
+              <RiadokPanela key={b.r.id} r={b.r} {...spolocne} />
+            ) : (
+              <li key={`s:${b.kluc}`}>
+                <SkupinaAlternativ kluc={b.kluc} nazov={b.nazov} riadky={b.riadky} {...spolocne} />
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </PanelKonfiguratora>
+  )
+}
+
+function PoleVymery({ nazov, mj, text, chyba, prve, onZmena }: { nazov: string; mj: string; text: string; chyba: string | null; prve: boolean; onZmena: (t: string) => void }) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs text-ink-2">
+        {nazov} ({mjL(mj)})
+      </label>
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        value={text}
+        onChange={(e) => onZmena(e.currentTarget.value)}
+        placeholder="napr. 72,8"
+        {...(prve ? { 'data-autofocus': '' } : {})}
+        aria-invalid={chyba ? true : undefined}
+        aria-describedby={chyba ? `${id}-c` : undefined}
+        className={cx('mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm num', chyba && 'ring-2 ring-inset ring-error')}
+      />
+      {chyba && (
+        <p id={`${id}-c`} className="mt-1 text-xs font-medium text-error">
+          {chyba}
+        </p>
+      )}
+    </div>
+  )
+}
+
+type Spolocne = {
+  /** riadok, ktorého výber dostane focus po otvorení panela */
+  prvy: string | null
+  volby: VolbyZostavy
+  vysledky: Readonly<Record<string, VysledokPolozky>>
+  setVolby: (f: (v: VolbyZostavy) => VolbyZostavy) => void
+  navrh: Parameters<typeof vyberRiadok>[0]
+}
+
+/** Alternatívy „vyberte jednu“: prepínače v skupine + „Žiadnu z nich“. */
+function SkupinaAlternativ({ kluc, nazov, riadky, ...s }: Spolocne & { kluc: string; nazov: string; riadky: RiadokZostavy[] }) {
+  const id = useId()
+  const ziadna = riadky.every((r) => !(s.volby[r.id]?.vybrana ?? r.vybrana))
+  return (
+    <fieldset className="rounded-2xl border border-line p-2" data-skupina-zostavy={kluc}>
+      <legend className="px-1.5 text-[13px] font-semibold text-ink-2">Vyberte jednu: {nazov}</legend>
+      <ul className="flex flex-col gap-2">
+        {riadky.map((r) => (
+          <RiadokPanela key={r.id} r={r} skupina={{ meno: id, kluc }} {...s} />
+        ))}
+        <li className="flex min-h-11 items-center gap-3 rounded-2xl px-3">
+          <input
+            id={`${id}-ziadna`}
+            type="radio"
+            name={id}
+            checked={ziadna}
+            onChange={() => s.setVolby((v) => vyberRiadok(s.navrh, v, null, false, kluc))}
+            className="size-5 shrink-0 accent-(--g-ink)"
+          />
+          <label htmlFor={`${id}-ziadna`} className="text-sm text-ink-2">
+            Žiadnu z nich
+          </label>
+        </li>
+      </ul>
+    </fieldset>
+  )
+}
+
+/** Riadok panela: výber, názov a údaje, množstvo (stepper alebo čip výmery), predaj / MJ, suma a stav riadku. */
+function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy }: Spolocne & { r: RiadokZostavy; skupina?: { meno: string; kluc: string } }) {
+  const { kod } = useKonfigurator()
+  const id = useId()
+  const p = r.polozka
+  const volba = volby[r.id] ?? { vybrana: r.vybrana }
+  const rucne = volba.mnozstvo !== undefined
+  const naviazana = !rucne && r.vazba !== null
+  const mnozstvo = rucne ? (volba.mnozstvo ?? null) : r.mnozstvo
+  const mj = naviazana ? r.mj : p.mj
+  const v = vysledky[r.id]
+  const zdroj = textZdroja(r.zdroj)
+  const upozornenia = r.upozornenia.filter((u) => !(rucne && (u === 'chybaVymera' || u === 'nesuladMj')))
+  const nastav = (q: Cislo | null | undefined) => setVolby((x) => zmenMnozstvo(x, r, q))
+
+  return (
+    <li data-riadok-zostavy={r.id} className={cx('rounded-2xl p-3', volba.vybrana ? 'bg-(--g-soft)' : 'bg-card-2')}>
+      <div className="flex items-start gap-3">
+        <input
+          id={id}
+          type={skupina ? 'radio' : 'checkbox'}
+          name={skupina?.meno}
+          checked={volba.vybrana}
+          onChange={(e) => {
+            const zaskrtnute = e.currentTarget.checked
+            setVolby((x) => vyberRiadok(navrh, x, r.id, zaskrtnute))
+          }}
+          aria-describedby={upozornenia.length > 0 ? `${id}-u` : undefined}
+          {...(prvy === r.id ? { 'data-autofocus': '' } : {})}
+          className="mt-0.5 size-5 shrink-0 accent-(--g-ink)"
+        />
+        <div className="min-w-0 flex-1">
+          <label htmlFor={id} className="block text-[15px] font-semibold leading-6 wrap-break-word">
+            {p.nazov}
+          </label>
+          <UdajePolozky kod={kod} udaje={p.udaje} />
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:pl-8">
+        {naviazana ? (
+          <span className="inline-flex h-11 max-w-full items-center rounded-xl bg-card pl-3 text-sm text-(--g-ink)" data-rz="z-vymery-zostavy">
+            <span className="min-w-0 truncate font-medium">↔ {r.zdroj.druh === 'vymera' ? r.zdroj.nazov : r.vazba}</span>
+            <span className="ml-2 font-semibold whitespace-nowrap num">
+              {mnozstvo === null ? '—' : fq(mnozstvo, mj)}
+              {NB}
+              {mjL(mj)}
+            </span>
+            <button
+              type="button"
+              onClick={() => nastav(r.mnozstvo)}
+              aria-label={`Zadať množstvo ručne – ${p.nazov}`}
+              title="Zadať množstvo ručne (bez väzby na výmeru)"
+              className="ml-1 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-card-2"
+            >
+              <Icon name="zavriet" size={14} />
+            </button>
+          </span>
+        ) : (
+          <Stepper
+            kluc={`zq:${r.id}`}
+            hodnota={fq(mnozstvo, mj)}
+            mj={mjL(mj)}
+            nazov={p.nazov}
+            bezMnozstva={mnozstvo === null && volba.vybrana}
+            readOnly={false}
+            onKrok={(smer, text) => {
+              const z = mnozstvoZPola(text)
+              const q = krokMnozstva(z === undefined ? mnozstvo : z, smer)
+              if (q === 'bezZmeny') return
+              if (q === null) setVolby((x) => vyberRiadok(navrh, x, r.id, false))
+              else nastav(q)
+            }}
+            onPotvrd={(text) => {
+              const q = mnozstvoZPola(text)
+              if (q === undefined) return
+              if (q !== null && d(q).isZero()) setVolby((x) => vyberRiadok(navrh, x, r.id, false))
+              else nastav(q)
+            }}
+          />
+        )}
+        <span className="ml-auto px-1 text-right">
+          <span className="block font-display text-base font-bold whitespace-nowrap num">{v?.bezCeny ? <Chip tone="missing">bez ceny</Chip> : eur(v?.predaj ?? null)}</span>
+          {v && !v.bezCeny && (
+            <span className="block text-xs leading-4 text-ink-2 whitespace-nowrap num">
+              {eur(v.predajMj)} / {mjL(mj)}
+            </span>
+          )}
+        </span>
+      </div>
+      {(zdroj && !naviazana) || rucne ? (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2 md:pl-8">
+          {zdroj && !naviazana && !rucne && (
+            <span data-rz="vypocet-zostavy">
+              {zdroj}
+              {r.zdroj.druh === 'vymera' && r.mnozstvo !== null && ' – pri zmene výmery sa neprepočíta'}
+            </span>
+          )}
+          {rucne && <span>Množstvo zadané ručne.</span>}
+          {rucne && (
+            <button type="button" onClick={() => nastav(undefined)} className={AKCIA}>
+              {r.vazba !== null ? 'Naviazať na výmeru' : r.zdroj.druh === 'vymera' ? 'Podľa výmery' : 'Podľa zostavy'}
+              <span className="sr-only"> – {p.nazov}</span>
+            </button>
+          )}
+        </p>
+      ) : null}
+      {upozornenia.length > 0 && (
+        <ul id={`${id}-u`} className="mt-1 flex flex-col gap-0.5 md:pl-8">
+          {upozornenia.map((u) => (
+            <li key={u} className={cx('text-[13px]', u === 'uzVPonuke' ? 'text-ink-2' : 'font-medium text-warn-ink')} data-upozornenie={u}>
+              {textUpozornenia(u, r)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}

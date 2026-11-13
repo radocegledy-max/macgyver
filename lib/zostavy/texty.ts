@@ -20,11 +20,12 @@ export function textPravidla(pravidlo: PravidloMnozstva, mj: string, nazovVymery
 }
 
 /**
- * Čip zdroja množstva pri riadku panela: väzba „z výmery Plocha stien 182,40 m²“, koeficient „Podlahy 54,20 m² × 1,1“
- * (bez hodnoty „—“); pevné a cenníkové množstvo čip nemajú (null).
+ * Čip zdroja množstva pri riadku panela: väzba „z výmery Plocha stien 182,40 m²“ (bez hodnoty „—“), koeficient
+ * „Podlahy 54,20 m² × 1,1“; pevné a cenníkové množstvo a výpočet z výmery, ktorá chýba, čip nemajú (null – povie to
+ * upozornenie riadku).
  */
 export function textZdroja(zdroj: ZdrojMnozstva): string | null {
-  if (zdroj.druh !== 'vymera') return null
+  if (zdroj.druh !== 'vymera' || (!zdroj.naviazana && zdroj.hodnota === null)) return null
   const hodnota = zdroj.hodnota === null ? '—' : `${fq(zdroj.hodnota, zdroj.mj)}${NB}${mjL(zdroj.mj)}`
   if (zdroj.naviazana) return `z výmery ${zdroj.nazov} ${hodnota}`
   return `${zdroj.nazov} ${hodnota} × ${textKoeficientu(zdroj.koeficient)}`

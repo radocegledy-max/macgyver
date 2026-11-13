@@ -17,6 +17,7 @@ import {
   stavZAdresy,
   textPoctuCennika,
   textPouzitia,
+  textPouzitiaVZostavach,
   textPrazdneho,
   textRabatu,
   textRozsahu,
@@ -213,6 +214,8 @@ describe('texty', () => {
     expect(t(textPouzitia(3))).toBe('Použitá v 3 zákazkách')
     expect(textPouzitia(1)).toBe('Použitá v 1 zákazke')
     expect(textPouzitia(0)).toBe('Zatiaľ nie je v žiadnej zákazke')
+    expect(textPouzitiaVZostavach(1)).toBe('V 1 zostave konfigurátorov')
+    expect(t(textPouzitiaVZostavach(2))).toBe('V 2 zostavách konfigurátorov')
   })
 
   it('ceny, rabat a zdroj', () => {

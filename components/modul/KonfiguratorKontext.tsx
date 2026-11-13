@@ -61,6 +61,9 @@ export type HodnotaKonfiguratora = {
   /** hľadanie v cenníku modulu (Konfigurátor) – skok na položku ho vymaže, aby bola položka vidieť */
   dotaz: string
   nastavDotaz: (d: string) => void
+  /** id zostavy s otvoreným panelom v Konfigurátore (aj po návrate z Výmer zákazky); null = zatvorený */
+  zostava: string | null
+  nastavZostavu: (id: string | null) => void
   /** otvorené sekcie (id) */
   otvorene: ReadonlySet<string>
   /** prepne sekciu; pri otvorení klikom sa rozbalí animáciou (vracia, či je otvorená) */
@@ -134,6 +137,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
   const [poslednyInterny, setPoslednyInterny] = useState<Exclude<Pohlad, 'klient'>>(pociatocnyPohlad === 'tabulka' ? 'tabulka' : 'konfigurator')
   const [krok, nastavKrok] = useState<VybranyKrok | null>(null)
   const [dotaz, nastavDotaz] = useState('')
+  const [zostava, nastavZostavu] = useState<string | null>(null)
   // adresa so `?pohlad=` (odkaz, Späť v prehliadači na inú stránku) – iný pohľad v adrese (Link na ten istý modul) prepne
   const [predoslyPociatocny, setPredoslyPociatocny] = useState(pociatocnyPohlad)
   if (predoslyPociatocny !== pociatocnyPohlad) {
@@ -385,7 +389,12 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
   // žiadosti zvonka (paleta, Ponuka, Výmery, asistent); čakajúca sa vykoná po prechode dlaždice (jumpTo, 520 ms)
   const spracuj = useEffectEvent((z: ZiadostKonfiguratora) => {
     if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : z.vymery ? 'vymery' : null)
-    else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
+    else if (z.druh === 'zostava') {
+      // návrat z Výmer zákazky: panel zostavy znova otvorený (v Konfigurátore)
+      setPohlad('konfigurator')
+      setPoslednyInterny('konfigurator')
+      nastavZostavu(z.id)
+    } else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
     else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
     else dalsiaBezCeny({ odZaciatku: z.odZaciatku })
   })
@@ -457,6 +466,8 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       nastavKrok,
       dotaz,
       nastavDotaz,
+      zostava,
+      nastavZostavu,
       otvorene,
       prepniSekciu,
       detail,
@@ -484,6 +495,7 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
       nastavZobrazenie,
       krok,
       dotaz,
+      zostava,
       otvorene,
       prepniSekciu,
       detail,
