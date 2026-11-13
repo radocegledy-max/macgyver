@@ -83,7 +83,7 @@ test.describe('s mockom AI', () => {
   test('cieľový príkaz „zaokrúhli predaj na 9 000 €“ → Prijať → stav v lište 9 000,00 € → Vrátiť zmenu', async ({ page }, testInfo) => {
     await otvor(page, nazovZakazky(ZAKLAD, testInfo))
     const stav = spodnaLista(page).stav
-    await expect(stav).toContainText(obsahuje('01 Stavba – práca: 8 893,58 €'))
+    await expect(stav).toContainText(obsahuje('01 Stavba – práca · 8 893,58 €'))
     await otvorPanel(page)
     await prikaz(page).fill('zaokrúhli predaj na 9 000 €')
     await prikaz(page).press('Enter')

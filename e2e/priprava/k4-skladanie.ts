@@ -177,7 +177,7 @@ export async function otvorPonukuKroku(page: Page): Promise<Locator> {
 /** Zapne / vypne interné údaje cez ponuku ⋯ kroku. */
 export async function nastavInterne(page: Page, zapnute: boolean): Promise<void> {
   const menu = await otvorPonukuKroku(page)
-  const prepinac = menu.getByRole('menuitemcheckbox', { name: /Interné údaje/ })
+  const prepinac = menu.getByRole('menuitemcheckbox', { name: /^Zobraziť náklad a zisk/ })
   if ((await prepinac.getAttribute('aria-checked')) === String(zapnute)) {
     await page.keyboard.press('Escape')
     return

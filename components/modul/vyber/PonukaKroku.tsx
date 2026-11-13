@@ -25,7 +25,7 @@ type DialogKroku = 'zostava' | 'pridat-sekciu' | 'premenovat' | 'odstranit' | nu
 const korenKonfiguratora = () => document.querySelector<HTMLElement>('[data-rz="konfigurator"]')
 
 /**
- * Ponuka ⋯ kroku – všetko, čo k vyberaniu netreba stále vidieť: Interné údaje (prepínač; nákup, prirážka a zisk
+ * Ponuka ⋯ kroku – všetko, čo k vyberaniu netreba stále vidieť: Zobraziť náklad a zisk (prepínač interných údajov; nákup, prirážka a zisk
  * vidíte iba vy), Upraviť v tabuľke, Uložiť výber ako zostavu, Pridať / Premenovať / Odstrániť sekciu a (Admin)
  * Nastavenia konfigurátora. Sekcie sa menia operáciami (jedno Vrátiť zmenu); neprázdnu sekciu odstráni až potvrdenie.
  */
@@ -51,8 +51,8 @@ export function PonukaKroku({ polozkyKroku, polozkyModulu }: { polozkyKroku: rea
       druh: 'prepinac',
       text: (
         <span className="block">
-          Interné údaje
-          <span className="block text-sm font-normal text-ink-2">nákup, prirážka a zisk – vidíte iba vy</span>
+          Zobraziť náklad a zisk
+          <span className="block text-sm font-normal text-ink-2">nákup a prirážka – vidíte iba vy, klient nie</span>
         </span>
       ),
       zapnuty: interne,
