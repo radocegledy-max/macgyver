@@ -70,7 +70,7 @@ function poslednePrihlasenie(db: Databaza) {
 
 export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookies }: NastaveniaAuth) {
   return betterAuth({
-    appName: 'MacGuyver',
+    appName: 'Rozpočet',
     baseURL,
     secret,
     trustedOrigins,
@@ -175,7 +175,7 @@ export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookie
     },
     plugins: [
       twoFactor({
-        issuer: 'MacGuyver',
+        issuer: 'Rozpočet',
         backupCodeOptions: { amount: 10, length: 10 },
       }),
       admin({

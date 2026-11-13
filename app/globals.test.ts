@@ -158,15 +158,21 @@ describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
     }
   })
 
-  it('farby skupín nie sú: aliasy stavba / povrchy / interier / rezia aj --g = akcent', async () => {
-    const { svetly } = await tokeny()
+  it('farby skupín v rozhraní nie sú: tokeny stavba / povrchy / interier / rezia aj --g prekrýva akcent (@layer base)', async () => {
+    const vystup = await skompiluj(['bg-stavba', 'text-povrchy-ink', 'bg-interier-soft'])
+    // blok `:root` v @layer base (za @layer theme – vyhráva nad pôvodnými hodnotami skupín, ktoré ostávajú iba pre PDF)
+    const base = vystup.slice(vystup.indexOf('@layer base {'))
+    // všetky bloky `:root {` v base spolu
+    const prekrytie = new Map<string, string>()
+    for (let i = base.indexOf(':root {'); i >= 0; i = base.indexOf(':root {', i + 1)) for (const [k, v] of premenne(base.slice(i), ':root')) prekrytie.set(k, v)
+    expect(prekrytie.get('--g')).toBe('var(--color-accent)')
     for (const g of ['stavba', 'povrchy', 'interier', 'rezia']) {
-      expect(svetly.get(`--color-${g}`)).toBe('var(--color-accent)')
-      expect(svetly.get(`--color-${g}-ink`)).toBe('var(--color-accent)')
-      expect(svetly.get(`--color-${g}-soft`)).toBe('var(--color-accent-soft)')
+      expect(prekrytie.get(`--color-${g}`), g).toBe('var(--color-accent)')
+      expect(prekrytie.get(`--color-${g}-ink`), g).toBe('var(--color-accent)')
+      expect(prekrytie.get(`--color-${g}-soft`), g).toBe('var(--color-accent-soft)')
     }
-    expect(globals).toMatch(/--g: var\(--color-accent\);/)
-    expect(globals).toMatch(/--g-soft: var\(--color-accent-soft\);/)
+    expect(vystup.indexOf('@layer theme')).toBeLessThan(vystup.indexOf('@layer base {'))
+    expect(vystup).toMatch(/\.bg-stavba \{\s*background-color: var\(--color-stavba\)/)
   })
 
   it('jedno písmo Inter, žiadna Sora, bodky ani vrhnuté tiene', async () => {

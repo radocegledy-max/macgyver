@@ -150,7 +150,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
             popis={<span className="sr-only">Stav zákazky</span>}
             value={filter}
             onChange={(e) => setFilter(e.currentTarget.value as FilterEvidencie)}
-            className="w-full gap-0 sm:w-56"
+            className="w-full sm:w-56"
             data-rz="filter-stavu"
           >
             {FILTRE_EVIDENCIE.map((f) => (

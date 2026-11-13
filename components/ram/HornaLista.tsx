@@ -23,8 +23,10 @@ export type HornaListaProps = {
   zakazkaId: string | null
 }
 
-/** Tiché tlačidlo lišty: 44 px, text od 1 024 px (inak iba ikona, názov ostáva pre čítačku). */
-const TICHE = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-2.5 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink disabled:cursor-default disabled:opacity-50'
+/** Tiché tlačidlo lišty: 44 px, text od 1 024 px (inak iba ikona, názov ostáva pre čítačku). Bez farby a plochy –
+ * tie dopĺňa `tiche(zapnute)` (dve farby v jednom zozname tried by sa bili). */
+const TICHE = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-2.5 text-[15px] font-semibold transition-colors duration-150 hover:bg-card-2 hover:text-ink disabled:cursor-default disabled:opacity-50'
+const tiche = (zapnute = false) => cx(TICHE, zapnute ? 'bg-card-2 text-ink' : 'text-ink-2')
 
 /**
  * Horná lišta (Koncept 3 §3, predloha `header`): 64 px, linka pod ňou, nelepí sa. Logo vedie na Zákazky.
@@ -63,7 +65,7 @@ function MimoZakazky({ sprava, pouzivatel, cesta }: { sprava: boolean; pouzivate
       <Link
         href={href}
         aria-current={aktivny ? 'page' : undefined}
-        className={cx(TICHE, 'px-2.5 md:px-3', aktivny && 'bg-card-2 text-ink')}
+        className={tiche(aktivny)}
       >
         {text}
       </Link>
@@ -144,7 +146,7 @@ function VratitZmenu() {
       disabled={krokov === 0 || !upravy}
       aria-keyshortcuts="Control+Z Meta+Z"
       title="Vrátiť zmenu (Ctrl Z)"
-      className={TICHE}
+      className={tiche()}
     >
       <Icon name="vratit" size={18} />
       <span className="sr-only lg:not-sr-only">Vrátiť zmenu</span>
@@ -163,7 +165,7 @@ function TlacidloAsistenta() {
       onClick={asistent.otvor}
       aria-expanded={asistent.otvoreny}
       aria-haspopup="dialog"
-      className={cx(TICHE, asistent.otvoreny && 'bg-card-2 text-ink')}
+      className={tiche(asistent.otvoreny)}
     >
       <Icon name="asistent" />
       <span className="sr-only lg:not-sr-only">Asistent</span>
@@ -187,7 +189,7 @@ function TlacidloHladat() {
       aria-expanded={otvorena}
       aria-keyshortcuts="Control+K Meta+K"
       title="Hľadať (Ctrl K)"
-      className={TICHE}
+      className={tiche()}
     >
       <Icon name="hladat" />
       <span className="sr-only">Hľadať</span>

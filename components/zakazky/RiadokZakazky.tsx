@@ -44,7 +44,8 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
     ...(upravy
       ? ([
           { text: 'Zmeniť stav', onClick: () => setStav(true), rz: 'zmenit-stav' },
-          { text: 'Archivovať', onClick: onArchivuj, nebezpecna: true, rz: 'archivovat' },
+          // archivácia sa dá vrátiť („Vrátiť“ v hláške, „Obnoviť“ v archíve) – nie je nebezpečná, bez červenej
+          { text: 'Archivovať', onClick: onArchivuj, rz: 'archivovat' },
         ] satisfies PolozkaPonuky[])
       : []),
   ]

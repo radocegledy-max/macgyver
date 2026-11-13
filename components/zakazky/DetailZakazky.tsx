@@ -74,7 +74,7 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
     const v = await archivujZakazku(z.id)
     setHlasenie(
       v.ok
-        ? { druh: 'ok', text: `Zákazka „${z.nazov}“ je archivovaná – v Prehľade zákaziek je medzi archivovanými.`, akcia: { text: 'Vrátiť', onClick: () => void obnov() } }
+        ? { druh: 'ok', text: `Zákazka „${z.nazov}“ je archivovaná – v Zákazkách je medzi archivovanými.`, akcia: { text: 'Vrátiť', onClick: () => void obnov() } }
         : { druh: 'chyba', text: v.sprava },
     )
   }
@@ -90,9 +90,9 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink-2">
             <Link href={TRASY.zakazky} className="rounded-md underline underline-offset-2 hover:text-ink">
-              Prehľad zákaziek
+              Zákazky
             </Link>{' '}
-            · detail zákazky
+            · údaje zákazky
           </p>
           <h1 className={`${NADPIS_STRANKY} break-words`}>{z.nazov}</h1>
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
@@ -184,7 +184,7 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
               <StitokStavu stav={z.stav} />
             )}
             <p className="mt-2 text-xs text-ink-2">
-              Rozpracovaná → Odoslaná → Schválená → Realizácia → Ukončená. Ukončené zákazky sú v Prehľade zákaziek vo filtri Ukončené.
+              Rozpracovaná → Odoslaná → Schválená → Realizácia → Ukončená. Ukončené zákazky sú v Zákazkách vo výbere stavu Ukončené.
             </p>
           </Karta>
 
@@ -235,8 +235,8 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
             <Karta nadpis="Archív">
               <p className="text-sm text-ink-2">
                 {archivovana
-                  ? 'Zákazka je archivovaná – v Prehľade zákaziek je skrytá medzi archivovanými. Dáta ostali celé.'
-                  : 'Archivovaná zákazka zmizne z Prehľadu zákaziek, dáta ostanú a dá sa kedykoľvek obnoviť.'}
+                  ? 'Zákazka je archivovaná – v Zákazkách je skrytá medzi archivovanými. Dáta ostali celé.'
+                  : 'Archivovaná zákazka zmizne zo zoznamu Zákaziek, dáta ostanú a dá sa kedykoľvek obnoviť.'}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {archivovana ? (

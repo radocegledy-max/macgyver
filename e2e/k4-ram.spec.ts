@@ -263,4 +263,10 @@ test('jedno písmo Inter z vlastnej domény, žiadna Sora ani cudzia doména', a
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Inter"?,/)
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1') as Element).fontFamily)).toMatch(/^"?Inter"?,/)
   expect(await page.evaluate(() => [...document.fonts].some((f) => /sora/i.test(f.family)))).toBe(false)
+  // farby skupín v rozhraní nie sú – všetky tokeny skupín sa vyhodnotia na akcent
+  const farby = await page.evaluate(() => {
+    const s = getComputedStyle(document.documentElement)
+    return ['accent', 'stavba', 'povrchy-ink', 'interier', 'rezia-ink'].map((n) => s.getPropertyValue(`--color-${n}`).trim().toUpperCase())
+  })
+  expect(new Set(farby)).toEqual(new Set(['#3550E6']))
 })

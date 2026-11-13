@@ -26,8 +26,12 @@ export type SpodnaListaProps = {
   dalej?: CinListy
 }
 
+/** Späť: tiché tlačidlo 48 px s malým odsadením (predloha `.btn-q`, padding 0 8 px). */
+const SPAT =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-base font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink disabled:cursor-default disabled:opacity-50'
+
 function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; children: ReactNode }) {
-  const trieda = buttonClass({ variant: hlavny ? 'primary' : 'quiet', size: 'lg', className: hlavny ? undefined : 'px-2' })
+  const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg' }) : SPAT
   if (cin.href !== undefined && !cin.disabled)
     return (
       <Link href={cin.href} data-rz={cin.rz} onClick={cin.onClick} className={trieda}>

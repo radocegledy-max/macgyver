@@ -40,8 +40,9 @@ export type PonukaAkciiProps = {
   rz?: string
 }
 
+/** položka ponuky bez farby textu (farbu dopĺňa `text-ink` / `text-error` – dve farby v jednom zozname tried by sa bili) */
 const POLOZKA =
-  'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-medium text-ink transition-colors duration-150 hover:bg-card-2 focus-visible:bg-card-2 focus-visible:outline-offset-0 disabled:cursor-default disabled:opacity-50'
+  'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-medium transition-colors duration-150 hover:bg-card-2 focus-visible:bg-card-2 focus-visible:outline-offset-0 disabled:cursor-default disabled:opacity-50'
 
 /**
  * Ponuka akcií (vzor WAI-ARIA „menu button“): tlačidlo ⋯ (alebo vlastné, napr. meno v ponuke účtu) otvorí zoznam
@@ -177,7 +178,7 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
             if (p.druh === 'oddelovac') return <div key={i} role="separator" className="my-1 h-px bg-line" />
             if (p.druh === 'odkaz')
               return (
-                <Link key={i} href={p.href} role="menuitem" tabIndex={-1} data-rz={p.rz} onClick={() => zavri(false)} className={POLOZKA}>
+                <Link key={i} href={p.href} role="menuitem" tabIndex={-1} data-rz={p.rz} onClick={() => zavri(false)} className={cx(POLOZKA, 'text-ink')}>
                   {p.text}
                 </Link>
               )
@@ -191,7 +192,7 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
                   tabIndex={-1}
                   data-rz={p.rz}
                   onClick={() => vyber(p.onClick)}
-                  className={POLOZKA}
+                  className={cx(POLOZKA, 'text-ink')}
                 >
                   <span className="min-w-0 flex-1">{p.text}</span>
                   <span
@@ -211,7 +212,7 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
                 disabled={p.disabled}
                 data-rz={p.rz}
                 onClick={() => vyber(p.onClick)}
-                className={cx(POLOZKA, p.nebezpecna && 'text-error')}
+                className={cx(POLOZKA, p.nebezpecna ? 'text-error' : 'text-ink')}
               >
                 {p.text}
               </button>
