@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonClass } from '@/components/ui/Button'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
 import { mjL, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { modulPodlaKodu } from '@/lib/moduly'
@@ -300,33 +301,19 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
                 </p>
               )}
               {mazanie && (
-                <div
-                  role="alertdialog"
-                  aria-labelledby={`${id}-otazka`}
-                  aria-describedby={`${id}-popis`}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      e.preventDefault()
-                      setMazanie(false)
-                    }
-                  }}
-                  className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink"
+                <Potvrdenie
+                  otazka={`Zmazať dodávateľa „${d.nazov}“?`}
+                  popis="Zmazanie sa nedá vrátiť. V histórii zmien ostane záznam."
+                  onZrus={() => setMazanie(false)}
+                  className="mt-3"
                 >
-                  <p id={`${id}-otazka`} className="text-sm font-semibold">
-                    Zmazať dodávateľa „{d.nazov}“?
-                  </p>
-                  <p id={`${id}-popis`} className="mt-1 text-sm">
-                    Zmazanie sa nedá vrátiť. V histórii zmien ostane záznam.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="md" autoFocus onClick={() => void zmaz()}>
-                      Zmazať
-                    </Button>
-                    <Button variant="plain" size="md" onClick={() => setMazanie(false)}>
-                      Zrušiť
-                    </Button>
-                  </div>
-                </div>
+                  <Button size="md" autoFocus onClick={() => void zmaz()}>
+                    Zmazať
+                  </Button>
+                  <Button variant="plain" size="md" onClick={() => setMazanie(false)}>
+                    Zrušiť
+                  </Button>
+                </Potvrdenie>
               )}
             </section>
           )}

@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { zalozTestovaciuZakazku, zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { adresaModulu, otvorTabulku } from './priprava/modul'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 
 // Ručná správa sekcií (ANALYZA R57): prázdna zákazka založená v UI bez AI → modul so sekciami zo šablóny (Správa,
@@ -181,6 +182,36 @@ test('prázdna zákazka založená v UI → sekcie zo šablóny → Pridať sekc
   await expect(sucet(page, 'Predaj bez DPH')).toHaveText(presne('270,00 €'))
 })
 
+test('potvrdenie odstránenia neprázdnej sekcie je modálne: pasca focusu, Esc aj Zrušiť zavrú iba potvrdenie a vrátia focus na ⋯', async ({ page }, info) => {
+  const zakazkaId = await zalozZakazkuZoVzoru(`E2E Sekcie potvrdenie ${info.project.name} ${Date.now()}`)
+  zakazky.push(zakazkaId)
+  await otvorModul(page, zakazkaId)
+  const s = sekcia(page, 'Práce búracie')
+  await otvorSekciu(s)
+  await akcie(s).click()
+  await volba(page, 'Odstrániť sekciu').click()
+  const potvrdenie = page.getByRole('alertdialog')
+  await overModalnePotvrdenie(page, potvrdenie, {
+    nazov: 'Odstrániť sekciu „Práce búracie“ a jej 6 položiek?',
+    popis: 'Späť vráti sekciu aj položky na pôvodné miesto.',
+    tlacidla: ['Odstrániť sekciu', 'Zrušiť'],
+  })
+  // Esc zavrie iba potvrdenie – konfigurátor ostane otvorený (Esc v ňom inak vedie na rozcestník)
+  await page.keyboard.press('Escape')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(akcie(s)).toBeFocused()
+  await expect(page).toHaveURL(adresaModulu(KOD))
+  // Zrušiť klávesnicou (Tab z „Odstrániť sekciu“ a Enter)
+  await akcie(s).click()
+  await volba(page, 'Odstrániť sekciu').click()
+  await expect(potvrdenie.getByRole('button', { name: 'Odstrániť sekciu' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(akcie(s)).toBeFocused()
+  await expect(s).toHaveCount(1)
+})
+
 test.describe('pri 1440 px', () => {
   test.skip(({ viewport }) => viewport?.width !== 1440, 'správanie nezávisí od šírky okna')
 
@@ -280,6 +311,7 @@ test.describe('pri 1440 px', () => {
     await akcie(s).click()
     await volba(page, 'Odstrániť sekciu').click()
     const potvrdenie = page.getByRole('alertdialog', { name: 'Odstrániť sekciu „Práce búracie“ a jej 6 položiek?' })
+    await expect(potvrdenie).toHaveAttribute('aria-modal', 'true')
     await expect(potvrdenie).toHaveAccessibleDescription('Späť vráti sekciu aj položky na pôvodné miesto.')
     await expect(potvrdenie.getByRole('button', { name: 'Odstrániť sekciu' })).toBeFocused()
     await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()

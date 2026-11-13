@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { archivujTestovaciuZakazku, nastavFirmuAPonuku, obnovNastavenia, odosliPoslednuVerziu, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -167,6 +168,29 @@ test('úprava klienta z hlavičky ponuky', async ({ page }) => {
   await hlavicka.getByRole('button', { name: 'Uložiť' }).click()
   await expect(hlavicka).toContainText('KlientMária Ponuková')
   await expect(hlavicka).toContainText('AdresaPonuková 7, Trnava')
+})
+
+test('potvrdenie odoslania je modálne: pasca focusu, Esc aj Zrušiť ho zavrú a vrátia focus na „Odoslať verziu“; verzia ostane neodoslaná', async ({ page }) => {
+  const odoslanie = page.locator('[data-rz="odoslanie"]')
+  const odoslat = odoslanie.getByRole('button', { name: 'Odoslať verziu 1' })
+  await odoslat.click()
+  const potvrdenie = odoslanie.getByRole('alertdialog')
+  await overModalnePotvrdenie(page, potvrdenie, {
+    nazov: 'Odoslať verziu 1 klientovi a uzamknúť ju?',
+    popis: 'Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).',
+    tlacidla: ['Odoslať a uzamknúť', 'Zrušiť'],
+  })
+  await page.keyboard.press('Escape')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(odoslat).toBeFocused()
+  // Enter na „Odoslať verziu“ ho otvorí znova, Zrušiť (Tab, Enter) zavrie
+  await page.keyboard.press('Enter')
+  await expect(potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(odoslat).toBeFocused()
+  await expect(page.locator('[data-rz="pruh-verzie"]')).toBeEmpty()
 })
 
 test('odoslanie verzie s potvrdením: uzamkne ju, jedna správa s ďalším krokom, vydané ponuky, nová verzia odomkne úpravy', async ({ page }) => {

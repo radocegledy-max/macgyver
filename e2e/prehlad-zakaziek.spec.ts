@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, archivujZakazkyPodlaNazvu, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { zvacsenyZosit } from '../lib/testy/velky-excel.ts'
 
@@ -259,9 +260,23 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
   await expect(verzie.locator('li[data-verzia="1"]')).toContainText('rozpracovaná')
   await expect(verzie.locator('li[data-verzia="1"]')).toContainText('otvorená')
 
-  // odoslanie s potvrdením
-  await verzie.getByRole('button', { name: 'Odoslať verziu' }).click()
+  // odoslanie s potvrdením (modálne: pasca focusu, Esc a Zrušiť vrátia focus na „Odoslať verziu“)
+  const odoslat = verzie.getByRole('button', { name: 'Odoslať verziu' })
+  await odoslat.click()
   const potvrdenie = verzie.getByRole('alertdialog')
+  await overModalnePotvrdenie(page, potvrdenie, {
+    nazov: 'Odoslať verziu 1 klientovi?',
+    popis: /^Verzia sa uzamkne: položky, ceny, výmery ani DPH v nej už nepôjde zmeniť/,
+    tlacidla: ['Odoslať a uzamknúť', 'Zrušiť'],
+  })
+  await page.keyboard.press('Escape')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(odoslat).toBeFocused()
+  await odoslat.click()
+  await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(odoslat).toBeFocused()
+  await odoslat.click()
   await expect(potvrdenie).toContainText('Odoslať verziu 1 klientovi?')
   await expect(potvrdenie).toContainText('Verzia sa uzamkne')
   await potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' }).click()

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { Locator, Page } from '@playwright/test'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { otvorStranku } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -232,6 +233,38 @@ test.describe('Admin', () => {
     await expect(panel(page)).toBeHidden()
     await expect(page).toHaveURL(new RegExp(`hladat=`))
     await expect(riadok(page, nazov)).toContainText(`30,00${NB}€`)
+    expect(chyby).toEqual([])
+  })
+
+  test('zmazanie položky: potvrdenie je modálne, Esc aj Nechať zavrú iba potvrdenie (panel ostane) a vrátia focus na „Zmazať“', async ({ page }) => {
+    const chyby = sledujChyby(page)
+    const nazov = `${PREDPONA} Zmazanie ${znacka()}`
+    const id = await zalozPolozku(nazov, { nakup: '5' })
+    await otvorCennik(page, `/sprava/cennik?polozka=${id}`)
+    await expect(panel(page).getByRole('heading', { name: nazov })).toBeVisible()
+    const akcie = panel(page).locator('[data-rz="akcie-polozky"]')
+    const zmazat = akcie.getByRole('button', { name: 'Zmazať', exact: true })
+    await zmazat.click()
+    const potvrdenie = akcie.getByRole('alertdialog')
+    await overModalnePotvrdenie(page, potvrdenie, {
+      nazov: `Zmazať položku „${nazov}“ natrvalo aj s históriou cien?`,
+      popis: 'Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju.',
+      tlacidla: ['Zmazať natrvalo', 'Nechať'],
+    })
+    // Esc zavrie potvrdenie, nie panel; „Zmazať“ (potvrdenie ho nahradilo) dostane focus späť
+    await page.keyboard.press('Escape')
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Nechať' }).click()
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Zmazať natrvalo' }).click()
+    await expect(panel(page)).toBeHidden()
+    const zvysne = await sDatabazou((db) => db.execute<{ n: number }>(sql`select count(*)::int as n from katalog_polozka where id = ${id}`))
+    expect(zvysne.rows[0]?.n).toBe(0)
     expect(chyby).toEqual([])
   })
 

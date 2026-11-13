@@ -3,6 +3,7 @@ import { upravZakazkuDb, type ZmenyZakazky } from '../lib/data/jadro/zakazky.ts'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { archivujTestovaciuZakazku, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -183,6 +184,31 @@ test('zmena stavu: voľná, s odoslaním verzie, späť do Rozpracovanej s novou
   // zmena stavu aj v detaile (Odoslaná s neodoslanou verziou 2 → potvrdenie)
   await page.locator('[data-rz="stav-zakazky-karta"]').getByLabel(`Stav zákazky ${n}`).selectOption('odoslane')
   await expect(page.locator('[data-rz="stav-zakazky-karta"]').getByRole('alertdialog')).toContainText('Verzia 2 ešte nie je odoslaná')
+})
+
+test('potvrdenie zmeny stavu je modálne: pasca focusu cez tri tlačidlá, Esc aj Zrušiť vrátia focus na výber stavu bez zmeny', async ({ page }) => {
+  const n = `${predpona} Potvrdenie`
+  await zaloz(n)
+  await otvorStranku(page, '/zakazky')
+  await hladat(page).fill(n)
+  const r = riadok(page, n)
+  const stav = r.getByLabel(`Stav zákazky ${n}`)
+  await stav.selectOption('schvalene')
+  const potvrdenie = r.getByRole('alertdialog')
+  await overModalnePotvrdenie(page, potvrdenie, {
+    nazov: 'Verzia 1 ešte nie je odoslaná. Odoslať ju a zmeniť stav na Schválená?',
+    popis: /^Odoslaná verzia sa uzamkne/,
+    tlacidla: ['Odoslať verziu 1 a zmeniť stav', 'Iba zmeniť stav', 'Zrušiť'],
+  })
+  await page.keyboard.press('Escape')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(stav).toBeFocused()
+  await expect(stav).toHaveValue('rozpracovane')
+  await stav.selectOption('schvalene')
+  await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(stav).toBeFocused()
+  await expect(r).toHaveAttribute('data-stav', 'rozpracovane')
 })
 
 test('PDF vydanej verzie: neplatné id 400, neznáma verzia 404, kombinácia s modulom 400', async ({ page }) => {

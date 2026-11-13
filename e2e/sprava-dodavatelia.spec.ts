@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { otvorStranku } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -42,6 +43,40 @@ test.afterAll(async () => {
 
 test.describe('Admin', () => {
   test.use({ storageState: STAV_PRIHLASENIA.admin })
+
+  test('potvrdenie zmazania je modálne: pasca focusu, Esc zavrie iba potvrdenie (panel ostane), Zrušiť vráti focus na „Zmazať“', async ({ page }, info) => {
+    const chyby = sledujChyby(page)
+    const nazov = `E2E Potvrdenie ${info.project.name} ${Date.now().toString(36)}`
+    await otvorStranku(page, '/sprava/dodavatelia')
+    await page.getByRole('button', { name: 'Pridať dodávateľa' }).click()
+    await panel(page).getByLabel('Názov').fill(nazov)
+    await panel(page).getByRole('button', { name: 'Pridať dodávateľa' }).click()
+    await expect(riadok(page, nazov)).toBeVisible()
+    await riadok(page, nazov).getByRole('button', { name: `Upraviť – ${nazov}` }).click()
+    const zmazat = panel(page).getByRole('button', { name: 'Zmazať', exact: true })
+    await zmazat.click()
+    const potvrdenie = panel(page).getByRole('alertdialog')
+    await overModalnePotvrdenie(page, potvrdenie, {
+      nazov: `Zmazať dodávateľa „${nazov}“?`,
+      popis: 'Zmazanie sa nedá vrátiť. V histórii zmien ostane záznam.',
+      tlacidla: ['Zmazať', 'Zrušiť'],
+    })
+    // Esc zavrie potvrdenie, nie panel (ten sa zatvára Esc až potom)
+    await page.keyboard.press('Escape')
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(zmazat).toBeFocused()
+    // zmazanie po potvrdení (upratanie)
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Zmazať' }).click()
+    await expect(panel(page)).toHaveCount(0)
+    await expect(riadok(page, nazov)).toHaveCount(0)
+    expect(chyby).toEqual([])
+  })
 
   test('založenie s hláškou pri poli, úprava, Esc vráti focus, deaktivácia, filter a zmazanie', async ({ page }, info) => {
     iba1440()

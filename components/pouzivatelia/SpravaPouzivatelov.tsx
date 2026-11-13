@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useId, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
@@ -41,7 +42,7 @@ function textPoctu(pouzivatelia: PouzivatelVSprave[]): string {
   return deaktivovani > 0 ? `${pocet} · ${plural(deaktivovani, 'deaktivovaný', 'deaktivovaní', 'deaktivovaných')}` : pocet
 }
 
-/** Otázka a vysvetlenie potvrdenia (tiché `alertdialog` ako „Odoslať verziu“ v Prehľade zákaziek). */
+/** Otázka a vysvetlenie potvrdenia (`Potvrdenie` – modálne, ako „Odoslať verziu“ v Prehľade zákaziek). */
 function textPotvrdenia(x: Potvrdenie): { otazka: string; popis: string; tlacidlo: string } {
   switch (x.druh) {
     case 'rola':
@@ -317,22 +318,15 @@ function RiadokPouzivatela({
           )}
 
           {potvrdenie && t && (
-            <div role="alertdialog" aria-labelledby={`${id}-otazka`} aria-describedby={`${id}-popis`} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-              <p id={`${id}-otazka`} className="text-sm font-semibold">
-                {t.otazka}
-              </p>
-              <p id={`${id}-popis`} className="mt-1 text-sm">
-                {t.popis}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="md" autoFocus onClick={() => onVykonaj(potvrdenie)}>
-                  {t.tlacidlo}
-                </Button>
-                <Button variant="plain" size="md" onClick={() => onPotvrdenie(null)}>
-                  Zrušiť
-                </Button>
-              </div>
-            </div>
+            // Zrušiť aj Esc vrátia focus na tlačidlo, ktoré potvrdenie otvorilo (Zmeniť rolu, Resetovať heslo, …)
+            <Potvrdenie otazka={t.otazka} popis={t.popis} onZrus={() => onPotvrdenie(null)} className="mt-3">
+              <Button size="md" autoFocus onClick={() => onVykonaj(potvrdenie)}>
+                {t.tlacidlo}
+              </Button>
+              <Button variant="plain" size="md" onClick={() => onPotvrdenie(null)}>
+                Zrušiť
+              </Button>
+            </Potvrdenie>
           )}
         </div>
       )}
