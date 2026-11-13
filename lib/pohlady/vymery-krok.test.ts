@@ -16,18 +16,21 @@ beforeAll(async () => {
   prazdny = { ...vzor, vymery: [], moduly: vzor.moduly.map((m) => ({ ...m, polozky: [] })) }
 })
 
-/** Bežné výmery firmy ako z `bezneVymeryDb`: výmery vzoru v ich poradí (aj odvodené – kód, názov, MJ). */
+/** Bežné výmery firmy ako z `bezneVymeryDb`: výmery vzoru v ich poradí (aj odvodené – kód, názov, MJ, výraz). */
 const BEZNE: BeznaVymera[] = [
   { kod: 'steny', nazov: 'Plocha stien', mj: 'm2' },
   { kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2' },
   { kod: 'podlaha_laminat', nazov: 'Podlaha – laminát', mj: 'm2' },
   { kod: 'dlazba', nazov: 'Dlažba 60 × 60', mj: 'm2' },
-  { kod: 'podlahy_spolu', nazov: 'Podlahy spolu', mj: 'm2' },
+  { kod: 'podlahy_spolu', nazov: 'Podlahy spolu', mj: 'm2', vyraz: 'podlaha_laminat + dlazba' },
   { kod: 'obklad_120x60', nazov: 'Obklad 120 × 60', mj: 'm2' },
   { kod: 'mozaika', nazov: 'Mozaika 30 × 30', mj: 'm2' },
   { kod: 'malba_zelena', nazov: 'Maľba zelená', mj: 'm2' },
-  { kod: 'malba_biela', nazov: 'Maľba biela', mj: 'm2' },
+  { kod: 'malba_biela', nazov: 'Maľba biela', mj: 'm2', vyraz: 'steny + stropy - malba_zelena' },
 ]
+
+/** bežné výmery, ktoré používateľ zadáva (odvodené vzniknú samy) */
+const ZADANE = BEZNE.filter((b) => !b.vyraz)
 
 function po(r: Rozpocet, operacie: Operacia[]): Rozpocet {
   const v = aplikujDavku(r, operacie)
@@ -57,9 +60,9 @@ describe('jednoduché polia kroku 2 (Koncept 3 §4.3)', () => {
     expect(polia(vzor, [])).toHaveLength(7)
   })
 
-  it('prázdna zákazka: polia všetkých bežných výmer bez hodnoty, s kódom bežnej výmery', () => {
+  it('prázdna zákazka: polia zadaných bežných výmer bez hodnoty, s kódom bežnej výmery; odvodené pole nemajú', () => {
     const p = polia(prazdny)
-    expect(p.map((x) => x.kod)).toEqual(BEZNE.map((b) => b.kod))
+    expect(p.map((x) => x.kod)).toEqual(ZADANE.map((b) => b.kod))
     expect(p.every((x) => x.hodnota === '' && x.bezna !== null && x.mj === 'm²')).toBe(true)
     expect(polia(prazdny, [])).toEqual([])
   })
@@ -69,13 +72,23 @@ describe('jednoduché polia kroku 2 (Koncept 3 §4.3)', () => {
     expect(r.vymery).toMatchObject([{ kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2', hodnota: '36', vyraz: null }])
     r = vyplnBeznu(r, 'malba_zelena', '13,2')
     r = vyplnBeznu(r, 'steny', '72,8')
+    // steny, stropy aj maľba zelená sú – odvodená Maľba biela vznikla sama s výrazom vzoru (v tej istej dávke)
+    expect(r.vymery.find((v) => v.kod === 'malba_biela')).toMatchObject({ hodnota: null, vyraz: 'steny + stropy - malba_zelena' })
+    expect(vypocitajZakazku(r).vymery.hodnoty.malba_biela).toBe('95.6')
     r = vyplnBeznu(r, 'dlazba', '6,4')
-    expect([...r.vymery].sort((a, b) => a.poradie - b.poradie).map((v) => v.kod)).toEqual(['steny', 'stropy', 'dlazba', 'malba_zelena'])
+    // Podlahy spolu potrebujú aj laminát – zatiaľ nie
+    expect(r.vymery.some((v) => v.kod === 'podlahy_spolu')).toBe(false)
+    expect([...r.vymery].sort((a, b) => a.poradie - b.poradie).map((v) => v.kod)).toEqual(['steny', 'stropy', 'dlazba', 'malba_zelena', 'malba_biela'])
+    r = vyplnBeznu(r, 'podlaha_laminat', '30,24')
+    expect(vypocitajZakazku(r).vymery.hodnoty.podlahy_spolu).toBe('36.64')
+    expect([...r.vymery].sort((a, b) => a.poradie - b.poradie).map((v) => v.kod)).toEqual(['steny', 'stropy', 'podlaha_laminat', 'dlazba', 'podlahy_spolu', 'malba_zelena', 'malba_biela'])
+    r = vyplnBeznu(r, 'podlaha_laminat', '')
     const p = polia(r)
-    expect(p.map((x) => x.kod)).toEqual(BEZNE.map((b) => b.kod))
+    expect(p.map((x) => x.kod)).toEqual(ZADANE.map((b) => b.kod))
     expect(p.filter((x) => x.bezna === null).map((x) => [x.kod, x.hodnota])).toEqual([
       ['steny', '72,80'],
       ['stropy', '36,00'],
+      ['podlaha_laminat', '30,24'],
       ['dlazba', '6,40'],
       ['malba_zelena', '13,20'],
     ])

@@ -229,8 +229,9 @@ function poleZakazky(v: Vymera, vysledok: VysledokZakazky): PoleVymery {
 
 /**
  * Polia jednoduchej mriežky kroku 2. Zákazka, ktorá má iba bežné výmery (aj prázdna zákazka bez výmer), dostane polia
- * všetkých bežných výmer v ich poradí – vyplnené aj zatiaľ prázdne (prázdne nezmiznú, keď sa vyplní prvé). Zákazka
- * s vlastnými výmerami dostane iba svoje zadané výmery v poradí zákazky. Odvodené výmery sú v „Viac výmer“.
+ * zadaných bežných výmer v ich poradí – vyplnené aj zatiaľ prázdne (prázdne nezmiznú, keď sa vyplní prvé). Odvodené
+ * bežné výmery (s výrazom vzoru) pole nedostanú – vzniknú samy (`navrhBeznejVymery`). Zákazka s vlastnými výmerami
+ * dostane iba svoje zadané výmery v poradí zákazky. Odvodené výmery sú v „Viac výmer“.
  */
 export function poliaVymer(rozpocet: Rozpocet, vysledok: VysledokZakazky, bezne: readonly BeznaVymera[]): PoleVymery[] {
   const vymery = zoradene(rozpocet.vymery)
@@ -242,6 +243,7 @@ export function poliaVymer(rozpocet: Rozpocet, vysledok: VysledokZakazky, bezne:
   const out: PoleVymery[] = []
   for (const b of bezne) {
     const v = podlaKodu.get(b.kod)
+    if (!v && b.vyraz) continue
     if (!v) out.push({ kod: b.kod, nazov: b.nazov, mj: mjL(b.mj || 'm2'), hodnota: '', bezna: b })
     else if (v.vyraz === null) out.push(poleZakazky(v, vysledok))
   }
@@ -263,7 +265,8 @@ function hodnotaZTextu(text: string): { ok: true; hodnota: string | null } | { o
 /**
  * Vyplnenie bežnej výmery, ktorú zákazka ešte nemá: pridá výmeru s kódom, názvom a MJ bežnej výmery za najbližšiu
  * predchádzajúcu bežnú výmeru zákazky (poradie mriežky ostane). Prázdny text = nič; ak ju zákazka medzitým má
- * (zadanú), zmení sa iba hodnota.
+ * (zadanú), zmení sa iba hodnota. Odvodené bežné výmery (výraz vzoru), ktorých všetky výmery už zákazka má, pribudnú
+ * v tej istej dávke ako odvodené (používateľ ich nepočíta; jedno Vrátiť zmenu vráti všetko).
  */
 export function navrhBeznejVymery(rozpocet: Rozpocet, bezna: BeznaVymera, text: string, bezne: readonly BeznaVymera[]): NavrhZmeny {
   const h = hodnotaZTextu(text)
@@ -275,13 +278,27 @@ export function navrhBeznejVymery(rozpocet: Rozpocet, bezna: BeznaVymera, text: 
     return sOperaciami(rozpocet, [{ typ: 'vymera.uprav', kod: bezna.kod, zmeny: { hodnota: h.hodnota } }], 'vymera')
   }
   const kody = new Set(rozpocet.vymery.map((v) => v.kod))
-  const i = bezne.findIndex((b) => b.kod === bezna.kod)
-  const za = i < 0 ? undefined : (bezne.slice(0, i).findLast((b) => kody.has(b.kod))?.kod ?? null)
-  return sOperaciami(
-    rozpocet,
-    [{ typ: 'vymera.pridaj', vymera: { kod: bezna.kod, nazov: bezna.nazov, mj: bezna.mj || 'm2', hodnota: h.hodnota, vyraz: null }, ...(za !== undefined ? { za } : {}) }],
-    'vymera',
-  )
+  const umiestnenie = (kod: string): { za?: string | null } => {
+    const i = bezne.findIndex((b) => b.kod === kod)
+    return i < 0 ? {} : { za: bezne.slice(0, i).findLast((b) => kody.has(b.kod))?.kod ?? null }
+  }
+  const operacie: Operacia[] = [
+    { typ: 'vymera.pridaj', vymera: { kod: bezna.kod, nazov: bezna.nazov, mj: bezna.mj || 'm2', hodnota: h.hodnota, vyraz: null }, ...umiestnenie(bezna.kod) },
+  ]
+  kody.add(bezna.kod)
+  // odvodené bežné výmery, ktoré sa už dajú vypočítať (aj odvodené z odvodených – kým niečo pribúda)
+  for (let pribudla = true; pribudla; ) {
+    pribudla = false
+    for (const b of bezne) {
+      if (!b.vyraz || kody.has(b.kod)) continue
+      const zavislosti = zavislostiVyrazu(b.vyraz)
+      if (zavislosti.length === 0 || !zavislosti.every((k) => kody.has(k))) continue
+      operacie.push({ typ: 'vymera.pridaj', vymera: { kod: b.kod, nazov: b.nazov, mj: b.mj || 'm2', hodnota: null, vyraz: b.vyraz }, ...umiestnenie(b.kod) })
+      kody.add(b.kod)
+      pribudla = true
+    }
+  }
+  return sOperaciami(rozpocet, operacie, 'vymera')
 }
 
 /** Premenovanie výmery (kód ostáva – väzby a výrazy sa nezmenia); rovnaký názov = žiadna operácia. */

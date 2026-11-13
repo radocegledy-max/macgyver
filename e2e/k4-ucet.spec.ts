@@ -424,11 +424,10 @@ test.describe('Môj účet (zdieľaný Rozpočtár – iba číta)', () => {
 test.describe('Môj účet – Admin', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('tichý odkaz „Otvoriť Správu“ pri prihlasovacích údajoch', async ({ page }) => {
+  test('Správa je iba v hornej lište (Môj účet ju neopakuje)', async ({ page }) => {
     await otvorUcet(page)
-    const odkaz = cast(page, 'Prihlasovacie údaje').getByRole('link', { name: 'Otvoriť Správu' })
-    await expect(odkaz).toHaveAttribute('href', '/sprava')
-    expect((await odkaz.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(page.getByRole('main').getByRole('link', { name: 'Otvoriť Správu' })).toHaveCount(0)
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Správa' })).toHaveAttribute('href', '/sprava')
     await overBezPretecenia(page)
   })
 })

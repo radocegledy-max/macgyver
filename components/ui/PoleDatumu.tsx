@@ -162,7 +162,7 @@ export function PoleDatumu({
           onClick={otvorKalendar}
           disabled={!upravy}
           aria-label={nazovKalendara}
-          className="grid h-full w-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:text-ink disabled:cursor-default disabled:opacity-50 md:w-8"
+          className="grid h-full w-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:text-ink disabled:cursor-default disabled:opacity-50"
         >
           <Icon name="kalendar" />
         </button>
@@ -186,7 +186,7 @@ export function PoleDatumu({
         />
       </span>
       {zobrazenaChyba && (
-        <p id={idChyby} className="mt-1 text-xs font-medium text-error">
+        <p id={idChyby} className="mt-1.5 text-sm font-medium text-error">
           {zobrazenaChyba}
         </p>
       )}

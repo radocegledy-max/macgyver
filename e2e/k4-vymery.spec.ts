@@ -55,13 +55,16 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
   await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
 })
 
-test('prázdna zákazka: polia bežných výmer; vyplnená výmera vznikne s kódom bežnej výmery a väzba cenníka na ňu sadne', async ({ page }, testInfo) => {
+test('prázdna zákazka: polia zadaných bežných výmer (odvodené nie); vyplnená výmera vznikne s kódom bežnej výmery, odvodená sama a väzba cenníka na ňu sadne', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
   await otvorZakazku(page, id, 2)
   const polia = page.locator('[data-rz="polia-vymer"] input')
-  await expect(polia).toHaveCount(9)
-  await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(9)
-  for (const nazov of ['Plocha stien', 'Plocha stropov', 'Podlaha – laminát', 'Maľba biela']) await expect(poleVymery(page, nazov)).toHaveValue('')
+  // 7 zadaných bežných výmer vzoru; odvodené (Podlahy spolu, Maľba biela) sa nepočítajú ručne – pole nemajú
+  await expect(polia).toHaveCount(7)
+  await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(7)
+  for (const nazov of ['Plocha stien', 'Plocha stropov', 'Podlaha – laminát']) await expect(poleVymery(page, nazov)).toHaveValue('')
+  await expect(poleVymery(page, 'Maľba biela')).toHaveCount(0)
+  await expect(poleVymery(page, 'Podlahy spolu')).toHaveCount(0)
   expect(await vymeryZakazky(id)).toEqual([])
 
   const cennik = await polozkaCennikaSVazbou('steny')
@@ -74,8 +77,8 @@ test('prázdna zákazka: polia bežných výmer; vyplnená výmera vznikne s kó
   await poleVymery(page, 'Plocha stien').press('Enter')
   await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
   // ostatné polia ostali
-  await expect(polia).toHaveCount(9)
-  await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(7)
+  await expect(polia).toHaveCount(7)
+  await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(5)
   await cakajNaUlozenie(page)
   const vymery = await vymeryZakazky(id)
   expect(vymery.map((v) => [v.kod, v.nazov, v.mj, v.vyraz])).toEqual([
@@ -85,6 +88,15 @@ test('prázdna zákazka: polia bežných výmer; vyplnená výmera vznikne s kó
   expect(Number(vymery[0]?.hodnota)).toBe(72.8)
   // položka cenníka s predvolenou väzbou „steny“ sa na novú výmeru naviaže (kód bežnej výmery sedí)
   expect(vazbaZCennika(cennik, vymery.map((v, i) => ({ ...v, poradie: i })))?.kod).toBe('steny')
+
+  // Maľba zelená doplní posledný člen výrazu Maľby bielej → odvodená vznikne sama (steny + stropy − zelená)
+  await poleVymery(page, 'Maľba zelená').fill('13,2')
+  await poleVymery(page, 'Maľba zelená').press('Enter')
+  await cakajNaUlozenie(page)
+  expect((await vymeryZakazky(id)).find((v) => v.kod === 'malba_biela')).toMatchObject({ vyraz: 'steny + stropy - malba_zelena', hodnota: null })
+  await vratitZmenu(page).click()
+  await cakajNaUlozenie(page)
+  expect((await vymeryZakazky(id)).map((v) => v.kod)).toEqual(['steny', 'stropy'])
 
   // neplatné číslo sa zahodí, výmera nevznikne
   await poleVymery(page, 'Dlažba 60 × 60').fill('abc')

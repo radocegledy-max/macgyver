@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
 import { Stranka } from '@/components/ram/Stranka'
-import { ButtonLink } from '@/components/ui/Button'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { DvojstupnoveOverenie } from '@/components/ucet/DvojstupnoveOverenie'
 import { Relacie, type RelaciaNaZobrazenie } from '@/components/ucet/Relacie'
@@ -12,8 +11,6 @@ import { NAZVY_ROL } from '@/lib/auth/role'
 import { auth } from '@/lib/auth/server'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { formatCasu, popisZariadenia } from '@/lib/auth/zariadenie'
-import { TRASY } from '@/lib/moduly'
-import { vidiSpravu } from '@/lib/pohlady/sprava'
 
 export const metadata: Metadata = { title: 'Môj účet' }
 
@@ -64,11 +61,6 @@ export default async function StrankaUctu() {
             <dt className="text-ink-2">Rola</dt>
             <dd className="font-semibold">{rola}</dd>
           </dl>
-          {vidiSpravu(pouzivatel.rola) && (
-            <ButtonLink href={TRASY.sprava} variant="link" size="tight" className="mt-2 -ml-2">
-              Otvoriť Správu
-            </ButtonLink>
-          )}
         </Cast>
 
         <Cast id="ucet-heslo" nadpis="Zmena hesla">

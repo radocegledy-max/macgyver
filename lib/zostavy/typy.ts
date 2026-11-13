@@ -37,4 +37,9 @@ export type PolozkaZostavy = {
 }
 
 /** Výmera, ktorú firma bežne používa (kód, názov a MJ) – výber kódu v Správe a názov chýbajúcej výmery v zákazke. */
-export type BeznaVymera = { kod: string; nazov: string; mj: string }
+/**
+ * Bežná výmera firmy (výmera vzorovej zákazky alebo kód, ktorý používa cenník či zostava). `vyraz` = odvodená výmera
+ * vzoru (napr. „steny + stropy - malba_zelena“) – krok 2 ju neponúka ako pole, vznikne sama, keď má zákazka všetky
+ * výmery z výrazu.
+ */
+export type BeznaVymera = { kod: string; nazov: string; mj: string; vyraz?: string | null }
