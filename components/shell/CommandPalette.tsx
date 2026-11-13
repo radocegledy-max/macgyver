@@ -65,7 +65,8 @@ function OknoPalety({ zaklad, doplnkove, zavri }: Okno) {
   const [aktivna, setAktivna] = useState(0)
   const vstup = useRef<HTMLInputElement>(null)
 
-  const vsetky = useMemo(() => [...zaklad, ...doplnkove], [zaklad, doplnkove])
+  // obrazovky a akcie (od 1 znaku) pred položkami konfigurátorov (od 2 znakov) – „jednotky“ nájde najprv obrazovku
+  const vsetky = useMemo(() => [...zaklad, ...doplnkove].sort((a, b) => (a.odZnakov ?? 0) - (b.odZnakov ?? 0)), [zaklad, doplnkove])
   const vysledky = useMemo(() => filtrujPaletu(vsetky, dopyt), [vsetky, dopyt])
   const idPolozky = (i: number) => `${id}-p${i}`
 

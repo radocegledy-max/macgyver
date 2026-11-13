@@ -100,9 +100,10 @@ test.describe('Admin', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Konfigurátory' })).toBeVisible()
     await overBezPretecenia(page)
 
+    expect(chyby).toEqual([])
+    // neznámy konfigurátor → 404 (stránka 404 Next.js hlási v konzole vlastné chyby – nepočítajú sa)
     const odpoved = await otvorStranku(page, '/sprava/konfiguratory/neexistuje')
     expect(odpoved?.status()).toBe(404)
-    expect(chyby).toEqual([])
   })
 
   test('Prirážka a zobrazenie: chyba pri poli, uloženie a účinok na novú zákazku (prirážka, vypnutý); skrytý a poradie v zozname', async ({ page }, info) => {
