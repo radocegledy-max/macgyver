@@ -126,9 +126,9 @@ test.describe('Admin', () => {
       await formular.getByRole('button', { name: 'Uložiť' }).click()
       await expect(formular.getByText('Prirážka a zobrazenie sú uložené.')).toBeVisible()
 
-      // Kovovýroba: vypnutý v novej zákazke a skrytý v kroku 1 → výnimky v zozname
+      // Kovovýroba: predvybraná v novej zákazke a skrytá v kroku 1 → výnimky v zozname
       await otvorStranku(page, '/sprava/konfiguratory/kovovyroba?zalozka=prirazka')
-      await formular.getByRole('checkbox', { name: 'Zapnutý v novej zákazke' }).uncheck()
+      await formular.getByRole('checkbox', { name: 'Predvybraný v novej zákazke' }).check()
       await formular.getByRole('checkbox', { name: 'Skrytý v kroku 1' }).check()
       await formular.getByRole('button', { name: 'Uložiť' }).click()
       await expect(formular.getByText('Prirážka a zobrazenie sú uložené.')).toBeVisible()
@@ -142,17 +142,16 @@ test.describe('Admin', () => {
 
       await otvorSpravu(page, 'konfiguratory')
       const kovovyroba = page.locator('[data-konfigurator="kovovyroba"]')
-      await expect(kovovyroba).toContainText('vypnutý v novej zákazke')
+      await expect(kovovyroba).toContainText('predvybraný v novej zákazke')
       await expect(kovovyroba).toContainText('skrytý')
 
-      // nová zákazka z dialógu dostane prirážku Okien 33 % a vypnutú Kovovýrobu
+      // nová zákazka z dialógu dostane prirážku Okien 33 % a predvybranú (zapnutú) iba Kovovýrobu
       await zalozZakazkuVUi(page, { nazov })
       const z = await zakazkaPodlaNazvu(nazov)
       expect(z).not.toBeNull()
       const rozpocet = await rozpocetZakazky(z!.zakazkaId)
       expect(rozpocet.moduly.find((m) => m.kod === 'okna')?.prirazka).toBe('0.33')
-      expect(rozpocet.moduly.find((m) => m.kod === 'kovovyroba')?.zapnuty).toBe(false)
-      expect(rozpocet.moduly.find((m) => m.kod === 'okna')?.zapnuty).toBe(true)
+      expect(rozpocet.moduly.filter((m) => m.zapnuty).map((m) => m.kod)).toEqual(['kovovyroba'])
       expect(chyby).toEqual([])
     } finally {
       await upracZakazkuPodlaNazvu(nazov)

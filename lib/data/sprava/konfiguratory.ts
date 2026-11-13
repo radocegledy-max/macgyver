@@ -50,7 +50,7 @@ export async function nastaveniaKonfiguratorovDb(tx: DbAleboTransakcia): Promise
       skupina: m.skupina,
       poradie: r?.poradie ?? m.cislo,
       skryty: r?.skryty ?? false,
-      predvoleneZapnuty: r?.predvoleneZapnuty ?? true,
+      predvoleneZapnuty: r?.predvoleneZapnuty ?? false,
       predvolenaPrirazka: prirazka,
       efektivnaPrirazka: prirazka ?? spolocne.predvolenaPrirazka,
       minimalnaPrirazka: minimalna,

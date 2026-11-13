@@ -24,7 +24,7 @@ export function popisKonfiguratora(polozky: number | null, zostavy: number | nul
 
 /**
  * Správa · Konfigurátory (Koncept 3 §4.7, iba Admin): zoznam 18 konfigurátorov v poradí čísel ako zoznam zákaziek –
- * číslo a názov, pod ním počet položiek cenníka a zostáv, vpravo iba výnimky (vypnutý v novej zákazke, skrytý
+ * číslo a názov, pod ním počet položiek cenníka a zostáv, vpravo iba výnimky (predvybraný v novej zákazke, skrytý
  * v kroku 1). Celý riadok otvorí nastavenie konfigurátora (záložky Položky a ceny · Zostavy · Kroky · Prirážka
  * a zobrazenie · Texty ponuky).
  */
@@ -45,9 +45,9 @@ export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfigu
             }
             popis={popisKonfiguratora(polozky?.[m.kod] ?? (polozky ? 0 : null), zostavy[m.kod] ?? null)}
             vpravo={
-              !m.predvoleneZapnuty || m.skryty ? (
+              m.predvoleneZapnuty || m.skryty ? (
                 <span className="flex flex-wrap justify-end gap-1.5 font-normal">
-                  {!m.predvoleneZapnuty && <Chip>vypnutý v novej zákazke</Chip>}
+                  {m.predvoleneZapnuty && <Chip>predvybraný v novej zákazke</Chip>}
                   {m.skryty && <Chip>skrytý</Chip>}
                 </span>
               ) : undefined

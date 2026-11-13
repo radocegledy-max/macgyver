@@ -152,20 +152,18 @@ describe('sprievodca – deterministický základ bez AI', () => {
     expect(aplikujDavku(prazdny(), z.operacie).ok).toBe(true)
   })
 
-  it('Správa: modul vypnutý pre nové zákazky plán ponúkne vypnutý s dôvodom; nastavená prirážka má prednosť pred vzorom', () => {
+  it('Správa: predvýber konfigurátorov (Predvybraný v novej zákazke) sa na plán nevzťahuje; nastavená prirážka má prednosť pred vzorom', () => {
     const sprava = spravaPrePlan({
-      moduly: { svietidla: { zapnuty: false, prirazka: null }, 'stavba-praca': { zapnuty: true, prirazka: '0.33' } },
+      moduly: { svietidla: { zapnuty: false, prirazka: null }, 'stavba-praca': { zapnuty: false, prirazka: '0.33' } },
       sekcie: { 'stavba-praca': ['Práce búracie'] },
     })
-    expect([...(sprava.vypnute ?? [])]).toEqual(['svietidla'])
     expect(sprava.prirazky).toEqual({ 'stavba-praca': '0.33' })
     const z = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId, sprava)
-    expect(z.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, dovod: expect.stringContaining('V Správe') })
-    expect(z.rozpocet.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, polozky: [] })
+    // konfigurátory podľa zadania (kompletná rekonštrukcia bytu), nie podľa predvýberu prázdnej zákazky
+    expect(z.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: true })
+    expect(z.moduly.find((m) => m.kod === 'stavba-praca')).toMatchObject({ zapnuty: true })
+    expect(z.moduly.some((m) => m.dovod.includes('V Správe'))).toBe(false)
     expect(z.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')?.prirazka).toBe('0.33')
-    // modul, ktorý sprievodca aj tak vypína, ostane s vlastným dôvodom
-    const k = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId, { vypnute: new Set(['klimatizacie']) })
-    expect(k.moduly.find((m) => m.kod === 'klimatizacie')?.dovod).not.toContain('V Správe')
   })
 
   it('odhad sumy s rozptylom počíta engine; najmenší rozptyl podľa rozsahu', () => {

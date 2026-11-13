@@ -203,7 +203,7 @@ const POLIA_SPRAVY: Record<string, string> = {
   aktivny: 'Aktívny',
   znacka: 'Značka',
   skryty: 'Skrytá dlaždica',
-  predvoleneZapnuty: 'Zapnutý v novej zákazke',
+  predvoleneZapnuty: 'Predvybraný v novej zákazke',
   predvolenaPrirazka: 'Predvolená prirážka',
   firmaNazov: 'Názov firmy',
   firmaAdresa: 'Adresa firmy',

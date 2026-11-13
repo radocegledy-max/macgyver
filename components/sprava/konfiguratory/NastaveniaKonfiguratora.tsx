@@ -8,7 +8,7 @@ import { SekcieModulu } from '@/components/sprava/ciselniky/SekcieModulu'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { CastSpravy, FormularSpravy, PataFormulara, Zaskrtnutie } from '@/components/sprava/prvky'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
@@ -46,7 +46,7 @@ export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: t
  * Správa → Konfigurátory → jeden konfigurátor (Koncept 3 §4.7, iba Admin): nadpis (číslo a názov, späť na zoznam,
  * predchádzajúci / ďalší) a nastavenie v **záložkách** namiesto jednej dlhej stránky – Položky a ceny (ten istý
  * zoznam a panel ako Položky a ceny), Zostavy, Kroky (sekcie – pridať, premenovať, poradie), Prirážka a zobrazenie
- * (prirážky, zapnutý v novej zákazke, skrytie a poradie v kroku 1), Texty ponuky (poznámky, termín, platby).
+ * (prirážky, predvybraný v novej zákazke, skrytie a poradie v kroku 1), Texty ponuky (poznámky, termín, platby).
  * Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera. Verzia riadku nastavenia je
  * spoločná (súbežná úprava).
  */
@@ -136,22 +136,32 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
   )
 }
 
-/** Predchádzajúci / ďalší konfigurátor (poradie čísel 1 – 18) – tiché tlačidlá s ikonou, záložka sa zachová. */
+/** Tichý odkaz v riadku nad nadpisom (ako „‹ Konfigurátory“). */
+const ODKAZ_SUSEDA = '-mx-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline'
+
+/**
+ * Predchádzajúci / ďalší konfigurátor (poradie čísel 1 – 18) v riadku s „‹ Konfigurátory“: tiché odkazy s číslom
+ * a (od 768 px) názvom susedného konfigurátora, záložka sa zachová.
+ */
 function NavigaciaKonfiguratorov({ detail }: { detail: DetailKonfiguratora }) {
   const { predchadzajuci: p, dalsi } = detail
   return (
-    <div className="flex items-center gap-1" data-rz="navigacia-konfiguratorov">
+    <span className="flex items-center gap-4" data-rz="navigacia-konfiguratorov">
       {p && (
-        <ButtonLink href={trasaKonfiguratora(p.kod)} variant="quiet" size="icon" aria-label={`Predchádzajúci konfigurátor: ${cisloNaDveMiesta(p.cislo)} ${p.nazov}`} title="Predchádzajúci konfigurátor">
-          <Icon name="chevron" className="rotate-180" />
-        </ButtonLink>
+        <Link href={trasaKonfiguratora(p.kod)} className={ODKAZ_SUSEDA} aria-label={`Predchádzajúci konfigurátor: ${cisloNaDveMiesta(p.cislo)} ${p.nazov}`}>
+          <Icon name="chevron" size={16} className="rotate-180" />
+          <span className="num">{cisloNaDveMiesta(p.cislo)}</span>
+          <span className="hidden max-w-48 truncate md:inline">{p.nazov}</span>
+        </Link>
       )}
       {dalsi && (
-        <ButtonLink href={trasaKonfiguratora(dalsi.kod)} variant="quiet" size="icon" aria-label={`Ďalší konfigurátor: ${cisloNaDveMiesta(dalsi.cislo)} ${dalsi.nazov}`} title="Ďalší konfigurátor">
-          <Icon name="chevron" />
-        </ButtonLink>
+        <Link href={trasaKonfiguratora(dalsi.kod)} className={ODKAZ_SUSEDA} aria-label={`Ďalší konfigurátor: ${cisloNaDveMiesta(dalsi.cislo)} ${dalsi.nazov}`}>
+          <span className="num">{cisloNaDveMiesta(dalsi.cislo)}</span>
+          <span className="hidden max-w-48 truncate md:inline">{dalsi.nazov}</span>
+          <Icon name="chevron" size={16} />
+        </Link>
       )}
-    </div>
+    </span>
   )
 }
 
@@ -176,7 +186,7 @@ function hlasenieChyby(v: { dovod: string; sprava: string }, obnov: () => void):
 
 /**
  * Záložka Prirážka a zobrazenie: predvolená a minimálna prirážka (prázdne = spoločná z Ceny a prirážky), zapnutie
- * v novej zákazke a skrytie dlaždice v kroku 1 (jeden formulár), pod tým poradie dlaždice v jej skupine (posun hneď
+ * v novej zákazke (predvýber) a skrytie dlaždice v kroku 1 (jeden formulár), pod tým poradie dlaždice v jej skupine (posun hneď
  * uloží). Popis na dlaždici sa v Koncepte 3 nikde nezobrazuje – pole vypadlo (stĺpec v databáze ostáva).
  */
 function PrirazkaAZobrazenie({ n, detail, vsetky: zoServera, uloz }: { n: NastavenieKonfiguratora; detail: DetailKonfiguratora; vsetky: NastavenieKonfiguratora[]; uloz: UlozNastavenie }) {
@@ -249,8 +259,8 @@ function PrirazkaAZobrazenie({ n, detail, vsetky: zoServera, uloz }: { n: Nastav
           </div>
           <div className="mt-5 grid gap-1">
             <Zaskrtnutie
-              popis="Zapnutý v novej zákazke"
-              napoveda="Vypnutý konfigurátor dostane nová zákazka vypnutý – v kroku 1 sa dá zapnúť. Existujúce zákazky sa nemenia."
+              popis="Predvybraný v novej zákazke"
+              napoveda="Nová prázdna zákazka ho bude mať v kroku 1 už vybraný. Existujúce zákazky sa nemenia."
               checked={f.predvoleneZapnuty}
               onChange={(x) => setF({ ...f, predvoleneZapnuty: x })}
             />

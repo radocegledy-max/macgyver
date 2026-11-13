@@ -16,7 +16,7 @@
  *   „m2“ → „m²“, „sety“ → „set“; dáta zákaziek a cenníka sa nemenia), iba chýbajúce značky.
  * - **šablóny miestností**: kódy miestností z údajov položiek vzoru (1.01 …) a z miestností vzoru, iba ak je číselník
  *   prázdny; názov z miestností vzoru, inak prázdny.
- * - **nastavenia konfigurátorov**: 18 modulov (poradie podľa lib/moduly, zobrazené, zapnuté v novej zákazke,
+ * - **nastavenia konfigurátorov**: 18 modulov (poradie podľa lib/moduly, zobrazené, nepredvybrané v novej zákazke,
  *   predvolená prirážka = prirážka modulu vzoru), iba chýbajúce.
  * - **predvolené texty konfigurátorov** (poznámky, termín, splátky novej zákazky) = poznámky, termín (dohodou s textom
  *   vzoru; dátumy vzoru sa neprenášajú) a splátky modulu vzoru – pole sa doplní, iba ak má predvolenú hodnotu (žiadne
@@ -379,7 +379,7 @@ async function naplnNastaveniaModulov(
         modulKod: m.kod,
         poradie: m.cislo,
         skryty: false,
-        predvoleneZapnuty: true,
+        predvoleneZapnuty: false,
         predvolenaPrirazka: prirazka.get(m.kod) ?? null,
         zmenilId: ktoId,
       })),

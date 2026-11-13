@@ -190,15 +190,20 @@ test('poradie a skrytie dlaždíc zo Správy: poradie v skupine, skrytý konfigu
   }
 })
 
-test('nová prázdna zákazka z dialógu: vybrané sú konfigurátory, ktoré majú v Správe „zapnutý v novej zákazke“', async ({ page }, testInfo) => {
-  const obnov = await nastavDlazdiceVSprave({ kamenarstvo: { predvoleneZapnuty: false }, kovovyroba: { predvoleneZapnuty: false } })
+test('nová prázdna zákazka z dialógu: nič nie je vybrané (Ďalej nepustí), predvybrané sú iba konfigurátory „Predvybraný v novej zákazke“', async ({ page }, testInfo) => {
+  // naplnenie Správy (a migrácia 0012) nič nepredvyberá
+  await zalozZakazkuVUi(page, { nazov: nazovZakazky(ZAKLAD, testInfo) })
+  await pockajNaHydrataciu(page)
+  expect(await vybraneDlazdice(page)).toEqual([])
+  await expect(spodnaLista(page).stav).toHaveText(/^Vybrané:\s0\skonfigurátorov$/)
+  await expect(spodnaLista(page).dalej).toBeDisabled()
+
+  const obnov = await nastavDlazdiceVSprave({ kamenarstvo: { predvoleneZapnuty: true }, podlaha: { predvoleneZapnuty: true } })
   try {
-    await zalozZakazkuVUi(page, { nazov: nazovZakazky(ZAKLAD, testInfo) })
+    await zalozZakazkuVUi(page, { nazov: nazovZakazky(`${ZAKLAD} predvýber`, testInfo) })
     await pockajNaHydrataciu(page)
-    await expect(dlazdica(page, 'Kamenárstvo')).toHaveAttribute('aria-pressed', 'false')
-    await expect(dlazdica(page, 'Kovovýroba')).toHaveAttribute('aria-pressed', 'false')
-    await expect(dlazdica(page, 'Podlaha')).toHaveAttribute('aria-pressed', 'true')
-    await expect(spodnaLista(page).stav).toHaveText(/^Vybrané:\s16\skonfigurátorov$/)
+    expect(await vybraneDlazdice(page)).toEqual(['podlaha', 'kamenarstvo'])
+    await expect(spodnaLista(page).stav).toHaveText(/^Vybrané:\s2\skonfigurátory$/)
   } finally {
     await obnov()
   }

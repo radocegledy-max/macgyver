@@ -337,10 +337,11 @@ export type ZakladPlanu = {
   chyba: readonly string[]
 }
 
-/** Čo zo Správy (Konfigurátory) platí pre plán sprievodcu. */
+/**
+ * Čo zo Správy (Konfigurátory) platí pre plán sprievodcu. „Predvybraný v novej zákazke“ nie – to je iba predvýber
+ * dlaždíc prázdnej zákazky; konfigurátory plánu vyberá sprievodca podľa zadania.
+ */
 export type SpravaPrePlan = {
-  /** moduly, ktoré sú v Správe pre nové zákazky vypnuté – plán ich ponúkne vypnuté (používateľ ich môže zapnúť) */
-  vypnute?: ReadonlySet<string>
   /** predvolené prirážky modulov zo Správy (prednosť pred prirážkou modulu vzoru) */
   prirazky?: Readonly<Record<string, Cislo>>
   /** predvolené poznámky, termín a splátky modulov zo Správy (prednosť pred textami modulu vzoru) */
@@ -348,26 +349,22 @@ export type SpravaPrePlan = {
 }
 
 /**
- * Plán zo Správy: vypnuté moduly, nastavené prirážky a predvolené texty (moduly bez nastavenej prirážky alebo bez
- * nastavenia v Správe si ich vezmú zo vzoru).
+ * Plán zo Správy: nastavené prirážky a predvolené texty (moduly bez nastavenej prirážky alebo bez nastavenia v Správe
+ * si ich vezmú zo vzoru).
  */
 export function spravaPrePlan(s: SablonaNovejZakazky): SpravaPrePlan {
-  const vypnute = new Set<string>()
   const prirazky: Record<string, Cislo> = {}
   const texty: Record<string, PredvoleneTextyModulu> = {}
   for (const [kod, m] of Object.entries(s.moduly)) {
-    if (!m.zapnuty) vypnute.add(kod)
     if (m.prirazka !== null) prirazky[kod] = m.prirazka
     if (m.texty) texty[kod] = m.texty
   }
-  return { vypnute, prirazky, texty }
+  return { prirazky, texty }
 }
-
-const DOVOD_VYPNUTY_V_SPRAVE = 'V Správe je tento konfigurátor pre nové zákazky vypnutý – zapnite ho, ak ho zákazka potrebuje.'
 
 /** Deterministický základ plánu nad prázdnym rozpočtom (18 modulov z Nastavení a Správy). */
 export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpocet | null, noveId: () => string, sprava: SpravaPrePlan = {}): ZakladPlanu {
-  const moduly = sablonaModulov(v).map((m) => (m.zapnuty && sprava.vypnute?.has(m.kod) ? { ...m, zapnuty: false, dovod: DOVOD_VYPNUTY_V_SPRAVE } : m))
+  const moduly = sablonaModulov(v)
   const vymery = odhadVymer(v)
   const rozsah = druhRozsahu(v)
   const ops: Operacia[] = operacieVymer(vymery)
@@ -684,7 +681,7 @@ export async function pouziPlanDb(db: Databaza, ktoId: string, planId: string, v
   const modulyPlanu = obsah.plan?.moduly ?? []
   const zapnute = volby.zapnuteModuly?.filter((kod) => MODULY.some((m) => m.kod === kod))
   const operacie = operaciePodlaVolby(n.operacie as Operacia[], modulyPlanu, zapnute)
-  const nazov = volby.nazov?.trim() || (obsah.vstup ? nazovPlanu(obsah.vstup) : n.nazov) || 'Nový rozpočet'
+  const nazov = volby.nazov?.trim() || (obsah.vstup ? nazovPlanu(obsah.vstup) : n.nazov) || 'Nová zákazka'
 
   return db.transaction(async (tx) => {
     const sablona = await sablonaNovejZakazkyDb(tx)
