@@ -16,6 +16,7 @@ import {
 import { flushSync } from 'react-dom'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
+import { klucSekcie } from '@/lib/cennik'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { polozkySUpozornenim, predvoleneOtvoreneSekcie, type PoleUpozornenia } from '@/lib/konfigurator/modul'
 import { dalsiaBezCeny as dalsiaZoZoznamu } from '@/lib/konfigurator/riadok'
@@ -279,8 +280,9 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       if (!polozka) return
       const krokPolozky = indexKrokuSekcie(kroky, polozka.sekciaId)
       flushSync(() => {
-        if (pohlad === 'tabulka') setOtvorene((o) => (o.has(polozka.sekciaId) ? o : new Set([...o, polozka.sekciaId])))
-        else if (krokPolozky >= 0 && krokPolozky !== index) setStav((st) => ({ ...st, index: krokPolozky, zapis: nahradit ? 'replace' : 'push' }))
+        // sekcia položky je otvorená aj v Tabuľke (aj keď sa do nej príde až neskôr); v Skladaní sa otvorí jej krok
+        setOtvorene((o) => (o.has(polozka.sekciaId) ? o : new Set([...o, polozka.sekciaId])))
+        if (pohlad === 'skladanie' && krokPolozky >= 0 && krokPolozky !== index) setStav((st) => ({ ...st, index: krokPolozky, zapis: nahradit ? 'replace' : 'push' }))
         setDetail((d) => (d === id ? d : null))
       })
       const koren = korenRef.current
@@ -410,8 +412,14 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
   const spracuj = useEffectEvent((z: ZiadostKonfiguratora, poOtvoreni = false) => {
     if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : z.vymery ? 'vymery' : null, { nahradit: poOtvoreni })
     else if (z.druh === 'zostava') {
-      // návrat z Výmer zákazky: panel zostavy znova otvorený (v Skladaní)
-      if (pohlad === 'tabulka') prejdi({ pohlad: 'skladanie' }, { nahradit: true })
+      // návrat z Výmer zákazky: panel zostavy znova otvorený v Skladaní, na prvom kroku s položkou zostavy
+      const zostava = data.zostavy.find((x) => x.id === z.id)
+      const kluce = new Set(zostava?.polozky.flatMap((p) => { const c = data.cennikPodlaId.get(p.katalogPolozkaId); return c ? [klucSekcie(c.sekcia)] : [] }))
+      const krokZostavy = kroky.findIndex((k) => k.klucCennika !== null && kluce.has(k.klucCennika))
+      setStav((st) => {
+        const i = krokZostavy >= 0 ? krokZostavy : st.index
+        return i === st.index && st.pohlad === 'skladanie' ? st : { index: i, pohlad: 'skladanie', zapis: poOtvoreni ? 'replace' : 'push' }
+      })
       nastavZostavu(z.id)
     } else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
     else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })

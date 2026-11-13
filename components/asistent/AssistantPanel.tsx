@@ -60,8 +60,7 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
   }
 
   return (
-    // <section>, nie <aside> z dizajnu (Main:750): rola dialog na <aside> nie je v ARIA in HTML povolená (axe aria-allowed-role);
-    // <section> ju povoľuje a ako sekčný obsah zároveň drží <header> panela mimo landmarku „banner“
+    // <section>, nie <aside> z dizajnu (Main:750): rola dialog na <aside> nie je v ARIA in HTML povolená (axe aria-allowed-role)
     <section
       ref={ref}
       data-rz="asst"
@@ -72,7 +71,8 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
       {...(modalny ? { [ATRIBUT_VRSTVY]: '' } : {})}
       className="fixed inset-0 z-50 flex flex-col bg-card ramik md:inset-y-3 md:left-auto md:right-3 md:w-[460px] md:rounded-card"
     >
-      <header className="flex items-center gap-3 border-b border-line px-5 py-3">
+      {/* div, nie header: panel na širokej obrazovke nie je v <main> – <header> by bol druhý „banner“ (axe) */}
+      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
         <h2 className="text-lg font-bold">Asistent a kontrola</h2>
         <AiTag />
         <button
@@ -84,7 +84,7 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
         >
           <Icon name="zavriet" />
         </button>
-      </header>
+      </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4">
         <CommandLine />
         <PriceSuggestions />
