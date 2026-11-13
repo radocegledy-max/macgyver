@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Segmented'
 import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
 import { eur, plural } from '@/lib/kalkulacia/format'
@@ -12,23 +12,36 @@ import { zoskupProblemy } from '@/lib/pohlady/zakazky'
 import { ProblemyImportu } from './ProblemyImportu'
 import { PoleFormulara, RiadokStavu, type Hlasenie } from './spolocne'
 
-export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel'
+export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel' | 'sprievodca'
 
 /** Server action zlyhala skôr, než odpovedala (sieť, limit tela) – pokojná veta namiesto výnimky. */
 const CHYBA_ODOSLANIA = `Súbor sa nepodarilo odoslať. Skontrolujte pripojenie a veľkosť súboru (najviac ${MAX_SUBOR_TEXT}) a skúste to znova.`
 
-/** Prázdna prvá: nová ponuka sa skladá výberom z cenníka (Koncept 2); vzor a Excel sú kópie hotových rozpočtov. */
+/**
+ * Prázdna prvá: nová ponuka sa skladá výberom z cenníka (Koncept 2); vzor a Excel sú kópie hotových rozpočtov;
+ * sprievodca s AI je samostatná stránka (`/novy`) – formulár na ňu iba odkáže.
+ */
 const ZDROJE: { value: ZdrojZakazky; label: string }[] = [
   { value: 'prazdna', label: 'Prázdna' },
   { value: 'vzor', label: 'Zo vzoru' },
   { value: 'excel', label: 'Z Excelu' },
+  { value: 'sprievodca', label: 'S AI sprievodcom' },
 ]
 
+/** Jedna veta pod výberom zdroja: čo nová zákazka bude obsahovať. */
+const POPIS_ZDROJA: Record<ZdrojZakazky, string> = {
+  prazdna: 'Konfigurátory s krokmi, prirážkami a textami zo Správy, zatiaľ bez položiek – vyberiete ich z cenníka.',
+  vzor: 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.',
+  excel: `Rozpočet zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`,
+  sprievodca: 'Zadáte typ objektu, rozsah a plochu – AI navrhne konfigurátory, výmery a odhad sumy a vy plán pred založením skontrolujete.',
+}
+
 /**
- * Založenie zákazky (nad rámec dizajnu, R20): karta v štýle Sprievodcu – zdroj (prázdna = konfigurátory so šablónou
- * zo Správy bez položiek, predvolená; zo vzoru = kópia vzorovej zákazky; z Excelu), názov a klient. Import z Excelu má náhľad pred uložením:
- * počet položiek, súčty z enginu a problémy importéra zoskupené podľa závažnosti a druhu. Nová zákazka sa otvorí
- * na rozcestníku.
+ * Založenie zákazky = jediný vstup pre novú zákazku (nad rámec dizajnu, R20): karta v štýle Sprievodcu – zdroj
+ * (prázdna = konfigurátory so šablónou zo Správy bez položiek, predvolená; zo vzoru = kópia vzorovej zákazky;
+ * z Excelu; s AI sprievodcom = odkaz na sprievodcu, ktorý sa na názov pýta až pri pláne), názov a klient. Import
+ * z Excelu má náhľad pred uložením: počet položiek, súčty z enginu a problémy importéra zoskupené podľa závažnosti
+ * a druhu. Nová zákazka sa otvorí na rozcestníku.
  */
 export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; onZrus: () => void }) {
   const router = useRouter()
@@ -90,7 +103,8 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
       className="mt-8 rounded-3xl bg-card p-5 elev-card xl:p-6"
       onSubmit={(e) => {
         e.preventDefault()
-        if (zdroj === 'excel' && !nahlad) void skontroluj()
+        if (zdroj === 'sprievodca') router.push(TRASY.novy)
+        else if (zdroj === 'excel' && !nahlad) void skontroluj()
         else void zaloz()
       }}
       onKeyDown={(e) => {
@@ -111,15 +125,12 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
           setHlasenie(null)
         }}
         options={ZDROJE}
-        className="mt-4 md:max-w-md"
+        className="mt-4 flex-wrap md:max-w-xl"
       />
-      <p className="mt-2 px-1 text-xs text-ink-2">
-        {zdroj === 'vzor'
-          ? 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.'
-          : zdroj === 'prazdna'
-            ? 'Konfigurátory s krokmi, prirážkami a textami zo Správy, zatiaľ bez položiek – vyberiete ich z cenníka.'
-            : `Rozpočet zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`}
+      <p className="mt-2 px-1 text-xs text-ink-2" data-rz="popis-zdroja">
+        {POPIS_ZDROJA[zdroj]}
       </p>
+      {zdroj !== 'sprievodca' && (
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={(e) => setUdaje({ ...udaje, nazov: e.target.value })} required autoFocus />
         <PoleFormulara popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="napr. Ján Novák" />
@@ -142,6 +153,7 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
           </label>
         )}
       </div>
+      )}
 
       {zdroj === 'excel' && nahlad && (
         <section data-rz="nahlad-importu" aria-label="Náhľad importu" className="mt-4 rounded-2xl bg-card-2 p-3 md:p-4">
@@ -168,7 +180,11 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
 
       <RiadokStavu hlasenie={hlasenie} />
       <div className="mt-4 flex flex-wrap gap-2">
-        {zdroj === 'excel' && !nahlad ? (
+        {zdroj === 'sprievodca' ? (
+          <ButtonLink href={TRASY.novy} size="md">
+            Otvoriť sprievodcu
+          </ButtonLink>
+        ) : zdroj === 'excel' && !nahlad ? (
           <Button type="submit" size="md" disabled={pracuje || !subor || subor.size > MAX_SUBOR_B}>
             Skontrolovať súbor
           </Button>

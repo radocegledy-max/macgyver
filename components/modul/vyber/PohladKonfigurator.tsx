@@ -162,7 +162,7 @@ export function PohladKonfigurator() {
                       <option value="">Všetci dodávatelia</option>
                       {dodavatelia.map((x) => (
                         <option key={x.id} value={x.id}>
-                          {x.nazov}
+                          {x.aktivny ? x.nazov : `${x.nazov} (neaktívny)`}
                         </option>
                       ))}
                     </select>

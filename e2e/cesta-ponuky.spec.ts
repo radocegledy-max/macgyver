@@ -74,7 +74,7 @@ function pdfNaText(pdf: Buffer, raw = false): string {
 /** Nová prázdna zákazka cez UI – prázdna je predvolená; bez adresy (kontrola hlavičky v Ponuke). */
 async function zalozZakazku(page: Page): Promise<string> {
   await otvorStranku(page, '/zakazky')
-  await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+  await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
   const f = page.locator('[data-rz="nova-zakazka"]')
   await expect(f.getByRole('button', { name: 'Prázdna' })).toHaveAttribute('aria-pressed', 'true')
   await f.getByLabel('Názov zákazky').fill(nazov)
@@ -253,7 +253,8 @@ test('rozpočtár: prázdna zákazka → konfigurátory z cenníka s výmerami �
   // odoslanie → evidencia Odoslaná
   await page.getByRole('button', { name: 'Odoslať verziu 1' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Verzia 1 je odoslaná a uzamknutá' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-rz="pruh-verzie"]')).toContainText('Verzia 1 je odoslaná', { timeout: 20_000 })
+  await expect(page.locator('[data-rz="hlavicka-snimka"]')).toContainText('z času odoslania')
   await expect(page.locator('[data-rz="vydane-ponuky"]').locator('[data-vydana="1"]')).toBeVisible()
   await otvorStranku(page, '/zakazky')
   const riadok = page.locator(`[data-zakazka="${zakazkaId}"]`)
@@ -299,4 +300,12 @@ test('mobil: prázdna zákazka → dlažba z výmery s návratom → Ponuka a PD
   expect(text).toContain('Dlažba')
   expect(text).toContain(normalizujText(eur(v.dph.sDph)))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  // odoslanie: jedna správa s ďalším krokom hneď pod nadpisom (v okne bez posúvania)
+  await page.locator('[data-rz="odoslanie"]').getByRole('button', { name: 'Odoslať verziu 1' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
+  const pruh = page.locator('[data-rz="pruh-verzie"]')
+  await expect(pruh).toContainText('Verzia 1 je odoslaná', { timeout: 20_000 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(pruh.getByRole('button', { name: 'Vytvoriť novú verziu' })).toBeInViewport()
+  await expect(page.locator('[data-rz="odoslanie"]')).toHaveCount(0)
 })

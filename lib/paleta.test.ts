@@ -13,7 +13,7 @@ describe('základ palety (Main:1513–1517 + Koncept 2)', () => {
       ['m²', 'Výmery zákazky', 'Obrazovka'],
       ['€', 'Ponuka pre klienta', 'Obrazovka'],
       ['≡', 'Prehľad zákaziek', 'Obrazovka'],
-      ['+', 'Nový rozpočet – sprievodca s AI plánom', 'Obrazovka'],
+      ['+', 'Nová zákazka – prázdna, zo vzoru, z Excelu, so sprievodcom AI', 'Akcia'],
     ])
     const soSpravou = zakladnePolozkyPalety({ sprava: true })
     // 24 = najviac riadkov palety: prázdna paleta ukáže celý základ
@@ -21,7 +21,7 @@ describe('základ palety (Main:1513–1517 + Koncept 2)', () => {
     expect(soSpravou.slice(21).map((p) => [p.tag, p.nazov, 'href' in p.ciel ? p.ciel.href : ''])).toEqual([
       ['≡', 'Prehľad zákaziek', '/zakazky'],
       ['§', 'Správa', '/sprava'],
-      ['+', 'Nový rozpočet – sprievodca s AI plánom', '/novy'],
+      ['+', 'Nová zákazka – prázdna, zo vzoru, z Excelu, so sprievodcom AI', '/zakazky?nova=1'],
     ])
     expect(filtrujPaletu(soSpravou, '')).toHaveLength(MAX_POLOZIEK_PALETY)
   })

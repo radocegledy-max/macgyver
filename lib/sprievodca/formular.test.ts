@@ -6,6 +6,7 @@ import {
   chybaNazvu,
   chybaPdf,
   kladneCislo,
+  MOZNOSTI,
   naFormData,
   overFormular,
   pocet,
@@ -13,6 +14,7 @@ import {
   PRAZDNY_FORMULAR,
   predvolenyNazov,
   prvePoleSChybou,
+  zvolenyNavrh,
   type FormularSprievodcu,
 } from './formular'
 
@@ -46,10 +48,18 @@ describe('polia formulára podľa dizajnu', () => {
       ['Termín', ''],
     ])
     expect(POLIA.filter((p) => p.moznosti).map((p) => [p.kluc, p.moznosti])).toEqual([
-      ['typ', ['byt', 'dom', 'komerčný priestor']],
-      ['rozsah', ['kompletná rekonštrukcia', 'čiastočná rekonštrukcia', 'iba zariadenie']],
-      ['standard', ['základný', 'stredný', 'vyšší']],
+      ['typ', ['Byt', 'Rodinný dom', 'Nebytový priestor']],
+      ['rozsah', ['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie']],
+      ['standard', ['Základný', 'Stredný', 'Vyšší']],
     ])
+    // každé pole okrem dátumu má ukážkový zástupný text
+    expect(POLIA.filter((p) => p.typ !== 'date' && !p.zastupny)).toEqual([])
+  })
+
+  it('zvolený návrh bez ohľadu na veľkosť písmen; vlastný text = null', () => {
+    expect(zvolenyNavrh(MOZNOSTI.rozsah, ' kompletná REKONŠTRUKCIA ')).toBe('Kompletná rekonštrukcia')
+    expect(zvolenyNavrh(MOZNOSTI.typ, 'chata')).toBeNull()
+    expect(zvolenyNavrh(MOZNOSTI.standard, '')).toBeNull()
   })
 })
 
@@ -188,6 +198,9 @@ describe('názov zákazky', () => {
     expect(predvolenyNazov(BYT)).toBe('Byt 68 m² – kompletná rekonštrukcia')
     expect(predvolenyNazov({ typ: '', plocha: '45,5', rozsah: '' })).toBe('Byt 45,5 m² – rekonštrukcia')
     expect(predvolenyNazov({ typ: 'dom', plocha: '', rozsah: 'x' })).toBe('')
+    // návrhy z tlačidiel: rozsah za pomlčkou malým písmenom, vlastný text bez zmeny
+    expect(predvolenyNazov({ typ: 'Rodinný dom', plocha: '120', rozsah: 'Kúpeľňa' })).toBe('Rodinný dom 120 m² – kúpeľňa')
+    expect(predvolenyNazov({ typ: 'Byt', plocha: '50', rozsah: 'WC a predsieň' })).toBe('Byt 50 m² – WC a predsieň')
   })
 
   it('názov je povinný (najviac 200 znakov)', () => {

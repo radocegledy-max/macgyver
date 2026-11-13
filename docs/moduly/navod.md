@@ -6,9 +6,12 @@ a administrátora (cenník, ceny, texty ponuky) je v `docs/moduly/navod-sprava.m
 
 ## 1. Založte zákazku
 
-1. V hornej navigácii kliknite na **Zákazky** a potom na **Založiť zákazku**.
+1. Kliknite na **Nová zákazka** – v hornej navigácii, na Prehľade zákaziek alebo v hľadaní (Ctrl + K). Všetky tri
+   otvoria ten istý formulár.
 2. Nechajte zvolené **Prázdna** (konfigurátory s krokmi a prirážkami firmy, zatiaľ bez položiek). **Zo vzoru**
-   skopíruje vzorovú zákazku, **Z Excelu** načíta rozpočet zo zošita.
+   skopíruje vzorovú zákazku, **Z Excelu** načíta rozpočet zo zošita. **S AI sprievodcom** otvorí sprievodcu: zadáte
+   typ objektu, rozsah a plochu (pri type, rozsahu a štandarde stačí kliknúť na návrh) a AI navrhne konfigurátory,
+   výmery a odhad sumy – plán pred založením skontrolujete. Zo sprievodcu sa vrátite tlačidlom **Späť na novú zákazku**.
 3. Vyplňte **Názov zákazky**, **Klient** a **Adresa** (dajú sa doplniť aj neskôr) a kliknite na **Založiť
    zákazku**. Otvorí sa rozcestník tejto zákazky.
 
@@ -26,7 +29,10 @@ a vpravo súhrn (predaj, náklad, zisk, prirážka). Na konci kroku vedie ďalej
 - **Pridať** pri položke ju dá do ponuky. Množstvo zmeníte tlačidlami **−** / **+** alebo ho napíšete do poľa
   (Enter). Množstvo 0 alebo **Odobrať** položku z ponuky vyradí.
 - **Pridať ďalšiu** pridá tú istú položku ešte raz (napr. do inej miestnosti).
-- **Hľadať v cenníku** hľadá v celom cenníku konfigurátora (názov, kód, výrobca), **Všetci dodávatelia** filtruje.
+- **Hľadať v cenníku** hľadá v celom cenníku konfigurátora (názov, kód, výrobca), **Všetci dodávatelia** filtruje
+  (dodávateľ vyradený v Správe je na konci s označením „(neaktívny)“).
+- Keď administrátor medzitým zmení cenu v cenníku, konfigurátor ju ukáže po návrate na jeho kartu prehliadača – netreba
+  obnovovať stránku. Položky, ktoré už v zákazke máte, si cenu nechajú (pri nich je „× stará cena“).
 - **Podrobnosti** otvoria detail položky: režim ceny, **Výkres**, **Dodávateľ**, údaje (napr. **Miestnosť** – pole
   ponúkne miestnosti firmy), internú **Poznámku**, väzbu na výmeru, presun a odstránenie.
 - Štítok **bez ceny** znamená, že cenník položku nemá ocenenú – cenu doplníte v Podrobnostiach (**Doplniť cenu**).
@@ -74,14 +80,17 @@ zmeniť (**Pridať poznámku**, **Pridať splátku**, **Dohodou** / **Dátumy**)
   klienta (v PDF by bolo [KLIENT] / [ADRESA]) a chýbajúce údaje firmy. **Doplniť** vás pošle priamo na miesto:
   do Nákup / MJ položky v konfigurátore, alebo do poľa klienta v hlavičke.
 - **Hlavička ponuky** – klient, adresa, číslo ponuky (číslo zákazky / verzia), dátum a platnosť; **Upraviť klienta**.
+  Pri odoslanej verzii ukazuje údaje z času odoslania; zmena klienta sa prejaví až v novej verzii.
 - **Náhľad pre klienta** – presne to, čo klient dostane. **Stiahnuť ponuku (PDF)**, interný **Rozpočet (XLSX)**.
 
 ## 5. Odošlite a meňte vo verziách
 
-- **Odoslať verziu N** → **Odoslať a uzamknúť**. Verzia sa uzamkne (ostane presne taká, akú dostal klient), zákazka
-  prejde do stavu **Odoslaná** a ponuka je v **Vydané ponuky** aj s PDF.
-- Keď klient chce zmenu: **Vytvoriť novú verziu** (na obrazovke Ponuka) alebo v **Zákazky** → **Detail** →
-  **Nová verzia**. Zmeny robte v novej verzii, potom ju odošlite rovnako.
+- **Odoslať verziu N** → **Odoslať a uzamknúť**. Verzia sa uzamkne a ostane presne taká, akú dostal klient – položky
+  a ceny aj údaje firmy, logo, úvod, záver, platnosť a meno a adresa klienta z času odoslania (PDF z **Vydané ponuky**
+  sa nezmení, ani keď neskôr zmeníte firmu alebo klienta). Zákazka prejde do stavu **Odoslaná**. Pod nadpisom Ponuky je
+  potom jeden pruh „Verzia N je odoslaná …“ s tlačidlom **Vytvoriť novú verziu**.
+- Keď klient chce zmenu: **Vytvoriť novú verziu** (v pruhu na obrazovke Ponuka) alebo v **Zákazky** → **Detail** →
+  **Nová verzia**. Zmeny robte v novej verzii (má už aktuálne údaje firmy a klienta), potom ju odošlite rovnako.
 - **Porovnať** v detaile zákazky ukáže rozdiel verzií (súčty, konfigurátory, položky „Množstvo: 4 → 5“).
 - **Posledné zmeny** v detaile hovoria, čo sa menilo („Pridané položky · „Dlažba““).
 

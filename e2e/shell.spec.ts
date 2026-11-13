@@ -65,18 +65,20 @@ test.describe('navigácia', () => {
   test('stránky mimo rozcestníka', async ({ page }) => {
     await otvorStranku(page, '/')
     const nav = navigacia(page)
-    for (const [odkaz, url, nadpis] of [
-      ['Výmery', '/vymery', 'Výmery zákazky'],
-      ['Ponuka', '/ponuka', 'Ponuka pre klienta'],
-      ['Zákazky', '/zakazky', 'Prehľad zákaziek'],
-      ['Nový rozpočet', '/novy', 'Sprievodca s AI plánom'],
-      ['Rozcestník', '/', 'Vyberte konfigurátor'],
+    // „Nová zákazka“ otvorí formulár na Prehľade zákaziek (aktívne sú Zákazky)
+    for (const [odkaz, url, nadpis, aktivny] of [
+      ['Výmery', '/vymery', 'Výmery zákazky', 'Výmery'],
+      ['Ponuka', '/ponuka', 'Ponuka pre klienta', 'Ponuka'],
+      ['Zákazky', '/zakazky', 'Prehľad zákaziek', 'Zákazky'],
+      ['Nová zákazka', '/zakazky?nova=1', 'Prehľad zákaziek', 'Zákazky'],
+      ['Rozcestník', '/', 'Vyberte konfigurátor', 'Rozcestník'],
     ] as const) {
       await nav.getByRole('link', { name: odkaz }).click()
       await expect(page).toHaveURL(url)
       await expect(page.getByRole('heading', { level: 1, name: nadpis })).toBeAttached()
-      await expect(nav.getByRole('link', { name: odkaz })).toHaveAttribute('aria-current', 'page')
+      await expect(nav.getByRole('link', { name: aktivny })).toHaveAttribute('aria-current', 'page')
       await expect(nav.locator('[aria-current]')).toHaveCount(1)
+      if (odkaz === 'Nová zákazka') await expect(page.locator('[data-rz="nova-zakazka"]')).toBeVisible()
     }
   })
 
@@ -151,7 +153,7 @@ test.describe('paleta Ctrl K', () => {
     await expect(dialog).toBeVisible()
     const vstup = dialog.getByRole('combobox', { name: 'Hľadať konfigurátor, obrazovku alebo položku' })
     await expect(vstup).toBeFocused()
-    // rozpočtár: 18 konfigurátorov, Zhrnutie, Výmery, Ponuka, Prehľad zákaziek, Správa (Cenník na čítanie), Nový rozpočet
+    // rozpočtár: 18 konfigurátorov, Zhrnutie, Výmery, Ponuka, Prehľad zákaziek, Správa (Cenník na čítanie), Nová zákazka
     await expect(dialog.getByRole('option')).toHaveCount(24)
 
     await vstup.fill('okna')
@@ -176,7 +178,7 @@ test.describe('paleta Ctrl K', () => {
     await expect(vybrana).toContainText('Stavba – práca')
 
     await page.keyboard.press('ArrowUp')
-    await expect(vybrana).toContainText('Nový rozpočet – sprievodca s AI plánom')
+    await expect(vybrana).toContainText('Nová zákazka – prázdna, zo vzoru, z Excelu, so sprievodcom AI')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     await expect(vybrana).toContainText('Stavba – materiál')

@@ -1,20 +1,25 @@
 /**
  * Podklady ponuky pre klienta z databázy (iba server): aktívna zákazka a verzia (cookie, R12), údaje firmy
- * a texty ponuky z Nastavení, číslo ponuky (uložené pri odoslaní, inak `<číslo zákazky>/<verzia>`) a dátum vystavenia. Z nich `zostav.ts` urobí objekt bez nákupných údajov.
+ * a texty ponuky, klient, číslo ponuky (uložené pri odoslaní, inak `<číslo zákazky>/<verzia>`) a dátum vystavenia.
+ * Z nich `zostav.ts` urobí objekt bez nákupných údajov.
+ *
+ * Hlavička a texty: rozpracovaná verzia (a verzia odoslaná pred zavedením snímok) berie aktuálne Nastavenia a klienta
+ * zákazky; uzamknutá verzia so snímkou (migrácia 0009) presne to, čo klient dostal pri odoslaní – údaje firmy, logo,
+ * názov zákazky, klienta, platnosť aj texty zo snímky (`lib/data/jadro/snimka-ponuky.ts`).
  *
  * Volajúci (route handler, server action) musí najprv overiť prihlásenie – tu sa už iba číta.
  * Interný `Rozpocet` odtiaľto nikdy neodchádza ku klientovi: vracia sa iba `ModulPreKlienta` / `PonukaPreKlienta`.
  */
 import { eq } from 'drizzle-orm'
+import { logoPonukyDb, nastaveniaPonukyDb, snimkaZJson } from '@/lib/data/jadro/snimka-ponuky'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { db } from '@/lib/db/klient'
-import { nastavenia, verziaRozpoctu } from '@/lib/db/schema'
+import { verziaRozpoctu } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import type { ModulPreKlienta, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
+import type { HlavickaPonuky, ModulPreKlienta, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
 import {
   cisloPonukyZakazky,
   dnesVBratislave,
-  PLATNOST_PONUKY_DNI,
   zostavHlavicku,
   zostavModulPreKlienta,
   zostavPonuku,
@@ -25,36 +30,61 @@ import {
 export type PodkladyPonuky = VstupPonuky & {
   /** na názov súboru: číslo ponuky (iba pridelené pri odoslaní – rozpracovaná verzia má v názve zákazku), zákazka a verzia */
   subor: { cisloPonuky: string | null; zakazka: string; verzia: number }
+  /**
+   * hlavička a texty sú zo snímky z času odoslania (uzamknutá verzia so snímkou); false = aktuálne údaje
+   * (rozpracovaná verzia alebo verzia odoslaná pred zavedením snímok)
+   */
+  zoSnimky: boolean
 }
 
-/** Údaje firmy a texty ponuky z Nastavení (logo ako base64) – spoločné pre aktívnu aj vydanú verziu. */
+/** Údaje firmy a texty ponuky z Nastavení (logo ako base64) – aktuálne, pre rozpracovanú verziu a kontrolu hlavičky. */
 export async function nastaveniaPonuky(): Promise<{ firma: VstupHlavicky['firma']; texty: TextyPonukyPreKlienta; platnostDni: number }> {
-  const [n] = await db()
-    .select({
-      nazov: nastavenia.firmaNazov,
-      adresa: nastavenia.firmaAdresa,
-      ico: nastavenia.firmaIco,
-      dic: nastavenia.firmaDic,
-      icDph: nastavenia.firmaIcDph,
-      logo: nastavenia.firmaLogo,
-      logoTyp: nastavenia.firmaLogoTyp,
-      uvod: nastavenia.ponukaUvod,
-      zaver: nastavenia.ponukaZaver,
-      platnostDni: nastavenia.ponukaPlatnostDni,
-    })
-    .from(nastavenia)
-    .where(eq(nastavenia.id, 1))
+  const n = await nastaveniaPonukyDb(db())
   return {
-    firma: {
-      nazov: n?.nazov,
-      adresa: n?.adresa,
-      ico: n?.ico,
-      dic: n?.dic,
-      icDph: n?.icDph,
-      logo: n?.logo && n.logoTyp ? { typ: n.logoTyp, base64: Buffer.from(n.logo).toString('base64') } : null,
-    },
-    texty: { uvod: n?.uvod ?? '', zaver: n?.zaver ?? '' },
-    platnostDni: n?.platnostDni ?? PLATNOST_PONUKY_DNI,
+    firma: { ...n.firma, logo: n.logo ? { typ: n.logo.typ, base64: n.logo.data.toString('base64') } : null },
+    texty: n.texty,
+    platnostDni: n.platnostDni,
+  }
+}
+
+/** Verzia a zákazka, ku ktorej sa skladá hlavička ponuky. */
+export type VstupHlavickyVerzie = {
+  verzia: { cislo: number; cisloPonuky: string | null; uzamknutaKedy: Date | null; snimkaPonuky: unknown; snimkaLogoId: string | null }
+  zakazka: { cislo: string; nazov: string; klient: string | null; adresa: string | null }
+}
+
+/**
+ * Hlavička a texty ponuky verzie: uzamknutá verzia so snímkou zo snímky (a loga z času odoslania), inak z aktuálnych
+ * Nastavení a klienta zákazky. Číslo ponuky je uložené pri odoslaní (staršia verzia bez neho = odvodené), dátum
+ * vystavenia = deň odoslania (rozpracovaná = dnes).
+ */
+export async function hlavickaPonukyVerzie({ verzia, zakazka }: VstupHlavickyVerzie): Promise<{ hlavicka: HlavickaPonuky; texty: TextyPonukyPreKlienta; zoSnimky: boolean }> {
+  const snimka = verzia.uzamknutaKedy ? snimkaZJson(verzia.snimkaPonuky) : null
+  const spolocne = {
+    verzia: verzia.cislo,
+    cisloPonuky: verzia.cisloPonuky ?? cisloPonukyZakazky(zakazka.cislo, verzia.cislo),
+    datum: dnesVBratislave(verzia.uzamknutaKedy ?? new Date()),
+  }
+  if (snimka) {
+    const logo = await logoPonukyDb(db(), verzia.snimkaLogoId)
+    return {
+      hlavicka: zostavHlavicku({
+        ...spolocne,
+        firma: { ...snimka.firma, logo },
+        zakazka: snimka.zakazka,
+        klient: snimka.klient,
+        adresa: snimka.adresa,
+        platnostDni: snimka.platnostDni,
+      }),
+      texty: snimka.texty,
+      zoSnimky: true,
+    }
+  }
+  const { firma, texty, platnostDni } = await nastaveniaPonuky()
+  return {
+    hlavicka: zostavHlavicku({ ...spolocne, firma, zakazka: zakazka.nazov, klient: zakazka.klient, adresa: zakazka.adresa, platnostDni }),
+    texty,
+    zoSnimky: false,
   }
 }
 
@@ -62,29 +92,28 @@ export async function nastaveniaPonuky(): Promise<{ firma: VstupHlavicky['firma'
 export async function nacitajPodkladyPonuky(): Promise<PodkladyPonuky | null> {
   const aktivny = await nacitajAktivnyRozpocetAkJe()
   if (!aktivny) return null
-  const { firma, texty, platnostDni } = await nastaveniaPonuky()
   const [verzia] = await db()
-    .select({ cisloPonuky: verziaRozpoctu.cisloPonuky })
+    .select({ cisloPonuky: verziaRozpoctu.cisloPonuky, snimkaPonuky: verziaRozpoctu.snimkaPonuky, snimkaLogoId: verziaRozpoctu.snimkaLogoId })
     .from(verziaRozpoctu)
     .where(eq(verziaRozpoctu.id, aktivny.verzia.id))
   const odoslana = aktivny.verzia.uzamknutaKedy
-  const hlavicka = zostavHlavicku({
-    firma,
-    zakazka: aktivny.zakazka.nazov,
-    verzia: aktivny.verzia.cislo,
-    klient: aktivny.zakazka.klient,
-    adresa: aktivny.zakazka.adresa,
-    // uložené pri odoslaní, dovtedy odvodené zo zákazky a verzie
-    cisloPonuky: verzia?.cisloPonuky ?? cisloPonukyZakazky(aktivny.zakazka.cislo, aktivny.verzia.cislo),
-    datum: dnesVBratislave(odoslana ? new Date(odoslana) : new Date()),
-    platnostDni,
+  const { hlavicka, texty, zoSnimky } = await hlavickaPonukyVerzie({
+    verzia: {
+      cislo: aktivny.verzia.cislo,
+      cisloPonuky: verzia?.cisloPonuky ?? null,
+      uzamknutaKedy: odoslana ? new Date(odoslana) : null,
+      snimkaPonuky: verzia?.snimkaPonuky ?? null,
+      snimkaLogoId: verzia?.snimkaLogoId ?? null,
+    },
+    zakazka: aktivny.zakazka,
   })
   return {
     rozpocet: aktivny.rozpocet,
     vysledok: vypocitajZakazku(aktivny.rozpocet),
     hlavicka,
     texty,
-    subor: { cisloPonuky: verzia?.cisloPonuky ?? null, zakazka: aktivny.zakazka.nazov, verzia: aktivny.verzia.cislo },
+    zoSnimky,
+    subor: { cisloPonuky: verzia?.cisloPonuky ?? null, zakazka: hlavicka.zakazka, verzia: aktivny.verzia.cislo },
   }
 }
 

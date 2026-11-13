@@ -28,7 +28,7 @@ const polozka = (x: Partial<PolozkaCennika> = {}): PolozkaCennika => ({
   kod: 'DL-1',
   nazov: 'Dlažba Rako',
   mj: 'm2',
-  popis: '',
+  popis: 'Rektifikovaná, do kúpeľne aj chodby',
   modulKod: 'podlaha',
   sekcia: 'Dlažba',
   udaje: { vyrobca: 'Rako', rozmer: '600 × 600', miestnost: '1.01' },
@@ -66,7 +66,7 @@ const polozka = (x: Partial<PolozkaCennika> = {}): PolozkaCennika => ({
 describe('formulár údajov položky', () => {
   it('z položky: polia cenníka bez miestnosti, množstvo s čiarkou', () => {
     const f = formularZPolozky(polozka())
-    expect(f).toMatchObject({ nazov: 'Dlažba Rako', modulKod: 'podlaha', kod: 'DL-1', dodavatelId: ID, predvoleneMnozstvo: '2,5', predvolenaVazba: 'dlazba' })
+    expect(f).toMatchObject({ nazov: 'Dlažba Rako', modulKod: 'podlaha', kod: 'DL-1', dodavatelId: ID, predvoleneMnozstvo: '2,5', predvolenaVazba: 'dlazba', popis: 'Rektifikovaná, do kúpeľne aj chodby' })
     expect(f.udaje).toEqual({ vyrobca: 'Rako', rozmer: '600 × 600' })
   })
 
@@ -88,6 +88,10 @@ describe('formulár údajov položky', () => {
       udaje: { vyrobca: 'Marazzi', rozmer: '600 × 600' },
     })
     expect(zmenyFormulara(povodny, { ...povodny, predvoleneMnozstvo: '' })).toEqual({ predvoleneMnozstvo: '' })
+    // popis: zmena aj vymazanie, okrajové medzery nie sú zmena
+    expect(zmenyFormulara(povodny, { ...povodny, popis: ' Rektifikovaná, do kúpeľne aj chodby ' })).toEqual({})
+    expect(zmenyFormulara(povodny, { ...povodny, popis: 'Iba do kúpeľne' })).toEqual({ popis: 'Iba do kúpeľne' })
+    expect(zmenyFormulara(povodny, { ...povodny, popis: '' })).toEqual({ popis: '' })
   })
 
   it('chyby pri poliach rovnakou schémou ako server', () => {
@@ -95,6 +99,7 @@ describe('formulár údajov položky', () => {
     expect(chybyZmien({ nazov: '' })).toEqual({ nazov: 'Zadajte názov položky.' })
     expect(chybyZmien({ predvoleneMnozstvo: '-1' }).predvoleneMnozstvo).toMatch(/kladné číslo/)
     expect(chybyZmien({ predvolenaVazba: 'Steny!' }).predvolenaVazba).toMatch(/kód výmery/)
+    expect(chybyZmien({ popis: 'x'.repeat(4001) })).toEqual({ popis: 'Popis smie mať najviac 4000 znakov.' })
     const nova = prazdnyFormular(null, null)
     expect(Object.keys(chybyNovejPolozky(nova, null)).sort()).toEqual(['modulKod', 'nazov'])
     expect(chybyNovejPolozky({ ...nova, nazov: 'X', modulKod: 'okna' }, { ...prazdnaCena('2026-11-12'), nakupMj: 'abc' })).toEqual({
@@ -114,6 +119,7 @@ describe('formulár údajov položky', () => {
       udaje: { vyrobca: 'Rako' },
       predvoleneMnozstvo: '',
       predvolenaVazba: '',
+      popis: '',
       poznamka: '',
       dodavatelId: null,
     })
@@ -123,6 +129,8 @@ describe('formulár údajov položky', () => {
   it('hláška servera pri poli', () => {
     expect(poleHlaskyServera('Kód „DL-1“ už má položka cenníka „Dlažba“.')).toBe('kod')
     expect(poleHlaskyServera('Rabat musí byť od 0 do 100 %, napríklad „12“.')).toBe('cena.rabat')
+    expect(poleHlaskyServera('Popis smie mať najviac 4000 znakov.')).toBe('popis')
+    expect(poleHlaskyServera('Popis zdroja smie mať najviac 300 znakov.')).toBe('cena.zdrojPopis')
     expect(poleHlaskyServera('Položku „X“ medzitým zmenil Eva (12. 11. 2026 o 10:00). Načítajte ho znova.')).toBeNull()
   })
 })

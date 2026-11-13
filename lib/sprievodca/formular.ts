@@ -2,7 +2,8 @@
  * Formulár sprievodcu nového rozpočtu (čistá logika bez Reactu a bez servera – beží v prehliadači aj vo Vitest).
  *
  * Polia, poradie, štítky a jednotky sú z dizajnu (Main:1436, rozbor §3.7, §4.6 `wiz`); pribudla Poznámka
- * (ANALYZA R35) a hodnoty typu, rozsahu a štandardu ponúka `datalist`. Validácia zodpovedá serverovej schéme
+ * (ANALYZA R35); typ, rozsah a štandard majú návrhy hodnôt na klik (dá sa napísať aj vlastný text) a ostatné polia
+ * ukážkový zástupný text. Validácia zodpovedá serverovej schéme
  * (`vstupSprievodcuSchema` v lib/ai/sprievodca.ts) – server overuje znova, toto sú iba hlášky pri poliach.
  * Názov zákazky nie je vstup pre AI (posiela sa až pri založení, `VolbyPlanu.nazov`).
  */
@@ -37,30 +38,45 @@ export type DefiniciaPola = {
   typ: 'text' | 'date'
   inputMode: 'text' | 'decimal' | 'numeric'
   jednotka: string
-  /** hodnoty na výber (`datalist`, R35) */
+  /** návrhy hodnôt (tlačidlá pod poľom a `datalist`, R35); vyplnia text, ktorý sa dá ďalej upraviť */
   moznosti?: readonly string[]
+  /** ukážkový zástupný text v prázdnom poli */
+  zastupny?: string
 }
 
-/** R35: typ objektu, rozsah a štandard – návrhy hodnôt (dá sa napísať aj iný text). */
+/**
+ * R35: typ objektu, rozsah a štandard – návrhy hodnôt (dá sa napísať aj iný text; AI dostane text tak, ako je).
+ * Rozsah ponúka iba to, pre čo má sprievodca šablónu konfigurátorov (`druhRozsahu` v lib/ai/sprievodca.ts:
+ * kompletná, čiastočná, kúpeľňa, iba zariadenie) – iný text sa naplánuje ako kompletná rekonštrukcia.
+ */
 export const MOZNOSTI = {
-  typ: ['byt', 'dom', 'komerčný priestor'],
-  rozsah: ['kompletná rekonštrukcia', 'čiastočná rekonštrukcia', 'iba zariadenie'],
-  standard: ['základný', 'stredný', 'vyšší'],
+  typ: ['Byt', 'Rodinný dom', 'Nebytový priestor'],
+  rozsah: ['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie'],
+  standard: ['Základný', 'Stredný', 'Vyšší'],
 } as const
+
+/** Ukážka do poľa Poznámka. */
+export const ZASTUPNY_POZNAMKY = 'napr. byt v pôvodnom stave, kuchyňa ostáva, klient chce svetlé drevo'
 
 /** Polia v poradí dizajnu (Main:1436): Typ objektu, Rozsah, Plocha, Výška, Izby, Kúpeľne, WC, Štandard, Rozpočet klienta, Termín. */
 export const POLIA: readonly DefiniciaPola[] = [
-  { kluc: 'typ', stitok: 'Typ objektu', typ: 'text', inputMode: 'text', jednotka: '', moznosti: MOZNOSTI.typ },
-  { kluc: 'rozsah', stitok: 'Rozsah', typ: 'text', inputMode: 'text', jednotka: '', moznosti: MOZNOSTI.rozsah },
-  { kluc: 'plocha', stitok: 'Plocha', typ: 'text', inputMode: 'decimal', jednotka: 'm²' },
-  { kluc: 'vyska', stitok: 'Výška', typ: 'text', inputMode: 'decimal', jednotka: 'm' },
-  { kluc: 'izby', stitok: 'Izby', typ: 'text', inputMode: 'numeric', jednotka: '' },
-  { kluc: 'kupelne', stitok: 'Kúpeľne', typ: 'text', inputMode: 'numeric', jednotka: '' },
-  { kluc: 'wc', stitok: 'WC', typ: 'text', inputMode: 'numeric', jednotka: '' },
-  { kluc: 'standard', stitok: 'Štandard', typ: 'text', inputMode: 'text', jednotka: '', moznosti: MOZNOSTI.standard },
-  { kluc: 'rozpocet', stitok: 'Rozpočet klienta', typ: 'text', inputMode: 'decimal', jednotka: '€' },
+  { kluc: 'typ', stitok: 'Typ objektu', typ: 'text', inputMode: 'text', jednotka: '', moznosti: MOZNOSTI.typ, zastupny: 'vyberte nižšie alebo napíšte' },
+  { kluc: 'rozsah', stitok: 'Rozsah', typ: 'text', inputMode: 'text', jednotka: '', moznosti: MOZNOSTI.rozsah, zastupny: 'vyberte nižšie alebo napíšte' },
+  { kluc: 'plocha', stitok: 'Plocha', typ: 'text', inputMode: 'decimal', jednotka: 'm²', zastupny: 'napr. 68' },
+  { kluc: 'vyska', stitok: 'Výška', typ: 'text', inputMode: 'decimal', jednotka: 'm', zastupny: 'napr. 2,65' },
+  { kluc: 'izby', stitok: 'Izby', typ: 'text', inputMode: 'numeric', jednotka: '', zastupny: 'napr. 3' },
+  { kluc: 'kupelne', stitok: 'Kúpeľne', typ: 'text', inputMode: 'numeric', jednotka: '', zastupny: 'napr. 1' },
+  { kluc: 'wc', stitok: 'WC', typ: 'text', inputMode: 'numeric', jednotka: '', zastupny: 'napr. 1' },
+  { kluc: 'standard', stitok: 'Štandard', typ: 'text', inputMode: 'text', jednotka: '', moznosti: MOZNOSTI.standard, zastupny: 'vyberte nižšie alebo napíšte' },
+  { kluc: 'rozpocet', stitok: 'Rozpočet klienta', typ: 'text', inputMode: 'decimal', jednotka: '€', zastupny: 'napr. 85 000' },
   { kluc: 'termin', stitok: 'Termín', typ: 'date', inputMode: 'text', jednotka: '' },
 ]
+
+/** Návrh, ktorý zodpovedá textu poľa (bez ohľadu na veľkosť písmen a okrajové medzery); null = vlastný text. */
+export function zvolenyNavrh(moznosti: readonly string[], hodnota: string): string | null {
+  const t = hodnota.trim().toLocaleLowerCase('sk')
+  return moznosti.find((m) => m.toLocaleLowerCase('sk') === t) ?? null
+}
 
 /** Najdlhšie texty (rovnaké ako na serveri). */
 export const MAX_TEXTU = 100
@@ -206,7 +222,10 @@ export function predvolenyNazov(f: Pick<FormularSprievodcu, 'typ' | 'plocha' | '
   const plocha = kladneCislo(f.plocha)
   if (plocha === null) return ''
   const typ = f.typ.trim() || 'Byt'
-  return `${typ.charAt(0).toUpperCase()}${typ.slice(1)} ${plocha.replace('.', ',')} m² – ${f.rozsah.trim() || 'rekonštrukcia'}`.slice(0, MAX_NAZVU)
+  // návrh rozsahu je s veľkým písmenom (tlačidlo), v názve za pomlčkou malým: „Byt 68 m² – kompletná rekonštrukcia“
+  const navrh = zvolenyNavrh(MOZNOSTI.rozsah, f.rozsah)
+  const rozsah = navrh ? `${navrh.charAt(0).toLocaleLowerCase('sk')}${navrh.slice(1)}` : f.rozsah.trim() || 'rekonštrukcia'
+  return `${typ.charAt(0).toUpperCase()}${typ.slice(1)} ${plocha.replace('.', ',')} m² – ${rozsah}`.slice(0, MAX_NAZVU)
 }
 
 /** Názov zákazky pred založením: povinný, najviac 200 znakov. null = v poriadku. */

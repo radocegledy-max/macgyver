@@ -9,7 +9,7 @@ import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
 import { auditLog, dodavatel, katalogCena, katalogPolozka } from '@/lib/db/schema'
-import { exportCennika, nahladImportuCennika, pouziImportCennika, zalozDodavatela, zoznamCennika } from '@/lib/sprava/akcie'
+import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika, zalozDodavatela, zoznamCennika } from '@/lib/sprava/akcie'
 import { citajCsv, citajXlsx, dekodujCsv, modulZTextu, parsujCsv, STLPCE_CENNIKA } from './import'
 import { ok, pripravSpravu, type Rola } from './testy'
 
@@ -85,6 +85,38 @@ describe('export', () => {
     expect(text.startsWith('﻿Kód;Názov;Konfigurátor;Sekcia')).toBe(true)
     expect(citajCsv(Buffer.from(csv.subor.base64, 'base64')).riadky).toHaveLength(11)
     expect(await exportCennika('pdf' as 'csv')).toMatchObject({ ok: false, dovod: 'neplatne' })
+  })
+})
+
+describe('vzor importu', () => {
+  it('hlavička podľa formátu importu, dva ukážkové riadky; náhľad bez chýb a upozornení, použitie založí 2 položky s popisom', async () => {
+    ako('rozpoctar')
+    const vzor = ok(await vzorImportuCennika()).subor
+    expect(vzor.nazov).toBe('cennik-vzor-importu.xlsx')
+    const zosit = new ExcelJS.Workbook()
+    await zosit.xlsx.load(Buffer.from(vzor.base64, 'base64') as unknown as ArrayBuffer)
+    const h = zosit.worksheets[0]!
+    // riadok 1 = veta pre používateľa (import ju preskočí), riadok 2 = hlavička bez stĺpcov iba pre export
+    expect((h.getRow(2).values as unknown[]).slice(1)).toEqual(STLPCE_CENNIKA.map((s) => s.hlavicka))
+    expect(h.rowCount).toBe(4)
+    ako('admin')
+    const bajty = new Uint8Array(Buffer.from(vzor.base64, 'base64'))
+    const n = ok(await nahladImportuCennika(formular(bajty, vzor.nazov))).nahlad
+    expect(n.chybne).toEqual([])
+    expect(n.noviDodavatelia).toEqual([])
+    expect(n.stlpce.ignorovane).toEqual([])
+    expect(n.nove.map((r) => [r.kod, r.modulKod, r.upozornenia])).toEqual([
+      ['UKAZKA-001', 'stavba-material', []],
+      ['UKAZKA-002', 'elektroinstalacia', []],
+    ])
+    expect(n.nove[1]!.cena).toMatchObject({ nakupMj: null, cennikovaCena: '6.9', rabat: '0.15' })
+    expect(ok(await pouziImportCennika(formular(bajty, vzor.nazov), n.odtlacok))).toMatchObject({ nove: 2, chybne: 0, noviDodavatelia: 0 })
+    const [prva] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.kod, 'UKAZKA-001'))
+    expect(prva).toMatchObject({ mj: 'm²', predvolenaVazba: 'steny', popis: expect.stringContaining('Ukážkový riadok') })
+    await db().delete(katalogPolozka).where(eq(katalogPolozka.kod, 'UKAZKA-001'))
+    await db().delete(katalogPolozka).where(eq(katalogPolozka.kod, 'UKAZKA-002'))
+    ako('citatel')
+    expect((await vzorImportuCennika()).ok).toBe(false)
   })
 })
 

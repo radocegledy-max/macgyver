@@ -196,6 +196,22 @@
   box-shadow: var(--rz-shadow-card);
 }
 
+/* okrúhle tlačidlo asistenta pod 768 px (šírka prekrytia): „AI“ ako generovaný obsah s prázdnym alternatívnym
+   textom – text aj prístupný názov tlačidla ostávajú „Asistent a kontrola N“; od @tab sa nekreslí */
+@utility fab-ai {
+  &::before {
+    content: "AI" / "";
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  @container (width >= 48rem) {
+    &::before {
+      content: none;
+    }
+  }
+}
+
 /* vyšší tieň: paleta, panel asistenta, FAB */
 @utility elev-pop {
   box-shadow: var(--rz-shadow-pop);

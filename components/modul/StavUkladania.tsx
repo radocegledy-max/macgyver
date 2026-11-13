@@ -10,8 +10,11 @@ const AKCIA = 'ml-auto inline-flex min-h-11 items-center rounded-xl px-2 text-[1
  * Stav ukladania a hlášky obchodu (ANALYZA R28, R42 – dizajn ich nemá): nenápadný riadok `role="status"` pod lištou.
  * Ukladá sa / uložené tichým textom; chyba (`error-soft`) so „Skúsiť znova“; konflikt („… medzitým zmenil {kto}
  * {kedy} …“), uzamknutá verzia a iba na čítanie vo farbách `warn-soft`. Texty sú z obchodu (lib/store/texty).
+ *
+ * `bezVerzie`: obrazovka má o odoslanej / staršej verzii vlastný pruh s ďalším krokom (Ponuka) – stav „zamknute“
+ * a „stara“ sa tu potom nekreslí, aby tá istá veta nebola dvakrát.
  */
-export function StavUkladania() {
+export function StavUkladania({ bezVerzie = false }: { bezVerzie?: boolean } = {}) {
   const obchod = useObchod()
   const ukladanie = useRozpocet((s) => s.ukladanie)
   const hlaska = useRozpocet((s) => s.hlaska)
@@ -36,6 +39,8 @@ export function StavUkladania() {
         </button>
       </p>
     )
+  } else if (bezVerzie && (ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara')) {
+    obsah = null
   } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara' || ukladanie.stav === 'iba-citanie') {
     obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{ukladanie.sprava}</p>
   } else if (ukladanie.stav === 'uklada' || zmenene) {

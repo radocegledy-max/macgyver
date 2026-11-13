@@ -99,20 +99,21 @@ export function SuhrnKonfiguratora() {
 }
 
 /**
- * Lepkavý pás súhrnu pod 1 280 px: predaj bez DPH a počet položiek, upozornenia, „Ponuka pre klienta“. Pod 768 px
- * nad tlačidlom asistenta, od 768 px vedľa neho (vpravo ostáva miesto pre tlačidlo).
+ * Lepkavý pás súhrnu pod 1 280 px: predaj bez DPH a počet položiek, upozornenia, „Ponuka pre klienta“. Vždy v jednom
+ * riadku s tlačidlom asistenta (vpravo ostáva miesto: pod 768 px pre okrúhle tlačidlo 56 px, od 768 px pre celé) –
+ * spolu zaberú iba spodný pás obrazovky. Pod 768 px je text tlačidla „Ponuka“ (celý názov ostáva pre čítačku).
  */
 export function PasSuhrnu() {
   const { kod, nastavPohlad } = useKonfigurator()
   const vm = useVysledok((v) => v.moduly[kod])
   if (!vm) return null
   return (
-    <div className="sticky bottom-[88px] z-10 mt-6 @tab:bottom-5 @tab:mr-[236px] @desk:hidden">
+    <div className="sticky bottom-5 z-10 mt-6 mr-[68px] @tab:mr-[236px] @desk:hidden">
       <section
         aria-label="Súhrn konfigurátora"
-        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl bg-card px-4 py-3 elev-pop @tab:px-5"
+        className="flex items-center gap-x-3 gap-y-2 rounded-3xl bg-card px-4 py-3 elev-pop @tab:flex-wrap @tab:gap-x-4 @tab:px-5"
       >
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 @tab:flex-none">
           <p className="text-xs text-ink-2">
             Predaj bez DPH · <span className="num">{plural(vm.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
           </p>
@@ -122,14 +123,16 @@ export function PasSuhrnu() {
         <div className="hidden flex-wrap gap-2 empty:hidden @tab:flex">
           <Upozornenia bezCeny={vm.bezCeny} bezMnozstva={vm.bezMnozstva} kompaktne />
         </div>
-        <span className="ml-auto flex flex-wrap justify-end gap-2">
+        <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
           <span className="hidden @lap:contents">
             <button type="button" onClick={() => nastavPohlad('klient')} className={buttonClass({ variant: 'secondary', size: 'md' })}>
               Náhľad
             </button>
           </span>
           <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'sm' })}>
-            Ponuka pre klienta
+            <span>
+              Ponuka<span className="sr-only @tab:not-sr-only"> pre klienta</span>
+            </span>
           </Link>
         </span>
       </section>

@@ -149,7 +149,7 @@ test.describe('Admin', () => {
 
     // nová prázdna zákazka dostane sekcie v novom poradí
     await otvorStranku(page, '/zakazky')
-    await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+    await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
     const formular = page.locator('[data-rz="nova-zakazka"]')
     await formular.getByRole('button', { name: 'Prázdna' }).click()
     await formular.getByLabel('Názov zákazky').fill(`E2E Číselníky ${info.project.name} poradie sekcií`)

@@ -11,7 +11,7 @@ type Polozka = {
   skrat?: string
   href: string
   aktivna: (cesta: string) => boolean
-  /** `sprava` = iba rola, ktorá vidí Správu; `novy` = iba rola, ktorá smie zakladať rozpočty (nie Len na čítanie) */
+  /** `sprava` = iba rola, ktorá vidí Správu; `novy` = iba rola, ktorá smie zakladať zákazky (nie Len na čítanie) */
   iba?: 'sprava' | 'novy'
 }
 
@@ -28,20 +28,22 @@ export const POLOZKY_NAVIGACIE: readonly Polozka[] = [
   { text: 'Ponuka', href: TRASY.ponuka, aktivna: podTrasou(TRASY.ponuka) },
   { text: 'Zákazky', href: TRASY.zakazky, aktivna: podTrasou(TRASY.zakazky) },
   { text: 'Správa', href: TRASY.sprava, aktivna: podTrasou(TRASY.sprava), iba: 'sprava' },
-  { text: 'Nový', skrat: ' rozpočet', href: TRASY.novy, aktivna: (c) => c === TRASY.novy, iba: 'novy' },
+  // jeden vstup pre novú zákazku: formulár na Prehľade zákaziek (prázdna, zo vzoru, z Excelu, s AI sprievodcom);
+  // aktívna aj v sprievodcovi, ktorý je jedným zo zdrojov
+  { text: 'Nová', skrat: ' zákazka', href: TRASY.novaZakazka, aktivna: (c) => c === TRASY.novy, iba: 'novy' },
 ]
 
 export type NavPillsProps = {
   /**
    * `bar` = v hornej lište od 1 024 px (Main:35); `below` = druhý riadok lišty pod 1 024 px s vodorovným posunom
    * (Main:60). Dizajn má navigáciu v lište od @tab (768 px) – so 7 položkami sa tam s logom, Hľadať a témou
-   * nezmestí (887 px), preto je v lište až od 1 024 px. Od 1 360 px (pribudnú mini súčty) je „Nový rozpočet“
-   * skrátený na „Nový“ – celý názov ostáva pre čítačku.
+   * nezmestí (887 px), preto je v lište až od 1 024 px. Od 1 360 px (pribudnú mini súčty) je „Nová zákazka“
+   * skrátená na „Nová“ – celý názov ostáva pre čítačku.
    */
   placement: 'bar' | 'below'
   /** rola vidí Správu (`vidiSpravu`) */
   sprava: boolean
-  /** rola smie založiť nový rozpočet (predvolene áno; Len na čítanie nie) */
+  /** rola smie založiť novú zákazku (predvolene áno; Len na čítanie nie) */
   novy?: boolean
 }
 

@@ -28,6 +28,7 @@ import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { hlavickaZRozpoctu, kanonicke, riadkyZRozpoctu, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
 import { nacitajRiadkyVerzii, vlozPoKusoch, vlozRiadky } from './riadky'
+import { vytvorSnimkuPonukyDb } from './snimka-ponuky'
 
 /** Pevné id vzorovej zákazky – seed ju podľa neho spozná a druhý raz nezaloží. */
 export const VZOR_ZAKAZKA_ID = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
@@ -569,8 +570,9 @@ export async function archivujZakazkuDb(tx: DbAleboTransakcia, zakazkaId: string
 
 /**
  * Odoslanie verzie = uzamknutie (kto, kedy) a pridelenie čísla ponuky `<číslo zákazky>/<číslo verzie>` (uložené, aby
- * sa vydaná ponuka už nikdy neprečíslovala; dovtedy sa odvodzuje). Uzamknutú verziu triggery v DB nedovolia meniť
- * (RZ001). Zákazka v stave Rozpracované prejde do stavu Odoslané.
+ * sa vydaná ponuka už nikdy neprečíslovala; dovtedy sa odvodzuje). V tom istom zápise sa uloží snímka hlavičky
+ * a textov ponuky a logo (`snimka-ponuky.ts`) – PDF a náhľad odoslanej verzie sa potom kreslia z nej. Uzamknutú
+ * verziu triggery v DB nedovolia meniť (RZ001). Zákazka v stave Rozpracované prejde do stavu Odoslané.
  */
 export async function odosliVerziuDb(tx: DbAleboTransakcia, verziaId: string, ktoId: string | null): Promise<VerziaRozpoctuRiadok> {
   const [v] = await tx.select().from(verziaRozpoctu).where(eq(verziaRozpoctu.id, verziaId)).for('update')
@@ -579,9 +581,11 @@ export async function odosliVerziuDb(tx: DbAleboTransakcia, verziaId: string, kt
   const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, v.zakazkaId)).for('update')
   const kedy = new Date()
   const cisloPonuky = v.cisloPonuky ?? (z ? cisloPonukyZakazky(z.cislo, v.cislo) : null)
+  // osobné údaje klienta zo snímky do auditu nejdú (ako pri úprave klienta) – snímka je súčasť odoslania
+  const { snimka, logoId } = await vytvorSnimkuPonukyDb(tx, v.zakazkaId)
   const [u] = await tx
     .update(verziaRozpoctu)
-    .set({ stav: 'odoslana', uzamknutaKedy: kedy, uzamkolId: ktoId, zmenilId: ktoId, cisloPonuky })
+    .set({ stav: 'odoslana', uzamknutaKedy: kedy, uzamkolId: ktoId, zmenilId: ktoId, cisloPonuky, snimkaPonuky: snimka, snimkaLogoId: logoId })
     .where(eq(verziaRozpoctu.id, verziaId))
     .returning()
   const k: KontextAuditu = { ktoId, zakazkaId: v.zakazkaId, verziaId, zdroj: 'rucne', operacia: 'verzia.odosli' }

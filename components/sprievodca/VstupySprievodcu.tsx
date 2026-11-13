@@ -1,7 +1,7 @@
 'use client'
 
 import { cx } from '@/components/ui/cx'
-import { POLIA, type ChybyFormulara, type DefiniciaPola, type FormularSprievodcu, type PoleFormulara } from '@/lib/sprievodca/formular'
+import { POLIA, ZASTUPNY_POZNAMKY, zvolenyNavrh, type ChybyFormulara, type DefiniciaPola, type FormularSprievodcu, type PoleFormulara } from '@/lib/sprievodca/formular'
 
 /** Povinné polia (lib/sprievodca/formular.ts – `overFormular`). */
 const POVINNE: ReadonlySet<PoleFormulara> = new Set(['typ', 'rozsah', 'plocha', 'standard'])
@@ -18,8 +18,9 @@ export type VstupySprievodcuProps = {
 
 /**
  * Polia karty „Vstupy“ (Main:296–310): mriežka 2 stĺpce, od 768 px pole cez 1 stĺpec, inak cez oba; štítok 12 px,
- * box `h-11 rounded-xl bg-card-2`, jednotka vpravo. Typ objektu, rozsah a štandard ponúkajú hodnoty cez `datalist`
- * (R35). Pribudla Poznámka s nenápadným upozornením, že text a PDF dostane AI (bez osobných údajov klienta).
+ * box `h-11 rounded-xl bg-card-2`, jednotka vpravo. Typ objektu, rozsah a štandard majú pod poľom návrhy na klik
+ * (tlačidlá s `aria-pressed`, vyplnia text, ktorý sa dá prepísať) a `datalist` (R35); ostatné polia ukážkový zástupný
+ * text. Pribudla Poznámka s nenápadným upozornením, že text a PDF dostane AI (bez osobných údajov klienta).
  * Hláška pri poli: `aria-invalid` + `aria-describedby`, box s červeným obrysom.
  */
 export function VstupySprievodcu({ formular, chyby, chybaSuboru, onZmena, onPdf }: VstupySprievodcuProps) {
@@ -36,6 +37,7 @@ export function VstupySprievodcu({ formular, chyby, chybaSuboru, onZmena, onPdf 
             rows={3}
             value={formular.poznamka}
             onChange={(e) => onZmena('poznamka', e.target.value)}
+            placeholder={ZASTUPNY_POZNAMKY}
             aria-invalid={chyby.poznamka ? true : undefined}
             aria-describedby={[chyby.poznamka ? 'rz-w-poznamka-chyba' : null, ID_UPOZORNENIA_AI].filter(Boolean).join(' ')}
             className={cx(
@@ -93,6 +95,7 @@ function PoleVstupu({ def, hodnota, chyba, onZmena }: { def: DefiniciaPola; hodn
             inputMode={def.inputMode}
             value={hodnota}
             onChange={(e) => onZmena(e.target.value)}
+            placeholder={def.zastupny}
             autoComplete="off"
             list={def.moznosti ? `${id}-moznosti` : undefined}
             aria-required={POVINNE.has(def.kluc) ? true : undefined}
@@ -104,17 +107,46 @@ function PoleVstupu({ def, hodnota, chyba, onZmena }: { def: DefiniciaPola; hodn
         </span>
       </label>
       {def.moznosti && (
-        <datalist id={`${id}-moznosti`}>
-          {def.moznosti.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
+        <>
+          <datalist id={`${id}-moznosti`}>
+            {def.moznosti.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+          <Navrhy def={def} hodnota={hodnota} onZmena={onZmena} />
+        </>
       )}
       {chyba && (
         <p id={`${id}-chyba`} className="mt-1 text-xs font-medium text-error">
           {chyba}
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * Návrhy hodnôt pod poľom (typ objektu, rozsah, štandard): malé tlačidlá v štýle čipov; zvolený návrh má farbu
+ * skupiny a `aria-pressed`. Klik vyplní pole – text sa dá ďalej upraviť alebo napísať úplne iný.
+ */
+function Navrhy({ def, hodnota, onZmena }: { def: DefiniciaPola; hodnota: string; onZmena: (v: string) => void }) {
+  const zvoleny = zvolenyNavrh(def.moznosti ?? [], hodnota)
+  return (
+    <div role="group" aria-label={`Návrhy – ${def.stitok}`} data-w={`navrhy-${def.kluc}`} className="mt-1.5 flex flex-wrap gap-1.5">
+      {(def.moznosti ?? []).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={m === zvoleny}
+          onClick={() => onZmena(m)}
+          className={cx(
+            'inline-flex min-h-9 items-center rounded-lg px-2.5 text-[13px] font-medium',
+            m === zvoleny ? 'bg-(--g-soft) text-(--g-ink)' : 'bg-card-2 text-ink-2 hover:text-ink',
+          )}
+        >
+          {m}
+        </button>
+      ))}
     </div>
   )
 }

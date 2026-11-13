@@ -74,14 +74,55 @@ test('zoznam so skloňovaným počtom, zástupné texty klienta; klik na názov 
   await otvorPrehlad(page)
   await expect(karta(page)).toContainText('otvorená')
   await expect(tlacidloKarty(page)).toHaveAttribute('aria-current', 'true')
-  await expect(page.getByRole('main').getByRole('link', { name: 'Nový rozpočet' })).toHaveAttribute('href', '/novy')
+})
+
+test('jeden vstup: „Nová zákazka“ (tlačidlo, navigácia, Ctrl K) otvorí ten istý formulár so 4 zdrojmi; sprievodca s AI má cestu späť', async ({ page }) => {
+  await otvorPrehlad(page)
+  await pockajNaHydrataciu(page)
+  const main = page.getByRole('main')
+  await expect(main.getByRole('link', { name: /Nový rozpočet/ })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Založiť zákazku' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
+  const formular = page.locator('[data-rz="nova-zakazka"]')
+  await expect(formular.getByRole('group', { name: 'Zdroj zákazky' }).getByRole('button')).toHaveText(['Prázdna', 'Zo vzoru', 'Z Excelu', 'S AI sprievodcom'])
+  await expect(formular.getByRole('button', { name: 'Prázdna' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(formular.getByLabel('Názov zákazky')).toBeFocused()
+  await formular.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(formular).toHaveCount(0)
+
+  // navigácia – aj na už otvorenom prehľade
+  await page.getByRole('navigation', { name: 'Obrazovky' }).filter({ visible: true }).getByRole('link', { name: 'Nová zákazka', exact: true }).click()
+  await expect(page).toHaveURL(/\/zakazky\?nova=1$/)
+  await expect(formular).toBeVisible()
+  await expect(formular.getByRole('button', { name: 'Prázdna' })).toHaveAttribute('aria-pressed', 'true')
+
+  // S AI sprievodcom: jedna veta, bez polí, odkaz na sprievodcu; zo sprievodcu cesta späť na formulár
+  await formular.getByRole('button', { name: 'S AI sprievodcom' }).click()
+  await expect(formular.locator('[data-rz="popis-zdroja"]')).toContainText('AI navrhne konfigurátory, výmery a odhad sumy')
+  await expect(formular.getByLabel('Názov zákazky')).toHaveCount(0)
+  await formular.getByRole('link', { name: 'Otvoriť sprievodcu' }).click()
+  await expect(page).toHaveURL(/\/novy$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sprievodca s AI plánom' })).toBeVisible()
+  await page.getByRole('link', { name: 'Späť na novú zákazku' }).click()
+  await expect(page).toHaveURL(/\/zakazky\?nova=1$/)
+  await expect(formular).toBeVisible()
+
+  // paleta Ctrl K z inej obrazovky
+  await otvorStranku(page, '/vymery')
+  await page.keyboard.press('Control+k')
+  const dialog = page.getByRole('dialog', { name: 'Hľadať' })
+  await dialog.getByRole('combobox').fill('nová zákazka')
+  await expect(dialog.getByRole('option', { selected: true })).toContainText('Nová zákazka')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/zakazky\?nova=1$/)
+  await expect(formular).toBeVisible()
 })
 
 test('založenie zákazky zo vzoru otvorí jej rozcestník (bez súm); zlaté súčty sú v Zhrnutí', async ({ page }) => {
   const novy = `E2E Nová ${test.info().project.name} zo vzoru`
   await otvorPrehlad(page)
   await pockajNaHydrataciu(page)
-  await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+  await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
   const formular = page.locator('[data-rz="nova-zakazka"]')
   // predvolená je prázdna zákazka (ponuka sa skladá z cenníka); vzor sa volí výslovne
   await expect(formular.getByRole('button', { name: 'Prázdna' })).toHaveAttribute('aria-pressed', 'true')
@@ -149,7 +190,7 @@ test('import z Excelu: náhľad so súčtami a zoskupenými problémami pred ulo
   const novy = `E2E Nová ${test.info().project.name} z Excelu`
   await otvorPrehlad(page)
   await pockajNaHydrataciu(page)
-  await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+  await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
   const formular = page.locator('[data-rz="nova-zakazka"]')
   await formular.getByRole('button', { name: 'Z Excelu' }).click()
   await formular.getByLabel('Názov zákazky').fill(novy)
@@ -174,7 +215,7 @@ test('import z Excelu nad 1 MB prejde (limit tela 10 MB); nad 10 MB slovenská h
   expect(velky.length).toBeGreaterThan(1024 * 1024)
   await otvorPrehlad(page)
   await pockajNaHydrataciu(page)
-  await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+  await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
   const formular = page.locator('[data-rz="nova-zakazka"]')
   await formular.getByRole('button', { name: 'Z Excelu' }).click()
   await expect(formular).toContainText('najviac 10 MB')
@@ -287,7 +328,7 @@ test.describe('Len na čítanie', () => {
   test('čitateľ vidí zákazky, detail a verzie, ale nezakladá, nemení stav, neupravuje, nearchivuje ani neodosiela', async ({ page }) => {
     await otvorPrehlad(page)
     await expect(karta(page)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Založiť zákazku' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Nová zákazka', exact: true })).toHaveCount(0)
     await expect(karta(page).locator('select')).toHaveCount(0)
     await expect(karta(page)).toContainText('Rozpracovaná')
     await otvorDetail(page)

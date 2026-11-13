@@ -141,7 +141,10 @@ export const TRASY = {
     const parametre = new URLSearchParams({ ...(verziaId ? { verzia: verziaId } : {}), ...(ciel ? { ciel } : {}) }).toString()
     return `/zakazky/${id}/otvorit${parametre ? `?${parametre}` : ''}`
   },
+  /** sprievodca s AI plánom (jeden zo zdrojov novej zákazky) */
   novy: '/novy',
+  /** Prehľad zákaziek s otvoreným formulárom „Nová zákazka“ (navigácia, paleta, návrat zo sprievodcu) */
+  novaZakazka: '/zakazky?nova=1',
   modul: (kod: string) => `/modul/${kod}`,
   /** účet (R20): pätička shellu a paleta Ctrl K */
   ucet: '/ucet',

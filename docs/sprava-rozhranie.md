@@ -2,7 +2,7 @@
 
 Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora, Dodávatelia,
 Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4,
-§7.2). Stav k 13. 11. 2026 (vetva `k2-kontrola`, posledná migrácia 0008 – kontrola celku žiadnu nepridala).
+§7.2). Stav k 13. 11. 2026 (vetva `k2-dotiahnutie`, posledná migrácia 0009 – snímka vydanej ponuky).
 
 | Kde | Čo | Kto ho importuje |
 |---|---|---|
@@ -67,6 +67,7 @@ Typy vstupov sú v `lib/sprava/vstupy.ts`, výstupov v `lib/sprava/typy.ts`. „
 | `nahladImportuCennika(formular)` | `FormData` s poľom `subor` (.xlsx / .csv, najviac 10 MB) | `{ nahlad: NahladImportuCennika }` = `{ nazovSuboru, stlpce: { rozpoznane, ignorovane }, nove, zmenene (s `rozdiel`), bezZmeny, chybne (s `dovod`), noviDodavatelia: { nazov, pocetRiadkov }[], odtlacok }` | A | Náhľad importu, nič neuloží (ani dodávateľov). `noviDodavatelia` = dodávatelia zo súboru, ktorí v Správe nie sú (podľa názvu); použitie ich založí. Formát: KONCEPT-2 „Formát importu cenníka“. |
 | `pouziImportCennika(formular, odtlacok)` | ten istý `FormData` + `odtlacok` z náhľadu | `VysledokImportuCennika` = `{ nove, zmenene, bezZmeny, chybne, noveCeny, noviDodavatelia }` (`noviDodavatelia` = počet založených) | A | Založí nových dodávateľov a zapíše platné riadky v jednej transakcii (zdroj `import`); zmenený súbor alebo cenník od náhľadu → `konflikt`. |
 | `exportCennika(format, filter?)` | `'xlsx' \| 'csv'`, `VstupFiltraCennika` (stránkovanie sa ignoruje) | `{ subor: SuborNaStiahnutie }` = `{ nazov, typ (MIME), base64 }` | A, R | Export v rovnakom formáte ako import (+ Predaj / MJ, Prirážka modulu %, Použitá v zákazkách). CSV: UTF-8 s BOM, `;`, desatinná čiarka. |
+| `vzorImportuCennika()` | – | `{ subor: SuborNaStiahnutie }` (`cennik-vzor-importu.xlsx`) | A, R | „Stiahnuť vzor“: veta pre používateľa (riadok 1, import ho preskočí), hlavička = stĺpce importu (`STLPCE_CENNIKA`, bez stĺpcov iba pre export) a dva ukážkové riadky (nákup / MJ; cenník s rabatom) s konfigurátorom, prvou sekciou šablóny a MJ z číselníka, bez dodávateľa – náhľad importu je bez chýb a upozornení. |
 
 `PolozkaCennika` (riadok): `id, kod, nazov, mj, popis` (voľný popis pre AI), `modulKod, sekcia, udaje, poradie,
 predvoleneMnozstvo, predvolenaVazba, poznamka` (interná), `dodavatel: { id, nazov } | null, aktivna`,
@@ -80,7 +81,7 @@ dodavatel, zdrojZakazka: { id, nazov } | null, vytvoril` (meno).
 
 | Funkcia | Vstup | Výstup | Kto | Čo robí |
 |---|---|---|---|---|
-| `cennikModulu(modulKod, { prirazka? })` | kód modulu; `prirazka` = prirážka modulu **zákazky** ako podiel (`"0.25"`), vynechaná = predvolená zo Správy | `CennikModulu` = `{ modulKod, prirazka, datum, sekcie: SekciaKonfiguratora[], dodavatelia, pocetPoloziek, staraCena: { mesiacov, hranica } \| null }` | A, R | Celý cenník modulu jedným volaním (bez N+1): sekcie šablóny v poradí (aj prázdne), potom sekcie mimo šablóny, nakoniec „nezaradené“ (iba ak niečo majú); v sekcii položky podľa `poradie` a názvu; iba aktívne položky s aktuálnou cenou. `staraCena` = upozornenie na starú cenu zo Správy (null = vypnuté); položka má `staraCena: true`, keď jej cena platí od dňa pred `hranica`. |
+| `cennikModulu(modulKod, { prirazka? })` | kód modulu; `prirazka` = prirážka modulu **zákazky** ako podiel (`"0.25"`), vynechaná = predvolená zo Správy | `CennikModulu` = `{ modulKod, prirazka, datum, sekcie: SekciaKonfiguratora[], dodavatelia: DodavatelFiltra[]` (`{ id, nazov, aktivny }` – aktívni podľa názvu, deaktivovaní v Správe na konci)`, pocetPoloziek, staraCena: { mesiacov, hranica } \| null }` | A, R | Celý cenník modulu jedným volaním (bez N+1): sekcie šablóny v poradí (aj prázdne), potom sekcie mimo šablóny, nakoniec „nezaradené“ (iba ak niečo majú); v sekcii položky podľa `poradie` a názvu; iba aktívne položky s aktuálnou cenou. `staraCena` = upozornenie na starú cenu zo Správy (null = vypnuté); položka má `staraCena: true`, keď jej cena platí od dňa pred `hranica`. |
 | `hladajVCenniku(dotaz, { modulKod?, limit?, prirazka? })` | text, kód modulu (jeho položky prvé), limit 1–100 (20) | `{ polozky: PolozkaKonfiguratora[] }` | A, R | Našepkávanie pre „Vlastná položka“ z cenníka celej firmy. Prázdny dotaz → `[]`. |
 | `ulozDoCennika(vstup)` | `VstupUlozeniaDoCennika`: `verziaId, modulKod, polozkaId` (položka zákazky), `ciel: { druh: 'nova', katalogPolozkaId?, sekcia? } \| { druh: 'existujuca', katalogPolozkaId }`, `platnostOd?`, `zapisatOdkaz?: { davkaId, ocakavanaVerziaPolozky }` | `VysledokUlozeniaDoCennika` = `{ katalogPolozkaId, cenaId \| null, novaPolozka, operacie, ulozenie }` | **A, R** | „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“: nová položka cenníka s cenou zo zákazky (zdroj `zakazka`), alebo nová cena existujúcej (iba ak sa líši). Viď nižšie. |
 
@@ -210,12 +211,29 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   Názov súboru PDF / XLSX berie číslo ponuky iba po odoslaní (`subor.cisloPonuky`), dovtedy názov zákazky.
 - **Texty ponuky** z Nastavení: `HlavickaPonuky.platnostDni` (platnosť do = dátum + dni, predvolene 30),
   `PonukaPreKlienta.texty: { uvod, zaver }` (`TextyPonukyPreKlienta`; prázdne = nič sa nekreslí), `VstupPonuky.texty`,
-  `nastaveniaPonuky()` v `lib/klient/server.ts` (firma, texty, platnosť – pre aktívnu aj vydanú verziu). **Pozor:**
-  PDF vydanej verzie (`lib/pohlady/ponuka-verzie.ts`) má uložené položky, číslo ponuky a dátum odoslania, ale údaje
-  firmy, logo, úvod, záver, platnosť a meno / adresu klienta berie aktuálne – nie je to presná kópia odoslaného PDF
-  (otvorené v `docs/ODCHYLKY.md`). PDF
+  `nastaveniaPonuky()` v `lib/klient/server.ts` (aktuálna firma, texty, platnosť – rozpracovaná verzia, kontrola
+  hlavičky). Odoslaná verzia sa kreslí zo snímky (ďalšia časť, migrácia 0009). PDF
   (`lib/export/pdf/sablona.ts`): úvod za titulom (pred Zhrnutím), záver za súčtami Zhrnutia (pri ponuke jedného modulu
   za modulom). Náhľad (`components/ponuka/NahladPonuky`) rovnako; obrazovka Ponuka dostane `texty` zo stránky.
+
+## Snímka vydanej ponuky (migrácia 0009, vetva `k2-dotiahnutie`)
+
+- **Dáta**: `verzia_rozpoctu.snimka_ponuky` (jsonb `SnimkaPonukyJson` v `lib/db/schema/rozpocet.ts` = `{ format: 1,
+  firma: { nazov, adresa, ico, dic, icDph }, zakazka, klient, adresa, platnostDni, texty: { uvod, zaver } }`, prázdny
+  text = nevyplnené) a `verzia_rozpoctu.snimka_logo_id` → `logo_ponuky(id)` (`on delete restrict`). `logo_ponuky` =
+  `{ id: SHA-256 typu a dát (hex), typ, data (bytea), vytvorene }` – rovnaké logo sa uloží iba raz, riadok je nemenný
+  (trigger `logo_ponuky_nemenne`). Kontroly: snímka iba pri uzamknutej verzii, logo iba so snímkou. Strážca verzie
+  (`rozpocet_strazit_verziu`) po uzamknutí nedovolí zmeniť ani snímku, ani logo (RZ001).
+- **Zápis**: `odosliVerziuDb` v tom istom `UPDATE` ako uzamknutie uloží snímku z `vytvorSnimkuPonukyDb(tx, zakazkaId)`
+  (`lib/data/jadro/snimka-ponuky.ts`: aktuálne Nastavenia + názov zákazky + meno a adresa klienta, logo do
+  `logo_ponuky`). Do AuditLogu snímka nejde (osobné údaje klienta, ako pri úprave klienta).
+- **Čítanie**: `hlavickaPonukyVerzie({ verzia, zakazka })` v `lib/klient/server.ts` – uzamknutá verzia so snímkou
+  (`snimkaZJson` – iba známe polia, neznámy formát = bez snímky) skladá hlavičku a texty zo snímky a loga
+  (`logoPonukyDb`), inak z aktuálnych Nastavení a klienta. Používa ju `nacitajPodkladyPonuky` (aktívna verzia –
+  náhľad, PDF, Pre klienta v konfigurátore, obrazovka Ponuka) aj `nacitajPodkladyVerzie` (PDF vydanej verzie).
+  `PodkladyPonuky.zoSnimky` (obrazovka Ponuka: veta pod hlavičkou). Verzie odoslané pred migráciou snímku nemajú
+  (`null`) a berú aktuálne údaje – nič sa nedopĺňa spätne. Číslo ponuky a dátum vystavenia ostávajú v stĺpcoch verzie
+  (`cislo_ponuky`, `uzamknuta_kedy`), termín a splátky v moduloch verzie.
 
 ## Kompletné nastavenia (KONCEPT-2 §7.2, migrácia 0008)
 
@@ -261,5 +279,14 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   zmenila) – „Pridané položky · „Dlažba“ a ďalšie (2)“ v Posledných zmenách.
 - **Zrušené**: `ulozNastaveniaRozpoctov` (`lib/data/nastavenia.ts`) – nahradila ho `ulozPravidlaCien` (Ceny a
   prirážky); nikto ju už nevolal.
-- **Paleta Ctrl K**: `lib/paleta.ts` má voľbu `novy` (bez „Nový rozpočet“ pre rolu Len na čítanie); paleta sa kreslí
+- **Paleta Ctrl K**: `lib/paleta.ts` má voľbu `novy` (bez „Nová zákazka“ pre rolu Len na čítanie); paleta sa kreslí
   do `body` a zvyšok stránky je počas nej `inert` (`components/shell/pozadie.ts`, rovnaké ako panel Správy).
+
+## Dotiahnutie (vetva `k2-dotiahnutie`)
+
+- **Nová zákazka**: `TRASY.novaZakazka = '/zakazky?nova=1'` – navigácia, paleta a návrat zo sprievodcu otvoria formulár
+  na Prehľade zákaziek (`ZdrojZakazky` má štvrtý zdroj `'sprievodca'` = odkaz na `/novy`).
+- **Cenník v otvorenom konfigurátore**: `DataVyberuProvider` pri návrate na kartu (`visibilitychange` / `focus`, najviac
+  raz za sekundu) zavolá `cennikModulu(kod)`; zmenený cenník nahradí ten zo stránky (porovnanie JSON), nezmenený nič
+  neprekreslí. Nové dáta stránky (router) obnovený cenník zahodia.
+- **Formulár položky cenníka**: `FormularPolozky.popis` (do `polozkaCennikaSchema.popis` / zmeny `popis`).

@@ -12,6 +12,9 @@ export type Zmenene = { kedy: string; kto: string | null }
 
 export type DodavatelOdkaz = { id: string; nazov: string }
 
+/** Dodávateľ vo filtri konfigurátora: deaktivovaný v Správe (s položkami v cenníku) je označený a na konci. */
+export type DodavatelFiltra = DodavatelOdkaz & { aktivny: boolean }
+
 /** Stránkovaný zoznam. */
 export type Strana<T> = { polozky: T[]; spolu: number; strana: number; naStranu: number; pocetStran: number }
 
@@ -127,8 +130,8 @@ export type CennikModulu = {
   /** dátum, ku ktorému sú ceny aktuálne */
   datum: string
   sekcie: SekciaKonfiguratora[]
-  /** dodávatelia položiek modulu (filter), podľa názvu */
-  dodavatelia: DodavatelOdkaz[]
+  /** dodávatelia položiek modulu (filter): aktívni podľa názvu, za nimi deaktivovaní v Správe */
+  dodavatelia: DodavatelFiltra[]
   pocetPoloziek: number
   /**
    * upozornenie na starú cenu: po koľkých mesiacoch a hranica (cena platná od skoršieho dňa je stará, `staraCena`

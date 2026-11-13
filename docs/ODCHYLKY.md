@@ -20,6 +20,8 @@ mriežku ako hlavný pohľad a rozcestník so sumami). Tabuľky nižšie vznikli
 | Rozcestník | nadpis „Vyberte konfigurátor“, hľadanie, dlaždice s popisom zo Správy a stavom „Nič nevybrané“ / „N položiek v ponuke“, bez súm, čipov, pásu skupín a „Zostáva doriešiť“; na konci dlaždice-akcie Zhrnutie a Ponuka pre klienta; Admin má na dlaždici skratku „Nastaviť“ | KONCEPT-2 §7.1 |
 | Konfigurátory 1 – 18 | predvolený pohľad Konfigurátor (výber z cenníka), mriežka je pohľad Tabuľka | KONCEPT-2 §3, tabuľka „Ostáva – zámerné“ |
 | Nové obrazovky bez artboardu | Ponuka, Správa (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného, Dodávatelia, Číselníky, Firma a ponuka, Používatelia, AI, História zmien), detail zákazky s verziami a vydanými ponukami | KONCEPT-2 §4, §5; poskladané z kariet, `Segmented`, polí, čipov a farieb skupín |
+| Navigácia, Prehľad zákaziek | „Nový rozpočet“ (Main:265, 1476 – navigácia aj tlačidlo „+ Nový rozpočet“ → sprievodca) je „Nová zákazka“ a otvára formulár so zdrojmi Prázdna · Zo vzoru · Z Excelu · S AI sprievodcom; od 1 360 px v lište skrátene „Nová“ | jeden vstup pre novú zákazku (zadanie dotiahnutia, bod 3) |
+| Konfigurátor pod 768 px | tlačidlo „Asistent a kontrola“ (Main:744) je okrúhle 56 px s „AI“ a počtom; od 768 px podľa dizajnu | bod 8 dotiahnutia – spolu s pásom súhrnu nezakrýva ovládanie položky |
 
 ### Opravené pri kontrole celku (prechod očami používateľa)
 
@@ -63,25 +65,47 @@ Snímky pred / po (1440 px): `…/podklady/k2-kontrola/snimky/` – `A09-vymery-
   Cenník od tejto vetvy nenačítava celý cenník po 500 položkách (počty pri filtroch jedným ľahkým dotazom, strana
   v databáze).
 
+### Dotiahnutie (vetva `k2-dotiahnutie`, 13. 11. 2026)
+
+| Kde | Čo bolo zle | Oprava |
+|---|---|---|
+| Vydaná ponuka (PDF, náhľad, Pre klienta, hlavička na Ponuke) | odoslaná verzia mala uložené položky, číslo a dátum, ale údaje firmy, logo, úvod, záver, platnosť a meno / adresu klienta brala z aktuálneho stavu – po zmene adresy firmy alebo klienta sa zmenila aj stará ponuka | pri odoslaní sa uloží snímka hlavičky a textov (`verzia_rozpoctu.snimka_ponuky`) a logo (`logo_ponuky`, podľa obsahu), migrácia 0009; uzamknutá verzia (odoslaná, schválená, zamietnutá) sa kreslí zo snímky. Verzie odoslané pred migráciou ostávajú s aktuálnymi údajmi (veta pod hlavičkou to hovorí) |
+| Ponuka – odoslaná verzia | tá istá správa trikrát: žltý pruh „… je odoslaná a je iba na čítanie“, sivý riadok „Verzia 1 je odoslaná a uzamknutá …“, zelený odznak v karte Odoslanie klientovi | jeden pruh pod nadpisom „Verzia N je odoslaná D. M. RRRR o HH:MM. Ostáva presne taká, akú dostal klient.“ s tlačidlom **Vytvoriť novú verziu** (focus naň po odoslaní); karta Odoslanie klientovi a Kontrola pred odoslaním sú iba pri verzii, ktorá sa dá odoslať. Úprava klienta pri odoslanej verzii upozorní, že sa prejaví až v novej verzii |
+| Nová zákazka | dva vstupy bez vysvetlenia („Nový rozpočet“ → sprievodca s AI, „Založiť zákazku“ → formulár) | jedno tlačidlo **Nová zákazka** so zdrojmi Prázdna · Zo vzoru · Z Excelu · S AI sprievodcom (veta, čo sprievodca spraví, a odkaz); navigácia „Nová zákazka“ (od 1 360 px „Nová“) a paleta Ctrl K otvoria ten istý formulár (`/zakazky?nova=1`); sprievodca má **Späť na novú zákazku** |
+| Sprievodca s AI | Typ objektu, Rozsah a Štandard prázdne polia (návrhy iba v `datalist`, ktorý nevidno), ostatné polia bez ukážky | návrhy na klik pod poľom (Byt / Rodinný dom / Nebytový priestor; Kompletná / Čiastočná rekonštrukcia / Kúpeľňa / Iba zariadenie; Základný / Stredný / Vyšší), text sa dá prepísať; ukážkové zástupné texty v ostatných poliach. AI dostáva ďalej text |
+| Otvorený konfigurátor | nová cena z cenníka až po obnovení stránky | cenník modulu sa obnoví pri návrate na kartu prehliadača (bez prekreslenia, hľadanie a vstup ostávajú) |
+| Filter dodávateľov v konfigurátore | deaktivovaný dodávateľ s položkami bez označenia | „Názov (neaktívny)“ na konci zoznamu |
+| Cenník – položka | formulár nemal pole Popis (voľný opis pre asistenta) | viacriadkové nepovinné **Popis** (import / export ho už mali) |
+| Cenník – Stiahnuť vzor | export s nezmyselným filtrom (iba hlavička) | vlastná akcia: XLSX s vetou, hlavičkou formátu importu a dvoma ukážkovými riadkami – dá sa hneď naimportovať (0 chýb, 0 upozornení) |
+| Konfigurátor pod 768 px | tlačidlo „Asistent a kontrola“ a pás súhrnu nad ním zaberali spolu ~160 px spodku obrazovky a prekrývali ovládanie položky | okrúhle tlačidlo 56 px („AI“ s počtom, názov pre čítačku) v jednom riadku s pásom (~90 px), v páse „Ponuka“ (celý názov pre čítačku); `scroll-padding-bottom` 128 / 112 / 96 px podľa šírky – Tab 80× pri 390 px: 0 zastávok pod pásom ani tlačidlom |
+
+Merania dotiahnutia (build vetvy `k2-dotiahnutie`): typecheck a lint bez chýb; Vitest 113 súborov, 1 113 testov
+(jednotkové + DB) – vrátane nového `lib/data/snimka-ponuky.db.test.ts` a vzoru importu; E2E dotknutých spec súborov
+(cesta-ponuky, ponuka, prehlad-zakaziek, shell, sprava-ram, sprievodca, konfigurator-vyber, sprava-cennik, nastavenia,
+sekcie, sprava-konfiguratory, sprava-nastavenie-konfiguratora, sprava-ciselniky, asistent, moduly) v desk-1440, lap-1024
+aj mobil-390: 307 prešlo, 130 preskočených, 4 zlyhania chybou testu (nejednoznačný lokátor, cesta súboru bez prípony)
+→ po oprave oba spec súbory znova: 41 prešlo, 16 preskočených, 0 zlyhaní. axe-core 4.14 nad zmenenými stavmi (nová
+zákazka aj so sprievodcom, návrhy sprievodcu, konfigurátor s tlačidlom a pásom, odoslaná Ponuka aj s úpravou klienta,
+nová položka cenníka, import) pri 1440 a 390 px vo svetlom aj tmavom režime: 0 porušení v 32 behoch.
+Snímky pred / po: `podklady/k2-dotiahnutie/snimky/`
+(`PRED-0N-…` → `PO-0N-…`, N = bod zadania).
+
 ### Ostáva – otvorené (Koncept 2)
 
-- **PDF vydanej (odoslanej) verzie** sa kreslí z uloženého rozpočtu verzie, s uloženým číslom ponuky a dátumom
-  odoslania, ale **údaje firmy, logo, úvod, záver, platnosť a meno / adresa klienta sú aktuálne** (`nastaveniaPonuky`
-  v `lib/pohlady/ponuka-verzie.ts`, klient zo `zakazka_klient`). Po zmene údajov firmy alebo klienta sa PDF už vydanej
-  ponuky stiahne s novými údajmi – nie je to presná kópia toho, čo klient dostal. Na rozhodnutie: uložiť hlavičku
-  a texty pri odoslaní (migrácia stĺpca vo `verzia_rozpoctu`) alebo to tak nechať.
 - **Predvolené poznámky konfigurátorov** naplnené zo vzorovej zákazky (`db:napln-spravu`) obsahujú vety šité na
   vzorový byt (napr. Stavba – práca: „V cene nie je zahrnutý prípadný náter zárubne vchodových dverí.“, „Nivelácia do
   hrúbky 3 mm.“; Podlaha, Batérie a sanita: termín „cca. 5 týždňov“, splátky „100 % po podpise ZoD“). Každá nová
   zákazka ich dostane. Treba ich prejsť v Správe → Konfigurátory → Predvolené texty (návod pre administrátora).
-- **Otvorený konfigurátor nevidí novú cenu z cenníka** až do obnovenia stránky: položka pridaná po zmene ceny v Správe
-  dostane cenu z času otvorenia (po obnovení karta ukáže novú cenu a pri položke „× stará cena“). Cena v zákazke je
-  zámerne snímka (KONCEPT-2 §3.2); na rozhodnutie, či cenník modulu pri návrate na kartu obnovovať.
 - **Natívne pole dátumu a výber súboru** (Cenník – Platí od, Sprievodca – Termín, logo, import) kreslí prehliadač
   podľa svojho jazyka; headless Chromium ich ukazuje po anglicky (mm/dd/yyyy, „Choose File“). V slovenskom Chrome
   budú slovenské – neoverené.
-- „Nový rozpočet“ (sprievodca s AI) a „Založiť zákazku“ sú v Prehľade zákaziek vedľa seba bez vysvetlenia rozdielu –
-  návrh: popis pod tlačidlami alebo názov „Nový rozpočet s AI“ (text dizajnu, preto nemenené).
+- **Rozsah v sprievodcovi** ponúka iba rozsahy, pre ktoré má sprievodca šablónu konfigurátorov (kompletná, čiastočná
+  rekonštrukcia, kúpeľňa, iba zariadenie). „Kuchyňa“ či „Podlahy a maľovanie“ by deterministický základ plánu
+  naplánoval ako kompletnú rekonštrukciu – pridať ich ako návrh má zmysel až so šablónou (`druhRozsahu`
+  v `lib/ai/sprievodca.ts`).
+- **Prvé zobrazenie konfigurátora pri 1440 × 900**: tlačidlo asistenta prekrýva spodok súhrnu vpravo („Náhľad tohto
+  konfigurátora“), kým sa stránka neposunie (súhrn je lepkavý, po posune o ~100 px je celý nad tlačidlom); obsah sa dá
+  vždy odrolovať spod tlačidla (spodný okraj 112 px). Tvar tlačidla je z dizajnu (Main:744), preto nemenený.
 
 ## Ako sa porovnávalo
 

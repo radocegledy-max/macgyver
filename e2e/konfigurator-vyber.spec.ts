@@ -1,7 +1,7 @@
-import { inArray, like } from 'drizzle-orm'
+import { eq, inArray, like, sql } from 'drizzle-orm'
 import { expect, test, type Page } from '@playwright/test'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
-import { katalogPolozka } from '../lib/db/schema/katalog.ts'
+import { katalogCena, katalogPolozka } from '../lib/db/schema/katalog.ts'
 import { eur } from '../lib/kalkulacia/format.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { zalozZakazkuZoVzoru, zmazTestovaciuZakazku } from './priprava/databaza'
@@ -62,7 +62,7 @@ const predajHlavicky = (page: Page) => page.locator('[data-rz="ovl"] header dl >
 /** Nová prázdna zákazka cez UI (bez AI) – sekcie modulov zo šablóny Správy. */
 async function novaZakazka(page: Page, nazov: string): Promise<string> {
   await otvorStranku(page, '/zakazky')
-  await page.getByRole('button', { name: 'Založiť zákazku' }).click()
+  await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
   const f = page.locator('[data-rz="nova-zakazka"]')
   await f.getByRole('button', { name: 'Prázdna' }).click()
   await f.getByLabel('Názov zákazky').fill(nazov)
@@ -432,6 +432,38 @@ test.describe('preskoky a pohľady', () => {
     await expect(krok(page, /^03 Montáž dverí/)).toHaveAttribute('aria-current', 'step')
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-k')?.slice(0, 2) ?? null)).toBe('c:')
     await ulozene(page)
+  })
+
+  test('nová cena v cenníku sa v otvorenom konfigurátore ukáže po návrate na kartu – bez obnovenia stránky, hľadanie ostane', async ({ page }) => {
+    test.setTimeout(60_000)
+    await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
+    await otvorModul(page, 'svietidla')
+    const nazov = 'Závesné stropné – IDEAL LUX 232690 A-LINE SP1 D13'
+    const hladat = vyber(page).getByRole('searchbox', { name: 'Hľadať v cenníku' })
+    await hladat.fill('IDEAL LUX 232690')
+    const k = karta(page, nazov)
+    await expect(k).toBeVisible()
+    await expect(k).not.toContainText(/nákup 77,70\s€/)
+    // Admin medzitým v Správe zapíše novú cenu (tu priamo v DB, platí od dnes)
+    const cenaId = await sDatabazou(async (db) => {
+      const [p] = await db.select({ id: katalogPolozka.id }).from(katalogPolozka).where(eq(katalogPolozka.nazov, nazov))
+      const [c] = await db
+        .insert(katalogCena)
+        .values({ katalogPolozkaId: p!.id, platnostOd: sql`(now() at time zone 'Europe/Bratislava')::date`, nakupMj: '77.7', zdroj: 'rucne' })
+        .returning({ id: katalogCena.id })
+      return c!.id
+    })
+    try {
+      // bez návratu na kartu ostáva cenník z otvorenia stránky
+      await page.waitForTimeout(1_200)
+      await expect(k).not.toContainText(/nákup 77,70\s€/)
+      // návrat na kartu prehliadača (viditeľnosť) cenník obnoví
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await expect(k).toContainText(/nákup 77,70\s€/)
+      await expect(hladat).toHaveValue('IDEAL LUX 232690')
+    } finally {
+      await sDatabazou((db) => db.delete(katalogCena).where(eq(katalogCena.id, cenaId)))
+    }
   })
 
   test('prepínanie pohľadov a adresa ?pohlad=', async ({ page }) => {
