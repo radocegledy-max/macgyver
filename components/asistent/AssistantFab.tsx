@@ -23,11 +23,8 @@ export function AssistantFab() {
       onClick={otvor}
       aria-expanded={false}
       aria-haspopup="dialog"
-      className="absolute bottom-5 right-5 z-10 flex size-14 items-center justify-center rounded-full bg-ink text-sm font-semibold text-bg elev-pop @tab:w-auto @tab:justify-start @tab:gap-3 @tab:pl-5 @tab:pr-4"
+      className="fab-ai absolute bottom-5 right-5 z-10 flex size-14 items-center justify-center rounded-full bg-ink text-sm font-semibold text-bg elev-pop @tab:w-auto @tab:justify-start @tab:gap-3 @tab:pl-5 @tab:pr-4"
     >
-      <span aria-hidden="true" className="font-display text-base font-extrabold @tab:hidden">
-        AI
-      </span>
       <span className="sr-only @tab:not-sr-only">Asistent a kontrola</span>{' '}
       <span
         role="img"
