@@ -35,6 +35,18 @@ Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapis
 - Karta položky bez obrázka v kroku, kde obrázok má iná karta, má sivú zástupnú plochu (pravidlo „plocha pre všetky
   karty kroku“) – pri 1 obrázku z mnohých pôsobí prázdne.
 - Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
+- V prázdnom konfigurátore sú na prvom kroku ponúknuté všetky zostavy, aj keď do kroku nepatria (napr. „Maľovanie
+  bytu“ pri „Práce búracie“) – rýchly začiatok, ale môže mýliť.
+- Po založení zákazky a po prechode krokom cez spodnú lištu nie je focus na nadpise obrazovky (ostane na `body`;
+  ďalší Tab ide na prvý prvok obsahu) – skladanie focus na nadpis dáva, krok 1, 2 a 4 nie.
+- Panel asistenta ukazuje aj prázdne časti („Návrhy cien … (0) Žiadne návrhy.“, „Upozornenia (0)“).
+- Karta položky v skladaní: miestnosť je aj v tichom riadku údajov z cenníka (napr. „1.02 · WERIT …“) aj v štítku
+  „Miestnosť 1.02“.
+- Ponuka ⋯ sa volá v Zákazkách „Akcie – …“ a v Ponuke „Ďalšie akcie – …“ (iba prístupný názov).
+- AI sprievodca bez vyplnených kúpeľní a WC (nepovinné) prepočíta kusové položky na „0 kúpeľní, 0 WC“ (logika plánu
+  v `lib/ai`, nezmenená).
+- Upozornenie na chýbajúce údaje firmy je v kontrole ponuky dlhá veta, ktorú rozpočtár nemôže opraviť – ostáva, kým
+  administrátor údaje nevyplní.
 
 ### Merania (Koncept 3, celok k4)
 
