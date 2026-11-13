@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useId, useMemo, useTransition } from 'react'
+import { useEffect, useId, useMemo, useRef, useTransition } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { PoleDatumu } from '@/components/ui/PoleDatumu'
@@ -47,14 +47,24 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
   const druhy = useMemo(() => dostupneDruhy(filtre.operacie), [filtre.operacie])
   const filtrovane = Object.values(vybrane).some(Boolean)
 
-  const adresa = (zmena: Partial<VybranyFilter>, novaStrana = 1) => {
+  // naposledy požadované filtre: dve zmeny tesne po sebe (Od, Tab, Do) – druhá nesmie vyjsť z adresy pred prvou,
+  // kým server prvú ešte nevykreslil (inak by „Do“ zahodilo práve zadané „Od“)
+  const pozadovane = useRef(vybrane)
+  useEffect(() => {
+    pozadovane.current = vybrane
+  }, [vybrane])
+  const adresa = (zmena: Partial<VybranyFilter>, novaStrana = 1, z: VybranyFilter = vybrane) => {
     const p = new URLSearchParams()
-    for (const [k, v] of Object.entries({ ...vybrane, ...zmena })) if (v) p.set(k, v)
+    for (const [k, v] of Object.entries({ ...z, ...zmena })) if (v) p.set(k, v)
     if (novaStrana > 1) p.set('strana', String(novaStrana))
     const q = p.toString()
     return q ? `${cesta}?${q}` : cesta
   }
-  const zmen = (zmena: Partial<VybranyFilter>) => startTransition(() => router.push(adresa(zmena), { scroll: false }))
+  const zmen = (zmena: Partial<VybranyFilter>) => {
+    const nova = adresa(zmena, 1, pozadovane.current)
+    pozadovane.current = { ...pozadovane.current, ...zmena }
+    startTransition(() => router.push(nova, { scroll: false }))
+  }
 
   return (
     <div ref={ref}>
