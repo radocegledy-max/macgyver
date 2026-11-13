@@ -274,7 +274,8 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
         ovladacMakety={maketa}
         onZvyrazniSkupinu={zvyrazni}
       />
-      <UkladanieRozcestnika />
+      {/* pod prekrytím nie – konfigurátor má vlastný stav ukladania (jeden status na obrazovke) */}
+      {navrchu && <UkladanieRozcestnika />}
       <div data-rz="groups" onKeyDown={sipky} className="pb-16">
         {skupiny.map(({ skupina, dlazdice, zhrnutie, ponuka }, iSkupiny) => (
           <GroupSection key={skupina.kluc} skupina={skupina}>

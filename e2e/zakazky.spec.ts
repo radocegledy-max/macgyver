@@ -26,13 +26,15 @@ test.describe('aktivovanie zákazky cez /zakazky/[id]/otvorit', () => {
     await expect(page).toHaveURL(/\/$/)
     const lista = page.locator('header')
     await expect(lista.getByRole('link', { name: /E2E zákazka .* · verzia 1/ })).toBeVisible()
-    await expect(lista.getByText(/bez DPH\s*0,00\s€/)).toBeVisible()
+    // rozcestník (výber konfigurátora) mini súčty neukazuje – sú na ostatných obrazovkách
+    await expect(lista.getByText(/bez DPH\s*0,00\s€/)).toBeHidden()
     const cookie = (await context.cookies()).find((c) => c.name === 'rozpocet.zakazka')
     expect(cookie).toMatchObject({ value: id, httpOnly: true, sameSite: 'Lax', path: '/' })
 
     // iná obrazovka – zákazka ostáva aktívna
     await page.goto('/vymery')
     await expect(page.getByText(/Zákazka E2E zákazka .* · verzia 1/)).toBeVisible()
+    await expect(lista.getByText(/bez DPH\s*0,00\s€/)).toBeVisible()
 
     // detail inej zákazky ju neaktivuje
     await page.goto(`/zakazky/${VZOR}`)
