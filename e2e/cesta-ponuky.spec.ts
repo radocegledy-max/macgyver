@@ -8,7 +8,8 @@ import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { zostavHlavicku, zostavPonuku } from '../lib/klient/zostav.ts'
 import { bezUdajov, najdiZakazane, normalizujText, textyUdajov, zakazanePodoby } from '../lib/testy/strazca.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
-import { archivujZakazkyPodlaNazvu, rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
+import { zmazTestovacieDataPodlaNazvu } from './priprava/databaza'
+import { rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 
 /**
  * Cesta rozpočtára od prázdnej zákazky po ponuku (kontrola celku po Koncepte 2): založenie prázdnej zákazky →
@@ -26,6 +27,7 @@ const NB = '[\\s\\u00A0\\u202F]'
 const vyraz = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, NB)
 const obsahuje = (text: string) => new RegExp(vyraz(text))
 
+const VLASTNA = 'Zrkadlo s LED E2E'
 const chyby: string[] = []
 let nazov = ''
 
@@ -41,7 +43,8 @@ test.beforeEach(async ({ page }, info) => {
 
 test.afterEach(async ({ page }) => {
   await page.waitForLoadState('networkidle').catch(() => {})
-  await archivujZakazkyPodlaNazvu(nazov)
+  // zákazka (s cenou doplnenou pri „Ukončovacích profiloch jolly“) by inak bola zdrojom návrhov cien asistenta
+  await zmazTestovacieDataPodlaNazvu(nazov, [VLASTNA])
   expect(chyby, 'chyby v konzole prehliadača').toEqual([])
 })
 
@@ -153,7 +156,7 @@ test('rozpočtár: prázdna zákazka → konfigurátory z cenníka s výmerami �
   // vlastná položka mimo cenníka: predvolená MJ ks, uloží sa aj do cenníka
   await krok(page, /^07 Doplnky/).click()
   const hladaj = vyber(page).getByPlaceholder('Názov – najprv hľadáme v cenníku firmy')
-  await hladaj.fill('Zrkadlo s LED E2E')
+  await hladaj.fill(VLASTNA)
   await vyber(page).getByRole('button', { name: /^Pridať ako novú položku/ }).click()
   const nova = vyber(page).getByRole('form', { name: 'Nová položka' })
   await expect(nova.locator('select')).toHaveValue('ks')
@@ -161,7 +164,7 @@ test('rozpočtár: prázdna zákazka → konfigurátory z cenníka s výmerami �
   await nova.getByLabel('Uložiť aj do cenníka').check()
   await nova.getByRole('button', { name: 'Pridať položku' }).click()
   await expect(vyber(page).getByText('Položka je uložená aj v cenníku.')).toBeVisible({ timeout: 20_000 })
-  await expect(karta(page, 'Zrkadlo s LED E2E').locator('[data-row]')).toContainText('ks')
+  await expect(karta(page, VLASTNA).locator('[data-row]')).toContainText('ks')
   await ulozene(page)
 
   // Stavba – práca: tri práce naviazané na výmery
@@ -229,7 +232,7 @@ test('rozpočtár: prázdna zákazka → konfigurátory z cenníka s výmerami �
   await expect(page.locator('[data-rz="sucty-ponuky"]')).toContainText(obsahuje(eur(v1.dph.sDph)))
   await page.getByRole('button', { name: 'Náhľad pre klienta' }).click()
   const nahlad = page.locator('[data-rz="nahlad-ponuky"]:not([aria-busy])')
-  await expect(nahlad).toContainText('Zrkadlo s LED E2E', { timeout: 20_000 })
+  await expect(nahlad).toContainText(VLASTNA, { timeout: 20_000 })
   await expect(nahlad).not.toContainText(/nákup|prirážk|zisk|marž|IBV|SIKO/i)
 
   // PDF: číslo ponuky, klient, položky a súčty; žiadny nákup ani dodávateľ
@@ -240,7 +243,7 @@ test('rozpočtár: prázdna zákazka → konfigurátory z cenníka s výmerami �
   expect(text).toMatch(/\d{4}-\d{3,}\/1/)
   expect(text).toContain('Jana Malá')
   expect(text).toContain('Mlynské nivy 5, Bratislava')
-  expect(text).toContain('Zrkadlo s LED E2E')
+  expect(text).toContain(VLASTNA)
   expect(text).toContain(normalizujText(eur(v1.dph.sDph)))
   expect(text).not.toMatch(/nákupn|zisk|prirážk|marž|\bIBV\b|SIKO/i)
   const ponukaKlienta = zostavPonuku({ rozpocet: r1, hlavicka: zostavHlavicku({ firma: {}, zakazka: 'E2E', verzia: 1, datum: '2026-11-13' }) })
