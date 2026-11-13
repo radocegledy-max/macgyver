@@ -36,6 +36,15 @@ Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapis
   karty kroku“) – pri 1 obrázku z mnohých pôsobí prázdne.
 - Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
 
+### Merania (Koncept 3, celok k4)
+
+- **Vitest:** 135 súborov, 1 268 testov prešlo (jednotkové aj nad testovacou DB); pokrytie `lib/kalkulacia`,
+  `lib/operacie`, `lib/store` 100 % (prahy prešli).
+- **E2E:** MERANIE_E2E
+- **axe-core 4.14** (WCAG 2.0 – 2.2 A + AA + best-practice): 150 behov (25 – 27 obrazoviek novej cesty, dialógov a Správy × 1440 / 390 px × svetlý / tmavý režim; rozpočtár, admin, bez prihlásenia). Jediné porušenie (`label-content-name-mismatch` pri odkazoch na susedný konfigurátor v nastavení konfigurátora, 1440 px, 10 behov) je opravené – viditeľný text „04 Elektroinštalácia“ je v prístupnom názve celý. Nejasné (ručne prezreté): color-contrast na prekrytí dialógu, `th-has-data-cells` v prázdnej tabuľke.
+- **Lighthouse** (desktop, prihlásený rozpočtár, vzorová zákazka): Zákazky, krok 3 (Stavba – práca vzoru, 51 položiek) a Ponuka (18 konfigurátorov vzoru) – výkon 100 / 100 / 100, prístupnosť 100 / 100 / 100, best-practices 100; LCP 0,3 s, TBT 20 – 30 ms, CLS ≤ 0,002.
+- V DOM žiadny odkaz prototypu a žiadna požiadavka na cudziu doménu – stráži to každý E2E test (`e2e/priprava/test.ts`).
+
 ### Neoverené (Koncept 3)
 
 - Čítačka obrazovky naživo (NVDA / VoiceOver) – overené iba strojovo (axe-core, role a názvy v E2E).

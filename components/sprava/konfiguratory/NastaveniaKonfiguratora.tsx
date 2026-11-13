@@ -150,14 +150,19 @@ function NavigaciaKonfiguratorov({ detail }: { detail: DetailKonfiguratora }) {
       {p && (
         <Link href={trasaKonfiguratora(p.kod)} className={ODKAZ_SUSEDA} aria-label={`Predchádzajúci konfigurátor: ${cisloNaDveMiesta(p.cislo)} ${p.nazov}`}>
           <Icon name="chevron" size={16} className="rotate-180" />
-          <span className="num">{cisloNaDveMiesta(p.cislo)}</span>
-          <span className="hidden max-w-48 truncate md:inline">{p.nazov}</span>
+          {/* jeden text „04 Elektroinštalácia“ (s medzerou) – prístupný názov ho obsahuje celý (WCAG 2.5.3) */}
+          <span className="max-w-56 truncate">
+            <span className="num">{cisloNaDveMiesta(p.cislo)}</span>
+            <span className="hidden md:inline"> {p.nazov}</span>
+          </span>
         </Link>
       )}
       {dalsi && (
         <Link href={trasaKonfiguratora(dalsi.kod)} className={ODKAZ_SUSEDA} aria-label={`Ďalší konfigurátor: ${cisloNaDveMiesta(dalsi.cislo)} ${dalsi.nazov}`}>
-          <span className="num">{cisloNaDveMiesta(dalsi.cislo)}</span>
-          <span className="hidden max-w-48 truncate md:inline">{dalsi.nazov}</span>
+          <span className="max-w-56 truncate">
+            <span className="num">{cisloNaDveMiesta(dalsi.cislo)}</span>
+            <span className="hidden md:inline"> {dalsi.nazov}</span>
+          </span>
           <Icon name="chevron" size={16} />
         </Link>
       )}
