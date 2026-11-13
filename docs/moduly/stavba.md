@@ -28,14 +28,16 @@ verzia rovnako.
 
 | Časť | Kde | Poznámka |
 |---|---|---|
-| Dáta zo servera | `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `DataVyberu` (`components/modul/vyber/DataVyberu.tsx`) | `cennikModulu` (sekcie šablóny s položkami, aktuálna cena, dodávatelia, prah starej ceny), aktívne merné jednotky (vlastná položka, MJ novej položky), aktívne miestnosti (návrhy v poli Miestnosť), id verzie, či smie „Uložiť do cenníka“ (Admin, Rozpočtár) a skratky do Správy (Admin). Cenník sa načíta pri otvorení stránky – zmena ceny v Správe sa v už otvorenom konfigurátore prejaví po obnovení |
+| Dáta zo servera | `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `DataVyberu` (`components/modul/vyber/DataVyberu.tsx`) | `cennikModulu` (sekcie šablóny s položkami s obrázkom, aktuálna cena, dodávatelia, prah starej ceny), aktívne zostavy a bežné výmery (`zostavyKonfiguratora`), aktívne merné jednotky (vlastná položka, MJ novej položky), aktívne miestnosti (návrhy v poli Miestnosť), id verzie, či smie „Uložiť do cenníka“ a „Uložiť výber ako zostavu“ (Admin, Rozpočtár) a skratky do Správy (Admin). Cenník aj zostavy sa obnovia pri návrate na kartu prehliadača (`useObnovaPriNavrate` – najviac raz za sekundu, iba pri zmene, bez prekreslenia) |
 | Kroky | `KrokyKonfiguratora.tsx`, `krokyVyberu`, `suhrnKroku`, `stavKroku` | krok = sekcia cenníka v poradí šablóny spárovaná so sekciou zákazky podľa názvu, za nimi sekcie zákazky mimo cenníka; sekcia, ktorú zákazka ešte nemá, vznikne pri prvom výbere v tej istej dávke (`pridanieZCennika`) |
-| Karty | `KartyVyberu.tsx` (`KartaCennika`, `RiadokVybranej`, `KartaMimo`, `UlozitDoCennika`), `Stepper.tsx`, `obsahKroku` | Pridať → stepper (− / pole / +, klávesy + − ↑ ↓), „z výmery“, Podrobnosti = `ItemDetail` (ten istý komponent ako v Tabuľke), Odobrať, Pridať ďalšiu; položka mimo cenníka so „Uložiť do cenníka“; odkaz na položku cenníka, ktorú konfigurátor neponúka (archivovaná, iný konfigurátor), má tichú poznámku a „Uložiť do cenníka“ nemá |
+| Karty | `KartyVyberu.tsx` (`KartaCennika`, `RiadokVybranej`, `KartaMimo`, `UlozitDoCennika`, `NahladKarty`), `Stepper.tsx`, `obsahKroku` | Pridať → stepper (− / pole / +, klávesy + − ↑ ↓), „z výmery“, Podrobnosti = `ItemDetail` (ten istý komponent ako v Tabuľke), Odobrať, Pridať ďalšiu; položka mimo cenníka so „Uložiť do cenníka“; odkaz na položku cenníka, ktorú konfigurátor neponúka (archivovaná, iný konfigurátor), má tichú poznámku a „Uložiť do cenníka“ nemá |
 | Z výmery | `ZoznamVymer` v `KartyVyberu.tsx`, `rovnakaJednotkaVymery` a `jednotkaNovejVymery` v `lib/cennik/polozka.ts` | výmery zákazky s hodnotou a zhodnou jednotkou (m² = m2, dĺžka m = bm); otvorenie dá focus na prvú výmeru. Odkaz „Výmery zákazky“ / „Pridať výmeru“ ide na `TRASY.vymeryZKonfiguratora(kod, { polozka, mj })` – stránka Výmery má „Späť do konfigurátora NN …“ a otvorený formulár s jednotkou položky; návrat = skok `polozka` s `vymery: true` (otvorí krok, položku a výber výmer) |
 | Akcie | `useAkcieVyberu.ts`, `pridanieZCennika`, `pridanieVlastnej`, `operacieMnozstva`, `krokMnozstva` | každá akcia je jedna dávka operácií (Späť, AuditLog, kontrola verzií); množstvo 0 alebo „−“ pri 1 položku odoberie |
 | Hľadanie a filter | `PohladKonfigurator.tsx`, `hladajVKrokoch`, `zodpovedaDodavatelovi` | hľadá v celom cenníku modulu (názov, kód, výrobca, kód produktu, materiál, typ – bez diakritiky); vybrané karty ostávajú vidieť |
-| Vlastná položka | `VlastnaPolozka.tsx`, `vlastnaPolozka`, `hladajVCenniku` (server) | našepkávanie z cenníka celej firmy (položky modulu prvé); „Pridať ako novú položku“ s MJ z číselníka (predvolene ks), množstvom a nákupom, voliteľne „Uložiť aj do cenníka“ (`ulozDoCennika`) |
-| Súhrn | `SuhrnKonfiguratora.tsx` (`SuhrnKonfiguratora`, `PasSuhrnu`) | predaj, náklad, zisk, „V ponuke“ (pri vypnutom konfigurátore „nie – vypnutý“), upozornenia so skokom, prirážka modulu (`MarkupControl`), „Ponuka pre klienta“, náhľad tohto konfigurátora |
+| Obrázky položiek | `NahladKarty` (`KartyVyberu.tsx`), `components/ui/Obrazok.tsx` (`NahladObrazka`, `ZastupnyNahlad`, `VacsiNahlad`) | ak má obrázok aspoň jedna karta zobrazeného zoznamu (krok, výsledky hľadania), miesto naň majú všetky (bez obrázka zástupný štvorec); inak sú karty bez zmeny. 80 px (pod 768 px 56 px), klik / Enter otvorí väčší náhľad (modálny `<dialog>`, Esc so spoločnou obsluhou, focus späť na náhľad). To isté pravidlo v riadkoch panela zostavy (56 px) a v návrhoch vlastnej položky (40 px, bez zväčšenia). Klient obrázky nevidí |
+| Zostavy | `PasZostav.tsx` (`zostavyKroku`), `PanelZostavy.tsx`, `PanelKonfiguratora.tsx`, `UlozitAkoZostavu.tsx`, `@/lib/zostavy` | pás kariet nad cenníkom (v prázdnom konfigurátore všetky zostavy, inak tie s položkou v otvorenom kroku; pod 768 px vodorovný posun); panel: výmery na doplnenie, **Počet** (`navrhSPoctom` – pevné a cenníkové množstvá × počet, výmery nie), riadky so zaškrtnutím, alternatívami, množstvom podľa pravidla, náhľadom obrázka a stavmi, živý súčet z enginu, „Pridať do ponuky“ = jedna dávka (`operacieZostavy`), po pridaní krok s najviac novými položkami (`hlavnaSekcia`) a riadok „Pridaná zostava …“; otvorený panel drží svoju zostavu aj pri obnove. „Uložiť výber ako zostavu“ (`zostavaZVyberu`) dole v kroku. Návrat z Výmer otvorí panel znova (`ZiadostKonfiguratora` `zostava`) |
+| Vlastná položka | `VlastnaPolozka.tsx`, `vlastnaPolozka`, `hladajVCenniku` (server) | našepkávanie z cenníka celej firmy (položky modulu prvé, s malým náhľadom obrázka); „Pridať ako novú položku“ s MJ z číselníka (predvolene ks), množstvom a nákupom, voliteľne „Uložiť aj do cenníka“ (`ulozDoCennika`) |
+| Súhrn | `SuhrnKonfiguratora.tsx` (`SuhrnKonfiguratora`, `PasSuhrnu`, `useVyskaNadAsistentom`) | predaj, náklad, zisk, „V ponuke“ (pri vypnutom konfigurátore „nie – vypnutý“), upozornenia so skokom, prirážka modulu (`MarkupControl`), „Ponuka pre klienta“, náhľad tohto konfigurátora. Spodok karty vpravo je vždy 16 px nad tlačidlom asistenta (1440 × 900 → 392 px, 1280 × 720 → 212 px, po posune stránky narastie; zvyšok sa posúva v karte s prechodom do farby karty); kde tlačidlo vedľa nie je (1920 px, otvorený panel), bez obmedzenia |
 | Vypnutý konfigurátor | `PohladKonfigurator.tsx` | pruh „Konfigurátor je v tejto zákazke vypnutý …“ so „Zapnúť do ponuky“ (`zmenaVPonuke`, tá istá operácia ako „Zapnúť“ na rozcestníku a prepínač v Ponuke) |
 | Skratky Admina | `PohladKonfigurator.tsx`, `ViacKarty` | „Nastavenia konfigurátora“ (`/sprava/konfiguratory/<kód>`), ⋯ karty → „Upraviť v cenníku“ (`/sprava/cennik?polozka=<id>`), „Doplniť cenník“ |
 | Stará cena | `staraCena` v `cennikModulu`, `jeStaraCena` | štítok „cena z D. M. RRRR“, keď cena platí dlhšie než prah zo Správy → Ceny a prirážky |
@@ -50,6 +52,12 @@ do konfigurátora).
 Skoky (paleta, hlavička, Ponuka → Kontrola pred odoslaním, Výmery, asistent) otvoria krok položky, zvýraznia ju a dajú
 focus do Množstva (stepper `q:`), do Nákup / MJ v Podrobnostiach (`c:`), alebo s `vymery` na prvú výmeru; v Tabuľke
 ostávajú v Tabuľke.
+
+Esc v konfigurátore zatvára v poradí (`lib/klavesnica/esc.ts`): paleta Ctrl K → väčší náhľad obrázka → panel
+konfigurátora (zostava, uloženie výberu) → asistent → detail riadku → modul; rozpísané pole (stepper, bunka, Počet
+s neplatným textom) Esc spotrebuje samo. Potvrdenia (odstránenie sekcie) sú `components/ui/Potvrdenie` – modálne,
+s pascou focusu, Esc zruší iba potvrdenie. Termín „Dátumy“ používa `components/ui/PoleDatumu` (D. M. RRRR, kalendár,
+Ukončenie nie pred Začiatkom – min / max).
 
 ## Tabuľka (mriežka podľa dizajnu)
 
@@ -147,7 +155,7 @@ nemenia; položka bez údajov ostáva bez zmeny (v Stavbe vzoru sa nezmenil žia
   voľbe, ↑ na poslednej, šípky cyklicky, Home / End, Esc zavrie a vráti focus na ⋯, Tab ju zavrie.
 - **Premenovanie** – pole „Názov sekcie“: Enter alebo opustenie poľa uloží (orezané o medzery, najviac 200 znakov), Esc
   zahodí; prázdny názov sa neuloží a pri poli je hláška „Zadajte názov sekcie, napr. „Práce murárske“.“
-- **Odstránenie** – prázdna sekcia hneď, neprázdna po potvrdení (`alertdialog` ako „Odoslať verziu“: „Odstrániť sekciu
+- **Odstránenie** – prázdna sekcia hneď, neprázdna po potvrdení (modálne `Potvrdenie` s pascou focusu: „Odstrániť sekciu
   „Práce búracie“ a jej 6 položiek?“, „Späť vráti sekciu aj položky na pôvodné miesto.“, Esc zruší). Jedna dávka – Späť
   vráti sekciu, položky, väzby aj súčty; otvorený detail odstránenej položky sa zavrie. Focus ide na hlavičku ďalšej
   sekcie, za poslednou na „Pridať sekciu“.
