@@ -71,6 +71,13 @@
       "when": 1794541129858,
       "tag": "0009_snimka_ponuky",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794557405757,
+      "tag": "0010_zostavy",
+      "breakpoints": true
     }
   ]
 }

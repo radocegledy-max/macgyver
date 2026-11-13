@@ -6,6 +6,7 @@
 import type { CenaCennika, PoctyFiltrov, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
 import type { Operacia, VysledokUlozenia } from '@/lib/operacie'
+import type { BeznaVymera, PolozkaZostavy } from '@/lib/zostavy/typy'
 
 /** Posledná zmena riadku: kedy (ISO) a kto (meno; null = systém, import alebo zmazaný používateľ). */
 export type Zmenene = { kedy: string; kto: string | null }
@@ -75,14 +76,22 @@ export type PolozkaCennika = {
   predajMj: Cislo | null
   /** počet zákaziek (aj archivovaných a vzoru), ktorých niektorá verzia položku obsahuje */
   pouzitaVZakazkach: number
+  /** počet zostáv konfigurátorov s touto položkou (položka zo zostavy sa nedá zmazať, iba archivovať) */
+  pouzitaVZostavach: number
   verziaRiadku: number
   zmenene: Zmenene
 }
 
 export type ZakazkaSPolozkou = { id: string; nazov: string; archivovana: boolean; poslednaVerzia: number }
 
-/** Detail položky cenníka: história cien (najnovšia prvá) a zákazky, ktoré ju používajú (najviac 50). */
-export type DetailPolozkyCennika = PolozkaCennika & { ceny: CenaPolozkyCennika[]; zakazky: ZakazkaSPolozkou[] }
+/** Zostava, v ktorej je položka cenníka (odkaz do nastavení konfigurátora). */
+export type ZostavaSPolozkou = { id: string; nazov: string; modulKod: string }
+
+/**
+ * Detail položky cenníka: história cien (najnovšia prvá), zákazky, ktoré ju používajú (najviac 50), a zostavy
+ * konfigurátorov, v ktorých je.
+ */
+export type DetailPolozkyCennika = PolozkaCennika & { ceny: CenaPolozkyCennika[]; zakazky: ZakazkaSPolozkou[]; zostavy: ZostavaSPolozkou[] }
 
 /** Výsledok hromadnej akcie: koľko položiek sa zmenilo a ktoré sa preskočili a prečo. */
 export type VysledokHromadnejAkcie = { zmenene: number; preskocene: { id: string; nazov: string; dovod: string }[] }
@@ -351,6 +360,30 @@ export type CenyAPrirazky = {
 }
 
 export type TextyPonuky = { uvod: string; zaver: string; platnostDni: number; verziaRiadku: number }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zostavy konfigurátorov
+// ---------------------------------------------------------------------------------------------------------------
+
+export type { BeznaVymera, PolozkaZostavy }
+
+/** Zostava konfigurátora s položkami v poradí (Správa → Konfigurátory → Zostavy, pás Zostavy v konfigurátore). */
+export type Zostava = {
+  id: string
+  modulKod: string
+  nazov: string
+  popis: string
+  poradie: number
+  /** neaktívnu konfigurátor neponúka */
+  aktivna: boolean
+  polozky: PolozkaZostavy[]
+  /** verzia riadku zostavy – spoločná pre zostavu aj jej položky (súbežná úprava) */
+  verziaRiadku: number
+  zmenene: Zmenene
+}
+
+/** Zostavy konfigurátora a bežné výmery firmy (výber kódu výmery, názov výmery, ktorú zákazka nemá). */
+export type ZostavyKonfiguratora = { zostavy: Zostava[]; bezneVymery: BeznaVymera[] }
 
 // ---------------------------------------------------------------------------------------------------------------
 // História zmien

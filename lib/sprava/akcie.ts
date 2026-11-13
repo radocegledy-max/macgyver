@@ -71,6 +71,16 @@ import {
 import { nacitajTextyPonukyDb, ulozTextyPonukyDb } from '@/lib/data/sprava/ponuka'
 import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy, zapisZKonfiguratora } from '@/lib/data/sprava/pristup'
 import { OdkazNeulozeny, ulozDoCennikaDb } from '@/lib/data/sprava/zakazka'
+import {
+  bezneVymeryDb,
+  detailZostavyDb,
+  duplikujZostavuDb,
+  upravZostavuDb,
+  zalozZostavuDb,
+  zmazZostavuDb,
+  zoradZostavyDb,
+  zoznamZostavDb,
+} from '@/lib/data/sprava/zostavy'
 import type {
   CennikModulu,
   CenyAPrirazky,
@@ -96,6 +106,8 @@ import type {
   VysledokUlozeniaDoCennika,
   ZaznamHistorie,
   ZobrazenieKonfiguratora,
+  Zostava,
+  ZostavyKonfiguratora,
 } from './typy'
 import {
   archivaciaSchema,
@@ -125,6 +137,8 @@ import {
   zmenyPolozkyCennikaSchema,
   zmenySablonyMiestnostiSchema,
   zmenySablonySekcieSchema,
+  zmenyZostavySchema,
+  zostavaSchema,
   datumZTextu,
   type VstupDodavatela,
   type VstupFiltraCennika,
@@ -140,6 +154,8 @@ import {
   type VstupZmienDodavatela,
   type VstupZmienKonfiguratora,
   type VstupZmienPolozkyCennika,
+  type VstupZmienZostavy,
+  type VstupZostavy,
 } from './vstupy'
 
 const kontext = (ktoId: string, operacia: string): KontextZapisu => ({ ktoId, zdroj: 'rucne', operacia })
@@ -682,6 +698,109 @@ export async function zoradKonfiguratory(kody: string[]): Promise<Odpoved<Nastav
 /** Poradie, skrytie a popis dlaždíc rozcestníka (prázdny popis = predvolený text) – každý prihlásený. */
 export async function zobrazenieKonfiguratorov(): Promise<Odpoved<{ konfiguratory: ZobrazenieKonfiguratora[] }>> {
   return citaniePrihlaseneho('zobrazenieKonfiguratorov', async () => ({ ok: true, konfiguratory: await zobrazenieKonfiguratorovDb(db()) }))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zostavy konfigurátorov
+// ---------------------------------------------------------------------------------------------------------------
+
+const ZOSTAVA_NEEXISTUJE = chyba('neexistuje', 'Zostava neexistuje – načítajte stránku znova.')
+const KONFIGURATOR_NEEXISTUJE = chyba('neexistuje', 'Konfigurátor neexistuje.')
+
+/** Zostavy konfigurátora po zápise (všetky – aj neaktívne) a zapísaná zostava. */
+async function poZapiseZostavy(modulKod: string, id: string | null): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  const zostavy = await zoznamZostavDb(db(), modulKod)
+  return { ok: true, zostavy, zostava: id === null ? null : (zostavy.find((z) => z.id === id) ?? null) }
+}
+
+/**
+ * Zostavy konfigurátora a bežné výmery firmy – Admin, Rozpočtár (konfigurátor ponúka iba aktívne: `ibaAktivne`).
+ * Čitateľ zostavy nedostane (konfigurátor má iba na čítanie).
+ */
+export async function zostavyKonfiguratora(modulKod: string, moznosti: { ibaAktivne?: boolean } = {}): Promise<Odpoved<ZostavyKonfiguratora>> {
+  return citanieSpravy('zostavyKonfiguratora', async () => {
+    if (!modulKodSchema.safeParse(modulKod).success) return KONFIGURATOR_NEEXISTUJE
+    return db().transaction(
+      async (tx) => ({ ok: true as const, zostavy: await zoznamZostavDb(tx, modulKod, { ibaAktivne: moznosti.ibaAktivne === true }), bezneVymery: await bezneVymeryDb(tx) }),
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    )
+  })
+}
+
+/** Nová zostava konfigurátora (názov jedinečný v konfigurátore, položky z jeho cenníka) – Admin. */
+export async function zalozZostavu(vstup: VstupZostavy): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  return zapisSpravy('zalozZostavu', async (admin) => {
+    const v = zostavaSchema.safeParse(vstup)
+    if (!v.success) return chybaVstupu(v.error)
+    const id = await db().transaction((tx) => zalozZostavuDb(tx, v.data, kontext(admin.id, 'zostava.zaloz')))
+    return poZapiseZostavy(v.data.modulKod, id)
+  })
+}
+
+/**
+ * „Uložiť výber ako zostavu“ z konfigurátora – nová zostava z vybraných položiek (Admin aj Rozpočtár, ako „Uložiť do
+ * cenníka“); úpravy a mazanie zostáv ostávajú Adminovi v Správe.
+ */
+export async function ulozVyberAkoZostavu(vstup: VstupZostavy): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  return zapisZKonfiguratora('ulozVyberAkoZostavu', async (pouzivatel) => {
+    const v = zostavaSchema.safeParse(vstup)
+    if (!v.success) return chybaVstupu(v.error)
+    if (v.data.polozky.length === 0) return chyba('neplatne', 'Vyberte aspoň jednu položku z cenníka.')
+    const id = await db().transaction((tx) => zalozZostavuDb(tx, v.data, kontext(pouzivatel.id, 'zostava.zKonfiguratora')))
+    const zostavy = await zoznamZostavDb(db(), v.data.modulKod, { ibaAktivne: true })
+    return { ok: true, zostavy, zostava: zostavy.find((z) => z.id === id) ?? null }
+  })
+}
+
+/**
+ * Úprava zostavy: názov, popis, aktivita alebo celý zoznam položiek (poradie = poradie v zozname); `ocakavanaVerzia` =
+ * verzia riadku zostavy – Admin.
+ */
+export async function upravZostavu(id: string, zmeny: VstupZmienZostavy, ocakavanaVerzia?: number): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  return zapisSpravy('upravZostavu', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return ZOSTAVA_NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    const v = zmenyZostavySchema.safeParse(zmeny)
+    if (!v.success) return chybaVstupu(v.error)
+    const modul = await db().transaction(async (tx) => {
+      await upravZostavuDb(tx, id, v.data, kontext(admin.id, 'zostava.uprav'), ocakavanaVerzia)
+      return (await detailZostavyDb(tx, id))?.modulKod ?? null
+    })
+    return modul === null ? ZOSTAVA_NEEXISTUJE : poZapiseZostavy(modul, id)
+  })
+}
+
+/** Zmaže zostavu (zákazky sa nezmenia) – Admin. */
+export async function zmazZostavu(id: string, ocakavanaVerzia?: number): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  return zapisSpravy('zmazZostavu', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return ZOSTAVA_NEEXISTUJE
+    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
+    const modul = await db().transaction((tx) => zmazZostavuDb(tx, id, kontext(admin.id, 'zostava.zmaz'), ocakavanaVerzia))
+    return poZapiseZostavy(modul, null)
+  })
+}
+
+/** Kópia zostavy „… (kópia)“ – Admin. */
+export async function duplikujZostavu(id: string): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  return zapisSpravy('duplikujZostavu', async (admin) => {
+    if (!idSpravySchema.safeParse(id).success) return ZOSTAVA_NEEXISTUJE
+    const { nova, modul } = await db().transaction(async (tx) => {
+      const nova = await duplikujZostavuDb(tx, id, kontext(admin.id, 'zostava.duplikuj'))
+      return { nova, modul: (await detailZostavyDb(tx, nova))?.modulKod as string }
+    })
+    return poZapiseZostavy(modul, nova)
+  })
+}
+
+/** Nové poradie zostáv konfigurátora (zoznam id) – Admin. */
+export async function zoradZostavy(modulKod: string, ids: string[]): Promise<Odpoved<{ zostavy: Zostava[]; zostava: Zostava | null }>> {
+  return zapisSpravy('zoradZostavy', async (admin) => {
+    if (!modulKodSchema.safeParse(modulKod).success) return KONFIGURATOR_NEEXISTUJE
+    const v = poradieSchema.safeParse(ids)
+    if (!v.success) return chybaVstupu(v.error)
+    await db().transaction((tx) => zoradZostavyDb(tx, modulKod, v.data, kontext(admin.id, 'zostava.zorad')))
+    return poZapiseZostavy(modulKod, null)
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------

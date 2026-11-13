@@ -29,6 +29,7 @@ const nazovEntitySql = sql<string | null>`case ${auditLog.entita}
   when 'sablona_miestnosti' then (select btrim(m.kod || ' ' || m.nazov) from sablona_miestnosti m where m.id::text = ${auditLog.entitaId})
   when 'zakazka' then (select z.nazov from zakazka z where z.id::text = ${auditLog.entitaId})
   when 'pouzivatel' then (select u.meno from pouzivatel u where u.id = ${auditLog.entitaId})
+  when 'zostava' then (select z.nazov from zostava z where z.id::text = ${auditLog.entitaId})
   else null end`
 
 /** Sekcia konfigurátora: názov a kód konfigurátora (názov konfigurátora doplní stránka z lib/moduly). */

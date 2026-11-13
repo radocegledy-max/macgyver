@@ -73,6 +73,8 @@ describe('migrácie', () => {
       'vymera',
       'zakazka',
       'zakazka_klient',
+      'zostava',
+      'zostava_polozka',
     ])
     const triggery = await db().execute<{ pocet: number }>(
       sql`select count(*)::int as pocet from information_schema.triggers where trigger_schema = 'public'`,

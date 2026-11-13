@@ -43,6 +43,7 @@ export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
   { kluc: 'sekcie', nazov: 'Sekcie konfigurátorov', skupina: 'Správa', operacia: 'sablonaSekcie.' },
   { kluc: 'miestnosti', nazov: 'Miestnosti', skupina: 'Správa', operacia: 'sablonaMiestnosti.' },
   { kluc: 'konfiguratory', nazov: 'Nastavenia konfigurátorov', skupina: 'Správa', operacia: 'konfigurator.' },
+  { kluc: 'zostavy', nazov: 'Zostavy konfigurátorov', skupina: 'Správa', operacia: 'zostava.' },
   { kluc: 'nastavenia', nazov: 'Firma, ponuka a AI', skupina: 'Správa', operacia: 'nastavenia.' },
   { kluc: 'pouzivatelia', nazov: 'Používatelia', skupina: 'Používatelia', operacia: 'pouzivatel.' },
   { kluc: 'naplnenie', nazov: 'Naplnenie Správy zo vzoru', skupina: 'Systém', operacia: 'sprava.' },
@@ -114,6 +115,12 @@ const OPERACIE: Record<string, string> = {
   'sablonaMiestnosti.zorad': 'Poradie miestností',
   'konfigurator.uprav': 'Nastavenie konfigurátora',
   'konfigurator.zorad': 'Poradie dlaždíc na rozcestníku',
+  'zostava.zaloz': 'Nová zostava',
+  'zostava.zKonfiguratora': 'Výber uložený ako zostava',
+  'zostava.uprav': 'Upravená zostava',
+  'zostava.duplikuj': 'Kópia zostavy',
+  'zostava.zorad': 'Poradie zostáv',
+  'zostava.zmaz': 'Zmazaná zostava',
   'nastavenia.firma': 'Údaje firmy',
   'nastavenia.logo': 'Logo firmy',
   'nastavenia.rozpocty': 'Nastavenia rozpočtov',
@@ -143,6 +150,7 @@ const ENTITY: Record<string, string> = {
   sablona_sekcie: 'sekcia konfigurátora',
   sablona_miestnosti: 'miestnosť',
   nastavenie_modulu: 'nastavenie konfigurátora',
+  zostava: 'zostava',
   nastavenia: 'nastavenia',
   pouzivatel: 'používateľ',
 }
@@ -221,6 +229,7 @@ const POLIA_SPRAVY: Record<string, string> = {
   predvolenePlatby: 'Predvolené splátky',
   staraCenaMesiacov: 'Upozornenie na starú cenu',
   predvolenyRabat: 'Predvolený rabat',
+  polozky: 'Položky zostavy',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
@@ -295,6 +304,12 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
         })
         .join(', '),
     )
+  }
+  // položky zostavy: názvy v poradí s počtom (pravidlá sú v Správe pri zostave)
+  if (pole === 'polozky' && entita === 'zostava' && Array.isArray(x)) {
+    if (x.length === 0) return 'bez položiek'
+    const nazvy = x.map((p) => (p && typeof p === 'object' && typeof (p as { nazov?: unknown }).nazov === 'string' ? (p as { nazov: string }).nazov : '?'))
+    return skrat(`${plural(x.length, 'položka', 'položky', 'položiek')}: ${nazvy.join(', ')}`)
   }
   if (pole === 'modulKod' && typeof x === 'string') return modulPodlaKodu(x)?.nazov ?? x
   if (pole === 'mj' && typeof x === 'string') return mjL(x)

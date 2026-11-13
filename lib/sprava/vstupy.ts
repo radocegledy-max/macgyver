@@ -536,3 +536,100 @@ export const filterHistorieSchema = z.strictObject({
 
 export type VstupFiltraHistorie = z.input<typeof filterHistorieSchema>
 export type FilterHistorie = z.output<typeof filterHistorieSchema>
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zostavy konfigurátorov
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Najdlhší popis zostavy (rovnaký limit ako v DB) a najviac položiek v zostave. */
+export const MAX_POPIS_ZOSTAVY = 300
+export const MAX_POLOZIEK_ZOSTAVY = 200
+/** Najväčší koeficient výmery (rovnako ako v DB). */
+export const MAX_KOEFICIENT = 100
+
+const nazovZostavy = z
+  .string()
+  .transform((t) => t.replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1, { error: 'Zadajte názov zostavy, napríklad „Maľovanie bytu“.' }).max(200, { error: 'Názov zostavy smie mať najviac 200 znakov.' }))
+
+const popisZostavy = z
+  .string()
+  .transform((t) => t.replace(/\s+/g, ' ').trim())
+  .pipe(z.string().max(MAX_POPIS_ZOSTAVY, { error: `Popis zostavy smie mať najviac ${MAX_POPIS_ZOSTAVY} znakov.` }))
+
+/** Koeficient výmery („1,1“ = rezerva 10 %); prázdny = 1. */
+export function koeficientZTextu(t: string): Cislo | null {
+  if (t.trim() === '') return '1'
+  const num = parseNum(t)
+  if (num === null || d(num).lte(0) || d(num).gt(MAX_KOEFICIENT) || d(num).decimalPlaces() > 4) return null
+  return cislo(d(num))
+}
+
+const poleKoeficientu = z.string().transform((t, ctx): Cislo => {
+  const k = koeficientZTextu(t)
+  if (k !== null) return k
+  ctx.addIssue({ code: 'custom', message: `Koeficient musí byť kladné číslo do ${MAX_KOEFICIENT} s najviac 4 desatinnými miestami, napríklad „1,1“ (rezerva 10 %).` })
+  return z.NEVER
+})
+
+const pevneMnozstvo = z.string().transform((t, ctx): Cislo => {
+  const v = cisloZTextu(t, 'mnozstvo')
+  if (v.ok && v.hodnota !== null && d(v.hodnota).gt(0)) return v.hodnota
+  ctx.addIssue({ code: 'custom', message: 'Zadajte množstvo väčšie ako 0, napríklad „1“ alebo „2,5“.' })
+  return z.NEVER
+})
+
+/** Pravidlo množstva položky zostavy (lib/zostavy): ako v cenníku, pevné množstvo, alebo z výmery × koeficient. */
+export const pravidloMnozstvaSchema = z.discriminatedUnion('druh', [
+  z.strictObject({ druh: z.literal('cennik') }),
+  z.strictObject({ druh: z.literal('pevne'), mnozstvo: pevneMnozstvo }),
+  z.strictObject({
+    druh: z.literal('vymera'),
+    kod: z.string().trim().regex(RE_KOD_VYMERY, { error: 'Zadajte kód výmery, napríklad „steny“ alebo „podlahy_spolu“.' }),
+    koeficient: poleKoeficientu.prefault(''),
+  }),
+])
+
+export const polozkaZostavySchema = z.strictObject({
+  katalogPolozkaId: idSpravySchema,
+  pravidlo: pravidloMnozstvaSchema,
+  /** predvolene vybraná; false = voliteľná */
+  predvolene: z.boolean().default(true),
+  /** skupina alternatív („vyberte jednu“); prázdna = bez skupiny */
+  skupina: z
+    .string()
+    .transform((t) => t.replace(/\s+/g, ' ').trim())
+    .pipe(z.string().max(100, { error: 'Skupina alternatív smie mať najviac 100 znakov.' }))
+    .prefault(''),
+})
+
+/** Položky zostavy v poradí (poradie = index); každá položka cenníka najviac raz. */
+const polozkyZostavySchema = z
+  .array(polozkaZostavySchema)
+  .max(MAX_POLOZIEK_ZOSTAVY, { error: `Zostava smie mať najviac ${MAX_POLOZIEK_ZOSTAVY} položiek.` })
+  .superRefine((polozky, ctx) => {
+    const videne = new Set<string>()
+    polozky.forEach((p, i) => {
+      if (videne.has(p.katalogPolozkaId)) ctx.addIssue({ code: 'custom', message: 'Táto položka cenníka už v zostave je.', path: [i, 'katalogPolozkaId'] })
+      videne.add(p.katalogPolozkaId)
+    })
+  })
+
+export const zostavaSchema = z.strictObject({
+  modulKod: modulKodSchema,
+  nazov: nazovZostavy,
+  popis: popisZostavy.prefault(''),
+  polozky: polozkyZostavySchema.default([]),
+})
+
+export type VstupZostavy = z.input<typeof zostavaSchema>
+export type NovaZostava = z.output<typeof zostavaSchema>
+export type VstupPolozkyZostavy = z.input<typeof polozkaZostavySchema>
+
+export const zmenyZostavySchema = z
+  .strictObject({ nazov: nazovZostavy, popis: popisZostavy, aktivna: z.boolean(), polozky: polozkyZostavySchema })
+  .partial()
+  .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
+
+export type VstupZmienZostavy = z.input<typeof zmenyZostavySchema>
+export type ZmenyZostavy = z.output<typeof zmenyZostavySchema>

@@ -46,6 +46,7 @@ import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
 import { doStlpca } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
 import { indexModulu, kanon, menaPouzivatelov, overVerziu, prirazkyModulov, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
+import { pouzitieVZostavachDb, textPouzitiaPolozky, zostavySPolozkouDb } from './zostavy'
 
 type RiadokKatalogu = typeof katalogPolozka.$inferSelect
 type RiadokSDodavatelom = { k: RiadokKatalogu; dodavatelNazov: string | null; dodavatelAktivny: boolean | null }
@@ -148,6 +149,7 @@ async function zostav(
   const ids = riadky.map((r) => r.k.id)
   const ceny = await cenyPoloziek(tx, ids)
   const pouzitie = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZakazkachDb(tx, ids)
+  const vZostavach = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZostavachDb(tx, ids)
   const { globalna, moduly } = await prirazkyModulov(tx)
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.k.zmenilId))
   const polozky = riadky.map(({ k, dodavatelNazov }): PolozkaCennika => {
@@ -177,6 +179,7 @@ async function zostav(
       nakupMj: predaj.nakupMj,
       predajMj: predaj.predajMj,
       pouzitaVZakazkach: pouzitie.get(k.id) ?? 0,
+      pouzitaVZostavach: vZostavach.get(k.id) ?? 0,
       verziaRiadku: k.verziaRiadku,
       zmenene: zmenene(k, mena),
     }
@@ -354,7 +357,7 @@ export async function detailPolozkyCennikaDb(tx: DbAleboTransakcia, id: string, 
   const riadky = await riadkyKatalogu(tx, eq(katalogPolozka.id, id))
   if (riadky.length === 0) return null
   const { polozky, ceny } = await zostav(tx, riadky, datum)
-  return { ...(polozky[0] as PolozkaCennika), ceny: ceny.get(id) ?? [], zakazky: await zakazkySPolozkou(tx, id) }
+  return { ...(polozky[0] as PolozkaCennika), ceny: ceny.get(id) ?? [], zakazky: await zakazkySPolozkou(tx, id), zostavy: await zostavySPolozkouDb(tx, id) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -557,20 +560,18 @@ export async function archivujPolozkyCennikaDb(tx: DbAleboTransakcia, ids: reado
 }
 
 /**
- * Zmaže položku cenníka, ktorú nepoužíva žiadna zákazka (ani archivovaná, ani vzor) – s ňou aj jej históriu cien.
- * Použitá → `neplatne` (archivujte ju: konfigurátor ju neponúkne, zákazky ju majú ďalej). Audit: pole null, stará
- * hodnota = údaje položky.
+ * Zmaže položku cenníka, ktorú nepoužíva žiadna zákazka (ani archivovaná, ani vzor) ani zostava konfigurátora – s ňou
+ * aj jej históriu cien. Použitá → `neplatne` (archivujte ju: konfigurátor ju neponúkne, zákazky ju majú ďalej
+ * a zostava ju pri použití vynechá). Audit: pole null, stará hodnota = údaje položky.
  */
 export async function zmazPolozkuCennikaDb(tx: DbAleboTransakcia, id: string, k: KontextZapisu, ocakavanaVerzia?: number): Promise<void> {
   const [r] = await tx.select().from(katalogPolozka).where(eq(katalogPolozka.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Položka cenníka neexistuje.')
   await overVerziu(tx, r, ocakavanaVerzia, `Položku „${r.nazov}“`)
   const pocet = (await pouzitieVZakazkachDb(tx, [id])).get(id) ?? 0
-  if (pocet > 0) {
-    throw new ChybaDat(
-      'neplatne',
-      `Položku „${r.nazov}“ používa ${pocet === 1 ? '1 zákazka' : pocet < 5 ? `${pocet} zákazky` : `${pocet} zákaziek`} – nedá sa zmazať, môžete ju archivovať.`,
-    )
+  const zostavy = (await pouzitieVZostavachDb(tx, [id])).get(id) ?? 0
+  if (pocet + zostavy > 0) {
+    throw new ChybaDat('neplatne', `Položku „${r.nazov}“ používa ${textPouzitiaPolozky(pocet, zostavy).replace(/\u00a0/g, ' ')} – nedá sa zmazať, môžete ju archivovať.`)
   }
   await tx.delete(katalogPolozka).where(eq(katalogPolozka.id, id))
   const stara = { nazov: r.nazov, modulKod: r.modulKod, sekcia: r.sekcia, kod: r.kod, mj: r.mj, aktivna: r.aktivna }

@@ -1,17 +1,18 @@
 /**
  * Naplnenie Správy zo vzorovej zákazky (lib/data/jadro/naplnenie-spravy.ts) nad testovacou databázou: čo doplní,
  * idempotencia (druhé spustenie nič nezmení), ručne zmenené hodnoty sa neprepíšu, odkazy položiek vzoru na cenník,
- * databáza bez vzoru.
+ * úvodné zostavy (iba raz, chýbajúca položka sa vynechá), databáza bez vzoru.
  */
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, katalogPolozka, mernaJednotka, nastavenieModulu, polozka, sablonaMiestnosti, sablonaSekcie, zakazka } from '@/lib/db/schema'
+import { auditLog, katalogPolozka, mernaJednotka, nastavenieModulu, polozka, sablonaMiestnosti, sablonaSekcie, zakazka, zostava, zostavaPolozka } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { MODULY } from '@/lib/moduly'
 import { citajSubor } from '@/lib/testy/data'
 import { kodyMiestnosti, naplnSpravu, popisNaplnenia, porovnajKodyMiestnosti, terminPreNovuZakazku } from '../jadro/naplnenie-spravy'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../jadro/seed'
+import { naplnUvodneZostavy, UVODNE_ZOSTAVY } from '../jadro/uvodne-zostavy'
 import { VZOR_ZAKAZKA_ID } from '../jadro/zakazky'
 
 async function pripravVzor() {
@@ -35,6 +36,8 @@ async function snimka() {
     miestnosti: await db().select().from(sablonaMiestnosti).orderBy(asc(sablonaMiestnosti.id)),
     moduly: await db().select().from(nastavenieModulu).orderBy(asc(nastavenieModulu.modulKod)),
     polozky: await db().select({ id: polozka.id, k: polozka.katalogPolozkaId, v: polozka.verziaRiadku }).from(polozka).orderBy(asc(polozka.id)),
+    zostavy: await db().select().from(zostava).orderBy(asc(zostava.id)),
+    polozkyZostav: await db().select().from(zostavaPolozka).orderBy(asc(zostavaPolozka.id)),
   }
 }
 
@@ -71,6 +74,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       sablonyMiestnosti: 8,
       nastaveniaModulov: 18,
       predvoleneTexty: { moduly: 18, poznamky: 5, terminy: 11, platby: 18 },
+      zostavy: { nove: 6, vynechanePolozky: 0 },
     })
     expect(popisNaplnenia(v)).toEqual([
       'cenník: 349 položiek (sekcia 349, údaje 123, poradie 349, predvolená väzba 17)',
@@ -79,6 +83,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'šablóny miestností: 8',
       'nastavenia konfigurátorov: 18',
       'predvolené texty konfigurátorov: 18 (poznámky 5, termín 11, splátky 18)',
+      'úvodné zostavy konfigurátorov: 6',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -146,7 +151,44 @@ describe('naplnenie zo vzorovej zákazky', () => {
     const [a] = await db()
       .execute<{ pocet: number }>(sql`select count(*)::int as pocet from audit_log where operacia = 'sprava.naplnenie' and zdroj = 'system'`)
       .then((r) => r.rows)
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18 + 5 + 11 + 18)
+    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18 + 5 + 11 + 18 + 6)
+
+    // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy
+    const zostavy = await db().select().from(zostava).orderBy(asc(zostava.modulKod), asc(zostava.poradie))
+    expect(zostavy.map((z) => [z.modulKod, z.poradie, z.nazov, z.aktivna])).toEqual([
+      ['baterie-sanita-obklad-dlazba-radiatory', 1, 'WC závesné – komplet', true],
+      ['baterie-sanita-obklad-dlazba-radiatory', 2, 'Umývadlo s podomietkovou batériou', true],
+      ['elektroinstalacia', 1, 'Vypínač – komplet', true],
+      ['podlaha', 1, 'Laminátová podlaha – materiál', true],
+      ['stavba-praca', 1, 'Maľovanie bytu', true],
+      ['stavba-praca', 2, 'Pokládka podláh', true],
+    ])
+    const polozkyZostav = await db()
+      .select({ z: zostavaPolozka.zostavaId, nazov: katalogPolozka.nazov, modul: katalogPolozka.modulKod, p: zostavaPolozka })
+      .from(zostavaPolozka)
+      .innerJoin(katalogPolozka, eq(katalogPolozka.id, zostavaPolozka.katalogPolozkaId))
+      .orderBy(asc(zostavaPolozka.poradie))
+    expect(polozkyZostav.length).toBe(UVODNE_ZOSTAVY.reduce((s, z) => s + z.polozky.length, 0))
+    for (const z of UVODNE_ZOSTAVY) {
+      const p = polozkyZostav.filter((x) => x.z === z.id)
+      expect(p.map((x) => x.nazov)).toEqual(z.polozky.map((x) => x.nazov))
+      expect(p.every((x) => x.modul === z.modulKod)).toBe(true)
+    }
+    const malovanie = polozkyZostav.filter((x) => x.z === UVODNE_ZOSTAVY[0]!.id).map((x) => x.p)
+    expect(malovanie.map((p) => [p.pravidlo, p.mnozstvo, p.vymera, p.koeficient, p.predvolenaVybrana])).toEqual([
+      ['pevne', '1.000', null, null, true],
+      ['vymera', null, 'steny', '1.0000', true],
+      ['vymera', null, 'stropy', '1.0000', true],
+      ['vymera', null, 'malba_biela', '1.0000', true],
+      ['vymera', null, 'malba_zelena', '1.0000', false],
+    ])
+    const laminat = polozkyZostav.find((x) => x.nazov === 'Podlaha laminátová HOME Classic, klik sys.')!.p
+    expect([laminat.vymera, laminat.koeficient]).toEqual(['podlaha_laminat', '1.1000'])
+    expect(polozkyZostav.filter((x) => x.p.skupina === 'Typ vypínača').map((x) => [x.nazov, x.p.predvolenaVybrana])).toEqual([
+      ['montáž vypínačov 1 a 5', true],
+      ['montáž vypínačov 6', false],
+      ['montáž vypínačov 6+6', false],
+    ])
   })
 
   it('druhé spustenie nič nezmení', async () => {
@@ -217,6 +259,52 @@ describe('naplnenie zo vzorovej zákazky', () => {
   })
 })
 
+describe('úvodné zostavy', () => {
+  beforeAll(pripravVzor)
+
+  it('vložia sa iba raz: zmazaná ani upravená sa nevráti, obsadený názov sa nepoužije, chýbajúca položka sa vynechá', async () => {
+    await naplnSpravu(db())
+    const [malovanie, podlahy] = UVODNE_ZOSTAVY as [(typeof UVODNE_ZOSTAVY)[number], (typeof UVODNE_ZOSTAVY)[number]]
+    // admin zostavu zmazal (AuditLog má jej zmazanie) a inú premenoval
+    await db().delete(zostava).where(eq(zostava.id, malovanie.id))
+    await db().insert(auditLog).values({ entita: 'zostava', entitaId: malovanie.id, pole: null, staraHodnota: { nazov: malovanie.nazov }, novaHodnota: null, zdroj: 'rucne', operacia: 'zostava.zmaz' })
+    await db().update(zostava).set({ nazov: 'Podlahy po svojom' }).where(eq(zostava.id, podlahy.id))
+    const v = await naplnSpravu(db())
+    expect(v.zostavy).toEqual({ nove: 0, vynechanePolozky: 0 })
+    expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
+    expect((await db().select().from(zostava).where(eq(zostava.id, malovanie.id))).length).toBe(0)
+    expect((await db().select().from(zostava).where(eq(zostava.id, podlahy.id)))[0]?.nazov).toBe('Podlahy po svojom')
+
+    // nová definícia: chýbajúca a opakovaná položka sa vynechá; bez položiek a s obsadeným názvom sa nevloží
+    const audit: Parameters<typeof naplnUvodneZostavy>[1] = []
+    const zaznam = (entita: string, entitaId: string, pole: string | null, stara: unknown, nova: unknown) =>
+      ({ ktoId: null, zakazkaId: null, verziaId: null, entita, entitaId, pole, staraHodnota: stara, novaHodnota: nova, zdroj: 'system', operacia: 'sprava.naplnenie' }) as const
+    const r = await naplnUvodneZostavy(db(), audit, zaznam, null, [
+      {
+        id: '7c1e0a52-0b2d-4f5e-9a10-5a0e000000a1',
+        modulKod: 'podlaha',
+        nazov: 'Skúšobná',
+        popis: '',
+        polozky: [
+          { nazov: ' soklová LIŠTA ', pravidlo: { druh: 'pevne', mnozstvo: '7' } },
+          { nazov: 'Soklová lišta', pravidlo: { druh: 'cennik' } },
+          { nazov: 'Neexistujúca', pravidlo: { druh: 'cennik' } },
+        ],
+      },
+      { id: '7c1e0a52-0b2d-4f5e-9a10-5a0e000000a2', modulKod: 'podlaha', nazov: 'Prázdna', popis: '', polozky: [{ nazov: 'Nič', pravidlo: { druh: 'cennik' } }] },
+      { id: '7c1e0a52-0b2d-4f5e-9a10-5a0e000000a3', modulKod: 'podlaha', nazov: 'laminátová podlaha – MATERIÁL', popis: '', polozky: [{ nazov: 'Soklová lišta', pravidlo: { druh: 'cennik' } }] },
+    ])
+    expect(r).toEqual({ nove: 1, vynechanePolozky: 3 })
+    expect(audit.map((a) => [a.entita, a.entitaId, a.pole])).toEqual([['zostava', '7c1e0a52-0b2d-4f5e-9a10-5a0e000000a1', null]])
+    const p = await db().select().from(zostavaPolozka).where(eq(zostavaPolozka.zostavaId, '7c1e0a52-0b2d-4f5e-9a10-5a0e000000a1'))
+    expect(p.map((x) => [x.pravidlo, x.mnozstvo])).toEqual([['pevne', '7.000']])
+    expect((await db().select().from(zostava).where(eq(zostava.modulKod, 'podlaha'))).map((z) => [z.nazov, z.poradie])).toEqual([
+      ['Laminátová podlaha – materiál', 1],
+      ['Skúšobná', 2],
+    ])
+  })
+})
+
 describe('databáza bez vzorovej zákazky', () => {
   beforeAll(async () => {
     await pripravVzor()
@@ -225,7 +313,7 @@ describe('databáza bez vzorovej zákazky', () => {
 
   it('doplní iba merné jednotky z cenníka a nastavenia konfigurátorov (prirážka z Nastavení)', async () => {
     const v = await naplnSpravu(db())
-    expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 9, nastaveniaModulov: 18, predvoleneTexty: { moduly: 0 } })
+    expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 9, nastaveniaModulov: 18, predvoleneTexty: { moduly: 0 }, zostavy: { nove: 0 } })
     expect(popisNaplnenia(v)[0]).toBe('Vzorová zákazka v databáze nie je – cenník, šablóny sekcií a miestností sa nedopĺňajú.')
     expect((await db().select().from(nastavenieModulu)).every((m) => m.predvolenaPrirazka === null)).toBe(true)
   })

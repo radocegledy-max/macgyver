@@ -1,0 +1,41 @@
+/**
+ * Zostavy konfigurátora – čisté funkcie (server aj prehliadač): rozvinutie zostavy nad cenníkom a výmerami zákazky,
+ * výber používateľa, súhrn (engine) a jedna dávka operácií pridania; výber konfigurátora → nová zostava; texty.
+ * Dáta a zápis sú v lib/data/sprava/zostavy.ts a lib/sprava/akcie.ts.
+ */
+export type * from './typy'
+export {
+  klucSkupiny,
+  nasobokVymery,
+  nazovVymery,
+  novaPolozkaZRiadku,
+  operacieVymer,
+  operacieZostavy,
+  popisKodu,
+  predvoleneVolby,
+  rozvinZostavu,
+  suhrnVyberu,
+  vybraneRiadky,
+  vyberRiadok,
+  vymeryNavrhu,
+  zmenMnozstvo,
+  zostavaZVyberu,
+} from './zostava'
+export type {
+  ChybajucaVymera,
+  DoplnenaVymera,
+  DovodVynechania,
+  KontextRozvinutia,
+  NavrhZostavy,
+  PolozkaNovejZostavy,
+  PridanieZostavy,
+  RiadokZostavy,
+  SuhrnVyberu,
+  UpozornenieRiadku,
+  VolbaRiadku,
+  VolbyZostavy,
+  VybranyRiadok,
+  VynechanaPolozka,
+  ZdrojMnozstva,
+} from './zostava'
+export { textKoeficientu, textPravidla, textPridania, textUpozornenia, textVynechania, textZdroja } from './texty'

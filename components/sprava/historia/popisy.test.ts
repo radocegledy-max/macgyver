@@ -178,3 +178,16 @@ describe('filter druhu zmeny a stránkovanie', () => {
     expect(t(textStrany({ strana: 1, pocetStran: 1, spolu: 0 }))).toBe('0 záznamov')
   })
 })
+
+describe('zostavy konfigurátorov', () => {
+  it('operácie, entita, pole položiek a filter Správy', () => {
+    expect(popisOperacie(zaznam({ operacia: 'zostava.zKonfiguratora', entita: 'zostava' }))).toBe('Výber uložený ako zostava')
+    expect(popisOperacie(zaznam({ operacia: 'zostava.zmaz', entita: 'zostava', stara: { nazov: 'X' } }))).toBe('Zmazaná zostava')
+    expect(popisOperacie(zaznam({ operacia: null, entita: 'zostava', pole: 'nazov', stara: 'a', nova: 'b' }))).toBe('Zmena – zostava')
+    expect(popisPola('zostava', 'polozky')).toBe('Položky zostavy')
+    expect(t(hodnotaHistorie('zostava', 'polozky', [{ nazov: 'Penetrácia' }, { nazov: 'Maľba' }, {}]))).toBe('3 položky: Penetrácia, Maľba, ?')
+    expect(hodnotaHistorie('zostava', 'polozky', [])).toBe('bez položiek')
+    expect(druhZmeny('zostavy')?.operacia).toBe('zostava.')
+    expect(dostupneDruhy(['zostava.uprav']).map((s) => s.skupina)).toEqual(['Správa'])
+  })
+})

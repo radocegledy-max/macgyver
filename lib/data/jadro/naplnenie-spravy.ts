@@ -21,6 +21,8 @@
  * - **predvolené texty konfigurátorov** (poznámky, termín, splátky novej zákazky) = poznámky, termín (dohodou s textom
  *   vzoru; dátumy vzoru sa neprenášajú) a splátky modulu vzoru – pole sa doplní, iba ak má predvolenú hodnotu (žiadne
  *   poznámky, termín dohodou bez textu, žiadne splátky) a v AuditLogu k nemu nie je záznam (ako pri cenníku).
+ * - **úvodné zostavy konfigurátorov** (`uvodne-zostavy.ts`) z položiek cenníka vzoru – každá iba raz: ak k jej pevnému
+ *   id v AuditLogu už je záznam (vložená, upravená alebo zmazaná), nevloží sa znova; chýbajúca položka sa vynechá.
  *
  * Všetko v jednej transakcii so zámkom; každý zápis ide do AuditLogu so zdrojom `system` a operáciou
  * `sprava.naplnenie`.
@@ -36,6 +38,7 @@ import type { Termin } from '@/lib/kalkulacia'
 import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { rozpocetZRiadkov } from './prevod'
+import { naplnUvodneZostavy } from './uvodne-zostavy'
 import { nacitajRiadkyVerzii } from './riadky'
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from './zakazky'
 
@@ -77,6 +80,8 @@ export type VysledokNaplnenia = {
   nastaveniaModulov: number
   /** konfigurátory, ktorým sa doplnili predvolené texty, a počty doplnených polí */
   predvoleneTexty: { moduly: number } & Record<PoleTextov, number>
+  /** vložené úvodné zostavy a ich položky, ktoré cenník nemá */
+  zostavy: { nove: number; vynechanePolozky: number }
 }
 
 /** Polia predvolených textov konfigurátora (názvy ako v AuditLogu) a kľúče vo výsledku. */
@@ -134,6 +139,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
       sablonyMiestnosti: 0,
       nastaveniaModulov: 0,
       predvoleneTexty: { moduly: 0, poznamky: 0, terminy: 0, platby: 0 },
+      zostavy: { nove: 0, vynechanePolozky: 0 },
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
@@ -148,6 +154,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
     await naplnMerneJednotky(tx, vysledok, audit, zaznam, ktoId)
     await naplnNastaveniaModulov(tx, vzor, vysledok, audit, zaznam, ktoId)
     if (vzor) await naplnPredvoleneTexty(tx, vzor, vysledok, audit, zaznam, ktoId)
+    if (vzor) vysledok.zostavy = await naplnUvodneZostavy(tx, audit, zaznam, ktoId)
     await zapisAudit(tx, audit)
     return vysledok
   })
@@ -455,7 +462,9 @@ export function popisNaplnenia(v: VysledokNaplnenia): string[] {
   if (v.nastaveniaModulov > 0) riadky.push(`nastavenia konfigurátorov: ${v.nastaveniaModulov}`)
   const t = v.predvoleneTexty
   if (t.moduly > 0) riadky.push(`predvolené texty konfigurátorov: ${t.moduly} (poznámky ${t.poznamky}, termín ${t.terminy}, splátky ${t.platby})`)
-  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly
+  if (v.zostavy.nove > 0) riadky.push(`úvodné zostavy konfigurátorov: ${v.zostavy.nove}`)
+  if (v.zostavy.vynechanePolozky > 0) riadky.push(`položky úvodných zostáv, ktoré cenník nemá (vynechané): ${v.zostavy.vynechanePolozky}`)
+  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly + v.zostavy.nove
   if (doplnene === 0) riadky.push('Nič nebolo treba doplniť.')
   return riadky
 }
