@@ -188,7 +188,9 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
                 )}
               </div>
               <p id={`${id}-n`} className="mt-1.5 text-xs text-ink-2">
-                JPEG, PNG alebo WebP. Súbor môžete aj pretiahnuť sem alebo vložiť zo schránky (Ctrl V); fotku aplikácia pred nahratím zmenší.
+                JPEG, PNG alebo WebP; fotku aplikácia pred nahratím zmenší.
+                {/* pretiahnutie a schránka iba tam, kde dávajú zmysel (myš a klávesnica) */}
+                <span className="hidden md:inline"> Súbor môžete aj pretiahnuť sem alebo vložiť zo schránky (Ctrl V).</span>
               </p>
               <input
                 ref={vstup}
