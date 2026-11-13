@@ -14,10 +14,9 @@
  * Čisté údaje a funkcie bez servera – používa ich klient (menu, paleta) aj server (stránky, stráž).
  */
 import type { Rola } from '@/lib/auth/role'
-import { plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
-import { formatujCas } from '@/lib/store/texty'
 
 /** Skupina menu Správy (Koncept 3 §4.7). */
 export type SkupinaSpravy = 'cennik' | 'konfiguratory' | 'firma'
@@ -184,77 +183,14 @@ export function polozkySpravyVPalete(rola: Rola): PolozkaPalety[] {
   }))
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Úvodná stránka Správy – texty počtov na kartách (iba tam, kde sa dajú zistiť lacno)
-// ---------------------------------------------------------------------------------------------------------------
-
-/** „4 používatelia“, „5 používateľov · 1 deaktivovaný“. */
-export function textPoctuPouzivatelov(pouzivatelia: readonly { aktivny: boolean }[]): string {
-  const deaktivovani = pouzivatelia.filter((p) => !p.aktivny).length
-  const pocet = plural(pouzivatelia.length, 'používateľ', 'používatelia', 'používateľov')
-  return deaktivovani > 0 ? `${pocet} · ${plural(deaktivovani, 'deaktivovaný', 'deaktivovaní', 'deaktivovaných')}` : pocet
-}
-
-/** „Všetky údaje firmy sú vyplnené“ alebo „V ponuke chýbajú 3 údaje firmy“ (zástupné texty v PDF). */
-export function textUdajovFirmy(chybaju: readonly string[]): string {
-  if (chybaju.length === 0) return 'Všetky údaje firmy sú vyplnené'
-  return `V ponuke ${chybaju.length === 1 ? 'chýba' : chybaju.length < 5 ? 'chýbajú' : 'chýba'} ${plural(chybaju.length, 'údaj', 'údaje', 'údajov')} firmy`
-}
-
-/** „Zapnutá · dnes 12 volaní“ / „Vypnutá“. */
-export function textStavuAi(zapnute: boolean, volaniaDnes: number): string {
-  return zapnute ? `Zapnutá · dnes ${plural(volaniaDnes, 'volanie', 'volania', 'volaní')}` : 'Vypnutá pre celú aplikáciu'
-}
-
-/** „27 dodávateľov“, „27 dodávateľov · 2 neaktívni“; prázdne „Zatiaľ žiadny dodávateľ“. */
-export function textPoctuDodavatelov(dodavatelia: readonly { aktivny: boolean }[]): string {
-  if (dodavatelia.length === 0) return 'Zatiaľ žiadny dodávateľ'
-  const neaktivni = dodavatelia.filter((x) => !x.aktivny).length
-  const pocet = plural(dodavatelia.length, 'dodávateľ', 'dodávatelia', 'dodávateľov')
-  return neaktivni > 0 ? `${pocet} · ${plural(neaktivni, 'neaktívny', 'neaktívni', 'neaktívnych')}` : pocet
-}
-
-/** „9 merných jednotiek · 48 sekcií · 8 miestností“ (iba aktívne záznamy). */
-export function textPoctuCiselnikov(pocty: { jednotky: number; sekcie: number; miestnosti: number }): string {
-  return [
-    plural(pocty.jednotky, 'merná jednotka', 'merné jednotky', 'merných jednotiek'),
-    plural(pocty.sekcie, 'sekcia', 'sekcie', 'sekcií'),
-    plural(pocty.miestnosti, 'miestnosť', 'miestnosti', 'miestností'),
-  ].join(' · ')
-}
-
-/** „18 konfigurátorov · 2 skryté · 1 vypnutý v novej zákazke“ (iba nenulové doplnky). */
-export function textPoctuKonfiguratorov(moduly: readonly { skryty: boolean; predvoleneZapnuty: boolean }[]): string {
-  const skryte = moduly.filter((m) => m.skryty).length
-  const vypnute = moduly.filter((m) => !m.predvoleneZapnuty).length
-  return [
-    plural(moduly.length, 'konfigurátor', 'konfigurátory', 'konfigurátorov'),
-    skryte > 0 ? plural(skryte, 'skrytý', 'skryté', 'skrytých') : 'všetky na rozcestníku',
-    vypnute > 0 ? `${plural(vypnute, 'vypnutý', 'vypnuté', 'vypnutých')} v novej zákazke` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/** „Prirážka 20 % · minimum 15 % · DPH 23 %“ (minimum iba ak je; vlastné prirážky konfigurátorov s počtom). */
-export function textPravidielCien(p: { predvolenaPrirazka: string; minimalnaPrirazka: string | null; sadzbaDph: string }, vlastnych = 0): string {
-  return [
-    `Prirážka ${prirazkaVPoli(p.predvolenaPrirazka)} %`,
-    p.minimalnaPrirazka === null ? 'bez minima' : `minimum ${prirazkaVPoli(p.minimalnaPrirazka)} %`,
-    `DPH ${prirazkaVPoli(p.sadzbaDph)} %`,
-    vlastnych > 0 ? `${plural(vlastnych, 'konfigurátor', 'konfigurátory', 'konfigurátorov')} s vlastnou` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/** Trasa nastavení jedného konfigurátora: `/sprava/konfiguratory/stavba-praca`. */
+/** Trasa nastavení jedného konfigurátora (záložky v `?zalozka=`): `/sprava/konfiguratory/stavba-praca`. */
 export function trasaKonfiguratora(kod: string): string {
   return `${trasaSpravy('konfiguratory')}/${kod}`
 }
 
-/** „Posledná zmena 12. 11. 2026 o 21:05 · Eva“; bez záznamov „Zatiaľ bez zmien“. */
-export function textPoslednejZmeny(posledna: { kedy: string; kto: { meno: string } | null } | null): string {
-  if (!posledna) return 'Zatiaľ bez zmien'
-  return [`Posledná zmena ${formatujCas(posledna.kedy)}`, posledna.kto?.meno].filter(Boolean).join(' · ')
+/** Počet používateľov pod nadpisom Používateľov: „4 používatelia“, „5 používateľov · 1 deaktivovaný“. */
+export function textPoctuPouzivatelov(pouzivatelia: readonly { aktivny: boolean }[]): string {
+  const deaktivovani = pouzivatelia.filter((p) => !p.aktivny).length
+  const pocet = plural(pouzivatelia.length, 'používateľ', 'používatelia', 'používateľov')
+  return deaktivovani > 0 ? `${pocet} · ${plural(deaktivovani, 'deaktivovaný', 'deaktivovaní', 'deaktivovaných')}` : pocet
 }

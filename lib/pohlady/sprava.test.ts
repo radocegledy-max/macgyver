@@ -10,14 +10,7 @@ import {
   prvaObrazovkaSpravy,
   skupinySpravy,
   smieVidietSpravu,
-  textPoctuCiselnikov,
-  textPoctuDodavatelov,
-  textPoctuKonfiguratorov,
   textPoctuPouzivatelov,
-  textPoslednejZmeny,
-  textPravidielCien,
-  textStavuAi,
-  textUdajovFirmy,
   trasaKonfiguratora,
   trasaSpravy,
   vidiSpravu,
@@ -105,37 +98,10 @@ describe('zoznam obrazoviek Správy', () => {
 /** plural() dáva medzi číslo a slovo pevnú medzeru */
 const t = (x: string) => x.replaceAll(NB, ' ')
 
-describe('texty na kartách úvodnej stránky', () => {
+describe('texty Správy', () => {
   it('používatelia so skloňovaním a deaktivovanými', () => {
     expect(t(textPoctuPouzivatelov([{ aktivny: true }]))).toBe('1 používateľ')
     expect(t(textPoctuPouzivatelov([{ aktivny: true }, { aktivny: true }, { aktivny: false }]))).toBe('3 používatelia · 1 deaktivovaný')
     expect(t(textPoctuPouzivatelov(Array.from({ length: 5 }, (_, i) => ({ aktivny: i > 1 }))))).toBe('5 používateľov · 2 deaktivovaní')
-  })
-
-  it('údaje firmy a stav AI', () => {
-    expect(t(textUdajovFirmy([]))).toBe('Všetky údaje firmy sú vyplnené')
-    expect(t(textUdajovFirmy(['[IČO]']))).toBe('V ponuke chýba 1 údaj firmy')
-    expect(t(textUdajovFirmy(['[IČO]', '[DIČ]', '[LOGO FIRMY]']))).toBe('V ponuke chýbajú 3 údaje firmy')
-    expect(t(textUdajovFirmy(['a', 'b', 'c', 'd', 'e', 'f']))).toBe('V ponuke chýba 6 údajov firmy')
-    expect(t(textStavuAi(true, 0))).toBe('Zapnutá · dnes 0 volaní')
-    expect(t(textStavuAi(true, 1))).toBe('Zapnutá · dnes 1 volanie')
-    expect(t(textStavuAi(false, 12))).toBe('Vypnutá pre celú aplikáciu')
-  })
-
-  it('dodávatelia, číselníky, konfigurátory a posledná zmena', () => {
-    expect(t(textPoctuDodavatelov([]))).toBe('Zatiaľ žiadny dodávateľ')
-    expect(t(textPoctuDodavatelov([{ aktivny: true }]))).toBe('1 dodávateľ')
-    expect(t(textPoctuDodavatelov([{ aktivny: true }, { aktivny: false }, { aktivny: false }]))).toBe('3 dodávatelia · 2 neaktívni')
-    expect(t(textPoctuDodavatelov(Array.from({ length: 27 }, (_, i) => ({ aktivny: i > 0 }))))).toBe('27 dodávateľov · 1 neaktívny')
-    expect(t(textPoctuCiselnikov({ jednotky: 9, sekcie: 48, miestnosti: 1 }))).toBe('9 merných jednotiek · 48 sekcií · 1 miestnosť')
-    expect(t(textPoctuCiselnikov({ jednotky: 2, sekcie: 1, miestnosti: 0 }))).toBe('2 merné jednotky · 1 sekcia · 0 miestností')
-    const moduly = Array.from({ length: 18 }, (_, i) => ({ skryty: i < 2, predvoleneZapnuty: i !== 5 }))
-    expect(t(textPoctuKonfiguratorov(moduly))).toBe('18 konfigurátorov · 2 skryté · 1 vypnutý v novej zákazke')
-    expect(t(textPoctuKonfiguratorov(moduly.map(() => ({ skryty: false, predvoleneZapnuty: true }))))).toBe('18 konfigurátorov · všetky na rozcestníku')
-    expect(t(textPravidielCien({ predvolenaPrirazka: '0.2', minimalnaPrirazka: '0.15', sadzbaDph: '0.23' }, 2))).toBe('Prirážka 20 % · minimum 15 % · DPH 23 % · 2 konfigurátory s vlastnou')
-    expect(t(textPravidielCien({ predvolenaPrirazka: '0.225', minimalnaPrirazka: null, sadzbaDph: '0.2' }))).toBe('Prirážka 22,5 % · bez minima · DPH 20 %')
-    expect(textPoslednejZmeny(null)).toBe('Zatiaľ bez zmien')
-    expect(textPoslednejZmeny({ kedy: '2026-11-12T20:05:00.000Z', kto: { meno: 'Eva' } })).toBe('Posledná zmena 12. 11. 2026 o 21:05 · Eva')
-    expect(textPoslednejZmeny({ kedy: '2026-11-12T20:05:00.000Z', kto: null })).toBe('Posledná zmena 12. 11. 2026 o 21:05')
   })
 })

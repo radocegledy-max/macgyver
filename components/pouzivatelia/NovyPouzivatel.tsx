@@ -1,25 +1,18 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Pole } from '@/components/nastavenia/spolocne'
+import { useFocusNaChybu } from '@/components/nastavenia/useFocusNaChybu'
 import { Button } from '@/components/ui/Button'
-import { Segmented } from '@/components/ui/Segmented'
+import { Dialog } from '@/components/ui/Dialog'
+import { Pole, VyberPola } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { NAZVY_ROL, ROLY, type Rola } from '@/lib/auth/role'
 import { zalozNovehoPouzivatela, type PouzivatelVSprave } from '@/lib/data/pouzivatelia'
-
-/** Čo rola smie (nápoveda pod výberom roly). */
-export const POPIS_ROLY: Record<Rola, string> = {
-  admin: 'Všetko vrátane Nastavení a správy používateľov.',
-  rozpoctar: 'Číta a upravuje rozpočty, zakladá zákazky, používa AI asistenta.',
-  citatel: 'Iba prezerá rozpočty a sťahuje PDF ponuky; nič nemení.',
-}
-
-export const MOZNOSTI_ROLY = ROLY.map((r) => ({ value: r, label: NAZVY_ROL[r] }))
+import { chybyNovehoPouzivatela, POPIS_ROLY, poleChybyServera } from './texty'
 
 /**
- * Založenie používateľa (meno, e-mail, rola) – formulár v štýle „Založiť zákazku“. Po založení server vráti dočasné
- * heslo, ktoré nadradená obrazovka ukáže raz (`DocasneHeslo`).
+ * Nový používateľ – krátky dialóg (meno, e-mail, rola) s hláškami pri poliach. Po založení server vráti dočasné heslo,
+ * ktoré obrazovka ukáže raz (`DocasneHeslo`); dialóg sa zavrie a focus prejde na heslo.
  */
 export function NovyPouzivatel({
   onZalozeny,
@@ -32,60 +25,101 @@ export function NovyPouzivatel({
   const [meno, setMeno] = useState('')
   const [email, setEmail] = useState('')
   const [rola, setRola] = useState<Rola>('rozpoctar')
+  const [chyby, setChyby] = useState<Partial<Record<'meno' | 'email', string>>>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const { obal, poOdoslani } = useFocusNaChybu<HTMLFormElement>()
+  const pracuje = hlasenie?.druh === 'pracuje'
+  const zrusChybu = (pole: 'meno' | 'email') => setChyby((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== pole)))
+
+  const zaloz = async () => {
+    if (pracuje) return
+    const noveChyby = chybyNovehoPouzivatela({ meno, email })
+    setChyby(noveChyby)
+    if (Object.keys(noveChyby).length > 0) {
+      poOdoslani()
+      return setHlasenie(null)
+    }
+    setHlasenie({ druh: 'pracuje', text: 'Používateľ sa zakladá…' })
+    const v = await zalozNovehoPouzivatela({ meno, email, rola })
+    if (!v.ok) {
+      const pole = poleChybyServera(v.sprava)
+      if (pole) {
+        setHlasenie(null)
+        setChyby({ [pole]: v.sprava })
+        return poOdoslani()
+      }
+      return setHlasenie({ druh: 'chyba', text: v.sprava })
+    }
+    onZalozeny({ pouzivatelia: v.pouzivatelia, meno: v.novy.meno, email: v.novy.email, heslo: v.docasneHeslo })
+  }
 
   return (
-    <form
-      noValidate
-      aria-labelledby={`${id}-nadpis`}
-      data-rz="novy-pouzivatel"
-      className="mt-6 max-w-2xl rounded-3xl bg-card p-5 elev-card md:p-6"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        setHlasenie({ druh: 'pracuje', text: 'Používateľ sa zakladá…' })
-        const v = await zalozNovehoPouzivatela({ meno, email, rola })
-        if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
-        onZalozeny({ pouzivatelia: v.pouzivatelia, meno: v.novy.meno, email: v.novy.email, heslo: v.docasneHeslo })
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          onZrus()
-        }
-      }}
+    <Dialog
+      otvoreny
+      onZavri={onZrus}
+      nadpis="Nový používateľ"
+      popis="Dostane dočasné heslo, ktoré si pri prvom prihlásení zmení."
+      rz="novy-pouzivatel"
+      paticka={
+        <>
+          <Button type="submit" form={`${id}-formular`} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+            Založiť používateľa
+          </Button>
+          <Button variant="quiet" onClick={onZrus}>
+            Zrušiť
+          </Button>
+        </>
+      }
     >
-      <h2 id={`${id}-nadpis`} className="font-display text-lg font-bold tracking-tight">
-        Nový používateľ
-      </h2>
-      <p className="mt-1 text-sm text-ink-2">Dostane dočasné heslo, ktoré si pri prvom prihlásení zmení.</p>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <Pole popis="Meno a priezvisko" value={meno} onChange={(e) => setMeno(e.currentTarget.value)} autoFocus required maxLength={200} />
+      <form
+        ref={obal}
+        id={`${id}-formular`}
+        noValidate
+        aria-label="Nový používateľ"
+        className="grid gap-5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void zaloz()
+        }}
+      >
+        <Pole
+          popis="Meno a priezvisko"
+          value={meno}
+          onChange={(e) => {
+            setMeno(e.currentTarget.value)
+            if (chyby.meno) zrusChybu('meno')
+          }}
+          chyba={chyby.meno}
+          data-autofocus=""
+          required
+          aria-required="true"
+          maxLength={200}
+        />
         <Pole
           popis="E-mail"
           type="email"
           inputMode="email"
           value={email}
-          onChange={(e) => setEmail(e.currentTarget.value)}
+          onChange={(e) => {
+            setEmail(e.currentTarget.value)
+            if (chyby.email) zrusChybu('email')
+          }}
+          chyba={chyby.email}
           required
+          aria-required="true"
           maxLength={254}
           autoCapitalize="none"
           spellCheck={false}
         />
-      </div>
-      <p aria-hidden="true" className="mt-3 text-xs text-ink-2">
-        Rola
-      </p>
-      <Segmented label="Rola" value={rola} onChange={setRola} options={MOZNOSTI_ROLY} className="mt-1" />
-      <p className="mt-1 text-xs text-ink-2">{POPIS_ROLY[rola]}</p>
-      <RiadokStavu hlasenie={hlasenie} />
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="submit" size="md" disabled={hlasenie?.druh === 'pracuje'}>
-          Založiť používateľa
-        </Button>
-        <Button variant="secondary" size="md" onClick={onZrus}>
-          Zrušiť
-        </Button>
-      </div>
-    </form>
+        <VyberPola popis="Rola" value={rola} onChange={(e) => setRola(e.currentTarget.value as Rola)} napoveda={POPIS_ROLY[rola]}>
+          {ROLY.map((r) => (
+            <option key={r} value={r}>
+              {NAZVY_ROL[r]}
+            </option>
+          ))}
+        </VyberPola>
+        <RiadokStavu hlasenie={hlasenie} className="-mt-3" />
+      </form>
+    </Dialog>
   )
 }

@@ -1,28 +1,13 @@
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
-import { Pole as PoleUi, TextovePole } from '@/components/ui/Pole'
 
 /**
- * Spoločné prvky obrazoviek Firma a ponuka, AI a Používatelia v pokojnom vzhľade Konceptu 3: nadpis časti, pole
- * a viacriadkové pole (components/ui), riadok „popis – hodnota“ a tiché upozornenie.
+ * Spoločné prvky obrazoviek Správy (Firma a ponuka, AI, Používatelia, Dodávatelia) v pokojnom vzhľade Konceptu 3:
+ * riadok „popis – hodnota“ a tiché upozornenie. Polia sú `Pole` / `TextovePole` z components/ui.
  */
 
-/** Časť stránky bez karty – medzera nad časťou (Koncept 3: dlhé stránky delia nadpisy častí, nie karty). */
-export const KARTA_SPRAVY = 'mt-10 first:mt-0'
-/** Nadpis časti (18 px / 700). */
-export const NADPIS_KARTY = 'text-lg font-bold leading-7 text-ink'
-/** Nadpis obrazovky (30 px / 700) – ako `HlavickaObrazovky`. */
+/** Nadpis obrazovky (30 px / 700) – ako `HlavickaObrazovky` (používajú ho aj Údaje zákazky). */
 export const NADPIS_STRANKY = 'mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]'
-
-/** Pole so štítkom, jednotkou vpravo a nápovedou. */
-export function Pole(props: Omit<ComponentProps<'input'>, 'className' | 'id'> & { popis: ReactNode; jednotka?: ReactNode; napoveda?: ReactNode; className?: string }) {
-  return <PoleUi {...props} />
-}
-
-/** Viacriadkové pole (adresa). */
-export function PoleTextu({ rows = 3, ...props }: Omit<ComponentProps<'textarea'>, 'className' | 'id'> & { popis: ReactNode; napoveda?: ReactNode; className?: string }) {
-  return <TextovePole rows={rows} {...props} />
-}
 
 /** Riadok „popis – hodnota“ (stav AI, súhrny) s linkou pod sebou. */
 export function RiadokUdaja({ popis, children, className }: { popis: ReactNode; children: ReactNode; className?: string }) {
