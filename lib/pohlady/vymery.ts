@@ -1,6 +1,7 @@
 /**
- * Pohľad obrazovky Výmery zákazky (Main:211–254, `pageVals` Main:1423–1432, rozbor §3.5) a úpravy výmer
- * nad rámec dizajnu (R10): pridanie, odstránenie a úprava výrazu odvodenej výmery.
+ * Pohľad kroku 2 zákazky – Výmery (Koncept 3 §4.3; doterajšia obrazovka Main:211–254, rozbor §3.5) a úpravy výmer
+ * nad rámec dizajnu (R10): jednoduché polia zadaných a bežných výmer, pridanie, premenovanie, odstránenie a úprava
+ * výrazu odvodenej výmery, návrat do konfigurátora.
  *
  * Čisté funkcie bez Reactu. Hodnoty výmer počíta engine (`vyhodnotVymery`), zmeny sú operácie z lib/operacie.
  */
@@ -9,6 +10,7 @@ import { vyhodnotVymery, zavislostiVyrazu } from '@/lib/kalkulacia/vymery'
 import { fcislo, mjL, norm, parseNum, plural } from '@/lib/kalkulacia/format'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { castiVyrazu, type CastVyrazu } from '@/lib/konfigurator/vymery'
+import type { BeznaVymera } from '@/lib/zostavy/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
@@ -198,4 +200,153 @@ export function cipyNaVlozenie(rozpocet: Rozpocet, bez: string | null): { kod: s
       const [cast] = castiVyrazu(v.kod, rozpocet.vymery)
       return { kod: v.kod, text: cast?.druh === 'vymera' ? cast.text : v.nazov }
     })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Krok 2 zákazky (Koncept 3 §4.3): jednoduché polia výmer, bežné výmery, premenovanie, návrat do konfigurátora
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Pole jednoduchej mriežky kroku 2: zadaná výmera zákazky, alebo bežná výmera firmy, ktorú zákazka ešte nemá
+ * (`bezna` – vznikne až vyplnením hodnoty, s kódom bežnej výmery, aby na ňu sadli väzby cenníka a zostáv).
+ */
+export type PoleVymery = {
+  kod: string
+  nazov: string
+  /** „m²“, „m“, „bm“ */
+  mj: string
+  /** hodnota s 2 desatinnými miestami („72,80“); bez hodnoty prázdne */
+  hodnota: string
+  /** bežná výmera, ktorú zákazka ešte nemá; null = výmera zákazky */
+  bezna: BeznaVymera | null
+}
+
+/** Zadaná výmera zákazky ako pole (hodnota z enginu, rovnaký tvar ako na karte výmery). */
+function poleZakazky(v: Vymera, vysledok: VysledokZakazky): PoleVymery {
+  const h = vysledok.vymery.vymery[v.kod]?.hodnota ?? null
+  return { kod: v.kod, nazov: v.nazov, mj: mjL(v.mj || 'm2'), hodnota: h === null ? '' : fcislo(h, 2, 2), bezna: null }
+}
+
+/**
+ * Polia jednoduchej mriežky kroku 2. Zákazka, ktorá má iba bežné výmery (aj prázdna zákazka bez výmer), dostane polia
+ * všetkých bežných výmer v ich poradí – vyplnené aj zatiaľ prázdne (prázdne nezmiznú, keď sa vyplní prvé). Zákazka
+ * s vlastnými výmerami dostane iba svoje zadané výmery v poradí zákazky. Odvodené výmery sú v „Viac výmer“.
+ */
+export function poliaVymer(rozpocet: Rozpocet, vysledok: VysledokZakazky, bezne: readonly BeznaVymera[]): PoleVymery[] {
+  const vymery = zoradene(rozpocet.vymery)
+  const podlaKodu = new Map(vymery.map((v) => [v.kod, v]))
+  const kodyBeznych = new Set(bezne.map((b) => b.kod))
+  if (bezne.length === 0 || !vymery.every((v) => kodyBeznych.has(v.kod))) {
+    return vymery.filter((v) => v.vyraz === null).map((v) => poleZakazky(v, vysledok))
+  }
+  const out: PoleVymery[] = []
+  for (const b of bezne) {
+    const v = podlaKodu.get(b.kod)
+    if (!v) out.push({ kod: b.kod, nazov: b.nazov, mj: mjL(b.mj || 'm2'), hodnota: '', bezna: b })
+    else if (v.vyraz === null) out.push(poleZakazky(v, vysledok))
+  }
+  return out
+}
+
+/** Hodnota výmery z textu poľa („12,5“ → „12.5“); prázdny text → null, neplatný → chyba. */
+function hodnotaZTextu(text: string): { ok: true; hodnota: string | null } | { ok: false; chyba: string } {
+  const t = text.trim()
+  if (t === '') return { ok: true, hodnota: null }
+  const num = parseNum(t)
+  const h = num === null ? null : naPresnost(num, 'vymera')
+  if (num === null || h === null || d(num).isNeg() || !vRozsahu(h, 'vymera')) {
+    return { ok: false, chyba: 'Hodnota výmery musí byť nezáporné číslo, napr. „12,5“.' }
+  }
+  return { ok: true, hodnota: h }
+}
+
+/**
+ * Vyplnenie bežnej výmery, ktorú zákazka ešte nemá: pridá výmeru s kódom, názvom a MJ bežnej výmery za najbližšiu
+ * predchádzajúcu bežnú výmeru zákazky (poradie mriežky ostane). Prázdny text = nič; ak ju zákazka medzitým má
+ * (zadanú), zmení sa iba hodnota.
+ */
+export function navrhBeznejVymery(rozpocet: Rozpocet, bezna: BeznaVymera, text: string, bezne: readonly BeznaVymera[]): NavrhZmeny {
+  const h = hodnotaZTextu(text)
+  if (!h.ok) return { ok: false, chyba: h.chyba, pole: 'hodnota' }
+  if (h.hodnota === null) return { ok: true, operacie: [] }
+  const existujuca = rozpocet.vymery.find((v) => v.kod === bezna.kod)
+  if (existujuca) {
+    if (existujuca.vyraz !== null) return { ok: false, chyba: `Výmera „${existujuca.nazov}“ je odvodená – jej výraz upravte vo „Viac výmer“.`, pole: 'hodnota' }
+    return sOperaciami(rozpocet, [{ typ: 'vymera.uprav', kod: bezna.kod, zmeny: { hodnota: h.hodnota } }], 'vymera')
+  }
+  const kody = new Set(rozpocet.vymery.map((v) => v.kod))
+  const i = bezne.findIndex((b) => b.kod === bezna.kod)
+  const za = i < 0 ? undefined : (bezne.slice(0, i).findLast((b) => kody.has(b.kod))?.kod ?? null)
+  return sOperaciami(
+    rozpocet,
+    [{ typ: 'vymera.pridaj', vymera: { kod: bezna.kod, nazov: bezna.nazov, mj: bezna.mj || 'm2', hodnota: h.hodnota, vyraz: null }, ...(za !== undefined ? { za } : {}) }],
+    'vymera',
+  )
+}
+
+/** Premenovanie výmery (kód ostáva – väzby a výrazy sa nezmenia); rovnaký názov = žiadna operácia. */
+export function navrhPremenovania(rozpocet: Rozpocet, kod: string, text: string): NavrhZmeny {
+  const v = rozpocet.vymery.find((x) => x.kod === kod)
+  if (!v) return { ok: false, chyba: 'Výmera už v zákazke nie je.', pole: 'vymera' }
+  const nazov = text.trim()
+  if (!nazov) return { ok: false, chyba: 'Zadajte názov výmery, napr. „Plocha kuchyne“.', pole: 'nazov' }
+  if (nazov.length > 200) return { ok: false, chyba: 'Názov výmery smie mať najviac 200 znakov.', pole: 'nazov' }
+  if (nazov === v.nazov) return { ok: true, operacie: [] }
+  if (rozpocet.vymery.some((x) => x.kod !== kod && norm(x.nazov.trim()) === norm(nazov))) {
+    return { ok: false, chyba: `Výmera „${nazov}“ už v zákazke je.`, pole: 'nazov' }
+  }
+  return sOperaciami(rozpocet, [{ typ: 'vymera.uprav', kod, zmeny: { nazov } }], 'vymera')
+}
+
+/** Návrat do konfigurátora z adresy Výmer (`TRASY.vymeryZKonfiguratora`). */
+export type NavratDoKonfiguratora = {
+  kod: string
+  nazov: string
+  cislo: number
+  /** položka, pri ktorej sa výmera hľadala (späť na ňu s výberom „z výmery“) */
+  polozka: string | null
+  /** zostava, ktorej panel bol otvorený (otvorí sa znova) */
+  zostava: string | null
+  /** jednotka novej výmery (formulár „Pridať výmeru“ je hneď otvorený) */
+  mj: JednotkaVymery | undefined
+}
+
+const JEDNOTKY_VYMERY: readonly string[] = ['m2', 'm', 'bm']
+
+/** Návrat z parametrov adresy (`z`, `polozka`, `zostava`, `mj`); neznámy konfigurátor = bez návratu. */
+export function navratZAdresy(p: Pick<URLSearchParams, 'get'> | null): NavratDoKonfiguratora | null {
+  const m = modulPodlaKodu(p?.get('z') ?? '')
+  if (!m) return null
+  const mj = p?.get('mj') ?? ''
+  return {
+    kod: m.kod,
+    nazov: m.nazov,
+    cislo: m.cislo,
+    polozka: p?.get('polozka') || null,
+    zostava: p?.get('zostava') || null,
+    mj: JEDNOTKY_VYMERY.includes(mj) ? (mj as JednotkaVymery) : undefined,
+  }
+}
+
+/** Text bloku návratu: „Späť do konfigurátora 09 … – k položke Obklad“ (zostava „– k zostave“, inak bez dovetku). */
+export function textNavratu(n: NavratDoKonfiguratora, rozpocet: Pick<Rozpocet, 'moduly'>): string {
+  const zaklad = `Späť do konfigurátora ${String(n.cislo).padStart(2, '0')} ${n.nazov}`
+  if (n.zostava) return `${zaklad} – k zostave`
+  if (!n.polozka) return zaklad
+  const p = rozpocet.moduly.find((m) => m.kod === n.kod)?.polozky.find((x) => x.id === n.polozka)
+  return p ? `${zaklad} – k položke ${p.predmet || 'Nová položka'}` : zaklad
+}
+
+/** Jedna veta, prečo sa výmery nedajú meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null. */
+export function vetaIbaNaCitanieVymer(rezim: 'uprava' | 'zamknute' | 'stara' | 'iba-citanie'): string | null {
+  switch (rezim) {
+    case 'zamknute':
+      return 'Táto verzia je odoslaná klientovi, preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.'
+    case 'stara':
+      return 'Prezeráte staršiu verziu zákazky – výmery sa dajú meniť iba v poslednej verzii.'
+    case 'iba-citanie':
+      return 'Máte prístup iba na čítanie – výmery nemôžete meniť.'
+    case 'uprava':
+      return null
+  }
 }

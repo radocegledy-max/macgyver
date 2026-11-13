@@ -1,81 +1,19 @@
 /**
- * Pohľad rozcestníka (výber konfigurátora, Koncept 2 §7.1) a hlavičky konfigurátora: výsledok enginu → hotové hodnoty
- * pre komponenty.
- *
- * Rozcestník nemá žiadne peniaze: dlaždica nesie číslo, názov, krátky popis (z nastavenia konfigurátora, inak
- * predvolený z lib/moduly) a tichý stav „Nič nevybrané“ / „N položiek v ponuke“. Sumy, podiely a kontrola „čo treba
- * doriešiť“ sú v konfigurátore, v Zhrnutí a na obrazovke Ponuka.
+ * Spoločné pohľady obrazoviek zákazky (pôvodne rozcestníka): označenie verzie iba na čítanie, popis zákazky, hlavička
+ * konfigurátora a Zhrnutia, popis pásu skupín a poradie dlaždíc v Správe. Výber konfigurátorov kroku 1 je
+ * v `lib/pohlady/vyber.ts` (rozcestník s dlaždicami-odkazmi zanikol – Koncept 3 §4.2).
  *
  * Čisté funkcie bez Reactu (bežia na serveri aj v klientovi). Počty a stavy sú z enginu (`VysledokZakazky`).
- * Pohľad zostaví serverový layout rozcestníka a živo ho prepočíta kontajner v klientovi
- * (components/hub/RozcestnikKontajner.tsx) z obchodu rozpočtu – komponenty si nič nepočítajú.
  */
 import { ikonaModulu } from '@/lib/assety'
-import { norm, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import type { Cislo, Skupina, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia/typy'
-import { MODULY, SKUPINY, TRASY, ZHRNUTIE, cisloNaDveMiesta, predvolenyPopis, skupina as skupinaKatalogu, type ModulKatalog } from '@/lib/moduly'
-import { trasaSpravy } from './sprava'
-
-/**
- * Stav dlaždice: `vybrane` = konfigurátor má položky v ponuke, `nic` = zatiaľ nič (alebo iba položky mimo súčtu),
- * `vypnuty` = konfigurátor nie je v ponuke (R31, stlmený s „Zapnúť“). Žiadny stav nie je viazaný na cenu.
- */
-export type StavDlazdice = 'vybrane' | 'nic' | 'vypnuty'
-
-export type PohladDlazdice = {
-  cislo: number
-  kod: string
-  nazov: string
-  skupina: Skupina
-  href: string
-  ikona: string
-  /** čo sa v konfigurátore skladá – z nastavenia konfigurátora, inak predvolený popis (lib/moduly) */
-  popis: string
-  stav: StavDlazdice
-  /** „Nič nevybrané“, „12 položiek v ponuke“, „Vypnutý“ */
-  stavText: string
-  /** skrytá v Správe → Konfigurátory, ale zákazka v nej má položky – ukáže sa s tichým označením */
-  skryta: boolean
-  /** skratka „Nastaviť“ (→ nastavenia konfigurátora) – iba pre rolu, ktorá ich smie meniť; inak null */
-  nastavenie: string | null
-}
-
-export type PohladSkupiny = {
-  kluc: Skupina
-  nazov: string
-  /** čísla zobrazených modulov skupiny v poradí dlaždíc (Správa → Konfigurátory, inak poradie dizajnu) */
-  moduly: readonly number[]
-}
-
-export type PohladRozcestnika = {
-  /** „2026-001 · VZOR – s klimatizáciami · verzia 1“ */
-  zakazka: string
-  skupiny: PohladSkupiny[]
-  /** dlaždice 1–18 v poradí skupín (poradie v DOM) */
-  dlazdice: PohladDlazdice[]
-  /** dlaždica-akcia Zhrnutie (zdieľaný prechod ako konfigurátor, „modul 19“) */
-  zhrnutie: { href: string; ikona: string }
-  /** dlaždica-akcia Ponuka pre klienta; `stav` = „12 konfigurátorov v ponuke“, `prazdna` = zatiaľ nič v ponuke */
-  ponuka: { href: string; stav: string; prazdna: boolean }
-}
-
-/** Poradie, skrytie a popis dlaždice zo Správy → Konfigurátory (`zobrazenieKonfiguratorov`). */
-export type ZobrazenieDlazdice = {
-  kod: string
-  poradie: number
-  skryty: boolean
-  /** text na dlaždicu z nastavenia konfigurátora; chýba, null alebo prázdny = predvolený popis */
-  popis?: string | null
-}
+import { ZHRNUTIE, cisloNaDveMiesta, skupina as skupinaKatalogu, type ModulKatalog } from '@/lib/moduly'
 
 export type VstupPohladu = {
   /** `cislo` = číslo zákazky „2026-001“; `oznacenie` = odoslaná alebo staršia verzia (iba na čítanie), inak chýba */
   zakazka: { cislo?: string; nazov: string; verzia: number; oznacenie?: string }
   vysledok: VysledokZakazky
-  /** poradie, skrytie a popis dlaždíc zo Správy; chýba = poradie dizajnu, nič skryté, predvolené popisy */
-  zobrazenie?: readonly ZobrazenieDlazdice[]
-  /** rola smie meniť nastavenia konfigurátorov (Admin) – dlaždice dostanú skratku „Nastaviť“ */
-  nastavenia?: boolean
 }
 
 /**
@@ -90,11 +28,6 @@ export function oznacenieVerzie(verzia: { uzamknuta: boolean; posledna: boolean 
 /** „VZOR – s klimatizáciami · verzia 1“, pri verzii iba na čítanie „… · verzia 1 · odoslaná“. */
 export function popisZakazky(zakazka: VstupPohladu['zakazka']): string {
   return `${zakazka.nazov} · verzia ${zakazka.verzia}${zakazka.oznacenie ? ` · ${zakazka.oznacenie}` : ''}`
-}
-
-/** Riadok zákazky nad nadpisom rozcestníka: „2026-001 · VZOR – s klimatizáciami · verzia 1“ (bez čísla iba popis). */
-export function riadokZakazky(zakazka: VstupPohladu['zakazka']): string {
-  return zakazka.cislo ? `${zakazka.cislo} · ${popisZakazky(zakazka)}` : popisZakazky(zakazka)
 }
 
 /** Sadzba DPH ako „23 %“ (Main:78 – medzera pred % je obyčajná ako v dizajne). */
@@ -117,114 +50,6 @@ export function dlhyTextStavu(v: VysledokModulu): string {
     return `${plural(v.bezCeny, 'položka', 'položky', 'položiek')} bez ceny`
   }
   return v.stav.text
-}
-
-/** Počet položiek modulu, ktoré idú klientovi (položky mimo súčtu klient nevidí). */
-function polozkyVPonuke(v: VysledokModulu): number {
-  return v.pocetPoloziek - v.mimoSuctu
-}
-
-/** Tichý stav dlaždice: „Nič nevybrané“, „12 položiek v ponuke“, pri samých položkách mimo súčtu „2 položky mimo súčtu“. */
-export function stavDlazdice(v: VysledokModulu): { stav: StavDlazdice; text: string } {
-  if (!v.zapnuty) return { stav: 'vypnuty', text: v.stav.text }
-  const n = polozkyVPonuke(v)
-  if (n > 0) return { stav: 'vybrane', text: `${plural(n, 'položka', 'položky', 'položiek')} v ponuke` }
-  if (v.pocetPoloziek > 0) return { stav: 'nic', text: `${plural(v.pocetPoloziek, 'položka', 'položky', 'položiek')} mimo súčtu` }
-  return { stav: 'nic', text: 'Nič nevybrané' }
-}
-
-/** Nastavenia konfigurátora v Správe: `/sprava/konfiguratory/<kód>` (Koncept 2 §7.2). */
-export function trasaNastaveniaKonfiguratora(kod: string): string {
-  return `${trasaSpravy('konfiguratory')}/${kod}`
-}
-
-function dlazdica(m: ModulKatalog, vysledok: VysledokZakazky, z: { skryta: boolean; popis: string | null | undefined }, nastavenia: boolean): PohladDlazdice {
-  const v = vysledokModulu(vysledok, m.kod)
-  const s = stavDlazdice(v)
-  return {
-    cislo: m.cislo,
-    kod: m.kod,
-    nazov: m.nazov,
-    skupina: m.skupina,
-    href: TRASY.modul(m.kod),
-    ikona: ikonaModulu(m.cislo),
-    popis: z.popis?.trim() || predvolenyPopis(m.kod),
-    stav: s.stav,
-    stavText: s.text,
-    skryta: z.skryta,
-    nastavenie: nastavenia ? trasaNastaveniaKonfiguratora(m.kod) : null,
-  }
-}
-
-/**
- * Dlaždice skupiny podľa Správy → Konfigurátory: poradie v rámci skupiny (`poradie`, pri zhode poradie dizajnu),
- * skrytý modul bez položiek v zákazke vynechá; skrytý modul s položkami ostane (inak by zo zákazky zmizol z očí)
- * s príznakom `skryta`. Čísla modulov ani poradie v zákazke a ponuke sa nemenia.
- */
-export function dlazdiceSkupiny(
-  cisla: readonly number[],
-  zobrazenie: readonly ZobrazenieDlazdice[] | undefined,
-  pocetPoloziek: (kod: string) => number,
-): { modul: ModulKatalog; skryta: boolean; popis: string | null | undefined }[] {
-  const podlaKodu = new Map((zobrazenie ?? []).map((z) => [z.kod, z]))
-  return cisla
-    .map((cislo, i) => {
-      const modul = MODULY.find((m) => m.cislo === cislo)
-      if (!modul) throw new Error(`Katalóg nemá modul ${cislo}.`)
-      const z = podlaKodu.get(modul.kod)
-      return { modul, poradie: z?.poradie ?? modul.cislo, i, skryty: z?.skryty === true, popis: z?.popis }
-    })
-    .sort((a, b) => a.poradie - b.poradie || a.i - b.i)
-    .filter((x) => !x.skryty || pocetPoloziek(x.modul.kod) > 0)
-    .map((x) => ({ modul: x.modul, skryta: x.skryty, popis: x.popis }))
-}
-
-/** Počet konfigurátorov v ponuke s aspoň jednou položkou pre klienta. */
-function konfiguratoryVPonuke(vysledok: VysledokZakazky): number {
-  return MODULY.filter((m) => {
-    const v = vysledok.moduly[m.kod]
-    return v !== undefined && v.zapnuty && polozkyVPonuke(v) > 0
-  }).length
-}
-
-/** „12 konfigurátorov v ponuke“, bez nich „Zatiaľ nič v ponuke“. */
-export function textPonukyNaDlazdici(vysledok: VysledokZakazky): string {
-  const n = konfiguratoryVPonuke(vysledok)
-  return n > 0 ? `${plural(n, 'konfigurátor', 'konfigurátory', 'konfigurátorov')} v ponuke` : 'Zatiaľ nič v ponuke'
-}
-
-export function pohladRozcestnika({ zakazka, vysledok, zobrazenie, nastavenia = false }: VstupPohladu): PohladRozcestnika {
-  const pocetPoloziek = (kod: string) => vysledokModulu(vysledok, kod).pocetPoloziek
-  const poSkupinach = SKUPINY.map((s) => ({ s, dlazdice: dlazdiceSkupiny(s.moduly, zobrazenie, pocetPoloziek) }))
-  return {
-    zakazka: riadokZakazky(zakazka),
-    skupiny: poSkupinach.map(({ s, dlazdice }) => ({ kluc: s.kluc, nazov: s.nazov, moduly: dlazdice.map((x) => x.modul.cislo) })),
-    dlazdice: poSkupinach.flatMap(({ dlazdice }) => dlazdice.map((x) => dlazdica(x.modul, vysledok, x, nastavenia))),
-    zhrnutie: { href: TRASY.zhrnutie, ikona: ikonaModulu(ZHRNUTIE.cislo) },
-    ponuka: { href: TRASY.ponuka, stav: textPonukyNaDlazdici(vysledok), prazdna: konfiguratoryVPonuke(vysledok) === 0 },
-  }
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Hľadanie konfigurátora (§5.7 bez filtrov stavu)
-// ---------------------------------------------------------------------------------------------------------------
-
-/** Čo nájde dlaždicu Zhrnutie a dlaždicu Ponuka pre klienta (bez diakritiky, malými písmenami). */
-export const HLADANIE_AKCII = {
-  zhrnutie: 'zhrnutie suhrn zakazky prehlad',
-  ponuka: 'ponuka pre klienta pdf odoslanie',
-} as const
-
-/** Či dlaždica prejde hľadaním: `norm(číslo + názov + popis)` obsahuje `norm(dopyt)`; prázdny dopyt = všetko. */
-export function prejdeHladanim(d: Pick<PohladDlazdice, 'cislo' | 'nazov' | 'popis'>, dopyt: string): boolean {
-  const q = norm(dopyt.trim())
-  return !q || norm(`${d.cislo} ${d.nazov} ${d.popis}`).includes(q)
-}
-
-/** Dlaždica-akcia (Zhrnutie, Ponuka) pri hľadaní: prázdny dopyt alebo zhoda s jej textom (`HLADANIE_AKCII`). */
-export function zobrazitAkciu(akcia: keyof typeof HLADANIE_AKCII, dopyt: string): boolean {
-  const q = norm(dopyt.trim())
-  return !q || HLADANIE_AKCII[akcia].includes(q)
 }
 
 /** aria-label pásu skupín v Zhrnutí: „Stavebné práce a inštalácie 25,6 %, …“ (Main:1531). */

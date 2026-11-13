@@ -2,12 +2,14 @@
 
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
 import type { CastVyrazu } from '@/lib/konfigurator/vymery'
 import type { NavrhZmeny } from '@/lib/pohlady/vymery'
 
-const CIP = 'rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-semibold text-(--g-ink)'
+/** Výmera vo výraze: tichý štítok bez farby skupiny (Koncept 3 §2). */
+const CIP = 'rounded-md bg-card-3 px-1.5 py-0.5 text-[13px] font-semibold text-ink'
 
-/** Výraz odvodenej výmery ako čipy (výmera) a text (operátor, číslo) – Main:234, trieda čipu Main:1428. */
+/** Výraz odvodenej výmery ako štítky (výmera) a text (operátor, číslo): „Steny + Stropy − Zelená“. */
 export function CipyVyrazu({ casti }: { casti: readonly CastVyrazu[] }) {
   return casti.map((c, i) =>
     c.druh === 'vymera' ? (
@@ -36,14 +38,16 @@ export type EditorVyrazuProps = {
   onZmena?: (text: string) => void
   /** chyba zvonka (formulár) */
   chyba?: Extract<NavrhZmeny, { ok: false }> | null
+  /** focus do poľa po otvorení */
+  autoFocus?: boolean
 }
 
 /**
- * Úprava výrazu odvodenej výmery (nad rámec dizajnu, R10): pole v štýle polí Sprievodcu (Main:299–302), pod ním
- * čipy výmer – klik vloží kód výmery na miesto kurzora. Chyba parsera je pri poli (`role="status"`) a chybný úsek
- * výrazu je podčiarknutý. Enter uloží, Esc zruší.
+ * Úprava výrazu odvodenej výmery (nad rámec dizajnu, R10): pole, pod ním výmery na vloženie – klik vloží kód výmery
+ * na miesto kurzora. Chyba parsera je pri poli (`role="status"`) a chybný úsek výrazu je podčiarknutý. Enter uloží,
+ * Esc zruší.
  */
-export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus, hodnota, onZmena, chyba: chybaZvonka }: EditorVyrazuProps) {
+export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus, hodnota, onZmena, chyba: chybaZvonka, autoFocus }: EditorVyrazuProps) {
   const [vlastny, setVlastny] = useState(pociatocny)
   const [vlastnaChyba, setVlastnaChyba] = useState<Extract<NavrhZmeny, { ok: false }> | null>(null)
   const pole = useRef<HTMLInputElement>(null)
@@ -82,41 +86,45 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
 
   return (
     <div>
-      <label className="block" htmlFor={`${id}-vyraz`}>
-        <span className="block text-xs text-ink-2">{popis}</span>
+      <label className={`block ${TRIEDA_STITKU}`} htmlFor={`${id}-vyraz`}>
+        {popis}
       </label>
-      <span className="mt-1 flex h-11 items-center gap-1.5 rounded-xl bg-card px-3">
-        <input
-          ref={pole}
-          id={`${id}-vyraz`}
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          aria-invalid={chyba?.pole === 'vyraz' || undefined}
-          aria-describedby={`${id}-napoveda${chyba ? ` ${id}-chyba` : ''}`}
-          placeholder="napr. steny + stropy - malba_zelena"
-          onChange={(e) => zmen(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
-            if (e.key === 'Enter' && onUloz) {
-              e.preventDefault()
-              uloz()
-            } else if (e.key === 'Escape' && onZrus) {
-              e.preventDefault()
-              onZrus()
-            }
-          }}
-          className="w-full min-w-0 bg-transparent text-sm"
-        />
-      </span>
-      <p id={`${id}-napoveda`} className="mt-1.5 text-xs text-ink-2">
+      <input
+        ref={pole}
+        id={`${id}-vyraz`}
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        autoFocus={autoFocus}
+        value={text}
+        aria-invalid={chyba?.pole === 'vyraz' || undefined}
+        aria-describedby={`${id}-napoveda${chyba ? ` ${id}-chyba` : ''}`}
+        placeholder="napr. steny + stropy - malba_zelena"
+        onChange={(e) => zmen(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return
+          if (e.key === 'Enter' && onUloz) {
+            e.preventDefault()
+            uloz()
+          } else if (e.key === 'Escape' && onZrus) {
+            e.preventDefault()
+            onZrus()
+          }
+        }}
+        className={`mt-1.5 ${TRIEDA_POLA}`}
+      />
+      <p id={`${id}-napoveda`} className="mt-1.5 text-sm text-ink-2">
         Kódy výmer, + − × / a zátvorky. Vložiť:
       </p>
-      <ul className="mt-1 flex flex-wrap gap-1.5" aria-label="Vložiť výmeru do výrazu">
+      <ul className="mt-1.5 flex flex-wrap gap-2" aria-label="Vložiť výmeru do výrazu">
         {cipy.map((c) => (
           <li key={c.kod}>
-            <button type="button" onClick={() => vloz(c.kod)} className={`inline-flex h-7 items-center ${CIP}`} title={c.kod}>
+            <button
+              type="button"
+              onClick={() => vloz(c.kod)}
+              title={c.kod}
+              className="inline-flex min-h-11 items-center rounded-xl bg-card px-3 text-sm font-semibold text-ink ramik-pola transition-colors duration-150 hover:bg-card-2"
+            >
               {c.text}
               <span className="sr-only"> ({c.kod})</span>
             </button>
@@ -139,10 +147,10 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
       </div>
       {tlacidlo && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="md" onClick={uloz}>
+          <Button variant="secondary" size="md" onClick={uloz}>
             {tlacidlo}
           </Button>
-          <Button variant="plain" size="md" onClick={onZrus}>
+          <Button variant="quiet" size="md" onClick={onZrus}>
             Zrušiť
           </Button>
         </div>
