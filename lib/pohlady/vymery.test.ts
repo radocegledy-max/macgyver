@@ -90,6 +90,12 @@ describe('úpravy výmer (R10)', () => {
     })
   })
 
+  it('dĺžková výmera (bm) z konfigurátora dostane zvolenú jednotku; karta ju ukáže', () => {
+    const z = navrhNovejVymery(rozpocet, { nazov: 'Obvod kúpeľne', odvodena: false, hodnota: '9,6', vyraz: '', mj: 'bm' })
+    expect(z).toMatchObject({ ok: true, operacie: [{ typ: 'vymera.pridaj', vymera: { kod: 'obvod_kupelne', mj: 'bm', hodnota: '9.6' } }] })
+    expect(karty(po(rozpocet, z.ok ? z.operacie : [])).at(-1)).toMatchObject({ nazov: 'Obvod kúpeľne', mj: 'bm' })
+  })
+
   it('pridanie odvodenej výmery s výrazom; hodnota z enginu', () => {
     const z = navrhNovejVymery(rozpocet, { nazov: 'Steny a stropy', odvodena: true, hodnota: '', vyraz: 'steny + stropy' })
     const r = po(rozpocet, z.ok ? z.operacie : [])

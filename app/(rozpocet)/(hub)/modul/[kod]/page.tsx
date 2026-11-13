@@ -8,7 +8,7 @@ import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { pohladZAdresy } from '@/lib/konfigurator/vyber'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
-import { cennikModulu, zoznamMernychJednotiek } from '@/lib/sprava/akcie'
+import { cennikModulu, zoznamMernychJednotiek, zoznamSablonMiestnosti } from '@/lib/sprava/akcie'
 
 export async function generateMetadata({ params }: PageProps<'/modul/[kod]'>): Promise<Metadata> {
   const { kod } = await params
@@ -26,15 +26,17 @@ export default async function KonfiguratorStranka({ params, searchParams }: Page
   const modul = modulPodlaKodu(kod)
   if (!modul) notFound()
   // aktívna zákazka (bez nej presmeruje na /zakazky)
-  const [vstup, pouzivatel, cennik, jednotky] = await Promise.all([
+  const [vstup, pouzivatel, cennik, jednotky, miestnosti] = await Promise.all([
     nacitajVypocitanuZakazku(),
     vyzadujPouzivatela(),
     cennikModulu(modul.kod),
     zoznamMernychJednotiek({ ibaAktivne: true }),
+    zoznamSablonMiestnosti({ ibaAktivne: true }),
   ])
   const vyber: DataVyberu = {
     cennik: cennik.ok ? { modulKod: cennik.modulKod, prirazka: cennik.prirazka, datum: cennik.datum, sekcie: cennik.sekcie, dodavatelia: cennik.dodavatelia, pocetPoloziek: cennik.pocetPoloziek, staraCena: cennik.staraCena } : null,
     merneJednotky: jednotky.ok ? jednotky.jednotky.map((j) => j.znacka) : [],
+    miestnosti: miestnosti.ok ? miestnosti.miestnosti.map((m) => `${m.kod} ${m.nazov}`.trim()) : [],
     verziaId: vstup.aktivny.verzia.id,
     ulozitDoCennika: pouzivatel.rola === 'admin' || pouzivatel.rola === 'rozpoctar',
     spravaCennika: pouzivatel.rola === 'admin',

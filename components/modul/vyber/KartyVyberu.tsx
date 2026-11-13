@@ -9,7 +9,7 @@ import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import { useRoll } from '@/lib/anim/useRoll'
-import { jeMjVymery, najdiVCenniku, predajCennika, rovnakaMj } from '@/lib/cennik'
+import { jednotkaNovejVymery, jeMjVymery, najdiVCenniku, predajCennika, rovnakaJednotkaVymery } from '@/lib/cennik'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky, Vymera } from '@/lib/kalkulacia'
 import { eur, fcislo, fd, fq, mjL, NB } from '@/lib/kalkulacia'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
@@ -170,17 +170,30 @@ function Suma({ hodnota, mimoSuctu }: { hodnota: Cislo | null; mimoSuctu: boolea
   )
 }
 
-/** „z výmery“: výmery zákazky s hodnotou a rovnakou MJ ako tlačidlá; bez nich veta s odkazom na Výmery. */
+/**
+ * „z výmery“: výmery zákazky s hodnotou a zhodnou jednotkou (dĺžka m = bm) ako tlačidlá; pod nimi (alebo namiesto
+ * nich) odkaz na Výmery zákazky s návratom na túto položku – nová výmera tam dostane jednotku položky.
+ */
 function ZoznamVymer({ polozka, spolocne, onVyber, id }: { polozka: Polozka; spolocne: SpolocneKariet; onVyber: (kod: string) => void; id: string }) {
+  const { kod } = useKonfigurator()
   const moznosti = [...spolocne.zoznamVymer]
     .sort((a, b) => a.poradie - b.poradie)
     .flatMap((v) => {
       const h = spolocne.vymery.vymery[v.kod]?.hodnota ?? null
       const mj = v.mj.trim() || MJ_VYMERY
-      return h !== null && (polozka.mj.trim() === '' || rovnakaMj(polozka.mj, mj)) ? [{ kod: v.kod, nazov: v.nazov, hodnota: h, mj }] : []
+      return h !== null && (polozka.mj.trim() === '' || rovnakaJednotkaVymery(polozka.mj, mj)) ? [{ kod: v.kod, nazov: v.nazov, hodnota: h, mj }] : []
     })
+  const odkaz = (
+    <Link
+      href={TRASY.vymeryZKonfiguratora(kod, { polozka: polozka.id, mj: jednotkaNovejVymery(polozka.mj) })}
+      data-rz="pridat-vymeru"
+      className="font-semibold text-ink underline underline-offset-2"
+    >
+      {moznosti.length > 0 ? 'Pridať výmeru' : 'Výmery zákazky'}
+    </Link>
+  )
   return (
-    <div id={id} role="group" aria-label="Výmery zákazky" className="mt-2 flex flex-wrap items-center gap-2">
+    <div id={id} role="group" aria-label="Výmery zákazky" data-rz="vymery-polozky" className="mt-2 flex flex-wrap items-center gap-2">
       {moznosti.length > 0 ? (
         moznosti.map((m) => (
           <button
@@ -199,12 +212,10 @@ function ZoznamVymer({ polozka, spolocne, onVyber, id }: { polozka: Polozka; spo
         ))
       ) : (
         <p className="text-[13px] text-ink-2">
-          {spolocne.zoznamVymer.length === 0 ? 'Zákazka zatiaľ nemá výmery.' : `Zákazka nemá výmeru v ${mjL(polozka.mj)}.`}{' '}
-          <Link href={TRASY.vymery} className="font-semibold text-ink underline underline-offset-2">
-            Výmery zákazky
-          </Link>
+          {spolocne.zoznamVymer.length === 0 ? 'Zákazka zatiaľ nemá výmery.' : `Zákazka nemá výmeru v ${mjL(polozka.mj)}.`} {odkaz}
         </p>
       )}
+      {moznosti.length > 0 && <span className="px-1 text-[13px]">{odkaz}</span>}
     </div>
   )
 }

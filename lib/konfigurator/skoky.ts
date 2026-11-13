@@ -8,8 +8,11 @@
  */
 
 export type ZiadostKonfiguratora =
-  /** odroluje na riadok, otvorí jeho sekciu a zvýrazní ho; `fokus` = aj focus do Nákup / MJ (Doplniť cenu) */
-  | { druh: 'polozka'; id: string; fokus: boolean }
+  /**
+   * odroluje na riadok, otvorí jeho sekciu a zvýrazní ho; `fokus` = aj focus do Nákup / MJ (Doplniť cenu);
+   * `vymery` = otvorí pri položke výber „z výmery“ (návrat z Výmer zákazky)
+   */
+  | { druh: 'polozka'; id: string; fokus: boolean; vymery?: boolean }
   /** ďalšia položka bez ceny (cyklicky); `odZaciatku` = od prvej */
   | { druh: 'bezCeny'; odZaciatku: boolean }
   /**

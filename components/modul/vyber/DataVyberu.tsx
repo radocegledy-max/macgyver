@@ -9,6 +9,11 @@ export type DataVyberu = {
   cennik: CennikModulu | null
   /** značky merných jednotiek z číselníka (vlastná položka); prázdne = voľný text */
   merneJednotky: readonly string[]
+  /**
+   * aktívne miestnosti zo Správy → Číselníky („1.01 Chodba“) – návrhy v poli Miestnosť položky (pole ostáva voľné,
+   * deaktivovaná miestnosť sa neponúka, ale položky, ktoré ju majú, ju majú ďalej); vynechané = bez návrhov
+   */
+  miestnosti?: readonly string[]
   /** id verzie rozpočtu („Uložiť do cenníka“) */
   verziaId: string
   /** ponúknuť „Uložiť do cenníka“ (Admin, Rozpočtár) – pri odpovedi `pristup` sa akcia skryje */

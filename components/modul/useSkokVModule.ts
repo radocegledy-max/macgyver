@@ -10,7 +10,7 @@ export type SkokVModule = {
    * Skok na riadok (`jumpTo`, Main:1672) v module `kod`: otvorí modul (ak nie je otvorený), sekciu riadku, prepne na
    * Interné, odroluje a zvýrazní riadok. `fokus` = aj focus do Nákup / MJ (pod 1 280 px otvorí detail) – „Doplniť cenu“.
    */
-  skocNaPolozku: (kod: string, id: string, moznosti?: { fokus?: boolean }) => void
+  skocNaPolozku: (kod: string, id: string, moznosti?: { fokus?: boolean; vymery?: boolean }) => void
 }
 
 /**
@@ -22,8 +22,8 @@ export function useSkokVModule(): SkokVModule {
   const router = useRouter()
   return useMemo(() => {
     return {
-      skocNaPolozku: (kod, id, { fokus = false } = {}) => {
-        if (!poziadajModul(kod, { druh: 'polozka', id, fokus })) router.push(TRASY.modul(kod), { scroll: false })
+      skocNaPolozku: (kod, id, { fokus = false, vymery = false } = {}) => {
+        if (!poziadajModul(kod, { druh: 'polozka', id, fokus, ...(vymery ? { vymery } : {}) })) router.push(TRASY.modul(kod), { scroll: false })
       },
     }
   }, [router])

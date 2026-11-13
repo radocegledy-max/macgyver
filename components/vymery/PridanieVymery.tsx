@@ -4,21 +4,40 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
-import type { NavrhZmeny, NovaVymera } from '@/lib/pohlady/vymery'
+import { mjL } from '@/lib/kalkulacia/format'
+import type { JednotkaVymery, NavrhZmeny, NovaVymera } from '@/lib/pohlady/vymery'
 import { EditorVyrazu } from './EditorVyrazu'
 
 const BOX = 'mt-1 flex h-11 items-center gap-1.5 rounded-xl bg-card-2 px-3'
-const PRAZDNA: NovaVymera = { nazov: '', odvodena: false, hodnota: '', vyraz: '' }
+const PRAZDNA: NovaVymera = { nazov: '', odvodena: false, hodnota: '', vyraz: '', mj: 'm2' }
+
+/** Jednotky novej výmery: plocha, alebo dĺžka (lišty, obvod miestnosti, rozvody). */
+const JEDNOTKY: readonly { value: JednotkaVymery; label: string }[] = [
+  { value: 'm2', label: 'm² – plocha' },
+  { value: 'm', label: 'm – dĺžka' },
+  { value: 'bm', label: 'bm – bežný meter' },
+]
 
 /**
  * Pridanie výmery (nad rámec dizajnu, R10): pod kartami tlačidlo „Pridať výmeru“ (biela karta s tieňom ako
  * „Rozcestník“, farba a ikona ako „Pridať položku“ – R23), po kliknutí
- * karta s formulárom – názov, druh (Zadaná / Odvodená ako prepínač Interné / Pre klienta), hodnota v m² alebo
- * výraz s čipmi. Chyby sú pri poli (`role="status"`). Výmera sa pridá jednou operáciou (Späť ju vráti).
+ * karta s formulárom – názov, druh (Zadaná / Odvodená ako prepínač Interné / Pre klienta), hodnota alebo výraz
+ * s čipmi a jednotka (m², m, bm – položky v bm sa naviažu iba na dĺžkovú výmeru). Chyby sú pri poli
+ * (`role="status"`). Výmera sa pridá jednou operáciou (Späť ju vráti). Z konfigurátora („Pridať výmeru“ pri položke)
+ * je formulár hneď otvorený s jednotkou položky (`mjNaZaciatku`).
  */
-export function PridanieVymery({ onPridaj, cipy }: { onPridaj: (v: NovaVymera) => NavrhZmeny; cipy: { kod: string; text: string }[] }) {
-  const [otvorene, setOtvorene] = useState(false)
-  const [vstup, setVstup] = useState<NovaVymera>(PRAZDNA)
+export function PridanieVymery({
+  onPridaj,
+  cipy,
+  mjNaZaciatku,
+}: {
+  onPridaj: (v: NovaVymera) => NavrhZmeny
+  cipy: { kod: string; text: string }[]
+  /** jednotka položky, pre ktorú sa výmera pridáva – formulár je potom hneď otvorený */
+  mjNaZaciatku?: JednotkaVymery | undefined
+}) {
+  const [otvorene, setOtvorene] = useState(mjNaZaciatku !== undefined)
+  const [vstup, setVstup] = useState<NovaVymera>(mjNaZaciatku ? { ...PRAZDNA, mj: mjNaZaciatku } : PRAZDNA)
   const [chyba, setChyba] = useState<Extract<NavrhZmeny, { ok: false }> | null>(null)
   const id = useId()
 
@@ -130,12 +149,27 @@ export function PridanieVymery({ onPridaj, cipy }: { onPridaj: (v: NovaVymera) =
                   onChange={(e) => zmen({ hodnota: e.target.value })}
                   className="w-full min-w-0 bg-transparent text-right text-sm font-semibold num"
                 />
-                <span className="shrink-0 text-sm text-ink-2">m²</span>
+                <span className="shrink-0 text-sm text-ink-2">{mjL(vstup.mj ?? 'm2')}</span>
               </span>
             </label>
             <div role="status">{chybaPola('hodnota')}</div>
           </>
         )}
+        <label className="block">
+          <span className="block text-xs text-ink-2">Jednotka</span>
+          <select
+            data-rz="jednotka-vymery"
+            value={vstup.mj ?? 'm2'}
+            onChange={(e) => zmen({ mj: e.target.value as JednotkaVymery })}
+            className="mt-1 h-11 w-48 rounded-xl bg-card-2 px-3 text-sm"
+          >
+            {JEDNOTKY.map((j) => (
+              <option key={j.value} value={j.value}>
+                {j.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <div role="status">
           {chyba?.pole === 'vymera' && <p className="rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">{chyba.chyba}</p>}
         </div>
