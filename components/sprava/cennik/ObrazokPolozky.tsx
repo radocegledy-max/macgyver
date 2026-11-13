@@ -40,10 +40,17 @@ function jeTextovePole(ciel: EventTarget | null): boolean {
 export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozkyProps) {
   const id = useId()
   const vstup = useRef<HTMLInputElement>(null)
+  const hlavne = useRef<HTMLButtonElement>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [nadPlochou, setNadPlochou] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
   const obrazok = p.obrazok
+  // focus, ktorý počas práce zmizol (Odstrániť obrázok po odstránení už nie je), sa vráti na hlavné tlačidlo
+  const vratFocus = () =>
+    requestAnimationFrame(() => {
+      const a = document.activeElement
+      if (!a || a === document.body) hlavne.current?.focus()
+    })
 
   const chybaServera = (v: ChybaOdpovede): Hlasenie =>
     v.dovod === 'konflikt' && v.konflikt === 'subezna'
@@ -63,6 +70,7 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
     setHlasenie({ druh: 'pracuje', text: 'Obrázok sa pripravuje…' })
     const pripraveny = await pripravObrazok(subor).catch(() => null)
     if (vstup.current) vstup.current.value = ''
+    if (!pripraveny || !pripraveny.ok) vratFocus()
     if (!pripraveny) return setHlasenie({ druh: 'chyba', text: 'Obrázok sa nepodarilo prečítať. Skúste to znova.' })
     if (!pripraveny.ok) return setHlasenie({ druh: 'chyba', text: pripraveny.sprava })
     setHlasenie({ druh: 'pracuje', text: 'Obrázok sa nahráva…' })
@@ -71,6 +79,7 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
     f.set('verzia', String(p.verziaRiadku))
     f.set('obrazok', pripraveny.subor, 'obrazok')
     const v = await nahrajObrazokPolozky(f)
+    vratFocus()
     if (!v.ok) return setHlasenie(chybaServera(v))
     onZmena(v.polozka)
     setHlasenie({ druh: 'ok', text: obrazok ? 'Obrázok je vymenený.' : 'Obrázok je uložený – konfigurátor ho ukáže pri položke.' })
@@ -79,6 +88,7 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
   const odstran = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Obrázok sa odstraňuje…' })
     const v = await odstranObrazokPolozky(p.id, p.verziaRiadku)
+    vratFocus()
     if (!v.ok) return setHlasenie(chybaServera(v))
     onZmena(v.polozka)
     setHlasenie({ druh: 'ok', text: 'Obrázok je odstránený.' })
@@ -151,7 +161,18 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
           {upravy && (
             <>
               <div className={cx('flex flex-wrap gap-2', obrazok && 'mt-2')}>
-                <Button variant="secondary" size="sm" disabled={pracuje} aria-describedby={`${id}-n`} onClick={() => vstup.current?.click()}>
+                {/* počas práce aria-disabled, nie disabled – tlačidlo s focusom by ho stratilo (klávesnica, čítačka) */}
+                <Button
+                  ref={hlavne}
+                  variant="secondary"
+                  size="sm"
+                  aria-disabled={pracuje || undefined}
+                  aria-describedby={`${id}-n`}
+                  onClick={() => {
+                    if (!pracuje) vstup.current?.click()
+                  }}
+                  className="aria-disabled:cursor-default aria-disabled:opacity-50"
+                >
                   {obrazok ? (
                     <>
                       Vymeniť<span className="sr-only"> obrázok</span>
