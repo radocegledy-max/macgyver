@@ -13,6 +13,9 @@ Návod pre rozpočtára je v `docs/moduly/navod.md`.
   ponuku otvorenej zákazky.
 - **Texty ponuky:** **Úvod** (nad položkami), **Záver** (pod súčtami) a **Platnosť ponuky** v dňoch → **Uložiť texty
   ponuky**. Prázdny text sa do ponuky nevypíše.
+- Zmena údajov firmy, loga a textov platí pre rozpracované a nové verzie. **Už odoslané ponuky sa nezmenia** – každá si
+  pri odoslaní uložila údaje firmy, logo, texty, platnosť a klienta, takže jej PDF je stále presne to, čo klient
+  dostal. (Výnimka: ponuky odoslané pred 13. 11. 2026 tieto údaje uložené nemajú a ukazujú aktuálne.)
 
 ## Ceny a prirážky
 
@@ -31,7 +34,8 @@ Návod pre rozpočtára je v `docs/moduly/navod.md`.
 - **Filtre:** **Aktívne / Bez ceny / Archív**, **Konfigurátor**, **Sekcia**, **Dodávateľ**, hľadanie názvu, kódu,
   výrobcu. Čísla pri filtroch hovoria, koľko položiek zostane.
 - **Pridať položku:** **Názov položky**, **Konfigurátor**, **Sekcia** (krok), **MJ**, **Dodávateľ**, údaje (výrobca,
-  rozmer, kód produktu …), **Predvolené množstvo**, **Väzba na výmeru**, **Interná poznámka**; **Cena (nepovinné)**:
+  rozmer, kód produktu …), **Predvolené množstvo**, **Väzba na výmeru**, **Popis** (nepovinný voľný opis – pomáha
+  asistentovi AI, do ponuky nejde), **Interná poznámka**; **Cena (nepovinné)**:
   **Nákup / MJ** alebo **Cenník a rabat** (rabat dodávateľa sa predvyplní), **Platí od** → **Pridať do cenníka**.
 - **Klik na položku** otvorí panel: platná cena, **Nová cena** (s dátumom platnosti – budúca cena začne platiť sama)
   → **Uložiť cenu**, **História cien**, v ktorých zákazkách je, údaje položky, **Duplikovať**, **Archivovať** (konfigurátor
@@ -42,8 +46,9 @@ Návod pre rozpočtára je v `docs/moduly/navod.md`.
 - **Import:** **Import** → súbor Excel (.xlsx) alebo CSV. Náhľad ukáže nové položky s cenou, ako ju prečítal, zmenené
   (stará → nová), bez zmeny, chybné s dôvodom a **nových dodávateľov**, ktorých import založí. Nič sa neuloží, kým
   nekliknete **Použiť import**. Formát: hlavička so stĺpcom „Názov“, ďalej napr. Konfigurátor, Sekcia, MJ, Nákup / MJ,
-  Cenníková cena, Rabat %, Platí od, Dodávateľ, Výrobca (podrobne `docs/KONCEPT-2.md`). Najjednoduchšie: **Export** →
-  upraviť v Exceli → **Import**.
+  Cenníková cena, Rabat %, Platí od, Dodávateľ, Výrobca, Popis (podrobne `docs/KONCEPT-2.md`). **Stiahnuť vzor** dá
+  prázdny súbor v správnom tvare s dvoma ukážkovými riadkami (prepíšte ich alebo zmažte). Najjednoduchšie pre úpravu
+  cien: **Export** → upraviť v Exceli → **Import**.
 
 ## Konfigurátory
 
@@ -70,7 +75,8 @@ existujúce položky a zákazky ju majú ďalej) a nepoužitý záznam **Zmazať
 ## Dodávatelia
 
 Názov, IČO, kontakt, e-mail, telefón, web, poznámka a predvolený rabat; zoznam ich položiek v cenníku. Dodávateľa bez
-položiek zmažete, s položkami ho **Deaktivujte** (v novej položke sa neponúkne).
+položiek zmažete, s položkami ho **Deaktivujte** (v novej položke sa neponúkne; vo filtri konfigurátora ostane na konci
+s označením „(neaktívny)“, kým má položky v cenníku).
 
 ## Používatelia
 
@@ -91,6 +97,7 @@ konfigurátorov**) a obdobie **Od** / **Do**.
 ## Ako overiť, že zmeny platia
 
 1. Rozcestník: dlaždica má nový popis, skrytá dlaždica chýba (alebo je so štítkom, ak má položky).
-2. **Zákazky** → **Založiť zákazku** (Prázdna): konfigurátor má nové kroky, prirážku a ceny; pod výberom predvolené
-   poznámky, termín a splátky; Ponuka a PDF majú logo, údaje firmy, úvod a záver.
+2. **Nová zákazka** (Prázdna): konfigurátor má nové kroky, prirážku a ceny; pod výberom predvolené poznámky, termín
+   a splátky; Ponuka a PDF majú logo, údaje firmy, úvod a záver. Otvorený konfigurátor ukáže novú cenu z cenníka po
+   návrate na jeho kartu prehliadača.
 3. **História zmien** → **Kto** = vy: každá zmena so starou a novou hodnotou.
