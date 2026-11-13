@@ -358,7 +358,8 @@ test.describe('AI plán (mock)', () => {
     await expect(konfigurator(page, 3, 'Zdravotechnika')).not.toBeChecked()
     await expect(konfigurator(page, 13, 'Vstavaný nábytok')).not.toBeChecked()
     await expect(vymera(page, 'dlazba')).toContainText(/0,00\sm²/)
-    await expect(vymera(page, 'podlaha_laminat')).toContainText(/47,00\sm²/)
+    // bez kúpeľne a WC (polia ostali prázdne) ostáva dlažba iba 3 m² chodby / kuchyne: 55 − 3 = 52 m²
+    await expect(vymera(page, 'podlaha_laminat')).toContainText(/52,00\sm²/)
     await expect(plan(page)).toContainText('V odhade chýba demontáž pôvodnej podlahy')
     // plán sa dá použiť: v novej zákazke sú zapnuté iba konfigurátory z plánu
     await zalozRozpocet(page)
