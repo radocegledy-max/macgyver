@@ -17,6 +17,8 @@ function vstup(z: Partial<VstupSprievodcu>): VstupSprievodcu {
 const BYT = vstup({ typ: 'byt', rozsah: 'kompletná rekonštrukcia', standard: 'stredný', plocha: '68', vyska: '2.65', izby: 3, kupelne: 1, wc: 1 } as never)
 const GARZONKA = vstup({ typ: 'byt – garzónka', rozsah: 'iba zariadenie', standard: 'stredný', plocha: '28', izby: 1, kupelne: 1, wc: 0 } as never)
 const KUPELNA = vstup({ typ: 'kúpeľňa', rozsah: 'samostatná kúpeľňa', standard: 'stredný', plocha: '5', vyska: '2.6', izby: 0, kupelne: 1, wc: 0 } as never)
+const KUCHYNA = vstup({ typ: 'byt', rozsah: 'Kuchyňa', standard: 'stredný', plocha: '12', vyska: '2.6' } as never)
+const PODLAHY = vstup({ typ: 'byt', rozsah: 'Podlahy a maľovanie', standard: 'stredný', plocha: '55', vyska: '2.6', izby: 2, kupelne: 1, wc: 0 } as never)
 
 let id = 0
 const noveId = () => `00000000-0000-4000-8000-${String(++id).padStart(12, '0')}`
@@ -51,6 +53,56 @@ describe('sprievodca – deterministický základ bez AI', () => {
     expect(sablonaModulov(BYT).every((m) => m.dovod.length > 0)).toBe(true)
   })
 
+  it('rozsah z textu: návrhy formulára aj vlastný text; kuchyňa a podlahy ako súčasť celku ostanú kompletnou alebo čiastočnou', () => {
+    const druh = (rozsah: string, typ = 'byt', izby = 2) => druhRozsahu(vstup({ typ, rozsah, izby } as never))
+    // návrhy rozsahu vo formulári (lib/sprievodca/formular.ts – MOZNOSTI) majú každý vlastnú šablónu
+    expect(['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Kuchyňa', 'Podlahy a maľovanie', 'Iba zariadenie'].map((r) => druh(r))).toEqual([
+      'kompletna',
+      'ciastocna',
+      'kupelna',
+      'kuchyna',
+      'podlahy',
+      'zariadenie',
+    ])
+    for (const r of ['kuchyňa', 'nová kuchynská linka so spotrebičmi', 'kompletná rekonštrukcia kuchyne', 'rekonštrukcia kuchyne vrátane elektriky', 'KUCHYNE']) {
+      expect(druh(r), r).toBe('kuchyna')
+    }
+    expect(druh('kompletná rekonštrukcia', 'kuchyňa')).toBe('kuchyna')
+    for (const r of ['podlahy', 'maľovanie', 'maľba stien a stropov', 'nové podlahy v celom byte', 'výmena laminátu', 'vinylová podlaha', 'Rekonštrukcia podláh']) {
+      expect(druh(r), r).toBe('podlahy')
+    }
+    for (const r of ['kompletná rekonštrukcia bytu vrátane kuchyne', 'rekonštrukcia s novou kuchyňou', 'kompletná rekonštrukcia vrátane podláh', 'kuchyňa v celom dome']) {
+      expect(druh(r), r).toBe('kompletna')
+    }
+    for (const r of ['kuchyňa a podlahy', 'kuchyňa a obývačka', 'podlahy, maľovanie a nové dvere', 'maľovanie a elektroinštalácia', 'čiastočná – kuchyňa']) {
+      expect(druh(r), r).toBe('ciastocna')
+    }
+    // kúpeľňa a zariadenie majú prednosť (ako doteraz)
+    expect(druh('kuchyňa a kúpeľňa')).toBe('kupelna')
+    expect(druh('zariadenie kuchyne')).toBe('zariadenie')
+    expect(druh('rekonštrukcia')).toBe('kompletna')
+  })
+
+  it('kuchyňa a podlahy s maľovaním: vlastná šablóna konfigurátorov, nie kompletná rekonštrukcia', () => {
+    expect(druhRozsahu(KUCHYNA)).toBe('kuchyna')
+    expect(zapnute(KUCHYNA)).toEqual([
+      'stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia', 'baterie-sanita-obklad-dlazba-radiatory', 'svietidla',
+      'drez-bateria-a-vybavenie-kuchyne', 'vstavany-nabytok', 'elektrospotrebice', 'rezijne-naklady',
+    ])
+    expect(sablonaModulov(KUCHYNA).find((m) => m.kod === 'vstavany-nabytok')?.dovod).toBe('Kuchyňa – kuchynská linka, drez s batériou a spotrebiče.')
+    expect(sablonaModulov(KUCHYNA).find((m) => m.kod === 'podlaha')).toMatchObject({ zapnuty: false, dovod: 'Mimo rozsahu kuchyne.' })
+    expect(druhRozsahu(PODLAHY)).toBe('podlahy')
+    expect(zapnute(PODLAHY)).toEqual(['stavba-praca', 'stavba-material', 'podlaha', 'rezijne-naklady'])
+    expect(sablonaModulov(PODLAHY).find((m) => m.kod === 'baterie-sanita-obklad-dlazba-radiatory')?.dovod).toBe('Dlažba sa predvolene nemení – zapnite, ak sa mení aj dlažba.')
+    for (const v of [KUCHYNA, PODLAHY]) {
+      expect(sablonaModulov(v).every((m) => m.dovod.length > 0 && !m.dovod.includes('Kompletná'))).toBe(true)
+      expect(zapnute(v)).not.toEqual(zapnute(BYT))
+    }
+    // vyšší štandard nič z kompletnej rekonštrukcie nepridá (klimatizácia, kovovýroba)
+    expect(zapnute({ ...KUCHYNA, standard: 'vyšší' })).toEqual(zapnute(KUCHYNA))
+    expect(zapnute({ ...PODLAHY, standard: 'vyšší' })).toEqual(zapnute(PODLAHY))
+  })
+
   it('odhad výmer z plochy a výšky (označený dôvodom)', () => {
     expect(Object.fromEntries(odhadVymer(BYT).map((v) => [v.kod, v.hodnota]))).toEqual({
       steny: '144.2',
@@ -62,6 +114,27 @@ describe('sprievodca – deterministický základ bez AI', () => {
       malba_zelena: '0',
     })
     expect(Object.fromEntries(odhadVymer(KUPELNA).map((v) => [v.kod, v.hodnota]))).toMatchObject({ dlazba: '5', podlaha_laminat: '0', stropy: '5' })
+    // kuchyňa: plocha = podlaha kuchyne (dlažba), obklad za linkou ≈ 30 % obvodu × 0,6 m
+    expect(Object.fromEntries(odhadVymer(KUCHYNA).map((v) => [v.kod, v.hodnota]))).toEqual({
+      steny: '28.8',
+      stropy: '12',
+      podlaha_laminat: '0',
+      dlazba: '12',
+      obklad_120x60: '2.5',
+      mozaika: '0',
+      malba_zelena: '0',
+    })
+    // podlahy a maľovanie: nová podlaha bez dlažby, ktorá ostáva (kúpeľňa 5 m² + 3 m²), steny a stropy na maľovanie
+    expect(Object.fromEntries(odhadVymer(PODLAHY).map((v) => [v.kod, v.hodnota]))).toEqual({
+      steny: '114.4',
+      stropy: '55',
+      podlaha_laminat: '47',
+      dlazba: '0',
+      obklad_120x60: '0',
+      mozaika: '0',
+      malba_zelena: '0',
+    })
+    expect([...odhadVymer(KUCHYNA), ...odhadVymer(PODLAHY)].every((v) => v.dovod.length > 0)).toBe(true)
   })
 
   it('základ plánu zo vzoru: jedna dávka nad prázdnym rozpočtom, výmery s väzbami, vypnuté moduly bez položiek', () => {
@@ -105,6 +178,10 @@ describe('sprievodca – deterministický základ bez AI', () => {
     expect(o.bezCeny).toBeGreaterThan(0)
     const g = zakladPlanu(GARZONKA, prazdny(), vzorovaZakazka(), noveId)
     expect(odhadSumy(g.rozpocet, 'zariadenie').rozptylPercent).toBe('10')
+    const k = zakladPlanu(KUCHYNA, prazdny(), vzorovaZakazka(), noveId)
+    expect(Number(odhadSumy(k.rozpocet, 'kuchyna').rozptylPercent)).toBeGreaterThanOrEqual(15)
+    const p = zakladPlanu(PODLAHY, prazdny(), vzorovaZakazka(), noveId)
+    expect(odhadSumy(p.rozpocet, 'podlahy').rozptylPercent).toBe('10')
     expect(odhadSumy(prazdny(), 'kompletna')).toMatchObject({ bezDph: '0.00', rozptylPercent: '0' })
   })
 

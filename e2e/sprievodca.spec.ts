@@ -98,7 +98,7 @@ test.describe('formulár', () => {
     const navrhy = (kluc: string) => page.locator(`[data-w="navrhy-${kluc}"]`)
     await expect(navrhy('typ')).toHaveAccessibleName('Návrhy – Typ objektu')
     await expect(navrhy('typ').getByRole('button')).toHaveText(['Byt', 'Rodinný dom', 'Nebytový priestor'])
-    await expect(navrhy('rozsah').getByRole('button')).toHaveText(['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie'])
+    await expect(navrhy('rozsah').getByRole('button')).toHaveText(['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Kuchyňa', 'Podlahy a maľovanie', 'Iba zariadenie'])
     await expect(navrhy('standard').getByRole('button')).toHaveText(['Základný', 'Stredný', 'Vyšší'])
     await expect(pole(page, 'plocha')).toHaveAttribute('placeholder', 'napr. 68')
     await expect(pole(page, 'poznamka')).toHaveAttribute('placeholder', /^napr\. /)
@@ -125,7 +125,7 @@ test.describe('formulár', () => {
     for (const stitok of ['Typ objektu', 'Rozsah', 'Plocha', 'Výška', 'Izby', 'Kúpeľne', 'WC', 'Štandard', 'Rozpočet klienta', 'Termín', 'Poznámka', 'PDF výkres']) {
       await expect(page.getByLabel(stitok, { exact: false }).first()).toBeVisible()
     }
-    await expect(page.locator('#rz-w-rozsah-moznosti option')).toHaveCount(4)
+    await expect(page.locator('#rz-w-rozsah-moznosti option')).toHaveCount(6)
     await expect(page.getByText('Poznámka a PDF výkres sa posielajú AI asistentovi – neuvádzajte meno, adresu ani kontakty klienta.')).toBeVisible()
 
     await pole(page, 'izby').fill('tri')
@@ -280,6 +280,49 @@ test.describe('AI plán (mock)', () => {
     // aj plán bez AI sa dá použiť: rozcestník novej zákazky s položkami v ponuke
     await zalozRozpocet(page)
     await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).toContainText(/\d+\spolož(ka|ky|iek) v ponuke/)
+    expect(await sumaZakazky()).not.toBe(eur('0'))
+  })
+
+  test('rozsahy Kuchyňa a Podlahy a maľovanie: vlastná šablóna konfigurátorov a výmer, nie kompletná rekonštrukcia', async ({ page }) => {
+    await otvorSprievodcu(page)
+    const navrhy = page.locator('[data-w="navrhy-rozsah"]')
+    // Kuchyňa z návrhu (bez AI = deterministický základ): linka, drez, spotrebiče, inštalácie a obklad – bez podlahy, okien a dverí
+    await vyplnByt(page, { rozsah: undefined, plocha: '12', izby: '', kupelne: '', wc: '', rozpocet: '', poznamka: 'E2E-AI-NEDOSTUPNA' })
+    await navrhy.getByRole('button', { name: 'Kuchyňa', exact: true }).click()
+    await expect(pole(page, 'rozsah')).toHaveValue('Kuchyňa')
+    await expect(navrhy.getByRole('button', { name: 'Kuchyňa', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await vytvorPlan(page)
+    await expect(plan(page)).toContainText('Šablóna podľa rozsahu „Kuchyňa“ a štandardu „stredný“')
+    await expect(plan(page).getByRole('checkbox', { checked: true })).toHaveCount(10)
+    await expect(konfigurator(page, 13, 'Vstavaný nábytok')).toBeChecked()
+    await expect(konfigurator(page, 13, 'Vstavaný nábytok')).toHaveAccessibleDescription('Kuchyňa – kuchynská linka, drez s batériou a spotrebiče.')
+    await expect(konfigurator(page, 14, 'Elektrospotrebiče')).toBeChecked()
+    for (const [cislo, nazovModulu] of [[5, 'Podlaha'], [7, 'Okná'], [11, 'Dvere'], [17, 'Klimatizácie']] as const) {
+      await expect(konfigurator(page, cislo, nazovModulu)).not.toBeChecked()
+    }
+    await expect(konfigurator(page, 5, 'Podlaha')).toHaveAccessibleDescription('Mimo rozsahu kuchyne.')
+    await expect(vymera(page, 'dlazba')).toContainText(/12,00\sm²/)
+    await expect(vymera(page, 'podlaha_laminat')).toContainText(/0,00\sm²/)
+    await expect(plan(page)).toContainText('Kuchynská linka je odhadnutá podľa linky zo vzoru')
+    await expect(plan(page).getByLabel('Názov zákazky')).toHaveValue('Byt 12 m² – Kuchyňa')
+
+    // Podlahy a maľovanie: podlaha, stavebné práce a materiál, réžia; dlažba a obklad sa nemenia
+    await navrhy.getByRole('button', { name: 'Podlahy a maľovanie', exact: true }).click()
+    await pole(page, 'plocha').fill('55')
+    await pole(page, 'izby').fill('2')
+    await vytvorPlan(page)
+    await expect(plan(page)).toContainText('Šablóna podľa rozsahu „Podlahy a maľovanie“')
+    await expect(plan(page).getByRole('checkbox', { checked: true })).toHaveCount(4)
+    await expect(konfigurator(page, 5, 'Podlaha')).toBeChecked()
+    await expect(konfigurator(page, 5, 'Podlaha')).toHaveAccessibleDescription('Podlahy a maľovanie – nová plávajúca podlaha so soklovými lištami.')
+    await expect(konfigurator(page, 3, 'Zdravotechnika')).not.toBeChecked()
+    await expect(konfigurator(page, 13, 'Vstavaný nábytok')).not.toBeChecked()
+    await expect(vymera(page, 'dlazba')).toContainText(/0,00\sm²/)
+    await expect(vymera(page, 'podlaha_laminat')).toContainText(/47,00\sm²/)
+    await expect(plan(page)).toContainText('V odhade chýba demontáž pôvodnej podlahy')
+    // plán sa dá použiť: v novej zákazke sú zapnuté iba konfigurátory z plánu
+    await zalozRozpocet(page)
+    await expect(page.locator('[data-rz="hub"] [data-tile="5"]')).toContainText(/\d+\spolož(ka|ky|iek) v ponuke/)
     expect(await sumaZakazky()).not.toBe(eur('0'))
   })
 

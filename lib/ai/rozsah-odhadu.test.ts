@@ -8,7 +8,7 @@ import { MODULY } from '@/lib/moduly'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { PRIPADY_SPRIEVODCU } from './evaluacie/pripady'
-import { CHYBA_V_ODHADE, koeficient, nasobokVyskytu, noveMnozstvo, PRAVIDLA_MODULOV, poctyOdhadu, popisPoctov, type KontextOdhadu } from './rozsah-odhadu'
+import { CHYBA_V_ODHADE, koeficient, nasobokVyskytu, noveMnozstvo, PRAVIDLA_MODULOV, poctyOdhadu, popisPoctov, pravidloPolozky, type KontextOdhadu } from './rozsah-odhadu'
 import { odhadSumy, overVstupSprievodcu, zakladPlanu } from './sprievodca'
 import type { VstupSprievodcu } from './typy'
 
@@ -39,6 +39,23 @@ describe('zúženie odhadu – dáta a výpočet', () => {
     expect(popisPoctov(poctyOdhadu({ izby: 3, kupelne: 1, wc: 1, plocha: '68' }, 'kompletna'), 'kompletna')).toBe(
       'Kusové položky vzoru (2 izby, kúpeľňa s WC) sú prepočítané na 3 izby, 1 kúpeľňa, 1 WC, 5 interiérových dverí.',
     )
+    // kuchyňa: jedna kuchyňa s drezom; podlahy a maľovanie: iba izby (bez kúpeľní, dverí, okien a rozvodov bytu)
+    expect(poctyOdhadu({ izby: 3, kupelne: 1, wc: 1, plocha: '12' }, 'kuchyna')).toEqual({ izby: 0, kupelne: 0, toalety: 0, dvere: 0, okna: 0, kuchyna: 1, vstup: 0, vodneBody: 1, byt: 0 })
+    expect(poctyOdhadu({ izby: 0, kupelne: 1, wc: 1, plocha: '68' }, 'podlahy')).toEqual({ izby: 3, kupelne: 0, toalety: 0, dvere: 0, okna: 0, kuchyna: 0, vstup: 0, vodneBody: 0, byt: 0 })
+    expect(popisPoctov(poctyOdhadu({ izby: 0, kupelne: 0, wc: 0, plocha: '12' }, 'kuchyna'), 'kuchyna')).toBe('Kusové položky vzoru (2 izby, kúpeľňa s WC) sú prepočítané na 1 kuchyňa.')
+    expect(popisPoctov(poctyOdhadu({ izby: 2, kupelne: 1, wc: 0, plocha: '55' }, 'podlahy'), 'podlahy')).toBe(
+      'Kusové položky vzoru (2 izby, kúpeľňa s WC) sú prepočítané na 2 izby, bez kúpeľne, WC a dverí.',
+    )
+  })
+
+  it('pravidlo s rozsahom platí iba pri ňom (ostatné rozsahy bez zmeny)', () => {
+    const linka = { predmet: '02_KUCHYNSKÁ LINKA', mj: 'ks', vazba: null, vazbaPrerusena: false, udaje: { miestnost: '1.02' } }
+    expect(pravidloPolozky('vstavany-nabytok', 'Vstavaný nábytok', linka, 'kuchyna').na).toBe('kuchyna')
+    expect(pravidloPolozky('vstavany-nabytok', 'Vstavaný nábytok', linka, 'kompletna').na).toBe('byt')
+    expect(pravidloPolozky('vstavany-nabytok', 'Vstavaný nábytok', linka).na).toBe('byt')
+    const sdk = { predmet: 'Montáž sádrokartónových stropov', mj: 'm2', vazba: 'stropy', vazbaPrerusena: false, udaje: {} }
+    expect(pravidloPolozky('stavba-praca', 'Práce murárske', sdk, 'podlahy').na).toBe('nie')
+    expect(pravidloPolozky('stavba-praca', 'Práce murárske', sdk, 'kupelna').na).toBe('zakazka')
   })
 
   it('koeficienty kategórií', () => {
@@ -146,6 +163,54 @@ describe('zúženie odhadu – tri prípady evaluácií', () => {
     expect(suma(r)).toBeLessThan(13_000)
     expect(z.chyba).toEqual(CHYBA_V_ODHADE.kupelna)
     expect(z.chyba.join(' ')).toMatch(/búranie pôvodného obkladu/)
+  })
+
+  it('kuchyňa: linka zo vzoru (jedna), drez, spotrebiče bez práčky, obklad za linkou a dlažba; nič z kúpeľne, dverí ani okien', () => {
+    const z = plan(pripad('kuchyna'))
+    const r = z.rozpocet
+    const zapnute = r.moduly.filter((m) => m.zapnuty && m.polozky.length > 0).map((m) => m.kod)
+    expect(zapnute).toEqual([
+      'stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia', 'baterie-sanita-obklad-dlazba-radiatory',
+      'drez-bateria-a-vybavenie-kuchyne', 'vstavany-nabytok', 'elektrospotrebice', 'rezijne-naklady',
+    ])
+    expect(polozky(r, 'vstavany-nabytok').map((p) => p.predmet)).toEqual([
+      '02_KUCHYNSKÁ LINKA',
+      'BATÉRIA BLANCO AMBIS',
+      'DREZ BLANCO S VANIČKOU VĽAVO ELON 45 S',
+      'KOŠOVÝ SYSTÉM BLANCO FLEXON II 45/2',
+      'Montáž, vynáška a doprava',
+    ])
+    expect(polozky(r, 'elektrospotrebice').map((p) => p.predmet)).not.toContain('Vstavaná práčka – Electrolux EW7W368SI')
+    expect(najdi(r, 'zdravotechnika', 'Montáž kuchynských drezov')[0]!.mnozstvo).toBe('1')
+    expect(najdi(r, 'zdravotechnika', 'Zapojenie do prevádzky vstavanej umývačky')[0]!.mnozstvo).toBe('1')
+    expect(najdi(r, 'elektroinstalacia', 'zapojenie indukčnej varnej dosky')).toHaveLength(1)
+    // obklad za linkou naviazaný na výmeru (2,5 m²), dlažba na celej podlahe kuchyne
+    expect(najdi(r, 'stavba-praca', 'Montáž obkladu s rozmerom 120 x 60')[0]).toMatchObject({ vazba: 'obklad_120x60', efektivne: '2.5' })
+    expect(najdi(r, 'stavba-praca', 'Pokládka dlažby')[0]).toMatchObject({ vazba: 'dlazba', efektivne: '12' })
+    const vsetky = r.moduly.flatMap((m) => m.polozky.map((p) => p.predmet))
+    for (const nema of ['Závesné WC', 'Sprchový set', 'Vaňa', 'Umývadlo', 'Polička do sprchy', 'Osadenie interiérových dverí', 'Plastové okno', 'Teleso vykurovacie', 'Pokládka plávajúcej podlahy', 'Montáž sádrokartónových stropov', 'Sifon práčkový', 'B16', 'osadenie a výroba rozvádzača', '01_CHODBOVÁ SKRINKA', '06_ŠATNÍKOVÁ SKRIŇA']) {
+      expect(vsetky.some((p) => p.startsWith(nema)), nema).toBe(false)
+    }
+    expect(suma(r)).toBe(15622.06)
+    expect(suma(r)).toBeLessThan(suma(plan(pripad('byt-68')).rozpocet) / 3)
+    expect(z.chyba).toEqual(CHYBA_V_ODHADE.kuchyna)
+    expect(z.pocty).toBe('Kusové položky vzoru (2 izby, kúpeľňa s WC) sú prepočítané na 1 kuchyňa.')
+  })
+
+  it('podlahy a maľovanie: laminát, nivelizácia, penetrácia a maľovanie; bez dlažby, obkladu, sádrokartónu, búrania a inštalácií', () => {
+    const z = plan(pripad('podlahy-malovanie'))
+    const r = z.rozpocet
+    const zapnute = r.moduly.filter((m) => m.zapnuty && m.polozky.length > 0).map((m) => m.kod)
+    expect(zapnute).toEqual(['stavba-praca', 'stavba-material', 'podlaha', 'rezijne-naklady'])
+    expect(najdi(r, 'stavba-praca', 'Pokládka plávajúcej podlahy')[0]).toMatchObject({ vazba: 'podlaha_laminat', efektivne: '47' })
+    expect(najdi(r, 'stavba-praca', 'Maľovanie jednofarebne steny a stropy')[0]).toMatchObject({ vazba: 'malba_biela', efektivne: '169.4' })
+    expect(najdi(r, 'podlaha', 'Podlaha laminátová')[0]!.mnozstvo).toBe('51.5')
+    const vsetky = r.moduly.flatMap((m) => m.polozky.map((p) => p.predmet))
+    for (const nema of ['Pokládka dlažby', 'Špárovanie dlažby', 'Montáž obkladu', 'Montáž sádrokartónových stropov', 'Odstránenie starej omietky', 'Stierkovanie stien', 'Demontáž', 'Murovanie', 'Osadenie interiérových dverí', 'Montáž garniže', 'Koordinácia a kontrola pri kladení dlažby']) {
+      expect(vsetky.some((p) => p.startsWith(nema)), nema).toBe(false)
+    }
+    expect(suma(r)).toBe(5278.51)
+    expect(z.chyba).toEqual(CHYBA_V_ODHADE.podlahy)
   })
 
   it('kusové položky kúpeľne úmerne počtu kúpeľní (byt s 2 kúpeľňami)', () => {

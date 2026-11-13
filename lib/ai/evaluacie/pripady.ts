@@ -1,6 +1,6 @@
 /**
  * Evaluácie AI (PROMPT bod 6): sprievodca pre 3-izbový byt 68 m² (kompletná rekonštrukcia, stredný štandard),
- * garzónku (iba zariadenie) a samostatnú kúpeľňu, príkazy poradcu (Stavba, Batérie a sanita, cieľový zisk vo
+ * garzónku (iba zariadenie), samostatnú kúpeľňu, kuchyňu a podlahy s maľovaním, príkazy poradcu (Stavba, Batérie a sanita, cieľový zisk vo
  * Vstavanom nábytku) a návrh cien s AI vo Vstavanom nábytku. Očakávané konfigurátory a kontroly vyhodnotí
  * `vyhodnotPlan` / `vyhodnotPrikaz` / `vyhodnotCeny`; skript `corepack pnpm ai:evaluacie` ich spustí proti
  * skutočnému API.
@@ -92,6 +92,37 @@ export const PRIPADY_SPRIEVODCU: PripadSprievodcu[] = [
         { kod: 'dlazba', min: 3, max: 8 },
         { kod: 'obklad_120x60', min: 8, max: 40 },
         { kod: 'podlaha_laminat', min: 0, max: 0 },
+      ],
+      minOtazok: 3,
+    },
+  },
+  {
+    kod: 'kuchyna',
+    nazov: 'Kuchyňa v byte (nová linka, spotrebiče, obklad za linkou)',
+    vstup: { typ: 'byt', rozsah: 'kuchyňa', standard: 'stredný', plocha: '12', vyska: '2.6', izby: 0, kupelne: 0, wc: 0, rozpocet: null, termin: null, poznamka: 'nová kuchynská linka so spotrebičmi, drez ostáva na mieste' },
+    ocakavane: {
+      zapnute: ['vstavany-nabytok', 'drez-bateria-a-vybavenie-kuchyne', 'elektrospotrebice', 'zdravotechnika', 'elektroinstalacia', 'rezijne-naklady'],
+      vypnute: ['podlaha', 'okna', 'dvere', 'kovovyroba', 'calunenie', 'klimatizacie'],
+      vymery: [
+        { kod: 'dlazba', min: 6, max: 16 },
+        { kod: 'obklad_120x60', min: 1, max: 8 },
+        { kod: 'podlaha_laminat', min: 0, max: 0 },
+      ],
+      minOtazok: 3,
+    },
+  },
+  {
+    kod: 'podlahy-malovanie',
+    nazov: 'Podlahy a maľovanie v 2-izbovom byte',
+    vstup: { typ: 'byt', rozsah: 'podlahy a maľovanie', standard: 'stredný', plocha: '55', vyska: '2.6', izby: 2, kupelne: 1, wc: 0, rozpocet: null, termin: null, poznamka: '' },
+    ocakavane: {
+      zapnute: ['podlaha', 'stavba-praca', 'stavba-material', 'rezijne-naklady'],
+      vypnute: ['zdravotechnika', 'elektroinstalacia', 'okna', 'baterie-sanita-obklad-dlazba-radiatory', 'dvere', 'vstavany-nabytok', 'elektrospotrebice', 'klimatizacie'],
+      vymery: [
+        { kod: 'podlaha_laminat', min: 35, max: 55 },
+        { kod: 'steny', min: 80, max: 160 },
+        { kod: 'stropy', min: 45, max: 60 },
+        { kod: 'obklad_120x60', min: 0, max: 0 },
       ],
       minOtazok: 3,
     },

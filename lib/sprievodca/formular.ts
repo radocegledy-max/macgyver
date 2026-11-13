@@ -47,11 +47,12 @@ export type DefiniciaPola = {
 /**
  * R35: typ objektu, rozsah a štandard – návrhy hodnôt (dá sa napísať aj iný text; AI dostane text tak, ako je).
  * Rozsah ponúka iba to, pre čo má sprievodca šablónu konfigurátorov (`druhRozsahu` v lib/ai/sprievodca.ts:
- * kompletná, čiastočná, kúpeľňa, iba zariadenie) – iný text sa naplánuje ako kompletná rekonštrukcia.
+ * kompletná, čiastočná, kúpeľňa, kuchyňa, podlahy a maľovanie, iba zariadenie) – iný text sa naplánuje ako kompletná
+ * rekonštrukcia.
  */
 export const MOZNOSTI = {
   typ: ['Byt', 'Rodinný dom', 'Nebytový priestor'],
-  rozsah: ['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie'],
+  rozsah: ['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Kuchyňa', 'Podlahy a maľovanie', 'Iba zariadenie'],
   standard: ['Základný', 'Stredný', 'Vyšší'],
 } as const
 

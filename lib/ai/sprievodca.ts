@@ -100,12 +100,33 @@ export function overVstupSprievodcu(x: unknown): { ok: true; vstup: VstupSprievo
 // Deterministický základ
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Kuchyňa ako súčasť celku („… bytu vrátane kuchyne“, „rekonštrukcia s novou kuchyňou“) – nie samostatná kuchyňa. */
+const KUCHYNA_V_CELKU = /\bbyt|\bdom|celeho|celkov|kuchynou|vratane kuchyn/
+/** Popri kuchyni aj iné miestnosti alebo práce mimo kuchyne – čiastočná rekonštrukcia. */
+const KUCHYNA_A_INE = /izb|spaln|obyvac|chodb|okn|dver|prieck/
+/** Podlahy a maľovanie: zmienka o podlahe, laminátu, vinyle, parketách alebo maľovaní. */
+const POVRCHY = /podlah|malov|malb|laminat|vinyl|parket/
+/** Popri podlahách a maľovaní aj iné práce – čiastočná rekonštrukcia. */
+const POVRCHY_A_INE = /izb|okn|dver|elektr|instal|obklad|kurenie|radiator|sanit|prieck|buran/
 
+/**
+ * Šablóna podľa textu typu a rozsahu (návrh z formulára alebo vlastný text): kúpeľňa, iba zariadenie, čiastočná,
+ * samostatná kuchyňa, podlahy a maľovanie; inak kompletná rekonštrukcia. Kuchyňa alebo podlahy ako súčasť celku
+ * („kompletná rekonštrukcia bytu vrátane kuchyne“) ostávajú kompletnou, spolu s inými prácami („kuchyňa a obývačka“,
+ * „podlahy a nové dvere“, „kuchyňa a podlahy“) čiastočnou rekonštrukciou.
+ */
 export function druhRozsahu(v: VstupSprievodcu): Rozsah {
-  const t = normalizuj(`${v.typ} ${v.rozsah}`)
-  if (t.includes('kupeln') && (v.izby === 0 || normalizuj(v.rozsah).includes('kupeln') || normalizuj(v.typ).includes('kupeln'))) return 'kupelna'
+  const typ = normalizuj(v.typ)
+  const r = normalizuj(v.rozsah)
+  const t = `${typ} ${r}`
+  if (t.includes('kupeln') && (v.izby === 0 || r.includes('kupeln') || typ.includes('kupeln'))) return 'kupelna'
   if (t.includes('zariad') || t.includes('vybaven')) return 'zariadenie'
   if (t.includes('ciastoc')) return 'ciastocna'
+  const kuchyna = typ.includes('kuchyn') || r.includes('kuchyn')
+  const povrchy = POVRCHY.test(r)
+  if (kuchyna && povrchy) return 'ciastocna'
+  if (kuchyna) return KUCHYNA_V_CELKU.test(r) ? 'kompletna' : KUCHYNA_A_INE.test(r) ? 'ciastocna' : 'kuchyna'
+  if (povrchy) return /komplet|vratane/.test(r) ? 'kompletna' : POVRCHY_A_INE.test(r) ? 'ciastocna' : 'podlahy'
   return 'kompletna'
 }
 
@@ -144,6 +165,25 @@ export function sablonaModulov(v: VstupSprievodcu): ModulPlanu[] {
           return mokre ? [true, 'Zákazka má kúpeľňu alebo WC.'] : [false, 'Bez kúpeľne a WC.']
         }
         return [false, 'Pri čiastočnej rekonštrukcii sa predvolene nerieši – zapnite podľa obhliadky.']
+      case 'kuchyna':
+        if (kod === 'vstavany-nabytok' || kod === 'drez-bateria-a-vybavenie-kuchyne' || kod === 'elektrospotrebice') {
+          return [true, 'Kuchyňa – kuchynská linka, drez s batériou a spotrebiče.']
+        }
+        if (kod === 'stavba-praca' || kod === 'stavba-material') return [true, 'Kuchyňa – úprava stien, obklad za linkou, dlažba a maľovanie.']
+        if (kod === 'zdravotechnika') return [true, 'Kuchyňa – voda a odpad pre drez a umývačku riadu.']
+        if (kod === 'elektroinstalacia') return [true, 'Kuchyňa – prívod pre varnú dosku a zásuvky pre spotrebiče.']
+        if (kod === 'baterie-sanita-obklad-dlazba-radiatory') return [true, 'Kuchyňa – obklad za linkou a dlažba (materiál).']
+        if (kod === 'svietidla') return [true, 'Kuchyňa – osvetlenie miestnosti a pracovnej dosky.']
+        if (kod === 'kamenarstvo') return [false, 'Kamennú pracovnú dosku zapnite, ak ju návrh kuchyne má.']
+        if (kod === 'mobiliar') return [false, 'Jedálenský stôl a stoličky – zapnite, ak sa riešia.']
+        return [false, 'Mimo rozsahu kuchyne.']
+      case 'podlahy':
+        if (kod === 'podlaha') return [true, 'Podlahy a maľovanie – nová plávajúca podlaha so soklovými lištami.']
+        if (kod === 'stavba-praca') return [true, 'Podlahy a maľovanie – nivelizácia, pokládka podlahy, penetrácia a maľovanie stien a stropov.']
+        if (kod === 'stavba-material') return [true, 'Podlahy a maľovanie – nivelizačná hmota a farby.']
+        if (kod === 'baterie-sanita-obklad-dlazba-radiatory') return [false, 'Dlažba sa predvolene nemení – zapnite, ak sa mení aj dlažba.']
+        if (kod === 'dvere') return [false, 'Dvere sa predvolene nemenia – skrátenie dverí po novej podlahe doplňte podľa obhliadky.']
+        return [false, 'Mimo rozsahu podláh a maľovania.']
       case 'kompletna':
         if (kod === 'zdravotechnika' || kod === 'baterie-sanita-obklad-dlazba-radiatory') {
           return mokre ? [true, 'Kompletná rekonštrukcia s kúpeľňou alebo WC.'] : [false, 'Bez kúpeľne a WC.']
@@ -178,6 +218,30 @@ export function odhadVymer(v: VstupSprievodcu): { kod: string; hodnota: Cislo; d
       { kod: 'obklad_120x60', hodnota: r1(steny.times('0.75')), dovod: 'Obklad ≈ ¾ plochy stien (obvod × výška).' },
       { kod: 'mozaika', hodnota: '2.5', dovod: 'Mozaika v sprchovom kúte (typicky 2 – 3 m²).' },
       { kod: 'malba_zelena', hodnota: '0', dovod: 'Farebná stena sa v kúpeľni nepredpokladá.' },
+    ]
+  }
+  if (rozsah === 'kuchyna') {
+    const obvod = P.sqrt().times(4)
+    return [
+      { kod: 'steny', hodnota: r1(obvod.times(h).times('0.8')), dovod: 'Steny kuchyne ≈ obvod × výška × 0,8 (bez otvorov a obkladu); plocha = podlaha kuchyne.' },
+      { kod: 'stropy', hodnota: r1(P), dovod: 'Strop = podlahová plocha kuchyne.' },
+      { kod: 'podlaha_laminat', hodnota: '0', dovod: 'V kuchyni sa predpokladá dlažba, nie laminát.' },
+      { kod: 'dlazba', hodnota: r1(P), dovod: 'Dlažba na celej podlahe kuchyne.' },
+      { kod: 'obklad_120x60', hodnota: r1(obvod.times('0.3').times('0.6')), dovod: 'Obklad za linkou ≈ dĺžka linky (asi 30 % obvodu kuchyne) × výška 0,6 m.' },
+      { kod: 'mozaika', hodnota: '0', dovod: 'Mozaika sa v kuchyni nepredpokladá.' },
+      { kod: 'malba_zelena', hodnota: '0', dovod: 'Farebnú stenu doplňte podľa návrhu interiéru.' },
+    ]
+  }
+  if (rozsah === 'podlahy') {
+    const dlazba = D_MIN(P.times('0.3'), d(String(v.kupelne)).times(5).plus(d(String(v.wc)).times('1.5')).plus('3'))
+    return [
+      { kod: 'steny', hodnota: r1(P.times(h).times('0.8')), dovod: 'Steny na maľovanie ≈ plocha × výška × 0,8 (bez otvorov a obkladu).' },
+      { kod: 'stropy', hodnota: r1(P), dovod: 'Stropy na maľovanie = podlahová plocha.' },
+      { kod: 'podlaha_laminat', hodnota: r1(P.minus(dlazba)), dovod: 'Nová podlaha = plocha bez dlažby, ktorá ostáva (≈ 5 m² na kúpeľňu, 1,5 m² na WC a 3 m² chodba / kuchyňa).' },
+      { kod: 'dlazba', hodnota: '0', dovod: 'Dlažba sa nemení.' },
+      { kod: 'obklad_120x60', hodnota: '0', dovod: 'Obklad sa nemení.' },
+      { kod: 'mozaika', hodnota: '0', dovod: 'Obklad sa nemení.' },
+      { kod: 'malba_zelena', hodnota: '0', dovod: 'Farebnú stenu doplňte podľa želania klienta.' },
     ]
   }
   const dlazba = D_MIN(P.times('0.3'), d(String(v.kupelne)).times(5).plus(d(String(v.wc)).times('1.5')).plus(rozsah === 'zariadenie' ? '0' : '3'))
@@ -232,7 +296,7 @@ function operacieModuluZoVzoru(
   for (const s of sekcie) {
     const prva = polozkySekcie(s.id)[0]
     if (!prva) continue
-    const pravidlo = pravidloPolozky(kod, s.nazov, prva)
+    const pravidlo = pravidloPolozky(kod, s.nazov, prva, odhad.rozsah)
     if (pravidlo.vyskyty) podlaPravidla.set(pravidlo, [...(podlaPravidla.get(pravidlo) ?? []), s.id])
   }
   for (const ids of podlaPravidla.values()) ids.forEach((id, i) => vyskyty.set(id, { poradie: i, pocet: ids.length }))
@@ -241,7 +305,7 @@ function operacieModuluZoVzoru(
     const nove: Operacia[] = []
     const sekciaId = noveId()
     for (const p of polozkySekcie(s.id)) {
-      const pravidlo = pravidloPolozky(kod, s.nazov, p)
+      const pravidlo = pravidloPolozky(kod, s.nazov, p, odhad.rozsah)
       const k = koeficientPravidla(pravidlo, odhad)
       const vyskyt = pravidlo.vyskyty ? vyskyty.get(s.id) : undefined
       const koef = vyskyt ? d(String(nasobokVyskytu(vyskyt.poradie, vyskyt.pocet, k))) : k
@@ -334,7 +398,7 @@ export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpoce
 // Odhad sumy (engine)
 // ---------------------------------------------------------------------------------------------------------------
 
-const MIN_ROZPTYL: Record<Rozsah, string> = { kompletna: '15', ciastocna: '15', kupelna: '15', zariadenie: '10' }
+const MIN_ROZPTYL: Record<Rozsah, string> = { kompletna: '15', ciastocna: '15', kupelna: '15', zariadenie: '10', kuchyna: '15', podlahy: '10' }
 
 function skalujVymery(r: Rozpocet, koef: string): Rozpocet {
   return { ...r, vymery: r.vymery.map((v) => (v.vyraz === null && v.hodnota !== null ? { ...v, hodnota: naPresnost(cislo(d(v.hodnota).times(koef)), 'vymera') } : v)) }
@@ -383,6 +447,19 @@ const ZAKLADNE_OTAZKY: Record<Rozsah, string[]> = {
   ciastocna: ['Ktoré miestnosti sa rekonštruujú?', 'Menia sa podlahy v celom byte alebo iba v časti?', 'Robí sa aj elektroinštalácia, alebo iba povrchy?'],
   zariadenie: ['Je k dispozícii návrh interiéru alebo výber spotrebičov?', 'Aké sú rozmery kuchyne a výklenkov pre vstavaný nábytok?', 'Ostávajú svietidlá, alebo sa menia všetky?'],
   kupelna: ['Mení sa vaňa za sprchový kút?', 'Menia sa rozvody vody a odpady?', 'Aký obklad a dlažba (formát, výška obkladu)?', 'Je potrebné nové vetranie?'],
+  kuchyna: [
+    'Mení sa rozloženie kuchyne – presúva sa drez, varná doska alebo digestor?',
+    'Je k dispozícii návrh kuchynskej linky (rozmery, materiály, pracovná doska)?',
+    'Ktoré spotrebiče sú nové a ktoré ostávajú?',
+    'Mení sa obklad za linkou a dlažba v kuchyni?',
+    'Treba nové zásuvky alebo prívod pre varnú dosku a rúru?',
+  ],
+  podlahy: [
+    'V ktorých miestnostiach sa mení podlaha a čo je pod pôvodnou (koberec, PVC, parkety, betón)?',
+    'Treba podklad vyrovnať nivelizáciou?',
+    'Maľujú sa steny aj stropy a v akých farbách?',
+    'Sú na stenách praskliny alebo pleseň, ktoré treba pred maľovaním opraviť?',
+  ],
 }
 
 const ZAKLADNE_KROKY = [
