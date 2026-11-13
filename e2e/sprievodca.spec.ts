@@ -182,12 +182,19 @@ test.describe('AI plán (mock)', () => {
     await expect(plan(page).getByLabel('Názov zákazky')).toHaveValue('Byt 68 m² – kompletná rekonštrukcia')
     await zalozRozpocet(page)
 
-    // rozcestník novej zákazky: vypnuté moduly stlmené so „Zapnúť“ (R31), súčet z enginu nad uloženými dátami
+    // rozcestník novej zákazky: vypnuté moduly stlmené so „Zapnúť“ (R31), žiadne sumy; súčet z enginu nad uloženými
+    // dátami ukáže Zhrnutie (dlaždica Zhrnutie a späť – rozcestník aj hláška plánu ostávajú)
     const zapnut = page.locator('[data-rz="hub"]').getByRole('button', { name: /^Zapnúť / })
     await expect(zapnut).toHaveCount(3)
     for (const m of ['Mobiliár', 'Čalúnenie', 'Klimatizácie']) await expect(page.getByRole('button', { name: `Zapnúť ${m}` })).toBeVisible()
-    await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).not.toContainText('vypnutý')
-    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne(await sumaZakazky()))
+    await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).not.toContainText('Vypnutý')
+    await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).toContainText(/\d+\spolož(ka|ky|iek) v ponuke/)
+    await expect(page.locator('[data-rz="hub"]')).not.toContainText('€')
+    await page.locator('[data-rz="hub"] [data-tile="19"]').click()
+    await expect(page).toHaveURL(/\/zhrnutie$/)
+    await expect(page.locator('[data-rz="zhrnutie"] [data-stat="Spolu bez DPH"] p').nth(1)).toHaveText(presne(await sumaZakazky()))
+    await page.getByRole('button', { name: /^Rozcestník/ }).click()
+    await expect(page).toHaveURL(/\/$/)
 
     // výmery podľa plánu v Stavbe
     await page.locator('[data-rz="hub"] [data-tile="1"]').click()
@@ -204,14 +211,17 @@ test.describe('AI plán (mock)', () => {
     await vytvorPlan(page)
     const odhad = (await plan(page).locator('[data-rz="odhad-sumy"]').innerText()).split('±')[0]?.trim() ?? ''
     await zalozRozpocet(page)
-    // bez zmeny konfigurátorov je súčet zákazky presne stred odhadu z plánu
-    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne(odhad))
+    // bez zmeny konfigurátorov je súčet zákazky presne stred odhadu z plánu (engine nad uloženými dátami)
+    expect(await sumaZakazky()).toBe(odhad)
+    await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).toContainText(/\d+\spolož(ka|ky|iek) v ponuke/)
 
     const hlaska = page.locator('[data-rz="hlaska-planu"]')
     await hlaska.getByRole('button', { name: 'Späť' }).click()
     await expect(hlaska).toContainText('Plán je vrátený – rozpočet je prázdny.')
     await expect(hlaska).toHaveAttribute('data-stav', 'vratene')
-    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne('0,00 €'))
+    // prázdny rozpočet: v žiadnom konfigurátore nič, ponuka prázdna
+    await expect(page.locator('[data-rz="hub"] [data-stav="nic"]')).toHaveCount(18)
+    await expect(page.locator('[data-rz="hub"] [data-tile="ponuka"]')).toContainText('Zatiaľ nič v ponuke')
     const z = await zakazkaPodlaNazvu(nazov)
     expect(z, 'zákazka ostala (prázdna, aktívna)').not.toBeNull()
     const r = await rozpocetZakazky(z!.zakazkaId)
@@ -222,7 +232,7 @@ test.describe('AI plán (mock)', () => {
     // po obnovení stránky: prázdna zákazka ostáva aktívna, hláška už nie je
     await page.reload()
     await pockajNaHydrataciu(page)
-    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne('0,00 €'))
+    await expect(page.locator('[data-rz="hub"] [data-stav="nic"]')).toHaveCount(18)
     await expect(hlaska).toBeEmpty()
     if (sirka(page) >= 1440) await expect(page.locator('header').getByRole('link', { name: new RegExp(nazov.slice(0, 30)) })).toBeVisible()
   })
@@ -242,9 +252,10 @@ test.describe('AI plán (mock)', () => {
     await expect(konfigurator(page, 17, 'Klimatizácie')).toHaveAccessibleDescription('Klimatizácia iba pri vyššom štandarde alebo na želanie.')
     await expect(vymera(page, 'malba_zelena')).toContainText(/0,00\sm²/)
     await expect(plan(page).locator('ol').last().locator('li')).toHaveCount(5)
-    // aj plán bez AI sa dá použiť
+    // aj plán bez AI sa dá použiť: rozcestník novej zákazky s položkami v ponuke
     await zalozRozpocet(page)
-    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne(await sumaZakazky()))
+    await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).toContainText(/\d+\spolož(ka|ky|iek) v ponuke/)
+    expect(await sumaZakazky()).not.toBe(eur('0'))
   })
 
   test('PDF výkres sa odošle s formulárom a AI (mock) z neho odhadne plochu stien', async ({ page }) => {

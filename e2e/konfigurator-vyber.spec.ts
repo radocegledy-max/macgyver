@@ -409,11 +409,12 @@ test.describe('preskoky a pohľady', () => {
     zakazky.push(zakazkaId)
   })
 
-  test('„Zostáva doriešiť“ otvorí Konfigurátor na kroku položky bez ceny, zvýrazní ju a dá focus do Nákup / MJ', async ({ page }) => {
+  test('kontrola pred odoslaním (Ponuka) otvorí Konfigurátor na kroku položky bez ceny, zvýrazní ju a dá focus do Nákup / MJ', async ({ page }) => {
     test.setTimeout(90_000)
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
     await expect(page).toHaveURL(/\/$/)
-    await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
+    await otvorStranku(page, '/ponuka')
+    await page.locator('[data-rz="brzdy-ponuky"]').getByRole('button', { name: /^Doplniť – Stavba – práca/ }).click()
     await expect(page).toHaveURL('/modul/stavba-praca')
     await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'konfigurator')
     await expect(krok(page, /^02 Práce murárske/)).toHaveAttribute('aria-current', 'step')

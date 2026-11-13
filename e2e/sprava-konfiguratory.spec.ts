@@ -19,6 +19,8 @@ const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'funk�
 const dlazdica = (page: Page, cislo: number) => page.locator(`[data-rz="hub"] [data-tile="${cislo}"]`)
 const dlazdiceSkupiny = (page: Page, skupina: string) =>
   page.locator(`[data-rz="hub"] [data-group="${skupina}"] [data-tile]`).evaluateAll((el) => el.map((x) => Number(x.getAttribute('data-tile'))))
+/** dlaždice konfigurátorov 1–18 (bez dlaždíc-akcií Zhrnutie a Ponuka pre klienta) */
+const dlazdiceKonfiguratorov = (page: Page) => page.locator('[data-rz="hub"] [data-tile]:not([data-tile="19"]):not([data-tile="ponuka"])')
 const riadkySkupiny = (page: Page, skupina: string) =>
   page.locator(`[data-skupina="${skupina}"] [data-konfigurator]`).evaluateAll((el) => el.map((x) => x.getAttribute('data-konfigurator')))
 const stav = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ }).first()
@@ -84,7 +86,7 @@ test.describe('Admin', () => {
     zakazky.push(vzor)
 
     await otvorZakazku(page, prazdna)
-    await expect(page.locator('[data-rz="hub"] [data-tile]')).toHaveCount(19)
+    await expect(dlazdiceKonfiguratorov(page)).toHaveCount(18)
     expect(await dlazdiceSkupiny(page, 'stavba')).toEqual([1, 2, 3, 4, 17])
 
     // Správa → Konfigurátory: skryť Mobiliár, Klimatizácie o miesto vyššie (klávesnicou)
@@ -104,11 +106,13 @@ test.describe('Admin', () => {
 
     // rozcestník prázdnej zákazky: Mobiliár zmizol, Klimatizácie pred Elektroinštaláciou; čísla sa nemenia
     await otvorZakazku(page, prazdna)
-    await expect(page.locator('[data-rz="hub"] [data-tile]')).toHaveCount(18)
+    await expect(dlazdiceKonfiguratorov(page)).toHaveCount(17)
     await expect(dlazdica(page, 16)).toHaveCount(0)
     expect(await dlazdiceSkupiny(page, 'stavba')).toEqual([1, 2, 3, 17, 4])
     await expect(dlazdica(page, 17)).toContainText('17')
-    await expect(page.getByRole('group', { name: 'Filter konfigurátorov' })).toContainText(/Všetky\s*17/)
+    // dlaždice-akcie na konci ostávajú
+    await expect(dlazdica(page, 19)).toBeVisible()
+    await expect(page.locator('[data-rz="hub"] [data-tile="ponuka"]')).toBeVisible()
 
     // zákazka s položkami v Mobiliári: dlaždica ostane s tichým označením
     await otvorZakazku(page, vzor)
@@ -125,7 +129,7 @@ test.describe('Admin', () => {
     await expect(page.locator('[data-rz="zoznam-konfiguratorov"][aria-busy="true"]')).toHaveCount(0)
     await expect(page.locator('[data-rz="pocet-konfiguratorov"]')).toContainText('všetky na rozcestníku')
     await otvorZakazku(page, vzor)
-    await expect(page.locator('[data-rz="hub"] [data-tile]')).toHaveCount(19)
+    await expect(dlazdiceKonfiguratorov(page)).toHaveCount(18)
     expect(await dlazdiceSkupiny(page, 'stavba')).toEqual([1, 2, 3, 4, 17])
     await expect(page.locator('[data-rz="hub"] [data-rz="skryta"]')).toHaveCount(0)
   })
