@@ -189,26 +189,18 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
 
       {strana.pocetStran > 1 && (
         <nav aria-label="Stránkovanie histórie" className="mt-6 flex flex-wrap items-center gap-3">
-          {strana.strana > 1 ? (
+          {strana.strana > 1 && (
             <Link href={adresaHistorie(cesta, vybrane, strana.strana - 1)} scroll={false} className={buttonClass({ variant: 'secondary', size: 'md' })}>
               Novšie
             </Link>
-          ) : (
-            <span aria-hidden="true" className={buttonClass({ variant: 'secondary', size: 'md', className: 'opacity-50' })}>
-              Novšie
-            </span>
           )}
           <span className="text-sm text-ink-2 num">
             Strana {strana.strana} z {strana.pocetStran}
           </span>
-          {strana.strana < strana.pocetStran ? (
+          {strana.strana < strana.pocetStran && (
             <Link href={adresaHistorie(cesta, vybrane, strana.strana + 1)} scroll={false} className={buttonClass({ variant: 'secondary', size: 'md' })}>
               Staršie
             </Link>
-          ) : (
-            <span aria-hidden="true" className={buttonClass({ variant: 'secondary', size: 'md', className: 'opacity-50' })}>
-              Staršie
-            </span>
           )}
         </nav>
       )}

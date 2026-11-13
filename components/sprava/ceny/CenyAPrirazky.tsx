@@ -181,7 +181,7 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
         {textVlastnych(konfiguratory)}
       </p>
       <div data-rz="prirazky-konfiguratorov">
-        <BoxTabulky nazov="Prirážky konfigurátorov" className="mt-3">
+        <BoxTabulky nazov="Tabuľka prirážok konfigurátorov" className="mt-3">
           <table className={cx(TABULKA.tabulka, 'min-w-[30rem]')} aria-label="Prirážky konfigurátorov">
             <thead>
               <tr>

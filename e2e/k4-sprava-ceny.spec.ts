@@ -263,7 +263,7 @@ test.describe('rozloženie', () => {
     await expect(page.locator('[data-rz="prirazky-konfiguratorov"] [data-konfigurator]')).toHaveCount(18)
     await overBezPretecenia(page)
     // posuvný box tabuľky (časť stránky s tým istým nadpisom je tiež „region“)
-    const box = page.locator('[data-rz="prirazky-konfiguratorov"]').getByRole('region', { name: 'Prirážky konfigurátorov' })
+    const box = page.locator('[data-rz="prirazky-konfiguratorov"]').getByRole('region', { name: 'Tabuľka prirážok konfigurátorov' })
     await expect(box).toBeVisible()
     if ((page.viewportSize()?.width ?? 0) < 768) {
       expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
