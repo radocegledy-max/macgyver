@@ -208,7 +208,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
           />
           <TextSpravy
             popis="Krátky popis"
-            rows={2}
+            rows={3}
             value={f.popis}
             maxLength={MAX_POPIS_ZOSTAVY + 20}
             onChange={(e) => {
