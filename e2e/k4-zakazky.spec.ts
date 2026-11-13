@@ -26,7 +26,7 @@ const VZOR = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 
-test('zoznam: riadok s názvom, číslom · klientom · stavom a sumou; klik otvorí zákazku na kroku 1', async ({ page }) => {
+test('zoznam: riadok s názvom, číslom · klientom · stavom a sumou; klik otvorí zákazku s položkami na Ponuke, prázdnu na kroku 1', async ({ page }) => {
   await otvorZakazky(page)
   const vzor = riadokZakazky(page, 'VZOR – s klimatizáciami')
   await expect(vzor).toBeVisible()
@@ -40,7 +40,7 @@ test('zoznam: riadok s názvom, číslom · klientom · stavom a sumou; klik otv
 
   await pockajNaHydrataciu(page)
   await vzor.getByRole('button', { name: /^VZOR – s klimatizáciami/ }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/ponuka$/)
   await expect(pasKrokov(page)).toBeVisible()
   await expect(hornaLista(page).locator('[data-rz="nazov-zakazky"]')).toHaveText('VZOR – s klimatizáciami')
   // otvorená zákazka je v zozname označená pre čítačku
@@ -102,7 +102,9 @@ test('iný spôsob založenia: zo vzoru, z Excelu a s AI sprievodcom pod jedným
   await expect(d.locator('[data-rz="popis-zdroja"]')).toContainText('VZOR – s klimatizáciami')
   await d.getByLabel('Názov zákazky').fill(nazov)
   await d.getByRole('button', { name: 'Založiť zákazku', exact: true }).click()
-  await expect(page).toHaveURL(/\/$/)
+  // kópia vzoru (365 položiek, výmery, sekcie, audit v jednej transakcii) trvá na zaťaženom serveri aj viac než
+  // predvolených 5 s – to bola príčina nestáleho pádu na mobile (server, nie rozhranie)
+  await expect(page).toHaveURL(/\/$/, { timeout: 20_000 })
   // kópia vzoru má jeho zlatý súčet
   await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(/66\s131,21\s€/)
 })

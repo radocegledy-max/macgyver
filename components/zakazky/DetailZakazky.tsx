@@ -14,7 +14,7 @@ import type { PrehladVerzie, PrehladZakazky } from '@/lib/data/typy'
 import { archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import { TRASY } from '@/lib/moduly'
 import { nazovStavu, textZmenyZakazky } from '@/lib/pohlady/evidencia'
-import { kartaZakazky } from '@/lib/pohlady/zakazky'
+import { cielOtvorenia, kartaZakazky } from '@/lib/pohlady/zakazky'
 import { DialogZmenyStavu } from './StavZakazky'
 import { UpravaZakazky } from './UpravaZakazky'
 import { VerzieZakazky } from './VerzieZakazky'
@@ -111,7 +111,7 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
         akcie={
           !archivovana && (
             // obyčajný odkaz (bez prefetch) – trasa otvorit zapíše cookie aktívnej zákazky
-            <a href={TRASY.otvoritZakazku(z.id)} className={buttonClass({ variant: 'primary' })}>
+            <a href={TRASY.otvoritZakazku(z.id, cielOtvorenia(karta.bezDph) === 'ponuka' ? { ciel: 'ponuka' } : {})} className={buttonClass({ variant: 'primary' })}>
               Otvoriť zákazku
               <Icon name="sipkaVpravo" />
             </a>

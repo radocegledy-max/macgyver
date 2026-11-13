@@ -12,7 +12,7 @@ import { MarkupControl } from '../MarkupControl'
 import { UpozorneniePrirazky } from '../UpozorneniePrirazky'
 
 /** Tichý odkaz v riadku stavu (skok na položku bez ceny, prirážka): cieľ dotyku 44 px bez zvýšenia riadku. */
-const ODKAZ = '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 align-middle font-semibold underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2'
+const ODKAZ = '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 align-baseline font-semibold underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2'
 
 /**
  * Spodná lišta skladania (Koncept 3 §4.4): Späť (predošlý krok → posledný krok predošlého konfigurátora → Výmery),

@@ -15,7 +15,7 @@ import type { PrehladZakazky as Zakazka } from '@/lib/data/typy'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { FILTRE_EVIDENCIE, poctyEvidencie, textPrazdnehoVyberu, vyberZakazky, zoradZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
-import { kartaZakazky } from '@/lib/pohlady/zakazky'
+import { cielOtvorenia, kartaZakazky, type KartaZakazky } from '@/lib/pohlady/zakazky'
 import { NovaZakazka, type ZdrojZakazky } from './NovaZakazka'
 import { popisRiadkuZakazky, RiadokZakazky } from './RiadokZakazky'
 
@@ -72,13 +72,14 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
     [karty, sFiltrom, filter, odlozenyDopyt],
   )
 
-  const otvor = async (zakazkaId: string, aktivna: boolean) => {
+  // zákazka s ocenenými položkami sa otvorí na Ponuke (kde pokračovať je tam vidieť), prázdna na kroku 1
+  const otvor = async (k: KartaZakazky) => {
     setHlasenie({ druh: 'pracuje', text: 'Otvára sa zákazka…' })
-    if (!aktivna) {
-      const v = await aktivujZakazku(zakazkaId)
+    if (!k.aktivna) {
+      const v = await aktivujZakazku(k.id)
       if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     }
-    router.push(TRASY.konfiguratory)
+    router.push(cielOtvorenia(k.bezDph) === 'ponuka' ? TRASY.ponuka : TRASY.konfiguratory)
   }
 
   const obnov = async (zakazkaId: string, nazov: string) => {
@@ -106,7 +107,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
         nazov: k.nazov,
         druh: k.aktivna ? 'Zákazka · otvorená' : 'Zákazka',
         skupina: 'rezia',
-        ciel: { akcia: () => void otvor(k.id, k.aktivna) },
+        ciel: { akcia: () => void otvor(k) },
       },
       { id: `detail-${k.id}`, tag: '≡', nazov: `Údaje a verzie – ${k.nazov}`, druh: 'Zákazka', skupina: 'rezia', odZnakov: 1, ciel: { href: TRASY.zakazka(k.id) } },
     ])
@@ -184,7 +185,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
               key={k.id}
               karta={k}
               upravy={upravy}
-              onOtvor={() => void otvor(k.id, k.aktivna)}
+              onOtvor={() => void otvor(k)}
               zaneprazdnena={pracuje}
               onHlasenie={setHlasenie}
               onArchivuj={() => void archivuj(k.id, k.nazov)}

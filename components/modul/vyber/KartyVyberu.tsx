@@ -214,7 +214,7 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
       <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
         {naviazana ? (
           <span data-rz="vazba-karty" className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent">
-            <span className="min-w-0 truncate font-medium">z výmery {spolocne.nazovVymery(p.vazba as string)}</span>
+            <span className="min-w-0 py-1.5 font-medium leading-5 wrap-break-word">z výmery {spolocne.nazovVymery(p.vazba as string)}</span>
             <span className="ml-2 shrink-0 font-semibold whitespace-nowrap num">
               {fq(v.mnozstvo, p.mj) || '—'}
               {NB}
@@ -247,7 +247,8 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
           />
         )}
         <span className="ml-auto text-right">
-          <span className={cx('block font-bold whitespace-nowrap num', v.mimoSuctu && 'text-ink-3')}>{v.bezCeny ? <Chip tone="missing">bez ceny</Chip> : eur(v.predaj)}</span>
+          {/* bez ceny: štítok je už pri cene karty a „Doplniť cenu“ pod ňou – suma riadku iba tichá pomlčka */}
+          <span className={cx('block font-bold whitespace-nowrap num', (v.mimoSuctu || v.bezCeny) && 'text-ink-3')}>{v.bezCeny ? '—' : eur(v.predaj)}</span>
           {inaCena && (
             <span className="block text-xs leading-4 text-ink-2 whitespace-nowrap num">
               × {eur(v.predajMj)}

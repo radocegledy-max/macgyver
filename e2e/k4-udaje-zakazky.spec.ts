@@ -31,7 +31,7 @@ async function otvorUdaje(page: Page, id: string) {
   await expect(detail(page)).toBeVisible()
 }
 
-test('hlavička: z lišty zákazky cez názov; ← Zákazky, číslo a stav slovom, jediný hlavný čin „Otvoriť zákazku“ → krok 1', async ({ page }, testInfo) => {
+test('hlavička: z lišty zákazky cez názov; ← Zákazky, číslo a stav slovom, jediný hlavný čin „Otvoriť zákazku“ → Ponuka (zákazka má položky)', async ({ page }, testInfo) => {
   const nazov = nazovZakazky(ZAKLAD, testInfo)
   const id = await zalozZakazkuPonuky(nazov, { konfiguratory: ['okna'], klient: 'Oľga Údajová', adresa: 'Údajová 4, Prešov' })
   await otvorZakazku(page, id, 4)
@@ -48,9 +48,10 @@ test('hlavička: z lišty zákazky cez názov; ← Zákazky, číslo a stav slov
   await expect(verzie(page).locator('li[data-verzia="1"]')).toContainText(suma(vysledok.dph.zaklad))
   await bezVodorovnehoPosuvu(page)
   const otvorit = detail(page).getByRole('link', { name: 'Otvoriť zákazku' })
-  await expect(otvorit).toHaveAttribute('href', `/zakazky/${id}/otvorit`)
+  // zákazka s ocenenými položkami sa otvorí na Ponuke (tam je vidieť, kde pokračovať)
+  await expect(otvorit).toHaveAttribute('href', `/zakazky/${id}/otvorit?ciel=ponuka`)
   await otvorit.click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/ponuka$/)
   await expect(pasKrokov(page)).toBeVisible()
 })
 

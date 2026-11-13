@@ -19,7 +19,7 @@ export type RiadokZakazkyProps = {
   karta: KartaZakazky
   /** rola smie meniť stav a archivovať (Admin, Rozpočtár) */
   upravy: boolean
-  /** klik na riadok: aktivuje zákazku a otvorí krok 1 */
+  /** klik na riadok: aktivuje zákazku a otvorí ju tam, kde pokračovať (`cielOtvorenia`) */
   onOtvor: () => void
   zaneprazdnena: boolean
   onHlasenie: (h: Hlasenie | null) => void
@@ -29,7 +29,7 @@ export type RiadokZakazkyProps = {
 
 /**
  * Riadok zoznamu Zákaziek (Koncept 3 §4.1, predloha `.zr`): názov, pod ním číslo · klient · stav slovom, vpravo suma
- * bez DPH a šípka. Klik otvorí zákazku (aktivuje ju a otvorí krok 1). Akcie riadku sú v ponuke ⋯: Údaje a verzie
+ * bez DPH a šípka. Klik otvorí zákazku (aktivuje ju; s ocenenými položkami Ponuka, inak krok 1). Akcie v ponuke ⋯: Údaje a verzie
  * (detail zákazky), Zmeniť stav (dialóg s doterajšími potvrdeniami – odoslanie verzie, nová verzia) a Archivovať.
  * Rola Len na čítanie má v ponuke iba Údaje a verzie.
  */

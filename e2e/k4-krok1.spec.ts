@@ -195,7 +195,7 @@ test('nová prázdna zákazka z dialógu: nič nie je vybrané (Ďalej nepustí)
   await zalozZakazkuVUi(page, { nazov: nazovZakazky(ZAKLAD, testInfo) })
   await pockajNaHydrataciu(page)
   expect(await vybraneDlazdice(page)).toEqual([])
-  await expect(spodnaLista(page).stav).toHaveText(/^Vybrané:\s0\skonfigurátorov$/)
+  await expect(spodnaLista(page).stav).toHaveText('Vyberte aspoň jeden konfigurátor')
   await expect(spodnaLista(page).dalej).toBeDisabled()
 
   const obnov = await nastavDlazdiceVSprave({ kamenarstvo: { predvoleneZapnuty: true }, podlaha: { predvoleneZapnuty: true } })
