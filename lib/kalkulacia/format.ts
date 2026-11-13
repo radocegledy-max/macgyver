@@ -78,15 +78,29 @@ export function mjL(mj: string): string {
  * a vstupy Správy.
  */
 export function parseDatum(text: string | null | undefined): string | null {
+  const casti = castiDatumu(text)
+  if (!casti) return null
+  const [r, m, d] = casti
+  const datum = new Date(Date.UTC(r, m - 1, d))
+  if (datum.getUTCFullYear() !== r || datum.getUTCMonth() !== m - 1 || datum.getUTCDate() !== d) return null
+  return datum.toISOString().slice(0, 10)
+}
+
+/** Rok, mesiac a deň z textu v tvare „RRRR-MM-DD“ alebo „D. M. RRRR“ (bez kontroly kalendára); iný tvar → null. */
+function castiDatumu(text: string | null | undefined): [number, number, number] | null {
   const t = String(text ?? '').trim()
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
   const sk = iso ? null : /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(t)
   const casti = iso ? [iso[1], iso[2], iso[3]] : sk ? [sk[3], sk[2], sk[1]] : null
-  if (!casti) return null
-  const [r, m, d] = casti.map(Number) as [number, number, number]
-  const datum = new Date(Date.UTC(r, m - 1, d))
-  if (datum.getUTCFullYear() !== r || datum.getUTCMonth() !== m - 1 || datum.getUTCDate() !== d) return null
-  return datum.toISOString().slice(0, 10)
+  return casti ? (casti.map(Number) as [number, number, number]) : null
+}
+
+/**
+ * Text má tvar dátumu („1. 3. 2027“, „2027-03-01“), aj keď taký deň v kalendári nie je („31. 2. 2027“) – hláška poľa
+ * potom povie „Taký dátum neexistuje.“, nie že je zlý tvar.
+ */
+export function jeTvarDatumu(text: string | null | undefined): boolean {
+  return castiDatumu(text) !== null
 }
 
 /** Dátum „YYYY-MM-DD“ → „D. M. YYYY“; iný text → „“. */

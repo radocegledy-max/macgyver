@@ -6,7 +6,7 @@
 import { z } from '@/lib/zod'
 import { POLIA_UDAJOV_CENNIKA } from '@/lib/cennik/polozka'
 import type { Cislo } from '@/lib/kalkulacia'
-import { parseDatum, parseNum } from '@/lib/kalkulacia/format'
+import { jeTvarDatumu, parseDatum, parseNum } from '@/lib/kalkulacia/format'
 import { cislo, d, D, STO } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import { rozpoctySchema } from '@/lib/nastavenia/vstupy'
@@ -45,7 +45,7 @@ export function datumZTextu(vstup: string): string | null {
 export const datumSchema = z.string().transform((t, ctx) => {
   const datum = datumZTextu(t)
   if (datum === null) {
-    ctx.addIssue({ code: 'custom', message: 'Dátum zadajte v tvare D. M. RRRR alebo RRRR-MM-DD, napríklad 1. 12. 2026.' })
+    ctx.addIssue({ code: 'custom', message: jeTvarDatumu(t) ? 'Taký dátum neexistuje.' : 'Dátum zadajte v tvare D. M. RRRR alebo RRRR-MM-DD, napríklad 1. 12. 2026.' })
     return z.NEVER
   }
   return datum
@@ -142,7 +142,7 @@ export const novaCenaSchema = z
   .transform((c, ctx) => {
     const datum = c.platnostOd === undefined || c.platnostOd.trim() === '' ? null : datumZTextu(c.platnostOd)
     if (c.platnostOd !== undefined && c.platnostOd.trim() !== '' && datum === null) {
-      ctx.addIssue({ code: 'custom', message: 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.' })
+      ctx.addIssue({ code: 'custom', message: jeTvarDatumu(c.platnostOd) ? 'Taký dátum neexistuje.' : 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.' })
       return z.NEVER
     }
     const nakupMj = c.nakupMj ?? null

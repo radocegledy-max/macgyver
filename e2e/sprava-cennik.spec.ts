@@ -208,7 +208,7 @@ test.describe('Admin', () => {
     await platiOd.fill('31.2.2027')
     await platiOd.press('Tab')
     await expect(platiOd).toHaveAttribute('aria-invalid', 'true')
-    await expect(platiOd).toHaveAccessibleDescription('Dátum zadajte v tvare D. M. RRRR, napríklad 1. 3. 2026.')
+    await expect(platiOd).toHaveAccessibleDescription('Taký dátum neexistuje.')
     await expect(panel(page).getByRole('button', { name: 'Vybrať dátum v kalendári' })).toBeFocused()
     const [rok, mesiac, den] = buduca.split('-').map(Number)
     await platiOd.fill(`${den}.${mesiac}.${rok}`)

@@ -39,7 +39,9 @@ obrázky cenníka).
 - **Dátumy** `YYYY-MM-DD` (vstup aj `D. M. RRRR`, `1.3.2027` – `datumZTextu` v `vstupy.ts` volá `parseDatum`
   z `lib/kalkulacia/format.ts`, ten istý ako pole dátumu `components/ui/PoleDatumu`), časy ISO 8601. Platnosť cien sa
   počíta v Europe/Bratislava. Obrazovky posielajú dátum vždy `YYYY-MM-DD` z `PoleDatumu`; formulár cenníka
-  (`PoleDatumuCennika`) odovzdá aj neplatný text (`onNeplatny`), aby ho odmietlo overenie s hláškou pri poli.
+  (`PoleDatumuCennika`) odovzdá aj neplatný text (`onNeplatny`), aby ho odmietlo overenie s hláškou pri poli. Deň,
+  ktorý v kalendári nie je, ale má správny tvar (`jeTvarDatumu` – „31. 2. 2027“), dostane v poli aj vo vstupoch Správy
+  hlášku „Taký dátum neexistuje.“, iný tvar hlášku o tvare.
 - **Súbežná úprava**: úpravy berú voliteľnú `ocakavanaVerzia` (= `verziaRiadku`, ktorú obrazovka zobrazila); keď
   záznam medzitým niekto zmenil, odpoveď je `konflikt` (`konflikt: 'subezna'`) s jeho menom a časom; zmenu
   z naplnenia alebo importu hlási ako „systém (naplnenie / import)“. Bez nej sa neoveruje.

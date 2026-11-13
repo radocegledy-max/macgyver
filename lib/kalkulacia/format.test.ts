@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import { describe, expect, it } from 'vitest'
 
-import { eur, fcislo, fd, fpr, fq, mjL, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli } from './format'
+import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli } from './format'
 
 /** text s „_“ namiesto pevnej medzery – čitateľnejšie očakávania */
 const s = (text: string) => text.replaceAll('_', NB)
@@ -73,6 +73,10 @@ describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
     }
     expect(parseDatum(null)).toBeNull()
     expect(parseDatum(undefined)).toBeNull()
+    // tvar dátumu bez kontroly kalendára: neexistujúci deň má tvar, iný zápis nie
+    for (const t of ['31. 2. 2027', '29.2.2027', '2027-02-30', '0. 1. 2027', '1. 3. 2027', ' 2027-03-01 ']) expect(jeTvarDatumu(t), t).toBe(true)
+    for (const t of ['2027-3-1', '1/3/2027', '1. 3. 27', '1. 3.', '', 'dnes']) expect(jeTvarDatumu(t), t).toBe(false)
+    expect(jeTvarDatumu(null)).toBe(false)
     expect(fd(parseDatum('1.3.2027'))).toBe('1. 3. 2027')
     expect(plural(1, 'položka', 'položky', 'položiek')).toBe(s('1_položka'))
     expect(plural(2, 'položka', 'položky', 'položiek')).toBe(s('2_položky'))
