@@ -59,6 +59,7 @@ const polozka = (x: Partial<PolozkaCennika> = {}): PolozkaCennika => ({
   predajMj: '24',
   pouzitaVZakazkach: 0,
   obrazok: null,
+  pouzitaVZostavach: 0,
   verziaRiadku: 3,
   zmenene: { kedy: '2026-11-01T10:00:00.000Z', kto: 'Admin' },
   ...x,

@@ -22,6 +22,8 @@ export type ZiadostKonfiguratora =
   | { druh: 'upozornenie'; odZaciatku: boolean }
   /** nová položka na konci sekcie (R23, akcia palety) */
   | { druh: 'pridat'; sekciaId: string }
+  /** otvorí panel zostavy v pohľade Konfigurátor (návrat z Výmer zákazky po „Doplniť výmery“) */
+  | { druh: 'zostava'; id: string }
 
 type Spracovatel = { kod: string; fn: (ziadost: ZiadostKonfiguratora) => void }
 type Cakajuca = { kod: string; ziadost: ZiadostKonfiguratora }

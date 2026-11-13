@@ -5,11 +5,13 @@ import { useCallback, useId, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '@/components/ui/Icon'
 import type { Polozka } from '@/lib/kalkulacia'
+import { plural } from '@/lib/kalkulacia/format'
 import {
   aktivnyKrok,
   hladajVKrokoch,
   krokyVyberu,
   obsahKroku,
+  polozkySekcie,
   sekciaPredKrokom,
   zodpovedaDodavatelovi,
   type CielPridania,
@@ -26,8 +28,13 @@ import { TermCard } from '../TermCard'
 import { useDataVyberu } from './DataVyberu'
 import { KartaCennika, KartaMimo, type SpolocneKariet } from './KartyVyberu'
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
+import { oznamCitacke } from '../oznamenie'
+import { PanelZostavy, type VysledokPridaniaZostavy } from './PanelZostavy'
+import { PasZostav, zostavyKroku } from './PasZostav'
 import { PasSuhrnu, SuhrnKonfiguratora } from './SuhrnKonfiguratora'
+import { UlozitAkoZostavu } from './UlozitAkoZostavu'
 import { VlastnaPolozka } from './VlastnaPolozka'
+import { useObchod } from '@/lib/store/react'
 
 /** Odkaz do Správy → Cenník (Admin). */
 const TRASA_CENNIKA = trasaSpravy('cennik')
@@ -41,7 +48,8 @@ const PRAZDNE: readonly Polozka[] = []
  * Bez práva meniť (Čitateľ, odoslaná verzia) iba kroky a vybrané položky.
  */
 export function PohladKonfigurator() {
-  const { kod, upravy, krok, nastavKrok, dotaz, nastavDotaz, korenRef, vykonaj } = useKonfigurator()
+  const { kod, upravy, krok, nastavKrok, dotaz, nastavDotaz, korenRef, vykonaj, zostava, nastavZostavu } = useKonfigurator()
+  const obchod = useObchod()
   const data = useDataVyberu()
   const idNadpisu = useId()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
@@ -57,9 +65,14 @@ export function PohladKonfigurator() {
   // filter dodávateľa platí pre všetky kroky; vybrané položky ostávajú vidieť vždy
   const [dodavatel, setDodavatel] = useState('')
   const nazovVymery = useCallback((k: string) => zoznamVymer.find((v) => v.kod === k)?.nazov ?? k, [zoznamVymer])
+  // posledná pridaná zostava (tichý riadok nad kartami, kým sa nezmení krok)
+  const [pridana, setPridana] = useState<{ text: string; krok: string | null } | null>(null)
 
   const vyberKrok = (k: VybranyKrok) => {
-    flushSync(() => nastavKrok(k))
+    flushSync(() => {
+      nastavKrok(k)
+      setPridana(null)
+    })
     const nadpis = korenRef.current?.querySelector<HTMLElement>('[data-rz="vyber-nadpis"]')
     if (!nadpis) return
     nadpis.focus({ preventScroll: true })
@@ -86,6 +99,24 @@ export function PohladKonfigurator() {
   // vypnutý konfigurátor (Správa → „Zapnutý v novej zákazke“ alebo Ponuka): položky sa dajú vyberať, ale do ponuky
   // nepôjdu – povie to a ponúkne zapnutie (tá istá operácia ako „Zapnúť“ na rozcestníku a prepínač v Ponuke)
   const vypnuty = !modul.zapnuty
+  // zostavy: pás v kroku (v prázdnom konfigurátore všetky) a panel otvorenej zostavy
+  const zostavyVKroku = upravy && !hladanie ? zostavyKroku(data.zostavy, data.cennikPodlaId, aktivny, prazdnyModul) : []
+  const otvorenaZostava = upravy && zostava !== null ? (data.zostavy.find((z) => z.id === zostava) ?? null) : null
+  const otvorZostavu = (id: string) => nastavZostavu(id)
+  const poPridani = (v: VysledokPridaniaZostavy) => {
+    const r = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
+    const sekcie = new Set(v.polozky.flatMap((id) => r?.polozky.find((p) => p.id === id)?.sekciaId ?? []))
+    const prva = r?.polozky.find((p) => p.id === v.polozky[0])?.sekciaId ?? null
+    const text = `Pridaná zostava „${v.nazov}“ – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}. Späť (Ctrl Z) ju vráti celú.`
+    // panel sa zavrie (focus sa vráti na kartu zostavy); ak v aktívnom kroku nič nepribudlo, otvorí sa krok prvej položky
+    flushSync(() => nastavZostavu(null))
+    const ostava = aktivny?.sekciaId != null && sekcie.has(aktivny.sekciaId)
+    if (!ostava && prva) {
+      vyberKrok({ sekciaId: prva })
+      setPridana({ text, krok: prva })
+    } else setPridana({ text, krok: aktivny?.sekciaId ?? null })
+    oznamCitacke(korenRef.current, `Pridaná zostava „${v.nazov}“ – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}.`)
+  }
 
   return (
     // vlastný blok: lepkavý pás súhrnu sa drží iba v ňom (nie nad hlavičkou a lištou modulu); prvok s focusom sa
@@ -189,6 +220,13 @@ export function PohladKonfigurator() {
             </p>
           )}
 
+          {pridana && pridana.krok === (aktivny?.sekciaId ?? null) && !hladanie && (
+            <p data-rz="zostava-pridana" className="mt-3 rounded-2xl bg-(--g-soft) px-4 py-2.5 text-sm font-medium text-(--g-ink)">
+              {pridana.text}
+            </p>
+          )}
+          {zostavyVKroku.length > 0 && <PasZostav zostavy={zostavyVKroku} cennik={data.cennikPodlaId} prazdny={prazdnyModul} onOtvor={otvorZostavu} />}
+
           {hladanie ? (
             vysledky.length > 0 ? (
               <div className="mt-4 flex flex-col gap-5">
@@ -240,8 +278,14 @@ export function PohladKonfigurator() {
             </>
           )}
 
-          {!hladanie && dalsi && (
-            <div className="mt-4 flex justify-end">
+          {!hladanie && (dalsi || (upravy && aktivny)) && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              {upravy && aktivny ? (
+                <UlozitAkoZostavu krok={aktivny.nazov} polozkyKroku={polozkySekcie(polozky, aktivny.sekciaId)} polozkyModulu={poradieModulu(polozky, vm.poradiePoloziek)} />
+              ) : (
+                <span />
+              )}
+              {dalsi && (
               <button
                 type="button"
                 onClick={() => vyberKrok({ sekciaId: dalsi.sekciaId, klucCennika: dalsi.klucCennika })}
@@ -252,6 +296,7 @@ export function PohladKonfigurator() {
                 </span>
                 <Icon name="sipkaVpravo" size={16} />
               </button>
+              )}
             </div>
           )}
         </section>
@@ -265,6 +310,15 @@ export function PohladKonfigurator() {
         <PaymentsTimeline />
       </div>
       <PasSuhrnu />
+      {otvorenaZostava && (
+        <PanelZostavy key={otvorenaZostava.id} zostava={otvorenaZostava} onZavri={() => nastavZostavu(null)} onPridana={poPridani} />
+      )}
     </div>
   )
+}
+
+/** Položky modulu v poradí enginu (sekcie, potom poradie) – „Uložiť výber ako zostavu“ z celého konfigurátora. */
+function poradieModulu(polozky: readonly Polozka[], poradie: readonly string[]): Polozka[] {
+  const podlaId = new Map(polozky.map((p) => [p.id, p]))
+  return poradie.flatMap((id) => podlaId.get(id) ?? [])
 }

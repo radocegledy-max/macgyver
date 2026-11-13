@@ -2,7 +2,7 @@
 
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cennikModulu } from '@/lib/sprava/akcie'
-import type { CennikModulu, PolozkaKonfiguratora } from '@/lib/sprava/typy'
+import type { BeznaVymera, CennikModulu, PolozkaKonfiguratora, Zostava } from '@/lib/sprava/typy'
 
 /** Dáta pohľadu Konfigurátor zo servera (stránka modulu) – cenník modulu, merné jednotky a čo smie používateľ. */
 export type DataVyberu = {
@@ -21,9 +21,20 @@ export type DataVyberu = {
   ulozitDoCennika: boolean
   /** odkaz „Doplniť cenník“ do Správy (Admin) */
   spravaCennika: boolean
+  /** aktívne zostavy konfigurátora (`zostavyKonfiguratora`); null / vynechané = bez prístupu (Čitateľ) alebo chyba */
+  zostavy?: Zostava[] | null
+  /** bežné výmery firmy – názov a MJ výmery, ktorú zákazka nemá (panel zostavy) */
+  bezneVymery?: BeznaVymera[]
+  /** ponúknuť „Uložiť výber ako zostavu“ (Admin, Rozpočtár) */
+  ulozitZostavu?: boolean
 }
 
-export type HodnotaVyberu = DataVyberu & {
+export type HodnotaVyberu = Omit<DataVyberu, 'zostavy' | 'bezneVymery'> & {
+  /** aktívne zostavy konfigurátora (po „Uložiť výber ako zostavu“ aj nová); prázdne = žiadne alebo bez prístupu */
+  zostavy: readonly Zostava[]
+  bezneVymery: readonly BeznaVymera[]
+  /** zostavy po zápise (odpoveď servera) */
+  nastavZostavy: (z: readonly Zostava[]) => void
   /** všetky položky cenníka modulu podľa id */
   cennikPodlaId: ReadonlyMap<string, PolozkaKonfiguratora>
   /** server zápis do cenníka odmietol (`pristup`) – akcia sa už neponúka */
@@ -83,18 +94,33 @@ function useCennikSObnovenim(zoServera: CennikModulu | null): CennikModulu | nul
   return obnoveny && obnoveny.zdroj === zoServera ? obnoveny.cennik : zoServera
 }
 
+const ZIADNE_ZOSTAVY: readonly Zostava[] = []
+const ZIADNE_VYMERY: readonly BeznaVymera[] = []
+
 export function DataVyberuProvider({ data, children }: { data: DataVyberu | undefined; children: ReactNode }) {
   const zoServera = data ?? PRAZDNE
   const [bezPrava, setBezPrava] = useState(false)
+  // zostavy zo servera; po „Uložiť výber ako zostavu“ zoznam z odpovede (kým nepríde nový zo servera)
+  const [ulozene, setUlozene] = useState<{ zdroj: Zostava[] | null | undefined; zostavy: readonly Zostava[] } | null>(null)
+  const zostavy = ulozene && ulozene.zdroj === zoServera.zostavy ? ulozene.zostavy : (zoServera.zostavy ?? ZIADNE_ZOSTAVY)
   const cennik = useCennikSObnovenim(zoServera.cennik)
   const d = useMemo<DataVyberu>(() => (cennik === zoServera.cennik ? zoServera : { ...zoServera, cennik }), [zoServera, cennik])
   const cennikPodlaId = useMemo(
     () => new Map((d.cennik?.sekcie ?? []).flatMap((s) => s.polozky.map((p) => [p.id, p] as const))),
     [d.cennik],
   )
+  const zdrojZostav = zoServera.zostavy
   const hodnota = useMemo<HodnotaVyberu>(
-    () => ({ ...d, cennikPodlaId, bezPravaCennika: bezPrava, nastavBezPravaCennika: () => setBezPrava(true) }),
-    [d, cennikPodlaId, bezPrava],
+    () => ({
+      ...d,
+      zostavy,
+      bezneVymery: d.bezneVymery ?? ZIADNE_VYMERY,
+      nastavZostavy: (z) => setUlozene({ zdroj: zdrojZostav, zostavy: z }),
+      cennikPodlaId,
+      bezPravaCennika: bezPrava,
+      nastavBezPravaCennika: () => setBezPrava(true),
+    }),
+    [d, zostavy, zdrojZostav, cennikPodlaId, bezPrava],
   )
   return <Kontext value={hodnota}>{children}</Kontext>
 }
@@ -102,5 +128,5 @@ export function DataVyberuProvider({ data, children }: { data: DataVyberu | unde
 /** Dáta výberu z cenníka; mimo poskytovateľa prázdne (bez cenníka). */
 export function useDataVyberu(): HodnotaVyberu {
   const h = use(Kontext)
-  return h ?? { ...PRAZDNE, cennikPodlaId: new Map(), bezPravaCennika: true, nastavBezPravaCennika: () => {} }
+  return h ?? { ...PRAZDNE, zostavy: ZIADNE_ZOSTAVY, bezneVymery: ZIADNE_VYMERY, nastavZostavy: () => {}, cennikPodlaId: new Map(), bezPravaCennika: true, nastavBezPravaCennika: () => {} }
 }

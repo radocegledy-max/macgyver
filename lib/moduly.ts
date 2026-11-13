@@ -120,11 +120,11 @@ export const TRASY = {
   vymery: '/vymery',
   /**
    * Výmery zákazky s návratom do konfigurátora (`z` = kód modulu, `polozka` = položka, pri ktorej sa výmera hľadala,
-   * `mj` = jednotka novej výmery): stránka ukáže „Späť do konfigurátora“ a vráti sa na tú istú položku s výberom
-   * „z výmery“.
+   * `mj` = jednotka novej výmery, `zostava` = zostava, ktorej panel bol otvorený): stránka ukáže „Späť do
+   * konfigurátora“ a vráti sa na tú istú položku s výberom „z výmery“, alebo do znova otvoreného panela zostavy.
    */
-  vymeryZKonfiguratora: (kod: string, { polozka, mj }: { polozka?: string; mj?: string } = {}) => {
-    const p = new URLSearchParams({ z: kod, ...(polozka ? { polozka } : {}), ...(mj ? { mj } : {}) })
+  vymeryZKonfiguratora: (kod: string, { polozka, mj, zostava }: { polozka?: string; mj?: string; zostava?: string } = {}) => {
+    const p = new URLSearchParams({ z: kod, ...(polozka ? { polozka } : {}), ...(zostava ? { zostava } : {}), ...(mj ? { mj } : {}) })
     return `/vymery?${p.toString()}`
   },
   zhrnutie: '/zhrnutie',

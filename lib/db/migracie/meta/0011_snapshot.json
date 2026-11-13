@@ -1,6 +1,6 @@
 {
   "id": "80a1b7a4-ef15-4519-ab82-bbfd7249bb1a",
-  "prevId": "d37d5210-e189-45b4-9110-f958403fcf80",
+  "prevId": "41ec9929-0518-41a8-8cd3-dd11f1568819",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4418,6 +4418,322 @@
         "sablona_sekcie_modul": {
           "name": "sablona_sekcie_modul",
           "value": "\"sablona_sekcie\".\"modul_kod\" ~ '^[a-z0-9-]{1,80}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.zostava": {
+      "name": "zostava",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "modul_kod": {
+          "name": "modul_kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazov": {
+          "name": "nazov",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "popis": {
+          "name": "popis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "aktivna": {
+          "name": "aktivna",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verzia_riadku": {
+          "name": "verzia_riadku",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "zmenene": {
+          "name": "zmenene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmenil_id": {
+          "name": "zmenil_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "zostava_nazov_uq": {
+          "name": "zostava_nazov_uq",
+          "columns": [
+            {
+              "expression": "modul_kod",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nazov\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zostava_poradie_idx": {
+          "name": "zostava_poradie_idx",
+          "columns": [
+            {
+              "expression": "modul_kod",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "poradie",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "zostava_zmenil_id_pouzivatel_id_fk": {
+          "name": "zostava_zmenil_id_pouzivatel_id_fk",
+          "tableFrom": "zostava",
+          "tableTo": "pouzivatel",
+          "columnsFrom": [
+            "zmenil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "zostava_modul": {
+          "name": "zostava_modul",
+          "value": "\"zostava\".\"modul_kod\" ~ '^[a-z0-9-]{1,80}$'"
+        },
+        "zostava_nazov": {
+          "name": "zostava_nazov",
+          "value": "\"zostava\".\"nazov\" <> '' and \"zostava\".\"nazov\" = btrim(\"zostava\".\"nazov\") and char_length(\"zostava\".\"nazov\") <= 200"
+        },
+        "zostava_popis": {
+          "name": "zostava_popis",
+          "value": "char_length(\"zostava\".\"popis\") <= 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.zostava_polozka": {
+      "name": "zostava_polozka",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "zostava_id": {
+          "name": "zostava_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "katalog_polozka_id": {
+          "name": "katalog_polozka_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poradie": {
+          "name": "poradie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "pravidlo": {
+          "name": "pravidlo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'cennik'"
+        },
+        "mnozstvo": {
+          "name": "mnozstvo",
+          "type": "numeric(14, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vymera": {
+          "name": "vymera",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "koeficient": {
+          "name": "koeficient",
+          "type": "numeric(10, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "predvolena_vybrana": {
+          "name": "predvolena_vybrana",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "skupina": {
+          "name": "skupina",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "vytvorene": {
+          "name": "vytvorene",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "zostava_polozka_uq": {
+          "name": "zostava_polozka_uq",
+          "columns": [
+            {
+              "expression": "zostava_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "katalog_polozka_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zostava_polozka_katalog_idx": {
+          "name": "zostava_polozka_katalog_idx",
+          "columns": [
+            {
+              "expression": "katalog_polozka_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "zostava_polozka_zostava_id_zostava_id_fk": {
+          "name": "zostava_polozka_zostava_id_zostava_id_fk",
+          "tableFrom": "zostava_polozka",
+          "tableTo": "zostava",
+          "columnsFrom": [
+            "zostava_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "zostava_polozka_katalog_polozka_id_katalog_polozka_id_fk": {
+          "name": "zostava_polozka_katalog_polozka_id_katalog_polozka_id_fk",
+          "tableFrom": "zostava_polozka",
+          "tableTo": "katalog_polozka",
+          "columnsFrom": [
+            "katalog_polozka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "zostava_polozka_pravidlo": {
+          "name": "zostava_polozka_pravidlo",
+          "value": "\"zostava_polozka\".\"pravidlo\" in ('cennik', 'pevne', 'vymera')"
+        },
+        "zostava_polozka_pevne": {
+          "name": "zostava_polozka_pevne",
+          "value": "(\"zostava_polozka\".\"pravidlo\" = 'pevne') = (\"zostava_polozka\".\"mnozstvo\" is not null) and (\"zostava_polozka\".\"mnozstvo\" is null or \"zostava_polozka\".\"mnozstvo\" > 0)"
+        },
+        "zostava_polozka_vymera": {
+          "name": "zostava_polozka_vymera",
+          "value": "(\"zostava_polozka\".\"pravidlo\" = 'vymera') = (\"zostava_polozka\".\"vymera\" is not null) and (\"zostava_polozka\".\"pravidlo\" = 'vymera') = (\"zostava_polozka\".\"koeficient\" is not null)\n        and (\"zostava_polozka\".\"vymera\" is null or \"zostava_polozka\".\"vymera\" ~ '^[a-z_][a-z0-9_]{0,59}$')\n        and (\"zostava_polozka\".\"koeficient\" is null or (\"zostava_polozka\".\"koeficient\" > 0 and \"zostava_polozka\".\"koeficient\" <= 100))"
+        },
+        "zostava_polozka_skupina": {
+          "name": "zostava_polozka_skupina",
+          "value": "\"zostava_polozka\".\"skupina\" = btrim(\"zostava_polozka\".\"skupina\") and char_length(\"zostava_polozka\".\"skupina\") <= 100"
         }
       },
       "isRLSEnabled": false

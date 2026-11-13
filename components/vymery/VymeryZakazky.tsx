@@ -1,13 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { Icon } from '@/components/ui/Icon'
+import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { cisloNaDveMiesta, modulPodlaKodu, TRASY } from '@/lib/moduly'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { zapisBunku, type Operacia } from '@/lib/operacie'
@@ -35,11 +36,20 @@ const JEDNOTKY_VYMERY: readonly string[] = ['m2', 'm', 'bm']
  * Návrat do konfigurátora z adresy (`TRASY.vymeryZKonfiguratora`): modul, položka a jednotka novej výmery. Neznámy
  * modul = bez návratu (stránka sa správa ako z navigácie).
  */
-function navratZAdresy(p: URLSearchParams | null): { kod: string; nazov: string; cislo: number; polozka: string | null; mj: JednotkaVymery | undefined } | null {
+function navratZAdresy(
+  p: URLSearchParams | null,
+): { kod: string; nazov: string; cislo: number; polozka: string | null; zostava: string | null; mj: JednotkaVymery | undefined } | null {
   const m = modulPodlaKodu(p?.get('z') ?? '')
   if (!m) return null
   const mj = p?.get('mj') ?? ''
-  return { kod: m.kod, nazov: m.nazov, cislo: m.cislo, polozka: p?.get('polozka') || null, mj: JEDNOTKY_VYMERY.includes(mj) ? (mj as JednotkaVymery) : undefined }
+  return {
+    kod: m.kod,
+    nazov: m.nazov,
+    cislo: m.cislo,
+    polozka: p?.get('polozka') || null,
+    zostava: p?.get('zostava') || null,
+    mj: JEDNOTKY_VYMERY.includes(mj) ? (mj as JednotkaVymery) : undefined,
+  }
 }
 
 /**
@@ -52,6 +62,7 @@ function navratZAdresy(p: URLSearchParams | null): { kod: string; nazov: string;
 export function VymeryZakazky() {
   const obchod = useObchod()
   const { skocNaPolozku } = useSkokVModule()
+  const router = useRouter()
   const zakazka = useUdajeShellu().zakazka
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
@@ -77,7 +88,20 @@ export function VymeryZakazky() {
     <div ref={ref}>
       {navrat && (
         <div className="mb-5">
-          {navrat.polozka ? (
+          {navrat.zostava ? (
+            <button
+              type="button"
+              data-rz="spat-do-konfiguratora"
+              onClick={() => {
+                // panel zostavy sa otvorí znova (žiadosť prevezme konfigurátor po otvorení)
+                if (!poziadajModul(navrat.kod, { druh: 'zostava', id: navrat.zostava as string })) router.push(TRASY.modul(navrat.kod), { scroll: false })
+              }}
+              className="flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card"
+            >
+              <Icon name="spat" />
+              Späť do konfigurátora {cisloNaDveMiesta(navrat.cislo)} {navrat.nazov}
+            </button>
+          ) : navrat.polozka ? (
             <button
               type="button"
               data-rz="spat-do-konfiguratora"

@@ -17,7 +17,7 @@ import { pct, plural } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
 import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { upravNastavenieKonfiguratora } from '@/lib/sprava/akcie'
-import type { DetailKonfiguratora, NastavenieKonfiguratora, SablonaSekcie } from '@/lib/sprava/typy'
+import type { DetailKonfiguratora, NastavenieKonfiguratora, PolozkaKonfiguratora, SablonaSekcie, ZostavyKonfiguratora as DataZostav } from '@/lib/sprava/typy'
 import { MAX_POPIS_KONFIGURATORA, zmenyKonfiguratoraSchema, type VstupZmienKonfiguratora } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import type { DataObrazovkyCennika } from '../cennik/nacitanie'
@@ -25,6 +25,7 @@ import { useStavZoServera } from '../useStavZoServera'
 import { chybyPoli } from '../ciselniky/spolocne'
 import { poliaCien, poliaZakladu, zmenenePolia, type PoliaCien, type PoliaZakladu } from './formular'
 import { PredvoleneTexty } from './PredvoleneTexty'
+import { ZostavyKonfiguratora } from './Zostavy'
 
 export type NastaveniaKonfiguratoraProps = {
   detail: DetailKonfiguratora
@@ -32,6 +33,8 @@ export type NastaveniaKonfiguratoraProps = {
   sablony: SablonaSekcie[]
   /** cenník konfigurátora (ten istý zoznam a panel ako obrazovka Cenník) */
   cennik: DataObrazovkyCennika
+  /** zostavy konfigurátora, bežné výmery a aktívne položky jeho cenníka (pridanie do zostavy) */
+  zostavy: DataZostav & { cennik: PolozkaKonfiguratora[] }
 }
 
 /** Časti stránky v poradí (odkazy „Na tejto stránke“). */
@@ -40,6 +43,7 @@ const CASTI = [
   { id: 'ceny', nazov: 'Ceny' },
   { id: 'kroky', nazov: 'Kroky' },
   { id: 'polozky', nazov: 'Položky a ceny' },
+  { id: 'zostavy', nazov: 'Zostavy' },
   { id: 'texty', nazov: 'Texty novej zákazky' },
 ] as const
 
@@ -50,10 +54,10 @@ export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: t
  * Správa → Konfigurátory → jeden konfigurátor (KONCEPT-2 §7.2, iba Admin): všetko o konfigurátore na jednej stránke –
  * Základ (dlaždica na rozcestníku, zapnutie v novej zákazke, skrytie), Ceny (predvolená a minimálna prirážka, cenník
  * v číslach), Kroky (šablóna sekcií – ten istý zoznam ako Číselníky), Položky a ceny (ten istý zoznam a panel ako
- * Cenník, iba tohto konfigurátora) a predvolené texty novej zákazky. Každá karta ukladá zvlášť; verzia riadku nastavenia
- * je spoločná (súbežná úprava).
+ * Cenník, iba tohto konfigurátora), Zostavy (sady položiek s pravidlami množstva) a predvolené texty novej zákazky.
+ * Každá karta ukladá zvlášť; verzia riadku nastavenia je spoločná (súbežná úprava).
  */
-export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, cennik }: NastaveniaKonfiguratoraProps) {
+export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, cennik, zostavy }: NastaveniaKonfiguratoraProps) {
   const id = useId()
   const router = useRouter()
   const { ref } = useNabehStranky<HTMLDivElement>()
@@ -158,6 +162,8 @@ export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, ce
           }}
         />
       </div>
+
+      <ZostavyKonfiguratora modulKod={n.kod} nazovModulu={n.nazov} zostavy={zostavy.zostavy} bezneVymery={zostavy.bezneVymery} cennik={zostavy.cennik} />
 
       <PredvoleneTexty n={n} uloz={uloz} />
     </div>

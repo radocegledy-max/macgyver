@@ -2,7 +2,7 @@
  * Dodávatelia, číselníky (merné jednotky, šablóny sekcií a miestností), nastavenia konfigurátorov, texty ponuky
  * a história zmien cez server actions nad testovacou databázou – vrátane oprávnení (Admin / Rozpočtár / Čitateľ).
  */
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
 import { auditLog, katalogPolozka } from '@/lib/db/schema'
@@ -81,7 +81,8 @@ describe('dodávatelia', () => {
     expect(await zmazDodavatela(sPolozkami.id)).toMatchObject({ ok: false, dovod: 'neplatne', sprava: expect.stringContaining('deaktivovať') })
     expect(ok(await zmazDodavatela(novy.id))).toEqual({ ok: true })
     expect(await detailDodavatela(novy.id)).toMatchObject({ ok: false, dovod: 'neexistuje' })
-    const audit = await db().select().from(auditLog).where(and(eq(auditLog.entita, 'dodavatel'), eq(auditLog.entitaId, novy.id)))
+    // poradie zápisov (bez orderBy by databáza mohla vrátiť riadky v ľubovoľnom poradí – napr. pri inom pláne dotazu)
+    const audit = await db().select().from(auditLog).where(and(eq(auditLog.entita, 'dodavatel'), eq(auditLog.entitaId, novy.id))).orderBy(asc(auditLog.id))
     expect(audit.map((a) => [a.operacia, a.pole])).toEqual([
       ['dodavatel.zaloz', null],
       ['dodavatel.uprav', 'telefon'],
