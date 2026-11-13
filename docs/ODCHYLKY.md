@@ -1,12 +1,55 @@
-# Odchýlky aplikácie od dizajnu – záverečná kontrola
+# Odchýlky aplikácie od zadania
 
-Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commitu b03e065; posledná zmena kódu – viacriadkové pole udalosti splátky (35d53df) – je premeraná zvlášť (Platobné podmienky: pixely, výšky, axe, kontrast, klávesnica, E2E Stavby). Ďalšie commity menia iba dokumentáciu. Zapracované je predchádzajúce kolo (vetva `kontrola`, build bb675a4); čo som v záverečnom kole znova nemeral, je pri tom uvedené. Zadanie: PROMPT bod 9 (vizuálna kontrola, Lighthouse) a 3.10 (prístupnosť).
+**Platí časť „Koncept 3“ hneď nižšie.** Všetko pod ňou (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným
+prototypom `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník,
+konfigurátor s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História
+ostáva kvôli rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Koncept 3 – sprievodca krok za krokom (kolo k4, 13. 11. 2026)
+
+Prestavba rozhrania v troch fázach: základ (tokeny, `components/ui`, rám, Zákazky), štyri súbežné vetvy (krok 1 a 2,
+krok 3 Skladanie, krok 4 Ponuka a Údaje zákazky, Správa a účet) a celok (súhra, mŕtvy kód, migrácia 0012, E2E novej
+cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, operácie, obchod, exporty a AI sa nemenili
+(okrem názvu systému v metadátach a prompte).
+
+### Vedome inak než predloha (Koncept 3)
+
+| Obrazovka | Čo je inak | Prečo |
+|---|---|---|
+| Zákazky | klik na zákazku s ocenenými položkami otvorí Ponuku, prázdnu krok 1 (predloha: „kde sa naposledy skončilo“) | posledný krok sa nesleduje; Ponuka ukáže, čo chýba, a vedie späť do skladania |
+| Horná lišta v zákazke | bez ponuky účtu (ako predloha); účet a odhlásenie cez logo → Zákazky alebo Ctrl K | pokoj lišty; predloha účet v zákazke nemá |
+| Krok 1 | Ďalej bez výberu je neaktívne a stav hovorí „Vyberte aspoň jeden konfigurátor“ | predloha s prázdnym výberom nepočítala |
+| Krok 2 | 7 polí zadaných bežných výmer vzoru (predloha 4 ukážkové); odvodené výmery pole nemajú a vznikajú samy | výmery sú výmery firmy (vzor), nie ukážka; odvodené nemá používateľ počítať |
+| Krok 3 | v prázdnom konfigurátore sú na prvom kroku ponúknuté všetky jeho zostavy | rýchly začiatok; inak sú zostavy iba v ich kroku a v prehľade krokov |
+| Krok 3 – spodná lišta | „09 · 436,13 € · 5 položiek“ bez názvu konfigurátora (predloha s názvom) | pri dlhých názvoch sa stav lámal do 2 – 3 riadkov; názov je v tichom riadku a pre čítačku skrytým textom |
+| Krok 3 – karty | stepper, suma a Upraviť sú v dvoch riadkoch; „Upraviť“, „z výmery“ a čip výmery navyše oproti predlohe | funkcie Konceptu 2 (podrobnosti, väzba na výmeru) ostávajú |
+| Krok 4 | DPH s tichým „Zmeniť“, ⋯ pri konfigurátore, Vydané ponuky a texty ponuky zbalené pod jedným riadkom | funkcie Zhrnutia a Ponuky z Konceptu 2 ostávajú, schované za jeden klik |
+| Správa | rozpočtár vidí v Správe iba Položky a ceny, Dodávateľov a Jednotky a miestnosti (na čítanie) | oprávnenia z Konceptu 2 sa nemenia |
+
+### Ostáva – otvorené (Koncept 3)
+
+Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapisujú sa sem, keď sa rozhodnú.
+
+- Maľba biela vznikne až s vyplnenou Maľbou zelenou (aj 0) – výraz vzoru odčíta zelenú stenu; prázdna zelená by
+  znamenala chybu výrazu, nie nulu.
+- Karta položky bez obrázka v kroku, kde obrázok má iná karta, má sivú zástupnú plochu (pravidlo „plocha pre všetky
+  karty kroku“) – pri 1 obrázku z mnohých pôsobí prázdne.
+- Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
+
+### Neoverené (Koncept 3)
+
+- Čítačka obrazovky naživo (NVDA / VoiceOver) – overené iba strojovo (axe-core, role a názvy v E2E).
+- Skutočné Claude API – E2E a prechod bežali s mockom AI.
+- Prehliadače iné než Chromium.
+
+
+*(Prekonané Konceptom 3 – história.)* Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commitu b03e065; posledná zmena kódu – viacriadkové pole udalosti splátky (35d53df) – je premeraná zvlášť (Platobné podmienky: pixely, výšky, axe, kontrast, klávesnica, E2E Stavby). Ďalšie commity menia iba dokumentáciu. Zapracované je predchádzajúce kolo (vetva `kontrola`, build bb675a4); čo som v záverečnom kole znova nemeral, je pri tom uvedené. Zadanie: PROMPT bod 9 (vizuálna kontrola, Lighthouse) a 3.10 (prístupnosť).
 
 **Doplnok – vetva `moduly-jadro` (12. 11. 2026):** konfigurátory 2 – 18 už nemajú zástupný blok z dizajnu (Main:663 – 668, „[KONFIGURÁTOR NN · … – obsah vznikne podľa vzoru …]“) – všetkých 18 modulov používa ten istý konfigurátor ako Stavba (ANALYZA R49 – R52). Artboard pre moduly 2 – 18 dizajn nemá, platí vzor Stavby 1 : 1. Merania nižšie vznikli ešte so zástupným blokom (napr. stav „Zdravotechnika“ v axe); Stavba sa zovšeobecnením nezmenila – snímky pred / po pri 1440 a 390 px vo svetlom režime (úvod, všetky sekcie s detailom riadku, panel asistenta, Pre klienta; 40 úsekov) sú **na pixel zhodné**. Jediná zmena vzhľadu je v hlavičke modulu pri dlhom jednoslovnom názve (tabuľka „Opravené pri kontrole“). axe-core 4.14 nad všetkými 18 konfigurátormi (interné so všetkými sekciami a detailom riadku, panel asistenta, Pre klienta) pri 1440 a 390 px vo svetlom aj tmavom režime (216 behov): Stavba 0 porušení; jediné porušenie je kontrast farby skupiny Interiér na sivej ploche (6 behov, „Ostáva – otvorené“).
 
 **Doplnok – fáza 2, vetva `moduly-zaver` (12. 11. 2026):** do `main` sú zlúčené údaje položky v riadku, detaile, náhľade a PDF (R54), väzba na výmeru z detailu (R53), ručná správa sekcií (R57), odstránenie a presun položky (R58) a asistent v moduloch 2 – 18 s farbou Interiéru (R55) a ukážkovým príkazom (R56). Celok som overil spolu na builde 2b18a00: celá sada E2E vo všetkých troch projektoch (448 prešlo, 92 preskočených, 0 zlyhaní), nový test súhry `e2e/suhra.spec.ts`, vzhľad všetkých 18 modulov pri 1440, 1024 a 390 px vo svetlom aj tmavom režime (interné so všetkými sekciami, otvorený detail riadku s najviac údajmi, ponuka ⋯, pole premenovania, Pre klienta – 108 kombinácií merané skriptom, snímky prezreté výberovo; prázdny modul zvlášť pri 3 šírkach × 2 režimoch), axe-core nad tými istými stavmi a prechod iba klávesnicou v dvoch moduloch mimo Stavby (merania nižšie, „Merania fázy 2“). Stavba: všetkých 51 riadkov a 9 hlavičiek sekcií je pri 1440 aj 390 px **na pixel zhodných** so stavom pred fázou 2; mení sa iba riadok „Pridať položku“ (o 60 px užší kvôli ⋯ sekcie, rozdiel iba v zaoblenom pravom rohu) a pod sekciami pribudol „Pridať sekciu“ (spodné karty o 56 px nižšie, rozdiel iba v bodkách podkladu v zaoblených rohoch). Opravy sú v tabuľke „Opravené“ (značka `moduly-zaver`), nové prvky nad rámec dizajnu v „Ostáva – zámerné“ (fáza 2).
 
-## Kolo k3 – zostavy, obrázky, drobnosti (vetva `k3-celok`, 13. 11. 2026)
+## Kolo k3 – zostavy, obrázky, drobnosti (vetva `k3-celok`, 13. 11. 2026) – prekonané Konceptom 3 (rozloženie), funkcie platia
 
 Do `main` prišli súbežne tri vetvy (`k3-drobnosti`, `k3-obrazky`, `k3-zostavy`); vetva `k3-celok` ich spojila,
 zosúladila (potvrdenia, polia, obrázky v zostavách, počet zostáv, obnova) a skontrolovala celok. Tabuľky nižšie

@@ -1,4 +1,4 @@
-# Nasadenie a prevádzka – Rozpočet (MacGuyver)
+# Nasadenie a prevádzka – MacGuyver
 
 Aplikácia beží na **https://macguyver.napadovo.sk** na serveri `panel.obrazkovo.store` (46.224.112.15). Server je zdieľaný s ďalšími ostrými webmi (ESPRO, Drevessio a iné), preto je nasadenie urobené tak, aby sa ich nedotklo.
 
@@ -61,6 +61,28 @@ závesné – komplet, Umývadlo s podomietkovou batériou, Vypínač – komple
 ďalším nasadením nevráti (návod pre administrátora hovorí, čo v nich skontrolovať). Návrat na vydanie pred k3 databázu
 obnovovať netreba (staré vydanie nové tabuľky iba nevidí); položku cenníka, ktorá je v zostave, však staré vydanie
 nezmaže (cudzí kľúč) – archivácia funguje.
+
+**Kolo k4 (Koncept 3 – sprievodca krok za krokom):** nové rozhranie celej aplikácie a migrácia **0012**
+(`0012_predvybrane_konfiguratory.sql`). Migrácia mení iba predvolenú hodnotu stĺpca
+`nastavenie_modulu.predvolene_zapnuty` na `false` a jednorazovo nastaví všetky existujúce riadky tohto stĺpca na
+`false` (`UPDATE nastavenie_modulu SET predvolene_zapnuty = false WHERE predvolene_zapnuty`) + komentár stĺpca.
+Zákazky, ich konfigurátory, položky ani iné nastavenia sa nemenia; zákazka zo vzoru, z Excelu a zo sprievodcu má
+konfigurátory podľa obsahu. Čo uvidí používateľ po nasadení:
+- Zákazky ako zoznam riadkov; klik na zákazku s položkami otvorí **Ponuku** (kde pokračovať), prázdnu krok 1;
+  **Nová zákazka** je krátky dialóg (názov, klient, adresa), ostatné spôsoby pod „Iný spôsob založenia“.
+- Zákazka má štyri kroky (Konfigurátory · Výmery · Skladanie · Ponuka) s pásom hore a lištou Späť / Ďalej dole;
+  rozcestník s 3D maketou, Zhrnutie (`/zhrnutie` trvalo presmeruje na `/ponuka`) a tri pohľady konfigurátora zanikli
+  (Tabuľka ostáva v ponuke ⋯).
+- Nová prázdna zákazka má v kroku 1 **nič vybrané** – nastavenie v Správe sa volá „Predvybraný v novej zákazke“ a po
+  migrácii nie je predvybraný žiadny konfigurátor (administrátor si ho môže zapnúť tým, ktoré chce mať predvybrané).
+- Náklad, prirážka a zisk sa ukážu až po zapnutí „Zobraziť náklad a zisk“ (voľba v prehliadači, platí v celej
+  aplikácii).
+- Nový vzhľad (biele pozadie, písmo Inter, čierna a modrá, bez farieb skupín a tieňov), Správa s menu v troch
+  skupinách a nastavením konfigurátora v záložkách. V aplikácii autentifikátora pribudne nový záznam 2FA pod názvom
+  „MacGuyver“ (existujúce záznamy „Rozpočet“ fungujú ďalej – kód sa neoveruje podľa názvu).
+Návrat na vydanie pred k4: staré vydanie s migráciou 0012 funguje (stĺpec ostáva), iba nová prázdna zákazka v ňom
+začne bez zapnutých konfigurátorov; ak to vadí, administrátor v starej Správe zapne „Zapnutý v novej zákazke“, databázu
+obnovovať netreba.
 
 Nasadenie je bez výpadku: nginx má oba porty a na zastavený slot dostane „connection refused“, takže požiadavku hneď pošle na druhý. Ak nové vydanie nenabehne, starý slot beží ďalej a skript skončí chybou.
 
@@ -157,5 +179,5 @@ GitHub Actions nie sú zapojené: repozitár nemá vzdialený pôvod a nasadzuje
 ## 9. Otvorené
 
 - **Zálohy mimo servera:** kópia je zatiaľ iba na druhom disku toho istého servera. Kópiu na iný stroj zapne `/srv/macguyver/zalohy/zapni-kopiu-na-render.sh` (časť 5) alebo cieľ na Hetzner Storage Box v `.mimo-servera`.
-- **Údaje firmy do PDF** (názov, IČO, DIČ, IČ DPH, adresa, logo) vyplní admin v Nastaveniach; dovtedy sú v PDF zástupné texty.
+- **Údaje firmy do PDF** (názov, IČO, DIČ, IČ DPH, adresa, logo) vyplní admin v Správe → Firma a ponuka; dovtedy sú v PDF zástupné texty.
 - **Kľúč Claude API** bol poslaný cez chat – po projekte ho treba v konzole Anthropic vymeniť, nový zapísať do `.env` a reštartovať slot (časť 4).

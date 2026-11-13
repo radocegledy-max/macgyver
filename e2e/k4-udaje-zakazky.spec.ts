@@ -78,6 +78,38 @@ test('Zmeniť stav: dialóg s doterajším potvrdením; stav slovom sa zmení', 
   await expect(tlacidlo).toBeFocused()
 })
 
+test('Zmeniť stav s odoslaním verzie a späť s novou verziou: verzia sa uzamkne, návrat do Rozpracovanej vytvorí verziu 2', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk-1440', 'správanie nezávisí od šírky okna')
+  const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['okna'] })
+  await otvorUdaje(page, id)
+  await pockajNaHydrataciu(page)
+  const dialog = page.getByRole('dialog', { name: 'Zmeniť stav zákazky' })
+  const zmen = async (stav: string) => {
+    await detail(page).getByRole('button', { name: 'Zmeniť stav' }).click()
+    await dialog.getByLabel('Stav').selectOption({ label: stav })
+    await dialog.getByRole('button', { name: 'Uložiť stav' }).click()
+    return dialog.getByRole('alertdialog')
+  }
+  // Realizácia s neodoslanou verziou → odoslať a uzamknúť
+  let potvrdenie = await zmen('Realizácia')
+  await potvrdenie.getByRole('button', { name: 'Odoslať verziu 1 a zmeniť stav' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'je v stave Realizácia.' })).toContainText('Verzia 1 je odoslaná a uzamknutá.')
+  await expect(verzie(page).locator('li[data-verzia="1"]')).toContainText('odoslaná')
+  // späť do Rozpracovanej: Zrušiť nič nezmení; potom nová verzia na úpravy
+  potvrdenie = await zmen('Rozpracovaná')
+  await expect(potvrdenie).toHaveAccessibleName('Vrátiť zákazku do stavu Rozpracovaná?')
+  await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(potvrdenie).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(detail(page).locator('[data-rz="stav-zakazky-text"]')).toHaveText(/ · realizácia$/)
+  potvrdenie = await zmen('Rozpracovaná')
+  await potvrdenie.getByRole('button', { name: 'Vytvoriť novú verziu a zmeniť stav' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Vznikla nová verzia' })).toBeVisible()
+  await expect(verzie(page).locator('li[data-verzia]')).toHaveCount(2)
+  await expect(detail(page).locator('[data-rz="stav-zakazky-text"]')).toHaveText(/ · rozpracovaná$/)
+})
+
 test('Klient a adresa: úprava v dialógu (focus, Esc), hodnoty v zozname; AI pre zákazku iba Admin', async ({ page }, testInfo) => {
   const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['okna'] })
   await otvorUdaje(page, id)

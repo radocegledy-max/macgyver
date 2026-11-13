@@ -11,7 +11,7 @@ const CIELE = { ponuka: TRASY.ponuka, vymery: TRASY.vymery, zhrnutie: TRASY.ponu
 
 /**
  * `/zakazky/[id]/otvorit` (R12, od Konceptu 2 namiesto `/zakazky/[id]`, kde je detail zákazky): aktivuje zákazku –
- * zapíše cookie aktívnej zákazky – a presmeruje na rozcestník. Voliteľne `?verzia=<id verzie>` aktivuje konkrétnu
+ * zapíše cookie aktívnej zákazky – a presmeruje na krok 1 (Konfigurátory). Voliteľne `?verzia=<id verzie>` aktivuje konkrétnu
  * verziu (inak vždy posledná) a `?ciel=ponuka|vymery` otvorí namiesto kroku 1 danú obrazovku.
  * Neexistujúca alebo archivovaná zákazka → Prehľad zákaziek. Neprihláseného presmeruje stráž na prihlásenie.
  */

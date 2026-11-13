@@ -47,7 +47,7 @@ const IKONY = {
       </>
     ),
   },
-  /** šípka doľava – Rozcestník (späť) (Main:368) */
+  /** šípka doľava – späť (Zákazky, Konfigurátory v Správe) */
   spat: {
     velkost: 16,
     hrubka: 2.2,

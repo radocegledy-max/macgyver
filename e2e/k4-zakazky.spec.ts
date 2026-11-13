@@ -13,6 +13,8 @@ import {
   zalozZakazku,
   zalozZakazkuVUi,
 } from './priprava/k4'
+import { zapnuteModuly } from './priprava/k4-kroky12'
+import { zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 
 /**
@@ -230,3 +232,29 @@ test.describe('bez prihlásenia', () => {
     await expect(page).toHaveURL(/\/zakazky$/)
   })
 })
+
+test('zákazka z Excelu: náhľad (položky, hárky, súčty), založenie – konfigurátory podľa obsahu zošita, nie podľa predvýberu', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk-1440', 'import nezávisí od šírky okna')
+  test.setTimeout(120_000)
+  const nazov = nazovZakazky(ZAKLAD, testInfo)
+  await otvorZakazky(page)
+  await pockajNaHydrataciu(page)
+  await page.getByRole('button', { name: 'Nová zákazka', exact: true }).click()
+  const d = dialogNovejZakazky(page)
+  await d.getByRole('button', { name: 'Iný spôsob založenia' }).click()
+  await d.getByRole('group', { name: 'Spôsob založenia' }).getByRole('button', { name: 'Z Excelu' }).click()
+  await d.getByLabel('Názov zákazky').fill(nazov)
+  await d.getByLabel('Súbor Excelu').setInputFiles('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx')
+  await d.getByRole('button', { name: 'Skontrolovať súbor' }).click()
+  const nahlad = d.locator('[data-rz="nahlad-importu"]')
+  await expect(nahlad).toContainText(/365\spoložiek · 18\shárkov/, { timeout: 30_000 })
+  await expect(nahlad).toContainText(/66\s131,21\s€/)
+  await d.getByRole('button', { name: 'Založiť zákazku z Excelu' }).click()
+  await expect(page).toHaveURL(/\/$/, { timeout: 30_000 })
+  await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(/66\s131,21\s€/)
+  const z = await zakazkaPodlaNazvu(nazov)
+  expect(z).not.toBeNull()
+  // naplnenie Správy nič nepredvyberá – konfigurátory zapína obsah zošita
+  expect((await zapnuteModuly(z!.zakazkaId)).length).toBe(18)
+})
+

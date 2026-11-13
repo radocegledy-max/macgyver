@@ -27,7 +27,7 @@ describe('PoleDatumu – D. M. RRRR bez ohľadu na jazyk prehliadača', () => {
   it('hláška zvonka: aria-invalid, aria-describedby na hlášku (pred nápovedou) a červený obrys boxu', () => {
     const html = renderToStaticMarkup(<PoleDatumu id="t" value="" onChange={nic} chyba="Termín musí byť platný dátum." aria-describedby="t-n" />)
     expect(html).toContain('aria-invalid="true" aria-describedby="t-chyba t-n"')
-    expect(html).toContain('<p id="t-chyba" class="mt-1 text-xs font-medium text-error">Termín musí byť platný dátum.</p>')
+    expect(html).toContain('<p id="t-chyba" class="mt-1.5 text-sm font-medium text-error">Termín musí byť platný dátum.</p>')
     expect(html).toContain('ring-2 ring-inset ring-error')
   })
 

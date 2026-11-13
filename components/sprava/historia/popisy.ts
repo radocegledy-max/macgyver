@@ -115,7 +115,7 @@ const OPERACIE: Record<string, string> = {
   'sablonaMiestnosti.uprav': 'Upravená miestnosť',
   'sablonaMiestnosti.zorad': 'Poradie miestností',
   'konfigurator.uprav': 'Nastavenie konfigurátora',
-  'konfigurator.zorad': 'Poradie dlaždíc na rozcestníku',
+  'konfigurator.zorad': 'Poradie dlaždíc v kroku 1',
   'zostava.zaloz': 'Nová zostava',
   'zostava.zKonfiguratora': 'Výber uložený ako zostava',
   'zostava.uprav': 'Upravená zostava',

@@ -4,7 +4,7 @@ import { cx } from './cx'
 export type SegmentedOption<V extends string> = {
   value: V
   label: ReactNode
-  /** Počet vpravo od textu (filtre rozcestníka: „Všetky 18“). */
+  /** Počet vpravo od textu (filter: „Všetky 18“). */
   count?: ReactNode
   disabled?: boolean
 }

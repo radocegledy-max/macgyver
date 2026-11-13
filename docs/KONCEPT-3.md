@@ -60,14 +60,16 @@ engine (`lib/kalkulacia`), obchod (`lib/store`), server actions Správy, exporty
 
 ### 4.1 Zákazky (`/zakazky`, domov po prihlásení)
 Nadpis, **Nová zákazka**, zoznam riadkov: názov, pod ním číslo · klient · stav slovom, vpravo suma bez DPH a šípka.
-Klik otvorí zákazku na kroku, kde sa naposledy skončilo (nová na kroku 1). Nad zoznamom jedno pole hľadania a výber
+Klik otvorí zákazku tam, kde pokračovať: zákazku s ocenenými položkami na **Ponuke** (prehľad, kontrola
+s tým, čo chýba, Upraviť pri každom konfigurátore), prázdnu na kroku 1 (posledný krok sa nesleduje – rozhodnutie celku). Nad zoznamom jedno pole hľadania a výber
 stavu (zobrazia sa, až keď je zákaziek viac než 8). Akcie riadku (Údaje a verzie, Zmeniť stav, Archivovať) v ponuke ⋯.
 **Nová zákazka** = krátky dialóg: názov, klient, adresa (nepovinné) → krok 1. Ostatné spôsoby (zo vzoru, z Excelu,
 s AI sprievodcom) sú pod tichým „Iný spôsob založenia“.
 
 ### 4.2 Krok 1 – Konfigurátory (`/`)
 Otázka **„Čo sa bude v tejto zákazke robiť?“**, veta „Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr.“
-Dlaždice 18 konfigurátorov v štyroch tichých skupinách (ilustrácia 72 px, názov; vybraná = modrý rámik 2 px, plocha
+Nová prázdna zákazka má **nič vybrané** (nastavenie Správy „Predvybraný v novej zákazke“, predvolene nie –
+migrácia 0012). Dlaždice 18 konfigurátorov v štyroch tichých skupinách (ilustrácia 72 px, názov; vybraná = modrý rámik 2 px, plocha
 `#F3F5FF`, fajka vpravo hore; pod názvom tichý počet „5 položiek“, ak nejaké má). Výber = zapnutie modulu v zákazke
 (`zapnuty`); vypnutie modulu s položkami sa spýta (položky ostanú, len nepôjdu do ponuky). Poradie a skrytie dlaždíc
 zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej**.
@@ -75,12 +77,15 @@ zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej**.
 ### 4.3 Krok 2 – Výmery (`/vymery`)
 Otázka **„Aké sú výmery bytu?“**, veta „Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.“
 Polia zadaných výmer zákazky (názov, jednotka, hodnota) v mriežke; prázdna zákazka ponúkne bežné výmery (tie, ktoré
-používa cenník a zostavy – `bezneVymeryDb`). Odvodené výmery, miestnosti a pridanie vlastnej výmery pod tichým
-„Viac výmer a miestnosti“ (doterajšia obrazovka Výmery v novom vzhľade). Návrat z konfigurátora („z výmery“) ostáva.
+používa cenník a zostavy – `bezneVymeryDb`). Odvodené bežné výmery (výraz vzoru – Podlahy spolu,
+Maľba biela) pole nemajú: vzniknú samy ako odvodené, keď má zákazka všetky výmery z ich výrazu. Všetky výmery,
+naviazané položky a pridanie vlastnej výmery sú pod tichým „Viac výmer a úpravy“ (`?vsetky=1`; miestnosti zákazka
+v rozhraní nemá). Návrat z konfigurátora („z výmery“) ostáva.
 
 ### 4.4 Krok 3 – Skladanie (`/modul/[kod]`, krok v adrese)
 Prechádza **zapnuté konfigurátory v poradí** a v každom **sekcie ako kroky** – vždy jeden na obrazovke:
-- nad nadpisom tichý riadok „09 Batérie a sanita · krok 3 z 7 · konfigurátor 2 z 4“ (klik naň otvorí zoznam krokov
+- nad nadpisom tichý riadok „09 Batérie a sanita · krok 3 z 7 · konfigurátor 2 z 4“ (na mobile bez názvu
+  konfigurátora: „09 · krok 3 zo 7 · konfigurátor 2 zo 4“) (klik naň otvorí zoznam krokov
   tohto konfigurátora a ostatných konfigurátorov – skok kamkoľvek);
 - nadpis-otázka **„WC – čo pôjde do ponuky?“** (názov sekcie + „ – čo pôjde do ponuky?“);
 - ak má krok zostavy: tichý blok „Hotová zostava: WC závesné – komplet“ s popisom a tlačidlom **Pridať celú zostavu**
@@ -92,8 +97,9 @@ Prechádza **zapnuté konfigurátory v poradí** a v každom **sekcie ako kroky*
 - pod kartami tiché **Hľadať v celom cenníku** (hľadanie naprieč sekciami konfigurátora) a **Vlastná položka**;
 - prázdna sekcia cenníka: veta a (Admin) odkaz „Doplniť cenník“;
 - interné údaje zapnuté: na karte pribudne nákup a prirážka, v spodnej lište zisk konfigurátora.
-Spodná lišta: Späť (predošlý krok / konfigurátor / Výmery), stav „09 …: 436,13 € · 5 položiek“, Ďalej (posledný krok
-konfigurátora „Ďalší konfigurátor“, úplne posledný „Na ponuku“).
+Spodná lišta: Späť (predošlý krok / konfigurátor / Výmery), stav „09 · 436,13 € · 5 položiek“ (iba číslo – názov je
+v tichom riadku, stav sa nezalomí ani pri dlhom názve; interné údaje ako druhý tichý riadok od 768 px), Ďalej
+(posledný krok konfigurátora „Ďalší konfigurátor“, úplne posledný „Na ponuku“).
 **Tabuľka** (doterajšia mriežka riadkov) ostáva ako vedľajší pohľad konfigurátora v novom vzhľade – otvára sa z ponuky
 ⋯ pri konfigurátore („Upraviť v tabuľke“), nie je súčasťou postupu. Pohľad „Pre klienta“ v module sa ruší (náhľad je
 iba v Ponuke).
@@ -113,13 +119,16 @@ Nadpis **„Ponuka pre klienta“**, pod ním klient · adresa · číslo ponuky
   **Náhľad pre klienta** (jediný náhľad v aplikácii); pod tým „Vydané ponuky“ (ak nejaké sú) a „Vytvoriť novú verziu“.
 
 ### 4.6 Údaje zákazky (`/zakazky/[id]`)
-Klient, adresa, stav, verzie a ich porovnanie, vydané ponuky, archivácia – doterajší detail v novom vzhľade.
+Klient, adresa, stav, verzie a ich porovnanie, vydané ponuky, archivácia – doterajší detail v novom vzhľade. Jediný
+hlavný čin **Otvoriť zákazku** (s ocenenými položkami na Ponuku, inak krok 1). Odoslanie verzie je v Ponuke a v Zmeniť
+stav (nie v zozname verzií).
 
 ### 4.7 Správa (`/sprava/...`)
 Bežná administrácia v tom istom pokojnom vzhľade (šírka do 1 200 px). Bočné menu v troch skupinách:
 **Cenník** (Položky a ceny, Dodávatelia, Ceny a prirážky) · **Konfigurátory** (Konfigurátory, Jednotky a miestnosti)
 · **Firma** (Firma a ponuka, Používatelia, AI, História zmien). Stránka nastavení konfigurátora je rozdelená do
-**záložiek**: Položky a ceny · Zostavy · Kroky · Prirážka a popis · Texty ponuky (namiesto jednej dlhej stránky).
+**záložiek**: Položky a ceny · Zostavy · Kroky · **Prirážka a zobrazenie** · Texty ponuky (namiesto jednej dlhej
+stránky; `?zalozka=`). Popis na dlaždici sa nezobrazuje nikde (pole z formulára zmizlo, stĺpec v DB ostal).
 V Správe nie je nikde názov ani suma zákazky.
 
 ### 4.8 Ostatné
@@ -148,3 +157,31 @@ ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / 
 3. **Celok** (jeden agent): súhra, odstránenie mŕtveho kódu a závislostí, nová sada E2E pre novú cestu (staré testy
    starého rozhrania sa nahrádzajú, nie opravujú po jednom), prístupnosť, návody a dokumentácia, prechod očami
    používateľa oproti predlohe.
+
+## 7. Rozhodnutia prestavby (vetvy a celok, 13. 11. 2026)
+
+Čo sa oproti textu vyššie alebo zadaniu spravilo inak, a prečo:
+
+- **Názvy:** kroky Konfigurátory · Výmery · Skladanie · Ponuka; „krok“ = sekcia konfigurátora v skladaní; „Vrátiť
+  zmenu“ (história) vs. „Späť“ (krok dozadu); „Zobraziť náklad a zisk“ je jeden názov prepínača interných údajov
+  v Ponuke aj v ⋯ skladania; „Upraviť v tabuľke“ v ⋯ skladania aj Ponuky; „Predvybraný v novej zákazke“ (Správa).
+- **Adresy:** krok 1 `/`, krok 2 `/vymery` (`?vsetky=1`, návrat `?z=<kód>&polozka=…`), krok 3
+  `/modul/<kód>?krok=<n>|posledny`, `?pohlad=tabulka`, krok 4 `/ponuka` (`?nahlad=1` náhľad pre klienta; `/zhrnutie`
+  trvalo presmeruje), Údaje zákazky `/zakazky/<id>`, otvorenie `/zakazky/<id>/otvorit?ciel=ponuka|vymery`, nastavenie
+  konfigurátora `/sprava/konfiguratory/<kód>?zalozka=…`; neznáma adresa má vlastnú stránku 404 v novom vzhľade.
+- **Interné údaje:** jedna voľba pre celú aplikáciu – `lib/interne-udaje.ts`, kľúč `localStorage`
+  `macguyver.interne-udaje` („1“ / „0“), zmena sa prejaví vo všetkých kartách; klient ich nedostane nikdy (server).
+- **Nová prázdna zákazka = nič vybrané** (migrácia 0012): predvolená hodnota nastavenia je nie, chýbajúci riadok nie,
+  naplnenie Správy nie; existujúce zákazky sa nemenia. Plán AI sprievodcu sa na predvýber neviaže (konfigurátory
+  vyberá podľa zadania). Zákazka zo vzoru a z Excelu má konfigurátory podľa obsahu.
+- **Zostavy v kroku:** krok ukáže iba zostavy s jeho položkou; v prázdnom konfigurátore sú na prvom kroku ponúknuté
+  všetky (rýchly začiatok), ostatné sú v prehľade krokov.
+- **Otvorenie zákazky:** zákazka s ocenenými položkami sa otvorí na Ponuke, prázdna na kroku 1 (posledný krok sa
+  nesleduje – Ponuka ukáže, čo chýba, a vedie späť do skladania).
+- **Účet v zákazke:** horná lišta v zákazke ponuku účtu nemá (ako predloha) – Môj účet, tmavý režim a odhlásenie sú
+  cez logo (Zákazky) alebo Hľadať (Ctrl K).
+- **Rozpočtár v Správe** vidí iba Položky a ceny, Dodávateľov a Jednotky a miestnosti (na čítanie); Môj účet už
+  neopakuje odkaz na Správu.
+- **Mŕtve po prestavbe zmazané:** rozcestník, maketa 3D, hlavička a súčty modulu, pohľad Pre klienta v module (aj server
+  action `nahladModuluPreKlienta`), Zhrnutie, ikona 19, aliasy tlačidiel a farby skupín v CSS (tokeny skupín ostali iba
+  pre PDF).
