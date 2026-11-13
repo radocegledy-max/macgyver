@@ -180,6 +180,8 @@ ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / 
   nesleduje – Ponuka ukáže, čo chýba, a vedie späť do skladania).
 - **Účet v zákazke:** horná lišta v zákazke ponuku účtu nemá (ako predloha) – Môj účet, tmavý režim a odhlásenie sú
   cez logo (Zákazky) alebo Hľadať (Ctrl K).
+- **Klávesnica:** po prechode na inú obrazovku dostane focus nadpis obrazovky (`components/ram/FocusPoPrechode.tsx`),
+  ak ho obrazovka nepresunula sama; skladanie dáva focus nadpisu kroku pri každom kroku.
 - **Rozpočtár v Správe** vidí iba Položky a ceny, Dodávateľov a Jednotky a miestnosti (na čítanie); Môj účet už
   neopakuje odkaz na Správu.
 - **Mŕtve po prestavbe zmazané:** rozcestník, maketa 3D, hlavička a súčty modulu, pohľad Pre klienta v module (aj server

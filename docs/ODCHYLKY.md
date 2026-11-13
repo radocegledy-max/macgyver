@@ -37,8 +37,6 @@ Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapis
 - Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
 - V prázdnom konfigurátore sú na prvom kroku ponúknuté všetky zostavy, aj keď do kroku nepatria (napr. „Maľovanie
   bytu“ pri „Práce búracie“) – rýchly začiatok, ale môže mýliť.
-- Po založení zákazky a po prechode krokom cez spodnú lištu nie je focus na nadpise obrazovky (ostane na `body`;
-  ďalší Tab ide na prvý prvok obsahu) – skladanie focus na nadpis dáva, krok 1, 2 a 4 nie.
 - Panel asistenta ukazuje aj prázdne časti („Návrhy cien … (0) Žiadne návrhy.“, „Upozornenia (0)“).
 - Karta položky v skladaní: miestnosť je aj v tichom riadku údajov z cenníka (napr. „1.02 · WERIT …“) aj v štítku
   „Miestnosť 1.02“.
@@ -52,7 +50,7 @@ Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapis
 
 - **Vitest:** 135 súborov, 1 268 testov prešlo (jednotkové aj nad testovacou DB); pokrytie `lib/kalkulacia`,
   `lib/operacie`, `lib/store` 100 % (prahy prešli).
-- **E2E:** MERANIE_E2E
+- **E2E:** celá sada (`e2e/k4-*.spec.ts`, 588 testov) na poslednom builde kola: desk-1440 191 prešlo / 5 preskočených, lap-1024 85 / 111, mobil-390 100 / 96, 0 zlyhaní (10,4 min). Preskočené sú testy viazané na jednu šírku (funkcia nezávisí od šírky). Nestály test „iný spôsob založenia“ na mobile (kópia vzoru dlhšie než 5 s) prešiel v oboch celých behoch.
 - **axe-core 4.14** (WCAG 2.0 – 2.2 A + AA + best-practice): 150 behov (25 – 27 obrazoviek novej cesty, dialógov a Správy × 1440 / 390 px × svetlý / tmavý režim; rozpočtár, admin, bez prihlásenia). Jediné porušenie (`label-content-name-mismatch` pri odkazoch na susedný konfigurátor v nastavení konfigurátora, 1440 px, 10 behov) je opravené – viditeľný text „04 Elektroinštalácia“ je v prístupnom názve celý. Nejasné (ručne prezreté): color-contrast na prekrytí dialógu, `th-has-data-cells` v prázdnej tabuľke.
 - **Lighthouse** (desktop, prihlásený rozpočtár, vzorová zákazka): Zákazky, krok 3 (Stavba – práca vzoru, 51 položiek) a Ponuka (18 konfigurátorov vzoru) – výkon 100 / 100 / 100, prístupnosť 100 / 100 / 100, best-practices 100; LCP 0,3 s, TBT 20 – 30 ms, CLS ≤ 0,002.
 - V DOM žiadny odkaz prototypu a žiadna požiadavka na cudziu doménu – stráži to každý E2E test (`e2e/priprava/test.ts`).
