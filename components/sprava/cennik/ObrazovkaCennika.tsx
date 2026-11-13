@@ -273,7 +273,8 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
                 className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : cx('text-ink-2', pevnyModul ? 'hover:bg-card' : 'hover:bg-card-2'))}
               >
                 {z.nazov}
-                <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty.zobrazenie[z.kluc]}</span>
+                {/* na sivej dráhe (vložený cenník) bez stlmenia – kontrast AA */}
+                <span className={cx('ml-1.5 text-xs font-semibold num', !pevnyModul && 'opacity-80')}>{pocty.zobrazenie[z.kluc]}</span>
               </button>
             )
           })}

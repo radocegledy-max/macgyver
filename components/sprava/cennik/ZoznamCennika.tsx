@@ -89,7 +89,7 @@ function Predaj({ p, upravy, onOtvor, className, sMj = false }: { p: PolozkaCenn
     <button
       type="button"
       onClick={() => onOtvor(p, 'cena')}
-      aria-label={`${text} – zmeniť cenu ${p.nazov}`}
+      aria-label={`${text}${sMj ? ` / ${mjL(p.mj)}` : ''} – zmeniť cenu ${p.nazov}`}
       className={cx('inline-flex min-h-11 items-center rounded-xl px-2 font-semibold underline-offset-2 hover:bg-card-2 hover:underline num', className)}
     >
       {text}
