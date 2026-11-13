@@ -433,7 +433,7 @@ const BEZ_PREKRYTIA: HodnotaPrechodu = {
   zatvor: () => {},
 }
 
-/** Otvorenie a zatvorenie modulu so zdieľaným prechodom (dlaždica, číslice, Zostáva doriešiť, tlačidlo „Rozcestník“). */
+/** Otvorenie a zatvorenie modulu so zdieľaným prechodom (dlaždica, číslice, tlačidlo „Rozcestník“). */
 export function useSharedTransition(): HodnotaPrechodu {
   const h = use(KontextPrechodu)
   return h ?? BEZ_PREKRYTIA

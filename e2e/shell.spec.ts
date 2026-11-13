@@ -70,7 +70,7 @@ test.describe('navigácia', () => {
       ['Ponuka', '/ponuka', 'Ponuka pre klienta'],
       ['Zákazky', '/zakazky', 'Prehľad zákaziek'],
       ['Nový rozpočet', '/novy', 'Sprievodca s AI plánom'],
-      ['Rozcestník', '/', 'Rozcestník'],
+      ['Rozcestník', '/', 'Vyberte konfigurátor'],
     ] as const) {
       await nav.getByRole('link', { name: odkaz }).click()
       await expect(page).toHaveURL(url)
@@ -207,8 +207,8 @@ test.describe('paleta Ctrl K', () => {
 })
 
 test.describe('rozloženie lišty', () => {
-  test('mini súčty od 1 360 px, zákazka od 1 280 px, navigácia pod lištou pod 1 024 px', async ({ page }) => {
-    await otvorStranku(page, '/')
+  test('mini súčty od 1 360 px (mimo rozcestníka), zákazka od 1 280 px, navigácia pod lištou pod 1 024 px', async ({ page }) => {
+    await otvorStranku(page, '/vymery')
     const w = sirka(page)
     const header = page.getByRole('banner')
     const sucty = header.locator('dl')
@@ -255,6 +255,40 @@ test.describe('rozloženie lišty', () => {
     await expect(header.locator('div').first()).toHaveCSS('height', '64px')
   })
 
+  test('rozcestník (výber konfigurátora) mini súčty neukazuje; lišta pri prechode na iné obrazovky neposkočí', async ({ page }) => {
+    await otvorStranku(page, '/')
+    const header = page.getByRole('banner')
+    // súčty sa na rozcestníku nevidia ani ich nečíta čítačka; v texte lišty ani rozcestníka nie je „€“
+    await expect(header.locator('dl')).toBeHidden()
+    expect(await header.innerText()).not.toContain('€')
+    await expect(page.getByRole('heading', { level: 1, name: 'Vyberte konfigurátor' })).toBeVisible()
+    const poloha = () =>
+      header.evaluate((h) => {
+        const box = (el: Element | null | undefined) => (el ? [Math.round(el.getBoundingClientRect().left), Math.round(el.getBoundingClientRect().width)] : null)
+        const nav = h.querySelector('nav')
+        return {
+          vyska: Math.round(h.getBoundingClientRect().height),
+          logo: box(h.querySelector('a')),
+          zakazka: box(h.querySelector('a[href="/zakazky"]')),
+          odkazy: nav && getComputedStyle(nav).display !== 'none' ? [...nav.querySelectorAll('a')].map((a) => box(a)) : null,
+          hladat: box(h.querySelector('button[aria-haspopup="dialog"]')),
+        }
+      })
+    const naRozcestniku = await poloha()
+    // konfigurátor v prekrytí (súčty sa ukážu na tom istom mieste) a obyčajná obrazovka
+    await page.locator('[data-rz="hub"] [data-tile="7"]').click()
+    await expect(page).toHaveURL('/modul/okna')
+    if (sirka(page) >= 1360) await expect(header.locator('dl')).toBeVisible()
+    expect(await poloha()).toEqual(naRozcestniku)
+    await page.getByRole('button', { name: /^Rozcestník/ }).click()
+    await expect(page).toHaveURL('/')
+    await expect(header.locator('dl')).toBeHidden()
+    expect(await poloha()).toEqual(naRozcestniku)
+    await navigacia(page).getByRole('link', { name: 'Výmery' }).click()
+    await expect(page).toHaveURL('/vymery')
+    expect(await poloha()).toEqual(naRozcestniku)
+  })
+
   test('medzi 1 280 a 1 360 px: zákazka áno, mini súčty nie', async ({ page }) => {
     test.skip(sirka(page) < 1280, 'iba desktopový projekt')
     await page.setViewportSize({ width: 1300, height: 900 })
@@ -272,7 +306,8 @@ test.describe('pretáčanie súčtov v lište', () => {
       await page.addInitScript(() => {
         window.__rzE2E = true
       })
-      await otvorStranku(page, '/')
+      // mimo rozcestníka (tam sa súčty neukazujú)
+      await otvorStranku(page, '/vymery')
       await page.waitForFunction(() => typeof window.__rzE2E === 'object')
 
       const suma = page.locator('header dl dd').first()

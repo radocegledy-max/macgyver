@@ -1,6 +1,6 @@
 /**
- * Žiadosti o skok v konfigurátore modulu zvonka (paleta Ctrl K, štítok stavu v hlavičke modulu, „Zostáva doriešiť“
- * na rozcestníku, Výmery zákazky, asistent): `jumpTo` a `nextMiss` z Main:1671–1678 pre každý z 18 modulov (R52).
+ * Žiadosti o skok v konfigurátore modulu zvonka (paleta Ctrl K, kontrola pred odoslaním na obrazovke Ponuka, Výmery
+ * zákazky, asistent): `jumpTo` a `nextMiss` z Main:1671–1678 pre každý z 18 modulov (R52).
  *
  * Otvorený je vždy najviac jeden konfigurátor – ten sa prihlási ako spracovateľ so svojím kódom. Žiadosť pre otvorený
  * modul spracuje hneď. Žiadosť pre iný modul čaká – konfigurátor toho modulu ju prevezme po otvorení (s oneskorením
@@ -13,8 +13,8 @@ export type ZiadostKonfiguratora =
   /** ďalšia položka bez ceny (cyklicky); `odZaciatku` = od prvej */
   | { druh: 'bezCeny'; odZaciatku: boolean }
   /**
-   * ďalšia položka s upozornením – bez ceny alebo bez množstva (cyklicky); `odZaciatku` = od prvej (otvorenie
-   * z „Zostáva doriešiť“ na rozcestníku, `openStavbaMiss`)
+   * ďalšia položka s upozornením – bez ceny alebo bez množstva (cyklicky; focus do Množstva, ak chýba, inak do
+   * Nákup / MJ); `odZaciatku` = od prvej (kontrola pred odoslaním na obrazovke Ponuka, `openStavbaMiss`)
    */
   | { druh: 'upozornenie'; odZaciatku: boolean }
   /** nová položka na konci sekcie (R23, akcia palety) */

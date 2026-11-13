@@ -19,7 +19,8 @@ import { TotalsMini } from './TotalsMini'
  * (Koncept 2: 7 položiek, v dizajne od 768 px) · 1280 px: + zákazka · 1360 px: + mini súčty, „Hľadať“ a „rozpočet“
  * v „Nový rozpočet“ iba pre čítačku (inak sa lišta pri 1 440 px nezmestí). Zákazka sa zúži (názov sa skráti),
  * navigácia ani súčty nie. Bez aktívnej zákazky (prehľad zákaziek pri prázdnej databáze) sa zákazka ani súčty
- * nezobrazia.
+ * nezobrazia. Na rozcestníku (výber konfigurátora) sú súčty skryté, no držia si miesto – lišta pri prechode
+ * rozcestník ↔ konfigurátor neposkočí.
  */
 export function TopBar({ sprava }: { sprava: boolean }) {
   const { zakazka } = useUdajeShellu()
@@ -58,7 +59,7 @@ export function TopBar({ sprava }: { sprava: boolean }) {
 
         <NavPills placement="bar" sprava={sprava} />
 
-        <TotalsMini />
+        <TotalsMini skryte={cesta === TRASY.rozcestnik} />
 
         <button
           type="button"

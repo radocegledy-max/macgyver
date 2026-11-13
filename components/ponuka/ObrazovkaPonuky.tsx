@@ -18,11 +18,12 @@ import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { eur } from '@/lib/kalkulacia/format'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { textDatumu } from '@/lib/klient/zobrazenie'
+import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import type { VydanaPonuka } from '@/lib/pohlady/evidencia'
 import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
-import { ADRESA_XLSX, adresaPdf, obsahPonuky, textPoctuVPonuke, zmenaVPonuke, type RiadokObsahu } from '@/lib/pohlady/ponuka'
+import { ADRESA_XLSX, adresaPdf, obsahPonuky, textPoctuVPonuke, zmenaVPonuke, type Brzda, type RiadokObsahu } from '@/lib/pohlady/ponuka'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { formatujCas } from '@/lib/store/texty'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
@@ -164,7 +165,8 @@ function NahladZoServera({ zmena }: { zmena: unknown }) {
  * - hlavička ponuky (klient, adresa, číslo ponuky, dátum, platnosť, verzia) s úpravou údajov klienta,
  * - obsah: konfigurátory s predajom bez DPH a prepínačom „v ponuke“ (= `modul.zapnuty`, operácia `modul.uprav` cez
  *   obchod – Späť, AuditLog, živé súčty), réžia zvlášť, súčty bez DPH / DPH / s DPH, PDF jednotlivého konfigurátora,
- * - upozornenia, ktoré ponuku brzdia (bez ceny, bez množstva) so skokom na prvú takú položku v konfigurátore,
+ * - kontrola pred odoslaním (bez ceny, bez množstva, inak ostatné upozornenia konfigurátora – presunutá sem z rozcestníka)
+ *   so skokom na prvú takú položku v konfigurátore,
  * - náhľad tak, ako pôjde klientovi (objekt pre klienta zo servera – bez nákupu, prirážky, zisku a dodávateľa),
  * - výrazné akcie: Stiahnuť ponuku (PDF), Rozpočet (XLSX), Odoslať verziu (uzamkne ju, s potvrdením),
  * - vydané ponuky tejto zákazky (odoslané verzie s PDF).
@@ -187,6 +189,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const { ref } = useNabehStranky<HTMLDivElement>()
   const pracuje = hlasenie?.druh === 'pracuje'
   const smieOdoslat = upravy && verzia.posledna && !verzia.uzamknuta
+
+  // „Doplniť“: prvá položka bez ceny alebo bez množstva v poradí konfigurátora – focus do Množstva, ak chýba, inak do
+  // Nákup / MJ (kontrola „čo treba doriešiť“ z rozcestníka, R52); „Skontrolovať“: prvá položka s iným upozornením
+  const doplnit = (b: Brzda) => {
+    if (b.ine) return b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId) : router.push(TRASY.modul(b.kod), { scroll: false })
+    if (!poziadajModul(b.kod, { druh: 'upozornenie', odZaciatku: true })) router.push(TRASY.modul(b.kod), { scroll: false })
+  }
 
   const prepni = (r: RiadokObsahu, vPonuke: boolean) => {
     const v = obchod.vykonaj(zmenaVPonuke(r.kod, vPonuke))
@@ -470,10 +479,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                     <Button
                       variant="link"
                       size="tight"
-                      aria-label={`Doplniť – ${b.nazov}: ${b.text}`}
-                      onClick={() => (b.polozkaId ? skocNaPolozku(b.kod, b.polozkaId, { fokus: b.bezCeny }) : router.push(TRASY.modul(b.kod), { scroll: false }))}
+                      aria-label={`${b.ine ? 'Skontrolovať' : 'Doplniť'} – ${b.nazov}: ${b.text}`}
+                      onClick={() => doplnit(b)}
                     >
-                      Doplniť
+                      {b.ine ? 'Skontrolovať' : 'Doplniť'}
                     </Button>
                   </li>
                 ))}

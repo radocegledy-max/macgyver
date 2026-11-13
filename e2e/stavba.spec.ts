@@ -80,7 +80,7 @@ const poleDetailu = (page: Page, predmet: string, typ: string) => riadok(page, p
 const sucet = (page: Page, popis: string) =>
   page.locator('[data-rz="ovl"] dl > div').filter({ has: page.locator('dt', { hasText: presne(popis) }) }).locator('dd')
 const sekcia = (page: Page, nazov: string) => page.getByRole('region', { name: nazov, exact: true })
-/** Tlačidlo „N položiek bez ceny ↓“ v hlavičke modulu (rozcestník pod prekrytím má rovnaký text v „Zostáva doriešiť“). */
+/** Tlačidlo „N položiek bez ceny ↓“ v hlavičke modulu. */
 const bezCeny = (page: Page, text: string) => page.locator('[data-rz="ovl"]').getByRole('button', { name: new RegExp(`^${text.replace(' ', '\\s')}`) })
 const spat = (page: Page) => stavba(page).getByRole('button', { name: /^Späť/ })
 const ulozene = (page: Page) => expect(page.locator('[data-rz="ukladanie"]')).toHaveAttribute('data-stav', 'ulozene')
@@ -440,8 +440,8 @@ test.describe('ukladanie', () => {
   })
 })
 
-test.describe('rozcestník', () => {
-  test('zmeny zo Stavby sa po zatvorení prejavia na rozcestníku (dlaždica, hero suma, Zostáva doriešiť)', async ({ page }) => {
+test.describe('rozcestník, Zhrnutie a Ponuka', () => {
+  test('zmeny zo Stavby sa prejavia v Zhrnutí a v kontrole Ponuky; rozcestník ostáva bez súm', async ({ page }) => {
     await otvor(page)
     await zapis(pole(page, 'v:steny'), '80')
     await bezCeny(page, '4 položky bez ceny').click()
@@ -450,16 +450,25 @@ test.describe('rozcestník', () => {
     await expect(sucet(page, 'Predaj bez DPH')).toHaveText(suma('9 254,05 €'))
     await page.getByRole('button', { name: /^Rozcestník/ }).click()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(suma('66 491,67 €'))
+    // rozcestník = výber konfigurátora: dlaždica bez sumy, iba počet položiek v ponuke
     const dlazdica = page.locator('[data-rz="hub"] [data-tile="1"]')
-    await expect(dlazdica).toContainText(/9\s254,05\s€/)
-    await expect(dlazdica).toContainText(/3\sbez ceny/)
-    await expect(page.locator('[data-rz="todo"]')).toContainText(/3\spoložky bez ceny/)
+    await expect(dlazdica).toContainText(/51\spoložiek v ponuke/)
+    await expect(dlazdica).not.toContainText('€')
+    // súčty zákazky a modulu sa prejavili v Zhrnutí (z rozcestníka cez dlaždicu Zhrnutie)
+    await page.locator('[data-rz="hub"] [data-tile="19"]').click()
+    await expect(page).toHaveURL(/\/zhrnutie$/)
+    await expect(page.locator('[data-rz="zhrnutie"] [data-stat="Spolu bez DPH"] p').nth(1)).toHaveText(suma('66 491,67 €'))
+    await expect(page.locator('[data-rz="zhrnutie"] button[data-modul="1"]')).toContainText(/9\s254,05\s€/)
+    // kontrola pred odoslaním na obrazovke Ponuka: o jednu položku bez ceny menej
+    await ulozene(page)
+    await otvorStranku(page, '/ponuka')
+    await expect(page.locator('[data-rz="brzdy-ponuky"]').getByRole('listitem').filter({ hasText: 'Stavba – práca' })).toContainText(/3\spoložky bez ceny/)
   })
 
-  test('„Zostáva doriešiť“ otvorí Stavbu na prvej položke bez ceny', async ({ page }) => {
+  test('kontrola pred odoslaním (Ponuka) otvorí Stavbu na prvej položke bez ceny', async ({ page }) => {
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
-    await page.locator('[data-rz="todo"]').getByRole('button', { name: /Stavba – práca/ }).click()
+    await otvorStranku(page, '/ponuka')
+    await page.locator('[data-rz="brzdy-ponuky"]').getByRole('button', { name: /^Doplniť – Stavba – práca/ }).click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
     // skok otvorí pohľad Konfigurátor na kroku položky; Nákup / MJ je v jej Podrobnostiach
     await expect(stavba(page)).toHaveAttribute('data-pohlad', 'konfigurator')

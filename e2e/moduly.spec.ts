@@ -220,10 +220,11 @@ test.describe('hlbšie testy pri 1440 px', () => {
     await expect(r).toContainText(/cenník − rabat 10,0\s%/)
   })
 
-  test('Klimatizácie: „Zostáva doriešiť“ otvorí modul na prvej položke bez množstva; doplnenie zníži počet', async ({ page }) => {
+  test('Klimatizácie: kontrola pred odoslaním (Ponuka) otvorí modul na prvej položke bez množstva; doplnenie zníži počet', async ({ page }) => {
     const kod = 'klimatizacie'
     await otvorStranku(page, `/zakazky/${zakazkaId}/otvorit`)
-    await page.locator('[data-rz="todo"]').getByRole('button', { name: /Klimatizácie/ }).click()
+    await otvorStranku(page, '/ponuka')
+    await page.locator('[data-rz="brzdy-ponuky"]').getByRole('button', { name: /^Doplniť – Klimatizácie/ }).click()
     await expect(page).toHaveURL(`/modul/${kod}`)
     await pripraveny(page, kod)
     await expect(page.locator('[data-rz="ovl"] header')).toContainText('chýbajú množstvá')

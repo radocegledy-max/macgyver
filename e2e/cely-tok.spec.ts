@@ -110,7 +110,12 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
   const zakazka = await zakazkaPodlaNazvu(nazov)
   expect(zakazka, 'zákazka zo sprievodcu').not.toBeNull()
   const zakazkaId = zakazka!.zakazkaId
-  await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne(odhad))
+  // rozcestník = výber konfigurátora bez súm; súčet uloženej zákazky je presne stred odhadu z plánu (engine nad DB)
+  const naZaciatku = await vysledokZakazky(zakazkaId)
+  expect(eur(naZaciatku.vysledok.dph.zaklad)).toBe(odhad)
+  await expect(page.locator('[data-rz="hub"]')).not.toContainText('€')
+  const stavbaNaZaciatku = naZaciatku.vysledok.moduly['stavba-praca']!
+  await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).toContainText(obsahuje(`${stavbaNaZaciatku.pocetPoloziek - stavbaNaZaciatku.mimoSuctu} položiek v ponuke`))
   await expect(page.locator('[data-rz="hub"]').getByRole('button', { name: 'Zapnúť Klimatizácie' })).toBeVisible()
 
   // 4. otvorenie Stavby z dlaždice (zdieľaný prechod)
@@ -169,7 +174,7 @@ test('celý tok: prihlásenie → sprievodca (mock AI) → plán → Stavba → 
   // 8. Zhrnutie (z rozcestníka cez dlaždicu Zhrnutie): súčty novej zákazky v tabuľke modulov
   await page.getByRole('button', { name: /^Rozcestník/ }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.locator('[data-rz="hero-sum"]')).toHaveText(presne(eur(poCene.vysledok.dph.zaklad)))
+  await expect(page.locator('[data-rz="hub"]')).not.toContainText('€')
   await page.locator('[data-rz="hub"] [data-tile="19"]').click()
   await expect(page).toHaveURL(/\/zhrnutie$/)
   const zhrnutie = page.locator('[data-rz="zhrnutie"]')

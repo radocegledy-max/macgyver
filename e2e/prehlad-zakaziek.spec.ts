@@ -46,6 +46,8 @@ async function otvorDetail(page: Page) {
   await pockajNaHydrataciu(page)
 }
 const hero = (page: Page) => page.locator('[data-rz="hub"]')
+/** Riadok zákazky nad nadpisom rozcestníka: „Zákazka 2026-007 · <názov> · verzia 1“ (číslo pridelí databáza). */
+const riadokZakazky = (n: string, dalej = '') => new RegExp(`Zákazka \\d{4}-\\d{3,} · ${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · verzia\\s1${dalej}`)
 
 async function otvorPrehlad(page: Page) {
   await otvorStranku(page, '/zakazky')
@@ -67,7 +69,7 @@ test('zoznam so skloňovaným počtom, zástupné texty klienta; klik na názov 
   await expect(karta(page).getByRole('link', { name: `Detail – ${nazov}` })).toHaveAttribute('href', `/zakazky/${zakazkaId}`)
   await tlacidloKarty(page).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(hero(page)).toContainText(`Zákazka ${nazov} · verzia 1`)
+  await expect(hero(page)).toContainText(riadokZakazky(nazov))
   // aktívna zákazka je v prehľade vyznačená
   await otvorPrehlad(page)
   await expect(karta(page)).toContainText('otvorená')
@@ -75,7 +77,7 @@ test('zoznam so skloňovaným počtom, zástupné texty klienta; klik na názov 
   await expect(page.getByRole('main').getByRole('link', { name: 'Nový rozpočet' })).toHaveAttribute('href', '/novy')
 })
 
-test('založenie zákazky zo vzoru otvorí jej rozcestník so zlatými súčtami', async ({ page }) => {
+test('založenie zákazky zo vzoru otvorí jej rozcestník (bez súm); zlaté súčty sú v Zhrnutí', async ({ page }) => {
   const novy = `E2E Nová ${test.info().project.name} zo vzoru`
   await otvorPrehlad(page)
   await pockajNaHydrataciu(page)
@@ -87,8 +89,10 @@ test('založenie zákazky zo vzoru otvorí jej rozcestník so zlatými súčtami
   await formular.getByLabel('Názov zákazky').fill(novy)
   await formular.getByRole('button', { name: 'Založiť zákazku' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(hero(page)).toContainText(`Zákazka ${novy} · verzia 1`)
-  await expect(hero(page)).toContainText(/66\s131,21\s€/)
+  await expect(hero(page)).toContainText(riadokZakazky(novy))
+  await expect(hero(page)).not.toContainText('€')
+  await otvorStranku(page, '/zhrnutie')
+  await expect(page.locator('[data-rz="zhrnutie"] [data-stat="Spolu bez DPH"] p').nth(1)).toHaveText(/^66\s131,21\s€$/)
 })
 
 test('detail: úprava názvu a klienta (meno, adresa, e-mail, telefón)', async ({ page }) => {
@@ -157,7 +161,7 @@ test('import z Excelu: náhľad so súčtami a zoskupenými problémami pred ulo
   await expect(problemy.locator('details[open] li').first()).toBeVisible()
   await formular.getByRole('button', { name: 'Založiť zákazku z Excelu' }).click()
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 })
-  await expect(hero(page)).toContainText(`Zákazka ${novy} · verzia 1`)
+  await expect(hero(page)).toContainText(riadokZakazky(novy))
 })
 
 test('import z Excelu nad 1 MB prejde (limit tela 10 MB); nad 10 MB slovenská hláška ešte pred odoslaním', async ({ page }) => {
@@ -266,7 +270,7 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
   await verzie.getByRole('button', { name: 'Otvoriť verziu 1' }).click()
   await expect(page).toHaveURL(/\/$/)
   // viditeľné označenie verzie iba na čítanie (riadok zákazky na rozcestníku)
-  await expect(hero(page)).toContainText(`Zákazka ${nazov} · verzia 1 · odoslaná`)
+  await expect(hero(page)).toContainText(riadokZakazky(nazov, ' · odoslaná'))
   await otvorStranku(page, '/zhrnutie')
   await expect(page.getByRole('status').filter({ hasText: /iba na čítanie/ })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Prenesenie daňovej povinnosti' })).toBeDisabled()

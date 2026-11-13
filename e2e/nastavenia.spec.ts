@@ -129,14 +129,17 @@ test.describe('Admin', () => {
     }
   })
 
-  test('minimálna prirážka vyvolá upozornenie v Stavbe', async ({ page }) => {
+  test('minimálna prirážka vyvolá upozornenie v Stavbe aj v kontrole pred odoslaním', async ({ page }) => {
     iba1440()
     const nazov = 'E2E Nastavenia minimum'
     const id = await zalozZakazkuZoVzoru(nazov)
     try {
       await otvorStranku(page, `/zakazky/${id}/otvorit`)
-      const dlazdica = page.locator('[data-rz="hub"] [data-tile="3"]')
-      await expect(dlazdica).toContainText('Hotové')
+      // kontrola pred odoslaním (Ponuka): Zdravotechnika bez upozornení
+      const zdravotechnika = page.locator('[data-rz="brzdy-ponuky"]').getByRole('listitem').filter({ hasText: 'Zdravotechnika' })
+      await otvorStranku(page, '/ponuka')
+      await expect(page.locator('[data-rz="brzdy-ponuky"]')).toContainText('Stavba – práca')
+      await expect(zdravotechnika).toHaveCount(0)
       await otvorStranku(page, '/modul/stavba-praca')
       await expect(page.locator('[data-rz="prirazka-pod-minimom"]')).toBeEmpty()
 
@@ -149,9 +152,11 @@ test.describe('Admin', () => {
 
       await otvorStranku(page, '/modul/stavba-praca')
       await expect(page.locator('[data-rz="prirazka-pod-minimom"]')).toHaveText(/^Prirážka modulu je 20,0\s%, minimum je 25,0\s%\.$/)
-      // rozcestník: Zdravotechnika (prirážka 10 %, bez iných upozornení) už nie je „Hotové“
-      await otvorStranku(page, '/')
-      await expect(dlazdica).toContainText('1 upozornenie')
+      // kontrola pred odoslaním: Zdravotechnika (prirážka 10 %, bez iných upozornení) má upozornenie so „Skontrolovať“
+      await otvorStranku(page, '/ponuka')
+      await expect(zdravotechnika).toContainText(/minimum je 25,0\s%|\d+\supozorneni/)
+      await zdravotechnika.getByRole('button', { name: /^Skontrolovať – Zdravotechnika/ }).click()
+      await expect(page).toHaveURL(/\/modul\/zdravotechnika$/)
     } finally {
       await archivujZakazkyPodlaNazvu(nazov)
     }

@@ -58,6 +58,15 @@ export function ModuleHeader({ hlavicka, naDalsiuSUpozornenim }: ModuleHeaderPro
 }
 
 function Stav({ stav, naDalsiuSUpozornenim }: { stav: NonNullable<PohladHlavicky['stav']>; naDalsiuSUpozornenim?: (() => void) | undefined }) {
+  // prázdny konfigurátor (žiadna položka) nie je „Hotové“ – iba tichý stav ako na dlaždici rozcestníka; výška ako štítok
+  if (stav.prazdny) {
+    return (
+      <p data-rz="stav-modulu" className="mt-3 inline-flex h-8 items-center gap-1.5 text-[13px] font-medium text-ink-3">
+        <span aria-hidden="true" className="size-2 rounded-full border-[1.5px] border-current" />
+        {stav.text}
+      </p>
+    )
+  }
   if (stav.druh === 'upozornenie' && (stav.bezCeny > 0 || stav.bezMnozstva > 0) && naDalsiuSUpozornenim) {
     return (
       <button

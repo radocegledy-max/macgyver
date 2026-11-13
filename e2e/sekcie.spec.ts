@@ -97,7 +97,9 @@ test('prázdna zákazka založená v UI → sekcie zo šablóny → Pridať sekc
   await formular.getByRole('button', { name: 'Založiť zákazku' }).click()
   await expect(page).toHaveURL(/\/$/)
   zakazky.push(await aktivnaZakazka(context))
-  await expect(page.locator('[data-rz="hub"]')).toContainText(`Zákazka ${nazov} · verzia 1`)
+  await expect(page.locator('[data-rz="hub"]')).toContainText(`${nazov} · verzia 1`)
+  // prázdna zákazka: každý konfigurátor „Nič nevybrané“
+  await expect(page.locator('[data-rz="hub"] [data-tile="1"]')).toContainText('Nič nevybrané')
 
   // dlaždica → modul so sekciami zo šablóny (zatiaľ bez položiek) a „Pridať sekciu“
   await page.locator('[data-rz="hub"] [data-tile="1"]').click()
@@ -157,11 +159,14 @@ test('prázdna zákazka založená v UI → sekcie zo šablóny → Pridať sekc
   await ulozene(page)
   expect(await page.locator('[data-rz="ovl-scroll"]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
 
-  // rozcestník: dlaždica modulu a súčty v lište
+  // rozcestník: dlaždica modulu bez sumy, s počtom položiek v ponuke; suma modulu je v Zhrnutí
   await otvorStranku(page, '/')
   const dlazdica = page.locator('[data-rz="hub"] [data-tile="1"]')
   await expect(dlazdica).toContainText('Stavba – práca')
-  await expect(dlazdica).toContainText(obsahuje('270,00 €'))
+  await expect(dlazdica).toContainText(obsahuje('1 položka v ponuke'))
+  await expect(dlazdica).not.toContainText('€')
+  await otvorStranku(page, '/zhrnutie')
+  await expect(page.locator('[data-rz="zhrnutie"] button[data-modul="1"]')).toContainText(obsahuje('270,00 €'))
 
   // po obnovení stránky je všetko uložené
   await otvorStranku(page, adresaModulu(KOD))
