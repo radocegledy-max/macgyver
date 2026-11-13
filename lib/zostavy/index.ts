@@ -5,6 +5,7 @@
  */
 export type * from './typy'
 export {
+  hlavnaSekcia,
   klucSkupiny,
   krokPoctu,
   maPocet,

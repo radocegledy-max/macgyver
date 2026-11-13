@@ -8,6 +8,7 @@ import { malyRozpocet } from '@/lib/testy/operacie'
 import { novaPolozka as polozkaTestu } from '@/lib/testy/tvorba'
 
 import {
+  hlavnaSekcia,
   klucSkupiny,
   krokPoctu,
   maPocet,
@@ -386,6 +387,13 @@ describe('jedna dávka operácií', () => {
     expect(nova('Penetrácia stien')).toMatchObject({ sekciaId: 's1', vazba: 'a' })
     expect(nova('Lišta')).toMatchObject({ sekciaId: 'id3', mnozstvo: '4' })
     expect(vypocitajZakazku(v.rozpocet).moduly.m1?.polozky[nova('Laminát').id]?.mnozstvo).toBe('20')
+  })
+
+  it('krok po pridaní: sekcia s najviac položkami, pri zhode tá prvá; bez položiek null', () => {
+    expect(hlavnaSekcia(['s7', 's6', 's6', 's6'])).toBe('s6')
+    expect(hlavnaSekcia(['s2', 's1', 's1', 's2'])).toBe('s2')
+    expect(hlavnaSekcia(['s3'])).toBe('s3')
+    expect(hlavnaSekcia([])).toBeNull()
   })
 
   it('zákazka bez sekcií: sekcie na koniec v poradí krokov; bez výberu alebo neznámy modul → null', () => {

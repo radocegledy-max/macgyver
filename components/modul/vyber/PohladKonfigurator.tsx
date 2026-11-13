@@ -30,6 +30,7 @@ import { useDataVyberu } from './DataVyberu'
 import { KartaCennika, KartaMimo, type SpolocneKariet } from './KartyVyberu'
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
 import { oznamCitacke } from '../oznamenie'
+import { hlavnaSekcia } from '@/lib/zostavy'
 import { PanelZostavy, type VysledokPridaniaZostavy } from './PanelZostavy'
 import { PasZostav, zostavyKroku } from './PasZostav'
 import { PasSuhrnu, SuhrnKonfiguratora } from './SuhrnKonfiguratora'
@@ -111,16 +112,17 @@ export function PohladKonfigurator() {
   const otvorZostavu = (id: string) => nastavZostavu(id)
   const poPridani = (v: VysledokPridaniaZostavy) => {
     const r = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
-    const sekcie = new Set(v.polozky.flatMap((id) => r?.polozky.find((p) => p.id === id)?.sekciaId ?? []))
-    const prva = r?.polozky.find((p) => p.id === v.polozky[0])?.sekciaId ?? null
+    const sekcieNovych = v.polozky.flatMap((id) => r?.polozky.find((p) => p.id === id)?.sekciaId ?? [])
+    const ciel = hlavnaSekcia(sekcieNovych)
     const kolko = v.pocet > 1 ? ` (${v.pocet}×)` : ''
     const text = `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}. Späť (Ctrl Z) ju vráti celú.`
-    // panel sa zavrie (focus sa vráti na kartu zostavy); ak v aktívnom kroku nič nepribudlo, otvorí sa krok prvej položky
+    // panel sa zavrie (focus sa vráti na kartu zostavy); ak v aktívnom kroku nič nepribudlo, otvorí sa krok, kam
+    // pribudlo najviac položiek
     flushSync(() => nastavZostavu(null))
-    const ostava = aktivny?.sekciaId != null && sekcie.has(aktivny.sekciaId)
-    if (!ostava && prva) {
-      vyberKrok({ sekciaId: prva })
-      setPridana({ text, krok: prva })
+    const ostava = aktivny?.sekciaId != null && sekcieNovych.includes(aktivny.sekciaId)
+    if (!ostava && ciel) {
+      vyberKrok({ sekciaId: ciel })
+      setPridana({ text, krok: ciel })
     } else setPridana({ text, krok: aktivny?.sekciaId ?? null })
     oznamCitacke(korenRef.current, `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}.`)
   }

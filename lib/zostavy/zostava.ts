@@ -481,6 +481,18 @@ export function operacieZostavy(
   return { operacie: ops, polozky: ids, sekcie }
 }
 
+/**
+ * Krok, ktorý sa po pridaní zostavy otvorí, keď v aktívnom kroku nič nepribudlo: sekcia s najviac pridanými položkami
+ * (pri zhode tá, do ktorej šla prvá z nich) – „Maľovanie bytu“ otvorí Práce maliarske, nie krok jediného zakrývania.
+ */
+export function hlavnaSekcia(sekcie: readonly string[]): string | null {
+  const pocty = new Map<string, number>()
+  for (const s of sekcie) pocty.set(s, (pocty.get(s) ?? 0) + 1)
+  let najlepsia: string | null = null
+  for (const [s, n] of pocty) if (najlepsia === null || n > (pocty.get(najlepsia) as number)) najlepsia = s
+  return najlepsia
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Uložiť výber ako zostavu
 // ---------------------------------------------------------------------------------------------------------------
