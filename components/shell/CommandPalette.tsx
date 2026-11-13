@@ -2,7 +2,8 @@
 
 import { animate, utils } from 'animejs'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/Icon'
 import { Kbd } from '@/components/ui/Kbd'
 import { cx } from '@/components/ui/cx'
@@ -10,9 +11,11 @@ import { useAnime } from '@/lib/anim/useAnime'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { filtrujPaletu, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from '@/lib/paleta'
 import { useStavPalety } from './PaletaProvider'
+import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from './pozadie'
 
 const ZAKLAD = zakladnePolozkyPalety()
 const ZAKLAD_SO_SPRAVOU = zakladnePolozkyPalety({ sprava: true })
+const ZAKLAD_CITATELA = zakladnePolozkyPalety({ novy: false })
 const POPIS = 'Hľadať konfigurátor, obrazovku alebo položku'
 
 /**
@@ -21,10 +24,11 @@ const POPIS = 'Hľadať konfigurátor, obrazovku alebo položku'
  * Vstup je combobox so zoznamom (listbox): šípky ↑/↓ cyklicky, Enter vykoná, Esc zavrie,
  * klik na pozadie zavrie. Focus ostáva v poli, aktívna položka je `aria-activedescendant`.
  */
-export function CommandPalette({ sprava = false }: { sprava?: boolean }) {
+export function CommandPalette({ sprava = false, novy = true }: { sprava?: boolean; novy?: boolean }) {
   const { otvorena, otvorenie, zavri, doplnkove } = useStavPalety()
-  if (!otvorena) return null
-  return <OknoPalety key={otvorenie} zaklad={sprava ? ZAKLAD_SO_SPRAVOU : ZAKLAD} doplnkove={doplnkove} zavri={zavri} />
+  if (!otvorena || typeof document === 'undefined') return null
+  // priamo do body: ostatný obsah stránky je pod paletou `inert` (ATRIBUT_VRSTVY)
+  return createPortal(<OknoPalety key={otvorenie} zaklad={sprava ? ZAKLAD_SO_SPRAVOU : novy ? ZAKLAD : ZAKLAD_CITATELA} doplnkove={doplnkove} zavri={zavri} />, document.body)
 }
 
 function OknoPalety({
@@ -54,6 +58,21 @@ function OknoPalety({
 
   useEsc(true, PRIORITA_ESC.paleta, zavri)
 
+  // pozadie je počas palety nedostupné (čítačka, Tab, testy si jej combobox nepletú s výbermi stránky); pred akciou
+  // položky sa odblokuje hneď – akcia (skok na položku) dáva focus do stránky ešte pred zatvorením palety
+  const odblokovane = useRef(false)
+  useLayoutEffect(() => {
+    zablokujPozadie()
+    return () => {
+      if (!odblokovane.current) odblokujPozadie()
+    }
+  }, [])
+  const uvolniPozadie = () => {
+    if (odblokovane.current) return
+    odblokovane.current = true
+    odblokujPozadie()
+  }
+
   useEffect(() => {
     vstup.current?.focus()
   }, [])
@@ -63,6 +82,7 @@ function OknoPalety({
   }, [id, aktivna])
 
   const vyber = (polozka: PolozkaPalety) => {
+    uvolniPozadie()
     zavri()
     if ('akcia' in polozka.ciel) polozka.ciel.akcia()
     else router.push(polozka.ciel.href, { scroll: polozka.ciel.scroll ?? true })
@@ -87,7 +107,7 @@ function OknoPalety({
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-4 pt-[10vh]" onMouseDown={naPozadie}>
+    <div {...{ [ATRIBUT_VRSTVY]: '' }} className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-4 pt-[10vh]" onMouseDown={naPozadie}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label="Hľadať" className="w-full max-w-xl overflow-hidden rounded-3xl bg-card elev-pop">
         <label className="flex items-center gap-3 px-5">
           <Icon name="hladat" size={20} className="shrink-0 text-ink-3" />

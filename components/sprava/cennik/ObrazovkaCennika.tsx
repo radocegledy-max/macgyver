@@ -260,7 +260,8 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
 
       {/* filtre: zobrazenie a hľadanie, pod tým konfigurátor, sekcia a dodávateľ (s počtami) */}
       <div className={cx('flex flex-wrap items-center gap-3', pevnyModul ? 'mt-5 max-md:px-2' : 'mt-8')} data-rz="filtre-cennika">
-        {/* filter ako v Prehľade zákaziek (Main:139–150): počet opacity-80 kvôli kontrastu AA (Segmented má 75 %) */}
+        {/* ako Segmented `filter` (Main:139–150), navyše sivá dráha vo vloženom cenníku (nastavenia konfigurátora) – tam
+            sa počet nestlmuje, kvôli kontrastu AA */}
         <div role="group" aria-label="Zobraziť" className={cx('flex flex-wrap gap-1 rounded-2xl p-1', pevnyModul ? 'bg-card-2' : 'bg-card elev-card')}>
           {ZOBRAZENIA.map((z) => {
             const zap = stav.zobrazenie === z.kluc
