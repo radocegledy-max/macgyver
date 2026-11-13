@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { cx } from '@/components/ui/cx'
 import { MAKETA } from '@/lib/assety'
 import { useNaklopenie } from './useNaklopenie'
 
@@ -8,6 +9,8 @@ export type PonukaTileProps = {
   href: string
   /** „12 konfigurátorov v ponuke“ / „Zatiaľ nič v ponuke“ */
   stav: string
+  /** zatiaľ nič v ponuke – tichší stav (prázdna bodka ako „Nič nevybrané“ na dlaždici) */
+  prazdna: boolean
   /** pri hoveri/focuse zruší zvýraznenie skupiny v 3D (ponuka = celý byt) */
   onZrusZvyraznenie: () => void
 }
@@ -18,7 +21,7 @@ export type PonukaTileProps = {
  * a súhrn s bodkami ako plocha ikony konfigurátora. Odkaz na obrazovku Ponuka (nie je v prekrytí – bez zdieľaného
  * prechodu). Od 768 px cez celý riadok, od 1 024 px cez tri a od 1 280 px cez dva stĺpce (vedľa Zhrnutia).
  */
-export function PonukaTile({ href, stav, onZrusZvyraznenie }: PonukaTileProps) {
+export function PonukaTile({ href, stav, prazdna, onZrusZvyraznenie }: PonukaTileProps) {
   const { ref, ...udalosti } = useNaklopenie<HTMLAnchorElement>({
     skupina: 'rezia',
     farbaCisla: false,
@@ -45,11 +48,11 @@ export function PonukaTile({ href, stav, onZrusZvyraznenie }: PonukaTileProps) {
           <span data-num className="relative block px-4 pt-4 font-display text-sm font-bold text-(--g-ink)">
             Výstup zákazky
           </span>
-          <span className="relative block max-w-[18rem] px-4 pb-4">
+          <span className="relative block max-w-[20rem] px-4 pb-4">
             <span className="block font-display text-[30px] font-extrabold leading-10 tracking-tight md:text-[36px] md:leading-[44px]">Ponuka pre klienta</span>
             <span className="mt-1 block text-sm text-ink-2">Náhľad, kontrola pred odoslaním a PDF.</span>
             <span data-stav className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--g)" />
+              <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', prazdna ? 'border-[1.5px] border-current' : 'bg-(--g)')} />
               {stav}
             </span>
           </span>

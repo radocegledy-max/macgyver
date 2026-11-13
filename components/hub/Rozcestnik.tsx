@@ -28,6 +28,7 @@ import type { OvladacMakety } from './MaketaScene'
 import { ModuleTile } from './ModuleTile'
 import { PonukaTile } from './PonukaTile'
 import { SummaryTile } from './SummaryTile'
+import { UkladanieRozcestnika } from './UkladanieRozcestnika'
 import { ATRIBUT_NABEHU } from './SkriptNabehu'
 
 export type RozcestnikProps = {
@@ -273,6 +274,7 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
         ovladacMakety={maketa}
         onZvyrazniSkupinu={zvyrazni}
       />
+      <UkladanieRozcestnika />
       <div data-rz="groups" onKeyDown={sipky} className="pb-16">
         {skupiny.map(({ skupina, dlazdice, zhrnutie, ponuka }, iSkupiny) => (
           <GroupSection key={skupina.kluc} skupina={skupina}>
@@ -294,7 +296,7 @@ export function Rozcestnik({ pohlad, onZapnut }: RozcestnikProps) {
                 onOtvor={(zdroj) => otvorModul({ cislo: ZHRNUTIE.cislo, href: pohlad.zhrnutie.href, ikona: pohlad.zhrnutie.ikona }, zdroj)}
               />
             )}
-            {ponuka && <PonukaTile href={pohlad.ponuka.href} stav={pohlad.ponuka.stav} onZrusZvyraznenie={() => zvyrazni(null)} />}
+            {ponuka && <PonukaTile href={pohlad.ponuka.href} stav={pohlad.ponuka.stav} prazdna={pohlad.ponuka.prazdna} onZrusZvyraznenie={() => zvyrazni(null)} />}
           </GroupSection>
         ))}
         {skupiny.length === 0 && (

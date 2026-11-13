@@ -55,8 +55,8 @@ export type PohladRozcestnika = {
   dlazdice: PohladDlazdice[]
   /** dlaždica-akcia Zhrnutie (zdieľaný prechod ako konfigurátor, „modul 19“) */
   zhrnutie: { href: string; ikona: string }
-  /** dlaždica-akcia Ponuka pre klienta; `stav` = „12 konfigurátorov v ponuke“ */
-  ponuka: { href: string; stav: string }
+  /** dlaždica-akcia Ponuka pre klienta; `stav` = „12 konfigurátorov v ponuke“, `prazdna` = zatiaľ nič v ponuke */
+  ponuka: { href: string; stav: string; prazdna: boolean }
 }
 
 /** Poradie, skrytie a popis dlaždice zo Správy → Konfigurátory (`zobrazenieKonfiguratorov`). */
@@ -179,12 +179,17 @@ export function dlazdiceSkupiny(
     .map((x) => ({ modul: x.modul, skryta: x.skryty, popis: x.popis }))
 }
 
-/** „12 konfigurátorov v ponuke“ – konfigurátory v ponuke s aspoň jednou položkou pre klienta. */
-export function textPonukyNaDlazdici(vysledok: VysledokZakazky): string {
-  const n = MODULY.filter((m) => {
+/** Počet konfigurátorov v ponuke s aspoň jednou položkou pre klienta. */
+function konfiguratoryVPonuke(vysledok: VysledokZakazky): number {
+  return MODULY.filter((m) => {
     const v = vysledok.moduly[m.kod]
     return v !== undefined && v.zapnuty && polozkyVPonuke(v) > 0
   }).length
+}
+
+/** „12 konfigurátorov v ponuke“, bez nich „Zatiaľ nič v ponuke“. */
+export function textPonukyNaDlazdici(vysledok: VysledokZakazky): string {
+  const n = konfiguratoryVPonuke(vysledok)
   return n > 0 ? `${plural(n, 'konfigurátor', 'konfigurátory', 'konfigurátorov')} v ponuke` : 'Zatiaľ nič v ponuke'
 }
 
@@ -196,7 +201,7 @@ export function pohladRozcestnika({ zakazka, vysledok, zobrazenie, nastavenia = 
     skupiny: poSkupinach.map(({ s, dlazdice }) => ({ kluc: s.kluc, nazov: s.nazov, moduly: dlazdice.map((x) => x.modul.cislo) })),
     dlazdice: poSkupinach.flatMap(({ dlazdice }) => dlazdice.map((x) => dlazdica(x.modul, vysledok, x, nastavenia))),
     zhrnutie: { href: TRASY.zhrnutie, ikona: ikonaModulu(ZHRNUTIE.cislo) },
-    ponuka: { href: TRASY.ponuka, stav: textPonukyNaDlazdici(vysledok) },
+    ponuka: { href: TRASY.ponuka, stav: textPonukyNaDlazdici(vysledok), prazdna: konfiguratoryVPonuke(vysledok) === 0 },
   }
 }
 

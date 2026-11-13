@@ -67,7 +67,7 @@ describe('pohľad rozcestníka zo vzorovej zákazky – výber konfigurátora be
       skryta: false,
     })
     expect(pohlad.zhrnutie).toEqual({ href: '/zhrnutie', ikona: '/assets/ikony/ikona-19.webp' })
-    expect(pohlad.ponuka).toEqual({ href: '/ponuka', stav: s('18_konfigurátorov v ponuke') })
+    expect(pohlad.ponuka).toEqual({ href: '/ponuka', stav: s('18_konfigurátorov v ponuke'), prazdna: false })
   })
 
   it('tichý stav: počet položiek v ponuke so skloňovaním; položky mimo súčtu sa nerátajú', () => {
@@ -97,6 +97,7 @@ describe('pohľad rozcestníka zo vzorovej zákazky – výber konfigurátora be
     expect(textPonukyNaDlazdici(v)).toBe(s('15_konfigurátorov v ponuke'))
     const prazdna = vypocitajZakazku({ ...rozpocet, moduly: rozpocet.moduly.map((m) => ({ ...m, polozky: [] })) })
     expect(textPonukyNaDlazdici(prazdna)).toBe('Zatiaľ nič v ponuke')
+    expect(pohladRozcestnika({ zakazka: ZAKAZKA, vysledok: prazdna }).ponuka.prazdna).toBe(true)
     expect(pohladRozcestnika({ zakazka: ZAKAZKA, vysledok: prazdna }).dlazdice.every((d) => d.stavText === 'Nič nevybrané')).toBe(true)
     const tri = vypocitajZakazku(upraveny(Object.fromEntries(MODULY.slice(3).map((m) => [m.kod, (x: Rozpocet['moduly'][number]) => ({ ...x, zapnuty: false })]))))
     expect(textPonukyNaDlazdici(tri)).toBe(s('3_konfigurátory v ponuke'))
