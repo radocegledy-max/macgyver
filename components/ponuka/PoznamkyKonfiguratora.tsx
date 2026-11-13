@@ -11,7 +11,7 @@ import { useUpravyKonfiguratora } from './useUpravyKonfiguratora'
 const PRAZDNE: readonly string[] = []
 
 /** Pole textu v Koncepte 3: biela plocha s rámikom poľa, polomer 12 px; iba na čítanie tichá plocha. */
-export const POLE_TEXTU = 'block min-h-12 w-full resize-none rounded-xl bg-card px-3.5 py-3 text-[15px] leading-6 ramik-pola read-only:bg-card-2'
+export const POLE_TEXTU = 'block min-h-12 w-full resize-none rounded-xl bg-card px-3.5 py-3 text-[15px] leading-6 ramik-pola field-sizing-content read-only:bg-card-2'
 
 /**
  * Poznámky konfigurátora v Textoch ponuky (doterajšia karta Poznámky z modulu, Main:581–588): pole pre každú

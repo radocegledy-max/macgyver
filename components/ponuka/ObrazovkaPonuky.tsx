@@ -86,9 +86,18 @@ export type ObrazovkaPonukyProps = {
 
 type OtvorenyDialog = { druh: 'klient'; fokus: 'nazov' | 'meno' | 'adresa' } | { druh: 'dph' } | { druh: 'prirazka'; kod: string } | null
 
-/** „Jana Nováková · Hlavná 1, Bratislava · ponuka 2026-003/1“ – chýbajúce údaje klienta sa vynechajú (rieši ich kontrola). */
-function riadokHlavicky(h: HlavickaObrazovky): string {
-  return [h.klient !== ZASTUPNE.klient && h.klient, h.adresa !== ZASTUPNE.adresa && h.adresa, `ponuka ${h.cisloPonuky}`].filter(Boolean).join(' · ')
+/**
+ * „Jana Nováková · Hlavná 1, Bratislava · ponuka 2026-003/1“ – chýbajúce údaje klienta sa vynechajú (rieši ich
+ * kontrola); číslo ponuky sa nezalomí pri spojovníku.
+ */
+function RiadokHlavicky({ h }: { h: HlavickaObrazovky }) {
+  const klient = [h.klient !== ZASTUPNE.klient && h.klient, h.adresa !== ZASTUPNE.adresa && h.adresa].filter(Boolean)
+  return (
+    <span data-rz="hlavicka-ponuky">
+      {klient.length > 0 && `${klient.join(' · ')} · `}
+      <span className="whitespace-nowrap">ponuka {h.cisloPonuky}</span>
+    </span>
+  )
 }
 
 /**
@@ -234,7 +243,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         nadpis="Ponuka pre klienta"
         popis={
           <span className="flex flex-wrap items-center gap-x-1">
-            <span data-rz="hlavicka-ponuky">{riadokHlavicky(h)}</span>
+            <RiadokHlavicky h={h} />
             {upravy && (
               <Button variant="quiet" size="tight" className="-my-2" onClick={() => setDialog({ druh: 'klient', fokus: 'nazov' })} aria-label="Upraviť údaje klienta a platnosť ponuky">
                 Upraviť

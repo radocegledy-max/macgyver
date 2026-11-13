@@ -41,7 +41,7 @@ function TextyKonfiguratora({ r, otvorene, onPrepni }: { r: RiadokObsahu; otvore
         otvorene={otvorene}
         onPrepni={onPrepni}
         triedaTlacidla="py-2 text-[15px] text-ink"
-        triedaObsahu="grid gap-6 pb-6 pl-7 pt-2 md:pl-8"
+        triedaObsahu="grid gap-6 pb-6 pl-1 pt-2 md:pl-8"
       >
         <PoznamkyKonfiguratora kod={r.kod} nazov={r.nazov} />
         <TerminKonfiguratora kod={r.kod} nazov={r.nazov} />

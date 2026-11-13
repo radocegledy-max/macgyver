@@ -64,14 +64,16 @@ export function DialogPrirazky({ kod, onZavri }: { kod: string; onZavri: () => v
           <span className="text-ink-2">%</span>
         </label>
       </div>
-      <dl role="status" data-rz="vysledok-prirazky" className="mt-5 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[15px]">
-        <dt className="text-ink-2">Predaj bez DPH</dt>
-        <dd className="text-right font-semibold num">{eur(vysledok.predaj.zaokruhlene)}</dd>
-        <dt className="text-ink-2">Náklad</dt>
-        <dd className="text-right num">{eur(vysledok.naklad.zaokruhlene)}</dd>
-        <dt className="text-ink-2">Zisk · marža {pct(vysledok.marza)}</dt>
-        <dd className="text-right num">{eur(vysledok.zisk.zaokruhlene)}</dd>
-      </dl>
+      <div role="status" data-rz="vysledok-prirazky">
+        <dl className="mt-5 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[15px]">
+          <dt className="text-ink-2">Predaj bez DPH</dt>
+          <dd className="text-right font-semibold num">{eur(vysledok.predaj.zaokruhlene)}</dd>
+          <dt className="text-ink-2">Náklad</dt>
+          <dd className="text-right num">{eur(vysledok.naklad.zaokruhlene)}</dd>
+          <dt className="text-ink-2">Zisk · marža {pct(vysledok.marza)}</dt>
+          <dd className="text-right num">{eur(vysledok.zisk.zaokruhlene)}</dd>
+        </dl>
+      </div>
     </Dialog>
   )
 }
