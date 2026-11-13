@@ -326,7 +326,12 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
             data-rz="z-vymery"
             aria-expanded={vymeryOtvorene}
             aria-controls={vymeryOtvorene ? idVymer : undefined}
-            onClick={() => setVymeryOtvorene((o) => !o)}
+            onClick={() => {
+              const otvorit = !vymeryOtvorene
+              flushSync(() => setVymeryOtvorene(otvorit))
+              // focus na prvú výmeru (alebo odkaz na Výmery) – klávesnica nemusí prejsť cez Podrobnosti a Odobrať
+              if (otvorit) document.getElementById(idVymer)?.querySelector<HTMLElement>('button, a')?.focus()
+            }}
             className={AKCIA}
           >
             z výmery

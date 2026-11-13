@@ -210,7 +210,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const [pohlad, setPohlad] = useState<'obsah' | 'nahlad'>('obsah')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [potvrdit, setPotvrdit] = useState(false)
-  const [uprava, setUprava] = useState(false)
+  // úprava klienta otvorená (s poľom, na ktoré ide focus – „Doplniť“ v kontrole hlavičky)
+  const [uprava, setUprava] = useState<false | 'nazov' | 'meno' | 'adresa'>(false)
   const { ref } = useNabehStranky<HTMLDivElement>()
   const pracuje = hlasenie?.druh === 'pracuje'
   const smieOdoslat = upravy && verzia.posledna && !verzia.uzamknuta
@@ -427,7 +428,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             akcia={
               upravy &&
               !uprava && (
-                <Button variant="link" size="tight" className="-mr-2" onClick={() => setUprava(true)}>
+                <Button variant="link" size="tight" className="-mr-2" onClick={() => setUprava('nazov')}>
                   Upraviť klienta
                 </Button>
               )
@@ -438,6 +439,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 karta={karta}
                 admin={admin}
                 nadpis={false}
+                fokus={uprava}
                 className="mt-1"
                 onHotovo={(sprava) => {
                   setUprava(false)
@@ -545,7 +547,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                       )
                     ) : (
                       upravy && (
-                        <Button variant="link" size="tight" onClick={() => setUprava(true)}>
+                        <Button variant="link" size="tight" onClick={() => setUprava(c.kluc === 'klient' ? 'meno' : 'adresa')}>
                           Doplniť<span className="sr-only"> – {c.text}</span>
                         </Button>
                       )

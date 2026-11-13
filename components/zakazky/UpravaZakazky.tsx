@@ -20,6 +20,7 @@ export function UpravaZakazky({
   onHotovo,
   className = 'border-t border-line p-3 md:p-5',
   nadpis = true,
+  fokus = 'nazov',
 }: {
   karta: KartaZakazky
   admin?: boolean
@@ -28,6 +29,8 @@ export function UpravaZakazky({
   className?: string
   /** nadpis „Zákazka a klient“ (v karte, ktorá má vlastný nadpis, bez neho) */
   nadpis?: boolean
+  /** pole s focusom po otvorení (Ponuka → „Doplniť“ chýbajúce meno / adresu klienta) */
+  fokus?: 'nazov' | 'meno' | 'adresa'
 }) {
   const [udaje, setUdaje] = useState({
     nazov: karta.nazov,
@@ -69,9 +72,9 @@ export function UpravaZakazky({
     >
       {nadpis && <h3 className="px-1 font-display text-lg font-bold tracking-tight">Zákazka a klient</h3>}
       <div className={nadpis ? 'mt-3 grid gap-3 md:grid-cols-2' : 'grid gap-3 md:grid-cols-2'}>
-        <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus className="md:col-span-2" />
-        <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" />
-        <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="napr. Hlavná 1, Bratislava" />
+        <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus={fokus === 'nazov'} className="md:col-span-2" />
+        <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" autoFocus={fokus === 'meno'} />
+        <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="napr. Hlavná 1, Bratislava" autoFocus={fokus === 'adresa'} />
         <PoleFormulara popis="E-mail" type="email" inputMode="email" value={udaje.email} onChange={zmen('email')} />
         <PoleFormulara popis="Telefón" type="tel" inputMode="tel" value={udaje.telefon} onChange={zmen('telefon')} />
       </div>
