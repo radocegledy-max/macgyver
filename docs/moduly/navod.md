@@ -1,58 +1,101 @@
-# Návod pre rozpočtára: sekcie, položky a ich údaje
+# Návod pre rozpočtára: ponuka od nuly
 
-Platí v každom z 18 konfigurátorov (Stavba – práca aj ostatné). Každá zmena sa hneď uloží. Tlačidlo **Späť** v lište
-(alebo Ctrl + Z, keď práve nepíšete do poľa) vráti vždy jeden krok – aj odstránenú sekciu so všetkými položkami.
+Krok za krokom od prázdnej zákazky po ponuku v PDF. Každá zmena sa hneď uloží („Všetky zmeny sú uložené.“).
+**Späť** v lište konfigurátora (alebo Ctrl + Z, keď nepíšete do poľa) vráti vždy jeden krok. Návod pre majiteľa
+a administrátora (cenník, ceny, texty ponuky) je v `docs/moduly/navod-sprava.md`.
 
-## Sekcie
+## 1. Založte zákazku
 
-- **Nová sekcia:** pod poslednou sekciou kliknite na **Pridať sekciu** (v prázdnom konfigurátore je pod vetou „Modul
-  zatiaľ nemá žiadne sekcie“). Vznikne „Nová sekcia“ a hneď môžete písať jej názov – potvrďte ho klávesom Enter.
-- **Premenovať alebo odstrániť sekciu:** v otvorenej sekcii je vedľa **Pridať položku** tlačidlo **⋯** s voľbami
-  **Premenovať sekciu** a **Odstrániť sekciu**. Sekcia bez názvu sa uložiť nedá. Pred odstránením sekcie s položkami sa
-  aplikácia ešte opýta.
-- Poradie sekcií sa nemení – nová sekcia je vždy posledná.
+1. V hornej navigácii kliknite na **Zákazky** a potom na **Založiť zákazku**.
+2. Nechajte zvolené **Prázdna** (konfigurátory s krokmi a prirážkami firmy, zatiaľ bez položiek). **Zo vzoru**
+   skopíruje vzorovú zákazku, **Z Excelu** načíta rozpočet zo zošita.
+3. Vyplňte **Názov zákazky**, **Klient** a **Adresa** (dajú sa doplniť aj neskôr) a kliknite na **Založiť
+   zákazku**. Otvorí sa rozcestník tejto zákazky.
 
-## Položky a ich údaje
+## 2. Vyberte konfigurátor
 
-- **Nová položka:** na konci sekcie kliknite na **Pridať položku**, napíšte názov a mernú jednotku. Množstvo a ceny
-  zapíšete rovno do riadku.
-- **Detail položky** otvorí tlačidlo **⋯** na konci riadku. Okrem ceny tu sú **Výkres**, **Dodávateľ**, ďalšie údaje
-  podľa konfigurátora (napríklad **Miestnosť**, **Výrobca**, **Materiál / popis**, **Rozmer**, **Kód produktu**) a
-  interná **Poznámka**. Vyplnené údaje vidno aj pod názvom položky v riadku. Do popisu môžete písať viac riadkov
-  (Enter); uloží sa, keď pole opustíte. Údaj, ktorý nechcete, nechajte prázdny.
+Rozcestník („Vyberte konfigurátor“) ukazuje 18 konfigurátorov v štyroch skupinách. Na dlaždici je, čo sa
+v konfigurátore skladá, a stav: **Nič nevybrané** alebo **N položiek v ponuke**. Dlaždicu otvoríte kliknutím, číslom
+na klávesnici (napr. 9) alebo cez hľadanie **Hľadať konfigurátor**. Späť na rozcestník vás vráti **Rozcestník** (Esc).
 
-## Množstvo z výmery bytu
+## 3. Skladajte z cenníka
 
-- V detaile položky vyberte v poli **Väzba na výmeru** výmeru zákazky, napríklad „Plocha stien · 72,80 m²“. Množstvo
-  sa odteraz berie z výmery a zmení sa samo, keď výmeru upravíte na stránke **Výmery zákazky**. Nad sekciami sa objaví
-  pás **Výmery bytu**.
-- Ak merná jednotka položky nesedí s výmerou, detail to pokojne upozorní („MJ nesedí …“) – skontrolujte, či je to
-  správne.
-- Voľba **Bez väzby** väzbu zruší; množstvo ostane také, aké práve bolo. Keď množstvo v riadku prepíšete ručne, väzba
-  sa preruší – **vrátiť väzbu** ju obnoví.
-- Ak zákazka ešte nemá žiadne výmery, detail ukáže odkaz na stránku **Výmery zákazky**, kde ich pridáte.
+Konfigurátor má vľavo **kroky** (napr. 01 Dlažba / Obklad, 02 Umývadlá / Batérie …), v strede položky cenníka firmy
+a vpravo súhrn (predaj, náklad, zisk, prirážka). Na konci kroku vedie ďalej **Ďalej: 02 …**.
 
-**Rezerva na materiál** (napríklad 10 % na prerez laminátu) sa nedáva do množstva ručne. Na stránke Výmery zákazky
-kliknite na **Pridať výmeru**, zvoľte **Odvodená**, pomenujte ju (napríklad „Laminát s rezervou“), do výrazu kliknite
-na pôvodnú výmeru a dopíšte „× 1,1“. Potom túto novú výmeru vyberte v detaile položky. Keď sa zmení pôvodná výmera,
-rezerva sa prepočíta s ňou.
+- **Pridať** pri položke ju dá do ponuky. Množstvo zmeníte tlačidlami **−** / **+** alebo ho napíšete do poľa
+  (Enter). Množstvo 0 alebo **Odobrať** položku z ponuky vyradí.
+- **Pridať ďalšiu** pridá tú istú položku ešte raz (napr. do inej miestnosti).
+- **Hľadať v cenníku** hľadá v celom cenníku konfigurátora (názov, kód, výrobca), **Všetci dodávatelia** filtruje.
+- **Podrobnosti** otvoria detail položky: režim ceny, **Výkres**, **Dodávateľ**, údaje (napr. **Miestnosť** – pole
+  ponúkne miestnosti firmy), internú **Poznámku**, väzbu na výmeru, presun a odstránenie.
+- Štítok **bez ceny** znamená, že cenník položku nemá ocenenú – cenu doplníte v Podrobnostiach (**Doplniť cenu**).
+  Štítok **cena z D. M. RRRR** upozorňuje, že cena v cenníku je stará – overte ju u dodávateľa.
 
-## Presun a odstránenie položky
+### Množstvo z výmery
 
-- **Presunúť do sekcie** (v detaile, ak má konfigurátor viac sekcií): vyberte sekciu a kliknite na **Presunúť**.
-  Položka sa presunie na koniec tej sekcie a ostane otvorená.
-- **Odstrániť položku** (v detaile): položka zmizne hneď, bez otázky. Späť ju vráti na pôvodné miesto aj s cenou
-  a väzbou.
+Pri položkách v m², m a bm je tlačidlo **z výmery**: ponúkne výmery zákazky (napr. „Podlaha kúpeľne 6,20 m²“) a po
+výbere sa množstvo berie z výmery (**↔ Podlaha kúpeľne**, krížik väzbu zruší).
+
+Keď zákazka výmeru ešte nemá: kliknite na **Výmery zákazky** (alebo **Pridať výmeru** pod ponúknutými výmerami).
+Otvorí sa stránka Výmery s formulárom **Nová výmera** – jednotka je už nastavená podľa položky (m² plocha, m alebo bm
+dĺžka). Vyplňte **Názov** a **Hodnotu**, kliknite **Pridať výmeru** a potom **Späť do konfigurátora …** – vrátite sa
+na tú istú položku a výmera je hneď na výber.
+
+Rezervu na materiál (napr. 10 % na prerez) dajte do výmery: **Pridať výmeru** → **Odvodená** → výraz „pôvodná ×
+1,1“. Keď sa pôvodná výmera zmení, rezerva sa prepočíta.
+
+### Položka, ktorá v cenníku nie je
+
+Dole v kroku je **Vlastná položka**. Napíšte názov – najprv sa hľadá v cenníku celej firmy. Keď nič nesedí, kliknite
+**Pridať ako novú položku „…“**, skontrolujte **MJ** (predvolene ks), **Množstvo** a **Nákup / MJ (€)**. So
+začiarknutým **Uložiť aj do cenníka** ju nabudúce nájdete v cenníku. **Pridať položku** ju dá do ponuky.
+
+Položka z importu alebo od AI, ktorá v cenníku nie je, má tichý štítok **mimo cenníka** a akciu **Uložiť do cenníka**.
+
+### Vypnutý konfigurátor
+
+Ak má firma konfigurátor v nových zákazkách vypnutý, konfigurátor to povie pruhom „Konfigurátor je v tejto zákazke
+vypnutý – jeho položky do ponuky pre klienta nepôjdu.“ Kliknite **Zapnúť do ponuky** (rovnako **Zapnúť** na dlaždici
+rozcestníka).
+
+### Poznámky, termín, splátky
+
+Pod výberom sú karty **Poznámky**, **Termín** a **Platobné podmienky** – predvyplní ich firma, v zákazke ich môžete
+zmeniť (**Pridať poznámku**, **Pridať splátku**, **Dohodou** / **Dátumy**). Klient ich dostane pod konfigurátorom.
+
+## 4. Pripravte ponuku
+
+**Ponuka pre klienta** (v súhrne konfigurátora alebo **Ponuka** v navigácii):
+
+- **Čo ponuka obsahuje** – konfigurátory s položkami a ich predaj bez DPH. Odškrtnutý konfigurátor ostane v zákazke,
+  klient ho nedostane. Konfigurátory bez položiek sú zbalené pod zoznamom („Bez položiek – do ponuky nepôjdu“).
+- **Kontrola pred odoslaním** – položky bez ceny alebo bez množstva, prirážka pod minimom, chýbajúce meno alebo adresa
+  klienta (v PDF by bolo [KLIENT] / [ADRESA]) a chýbajúce údaje firmy. **Doplniť** vás pošle priamo na miesto:
+  do Nákup / MJ položky v konfigurátore, alebo do poľa klienta v hlavičke.
+- **Hlavička ponuky** – klient, adresa, číslo ponuky (číslo zákazky / verzia), dátum a platnosť; **Upraviť klienta**.
+- **Náhľad pre klienta** – presne to, čo klient dostane. **Stiahnuť ponuku (PDF)**, interný **Rozpočet (XLSX)**.
+
+## 5. Odošlite a meňte vo verziách
+
+- **Odoslať verziu N** → **Odoslať a uzamknúť**. Verzia sa uzamkne (ostane presne taká, akú dostal klient), zákazka
+  prejde do stavu **Odoslaná** a ponuka je v **Vydané ponuky** aj s PDF.
+- Keď klient chce zmenu: **Vytvoriť novú verziu** (na obrazovke Ponuka) alebo v **Zákazky** → **Detail** →
+  **Nová verzia**. Zmeny robte v novej verzii, potom ju odošlite rovnako.
+- **Porovnať** v detaile zákazky ukáže rozdiel verzií (súčty, konfigurátory, položky „Množstvo: 4 → 5“).
+- **Posledné zmeny** v detaile hovoria, čo sa menilo („Pridané položky · „Dlažba““).
+
+## Jemné doladenie v Tabuľke
+
+Prepínač v lište konfigurátora **Konfigurátor · Tabuľka · Pre klienta**. Tabuľka je mriežka všetkých položiek po
+sekciách – rýchle prepisovanie množstiev a cien klávesnicou, **Pridať položku**, správa sekcií (⋯ sekcie:
+**Premenovať sekciu**, **Odstrániť sekciu**, **Pridať sekciu**) a ⋯ na konci riadku pre detail.
 
 ## Čo vidí klient
 
-Prepínač **Pre klienta** v lište ukáže ponuku tak, ako ju klient dostane aj v PDF.
+- **Vidí:** konfigurátory a ich kroky, názvy položiek, množstvo, mernú jednotku, predajnú cenu za jednotku a sumy,
+  údaje položky (miestnosť, výrobca, materiál / popis, rozmer, kód produktu …), poznámky, termín a splátky, úvod
+  a záver ponuky a údaje firmy.
+- **Nevidí:** nákupné ceny, prirážky, zisk a maržu, dodávateľa, internú poznámku ani upozornenia.
 
-- **Klient vidí:** sekcie, názvy položiek, množstvo, mernú jednotku, predajnú cenu za jednotku a sumy, ďalšie údaje
-  položky (miestnosť, výrobca, materiál / popis, rozmer, kód produktu, typ, orientácia, profesia), poznámky
-  konfigurátora, termín a platobné podmienky; v PDF aj číslo výkresu.
-- **Klient nevidí:** nákupné ceny, prirážky, zisk a maržu, dodávateľa, internú poznámku z detailu ani upozornenia
-  asistenta.
-
-Pozor: výrobca je pre klienta údaj o výrobku. Ak je v poli Výrobca zapísaný dodávateľ (napríklad obchod, kde tovar
-kupujete), klient ho uvidí – dodávateľa píšte do poľa **Dodávateľ**.
+Pozor: pole **Výrobca** klient vidí. Obchod, kde tovar kupujete, patrí do poľa **Dodávateľ**.

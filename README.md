@@ -1,20 +1,24 @@
 # Rozpočet v2 (MacGuyver)
 
-Interná webová aplikácia firmy na rekonštrukcie a zariadenie bytov, ktorá nahrádza Excel rozpočet. Rozpočtár v nej
-pripraví zákazku (zo vzoru, prázdnu, z Excelu alebo sprievodcom s AI plánom), upraví položky v konfigurátoroch
-1 – 18, vidí živé súčty, prirážku, maržu a zisk, porovná verzie a klientovi pošle ponuku v PDF bez nákupných cien.
-AI asistent (Claude API) iba navrhuje – každý návrh sa zobrazí ako rozdiel z výpočtového enginu a zapíše sa až po
-Prijať. Celé UI je po slovensky.
+Interná webová aplikácia firmy na rekonštrukcie a zariadenie bytov, ktorá nahrádza Excel rozpočet. Rozpočtár založí
+zákazku, v 18 konfigurátoroch poskladá ponuku z cenníka firmy (s množstvami z výmer bytu), skontroluje ju a klientovi
+pošle PDF bez nákupných cien; zmeny robí v ďalších verziách. Majiteľ (Admin) v Správe nastaví cenník, ceny
+a prirážky, konfigurátory, texty a údaje firmy do ponuky. Celé UI je po slovensky. Koncept aplikácie je
+`docs/KONCEPT-2.md`.
 
-- **Obrazovky:** rozcestník s 3D maketou bytu, konfigurátory 1 – 18 (jeden konfigurátor podľa vzoru „1 · Stavba –
-  práca“: mriežka, režimy ceny, výmery a väzby, poznámky, termín, splátky, asistent, náhľad pre klienta), Zhrnutie,
-  Výmery, Prehľad zákaziek a verzií, sprievodca nového rozpočtu, Nastavenia, Používatelia, Môj účet.
-- **Moduly 2 – 18** vedia všetko, čo Stavba: živé súčty a prirážku, štyri režimy ceny, Späť / Znova, skoky z palety
-  Ctrl K, zo „Zostáva doriešiť“ aj zo stránky Výmery, asistenta s kontrolami a návrhmi cien a náhľad aj PDF pre klienta. Navyše v každom
-  module: ďalšie údaje položky z hárku Excelu (miestnosť, výrobca, materiál / popis, rozmer, kód produktu …) v riadku
-  aj v detaile – klient ich vidí v náhľade a PDF; väzba množstva na výmeru zákazky výberom v detaile (rezerva cez
-  odvodenú výmeru); ručné pridanie, premenovanie a odstránenie sekcií; odstránenie a presun položky do inej sekcie.
-  Návod pre rozpočtára: `docs/moduly/navod.md`.
+- **Rozpočtár:** Prehľad zákaziek (založenie prázdnej, zo vzoru alebo z Excelu; sprievodca s AI plánom), rozcestník
+  „Vyberte konfigurátor“ (18 dlaždíc s popisom a stavom, bez súm), konfigurátor 1 – 18 s tromi pohľadmi –
+  **Konfigurátor** (kroky a výber z cenníka: Pridať, množstvo z výmery, vlastná položka uložiteľná do cenníka,
+  poznámky, termín, splátky), **Tabuľka** (mriežka na jemné doladenie) a **Pre klienta** –, Výmery zákazky s návratom
+  do konfigurátora, Zhrnutie, **Ponuka** (čo ponuka obsahuje, kontrola pred odoslaním, hlavička, náhľad, PDF, odoslanie
+  a uzamknutie verzie, vydané ponuky), detail zákazky s verziami, porovnaním a poslednými zmenami. Živé súčty,
+  prirážka, marža a zisk, Späť / Znova, paleta Ctrl K a AI asistent, ktorý iba navrhuje (zapíše sa až po Prijať).
+- **Admin – Správa:** Cenník (filtre s počtami, ceny s platnosťou a históriou, hromadná zmena o %, import a export
+  Excel / CSV), Ceny a prirážky, Konfigurátory (popis dlaždice, zapnutý / skrytý, kroky, prirážky, predvolené texty
+  novej zákazky), Dodávatelia, Číselníky (merné jednotky, sekcie, miestnosti), Firma a ponuka (logo, údaje firmy,
+  úvod, záver, platnosť), Používatelia, AI a História zmien.
+- **Klient** dostane v náhľade a PDF iba predajné ceny a údaje položiek – nikdy nákup, prirážku, zisk, dodávateľa ani
+  internú poznámku (strážne testy).
 - **Technológie:** Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS 4, PostgreSQL 16 + Drizzle,
   Better Auth, decimal.js, Zod, Claude API (`@anthropic-ai/sdk`), Playwright (testy aj PDF), ExcelJS, Vitest.
 - **Prevádzka:** https://macguyver.napadovo.sk – systemd služba v dvoch striedajúcich sa slotoch za nginx, nočná
@@ -25,11 +29,14 @@ Prijať. Celé UI je po slovensky.
 | Súbor | Na čo |
 |---|---|
 | `docs/PRAVIDLA-VYVOJA.md` | **záväzné pravidlá vývoja** (zdieľaný ostrý server, porty, databázy, pravidlá kódu) |
-| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R58), architektúra, dáta, bezpečnosť |
+| `docs/KONCEPT-2.md` | koncept aplikácie: Správa, cenník, konfigurátor ako výber z cenníka, ponuka a verzie |
+| `docs/moduly/navod.md` | **návod pre rozpočtára**: ponuka od prázdnej zákazky po odoslané PDF a novú verziu |
+| `docs/moduly/navod-sprava.md` | **návod pre majiteľa a administrátora**: firma, ceny, cenník, import, konfigurátory, číselníky, používatelia |
+| `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R59), architektúra, dáta, bezpečnosť |
+| `docs/sprava-rozhranie.md` | rozhranie Správy a cenníka pre obrazovky (server actions, typy, chyby, oprávnenia) |
+| `docs/moduly/stavba.md` | technický popis konfigurátora 1 – 18: pohľady, výber z cenníka, tabuľka, detail riadku, sekcie, väzby |
 | `docs/NASADENIE.md` | ako aplikácia beží, aktualizácia, zálohy a obnova, logy, čo robiť pri výpadku |
-| `docs/moduly/stavba.md` | generický konfigurátor modulov 1 – 18 (Stavba ako vzor): ako je poskladaný, detail riadku, sekcie, údaje položky a väzby, čo ostáva špecifické pre Stavbu |
-| `docs/moduly/navod.md` | krátky návod pre rozpočtára: sekcie, položky, údaje, väzba na výmeru a rezerva, čo vidí klient |
-| `docs/ODCHYLKY.md` | odchýlky aplikácie od dizajnu (opravené, zámerné, otvorené) a merania prístupnosti |
+| `docs/ODCHYLKY.md` | odchýlky od dizajnu (Koncept 2, opravené, zámerné, otvorené) a merania prístupnosti a výkonu |
 | `docs/analyza/` | rozbor dizajnu a Excelu, zlaté súčty a mapovanie importu |
 | `docs/dizajn/artboardy/` | záväzný dizajn (`Main.dc.html`, `Handoff.dc.html`, `rozpocet.css`) a referenčné snímky |
 | `docs/zdroj/` | Excel klienta (vzorová zákazka), `stavba.seed.json`, chyby v Exceli |
@@ -64,7 +71,9 @@ nice -n 15 corepack pnpm build               # standalone build
 PORT=3325 nice -n 15 corepack pnpm test:e2e  # Playwright 1440 / 1024 / 390 px; obnoví testovaciu DB, spustí a ukončí server
 ```
 
-- E2E beží proti zostavenej aplikácii (najprv `build`) nad testovacou DB; AI je vždy z nahraných odpovedí
+- E2E beží proti zostavenej aplikácii (najprv `build`) nad testovacou DB; `e2e/cesta-ponuky.spec.ts` prejde celú
+  cestu rozpočtára (prázdna zákazka → konfigurátory → Ponuka → PDF → odoslanie → nová verzia) pri 1440 a skrátene
+  pri 390 px; AI je vždy z nahraných odpovedí
   `e2e/ai-mock.json`, s `E2E_AI=bez` bez AI. Prihlásenie troch rol pripraví `e2e/priprava`; predvolene je test
   prihlásený ako rozpočtár. Proti bežiacemu serveru: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3320 corepack pnpm test:e2e`.
 - Evaluácie AI proti skutočnému Claude API (stoja peniaze, spúšťať zriedka): `corepack pnpm ai:evaluacie` – tri
@@ -78,6 +87,7 @@ corepack pnpm db:migrate         # migrácie ostrej DB – pri nasadení (script
 corepack pnpm db:migrate:test    # migrácie testovacej DB
 corepack pnpm db:test:obnov      # vymaže a zmigruje testovaciu DB (iba názov …_test)
 corepack pnpm db:seed            # vzorová zákazka z docs/zdroj (opakovanie nič nezmení); db:seed:test do testovacej
+corepack pnpm db:napln-spravu    # Správa zo vzoru (sekcie, MJ, miestnosti, nastavenia konfigurátorov); nič ručné neprepíše
 corepack pnpm db:uprac           # zmaže dávky ukladania staršie než 30 dní a vybavené AI návrhy staršie než 180 dní
 ```
 

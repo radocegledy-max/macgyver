@@ -6,6 +6,83 @@ Stav k 12. 11. 2026, vetva `zaver` (z `main` fcb619e). Merané na builde z commi
 
 **Doplnok – fáza 2, vetva `moduly-zaver` (12. 11. 2026):** do `main` sú zlúčené údaje položky v riadku, detaile, náhľade a PDF (R54), väzba na výmeru z detailu (R53), ručná správa sekcií (R57), odstránenie a presun položky (R58) a asistent v moduloch 2 – 18 s farbou Interiéru (R55) a ukážkovým príkazom (R56). Celok som overil spolu na builde 2b18a00: celá sada E2E vo všetkých troch projektoch (448 prešlo, 92 preskočených, 0 zlyhaní), nový test súhry `e2e/suhra.spec.ts`, vzhľad všetkých 18 modulov pri 1440, 1024 a 390 px vo svetlom aj tmavom režime (interné so všetkými sekciami, otvorený detail riadku s najviac údajmi, ponuka ⋯, pole premenovania, Pre klienta – 108 kombinácií merané skriptom, snímky prezreté výberovo; prázdny modul zvlášť pri 3 šírkach × 2 režimoch), axe-core nad tými istými stavmi a prechod iba klávesnicou v dvoch moduloch mimo Stavby (merania nižšie, „Merania fázy 2“). Stavba: všetkých 51 riadkov a 9 hlavičiek sekcií je pri 1440 aj 390 px **na pixel zhodných** so stavom pred fázou 2; mení sa iba riadok „Pridať položku“ (o 60 px užší kvôli ⋯ sekcie, rozdiel iba v zaoblenom pravom rohu) a pod sekciami pribudol „Pridať sekciu“ (spodné karty o 56 px nižšie, rozdiel iba v bodkách podkladu v zaoblených rohoch). Opravy sú v tabuľke „Opravené“ (značka `moduly-zaver`), nové prvky nad rámec dizajnu v „Ostáva – zámerné“ (fáza 2).
 
+## Koncept 2 – kontrola celku (vetva `k2-kontrola`, 13. 11. 2026)
+
+Koncept 2 (`docs/KONCEPT-2.md`, ANALYZA R59) je **vedomá zmena dizajnu na pokyn zadávateľa** (zadávateľ odmietol
+mriežku ako hlavný pohľad a rozcestník so sumami). Tabuľky nižšie vznikli pred ním; riadky o rozcestníku so sumou,
+čipmi, pásom skupín, filtrami, kartou „Zostáva doriešiť“ a sumami na dlaždiciach (R8, R33, R44 pri dlaždiciach) sú
+**prekonané** – rozcestník je výber konfigurátora bez peňazí (KONCEPT-2 §7.1).
+
+### Vedome inak než dizajn (Koncept 2)
+
+| Obrazovka | Čo je inak | Prečo |
+|---|---|---|
+| Rozcestník | nadpis „Vyberte konfigurátor“, hľadanie, dlaždice s popisom zo Správy a stavom „Nič nevybrané“ / „N položiek v ponuke“, bez súm, čipov, pásu skupín a „Zostáva doriešiť“; na konci dlaždice-akcie Zhrnutie a Ponuka pre klienta; Admin má na dlaždici skratku „Nastaviť“ | KONCEPT-2 §7.1 |
+| Konfigurátory 1 – 18 | predvolený pohľad Konfigurátor (výber z cenníka), mriežka je pohľad Tabuľka | KONCEPT-2 §3, tabuľka „Ostáva – zámerné“ |
+| Nové obrazovky bez artboardu | Ponuka, Správa (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného, Dodávatelia, Číselníky, Firma a ponuka, Používatelia, AI, História zmien), detail zákazky s verziami a vydanými ponukami | KONCEPT-2 §4, §5; poskladané z kariet, `Segmented`, polí, čipov a farieb skupín |
+
+### Opravené pri kontrole celku (prechod očami používateľa)
+
+| Kde | Čo bolo zle | Oprava |
+|---|---|---|
+| Konfigurátor → „z výmery“ → Výmery zákazky | odkaz viedol na Výmery bez cesty späť (návrat iba tlačidlom prehliadača, krok a položka sa museli hľadať znova); nová výmera vedela iba m², takže položka v bm (silikónovanie, lišty) nemala na čo sa naviazať – slepá ulička | odkaz nesie modul, položku a jednotku; Výmery majú „Späť do konfigurátora NN …“ (otvorí krok, položku a výber výmer s focusom), formulár je otvorený s jednotkou položky; výmera má jednotku m² / m / bm, m = bm pri väzbe; „Pridať výmeru“ aj pod ponúknutými výmerami |
+| Vlastná položka | predvolená MJ bola prvá z číselníka (m²) – zrkadlo sa potichu ocenilo za m² | predvolene „ks“ |
+| Konfigurátor vypnutý v novej zákazke | dali sa doň vyberať položky a súhrn hovoril „V ponuke 1 položka“, hoci do ponuky ani PDF nešli | pruh „Konfigurátor je v tejto zákazke vypnutý …“ so „Zapnúť do ponuky“, v súhrne „nie – vypnutý“ |
+| Ponuka – obsah | 18 riadkov, z toho 15 „bez položiek – do PDF nepôjde“ so zaškrtávacím políčkom a odkazom PDF | iba konfigurátory s položkami; prázdne zbalené pod zoznamom s odkazom do konfigurátora; prázdna ponuka má vetu s odkazom na rozcestník |
+| Ponuka – Kontrola pred odoslaním | nevidela chýbajúce meno / adresu klienta ani údaje firmy – klient by dostal [ADRESA], [NÁZOV FIRMY]; zelené potvrdenie sa v úzkom stĺpci zalamovalo mimo odznaku | kontrola hlavičky s „Doplniť“ (úprava klienta s focusom v chýbajúcom poli; údaje firmy odkaz pre Admina), prázdna ponuka, zvýraznenie zástupných hodnôt v hlavičke; potvrdenie ako blok. Klientovi sa nič nemení |
+| Ponuka – Vydané ponuky | v stĺpci 380 px sa riadok lámal po slovách („Verzia / 2 / · / ponuka …“) a karta pretiekla | rozloženie podľa šírky kontajnera (container query) |
+| Založenie zákazky | predvolený zdroj „Zo vzoru“ (kópia vzorového bytu s [KLIENT]), text „prirážka a DPH z Nastavení“, zástupné texty [KLIENT] / [ADRESA] v poliach | predvolená a prvá „Prázdna“, text podľa Správy, ukážky „napr. Ján Novák“ |
+| Navigácia (Len na čítanie) | „Nový“ viedol na „Máte prístup len na čítanie“ | čitateľ ho v navigácii ani v palete nemá |
+| Detail zákazky – Posledné zmeny | dvanásťkrát „Upravené položky“ bez rozlíšenia | „Pridané položky · „Dlažba““, pri viacerých „a ďalšie (N)“ |
+| Detail zákazky – archivácia | „Späť na prehľad“ počas archivácie mohol ukázať ešte starý stav | čaká na potvrdenie servera |
+| História zmien | „predvolenePlatby 1 záznam → 2 záznamy“; položky cenníka bez názvu, ak strana nenačítala celý cenník | čitateľné polia a hodnoty (splátky „50,0 % po podpise ZoD, …“), názov entity a číslo zákazky zo servera, „Celý rozpočet“, „Mimo zákaziek (Správa)“ |
+| Import cenníka | náhľad nových položiek neukázal prečítanú cenu; dátum rozdielu „2026-11-12“ | cena v náhľade (nákup alebo cenník s rabatom), dátum D. M. RRRR |
+| Konfigurátor – položka s archivovanou položkou cenníka | bez vysvetlenia, prečo nie je pri karte | tichá poznámka „v cenníku tohto konfigurátora nie je … – cena ostáva zo zákazky“ |
+| `Segmented` (filter) | počet so stlmením 75 % mal kontrast 4,27 : 1 | 80 % (4,9 : 1), na sivej dráhe bez stlmenia; Prehľad zákaziek a Dodávatelia ho používajú |
+| Paleta Ctrl K | pozadie ostalo prístupné (čítačka a testy si combobox palety plietli s výbermi stránky) | paleta v `body`, ostatný obsah `inert` (ako panel Správy) |
+| Klávesnica – „z výmery“ | po otvorení bolo treba prejsť Tabom cez Podrobnosti a Odobrať | focus na prvú výmeru |
+
+Snímky pred / po (1440 px): `…/podklady/k2-kontrola/snimky/` – `A09-vymery-prazdne` → `PO-A09-vymery-s-navratom`,
+`A12-spat-do-konfiguratora` → `PO-A12-navrat-z-vymer`, `A28b-ponuka-cela` → `PO-A28-ponuka`, `A42-v2-odoslana` →
+`PO-A42-vydane`, `A20-vlastna-formular` (MJ m²), `CELOK-vypnuty-po-pridani`.
+
+### Merania (build vetvy `k2-kontrola`)
+
+- **axe-core 4.11** (WCAG 2.0 – 2.2 A/AA + best-practice) na ceste A – rozcestník, Zákazky (aj formulár novej
+  zákazky), konfigurátor 09 (aj otvorený výber „z výmery“), Výmery s návratom, Ponuka (obsah aj náhľad), detail
+  zákazky – pri 1440 a 390 px vo svetlom aj tmavom režime: **0 porušení v 36 behoch**.
+- **Klávesnica** (1440 px): Založiť zákazku → Enter → názov → Enter; číslica 9 otvorí konfigurátor; Tab na „Pridať“,
+  Enter (focus do Množstva, ↑ pridá), „z výmery“ → focus na odkaz / prvú výmeru → Výmery (focus v poli Názov) →
+  Pridať výmeru → „Späť do konfigurátora“ (focus na výmere položky) → Enter naviaže (focus na zrušenie väzby);
+  Ponuka → „Doplniť“ (focus v poli klienta); paleta Ctrl K: pozadie `inert`, Enter na položke otvorí konfigurátor
+  a pozadie je znova prístupné. Focus všade viditeľný.
+- **Výkon nad buildom** (1440 px, medián 3 načítaní po zahriatí; TTFB · DOMContentLoaded · hydratácia): rozcestník
+  101 · 146 · 295 ms; konfigurátor 02 Stavba – materiál 163 · 288 · 442 ms; 04 Elektroinštalácia 152 · 289 · 474 ms;
+  09 Batérie a sanita 129 · 269 · 468 ms; Ponuka 165 · 248 · 412 ms; Cenník (Admin, 356 položiek) 181 · 304 · 474 ms;
+  Cenník – Stavba – materiál 159 · 265 · 453 ms; História zmien 143 · 248 · 434 ms. Nič sa nepribližuje k 2 s.
+  Cenník od tejto vetvy nenačítava celý cenník po 500 položkách (počty pri filtroch jedným ľahkým dotazom, strana
+  v databáze).
+
+### Ostáva – otvorené (Koncept 2)
+
+- **PDF vydanej (odoslanej) verzie** sa kreslí z uloženého rozpočtu verzie, s uloženým číslom ponuky a dátumom
+  odoslania, ale **údaje firmy, logo, úvod, záver, platnosť a meno / adresa klienta sú aktuálne** (`nastaveniaPonuky`
+  v `lib/pohlady/ponuka-verzie.ts`, klient zo `zakazka_klient`). Po zmene údajov firmy alebo klienta sa PDF už vydanej
+  ponuky stiahne s novými údajmi – nie je to presná kópia toho, čo klient dostal. Na rozhodnutie: uložiť hlavičku
+  a texty pri odoslaní (migrácia stĺpca vo `verzia_rozpoctu`) alebo to tak nechať.
+- **Predvolené poznámky konfigurátorov** naplnené zo vzorovej zákazky (`db:napln-spravu`) obsahujú vety šité na
+  vzorový byt (napr. Stavba – práca: „V cene nie je zahrnutý prípadný náter zárubne vchodových dverí.“, „Nivelácia do
+  hrúbky 3 mm.“; Podlaha, Batérie a sanita: termín „cca. 5 týždňov“, splátky „100 % po podpise ZoD“). Každá nová
+  zákazka ich dostane. Treba ich prejsť v Správe → Konfigurátory → Predvolené texty (návod pre administrátora).
+- **Otvorený konfigurátor nevidí novú cenu z cenníka** až do obnovenia stránky: položka pridaná po zmene ceny v Správe
+  dostane cenu z času otvorenia (po obnovení karta ukáže novú cenu a pri položke „× stará cena“). Cena v zákazke je
+  zámerne snímka (KONCEPT-2 §3.2); na rozhodnutie, či cenník modulu pri návrate na kartu obnovovať.
+- **Natívne pole dátumu a výber súboru** (Cenník – Platí od, Sprievodca – Termín, logo, import) kreslí prehliadač
+  podľa svojho jazyka; headless Chromium ich ukazuje po anglicky (mm/dd/yyyy, „Choose File“). V slovenskom Chrome
+  budú slovenské – neoverené.
+- „Nový rozpočet“ (sprievodca s AI) a „Založiť zákazku“ sú v Prehľade zákaziek vedľa seba bez vysvetlenia rozdielu –
+  návrh: popis pod tlačidlami alebo názov „Nový rozpočet s AI“ (text dizajnu, preto nemenené).
+
 ## Ako sa porovnávalo
 
 - **Aplikácia:** zostavená verzia (`build` + `start`) na `127.0.0.1:3328`, testovacia DB so vzorovou zákazkou (`e2e/priprava`), prihlásený rozpočtár, AI mock.
@@ -45,11 +122,11 @@ Vizuálnu chybu typu (a) – iné triedy, rozostupy, texty alebo poradie prvkov 
 
 | Obrazovka | Šírka | Režim | Rozdiel | Dôvod |
 |---|---|---|---|---|
-| Rozcestník – „Zostáva doriešiť“ | všetky | oba | 7 modulov (1, 2, 4, 9, 10, 13, 17) namiesto 4, „11 z 18“ namiesto „14 z 18“, kruh 11/18; karta vyššia o 52 px (1440), 136 px (1024), 204 px (390) a všetko pod ňou je o toľko nižšie | R8 – počty počíta engine z dát |
-| Rozcestník – „Zostáva doriešiť“ | všetky | oba | texty „46 položiek bez ceny“, „6 položiek bez ceny“ namiesto „20 bez ceny“, „3 bez ceny“ | R8 – prototyp má plný tvar „N položky bez ceny“ iba pri vypočítanom module 1 (Main:1504), aplikácia počíta všetky moduly |
-| Rozcestník – filtre | všetky | oba | Rozpracované 7, S upozornením 7, Hotové 11 (prototyp 4 / 4 / 14) | R8 |
-| Rozcestník – dlaždice 2, 4, 9, 10, 13 | všetky | oba | odznaky „46 bez ceny“, „1 bez ceny“, „2 bez ceny“, „2 bez ceny“, „6 bez ceny“ namiesto „20 bez ceny“, „Hotové“, „Hotové“, „Hotové“, „3 bez ceny“ | R8 |
-| Rozcestník – nástup | 1440 × 900 | – | prvá skupina dlaždíc sa vysunie až poistkou po 1,2 s (v prototype hneď) | dôsledok R8: skupina začína na 888 px, teda pod hranicou výrezu − 40 px (860 px); pravidlo Main:1264–1272 je rovnaké |
+| Rozcestník – „Zostáva doriešiť“ | všetky | oba | 7 modulov (1, 2, 4, 9, 10, 13, 17) namiesto 4, „11 z 18“ namiesto „14 z 18“, kruh 11/18; karta vyššia o 52 px (1440), 136 px (1024), 204 px (390) a všetko pod ňou je o toľko nižšie | R8 – počty počíta engine z dát · **prekonané Konceptom 2** (KONCEPT-2 §7.1 – rozcestník bez súm, stavov s cenou a „Zostáva doriešiť“) |
+| Rozcestník – „Zostáva doriešiť“ | všetky | oba | texty „46 položiek bez ceny“, „6 položiek bez ceny“ namiesto „20 bez ceny“, „3 bez ceny“ | R8 – prototyp má plný tvar „N položky bez ceny“ iba pri vypočítanom module 1 (Main:1504), aplikácia počíta všetky moduly · **prekonané Konceptom 2** (KONCEPT-2 §7.1 – rozcestník bez súm, stavov s cenou a „Zostáva doriešiť“) |
+| Rozcestník – filtre | všetky | oba | Rozpracované 7, S upozornením 7, Hotové 11 (prototyp 4 / 4 / 14) | R8 · **prekonané Konceptom 2** (KONCEPT-2 §7.1 – rozcestník bez súm, stavov s cenou a „Zostáva doriešiť“) |
+| Rozcestník – dlaždice 2, 4, 9, 10, 13 | všetky | oba | odznaky „46 bez ceny“, „1 bez ceny“, „2 bez ceny“, „2 bez ceny“, „6 bez ceny“ namiesto „20 bez ceny“, „Hotové“, „Hotové“, „Hotové“, „3 bez ceny“ | R8 · **prekonané Konceptom 2** (KONCEPT-2 §7.1 – rozcestník bez súm, stavov s cenou a „Zostáva doriešiť“) |
+| Rozcestník – nástup | 1440 × 900 | – | prvá skupina dlaždíc sa vysunie až poistkou po 1,2 s (v prototype hneď) | dôsledok R8: skupina začína na 888 px, teda pod hranicou výrezu − 40 px (860 px); pravidlo Main:1264–1272 je rovnaké · **prekonané Konceptom 2** (KONCEPT-2 §7.1 – rozcestník bez súm, stavov s cenou a „Zostáva doriešiť“) |
 | Všetky obrazovky – pätička | všetky | oba | „Prihlásený: … · Môj účet · (Nastavenia) · Odhlásiť sa“ pod obsahom (+77 px) | R20 (účet a odhlásenie dizajn nemá) |
 | Stavba – r25 „Penetrovanie stien murárske práce“ | všetky | oba | naviazané na Plochu stien – bez „ručne prepísané“ a „vrátiť väzbu ↔ Plocha stien“ (riadok o 16 px nižší); čip Plocha stien „5 položiek“ namiesto „4 položky · 1 prepísaná“ (čip užší) | R1, R2 – vzorová zákazka = Excel |
 | Stavba – r42 „Doprava odvoz odpadu“ | všetky | oba | bez štítku „pevná predajná cena“, predaj / MJ vypočítaný (tenký obrys), detail v režime „Nákup + prirážka“ s „Prirážka (zdedená z modulu)“ | R1 |

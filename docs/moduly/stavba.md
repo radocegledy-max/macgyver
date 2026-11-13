@@ -1,33 +1,60 @@
-# Konfigurátor modulov 1 – 18 (vzor „1 · Stavba – práca“)
+# Konfigurátor modulov 1 – 18 – technický popis (stav po Koncepte 2)
 
-Všetkých 18 modulov používa jeden generický konfigurátor (ANALYZA R49 – R52). Stavba je jeho inštancia, nie osobitná
-vetva kódu; dizajn má artboard iba pre Stavbu (Main.dc.html, riadky 362 – 668), preto pre moduly 2 – 18 platí jej vzor
-1 : 1 (triedy, texty, rozostupy). Nad rámec dizajnu má konfigurátor vo všetkých moduloch ďalšie údaje položky (R54),
-väzbu množstva na výmeru z detailu riadku (R53), ručnú správu sekcií (R57) a odstránenie a presun položky (R58) –
-všetko poskladané z prvkov dizajnu. Tento dokument hovorí, ako je konfigurátor poskladaný a kde čo je; čo je pri tom
-nad rámec dizajnu, je v `docs/ODCHYLKY.md`. Návod pre rozpočtára je v `docs/moduly/navod.md`.
+Všetkých 18 modulov používa jeden generický konfigurátor (ANALYZA R49 – R52). Od Konceptu 2 (`docs/KONCEPT-2.md`,
+ANALYZA R59) skladá rozpočtár ponuku **výberom z cenníka firmy** – pohľad **Konfigurátor** je predvolený, mriežka podľa
+dizajnu (vzor „1 · Stavba – práca“, Main.dc.html 362 – 668) je pohľad **Tabuľka**. Tento dokument hovorí, kde čo je
+v kóde; návod pre rozpočtára je v `docs/moduly/navod.md`, pre administrátora v `docs/moduly/navod-sprava.md`, rozhranie
+Správy a cenníka pre obrazovky v `docs/sprava-rozhranie.md`, odchýlky od dizajnu v `docs/ODCHYLKY.md`.
 
 Záväzné ostáva: `docs/PRAVIDLA-VYVOJA.md` (pravidlá kódu), dizajn `docs/dizajn/artboardy/Main.dc.html`, rozhodnutia
-`docs/ANALYZA.md` §4 a architektúra §5.
+`docs/ANALYZA.md` §4 a architektúra §5. Peniaze počíta iba `lib/kalkulacia`, každá zmena je operácia z `lib/operacie`.
 
-## Pohľady modulu (KONCEPT-2 §3)
+## Tri pohľady modulu (KONCEPT-2 §3)
 
-Lišta modulu prepína tri pohľady (v Konfigurátore od 1 280 px je prepínač so Späť v riadku s „Rozcestník“); zvolený je aj v adrese (`?pohlad=tabulka`, `?pohlad=klient`, Konfigurátor je bez
-parametra), takže sa dá poslať odkaz a testy vedia otvoriť Tabuľku priamo (`e2e/priprava/modul.ts`).
+Prepínač v lište **Konfigurátor · Tabuľka · Pre klienta** (od 1 280 px v riadku s tlačidlom „Rozcestník“, inak v lište
+pod hlavičkou); zvolený je v adrese (`?pohlad=tabulka`, `?pohlad=klient`, Konfigurátor bez parametra, `pohladZAdresy`
+v `lib/konfigurator/vyber.ts`), takže sa dá poslať odkaz a testy otvoria pohľad priamo (`e2e/priprava/modul.ts`).
 
 | Pohľad | Čo ukazuje | Kde |
 |---|---|---|
-| **Konfigurátor** (predvolený) | výber z cenníka firmy: kroky = sekcie (vľavo, pod 1 024 px vodorovný pás), karty položiek cenníka (Pridať → stepper, z výmery, Podrobnosti = `ItemDetail`, Odobrať, Pridať ďalšiu), hľadanie v celom cenníku modulu a filter dodávateľa, položky mimo cenníka s „Uložiť do cenníka“, vlastná položka s našepkávaním z cenníka firmy, súhrn (od 1 280 px vpravo, inak lepkavý pás dole) s prirážkou a „Ponuka pre klienta“ (`/ponuka`) | `components/modul/vyber/*`, čisté funkcie `lib/konfigurator/vyber.ts` |
-| **Tabuľka** | dnešná mriežka (všetko nižšie v tomto dokumente) | `Tabulka` v `Konfigurator.tsx` |
-| **Pre klienta** | náhľad zo serverom zostaveného objektu bez nákupu (R40) | `ClientPreview.tsx` |
+| **Konfigurátor** (predvolený) | kroky = sekcie (vľavo, pod 1 024 px vodorovný pás), karty položiek cenníka kroku, súhrn (od 1 280 px vpravo, inak lepkavý pás dole) s prirážkou a „Ponuka pre klienta“, pod tým Poznámky, Termín, Platobné podmienky | `components/modul/vyber/*`, čisté funkcie `lib/konfigurator/vyber.ts` |
+| **Tabuľka** | mriežka podľa dizajnu (kapitoly nižšie) | `Tabulka` v `components/modul/Konfigurator.tsx` |
+| **Pre klienta** | náhľad zo serverom zostaveného objektu bez nákupu (R40) | `components/modul/ClientPreview.tsx` |
 
-Cenník modulu (`cennikModulu`) a merné jednotky (`zoznamMernychJednotiek`) načíta stránka modulu na serveri; Čitateľ
-cenník nedostane (`pristup`) a vidí kroky a vybrané položky bez ovládania. Krok je sekcia cenníka v poradí šablóny
-spárovaná so sekciou zákazky podľa názvu (`krokyVyberu`), za nimi sekcie zákazky mimo cenníka; sekcia, ktorú zákazka
-ešte nemá, vznikne pri prvom výbere v tej istej dávke (`pridanieZCennika`, vloží sa za sekciu predchádzajúceho kroku).
-Každá akcia je jedna dávka operácií (Späť, AuditLog, kontrola verzií); množstvo 0 alebo „−“ pri 1 položku odoberie.
-Skoky (paleta, hlavička, „Zostáva doriešiť“, Výmery, asistent) otvoria krok položky, zvýraznia ju a dajú focus do
-Množstva (stepper `q:`) alebo do Nákup / MJ v Podrobnostiach; v Tabuľke ostávajú v Tabuľke.
+Čitateľ vidí Konfigurátor iba na čítanie (kroky a vybrané položky, bez cenníka a ovládania); uzamknutá (odoslaná)
+verzia rovnako.
+
+## Výber z cenníka – kde čo je
+
+| Časť | Kde | Poznámka |
+|---|---|---|
+| Dáta zo servera | `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `DataVyberu` (`components/modul/vyber/DataVyberu.tsx`) | `cennikModulu` (sekcie šablóny s položkami, aktuálna cena, dodávatelia, prah starej ceny), aktívne merné jednotky (vlastná položka, MJ novej položky), aktívne miestnosti (návrhy v poli Miestnosť), id verzie, či smie „Uložiť do cenníka“ (Admin, Rozpočtár) a skratky do Správy (Admin). Cenník sa načíta pri otvorení stránky – zmena ceny v Správe sa v už otvorenom konfigurátore prejaví po obnovení |
+| Kroky | `KrokyKonfiguratora.tsx`, `krokyVyberu`, `suhrnKroku`, `stavKroku` | krok = sekcia cenníka v poradí šablóny spárovaná so sekciou zákazky podľa názvu, za nimi sekcie zákazky mimo cenníka; sekcia, ktorú zákazka ešte nemá, vznikne pri prvom výbere v tej istej dávke (`pridanieZCennika`) |
+| Karty | `KartyVyberu.tsx` (`KartaCennika`, `RiadokVybranej`, `KartaMimo`, `UlozitDoCennika`), `Stepper.tsx`, `obsahKroku` | Pridať → stepper (− / pole / +, klávesy + − ↑ ↓), „z výmery“, Podrobnosti = `ItemDetail` (ten istý komponent ako v Tabuľke), Odobrať, Pridať ďalšiu; položka mimo cenníka so „Uložiť do cenníka“; odkaz na položku cenníka, ktorú konfigurátor neponúka (archivovaná, iný konfigurátor), má tichú poznámku a „Uložiť do cenníka“ nemá |
+| Z výmery | `ZoznamVymer` v `KartyVyberu.tsx`, `rovnakaJednotkaVymery` a `jednotkaNovejVymery` v `lib/cennik/polozka.ts` | výmery zákazky s hodnotou a zhodnou jednotkou (m² = m2, dĺžka m = bm); otvorenie dá focus na prvú výmeru. Odkaz „Výmery zákazky“ / „Pridať výmeru“ ide na `TRASY.vymeryZKonfiguratora(kod, { polozka, mj })` – stránka Výmery má „Späť do konfigurátora NN …“ a otvorený formulár s jednotkou položky; návrat = skok `polozka` s `vymery: true` (otvorí krok, položku a výber výmer) |
+| Akcie | `useAkcieVyberu.ts`, `pridanieZCennika`, `pridanieVlastnej`, `operacieMnozstva`, `krokMnozstva` | každá akcia je jedna dávka operácií (Späť, AuditLog, kontrola verzií); množstvo 0 alebo „−“ pri 1 položku odoberie |
+| Hľadanie a filter | `PohladKonfigurator.tsx`, `hladajVKrokoch`, `zodpovedaDodavatelovi` | hľadá v celom cenníku modulu (názov, kód, výrobca, kód produktu, materiál, typ – bez diakritiky); vybrané karty ostávajú vidieť |
+| Vlastná položka | `VlastnaPolozka.tsx`, `vlastnaPolozka`, `hladajVCenniku` (server) | našepkávanie z cenníka celej firmy (položky modulu prvé); „Pridať ako novú položku“ s MJ z číselníka (predvolene ks), množstvom a nákupom, voliteľne „Uložiť aj do cenníka“ (`ulozDoCennika`) |
+| Súhrn | `SuhrnKonfiguratora.tsx` (`SuhrnKonfiguratora`, `PasSuhrnu`) | predaj, náklad, zisk, „V ponuke“ (pri vypnutom konfigurátore „nie – vypnutý“), upozornenia so skokom, prirážka modulu (`MarkupControl`), „Ponuka pre klienta“, náhľad tohto konfigurátora |
+| Vypnutý konfigurátor | `PohladKonfigurator.tsx` | pruh „Konfigurátor je v tejto zákazke vypnutý …“ so „Zapnúť do ponuky“ (`zmenaVPonuke`, tá istá operácia ako „Zapnúť“ na rozcestníku a prepínač v Ponuke) |
+| Skratky Admina | `PohladKonfigurator.tsx`, `ViacKarty` | „Nastavenia konfigurátora“ (`/sprava/konfiguratory/<kód>`), ⋯ karty → „Upraviť v cenníku“ (`/sprava/cennik?polozka=<id>`), „Doplniť cenník“ |
+| Stará cena | `staraCena` v `cennikModulu`, `jeStaraCena` | štítok „cena z D. M. RRRR“, keď cena platí dlhšie než prah zo Správy → Ceny a prirážky |
+
+Okolie konfigurátora: rozcestník (`components/hub/*`, `lib/pohlady/rozcestnik.ts`) je výber konfigurátora bez súm
+(popis dlaždice zo Správy, stav „N položiek v ponuke“, skratka „Nastaviť“ pre Admina); obrazovka Ponuka
+(`components/ponuka/ObrazovkaPonuky.tsx`, `lib/pohlady/ponuka.ts`) má obsah ponuky (konfigurátory bez položiek
+zbalené), kontrolu pred odoslaním (brzdy z enginu + chýbajúce údaje hlavičky a firmy + prázdna ponuka), hlavičku,
+náhľad, PDF, XLSX, odoslanie verzie a vydané ponuky; Výmery zákazky `components/vymery/*` (jednotka m² / m / bm, návrat
+do konfigurátora).
+
+Skoky (paleta, hlavička, Ponuka → Kontrola pred odoslaním, Výmery, asistent) otvoria krok položky, zvýraznia ju a dajú
+focus do Množstva (stepper `q:`), do Nákup / MJ v Podrobnostiach (`c:`), alebo s `vymery` na prvú výmeru; v Tabuľke
+ostávajú v Tabuľke.
+
+## Tabuľka (mriežka podľa dizajnu)
+
+Kapitoly nižšie opisujú pohľad Tabuľka a spoločné časti (detail riadku, sekcie, údaje, väzby), ktoré používa aj
+Konfigurátor.
 
 ## Ako je konfigurátor poskladaný
 
@@ -62,7 +89,7 @@ presun, odstránenie položky, pridanie, premenovanie a odstránenie sekcie) je 
 | Stav konfigurátora | `components/modul/KonfiguratorKontext.tsx` (`KonfiguratorProvider kod`, `useKonfigurator`) | zobrazenie, otvorené sekcie, detail, čip výmery, nové položky, zápis buniek, skoky, akcie palety s názvom modulu; `katalog` = číslo, názov a skupina modulu (`lib/moduly`). `key={kod}` v `KonfiguratorModulu`: iný modul = nový stav, nič nepretečie (dlaždica → modul, riadok Zhrnutia, paleta) |
 | Čisté funkcie | `lib/konfigurator/modul.ts` | `predvoleneOtvoreneSekcie` (R51), `polozkySUpozornenim` (R52, pole na focus), `polozkyModulovVPalete` (R52), `nazvyRegionovSekcii` (jedinečné názvy regiónov sekcií) |
 | Skoky | `lib/konfigurator/skoky.ts` (`poziadajModul`, `registrujModul`, `prevezmiCakajucu`, `vratCakajucu`), `components/modul/useSkokVModule.ts` | otvorený je najviac jeden konfigurátor; žiadosť pre iný modul čaká, kým sa jeho konfigurátor otvorí (520 ms po prechode dlaždice), zastaraná žiadosť iného modulu sa zahodí. Druhy: `polozka` (aj `fokus` = Doplniť cenu), `bezCeny`, `upozornenie` (bez ceny alebo bez množstva), `pridat` |
-| Kto skáče | `ObchodRozpoctu` (položky všetkých modulov v palete, od 2 znakov), `Rozcestnik` („Zostáva doriešiť“ → `upozornenie` od začiatku), `VymeryZakazky` (naviazaná položka v jej module), hlavička (štítok stavu), asistent (upozornenia, Ukázať riadok) | |
+| Kto skáče | `ObchodRozpoctu` (položky všetkých modulov v palete, od 2 znakov), `ObrazovkaPonuky` (Kontrola pred odoslaním → `upozornenie` od začiatku; rozcestník od Konceptu 2 kontrolu nemá), `VymeryZakazky` (naviazaná položka v jej module; „Späť do konfigurátora“ → `polozka` s `vymery`), hlavička (štítok stavu), asistent (upozornenia, Ukázať riadok) | |
 | Rám a prekrytie | `RamModulu.tsx`, `RamKonfiguratora.tsx`, `ModuleHeader.tsx`, `LiveTotals.tsx` | hlavička z `pohladHlavickyModulu` (`lib/pohlady/rozcestnik.ts`); štítok stavu je tlačidlo, keď sú položky bez ceny alebo bez množstva |
 | Obchod rozpočtu | `lib/store`, `components/shell/ObchodRozpoctu.tsx` | jeden obchod pre celú zákazku (všetky moduly, výmery, lišta); `vykonaj(operacie, { znacka })` = jeden krok Späť (rovnaká `znacka` do 900 ms = ten istý krok – rýchle prepínanie väzby šípkami) |
 | Operácie buniek | `lib/operacie/bunka.ts` | `zapisBunku(r, kod, kluc, text)` pre ľubovoľný modul (`q:`, `c:`, `s:`, `om:`, `fp:`, `lp:`, `rb:`, `vy:`, `do:`, `nt:`, `mk:m`, `pl:`, `pu:`, `note:`, `v:`); `pridajPolozku`, `upravPolozku`, `vratVazbu`, `zmenRezim` … |
@@ -161,4 +188,4 @@ nemenia; položka bez údajov ostáva bez zmeny (v Stavbe vzoru sa nezmenil žia
 | Réžia | prirážka 100 %, zobrazuje sa v Zhrnutí zvlášť | konfigurátor ako ostatné |
 | moduly 10, 12 – 16 (skupina Interiér) | farba textu skupiny #0B7F5A z prototypu mala na sivej ploche kontrast 4,39 : 1 | R55: `--color-interier-ink` #0B7D59 (4,50 : 1 na `card-2`, 4,55 : 1 na `--g-soft`) v celej aplikácii aj v PDF – „Pridať položku“, „Pridať sekciu“, čipy výmer, naviazané množstvo a „Ukázať riadok“ vyhovujú WCAG 2.2 AA |
 | Elektrospotrebiče, Elektroinštalácia | dlhý jednoslovný názov | pri 390 px sa nadpis hlavičky zalomí (`wrap-break-word`) |
-| Prázdna zákazka (bez AI) | moduly bez sekcií, žiadne výmery | tichá veta a „Pridať sekciu“ – prvá sekcia a položka ručne (E2E `e2e/sekcie.spec.ts`); detail má namiesto výberu väzby vetu s odkazom na Výmery (E2E `e2e/detail-riadku.spec.ts`, `e2e/suhra.spec.ts`) |
+| Prázdna zákazka (bez AI) | od Konceptu 2 moduly so sekciami zo šablóny Správy (kroky), bez položiek a výmer; zákazka z E2E prípravy (`zalozTestovaciuZakazku`) je bez sekcií | Konfigurátor: kroky a cenník prvého kroku s vetou „Vyberte z cenníka …“ (E2E `e2e/konfigurator-vyber.spec.ts`, `e2e/cesta-ponuky.spec.ts`); modul bez sekcií: tichá veta a „Pridať sekciu“ (E2E `e2e/sekcie.spec.ts`); bez výmer veta s odkazom na Výmery zákazky s návratom |
