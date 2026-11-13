@@ -184,6 +184,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
       nadpis={zostava.nazov}
       podnadpis={`Zostava · naposledy zmenená ${formatujCas(zostava.zmenene.kedy)}${zostava.zmenene.kto ? ` · ${zostava.zmenene.kto}` : ''}`}
       onZavri={pokusZavriet}
+      lepenaPata
     >
       <div data-rz="panel-zostavy-spravy">
         {zatvorit && (

@@ -4,6 +4,7 @@ import { animate, utils } from 'animejs'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from '@/components/shell/pozadie'
+import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { useAnime } from '@/lib/anim/useAnime'
 
@@ -15,6 +16,11 @@ export type PanelSpravyProps = {
   podnadpis?: ReactNode
   onZavri: () => void
   children: ReactNode
+  /**
+   * obsah má na spodku lepenú pätičku (panel zostavy): posuvná plocha dostane spodné odsadenie posunu, aby prvok, ktorý
+   * dostane focus (Tab, potvrdenie s `autoFocus`), nezostal pod pätičkou (WCAG 2.4.11)
+   */
+  lepenaPata?: boolean
 }
 
 /**
@@ -31,7 +37,7 @@ export function PanelSpravy(props: PanelSpravyProps) {
   return typeof document === 'undefined' ? null : createPortal(<Panel {...props} />, document.body)
 }
 
-function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
+function Panel({ nadpis, podnadpis, onZavri, children, lepenaPata = false }: PanelSpravyProps) {
   const id = useId()
   const zavri = useRef(onZavri)
   useEffect(() => {
@@ -125,7 +131,7 @@ function Panel({ nadpis, podnadpis, onZavri, children }: PanelSpravyProps) {
             <Icon name="zavriet" />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6">{children}</div>
+        <div className={cx('flex-1 overflow-y-auto overscroll-contain px-5 pb-6', lepenaPata && 'scroll-pb-32')}>{children}</div>
       </section>
     </div>
   )
