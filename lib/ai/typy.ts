@@ -228,7 +228,7 @@ export type VysledokKontrolyModulu = {
 export type VstupSprievodcu = {
   /** „byt“ · „dom“ · „komerčný priestor“ (alebo iný text) */
   typ: string
-  /** „kompletná rekonštrukcia“ · „čiastočná rekonštrukcia“ · „iba zariadenie“ (alebo iný text) */
+  /** „kompletná rekonštrukcia“ · „čiastočná rekonštrukcia“ · „kúpeľňa“ · „kuchyňa“ · „podlahy a maľovanie“ · „iba zariadenie“ (alebo iný text) */
   rozsah: string
   /** „základný“ · „stredný“ · „vyšší“ */
   standard: string

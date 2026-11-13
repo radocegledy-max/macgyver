@@ -7,6 +7,7 @@ import { StavUkladania } from '@/components/modul/StavUkladania'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button, buttonClass } from '@/components/ui/Button'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
@@ -270,6 +271,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const [pohlad, setPohlad] = useState<'obsah' | 'nahlad'>('obsah')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [potvrdit, setPotvrdit] = useState(false)
+  const odoslat = useRef<HTMLButtonElement>(null)
   // úprava klienta otvorená (s poľom, na ktoré ide focus – „Doplniť“ v kontrole hlavičky)
   const [uprava, setUprava] = useState<false | 'nazov' | 'meno' | 'adresa'>(false)
   const { ref } = useNabehStranky<HTMLDivElement>()
@@ -564,22 +566,23 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               {maUpozornenia && <p className="mt-2 text-sm font-medium text-warn-ink">Ponuka má upozornenia – pred odoslaním ich skontrolujte.</p>}
               {smieOdoslat ? (
                 potvrdit ? (
-                  <div role="alertdialog" aria-labelledby={`${id}-potvrdit`} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-                    <p id={`${id}-potvrdit`} className="text-sm font-semibold">
-                      Odoslať verziu {verzia.cislo} klientovi a uzamknúť ju?
-                    </p>
-                    <p className="mt-1 text-sm">Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button size="md" autoFocus onClick={() => void odosli()}>
-                        Odoslať a uzamknúť
-                      </Button>
-                      <Button variant="plain" size="md" onClick={() => setPotvrdit(false)}>
-                        Zrušiť
-                      </Button>
-                    </div>
-                  </div>
+                  // Zrušiť aj Esc vrátia focus na „Odoslať verziu“ (potvrdenie ho nahradilo)
+                  <Potvrdenie
+                    otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
+                    popis="Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii)."
+                    onZrus={() => setPotvrdit(false)}
+                    navrat={() => odoslat.current}
+                    className="mt-3"
+                  >
+                    <Button size="md" autoFocus onClick={() => void odosli()}>
+                      Odoslať a uzamknúť
+                    </Button>
+                    <Button variant="plain" size="md" onClick={() => setPotvrdit(false)}>
+                      Zrušiť
+                    </Button>
+                  </Potvrdenie>
                 ) : (
-                  <Button size="xl" className="mt-3" disabled={pracuje} onClick={() => setPotvrdit(true)}>
+                  <Button ref={odoslat} size="xl" className="mt-3" disabled={pracuje} onClick={() => setPotvrdit(true)}>
                     Odoslať verziu {verzia.cislo}
                   </Button>
                 )

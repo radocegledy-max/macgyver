@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/nastavenia'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
@@ -31,6 +32,7 @@ export function KartaFirmy({ nastavenia: n, onUlozene, ukazkovePdf }: KartaFirmy
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [hlasenieLoga, setHlasenieLoga] = useState<Hlasenie | null>(null)
   const subor = useRef<HTMLInputElement>(null)
+  const [nazovLoga, setNazovLoga] = useState<string | null>(null)
   const chybaju = chybajuceUdajeFirmy(n)
   const pracuje = hlasenie?.druh === 'pracuje' || hlasenieLoga?.druh === 'pracuje'
   const zmen = (k: keyof UdajeFirmy) => (e: { currentTarget: { value: string } }) => {
@@ -54,6 +56,7 @@ export function KartaFirmy({ nastavenia: n, onUlozene, ukazkovePdf }: KartaFirmy
     f.set('verzia', String(n.verziaRiadku))
     const v = await nahrajLogoFirmy(f)
     if (subor.current) subor.current.value = ''
+    setNazovLoga(null)
     if (!v.ok) return setHlasenieLoga({ druh: 'chyba', text: v.sprava })
     onUlozene(v.nastavenia)
     setHlasenieLoga({ druh: 'ok', text: 'Logo je uložené.' })
@@ -125,18 +128,19 @@ export function KartaFirmy({ nastavenia: n, onUlozene, ukazkovePdf }: KartaFirmy
           <label htmlFor={`${id}-logo`} className="block text-xs text-ink-2">
             {n.logo ? 'Nahradiť logo' : 'Nahrať logo'}
           </label>
-          <input
+          <VyberSuboru
             ref={subor}
             id={`${id}-logo`}
-            type="file"
             accept={PRIJIMA}
             disabled={pracuje}
+            nazovSuboru={nazovLoga}
             aria-describedby={`${id}-logo-n`}
             onChange={(e) => {
               const s = e.currentTarget.files?.[0]
+              setNazovLoga(s?.name ?? null)
               if (s) void nahraj(s)
             }}
-            className="mt-1 block w-full rounded-xl bg-card-2 p-1.5 text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-card file:px-4 file:text-sm file:font-semibold file:text-ink"
+            className="mt-1"
           />
           <p id={`${id}-logo-n`} className="mt-1 text-xs text-ink-2">
             PNG, JPG alebo SVG do 512 kB. SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.

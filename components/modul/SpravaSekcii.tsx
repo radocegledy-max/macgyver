@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { cx } from '@/components/ui/cx'
 import { otazkaOdstranenia, oznamSekcie, posunVPonuke, sekciaPoOdstraneni } from '@/lib/konfigurator/sekcie'
 import { NAJDLHSI_NAZOV_SEKCIE, NAZOV_NOVEJ_SEKCIE, odstranSekciu, polozkySekcie, premenujSekciu, pridajSekciu, sekciaModulu } from '@/lib/operacie'
@@ -20,7 +21,8 @@ import { oznamCitacke } from './oznamenie'
  *   s ponukou „Premenovať sekciu“ / „Odstrániť sekciu“ (panel ako úprava výmery, ovládanie ako menu WAI-ARIA: šípky,
  *   Home / End, Esc vráti focus na ⋯);
  * - pole „Názov sekcie“ (štýl polí detailu riadku): Enter / blur uloží, Esc zahodí, prázdny názov ukáže hlášku;
- * - odstránenie neprázdnej sekcie potvrdí tichý `alertdialog` (ako „Odoslať verziu“) a vykoná sa jednou dávkou.
+ * - odstránenie neprázdnej sekcie potvrdí modálne potvrdenie (`Potvrdenie` – pasca focusu, Esc ako Zrušiť) a vykoná sa
+ *   jednou dávkou.
  * Každá zmena je operácia (`lib/operacie/sekcie.ts`), každá akcia jedno Späť; oznámenia pre čítačky idú do toho istého
  * skrytého riadku ako odstránenie a presun položky (`oznamCitacke`) – aj tá istá akcia dvakrát za sebou sa oznámi znova.
  */
@@ -259,32 +261,21 @@ export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, 
       )}
       {u?.druh === 'nazov' && <PoleNazvuSekcie sekciaId={sekciaId} nazov={nazov} sprava={sprava} />}
       {u?.druh === 'potvrdenie' && (
-        <div
-          role="alertdialog"
-          aria-labelledby={`${id}-otazka`}
-          aria-describedby={`${id}-popis`}
-          onKeyDown={(e) => {
-            if (e.key !== 'Escape') return
-            e.preventDefault()
-            sprava.zavri(sekciaId)
-          }}
-          className="mt-2 rounded-2xl bg-warn-soft p-4 text-warn-ink"
+        // Zrušiť aj Esc vrátia focus na ⋯ (`zavri`), odstránenie na ďalšiu sekciu (`potvrdOdstranenie`)
+        <Potvrdenie
+          otazka={otazkaOdstranenia(nazov, pocetPoloziek)}
+          popis="Späť vráti sekciu aj položky na pôvodné miesto."
+          onZrus={() => sprava.zavri(sekciaId)}
+          className="mt-2"
+          triedaOtazky="wrap-break-word"
         >
-          <p id={`${id}-otazka`} className="text-sm font-semibold wrap-break-word">
-            {otazkaOdstranenia(nazov, pocetPoloziek)}
-          </p>
-          <p id={`${id}-popis`} className="mt-1 text-sm">
-            Späť vráti sekciu aj položky na pôvodné miesto.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="md" autoFocus onClick={() => sprava.potvrdOdstranenie(sekciaId)}>
-              Odstrániť sekciu
-            </Button>
-            <Button variant="plain" size="md" onClick={() => sprava.zavri(sekciaId)}>
-              Zrušiť
-            </Button>
-          </div>
-        </div>
+          <Button size="md" autoFocus onClick={() => sprava.potvrdOdstranenie(sekciaId)}>
+            Odstrániť sekciu
+          </Button>
+          <Button variant="plain" size="md" onClick={() => sprava.zavri(sekciaId)}>
+            Zrušiť
+          </Button>
+        </Potvrdenie>
       )}
     </div>
   )

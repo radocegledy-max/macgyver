@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { mjL, pct, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
@@ -379,10 +380,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         <p id={`${id}-n`} className="mt-1 text-[13px] text-ink-2">
           Excel (.xlsx) alebo CSV (.csv), najviac {MAX_SUBOR_TEXT}. Môžete ho sem aj potiahnuť.
         </p>
-        <input
+        {/* pretiahnutie rieši celá sivá plocha (vyššie), nie samotné pole */}
+        <VyberSuboru
           ref={vstup}
           id={`${id}-subor`}
-          type="file"
+          vzhlad="hlavne"
+          pretiahnutie={false}
           accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
           aria-describedby={`${id}-n`}
           disabled={pracuje}
@@ -391,7 +394,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
             e.currentTarget.value = ''
             if (subor) void nacitajNahlad(subor)
           }}
-          className="mt-3 block w-full text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-xl file:border-0 file:bg-ink file:px-4 file:text-sm file:font-semibold file:text-bg"
+          className="mt-3"
         />
       </div>
       <RiadokStavu hlasenie={hlasenie} />

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { Locator, Page } from '@playwright/test'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { otvorStranku } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -198,10 +199,22 @@ test.describe('Admin', () => {
     expect(await text(historia(page).first())).toContain('22,50 €')
     await expect(historia(page).first()).toHaveAttribute('data-platna', 'true')
 
-    // budúca cena: zapíše sa, ale platná ostáva dnešná
+    // budúca cena: zapíše sa, ale platná ostáva dnešná; dátum sa píše D. M. RRRR (aj bez medzier), neplatný má hlášku
     const buduca = datumOd(30)
+    const platiOd = panel(page).getByLabel('Platí od', { exact: true })
+    await expect(platiOd).toHaveValue(fd(datumOd(0)))
+    await expect(platiOd).toHaveAttribute('placeholder', 'D. M. RRRR')
     await panel(page).getByLabel('Nákup / m²', { exact: true }).fill('25')
-    await panel(page).getByLabel('Platí od', { exact: true }).fill(buduca)
+    await platiOd.fill('31.2.2027')
+    await platiOd.press('Tab')
+    await expect(platiOd).toHaveAttribute('aria-invalid', 'true')
+    await expect(platiOd).toHaveAccessibleDescription('Dátum zadajte v tvare D. M. RRRR, napríklad 1. 3. 2026.')
+    await expect(panel(page).getByRole('button', { name: 'Vybrať dátum v kalendári' })).toBeFocused()
+    const [rok, mesiac, den] = buduca.split('-').map(Number)
+    await platiOd.fill(`${den}.${mesiac}.${rok}`)
+    await platiOd.press('Tab')
+    await expect(platiOd).toHaveValue(fd(buduca))
+    await expect(platiOd).not.toHaveAttribute('aria-invalid', 'true')
     await panel(page).getByLabel('Zdroj (nepovinné)', { exact: true }).fill('cenník 2027')
     await panel(page).getByRole('button', { name: 'Uložiť cenu' }).click()
     await expect(panel(page).getByText(`Nová cena je uložená a začne platiť ${fd(buduca)}.`)).toBeVisible()
@@ -232,6 +245,56 @@ test.describe('Admin', () => {
     await expect(panel(page)).toBeHidden()
     await expect(page).toHaveURL(new RegExp(`hladat=`))
     await expect(riadok(page, nazov)).toContainText(`30,00${NB}€`)
+    expect(chyby).toEqual([])
+  })
+
+  test('import: výber súboru po slovensky (Vybrať súbor, názov alebo „Nie je vybraný žiadny súbor“), ovládanie klávesnicou', async ({ page }) => {
+    await otvorCennik(page)
+    await page.getByRole('button', { name: 'Import', exact: true }).click()
+    const vyber = panel(page).locator('[data-rz="vyber-importu"]')
+    const pole = vyber.getByLabel('Súbor cenníka')
+    await expect(pole).toHaveAttribute('type', 'file')
+    await expect(pole).toHaveAttribute('accept', /\.xlsx/)
+    await expect(vyber).toContainText('Vybrať súbor')
+    await expect(vyber).toContainText('Nie je vybraný žiadny súbor')
+    await expect(pole).toHaveAccessibleDescription(/Môžete ho sem aj potiahnuť\. Nie je vybraný žiadny súbor$/)
+    // Shift+Tab zo „Stiahnuť vzor“ na pole súboru – focus na ňom, obrys má viditeľné tlačidlo
+    await panel(page).getByRole('button', { name: 'Stiahnuť vzor' }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(pole).toBeFocused()
+    const obrys = await vyber.getByText('Vybrať súbor', { exact: true }).evaluate((el) => getComputedStyle(el).outlineStyle)
+    expect(obrys).toBe('solid')
+  })
+
+  test('zmazanie položky: potvrdenie je modálne, Esc aj Nechať zavrú iba potvrdenie (panel ostane) a vrátia focus na „Zmazať“', async ({ page }) => {
+    const chyby = sledujChyby(page)
+    const nazov = `${PREDPONA} Zmazanie ${znacka()}`
+    const id = await zalozPolozku(nazov, { nakup: '5' })
+    await otvorCennik(page, `/sprava/cennik?polozka=${id}`)
+    await expect(panel(page).getByRole('heading', { name: nazov })).toBeVisible()
+    const akcie = panel(page).locator('[data-rz="akcie-polozky"]')
+    const zmazat = akcie.getByRole('button', { name: 'Zmazať', exact: true })
+    await zmazat.click()
+    const potvrdenie = akcie.getByRole('alertdialog')
+    await overModalnePotvrdenie(page, potvrdenie, {
+      nazov: `Zmazať položku „${nazov}“ natrvalo aj s históriou cien?`,
+      popis: 'Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju.',
+      tlacidla: ['Zmazať natrvalo', 'Nechať'],
+    })
+    // Esc zavrie potvrdenie, nie panel; „Zmazať“ (potvrdenie ho nahradilo) dostane focus späť
+    await page.keyboard.press('Escape')
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Nechať' }).click()
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Zmazať natrvalo' }).click()
+    await expect(panel(page)).toBeHidden()
+    const zvysne = await sDatabazou((db) => db.execute<{ n: number }>(sql`select count(*)::int as n from katalog_polozka where id = ${id}`))
+    expect(zvysne.rows[0]?.n).toBe(0)
     expect(chyby).toEqual([])
   })
 

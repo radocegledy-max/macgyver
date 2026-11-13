@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { cx } from '@/components/ui/cx'
 import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { upravZakazku } from '@/lib/data/zakazky'
@@ -112,57 +113,35 @@ export function VyberStavu({ z, zmena, className }: { z: ZakazkaPreStav; zmena: 
   )
 }
 
-/** Potvrdenie zmeny stavu (tiché `alertdialog` ako „Odoslať verziu“ v paneli verzií). */
+/**
+ * Potvrdenie zmeny stavu (`Potvrdenie` – modálne ako „Odoslať verziu“ v paneli verzií). Zrušiť aj Esc vrátia focus na
+ * výber stavu, z ktorého prišlo.
+ */
 export function PotvrdenieStavuZakazky({ z, zmena }: { z: ZakazkaPreStav; zmena: ZmenaStavu }) {
-  const id = useId()
   const c = zmena.cakajuce
   if (!c) return null
   const ciel = nazovStavu(c.ciel)
+  const odoslat = c.druh === 'odoslat'
   return (
-    <div role="alertdialog" aria-labelledby={`${id}-otazka`} aria-describedby={`${id}-popis`} className="mt-2 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-      {c.druh === 'odoslat' ? (
-        <>
-          <p id={`${id}-otazka`} className="text-sm font-semibold">
-            Verzia {z.cisloVerzie} ešte nie je odoslaná. Odoslať ju a zmeniť stav na {ciel}?
-          </p>
-          <p id={`${id}-popis`} className="mt-1 text-sm">
-            Odoslaná verzia sa uzamkne: ostane presne taká, akú dostal klient, a uzamknutie sa nedá vrátiť. Ďalšie zmeny pôjdu do novej
-            verzie. Stav môžete zmeniť aj bez odoslania verzie.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="md" autoFocus onClick={() => zmena.potvrd('odoslat')}>
-              Odoslať verziu {z.cisloVerzie} a zmeniť stav
-            </Button>
-            <Button variant="plain" size="md" onClick={() => zmena.potvrd(null)}>
-              Iba zmeniť stav
-            </Button>
-            <Button variant="plain" size="md" onClick={zmena.zrus}>
-              Zrušiť
-            </Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p id={`${id}-otazka`} className="text-sm font-semibold">
-            Vrátiť zákazku do stavu {ciel}?
-          </p>
-          <p id={`${id}-popis`} className="mt-1 text-sm">
-            Verzia {z.cisloVerzie} je odoslaná a uzamknutá – ďalšie zmeny rozpočtu urobíte v novej verzii (kópii). Môžete ju vytvoriť
-            hneď.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="md" autoFocus onClick={() => zmena.potvrd('nova')}>
-              Vytvoriť novú verziu a zmeniť stav
-            </Button>
-            <Button variant="plain" size="md" onClick={() => zmena.potvrd(null)}>
-              Iba zmeniť stav
-            </Button>
-            <Button variant="plain" size="md" onClick={zmena.zrus}>
-              Zrušiť
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+    <Potvrdenie
+      otazka={odoslat ? `Verzia ${z.cisloVerzie} ešte nie je odoslaná. Odoslať ju a zmeniť stav na ${ciel}?` : `Vrátiť zákazku do stavu ${ciel}?`}
+      popis={
+        odoslat
+          ? 'Odoslaná verzia sa uzamkne: ostane presne taká, akú dostal klient, a uzamknutie sa nedá vrátiť. Ďalšie zmeny pôjdu do novej verzie. Stav môžete zmeniť aj bez odoslania verzie.'
+          : `Verzia ${z.cisloVerzie} je odoslaná a uzamknutá – ďalšie zmeny rozpočtu urobíte v novej verzii (kópii). Môžete ju vytvoriť hneď.`
+      }
+      onZrus={zmena.zrus}
+      className="mt-2"
+    >
+      <Button size="md" autoFocus onClick={() => zmena.potvrd(odoslat ? 'odoslat' : 'nova')}>
+        {odoslat ? `Odoslať verziu ${z.cisloVerzie} a zmeniť stav` : 'Vytvoriť novú verziu a zmeniť stav'}
+      </Button>
+      <Button variant="plain" size="md" onClick={() => zmena.potvrd(null)}>
+        Iba zmeniť stav
+      </Button>
+      <Button variant="plain" size="md" onClick={zmena.zrus}>
+        Zrušiť
+      </Button>
+    </Potvrdenie>
   )
 }

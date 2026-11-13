@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { BEZ_PRIHLASENIA, POUZIVATELIA_E2E, STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -146,6 +147,32 @@ test.describe('Admin', () => {
     await prihlasenie(iny, e, nove)
     await expect(iny).toHaveURL(/\/zmena-hesla$/)
     await iny.context().close()
+  })
+
+  test('potvrdenia sú modálne: pasca focusu, Esc aj Zrušiť zavrú potvrdenie a vrátia focus na tlačidlo, ktoré ho otvorilo', async ({ page }) => {
+    await otvorStranku(page, '/sprava/pouzivatelia')
+    const { email: e, meno } = POUZIVATELIA_E2E.citatel
+    const r = riadok(page, e)
+    await r.getByRole('button', { name: `Upraviť – ${meno}` }).click()
+    const reset = r.getByRole('button', { name: 'Resetovať heslo' })
+    await reset.click()
+    const potvrdenie = r.getByRole('alertdialog')
+    await overModalnePotvrdenie(page, potvrdenie, {
+      nazov: `Resetovať heslo pre ${meno}?`,
+      popis: /^Vytvorí sa nové dočasné heslo/,
+      tlacidla: ['Resetovať heslo', 'Zrušiť'],
+    })
+    await page.keyboard.press('Escape')
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(reset).toBeFocused()
+    await expect(r.locator('[data-rz="panel-pouzivatela"]')).toBeVisible()
+    const deaktivovat = r.getByRole('button', { name: 'Deaktivovať' })
+    await deaktivovat.click()
+    await expect(potvrdenie).toHaveAccessibleName(`Deaktivovať ${meno}?`)
+    await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(deaktivovat).toBeFocused()
+    await expect(r).not.toContainText('deaktivovaný')
   })
 
   test('poistky: vlastný účet a jediný aktívny admin', async ({ page }) => {

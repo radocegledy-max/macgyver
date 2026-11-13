@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { archivujZakazkyPodlaNazvu, zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
@@ -126,6 +127,38 @@ test.describe('Admin', () => {
     await upravit.click()
     await page.locator('[data-mj="e2ekg"]').getByRole('button', { name: 'Deaktivovať' }).click()
     await expect(page.locator('[data-mj="e2ekg"]')).toContainText('neaktívna')
+  })
+
+  test('zmazanie nepoužitej jednotky: potvrdenie je modálne, Esc aj Nechať zavrú iba potvrdenie a vrátia focus na „Zmazať“', async ({ page }, info) => {
+    const znacka = `e2ez${info.project.name.slice(-3)}${Date.now().toString(36).slice(-4)}`
+    await otvorStranku(page, '/sprava/ciselniky')
+    const nova = page.getByRole('form', { name: 'Nová merná jednotka' })
+    await nova.getByLabel('Značka').fill(znacka)
+    await nova.getByRole('button', { name: 'Pridať' }).click()
+    const r = page.locator(`[data-mj="${znacka}"]`)
+    await expect(r).toBeVisible()
+    await r.getByRole('button', { name: `Upraviť – ${znacka}` }).click()
+    const zmazat = r.getByRole('button', { name: 'Zmazať', exact: true })
+    await zmazat.click()
+    const potvrdenie = r.getByRole('alertdialog')
+    await overModalnePotvrdenie(page, potvrdenie, {
+      nazov: `Zmazať jednotku „${znacka}“ natrvalo?`,
+      popis: 'Dá sa iba, ak ho nič nepoužíva – inak ho deaktivujte.',
+      tlacidla: ['Zmazať natrvalo', 'Nechať'],
+    })
+    // Esc zavrie iba potvrdenie – úprava riadku ostane otvorená
+    await page.keyboard.press('Escape')
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(page.getByRole('form', { name: `Úprava jednotky ${znacka}` })).toBeVisible()
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Nechať' }).click()
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(zmazat).toBeFocused()
+    await zmazat.click()
+    await potvrdenie.getByRole('button', { name: 'Zmazať natrvalo' }).click()
+    await expect(page.getByRole('status').filter({ hasText: `Jednotka „${znacka}“ je zmazaná.` })).toBeVisible()
+    await expect(r).toHaveCount(0)
   })
 
   test('sekcie konfigurátorov: poradie sa prejaví v novej prázdnej zákazke; pridanie, premenovanie a stav v adrese', async ({ page, context }, info) => {

@@ -92,13 +92,42 @@ async function sumaZakazky(): Promise<string> {
 
 const stlpce = async (prvky: Locator) => prvky.evaluateAll((el) => new Set(el.map((x) => Math.round(x.getBoundingClientRect().left))).size)
 
+test.describe('jazyk prehliadača en-US', () => {
+  test.use({ locale: 'en-US' })
+
+  test('termín a PDF výkres po slovensky: D. M. RRRR s kalendárom, „Vybrať súbor“ – natívne polia prehliadača nie sú vidieť', async ({ page }) => {
+    await otvorSprievodcu(page)
+    expect(await page.evaluate(() => navigator.language)).toBe('en-US')
+    const termin = pole(page, 'termin')
+    await expect(termin).toHaveAttribute('type', 'text')
+    await expect(termin).toHaveAttribute('placeholder', 'D. M. RRRR')
+    await termin.fill('01.03.2027')
+    await termin.press('Tab')
+    await expect(termin).toHaveValue('1. 3. 2027')
+    await expect(page.getByRole('button', { name: 'Vybrať dátum v kalendári' })).toBeFocused()
+    await termin.fill('3/1/2027')
+    await termin.press('Tab')
+    await expect(termin).toHaveAccessibleDescription('Dátum zadajte v tvare D. M. RRRR, napríklad 1. 3. 2026.')
+    const pdf = pole(page, 'pdf').locator('..')
+    await expect(pdf).toContainText('Vybrať súbor')
+    await expect(pdf).toContainText('Nie je vybraný žiadny súbor')
+    await pole(page, 'pdf').setInputFiles({ name: 'vykres.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') })
+    await expect(pdf).toContainText('vykres.pdf')
+    // natívne polia (prehliadač ich kreslí vo svojom jazyku – mm/dd/yyyy, Choose File) sú iba skryté (≤ 1 px)
+    const natívne = await page.locator('input[type="date"], input[type="file"]').evaluateAll((el) => el.map((x) => Math.max(x.getBoundingClientRect().width, x.getBoundingClientRect().height)))
+    expect(natívne.length).toBe(2)
+    for (const v of natívne) expect(v).toBeLessThanOrEqual(1)
+    await expect(page.locator('main')).not.toContainText(/mm\/dd\/yyyy|Choose File|No file chosen/)
+  })
+})
+
 test.describe('formulár', () => {
   test('návrhy hodnôt: klik vyplní typ, rozsah a štandard (dá sa prepísať), ostatné polia majú ukážky; plán z návrhov', async ({ page }) => {
     await otvorSprievodcu(page)
     const navrhy = (kluc: string) => page.locator(`[data-w="navrhy-${kluc}"]`)
     await expect(navrhy('typ')).toHaveAccessibleName('Návrhy – Typ objektu')
     await expect(navrhy('typ').getByRole('button')).toHaveText(['Byt', 'Rodinný dom', 'Nebytový priestor'])
-    await expect(navrhy('rozsah').getByRole('button')).toHaveText(['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie'])
+    await expect(navrhy('rozsah').getByRole('button')).toHaveText(['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Kuchyňa', 'Podlahy a maľovanie', 'Iba zariadenie'])
     await expect(navrhy('standard').getByRole('button')).toHaveText(['Základný', 'Stredný', 'Vyšší'])
     await expect(pole(page, 'plocha')).toHaveAttribute('placeholder', 'napr. 68')
     await expect(pole(page, 'poznamka')).toHaveAttribute('placeholder', /^napr\. /)
@@ -125,7 +154,7 @@ test.describe('formulár', () => {
     for (const stitok of ['Typ objektu', 'Rozsah', 'Plocha', 'Výška', 'Izby', 'Kúpeľne', 'WC', 'Štandard', 'Rozpočet klienta', 'Termín', 'Poznámka', 'PDF výkres']) {
       await expect(page.getByLabel(stitok, { exact: false }).first()).toBeVisible()
     }
-    await expect(page.locator('#rz-w-rozsah-moznosti option')).toHaveCount(4)
+    await expect(page.locator('#rz-w-rozsah-moznosti option')).toHaveCount(6)
     await expect(page.getByText('Poznámka a PDF výkres sa posielajú AI asistentovi – neuvádzajte meno, adresu ani kontakty klienta.')).toBeVisible()
 
     await pole(page, 'izby').fill('tri')
@@ -147,8 +176,19 @@ test.describe('formulár', () => {
     await expect(pole(page, 'plocha')).toHaveAccessibleDescription('Plocha musí byť kladné číslo, napríklad 68 alebo 68,5.')
     await expect(plan(page)).toHaveCount(0)
 
-    // PDF: iný súbor než PDF sa neodošle
+    // termín: neplatný dátum má hlášku pri poli a formulár sa neodošle; platný v tvare D. M. RRRR
     await pole(page, 'plocha').fill('68')
+    await pole(page, 'termin').fill('31. 2. 2027')
+    await pole(page, 'termin').press('Enter')
+    await expect(pole(page, 'termin')).toBeFocused()
+    await expect(pole(page, 'termin')).toHaveAttribute('aria-invalid', 'true')
+    await expect(pole(page, 'termin')).toHaveAccessibleDescription('Termín musí byť platný dátum.')
+    await expect(plan(page)).toHaveCount(0)
+    await pole(page, 'termin').fill('1.6.2027')
+    await pole(page, 'termin').press('Tab')
+    await expect(pole(page, 'termin')).toHaveValue('1. 6. 2027')
+
+    // PDF: iný súbor než PDF sa neodošle
     await pole(page, 'pdf').setInputFiles({ name: 'poznamky.txt', mimeType: 'text/plain', buffer: Buffer.from('nie je PDF') })
     await expect(pole(page, 'pdf')).toHaveAccessibleDescription(/^Súbor nie je PDF\./)
     let odoslane = false
@@ -283,11 +323,59 @@ test.describe('AI plán (mock)', () => {
     expect(await sumaZakazky()).not.toBe(eur('0'))
   })
 
+  test('rozsahy Kuchyňa a Podlahy a maľovanie: vlastná šablóna konfigurátorov a výmer, nie kompletná rekonštrukcia', async ({ page }) => {
+    await otvorSprievodcu(page)
+    const navrhy = page.locator('[data-w="navrhy-rozsah"]')
+    // Kuchyňa z návrhu (bez AI = deterministický základ): linka, drez, spotrebiče, inštalácie a obklad – bez podlahy, okien a dverí
+    await vyplnByt(page, { rozsah: undefined, plocha: '12', izby: '', kupelne: '', wc: '', rozpocet: '', poznamka: 'E2E-AI-NEDOSTUPNA' })
+    await navrhy.getByRole('button', { name: 'Kuchyňa', exact: true }).click()
+    await expect(pole(page, 'rozsah')).toHaveValue('Kuchyňa')
+    await expect(navrhy.getByRole('button', { name: 'Kuchyňa', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await vytvorPlan(page)
+    await expect(plan(page)).toContainText('Šablóna podľa rozsahu „Kuchyňa“ a štandardu „stredný“')
+    await expect(plan(page).getByRole('checkbox', { checked: true })).toHaveCount(10)
+    await expect(konfigurator(page, 13, 'Vstavaný nábytok')).toBeChecked()
+    await expect(konfigurator(page, 13, 'Vstavaný nábytok')).toHaveAccessibleDescription('Kuchyňa – kuchynská linka, drez s batériou a spotrebiče.')
+    await expect(konfigurator(page, 14, 'Elektrospotrebiče')).toBeChecked()
+    for (const [cislo, nazovModulu] of [[5, 'Podlaha'], [7, 'Okná'], [11, 'Dvere'], [17, 'Klimatizácie']] as const) {
+      await expect(konfigurator(page, cislo, nazovModulu)).not.toBeChecked()
+    }
+    await expect(konfigurator(page, 5, 'Podlaha')).toHaveAccessibleDescription('Mimo rozsahu kuchyne.')
+    await expect(vymera(page, 'dlazba')).toContainText(/12,00\sm²/)
+    await expect(vymera(page, 'podlaha_laminat')).toContainText(/0,00\sm²/)
+    await expect(plan(page)).toContainText('Kuchynská linka je odhadnutá podľa linky zo vzoru')
+    await expect(plan(page).getByLabel('Názov zákazky')).toHaveValue('Byt 12 m² – kuchyňa')
+
+    // Podlahy a maľovanie: podlaha, stavebné práce a materiál, réžia; dlažba a obklad sa nemenia
+    await navrhy.getByRole('button', { name: 'Podlahy a maľovanie', exact: true }).click()
+    await pole(page, 'plocha').fill('55')
+    await pole(page, 'izby').fill('2')
+    await vytvorPlan(page)
+    await expect(plan(page)).toContainText('Šablóna podľa rozsahu „Podlahy a maľovanie“')
+    await expect(plan(page).getByRole('checkbox', { checked: true })).toHaveCount(4)
+    await expect(konfigurator(page, 5, 'Podlaha')).toBeChecked()
+    await expect(konfigurator(page, 5, 'Podlaha')).toHaveAccessibleDescription('Podlahy a maľovanie – nová plávajúca podlaha so soklovými lištami.')
+    await expect(konfigurator(page, 3, 'Zdravotechnika')).not.toBeChecked()
+    await expect(konfigurator(page, 13, 'Vstavaný nábytok')).not.toBeChecked()
+    await expect(vymera(page, 'dlazba')).toContainText(/0,00\sm²/)
+    // bez kúpeľne a WC (polia ostali prázdne) ostáva dlažba iba 3 m² chodby / kuchyne: 55 − 3 = 52 m²
+    await expect(vymera(page, 'podlaha_laminat')).toContainText(/52,00\sm²/)
+    await expect(plan(page)).toContainText('V odhade chýba demontáž pôvodnej podlahy')
+    // plán sa dá použiť: v novej zákazke sú zapnuté iba konfigurátory z plánu
+    await zalozRozpocet(page)
+    await expect(page.locator('[data-rz="hub"] [data-tile="5"]')).toContainText(/\d+\spolož(ka|ky|iek) v ponuke/)
+    expect(await sumaZakazky()).not.toBe(eur('0'))
+  })
+
   test('PDF výkres sa odošle s formulárom a AI (mock) z neho odhadne plochu stien', async ({ page }) => {
     await otvorSprievodcu(page)
     await vyplnByt(page)
+    await expect(pole(page, 'pdf').locator('..')).toContainText('Nie je vybraný žiadny súbor')
     await pole(page, 'pdf').setInputFiles({ name: 'vykres.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% E2E výkres\n%%EOF\n') })
     await expect(pole(page, 'pdf')).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(pole(page, 'pdf').locator('..')).toContainText('Vybrať súbor')
+    await expect(pole(page, 'pdf').locator('..')).toContainText('vykres.pdf')
+    await expect(pole(page, 'pdf')).toHaveAccessibleDescription(/vykres\.pdf$/)
     const poziadavka = page.waitForRequest((r) => r.url().endsWith('/api/ai/sprievodca'))
     await vytvorPlan(page)
     expect((await poziadavka).headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/)

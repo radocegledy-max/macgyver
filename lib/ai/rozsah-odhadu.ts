@@ -13,6 +13,9 @@
  * - `zakazka` – raz na zákazku (čistenie, kontajner, doprava), `modul:<kód>` – réžia iba pri zapnutom konfigurátore,
  * - `nie` – vo vzore navyše (nábytok druhého bytu).
  *
+ * Pravidlo s `rozsah` platí iba pri tých rozsahoch (kuchyňa: linka zo vzoru a obklad za linkou, podlahy a maľovanie:
+ * bez sádrokartónu a búrania omietok) – výsledky ostatných rozsahov nemení.
+ *
  * Koeficient 0 = položka sa do plánu nedostane (sekcia bez položiek tiež nie). Položky naviazané na výmeru ostanú
  * naviazané (množstvo dá výmera), vypadnú iba pri koeficiente 0. Čo sa zo vzoru poctivo odhadnúť nedá, v pláne
  * chýba a je to povedané (`CHYBA_V_ODHADE`).
@@ -22,7 +25,7 @@ import { cislo, d, D, type Desatinne } from '@/lib/kalkulacia/desatinne'
 
 import { normalizuj } from './text'
 
-export type Rozsah = 'kompletna' | 'ciastocna' | 'zariadenie' | 'kupelna'
+export type Rozsah = 'kompletna' | 'ciastocna' | 'zariadenie' | 'kupelna' | 'kuchyna' | 'podlahy'
 
 export type Pocty = {
   izby: number
@@ -53,6 +56,8 @@ export type PravidloPolozky = {
   sekcia?: readonly string[]
   /** voľný údaj položky vzoru (`udaje[kluc]`) zodpovedá výrazu */
   udaj?: { kluc: string; vyraz: RegExp }
+  /** pravidlo platí iba pri týchto rozsahoch (bez rozsahu vždy) */
+  rozsah?: readonly Rozsah[]
   /** na čom množstvo závisí; viac kategórií = súčin (réžia: zapnutý modul a zároveň vstupné dvere) */
   na: Kategoria | readonly Kategoria[]
   /**
@@ -79,6 +84,13 @@ export const PRAVIDLA_MODULOV: Readonly<Record<string, PravidlaModulu>> = {
   'stavba-praca': {
     kusy: 'byt',
     pravidla: [
+      // kuchyňa ani podlahy s maľovaním nerobia sádrokartónové stropy; pri maľovaní sa nebúra omietka ani nedrážkuje
+      { rozsah: ['kuchyna', 'podlahy'], predmet: ['sadrokartonovych stropov'], na: 'nie' },
+      { rozsah: ['podlahy'], predmet: ['odstranenie starej omietky', 'podomietkovej sietky', 'drazkovania', 'murarske', 'stierkovanie'], na: 'nie' },
+      // podlahy a maľovanie: dlažba sa nemení (výmera 0 – naviazané položky dlažby vypadnú)
+      { rozsah: ['podlahy'], predmet: ['dlazby'], na: 'vymera:dlazba' },
+      // kuchyňa: obklad za linkou (120 × 60) úmerne jeho výmere – v kúpeľni ho drží počet kúpeľní
+      { rozsah: ['kuchyna'], predmet: ['obkladu s rozmerom 120', 'jolly', 'silikon'], na: 'vymera:obklad_120x60' },
       { predmet: ['vchodov', 'bezpecnostn', 'zarubne 150', 'prahu'], na: 'vstup' },
       { predmet: ['parapet', 'spalet'], na: 'okna' },
       { predmet: ['stupack'], na: 'kupelne' },
@@ -93,6 +105,9 @@ export const PRAVIDLA_MODULOV: Readonly<Record<string, PravidlaModulu>> = {
   'stavba-material': {
     kusy: 'byt',
     pravidla: [
+      { rozsah: ['kuchyna', 'podlahy'], predmet: ['lepidlo ytong', 'sadrokartonove profily'], na: 'nie' },
+      { rozsah: ['kuchyna'], predmet: ['prackov'], na: 'nie' },
+      { rozsah: ['kuchyna'], predmet: ['lepidlo s line'], na: 'vymera:obklad_120x60' },
       { predmet: ['lepidlo ytong'], na: 'plocha' },
       { predmet: ['ytong', 'tvarnica'], na: 'dispozicia' },
       { predmet: ['dulux gn', 'biela'], na: 'vymera:malba_biela' },
@@ -138,6 +153,8 @@ export const PRAVIDLA_MODULOV: Readonly<Record<string, PravidlaModulu>> = {
     kusy: 'kupelne',
     plosne: 'kupelne',
     pravidla: [
+      // kuchyňa: z obkladu a dlažby nič do sprchy
+      { rozsah: ['kuchyna'], predmet: ['sprch'], na: 'nie' },
       { predmet: ['dlazba'], na: 'vymera:dlazba' },
       { predmet: ['obklad'], udaj: { kluc: 'rozmer', vyraz: /30\s*x\s*30/i }, na: 'vymera:mozaika' },
       { predmet: ['obklad'], na: 'vymera:obklad_120x60' },
@@ -162,6 +179,9 @@ export const PRAVIDLA_MODULOV: Readonly<Record<string, PravidlaModulu>> = {
       // vzor má nábytok dvoch bytov (miestnosti 1.xx a 2.xx) – berie sa jeden
       { udaj: { kluc: 'miestnost', vyraz: /^\s*2\./ }, na: 'nie' },
       { predmet: ['montaz vynaska'], na: 'zakazka' },
+      // kuchyňa: iba kuchynská linka s vybavením (drez, batéria a kôš sú v bloku linky); montáž ostáva (pravidlo vyššie)
+      { rozsah: ['kuchyna'], predmet: ['kuchynsk'], na: 'kuchyna' },
+      { rozsah: ['kuchyna'], udaj: { kluc: 'blok', vyraz: /kuchynsk/i }, na: 'kuchyna' },
     ],
   },
   elektrospotrebice: { kusy: 'kuchyna', pravidla: [{ predmet: ['pracka'], na: 'byt' }, { predmet: ['vynaska'], na: 'zakazka' }] },
@@ -171,6 +191,8 @@ export const PRAVIDLA_MODULOV: Readonly<Record<string, PravidlaModulu>> = {
   'rezijne-naklady': {
     kusy: 'zakazka',
     pravidla: [
+      // podlahy a maľovanie: bez búrania, murovania a dlažby
+      { rozsah: ['podlahy'], predmet: ['buracich', 'murarske', 'dlazby'], na: 'nie' },
       { predmet: ['spotrebic'], na: 'modul:elektrospotrebice' },
       { predmet: ['elektr', 'vypinace'], na: 'modul:elektroinstalacia' },
       { predmet: ['vodoinstal', 'vody'], na: 'modul:zdravotechnika' },
@@ -205,6 +227,17 @@ export const CHYBA_V_ODHADE: Readonly<Record<Rozsah, readonly string[]>> = {
     'Elektroinštalácia kúpeľne (rozvody, vývody, zásuvky) v odhade nie je – vzor ju má iba pre celý byt; sú tu len svietidlá a ventilátor.',
     'Rozvody vody a kanalizácie sú odhadnuté ako polovica rozvodov vzorového bytu (kúpeľňa bez kuchyne).',
   ],
+  kuchyna: [
+    'V odhade chýba demontáž pôvodnej kuchynskej linky a obkladu – vzorová zákazka ju nemá, doplňte podľa obhliadky.',
+    'Kuchynská linka je odhadnutá podľa linky zo vzoru – presnú cenu dá návrh stolára.',
+    'Elektroinštalácia kuchyne je v odhade iba prívodom varnej dosky – zásuvky a rozvody má vzor pre celý byt, doplňte ich podľa návrhu kuchyne.',
+    'Svietidlá kuchyne v odhade nie sú – vzorová zákazka ich pre kuchyňu nemá, vyberte ich v konfigurátore Svietidlá.',
+  ],
+  podlahy: [
+    'V odhade chýba demontáž pôvodnej podlahy (koberec, PVC, parkety) – vzorová zákazka ju nemá, doplňte podľa obhliadky.',
+    'Stierkovanie a opravy omietok v odhade nie sú – doplňte ich podľa stavu stien z obhliadky.',
+    'Dlažba a obklad sa v odhade nemenia (kúpeľňa, WC, chodba) – ak sa mení aj dlažba, zapnite Batérie / sanita / obklad / dlažba a doplňte jej výmeru.',
+  ],
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -217,7 +250,11 @@ export function poctyOdhadu(v: { izby: number; kupelne: number; wc: number; ploc
     const kupelne = Math.max(1, v.kupelne)
     return { izby: 0, kupelne, toalety: Math.max(kupelne, v.wc), dvere: kupelne, okna: 0, kuchyna: 0, vstup: 0, vodneBody: kupelne, byt: 0 }
   }
+  // kuchyňa: jedna kuchyňa s drezom, bez izieb, kúpeľní, dverí a rozvodov celého bytu
+  if (rozsah === 'kuchyna') return { izby: 0, kupelne: 0, toalety: 0, dvere: 0, okna: 0, kuchyna: 1, vstup: 0, vodneBody: 1, byt: 0 }
   const izby = v.izby > 0 ? v.izby : Math.max(1, Math.round(Number(v.plocha) / 22))
+  // podlahy a maľovanie: povrchy izieb – kusové položky miestností (kúpeľne, dvere, okná, rozvody bytu) sa nerobia
+  if (rozsah === 'podlahy') return { izby, kupelne: 0, toalety: 0, dvere: 0, okna: 0, kuchyna: 0, vstup: 0, vodneBody: 0, byt: 0 }
   return {
     izby,
     kupelne: v.kupelne,
@@ -276,13 +313,18 @@ function zhoda(p: PravidloPolozky, predmet: string, sekcia: string, udaje: Reado
   return true
 }
 
-/** Pravidlo položky vzoru (prvé zhodné) alebo predvolená kategória modulu. */
-export function pravidloPolozky(modulKod: string, sekcia: string, p: Pick<Polozka, 'predmet' | 'mj' | 'vazba' | 'vazbaPrerusena' | 'udaje'>): PravidloPolozky {
+/** Pravidlo položky vzoru (prvé zhodné, pravidlá s `rozsah` iba pri tom rozsahu) alebo predvolená kategória modulu. */
+export function pravidloPolozky(
+  modulKod: string,
+  sekcia: string,
+  p: Pick<Polozka, 'predmet' | 'mj' | 'vazba' | 'vazbaPrerusena' | 'udaje'>,
+  rozsah?: Rozsah,
+): PravidloPolozky {
   const m = PRAVIDLA_MODULOV[modulKod]
   if (!m) return { na: 'zakazka' }
   const predmet = normalizuj(p.predmet)
   const nazovSekcie = normalizuj(sekcia)
-  const pravidlo = m.pravidla.find((x) => zhoda(x, predmet, nazovSekcie, p.udaje ?? {}))
+  const pravidlo = m.pravidla.find((x) => (!x.rozsah || (rozsah !== undefined && x.rozsah.includes(rozsah))) && zhoda(x, predmet, nazovSekcie, p.udaje ?? {}))
   if (pravidlo) return pravidlo
   if (p.vazba !== null && !p.vazbaPrerusena) return { na: 'zakazka' }
   return { na: PLOSNE_MJ.has(p.mj) ? (m.plosne ?? 'plocha') : m.kusy }
@@ -322,6 +364,10 @@ export function popisPoctov(p: Pocty, rozsah: Rozsah): string {
   const casti =
     rozsah === 'kupelna'
       ? [n(p.kupelne, 'kúpeľňa', 'kúpeľne', 'kúpeľní')]
-      : [n(p.izby, 'izba', 'izby', 'izieb'), n(p.kupelne, 'kúpeľňa', 'kúpeľne', 'kúpeľní'), n(p.toalety, 'WC', 'WC', 'WC'), n(p.dvere, 'interiérové dvere', 'interiérové dvere', 'interiérových dverí')]
+      : rozsah === 'kuchyna'
+        ? [n(p.kuchyna, 'kuchyňa', 'kuchyne', 'kuchýň')]
+        : rozsah === 'podlahy'
+          ? [n(p.izby, 'izba', 'izby', 'izieb'), 'bez kúpeľne, WC a dverí']
+          : [n(p.izby, 'izba', 'izby', 'izieb'), n(p.kupelne, 'kúpeľňa', 'kúpeľne', 'kúpeľní'), n(p.toalety, 'WC', 'WC', 'WC'), n(p.dvere, 'interiérové dvere', 'interiérové dvere', 'interiérových dverí')]
   return `Kusové položky vzoru (2 izby, kúpeľňa s WC) sú prepočítané na ${casti.join(', ')}.`
 }

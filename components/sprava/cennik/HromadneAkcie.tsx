@@ -9,7 +9,7 @@ import { archivujPolozkyCennika, presunDoSekcie, zmenCenyOPercento } from '@/lib
 import type { PolozkaCennika, VysledokHromadnejAkcie } from '@/lib/sprava/typy'
 import { nahladZmenyCien } from './formular'
 import type { KontextCennika } from './kontext'
-import { PoleCennika, VyberCennika } from './polia'
+import { PoleCennika, PoleDatumuCennika, VyberCennika } from './polia'
 import { cenaMj, nazovModulu, sablonaModulu, type ZobrazenieCennika } from './stav'
 
 const VLASTNA = '\u0000vlastna'
@@ -129,7 +129,7 @@ function ZmenaCien({ vybrane, dnes, onZrus, onHotovo }: { vybrane: readonly Polo
           chyba={overit && !nahlad.ok ? nahlad.chyba : undefined}
           autoFocus
         />
-        <PoleCennika popis="Platí od" type="date" value={platnostOd} onChange={(e) => setPlatnostOd(e.currentTarget.value)} />
+        <PoleDatumuCennika popis="Platí od" value={platnostOd} onChange={setPlatnostOd} />
         <PoleCennika popis="Zdroj (nepovinné)" placeholder="napr. zdraženie 2027" value={zdroj} onChange={(e) => setZdroj(e.currentTarget.value)} />
       </div>
       <div id={`${id}-nahlad`} role="status" className="mt-3 text-sm" data-rz="nahlad-zmeny-cien">

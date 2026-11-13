@@ -1,7 +1,7 @@
 // Evaluácie AI proti skutočnému Claude API (stojí peniaze – spúšťať zriedka):
 //   DATABASE_URL_TEST=… corepack pnpm ai:evaluacie [kód prípadu …]
 // Beží výhradne nad testovacou databázou (DATABASE_URL_TEST, názov končí na _test): zmigruje ju, doplní vzorovú
-// zákazku a používateľa „AI evaluácie“, spustí sprievodcu pre 3 prípady, príkazy poradcu (aj mimo Stavby) a návrh
+// zákazku a používateľa „AI evaluácie“, spustí sprievodcu pre 5 prípadov, príkazy poradcu (aj mimo Stavby) a návrh
 // cien s AI a vypíše kontroly a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka
 // a návratový kód 0 / 1.
 import { readFileSync } from 'node:fs'

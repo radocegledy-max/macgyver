@@ -101,6 +101,18 @@ const IKONY = {
     zaobleneSpoje: false,
     obsah: <path d="M6 6l12 12M18 6 6 18" />,
   },
+  /** kalendár – výber dátumu v poli dátumu (dizajn ho nemá; tvar a hrúbka ako ostatné ikony, 18 px / 2) */
+  kalendar: {
+    velkost: 18,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+        <path d="M3.5 10h17M8 3v4M16 3v4" />
+      </>
+    ),
+  },
   /** tri bodky – detail položky (Main:517) */
   viac: {
     velkost: 20,

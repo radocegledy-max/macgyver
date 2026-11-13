@@ -49,7 +49,7 @@ describe('polia formulára podľa dizajnu', () => {
     ])
     expect(POLIA.filter((p) => p.moznosti).map((p) => [p.kluc, p.moznosti])).toEqual([
       ['typ', ['Byt', 'Rodinný dom', 'Nebytový priestor']],
-      ['rozsah', ['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Iba zariadenie']],
+      ['rozsah', ['Kompletná rekonštrukcia', 'Čiastočná rekonštrukcia', 'Kúpeľňa', 'Kuchyňa', 'Podlahy a maľovanie', 'Iba zariadenie']],
       ['standard', ['Základný', 'Stredný', 'Vyšší']],
     ])
     // každé pole okrem dátumu má ukážkový zástupný text

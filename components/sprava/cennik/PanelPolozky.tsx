@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { Chip } from '@/components/ui/Chip'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { fcislo, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
@@ -106,6 +107,7 @@ function DetailPanela({
   const [hlasenieUdajov, setHlasenieUdajov] = useState<Hlasenie | null>(null)
   const [hlasenieAkcii, setHlasenieAkcii] = useState<Hlasenie | null>(null)
   const [mazanie, setMazanie] = useState(false)
+  const zmazat = useRef<HTMLButtonElement>(null)
   const router = useRouter()
   const p: PolozkaCennika | null = detail ?? (zoZoznamu?.id === ciel.id ? zoZoznamu : null)
 
@@ -244,26 +246,27 @@ function DetailPanela({
                   {p.aktivna ? 'Archivovať' : 'Obnoviť'}
                 </Button>
                 {p.pouzitaVZakazkach === 0 && !mazanie && (
-                  <Button variant="plain" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
+                  <Button ref={zmazat} variant="plain" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                     Zmazať
                   </Button>
                 )}
               </div>
               {mazanie && (
-                <div role="alertdialog" aria-labelledby={`${nadpisId}-z`} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-                  <p id={`${nadpisId}-z`} className="text-sm font-semibold">
-                    Zmazať položku „{p.nazov}“ natrvalo aj s históriou cien?
-                  </p>
-                  <p className="mt-1 text-sm">Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju.</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="sm" autoFocus onClick={() => void zmaz()}>
-                      Zmazať natrvalo
-                    </Button>
-                    <Button variant="plain" size="sm" onClick={() => setMazanie(false)}>
-                      Nechať
-                    </Button>
-                  </div>
-                </div>
+                // Nechať aj Esc zavrú iba potvrdenie (nie panel) a vrátia focus na „Zmazať“
+                <Potvrdenie
+                  otazka={`Zmazať položku „${p.nazov}“ natrvalo aj s históriou cien?`}
+                  popis="Nepoužíva ju žiadna zákazka. Ak ju chcete iba skryť, archivujte ju."
+                  onZrus={() => setMazanie(false)}
+                  navrat={() => zmazat.current}
+                  className="mt-3"
+                >
+                  <Button size="sm" autoFocus onClick={() => void zmaz()}>
+                    Zmazať natrvalo
+                  </Button>
+                  <Button variant="plain" size="sm" onClick={() => setMazanie(false)}>
+                    Nechať
+                  </Button>
+                </Potvrdenie>
               )}
               <p className="mt-2 text-xs text-ink-2">
                 Kópia dostane „(kópia)“ v názve, bez kódu a s dnešnou cenou. Archivovaná položka ostane v histórii aj v zákazkách, len sa už neponúka.

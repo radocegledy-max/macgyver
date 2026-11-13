@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { cx } from '@/components/ui/cx'
 import { aktivujZakazku } from '@/lib/data/zakazky'
 import { aktivujVerziu, odosliVerziu, porovnajVerzie, vytvorNovuVerziu, zoznamVerzii } from '@/lib/data/verzie'
@@ -141,23 +142,20 @@ export function VerzieZakazky({
       )}
 
       {potvrdit && (
-        <div role="alertdialog" aria-labelledby={`${id}-potvrdit`} className="mt-2 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-          <p id={`${id}-potvrdit`} className="text-sm font-semibold">
-            Odoslať verziu {potvrdit.cislo} klientovi?
-          </p>
-          <p className="mt-1 text-sm">
-            Verzia sa uzamkne: položky, ceny, výmery ani DPH v nej už nepôjde zmeniť a ostane presne taká, akú dostal klient. Ďalšie
-            zmeny urobíte v novej verzii (kópii). Zákazka prejde do stavu Odoslané.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="md" autoFocus onClick={() => void odosli(potvrdit)}>
-              Odoslať a uzamknúť
-            </Button>
-            <Button variant="plain" size="md" onClick={() => setPotvrdit(null)}>
-              Zrušiť
-            </Button>
-          </div>
-        </div>
+        // Zrušiť aj Esc vrátia focus na „Odoslať verziu“ v riadku verzie
+        <Potvrdenie
+          otazka={`Odoslať verziu ${potvrdit.cislo} klientovi?`}
+          popis="Verzia sa uzamkne: položky, ceny, výmery ani DPH v nej už nepôjde zmeniť a ostane presne taká, akú dostal klient. Ďalšie zmeny urobíte v novej verzii (kópii). Zákazka prejde do stavu Odoslané."
+          onZrus={() => setPotvrdit(null)}
+          className="mt-2"
+        >
+          <Button size="md" autoFocus onClick={() => void odosli(potvrdit)}>
+            Odoslať a uzamknúť
+          </Button>
+          <Button variant="plain" size="md" onClick={() => setPotvrdit(null)}>
+            Zrušiť
+          </Button>
+        </Potvrdenie>
       )}
 
       <RiadokStavu hlasenie={hlasenie} />

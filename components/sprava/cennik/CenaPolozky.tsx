@@ -12,7 +12,7 @@ import { cx } from '@/components/ui/cx'
 import { Segmented } from '@/components/ui/Segmented'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { chybyCeny, nahladCeny, poleHlaskyServera, prazdnaCena, vstupCeny, type ChybyFormulara, type DruhCeny, type FormularCeny } from './formular'
-import { NADPIS_BLOKU, PoleCennika } from './polia'
+import { NADPIS_BLOKU, PoleCennika, PoleDatumuCennika } from './polia'
 import { cenaMj, textPrirazky, textRabatu, textZdroja } from './stav'
 
 /** Polia formulára novej ceny (chyba servera k nim patrí pri poli). */
@@ -135,7 +135,7 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosl
             />
           </>
         )}
-        <PoleCennika popis="Platí od" type="date" value={f.platnostOd} onChange={(e) => zmen({ platnostOd: e.currentTarget.value })} chyba={chyby.platnostOd} />
+        <PoleDatumuCennika popis="Platí od" value={f.platnostOd} onChange={(platnostOd) => zmen({ platnostOd })} chyba={chyby.platnostOd} />
         {!bezZdroja && (
           <PoleCennika
             popis="Zdroj (nepovinné)"

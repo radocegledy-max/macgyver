@@ -186,7 +186,7 @@ export function Sprievodca() {
             Vstupy
           </h2>
           <form ref={formularRef} noValidate onSubmit={vytvorPlan} aria-busy={priebeh !== null}>
-            <VstupySprievodcu formular={formular} chyby={chyby} chybaSuboru={chybaSuboru} onZmena={zmenPole} onPdf={zmenPdf} />
+            <VstupySprievodcu formular={formular} chyby={chyby} chybaSuboru={chybaSuboru} nazovPdf={pdf?.name ?? null} onZmena={zmenPole} onPdf={zmenPdf} />
             <button
               type="submit"
               disabled={priebeh !== null}

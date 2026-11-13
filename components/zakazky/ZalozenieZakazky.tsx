@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Segmented'
+import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
@@ -138,17 +139,17 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
         {zdroj === 'excel' && (
           <label className="block md:col-span-3">
             <span className="block text-xs text-ink-2">Súbor Excelu</span>
-            <input
+            <VyberSuboru
               ref={poleSuboru}
-              type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              nazovSuboru={subor?.name ?? null}
               onChange={(e) => {
                 const novy = e.target.files?.[0] ?? null
                 setSubor(novy)
                 setNahlad(null)
                 setHlasenie(novy && novy.size > MAX_SUBOR_B ? { druh: 'chyba', text: HLASKA_VELKY_SUBOR } : null)
               }}
-              className="mt-1 block w-full rounded-xl bg-card-2 p-1.5 text-sm text-ink-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-card file:px-4 file:text-sm file:font-semibold file:text-ink"
+              className="mt-1"
             />
           </label>
         )}

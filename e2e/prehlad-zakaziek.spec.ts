@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { archivujTestovaciuZakazku, archivujZakazkyPodlaNazvu, zalozZakazkuZoVzoru } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
+import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { STAV_PRIHLASENIA } from './priprava/stav'
 import { zvacsenyZosit } from '../lib/testy/velky-excel.ts'
 
@@ -221,13 +222,16 @@ test('import z Excelu nad 1 MB prejde (limit tela 10 MB); nad 10 MB slovenská h
   await expect(formular).toContainText('najviac 10 MB')
   await formular.getByLabel('Názov zákazky').fill(`E2E Nová ${test.info().project.name} veľký Excel`)
   const subor = formular.getByLabel('Súbor Excelu')
+  await expect(subor.locator('..')).toContainText('Nie je vybraný žiadny súbor')
   await subor.setInputFiles({ name: 'velky.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: velky })
+  await expect(subor.locator('..')).toContainText('velky.xlsx')
   await formular.getByRole('button', { name: 'Skontrolovať súbor' }).click()
   const nahlad = formular.locator('[data-rz="nahlad-importu"]')
   await expect(nahlad).toContainText(/velky\.xlsx · 365\spoložiek · 18\shárkov/, { timeout: 30_000 })
   await expect(nahlad).toContainText(/66\s131,21\s€/)
   // nad 10 MB: hláška hneď po výbere, súbor sa neodošle
   await formular.getByRole('button', { name: 'Iný súbor' }).click()
+  await expect(subor.locator('..')).toContainText('Nie je vybraný žiadny súbor')
   await subor.setInputFiles({ name: 'prilis.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) })
   await expect(formular.getByRole('status').filter({ hasText: 'Súbor je väčší ako 10 MB.' })).toBeVisible()
   await expect(formular.getByRole('button', { name: 'Skontrolovať súbor' })).toBeDisabled()
@@ -259,9 +263,23 @@ test('verzie: odoslanie uzamkne Stavbu, nová verzia, porovnanie po zmene jednej
   await expect(verzie.locator('li[data-verzia="1"]')).toContainText('rozpracovaná')
   await expect(verzie.locator('li[data-verzia="1"]')).toContainText('otvorená')
 
-  // odoslanie s potvrdením
-  await verzie.getByRole('button', { name: 'Odoslať verziu' }).click()
+  // odoslanie s potvrdením (modálne: pasca focusu, Esc a Zrušiť vrátia focus na „Odoslať verziu“)
+  const odoslat = verzie.getByRole('button', { name: 'Odoslať verziu' })
+  await odoslat.click()
   const potvrdenie = verzie.getByRole('alertdialog')
+  await overModalnePotvrdenie(page, potvrdenie, {
+    nazov: 'Odoslať verziu 1 klientovi?',
+    popis: /^Verzia sa uzamkne: položky, ceny, výmery ani DPH v nej už nepôjde zmeniť/,
+    tlacidla: ['Odoslať a uzamknúť', 'Zrušiť'],
+  })
+  await page.keyboard.press('Escape')
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(odoslat).toBeFocused()
+  await odoslat.click()
+  await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(potvrdenie).toHaveCount(0)
+  await expect(odoslat).toBeFocused()
+  await odoslat.click()
   await expect(potvrdenie).toContainText('Odoslať verziu 1 klientovi?')
   await expect(potvrdenie).toContainText('Verzia sa uzamkne')
   await potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
