@@ -21,6 +21,7 @@ export function UpravaZakazky({
   className = 'border-t border-line p-3 md:p-5',
   nadpis = true,
   fokus = 'nazov',
+  poznamka,
 }: {
   karta: KartaZakazky
   admin?: boolean
@@ -31,6 +32,8 @@ export function UpravaZakazky({
   nadpis?: boolean
   /** pole s focusom po otvorení (Ponuka → „Doplniť“ chýbajúce meno / adresu klienta) */
   fokus?: 'nazov' | 'meno' | 'adresa'
+  /** veta nad poľami (Ponuka odoslanej verzie: zmena sa prejaví až v novej verzii) */
+  poznamka?: string
 }) {
   const [udaje, setUdaje] = useState({
     nazov: karta.nazov,
@@ -71,6 +74,11 @@ export function UpravaZakazky({
       }}
     >
       {nadpis && <h3 className="px-1 font-display text-lg font-bold tracking-tight">Zákazka a klient</h3>}
+      {poznamka && (
+        <p data-rz="poznamka-upravy" className="mb-3 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn-ink">
+          {poznamka}
+        </p>
+      )}
       <div className={nadpis ? 'mt-3 grid gap-3 md:grid-cols-2' : 'grid gap-3 md:grid-cols-2'}>
         <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus={fokus === 'nazov'} className="md:col-span-2" />
         <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" autoFocus={fokus === 'meno'} />
