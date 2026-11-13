@@ -39,6 +39,7 @@ const kp = (id: string, zmena: Partial<PolozkaKonfiguratora> = {}): PolozkaKonfi
   nakupMj: null,
   predajMj: null,
   staraCena: false,
+  obrazok: null,
   ...zmena,
 })
 

@@ -53,6 +53,7 @@ function kp(zmena: Partial<PolozkaKonfiguratora> & { id: string; nazov: string }
     rezim: 'inherit',
     nakupMj: '10',
     predajMj: '12',
+    obrazok: null,
     ...zmena,
   }
 }
