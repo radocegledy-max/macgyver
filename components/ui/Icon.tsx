@@ -87,7 +87,7 @@ const IKONY = {
       </>
     ),
   },
-  /** plus – Nový rozpočet (Main:266) */
+  /** plus – pridať (Vlastná položka, Pridať sekciu) */
   plus: {
     velkost: 16,
     hrubka: 2.6,

@@ -745,7 +745,7 @@ export async function vzorImportuCennikaDb(tx: DbAleboTransakcia): Promise<Subor
   ]
   const hlavicka = STLPCE_CENNIKA.map((x) => x.hlavicka)
   const zosit = new ExcelJS.Workbook()
-  zosit.creator = 'Rozpočet v2'
+  zosit.creator = 'MacGuyver'
   const harok = zosit.addWorksheet('Cenník', { views: [{ state: 'frozen', ySplit: 2 }] })
   harok.addRow(['Vzor importu cenníka: vyplňte riadky pod hlavičkou (povinný je Názov, pri novej položke aj Konfigurátor). Ukážkové riadky prepíšte alebo zmažte.'])
   harok.getRow(1).font = { italic: true }
@@ -771,7 +771,7 @@ export async function exportCennikaDb(tx: DbAleboTransakcia, format: 'xlsx' | 'c
     return { nazov: `cennik-${datum}.csv`, typ: 'text/csv; charset=utf-8', base64: Buffer.from(`﻿${text}\r\n`, 'utf8').toString('base64') }
   }
   const zosit = new ExcelJS.Workbook()
-  zosit.creator = 'Rozpočet v2'
+  zosit.creator = 'MacGuyver'
   const harok = zosit.addWorksheet('Cenník', { views: [{ state: 'frozen', ySplit: 1 }] })
   harok.addRow(HLAVICKA_EXPORTU)
   harok.getRow(1).font = { bold: true }

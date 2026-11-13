@@ -33,7 +33,7 @@ const ZDROJE: { value: ZdrojZakazky; label: string }[] = [
 const POPIS_ZDROJA: Record<ZdrojZakazky, string> = {
   prazdna: 'Konfigurátory s krokmi, prirážkami a textami zo Správy, zatiaľ bez položiek – vyberiete ich z cenníka.',
   vzor: 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.',
-  excel: `Rozpočet zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`,
+  excel: `Zákazka zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`,
   sprievodca: 'Zadáte typ objektu, rozsah a plochu – AI navrhne konfigurátory, výmery a odhad sumy a vy plán pred založením skontrolujete.',
 }
 

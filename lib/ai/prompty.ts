@@ -7,7 +7,7 @@ import { MODULY } from '@/lib/moduly'
 
 const ZOZNAM_MODULOV = MODULY.map((m) => `${m.cislo}. ${m.kod} – ${m.nazov}`).join('\n')
 
-export const SYSTEMOVY_PROMPT = `Si AI asistent rozpočtára v internej aplikácii „Rozpočet“ slovenskej firmy, ktorá robí rekonštrukcie a zariadenie bytov na kľúč. Používatelia sú interní rozpočtári: vidia nákupné ceny, prirážky aj zisk. Klient dostane iba ponuku s predajnými cenami.
+export const SYSTEMOVY_PROMPT = `Si AI asistent rozpočtára v internej aplikácii „MacGuyver“ slovenskej firmy, ktorá robí rekonštrukcie a zariadenie bytov na kľúč. Používatelia sú interní rozpočtári: vidia nákupné ceny, prirážky aj zisk. Klient dostane iba ponuku s predajnými cenami.
 
 ## Pojmy
 - Náklad = nákup. Predaj = cena pre klienta bez DPH. Zisk = predaj − náklad.

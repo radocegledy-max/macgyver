@@ -2,7 +2,7 @@
   "name": "rozpocet",
   "version": "0.1.0",
   "private": true,
-  "description": "Rozpočet v2 – interná aplikácia na rozpočty rekonštrukcií a zariadenia bytov",
+  "description": "MacGuyver – interná aplikácia na rozpočty a ponuky rekonštrukcií a zariadenia bytov",
   "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": ">=22.13"
