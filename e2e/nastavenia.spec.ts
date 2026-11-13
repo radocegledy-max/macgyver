@@ -107,12 +107,13 @@ test.describe('Admin', () => {
     iba1440()
     const nazov = 'E2E Nastavenia DPH 20'
     try {
-      await otvorStranku(page, '/sprava/firma')
-      const rozpocty = page.getByRole('form', { name: 'Rozpočty' })
-      await expect(rozpocty.getByLabel('Predvolená sadzba DPH')).toHaveValue('23')
-      await rozpocty.getByLabel('Predvolená sadzba DPH').fill('20')
-      await rozpocty.getByRole('button', { name: 'Uložiť rozpočty' }).click()
-      await expect(rozpocty.getByRole('status')).toContainText('Nastavenia rozpočtov sú uložené')
+      // sadzba DPH je v Správe → Ceny a prirážky (Koncept 2 §7.2)
+      await otvorStranku(page, '/sprava/ceny')
+      const dph = page.getByRole('form', { name: 'Sadzba DPH' })
+      await expect(dph.getByLabel('Predvolená sadzba DPH')).toHaveValue('23')
+      await dph.getByLabel('Predvolená sadzba DPH').fill('20')
+      await dph.getByRole('button', { name: 'Uložiť DPH' }).click()
+      await expect(dph.getByRole('status')).toContainText('Sadzba DPH je uložená.')
 
       await otvorStranku(page, '/zakazky')
       await page.getByRole('button', { name: 'Založiť zákazku' }).click()
@@ -139,11 +140,12 @@ test.describe('Admin', () => {
       await otvorStranku(page, '/modul/stavba-praca')
       await expect(page.locator('[data-rz="prirazka-pod-minimom"]')).toBeEmpty()
 
-      await otvorStranku(page, '/sprava/firma')
-      const rozpocty = page.getByRole('form', { name: 'Rozpočty' })
-      await rozpocty.getByLabel('Minimálna prirážka').fill('25')
-      await rozpocty.getByRole('button', { name: 'Uložiť rozpočty' }).click()
-      await expect(rozpocty.getByRole('status')).toContainText('Nastavenia rozpočtov sú uložené')
+      // spoločná minimálna prirážka je v Správe → Ceny a prirážky (Koncept 2 §7.2)
+      await otvorStranku(page, '/sprava/ceny')
+      const prirazky = page.getByRole('form', { name: 'Spoločné prirážky' })
+      await prirazky.getByLabel('Minimálna prirážka').fill('25')
+      await prirazky.getByRole('button', { name: 'Uložiť spoločné prirážky' }).click()
+      await expect(prirazky.getByRole('status')).toContainText('Spoločné prirážky sú uložené.')
 
       await otvorStranku(page, '/modul/stavba-praca')
       await expect(page.locator('[data-rz="prirazka-pod-minimom"]')).toHaveText(/^Prirážka modulu je 20,0\s%, minimum je 25,0\s%\.$/)

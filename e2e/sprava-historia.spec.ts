@@ -137,9 +137,9 @@ test.describe('Admin', () => {
     await karta.getByLabel('Úvod').fill(uvod)
     await karta.getByRole('button', { name: 'Uložiť texty ponuky' }).click()
     await expect(karta.getByRole('status')).toContainText('Texty ponuky sú uložené.')
-    // spoločná verzia riadku: Rozpočty sa uložia bez konfliktu
-    await page.getByRole('form', { name: 'Rozpočty' }).getByRole('button', { name: 'Uložiť rozpočty' }).click()
-    await expect(page.getByRole('form', { name: 'Rozpočty' }).getByRole('status')).toContainText('Nastavenia rozpočtov sú uložené.')
+    // spoločná verzia riadku: Údaje firmy sa uložia bez konfliktu
+    await page.getByRole('form', { name: 'Údaje firmy' }).getByRole('button', { name: 'Uložiť údaje firmy' }).click()
+    await expect(page.getByRole('form', { name: 'Údaje firmy' }).getByRole('status').first()).toContainText('Údaje firmy sú uložené.')
 
     // náhľad ponuky aktívnej zákazky
     await otvorStranku(page, '/ponuka')
