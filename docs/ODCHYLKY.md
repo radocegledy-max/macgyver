@@ -41,6 +41,30 @@ opisujú stav po nej.
 Snímky pred / po: `podklady/k3/celok/snimky/`
 (`PRED-0N-…` – spojený stav pred kontrolou, `PO-NN-…` – po nej, `AXE-…` – stavy merania axe).
 
+### Merania (k3, vetva `k3-celok`)
+
+- **Typecheck a lint** bez chýb a upozornení; `db:generate` – žiadne zmeny schémy (migrácie 0010 a 0011 sú zosúladené).
+- **Vitest** (`test:pokrytie`): 122 súborov, 1 193 testov prešlo; prah 100 % pre `lib/kalkulacia`, `lib/operacie`,
+  `lib/store` splnený; `lib/zostavy` 100 % riadkov (nové funkcie počtu a `hlavnaSekcia` aj 100 % vetiev).
+- **E2E, celá sada** (build vetvy, AI mock, všetky tri projekty): desk-1440 **284 prešlo / 3 preskočené / 0 zlyhalo**,
+  lap-1024 **168 / 119 / 0**, mobil-390 **189 / 98 / 0** (spolu 641 / 220 / 0, 28,6 min). Predchádzajúce dva celé behy
+  zlyhali iba chybou testov, nie aplikácie: `sprava-cennik` čakal popis potvrdenia spred zostáv („Nepoužíva ju žiadna
+  zákazka.“ → „… ani zostava.“) – test opravený; `obrazky-cennika` pri 1024 a 390 px občas našiel náhľad dvakrát, lebo
+  počas streamovania bol ten istý zoznam aj v skrytom kontajneri Suspense (`div[hidden][id^="S:"]`) – lokátor obmedzený
+  na `#obsah`, potom 27 / 27 v troch opakovaniach vo všetkých projektoch.
+- **axe-core 4.14** (WCAG 2.0 – 2.2 A/AA + best-practice) pri 1440 a 390 px vo svetlom aj tmavom režime: pás zostáv,
+  panel zostavy s obrázkami a počtom 2, panel s neplatným počtom, väčší náhľad nad panelom, návrhy vlastnej položky
+  s náhľadmi, Správa zostáv s potvrdením zmazania a s otázkou pri neuložených zmenách, cenník s obrázkom (zoznam),
+  panel položky s obrázkom a poľom dátumu (platný aj neplatný dátum) – **0 porušení v 40 behoch**; ako nejasné vracia
+  axe iba `color-contrast` (bodkovaný podklad), `label-content-name-mismatch` a `th-has-data-cells`.
+- **Esc v poradí** (1440 px, konfigurátor 09 s otvoreným asistentom, panelom zostavy a väčším náhľadom): náhľad →
+  panel → asistent → modul (focus po náhľade späť na náhľad v riadku). **Klávesnica**: karta zostavy (Enter) → focus
+  na prvý riadok, Počet ↑ ↑ = 3, „Pridať do ponuky“ Enter → focus na nadpis kroku, oznámenie „(3×)“.
+- **`en-US`**: Cenník (Platí od `1.3.2027` → „1. 3. 2027“), História (Od / Do) a sprievodca – žiadny viditeľný natívny
+  dátum ani výber súboru.
+- **Klient**: PDF a „Pre klienta“ zákazky so zostavami a obrázkami – žiadny obrázok (`pdfimages` prázdne), žiadny
+  nákup, prirážka, zisk ani slovo „zostava“.
+
 ### Ostáva – otvorené (k3)
 
 - **Pás zostáv v neprázdnom konfigurátore** ukazuje iba zostavy s položkou v otvorenom kroku. Konfigurátor sa po
