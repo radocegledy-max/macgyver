@@ -165,7 +165,7 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
           aria-labelledby={`${id}-tlacidlo`}
           onKeyDown={klavesPonuky}
           className={cx(
-            'absolute top-full z-40 mt-1 flex min-w-56 max-w-[calc(100vw-32px)] flex-col rounded-xl bg-card p-1 elev-pop',
+            'absolute top-full z-40 mt-1 flex min-w-56 max-w-[calc(100vw-32px)] flex-col rounded-xl bg-card p-1 ramik-pola',
             zarovnanie === 'vpravo' ? 'right-0' : 'left-0',
           )}
         >

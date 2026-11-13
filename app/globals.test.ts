@@ -83,8 +83,6 @@ const FAREBNE = [
   '--color-warn',
   '--color-ai',
   '--color-ai-soft',
-  '--color-night',
-  '--color-night-ink',
 ]
 
 /**
@@ -106,7 +104,6 @@ const PARY: [text: string, plocha: string][] = [
   ['warn-ink', 'warn-soft'],
   ['error', 'error-soft'],
   ['ai', 'ai-soft'],
-  ['night-ink', 'night'],
   ['bg', 'ink'],
 ]
 
@@ -158,27 +155,26 @@ describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
     }
   })
 
-  it('farby skupín v rozhraní nie sú: tokeny stavba / povrchy / interier / rezia aj --g prekrýva akcent (@layer base)', async () => {
-    const vystup = await skompiluj(['bg-stavba', 'text-povrchy-ink', 'bg-interier-soft'])
-    // blok `:root` v @layer base (za @layer theme – vyhráva nad pôvodnými hodnotami skupín, ktoré ostávajú iba pre PDF)
-    const base = vystup.slice(vystup.indexOf('@layer base {'))
-    // všetky bloky `:root {` v base spolu
-    const prekrytie = new Map<string, string>()
-    for (let i = base.indexOf(':root {'); i >= 0; i = base.indexOf(':root {', i + 1)) for (const [k, v] of premenne(base.slice(i), ':root')) prekrytie.set(k, v)
-    expect(prekrytie.get('--g')).toBe('var(--color-accent)')
-    for (const g of ['stavba', 'povrchy', 'interier', 'rezia']) {
-      expect(prekrytie.get(`--color-${g}`), g).toBe('var(--color-accent)')
-      expect(prekrytie.get(`--color-${g}-ink`), g).toBe('var(--color-accent)')
-      expect(prekrytie.get(`--color-${g}-soft`), g).toBe('var(--color-accent-soft)')
+  it('farby skupín v rozhraní nie sú: žiadna obrazovka nepoužíva tokeny skupín ani --g / data-g; tokeny ostávajú iba pre PDF', async () => {
+    const { readdirSync, statSync } = await import('node:fs')
+    const subory: string[] = []
+    const prejdi = (priecinok: string) => {
+      for (const meno of readdirSync(join(KOREN, priecinok))) {
+        const cesta = join(priecinok, meno)
+        if (statSync(join(KOREN, cesta)).isDirectory()) prejdi(cesta)
+        else if (/\.tsx?$/.test(meno) && !/\.test\.tsx?$/.test(meno)) subory.push(cesta)
+      }
     }
-    expect(vystup.indexOf('@layer theme')).toBeLessThan(vystup.indexOf('@layer base {'))
-    expect(vystup).toMatch(/\.bg-stavba \{\s*background-color: var\(--color-stavba\)/)
+    for (const p of ['app', 'components']) prejdi(p)
+    const skupiny = /\b(?:bg|text|ring|border|fill|stroke|outline|decoration|from|to)-(?:stavba|povrchy|interier|rezia)\b|data-g\b|var\(--g\b/
+    expect(subory.filter((s) => skupiny.test(readFileSync(join(KOREN, s), 'utf8')))).toEqual([])
+    expect(globals).not.toMatch(/--g[:\s]|--g-ink|--g-soft|@utility elev-|--color-night/)
   })
 
   it('jedno písmo Inter, žiadna Sora, bodky ani vrhnuté tiene', async () => {
     const { svetly } = await tokeny()
     expect(svetly.get('--font-sans')).toMatch(/^var\(--pismo-inter\)/)
-    expect(svetly.get('--font-display')).toBe(svetly.get('--font-sans'))
+    expect(svetly.has('--font-display')).toBe(false)
     expect(globals).not.toMatch(/sora/i)
     expect(globals).not.toMatch(/@utility dots/)
     expect(globals).not.toMatch(/radial-gradient/)

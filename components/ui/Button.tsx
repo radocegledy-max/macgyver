@@ -12,8 +12,6 @@ import { cx } from './cx'
  * | `quiet`     | iba text druhou farbou, pri prejdení tichá plocha   | tichý čin (Späť, Upraviť, Vrátiť zmenu, ikony)   |
  * | `link`      | text akcentom                                       | odkaz v texte alebo riadku („Iný spôsob…“)       |
  *
- * Staršie názvy z prototypu ostávajú ako aliasy, kým ich obrazovky nevymenia: `plain` a `raised` = `secondary`,
- * `ghost` = `quiet`.
  *
  * | size    | výška | kde                                                            |
  * |---------|-------|----------------------------------------------------------------|
@@ -27,7 +25,7 @@ import { cx } from './cx'
  * Najviac jedno `primary` na obrazovke (§2). Neaktívne: `disabled` → polopriehľadné. Focus = globálny obrys 2 px
  * akcentom. `className` iba dopĺňa (okraj, `w-full`, `ml-auto`).
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'link' | 'plain' | 'raised' | 'ghost'
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'link'
 export type ButtonSize = 'lg' | 'md' | 'sm' | 'xl' | 'tight' | 'icon'
 
 const VEDLAJSIE = 'bg-card font-semibold text-ink ramik-pola hover:bg-card-2'
@@ -38,9 +36,6 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: VEDLAJSIE,
   quiet: TICHE,
   link: 'font-semibold text-accent underline-offset-2 hover:underline',
-  plain: VEDLAJSIE,
-  raised: VEDLAJSIE,
-  ghost: TICHE,
 }
 
 const SIZE: Record<ButtonSize, string> = {

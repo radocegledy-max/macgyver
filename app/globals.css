@@ -16,10 +16,9 @@
  *   hotového kroku), `focus` (obrys focusu);
  * - stavy: `profit` / `profit-soft` (úspech), `warn` (obrys a bodka upozornenia), `warn-ink` / `warn-soft` (text
  *   a plocha upozornenia), `error` / `error-soft` (chyba), `ai` / `ai-soft` (neutrálny štítok AI);
- * - `night` / `night-ink`: pôvodná tmavá karta – v Koncepte 3 iba tichá plocha (zanikne s rozcestníkom).
- * - farby skupín `stavba`, `povrchy`, `interier`, `rezia` (a `--g`, `--g-ink`, `--g-soft`) sú v rozhraní iba
- *   prechodné aliasy akcentu – rozhranie nemá farby skupín (§2); ich použitie z obrazoviek odstránia ďalšie fázy.
- *   Pôvodné hodnoty v @theme ostávajú pre PDF ponuky (jeho vzhľad sa nemení).
+ * - rozhranie nemá farby skupín (§2): tokeny `stavba`, `povrchy`, `interier`, `rezia` ostávajú iba ako zdroj pravdy pre
+ *   farby skupín v PDF ponuky (jeho vzhľad sa nemení – zhodu stráži lib/export/pdf/sablona.test.ts); v rozhraní ich
+ *   nič nepoužíva (stráži app/globals.test.ts).
  *
  * Písmo dodáva next/font/local (app/layout.tsx, súbory v app/pisma): `--pismo-inter` = "Inter", "Inter Fallback".
  */
@@ -30,7 +29,6 @@
 
 /* static = premenné sú v :root vždy, aj keď ich žiadna trieda nepoužije (čítanie z JS, aliasy skupín). */
 @theme static {
-  --font-display: var(--pismo-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--pismo-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* tvary: 12 px tlačidlá a polia, 14 px karty a dlaždice; staršie `rounded-2xl` / `rounded-3xl` sa tak zmiernia samy */
@@ -54,8 +52,6 @@
   --color-accent-soft: #F3F5FF;
   --color-accent-2: #E8ECFF;
   --color-focus: #3550E6;
-  --color-night: #F4F5F7;
-  --color-night-ink: #12141C;
 
   --color-profit: #0B7A4C;
   --color-profit-soft: #DFF5EA;
@@ -67,9 +63,8 @@
   --color-ai: #5B6272;
   --color-ai-soft: #F4F5F7;
 
-  /* Pôvodné farby skupín. Rozhranie ich nemá (§2) – v aplikácii ich prekrýva akcent (nižšie v @layer base); svoje farby
-     skupín má už iba PDF ponuky, ktorého vzhľad sa nemení (lib/export/pdf/sablona.ts FARBY_SKUPIN – zhodu s týmito
-     hodnotami stráži lib/export/pdf/sablona.test.ts). */
+  /* Farby skupín – iba pre PDF ponuky (lib/export/pdf/sablona.ts FARBY_SKUPIN, zhodu stráži sablona.test.ts); rozhranie
+     ich nepoužíva (§2). */
   --color-stavba: #5B74FF;
   --color-stavba-ink: #3550E6;
   --color-stavba-soft: #E8ECFF;
@@ -130,8 +125,6 @@
     --color-accent-soft: #1C2242;
     --color-accent-2: #273061;
     --color-focus: #AEBAFF;
-    --color-night: #1D2029;
-    --color-night-ink: #F2F4FA;
     --color-profit: #4ADE9A;
     --color-profit-soft: #12301F;
     --color-warn: #E0A93A;
@@ -142,26 +135,6 @@
     --color-ai: #A8AFBF;
     --color-ai-soft: #1D2029;
     color-scheme: dark;
-  }
-
-  /* Farby skupín v rozhraní nie sú (§2): tokeny skupín aj farba „skupiny“ `--g` (prechodne, aj bez `data-g`) = akcent –
-     plná a textová akcent, plocha = plocha vybraného. Použitie z obrazoviek odstránia ďalšie fázy. */
-  :root {
-    --color-stavba: var(--color-accent);
-    --color-stavba-ink: var(--color-accent);
-    --color-stavba-soft: var(--color-accent-soft);
-    --color-povrchy: var(--color-accent);
-    --color-povrchy-ink: var(--color-accent);
-    --color-povrchy-soft: var(--color-accent-soft);
-    --color-interier: var(--color-accent);
-    --color-interier-ink: var(--color-accent);
-    --color-interier-soft: var(--color-accent-soft);
-    --color-rezia: var(--color-accent);
-    --color-rezia-ink: var(--color-accent);
-    --color-rezia-soft: var(--color-accent-soft);
-    --g: var(--color-accent);
-    --g-ink: var(--color-accent);
-    --g-soft: var(--color-accent-soft);
   }
 
   :focus-visible {
@@ -215,13 +188,4 @@
 /* vybraný stav karty, dlaždice: 2 px akcentom */
 @utility ramik-vybrany {
   box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-
-/* staré názvy z prototypu: tieň karty → tenký rámik, plávajúca vrstva → rámik poľa (žiadne vrhnuté tiene) */
-@utility elev-card {
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-
-@utility elev-pop {
-  box-shadow: 0 0 0 1px var(--color-ramik);
 }

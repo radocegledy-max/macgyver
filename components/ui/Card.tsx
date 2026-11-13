@@ -6,11 +6,6 @@ type CardElement = 'div' | 'section' | 'article' | 'header' | 'aside' | 'li'
 export type CardProps = HTMLAttributes<HTMLElement> & {
   /** HTML prvok karty (predvolene div). */
   as?: CardElement
-  /**
-   * `card` = biela plocha s rámikom 1 px (predvolené);
-   * `night` = pôvodná tmavá karta z prototypu – v Koncepte 3 iba tichá plocha (`card-2`), zanikne s rozcestníkom.
-   */
-  tone?: 'card' | 'night'
   /** vybraný stav: rámik 2 px akcentom (rozloženie sa neposunie – rámik je `inset`) */
   vybrana?: boolean
   ref?: Ref<HTMLElement>
@@ -25,15 +20,14 @@ export type CardProps = HTMLAttributes<HTMLElement> & {
  * <Card as="section" vybrana className="p-4">…</Card>
  * ```
  */
-export function Card({ as = 'div', tone = 'card', vybrana = false, className, ref, ...rest }: CardProps) {
+export function Card({ as = 'div', vybrana = false, className, ref, ...rest }: CardProps) {
   // všetky povolené prvky majú rovnaké atribúty ako div; typ ref sa líši iba menom rozhrania
   const Prvok = as as 'div'
   return (
     <Prvok
       ref={ref as Ref<HTMLDivElement> | undefined}
       className={cx(
-        'rounded-card transition-shadow duration-150',
-        tone === 'night' ? 'bg-night text-night-ink' : 'bg-card',
+        'rounded-card transition-shadow duration-150 bg-card',
         vybrana ? 'ramik-vybrany' : 'ramik',
         className,
       )}

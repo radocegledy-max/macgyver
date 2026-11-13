@@ -29,10 +29,8 @@ describe('Button – hlavné / vedľajšie / tiché, 48 a 44 px', () => {
     // tiché tlačidlo nemá plochu (iba pri prejdení myšou)
     expect(buttonClass({ variant: 'quiet' }).split(' ').filter((t) => t.startsWith('bg-'))).toEqual([])
     expect(buttonClass({ size: 'md' })).toContain('min-h-11')
-    // staré názvy z prototypu = nové vzhľady, žiadny tieň
-    expect(buttonClass({ variant: 'raised' })).toBe(buttonClass({ variant: 'secondary' }))
-    expect(buttonClass({ variant: 'ghost' })).toBe(buttonClass({ variant: 'quiet' }))
-    for (const v of ['primary', 'secondary', 'quiet', 'link', 'plain', 'raised', 'ghost'] as const) expect(buttonClass({ variant: v })).not.toContain('elev-')
+    // žiadny tieň
+    for (const v of ['primary', 'secondary', 'quiet', 'link'] as const) expect(buttonClass({ variant: v })).not.toMatch(/shadow|elev-/)
   })
 })
 

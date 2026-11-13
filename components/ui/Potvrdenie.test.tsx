@@ -18,7 +18,7 @@ describe('Potvrdenie – modálny alertdialog (vzhľad doterajších potvrdení)
         <Button size="md" autoFocus>
           Zmazať
         </Button>
-        <Button variant="plain" size="md">
+        <Button variant="secondary" size="md">
           Zrušiť
         </Button>
       </Potvrdenie>,
