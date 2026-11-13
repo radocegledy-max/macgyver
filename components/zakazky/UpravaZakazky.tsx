@@ -70,8 +70,8 @@ export function UpravaZakazky({
       {nadpis && <h3 className="px-1 font-display text-lg font-bold tracking-tight">Zákazka a klient</h3>}
       <div className={nadpis ? 'mt-3 grid gap-3 md:grid-cols-2' : 'grid gap-3 md:grid-cols-2'}>
         <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus className="md:col-span-2" />
-        <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="[KLIENT]" />
-        <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="[ADRESA]" />
+        <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" />
+        <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="napr. Hlavná 1, Bratislava" />
         <PoleFormulara popis="E-mail" type="email" inputMode="email" value={udaje.email} onChange={zmen('email')} />
         <PoleFormulara popis="Telefón" type="tel" inputMode="tel" value={udaje.telefon} onChange={zmen('telefon')} />
       </div>
