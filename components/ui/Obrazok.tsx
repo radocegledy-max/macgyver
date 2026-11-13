@@ -55,7 +55,7 @@ export function ZastupnyNahlad({ className }: { className?: string }) {
 
 export type VacsiNahladProps = {
   obrazok: ObrazokPolozky
-  /** názov položky – nadpis dialógu a alternatívny text obrázka */
+  /** názov položky – nadpis dialógu (obrázok má prázdny alternatívny text, názov je hneď nad ním) */
   nazov: string
   onZavri: () => void
 }
@@ -64,7 +64,8 @@ export type VacsiNahladProps = {
  * Väčší náhľad obrázka ako modálny `<dialog>` (rovnako ako panel Cenníka): focus ostáva v dialógu (obsah pod ním je
  * `inert`), po otvorení je na tlačidle Zavrieť, Esc, krížik aj klik vedľa zavrú a focus sa vráti na náhľad, ktorý
  * dialóg otvoril. Esc ide cez spoločnú obsluhu aplikácie s prioritou nad konfigurátorom (inak by Esc zavrel aj
- * konfigurátor). Nábeh 180 ms (opacity, mierne zväčšenie); pri obmedzenom pohybe bez animácie.
+ * konfigurátor). Karta sa prispôsobí obrázku (najviac 960 px a výška okna, malý obrázok sa nezväčšuje – nerozmaže sa).
+ * Nábeh 180 ms (opacity, mierne zväčšenie); pri obmedzenom pohybe bez animácie.
  */
 export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
   const dialog = useRef<HTMLDialogElement | null>(null)
@@ -112,7 +113,7 @@ export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
       }}
       className="m-auto max-h-none max-w-none overflow-visible bg-transparent p-4 text-ink backdrop:bg-black/50"
     >
-      <div ref={ref} className="flex max-h-[calc(100dvh-32px)] w-[min(calc(100vw-32px),960px)] flex-col rounded-3xl bg-card p-4 elev-pop md:p-5">
+      <div ref={ref} className="flex max-h-[calc(100dvh-32px)] w-fit max-w-[min(calc(100vw-32px),960px)] min-w-[min(calc(100vw-32px),360px)] flex-col rounded-3xl bg-card p-4 elev-pop md:p-5">
         <header className="flex items-start gap-3">
           <h2 id={nadpisId} className="min-w-0 flex-1 py-2 font-display text-lg font-bold leading-6 tracking-tight wrap-break-word md:text-xl">
             {nazov}
@@ -131,7 +132,8 @@ export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={adresaObrazka(obrazok.id)}
-            alt={nazov}
+            // názov položky je nadpis dialógu hneď nad obrázkom – rovnaký alternatívny text by čítačka čítala dvakrát
+            alt=""
             width={obrazok.sirka}
             height={obrazok.vyska}
             decoding="async"

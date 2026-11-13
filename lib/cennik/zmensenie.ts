@@ -5,7 +5,7 @@
  * sa do limitu servera 1 MB. Malý obrázok sa neprekresľuje (kvalita aj priehľadnosť PNG ostanú). Typ súboru
  * aj tu určí obsah, nie prípona; server ho overí znova.
  */
-import { HLASKY_OBRAZKA, KVALITA, MAX_OBRAZOK_B, overVstup, rozmerZmenseny, trebaPrekreslit } from './obrazok'
+import { HLASKY_OBRAZKA, KVALITA, MAX_OBRAZOK_B, MAX_VSTUP_B, overVstup, rozmerZmenseny, trebaPrekreslit } from './obrazok'
 
 export type PripravenyObrazok = { ok: true; subor: Blob; prekresleny: boolean } | { ok: false; sprava: string }
 
@@ -38,6 +38,8 @@ async function prekresli(bitmapa: ImageBitmap, ciel: { sirka: number; vyska: num
  * nižšej kvalite nevyjde do 1 MB, vráti hlášku.
  */
 export async function pripravObrazok(subor: Blob): Promise<PripravenyObrazok> {
+  // obrovský súbor sa ani nenačíta do pamäte
+  if (subor.size > MAX_VSTUP_B) return { ok: false, sprava: HLASKY_OBRAZKA.velkyVstup }
   const data = new Uint8Array(await subor.arrayBuffer())
   const r = overVstup(data)
   if (!r.ok) return r

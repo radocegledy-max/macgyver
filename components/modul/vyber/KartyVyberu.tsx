@@ -206,7 +206,7 @@ function NahladKarty({ obrazok, nazov }: { obrazok: ObrazokPolozky | null; nazov
 function TextKarty({ nahlad, obrazok, nazov, children }: { nahlad: boolean; obrazok: ObrazokPolozky | null; nazov: string; children: ReactNode }) {
   if (!nahlad) return <div className="min-w-0 flex-1 basis-52">{children}</div>
   return (
-    <div className="flex min-w-0 flex-1 basis-64 gap-3 @tab:gap-4">
+    <div className="flex min-w-0 flex-1 basis-64 items-start gap-3 @tab:gap-4">
       <NahladKarty obrazok={obrazok} nazov={nazov} />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
