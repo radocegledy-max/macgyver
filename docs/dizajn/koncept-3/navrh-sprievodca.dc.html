@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>MacGuyver – sprievodca krok za krokom</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.rz{font-family:Inter,system-ui,sans-serif;color:#12141C;background:#fff;min-height:100vh;font-size:16px;line-height:1.5;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:960px;margin:0 auto;padding-left:24px;padding-right:24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;font:inherit;font-weight:600;border:0;cursor:pointer;color:#12141C;background:transparent}
+.btn-p{background:#12141C;color:#fff}
+.btn-s{box-shadow:inset 0 0 0 1px #D9DCE3;background:#fff}
+.btn-q{color:#5B6272}
+.h1{margin:0;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
+.sub{margin:8px 0 0;color:#5B6272}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px 12px;border:0;border-radius:14px;font:inherit;font-size:14px;font-weight:600;line-height:1.3;text-align:center;color:#12141C;cursor:pointer}
+.tile img{width:72px;height:72px;object-fit:contain}
+.ck{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:#3550E6;color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+.gl{margin:24px 0 10px;font-size:13px;font-weight:600;color:#5B6272}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.item{display:flex;flex-direction:column;padding:16px;border-radius:14px;background:#fff}
+.ph{display:flex;align-items:center;justify-content:center;height:96px;border-radius:10px;background:#F4F5F7;color:#8A90A0;margin-bottom:12px}
+.zr{display:flex;align-items:center;gap:16px;width:100%;padding:18px 4px;border:0;border-top:1px solid #E5E7EB;background:transparent;font:inherit;text-align:left;cursor:pointer;color:#12141C}
+.zr:hover{background:#F7F8FA}
+.inp{min-height:48px;padding:0 14px;border-radius:12px;border:1px solid #D9DCE3;background:#fff;font:inherit;color:#12141C;width:100%;box-sizing:border-box}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+</style>
+</helmet>
+<div class="rz">
+
+<header style="border-bottom: 1px solid #E5E7EB">
+<div class="wrap" style="display: flex; align-items: center; gap: 16px; min-height: 64px; flex-wrap: wrap">
+<button type="button" class="btn" onClick="{{ naZakazky }}" style="padding: 0; min-height: 44px; font-weight: 700; font-size: 18px">
+<span aria-hidden="true" style="display: grid; grid-template-columns: 8px 8px; gap: 3px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #12141C"></span><span style="width: 8px; height: 8px; border-radius: 2px; background: #12141C"></span><span style="width: 8px; height: 8px; border-radius: 2px; background: #12141C"></span><span style="width: 8px; height: 8px; border-radius: 2px; background: #3550E6"></span></span>
+macguyver
+</button>
+<sc-if value="{{ vZakazke }}" hint-placeholder-val="{{ false }}">
+<span style="color: #5B6272; font-size: 15px">Byt Nováková – kúpeľňa a maľovanie</span>
+</sc-if>
+<sc-if value="{{ vZakazke }}" hint-placeholder-val="{{ false }}">
+<span class="num" style="margin-left: auto; font-size: 15px; color: #5B6272">Zákazka spolu <strong style="color: #12141C; font-size: 17px">{{ spolu }}</strong></span>
+</sc-if>
+<sc-if value="{{ jeZakazky }}" hint-placeholder-val="{{ true }}">
+<span style="margin-left: auto; display: flex; gap: 4px">
+<button type="button" class="btn btn-q" style="padding: 0 12px">Správa</button>
+<button type="button" class="btn btn-q" style="padding: 0 12px">Peter V.</button>
+</span>
+</sc-if>
+</div>
+</header>
+
+<sc-if value="{{ vZakazke }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Postup zákazky" style="border-bottom: 1px solid #E5E7EB; background: #FAFAFB">
+<div class="wrap" style="display: flex; align-items: center; gap: 8px 28px; flex-wrap: wrap; min-height: 56px">
+<sc-for list="{{ postup }}" as="k" hint-placeholder-count="4">
+<button type="button" class="btn" onClick="{{ k.otvor }}" aria-pressed="{{ k.on }}" style="padding: 0; min-height: 44px; gap: 10px; font-size: 15px; font-weight: {{ k.vaha }}; color: {{ k.ink }}">
+<span class="num" style="display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: 13px; font-weight: 700; background: {{ k.kruhBg }}; color: {{ k.kruhInk }}">{{ k.cislo }}</span>
+{{ k.nazov }}
+</button>
+</sc-for>
+</div>
+</nav>
+</sc-if>
+
+<sc-if value="{{ jeZakazky }}" hint-placeholder-val="{{ true }}">
+<main class="wrap" style="padding-top: 48px; padding-bottom: 64px; flex: 1">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<h1 class="h1">Zákazky</h1>
+<button type="button" class="btn btn-p" onClick="{{ otvorZakazku }}">Nová zákazka</button>
+</div>
+<div style="margin-top: 28px; border-bottom: 1px solid #E5E7EB">
+<button type="button" class="zr" onClick="{{ otvorZakazku }}">
+<span style="flex: 1 1 260px; min-width: 0"><span style="display: block; font-weight: 600">Byt Nováková – kúpeľňa a maľovanie</span><span style="display: block; font-size: 14px; color: #5B6272">2026-003 · Jana Nováková · rozpracovaná</span></span>
+<span class="num" style="font-weight: 600">{{ spolu }}</span>
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6272" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+</button>
+<button type="button" class="zr" onClick="{{ otvorZakazku }}">
+<span style="flex: 1 1 260px; min-width: 0"><span style="display: block; font-weight: 600">Byt Kováč – kompletná rekonštrukcia</span><span style="display: block; font-size: 14px; color: #5B6272">2026-002 · Ján Kováč · odoslaná klientovi</span></span>
+<span class="num" style="font-weight: 600">48 920,00 €</span>
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6272" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+</button>
+<button type="button" class="zr" onClick="{{ otvorZakazku }}">
+<span style="flex: 1 1 260px; min-width: 0"><span style="display: block; font-weight: 600">VZOR – s klimatizáciami</span><span style="display: block; font-size: 14px; color: #5B6272">2026-001 · vzorová zákazka firmy</span></span>
+<span class="num" style="font-weight: 600">66 131,21 €</span>
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6272" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+</button>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ jeVyber }}" hint-placeholder-val="{{ false }}">
+<main class="wrap" style="padding-top: 40px; padding-bottom: 48px; flex: 1">
+<h1 class="h1">Čo sa bude v tejto zákazke robiť?</h1>
+<p class="sub">Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr.</p>
+
+<div class="gl">Stavebné práce a inštalácie</div>
+<div class="tiles">
+<button type="button" class="tile" onClick="{{ t.m01.prepni }}" aria-pressed="{{ t.m01.on }}" style="background: {{ t.m01.bg }}; box-shadow: {{ t.m01.ring }}"><img src="/_blob/f150c12cdf9e2b82aacf120ba95be459" alt=""><span>Stavba – práca</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m01.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m02.prepni }}" aria-pressed="{{ t.m02.on }}" style="background: {{ t.m02.bg }}; box-shadow: {{ t.m02.ring }}"><img src="/_blob/3d273c869ddb5d5818b8e4cddc91c219" alt=""><span>Stavba – materiál</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m02.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m03.prepni }}" aria-pressed="{{ t.m03.on }}" style="background: {{ t.m03.bg }}; box-shadow: {{ t.m03.ring }}"><img src="/_blob/ccdedbf7b401134c0c5bd65e81f0587e" alt=""><span>Zdravotechnika</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m03.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m04.prepni }}" aria-pressed="{{ t.m04.on }}" style="background: {{ t.m04.bg }}; box-shadow: {{ t.m04.ring }}"><img src="/_blob/47564224e71e701178cff1e2dc90065b" alt=""><span>Elektroinštalácia</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m04.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m17.prepni }}" aria-pressed="{{ t.m17.on }}" style="background: {{ t.m17.bg }}; box-shadow: {{ t.m17.ring }}"><img src="/_blob/1732c11b15ef0ac1103e3bb5cf75362b" alt=""><span>Klimatizácie</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m17.znak }}">✓</span></button>
+</div>
+
+<div class="gl">Povrchy, okná a dvere</div>
+<div class="tiles">
+<button type="button" class="tile" onClick="{{ t.m05.prepni }}" aria-pressed="{{ t.m05.on }}" style="background: {{ t.m05.bg }}; box-shadow: {{ t.m05.ring }}"><img src="/_blob/7131afcffa5d17166497f382841ae3d8" alt=""><span>Podlaha</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m05.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m06.prepni }}" aria-pressed="{{ t.m06.on }}" style="background: {{ t.m06.bg }}; box-shadow: {{ t.m06.ring }}"><img src="/_blob/32d8691b39d4e2559a1cb73cf97a8cdb" alt=""><span>Kamenárstvo</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m06.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m07.prepni }}" aria-pressed="{{ t.m07.on }}" style="background: {{ t.m07.bg }}; box-shadow: {{ t.m07.ring }}"><img src="/_blob/ade0037e768e6e00f4c65a529d095b7f" alt=""><span>Okná</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m07.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m08.prepni }}" aria-pressed="{{ t.m08.on }}" style="background: {{ t.m08.bg }}; box-shadow: {{ t.m08.ring }}"><img src="/_blob/7703d0ea56fc71abfac96a75bc328358" alt=""><span>Kovovýroba</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m08.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m09.prepni }}" aria-pressed="{{ t.m09.on }}" style="background: {{ t.m09.bg }}; box-shadow: {{ t.m09.ring }}"><img src="/_blob/342a16060225cbade9a68d78cfeaf3fd" alt=""><span>Batérie, sanita, obklad a dlažba</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m09.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m11.prepni }}" aria-pressed="{{ t.m11.on }}" style="background: {{ t.m11.bg }}; box-shadow: {{ t.m11.ring }}"><img src="/_blob/65c478b2bd1336cca591c5bd45935934" alt=""><span>Dvere</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m11.znak }}">✓</span></button>
+</div>
+
+<div class="gl">Interiér a vybavenie</div>
+<div class="tiles">
+<button type="button" class="tile" onClick="{{ t.m10.prepni }}" aria-pressed="{{ t.m10.on }}" style="background: {{ t.m10.bg }}; box-shadow: {{ t.m10.ring }}"><img src="/_blob/2436aaad0d66c15bfa40b9fadcc8976f" alt=""><span>Svietidlá</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m10.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m12.prepni }}" aria-pressed="{{ t.m12.on }}" style="background: {{ t.m12.bg }}; box-shadow: {{ t.m12.ring }}"><img src="/_blob/8cae911181c58d63ec0e9c2fc8425efc" alt=""><span>Drez a vybavenie kuchyne</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m12.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m13.prepni }}" aria-pressed="{{ t.m13.on }}" style="background: {{ t.m13.bg }}; box-shadow: {{ t.m13.ring }}"><img src="/_blob/782fe676e20642981aa3f277142116f2" alt=""><span>Vstavaný nábytok</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m13.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m14.prepni }}" aria-pressed="{{ t.m14.on }}" style="background: {{ t.m14.bg }}; box-shadow: {{ t.m14.ring }}"><img src="/_blob/1afb83cbf1ffd5ed613b27ca611a31bc" alt=""><span>Elektrospotrebiče</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m14.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m15.prepni }}" aria-pressed="{{ t.m15.on }}" style="background: {{ t.m15.bg }}; box-shadow: {{ t.m15.ring }}"><img src="/_blob/e4ff15a25301c24f34b6d48574bbe2d6" alt=""><span>Čalúnenie</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m15.znak }}">✓</span></button>
+<button type="button" class="tile" onClick="{{ t.m16.prepni }}" aria-pressed="{{ t.m16.on }}" style="background: {{ t.m16.bg }}; box-shadow: {{ t.m16.ring }}"><img src="/_blob/9a73db6b98a5f4067bc21a8053a05b1a" alt=""><span>Mobiliár</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m16.znak }}">✓</span></button>
+</div>
+
+<div class="gl">Réžia</div>
+<div class="tiles">
+<button type="button" class="tile" onClick="{{ t.m18.prepni }}" aria-pressed="{{ t.m18.on }}" style="background: {{ t.m18.bg }}; box-shadow: {{ t.m18.ring }}"><img src="/_blob/7c4f5ba5ea35f97096f9c1890ef7bf47" alt=""><span>Režijné náklady</span><span class="ck" aria-hidden="true" style="opacity: {{ t.m18.znak }}">✓</span></button>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ jeVymery }}" hint-placeholder-val="{{ false }}">
+<main class="wrap" style="padding-top: 40px; padding-bottom: 48px; flex: 1">
+<h1 class="h1">Aké sú výmery bytu?</h1>
+<p class="sub">Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-top: 28px; max-width: 640px">
+<label class="fld">Plocha stien (m²)<input class="inp" type="text" inputMode="decimal" defaultValue="72,8"></label>
+<label class="fld">Plocha stropov (m²)<input class="inp" type="text" inputMode="decimal" defaultValue="36"></label>
+<label class="fld">Podlaha – laminát (m²)<input class="inp" type="text" inputMode="decimal" defaultValue="30,2"></label>
+<label class="fld">Dlažba (m²)<input class="inp" type="text" inputMode="decimal" defaultValue="5,8"></label>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ jeKrok }}" hint-placeholder-val="{{ false }}">
+<main class="wrap" style="padding-top: 40px; padding-bottom: 48px; flex: 1">
+<p style="margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #5B6272">{{ krokHlavicka }}</p>
+<h1 class="h1">{{ krokOtazka }}</h1>
+<sc-if value="{{ jeUkazka }}" hint-placeholder-val="{{ false }}">
+<p class="sub">V tejto ukážke majú kroky iba konfigurátory 01 a 09. V aplikácii pôjde každý rovnako: krok po kroku z vášho cenníka.</p>
+</sc-if>
+<sc-if value="{{ maZostavu }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 24px; padding: 16px 18px; border-radius: 14px; background: #F4F5F7">
+<div style="min-width: 0">
+<div style="font-weight: 600">Hotová zostava: {{ zostavaNazov }}</div>
+<div style="font-size: 14px; color: #5B6272">{{ zostavaPopis }}</div>
+</div>
+<button type="button" class="btn btn-s" onClick="{{ pridajZostavu }}">Pridať celú zostavu</button>
+</div>
+</sc-if>
+<div class="items" style="margin-top: 24px">
+<sc-for list="{{ polozky }}" as="p" hint-placeholder-count="3">
+<div class="item" style="box-shadow: {{ p.ring }}">
+<div class="ph" aria-hidden="true">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="m20.5 15.5-4.5-4.5-8.5 8.5"></path></svg>
+</div>
+<div style="font-weight: 600">{{ p.nazov }}</div>
+<div style="font-size: 14px; color: #5B6272; min-height: 21px">{{ p.meta }}</div>
+<div class="num" style="margin: 10px 0 14px"><span style="font-size: 20px; font-weight: 700">{{ p.cenaText }}</span><span style="color: #5B6272; font-size: 14px"> / {{ p.mj }}</span></div>
+<div style="margin-top: auto">
+<sc-if value="{{ p.nevybrana }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="btn btn-s" onClick="{{ p.pridaj }}" aria-label="Pridať {{ p.nazov }}" style="width: 100%">Pridať</button>
+</sc-if>
+<sc-if value="{{ p.vybrana }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<div role="group" aria-label="Množstvo" style="display: flex; align-items: center; border-radius: 12px; background: #F3F5FF">
+<button type="button" class="btn" onClick="{{ p.menej }}" aria-label="Menej" style="width: 44px; padding: 0; font-size: 20px; color: #3550E6">−</button>
+<span class="num" style="min-width: 52px; text-align: center; font-weight: 700">{{ p.mnozstvo }}</span>
+<button type="button" class="btn" onClick="{{ p.viac }}" aria-label="Viac" style="width: 44px; padding: 0; font-size: 20px; color: #3550E6">+</button>
+</div>
+<span class="num" style="font-weight: 700">{{ p.sumaText }}</span>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ jePonuka }}" hint-placeholder-val="{{ false }}">
+<main class="wrap" style="padding-top: 40px; padding-bottom: 64px; flex: 1">
+<h1 class="h1">Ponuka pre klienta</h1>
+<p class="sub">Jana Nováková · Hlavná 1, Bratislava · ponuka 2026-003/1</p>
+
+<sc-if value="{{ prazdna }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 28px; padding: 24px; border-radius: 14px; background: #F4F5F7">
+<p style="margin: 0 0 14px">V ponuke zatiaľ nič nie je.</p>
+<button type="button" class="btn btn-p" onClick="{{ naSkladanie }}">Začať skladať</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ neprazdna }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="margin-top: 28px; padding: 4px 20px 20px; border-radius: 14px; box-shadow: inset 0 0 0 1px #E5E7EB">
+<sc-for list="{{ riadky }}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid #E5E7EB">
+<span class="num" style="width: 28px; color: #5B6272; font-weight: 600">{{ r.cislo }}</span>
+<span style="flex: 1 1 220px; min-width: 0"><span style="display: block; font-weight: 600">{{ r.nazov }}</span><span style="display: block; font-size: 14px; color: #5B6272">{{ r.popis }}</span></span>
+<span class="num" style="font-weight: 700; min-width: 110px; text-align: right">{{ r.predaj }}</span>
+<button type="button" class="btn btn-q" onClick="{{ r.uprav }}" aria-label="Upraviť {{ r.nazov }}" style="min-height: 44px; padding: 0 8px">Upraviť</button>
+</div>
+</sc-for>
+<div style="display: flex; justify-content: space-between; gap: 16px; padding-top: 16px; color: #5B6272"><span>Spolu bez DPH</span><span class="num">{{ spolu }}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; padding-top: 4px; color: #5B6272"><span>DPH 23 %</span><span class="num">{{ dph }}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 10px"><span style="font-weight: 700; font-size: 18px">Spolu s DPH</span><span class="num" style="font-weight: 700; font-size: 26px">{{ sDph }}</span></div>
+</div>
+
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 16px; color: #5B6272; cursor: pointer">
+<input type="checkbox" checked="{{ interne }}" onChange="{{ prepniInterne }}" style="width: 20px; height: 20px; accent-color: #3550E6">
+Zobraziť náklad a zisk (vidíte iba vy, klient nie)
+</label>
+
+<div style="margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: #FFF6DD; color: #6B4A00; font-size: 15px">Pred odoslaním doplňte údaje firmy a logo v Správe. Položky majú cenu aj množstvo.</div>
+
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px">
+<button type="button" class="btn btn-p">Stiahnuť ponuku (PDF)</button>
+<button type="button" class="btn btn-s">Odoslať klientovi</button>
+<button type="button" class="btn btn-q" onClick="{{ naSkladanie }}" style="margin-left: auto">Späť na skladanie</button>
+</div>
+</div>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{ maListu }}" hint-placeholder-val="{{ false }}">
+<footer style="position: sticky; bottom: 0; border-top: 1px solid #E5E7EB; background: #fff">
+<div class="wrap" style="display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; min-height: 76px; padding-top: 10px; padding-bottom: 10px">
+<button type="button" class="btn btn-q" onClick="{{ spat }}" style="padding: 0 8px">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+Späť
+</button>
+<span class="num" style="white-space: normal; text-align: center; font-weight: 600">{{ listaText }}</span>
+<button type="button" class="btn btn-p" onClick="{{ dalej }}">
+{{ dalejText }}
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</button>
+</div>
+</footer>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { obr: 'zakazky', vyb: { m01: true, m09: true }, ki: 0, si: 0, q: {}, interne: false };
+
+moduly() {
+return [
+['m01', '01', 'Stavba – práca'], ['m02', '02', 'Stavba – materiál'], ['m03', '03', 'Zdravotechnika'],
+['m04', '04', 'Elektroinštalácia'], ['m05', '05', 'Podlaha'], ['m06', '06', 'Kamenárstvo'], ['m07', '07', 'Okná'],
+['m08', '08', 'Kovovýroba'], ['m09', '09', 'Batérie, sanita, obklad a dlažba'], ['m10', '10', 'Svietidlá'],
+['m11', '11', 'Dvere'], ['m12', '12', 'Drez a vybavenie kuchyne'], ['m13', '13', 'Vstavaný nábytok'],
+['m14', '14', 'Elektrospotrebiče'], ['m15', '15', 'Čalúnenie'], ['m16', '16', 'Mobiliár'],
+['m17', '17', 'Klimatizácie'], ['m18', '18', 'Režijné náklady']
+];
+}
+
+konf() {
+return {
+m01: [
+{ otazka: 'Maľovanie – čo pôjde do ponuky?', zostava: 'Maľovanie bytu', zostavaPopis: 'Penetrácia a biela maľba, množstvá z výmer', polozky: [
+{ id: 's1', nazov: 'Penetrovanie stien', meta: 'z výmery Plocha stien', mj: 'm²', cena: 1.8, dq: 72.8 },
+{ id: 's2', nazov: 'Penetrovanie stropov', meta: 'z výmery Plocha stropov', mj: 'm²', cena: 2.4, dq: 36 },
+{ id: 's3', nazov: 'Maľovanie stien a stropov', meta: 'biela, z výmer stien a stropov', mj: 'm²', cena: 3.78, dq: 108.8 }
+] },
+{ otazka: 'Ostatné práce – čo pôjde do ponuky?', polozky: [
+{ id: 's4', nazov: 'Zakrývanie', meta: 'ochrana podláh a nábytku', mj: 'ks', cena: 96, dq: 1 },
+{ id: 's5', nazov: 'Hrubé čistenie', meta: 'po skončení prác', mj: 'ks', cena: 180, dq: 1 }
+] }
+],
+m09: [
+{ otazka: 'Dlažba a obklad – čo pôjde do ponuky?', polozky: [
+{ id: 'd1', nazov: 'Dlažba', meta: 'RAKO · 600 × 600 mm · svetlo béžová', mj: 'm²', cena: 33.22, dq: 5.8 },
+{ id: 'd2', nazov: 'Obklad', meta: 'formát 120 × 60 cm', mj: 'm²', cena: 140.34, dq: 1 }
+] },
+{ otazka: 'Umývadlo a batéria – čo pôjde do ponuky?', zostava: 'Umývadlo s podomietkovou batériou', zostavaPopis: 'Umývadlo, pileta, sifón, modul, kotvenie a batéria', polozky: [
+{ id: 'u1', nazov: 'Umývadlo na dosku', meta: 'SAPHO · 600 × 405 × 140 mm', mj: 'ks', cena: 83.54, dq: 1 },
+{ id: 'u2', nazov: 'Pileta umývadlová', meta: 'SAPHO · CV1002', mj: 'ks', cena: 16.45, dq: 1 },
+{ id: 'u3', nazov: 'Polsifón nábytkový', meta: 'Alcaplast · A434', mj: 'ks', cena: 7.42, dq: 1 },
+{ id: 'u4', nazov: 'Modul podomietkový pre umývadlo', meta: 'WERIT', mj: 'ks', cena: 106.5, dq: 1 },
+{ id: 'u5', nazov: 'Súprava kotviaca', meta: 'WERIT · 135 × 175 mm', mj: 'set', cena: 30.9, dq: 1 },
+{ id: 'u6', nazov: 'Batéria umývadlová podomietková', meta: 'Tres · chróm', mj: 'ks', cena: 215.95, dq: 1 }
+] },
+{ otazka: 'WC – čo pôjde do ponuky?', zostava: 'WC závesné – komplet', zostavaPopis: 'Modul, zvuková izolácia, tlačidlo, misa a sedátko', polozky: [
+{ id: 'w1', nazov: 'Modul podomietkový', meta: 'WERIT · SLK Plus WC', mj: 'ks', cena: 105.23, dq: 1 },
+{ id: 'w2', nazov: 'Súprava zvukovej izolácie', meta: 'Geberit', mj: 'ks', cena: 10.94, dq: 1 },
+{ id: 'w3', nazov: 'Tlačidlo ovládacie', meta: 'WERIT · biele, matný chróm', mj: 'ks', cena: 34.13, dq: 1 },
+{ id: 'w4', nazov: 'Závesné WC', meta: 'keramická misa', mj: 'ks', cena: 139.2, dq: 1 },
+{ id: 'w5', nazov: 'Sedátko s pomalým sklápaním', meta: 'k závesnému WC', mj: 'ks', cena: 41.4, dq: 1 }
+] }
+]
+};
+}
+
+eur(n) {
+const s = n.toFixed(2).split('.');
+return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + s[1] + ' €';
+}
+
+mnozstvo(n) {
+return String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
+tvar(n, jeden, dva, pat) {
+if (n === 1) return '1 ' + jeden;
+if (n >= 2 && n <= 4) return n + ' ' + dva;
+return n + ' ' + pat;
+}
+
+postupnost() {
+const vyb = this.state.vyb;
+const k = this.konf();
+return this.moduly().filter((m) => vyb[m[0]]).map((m) => ({
+id: m[0], cislo: m[1], nazov: m[2],
+kroky: k[m[0]] || [{ otazka: m[2], ukazka: true, polozky: [] }]
+}));
+}
+
+sucet(kf) {
+const q = this.state.q;
+let s = 0;
+let n = 0;
+kf.kroky.forEach((kr) => kr.polozky.forEach((p) => {
+const m = q[p.id] || 0;
+if (m > 0) { s += Math.round(m * p.cena * 100) / 100; n += 1; }
+}));
+return { s: s, n: n };
+}
+
+nastav(id, m) {
+const q = Object.assign({}, this.state.q);
+q[id] = Math.max(0, Math.round(m * 100) / 100);
+this.setState({ q: q });
+}
+
+renderVals() {
+const st = this.state;
+const q = st.q;
+const seq = this.postupnost();
+let spolu = 0;
+const sucty = seq.map((kf) => { const x = this.sucet(kf); spolu += x.s; return x; });
+spolu = Math.round(spolu * 100) / 100;
+const dph = Math.round(spolu * 23) / 100;
+
+const t = {};
+let vybranych = 0;
+this.moduly().forEach((m) => {
+const on = !!st.vyb[m[0]];
+if (on) vybranych += 1;
+t[m[0]] = {
+on: on,
+bg: on ? '#F3F5FF' : '#FFFFFF',
+ring: on ? 'inset 0 0 0 2px #3550E6' : 'inset 0 0 0 1px #E5E7EB',
+znak: on ? 1 : 0,
+prepni: () => {
+const vyb = Object.assign({}, this.state.vyb);
+vyb[m[0]] = !vyb[m[0]];
+this.setState({ vyb: vyb, ki: 0, si: 0 });
+}
+};
+});
+
+const ki = Math.min(st.ki, Math.max(0, seq.length - 1));
+const kf = seq[ki] || { cislo: '', nazov: '', kroky: [{ otazka: '', polozky: [] }] };
+const si = Math.min(st.si, kf.kroky.length - 1);
+const kr = kf.kroky[si];
+const polozky = kr.polozky.map((p) => {
+const m = q[p.id] || 0;
+return {
+nazov: p.nazov, meta: p.meta, mj: p.mj,
+cenaText: this.eur(p.cena),
+vybrana: m > 0, nevybrana: m === 0,
+mnozstvo: this.mnozstvo(m),
+sumaText: this.eur(Math.round(m * p.cena * 100) / 100),
+ring: m > 0 ? 'inset 0 0 0 2px #3550E6' : 'inset 0 0 0 1px #E5E7EB',
+pridaj: () => this.nastav(p.id, p.dq),
+viac: () => this.nastav(p.id, m + 1),
+menej: () => this.nastav(p.id, m - 1)
+};
+});
+
+const poradie = ['vyber', 'vymery', 'krok', 'ponuka'];
+const akt = poradie.indexOf(st.obr);
+const chod = (obr) => () => {
+if ((obr === 'krok' || obr === 'vymery') && seq.length === 0) { this.setState({ obr: 'vyber' }); return; }
+this.setState({ obr: obr, ki: 0, si: 0 });
+};
+const postup = ['Konfigurátory', 'Výmery', 'Skladanie', 'Ponuka'].map((nazov, i) => ({
+cislo: String(i + 1), nazov: nazov, on: i === akt,
+vaha: i === akt ? 700 : 500,
+ink: i === akt ? '#12141C' : '#5B6272',
+kruhBg: i === akt ? '#12141C' : (i < akt ? '#E8ECFF' : '#ECEEF2'),
+kruhInk: i === akt ? '#FFFFFF' : (i < akt ? '#3550E6' : '#5B6272'),
+otvor: chod(poradie[i])
+}));
+
+const poslednyKrok = si === kf.kroky.length - 1;
+const poslednyKonf = ki === seq.length - 1;
+let listaText = '';
+let dalejText = 'Ďalej';
+if (st.obr === 'vyber') listaText = 'Vybrané: ' + this.tvar(vybranych, 'konfigurátor', 'konfigurátory', 'konfigurátorov');
+if (st.obr === 'vymery') listaText = 'Výmery môžete doplniť aj neskôr';
+if (st.obr === 'krok') {
+const x = sucty[ki] || { s: 0, n: 0 };
+listaText = kf.cislo + ' ' + kf.nazov + ': ' + this.eur(x.s) + ' · ' + this.tvar(x.n, 'položka', 'položky', 'položiek');
+if (poslednyKrok && poslednyKonf) dalejText = 'Na ponuku';
+else if (poslednyKrok) dalejText = 'Ďalší konfigurátor';
+}
+
+const dalej = () => {
+if (st.obr === 'vyber') { if (vybranych > 0) this.setState({ obr: 'vymery' }); return; }
+if (st.obr === 'vymery') { this.setState({ obr: 'krok', ki: 0, si: 0 }); return; }
+if (!poslednyKrok) { this.setState({ si: si + 1 }); return; }
+if (!poslednyKonf) { this.setState({ ki: ki + 1, si: 0 }); return; }
+this.setState({ obr: 'ponuka' });
+};
+const spat = () => {
+if (st.obr === 'vyber') { this.setState({ obr: 'zakazky' }); return; }
+if (st.obr === 'vymery') { this.setState({ obr: 'vyber' }); return; }
+if (si > 0) { this.setState({ si: si - 1 }); return; }
+if (ki > 0) { this.setState({ ki: ki - 1, si: seq[ki - 1].kroky.length - 1 }); return; }
+this.setState({ obr: 'vymery' });
+};
+
+const riadky = [];
+seq.forEach((k, i) => {
+const x = sucty[i];
+if (x.n === 0) return;
+const naklad = x.s / 1.2;
+const popis = this.tvar(x.n, 'položka', 'položky', 'položiek');
+riadky.push({
+cislo: k.cislo, nazov: k.nazov,
+popis: st.interne ? popis + ' · náklad ' + this.eur(naklad) + ' · zisk ' + this.eur(x.s - naklad) : popis,
+predaj: this.eur(x.s),
+uprav: () => this.setState({ obr: 'krok', ki: i, si: 0 })
+});
+});
+
+return {
+jeZakazky: st.obr === 'zakazky',
+vZakazke: st.obr !== 'zakazky',
+jeVyber: st.obr === 'vyber',
+jeVymery: st.obr === 'vymery',
+jeKrok: st.obr === 'krok',
+jePonuka: st.obr === 'ponuka',
+maListu: st.obr === 'vyber' || st.obr === 'vymery' || st.obr === 'krok',
+spolu: this.eur(spolu),
+dph: this.eur(dph),
+sDph: this.eur(spolu + dph),
+t: t,
+postup: postup,
+krokHlavicka: kf.cislo + ' ' + kf.nazov + ' · krok ' + (si + 1) + ' z ' + kf.kroky.length + ' · konfigurátor ' + (ki + 1) + ' z ' + Math.max(1, seq.length),
+krokOtazka: kr.otazka,
+jeUkazka: !!kr.ukazka,
+maZostavu: !!kr.zostava,
+zostavaNazov: kr.zostava || '',
+zostavaPopis: kr.zostavaPopis || '',
+pridajZostavu: () => {
+const dalsie = Object.assign({}, this.state.q);
+kr.polozky.forEach((p) => { if (!dalsie[p.id]) dalsie[p.id] = p.dq; });
+this.setState({ q: dalsie });
+},
+polozky: polozky,
+listaText: listaText,
+dalejText: dalejText,
+dalej: dalej,
+spat: spat,
+riadky: riadky,
+prazdna: riadky.length === 0,
+neprazdna: riadky.length > 0,
+interne: st.interne,
+prepniInterne: () => this.setState({ interne: !this.state.interne }),
+naZakazky: () => this.setState({ obr: 'zakazky' }),
+otvorZakazku: () => this.setState({ obr: 'vyber' }),
+naSkladanie: chod('krok')
+};
+}
+}
+</script>
+</body>
+</html>

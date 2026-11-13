@@ -1,0 +1,150 @@
+# Koncept 3 – sprievodca krok za krokom (MacGuyver)
+
+Stav k 13. 11. 2026 večer. Zadávateľ po nasadení tretieho kola: „je to veľmi dizajnovo aj funkčne chaotické“. Na otázku,
+čo konkrétne, vybral: **priveľa vecí naraz, nejasný postup, nepokojný vzhľad** – a smer **Sprievodca krok za krokom**.
+Klikateľný návrh schválil („áno, to je fajn“) s jednou opravou: **systém sa volá MacGuyver**, v logu nemá byť „rozpočet“.
+
+Tento dokument je záväzné zadanie prestavby. Kde sa bije s `KONCEPT-2.md`, `ANALYZA.md`, pôvodným dizajnom
+(`docs/dizajn/artboardy/`) alebo `ODCHYLKY.md`, **platí tento dokument**. Predloha vzhľadu, textov a postupu:
+`docs/dizajn/koncept-3/navrh-sprievodca.dc.html` (jeden súbor: štýly v `<style>`, obrazovky v `<sc-if>`, logika v triede
+`Component` – čítaj ho ako špecifikáciu, nie ako kód na skopírovanie).
+
+Funkcie sa **nepridávajú ani neuberajú** – mení sa cesta, rozloženie a vzhľad. Dátový model, operácie (`lib/operacie`),
+engine (`lib/kalkulacia`), obchod (`lib/store`), server actions Správy, exporty a AI ostávajú.
+
+## 1. Zásady (podľa nich rozhoduj všetko, čo tu nie je napísané)
+
+1. **Jedna vec na obrazovke.** Každá obrazovka má jednu otázku alebo jednu úlohu a jeden hlavný čin. Čo nie je k úlohe
+   treba, je schované za jedným klikom (podrobnosti, interné údaje, tabuľka, asistent).
+2. **Vždy je jasné, kde som a čo je ďalej.** Zákazka má štyri kroky a ich pás je stále hore. Dole je vždy „Späť“
+   a jeden ďalší krok.
+3. **Peniaze raz.** Na obrazovke je jedna suma, ktorá sa týka práve robenej veci (dole: suma konfigurátora), a hore
+   malá suma zákazky. Žiadne karty s predajom / nákladom / ziskom / maržou / DPH naraz. Náklad, prirážka a zisk sú
+   **interné údaje** – zobrazia sa až po zapnutí (voľba si pamätá prehliadač).
+4. **Pokojný vzhľad.** Biele pozadie, jedno písmo, čierna a jedna modrá, tenké rámiky. Žiadne bodkované pozadie, tiene,
+   farby skupín, veľké ozdobné nadpisy, plávajúce tlačidlá, nábehové animácie ani 3D maketa.
+5. **Vyberá sa, nepíše** (ostáva z Konceptu 2): položky z cenníka firmy, množstvá z výmer, zostavy jedným tlačidlom.
+
+## 2. Vzhľad (nový dizajnový systém – nahrádza tokeny z prototypu)
+
+- **Písmo:** Inter (400, 500, 600, 700) na všetko; Sora sa prestáva používať. Základ 16 px / 1,5.
+  Nadpis obrazovky 30 px / 700; nadpis časti 18 px / 700; pomocný text 14 px.
+- **Farby (svetlý režim):** pozadie `#FFFFFF`; plocha `#F4F5F7` (tiché bloky), `#FAFAFB` (pás krokov); linka `#E5E7EB`,
+  rámik poľa a sekundárneho tlačidla `#D9DCE3`; text `#12141C`, druhý text `#5B6272`; akcent `#3550E6` s plochou
+  `#F3F5FF` (vybrané); úspech `#0B7A4C` / `#DFF5EA`; upozornenie `#6B4A00` / `#FFF6DD`; chyba `#C62828` / `#FDE8E8`.
+  Tmavý režim ostáva (prepínač v ponuke účtu): tie isté úlohy farieb, kontrast aspoň 4,5 : 1.
+  Farby skupín konfigurátorov (modrá / ružová / zelená / fialová) sa **nepoužívajú** – ilustrácie dlaždíc ostávajú.
+- **Tvary:** polomer 12 px (tlačidlá, polia), 14 px (karty, dlaždice); karta = biela plocha s rámikom 1 px (`inset`
+  tieňom, aby vybraný stav 2 px modrý neposunul rozloženie); žiadne vrhnuté tiene.
+- **Tlačidlá:** výška 48 px (v hustých riadkoch 44 px); hlavné čierne s bielym textom (na obrazovke najviac jedno),
+  vedľajšie biele s rámikom, tiché iba text. Focus: obrys 2 px akcentom s odsadením.
+- **Pohyb:** žiadne nábehy, naklápanie ani pretáčanie čísel. Povolené: prechod farby / rámika do 150 ms a rozbalenie
+  do 200 ms; pri `prefers-reduced-motion` nič.
+- **Šírka obsahu:** jeden stĺpec, najviac 960 px (Správa a tabuľky najviac 1 200 px), okraj 24 px (mobil 16 px).
+
+## 3. Rám aplikácie
+
+- **Horná lišta** (64 px, spodná linka): logo – štyri štvorčeky a slovo **macguyver** (vedie na Zákazky). Názov
+  systému v titulkoch stránok a textoch: **MacGuyver**.
+  - mimo zákazky: vpravo **Zákazky**, **Správa** (podľa roly) a ponuka účtu (meno → Môj účet, tmavý režim, Odhlásiť sa);
+  - v zákazke: vedľa loga názov zákazky (klik = údaje zákazky), vpravo „Zákazka spolu **1 160,83 €**“ (bez DPH),
+    tiché tlačidlá **Vrátiť zmenu** (Ctrl Z; doterajšie „Späť“ histórie – premenované, lebo „Späť“ je teraz krok dozadu),
+    **Asistent** (s počtom upozornení; otvára doterajší panel) a **Hľadať** (Ctrl K).
+  Pätička „Prihlásený: …“ sa ruší (je v ponuke účtu).
+- **Pás krokov zákazky** (pod lištou, iba v zákazke): `1 Konfigurátory · 2 Výmery · 3 Skladanie · 4 Ponuka`; aktuálny
+  krok čierny, hotové modré, dá sa naň kliknúť.
+- **Spodná lišta** (lepkavá, iba v krokoch 1 – 3): vľavo **Späť**, v strede jeden riadok stavu (napr. „09 Batérie
+  a sanita: 436,13 € · 5 položiek“), vpravo jedno hlavné tlačidlo (**Ďalej** / **Ďalší konfigurátor** / **Na ponuku**).
+
+## 4. Obrazovky
+
+### 4.1 Zákazky (`/zakazky`, domov po prihlásení)
+Nadpis, **Nová zákazka**, zoznam riadkov: názov, pod ním číslo · klient · stav slovom, vpravo suma bez DPH a šípka.
+Klik otvorí zákazku na kroku, kde sa naposledy skončilo (nová na kroku 1). Nad zoznamom jedno pole hľadania a výber
+stavu (zobrazia sa, až keď je zákaziek viac než 8). Akcie riadku (Údaje a verzie, Zmeniť stav, Archivovať) v ponuke ⋯.
+**Nová zákazka** = krátky dialóg: názov, klient, adresa (nepovinné) → krok 1. Ostatné spôsoby (zo vzoru, z Excelu,
+s AI sprievodcom) sú pod tichým „Iný spôsob založenia“.
+
+### 4.2 Krok 1 – Konfigurátory (`/`)
+Otázka **„Čo sa bude v tejto zákazke robiť?“**, veta „Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr.“
+Dlaždice 18 konfigurátorov v štyroch tichých skupinách (ilustrácia 72 px, názov; vybraná = modrý rámik 2 px, plocha
+`#F3F5FF`, fajka vpravo hore; pod názvom tichý počet „5 položiek“, ak nejaké má). Výber = zapnutie modulu v zákazke
+(`zapnuty`); vypnutie modulu s položkami sa spýta (položky ostanú, len nepôjdu do ponuky). Poradie a skrytie dlaždíc
+zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej**.
+
+### 4.3 Krok 2 – Výmery (`/vymery`)
+Otázka **„Aké sú výmery bytu?“**, veta „Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.“
+Polia zadaných výmer zákazky (názov, jednotka, hodnota) v mriežke; prázdna zákazka ponúkne bežné výmery (tie, ktoré
+používa cenník a zostavy – `bezneVymeryDb`). Odvodené výmery, miestnosti a pridanie vlastnej výmery pod tichým
+„Viac výmer a miestnosti“ (doterajšia obrazovka Výmery v novom vzhľade). Návrat z konfigurátora („z výmery“) ostáva.
+
+### 4.4 Krok 3 – Skladanie (`/modul/[kod]`, krok v adrese)
+Prechádza **zapnuté konfigurátory v poradí** a v každom **sekcie ako kroky** – vždy jeden na obrazovke:
+- nad nadpisom tichý riadok „09 Batérie a sanita · krok 3 z 7 · konfigurátor 2 z 4“ (klik naň otvorí zoznam krokov
+  tohto konfigurátora a ostatných konfigurátorov – skok kamkoľvek);
+- nadpis-otázka **„WC – čo pôjde do ponuky?“** (názov sekcie + „ – čo pôjde do ponuky?“);
+- ak má krok zostavy: tichý blok „Hotová zostava: WC závesné – komplet“ s popisom a tlačidlom **Pridať celú zostavu**
+  (otvorí doterajší panel zostavy s výberom, počtom a výmerami; viac zostáv = viac riadkov v bloku);
+- **karty položiek cenníka** tejto sekcie v mriežke (od 260 px): obrázok alebo zástupná plocha, názov, tichý riadok
+  údajov, cena / MJ, **Pridať**; vybraná karta má modrý rámik, stepper množstva (pri výmere čip „z výmery“), sumu
+  riadku a tiché **Upraviť** (otvorí doterajšie Podrobnosti v dialógu: režim ceny, miestnosť, poznámka, väzba, presun,
+  „Pridať ďalšiu“, odobratie). Položky zákazky mimo cenníka sú medzi kartami ako vybrané so štítkom „mimo cenníka“;
+- pod kartami tiché **Hľadať v celom cenníku** (hľadanie naprieč sekciami konfigurátora) a **Vlastná položka**;
+- prázdna sekcia cenníka: veta a (Admin) odkaz „Doplniť cenník“;
+- interné údaje zapnuté: na karte pribudne nákup a prirážka, v spodnej lište zisk konfigurátora.
+Spodná lišta: Späť (predošlý krok / konfigurátor / Výmery), stav „09 …: 436,13 € · 5 položiek“, Ďalej (posledný krok
+konfigurátora „Ďalší konfigurátor“, úplne posledný „Na ponuku“).
+**Tabuľka** (doterajšia mriežka riadkov) ostáva ako vedľajší pohľad konfigurátora v novom vzhľade – otvára sa z ponuky
+⋯ pri konfigurátore („Upraviť v tabuľke“), nie je súčasťou postupu. Pohľad „Pre klienta“ v module sa ruší (náhľad je
+iba v Ponuke).
+
+### 4.5 Krok 4 – Ponuka (`/ponuka`; `/zhrnutie` sem presmeruje)
+Nadpis **„Ponuka pre klienta“**, pod ním klient · adresa · číslo ponuky (tiché **Upraviť** otvorí údaje klienta).
+- zoznam: jeden riadok na konfigurátor s položkami – číslo, názov, počet položiek, predaj bez DPH, **Upraviť** (späť do
+  jeho skladania) a ⋯ (vypnúť z ponuky, upraviť v tabuľke, PDF iba tohto konfigurátora); konfigurátory bez položiek sa
+  nevypisujú; pod zoznamom Spolu bez DPH, DPH, **Spolu s DPH**;
+- prepínač **„Zobraziť náklad a zisk (vidíte iba vy, klient nie)“** – pridá k riadkom náklad, zisk a prirážku
+  konfigurátora (s možnosťou zmeniť ju) a súčet zisku; toto nahrádza Zhrnutie;
+- **Texty ponuky** (zbalené): úvod a záver ponuky, poznámky, termín a platobné podmienky po konfigurátoroch
+  (predvyplnené zo Správy) – doterajšie karty Poznámky / Termín / Platby z modulu;
+- **Kontrola pred odoslaním** – jeden blok: buď zelené „Ponuka je pripravená“, alebo zoznam toho, čo chýba, každé
+  s odkazom, ktorý to opraví (položky bez ceny / množstva → daný krok, údaje firmy → Správa, klient → údaje);
+- činy: **Stiahnuť ponuku (PDF)** (hlavný), **Odoslať klientovi** (uzamkne verziu, potvrdenie), tiché Excel a
+  **Náhľad pre klienta** (jediný náhľad v aplikácii); pod tým „Vydané ponuky“ (ak nejaké sú) a „Vytvoriť novú verziu“.
+
+### 4.6 Údaje zákazky (`/zakazky/[id]`)
+Klient, adresa, stav, verzie a ich porovnanie, vydané ponuky, archivácia – doterajší detail v novom vzhľade.
+
+### 4.7 Správa (`/sprava/...`)
+Bežná administrácia v tom istom pokojnom vzhľade (šírka do 1 200 px). Bočné menu v troch skupinách:
+**Cenník** (Položky a ceny, Dodávatelia, Ceny a prirážky) · **Konfigurátory** (Konfigurátory, Jednotky a miestnosti)
+· **Firma** (Firma a ponuka, Používatelia, AI, História zmien). Stránka nastavení konfigurátora je rozdelená do
+**záložiek**: Položky a ceny · Zostavy · Kroky · Prirážka a popis · Texty ponuky (namiesto jednej dlhej stránky).
+V Správe nie je nikde názov ani suma zákazky.
+
+### 4.8 Ostatné
+Prihlásenie, zmena hesla, Môj účet, AI sprievodca (`/novy`), paleta Ctrl K, panel asistenta, dialógy a potvrdenia:
+ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / Ponuka a „Zhrnutie“ ako stránka zanikajú.
+
+## 5. Čo sa ruší a čo ostáva
+
+- **Ruší sa:** bodkované pozadie, farby skupín v rozhraní, Sora, tiene kariet, nábehové a naklápacie animácie, 3D maketa
+  (`three`, `@react-three/*`), `animejs` ak po prestavbe nemá použitie, plávajúce tlačidlo asistenta, mini súčty v lište,
+  pätička, hero konfigurátora so šiestimi číslami, tri pohľady modulu, stránka Zhrnutie, test zhody tokenov
+  s prototypom (`app/globals.test.ts` – nahradiť testom nových tokenov).
+- **Ostáva bez zmeny správania:** všetky operácie a Vrátiť zmenu / Znova, ukladanie a konflikty verzií, výmery a väzby,
+  zostavy, obrázky cenníka, vlastná položka a uloženie do cenníka, AI asistent a sprievodca, kontrola verzií, vydaná
+  ponuka ako presná kópia, PDF a XLSX (vzhľad PDF sa nemení), roly (Čitateľ prejde sprievodcu iba na čítanie – bez
+  Pridať, stepperov a Ďalej mení iba obrazovku), R40 (klient nikdy nedostane interné údaje), prístupnosť WCAG 2.2 AA,
+  šírky 1440 / 1024 / 390 px.
+- **Názov:** logo „macguyver“, titulky „… – MacGuyver“, texty „Nový rozpočet“ → „Nová zákazka“.
+
+## 6. Poradie práce
+
+1. **Základ** (jeden agent): tokeny a `components/ui` v novom vzhľade, rám (lišta, pás krokov, spodná lišta), logo
+   a názov, Zákazky; po ňom sa celá aplikácia otvára v novom vzhľade bez rozbitých obrazoviek.
+2. **Obrazovky** (súbežne): krok 1 a 2 + nová zákazka · krok 3 Skladanie · krok 4 Ponuka + údaje zákazky · Správa
+   (menu, záložky) + účet a prihlásenie.
+3. **Celok** (jeden agent): súhra, odstránenie mŕtveho kódu a závislostí, nová sada E2E pre novú cestu (staré testy
+   starého rozhrania sa nahrádzajú, nie opravujú po jednom), prístupnosť, návody a dokumentácia, prechod očami
+   používateľa oproti predlohe.
