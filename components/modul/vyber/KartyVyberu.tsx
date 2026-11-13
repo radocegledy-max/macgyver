@@ -518,6 +518,13 @@ export function KartaMimo({ polozka: p, mimoCennika, cennik, spolocne }: { poloz
               <UlozitDoCennika polozka={p} maCenu={v ? !v.bezCeny : false} />
             </p>
           )}
+          {/* odkaz na položku cenníka, ktorú tento konfigurátor neponúka (archivovaná alebo z iného konfigurátora) – zákazka
+              ju má ďalej so svojou cenou */}
+          {!mimoCennika && cennik === null && p.katalogPolozkaId !== null && (
+            <p className="mt-1 text-xs font-medium text-ink-3" data-rz="archivovana-v-cenniku">
+              v cenníku tohto konfigurátora nie je (archivovaná alebo z iného) – cena ostáva zo zákazky
+            </p>
+          )}
         </div>
         <Cena predajMj={v?.predajMj ?? null} nakupMj={v?.nakupMj ?? null} mj={p.mj} dodavatel={p.dodavatel} />
       </div>

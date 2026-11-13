@@ -32,15 +32,21 @@ import {
   upravPolozkuCennika,
 } from '@/lib/sprava/akcie'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
-import { KTO_SYSTEM } from '../jadro/zakazky'
-import { ok, pripravSpravu, type Rola } from './testy'
+import { novaPolozka, pridajPolozku, type Davka } from '@/lib/operacie'
+import { textZmenyZakazky } from '@/lib/pohlady/evidencia'
+import { detailZakazky } from '../evidencia'
+import { nacitajVerziu } from '../jadro/riadky'
+import { ulozDavkuDb } from '../jadro/ukladanie'
+import { KTO_SYSTEM, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
+import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
 
 let ako: (rola: Rola) => void
+let pouzivatelia: PouzivateliaTestu
 
 beforeAll(async () => {
-  ;({ ako } = await pripravSpravu())
+  ;({ ako, pouzivatelia } = await pripravSpravu())
 })
 
 beforeEach(() => ako('admin'))
@@ -219,5 +225,31 @@ describe('História zmien: názov entity, číslo zákazky, celý rozpočet a mi
     const zakazky = ok(await historiaZmien({ operacia: 'zakazka.', naStranu: 5 }))
     for (const z of zakazky.polozky) if (z.zakazka) expect(z.zakazka.cislo).toMatch(/^\d{4}-\d{3,}$/)
     expect(await historiaZmien({ operacie: [] })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'operacie' })
+  })
+})
+
+describe('Detail zákazky: posledné zmeny povedia, čoho sa týkajú', () => {
+  it('pridaná a odstránená položka majú v zmene jej názov', async () => {
+    const z = await db().transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'Zmeny s predmetom' }, pouzivatelia.admin.id))
+    const stav = (await nacitajVerziu(db(), z.verziaId))!
+    const m = stav.rozpocet.moduly.find((x) => x.kod === 'podlaha')!
+    const nova = { ...novaPolozka(crypto.randomUUID()), predmet: 'Lišta prechodová zlatá', mj: 'ks', mnozstvo: '2' }
+    const davka: Davka = {
+      id: crypto.randomUUID(),
+      verziaRozpoctuId: z.verziaId,
+      operacie: pridajPolozku('podlaha', m.sekcie[0]!.id, nova),
+      ocakavaneVerzie: { [`sekcia:${m.sekcie[0]!.id}`]: stav.verzieRiadkov[`sekcia:${m.sekcie[0]!.id}`] ?? null, [`polozka:${nova.id}`]: null },
+      zdroj: 'rucne',
+      spatZnova: null,
+      navrhId: null,
+    }
+    expect((await ulozDavkuDb(db(), davka, pouzivatelia.admin.id)).ok).toBe(true)
+    ako('rozpoctar')
+    const d = await detailZakazky(z.zakazkaId)
+    expect(d?.zmeny[0]).toMatchObject({ operacia: 'polozka.pridaj', predmet: 'Lišta prechodová zlatá', entit: 1 })
+    expect(textZmenyZakazky(d!.zmeny[0]!).text).toBe('Pridané položky · „Lišta prechodová zlatá“')
+    // položku zmažeme z DB (ako odstránenie) – predmet ostane z hodnoty v AuditLogu
+    await db().delete(polozka).where(eq(polozka.id, nova.id))
+    expect((await detailZakazky(z.zakazkaId))?.zmeny[0]?.predmet).toBe('Lišta prechodová zlatá')
   })
 })

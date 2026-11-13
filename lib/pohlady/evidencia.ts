@@ -270,6 +270,10 @@ export function textZmenyZakazky(z: {
   pole: string | null
   nova: string | null
   pocet: number
+  /** názov prvej položky / sekcie / výmery dávky (lib/data/evidencia) */
+  predmet?: string | null
+  /** počet rôznych položiek, sekcií a výmer v dávke */
+  entit?: number
 }): RiadokZmeny {
   let text: string
   if (z.operacia === 'zakazka.uprav') {
@@ -280,6 +284,8 @@ export function textZmenyZakazky(z: {
     else text = 'Upravené údaje zákazky'
   } else {
     text = (z.operacia && TEXTY_OPERACII[z.operacia]) || 'Zmena zákazky'
+    // čoho sa zmena rozpočtu týka – „Upravené položky · „Dlažba“ a ďalšie (2)“
+    if (z.predmet) text += ` · „${z.predmet}“${(z.entit ?? 1) > 1 ? ` a ďalšie (${(z.entit ?? 1) - 1})` : ''}`
   }
   const zdroj = ZDROJE[z.zdroj]
   return { text, kto: [formatujCas(z.kedy), z.kto, zdroj].filter(Boolean).join(' · ') }

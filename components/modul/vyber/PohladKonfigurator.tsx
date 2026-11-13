@@ -16,6 +16,7 @@ import {
   type KrokVyberu,
   type VybranyKrok,
 } from '@/lib/konfigurator/vyber'
+import { zmenaVPonuke } from '@/lib/pohlady/ponuka'
 import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -40,7 +41,7 @@ const PRAZDNE: readonly Polozka[] = []
  * Bez práva meniť (Čitateľ, odoslaná verzia) iba kroky a vybrané položky.
  */
 export function PohladKonfigurator() {
-  const { kod, upravy, krok, nastavKrok, dotaz, nastavDotaz, korenRef } = useKonfigurator()
+  const { kod, upravy, krok, nastavKrok, dotaz, nastavDotaz, korenRef, vykonaj } = useKonfigurator()
   const data = useDataVyberu()
   const idNadpisu = useId()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
@@ -78,6 +79,9 @@ export function PohladKonfigurator() {
   const dodavatelia = data.cennik?.dodavatelia ?? []
   const prazdnyModul = vm.pocetPoloziek === 0
   const bezCennika = data.cennik !== null && data.cennik.pocetPoloziek === 0
+  // vypnutý konfigurátor (Správa → „Zapnutý v novej zákazke“ alebo Ponuka): položky sa dajú vyberať, ale do ponuky
+  // nepôjdu – povie to a ponúkne zapnutie (tá istá operácia ako „Zapnúť“ na rozcestníku a prepínač v Ponuke)
+  const vypnuty = !modul.zapnuty
 
   return (
     // vlastný blok: lepkavý pás súhrnu sa drží iba v ňom (nie nad hlavičkou a lištou modulu); prvok s focusom sa
@@ -86,6 +90,20 @@ export function PohladKonfigurator() {
       data-rz="pohlad-konfigurator"
       className="[&_:is(a,button,input,select,textarea)]:scroll-mb-44 @tab:[&_:is(a,button,input,select,textarea)]:scroll-mb-28 @desk:[&_:is(a,button,input,select,textarea)]:scroll-mb-0"
     >
+      {vypnuty && (
+        <div data-rz="vypnuty-konfigurator" role="status" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-warn-soft px-4 py-2.5 text-sm text-warn-ink">
+          <span className="min-w-0 flex-1 basis-64 font-medium">Konfigurátor je v tejto zákazke vypnutý – jeho položky do ponuky pre klienta nepôjdu.</span>
+          {upravy && (
+            <button
+              type="button"
+              onClick={() => vykonaj(zmenaVPonuke(kod, true))}
+              className="inline-flex min-h-11 items-center rounded-xl bg-card px-3 text-[13px] font-semibold text-ink elev-card"
+            >
+              Zapnúť do ponuky
+            </button>
+          )}
+        </div>
+      )}
       <div
         data-rise
         className="mt-4 grid items-start gap-4 @lap:grid-cols-[15rem_minmax(0,1fr)] @desk:grid-cols-[16rem_minmax(0,1fr)_21rem]"
