@@ -5,7 +5,7 @@
  */
 import { norm } from '@/lib/kalkulacia'
 
-type Hladatelna = { nazov: string; kod: string | null; udaje: Readonly<Record<string, string>> }
+export type Hladatelna = { nazov: string; kod: string | null; udaje: Readonly<Record<string, string>> }
 
 /** Text, v ktorom sa hľadá (normalizovaný). */
 export function textHladania(p: Hladatelna): string {

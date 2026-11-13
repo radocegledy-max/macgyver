@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 
@@ -8,7 +8,8 @@ import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
  * Tlačidlá počas ukladania nie sú `disabled` (focus by spadol na `body`), ale `aria-disabled` a klik nič neurobí.
  *
  * Úprava riadku číselníka pod riadkom: polia, Uložiť / Zrušiť (Enter uloží, Esc zavrie a focus sa vráti na
- * „Upraviť“), stav riadku s jednou vetou, čo deaktivácia znamená, a tichý riadok hlásenia.
+ * „Upraviť“), stav riadku s jednou vetou, čo deaktivácia znamená, a tichý riadok hlásenia. S `onZmaz` aj „Zmazať“
+ * s potvrdením (iba nepoužitý záznam – použitý server odmietne a hláška vysvetlí, že ho treba deaktivovať).
  */
 export function EditorRiadku({
   nazov,
@@ -19,6 +20,8 @@ export function EditorRiadku({
   onPrepniAktivnu,
   popisStavu,
   hlasenie,
+  onZmaz,
+  coZmazat,
 }: {
   /** názov formulára pre čítačky („Úprava jednotky m²“) */
   nazov: string
@@ -31,8 +34,14 @@ export function EditorRiadku({
   /** čo znamená deaktivácia (pri aktívnej) alebo aktivácia (pri neaktívnej) */
   popisStavu: string
   hlasenie: Hlasenie | null
+  /** zmazanie záznamu (vynechané = záznam sa nedá zmazať, iba deaktivovať) */
+  onZmaz?: () => void
+  /** čo sa zmaže – do otázky potvrdenia („jednotku „pár““) */
+  coZmazat?: string
 }) {
   const formular = useRef<HTMLFormElement>(null)
+  const idPotvrdenia = useId()
+  const [potvrdit, setPotvrdit] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
   // focus do prvého poľa pri otvorení; po zatvorení (Uložiť, Zrušiť, Esc) späť na „Upraviť“ riadku, ak by inak
   // spadol na začiatok stránky
@@ -94,7 +103,35 @@ export function EditorRiadku({
           {aktivna ? 'Deaktivovať' : 'Aktivovať'}
         </Button>
         <p className="min-w-0 flex-1 basis-60 text-xs text-ink-2">{popisStavu}</p>
+        {onZmaz && !potvrdit && (
+          <Button variant="plain" size="md" aria-disabled={pracuje || undefined} onClick={() => !pracuje && setPotvrdit(true)} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+            Zmazať
+          </Button>
+        )}
       </div>
+      {onZmaz && potvrdit && (
+        <div role="alertdialog" aria-labelledby={idPotvrdenia} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
+          <p id={idPotvrdenia} className="text-sm font-semibold">
+            Zmazať {coZmazat ?? 'záznam'} natrvalo?
+          </p>
+          <p className="mt-1 text-sm">Dá sa iba, ak ho nič nepoužíva – inak ho deaktivujte.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              size="md"
+              autoFocus
+              onClick={() => {
+                setPotvrdit(false)
+                onZmaz()
+              }}
+            >
+              Zmazať natrvalo
+            </Button>
+            <Button variant="plain" size="md" onClick={() => setPotvrdit(false)}>
+              Nechať
+            </Button>
+          </div>
+        </div>
+      )}
     </>
   )
 }

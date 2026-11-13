@@ -13,6 +13,7 @@ import {
   dnesnyDatum,
   hladajVCenniku,
   hranicaStarejCeny,
+  jednotkaNovejVymery,
   jeMjVymery,
   jeStaraCena,
   klucPredmetu,
@@ -24,6 +25,7 @@ import {
   predajCennika,
   rezimCeny,
   rovnakaCena,
+  rovnakaJednotkaVymery,
   rovnakaMj,
   sekciaZakazky,
   udajeCennika,
@@ -202,6 +204,15 @@ describe('položka zákazky z cenníka', () => {
     expect(rovnakaMj('bm', 'm')).toBe(false)
     expect([znackaMj(' m2 '), znackaMj('sety'), znackaMj('ks')]).toEqual(['m²', 'set', 'ks'])
     expect([jeMjVymery('m²'), jeMjVymery('bm'), jeMjVymery('m'), jeMjVymery('ks'), jeMjVymery('')]).toEqual([true, true, true, false, false])
+    // „z výmery“: m a bm sú tá istá dĺžka, plocha s dĺžkou nie
+    expect([rovnakaJednotkaVymery('bm', 'm'), rovnakaJednotkaVymery('m', 'bm'), rovnakaJednotkaVymery('m²', 'm2'), rovnakaJednotkaVymery('bm', 'm2'), rovnakaJednotkaVymery('ks', 'm')]).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect([jednotkaNovejVymery('bm'), jednotkaNovejVymery(' m '), jednotkaNovejVymery('m²'), jednotkaNovejVymery('ks')]).toEqual(['bm', 'm', 'm2', 'm2'])
   })
 })
 

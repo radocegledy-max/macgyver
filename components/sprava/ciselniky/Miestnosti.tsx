@@ -2,7 +2,8 @@
 
 import { useCallback, useId, useState } from 'react'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { upravSablonuMiestnosti, zalozSablonuMiestnosti, zoradSablonyMiestnosti, zoznamSablonMiestnosti } from '@/lib/sprava/akcie'
+import type { DruhKonfliktu } from '@/lib/data/odpovede'
+import { upravSablonuMiestnosti, zalozSablonuMiestnosti, zmazSablonuMiestnosti, zoradSablonyMiestnosti, zoznamSablonMiestnosti } from '@/lib/sprava/akcie'
 import type { SablonaMiestnosti } from '@/lib/sprava/typy'
 import { sablonaMiestnostiSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
@@ -104,15 +105,15 @@ function UpravaMiestnosti({
     if (cerstva) setPolia({ kod: cerstva.kod, nazov: cerstva.nazov })
     setHlasenie({ druh: 'ok', text: 'Načítané znova. Ak treba, zmenu zopakujte.' })
   }
-  const chybaOdpovede = (v: { dovod: string; sprava: string }) => {
-    if (v.dovod === 'konflikt' && !/medzitým/.test(v.sprava)) {
+  const chybaOdpovede = (v: { dovod: string; sprava: string; konflikt?: DruhKonfliktu }) => {
+    if (v.konflikt === 'duplicita') {
       setHlasenie(null)
       return setChyby({ kod: v.sprava })
     }
     setHlasenie({
       druh: 'chyba',
       text: v.sprava,
-      akcia: v.dovod === 'konflikt' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
+      akcia: v.konflikt === 'subezna' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
     })
   }
 
@@ -139,6 +140,14 @@ function UpravaMiestnosti({
         if (!o.ok) return chybaOdpovede(o)
         setHlasenie(null)
         onHotovo(o.miestnosti, m.aktivna ? `Miestnosť „${m.kod}“ je deaktivovaná.` : `Miestnosť „${m.kod}“ je znova aktívna.`)
+      }}
+      coZmazat={`miestnosť „${m.kod}“`}
+      onZmaz={async () => {
+        setHlasenie({ druh: 'pracuje', text: 'Maže sa…' })
+        const o = await zmazSablonuMiestnosti(m.id, m.verziaRiadku)
+        if (!o.ok) return chybaOdpovede(o)
+        onHotovo(o.miestnosti, `Miestnosť „${m.kod}“ je zmazaná.`)
+        onZavri()
       }}
     >
       <PoleSpravy

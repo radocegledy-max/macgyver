@@ -46,7 +46,7 @@ export async function ulozDoCennikaDb(
   const p = m?.polozky.find((x) => x.id === vstup.polozkaId)
   if (!m || !p) throw new ChybaDat('neexistuje', 'Položka zákazky neexistuje – načítajte rozpočet znova.')
   const platnostOd = vstup.platnostOd?.trim() ? datumZTextu(vstup.platnostOd) : dnesnyDatum()
-  if (!platnostOd) throw new ChybaDat('neplatne', 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.')
+  if (!platnostOd) throw new ChybaDat('neplatne', 'Dátum platnosti zadajte v tvare D. M. RRRR, napríklad 1. 12. 2026.', { pole: 'platnostOd' })
   const [z] = await tx.select({ nazov: zakazka.nazov }).from(zakazka).where(eq(zakazka.id, stav.verzia.zakazkaId))
   const k: KontextZapisu = { ktoId, zdroj: 'rucne', operacia: 'cennik.zZakazky' }
 

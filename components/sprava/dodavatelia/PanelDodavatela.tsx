@@ -133,14 +133,14 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const odpoved = novy ? await zalozDodavatela(polia) : await upravDodavatela(d.id, polia, verzia)
     if (!odpoved.ok) {
-      if (odpoved.dovod === 'konflikt' && /už existuje/.test(odpoved.sprava)) {
+      if (odpoved.konflikt === 'duplicita') {
         setHlasenie(null)
         return setChyby({ nazov: odpoved.sprava })
       }
       return setHlasenie({
         druh: 'chyba',
         text: odpoved.sprava,
-        akcia: odpoved.dovod === 'konflikt' && !novy ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
+        akcia: odpoved.konflikt === 'subezna' && !novy ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
       })
     }
     onUlozeny(odpoved.dodavatel, novy ? `Dodávateľ „${odpoved.dodavatel.nazov}“ je pridaný.` : `Zmeny dodávateľa „${odpoved.dodavatel.nazov}“ sú uložené.`)
@@ -150,8 +150,14 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
   const prepniAktivny = async () => {
     if (!d || pracuje) return
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const v = await nastavAktivnehoDodavatela(d.id, !d.aktivny)
-    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
+    const v = await nastavAktivnehoDodavatela(d.id, !d.aktivny, verzia)
+    if (!v.ok) {
+      return setHlasenie({
+        druh: 'chyba',
+        text: v.sprava,
+        akcia: v.konflikt === 'subezna' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
+      })
+    }
     setVerzia(v.dodavatel.verziaRiadku)
     setHlasenie({ druh: 'ok', text: v.dodavatel.aktivny ? 'Dodávateľ je znova aktívny.' : 'Dodávateľ je deaktivovaný.' })
     onUlozeny(v.dodavatel, v.dodavatel.aktivny ? `Dodávateľ „${v.dodavatel.nazov}“ je znova aktívny.` : `Dodávateľ „${v.dodavatel.nazov}“ je deaktivovaný.`)

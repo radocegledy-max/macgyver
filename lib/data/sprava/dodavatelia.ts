@@ -89,7 +89,7 @@ async function overNazov(tx: DbAleboTransakcia, nazov: string, okrem?: string): 
     .select({ id: dodavatel.id })
     .from(dodavatel)
     .where(okrem ? and(sql`lower(${dodavatel.nazov}) = lower(${nazov})`, ne(dodavatel.id, okrem)) : sql`lower(${dodavatel.nazov}) = lower(${nazov})`)
-  if (x) throw new ChybaDat('konflikt', `Dodávateľ „${nazov}“ už existuje.`)
+  if (x) throw new ChybaDat('konflikt', `Dodávateľ „${nazov}“ už existuje.`, { pole: 'nazov', konflikt: 'duplicita' })
 }
 
 export async function zalozDodavatelaDb(tx: DbAleboTransakcia, v: Omit<Required<VstupDodavatela>, 'predvolenyRabat'> & { predvolenyRabat?: Cislo | null }, k: KontextZapisu): Promise<string> {
@@ -131,9 +131,16 @@ export async function upravDodavatelaDb(
 }
 
 /** Deaktivuje / znova aktivuje dodávateľa (položky cenníka ho ďalej majú). */
-export async function nastavAktivnehoDodavatelaDb(tx: DbAleboTransakcia, id: string, aktivny: boolean, k: KontextZapisu): Promise<void> {
-  const [r] = await tx.select({ aktivny: dodavatel.aktivny }).from(dodavatel).where(eq(dodavatel.id, id)).for('update')
+export async function nastavAktivnehoDodavatelaDb(
+  tx: DbAleboTransakcia,
+  id: string,
+  aktivny: boolean,
+  k: KontextZapisu,
+  ocakavanaVerzia?: number,
+): Promise<void> {
+  const [r] = await tx.select().from(dodavatel).where(eq(dodavatel.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Dodávateľ neexistuje.')
+  await overVerziu(tx, r, ocakavanaVerzia, `Dodávateľa „${r.nazov}“`)
   if (r.aktivny === aktivny) return
   await tx.update(dodavatel).set({ aktivny, zmenilId: k.ktoId }).where(eq(dodavatel.id, id))
   await zapisAudit(tx, [zaznamSpravy(k, 'dodavatel', id, 'aktivny', r.aktivny, aktivny)])

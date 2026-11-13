@@ -28,7 +28,7 @@ import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { dodavatel, katalogCena, katalogPolozka, mernaJednotka, sablonaSekcie } from '@/lib/db/schema'
 import type { Cislo } from '@/lib/kalkulacia'
-import { fcislo, fpr, norm, pct } from '@/lib/kalkulacia/format'
+import { fcislo, fd, fpr, norm, pct } from '@/lib/kalkulacia/format'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import type { NahladImportuCennika, PolozkaCennika, RiadokImportuNovy, RiadokImportuZmeneny, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
@@ -573,7 +573,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     let cena: ZaznamCeny | null = null
     if (novaCena && (novaCena.nakupMj !== null || novaCena.cennikovaCena !== null) && !rovnakaCena(zakladAktualnej, novaCena)) {
       cena = zaznamCeny(novaCena, (z.dodavatelId === undefined ? polozka.dodavatelId : z.dodavatelId) ?? null)
-      rozdiel.push({ pole: 'cena', popis: `Cena (od ${platnostOd})`, stara: suhrnCenyText(zakladAktualnej), nova: suhrnCenyText(novaCena) })
+      rozdiel.push({ pole: 'cena', popis: `Cena (od ${fd(platnostOd)})`, stara: suhrnCenyText(zakladAktualnej), nova: suhrnCenyText(novaCena) })
     }
     if (rozdiel.length === 0) {
       bezZmeny.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov })

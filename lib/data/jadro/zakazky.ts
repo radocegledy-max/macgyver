@@ -33,11 +33,24 @@ import { nacitajRiadkyVerzii, vlozPoKusoch, vlozRiadky } from './riadky'
 export const VZOR_ZAKAZKA_ID = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
 export const NAZOV_VZORU = 'VZOR – s klimatizáciami'
 
-/** Chyba, ktorú má vidieť používateľ (slovenská hláška bez vnútorných detailov). */
+/**
+ * Druh konfliktu: `duplicita` = taký záznam už je (názov, kód, značka), `subezna` = záznam medzitým zmenil niekto iný
+ * (obrazovka ponúkne „Načítať znova“).
+ */
+export type DruhKonfliktu = 'duplicita' | 'subezna'
+
+/** Podrobnosti chyby pre obrazovku: `pole` = vstup, ku ktorému hláška patrí (napr. `kod`, `cena.nakupMj`). */
+export type DetailChyby = { pole?: string; konflikt?: DruhKonfliktu }
+
+/** Kto naposledy zmenil záznam bez používateľa (naplnenie Správy, import, migrácia). */
+export const KTO_SYSTEM = 'systém (naplnenie / import)'
+
+/** Chyba, ktorú má vidieť používateľ (slovenská hláška bez vnútorných detailov), voliteľne s poľom a druhom konfliktu. */
 export class ChybaDat extends Error {
   constructor(
     readonly dovod: 'neexistuje' | 'zamknute' | 'neplatne' | 'konflikt',
     sprava: string,
+    readonly detail: DetailChyby = {},
   ) {
     super(sprava)
     this.name = 'ChybaDat'
@@ -488,7 +501,7 @@ export async function upravZakazkuDb(
   const [z] = await tx.select().from(zakazka).where(eq(zakazka.id, zakazkaId)).for('update')
   if (!z) throw new ChybaDat('neexistuje', 'Zákazka neexistuje.')
   if (ocakavanaVerzia !== undefined && z.verziaRiadku !== ocakavanaVerzia) {
-    throw new ChybaDat('konflikt', 'Zákazku medzitým zmenil niekto iný. Načítajte ju znova.')
+    throw new ChybaDat('konflikt', 'Zákazku medzitým zmenil niekto iný. Načítajte ju znova.', { konflikt: 'subezna' })
   }
   const k: KontextAuditu = { ktoId, zakazkaId, verziaId: null, zdroj: 'rucne', operacia: 'zakazka.uprav' }
   const zaznamy: ZaznamAuditu[] = []

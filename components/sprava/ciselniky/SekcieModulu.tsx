@@ -2,8 +2,9 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import type { DruhKonfliktu } from '@/lib/data/odpovede'
 import { plural } from '@/lib/kalkulacia/format'
-import { upravSablonuSekcie, zalozSablonuSekcie, zoradSablonySekcii, zoznamSablonSekcii } from '@/lib/sprava/akcie'
+import { upravSablonuSekcie, zalozSablonuSekcie, zmazSablonuSekcie, zoradSablonySekcii, zoznamSablonSekcii } from '@/lib/sprava/akcie'
 import type { SablonaSekcie } from '@/lib/sprava/typy'
 import { sablonaSekcieSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
@@ -123,11 +124,11 @@ function UpravaSekcie({
     setNazov(v.sablony.find((x) => x.id === s.id)?.nazov ?? nazov)
     setHlasenie({ druh: 'ok', text: 'Načítané znova. Ak treba, zmenu zopakujte.' })
   }
-  const chybaOdpovede = (v: { dovod: string; sprava: string }) =>
+  const chybaOdpovede = (v: { dovod: string; sprava: string; konflikt?: DruhKonfliktu }) =>
     setHlasenie({
       druh: 'chyba',
       text: v.sprava,
-      akcia: v.dovod === 'konflikt' && /medzitým/.test(v.sprava) ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
+      akcia: v.konflikt === 'subezna' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined,
     })
 
   return (
@@ -148,7 +149,7 @@ function UpravaSekcie({
         setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
         const o = await upravSablonuSekcie(s.id, { nazov }, s.verziaRiadku)
         if (!o.ok) {
-          if (o.dovod === 'konflikt' && !/medzitým/.test(o.sprava)) {
+          if (o.konflikt === 'duplicita') {
             setHlasenie(null)
             return setChyba(o.sprava)
           }
@@ -165,6 +166,19 @@ function UpravaSekcie({
         setHlasenie(null)
         onHotovo(o.sablony, s.aktivna ? `Sekcia „${s.nazov}“ je deaktivovaná.` : `Sekcia „${s.nazov}“ je znova aktívna.`)
       }}
+      // krok bez položiek cenníka sa dá zmazať (sekcie existujúcich zákaziek sú ich kópie a ostanú)
+      {...(s.pocetPoloziek === 0
+        ? {
+            coZmazat: `sekciu „${s.nazov}“`,
+            onZmaz: async () => {
+              setHlasenie({ druh: 'pracuje', text: 'Maže sa…' })
+              const o = await zmazSablonuSekcie(s.id, s.verziaRiadku)
+              if (!o.ok) return chybaOdpovede(o)
+              onHotovo(o.sablony, `Sekcia „${s.nazov}“ je zmazaná. Existujúce zákazky ju majú ďalej.`)
+              onZavri()
+            },
+          }
+        : {})}
     >
       <PoleSpravy
         popis="Názov sekcie"

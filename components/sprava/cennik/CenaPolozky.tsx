@@ -15,6 +15,9 @@ import { chybyCeny, nahladCeny, poleHlaskyServera, prazdnaCena, vstupCeny, type 
 import { NADPIS_BLOKU, PoleCennika } from './polia'
 import { cenaMj, textPrirazky, textRabatu, textZdroja } from './stav'
 
+/** Polia formulára novej ceny (chyba servera k nim patrí pri poli). */
+const POLIA_CENY: ReadonlySet<string> = new Set(['nakupMj', 'cennikovaCena', 'rabat', 'platnostOd', 'zdrojPopis'])
+
 /** Súhrn platnej ceny: predaj veľkým písmom, pod ním nákup, cenník s rabatom a odkedy platí; bez ceny výrazne. */
 export function SuhrnCeny({ p }: { p: PolozkaCennika }) {
   if (p.cena === null || p.rezim === 'bezCeny') {
@@ -201,9 +204,10 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa nová cena…' })
     const v = await novaCenaPolozky(p.id, vstupCeny(f))
     if (!v.ok) {
-      const pole = poleHlaskyServera(v.sprava)
-      if (pole?.startsWith('cena.')) {
-        setChyby({ [pole.slice(5)]: v.sprava })
+      // pole z odpovede je pole novej ceny (`nakupMj` …); staršia odpoveď bez neho podľa textu (`cena.nakupMj`)
+      const pole = v.pole ?? poleHlaskyServera(v.sprava)?.replace(/^cena\./, '')
+      if (pole && POLIA_CENY.has(pole)) {
+        setChyby({ [pole]: v.sprava })
         setHlasenie(null)
       } else setHlasenie({ druh: 'chyba', text: v.sprava })
       return

@@ -3,7 +3,7 @@
  * `zoznamCennika` / `exportCennika`, počty pri filtroch z celého cenníka (každý filter počíta s ostatnými zvolenými),
  * možnosti sekcií podľa šablóny, skupiny strany (konfigurátor → sekcia) a texty obrazovky.
  */
-import { klucSekcie, zhodaHladania, type ZdrojCenyCennika } from '@/lib/cennik'
+import { klucSekcie, klucSkupiny, type PocetSekcie, type ZdrojCenyCennika, type ZobrazenieCennika as ZobrazenieCennikaPoctov } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
@@ -12,13 +12,13 @@ import type { CenaPolozkyCennika, PolozkaCennika, SablonaSekcie, Strana } from '
 
 /** Šablóna sekcie, ako ju obrazovka potrebuje (bez verzie a počtov). */
 export type SekciaSablony = Pick<SablonaSekcie, 'id' | 'modulKod' | 'nazov' | 'poradie' | 'aktivna'>
-import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
+import type { VstupFiltraCennika, VstupFiltraPoctov } from '@/lib/sprava/vstupy'
 
 /** Položiek na stranu (dátová vrstva dovolí 1–500). */
 export const NA_STRANU = 50
 
 /** Ktoré položky zoznam ukazuje: aktívne, aktívne bez ceny, archivované. */
-export type ZobrazenieCennika = 'aktivne' | 'bezCeny' | 'archivovane'
+export type ZobrazenieCennika = ZobrazenieCennikaPoctov
 
 export const ZOBRAZENIA: readonly { kluc: ZobrazenieCennika; nazov: string }[] = [
   { kluc: 'aktivne', nazov: 'Aktívne' },
@@ -136,6 +136,11 @@ export function filterZoStavu(s: StavCennika, naStranu: number = NA_STRANU): Vst
   }
 }
 
+/** Filter pre `poctyCennika` (počty pri filtroch) zo stavu – bez strany a panelu. */
+export function filterPoctovZoStavu(s: StavCennika): VstupFiltraPoctov {
+  return { modul: s.modul, sekcia: s.modul === null ? null : s.sekcia, dodavatel: s.dodavatel, zobrazenie: s.zobrazenie, hladat: s.hladat }
+}
+
 /** Filter pre `exportCennika` (všetky strany aktuálneho filtra). */
 export function filterExportu(s: StavCennika): VstupFiltraCennika {
   const filter = filterZoStavu(s)
@@ -148,99 +153,10 @@ export function filterExportu(s: StavCennika): VstupFiltraCennika {
 // Počty pri filtroch
 // ---------------------------------------------------------------------------------------------------------------
 
-export type PolozkaFiltra = Pick<PolozkaCennika, 'nazov' | 'kod' | 'udaje' | 'modulKod' | 'sekcia' | 'dodavatel' | 'aktivna' | 'rezim'>
-
-type Rozmer = 'zobrazenie' | 'modul' | 'sekcia' | 'dodavatel' | 'hladat'
-
-function sedi(p: PolozkaFiltra, s: StavCennika, okrem: readonly Rozmer[] = []): boolean {
-  if (!okrem.includes('zobrazenie')) {
-    if (s.zobrazenie === 'archivovane' ? p.aktivna : !p.aktivna) return false
-    if (s.zobrazenie === 'bezCeny' && p.rezim !== 'bezCeny') return false
-  }
-  if (!okrem.includes('modul') && s.modul !== null && p.modulKod !== s.modul) return false
-  if (!okrem.includes('sekcia') && s.modul !== null && s.sekcia !== null && klucSekcie(p.sekcia) !== klucSekcie(s.sekcia)) return false
-  if (!okrem.includes('dodavatel') && s.dodavatel !== null) {
-    if (s.dodavatel === 'bez' ? p.dodavatel !== null : p.dodavatel?.id !== s.dodavatel) return false
-  }
-  if (!okrem.includes('hladat') && !zhodaHladania(p, s.hladat)) return false
-  return true
-}
-
-/** Kľúč skupiny zoznamu (konfigurátor + sekcia). */
-export function klucSkupiny(modulKod: string | null, sekcia: string): string {
-  return `${modulKod ?? ''}\u0000${klucSekcie(sekcia)}`
-}
-
-export type PocetSekcie = { kluc: string; nazov: string; pocet: number }
-
-export type PoctyFiltrov = {
-  /** Aktívne / Bez ceny / Archivované pri ostatných filtroch */
-  zobrazenie: Record<ZobrazenieCennika, number>
-  /** kód konfigurátora → počet (bez ohľadu na zvolený konfigurátor a sekciu) */
-  moduly: Record<string, number>
-  spoluModuly: number
-  /** sekcie zvoleného konfigurátora s počtom (bez ohľadu na zvolenú sekciu); bez konfigurátora prázdne */
-  sekcie: PocetSekcie[]
-  spoluSekcie: number
-  /** id dodávateľa (alebo 'bez') → počet (bez ohľadu na zvoleného dodávateľa) */
-  dodavatelia: Record<string, number>
-  spoluDodavatelia: number
-  /** kľúč skupiny (`klucSkupiny`) → počet položiek pri celom filtri – hlavičky sekcií v zozname */
-  skupiny: Record<string, number>
-  /** položky pri celom filtri */
-  spolu: number
-}
-
-const pridaj = (o: Record<string, number>, k: string) => {
-  o[k] = (o[k] ?? 0) + 1
-}
-
-/**
- * Počty pri filtroch z celého cenníka (aj archivovaného): každý filter ukazuje, koľko položiek by zostalo, keby sa
- * zvolila jeho hodnota a ostatné filtre ostali (konfigurátor ignoruje aj sekciu, ktorá od neho závisí).
- */
-export function poctyFiltrov(polozky: readonly PolozkaFiltra[], s: StavCennika): PoctyFiltrov {
-  const out: PoctyFiltrov = {
-    zobrazenie: { aktivne: 0, bezCeny: 0, archivovane: 0 },
-    moduly: {},
-    spoluModuly: 0,
-    sekcie: [],
-    spoluSekcie: 0,
-    dodavatelia: {},
-    spoluDodavatelia: 0,
-    skupiny: {},
-    spolu: 0,
-  }
-  const sekcie = new Map<string, PocetSekcie>()
-  for (const p of polozky) {
-    if (sedi(p, s, ['zobrazenie'])) {
-      if (p.aktivna) out.zobrazenie.aktivne += 1
-      else out.zobrazenie.archivovane += 1
-      if (p.aktivna && p.rezim === 'bezCeny') out.zobrazenie.bezCeny += 1
-    }
-    if (sedi(p, s, ['modul', 'sekcia'])) {
-      pridaj(out.moduly, p.modulKod ?? '')
-      out.spoluModuly += 1
-    }
-    if (s.modul !== null && sedi(p, s, ['sekcia'])) {
-      const kluc = klucSekcie(p.sekcia)
-      const x = sekcie.get(kluc) ?? { kluc, nazov: p.sekcia.trim(), pocet: 0 }
-      x.pocet += 1
-      sekcie.set(kluc, x)
-      out.spoluSekcie += 1
-    }
-    if (sedi(p, s, ['dodavatel'])) {
-      pridaj(out.dodavatelia, p.dodavatel?.id ?? 'bez')
-      out.spoluDodavatelia += 1
-    }
-    if (sedi(p, s)) {
-      pridaj(out.skupiny, klucSkupiny(p.modulKod, p.sekcia))
-      out.spolu += 1
-    }
-  }
-  out.sekcie = [...sekcie.values()]
-  return out
-}
+// počty pri filtroch počíta server (`poctyCennika`) tou istou čistou funkciou – obrazovka ich typy a kľúč skupiny
+// berie odtiaľ (pôvodné mená ostávajú)
+export { klucSkupiny, poctyFiltrov } from '@/lib/cennik'
+export type { PocetSekcie, PoctyFiltrov, PolozkaFiltra } from '@/lib/cennik'
 
 /** Počty skupín iba pre skupiny, ktoré sú na strane (menej údajov do prehliadača). */
 export function poctySkupinStrany(pocty: Readonly<Record<string, number>>, polozky: readonly Pick<PolozkaCennika, 'modulKod' | 'sekcia'>[]): Record<string, number> {

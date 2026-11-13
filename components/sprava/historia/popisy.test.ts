@@ -14,6 +14,7 @@ const zaznam = (z: Partial<ZaznamHistorie>): ZaznamHistorie => ({
   verziaCislo: null,
   entita: 'polozka',
   entitaId: 'a',
+  nazovEntity: null,
   pole: null,
   stara: null,
   nova: null,
@@ -65,6 +66,19 @@ describe('polia a hodnoty', () => {
     expect(hodnotaHistorie('nastavenie_modulu', 'skryty', true)).toBe('áno')
     expect(hodnotaHistorie('dodavatel', 'aktivny', false)).toBe('nie')
     expect(hodnotaHistorie('katalog_polozka', 'mj', 'm2')).toBe('m²')
+    // predvolené texty konfigurátora a pravidlá cien čitateľne, nie „2 záznamy“ ani technický kľúč
+    expect(popisPola('nastavenie_modulu', 'predvolenePlatby')).toBe('Predvolené splátky')
+    expect(t(hodnotaHistorie('nastavenie_modulu', 'predvolenePlatby', [{ podiel: '0.5', udalost: 'po podpise ZoD' }, { podiel: '0.5', udalost: '' }]))).toBe(
+      '50,0 % po podpise ZoD, 50,0 %',
+    )
+    expect(hodnotaHistorie('nastavenie_modulu', 'predvolenePlatby', [])).toBe('bez splátok')
+    expect(hodnotaHistorie('nastavenie_modulu', 'predvolenePoznamky', ['Bez demontáže.', 'Cena platí 30 dní.'])).toBe('Bez demontáže. · Cena platí 30 dní.')
+    expect(hodnotaHistorie('nastavenie_modulu', 'predvolenePoznamky', [])).toBe('—')
+    expect(hodnotaHistorie('nastavenie_modulu', 'predvolenyTermin', { rezim: 'dohodou', text: 'cca 5 týždňov' })).toBe('cca 5 týždňov')
+    expect(hodnotaHistorie('nastavenie_modulu', 'predvolenyTermin', { rezim: 'dohodou', text: '' })).toBe('dohodou')
+    expect(popisPola('nastavenia', 'staraCenaMesiacov')).toBe('Upozornenie na starú cenu')
+    expect(t(hodnotaHistorie('nastavenia', 'staraCenaMesiacov', 6))).toBe('po 6 mesiacoch')
+    expect(t(hodnotaHistorie('dodavatel', 'predvolenyRabat', '0.1'))).toBe('10,0 %')
     expect(hodnotaHistorie('katalog_polozka', 'modulKod', 'stavba-praca')).toBe('Stavba – práca')
     expect(hodnotaHistorie('zakazka', 'stav', 'schvalene')).toBe('Schválená')
     expect(hodnotaHistorie('pouzivatel', 'rola', 'rozpoctar')).toBe('Rozpočtár')
@@ -105,7 +119,7 @@ describe('predmet a riadok histórie', () => {
       zaznam({
         zdroj: 'ai',
         spatZnova: 'spat',
-        zakazka: { id: 'z1', nazov: 'Byt Ružinov' },
+        zakazka: { id: 'z1', nazov: 'Byt Ružinov', cislo: '2026-004' },
         verziaCislo: 2,
         operacia: 'polozka.uprav',
         pole: 'mnozstvo',
@@ -114,7 +128,7 @@ describe('predmet a riadok histórie', () => {
       }),
     )
     expect(r).toMatchObject({ kedy: '12. 11. 2026 o 21:05', kto: 'Eva Nováková', zdroj: 'AI', spatZnova: 'Späť', co: 'Upravená položka', pole: 'Množstvo', predmet: null })
-    expect(r.zakazka).toEqual({ id: 'z1', text: 'Byt Ružinov · verzia 2' })
+    expect(r.zakazka).toEqual({ id: 'z1', text: '2026-004 · Byt Ružinov · verzia 2' })
     expect([t(r.stara), t(r.nova)]).toEqual(['12,5', '14'])
   })
 
@@ -128,7 +142,7 @@ describe('predmet a riadok histórie', () => {
 
 describe('druh predmetu a zmazaná zákazka', () => {
   it('iná entita v dávke operácie dostane druh; hlavná entita nie', () => {
-    const sekcia = riadokHistorie(zaznam({ operacia: 'zakazka.zaloz', entita: 'sekcia', zakazka: { id: 'z', nazov: 'Byt' }, nova: { nazov: 'Práca' } }))
+    const sekcia = riadokHistorie(zaznam({ operacia: 'zakazka.zaloz', entita: 'sekcia', zakazka: { id: 'z', nazov: 'Byt', cislo: '' }, nova: { nazov: 'Práca' } }))
     expect(sekcia.co).toBe('Založená zákazka')
     expect(sekcia.predmet).toBe('Sekcia: Práca')
     expect(riadokHistorie(zaznam({ operacia: 'zakazka.zaloz', entita: 'zakazka', nova: { nazov: 'Byt' } })).predmet).toBe('Byt')
@@ -146,11 +160,14 @@ describe('filter druhu zmeny a stránkovanie', () => {
   it('iba druhy, ktoré v AuditLogu sú, zoskupené', () => {
     const s = dostupneDruhy(['polozka.uprav', 'seed', 'cennik.cena', 'cennik.zaloz', 'sprava.naplnenie', 'dodavatel.zaloz'])
     expect(s.map((x) => [x.skupina, x.druhy.map((d) => d.kluc)])).toEqual([
-      ['Rozpočet zákazky', ['polozky']],
+      // celý rozpočet jedným druhom (stačí jedna operácia rozpočtu), aj po častiach
+      ['Rozpočet zákazky', ['rozpocet', 'polozky']],
       ['Správa', ['cennik', 'dodavatelia']],
       ['Systém', ['naplnenie', 'seed']],
     ])
     expect(druhZmeny('cennik')?.operacia).toBe('cennik.')
+    expect(druhZmeny('rozpocet')?.operacie).toEqual(['polozka.', 'sekcia.', 'vymera.', 'modul.', 'rozpocet.'])
+    expect(dostupneDruhy(['vymera.uprav']).map((x) => x.druhy.map((d) => d.kluc))).toEqual([['rozpocet', 'vymery']])
     expect(druhZmeny('nie')).toBeNull()
     expect(dostupneDruhy([])).toEqual([])
   })

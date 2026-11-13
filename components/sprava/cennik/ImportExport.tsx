@@ -11,7 +11,7 @@ import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { noviDodavateliaImportu, textVysledkuImportu } from './formular'
 import { NADPIS_BLOKU } from './polia'
-import { nazovModulu } from './stav'
+import { cenaMj, nazovModulu, textRabatu } from './stav'
 
 /** Stiahne súbor z odpovede servera (base64) cez dočasný odkaz – prehliadač ho uloží ako prílohu. */
 export function stiahniSubor(s: SuborNaStiahnutie, nazov: string = s.nazov): void {
@@ -332,7 +332,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
                 · {nazovModulu(r.modulKod)}
                 {r.sekcia ? ` · ${r.sekcia}` : ''}
                 {r.mj ? ` · ${mjL(r.mj)}` : ''}
-                {r.cena === null ? ' · bez ceny' : ''}
+                {/* cena, ako ju import prečítal – kontrola desatinnej čiarky a stĺpcov ešte pred použitím */}
+                {r.cena === null
+                  ? ' · bez ceny'
+                  : r.cena.cennikovaCena !== null
+                    ? ` · cenník ${cenaMj(r.cena.cennikovaCena)}${textRabatu(r.cena.rabat) ? ` ${textRabatu(r.cena.rabat)}` : ''}`
+                    : ` · nákup ${cenaMj(r.cena.nakupMj)}`}
               </span>
               {r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
               {r.upozornenia.map((u) => (

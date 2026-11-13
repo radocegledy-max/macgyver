@@ -3,12 +3,37 @@
  * typ operácie – presne alebo predponou „cennik.“, entita, zdroj) a hodnoty pre filtre. Bez kontroly oprávnení
  * (iba Admin – lib/sprava/akcie.ts). Osobné údaje klienta v AuditLogu nie sú (lib/data/jadro/zakazky.ts).
  */
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { auditLog, pouzivatel, verziaRozpoctu, zakazka } from '@/lib/db/schema'
+import { modulPodlaKodu } from '@/lib/moduly'
 import type { FiltreHistorie, Strana, ZaznamHistorie } from '@/lib/sprava/typy'
 import type { FilterHistorie } from '@/lib/sprava/vstupy'
 import { jsonbAkoText } from '../jadro/audit'
+
+/** Operácia presne, alebo s bodkou na konci predpona („cennik.“ = všetky operácie cenníka). */
+function podmienkaOperacie(operacia: string): SQL {
+  return operacia.endsWith('.') ? sql`${auditLog.operacia} like ${`${operacia.replace(/[\\%_]/g, '\\$&')}%`}` : eq(auditLog.operacia, operacia)
+}
+
+/**
+ * Názov entity záznamu, ak ešte existuje (jeden poddotaz podľa typu entity, iba pre riadky strany). Položka a sekcia
+ * zákazky podľa id riadku, výmera podľa kódu v rámci verzie záznamu, sekcia konfigurátora aj s konfigurátorom.
+ */
+const nazovEntitySql = sql<string | null>`case ${auditLog.entita}
+  when 'polozka' then (select nullif(p.predmet, '') from polozka p where p.id::text = ${auditLog.entitaId})
+  when 'sekcia' then (select s.nazov from sekcia s where s.id::text = ${auditLog.entitaId})
+  when 'vymera' then (select v.nazov from vymera v where v.kod = ${auditLog.entitaId} and v.verzia_id = ${auditLog.verziaId} limit 1)
+  when 'katalog_polozka' then (select k.nazov from katalog_polozka k where k.id::text = ${auditLog.entitaId})
+  when 'dodavatel' then (select d.nazov from dodavatel d where d.id::text = ${auditLog.entitaId})
+  when 'sablona_miestnosti' then (select btrim(m.kod || ' ' || m.nazov) from sablona_miestnosti m where m.id::text = ${auditLog.entitaId})
+  when 'zakazka' then (select z.nazov from zakazka z where z.id::text = ${auditLog.entitaId})
+  when 'pouzivatel' then (select u.meno from pouzivatel u where u.id = ${auditLog.entitaId})
+  else null end`
+
+/** Sekcia konfigurátora: názov a kód konfigurátora (názov konfigurátora doplní stránka z lib/moduly). */
+const sekciaSablonySql = sql<string | null>`case when ${auditLog.entita} = 'sablona_sekcie'
+  then (select s.nazov || chr(31) || s.modul_kod from sablona_sekcie s where s.id::text = ${auditLog.entitaId}) end`
 
 function podmienky(f: FilterHistorie): SQL | undefined {
   const p: SQL[] = []
@@ -16,15 +41,22 @@ function podmienky(f: FilterHistorie): SQL | undefined {
   if (f.ktoId) p.push(eq(auditLog.ktoId, f.ktoId))
   if (f.od) p.push(sql`${auditLog.kedy} >= (${f.od}::date::timestamp at time zone 'Europe/Bratislava')`)
   if (f.do) p.push(sql`${auditLog.kedy} < ((${f.do}::date + 1)::timestamp at time zone 'Europe/Bratislava')`)
-  if (f.operacia) {
-    p.push(f.operacia.endsWith('.') ? sql`${auditLog.operacia} like ${`${f.operacia.replace(/[\\%_]/g, '\\$&')}%`}` : eq(auditLog.operacia, f.operacia))
-  }
+  if (f.operacia) p.push(podmienkaOperacie(f.operacia))
+  if (f.operacie) p.push(or(...f.operacie.map(podmienkaOperacie)) as SQL)
+  if (f.mimoZakaziek) p.push(isNull(auditLog.zakazkaId))
   if (f.entita) p.push(eq(auditLog.entita, f.entita))
   if (f.zdroj) p.push(eq(auditLog.zdroj, f.zdroj))
   return p.length ? and(...p) : undefined
 }
 
 const zJsonu = (text: string | null): unknown => (text === null ? null : JSON.parse(text))
+
+/** „Práce búracie · Stavba – práca“ zo „názov␟kód“ (oddeľovač U+001F; null = nie je sekcia konfigurátora alebo už neexistuje). */
+function nazovSekcieSablony(x: string | null): string | null {
+  if (!x) return null
+  const [nazov = '', kod = ''] = x.split('\u001f')
+  return `${nazov} · ${modulPodlaKodu(kod)?.nazov ?? kod}`
+}
 
 /** Záznamy AuditLogu (najnovšie prvé) s menom, zákazkou a číslom verzie; stránkovanie. */
 export async function historiaZmienDb(tx: DbAleboTransakcia, f: FilterHistorie): Promise<Strana<ZaznamHistorie>> {
@@ -40,7 +72,10 @@ export async function historiaZmienDb(tx: DbAleboTransakcia, f: FilterHistorie):
       nova: jsonbAkoText(auditLog.novaHodnota),
       ktoMeno: pouzivatel.name,
       zakazkaNazov: zakazka.nazov,
+      zakazkaCislo: zakazka.cislo,
       cisloVerzie: verziaRozpoctu.cislo,
+      nazovEntity: nazovEntitySql,
+      sekciaSablony: sekciaSablonySql,
     })
     .from(auditLog)
     .leftJoin(pouzivatel, eq(pouzivatel.id, auditLog.ktoId))
@@ -57,10 +92,11 @@ export async function historiaZmienDb(tx: DbAleboTransakcia, f: FilterHistorie):
         kedy: r.a.kedy.toISOString(),
         kto: r.a.ktoId ? { id: r.a.ktoId, meno: r.ktoMeno ?? 'Neznámy používateľ' } : null,
         zdroj: r.a.zdroj,
-        zakazka: r.a.zakazkaId ? { id: r.a.zakazkaId, nazov: r.zakazkaNazov ?? '' } : null,
+        zakazka: r.a.zakazkaId ? { id: r.a.zakazkaId, nazov: r.zakazkaNazov ?? '', cislo: r.zakazkaCislo ?? '' } : null,
         verziaCislo: r.cisloVerzie ?? null,
         entita: r.a.entita,
         entitaId: r.a.entitaId,
+        nazovEntity: nazovSekcieSablony(r.sekciaSablony) ?? r.nazovEntity ?? null,
         pole: r.a.pole,
         stara: zJsonu(r.stara),
         nova: zJsonu(r.nova),
@@ -85,7 +121,10 @@ export async function filtreHistorieDb(tx: DbAleboTransakcia): Promise<FiltreHis
     .selectDistinct({ id: pouzivatel.id, meno: pouzivatel.name })
     .from(auditLog)
     .innerJoin(pouzivatel, eq(pouzivatel.id, auditLog.ktoId))
-  const zakazky = await tx.selectDistinct({ id: zakazka.id, nazov: zakazka.nazov }).from(auditLog).innerJoin(zakazka, eq(zakazka.id, auditLog.zakazkaId))
+  const zakazky = await tx
+    .selectDistinct({ id: zakazka.id, nazov: zakazka.nazov, cislo: zakazka.cislo })
+    .from(auditLog)
+    .innerJoin(zakazka, eq(zakazka.id, auditLog.zakazkaId))
   const sk = (a: string, b: string) => a.localeCompare(b, 'sk')
   return {
     operacie: operacie.map((r) => r.x as string).sort(sk),
