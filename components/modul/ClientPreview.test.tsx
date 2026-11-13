@@ -29,7 +29,9 @@ describe('ClientPreview (Main:625–660)', () => {
     expect(t).toContain('Termín Termín bude určený vzájomnou dohodou.')
     expect(t).toContain('50 % po podpise ZoD – 5 469,55 €')
     expect(html).toContain('role="status"')
-    expect(html).toContain('class="mx-auto mt-6 max-w-[940px] rounded-3xl bg-card p-5 elev-card @tab:p-10"')
+    // pokojný vzhľad Konceptu 3: biela plocha s rámikom, bez tieňa a farieb skupín
+    expect(html).toContain('class="mx-auto max-w-[940px] rounded-card bg-card p-5 ramik @tab:p-10 mt-6"')
+    expect(html).not.toMatch(/elev-card|data-g=|font-display/)
     expect(html).not.toContain(DOLOZKA_PRENESENIA)
   })
 

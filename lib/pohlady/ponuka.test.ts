@@ -2,10 +2,29 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { vzorovaZakazkaZExcelu } from '@/lib/import'
 import { vypocitajZakazku, type Rozpocet } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { NB } from '@/lib/kalkulacia/format'
-import { aplikujDavku } from '@/lib/operacie'
+import { eur, NB } from '@/lib/kalkulacia/format'
+import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { citajSubor } from '@/lib/testy/data'
-import { ADRESA_XLSX, adresaPdf, adresaPdfVerzie, obsahPonuky, popisModulovPonuky, textPoctuVPonuke, zmenaVPonuke } from './ponuka'
+import {
+  ADRESA_NAHLADU,
+  ADRESA_XLSX,
+  adresaPdf,
+  adresaPdfVerzie,
+  adresaTabulky,
+  datumZCasu,
+  nalezyHlavicky,
+  obsahPonuky,
+  oznacenieKonfiguratora,
+  popisModulovPonuky,
+  popisRiadku,
+  POZNAMKA_PRENESENIA,
+  sadzbaVPoli,
+  suhrnTextov,
+  vetaStavuVerzie,
+  zmenaPrenesenia,
+  zmenaSadzby,
+  zmenaVPonuke,
+} from './ponuka'
 
 const t = (x: string) => x.replaceAll(NB, ' ')
 
@@ -14,24 +33,55 @@ beforeAll(async () => {
   vzor = (await vzorovaZakazkaZExcelu(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))).rozpocet
 })
 
-describe('adresy exportov', () => {
-  it('PDF celej ponuky, konfigurátora a vydanej verzie; XLSX', () => {
+function po(r: Rozpocet, operacie: Operacia[]): Rozpocet {
+  const v = aplikujDavku(r, operacie)
+  if (!v.ok) throw new Error(v.chyba.sprava)
+  return v.rozpocet
+}
+
+describe('adresy exportov a obrazoviek', () => {
+  it('PDF celej ponuky, konfigurátora a vydanej verzie; XLSX; náhľad a tabuľka', () => {
     expect(adresaPdf()).toBe('/api/export/pdf')
     expect(adresaPdf('stavba-praca')).toBe('/api/export/pdf?modul=stavba-praca')
     expect(adresaPdfVerzie('5a0e1c2d-7f3b-4c1a-9e2d-000000000001')).toBe('/api/export/pdf?verzia=5a0e1c2d-7f3b-4c1a-9e2d-000000000001')
     expect(ADRESA_XLSX).toBe('/api/export/xlsx')
+    expect(ADRESA_NAHLADU).toBe('/ponuka?nahlad=1')
+    expect(adresaTabulky('dvere')).toBe('/modul/dvere?pohlad=tabulka')
   })
 })
 
 describe('obsah ponuky vzorovej zákazky', () => {
-  it('17 konfigurátorov + réžia zvlášť, sumy z enginu, zlaté súčty', () => {
-    const o = obsahPonuky(vzor, vypocitajZakazku(vzor))
-    expect(o.moduly.map((m) => m.cislo)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1))
-    expect(o.rezia.map((m) => [m.cislo, m.nazov])).toEqual([[18, 'Režijné náklady']])
-    expect(o.moduly.every((m) => m.vPonuke)).toBe(true)
-    expect(o.moduly.find((m) => m.kod === 'stavba-praca')).toMatchObject({ predaj: '8893.58', upozornenie: '4 bez ceny', prazdny: false })
-    expect(o.sucty).toEqual({ bezDph: '66131.21', dph: '15210.18', sDph: '81341.39', textDph: 'DPH 23 %'.replace(' %', `${NB}%`) })
-    expect(t(textPoctuVPonuke(o.vPonuke))).toBe(`Ponuka obsahuje ${o.vPonuke} konfigurátorov`)
+  it('18 konfigurátorov v poradí (réžia medzi nimi, bez skupín), sumy z enginu, zlaté súčty a interné údaje celku', () => {
+    const v = vypocitajZakazku(vzor)
+    const o = obsahPonuky(vzor, v)
+    expect(o.riadky.map((m) => m.cislo)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
+    expect(o.vPonuke.at(-1)).toMatchObject({ cislo: 18, nazov: 'Režijné náklady', predaj: '1820.00', naklad: '910.00', zisk: '910.00' })
+    expect(o.vypnute).toEqual([])
+    expect(o.vPonuke).toHaveLength(18)
+    expect(o.riadky.find((m) => m.kod === 'stavba-praca')).toMatchObject({
+      predaj: '8893.58',
+      naklad: '7411.32',
+      zisk: '1482.26',
+      prirazka: v.moduly['stavba-praca']?.prirazka,
+      prirazkaModulu: '0.2',
+      prazdny: false,
+    })
+    expect(o.sucty).toEqual({
+      bezDph: '66131.21',
+      dph: '15210.18',
+      sDph: '81341.39',
+      textDph: `DPH 23${NB}%`,
+      prenesenie: false,
+      zisk: '10659.20',
+      prirazka: v.prirazka,
+      marza: v.marza,
+    })
+    // mimo súčtu je v tichom riadku (Zhrnutie to ukazovalo pri module)
+    const baterie = o.riadky.find((m) => m.kod === 'baterie-sanita-obklad-dlazba-radiatory')
+    expect(baterie?.mimoSuctu).toBe(6)
+    expect(t(popisRiadku(baterie!))).toBe(`${baterie?.pocetPoloziek} položiek · 6 mimo súčtu`)
+    expect(t(popisRiadku({ pocetPoloziek: 1, mimoSuctu: 0 }))).toBe('1 položka')
+    expect(oznacenieKonfiguratora({ cislo: 1, nazov: 'Stavba – práca' })).toBe('01 Stavba – práca')
   })
 
   it('upozornenia, ktoré brzdia ponuku: bez ceny / bez množstva s prvou takou položkou', () => {
@@ -39,7 +89,7 @@ describe('obsah ponuky vzorovej zákazky', () => {
     const o = obsahPonuky(vzor, v)
     const stavba = o.brzdy.find((b) => b.kod === 'stavba-praca')
     expect(stavba && t(stavba.text)).toBe('4 položky bez ceny')
-    expect(stavba).toMatchObject({ bezCeny: true, ine: false })
+    expect(stavba).toMatchObject({ bezCeny: true, ine: false, ciel: 'upozornenie' })
     expect(v.moduly['stavba-praca']?.polozky[stavba?.polozkaId as string]?.bezCeny).toBe(true)
     // jeden riadok na konfigurátor, aj keď má položky bez ceny aj bez množstva
     const klima = o.brzdy.find((b) => b.kod === 'klimatizacie')
@@ -49,48 +99,132 @@ describe('obsah ponuky vzorovej zákazky', () => {
     const k = v.moduly.klimatizacie!
     expect(klima?.polozkaId).toBe(k.poradiePoloziek[0])
     expect(klima?.bezCeny).toBe(k.polozky[k.poradiePoloziek[0]!]?.bezCeny)
-    // každý konfigurátor s upozornením (bez ceny, bez množstva aj iné) má práve jeden riadok – kontrola „čo treba
-    // doriešiť“ sa presunula z rozcestníka sem (Koncept 2 §7.1)
+    // každý konfigurátor s upozornením (bez ceny, bez množstva aj iné) má práve jeden riadok
     const kody = o.brzdy.map((b) => b.kod)
     expect(new Set(kody).size).toBe(kody.length)
     for (const kod of Object.keys(v.moduly)) {
       const r = v.moduly[kod]
       expect(kody.includes(kod), kod).toBe(Boolean(r && r.upozornenia.length > 0))
     }
+    // iné upozornenia s položkou (tu mimo súčtu po doplnení cien a množstiev) → „Skontrolovať“ v konfigurátore
+    const baterie = vzor.moduly.find((m) => m.kod === 'baterie-sanita-obklad-dlazba-radiatory')!
+    const doplnene = { ...baterie, polozky: baterie.polozky.map((p) => ({ ...p, nakupMj: p.nakupMj ?? '1', mnozstvo: p.mnozstvo ?? '1', vazba: null })) }
+    const r2 = { ...vzor, moduly: vzor.moduly.map((m) => (m.kod === baterie.kod ? doplnene : m)) }
+    const v2 = vypocitajZakazku(r2)
+    expect(v2.moduly[baterie.kod]?.upozornenia.some((u) => u.kod === 'mimoSuctu')).toBe(true)
+    expect(obsahPonuky(r2, v2).brzdy.find((b) => b.kod === baterie.kod)).toMatchObject({ ine: true, ciel: 'polozka' })
   })
 
-  it('iné upozornenia (súčet splátok, prirážka pod minimom): jedno = jeho text, viac = počet; skok na prvú položku', () => {
+  it('iné upozornenia: súčet splátok → splátky v Textoch ponuky, prirážka pod minimom → prirážka alebo položka', () => {
     // Okná bez upozornení → súčet splátok 90 % (upozornenie celého modulu)
     const okna = vzor.moduly.find((m) => m.kod === 'okna')!
     const splatky = okna.platby.map((p, i) => (i === 0 ? { ...p, podiel: d(p.podiel).minus('0.1').toString() } : p))
     const r = { ...vzor, moduly: vzor.moduly.map((m) => (m.kod === 'okna' ? { ...m, platby: splatky } : m)) }
     const o = obsahPonuky(r, vypocitajZakazku(r))
     const b = o.brzdy.find((x) => x.kod === 'okna')
-    expect(b).toMatchObject({ polozkaId: null, bezCeny: false, ine: true })
+    expect(b).toMatchObject({ polozkaId: null, bezCeny: false, ine: true, ciel: 'splatky' })
     expect(b && t(b.text)).toMatch(/^Súčet splátok je 90 %/)
     // minimálna prirážka 50 % → viac upozornení v Oknách, skok na prvú dotknutú položku
     const v2 = vypocitajZakazku(vzor, { minimalnaPrirazka: '0.5' })
     const b2 = obsahPonuky(vzor, v2).brzdy.find((x) => x.kod === 'okna')
     expect(b2 && t(b2.text)).toMatch(/^\d+ upozorneni[ae]$/)
-    expect(b2?.polozkaId).toBe(v2.moduly.okna?.upozornenia.find((u) => u.polozkaId)?.polozkaId)
+    expect(b2).toMatchObject({ ciel: 'polozka', polozkaId: v2.moduly.okna?.upozornenia.find((u) => u.polozkaId)?.polozkaId })
+    // Okná, všetky položky dedia prirážku modulu 10 % pri minime 15 % → iba prirážka modulu pod minimom → dialóg prirážky
+    const r3 = {
+      ...vzor,
+      moduly: vzor.moduly.map((m) => (m.kod === 'okna' ? { ...m, prirazka: '0.1', polozky: m.polozky.map((p) => ({ ...p, rezim: 'inherit' as const })) } : m)),
+    }
+    const v3 = vypocitajZakazku(r3, { minimalnaPrirazka: '0.15' })
+    expect(v3.moduly.okna?.upozornenia.map((u) => u.kod)).toEqual(['prirazkaModuluPodMinimom'])
+    expect(obsahPonuky(r3, v3).brzdy.find((x) => x.kod === 'okna')).toMatchObject({ ciel: 'prirazka', polozkaId: null, ine: true })
+    // iné upozornenie celého modulu bez položky (napr. chyba výmery bez položky) → otvoriť konfigurátor
+    const v4 = { ...v3, moduly: { ...v3.moduly, okna: { ...v3.moduly.okna!, upozornenia: [{ kod: 'chybaVymery' as const, zavaznost: 'chyba' as const, sprava: 'x' }] } } }
+    expect(obsahPonuky(r3, v4).brzdy.find((x) => x.kod === 'okna')).toMatchObject({ ciel: 'modul', text: 'x' })
   })
 
-  it('vypnutý konfigurátor („v ponuke“ = modul.zapnuty): mimo súčtov aj mimo upozornení, predaj ostáva vidno', () => {
-    const krok = aplikujDavku(vzor, zmenaVPonuke('stavba-praca', false))
-    if (!krok.ok) throw new Error(krok.chyba.sprava)
-    const v = vypocitajZakazku(krok.rozpocet)
-    const o = obsahPonuky(krok.rozpocet, v)
-    const stavba = o.moduly.find((m) => m.kod === 'stavba-praca')
-    expect(stavba).toMatchObject({ vPonuke: false, predaj: '8893.58' })
+  it('vypnutý konfigurátor („v ponuke“ = modul.zapnuty): mimo súčtov aj kontroly, je medzi vypnutými s predajom', () => {
+    const krok = po(vzor, zmenaVPonuke('stavba-praca', false))
+    const v = vypocitajZakazku(krok)
+    const o = obsahPonuky(krok, v)
+    expect(o.vypnute.map((m) => [m.kod, m.predaj])).toEqual([['stavba-praca', '8893.58']])
+    expect(o.vPonuke.some((m) => m.kod === 'stavba-praca')).toBe(false)
     expect(o.brzdy.some((b) => b.kod === 'stavba-praca')).toBe(false)
     // súčet bez DPH počíta engine z nezaokrúhlených modulov (66 131,21 − 8 893,58 ≈ 57 237,62)
     expect(o.sucty.bezDph).toBe('57237.62')
     expect(zmenaVPonuke('dvere', true)).toEqual([{ typ: 'modul.uprav', modul: 'dvere', zmeny: { zapnuty: true } }])
   })
 
+  it('konfigurátor bez položiek sa nevypisuje ani zapnutý, ani vypnutý', () => {
+    const r = { ...vzor, moduly: vzor.moduly.map((m) => (m.kod === 'okna' ? { ...m, polozky: [] } : m.kod === 'dvere' ? { ...m, polozky: [], zapnuty: false } : m)) }
+    const o = obsahPonuky(r, vypocitajZakazku(r))
+    expect(o.riadky.find((m) => m.kod === 'okna')?.prazdny).toBe(true)
+    expect(o.vPonuke.some((m) => m.kod === 'okna' || m.kod === 'dvere')).toBe(false)
+    expect(o.vypnute).toEqual([])
+  })
+
   it('popis súčtu modulov ako v PDF', () => {
     expect(t(popisModulovPonuky([1, 2, 17]))).toBe('Moduly 1 – 17 spolu bez DPH')
     expect(popisModulovPonuky([3])).toBe('Modul 3 spolu bez DPH')
-    expect(textPoctuVPonuke(0)).toBe('Ponuka zatiaľ neobsahuje žiadny konfigurátor s položkami')
+  })
+})
+
+describe('hlavička, stav verzie a texty', () => {
+  it('veta stavu: odoslaná (aj staršia), staršia rozpracovaná, odoslateľná = nič', () => {
+    expect(datumZCasu('2026-11-13T09:05:00.000Z')).toBe('13. 11. 2026')
+    expect(vetaStavuVerzie({ cislo: 1, uzamknuta: true, uzamknutaKedy: '2026-11-13T09:05:00.000Z', posledna: true })).toBe(
+      'Verzia 1 je odoslaná klientovi 13. 11. 2026 a uzamknutá.',
+    )
+    expect(vetaStavuVerzie({ cislo: 1, uzamknuta: true, uzamknutaKedy: null, posledna: false })).toBe(
+      'Verzia 1 je odoslaná klientovi a uzamknutá. Zmeny sa robia v najnovšej verzii zákazky.',
+    )
+    expect(vetaStavuVerzie({ cislo: 2, uzamknuta: false, uzamknutaKedy: null, posledna: false })).toMatch(/^Prezeráte staršiu verziu 2/)
+    expect(vetaStavuVerzie({ cislo: 3, uzamknuta: false, uzamknutaKedy: null, posledna: true })).toBeNull()
+  })
+
+  it('nálezy hlavičky: klient, adresa, údaje firmy so zástupnými textmi', () => {
+    expect(nalezyHlavicky({ klient: false, adresa: false, firma: [] })).toEqual([])
+    expect(nalezyHlavicky({ klient: true, adresa: true, firma: ['[LOGO FIRMY]', '[IČO]'] })).toEqual([
+      { kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' },
+      { kluc: 'adresa', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' },
+      { kluc: 'firma', text: 'Chýbajú údaje firmy – v PDF bude [LOGO FIRMY], [IČO].' },
+    ])
+  })
+
+  it('súhrn textov konfigurátora: poznámky, termín, splátky', () => {
+    const stavba = vzor.moduly.find((m) => m.kod === 'stavba-praca')!
+    expect(t(suhrnTextov(stavba))).toMatch(/^(\d+ poznám(ka|ky|ok)|bez poznámok) · termín dohodou · \d+ splát(ka|ky|ok)$/)
+    expect(t(suhrnTextov({ poznamky: [], termin: { rezim: 'datumy', od: '2026-12-01', do: null, text: '' }, platby: [] }))).toBe(
+      'bez poznámok · termín 1. 12. 2026 – … · bez splátok',
+    )
+    expect(t(suhrnTextov({ poznamky: ['a'], termin: { rezim: 'datumy', od: null, do: '2027-01-15', text: '' }, platby: [{ podiel: '1', udalost: 'x' }] }))).toBe(
+      '1 poznámka · termín … – 15. 1. 2027 · 1 splátka',
+    )
+  })
+})
+
+describe('DPH zákazky a prenesenie daňovej povinnosti (R21, doteraz na Zhrnutí)', () => {
+  it('prenesenie: DPH 0 %, suma s DPH = základ, pole sadzby ukazuje sadzbu zákazky, poznámka s paragrafom', () => {
+    const r = po(vzor, zmenaPrenesenia(vzor, true))
+    const o = obsahPonuky(r, vypocitajZakazku(r))
+    expect(o.sucty).toMatchObject({ prenesenie: true, textDph: `DPH 0${NB}%` })
+    expect([eur(o.sucty.dph), eur(o.sucty.sDph)]).toEqual([`0,00${NB}€`, `66${NB}131,21${NB}€`])
+    expect(sadzbaVPoli(r.sadzbaDph)).toBe('23')
+    expect(t(POZNAMKA_PRENESENIA)).toContain('§ 69 ods. 12 písm. j) zákona č. 222/2004 Z. z.')
+    expect(zmenaPrenesenia(r, true)).toEqual([])
+  })
+
+  it('zmena sadzby z poľa v % (čiarka, „%“), neplatná hodnota so slovenskou hláškou', () => {
+    const z = zmenaSadzby(vzor, '20 %')
+    expect(z).toEqual({ ok: true, operacie: [{ typ: 'rozpocet.uprav', zmeny: { sadzbaDph: '0.2' } }] })
+    const r = po(vzor, z.ok ? z.operacie : [])
+    const o = obsahPonuky(r, vypocitajZakazku(r))
+    expect(o.sucty.textDph).toBe(`DPH 20${NB}%`)
+    expect(eur(o.sucty.sDph)).toBe(`79${NB}357,45${NB}€`)
+    expect(zmenaSadzby(vzor, '23')).toEqual({ ok: true, operacie: [] })
+    expect(zmenaSadzby(vzor, '19,5')).toMatchObject({ ok: true, operacie: [{ zmeny: { sadzbaDph: '0.195' } }] })
+    expect(zmenaSadzby(vzor, 'xx')).toEqual({ ok: false, chyba: 'Sadzba DPH musí byť číslo v percentách, napr. „23“.' })
+    expect(zmenaSadzby(vzor, '')).toMatchObject({ ok: false })
+    expect(zmenaSadzby(vzor, '-5')).toEqual({ ok: false, chyba: 'Sadzba DPH musí byť od 0 do 100 %.' })
+    expect(zmenaSadzby(vzor, '120')).toEqual({ ok: false, chyba: 'Sadzba DPH musí byť od 0 do 100 %.' })
   })
 })

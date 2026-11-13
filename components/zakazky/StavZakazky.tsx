@@ -1,20 +1,15 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
+import { VyberPola } from '@/components/ui/Pole'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
-import { cx } from '@/components/ui/cx'
+import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { upravZakazku } from '@/lib/data/zakazky'
 import type { StavZakazky } from '@/lib/db/typy'
-import { nazovStavu, potvrdenieStavu, STAVY_ZAKAZKY, tonStavu, type PotvrdenieStavu } from '@/lib/pohlady/evidencia'
-import { type Hlasenie } from '@/components/ui/RiadokStavu'
-import { Stitok } from './spolocne'
-
-/** Štítok stavu zákazky (Rozpracovaná neutrálne, Odoslaná … Realizácia farbou skupiny, Ukončená ako hotové). */
-export function StitokStavu({ stav }: { stav: StavZakazky }) {
-  return <Stitok ton={tonStavu(stav)}>{nazovStavu(stav)}</Stitok>
-}
+import { nazovStavu, potvrdenieStavu, STAVY_ZAKAZKY, type PotvrdenieStavu } from '@/lib/pohlady/evidencia'
 
 /** Čo zmena stavu potrebuje vedieť o zákazke. */
 export type ZakazkaPreStav = {
@@ -88,35 +83,9 @@ export function useZmenaStavu(z: ZakazkaPreStav, onHlasenie: (h: Hlasenie | null
 
 export type ZmenaStavu = ReturnType<typeof useZmenaStavu>
 
-/** Výber stavu (natívny `select` v štýle polí Prehľadu zákaziek); hodnota ostáva pôvodná, kým sa zmena neuloží. */
-export function VyberStavu({ z, zmena, className }: { z: ZakazkaPreStav; zmena: ZmenaStavu; className?: string }) {
-  const id = useId()
-  return (
-    <span className={cx('inline-flex items-center gap-2', className)}>
-      <label htmlFor={id} className="sr-only">
-        Stav zákazky {z.nazov}
-      </label>
-      <select
-        id={id}
-        data-rz="stav-zakazky"
-        value={z.stav}
-        disabled={zmena.pracuje}
-        onChange={(e) => zmena.vyber(e.currentTarget.value as StavZakazky)}
-        className="h-11 min-w-0 rounded-xl bg-card-2 px-3 text-sm font-semibold disabled:opacity-50"
-      >
-        {STAVY_ZAKAZKY.map((s) => (
-          <option key={s.kluc} value={s.kluc}>
-            {s.nazov}
-          </option>
-        ))}
-      </select>
-    </span>
-  )
-}
-
 /**
- * Potvrdenie zmeny stavu (`Potvrdenie` – modálne ako „Odoslať verziu“ v paneli verzií). Zrušiť aj Esc vrátia focus na
- * výber stavu, z ktorého prišlo.
+ * Potvrdenie zmeny stavu (`Potvrdenie` – modálne ako odoslanie verzie). Zrušiť aj Esc vrátia focus na prvok, z ktorého
+ * prišlo.
  */
 export function PotvrdenieStavuZakazky({ z, zmena }: { z: ZakazkaPreStav; zmena: ZmenaStavu }) {
   const c = zmena.cakajuce
@@ -132,17 +101,66 @@ export function PotvrdenieStavuZakazky({ z, zmena }: { z: ZakazkaPreStav; zmena:
           : `Verzia ${z.cisloVerzie} je odoslaná a uzamknutá – ďalšie zmeny rozpočtu urobíte v novej verzii (kópii). Môžete ju vytvoriť hneď.`
       }
       onZrus={zmena.zrus}
-      className="mt-2"
+      className="mt-4"
     >
       <Button size="md" autoFocus onClick={() => zmena.potvrd(odoslat ? 'odoslat' : 'nova')}>
         {odoslat ? `Odoslať verziu ${z.cisloVerzie} a zmeniť stav` : 'Vytvoriť novú verziu a zmeniť stav'}
       </Button>
-      <Button variant="plain" size="md" onClick={() => zmena.potvrd(null)}>
+      <Button variant="secondary" size="md" onClick={() => zmena.potvrd(null)}>
         Iba zmeniť stav
       </Button>
-      <Button variant="plain" size="md" onClick={zmena.zrus}>
+      <Button variant="quiet" size="md" onClick={zmena.zrus}>
         Zrušiť
       </Button>
     </Potvrdenie>
+  )
+}
+
+/**
+ * Dialóg „Zmeniť stav“ (Zákazky – ponuka ⋯ riadku, údaje zákazky – hlavička): výber stavu a Uložiť stav. Voľná zmena
+ * sa uloží hneď (dialóg sa zavrie); kde je zmena nevratná vo vzťahu k verzii, ukáže sa doterajšie potvrdenie a dialóg
+ * sa zavrie až po voľbe. Hláška o výsledku ide do riadku stavu obrazovky (`onHlasenie`).
+ */
+export function DialogZmenyStavu({ karta, onZavri, onHlasenie }: { karta: ZakazkaPreStav; onZavri: () => void; onHlasenie: (h: Hlasenie | null) => void }) {
+  const zmena = useZmenaStavu(karta, onHlasenie)
+  const [ciel, setCiel] = useState<StavZakazky>(karta.stav)
+  const vDialogu: ZmenaStavu = {
+    ...zmena,
+    potvrd: (krok) => {
+      zmena.potvrd(krok)
+      onZavri()
+    },
+  }
+  return (
+    <Dialog otvoreny onZavri={onZavri} nadpis="Zmeniť stav zákazky" popis={karta.nazov} rz="zmena-stavu">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (ciel === karta.stav) return onZavri()
+          const druh = potvrdenieStavu(ciel, karta.odoslana, karta.verziaId !== null)
+          zmena.vyber(ciel)
+          if (!druh) onZavri()
+        }}
+      >
+        <VyberPola popis="Stav" value={ciel} onChange={(e) => setCiel(e.currentTarget.value as StavZakazky)} data-autofocus="" data-rz="stav-zakazky">
+          {STAVY_ZAKAZKY.map((s) => (
+            <option key={s.kluc} value={s.kluc}>
+              {s.nazov}
+            </option>
+          ))}
+        </VyberPola>
+        <p className="mt-2 text-sm text-ink-2">Rozpracovaná → Odoslaná → Schválená → Realizácia → Ukončená.</p>
+        <PotvrdenieStavuZakazky z={karta} zmena={vDialogu} />
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button type="submit" disabled={zmena.pracuje}>
+            Uložiť stav
+          </Button>
+          <Button variant="quiet" onClick={onZavri}>
+            Zrušiť
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   )
 }

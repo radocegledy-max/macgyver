@@ -1,18 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { Dialog } from '@/components/ui/Dialog'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import { RiadokZoznamu } from '@/components/ui/RiadokZoznamu'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
-import { VyberPola } from '@/components/ui/Pole'
-import type { StavZakazky } from '@/lib/db/typy'
 import { eur } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
-import { nazovStavu, potvrdenieStavu, STAVY_ZAKAZKY } from '@/lib/pohlady/evidencia'
+import { nazovStavu } from '@/lib/pohlady/evidencia'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
-import { PotvrdenieStavuZakazky, useZmenaStavu, type ZmenaStavu } from './StavZakazky'
+import { DialogZmenyStavu } from './StavZakazky'
 
 /** „2026-003 · Jana Nováková · rozpracovaná“ – číslo, klient (ak je) a stav slovom (predloha Zákaziek). */
 export function popisRiadkuZakazky(k: Pick<KartaZakazky, 'cislo' | 'klient' | 'stav'>): string {
@@ -61,55 +57,7 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
         liProps={{ 'data-zakazka': k.id, 'data-stav': k.stav }}
         akcie={<PonukaAkcii nazov={`Akcie – ${k.nazov}`} polozky={polozky} rz="akcie-zakazky" />}
       />
-      {stav && <ZmenaStavuZakazky karta={k} onZavri={() => setStav(false)} onHlasenie={onHlasenie} />}
+      {stav && <DialogZmenyStavu karta={k} onZavri={() => setStav(false)} onHlasenie={onHlasenie} />}
     </>
-  )
-}
-
-/**
- * Dialóg „Zmeniť stav“: výber stavu a Uložiť. Voľná zmena sa uloží hneď (dialóg sa zavrie); kde je zmena nevratná
- * vo vzťahu k verzii, ukáže sa doterajšie potvrdenie (`PotvrdenieStavuZakazky`) a dialóg sa zavrie až po voľbe.
- * Hláška o výsledku ide do riadku stavu Zákaziek.
- */
-function ZmenaStavuZakazky({ karta, onZavri, onHlasenie }: { karta: KartaZakazky; onZavri: () => void; onHlasenie: (h: Hlasenie | null) => void }) {
-  const zmena = useZmenaStavu(karta, onHlasenie)
-  const [ciel, setCiel] = useState<StavZakazky>(karta.stav)
-  const vDialogu: ZmenaStavu = {
-    ...zmena,
-    potvrd: (krok) => {
-      zmena.potvrd(krok)
-      onZavri()
-    },
-  }
-  return (
-    <Dialog otvoreny onZavri={onZavri} nadpis="Zmeniť stav zákazky" popis={karta.nazov} rz="zmena-stavu">
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (ciel === karta.stav) return onZavri()
-          const druh = potvrdenieStavu(ciel, karta.odoslana, karta.verziaId !== null)
-          zmena.vyber(ciel)
-          if (!druh) onZavri()
-        }}
-      >
-        <VyberPola popis="Stav" value={ciel} onChange={(e) => setCiel(e.currentTarget.value as StavZakazky)} data-autofocus="" data-rz="stav-zakazky">
-          {STAVY_ZAKAZKY.map((s) => (
-            <option key={s.kluc} value={s.kluc}>
-              {s.nazov}
-            </option>
-          ))}
-        </VyberPola>
-        <PotvrdenieStavuZakazky z={karta} zmena={vDialogu} />
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button type="submit" disabled={zmena.pracuje}>
-            Uložiť stav
-          </Button>
-          <Button variant="quiet" onClick={onZavri}>
-            Zrušiť
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   )
 }

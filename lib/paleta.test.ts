@@ -26,9 +26,9 @@ describe('základ palety (Main:1513–1517 + Koncept 2)', () => {
     expect(filtrujPaletu(soSpravou, '')).toHaveLength(MAX_POLOZIEK_PALETY)
   })
 
-  it('konfigurátory a Zhrnutie sa otvárajú v prekrytí bez posunu dokumentu', () => {
+  it('konfigurátory sa otvárajú bez posunu dokumentu; Zhrnutie (zaniklo) vedie na Ponuku', () => {
     expect(zaklad[0]?.ciel).toEqual({ href: '/modul/stavba-praca', scroll: false })
-    expect(zaklad[18]?.ciel).toEqual({ href: '/zhrnutie', scroll: false })
+    expect(zaklad[18]?.ciel).toEqual({ href: '/ponuka' })
     expect(zaklad[19]?.ciel).toEqual({ href: '/vymery' })
   })
 })

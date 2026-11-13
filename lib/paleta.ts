@@ -49,7 +49,8 @@ export function zakladnePolozkyPalety({ sprava = false, novy = true }: { sprava?
   }))
   return [
     ...moduly,
-    { id: 'zhrnutie', tag: 'Σ', nazov: ZHRNUTIE.nazov, druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.zhrnutie, scroll: false } },
+    // Zhrnutie zaniklo (Koncept 3) – hľadanie „zhrnutie“ vedie na Ponuku, kde sú súčty a interné údaje
+    { id: 'zhrnutie', tag: 'Σ', nazov: ZHRNUTIE.nazov, druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.ponuka } },
     { id: 'vymery', tag: 'm²', nazov: 'Výmery zákazky', druh: 'Obrazovka', skupina: 'stavba', ciel: { href: TRASY.vymery } },
     { id: 'ponuka', tag: '€', nazov: 'Ponuka pre klienta', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.ponuka } },
     { id: 'zakazky', tag: '≡', nazov: 'Prehľad zákaziek', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.zakazky } },
