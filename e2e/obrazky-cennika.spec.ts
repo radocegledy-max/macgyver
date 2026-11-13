@@ -89,9 +89,12 @@ const vyber = (page: Page) => page.locator('[data-rz="vyber"]')
 const karta = (page: Page, nazov: string) => vyber(page).locator('[data-karta]').filter({ has: page.getByRole('heading', { name: nazov, exact: true }) })
 const krok = (page: Page, nazov: string) => page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('button', { name: new RegExp(nazov) })
 const vacsi = (page: Page) => page.locator('[data-rz="vacsi-nahlad"]')
-/** Riadok (od 1 280 px) alebo karta (pod tým) položky v zozname cenníka. */
+/**
+ * Riadok (od 1 280 px) alebo karta (pod tým) položky v zozname cenníka – iba v obsahu stránky (`#obsah`): kým server
+ * ešte streamuje, môže byť ten istý zoznam aj v skrytom kontajneri hranice Suspense (`div[hidden][id^="S:"]` v `body`).
+ */
 const vZozname = (page: Page, id: string) =>
-  page.locator(test.info().project.name === 'desk-1440' ? `[data-rz="tabulka-cennika"] [data-polozka="${id}"]` : `[data-rz="karty-cennika"] [data-polozka="${id}"]`)
+  page.locator(test.info().project.name === 'desk-1440' ? `#obsah [data-rz="tabulka-cennika"] [data-polozka="${id}"]` : `#obsah [data-rz="karty-cennika"] [data-polozka="${id}"]`)
 
 /** Obrázok sa naozaj načítal (trasa ho vydala) – šírka podľa súboru. */
 async function nacitany(img: Locator): Promise<number> {
