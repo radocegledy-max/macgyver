@@ -3,7 +3,8 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import { PridanieDoCiselnika } from '@/components/sprava/ciselniky/EditorRiadku'
 import { OznamPoradia, TlacidlaPoradia, usePoradie } from '@/components/sprava/ciselniky/Poradie'
-import { HLAVICKA_STLPCOV, PoleSpravy } from '@/components/sprava/ciselniky/spolocne'
+import { HLAVICKA_STLPCOV } from '@/components/sprava/ciselniky/spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
@@ -175,9 +176,8 @@ function NovaZostava({ modulKod, zostavy, onPridana }: { modulKod: string; zosta
         if (o.zostava) onPridana(o.zostavy, o.zostava)
       }}
     >
-      <PoleSpravy
+      <Pole
         popis="Názov zostavy"
-        naSivom
         value={nazov}
         onChange={(e) => {
           setNazov(e.currentTarget.value)
@@ -188,9 +188,8 @@ function NovaZostava({ modulKod, zostavy, onPridana }: { modulKod: string; zosta
         placeholder="napr. Maľovanie bytu"
         className="flex-1 basis-56"
       />
-      <PoleSpravy
+      <Pole
         popis="Krátky popis (nepovinný)"
-        naSivom
         value={popis}
         onChange={(e) => {
           setPopis(e.currentTarget.value)

@@ -109,7 +109,7 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
     }
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setHlasenie({ druh: 'pracuje', text: 'Zákazka je založená, otvára sa…' })
-    router.push(TRASY.rozcestnik)
+    router.push(TRASY.konfiguratory)
   }
 
   const zmenZdroj = (z: ZdrojZakazky) => {

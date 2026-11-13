@@ -6,7 +6,7 @@ import { cx } from '@/components/ui/cx'
 import { Pole } from '@/components/ui/Pole'
 import type { PohladModuluPlanu, PohladPlanu } from '@/lib/sprievodca/plan'
 import { Hlaska } from './Hlaska'
-import { Rozbalenie } from './Rozbalenie'
+import { Rozbalenie } from '@/components/ui/Rozbalenie'
 
 export type PlanSprievodcuProps = {
   pohlad: PohladPlanu

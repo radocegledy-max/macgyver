@@ -1,12 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { chybyPoli, PoleSpravy } from '@/components/sprava/ciselniky/spolocne'
+import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { CastSpravy, FormularSpravy, PataFormulara, Zaskrtnutie } from '@/components/sprava/prvky'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { ulozNastaveniaAi, type StavAiNastaveni } from '@/lib/data/nastavenia'
 import { aiSchema, poliaAi, type NastaveniaAplikacie, type PoliaAi } from '@/lib/nastavenia/vstupy'
-import { useFocusNaChybu } from './useFocusNaChybu'
+import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 
 export type ObnovenieAi = { ok: true; nastavenia: NastaveniaAplikacie } | { ok: false; sprava: string }
 
@@ -84,7 +85,7 @@ export function CastAsistenta({
             rz="ai-zapnute"
           />
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <PoleSpravy
+            <Pole
               popis="Denný limit tokenov na používateľa"
               inputMode="numeric"
               placeholder="bez limitu"
@@ -92,7 +93,7 @@ export function CastAsistenta({
               onChange={zmen('limitTokenov')}
               chyba={chyby.limitTokenov}
             />
-            <PoleSpravy
+            <Pole
               popis="Denný limit nákladov na používateľa"
               jednotka="USD"
               inputMode="decimal"

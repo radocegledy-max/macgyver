@@ -6,7 +6,7 @@ import { Pole, TextovePole, TRIEDA_STITKU } from '@/components/ui/Pole'
 import { PoleDatumu } from '@/components/ui/PoleDatumu'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { POLIA, ZASTUPNY_POZNAMKY, zvolenyNavrh, type ChybyFormulara, type DefiniciaPola, type FormularSprievodcu, type PoleFormulara } from '@/lib/sprievodca/formular'
-import { Rozbalenie } from './Rozbalenie'
+import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { POVINNE_POLIA } from './zadanie'
 
 const ID_UPOZORNENIA_AI = 'rz-w-ai-pozor'

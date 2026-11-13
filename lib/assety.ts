@@ -3,14 +3,14 @@
  * Prototyp na ne odkazoval cez _blob/<id> (docs/dizajn/blob-mapa.json) – v aplikácii nikdy.
  *
  * Ikony sú WebP 512 × 512 (nie PNG 1024 z Handoffu – rozbor §9 R15), číslo ikony = číslo modulu
- * (1–18 konfigurátory, 19 Zhrnutie).
+ * (1–18 konfigurátory).
  */
 
-export const POCET_IKON_MODULOV = 19
+export const POCET_IKON_MODULOV = 18
 
 const ZAKLAD = '/assets'
 
-/** Cesta k izometrickej ikone modulu 1–19. */
+/** Cesta k izometrickej ikone modulu 1–18. */
 export function ikonaModulu(cislo: number): string {
   if (!Number.isInteger(cislo) || cislo < 1 || cislo > POCET_IKON_MODULOV) {
     throw new RangeError(`Ikona modulu musí mať číslo 1–${POCET_IKON_MODULOV}, dostala ${cislo}.`)

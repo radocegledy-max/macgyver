@@ -9,7 +9,8 @@ import { sablonaMiestnostiSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
 import { KartaCiselnika } from './KartaCiselnika'
 import { OznamPoradia, usePoradie } from './Poradie'
-import { chybyPoli, PoleSpravy } from './spolocne'
+import { chybyPoli } from './spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { ZoznamCiselnika } from './ZoznamCiselnika'
 
 const popisMiestnosti = (m: SablonaMiestnosti) => (m.nazov ? `${m.kod} ${m.nazov}` : m.kod)
@@ -150,9 +151,8 @@ function UpravaMiestnosti({
         onZavri()
       }}
     >
-      <PoleSpravy
+      <Pole
         popis="Kód"
-        naSivom
         value={polia.kod}
         onChange={(e) => {
           const kod = e.currentTarget.value
@@ -163,9 +163,8 @@ function UpravaMiestnosti({
         maxLength={20}
         className="w-32"
       />
-      <PoleSpravy
+      <Pole
         popis="Názov"
-        naSivom
         value={polia.nazov}
         onChange={(e) => {
           const nazov = e.currentTarget.value
@@ -205,9 +204,8 @@ function NovaMiestnost({ miestnosti, onPridana }: { miestnosti: readonly Sablona
         onPridana(o.miestnosti, polia.kod.trim())
       }}
     >
-      <PoleSpravy
+      <Pole
         popis="Kód"
-        naSivom
         value={polia.kod}
         onChange={(e) => {
           const kod = e.currentTarget.value
@@ -219,9 +217,8 @@ function NovaMiestnost({ miestnosti, onPridana }: { miestnosti: readonly Sablona
         placeholder="napr. 1.05"
         className="w-32"
       />
-      <PoleSpravy
+      <Pole
         popis="Názov (nepovinný)"
-        naSivom
         value={polia.nazov}
         onChange={(e) => {
           const nazov = e.currentTarget.value

@@ -1,17 +1,17 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { chybyPoli, PoleSpravy, TextSpravy } from '@/components/sprava/ciselniky/spolocne'
+import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { CastSpravy, FormularSpravy, PataFormulara } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
-import { TRIEDA_STITKU } from '@/components/ui/Pole'
+import { TRIEDA_STITKU, Pole, TextovePole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/nastavenia'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import { udajeFirmySchema, type NastaveniaAplikacie, type UdajeFirmy } from '@/lib/nastavenia/vstupy'
 import type { Obnovenie } from './texty'
-import { useFocusNaChybu } from './useFocusNaChybu'
+import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 
 type PropsCasti = {
   nastavenia: NastaveniaAplikacie
@@ -84,12 +84,12 @@ export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCast
         }}
       >
         <div ref={obal} className="grid gap-5">
-          <PoleSpravy popis="Názov firmy" value={udaje.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} maxLength={200} autoComplete="organization" />
-          <TextSpravy popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} chyba={chyby.adresa} rows={2} maxLength={500} />
+          <Pole popis="Názov firmy" value={udaje.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} maxLength={200} autoComplete="organization" />
+          <TextovePole popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} chyba={chyby.adresa} rows={2} maxLength={500} />
           <div className="grid gap-5 sm:grid-cols-3">
-            <PoleSpravy popis="IČO" value={udaje.ico} onChange={zmen('ico')} chyba={chyby.ico} inputMode="numeric" />
-            <PoleSpravy popis="DIČ" value={udaje.dic} onChange={zmen('dic')} chyba={chyby.dic} inputMode="numeric" />
-            <PoleSpravy popis="IČ DPH" value={udaje.icDph} onChange={zmen('icDph')} chyba={chyby.icDph} autoCapitalize="characters" />
+            <Pole popis="IČO" value={udaje.ico} onChange={zmen('ico')} chyba={chyby.ico} inputMode="numeric" />
+            <Pole popis="DIČ" value={udaje.dic} onChange={zmen('dic')} chyba={chyby.dic} inputMode="numeric" />
+            <Pole popis="IČ DPH" value={udaje.icDph} onChange={zmen('icDph')} chyba={chyby.icDph} autoCapitalize="characters" />
           </div>
         </div>
         <PataFormulara tlacidlo="Uložiť údaje firmy" variant="secondary" hlasenie={hlasenie} zmenene={zmenene} />

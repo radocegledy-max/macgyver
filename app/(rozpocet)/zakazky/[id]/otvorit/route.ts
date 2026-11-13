@@ -20,5 +20,5 @@ export async function GET(poziadavka: NextRequest, ctx: RouteContext<'/zakazky/[
   const parametre = poziadavka.nextUrl.searchParams
   const vysledok = await aktivujZakazku(id, parametre.get('verzia'))
   const ciel = parametre.get('ciel')
-  redirect(!vysledok.ok ? TRASY.zakazky : ciel && Object.hasOwn(CIELE, ciel) ? CIELE[ciel as keyof typeof CIELE] : TRASY.rozcestnik)
+  redirect(!vysledok.ok ? TRASY.zakazky : ciel && Object.hasOwn(CIELE, ciel) ? CIELE[ciel as keyof typeof CIELE] : TRASY.konfiguratory)
 }

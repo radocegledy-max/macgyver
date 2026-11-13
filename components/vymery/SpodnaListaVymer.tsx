@@ -14,9 +14,9 @@ export function SpodnaListaVymer({ spatDoKonfiguratora }: { spatDoKonfiguratora?
   const skladanie = useAdresaKroku(3)
   return (
     <SpodnaLista
-      spat={spatDoKonfiguratora ? { onClick: spatDoKonfiguratora, rz: 'spat-kroku' } : { href: TRASY.rozcestnik, rz: 'spat-kroku' }}
+      spat={spatDoKonfiguratora ? { onClick: spatDoKonfiguratora, rz: 'spat-kroku' } : { href: TRASY.konfiguratory, rz: 'spat-kroku' }}
       stav={prvy ? 'Výmery môžete doplniť aj neskôr' : 'Najprv vyberte aspoň jeden konfigurátor'}
-      dalej={prvy ? { href: skladanie, rz: 'dalej-kroku' } : { href: TRASY.rozcestnik, text: 'Vybrať konfigurátory', rz: 'dalej-kroku' }}
+      dalej={prvy ? { href: skladanie, rz: 'dalej-kroku' } : { href: TRASY.konfiguratory, text: 'Vybrať konfigurátory', rz: 'dalej-kroku' }}
     />
   )
 }

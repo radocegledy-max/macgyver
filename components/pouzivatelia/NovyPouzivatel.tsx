@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { useFocusNaChybu } from '@/components/nastavenia/useFocusNaChybu'
+import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Pole, VyberPola } from '@/components/ui/Pole'

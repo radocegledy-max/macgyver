@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { RiadokUdaja } from '@/components/nastavenia/spolocne'
-import { useFocusNaChybu } from '@/components/nastavenia/useFocusNaChybu'
+import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
@@ -14,7 +14,8 @@ import { detailDodavatela, nastavAktivnehoDodavatela, upravDodavatela, zalozDoda
 import type { DetailDodavatela, Dodavatel } from '@/lib/sprava/typy'
 import { dodavatelSchema } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
-import { chybyPoli, PoleSpravy, TextSpravy } from '../ciselniky/spolocne'
+import { chybyPoli } from '../ciselniky/spolocne'
+import { Pole, TextovePole } from '@/components/ui/Pole'
 import { PanelSpravy } from './PanelSpravy'
 import { odkazNaCennik, textPoloziek, textRabatu, textWebu, webAdresa } from './texty'
 
@@ -200,13 +201,13 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
           }}
           className="grid gap-5"
         >
-          <PoleSpravy popis="Názov" value={polia.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} required aria-required="true" maxLength={200} />
-          <PoleSpravy popis="IČO" inputMode="numeric" value={polia.ico} onChange={zmen('ico')} chyba={chyby.ico} placeholder="napr. 12345678" />
-          <PoleSpravy popis="Kontaktná osoba" value={polia.kontakt} onChange={zmen('kontakt')} chyba={chyby.kontakt} maxLength={200} />
-          <PoleSpravy popis="E-mail" type="email" inputMode="email" value={polia.email} onChange={zmen('email')} chyba={chyby.email} />
-          <PoleSpravy popis="Telefón" type="tel" inputMode="tel" value={polia.telefon} onChange={zmen('telefon')} chyba={chyby.telefon} maxLength={50} />
-          <PoleSpravy popis="Web" inputMode="url" value={polia.web} onChange={zmen('web')} chyba={chyby.web} placeholder="napr. www.siko.sk" maxLength={300} />
-          <PoleSpravy
+          <Pole popis="Názov" value={polia.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} required aria-required="true" maxLength={200} />
+          <Pole popis="IČO" inputMode="numeric" value={polia.ico} onChange={zmen('ico')} chyba={chyby.ico} placeholder="napr. 12345678" />
+          <Pole popis="Kontaktná osoba" value={polia.kontakt} onChange={zmen('kontakt')} chyba={chyby.kontakt} maxLength={200} />
+          <Pole popis="E-mail" type="email" inputMode="email" value={polia.email} onChange={zmen('email')} chyba={chyby.email} />
+          <Pole popis="Telefón" type="tel" inputMode="tel" value={polia.telefon} onChange={zmen('telefon')} chyba={chyby.telefon} maxLength={50} />
+          <Pole popis="Web" inputMode="url" value={polia.web} onChange={zmen('web')} chyba={chyby.web} placeholder="napr. www.siko.sk" maxLength={300} />
+          <Pole
             popis="Predvolený rabat"
             jednotka="%"
             inputMode="decimal"
@@ -216,7 +217,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
             placeholder="žiadny"
             napoveda="Zľava z cenníkovej ceny, ktorú vám dodávateľ dáva. Predvyplní sa pri novej cene jeho položky a pri importe cenníka bez rabatu. Existujúce ceny sa nemenia."
           />
-          <TextSpravy popis="Poznámka (iba interná)" rows={3} value={polia.poznamka} onChange={zmen('poznamka')} chyba={chyby.poznamka} />
+          <TextovePole popis="Poznámka (iba interná)" rows={3} value={polia.poznamka} onChange={zmen('poznamka')} chyba={chyby.poznamka} />
         </form>
       ) : (
         d && <UdajeNaCitanie d={d} />

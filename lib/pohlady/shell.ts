@@ -5,7 +5,7 @@
  */
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { oznacenieVerzie } from './rozcestnik'
+import { oznacenieVerzie } from './verzia'
 
 /** Súčty zákazky – desatinné reťazce s bodkou (napr. „66131.21“), nikdy `number`. */
 export type SumyShellu = {
@@ -14,7 +14,7 @@ export type SumyShellu = {
   zisk: string
 }
 
-/** `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/rozcestnik `oznacenieVerzie`). */
+/** `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/verzia `oznacenieVerzie`). */
 export type ZakazkaShellu = { nazov: string; verzia: number; oznacenie?: string }
 
 export type UdajeShellu = {

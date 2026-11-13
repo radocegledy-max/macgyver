@@ -9,7 +9,8 @@ import type { SablonaSekcie } from '@/lib/sprava/typy'
 import { sablonaSekcieSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
 import { OznamPoradia, usePoradie } from './Poradie'
-import { chybyPoli, PoleSpravy } from './spolocne'
+import { chybyPoli } from './spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { ZoznamCiselnika } from './ZoznamCiselnika'
 
 export type SekcieModuluProps = {
@@ -180,9 +181,8 @@ function UpravaSekcie({
           }
         : {})}
     >
-      <PoleSpravy
+      <Pole
         popis="Názov sekcie"
-        naSivom
         value={nazov}
         onChange={(e) => {
           setNazov(e.currentTarget.value)
@@ -231,9 +231,8 @@ function NovaSekcia({
         onPridana(o.sablony, v.data.nazov)
       }}
     >
-      <PoleSpravy
+      <Pole
         popis="Názov sekcie"
-        naSivom
         value={nazov}
         onChange={(e) => {
           setNazov(e.currentTarget.value)

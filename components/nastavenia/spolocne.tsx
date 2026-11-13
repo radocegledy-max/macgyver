@@ -6,9 +6,6 @@ import { cx } from '@/components/ui/cx'
  * riadok „popis – hodnota“ a tiché upozornenie. Polia sú `Pole` / `TextovePole` z components/ui.
  */
 
-/** Nadpis obrazovky (30 px / 700) – ako `HlavickaObrazovky` (používajú ho aj Údaje zákazky). */
-export const NADPIS_STRANKY = 'mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]'
-
 /** Riadok „popis – hodnota“ (stav AI, súhrny) s linkou pod sebou. */
 export function RiadokUdaja({ popis, children, className }: { popis: ReactNode; children: ReactNode; className?: string }) {
   return (

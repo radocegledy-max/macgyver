@@ -3,9 +3,10 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState, type FormEvent } from 'react'
-import { useFocusNaChybu } from '@/components/nastavenia/useFocusNaChybu'
+import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { chybyPoli, PoleSpravy } from '@/components/sprava/ciselniky/spolocne'
+import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { BoxTabulky, CastSpravy, FormularSpravy, PataFormulara, TABULKA } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
@@ -110,7 +111,7 @@ function CastSpolocnych(props: PropsPravidiel) {
     <CastSpravy id="spolocne" nadpis="Spoločné prirážky a DPH" popis="Platia pre nové zákazky. Zákazky, ktoré už sú, sa nemenia.">
       <FormularSpravy aria-label="Spoločné prirážky a DPH" onSubmit={odosli}>
         <div ref={obal} className="grid gap-5">
-          <PoleSpravy
+          <Pole
             popis="Predvolená prirážka"
             jednotka="%"
             inputMode="decimal"
@@ -120,7 +121,7 @@ function CastSpolocnych(props: PropsPravidiel) {
             napoveda="Dostane ju každý konfigurátor, ktorý nemá vlastnú."
             className="sm:max-w-sm"
           />
-          <PoleSpravy
+          <Pole
             popis="Minimálna prirážka"
             jednotka="%"
             inputMode="decimal"
@@ -131,7 +132,7 @@ function CastSpolocnych(props: PropsPravidiel) {
             napoveda="Pod ňou zákazka upozorní „prirážka pod minimom“ – nič sa nemení. Prázdne = bez kontroly."
             className="sm:max-w-sm"
           />
-          <PoleSpravy
+          <Pole
             popis="Sadzba DPH"
             jednotka="%"
             inputMode="decimal"
@@ -417,7 +418,7 @@ function CastStarejCeny({ datumy, bezCeny, dnes, ...props }: PropsPravidiel & { 
         }}
       >
         <div ref={obal}>
-          <PoleSpravy
+          <Pole
             popis="Upozorniť na cenu staršiu než"
             jednotka="mesiacov"
             inputMode="numeric"

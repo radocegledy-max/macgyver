@@ -56,9 +56,6 @@ export const MODULY: readonly ModulKatalog[] = [
   { cislo: 18, kod: 'rezijne-naklady', nazov: 'Režijné náklady', skupina: 'rezia' },
 ]
 
-/** Zhrnutie je v dizajne „modul 19“ v tom istom prekrytí (ikona 19, skupina réžia). */
-export const ZHRNUTIE = { cislo: 19, nazov: 'Zhrnutie', skupina: 'rezia' } as const satisfies Omit<ModulKatalog, 'kod'>
-
 export function modulPodlaKodu(kod: string): ModulKatalog | undefined {
   return MODULY.find((m) => m.kod === kod)
 }
@@ -80,7 +77,8 @@ export function cisloNaDveMiesta(cislo: number): string {
 
 /** Trasy obrazoviek (R12). Jediné miesto, kde sú napísané. */
 export const TRASY = {
-  rozcestnik: '/',
+  /** krok 1 zákazky – výber konfigurátorov („Čo sa bude v tejto zákazke robiť?“) */
+  konfiguratory: '/',
   vymery: '/vymery',
   /**
    * Výmery zákazky s návratom do konfigurátora (`z` = kód modulu, `polozka` = položka, pri ktorej sa výmera hľadala,
@@ -92,16 +90,14 @@ export const TRASY = {
     const p = new URLSearchParams({ z: kod, ...(polozka ? { polozka } : {}), ...(zostava ? { zostava } : {}), ...(mj ? { mj, vsetky: '1' } : {}) })
     return `/vymery?${p.toString()}`
   },
-  /** zaniknuté Zhrnutie – trvalo presmeruje na Ponuku (Koncept 3 §4.5) */
-  zhrnutie: '/zhrnutie',
   /** ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5) */
   ponuka: '/ponuka',
   zakazky: '/zakazky',
   /** detail zákazky v evidencii (zákazku neaktivuje) */
   zakazka: (id: string) => `/zakazky/${id}`,
   /**
-   * aktivuje zákazku (cookie) a otvorí rozcestník; s `verziaId` konkrétnu verziu (inak vždy poslednú),
-   * s `ciel` namiesto rozcestníka Ponuku alebo Výmery
+   * aktivuje zákazku (cookie) a otvorí krok 1 (Konfigurátory); s `verziaId` konkrétnu verziu (inak vždy poslednú),
+   * s `ciel` namiesto kroku 1 Ponuku alebo Výmery
    */
   otvoritZakazku: (id: string, { verziaId, ciel }: { verziaId?: string | null; ciel?: 'ponuka' | 'vymery' } = {}) => {
     const parametre = new URLSearchParams({ ...(verziaId ? { verzia: verziaId } : {}), ...(ciel ? { ciel } : {}) }).toString()

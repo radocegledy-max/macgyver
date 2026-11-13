@@ -3,12 +3,12 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { PanelSpravy } from '@/components/sprava/dodavatelia/PanelSpravy'
-import { PoleSpravy, TextSpravy, VYBER_V_KARTE } from '@/components/sprava/ciselniky/spolocne'
+import { VYBER } from '@/components/sprava/ciselniky/spolocne'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA } from '@/components/ui/Pole'
+import { TRIEDA_POLA, Pole, TextovePole } from '@/components/ui/Pole'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { hladajVCenniku } from '@/lib/cennik'
@@ -222,7 +222,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
           </Potvrdenie>
         )}
         <div className="grid gap-3">
-          <PoleSpravy
+          <Pole
             popis="Názov zostavy"
             value={f.nazov}
             maxLength={200}
@@ -234,7 +234,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
             chyba={chyby.nazov ?? null}
             {...(f.polozky.length > 0 ? { 'data-autofocus': '' } : {})}
           />
-          <TextSpravy
+          <TextovePole
             popis="Krátky popis"
             rows={3}
             value={f.popis}
@@ -481,7 +481,7 @@ function RiadokPolozky({
         <select id={`${id}-druh`} value={r.druh} onChange={(e) => {
             const druh = e.currentTarget.value as DruhPravidla
             onZmen((x) => zmenDruh(x, druh))
-          }} className={cx(VYBER_V_KARTE, 'mt-1.5 w-full')}>
+          }} className={cx(VYBER, 'mt-1.5 w-full')}>
           {DRUHY.map((d) => (
             <option key={d.druh} value={d.druh}>
               {d.text}
@@ -490,9 +490,8 @@ function RiadokPolozky({
         </select>
       </div>
       {r.druh === 'pevne' && (
-        <PoleSpravy
+        <Pole
           popis="Pevné množstvo"
-          naSivom
           inputMode="decimal"
           value={r.mnozstvo}
           onChange={(e) => onZmen({ mnozstvo: e.currentTarget.value })}
@@ -503,9 +502,8 @@ function RiadokPolozky({
       )}
       {r.druh === 'vymera' && (
         <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
-          <PoleSpravy
+          <Pole
             popis="Kód výmery"
-            naSivom
             list={datalist}
             value={r.kod}
             spellCheck={false}
@@ -514,9 +512,8 @@ function RiadokPolozky({
             placeholder="napr. steny"
             className="min-w-0 flex-1 basis-40"
           />
-          <PoleSpravy
+          <Pole
             popis="Koeficient"
-            naSivom
             inputMode="decimal"
             value={r.koeficient}
             onChange={(e) => onZmen({ koeficient: e.currentTarget.value })}
@@ -545,9 +542,8 @@ function RiadokPolozky({
           <input type="checkbox" checked={r.predvolene} onChange={(e) => onZmen({ predvolene: e.currentTarget.checked })} className="size-5 shrink-0 accent-accent" />
           Predvolene vybraná
         </label>
-        <PoleSpravy
+        <Pole
           popis="Skupina alternatív"
-          naSivom
           value={r.skupina}
           maxLength={120}
           onChange={(e) => onZmen({ skupina: e.currentTarget.value })}

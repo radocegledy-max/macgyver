@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Rozbalenie } from '@/components/sprava/Rozbalenie'
+import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Dialog } from '@/components/ui/Dialog'
@@ -186,7 +186,7 @@ function DetailPanela({
             {upravy && (
               <Rozbalenie
                 nazov={p.rezim === 'bezCeny' ? 'Doplniť cenu' : 'Zmeniť cenu'}
-                predvoleneOtvorene={ciel.fokus === 'cena' || p.rezim === 'bezCeny'}
+                predvolene={ciel.fokus === 'cena' || p.rezim === 'bezCeny'}
                 className="mt-2"
                 rz="zmenit-cenu"
               >
@@ -200,7 +200,7 @@ function DetailPanela({
                 />
               </Rozbalenie>
             )}
-            <Rozbalenie nazov="História cien" doplnok={detail ? detail.ceny.length : undefined} className={upravy ? undefined : 'mt-2'} rz="rozbalit-historiu">
+            <Rozbalenie nazov="História cien" popis={detail ? String(detail.ceny.length) : undefined} className={upravy ? undefined : 'mt-2'} rz="rozbalit-historiu">
               <HistoriaCien p={p} ceny={detail?.ceny ?? null} dnes={kontext.dnes} />
             </Rozbalenie>
           </section>

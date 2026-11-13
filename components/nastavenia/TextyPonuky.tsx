@@ -1,14 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { PoleSpravy, TextSpravy } from '@/components/sprava/ciselniky/spolocne'
+import { Pole, TextovePole } from '@/components/ui/Pole'
 import { CastSpravy, FormularSpravy, PataFormulara } from '@/components/sprava/prvky'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { ulozTextyPonuky } from '@/lib/sprava/akcie'
 import type { TextyPonuky } from '@/lib/sprava/typy'
 import { textyPonukySchema } from '@/lib/sprava/vstupy'
 import type { Obnovenie } from './texty'
-import { useFocusNaChybu } from './useFocusNaChybu'
+import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 
 type Polia = { uvod: string; zaver: string; platnostDni: string }
 
@@ -101,7 +101,7 @@ export function CastTextovPonuky({
         }}
       >
         <div ref={obal} className="grid gap-5">
-          <TextSpravy
+          <TextovePole
             popis="Úvod"
             rows={4}
             value={polia.uvod}
@@ -111,7 +111,7 @@ export function CastTextovPonuky({
             placeholder="napr. Ďakujeme za záujem. Na základe obhliadky vám posielame cenovú ponuku…"
             napoveda="Nad položkami ponuky, za názvom."
           />
-          <TextSpravy
+          <TextovePole
             popis="Záver"
             rows={4}
             value={polia.zaver}
@@ -121,7 +121,7 @@ export function CastTextovPonuky({
             placeholder="napr. Termín realizácie dohodneme po podpise zmluvy…"
             napoveda="Pod súčtami ponuky."
           />
-          <PoleSpravy
+          <Pole
             popis="Platnosť ponuky"
             jednotka="dní"
             inputMode="numeric"

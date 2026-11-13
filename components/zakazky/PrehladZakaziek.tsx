@@ -78,7 +78,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
       const v = await aktivujZakazku(zakazkaId)
       if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     }
-    router.push(TRASY.rozcestnik)
+    router.push(TRASY.konfiguratory)
   }
 
   const obnov = async (zakazkaId: string, nazov: string) => {

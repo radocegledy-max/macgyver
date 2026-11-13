@@ -207,7 +207,7 @@ export function Sprievodca() {
       }
       // nová zákazka je aktívna (cookie); krok 1 ponúkne jedným krokom vrátiť plán
       odlozVratenie({ verziaId: v.verziaId, inverzne: v.inverzne })
-      router.push(TRASY.rozcestnik)
+      router.push(TRASY.konfiguratory)
     } catch {
       setChybaZalozenia('Zákazku sa nepodarilo založiť – skontrolujte pripojenie a skúste to znova.')
       setZaklada(false)

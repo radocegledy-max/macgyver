@@ -13,7 +13,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, NB } from '@/lib/kalkulacia/format'
 import { MAX_POZNAMOK, MAX_SPLATOK } from '@/lib/sprava/vstupy'
 import type { NastavenieKonfiguratora } from '@/lib/sprava/typy'
-import { textDohody } from '@/components/modul/TermCard'
+import { textDohody } from '@/components/ponuka/TerminKonfiguratora'
 import {
   chybyTextov,
   novyKluc,

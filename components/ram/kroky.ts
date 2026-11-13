@@ -16,14 +16,14 @@ export const KROKY: readonly Krok[] = [
 ]
 
 /**
- * Aktívny krok podľa trasy: `/` → 1, `/vymery` → 2, `/modul/[kod]` → 3, `/ponuka` a `/zhrnutie` → 4; iná trasa
+ * Aktívny krok podľa trasy: `/` → 1, `/vymery` → 2, `/modul/[kod]` → 3, `/ponuka` → 4 (`/zhrnutie` presmeruje na `/ponuka`); iná trasa
  * (Zákazky, údaje zákazky, Správa, účet, sprievodca) nie je v zákazke → `null`.
  */
 export function krokPodlaTrasy(cesta: string): CisloKroku | null {
-  if (cesta === TRASY.rozcestnik) return 1
+  if (cesta === TRASY.konfiguratory) return 1
   if (cesta === TRASY.vymery) return 2
   if (cesta.startsWith('/modul/')) return 3
-  if (cesta === TRASY.ponuka || cesta.startsWith(`${TRASY.ponuka}/`) || cesta === TRASY.zhrnutie) return 4
+  if (cesta === TRASY.ponuka || cesta.startsWith(`${TRASY.ponuka}/`)) return 4
   return null
 }
 
@@ -47,11 +47,11 @@ export function prvyZapnutyKonfigurator(moduly: readonly ModulPreKroky[], poradi
 export function adresaKroku(cislo: CisloKroku, prvyKonfigurator: string | null): string {
   switch (cislo) {
     case 1:
-      return TRASY.rozcestnik
+      return TRASY.konfiguratory
     case 2:
       return TRASY.vymery
     case 3:
-      return prvyKonfigurator ? TRASY.modul(prvyKonfigurator) : TRASY.rozcestnik
+      return prvyKonfigurator ? TRASY.modul(prvyKonfigurator) : TRASY.konfiguratory
     case 4:
       return TRASY.ponuka
   }

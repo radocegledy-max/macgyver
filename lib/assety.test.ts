@@ -10,10 +10,10 @@ const naDisku = (cesta: string) => join(KOREN, 'public', cesta)
 describe('ikonaModulu', () => {
   it('vráti cestu s dvojmiestnym číslom', () => {
     expect(ikonaModulu(1)).toBe('/assets/ikony/ikona-01.webp')
-    expect(ikonaModulu(19)).toBe('/assets/ikony/ikona-19.webp')
+    expect(ikonaModulu(18)).toBe('/assets/ikony/ikona-18.webp')
   })
 
-  it('každá z 19 ikon existuje v public/ a je to WebP', () => {
+  it('každá z 18 ikon existuje v public/ a je to WebP', () => {
     for (let cislo = 1; cislo <= POCET_IKON_MODULOV; cislo++) {
       const subor = naDisku(ikonaModulu(cislo))
       expect(existsSync(subor), subor).toBe(true)
@@ -22,7 +22,7 @@ describe('ikonaModulu', () => {
     }
   })
 
-  it.each([0, 20, -1, 1.5, Number.NaN])('odmietne neplatné číslo %s', (cislo) => {
+  it.each([0, 19, -1, 1.5, Number.NaN])('odmietne neplatné číslo %s', (cislo) => {
     expect(() => ikonaModulu(cislo)).toThrow(RangeError)
   })
 })

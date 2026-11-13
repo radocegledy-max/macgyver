@@ -53,9 +53,8 @@ describe('zobrazenie plánu', () => {
     expect(v.ai).toBe(true)
     expect(v.bezAi).toBeNull()
     expect(v.moduly.map((m) => m.cislo)).toEqual(MODULY.map((m) => m.cislo))
-    expect(v.moduly[0]).toEqual({ kod: 'stavba-praca', cislo: 1, nazov: 'Stavba – práca', skupina: 'stavba', zapnuty: true, dovod: 'Dôvod 1.' })
+    expect(v.moduly[0]).toEqual({ kod: 'stavba-praca', cislo: 1, nazov: 'Stavba – práca', zapnuty: true, dovod: 'Dôvod 1.' })
     expect(v.moduly.filter((m) => !m.zapnuty).map((m) => m.cislo)).toEqual([8, 15, 16, 17])
-    expect(v.moduly.find((m) => m.kod === 'svietidla')?.skupina).toBe('interier')
     expect(v.dovodVyberu).toBe('Kompletná rekonštrukcia bytu podľa vzorovej zákazky.')
     // odvodené výmery sa nezobrazujú (ako v dizajne), chýbajúca hodnota = zástupný text
     expect(v.vymery).toEqual([

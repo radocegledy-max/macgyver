@@ -61,7 +61,7 @@ export function VerzieZakazky({
     // posledná verzia: cookie bez pevnej verzie (vždy najnovšia), staršia: konkrétna verzia na prezretie
     const o = v.posledna ? await aktivujZakazku(karta.id) : await aktivujVerziu(v.id)
     if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
-    router.push(TRASY.rozcestnik)
+    router.push(TRASY.konfiguratory)
   }
 
   const nova = async () => {

@@ -1,9 +1,7 @@
 'use client'
 
-import { Fragment, useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { nahladModuluPreKlienta } from '@/lib/klient/akcie'
+import { Fragment } from 'react'
 import type { ModulPreKlienta, UdajPreKlienta } from '@/lib/klient/typy'
-import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import {
   DOLOZKA_PRENESENIA,
   ODDELOVAC_UDAJOV,
@@ -171,92 +169,4 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
       </div>
     </article>
   )
-}
-
-export type NahladPreKlientaProps = {
-  /** kód modulu (`stavba-praca`, `dvere` …) */
-  kod: string
-  /**
-   * Počká, kým sa uložia rozpracované zmeny (obchod: `obchod.cakajNaUlozenie()`). Server zostaví náhľad z uloženého
-   * stavu, takže bez čakania by náhľad nemusel obsahovať poslednú úpravu. Identita funkcie nemusí byť stála.
-   */
-  cakajNaUlozenie?: () => Promise<void>
-  /**
-   * Hodnota, ktorá sa zmení pri každej zmene modulu – napr. výsledok modulu z obchodu
-   * (`useVysledok((v) => v.moduly[kod])`). Pri zmene sa po uložení náhľad načíta znova; dovtedy ostáva posledný
-   * s `aria-busy`. Porovnáva sa identitou (`Object.is`).
-   */
-  zmena?: unknown
-}
-
-type Stav = { kod: string | null; zmena: unknown; modul: ModulPreKlienta | null; chyba: string | null }
-
-/**
- * Náhľad pre klienta s načítaním zo servera (server action `nahladModuluPreKlienta`): klient pošle iba kód modulu,
- * interný rozpočet do prehliadača nejde. Pri rýchlych zmenách sa uplatní iba odpoveď na poslednú z nich.
- *
- * DOČASNE: pohľad „Pre klienta“ v module sa v Koncepte 3 ruší (náhľad je iba v Ponuke). Kým ho skladanie vkladá,
- * ostáva; potom tento komponent, `NahladPreKlientaVObchode` a server action `nahladModuluPreKlienta` zmazať.
- */
-export function NahladPreKlienta({ kod, cakajNaUlozenie, zmena }: NahladPreKlientaProps) {
-  const [stav, setStav] = useState<Stav>({ kod: null, zmena: undefined, modul: null, chyba: null })
-  const pockaj = useEffectEvent(async () => {
-    try {
-      await cakajNaUlozenie?.()
-    } catch {
-      // uloženie zlyhalo – náhľad ukáže posledný uložený stav (chybu ukladania ukazuje stav ukladania)
-    }
-  })
-
-  useEffect(() => {
-    let platne = true
-    void (async () => {
-      await pockaj()
-      try {
-        const odpoved = await nahladModuluPreKlienta(kod)
-        if (!platne) return
-        setStav((s) =>
-          odpoved.ok ? { kod, zmena, modul: odpoved.modul, chyba: null } : { kod, zmena, modul: s.modul, chyba: odpoved.sprava },
-        )
-      } catch {
-        if (platne) setStav((s) => ({ kod, zmena, modul: s.modul, chyba: 'Náhľad pre klienta sa nepodarilo načítať. Skúste to znova.' }))
-      }
-    })()
-    return () => {
-      platne = false
-    }
-  }, [kod, zmena])
-
-  const nacitava = stav.kod !== kod || !Object.is(stav.zmena, zmena)
-  return (
-    <>
-      {stav.chyba ? (
-        <p role="alert" className="mx-auto mt-6 max-w-[940px] rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">
-          {stav.chyba}
-        </p>
-      ) : null}
-      {stav.modul ? (
-        <ClientPreview modul={stav.modul} nacitava={nacitava} />
-      ) : (
-        <div aria-busy={nacitava || undefined} className={`${DOKUMENT} mt-6 grid min-h-56 place-items-center`}>
-          <p role="status" className="text-sm text-ink-2">
-            {nacitava ? 'Načítava sa náhľad pre klienta…' : ''}
-          </p>
-        </div>
-      )}
-    </>
-  )
-}
-
-/**
- * Náhľad pre klienta v konfigurátore (vnútri `ObchodProvider`): pred načítaním počká na uloženie zmien v obchode
- * a obnoví sa pri každej zmene modulu (položky, poznámky, termín, splátky) aj jeho výsledku (výmery, prirážka).
- * Zapojenie: `<KonfiguratorModulu kod={kod} nahladPreKlienta={<NahladPreKlientaVObchode kod={kod} />} … />`.
- */
-export function NahladPreKlientaVObchode({ kod }: { kod: string }) {
-  const obchod = useObchod()
-  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
-  const vysledok = useVysledok((v) => v.moduly[kod])
-  const zmena = useMemo(() => [modul, vysledok], [modul, vysledok])
-  return <NahladPreKlienta kod={kod} cakajNaUlozenie={() => obchod.cakajNaUlozenie()} zmena={zmena} />
 }

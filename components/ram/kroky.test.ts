@@ -11,8 +11,8 @@ describe('kroky zákazky', () => {
     expect(krokPodlaTrasy('/vymery')).toBe(2)
     expect(krokPodlaTrasy('/modul/dvere')).toBe(3)
     expect(krokPodlaTrasy('/ponuka')).toBe(4)
-    expect(krokPodlaTrasy('/zhrnutie')).toBe(4)
-    for (const mimo of ['/zakazky', '/zakazky/abc', '/sprava/cennik', '/ucet', '/novy', '/vymeryx', '/modul']) {
+    // /zhrnutie presmeruje na /ponuka ešte na serveri – pás ju nikdy neuvidí
+    for (const mimo of ['/zakazky', '/zakazky/abc', '/sprava/cennik', '/ucet', '/novy', '/vymeryx', '/modul', '/zhrnutie']) {
       expect(krokPodlaTrasy(mimo), mimo).toBeNull()
       expect(jeTrasaZakazky(mimo), mimo).toBe(false)
     }

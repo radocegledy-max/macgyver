@@ -251,7 +251,7 @@ export function VypnutyKonfigurator() {
             Zapnúť v zákazke
           </Button>
         )}
-        <ButtonLink href={TRASY.rozcestnik} variant={upravy ? 'quiet' : 'secondary'}>
+        <ButtonLink href={TRASY.konfiguratory} variant={upravy ? 'quiet' : 'secondary'}>
           Späť na krok 1
         </ButtonLink>
       </div>

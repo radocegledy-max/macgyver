@@ -51,9 +51,9 @@ export function zakladnePolozkyPalety({ novy = true }: { novy?: boolean } = {}):
 
 /** Kroky zákazky v palete (Koncept 3 §3) – rovnaké názvy ako pás krokov. */
 const KROKY_PALETY = [
-  { cislo: 1, nazov: 'Konfigurátory', href: () => TRASY.rozcestnik },
+  { cislo: 1, nazov: 'Konfigurátory', href: () => TRASY.konfiguratory },
   { cislo: 2, nazov: 'Výmery', href: () => TRASY.vymery },
-  { cislo: 3, nazov: 'Skladanie', href: (prvy: string | null) => (prvy ? TRASY.modul(prvy) : TRASY.rozcestnik) },
+  { cislo: 3, nazov: 'Skladanie', href: (prvy: string | null) => (prvy ? TRASY.modul(prvy) : TRASY.konfiguratory) },
   { cislo: 4, nazov: 'Ponuka', href: () => TRASY.ponuka },
 ] as const
 
