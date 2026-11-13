@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Pole } from '@/components/ui/Pole'
@@ -9,6 +10,7 @@ import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import type { Polozka } from '@/lib/kalkulacia'
 import { otazkaOdstranenia, oznamSekcie } from '@/lib/konfigurator/sekcie'
 import { indexKrokuSekcie, krokySkladania } from '@/lib/konfigurator/skladanie'
+import type { PolozkaPalety } from '@/lib/paleta'
 import { CHYBA_PRAZDNEHO_NAZVU, NAJDLHSI_NAZOV_SEKCIE, odstranSekciu, polozkySekcie, premenujSekciu, pridajSekciu } from '@/lib/operacie'
 import { trasaKonfiguratora } from '@/lib/pohlady/sprava'
 import { useObchod } from '@/lib/store/react'
@@ -34,6 +36,15 @@ export function PonukaKroku({ polozkyKroku, polozkyModulu }: { polozkyKroku: rea
   const [dialog, setDialog] = useState<DialogKroku>(null)
   const sekciaId = aktivny.sekciaId
   const zavri = () => setDialog(null)
+  // „Pridať sekciu“ aj v palete Ctrl K (otvorí ten istý dialóg)
+  const akciePalety = useMemo<PolozkaPalety[]>(
+    () =>
+      upravy
+        ? [{ id: 'akcia-pridat-sekciu', tag: '+', nazov: 'Pridať sekciu', druh: `Akcia · ${katalog.nazov}`, skupina: katalog.skupina, odZnakov: 1, ciel: { akcia: () => setDialog('pridat-sekciu') } }]
+        : [],
+    [upravy, katalog],
+  )
+  usePolozkyPalety(akciePalety)
 
   const polozky: PolozkaPonuky[] = [
     {

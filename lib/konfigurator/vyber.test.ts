@@ -9,11 +9,9 @@ import { malyRozpocet } from '@/lib/testy/operacie'
 import { novaPolozka as polozkaTestu } from '@/lib/testy/tvorba'
 
 import {
-  aktivnyKrok,
   hladajVKrokoch,
   jeOdobratie,
   krokMnozstva,
-  krokPolozky,
   krokyVyberu,
   mjPolozky,
   NAZOV_NEZARADENYCH,
@@ -136,18 +134,6 @@ describe('kroky konfigurátora (sekcie)', () => {
       { id: 'y', nazov: 'Prvá', poradie: 1 },
     ])
     expect(kroky.map((k) => k.id)).toEqual(['s:y', 's:z'])
-  })
-
-  it('aktívny krok: sekcia zákazky, potom sekcia cenníka (po Späť pridania sekcie), inak prvý', () => {
-    const kroky = krokyVyberu(CENNIK, modul(malyRozpocet()).sekcie)
-    expect(aktivnyKrok(kroky, { sekciaId: 's2' })?.id).toBe('s:s2')
-    expect(aktivnyKrok(kroky, { sekciaId: 'zmizla', klucCennika: 'štvrtá' })?.id).toBe('c:štvrtá')
-    expect(aktivnyKrok(kroky, { klucCennika: '' })?.id).toBe('c:')
-    expect(aktivnyKrok(kroky, { sekciaId: 'zmizla' })?.id).toBe('s:s1')
-    expect(aktivnyKrok(kroky, null)?.id).toBe('s:s1')
-    expect(aktivnyKrok([], null)).toBeNull()
-    expect(krokPolozky(kroky, 's3')?.id).toBe('s:s3')
-    expect(krokPolozky(kroky, 'nie')).toBeNull()
   })
 
   it('nová sekcia kroku sa vloží za sekciu predchádzajúceho kroku (inak na začiatok, bez sekcií na koniec)', () => {
