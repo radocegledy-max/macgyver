@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { useMemo, useState, type KeyboardEvent } from 'react'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { SpodnaLista } from '@/components/ram/SpodnaLista'
 import { Stranka } from '@/components/ram/Stranka'
@@ -42,7 +42,6 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const veta = vetaIbaNaCitanie(rezim)
-  const idVety = useId()
   useKlavesyHistorie()
 
   const vstup = useMemo(() => moduly.map((m) => ({ kod: m.kod, zapnuty: m.zapnuty, pocetPoloziek: vysledky[m.kod]?.pocetPoloziek ?? 0 })), [moduly, vysledky])
@@ -83,7 +82,7 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
       <Stranka data-rz="vyber-konfiguratorov" data-rezim={rezim}>
         <HlavickaObrazovky nadpis="Čo sa bude v tejto zákazke robiť?" popis="Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr." />
         {veta && (
-          <p id={idVety} data-rz="iba-na-citanie" className="mt-3 text-sm font-medium text-ink-2">
+          <p data-rz="iba-na-citanie" className="mt-3 text-sm font-medium text-ink-2">
             {veta}
           </p>
         )}
@@ -107,7 +106,6 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
                     vybrana={d.vybrana}
                     onClick={() => prepni(d)}
                     aria-disabled={upravy ? undefined : true}
-                    aria-describedby={veta ? idVety : undefined}
                     className={upravy ? undefined : 'cursor-default'}
                   />
                 ))}

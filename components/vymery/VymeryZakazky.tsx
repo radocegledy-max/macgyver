@@ -115,18 +115,21 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
         ) : (
           <p className="mt-7 text-ink-2">{rozpocet.vymery.length === 0 ? 'Zákazka zatiaľ nemá žiadne výmery.' : 'Zákazka má iba odvodené výmery – sú vo „Viac výmer a úpravy“.'}</p>
         )}
-        <button
-          ref={prepinac}
-          type="button"
-          data-rz="viac-vymer"
-          onClick={prepniVsetky}
-          aria-expanded={vsetky}
-          aria-controls={`${id}-vsetky`}
-          className="-ml-2 mt-8 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-        >
-          Viac výmer a úpravy
-          <Icon name="dole" size={18} className={cx('transition-transform duration-200 motion-reduce:transition-none', vsetky && 'rotate-180')} />
-        </button>
+        {/* rozbaľovač ako nadpis časti (vzor „disclosure“) – riadky výmer pod ním majú nadpisy h3 */}
+        <h2 className="-ml-2 mt-8">
+          <button
+            ref={prepinac}
+            type="button"
+            data-rz="viac-vymer"
+            onClick={prepniVsetky}
+            aria-expanded={vsetky}
+            aria-controls={`${id}-vsetky`}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
+          >
+            Viac výmer a úpravy
+            <Icon name="dole" size={18} className={cx('transition-transform duration-200 motion-reduce:transition-none', vsetky && 'rotate-180')} />
+          </button>
+        </h2>
         {vsetky && (
           <VsetkyVymery
             id={`${id}-vsetky`}
