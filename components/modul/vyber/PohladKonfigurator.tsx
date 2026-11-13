@@ -16,7 +16,7 @@ import {
   type KrokVyberu,
   type VybranyKrok,
 } from '@/lib/konfigurator/vyber'
-import { trasaSpravy } from '@/lib/pohlady/sprava'
+import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { NotesCard } from '../NotesCard'
@@ -94,14 +94,26 @@ export function PohladKonfigurator() {
 
         <section aria-labelledby={idNadpisu} data-rz="vyber" className="min-w-0 rounded-3xl bg-card p-3 elev-card @tab:p-5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <h2
-              id={idNadpisu}
-              data-rz="vyber-nadpis"
-              tabIndex={-1}
-              className="min-w-0 flex-1 basis-56 scroll-mt-4 px-1 font-display text-[22px] font-bold leading-7 tracking-tight wrap-break-word"
-            >
-              {hladanie ? 'Hľadanie v cenníku' : (aktivny?.nazov ?? modul.nazov)}
-            </h2>
+            <div className="flex min-w-0 flex-1 basis-56 flex-wrap items-center justify-between gap-x-2">
+              <h2
+                id={idNadpisu}
+                data-rz="vyber-nadpis"
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-4 px-1 font-display text-[22px] font-bold leading-7 tracking-tight wrap-break-word"
+              >
+                {hladanie ? 'Hľadanie v cenníku' : (aktivny?.nazov ?? modul.nazov)}
+              </h2>
+              {/* skratka do Správy (Admin) – rozpočtár ju nevidí */}
+              {data.spravaCennika && (
+                <Link
+                  href={trasaKonfiguratora(kod)}
+                  data-rz="nastavenia-konfiguratora"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-semibold text-ink-2 hover:bg-card-2"
+                >
+                  Nastavenia konfigurátora
+                </Link>
+              )}
+            </div>
             {upravy && data.cennik !== null && data.cennik.pocetPoloziek > 0 && (
               <div className="flex w-full flex-wrap gap-2 @tab:w-auto">
                 <label className="relative block w-full min-w-0 @tab:w-64">
