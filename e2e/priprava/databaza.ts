@@ -113,6 +113,7 @@ export async function obnovNastavenia(): Promise<void> {
         aiZapnute: true,
         aiDennyLimitTokenov: 1_000_000,
         aiDennyLimitNakladovUsd: '5',
+        staraCenaMesiacov: null,
       })
       .where(eq(nastavenia.id, 1))
   })

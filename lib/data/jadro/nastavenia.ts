@@ -7,10 +7,10 @@
  * iba v `.env` a obrazovka ukazuje len, či je kľúč nastavený.
  */
 import { createHash } from 'node:crypto'
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, sql } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { aiSpotreba, nastavenia, pouzivatel } from '@/lib/db/schema'
-import type { Cislo } from '@/lib/kalkulacia'
+import { aiSpotreba, nastavenia, nastavenieModulu, pouzivatel } from '@/lib/db/schema'
+import type { Cislo, MinimalnaPrirazka } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import type { NastaveniaAplikacie } from '@/lib/nastavenia/vstupy'
 import { formatujCas } from '@/lib/store/texty'
@@ -37,6 +37,7 @@ export type ZmenyNastaveni = Partial<
     | 'ponukaUvod'
     | 'ponukaZaver'
     | 'ponukaPlatnostDni'
+    | 'staraCenaMesiacov'
   >
 > & { logo?: { data: Buffer; typ: string } | null }
 
@@ -86,10 +87,19 @@ export async function nacitajNastaveniaDb(tx: DbAleboTransakcia): Promise<Nastav
   }
 }
 
-/** Minimálna prirážka pre engine (kontrola „prirážka pod minimom“); null = bez kontroly. */
-export async function minimalnaPrirazkaDb(tx: DbAleboTransakcia): Promise<Cislo | null> {
+/**
+ * Minimálna prirážka pre engine (kontrola „prirážka pod minimom“): spoločná z Nastavení (null = bez kontroly); ak má
+ * niektorý konfigurátor v Správe vlastnú, `{ spolocna, moduly }` (`minimumModulu` v lib/kalkulacia). 2 dotazy.
+ */
+export async function minimalnaPrirazkaDb(tx: DbAleboTransakcia): Promise<MinimalnaPrirazka> {
   const [n] = await tx.select({ m: nastavenia.minimalnaPrirazka }).from(nastavenia).where(eq(nastavenia.id, 1))
-  return kanon(n?.m ?? null)
+  const spolocna = kanon(n?.m ?? null)
+  const vlastne = await tx
+    .select({ kod: nastavenieModulu.modulKod, m: nastavenieModulu.minimalnaPrirazka })
+    .from(nastavenieModulu)
+    .where(isNotNull(nastavenieModulu.minimalnaPrirazka))
+  if (vlastne.length === 0) return spolocna
+  return { spolocna, moduly: Object.fromEntries(vlastne.map((r) => [r.kod, kanon(r.m as string)])) }
 }
 
 /**

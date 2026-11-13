@@ -24,8 +24,8 @@ export { efektivnaSadzba, vypocitajDph, vypocitajSplatky } from './dph'
 export { prirazkaPreCiel } from './ciel'
 export type { Ciel, VysledokCiela } from './ciel'
 
-export { skontrolujModul } from './kontroly'
-export type { VstupKontrol } from './kontroly'
+export { minimumModulu, rovnakeMinimum, skontrolujModul } from './kontroly'
+export type { MinimalnaPrirazka, VstupKontrol } from './kontroly'
 
 export { NB, eur, fcislo, fd, fpr, fq, mjL, norm, parseNum, pct, pct2, plural, prirazkaVPoli } from './format'
 

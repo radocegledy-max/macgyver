@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Fragment, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { GhostRowPolozky } from '@/components/modul/GhostRow'
 import { buttonClass } from '@/components/ui/Button'
@@ -11,11 +11,12 @@ import { cx } from '@/components/ui/cx'
 import { useRoll } from '@/lib/anim/useRoll'
 import { jeMjVymery, najdiVCenniku, predajCennika, rovnakaMj } from '@/lib/cennik'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky, Vymera } from '@/lib/kalkulacia'
-import { eur, fcislo, fq, mjL, NB } from '@/lib/kalkulacia'
+import { eur, fcislo, fd, fq, mjL, NB } from '@/lib/kalkulacia'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { stitkyRiadku, udajeRiadku, type DruhStitku } from '@/lib/konfigurator/riadok'
 import type { CielPridania, KartaVyberu } from '@/lib/konfigurator/vyber'
 import { TRASY } from '@/lib/moduly'
+import { trasaSpravy } from '@/lib/pohlady/sprava'
 import { upravPolozku, vratVazbu } from '@/lib/operacie'
 import { ulozDoCennika } from '@/lib/sprava/akcie'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
@@ -71,7 +72,20 @@ export function UdajePolozky({ kod, udaje }: { kod: string; udaje: Readonly<Reco
  * Predaj / MJ výrazne, pod ním nákup a dodávateľ (interné, menším písmom). Ceny za MJ ako bežné sumy na 2 desatinné
  * miesta (`eur`); presné hodnoty na 4 miesta sú v Podrobnostiach a v Tabuľke, súčty riadkov počíta engine z presných.
  */
-function Cena({ predajMj, nakupMj, mj, dodavatel }: { predajMj: Cislo | null; nakupMj: Cislo | null; mj: string; dodavatel: string }) {
+function Cena({
+  predajMj,
+  nakupMj,
+  mj,
+  dodavatel,
+  staraCena = null,
+}: {
+  predajMj: Cislo | null
+  nakupMj: Cislo | null
+  mj: string
+  dodavatel: string
+  /** cena platí dlhšie, než je nastavené (Správa → Ceny a prirážky): od kedy a prah v mesiacoch */
+  staraCena?: { od: string; mesiacov: number } | null
+}) {
   const interne = [nakupMj === null ? null : `nákup ${eur(nakupMj)}`, dodavatel || null].filter(Boolean).join(' · ')
   return (
     <div className="ml-auto min-w-0 text-right">
@@ -86,6 +100,63 @@ function Cena({ predajMj, nakupMj, mj, dodavatel }: { predajMj: Cislo | null; na
         </p>
       )}
       {interne && <p className="text-xs leading-5 text-ink-3 wrap-anywhere num">{interne}</p>}
+      {staraCena && (
+        <p className="mt-0.5 flex justify-end">
+          <Chip tone="neutral" data-rz="stara-cena" title={`Cena je staršia než ${staraCena.mesiacov} mesiacov – overte ju u dodávateľa.`}>
+            <span className="sr-only">Stará cena – </span>cena z {fd(staraCena.od)}
+          </Chip>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * „⋯“ pri karte z cenníka (Admin): ponuka so skratkou „Upraviť v cenníku“ (otvorí panel položky v Správe → Cenník).
+ * Rozpočtár ju nevidí. Esc a klik mimo zavrú, focus sa vráti na tlačidlo.
+ */
+function ViacKarty({ polozkaId, nazov }: { polozkaId: string; nazov: string }) {
+  const id = useId()
+  const [otvorene, setOtvorene] = useState(false)
+  const koren = useRef<HTMLDivElement>(null)
+  const tlacidlo = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!otvorene) return
+    const klik = (e: MouseEvent) => {
+      if (!koren.current?.contains(e.target as Node)) setOtvorene(false)
+    }
+    document.addEventListener('mousedown', klik)
+    return () => document.removeEventListener('mousedown', klik)
+  }, [otvorene])
+  useEsc(otvorene, PRIORITA_ESC.detail, () => {
+    setOtvorene(false)
+    tlacidlo.current?.focus()
+  })
+  return (
+    <div ref={koren} className="relative shrink-0" data-rz="viac-karty">
+      <button
+        ref={tlacidlo}
+        type="button"
+        aria-expanded={otvorene}
+        aria-controls={otvorene ? `${id}-p` : undefined}
+        aria-label={`Ďalšie akcie – ${nazov}`}
+        onClick={() => setOtvorene((o) => !o)}
+        className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card"
+      >
+        <Icon name="viac" size={18} />
+      </button>
+      {otvorene && (
+        <div id={`${id}-p`} className="absolute right-0 top-full z-20 mt-1 w-56 rounded-2xl bg-card p-2 elev-pop">
+          <Link
+            href={`${trasaSpravy('cennik')}?polozka=${encodeURIComponent(polozkaId)}`}
+            data-rz="upravit-v-cenniku"
+            className="flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-medium hover:bg-card-2"
+          >
+            Upraviť v cenníku
+          </Link>
+          <p className="px-2 pb-1 text-xs text-ink-2">Názov, údaje, cena a história – v Správe.</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -329,6 +400,7 @@ export type KartaCennikaProps = {
 export function KartaCennika({ karta, ciel, spolocne, uroven = 3 }: KartaCennikaProps) {
   const Nadpis = uroven === 4 ? 'h4' : 'h3'
   const { kod, upravy } = useKonfigurator()
+  const data = useDataVyberu()
   const akcie = useAkcieVyberu()
   const p = karta.polozka
   const predaj = predajCennika(p.cena, spolocne.prirazka)
@@ -341,7 +413,13 @@ export function KartaCennika({ karta, ciel, spolocne, uroven = 3 }: KartaCennika
           <Nadpis className="text-[15px] font-semibold leading-6 wrap-break-word">{p.nazov}</Nadpis>
           <UdajePolozky kod={kod} udaje={p.udaje} />
         </div>
-        <Cena predajMj={predaj.predajMj} nakupMj={predaj.nakupMj} mj={p.mj} dodavatel={p.dodavatel?.nazov ?? ''} />
+        <Cena
+          predajMj={predaj.predajMj}
+          nakupMj={predaj.nakupMj}
+          mj={p.mj}
+          dodavatel={p.dodavatel?.nazov ?? ''}
+          staraCena={p.staraCena && p.cenaPlatiOd && data.cennik?.staraCena ? { od: p.cenaPlatiOd, mesiacov: data.cennik.staraCena.mesiacov } : null}
+        />
         {upravy && !vybrana && (
           <button
             type="button"
@@ -353,6 +431,7 @@ export function KartaCennika({ karta, ciel, spolocne, uroven = 3 }: KartaCennika
             Pridať<span className="sr-only"> {p.nazov}</span>
           </button>
         )}
+        {data.spravaCennika && <ViacKarty polozkaId={p.id} nazov={p.nazov} />}
       </div>
       {karta.instancie.map((i) => (
         <RiadokVybranej key={i.id} polozka={i} nazov={i.predmet || p.nazov} spolocne={spolocne} cenaCennika={predaj.predajMj} />

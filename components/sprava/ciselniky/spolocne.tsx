@@ -70,14 +70,15 @@ export function PoleSpravy({
   )
 }
 
-/** Viacriadkové pole (poznámka, texty ponuky) s hláškou pri poli. */
+/** Viacriadkové pole (poznámka, texty ponuky) s hláškou pri poli; `naSivom` = biely box na sivom podklade. */
 export function TextSpravy({
   popis,
   napoveda,
   chyba,
+  naSivom = false,
   className,
   ...rest
-}: Omit<ComponentProps<'textarea'>, 'className' | 'id'> & { popis: ReactNode; napoveda?: ReactNode; chyba?: string | null; className?: string }) {
+}: Omit<ComponentProps<'textarea'>, 'className' | 'id'> & { popis: ReactNode; napoveda?: ReactNode; chyba?: string | null; naSivom?: boolean; className?: string }) {
   const id = useId()
   const popisy = [chyba ? `${id}-c` : null, napoveda ? `${id}-n` : null].filter(Boolean).join(' ') || undefined
   return (
@@ -90,7 +91,7 @@ export function TextSpravy({
         aria-invalid={chyba ? true : undefined}
         aria-describedby={popisy}
         {...rest}
-        className={cx('mt-1 block min-h-11 w-full resize-y rounded-xl bg-card-2 px-3 py-2.5 text-sm leading-5', chyba && 'ring-2 ring-inset ring-error')}
+        className={cx('mt-1 block min-h-11 w-full resize-y rounded-xl px-3 py-2.5 text-sm leading-5', naSivom ? 'bg-card' : 'bg-card-2', chyba && 'ring-2 ring-inset ring-error')}
       />
       {chyba && (
         <p id={`${id}-c`} className="mt-1 text-xs font-medium text-error">

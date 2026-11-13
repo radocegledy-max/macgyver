@@ -1,7 +1,8 @@
 # Rozhranie Správy a cenníka pre obrazovky
 
-Základ pre obrazovky Správy (Cenník, Dodávatelia, Číselníky, Konfigurátory, Firma a ponuka – texty, História zmien)
-a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4). Stav k 12. 11. 2026 (vetva `k2-zaklad`).
+Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora, Dodávatelia,
+Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4,
+§7.2). Stav k 13. 11. 2026 (vetva `k2-nastavenia`, migrácia 0008).
 
 | Kde | Čo | Kto ho importuje |
 |---|---|---|
@@ -21,7 +22,9 @@ a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4). Stav k 12.
 - **Oprávnenia**: zapisuje iba **Admin** – výnimka: **„Uložiť do cenníka“** (`ulozDoCennika`) z konfigurátora smie
   aj **Rozpočtár** (nová položka cenníka alebo nový cenový záznam so zdrojom `zakazka`; história cien ostáva).
   **Rozpočtár** číta cenník, dodávateľov, číselníky, cenník modulu a hľadanie v cenníku (a exportuje cenník). **Čitateľ** zo Správy nedostane nič (`pristup`) – okrem textov ponuky
-  a poradia dlaždíc (tie potrebuje každý). Nastavenia konfigurátorov a História zmien číta iba Admin.
+  a poradia a popisu dlaždíc (tie potrebuje každý). Nastavenia konfigurátorov, Ceny a prirážky a História zmien číta
+  iba Admin. Čo konfigurátor potrebuje pri práci, dostane aj Rozpočtár cez existujúce volania: minimálnu prirážku
+  (spoločnú aj konfigurátora) `nacitajAktivnyRozpocet().minimalnaPrirazka`, prah starej ceny `cennikModulu().staraCena`.
 - **Čísla** sú desatinné reťazce s bodkou (`Cislo`, napr. `"12.5"`, prirážka a rabat ako podiel `"0.2"` = 20 %).
   **Vstupy z polí** (ceny, množstvá, percentá) sa posielajú **tak, ako ich používateľ napísal** (`"12,50"`,
   `"1 200 €"`, `"12 %"`) – parsuje ich server (`vstupy.ts`); prázdny reťazec = bez hodnoty. Percentá v poliach
@@ -33,7 +36,7 @@ a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4). Stav k 12.
   História zmien ho číta. Operácie: `cennik.zaloz | uprav | archivuj | obnov | duplikuj | cena | zmenaCien | presun |
   import | zZakazky`, `dodavatel.zaloz | uprav | deaktivuj | aktivuj | zmaz`, `mj.*`, `sablonaSekcie.*`,
   `sablonaMiestnosti.*` (`zaloz | uprav | zorad`), `konfigurator.uprav | zorad`, `nastavenia.ponuka`,
-  `sprava.naplnenie`.
+  `nastavenia.ceny` (Ceny a prirážky), `sprava.naplnenie`.
 - Po úspešnom zápise server zavolá `revalidatePath('/', 'layout')`.
 - Server actions nie sú v `components/` ani `app/` – importujte ich z `@/lib/sprava/akcie`.
 
@@ -71,13 +74,14 @@ dodavatel, zdrojZakazka: { id, nazov } | null, vytvoril` (meno).
 
 | Funkcia | Vstup | Výstup | Kto | Čo robí |
 |---|---|---|---|---|
-| `cennikModulu(modulKod, { prirazka? })` | kód modulu; `prirazka` = prirážka modulu **zákazky** ako podiel (`"0.25"`), vynechaná = predvolená zo Správy | `CennikModulu` = `{ modulKod, prirazka, datum, sekcie: SekciaKonfiguratora[], dodavatelia, pocetPoloziek }` | A, R | Celý cenník modulu jedným volaním (bez N+1): sekcie šablóny v poradí (aj prázdne), potom sekcie mimo šablóny, nakoniec „nezaradené“ (iba ak niečo majú); v sekcii položky podľa `poradie` a názvu; iba aktívne položky s aktuálnou cenou. |
+| `cennikModulu(modulKod, { prirazka? })` | kód modulu; `prirazka` = prirážka modulu **zákazky** ako podiel (`"0.25"`), vynechaná = predvolená zo Správy | `CennikModulu` = `{ modulKod, prirazka, datum, sekcie: SekciaKonfiguratora[], dodavatelia, pocetPoloziek, staraCena: { mesiacov, hranica } \| null }` | A, R | Celý cenník modulu jedným volaním (bez N+1): sekcie šablóny v poradí (aj prázdne), potom sekcie mimo šablóny, nakoniec „nezaradené“ (iba ak niečo majú); v sekcii položky podľa `poradie` a názvu; iba aktívne položky s aktuálnou cenou. `staraCena` = upozornenie na starú cenu zo Správy (null = vypnuté); položka má `staraCena: true`, keď jej cena platí od dňa pred `hranica`. |
 | `hladajVCenniku(dotaz, { modulKod?, limit?, prirazka? })` | text, kód modulu (jeho položky prvé), limit 1–100 (20) | `{ polozky: PolozkaKonfiguratora[] }` | A, R | Našepkávanie pre „Vlastná položka“ z cenníka celej firmy. Prázdny dotaz → `[]`. |
 | `ulozDoCennika(vstup)` | `VstupUlozeniaDoCennika`: `verziaId, modulKod, polozkaId` (položka zákazky), `ciel: { druh: 'nova', katalogPolozkaId?, sekcia? } \| { druh: 'existujuca', katalogPolozkaId }`, `platnostOd?`, `zapisatOdkaz?: { davkaId, ocakavanaVerziaPolozky }` | `VysledokUlozeniaDoCennika` = `{ katalogPolozkaId, cenaId \| null, novaPolozka, operacie, ulozenie }` | **A, R** | „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“: nová položka cenníka s cenou zo zákazky (zdroj `zakazka`), alebo nová cena existujúcej (iba ak sa líši). Viď nižšie. |
 
 `PolozkaKonfiguratora` = `PolozkaCennikaZaklad` (`id, nazov, mj, udaje, dodavatel, predvoleneMnozstvo,
 predvolenaVazba, cena: { nakupMj, cennikovaCena, rabat } | null`) + `kod, modulKod, sekcia, poradie, cenaPlatiOd,
-rezim, nakupMj` (efektívny), `predajMj` (pri prirážke volania). Objekt nesie nákup – smie do prehliadača
+rezim, nakupMj` (efektívny), `predajMj` (pri prirážke volania), `staraCena` (cena staršia než nastavený počet
+mesiacov; aj v `hladajVCenniku`). Objekt nesie nákup – smie do prehliadača
 rozpočtára, **nie** do náhľadu Pre klienta / PDF (tie sa skladajú zo zákazky na serveri, nezmenené).
 
 **Pridanie položky z cenníka** (klient): `polozkaZCennika(p, { id: crypto.randomUUID(), vymery: rozpocet.vymery })`
@@ -107,7 +111,7 @@ iba Adminovi – preto v konfigurátore Rozpočtár položku cenníka iba založ
 |---|---|---|---|---|
 | `zoznamDodavatelov(filter?)` | `{ stav?: 'aktivni' \| 'neaktivni' \| 'vsetci', hladat? }` | `{ dodavatelia: Dodavatel[] }` | A, R | Podľa názvu (slovenské poradie), s `pocetPoloziek` a `pocetAktivnychPoloziek`. |
 | `detailDodavatela(id)` | id | `{ dodavatel: DetailDodavatela }` (+ `polozky` cenníka) | A, R | Detail so zoznamom položiek. |
-| `zalozDodavatela(vstup)` | `VstupDodavatela`: `nazov` + voliteľne `ico` (6–8 číslic), `kontakt, email, telefon, web, poznamka` | `{ dodavatel }` | A | Názov je jedinečný bez ohľadu na veľkosť písmen (`konflikt`). |
+| `zalozDodavatela(vstup)` | `VstupDodavatela`: `nazov` + voliteľne `ico` (6–8 číslic), `kontakt, email, telefon, web, poznamka`, `predvolenyRabat` (v %, `''` = žiadny) | `{ dodavatel }` | A | Názov je jedinečný bez ohľadu na veľkosť písmen (`konflikt`). `Dodavatel.predvolenyRabat` = podiel alebo null. |
 | `upravDodavatela(id, zmeny, ocakavanaVerzia?)` | podmnožina polí | `{ dodavatel }` | A | Úprava údajov. |
 | `nastavAktivnehoDodavatela(id, aktivny)` | `boolean` | `{ dodavatel }` | A | Deaktivácia / aktivácia. |
 | `zmazDodavatela(id)` | id | `{}` | A | Zmaže iba dodávateľa bez položiek cenníka; inak `neplatne` („deaktivujte ho“). |
@@ -131,10 +135,13 @@ iba Adminovi – preto v konfigurátore Rozpočtár položku cenníka iba založ
 
 | Funkcia | Vstup | Výstup | Kto | Čo robí |
 |---|---|---|---|---|
-| `nastaveniaKonfiguratorov()` | – | `NastaveniaKonfiguratorov` = `{ predvolenaPrirazka, moduly: NastavenieKonfiguratora[] }` (v poradí dlaždíc; `verziaRiadku: null` = ešte bez riadku) | A | 18 konfigurátorov: poradie, skrytie, zapnutý v novej zákazke, predvolená prirážka (`null` = z Nastavení) a `efektivnaPrirazka`. |
-| `upravNastavenieKonfiguratora(kod, zmeny, ocakavanaVerzia?)` | `{ skryty?, predvoleneZapnuty?, predvolenaPrirazka? }` (prirážka v %, `''` = z Nastavení) | `NastaveniaKonfiguratorov` | A | Úprava (chýbajúci riadok sa založí). |
+| `nastaveniaKonfiguratorov()` | – | `NastaveniaKonfiguratorov` = `{ predvolenaPrirazka, minimalnaPrirazka, moduly: NastavenieKonfiguratora[] }` (v poradí dlaždíc; `verziaRiadku: null` = ešte bez riadku) | A | 18 konfigurátorov: poradie, skrytie, zapnutý v novej zákazke, predvolená a minimálna prirážka (`null` = spoločná) s `efektivnaPrirazka` / `efektivnaMinimalnaPrirazka`, `popis` na dlaždici, `predvolenePoznamky`, `predvolenyTermin` (`Termin`), `predvolenePlatby` (`Platba[]`). |
+| `detailKonfiguratora(kod)` | kód modulu | `{ detail: DetailKonfiguratora }` = `{ nastavenie, spolocne: { predvolenaPrirazka, minimalnaPrirazka }, cennik: { pocetPoloziek, bezCeny }, predchadzajuci, dalsi }` (susedia v poradí čísel 1 – 18, `{ kod, nazov, cislo }` alebo null) | A | Stránka `/sprava/konfiguratory/<kód>`. Neznámy kód → `neexistuje`. |
+| `upravNastavenieKonfiguratora(kod, zmeny, ocakavanaVerzia?)` | `{ skryty?, predvoleneZapnuty?, predvolenaPrirazka?, minimalnaPrirazka?` (v %, `''` = spoločná)`, popis?` (≤ 160 znakov, medzery sa zlúčia)`, predvolenePoznamky?: string[]` (prázdne sa vynechajú, ≤ 50)`, predvolenyTermin?: { text, rezim?, od?, do? }` (predvolene dohodou)`, predvolenePlatby?: { podiel (v %), udalost }[]` (≤ 20, súčet 100 % alebo žiadne) `}` | `NastaveniaKonfiguratorov` | A | Úprava (chýbajúci riadok sa založí); AuditLog po poliach (`konfigurator.uprav`), rovnaké hodnoty sa nezapisujú. |
 | `zoradKonfiguratory(kody)` | kódy modulov | `NastaveniaKonfiguratorov` | A | Poradie dlaždíc. Poradie modulov **v zákazke a ponuke** (1–18) sa nemení. |
-| `zobrazenieKonfiguratorov()` | – | `{ konfiguratory: { kod, poradie, skryty }[] }` | A, R, Č | Pre rozcestník: poradie a skrytie dlaždíc. |
+| `zobrazenieKonfiguratorov()` | – | `{ konfiguratory: { kod, poradie, skryty, popis }[] }` | A, R, Č | Pre rozcestník: poradie, skrytie a popis dlaždíc (prázdny popis = predvolený text rozcestníka). |
+| `cenyAPrirazky()` | – | `CenyAPrirazky` = `{ pravidla: PravidlaCien, konfiguratory` (18 v poradí čísel)`, dodavatelia` (aktívni s rabatom)`, datumyCien` (dátumy platnosti aktuálnych cien aktívnych položiek)`, bezCeny, dnes }` | A | Obrazovka Ceny a prirážky. `PravidlaCien` = `{ sadzbaDph, predvolenaPrirazka, minimalnaPrirazka, staraCenaMesiacov, verziaRiadku, zmenene }`. |
+| `ulozPravidlaCien(vstup, ocakavanaVerzia)` | `{ sadzbaDph?, predvolenaPrirazka?, minimalnaPrirazka?` (v %, minimum `''` = bez kontroly)`, staraCenaMesiacov?` (1 – 120, `''` = vypnuté) `}`; verzia = `verziaRiadku` nastavení (spoločná s Firma a ponuka) | `{ pravidla }` | A | Spoločné pravidlá cien; AuditLog entita `nastavenia`, operácia `nastavenia.ceny`. |
 | `textyPonuky()` | – | `{ texty: TextyPonuky }` = `{ uvod, zaver, platnostDni, verziaRiadku }` | A, R, Č | Texty ponuky (predvolene prázdne, platnosť 30 dní). |
 | `ulozTextyPonuky(vstup, ocakavanaVerzia)` | `{ uvod, zaver, platnostDni }` (1–365); verzia = `verziaRiadku` nastavení (spoločná s `udajeNastaveni`) | `{ texty }` | A | Uloží texty (audit entita `nastavenia`). Zapojenie do PDF robí iný agent. |
 | `historiaZmien(filter?)` | `VstupFiltraHistorie`: `zakazkaId?, ktoId?, od?, do?` (dátumy, Europe/Bratislava, vrátane), `operacia?` (presne, alebo s bodkou na konci predpona: `'cennik.'`), `entita?`, `zdroj?`, `strana?, naStranu?` | `Strana<ZaznamHistorie>` | A | AuditLog najnovšie prvé: kto, kedy, zákazka, číslo verzie, entita, pole, stará → nová hodnota (JSON, čísla ako reťazce), operácia, dávka, AI návrh, Späť / Znova. |
@@ -194,3 +201,33 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …).
   `nastaveniaPonuky()` v `lib/klient/server.ts` (firma, texty, platnosť – pre aktívnu aj vydanú verziu). PDF
   (`lib/export/pdf/sablona.ts`): úvod za titulom (pred Zhrnutím), záver za súčtami Zhrnutia (pri ponuke jedného modulu
   za modulom). Náhľad (`components/ponuka/NahladPonuky`) rovnako; obrazovka Ponuka dostane `texty` zo stránky.
+
+## Kompletné nastavenia (KONCEPT-2 §7.2, migrácia 0008)
+
+- **Dáta**: `nastavenie_modulu` + `popis` (≤ 160), `minimalna_prirazka` (podiel, null = spoločná),
+  `predvolene_poznamky` (jsonb pole textov), `predvoleny_termin` (jsonb ako `modul.termin`, Správa ukladá dohodou
+  s textom), `predvolene_platby` (jsonb ako `modul.platby`); `dodavatel.predvoleny_rabat` (podiel 0 – 1, null =
+  žiadny); `nastavenia.stara_cena_mesiacov` (1 – 120, null = vypnuté). Migrácia iba pridáva stĺpce s predvolenými
+  hodnotami (existujúce dáta sa nemenia).
+- **Naplnenie** (`db:napln-spravu`) doplní predvolené poznámky, termín (dohodou s textom vzoru, bez dátumov) a splátky
+  každého konfigurátora z modulu vzorovej zákazky – iba pole s predvolenou hodnotou a bez záznamu v AuditLogu (ručne
+  zmenené alebo vyprázdnené sa nedopĺňa). Výsledok `VysledokNaplnenia.predvoleneTexty = { moduly, poznamky, terminy,
+  platby }`.
+- **Nová zákazka** (`zalozPrazdnuZakazkuDb`, sprievodca): `SablonaNovejZakazky.moduly[kod].texty` = predvolené
+  poznámky, termín a splátky zo Správy (`prazdnyRozpocet`); v pláne sprievodcu majú prednosť pred textami modulu vzoru
+  (`SpravaPrePlan.texty`). Existujúce zákazky sa nemenia.
+- **Minimálna prirážka v engine**: `MinimalnaPrirazka = Cislo | null | { spolocna, moduly }` (`lib/kalkulacia`);
+  `vypocitajZakazku(r, { minimalnaPrirazka })` dá každému modulu `minimumModulu(m, kod)` – vlastné minimum
+  konfigurátora, inak spoločné. `minimalnaPrirazkaDb` vracia čisté `Cislo | null`, kým žiadny konfigurátor nemá
+  vlastné (zlaté súčty a upozornenia vzoru bez zmeny). Obchod na klientovi porovnáva minimum podľa hodnoty
+  (`rovnakeMinimum`), takže obnovenie stránky obchod nezahodí. AI dostane to isté minimum (`lib/ai/poziadavka.ts`).
+- **Rabat dodávateľa**: nová cena „Cenník a rabat“ v paneli položky predvyplní predvolený rabat dodávateľa položky
+  (inak rabat platnej ceny); import: riadok s cenníkovou cenou bez rabatu (stĺpec chýba alebo je prázdny) dostane rabat
+  dodávateľa riadku (stĺpec Dodávateľ, inak dodávateľ položky) – v náhľade `rabatDodavatela: { dodavatel, rabat }` pri
+  novom aj zmenenom riadku.
+- **Stará cena**: `hranicaStarejCeny(mesiacov, dnes?)` a `jeStaraCena(platnostOd, hranica)` v `@/lib/cennik`.
+- **Obrazovky**: `/sprava/konfiguratory/<kód>` (Základ, Ceny, Kroky – zdieľaný `SekcieModulu`, Položky a ceny – vložený
+  `ObrazovkaCennika` s `vlozeny`, filter v adrese bez `modul`, Predvolené texty), `/sprava/ceny`; Firma a ponuka má
+  namiesto DPH a prirážok odkaz. Skratky v pohľade Konfigurátor (iba Admin, `DataVyberu.spravaCennika`):
+  „Nastavenia konfigurátora“ a „⋯ → Upraviť v cenníku“ (`/sprava/cennik?polozka=<id>`); štítok „cena z D. M. RRRR“
+  pri starej cene vidí Admin aj Rozpočtár.

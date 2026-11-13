@@ -13,7 +13,7 @@
  * Čisté údaje a funkcie bez servera – používa ich klient (navigácia, paleta) aj server (stránky, stráž).
  */
 import type { Rola } from '@/lib/auth/role'
-import { plural } from '@/lib/kalkulacia/format'
+import { plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { formatujCas } from '@/lib/store/texty'
@@ -31,7 +31,7 @@ export type ObrazovkaSpravy = {
   tag: string
 }
 
-/** Obrazovky Správy v poradí navigácie (poradie podľa Koncept 2 §4). */
+/** Obrazovky Správy v poradí navigácie (Koncept 2 §4 a §7.2). */
 export const OBRAZOVKY_SPRAVY = [
   {
     kluc: 'cennik',
@@ -41,9 +41,23 @@ export const OBRAZOVKY_SPRAVY = [
     tag: 'C',
   },
   {
+    kluc: 'ceny',
+    nazov: 'Ceny a prirážky',
+    popis: 'Pravidlá cien na jednom mieste: prirážky firmy aj konfigurátorov, sadzba DPH, rabaty dodávateľov a upozornenie na starú cenu.',
+    vidia: ['admin'],
+    tag: '%',
+  },
+  {
+    kluc: 'konfiguratory',
+    nazov: 'Konfigurátory',
+    popis: 'Každý konfigurátor zvlášť: dlaždica na rozcestníku, prirážky, kroky, položky a texty novej zákazky.',
+    vidia: ['admin'],
+    tag: 'K',
+  },
+  {
     kluc: 'dodavatelia',
     nazov: 'Dodávatelia',
-    popis: 'Firmy, od ktorých nakupujete: kontakty, IČO a ich položky v cenníku.',
+    popis: 'Firmy, od ktorých nakupujete: kontakty, IČO, rabat a ich položky v cenníku.',
     vidia: ['admin', 'rozpoctar'],
     tag: 'D',
   },
@@ -55,11 +69,11 @@ export const OBRAZOVKY_SPRAVY = [
     tag: '#',
   },
   {
-    kluc: 'konfiguratory',
-    nazov: 'Konfigurátory',
-    popis: 'Poradie a skrytie dlaždíc na rozcestníku, predvolená prirážka a zapnutie v novej zákazke.',
+    kluc: 'firma',
+    nazov: 'Firma a ponuka',
+    popis: 'Údaje firmy a logo do PDF ponuky, úvod a záver ponuky a jej platnosť.',
     vidia: ['admin'],
-    tag: 'K',
+    tag: 'F',
   },
   {
     kluc: 'pouzivatelia',
@@ -67,13 +81,6 @@ export const OBRAZOVKY_SPRAVY = [
     popis: 'Prístupy kolegov: založenie s dočasným heslom, rola, reset hesla a deaktivácia.',
     vidia: ['admin'],
     tag: '@',
-  },
-  {
-    kluc: 'firma',
-    nazov: 'Firma a ponuka',
-    popis: 'Údaje firmy a logo do PDF ponuky, sadzba DPH a prirážky nových rozpočtov, úvod a záver ponuky.',
-    vidia: ['admin'],
-    tag: 'F',
   },
   {
     kluc: 'ai',
@@ -186,6 +193,23 @@ export function textPoctuKonfiguratorov(moduly: readonly { skryty: boolean; pred
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+/** „Prirážka 20 % · minimum 15 % · DPH 23 %“ (minimum iba ak je; vlastné prirážky konfigurátorov s počtom). */
+export function textPravidielCien(p: { predvolenaPrirazka: string; minimalnaPrirazka: string | null; sadzbaDph: string }, vlastnych = 0): string {
+  return [
+    `Prirážka ${prirazkaVPoli(p.predvolenaPrirazka)} %`,
+    p.minimalnaPrirazka === null ? 'bez minima' : `minimum ${prirazkaVPoli(p.minimalnaPrirazka)} %`,
+    `DPH ${prirazkaVPoli(p.sadzbaDph)} %`,
+    vlastnych > 0 ? `${plural(vlastnych, 'konfigurátor', 'konfigurátory', 'konfigurátorov')} s vlastnou` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Trasa nastavení jedného konfigurátora: `/sprava/konfiguratory/stavba-praca`. */
+export function trasaKonfiguratora(kod: string): string {
+  return `${trasaSpravy('konfiguratory')}/${kod}`
 }
 
 /** „Posledná zmena 12. 11. 2026 o 21:05 · Eva“; bez záznamov „Zatiaľ bez zmien“. */

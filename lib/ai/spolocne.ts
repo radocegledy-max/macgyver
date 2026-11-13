@@ -4,7 +4,7 @@
  * `KontextPoziadavky` – zostaví ho `akcie.ts` z prihláseného používateľa a aktívnej zákazky, testy priamo.
  */
 import type { Databaza } from '@/lib/db/klient'
-import type { Cislo, Rozpocet } from '@/lib/kalkulacia'
+import type { MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
 
 import { dnesVBratislave, sPamatou, type DataAi } from './beh'
 import { dataZDatabazy, textKatalogu } from './data'
@@ -24,7 +24,7 @@ export type KontextPoziadavky = {
   verziaId: string | null
   rozpocet: Rozpocet | null
   citlive: CitliveUdaje
-  minimalnaPrirazka: Cislo | null
+  minimalnaPrirazka: MinimalnaPrirazka
   /** testy podstrčia vlastné dáta, dátum a id */
   data?: DataAi
   dnes?: string

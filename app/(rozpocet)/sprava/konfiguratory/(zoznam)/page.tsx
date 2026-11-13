@@ -18,5 +18,5 @@ export default async function KonfiguratoryStranka() {
   if (!smieVidietSpravu('konfiguratory', pouzivatel.rola)) return <BezOpravnenia nazov={OBRAZOVKA.nazov} />
   const v = await nastaveniaKonfiguratorov()
   if (!v.ok) return v.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={v.sprava} />
-  return <SpravaKonfiguratorov nastavenia={{ predvolenaPrirazka: v.predvolenaPrirazka, moduly: v.moduly }} />
+  return <SpravaKonfiguratorov nastavenia={{ predvolenaPrirazka: v.predvolenaPrirazka, minimalnaPrirazka: v.minimalnaPrirazka, moduly: v.moduly }} />
 }

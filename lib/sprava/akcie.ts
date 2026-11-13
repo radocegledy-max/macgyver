@@ -1,8 +1,9 @@
 'use server'
 
 /**
- * Server actions Správy (docs/KONCEPT-2.md §4): cenník, import / export cenníka, uloženie položky zákazky do cenníka,
- * cenník modulu pre konfigurátor, dodávatelia, číselníky, nastavenia konfigurátorov, texty ponuky a história zmien.
+ * Server actions Správy (docs/KONCEPT-2.md §4, §7.2): cenník, import / export cenníka, uloženie položky zákazky do
+ * cenníka, cenník modulu pre konfigurátor, dodávatelia, číselníky, nastavenia konfigurátorov, ceny a prirážky, texty
+ * ponuky a história zmien.
  *
  * Oprávnenia (lib/data/sprava/pristup.ts): zapisuje iba Admin (výnimka: „Uložiť do cenníka“ smie aj Rozpočtár);
  * cenník, dodávateľov, číselníky a cenník modulu číta Admin aj Rozpočtár; nastavenia konfigurátorov a históriu iba Admin; texty ponuky a poradie dlaždíc každý prihlásený.
@@ -52,14 +53,23 @@ import {
   zoznamDodavatelovDb,
 } from '@/lib/data/sprava/dodavatelia'
 import { filtreHistorieDb, historiaZmienDb } from '@/lib/data/sprava/historia'
+import { cenyAPrirazkyDb, ulozPravidlaCienDb } from '@/lib/data/sprava/ceny'
 import { citajSuborCennika, exportCennikaDb, naplanujImport, pouziPlanImportu } from '@/lib/data/sprava/import'
-import { nastaveniaKonfiguratorovDb, upravNastavenieKonfiguratoraDb, zobrazenieKonfiguratorovDb, zoradKonfiguratoryDb } from '@/lib/data/sprava/konfiguratory'
+import {
+  detailKonfiguratoraDb,
+  nastaveniaKonfiguratorovDb,
+  upravNastavenieKonfiguratoraDb,
+  zobrazenieKonfiguratorovDb,
+  zoradKonfiguratoryDb,
+} from '@/lib/data/sprava/konfiguratory'
 import { nacitajTextyPonukyDb, ulozTextyPonukyDb } from '@/lib/data/sprava/ponuka'
 import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy, zapisZKonfiguratora } from '@/lib/data/sprava/pristup'
 import { OdkazNeulozeny, ulozDoCennikaDb } from '@/lib/data/sprava/zakazka'
 import type {
   CennikModulu,
+  CenyAPrirazky,
   DetailDodavatela,
+  DetailKonfiguratora,
   DetailPolozkyCennika,
   Dodavatel,
   FiltreHistorie,
@@ -67,6 +77,7 @@ import type {
   NahladImportuCennika,
   NastaveniaKonfiguratorov,
   PolozkaCennika,
+  PravidlaCien,
   PolozkaKonfiguratora,
   SablonaMiestnosti,
   SablonaSekcie,
@@ -91,6 +102,7 @@ import {
   novaCenaSchema,
   polozkaCennikaSchema,
   poradieSchema,
+  pravidlaCienSchema,
   presunDoSekcieSchema,
   prvaChybaSpravy,
   sablonaMiestnostiSchema,
@@ -111,6 +123,7 @@ import {
   type VstupFiltraHistorie,
   type VstupNovejCeny,
   type VstupPolozkyCennika,
+  type VstupPravidielCien,
   type VstupTextovPonuky,
   type VstupUlozeniaDoCennika,
   type VstupZmenyCien,
@@ -539,7 +552,20 @@ export async function nastaveniaKonfiguratorov(): Promise<Odpoved<NastaveniaKonf
   return citanieAdmina('nastaveniaKonfiguratorov', async () => ({ ok: true, ...(await nastaveniaKonfiguratorovDb(db())) }))
 }
 
-/** Úprava konfigurátora: skrytie dlaždice, zapnutie v novej zákazke, predvolená prirážka v % (prázdna = z Nastavení) – Admin. */
+/** Jeden konfigurátor na stránke jeho nastavení (nastavenie, spoločné prirážky, súhrn cenníka, susedia) – Admin. */
+export async function detailKonfiguratora(kod: string): Promise<Odpoved<{ detail: DetailKonfiguratora }>> {
+  return citanieAdmina('detailKonfiguratora', async () => {
+    if (!modulKodSchema.safeParse(kod).success) return chyba('neexistuje', 'Konfigurátor neexistuje.')
+    const detail = await db().transaction((tx) => detailKonfiguratoraDb(tx, kod), { isolationLevel: 'repeatable read', accessMode: 'read only' })
+    return detail ? { ok: true, detail } : chyba('neexistuje', 'Konfigurátor neexistuje.')
+  })
+}
+
+/**
+ * Úprava konfigurátora: skrytie dlaždice, zapnutie v novej zákazke, predvolená a minimálna prirážka v % (prázdna =
+ * spoločná), popis na dlaždici, predvolené poznámky, termín a splátky novej zákazky (podiel v %, súčet 100 % alebo
+ * žiadne) – Admin.
+ */
 export async function upravNastavenieKonfiguratora(kod: string, zmeny: VstupZmienKonfiguratora, ocakavanaVerzia?: number): Promise<Odpoved<NastaveniaKonfiguratorov>> {
   return zapisSpravy('upravNastavenieKonfiguratora', async (admin) => {
     if (!modulKodSchema.safeParse(kod).success) return chyba('neexistuje', 'Konfigurátor neexistuje.')
@@ -561,9 +587,34 @@ export async function zoradKonfiguratory(kody: string[]): Promise<Odpoved<Nastav
   })
 }
 
-/** Poradie a skrytie dlaždíc rozcestníka – každý prihlásený. */
+/** Poradie, skrytie a popis dlaždíc rozcestníka (prázdny popis = predvolený text) – každý prihlásený. */
 export async function zobrazenieKonfiguratorov(): Promise<Odpoved<{ konfiguratory: ZobrazenieKonfiguratora[] }>> {
   return citaniePrihlaseneho('zobrazenieKonfiguratorov', async () => ({ ok: true, konfiguratory: await zobrazenieKonfiguratorovDb(db()) }))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Ceny a prirážky
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Obrazovka Ceny a prirážky: spoločné pravidlá, prirážky 18 konfigurátorov, rabaty dodávateľov, dátumy cien – Admin. */
+export async function cenyAPrirazky(): Promise<Odpoved<CenyAPrirazky>> {
+  return citanieAdmina('cenyAPrirazky', async () => ({
+    ok: true,
+    ...(await db().transaction((tx) => cenyAPrirazkyDb(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' })),
+  }))
+}
+
+/**
+ * Uloží spoločné pravidlá cien (polia v % ako vo Firma a ponuka; `staraCenaMesiacov` = mesiace, prázdne = vypnuté).
+ * `ocakavanaVerzia` = verzia riadku nastavení (spoločná s Firma a ponuka) – Admin.
+ */
+export async function ulozPravidlaCien(vstup: VstupPravidielCien, ocakavanaVerzia: number): Promise<Odpoved<{ pravidla: PravidlaCien }>> {
+  return zapisSpravy('ulozPravidlaCien', async (admin) => {
+    if (!platnaVerzia(ocakavanaVerzia) || ocakavanaVerzia === undefined) return ZLA_VERZIA
+    const v = pravidlaCienSchema.safeParse(vstup)
+    if (!v.success) return chyba('neplatne', prvaChybaSpravy(v.error))
+    return { ok: true, pravidla: await db().transaction((tx) => ulozPravidlaCienDb(tx, v.data, admin.id, ocakavanaVerzia)) }
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------

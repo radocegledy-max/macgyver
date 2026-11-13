@@ -24,7 +24,15 @@ import { MODULY } from '@/lib/moduly'
 import type { Davka, Operacia } from '@/lib/operacie'
 import { aplikujDavku, dotknuteEntity, naPresnost, operacieSchema, rozdielDavky } from '@/lib/operacie'
 import { operacieChybajucichSekcii } from '@/lib/cennik/sekcie'
-import { predvoleneZNastaveni, prazdnyRozpocet, sablonaNovejZakazkyDb, sablonaPreSprievodcu, zalozPrazdnuZakazkuDb, type SablonaNovejZakazky } from '@/lib/data/jadro/zakazky'
+import {
+  predvoleneZNastaveni,
+  prazdnyRozpocet,
+  sablonaNovejZakazkyDb,
+  sablonaPreSprievodcu,
+  zalozPrazdnuZakazkuDb,
+  type PredvoleneTextyModulu,
+  type SablonaNovejZakazky,
+} from '@/lib/data/jadro/zakazky'
 import { nacitajVerziuVTransakcii } from '@/lib/data/jadro/riadky'
 import { ulozDavkuDb } from '@/lib/data/jadro/ukladanie'
 
@@ -208,9 +216,14 @@ function operacieModuluZoVzoru(
   vymery: ReadonlySet<string>,
   odhad: KontextOdhadu,
   prirazka: Cislo | undefined,
+  texty?: PredvoleneTextyModulu,
 ): Operacia[] {
   if (!vzor) return []
-  const ops: Operacia[] = [{ typ: 'modul.uprav', modul: kod, zmeny: { prirazka: prirazka ?? vzor.prirazka, poznamky: vzor.poznamky, termin: vzor.termin, platby: vzor.platby } }]
+  // predvolené texty zo Správy majú prednosť pred vzorom (ako prirážka)
+  const t = texty ?? vzor
+  const ops: Operacia[] = [
+    { typ: 'modul.uprav', modul: kod, zmeny: { prirazka: prirazka ?? vzor.prirazka, poznamky: [...t.poznamky], termin: { ...t.termin }, platby: t.platby.map((p) => ({ ...p })) } },
+  ]
   const sekcie = [...vzor.sekcie].sort((a, b) => a.poradie - b.poradie)
   const polozkySekcie = (id: string) => vzor.polozky.filter((x) => x.sekciaId === id).sort((a, b) => a.poradie - b.poradie)
   // opakované výskyty: pravidlo s `vyskyty` → poradie sekcie medzi sekciami toho istého pravidla
@@ -266,17 +279,24 @@ export type SpravaPrePlan = {
   vypnute?: ReadonlySet<string>
   /** predvolené prirážky modulov zo Správy (prednosť pred prirážkou modulu vzoru) */
   prirazky?: Readonly<Record<string, Cislo>>
+  /** predvolené poznámky, termín a splátky modulov zo Správy (prednosť pred textami modulu vzoru) */
+  texty?: Readonly<Record<string, PredvoleneTextyModulu>>
 }
 
-/** Plán zo Správy: vypnuté moduly a nastavené prirážky (moduly bez nastavenej prirážky si ju vezmú zo vzoru). */
+/**
+ * Plán zo Správy: vypnuté moduly, nastavené prirážky a predvolené texty (moduly bez nastavenej prirážky alebo bez
+ * nastavenia v Správe si ich vezmú zo vzoru).
+ */
 export function spravaPrePlan(s: SablonaNovejZakazky): SpravaPrePlan {
   const vypnute = new Set<string>()
   const prirazky: Record<string, Cislo> = {}
+  const texty: Record<string, PredvoleneTextyModulu> = {}
   for (const [kod, m] of Object.entries(s.moduly)) {
     if (!m.zapnuty) vypnute.add(kod)
     if (m.prirazka !== null) prirazky[kod] = m.prirazka
+    if (m.texty) texty[kod] = m.texty
   }
-  return { vypnute, prirazky }
+  return { vypnute, prirazky, texty }
 }
 
 const DOVOD_VYPNUTY_V_SPRAVE = 'V Správe je tento konfigurátor pre nové zákazky vypnutý – zapnite ho, ak ho zákazka potrebuje.'
@@ -303,7 +323,7 @@ export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpoce
   }
   for (const m of moduly) {
     if (!m.zapnuty) ops.push({ typ: 'modul.uprav', modul: m.kod, zmeny: { zapnuty: false } })
-    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody, odhad, sprava.prirazky?.[m.kod]))
+    else ops.push(...operacieModuluZoVzoru(vzor?.moduly.find((x) => x.kod === m.kod), m.kod, noveId, kody, odhad, sprava.prirazky?.[m.kod], sprava.texty?.[m.kod]))
   }
   const a = aplikujDavku(prazdny, ops)
   if (!a.ok) throw new Error(`Základ plánu: ${a.chyba.sprava}`)

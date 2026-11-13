@@ -4,7 +4,7 @@
  * časy ISO 8601. Prehľad funkcií je v docs/sprava-rozhranie.md.
  */
 import type { CenaCennika, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
-import type { Cislo } from '@/lib/kalkulacia'
+import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
 import type { Operacia, VysledokUlozenia } from '@/lib/operacie'
 
 /** Posledná zmena riadku: kedy (ISO) a kto (meno; null = systém, import alebo zmazaný používateľ). */
@@ -95,6 +95,8 @@ export type PolozkaKonfiguratora = PolozkaCennikaZaklad & {
   nakupMj: Cislo | null
   /** predaj / MJ pri prirážke, s ktorou bol cenník načítaný */
   predajMj: Cislo | null
+  /** cena platí dlhšie, než je nastavené upozornenie na starú cenu (Správa → Ceny a prirážky); bez upozornenia false */
+  staraCena: boolean
 }
 
 export type SekciaKonfiguratora = {
@@ -119,6 +121,11 @@ export type CennikModulu = {
   /** dodávatelia položiek modulu (filter), podľa názvu */
   dodavatelia: DodavatelOdkaz[]
   pocetPoloziek: number
+  /**
+   * upozornenie na starú cenu: po koľkých mesiacoch a hranica (cena platná od skoršieho dňa je stará, `staraCena`
+   * pri položke); null = vypnuté
+   */
+  staraCena: { mesiacov: number; hranica: string } | null
 }
 
 /** Výsledok „Uložiť do cenníka“ z položky zákazky. */
@@ -153,7 +160,12 @@ export type RiadokImportuNovy = {
   mj: string
   cena: (ZakladCeny & { platnostOd: string }) | null
   upozornenia: string[]
+  /** rabat ceny je predvolený rabat dodávateľa (v súbore nebol); null = nie */
+  rabatDodavatela: RabatDodavatelaImportu | null
 }
+
+/** Predvolený rabat dodávateľa, ktorý import použil pri cenníkovej cene bez rabatu. */
+export type RabatDodavatelaImportu = { dodavatel: string; rabat: Cislo }
 
 export type RiadokImportuZmeneny = {
   riadok: number
@@ -163,6 +175,8 @@ export type RiadokImportuZmeneny = {
   /** zmenené polia (cena ako „Cena“ so starou a novou hodnotou) */
   rozdiel: ZmenaPolaImportu[]
   upozornenia: string[]
+  /** rabat novej ceny je predvolený rabat dodávateľa (v súbore nebol); null = nie */
+  rabatDodavatela: RabatDodavatelaImportu | null
 }
 
 export type NahladImportuCennika = {
@@ -204,6 +218,8 @@ export type Dodavatel = {
   telefon: string
   web: string
   poznamka: string
+  /** predvolený rabat z cenníkovej ceny (podiel); null = žiadny */
+  predvolenyRabat: Cislo | null
   aktivny: boolean
   /** položky cenníka s týmto dodávateľom (aj archivované) / z nich aktívne */
   pocetPoloziek: number
@@ -246,23 +262,81 @@ export type NastavenieKonfiguratora = {
   poradie: number
   skryty: boolean
   predvoleneZapnuty: boolean
-  /** null = z Nastavení */
+  /** null = spoločná (Ceny a prirážky) */
   predvolenaPrirazka: Cislo | null
-  /** prirážka, ktorú dostane nová zákazka (`predvolenaPrirazka` alebo z Nastavení) */
+  /** prirážka, ktorú dostane nová zákazka (`predvolenaPrirazka` alebo spoločná) */
   efektivnaPrirazka: Cislo
+  /** minimálna prirážka konfigurátora (upozornenie „pod minimom“); null = spoločná */
+  minimalnaPrirazka: Cislo | null
+  /** minimum, ktoré platí (`minimalnaPrirazka` alebo spoločné); null = bez kontroly */
+  efektivnaMinimalnaPrirazka: Cislo | null
+  /** text na dlaždici rozcestníka; prázdny = predvolený text aplikácie */
+  popis: string
+  /** predvolené texty novej zákazky – poznámky, termín a splátky modulu (existujúce zákazky sa nemenia) */
+  predvolenePoznamky: string[]
+  predvolenyTermin: Termin
+  predvolenePlatby: Platba[]
   /** verzia riadku (súbežná úprava); null = riadok ešte nie je (platia predvolené hodnoty) */
   verziaRiadku: number | null
   zmenene: Zmenene | null
 }
 
 export type NastaveniaKonfiguratorov = {
-  /** predvolená prirážka z Nastavení (pre moduly bez vlastnej) */
+  /** spoločná predvolená prirážka (pre moduly bez vlastnej) */
   predvolenaPrirazka: Cislo
+  /** spoločná minimálna prirážka (pre moduly bez vlastnej); null = bez kontroly */
+  minimalnaPrirazka: Cislo | null
   moduly: NastavenieKonfiguratora[]
 }
 
-/** Poradie a skrytie dlaždíc rozcestníka (pre každého prihláseného). */
-export type ZobrazenieKonfiguratora = { kod: string; poradie: number; skryty: boolean }
+/** Jeden konfigurátor na stránke jeho nastavení: nastavenie, spoločné prirážky a súhrn cenníka. */
+export type DetailKonfiguratora = {
+  nastavenie: NastavenieKonfiguratora
+  /** spoločné prirážky (Ceny a prirážky) – čo znamená prázdne pole */
+  spolocne: { predvolenaPrirazka: Cislo; minimalnaPrirazka: Cislo | null }
+  /** aktívne položky cenníka konfigurátora a z nich bez ceny */
+  cennik: { pocetPoloziek: number; bezCeny: number }
+  /** susedné konfigurátory v poradí čísel 1 – 18 (navigácia) */
+  predchadzajuci: { kod: string; nazov: string; cislo: number } | null
+  dalsi: { kod: string; nazov: string; cislo: number } | null
+}
+
+/** Poradie, skrytie a popis dlaždíc rozcestníka (pre každého prihláseného). */
+export type ZobrazenieKonfiguratora = {
+  kod: string
+  poradie: number
+  skryty: boolean
+  /** popis na dlaždici zo Správy; prázdny = predvolený text rozcestníka */
+  popis: string
+}
+
+/** Správa → Ceny a prirážky: spoločné pravidlá cien, prirážky konfigurátorov a rabaty dodávateľov. */
+export type PravidlaCien = {
+  /** podiel, napr. „0.23“ */
+  sadzbaDph: Cislo
+  predvolenaPrirazka: Cislo
+  /** null = bez kontroly „pod minimom“ */
+  minimalnaPrirazka: Cislo | null
+  /** upozornenie na starú cenu po N mesiacoch; null = vypnuté */
+  staraCenaMesiacov: number | null
+  /** verzia riadku nastavení (spoločná s Firma a ponuka) */
+  verziaRiadku: number
+  zmenene: Zmenene
+}
+
+export type CenyAPrirazky = {
+  pravidla: PravidlaCien
+  /** 18 konfigurátorov v poradí čísel */
+  konfiguratory: NastavenieKonfiguratora[]
+  /** aktívni dodávatelia (podľa názvu) s rabatom a počtom aktívnych položiek */
+  dodavatelia: Dodavatel[]
+  /** dátumy platnosti aktuálnych cien aktívnych položiek cenníka (počet starých cien pri ľubovoľnom prahu) */
+  datumyCien: string[]
+  /** aktívne položky bez ceny */
+  bezCeny: number
+  /** dnešok v Europe/Bratislava */
+  dnes: string
+}
 
 export type TextyPonuky = { uvod: string; zaver: string; platnostDni: number; verziaRiadku: number }
 

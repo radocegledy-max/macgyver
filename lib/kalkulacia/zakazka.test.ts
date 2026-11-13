@@ -52,6 +52,14 @@ describe('zákazka', () => {
     expect(z.moduly.a?.stav.text).toContain('upozornenie')
   })
 
+  it('minimálna prirážka konfigurátora platí iba pre jeho modul, ostatné majú spoločnú', () => {
+    const spolocna = vypocitajZakazku(rozpocet, { minimalnaPrirazka: '0.5' })
+    const vlastna = vypocitajZakazku(rozpocet, { minimalnaPrirazka: { spolocna: '0.5', moduly: { a: '0' } } })
+    expect(vlastna.moduly.a?.upozornenia).toEqual([])
+    expect(spolocna.moduly.a?.upozornenia.map((u) => u.kod)).toContain('prirazkaModuluPodMinimom')
+    expect(vlastna.moduly.b).toEqual(spolocna.moduly.b)
+  })
+
   it('vlastný výpočet modulu (zapamätaný v obchode) dostane modul a kontext a výsledok je rovnaký', () => {
     const volania: [string, KontextModulu][] = []
     const vypocet = (m: Modul, k: KontextModulu) => {

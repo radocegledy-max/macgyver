@@ -7,7 +7,7 @@
  *
  * Výsledok počíta engine: cieľový predaj a zisk spätným výpočtom prirážky (`cielovaPrirazka`), prirážka priamo.
  */
-import type { Cislo, Modul, Rozpocet, VysledokModulu } from '@/lib/kalkulacia'
+import type { Cislo, MinimalnaPrirazka, Modul, Rozpocet, VysledokModulu } from '@/lib/kalkulacia'
 import { eur, norm, parseNum, pct2, plural, vypocitajZakazku } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import type { Operacia } from '@/lib/operacie'
@@ -185,7 +185,7 @@ export function navrhCiela(
   rozpocet: Rozpocet,
   modulKod: string,
   ciel: CielPrikazu,
-  moznosti: { minimalnaPrirazka?: Cislo | null } = {},
+  moznosti: { minimalnaPrirazka?: MinimalnaPrirazka } = {},
 ): VysledokCiela {
   const modul = rozpocet.moduly.find((m) => m.kod === modulKod)
   if (!modul) return { ok: false, sprava: 'Konfigurátor neexistuje.' }

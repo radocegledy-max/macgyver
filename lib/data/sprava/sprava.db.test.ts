@@ -202,7 +202,7 @@ describe('konfigurátory a texty ponuky', () => {
     expect(z.moduly.slice(0, 3).map((m) => m.kod)).toEqual(['klimatizacie', 'stavba-praca', 'stavba-material'])
     ako('citatel')
     const zobrazenie = ok(await zobrazenieKonfiguratorov()).konfiguratory
-    expect(zobrazenie[0]).toEqual({ kod: 'klimatizacie', poradie: 1, skryty: false })
+    expect(zobrazenie[0]).toEqual({ kod: 'klimatizacie', poradie: 1, skryty: false, popis: '' })
     expect(zobrazenie.find((m) => m.kod === 'okna')?.skryty).toBe(true)
     expect(await nastaveniaKonfiguratorov()).toEqual(PRISTUP)
     ako('rozpoctar')

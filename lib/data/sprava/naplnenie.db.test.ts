@@ -10,7 +10,7 @@ import { auditLog, katalogPolozka, mernaJednotka, nastavenieModulu, polozka, sab
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { MODULY } from '@/lib/moduly'
 import { citajSubor } from '@/lib/testy/data'
-import { kodyMiestnosti, naplnSpravu, popisNaplnenia, porovnajKodyMiestnosti } from '../jadro/naplnenie-spravy'
+import { kodyMiestnosti, naplnSpravu, popisNaplnenia, porovnajKodyMiestnosti, terminPreNovuZakazku } from '../jadro/naplnenie-spravy'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../jadro/seed'
 import { VZOR_ZAKAZKA_ID } from '../jadro/zakazky'
 
@@ -50,6 +50,10 @@ describe('pomocné funkcie', () => {
     expect(['2.01', '1.10', '1.2', '1.02', '1.2.1'].sort(porovnajKodyMiestnosti)).toEqual(['1.02', '1.2', '1.2.1', '1.10', '2.01'])
     expect(porovnajKodyMiestnosti('1.01', '1.01')).toBe(0)
   })
+
+  it('termín vzoru pre novú zákazku: dohodou s textom, bez dátumov jednej zákazky', () => {
+    expect(terminPreNovuZakazku({ rezim: 'datumy', od: '2026-03-01', do: '2026-04-15', text: '  cca 6 týždňov ' })).toEqual({ rezim: 'dohoda', od: null, do: null, text: 'cca 6 týždňov' })
+  })
 })
 
 describe('naplnenie zo vzorovej zákazky', () => {
@@ -66,6 +70,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       merneJednotky: 9,
       sablonyMiestnosti: 8,
       nastaveniaModulov: 18,
+      predvoleneTexty: { moduly: 18, poznamky: 5, terminy: 11, platby: 18 },
     })
     expect(popisNaplnenia(v)).toEqual([
       'cenník: 349 položiek (sekcia 349, údaje 123, poradie 349, predvolená väzba 17)',
@@ -73,6 +78,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'merné jednotky: 9',
       'šablóny miestností: 8',
       'nastavenia konfigurátorov: 18',
+      'predvolené texty konfigurátorov: 18 (poznámky 5, termín 11, splátky 18)',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -118,18 +124,35 @@ describe('naplnenie zo vzorovej zákazky', () => {
     const moduly = await db().select().from(nastavenieModulu).orderBy(asc(nastavenieModulu.poradie))
     expect(moduly.map((m) => m.modulKod)).toEqual(MODULY.map((m) => m.kod))
     expect(moduly.find((m) => m.modulKod === 'stavba-material')).toMatchObject({ poradie: 2, skryty: false, predvoleneZapnuty: true, predvolenaPrirazka: '0.1000000000' })
+    // predvolené texty novej zákazky = poznámky, termín (dohodou s textom) a splátky modulu vzoru; popis a minimum prázdne
+    expect(moduly.find((m) => m.modulKod === 'stavba-praca')).toMatchObject({
+      popis: '',
+      minimalnaPrirazka: null,
+      predvolenePoznamky: ['V cene nie je zahrnutý prípadný náter zárubne vchodových dverí.', 'Nivelácia do hrúbky 3 mm.'],
+      predvolenyTermin: { rezim: 'dohoda', od: null, do: null, text: '' },
+      predvolenePlatby: [
+        { podiel: '0.5', udalost: 'po podpise ZoD' },
+        { podiel: '0.5', udalost: 'po ukončení prác a podpise preberacieho protokolu' },
+      ],
+    })
+    expect(moduly.find((m) => m.modulKod === 'podlaha')).toMatchObject({
+      predvolenePoznamky: [],
+      predvolenyTermin: { rezim: 'dohoda', od: null, do: null, text: 'cca. 5 týždňov' },
+      predvolenePlatby: [{ podiel: '1', udalost: 'po podpise ZoD' }],
+    })
+    expect(moduly.find((m) => m.modulKod === 'vstavany-nabytok')?.predvolenePlatby.map((p) => p.podiel)).toEqual(['0.5', '0.45', '0.05'])
 
     // AuditLog: zdroj systém, operácia sprava.naplnenie, jedno pole = jeden záznam
     const [a] = await db()
       .execute<{ pocet: number }>(sql`select count(*)::int as pocet from audit_log where operacia = 'sprava.naplnenie' and zdroj = 'system'`)
       .then((r) => r.rows)
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18)
+    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18 + 5 + 11 + 18)
   })
 
   it('druhé spustenie nič nezmení', async () => {
     const pred = await snimka()
     const v = await naplnSpravu(db())
-    expect(v).toMatchObject({ cennik: { polozky: 0 }, odkazy: 0, sablonySekcii: { nove: 0 }, merneJednotky: 0, sablonyMiestnosti: 0, nastaveniaModulov: 0 })
+    expect(v).toMatchObject({ cennik: { polozky: 0 }, odkazy: 0, sablonySekcii: { nove: 0 }, merneJednotky: 0, sablonyMiestnosti: 0, nastaveniaModulov: 0, predvoleneTexty: { moduly: 0 } })
     expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
     expect(await snimka()).toEqual(pred)
   })
@@ -145,6 +168,17 @@ describe('naplnenie zo vzorovej zákazky', () => {
     await db().update(mernaJednotka).set({ aktivna: false, nazov: 'rolka (kotúč)' }).where(eq(mernaJednotka.znacka, 'rol'))
     await db().update(sablonaMiestnosti).set({ kod: '1.05' }).where(eq(sablonaMiestnosti.kod, '1.08'))
     await db().update(nastavenieModulu).set({ predvolenaPrirazka: '0.35', skryty: true }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    // admin vyprázdnil poznámky a splátky Stavby – práce a termín Podlahy (zmena cez Správu zapíše AuditLog)
+    await db()
+      .update(nastavenieModulu)
+      .set({ predvolenePoznamky: [], predvolenePlatby: [] })
+      .where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+    await db().update(nastavenieModulu).set({ predvolenyTermin: { rezim: 'dohoda', od: null, do: null, text: '' } }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    await db().insert(auditLog).values([
+      { entita: 'nastavenie_modulu', entitaId: 'stavba-praca', pole: 'predvolenePoznamky', staraHodnota: null, novaHodnota: [], zdroj: 'rucne' as const },
+      { entita: 'nastavenie_modulu', entitaId: 'stavba-praca', pole: 'predvolenePlatby', staraHodnota: null, novaHodnota: [], zdroj: 'rucne' as const },
+      { entita: 'nastavenie_modulu', entitaId: 'podlaha', pole: 'predvolenyTermin', staraHodnota: null, novaHodnota: null, zdroj: 'rucne' as const },
+    ])
 
     const v = await naplnSpravu(db())
     expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
@@ -153,7 +187,12 @@ describe('naplnenie zo vzorovej zákazky', () => {
     expect((await db().select().from(sablonaSekcie).where(eq(sablonaSekcie.modulKod, 'stavba-praca'))).map((s) => s.nazov)).not.toContain('Práce búracie')
     expect((await db().select().from(mernaJednotka).where(eq(mernaJednotka.znacka, 'rol')))[0]).toMatchObject({ aktivna: false, nazov: 'rolka (kotúč)' })
     expect((await db().select().from(sablonaMiestnosti)).map((m) => m.kod)).not.toContain('1.08')
-    expect((await db().select().from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'podlaha')))[0]).toMatchObject({ predvolenaPrirazka: '0.3500000000', skryty: true })
+    expect((await db().select().from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'podlaha')))[0]).toMatchObject({
+      predvolenaPrirazka: '0.3500000000',
+      skryty: true,
+      predvolenyTermin: { rezim: 'dohoda', text: '' },
+    })
+    expect((await db().select().from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'stavba-praca')))[0]).toMatchObject({ predvolenePoznamky: [], predvolenePlatby: [] })
   })
 
   it('položke vzoru bez odkazu na cenník ho doplní (modul, názov a MJ ako seed)', async () => {
@@ -186,7 +225,7 @@ describe('databáza bez vzorovej zákazky', () => {
 
   it('doplní iba merné jednotky z cenníka a nastavenia konfigurátorov (prirážka z Nastavení)', async () => {
     const v = await naplnSpravu(db())
-    expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 9, nastaveniaModulov: 18 })
+    expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 9, nastaveniaModulov: 18, predvoleneTexty: { moduly: 0 } })
     expect(popisNaplnenia(v)[0]).toBe('Vzorová zákazka v databáze nie je – cenník, šablóny sekcií a miestností sa nedopĺňajú.')
     expect((await db().select().from(nastavenieModulu)).every((m) => m.predvolenaPrirazka === null)).toBe(true)
   })

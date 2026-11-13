@@ -34,6 +34,8 @@ export const nastavenia = pgTable(
     ponukaZaver: textPrazdny('ponuka_zaver'),
     /** Platnosť ponuky v dňoch od vydania. */
     ponukaPlatnostDni: integer('ponuka_platnost_dni').notNull().default(30),
+    /** Cena cenníka staršia než toľko mesiacov sa v konfigurátore označí „stará cena“; `null` = bez upozornenia. */
+    staraCenaMesiacov: integer('stara_cena_mesiacov'),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },
@@ -46,5 +48,6 @@ export const nastavenia = pgTable(
     ),
     check('nastavenia_logo', sql`(${t.firmaLogo} is null) = (${t.firmaLogoTyp} is null)`),
     check('nastavenia_platnost_ponuky', sql`${t.ponukaPlatnostDni} between 1 and 365`),
+    check('nastavenia_stara_cena', sql`${t.staraCenaMesiacov} is null or ${t.staraCenaMesiacov} between 1 and 120`),
   ],
 )

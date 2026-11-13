@@ -1,23 +1,32 @@
 /**
- * Dodávatelia v databáze: zoznam s počtom položiek cenníka, detail s položkami, založenie, úprava, deaktivácia
- * a zmazanie (iba dodávateľ bez položiek cenníka). Názov je jedinečný bez ohľadu na veľkosť písmen.
- * Bez kontroly oprávnení (lib/sprava/akcie.ts); AuditLog: entita `dodavatel`.
+ * Dodávatelia v databáze: zoznam s počtom položiek cenníka, detail s položkami, založenie, úprava (aj predvolený
+ * rabat z cenníkovej ceny), deaktivácia a zmazanie (iba dodávateľ bez položiek cenníka). Názov je jedinečný bez
+ * ohľadu na veľkosť písmen. Bez kontroly oprávnení (lib/sprava/akcie.ts); AuditLog: entita `dodavatel`.
  */
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { zhodaHladania } from '@/lib/cennik'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { dodavatel, katalogPolozka } from '@/lib/db/schema'
+import type { Cislo } from '@/lib/kalkulacia'
 import type { DetailDodavatela, Dodavatel } from '@/lib/sprava/typy'
 import type { VstupDodavatela, VstupFiltraDodavatelov } from '@/lib/sprava/vstupy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
+import { doStlpca } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
 import type { KontextZapisu } from './cennik'
-import { menaPouzivatelov, overVerziu, zaznamSpravy, zmenene } from './spolocne'
+import { kanon, menaPouzivatelov, overVerziu, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
 type RiadokDodavatela = typeof dodavatel.$inferSelect
-const POLIA = ['nazov', 'ico', 'kontakt', 'email', 'telefon', 'web', 'poznamka'] as const
+const POLIA = ['nazov', 'ico', 'kontakt', 'email', 'telefon', 'web', 'poznamka', 'predvolenyRabat'] as const
+const TEXTOVE = ['nazov', 'ico', 'kontakt', 'email', 'telefon', 'web', 'poznamka'] as const
 
-export type UdajeDodavatela = Required<{ [K in (typeof POLIA)[number]]: string }>
+export type UdajeDodavatela = Required<{ [K in (typeof TEXTOVE)[number]]: string }> & { predvolenyRabat: Cislo | null }
+
+/** Hodnota poľa dodávateľa (rabat kanonicky, „0.1200000000“ → „0.12“). */
+const hodnota = (r: RiadokDodavatela, pole: (typeof POLIA)[number]) => (pole === 'predvolenyRabat' ? kanon(r.predvolenyRabat) : r[pole])
+
+/** Rabat do stĺpca (presnosť podielu). */
+const rabatDoStlpca = (x: Cislo | null) => (x === null ? null : doStlpca(x, 'podiel', 'Rabat'))
 
 async function zostav(tx: DbAleboTransakcia, riadky: RiadokDodavatela[]): Promise<Dodavatel[]> {
   const pocty = await tx
@@ -40,6 +49,7 @@ async function zostav(tx: DbAleboTransakcia, riadky: RiadokDodavatela[]): Promis
     telefon: r.telefon,
     web: r.web,
     poznamka: r.poznamka,
+    predvolenyRabat: kanon(r.predvolenyRabat),
     aktivny: r.aktivny,
     pocetPoloziek: podla.get(r.id)?.vsetky ?? 0,
     pocetAktivnychPoloziek: podla.get(r.id)?.aktivne ?? 0,
@@ -82,10 +92,13 @@ async function overNazov(tx: DbAleboTransakcia, nazov: string, okrem?: string): 
   if (x) throw new ChybaDat('konflikt', `Dodávateľ „${nazov}“ už existuje.`)
 }
 
-export async function zalozDodavatelaDb(tx: DbAleboTransakcia, v: Required<VstupDodavatela>, k: KontextZapisu): Promise<string> {
+export async function zalozDodavatelaDb(tx: DbAleboTransakcia, v: Omit<Required<VstupDodavatela>, 'predvolenyRabat'> & { predvolenyRabat?: Cislo | null }, k: KontextZapisu): Promise<string> {
   await overNazov(tx, v.nazov)
-  const hodnoty = Object.fromEntries(POLIA.map((p) => [p, v[p]])) as UdajeDodavatela
-  const [r] = await tx.insert(dodavatel).values({ ...hodnoty, zmenilId: k.ktoId }).returning({ id: dodavatel.id })
+  const hodnoty: UdajeDodavatela = { ...(Object.fromEntries(TEXTOVE.map((p) => [p, v[p]])) as Omit<UdajeDodavatela, 'predvolenyRabat'>), predvolenyRabat: v.predvolenyRabat ?? null }
+  const [r] = await tx
+    .insert(dodavatel)
+    .values({ ...hodnoty, predvolenyRabat: rabatDoStlpca(hodnoty.predvolenyRabat), zmenilId: k.ktoId })
+    .returning({ id: dodavatel.id })
   await zapisAudit(tx, [zaznamSpravy(k, 'dodavatel', r!.id, null, null, hodnoty)])
   return r!.id
 }
@@ -105,13 +118,14 @@ export async function upravDodavatelaDb(
   const audit: ZaznamAuditu[] = []
   for (const pole of POLIA) {
     const h = zmeny[pole]
-    if (h === undefined || h === r[pole]) continue
-    nove[pole] = h
-    audit.push(zaznamSpravy(k, 'dodavatel', id, pole, r[pole], h))
+    if (h === undefined || rovnakeHodnoty(hodnota(r, pole), h, pole === 'predvolenyRabat')) continue
+    ;(nove as Record<string, unknown>)[pole] = h
+    audit.push(zaznamSpravy(k, 'dodavatel', id, pole, hodnota(r, pole), h))
   }
   if (audit.length === 0) return r.verziaRiadku
   if (nove.nazov !== undefined) await overNazov(tx, nove.nazov, id)
-  const [u] = await tx.update(dodavatel).set({ ...nove, zmenilId: k.ktoId }).where(eq(dodavatel.id, id)).returning({ verziaRiadku: dodavatel.verziaRiadku })
+  const zapis = nove.predvolenyRabat === undefined ? nove : { ...nove, predvolenyRabat: rabatDoStlpca(nove.predvolenyRabat) }
+  const [u] = await tx.update(dodavatel).set({ ...zapis, zmenilId: k.ktoId }).where(eq(dodavatel.id, id)).returning({ verziaRiadku: dodavatel.verziaRiadku })
   await zapisAudit(tx, audit)
   return u!.verziaRiadku
 }
@@ -134,5 +148,5 @@ export async function zmazDodavatelaDb(tx: DbAleboTransakcia, id: string, k: Kon
     throw new ChybaDat('neplatne', `Dodávateľ „${r.nazov}“ má v cenníku ${p?.pocet} položiek – nedá sa zmazať, môžete ho deaktivovať.`)
   }
   await tx.delete(dodavatel).where(eq(dodavatel.id, id))
-  await zapisAudit(tx, [zaznamSpravy(k, 'dodavatel', id, null, Object.fromEntries(POLIA.map((x) => [x, r[x]])), null)])
+  await zapisAudit(tx, [zaznamSpravy(k, 'dodavatel', id, null, Object.fromEntries(POLIA.map((x) => [x, hodnota(r, x)])), null)])
 }

@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } fr
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { mjL, plural } from '@/lib/kalkulacia/format'
+import { mjL, pct, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika } from '@/lib/sprava/akcie'
-import type { NahladImportuCennika, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'
+import type { NahladImportuCennika, RabatDodavatelaImportu, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { noviDodavateliaImportu, textVysledkuImportu } from './formular'
@@ -44,13 +44,15 @@ export type ExportCennikaProps = {
   filter: VstupFiltraCennika
   /** počet položiek vo filtri */
   pocet: number
+  /** tlačidlo na karte (cenník na stránke konfigurátora) – sivé ako ostatné akcie karty */
+  vKarte?: boolean
 }
 
 /**
  * „Export“ v hlavičke: ponuka Excel / CSV aktuálneho filtra (ten istý formát ako import). Tlačidlo s rozbalením
  * (`aria-expanded`), Esc a klik mimo zavrú, focus sa vráti na tlačidlo.
  */
-export function ExportCennika({ filter, pocet }: ExportCennikaProps) {
+export function ExportCennika({ filter, pocet, vKarte = false }: ExportCennikaProps) {
   const id = useId()
   const [otvorene, setOtvorene] = useState(false)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -88,7 +90,7 @@ export function ExportCennika({ filter, pocet }: ExportCennikaProps) {
         }
       }}
     >
-      <Button ref={tlacidlo} variant="raised" size="lg" aria-expanded={otvorene} aria-controls={`${id}-ponuka`} onClick={() => setOtvorene((o) => !o)} disabled={hlasenie?.druh === 'pracuje'}>
+      <Button ref={tlacidlo} variant={vKarte ? 'secondary' : 'raised'} size={vKarte ? 'md' : 'lg'} aria-expanded={otvorene} aria-controls={`${id}-ponuka`} onClick={() => setOtvorene((o) => !o)} disabled={hlasenie?.druh === 'pracuje'}>
         Export
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={cx(otvorene && 'rotate-180')}>
           <path d="m6 9 6 6 6-6" />
@@ -151,6 +153,15 @@ function Skupina<T>({ nazov, polozky, riadok, rz, ton = 'neutralny' }: { nazov: 
 }
 
 const RIADOK = 'border-b border-line py-2 text-[13px] last:border-b-0'
+
+/** Pri riadku náhľadu: rabat ceny je predvolený rabat dodávateľa (v súbore nebol). */
+function RabatDodavatela({ r }: { r: RabatDodavatelaImportu }) {
+  return (
+    <span className="mt-1 block text-ink-2" data-rz="rabat-dodavatela">
+      Rabat {pct(r.rabat)} podľa dodávateľa {r.dodavatel} – v súbore nebol.
+    </span>
+  )
+}
 
 export type ImportCennikaProps = {
   /** po použití importu (obrazovka sa obnoví sama – server volá revalidatePath) */
@@ -300,6 +311,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
                   </li>
                 ))}
               </ul>
+              {r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
               {r.upozornenia.map((u) => (
                 <span key={u} className="mt-1 block text-warn-ink">
                   {u}
@@ -322,6 +334,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
                 {r.mj ? ` · ${mjL(r.mj)}` : ''}
                 {r.cena === null ? ' · bez ceny' : ''}
               </span>
+              {r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
               {r.upozornenia.map((u) => (
                 <span key={u} className="mt-1 block text-warn-ink">
                   {u}
@@ -385,6 +398,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         <li>Hlavička je prvý riadok so stĺpcom „Názov“; stĺpce sa spoznajú podľa názvu v ľubovoľnom poradí.</li>
         <li>Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka.</li>
         <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny = dnes); staré ceny ostávajú.</li>
+        <li>Cenníková cena bez rabatu dostane predvolený rabat dodávateľa (Správa → Ceny a prirážky), ak ho dodávateľ má.</li>
         <li>Najjednoduchšie: vyexportujte cenník, upravte ho v Exceli a nahrajte späť.</li>
       </ul>
       <div className="mt-4">

@@ -8,6 +8,27 @@ import { d } from './desatinne'
 import { pct } from './format'
 import type { Cislo, Modul, Upozornenie, VysledokPolozky, VysledokSplatok } from './typy'
 
+/**
+ * Minimálna prirážka pre kontrolu „pod minimom“: spoločná (Nastavenia; `null` = bez kontroly) alebo spoločná
+ * a vlastná pre niektoré konfigurátory (Správa → Konfigurátory; konfigurátor bez vlastnej má spoločnú).
+ */
+export type MinimalnaPrirazka = Cislo | null | { spolocna: Cislo | null; moduly: Readonly<Record<string, Cislo>> }
+
+/** Minimum pre modul `kod`: vlastné minimum konfigurátora, inak spoločné; neuvedené = bez kontroly. */
+export function minimumModulu(minimalna: MinimalnaPrirazka | undefined, kod: string): Cislo | null {
+  if (minimalna === undefined || minimalna === null || typeof minimalna === 'string') return minimalna ?? null
+  return minimalna.moduly[kod] ?? minimalna.spolocna
+}
+
+/** Rovnaké minimá (obchod na klientovi vznikne nanovo iba pri naozajstnej zmene, nie pri novom objekte zo servera). */
+export function rovnakeMinimum(a: MinimalnaPrirazka | undefined, b: MinimalnaPrirazka | undefined): boolean {
+  const kluc = (m: MinimalnaPrirazka | undefined) => {
+    if (m === undefined || m === null || typeof m === 'string') return JSON.stringify(m ?? null)
+    return JSON.stringify([m.spolocna, Object.entries(m.moduly).sort(([x], [y]) => (x < y ? -1 : 1))])
+  }
+  return kluc(a) === kluc(b)
+}
+
 export type VstupKontrol = {
   modul: Modul
   polozky: Record<string, VysledokPolozky>

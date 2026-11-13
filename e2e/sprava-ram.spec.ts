@@ -38,26 +38,39 @@ test.describe('Admin', () => {
     await expect(hlavna(page).getByRole('link', { name: 'Správa' })).toHaveAttribute('aria-current', 'page')
 
     const karty = page.getByRole('list', { name: 'Obrazovky Správy' }).getByRole('link')
-    await expect(karty).toHaveCount(8)
+    await expect(karty).toHaveCount(9)
     await expect(karty.nth(0)).toContainText('Cenník')
     await expect(karty.nth(0)).toContainText(/\d+\spoložiek/)
-    await expect(karty.nth(1)).toContainText('Dodávatelia')
-    await expect(karty.nth(1)).toContainText(/\d+\sdodávate/)
-    await expect(karty.nth(2)).toContainText('Číselníky')
-    await expect(karty.nth(2)).toContainText(/mern.*sekci.*miestnos/)
-    await expect(karty.nth(3)).toContainText('Konfigurátory')
-    await expect(karty.nth(3)).toContainText(/18\skonfigurátorov/)
-    await expect(karty.nth(4)).toContainText('Používatelia')
-    await expect(karty.nth(4)).toContainText(/\d+\spoužívate/)
+    await expect(karty.nth(1)).toContainText('Ceny a prirážky')
+    await expect(karty.nth(1)).toContainText(/Prirážka \d+\s%.*DPH \d+\s%/)
+    await expect(karty.nth(2)).toContainText('Konfigurátory')
+    await expect(karty.nth(2)).toContainText(/18\skonfigurátorov/)
+    await expect(karty.nth(3)).toContainText('Dodávatelia')
+    await expect(karty.nth(3)).toContainText(/\d+\sdodávate/)
+    await expect(karty.nth(4)).toContainText('Číselníky')
+    await expect(karty.nth(4)).toContainText(/mern.*sekci.*miestnos/)
     await expect(karty.nth(5)).toContainText('Firma a ponuka')
     await expect(karty.nth(5)).toContainText(/údaj|vyplnené/)
-    await expect(karty.nth(6)).toContainText('AI')
-    await expect(karty.nth(6)).toContainText(/Zapnutá|Vypnutá/)
-    await expect(karty.nth(7)).toContainText('História zmien')
-    await expect(karty.nth(7)).toContainText(/Posledná zmena|Zatiaľ bez zmien/)
+    await expect(karty.nth(6)).toContainText('Používatelia')
+    await expect(karty.nth(6)).toContainText(/\d+\spoužívate/)
+    await expect(karty.nth(7)).toContainText('AI')
+    await expect(karty.nth(7)).toContainText(/Zapnutá|Vypnutá/)
+    await expect(karty.nth(8)).toContainText('História zmien')
+    await expect(karty.nth(8)).toContainText(/Posledná zmena|Zatiaľ bez zmien/)
 
     const nav = bocna(page)
-    await expect(nav.getByRole('link')).toHaveText(['Prehľad', 'Cenník', 'Dodávatelia', 'Číselníky', 'Konfigurátory', 'Používatelia', 'Firma a ponuka', 'AI', 'História zmien'])
+    await expect(nav.getByRole('link')).toHaveText([
+      'Prehľad',
+      'Cenník',
+      'Ceny a prirážky',
+      'Konfigurátory',
+      'Dodávatelia',
+      'Číselníky',
+      'Firma a ponuka',
+      'Používatelia',
+      'AI',
+      'História zmien',
+    ])
     await expect(nav.getByRole('link', { name: 'Prehľad' })).toHaveAttribute('aria-current', 'page')
 
     for (const [odkaz, url, nadpis] of [
@@ -75,7 +88,8 @@ test.describe('Admin', () => {
     await expect(page.locator('[data-pouzivatel]').first()).toBeVisible()
     await nav.getByRole('link', { name: 'Firma a ponuka' }).click()
     await expect(page.getByRole('form', { name: 'Údaje firmy' })).toBeVisible()
-    await expect(page.getByRole('form', { name: 'Rozpočty' })).toBeVisible()
+    // sadzba DPH a prirážky sú v Ceny a prirážky – Firma a ponuka má na ne odkaz
+    await expect(page.locator('[data-rz="odkaz-na-ceny"]').getByRole('link', { name: 'Otvoriť Ceny a prirážky' })).toBeVisible()
     await expect(page.getByRole('form', { name: 'AI asistent' })).toHaveCount(0)
     await nav.getByRole('link', { name: 'AI' }).click()
     await expect(page.getByRole('form', { name: 'AI asistent' })).toBeVisible()
@@ -122,6 +136,10 @@ test.describe('Admin', () => {
     await page.keyboard.press('Tab')
     await expect(bocna(page).getByRole('link', { name: 'Cenník' })).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(bocna(page).getByRole('link', { name: 'Ceny a prirážky' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(bocna(page).getByRole('link', { name: 'Konfigurátory' })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(bocna(page).getByRole('link', { name: 'Dodávatelia' })).toBeFocused()
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
@@ -133,6 +151,7 @@ test.describe('Admin', () => {
     for (const cesta of [
       '/sprava',
       '/sprava/cennik',
+      '/sprava/ceny',
       '/sprava/dodavatelia',
       '/sprava/ciselniky',
       '/sprava/konfiguratory',
@@ -189,6 +208,7 @@ test.describe('Rozpočtár', () => {
       ['/sprava/ai', 'AI'],
       ['/sprava/pouzivatelia', 'Používatelia'],
       ['/sprava/konfiguratory', 'Konfigurátory'],
+      ['/sprava/ceny', 'Ceny a prirážky'],
       ['/sprava/historia', 'História zmien'],
       ['/nastavenia', 'Firma a ponuka'],
     ] as const) {
@@ -223,6 +243,7 @@ for (const [rola, popis] of [['citatel', 'Len na čítanie']] as const) {
         ['/sprava/dodavatelia', 'Dodávatelia'],
         ['/sprava/ciselniky', 'Číselníky'],
         ['/sprava/konfiguratory', 'Konfigurátory'],
+        ['/sprava/ceny', 'Ceny a prirážky'],
         ['/sprava/historia', 'História zmien'],
         ['/sprava/firma', 'Firma a ponuka'],
         ['/sprava/ai', 'AI'],

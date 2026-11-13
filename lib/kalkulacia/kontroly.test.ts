@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { novaPolozka, novyModul } from '@/lib/testy/tvorba'
 
 import { NB } from './format'
+import { minimumModulu, rovnakeMinimum } from './kontroly'
 import { vypocitajModul } from './modul'
 import type { Modul } from './typy'
 import { vyhodnotVymery } from './vymery'
@@ -92,5 +93,25 @@ describe('kontroly modulu', () => {
     expect(upozornenia(novyModul({ platby: [{ podiel: '0.5', udalost: 'x' }] }))).toEqual([])
     const mimo = novyModul({ polozky: [novaPolozka({ id: 'm', mnozstvo: '1', nakupMj: '10', zapocitana: false })], platby: [] })
     expect(upozornenia(mimo).map((u) => u.kod)).toEqual(['mimoSuctu'])
+  })
+})
+
+describe('minimálna prirážka konfigurátora', () => {
+  it('vlastné minimum konfigurátora má prednosť pred spoločným; neuvedené = bez kontroly', () => {
+    const m = { spolocna: '0.1', moduly: { podlaha: '0.25' } }
+    expect(minimumModulu(m, 'podlaha')).toBe('0.25')
+    expect(minimumModulu(m, 'dvere')).toBe('0.1')
+    expect(minimumModulu({ spolocna: null, moduly: { podlaha: '0.25' } }, 'dvere')).toBeNull()
+    expect(minimumModulu('0.15', 'dvere')).toBe('0.15')
+    expect(minimumModulu(null, 'dvere')).toBeNull()
+    expect(minimumModulu(undefined, 'dvere')).toBeNull()
+  })
+
+  it('rovnaké minimá podľa hodnoty (nový objekt so serverom nemení obchod), poradie konfigurátorov nerozhoduje', () => {
+    expect(rovnakeMinimum({ spolocna: '0.1', moduly: { a: '0.2', b: '0.3' } }, { spolocna: '0.1', moduly: { b: '0.3', a: '0.2' } })).toBe(true)
+    expect(rovnakeMinimum({ spolocna: '0.1', moduly: { a: '0.2' } }, { spolocna: '0.1', moduly: { a: '0.25' } })).toBe(false)
+    expect(rovnakeMinimum('0.1', '0.1')).toBe(true)
+    expect(rovnakeMinimum(null, undefined)).toBe(true)
+    expect(rovnakeMinimum('0.1', { spolocna: '0.1', moduly: {} })).toBe(false)
   })
 })

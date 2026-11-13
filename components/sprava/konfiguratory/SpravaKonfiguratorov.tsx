@@ -1,6 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ButtonLink } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
@@ -9,22 +11,23 @@ import { ikonaModulu } from '@/lib/assety'
 import { pct, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, SKUPINY, type Skupina } from '@/lib/moduly'
 import { vlozSkupinu } from '@/lib/pohlady/rozcestnik'
-import { obrazovkaSpravy, textPoctuKonfiguratorov } from '@/lib/pohlady/sprava'
+import { obrazovkaSpravy, textPoctuKonfiguratorov, trasaKonfiguratora } from '@/lib/pohlady/sprava'
 import { upravNastavenieKonfiguratora, zoradKonfiguratory } from '@/lib/sprava/akcie'
 import type { NastaveniaKonfiguratorov, NastavenieKonfiguratora } from '@/lib/sprava/typy'
 import { zmenyKonfiguratoraSchema, type VstupZmienKonfiguratora } from '@/lib/sprava/vstupy'
 import { OznamPoradia, TlacidlaPoradia, usePoradie } from '../ciselniky/Poradie'
 import { HLAVICKA_STLPCOV } from '../ciselniky/spolocne'
 
-/** Stĺpce od 1 280 px: ikona · konfigurátor · prirážka · zapnutý · skrytý · poradie. */
-const STLPCE = 'xl:grid-cols-[56px_minmax(0,1fr)_136px_132px_132px_88px]'
+/** Stĺpce od 1 280 px: ikona · konfigurátor · prirážka · zapnutý · skrytý · poradie · Nastaviť. */
+const STLPCE = 'xl:grid-cols-[56px_minmax(0,1fr)_136px_132px_132px_88px_104px]'
 
 const textPrirazky = (m: NastavenieKonfiguratora) => (m.predvolenaPrirazka === null ? '' : prirazkaVPoli(m.predvolenaPrirazka))
 
 /**
- * Správa · Konfigurátory (Koncept 2 §4, iba Admin): 18 konfigurátorov v skupinách ako na rozcestníku – obrázok a
- * číslo dlaždice, predvolená prirážka v novej zákazke (prázdne = z Firma a ponuka), zapnutý v novej zákazke, skrytý
- * na rozcestníku a poradie dlaždice v rámci skupiny. Čísla 1 – 18 a poradie v zákazke a ponuke sa nemenia.
+ * Správa · Konfigurátory (Koncept 2 §4, iba Admin): rýchly prehľad 18 konfigurátorov v skupinách ako na rozcestníku –
+ * obrázok a číslo dlaždice, predvolená prirážka v novej zákazke (prázdne = spoločná z Ceny a prirážky), zapnutý
+ * v novej zákazke, skrytý na rozcestníku a poradie dlaždice v rámci skupiny. Názov a „Nastaviť“ vedú na všetky
+ * nastavenia konfigurátora (§7.2). Čísla 1 – 18 a poradie v zákazke a ponuke sa nemenia.
  */
 export function SpravaKonfiguratorov({ nastavenia: pociatocne }: { nastavenia: NastaveniaKonfiguratorov }) {
   const [stav, setStav] = useState(pociatocne)
@@ -51,9 +54,8 @@ export function SpravaKonfiguratorov({ nastavenia: pociatocne }: { nastavenia: N
         }
       />
       <p className="mt-4 max-w-3xl text-sm text-ink-2">
-        Zmeny platia pre nové zákazky a pre rozcestník všetkých kolegov. Prázdna prirážka = podľa Firma a ponuka (
-        {pct(stav.predvolenaPrirazka)}). Skrytý konfigurátor nemá dlaždicu na rozcestníku – ak má otvorená zákazka v ňom
-        položky, dlaždica ostane s označením „skrytá v Správe“. Čísla konfigurátorov a poradie v ponuke sa nemenia.
+        Rýchly prehľad. Popis dlaždice, minimálnu prirážku, kroky, položky a texty novej zákazky nastavíte cez názov konfigurátora alebo
+        „Nastaviť“. Prázdna prirážka = spoločná ({pct(stav.predvolenaPrirazka)}). Zmeny platia pre nové zákazky a pre rozcestník všetkých kolegov.
       </p>
       <RiadokStavu hlasenie={hlasenie} className="max-w-2xl" />
       {SKUPINY.map((s) => (
@@ -102,7 +104,7 @@ function SkupinaKonfiguratorov({
       ).map((m) => m.kod)
       const v = await zoradKonfiguratory(poradie)
       if (!v.ok) return { ok: false as const, sprava: v.sprava }
-      onStav({ predvolenaPrirazka: v.predvolenaPrirazka, moduly: v.moduly })
+      onStav({ predvolenaPrirazka: v.predvolenaPrirazka, minimalnaPrirazka: v.minimalnaPrirazka, moduly: v.moduly })
       return { ok: true as const, zoznam: v.moduly.filter((m) => m.skupina === skupina) }
     },
     [vsetky, skupina, onStav],
@@ -133,6 +135,7 @@ function SkupinaKonfiguratorov({
           <span>V novej zákazke</span>
           <span>Na rozcestníku</span>
           <span>Poradie</span>
+          <span />
         </div>
         <ul aria-label={`Konfigurátory – ${nazov}`}>
           {moduly.map((m, i) => (
@@ -220,7 +223,9 @@ function RiadokKonfiguratora({
         <span className="min-w-0">
           <span className="flex items-baseline gap-2">
             <span className="font-display text-sm font-bold text-ink-3 num">{cisloNaDveMiesta(m.cislo)}</span>
-            <span className={cx('text-[15px] font-semibold leading-5', skryty && 'text-ink-2')}>{m.nazov}</span>
+            <Link href={trasaKonfiguratora(m.kod)} className={cx('text-[15px] font-semibold leading-5 underline-offset-2 hover:underline', skryty && 'text-ink-2')}>
+              {m.nazov}
+            </Link>
           </span>
           <span className="mt-0.5 block text-xs text-ink-2">
             {skryty ? 'skrytá dlaždica' : `${poradieVSkupine}. dlaždica v skupine`}
@@ -317,6 +322,15 @@ function RiadokKonfiguratora({
               <span className="sr-only"> – {m.nazov}</span>
             </span>
           </label>
+          <ButtonLink
+            href={trasaKonfiguratora(m.kod)}
+            variant="secondary"
+            size="sm"
+            aria-label={`Nastaviť – ${m.nazov}`}
+            className="ml-auto xl:col-start-7 xl:row-start-1 xl:ml-0 xl:self-start xl:justify-self-end"
+          >
+            Nastaviť
+          </ButtonLink>
         </span>
       </div>
     </li>

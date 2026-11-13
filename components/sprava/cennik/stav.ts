@@ -83,10 +83,13 @@ export function stavZAdresy(p: Parametre): StavCennika {
   }
 }
 
-/** Adresa (časť `?…`) zo stavu; predvolené hodnoty sa vynechajú, prázdny stav = ''. */
-export function adresaZoStavu(s: StavCennika): string {
+/**
+ * Adresa (časť `?…`) zo stavu; predvolené hodnoty sa vynechajú, prázdny stav = ''. `bezModulu` = konfigurátor je
+ * v trase (cenník na stránke nastavení konfigurátora), do adresy nejde.
+ */
+export function adresaZoStavu(s: StavCennika, { bezModulu = false }: { bezModulu?: boolean } = {}): string {
   const p = new URLSearchParams()
-  if (s.modul) p.set('modul', s.modul)
+  if (s.modul && !bezModulu) p.set('modul', s.modul)
   if (s.modul && s.sekcia === '') p.set('nezaradene', '1')
   else if (s.modul && s.sekcia) p.set('sekcia', s.sekcia)
   if (s.dodavatel) p.set('dodavatel', s.dodavatel)
@@ -114,9 +117,9 @@ export function zmenStav(s: StavCennika, zmena: Partial<StavCennika>): StavCenni
   return novy
 }
 
-/** Je zvolený nejaký filter (okrem zobrazenia)? */
-export function maFilter(s: StavCennika): boolean {
-  return s.modul !== null || s.dodavatel !== null || s.hladat.trim() !== ''
+/** Je zvolený nejaký filter (okrem zobrazenia)? `pevnyModul` = konfigurátor sa nedá zrušiť (nepočíta sa). */
+export function maFilter(s: StavCennika, { pevnyModul = false }: { pevnyModul?: boolean } = {}): boolean {
+  return (s.modul !== null && !pevnyModul) || s.dodavatel !== null || s.hladat.trim() !== ''
 }
 
 /** Filter pre `zoznamCennika` (strana) zo stavu. */
