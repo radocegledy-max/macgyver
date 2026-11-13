@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { cx } from '@/components/ui/cx'
+import { cx } from './cx'
 
 export type StepperProps = {
   /** kľúč poľa (`q:<id>`) – skok na položku s chýbajúcim množstvom naň dá focus */
@@ -22,12 +22,18 @@ export type StepperProps = {
 }
 
 const TLACIDLO =
-  'grid size-11 shrink-0 place-items-center rounded-xl font-display text-lg font-bold leading-none text-ink-2 hover:bg-(--g-soft) hover:text-(--g-ink)'
+  'grid size-11 shrink-0 place-items-center rounded-xl text-xl font-semibold leading-none text-accent transition-colors duration-150 hover:bg-accent-2'
 
 /**
- * Stepper množstva v Konfigurátore: − / pole / +. Pole sa správa ako bunka mriežky (focus označí text, Enter alebo
+ * Stepper množstva (karta položky, panel zostavy; predloha: skupina „Množstvo“ s plochou `accent-soft`, − a + akcentom,
+ * číslo 700 v strede): − / pole / + a za ním MJ. Pole sa správa ako bunka mriežky (focus označí text, Enter alebo
  * opustenie potvrdí, Esc zahodí a kláves spotrebuje), navyše + / − a ↑ / ↓ menia množstvo o 1 z práve zobrazeného
- * (aj rozpísaného) textu. Iba na čítanie: iba hodnota.
+ * (aj rozpísaného) textu. `bezMnozstva` = obrys upozornenia. Iba na čítanie: iba hodnota a MJ.
+ *
+ * ```tsx
+ * <Stepper kluc={`q:${id}`} hodnota="2" mj="ks" nazov="Dlažba" bezMnozstva={false} readOnly={!upravy}
+ *   onKrok={(smer, text) => …} onPotvrd={(text) => …} />
+ * ```
  */
 export function Stepper({ kluc, hodnota, mj, nazov, bezMnozstva, readOnly, onKrok, onPotvrd }: StepperProps) {
   const [text, setText] = useState<string | null>(null)
@@ -74,7 +80,7 @@ export function Stepper({ kluc, hodnota, mj, nazov, bezMnozstva, readOnly, onKro
 
   return (
     <div className="flex items-center gap-2">
-      <div className={cx('flex h-11 items-center rounded-xl bg-card-2', bezMnozstva && 'ring-2 ring-inset ring-warn')}>
+      <div role="group" aria-label={`Množstvo – ${nazov}`} className={cx('flex h-11 items-center rounded-xl bg-accent-soft', bezMnozstva && 'ring-2 ring-inset ring-warn')}>
         <button type="button" aria-label={`Menej – ${nazov}`} onClick={() => krok(-1)} className={TLACIDLO}>
           −
         </button>
@@ -109,7 +115,7 @@ export function Stepper({ kluc, hodnota, mj, nazov, bezMnozstva, readOnly, onKro
               }
             }}
             onKeyDown={naKlaves}
-            className="h-11 w-16 min-w-0 bg-transparent text-center text-sm font-semibold num"
+            className="h-11 w-14 min-w-0 bg-transparent text-center text-base font-bold num"
           />
         </label>
         <button type="button" aria-label={`Viac – ${nazov}`} onClick={() => krok(1)} className={TLACIDLO}>

@@ -50,7 +50,7 @@ describe('VyberSuboru – „Vybrať súbor“ po slovensky, natívne pole v DOM
   it('názov vybraného súboru zvonka; vzhľad hlavného tlačidla bez boxu', () => {
     const html = renderToStaticMarkup(<VyberSuboru id="x" nazovSuboru="cennik-2027.xlsx" vzhlad="hlavne" disabled />)
     expect(html).toContain('>cennik-2027.xlsx</span>')
-    expect(html).toContain('bg-ink px-4 text-sm font-semibold text-bg')
+    expect(html).toContain('rounded-xl bg-ink px-[22px] text-base font-semibold text-bg')
     expect(html).not.toContain('bg-card-2')
     expect(html).toContain('disabled=""')
   })

@@ -18,7 +18,8 @@ export type BadgeProps = HTMLAttributes<HTMLElement> & {
 }
 
 /**
- * Štítok stavu: zaoblený odznak s bodkou a textom. Stav nikdy nie je iba farbou – text je povinný.
+ * Štítok stavu (Koncept 3: tiché plochy stavov – upozornenie `warn-soft`, úspech `profit-soft`): zaoblený odznak
+ * s bodkou a textom. Stav nikdy nie je iba farbou – text je povinný.
  *
  * ```tsx
  * <Badge tone="warn">4 bez ceny</Badge>

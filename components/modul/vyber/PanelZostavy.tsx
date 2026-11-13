@@ -42,7 +42,7 @@ import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDataVyberu } from './DataVyberu'
 import { NahladKarty, UdajePolozky } from './KartyVyberu'
 import { PanelKonfiguratora } from './PanelKonfiguratora'
-import { Stepper } from './Stepper'
+import { Stepper } from '@/components/ui/Stepper'
 
 export type VysledokPridaniaZostavy = { nazov: string; polozky: string[]; /** počet zostáv (pole Počet) */ pocet: number }
 

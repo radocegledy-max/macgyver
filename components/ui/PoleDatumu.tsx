@@ -122,7 +122,7 @@ export function PoleDatumu({
       <span
         className={cx(
           // obrys focusu okolo celého boxu pri písaní (skrytý `type="date"` focus Tabom nedostane)
-          'relative flex items-center has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus',
+          'relative flex items-center has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus',
           className,
           zobrazenaChyba && triedaChyby,
         )}

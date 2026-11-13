@@ -9,7 +9,6 @@ import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import { NahladObrazka, VacsiNahlad, ZastupnyNahlad } from '@/components/ui/Obrazok'
-import { useRoll } from '@/lib/anim/useRoll'
 import { jednotkaNovejVymery, jeMjVymery, najdiVCenniku, predajCennika, rovnakaJednotkaVymery } from '@/lib/cennik'
 import type { ObrazokPolozky } from '@/lib/cennik/obrazok'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky, Vymera } from '@/lib/kalkulacia'
@@ -27,7 +26,7 @@ import { ItemDetail } from '../ItemDetail'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from '../KonfiguratorKontext'
 import { oznamCitacke } from '../oznamenie'
 import { useDataVyberu } from './DataVyberu'
-import { Stepper } from './Stepper'
+import { Stepper } from '@/components/ui/Stepper'
 import { SEL_VYBERU, useAkcieVyberu } from './useAkcieVyberu'
 
 /** Spoločné údaje kariet kroku (z obchodu a enginu). */
@@ -164,9 +163,8 @@ function ViacKarty({ polozkaId, nazov }: { polozkaId: string; nazov: string }) {
 }
 
 function Suma({ hodnota, mimoSuctu }: { hodnota: Cislo | null; mimoSuctu: boolean }) {
-  const ref = useRoll<HTMLSpanElement>(hodnota, eur)
   return (
-    <span ref={ref} className={cx('font-display text-base font-bold whitespace-nowrap num', mimoSuctu && 'text-ink-3')}>
+    <span className={cx('font-display text-base font-bold whitespace-nowrap num', mimoSuctu && 'text-ink-3')}>
       {eur(hodnota)}
     </span>
   )

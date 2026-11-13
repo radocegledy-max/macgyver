@@ -5,8 +5,8 @@ import { cx } from './cx'
 
 export type VyberSuboruProps = Omit<ComponentProps<'input'>, 'type' | 'className' | 'value' | 'ref' | 'multiple'> & {
   /**
-   * `pole` – sivý box s bielym tlačidlom (formuláre: sprievodca, logo, Excel zákazky);
-   * `hlavne` – tmavé tlačidlo bez boxu (import cenníka na sivej ploche)
+   * `pole` – tichý box s bielym tlačidlom s rámikom (formuláre: sprievodca, logo, Excel zákazky);
+   * `hlavne` – hlavné (čierne) tlačidlo bez boxu (import cenníka)
    */
   vzhlad?: 'pole' | 'hlavne'
   /** okraj obalu (`mt-1`, `mt-3`) */
@@ -19,8 +19,8 @@ export type VyberSuboruProps = Omit<ComponentProps<'input'>, 'type' | 'className
 }
 
 const TLACIDLO = {
-  pole: 'h-11 rounded-lg bg-card px-4 text-sm font-semibold text-ink',
-  hlavne: 'h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg',
+  pole: 'min-h-11 rounded-lg bg-card px-4 text-sm font-semibold text-ink ramik-pola',
+  hlavne: 'min-h-12 rounded-xl bg-ink px-[22px] text-base font-semibold text-bg',
 } as const
 
 const OBAL = {
@@ -80,7 +80,7 @@ export function VyberSuboru({
 
   return (
     <div
-      className={cx('relative flex min-w-0 items-center gap-3', OBAL[vzhlad], tahanie && 'ring-2 ring-(--g)', className)}
+      className={cx('relative flex min-w-0 items-center gap-3', OBAL[vzhlad], tahanie && 'ring-2 ring-accent', className)}
       // klik kdekoľvek v poli otvorí výber (aj keď je pole v <label> – predvolená akcia štítku sa zruší, inak by sa
       // výber otvoril dvakrát); klik, ktorý pošle samotné pole, sa neopakuje
       onClick={(e) => {
@@ -109,7 +109,7 @@ export function VyberSuboru({
       <span
         aria-hidden="true"
         className={cx(
-          'inline-flex shrink-0 cursor-pointer items-center peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-disabled:cursor-default peer-disabled:opacity-50',
+          'inline-flex shrink-0 cursor-pointer items-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-disabled:cursor-default peer-disabled:opacity-50',
           TLACIDLO[vzhlad],
         )}
       >

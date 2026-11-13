@@ -10,35 +10,34 @@ export type SegmentedOption<V extends string> = {
 }
 
 /**
- * - `raised`: sivá dráha, aktívny segment = biela karta s tieňom – Interné / Pre klienta, Dohodou / Dátumy
- *   (Main:418, 591, trieda `seg` Main:1729);
- * - `solid`: biela dráha, aktívny = tmavý – Režim ceny v detaile riadku (Main:542, `mb` Main:1796);
- * - `filter`: biela dráha s tieňom, zalamuje sa, aktívny = tmavý, voliteľný počet – filtre zoznamov (stav zákaziek,
- *   dodávatelia; Main:140, `fCls` Main:1502). Počet je stlmený na 80 % (prototyp 75 % dával na bielej 4,27 : 1 – pod
- *   WCAG AA; 80 % dá 4,9 : 1); na sivej dráhe ostatných variantov sa nestlmuje.
+ * Prepínač jednej z možností v tichom vzhľade Konceptu 3 (žiadne tiene):
+ * - `raised`: sivá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy);
+ * - `solid`: biela dráha s rámikom, aktívny = čierny (Režim ceny v detaile riadku);
+ * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = čierny, voliteľný počet (filtre zoznamov). Počet je
+ *   stlmený na 80 % (na bielej stále ≥ 4,5 : 1).
  */
 export type SegmentedVariant = 'raised' | 'solid' | 'filter'
 
 const DRAHA: Record<SegmentedVariant, string> = {
-  raised: 'flex gap-1 rounded-2xl bg-card-2 p-1',
-  solid: 'flex flex-wrap gap-1 rounded-2xl bg-card p-1',
-  filter: 'flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card',
+  raised: 'flex gap-1 rounded-xl bg-card-2 p-1',
+  solid: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik',
+  filter: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik-pola',
 }
 
 function segment(variant: SegmentedVariant, zapnuty: boolean): string {
   switch (variant) {
     case 'raised':
       return cx(
-        'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold',
-        zapnuty ? 'bg-card text-ink elev-card' : 'text-ink-2',
+        'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors duration-150',
+        zapnuty ? 'bg-card text-ink ramik' : 'text-ink-2 hover:text-ink',
       )
     case 'solid':
       return cx(
-        'flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-[13px] font-semibold',
+        'flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-sm font-semibold transition-colors duration-150',
         zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2',
       )
     case 'filter':
-      return cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')
+      return cx('flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium transition-colors duration-150', zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')
   }
 }
 
