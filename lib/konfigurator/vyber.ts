@@ -319,20 +319,3 @@ export function vlastnaPolozka(id: string, vstup: VstupVlastnejPolozky): Vysledo
   if (Object.keys(chyby).length > 0) return { ok: false, chyby }
   return { ok: true, polozka: novaPolozka(id, { predmet: nazov, mj: mjPolozky(vstup.mj), mnozstvo, nakupMj: nakup, rezim: 'inherit' }) }
 }
-
-/** Pohľad modulu v adrese (`?pohlad=`): Konfigurátor je predvolený. */
-export type Pohlad = 'konfigurator' | 'tabulka' | 'klient'
-
-export function pohladZAdresy(hodnota: string | string[] | null | undefined): Pohlad {
-  const h = Array.isArray(hodnota) ? hodnota[0] : hodnota
-  return h === 'tabulka' || h === 'klient' ? h : 'konfigurator'
-}
-
-/** Hľadanie adresy so zmeneným pohľadom (Konfigurátor = bez parametra); ostatné parametre ostanú. */
-export function adresaPohladu(search: string, pohlad: Pohlad): string {
-  const p = new URLSearchParams(search)
-  if (pohlad === 'konfigurator') p.delete('pohlad')
-  else p.set('pohlad', pohlad)
-  const s = p.toString()
-  return s ? `?${s}` : ''
-}

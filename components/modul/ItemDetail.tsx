@@ -19,12 +19,13 @@ import { PriceModeEditor } from './PriceModeEditor'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
 import { useDataVyberu } from './vyber/DataVyberu'
 
-const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm'
+const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm ramik-pola read-only:bg-card-2'
 /** popis (pri Oknách a Svietidlách desiatky riadkov): výška podľa textu, Enter = nový riadok ako v Poznámkach */
-const VIACRIADKOVE_POLE = 'mt-1 block max-h-72 min-h-11 w-full resize-none rounded-xl bg-card px-3 py-2.5 text-sm leading-5 field-sizing-content'
-/** natívny výber v tvare polí detailu (ako výber verzií v Zákazkách: `h-11 rounded-xl px-3 text-sm`) */
-const VYBER = 'mt-1 h-11 w-full min-w-0 rounded-xl bg-card px-3 text-sm'
-const POPIS = 'block text-xs text-ink-2'
+const VIACRIADKOVE_POLE =
+  'mt-1 block max-h-72 min-h-11 w-full resize-none rounded-xl bg-card px-3 py-2.5 text-sm leading-5 ramik-pola field-sizing-content read-only:bg-card-2'
+/** natívny výber v tvare polí detailu */
+const VYBER = 'mt-1 h-11 w-full min-w-0 rounded-xl bg-card px-3 text-sm ramik-pola'
+const POPIS = 'block text-sm font-semibold text-ink'
 /** rýchle prepínanie väzby (šípky v zatvorenom výbere) = jeden krok Späť */
 const ZNACKA_VAZBY = 'vazba:'
 
@@ -41,10 +42,10 @@ export type ItemDetailProps = {
    */
   poOdstraneni?: () => void
   /**
-   * `karta` = detail v karte Konfigurátora (užší stĺpec): editor ceny nad poľami, nie vedľa nich. Predvolene vedľa
-   * seba od 1 024 px (riadok Tabuľky, Main:538–569).
+   * `dialog` = Podrobnosti položky v dialógu skladania (editor ceny nad poľami, bez vlastnej plochy, „Odobrať
+   * z ponuky“). Predvolene detail riadku Tabuľky (vedľa seba od 1 024 px, Main:538–569).
    */
-  rozlozenie?: 'riadok' | 'karta'
+  rozlozenie?: 'riadok' | 'dialog'
 }
 
 /**
@@ -62,7 +63,7 @@ export type ItemDetailProps = {
  */
 export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVymery, poOdstraneni, rozlozenie = 'riadok' }: ItemDetailProps) {
   const obchod = useObchod()
-  const { kod, upravy, zapis, vykonaj, nove, prepniDetail, skocNaPolozku, korenRef } = useKonfigurator()
+  const { kod, upravy, zapis, vykonaj, nove, prepniDetail, skocNaPolozku, korenRef, interne } = useKonfigurator()
   const data = useDataVyberu()
   const zoznamVymer = useRozpocet((s) => s.rozpocet.vymery)
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
@@ -95,7 +96,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
     const navrhy = pole === 'miestnost' && upravy && data.miestnosti && data.miestnosti.length > 0 ? { list: `${id}-navrhy-miestnosti` } : {}
     const spolocne = { kluc, hodnota, readOnly: !upravy, placeholder: '—', maxLength: 4000, onPotvrd: uloz, ...navrhy }
     return (
-      <label key={pole} className={pole === 'popis' ? 'block @tab:col-span-2' : 'block'}>
+      <label key={pole} className={pole === 'popis' ? 'block md:col-span-2' : 'block'}>
         <span className={POPIS}>{popisPola(kod, pole)}</span>
         {pole === 'popis' ? (
           <PoleTextu {...spolocne} rows={3} className={VIACRIADKOVE_POLE} />
@@ -147,12 +148,12 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
     const koren = korenRef.current
     flushSync(() => vykonaj(ops))
     skocNaPolozku(p.id)
-    koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(p.id)}"] [data-detail] [data-rz="presun"]`)?.focus({ preventScroll: true })
+    koren?.querySelector<HTMLElement>('[data-detail] [data-rz="presun"]')?.focus({ preventScroll: true })
     oznamCitacke(koren ?? null, `Položka „${nazov}“ je presunutá do sekcie „${sekciaCiela.text}“.`)
   }
 
   return (
-    <div data-detail className="mt-2 rounded-2xl bg-card-2 p-4">
+    <div data-detail className={rozlozenie === 'dialog' ? '' : 'mt-2 rounded-card bg-card-2 p-4'}>
       {upravy && data.miestnosti && data.miestnosti.length > 0 && (
         <datalist id={`${id}-navrhy-miestnosti`}>
           {data.miestnosti.map((m) => (
@@ -167,23 +168,23 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
           ))}
         </datalist>
       )}
-      <div className={rozlozenie === 'karta' ? 'grid gap-5' : 'grid gap-6 @lap:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]'}>
-        <PriceModeEditor polozka={p} vysledok={vysledok} prirazkaModulu={prirazkaModulu} />
-        <div className="grid min-w-0 content-start gap-3 @tab:grid-cols-2">
+      <div className={rozlozenie === 'dialog' ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]'}>
+        <PriceModeEditor polozka={p} vysledok={vysledok} prirazkaModulu={prirazkaModulu} ukazovatele={interne} />
+        <div className="grid min-w-0 content-start gap-3 md:grid-cols-2">
           {(nove.has(p.id) || p.predmet === '') && (
             <>
-              {textove('Položka', 'pr', p.predmet, 'block @tab:col-span-2')}
+              {textove('Položka', 'pr', p.predmet, 'block md:col-span-2')}
               {textove('MJ', 'mj', p.mj)}
-              <span aria-hidden="true" className="hidden @tab:block" />
+              <span aria-hidden="true" className="hidden md:block" />
             </>
           )}
           {textove('Výkres', 'vy', p.vykres)}
           {textove('Dodávateľ', 'do', p.dodavatel)}
           {upravitelnePolia(kod, p.udaje).map(udaj)}
-          {textove('Poznámka', 'nt', p.internaPoznamka, 'block @tab:col-span-2')}
+          {textove('Poznámka', 'nt', p.internaPoznamka, 'block md:col-span-2')}
           {upravy &&
             (moznosti.length > 0 ? (
-              <label className="block min-w-0 @tab:col-span-2">
+              <label className="block min-w-0 md:col-span-2">
                 <span className={POPIS}>Väzba na výmeru</span>
                 <select
                   data-rz="vazba"
@@ -201,32 +202,32 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
                 </select>
               </label>
             ) : (
-              <p className="text-[13px] text-ink-2 @tab:col-span-2">
+              <p className="text-[13px] text-ink-2 md:col-span-2">
                 Zákazka zatiaľ nemá žiadne výmery. Pridáte ich na stránke{' '}
                 <Link
                   href={TRASY.vymeryZKonfiguratora(kod, { polozka: p.id, mj: jednotkaNovejVymery(p.mj) })}
-                  className="font-semibold text-ink underline underline-offset-2"
+                  className="font-semibold text-accent underline-offset-2 hover:underline"
                 >
                   Výmery zákazky
                 </Link>
                 .
               </p>
             ))}
-          <div className="@tab:col-span-2">
+          <div className="md:col-span-2">
             <div id={`${id}-mj`} role="status">
-              {nesuladMj && <p className="mb-3 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn-ink">{nesuladMj}</p>}
+              {nesuladMj && <p className="mb-3 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink">{nesuladMj}</p>}
             </div>
-            <p id={`${id}-vazba`} className="text-[13px] text-ink-2">
+            <p id={`${id}-vazba`} className="text-sm text-ink-2">
               {infoVazby(p, vysledok, nazovVymery)}
             </p>
           </div>
         </div>
       </div>
       {upravy && (
-        // vľavo (plávajúce tlačidlo asistenta je vpravo dole); pod 768 px výber cez celú šírku a odstránenie pod ním
-        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line pt-3">
+        // pod 768 px výber cez celú šírku a odstránenie pod ním
+        <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line pt-4">
           {ciele.length > 0 && (
-            <div className="flex min-w-0 flex-1 basis-64 items-end gap-2 @tab:flex-none @tab:basis-auto">
+            <div className="flex min-w-0 flex-1 basis-64 items-end gap-2 md:flex-none md:basis-auto">
               <label className="block min-w-0 flex-1">
                 <span className={POPIS}>Presunúť do sekcie</span>
                 <select data-rz="presun" value={vybrana} onChange={(e) => setCiel(e.target.value)} className={VYBER}>
@@ -238,14 +239,14 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
                   ))}
                 </select>
               </label>
-              <Button variant="plain" size="sm" className="shrink-0" disabled={vybrana === ''} onClick={presun}>
+              <Button variant="secondary" size="md" className="shrink-0" disabled={vybrana === ''} onClick={presun}>
                 Presunúť
               </Button>
             </div>
           )}
-          <Button variant="plain" size="sm" onClick={odstran}>
+          <Button variant="quiet" size="md" onClick={odstran} data-rz="odobrat">
             <Icon name="zavriet" size={14} />
-            Odstrániť položku
+            {rozlozenie === 'dialog' ? 'Odobrať z ponuky' : 'Odstrániť položku'}
           </Button>
         </div>
       )}

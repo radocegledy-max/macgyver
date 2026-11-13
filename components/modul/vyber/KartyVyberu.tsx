@@ -1,32 +1,30 @@
 'use client'
 
 import Link from 'next/link'
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { GhostRowPolozky } from '@/components/modul/GhostRow'
-import { buttonClass } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
+import { KartaPolozky } from '@/components/ui/KartaPolozky'
 import { cx } from '@/components/ui/cx'
 import { NahladObrazka, VacsiNahlad, ZastupnyNahlad } from '@/components/ui/Obrazok'
-import { jednotkaNovejVymery, jeMjVymery, najdiVCenniku, predajCennika, rovnakaJednotkaVymery } from '@/lib/cennik'
+import { Stepper } from '@/components/ui/Stepper'
+import { jednotkaNovejVymery, jeMjVymery, predajCennika, rovnakaJednotkaVymery } from '@/lib/cennik'
 import type { ObrazokPolozky } from '@/lib/cennik/obrazok'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky, Vymera } from '@/lib/kalkulacia'
 import { eur, fcislo, fd, fq, mjL, NB } from '@/lib/kalkulacia'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { stitkyRiadku, udajeRiadku, type DruhStitku } from '@/lib/konfigurator/riadok'
+import { textInternych } from '@/lib/konfigurator/skladanie'
 import type { CielPridania, KartaVyberu } from '@/lib/konfigurator/vyber'
 import { TRASY } from '@/lib/moduly'
-import { trasaSpravy } from '@/lib/pohlady/sprava'
 import { upravPolozku, vratVazbu } from '@/lib/operacie'
-import { ulozDoCennika } from '@/lib/sprava/akcie'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
 import { useObchod } from '@/lib/store/react'
-import { ItemDetail } from '../ItemDetail'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from '../KonfiguratorKontext'
-import { oznamCitacke } from '../oznamenie'
 import { useDataVyberu } from './DataVyberu'
-import { Stepper } from '@/components/ui/Stepper'
 import { SEL_VYBERU, useAkcieVyberu } from './useAkcieVyberu'
 
 /** Spoločné údaje kariet kroku (z obchodu a enginu). */
@@ -40,147 +38,40 @@ export type SpolocneKariet = {
   nazovVymery: (kod: string) => string
 }
 
+/** Mriežka kariet kroku (predloha `.items`: od 260 px, medzera 14 px). */
+export const MRIEZKA_KARIET = 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5'
+
 /** MJ výmery, keď ju výmera nemá (ako stránka Výmery). */
 const MJ_VYMERY = 'm2'
 
 /** Štítky pod vybranou položkou: iba stavy, ktoré treba vyriešiť (ceny a režimy sú v Podrobnostiach). */
 const STITKY_VYBERU: ReadonlySet<DruhStitku> = new Set(['prepisane', 'vratitVazbu', 'mimoSuctu', 'zapocitat', 'doplnitCenu'])
 
-/** Akcia v tvare odkazu farbou skupiny (Pridať ďalšiu, Podrobnosti, z výmery). */
-const AKCIA = 'inline-flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-semibold text-(--g-ink) hover:bg-card-2'
+/** Tiché tlačidlo na karte (z výmery, Upraviť). */
+const TICHE = 'inline-flex min-h-11 items-center rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
 
-/** Údaje položky pod názvom – krátke polia v jednom tichom riadku, popis zvlášť (ako riadok Tabuľky, R54). */
-export function UdajePolozky({ kod, udaje }: { kod: string; udaje: Readonly<Record<string, string>> }) {
+/**
+ * Tichý riadok údajov karty (predloha `p.meta`: „RAKO · 600 × 600 mm · svetlo béžová“): hodnoty krátkych údajov
+ * položky oddelené „ · “; ak žiadne nie sú, začiatok popisu (najviac 2 riadky). Bez údajov prázdne (výšku drží karta).
+ */
+export function UdajeKarty({ kod, udaje }: { kod: string; udaje: Readonly<Record<string, string>> }) {
   const u = udajeRiadku(kod, udaje)
+  const text = u.kratke.length > 0 ? u.kratke.map((x) => x.hodnota).join(' · ') : u.popis
+  if (!text) return null
   return (
-    <>
-      {u.kratke.length > 0 && (
-        <p data-udaje="kratke" className="mt-0.5 text-[13px] leading-5 text-ink-2 wrap-anywhere">
-          {u.kratke.map((x, i) => (
-            <Fragment key={x.pole}>
-              {i > 0 && <span className="text-ink-3"> · </span>}
-              <span className="text-ink-3">{x.popis}</span> {x.hodnota}
-            </Fragment>
-          ))}
-        </p>
-      )}
-      {u.popis !== null && <p className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-ink-2 wrap-anywhere">{u.popis}</p>}
-    </>
-  )
-}
-
-/**
- * Predaj / MJ výrazne, pod ním nákup a dodávateľ (interné, menším písmom). Ceny za MJ ako bežné sumy na 2 desatinné
- * miesta (`eur`); presné hodnoty na 4 miesta sú v Podrobnostiach a v Tabuľke, súčty riadkov počíta engine z presných.
- */
-function Cena({
-  predajMj,
-  nakupMj,
-  mj,
-  dodavatel,
-  staraCena = null,
-}: {
-  predajMj: Cislo | null
-  nakupMj: Cislo | null
-  mj: string
-  dodavatel: string
-  /** cena platí dlhšie, než je nastavené (Správa → Ceny a prirážky): od kedy a prah v mesiacoch */
-  staraCena?: { od: string; mesiacov: number } | null
-}) {
-  const interne = [nakupMj === null ? null : `nákup ${eur(nakupMj)}`, dodavatel || null].filter(Boolean).join(' · ')
-  return (
-    <div className="ml-auto min-w-0 text-right">
-      {predajMj === null ? (
-        <p className="flex h-6 justify-end">
-          <Chip tone="missing">bez ceny</Chip>
-        </p>
-      ) : (
-        <p className="font-display text-[17px] font-bold leading-6 whitespace-nowrap num">
-          {eur(predajMj)}
-          <span className="font-sans text-[13px] font-medium text-ink-2"> / {mjL(mj)}</span>
-        </p>
-      )}
-      {interne && <p className="text-xs leading-5 text-ink-3 wrap-anywhere num">{interne}</p>}
-      {staraCena && (
-        <p className="mt-0.5 flex justify-end">
-          <Chip tone="neutral" data-rz="stara-cena" title={`Cena je staršia než ${staraCena.mesiacov} mesiacov – overte ju u dodávateľa.`}>
-            <span className="sr-only">Stará cena – </span>cena z {fd(staraCena.od)}
-          </Chip>
-        </p>
-      )}
-    </div>
-  )
-}
-
-/**
- * „⋯“ pri karte z cenníka (Admin): ponuka so skratkou „Upraviť v cenníku“ (otvorí panel položky v Správe → Cenník).
- * Rozpočtár ju nevidí. Esc a klik mimo zavrú, focus sa vráti na tlačidlo.
- */
-function ViacKarty({ polozkaId, nazov }: { polozkaId: string; nazov: string }) {
-  const id = useId()
-  const [otvorene, setOtvorene] = useState(false)
-  const koren = useRef<HTMLDivElement>(null)
-  const tlacidlo = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!otvorene) return
-    const klik = (e: MouseEvent) => {
-      if (!koren.current?.contains(e.target as Node)) setOtvorene(false)
-    }
-    document.addEventListener('mousedown', klik)
-    return () => document.removeEventListener('mousedown', klik)
-  }, [otvorene])
-  useEsc(otvorene, PRIORITA_ESC.detail, () => {
-    setOtvorene(false)
-    tlacidlo.current?.focus()
-  })
-  return (
-    <div ref={koren} className="relative shrink-0" data-rz="viac-karty">
-      <button
-        ref={tlacidlo}
-        type="button"
-        aria-expanded={otvorene}
-        aria-controls={otvorene ? `${id}-p` : undefined}
-        aria-label={`Ďalšie akcie – ${nazov}`}
-        onClick={() => setOtvorene((o) => !o)}
-        className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2"
-      >
-        <Icon name="viac" size={18} />
-      </button>
-      {otvorene && (
-        <div id={`${id}-p`} className="absolute right-0 top-full z-20 mt-1 w-56 rounded-2xl bg-card p-2 elev-pop">
-          <Link
-            href={`${trasaSpravy('cennik')}?polozka=${encodeURIComponent(polozkaId)}`}
-            data-rz="upravit-v-cenniku"
-            className="flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-medium hover:bg-card-2"
-          >
-            Upraviť v cenníku
-          </Link>
-          <p className="px-2 pb-1 text-xs text-ink-2">Názov, údaje, cena a história – v Správe.</p>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Suma({ hodnota, mimoSuctu }: { hodnota: Cislo | null; mimoSuctu: boolean }) {
-  return (
-    <span className={cx('font-display text-base font-bold whitespace-nowrap num', mimoSuctu && 'text-ink-3')}>
-      {eur(hodnota)}
+    <span data-udaje="kratke" className="line-clamp-2 min-w-0 wrap-anywhere" title={u.kratke.map((x) => `${x.popis} ${x.hodnota}`).join(' · ') || undefined}>
+      {text}
     </span>
   )
 }
 
-/** Rozmer náhľadu na karte: 56 px pod 768 px (karta bez pretečenia pri 390 px), inak 80 px; cieľ dotyku ≥ 44 px. */
-const NAHLAD_KARTY = 'size-14 rounded-xl @tab:size-20'
-
 /**
- * Náhľad obrázka na karte (ak ho má aspoň jedna karta zobrazeného zoznamu): s obrázkom tlačidlo, ktoré otvorí väčší
- * náhľad (klik, Enter, medzerník), bez obrázka tichý zástupný štvorec, aby sa karty kroku zarovnali. To isté pravidlo
- * a ten istý prvok majú riadky panela zostavy (`trieda` = menší rozmer).
+ * Plocha obrázka na karte (96 px, predloha `.ph`) – tlačidlo, ktoré otvorí väčší náhľad (klik, Enter, medzerník; Esc
+ * ho zavrie a focus sa vráti). Plochu majú všetky karty kroku, keď má obrázok aspoň jedna (`maPlochuObrazka`);
+ * karta bez obrázka má vtedy tichú zástupnú plochu (`plochaKarty`).
  */
-export function NahladKarty({ obrazok, nazov, trieda = NAHLAD_KARTY }: { obrazok: ObrazokPolozky | null; nazov: string; trieda?: string }) {
+export function PlochaObrazka({ obrazok, nazov }: { obrazok: ObrazokPolozky; nazov: string }) {
   const [otvoreny, setOtvoreny] = useState(false)
-  if (!obrazok) return <ZastupnyNahlad className={trieda} />
   return (
     <>
       <button
@@ -189,26 +80,32 @@ export function NahladKarty({ obrazok, nazov, trieda = NAHLAD_KARTY }: { obrazok
         aria-label={`Zväčšiť obrázok – ${nazov}`}
         data-rz="zvacsit-obrazok"
         onClick={() => setOtvoreny(true)}
-        className="shrink-0 rounded-xl"
+        className="block w-full rounded-[10px]"
       >
-        <NahladObrazka obrazok={obrazok} className={trieda} />
+        <NahladObrazka obrazok={obrazok} className="h-24 w-full rounded-[10px]" />
       </button>
       {otvoreny && <VacsiNahlad obrazok={obrazok} nazov={nazov} onZavri={() => setOtvoreny(false)} />}
     </>
   )
 }
 
-/**
- * Hlavička karty: názov a údaje; s náhľadom (`nahlad`) obrázok alebo zástupný štvorec vľavo. Bez náhľadu presne
- * doterajšie rozloženie (karty kroku bez obrázkov sa nemenia).
- */
-function TextKarty({ nahlad, obrazok, nazov, children }: { nahlad: boolean; obrazok: ObrazokPolozky | null; nazov: string; children: ReactNode }) {
-  if (!nahlad) return <div className="min-w-0 flex-1 basis-52">{children}</div>
+/** Obsah plochy obrázka na karte (`KartaPolozky.obrazok`): bez plochy nič, bez obrázka zástupná plocha. */
+export function plochaKarty(nahlad: boolean, obrazok: ObrazokPolozky | null, nazov: string) {
+  if (!nahlad) return undefined
+  return obrazok ? <PlochaObrazka obrazok={obrazok} nazov={nazov} /> : (true as const)
+}
+
+/** Malý náhľad obrázka v riadku (panel zostavy): s obrázkom tlačidlo na väčší náhľad, bez neho tichý štvorec. */
+export function NahladKarty({ obrazok, nazov, trieda = 'size-14 rounded-xl' }: { obrazok: ObrazokPolozky | null; nazov: string; trieda?: string }) {
+  const [otvoreny, setOtvoreny] = useState(false)
+  if (!obrazok) return <ZastupnyNahlad className={cx(trieda, 'bg-card-2')} />
   return (
-    <div className="flex min-w-0 flex-1 basis-64 items-start gap-3 @tab:gap-4">
-      <NahladKarty obrazok={obrazok} nazov={nazov} />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    <>
+      <button type="button" aria-haspopup="dialog" aria-label={`Zväčšiť obrázok – ${nazov}`} data-rz="zvacsit-obrazok" onClick={() => setOtvoreny(true)} className="shrink-0 rounded-xl">
+        <NahladObrazka obrazok={obrazok} className={trieda} />
+      </button>
+      {otvoreny && <VacsiNahlad obrazok={obrazok} nazov={nazov} onZavri={() => setOtvoreny(false)} />}
+    </>
   )
 }
 
@@ -229,35 +126,32 @@ function ZoznamVymer({ polozka, spolocne, onVyber, id }: { polozka: Polozka; spo
     <Link
       href={TRASY.vymeryZKonfiguratora(kod, { polozka: polozka.id, mj: jednotkaNovejVymery(polozka.mj) })}
       data-rz="pridat-vymeru"
-      className="font-semibold text-ink underline underline-offset-2"
+      className="inline-flex min-h-11 items-center font-semibold text-accent underline-offset-2 hover:underline"
     >
       {moznosti.length > 0 ? 'Pridať výmeru' : 'Výmery zákazky'}
     </Link>
   )
   return (
-    <div id={id} role="group" aria-label="Výmery zákazky" data-rz="vymery-polozky" className="mt-2 flex flex-wrap items-center gap-2">
-      {moznosti.length > 0 ? (
-        moznosti.map((m) => (
-          <button
-            key={m.kod}
-            type="button"
-            onClick={() => onVyber(m.kod)}
-            className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-(--g-soft) px-3 text-sm text-(--g-ink)"
-          >
-            <span className="font-medium">{m.nazov}</span>
-            <span className="font-semibold num">
-              {fcislo(m.hodnota, 2, 2)}
-              {NB}
-              {mjL(m.mj)}
-            </span>
-          </button>
-        ))
-      ) : (
-        <p className="text-[13px] text-ink-2">
-          {spolocne.zoznamVymer.length === 0 ? 'Zákazka zatiaľ nemá výmery.' : `Zákazka nemá výmeru v ${mjL(polozka.mj)}.`} {odkaz}
-        </p>
-      )}
-      {moznosti.length > 0 && <span className="px-1 text-[13px]">{odkaz}</span>}
+    <div id={id} role="group" aria-label="Výmery zákazky" data-rz="vymery-polozky" className="flex flex-col items-stretch gap-1.5">
+      {moznosti.map((m) => (
+        <button
+          key={m.kod}
+          type="button"
+          onClick={() => onVyber(m.kod)}
+          className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-left text-sm ramik-pola transition-colors duration-150 hover:bg-accent-soft"
+        >
+          <span className="min-w-0 font-medium wrap-anywhere">{m.nazov}</span>
+          <span className="shrink-0 font-semibold num">
+            {fcislo(m.hodnota, 2, 2)}
+            {NB}
+            {mjL(m.mj)}
+          </span>
+        </button>
+      ))}
+      <p className="text-sm text-ink-2">
+        {moznosti.length === 0 && (spolocne.zoznamVymer.length === 0 ? 'Zákazka zatiaľ nemá výmery. ' : `Zákazka nemá výmeru v ${mjL(polozka.mj)}. `)}
+        {odkaz}
+      </p>
     </div>
   )
 }
@@ -271,13 +165,13 @@ export type RiadokVybranejProps = {
 }
 
 /**
- * Vybraná položka (jedna položka zákazky): stepper množstva alebo naviazané množstvo ako čip (zrušenie jedným
- * klikom), „z výmery“ pri m², m, bm, suma riadku naživo, Podrobnosti (detail riadku – ten istý komponent ako
- * v Tabuľke) a Odobrať. Pod ním štítky stavu, duchový riadok návrhu AI a detail.
+ * Vybraná položka na karte (jedna položka zákazky): miestnosť, stepper množstva alebo naviazané množstvo ako čip
+ * „z výmery …“ (zrušenie jedným klikom), suma riadku z enginu, tiché „z výmery“ pri m², m, bm a „Upraviť“
+ * (Podrobnosti v dialógu); pod tým štítky stavu, ktoré treba vyriešiť, a duchový riadok návrhu AI.
  */
 export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: RiadokVybranejProps) {
   const obchod = useObchod()
-  const { kod, upravy, vykonaj, detail, prepniDetail, animujRozbalenie, skocNaPolozku } = useKonfigurator()
+  const { kod, upravy, vykonaj, detail, prepniDetail, skocNaPolozku } = useKonfigurator()
   const akcie = useAkcieVyberu()
   const ref = useRef<HTMLDivElement>(null)
   const idVymer = useId()
@@ -289,21 +183,11 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
   const v = spolocne.vysledky[p.id]
   if (!v) return null
 
-  const otvoreny = detail === p.id
   const naviazana = p.vazba !== null && v.naviazana
   const miestnost = p.udaje.miestnost?.trim()
   const stitky = stitkyRiadku(p, v, spolocne.nazovVymery, upravy).filter((s) => STITKY_VYBERU.has(s.druh))
   // iná cena ako v cenníku (v zobrazení na centy) – riadok ukáže cenu položky
   const inaCena = cenaCennika !== undefined && v.predajMj !== null && eur(cenaCennika) !== eur(v.predajMj)
-
-  const prepni = () => {
-    let otvorit = false
-    flushSync(() => {
-      otvorit = prepniDetail(p.id)
-    })
-    const el = ref.current?.querySelector('[data-detail]')
-    if (otvorit && el) animujRozbalenie(el)
-  }
 
   const akciaStitku = (druh: DruhStitku) => {
     const r = obchod.stav().rozpocet
@@ -321,17 +205,17 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
   }
 
   return (
-    <div ref={ref} data-row={p.id} className="mt-2 rounded-xl bg-card p-1.5 @tab:pl-2.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {miestnost && (
-          <Chip tone="neutral" className="max-w-full wrap-anywhere">
-            Miestnosť {miestnost}
-          </Chip>
-        )}
+    <div ref={ref} data-row={p.id} className="flex flex-col gap-1.5 [&+&]:mt-3 [&+&]:border-t [&+&]:border-line [&+&]:pt-3">
+      {miestnost && (
+        <p>
+          <Chip className="max-w-full wrap-anywhere">Miestnosť {miestnost}</Chip>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
         {naviazana ? (
-          <span className="inline-flex h-11 max-w-full items-center rounded-xl bg-(--g-soft) pl-3 text-sm text-(--g-ink)">
-            <span className="min-w-0 truncate font-medium">↔ {spolocne.nazovVymery(p.vazba as string)}</span>
-            <span className="ml-2 font-semibold whitespace-nowrap num">
+          <span data-rz="vazba-karty" className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent">
+            <span className="min-w-0 truncate font-medium">z výmery {spolocne.nazovVymery(p.vazba as string)}</span>
+            <span className="ml-2 shrink-0 font-semibold whitespace-nowrap num">
               {fq(v.mnozstvo, p.mj) || '—'}
               {NB}
               {mjL(p.mj)}
@@ -342,7 +226,7 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
                 data-rz="zrusit-vazbu"
                 onClick={() => naviaz(null)}
                 aria-label={`Zrušiť väzbu na výmeru – ${nazov}`}
-                className="ml-1 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-card-2"
+                className="ml-0.5 grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150 hover:bg-accent-2"
               >
                 <Icon name="zavriet" size={14} />
               </button>
@@ -362,6 +246,16 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
             onPotvrd={(text) => akcie.zapisMnozstvo(p, text)}
           />
         )}
+        <span className="ml-auto text-right">
+          <span className={cx('block font-bold whitespace-nowrap num', v.mimoSuctu && 'text-ink-3')}>{v.bezCeny ? <Chip tone="missing">bez ceny</Chip> : eur(v.predaj)}</span>
+          {inaCena && (
+            <span className="block text-xs leading-4 text-ink-2 whitespace-nowrap num">
+              × {eur(v.predajMj)}
+            </span>
+          )}
+        </span>
+      </div>
+      <div className="-mx-2 flex flex-wrap items-center gap-x-1">
         {upravy && !naviazana && jeMjVymery(p.mj) && (
           <button
             type="button"
@@ -371,47 +265,30 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
             onClick={() => {
               const otvorit = !vymeryOtvorene
               flushSync(() => setVymeryOtvorene(otvorit))
-              // focus na prvú výmeru (alebo odkaz na Výmery) – klávesnica nemusí prejsť cez Podrobnosti a Odobrať
+              // focus na prvú výmeru (alebo odkaz na Výmery)
               if (otvorit) document.getElementById(idVymer)?.querySelector<HTMLElement>('button, a')?.focus()
             }}
-            className={AKCIA}
+            className={TICHE}
           >
-            z výmery
+            z výmery<span className="sr-only"> – {nazov}</span>
           </button>
         )}
-        <span className="ml-auto flex items-center gap-x-1">
-          <span className="px-1 text-right">
-            <Suma hodnota={v.bezCeny ? null : v.predaj} mimoSuctu={v.mimoSuctu} />
-            {inaCena && (
-              <span className="block text-xs leading-4 text-ink-2 whitespace-nowrap num">
-                × {eur(v.predajMj)}
-              </span>
-            )}
-          </span>
-          <button
-            type="button"
-            {...{ [ATRIBUT_TLACIDLA_DETAILU]: '' }}
-            aria-expanded={otvoreny}
-            onClick={prepni}
-            className="inline-flex h-11 items-center gap-1 rounded-xl px-2 text-[13px] font-semibold text-ink-2 hover:bg-card-2"
-          >
-            Podrobnosti<span className="sr-only"> – {nazov}</span>
-            <Icon name="chevron" size={14} className={otvoreny ? '-rotate-90' : 'rotate-90'} />
-          </button>
-          {upravy && (
-            <button
-              type="button"
-              onClick={() => akcie.odober(p)}
-              className="inline-flex h-11 items-center rounded-xl px-2 text-[13px] font-semibold text-ink-2 hover:bg-card-2"
-            >
-              Odobrať<span className="sr-only"> {nazov}</span>
-            </button>
-          )}
-        </span>
+        <button
+          type="button"
+          data-rz="upravit"
+          {...{ [ATRIBUT_TLACIDLA_DETAILU]: '' }}
+          aria-haspopup="dialog"
+          aria-expanded={detail === p.id}
+          onClick={() => prepniDetail(p.id)}
+          className={cx(TICHE, 'ml-auto')}
+        >
+          {upravy ? 'Upraviť' : 'Podrobnosti'}
+          <span className="sr-only"> – {nazov}</span>
+        </button>
       </div>
       {vymeryOtvorene && <ZoznamVymer id={idVymer} polozka={p} spolocne={spolocne} onVyber={(k) => naviaz(k)} />}
       {stitky.length > 0 && (
-        <p className="mt-1 flex flex-wrap items-center gap-1.5">
+        <p className="flex flex-wrap items-center gap-1.5">
           {stitky.map((s) =>
             s.tlacidlo ? (
               <button key={s.druh} type="button" onClick={() => akciaStitku(s.druh)} className={s.trieda}>
@@ -426,19 +303,19 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
         </p>
       )}
       <GhostRowPolozky polozkaId={p.id} mj={mjL(p.mj)} />
-      {otvoreny && (
-        <ItemDetail
-          polozka={p}
-          vysledok={v}
-          prirazkaModulu={spolocne.prirazka}
-          vymery={spolocne.vymery}
-          nazovVymery={spolocne.nazovVymery}
-          poOdstraneni={() => akcie.fokusPoOdobrati(p)}
-          rozlozenie="karta"
-        />
-      )}
     </div>
   )
+}
+
+/** Interný riadok vybranej položky z výsledku enginu (režim ceny položky zákazky). */
+function interneVybranej(p: Polozka, v: VysledokPolozky | undefined): string {
+  return textInternych({
+    rezim: v?.bezCeny && p.nakupMj === null ? 'bezCeny' : p.rezim,
+    nakupMj: v?.nakupMj ?? null,
+    prirazka: v?.pouzitaPrirazka ?? null,
+    rabat: p.rabat,
+    dodavatel: p.dodavatel,
+  })
 }
 
 export type KartaCennikaProps = {
@@ -448,108 +325,69 @@ export type KartaCennikaProps = {
   spolocne: SpolocneKariet
   /** úroveň nadpisu karty (vo výsledkoch hľadania pod nadpisom sekcie 4) */
   uroven?: 3 | 4
-  /** miesto na náhľad obrázka (aspoň jedna karta zobrazeného zoznamu má obrázok) */
+  /** plocha obrázka (aspoň jedna karta zobrazeného zoznamu má obrázok – `maPlochuObrazka`) */
   nahlad?: boolean
+  /** interné údaje (nákup, prirážka / rabat, dodávateľ) tichým riadkom pod cenou */
+  interne?: boolean
 }
 
 /**
- * Položka cenníka ako riadok-karta: názov, tichý riadok údajov, predaj / MJ (nákup a dodávateľ menšie – interné).
- * Nevybraná: „Pridať“. Vybraná (farba skupiny): jej položky v zákazke (stepper, suma, Podrobnosti, Odobrať)
- * a „Pridať ďalšiu“ (tá istá položka napr. do inej miestnosti).
+ * Karta položky cenníka (predloha `.item`): obrázok alebo zástupná plocha, názov, tichý riadok údajov, predaj / MJ,
+ * **Pridať**. Vybraná (modrý rámik): jej položky v zákazke – stepper, suma riadku, „Upraviť“. Pri starej cene tichý
+ * štítok „cena z …“, bez ceny štítok „bez ceny“.
  */
-export function KartaCennika({ karta, ciel, spolocne, uroven = 3, nahlad = false }: KartaCennikaProps) {
-  const Nadpis = uroven === 4 ? 'h4' : 'h3'
+export function KartaCennika({ karta, ciel, spolocne, uroven = 3, nahlad = false, interne = false }: KartaCennikaProps) {
   const { kod, upravy } = useKonfigurator()
   const data = useDataVyberu()
   const akcie = useAkcieVyberu()
   const p = karta.polozka
   const predaj = predajCennika(p.cena, spolocne.prirazka)
   const vybrana = karta.instancie.length > 0
-  const posledna = karta.instancie.at(-1)
+  const prva = karta.instancie[0]
+  const stara = p.staraCena && p.cenaPlatiOd && data.cennik?.staraCena ? { od: p.cenaPlatiOd, mesiacov: data.cennik.staraCena.mesiacov } : null
+  // interný riadok: z vybranej položky (jej režim a cena), inak z cenníka; pri položke bez ceny iba dodávateľ
+  const interny = !interne
+    ? undefined
+    : prva
+      ? interneVybranej(prva, spolocne.vysledky[prva.id])
+      : predaj.rezim === 'bezCeny'
+        ? p.dodavatel?.nazov
+        : textInternych({ rezim: predaj.rezim, nakupMj: predaj.nakupMj, prirazka: predaj.prirazka, rabat: p.cena?.rabat ?? null, dodavatel: p.dodavatel?.nazov })
   return (
-    <li data-karta={p.id} className={cx('rounded-2xl p-3 @tab:p-4', vybrana ? 'bg-(--g-soft)' : 'bg-card-2')}>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <TextKarty nahlad={nahlad} obrazok={p.obrazok} nazov={p.nazov}>
-          <Nadpis className="text-[15px] font-semibold leading-6 wrap-break-word">{p.nazov}</Nadpis>
-          <UdajePolozky kod={kod} udaje={p.udaje} />
-        </TextKarty>
-        <Cena
-          predajMj={predaj.predajMj}
-          nakupMj={predaj.nakupMj}
-          mj={p.mj}
-          dodavatel={p.dodavatel?.nazov ?? ''}
-          staraCena={p.staraCena && p.cenaPlatiOd && data.cennik?.staraCena ? { od: p.cenaPlatiOd, mesiacov: data.cennik.staraCena.mesiacov } : null}
-        />
-        {upravy && !vybrana && (
-          <button
-            type="button"
-            data-rz="pridat"
-            onClick={() => akcie.pridajZCennika(ciel, p)}
-            className={buttonClass({ variant: 'primary', size: 'sm', className: 'shrink-0' })}
-          >
-            <Icon name="plus" size={14} />
-            Pridať<span className="sr-only"> {p.nazov}</span>
-          </button>
-        )}
-        {data.spravaCennika && <ViacKarty polozkaId={p.id} nazov={p.nazov} />}
-      </div>
-      {karta.instancie.map((i) => (
-        <RiadokVybranej key={i.id} polozka={i} nazov={i.predmet || p.nazov} spolocne={spolocne} cenaCennika={predaj.predajMj} />
-      ))}
-      {upravy && vybrana && (
-        <button type="button" onClick={() => akcie.pridajZCennika(ciel, p, posledna?.id)} className={cx(AKCIA, 'mt-1 -mb-1')}>
-          <Icon name="plus" size={14} />
-          Pridať ďalšiu<span className="sr-only"> {p.nazov}</span>
-        </button>
-      )}
-    </li>
-  )
-}
-
-/** „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“ pri položke mimo cenníka (server založí položku alebo cenu). */
-function UlozitDoCennika({ polozka, maCenu }: { polozka: Polozka; maCenu: boolean }) {
-  const obchod = useObchod()
-  const { kod, vykonaj, korenRef } = useKonfigurator()
-  const data = useDataVyberu()
-  const [stav, setStav] = useState<{ druh: 'nic' | 'uklada' } | { druh: 'chyba'; text: string }>({ druh: 'nic' })
-  const existujuca = najdiVCenniku(polozka, [...data.cennikPodlaId.values()])
-  if (!data.ulozitDoCennika || data.bezPravaCennika || data.cennik === null) return null
-  if (existujuca && !maCenu) return null
-
-  const uloz = async () => {
-    setStav({ druh: 'uklada' })
-    // server číta položku z databázy – najprv musí byť uložená
-    await obchod.cakajNaUlozenie()
-    const v = await ulozDoCennika({
-      verziaId: data.verziaId,
-      modulKod: kod,
-      polozkaId: polozka.id,
-      ciel: existujuca ? { druh: 'existujuca', katalogPolozkaId: existujuca.id } : { druh: 'nova', katalogPolozkaId: globalThis.crypto.randomUUID() },
-    })
-    if (!v.ok) {
-      if (v.dovod === 'pristup') data.nastavBezPravaCennika()
-      setStav({ druh: 'chyba', text: v.sprava })
-      oznamCitacke(korenRef.current, v.sprava)
-      return
-    }
-    setStav({ druh: 'nic' })
-    vykonaj(v.operacie)
-    oznamCitacke(korenRef.current, existujuca ? 'Cena je uložená v cenníku.' : 'Položka je uložená v cenníku.')
-  }
-
-  return (
-    <span className="flex flex-wrap items-center gap-x-2">
-      <button type="button" disabled={stav.druh === 'uklada'} onClick={() => void uloz()} className={cx(AKCIA, 'disabled:opacity-50')}>
-        {stav.druh === 'uklada' ? 'Ukladá sa…' : existujuca ? 'Aktualizovať cenník touto cenou' : 'Uložiť do cenníka'}
-      </button>
-      {stav.druh === 'chyba' && <span className="text-[13px] font-medium text-error">{stav.text}</span>}
-    </span>
+    <KartaPolozky
+      as="li"
+      data-karta={p.id}
+      vybrana={vybrana}
+      obrazok={plochaKarty(nahlad, p.obrazok, p.nazov)}
+      nazov={<span className="wrap-break-word">{p.nazov}</span>}
+      nadpisUroven={uroven}
+      udaje={<UdajeKarty kod={kod} udaje={p.udaje} />}
+      stitky={
+        stara ? (
+          <Chip data-rz="stara-cena" title={`Cena je staršia než ${stara.mesiacov} mesiacov – overte ju u dodávateľa.`}>
+            <span className="sr-only">Stará cena – </span>cena z {fd(stara.od)}
+          </Chip>
+        ) : undefined
+      }
+      cena={predaj.predajMj === null ? <Chip tone="missing">bez ceny</Chip> : eur(predaj.predajMj)}
+      jednotka={predaj.predajMj === null ? undefined : mjL(p.mj)}
+      podCenou={interny ? <span data-rz="interne-karty">{interny}</span> : undefined}
+    >
+      {vybrana ? (
+        karta.instancie.map((i) => <RiadokVybranej key={i.id} polozka={i} nazov={i.predmet || p.nazov} spolocne={spolocne} cenaCennika={predaj.predajMj} />)
+      ) : upravy ? (
+        <Button variant="secondary" size="md" data-rz="pridat" onClick={() => akcie.pridajZCennika(ciel, p)} className="w-full">
+          Pridať<span className="sr-only"> {p.nazov}</span>
+        </Button>
+      ) : null}
+    </KartaPolozky>
   )
 }
 
 /**
- * Položka zákazky, ktorá nie je kartou cenníka tohto kroku (import, AI, ručne pridaná, alebo z inej sekcie cenníka):
- * hore v sekcii ako vybraná; mimo cenníka s tichým označením a „Uložiť do cenníka“.
+ * Položka zákazky, ktorá nie je kartou cenníka tohto kroku (import, AI, ručne pridaná, z inej sekcie cenníka
+ * alebo archivovaná v cenníku): medzi kartami ako vybraná, mimo cenníka s tichým štítkom (uložiť ju do cenníka sa
+ * dá v Podrobnostiach).
  */
 export function KartaMimo({
   polozka: p,
@@ -557,41 +395,43 @@ export function KartaMimo({
   cennik,
   spolocne,
   nahlad = false,
+  interne = false,
 }: {
   polozka: Polozka
   mimoCennika: boolean
   cennik: PolozkaKonfiguratora | null
   spolocne: SpolocneKariet
-  /** miesto na náhľad obrázka (ako `KartaCennika`) */
   nahlad?: boolean
+  interne?: boolean
 }) {
   const { kod, upravy } = useKonfigurator()
   const v = spolocne.vysledky[p.id]
   const nazov = p.predmet || 'Nová položka'
+  const archivovana = !mimoCennika && cennik === null && p.katalogPolozkaId !== null
   return (
-    <li data-karta-mimo={p.id} className="rounded-2xl bg-(--g-soft) p-3 @tab:p-4">
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <TextKarty nahlad={nahlad} obrazok={cennik?.obrazok ?? null} nazov={nazov}>
-          <h3 className={cx('text-[15px] font-semibold leading-6 wrap-break-word', !p.predmet && 'text-ink-2')}>{nazov}</h3>
-          <UdajePolozky kod={kod} udaje={cennik?.udaje ?? p.udaje} />
-          {mimoCennika && upravy && (
-            <p className="mt-1 flex flex-wrap items-center gap-x-2">
-              <span className="text-xs font-medium text-ink-3">mimo cenníka</span>
-              <UlozitDoCennika polozka={p} maCenu={v ? !v.bezCeny : false} />
-            </p>
-          )}
-          {/* odkaz na položku cenníka, ktorú tento konfigurátor neponúka (archivovaná alebo z iného konfigurátora) – zákazka
-              ju má ďalej so svojou cenou */}
-          {!mimoCennika && cennik === null && p.katalogPolozkaId !== null && (
-            <p className="mt-1 text-xs font-medium text-ink-3" data-rz="archivovana-v-cenniku">
-              v cenníku tohto konfigurátora nie je (archivovaná alebo z iného) – cena ostáva zo zákazky
-            </p>
-          )}
-        </TextKarty>
-        <Cena predajMj={v?.predajMj ?? null} nakupMj={v?.nakupMj ?? null} mj={p.mj} dodavatel={p.dodavatel} />
-      </div>
+    <KartaPolozky
+      as="li"
+      data-karta-mimo={p.id}
+      vybrana
+      obrazok={plochaKarty(nahlad, cennik?.obrazok ?? null, nazov)}
+      nazov={<span className={cx('wrap-break-word', !p.predmet && 'text-ink-2')}>{nazov}</span>}
+      udaje={<UdajeKarty kod={kod} udaje={cennik?.udaje ?? p.udaje} />}
+      stitky={
+        (mimoCennika || archivovana) && upravy ? (
+          <Chip
+            data-rz={archivovana ? 'archivovana-v-cenniku' : 'mimo-cennika'}
+            title={archivovana ? 'V cenníku tohto konfigurátora nie je (archivovaná alebo z iného) – cena ostáva zo zákazky.' : undefined}
+          >
+            mimo cenníka
+          </Chip>
+        ) : undefined
+      }
+      cena={v?.predajMj == null ? <Chip tone="missing">bez ceny</Chip> : eur(v.predajMj)}
+      jednotka={v?.predajMj == null ? undefined : mjL(p.mj)}
+      podCenou={interne ? <span data-rz="interne-karty">{interneVybranej(p, v)}</span> : undefined}
+    >
       <RiadokVybranej polozka={p} nazov={nazov} spolocne={spolocne} />
-    </li>
+    </KartaPolozky>
   )
 }
 

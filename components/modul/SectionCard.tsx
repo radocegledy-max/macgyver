@@ -1,12 +1,10 @@
 'use client'
 
-import { useRef } from 'react'
-import { flushSync } from 'react-dom'
-import { Badge } from '@/components/ui/Badge'
+import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie } from '@/lib/kalkulacia'
-import { eur, pct, plural } from '@/lib/kalkulacia'
+import { eur, plural } from '@/lib/kalkulacia'
 import { stitokBezCeny } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
 import { useKonfigurator } from './KonfiguratorKontext'
@@ -32,20 +30,14 @@ export type SectionCardProps = {
   sprava: SpravaSekcii
 }
 
-/** Suma, ktorá sa pri zmene pretočí (280 ms) a zasvieti farbou skupiny (Main:1095–1111). */
-function RolovanaSuma({ hodnota, className }: { hodnota: Cislo; className: string }) {
-  return (
-    <span className={className}>
-      {eur(hodnota)}
-    </span>
-  )
+function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
+  return <span className={className}>{eur(hodnota)}</span>
 }
 
 /**
- * Zbaliteľná sekcia (Main:467–575): hlavička s počtom položiek, štítkom „N bez ceny“, podielom na module (od 768 px),
- * nákladom (od 1 024 px) a predajom; telo s hlavičkou stĺpcov, riadkami a „Pridať položku“ (R23) s tlačidlom ⋯ na
- * premenovanie a odstránenie sekcie (R57; hlavička ostáva podľa dizajnu). Prázdna sekcia hlavičku stĺpcov nemá. Sumy
- * sekcie sa pri zmene pretočia, rozbalenie klikom má animáciu (opacity, y −8 → 0, 220 ms).
+ * Zbaliteľná sekcia Tabuľky (Main:467–575): hlavička s počtom položiek, štítkom „N bez ceny“, predajom a – so
+ * zapnutými internými údajmi – nákladom; telo s hlavičkou stĺpcov, riadkami a „Pridať položku“ (R23) s tlačidlom ⋯
+ * na premenovanie a odstránenie sekcie (R57). Prázdna sekcia hlavičku stĺpcov nemá. Bez animácií (Koncept 3 §2).
  */
 export function SectionCard({
   sekcia,
@@ -60,47 +52,34 @@ export function SectionCard({
   nazovVymery,
   sprava,
 }: SectionCardProps) {
-  const { otvorene, prepniSekciu, animujRozbalenie, upravy, pridajPolozku } = useKonfigurator()
-  const ref = useRef<HTMLElement>(null)
+  const { otvorene, prepniSekciu, upravy, pridajPolozku, interne } = useKonfigurator()
   const otvorena = otvorene.has(sekcia.sekciaId)
 
-  const prepni = () => {
-    let otvorit = false
-    flushSync(() => {
-      otvorit = prepniSekciu(sekcia.sekciaId)
-    })
-    const telo = ref.current?.querySelector('[data-secbody]')
-    if (otvorit && telo) animujRozbalenie(telo)
-  }
-
   return (
-    <section ref={ref} data-rise data-sec={sekcia.sekciaId} className="rounded-3xl bg-card elev-card" aria-label={nazovRegionu}>
+    <section data-sec={sekcia.sekciaId} className="rounded-card bg-card ramik" aria-label={nazovRegionu}>
       <h3 className="m-0">
         <button
           type="button"
-          onClick={prepni}
+          onClick={() => prepniSekciu(sekcia.sekciaId)}
           aria-expanded={otvorena}
-          className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl px-4 py-3 text-left @tab:px-5"
+          className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-card px-4 py-3 text-left transition-colors duration-150 hover:bg-pas @tab:px-5"
         >
-          <Icon name="chevron" className={cx('shrink-0 text-ink-3', otvorena && 'rotate-90')} />
-          <span className="font-display text-sm font-bold text-ink-3 num">{String(poradie).padStart(2, '0')}</span>
-          {/* min-w-0 + zalomenie: dlhý ručne zadaný názov (R57) nepretečie pri 390 px; bežné názvy sa nezmenia */}
-          <span className="min-w-0 font-display text-[17px] font-bold tracking-tight wrap-break-word">{sekcia.nazov}</span>
-          <span className="text-[13px] text-ink-2">{plural(sekcia.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
-          {sekcia.bezCeny > 0 && (
-            <Badge tone="warn" dot="accent">
-              {stitokBezCeny(sekcia.bezCeny)}
-            </Badge>
-          )}
+          <Icon name="chevron" className={cx('shrink-0 text-ink-2', otvorena && 'rotate-90')} />
+          <span className="text-sm font-semibold text-ink-2 num">{String(poradie).padStart(2, '0')}</span>
+          {/* min-w-0 + zalomenie: dlhý ručne zadaný názov (R57) nepretečie pri 390 px */}
+          <span className="min-w-0 text-lg font-bold wrap-break-word">{sekcia.nazov}</span>
+          <span className="text-sm text-ink-2">{plural(sekcia.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
+          {sekcia.bezCeny > 0 && <Chip tone="missing">{stitokBezCeny(sekcia.bezCeny)}</Chip>}
           <span className="ml-auto flex items-center gap-5 text-right">
-            <span className="hidden text-[13px] text-ink-2 num @tab:block">{pct(sekcia.podiel)} modulu</span>
-            <span className="hidden @lap:block">
-              <span className="block text-[11px] leading-4 text-ink-3">náklad</span>
-              <RolovanaSuma hodnota={sekcia.naklad.zaokruhlene} className="block text-sm font-medium leading-5 num" />
-            </span>
+            {interne && (
+              <span className="hidden @tab:block">
+                <span className="block text-xs leading-4 text-ink-2">náklad</span>
+                <Suma hodnota={sekcia.naklad.zaokruhlene} className="block text-sm font-medium leading-5 num" />
+              </span>
+            )}
             <span>
-              <span className="block text-[11px] leading-4 text-ink-3">predaj</span>
-              <RolovanaSuma hodnota={sekcia.predaj.zaokruhlene} className="block font-display text-base font-bold leading-5 num" />
+              <span className="block text-xs leading-4 text-ink-2">predaj</span>
+              <Suma hodnota={sekcia.predaj.zaokruhlene} className="block text-base font-bold leading-5 num" />
             </span>
           </span>
         </button>
@@ -113,7 +92,7 @@ export function SectionCard({
               <span>Položka</span>
               <span className="text-right">Množstvo</span>
               <span>MJ</span>
-              <span className="hidden text-right @desk:block">Nákup / MJ</span>
+              <span className="hidden text-right @lap:block">Nákup / MJ</span>
               <span className="text-right">Predaj / MJ</span>
               <span className="text-right">Spolu</span>
               <span></span>
@@ -142,12 +121,12 @@ export function SectionCard({
               pocetPoloziek={polozky.length}
               sprava={sprava}
             >
-              {/* R23: dizajn riadok nemá – tvar tlačidla „vrátiť väzbu“ (bg-card-2, farba skupiny), vpravo ⋯ sekcie (R57) */}
+              {/* R23: tiché tlačidlo cez šírku riadku, vpravo ⋯ sekcie (R57) */}
               <button
                 type="button"
                 data-rz="pridat-polozku"
                 onClick={() => pridajPolozku(sekcia.sekciaId)}
-                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)"
+                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
               >
                 <Icon name="plus" size={14} />
                 Pridať položku

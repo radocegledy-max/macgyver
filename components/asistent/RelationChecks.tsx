@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { useAsistent } from './AsistentKontext'
 
@@ -18,7 +19,7 @@ export function RelationChecks() {
   const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost } = useAsistent()
   return (
     <section className="mt-7" aria-labelledby="rz-a3">
-      <h3 id="rz-a3" className="text-[13px] font-semibold text-ink-2">
+      <h3 id="rz-a3" className="text-sm font-semibold text-ink-2">
         Kontrola súvislostí
       </h3>
       {suvislosti.length === 0 && <p className="mt-1 text-sm text-ink-2">Žiadne súvislosti na kontrolu.</p>}
@@ -30,24 +31,18 @@ export function RelationChecks() {
             </span>
             <span className="min-w-0 flex-1">
               {s.text}
-              {s.poznamka && <span className="block text-[13px] text-ink-2">{s.poznamka}</span>}
+              {s.poznamka && <span className="block text-sm text-ink-2">{s.poznamka}</span>}
             </span>
             {s.pridat && upravy && (
-              <button
-                type="button"
-                onClick={() => pridajSuvislost(s.pravidlo)}
-                disabled={pridava !== null}
-                aria-busy={pridava === s.pravidlo || undefined}
-                className="h-11 shrink-0 rounded-xl bg-ink px-3.5 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-              >
+              <Button variant="secondary" size="sm" onClick={() => pridajSuvislost(s.pravidlo)} disabled={pridava !== null} aria-busy={pridava === s.pravidlo || undefined} className="shrink-0">
                 Pridať položku
-              </button>
+              </Button>
             )}
           </li>
         ))}
       </ul>
       <div role="status">
-        {chybaSuvislosti && <p className="mt-1 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn-ink">{chybaSuvislosti}</p>}
+        {chybaSuvislosti && <p className="mt-1 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink">{chybaSuvislosti}</p>}
       </div>
     </section>
   )
