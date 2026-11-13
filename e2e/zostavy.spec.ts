@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, eq, inArray, like } from 'drizzle-orm'
+import { createHash } from 'node:crypto'
+import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import type { Page } from '@playwright/test'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { katalogPolozka } from '../lib/db/schema/katalog.ts'
@@ -10,6 +11,7 @@ import { zostava, zostavaPolozka } from '../lib/db/schema/zostavy.ts'
 import { eur } from '../lib/kalkulacia/format.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { zostavHlavicku, zostavPonuku } from '../lib/klient/zostav.ts'
+import { png } from '../lib/testy/obrazky.ts'
 import { bezUdajov, najdiZakazane, normalizujText, textyUdajov, zakazanePodoby } from '../lib/testy/strazca.ts'
 import { zmazTestovaciuZakazku } from './priprava/databaza'
 import { otvorStranku } from './priprava/hydratacia'
@@ -22,8 +24,10 @@ import { expect, test } from './priprava/test'
  * Zostavy konfigurátorov: Správa (Admin) – zoznam, založenie, úprava položiek a pravidiel v paneli, poradie, kópia,
  * zmazanie; konfigurátor (Rozpočtár) – pás zostáv v prázdnej zákazke, panel s väzbou na výmeru, koeficientom,
  * chýbajúcou výmerou doplnenou v paneli, alternatívami, voliteľnou položkou a bez ceny, súčet z enginu, jedno pridanie
- * a jedno Späť, „už v ponuke“, „Uložiť výber ako zostavu“; Čitateľ zostavy nevidí; klient (náhľad, PDF) nič interné.
- * Testovacie zostavy a zákazky test po sebe zmaže priamo v databáze.
+ * a jedno Späť, „už v ponuke“, „Uložiť výber ako zostavu“, počet zostáv, náhľady obrázkov v paneli, obnova zostáv pri
+ * návrate na kartu; potvrdenia v Správe ako modálne `Potvrdenie`; Čitateľ zostavy nevidí; klient (náhľad, PDF) nič
+ * interné. Testovacie zostavy, položky cenníka (Čalúnenie, predpona „E2E Zostava“) a zákazky test po sebe zmaže
+ * priamo v databáze.
  */
 
 const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'funkčný tok nezávisí od šírky okna')
@@ -48,9 +52,48 @@ async function sDatabazou<T>(akcia: (db: ReturnType<typeof vytvorDatabazu>) => P
   }
 }
 
-/** Zmaže testovacie zostavy (podľa predpony názvu) – aj tie, ktoré test založil cez UI. */
+/** Zmaže testovacie zostavy (podľa predpony názvu) – aj tie, ktoré test založil cez UI – a testovacie položky cenníka s nepoužitými obrázkami. */
 async function zmazTestovacieZostavy(): Promise<void> {
-  await sDatabazou((db) => db.delete(zostava).where(like(zostava.nazov, `${PREDPONA}%`)))
+  await sDatabazou(async (db) => {
+    await db.delete(zostava).where(like(zostava.nazov, `${PREDPONA}%`))
+    await db.execute(sql`delete from katalog_polozka where nazov like ${`${PREDPONA}%`}`)
+    await db.execute(sql`delete from obrazok_cennika o where not exists (select 1 from katalog_polozka k where k.obrazok_id = o.id)`)
+  })
+}
+
+/** Položka cenníka v Čalúnení (vlastná sekcia testu) s cenou, voliteľne s obrázkom (PNG priamo v DB). */
+async function zalozPolozkuCennika(nazov: string, sekcia: string, mj: string, obrazok?: { sirka: number; vyska: number }): Promise<string> {
+  return sDatabazou(async (db) => {
+    const r = await db.execute<{ id: string }>(sql`insert into katalog_polozka (nazov, modul_kod, sekcia, mj) values (${nazov}, 'calunenie', ${sekcia}, ${mj}) returning id`)
+    const id = r.rows[0]!.id
+    await db.execute(sql`insert into katalog_cena (katalog_polozka_id, platnost_od, nakup_mj, zdroj) values (${id}, '2026-01-01', '100', 'rucne')`)
+    if (obrazok) {
+      const data = png(obrazok.sirka, obrazok.vyska)
+      const sha = createHash('sha256').update(data).digest('hex')
+      await db.execute(sql`insert into obrazok_cennika (id, typ, data, sirka, vyska, velkost) values (${sha}, 'image/png', ${data}, ${obrazok.sirka}, ${obrazok.vyska}, ${data.byteLength}) on conflict do nothing`)
+      await db.execute(sql`update katalog_polozka set obrazok_id = ${sha} where id = ${id}`)
+    }
+    return id
+  })
+}
+
+/** Zostava priamo v DB z položiek cenníka (id) s pravidlami. */
+async function zalozZostavuZPoloziek(modulKod: string, nazov: string, polozky: { id: string; pravidlo: 'pevne' | 'vymera' | 'cennik'; mnozstvo?: string; vymera?: string }[]): Promise<string> {
+  return sDatabazou(async (db) => {
+    const [z] = await db.insert(zostava).values({ modulKod, nazov, popis: 'Skúšobná zostava E2E', poradie: 0 }).returning({ id: zostava.id })
+    await db.insert(zostavaPolozka).values(
+      polozky.map((p, i) => ({
+        zostavaId: z!.id,
+        katalogPolozkaId: p.id,
+        poradie: i + 1,
+        pravidlo: p.pravidlo,
+        mnozstvo: p.mnozstvo ?? null,
+        vymera: p.vymera ?? null,
+        koeficient: p.pravidlo === 'vymera' ? '1' : null,
+      })),
+    )
+    return z!.id
+  })
 }
 
 /**
@@ -221,12 +264,24 @@ test.describe('Správa (Admin)', () => {
       ['Lišta prechodová', 'cennik', null, null, null, false, 'Lišta'],
     ])
 
-    // odobrať položku, zatvoriť bez uloženia sa opýta; Esc zavrie po zahodení
+    // odobrať položku, zatvoriť bez uloženia sa opýta (modálne potvrdenie): Esc zruší iba otázku, krížik ju vráti,
+    // panel sa sám nezavrie; zavrie ho až „Zahodiť zmeny“
     await polozka('Lišta prechodová').getByRole('button', { name: 'Odobrať Lišta prechodová zo zostavy' }).click()
     await expect(p.getByRole('heading', { name: 'Položky (2)' })).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(p.getByRole('alertdialog')).toContainText('Zmeny zostavy nie sú uložené.')
-    await p.getByRole('alertdialog').getByRole('button', { name: 'Zahodiť zmeny' }).click()
+    const otazka = p.getByRole('alertdialog', { name: 'Zmeny zostavy nie sú uložené.' })
+    await expect(otazka).toHaveAttribute('aria-modal', 'true')
+    await expect(otazka.getByRole('button', { name: 'Uložiť a zavrieť' })).toBeFocused()
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab')
+    expect(await otazka.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(otazka).toHaveCount(0)
+    await expect(p.getByRole('heading', { name: 'Položky (2)' })).toBeVisible()
+    await p.getByRole('button', { name: 'Zavrieť panel' }).click()
+    await expect(otazka).toBeVisible()
+    await page.keyboard.press('Escape')
+    await p.getByRole('button', { name: 'Zavrieť panel' }).click()
+    await otazka.getByRole('button', { name: 'Zahodiť zmeny' }).click()
     await expect(panel(page)).toHaveCount(0)
     await expect(karta.locator('[data-zostava]').filter({ hasText: nazov })).toContainText(obsahuje('3 položky'))
 
@@ -238,9 +293,18 @@ test.describe('Správa (Admin)', () => {
     await panel(page).getByRole('button', { name: 'Duplikovať' }).click()
     await expect(panel(page).getByRole('heading', { name: `${nazov} (kópia)` })).toBeVisible()
     await expect(panel(page).getByRole('heading', { name: 'Položky (3)' })).toBeVisible()
-    // zmazanie kópie s potvrdením
+    // zmazanie kópie s potvrdením: pasca focusu, Esc zruší iba potvrdenie a vráti focus na „Zmazať“
     await panel(page).getByRole('button', { name: 'Zmazať', exact: true }).click()
-    await panel(page).getByRole('alertdialog').getByRole('button', { name: 'Zmazať natrvalo' }).click()
+    const potvrdenie = panel(page).getByRole('alertdialog')
+    await expect(potvrdenie.getByRole('button', { name: 'Zmazať natrvalo' })).toBeFocused()
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab')
+    expect(await potvrdenie.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(potvrdenie).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await expect(panel(page).getByRole('button', { name: 'Zmazať', exact: true })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await potvrdenie.getByRole('button', { name: 'Zmazať natrvalo' }).click()
     await expect(panel(page)).toHaveCount(0)
     await expect(karta.getByRole('status').filter({ hasText: `Zostava „${nazov} (kópia)“ je zmazaná.` })).toBeVisible()
     await expect(karta.locator('[data-zostava]').filter({ hasText: `${nazov} (kópia)` })).toHaveCount(0)
@@ -400,6 +464,146 @@ test.describe('Konfigurátor (Rozpočtár)', () => {
     await expect(panel(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
+  })
+
+  test('počet zostáv (výmera sa nenásobí), náhľady obrázkov v paneli a väčší náhľad s Esc, obnova zostáv pri návrate na kartu', async ({ page }, info) => {
+    jadro()
+    test.setTimeout(180_000)
+    const p0 = info.project.name
+    const sekcia = `E2E Zostavy ${p0}`
+    const A = `${PREDPONA} kreslo ${p0}`
+    const B = `${PREDPONA} taburet ${p0}`
+    const C = `${PREDPONA} poťah stien ${p0}`
+    const aId = await zalozPolozkuCennika(A, sekcia, 'ks', { sirka: 240, vyska: 160 })
+    const bId = await zalozPolozkuCennika(B, sekcia, 'ks')
+    const cId = await zalozPolozkuCennika(C, sekcia, 'm2')
+    const nazov = `${PREDPONA} počet ${p0}`
+    const zId = await zalozZostavuZPoloziek('calunenie', nazov, [
+      { id: aId, pravidlo: 'pevne', mnozstvo: '1' },
+      { id: bId, pravidlo: 'pevne', mnozstvo: '2' },
+      { id: cId, pravidlo: 'vymera', vymera: 'steny' },
+    ])
+    const zakazkaId = await novaZakazka(page, `E2E Zostavy počet ${p0}`)
+    await otvorStranku(page, '/modul/calunenie')
+    await expect(konfigurator(page)).toBeVisible()
+    await pas(page).getByRole('button', { name: new RegExp(nazov) }).click()
+    const p = panel(page)
+    await expect(p.getByRole('heading', { name: nazov })).toBeVisible()
+
+    // náhľady: položka s obrázkom tlačidlo, ostatné zástupný štvorec (miesto majú všetky riadky)
+    const zvacsit = riadok(page, A).getByRole('button', { name: `Zväčšiť obrázok – ${A}` })
+    await expect(zvacsit).toBeVisible()
+    await expect(riadok(page, B).locator('[data-rz="nahlad-zastupny"]')).toHaveCount(1)
+    await expect(riadok(page, C).locator('[data-rz="nahlad-zastupny"]')).toHaveCount(1)
+    // väčší náhľad nad panelom: Esc zavrie iba náhľad, focus späť na náhľad v riadku
+    await zvacsit.click()
+    await expect(page.locator('[data-rz="vacsi-nahlad"]')).toBeVisible()
+    await expect(page.locator('[data-rz="vacsi-nahlad"]').getByRole('heading', { name: A })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-rz="vacsi-nahlad"]')).toHaveCount(0)
+    await expect(p).toBeVisible()
+    await expect(zvacsit).toBeFocused()
+
+    // počet: pevné množstvá × počet, výmera nie (veta to povie)
+    const pocet = p.locator('[data-rz="pocet-zostavy"]')
+    await expect(pocet).toContainText('položky z výmery nie')
+    const mnozstvo = (n: string) => riadok(page, n).getByRole('textbox', { name: /^Množstvo/ })
+    await pocet.getByRole('button', { name: `Viac – počet zostáv ${nazov}` }).click()
+    await expect(pocet.getByRole('textbox', { name: 'Počet' })).toHaveValue('2')
+    await expect(mnozstvo(A)).toHaveValue('2')
+    await expect(mnozstvo(B)).toHaveValue('4')
+    await expect(riadok(page, A).locator('[data-rz="nasobok-zostavy"]')).toHaveText(obsahuje('1 ks × 2 zostavy'))
+    await pocet.getByRole('textbox', { name: 'Počet' }).fill('3')
+    await expect(mnozstvo(B)).toHaveValue('6')
+    await pocet.getByRole('textbox', { name: 'Počet' }).fill('0')
+    await expect(pocet).toContainText('Zadajte celé číslo od 1 do 999.')
+    await expect(mnozstvo(B)).toHaveValue('6')
+    await pocet.getByRole('textbox', { name: 'Počet' }).press('Tab')
+    await expect(pocet.getByRole('textbox', { name: 'Počet' })).toHaveValue('3')
+    // výmeru doplnenú v paneli počet nenásobí
+    await p.getByLabel('Plocha stien (m²)').fill('20')
+    await expect(riadok(page, C).locator('[data-rz="z-vymery-zostavy"]')).toHaveText(new RegExp(`20,00${NB}m²`))
+    await p.getByRole('button', { name: /^Pridať do ponuky/ }).click()
+    await expect(p).toHaveCount(0)
+    await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText(`Pridaná zostava „${nazov}“ (3×) – 3 položky.`)
+    await ulozene(page)
+    const m = (await rozpocetZakazky(zakazkaId)).moduly.find((x) => x.kod === 'calunenie')!
+    expect(m.polozky.map((x) => [x.predmet, x.mnozstvo, x.vazba])).toEqual([
+      [A, '3', null],
+      [B, '6', null],
+      [C, null, 'steny'],
+    ])
+
+    // obnova pri návrate na kartu: nová zostava v páse; otvorený panel sa neprekreslí a vstupy ostanú
+    const nova = `${PREDPONA} nová ${p0}`
+    await zalozZostavuZPoloziek('calunenie', nova, [{ id: bId, pravidlo: 'pevne', mnozstvo: '1' }])
+    await page.waitForTimeout(1_200)
+    await expect(pas(page).getByRole('button', { name: new RegExp(nova) })).toHaveCount(0)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(pas(page).getByRole('button', { name: new RegExp(nova) })).toBeVisible()
+    await pas(page).getByRole('button', { name: new RegExp(nazov) }).click()
+    await pocet.getByRole('button', { name: `Viac – počet zostáv ${nazov}` }).click()
+    await sDatabazou((db) => db.update(zostava).set({ nazov: `${nazov} premenovaná` }).where(eq(zostava.id, zId)))
+    await page.waitForTimeout(1_200)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    // pás pod panelom (inert) už má nový názov
+    await expect(pas(page).locator('[data-zostava]').filter({ hasText: 'premenovaná' })).toHaveCount(1)
+    await expect(p.getByRole('heading', { name: nazov, exact: true })).toBeVisible()
+    await expect(pocet.getByRole('textbox', { name: 'Počet' })).toHaveValue('2')
+    await page.keyboard.press('Escape')
+    await expect(p).toHaveCount(0)
+  })
+
+  test('pás: všetky zostavy aj v kroku bez ich položiek (zostavy kroku prvé), pri 8 zostavách dva riadky a „Zobraziť všetky“ (1440), vodorovný pás (390), pri hľadaní skrytý', async ({ page }, info) => {
+    jadro()
+    test.setTimeout(180_000)
+    const p0 = info.project.name
+    const desk = p0 === 'desk-1440'
+    const sekciaA = `E2E Zostavy krok A ${p0}`
+    const sekciaB = `E2E Zostavy krok B ${p0}`
+    const A = `${PREDPONA} sedák ${p0}`
+    const B = `${PREDPONA} operadlo ${p0}`
+    const aId = await zalozPolozkuCennika(A, sekciaA, 'ks')
+    const bId = await zalozPolozkuCennika(B, sekciaB, 'ks')
+    // 7 zostáv s položkou kroku B, ôsma (poslednou podľa názvu) s položkou kroku A
+    for (let i = 1; i <= 7; i += 1) await zalozZostavuZPoloziek('calunenie', `${PREDPONA} pás ${i} ${p0}`, [{ id: bId, pravidlo: 'pevne', mnozstvo: '1' }])
+    const vKrokuA = `${PREDPONA} pás 8 ${p0}`
+    await zalozZostavuZPoloziek('calunenie', vKrokuA, [{ id: aId, pravidlo: 'pevne', mnozstvo: '1' }])
+    await novaZakazka(page, `E2E Zostavy pás ${p0}`)
+    await otvorStranku(page, '/modul/calunenie')
+    await expect(konfigurator(page)).toBeVisible()
+    // neprázdny konfigurátor: položka A z jej kroku
+    await krok(page, new RegExp(sekciaA)).click()
+    await karta(page, A).getByRole('button', { name: `Pridať ${A}` }).click()
+    await ulozene(page)
+    const karty = pas(page).locator('[data-zostava]')
+    // krok A: zostava s položkou kroku je prvá, veta to povie
+    await expect(pas(page)).toContainText('najprv tie pre tento krok')
+    await expect(karty.first()).toContainText(vKrokuA)
+    // prvý krok (šablóna Čalúnenia) nemá položku žiadnej zostavy – pás aj tak ukáže všetky
+    await page.getByRole('navigation', { name: 'Sekcie konfigurátora' }).getByRole('button').first().click()
+    await expect(pas(page)).toContainText('Hotové sady položiek – klikom uvidíte, čo obsahujú, a vyberiete, čo pridať.')
+    const vsetky = pas(page).getByRole('button', { name: /^Zobraziť všetky zostavy/ })
+    if (desk) {
+      // 1440: dva riadky kariet a tiché „Zobraziť všetky zostavy (8)“; po rozbalení všetkých 8, stránka nepreteká
+      await expect(vsetky).toHaveText('Zobraziť všetky zostavy (8)')
+      await expect(vsetky).toHaveAttribute('aria-expanded', 'false')
+      const riadky = await karty.evaluateAll((el) => new Set(el.map((x) => Math.round(x.getBoundingClientRect().top))).size)
+      expect(riadky).toBeLessThanOrEqual(2)
+      expect(await karty.count()).toBeLessThan(8)
+      await vsetky.click()
+      await expect(karty).toHaveCount(8)
+      await expect(pas(page).getByRole('button', { name: 'Zobraziť menej zostáv' })).toHaveAttribute('aria-expanded', 'true')
+      expect(await pas(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    } else {
+      // 390: vodorovný pás so všetkými kartami, bez „Zobraziť všetky“, stránka nepreteká
+      await expect(karty).toHaveCount(8)
+      await expect(vsetky).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    }
+    // hľadanie v cenníku: pás sa skryje
+    await page.locator('[data-rz="vyber"]').getByRole('searchbox', { name: 'Hľadať v cenníku' }).fill(B)
+    await expect(pas(page)).toHaveCount(0)
   })
 
   test('Uložiť výber ako zostavu: z kroku, položka mimo cenníka sa vynechá, nová zostava je v páse', async ({ page }, info) => {

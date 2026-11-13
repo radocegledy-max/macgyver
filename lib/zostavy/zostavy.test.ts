@@ -8,17 +8,26 @@ import { malyRozpocet } from '@/lib/testy/operacie'
 import { novaPolozka as polozkaTestu } from '@/lib/testy/tvorba'
 
 import {
+  hlavnaSekcia,
   klucSkupiny,
+  krokPoctu,
+  maPocet,
+  NAJVIAC_ZOSTAV,
+  nasobiPocet,
   nasobokVymery,
+  navrhSPoctom,
   nazovVymery,
   novaPolozkaZRiadku,
   operacieVymer,
   operacieZostavy,
+  pocetZTextu,
   popisKodu,
   predvoleneVolby,
   rozvinZostavu,
   suhrnVyberu,
   textKoeficientu,
+  textNasobku,
+  textPoctu,
   textPravidla,
   textPridania,
   textUpozornenia,
@@ -29,6 +38,7 @@ import {
   vymeryNavrhu,
   zmenMnozstvo,
   zostavaZVyberu,
+  zostavyPasu,
   type PolozkaZostavy,
   type PravidloMnozstva,
   type RiadokZostavy,
@@ -53,6 +63,7 @@ function kp(zmena: Partial<PolozkaKonfiguratora> & { id: string; nazov: string }
     rezim: 'inherit',
     nakupMj: '10',
     predajMj: '12',
+    obrazok: null,
     ...zmena,
   }
 }
@@ -379,6 +390,13 @@ describe('jedna dávka operácií', () => {
     expect(vypocitajZakazku(v.rozpocet).moduly.m1?.polozky[nova('Laminát').id]?.mnozstvo).toBe('20')
   })
 
+  it('krok po pridaní: sekcia s najviac položkami, pri zhode tá prvá; bez položiek null', () => {
+    expect(hlavnaSekcia(['s7', 's6', 's6', 's6'])).toBe('s6')
+    expect(hlavnaSekcia(['s2', 's1', 's1', 's2'])).toBe('s2')
+    expect(hlavnaSekcia(['s3'])).toBe('s3')
+    expect(hlavnaSekcia([])).toBeNull()
+  })
+
   it('zákazka bez sekcií: sekcie na koniec v poradí krokov; bez výberu alebo neznámy modul → null', () => {
     const r = { ...malyRozpocet(), moduly: [{ ...malyRozpocet().moduly[0]!, sekcie: [], polozky: [] }] }
     const n = rozvinZostavu({ polozky: zostava.polozky.slice(1, 3) }, { cennik, polozkyModulu: [], vymery: r.vymery })
@@ -394,6 +412,122 @@ describe('jedna dávka operácií', () => {
     // bez cenníka (chyba načítania) – sekcie podľa položiek
     const bez = operacieZostavy(r, 'm1', null, vybraneRiadky(n, {}), [], () => 'b')
     expect(bez?.operacie.filter((o) => o.typ === 'sekcia.pridaj').length).toBe(2)
+  })
+})
+
+describe('počet zostáv', () => {
+  // pevné 2 ks, ako v cenníku (predvolené 2 ks), ako v cenníku s predvolenou väzbou, z výmery × 1 a × 1,1
+  const zostava = {
+    polozky: [
+      pz(BEZ_CENY, { druh: 'pevne', mnozstvo: '2' }),
+      pz(ZAKRYVANIE, { druh: 'cennik' }),
+      pz(STROPY, { druh: 'cennik' }),
+      pz(STENY, { druh: 'vymera', kod: 'a', koeficient: '1' }),
+      pz(LAMINAT, { druh: 'vymera', kod: 'a', koeficient: '1.1' }),
+    ],
+  }
+
+  it('násobí pevné a cenníkové množstvo, nie z výmery (väzba, koeficient, predvolená väzba cenníka)', () => {
+    const n = rozvinZostavu(zostava, kontext())
+    expect(n.riadky.map((r) => nasobiPocet(r))).toEqual([true, true, false, false, false])
+    expect(maPocet(n)).toBe(true)
+    expect(maPocet({ riadky: n.riadky.filter((r) => !nasobiPocet(r)) })).toBe(false)
+    expect(maPocet({ riadky: [] })).toBe(false)
+  })
+
+  it('návrh pre N zostáv: množstvo × N s množstvom jednej zostavy, ostatné bez zmeny; počet 1 = ten istý návrh', () => {
+    const n = rozvinZostavu(zostava, kontext())
+    expect(navrhSPoctom(n, 1)).toBe(n)
+    const n3 = navrhSPoctom(n, 3)
+    expect(n3.vynechane).toBe(n.vynechane)
+    expect(n3.chybajuceVymery).toBe(n.chybajuceVymery)
+    expect(n3.riadky.map((r) => [r.mnozstvo, r.naJednu, r.vazba])).toEqual([
+      ['6', '2', null],
+      ['6', '2', null],
+      ['5', undefined, 'b'],
+      ['10', undefined, 'a'],
+      ['11', undefined, null],
+    ])
+    // výber a väzby sa nemenia; ručné množstvo ostáva, „podľa zostavy“ vráti násobok
+    const volby = zmenMnozstvo(predvoleneVolby(n3), riadok(n3, ZAKRYVANIE.id), '4')
+    expect(vybraneRiadky(n3, volby).map((v) => [v.riadok.polozka.nazov, v.mnozstvo, v.vazba])).toEqual([
+      ['Bez ceny', '6', null],
+      ['Zakrývanie', '4', null],
+      ['Penetrácia stropov', '5', 'b'],
+      ['Penetrácia stien', '10', 'a'],
+      ['Laminát', '11', null],
+    ])
+    expect(vybraneRiadky(n3, zmenMnozstvo(volby, riadok(n3, ZAKRYVANIE.id), undefined))[1]?.mnozstvo).toBe('6')
+  })
+
+  it('riadok bez množstva sa nenásobí; násobok mimo rozsahu množstva → bez množstva', () => {
+    const n = rozvinZostavu({ polozky: [pz(BEZ_CENY, { druh: 'pevne', mnozstvo: '600000000' })] }, kontext())
+    const bezMnozstva = { riadky: [{ ...n.riadky[0]!, mnozstvo: null }] }
+    expect(navrhSPoctom(bezMnozstva, 5).riadky[0]).toBe(bezMnozstva.riadky[0])
+    expect(navrhSPoctom(n, 2).riadky[0]).toMatchObject({ mnozstvo: null, naJednu: '600000000' })
+  })
+
+  it('pole Počet: celé číslo 1 – 999, krok v rozsahu', () => {
+    expect(pocetZTextu('2')).toBe(2)
+    expect(pocetZTextu(' 12 ')).toBe(12)
+    expect(pocetZTextu('999')).toBe(999)
+    for (const zle of ['', '0', '000', '1000', '2,5', '2.5', '-1', 'dva', '+3']) expect(pocetZTextu(zle)).toBeNull()
+    expect(krokPoctu(1, -1)).toBe(1)
+    expect(krokPoctu(1, 1)).toBe(2)
+    expect(krokPoctu(5, -1)).toBe(4)
+    expect(krokPoctu(NAJVIAC_ZOSTAV, 1)).toBe(NAJVIAC_ZOSTAV)
+  })
+
+  it('súčet aj dávka idú cez engine a operácie s násobkom', () => {
+    const r = malyRozpocet()
+    const n = navrhSPoctom(rozvinZostavu({ polozky: [pz(ZAKRYVANIE, { druh: 'cennik' }), pz(STENY, { druh: 'vymera', kod: 'a', koeficient: '1' })] }, { ...kontext(), vymery: r.vymery }), 5)
+    const vybrane = vybraneRiadky(n, predvoleneVolby(n))
+    const s = suhrnVyberu(r.moduly[0]!, r.vymery, vybrane.map((v) => novaPolozkaZRiadku(v, v.riadok.id)))
+    // Zakrývanie 2 ks × 5 = 10 ks × 12 € + Penetrácia stien 10 m² × 12 € (nenásobí sa)
+    expect([s.polozky[`z-${ZAKRYVANIE.id}`]?.mnozstvo, s.polozky[`z-${STENY.id}`]?.mnozstvo]).toEqual(['10', '10'])
+    const p = operacieZostavy(r, 'm1', null, vybrane, [], () => globalThis.crypto.randomUUID())
+    const v = aplikujDavku(r, p!.operacie)
+    expect(v.ok && v.rozpocet.moduly[0]!.polozky.filter((x) => x.katalogPolozkaId !== null).map((x) => [x.predmet, x.mnozstvo, x.vazba])).toEqual([
+      ['Zakrývanie', '10', null],
+      ['Penetrácia stien', null, 'a'],
+    ])
+  })
+
+  it('texty: násobok pri riadku a veta pri poli Počet', () => {
+    expect(textNasobku('1', 'ks', 5)).toBe(`1${NB}ks × 5${NB}zostáv`)
+    expect(textNasobku('2.5', 'm2', 2)).toBe(`2,50${NB}m² × 2${NB}zostavy`)
+    const n = rozvinZostavu(zostava, kontext())
+    expect(textPoctu(n)).toBe('Násobí pevné množstvá a množstvá z cenníka, položky z výmery nie – výmera je za celú zákazku.')
+    expect(textPoctu({ riadky: n.riadky.filter(nasobiPocet) })).toBe('Násobí množstvá všetkých položiek zostavy.')
+  })
+})
+
+describe('pás zostáv', () => {
+  const z = (id: string, polozky: PolozkaKonfiguratora[]) => ({ id, polozky: polozky.map((p) => ({ katalogPolozkaId: p.id })) })
+  // CENNIK: STENY a STROPY v sekcii „Prvá“, LAMINAT a SPRCHA v „Štvrtá“, LISTA nezaradená; MIMO v cenníku nie je
+  const a = z('a', [LAMINAT, SPRCHA])
+  const b = z('b', [STENY, MIMO])
+  const c = z('c', [MIMO])
+  const d = z('d', [LISTA, STROPY, LAMINAT])
+
+  it('vždy všetky použiteľné zostavy: najprv s položkou v otvorenom kroku, potom ostatné (poradie zo Správy); bez použiteľnej položky nie', () => {
+    const v = zostavyPasu([a, b, c, d], CENNIK, 'prvá')
+    expect(v.map((x) => [x.zostava.id, x.vKroku, x.pocet])).toEqual([
+      ['b', true, 1],
+      ['d', true, 3],
+      ['a', false, 2],
+    ])
+    expect(zostavyPasu([a, b, c, d], CENNIK, 'štvrtá').map((x) => x.zostava.id)).toEqual(['a', 'd', 'b'])
+    expect(zostavyPasu([a, b, c, d], CENNIK, '').map((x) => x.zostava.id)).toEqual(['d', 'a', 'b'])
+  })
+
+  it('krok mimo cenníka (null): všetky v poradí zo Správy, žiadna „v kroku“', () => {
+    expect(zostavyPasu([a, b, c, d], CENNIK, null).map((x) => [x.zostava.id, x.vKroku])).toEqual([
+      ['a', false],
+      ['b', false],
+      ['d', false],
+    ])
+    expect(zostavyPasu([], CENNIK, 'prvá')).toEqual([])
   })
 })
 

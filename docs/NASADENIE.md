@@ -52,7 +52,15 @@ scripts/server/kontrola-webov.sh
 scripts/deploy.sh
 ```
 
-Skript nasadzuje vetvu `main` (strom musí byť čistý) a robí postupne: kontrolu ostatných webov → inštaláciu závislostí → typecheck, lint, testy → build → nové vydanie → **zálohu databázy** (`zalohy/pred-nasadenim-…`, posledných 10) → migrácie → seed vzorovej zákazky (iba ak chýba) → štart v druhom slote → kontrolu `/api/zdravie` so správnou verziou → prepnutie a zastavenie starého slotu → upratanie starých vydaní → kontrolu ostatných webov.
+Skript nasadzuje vetvu `main` (strom musí byť čistý) a robí postupne: kontrolu ostatných webov → inštaláciu závislostí → typecheck, lint, testy → build → nové vydanie → **zálohu databázy** (`zalohy/pred-nasadenim-…`, posledných 10) → migrácie → seed vzorovej zákazky (iba ak chýba) → naplnenie Správy (`db:napln-spravu` – doplní iba chýbajúce) → štart v druhom slote → kontrolu `/api/zdravie` so správnou verziou → prepnutie a zastavenie starého slotu → upratanie starých vydaní → kontrolu ostatných webov.
+
+**Kolo k3 (zostavy a obrázky):** migrácie **0010** (tabuľky `zostava`, `zostava_polozka`) a **0011** (tabuľka
+`obrazok_cennika`, stĺpec `katalog_polozka.obrazok_id`) iba pridávajú – existujúce dáta sa nemenia. Naplnenie Správy
+pri prvom nasadení vloží **6 úvodných zostáv** (Maľovanie bytu, Pokládka podláh, Laminátová podlaha – materiál, WC
+závesné – komplet, Umývadlo s podomietkovou batériou, Vypínač – komplet); každú iba raz – zmazaná alebo upravená sa
+ďalším nasadením nevráti (návod pre administrátora hovorí, čo v nich skontrolovať). Návrat na vydanie pred k3 databázu
+obnovovať netreba (staré vydanie nové tabuľky iba nevidí); položku cenníka, ktorá je v zostave, však staré vydanie
+nezmaže (cudzí kľúč) – archivácia funguje.
 
 Nasadenie je bez výpadku: nginx má oba porty a na zastavený slot dostane „connection refused“, takže požiadavku hneď pošle na druhý. Ak nové vydanie nenabehne, starý slot beží ďalej a skript skončí chybou.
 
@@ -93,7 +101,8 @@ Po zmene `.env` reštartuj bežiaci slot: `systemctl restart macguyver@$(cat /sr
 
 ## 5. Zálohy a obnova
 
-- **Nočná záloha:** každý deň o 00:45 UTC `scripts/zaloha.sh` (cron): `pg_dump` do `/srv/macguyver/zalohy/macguyver-<čas>.dump` + kontrolný súčet, overenie čitateľnosti, nahraté súbory ako `…-subory.tar.gz`, **30 dní histórie**. Po úspešnej zálohe beží upratovanie databázy (`scripts/db/uprac.ts`, ručne `corepack pnpm db:uprac`): zmaže uložené dávky ukladania staršie než 30 dní a prijaté / zamietnuté AI návrhy staršie než 180 dní a vypíše počty; jeho chyba zálohu neznehodnotí, iba sa zapíše do denníka. Denník: `/srv/macguyver/zalohy/zaloha.log`.
+- **Nočná záloha:** každý deň o 00:45 UTC `scripts/zaloha.sh` (cron): `pg_dump` do `/srv/macguyver/zalohy/macguyver-<čas>.dump` + kontrolný súčet, overenie čitateľnosti, nahraté súbory ako `…-subory.tar.gz`, **30 dní histórie**. Po úspešnej zálohe beží upratovanie databázy (`scripts/db/uprac.ts`, ručne `corepack pnpm db:uprac`): zmaže uložené dávky ukladania staršie než 30 dní, prijaté / zamietnuté AI návrhy staršie než 180 dní a obrázky cenníka, ktoré nemá žiadna položka (po výmene, odstránení obrázka alebo zmazaní položky; obrázok, ktorý sa práve nahráva, preskočí), a vypíše počty; jeho chyba zálohu neznehodnotí, iba sa zapíše do denníka. Denník: `/srv/macguyver/zalohy/zaloha.log`.
+- **Veľkosť záloh s obrázkami:** obrázky položiek cenníka sú v databáze (`obrazok_cennika`, po zmenšení v prehliadači bežne 80 – 250 kB na fotku, najviac 1 MB). Pri 500 položkách s fotkou rátajte s 50 – 150 MB (najhorší prípad 500 MB). Nočná záloha (dnes ~270 kB) narastie približne o veľkosť obrázkov – JPEG a WebP sa v `pg_dump` ďalej nezmenšia; pri 30 nočných zálohách, 10 zálohách pred nasadením a zrkadle na druhom disku treba počítať s 3 – 5 GB. Rovnaký obrázok (aj pri kópii položky) sa ukladá raz.
 - **Pred každým nasadením:** `pred-nasadenim-<čas>-<verzia>.dump`.
 - **Kópie zálohy:** každý riadok súboru `/srv/macguyver/zalohy/.mimo-servera` je jeden cieľ, kam sa nočné zálohy po vytvorení skopírujú cez `rsync` (30 dní histórie sa zrkadlí) – miestny priečinok na inom disku alebo `pouzivatel@server:/cesta` cez SSH (napr. Hetzner Storage Box). Voľby SSH pre vzdialené ciele (kľúč, `known_hosts`) sú v prvom riadku `.mimo-servera.ssh`. Zlyhanie kópie zálohu neznehodnotí: zapíše sa do denníka a skript skončí s chybou.
   - **Nastavené:** druhý disk servera `/mnt/espro-data/zalohy-macguyver` (Hetzner Volume). Chráni pred stratou systémového disku, nie pred stratou celého servera ani účtu.

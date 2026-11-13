@@ -1,15 +1,17 @@
 # Rozhranie Správy a cenníka pre obrazovky
 
-Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora, Dodávatelia,
-Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module (docs/KONCEPT-2.md §3–4,
-§7.2). Stav k 13. 11. 2026 (vetva `k2-dotiahnutie`, posledná migrácia 0009 – snímka vydanej ponuky).
+Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora so zostavami,
+Dodávatelia, Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module
+(docs/KONCEPT-2.md §3–4, §7.2). Stav k 13. 11. 2026 po kole k3 (vetva `k3-celok`; migrácie 0010 – zostavy, 0011 –
+obrázky cenníka).
 
 | Kde | Čo | Kto ho importuje |
 |---|---|---|
 | `lib/sprava/akcie.ts` | **server actions** (`'use server'`) – jediný vstup z obrazoviek do DB Správy | klientske aj serverové komponenty |
 | `lib/sprava/typy.ts` | typy výstupov (bez serverových závislostí) | UI |
 | `lib/sprava/vstupy.ts` | Zod schémy vstupov so slovenskými hláškami + typy vstupov (tie isté pravidlá vo formulári aj na serveri) | UI (validácia formulára), server |
-| `lib/cennik/` (`@/lib/cennik`) | čisté funkcie cenníka (prehliadač aj server) | konfigurátor, obrazovka Cenník |
+| `lib/cennik/` (`@/lib/cennik`) | čisté funkcie cenníka (prehliadač aj server); `lib/cennik/obrazok.ts` pravidlá obrázka, `zmensenie.ts` zmenšenie v prehliadači | konfigurátor, obrazovka Cenník |
+| `lib/zostavy/` (`@/lib/zostavy`) | čisté funkcie zostáv: rozvinutie nad cenníkom a výmerami, výber, počet zostáv, súhrn cez engine, jedna dávka operácií, výber → nová zostava, texty | panel zostavy v konfigurátore, Správa zostáv, server |
 | `lib/data/sprava/*.ts` | dátová vrstva bez kontroly oprávnení (`…Db(tx, …)`) | iba server (route handler, PDF, iné jadro) – **nie** z klienta |
 | `lib/data/jadro/naplnenie-spravy.ts` | naplnenie Správy zo vzoru (`db:napln-spravu`) | skripty, testy, E2E príprava |
 
@@ -22,9 +24,11 @@ Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nast
   formulár chybu ukáže pri ňom, nie podľa textu hlášky. `konflikt` rozlišuje obsadený názov / kód / značku
   (`duplicita` – opraviť vstup) od súbežnej úpravy (`subezna` – obnoviť záznam). Neprihlásený používateľ = presmerovanie na
   /prihlasenie (výnimka Next.js, nezachytávať).
-- **Oprávnenia**: zapisuje iba **Admin** – výnimka: **„Uložiť do cenníka“** (`ulozDoCennika`) z konfigurátora smie
-  aj **Rozpočtár** (nová položka cenníka alebo nový cenový záznam so zdrojom `zakazka`; história cien ostáva).
-  **Rozpočtár** číta cenník, dodávateľov, číselníky, cenník modulu a hľadanie v cenníku (a exportuje cenník). **Čitateľ** zo Správy nedostane nič (`pristup`) – okrem textov ponuky
+- **Oprávnenia**: zapisuje iba **Admin** – výnimky: **„Uložiť do cenníka“** (`ulozDoCennika`) a **„Uložiť výber ako
+  zostavu“** (`ulozVyberAkoZostavu`) z konfigurátora smie aj **Rozpočtár** (nová položka cenníka alebo nový cenový
+  záznam so zdrojom `zakazka`, história cien ostáva; nová zostava – upraviť a zmazať ju smie iba Admin).
+  **Rozpočtár** číta cenník, dodávateľov, číselníky, cenník modulu, zostavy konfigurátora, obrázky cenníka a hľadanie
+  v cenníku (a exportuje cenník). **Čitateľ** zo Správy nedostane nič (`pristup`) – okrem textov ponuky
   a poradia a popisu dlaždíc (tie potrebuje každý). Nastavenia konfigurátorov, Ceny a prirážky a História zmien číta
   iba Admin. Čo konfigurátor potrebuje pri práci, dostane aj Rozpočtár cez existujúce volania: minimálnu prirážku
   (spoločnú aj konfigurátora) `nacitajAktivnyRozpocet().minimalnaPrirazka`, prah starej ceny `cennikModulu().staraCena`.
@@ -32,15 +36,22 @@ Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nast
   **Vstupy z polí** (ceny, množstvá, percentá) sa posielajú **tak, ako ich používateľ napísal** (`"12,50"`,
   `"1 200 €"`, `"12 %"`) – parsuje ich server (`vstupy.ts`); prázdny reťazec = bez hodnoty. Percentá v poliach
   (rabat, predvolená prirážka) sú v %, výstupy v podieloch.
-- **Dátumy** `YYYY-MM-DD` (vstup aj `D. M. RRRR`), časy ISO 8601. Platnosť cien sa počíta v Europe/Bratislava.
+- **Dátumy** `YYYY-MM-DD` (vstup aj `D. M. RRRR`, `1.3.2027` – `datumZTextu` v `vstupy.ts` volá `parseDatum`
+  z `lib/kalkulacia/format.ts`, ten istý ako pole dátumu `components/ui/PoleDatumu`), časy ISO 8601. Platnosť cien sa
+  počíta v Europe/Bratislava. Obrazovky posielajú dátum vždy `YYYY-MM-DD` z `PoleDatumu`; formulár cenníka
+  (`PoleDatumuCennika`) odovzdá aj neplatný text (`onNeplatny`), aby ho odmietlo overenie s hláškou pri poli. Deň,
+  ktorý v kalendári nie je, ale má správny tvar (`jeTvarDatumu` – „31. 2. 2027“), dostane v poli aj vo vstupoch Správy
+  hlášku „Taký dátum neexistuje.“, iný tvar hlášku o tvare.
 - **Súbežná úprava**: úpravy berú voliteľnú `ocakavanaVerzia` (= `verziaRiadku`, ktorú obrazovka zobrazila); keď
   záznam medzitým niekto zmenil, odpoveď je `konflikt` (`konflikt: 'subezna'`) s jeho menom a časom; zmenu
   z naplnenia alebo importu hlási ako „systém (naplnenie / import)“. Bez nej sa neoveruje.
 - **AuditLog**: každý zápis (zdroj `rucne`, import `import`, naplnenie `system`) – jedno pole = jeden záznam;
   História zmien ho číta. Operácie: `cennik.zaloz | uprav | archivuj | obnov | duplikuj | cena | zmenaCien | presun |
-  import | zZakazky | zmaz`, `dodavatel.zaloz | uprav | deaktivuj | aktivuj | zmaz`, `mj.*`, `sablonaSekcie.*`,
-  `sablonaMiestnosti.*` (`zaloz | uprav | zorad | zmaz`), `konfigurator.uprav | zorad`, `nastavenia.ponuka`,
-  `nastavenia.ceny` (Ceny a prirážky), `sprava.naplnenie`.
+  import | zZakazky | zmaz | obrazok` (obrázok iba so súhrnom – id, typ, rozmery, veľkosť – bez dát),
+  `dodavatel.zaloz | uprav | deaktivuj | aktivuj | zmaz`, `mj.*`, `sablonaSekcie.*`, `sablonaMiestnosti.*` (`zaloz |
+  uprav | zorad | zmaz`), `konfigurator.uprav | zorad`, `zostava.zaloz | uprav | duplikuj | zorad | zmaz |
+  zKonfiguratora` (entita `zostava`; položky zostavy sú jedno pole `polozky` so starým a novým zoznamom),
+  `nastavenia.ponuka`, `nastavenia.ceny` (Ceny a prirážky), `sprava.naplnenie` (aj úvodné zostavy).
 - Po úspešnom zápise server zavolá `revalidatePath('/', 'layout')`.
 - Server actions nie sú v `components/` ani `app/` – importujte ich z `@/lib/sprava/akcie`.
 
@@ -62,7 +73,9 @@ Typy vstupov sú v `lib/sprava/vstupy.ts`, výstupov v `lib/sprava/typy.ts`. „
 | `duplikujPolozkuCennika(id)` | id | `{ polozka }` (nová kópia) | A | Kópia „… (kópia)“ bez kódu, tá istá sekcia, aktuálna cena platná od dnes. |
 | `novaCenaPolozky(id, cena)` | `VstupNovejCeny`: `nakupMj?`, `cennikovaCena?` (aspoň jedna), `rabat?` (v %), `platnostOd?` (prázdne = dnes), `zdrojPopis?`, `dodavatelId?` | `{ polozka }` | A | Nový záznam histórie cien (zdroj „ručne“); budúca platnosť sa uplatní až od dátumu (`buducaCena`). |
 | `zmenCenyOPercento(vstup)` | `VstupZmenyCien`: `ids`, `percento` (`"5"`, `"-3,5"`; −99,99 až 1 000, nie 0), `platnostOd?`, `zdrojPopis?` | `VysledokHromadnejAkcie` (bez ceny → preskočené) | A | Každej položke nová cena = cena platná k dátumu × (1 + p/100), 4 desatinné miesta, rabat ostáva. |
-| `zmazPolozkuCennika(id, ocakavanaVerzia?)` | id | `{}` | A | Zmaže položku aj s históriou cien, iba ak ju nemá žiadna zákazka (aj archivovaná a vzor) – inak `neplatne` („archivujte ju“). Audit `cennik.zmaz`. |
+| `zmazPolozkuCennika(id, ocakavanaVerzia?)` | id | `{}` | A | Zmaže položku aj s históriou cien, iba ak ju nemá žiadna zákazka (aj archivovaná a vzor) ani zostava – inak `neplatne` („používa 1 zákazka a 2 zostavy – … môžete ju archivovať“). Audit `cennik.zmaz`; nepoužitý obrázok zmaže až `db:uprac`. |
+| `nahrajObrazokPolozky(formular)` | `FormData`: `id`, `obrazok` (súbor), `verzia` | `{ polozka: DetailPolozkyCennika }` | A | Obrázok položky: typ (JPEG, PNG, WebP) a rozmery z obsahu (`lib/obrazky/hlavicka.ts`), najviac 1 MB a 4 000 px (prehliadač zmenší vopred na 1 200 px – `lib/cennik/zmensenie.ts`); uloží sa podľa obsahu (`obrazok_cennika`, id = SHA-256), nahradí doterajší; kontrola verzie; audit `cennik.obrazok`. SVG a iné súbory → `neplatne` s hláškou (`HLASKY_OBRAZKA`). |
+| `odstranObrazokPolozky(id, ocakavanaVerzia?)` | id | `{ polozka }` | A | Odstráni obrázok položky (v sklade ostane, kým ho nezmaže `db:uprac`). |
 | `presunDoSekcie(ids, sekcia)` | `string[]`, názov sekcie (`''` = nezaradené) | `VysledokHromadnejAkcie` | A | Presun do sekcie (poradie ostáva). |
 | `nahladImportuCennika(formular)` | `FormData` s poľom `subor` (.xlsx / .csv, najviac 10 MB) | `{ nahlad: NahladImportuCennika }` = `{ nazovSuboru, stlpce: { rozpoznane, ignorovane }, nove, zmenene (s `rozdiel`), bezZmeny, chybne (s `dovod`), noviDodavatelia: { nazov, pocetRiadkov }[], odtlacok }` | A | Náhľad importu, nič neuloží (ani dodávateľov). `noviDodavatelia` = dodávatelia zo súboru, ktorí v Správe nie sú (podľa názvu); použitie ich založí. Formát: KONCEPT-2 „Formát importu cenníka“. |
 | `pouziImportCennika(formular, odtlacok)` | ten istý `FormData` + `odtlacok` z náhľadu | `VysledokImportuCennika` = `{ nove, zmenene, bezZmeny, chybne, noveCeny, noviDodavatelia }` (`noviDodavatelia` = počet založených) | A | Založí nových dodávateľov a zapíše platné riadky v jednej transakcii (zdroj `import`); zmenený súbor alebo cenník od náhľadu → `konflikt`. |
@@ -73,7 +86,10 @@ Typy vstupov sú v `lib/sprava/vstupy.ts`, výstupov v `lib/sprava/typy.ts`. „
 predvoleneMnozstvo, predvolenaVazba, poznamka` (interná), `dodavatel: { id, nazov } | null, aktivna`,
 `cena: CenaPolozkyCennika | null` (aktuálna k dnešku), `buducaCena`, `rezim: 'list' | 'inherit' | 'bezCeny'`,
 `prirazka` (predvolená prirážka modulu), `nakupMj` (efektívny), `predajMj` (pri predvolenej prirážke, počíta engine),
-`pouzitaVZakazkach` (počet zákaziek vrátane archivovaných a vzoru), `verziaRiadku`, `zmenene: { kedy, kto }`.
+`pouzitaVZakazkach` (počet zákaziek vrátane archivovaných a vzoru), `pouzitaVZostavach`, `obrazok: { id, typ, sirka,
+vyska, velkost } | null`, `verziaRiadku`, `zmenene: { kedy, kto }`. `DetailPolozkyCennika` navyše `zostavy: { id,
+nazov, modulKod }[]` (panel položky: „V 1 zostave konfigurátorov“ s odkazom). Kópia položky (`duplikujPolozkuCennika`)
+zdieľa ten istý obrázok.
 `CenaPolozkyCennika`: `id, platnostOd, nakupMj, cennikovaCena, rabat, predajMj, zdroj, zdrojPopis, vytvorene,
 dodavatel, zdrojZakazka: { id, nazov } | null, vytvoril` (meno).
 
@@ -88,7 +104,8 @@ dodavatel, zdrojZakazka: { id, nazov } | null, vytvoril` (meno).
 `PolozkaKonfiguratora` = `PolozkaCennikaZaklad` (`id, nazov, mj, udaje, dodavatel, predvoleneMnozstvo,
 predvolenaVazba, cena: { nakupMj, cennikovaCena, rabat } | null`) + `kod, modulKod, sekcia, poradie, cenaPlatiOd,
 rezim, nakupMj` (efektívny), `predajMj` (pri prirážke volania), `staraCena` (cena staršia než nastavený počet
-mesiacov; aj v `hladajVCenniku`). Objekt nesie nákup – smie do prehliadača
+mesiacov; aj v `hladajVCenniku`), `obrazok: { id, sirka, vyska } | null` (adresa `adresaObrazka(id)` z
+`@/lib/cennik/obrazok`; aj v `hladajVCenniku`). Objekt nesie nákup – smie do prehliadača
 rozpočtára, **nie** do náhľadu Pre klienta / PDF (tie sa skladajú zo zákazky na serveri, nezmenené).
 
 **Pridanie položky z cenníka** (klient): `polozkaZCennika(p, { id: crypto.randomUUID(), vymery: rozpocet.vymery })`
@@ -111,6 +128,34 @@ predaj z enginu. Dodávateľ sa spáruje podľa názvu (text položky). Položka
 Smie **Admin aj Rozpočtár** (KONCEPT-2 §4); Čitateľ dostane `pristup` („Máte prístup len na čítanie – položku ani
 cenu do cenníka uložiť nemôžete.“). Ostatná správa cenníka (úprava, archivácia, ceny, import, hromadné zmeny) ostáva
 iba Adminovi – preto v konfigurátore Rozpočtár položku cenníka iba založí alebo jej pridá cenu, neupravuje ju.
+
+### Zostavy konfigurátorov (migrácia 0010)
+
+| Funkcia | Vstup | Výstup (`ok: true`) | Kto | Čo robí |
+|---|---|---|---|---|
+| `zostavyKonfiguratora(modulKod, { ibaAktivne? })` | kód konfigurátora | `ZostavyKonfiguratora` = `{ zostavy: Zostava[], bezneVymery: BeznaVymera[] }` | A, R | Zostavy v poradí s položkami (aj archivovanými – `aktivna`, `modulKod` položky cenníka) a bežné výmery firmy (výmery vzorovej zákazky s názvom, potom kódy z predvolených väzieb cenníka a zo zostáv). Konfigurátor berie `ibaAktivne` (stránka modulu aj obnova pri návrate na kartu). |
+| `zalozZostavu(vstup)` | `VstupZostavy`: `modulKod`, `nazov` (jedinečný v konfigurátore bez ohľadu na veľkosť písmen), `popis?` (≤ 300), `polozky?: VstupPolozkyZostavy[]` | `{ zostavy, zostava }` | A | Nová zostava na koniec poradia. Položky: `katalogPolozkaId` (aktívna položka cenníka tohto konfigurátora, každá raz), `pravidlo` = `{ druh: 'cennik' }` \| `{ druh: 'pevne', mnozstvo }` (text ako v poli, > 0) \| `{ druh: 'vymera', kod, koeficient? }` (kód výmery, koeficient 0 – 100, prázdny = 1), `predvolene?` (predvolene true), `skupina?` (≤ 100). |
+| `upravZostavu(id, zmeny, ocakavanaVerzia?)` | `VstupZmienZostavy` = `nazov?`, `popis?`, `aktivna?`, `polozky?` (celý zoznam v poradí – nahradí doterajší) | `{ zostavy, zostava }` | A | Zapíše iba skutočné zmeny; aj zmena položiek zvýši verziu riadku zostavy (jedna verzia na zostavu). Položka, ktorú zostava už má, smie ostať aj archivovaná; nová musí byť aktívna a z tohto konfigurátora. |
+| `duplikujZostavu(id)` | id | `{ zostavy, zostava }` (kópia) | A | „… (kópia)“, „… (kópia 2)“ na koniec poradia, rovnaké položky a aktivita. |
+| `zoradZostavy(modulKod, ids)` | zoznam id | `{ zostavy, zostava: null }` | A | Nové poradie (neuvedené za nimi). |
+| `zmazZostavu(id, ocakavanaVerzia?)` | id | `{ zostavy, zostava: null }` | A | Zmaže zostavu aj s položkami; zákazky sa nemenia. |
+| `ulozVyberAkoZostavu(vstup)` | ako `zalozZostavu` (aspoň jedna položka) | `{ zostavy (aktívne), zostava }` | A, R | „Uložiť výber ako zostavu“ z konfigurátora (výnimka ako „Uložiť do cenníka“). |
+
+Typy (`lib/sprava/typy.ts`, `lib/zostavy/typy.ts`): `Zostava` = `{ id, modulKod, nazov, popis, poradie, aktivna,
+polozky: PolozkaZostavy[], verziaRiadku, zmenene }`; `PolozkaZostavy` = `{ id, katalogPolozkaId, poradie, pravidlo:
+PravidloMnozstva, predvolene, skupina, nazov, mj, sekcia, modulKod, aktivna }`; `BeznaVymera` = `{ kod, nazov, mj }`.
+Úvodné zostavy (`lib/data/jadro/uvodne-zostavy.ts`, 6 zostáv s pevnými id) vkladá `db:napln-spravu` iba raz – ak k id
+existuje akýkoľvek záznam v AuditLogu, nevloží ju znova.
+
+**Panel zostavy v konfigurátore** (`components/modul/vyber/PanelZostavy.tsx`) skladá všetko z `@/lib/zostavy`:
+`rozvinZostavu` (návrh riadkov nad cenníkom konfigurátora a výmerami zákazky – množstvo podľa pravidla, väzba,
+alternatívy, „už v ponuke“, vynechané), `vymeryNavrhu` / `operacieVymer` (výmery doplnené v paneli),
+`navrhSPoctom` (pole **Počet**: pevné a cenníkové množstvá × počet, riadky z výmery nie – `nasobiPocet`, `maPocet`,
+`pocetZTextu` 1 – 999, `krokPoctu`; pri riadku `naJednu` → `textNasobku` „1 ks × 5 zostáv“, veta `textPoctu`),
+`vybraneRiadky` / `vyberRiadok` / `zmenMnozstvo` (výber používateľa), `suhrnVyberu` (súčet a riadky počíta engine
+`vypocitajModul`), `operacieZostavy` (jedna dávka: výmery, chýbajúce sekcie, `polozka.pridaj` – jedno Späť) a
+`hlavnaSekcia` (po pridaní sa otvorí krok, kam pribudlo najviac položiek). Náhľady obrázkov v riadkoch podľa pravidla
+kariet (ak má obrázok aspoň jedna položka zostavy, miesto majú všetky riadky).
 
 ### Dodávatelia
 
@@ -281,6 +326,48 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   prirážky); nikto ju už nevolal.
 - **Paleta Ctrl K**: `lib/paleta.ts` má voľbu `novy` (bez „Nová zákazka“ pre rolu Len na čítanie); paleta sa kreslí
   do `body` a zvyšok stránky je počas nej `inert` (`components/shell/pozadie.ts`, rovnaké ako panel Správy).
+
+## Obrázky položiek cenníka (migrácia 0011)
+
+- **Dáta**: `obrazok_cennika` = `{ id: SHA-256 dát (hex), typ: image/jpeg | image/png | image/webp, data (bytea,
+  STORAGE EXTERNAL), sirka, vyska (1 – 4 000), velkost (≤ 1 MB), vytvorene }` – riadok je nemenný (trigger
+  `obrazok_cennika_nemenny`, RZ001); `katalog_polozka.obrazok_id` → `obrazok_cennika(id)` `ON DELETE restrict`.
+  Rovnaký obrázok sa uloží raz; kópia položky ho zdieľa.
+- **Trasa** `GET /api/cennik/obrazok/[id]` (Admin, Rozpočtár): 401 neprihlásený, 403 Čitateľ a dočasné heslo, 404
+  neplatné aj neznáme id; `Content-Type` z uloženého typu, `X-Content-Type-Options: nosniff`, `Content-Disposition:
+  inline`, vlastná CSP `default-src 'none'; sandbox`, `private, max-age=31536000, immutable` a ETag (obsah pod id sa
+  nemení).
+- **Upratovanie**: `db:uprac` (`lib/db/upratovanie.ts`) maže obrázky, ktoré nemá žiadna položka (po výmene,
+  odstránení obrázka alebo zmazaní položky); nahratie drží riadok zámkom `for share`, upratovanie preskočí zamknuté
+  (`skip locked`) – súbeh nezmaže práve nahratý obrázok.
+- **Obrazovky**: `components/ui/Obrazok.tsx` (`NahladObrazka` – vpísaný na bielej ploche aj v tmavom režime, `alt=""`,
+  názov je vedľa; `ZastupnyNahlad`; `VacsiNahlad` – modálny `<dialog>` so spoločnou obsluhou Esc), časť Obrázok v paneli
+  položky (`components/sprava/cennik/ObrazokPolozky.tsx` – výber súboru, pretiahnutie, Ctrl V), 40 px náhľad v zozname
+  cenníka, karty konfigurátora (`NahladKarty` v `KartyVyberu.tsx` – 56 / 80 px), riadky panela zostavy (56 px) a návrhy
+  „Vlastná položka“ (40 px, bez zväčšenia – návrh je celý tlačidlo). Klient (náhľad, PDF, XLSX) obrázky nedostane –
+  objekt pre klienta ich nemá.
+
+## Kolo k3 – spoločné prvky a súhra (vetva `k3-celok`)
+
+- **Potvrdenia**: `components/ui/Potvrdenie.tsx` – modálny `alertdialog` (`aria-modal`, názov a popis, pasca focusu,
+  Esc = zrušiť iba potvrdenie, nie panel pod ním, návrat focusu na prvok, ktorý ho otvoril, inak na `navrat`). Používajú
+  ho všetky potvrdenia vrátane Správy zostáv (zmazanie; zatvorenie panela s neuloženými zmenami – „Uložiť a zavrieť“,
+  „Zahodiť zmeny“, „Pokračovať v úprave“; s neuloženými zmenami sa panel nezavrie ani druhým Esc či krížikom).
+  `PanelSpravy` má voľbu `lepenaPata` (spodné odsadenie posunu pod lepenou pätičkou – focus nezostane pod ňou).
+- **Polia**: `components/ui/PoleDatumu.tsx` (D. M. RRRR v každom jazyku prehliadača, kalendár cez `showPicker()`,
+  hodnota `RRRR-MM-DD`, min / max s hláškou) a `components/ui/VyberSuboru.tsx` („Vybrať súbor“, názov alebo „Nie je
+  vybraný žiadny súbor“, pretiahnutie). Natívne `type="date"` ani text výberu súboru nikde viditeľné nie sú (obrázok
+  položky má vlastné tlačidlo a skrytý vstup). História zmien skladá druhú zmenu filtra (Od → Do) z naposledy
+  požadovaných filtrov, nie z adresy pred prvou navigáciou.
+- **Obnova pri návrate na kartu**: `DataVyberuProvider` (`useObnovaPriNavrate`) obnoví cenník modulu
+  (`cennikModulu`) aj zostavy s bežnými výmerami (`zostavyKonfiguratora(kod, { ibaAktivne: true })`) – najviac raz za
+  sekundu, iba pri skutočnej zmene (porovnanie JSON); nové dáta stránky ich nahradia. Otvorený panel zostavy drží
+  zostavu, s ktorou sa otvoril (`PohladKonfigurator`), takže sa neprekreslí, nezavrie a voľby ostanú.
+- **Esc v konfigurátore** (`lib/klavesnica/esc.ts`): paleta → väčší náhľad obrázka → panel konfigurátora (zostava,
+  uloženie výberu) → asistent → detail riadku → modul. Rozpísané pole (stepper, Počet s neplatným textom) Esc spotrebuje
+  samo.
+- **Súhrn konfigurátora** (`useVyskaNadAsistentom` v `SuhrnKonfiguratora.tsx`): najväčšia výška nad plávajúcim
+  tlačidlom asistenta (vlastný posun s prechodom do farby karty), prepočet pri posune, zmene okna a obsahu nad ním.
 
 ## Dotiahnutie (vetva `k2-dotiahnutie`)
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { HLASKA_TVARU, overDatum, textPolaDatumu, TVAR_DATUMU } from './datum'
+import { HLASKA_NEEXISTUJE, HLASKA_TVARU, overDatum, textPolaDatumu, TVAR_DATUMU } from './datum'
 
 describe('pole dátumu – text D. M. RRRR ↔ hodnota RRRR-MM-DD', () => {
   it('tolerantný vstup: s medzerami aj bez, s nulami, ISO; okrajové medzery nevadia', () => {
@@ -11,11 +11,15 @@ describe('pole dátumu – text D. M. RRRR ↔ hodnota RRRR-MM-DD', () => {
     expect(overDatum('29. 2. 2028')).toEqual({ ok: true, hodnota: '2028-02-29' })
   })
 
-  it('neplatný dátum alebo tvar → hláška po slovensky', () => {
-    for (const t of ['31. 2. 2026', '29. 2. 2027', '0. 1. 2026', '1. 13. 2026', '1. 3.', '1/3/2026', '03/01/2026', 'zajtra', '2026-3-1', '1. 3. 26']) {
+  it('iný tvar → hláška o tvare; správny tvar, ale deň v kalendári nie je → „Taký dátum neexistuje.“', () => {
+    for (const t of ['1. 3.', '1/3/2026', '03/01/2026', 'zajtra', '2026-3-1', '1. 3. 26']) {
       expect(overDatum(t), t).toEqual({ ok: false, chyba: HLASKA_TVARU })
     }
+    for (const t of ['31. 2. 2026', '29. 2. 2027', '0. 1. 2026', '1. 13. 2026', '31.4.2027', '2027-02-30']) {
+      expect(overDatum(t), t).toEqual({ ok: false, chyba: HLASKA_NEEXISTUJE })
+    }
     expect(HLASKA_TVARU).toBe('Dátum zadajte v tvare D. M. RRRR, napríklad 1. 3. 2026.')
+    expect(HLASKA_NEEXISTUJE).toBe('Taký dátum neexistuje.')
   })
 
   it('prázdne pole: povolené (hodnota „“) alebo povinné (hláška)', () => {

@@ -35,7 +35,7 @@ export function nazovVymery(kod: string, vymery: readonly Pick<Vymera, 'kod' | '
   return vymery.find((v) => v.kod === kod)?.nazov ?? bezne.find((b) => b.kod === kod)?.nazov ?? popisKodu(kod)
 }
 
-/** Výmera × koeficient na presnosť množstva; mimo rozsahu množstva → null. */
+/** Výmera × koeficient (aj množstvo × počet zostáv) na presnosť množstva; mimo rozsahu množstva → null. */
 export function nasobokVymery(hodnota: Cislo, koeficient: Cislo): Cislo | null {
   const q = naPresnost(cislo(d(hodnota).times(d(koeficient))), 'mnozstvo')
   return vRozsahu(q, 'mnozstvo') ? q : null
@@ -92,6 +92,8 @@ export type RiadokZostavy = {
   upozornenia: UpozornenieRiadku[]
   /** koľkokrát už položka cenníka v konfigurátore zákazky je */
   pocetVPonuke: number
+  /** množstvo jednej zostavy, keď ho násobí počet zostáv (`navrhSPoctom`); inak vynechané */
+  naJednu?: Cislo
 }
 
 export type VynechanaPolozka = { id: string; nazov: string; dovod: DovodVynechania }
@@ -266,6 +268,53 @@ function naviaz(r: RiadokZostavy, v: Vymera, hodnoty: Readonly<Record<string, Ci
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Počet zostáv
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Najviac zostáv naraz (pole Počet v paneli zostavy). */
+export const NAJVIAC_ZOSTAV = 999
+
+/**
+ * Riadok, ktorého množstvo násobí počet zostáv: pevné množstvo a množstvo z cenníka. Množstvo z výmery (väzba aj
+ * výmera × koeficient, aj „ako v cenníku“ s predvolenou väzbou) sa nenásobí – výmera je už za celú zákazku.
+ */
+export function nasobiPocet(r: Pick<RiadokZostavy, 'zdroj'>): boolean {
+  return r.zdroj.druh !== 'vymera'
+}
+
+/** Pole Počet má zmysel: zostava má aspoň jeden riadok, ktorého množstvo počet násobí. */
+export function maPocet(navrh: Pick<NavrhZostavy, 'riadky'>): boolean {
+  return navrh.riadky.some(nasobiPocet)
+}
+
+/** Počet zostáv z poľa: celé číslo 1 – 999 (medzery okolo nevadia); prázdne, 0, desatinné a iné → null. */
+export function pocetZTextu(text: string): number | null {
+  const t = text.trim()
+  if (!/^\d{1,3}$/.test(t)) return null
+  const n = Number(t)
+  return n >= 1 ? n : null
+}
+
+/** − / + pri poli Počet: o 1, v rozsahu 1 – 999. */
+export function krokPoctu(pocet: number, smer: 1 | -1): number {
+  return Math.min(NAJVIAC_ZOSTAV, Math.max(1, pocet + smer))
+}
+
+/**
+ * Návrh pre N rovnakých zostáv (napr. 5 × „Vypínač – komplet“): riadkom, ktorých množstvo počet násobí, sa množstvo
+ * vynásobí N (presnosť množstva; mimo rozsahu množstva → bez množstva) a pri riadku ostane množstvo jednej zostavy
+ * (`naJednu`); riadky z výmery ostávajú. Výber, väzby, upozornenia a poradie sa nemenia. Počet 1 vráti ten istý návrh.
+ */
+export function navrhSPoctom<T extends Pick<NavrhZostavy, 'riadky'>>(navrh: T, pocet: number): T {
+  if (pocet === 1) return navrh
+  const krat = String(pocet)
+  return {
+    ...navrh,
+    riadky: navrh.riadky.map((r) => (!nasobiPocet(r) || r.mnozstvo === null ? r : { ...r, mnozstvo: nasobokVymery(r.mnozstvo, krat), naJednu: r.mnozstvo })),
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Doplnené výmery
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -430,6 +479,43 @@ export function operacieZostavy(
     ops.push(...pridajPolozku(kod, (kroky[krok] as (typeof kroky)[number]).sekciaId as string, novaPolozkaZRiadku(v, id)))
   }
   return { operacie: ops, polozky: ids, sekcie }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pás zostáv v konfigurátore
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Zostava v páse: počet položiek, ktoré cenník konfigurátora ponúka, a či má položku v otvorenom kroku. */
+export type ZostavaPasu<Z> = { zostava: Z; pocet: number; vKroku: boolean }
+
+/**
+ * Zostavy pre pás nad cenníkom: vždy všetky, ktoré cenník konfigurátora ponúka (aspoň jedna aktívna položka tohto
+ * konfigurátora – inak by panel nemal čo pridať); najprv tie s položkou v otvorenom kroku (`klucKroku` = kľúč sekcie
+ * cenníka, `null` = krok mimo cenníka), potom ostatné – v oboch skupinách v poradí zo Správy.
+ */
+export function zostavyPasu<Z extends { polozky: readonly Pick<PolozkaZostavy, 'katalogPolozkaId'>[] }>(
+  zostavy: readonly Z[],
+  cennik: ReadonlyMap<string, Pick<PolozkaKonfiguratora, 'sekcia'>>,
+  klucKroku: string | null,
+): ZostavaPasu<Z>[] {
+  const out = zostavy.flatMap((zostava): ZostavaPasu<Z>[] => {
+    const polozky = zostava.polozky.flatMap((p) => cennik.get(p.katalogPolozkaId) ?? [])
+    if (polozky.length === 0) return []
+    return [{ zostava, pocet: polozky.length, vKroku: klucKroku !== null && polozky.some((p) => klucSekcie(p.sekcia) === klucKroku) }]
+  })
+  return [...out.filter((z) => z.vKroku), ...out.filter((z) => !z.vKroku)]
+}
+
+/**
+ * Krok, ktorý sa po pridaní zostavy otvorí, keď v aktívnom kroku nič nepribudlo: sekcia s najviac pridanými položkami
+ * (pri zhode tá, do ktorej šla prvá z nich) – „Maľovanie bytu“ otvorí Práce maliarske, nie krok jediného zakrývania.
+ */
+export function hlavnaSekcia(sekcie: readonly string[]): string | null {
+  const pocty = new Map<string, number>()
+  for (const s of sekcie) pocty.set(s, (pocty.get(s) ?? 0) + 1)
+  let najlepsia: string | null = null
+  for (const [s, n] of pocty) if (najlepsia === null || n > (pocty.get(najlepsia) as number)) najlepsia = s
+  return najlepsia
 }
 
 // ---------------------------------------------------------------------------------------------------------------

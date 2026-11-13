@@ -8,17 +8,18 @@ a prirážky, konfigurátory, texty a údaje firmy do ponuky. Celé UI je po slo
 
 - **Rozpočtár:** Prehľad zákaziek (založenie prázdnej, zo vzoru alebo z Excelu; sprievodca s AI plánom), rozcestník
   „Vyberte konfigurátor“ (18 dlaždíc s popisom a stavom, bez súm), konfigurátor 1 – 18 s tromi pohľadmi –
-  **Konfigurátor** (kroky a výber z cenníka: Pridať, množstvo z výmery, vlastná položka uložiteľná do cenníka,
-  poznámky, termín, splátky), **Tabuľka** (mriežka na jemné doladenie) a **Pre klienta** –, Výmery zákazky s návratom
+  **Konfigurátor** (kroky a výber z cenníka s obrázkami položiek: Pridať, množstvo z výmery, hotové **zostavy** – viac
+  položiek naraz s počtom a výmerami doplnenými v paneli, „Uložiť výber ako zostavu“ –, vlastná položka uložiteľná do
+  cenníka, poznámky, termín, splátky), **Tabuľka** (mriežka na jemné doladenie) a **Pre klienta** –, Výmery zákazky s návratom
   do konfigurátora, Zhrnutie, **Ponuka** (čo ponuka obsahuje, kontrola pred odoslaním, hlavička, náhľad, PDF, odoslanie
   a uzamknutie verzie, vydané ponuky), detail zákazky s verziami, porovnaním a poslednými zmenami. Živé súčty,
   prirážka, marža a zisk, Späť / Znova, paleta Ctrl K a AI asistent, ktorý iba navrhuje (zapíše sa až po Prijať).
-- **Admin – Správa:** Cenník (filtre s počtami, ceny s platnosťou a históriou, hromadná zmena o %, import a export
-  Excel / CSV), Ceny a prirážky, Konfigurátory (popis dlaždice, zapnutý / skrytý, kroky, prirážky, predvolené texty
-  novej zákazky), Dodávatelia, Číselníky (merné jednotky, sekcie, miestnosti), Firma a ponuka (logo, údaje firmy,
-  úvod, záver, platnosť), Používatelia, AI a História zmien.
-- **Klient** dostane v náhľade a PDF iba predajné ceny a údaje položiek – nikdy nákup, prirážku, zisk, dodávateľa ani
-  internú poznámku (strážne testy).
+- **Admin – Správa:** Cenník (filtre s počtami, ceny s platnosťou a históriou, obrázky položiek, hromadná zmena o %,
+  import a export Excel / CSV), Ceny a prirážky, Konfigurátory (popis dlaždice, zapnutý / skrytý, kroky, prirážky,
+  zostavy položiek s pravidlami množstva, predvolené texty novej zákazky), Dodávatelia, Číselníky (merné jednotky,
+  sekcie, miestnosti), Firma a ponuka (logo, údaje firmy, úvod, záver, platnosť), Používatelia, AI a História zmien.
+- **Klient** dostane v náhľade a PDF iba predajné ceny a údaje položiek – nikdy nákup, prirážku, zisk, dodávateľa,
+  internú poznámku ani obrázky položiek (strážne testy).
 - **Technológie:** Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS 4, PostgreSQL 16 + Drizzle,
   Better Auth, decimal.js, Zod, Claude API (`@anthropic-ai/sdk`), Playwright (testy aj PDF), ExcelJS, Vitest.
 - **Prevádzka:** https://macguyver.napadovo.sk – systemd služba v dvoch striedajúcich sa slotoch za nginx, nočná
@@ -31,7 +32,7 @@ a prirážky, konfigurátory, texty a údaje firmy do ponuky. Celé UI je po slo
 | `docs/PRAVIDLA-VYVOJA.md` | **záväzné pravidlá vývoja** (zdieľaný ostrý server, porty, databázy, pravidlá kódu) |
 | `docs/KONCEPT-2.md` | koncept aplikácie: Správa, cenník, konfigurátor ako výber z cenníka, ponuka a verzie |
 | `docs/moduly/navod.md` | **návod pre rozpočtára**: ponuka od prázdnej zákazky po odoslané PDF a novú verziu |
-| `docs/moduly/navod-sprava.md` | **návod pre majiteľa a administrátora**: firma, ceny, cenník, import, konfigurátory, číselníky, používatelia |
+| `docs/moduly/navod-sprava.md` | **návod pre majiteľa a administrátora**: firma, ceny, cenník a obrázky, import, konfigurátory a zostavy, číselníky, používatelia |
 | `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R59), architektúra, dáta, bezpečnosť |
 | `docs/sprava-rozhranie.md` | rozhranie Správy a cenníka pre obrazovky (server actions, typy, chyby, oprávnenia) |
 | `docs/moduly/stavba.md` | technický popis konfigurátora 1 – 18: pohľady, výber z cenníka, tabuľka, detail riadku, sekcie, väzby |
@@ -87,8 +88,10 @@ corepack pnpm db:migrate         # migrácie ostrej DB – pri nasadení (script
 corepack pnpm db:migrate:test    # migrácie testovacej DB
 corepack pnpm db:test:obnov      # vymaže a zmigruje testovaciu DB (iba názov …_test)
 corepack pnpm db:seed            # vzorová zákazka z docs/zdroj (opakovanie nič nezmení); db:seed:test do testovacej
-corepack pnpm db:napln-spravu    # Správa zo vzoru (sekcie, MJ, miestnosti, nastavenia konfigurátorov); nič ručné neprepíše
-corepack pnpm db:uprac           # zmaže dávky ukladania staršie než 30 dní a vybavené AI návrhy staršie než 180 dní
+corepack pnpm db:napln-spravu    # Správa zo vzoru (sekcie, MJ, miestnosti, nastavenia konfigurátorov, 6 úvodných
+                                 # zostáv – každá iba raz); nič ručné neprepíše
+corepack pnpm db:uprac           # zmaže dávky ukladania staršie než 30 dní, vybavené AI návrhy staršie než 180 dní
+                                 # a obrázky cenníka, ktoré nemá žiadna položka (po výmene, odstránení, zmazaní položky)
 ```
 
 Nasadenie (`scripts/deploy.sh`), zálohy (`scripts/zaloha.sh` – každú noc, potom `db:uprac`), obnovu

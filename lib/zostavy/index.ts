@@ -5,13 +5,20 @@
  */
 export type * from './typy'
 export {
+  hlavnaSekcia,
   klucSkupiny,
+  krokPoctu,
+  maPocet,
+  NAJVIAC_ZOSTAV,
+  nasobiPocet,
   nasobokVymery,
   nazovVymery,
   novaPolozkaZRiadku,
   operacieVymer,
   operacieZostavy,
+  pocetZTextu,
   popisKodu,
+  navrhSPoctom,
   predvoleneVolby,
   rozvinZostavu,
   suhrnVyberu,
@@ -20,6 +27,7 @@ export {
   vymeryNavrhu,
   zmenMnozstvo,
   zostavaZVyberu,
+  zostavyPasu,
 } from './zostava'
 export type {
   ChybajucaVymera,
@@ -37,5 +45,6 @@ export type {
   VybranyRiadok,
   VynechanaPolozka,
   ZdrojMnozstva,
+  ZostavaPasu,
 } from './zostava'
-export { textKoeficientu, textPravidla, textPridania, textUpozornenia, textVynechania, textZdroja } from './texty'
+export { textKoeficientu, textNasobku, textPoctu, textPravidla, textPridania, textUpozornenia, textVynechania, textZdroja } from './texty'

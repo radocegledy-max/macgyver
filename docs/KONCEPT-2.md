@@ -131,8 +131,17 @@ vyexportovať, upraviť a naimportovať späť. Implementácia a podrobnosti: `l
 2. Obrazovky Správy (Cenník, Dodávatelia, Číselníky, Konfigurátory, História zmien) a pohľad Konfigurátor v module.
 3. Kontrola celku (E2E, vzhľad 1440 / 1024 / 390 svetlý aj tmavý, prístupnosť), nasadenie.
 
-Neskôr (nie teraz): balíky položiek s pravidlami množstva, výkresy s náhľadom PDF, načítanie ponuky dodávateľa z PDF
-do cenníka, obrázky položiek cenníka.
+Neskôr (stav po kole k3, 13. 11. 2026):
+
+- **Hotové:** balíky položiek s pravidlami množstva = **Zostavy** (Správa → Konfigurátory → Zostavy, pás a panel
+  zostavy v konfigurátore s počtom a výmerami, „Uložiť výber ako zostavu“; návody `docs/moduly/navod.md` a
+  `docs/moduly/navod-sprava.md`, rozhranie `docs/sprava-rozhranie.md`); **obrázky položiek cenníka** (nahratie
+  v paneli položky, náhľady v cenníku, na kartách konfigurátora, v paneli zostavy a väčší náhľad).
+- **Ostáva odložené:** výkresy s náhľadom PDF; **načítanie ponuky dodávateľa z PDF do cenníka cez AI** – vedome
+  odložené: PDF dodávateľa môže niesť meno a adresu klienta, ktoré sa modelu podľa zadania neposielajú (PROMPT 6);
+  **obrázky v ponuke pre klienta** (náhľad, PDF – dnes ich klient nedostane); **podmienené pravidlá zostáv** (napr.
+  „iba ak zákazka má kúpeľňu“, odvodené výmery doplniteľné priamo v paneli). Počet zostáv (pole Počet – násobí pevné
+  a cenníkové množstvá, výmery nie) je hotový.
 
 ## 7. Doplnenie po prvom nasadení Konceptu 2 (12. 11. 2026, 23:10 UTC)
 

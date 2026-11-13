@@ -177,11 +177,12 @@ const NAHLAD_KARTY = 'size-14 rounded-xl @tab:size-20'
 
 /**
  * Náhľad obrázka na karte (ak ho má aspoň jedna karta zobrazeného zoznamu): s obrázkom tlačidlo, ktoré otvorí väčší
- * náhľad (klik, Enter, medzerník), bez obrázka tichý zástupný štvorec, aby sa karty kroku zarovnali.
+ * náhľad (klik, Enter, medzerník), bez obrázka tichý zástupný štvorec, aby sa karty kroku zarovnali. To isté pravidlo
+ * a ten istý prvok majú riadky panela zostavy (`trieda` = menší rozmer).
  */
-function NahladKarty({ obrazok, nazov }: { obrazok: ObrazokPolozky | null; nazov: string }) {
+export function NahladKarty({ obrazok, nazov, trieda = NAHLAD_KARTY }: { obrazok: ObrazokPolozky | null; nazov: string; trieda?: string }) {
   const [otvoreny, setOtvoreny] = useState(false)
-  if (!obrazok) return <ZastupnyNahlad className={NAHLAD_KARTY} />
+  if (!obrazok) return <ZastupnyNahlad className={trieda} />
   return (
     <>
       <button
@@ -192,7 +193,7 @@ function NahladKarty({ obrazok, nazov }: { obrazok: ObrazokPolozky | null; nazov
         onClick={() => setOtvoreny(true)}
         className="shrink-0 rounded-xl"
       >
-        <NahladObrazka obrazok={obrazok} className={NAHLAD_KARTY} />
+        <NahladObrazka obrazok={obrazok} className={trieda} />
       </button>
       {otvoreny && <VacsiNahlad obrazok={obrazok} nazov={nazov} onZavri={() => setOtvoreny(false)} />}
     </>

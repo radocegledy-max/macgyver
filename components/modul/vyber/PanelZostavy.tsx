@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
@@ -15,11 +15,17 @@ import { vRozsahu } from '@/lib/operacie/cisla'
 import type { Zostava } from '@/lib/sprava/typy'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 import {
+  krokPoctu,
+  maPocet,
+  navrhSPoctom,
   novaPolozkaZRiadku,
   operacieZostavy,
+  pocetZTextu,
   predvoleneVolby,
   rozvinZostavu,
   suhrnVyberu,
+  textNasobku,
+  textPoctu,
   textPridania,
   textUpozornenia,
   textVynechania,
@@ -34,14 +40,21 @@ import {
 } from '@/lib/zostavy'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDataVyberu } from './DataVyberu'
-import { UdajePolozky } from './KartyVyberu'
+import { NahladKarty, UdajePolozky } from './KartyVyberu'
 import { PanelKonfiguratora } from './PanelKonfiguratora'
 import { Stepper } from './Stepper'
 
-export type VysledokPridaniaZostavy = { nazov: string; polozky: string[] }
+export type VysledokPridaniaZostavy = { nazov: string; polozky: string[]; /** počet zostáv (pole Počet) */ pocet: number }
 
 /** Akcia v tvare odkazu farbou skupiny (ako v kartách cenníka). */
 const AKCIA = 'inline-flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-semibold text-(--g-ink) hover:bg-card-2'
+
+/** Tlačidlo − / + poľa Počet (tvar steppera množstva). */
+const TLACIDLO_POCTU =
+  'grid size-11 shrink-0 place-items-center rounded-xl font-display text-lg font-bold leading-none text-ink-2 hover:bg-(--g-soft) hover:text-(--g-ink) aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
+
+/** Náhľad obrázka v riadku panela (menší ako na karte – panel má 560 px). */
+const NAHLAD_RIADKU = 'size-14 rounded-xl'
 
 /** Hodnota výmery z poľa panela (nezáporné číslo na 3 desatinné miesta); prázdne = null, neplatné = 'chyba'. */
 function hodnotaVymery(text: string | undefined): Cislo | null | 'chyba' {
@@ -65,7 +78,9 @@ function mnozstvoZPola(text: string): Cislo | null | undefined {
  * Panel zostavy v pohľade Konfigurátor: riadky zostavy so zaškrtávacím poľom (alternatívy ako „jedna zo skupiny“),
  * množstvom podľa pravidla (stepper, pri väzbe čip „z výmery …“, pri koeficiente tichý riadok výpočtu), predajom / MJ
  * a sumou riadku (počíta engine), stavmi riadku a živým súčtom; výmery, ktoré zákazka nemá, sa dajú doplniť priamo
- * tu (pridajú sa so zostavou) alebo na stránke Výmery (návrat do panela). „Pridať do ponuky“ = jedna dávka operácií
+ * tu (pridajú sa so zostavou) alebo na stránke Výmery (návrat do panela). **Počet** (napr. 5 × „Vypínač – komplet“)
+ * násobí pevné množstvá a množstvá z cenníka, položky z výmery nie (`navrhSPoctom`). Ak má obrázok aspoň jedna položka
+ * zostavy, majú riadky náhľad (inak zástupný štvorec) ako karty cenníka. „Pridať do ponuky“ = jedna dávka operácií
  * (jedno Späť vráti celú zostavu).
  */
 export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava; onZavri: () => void; onPridana: (v: VysledokPridaniaZostavy) => void }) {
@@ -92,9 +107,14 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
     [zaklad.chybajuceVymery, texty],
   )
   const vymery = useMemo(() => vymeryNavrhu(vymeryZakazky, doplnene), [vymeryZakazky, doplnene])
-  const navrh = useMemo(() => (doplnene.length > 0 ? rozvinZostavu(zostava, { ...kontext, vymery }) : zaklad), [doplnene.length, zostava, kontext, vymery, zaklad])
+  const [pocet, setPocet] = useState(1)
+  const navrhVymer = useMemo(() => (doplnene.length > 0 ? rozvinZostavu(zostava, { ...kontext, vymery }) : zaklad), [doplnene.length, zostava, kontext, vymery, zaklad])
+  // N rovnakých zostáv: pevné a cenníkové množstvá × počet (výmery nie) – riadky, súčet aj dávka idú z toho istého návrhu
+  const navrh = useMemo(() => navrhSPoctom(navrhVymer, pocet), [navrhVymer, pocet])
   const [volby, setVolby] = useState<VolbyZostavy>(() => predvoleneVolby(zaklad))
   const [chyba, setChyba] = useState<string | null>(null)
+  // náhľady obrázkov: ak má obrázok aspoň jedna položka zostavy, miesto naň majú všetky riadky (ako karty cenníka)
+  const nahlad = navrh.riadky.some((r) => r.polozka.obrazok !== null)
 
   const vybrane = vybraneRiadky(navrh, volby)
   // polia chýbajúcich výmer: iba tie, ktoré potrebuje zaškrtnutý riadok (alebo sú už vyplnené)
@@ -115,7 +135,7 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
       setChyba(`Zostavu sa nepodarilo pridať: ${v.chyba}`)
       return
     }
-    onPridana({ nazov: zostava.nazov, polozky: p.polozky })
+    onPridana({ nazov: zostava.nazov, polozky: p.polozky, pocet })
   }
 
   // skupiny alternatív v poradí prvej položky; samostatné riadky medzi nimi
@@ -129,7 +149,7 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
     }
   }
   // focus po otvorení: prvé pole chýbajúcej výmery, inak výber prvej položky
-  const spolocne = { volby, vysledky, setVolby, navrh, prvy: polaVymer.length === 0 ? (navrh.riadky[0]?.id ?? null) : null }
+  const spolocne = { volby, vysledky, setVolby, navrh, nahlad, pocet, prvy: polaVymer.length === 0 ? (navrh.riadky[0]?.id ?? null) : null }
 
   return (
     <PanelKonfiguratora
@@ -215,6 +235,8 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
         </section>
       )}
 
+      {maPocet(navrh) && <PolePoctu pocet={pocet} onPocet={setPocet} veta={textPoctu(navrh)} nazov={zostava.nazov} />}
+
       {navrh.riadky.length === 0 ? (
         <p className="rounded-2xl bg-card-2 px-4 py-3 text-sm text-ink-2">V zostave nie je nič, čo cenník tohto konfigurátora ponúka.</p>
       ) : (
@@ -231,6 +253,82 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
         </ul>
       )}
     </PanelKonfiguratora>
+  )
+}
+
+/**
+ * Počet zostáv (− / pole / +, klávesy ↑ ↓ + −): celé číslo 1 – 999, platná hodnota sa prejaví hneď (riadky a súčet),
+ * neplatnú pole po opustení vráti; Esc v rozpísanom poli vráti hodnotu (inak zavrie panel ako kdekoľvek inde).
+ */
+function PolePoctu({ pocet, onPocet, veta, nazov }: { pocet: number; onPocet: (n: number) => void; veta: string; nazov: string }) {
+  const id = useId()
+  const [text, setText] = useState<string | null>(null)
+  const zobrazene = text ?? String(pocet)
+  const krok = (smer: 1 | -1) => {
+    setText(null)
+    onPocet(krokPoctu(pocetZTextu(zobrazene) ?? pocet, smer))
+  }
+  const naKlaves = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.key === 'Escape' && text !== null && text !== String(pocet)) {
+      e.preventDefault()
+      setText(null)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      setText(null)
+    } else if (e.key === '+' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      krok(1)
+    } else if (e.key === '-' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      krok(-1)
+    }
+  }
+  const neplatny = text !== null && pocetZTextu(text) === null
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-card-2 p-3" data-rz="pocet-zostavy">
+      <div className="flex items-center gap-3">
+        <label htmlFor={id} className="text-sm font-semibold">
+          Počet
+        </label>
+        <div className={cx('flex h-11 items-center rounded-xl bg-card', neplatny && 'ring-2 ring-inset ring-error')}>
+          {/* pri 1 iba aria-disabled – vypnuté tlačidlo by stratilo focus (klávesnica) */}
+          <button type="button" aria-label={`Menej – počet zostáv ${nazov}`} onClick={() => krok(-1)} aria-disabled={(pocet <= 1 && text === null) || undefined} className={TLACIDLO_POCTU}>
+            −
+          </button>
+          <input
+            id={id}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            spellCheck={false}
+            value={zobrazene}
+            onChange={(e) => {
+              const t = e.currentTarget.value
+              setText(t)
+              const n = pocetZTextu(t)
+              if (n !== null) onPocet(n)
+            }}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={() => setText(null)}
+            onKeyDown={naKlaves}
+            aria-describedby={`${id}-veta`}
+            aria-invalid={neplatny || undefined}
+            className="h-11 w-14 min-w-0 bg-transparent text-center text-sm font-semibold num"
+          />
+          <button type="button" aria-label={`Viac – počet zostáv ${nazov}`} onClick={() => krok(1)} className={TLACIDLO_POCTU}>
+            +
+          </button>
+        </div>
+        <span className="text-sm text-ink-2" aria-hidden="true">
+          ×
+        </span>
+      </div>
+      <p id={`${id}-veta`} className="min-w-0 flex-1 basis-52 text-[13px] text-ink-2">
+        {neplatny ? 'Zadajte celé číslo od 1 do 999. ' : ''}
+        {veta}
+      </p>
+    </div>
   )
 }
 
@@ -266,6 +364,10 @@ function PoleVymery({ nazov, mj, text, chyba, prve, onZmena }: { nazov: string; 
 type Spolocne = {
   /** riadok, ktorého výber dostane focus po otvorení panela */
   prvy: string | null
+  /** miesto na náhľad obrázka (aspoň jedna položka zostavy má obrázok) */
+  nahlad: boolean
+  /** počet zostáv (násobok pri riadku) */
+  pocet: number
   volby: VolbyZostavy
   vysledky: Readonly<Record<string, VysledokPolozky>>
   setVolby: (f: (v: VolbyZostavy) => VolbyZostavy) => void
@@ -302,7 +404,7 @@ function SkupinaAlternativ({ kluc, nazov, riadky, ...s }: Spolocne & { kluc: str
 }
 
 /** Riadok panela: výber, názov a údaje, množstvo (stepper alebo čip výmery), predaj / MJ, suma a stav riadku. */
-function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy }: Spolocne & { r: RiadokZostavy; skupina?: { meno: string; kluc: string } }) {
+function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahlad, pocet }: Spolocne & { r: RiadokZostavy; skupina?: { meno: string; kluc: string } }) {
   const { kod } = useKonfigurator()
   const id = useId()
   const p = r.polozka
@@ -332,6 +434,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy }: Sp
           {...(prvy === r.id ? { 'data-autofocus': '' } : {})}
           className="mt-0.5 size-5 shrink-0 accent-(--g-ink)"
         />
+        {nahlad && <NahladKarty obrazok={p.obrazok} nazov={p.nazov} trieda={NAHLAD_RIADKU} />}
         <div className="min-w-0 flex-1">
           <label htmlFor={id} className="block text-[15px] font-semibold leading-6 wrap-break-word">
             {p.nazov}
@@ -390,7 +493,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy }: Sp
           )}
         </span>
       </div>
-      {(zdroj && !naviazana) || rucne ? (
+      {(zdroj && !naviazana) || rucne || r.naJednu !== undefined ? (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2 md:pl-8">
           {zdroj && !naviazana && !rucne && (
             <span data-rz="vypocet-zostavy">
@@ -398,6 +501,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy }: Sp
               {r.zdroj.druh === 'vymera' && r.mnozstvo !== null && ' – pri zmene výmery sa neprepočíta'}
             </span>
           )}
+          {r.naJednu !== undefined && !rucne && <span data-rz="nasobok-zostavy">{textNasobku(r.naJednu, mj, pocet)}</span>}
           {rucne && <span>Množstvo zadané ručne.</span>}
           {rucne && (
             <button type="button" onClick={() => nastav(undefined)} className={AKCIA}>

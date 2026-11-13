@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
 import { hladajVCenniku } from '@/lib/cennik'
 import { eur, mjL, plural } from '@/lib/kalkulacia/format'
@@ -56,8 +57,9 @@ export type PanelZostavySpravyProps = {
  * Úprava zostavy v paneli Správy: názov, popis, aktívna; položky v poradí – pri každej pravidlo množstva (ako
  * v cenníku / pevné množstvo / z výmery zákazky × koeficient), predvolene vybraná alebo voliteľná, skupina alternatív,
  * Hore / Dole, Odobrať; pridanie položky z cenníka konfigurátora hľadaním (ako v Cenníku). Ukladá sa celá zostava
- * naraz (jedna verzia riadku – súbežná úprava). Kópia a zmazanie s potvrdením; zatvorenie s neuloženými zmenami sa
- * opýta.
+ * naraz (jedna verzia riadku – súbežná úprava). Kópia; zmazanie s potvrdením a zatvorenie s neuloženými zmenami
+ * (krížik, Esc, klik vedľa) s otázkou – obe ako modálne `Potvrdenie` (pasca focusu, Esc = zrušiť iba otázku, nie
+ * panel). Kým sú zmeny neuložené, panel sa sám nezavrie: zatvorí ho až „Uložiť a zavrieť“ alebo „Zahodiť zmeny“.
  */
 export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId, onZoznam, onHlasenie, onOtvor, onZavri }: PanelZostavySpravyProps) {
   const id = useId()
@@ -71,6 +73,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
   const [zatvorit, setZatvorit] = useState(false)
   const [zmazat, setZmazat] = useState(false)
   const zoznamRef = useRef<HTMLUListElement>(null)
+  const zmazatRef = useRef<HTMLButtonElement>(null)
   const zmenene = zmenenyFormular(povodny, f)
   const pracuje = hlasenie?.druh === 'pracuje'
 
@@ -100,22 +103,29 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
   const chybaOdpovede = (v: { sprava: string; konflikt?: string }) =>
     setHlasenie({ druh: 'chyba', text: v.sprava, akcia: v.konflikt === 'subezna' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined })
 
-  const uloz = async () => {
+  /** Uloží zostavu; `zavriet` = z otázky pri zatvorení (po uložení sa panel zavrie, pri chybe otázka zmizne a chyba ostane vidieť). */
+  const uloz = async ({ zavriet = false }: { zavriet?: boolean } = {}) => {
     if (pracuje) return
     const c = chybyFormulara(f)
     if (Object.keys(c).length > 0) {
+      setZatvorit(false)
       setChyby(c)
       setHlasenie({ druh: 'chyba', text: 'Opravte označené polia.' })
       return
     }
-    if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
+    if (!zmenene) return zavriet ? onZavri() : setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const v = await upravZostavu(zostava.id, vstupFormulara(f), verzia)
     if (!v.ok) {
+      setZatvorit(false)
       if (v.pole) setChyby({ [v.pole]: v.sprava })
       return chybaOdpovede(v)
     }
     onZoznam(v.zostavy)
+    if (zavriet) {
+      onHlasenie({ druh: 'ok', text: `Zostava „${v.zostava?.nazov ?? zostava.nazov}“ je uložená.` })
+      return onZavri()
+    }
     if (v.zostava) prevezmi(v.zostava)
     setZatvorit(false)
     setHlasenie({ druh: 'ok', text: 'Zostava je uložená.' })
@@ -162,13 +172,11 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
     zoznamRef.current?.querySelectorAll<HTMLElement>('[data-poradie-zostavy]')[ciel]?.querySelector<HTMLElement>(`[data-smer="${smer === -1 ? 'hore' : 'dole'}"]`)?.focus()
   }
 
+  // s neuloženými zmenami sa panel nezavrie (ani druhým Esc či krížikom) – otázka sa ukáže a dostane focus
   const pokusZavriet = () => {
-    if (zmenene && !zatvorit) {
-      flushSync(() => setZatvorit(true))
-      document.getElementById(`${id}-zatvorit`)?.focus()
-      return
-    }
-    onZavri()
+    if (!zmenene) return onZavri()
+    flushSync(() => setZatvorit(true))
+    document.getElementById(`${id}-zatvorit`)?.focus()
   }
 
   return (
@@ -176,22 +184,27 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
       nadpis={zostava.nazov}
       podnadpis={`Zostava · naposledy zmenená ${formatujCas(zostava.zmenene.kedy)}${zostava.zmenene.kto ? ` · ${zostava.zmenene.kto}` : ''}`}
       onZavri={pokusZavriet}
+      lepenaPata
     >
       <div data-rz="panel-zostavy-spravy">
         {zatvorit && (
-          <div role="alertdialog" aria-labelledby={`${id}-zatvorit-t`} className="mb-4 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-            <p id={`${id}-zatvorit-t`} className="text-sm font-semibold">
-              Zmeny zostavy nie sú uložené.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button id={`${id}-zatvorit`} size="md" onClick={() => void uloz()}>
-                Uložiť zostavu
-              </Button>
-              <Button variant="plain" size="md" onClick={onZavri}>
-                Zahodiť zmeny
-              </Button>
-            </div>
-          </div>
+          // Esc aj „Pokračovať v úprave“ zrušia iba otázku (focus späť tam, odkiaľ sa panel zatváral); panel ostane
+          <Potvrdenie
+            otazka="Zmeny zostavy nie sú uložené."
+            popis="Uložte ich, alebo ich zahoďte – panel sa potom zavrie."
+            onZrus={() => setZatvorit(false)}
+            className="mb-4"
+          >
+            <Button id={`${id}-zatvorit`} size="md" autoFocus onClick={() => void uloz({ zavriet: true })}>
+              Uložiť a zavrieť
+            </Button>
+            <Button variant="plain" size="md" onClick={onZavri}>
+              Zahodiť zmeny
+            </Button>
+            <Button variant="plain" size="md" onClick={() => setZatvorit(false)}>
+              Pokračovať v úprave
+            </Button>
+          </Potvrdenie>
         )}
         <div className="grid gap-3">
           <PoleSpravy
@@ -334,7 +347,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
               Duplikovať
             </Button>
             {!zmazat && (
-              <Button variant="plain" size="sm" onClick={() => setZmazat(true)} aria-disabled={pracuje || undefined}>
+              <Button ref={zmazatRef} variant="plain" size="sm" onClick={() => !pracuje && setZmazat(true)} aria-disabled={pracuje || undefined}>
                 Zmazať
               </Button>
             )}
@@ -345,20 +358,22 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
             </p>
           )}
           {zmazat && (
-            <div role="alertdialog" aria-labelledby={`${id}-z`} className="mt-3 rounded-2xl bg-warn-soft p-4 text-warn-ink">
-              <p id={`${id}-z`} className="text-sm font-semibold">
-                Zmazať zostavu „{zostava.nazov}“ natrvalo?
-              </p>
-              <p className="mt-1 text-sm">Zákazky, do ktorých sa pridala, sa nezmenia – sú v nich bežné položky. Ak ju chcete iba skryť, zrušte „Aktívna“.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" autoFocus onClick={() => void zmaz()}>
-                  Zmazať natrvalo
-                </Button>
-                <Button variant="plain" size="sm" onClick={() => setZmazat(false)}>
-                  Nechať
-                </Button>
-              </div>
-            </div>
+            // Nechať aj Esc zavrú iba potvrdenie (nie panel) a vrátia focus na „Zmazať“
+            <Potvrdenie
+              otazka={`Zmazať zostavu „${zostava.nazov}“ natrvalo?`}
+              popis="Zákazky, do ktorých sa pridala, sa nezmenia – sú v nich bežné položky. Ak ju chcete iba skryť, zrušte „Aktívna“."
+              onZrus={() => setZmazat(false)}
+              navrat={() => zmazatRef.current}
+              triedaOtazky="wrap-break-word"
+              className="mt-3"
+            >
+              <Button size="sm" autoFocus onClick={() => void zmaz()}>
+                Zmazať natrvalo
+              </Button>
+              <Button variant="plain" size="sm" onClick={() => setZmazat(false)}>
+                Nechať
+              </Button>
+            </Potvrdenie>
           )}
         </section>
 
