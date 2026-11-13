@@ -78,6 +78,8 @@ describe('upratovanie databázy', () => {
   })
 
   it('skript db:uprac --test beží ako samostatný proces a vypíše počty', async () => {
+    // skript počíta so skutočným časom: dávky predchádzajúceho testu (k pevnému TERAZ) by časom tiež boli „staré“
+    await db().delete(ulozenaDavka)
     await davka(new Date(Date.now() - (DNI_DAVKY + 5) * DEN))
     const { stdout } = await promisify(execFile)(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'scripts/db/uprac.ts', '--test'], {
       env: { ...process.env, DATABASE_URL_TEST: process.env.DATABASE_URL_TEST },
