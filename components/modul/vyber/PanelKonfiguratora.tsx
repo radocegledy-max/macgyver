@@ -1,11 +1,9 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from '@/components/shell/pozadie'
 import { Icon } from '@/components/ui/Icon'
-import { useAnime } from '@/lib/anim/useAnime'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import type { Skupina } from '@/lib/kalkulacia'
 
@@ -46,19 +44,7 @@ function Okno({ nadtitul, nadpis, podnadpis, skupina, onZavri, pata, children, r
     zavri.current = onZavri
   }, [onZavri])
 
-  const { ref } = useAnime<HTMLElement>(({ koren: panel }) => {
-    utils.set(panel, { opacity: 0, x: 36 })
-    animate(panel, {
-      opacity: 1,
-      x: 0,
-      duration: 240,
-      ease: 'outCubic',
-      onComplete: () => {
-        panel.style.opacity = ''
-        panel.style.transform = ''
-      },
-    })
-  }, [])
+  const ref = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
     const predtym = document.activeElement instanceof HTMLElement ? document.activeElement : null

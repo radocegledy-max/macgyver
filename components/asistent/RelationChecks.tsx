@@ -5,7 +5,7 @@ import { useAsistent } from './AsistentKontext'
 
 /** Kruh stavu (Main:1836): ✓ splnené, ! chýba. Tmavý text na jantárovej aj v tmavom režime (rozbor §3.10). */
 const ikona = (ok: boolean) =>
-  cx('grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold', ok ? 'bg-profit-soft text-profit' : 'bg-warn text-[#12141C]')
+  cx('grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold', ok ? 'bg-profit-soft text-profit' : 'bg-warn-soft text-warn-ink')
 
 /**
  * Kontrola súvislostí (Main:804–815): pravidlá v kóde (`lib/ai/suvislosti.ts` – v Stavbe stierkovanie → penetrácia,

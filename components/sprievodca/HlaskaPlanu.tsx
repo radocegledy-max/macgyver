@@ -1,10 +1,8 @@
 'use client'
 
-import { animate } from 'animejs'
 import { useEffect, useState } from 'react'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { useAnime } from '@/lib/anim/useAnime'
 import { useVratenie, zrusVratenie } from '@/lib/sprievodca/vratenie'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 
@@ -33,12 +31,6 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
   }, [nasa, stav, zmeny])
 
   const viditelna = (nasa && upravy) || stav !== null
-  const { ref } = useAnime<HTMLDivElement>(
-    ({ koren }) => {
-      if (viditelna) animate(koren, { opacity: [0, 1], y: [8, 0], duration: 220, ease: 'outCubic' })
-    },
-    [viditelna],
-  )
 
   async function spat() {
     if (!vratenie) return
@@ -63,9 +55,8 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
   return (
     <div role="status" data-rz="hlaska-planu" data-stav={stav?.druh ?? (viditelna ? 'zalozene' : undefined)}>
       {viditelna && (
-        <div className="mx-auto max-w-[1400px] px-4 pt-4 md:px-6 xl:px-10 xl:pt-6">
+        <div className="mx-auto max-w-obsah px-4 pt-6 md:px-6">
           <div
-            ref={ref}
             className={cx(
               'flex flex-wrap items-center gap-x-3 rounded-xl px-3 py-1 text-sm font-medium',
               stav?.druh === 'chyba' ? 'bg-error-soft text-error' : 'bg-profit-soft text-profit',

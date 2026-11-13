@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useId, useState } from 'react'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { upravMernuJednotku, zmazMernuJednotku, zalozMernuJednotku, zoradMerneJednotky, zoznamMernychJednotiek } from '@/lib/sprava/akcie'
 import type { MernaJednotka } from '@/lib/sprava/typy'
 import { mernaJednotkaSchema } from '@/lib/sprava/vstupy'

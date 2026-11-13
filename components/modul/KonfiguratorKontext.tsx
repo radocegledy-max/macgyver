@@ -1,6 +1,5 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import {
   createContext,
   use,
@@ -15,7 +14,6 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
-import { useAnime } from '@/lib/anim/useAnime'
 import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { polozkySUpozornenim, predvoleneOtvoreneSekcie, type PoleUpozornenia } from '@/lib/konfigurator/modul'
@@ -157,9 +155,8 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
   const indexBezMnozstva = useRef(0)
   const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
 
-  // koreň obsahu a jeho animácie (rozbalenie, zvýraznenie riadku); nábeh `[data-rise]` pri otvorení robí rám
-  // (zdieľaný prechod z dlaždice, lib/anim/useSharedTransition)
-  const { ref: korenRef, spusti } = useAnime<HTMLDivElement>(() => {}, [])
+  // koreň obsahu konfigurátora (skoky na riadok, hľadanie polí) – bez animácií (Koncept 3 §2)
+  const korenRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const zoznam = casovace.current
@@ -198,35 +195,22 @@ export function KonfiguratorProvider({ kod, pohlad: pociatocnyPohlad = 'konfigur
     [obchod, kod, vykonaj],
   )
 
-  const animujRozbalenie = useCallback(
-    (prvok: Element) => {
-      spusti(() => {
-        animate(prvok, {
-          opacity: [0, 1],
-          y: [-8, 0],
-          duration: 220,
-          ease: 'outCubic',
-          onComplete: (a) => utils.cleanInlineStyles(a),
-        })
-      })
-    },
-    [spusti],
-  )
+  /** Rozbalenie sekcie – od Konceptu 3 bez animácie (ostáva kvôli volajúcim). */
+  const animujRozbalenie = useCallback((prvok: Element) => {
+    void prvok
+  }, [])
 
-  /** Zvýraznenie riadku (Main:1652–1658): obrys 3 px farbou skupiny na 1 100 ms a mierne „pulznutie“. */
+  /** Zvýraznenie riadku po skoku: obrys 2 px akcentom na 1 100 ms (bez „pulznutia“ – Koncept 3 §2). */
   const blikni = useCallback(
     (riadok: HTMLElement) => {
-      riadok.style.outline = '3px solid var(--g)'
-      riadok.style.outlineOffset = '-3px'
+      riadok.style.outline = '2px solid var(--color-accent)'
+      riadok.style.outlineOffset = '-2px'
       neskor(() => {
         riadok.style.outline = ''
         riadok.style.outlineOffset = ''
       }, 1100)
-      spusti(() => {
-        animate(riadok, { scale: [1, 1.012, 1], duration: 300, ease: 'outCubic', onComplete: (a) => utils.cleanInlineStyles(a) })
-      })
     },
-    [neskor, spusti],
+    [neskor],
   )
 
   const skoc = useCallback(

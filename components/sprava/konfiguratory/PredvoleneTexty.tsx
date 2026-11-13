@@ -8,7 +8,7 @@ import { posun, textPoradia, type Smer } from '@/components/sprava/ciselniky/por
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, NB } from '@/lib/kalkulacia/format'
 import { MAX_POZNAMOK, MAX_SPLATOK } from '@/lib/sprava/vstupy'

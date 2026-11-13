@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Button } from '@/components/ui/Button'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { Chip } from '@/components/ui/Chip'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { fcislo, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { udajePolozky } from '@/lib/konfigurator/udaje'
 import { TRASY } from '@/lib/moduly'

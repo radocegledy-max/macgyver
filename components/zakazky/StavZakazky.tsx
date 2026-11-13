@@ -8,7 +8,8 @@ import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { upravZakazku } from '@/lib/data/zakazky'
 import type { StavZakazky } from '@/lib/db/typy'
 import { nazovStavu, potvrdenieStavu, STAVY_ZAKAZKY, tonStavu, type PotvrdenieStavu } from '@/lib/pohlady/evidencia'
-import { Stitok, type Hlasenie } from './spolocne'
+import { type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Stitok } from './spolocne'
 
 /** Štítok stavu zákazky (Rozpracovaná neutrálne, Odoslaná … Realizácia farbou skupiny, Ukončená ako hotové). */
 export function StitokStavu({ stav }: { stav: StavZakazky }) {

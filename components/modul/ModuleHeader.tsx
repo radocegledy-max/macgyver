@@ -20,7 +20,7 @@ export type ModuleHeaderProps = {
  * Hlavička konfigurátora (Main:374–406): ikona modulu na ploche skupiny, „Konfigurátor NN · skupina“,
  * názov (`h1`), stavový štítok a živé súčty modulu z enginu. Súčty sú pri všetkých 18 moduloch
  * (v dizajne iba pri Stavbe – zadanie ich chce všade); Zhrnutie (modul 19) ich nemá.
- * `[data-rise]` = nábeh obsahu pri zdieľanom prechode; `hdr-icon` = cieľ letiacej ikony.
+ * Koncept 3: tichá plocha ikony, nadpis 30 px, bez bodiek a tieňov (obrazovku prestavia ďalšie fázy).
  */
 export function ModuleHeader({ hlavicka, naDalsiuSUpozornenim }: ModuleHeaderProps) {
   const { stav, sucty } = hlavicka
@@ -28,7 +28,7 @@ export function ModuleHeader({ hlavicka, naDalsiuSUpozornenim }: ModuleHeaderPro
     // role="none": <header> mimo sekčného obsahu by bol druhý „banner“ vnorený v prekrytí (axe landmark-banner-is-top-level)
     <header data-rise role="none" className="mt-8 rounded-3xl bg-card p-5 elev-card @lap:flex @lap:items-center @lap:gap-8 @lap:p-6">
       <div className="flex min-w-0 flex-1 items-center gap-4 @tab:gap-6">
-        <span className="relative block size-24 shrink-0 rounded-[20px] bg-(--g-soft) dots-g @tab:size-[132px]">
+        <span className="relative block size-20 shrink-0 rounded-card bg-card-2 @tab:size-24">
           {/* eslint-disable-next-line @next/next/no-img-element -- izometrická ikona 512 px z public/assets, cieľ letiacej ikony */}
           <img
             data-rz="hdr-icon"
@@ -37,15 +37,15 @@ export function ModuleHeader({ hlavicka, naDalsiuSUpozornenim }: ModuleHeaderPro
             width={512}
             height={512}
             decoding="async"
-            className="absolute -top-7 left-1/2 h-[128%] w-auto max-w-none -translate-x-1/2 object-contain drop-shadow-[0_14px_14px_rgb(22_26_45/0.18)]"
+            className="absolute inset-0 m-auto size-[72px] object-contain"
           />
         </span>
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-(--g-ink)">{hlavicka.nadtitul}</p>
+          <p className="text-sm font-semibold text-ink-2">{hlavicka.nadtitul}</p>
           {/* wrap-break-word: dlhé jednoslovné názvy („Elektrospotrebiče“) pri 390 px nepretečú z karty; kratšie bez zmeny */}
           <h1
             id={ID_NADPISU_MODULU}
-            className="mt-1 font-display text-[28px] font-extrabold leading-9 tracking-tight wrap-break-word @tab:text-[34px] @tab:leading-[42px] @desk:text-[40px] @desk:leading-[48px]"
+            className="mt-1 text-[30px] font-bold leading-[1.2] tracking-[-0.01em] wrap-break-word"
           >
             {hlavicka.nazov}
           </h1>

@@ -1,11 +1,8 @@
 'use client'
 
-import { animate, utils } from 'animejs'
-import { useEffect, useLayoutEffect, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { AiTag } from '@/components/ui/AiTag'
 import { Icon } from '@/components/ui/Icon'
-import { useAnime } from '@/lib/anim/useAnime'
-import { vycisti } from './anim'
 import { useAsistent } from './AsistentKontext'
 import { CommandLine } from './CommandLine'
 import { PriceSuggestions } from './PriceSuggestions'
@@ -15,12 +12,13 @@ import { WarningList } from './WarningList'
 const FOKUSOVATELNE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Panel „Asistent a kontrola“ (Main:750–832). Od 768 px vysúvací panel vpravo (460 px, `inset-y-3 right-3`), ktorý
- * prekrýva časť obsahu, ale konfigurátor vedľa neho ostáva ovládateľný – nemodálny dialóg (aj „Ukázať riadok“ funguje pri
- * otvorenom paneli). Pod 768 px prekrýva celé prekrytie – modálny dialóg: obsah pod ním je `inert` a Tab neopustí panel.
+ * Panel „Asistent a kontrola“ (otvára ho tlačidlo „Asistent“ v hornej lište, Koncept 3 §3). Od 768 px panel pri pravom
+ * okraji okna (460 px, `inset-y-3 right-3`, pevný), ktorý prekrýva časť obsahu, ale konfigurátor vedľa neho ostáva
+ * ovládateľný – nemodálny dialóg (aj „Ukázať riadok“ funguje pri otvorenom paneli). Pod 768 px cez celé okno – modálny
+ * dialóg: obsah pod ním je `inert` a Tab neopustí panel.
  *
- * Otvorenie: opacity 0 → 1, x 36 → 0, 240 ms `outCubic` (Main:1685); focus do príkazového poľa. Zatvorenie (krížik,
- * Esc) vráti focus na tlačidlo „Asistent a kontrola“.
+ * Bez nábehu (Koncept 3 §2); focus do príkazového poľa. Zatvorenie (krížik, Esc) vráti focus na tlačidlo „Asistent“
+ * v lište.
  */
 export function AssistantPanel() {
   const { otvoreny, zavri, modalny, prikazRef } = useAsistent()
@@ -29,11 +27,7 @@ export function AssistantPanel() {
 }
 
 function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => void; prikazRef: ReturnType<typeof useAsistent>['prikazRef'] }) {
-  const { ref } = useAnime<HTMLElement>(({ koren }) => {
-    utils.set(koren, { opacity: 0, x: 36 })
-    // po nábehu inline štýly preč (Main:1685) – `cleanInlineStyles` by vrátil skrytý stav z `utils.set`
-    animate(koren, { opacity: 1, x: 0, duration: 240, ease: 'outCubic', onComplete: () => vycisti(koren) })
-  }, [])
+  const ref = useRef<HTMLElement>(null)
 
   // focus do príkazového poľa pri otvorení (Main:1686)
   useLayoutEffect(() => {
@@ -74,10 +68,10 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
       aria-modal={modalny || undefined}
       aria-label="Asistent a kontrola"
       onKeyDown={naKlaves}
-      className="absolute inset-0 z-20 flex flex-col bg-card elev-pop @tab:inset-y-3 @tab:left-auto @tab:right-3 @tab:w-[460px] @tab:rounded-3xl"
+      className="fixed inset-0 z-50 flex flex-col bg-card elev-pop @tab:inset-y-3 @tab:left-auto @tab:right-3 @tab:w-[460px] @tab:rounded-card"
     >
       <header className="flex items-center gap-3 px-5 pb-3 pt-5">
-        <h2 className="font-display text-xl font-bold tracking-tight">Asistent a kontrola</h2>
+        <h2 className="text-lg font-bold">Asistent a kontrola</h2>
         <AiTag />
         <button
           type="button"

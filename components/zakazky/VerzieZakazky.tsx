@@ -11,7 +11,8 @@ import { eur } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import { pohladPorovnania, riadkyVerzii, type KartaZakazky, type PohladPorovnania, type RiadokVerzie } from '@/lib/pohlady/zakazky'
 import { PorovnanieVerzii } from './PorovnanieVerzii'
-import { RiadokStavu, Stitok, type Hlasenie } from './spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Stitok } from './spolocne'
 
 const SELECT = 'h-11 rounded-xl bg-card-2 px-3 text-sm font-medium'
 

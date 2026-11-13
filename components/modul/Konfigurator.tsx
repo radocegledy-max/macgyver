@@ -18,7 +18,6 @@ import { SectionCard } from './SectionCard'
 import { ModulBezSekcii, PridatSekciu, useSpravaSekcii } from './SpravaSekcii'
 import { StavUkladania } from './StavUkladania'
 import { TermCard } from './TermCard'
-import { UndoButton } from './UndoButton'
 import { UpozorneniePrirazky } from './UpozorneniePrirazky'
 import { ViewToggle } from './ViewToggle'
 import { VymeryBytu } from './VymeraChip'
@@ -39,8 +38,8 @@ function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
 }
 
 /**
- * Konfigurátor modulu – všetko pod hlavičkou (R49 – rovnaký pre všetkých 18 modulov): lišta s prirážkou, pohľadom
- * (Konfigurátor · Tabuľka · Pre klienta, KONCEPT-2 §3) a Späť; stav ukladania; potom zvolený pohľad – výber
+ * Konfigurátor modulu – všetko pod hlavičkou (R49 – rovnaký pre všetkých 18 modulov): lišta s prirážkou a pohľadom
+ * (Konfigurátor · Tabuľka · Pre klienta, KONCEPT-2 §3) – Vrátiť zmenu je v hornej lište; stav ukladania; potom zvolený pohľad – výber
  * z cenníka (`PohladKonfigurator`, predvolený), mriežka (`Tabulka`, vzor „1 · Stavba – práca“, Main:408–622) alebo
  * náhľad pre klienta. Musí byť vnútri `KonfiguratorProvider`.
  */
@@ -55,7 +54,7 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
 
   return (
     <div ref={korenRef} data-rz="konfigurator" data-modul={kod} data-pohlad={pohlad} data-pripravene={pripravene || undefined}>
-      {/* v Konfigurátore od 1 280 px je prepínač a Späť v riadku s „Rozcestník“ (ListaHore), prirážka v súhrne */}
+      {/* v Konfigurátore od 1 280 px je prepínač v riadku s „Rozcestník“ (ListaHore), prirážka v súhrne */}
       <div
         data-rise
         className={cx(
@@ -68,7 +67,6 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
           <MarkupControl />
         </div>
         <ViewToggle />
-        <UndoButton />
       </div>
       <StavUkladania />
       {pohlad !== 'klient' && <UpozorneniePrirazky />}
@@ -92,7 +90,7 @@ export function Konfigurator({ nahladPreKlienta }: KonfiguratorProps) {
 }
 
 /**
- * Prepínač pohľadu a Späť v riadku s tlačidlom „Rozcestník“ – iba v pohľade Konfigurátor od 1 280 px (lišta modulu tam
+ * Prepínač pohľadu v riadku s odkazom „Rozcestník“ – iba v pohľade Konfigurátor od 1 280 px (lišta modulu tam
  * nemá prirážku, tá je v súhrne); hlavička modulu ostáva podľa dizajnu a cenník je bez posúvania vidno vyššie.
  * V Tabuľke a v Pre klienta ostáva lišta pod hlavičkou ako v dizajne.
  */
@@ -102,7 +100,6 @@ export function ListaHore() {
   return (
     <div data-rz="lista-hore" className="ml-auto hidden items-center gap-1 rounded-2xl bg-card p-1 elev-card @desk:flex">
       <ViewToggle />
-      <UndoButton />
     </div>
   )
 }

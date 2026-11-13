@@ -11,10 +11,9 @@ import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { UpravaZakazky } from '@/components/zakazky/UpravaZakazky'
 import { VydanePonuky } from '@/components/zakazky/VydanePonuky'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { eur } from '@/lib/kalkulacia/format'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
@@ -274,7 +273,6 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const odoslat = useRef<HTMLButtonElement>(null)
   // úprava klienta otvorená (s poľom, na ktoré ide focus – „Doplniť“ v kontrole hlavičky)
   const [uprava, setUprava] = useState<false | 'nazov' | 'meno' | 'adresa'>(false)
-  const { ref } = useNabehStranky<HTMLDivElement>()
   // po odoslaní ide focus na pruh odoslanej verzie (tlačidlo „Odoslať a uzamknúť“ zmizne)
   const pruh = useRef<HTMLDivElement>(null)
   const fokusNaPruh = useRef(false)
@@ -388,14 +386,14 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   )
 
   return (
-    <div ref={ref} data-rz="ponuka">
+    <div data-rz="ponuka">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink-2">
             Zákazka {h.zakazka} · verzia {verzia.cislo}
             {verzia.uzamknuta && <span className="font-semibold text-warn-ink"> · odoslaná</span>}
           </p>
-          <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Ponuka pre klienta</h1>
+          <h1 className="mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]">Ponuka pre klienta</h1>
           <p className="mt-2 text-sm text-ink-2" data-rz="pocet-v-ponuke">
             {textPoctuVPonuke(obsah.vPonuke)} · spolu {eur(obsah.sucty.sDph)} s DPH
           </p>

@@ -135,7 +135,7 @@ describe('predmet a riadok histórie', () => {
         nova: '14',
       }),
     )
-    expect(r).toMatchObject({ kedy: '12. 11. 2026 o 21:05', kto: 'Eva Nováková', zdroj: 'AI', spatZnova: 'Späť', co: 'Upravená položka', pole: 'Množstvo', predmet: null })
+    expect(r).toMatchObject({ kedy: '12. 11. 2026 o 21:05', kto: 'Eva Nováková', zdroj: 'AI', spatZnova: 'Vrátená zmena', co: 'Upravená položka', pole: 'Množstvo', predmet: null })
     expect(r.zakazka).toEqual({ id: 'z1', text: '2026-004 · Byt Ružinov · verzia 2' })
     expect([t(r.stara), t(r.nova)]).toEqual(['12,5', '14'])
   })

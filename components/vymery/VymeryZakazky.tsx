@@ -10,7 +10,6 @@ import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { Icon } from '@/components/ui/Icon'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { cisloNaDveMiesta, modulPodlaKodu, TRASY } from '@/lib/moduly'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { zapisBunku, type Operacia } from '@/lib/operacie'
 import { popisZakazky } from '@/lib/pohlady/rozcestnik'
 import {
@@ -68,7 +67,6 @@ export function VymeryZakazky() {
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
   const vysledok = useVysledok((v) => v)
   const karty = useMemo(() => pohladVymer(rozpocet, vysledok), [rozpocet, vysledok])
-  const { ref } = useNabehStranky<HTMLDivElement>()
   useKlavesyHistorie()
   const navrat = navratZAdresy(useSearchParams())
 
@@ -85,7 +83,7 @@ export function VymeryZakazky() {
   const otvorPolozku = (p: PolozkaVymery) => skocNaPolozku(p.modul, p.id)
 
   return (
-    <div ref={ref}>
+    <div>
       {navrat && (
         <div className="mb-5">
           {navrat.zostava ? (
@@ -125,7 +123,7 @@ export function VymeryZakazky() {
         </div>
       )}
       <p className="text-sm font-medium text-ink-2">Zákazka {zakazka ? popisZakazky(zakazka) : ''}</p>
-      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Výmery zákazky</h1>
+      <h1 className="mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]">Výmery zákazky</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
         Po zmene výmery sa množstvá aj sumy naviazaných položiek prepočítajú. Odvodené výmery sú výraz z ostatných.
       </p>

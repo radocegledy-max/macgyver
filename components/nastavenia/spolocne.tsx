@@ -9,7 +9,7 @@ import { cx } from '@/components/ui/cx'
 
 export const KARTA_SPRAVY = 'rounded-3xl bg-card p-5 elev-card md:p-6'
 export const NADPIS_KARTY = 'font-display text-lg font-bold tracking-tight'
-export const NADPIS_STRANKY = 'mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]'
+export const NADPIS_STRANKY = 'mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]'
 
 /** Box poľa; focus sa kreslí okolo celého boxu (ako polia Môj účet), nie okolo vnútorného `input`. */
 const BOX =

@@ -1,13 +1,11 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/Icon'
 import { Kbd } from '@/components/ui/Kbd'
 import { cx } from '@/components/ui/cx'
-import { useAnime } from '@/lib/anim/useAnime'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { filtrujPaletu, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from '@/lib/paleta'
 import { useStavPalety } from './PaletaProvider'
@@ -49,12 +47,6 @@ function OknoPalety({
   const vsetky = useMemo(() => [...zaklad, ...doplnkove], [zaklad, doplnkove])
   const vysledky = useMemo(() => filtrujPaletu(vsetky, dopyt), [vsetky, dopyt])
   const idPolozky = (i: number) => `${id}-p${i}`
-
-  // otvorenie: opacity 0 → 1, y −12 → 0, scale 0,98 → 1, 200 ms outCubic (Main:1392)
-  const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
-    utils.set(koren, { opacity: 0, y: -12, scale: 0.98 })
-    animate(koren, { opacity: 1, y: 0, scale: 1, duration: 200, ease: 'outCubic' })
-  }, [])
 
   // pozadie je počas palety nedostupné (čítačka, Tab, testy si jej combobox nepletú s výbermi stránky); pri zatvorení
   // sa odblokuje hneď – zatvorenie vracia focus na prvok pod paletou a akcia (skok na položku) ho dáva do stránky ešte
@@ -111,8 +103,8 @@ function OknoPalety({
   }
 
   return (
-    <div {...{ [ATRIBUT_VRSTVY]: '' }} className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-4 pt-[10vh]" onMouseDown={naPozadie}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label="Hľadať" className="w-full max-w-xl overflow-hidden rounded-3xl bg-card elev-pop">
+    <div {...{ [ATRIBUT_VRSTVY]: '' }} className="fixed inset-0 z-[70] flex items-start justify-center bg-[rgb(18_20_28/0.45)] p-4 pt-[10vh]" onMouseDown={naPozadie}>
+      <div role="dialog" aria-modal="true" aria-label="Hľadať" className="w-full max-w-xl overflow-hidden rounded-card bg-card elev-pop">
         <label className="flex items-center gap-3 px-5">
           <Icon name="hladat" size={20} className="shrink-0 text-ink-3" />
           <span className="sr-only">{POPIS}</span>
@@ -151,7 +143,7 @@ function OknoPalety({
                 i === aktivna ? 'bg-card-2 font-semibold' : 'hover:bg-card-2',
               )}
             >
-              <span className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-(--g-ink) px-1.5 text-xs font-bold text-card num">
+              <span className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-card px-1.5 text-xs font-bold text-ink-2 ramik num">
                 {p.tag}
               </span>
               <span className="min-w-0 flex-1 truncate">{p.nazov}</span>

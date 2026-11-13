@@ -115,7 +115,7 @@ export function PohladKonfigurator() {
     const sekcieNovych = v.polozky.flatMap((id) => r?.polozky.find((p) => p.id === id)?.sekciaId ?? [])
     const ciel = hlavnaSekcia(sekcieNovych)
     const kolko = v.pocet > 1 ? ` (${v.pocet}×)` : ''
-    const text = `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}. Späť (Ctrl Z) ju vráti celú.`
+    const text = `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}. Vrátiť zmenu (Ctrl Z) ju vráti celú.`
     // panel sa zavrie (focus sa vráti na kartu zostavy); ak v aktívnom kroku nič nepribudlo, otvorí sa krok, kam
     // pribudlo najviac položiek
     flushSync(() => nastavZostavu(null))

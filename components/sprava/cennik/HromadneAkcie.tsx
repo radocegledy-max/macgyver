@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { klucSekcie } from '@/lib/cennik'
 import { fd, mjL, plural } from '@/lib/kalkulacia/format'
 import { archivujPolozkyCennika, presunDoSekcie, zmenCenyOPercento } from '@/lib/sprava/akcie'

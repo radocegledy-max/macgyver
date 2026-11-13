@@ -4,8 +4,7 @@ import { useId, useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { PoleSpravy, TextSpravy } from '@/components/sprava/ciselniky/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { udajeNastaveni } from '@/lib/data/nastavenia'
 import type { NastaveniaAplikacie as Nastavenia } from '@/lib/nastavenia/vstupy'
 import { obrazovkaSpravy, textPravidielCien, trasaSpravy } from '@/lib/pohlady/sprava'
@@ -32,11 +31,10 @@ export type FirmaAPonukaProps = {
  */
 export function FirmaAPonuka({ nastavenia: pociatocne, texty, ukazkovePdf }: FirmaAPonukaProps) {
   const [nastavenia, setNastavenia] = useState(pociatocne)
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const zmenene = [formatujCas(nastavenia.zmenene.kedy), nastavenia.zmenene.kto].filter(Boolean).join(' · ')
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('firma')}
         pod={zmenene ? <p className="mt-3 text-xs text-ink-3">Naposledy zmenené {zmenene}</p> : null}

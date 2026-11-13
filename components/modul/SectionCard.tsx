@@ -5,7 +5,6 @@ import { flushSync } from 'react-dom'
 import { Badge } from '@/components/ui/Badge'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
-import { useRoll } from '@/lib/anim/useRoll'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie } from '@/lib/kalkulacia'
 import { eur, pct, plural } from '@/lib/kalkulacia'
 import { stitokBezCeny } from '@/lib/konfigurator/riadok'
@@ -35,9 +34,8 @@ export type SectionCardProps = {
 
 /** Suma, ktorá sa pri zmene pretočí (280 ms) a zasvieti farbou skupiny (Main:1095–1111). */
 function RolovanaSuma({ hodnota, className }: { hodnota: Cislo; className: string }) {
-  const ref = useRoll<HTMLSpanElement>(hodnota, eur)
   return (
-    <span ref={ref} className={className}>
+    <span className={className}>
       {eur(hodnota)}
     </span>
   )

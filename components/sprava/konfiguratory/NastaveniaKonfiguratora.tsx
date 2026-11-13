@@ -10,8 +10,7 @@ import { PoleSpravy, TextSpravy } from '@/components/sprava/ciselniky/spolocne'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { ikonaModulu } from '@/lib/assety'
 import { pct, plural } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
@@ -60,7 +59,6 @@ export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: t
 export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, cennik, zostavy }: NastaveniaKonfiguratoraProps) {
   const id = useId()
   const router = useRouter()
-  const { ref } = useNabehStranky<HTMLDivElement>()
   // zo servera po každom zápise (revalidatePath) aj po „Načítať znova“; lokálne hneď z odpovede zápisu
   const [nastavenie, setNastavenie] = useStavZoServera(detail.nastavenie)
   const [sablony, setSablony] = useStavZoServera(pociatocneSablony)
@@ -77,7 +75,7 @@ export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, ce
   const zmenene = n.zmenene ? [formatujCas(n.zmenene.kedy), n.zmenene.kto].filter(Boolean).join(' · ') : ''
 
   return (
-    <div ref={ref} data-g={n.skupina}>
+    <div data-g={n.skupina}>
       {/* nadpis: obrázok a číslo ako na dlaždici, názov (nemení sa), návrat na zoznam */}
       <p className="text-sm font-medium text-ink-2">
         <Link href={trasaSpravy('konfiguratory')} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl underline-offset-2 hover:underline" data-rz="spat-na-zoznam">
@@ -87,7 +85,7 @@ export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, ce
       </p>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          <span aria-hidden="true" className={cx('relative grid size-20 shrink-0 place-items-center rounded-3xl bg-(--g-soft) dots-g', n.skryty && 'opacity-60 grayscale')}>
+          <span aria-hidden="true" className={cx('relative grid size-20 shrink-0 place-items-center rounded-3xl bg-card-2', n.skryty && 'opacity-60 grayscale')}>
             {/* eslint-disable-next-line @next/next/no-img-element -- izometrická ikona dlaždice z public/assets (R15) */}
             <img src={ikonaModulu(n.cislo)} alt="" width={512} height={512} decoding="async" className="h-16 w-auto object-contain" />
           </span>

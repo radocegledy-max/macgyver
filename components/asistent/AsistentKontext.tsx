@@ -212,7 +212,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (otvoreny || !vratitFokus.current) return
     vratitFokus.current = false
-    fabRef.current?.focus({ preventScroll: true })
+    // tlačidlo „Asistent“ v hornej lište (plávajúce tlačidlo Koncept 3 zrušil; `fabRef` ostáva pre prípadné iné tlačidlo)
+    ;(fabRef.current ?? document.querySelector<HTMLElement>('[data-rz="asistent"]'))?.focus({ preventScroll: true })
   }, [otvoreny])
 
   // Pre klienta zavrie panel (Main:1845) – úprava stavu počas vykreslenia pri zmene zobrazenia

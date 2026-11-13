@@ -419,7 +419,7 @@ export type RiadokHistorie = {
   kto: string
   /** „AI“, „import“, „systém“; ručná zmena null */
   zdroj: string | null
-  /** „Späť“ / „Znova“ (vrátenie zmeny) */
+  /** „Vrátená zmena“ / „Zopakovaná zmena“ (tlačidlo Vrátiť zmenu / Znova) */
   spatZnova: string | null
   /** zákazka s odkazom; `id` null = zákazka už neexistuje; celé null = zmena Správy (mimo zákaziek) */
   zakazka: { id: string | null; text: string } | null
@@ -444,7 +444,7 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
     kto: z.kto?.meno ?? (z.zdroj === 'import' ? 'Import' : 'Systém'),
     // bez používateľa je zdroj už v mene („Systém“, „Import“)
     zdroj: z.kto ? ZDROJE[z.zdroj] : null,
-    spatZnova: z.spatZnova === 'spat' ? 'Späť' : z.spatZnova === 'znova' ? 'Znova' : null,
+    spatZnova: z.spatZnova === 'spat' ? 'Vrátená zmena' : z.spatZnova === 'znova' ? 'Zopakovaná zmena' : null,
     zakazka: z.zakazka
       ? {
           id: z.zakazka.id,

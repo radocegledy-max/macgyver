@@ -2,7 +2,7 @@
 
 import { useTema } from '@/components/shell/ThemeProvider'
 
-/** Prepínač svetlý ↔ tmavý režim (Main.dc.html, TopBar: ThemeToggle). */
+/** Prepínač svetlý ↔ tmavý režim na obrazovkách prihlásenia (v aplikácii je voľba v ponuke účtu). */
 export function PrepinacTemy() {
   const { tema, prepni } = useTema()
   const tmava = tema === 'dark'
@@ -12,7 +12,7 @@ export function PrepinacTemy() {
       onClick={prepni}
       aria-label={tmava ? 'Prepnúť na svetlý režim' : 'Prepnúť na tmavý režim'}
       aria-pressed={tmava}
-      className="grid size-11 shrink-0 place-items-center rounded-2xl bg-card text-ink-2 elev-card"
+      className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
     >
       {tmava ? (
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

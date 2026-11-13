@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import type { PrehladSpotreby } from '@/lib/data/jadro/nastavenia'
 import type { StavAiNastaveni } from '@/lib/data/nastavenia'
 import type { NastaveniaAplikacie as Nastavenia } from '@/lib/nastavenia/vstupy'
@@ -24,11 +23,10 @@ export type NastaveniaAiProps = {
 export function NastaveniaAi({ nastavenia: pociatocne, ai: pociatocnaAi, spotreba }: NastaveniaAiProps) {
   const [nastavenia, setNastavenia] = useState(pociatocne)
   const [ai, setAi] = useState(pociatocnaAi)
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const zmenene = [formatujCas(nastavenia.zmenene.kedy), nastavenia.zmenene.kto].filter(Boolean).join(' · ')
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('ai')}
         pod={zmenene ? <p className="mt-3 text-xs text-ink-3">Naposledy zmenené {zmenene}</p> : null}

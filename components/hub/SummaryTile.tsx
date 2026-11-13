@@ -1,70 +1,28 @@
-'use client'
-
-import { useRouter } from 'next/navigation'
-import type { Skupina } from '@/lib/moduly'
-import { jeObycajnyKlik } from './ModuleTile'
-import { useNaklopenie } from './useNaklopenie'
+import Link from 'next/link'
 
 export type SummaryTileProps = {
   href: string
   ikona: string
-  /** obyčajný klik a Enter – otvorí Zhrnutie zdieľaným prechodom z dlaždice („modul 19“) */
-  onOtvor: (zdroj: HTMLElement) => void
-  onZvyrazni: (skupina: Skupina | null) => void
 }
 
 /**
- * Tmavá dlaždica-akcia Zhrnutie (Main:182–200) bez súm (Koncept 2 §7.1): „Súhrn zákazky“, názov a jedna veta, čo
- * v Zhrnutí je. Od 1 024 px cez dva stĺpce. Odkaz s prístupným názvom z viditeľného textu (R44, WCAG 2.5.3);
- * zdieľaný prechod dlaždica → prekrytie ostáva.
+ * Dlaždica-akcia Zhrnutie na konci rozcestníka (DOČASNE – Zhrnutie ako stránka zaniká, Koncept 3 §4.8): tichá plocha,
+ * „Súhrn zákazky“, názov a jedna veta. Odkaz s prístupným názvom z viditeľného textu (R44, WCAG 2.5.3).
  */
-export function SummaryTile({ href, ikona, onOtvor, onZvyrazni }: SummaryTileProps) {
-  const router = useRouter()
-  const { ref, ...udalosti } = useNaklopenie<HTMLAnchorElement>({
-    skupina: 'rezia',
-    farbaCisla: false,
-    onZvyrazni,
-    onZaujem: () => router.prefetch(href),
-  })
+export function SummaryTile({ href, ikona }: SummaryTileProps) {
   return (
-    <div data-bunka className="relative lg:col-span-2">
-      <a
-        ref={ref}
-        href={href}
-        data-tile="19"
-        data-g="rezia"
-        onClick={(e) => {
-          if (!jeObycajnyKlik(e)) return
-          e.preventDefault()
-          onOtvor(e.currentTarget)
-        }}
-        {...udalosti}
-        className="relative block h-full w-full rounded-3xl text-left [perspective:1000px]"
-      >
-        <span data-tilt className="relative flex h-full min-h-[260px] flex-col justify-between rounded-3xl bg-night p-6 text-night-ink elev-card [transform-style:preserve-3d]">
-          <span data-plate className="absolute inset-0 rounded-3xl opacity-25 dots-g [transform-style:preserve-3d]" />
-          <span data-float className="absolute -top-9 right-3 block h-[190px] [transform-style:preserve-3d] md:right-6 md:h-[230px]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- izometrická ikona 512 px z public/assets (R15) */}
-            <img
-              data-icon
-              src={ikona}
-              alt=""
-              width={512}
-              height={512}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-auto max-w-none object-contain drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]"
-            />
-          </span>
-          <span data-num className="relative block font-display text-sm font-bold opacity-80">
+    <div data-bunka className="relative">
+      <Link href={href} data-tile="19" className="flex h-full items-center gap-3 rounded-card bg-card-2 p-3 text-left transition-colors duration-150 hover:bg-card-3">
+        {/* eslint-disable-next-line @next/next/no-img-element -- ilustrácia z public/assets (R15) */}
+        <img data-icon src={ikona} alt="" width={72} height={72} loading="lazy" decoding="async" className="size-[72px] shrink-0 object-contain" />
+        <span className="min-w-0">
+          <span data-num className="block text-[13px] font-semibold text-ink-2">
             Súhrn zákazky
           </span>
-          <span className="relative block max-w-[17rem]">
-            <span className="block font-display text-[30px] font-extrabold leading-10 tracking-tight md:text-[36px] md:leading-[44px]">Zhrnutie</span>
-            <span className="mt-1 block text-sm opacity-80">Celá zákazka po konfigurátoroch a skupinách, DPH a exporty.</span>
-          </span>
+          <span className="block text-[15px] font-semibold">Zhrnutie</span>
+          <span className="mt-1 block text-[13px] leading-5 text-ink-2">Celá zákazka po konfigurátoroch a skupinách, DPH a exporty.</span>
         </span>
-      </a>
+      </Link>
     </div>
   )
 }

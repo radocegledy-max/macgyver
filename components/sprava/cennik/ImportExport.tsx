@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } fr
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { mjL, pct, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
 import type { NahladImportuCennika, RabatDodavatelaImportu, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'

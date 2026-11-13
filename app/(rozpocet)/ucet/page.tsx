@@ -45,7 +45,7 @@ export default async function StrankaUctu() {
           </>
         )}
       </p>
-      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Môj účet</h1>
+      <h1 className="mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]">Môj účet</h1>
       <div className="mt-8 grid items-start gap-4 lg:grid-cols-2">
         <div className="grid gap-4">
           <section aria-labelledby="ucet-udaje" className={KARTA}>

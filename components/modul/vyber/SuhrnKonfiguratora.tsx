@@ -5,7 +5,6 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
-import { useRoll } from '@/lib/anim/useRoll'
 import { eur, NB, plural, type Cislo } from '@/lib/kalkulacia'
 import { TRASY } from '@/lib/moduly'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
@@ -16,9 +15,8 @@ import { MarkupControl } from '../MarkupControl'
 const TRASA_PONUKY = TRASY.ponuka
 
 function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
-  const ref = useRoll<HTMLParagraphElement>(hodnota, eur)
   return (
-    <p ref={ref} className={className}>
+    <p className={className}>
       {eur(hodnota)}
     </p>
   )
@@ -143,7 +141,7 @@ export function SuhrnKonfiguratora() {
       className="hidden overflow-y-auto rounded-3xl bg-card p-5 elev-card [scrollbar-width:thin] @desk:sticky @desk:top-4 @desk:block"
     >
       <p className="text-[13px] text-ink-2">Predaj bez DPH</p>
-      <Suma hodnota={vm.predaj.zaokruhlene} className="font-display text-[34px] font-extrabold leading-10 tracking-tight num" />
+      <Suma hodnota={vm.predaj.zaokruhlene} className="text-[26px] font-bold leading-8 num" />
       <Link href={TRASA_PONUKY} className={buttonClass({ variant: 'primary', size: 'xl', className: 'mt-4' })}>
         Ponuka pre klienta
         <Icon name="sipkaVpravo" size={16} />
@@ -189,7 +187,7 @@ export function PasSuhrnu() {
   const vm = useVysledok((v) => v.moduly[kod])
   if (!vm) return null
   return (
-    <div className="sticky bottom-5 z-10 mt-6 mr-[68px] @tab:mr-[236px] @desk:hidden">
+    <div className="sticky bottom-5 z-10 mt-6 @desk:hidden">
       <section
         aria-label="Súhrn konfigurátora"
         className="flex items-center gap-x-3 gap-y-2 rounded-3xl bg-card px-4 py-3 elev-pop @tab:flex-wrap @tab:gap-x-4 @tab:px-5"

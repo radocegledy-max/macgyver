@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { upravZakazku } from '@/lib/data/zakazky'
-import { PoleFormulara, RiadokStavu, type Hlasenie } from './spolocne'
+import { Pole } from '@/components/ui/Pole'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 
 /**
  * Úprava názvu zákazky a údajov klienta (nad rámec dizajnu): polia v štýle Sprievodcu. Osobné údaje klienta
@@ -80,11 +81,11 @@ export function UpravaZakazky({
         </p>
       )}
       <div className={nadpis ? 'mt-3 grid gap-3 md:grid-cols-2' : 'grid gap-3 md:grid-cols-2'}>
-        <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus={fokus === 'nazov'} className="md:col-span-2" />
-        <PoleFormulara popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" autoFocus={fokus === 'meno'} />
-        <PoleFormulara popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="napr. Hlavná 1, Bratislava" autoFocus={fokus === 'adresa'} />
-        <PoleFormulara popis="E-mail" type="email" inputMode="email" value={udaje.email} onChange={zmen('email')} />
-        <PoleFormulara popis="Telefón" type="tel" inputMode="tel" value={udaje.telefon} onChange={zmen('telefon')} />
+        <Pole popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required autoFocus={fokus === 'nazov'} className="md:col-span-2" />
+        <Pole popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" autoFocus={fokus === 'meno'} />
+        <Pole popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="napr. Hlavná 1, Bratislava" autoFocus={fokus === 'adresa'} />
+        <Pole popis="E-mail" type="email" inputMode="email" value={udaje.email} onChange={zmen('email')} />
+        <Pole popis="Telefón" type="tel" inputMode="tel" value={udaje.telefon} onChange={zmen('telefon')} />
       </div>
       <p className="mt-2 px-1 text-xs text-ink-2">Kontakty klienta sa zobrazujú iba tu, asistent AI ich nedostane.</p>
       {admin && (

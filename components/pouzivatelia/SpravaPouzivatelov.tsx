@@ -9,8 +9,8 @@ import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { Segmented } from '@/components/ui/Segmented'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Stitok } from '@/components/zakazky/spolocne'
 import { NAZVY_ROL, type Rola } from '@/lib/auth/role'
 import {
   aktivujPouzivatelaVSprave,
@@ -90,7 +90,6 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
   const [potvrdenie, setPotvrdenie] = useState<Potvrdenie | null>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const aktivniAdmini = pouzivatelia.filter((p) => p.rola === 'admin' && p.aktivny).length
 
   const vykonaj = async (x: Potvrdenie) => {
@@ -126,7 +125,7 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
   }
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('pouzivatelia')}
         pod={

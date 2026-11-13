@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { useRoll } from '@/lib/anim/useRoll'
 import type { Cislo } from '@/lib/kalkulacia'
 import { eur, prirazkaVPoli } from '@/lib/kalkulacia'
 import { odstranSplatku, pridajSplatkuDoSuctu } from '@/lib/operacie'
@@ -12,9 +11,8 @@ import { Pole, PoleTextu } from './Pole'
 import { useKonfigurator } from './KonfiguratorKontext'
 
 function Suma({ hodnota }: { hodnota: Cislo }) {
-  const ref = useRoll<HTMLSpanElement>(hodnota, eur)
   return (
-    <span ref={ref} className="ml-auto font-display text-base font-bold num">
+    <span className="ml-auto font-display text-base font-bold num">
       {eur(hodnota)}
     </span>
   )

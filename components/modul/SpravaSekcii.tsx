@@ -264,7 +264,7 @@ export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, 
         // Zrušiť aj Esc vrátia focus na ⋯ (`zavri`), odstránenie na ďalšiu sekciu (`potvrdOdstranenie`)
         <Potvrdenie
           otazka={otazkaOdstranenia(nazov, pocetPoloziek)}
-          popis="Späť vráti sekciu aj položky na pôvodné miesto."
+          popis="Vrátiť zmenu (Ctrl Z) vráti sekciu aj položky na pôvodné miesto."
           onZrus={() => sprava.zavri(sekciaId)}
           className="mt-2"
           triedaOtazky="wrap-break-word"

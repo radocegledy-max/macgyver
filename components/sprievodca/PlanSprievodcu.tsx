@@ -1,9 +1,7 @@
 'use client'
 
-import { animate, stagger } from 'animejs'
 import { Badge } from '@/components/ui/Badge'
 import { cx } from '@/components/ui/cx'
-import { useAnime } from '@/lib/anim/useAnime'
 import type { PohladPlanu } from '@/lib/sprievodca/plan'
 import { RiadokStavu } from './RiadokStavu'
 
@@ -30,26 +28,11 @@ const H3 = 'mt-6 text-[13px] font-semibold text-ink-2'
  * názvom), porovnanie s rozpočtom klienta (štítok), poradie krokov (rovnaký zoznam ako otázky), upozornenia plánu
  * (tichý riadok) a názov zákazky pred založením (pole v štýle vstupov; AI sa neposiela).
  *
- * Keyovaný podľa id plánu – nový plán sa nanovo pripojí a jeho časti nabehnú (Main:1407).
+ * Keyovaný podľa id plánu – nový plán sa nanovo pripojí.
  */
 export function PlanSprievodcu({ pohlad, onPrepni, nazov, chybaNazvu, onNazov, zaklada, chybaZalozenia, onZalozit }: PlanSprievodcuProps) {
-  const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
-    const casti = [...koren.children] as HTMLElement[]
-    animate(casti, {
-      opacity: [0, 1],
-      y: [12, 0],
-      delay: stagger(25),
-      duration: 240,
-      ease: 'outCubic',
-      onComplete: () => casti.forEach((c) => {
-          c.style.opacity = ''
-          c.style.transform = ''
-        }),
-    })
-  }, [])
-
   return (
-    <div ref={ref} data-rz="plan">
+    <div data-rz="plan">
       {pohlad.upozornenia.map((u) => (
         <RiadokStavu key={u} ton="warn">
           {u}

@@ -1,12 +1,10 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from '@/components/shell/pozadie'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { useAnime } from '@/lib/anim/useAnime'
 
 const FOKUSOVATELNE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -44,19 +42,7 @@ function Panel({ nadpis, podnadpis, onZavri, children, lepenaPata = false }: Pan
     zavri.current = onZavri
   }, [onZavri])
 
-  const { ref } = useAnime<HTMLElement>(({ koren: panel }) => {
-    utils.set(panel, { opacity: 0, x: 36 })
-    animate(panel, {
-      opacity: 1,
-      x: 0,
-      duration: 240,
-      ease: 'outCubic',
-      onComplete: () => {
-        panel.style.opacity = ''
-        panel.style.transform = ''
-      },
-    })
-  }, [])
+  const ref = useRef<HTMLElement>(null)
 
   // obsah stránky pod panelom je nedostupný (čítačky aj Tab); focus dnu, po zatvorení späť
   useLayoutEffect(() => {

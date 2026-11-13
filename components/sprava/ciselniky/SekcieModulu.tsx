@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { DruhKonfliktu } from '@/lib/data/odpovede'
 import { plural } from '@/lib/kalkulacia/format'
 import { upravSablonuSekcie, zalozSablonuSekcie, zmazSablonuSekcie, zoradSablonySekcii, zoznamSablonSekcii } from '@/lib/sprava/akcie'

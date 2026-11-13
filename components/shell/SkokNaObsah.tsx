@@ -3,8 +3,7 @@
 import { ID_OBSAHU } from './Obsah'
 
 /**
- * Odkaz „Preskočiť na obsah“ – prvý prvok stránky, viditeľný iba pri focuse z klávesnice.
- * Dizajn ho nemá; vzhľad je biela karta s tieňom ako tlačidlo „Rozcestník“ (Main:367).
+ * Odkaz „Preskočiť na obsah“ – prvý prvok stránky, viditeľný iba pri focuse z klávesnice (biela plocha s rámikom).
  */
 export function SkokNaObsah() {
   return (
@@ -16,7 +15,7 @@ export function SkokNaObsah() {
         e.preventDefault()
         ciel.focus()
       }}
-      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2.5 focus:z-[80] focus:flex focus:h-11 focus:items-center focus:rounded-2xl focus:bg-card focus:px-3.5 focus:text-sm focus:font-medium focus:text-ink focus:elev-card"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2.5 focus:z-[80] focus:flex focus:h-11 focus:items-center focus:rounded-xl focus:bg-card focus:px-3.5 focus:text-sm focus:font-semibold focus:text-ink focus:ramik-pola"
     >
       Preskočiť na obsah
     </a>

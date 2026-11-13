@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { Pole } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Segmented'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { NAZVY_ROL, ROLY, type Rola } from '@/lib/auth/role'
 import { zalozNovehoPouzivatela, type PouzivatelVSprave } from '@/lib/data/pouzivatelia'
 

@@ -3,8 +3,8 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 
 /**
- * Pole formulára v štýle dizajnu (Sprievodca, Main.dc.html: popis `text-xs text-ink-2`,
- * pole `h-11 rounded-xl bg-card-2 px-3`). Fokus sa kreslí okolo celého poľa.
+ * Pole formulárov účtu v tichom vzhľade Konceptu 3 (ako `components/ui/Pole`: štítok 14 px / 600, box 48 px s rámikom
+ * #D9DCE3). Fokus sa kreslí okolo celého poľa (aj s tlačidlom Zobraziť heslo).
  */
 type VlastnostiPola = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'className'> & {
   popis: string
@@ -14,7 +14,7 @@ type VlastnostiPola = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'classN
 }
 
 const OBAL =
-  'mt-1 flex h-11 items-center gap-1.5 rounded-xl bg-card-2 px-3 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus'
+  'mt-1.5 flex min-h-12 items-center gap-1.5 rounded-xl bg-card px-3.5 ramik-pola has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus'
 
 export function Pole({ popis, napoveda, doplnok, id: vlastneId, ...vstup }: VlastnostiPola) {
   const generovane = useId()
@@ -22,20 +22,20 @@ export function Pole({ popis, napoveda, doplnok, id: vlastneId, ...vstup }: Vlas
   const idNapovedy = napoveda ? `${id}-napoveda` : undefined
   return (
     <div>
-      <label htmlFor={id} className="block text-xs text-ink-2">
+      <label htmlFor={id} className="block text-sm font-semibold text-ink">
         {popis}
       </label>
       <span className={OBAL}>
         <input
           id={id}
           aria-describedby={idNapovedy}
-          className="w-full min-w-0 bg-transparent text-sm focus-visible:outline-none"
+          className="w-full min-w-0 bg-transparent text-base focus-visible:outline-none"
           {...vstup}
         />
         {doplnok}
       </span>
       {napoveda ? (
-        <p id={idNapovedy} className="mt-1 text-xs text-ink-2">
+        <p id={idNapovedy} className="mt-1 text-sm text-ink-2">
           {napoveda}
         </p>
       ) : null}
@@ -58,7 +58,7 @@ export function PoleHesla(vlastnosti: Omit<VlastnostiPola, 'type' | 'doplnok'>) 
           onClick={() => setViditelne((v) => !v)}
           aria-pressed={viditelne}
           aria-label={viditelne ? `Skryť heslo (${vlastnosti.popis})` : `Zobraziť heslo (${vlastnosti.popis})`}
-          className="-mr-1.5 h-8 shrink-0 rounded-lg px-2 text-xs font-semibold text-ink-2 hover:bg-card hover:text-ink"
+          className="-mr-2 min-h-9 shrink-0 rounded-lg px-2 text-sm font-semibold text-ink-2 hover:bg-card-2 hover:text-ink"
         >
           {viditelne ? 'Skryť' : 'Zobraziť'}
         </button>
@@ -82,17 +82,17 @@ export function Hlasenie({ druh, children }: { druh: 'chyba' | 'uspech' | 'info'
   )
 }
 
-/** Hlavné tlačidlo (Main.dc.html: „Vytvoriť AI plán“). */
+/** Hlavné tlačidlo cez celú šírku (48 px, čierne) – ako `buttonClass({ size: 'xl' })`. */
 export const TLACIDLO_HLAVNE =
-  'flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50'
+  'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 text-base font-semibold text-bg disabled:cursor-default disabled:opacity-50'
 
-/** Menšie hlavné tlačidlo (Main.dc.html: `h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg`). */
+/** Menšie hlavné tlačidlo (44 px). */
 export const TLACIDLO_HLAVNE_MALE =
-  'inline-flex h-11 items-center justify-center rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50'
+  'inline-flex min-h-11 items-center justify-center rounded-xl bg-ink px-4 text-[15px] font-semibold text-bg disabled:cursor-default disabled:opacity-50'
 
-/** Vedľajšie tlačidlo (Main.dc.html: `h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold`). */
+/** Vedľajšie tlačidlo (44 px, biele s rámikom). */
 export const TLACIDLO_VEDLAJSIE =
-  'inline-flex h-11 items-center justify-center rounded-xl bg-card-2 px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-50'
+  'inline-flex min-h-11 items-center justify-center rounded-xl bg-card px-4 text-[15px] font-semibold text-ink ramik-pola hover:bg-card-2 disabled:cursor-default disabled:opacity-50'
 
-/** Karta (Main.dc.html: `rounded-3xl bg-card p-5 elev-card @tab:p-6`). */
-export const KARTA = 'rounded-3xl bg-card p-5 elev-card md:p-6'
+/** Karta (biela plocha s rámikom). */
+export const KARTA = 'rounded-card bg-card p-5 ramik md:p-6'

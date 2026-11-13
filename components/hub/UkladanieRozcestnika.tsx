@@ -12,7 +12,7 @@ export function UkladanieRozcestnika() {
   const ukaz = useRozpocet((s) => s.hlaska !== null || s.ukladanie.stav === 'chyba' || s.ukladanie.stav === 'konflikt')
   if (!ukaz) return null
   return (
-    <div className="mx-auto mt-6 max-w-[1400px] px-4 md:px-6 xl:px-10">
+    <div className="mt-6">
       <StavUkladania />
     </div>
   )

@@ -9,8 +9,7 @@ import { HLAVICKA_STLPCOV, PoleSpravy } from '@/components/sprava/ciselniky/spol
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { hranicaStarejCeny } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import { pct, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
@@ -35,12 +34,11 @@ const vPoli = (x: Cislo | null) => (x === null ? '' : prirazkaVPoli(x))
  * s Firma a ponuka); konfigurátory a dodávatelia sa ukladajú v riadku hneď (Enter alebo odchod z poľa).
  */
 export function CenyAPrirazky({ data }: { data: Data }) {
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const [pravidla, setPravidla] = useStavZoServera(data.pravidla)
   const zmenene = [formatujCas(pravidla.zmenene.kedy), pravidla.zmenene.kto].filter(Boolean).join(' · ')
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy obrazovka={OBRAZOVKA} pod={zmenene ? <p className="mt-3 text-xs text-ink-3">Spoločné pravidlá naposledy zmenené {zmenene}</p> : null} />
       <KartaPrirazok pravidla={pravidla} onPravidla={setPravidla} konfiguratory={data.konfiguratory} />
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">

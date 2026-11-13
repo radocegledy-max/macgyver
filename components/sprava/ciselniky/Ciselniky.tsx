@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Segmented } from '@/components/ui/Segmented'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
 import type { MernaJednotka, SablonaMiestnosti, SablonaSekcie } from '@/lib/sprava/typy'
 import type { DruhCiselnika } from './druhy'
@@ -38,10 +37,9 @@ function zapisDoAdresy(druh: DruhCiselnika, modulKod: string) {
 export function Ciselniky({ jednotky, sablony, miestnosti, druh: pociatocnyDruh, modulKod: pociatocnyModul, upravy }: CiselnikyProps) {
   const [druh, setDruh] = useState(pociatocnyDruh)
   const [modulKod, setModulKod] = useState(pociatocnyModul)
-  const { ref } = useNabehStranky<HTMLDivElement>()
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('ciselniky')}
         pod={!upravy && <p className="mt-2 text-sm text-ink-2">Číselníky upravuje administrátor – vy ich vidíte na čítanie.</p>}

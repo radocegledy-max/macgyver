@@ -1,6 +1,5 @@
 'use client'
 
-import { useRoll } from '@/lib/anim/useRoll'
 import { eur, pct } from '@/lib/kalkulacia/format'
 import type { Cislo } from '@/lib/kalkulacia/typy'
 import type { SuctyModulu } from '@/lib/pohlady/rozcestnik'
@@ -23,7 +22,7 @@ export function LiveTotals({ sucty, sadzbaDph }: LiveTotalsProps) {
         <Hodnota
           hodnota={sucty.predaj}
           formatuj={eur}
-          className="font-display text-[34px] font-extrabold leading-10 tracking-tight num @tab:text-[44px] @tab:leading-[52px]"
+          className="text-[26px] font-bold leading-8 num"
         />
       </div>
       <Polozka popis="Náklad" hodnota={sucty.naklad} formatuj={eur} />
@@ -47,9 +46,8 @@ function Polozka({ popis, hodnota, formatuj, zisk = false }: { popis: string; ho
 }
 
 function Hodnota({ hodnota, formatuj, className }: { hodnota: Cislo | null; formatuj: Formatuj; className: string }) {
-  const ref = useRoll<HTMLElement>(hodnota, formatuj)
   return (
-    <dd ref={ref} className={className}>
+    <dd className={className}>
       {formatuj(hodnota)}
     </dd>
   )

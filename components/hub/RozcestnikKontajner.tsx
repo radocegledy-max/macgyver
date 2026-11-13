@@ -21,10 +21,9 @@ export type RozcestnikKontajnerProps = {
 /**
  * JEDINÉ miesto, kde rozcestník berie dáta. Komponenty pod ním dostávajú hotové hodnoty cez props.
  *
- * Pohľad sa zostaví z obchodu rozpočtu (výsledok enginu, app/(rozpocet)/layout.tsx): rozcestník pod prekrytím
- * živo odráža zmeny z konfigurátora (stav dlaždice „N položiek v ponuke“, ponuka na konci). Prepočet pohľadu je
- * odložený (`useDeferredValue`), aby písanie v mriežke nad ním nespomaľoval. Pohľad zo servera ostáva iba zálohou,
- * keby v shelli nebola zákazka.
+ * Pohľad sa zostaví z obchodu rozpočtu (výsledok enginu, app/(rozpocet)/layout.tsx): rozcestník živo odráža zmeny
+ * (stav dlaždice „N položiek v ponuke“, ponuka na konci). Prepočet pohľadu je odložený (`useDeferredValue`). Pohľad
+ * zo servera ostáva iba zálohou, keby v shelli nebola zákazka.
  *
  * Sem patrí aj akcia „Zapnúť“ pre vypnutý modul (R31) – operácia `modul.uprav { zapnuty: true }` cez obchod (Späť,
  * AuditLog, ukladanie ako prepínač „v ponuke“ na obrazovke Ponuka). Mimo režimu úprav (odoslaná alebo staršia verzia,

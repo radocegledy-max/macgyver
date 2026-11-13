@@ -8,8 +8,8 @@ import { cx } from '@/components/ui/cx'
 import { Segmented } from '@/components/ui/Segmented'
 import { Icon } from '@/components/ui/Icon'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { RiadokStavu, Stitok, type Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Stitok } from '@/components/zakazky/spolocne'
 import { norm, plural } from '@/lib/kalkulacia/format'
 import { obrazovkaSpravy, textPoctuDodavatelov } from '@/lib/pohlady/sprava'
 import type { Dodavatel } from '@/lib/sprava/typy'
@@ -50,7 +50,6 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
   const [panel, setPanel] = useState<Panel>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const hladanie = useRef<HTMLInputElement>(null)
-  const { ref } = useNabehStranky<HTMLDivElement>()
 
   const odlozenyDopyt = useDeferredValue(dopyt)
   const pocty = useMemo(
@@ -74,7 +73,7 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
     })
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('dodavatelia')}
         pod={

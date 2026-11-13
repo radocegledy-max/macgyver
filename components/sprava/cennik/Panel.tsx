@@ -1,9 +1,7 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Icon } from '@/components/ui/Icon'
-import { useAnime } from '@/lib/anim/useAnime'
 
 export type PanelProps = {
   /** id nadpisu panela (`aria-labelledby`) – nadpis kreslí obsah */
@@ -36,20 +34,6 @@ export function Panel({ nadpisId, hlavicka, onZavri, children, rz }: PanelProps)
     zavri.current()
   }
 
-  const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
-    utils.set(koren, { opacity: 0, x: 36 })
-    animate(koren, {
-      opacity: 1,
-      x: 0,
-      duration: 240,
-      ease: 'outCubic',
-      onComplete: () => {
-        koren.style.opacity = ''
-        koren.style.transform = ''
-      },
-    })
-  }, [])
-
   // otvorenie ako modálny dialóg; pri odpojení zavrieť a vrátiť focus tam, odkiaľ sa panel otvoril
   useLayoutEffect(() => {
     const d = dialog.current
@@ -76,7 +60,7 @@ export function Panel({ nadpisId, hlavicka, onZavri, children, rz }: PanelProps)
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-black/50 md:left-auto md:right-3 md:top-3 md:h-[calc(100dvh-24px)] md:w-[560px]"
     >
-      <div ref={ref} className="flex h-full flex-col bg-card elev-pop md:rounded-3xl">
+      <div className="flex h-full flex-col bg-card elev-pop md:rounded-3xl">
         <header className="flex items-start gap-3 px-5 pb-3 pt-5 md:px-6">
           <div className="min-w-0 flex-1">{hlavicka}</div>
           <button

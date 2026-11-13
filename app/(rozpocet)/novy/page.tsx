@@ -14,17 +14,17 @@ export default async function NovyStranka() {
   const pouzivatel = await vyzadujPouzivatela()
   if (await smieUpravovat(pouzivatel)) return <Sprievodca />
   return (
-    <main data-g="interier" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
-      <p className="text-sm font-medium text-ink-2">Nový rozpočet</p>
-      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Sprievodca s AI plánom</h1>
+    <main className="mx-auto w-full max-w-obsah px-4 pb-16 pt-8 md:px-6 md:pt-10">
+      <p className="text-sm font-medium text-ink-2">Nová zákazka</p>
+      <h1 className="mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]">Sprievodca s AI plánom</h1>
       <Card as="section" className="mt-8 max-w-2xl p-5 md:p-6" aria-labelledby="rz-w-citatel">
         <h2 id="rz-w-citatel" className="font-display text-lg font-bold tracking-tight">
           Máte prístup len na čítanie
         </h2>
         <p className="mt-2 text-sm text-ink-2">
-          Nový rozpočet môže založiť Admin alebo Rozpočtár. Existujúce zákazky si môžete pozrieť v{' '}
-          <Link href="/zakazky" className="font-semibold text-(--g-ink) underline underline-offset-2">
-            Prehľade zákaziek
+          Novú zákazku môže založiť Admin alebo Rozpočtár. Existujúce zákazky si môžete pozrieť v{' '}
+          <Link href="/zakazky" className="font-semibold text-accent underline underline-offset-2">
+            Zákazkách
           </Link>
           .
         </p>

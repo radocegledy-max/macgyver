@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { CESTA_ZMENY_HESLA } from '@/lib/auth/cesty'
 import { hlaskaChyby, type ChybaAuth } from '@/lib/auth/hlasky'
 import { authKlient, cakatSekund } from '@/lib/auth/klient'
+import { TRASY } from '@/lib/moduly'
 import { Hlasenie, Pole, PoleHesla, TLACIDLO_HLAVNE } from './Pole'
 
 type Krok = 'heslo' | 'kod' | 'zalozny'
@@ -26,14 +27,14 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
     setChyba(hlaskaChyby(e, cakatSekund(odpoved.current)))
   }
 
-  /** Po prihlásení: s dočasným heslom rovno na jeho zmenu, inak na pôvodnú stránku. */
+  /** Po prihlásení: s dočasným heslom rovno na jeho zmenu, inak na pôvodnú stránku (bez nej na Zákazky – domov). */
   function dokonci(odpovedServera: unknown) {
     const pouzivatel = (odpovedServera as { user?: { musiZmenitHeslo?: boolean } } | null)?.user
     if (pouzivatel?.musiZmenitHeslo) {
       window.location.assign(spat === '/' ? CESTA_ZMENY_HESLA : `${CESTA_ZMENY_HESLA}?spat=${encodeURIComponent(spat)}`)
       return
     }
-    window.location.assign(spat)
+    window.location.assign(spat === '/' ? TRASY.zakazky : spat)
   }
 
   async function odosliHeslo(udalost: FormEvent<HTMLFormElement>) {

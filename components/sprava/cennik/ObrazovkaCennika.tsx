@@ -8,8 +8,7 @@ import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import type { Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { obrazovkaSpravy, trasaSpravy } from '@/lib/pohlady/sprava'
@@ -82,7 +81,6 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   const router = useRouter()
   const parametre = useSearchParams()
   const id = useId()
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const [nacitava, startTransition] = useTransition()
   const trasa = vlozeny?.trasa ?? TRASA
   const pevnyModul = vlozeny !== undefined
@@ -232,7 +230,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   )
 
   return (
-    <div ref={pevnyModul ? undefined : ref} className={cx(pevnyModul && 'rounded-3xl bg-card p-3 elev-card md:p-5')} data-pcard={pevnyModul || undefined}>
+    <div className={cx(pevnyModul && 'rounded-3xl bg-card p-3 elev-card md:p-5')} data-pcard={pevnyModul || undefined}>
       {vlozeny ? (
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-md:px-2 max-md:pt-2">
           <div className="min-w-0 max-w-2xl">

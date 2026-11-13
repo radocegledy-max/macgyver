@@ -8,7 +8,6 @@ import { Chip } from '@/components/ui/Chip'
 import { PoleDatumu } from '@/components/ui/PoleDatumu'
 import { cx } from '@/components/ui/cx'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { TRASY } from '@/lib/moduly'
 import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
 import type { FiltreHistorie, Strana, ZaznamHistorie } from '@/lib/sprava/typy'
@@ -42,7 +41,6 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
   const router = useRouter()
   const cesta = usePathname()
   const [nacitava, startTransition] = useTransition()
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const riadky = useMemo(() => strana.polozky.map((z) => riadokHistorie(z, mena)), [strana.polozky, mena])
   const druhy = useMemo(() => dostupneDruhy(filtre.operacie), [filtre.operacie])
   const filtrovane = Object.values(vybrane).some(Boolean)
@@ -67,7 +65,7 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
   }
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('historia')}
         pod={

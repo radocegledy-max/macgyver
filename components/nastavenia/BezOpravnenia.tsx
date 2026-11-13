@@ -9,7 +9,7 @@ export function BezOpravnenia({ nazov }: { nazov: string }) {
   return (
     <>
       <p className="text-sm font-medium text-ink-2">Správa</p>
-      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">{nazov}</h1>
+      <h1 className="mt-2 text-[30px] font-bold leading-[1.2] tracking-[-0.01em]">{nazov}</h1>
       <section role="status" aria-labelledby="bez-opravnenia" className="mt-8 max-w-2xl rounded-3xl bg-card p-5 elev-card md:p-6">
         <h2 id="bez-opravnenia" className="font-display text-lg font-bold tracking-tight">
           Nemáte oprávnenie

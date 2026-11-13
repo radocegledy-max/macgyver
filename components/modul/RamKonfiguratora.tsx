@@ -1,11 +1,11 @@
 'use client'
 
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { Prekrytie } from '@/components/shell/Prekrytie'
 import { Icon } from '@/components/ui/Icon'
-import { Kbd } from '@/components/ui/Kbd'
-import { useSharedTransition } from '@/lib/anim/useSharedTransition'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
+import { TRASY } from '@/lib/moduly'
 import type { PohladHlavicky } from '@/lib/pohlady/rozcestnik'
 import { ID_NADPISU_MODULU, ModuleHeader } from './ModuleHeader'
 
@@ -14,41 +14,46 @@ export type RamKonfiguratoraProps = {
   hlavicka: PohladHlavicky
   /** obsah pod hlavičkou: konfigurátor modulu 1–18 (`Konfigurator`) alebo Zhrnutie */
   children: ReactNode
-  /** plávajúce prvky ukotvené k prekrytiu (asistent – Main:743–832) */
+  /** prvky asistenta (panel) – vykreslia sa za obsahom; panel je pevný pri pravom okraji okna */
   plavajuce?: ReactNode
   /** skok na ďalšiu položku s upozornením (štítok stavu v hlavičke modulu ako tlačidlo) */
   naDalsiuSUpozornenim?: () => void
-  /** vpravo v riadku s tlačidlom „Rozcestník“ (pohľad Konfigurátor od 1 280 px: prepínač pohľadu a Späť) */
+  /** vpravo v riadku s odkazom „Rozcestník“ (pohľad Konfigurátor od 1 280 px: prepínač pohľadu) */
   vpravoHore?: ReactNode
 }
 
 /**
- * Spoločný rám konfigurátora 1–18 a Zhrnutia (Main:362–406): prekrytie nad rozcestníkom so zdieľaným
- * prechodom z dlaždice, tlačidlo „Rozcestník“ (aj Esc) a hlavička modulu so súčtami. Obsah modulu
- * je `children`; prvky, ktoré majú nabehnúť po otvorení, označ `data-rise`.
+ * Spoločný rám konfigurátora 1–18 a Zhrnutia – DOČASNE, kým ďalšia fáza nepostaví krok 3 Skladanie: obyčajná stránka
+ * v ráme aplikácie (pod pásom krokov), nie prekrytie nad rozcestníkom – bez zdieľaného prechodu a nábehu (Koncept 3 §5).
+ * Odkaz „Rozcestník“ (aj Esc) vedie na krok 1, pod ním hlavička modulu so súčtami a obsah modulu.
+ *
+ * `data-rz="ovl"` / `"ovl-scroll"` ostávajú na obaloch kvôli starším častiam konfigurátora (súhrn, panel asistenta),
+ * ktoré podľa nich hľadajú svoj obal; posúva sa už celé okno. Obal je kontajner (`@container`) – triedy `@tab:` /
+ * `@lap:` / `@desk:` v konfigurátore ostávajú platné.
  */
 export function RamKonfiguratora({ hlavicka, children, plavajuce, naDalsiuSUpozornenim, vpravoHore }: RamKonfiguratoraProps) {
-  const { zatvor } = useSharedTransition()
-  useEsc(true, PRIORITA_ESC.modul, zatvor)
+  const router = useRouter()
+  useEsc(true, PRIORITA_ESC.modul, () => router.push(TRASY.rozcestnik))
 
   return (
-    <Prekrytie skupina={hlavicka.skupina} cislo={hlavicka.cislo} aria-labelledby={ID_NADPISU_MODULU} plavajuce={plavajuce}>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          data-rz="back"
-          onClick={zatvor}
-          aria-keyshortcuts="Escape"
-          className="flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card"
-        >
-          <Icon name="spat" />
-          Rozcestník
-          <Kbd>Esc</Kbd>
-        </button>
-        {vpravoHore}
+    <main data-rz="ovl" aria-labelledby={ID_NADPISU_MODULU} className="@container mx-auto w-full max-w-[1400px] flex-1">
+      <div data-rz="ovl-scroll" className="px-4 pb-16 pt-6 @tab:px-6 @desk:px-10">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={TRASY.rozcestnik}
+            data-rz="back"
+            aria-keyshortcuts="Escape"
+            className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-[15px] font-semibold text-ink-2 hover:bg-card-2 hover:text-ink"
+          >
+            <Icon name="spat" />
+            Rozcestník
+          </Link>
+          {vpravoHore}
+        </div>
+        <ModuleHeader hlavicka={hlavicka} naDalsiuSUpozornenim={naDalsiuSUpozornenim} />
+        {children}
       </div>
-      <ModuleHeader hlavicka={hlavicka} naDalsiuSUpozornenim={naDalsiuSUpozornenim} />
-      {children}
-    </Prekrytie>
+      {plavajuce}
+    </main>
   )
 }

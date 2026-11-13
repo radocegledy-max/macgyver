@@ -6,7 +6,6 @@ import { useId, useMemo, useState, type ReactNode } from 'react'
 import { NADPIS_STRANKY } from '@/components/nastavenia/spolocne'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import type { ZmenaZakazky } from '@/lib/data/evidencia'
 import type { PrehladVerzie, PrehladZakazky } from '@/lib/data/typy'
 import { archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
@@ -15,7 +14,8 @@ import { TRASY } from '@/lib/moduly'
 import { textZmenyZakazky, vydanePonuky } from '@/lib/pohlady/evidencia'
 import { kartaZakazky } from '@/lib/pohlady/zakazky'
 import { formatujCas } from '@/lib/store/texty'
-import { RiadokStavu, Stitok, type Hlasenie } from './spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Stitok } from './spolocne'
 import { PotvrdenieStavuZakazky, StitokStavu, useZmenaStavu, VyberStavu } from './StavZakazky'
 import { UpravaZakazky } from './UpravaZakazky'
 import { VerzieZakazky } from './VerzieZakazky'
@@ -65,7 +65,6 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
   const [uprava, setUprava] = useState(false)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const zmena = useZmenaStavu(karta, setHlasenie)
-  const { ref } = useNabehStranky<HTMLDivElement>()
   const archivovana = z.archivovana !== null
   const pracuje = hlasenie?.druh === 'pracuje'
   const s = z.sumy
@@ -86,7 +85,7 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
   }
 
   return (
-    <div ref={ref} data-rz="detail-zakazky">
+    <div data-rz="detail-zakazky">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink-2">

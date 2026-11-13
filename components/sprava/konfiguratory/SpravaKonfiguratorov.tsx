@@ -5,8 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ButtonLink } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { ikonaModulu } from '@/lib/assety'
 import { pct, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, SKUPINY, type Skupina } from '@/lib/moduly'
@@ -36,7 +35,6 @@ export function SpravaKonfiguratorov({ nastavenia: pociatocne }: { nastavenia: N
     aktualny.current = stav
   }, [stav])
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
-  const { ref } = useNabehStranky<HTMLDivElement>()
 
   const nastavSkupinu = useCallback(
     (skupina: Skupina) => (nova: NastavenieKonfiguratora[]) => setStav((s) => ({ ...s, moduly: vlozSkupinu(s.moduly, skupina, nova) })),
@@ -44,7 +42,7 @@ export function SpravaKonfiguratorov({ nastavenia: pociatocne }: { nastavenia: N
   )
 
   return (
-    <div ref={ref}>
+    <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('konfiguratory')}
         pod={
@@ -216,7 +214,7 @@ function RiadokKonfiguratora({
   return (
     <li data-konfigurator={m.kod} className="border-b border-line last:border-b-0">
       <div className={cx('grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl px-2 py-2.5', STLPCE)}>
-        <span aria-hidden="true" className={cx('relative grid size-14 place-items-center rounded-2xl bg-(--g-soft) dots-g', skryty && 'opacity-60 grayscale')}>
+        <span aria-hidden="true" className={cx('relative grid size-14 place-items-center rounded-2xl bg-card-2', skryty && 'opacity-60 grayscale')}>
           {/* eslint-disable-next-line @next/next/no-img-element -- izometrická ikona dlaždice z public/assets (R15) */}
           <img src={ikonaModulu(m.cislo)} alt="" width={512} height={512} decoding="async" className="h-12 w-auto object-contain" />
         </span>

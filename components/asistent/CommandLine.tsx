@@ -1,12 +1,9 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import type { KeyboardEvent } from 'react'
 import { cx } from '@/components/ui/cx'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { vysledokPrikazu, type StavPrikazu, type TonSpravy } from '@/lib/asistent/pohlad'
-import { useAnime } from '@/lib/anim/useAnime'
-import { vycisti } from './anim'
 import { TEXTY } from '@/lib/store'
 import { useRozpocet } from '@/lib/store/react'
 import { useAsistent } from './AsistentKontext'
@@ -88,15 +85,11 @@ export function CommandLine() {
   )
 }
 
-/** Výsledok príkazu (Main:769–779): nabehne opacity 0 → 1, y 8 → 0 za 220 ms (Main:1699). */
+/** Výsledok príkazu (Main:769–779), bez nábehu (Koncept 3 §2). */
 function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' }> }) {
   const { kod, upravy, prijmiPrikaz, zamietniPrikaz } = useAsistent()
   const navrh = useRozpocet((s) => s.navrhy.find((n) => n.id === stav.navrhId))
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
-  const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
-    utils.set(koren, { opacity: 0, y: 8 })
-    animate(koren, { opacity: 1, y: 0, duration: 220, ease: 'outCubic', onComplete: () => vycisti(koren) })
-  }, [])
   // návrh medzitým prijatý alebo zamietnutý inde (duchový riadok) – rámček zmizne
   if (!navrh) return null
   const v = vysledokPrikazu({
@@ -107,7 +100,7 @@ function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' 
     predmet: (id) => modul?.polozky.find((p) => p.id === id)?.predmet,
   })
   return (
-    <div ref={ref} data-rz="cmd-res" role="group" aria-label={stav.nazov} className="mt-3 rounded-2xl border-2 border-dashed border-ai p-3">
+    <div data-rz="cmd-res" role="group" aria-label={stav.nazov} className="mt-3 rounded-2xl border-2 border-dashed border-ai p-3">
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
         {v.zmeny.map((z, i) => (
           <div key={`z${i}`} className="contents">
