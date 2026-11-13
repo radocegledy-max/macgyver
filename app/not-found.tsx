@@ -20,7 +20,7 @@ export default function NenajdenaStranka() {
         </div>
       </header>
       <main id="obsah" className="mx-auto w-full max-w-obsah px-4 pb-16 pt-10 md:px-6" data-rz="nenajdene">
-        <HlavickaObrazovky nadpis="Táto stránka neexistuje" popis="Adresa je zlá alebo stránka medzičasom zanikla." />
+        <HlavickaObrazovky nadpis="Táto stránka neexistuje" popis="Adresa je zlá alebo stránka medzitým zanikla." />
         <ButtonLink href={TRASY.zakazky} className="mt-7">
           Na zákazky
         </ButtonLink>
