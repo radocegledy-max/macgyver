@@ -466,3 +466,24 @@ export function textStrany(s: { strana: number; pocetStran: number; spolu: numbe
   const zaznamy = plural(s.spolu, 'záznam', 'záznamy', 'záznamov')
   return s.pocetStran > 1 ? `Strana ${s.strana} z ${s.pocetStran} · ${zaznamy}` : zaznamy
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Filter v adrese
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Filter histórie v adrese (`?zakazka=…&kto=…&druh=…&od=…&do=…&strana=…`); prázdny reťazec = bez filtra. */
+export type FilterHistorieVAdrese = { zakazka: string; kto: string; druh: string; od: string; do: string }
+
+/** Adresa strany histórie s filtrom: prázdne hodnoty a prvá strana sa vynechajú (`/sprava/historia?druh=cennik`). */
+export function adresaHistorie(cesta: string, filter: FilterHistorieVAdrese, strana = 1): string {
+  const p = new URLSearchParams()
+  for (const k of ['zakazka', 'kto', 'druh', 'od', 'do'] as const) if (filter[k]) p.set(k, filter[k])
+  if (strana > 1) p.set('strana', String(strana))
+  const q = p.toString()
+  return q ? `${cesta}?${q}` : cesta
+}
+
+/** Je zapnutý aspoň jeden filter? */
+export function jeFiltrovane(filter: FilterHistorieVAdrese): boolean {
+  return Object.values(filter).some(Boolean)
+}

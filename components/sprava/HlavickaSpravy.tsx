@@ -1,34 +1,29 @@
 import type { ReactNode } from 'react'
-import { NADPIS_STRANKY } from '@/components/nastavenia/spolocne'
+import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import type { ObrazovkaSpravy } from '@/lib/pohlady/sprava'
 
 export type HlavickaSpravyProps = {
-  /** obrazovka zo zoznamu Správy (nadpis, popis a kto ju vidí); bez nej nadpis úvodnej stránky */
-  obrazovka?: Pick<ObrazovkaSpravy, 'nazov' | 'popis' | 'vidia'>
-  /** nadpis a popis bez obrazovky (úvodná stránka Správy) */
-  nazov?: string
+  /** obrazovka zo zoznamu Správy (nadpis a jedna veta); bez nej `nazov` a `popis` */
+  obrazovka?: Pick<ObrazovkaSpravy, 'nazov' | 'popis'>
+  nazov?: ReactNode
   popis?: ReactNode
-  /** riadok pod popisom (napr. počet používateľov, „Naposledy zmenené …“) */
+  /** tichý riadok nad nadpisom (napr. odkaz späť na zoznam konfigurátorov) */
+  nadtitul?: ReactNode
+  /** tichý riadok pod hlavičkou (napr. „iba na čítanie“, počet položiek) */
   pod?: ReactNode
-  /** tlačidlá vpravo od nadpisu (od 768 px), pod ním na mobile */
+  /** najviac jedno hlavné tlačidlo (a vedľajšie / ponuka) vpravo od nadpisu, na mobile pod ním */
   akcie?: ReactNode
 }
 
 /**
- * Nadpis obrazovky Správy (rovnaký ako Výmery, Sprievodca a Prehľad zákaziek): tichý nadtitulok „Správa“ (pri
- * obrazovke iba pre Admina „· iba administrátor“), `h1` a jedna veta popisu zo zoznamu Správy. Akcie obrazovky vpravo.
+ * Hlavička obrazovky Správy (Koncept 3 §4.7): `HlavickaObrazovky` – nadpis 30 px, jedna veta pod ním, najviac jedno
+ * hlavné tlačidlo. Kde v Správe som, ukazuje menu vľavo (na mobile výber hore), nadpis nič neopakuje.
  */
-export function HlavickaSpravy({ obrazovka, nazov, popis, pod, akcie }: HlavickaSpravyProps) {
-  const ibaAdmin = obrazovka !== undefined && obrazovka.vidia.length === 1 && obrazovka.vidia[0] === 'admin'
+export function HlavickaSpravy({ obrazovka, nazov, popis, nadtitul, pod, akcie }: HlavickaSpravyProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-ink-2">{obrazovka ? (ibaAdmin ? 'Správa · iba administrátor' : 'Správa') : 'Správa aplikácie'}</p>
-        <h1 className={NADPIS_STRANKY}>{obrazovka?.nazov ?? nazov}</h1>
-        {(obrazovka?.popis ?? popis) && <p className="mt-2 max-w-2xl text-sm text-ink-2">{obrazovka?.popis ?? popis}</p>}
-        {pod}
-      </div>
-      {akcie && <div className="flex flex-wrap gap-2">{akcie}</div>}
+    <div>
+      <HlavickaObrazovky nadtitul={nadtitul} nadpis={obrazovka?.nazov ?? nazov} popis={obrazovka?.popis ?? popis} akcie={akcie} />
+      {pod}
     </div>
   )
 }

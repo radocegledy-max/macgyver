@@ -3,7 +3,8 @@ import { cx } from './cx'
 import { Icon } from './Icon'
 
 /**
- * Polia formulárov Konceptu 3 (predloha `.fld` a `.inp`): štítok 14 px / 600 nad poľom, box 48 px, polomer 12 px,
+ * Polia formulárov Konceptu 3 (predloha `.fld` a `.inp`): štítok 14 px / 600 nad poľom (`label for` – prístupný názov
+ * je iba štítok, nápoveda a chyba sú popis cez `aria-describedby`), box 48 px, polomer 12 px,
  * biela plocha s rámikom #D9DCE3; chyba = rámik 2 px chybovou farbou a hláška pod poľom (`aria-invalid`,
  * `aria-describedby`). Nápoveda pod poľom je tichý text 14 px.
  *
@@ -66,8 +67,8 @@ export function Pole({ popis, napoveda, chyba, jednotka, className, id, ref, 'ar
   const vlastne = useId()
   const idPola = id ?? vlastne
   return (
-    <label className={cx('flex flex-col gap-1.5', TRIEDA_STITKU, className)}>
-      {popis}
+    <span className={cx('flex flex-col gap-1.5', TRIEDA_STITKU, className)}>
+      <label htmlFor={idPola}>{popis}</label>
       <span className="relative flex items-center">
         <input
           ref={ref}
@@ -81,7 +82,7 @@ export function Pole({ popis, napoveda, chyba, jednotka, className, id, ref, 'ar
         {jednotka !== undefined && <span className="pointer-events-none absolute right-3.5 text-base font-normal text-ink-2">{jednotka}</span>}
       </span>
       <Pomocne id={idPola} napoveda={napoveda} chyba={chyba} />
-    </label>
+    </span>
   )
 }
 
@@ -92,8 +93,8 @@ export function VyberPola({ popis, napoveda, chyba, className, id, ref, children
   const vlastne = useId()
   const idPola = id ?? vlastne
   return (
-    <label className={cx('flex flex-col gap-1.5', TRIEDA_STITKU, className)}>
-      {popis}
+    <span className={cx('flex flex-col gap-1.5', TRIEDA_STITKU, className)}>
+      <label htmlFor={idPola}>{popis}</label>
       <span className="relative flex items-center">
         <select
           ref={ref}
@@ -108,7 +109,7 @@ export function VyberPola({ popis, napoveda, chyba, className, id, ref, children
         <Icon name="dole" className="pointer-events-none absolute right-3.5 text-ink-2" />
       </span>
       <Pomocne id={idPola} napoveda={napoveda} chyba={chyba} />
-    </label>
+    </span>
   )
 }
 
@@ -119,8 +120,8 @@ export function TextovePole({ popis, napoveda, chyba, className, id, ref, 'aria-
   const vlastne = useId()
   const idPola = id ?? vlastne
   return (
-    <label className={cx('flex flex-col gap-1.5', TRIEDA_STITKU, className)}>
-      {popis}
+    <span className={cx('flex flex-col gap-1.5', TRIEDA_STITKU, className)}>
+      <label htmlFor={idPola}>{popis}</label>
       <textarea
         ref={ref}
         id={idPola}
@@ -131,6 +132,6 @@ export function TextovePole({ popis, napoveda, chyba, className, id, ref, 'aria-
         className={cx(TRIEDA_POLA, 'py-3 font-normal leading-6 read-only:bg-card-2')}
       />
       <Pomocne id={idPola} napoveda={napoveda} chyba={chyba} />
-    </label>
+    </span>
   )
 }

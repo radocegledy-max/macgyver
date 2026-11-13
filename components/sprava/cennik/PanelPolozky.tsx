@@ -3,9 +3,11 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Rozbalenie } from '@/components/sprava/Rozbalenie'
 import { Button } from '@/components/ui/Button'
-import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { Chip } from '@/components/ui/Chip'
+import { Dialog } from '@/components/ui/Dialog'
+import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { fcislo, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { udajePolozky } from '@/lib/konfigurator/udaje'
@@ -33,9 +35,8 @@ import {
 import { FormularUdajov } from './FormularUdajov'
 import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
 import { ObrazokPolozky } from './ObrazokPolozky'
-import { Panel } from './Panel'
 import { NADPIS_BLOKU } from './polia'
-import { cisloModulu, nazovModulu, nazovSekcie, skupinaModulu, textPouzitia, textPouzitiaVZostavach } from './stav'
+import { cisloModulu, nazovModulu, nazovSekcie, textPouzitia, textPouzitiaVZostavach } from './stav'
 
 /** Čo je v paneli: položka (s cieľom focusu) alebo nová položka. */
 export type CielPanela = { druh: 'polozka'; id: string; fokus?: 'cena' | 'nazov' } | { druh: 'nova' }
@@ -65,33 +66,21 @@ function chybaServera(v: { sprava: string; pole?: string }): { chyby: ChybyFormu
 }
 
 /**
- * Panel položky cenníka (Koncept 2 §4): hore cena (súhrn, „Nová cena“ a história cien), pod tým použitie v zákazkách,
- * údaje položky a akcie (duplikovať, archivovať / obnoviť). Rozpočtár vidí všetko vrátane nákupu, bez polí a akcií.
- * Nová položka: údaje a voliteľná prvá cena v jednom formulári.
+ * Panel položky cenníka (Koncept 3 §4.7) – `Dialog` vo vzhľade panelu sprava: hore cena (súhrn, „Zmeniť cenu“
+ * a história cien za jedným klikom), obrázok, údaje položky, použitie v zákazkách a zostavách a akcie (duplikovať,
+ * archivovať / obnoviť, zmazať). Rozpočtár vidí všetko vrátane nákupu, bez polí a akcií. Nová položka: údaje
+ * a voliteľná prvá cena v jednom formulári.
  */
 export function PanelPolozky(props: PanelPolozkyProps) {
   const { ciel, onZavri } = props
-  const nadpisId = useId()
   if (ciel.druh === 'nova') {
     return (
-      <Panel
-        nadpisId={nadpisId}
-        rz="panel-polozky"
-        onZavri={onZavri}
-        hlavicka={
-          <>
-            <p className="text-xs font-medium text-ink-2">Cenník</p>
-            <h2 id={nadpisId} className="mt-0.5 font-display text-xl font-bold tracking-tight">
-              Nová položka
-            </h2>
-          </>
-        }
-      >
+      <Dialog otvoreny vzhlad="panel" nadpis="Nová položka" popis="Údaje položky a voliteľne jej prvá cena." onZavri={onZavri} rz="panel-polozky">
         <NovaPolozka {...props} />
-      </Panel>
+      </Dialog>
     )
   }
-  return <DetailPanela key={ciel.id} {...props} ciel={ciel} nadpisId={nadpisId} />
+  return <DetailPanela key={ciel.id} {...props} ciel={ciel} />
 }
 
 function DetailPanela({
@@ -102,8 +91,8 @@ function DetailPanela({
   kontext,
   onZavri,
   onNova,
-  nadpisId,
-}: PanelPolozkyProps & { ciel: Extract<CielPanela, { druh: 'polozka' }>; nadpisId: string }) {
+}: PanelPolozkyProps & { ciel: Extract<CielPanela, { druh: 'polozka' }> }) {
+  const nadpisId = useId()
   const [detail, setDetail] = useState<DetailPolozkyCennika | null>(pociatocnyDetail?.id === ciel.id ? pociatocnyDetail : null)
   const [chybaNacitania, setChybaNacitania] = useState<string | null>(null)
   const [hlasenieUdajov, setHlasenieUdajov] = useState<Hlasenie | null>(null)
@@ -162,61 +151,61 @@ function DetailPanela({
   }
 
   return (
-    <Panel
-      nadpisId={nadpisId}
+    <Dialog
+      otvoreny
+      vzhlad="panel"
       rz="panel-polozky"
       onZavri={onZavri}
-      hlavicka={
-        <div data-g={skupinaModulu(p?.modulKod ?? null)}>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-ink-2">
-            <span aria-hidden="true" className="grid h-6 min-w-6 place-items-center rounded-md bg-card-2 px-1 text-[11px] font-bold text-ink-2 num">
-              {cisloModulu(p?.modulKod ?? null)}
-            </span>
-            <span>
-              {nazovModulu(p?.modulKod ?? null)} · {nazovSekcie(p?.sekcia ?? '')}
-            </span>
-          </p>
-          <h2 id={nadpisId} tabIndex={-1} data-autofocus={ciel.fokus ? undefined : ''} className="mt-1 font-display text-xl font-bold leading-7 tracking-tight focus-visible:outline-none">
-            {p?.nazov ?? 'Položka cenníka'}
-          </h2>
-          {p && (!p.aktivna || p.rezim === 'bezCeny') && (
-            <p className="mt-1.5 flex flex-wrap gap-1.5">
-              {!p.aktivna && <Chip tone="neutral">archivovaná – konfigurátor ju neponúka</Chip>}
-            </p>
-          )}
-        </div>
+      nadpis={p?.nazov ?? 'Položka cenníka'}
+      popis={
+        <>
+          <span className="num">{cisloModulu(p?.modulKod ?? null)}</span> {nazovModulu(p?.modulKod ?? null)} · {nazovSekcie(p?.sekcia ?? '')}
+        </>
       }
     >
       {p === null ? (
         chybaNacitania ? (
           <RiadokStavu hlasenie={{ druh: 'chyba', text: chybaNacitania, akcia: { text: 'Skúsiť znova', onClick: () => void nacitaj() } }} />
         ) : (
-          <p role="status" className="text-sm text-ink-3">
+          <p role="status" className="text-sm text-ink-2">
             Načítava sa položka…
           </p>
         )
       ) : (
         <>
-          <ObrazokPolozky p={p} upravy={upravy} onZmena={setDetail} onNacitaj={nacitaj} />
+          {!p.aktivna && (
+            <p className="mb-4">
+              <Chip tone="neutral">archivovaná – konfigurátor ju neponúka</Chip>
+            </p>
+          )}
           <section aria-labelledby={`${nadpisId}-c`}>
-            <h3 id={`${nadpisId}-c`} className="sr-only">
-              Platná cena
+            <h3 id={`${nadpisId}-c`} className={NADPIS_BLOKU}>
+              Cena
             </h3>
-            <SuhrnCeny p={p} />
+            <SuhrnCeny p={p} className="mt-2" />
             {upravy && (
-              <NovaCena
-                key={p.id}
-                p={p}
-                dnes={kontext.dnes}
-                fokus={ciel.fokus === 'cena'}
-                onUlozena={setDetail}
-                rabatDodavatela={rabatDodavatela(kontext, p.dodavatel?.id)}
-              />
+              <Rozbalenie
+                nazov={p.rezim === 'bezCeny' ? 'Doplniť cenu' : 'Zmeniť cenu'}
+                predvoleneOtvorene={ciel.fokus === 'cena' || p.rezim === 'bezCeny'}
+                className="mt-2"
+                rz="zmenit-cenu"
+              >
+                <NovaCena
+                  key={p.id}
+                  p={p}
+                  dnes={kontext.dnes}
+                  fokus={ciel.fokus === 'cena'}
+                  onUlozena={setDetail}
+                  rabatDodavatela={rabatDodavatela(kontext, p.dodavatel?.id)}
+                />
+              </Rozbalenie>
             )}
+            <Rozbalenie nazov="História cien" doplnok={detail ? detail.ceny.length : undefined} className={upravy ? undefined : 'mt-2'} rz="rozbalit-historiu">
+              <HistoriaCien p={p} ceny={detail?.ceny ?? null} dnes={kontext.dnes} />
+            </Rozbalenie>
           </section>
-          <HistoriaCien p={p} ceny={detail?.ceny ?? null} dnes={kontext.dnes} />
           {chybaNacitania && <RiadokStavu hlasenie={{ druh: 'chyba', text: chybaNacitania, akcia: { text: 'Skúsiť znova', onClick: () => void nacitaj() } }} />}
-          <Pouzitie p={p} detail={detail} />
+          <ObrazokPolozky p={p} upravy={upravy} onZmena={setDetail} onNacitaj={nacitaj} />
           {upravy ? (
             <UpravaUdajov
               // formulár sa nanovo naplní, keď sa zmenia jeho údaje (uloženie, načítanie), nie pri každej verzii riadku –
@@ -238,8 +227,9 @@ function DetailPanela({
           ) : (
             <UdajeNaCitanie p={p} />
           )}
+          <Pouzitie p={p} detail={detail} />
           {upravy && (
-            <section aria-labelledby={`${nadpisId}-a`} className="mt-6 border-t border-line pt-4" data-rz="akcie-polozky">
+            <section aria-labelledby={`${nadpisId}-a`} className="mt-8" data-rz="akcie-polozky">
               <h3 id={`${nadpisId}-a`} className={NADPIS_BLOKU}>
                 Akcie
               </h3>
@@ -251,7 +241,7 @@ function DetailPanela({
                   {p.aktivna ? 'Archivovať' : 'Obnoviť'}
                 </Button>
                 {p.pouzitaVZakazkach === 0 && p.pouzitaVZostavach === 0 && !mazanie && (
-                  <Button ref={zmazat} variant="plain" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
+                  <Button ref={zmazat} variant="quiet" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                     Zmazať
                   </Button>
                 )}
@@ -268,12 +258,12 @@ function DetailPanela({
                   <Button size="sm" autoFocus onClick={() => void zmaz()}>
                     Zmazať natrvalo
                   </Button>
-                  <Button variant="plain" size="sm" onClick={() => setMazanie(false)}>
+                  <Button variant="quiet" size="sm" onClick={() => setMazanie(false)}>
                     Nechať
                   </Button>
                 </Potvrdenie>
               )}
-              <p className="mt-2 text-xs text-ink-2">
+              <p className="mt-2 text-[13px] text-ink-2">
                 Kópia dostane „(kópia)“ v názve, bez kódu a s dnešnou cenou. Archivovaná položka ostane v histórii aj v zákazkách, len sa už neponúka.
                 {p.pouzitaVZakazkach === 0 && p.pouzitaVZostavach === 0
                   ? ' Položku, ktorú nemá žiadna zákazka ani zostava, môžete aj zmazať.'
@@ -284,13 +274,13 @@ function DetailPanela({
               <RiadokStavu hlasenie={hlasenieAkcii} />
             </section>
           )}
-          <p className="mt-6 text-xs text-ink-3">
+          <p className="mt-6 text-[13px] text-ink-2">
             Naposledy zmenené {formatujCas(p.zmenene.kedy)}
             {p.zmenene.kto ? ` · ${p.zmenene.kto}` : ''}
           </p>
         </>
       )}
-    </Panel>
+    </Dialog>
   )
 }
 
@@ -299,7 +289,7 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
   const id = useId()
   const pocet = detail ? Math.max(detail.pouzitaVZakazkach, detail.zakazky.length) : p.pouzitaVZakazkach
   return (
-    <section aria-labelledby={`${id}-p`} className="mt-6" data-rz="pouzitie-polozky">
+    <section aria-labelledby={`${id}-p`} className="mt-8" data-rz="pouzitie-polozky">
       <h3 id={`${id}-p`} className={NADPIS_BLOKU}>
         {textPouzitia(pocet)}
       </h3>
@@ -307,26 +297,26 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
         <ul className="mt-1 flex flex-col">
           {detail.zakazky.map((z) => (
             <li key={z.id}>
-              <Link href={TRASY.zakazka(z.id)} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm hover:bg-card-2">
+              <Link href={TRASY.zakazka(z.id)} className="-mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-[15px] hover:bg-card-2">
                 <span className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{z.nazov}</span>
                 {z.archivovana && <Chip tone="neutral">archív</Chip>}
-                <span className="shrink-0 text-xs text-ink-2 num">verzia {z.poslednaVerzia}</span>
+                <span className="shrink-0 text-[13px] text-ink-2 num">verzia {z.poslednaVerzia}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {pocet > 0 && <p className="mt-1 text-xs text-ink-2">Zmena cenníka zákazky nezmení – ceny v nich ostávajú, kým ich rozpočtár neaktualizuje.</p>}
+      {pocet > 0 && <p className="mt-1 text-[13px] text-ink-2">Zmena cenníka zákazky nezmení – ceny v nich ostávajú, kým ich rozpočtár neaktualizuje.</p>}
       {(detail ? detail.zostavy.length : p.pouzitaVZostavach) > 0 && (
         <div data-rz="zostavy-polozky" className="mt-3">
-          <h4 className="text-xs font-semibold text-ink-2">{textPouzitiaVZostavach(detail ? detail.zostavy.length : p.pouzitaVZostavach)}</h4>
+          <h4 className="text-sm font-semibold text-ink-2">{textPouzitiaVZostavach(detail ? detail.zostavy.length : p.pouzitaVZostavach)}</h4>
           {detail && (
             <ul className="mt-1 flex flex-col">
               {detail.zostavy.map((z) => (
                 <li key={z.id}>
-                  <Link href={`${trasaKonfiguratora(z.modulKod)}#zostavy`} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm hover:bg-card-2">
+                  <Link href={`${trasaKonfiguratora(z.modulKod)}?zalozka=zostavy`} className="-mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-[15px] hover:bg-card-2">
                     <span className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{z.nazov}</span>
-                    <span className="shrink-0 text-xs text-ink-2">{nazovModulu(z.modulKod)}</span>
+                    <span className="shrink-0 text-[13px] text-ink-2">{nazovModulu(z.modulKod)}</span>
                   </Link>
                 </li>
               ))}
@@ -381,7 +371,7 @@ function UpravaUdajov({ p, kontext, fokusNazov, hlasenie, onHlasenie, onUlozena,
   }
 
   return (
-    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-u`} className="mt-6 border-t border-line pt-4" data-rz="udaje-polozky">
+    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-u`} className="mt-8" data-rz="udaje-polozky">
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
@@ -403,7 +393,7 @@ function UpravaUdajov({ p, kontext, fokusNazov, hlasenie, onHlasenie, onUlozena,
         </Button>
         {zmenene && (
           <Button
-            variant="plain"
+            variant="quiet"
             size="md"
             onClick={() => {
               setF(povodny)
@@ -435,19 +425,19 @@ function UdajeNaCitanie({ p }: { p: PolozkaCennika }) {
     ['Interná poznámka', p.poznamka.trim() || '—'],
   ]
   return (
-    <section aria-labelledby={`${id}-u`} className="mt-6 border-t border-line pt-4" data-rz="udaje-polozky">
+    <section aria-labelledby={`${id}-u`} className="mt-8" data-rz="udaje-polozky">
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
       <dl className="mt-2 grid gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {riadky.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="pt-2 text-xs text-ink-2 sm:border-b sm:border-line sm:py-2">{k}</dt>
+            <dt className="pt-2 text-[13px] text-ink-2 sm:border-b sm:border-line sm:py-2">{k}</dt>
             <dd className="whitespace-pre-line border-b border-line pb-2 text-sm sm:py-2">{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-ink-2">Cenník upravuje administrátor.</p>
+      <p className="mt-3 text-[13px] text-ink-2">Cenník upravuje administrátor.</p>
     </section>
   )
 }
@@ -507,9 +497,9 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
         kontext={kontext}
         fokusNazov
       />
-      <fieldset className="mt-6 border-t border-line pt-4">
+      <fieldset className="mt-8">
         <legend className={`${NADPIS_BLOKU} float-left w-full`}>Cena (nepovinné)</legend>
-        <p className="clear-both pt-1 text-xs text-ink-2">Bez ceny ju konfigurátor ponúkne označenú „bez ceny“. Cenu viete doplniť aj neskôr.</p>
+        <p className="clear-both pt-1 text-[13px] text-ink-2">Bez ceny ju konfigurátor ponúkne označenú „bez ceny“. Cenu viete doplniť aj neskôr.</p>
         <PoliaCeny
           f={cena}
           zmen={(z) => {
@@ -526,7 +516,7 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
         <Button type="submit" size="md" disabled={pracuje}>
           Pridať do cenníka
         </Button>
-        <p className="min-w-0 flex-1 basis-48 text-xs text-ink-2">Obrázok položky nahráte po jej pridaní.</p>
+        <p className="min-w-0 flex-1 basis-48 text-[13px] text-ink-2">Obrázok položky nahráte po jej pridaní.</p>
       </div>
       <RiadokStavu hlasenie={hlasenie} />
     </form>

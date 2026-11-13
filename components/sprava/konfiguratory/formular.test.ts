@@ -4,9 +4,10 @@ import {
   chybyTextov,
   novyKluc,
   podielVPoli,
-  poliaCien,
+  poliaPrirazky,
   poliaTextov,
-  poliaZakladu,
+  poradiePoPosune,
+  poradieVSkupine,
   sucetPercent,
   textyZmenene,
   vstupTextov,
@@ -38,11 +39,41 @@ const NASTAVENIE: NastavenieKonfiguratora = {
   zmenene: null,
 }
 
+describe('poradie dlaždice v skupine (krok 1)', () => {
+  // skupina povrchy v poradí podlaha, okná, dvere (dvere majú vlastné poradie pred kamenárstvom), stavba osobitne
+  const vsetky = [
+    { kod: 'stavba-praca', skupina: 'stavba', poradie: 2, cislo: 1 },
+    { kod: 'stavba-material', skupina: 'stavba', poradie: 1, cislo: 2 },
+    { kod: 'podlaha', skupina: 'povrchy', poradie: 5, cislo: 5 },
+    { kod: 'okna', skupina: 'povrchy', poradie: 7, cislo: 7 },
+    { kod: 'dvere', skupina: 'povrchy', poradie: 8, cislo: 11 },
+  ] as const
+
+  it('poradie v skupine a počet', () => {
+    expect(poradieVSkupine(vsetky, 'okna')).toEqual({ poradie: 2, pocet: 3 })
+    expect(poradieVSkupine(vsetky, 'stavba-material')).toEqual({ poradie: 1, pocet: 2 })
+    expect(poradieVSkupine(vsetky, 'nie')).toBeNull()
+  })
+
+  it('posun vymení susedov v skupine, poradie ostatných skupín sa zachová; na kraji skupiny null', () => {
+    expect(poradiePoPosune(vsetky, 'okna', -1)).toEqual(['stavba-material', 'stavba-praca', 'okna', 'podlaha', 'dvere'])
+    expect(poradiePoPosune(vsetky, 'okna', 1)).toEqual(['stavba-material', 'stavba-praca', 'podlaha', 'dvere', 'okna'])
+    expect(poradiePoPosune(vsetky, 'podlaha', -1)).toBeNull()
+    expect(poradiePoPosune(vsetky, 'dvere', 1)).toBeNull()
+    expect(poradiePoPosune(vsetky, 'nie', 1)).toBeNull()
+  })
+})
+
 describe('nastavenia konfigurátora – formuláre', () => {
   it('polia z nastavenia: percentá v poli, prázdne = spoločná; kľúče riadkov podľa poradia (hydratácia)', () => {
-    expect(poliaZakladu(NASTAVENIE)).toEqual({ popis: 'Laminát a vinyl', predvoleneZapnuty: true, skryty: false })
-    expect(poliaCien(NASTAVENIE)).toEqual({ predvolenaPrirazka: '20', minimalnaPrirazka: '' })
-    expect(poliaCien({ ...NASTAVENIE, predvolenaPrirazka: null, minimalnaPrirazka: '0.125' })).toEqual({ predvolenaPrirazka: '', minimalnaPrirazka: '12,5' })
+    // popis na dlaždici sa vo formulári už neupravuje (Koncept 3 ho nikde neukazuje)
+    expect(poliaPrirazky(NASTAVENIE)).toEqual({ predvolenaPrirazka: '20', minimalnaPrirazka: '', predvoleneZapnuty: true, skryty: false })
+    expect(poliaPrirazky({ ...NASTAVENIE, predvolenaPrirazka: null, minimalnaPrirazka: '0.125', skryty: true })).toEqual({
+      predvolenaPrirazka: '',
+      minimalnaPrirazka: '12,5',
+      predvoleneZapnuty: true,
+      skryty: true,
+    })
     const f = poliaTextov(NASTAVENIE)
     expect(f).toEqual({
       poznamky: [{ kluc: 'p0', text: 'Podklad musí byť suchý.' }],

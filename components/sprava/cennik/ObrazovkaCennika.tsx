@@ -2,21 +2,24 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentProps, type ReactNode } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
+import { PrazdnySpravy } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { Dialog } from '@/components/ui/Dialog'
 import { Icon } from '@/components/ui/Icon'
+import { TRIEDA_POLA } from '@/components/ui/Pole'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
+import { Segmented } from '@/components/ui/Segmented'
 import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { obrazovkaSpravy, trasaSpravy } from '@/lib/pohlady/sprava'
 import type { DetailPolozkyCennika, PolozkaCennika, Strana } from '@/lib/sprava/typy'
 import { HromadneAkcie } from './HromadneAkcie'
-import { ExportCennika, ImportCennika } from './ImportExport'
+import { ImportCennika, PonukaImportuExportu } from './ImportExport'
 import type { KontextCennika } from './kontext'
-import { Panel } from './Panel'
 import { PanelPolozky, type CielPanela } from './PanelPolozky'
 import {
   adresaZoStavu,
@@ -33,23 +36,20 @@ import {
   ZOBRAZENIA,
   type PoctyFiltrov,
   type StavCennika,
+  type ZobrazenieCennika,
 } from './stav'
 import { ZoznamCennika } from './ZoznamCennika'
 
 const OBRAZOVKA = obrazovkaSpravy('cennik')
 const TRASA = trasaSpravy('cennik')
-const VYBER = 'h-11 w-full min-w-0 rounded-2xl bg-card px-3 text-sm font-medium elev-card'
-/** výber vnútri karty (cenník na stránke konfigurátora) */
-const VYBER_V_KARTE = 'h-11 w-full min-w-0 rounded-xl bg-card-2 px-3 text-sm font-medium'
 
-/** Cenník vložený do stránky nastavení konfigurátora: pevný konfigurátor a vlastná trasa (adresa bez `modul`). */
+/** Cenník vložený do nastavení konfigurátora (záložka Položky a ceny): pevný konfigurátor a vlastná trasa. */
 export type VlozenyCennik = {
   modulKod: string
-  /** trasa stránky (`/sprava/konfiguratory/<kód>`); filtre a otvorený panel idú do jej adresy */
+  /** trasa stránky s parametrami, ktoré k nej patria (`/sprava/konfiguratory/<kód>?zalozka=polozky`) */
   trasa: string
-  /** nadpis a popis karty */
-  nadpis: string
-  popis: ReactNode
+  /** tichá veta nad zoznamom */
+  popis?: ReactNode
 }
 
 export type ObrazovkaCennikaProps = {
@@ -68,14 +68,18 @@ export type ObrazovkaCennikaProps = {
   vlozeny?: VlozenyCennik
 }
 
-/** Odkaz „Import“ / panel importu ide mimo adresy (nič sa nedá zdieľať, kým nie je súbor). */
-type Pomocny = 'import' | null
+/** Spojí trasu (aj s vlastnými parametrami) a parametre stavu cenníka (`?…`). */
+function spojAdresu(trasa: string, parametre: string): string {
+  if (!parametre) return trasa
+  return trasa.includes('?') ? `${trasa}&${parametre.slice(1)}` : `${trasa}${parametre}`
+}
 
 /**
- * Správa → Cenník (Koncept 2 §4): hlavička s akciami (Pridať položku, Import, Export), filtre s počtami (zobrazenie,
- * hľadanie bez diakritiky, konfigurátor, sekcia, dodávateľ) v adrese, zoznam po konfigurátoroch a sekciách so
- * stránkovaním, panel položky (cena, história, údaje, akcie) a hromadné akcie nad výberom. Admin zapisuje,
- * Rozpočtár vidí všetko vrátane nákupu, bez akcií.
+ * Správa → Položky a ceny (Koncept 3 §4.7): hlavička s jediným hlavným činom (Pridať položku) a ponukou „Import
+ * a export“, hľadanie a filtre v jednom riadku (konfigurátor, sekcia; zobrazenie a dodávateľ pod „Viac filtrov“)
+ * v adrese, tabuľka po konfigurátoroch a sekciách so stránkovaním, panel položky (cena a história, obrázok, údaje,
+ * použitie) a hromadné akcie až po označení riadkov. Admin zapisuje, Rozpočtár vidí všetko vrátane nákupu, bez akcií.
+ * Ten istý zoznam a panel je v záložke Položky a ceny nastavení konfigurátora (`vlozeny`).
  */
 export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, detail, vlozeny }: ObrazovkaCennikaProps) {
   const router = useRouter()
@@ -85,7 +89,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   const trasa = vlozeny?.trasa ?? TRASA
   const pevnyModul = vlozeny !== undefined
   // adresa zo stavu (pri vloženom cenníku je konfigurátor v trase, nie v adrese)
-  const url = (s: StavCennika) => `${trasa}${adresaZoStavu(s, { bezModulu: pevnyModul })}`
+  const url = (s: StavCennika) => spojAdresu(trasa, adresaZoStavu(s, { bezModulu: pevnyModul }))
   // stav z aktuálnej adresy (vložený cenník doplní svoj konfigurátor)
   const stavAdresy = () => {
     const p = new URLSearchParams(parametre.toString())
@@ -123,6 +127,11 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
     // prejdi číta posledný stav z ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dopyt, stav.hladat])
+  const zrusFiltre = (aj: Partial<StavCennika> = {}) => {
+    setDopyt('')
+    setPoslany('')
+    prejdi({ modul: pevnyModul ? posledny.current.modul : null, sekcia: null, dodavatel: null, hladat: '', zobrazenie: 'aktivne', ...aj })
+  }
 
   // výber zaškrtnutím (Admin) – snímky položiek, aby výber prežil zmenu strany
   const [vybrane, setVybrane] = useState<ReadonlyMap<string, PolozkaCennika>>(new Map())
@@ -144,7 +153,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
       return n
     })
 
-  // oznam po hromadnej akcii (lepkavý pás dole, kým ho nič neprepíše)
+  // oznam po hromadnej akcii a chyba exportu (lepkavý pás dole, kým ho nič neprepíše)
   const [oznam, setOznam] = useState<Hlasenie | null>(null)
 
   // panel položky: id v adrese (?polozka=), otvorenie pridá záznam histórie (Späť panel zavrie)
@@ -152,12 +161,10 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   const [fokus, setFokus] = useState<'cena' | 'nazov' | undefined>(undefined)
   const [zoZoznamu, setZoZoznamu] = useState<PolozkaCennika | null>(null)
   const otvorenyPushom = useRef(false)
-  const otvarac = useRef<HTMLElement | null>(null)
-  const [pomocny, setPomocny] = useState<Pomocny>(null)
+  const [importOtvoreny, setImportOtvoreny] = useState(false)
   const adresaPanela = (polozka: string | null) => url({ ...stavAdresy(), polozka })
 
   const otvorPanel = (polozka: string, p: PolozkaCennika | null, ciel?: 'cena' | 'nazov') => {
-    otvarac.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setZoZoznamu(p)
     setFokus(ciel)
     setOznam(null)
@@ -170,15 +177,6 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
       window.history.back()
     } else window.history.replaceState(null, '', adresaPanela(null))
   }
-  // zavretý panel vráti focus na prvok, ktorý ho otvoril (ak ešte je), inak na zoznam
-  const bolOtvoreny = useRef(vAdrese !== null)
-  useEffect(() => {
-    if (bolOtvoreny.current && vAdrese === null) {
-      const ciel = otvarac.current?.isConnected ? otvarac.current : document.getElementById(`${id}-zoznam`)
-      ciel?.focus({ preventScroll: true })
-    }
-    bolOtvoreny.current = vAdrese !== null
-  }, [vAdrese, id])
 
   const cielPanela: CielPanela | null = vAdrese === null ? null : vAdrese === 'nova' ? (upravy ? { druh: 'nova' } : null) : { druh: 'polozka', id: vAdrese, fokus }
 
@@ -187,8 +185,8 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
     () =>
       upravy
         ? [
-            { id: 'cennik-nova', tag: '+', nazov: 'Pridať položku do cenníka', druh: 'Akcia · Cenník', skupina: 'rezia', ciel: { akcia: () => otvorPanel('nova', null, 'nazov') } },
-            { id: 'cennik-import', tag: 'C', nazov: 'Import cenníka', druh: 'Akcia · Cenník', skupina: 'rezia', odZnakov: 1, ciel: { akcia: () => setPomocny('import') } },
+            { id: 'cennik-nova', tag: '+', nazov: 'Pridať položku do cenníka', druh: 'Akcia · Položky a ceny', ciel: { akcia: () => otvorPanel('nova', null, 'nazov') } },
+            { id: 'cennik-import', tag: 'C', nazov: 'Import cenníka', druh: 'Akcia · Položky a ceny', odZnakov: 1, ciel: { akcia: () => setImportOtvoreny(true) } },
           ]
         : [],
     // otvorPanel číta aktuálnu adresu pri volaní
@@ -197,228 +195,105 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   )
   usePolozkyPalety(polozkyPalety)
 
-  const sablona = sablonaModulu(kontext.sablony, stav.modul)
-  const sekcie = stav.modul ? moznostiSekcii(sablona, pocty.sekcie, stav.sekcia) : []
   const prazdne = textPrazdneho(stav, upravy)
-  const dodavatelia = kontext.dodavatelia.filter((d) => d.aktivny || (pocty.dodavatelia[d.id] ?? 0) > 0 || stav.dodavatel === d.id)
-  const filtrovane = maFilter(stav, { pevnyModul })
-  const triedaVyberu = pevnyModul ? VYBER_V_KARTE : VYBER
+  const filtrovane = maFilter(stav, { pevnyModul }) || stav.sekcia !== null || stav.zobrazenie !== 'aktivne'
 
   const akcie = (
     <>
       {upravy && (
-        <Button variant="primary" size={pevnyModul ? 'md' : 'lg'} onClick={() => otvorPanel('nova', null, 'nazov')}>
+        <Button variant={pevnyModul ? 'secondary' : 'primary'} size={pevnyModul ? 'md' : 'lg'} onClick={() => otvorPanel('nova', null, 'nazov')}>
           <Icon name="plus" />
-          <span>
-            Pridať<span className="max-sm:sr-only"> položku</span>
-          </span>
+          Pridať položku
         </Button>
       )}
-      {upravy && (
-        <Button variant={pevnyModul ? 'secondary' : 'raised'} size={pevnyModul ? 'md' : 'lg'} onClick={() => setPomocny('import')}>
-          Import
-        </Button>
-      )}
-      <ExportCennika filter={filterExportu(stav)} pocet={strana.spolu} vKarte={pevnyModul} />
+      <PonukaImportuExportu
+        filter={filterExportu(stav)}
+        pocet={strana.spolu}
+        onImport={upravy ? () => setImportOtvoreny(true) : null}
+        velkost={pevnyModul ? 'md' : 'lg'}
+        onHlasenie={setOznam}
+      />
     </>
   )
-  const textSuhrnu = (
-    <>
-      {textPoctuCennika(suhrn.aktivne, suhrn.bezCeny)}
-      {!upravy && <span className="font-normal text-ink-2"> · iba na čítanie, upravuje administrátor</span>}
-    </>
+  const suhrnRiadok = (
+    <p className="mt-2 text-sm text-ink-2" data-rz="suhrn-cennika">
+      {suhrn.bezCeny > 0 && stav.zobrazenie !== 'bezCeny' ? (
+        <>
+          {textPoctuCennika(suhrn.aktivne, 0)} ·{' '}
+          <button type="button" onClick={() => prejdi({ zobrazenie: 'bezCeny' })} className="font-semibold text-warn-ink underline underline-offset-2">
+            {suhrn.bezCeny} bez ceny
+          </button>
+        </>
+      ) : (
+        textPoctuCennika(suhrn.aktivne, suhrn.bezCeny)
+      )}
+      {!upravy && <> · iba na čítanie, upravuje administrátor</>}
+    </p>
   )
 
   return (
-    <div className={cx(pevnyModul && 'rounded-3xl bg-card p-3 elev-card md:p-5')} data-pcard={pevnyModul || undefined}>
+    <div data-rz={pevnyModul ? 'cennik-konfiguratora' : 'obrazovka-cennika'}>
       {vlozeny ? (
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-md:px-2 max-md:pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 max-w-2xl">
-            <h2 id={`${id}-karta`} className="font-display text-lg font-bold tracking-tight">
-              {vlozeny.nadpis}
-            </h2>
-            <p className="mt-1 text-sm text-ink-2">{vlozeny.popis}</p>
-            <p className="mt-1 text-sm font-semibold" data-rz="suhrn-cennika">
-              {textSuhrnu}
-            </p>
+            {vlozeny.popis && <p className="text-[15px] text-ink-2">{vlozeny.popis}</p>}
+            {/* počet položiek ukazuje riadok nad zoznamom – tu iba to, čo treba doplniť */}
+            {(suhrn.bezCeny > 0 || !upravy) && suhrnRiadok}
           </div>
-          <div className="flex flex-wrap gap-2">{akcie}</div>
+          <div className="flex flex-wrap items-center gap-3">{akcie}</div>
         </div>
       ) : (
-        <HlavickaSpravy
-          obrazovka={OBRAZOVKA}
-          pod={
-            <p className="mt-2 text-sm font-semibold" data-rz="suhrn-cennika">
-              {textSuhrnu}
-            </p>
-          }
-          akcie={akcie}
-        />
+        <HlavickaSpravy obrazovka={OBRAZOVKA} akcie={akcie} pod={suhrnRiadok} />
       )}
 
-      {/* filtre: zobrazenie a hľadanie, pod tým konfigurátor, sekcia a dodávateľ (s počtami) */}
-      <div className={cx('flex flex-wrap items-center gap-3', pevnyModul ? 'mt-5 max-md:px-2' : 'mt-8')} data-rz="filtre-cennika">
-        {/* ako Segmented `filter` (Main:139–150), navyše sivá dráha vo vloženom cenníku (nastavenia konfigurátora) – tam
-            sa počet nestlmuje, kvôli kontrastu AA */}
-        <div role="group" aria-label="Zobraziť" className={cx('flex flex-wrap gap-1 rounded-2xl p-1', pevnyModul ? 'bg-card-2' : 'bg-card elev-card')}>
-          {ZOBRAZENIA.map((z) => {
-            const zap = stav.zobrazenie === z.kluc
-            return (
-              <button
-                key={z.kluc}
-                type="button"
-                onClick={() => !zap && prejdi({ zobrazenie: z.kluc })}
-                aria-pressed={zap}
-                className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : cx('text-ink-2', pevnyModul ? 'hover:bg-card-2' : 'hover:bg-card-2'))}
-              >
-                {z.nazov}
-                {/* na sivej dráhe (vložený cenník) bez stlmenia – kontrast AA */}
-                <span className={cx('ml-1.5 text-xs font-semibold num', !pevnyModul && 'opacity-80')}>{pocty.zobrazenie[z.kluc]}</span>
-              </button>
-            )
-          })}
-        </div>
-        <label className="relative block w-full md:w-auto md:min-w-0 md:flex-1 xl:ml-auto xl:w-80 xl:flex-none">
-          <span className="sr-only">Hľadať v cenníku (názov, kód, výrobca)</span>
-          <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
-          <input
-            type="search"
-            value={dopyt}
-            onChange={(e) => setDopyt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                setPoslany(dopyt)
-                prejdi({ hladat: dopyt }, true)
-              }
-            }}
-            placeholder="Hľadať názov, kód, výrobcu"
-            className={cx('h-11 w-full rounded-2xl pl-11 pr-3 text-sm', pevnyModul ? 'bg-card-2' : 'bg-card elev-card')}
-          />
-        </label>
-      </div>
-      <div className={cx('mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:flex xl:flex-wrap xl:items-end', pevnyModul && 'max-md:px-2')}>
-        {!pevnyModul && (
-          <div className="col-span-2 min-w-0 md:col-span-1 xl:w-72">
-            <label htmlFor={`${id}-modul`} className="block pb-1 text-xs text-ink-2">
-              Konfigurátor
-            </label>
-            <select id={`${id}-modul`} value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className={VYBER}>
-              <option value="">Všetky konfigurátory ({pocty.spoluModuly})</option>
-              {MODULY.map((m) => (
-                <option key={m.kod} value={m.kod}>
-                  {cisloNaDveMiesta(m.cislo)} {m.nazov} ({pocty.moduly[m.kod] ?? 0})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <div className="min-w-0 xl:w-60">
-          <label htmlFor={`${id}-sekcia-vyber`} className="block pb-1 text-xs text-ink-2">
-            Sekcia
-          </label>
-          <select
-            id={`${id}-sekcia-vyber`}
-            value={stav.sekcia === null ? '\u0000' : stav.sekcia}
-            disabled={stav.modul === null}
-            aria-describedby={stav.modul === null ? `${id}-sekcia` : undefined}
-            onChange={(e) => prejdi({ sekcia: e.currentTarget.value === '\u0000' ? null : e.currentTarget.value })}
-            className={cx(triedaVyberu, 'disabled:opacity-60')}
-          >
-            <option value={'\u0000'}>{stav.modul === null ? 'Najprv vyberte konfigurátor' : `Všetky sekcie (${pocty.spoluSekcie})`}</option>
-            {sekcie.map((s) => (
-              <option key={`${s.hodnota}\u0001`} value={s.hodnota}>
-                {s.nazov}
-                {s.mimoSablony ? ' (mimo šablóny)' : ''} ({s.pocet})
-              </option>
-            ))}
-          </select>
-          {stav.modul === null && (
-            <span id={`${id}-sekcia`} className="sr-only">
-              Sekcie sa dajú filtrovať po výbere konfigurátora.
-            </span>
-          )}
-        </div>
-        <div className="min-w-0 xl:w-60">
-          <label htmlFor={`${id}-dodavatel`} className="block pb-1 text-xs text-ink-2">
-            Dodávateľ
-          </label>
-          <select id={`${id}-dodavatel`} value={stav.dodavatel ?? ''} onChange={(e) => prejdi({ dodavatel: e.currentTarget.value || null })} className={triedaVyberu}>
-            <option value="">Všetci dodávatelia ({pocty.spoluDodavatelia})</option>
-            <option value="bez">Bez dodávateľa ({pocty.dodavatelia.bez ?? 0})</option>
-            {dodavatelia.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nazov} ({pocty.dodavatelia[d.id] ?? 0})
-              </option>
-            ))}
-          </select>
-        </div>
-        {(filtrovane || stav.sekcia !== null) && (
-          <Button
-            variant="ghost"
-            size="tight"
-            className="col-span-2 justify-self-start md:col-span-1"
-            onClick={() => {
-              setDopyt('')
-              setPoslany('')
-              prejdi({ modul: null, sekcia: null, dodavatel: null, hladat: '' })
-            }}
-          >
-            Zrušiť filtre
-          </Button>
-        )}
-      </div>
+      <FiltreCennika
+        stav={stav}
+        pocty={pocty}
+        kontext={kontext}
+        pevnyModul={pevnyModul}
+        dopyt={dopyt}
+        onDopyt={setDopyt}
+        onHladaj={() => {
+          setPoslany(dopyt)
+          prejdi({ hladat: dopyt }, true)
+        }}
+        prejdi={prejdi}
+        onZrus={filtrovane || stav.hladat.trim() ? () => zrusFiltre() : null}
+        className={pevnyModul ? 'mt-5' : 'mt-8'}
+      />
 
-      <section
-        aria-labelledby={`${id}-zoznam`}
-        aria-busy={nacitava || undefined}
-        data-pcard={pevnyModul ? undefined : true}
-        data-rz="zoznam-cennika"
-        className={cx('mt-4 transition-opacity', !pevnyModul && 'rounded-3xl bg-card p-3 elev-card md:p-5', nacitava && 'opacity-60')}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-2 pb-1">
-          <h2 id={`${id}-zoznam`} tabIndex={-1} className="font-display text-lg font-bold tracking-tight focus-visible:outline-none">
-            Položky cenníka
-          </h2>
-          <p className="text-sm text-ink-2 num" role="status" data-rz="rozsah-cennika">
-            {nacitava ? 'Načítava sa…' : textRozsahu(strana)}
-          </p>
-        </div>
+      <section aria-labelledby={`${id}-zoznam`} aria-busy={nacitava || undefined} data-rz="zoznam-cennika" className={cx('mt-5 scroll-mt-6 transition-opacity duration-150', nacitava && 'opacity-60')}>
+        <h2 id={`${id}-zoznam`} tabIndex={-1} className="sr-only">
+          Položky cenníka
+        </h2>
+        <p className="pb-2 text-sm text-ink-2 num" role="status" data-rz="rozsah-cennika">
+          {nacitava ? 'Načítava sa…' : textRozsahu(strana)}
+        </p>
         {strana.polozky.length === 0 ? (
-          <div role="status" className="px-2 py-8" data-rz="prazdny-cennik">
-            <p className="font-display text-lg font-bold tracking-tight">{prazdne.nadpis}</p>
-            <p className="mt-1 max-w-xl text-sm text-ink-2">{prazdne.text}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {upravy && !stav.hladat && stav.zobrazenie === 'aktivne' && (
-                <>
-                  <Button size="md" onClick={() => otvorPanel('nova', null, 'nazov')}>
-                    <Icon name="plus" />
-                    Pridať položku
-                  </Button>
-                  <Button variant="secondary" size="md" onClick={() => setPomocny('import')}>
-                    Import z Excelu
-                  </Button>
-                </>
-              )}
-              {(filtrovane || stav.sekcia !== null || stav.zobrazenie !== 'aktivne') && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => {
-                    setDopyt('')
-                    setPoslany('')
-                    prejdi({ modul: null, sekcia: null, dodavatel: null, hladat: '', zobrazenie: 'aktivne' })
-                  }}
-                >
-                  Zrušiť filtre
+          <PrazdnySpravy nadpis={prazdne.nadpis} text={prazdne.text} rz="prazdny-cennik">
+            {upravy && !stav.hladat && stav.zobrazenie === 'aktivne' && (
+              <>
+                <Button variant="secondary" size="md" onClick={() => otvorPanel('nova', null, 'nazov')}>
+                  <Icon name="plus" />
+                  Pridať položku
                 </Button>
-              )}
-            </div>
-          </div>
+                <Button variant="quiet" size="md" onClick={() => setImportOtvoreny(true)}>
+                  Import z Excelu
+                </Button>
+              </>
+            )}
+            {filtrovane && (
+              <Button variant="secondary" size="md" onClick={() => zrusFiltre()}>
+                Zrušiť filtre
+              </Button>
+            )}
+          </PrazdnySpravy>
         ) : (
           <ZoznamCennika
             polozky={strana.polozky}
             poctySkupin={pocty.skupiny}
             upravy={upravy}
+            jedenModul={pevnyModul}
             vybrane={new Set(vybrane.keys())}
             onVyber={vyber}
             onVyberVsetky={vyberVsetky}
@@ -458,44 +333,164 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
           }}
         />
       )}
-      {pomocny === 'import' && (
-        <Panel
-          nadpisId={`${id}-import`}
-          rz="panel-importu"
-          onZavri={() => setPomocny(null)}
-          hlavicka={
-            <>
-              <p className="text-xs font-medium text-ink-2">Cenník</p>
-              <h2 id={`${id}-import`} tabIndex={-1} data-autofocus="" className="mt-0.5 font-display text-xl font-bold tracking-tight focus-visible:outline-none">
-                Import z Excelu alebo CSV
-              </h2>
-            </>
-          }
-        >
-          <ImportCennika />
-        </Panel>
-      )}
+      <Dialog
+        otvoreny={importOtvoreny}
+        onZavri={() => setImportOtvoreny(false)}
+        vzhlad="panel"
+        nadpis="Import z Excelu alebo CSV"
+        popis="Najprv uvidíte náhľad zmien – cenník sa zmení až po potvrdení."
+        rz="panel-importu"
+      >
+        <ImportCennika />
+      </Dialog>
     </div>
   )
 }
 
-/** Oznam po hromadnej akcii: lepkavý pás dole (ako pás výberu), s voliteľnou akciou (Vrátiť) a zatvorením. */
+/** Výber filtra v riadku filtrov: štítok pre čítačku, vzhľad poľa so šípkou. */
+function VyberFiltra({ popis, className, children, ...rest }: ComponentProps<'select'> & { popis: string }) {
+  const id = useId()
+  return (
+    <span className={cx('relative flex items-center', className)}>
+      <label htmlFor={id} className="sr-only">
+        {popis}
+      </label>
+      <select id={id} {...rest} className={cx(TRIEDA_POLA, 'appearance-none pr-10 font-normal')}>
+        {children}
+      </select>
+      <Icon name="dole" className="pointer-events-none absolute right-3.5 text-ink-2" />
+    </span>
+  )
+}
+
+type FiltreCennikaProps = {
+  stav: StavCennika
+  pocty: PoctyFiltrov
+  kontext: KontextCennika
+  pevnyModul: boolean
+  dopyt: string
+  onDopyt: (x: string) => void
+  onHladaj: () => void
+  prejdi: (zmena: Partial<StavCennika>) => void
+  /** Zrušiť filtre (null = nič nie je zvolené) */
+  onZrus: (() => void) | null
+  className?: string
+}
+
+/**
+ * Filtre v jednom riadku: hľadanie (bez diakritiky – názov, kód, výrobca), konfigurátor (nie vo vloženom cenníku)
+ * a sekcia s počtami; pod „Viac filtrov“ zobrazenie (Aktívne / Bez ceny / Archív) a dodávateľ. Zvolený skrytý filter
+ * nechá „Viac filtrov“ otvorené a ukáže ich počet – nič sa nestratí za klikom.
+ */
+function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHladaj, prejdi, onZrus, className }: FiltreCennikaProps) {
+  const id = useId()
+  const sablona = sablonaModulu(kontext.sablony, stav.modul)
+  const sekcie = stav.modul ? moznostiSekcii(sablona, pocty.sekcie, stav.sekcia) : []
+  const dodavatelia = kontext.dodavatelia.filter((d) => d.aktivny || (pocty.dodavatelia[d.id] ?? 0) > 0 || stav.dodavatel === d.id)
+  const skryteZvolene = (stav.zobrazenie !== 'aktivne' ? 1 : 0) + (stav.dodavatel !== null ? 1 : 0)
+  const [viac, setViac] = useState(false)
+  const otvorene = viac || skryteZvolene > 0
+
+  return (
+    <div className={className} data-rz="filtre-cennika">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative block w-full md:w-auto md:min-w-60 md:flex-1">
+          <span className="sr-only">Hľadať v cenníku (názov, kód, výrobca)</span>
+          <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
+          <input
+            type="search"
+            value={dopyt}
+            onChange={(e) => onDopyt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') onHladaj()
+            }}
+            placeholder="Hľadať názov, kód, výrobcu"
+            className={cx(TRIEDA_POLA, 'pl-11')}
+          />
+        </label>
+        {!pevnyModul && (
+          <VyberFiltra popis="Konfigurátor" value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className="w-full md:w-64">
+            <option value="">Všetky konfigurátory ({pocty.spoluModuly})</option>
+            {MODULY.map((m) => (
+              <option key={m.kod} value={m.kod}>
+                {cisloNaDveMiesta(m.cislo)} {m.nazov} ({pocty.moduly[m.kod] ?? 0})
+              </option>
+            ))}
+          </VyberFiltra>
+        )}
+        {stav.modul !== null && (
+          <VyberFiltra
+            popis="Sekcia"
+            value={stav.sekcia === null ? '\u0000' : stav.sekcia}
+            onChange={(e) => prejdi({ sekcia: e.currentTarget.value === '\u0000' ? null : e.currentTarget.value })}
+            className="w-full md:w-56"
+          >
+            <option value={'\u0000'}>Všetky sekcie ({pocty.spoluSekcie})</option>
+            {sekcie.map((s) => (
+              <option key={`${s.hodnota}\u0001`} value={s.hodnota}>
+                {s.nazov}
+                {s.mimoSablony ? ' (mimo šablóny)' : ''} ({s.pocet})
+              </option>
+            ))}
+          </VyberFiltra>
+        )}
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-expanded={otvorene}
+            aria-controls={`${id}-viac`}
+            onClick={() => setViac(!otvorene)}
+            aria-disabled={skryteZvolene > 0 || undefined}
+            data-rz="viac-filtrov"
+            className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink aria-disabled:cursor-default aria-disabled:hover:bg-transparent md:ml-0"
+          >
+            Viac filtrov
+            {skryteZvolene > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent-soft px-1.5 text-[13px] font-semibold text-accent num">{skryteZvolene}</span>}
+            <Icon name="dole" size={18} className={cx('transition-transform duration-200 motion-reduce:transition-none', otvorene && 'rotate-180')} />
+          </button>
+          {onZrus && (
+            <Button variant="quiet" size="tight" onClick={onZrus}>
+              Zrušiť filtre
+            </Button>
+          )}
+        </span>
+      </div>
+      <div id={`${id}-viac`} hidden={!otvorene} className="mt-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented<ZobrazenieCennika>
+            label="Zobraziť"
+            variant="filter"
+            value={stav.zobrazenie}
+            onChange={(z) => prejdi({ zobrazenie: z })}
+            options={ZOBRAZENIA.map((z) => ({ value: z.kluc, label: z.nazov, count: pocty.zobrazenie[z.kluc] }))}
+          />
+          <VyberFiltra popis="Dodávateľ" value={stav.dodavatel ?? ''} onChange={(e) => prejdi({ dodavatel: e.currentTarget.value || null })} className="w-full md:w-64">
+            <option value="">Všetci dodávatelia ({pocty.spoluDodavatelia})</option>
+            <option value="bez">Bez dodávateľa ({pocty.dodavatelia.bez ?? 0})</option>
+            {dodavatelia.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.nazov} ({pocty.dodavatelia[d.id] ?? 0})
+              </option>
+            ))}
+          </VyberFiltra>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Oznam po hromadnej akcii alebo exporte: lepkavý pás dole, s voliteľnou akciou (Vrátiť) a zatvorením. */
 function Oznam({ hlasenie, onZavri }: { hlasenie: Hlasenie; onZavri: () => void }) {
   return (
     <div role="status" className="sticky bottom-3 z-10 mt-4" data-rz="oznam-cennika">
-      <p
-        className={cx(
-          'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-2 text-sm font-medium elev-pop',
-          hlasenie.druh === 'chyba' ? 'bg-error-soft text-error' : 'bg-card',
-        )}
-      >
+      <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card py-1 pl-4 pr-1 text-[15px] font-medium ramik', hlasenie.druh === 'chyba' ? 'bg-error-soft text-error' : 'bg-card text-ink')}>
         <span className="min-w-0 flex-1 py-2">{hlasenie.text}</span>
         {hlasenie.akcia && (
           <Button variant="link" size="tight" onClick={hlasenie.akcia.onClick}>
             {hlasenie.akcia.text}
           </Button>
         )}
-        <button type="button" onClick={onZavri} aria-label="Zavrieť oznam" className="-mr-2 grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2">
+        <button type="button" onClick={onZavri} aria-label="Zavrieť oznam" className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2">
           <Icon name="zavriet" size={16} />
         </button>
       </p>
@@ -518,18 +513,18 @@ function Strankovanie({ strana, pocetStran, href, onStrana }: { strana: number; 
         onStrana(s)
         document.querySelector('[data-rz="zoznam-cennika"]')?.scrollIntoView({ block: 'start' })
       }}
-      className={cx('flex h-11 min-w-11 items-center justify-center rounded-xl px-3 text-sm font-medium num', zapnuta ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
+      className={cx('flex h-11 min-w-11 items-center justify-center rounded-xl px-3 text-[15px] font-medium num transition-colors duration-150', zapnuta ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2 hover:text-ink')}
     >
       {obsah}
     </Link>
   )
   return (
-    <nav aria-label="Strany cenníka" className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line px-2 pt-3" data-rz="strankovanie">
+    <nav aria-label="Strany cenníka" className="mt-4" data-rz="strankovanie">
       <ul className="flex flex-wrap items-center gap-1">
         {strana > 1 && <li>{odkaz(strana - 1, 'Predchádzajúca')}</li>}
         {cisla.map((c, i) =>
           c === null ? (
-            <li key={`m${i}`} aria-hidden="true" className="px-1 text-ink-3">
+            <li key={`m${i}`} aria-hidden="true" className="px-1 text-ink-2">
               …
             </li>
           ) : (

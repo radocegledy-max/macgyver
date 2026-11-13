@@ -20,3 +20,4 @@ export { Segmented, type SegmentedOption, type SegmentedProps, type SegmentedVar
 export { Stepper, type StepperProps } from './Stepper'
 export { TichyBlok, type TichyBlokProps } from './TichyBlok'
 export { VyberSuboru, type VyberSuboruProps } from './VyberSuboru'
+export { idPanelaZalozky, idZalozky, Zalozky, type Zalozka, type ZalozkyProps } from './Zalozky'

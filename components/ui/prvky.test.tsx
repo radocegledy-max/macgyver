@@ -70,9 +70,11 @@ describe('Card, KartaPolozky, DlazdicaVyberu – rámik namiesto tieňa, vybran�
 })
 
 describe('Pole a VyberPola – štítok, chyba a nápoveda', () => {
-  it('štítok obaľuje pole; chyba nastaví aria-invalid a popis', () => {
+  it('štítok (label for) je prístupný názov bez nápovedy a chyby; chyba nastaví aria-invalid a popis', () => {
     const html = renderToStaticMarkup(<Pole id="n" popis="Názov zákazky" chyba="Zadajte názov zákazky." value="" onChange={nic} />)
-    expect(html).toMatch(/^<label class="flex flex-col gap-1\.5 text-sm font-semibold text-ink">Názov zákazky/)
+    expect(html).toMatch(/^<span class="flex flex-col gap-1\.5 text-sm font-semibold text-ink"><label for="n">Názov zákazky<\/label>/)
+    // chyba je mimo štítku – nevstupuje do prístupného názvu poľa
+    expect(html.indexOf('</label>')).toBeLessThan(html.indexOf('Zadajte názov zákazky.'))
     expect(html).toContain('aria-invalid="true" aria-describedby="n-chyba"')
     expect(html).toContain('<span id="n-chyba" class="text-sm font-medium text-error">Zadajte názov zákazky.</span>')
     expect(html).toContain('ramik-pola')

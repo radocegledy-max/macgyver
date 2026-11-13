@@ -4,11 +4,12 @@ import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
 import { nacitajObrazovkuCennika } from '@/components/sprava/cennik/nacitanie'
 import { stavZAdresy } from '@/components/sprava/cennik/stav'
 import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
-import { NastaveniaKonfiguratora } from '@/components/sprava/konfiguratory/NastaveniaKonfiguratora'
+import { NastaveniaKonfiguratora, type ObsahZalozky } from '@/components/sprava/konfiguratory/NastaveniaKonfiguratora'
+import { zalozkaZAdresy } from '@/components/sprava/konfiguratory/zalozky'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
-import { cennikModulu, detailKonfiguratora, zostavyKonfiguratora, zoznamSablonSekcii } from '@/lib/sprava/akcie'
+import { cennikModulu, detailKonfiguratora, nastaveniaKonfiguratorov, zostavyKonfiguratora, zoznamSablonSekcii } from '@/lib/sprava/akcie'
 
 const OBRAZOVKA = obrazovkaSpravy('konfiguratory')
 
@@ -17,10 +18,40 @@ export async function generateMetadata({ params }: PageProps<'/sprava/konfigurat
   return { title: modul ? `${modul.nazov} · ${OBRAZOVKA.nazov}` : OBRAZOVKA.nazov }
 }
 
+type Chyba = { ok: false; dovod: string; sprava: string }
+
+/** Údaje vybranej záložky (iba tie – ostatné záložky sa načítajú pri prepnutí). */
+async function nacitajZalozku(kod: string, zalozka: ObsahZalozky['zalozka'], adresa: Record<string, string | string[] | undefined>): Promise<{ ok: true; obsah: ObsahZalozky } | Chyba> {
+  switch (zalozka) {
+    case 'polozky': {
+      // cenník tohto konfigurátora: stav z adresy, konfigurátor z trasy
+      const v = await nacitajObrazovkuCennika(stavZAdresy({ ...adresa, modul: kod }), true, { modul: kod })
+      return v.ok ? { ok: true, obsah: { zalozka, cennik: v.data } } : v
+    }
+    case 'zostavy': {
+      const [z, c] = await Promise.all([zostavyKonfiguratora(kod), cennikModulu(kod)])
+      if (!z.ok) return z
+      if (!c.ok) return c
+      return { ok: true, obsah: { zalozka, zostavy: z.zostavy, bezneVymery: z.bezneVymery, cennik: c.sekcie.flatMap((s) => s.polozky) } }
+    }
+    case 'kroky': {
+      const s = await zoznamSablonSekcii(kod)
+      return s.ok ? { ok: true, obsah: { zalozka, sablony: s.sablony } } : s
+    }
+    case 'prirazka': {
+      const n = await nastaveniaKonfiguratorov()
+      return n.ok ? { ok: true, obsah: { zalozka, vsetky: n.moduly } } : n
+    }
+    case 'texty':
+      return { ok: true, obsah: { zalozka } }
+  }
+}
+
 /**
- * Správa · Konfigurátory · jeden konfigurátor (KONCEPT-2 §7.2, iba Admin): základ, ceny, kroky, položky a ceny (ten
- * istý cenník ako Správa → Cenník, filter v adrese bez `modul`), zostavy a predvolené texty novej zákazky. Neznámy
- * kód → 404.
+ * Správa · Konfigurátory · jeden konfigurátor (Koncept 3 §4.7, iba Admin): nastavenie v záložkách – Položky a ceny
+ * (ten istý cenník ako Položky a ceny, filtrovaný), Zostavy, Kroky, Prirážka a zobrazenie, Texty ponuky. Záložka je
+ * v adrese (`?zalozka=polozky|zostavy|kroky|prirazka|texty`, bez nej Položky a ceny); server načíta iba jej údaje.
+ * Neznámy kód → 404.
  */
 export default async function NastaveniaKonfiguratoraStranka({ params, searchParams }: PageProps<'/sprava/konfiguratory/[kod]'>) {
   const [{ kod }, adresa] = await Promise.all([params, searchParams])
@@ -28,26 +59,11 @@ export default async function NastaveniaKonfiguratoraStranka({ params, searchPar
   if (!modul) notFound()
   const pouzivatel = await vyzadujPouzivatela()
   if (!smieVidietSpravu('konfiguratory', pouzivatel.rola)) return <BezOpravnenia nazov={OBRAZOVKA.nazov} />
-  // cenník tohto konfigurátora: stav z adresy, konfigurátor z trasy
-  const stav = stavZAdresy({ ...adresa, modul: modul.kod })
-  const [detail, sablony, cennik, zostavy, cennikZostav] = await Promise.all([
-    detailKonfiguratora(modul.kod),
-    zoznamSablonSekcii(modul.kod),
-    nacitajObrazovkuCennika(stav, true, { modul: modul.kod }),
-    zostavyKonfiguratora(modul.kod),
-    cennikModulu(modul.kod),
-  ])
-  for (const v of [detail, sablony, cennik, zostavy, cennikZostav]) {
+  const zalozka = zalozkaZAdresy(adresa.zalozka)
+  const [detail, obsah] = await Promise.all([detailKonfiguratora(modul.kod), nacitajZalozku(modul.kod, zalozka, adresa)])
+  for (const v of [detail, obsah]) {
     if (!v.ok) return v.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={modul.nazov} sprava={v.sprava} />
   }
-  if (!detail.ok || !sablony.ok || !cennik.ok || !zostavy.ok || !cennikZostav.ok) return null
-  return (
-    <NastaveniaKonfiguratora
-      key={modul.kod}
-      detail={detail.detail}
-      sablony={sablony.sablony}
-      cennik={cennik.data}
-      zostavy={{ zostavy: zostavy.zostavy, bezneVymery: zostavy.bezneVymery, cennik: cennikZostav.sekcie.flatMap((s) => s.polozky) }}
-    />
-  )
+  if (!detail.ok || !obsah.ok) return null
+  return <NastaveniaKonfiguratora key={modul.kod} detail={detail.detail} obsah={obsah.obsah} />
 }

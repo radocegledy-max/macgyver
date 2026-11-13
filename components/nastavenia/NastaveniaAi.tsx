@@ -1,14 +1,17 @@
 'use client'
 
-import { useState } from 'react'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
+import { CastSpravy } from '@/components/sprava/prvky'
+import { useStavZoServera } from '@/components/sprava/useStavZoServera'
 import type { PrehladSpotreby } from '@/lib/data/jadro/nastavenia'
-import type { StavAiNastaveni } from '@/lib/data/nastavenia'
+import { udajeNastaveni, type StavAiNastaveni } from '@/lib/data/nastavenia'
 import type { NastaveniaAplikacie as Nastavenia } from '@/lib/nastavenia/vstupy'
 import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
-import { KartaAi } from './KartaAi'
+import { CastAsistenta } from './FormularAi'
+import { RiadokUdaja, Upozornenie } from './spolocne'
 import { SpotrebaAi } from './SpotrebaAi'
+import { TEXT_PRIPOJENIA } from './texty'
 
 export type NastaveniaAiProps = {
   nastavenia: Nastavenia
@@ -17,31 +20,48 @@ export type NastaveniaAiProps = {
 }
 
 /**
- * Správa · AI (Koncept 2 §4 – dnešná časť Nastavení o AI): karta AI asistent (vypínač pre celú aplikáciu, denné
- * limity, stav kľúča a model) a Spotreba AI po používateľoch (dnes / 30 dní).
+ * Správa · AI (Koncept 3 §4.7): jedna stránka v troch častiach pod nadpismi – Asistent AI (vypínač pre celú aplikáciu
+ * a denné limity v jednom formulári), Pripojenie (stav kľúča a model – hodnota kľúča sa nikdy nezobrazí) a Spotreba
+ * po používateľoch (tabuľka, dnes / 30 dní).
  */
-export function NastaveniaAi({ nastavenia: pociatocne, ai: pociatocnaAi, spotreba }: NastaveniaAiProps) {
-  const [nastavenia, setNastavenia] = useState(pociatocne)
-  const [ai, setAi] = useState(pociatocnaAi)
+export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba }: NastaveniaAiProps) {
+  const [nastavenia, setNastavenia] = useStavZoServera(zoServera)
+  const [ai, setAi] = useStavZoServera(aiZoServera)
   const zmenene = [formatujCas(nastavenia.zmenene.kedy), nastavenia.zmenene.kto].filter(Boolean).join(' · ')
 
   return (
-    <div>
-      <HlavickaSpravy
-        obrazovka={obrazovkaSpravy('ai')}
-        pod={zmenene ? <p className="mt-3 text-xs text-ink-3">Naposledy zmenené {zmenene}</p> : null}
-      />
-      <div className="mt-8 max-w-3xl">
-        <KartaAi
+    <>
+      <HlavickaSpravy obrazovka={obrazovkaSpravy('ai')} pod={zmenene ? <p className="mt-3 text-sm text-ink-2">Naposledy zmenené {zmenene}</p> : null} />
+      <div className="mt-10">
+        <CastAsistenta
           nastavenia={nastavenia}
-          ai={ai}
           onUlozene={(n, s) => {
             setNastavenia(n)
             setAi(s)
           }}
+          onObnov={async () => {
+            const v = await udajeNastaveni()
+            if (!v.ok) return { ok: false, sprava: v.sprava }
+            setNastavenia(v.nastavenia)
+            setAi(v.ai)
+            return { ok: true, nastavenia: v.nastavenia }
+          }}
         />
+
+        <CastSpravy id="pripojenie" nadpis="Pripojenie" popis="Hodnota kľúča sa nikdy nezobrazí – iba či je nastavený.">
+          <dl className="max-w-2xl" data-rz="pripojenie-ai">
+            <RiadokUdaja popis="Kľúč Claude API">
+              <span className={ai.pripojenie === 'ziadny' ? 'text-warn-ink' : undefined}>{TEXT_PRIPOJENIA[ai.pripojenie]}</span>
+            </RiadokUdaja>
+            <RiadokUdaja popis="Model">{ai.model}</RiadokUdaja>
+          </dl>
+          <div role="status" data-rz="stav-ai">
+            {ai.sprava && <Upozornenie className="mt-3 max-w-2xl">{ai.sprava}</Upozornenie>}
+          </div>
+        </CastSpravy>
+
+        <SpotrebaAi spotreba={spotreba} />
       </div>
-      <SpotrebaAi spotreba={spotreba} />
-    </div>
+    </>
   )
 }

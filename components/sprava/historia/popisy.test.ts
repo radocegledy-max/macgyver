@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NB } from '@/lib/kalkulacia/format'
 import type { ZaznamHistorie } from '@/lib/sprava/typy'
-import { dostupneDruhy, druhZmeny, hodnotaHistorie, popisOperacie, popisPola, predmetZaznamu, riadokHistorie, textStrany } from './popisy'
+import { adresaHistorie, dostupneDruhy, druhZmeny, hodnotaHistorie, jeFiltrovane, popisOperacie, popisPola, predmetZaznamu, riadokHistorie, textStrany } from './popisy'
 
 const t = (x: string | null) => (x === null ? null : x.replaceAll(NB, ' '))
 
@@ -197,5 +197,19 @@ describe('zostavy konfigurátorov', () => {
     expect(hodnotaHistorie('zostava', 'polozky', [])).toBe('bez položiek')
     expect(druhZmeny('zostavy')?.operacia).toBe('zostava.')
     expect(dostupneDruhy(['zostava.uprav']).map((s) => s.skupina)).toEqual(['Správa'])
+  })
+})
+
+describe('filter v adrese', () => {
+  const BEZ = { zakazka: '', kto: '', druh: '', od: '', do: '' }
+  it('prázdne hodnoty a prvá strana sa vynechajú', () => {
+    expect(adresaHistorie('/sprava/historia', BEZ)).toBe('/sprava/historia')
+    expect(adresaHistorie('/sprava/historia', BEZ, 1)).toBe('/sprava/historia')
+    expect(adresaHistorie('/sprava/historia', { ...BEZ, druh: 'cennik', od: '2026-01-01' }, 3)).toBe('/sprava/historia?druh=cennik&od=2026-01-01&strana=3')
+    expect(adresaHistorie('/sprava/historia', { ...BEZ, zakazka: 'mimo', kto: 'a b' })).toBe('/sprava/historia?zakazka=mimo&kto=a+b')
+  })
+  it('filtrované, keď je zapnutý aspoň jeden filter', () => {
+    expect(jeFiltrovane(BEZ)).toBe(false)
+    expect(jeFiltrovane({ ...BEZ, do: '2026-12-31' })).toBe(true)
   })
 })
