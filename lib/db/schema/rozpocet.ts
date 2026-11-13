@@ -18,6 +18,7 @@ import { pouzivatel } from './auth.ts'
 import { rezimCeny, skupinaModulu, stavVerzie } from './enumy.ts'
 import { katalogPolozka } from './katalog.ts'
 import {
+  bytea,
   casovaPeciatka,
   cenaMj,
   mnozstvo,
@@ -46,6 +47,40 @@ export type PlatbaModuluJson = { podiel: CisloText; udalost: string }
 export type UdajePolozkyJson = Record<string, string>
 
 /**
+ * Snímka hlavičky a textov ponuky z času odoslania verzie (jsonb `verzia_rozpoctu.snimka_ponuky`): všetko, čo PDF
+ * a náhľad pre klienta berú mimo položiek – údaje firmy, názov zákazky, meno a adresa klienta, platnosť a texty
+ * ponuky. Prázdny text = nevyplnené (zástupný text doplní až `zostavHlavicku`). Logo je v `logo_ponuky`
+ * (`snimka_logo_id`), číslo ponuky a dátum vystavenia v stĺpcoch verzie. Nič interné (nákup, prirážky, dodávateľ,
+ * interné poznámky) sem nepatrí – typ na to nemá polia.
+ */
+export type SnimkaPonukyJson = {
+  /** formát snímky (pri zmene tvaru sa zvýši) */
+  format: 1
+  firma: { nazov: string; adresa: string; ico: string; dic: string; icDph: string }
+  zakazka: string
+  klient: string
+  adresa: string
+  platnostDni: number
+  texty: { uvod: string; zaver: string }
+}
+
+/**
+ * Logo firmy z odoslaných ponúk (obrázok podľa obsahu: `id` = SHA-256 dát v hex). Pri odoslaní verzie sa sem uloží
+ * logo z Nastavení (rovnaké logo iba raz) a verzia naň odkazuje – po výmene loga v Nastaveniach má stará ponuka
+ * stále logo z času odoslania. Riadok je nemenný (trigger) a kým naň odkazuje verzia, nedá sa zmazať.
+ */
+export const logoPonuky = pgTable(
+  'logo_ponuky',
+  {
+    id: text('id').primaryKey(),
+    typ: text('typ').notNull(),
+    data: bytea('data').notNull(),
+    vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
+  },
+  (t) => [check('logo_ponuky_id', sql`${t.id} ~ '^[0-9a-f]{64}$'`)],
+)
+
+/**
  * Verzia rozpočtu zákazky. Odoslaná verzia je **nemenná**: kým je `uzamknuta_kedy` vyplnené,
  * triggery v DB (migrácia 0001) nedovolia meniť ju ani jej moduly, sekcie, položky, výmery
  * a miestnosti. Ďalšia zmena = nová verzia so `zdrojova_verzia_id`.
@@ -68,6 +103,13 @@ export const verziaRozpoctu = pgTable(
     prenesenieDanovejPovinnosti: boolean('prenesenie_danovej_povinnosti').notNull().default(false),
     /** Číslo ponuky v PDF; prideľuje sa pri odoslaní. */
     cisloPonuky: text('cislo_ponuky'),
+    /**
+     * Snímka hlavičky a textov ponuky z času odoslania (PDF a náhľad uzamknutej verzie sa kreslia z nej); `null` =
+     * rozpracovaná verzia alebo verzia odoslaná pred zavedením snímok (tá berie aktuálne údaje).
+     */
+    snimkaPonuky: jsonb('snimka_ponuky').$type<SnimkaPonukyJson>(),
+    /** logo firmy z času odoslania (`logo_ponuky`); `null` = bez loga alebo bez snímky */
+    snimkaLogoId: text('snimka_logo_id').references(() => logoPonuky.id, { onDelete: 'restrict' }),
     poznamka: textPrazdny('poznamka'),
     uzamknutaKedy: casovaPeciatka('uzamknuta_kedy'),
     uzamkolId: text('uzamkol_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
@@ -83,6 +125,9 @@ export const verziaRozpoctu = pgTable(
     check('verzia_sadzba_dph', sql`${t.sadzbaDph} >= 0 and ${t.sadzbaDph} <= 1`),
     // rozpracovaná ⇔ neuzamknutá
     check('verzia_stav_uzamknutie', sql`(${t.stav} = 'rozpracovana') = (${t.uzamknutaKedy} is null)`),
+    // snímka iba pri odoslanej verzii, logo iba so snímkou
+    check('verzia_snimka_ponuky', sql`${t.snimkaPonuky} is null or (${t.uzamknutaKedy} is not null and jsonb_typeof(${t.snimkaPonuky}) = 'object')`),
+    check('verzia_snimka_logo', sql`${t.snimkaLogoId} is null or ${t.snimkaPonuky} is not null`),
   ],
 )
 

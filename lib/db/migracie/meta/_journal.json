@@ -64,6 +64,13 @@
       "when": 1794526626639,
       "tag": "0008_sprava_nastavenia",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794541129858,
+      "tag": "0009_snimka_ponuky",
+      "breakpoints": true
     }
   ]
 }
