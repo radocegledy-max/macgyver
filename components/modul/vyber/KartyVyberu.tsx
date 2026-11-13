@@ -142,7 +142,7 @@ function ViacKarty({ polozkaId, nazov }: { polozkaId: string; nazov: string }) {
         aria-controls={otvorene ? `${id}-p` : undefined}
         aria-label={`Ďalšie akcie – ${nazov}`}
         onClick={() => setOtvorene((o) => !o)}
-        className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card"
+        className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2"
       >
         <Icon name="viac" size={18} />
       </button>
@@ -342,7 +342,7 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
                 data-rz="zrusit-vazbu"
                 onClick={() => naviaz(null)}
                 aria-label={`Zrušiť väzbu na výmeru – ${nazov}`}
-                className="ml-1 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-card"
+                className="ml-1 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-card-2"
               >
                 <Icon name="zavriet" size={14} />
               </button>

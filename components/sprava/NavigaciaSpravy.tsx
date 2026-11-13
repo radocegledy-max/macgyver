@@ -27,7 +27,7 @@ export function NavigaciaSpravy({ obrazovky }: NavigaciaSpravyProps) {
     <nav
       aria-label="Správa"
       data-rz="navigacia-spravy"
-      className="-mx-4 mb-6 md:-mx-6 lg:sticky lg:top-[88px] lg:mx-0 lg:mb-0 lg:self-start"
+      className="-mx-4 mb-6 md:-mx-6 lg:sticky lg:top-6 lg:mx-0 lg:mb-0 lg:self-start"
     >
       <p aria-hidden="true" className="hidden px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-3 lg:block">
         Správa
@@ -39,8 +39,8 @@ export function NavigaciaSpravy({ obrazovky }: NavigaciaSpravyProps) {
               href={p.href}
               aria-current={p.zapnuta ? 'page' : undefined}
               className={cx(
-                'flex h-11 items-center rounded-xl px-3 text-sm font-medium',
-                p.zapnuta ? 'bg-card text-ink elev-card' : 'text-ink-2 hover:bg-card',
+                'flex min-h-11 items-center rounded-xl px-3 text-[15px] transition-colors duration-150',
+                p.zapnuta ? 'bg-card-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:bg-card-2 hover:text-ink',
               )}
             >
               {p.nazov}

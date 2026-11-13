@@ -37,7 +37,7 @@ export type ZoznamCennikaProps = {
 /** Štítok konfigurátora ako v palete Ctrl K: číslo modulu na farbe skupiny. */
 function StitokModulu({ kod }: { kod: string | null }) {
   return (
-    <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-(--g-ink) px-1.5 text-xs font-bold text-card num">
+    <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-card-2 px-1.5 text-xs font-bold text-ink-2 num">
       {cisloModulu(kod)}
     </span>
   )

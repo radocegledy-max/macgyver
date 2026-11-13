@@ -269,7 +269,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
                 type="button"
                 onClick={() => !zap && prejdi({ zobrazenie: z.kluc })}
                 aria-pressed={zap}
-                className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : cx('text-ink-2', pevnyModul ? 'hover:bg-card' : 'hover:bg-card-2'))}
+                className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : cx('text-ink-2', pevnyModul ? 'hover:bg-card-2' : 'hover:bg-card-2'))}
               >
                 {z.nazov}
                 {/* na sivej dráhe (vložený cenník) bez stlmenia – kontrast AA */}

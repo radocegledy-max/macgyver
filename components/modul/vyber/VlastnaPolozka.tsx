@@ -199,7 +199,7 @@ export function VlastnaPolozka({ ciel, prirazka }: { ciel: CielPridania; prirazk
             <button
               type="button"
               onClick={otvorFormular}
-              className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[13px] font-semibold text-(--g-ink) hover:bg-card"
+              className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[13px] font-semibold text-(--g-ink) hover:bg-card-2"
             >
               <Icon name="plus" size={14} />
               <span className="min-w-0 truncate">Pridať ako novú položku „{dotaz}“</span>

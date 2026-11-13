@@ -447,7 +447,7 @@ function RiadokPolozky({
             aria-label={`Posunúť ${r.nazov} vyššie`}
             aria-disabled={index === 0 || undefined}
             onClick={() => index > 0 && onPosun(-1)}
-            className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card aria-disabled:opacity-40"
+            className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2 aria-disabled:opacity-40"
           >
             <Icon name="chevron" size={18} className="-rotate-90" />
           </button>
@@ -457,7 +457,7 @@ function RiadokPolozky({
             aria-label={`Posunúť ${r.nazov} nižšie`}
             aria-disabled={index === pocet - 1 || undefined}
             onClick={() => index < pocet - 1 && onPosun(1)}
-            className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card aria-disabled:opacity-40"
+            className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2 aria-disabled:opacity-40"
           >
             <Icon name="chevron" size={18} className="rotate-90" />
           </button>
@@ -466,7 +466,7 @@ function RiadokPolozky({
             data-rz="odobrat-zo-zostavy"
             aria-label={`Odobrať ${r.nazov} zo zostavy`}
             onClick={onOdober}
-            className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card"
+            className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2"
           >
             <Icon name="zavriet" size={16} />
           </button>

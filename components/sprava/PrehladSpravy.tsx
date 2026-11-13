@@ -30,7 +30,7 @@ export function PrehladSpravy({ karty }: { karty: readonly KartaSpravy[] }) {
               <span className="flex items-center gap-3">
                 <span
                   aria-hidden="true"
-                  className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-(--g-ink) px-1.5 text-xs font-bold text-card num"
+                  className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-card-2 px-1.5 text-xs font-bold text-ink-2 num"
                 >
                   {k.tag}
                 </span>

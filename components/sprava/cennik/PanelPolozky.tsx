@@ -169,7 +169,7 @@ function DetailPanela({
       hlavicka={
         <div data-g={skupinaModulu(p?.modulKod ?? null)}>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-ink-2">
-            <span aria-hidden="true" className="grid h-6 min-w-6 place-items-center rounded-md bg-(--g-ink) px-1 text-[11px] font-bold text-card num">
+            <span aria-hidden="true" className="grid h-6 min-w-6 place-items-center rounded-md bg-card-2 px-1 text-[11px] font-bold text-ink-2 num">
               {cisloModulu(p?.modulKod ?? null)}
             </span>
             <span>

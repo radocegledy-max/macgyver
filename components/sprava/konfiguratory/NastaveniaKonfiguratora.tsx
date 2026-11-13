@@ -106,7 +106,7 @@ export function NastaveniaKonfiguratora({ detail, sablony: pociatocneSablony, ce
         <ul className="flex flex-wrap gap-1">
           {CASTI.map((c) => (
             <li key={c.id}>
-              <a href={`#${c.id}`} className="flex h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-2 hover:bg-card hover:text-ink">
+              <a href={`#${c.id}`} className="flex h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-2 hover:bg-card-2 hover:text-ink">
                 {c.nazov}
               </a>
             </li>

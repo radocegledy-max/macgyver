@@ -228,7 +228,7 @@ function TabulkaKonfiguratorov({
         {konfiguratory.map((m) => (
           <li key={m.kod} data-konfigurator={m.kod} data-g={m.skupina} className={cx('grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-line px-2 py-2.5 last:border-b-0', STLPCE_KONF)}>
             <span className="col-span-2 flex min-h-11 items-center gap-2.5 md:col-span-1">
-              <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-(--g-ink) px-1.5 text-xs font-bold text-card num">
+              <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-card-2 px-1.5 text-xs font-bold text-ink-2 num">
                 {cisloNaDveMiesta(m.cislo)}
               </span>
               <Link href={trasaKonfiguratora(m.kod)} className="min-w-0 text-sm font-semibold underline-offset-2 hover:underline">
