@@ -69,7 +69,7 @@ export type ObrazovkaCennikaProps = {
 }
 
 /** Spojí trasu (aj s vlastnými parametrami) a parametre stavu cenníka (`?…`). */
-export function spojAdresu(trasa: string, parametre: string): string {
+function spojAdresu(trasa: string, parametre: string): string {
   if (!parametre) return trasa
   return trasa.includes('?') ? `${trasa}&${parametre.slice(1)}` : `${trasa}${parametre}`
 }

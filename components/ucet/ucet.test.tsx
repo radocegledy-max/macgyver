@@ -39,7 +39,7 @@ describe('FormularPrihlasenia – nadpis, jedna veta, dve polia a jedno hlavné 
     expect(html).toMatch(/<h1[^>]*>Prihlásenie<\/h1>/)
     expect(html).toContain('<span id="prihlasenie-popis">Prihláste sa svojím e-mailom a heslom.</span>')
     expect(html).toContain('autoComplete="username"')
-    expect(html).toMatch(/<label class="flex flex-col gap-1.5 text-sm font-semibold text-ink">E-mail/)
+    expect(html).toMatch(/<span class="flex flex-col gap-1.5 text-sm font-semibold text-ink"><label for="[^"]+">E-mail<\/label>/)
     expect(html).toMatch(/<label for="[^"]+" class="text-sm font-semibold text-ink">Heslo<\/label>/)
     expect(html).toMatch(/<button type="submit" class="[^"]*min-h-12 w-full[^"]*bg-ink[^"]*">Prihlásiť sa<\/button>/)
     expect(html.match(/bg-ink /g)).toHaveLength(1)
