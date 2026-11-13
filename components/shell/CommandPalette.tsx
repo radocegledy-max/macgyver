@@ -17,7 +17,7 @@ import { useUdajeShellu } from './ShellProvider'
 
 const ZAKLAD = zakladnePolozkyPalety()
 const ZAKLAD_CITATELA = zakladnePolozkyPalety({ novy: false })
-const POPIS = 'Hľadať krok, konfigurátor, obrazovku alebo položku'
+const POPIS = 'Hľadať konfigurátor, obrazovku alebo položku'
 
 type Okno = { zaklad: readonly PolozkaPalety[]; doplnkove: readonly PolozkaPalety[]; zavri: () => void }
 
