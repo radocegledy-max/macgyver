@@ -17,15 +17,16 @@ export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel'
 /** Server action zlyhala skôr, než odpovedala (sieť, limit tela) – pokojná veta namiesto výnimky. */
 const CHYBA_ODOSLANIA = `Súbor sa nepodarilo odoslať. Skontrolujte pripojenie a veľkosť súboru (najviac ${MAX_SUBOR_TEXT}) a skúste to znova.`
 
+/** Prázdna prvá: nová ponuka sa skladá výberom z cenníka (Koncept 2); vzor a Excel sú kópie hotových rozpočtov. */
 const ZDROJE: { value: ZdrojZakazky; label: string }[] = [
-  { value: 'vzor', label: 'Zo vzoru' },
   { value: 'prazdna', label: 'Prázdna' },
+  { value: 'vzor', label: 'Zo vzoru' },
   { value: 'excel', label: 'Z Excelu' },
 ]
 
 /**
- * Založenie zákazky (nad rámec dizajnu, R20): karta v štýle Sprievodcu – zdroj (zo vzoru = kópia vzorovej zákazky,
- * prázdna = 18 konfigurátorov bez položiek, z Excelu), názov a klient. Import z Excelu má náhľad pred uložením:
+ * Založenie zákazky (nad rámec dizajnu, R20): karta v štýle Sprievodcu – zdroj (prázdna = konfigurátory so šablónou
+ * zo Správy bez položiek, predvolená; zo vzoru = kópia vzorovej zákazky; z Excelu), názov a klient. Import z Excelu má náhľad pred uložením:
  * počet položiek, súčty z enginu a problémy importéra zoskupené podľa závažnosti a druhu. Nová zákazka sa otvorí
  * na rozcestníku.
  */
@@ -116,13 +117,13 @@ export function ZalozenieZakazky({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku:
         {zdroj === 'vzor'
           ? 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.'
           : zdroj === 'prazdna'
-            ? '18 konfigurátorov bez položiek, prirážka a DPH z Nastavení.'
+            ? 'Konfigurátory s krokmi, prirážkami a textami zo Správy, zatiaľ bez položiek – vyberiete ich z cenníka.'
             : `Rozpočet zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`}
       </p>
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         <PoleFormulara popis="Názov zákazky" value={udaje.nazov} onChange={(e) => setUdaje({ ...udaje, nazov: e.target.value })} required autoFocus />
-        <PoleFormulara popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="[KLIENT]" />
-        <PoleFormulara popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="[ADRESA]" />
+        <PoleFormulara popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="napr. Ján Novák" />
+        <PoleFormulara popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="napr. Hlavná 1, Bratislava" />
         {zdroj === 'excel' && (
           <label className="block md:col-span-3">
             <span className="block text-xs text-ink-2">Súbor Excelu</span>

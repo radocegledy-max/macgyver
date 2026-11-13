@@ -11,7 +11,8 @@ type Polozka = {
   skrat?: string
   href: string
   aktivna: (cesta: string) => boolean
-  iba?: 'sprava'
+  /** `sprava` = iba rola, ktorá vidí Správu; `novy` = iba rola, ktorá smie zakladať rozpočty (nie Len na čítanie) */
+  iba?: 'sprava' | 'novy'
 }
 
 const podTrasou = (trasa: string) => (c: string) => c === trasa || c.startsWith(`${trasa}/`)
@@ -27,7 +28,7 @@ export const POLOZKY_NAVIGACIE: readonly Polozka[] = [
   { text: 'Ponuka', href: TRASY.ponuka, aktivna: podTrasou(TRASY.ponuka) },
   { text: 'Zákazky', href: TRASY.zakazky, aktivna: podTrasou(TRASY.zakazky) },
   { text: 'Správa', href: TRASY.sprava, aktivna: podTrasou(TRASY.sprava), iba: 'sprava' },
-  { text: 'Nový', skrat: ' rozpočet', href: TRASY.novy, aktivna: (c) => c === TRASY.novy },
+  { text: 'Nový', skrat: ' rozpočet', href: TRASY.novy, aktivna: (c) => c === TRASY.novy, iba: 'novy' },
 ]
 
 export type NavPillsProps = {
@@ -40,17 +41,19 @@ export type NavPillsProps = {
   placement: 'bar' | 'below'
   /** rola vidí Správu (`vidiSpravu`) */
   sprava: boolean
+  /** rola smie založiť nový rozpočet (predvolene áno; Len na čítanie nie) */
+  novy?: boolean
 }
 
 /** Navigácia medzi obrazovkami (skutočné odkazy, aktívna má `aria-current="page"`). */
-export function NavPills({ placement, sprava }: NavPillsProps) {
+export function NavPills({ placement, sprava, novy = true }: NavPillsProps) {
   const cesta = usePathname()
   return (
     <nav
       aria-label="Obrazovky"
       className={placement === 'bar' ? 'hidden shrink-0 items-center gap-1 lg:flex' : 'flex gap-1 overflow-x-auto px-4 pb-2 md:px-6 lg:hidden'}
     >
-      {POLOZKY_NAVIGACIE.filter((p) => p.iba !== 'sprava' || sprava).map((p) => {
+      {POLOZKY_NAVIGACIE.filter((p) => (p.iba !== 'sprava' || sprava) && (p.iba !== 'novy' || novy)).map((p) => {
         const zapnuta = p.aktivna(cesta)
         return (
           <Link

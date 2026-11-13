@@ -83,7 +83,9 @@ test('založenie zákazky zo vzoru otvorí jej rozcestník (bez súm); zlaté s�
   await pockajNaHydrataciu(page)
   await page.getByRole('button', { name: 'Založiť zákazku' }).click()
   const formular = page.locator('[data-rz="nova-zakazka"]')
-  await expect(formular.getByRole('button', { name: 'Zo vzoru' })).toHaveAttribute('aria-pressed', 'true')
+  // predvolená je prázdna zákazka (ponuka sa skladá z cenníka); vzor sa volí výslovne
+  await expect(formular.getByRole('button', { name: 'Prázdna' })).toHaveAttribute('aria-pressed', 'true')
+  await formular.getByRole('button', { name: 'Zo vzoru' }).click()
   await formular.getByRole('button', { name: 'Založiť zákazku' }).click()
   await expect(formular.getByRole('status')).toContainText('Zadajte názov zákazky.')
   await formular.getByLabel('Názov zákazky').fill(novy)
@@ -131,7 +133,10 @@ test('archivácia v detaile skryje zákazku, „Vrátiť“ aj „Obnoviť“ ju
   // archivovať znova a obnoviť zo zoznamu archivovaných
   await otvorDetail(page)
   await page.getByRole('button', { name: 'Archivovať zákazku' }).click()
-  await expect(page.getByRole('main')).toContainText('archivovaná')
+  // potvrdenie servera (hláška aj štítok z obnovených dát) – nie text „archivovaná“, ktorý má už zoznam Posledné zmeny
+  // z prvej archivácie („Zákazka archivovaná“); test by inak odišiel na prehľad skôr, než server zákazku archivuje
+  await expect(page.getByRole('status').filter({ hasText: `Zákazka „${nazov}“ je archivovaná` })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Obnoviť zákazku' })).toBeVisible()
   await otvorPrehlad(page)
   await expect(karta(page)).toHaveCount(0)
   await page.getByRole('button', { name: /^Archivované zákazky/ }).click()

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useDeferredValue, useId, useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button, ButtonLink } from '@/components/ui/Button'
-import { cx } from '@/components/ui/cx'
+import { Segmented } from '@/components/ui/Segmented'
 import { Icon } from '@/components/ui/Icon'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import { aktivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
@@ -92,8 +92,8 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
     ])
     if (upravy) {
       for (const [zdroj, nazov] of [
-        ['vzor', 'Založiť zákazku zo vzoru'],
         ['prazdna', 'Založiť prázdnu zákazku'],
+        ['vzor', 'Založiť zákazku zo vzoru'],
         ['excel', 'Import zákazky z Excelu'],
       ] as const) {
         out.push({ id: `zalozit-${zdroj}`, tag: '+', nazov, druh: 'Akcia · Zákazky', skupina: 'rezia', ciel: { akcia: () => setZalozenie(zdroj) } })
@@ -116,7 +116,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
         </div>
         <div className="flex flex-wrap gap-2">
           {upravy && zalozenie === null && (
-            <Button variant="raised" size="lg" onClick={() => setZalozenie('vzor')}>
+            <Button variant="raised" size="lg" onClick={() => setZalozenie('prazdna')}>
               Založiť zákazku
             </Button>
           )}
@@ -131,24 +131,14 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
 
       {karty.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-zakaziek">
-          {/* filtre ako na rozcestníku (Main:139–150): počet opacity-80 kvôli kontrastu AA */}
-          <div role="group" aria-label="Filter podľa stavu" className="flex flex-wrap gap-1 rounded-2xl bg-card p-1 elev-card">
-            {FILTRE_EVIDENCIE.map((f) => {
-              const zap = filter === f.kluc
-              return (
-                <button
-                  key={f.kluc}
-                  type="button"
-                  onClick={() => setFilter(f.kluc)}
-                  aria-pressed={zap}
-                  className={cx('flex h-11 items-center rounded-xl px-3.5 text-sm font-medium', zap ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')}
-                >
-                  {f.nazov}
-                  <span className="ml-1.5 text-xs font-semibold opacity-80 num">{pocty[f.kluc]}</span>
-                </button>
-              )
-            })}
-          </div>
+          {/* filtre ako na rozcestníku (Main:139–150) */}
+          <Segmented
+            variant="filter"
+            label="Filter podľa stavu"
+            value={filter}
+            onChange={setFilter}
+            options={FILTRE_EVIDENCIE.map((f) => ({ value: f.kluc, label: f.nazov, count: pocty[f.kluc] }))}
+          />
           <div className="flex w-full flex-wrap items-center gap-3 xl:ml-auto xl:w-auto">
             <label className="relative block w-full md:w-auto md:min-w-0 md:flex-1 xl:w-72 xl:flex-none">
               <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>

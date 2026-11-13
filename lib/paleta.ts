@@ -35,9 +35,10 @@ export const MAX_POLOZIEK_PALETY = 24
 
 /**
  * Základ palety v poradí hlavnej navigácie (Main:1513–1517 + Ponuka a Správa z Koncept 2). `sprava` = rola vidí
- * aspoň jednu obrazovku Správy (lib/pohlady/sprava.ts `vidiSpravu`).
+ * aspoň jednu obrazovku Správy (lib/pohlady/sprava.ts `vidiSpravu`); `novy` = rola smie založiť rozpočet (Len na
+ * čítanie nie – sprievodca by jej ukázal iba „Máte prístup len na čítanie“).
  */
-export function zakladnePolozkyPalety({ sprava = false }: { sprava?: boolean } = {}): PolozkaPalety[] {
+export function zakladnePolozkyPalety({ sprava = false, novy = true }: { sprava?: boolean; novy?: boolean } = {}): PolozkaPalety[] {
   const moduly: PolozkaPalety[] = MODULY.map((m) => ({
     id: `modul-${m.cislo}`,
     tag: String(m.cislo),
@@ -53,14 +54,18 @@ export function zakladnePolozkyPalety({ sprava = false }: { sprava?: boolean } =
     { id: 'ponuka', tag: '€', nazov: 'Ponuka pre klienta', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.ponuka } },
     { id: 'zakazky', tag: '≡', nazov: 'Prehľad zákaziek', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.zakazky } },
     ...(sprava ? [{ id: 'sprava', tag: '§', nazov: 'Správa', druh: 'Obrazovka', skupina: 'rezia', ciel: { href: TRASY.sprava } } as const] : []),
-    {
-      id: 'novy',
-      tag: '+',
-      nazov: 'Nový rozpočet – sprievodca s AI plánom',
-      druh: 'Obrazovka',
-      skupina: 'interier',
-      ciel: { href: TRASY.novy },
-    },
+    ...(novy
+      ? [
+          {
+            id: 'novy',
+            tag: '+',
+            nazov: 'Nový rozpočet – sprievodca s AI plánom',
+            druh: 'Obrazovka',
+            skupina: 'interier',
+            ciel: { href: TRASY.novy },
+          } as const,
+        ]
+      : []),
   ]
 }
 
