@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { odosliPoslednuVerziu } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, ponukaUctu, prihlasenyAko, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
+import { akcieKonfiguratora, otvorPonuku, ponuka, textPdf, zalozZakazkuPonuky } from './priprava/k4-ponuka'
 import { kartaPolozky, konfigurator, mnozstvo, otvorSkladanie, upracCennik, zalozPolozkuCennika } from './priprava/k4-skladanie'
 import { sDatabazou } from './priprava/k4-sprava'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E, STAV_PRIHLASENIA } from './priprava/stav'
@@ -138,6 +139,36 @@ test('súbežná úprava tej istej položky v dvoch kartách: druhá dostane hl�
   await expect(druha.locator('[data-rz="ukladanie"]')).toContainText(`medzitým zmenil používateľ ${POUZIVATELIA_E2E.rozpoctar.meno}`)
   await expect(mnozstvo(kartaPolozky(druha, nazov))).toHaveValue('3,00')
   await druha.close()
+})
+
+test('vypnutý konfigurátor nejde klientovi: nie je v náhľade pre klienta ani v PDF ponuky', async ({ page }, testInfo) => {
+  iba1440()
+  const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['stavba-praca', 'okna'] })
+  await otvorPonuku(page, id)
+  expect(await textPdf(page, '/api/export/pdf')).toContain('Okná')
+  await (await akcieKonfiguratora(page, 'Okná')).getByRole('menuitem', { name: 'Vypnúť z ponuky' }).click()
+  await expect(ponuka(page).riadky).toHaveCount(1)
+  await cakajNaUlozenie(page)
+  expect(await textPdf(page, '/api/export/pdf')).not.toContain('Okná')
+  await otvorStranku(page, '/ponuka?nahlad=1')
+  const nahlad = page.locator('[data-rz="nahlad-ponuky"]:not([aria-busy])')
+  await expect(nahlad).toBeVisible({ timeout: 20_000 })
+  await expect(nahlad).toContainText('Stavba – práca')
+  await expect(nahlad).not.toContainText('Okná')
+})
+
+test('asistent v odoslanej verzii: kontroly vidno, príkaz ani prijatie návrhu nie', async ({ page }, testInfo) => {
+  iba1440()
+  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
+  await odosliPoslednuVerziu(id)
+  await otvorZakazku(page, id)
+  await otvorSkladanie(page, 'stavba-praca')
+  await hornaLista(page).getByRole('button', { name: /^Asistent/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Asistent a kontrola' })
+  await expect(panel).toBeVisible()
+  await expect(panel.getByRole('textbox', { name: 'Príkaz' })).toBeDisabled()
+  await expect(panel.getByRole('button', { name: /^(Prijať|Prijať všetky|Pridať položku)$/ })).toHaveCount(0)
+  await expect(panel).toContainText(/odoslaná|uzamknutá/)
 })
 
 test.describe('Čitateľ', () => {

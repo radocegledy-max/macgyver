@@ -142,6 +142,11 @@
     outline-offset: 2px;
   }
 
+  /* nadpis obrazovky s programovým focusom po prechode (components/ram/FocusPoPrechode) – bez obrysu, ako v skladaní */
+  main h1[tabindex="-1"]:focus {
+    outline: none;
+  }
+
   /* Pole dátumu: tlačidlo kalendára v ňom dostane focus Tabom, ale samotné pole vtedy nemá :focus ani :focus-visible
      (iba :focus-within) – bez tohto pravidla by bol focus neviditeľný (WCAG 2.4.7). */
   input[type="date"]:focus-within {

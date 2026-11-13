@@ -1,5 +1,6 @@
 'use client'
 
+import { FocusPoPrechode } from './FocusPoPrechode'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { usePaleta } from '@/components/shell/PaletaProvider'
@@ -48,6 +49,7 @@ export function HornaLista({ sprava, pouzivatel, zakazkaId }: HornaListaProps) {
   return (
     <header className="border-b border-line" data-rz="horna-lista" data-stav={vZakazke ? 'zakazka' : 'mimo'}>
       <PolozkyUctuVPalete pouzivatel={pouzivatel} />
+      <FocusPoPrechode />
       <div className={cx('mx-auto flex min-h-16 w-full flex-wrap items-center gap-x-3 px-4 md:flex-nowrap md:px-6', siroka ? 'max-w-siroky' : 'max-w-obsah')}>
         <div className="order-1 flex min-h-16 items-center">
           <Logo />

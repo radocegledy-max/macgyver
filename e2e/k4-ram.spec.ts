@@ -263,10 +263,29 @@ test('jedno písmo Inter z vlastnej domény, žiadna Sora ani cudzia doména', a
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Inter"?,/)
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1') as Element).fontFamily)).toMatch(/^"?Inter"?,/)
   expect(await page.evaluate(() => [...document.fonts].some((f) => /sora/i.test(f.family)))).toBe(false)
-  // farby skupín v rozhraní nie sú – všetky tokeny skupín sa vyhodnotia na akcent
-  const farby = await page.evaluate(() => {
+  // farby skupín v rozhraní nie sú – tokeny skupín ostali iba pre PDF a žiadny prvok stránky ich nemá
+  const sFarbouSkupiny = await page.evaluate(() => {
     const s = getComputedStyle(document.documentElement)
-    return ['accent', 'stavba', 'povrchy-ink', 'interier', 'rezia-ink'].map((n) => s.getPropertyValue(`--color-${n}`).trim().toUpperCase())
+    const pomocny = document.createElement('i')
+    document.body.append(pomocny)
+    const rgb = new Set(
+      ['stavba', 'povrchy', 'interier', 'rezia'].flatMap((g) =>
+        ['', '-ink', '-soft'].map((k) => {
+          pomocny.style.color = s.getPropertyValue(`--color-${g}${k}`).trim()
+          return getComputedStyle(pomocny).color
+        }),
+      ),
+    )
+    // niektoré farby skupín sa zhodujú s akcentom (Stavba ink = akcent, Stavba soft = akcent 2) – tie sú povolené
+    for (const t of ['accent', 'accent-2', 'accent-soft']) {
+      pomocny.style.color = s.getPropertyValue(`--color-${t}`).trim()
+      rgb.delete(getComputedStyle(pomocny).color)
+    }
+    pomocny.remove()
+    return [...document.querySelectorAll('body *')].filter((e) => {
+      const c = getComputedStyle(e)
+      return rgb.has(c.color) || rgb.has(c.backgroundColor) || rgb.has(c.borderTopColor)
+    }).length
   })
-  expect(new Set(farby)).toEqual(new Set(['#3550E6']))
+  expect(sFarbouSkupiny).toBe(0)
 })
