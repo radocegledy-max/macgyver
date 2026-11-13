@@ -1,6 +1,6 @@
 /**
  * Kláves Esc – jedna obsluha pre celú aplikáciu s poradím zatvárania (rozbor §5.9):
- * paleta → (rozpracovaná bunka: nič) → asistent → detail riadku → modul.
+ * paleta → väčší náhľad obrázka → (rozpracovaná bunka: nič) → asistent → detail riadku → modul.
  *
  * Každý prvok, ktorý sa dá zatvoriť Esc, sa zaregistruje s prioritou (`useEsc`). Pri stlačení Esc
  * sa zavolá iba zatvorenie s najvyššou prioritou (pri zhode naposledy zaregistrované).
@@ -14,6 +14,8 @@ export const PRIORITA_ESC = {
   modul: 10,
   detail: 20,
   asistent: 30,
+  /** väčší náhľad obrázka položky cenníka (modálny dialóg nad konfigurátorom) */
+  nahlad: 50,
   paleta: 100,
 } as const
 

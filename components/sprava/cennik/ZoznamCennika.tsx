@@ -1,9 +1,10 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
+import { NahladObrazka } from '@/components/ui/Obrazok'
 import { fd, mjL } from '@/lib/kalkulacia/format'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
 import {
@@ -60,6 +61,20 @@ function Stitky({ p }: { p: PolozkaCennika }) {
       {!p.aktivna && <Chip tone="neutral">archivovaná</Chip>}
       {p.rezim === 'bezCeny' && <Chip tone="missing">bez ceny</Chip>}
     </>
+  )
+}
+
+/**
+ * Malý náhľad obrázka pri názve (iba položka s obrázkom – ostatné riadky sa nemenia). 40 px sa zmestí do výšky
+ * riadku tabuľky (určuje ju tlačidlo predaja, 44 px), riadok sa nezvýši.
+ */
+function SNahladom({ p, children }: { p: PolozkaCennika; children: ReactNode }) {
+  if (!p.obrazok) return children
+  return (
+    <span className="flex items-center gap-3">
+      <NahladObrazka obrazok={p.obrazok} className="size-10 rounded-lg" />
+      <span className="block min-w-0 flex-1">{children}</span>
+    </span>
   )
 }
 
@@ -181,13 +196,15 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, 
                     </td>
                   )}
                   <th scope="row" className="px-2 py-2 text-left font-normal">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <button type="button" onClick={() => onOtvor(p)} className="rounded-lg py-0.5 text-left text-sm font-semibold leading-5 underline-offset-2 hover:underline">
-                        {p.nazov}
-                      </button>
-                      <Stitky p={p} />
-                    </span>
-                    {udaje.length > 0 && <span className="block text-xs text-ink-2">{udaje.join(' · ')}</span>}
+                    <SNahladom p={p}>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <button type="button" onClick={() => onOtvor(p)} className="rounded-lg py-0.5 text-left text-sm font-semibold leading-5 underline-offset-2 hover:underline">
+                          {p.nazov}
+                        </button>
+                        <Stitky p={p} />
+                      </span>
+                      {udaje.length > 0 && <span className="block text-xs text-ink-2">{udaje.join(' · ')}</span>}
+                    </SNahladom>
                   </th>
                   <td className="px-2 py-2">{mjL(p.mj)}</td>
                   <td className="px-2 py-2 text-right num">{p.rezim === 'bezCeny' ? <span className="text-ink-3">—</span> : cenaMj(p.nakupMj)}</td>
@@ -246,7 +263,8 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, 
                 return (
                   <li key={p.id} data-polozka={p.id} className={cx('flex gap-1 border-b border-line py-2 last:border-b-0', vybrana && 'bg-(--g-soft)', !p.aktivna && 'text-ink-2')}>
                     {upravy && <ZaskrtnutiePolozky p={p} vybrana={vybrana} onVyber={onVyber} className="-my-0.5" />}
-                    <div className={cx('min-w-0 flex-1', !upravy && 'pl-2')}>
+                    {p.obrazok && <NahladObrazka obrazok={p.obrazok} className={cx('mt-0.5 size-10 rounded-lg', !upravy && 'ml-2')} />}
+                    <div className={cx('min-w-0 flex-1', (!upravy || p.obrazok) && 'pl-2')}>
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <button type="button" onClick={() => onOtvor(p)} className="min-h-11 rounded-lg text-left text-sm font-semibold leading-5 underline-offset-2 hover:underline">
                           {p.nazov}

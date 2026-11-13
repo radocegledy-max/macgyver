@@ -101,6 +101,22 @@ const IKONY = {
     zaobleneSpoje: false,
     obsah: <path d="M6 6l12 12M18 6 6 18" />,
   },
+  /**
+   * obrázok – zástupný náhľad položky cenníka bez obrázka. V dizajne nie je (obrázky položiek prišli neskôr); kreslený
+   * rovnako ako ostatné: mriežka 24, čiara 2, zaoblené konce aj spoje.
+   */
+  obrazok: {
+    velkost: 20,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+        <circle cx="9" cy="10" r="1.5" />
+        <path d="m20.5 15.5-4.5-4.5-8.5 8.5" />
+      </>
+    ),
+  },
   /** tri bodky – detail položky (Main:517) */
   viac: {
     velkost: 20,
