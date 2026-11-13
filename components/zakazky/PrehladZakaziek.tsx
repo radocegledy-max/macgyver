@@ -1,9 +1,9 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useDeferredValue, useId, useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Segmented'
 import { Icon } from '@/components/ui/Icon'
 import { useNabehStranky } from '@/lib/anim/useNabehStranky'
@@ -38,8 +38,9 @@ export type PrehladZakaziekProps = {
 const SELECT = 'h-11 rounded-2xl bg-card px-3 text-sm font-medium elev-card'
 
 /**
- * Prehľad zákaziek = evidencia (Main:256–285, R34, Koncept 2 §5): nadpis s počtom, „Založiť zákazku“ a „Nový
- * rozpočet“; filtre podľa stavu s počtami (Všetky = bez ukončených, „Ukončené“ = archív hotových), hľadanie v názve,
+ * Prehľad zákaziek = evidencia (Main:256–285, R34, Koncept 2 §5): nadpis s počtom a jediný vstup „Nová zákazka“
+ * (formulár so zdrojmi Prázdna · Zo vzoru · Z Excelu · S AI sprievodcom; otvorí ho aj adresa `?nova` – navigácia
+ * a paleta); filtre podľa stavu s počtami (Všetky = bez ukončených, „Ukončené“ = archív hotových), hľadanie v názve,
  * klientovi a adrese bez diakritiky, triedenie a tabuľka zákaziek (od 1 280 px, inak karty). Klik na názov aktivuje
  * zákazku a otvorí rozcestník; „Detail“ vedie na detail zákazky (údaje klienta, verzie, vydané ponuky, archivácia).
  * Archivované (skryté) zákazky sú na konci s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav.
@@ -52,7 +53,20 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
   const [filter, setFilter] = useState<FilterEvidencie>('vsetky')
   const [dopyt, setDopyt] = useState('')
   const [triedenie, setTriedenie] = useState<TriedenieEvidencie>('zmena')
-  const [zalozenie, setZalozenie] = useState<ZdrojZakazky | null>(null)
+  // `?nova` (navigácia „Nová zákazka“, paleta, návrat zo sprievodcu) otvorí formulár – aj na už otvorenom prehľade
+  const parametre = useSearchParams()
+  const novaZAdresy = upravy && parametre.get('nova') !== null
+  const [zalozenie, setZalozenie] = useState<ZdrojZakazky | null>(novaZAdresy ? 'prazdna' : null)
+  const [poslednaAdresa, setPoslednaAdresa] = useState(novaZAdresy)
+  if (novaZAdresy !== poslednaAdresa) {
+    setPoslednaAdresa(novaZAdresy)
+    if (novaZAdresy && zalozenie === null) setZalozenie('prazdna')
+  }
+  const zrusZalozenie = () => {
+    setZalozenie(null)
+    // bez `?nova` v adrese – ďalší klik na „Nová zákazka“ v navigácii formulár znova otvorí
+    if (novaZAdresy) router.replace(TRASY.zakazky, { scroll: false })
+  }
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [ukazArchiv, setUkazArchiv] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
@@ -95,6 +109,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
         ['prazdna', 'Založiť prázdnu zákazku'],
         ['vzor', 'Založiť zákazku zo vzoru'],
         ['excel', 'Import zákazky z Excelu'],
+        ['sprievodca', 'Nová zákazka so sprievodcom AI'],
       ] as const) {
         out.push({ id: `zalozit-${zdroj}`, tag: '+', nazov, druh: 'Akcia · Zákazky', skupina: 'rezia', ciel: { akcia: () => setZalozenie(zdroj) } })
       }
@@ -114,20 +129,15 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
             {textPoctuVyberu(vybrane.length, karty.length)}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {upravy && zalozenie === null && (
-            <Button variant="raised" size="lg" onClick={() => setZalozenie('prazdna')}>
-              Založiť zákazku
-            </Button>
-          )}
-          <ButtonLink href={TRASY.novy} variant="primary" size="lg">
+        {upravy && zalozenie === null && (
+          <Button variant="primary" size="lg" onClick={() => setZalozenie('prazdna')}>
             <Icon name="plus" />
-            Nový rozpočet
-          </ButtonLink>
-        </div>
+            Nová zákazka
+          </Button>
+        )}
       </div>
 
-      {upravy && zalozenie !== null && <ZalozenieZakazky key={zalozenie} zdrojNaZaciatku={zalozenie} onZrus={() => setZalozenie(null)} />}
+      {upravy && zalozenie !== null && <ZalozenieZakazky key={zalozenie} zdrojNaZaciatku={zalozenie} onZrus={zrusZalozenie} />}
 
       {karty.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-3" data-rz="filtre-zakaziek">
@@ -176,7 +186,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
           </h2>
           <p className="mt-2 text-sm text-ink-2">
             {upravy
-              ? 'Založte ju zo vzoru, prázdnu alebo z Excelu (Založiť zákazku), prípadne začnite sprievodcom „Nový rozpočet“.'
+              ? 'Založte ju tlačidlom „Nová zákazka“ – prázdnu, zo vzoru, z Excelu alebo so sprievodcom AI.'
               : 'Zákazky zakladá Admin alebo Rozpočtár. Keď nejakú založia, uvidíte ju tu.'}
           </p>
         </section>

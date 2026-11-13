@@ -15,9 +15,12 @@
  * Animácie (§6.1): karty stránky nabehnú po prechode v aplikácii (`useNabehStranky` – opacity, y 20 → 0, 280 ms,
  * stagger 40), časti plánu po vytvorení (y 12 → 0, 240 ms, stagger 25); pri obmedzenom pohybe nič.
  */
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AiTag } from '@/components/ui/AiTag'
+import { Icon } from '@/components/ui/Icon'
+import { TRASY } from '@/lib/moduly'
 import { pouziPlan } from '@/lib/ai/akcie'
 import { citajStreamAi, jePokojnaChyba } from '@/lib/ai/stream-klient'
 import type { PlanSprievodcu as Plan, VysledokSprievodcu } from '@/lib/ai/typy'
@@ -167,8 +170,16 @@ export function Sprievodca() {
 
   return (
     <main ref={ref} data-g="interier" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
-      <p className="text-sm font-medium text-ink-2">Nový rozpočet</p>
-      <h1 className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Sprievodca s AI plánom</h1>
+      {/* sprievodca je jeden zo zdrojov novej zákazky – cesta späť na výber zdroja */}
+      <Link
+        href={TRASY.novaZakazka}
+        data-rz="spat-na-novu-zakazku"
+        className="inline-flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card"
+      >
+        <Icon name="spat" />
+        Späť na novú zákazku
+      </Link>
+      <h1 className="mt-4 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Sprievodca s AI plánom</h1>
       <div className="mt-8 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <section data-pcard className="rounded-3xl bg-card p-5 elev-card md:p-6" aria-labelledby="rz-w1">
           <h2 id="rz-w1" className="font-display text-lg font-bold tracking-tight">

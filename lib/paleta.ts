@@ -2,7 +2,7 @@
  * Položky príkazovej palety (Ctrl K) a ich filtrovanie – čisté funkcie (Main:1508–1522).
  *
  * Základ palety: konfigurátory 1–18 a obrazovky hlavnej navigácie (Zhrnutie, Výmery zákazky, Ponuka pre klienta,
- * Prehľad zákaziek, Správa – iba rola, ktorá ju vidí – a Nový rozpočet), spolu najviac 24 riadkov.
+ * Prehľad zákaziek, Správa – iba rola, ktorá ju vidí – a Nová zákazka), spolu najviac 24 riadkov.
  * Ďalšie položky (napr. položky Stavby od 2 znakov dopytu, obrazovky Správy, akcie) pridávajú obrazovky cez
  * `usePolozkyPalety` z components/shell/PaletaProvider.
  */
@@ -35,8 +35,8 @@ export const MAX_POLOZIEK_PALETY = 24
 
 /**
  * Základ palety v poradí hlavnej navigácie (Main:1513–1517 + Ponuka a Správa z Koncept 2). `sprava` = rola vidí
- * aspoň jednu obrazovku Správy (lib/pohlady/sprava.ts `vidiSpravu`); `novy` = rola smie založiť rozpočet (Len na
- * čítanie nie – sprievodca by jej ukázal iba „Máte prístup len na čítanie“).
+ * aspoň jednu obrazovku Správy (lib/pohlady/sprava.ts `vidiSpravu`); `novy` = rola smie založiť zákazku (Len na
+ * čítanie nie). „Nová zákazka“ otvorí formulár na Prehľade zákaziek (ten istý ako navigácia).
  */
 export function zakladnePolozkyPalety({ sprava = false, novy = true }: { sprava?: boolean; novy?: boolean } = {}): PolozkaPalety[] {
   const moduly: PolozkaPalety[] = MODULY.map((m) => ({
@@ -59,10 +59,10 @@ export function zakladnePolozkyPalety({ sprava = false, novy = true }: { sprava?
           {
             id: 'novy',
             tag: '+',
-            nazov: 'Nový rozpočet – sprievodca s AI plánom',
-            druh: 'Obrazovka',
+            nazov: 'Nová zákazka – prázdna, zo vzoru, z Excelu, so sprievodcom AI',
+            druh: 'Akcia',
             skupina: 'interier',
-            ciel: { href: TRASY.novy },
+            ciel: { href: TRASY.novaZakazka },
           } as const,
         ]
       : []),
