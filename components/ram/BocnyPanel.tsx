@@ -257,7 +257,7 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const aktualny = krokPodlaTrasy(cesta) === 3 ? decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '') : null
   if (zapnute.length === 0) return null
   return (
-    <ul aria-label="Zapnuté konfigurátory" data-rz="konfiguratory-panela" className="-mr-1 mb-1.5 ml-[26px] mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin]">
+    <ul aria-label="Zapnuté konfigurátory" data-rz="konfiguratory-panela" className="-mr-1 mb-1.5 ml-4 mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin]">
       {zapnute.map((kod) => {
         const modul = moduly.find((m) => m.kod === kod)
         const cislo = modulPodlaKodu(kod)?.cislo
@@ -270,12 +270,12 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
               aria-current={je ? 'page' : undefined}
               data-konfigurator={kod}
               className={cx(
-                'flex min-h-11 items-center justify-between gap-2 rounded-xl py-1.5 pl-3 pr-2.5 text-[13px] font-semibold transition-colors duration-150',
+                'flex min-h-11 items-center justify-between gap-2 rounded-xl py-1.5 pl-2.5 pr-2 text-[13px] font-semibold transition-colors duration-150',
                 FOCUS,
                 je ? 'bg-panel-aktivny text-white' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
               )}
             >
-              <span className="flex min-w-0 items-baseline gap-2" title={modul?.nazov ?? kod}>
+              <span className="flex min-w-0 items-baseline gap-1.5" title={modul?.nazov ?? kod}>
                 {cislo !== undefined && <span className={cx('font-extrabold num', je ? 'text-panel-accent' : 'text-panel-ink-2')}>{cisloKonfiguratora(cislo)}</span>}
                 <span className="min-w-0 truncate">{modul?.nazov ?? kod}</span>
               </span>
