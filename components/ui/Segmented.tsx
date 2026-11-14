@@ -11,8 +11,9 @@ export type SegmentedOption<V extends string> = {
 
 /**
  * Prepínač jednej z možností vo vzhľade Vzhľadu B (žiadne tiene):
- * - `raised`: tichá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy,
- *   Režim ceny v detaile riadku) – každý prepínač dvoch či troch možností; plný akcent má iba hlavné tlačidlo;
+ * - `raised`: tichá dráha `card-2`, aktívny segment = biela plocha s rámikom (Spôsob založenia, Druh výmery, Režim
+ *   ceny v detaile riadku, Termín Dohodou / Dátumy, Druh ceny, Obdobie spotreby AI) – každý prepínač dvoch či troch
+ *   možností; plný akcent má iba hlavné tlačidlo;
  * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = akcentová plocha, voliteľný počet (filtre zoznamov).
  */
 export type SegmentedVariant = 'raised' | 'filter'
