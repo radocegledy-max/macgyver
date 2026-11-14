@@ -2,7 +2,6 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Icon } from '@/components/ui/Icon'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
 import { mjL } from '@/lib/kalkulacia/format'
@@ -19,44 +18,37 @@ const JEDNOTKY: readonly { value: JednotkaVymery; label: string }[] = [
 ]
 
 /**
- * Pridanie vlastnej výmery (nad rámec dizajnu, R10) vo „Viac výmer a úpravy“: tiché tlačidlo „Pridať výmeru“ otvorí
- * formulár – názov, druh (Zadaná / Odvodená), hodnota alebo výraz s výmerami na vloženie a jednotka (m², m, bm –
- * položky v bm sa naviažu iba na dĺžkovú výmeru). Chyby sú pri poli (`role="status"`). Výmera sa pridá jednou
- * operáciou (Vrátiť zmenu ju vráti). Z konfigurátora („Pridať výmeru“ pri položke) je formulár hneď otvorený
- * s jednotkou položky (`mjNaZaciatku`).
+ * Pridanie vlastnej výmery (R10) vo „Viac výmer a úpravy“ – formulár v boxe pod tabuľkou výmer (otvára ho tiché
+ * „+ Pridať výmeru“ v pätke tabuľky): názov, druh (Zadaná / Odvodená), hodnota alebo výraz s výmerami na vloženie
+ * a jednotka (m², m, bm – položky v bm sa naviažu iba na dĺžkovú výmeru). Chyby sú pri poli (`role="status"`). Výmera
+ * sa pridá jednou operáciou (Vrátiť zmenu ju vráti). Z konfigurátora („Pridať výmeru“ pri položke) je formulár hneď
+ * otvorený s jednotkou položky (`mjNaZaciatku`). Esc a Zrušiť ho zavrú.
  */
 export function PridanieVymery({
   onPridaj,
+  onZavri,
   cipy,
   mjNaZaciatku,
 }: {
   onPridaj: (v: NovaVymera) => NavrhZmeny
+  /** formulár sa zavrie (pridané alebo zrušené) */
+  onZavri: () => void
   cipy: { kod: string; text: string }[]
-  /** jednotka položky, pre ktorú sa výmera pridáva – formulár je potom hneď otvorený */
+  /** jednotka položky, pre ktorú sa výmera pridáva */
   mjNaZaciatku?: JednotkaVymery | undefined
 }) {
-  const [otvorene, setOtvorene] = useState(mjNaZaciatku !== undefined)
   const [vstup, setVstup] = useState<NovaVymera>(mjNaZaciatku ? { ...PRAZDNA, mj: mjNaZaciatku } : PRAZDNA)
   const [chyba, setChyba] = useState<Extract<NavrhZmeny, { ok: false }> | null>(null)
   const id = useId()
-
-  if (!otvorene) {
-    return (
-      <Button variant="secondary" size="md" className="mt-6" onClick={() => setOtvorene(true)}>
-        <Icon name="plus" size={16} />
-        Pridať výmeru
-      </Button>
-    )
-  }
 
   const zmen = (z: Partial<NovaVymera>) => {
     setVstup((v) => ({ ...v, ...z }))
     setChyba(null)
   }
   const zavri = () => {
-    setOtvorene(false)
     setVstup(PRAZDNA)
     setChyba(null)
+    onZavri()
   }
   const pridaj = () => {
     const z = onPridaj(vstup)
@@ -80,9 +72,9 @@ export function PridanieVymery({
         }
       }}
       data-rz="nova-vymera"
-      className="mt-6 max-w-xl rounded-card bg-card p-5 ramik"
+      className="mt-4 max-w-xl rounded-card bg-card p-5 ramik md:p-6"
     >
-      <h3 id={`${id}-nadpis`} className="text-lg font-bold">
+      <h3 id={`${id}-nadpis`} className="text-lg font-extrabold">
         Nová výmera
       </h3>
       <div className="mt-4 grid gap-4">
@@ -136,10 +128,10 @@ export function PridanieVymery({
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" size="md">
+        <Button type="submit" variant="secondary">
           Pridať výmeru
         </Button>
-        <Button variant="quiet" size="md" onClick={zavri}>
+        <Button variant="quiet" onClick={zavri}>
           Zrušiť
         </Button>
       </div>
