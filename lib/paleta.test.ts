@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { filtrujPaletu, inicialy, MAX_POLOZIEK_PALETY, polozkyUctu, polozkyZakazkyVPalete, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from './paleta'
+import { BEZ_KONFIGURATOROV } from './konfigurator/ciel'
+import { dlazdiceVPalete, filtrujPaletu, inicialy, MAX_POLOZIEK_PALETY, polozkyUctu, polozkyZakazkyVPalete, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from './paleta'
 import { polozkySpravyVPalete } from './pohlady/sprava'
+import { zakazkaSVolbami } from './testy/integracie'
 
 const ciel = (p: PolozkaPalety) => ('href' in p.ciel ? p.ciel.href : 'akcia')
 
@@ -118,5 +120,40 @@ describe('účet a Správa v palete', () => {
     const rozpoctar = [...zakladnePolozkyPalety(), ...ucet, ...polozkySpravyVPalete('rozpoctar')]
     expect(filtrujPaletu(rozpoctar, 'pouzivat')).toEqual([])
     expect(filtrujPaletu(rozpoctar, 'sprava').map((p) => p.nazov)).toEqual(['Položky a ceny', 'Dodávatelia', 'Jednotky a miestnosti'])
+  })
+})
+
+describe('dlaždice dynamických konfigurátorov v palete (§6.5)', () => {
+  const z = zakazkaSVolbami()
+  const dlazdice = dlazdiceVPalete(z.rozpocet, z.konfiguratory)
+
+  it('„Dlažba“ s druhom „Dlaždica · Stavba – práca“ a štítkom 01 otvorí krok Podlahy; od 2 znakov, hľadá aj podľa kroku', () => {
+    const najdene = filtrujPaletu(dlazdice, 'dlažba')
+    expect(najdene.map((p) => [p.tag, p.nazov, p.druh, ciel(p)])).toEqual([['01', 'Dlažba', 'Dlaždica · Stavba – práca', '/modul/stavba-praca?krok=4']])
+    expect(filtrujPaletu(dlazdice, 'd')).toEqual([])
+    expect(filtrujPaletu(dlazdice, 'podlahy').map((p) => p.nazov)).toEqual(['Plávajúca podlaha', 'Dlažba'])
+    // prvý krok bez parametra, posledný krok s vlastnou prácou zákazky (formulár „Vlastná práca“ v palete nie je)
+    expect(dlazdice[0]).toMatchObject({ nazov: 'Priečky', ciel: { href: '/modul/stavba-praca' } })
+    expect(filtrujPaletu(dlazdice, 'sušiak').map((p) => [p.nazov, ciel(p)])).toEqual([['Montáž sušiaka', '/modul/stavba-praca?krok=7']])
+    expect(dlazdice.some((p) => p.nazov === 'Vlastná práca')).toBe(false)
+    expect(new Set(dlazdice.map((p) => p.id)).size).toBe(dlazdice.length)
+  })
+
+  it('detaily kroku iba pri splnenej podmienke (obklad zapnutý); modul bez volieb s aktívnou definíciou má dlaždice tiež', () => {
+    expect(dlazdice.some((p) => p.nazov === 'Jolly hrana')).toBe(true)
+    const bezVolieb = { ...z.rozpocet, moduly: z.rozpocet.moduly.map((m) => (m.kod === 'stavba-praca' ? { ...m, konfig: null } : m)) }
+    const prazdne = dlazdiceVPalete(bezVolieb, z.konfiguratory)
+    expect(prazdne.some((p) => p.nazov === 'Dlažba')).toBe(true)
+    expect(prazdne.some((p) => p.nazov === 'Jolly hrana' || p.nazov === 'Montáž sušiaka')).toBe(false)
+  })
+
+  it('vypnutý modul, klasický modul a zákazka bez definícií dlaždice nemajú', () => {
+    const vypnuty = { ...z.rozpocet, moduly: z.rozpocet.moduly.map((m) => ({ ...m, zapnuty: false })) }
+    expect(dlazdiceVPalete(vypnuty, z.konfiguratory)).toEqual([])
+    expect(dlazdice.every((p) => p.druh.endsWith('Stavba – práca'))).toBe(true)
+    const bezVolieb = { ...z.rozpocet, moduly: z.rozpocet.moduly.map((m) => ({ ...m, konfig: null })) }
+    expect(dlazdiceVPalete(bezVolieb, BEZ_KONFIGURATOROV)).toEqual([])
+    // definícia, ktorú klient nemá (iná revízia), sa preskočí
+    expect(dlazdiceVPalete(z.rozpocet, { definicie: {}, aktivne: z.konfiguratory.aktivne })).toEqual([])
   })
 })

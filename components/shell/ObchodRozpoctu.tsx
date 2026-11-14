@@ -5,11 +5,11 @@ import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { rovnakeMinimum, type MinimalnaPrirazka } from '@/lib/kalkulacia'
 import type { KonfiguratoryZakazky } from '@/lib/konfigurator/ciel'
 import { polozkyModulovVPalete, type PolozkaModuluVPalete } from '@/lib/konfigurator/modul'
-import type { PolozkaPalety } from '@/lib/paleta'
+import { dlazdiceVPalete, type PolozkaPalety } from '@/lib/paleta'
 import { plytkoRovnake, vytvorObchod, type PociatocnyStav } from '@/lib/store'
 import { ObchodProvider, useRozpocet, useVysledok } from '@/lib/store/react'
 import { ulozit } from '@/lib/store/transport'
-import { KonfiguratoryZakazkyProvider } from './KonfiguratoryZakazky'
+import { KonfiguratoryZakazkyProvider, useKonfiguratoryZakazky } from './KonfiguratoryZakazky'
 import { usePolozkyPalety } from './PaletaProvider'
 import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
 import { cisloNaDveMiesta } from '@/lib/moduly'
@@ -23,7 +23,8 @@ import { cisloNaDveMiesta } from '@/lib/moduly'
  *   nepripája (Prehľad zákaziek si pri aktivovaní, archivácii či novej verzii drží otvorené panely a hlášky);
  * - iný režim úprav tej istej verzie → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
  * - živé súčty zákazky → mini súčty v lište (`useNastavSumyShellu`), pretočia sa po každej zmene;
- * - položky všetkých modulov v palete Ctrl K (od 2 znakov), výber otvorí modul a skočí na riadok (R52);
+ * - položky všetkých modulov v palete Ctrl K (od 2 znakov), výber otvorí modul a skočí na riadok (R52) – generovaný
+ *   riadok dynamického konfigurátora na jeho výskyt; pred nimi dlaždice dynamických konfigurátorov (otvoria krok);
  * - definície dynamických konfigurátorov zákazky (`konfiguratory`) pre skoky a paletu (`useKonfiguratoryZakazky`);
  * - minimálna prirážka z Nastavení a Správy (spoločná aj konfigurátorov) ide do enginu obchodu (upozornenie „prirážka
  *   pod minimom“); keď ju admin zmení, vznikne nový obchod s novou hodnotou (ako pri inej verzii) – porovnáva sa
@@ -99,15 +100,20 @@ function SumyDoListy() {
 
 /**
  * Položky všetkých 18 modulov v palete Ctrl K (Main:1515–1517, R52): „Položka · Dvere“, od 2 znakov dopytu; výber
- * otvorí modul položky a skočí na riadok.
+ * otvorí modul položky a skočí na riadok (generovaný riadok na výskyt v konfigurátore). Pred nimi dlaždice
+ * dynamických konfigurátorov („Dlaždica · Stavba – práca“) – výber otvorí ich krok.
  */
 function PolozkyModulovVPalete() {
   // zoznam ako reťazec – paleta sa preregistruje iba pri zmene názvu, poradia alebo počtu položiek, nie pri každej úprave
   const json = useRozpocet((s) => JSON.stringify(polozkyModulovVPalete(s.rozpocet, s.vysledok)))
+  const konfiguratory = useKonfiguratoryZakazky()
+  // dlaždice sa menia iba so zapnutím modulu, vlastnou prácou alebo detailmi kroku (adresy sú reťazce – JSON stačí)
+  const jsonDlazdic = useRozpocet((s) => JSON.stringify(dlazdiceVPalete(s.rozpocet, konfiguratory)))
   const { skocNaPolozku } = useSkokVModule()
   const zoznam = useMemo<PolozkaPalety[]>(
-    () =>
-      (JSON.parse(json) as PolozkaModuluVPalete[]).map((p) => ({
+    () => [
+      ...(JSON.parse(jsonDlazdic) as PolozkaPalety[]),
+      ...(JSON.parse(json) as PolozkaModuluVPalete[]).map((p) => ({
         id: `polozka-${p.id}`,
         // číslo konfigurátora dvojmiestne ako v bočnom paneli a v Ponuke („05“), nie „5“
         tag: cisloNaDveMiesta(p.cislo),
@@ -117,7 +123,8 @@ function PolozkyModulovVPalete() {
         odZnakov: 2,
         ciel: { akcia: () => skocNaPolozku(p.kod, p.id) },
       })),
-    [json, skocNaPolozku],
+    ],
+    [json, jsonDlazdic, skocNaPolozku],
   )
   usePolozkyPalety(zoznam)
   return null
