@@ -144,7 +144,7 @@ export function TabulkaPoloziek({ nazov, ine = [], karty, ciel, spolocne, nahlad
     <div data-rz={rz} className={cx('@container overflow-hidden rounded-card border border-line bg-card', className)}>
       <div role="table" aria-label={nazov} className="[&>[role=rowgroup]:nth-child(2)]:border-t-0">
         <div role="rowgroup">
-          <div role="row" className={cx(m, TABULKA.hlavicka, 'hidden min-h-9 py-2.5 @tab:grid')}>
+          <div role="row" className={cx(m, TABULKA.hlavicka, 'min-h-9 py-2.5 @max-tab:sr-only')}>
             <span role="columnheader">
               <span className="sr-only">V ponuke</span>
             </span>
@@ -176,6 +176,7 @@ export function TabulkaPoloziek({ nazov, ine = [], karty, ciel, spolocne, nahlad
             key={`m:${x.polozka.id}`}
             polozka={x.polozka}
             katalog={x.cennik}
+            ine
             mimo={x.mimoCennika ? 'mimo' : x.cennik === null && x.polozka.katalogPolozkaId !== null ? 'archivovana' : null}
             mriezkaRiadku={m}
             spolocne={spolocne}
@@ -183,25 +184,24 @@ export function TabulkaPoloziek({ nazov, ine = [], karty, ciel, spolocne, nahlad
             interne={interne}
           />
         ))}
-        {karty.map((k) =>
-          k.instancie.length === 0 ? (
-            <RiadokPolozky key={`k:${k.polozka.id}`} polozka={null} katalog={k.polozka} ciel={ciel} mriezkaRiadku={m} spolocne={spolocne} nahlad={nahlad} interne={interne} />
-          ) : (
-            k.instancie.map((p, i) => (
-              <RiadokPolozky
-                // prvý riadok položky cenníka má stály kľúč – zaškrtnutie neodíde z DOM pri pridaní a odobratí (focus ostane)
-                key={i === 0 ? `k:${k.polozka.id}` : `p:${p.id}`}
-                polozka={p}
-                katalog={k.polozka}
-                ciel={ciel}
-                poradie={k.instancie.length > 1 ? i + 1 : undefined}
-                mriezkaRiadku={m}
-                spolocne={spolocne}
-                nahlad={nahlad}
-                interne={interne}
-              />
-            ))
-          ),
+        {/* jeden plochý zoznam s kľúčmi: prvý riadok položky cenníka (`k:<id>`) ostáva ten istý prvok pri pridaní aj
+            odobratí – zaškrtnutie neodíde z DOM a focus na ňom ostane */}
+        {karty.flatMap((k) =>
+          k.instancie.length === 0
+            ? [<RiadokPolozky key={`k:${k.polozka.id}`} polozka={null} katalog={k.polozka} ciel={ciel} mriezkaRiadku={m} spolocne={spolocne} nahlad={nahlad} interne={interne} />]
+            : k.instancie.map((p, i) => (
+                <RiadokPolozky
+                  key={i === 0 ? `k:${k.polozka.id}` : `p:${p.id}`}
+                  polozka={p}
+                  katalog={k.polozka}
+                  ciel={ciel}
+                  poradie={k.instancie.length > 1 ? i + 1 : undefined}
+                  mriezkaRiadku={m}
+                  spolocne={spolocne}
+                  nahlad={nahlad}
+                  interne={interne}
+                />
+              )),
         )}
       </div>
       {pata && <div className={TABULKA.pata}>{pata}</div>}
@@ -214,7 +214,9 @@ type RiadokPolozkyProps = {
   polozka: Polozka | null
   /** položka cenníka (riadok cenníka, alebo položka mimo kroku, ktorá je v cenníku inej sekcie) */
   katalog: PolozkaKonfiguratora | null
-  /** položka zákazky, ktorá nie je riadkom cenníka kroku: `mimo` = mimo cenníka, `archivovana` = v cenníku už nie je */
+  /** položka zákazky, ktorá nie je riadkom cenníka kroku (mimo cenníka, z inej sekcie cenníka) */
+  ine?: boolean
+  /** štítok „mimo cenníka“: `mimo` = bez cenníka, `archivovana` = v cenníku už nie je */
   mimo?: 'mimo' | 'archivovana' | null
   /** kam pridať (riadok cenníka) */
   ciel?: CielPridania
@@ -230,7 +232,7 @@ type RiadokPolozkyProps = {
  * Riadok tabuľky položiek (`rowgroup`): riadok údajov a pod ním výber výmery a duchový riadok návrhu asistenta.
  * Atribúty pre skoky a testy: `data-row` (id položky zákazky), `data-karta` (id položky cenníka), `data-karta-mimo`.
  */
-function RiadokPolozky({ polozka: p, katalog, mimo = null, ciel, poradie, mriezkaRiadku, spolocne, nahlad, interne }: RiadokPolozkyProps) {
+function RiadokPolozky({ polozka: p, katalog, ine = false, mimo = null, ciel, poradie, mriezkaRiadku, spolocne, nahlad, interne }: RiadokPolozkyProps) {
   const obchod = useObchod()
   const { kod, upravy, vykonaj, detail, prepniDetail, skocNaPolozku } = useKonfigurator()
   const data = useDataVyberu()
@@ -299,7 +301,8 @@ function RiadokPolozky({ polozka: p, katalog, mimo = null, ciel, poradie, mriezk
 
   const podRiadkom = p !== null && (vymeryOtvorene || navrh !== undefined)
   const udaje = katalog?.udaje ?? p?.udaje ?? {}
-  const maUdaje = udajeRiadku(kod, udaje).kratke.some((x) => x.pole !== 'miestnost') || udajeRiadku(kod, udaje).popis !== null
+  const udajeR = udajeRiadku(kod, udaje)
+  const maUdaje = udajeR.kratke.some((x) => x.pole !== 'miestnost') || udajeR.popis !== null
   const maStitky = (mimo !== null && upravy) || stara !== null || miestnost !== null || stitky.length > 0
 
   return (
@@ -307,8 +310,8 @@ function RiadokPolozky({ polozka: p, katalog, mimo = null, ciel, poradie, mriezk
       ref={ref}
       role="rowgroup"
       data-row={p?.id}
-      data-karta={katalog && mimo === null ? katalog.id : undefined}
-      data-karta-mimo={mimo !== null && p ? p.id : undefined}
+      data-karta={katalog && !ine ? katalog.id : undefined}
+      data-karta-mimo={ine && p ? p.id : undefined}
       data-vybrany={vybrany || undefined}
       className={cx('border-t border-line-2 transition-colors duration-150', vybrany && TABULKA.vybrany)}
     >

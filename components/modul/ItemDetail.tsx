@@ -37,7 +37,7 @@ export type ItemDetailProps = {
   vymery: VyhodnoteneVymery
   nazovVymery: (kod: string) => string
   /**
-   * Kam dať focus po „Odstrániť položku“ (Konfigurátor: „Pridať“ karty cenníka). Bez neho ďalší riadok sekcie, za
+   * Kam dať focus po „Odstrániť položku“ (skladanie: zaškrtnutie riadku položky cenníka). Bez neho ďalší riadok sekcie, za
    * poslednou „Pridať položku“ (Tabuľka).
    */
   poOdstraneni?: () => void

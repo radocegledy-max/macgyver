@@ -115,7 +115,7 @@ export function useKonfigurator(): HodnotaKonfiguratora {
   return h
 }
 
-/** Viditeľné pole s kľúčom `data-k` (stepper, bunka mriežky alebo pole Podrobností). */
+/** Viditeľné pole s kľúčom `data-k` (pole množstva, bunka mriežky alebo pole Podrobností). */
 function viditelnePole(koren: Element, kluc: string): HTMLElement | null {
   const polia = koren.querySelectorAll<HTMLElement>(`[data-k="${CSS.escape(kluc)}"]`)
   return [...polia].find((el) => el.offsetParent !== null) ?? null

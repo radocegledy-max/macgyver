@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
-import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky } from './priprava/k4-skladanie'
+import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky, zalozka } from './priprava/k4-skladanie'
 
 /**
  * Asistent v skladaní (Vzhľad B §3, §4.4): tlačidlo „Asistent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
@@ -65,8 +65,13 @@ test('panel z hornej lišty: počet, Esc a návrat focusu; od 768 px nemodálny 
     await expect(page.locator('[data-rz="konfigurator"]').locator('xpath=ancestor-or-self::*[@inert]')).not.toHaveCount(0)
   } else {
     await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true')
-    // skladanie vedľa panela ostáva ovládateľné (Upraviť v prvom riadku otvorí Podrobnosti nad panelom)
-    await konfigurator(page).locator('[data-karta], [data-karta-mimo]').first().locator('[data-rz="upravit"]').first().click()
+    // skladanie vedľa panela ostáva ovládateľné: záložka sekcie myšou, Upraviť v riadku (pod panelom) klávesnicou
+    // otvorí Podrobnosti nad panelom
+    await zalozka(page, 'Práce murárske').click()
+    await expect(aktivnaZalozka(page)).toHaveText(/^Práce murárske/)
+    await expect(panel(page)).toBeVisible()
+    await konfigurator(page).locator('[data-karta], [data-karta-mimo]').first().locator('[data-rz="upravit"]').first().focus()
+    await page.keyboard.press('Enter')
     const podrobnosti = page.locator('[data-rz="podrobnosti-polozky"]')
     await expect(podrobnosti).toBeVisible()
     await page.keyboard.press('Escape')

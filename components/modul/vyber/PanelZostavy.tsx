@@ -65,7 +65,7 @@ function hodnotaVymery(text: string | undefined): Cislo | null | 'chyba' {
   return vRozsahu(h, 'vymera') ? h : 'chyba'
 }
 
-/** Množstvo z poľa steppera; prázdne = bez množstva, neplatné = bez zmeny (undefined). */
+/** Množstvo z poľa množstva; prázdne = bez množstva, neplatné = bez zmeny (undefined). */
 function mnozstvoZPola(text: string): Cislo | null | undefined {
   if (text.trim() === '') return null
   const num = parseNum(text)
@@ -431,11 +431,12 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
       className={cx('border-t border-line-2 px-3 py-2 transition-colors duration-150 first:border-t-0', volba.vybrana && 'bg-vybrany')}
     >
       <div className="flex items-center gap-1">
-        {/* cieľ dotyku 44 px okolo zaškrtnutia / prepínača */}
+        {/* cieľ dotyku 44 px okolo zaškrtnutia / prepínača; názov má pole samo (dva štítky – axe label-title-only) */}
         <label htmlFor={id} className="grid size-11 shrink-0 cursor-pointer place-items-center">
           <input
             id={id}
             type={skupina ? 'radio' : 'checkbox'}
+            aria-label={p.nazov}
             name={skupina?.meno}
             checked={volba.vybrana}
             onChange={(e) => {

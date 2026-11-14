@@ -1,7 +1,8 @@
 /**
  * Výber z cenníka v kroku 3 Skladanie (Koncept 3 §4.4; postup krokov a adresa sú v `skladanie.ts`) – čisté funkcie:
- * kroky (sekcie cenníka v poradí šablóny + sekcie zákazky mimo nich), obsah kroku (karty cenníka s vybranými
- * položkami zákazky a položky mimo cenníka), hľadanie naprieč sekciami, stepper množstva a operácie pridania. Peniaze
+ * kroky (sekcie cenníka v poradí šablóny + sekcie zákazky mimo nich), obsah kroku (riadky cenníka – `KartaVyberu` –
+ * s vybranými položkami zákazky a položky mimo cenníka), hľadanie naprieč sekciami, šípky v poli množstva a operácie
+ * pridania. Peniaze
  * a množstvá počíta engine a decimal.js, zmeny dát sú operácie z `lib/operacie`. Párovanie s cenníkom a položku
  * zákazky z cenníka robí `lib/cennik`.
  */
@@ -246,7 +247,7 @@ export function pridanieVlastnej(r: Rozpocet, kod: string, ciel: CielPridania, n
 }
 
 /**
- * Stepper: množstvo ± 1 (decimal.js, presnosť množstva). Bez množstva: + dá 1, − nič. Výsledok ≤ 0 = položku
+ * Šípka hore / dole v poli množstva: množstvo ± 1 (decimal.js, presnosť množstva). Bez množstva: + dá 1, − nič. Výsledok ≤ 0 = položku
  * odobrať (null). Mimo rozsahu → bez zmeny (`'bezZmeny'`).
  */
 export function krokMnozstva(mnozstvo: Cislo | null, smer: 1 | -1): Cislo | null | 'bezZmeny' {
@@ -257,7 +258,7 @@ export function krokMnozstva(mnozstvo: Cislo | null, smer: 1 | -1): Cislo | null
   return vRozsahu(q, 'mnozstvo') ? q : 'bezZmeny'
 }
 
-/** Zápis množstva z poľa steppera: 0 položku z ponuky vyradí (`polozka.odstran`), inak bunka `q:` (aj väzba). */
+/** Zápis množstva z poľa množstva: 0 položku z ponuky vyradí (`polozka.odstran`), inak bunka `q:` (aj väzba). */
 export function operacieMnozstva(r: Rozpocet, kod: string, id: string, text: string): Operacia[] {
   const num = parseNum(text)
   if (num !== null && d(num).isZero()) return odstranPolozku(r, kod, id)
