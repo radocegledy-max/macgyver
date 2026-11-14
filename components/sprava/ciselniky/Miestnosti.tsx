@@ -88,7 +88,8 @@ export function Miestnosti({ miestnosti: pociatocne, znacky: pociatocneZnacky, u
         )}
         vedlajsi={(m) => (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="num">{textUdajovSablony(m)}</span>
+            {/* kód bez názvu (z Excelu) slúži iba údaju „Miestnosť“ položiek – čip v kroku 2 nemá */}
+            <span className={m.nazov ? 'num' : 'text-ink-2'}>{m.nazov ? textUdajovSablony(m) : 'bez názvu – v kroku 2 sa neponúka'}</span>
             {m.znacky.map((z) => (
               <Chip key={z}>{z}</Chip>
             ))}
@@ -252,9 +253,10 @@ function ZnackySablony({ vybrane, ponuka, chyba, onZmena }: { vybrane: string[];
           chyba={chybaPola}
           maxLength={40}
           placeholder="napr. satnik"
-          className="w-52"
+          className="w-full sm:w-52"
         />
-        <Button variant="secondary" onClick={pridaj} className="mt-[26px]">
+        {/* vedľa poľa zarovnané s ním (pod štítkom); na úzkej obrazovke pod poľom */}
+        <Button variant="secondary" onClick={pridaj} className="sm:mt-[26px]">
           Pridať značku
         </Button>
       </div>

@@ -81,7 +81,7 @@ export function MiestnostiZakazky({ sablona, upravy, onZmena }: { sablona: Sablo
   const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti)
   const vypocet = useRozpocet((s) => s.rozpocet.vypocetMiestnosti)
   return (
-    <section aria-labelledby={`${id}-n`} data-rz="miestnosti-zakazky" className="mt-6 rounded-card bg-card px-4 py-4 ramik md:px-5">
+    <section aria-labelledby={`${id}-n`} data-rz="miestnosti-zakazky" className="mt-6 rounded-card bg-card px-5 py-4 ramik md:px-6">
       <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
         <h2 id={`${id}-n`} className={NADPIS_BLOKU}>
           Miestnosti

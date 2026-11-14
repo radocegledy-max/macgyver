@@ -364,6 +364,13 @@ function PoleCisla({ m, nazov, vypocet, upravy, onZmena, pole, popis, jednotka }
           data-pole={pole}
           readOnly={!upravy}
           value={text ?? textPola(m, pole, vypocet)}
+          onMouseDown={(e) => {
+            // klik do neaktívneho poľa označí celé číslo (ako bunky konfigurátora) – písanie ho nahradí
+            const vstup = e.currentTarget
+            if (!upravy || e.button !== 0 || document.activeElement === vstup) return
+            e.preventDefault()
+            vstup.focus({ preventScroll: true })
+          }}
           onFocus={(e) => {
             povodna.current = m
             if (upravy) e.currentTarget.select()
