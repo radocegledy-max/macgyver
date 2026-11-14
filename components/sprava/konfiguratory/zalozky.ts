@@ -5,6 +5,7 @@
 
 export const ZALOZKY_KONFIGURATORA = [
   { kluc: 'polozky', nazov: 'Položky a ceny' },
+  { kluc: 'dlazdice', nazov: 'Dlaždice a voľby' },
   { kluc: 'zostavy', nazov: 'Zostavy' },
   { kluc: 'kroky', nazov: 'Kroky' },
   { kluc: 'prirazka', nazov: 'Prirážka a zobrazenie' },

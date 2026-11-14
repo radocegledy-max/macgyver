@@ -1,0 +1,315 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
+import { Button } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { Pole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
+import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
+import { type Hlasenie } from '@/components/ui/RiadokStavu'
+import { fcislo, plural } from '@/lib/kalkulacia/format'
+import type { Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import { chybyDefinicie, textChyby } from '@/lib/sprava/definicia/chyby'
+import { miestnostiNahladu, nahladStartu, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
+import { textVyberu } from '@/lib/sprava/definicia/texty'
+import { miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { useEditor } from './kontext'
+import { PanelEditora } from './PanelEditora'
+import { Blok, IkonaDlazdice, ikonyNaVyber, PoleCisla, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
+import { VyberMiestnostiEditor, zname } from './ZakladDlazdice'
+
+/** „30 položiek · 11 479 €“ (ako karta v zákazke). */
+export function textNahladu(n: NahladStartu): string {
+  return `${plural(n.pocetRiadkov, 'položka', 'položky', 'položiek')} · ${fcislo(n.predaj.zaokruhlene, 0, 0)} €`
+}
+
+/**
+ * Rýchle štarty (Správa → Dlaždice a voľby): karty ako „Začnite jedným klikom“ v zákazke s počtom riadkov a sumou na
+ * miestnostiach zo šablóny; ⋯ poradie a odstránenie (oznam s Vrátiť), klik otvorí panel.
+ */
+export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => void }) {
+  const { definicia, data, ceny, uloz } = useEditor()
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
+  const nahlady = useMemo(
+    () => Object.fromEntries(definicia.rychleStarty.map((r) => [r.id, nahladStartu(definicia, r, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })])),
+    [definicia, ceny, data.prirazka, data.vypocet, miestnosti],
+  )
+  const plocha = miestnosti.length
+  return (
+    <BoxCasti
+      nadpis="Rýchle štarty"
+      popis={`„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti).`}
+      data-rz="rychle-starty"
+    >
+      <TeloBoxu>
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Rýchle štarty">
+          {definicia.rychleStarty.map((r, i) => {
+            const n = nahlady[r.id] as NahladStartu
+            return (
+              <li key={r.id} className="relative" data-start={r.nazov}>
+                <button type="button" aria-haspopup="dialog" aria-label={`Upraviť rýchly štart ${r.nazov}`} onClick={() => onOtvor(r.id)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-line bg-card py-3 pl-3.5 pr-14 text-left transition-colors duration-150 hover:border-accent">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+                    <IkonaDlazdice ikona={r.ikona} size={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-bold leading-tight text-ink">{r.nazov}</span>
+                    <span className="mt-0.5 block text-sm font-medium text-ink-2 num" data-rz="nahlad-startu">
+                      {textNahladu(n)}
+                      {n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}
+                    </span>
+                  </span>
+                </button>
+                <span className="absolute right-2 top-1/2 -translate-y-1/2">
+                  <PonukaAkcii
+                    nazov={`Ďalšie akcie – ${r.nazov}`}
+                    polozky={[
+                      { text: 'Upraviť', onClick: () => onOtvor(r.id) },
+                      { text: 'Posunúť vyššie', disabled: i === 0, onClick: () => void posun(r, -1) },
+                      { text: 'Posunúť nižšie', disabled: i === definicia.rychleStarty.length - 1, onClick: () => void posun(r, 1) },
+                      { druh: 'oddelovac' },
+                      { text: 'Odstrániť', nebezpecna: true, onClick: () => void uloz(odstranRychlyStart(definicia, r.id), { oznam: `Rýchly štart „${r.nazov}“ je odstránený.`, vratit: definicia }) },
+                    ]}
+                  />
+                </span>
+              </li>
+            )
+          })}
+          <li>
+            <button type="button" aria-haspopup="dialog" onClick={() => onOtvor(null)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-dashed border-ramik-2 bg-card px-3.5 py-3 text-left text-accent-ink transition-colors duration-150 hover:border-accent hover:bg-accent-soft" data-rz="novy-start">
+              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft">
+                <Icon name="plus" size={20} />
+              </span>
+              <span className="text-[15px] font-extrabold">Nový rýchly štart</span>
+            </button>
+          </li>
+        </ul>
+      </TeloBoxu>
+    </BoxCasti>
+  )
+
+  async function posun(r: RychlyStart, smer: -1 | 1) {
+    const novy = posunRychlyStart(definicia, r.id, smer)
+    if (novy) await uloz(novy, { oznam: `Rýchly štart „${r.nazov}“ je ${smer < 0 ? 'vyššie' : 'nižšie'}.` })
+  }
+}
+
+/** Hodnoty parametrov dlaždice vo výskyte štartu (voľba, zaškrtnutie, číslo alebo dlhšia strana miestnosti, text, farba). */
+function ParametreVyskytu({ dl, hodnoty, onZmen }: { dl: Dlazdica; hodnoty: Record<Id, HodnotaStartu>; onZmen: (h: Record<Id, HodnotaStartu>) => void }) {
+  const nastav = (pid: Id, h: HodnotaStartu | undefined) => {
+    const x = { ...hodnoty }
+    if (h === undefined) delete x[pid]
+    else x[pid] = h
+    onZmen(x)
+  }
+  if (dl.parametre.length === 0) return null
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {dl.parametre.map((p) => {
+        const h = hodnoty[p.id]
+        if ('volby' in p) {
+          return (
+            <VyberPola key={p.id} popis={p.nazov} value={typeof h === 'string' ? h : ''} onChange={(e) => nastav(p.id, e.currentTarget.value || undefined)}>
+              <option value="">predvolená</option>
+              {p.volby.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.nazov}
+                </option>
+              ))}
+            </VyberPola>
+          )
+        }
+        if (p.typ === 'prepinac') {
+          return (
+            <VyberPola key={p.id} popis={p.nazov} value={h === true ? 'ano' : h === false ? 'nie' : ''} onChange={(e) => nastav(p.id, e.currentTarget.value === '' ? undefined : e.currentTarget.value === 'ano')}>
+              <option value="">predvolené</option>
+              <option value="ano">áno</option>
+              <option value="nie">nie</option>
+            </VyberPola>
+          )
+        }
+        if (p.typ === 'cislo') {
+          const zMiestnosti = typeof h === 'object'
+          return (
+            <div key={p.id} className="sm:col-span-2">
+              <Zaskrtni popis={`${p.nazov} = dlhšia strana miestnosti`} checked={zMiestnosti} onZmen={(x) => nastav(p.id, x ? { z: 'dlhsiaStranaMiestnosti' } : undefined)} />
+              {!zMiestnosti && <PoleCisla popis={p.nazov} hodnota={typeof h === 'string' ? h : null} prazdne onZmen={(x) => nastav(p.id, x ?? undefined)} jednotka={p.jednotka} placeholder="predvolené" className="max-w-48" />}
+            </div>
+          )
+        }
+        if (p.typ === 'farba') {
+          return (
+            <label key={p.id} className={cx('grid gap-1.5', TRIEDA_STITKU)}>
+              {p.nazov}
+              <input type="color" value={typeof h === 'string' ? h : p.predvolena} onChange={(e) => nastav(p.id, e.currentTarget.value.toUpperCase())} className={cx(TRIEDA_POLA, 'w-24 p-1')} />
+            </label>
+          )
+        }
+        return <Pole key={p.id} popis={p.nazov} value={typeof h === 'string' ? h : ''} onChange={(e) => nastav(p.id, e.currentTarget.value || undefined)} />
+      })}
+    </div>
+  )
+}
+
+/** Panel rýchleho štartu: názov, ikona, výskyty (dlaždica, miestnosti, parametre, kusy) a náhľad počtu a sumy. */
+export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: () => void }) {
+  const router = useRouter()
+  const { definicia, data, ceny, uloz } = useEditor()
+  const existujuci = id ? definicia.rychleStarty.find((r) => r.id === id) : undefined
+  const [povodny, setPovodny] = useState<RychlyStart>(() => existujuci ?? novyRychlyStart(definicia, 'Nový rýchly štart'))
+  const [start, setStart] = useState<RychlyStart>(povodny)
+  const [novy, setNovy] = useState(!existujuci)
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const novaDef = useMemo(() => (novy ? pridajRychlyStart(definicia, start) : nahradRychlyStart(definicia, start)), [definicia, start, novy])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia).map(textChyby), [novaDef, definicia])
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
+  const nahlad = useMemo(() => (chyby.length ? null : nahladStartu(novaDef, start, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })), [chyby.length, novaDef, start, ceny, data.prirazka, data.vypocet, miestnosti])
+  const dlazdice = vsetkyDlazdice(definicia)
+  const navrhy = zname(definicia, data.sablonaMiestnosti)
+  const zmenene = novy || JSON.stringify(start) !== JSON.stringify(povodny)
+  const zmenVyskyt = (i: number, v: VyskytStartu) => setStart({ ...start, vyskyty: start.vyskyty.map((x, j) => (j === i ? v : x)) })
+
+  const ulozit = async (zavriet: boolean) => {
+    setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
+    const v = await uloz(novaDef, { oznam: `Rýchly štart „${start.nazov}“ je uložený.` })
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava, akcia: v.konflikt ? { text: 'Načítať znova', onClick: () => router.refresh() } : undefined })
+    if (zavriet) return onZavri()
+    setPovodny(start)
+    setNovy(false)
+    setHlasenie({ druh: 'ok', text: 'Rýchly štart je uložený.' })
+  }
+
+  return (
+    <PanelEditora
+      nadpis={novy ? 'Nový rýchly štart' : povodny.nazov}
+      podnadpis="Rýchly štart nahradí výber dlaždíc v zákazke týmito výskytmi."
+      tlacidlo={novy ? 'Pridať rýchly štart' : 'Uložiť rýchly štart'}
+      zmenene={zmenene}
+      chyby={chyby}
+      hlasenie={hlasenie}
+      onUloz={(z) => void ulozit(z)}
+      onZavri={onZavri}
+      rz="panel-startu"
+      dalsie={
+        !novy && (
+          <Button
+            variant="quiet"
+            size="md"
+            onClick={async () => {
+              const v = await uloz(odstranRychlyStart(definicia, start.id), { oznam: `Rýchly štart „${povodny.nazov}“ je odstránený.`, vratit: definicia })
+              if (v.ok) onZavri()
+              else setHlasenie({ druh: 'chyba', text: v.sprava })
+            }}
+          >
+            Odstrániť
+          </Button>
+        )
+      }
+    >
+      <Blok nadpis="Náhľad">
+        <p className="rounded-xl bg-card-2 px-3 py-2.5 text-sm font-medium text-ink-2" data-rz="nahlad-startu-panel">
+          {nahlad ? (
+            <>
+              <strong className="font-bold text-ink num">{textNahladu(nahlad)}</strong> bez DPH
+              {nahlad.bezCeny > 0 && ` · ${nahlad.bezCeny} bez ceny`} · na {plural(miestnosti.length, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny
+            </>
+          ) : (
+            'Náhľad sa ukáže po oprave chýb.'
+          )}
+        </p>
+      </Blok>
+      <Blok nadpis="Rýchly štart">
+        <div className="grid gap-3">
+          <Pole popis="Názov" value={start.nazov} maxLength={120} onChange={(e) => setStart({ ...start, nazov: e.currentTarget.value })} data-autofocus="" />
+          <VyberIkony ikona={start.ikona} ikony={ikonyNaVyber([...definicia.rychleStarty.map((r) => r.ikona), ...dlazdice.map((x) => x.dlazdica.ikona)])} onZmen={(ikona) => setStart({ ...start, ikona })} />
+        </div>
+      </Blok>
+      <Blok nadpis={`Výskyty (${start.vyskyty.length})`} popis="Každý výskyt zapne dlaždicu s miestnosťami a voľbami – dlaždica môže byť aj viackrát (dve maľby)." rz="vyskyty-startu">
+        <ol className="grid gap-2" aria-label="Výskyty rýchleho štartu">
+          {start.vyskyty.map((v, i) => {
+            const m = miestoDlazdice(definicia, v.dlazdica)
+            const dl = m?.dlazdica
+            return (
+              <li key={i} className={RIADOK_PANELA} data-vyskyt={dl?.nazov ?? ''}>
+                <div className="flex items-end gap-1">
+                  <VyberPola popis={`${i + 1}. dlaždica`} value={v.dlazdica} onChange={(e) => zmenVyskyt(i, novyVyskytStartu(e.currentTarget.value))} className="min-w-0 flex-1">
+                    {!dl && <option value={v.dlazdica}>dlaždica, ktorá už nie je</option>}
+                    {definicia.kroky.map((k) => (
+                      <optgroup key={k.id} label={k.nazov}>
+                        {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.nazov}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </VyberPola>
+                  <TlacidlaRiadku
+                    nazov={`výskyt ${dl?.nazov ?? i + 1}`}
+                    prvy={i === 0}
+                    posledny={i === start.vyskyty.length - 1}
+                    onPosun={(smer) => {
+                      const vyskyty = posunVZozname(start.vyskyty, i, smer)
+                      if (vyskyty) setStart({ ...start, vyskyty })
+                    }}
+                    onOdober={() => setStart({ ...start, vyskyty: start.vyskyty.filter((_, j) => j !== i) })}
+                  />
+                </div>
+                {dl && (
+                  <div className="mt-2 grid gap-2">
+                    {dl.mnozstvo.druh === 'miestnosti' && (
+                      <>
+                        <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => zmenVyskyt(i, { ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
+                        {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(miestnosti) => zmenVyskyt(i, { ...v, miestnosti })} navrhy={navrhy} sPrvou />}
+                      </>
+                    )}
+                    <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => zmenVyskyt(i, { ...v, parametre })} />
+                    {dl.mnozstvo.druh === 'kusy' && (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <VyberPola
+                          popis="Kusy"
+                          value={v.mnozstvo?.druh ?? ''}
+                          onChange={(e) => {
+                            const x = e.currentTarget.value
+                            zmenVyskyt(i, { ...v, mnozstvo: x === 'pevne' ? { druh: 'pevne', hodnota: '1' } : x === 'navrh' ? { druh: 'navrh' } : null })
+                          }}
+                          className="min-w-0 basis-48"
+                        >
+                          <option value="">predvolené ({dl.mnozstvo.predvolene})</option>
+                          <option value="pevne">pevný počet</option>
+                          {dl.navrhMnozstva && <option value="navrh">{dl.navrhMnozstva.text}</option>}
+                        </VyberPola>
+                        {v.mnozstvo?.druh === 'pevne' && <PoleCisla popis="Počet" hodnota={v.mnozstvo.hodnota} onZmen={(x) => x !== null && zmenVyskyt(i, { ...v, mnozstvo: { druh: 'pevne', hodnota: x } })} className="w-32" />}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        <label className="mt-3 grid max-w-sm gap-1.5">
+          <span className={TRIEDA_STITKU}>Pridať výskyt dlaždice</span>
+          <select
+            value=""
+            onChange={(e) => e.currentTarget.value && setStart({ ...start, vyskyty: [...start.vyskyty, novyVyskytStartu(e.currentTarget.value)] })}
+            className={TRIEDA_POLA}
+            data-rz="pridat-vyskyt"
+          >
+            <option value="">+ Vyberte dlaždicu…</option>
+            {definicia.kroky.map((k) => (
+              <optgroup key={k.id} label={k.nazov}>
+                {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nazov}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </Blok>
+    </PanelEditora>
+  )
+}

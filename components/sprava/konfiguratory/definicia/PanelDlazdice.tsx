@@ -1,0 +1,132 @@
+'use client'
+
+import { useId, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/Button'
+import { type Hlasenie } from '@/components/ui/RiadokStavu'
+import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
+import type { DefiniciaKonfiguratora, Dlazdica, Id } from '@/lib/kalkulacia/konfigurator/typy'
+import { chybyDefinicie, textChyby, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
+import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
+import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
+import { miestoDlazdice, nahradDlazdicu, novaDlazdica, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku } from '@/lib/sprava/definicia/upravy'
+import { useEditor } from './kontext'
+import { NahladKarty } from './KartaDlazdice'
+import { PanelEditora } from './PanelEditora'
+import { ParametreDlazdice } from './ParametreDlazdice'
+import { Blok } from './prvky'
+import { SablonaNazvu } from './SablonaNazvu'
+import { OdpoctyDlazdice, SucastiDlazdice } from './SucastiDlazdice'
+import { ZakladDlazdice } from './ZakladDlazdice'
+
+/** Čo panel upravuje: existujúcu dlaždicu, alebo novú v kroku (dlaždice kroku alebo jeho detaily). */
+export type CielDlazdice = { druh: 'existujuca'; id: Id; cast?: CastDlazdice } | { druh: 'nova'; krokId: Id; kde: 'dlazdice' | 'detaily' }
+
+/** Definícia s upravenou dlaždicou (nová sa pridá, pri zmene kroku sa presunie). */
+export function definiciaSDlazdicou(def: DefiniciaKonfiguratora, ciel: CielDlazdice, dl: Dlazdica, krokId: Id): DefiniciaKonfiguratora {
+  if (ciel.druh === 'nova') return pridajDlazdicu(def, krokId, krokId === ciel.krokId ? ciel.kde : 'dlazdice', dl)
+  const d = nahradDlazdicu(def, dl)
+  return miestoDlazdice(def, dl.id)?.krok.id === krokId ? d : presunDlazdicuDoKroku(d, dl.id, krokId)
+}
+
+/**
+ * Panel dlaždice (Správa → Dlaždice a voľby): náhľad karty a názvu riadku ako v zákazke, záložky Základ · Názov riadku ·
+ * Parametre · Súčasti · Odpočty, pätka s Uložiť (celá definícia sa overí – chyby ľudsky) a Odstrániť dlaždicu (oznam
+ * s Vrátiť na stránke; dlaždicu, na ktorú niečo odkazuje, najprv treba z tých miest odobrať).
+ */
+export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice; onZavri: () => void; onUlozena: (id: Id) => void }) {
+  const id = useId()
+  const router = useRouter()
+  const { definicia, data, ceny, uloz } = useEditor()
+  const miesto = ciel.druh === 'existujuca' ? miestoDlazdice(definicia, ciel.id) : null
+  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? novaDlazdica(definicia, 'Nová práca'))
+  const [dl, setDl] = useState<Dlazdica>(povodna)
+  const [povodnyKrok, setPovodnyKrok] = useState<Id>(miesto?.krok.id ?? (ciel.druh === 'nova' ? ciel.krokId : ''))
+  const [krokId, setKrokId] = useState<Id>(povodnyKrok)
+  const [zalozka, setZalozka] = useState<CastDlazdice>(ciel.druh === 'existujuca' ? (ciel.cast ?? 'zaklad') : 'zaklad')
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const [nova, setNova] = useState(ciel.druh === 'nova')
+  const novaDef = useMemo(() => definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId), [definicia, ciel, nova, dl, krokId])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia).map(textChyby), [novaDef, definicia])
+  const zmenene = nova || JSON.stringify(dl) !== JSON.stringify(povodna) || krokId !== povodnyKrok
+  const krok = novaDef.kroky.find((k) => k.id === krokId)
+  const sekcia = dl.sekcia ?? krok?.sekcia ?? ''
+  const cena = useMemo(() => cenaDlazdice(dl, { ceny, prirazka: data.prirazka, texty: definicia.texty }), [dl, ceny, data.prirazka, definicia.texty])
+
+  const ulozit = async (zavriet: boolean) => {
+    setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
+    const v = await uloz(novaDef, { oznam: `Dlaždica „${dl.nazov}“ je uložená.` })
+    if (!v.ok) {
+      return setHlasenie({ druh: 'chyba', text: v.sprava, akcia: v.konflikt ? { text: 'Načítať znova', onClick: () => router.refresh() } : undefined })
+    }
+    if (zavriet) return onZavri()
+    setPovodna(dl)
+    setPovodnyKrok(krokId)
+    setNova(false)
+    onUlozena(dl.id)
+    setHlasenie({ druh: 'ok', text: v.varovania[0] ?? (v.novaRevizia ? 'Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.' : 'Dlaždica je uložená.') })
+  }
+
+  const odstranit = async () => {
+    const odkazy = odkazyNa(definicia, dl.id)
+    if (odkazy.length > 0) {
+      return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
+    }
+    const po = odstranDlazdicu(definicia, dl.id)
+    const ch = chybyDefinicie(po, definicia)
+    if (ch.length > 0) return setHlasenie({ druh: 'chyba', text: textChyby(ch[0]!) })
+    setHlasenie({ druh: 'pracuje', text: 'Odstraňuje sa…' })
+    const v = await uloz(po, { oznam: `Dlaždica „${povodna.nazov}“ je odstránená.`, vratit: definicia })
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava, akcia: v.konflikt ? { text: 'Načítať znova', onClick: () => router.refresh() } : undefined })
+    onZavri()
+  }
+
+  const zalozky = [
+    { kluc: 'zaklad' as const, nazov: 'Základ' },
+    { kluc: 'nazov' as const, nazov: 'Názov' },
+    { kluc: 'parametre' as const, nazov: 'Parametre' },
+    { kluc: 'sucasti' as const, nazov: 'Súčasti' },
+    ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
+  ]
+  const aktivna = zalozky.some((z) => z.kluc === zalozka) ? zalozka : 'zaklad'
+
+  return (
+    <PanelEditora
+      nadpis={nova ? 'Nová dlaždica' : povodna.nazov}
+      podnadpis={`Krok ${krok?.nazov ?? ''}${miesto?.kde === 'detaily' ? ' · detaily' : ''}`}
+      tlacidlo={nova ? 'Pridať dlaždicu' : 'Uložiť dlaždicu'}
+      zmenene={zmenene}
+      chyby={chyby}
+      hlasenie={hlasenie}
+      onUloz={(z) => void ulozit(z)}
+      onZavri={onZavri}
+      rz="panel-dlazdice"
+      dalsie={
+        !nova && (
+          <Button variant="quiet" size="md" onClick={() => void odstranit()} data-rz="odstranit-dlazdicu">
+            Odstrániť dlaždicu
+          </Button>
+        )
+      }
+    >
+      <Blok nadpis="Takto ju uvidí rozpočtár">
+        <NahladKarty dl={dl} cena={cena} />
+        <p className="mt-2 text-[13px] font-medium text-ink-2">
+          Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty) || '—'}</strong>
+        </p>
+      </Blok>
+      <Zalozky nazov="Časti dlaždice" zaklad={id} zalozky={zalozky} aktivna={aktivna} onVyber={setZalozka} className="mt-5" />
+      <div role="tabpanel" id={idPanelaZalozky(id, aktivna)} aria-labelledby={idZalozky(id, aktivna)} className="pt-4">
+        {aktivna === 'zaklad' && <ZakladDlazdice dl={dl} zmen={setDl} def={novaDef} krokId={krokId} onKrok={setKrokId} />}
+        {aktivna === 'nazov' && (
+          <Blok nadpis="Názov riadku v rozpočte" popis="Názov sa začína ako položka cenníka („Pokládka dlažby …“) – asistent podľa neho hľadá súvislosti.">
+            <SablonaNazvu sablona={dl.nazovRiadku} onZmen={(nazovRiadku) => setDl({ ...dl, nazovRiadku })} dlazdica={dl} texty={definicia.texty} nahradny={dl.nazov} />
+          </Blok>
+        )}
+        {aktivna === 'parametre' && <ParametreDlazdice dl={dl} zmen={setDl} sekcia={sekcia} />}
+        {aktivna === 'sucasti' && <SucastiDlazdice dl={dl} zmen={setDl} sekcia={sekcia} />}
+        {aktivna === 'odpocty' && <OdpoctyDlazdice dl={dl} zmen={setDl} def={novaDef} />}
+      </div>
+    </PanelEditora>
+  )
+}
