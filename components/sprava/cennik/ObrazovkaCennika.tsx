@@ -5,8 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentProps, type ReactNode } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { PrazdnySpravy } from '@/components/sprava/prvky'
-import { Button } from '@/components/ui/Button'
+import { BoxTabulky, PrazdnySpravy } from '@/components/sprava/prvky'
+import { Button, buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { Icon } from '@/components/ui/Icon'
@@ -38,7 +38,7 @@ import {
   type StavCennika,
   type ZobrazenieCennika,
 } from './stav'
-import { ZoznamCennika } from './ZoznamCennika'
+import { MIN_SIRKA_CENNIKA, ZoznamCennika } from './ZoznamCennika'
 
 const OBRAZOVKA = obrazovkaSpravy('cennik')
 const TRASA = trasaSpravy('cennik')
@@ -75,11 +75,13 @@ function spojAdresu(trasa: string, parametre: string): string {
 }
 
 /**
- * Správa → Položky a ceny (Koncept 3 §4.7): hlavička s jediným hlavným činom (Pridať položku) a ponukou „Import
- * a export“, hľadanie a filtre v jednom riadku (konfigurátor, sekcia; zobrazenie a dodávateľ pod „Viac filtrov“)
- * v adrese, tabuľka po konfigurátoroch a sekciách so stránkovaním, panel položky (cena a história, obrázok, údaje,
- * použitie) a hromadné akcie až po označení riadkov. Admin zapisuje, Rozpočtár vidí všetko vrátane nákupu, bez akcií.
- * Ten istý zoznam a panel je v záložke Položky a ceny nastavení konfigurátora (`vlozeny`).
+ * Správa → Položky a ceny (Vzhľad B §4.7): hlavička (nadpis, veta, „349 položiek · 67 bez ceny“ – „bez ceny“ je skok
+ * na zobrazenie Bez ceny; hlavné **Pridať položku**, vedľajšie „Import a export“), riadok filtrov (hľadanie,
+ * konfigurátor, sekcia, „Viac filtrov“ – zobrazenie a dodávateľ) v adrese a **jedna tabuľka v boxe** po
+ * konfigurátoroch a sekciách; v pätke boxu rozsah a stránkovanie. Riadok otvára panel položky (cena a história,
+ * obrázok, údaje, použitie); hromadné činy sú v lepkavom páse dole, kým sú riadky označené. Admin zapisuje, Rozpočtár
+ * vidí všetko vrátane nákupu, bez činov. Ten istý zoznam a panel je v záložke Položky a ceny nastavení konfigurátora
+ * (`vlozeny`).
  */
 export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, detail, vlozeny }: ObrazovkaCennikaProps) {
   const router = useRouter()
@@ -201,26 +203,24 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
   const akcie = (
     <>
       {upravy && (
-        <Button variant={pevnyModul ? 'secondary' : 'primary'} size={pevnyModul ? 'md' : 'lg'} onClick={() => otvorPanel('nova', null, 'nazov')}>
+        <Button variant={pevnyModul ? 'secondary' : 'primary'} onClick={() => otvorPanel('nova', null, 'nazov')}>
           <Icon name="plus" />
           Pridať položku
         </Button>
       )}
-      <PonukaImportuExportu
-        filter={filterExportu(stav)}
-        pocet={strana.spolu}
-        onImport={upravy ? () => setImportOtvoreny(true) : null}
-        velkost={pevnyModul ? 'md' : 'lg'}
-        onHlasenie={setOznam}
-      />
+      <PonukaImportuExportu filter={filterExportu(stav)} pocet={strana.spolu} onImport={upravy ? () => setImportOtvoreny(true) : null} velkost="md" onHlasenie={setOznam} />
     </>
   )
   const suhrnRiadok = (
-    <p className="mt-2 text-sm text-ink-2" data-rz="suhrn-cennika">
+    <p className="mt-1.5 text-[13px] font-medium text-ink-2 num" data-rz="suhrn-cennika">
       {suhrn.bezCeny > 0 && stav.zobrazenie !== 'bezCeny' ? (
         <>
           {textPoctuCennika(suhrn.aktivne, 0)} ·{' '}
-          <button type="button" onClick={() => prejdi({ zobrazenie: 'bezCeny' })} className="font-semibold text-warn-ink underline underline-offset-2">
+          <button
+            type="button"
+            onClick={() => prejdi({ zobrazenie: 'bezCeny' })}
+            className="rounded-md font-bold text-warn-ink underline decoration-warn-ink/40 underline-offset-2 transition-colors duration-150 hover:decoration-warn-ink"
+          >
             {suhrn.bezCeny} bez ceny
           </button>
         </>
@@ -236,8 +236,8 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
       {vlozeny ? (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 max-w-2xl">
-            {vlozeny.popis && <p className="text-[15px] text-ink-2">{vlozeny.popis}</p>}
-            {/* počet položiek ukazuje riadok nad zoznamom – tu iba to, čo treba doplniť */}
+            {vlozeny.popis && <p className="text-base font-medium text-ink-2">{vlozeny.popis}</p>}
+            {/* počet položiek ukazuje pätka boxu tabuľky – tu iba to, čo treba doplniť */}
             {(suhrn.bezCeny > 0 || !upravy) && suhrnRiadok}
           </div>
           <div className="flex flex-wrap items-center gap-3">{akcie}</div>
@@ -259,48 +259,64 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
         }}
         prejdi={prejdi}
         onZrus={filtrovane || stav.hladat.trim() ? () => zrusFiltre() : null}
-        className={pevnyModul ? 'mt-5' : 'mt-8'}
+        className="mt-6"
       />
 
-      <section aria-labelledby={`${id}-zoznam`} aria-busy={nacitava || undefined} data-rz="zoznam-cennika" className={cx('mt-5 scroll-mt-6 transition-opacity duration-150', nacitava && 'opacity-60')}>
+      <section
+        aria-labelledby={`${id}-zoznam`}
+        aria-busy={nacitava || undefined}
+        data-rz="zoznam-cennika"
+        className={cx('mt-4 scroll-mt-6 transition-opacity duration-150', nacitava && 'opacity-60')}
+      >
         <h2 id={`${id}-zoznam`} tabIndex={-1} className="sr-only">
           Položky cenníka
         </h2>
-        <p className="pb-2 text-sm text-ink-2 num" role="status" data-rz="rozsah-cennika">
-          {nacitava ? 'Načítava sa…' : textRozsahu(strana)}
-        </p>
         {strana.polozky.length === 0 ? (
           <PrazdnySpravy nadpis={prazdne.nadpis} text={prazdne.text} rz="prazdny-cennik">
             {upravy && !stav.hladat && stav.zobrazenie === 'aktivne' && (
               <>
-                <Button variant="secondary" size="md" onClick={() => otvorPanel('nova', null, 'nazov')}>
+                <Button variant="secondary" onClick={() => otvorPanel('nova', null, 'nazov')}>
                   <Icon name="plus" />
                   Pridať položku
                 </Button>
-                <Button variant="quiet" size="md" onClick={() => setImportOtvoreny(true)}>
+                <Button variant="quiet" onClick={() => setImportOtvoreny(true)}>
                   Import z Excelu
                 </Button>
               </>
             )}
             {filtrovane && (
-              <Button variant="secondary" size="md" onClick={() => zrusFiltre()}>
+              <Button variant="secondary" onClick={() => zrusFiltre()}>
                 Zrušiť filtre
               </Button>
             )}
           </PrazdnySpravy>
         ) : (
-          <ZoznamCennika
-            polozky={strana.polozky}
-            poctySkupin={pocty.skupiny}
-            upravy={upravy}
-            jedenModul={pevnyModul}
-            vybrane={new Set(vybrane.keys())}
-            onVyber={vyber}
-            onVyberVsetky={vyberVsetky}
-            onOtvor={(p, ciel) => otvorPanel(p.id, p, ciel)}
-          />
+          <BoxTabulky
+            nazov="Tabuľka položiek cenníka"
+            minSirka={MIN_SIRKA_CENNIKA}
+            pata={
+              <>
+                <p className="min-h-11 content-center px-2 text-[13px] font-semibold text-ink-2 num" role="status" data-rz="rozsah-cennika">
+                  {nacitava ? 'Načítava sa…' : textRozsahu(strana)}
+                </p>
+                {strana.pocetStran > 1 && (
+                  <Strankovanie strana={strana.strana} pocetStran={strana.pocetStran} href={(s) => url({ ...stav, polozka: null, strana: s })} onStrana={(s) => prejdi({ strana: s })} />
+                )}
+              </>
+            }
+          >
+            <ZoznamCennika
+              polozky={strana.polozky}
+              poctySkupin={pocty.skupiny}
+              upravy={upravy}
+              jedenModul={pevnyModul}
+              vybrane={new Set(vybrane.keys())}
+              onVyber={vyber}
+              onVyberVsetky={vyberVsetky}
+              onOtvor={(p, ciel) => otvorPanel(p.id, p, ciel)}
+            />
+          </BoxTabulky>
         )}
-        {strana.pocetStran > 1 && <Strankovanie strana={strana.strana} pocetStran={strana.pocetStran} href={(s) => url({ ...stav, polozka: null, strana: s })} onStrana={(s) => prejdi({ strana: s })} />}
       </section>
 
       {upravy && vybrane.size > 0 && (
@@ -355,10 +371,10 @@ function VyberFiltra({ popis, className, children, ...rest }: ComponentProps<'se
       <label htmlFor={id} className="sr-only">
         {popis}
       </label>
-      <select id={id} {...rest} className={cx(TRIEDA_POLA, 'appearance-none pr-10 font-normal')}>
+      <select id={id} {...rest} className={cx(TRIEDA_POLA, 'appearance-none pr-10 font-medium')}>
         {children}
       </select>
-      <Icon name="dole" className="pointer-events-none absolute right-3.5 text-ink-2" />
+      <Icon name="dole" size={16} className="pointer-events-none absolute right-3.5 text-ink-2" />
     </span>
   )
 }
@@ -378,9 +394,10 @@ type FiltreCennikaProps = {
 }
 
 /**
- * Filtre v jednom riadku: hľadanie (bez diakritiky – názov, kód, výrobca), konfigurátor (nie vo vloženom cenníku)
- * a sekcia s počtami; pod „Viac filtrov“ zobrazenie (Aktívne / Bez ceny / Archív) a dodávateľ. Zvolený skrytý filter
- * nechá „Viac filtrov“ otvorené a ukáže ich počet – nič sa nestratí za klikom.
+ * Filtre v jednom riadku (polia 44 px): hľadanie (bez diakritiky – názov, kód, výrobca), konfigurátor (nie vo
+ * vloženom cenníku) a sekcia s počtami, „Viac filtrov“ (vedľajšie tlačidlo s počtom zvolených skrytých filtrov)
+ * a tiché „Zrušiť filtre“; pod „Viac filtrov“ zobrazenie (Aktívne / Bez ceny / Archív) a dodávateľ. Zvolený skrytý
+ * filter nechá „Viac filtrov“ otvorené – nič sa nestratí za klikom.
  */
 function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHladaj, prejdi, onZrus, className }: FiltreCennikaProps) {
   const id = useId()
@@ -396,7 +413,7 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative block w-full md:w-auto md:min-w-60 md:flex-1">
           <span className="sr-only">Hľadať v cenníku (názov, kód, výrobca)</span>
-          <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
+          <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
           <input
             type="search"
             value={dopyt}
@@ -405,7 +422,7 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
               if (e.key === 'Enter') onHladaj()
             }}
             placeholder="Hľadať názov, kód, výrobcu"
-            className={cx(TRIEDA_POLA, 'pl-11')}
+            className={cx(TRIEDA_POLA, 'pl-10')}
           />
         </label>
         {!pevnyModul && (
@@ -434,7 +451,7 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
             ))}
           </VyberFiltra>
         )}
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-2">
           <button
             type="button"
             aria-expanded={otvorene}
@@ -442,14 +459,16 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
             onClick={() => setViac(!otvorene)}
             aria-disabled={skryteZvolene > 0 || undefined}
             data-rz="viac-filtrov"
-            className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink aria-disabled:cursor-default aria-disabled:hover:bg-transparent md:ml-0"
+            className={buttonClass({ variant: 'secondary', className: 'aria-disabled:cursor-default aria-expanded:bg-card-2' })}
           >
             Viac filtrov
-            {skryteZvolene > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent-soft px-1.5 text-[13px] font-semibold text-accent-ink num">{skryteZvolene}</span>}
-            <Icon name="dole" size={18} className={cx('transition-transform duration-200 motion-reduce:transition-none', otvorene && 'rotate-180')} />
+            {skryteZvolene > 0 && (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-accent-soft px-1.5 text-[11px] font-extrabold text-accent-ink num">{skryteZvolene}</span>
+            )}
+            <Icon name="dole" size={16} className={cx('text-ink-2 transition-transform duration-200 motion-reduce:transition-none', otvorene && 'rotate-180')} />
           </button>
           {onZrus && (
-            <Button variant="quiet" size="tight" onClick={onZrus}>
+            <Button variant="quiet" onClick={onZrus}>
               Zrušiť filtre
             </Button>
           )}
@@ -479,18 +498,28 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
   )
 }
 
-/** Oznam po hromadnej akcii alebo exporte: lepkavý pás dole, s voliteľnou akciou (Vrátiť) a zatvorením. */
+/** Oznam po hromadnej akcii alebo exporte: lepkavý box dole (mäkký tieň – pláva nad tabuľkou), s voliteľnou akciou (Vrátiť) a zatvorením. */
 function Oznam({ hlasenie, onZavri }: { hlasenie: Hlasenie; onZavri: () => void }) {
   return (
-    <div role="status" className="sticky bottom-3 z-10 mt-4" data-rz="oznam-cennika">
-      <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card py-1 pl-4 pr-1 text-[15px] font-medium ramik', hlasenie.druh === 'chyba' ? 'bg-error-soft text-error' : 'bg-card text-ink')}>
+    <div role="status" className="sticky bottom-4 z-20 mt-4" data-rz="oznam-cennika">
+      <p
+        className={cx(
+          'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card py-1.5 pl-5 pr-1.5 font-bold tien',
+          hlasenie.druh === 'chyba' ? 'bg-error-soft text-error' : 'bg-card text-ink',
+        )}
+      >
+        {hlasenie.druh === 'ok' && (
+          <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-profit-soft text-profit">
+            <Icon name="fajka" size={14} />
+          </span>
+        )}
         <span className="min-w-0 flex-1 py-2">{hlasenie.text}</span>
         {hlasenie.akcia && (
-          <Button variant="link" size="tight" onClick={hlasenie.akcia.onClick}>
+          <Button variant="secondary" onClick={hlasenie.akcia.onClick}>
             {hlasenie.akcia.text}
           </Button>
         )}
-        <button type="button" onClick={onZavri} aria-label="Zavrieť oznam" className="grid size-11 place-items-center rounded-xl text-ink-2 hover:bg-card-2">
+        <button type="button" onClick={onZavri} aria-label="Zavrieť oznam" className={buttonClass({ variant: 'quiet', size: 'icon' })}>
           <Icon name="zavriet" size={16} />
         </button>
       </p>
@@ -498,7 +527,10 @@ function Oznam({ hlasenie, onZavri }: { hlasenie: Hlasenie; onZavri: () => void 
   )
 }
 
-/** Stránkovanie: odkazy (dajú sa otvoriť aj na novej karte), prechod v rámci obrazovky bez opätovného načítania. */
+/**
+ * Stránkovanie v pätke boxu tabuľky: odkazy (dajú sa otvoriť aj na novej karte), prechod v rámci obrazovky bez
+ * opätovného načítania; aktuálna strana v akcentovom štítku.
+ */
 function Strankovanie({ strana, pocetStran, href, onStrana }: { strana: number; pocetStran: number; href: (s: number) => string; onStrana: (s: number) => void }) {
   const cisla = cislaStran(strana, pocetStran)
   const odkaz = (s: number, obsah: ReactNode, popis?: string, zapnuta = false) => (
@@ -513,14 +545,17 @@ function Strankovanie({ strana, pocetStran, href, onStrana }: { strana: number; 
         onStrana(s)
         document.querySelector('[data-rz="zoznam-cennika"]')?.scrollIntoView({ block: 'start' })
       }}
-      className={cx('flex h-11 min-w-11 items-center justify-center rounded-xl px-3 text-[15px] font-medium num transition-colors duration-150', zapnuta ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2 hover:text-ink')}
+      className={cx(
+        'flex h-11 min-w-11 items-center justify-center rounded-xl px-3 font-bold num transition-colors duration-150',
+        zapnuta ? 'bg-accent-soft font-extrabold text-accent-ink' : 'text-ink-2 hover:bg-card-2 hover:text-ink',
+      )}
     >
       {obsah}
     </Link>
   )
   return (
-    <nav aria-label="Strany cenníka" className="mt-4" data-rz="strankovanie">
-      <ul className="flex flex-wrap items-center gap-1">
+    <nav aria-label="Strany cenníka" className="ml-auto" data-rz="strankovanie">
+      <ul className="flex flex-wrap items-center justify-end gap-0.5">
         {strana > 1 && <li>{odkaz(strana - 1, 'Predchádzajúca')}</li>}
         {cisla.map((c, i) =>
           c === null ? (

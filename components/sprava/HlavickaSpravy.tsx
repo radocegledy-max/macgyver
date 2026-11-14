@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import type { ObrazovkaSpravy } from '@/lib/pohlady/sprava'
 
 export type HlavickaSpravyProps = {
@@ -7,23 +7,29 @@ export type HlavickaSpravyProps = {
   obrazovka?: Pick<ObrazovkaSpravy, 'nazov' | 'popis'>
   nazov?: ReactNode
   popis?: ReactNode
-  /** tichý riadok nad nadpisom (napr. odkaz späť na zoznam konfigurátorov) */
+  /** tichý kontext v prvom riadku obsahu (napr. odkaz späť na zoznam konfigurátorov); bez neho „Správa · <skupina>“ */
   nadtitul?: ReactNode
-  /** tichý riadok pod hlavičkou (napr. „iba na čítanie“, počet položiek) */
+  /** tichý riadok pod vetou (napr. „iba na čítanie“, „349 položiek · 67 bez ceny“) – v stĺpci nadpisu */
   pod?: ReactNode
   /** najviac jedno hlavné tlačidlo (a vedľajšie / ponuka) vpravo od nadpisu, na mobile pod ním */
   akcie?: ReactNode
 }
 
 /**
- * Hlavička obrazovky Správy (Koncept 3 §4.7): `HlavickaObrazovky` – nadpis 30 px, jedna veta pod ním, najviac jedno
- * hlavné tlačidlo. Kde v Správe som, ukazuje menu vľavo (na mobile výber hore), nadpis nič neopakuje.
+ * Hlavička obrazovky Správy (Vzhľad B §3, §4.7) – ten istý rám ako `HlavickaObrazovky`: prvý riadok obsahu (kontext
+ * „Správa · Cenník“ vľavo, Hľadať vpravo), pod ním nadpis 30 px / 800, jedna veta a tichý riadok `pod` v jednom
+ * stĺpci; vpravo od nich akcie (najviac jedno hlavné tlačidlo). Kde v Správe som, ukazuje bočný panel – nadpis nič
+ * neopakuje.
  */
 export function HlavickaSpravy({ obrazovka, nazov, popis, nadtitul, pod, akcie }: HlavickaSpravyProps) {
+  const veta = obrazovka?.popis ?? popis
   return (
-    <div>
-      <HlavickaObrazovky nadtitul={nadtitul} nadpis={obrazovka?.nazov ?? nazov} popis={obrazovka?.popis ?? popis} akcie={akcie} />
-      {pod}
-    </div>
+    <HlavickaRamu kontext={nadtitul} akcie={akcie}>
+      <div className="min-w-0">
+        <h1 className="text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">{obrazovka?.nazov ?? nazov}</h1>
+        {veta && <p className="mt-1.5 text-base font-medium text-ink-2">{veta}</p>}
+        {pod}
+      </div>
+    </HlavickaRamu>
   )
 }

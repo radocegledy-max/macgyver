@@ -137,24 +137,24 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
     <section
       aria-labelledby={`${id}-o`}
       data-rz="obrazok-polozky"
-      className={cx('-mx-2 mt-6 rounded-xl p-2', nadPlochou && 'bg-card-2 outline-2 outline-dashed outline-focus')}
+      className={cx('mt-6 border-t border-line-2 pt-5', nadPlochou && 'rounded-card bg-accent-soft outline-2 outline-offset-4 outline-dashed outline-focus')}
       {...pretiahnutie}
     >
       <h3 id={`${id}-o`} className={NADPIS_BLOKU}>
         Obrázok
       </h3>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
         {obrazok ? (
           <NahladObrazka obrazok={obrazok} className={PLOCHA} />
         ) : (
           // plocha na pretiahnutie (myšou); klávesnica a čítačka majú tlačidlo „Nahrať obrázok“ vedľa
-          <span aria-hidden="true" className={cx('grid shrink-0 place-items-center border-2 border-dashed border-ramik text-ink-2', PLOCHA)}>
+          <span aria-hidden="true" className={cx('grid shrink-0 place-items-center border border-dashed border-ramik-2 bg-pas text-ink-2', PLOCHA)}>
             <Icon name="obrazok" size={28} />
           </span>
         )}
         <div className="min-w-0 flex-1 basis-52">
           {obrazok && (
-            <p className="text-sm text-ink-2 num" data-rz="udaje-obrazka">
+            <p className="text-[13px] font-semibold text-ink-2 num" data-rz="udaje-obrazka">
               {popisObrazka(obrazok)}
             </p>
           )}
@@ -165,7 +165,6 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
                 <Button
                   ref={hlavne}
                   variant="secondary"
-                  size="sm"
                   aria-disabled={pracuje || undefined}
                   aria-describedby={`${id}-n`}
                   onClick={() => {
@@ -182,12 +181,12 @@ export function ObrazokPolozky({ p, upravy, onZmena, onNacitaj }: ObrazokPolozky
                   )}
                 </Button>
                 {obrazok && (
-                  <Button variant="quiet" size="sm" disabled={pracuje} onClick={() => void odstran()}>
+                  <Button variant="quiet" disabled={pracuje} onClick={() => void odstran()}>
                     Odstrániť obrázok
                   </Button>
                 )}
               </div>
-              <p id={`${id}-n`} className="mt-1.5 text-[13px] text-ink-2">
+              <p id={`${id}-n`} className="mt-1.5 text-[13px] font-medium text-ink-2">
                 JPEG, PNG alebo WebP; fotku aplikácia pred nahratím zmenší.
                 {/* pretiahnutie a schránka iba tam, kde dávajú zmysel (myš a klávesnica) */}
                 <span className="hidden md:inline"> Súbor môžete aj pretiahnuť sem alebo vložiť zo schránky (Ctrl V).</span>
