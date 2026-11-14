@@ -282,7 +282,7 @@ describe('pridanie z cenníka', () => {
   })
 })
 
-describe('množstvo (stepper)', () => {
+describe('množstvo (pole množstva)', () => {
   it('± 1 cez decimal.js; bez množstva + dá 1; ≤ 0 = odobrať; mimo rozsahu bez zmeny', () => {
     expect(krokMnozstva(null, 1)).toBe('1')
     expect(krokMnozstva(null, -1)).toBe('bezZmeny')

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Údaje zákazky' }
 /**
  * Údaje zákazky (Vzhľad B §4.6, Koncept 3 §4.6): boxy Klient a adresa a Stav, tabuľky Verzie (s porovnaním) a Vydané
  * ponuky, posledné zmeny a archivácia. Zákazku neaktivuje – „Otvoriť zákazku“ vedie na `/zakazky/[id]/otvorit`. Vedie sem názov
- * zákazky v hornej lište a „Údaje a verzie“ v Zákazkách. Neexistujúca zákazka (aj neplatné id) → 404. Funguje aj pre
+ * zákazky v bočnom paneli a „Údaje a verzie“ v Zákazkách. Neexistujúca zákazka (aj neplatné id) → 404. Funguje aj pre
  * archivovanú zákazku (obnovenie).
  */
 export default async function DetailZakazkyStranka({ params }: PageProps<'/zakazky/[id]'>) {

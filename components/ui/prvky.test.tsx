@@ -2,11 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { buttonClass } from './Button'
-import { Card } from './Card'
 import { Chip } from './Chip'
 import { DlazdicaVyberu } from './DlazdicaVyberu'
 import { HlavickaObrazovky } from './HlavickaObrazovky'
-import { KartaPolozky } from './KartaPolozky'
 import { Pole, VyberPola } from './Pole'
 import { PoleMnozstva } from './PoleMnozstva'
 import { RiadokStavu } from './RiadokStavu'
@@ -45,24 +43,7 @@ describe('Button – hlavné / vedľajšie / tiché / + Pridať, 44 a 48 px', ()
   })
 })
 
-describe('Card, KartaPolozky, DlazdicaVyberu – box s rámikom, vybraný stav 2 px akcentom', () => {
-  it('box má rámik a polomer 12 px; vybraný rámik 2 px a plochu vybrany', () => {
-    expect(renderToStaticMarkup(<Card>x</Card>)).toMatch(/class="rounded-card [^"]*bg-card ramik"/)
-    expect(renderToStaticMarkup(<Card vybrana>x</Card>)).toContain('bg-vybrany ramik-vybrany')
-  })
-
-  it('karta položky (doterajšia): zástupná plocha, nadpis, údaje, cena / MJ a činy dole', () => {
-    const html = renderToStaticMarkup(
-      <KartaPolozky obrazok nazov="Dlažba" udaje="RAKO · 600 × 600 mm" cena="33,22 €" jednotka="m²" vybrana>
-        <button type="button">Pridať</button>
-      </KartaPolozky>,
-    )
-    expect(html).toContain('ramik-vybrany')
-    expect(html).toContain('<h3 class="text-[15px] font-bold leading-snug">Dlažba</h3>')
-    expect(html).toContain('<span class="text-lg font-extrabold">33,22 €</span><span class="text-sm text-ink-2"> / m²</span>')
-    expect(html).toContain('<div class="mt-auto"><button type="button">Pridať</button></div>')
-  })
-
+describe('DlazdicaVyberu – box s rámikom, vybraný stav 2 px akcentom', () => {
   it('dlaždica výberu: aria-pressed, ilustrácia bez alt, vybraná = plocha vybrany a plné zaškrtnutie, nevybraná = prázdne', () => {
     const vybrana = renderToStaticMarkup(<DlazdicaVyberu nazov="Podlaha" obrazok="/assets/ikony/ikona-05.webp" popis="5 položiek" vybrana onClick={nic} />)
     expect(vybrana).toMatch(/^<button type="button" aria-pressed="true" class="[^"]*bg-vybrany ramik-vybrany/)
@@ -115,7 +96,7 @@ describe('Zaskrtnutie – natívny checkbox 22 px s cieľom 44 px', () => {
   })
 })
 
-describe('PoleMnozstva – číslo a jednotka v rámiku (náhrada Steppera)', () => {
+describe('PoleMnozstva – číslo a jednotka v rámiku (náhrada steppera − / +)', () => {
   it('pole s prístupným názvom, kľúčom skoku a MJ; obrys upozornenia bez množstva; iba na čítanie text', () => {
     const html = renderToStaticMarkup(<PoleMnozstva kluc="q:1" hodnota="72,80" mj="m²" nazov="Penetrovanie" bezMnozstva={false} readOnly={false} onKrok={nic} onPotvrd={nic} />)
     expect(html).toMatch(/^<label class="inline-flex h-11 [^"]*rounded-xl bg-card px-3 [^"]*ramik-pola">/)

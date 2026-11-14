@@ -15,7 +15,7 @@ import { useKonfigurator, type HodnotaKonfiguratora } from './KonfiguratorKontex
 import { oznamCitacke } from './oznamenie'
 
 /**
- * Ručná správa sekcií v Tabuľke (ANALYZA R57; v skladaní sú tie isté operácie v ponuke ⋯ kroku – `PonukaKroku`):
+ * Ručná správa sekcií v Tabuľke (ANALYZA R57; v skladaní sú tie isté operácie v ponuke ⋯ v riadku záložiek sekcií – `PonukaSkladania`):
  * - „Pridať sekciu“ pod sekciami a v prázdnom module – riadok ako „Pridať položku“ (R23, R48);
  * - v tele otvorenej sekcie vedľa „Pridať položku“ tlačidlo ⋯ (ghost + ikona ako detail riadku a karta výmery, R45)
  *   s ponukou „Premenovať sekciu“ / „Odstrániť sekciu“ (panel ako úprava výmery, ovládanie ako menu WAI-ARIA: šípky,

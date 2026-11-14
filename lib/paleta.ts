@@ -49,7 +49,7 @@ export function zakladnePolozkyPalety({ novy = true }: { novy?: boolean } = {}):
   ]
 }
 
-/** Kroky zákazky v palete (Koncept 3 §3) – rovnaké názvy ako pás krokov. */
+/** Kroky zákazky v palete – rovnaké názvy ako kroky v bočnom paneli (a v páse krokov na mobile). */
 const KROKY_PALETY = [
   { cislo: 1, nazov: 'Konfigurátory', href: () => TRASY.konfiguratory },
   { cislo: 2, nazov: 'Výmery', href: () => TRASY.vymery },

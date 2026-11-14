@@ -2,11 +2,6 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
 
 export type StrankaProps = HTMLAttributes<HTMLElement> & {
-  /**
-   * Šírka obsahu – vo Vzhľade B je jedna: do 1 200 px zarovnaná vľavo (§3). `siroky` ostáva ako staršie meno
-   * (Správa, tabuľka) a znamená to isté.
-   */
-  sirka?: 'obsah' | 'siroky'
   /** HTML prvok (predvolene `main` – hlavný obsah obrazovky) */
   as?: 'main' | 'div'
   children: ReactNode
@@ -23,8 +18,7 @@ export type StrankaProps = HTMLAttributes<HTMLElement> & {
  * <><Stranka>…</Stranka><SpodnaLista … /></>
  * ```
  */
-export function Stranka({ sirka = 'obsah', as = 'main', className, children, ...rest }: StrankaProps) {
-  void sirka // jedna šírka obsahu (§3)
+export function Stranka({ as = 'main', className, children, ...rest }: StrankaProps) {
   const Prvok = as
   return (
     <Prvok className={cx('w-full max-w-[80rem] px-4 pb-16 pt-4 md:px-6 md:pt-5 lg:px-10 lg:pt-6', className)} {...rest}>

@@ -85,16 +85,6 @@ export async function zalozPolozkuCennika(p: {
   })
 }
 
-/** Id aktívnej položky cenníka podľa konfigurátora a názvu. */
-export async function idPolozkyCennika(modul: string, nazov: string): Promise<string> {
-  return sDatabazou(async (db) => {
-    const r = await db.execute<{ id: string }>(sql`select id from katalog_polozka where modul_kod = ${modul} and nazov = ${nazov} and aktivna limit 1`)
-    const id = r.rows[0]?.id
-    if (!id) throw new Error(`V cenníku ${modul} chýba „${nazov}“.`)
-    return id
-  })
-}
-
 export type PolozkaTestovacejZostavy = {
   id: string
   pravidlo: 'pevne' | 'vymera' | 'cennik'
@@ -185,9 +175,6 @@ export async function otvorSekciu(page: Page, nazov: string): Promise<void> {
 export function riadokPolozky(page: Page, nazov: string | RegExp, v?: Locator): Locator {
   return (v ?? konfigurator(page)).locator('[data-karta], [data-karta-mimo]').filter({ has: page.locator('[data-nazov]').getByText(nazov, { exact: typeof nazov === 'string' }) })
 }
-
-/** Staršie meno `riadokPolozky` (karty zanikli) – ešte ho používajú `k4-cesta` a `k4-bezpecnost`. */
-export const kartaPolozky = riadokPolozky
 
 /** Zaškrtnutie riadku (pridať / odobrať položku). */
 export function zaskrtnutie(riadok: Locator): Locator {

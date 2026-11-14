@@ -1,6 +1,6 @@
 /**
  * Časť Správa (Koncept 3 §4.7): zoznam obrazoviek – JEDINÉ miesto, z ktorého sa kreslí bočné menu Správy (tri tiché
- * skupiny Cenník · Konfigurátory · Firma), položka „Správa“ v hornej lište a ciele v palete Ctrl K.
+ * skupiny Cenník · Konfigurátory · Firma v bočnom paneli), položka „Správa“ v paneli a ciele v palete Ctrl K.
  *
  * Nová obrazovka Správy = nový priečinok trasy `app/(rozpocet)/sprava/<kluc>/page.tsx` a jeden riadok v
  * `OBRAZOVKY_SPRAVY` (poradie riadkov = poradie v menu, `skupina` = skupina menu). Kľúč je časť adresy – na
@@ -9,7 +9,7 @@
  *
  * `vidia` = roly, ktoré obrazovku vidia (v menu aj na adrese). Zapisovať v Správe smie iba Admin – to stráži
  * dátová vrstva každej obrazovky; Rozpočtár niektoré obrazovky iba číta (cenník, dodávatelia, jednotky a miestnosti).
- * Rola, ktorá nevidí žiadnu obrazovku, nevidí ani „Správa“ v hornej lište (Len na čítanie nikdy).
+ * Rola, ktorá nevidí žiadnu obrazovku, nevidí ani „Správa“ v bočnom paneli (Len na čítanie nikdy).
  *
  * Čisté údaje a funkcie bez servera – používa ich klient (menu, paleta) aj server (stránky, stráž).
  */
@@ -151,7 +151,7 @@ export function smieVidietSpravu(kluc: KlucSpravy, rola: Rola): boolean {
   return (obrazovkaSpravy(kluc).vidia as readonly Rola[]).includes(rola)
 }
 
-/** „Správa“ v hornej lište a palete: iba rola, ktorá vidí aspoň jednu obrazovku. */
+/** „Správa“ v bočnom paneli a palete: iba rola, ktorá vidí aspoň jednu obrazovku. */
 export function vidiSpravu(rola: Rola): boolean {
   return obrazovkySpravy(rola).length > 0
 }

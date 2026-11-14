@@ -1,5 +1,5 @@
 /**
- * Spoločné pohľady obrazoviek zákazky: označenie otvorenej verzie iba na čítanie a popis zákazky (horná lišta,
+ * Spoločné pohľady obrazoviek zákazky: označenie otvorenej verzie iba na čítanie a popis zákazky (bočný panel,
  * paleta). Čisté funkcie bez Reactu (bežia na serveri aj v klientovi).
  */
 import type { VysledokZakazky } from '@/lib/kalkulacia/typy'

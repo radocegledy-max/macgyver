@@ -13,7 +13,7 @@ export type KonfiguratorModuluProps = {
   kod: string
   /** cenník modulu, zostavy a oprávnenia (zo servera; Čitateľ cenník ani zostavy nedostane) */
   vyber?: DataVyberu
-  /** asistent obrazovky (`AsistentModulu` – tlačidlo v hornej lište a panel) */
+  /** asistent obrazovky (`AsistentModulu` – tlačidlo v prvom riadku obsahu a panel) */
   asistent?: ReactNode
 }
 

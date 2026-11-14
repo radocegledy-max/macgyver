@@ -1,7 +1,6 @@
 'use client'
 
-import { useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { cx } from './cx'
+import { useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react'
 
 export type NumberInputProps = Omit<ComponentProps<'input'>, 'value' | 'defaultValue' | 'onChange' | 'type' | 'children'> & {
   /** Zobrazený text, keď sa pole needituje – už naformátovaný (napr. „72,80“, „6,4930“, „20“). */
@@ -92,45 +91,5 @@ export function NumberInput({
       }}
       {...rest}
     />
-  )
-}
-
-export type NumberFieldProps = NumberInputProps & {
-  /** Viditeľný štítok nad poľom (12 px ink-2). */
-  label: ReactNode
-  /** Jednotka vpravo v boxe: „€“, „%“, „m²“. */
-  unit?: ReactNode
-  /** Vypočítané pole: tenký obrys, iba na čítanie (DS „Editor ceny“, Main:1798). */
-  computed?: boolean
-  /** Pôvodne podklad boxu – v Koncepte 3 má pole vždy bielu plochu s rámikom (parameter ostáva pre staršie obrazovky). */
-  surface?: 'card' | 'card-2'
-  /** Triedy obalu (label), napr. `md:col-span-2`. */
-  className?: string
-}
-
-/**
- * Pole so štítkom a jednotkou v boxe – detail riadku / editor režimu ceny: štítok, pod ním `h-11 rounded-xl` box
- * s rámikom poľa, číslom zarovnaným vpravo a jednotkou. Vypočítané pole má iba tenkú linku a je iba na čítanie.
- */
-export function NumberField({ label, unit, computed = false, surface, className, placeholder = '—', readOnly, ...rest }: NumberFieldProps) {
-  void surface // vzhľad poľa je od Konceptu 3 jednotný
-  return (
-    <label className={cx('block', className)}>
-      <span className="block text-xs font-bold text-ink-2">{label}</span>
-      <span
-        className={cx(
-          'mt-1 flex h-11 items-center gap-1 rounded-xl px-2.5',
-          computed ? 'ramik' : 'bg-card ramik-pola',
-        )}
-      >
-        <NumberInput
-          {...rest}
-          readOnly={computed || readOnly}
-          placeholder={placeholder}
-          className="w-full min-w-0 bg-transparent text-right text-[16px] font-bold num md:text-base"
-        />
-        {unit !== undefined && <span className="text-base text-ink-2">{unit}</span>}
-      </span>
-    </label>
   )
 }

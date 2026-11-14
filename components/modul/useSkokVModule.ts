@@ -15,8 +15,8 @@ export type SkokVModule = {
 
 /**
  * Skok na položku ľubovoľného modulu odkiaľkoľvek (paleta Ctrl K, Výmery zákazky). Ak modul nie je otvorený, otvorí
- * jeho trasu (prelínanie) a žiadosť sa vykoná po otvorení (`lib/konfigurator/skoky.ts`). Rozcestník otvára modul
- * zdieľaným prechodom z dlaždice, preto žiadosť posiela sám (`poziadajModul`).
+ * jeho trasu (prelínanie) a žiadosť sa vykoná po otvorení (`lib/konfigurator/skoky.ts`). Krok 1 a bočný panel
+ * otvárajú konfigurátor odkazom; žiadosť pre už otvorený modul ide cez `poziadajModul`.
  */
 export function useSkokVModule(): SkokVModule {
   const router = useRouter()

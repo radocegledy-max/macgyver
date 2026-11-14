@@ -17,7 +17,7 @@ import {
 } from './priprava/k4'
 import { dlazdica, poleVymery, vybraneDlazdice, zapnuteModuly } from './priprava/k4-kroky12'
 import { ponuka, sledujChyby, suma, textPdf, vysledokZakazky } from './priprava/k4-ponuka'
-import { dialog, kartaPolozky, mnozstvo, nadpisKroku, SANITA, upracCennik } from './priprava/k4-skladanie'
+import { dialog, riadokPolozky, mnozstvo, nadpisKroku, SANITA, upracCennik } from './priprava/k4-skladanie'
 import { zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -119,8 +119,8 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await expect(panel).toHaveCount(0)
   await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText('Pridaná zostava „Maľovanie bytu“')
   await expect(nadpisKroku(page)).toHaveText('Stavba – práca – Práce maliarske')
-  await expect(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/).locator('[data-rz="z-vymery"][data-naviazana]')).toHaveAccessibleName(/^z výmery Maľba biela/)
-  await expect(mnozstvo(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/))).toHaveValue('108,80')
+  await expect(riadokPolozky(page, /^Maľovanie jednofarebne steny a stropy/).locator('[data-rz="z-vymery"][data-naviazana]')).toHaveAccessibleName(/^z výmery Maľba biela/)
+  await expect(mnozstvo(riadokPolozky(page, /^Maľovanie jednofarebne steny a stropy/))).toHaveValue('108,80')
   await spoluSedi(page, id)
 
   // zmena výmery → množstvá a súčty z enginu (bez obnovenia stránky)
@@ -132,7 +132,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await krokVPase(page, 3).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca/)
   await page.goto('/modul/stavba-praca?krok=6')
-  await expect(mnozstvo(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/))).toHaveValue('116,00')
+  await expect(mnozstvo(riadokPolozky(page, /^Maľovanie jednofarebne steny a stropy/))).toHaveValue('116,00')
 
   // ďalší konfigurátor cez spodnú lištu: posledná sekcia 01 → „Ďalej: Podlaha“ → 05 Podlaha → 09
   await page.goto('/modul/stavba-praca?krok=posledny')
@@ -143,7 +143,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await pockajNaHydrataciu(page)
 
   // chýbajúca výmera: Dlažba → z výmery → Pridať výmeru → Výmery → Späť do konfigurátora na tú istú položku
-  const dlazba = kartaPolozky(page, 'Dlažba')
+  const dlazba = riadokPolozky(page, 'Dlažba')
   await dlazba.getByRole('button', { name: 'Pridať Dlažba' }).click()
   await dlazba.getByRole('button', { name: 'z výmery – Dlažba' }).click()
   await dlazba.locator('[data-rz="pridat-vymeru"]').click()
@@ -241,7 +241,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await p.stavVerzie.getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorená verzia 2' })).toBeVisible()
   await page.goto(`/modul/${SANITA}`)
-  const karta = kartaPolozky(page, vlastna)
+  const karta = riadokPolozky(page, vlastna)
   await mnozstvo(karta).press('ArrowUp')
   await expect(mnozstvo(karta)).toHaveValue(/^2/)
   await cakajNaUlozenie(page)

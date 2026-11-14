@@ -149,7 +149,7 @@ test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypn
   await expect(p.riadky).toHaveCount(2)
   await expect(p.riadok('okna').getByRole('link', { name: 'Upraviť Okná' })).toBeFocused()
   await expect(p.spoluSDph).toHaveText(suma(vysledok.dph.sDph))
-  // Vrátiť zmenu v hornej lište (Ctrl Z) vráti zapnutie
+  // Vrátiť zmenu v prvom riadku obsahu (Ctrl Z) vráti zapnutie
   await vratitZmenu(page).click()
   await expect(p.riadky).toHaveCount(1)
   await cakajNaUlozenie(page)

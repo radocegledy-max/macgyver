@@ -50,7 +50,7 @@ async function otvorPanel(page: Page): Promise<void> {
   await expect(prikaz(page)).toBeFocused()
 }
 
-test('panel z hornej lišty: počet, Esc a návrat focusu; od 768 px nemodálny (skladanie ostáva ovládateľné), pod 768 px modálny', async ({ page }, testInfo) => {
+test('panel z prvého riadku obsahu: počet, Esc a návrat focusu; od 768 px nemodálny (skladanie ostáva ovládateľné), pod 768 px modálny', async ({ page }, testInfo) => {
   await otvor(page, nazovZakazky(ZAKLAD, testInfo))
   await expect(tlacidlo(page)).toHaveAttribute('aria-haspopup', 'dialog')
   await expect(tlacidlo(page).getByRole('img')).toHaveAccessibleName(/upozorn/)

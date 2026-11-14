@@ -180,11 +180,6 @@ export function konfiguratorVPaneli(panel: Locator, kod: string): Locator {
   return panel.locator(`[data-konfigurator="${kod}"]`)
 }
 
-/** Prvý riadok obsahu (tichý kontext vľavo, nástroje vpravo). */
-export function prvyRiadok(page: Page): Locator {
-  return page.locator('[data-rz="riadok-ramu"]')
-}
-
 /** Tichý kontext v prvom riadku obsahu („Skladanie · konfigurátor 1 z 3“). */
 export function kontextObrazovky(page: Page): Locator {
   return page.locator('[data-rz="kontext"]')

@@ -46,8 +46,6 @@ export type PonukaImportuExportuProps = {
   pocet: number
   /** otvorí import (Admin); null = bez importu (Rozpočtár iba exportuje) */
   onImport: (() => void) | null
-  /** veľkosť tlačidla (v záložke konfigurátora menšie) */
-  velkost?: 'lg' | 'md'
   /** stav exportu (pracuje / stiahnuté / chyba) – obrazovka ho ukáže v ozname */
   onHlasenie: (h: Hlasenie | null) => void
 }
@@ -56,7 +54,7 @@ export type PonukaImportuExportuProps = {
  * „Import a export“ v hlavičke Položiek a cien – jedno vedľajšie tlačidlo s ponukou (`PonukaAkcii`): Import z Excelu
  * alebo CSV (Admin), vzor importu a export aktuálneho filtra do Excelu / CSV (ten istý formát ako import).
  */
-export function PonukaImportuExportu({ filter, pocet, onImport, velkost = 'lg', onHlasenie }: PonukaImportuExportuProps) {
+export function PonukaImportuExportu({ filter, pocet, onImport, onHlasenie }: PonukaImportuExportuProps) {
   const [pracuje, setPracuje] = useState(false)
   const stiahni = async (format: 'xlsx' | 'csv') => {
     setPracuje(true)
@@ -83,7 +81,7 @@ export function PonukaImportuExportu({ filter, pocet, onImport, velkost = 'lg', 
           <Icon name="dole" />
         </>
       }
-      triedaTlacidla={buttonClass({ variant: 'secondary', size: velkost })}
+      triedaTlacidla={buttonClass({ variant: 'secondary', size: 'md' })}
       hlavicka={<span className="num">Export: {plural(pocet, 'položka', 'položky', 'položiek')} podľa filtra</span>}
       polozky={[
         ...(onImport

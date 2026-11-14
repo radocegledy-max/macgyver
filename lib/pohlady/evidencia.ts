@@ -37,11 +37,6 @@ export function nazovStavu(stav: StavZakazky): string {
 
 const PORADIE_STAVU = new Map(STAVY_ZAKAZKY.map((s, i) => [s.kluc, i]))
 
-/** Tón štítku stavu: rozpracovaná neutrálne, odoslaná a ďalej farbou skupiny, ukončená ako hotové. */
-export function tonStavu(stav: StavZakazky): 'neutralny' | 'skupina' | 'profit' {
-  return stav === 'rozpracovane' ? 'neutralny' : stav === 'ukoncene' ? 'profit' : 'skupina'
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Filtre, hľadanie, triedenie
 // ---------------------------------------------------------------------------------------------------------------

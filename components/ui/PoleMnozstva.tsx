@@ -25,7 +25,7 @@ export type PoleMnozstvaProps = {
 }
 
 /**
- * Pole množstva Vzhľadu B (§4.4, predloha: číslo 700 a tichá MJ v rámiku 44 px, polomer 10 px): **náhrada `Stepper`
+ * Pole množstva Vzhľadu B (§4.4, predloha: číslo 700 a tichá MJ v rámiku 44 px, polomer 10 px): **náhrada doterajšieho steppera − / +
  * s tými istými propmi** – obrazovka zmení iba názov komponentu, logika (`onKrok`, `onPotvrd`) ostáva.
  *
  * - píše sa priamo do poľa (slovenské čísla – čiarka aj bodka, prevod robí volajúci v `onPotvrd`);

@@ -12,8 +12,8 @@ import { usePolozkyPalety } from './PaletaProvider'
 import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
 
 /**
- * Obchod rozpočtu pre celú skupinu (rozpocet): jeden stav pre hornú lištu (mini súčty), rozcestník pod prekrytím,
- * konfigurátory aj obrazovku Výmery. Dáta prídu zo servera (`nacitajAktivnyRozpocet`), zmeny idú cez `ulozit`
+ * Obchod rozpočtu pre celú skupinu (rozpocet): jeden stav pre bočný panel (sumy konfigurátorov a Zákazka spolu),
+ * krok 1, konfigurátory, Výmery aj Ponuku. Dáta prídu zo servera (`nacitajAktivnyRozpocet`), zmeny idú cez `ulozit`
  * (lib/store/transport.ts).
  *
  * - iná zákazka alebo verzia zo servera → nový obchod (história a front sa neprenášajú), obrazovka pod ním sa však znova
@@ -76,7 +76,7 @@ function Obchod({ pociatocny, minimalnaPrirazka, children }: { pociatocny: Pocia
   )
 }
 
-/** Súčty zákazky z enginu → mini súčty v hornej lište (iba keď sa líšia od zobrazených). */
+/** Súčty zákazky z enginu → sumy v bočnom paneli (iba keď sa líšia od zobrazených). */
 function SumyDoListy() {
   const nastavSumy = useNastavSumyShellu()
   const zobrazene = useUdajeShellu().sumy

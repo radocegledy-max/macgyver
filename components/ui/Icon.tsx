@@ -75,7 +75,7 @@ const IKONY = {
     zaobleneSpoje: true,
     obsah: <path d="m9 6 6 6-6 6" />,
   },
-  /** vrátiť (undo) – tlačidlo Vrátiť zmenu v hornej lište (Main:423) */
+  /** vrátiť (undo) – tlačidlo Vrátiť zmenu v prvom riadku obsahu */
   vratit: {
     velkost: 16,
     hrubka: 2.2,

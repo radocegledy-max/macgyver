@@ -123,11 +123,6 @@ export async function otvorPonuku(page: Page, zakazkaId: string): Promise<void> 
   await expect(page.getByRole('heading', { level: 1, name: 'Ponuka pre klienta' })).toBeVisible()
 }
 
-/** Zapne / vypne interné údaje v prehliadači pred načítaním stránky (kľúč `macguyver.interne-udaje`). */
-export async function interneUdajeVPrehliadaci(page: Page, zapnute: boolean): Promise<void> {
-  await page.addInitScript((h) => window.localStorage.setItem('macguyver.interne-udaje', h), zapnute ? '1' : '0')
-}
-
 /**
  * Časti obrazovky Ponuka (Vzhľad B §4.5): box s tabuľkou konfigurátorov (`zoznam`, riadky `tr[data-modul]`) a súčtami,
  * vpravo (od 1 280 px) boxy Kontrola pred odoslaním a Odoslanie (`ciny`), pod tabuľkou Texty ponuky a Vydané ponuky.

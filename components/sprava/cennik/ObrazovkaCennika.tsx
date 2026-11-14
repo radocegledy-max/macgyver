@@ -208,7 +208,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
           Pridať položku
         </Button>
       )}
-      <PonukaImportuExportu filter={filterExportu(stav)} pocet={strana.spolu} onImport={upravy ? () => setImportOtvoreny(true) : null} velkost="md" onHlasenie={setOznam} />
+      <PonukaImportuExportu filter={filterExportu(stav)} pocet={strana.spolu} onImport={upravy ? () => setImportOtvoreny(true) : null} onHlasenie={setOznam} />
     </>
   )
   const suhrnRiadok = (

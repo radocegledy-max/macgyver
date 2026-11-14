@@ -42,15 +42,6 @@ export function NahladObrazka({ obrazok, className, alt = '' }: NahladObrazkaPro
   )
 }
 
-/** Tichý zástupný štvorec položky bez obrázka (keď iné karty kroku obrázok majú) – dekorácia, čítačka ho preskočí. */
-export function ZastupnyNahlad({ className }: { className?: string }) {
-  return (
-    <span aria-hidden="true" data-rz="nahlad-zastupny" className={cx('grid shrink-0 place-items-center bg-card text-ink-3', className)}>
-      <Icon name="obrazok" />
-    </span>
-  )
-}
-
 export type VacsiNahladProps = {
   obrazok: ObrazokPolozky
   /** názov položky – nadpis dialógu (obrázok má prázdny alternatívny text, názov je hneď nad ním) */
