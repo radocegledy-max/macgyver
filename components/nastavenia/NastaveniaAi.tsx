@@ -47,7 +47,7 @@ export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba 
           }}
         />
 
-        <BoxCasti id="pripojenie" nadpis="Pripojenie" popis="Hodnota kľúča sa nikdy nezobrazí – iba či je nastavený.">
+        <BoxCasti id="pripojenie" nadpis="Pripojenie" popis="Hodnota kľúča sa nikdy nezobrazí.">
           <TeloBoxu hore={2}>
             <dl data-rz="pripojenie-ai">
               <RiadokUdaja popis="Kľúč Claude API">

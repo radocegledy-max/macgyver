@@ -50,7 +50,7 @@ export default async function StrankaUctu() {
       <HlavickaObrazovky nadpis="Môj účet" popis={`${pouzivatel.meno} · ${rola}`} />
       <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* identita prvá v poradí čítania (na úzkej obrazovke hore), od 1 280 px úzky stĺpec vpravo */}
-        <BoxCasti id="ucet-udaje" nadpis="Prihlasovacie údaje" className="xl:col-start-2 xl:row-start-1">
+        <BoxCasti id="ucet-udaje" nadpis="Prihlasovacie údaje" popis="Meno, rola a e-mail na prihlásenie." className="xl:col-start-2 xl:row-start-1">
           <TeloBoxu>
             <div className="flex items-center gap-3">
               <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-soft text-[15px] font-extrabold text-accent-ink">

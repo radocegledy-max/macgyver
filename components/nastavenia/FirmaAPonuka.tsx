@@ -89,7 +89,7 @@ export function FirmaAPonuka({ nastavenia: zoServera, texty: textyZoServera, uka
           >
             {ukazkovePdf ? (
               <TeloBoxu>
-                <a href="/api/export/pdf" className={buttonClass({ variant: 'secondary', size: 'md', className: 'w-full' })} data-rz="ukazkove-pdf">
+                <a href="/api/export/pdf" className={buttonClass({ variant: 'secondary', size: 'md', className: 'xl:w-full' })} data-rz="ukazkove-pdf">
                   <Icon name="sipkaDole" size={18} />
                   Stiahnuť ukážkové PDF
                 </a>

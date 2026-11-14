@@ -151,7 +151,7 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
   }
 
   return (
-    <BoxCasti id="logo" nadpis="Logo" popis="V hlavičke ponuky. PNG, JPG alebo SVG do 512 kB – SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.">
+    <BoxCasti id="logo" nadpis="Logo" popis="V hlavičke ponuky – PNG, JPG alebo SVG do 512 kB.">
       <TeloBoxu>
         <div className="grid min-h-24 place-items-center rounded-xl bg-hlavicka p-3 ramik">
           {n.logo ? (
@@ -185,6 +185,7 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
               if (s) void nahraj(s)
             }}
           />
+          <span className="text-[13px] font-medium text-ink-2">SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.</span>
         </div>
         {n.logo && (
           <Button variant="quiet" size="md" disabled={pracuje} onClick={() => void odstran()} className="-ml-2 mt-2">

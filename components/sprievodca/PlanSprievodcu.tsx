@@ -63,8 +63,8 @@ function RiadokKonfiguratora({ m, zaklada, onPrepni }: { m: PohladModuluPlanu; z
  *
  * 1. upozornenia plánu (tichá plocha upozornenia);
  * 2. **Odhad sumy** jedným číslom 28 px / 800 (stred bez DPH ± rozptyl z enginu), pod ním s DPH a metóda, rozpočet
- *    klienta s porovnaním (ak ho zadal) – od 1 280 px v úzkom stĺpci vpravo, pod ním box **Založenie** (názov zákazky
- *    a Založiť zákazku; Enter v poli založí, riadok stavu založenia);
+ *    klienta s porovnaním (ak ho zadal) – od 1 280 px v úzkom stĺpci vpravo, pod ním lepkavý box **Založenie** (názov
+ *    zákazky a Založiť zákazku; Enter v poli založí, riadok stavu založenia);
  * 3. **Konfigurátory** – riadky so zaškrtnutím a dôvodom (vybraný riadok ako v skladaní); navrhnuté sú hneď, ostatné
  *    pod tichým „Ďalšie konfigurátory (N)“ (dajú sa pridať);
  * 4. **Výmery** – tabuľka zadaných výmer z plánu (názov, odhad vpravo, dôvod); upraviť sa dajú až v kroku Výmery;
@@ -91,8 +91,8 @@ export function PlanSprievodcu({ pohlad, navrhnute, onPrepni, nazov, chybaNazvu,
         </Hlaska>
       ))}
 
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <BoxCasti id="rz-w-odhad" nadpis="Odhad sumy" className="xl:col-start-2 xl:row-start-1">
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr]">
+        <BoxCasti id="rz-w-odhad" nadpis="Odhad sumy" popis="Stred odhadu bez DPH a rozptyl." className="xl:col-start-2 xl:row-start-1">
           <TeloBoxu>
             <p data-rz="odhad-sumy" className="text-[28px] font-extrabold leading-tight text-ink num">
               {pohlad.odhad.suma} <span className="text-base font-bold text-ink-2">± {pohlad.odhad.rozptyl}&nbsp;%</span>
@@ -189,7 +189,7 @@ export function PlanSprievodcu({ pohlad, navrhnute, onPrepni, nazov, chybaNazvu,
           </div>
         </div>
 
-        <BoxCasti nadpis="Založenie zákazky" className="xl:col-start-2 xl:row-start-2">
+        <BoxCasti nadpis="Založenie zákazky" className="xl:sticky xl:top-6 xl:col-start-2 xl:row-start-2">
           <form onSubmit={zaloz} noValidate aria-busy={zaklada}>
             <TeloBoxu>
               <Pole id="rz-w-nazov" popis="Názov zákazky" value={nazov} onChange={(e) => onNazov(e.target.value)} disabled={zaklada} aria-required chyba={chybaNazvu} />

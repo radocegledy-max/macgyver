@@ -18,7 +18,7 @@ export default function NenajdenaStranka() {
       <HlavickaObrazovky nadtitul="Chyba 404" nadpis="Táto stránka neexistuje" popis="Adresa je zlá alebo stránka medzitým zanikla." />
       <TichyBlok ikona="hladat" className="mt-6 max-w-[760px]">
         <p className="min-w-0 flex-[1_1_320px] text-sm font-medium text-ink-2">
-          Zákazku, konfigurátor alebo obrazovku nájdete v Zákazkách alebo cez Hľadať (<span className="font-bold text-ink">Ctrl K</span>).
+          Pokračujte zo Zákaziek – v aplikácii nájdete zákazku, konfigurátor aj obrazovku Správy cez Hľadať (<span className="font-bold text-ink">Ctrl K</span>).
         </p>
         <ButtonLink href={TRASY.zakazky}>Na zákazky</ButtonLink>
       </TichyBlok>

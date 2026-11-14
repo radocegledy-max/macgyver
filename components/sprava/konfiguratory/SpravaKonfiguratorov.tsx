@@ -26,7 +26,7 @@ export function popisKonfiguratora(polozky: number | null, zostavy: number | nul
   return [
     polozky === null ? null : plural(polozky, 'položka', 'položky', 'položiek'),
     zostavy === null ? null : plural(zostavy, 'zostava', 'zostavy', 'zostáv'),
-    prirazka ? `prirážka ${prirazka}` : null,
+    prirazka ? `prirážka\u00a0${prirazka}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -54,7 +54,7 @@ export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfigu
         <table aria-label="Konfigurátory" className={T.tabulka} data-rz="zoznam-konfiguratorov">
           <thead>
             <tr>
-              <th scope="col" className={cx(T.stlpec, 'w-14 pr-0')}>
+              <th scope="col" className={cx(T.stlpec, 'w-12 pr-0 md:w-14')}>
                 Č.
               </th>
               <th scope="col" className={T.stlpec}>
@@ -72,7 +72,7 @@ export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfigu
               <th scope="col" className={cx(T.stlpec, 'hidden text-right md:table-cell')}>
                 Prirážka
               </th>
-              <th scope="col" className={cx(T.stlpec, 'hidden w-40 md:table-cell')}>
+              <th scope="col" className={cx(T.stlpec, 'hidden w-28 md:table-cell xl:w-40')}>
                 Predvybraný v novej zákazke
               </th>
               <th scope="col" className={cx(T.stlpec, 'w-14')}>

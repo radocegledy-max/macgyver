@@ -13,7 +13,7 @@ export function RamMimoAplikacie({ children, rz }: { children: ReactNode; rz?: s
       <header className="flex min-h-14 shrink-0 items-center bg-panel px-4 md:px-6 lg:min-h-dvh lg:w-[272px] lg:flex-col lg:items-start lg:px-5 lg:py-6 dark:lg:border-r dark:lg:border-panel-line">
         <Logo />
       </header>
-      <main id="obsah" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-6 focus:outline-none md:px-6 lg:px-10" data-rz={rz}>
+      <main id="obsah" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-6 focus:outline-none md:px-6 lg:px-10 lg:pt-9" data-rz={rz}>
         <div className="max-w-obsah">{children}</div>
       </main>
     </div>

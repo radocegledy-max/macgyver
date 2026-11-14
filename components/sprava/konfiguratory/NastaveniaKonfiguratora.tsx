@@ -44,12 +44,12 @@ export type NastaveniaKonfiguratoraProps = {
 export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: true; nastavenie: NastavenieKonfiguratora } | { ok: false; dovod: string; sprava: string }>
 
 /**
- * Správa → Konfigurátory → jeden konfigurátor (Koncept 3 §4.7, iba Admin): nadpis (číslo a názov, späť na zoznam,
- * predchádzajúci / ďalší) a nastavenie v **záložkách** namiesto jednej dlhej stránky – Položky a ceny (ten istý
- * zoznam a panel ako Položky a ceny), Zostavy, Kroky (sekcie – pridať, premenovať, poradie), Prirážka a zobrazenie
- * (prirážky, predvybraný v novej zákazke, skrytie a poradie v kroku 1), Texty ponuky (poznámky, termín, platby).
- * Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera. Verzia riadku nastavenia je
- * spoločná (súbežná úprava).
+ * Správa → Konfigurátory → jeden konfigurátor (Vzhľad B §4.7, iba Admin): prvý riadok „‹ Konfigurátory“ a susedné
+ * konfigurátory, nadpis (číslo a názov), záložky ako v skladaní (podčiarknutá aktívna) – Položky a ceny (ten istý
+ * zoznam a panel ako Položky a ceny), Zostavy (tabuľka v boxe a panel zostavy), Kroky (sekcie – pridať, premenovať,
+ * poradie), Prirážka a zobrazenie (formulár v boxe, vedľa poradie dlaždice v kroku 1), Texty ponuky (poznámky,
+ * termín, platby v jednom boxe). Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera.
+ * Verzia riadku nastavenia je spoločná (súbežná úprava).
  */
 export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfiguratoraProps) {
   const id = useId()
@@ -311,11 +311,12 @@ function PoradieDlazdice({ kod, nazov, skupina, vsetky: zoServera }: { kod: stri
 
   if (!p) return null
   return (
-    <BoxCasti nadpis="Poradie v kroku 1" popis={`Poradie dlaždice v skupine „${nazovSkupiny}“. Čísla konfigurátorov a poradie v ponuke sa nemenia.`} data-rz="poradie-dlazdice">
+    <BoxCasti nadpis="Poradie v kroku 1" popis={`Skupina „${nazovSkupiny}“.`} data-rz="poradie-dlazdice">
       <TeloBoxu>
         <p className="text-[26px] font-extrabold leading-tight text-ink num" data-rz="poradie-v-skupine">
           {p.poradie}. z {p.pocet}
         </p>
+        <p className="mt-1 text-[13px] font-medium text-ink-2">Poradie dlaždice v skupine. Čísla konfigurátorov a poradie v ponuke sa nemenia.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button variant="secondary" size="md" aria-disabled={p.poradie <= 1 || pracuje || undefined} onClick={() => p.poradie > 1 && void posun(-1)} className="aria-disabled:cursor-default aria-disabled:opacity-50">
             <Icon name="chevron" size={16} className="-rotate-90" />
