@@ -106,20 +106,21 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
 
   // ——— krok 3: prvý konfigurátor, prvý krok
   await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
-  await expect(nadpisKroku(page)).toHaveText('Práce búracie – čo pôjde do ponuky?')
-  await expect(spodnaLista(page).stav).toHaveText(presne('01 Stavba – práca · 0,00 € · 0 položiek'))
+  await expect(nadpisKroku(page)).toHaveText('Stavba – práca – Práce búracie')
+  await expect(spodnaLista(page).stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
 
   // prvý krok nemá zostavu (blok iba v kroku, kde má zostava položku); zostava jedným tlačidlom v kroku Práce maliarske
   await expect(page.locator('[data-rz="zostavy-kroku"]')).toHaveCount(0)
   await page.goto('/modul/stavba-praca?krok=6')
-  await expect(nadpisKroku(page)).toHaveText('Práce maliarske – čo pôjde do ponuky?')
-  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: 'Pridať celú zostavu Maľovanie bytu' }).click()
+  await expect(nadpisKroku(page)).toHaveText('Stavba – práca – Práce maliarske')
+  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: 'Pridať zostavu Maľovanie bytu' }).click()
   const panel = dialog(page, 'Hotová zostava: Maľovanie bytu')
   await panel.getByRole('button', { name: /^Pridať do ponuky/ }).click()
   await expect(panel).toHaveCount(0)
   await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText('Pridaná zostava „Maľovanie bytu“')
-  await expect(nadpisKroku(page)).toHaveText('Práce maliarske – čo pôjde do ponuky?')
-  await expect(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/).locator('[data-rz="vazba-karty"]')).toContainText(/z výmery Maľba biela\s*108,80/)
+  await expect(nadpisKroku(page)).toHaveText('Stavba – práca – Práce maliarske')
+  await expect(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/).locator('[data-rz="z-vymery"][data-naviazana]')).toHaveAccessibleName(/^z výmery Maľba biela/)
+  await expect(mnozstvo(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/))).toHaveValue('108,80')
   await spoluSedi(page, id)
 
   // zmena výmery → množstvá a súčty z enginu (bez obnovenia stránky)
@@ -131,11 +132,11 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await krokVPase(page, 3).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca/)
   await page.goto('/modul/stavba-praca?krok=6')
-  await expect(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/).locator('[data-rz="vazba-karty"]')).toContainText(/z výmery Maľba biela\s*116,00/)
+  await expect(mnozstvo(kartaPolozky(page, /^Maľovanie jednofarebne steny a stropy/))).toHaveValue('116,00')
 
-  // ďalší konfigurátor cez spodnú lištu: posledný krok 01 → „Ďalší konfigurátor“ → 05 Podlaha → 09
+  // ďalší konfigurátor cez spodnú lištu: posledná sekcia 01 → „Ďalej: Podlaha“ → 05 Podlaha → 09
   await page.goto('/modul/stavba-praca?krok=posledny')
-  await expect(spodnaLista(page).dalej).toHaveText(/Ďalší konfigurátor/)
+  await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Podlaha')
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/modul\/podlaha/)
   await page.goto(`/modul/${SANITA}`)
@@ -156,7 +157,8 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   const vymeryKarty = dlazba.getByRole('group', { name: 'Výmery zákazky' })
   await expect(vymeryKarty).toBeVisible()
   await vymeryKarty.getByRole('button', { name: /^Dlažba 60 × 60/ }).click()
-  await expect(dlazba.locator('[data-rz="vazba-karty"]')).toContainText(/z výmery Dlažba 60 × 60\s*6,40/)
+  await expect(dlazba.locator('[data-rz="z-vymery"][data-naviazana]')).toHaveAccessibleName(/^z výmery Dlažba 60 × 60/)
+  await expect(mnozstvo(dlazba)).toHaveValue('6,40')
 
   // vlastná položka uložená aj do cenníka; druhá bez ceny
   await page.locator('button[data-rz="vlastna-polozka"]').click()
@@ -181,7 +183,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   // ——— krok 4: Ponuka – kontrola s opravou
   await spodnaLista(page).dalej.click()
   await page.goto('/modul/' + SANITA + '?krok=posledny')
-  await expect(spodnaLista(page).dalej).toHaveText(/Na ponuku/)
+  await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Ponuka')
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/ponuka$/)
   const p = ponuka(page)
@@ -240,7 +242,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorená verzia 2' })).toBeVisible()
   await page.goto(`/modul/${SANITA}`)
   const karta = kartaPolozky(page, vlastna)
-  await karta.getByRole('button', { name: `Viac – ${vlastna}` }).click()
+  await mnozstvo(karta).press('ArrowUp')
   await expect(mnozstvo(karta)).toHaveValue(/^2/)
   await cakajNaUlozenie(page)
   await hornaLista(page).locator('[data-rz="nazov-zakazky"]').click()
@@ -278,15 +280,15 @@ test('skrátená cesta na mobile: nová zákazka → jeden konfigurátor → vý
   await poleVymery(page, 'Podlaha – laminát').press('Enter')
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/modul\/podlaha/)
-  // tichý riadok aj stav lišty v jednom riadku: na mobile iba číslo konfigurátora
-  await expect(spodnaLista(page).stav).toHaveText(presne('05 Podlaha · 0,00 € · 0 položiek'))
+  // stav lišty v jednom riadku
+  await expect(spodnaLista(page).stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
   const vyska = await spodnaLista(page).stav.evaluate((el) => el.getBoundingClientRect().height)
   expect(vyska).toBeLessThan(30)
   const prva = page.locator('[data-karta]').first()
   await prva.getByRole('button', { name: /^Pridať / }).click()
   await spoluSedi(page, id)
-  // Podlaha má jeden krok a je jediným konfigurátorom – Ďalej vedie rovno na ponuku
-  await expect(spodnaLista(page).dalej).toHaveText(/Na ponuku/)
+  // Podlaha má jednu sekciu a je jediným konfigurátorom – Ďalej vedie rovno na ponuku
+  await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Ponuka')
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/ponuka$/)
   await expect(ponuka(page).riadky).toHaveCount(1)
@@ -337,7 +339,7 @@ test.describe('AI sprievodca (mock) s prihlásením', () => {
     await expect(page).toHaveURL(/\/vymery$/)
     await spodnaLista(page).dalej.click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca/)
-    await expect(nadpisKroku(page)).toHaveText(/– čo pôjde do ponuky\?$/)
+    await expect(nadpisKroku(page)).toHaveText(/^Stavba – práca – /)
     expect(chyby).toEqual([])
   })
 })
