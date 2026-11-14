@@ -131,9 +131,12 @@ PDF a XLSX (vzhľad PDF sa nemení), AI, roly, R40 (klient nikdy nedostane inter
 ## 6. Rozhodnutia pri stavbe (kolo k5, 14. 11. 2026)
 
 Čo sa oproti §2 – §5 urobilo inak, spresnilo alebo doplnilo. Overené v kóde vetvy `k5`; merania prístupnosti
-a výkonu sú v `docs/ODCHYLKY.md`.
+a výkonu patria do `docs/ODCHYLKY.md`.
 
 ### Dizajnový systém a prvky
+- **Písmo:** Manrope (`app/pisma`, `next/font/local`, `app/pisma/OFL-Manrope.txt`) je jediné písmo rozhrania; Inter
+  zo `app/pisma` zmizol. PDF ponuky (vzhľad sa nemení, §5) má ďalej vlastné statické rezy Inter a Sora
+  v `lib/export/pdf/pisma`.
 - **Zaškrtnutie je natívny checkbox**, nie tlačidlo s `aria-pressed` ako v predlohe: výber položky je stav (vybraná /
   nevybraná), čítačka ho oznámi sama, prístupný názov (názov položky) sa pri prepnutí nemení a Medzera ho prepne.
   `components/ui/Zaskrtnutie` = checkbox bez viditeľného štítku v `label` 44 × 44 px. Vzhľad 22 px / polomer 7 px
