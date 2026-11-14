@@ -5,7 +5,7 @@ import { sledujChyby } from './priprava/k4-sprava'
 import { expect, test } from './priprava/test'
 
 /**
- * Príkazová paleta Ctrl K (Koncept 3 §4.8): na začiatku Zákazky a Nová zákazka, v otvorenej zákazke jej štyri kroky
+ * Príkazová paleta Ctrl K (Vzhľad B §4.8; výsledky v skupinách so štítkom): na začiatku Zákazky a Nová zákazka, v otvorenej zákazke jej štyri kroky
  * a zapnuté konfigurátory; pri hľadaní obrazovky Správy po skupinách menu („Správa · Cenník“ …), Môj účet a Odhlásiť
  * sa. Rozcestník ani Zhrnutie v nej nie sú. Ovládanie klávesnicou (šípky dookola, Enter, Esc s návratom focusu),
  * Čitateľ bez Novej zákazky a Správy.
@@ -38,6 +38,8 @@ test.describe('Admin', () => {
     await expect(paleta(page).getByRole('option', { name: /Zhrnutie|Rozcestník/ })).toHaveCount(0)
 
     await pole(page).fill('sprava')
+    // výsledky v skupinách so štítkom (Vzhľad B): obrazovky Správy sú jedna skupina
+    await expect(paleta(page).getByRole('group', { name: 'Správa' }).getByRole('option')).toHaveCount(9)
     await expect(moznosti(page)).toHaveText([
       /Položky a ceny/,
       /Dodávatelia/,
@@ -78,6 +80,8 @@ test.describe('Admin', () => {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
     await otvorZakazku(page, id)
     await otvorPaletu(page)
+    await expect(paleta(page).getByRole('group')).toHaveText([/^Kroky zákazky/, /^Konfigurátory zákazky/, /^Zákazky/])
+    await expect(moznosti(page).first()).toHaveCSS('min-height', '44px')
     const texty = await moznosti(page).allTextContents()
     expect(texty.slice(0, 4).map((t) => t.replace(/Krok zákazky$/, '').trim())).toEqual(['1Konfigurátory', '2Výmery', '3Skladanie', '4Ponuka'])
     // prázdna testovacia zákazka má zapnutých 18 konfigurátorov – za krokmi idú v poradí skladania

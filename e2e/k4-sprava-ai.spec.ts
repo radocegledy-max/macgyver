@@ -1,11 +1,12 @@
 import { obnovNastavenia } from './priprava/databaza'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
-import { prihlasenyAko } from './priprava/k4'
-import { iba1440, menuSpravy, otvorSpravu, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
+import { hlavnaNavigacia, otvorPanel, prihlasenyAko } from './priprava/k4'
+import { castObrazovky, overBox } from './priprava/k4-nastavenia'
+import { iba1440, otvorSpravu, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa · AI v Koncepte 3 (§4.7, iba Admin): časti pod nadpismi – Asistent AI (vypínač a denné limity v jednom
+ * Správa · AI vo Vzhľade B (§4.7, iba Admin): časti s nadpisom a boxom – Asistent AI (vypínač a denné limity v jednom
  * formulári s hláškami pri poliach), Pripojenie (stav kľúča a model; hodnota kľúča sa nikdy neukáže) a Spotreba
  * (tabuľka po používateľoch, dnes / 30 dní). Vypnutá AI ukáže pokojnú vetu z vrstvy AI. Test po sebe vráti nastavenia.
  */
@@ -101,7 +102,7 @@ for (const [nazov, rola] of [
       await otvorSpravu(page, 'ai')
       await expect(page.getByText('Nemáte oprávnenie')).toBeVisible()
       await expect(page.getByRole('form', { name: 'AI asistent' })).toHaveCount(0)
-      await expect(menuSpravy(page).getByRole('link', { name: 'AI', exact: true })).toHaveCount(0)
+      await expect(hlavnaNavigacia(await otvorPanel(page)).getByRole('link', { name: 'AI', exact: true })).toHaveCount(0)
     })
   })
 }
@@ -109,11 +110,12 @@ for (const [nazov, rola] of [
 test.describe('rozloženie', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('bez vodorovného posuvu; vypínač s cieľom dotyku 44 px', async ({ page }) => {
+  test('bez vodorovného posuvu; časti v boxoch, spotreba ako tabuľka v boxe; vypínač s cieľom dotyku 44 px', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'ai')
     await pockajNaHydrataciu(page)
     await overBezPretecenia(page)
+    for (const cast of ['Asistent AI', 'Pripojenie', 'Spotreba']) await overBox(castObrazovky(page, cast).locator(':scope > div').last())
     const obal = page.locator('[data-rz="ai-zapnute"]')
     expect((await obal.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     expect(chyby).toEqual([])

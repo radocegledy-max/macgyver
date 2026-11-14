@@ -258,23 +258,23 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
               className="mt-0.5 shrink-0"
             />
             <span className="min-w-0">
-              <span className="block text-[15px] font-semibold text-ink">Aktívna</span>
-              <span className="mt-0.5 block text-sm text-ink-2">Neaktívnu zostavu konfigurátor neponúka. Zákazky, do ktorých sa už pridala, sa nezmenia.</span>
+              <span className="block text-[15px] font-bold text-ink">Aktívna</span>
+              <span className="mt-0.5 block text-sm font-medium text-ink-2">Neaktívnu zostavu konfigurátor neponúka. Zákazky, do ktorých sa už pridala, sa nezmenia.</span>
             </span>
           </label>
         </div>
 
         <section aria-labelledby={`${id}-p`} className="mt-5">
-          <h3 id={`${id}-p`} className="text-base font-bold text-ink">
+          <h3 id={`${id}-p`} className="text-[15px] font-extrabold text-ink">
             Položky ({f.polozky.length})
           </h3>
-          <p className="mt-0.5 text-[13px] text-ink-2">
+          <p className="mt-0.5 text-[13px] font-medium text-ink-2">
             Poradie je poradie v paneli zostavy. Položky s rovnakou skupinou alternatív sú „vyberte jednu“ – vybraná je prvá predvolená.
           </p>
           {f.polozky.length === 0 ? (
-            <p className="mt-2 rounded-card bg-card-2 px-[18px] py-4 text-sm text-ink-2">Zostava zatiaľ nemá položky – pridajte ich z cenníka nižšie.</p>
+            <p className="mt-2 rounded-xl bg-hlavicka px-4 py-3 text-sm font-medium text-ink-2 ramik">Zostava zatiaľ nemá položky – pridajte ich z cenníka nižšie.</p>
           ) : (
-            <ul ref={zoznamRef} className="mt-2 flex flex-col border-y border-line" aria-label="Položky zostavy">
+            <ul ref={zoznamRef} className="mt-2 flex flex-col rounded-card border border-line bg-card" aria-label="Položky zostavy">
               {f.polozky.map((r, i) => (
                 <RiadokPolozky
                   key={r.katalogPolozkaId}
@@ -304,7 +304,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
         </section>
 
         <section aria-labelledby={`${id}-c`} className="mt-6" data-rz="pridat-do-zostavy">
-          <h3 id={`${id}-c`} className="text-base font-bold text-ink">
+          <h3 id={`${id}-c`} className="text-[15px] font-extrabold text-ink">
             Pridať položku z cenníka
           </h3>
           <label className="relative mt-2 block">
@@ -322,32 +322,31 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
             />
           </label>
           {vysledky.length === 0 ? (
-            <p className="mt-2 px-1 text-[13px] text-ink-2">{cennik.length === 0 ? 'Cenník konfigurátora je prázdny.' : dotaz.trim() ? 'V cenníku konfigurátora nič také nie je.' : 'Všetky položky cenníka už v zostave sú.'}</p>
+            <p className="mt-2 px-1 text-[13px] font-medium text-ink-2">{cennik.length === 0 ? 'Cenník konfigurátora je prázdny.' : dotaz.trim() ? 'V cenníku konfigurátora nič také nie je.' : 'Všetky položky cenníka už v zostave sú.'}</p>
           ) : (
-            <ul className="mt-2 flex flex-col" aria-label="Položky cenníka">
+            <ul className="mt-2 flex flex-col rounded-card border border-line bg-card" aria-label="Položky cenníka">
               {vysledky.slice(0, NAJVIAC_VYSLEDKOV).map((p) => (
-                <li key={p.id} className="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+                <li key={p.id} className="flex items-center gap-3 border-t border-line-2 py-2 pl-4 pr-2 first:border-t-0">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium [overflow-wrap:anywhere]">{p.nazov}</span>
-                    <span className="block text-[13px] text-ink-2 [overflow-wrap:anywhere]">
+                    <span className="block text-sm font-bold [overflow-wrap:anywhere]">{p.nazov}</span>
+                    <span className="block text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere] num">
                       {[p.sekcia || 'nezaradené', mjL(p.mj), p.predajMj === null ? 'bez ceny' : `${eur(p.predajMj)} / ${mjL(p.mj)}`].join(' · ')}
                     </span>
                   </span>
-                  <Button variant="secondary" size="sm" onClick={() => pridaj(p)} className="shrink-0">
-                    <Icon name="plus" size={14} />
-                    Pridať<span className="sr-only"> {p.nazov}</span>
+                  <Button variant="pridat" size="sm" onClick={() => pridaj(p)} className="shrink-0">
+                    + Pridať<span className="sr-only"> {p.nazov}</span>
                   </Button>
                 </li>
               ))}
             </ul>
           )}
           {vysledky.length > NAJVIAC_VYSLEDKOV && (
-            <p className="mt-1 px-1 text-[13px] text-ink-2">… a ďalších {vysledky.length - NAJVIAC_VYSLEDKOV} – spresnite hľadanie.</p>
+            <p className="mt-1 px-1 text-[13px] font-medium text-ink-2">… a ďalších {vysledky.length - NAJVIAC_VYSLEDKOV} – spresnite hľadanie.</p>
           )}
         </section>
 
         <section aria-labelledby={`${id}-a`} className="mt-6">
-          <h3 id={`${id}-a`} className="text-base font-bold text-ink">
+          <h3 id={`${id}-a`} className="text-[15px] font-extrabold text-ink">
             Akcie
           </h3>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -368,7 +367,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
             )}
           </div>
           {zmenene && (
-            <p id={`${id}-kopia`} className="mt-1 text-[13px] text-ink-2">
+            <p id={`${id}-kopia`} className="mt-1 text-[13px] font-medium text-ink-2">
               Kópiu založíte po uložení zmien.
             </p>
           )}
@@ -428,11 +427,11 @@ function RiadokPolozky({
   const k = koeficientZTextu(r.koeficient)
   const znamy = bezneVymery.some((b) => b.kod === r.kod.trim())
   return (
-    <li className="border-t border-line py-3 first:border-t-0" data-polozka-zostavy={r.katalogPolozkaId}>
+    <li className="border-t border-line-2 py-3 pl-4 pr-2 first:border-t-0" data-polozka-zostavy={r.katalogPolozkaId}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-ink [overflow-wrap:anywhere]">{r.nazov}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-2">
+          <p className="pt-2 text-[15px] font-bold text-ink [overflow-wrap:anywhere]">{r.nazov}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-ink-2 num">
             <span className="[overflow-wrap:anywhere]">
               {[r.sekcia || 'nezaradené', mjL(r.mj), cena ? (cena.predajMj === null ? 'bez ceny' : `${eur(cena.predajMj)} / ${mjL(r.mj)}`) : null].filter(Boolean).join(' · ')}
             </span>
@@ -474,8 +473,8 @@ function RiadokPolozky({
         </span>
       </div>
 
-      <div className="mt-2">
-        <label htmlFor={`${id}-druh`} className="block text-sm font-semibold text-ink">
+      <div className="mt-2 pr-2">
+        <label htmlFor={`${id}-druh`} className="block text-sm font-bold text-ink">
           Množstvo
         </label>
         <select id={`${id}-druh`} value={r.druh} onChange={(e) => {
@@ -501,7 +500,7 @@ function RiadokPolozky({
         />
       )}
       {r.druh === 'vymera' && (
-        <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2 pr-2">
           <Pole
             popis="Kód výmery"
             list={datalist}
@@ -523,7 +522,7 @@ function RiadokPolozky({
           />
         </div>
       )}
-      <p className="mt-1 text-[13px] text-ink-2" data-rz="popis-pravidla">
+      <p className="mt-1 pr-2 text-[13px] font-medium text-ink-2" data-rz="popis-pravidla">
         {r.druh === 'cennik' &&
           (r.predvolenaVazba
             ? `Ako „Pridať“ v konfigurátore: z výmery ${nazovKodu(r.predvolenaVazba)}, ak ju zákazka má, inak predvolené množstvo z cenníka.`
@@ -537,8 +536,8 @@ function RiadokPolozky({
         {r.druh === 'vymera' && r.kod.trim() === '' && 'Kód výmery zákazky, napríklad „steny“; koeficient 1,1 = rezerva 10 %.'}
       </p>
 
-      <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
+      <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2 pr-2">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={r.predvolene} onChange={(e) => onZmen({ predvolene: e.currentTarget.checked })} className="shrink-0" />
           Predvolene vybraná
         </label>

@@ -2,13 +2,13 @@
 
 import { useState } from 'react'
 import { Pole, TextovePole } from '@/components/ui/Pole'
-import { CastSpravy, FormularSpravy, PataFormulara } from '@/components/sprava/prvky'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { ulozTextyPonuky } from '@/lib/sprava/akcie'
 import type { TextyPonuky } from '@/lib/sprava/typy'
 import { textyPonukySchema } from '@/lib/sprava/vstupy'
-import type { Obnovenie } from './texty'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
+import { BoxCasti, PataBoxu, TeloBoxu } from './spolocne'
+import type { Obnovenie } from './texty'
 
 type Polia = { uvod: string; zaver: string; platnostDni: string }
 
@@ -92,48 +92,51 @@ export function CastTextovPonuky({
   }
 
   return (
-    <CastSpravy id="texty-ponuky" nadpis="Texty ponuky" popis="Úvod a záver dostane klient v každej ponuke – v náhľade aj v PDF. Prázdny text sa nevypíše.">
-      <FormularSpravy
+    <BoxCasti id="texty-ponuky" nadpis="Texty ponuky" popis="Úvod a záver dostane klient v každej ponuke – v náhľade aj v PDF. Prázdny text sa nevypíše.">
+      <form
+        noValidate
         aria-label="Texty ponuky"
         onSubmit={(e) => {
           e.preventDefault()
           void uloz()
         }}
       >
-        <div ref={obal} className="grid gap-5">
-          <TextovePole
-            popis="Úvod"
-            rows={4}
-            value={polia.uvod}
-            onChange={zmen('uvod')}
-            chyba={chyby.uvod}
-            maxLength={10_000}
-            placeholder="napr. Ďakujeme za záujem. Na základe obhliadky vám posielame cenovú ponuku…"
-            napoveda="Nad položkami ponuky, za názvom."
-          />
-          <TextovePole
-            popis="Záver"
-            rows={4}
-            value={polia.zaver}
-            onChange={zmen('zaver')}
-            chyba={chyby.zaver}
-            maxLength={10_000}
-            placeholder="napr. Termín realizácie dohodneme po podpise zmluvy…"
-            napoveda="Pod súčtami ponuky."
-          />
-          <Pole
-            popis="Platnosť ponuky"
-            jednotka="dní"
-            inputMode="numeric"
-            value={polia.platnostDni}
-            onChange={zmen('platnostDni')}
-            chyba={chyby.platnostDni}
-            napoveda="Ponuka platí od dátumu vydania, 1 až 365 dní."
-            className="sm:max-w-xs"
-          />
-        </div>
-        <PataFormulara tlacidlo="Uložiť texty ponuky" variant="secondary" hlasenie={hlasenie} zmenene={zmenene} />
-      </FormularSpravy>
-    </CastSpravy>
+        <TeloBoxu>
+          <div ref={obal} className="grid gap-5">
+            <TextovePole
+              popis="Úvod"
+              rows={4}
+              value={polia.uvod}
+              onChange={zmen('uvod')}
+              chyba={chyby.uvod}
+              maxLength={10_000}
+              placeholder="napr. Ďakujeme za záujem. Na základe obhliadky vám posielame cenovú ponuku…"
+              napoveda="Nad položkami ponuky, za názvom."
+            />
+            <TextovePole
+              popis="Záver"
+              rows={4}
+              value={polia.zaver}
+              onChange={zmen('zaver')}
+              chyba={chyby.zaver}
+              maxLength={10_000}
+              placeholder="napr. Termín realizácie dohodneme po podpise zmluvy…"
+              napoveda="Pod súčtami ponuky."
+            />
+            <Pole
+              popis="Platnosť ponuky"
+              jednotka="dní"
+              inputMode="numeric"
+              value={polia.platnostDni}
+              onChange={zmen('platnostDni')}
+              chyba={chyby.platnostDni}
+              napoveda="Ponuka platí od dátumu vydania, 1 až 365 dní."
+              className="sm:max-w-xs"
+            />
+          </div>
+        </TeloBoxu>
+        <PataBoxu tlacidlo="Uložiť texty ponuky" hlasenie={hlasenie} zmenene={zmenene} />
+      </form>
+    </BoxCasti>
   )
 }

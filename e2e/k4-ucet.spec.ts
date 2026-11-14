@@ -7,6 +7,7 @@ import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { pouzivatel } from '../lib/db/schema/auth.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { hlavnaNavigacia, hornaLista, jeMobil, otvorPanel, ponukaUctu, prihlasenyAko, ram } from './priprava/k4'
+import { overBox } from './priprava/k4-nastavenia'
 import { iba1440, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
 import { BEZ_PRIHLASENIA, emailZmenyHesla, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -377,7 +378,7 @@ test.describe('vlastný používateľ (mení heslo a 2FA)', () => {
 })
 
 test.describe('Môj účet (zdieľaný Rozpočtár – iba číta)', () => {
-  test('jeden stĺpec: meno · rola, časti s nadpismi (nie karty), údaje, zariadenia; bez prepínača témy', async ({ page }) => {
+  test('časti v boxoch: meno · rola, prihlasovacie údaje, zmena hesla, 2FA, zariadenia ako tabuľka; bez prepínača témy', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorUcet(page)
     const main = page.getByRole('main')
@@ -387,15 +388,20 @@ test.describe('Môj účet (zdieľaný Rozpočtár – iba číta)', () => {
     await expect(udaje.getByText(POUZIVATELIA_E2E.rozpoctar.email)).toBeVisible()
     await expect(udaje.getByText('Rozpočtár', { exact: true })).toBeVisible()
     const zariadenia = cast(page, 'Prihlásené zariadenia')
-    await expect(zariadenia.getByRole('list', { name: 'Prihlásené zariadenia' }).locator('[data-relacia="aktualna"]')).toContainText('toto zariadenie')
+    await expect(zariadenia.getByRole('table', { name: 'Prihlásené zariadenia' }).locator('[data-relacia="aktualna"]')).toContainText('toto zariadenie')
     await expect(zariadenia.getByRole('button', { name: 'Odhlásiť z ostatných zariadení' })).toBeVisible()
     await expect(main.getByRole('button', { name: 'Odhlásiť sa', exact: true })).toBeVisible()
     // tmavý režim je iba v ponuke účtu v bočnom paneli
     await expect(main.getByRole('button', { name: /režim/ })).toHaveCount(0)
     await expect(ram(page)).toHaveAttribute('data-stav', 'mimo')
-    // časti nie sú karty (bez rámika a tieňa), stĺpec najviac 640 px
-    for (const s of await main.locator('section').all()) expect(await s.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none')
-    expect((await main.getByRole('heading', { level: 2, name: 'Prihlasovacie údaje' }).locator('..').boundingBox())?.width ?? 0).toBeLessThanOrEqual(640)
+    // každá časť má nadpis a box (rámik 1 px, polomer 12 px); prihlasovacie údaje od 1 280 px v úzkom stĺpci vpravo
+    for (const nadpis of ['Prihlasovacie údaje', 'Zmena hesla', 'Dvojstupňové overenie', 'Prihlásené zariadenia']) await overBox(cast(page, nadpis).locator(':scope > div').last())
+    const udajeBox = await udaje.boundingBox()
+    const hesloBox = await cast(page, 'Zmena hesla').boundingBox()
+    if (udajeBox && hesloBox && (page.viewportSize()?.width ?? 0) >= 1280) {
+      expect(udajeBox.x).toBeGreaterThan(hesloBox.x + hesloBox.width)
+      expect(udajeBox.width).toBeLessThanOrEqual(341)
+    }
     await overBezPretecenia(page)
     expect(chyby).toEqual([])
   })

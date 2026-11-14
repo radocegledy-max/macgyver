@@ -6,11 +6,12 @@ import type { Page } from '@playwright/test'
 import { obnovNastavenia } from './priprava/databaza'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
 import { prihlasenyAko } from './priprava/k4'
+import { castObrazovky, overBox, pocetHlavnychTlacidiel } from './priprava/k4-nastavenia'
 import { iba1440, otvorSpravu, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa · Firma a ponuka v Koncepte 3 (§4.7, iba Admin): časti pod nadpismi – Údaje firmy (hlášky pri poliach),
+ * Správa · Firma a ponuka vo Vzhľade B (§4.7, iba Admin): časti s nadpisom a boxom – Údaje firmy (hlášky pri poliach),
  * Logo (PNG, SVG → PNG, nepodporovaný typ, odstránenie), Texty ponuky (platnosť s hláškou pri poli) a ukážkové PDF;
  * chýbajúce údaje ohlási tiché upozornenie hore. PDF ponuky obsahuje uložené údaje aj texty, História zmien ich
  * ukáže čitateľne. Časti zdieľajú verziu riadku nastavení (uloženie jednej nekonfliktuje s druhou), súbežná úprava
@@ -195,17 +196,25 @@ for (const [nazov, rola] of [
 test.describe('rozloženie', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('jeden stĺpec do 640 px, bez kariet a vodorovného posuvu', async ({ page }) => {
+  test('časti v boxoch: formuláre vľavo, Logo a Ukážka od 1 280 px v úzkom stĺpci vpravo; bez vodorovného posuvu', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'firma')
     await pockajNaHydrataciu(page)
     await overBezPretecenia(page)
-    for (const meno of ['Údaje firmy', 'Texty ponuky']) {
-      const box = await page.getByRole('form', { name: meno }).boundingBox()
-      expect(box?.width ?? 0).toBeLessThanOrEqual(673)
+    // box = biela plocha s rámikom 1 px a polomerom 12 px (formulár je v ňom, pätka cez celú šírku boxu)
+    for (const meno of ['Údaje firmy', 'Texty ponuky']) await overBox(page.getByRole('form', { name: meno }).locator('..'))
+    await overBox(castObrazovky(page, 'Logo').locator(':scope > div').last())
+    const udaje = await castObrazovky(page, 'Údaje firmy').boundingBox()
+    const logo = await castObrazovky(page, 'Logo').boundingBox()
+    expect(udaje && logo).toBeTruthy()
+    if (udaje && logo) {
+      if ((page.viewportSize()?.width ?? 0) >= 1280) expect(logo.x).toBeGreaterThan(udaje.x + udaje.width)
+      else expect(logo.y).toBeGreaterThan(udaje.y)
     }
-    // časti sú oddelené nadpismi, nie kartami (žiadny rámik ani tieň okolo časti)
-    expect(await page.locator('#udaje-firmy').evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
+    // pokojná obrazovka: kým nie je čo uložiť, žiadne hlavné tlačidlo
+    await expect.poll(() => pocetHlavnychTlacidiel(page)).toBe(0)
+    await page.getByRole('form', { name: 'Údaje firmy' }).getByLabel('Názov firmy').fill('E2E zmena')
+    await expect.poll(() => pocetHlavnychTlacidiel(page)).toBe(1)
     expect(chyby).toEqual([])
   })
 })

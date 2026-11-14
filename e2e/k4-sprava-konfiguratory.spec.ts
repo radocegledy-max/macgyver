@@ -1,15 +1,17 @@
 import { sql } from 'drizzle-orm'
 import type { Page } from '@playwright/test'
 import { otvorStranku } from './priprava/hydratacia'
-import { prihlasenyAko, upracZakazkuPodlaNazvu, zalozZakazkuVUi } from './priprava/k4'
+import { jeMobil, prihlasenyAko, upracZakazkuPodlaNazvu, zalozZakazkuVUi } from './priprava/k4'
+import { overBox, riadokKonfiguratora, tabulkaKonfiguratorov } from './priprava/k4-nastavenia'
 import { otvorSpravu, overBezPretecenia, panelSpravy, sDatabazou, sledujChyby, upracCennik, zalozPolozkuCennika, znackaTestu } from './priprava/k4-sprava'
 import { rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa → Konfigurátory (Koncept 3 §4.7): zoznam 18 konfigurátorov (číslo, názov, položky, zostavy, výnimky) a
- * nastavenie konfigurátora v záložkách so stavom v adrese (`?zalozka=`) a ovládaním šípkami – Položky a ceny
+ * Správa → Konfigurátory (Vzhľad B §4.7): tabuľka 18 konfigurátorov v boxe (číslo, názov, skupina, položky, zostavy,
+ * prirážka, predvybraný v novej zákazke, ⋯ so skokom na záložku; celý riadok otvorí nastavenie) a nastavenie
+ * konfigurátora v záložkách so stavom v adrese (`?zalozka=`) a ovládaním šípkami – Položky a ceny
  * (filtrovaný cenník), Zostavy (založenie, položky z cenníka, uloženie, kópia, zmazanie), Kroky (pridať, premenovať,
  * poradie), Prirážka a zobrazenie (prirážky s chybou pri poli, zapnutý v novej zákazke, skrytie, poradie v kroku 1 –
  * účinok overený na novej zákazke v databáze) a Texty ponuky (poznámky, termín, splátky so súčtom 100 %). Rozpočtár
@@ -55,11 +57,23 @@ test.describe('Admin', () => {
   test('zoznam 18 konfigurátorov s počtami → nastavenie v záložkách; záložka v adrese, šípky, Späť na zoznam, ďalší, 404', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'konfiguratory')
-    const zoznam = page.locator('[data-rz="zoznam-konfiguratorov"]')
-    await expect(zoznam.getByRole('listitem')).toHaveCount(18)
-    const okna = zoznam.locator('[data-konfigurator="okna"]')
-    await expect(okna).toContainText('07 Okná')
+    await expect(tabulkaKonfiguratorov(page).locator('tbody tr')).toHaveCount(18)
+    await overBox(tabulkaKonfiguratorov(page).locator('..'))
+    const okna = riadokKonfiguratora(page, 'okna')
+    await expect(okna.locator('td').first()).toHaveText('07')
+    await expect(okna.getByRole('link')).toHaveText(/^Okná/)
     await expect(okna).toContainText(/2\spoložky · \d+\szost/)
+    if (!jeMobil(page)) {
+      await expect(tabulkaKonfiguratorov(page).getByRole('columnheader')).toContainText(['Č.', 'Konfigurátor', 'Položky', 'Zostavy', 'Prirážka', 'Predvybraný v novej zákazke'])
+      await expect(okna.locator('td').nth(3)).toHaveText('2')
+      await expect(okna.locator('td').nth(5)).toContainText(/\d+,\d\s%/)
+    }
+    // ⋯ skočí rovno na záložku nastavenia
+    await okna.getByRole('button', { name: 'Ďalšie akcie – Okná' }).click()
+    const skoky = page.getByRole('menu', { name: 'Ďalšie akcie – Okná' })
+    await expect(skoky.getByRole('menuitem')).toHaveText(['Položky a ceny', 'Zostavy', 'Kroky', 'Prirážka a zobrazenie', 'Texty ponuky'])
+    await page.keyboard.press('Escape')
+    await expect(skoky).toHaveCount(0)
     await overBezPretecenia(page)
     await okna.getByRole('link').click()
     await expect(page).toHaveURL(/\/sprava\/konfiguratory\/okna$/)
@@ -141,9 +155,12 @@ test.describe('Admin', () => {
       await expect(poradie.locator('[data-rz="poradie-v-skupine"]')).not.toHaveText(pred ?? '')
 
       await otvorSpravu(page, 'konfiguratory')
-      const kovovyroba = page.locator('[data-konfigurator="kovovyroba"]')
-      await expect(kovovyroba).toContainText('predvybraný v novej zákazke')
-      await expect(kovovyroba).toContainText('skrytý')
+      const kovovyroba = riadokKonfiguratora(page, 'kovovyroba')
+      await expect(kovovyroba.getByText('skrytý v kroku 1')).toBeVisible()
+      // stĺpec „Predvybraný v novej zákazke“ (od 768 px)
+      await expect(kovovyroba.locator('td').nth(6)).toHaveText('áno')
+      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(6)).toHaveText('—')
+      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(5)).toHaveText(/^33,0\s%$/)
 
       // nová zákazka z dialógu dostane prirážku Okien 33 % a predvybranú (zapnutú) iba Kovovýrobu
       await zalozZakazkuVUi(page, { nazov })

@@ -11,7 +11,7 @@ import { authKlient } from '@/lib/auth/klient'
  * používateľa z pamäte klientského routera). Keď sa odhlásenie nepodarí, ostane na stránke a chybu ukáže v riadku
  * stavu pod tlačidlom.
  */
-export function TlacidloOdhlasenia({ variant = 'secondary', size }: { variant?: ButtonVariant; size?: ButtonSize }) {
+export function TlacidloOdhlasenia({ variant = 'secondary', size, plnaSirka = false }: { variant?: ButtonVariant; size?: ButtonSize; /** cez celú šírku úzkeho stĺpca (od 1 280 px) */ plnaSirka?: boolean }) {
   const [odosiela, setOdosiela] = useState(false)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
 
@@ -37,7 +37,7 @@ export function TlacidloOdhlasenia({ variant = 'secondary', size }: { variant?: 
 
   return (
     <div>
-      <Button variant={variant} size={size} onClick={odhlasit} disabled={odosiela}>
+      <Button variant={variant} size={size} onClick={odhlasit} disabled={odosiela} className={plnaSirka ? 'xl:w-full' : undefined}>
         {odosiela ? 'Odhlasujem…' : 'Odhlásiť sa'}
       </Button>
       <RiadokStavu hlasenie={hlasenie} />

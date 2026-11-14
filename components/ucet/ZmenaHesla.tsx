@@ -3,12 +3,13 @@
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { TeloBoxu } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { FormularZmenyHesla } from './FormularZmenyHesla'
 
 /**
- * Zmena hesla v Mojom účte: zbalená za jedným tlačidlom „Zmeniť heslo“ (Koncept 3 §1 – čo netreba stále, je za jedným
+ * Zmena hesla v Mojom účte (obsah boxu časti): zbalená za jedným tlačidlom „Zmeniť heslo“ (Koncept 3 §1 – čo netreba stále, je za jedným
  * klikom). Formulár sa rozbalí s focusom v poli súčasného hesla; Zrušiť aj úspešná zmena ho zbalia a focus sa vráti na
  * „Zmeniť heslo“. Po zmene sa obnovia prihlásené zariadenia (ostatné relácie mohli zaniknúť).
  */
@@ -28,7 +29,7 @@ export function ZmenaHesla() {
 
   if (otvorena) {
     return (
-      <div className="mt-4">
+      <TeloBoxu className="max-w-[480px]">
         <FormularZmenyHesla
           vynutena={false}
           onZrus={() => zbal(null)}
@@ -37,11 +38,11 @@ export function ZmenaHesla() {
             router.refresh()
           }}
         />
-      </div>
+      </TeloBoxu>
     )
   }
   return (
-    <div className="mt-4">
+    <TeloBoxu>
       <Button
         ref={tlacidlo}
         variant="secondary"
@@ -53,6 +54,6 @@ export function ZmenaHesla() {
         Zmeniť heslo
       </Button>
       <RiadokStavu hlasenie={hlasenie} />
-    </div>
+    </TeloBoxu>
   )
 }

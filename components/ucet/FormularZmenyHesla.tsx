@@ -35,7 +35,7 @@ export type FormularZmenyHeslaProps = {
 /**
  * Zmena hesla: tri polia hesla s Zobraziť / Skryť, chyby overenia pri poli (focus na prvé chybné), chyba servera
  * v riadku stavu pod tlačidlom (focus späť do poľa súčasného hesla). Vynútená zmena má jedno hlavné tlačidlo cez
- * celú šírku; v Mojom účte je formulár jednou z častí stránky – vedľajšie tlačidlo a tiché Zrušiť.
+ * celú šírku; v Mojom účte je formulár v boxe časti – hlavné tlačidlo (iné na stránke nie je) a tiché Zrušiť.
  */
 export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZrus }: FormularZmenyHeslaProps) {
   const [chybyPoli, setChybyPoli] = useState<ChybyPoli>({})
@@ -137,7 +137,7 @@ export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZru
           </Button>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="secondary" disabled={odosiela}>
+            <Button type="submit" disabled={odosiela}>
               {odosiela ? 'Ukladám…' : 'Uložiť nové heslo'}
             </Button>
             <Button variant="quiet" onClick={onZrus} disabled={odosiela}>

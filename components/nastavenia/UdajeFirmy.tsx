@@ -2,7 +2,6 @@
 
 import { useId, useRef, useState } from 'react'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
-import { CastSpravy, FormularSpravy, PataFormulara } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { TRIEDA_STITKU, Pole, TextovePole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
@@ -10,8 +9,9 @@ import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/nastavenia'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import { udajeFirmySchema, type NastaveniaAplikacie, type UdajeFirmy } from '@/lib/nastavenia/vstupy'
-import type { Obnovenie } from './texty'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
+import { BoxCasti, PataBoxu, TeloBoxu } from './spolocne'
+import type { Obnovenie } from './texty'
 
 type PropsCasti = {
   nastavenia: NastaveniaAplikacie
@@ -75,26 +75,29 @@ export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCast
   }
 
   return (
-    <CastSpravy id="udaje-firmy" nadpis="Údaje firmy" popis="Hlavička a päta každej ponuky.">
-      <FormularSpravy
+    <BoxCasti id="udaje-firmy" nadpis="Údaje firmy" popis="Hlavička a päta každej ponuky.">
+      <form
+        noValidate
         aria-label="Údaje firmy"
         onSubmit={(e) => {
           e.preventDefault()
           void uloz()
         }}
       >
-        <div ref={obal} className="grid gap-5">
-          <Pole popis="Názov firmy" value={udaje.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} maxLength={200} autoComplete="organization" />
-          <TextovePole popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} chyba={chyby.adresa} rows={2} maxLength={500} />
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Pole popis="IČO" value={udaje.ico} onChange={zmen('ico')} chyba={chyby.ico} inputMode="numeric" />
-            <Pole popis="DIČ" value={udaje.dic} onChange={zmen('dic')} chyba={chyby.dic} inputMode="numeric" />
-            <Pole popis="IČ DPH" value={udaje.icDph} onChange={zmen('icDph')} chyba={chyby.icDph} autoCapitalize="characters" />
+        <TeloBoxu>
+          <div ref={obal} className="grid gap-5">
+            <Pole popis="Názov firmy" value={udaje.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} maxLength={200} autoComplete="organization" />
+            <TextovePole popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} chyba={chyby.adresa} rows={2} maxLength={500} />
+            <div className="grid gap-5 sm:grid-cols-3">
+              <Pole popis="IČO" value={udaje.ico} onChange={zmen('ico')} chyba={chyby.ico} inputMode="numeric" />
+              <Pole popis="DIČ" value={udaje.dic} onChange={zmen('dic')} chyba={chyby.dic} inputMode="numeric" />
+              <Pole popis="IČ DPH" value={udaje.icDph} onChange={zmen('icDph')} chyba={chyby.icDph} autoCapitalize="characters" />
+            </div>
           </div>
-        </div>
-        <PataFormulara tlacidlo="Uložiť údaje firmy" variant="secondary" hlasenie={hlasenie} zmenene={zmenene} />
-      </FormularSpravy>
-    </CastSpravy>
+        </TeloBoxu>
+        <PataBoxu tlacidlo="Uložiť údaje firmy" hlasenie={hlasenie} zmenene={zmenene} />
+      </form>
+    </BoxCasti>
   )
 }
 
@@ -148,23 +151,25 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
   }
 
   return (
-    <CastSpravy id="logo" nadpis="Logo" popis="V hlavičke ponuky. PNG, JPG alebo SVG do 512 kB – SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.">
-      <div className="flex max-w-2xl flex-wrap items-center gap-x-5 gap-y-4">
-        {n.logo ? (
-          // logo z Nastavení ako data: URI (rovnako ako náhľad pre klienta a PDF)
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={`data:${n.logo.typ};base64,${n.logo.base64}`}
-            alt={`Logo firmy${n.firma.nazov ? ` ${n.firma.nazov}` : ''}`}
-            data-rz="logo-firmy"
-            className="h-16 w-auto max-w-48 object-contain"
-          />
-        ) : (
-          <span className="grid h-16 w-48 shrink-0 place-items-center rounded-xl bg-card-2 text-sm text-ink-2" data-rz="bez-loga">
-            Bez loga
-          </span>
-        )}
-        <div className="min-w-0 flex-[1_1_16rem]">
+    <BoxCasti id="logo" nadpis="Logo" popis="V hlavičke ponuky – PNG, JPG alebo SVG do 512 kB.">
+      <TeloBoxu>
+        <div className="grid min-h-24 place-items-center rounded-xl bg-hlavicka p-3 ramik">
+          {n.logo ? (
+            // logo z Nastavení ako data: URI (rovnako ako náhľad pre klienta a PDF)
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`data:${n.logo.typ};base64,${n.logo.base64}`}
+              alt={`Logo firmy${n.firma.nazov ? ` ${n.firma.nazov}` : ''}`}
+              data-rz="logo-firmy"
+              className="h-16 w-auto max-w-full object-contain"
+            />
+          ) : (
+            <span className="text-sm font-semibold text-ink-2" data-rz="bez-loga">
+              Bez loga
+            </span>
+          )}
+        </div>
+        <div className="mt-4 flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${id}-logo`} className={TRIEDA_STITKU}>
             {n.logo ? 'Nahradiť logo' : 'Nahrať logo'}
           </label>
@@ -179,16 +184,16 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
               setNazovLoga(s?.name ?? null)
               if (s) void nahraj(s)
             }}
-            className="mt-1.5"
           />
+          <span className="text-[13px] font-medium text-ink-2">SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.</span>
         </div>
-      </div>
-      {n.logo && (
-        <Button variant="secondary" size="md" disabled={pracuje} onClick={() => void odstran()} className="mt-4">
-          Odstrániť logo
-        </Button>
-      )}
-      <RiadokStavu hlasenie={hlasenie} className="max-w-2xl" />
-    </CastSpravy>
+        {n.logo && (
+          <Button variant="quiet" size="md" disabled={pracuje} onClick={() => void odstran()} className="-ml-2 mt-2">
+            Odstrániť logo
+          </Button>
+        )}
+        <RiadokStavu hlasenie={hlasenie} />
+      </TeloBoxu>
+    </BoxCasti>
   )
 }

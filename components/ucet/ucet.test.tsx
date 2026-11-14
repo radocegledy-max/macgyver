@@ -86,13 +86,13 @@ describe('FormularZmenyHesla', () => {
     expect(html).not.toContain('ostatných zariadení')
   })
 
-  it('v Mojom účte: súčasné heslo, voľba odhlásiť ostatné (zapnutá), vedľajšie tlačidlo a tiché Zrušiť', () => {
+  it('v Mojom účte: súčasné heslo, voľba odhlásiť ostatné (zapnutá), hlavné tlačidlo (iné na stránke nie je) a tiché Zrušiť', () => {
     const html = renderToStaticMarkup(<FormularZmenyHesla vynutena={false} />)
     expect(html).toContain('>Súčasné heslo</label>')
     expect(html).toMatch(/<input type="checkbox"[^>]*checked=""\/>Odhlásiť sa aj z ostatných zariadení/)
-    expect(html).toMatch(/<button type="submit" class="[^"]*ramik-pola[^"]*">Uložiť nové heslo<\/button>/)
+    expect(html).toMatch(/<button type="submit" class="[^"]*bg-accent [^"]*">Uložiť nové heslo<\/button>/)
+    expect(html.match(/bg-accent /g)).toHaveLength(1)
     expect(html).toContain('>Zrušiť</button>')
-    expect(html).not.toContain('bg-accent ')
   })
 
   it('Môj účet: formulár je zbalený za tlačidlom „Zmeniť heslo“', () => {
@@ -108,10 +108,13 @@ describe('Môj účet – zariadenia a dvojstupňové overenie', () => {
     { id: 'b', aktualna: false, prehliadac: 'Safari · iOS', ip: '10.0.0.2', posledna: '12. 11. 2026 08:00' },
   ]
 
-  it('zoznam riadkov s linkou, štítok „toto zariadenie“, odhlásenie z ostatných', () => {
+  it('tabuľka (hlavička so štítkami stĺpcov, riadky s oddeľovačom, aktuálne zariadenie vybrané), odhlásenie z ostatných', () => {
     const html = renderToStaticMarkup(<Relacie relacie={relacie} />)
-    expect(html).toContain('<ul class="mt-4 border-b border-line" aria-label="Prihlásené zariadenia">')
-    expect(html.match(/<li [^>]*class="[^"]*border-t border-line/g)).toHaveLength(2)
+    expect(html).toContain('<table aria-label="Prihlásené zariadenia"')
+    expect(html).toMatch(/<thead><tr class="[^"]*bg-hlavicka stitok-stlpca/)
+    expect(html.match(/<th scope="col"/g)).toHaveLength(3)
+    expect(html.match(/<tr class="[^"]*border-t border-line-2/g)).toHaveLength(2)
+    expect(html).toMatch(/<tr class="[^"]*bg-vybrany" data-relacia="aktualna">/)
     expect(html).toContain('toto zariadenie')
     expect(html).toMatch(/<button type="button" class="[^"]*ramik-pola[^"]*">Odhlásiť z ostatných zariadení<\/button>/)
   })

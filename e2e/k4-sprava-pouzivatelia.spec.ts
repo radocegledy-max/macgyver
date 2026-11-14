@@ -2,12 +2,13 @@ import type { Browser, Locator, Page } from '@playwright/test'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { otvorZakazky, ponukaUctu, prihlasenyAko } from './priprava/k4'
 import { iba1440, otvorSpravu, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
+import { overBox } from './priprava/k4-nastavenia'
 import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { BEZ_PRIHLASENIA, POUZIVATELIA_E2E } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa · Používatelia v Koncepte 3 (§4.7, iba Admin): „Nový používateľ“ (krátky dialóg s hláškami pri poliach) →
+ * Správa · Používatelia vo Vzhľade B (§4.7, iba Admin): tabuľka v boxe; „Nový používateľ“ (krátky dialóg s hláškami pri poliach) →
  * dočasné heslo zobrazené raz → prihlásenie dočasným heslom → vynútená zmena hesla; akcie riadku v ponuke ⋯ – zmena
  * roly (dialóg), reset hesla, deaktivácia a aktivácia s modálnym potvrdením; poistky vlastného účtu a posledného
  * admina. Používatelia e2e-sprava-* sa pri ďalšom behu zmažú (globálna príprava maže e2e-*).
@@ -261,12 +262,23 @@ test.describe('Rozpočtár', () => {
 test.describe('rozloženie', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('zoznam riadkov bez vodorovného posuvu; ponuka ⋯ ostane v okne; dialóg sa zmestí', async ({ page }) => {
+  test('tabuľka v boxe bez vodorovného posuvu; ponuka ⋯ ostane v okne (box ju neoreže); dialóg sa zmestí', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'pouzivatelia')
     await pockajNaHydrataciu(page)
     await expect(riadok(page, POUZIVATELIA_E2E.citatel.email)).toBeVisible()
     await overBezPretecenia(page)
+    const tabulka = page.getByRole('table', { name: 'Používatelia' })
+    await overBox(page.locator('[data-rz="tabulka-pouzivatelov"]'))
+    await expect(tabulka.getByRole('columnheader').first()).toHaveText('Používateľ')
+    // ⋯ posledného riadku: ponuka presahuje pod box a je celá viditeľná
+    const posledny = page.locator('[data-pouzivatel]').last()
+    await posledny.getByRole('button', { name: /^Ďalšie akcie – / }).click()
+    const poslednaPolozka = page.getByRole('menu').getByRole('menuitem').last()
+    // (pri nízkom okne je pod okrajom okna – po posune musí byť celá vidieť; orezanie boxom by ju skrylo aj po posune)
+    await poslednaPolozka.scrollIntoViewIfNeeded()
+    await expect(poslednaPolozka).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
     const menu = await akcie(page, POUZIVATELIA_E2E.citatel.meno)
     const sirka = page.viewportSize()?.width ?? 0
     const box = await menu.boundingBox()

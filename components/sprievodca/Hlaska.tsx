@@ -11,8 +11,8 @@ const TON = {
 } as const
 
 /**
- * Hláška sprievodcu (R28, R42) v tichom vzhľade Konceptu 3: priebeh tichým textom, upozornenie a chyba na tichej
- * ploche (predloha Ponuky: #FFF6DD / #6B4A00). `role="status"` má obal, aby čítačka oznámila aj prvé zobrazenie.
+ * Hláška sprievodcu (R28, R42) vo Vzhľade B: priebeh tichým textom, upozornenie a chyba na tichej ploche (tokeny
+ * `warn-soft` / `warn-ink`, `error-soft` / `error`). `role="status"` má obal, aby čítačka oznámila aj prvé zobrazenie.
  */
 export function Hlaska({ ton, children, className }: { ton: keyof typeof TON; children: ReactNode; className?: string }) {
   return <p className={cx('mt-3 text-sm', TON[ton], className)}>{children}</p>

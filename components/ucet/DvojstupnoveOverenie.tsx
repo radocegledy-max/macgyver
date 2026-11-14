@@ -65,14 +65,14 @@ function tajomstvoZUri(uri: string): string {
 function ZoznamKodov({ kody, zaciatok = false }: { kody: string[]; zaciatok?: boolean }) {
   return (
     <div>
-      <TichyBlok as="div">
+      <TichyBlok as="div" className="bg-hlavicka!">
         <ul data-zaciatok={zaciatok || undefined} tabIndex={zaciatok ? -1 : undefined} className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-[15px] num focus:outline-none" aria-label="Záložné kódy">
           {kody.map((k) => (
             <li key={k}>{k}</li>
           ))}
         </ul>
       </TichyBlok>
-      <p className="mt-2 text-sm text-ink-2">
+      <p className="mt-2 text-sm font-medium text-ink-2">
         Kódy si uložte na bezpečné miesto (mimo telefónu). Každý platí iba raz a nahradí kód z aplikácie, keď ju nemáte
         poruke.
       </p>
@@ -195,10 +195,10 @@ export function DvojstupnoveOverenie({ zapnute }: { zapnute: boolean }) {
   )
 
   return (
-    <div ref={oblast} className="mt-2">
+    <div ref={oblast} className="p-5">
       {stav.krok === 'prehlad' && (
         <>
-          <p className="text-ink-2">
+          <p className="max-w-2xl text-sm font-medium text-ink-2">
             {zapnute
               ? 'Zapnuté. Pri prihlásení zadáte okrem hesla aj kód z aplikácie na overovanie.'
               : 'Vypnuté. Okrem hesla môžete pri prihlásení vyžadovať aj kód z aplikácie (napr. Google Authenticator, Microsoft Authenticator, 1Password).'}
@@ -224,11 +224,11 @@ export function DvojstupnoveOverenie({ zapnute }: { zapnute: boolean }) {
       )}
 
       {stav.krok === 'heslo' && (
-        <form onSubmit={odosliHeslo} className="flex flex-col gap-5" aria-busy={odosiela} noValidate>
-          <p className="text-ink-2">{VETA_HESLA[stav.akcia]}</p>
+        <form onSubmit={odosliHeslo} className="flex max-w-[480px] flex-col gap-5" aria-busy={odosiela} noValidate>
+          <p className="text-sm font-medium text-ink-2">{VETA_HESLA[stav.akcia]}</p>
           <PoleHesla popis="Heslo" name="heslo" autoComplete="current-password" required autoFocus chyba={chyba} onChange={() => chyba && setChyba(null)} />
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="secondary" disabled={odosiela}>
+            <Button type="submit" disabled={odosiela}>
               {odosiela ? 'Overujem…' : 'Pokračovať'}
             </Button>
             {zrusit}
@@ -238,7 +238,7 @@ export function DvojstupnoveOverenie({ zapnute }: { zapnute: boolean }) {
 
       {stav.krok === 'overenie' && (
         <form onSubmit={overKod} className="flex flex-col gap-5" aria-busy={odosiela} noValidate>
-          <ol data-zaciatok tabIndex={-1} aria-label="Zapnutie dvojstupňového overenia" className="flex list-decimal flex-col gap-1 pl-5 text-ink-2 focus:outline-none">
+          <ol data-zaciatok tabIndex={-1} aria-label="Zapnutie dvojstupňového overenia" className="flex list-decimal flex-col gap-1 pl-5 text-sm font-medium text-ink-2 focus:outline-none">
             <li>Naskenujte QR kód v aplikácii na overovanie (alebo zadajte kľúč ručne).</li>
             <li>Uložte si záložné kódy.</li>
             <li>Zadajte 6-miestny kód, ktorý aplikácia zobrazí.</li>
@@ -246,7 +246,7 @@ export function DvojstupnoveOverenie({ zapnute }: { zapnute: boolean }) {
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <QrKod text={stav.uri} />
             <div className="min-w-0">
-              <p className="text-sm text-ink-2">Kľúč na ručné zadanie</p>
+              <p className="text-sm font-bold text-ink">Kľúč na ručné zadanie</p>
               <p data-rz="kluc-2fa" className="mt-1 font-mono text-[15px] font-semibold [overflow-wrap:anywhere]">{tajomstvoZUri(stav.uri)}</p>
             </div>
           </div>
@@ -263,7 +263,7 @@ export function DvojstupnoveOverenie({ zapnute }: { zapnute: boolean }) {
             className="max-w-60"
           />
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="secondary" disabled={odosiela}>
+            <Button type="submit" disabled={odosiela}>
               {odosiela ? 'Overujem…' : 'Overiť a zapnúť'}
             </Button>
             {zrusit}

@@ -1,30 +1,27 @@
 import type { Metadata } from 'next'
-import { Logo } from '@/components/ram/Logo'
+import { RamMimoAplikacie } from '@/components/shell/RamMimoAplikacie'
 import { ButtonLink } from '@/components/ui/Button'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import { TichyBlok } from '@/components/ui/TichyBlok'
 import { TRASY } from '@/lib/moduly'
 
 export const metadata: Metadata = { title: 'Stránka sa nenašla' }
 
 /**
  * Stránka 404 vo Vzhľade B (namiesto predvolenej stránky Next.js, ktorá má vložené štýly a v konzole hlási porušenie
- * CSP): tmavá lišta s logom (ako horná lišta na mobile), nadpis, jedna veta a jeden čin – späť na Zákazky
- * (neprihláseného presmeruje prihlásenie). Používa ju každé `notFound()` aj neznáma adresa – je mimo rámu aplikácie.
+ * CSP): tmavý panel s logom (`RamMimoAplikacie`), tichý kontext „Chyba 404“, nadpis, jedna veta a tichý box s jedným
+ * činom – Na zákazky (neprihláseného presmeruje prihlásenie). Používa ju každé `notFound()` aj neznáma adresa.
  */
 export default function NenajdenaStranka() {
   return (
-    <>
-      <header className="bg-panel">
-        <div className="flex min-h-14 w-full items-center px-4 md:px-6 lg:px-10">
-          <Logo />
-        </div>
-      </header>
-      <main id="obsah" className="w-full max-w-[80rem] px-4 pb-16 pt-10 md:px-6 lg:px-10" data-rz="nenajdene">
-        <HlavickaObrazovky nadpis="Táto stránka neexistuje" popis="Adresa je zlá alebo stránka medzitým zanikla." />
-        <ButtonLink href={TRASY.zakazky} className="mt-7">
-          Na zákazky
-        </ButtonLink>
-      </main>
-    </>
+    <RamMimoAplikacie rz="nenajdene">
+      <HlavickaObrazovky nadtitul="Chyba 404" nadpis="Táto stránka neexistuje" popis="Adresa je zlá alebo stránka medzitým zanikla." />
+      <TichyBlok ikona="hladat" className="mt-6 max-w-[760px]">
+        <p className="min-w-0 flex-[1_1_320px] text-sm font-medium text-ink-2">
+          Pokračujte zo Zákaziek – v aplikácii nájdete zákazku, konfigurátor aj obrazovku Správy cez Hľadať (<span className="font-bold text-ink">Ctrl K</span>).
+        </p>
+        <ButtonLink href={TRASY.zakazky}>Na zákazky</ButtonLink>
+      </TichyBlok>
+    </RamMimoAplikacie>
   )
 }
