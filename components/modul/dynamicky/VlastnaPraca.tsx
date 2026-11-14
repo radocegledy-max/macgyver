@@ -105,7 +105,7 @@ export function VlastnaPraca({ krok }: { krok: string }) {
       <button
         type="button"
         aria-expanded={otvorena}
-        aria-controls={`${id}-f`}
+        aria-controls={otvorena ? `${id}-f` : undefined}
         onClick={() => {
           flushSync(() => setOtvorena((o) => !o))
           if (!otvorena) document.getElementById(`${id}-n`)?.focus()

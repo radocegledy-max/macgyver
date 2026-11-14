@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
 import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
@@ -30,6 +30,7 @@ export type RozpocetNazivoProps = {
 export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulke }: RozpocetNazivoProps) {
   const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne } = useDynamicky()
   const { prejdi } = useKonfigurator()
+  const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
   const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm), [definicia, gen, modul.polozky, vm])
   const meta = metaRozpoctu(vm, sadzba)
@@ -94,7 +95,13 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
           </div>
         ) : (
           <>
-            {zoznam.bezCeny > 0 && (
+            {zoznam.bezCeny > 0 && !upravy && (
+              <p className="mb-0.5 mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-warn bg-warn-soft px-3 py-2 text-[13px] font-bold text-warn-ink" data-rz="rozpocet-bez-ceny">
+                <Icon name="upozornenie" size={18} />
+                <span>{plural(zoznam.bezCeny, 'položka', 'položky', 'položiek')} bez ceny</span>
+              </p>
+            )}
+            {zoznam.bezCeny > 0 && upravy && (
               <button
                 type="button"
                 onClick={onDoplnCeny}
@@ -122,8 +129,8 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
               />
             )}
             {zoznam.kroky.map((k) => (
-              <section key={k.krok} aria-labelledby={`roz-${k.krok}`} className="mt-2.5" data-rz="krok-rozpoctu">
-                <h3 id={`roz-${k.krok}`} className="flex justify-between gap-2.5 pb-1 pl-2 pr-[52px] pt-1.5 stitok-stlpca text-ink-2 num">
+              <section key={k.krok} aria-labelledby={`${id}-${k.krok}`} className="mt-2.5" data-rz="krok-rozpoctu">
+                <h3 id={`${id}-${k.krok}`} className="flex justify-between gap-2.5 pb-1 pl-2 pr-[52px] pt-1.5 stitok-stlpca text-ink-2 num">
                   <span>{k.nazov}</span>
                   <span>{k.suma}</span>
                 </h3>

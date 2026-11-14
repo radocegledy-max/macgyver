@@ -60,7 +60,7 @@ export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
           <button
             type="button"
             aria-expanded={otvoreny_}
-            aria-controls={`${id}-editor`}
+            aria-controls={otvoreny_ ? `${id}-editor` : undefined}
             onClick={() => {
               flushSync(() => {
                 otvor(otvoreny_ ? null : vyskyt.id)

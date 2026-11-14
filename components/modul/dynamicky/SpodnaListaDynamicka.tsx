@@ -31,7 +31,11 @@ export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { 
       popisStavu={<span className="max-md:sr-only">V tomto konfigurátore</span>}
       stav={
         <>
-          <strong className="font-bold">{casti.polozky}</strong> · <strong className="text-base font-extrabold">{casti.suma}</strong>
+          {/* pod 1 280 px má počet tlačidlo „Rozpočet (N)“ – v stave by sa opakoval (na mobile by lišta mala tri riadky) */}
+          <span className={cx(!rozpocetVzdy && 'max-xl:sr-only')}>
+            <strong className="font-bold">{casti.polozky}</strong> ·{' '}
+          </span>
+          <strong className="text-base font-extrabold">{casti.suma}</strong>
           {vm.bezCeny > 0 && (
             <>
               {' · '}
