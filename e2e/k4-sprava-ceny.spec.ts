@@ -62,7 +62,7 @@ test.afterAll(async () => {
 test.describe('Admin', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('časti pod nadpismi bez kariet; Spoločné prirážky a DPH v jednom formulári s hláškou pri poli', async ({ page }, testInfo) => {
+  test('časti pod nadpismi, formuláre a tabuľky v boxoch; Spoločné prirážky a DPH v jednom formulári s hláškou pri poli', async ({ page }, testInfo) => {
     test.skip(!iba1440(testInfo.project.name), 'funkčný tok nezávisí od šírky okna')
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'ceny')
@@ -71,10 +71,14 @@ test.describe('Admin', () => {
       await expect(page.getByRole('heading', { level: 2, name: nadpis, exact: true })).toBeVisible()
     }
     await expect(page.locator('[data-rz="prirazky-konfiguratorov"] [data-konfigurator]')).toHaveCount(18)
-    // žiadne hlavné (čierne) tlačidlo – formuláre ukladajú vedľajšie tlačidlá
-    await expect(page.getByRole('main').locator('button.bg-ink')).toHaveCount(0)
+    // žiadne hlavné (plné akcentové) tlačidlo – formuláre ukladajú vedľajšie tlačidlá
+    await expect(page.getByRole('main').locator('button.bg-accent')).toHaveCount(0)
 
     const formular = page.getByRole('form', { name: 'Spoločné prirážky a DPH' })
+    // formulár v boxe (biela plocha, rámik, polomer 12 px); tri polia vedľa seba
+    expect(await formular.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('12px')
+    const [prve, tretie] = await Promise.all([formular.getByLabel('Predvolená prirážka').boundingBox(), formular.getByLabel('Sadzba DPH').boundingBox()])
+    expect(Math.round(prve?.y ?? 0)).toBe(Math.round(tretie?.y ?? 1))
     await expect(formular.getByLabel('Sadzba DPH')).toHaveValue('23')
     // neplatná sadzba: hláška pri poli, focus naň, nič sa neuloží
     await formular.getByLabel('Sadzba DPH').fill('abc')
