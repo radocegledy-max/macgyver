@@ -1,0 +1,108 @@
+/**
+ * Názvy generovaných riadkov a krátky popis výskytu (docs/KONFIGURATOR-DYNAMICKY.md §3.4 „Sablona“).
+ *
+ * Čísla formátuje `fcislo` (bez `Intl`, rovnaké na serveri aj v prehliadači), malé písmená `toLowerCase()`
+ * (nikdy `toLocale*`). Texty sú presne ako v ukážke („Pokládka dlažby 60 × 60 cm – Kúpeľňa, WC“).
+ */
+import { fcislo } from '../format'
+import type { Cislo } from '../typy'
+import type { HodnotyVyskytu } from './podmienky'
+import { jeViditelny, platiPodmienkaVyskytu } from './podmienky'
+import type { Dlazdica, Sablona, TextyDefinicie } from './typy'
+
+/** Miestnosti výskytu pre text: názvy vybraných (existujúcich) miestností v poradí verzie a počet miestností verzie. */
+export type MiestnostiNazvu = { nazvy: readonly string[]; pocetVsetkych: number; vlastne: boolean }
+
+/**
+ * „Kúpeľňa, WC“ | „celý byt“ (všetky miestnosti, aspoň dve) | „Obývačka, Kuchyňa a 3 ďalšie“; bez miestností prázdne.
+ */
+export function textMiestnosti(nazvy: readonly string[], pocetVsetkych: number, texty: Pick<TextyDefinicie, 'vsetkyMiestnosti'>): string {
+  const n = nazvy.length
+  if (n === 0) return ''
+  if (n === pocetVsetkych && n > 1) return texty.vsetkyMiestnosti
+  if (n <= 3) return nazvy.join(', ')
+  const zvysok = n - 2
+  return `${nazvy[0]}, ${nazvy[1]} a ${zvysok} ${zvysok <= 4 ? 'ďalšie' : 'ďalších'}`
+}
+
+/** Text miestností výskytu so zdrojom miestnosti: vlastné množstvo, miestnosti alebo „bez miestnosti“. */
+export function kdeVyskytu(m: MiestnostiNazvu, texty: TextyDefinicie): string {
+  if (m.vlastne) return texty.vlastneMnozstvo
+  return textMiestnosti(m.nazvy, m.pocetVsetkych, texty) || texty.bezMiestnosti
+}
+
+/** „5,20 × 2,60 m“ */
+export function textRozmeru(r: { dlzka: Cislo; vyska: Cislo }): string {
+  return `${fcislo(r.dlzka, 2, 2)} × ${fcislo(r.vyska, 2, 2)} m`
+}
+
+export type KontextNazvu = {
+  dlazdica: Dlazdica
+  hodnoty: HodnotyVyskytu
+  texty: TextyDefinicie
+  /** miestnosti výskytu (iba zdroj miestnosti), inak null */
+  miestnosti: MiestnostiNazvu | null
+  /** rozmer výskytu (iba zdroj rozmer), inak null */
+  rozmer: { dlzka: Cislo; vyska: Cislo } | null
+}
+
+/** Text parametra v názve (skrytý parameter, prázdny text a farba = nič). */
+function textParametra(k: KontextNazvu, id: string, tvar: 'nazov' | 'male', vynechatNeutralnu: boolean): string {
+  const p = k.dlazdica.parametre.find((x) => x.id === id)
+  if (!p || !jeViditelny(p, k.hodnoty)) return ''
+  const h = k.hodnoty[id]
+  let text = ''
+  if (h?.typ === 'volba') {
+    if (h.volba === null || (vynechatNeutralnu && h.volba.neutralna)) return ''
+    text = h.volba.nazovVRiadku ?? h.volba.nazov
+  } else if (h?.typ === 'prepinac') {
+    text = h.hodnota && p.typ === 'prepinac' ? p.kratko : ''
+  } else if (h?.typ === 'cislo') {
+    text = fcislo(h.hodnota, 0, 2)
+  } else if (h?.typ === 'text') {
+    text = h.hodnota.trim()
+  }
+  return tvar === 'male' ? text.toLowerCase() : text
+}
+
+/** Názov riadku zo šablóny. */
+export function nazovZoSablony(sablona: Sablona, k: KontextNazvu): string {
+  let out = ''
+  for (const c of sablona) {
+    if (typeof c === 'string') {
+      out += c
+    } else if ('parameter' in c) {
+      const t = textParametra(k, c.parameter, c.tvar, c.vynechatNeutralnu)
+      if (t) out += c.predpona + t
+    } else if ('miestnosti' in c) {
+      if (k.miestnosti) out += ' – ' + kdeVyskytu(k.miestnosti, k.texty)
+    } else if ('rozmer' in c) {
+      if (k.rozmer) out += ', ' + textRozmeru(k.rozmer)
+    } else if (platiPodmienkaVyskytu(c.ak, k.hodnoty)) {
+      out += c.text
+    }
+  }
+  return out
+}
+
+/**
+ * Krátky popis výskytu: nie neutrálne voľby viditeľných parametrov (krátky text, inak názov), zapnuté prepínače,
+ * vyplnené texty, rozmer a miestnosti; „ · “ medzi nimi. Bez ničoho názov dlaždice.
+ */
+export function kratkyPopis(k: KontextNazvu): string {
+  const casti: string[] = []
+  for (const p of k.dlazdica.parametre) {
+    if (!jeViditelny(p, k.hodnoty)) continue
+    const h = k.hodnoty[p.id]
+    if (h?.typ === 'volba') {
+      if (h.volba && !h.volba.neutralna) casti.push(h.volba.kratko ?? h.volba.nazov)
+    } else if (h?.typ === 'prepinac') {
+      if (h.hodnota && p.typ === 'prepinac') casti.push(p.kratko)
+    } else if (h?.typ === 'text') {
+      if (h.hodnota.trim()) casti.push(h.hodnota.trim())
+    }
+  }
+  if (k.rozmer) casti.push(textRozmeru(k.rozmer))
+  if (k.miestnosti) casti.push(kdeVyskytu(k.miestnosti, k.texty))
+  return casti.join(' · ') || k.dlazdica.nazov
+}

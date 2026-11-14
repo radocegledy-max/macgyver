@@ -13,6 +13,7 @@ import { vypocet } from './polozka'
 import type {
   Cislo,
   Modul,
+  Suma,
   StavModulu,
   Upozornenie,
   VyhodnoteneVymery,
@@ -138,4 +139,18 @@ export function vypocitajModul(modul: Modul, kontext: KontextModulu): VysledokMo
     upozornenia,
     stav: stav(modul.zapnuty, celok, upozornenia),
   }
+}
+
+/**
+ * Súčet vybraných riadkov modulu (suma výskytu, dlaždice, kroku v dynamickom konfigurátore): predaj alebo náklad
+ * riadkov, ktoré vstupujú do súčtov (`vSucte`), bez zaokrúhlenia riadkov – zaokrúhli sa až súčet (ROUND_HALF_UP).
+ * Neznáme id sa ignoruje.
+ */
+export function sucetRiadkov(ids: readonly string[], vysledok: VysledokModulu, pole: 'predaj' | 'nakup' = 'predaj'): Suma {
+  let s = NULA
+  for (const id of ids) {
+    const p = vysledok.polozky[id]
+    if (p?.vSucte) s = s.plus(d(p[pole] as Cislo))
+  }
+  return suma(s)
 }
