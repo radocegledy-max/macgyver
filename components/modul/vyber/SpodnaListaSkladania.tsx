@@ -72,8 +72,9 @@ export function SpodnaListaSkladania() {
       popisStavu="V tomto konfigurátore"
       spat={cin(nav.spat, undefined, 'spat-kroku')}
       stav={stav}
-      // dlhý názov (ďalší konfigurátor) sa skráti bodkami – celý ostáva v prístupnom názve
-      dalej={cin(nav.dalej, <span className="max-w-[18rem] truncate md:max-w-[22rem]">{dalej}</span>, 'dalej-kroku')}
+      // dlhý názov (ďalší konfigurátor) sa skráti bodkami – celý ostáva v prístupnom názve; na mobile užší, aby sa
+      // tlačidlo vedľa Späť zmestilo (min. šírka tlačidla = šírka textu)
+      dalej={cin(nav.dalej, <span className="max-w-[11rem] truncate md:max-w-[22rem]">{dalej}</span>, 'dalej-kroku')}
     />
   )
 }

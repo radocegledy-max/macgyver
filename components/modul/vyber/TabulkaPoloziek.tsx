@@ -424,9 +424,9 @@ function RiadokPolozky({ polozka: p, katalog, ine = false, mimo = null, ciel, po
                 ) : null}
               </>
             ) : upravy && katalog && ciel ? (
-              <Button variant="pridat" size="sm" data-rz="pridat" onClick={() => akcie.pridajZCennika(ciel, katalog)} className="px-3.5">
-                <span aria-hidden="true">+</span>
-                Pridať<span className="sr-only"> {nazov}</span>
+              // predloha: „+ Pridať“ 14 px / 800, odsadenie 14 px; prístupný názov s názvom položky („Pridať Dlažba“)
+              <Button variant="pridat" data-rz="pridat" aria-label={`Pridať ${nazov}`} onClick={() => akcie.pridajZCennika(ciel, katalog)} className="px-3.5">
+                + Pridať
               </Button>
             ) : null}
           </span>

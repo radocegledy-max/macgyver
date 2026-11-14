@@ -374,6 +374,8 @@ test('bodka nálezu na záložke sekcie s upozornením; „bez ceny“ v lište 
   // vzorová zákazka: Práce murárske majú položku bez ceny, Práce búracie nič
   await expect(zalozka(page, 'Práce murárske')).toHaveAccessibleName(/^Práce murárske \d+ – nález asistenta$/)
   await expect(zalozka(page, 'Práce búracie')).toHaveAccessibleName(/^Práce búracie \d+$/)
+  // skrytý text bodky („– nález asistenta“) ostáva v posúvanom riadku záložiek – stránka nepretečie ani na mobile
+  await bezPretecenia(page)
   await spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') }).click()
   await expect(page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()).toBeFocused()
   await expect(aktivnaZalozka(page)).toHaveAccessibleName(/nález asistenta$/)
