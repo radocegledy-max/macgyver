@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useId, useMemo } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
@@ -246,8 +246,10 @@ export function KruhKroku({ cislo, stav, className }: { cislo: CisloKroku; stav:
 }
 
 /**
- * Zapnuté konfigurátory pod krokom Skladanie (v poradí zákazky): číslo, názov, vpravo predaj bez DPH alebo „—“ (bez
- * položiek); aktuálny zvýraznený. Dlhý zoznam sa posúva vo vlastnom boxe (panel ostáva celý viditeľný).
+ * Zapnuté konfigurátory pod krokom Skladanie (v poradí zákazky): číslo, názov na jednom riadku (skrátený bodkami, celý
+ * v `title` a v prístupnom názve), vpravo predaj bez DPH (12 px, tabulárne číslice) alebo „—“ (bez položiek); aktuálny
+ * zvýraznený a po otvorení posunutý do výhľadu. Dlhý zoznam sa posúva vo vlastnom boxe (panel ostáva celý viditeľný),
+ * kým nie je na konci, spodok boxu jemne prechádza do farby panela.
  */
 function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
@@ -255,34 +257,70 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const sumy = useVysledok((v) => Object.fromEntries(Object.entries(v.moduly).map(([kod, m]) => [kod, m.pocetPoloziek > 0 ? m.predaj.zaokruhlene : null])), plytkoRovnake)
   const zapnute = useMemo(() => zapnuteKonfiguratory(moduly, poradie), [moduly, poradie])
   const aktualny = krokPodlaTrasy(cesta) === 3 ? decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '') : null
+  const zoznam = useRef<HTMLUListElement>(null)
+  // pod zoznamom ešte niečo je (prechod do farby panela) – po posune, zmene veľkosti a zmene zoznamu
+  const [dalsie, setDalsie] = useState(false)
+  useEffect(() => {
+    const z = zoznam.current
+    if (!z) return
+    const over = () => setDalsie(z.scrollTop + z.clientHeight < z.scrollHeight - 2)
+    over()
+    z.addEventListener('scroll', over, { passive: true })
+    const pozorovatel = new ResizeObserver(over)
+    pozorovatel.observe(z)
+    return () => {
+      z.removeEventListener('scroll', over)
+      pozorovatel.disconnect()
+    }
+  }, [zapnute.length])
+  // aktuálny konfigurátor do výhľadu (iba posun boxu, stránka sa nehýbe)
+  useEffect(() => {
+    const z = zoznam.current
+    const a = z?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!z || !a) return
+    // odkaz je v `relative` zozname – offsetTop je od jeho vrchu
+    const hore = a.offsetTop
+    if (hore < z.scrollTop || hore + a.offsetHeight > z.scrollTop + z.clientHeight) z.scrollTo({ top: Math.max(0, hore - (z.clientHeight - a.offsetHeight) / 2) })
+  }, [aktualny])
   if (zapnute.length === 0) return null
   return (
-    <ul aria-label="Zapnuté konfigurátory" data-rz="konfiguratory-panela" className="-mr-1 mb-1.5 ml-4 mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin]">
+    <ul
+      ref={zoznam}
+      aria-label="Zapnuté konfigurátory"
+      data-rz="konfiguratory-panela"
+      data-dalsie={dalsie || undefined}
+      className={cx(
+        'relative -mr-1 mb-1.5 ml-3 mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin]',
+        dalsie && '[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]',
+      )}
+    >
       {zapnute.map((kod) => {
         const modul = moduly.find((m) => m.kod === kod)
         const cislo = modulPodlaKodu(kod)?.cislo
         const suma = sumy[kod] ?? null
         const je = kod === aktualny
+        const nazov = modul?.nazov ?? kod
         return (
           <li key={kod} className="shrink-0">
             <Link
               href={TRASY.modul(kod)}
               aria-current={je ? 'page' : undefined}
               data-konfigurator={kod}
+              title={nazov}
               className={cx(
                 'flex min-h-11 items-center justify-between gap-2 rounded-xl py-1.5 pl-2.5 pr-2 text-[13px] font-semibold transition-colors duration-150',
                 FOCUS,
                 je ? 'bg-panel-aktivny text-white' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
               )}
             >
-              <span className="flex min-w-0 items-baseline gap-1.5" title={modul?.nazov ?? kod}>
-                {cislo !== undefined && <span className={cx('font-extrabold num', je ? 'text-panel-accent' : 'text-panel-ink-2')}>{cisloKonfiguratora(cislo)}</span>}
-                <span className="min-w-0 truncate">{modul?.nazov ?? kod}</span>
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                {cislo !== undefined && <span className={cx('shrink-0 font-extrabold num', je ? 'text-panel-accent' : 'text-panel-ink-2')}>{cisloKonfiguratora(cislo)}</span>}
+                <span className="min-w-0 truncate">{nazov}</span>
               </span>
               {suma !== null ? (
-                <span className="shrink-0 font-extrabold num">{eur(suma)}</span>
+                <span className="shrink-0 text-xs font-bold num">{eur(suma)}</span>
               ) : (
-                <span className="shrink-0 text-panel-ink-2">
+                <span className="shrink-0 text-xs text-panel-ink-2">
                   <span aria-hidden="true">—</span>
                   <span className="sr-only">bez položiek</span>
                 </span>

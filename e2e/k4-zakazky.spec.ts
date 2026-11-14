@@ -52,6 +52,15 @@ test('tabuľka: hlavička, riadok s názvom, číslom, štítkom stavu a sumou; 
   // box: biela plocha, polomer 12 px
   expect(await tabulka.evaluate((t) => getComputedStyle(t.closest('.rounded-card') as Element).borderRadius)).toBe('12px')
 
+  // Zákazky nemajú kontext – prázdny prvý riadok nie je, Hľadať stojí v riadku nadpisu vľavo od „Nová zákazka“
+  await expect(page.locator('[data-rz="riadok-ramu"]')).toHaveCount(0)
+  const nadpis = await page.getByRole('heading', { level: 1, name: 'Zákazky' }).boundingBox()
+  const hladat = await page.getByRole('button', { name: 'Hľadať' }).boundingBox()
+  const nova = await page.getByRole('button', { name: 'Nová zákazka', exact: true }).boundingBox()
+  expect(nadpis && hladat && nova && Math.abs(hladat.y + hladat.height / 2 - (nova.y + nova.height / 2)) < 2).toBe(true)
+  expect(nadpis && hladat && Math.abs(hladat.y + hladat.height / 2 - (nadpis.y + nadpis.height / 2)) < 8).toBe(true)
+  expect(hladat && nova && hladat.x + hladat.width <= nova.x).toBe(true)
+
   const vzor = riadokZakazky(page, 'VZOR – s klimatizáciami')
   await expect(vzor).toBeVisible()
   await expect(vzor.locator('[data-rz="popis-zakazky"]')).toHaveText(/^2026-001( · .+)?$/)

@@ -148,6 +148,32 @@ test('v zákazke: číslo a názov → údaje, kroky so stavom a údajom, konfig
   await expect(pasKrokov(page)).toHaveCount(0)
 })
 
+test('konfigurátory v paneli: názvy na jednom riadku (celý názov v title), aktuálny posunutý do výhľadu, prechod na spodku zoznamu', async ({ page }, testInfo) => {
+  test.skip(jeMobil(page), 'zoznam v zásuvke má ten istý prvok – overené od 1 024 px')
+  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
+  await otvorZakazku(page, id)
+  const panel = bocnyPanel(page)
+  const zoznam = panel.getByRole('list', { name: 'Zapnuté konfigurátory' })
+  for (const kod of ['zdravotechnika', 'elektroinstalacia', 'stavba-material']) {
+    const odkaz = konfiguratorVPaneli(panel, kod)
+    // jeden riadok: výška ako cieľ dotyku, nič sa nezalomilo; bežné názvy sa vojdú celé
+    expect((await odkaz.boundingBox())?.height ?? 99, kod).toBeLessThanOrEqual(46)
+    expect(await odkaz.locator('.truncate').evaluate((e) => e.scrollWidth <= e.clientWidth), kod).toBe(true)
+  }
+  await expect(konfiguratorVPaneli(panel, 'baterie-sanita-obklad-dlazba-radiatory')).toHaveAttribute('title', 'Batérie / sanita / obklad / dlažba / radiátory')
+  // zoznam pokračuje pod okrajom – jemný prechod do farby panela; na konci zoznamu zmizne
+  await expect(zoznam).toHaveAttribute('data-dalsie', 'true')
+  // posledný konfigurátor otvorený adresou je v dohľade boxu
+  await page.goto('/modul/rezijne-naklady')
+  await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
+  const posledny = konfiguratorVPaneli(panel, 'rezijne-naklady')
+  await expect(posledny).toHaveAttribute('aria-current', 'page')
+  const bz = await zoznam.boundingBox()
+  const bp = await posledny.boundingBox()
+  expect(bz && bp && bp.y >= bz.y - 1 && bp.y + bp.height <= bz.y + bz.height + 1).toBe(true)
+  await expect(zoznam).not.toHaveAttribute('data-dalsie', 'true')
+})
+
 test('spodná lišta na Výmerách: stav vľavo, Späť → krok 1, Ďalej → Skladanie; prilepená, nič neprekrýva', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id, 2)

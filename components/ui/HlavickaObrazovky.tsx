@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { RiadokRamu } from '@/components/ram/RiadokRamu'
+import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 
 export type HlavickaObrazovkyProps = {
   /**
@@ -20,9 +20,11 @@ export type HlavickaObrazovkyProps = {
 }
 
 /**
- * Hlavička obrazovky Vzhľadu B (§3, predloha): **prvý riadok obsahu** (`RiadokRamu` – tichý kontext vľavo; Asistent,
- * Vrátiť zmenu a Hľadať vpravo), pod ním nadpis 30 px / 800 a jedna veta. Akcie (najviac jedno hlavné tlačidlo) stoja
- * vpravo od nadpisu. Mimo rámu aplikácie (prihlásenie, 404) prvý riadok nie je – iba nadpis a veta.
+ * Hlavička obrazovky Vzhľadu B (§3, predloha): **prvý riadok obsahu** (tichý kontext vľavo; Asistent, Vrátiť zmenu
+ * a Hľadať vpravo), pod ním nadpis 30 px / 800 a jedna veta. Akcie (najviac jedno hlavné tlačidlo) stoja vpravo od
+ * nadpisu. Obrazovka bez kontextu (ani `nadtitul`, ani kontext podľa trasy – Zákazky) prázdny prvý riadok nemá:
+ * nástroje rámu sú v riadku nadpisu vľavo od akcií. Mimo rámu aplikácie (prihlásenie, 404) nástroje nie sú – iba
+ * nadpis a veta. Rozloženie robí `HlavickaRamu` (components/ram/RiadokRamu).
  *
  * ```tsx
  * <HlavickaObrazovky nadpis="Čo sa bude v tejto zákazke robiť?" popis="Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr." />
@@ -31,25 +33,14 @@ export type HlavickaObrazovkyProps = {
  * ```
  */
 export function HlavickaObrazovky({ nadtitul, nadpis, popis, akcie, id, className }: HlavickaObrazovkyProps) {
-  const text = (
-    <div className="min-w-0">
-      <h1 id={id} className="text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">
-        {nadpis}
-      </h1>
-      {popis && <p className="mt-1.5 text-base font-medium text-ink-2">{popis}</p>}
-    </div>
-  )
   return (
-    <header className={className}>
-      <RiadokRamu kontext={nadtitul} />
-      {akcie ? (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          {text}
-          <div className="flex flex-wrap items-center gap-2">{akcie}</div>
-        </div>
-      ) : (
-        <div className="mt-1">{text}</div>
-      )}
-    </header>
+    <HlavickaRamu kontext={nadtitul} akcie={akcie} className={className}>
+      <div className="min-w-0">
+        <h1 id={id} className="text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">
+          {nadpis}
+        </h1>
+        {popis && <p className="mt-1.5 text-base font-medium text-ink-2">{popis}</p>}
+      </div>
+    </HlavickaRamu>
   )
 }

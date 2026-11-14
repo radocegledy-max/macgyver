@@ -34,12 +34,75 @@ const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
 export function RiadokRamu({ kontext, className }: { kontext?: ReactNode; className?: string }) {
   const vRame = useVRame()
   if (!vRame) return kontext ? <div className={cx('mb-1 text-[13px] font-medium text-ink-2', className)}>{kontext}</div> : null
+  // textový kontext (aj podľa trasy) ostáva v jednom riadku s nástrojmi a skráti sa bodkami; bohatý (odkazy) sa
+  // radšej zalomí nad nástroje – nič sa neprekrýva
+  const text = kontext === undefined || typeof kontext === 'string'
   return (
     <div data-rz="riadok-ramu" className={cx('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
-      <div data-rz="kontext" className="min-w-0 text-[13px] font-medium text-ink-2">
-        {kontext ?? <KontextZTrasy />}
+      <div data-rz="kontext" className={cx('min-w-0 text-[13px] font-medium text-ink-2', text && 'flex-[1_1_0%]')}>
+        {kontext === undefined ? <KontextZTrasy /> : typeof kontext === 'string' ? <TextKontextu text={kontext} /> : kontext}
       </div>
       <NastrojeRamu />
+    </div>
+  )
+}
+
+/** Textový kontext na jeden riadok – pri nedostatku miesta skrátený bodkami, celý v `title`. */
+function TextKontextu({ text }: { text: string }) {
+  return (
+    <span className="block truncate" title={text}>
+      {text}
+    </span>
+  )
+}
+
+/**
+ * Hlavička obrazovky v ráme (kreslí ju `HlavickaObrazovky`): s kontextom prvý riadok (kontext vľavo, nástroje vpravo)
+ * a pod ním nadpis s akciami; **bez kontextu** (Zákazky – trasa kontext nemá a obrazovka ho nedala) prázdny prvý riadok
+ * nevzniká – nástroje rámu (Hľadať …) stoja v riadku nadpisu vľavo od akcií obrazovky („Nová zákazka“). Mimo rámu
+ * (prihlásenie, 404) iba kontext ako tichý riadok, nadpis a akcie.
+ */
+export function HlavickaRamu({ kontext, akcie, className, children }: { kontext?: ReactNode; akcie?: ReactNode; className?: string; children: ReactNode }) {
+  const vRame = useVRame()
+  if (vRame) return <HlavickaVRame kontext={kontext} akcie={akcie} className={className}>{children}</HlavickaVRame>
+  return (
+    <header className={className}>
+      <RiadokRamu kontext={kontext} />
+      <RiadokNadpisu akcie={akcie}>{children}</RiadokNadpisu>
+    </header>
+  )
+}
+
+function HlavickaVRame({ kontext, akcie, className, children }: { kontext?: ReactNode; akcie?: ReactNode; className?: string; children: ReactNode }) {
+  const cesta = usePathname()
+  const bezKontextu = (kontext === undefined || kontext === null || kontext === '') && kontextTrasy(cesta) === ''
+  if (bezKontextu)
+    return (
+      <header className={className}>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          {children}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <NastrojeRamu />
+            {akcie}
+          </div>
+        </div>
+      </header>
+    )
+  return (
+    <header className={className}>
+      <RiadokRamu kontext={kontext ?? undefined} />
+      <RiadokNadpisu akcie={akcie}>{children}</RiadokNadpisu>
+    </header>
+  )
+}
+
+/** Nadpis (a veta) a vpravo od neho akcie obrazovky; na mobile sa akcie zalomia pod nadpis. */
+function RiadokNadpisu({ akcie, children }: { akcie?: ReactNode; children: ReactNode }) {
+  if (!akcie) return <div className="mt-1">{children}</div>
+  return (
+    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      {children}
+      <div className="flex flex-wrap items-center gap-2">{akcie}</div>
     </div>
   )
 }
@@ -51,7 +114,7 @@ function KontextZTrasy() {
   if (krokPodlaTrasy(cesta) === 3 && zakazka) return <KontextSkladania cesta={cesta} />
   const kluc = klucZCesty(cesta)
   const skupina = kluc ? SKUPINY_SPRAVY.find((s) => s.kluc === obrazovkaSpravy(kluc as KlucSpravy).skupina)?.nazov : null
-  return <>{kontextTrasy(cesta, { skupinaSpravy: skupina ?? null })}</>
+  return <TextKontextu text={kontextTrasy(cesta, { skupinaSpravy: skupina ?? null })} />
 }
 
 function KontextSkladania({ cesta }: { cesta: string }) {
@@ -59,7 +122,7 @@ function KontextSkladania({ cesta }: { cesta: string }) {
   const poradie = useVysledok((v) => v.poradieModulov)
   const zapnute = zapnuteKonfiguratory(moduly, poradie)
   const kod = decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '')
-  return <>{kontextTrasy(cesta, { konfigurator: { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length } })}</>
+  return <TextKontextu text={kontextTrasy(cesta, { konfigurator: { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length } })} />
 }
 
 /**
