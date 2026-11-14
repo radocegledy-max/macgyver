@@ -82,7 +82,21 @@ konfigurátory podľa obsahu. Čo uvidí používateľ po nasadení:
   „MacGuyver“ (existujúce záznamy „Rozpočet“ fungujú ďalej – kód sa neoveruje podľa názvu).
 Návrat na vydanie pred k4: staré vydanie s migráciou 0012 funguje (stĺpec ostáva), iba nová prázdna zákazka v ňom
 začne bez zapnutých konfigurátorov; ak to vadí, administrátor v starej Správe zapne „Zapnutý v novej zákazke“, databázu
-obnovovať netreba.
+obnovovať netreba. (Písmo Inter a vzhľad opísaný vyššie nahradilo kolo k5.)
+
+**Kolo k5 (Vzhľad B – profesionálny nástroj s bočným panelom, `docs/VZHLAD-B.md`):** mení sa iba rozhranie. **Bez
+migrácie** (posledná ostáva 0012), bez novej premennej v `.env` a bez novej závislosti. Písmo Manrope je v repozitári
+(`app/pisma`) a build ho pribalí do `/_next/static` – aplikácia nevolá cudzie domény (CSP sa nemení). Čo uvidí
+používateľ po nasadení:
+- Vľavo tmavý bočný panel namiesto hornej lišty: mimo zákazky Zákazky a Správa (s obrazovkami Správy v troch
+  skupinách), v zákazke štyri kroky, vybrané konfigurátory so sumou, dole Zákazka spolu a ponuka účtu. Pod 1 024 px
+  tmavá horná lišta s tlačidlom ponuky (zásuvka) a pásom krokov. Vrátiť zmenu, Hľadať a v skladaní Asistent sú
+  v prvom riadku obsahu.
+- Skladanie: nadpis = názov konfigurátora, záložky sekcií a tabuľka položiek so zaškrtnutím, poľom množstva
+  a ceruzkou Upraviť (karty položiek a prehľad krokov zanikli); dole „Ďalej: <čo nasleduje>“.
+- Zákazky, Ponuka, Údaje zákazky a Správa ako tabuľky a boxy; Jednotky a miestnosti ako záložky. Písmo Manrope,
+  plocha `#F6F7FB`, akcent `#5B5BF0`. PDF ponuky vyzerá ako doteraz.
+Návrat na vydanie pred k5: `scripts/navrat.sh <vydanie>` – databázu obnovovať netreba (k5 ju nemení).
 
 Nasadenie je bez výpadku: nginx má oba porty a na zastavený slot dostane „connection refused“, takže požiadavku hneď pošle na druhý. Ak nové vydanie nenabehne, starý slot beží ďalej a skript skončí chybou.
 
@@ -119,7 +133,7 @@ corepack pnpm vytvor-admina <e-mail> "<Meno Priezvisko>"
 
 Po zmene `.env` reštartuj bežiaci slot: `systemctl restart macguyver@$(cat /srv/macguyver/aktivny-slot)` (pár sekúnd ukazuje doména stránku údržby).
 
-Údaje firmy do PDF, sadzba DPH, prirážky, limity AI a používatelia sa spravujú v aplikácii v **Nastaveniach** (iba rola Admin).
+Údaje firmy do PDF, sadzba DPH, prirážky, limity AI a používatelia sa spravujú v aplikácii v **Správe** (Firma a ponuka, Ceny a prirážky, AI, Používatelia – zapisuje iba rola Admin).
 
 ## 5. Zálohy a obnova
 
@@ -168,11 +182,13 @@ Služba sa pri páde sama reštartuje (`Restart=always`) a po reštarte servera 
 | Hestia prestavala domény (aktualizácia) a doména nejde | over, že šablóny existujú: `ls /usr/local/hestia/data/templates/web/nginx/macguyver.*`; ak nie: `cp deploy/hestia/macguyver.{tpl,stpl} /usr/local/hestia/data/templates/web/nginx/ && v-change-web-domain-proxy-tpl obrazkovo macguyver.napadovo.sk macguyver "" yes` |
 | Chýba stránka údržby | `cp deploy/hestia/udrzba.html /home/obrazkovo/web/macguyver.napadovo.sk/public_html/` |
 | PDF sa nevytvorí | `journalctl -u 'macguyver@*' \| grep 'PDF:'`; over `ls /srv/macguyver/browsers` |
-| Admin zabudol heslo | iný admin mu ho obnoví v Nastavenia › Používatelia; ak iný nie je, spusti na serveri `corepack pnpm obnov-heslo <e-mail>` – vypíše nové dočasné heslo (raz), zruší jeho prihlásenia a pri prihlásení vyžiada zmenu hesla |
+| Admin zabudol heslo | iný admin mu ho obnoví v Správa › Používatelia (⋯ pri používateľovi → Resetovať heslo); ak iný nie je, spusti na serveri `corepack pnpm obnov-heslo <e-mail>` – vypíše nové dočasné heslo (raz), zruší jeho prihlásenia a pri prihlásení vyžiada zmenu hesla |
 
 ## 8. Vývoj na tomto serveri
 
-Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`).
+Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`). Pomocníci E2E sú v `e2e/priprava/k4*.ts` (`k4.ts` rám, `k4-kroky12.ts`, `k4-skladanie.ts`, `k4-ponuka.ts`, `k4-sprava.ts`, `k4-nastavenia.ts`).
+
+**Pozor – testovacia databáza `DATABASE_URL_TEST` je jedna:** Vitest projekt `databaza` (`*.db.test.ts`, spúšťa ho aj `corepack pnpm test` a kontroly v `scripts/deploy.sh`) ju pred behom vymaže a zmigruje. Nespúšťajte ho súbežne s E2E (ani s `scripts/server/overenie-vydania.sh`) nad tou istou databázou; po ňom znova spustite prípravu E2E – urobí ju každý nový beh Playwrightu (`e2e/priprava/globalna-priprava.ts`: používatelia troch rol, vzorová zákazka, Správa, prihlásenia).
 
 GitHub Actions nie sú zapojené: repozitár nemá vzdialený pôvod a nasadzuje sa priamo zo servera skriptom, ktorý robí tie isté kontroly. Ak pribudne vzdialený repozitár, `scripts/deploy.sh` si pred nasadením sám stiahne zmeny (`git pull --ff-only`).
 
