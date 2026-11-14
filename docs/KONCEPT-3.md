@@ -86,9 +86,10 @@ Otázka **„Čo sa bude v tejto zákazke robiť?“**, veta „Vyberte konfigur
 Nová prázdna zákazka má **nič vybrané** (nastavenie Správy „Predvybraný v novej zákazke“, predvolene nie –
 migrácia 0012). Dlaždice 18 konfigurátorov v štyroch tichých skupinách (ilustrácia 72 px, názov; vybraná = modrý rámik 2 px, plocha
 `#F3F5FF`, fajka vpravo hore; pod názvom tichý počet „5 položiek“, ak nejaké má). Výber = zapnutie modulu v zákazke
-(`zapnuty`); vypnutie modulu s položkami sa spýta (položky ostanú, len nepôjdu do ponuky). Poradie a skrytie dlaždíc
-zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej** (od Vzhľadu B „Ďalej: Výmery“, bez výberu
-neaktívne; vzhľad dlaždíc – VZHLAD-B §4.2, §6).
+(`zapnuty`); vypnutie je okamžité, bez otázky (položky ostanú, len nepôjdu do ponuky; pri module s položkami oznam
+s **Vrátiť** – VZHLAD-B §6). Poradie a skrytie dlaždíc zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“,
+od dvoch vybraných tiché **Zrušiť výber** (vypne všetky naraz, jeden krok Vrátiť zmenu), **Ďalej** (od Vzhľadu B
+„Ďalej: Výmery“, bez výberu neaktívne; vzhľad dlaždíc – VZHLAD-B §4.2, §6).
 
 ### 4.3 Krok 2 – Výmery (`/vymery`)
 Otázka **„Aké sú výmery bytu?“**, veta „Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.“

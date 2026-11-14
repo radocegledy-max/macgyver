@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { SpodnaLista, type CinListy } from '@/components/ram/SpodnaLista'
+import { ODKAZ_STAVU as ODKAZ, SpodnaLista, type CinListy } from '@/components/ram/SpodnaLista'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { eur, NB, pct } from '@/lib/kalkulacia'
@@ -10,9 +10,6 @@ import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { MarkupControl } from '../MarkupControl'
 import { UpozorneniePrirazky } from '../UpozorneniePrirazky'
-
-/** Tichý odkaz v riadku stavu (skok na položku bez ceny, prirážka): cieľ dotyku 44 px bez zvýšenia riadku. */
-const ODKAZ = '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 align-baseline font-semibold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
 
 /**
  * Spodná lišta skladania (Vzhľad B §4.4, predloha `footer`): vľavo „V tomto konfigurátore **2 položky** · **479,02 €**“

@@ -23,16 +23,18 @@ import {
   krok1,
   nastavDlazdiceVSprave,
   nastavZapnuteModuly,
-  potvrdenieVypnutia,
+  oznamVypnutia,
   vybraneDlazdice,
   zapnuteModuly,
+  zrusitVyber,
 } from './priprava/k4-kroky12'
 
 /**
  * Krok 1 zákazky – Konfigurátory (Vzhľad B §4.2, Koncept 3 §4.2): otázka, dlaždice v štyroch skupinách so štítkom
- * skupiny, výber = zapnutie konfigurátora (operácia, Vrátiť zmenu), potvrdenie pri konfigurátore s položkami, poradie
- * a skrytie zo Správy, nová zákazka, žiadny výber, Čitateľ, odoslaná verzia, klávesnica, mriežka (dlhé názvy najviac
- * na dva riadky) a 390 px. Zákazky z testu sa po ňom zmažú.
+ * skupiny, výber = zapnutie konfigurátora (operácia, Vrátiť zmenu), vypnutie bez otázky s oznamom a „Vrátiť“ pri
+ * konfigurátore s položkami, „Zrušiť výber“ (jeden krok histórie), poradie a skrytie zo Správy, nová zákazka, žiadny
+ * výber, Čitateľ, odoslaná verzia, klávesnica, mriežka (dlhé názvy najviac na dva riadky) a 390 px. Zákazky z testu
+ * sa po ňom zmažú.
  */
 
 const ZAKLAD = 'K4 krok 1'
@@ -68,6 +70,9 @@ test('otázka, štyri skupiny so štítkom, dlaždice s počtom položiek bez pe
 
   const s = spodnaLista(page)
   await expect(s.stav).toHaveText(/^Vybrané:\s18\skonfigurátorov$/)
+  // tiché „Zrušiť výber“ za stavom (mimo jeho živej oblasti), bez oznamu
+  await expect(zrusitVyber(page)).toBeVisible()
+  await expect(oznamVypnutia(page).oznam).toHaveText('')
   await expect(s.lista.getByRole('link', { name: 'Zákazky' })).toHaveAttribute('href', '/zakazky')
   await expect(s.dalej).toHaveText('Ďalej: Výmery')
   await expect(s.dalej).toHaveAttribute('href', '/vymery')
@@ -89,10 +94,11 @@ test('klik iba vyberá a ruší výber (nenaviguje); počet v lište; Vrátiť z
   await expect(dlazdica(page, 'Okná')).toHaveAttribute('aria-pressed', 'true')
   await expect(page).toHaveURL(/\/$/)
   await expect(s.stav).toHaveText(/^Vybrané:\s3\skonfigurátory$/)
-  // bez položiek sa zrušenie výberu nepýta
+  // bez položiek: samotné prepnutie, bez otázky aj bez oznamu
   await dlazdica(page, 'Podlaha').click()
-  await expect(potvrdenieVypnutia(page)).toHaveCount(0)
   await expect(dlazdica(page, 'Podlaha')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(oznamVypnutia(page).oznam).toHaveText('')
   await expect(s.stav).toHaveText(/^Vybrané:\s2\skonfigurátory$/)
   await cakajNaUlozenie(page)
   expect(await zapnuteModuly(id)).toEqual(['okna', 'dvere'])
@@ -133,43 +139,119 @@ test('bez výberu: výzva v lište a Ďalej neaktívne (aj na Výmerách); po v�
   await cakajNaUlozenie(page)
 })
 
-test('konfigurátor s položkami: zrušenie výberu sa spýta (Nechať zapnutý / Esc / Vypnúť), focus späť na dlaždicu', async ({ page }, testInfo) => {
+test('konfigurátor s položkami: vypnutie hneď, bez otázky; oznam s Vrátiť (focus späť na dlaždicu), Ctrl Z', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
   const podlaha = dlazdica(page, 'Podlaha')
-  const d = potvrdenieVypnutia(page)
+  const o = oznamVypnutia(page)
+  const s = spodnaLista(page)
 
   await podlaha.click()
-  await expect(d).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Vypnúť konfigurátor Podlaha?' })).toBeVisible()
-  await expect(d).toContainText(/Konfigurátor má 4\spoložky\. Ostanú v zákazke, len nepôjdu do ponuky\./)
-  await expect(d.getByRole('button', { name: 'Vypnúť' })).toBeFocused()
-  await d.getByRole('button', { name: 'Nechať zapnutý' }).click()
-  await expect(d).toHaveCount(0)
-  await expect(podlaha).toHaveAttribute('aria-pressed', 'true')
-  await expect(podlaha).toBeFocused()
-
-  // klávesnicou: Medzera otvorí potvrdenie, Esc ho zavrie bez zmeny
-  await page.keyboard.press('Space')
-  await expect(d).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(d).toHaveCount(0)
-  await expect(podlaha).toHaveAttribute('aria-pressed', 'true')
-  await expect(podlaha).toBeFocused()
-
-  await podlaha.click()
-  await d.getByRole('button', { name: 'Vypnúť' }).click()
   await expect(podlaha).toHaveAttribute('aria-pressed', 'false')
-  // položky ostali v zákazke
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(podlaha).toBeFocused()
+  // položky ostali v zákazke – oznam to povie, dlaždica ich počíta ďalej
+  await expect(o.text).toHaveText(/^Konfigurátor Podlaha je vypnutý · 4\spoložky ostávajú uložené$/)
+  await expect(o.oznam.getByRole('status')).toContainText('Konfigurátor Podlaha je vypnutý')
   await expect(podlaha).toContainText(/4\spoložky/)
-  await expect(spodnaLista(page).stav).toHaveText(/^Vybrané:\s17\skonfigurátorov$/)
+  await expect(s.stav).toHaveText(/^Vybrané:\s17\skonfigurátorov$/)
   await cakajNaUlozenie(page)
   expect(await zapnuteModuly(id)).not.toContain('podlaha')
-  // Ctrl Z mimo poľa vráti vypnutie
-  await page.keyboard.press('Control+z')
+
+  // Vrátiť: konfigurátor je späť vo výbere, oznam zmizne, focus na dlaždicu
+  await o.vratit.click()
   await expect(podlaha).toHaveAttribute('aria-pressed', 'true')
+  await expect(o.oznam).toHaveText('')
+  await expect(podlaha).toBeFocused()
+  await expect(s.stav).toHaveText(/^Vybrané:\s18\skonfigurátorov$/)
   await cakajNaUlozenie(page)
   expect(await zapnuteModuly(id)).toContain('podlaha')
+
+  // ďalšie prepnutie oznam nahradí; zapnutie ho zavrie
+  await podlaha.click()
+  await dlazdica(page, 'Kamenárstvo').click()
+  await expect(o.text).toHaveText(/^Konfigurátor Kamenárstvo je vypnutý · 1\spoložka ostáva uložená$/)
+  await dlazdica(page, 'Kamenárstvo').click()
+  await expect(o.oznam).toHaveText('')
+  await expect(podlaha).toHaveAttribute('aria-pressed', 'false')
+  await podlaha.click()
+
+  // klávesnicou: Medzera vypne hneď; Ctrl Z mimo poľa vypnutie vráti a oznam zmizne
+  await podlaha.focus()
+  await page.keyboard.press('Space')
+  await expect(podlaha).toHaveAttribute('aria-pressed', 'false')
+  await expect(o.vratit).toBeVisible()
+  await cakajNaUlozenie(page)
+  expect(await zapnuteModuly(id)).not.toContain('podlaha')
+  await page.keyboard.press('Control+z')
+  await expect(podlaha).toHaveAttribute('aria-pressed', 'true')
+  await expect(o.oznam).toHaveText('')
+  await cakajNaUlozenie(page)
+  expect(await zapnuteModuly(id)).toHaveLength(18)
+})
+
+test('Zrušiť výber: vypne všetky naraz bez otázky, položky ostanú; jedno Vrátiť zmenu aj Vrátiť v ozname vráti všetkých', async ({ page }, testInfo) => {
+  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
+  await otvorZakazku(page, id)
+  const s = spodnaLista(page)
+  const o = oznamVypnutia(page)
+  const vsetky = await kodyDlazdic(page)
+
+  // klávesnicou (klik Playwrightu by stránku sám posunul k lište): focus bez posunu, Enter
+  await zrusitVyber(page).evaluate((el) => el.focus({ preventScroll: true }))
+  const posun = await page.evaluate(() => window.scrollY)
+  await page.keyboard.press('Enter')
+  await expect(s.stav).toHaveText('Vyberte aspoň jeden konfigurátor')
+  expect(await vybraneDlazdice(page)).toEqual([])
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(s.dalej).toBeDisabled()
+  // odkaz zmizol (nič nie je vybrané) – focus na Vrátiť v ozname
+  await expect(zrusitVyber(page)).toHaveCount(0)
+  await expect(o.text).toHaveText('Výber zrušený · položky ostávajú uložené')
+  await expect(o.vratit).toBeFocused()
+  // focus v lepenej lište stránku neodroluje
+  expect(await page.evaluate(() => window.scrollY)).toBe(posun)
+  await expect(dlazdica(page, 'Stavba – práca')).toContainText(/51\spoložiek/)
+  if (testInfo.project.name === 'mobil-390') {
+    // 390 px: lišta s oznamom sa nerozbije, oznam aj tlačidlá sú celé v okne
+    await bezPretecenia(page)
+    const okno = page.viewportSize()
+    for (const prvok of [o.vratit, s.dalej, s.lista]) {
+      const b = await prvok.boundingBox()
+      expect(b && okno && b.x >= 0 && b.x + b.width <= okno.width && b.y + b.height <= okno.height + 1).toBe(true)
+    }
+  }
+  await cakajNaUlozenie(page)
+  expect(await zapnuteModuly(id)).toEqual([])
+
+  // jedno Vrátiť zmenu (jeden krok histórie) vráti všetkých; oznam zmizne
+  await vratitZmenu(page).click()
+  await expect(s.stav).toHaveText(/^Vybrané:\s18\skonfigurátorov$/)
+  expect(await vybraneDlazdice(page)).toEqual(vsetky)
+  await expect(o.oznam).toHaveText('')
+  await cakajNaUlozenie(page)
+  expect(await zapnuteModuly(id)).toHaveLength(18)
+
+  // Vrátiť v ozname tiež vráti všetkých; focus späť na „Zrušiť výber“
+  await zrusitVyber(page).click()
+  await expect(o.vratit).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(s.stav).toHaveText(/^Vybrané:\s18\skonfigurátorov$/)
+  expect(await vybraneDlazdice(page)).toEqual(vsetky)
+  await expect(o.oznam).toHaveText('')
+  await expect(zrusitVyber(page)).toBeFocused()
+  await cakajNaUlozenie(page)
+  expect(await zapnuteModuly(id)).toHaveLength(18)
+
+  // pri jednom vybranom odkaz nie je; pri dvoch znova je
+  await nastavZapnuteModuly(id, ['podlaha'])
+  await page.reload()
+  await pockajNaHydrataciu(page)
+  await expect(s.stav).toHaveText(/^Vybrané:\s1\skonfigurátor$/)
+  await expect(zrusitVyber(page)).toHaveCount(0)
+  await dlazdica(page, 'Okná').click()
+  await expect(zrusitVyber(page)).toBeVisible()
+  await cakajNaUlozenie(page)
 })
 
 test('poradie a skrytie dlaždíc zo Správy: poradie v skupine, skrytý konfigurátor sa ukáže, iba ak má položky alebo je vybraný', async ({ page }, testInfo) => {
@@ -237,10 +319,13 @@ test('odoslaná verzia: výber sa nedá meniť, jedna veta prečo; Ďalej funguj
   await expect(dlazdica(page, 'Podlaha')).toHaveAttribute('aria-disabled', 'true')
   // aria-disabled: dlaždica ostáva v poradí Tab (čítačka povie stav), klik nič nezmení
   await dlazdica(page, 'Podlaha').click({ force: true })
-  await expect(potvrdenieVypnutia(page)).toHaveCount(0)
+  await expect(dlazdica(page, 'Podlaha')).toHaveAttribute('aria-pressed', 'true')
+  await expect(oznamVypnutia(page).oznam).toHaveText('')
   await dlazdica(page, 'Okná').click({ force: true })
   await expect(dlazdica(page, 'Okná')).toHaveAttribute('aria-pressed', 'true')
   await expect(vratitZmenu(page)).toBeDisabled()
+  // 18 vybraných, ale verzia je odoslaná – Zrušiť výber nie je
+  await expect(zrusitVyber(page)).toHaveCount(0)
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/vymery$/)
 })
@@ -256,9 +341,10 @@ test.describe('Čitateľ', () => {
     expect(await vybraneDlazdice(page)).toEqual(['stavba-praca', 'podlaha'])
     await dlazdica(page, 'Podlaha').click({ force: true })
     await dlazdica(page, 'Okná').click({ force: true })
-    await expect(potvrdenieVypnutia(page)).toHaveCount(0)
+    await expect(oznamVypnutia(page).oznam).toHaveText('')
     expect(await vybraneDlazdice(page)).toEqual(['stavba-praca', 'podlaha'])
     await expect(spodnaLista(page).stav).toHaveText(/^Vybrané:\s2\skonfigurátory$/)
+    await expect(zrusitVyber(page)).toHaveCount(0)
     await spodnaLista(page).dalej.click()
     await expect(page).toHaveURL(/\/vymery$/)
   })

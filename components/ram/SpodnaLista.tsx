@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 
 /** Čin v spodnej lište: odkaz (`href`) alebo tlačidlo (`onClick`). */
 export type CinListy = {
@@ -28,9 +29,27 @@ export type SpodnaListaProps = {
   stav?: ReactNode
   /** tichý popis pred stavom (`ink-2`), napr. „V tomto konfigurátore“, „Vybrané:“ */
   popisStavu?: ReactNode
+  /**
+   * hneď za stavom, mimo jeho živej oblasti: tichý čin k stavu (`ODKAZ_STAVU`, napr. „Zrušiť výber“ v kroku 1); na
+   * mobile sa môže zalomiť pod stav. Obrazovka, ktorej čin niekedy zmizne, dá vtedy `null` (rozloženie aj živá oblasť
+   * stavu ostanú tie isté)
+   */
+  cinStavu?: ReactNode
+  /**
+   * nad riadkom lišty: oznam po okamžitom čine s „Vrátiť“ (`RiadokStavu` – živá oblasť ostáva v DOM aj bez hlášky,
+   * `data-rz="oznam-listy"`); neuvedené = obrazovka oznam nemá
+   */
+  oznam?: Hlasenie | null
   /** vpravo: jediné hlavné tlačidlo (48 px, plný akcent, šípka) – „Ďalej: Ostatné práce“, „Ďalej: Ponuka“ */
   dalej?: CinListy
 }
+
+/**
+ * Tichý odkaz v riadku stavu (skok na položku bez ceny, prirážka, „Zrušiť výber“): podčiarknutý text `ink-2`, cieľ
+ * dotyku 44 px bez zvýšenia riadku.
+ */
+export const ODKAZ_STAVU =
+  '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 align-baseline font-semibold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
 
 /** Späť: tiché tlačidlo 44 px (predloha `.ob` bez rámika). */
 const SPAT = buttonClass({ variant: 'quiet', className: 'text-ink' })
@@ -66,15 +85,31 @@ function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; childr
  *   spat={{ onClick: predosly }} dalej={{ text: 'Ďalej: Ostatné práce', onClick: dalsi }} />
  * ```
  */
-export function SpodnaLista({ spat, stav, popisStavu, dalej }: SpodnaListaProps) {
+export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: SpodnaListaProps) {
+  // veta stavu je tichá ako popis (`ink-2`); tmavé sú iba zvýraznené čísla (`strong`)
+  const riadokStavu = (
+    <p role="status" data-rz="stav-listy" className={cx('min-w-0 text-[14px] font-medium text-ink-2 num [&_strong]:text-ink', cinStavu === undefined && 'basis-full md:basis-auto')}>
+      {popisStavu && <span>{popisStavu} </span>}
+      {stav}
+    </p>
+  )
   return (
     <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card">
+      {oznam !== undefined && (
+        // flex: box oznamu je široký ako jeho text (Vrátiť hneď za ním), na mobile najviac cez celú šírku
+        <div data-rz="oznam-listy" className="flex w-full max-w-[80rem] px-4 has-[p]:pt-1 md:px-6 lg:px-10">
+          <RiadokStavu hlasenie={oznam} />
+        </div>
+      )}
       <div className="flex w-full max-w-[80rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:min-h-[76px] md:flex-nowrap md:px-6 md:py-3.5 lg:px-10">
-        {/* veta stavu je tichá ako popis (`ink-2`); tmavé sú iba zvýraznené čísla (`strong`) */}
-        <p role="status" data-rz="stav-listy" className={cx('min-w-0 basis-full text-[14px] font-medium text-ink-2 num md:basis-auto [&_strong]:text-ink')}>
-          {popisStavu && <span>{popisStavu} </span>}
-          {stav}
-        </p>
+        {cinStavu === undefined ? (
+          riadokStavu
+        ) : (
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-2 text-[14px] md:basis-auto">
+            {riadokStavu}
+            {cinStavu}
+          </div>
+        )}
         <div className="flex w-full items-center gap-2 md:w-auto md:shrink-0">
           {spat && (
             <Cin cin={spat} hlavny={false}>
