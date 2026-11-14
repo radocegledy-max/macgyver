@@ -22,7 +22,8 @@ export type SpodnaListaProps = {
   spat?: CinListy
   /**
    * vľavo: jeden riadok stavu (živá oblasť – čítačka zmenu oznámi), napr. „<strong>2 položky</strong> · <strong>479,02 €</strong>“.
-   * Môže obsahovať aj tiché odkazy skoku („2 bez ceny“) a druhý tichý riadok (interné údaje).
+   * Veta je tichá (`ink-2`) ako popis, tmavé sú iba čísla v `strong`. Môže obsahovať aj tiché odkazy skoku („2 bez ceny“)
+   * a druhý tichý riadok (interné údaje).
    */
   stav?: ReactNode
   /** tichý popis pred stavom (`ink-2`), napr. „V tomto konfigurátore“, „Vybrané:“ */
@@ -69,8 +70,9 @@ export function SpodnaLista({ spat, stav, popisStavu, dalej }: SpodnaListaProps)
   return (
     <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card">
       <div className="flex w-full max-w-[80rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:min-h-[76px] md:flex-nowrap md:px-6 md:py-3.5 lg:px-10">
-        <p role="status" data-rz="stav-listy" className={cx('min-w-0 basis-full text-[14px] font-medium text-ink num md:basis-auto')}>
-          {popisStavu && <span className="text-ink-2">{popisStavu} </span>}
+        {/* veta stavu je tichá ako popis (`ink-2`); tmavé sú iba zvýraznené čísla (`strong`) */}
+        <p role="status" data-rz="stav-listy" className={cx('min-w-0 basis-full text-[14px] font-medium text-ink-2 num md:basis-auto [&_strong]:text-ink')}>
+          {popisStavu && <span>{popisStavu} </span>}
           {stav}
         </p>
         <div className="flex w-full items-center gap-2 md:w-auto md:shrink-0">
