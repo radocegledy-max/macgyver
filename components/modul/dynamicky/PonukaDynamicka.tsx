@@ -50,5 +50,5 @@ export function PonukaDynamicka() {
     )
   }
   if (data.admin) polozky.push({ druh: 'oddelovac' }, { druh: 'odkaz', text: 'Nastavenia konfigurátora', href: trasaKonfiguratora(kod), rz: 'nastavenia-konfiguratora' })
-  return <PonukaAkcii polozky={polozky} nazov={`Ďalšie akcie – ${katalog.nazov}`} zarovnanie="vpravo" rz="ponuka-dynamicka" />
+  return <PonukaAkcii polozky={polozky} nazov={`Ďalšie akcie – ${katalog.nazov}`} zarovnanie="vpravo" rz="ponuka-kroku" />
 }
