@@ -82,11 +82,12 @@ export function popisDlazdice(pocet: number): string | null {
 
 /**
  * Oznam po vypnutí konfigurátora s položkami (bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky):
- * „Podlaha vypnutý · 1 položka ostáva uložená“, „… · 4 položky ostávajú uložené“, „… · 5 položiek ostáva uložených“.
+ * „Konfigurátor Podlaha je vypnutý · 1 položka ostáva uložená“, „… · 4 položky ostávajú uložené“, „… · 5 položiek
+ * ostáva uložených“ („Konfigurátor“ – rod nezávisí od názvu).
  */
 export function oznamVypnutia(nazov: string, pocet: number): string {
   const ostava = pocet === 1 ? 'ostáva uložená' : pocet >= 2 && pocet <= 4 ? 'ostávajú uložené' : 'ostáva uložených'
-  return `${nazov} vypnutý · ${plural(pocet, 'položka', 'položky', 'položiek')} ${ostava}`
+  return `Konfigurátor ${nazov} je vypnutý · ${plural(pocet, 'položka', 'položky', 'položiek')} ${ostava}`
 }
 
 /** Oznam po „Zrušiť výber“; ak žiadny vypnutý konfigurátor nemal položky, iba „Výber zrušený“. */

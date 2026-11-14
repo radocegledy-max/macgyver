@@ -88,9 +88,9 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
 
   it('popis dlaždice a oznam po vypnutí (1 položka ostáva uložená, 3 položky ostávajú uložené, 5 položiek ostáva uložených)', () => {
     expect([popisDlazdice(0), popisDlazdice(1), popisDlazdice(3), popisDlazdice(12)]).toEqual([null, s('1_položka'), s('3_položky'), s('12_položiek')])
-    expect(oznamVypnutia('Podlaha', 1)).toBe(s('Podlaha vypnutý · 1_položka ostáva uložená'))
-    expect(oznamVypnutia('Okná', 3)).toBe(s('Okná vypnutý · 3_položky ostávajú uložené'))
-    expect(oznamVypnutia('Dvere', 5)).toBe(s('Dvere vypnutý · 5_položiek ostáva uložených'))
+    expect(oznamVypnutia('Podlaha', 1)).toBe(s('Konfigurátor Podlaha je vypnutý · 1_položka ostáva uložená'))
+    expect(oznamVypnutia('Okná', 3)).toBe(s('Konfigurátor Okná je vypnutý · 3_položky ostávajú uložené'))
+    expect(oznamVypnutia('Dvere', 5)).toBe(s('Konfigurátor Dvere je vypnutý · 5_položiek ostáva uložených'))
     expect(oznamZruseniaVyberu(true)).toBe('Výber zrušený · položky ostávajú uložené')
     expect(oznamZruseniaVyberu(false)).toBe('Výber zrušený')
   })
@@ -114,7 +114,7 @@ describe('zmena výberu bez otázky: prepnutie, Zrušiť výber, oznam a Vráti�
     expect(prepnutieDlazdice(d('podlaha', true, 4))).toEqual({
       kody: ['podlaha'],
       operacie: [{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: false } }],
-      oznam: s('Podlaha vypnutý · 4_položky ostávajú uložené'),
+      oznam: s('Konfigurátor Podlaha je vypnutý · 4_položky ostávajú uložené'),
     })
     expect(prepnutieDlazdice(d('podlaha', true, 0)).oznam).toBeNull()
     expect(prepnutieDlazdice(d('podlaha', false, 4))).toEqual({

@@ -151,8 +151,8 @@ test('konfigurátor s položkami: vypnutie hneď, bez otázky; oznam s Vrátiť 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(podlaha).toBeFocused()
   // položky ostali v zákazke – oznam to povie, dlaždica ich počíta ďalej
-  await expect(o.text).toHaveText(/^Podlaha vypnutý · 4\spoložky ostávajú uložené$/)
-  await expect(o.oznam.getByRole('status')).toContainText('Podlaha vypnutý')
+  await expect(o.text).toHaveText(/^Konfigurátor Podlaha je vypnutý · 4\spoložky ostávajú uložené$/)
+  await expect(o.oznam.getByRole('status')).toContainText('Konfigurátor Podlaha je vypnutý')
   await expect(podlaha).toContainText(/4\spoložky/)
   await expect(s.stav).toHaveText(/^Vybrané:\s17\skonfigurátorov$/)
   await cakajNaUlozenie(page)
@@ -170,7 +170,7 @@ test('konfigurátor s položkami: vypnutie hneď, bez otázky; oznam s Vrátiť 
   // ďalšie prepnutie oznam nahradí; zapnutie ho zavrie
   await podlaha.click()
   await dlazdica(page, 'Kamenárstvo').click()
-  await expect(o.text).toHaveText(/^Kamenárstvo vypnutý · 1\spoložka ostáva uložená$/)
+  await expect(o.text).toHaveText(/^Konfigurátor Kamenárstvo je vypnutý · 1\spoložka ostáva uložená$/)
   await dlazdica(page, 'Kamenárstvo').click()
   await expect(o.oznam).toHaveText('')
   await expect(podlaha).toHaveAttribute('aria-pressed', 'false')

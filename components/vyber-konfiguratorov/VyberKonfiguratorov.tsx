@@ -56,10 +56,10 @@ const VRATIT = '[data-rz="oznam-listy"] button'
  * Klik na dlaždicu iba vyberá alebo ruší výber – nikam nevedie. Výber = konfigurátor je v zákazke zapnutý: operácia
  * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu je
  * okamžité, bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky; pri konfigurátore s položkami to povie
- * oznam nad spodnou lištou („Podlaha vypnutý · 4 položky ostávajú uložené“) s **Vrátiť** (doterajší `RiadokStavu`).
- * Od dvoch vybraných je v lište tiché **Zrušiť výber** – vypne všetky jednou dávkou (jedno Vrátiť zmenu) s oznamom
- * „Výber zrušený · položky ostávajú uložené“. Oznam zmizne pri ďalšom prepnutí, alebo keď už nič z neho nie je
- * vypnuté (Vrátiť zmenu, Ctrl Z). Bez výberu je Ďalej neaktívne a stav v lište vysvetľuje prečo.
+ * oznam nad spodnou lištou („Konfigurátor Podlaha je vypnutý · 4 položky ostávajú uložené“) s **Vrátiť** (doterajší
+ * `RiadokStavu`). Od dvoch vybraných je v lište tiché **Zrušiť výber** – vypne všetky jednou dávkou (jedno Vrátiť
+ * zmenu) s oznamom „Výber zrušený · položky ostávajú uložené“. Oznam zmizne pri ďalšom prepnutí, alebo keď už nič
+ * z neho nie je vypnuté (Vrátiť zmenu, Ctrl Z). Bez výberu je Ďalej neaktívne a stav v lište vysvetľuje prečo.
  *
  * Klávesnica: dlaždice sú prepínacie tlačidlá (`aria-pressed`) v poradí Tab, Medzera / Enter prepne, šípky presúvajú
  * focus medzi dlaždicami. Číselné skratky doterajšieho rozcestníka (1 – 18 otvorí konfigurátor) sú zrušené – krok 1

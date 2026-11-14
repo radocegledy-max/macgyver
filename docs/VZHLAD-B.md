@@ -208,9 +208,10 @@ a výkonu patria do `docs/ODCHYLKY.md`.
   pri prístupe iba na čítanie ostáva aktívne. Späť v lište je „Zákazky“.
 - **Vypnutie bez potvrdenia** (kolo k6, po skúške zadávateľa so vzorom – 18 zapnutých konfigurátorov): klik na
   vybranú dlaždicu ju vypne hneď, aj keď má konfigurátor položky – položky ostanú v zákazke, opätovné zapnutie ich
-  vráti do ponuky. Pri konfigurátore s položkami sa nad riadkom spodnej lišty ukáže nemodálny oznam „Podlaha vypnutý
-  · 4 položky ostávajú uložené“ s **Vrátiť** (doterajší `RiadokStavu`, ako Archivovať na Zákazkách a Vypnúť z ponuky
-  v Ponuke; Vrátiť zapne konfigurátor novou operáciou, focus späť na dlaždicu). Pri konfigurátore bez položiek je iba
+  vráti do ponuky. Pri konfigurátore s položkami sa nad riadkom spodnej lišty ukáže nemodálny oznam „Konfigurátor
+  Podlaha je vypnutý · 4 položky ostávajú uložené“ (1 položka ostáva uložená, 5 položiek ostáva uložených; slovo
+  „Konfigurátor“ drží rod nezávisle od názvu) s **Vrátiť** (doterajší `RiadokStavu`, ako Archivovať na Zákazkách
+  a Vypnúť z ponuky v Ponuke; Vrátiť zapne konfigurátor novou operáciou, focus späť na dlaždicu). Pri konfigurátore bez položiek je iba
   prepnutie. Oznam nahradí ďalšie prepnutie a zmizne, keď už nič z neho nie je vypnuté (Vrátiť zmenu, Ctrl Z);
   sám od seba nezmizne (čin s Vrátiť nemá časový limit).
 - **Zrušiť výber:** od dvoch vybraných je za stavom v lište tiché „Zrušiť výber“ (podčiarknutý odkaz `ink-2`,
