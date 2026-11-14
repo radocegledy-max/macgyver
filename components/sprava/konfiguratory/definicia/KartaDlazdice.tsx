@@ -12,14 +12,14 @@ import { IkonaDlazdice } from './prvky'
 const KARTA = 'flex min-h-[78px] w-full items-center gap-3.5 rounded-card border border-line bg-card px-4 py-3.5 text-left'
 
 /** Obsah karty: ikona, názov, cena („od 60,00 € / m²“), štítok príklad. */
-function Obsah({ dl, cena, vpravo, predpona }: { dl: Pick<Dlazdica, 'nazov' | 'ikona'>; cena: CenaNahladu | null; vpravo: ReactNode; predpona?: string }) {
+function Obsah({ dl, cena, vpravo, predpona }: { dl: Pick<Dlazdica, 'nazov' | 'ikona' | 'skryta'>; cena: CenaNahladu | null; vpravo: ReactNode; predpona?: string }) {
   return (
     <>
-      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+      <span aria-hidden="true" className={cx('grid size-11 shrink-0 place-items-center rounded-xl', dl.skryta ? 'bg-card-2 text-ink-2' : 'bg-accent-soft text-accent-ink')}>
         <IkonaDlazdice ikona={dl.ikona} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold text-ink [overflow-wrap:anywhere]">
+        <span className={cx('block text-[15px] font-bold [overflow-wrap:anywhere]', dl.skryta ? 'text-ink-2' : 'text-ink')}>
           {predpona && <span className="sr-only">{predpona} </span>}
           {dl.nazov}
         </span>
@@ -27,6 +27,11 @@ function Obsah({ dl, cena, vpravo, predpona }: { dl: Pick<Dlazdica, 'nazov' | 'i
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-ink-2 num" data-rz="cena-dlazdice">
             {cena.text}
             {cena.priklad && <Chip tone="estimate">príklad</Chip>}
+            {dl.skryta && (
+              <Chip data-rz="skryta-dlazdica" title="Nová zákazka ju neponúka">
+                skrytá
+              </Chip>
+            )}
           </span>
         )}
       </span>

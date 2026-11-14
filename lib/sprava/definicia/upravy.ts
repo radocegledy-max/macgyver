@@ -173,6 +173,25 @@ export function nahradDlazdicu(def: DefiniciaKonfiguratora, dl: Dlazdica): Defin
   return { ...def, kroky: def.kroky.map((k) => upravDlazdiceKroku(k, (z) => z.map((x) => (x.id === dl.id ? dl : x)))) }
 }
 
+/**
+ * Skryje / zobrazí dlaždicu: skrytá sa v novej zákazke neponúka, zákazky, ktoré ju majú zapnutú, si ju nechajú.
+ * Odkazy (rýchle štarty, odporúčania) ostávajú – pri skrytej dlaždici ich zákazka vynechá.
+ */
+export function prepniSkrytie(def: DefiniciaKonfiguratora, id: Id): DefiniciaKonfiguratora {
+  return {
+    ...def,
+    kroky: def.kroky.map((k) =>
+      upravDlazdiceKroku(k, (z) =>
+        z.map((x) => {
+          if (x.id !== id) return x
+          const { skryta, ...zvysok } = x
+          return skryta ? zvysok : { ...zvysok, skryta: true }
+        }),
+      ),
+    ),
+  }
+}
+
 /** Odstráni dlaždicu (odkazy na ňu ostanú – `chybyDefinicie` ich opíše; editor ju preto pred uložením overí). */
 export function odstranDlazdicu(def: DefiniciaKonfiguratora, id: Id): DefiniciaKonfiguratora {
   return { ...def, kroky: def.kroky.map((k) => upravDlazdiceKroku(k, (z) => z.filter((x) => x.id !== id))) }

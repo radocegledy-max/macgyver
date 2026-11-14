@@ -15,6 +15,7 @@ import {
   novyRychlyStart,
   odkazyNa,
   odstranDlazdicu,
+  prepniSkrytie,
   odstranKrok,
   posunDlazdicu,
   posunKrok,
@@ -81,6 +82,15 @@ describe('úpravy definície 01 ostávajú platné', () => {
     // posledné pásmo bez „nad“
     const bezNad = nahradDlazdicu(def, nahradParameter(dl, { ...f, pravidlo: { ...f.pravidlo!, pasma: f.pravidlo!.pasma.slice(0, -1) } }))
     expect(chybyDefinicie(bezNad, def).map((c) => c.sprava)).toEqual(['Posledné pásmo musí byť „nad“ (bez hornej hranice).'])
+  })
+
+  it('skrytie dlaždice: príznak tam a späť (bez príznaku = zobrazená), odkazy ostávajú platné', () => {
+    const skryta = prepniSkrytie(def, 'kontajner')
+    expect(miestoDlazdice(skryta, 'kontajner')?.dlazdica.skryta).toBe(true)
+    expect(chybyDefinicie(skryta, def)).toEqual([])
+    const zobrazena = prepniSkrytie(skryta, 'kontajner')
+    expect('skryta' in (miestoDlazdice(zobrazena, 'kontajner')?.dlazdica ?? {})).toBe(false)
+    expect(zobrazena).toEqual(def)
   })
 
   it('odstránenie dlaždice, na ktorú odkazuje odporúčanie: chyba overenia názvami, nie id', () => {

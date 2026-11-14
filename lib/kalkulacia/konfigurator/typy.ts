@@ -81,6 +81,11 @@ export type Dlazdica = {
   navrhMnozstva: NavrhMnozstva | null
   /** predvolené parametre 2. a ďalšieho výskytu (maľba: farebná, 1 stena) */
   novyVyskyt: Record<Id, HodnotaParametra>
+  /**
+   * skrytá v Správe: nová zákazka ju neponúka (krok, rýchly štart, odporúčanie, paleta); zákazka, ktorá ju má
+   * zapnutú, si ju nechá (generátor ju počíta ďalej). Chýba = zobrazená.
+   */
+  skryta?: boolean
 }
 
 // --- zdroj množstva a veličiny miestností (§3.2) ---------------------------------------------------------------

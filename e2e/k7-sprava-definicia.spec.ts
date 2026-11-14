@@ -158,6 +158,31 @@ test.describe('Admin', () => {
     await expect(page.getByRole('button', { name: 'Upraviť dlaždicu Garniža' })).toBeVisible()
     expect((await aktivnaDefinicia(KOD)).definicia.kroky.flatMap((k) => k.dlazdice).some((d) => d.id === 'garniza')).toBe(true)
   })
+
+  test('skrytie dlaždice: štítok „skrytá“, nová zákazka ju neponúka; Zobraziť ju vráti', async ({ page }) => {
+    iba1440()
+    await otvorStranku(page, ADRESA)
+    await page.getByRole('button', { name: 'Ďalšie akcie – Stúpačka' }).click()
+    await page.getByRole('menuitem', { name: 'Skryť v nových zákazkách' }).click()
+    await expect(page.getByText('Dlaždica „Stúpačka“ je skrytá – nové zákazky ju neponúknu, existujúce si ju nechajú.')).toBeVisible()
+    await expect(page.locator('[data-dlazdica="Stúpačka"] [data-rz="skryta-dlazdica"]')).toHaveText('skrytá')
+    const skryta = (await aktivnaDefinicia(KOD)).definicia.kroky.flatMap((k) => k.dlazdice).find((d) => d.id === 'stupacka')
+    expect(skryta?.skryta).toBe(true)
+
+    // nová zákazka: krok Búranie Stúpačku neponúka, ostatné dlaždice áno
+    const nova = await zalozZakazkuSMiestnostami(`${PREDPONA} skrytá`)
+    await otvorStranku(page, `/zakazky/${nova}/otvorit`)
+    await otvorStranku(page, `/modul/${KOD}`)
+    await expect(page.locator('[data-rz="dlazdica"][data-dlazdica="priecky"]')).toBeVisible()
+    await expect(page.locator('[data-rz="dlazdica"][data-dlazdica="stupacka"]')).toHaveCount(0)
+
+    // Zobraziť: štítok zmizne, nová podoba ju znova ponúka
+    await otvorStranku(page, ADRESA)
+    await page.getByRole('button', { name: 'Ďalšie akcie – Stúpačka' }).click()
+    await page.getByRole('menuitem', { name: 'Zobraziť v zákazkách' }).click()
+    await expect(page.getByText('Dlaždica „Stúpačka“ sa znova ponúka v nových zákazkách.')).toBeVisible()
+    await expect(page.locator('[data-dlazdica="Stúpačka"] [data-rz="skryta-dlazdica"]')).toHaveCount(0)
+  })
 })
 
 test.describe('Rozpočtár', () => {

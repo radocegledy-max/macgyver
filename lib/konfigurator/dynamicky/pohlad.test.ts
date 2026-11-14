@@ -23,6 +23,7 @@ import {
   kusy,
   metaRozpoctu,
   odporucaniaKroku,
+  ponukaDlazdicu,
   rozpisVyskytu,
   rychleStarty,
   stitokCeny,
@@ -233,6 +234,13 @@ describe('miestnosti, kroky, odporúčania, rýchle štarty', () => {
     const om = zapniDlazdicu(k, prazdnyKonfig(), 'omietka').konfig
     expect(odporucaniaKroku(zaklad(om), DEF.kroky[0]!).map((o) => [o.dlazdica, t(o.odhad)])).toEqual([['kontajner', '192,00 €']])
     expect(odporucaniaKroku(zaklad(zapniDlazdicu(k, om, 'kontajner').konfig), DEF.kroky[0]!)).toEqual([])
+    // skrytá dlaždica (Správa) sa neodporúča; v kroku sa ponúka iba zapnutá, Čitateľ vidí iba zapnuté
+    const skryty = { ...DEF, kroky: DEF.kroky.map((x) => ({ ...x, dlazdice: x.dlazdice.map((d) => (d.id === 'kontajner' ? { ...d, skryta: true } : d)) })) }
+    expect(odporucaniaKroku({ ...zaklad(om), definicia: skryty }, skryty.kroky[0]!)).toEqual([])
+    expect(ponukaDlazdicu(om, { id: 'kontajner', skryta: true }, true)).toBe(false)
+    expect(ponukaDlazdicu(zapniDlazdicu(k, om, 'kontajner').konfig, { id: 'kontajner', skryta: true }, true)).toBe(true)
+    expect(ponukaDlazdicu(om, { id: 'kontajner' }, true)).toBe(true)
+    expect(ponukaDlazdicu(om, { id: 'kontajner' }, false)).toBe(false)
     expect(krokDlazdice(DEF, konfig, 'silikon')).toBe('obklady')
     expect(krokDlazdice(DEF, konfig, 'nie')).toBeNull()
   })

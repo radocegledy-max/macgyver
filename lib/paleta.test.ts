@@ -147,6 +147,14 @@ describe('dlaždice dynamických konfigurátorov v palete (§6.5)', () => {
     expect(prazdne.some((p) => p.nazov === 'Jolly hrana' || p.nazov === 'Montáž sušiaka')).toBe(false)
   })
 
+  it('skrytá dlaždica (Správa) sa v palete neponúka, okrem zapnutej – zákazka si ju nechala', () => {
+    const def = Object.values(z.konfiguratory.definicie)[0]!
+    const skry = (id: string) => ({ ...def, kroky: def.kroky.map((k) => ({ ...k, dlazdice: k.dlazdice.map((d) => (d.id === id ? { ...d, skryta: true } : d)) })) })
+    const s = (id: string) => ({ ...z.konfiguratory, definicie: Object.fromEntries(Object.keys(z.konfiguratory.definicie).map((k) => [k, skry(id)])) })
+    expect(dlazdiceVPalete(z.rozpocet, s('priecky')).some((p) => p.nazov === 'Priečky')).toBe(false)
+    expect(dlazdiceVPalete(z.rozpocet, s('dlazba')).some((p) => p.nazov === 'Dlažba')).toBe(true)
+  })
+
   it('vypnutý modul, klasický modul a zákazka bez definícií dlaždice nemajú', () => {
     const vypnuty = { ...z.rozpocet, moduly: z.rozpocet.moduly.map((m) => ({ ...m, zapnuty: false })) }
     expect(dlazdiceVPalete(vypnuty, z.konfiguratory)).toEqual([])

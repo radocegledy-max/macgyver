@@ -449,6 +449,19 @@ function idOdhadu(): () => string {
   return () => `odhad-${++n}`
 }
 
+/** Dlaždica skrytá v Správe (nová zákazka ju neponúka – ani odporúčaním). */
+function jeSkryta(definicia: DefiniciaKonfiguratora, id: Id): boolean {
+  return dlazdiceModulu(definicia, { vlastneDlazdice: [] }).some((x) => x.dlazdica.id === id && x.dlazdica.skryta === true)
+}
+
+/**
+ * Ponúka sa dlaždica v kroku? Zapnutá vždy (zákazka si ju nechá, aj keď ju Správa skryla), inak iba pri úpravách
+ * a ak nie je skrytá.
+ */
+export function ponukaDlazdicu(konfig: Pick<KonfigModulu, 'dlazdice'>, dl: Pick<Dlazdica, 'id' | 'skryta'>, upravy: boolean): boolean {
+  return jeZapnuta(konfig, dl.id) || (upravy && dl.skryta !== true)
+}
+
 /** Odporúčanie kroku s odhadom ceny: „K búraniu sa hodí kontajner na odpad · 230,40 €“. */
 export type OdporucaniePohladu = { dlazdica: Id; text: string; odhad: string }
 
@@ -456,7 +469,7 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const out: OdporucaniePohladu[] = []
   for (const o of krok.odporucania) {
-    if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica)) continue
+    if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica) || jeSkryta(z.definicia, o.dlazdica)) continue
     const k = { definicia: z.definicia, miestnosti: z.miestnosti, vypocet: z.vypocet, noveId: idOdhadu() }
     const hypoteza = zapniDlazdicu(k, { ...z.konfig, ceny }, o.dlazdica).konfig
     const odhad = odhadVolieb({ definicia: z.definicia, konfig: hypoteza, miestnosti: z.miestnosti, vypocet: z.vypocet, prirazka: z.prirazka })

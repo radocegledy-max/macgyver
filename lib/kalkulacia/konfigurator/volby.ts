@@ -122,7 +122,8 @@ export function konfigZRychlehoStartu(
   const podlaKodu = new Map(miestnosti.map((m) => [m.kod, m]))
   for (const vs of start.vyskyty) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica)
-    if (!dl) continue
+    // skrytá dlaždica sa v novej voľbe neponúka (Správa ju skryla) – ani rýchlym štartom
+    if (!dl || dl.skryta) continue
     const stav = novy.dlazdice[dl.id] ?? { zapnuta: true, vyskyty: [] }
     const vyskyt = novyVyskyt(definicia, dl, novy, miestnosti, vypocet, { id: noveId(), prvy: stav.vyskyty.length === 0 })
     if (vs.miestnosti) {

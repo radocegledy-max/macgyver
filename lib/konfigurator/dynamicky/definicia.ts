@@ -198,6 +198,8 @@ const dlazdicaSchema = z.strictObject({
     .strictObject({ text: neprazdny(60), velicina: z.enum(['okna', 'dvere', 'miestnostiSoZnackou']), znacka: znackaSchema.nullable() })
     .nullable(),
   novyVyskyt: z.record(id, hodnotaParametraSchema),
+  /** skrytá v Správe – nová zákazka ju neponúka (chýba = zobrazená) */
+  skryta: z.boolean().optional(),
 })
 
 const krokSchema = z.strictObject({

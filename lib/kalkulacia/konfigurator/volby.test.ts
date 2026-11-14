@@ -96,4 +96,12 @@ describe('rýchly štart', () => {
     const bezDlzky = konfigZRychlehoStartu(def, start, prazdnyKonfig(), mi.map((m) => ({ ...m, dlzka: null })), V, idVyskytov('t'))
     expect(bezDlzky.dlazdice.malba?.vyskyty[0]?.parametre.stena).toBe('4')
   })
+
+  it('skrytá dlaždica (Správa) sa rýchlym štartom nezapne, ostatné áno', () => {
+    const skryty = { ...def, kroky: def.kroky.map((k) => ({ ...k, dlazdice: k.dlazdice.map((x) => (x.id === 'kontajner' ? { ...x, skryta: true } : x)) })) }
+    const k = konfigZRychlehoStartu(skryty, skryty.rychleStarty[0]!, prazdnyKonfig(), mi, V, idVyskytov())
+    expect(Object.keys(k.dlazdice)).not.toContain('kontajner')
+    expect(Object.keys(k.dlazdice)).toContain('vynaska')
+    expect(Object.keys(konfigZRychlehoStartu(def, def.rychleStarty[0]!, prazdnyKonfig(), mi, V, idVyskytov()).dlazdice)).toContain('kontajner')
+  })
 })

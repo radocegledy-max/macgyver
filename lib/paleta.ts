@@ -9,7 +9,7 @@
 import { cisloNaDveMiesta, MODULY, TRASY, type Skupina } from './moduly'
 import { norm } from './kalkulacia/format'
 import type { Rozpocet } from './kalkulacia'
-import { dlazdiceModulu, platiStav } from './kalkulacia/konfigurator/generuj'
+import { dlazdiceModulu, maVyskyt, platiStav } from './kalkulacia/konfigurator/generuj'
 import { definiciaModulu, jeDynamicky, type KonfiguratoryZakazky } from './konfigurator/ciel'
 import { adresaSkladania } from './konfigurator/skladanie'
 
@@ -101,6 +101,8 @@ export function dlazdiceVPalete(rozpocet: Pick<Rozpocet, 'moduly'>, k: Konfigura
     const indexy = new Map(definicia.kroky.map((x, i) => [x.id, i]))
     return dlazdiceModulu(definicia, konfig)
       .filter((x) => !x.detail || (x.krok.detaily !== null && platiStav(definicia, konfig, x.krok.detaily.podmienka)))
+      // skrytá dlaždica (Správa) sa v palete neponúka, okrem zapnutej – zákazka si ju nechala
+      .filter((x) => x.dlazdica.skryta !== true || maVyskyt(konfig, x.dlazdica.id))
       .map((x) => ({
         id: `dlazdica-${katalog.kod}-${x.dlazdica.id}`,
         tag: cisloNaDveMiesta(katalog.cislo),

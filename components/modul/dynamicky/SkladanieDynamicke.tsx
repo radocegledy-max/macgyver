@@ -10,7 +10,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
-import { bezVyskytu, detailyViditelne, krokDlazdice, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
 import { useObchod } from '@/lib/store/react'
@@ -182,10 +182,10 @@ function ObsahKroku({ krok }: { krok: Krok }) {
   const { index } = useKonfigurator()
   const n = definicia.kroky.length
   const vlastne = useMemo(() => konfig.vlastneDlazdice.filter((v) => v.krok === krok.id), [konfig.vlastneDlazdice, krok.id])
-  const ukaz = (id: string) => upravy || jeZapnuta(konfig, id)
-  const hlavne = krok.dlazdice.filter((d) => ukaz(d.id))
-  const vlastnePrace = vlastne.filter((v) => ukaz(v.id))
-  const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ukaz(d.id)) : []
+  // skrytá dlaždica (Správa) sa neponúka – zákazka, ktorá ju má zapnutú, ju vidí ďalej; Čitateľ vidí iba zapnuté
+  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy))
+  const vlastnePrace = vlastne.filter((v) => upravy || jeZapnuta(konfig, v.id))
+  const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy)) : []
   const prazdny = hlavne.length + vlastnePrace.length + detaily.length === 0
   return (
     <div className="flex flex-col gap-3.5" data-rz="krok" data-krok={krok.id}>

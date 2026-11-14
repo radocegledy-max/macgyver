@@ -15,7 +15,7 @@ import { plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
 import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
-import { odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { formatujCas } from '@/lib/store/texty'
 import { useStavZoServera } from '../../useStavZoServera'
@@ -286,7 +286,7 @@ function KrokDefinicie({
   )
 }
 
-/** Karty dlaždíc kroku (alebo detailov) s ⋯: upraviť, posunúť, odstrániť (uloží sa hneď, oznam s Vrátiť). */
+/** Karty dlaždíc kroku (alebo detailov) s ⋯: upraviť, posunúť, skryť / zobraziť, odstrániť (uloží sa hneď, oznam s Vrátiť). */
 function MriezkaDlazdic({
   dlazdice,
   def,
@@ -319,6 +319,7 @@ function MriezkaDlazdic({
                 { text: 'Parametre a voľby', onClick: () => onDlazdica({ druh: 'existujuca', id: dl.id, cast: 'parametre' }) },
                 { text: 'Posunúť vyššie', disabled: i === 0, onClick: () => void posun(dl, -1) },
                 { text: 'Posunúť nižšie', disabled: i === dlazdice.length - 1, onClick: () => void posun(dl, 1) },
+                { text: dl.skryta ? 'Zobraziť v zákazkách' : 'Skryť v nových zákazkách', onClick: () => void skry(dl), rz: 'skryt-dlazdicu' },
                 { druh: 'oddelovac' },
                 { text: 'Odstrániť', nebezpecna: true, onClick: () => void odstran(dl), rz: 'odstranit-dlazdicu' },
               ]}
@@ -336,6 +337,13 @@ function MriezkaDlazdic({
     setDefinicia(novy)
     const v = await uloz(novy, { oznam: `Dlaždica „${dl.nazov}“ je ${smer < 0 ? 'vyššie' : 'nižšie'}.` })
     if (!v.ok) setDefinicia(def)
+  }
+
+  /** Skrytá dlaždica sa v novej zákazke neponúka; zákazky, ktoré ju majú zapnutú, si ju nechajú (oznam s Vrátiť). */
+  async function skry(dl: Dlazdica) {
+    nastavFokus(`[data-dlazdica-id="${dl.id}"] > button`)
+    const text = dl.skryta ? `Dlaždica „${dl.nazov}“ sa znova ponúka v nových zákazkách.` : `Dlaždica „${dl.nazov}“ je skrytá – nové zákazky ju neponúknu, existujúce si ju nechajú.`
+    await uloz(prepniSkrytie(def, dl.id), { oznam: text, vratit: def })
   }
 
   async function odstran(dl: Dlazdica) {
