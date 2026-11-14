@@ -391,6 +391,46 @@ function textCastiDefinicie(pole: string, x: unknown): string {
   return 'zmenené'
 }
 
+/** Polia časti definície – čo sa v nej zmenilo („Dlaždica – parametre a voľby“). */
+const POLIA_DEFINICIE: Record<string, string> = {
+  nazov: 'názov',
+  ikona: 'ikona',
+  mj: 'jednotka',
+  sekcia: 'sekcia',
+  nazovHlavnej: 'hlavný riadok',
+  mnozstvo: 'množstvo',
+  cena: 'cena',
+  parametre: 'parametre a voľby',
+  sucasti: 'súčasti',
+  nazovRiadku: 'názov riadku',
+  opakovanie: 'viac výskytov',
+  skupinaMiestnosti: 'skupina miestností',
+  odpocty: 'odpočty',
+  navrhMnozstva: 'návrh množstva',
+  novyVyskyt: 'ďalší výskyt',
+  otazka: 'otázka',
+  dlazdice: 'dlaždice',
+  detaily: 'detaily',
+  odporucania: 'odporúčania',
+  vlastnaPraca: 'vlastná práca',
+  vyskyty: 'výskyty',
+  kroky: 'poradie krokov',
+  rychleStarty: 'poradie rýchlych štartov',
+  vsetkyMiestnosti: 'všetky miestnosti',
+  vlastneMnozstvo: 'vlastné množstvo',
+  bezMiestnosti: 'bez miestnosti',
+}
+
+/** Zmenené polia časti definície (obe hodnoty objekty), ľudsky; inak prázdne. */
+export function zmeneneVCasti(stara: unknown, nova: unknown): string[] {
+  if (!stara || !nova || typeof stara !== 'object' || typeof nova !== 'object' || Array.isArray(stara) || Array.isArray(nova)) return []
+  const a = stara as Record<string, unknown>
+  const b = nova as Record<string, unknown>
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((k) => k !== 'id' && JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null))
+    .map((k) => POLIA_DEFINICIE[k] ?? 'iné')
+}
+
 /** Voľby konfigurátora zákazky v histórii (stav dlaždice, vlastná voľba, prepis ceny, snímka ceny). */
 function textVolieb(pole: string, x: unknown): string {
   if (pole === 'definiciaId') return typeof x === 'string' ? 'pripnutá podoba' : '—'
@@ -521,6 +561,14 @@ export type RiadokHistorie = {
 
 const ZDROJE: Record<ZaznamHistorie['zdroj'], string | null> = { rucne: null, ai: 'AI', import: 'import', system: 'systém' }
 
+/** Pole riadku: pri časti definície aj čo sa v nej zmenilo („Dlaždica – parametre a voľby“). */
+function popisPolaZaznamu(z: ZaznamHistorie): string {
+  const pole = popisPola(z.entita, z.pole as string)
+  if (z.entita !== 'konfigurator_definicia') return pole
+  const zmenene = [...new Set(zmeneneVCasti(z.stara, z.nova))]
+  return zmenene.length ? `${pole} – ${zmenene.join(', ')}` : pole
+}
+
 /** Záznam AuditLogu → riadok histórie na zobrazenie. */
 export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, string>> = {}): RiadokHistorie {
   const zalozenie = z.pole === null
@@ -541,7 +589,7 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
         : null,
     co: popisOperacie(z),
     predmet: predmetRiadku(z, mena),
-    pole: zalozenie ? null : popisPola(z.entita, z.pole as string),
+    pole: zalozenie ? null : popisPolaZaznamu(z),
     stara: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.stara, mena),
     nova: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.nova, mena),
   }

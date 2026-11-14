@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NB } from '@/lib/kalkulacia/format'
 import type { ZaznamHistorie } from '@/lib/sprava/typy'
-import { adresaHistorie, dostupneDruhy, druhZmeny, hodnotaHistorie, jeFiltrovane, popisOperacie, popisPola, predmetZaznamu, riadokHistorie, textStrany } from './popisy'
+import { adresaHistorie, dostupneDruhy, druhZmeny, hodnotaHistorie, jeFiltrovane, popisOperacie, popisPola, predmetZaznamu, riadokHistorie, textStrany, zmeneneVCasti } from './popisy'
 
 const t = (x: string | null) => (x === null ? null : x.replaceAll(NB, ' '))
 
@@ -227,8 +227,11 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
         nova: { nazov: 'Dlažba', parametre: [{}, {}, {}], sucasti: [{}] },
       }),
     )
-    expect(r).toMatchObject({ co: 'Upravené dlaždice a voľby', predmet: 'Stavba – práca · revízia 2', pole: 'Dlaždica', stara: 'Dlažba · 2\u00a0parametre · 1\u00a0súčasť', nova: 'Dlažba · 3\u00a0parametre · 1\u00a0súčasť' })
+    expect(r).toMatchObject({ co: 'Upravené dlaždice a voľby', predmet: 'Stavba – práca · revízia 2', pole: 'Dlaždica – parametre a voľby', stara: 'Dlažba · 2\u00a0parametre · 1\u00a0súčasť', nova: 'Dlažba · 3\u00a0parametre · 1\u00a0súčasť' })
     expect(popisPola('konfigurator_definicia', 'krok:podlahy')).toBe('Krok')
+    expect(zmeneneVCasti({ id: 'a', nazov: 'A', cena: 1, x: 1 }, { id: 'b', nazov: 'B', cena: 1, y: 2 })).toEqual(['názov', 'iné', 'iné'])
+    expect(zmeneneVCasti(null, { nazov: 'A' })).toEqual([])
+    expect(riadokHistorie(zaznam({ entita: 'konfigurator_definicia', pole: 'dlazdica:d', stara: null, nova: { nazov: 'Nová' } })).pole).toBe('Dlaždica')
     expect(popisPola('konfigurator_definicia', 'poradie')).toBe('Poradie krokov a rýchlych štartov')
     expect(popisPola('konfigurator_definicia', 'iné')).toBe('Časť definície')
     expect(hodnotaHistorie('konfigurator_definicia', 'poradie', { kroky: ['a', 'b'], rychleStarty: ['c'] })).toBe('2\u00a0kroky, 1\u00a0rýchly štart')
