@@ -228,7 +228,7 @@ export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania
           />
         </div>
         {smieCennik && !pridana && (
-          // štítok zaškrtnutia ako v Správe (16 px / 700, text)
+          // štítok zaškrtnutia ako v Správe (14 px / 700, text – `text-base` je v aplikácii 14 px)
           <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base font-bold text-ink">
             <input type="checkbox" checked={doCennika} onChange={(e) => setDoCennika(e.currentTarget.checked)} className="shrink-0" />
             Uložiť aj do cenníka
