@@ -17,15 +17,22 @@ export function FocusPoPrechode() {
       prvy.current = false
       return
     }
-    const ramec = requestAnimationFrame(() => {
+    const nadpisu = () => {
       const aktivny = document.activeElement
       if (aktivny && aktivny !== document.body) return
       const nadpis = document.querySelector<HTMLElement>('main h1')
       if (!nadpis) return
       if (!nadpis.hasAttribute('tabindex')) nadpis.setAttribute('tabindex', '-1')
       nadpis.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(ramec)
+    }
+    // prvá kontrola po vykreslení; druhá o chvíľu – tlačidlo, ktoré prechod spustilo (Ďalej v spodnej lište, Založiť
+    // v dialógu), môže ešte v prvom snímku držať focus a zanikne až so starou obrazovkou (focus potom spadne na body)
+    const ramec = requestAnimationFrame(nadpisu)
+    const neskor = window.setTimeout(nadpisu, 250)
+    return () => {
+      cancelAnimationFrame(ramec)
+      window.clearTimeout(neskor)
+    }
   }, [cesta])
   return null
 }
