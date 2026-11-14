@@ -52,7 +52,8 @@ function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: bo
  * konfigurátora) a ⋯ (Vypnúť z ponuky, Upraviť v tabuľke, PDF iba tohto konfigurátora). Pod tabuľkou v tom istom boxe
  * vľavo prepínač interných údajov a vpravo súčty: Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie) a **Spolu
  * s DPH** 26 px / 800 – jediné veľké číslo obrazovky; s internými údajmi „Zisk spolu“ s prirážkou a maržou celku.
- * Pod 768 px je počet položiek pod názvom a Upraviť iba ikona; s internými údajmi sa tabuľka posúva vo vlastnom boxe.
+ * Pod 768 px sú číslo a počet položiek pod názvom; v boxe užšom než 640 px (mobil, stĺpec vedľa Kontroly pri 1 280 – 1 439 px)
+ * je Upraviť iba ikona (s prístupným názvom); s internými údajmi sa tabuľka pod 1 280 px posúva vo vlastnom boxe.
  * Rola bez úprav (aj odoslaná verzia): bez Upraviť, prirážky a Zmeniť.
  */
 export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onPrirazka, onDph, onPdf }: ZoznamPonukyProps) {
@@ -63,20 +64,20 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
     { text: 'PDF iba tohto konfigurátora', onClick: () => onPdf(adresaPdf(r.kod)), rz: 'pdf-konfiguratora' },
   ]
   return (
-    <section aria-labelledby="ponuka-zoznam" data-rz="obsah-ponuky" className={TABULKA.box}>
+    <section aria-labelledby="ponuka-zoznam" data-rz="obsah-ponuky" className={cx(TABULKA.box, '@container')}>
       <h2 id="ponuka-zoznam" className="sr-only">
         Konfigurátory v ponuke
       </h2>
       <div className={TABULKA.posun}>
         <table aria-labelledby="ponuka-zoznam" className="w-full border-collapse text-left" style={interne ? { minWidth: 860 } : undefined}>
           <TabulkaHlavicka>
-            <TabulkaStlpec className="w-12 pr-1 max-md:pl-3">
+            <TabulkaStlpec className="hidden w-12 pr-1 md:table-cell">
               <abbr title="Číslo" className="no-underline">
                 Č.
               </abbr>
             </TabulkaStlpec>
-            <TabulkaStlpec className="max-md:px-2">Konfigurátor</TabulkaStlpec>
-            <TabulkaStlpec className="hidden w-px whitespace-nowrap md:table-cell">Položiek</TabulkaStlpec>
+            <TabulkaStlpec className="max-md:pr-2">Konfigurátor</TabulkaStlpec>
+            <TabulkaStlpec className="hidden w-px md:table-cell">Položiek</TabulkaStlpec>
             {interne && (
               <>
                 <TabulkaStlpec cislo className="w-px">
@@ -100,14 +101,14 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
           <tbody>
             {obsah.vPonuke.map((r) => (
               <TabulkaRiadok key={r.kod} data-modul={r.kod}>
-                <TabulkaBunka className="w-12 pr-1 text-[13px] font-extrabold text-ink-2 num max-md:pl-3">{cisloNaDveMiesta(r.cislo)}</TabulkaBunka>
-                <TabulkaBunka className="py-3.5 max-md:px-2">
+                <TabulkaBunka className="hidden w-12 pr-1 text-[13px] font-extrabold text-ink-2 num md:table-cell">{cisloNaDveMiesta(r.cislo)}</TabulkaBunka>
+                <TabulkaBunka className="py-3.5 max-md:pr-2">
                   <span className="block text-[15px] font-bold leading-snug wrap-break-word">{r.nazov}</span>
                   <span className="block text-[13px] font-medium text-ink-2 md:hidden">
-                    {popisRiadku(r)}
+                    <span className="font-extrabold num">{cisloNaDveMiesta(r.cislo)}</span> · {popisRiadku(r)}
                   </span>
                 </TabulkaBunka>
-                <TabulkaBunka data-rz="popis-riadku" className="hidden whitespace-nowrap text-[13px] font-medium text-ink-2 md:table-cell">
+                <TabulkaBunka data-rz="popis-riadku" className="hidden min-w-28 text-[13px] font-medium text-ink-2 md:table-cell">
                   {popisRiadku(r)}
                 </TabulkaBunka>
                 {interne && (
@@ -131,7 +132,7 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
                     {menitelna && (
                       <Link href={TRASY.modul(r.kod)} aria-label={`Upraviť ${r.nazov}`} className={buttonClass({ variant: 'quiet', size: 'tight', className: 'px-2.5' })}>
                         <Icon name="ceruzka" size={16} />
-                        <span className="max-md:sr-only">Upraviť</span>
+                        <span className="@max-[40rem]:sr-only">Upraviť</span>
                       </Link>
                     )}
                     <PonukaAkcii nazov={`Ďalšie akcie – ${r.nazov}`} polozky={akcie(r)} rz="akcie-konfiguratora" className={TABULKA_NAD_RIADKOM} />
