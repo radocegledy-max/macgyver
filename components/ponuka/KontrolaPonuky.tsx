@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { trasaSpravy } from '@/lib/pohlady/sprava'
 import { oznacenieKonfiguratora, type Brzda, type CielBrzdy, type NalezHlavicky } from '@/lib/pohlady/ponuka'
 
@@ -15,6 +17,9 @@ const TEXT_OPRAVY: Record<CielBrzdy, string> = {
   prirazka: 'Zmeniť prirážku',
   modul: 'Otvoriť',
 }
+
+/** Koľko nálezov ukázať, kým používateľ nerozbalí všetky (pri 7 a viac). */
+const NALEZOV_SKRATENE = 5
 
 /** Riadok nálezu so skokom: celý riadok je čin (cieľ ≥ 44 px), pri prejdení myšou tichá plocha; obrys focusu dnu (box orezáva). */
 const RIADOK = 'flex w-full gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:-outline-offset-2'
@@ -81,10 +86,22 @@ function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; childre
 export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlient }: KontrolaPonukyProps) {
   const pocet = brzdy.length + hlavicka.length
   const pripravena = pocet === 0
+  // dlhý zoznam (úzky stĺpec vedľa krátkej tabuľky) – prvých 5 nálezov a „Zobraziť všetky (N)“
+  const [vsetky, setVsetky] = useState(false)
+  const skratene = !vsetky && pocet > NALEZOV_SKRATENE + 1
+  const zoznam = useRef<HTMLUListElement>(null)
+  /** rozbalí všetky nálezy a focus dá na prvý doteraz skrytý (tlačidlo zmizne) */
+  const rozbal = () => {
+    setVsetky(true)
+    requestAnimationFrame(() => {
+      const prvy = zoznam.current?.children[NALEZOV_SKRATENE]?.querySelector<HTMLElement>('a, button')
+      ;(prvy ?? zoznam.current)?.focus()
+    })
+  }
   return (
     <section aria-labelledby="kontrola-ponuky" data-rz="kontrola-ponuky" data-stav={pripravena ? 'pripravena' : 'nalezy'} className="overflow-hidden rounded-card border border-line bg-card">
       <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
-        <h2 id="kontrola-ponuky" className="text-[15px] font-extrabold">
+        <h2 id="kontrola-ponuky" className={NADPIS_CASTI}>
           Kontrola pred odoslaním
         </h2>
         {!pripravena && (
@@ -105,8 +122,9 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlie
       ) : (
         <>
           <p className="px-5 text-[13px] font-medium text-ink-2">Pred odoslaním doplňte:</p>
-          <ul className="mt-2 border-t border-line-2 pb-1" aria-label="Čo pred odoslaním chýba">
-            {hlavicka.map((n) => {
+          <ul ref={zoznam} tabIndex={-1} className="mt-2 border-t border-line-2 pb-1 focus:outline-none" aria-label="Čo pred odoslaním chýba">
+            {[
+              ...hlavicka.map((n) => {
               const klient = n.kluc === 'klient'
               const skok: Skok | null =
                 n.kluc === 'firma'
@@ -129,8 +147,8 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlie
                   {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}
                 </Nalez>
               )
-            })}
-            {brzdy.map((b) => (
+            }),
+              ...brzdy.map((b) => (
               <Nalez
                 key={b.kod}
                 kluc={b.kod}
@@ -141,8 +159,16 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlie
               >
                 <span className="font-bold">{oznacenieKonfiguratora(b)}:</span> {b.text}
               </Nalez>
-            ))}
+            )),
+            ].slice(0, skratene ? NALEZOV_SKRATENE : undefined)}
           </ul>
+          {skratene && (
+            <div className="border-t border-line-2 px-3 py-1.5">
+              <Button variant="quiet" size="sm" aria-expanded={false} data-rz="vsetky-nalezy" onClick={rozbal}>
+                Zobraziť všetky <span className="num">({pocet})</span>
+              </Button>
+            </div>
+          )}
         </>
       )}
     </section>
