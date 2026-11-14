@@ -1,14 +1,14 @@
 /**
- * Krok 3 Skladanie (Koncept 3 §4.4) – čisté funkcie postupu: kroky konfigurátora (sekcie), krok a pohľad v adrese
- * (`/modul/<kód>?krok=<n>`, `?pohlad=tabulka`), Späť / Ďalej cez kroky a zapnuté konfigurátory až na Ponuku, texty
- * tichého riadku nad nadpisom a stavu v spodnej lište, pravidlo plochy obrázka na kartách a interný riadok karty.
+ * Krok 3 Skladanie (Vzhľad B §4.4) – čisté funkcie postupu: kroky konfigurátora (sekcie = záložky), krok a pohľad
+ * v adrese (`/modul/<kód>?krok=<n>`, `?pohlad=tabulka`), Späť / Ďalej cez kroky a zapnuté konfigurátory až na Ponuku
+ * s textom hlavného tlačidla („Ďalej: Maliarske“), pravidlo náhľadu obrázka v tabuľke položiek a interné údaje riadku.
  * Peniaze počíta engine (`lib/kalkulacia`), tu sa iba formátujú.
  */
 import type { Cislo, Sekcia } from '@/lib/kalkulacia'
-import { eur, NB, pct, plural } from '@/lib/kalkulacia'
-import { TRASY } from '@/lib/moduly'
+import { eur, pct, plural } from '@/lib/kalkulacia'
+import { modulPodlaKodu, TRASY } from '@/lib/moduly'
 import type { SekciaKonfiguratora } from '@/lib/sprava/typy'
-import { krokyVyberu, stavKroku, type KrokVyberu, type SuhrnKroku } from './vyber'
+import { krokyVyberu, type KrokVyberu } from './vyber'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pohľad a krok v adrese
@@ -82,7 +82,12 @@ export function zapnuteKonfiguratory(moduly: readonly { kod: string; zapnuty: bo
 /** Cieľ Späť / Ďalej: krok tohto konfigurátora (bez načítania stránky), alebo adresa (iný konfigurátor, Výmery, Ponuka). */
 export type CielKroku = { druh: 'krok'; index: number } | { druh: 'adresa'; href: string }
 
-export type NavigaciaKroku = { spat: CielKroku; dalej: CielKroku; textDalej: 'Ďalej' | 'Ďalší konfigurátor' | 'Na ponuku' }
+export type NavigaciaKroku = {
+  spat: CielKroku
+  dalej: CielKroku
+  /** čo nasleduje: ďalší krok (sekcia) tohto konfigurátora, prvý krok ďalšieho konfigurátora alebo Ponuka */
+  coDalej: { druh: 'krok'; index: number } | { druh: 'konfigurator'; kod: string } | { druh: 'ponuka' }
+}
 
 /**
  * Spodná lišta (predloha `spat` / `dalej`): Späť = predošlý krok → posledný krok predošlého zapnutého konfigurátora
@@ -95,9 +100,19 @@ export function navigaciaKroku({ kod, index, pocetKrokov, zapnute }: { kod: stri
   const dalsi = poradie >= 0 ? zapnute[poradie + 1] : undefined
   const spat: CielKroku =
     index > 0 ? { druh: 'krok', index: index - 1 } : predosly ? { druh: 'adresa', href: adresaSkladania(predosly, { krok: POSLEDNY_KROK }) } : { druh: 'adresa', href: TRASY.vymery }
-  if (index < pocetKrokov - 1) return { spat, dalej: { druh: 'krok', index: index + 1 }, textDalej: 'Ďalej' }
-  if (dalsi) return { spat, dalej: { druh: 'adresa', href: adresaSkladania(dalsi) }, textDalej: 'Ďalší konfigurátor' }
-  return { spat, dalej: { druh: 'adresa', href: TRASY.ponuka }, textDalej: 'Na ponuku' }
+  if (index < pocetKrokov - 1) return { spat, dalej: { druh: 'krok', index: index + 1 }, coDalej: { druh: 'krok', index: index + 1 } }
+  if (dalsi) return { spat, dalej: { druh: 'adresa', href: adresaSkladania(dalsi) }, coDalej: { druh: 'konfigurator', kod: dalsi } }
+  return { spat, dalej: { druh: 'adresa', href: TRASY.ponuka }, coDalej: { druh: 'ponuka' } }
+}
+
+/**
+ * Text hlavného tlačidla spodnej lišty (Vzhľad B §4.4 – s názvom toho, čo nasleduje): „Ďalej: Maliarske“ (ďalšia
+ * sekcia), na poslednej sekcii „Ďalej: Podlaha“ (ďalší zapnutý konfigurátor), na úplnom konci „Ďalej: Ponuka“.
+ */
+export function textDalej(co: NavigaciaKroku['coDalej'], kroky: readonly Pick<KrokVyberu, 'nazov'>[]): string {
+  if (co.druh === 'krok') return `Ďalej: ${kroky[co.index]?.nazov ?? 'ďalší krok'}`
+  if (co.druh === 'konfigurator') return `Ďalej: ${modulPodlaKodu(co.kod)?.nazov ?? 'ďalší konfigurátor'}`
+  return 'Ďalej: Ponuka'
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -126,83 +141,33 @@ export function zZo(n: number): 'z' | 'zo' {
   return ZO_DO_DVADSAT.has(x) ? 'zo' : 'z'
 }
 
-/** „krok 3 zo 7“ */
-export function poradieZPoctu(slovo: string, poradie: number, pocet: number): string {
-  return `${slovo} ${poradie} ${zZo(pocet)} ${pocet}`
-}
-
 /**
- * Tichý riadok nad nadpisom kroku: „09 Batérie a sanita · krok 3 zo 7 · konfigurátor 2 zo 4“. Konfigurátor mimo
- * zapnutých (poradie 0) časť „konfigurátor …“ nemá.
+ * Stav v spodnej lište (predloha: „V tomto konfigurátore **2 položky** · **479,02 €**“) – počet položiek a predaj
+ * konfigurátora bez DPH z enginu.
  */
-export type UdajeHlavicky = {
-  cislo: number
-  nazov: string
-  index: number
-  pocetKrokov: number
-  /** poradie medzi zapnutými od 1; 0 = nie je zapnutý */
-  poradieKonfiguratora: number
-  pocetKonfiguratorov: number
-}
-
-/** Časti tichého riadku (na obrazovke sa zalamujú po častiach – „krok 3 zo 7“ sa nerozdelí). */
-export function castiHlavicky({ cislo, nazov, index, pocetKrokov, poradieKonfiguratora, pocetKonfiguratorov }: UdajeHlavicky): string[] {
-  const casti = [`${cisloKonfiguratora(cislo)} ${nazov}`, poradieZPoctu('krok', index + 1, pocetKrokov)]
-  if (poradieKonfiguratora > 0) casti.push(poradieZPoctu('konfigurátor', poradieKonfiguratora, pocetKonfiguratorov))
-  return casti
-}
-
-export function textHlavicky(u: UdajeHlavicky): string {
-  return castiHlavicky(u).join(' · ')
-}
-
-/** Nadpis-otázka kroku: „WC – čo pôjde do ponuky?“ */
-export function otazkaKroku(nazov: string): string {
-  return `${nazov} – čo pôjde do ponuky?`
-}
-
-/**
- * Stav v spodnej lište: „09 · 436,13 € · 5 položiek“ (predaj konfigurátora bez DPH z enginu). Názov konfigurátora je
- * v tichom riadku nad nadpisom – v lište iba číslo, aby sa stav nezalamoval ani pri dlhom názve (čítačka dostane
- * názov skrytým textom, `components/modul/vyber/SpodnaListaSkladania`).
- */
-export function castiStavu({ cislo, predaj, pocet }: { cislo: number; predaj: Cislo; pocet: number }): { cislo: string; zvysok: string } {
-  return { cislo: cisloKonfiguratora(cislo), zvysok: ` · ${eur(predaj)} · ${plural(pocet, 'položka', 'položky', 'položiek')}` }
-}
-
-export function textStavu(u: { cislo: number; predaj: Cislo; pocet: number }): string {
-  const c = castiStavu(u)
-  return c.cislo + c.zvysok
-}
-
-/** Riadok kroku v prehľade krokov: počet a suma, upozornenie, alebo „Nič nevybrané“. */
-export function textKrokuPrehladu(s: SuhrnKroku): { text: string; upozornenie: boolean } {
-  const stav = stavKroku(s)
-  if (stav === 'prazdna') return { text: 'Nič nevybrané', upozornenie: false }
-  const zaklad = `${plural(s.pocet, 'položka', 'položky', 'položiek')} · ${eur(s.predaj)}`
-  if (stav === 'vybrane') return { text: zaklad, upozornenie: false }
-  const chyba = [s.bezCeny > 0 ? `${s.bezCeny}${NB}bez ceny` : null, s.bezMnozstva > 0 ? `${s.bezMnozstva}${NB}bez množstva` : null].filter(Boolean).join(' · ')
-  return { text: s.pocet > 0 ? `${zaklad} · ${chyba}` : chyba, upozornenie: true }
+export function castiStavu({ predaj, pocet }: { predaj: Cislo; pocet: number }): { polozky: string; suma: string } {
+  return { polozky: plural(pocet, 'položka', 'položky', 'položiek'), suma: eur(predaj) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Karty
+// Tabuľka položiek
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Pravidlo plochy obrázka v kroku: ak má obrázok aspoň jedna karta zobrazeného zoznamu, plochu (obrázok alebo tichú
- * zástupnú plochu) majú všetky karty; inak žiadna – karty bez obrázkov sú nižšie.
+ * Pravidlo náhľadu obrázka v tabuľke položiek (a v paneli zostavy): ak má obrázok aspoň jedna položka zobrazeného
+ * zoznamu, majú miesto na náhľad (40 px) všetky riadky – bez obrázka prázdne miesto tej istej šírky; inak žiadny.
  */
 export function maPlochuObrazka(obrazky: readonly (unknown | null | undefined)[]): boolean {
   return obrazky.some((o) => o !== null && o !== undefined)
 }
 
-/** Režim ceny na interný riadok karty (položka cenníka aj položka zákazky). */
+/** Režim ceny na interné údaje riadku (položka cenníka aj položka zákazky). */
 export type RezimInternych = 'inherit' | 'own' | 'fixed' | 'list' | 'bezCeny'
 
 /**
- * Interný riadok karty (iba so zapnutými internými údajmi): „nákup 27,68 € · prirážka 20,0 % · IBV“; pri cenníku
- * s rabatom „rabat 10,0 %“, pri pevnej cene „pevná predajná cena“; bez nákupu „bez nákupnej ceny“.
+ * Interné údaje riadku (iba so zapnutými internými údajmi): „nákup 27,68 € · prirážka 20,0 % · IBV“; pri cenníku
+ * s rabatom „rabat 10,0 %“, pri pevnej cene „pevná predajná cena“; bez nákupu „bez nákupnej ceny“. `bezNakupu` =
+ * bez prvej časti (tabuľka položiek má nákup / MJ vo vlastnom stĺpci a pod ním iba zvyšok: „prirážka 20,0 % · IBV“).
  */
 export function textInternych({
   rezim,
@@ -210,14 +175,16 @@ export function textInternych({
   prirazka,
   rabat,
   dodavatel,
+  bezNakupu = false,
 }: {
   rezim: RezimInternych
   nakupMj: Cislo | null
   prirazka: Cislo | null
   rabat: Cislo | null
   dodavatel?: string | null
+  bezNakupu?: boolean
 }): string {
-  const casti = [nakupMj === null ? 'bez nákupnej ceny' : `nákup ${eur(nakupMj)}`]
+  const casti = bezNakupu ? [] : [nakupMj === null ? 'bez nákupnej ceny' : `nákup ${eur(nakupMj)}`]
   if (rezim === 'list') casti.push(`rabat ${pct(rabat ?? '0')}`)
   else if (rezim === 'fixed') casti.push('pevná predajná cena')
   else if (rezim !== 'bezCeny' && prirazka !== null) casti.push(`prirážka ${pct(prirazka)}`)

@@ -29,14 +29,14 @@ export type Stitok = {
   trieda: string
 }
 
-/** Štítok pod názvom položky (`chip`, Main:1741). */
-const CHIP = 'inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium '
-const CHIP_AKCENT = CHIP + 'bg-accent-soft text-accent'
+/** Štítok pod názvom položky (Vzhľad B – `Chip`: 24 px, polomer 8 px, 12 px / 800). */
+const CHIP = 'inline-flex min-h-6 items-center rounded-lg px-2 py-0.5 text-xs font-extrabold '
+const CHIP_AKCENT = CHIP + 'bg-accent-soft text-accent-ink'
 const CHIP_NEUTRALNY = CHIP + 'bg-card-2 text-ink-2'
-/** „vrátiť väzbu ↔ …“ (Main:1769); rovnaký tvar má „započítať do súčtu“ – tiché tlačidlo akcentom */
-const TLACIDLO_VAZBY = 'inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-accent transition-colors duration-150 hover:bg-card-2'
-/** „Doplniť cenu“ (Main:1773) – vedľajšie tlačidlo (hlavné je na obrazovke iba jedno) */
-const TLACIDLO_CENY = 'inline-flex min-h-11 items-center rounded-xl bg-card px-3.5 text-sm font-semibold text-ink ramik-pola transition-colors duration-150 hover:bg-card-2'
+/** „vrátiť väzbu ↔ …“; rovnaký tvar má „započítať do súčtu“ – tiché tlačidlo akcentom */
+const TLACIDLO_VAZBY = 'inline-flex min-h-11 items-center rounded-xl px-2 text-[13px] font-bold text-accent-ink transition-colors duration-150 hover:bg-card-2'
+/** „Doplniť cenu“ – vedľajšie tlačidlo (hlavné je na obrazovke iba jedno) */
+const TLACIDLO_CENY = 'inline-flex min-h-11 items-center rounded-xl bg-card px-3.5 text-[13px] font-bold text-ink ramik-pola transition-colors duration-150 hover:bg-card-2'
 
 /**
  * Štítky a akcie pod názvom položky v poradí dizajnu. `upravy` = false (iba na čítanie) → bez tlačidiel.
@@ -67,17 +67,19 @@ export function stitkyRiadku(
     tlacidlo('zapocitat', 'započítať do súčtu', TLACIDLO_VAZBY)
   }
   if (v.bezCeny) {
-    stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn-soft font-semibold text-warn-ink')
+    stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn-soft text-warn-ink')
     tlacidlo('doplnitCenu', 'Doplniť cenu', TLACIDLO_CENY)
   }
   return out
 }
 
-/** Bunka mriežky (`inp`, Main:1742). */
-const BUNKA = 'h-11 w-full min-w-0 rounded-xl px-2.5 text-right text-sm num '
+/** Bunka mriežky Tabuľky (Vzhľad B: pole 44 px, polomer 10 px, číslo vpravo tabulárnymi číslicami). */
+const BUNKA = 'h-11 w-full min-w-0 rounded-xl px-2.5 text-right text-[14px] font-semibold num '
+/** pole, ktoré sa píše (biela plocha, rámik poľa) */
+const POLE = 'bg-card ramik-pola'
 
 export type VzhladRiadku = {
-  /** obal riadku: bez ceny `bg-warn-soft`, zvýraznený čipom `bg-accent-soft` */
+  /** plocha riadku: bez ceny `bg-warn-soft`, zvýraznený čipom výmery `bg-accent-soft`, inak žiadna */
   riadok: string
   mnozstvo: string
   nakup: string
@@ -88,17 +90,17 @@ export type VzhladRiadku = {
   spoluMimoSuctu: boolean
 }
 
-/** Triedy riadku a jeho buniek (Main:1765–1782). `zvyrazneny` = riadok zvýraznený čipom výmery. */
+/**
+ * Triedy riadku Tabuľky a jeho buniek (Vzhľad B): polia na písanie biele s rámikom; naviazané množstvo akcentovou
+ * plochou; nákup bez ceny s jantárovým obrysom, vypočítaný (cenník − rabat) bez rámika; predaj zdedený z prirážky
+ * jemným rámikom (prepísanie z neho spraví pevnú cenu), pevný predaj tučne. `zvyrazneny` = riadok zvýraznený čipom výmery.
+ */
 export function vzhladRiadku(p: Polozka, v: VysledokPolozky, zvyrazneny: boolean): VzhladRiadku {
-  const teply = v.bezCeny
-  const podklad = teply || zvyrazneny ? 'bg-card' : 'bg-card-2'
   return {
-    riadok: 'rounded-2xl px-2 py-1.5 ' + (teply ? 'bg-warn-soft' : zvyrazneny ? 'bg-accent-soft' : ''),
-    mnozstvo: BUNKA + (v.naviazana ? 'bg-accent-soft font-semibold text-accent' : podklad),
-    nakup:
-      BUNKA +
-      (p.rezim === 'list' ? 'bg-transparent text-ink-2' : p.nakupMj === null ? 'bg-card ring-2 ring-inset ring-warn' : podklad),
-    predaj: BUNKA + (p.rezim === 'inherit' ? 'bg-transparent ring-1 ring-inset ring-line' : podklad + ' font-semibold'),
+    riadok: v.bezCeny ? 'bg-warn-soft' : zvyrazneny ? 'bg-accent-soft' : '',
+    mnozstvo: BUNKA + (v.naviazana ? 'bg-accent-soft font-bold text-accent-ink' : POLE),
+    nakup: BUNKA + (p.rezim === 'list' ? 'bg-transparent text-ink-2' : p.nakupMj === null ? 'bg-card ring-2 ring-inset ring-warn' : POLE),
+    predaj: BUNKA + (p.rezim === 'inherit' ? 'bg-transparent ring-1 ring-inset ring-line' : POLE + ' font-bold'),
     nakupVypocitany: p.rezim === 'list',
     spoluMimoSuctu: !p.zapocitana,
   }

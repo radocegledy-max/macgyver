@@ -3,21 +3,17 @@ import { describe, expect, it } from 'vitest'
 import type { SekciaKonfiguratora } from '@/lib/sprava/typy'
 import {
   adresaSkladania,
-  castiHlavicky,
+  castiStavu,
   cisloKonfiguratora,
   indexKrokuSekcie,
   krokySkladania,
   krokZAdresy,
   maPlochuObrazka,
   navigaciaKroku,
-  otazkaKroku,
   pohladZAdresy,
   POSLEDNY_KROK,
-  textHlavicky,
+  textDalej,
   textInternych,
-  textKrokuPrehladu,
-  castiStavu,
-  textStavu,
   zapnuteKonfiguratory,
   zZo,
 } from './skladanie'
@@ -94,7 +90,7 @@ describe('Späť a Ďalej', () => {
     expect(navigaciaKroku({ kod: 'dvere', index: 1, pocetKrokov: 3, zapnute })).toEqual({
       spat: { druh: 'krok', index: 0 },
       dalej: { druh: 'krok', index: 2 },
-      textDalej: 'Ďalej',
+      coDalej: { druh: 'krok', index: 2 },
     })
   })
 
@@ -103,23 +99,32 @@ describe('Späť a Ďalej', () => {
     expect(navigaciaKroku({ kod: 'stavba-praca', index: 0, pocetKrokov: 3, zapnute }).spat).toEqual({ druh: 'adresa', href: '/vymery' })
   })
 
-  it('posledný krok → „Ďalší konfigurátor“ (jeho prvý krok); posledný konfigurátor → „Na ponuku“', () => {
-    expect(navigaciaKroku({ kod: 'dvere', index: 2, pocetKrokov: 3, zapnute })).toMatchObject({ dalej: { druh: 'adresa', href: '/modul/svietidla' }, textDalej: 'Ďalší konfigurátor' })
+  it('posledný krok → ďalší konfigurátor (jeho prvý krok); posledný konfigurátor → Ponuka', () => {
+    expect(navigaciaKroku({ kod: 'dvere', index: 2, pocetKrokov: 3, zapnute })).toMatchObject({ dalej: { druh: 'adresa', href: '/modul/svietidla' }, coDalej: { druh: 'konfigurator', kod: 'svietidla' } })
     expect(navigaciaKroku({ kod: 'svietidla', index: 0, pocetKrokov: 1, zapnute })).toEqual({
       spat: { druh: 'adresa', href: '/modul/dvere?krok=posledny' },
       dalej: { druh: 'adresa', href: '/ponuka' },
-      textDalej: 'Na ponuku',
+      coDalej: { druh: 'ponuka' },
     })
+  })
+
+  it('text hlavného tlačidla: „Ďalej: <sekcia>“, „Ďalej: <konfigurátor>“, „Ďalej: Ponuka“', () => {
+    const kroky = [{ nazov: 'Búracie' }, { nazov: 'Maliarske' }]
+    expect(textDalej({ druh: 'krok', index: 1 }, kroky)).toBe('Ďalej: Maliarske')
+    expect(textDalej({ druh: 'krok', index: 5 }, kroky)).toBe('Ďalej: ďalší krok')
+    expect(textDalej({ druh: 'konfigurator', kod: 'podlaha' }, kroky)).toBe('Ďalej: Podlaha')
+    expect(textDalej({ druh: 'konfigurator', kod: 'neznamy' }, kroky)).toBe('Ďalej: ďalší konfigurátor')
+    expect(textDalej({ druh: 'ponuka' }, kroky)).toBe('Ďalej: Ponuka')
   })
 
   it('jediný zapnutý konfigurátor s jedným krokom: Späť na Výmery, Ďalej na ponuku; nezapnutý ide ako posledný', () => {
     expect(navigaciaKroku({ kod: 'dvere', index: 0, pocetKrokov: 1, zapnute: ['dvere'] })).toEqual({
       spat: { druh: 'adresa', href: '/vymery' },
       dalej: { druh: 'adresa', href: '/ponuka' },
-      textDalej: 'Na ponuku',
+      coDalej: { druh: 'ponuka' },
     })
     expect(navigaciaKroku({ kod: 'okna', index: 0, pocetKrokov: 2, zapnute })).toMatchObject({ spat: { href: '/vymery' }, dalej: { druh: 'krok', index: 1 } })
-    expect(navigaciaKroku({ kod: 'okna', index: 1, pocetKrokov: 2, zapnute })).toMatchObject({ dalej: { href: '/ponuka' }, textDalej: 'Na ponuku' })
+    expect(navigaciaKroku({ kod: 'okna', index: 1, pocetKrokov: 2, zapnute })).toMatchObject({ dalej: { href: '/ponuka' }, coDalej: { druh: 'ponuka' } })
   })
 })
 
@@ -131,38 +136,17 @@ describe('texty', () => {
     for (const n of z) expect(zZo(n), String(n)).toBe('z')
   })
 
-  it('tichý riadok nad nadpisom, otázka a stav v lište', () => {
-    expect(textHlavicky({ cislo: 9, nazov: 'Batérie a sanita', index: 2, pocetKrokov: 7, poradieKonfiguratora: 2, pocetKonfiguratorov: 4 })).toBe(
-      '09 Batérie a sanita · krok 3 zo 7 · konfigurátor 2 zo 4',
-    )
-    expect(textHlavicky({ cislo: 1, nazov: 'Stavba – práca', index: 0, pocetKrokov: 5, poradieKonfiguratora: 1, pocetKonfiguratorov: 2 })).toBe(
-      '01 Stavba – práca · krok 1 z 5 · konfigurátor 1 z 2',
-    )
-    expect(textHlavicky({ cislo: 11, nazov: 'Dvere', index: 0, pocetKrokov: 1, poradieKonfiguratora: 0, pocetKonfiguratorov: 3 })).toBe('11 Dvere · krok 1 z 1')
-    expect(castiHlavicky({ cislo: 4, nazov: 'Elektroinštalácia', index: 5, pocetKrokov: 6, poradieKonfiguratora: 3, pocetKonfiguratorov: 14 })).toEqual([
-      '04 Elektroinštalácia',
-      'krok 6 zo 6',
-      'konfigurátor 3 zo 14',
-    ])
-    expect(otazkaKroku('WC')).toBe('WC – čo pôjde do ponuky?')
+  it('číslo konfigurátora a stav v spodnej lište', () => {
     expect(cisloKonfiguratora(18)).toBe('18')
-    // v lište iba číslo konfigurátora (názov je v tichom riadku nad nadpisom) – stav sa nezalamuje
-    expect(t(textStavu({ cislo: 9, predaj: '436.13', pocet: 5 }))).toBe('09 · 436,13 € · 5 položiek')
-    expect(t(textStavu({ cislo: 1, predaj: '0', pocet: 0 }))).toBe('01 · 0,00 € · 0 položiek')
-    expect(t(textStavu({ cislo: 1, predaj: '1234.5', pocet: 1 }))).toBe('01 · 1 234,50 € · 1 položka')
-    expect(t(textStavu({ cislo: 1, predaj: '2', pocet: 3 }))).toBe('01 · 2,00 € · 3 položky')
-    expect(castiStavu({ cislo: 9, predaj: '1', pocet: 1 }).cislo).toBe('09')
+    expect(cisloKonfiguratora(5)).toBe('05')
+    expect(t(castiStavu({ predaj: '479.02', pocet: 2 }).polozky)).toBe('2 položky')
+    expect(t(castiStavu({ predaj: '479.02', pocet: 2 }).suma)).toBe('479,02 €')
+    expect(t(castiStavu({ predaj: '1234.5', pocet: 1 }).suma)).toBe('1 234,50 €')
+    expect(t(castiStavu({ predaj: '0', pocet: 0 }).polozky)).toBe('0 položiek')
+    expect(t(castiStavu({ predaj: '0', pocet: 5 }).polozky)).toBe('5 položiek')
   })
 
-  it('riadok kroku v prehľade', () => {
-    expect(textKrokuPrehladu({ pocet: 0, predaj: '0', bezCeny: 0, bezMnozstva: 0 })).toEqual({ text: 'Nič nevybrané', upozornenie: false })
-    expect(t(textKrokuPrehladu({ pocet: 3, predaj: '120', bezCeny: 0, bezMnozstva: 0 }).text)).toBe('3 položky · 120,00 €')
-    expect(textKrokuPrehladu({ pocet: 2, predaj: '10', bezCeny: 1, bezMnozstva: 1 })).toMatchObject({ upozornenie: true })
-    expect(t(textKrokuPrehladu({ pocet: 2, predaj: '10', bezCeny: 1, bezMnozstva: 1 }).text)).toBe('2 položky · 10,00 € · 1 bez ceny · 1 bez množstva')
-    expect(t(textKrokuPrehladu({ pocet: 0, predaj: '0', bezCeny: 0, bezMnozstva: 2 }).text)).toBe('2 bez množstva')
-  })
-
-  it('interný riadok karty podľa režimu ceny', () => {
+  it('interné údaje riadku podľa režimu ceny (aj bez nákupu – ten má tabuľka vo vlastnom stĺpci)', () => {
     expect(t(textInternych({ rezim: 'inherit', nakupMj: '27.683', prirazka: '0.2', rabat: null, dodavatel: 'IBV' }))).toBe('nákup 27,68 € · prirážka 20,0 % · IBV')
     expect(t(textInternych({ rezim: 'own', nakupMj: '10', prirazka: '0.35', rabat: null }))).toBe('nákup 10,00 € · prirážka 35,0 %')
     expect(t(textInternych({ rezim: 'list', nakupMj: '90', prirazka: null, rabat: '0.1', dodavatel: '  ' }))).toBe('nákup 90,00 € · rabat 10,0 %')
@@ -170,11 +154,13 @@ describe('texty', () => {
     expect(t(textInternych({ rezim: 'fixed', nakupMj: '5', prirazka: null, rabat: null }))).toBe('nákup 5,00 € · pevná predajná cena')
     expect(textInternych({ rezim: 'bezCeny', nakupMj: null, prirazka: '0.2', rabat: null, dodavatel: null })).toBe('bez nákupnej ceny')
     expect(textInternych({ rezim: 'inherit', nakupMj: null, prirazka: null, rabat: null })).toBe('bez nákupnej ceny')
+    expect(t(textInternych({ rezim: 'inherit', nakupMj: '27.683', prirazka: '0.2', rabat: null, dodavatel: 'IBV', bezNakupu: true }))).toBe('prirážka 20,0 % · IBV')
+    expect(textInternych({ rezim: 'bezCeny', nakupMj: null, prirazka: null, rabat: null, bezNakupu: true })).toBe('')
   })
 })
 
-describe('plocha obrázka na kartách', () => {
-  it('aspoň jeden obrázok = plochu majú všetky; žiadny = nikto', () => {
+describe('náhľad obrázka v tabuľke položiek', () => {
+  it('aspoň jeden obrázok = miesto na náhľad majú všetky riadky; žiadny = nikto', () => {
     expect(maPlochuObrazka([null, { id: 'x' }, null])).toBe(true)
     expect(maPlochuObrazka([null, undefined])).toBe(false)
     expect(maPlochuObrazka([])).toBe(false)

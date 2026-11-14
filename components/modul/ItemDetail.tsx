@@ -19,13 +19,13 @@ import { PriceModeEditor } from './PriceModeEditor'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
 import { useDataVyberu } from './vyber/DataVyberu'
 
-const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm ramik-pola read-only:bg-card-2'
+const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-[14px] ramik-pola read-only:bg-card-2 read-only:shadow-none'
 /** popis (pri Oknách a Svietidlách desiatky riadkov): výška podľa textu, Enter = nový riadok ako v Poznámkach */
 const VIACRIADKOVE_POLE =
-  'mt-1 block max-h-72 min-h-11 w-full resize-none rounded-xl bg-card px-3 py-2.5 text-sm leading-5 ramik-pola field-sizing-content read-only:bg-card-2'
+  'mt-1 block max-h-72 min-h-11 w-full resize-none rounded-xl bg-card px-3 py-2.5 text-[14px] leading-5 ramik-pola field-sizing-content read-only:bg-card-2 read-only:shadow-none'
 /** natívny výber v tvare polí detailu */
-const VYBER = 'mt-1 h-11 w-full min-w-0 rounded-xl bg-card px-3 text-sm ramik-pola'
-const POPIS = 'block text-sm font-semibold text-ink'
+const VYBER = 'mt-1 h-11 w-full min-w-0 rounded-xl bg-card px-3 text-[14px] ramik-pola'
+const POPIS = 'block text-[13px] font-bold text-ink'
 /** rýchle prepínanie väzby (šípky v zatvorenom výbere) = jeden krok Späť */
 const ZNACKA_VAZBY = 'vazba:'
 
@@ -37,7 +37,7 @@ export type ItemDetailProps = {
   vymery: VyhodnoteneVymery
   nazovVymery: (kod: string) => string
   /**
-   * Kam dať focus po „Odstrániť položku“ (Konfigurátor: „Pridať“ karty cenníka). Bez neho ďalší riadok sekcie, za
+   * Kam dať focus po „Odstrániť položku“ (skladanie: zaškrtnutie riadku položky cenníka). Bez neho ďalší riadok sekcie, za
    * poslednou „Pridať položku“ (Tabuľka).
    */
   poOdstraneni?: () => void
@@ -153,7 +153,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
   }
 
   return (
-    <div data-detail className={rozlozenie === 'dialog' ? '' : 'mt-2 rounded-card bg-card-2 p-4'}>
+    <div data-detail className={rozlozenie === 'dialog' ? '' : 'mt-2 mb-1 rounded-card border border-line bg-card p-4'}>
       {upravy && data.miestnosti && data.miestnosti.length > 0 && (
         <datalist id={`${id}-navrhy-miestnosti`}>
           {data.miestnosti.map((m) => (
@@ -206,7 +206,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
                 Zákazka zatiaľ nemá žiadne výmery. Pridáte ich na stránke{' '}
                 <Link
                   href={TRASY.vymeryZKonfiguratora(kod, { polozka: p.id, mj: jednotkaNovejVymery(p.mj) })}
-                  className="font-semibold text-accent underline-offset-2 hover:underline"
+                  className="font-bold text-accent-ink underline-offset-2 hover:underline"
                 >
                   Výmery zákazky
                 </Link>
@@ -215,9 +215,9 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
             ))}
           <div className="md:col-span-2">
             <div id={`${id}-mj`} role="status">
-              {nesuladMj && <p className="mb-3 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink">{nesuladMj}</p>}
+              {nesuladMj && <p className="mb-3 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-semibold text-warn-ink">{nesuladMj}</p>}
             </div>
-            <p id={`${id}-vazba`} className="text-sm text-ink-2">
+            <p id={`${id}-vazba`} className="text-[13px] text-ink-2">
               {infoVazby(p, vysledok, nazovVymery)}
             </p>
           </div>
@@ -225,7 +225,7 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
       </div>
       {upravy && (
         // pod 768 px výber cez celú šírku a odstránenie pod ním
-        <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line pt-4">
+        <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line-2 pt-4">
           {ciele.length > 0 && (
             <div className="flex min-w-0 flex-1 basis-64 items-end gap-2 md:flex-none md:basis-auto">
               <label className="block min-w-0 flex-1">

@@ -3,34 +3,54 @@ import { eur } from '../lib/kalkulacia/format.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { expect, test } from './priprava/test'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
-import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, prejdiNaKrok, prihlasenyAko, spodnaLista, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
 import {
+  cakajNaUlozenie,
+  hornaLista,
+  kontextObrazovky,
+  nazovZakazky,
+  otvorZakazku,
+  prejdiNaKrok,
+  prihlasenyAko,
+  spodnaLista,
+  upracZakazky,
+  vratitZmenu,
+  zalozZakazku,
+} from './priprava/k4'
+import {
+  aktivnaZalozka,
   dialog,
-  kartaPolozky,
   konfigurator,
   mnozstvo,
   nadpisKroku,
   nastavInterne,
   nechajZapnute,
   otvorPonukuKroku,
+  otvorSekciu,
   otvorSkladanie,
+  pridat,
   pridajVymeru,
-  riadokPostupu,
+  riadokPolozky,
   SANITA,
   upracCennik,
+  upravit,
+  zalozka,
+  zalozkySekcii,
+  zaskrtnutie,
 } from './priprava/k4-skladanie'
 import { rozpocetZakazky } from './priprava/plan'
 
 /**
- * Krok 3 Skladanie (Koncept 3 §4.4): jeden krok (sekcia) na obrazovke, karty cenníka, spodná lišta cez kroky
- * a konfigurátory až na Ponuku, prehľad krokov, Upraviť (Podrobnosti), mimo cenníka, hľadanie v celom cenníku,
- * vlastná položka, interné údaje, Vrátiť zmenu, Späť / Vpred prehliadača, Čitateľ, vypnutý konfigurátor
- * a ovládanie klávesnicou. Zákazky a položky cenníka z testu sa po ňom zmažú.
+ * Krok 3 Skladanie (Vzhľad B §4.4): záložky sekcií (počet, bodka nálezu, adresa `?krok=<n>`, klávesnica), tabuľka
+ * položiek (zaškrtnutie a „+ Pridať“, pole množstva – písanie, šípky, Esc –, „z výmery“, Upraviť – Podrobnosti, Pridať
+ * ďalšiu, odškrtnutie), mimo cenníka, vlastná položka, hľadanie v celom cenníku, ponuka ⋯ (náklad a zisk, správa
+ * sekcií), spodná lišta „Ďalej: <čo nasleduje>“ cez sekcie a konfigurátory až na Ponuku, Vrátiť zmenu, Späť / Vpred
+ * prehliadača, Čitateľ, vypnutý konfigurátor. Zákazky a položky cenníka z testu sa po ňom zmažú.
  */
 
 const ZAKLAD = 'K4 skladanie'
 const PREDPONA = 'E2E Skladanie K4'
 const LAMINAT = 'Podlaha laminátová HOME Classic, klik sys.'
+const SANITA_NAZOV = 'Batérie / sanita / obklad / dlažba / radiátory'
 const NB = '[\\s\\u00A0\\u202F]'
 const vyraz = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, NB)
 /** presný text (medzery aj pevné) */
@@ -66,58 +86,68 @@ async function zakazkaSoSkladanim(page: Page, nazov: string, zapnute: readonly s
   return id
 }
 
-test('prázdna zákazka: krok za krokom cez dva konfigurátory až na ponuku; Späť cez konfigurátory na Výmery', async ({ page }, testInfo) => {
+/** Nič nepreteká do strany. */
+async function bezPretecenia(page: Page): Promise<void> {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
+test('prázdna zákazka: sekcia za sekciou cez dva konfigurátory až na ponuku („Ďalej: <čo nasleduje>“); Späť cez konfigurátory na Výmery', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   const id = await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await prejdiNaKrok(page, 3)
   await expect(page).toHaveURL(/\/modul\/podlaha$/)
   await expect(konfigurator(page)).toBeVisible()
-  await expect(riadokPostupu(page)).toHaveText(presne('05 Podlaha · krok 1 z 1 · konfigurátor 1 z 2'))
-  await expect(nadpisKroku(page)).toHaveText('Materiál – čo pôjde do ponuky?')
+  await expect(kontextObrazovky(page)).toHaveText('Skladanie · konfigurátor 1 z 2')
+  // nadpis = názov konfigurátora (pre čítačku aj so sekciou), sekcia je aktuálna záložka
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Podlaha – Materiál')
+  await expect(aktivnaZalozka(page)).toHaveText('Materiál')
   const s = spodnaLista(page)
-  await expect(s.stav).toHaveText(presne('05 Podlaha · 0,00 € · 0 položiek'))
+  await expect(s.stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
   await expect(s.lista.getByRole('link', { name: 'Späť' })).toHaveAttribute('href', '/vymery')
-  await expect(s.dalej).toHaveText('Ďalší konfigurátor')
+  await expect(s.dalej).toHaveText(`Ďalej: ${SANITA_NAZOV}`)
 
-  // Pridať → stepper s množstvom z cenníka, suma v lište
-  const laminat = kartaPolozky(page, LAMINAT)
-  await laminat.getByRole('button', { name: `Pridať ${LAMINAT}` }).click()
+  // „+ Pridať“ → pole množstva s množstvom z cenníka (focus), suma v lište
+  const laminat = riadokPolozky(page, LAMINAT)
+  await expect(laminat).toContainText('—')
+  await pridat(laminat).click()
   await expect(mnozstvo(laminat)).toBeFocused()
   await expect(mnozstvo(laminat)).toHaveValue('1,00')
-  await expect(s.stav).toHaveText(presne('05 Podlaha · 20,06 € · 1 položka'))
+  await expect(zaskrtnutie(laminat)).toBeChecked()
+  await expect(s.stav).toHaveText(presne('V tomto konfigurátore 1 položka · 20,06 €'))
   await cakajNaUlozenie(page)
 
-  // Ďalší konfigurátor → prvý krok Batérií; Ďalej po krokoch (adresa ?krok=n)
+  // Ďalej: ďalší konfigurátor → jeho prvá sekcia; Ďalej po sekciách (adresa ?krok=n)
   await s.dalej.click()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}$`))
-  await expect(riadokPostupu(page)).toHaveText(presne('09 Batérie / sanita / obklad / dlažba / radiátory · krok 1 zo 7 · konfigurátor 2 z 2'))
-  await expect(nadpisKroku(page)).toHaveText('Dlažba / Obklad – čo pôjde do ponuky?')
+  await expect(kontextObrazovky(page)).toHaveText('Skladanie · konfigurátor 2 z 2')
+  await expect(nadpisKroku(page)).toHaveText(`${SANITA_NAZOV} – Dlažba / Obklad`)
+  await expect(zalozkySekcii(page).getByRole('link')).toHaveCount(7)
   const nadpisy = ['Umývadlá / Batérie', 'Sprchový kút / Batéria', 'Vaňa / Batéria', 'WC', 'Radiátor / Ventilátor', 'Doplnky']
   for (const [i, nazov] of nadpisy.entries()) {
-    await expect(s.dalej).toHaveText('Ďalej')
+    await expect(s.dalej).toHaveText(`Ďalej: ${nazov}`)
     await s.dalej.click()
     await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=${i + 2}$`))
-    await expect(nadpisKroku(page)).toHaveText(`${nazov} – čo pôjde do ponuky?`)
-    // focus na nadpise nového kroku (čítačka ho prečíta)
+    await expect(aktivnaZalozka(page)).toHaveText(nazov)
+    await expect(nadpisKroku(page)).toHaveText(`${SANITA_NAZOV} – ${nazov}`)
+    // focus na nadpise (čítačka prečíta konfigurátor aj sekciu)
     await expect(nadpisKroku(page)).toBeFocused()
   }
-  await expect(riadokPostupu(page)).toContainText('krok 7 zo 7')
-  await expect(s.dalej).toHaveText('Na ponuku')
-  await expect(s.lista.getByRole('link', { name: 'Na ponuku' })).toHaveAttribute('href', '/ponuka')
+  await expect(s.dalej).toHaveText('Ďalej: Ponuka')
+  await expect(s.lista.getByRole('link', { name: 'Ďalej: Ponuka' })).toHaveAttribute('href', '/ponuka')
 
-  // Späť: krok dozadu, z prvého kroku na posledný krok predošlého konfigurátora, z prvého konfigurátora na Výmery
+  // Späť: sekcia dozadu, z prvej sekcie na poslednú sekciu predošlého konfigurátora, z prvého konfigurátora na Výmery
   await s.spat.click()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=6$`))
   await otvorSkladanie(page, SANITA)
   await expect(s.lista.getByRole('link', { name: 'Späť' })).toHaveAttribute('href', '/modul/podlaha?krok=posledny')
   await s.spat.click()
-  // podlaha má jeden krok – adresa sa opraví na prvý krok bez parametra
+  // podlaha má jednu sekciu – adresa sa opraví na prvú bez parametra
   await expect(page).toHaveURL(/\/modul\/podlaha$/)
-  await expect(nadpisKroku(page)).toHaveText('Materiál – čo pôjde do ponuky?')
+  await expect(nadpisKroku(page)).toHaveText('Podlaha – Materiál')
   await s.spat.click()
   await expect(page).toHaveURL(/\/vymery$/)
 
-  // na ponuku z posledného kroku
+  // na ponuku z poslednej sekcie
   await otvorSkladanie(page, SANITA, 7)
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/ponuka$/)
@@ -126,42 +156,60 @@ test('prázdna zákazka: krok za krokom cez dva konfigurátory až na ponuku; Sp
   const r = await rozpocetZakazky(id)
   expect(r.moduly.find((m) => m.kod === 'podlaha')?.polozky.map((p) => [p.predmet, p.katalogPolozkaId !== null])).toEqual([[LAMINAT, true]])
   expect(vypocitajZakazku(r).moduly.podlaha?.predaj.zaokruhlene).toBe('20.06')
-  // nič nepreteká do strany
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await bezPretecenia(page)
 })
 
-test('Pridať, stepper (aj klávesy + −), z výmery s návratom z Výmer, Upraviť – Podrobnosti, Pridať ďalšiu, Odobrať', async ({ page }, testInfo) => {
+test('tabuľka položiek: zaškrtnutie, pole množstva (písanie, šípky, Esc), z výmery s návratom z Výmer, Upraviť – Podrobnosti, Pridať ďalšiu, odškrtnutie', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   const id = await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await pridajVymeru(id, { kod: 'podlaha_kupelne', nazov: 'Podlaha kúpeľne', hodnota: '6.5' })
   await otvorSkladanie(page, SANITA)
-  const dlazba = kartaPolozky(page, 'Dlažba')
-  // nevybraná karta: názov, tichý riadok údajov, cena / MJ, Pridať
+  await expect(page.getByRole('table', { name: 'Položky – Dlažba / Obklad' })).toBeVisible()
+  const dlazba = riadokPolozky(page, 'Dlažba')
+  // nevybraný riadok: názov, tichý riadok údajov, cena / MJ, „+ Pridať“, spolu „—“
   await expect(dlazba).toContainText(obsahuje('RAKO · 600 x 600'))
   await expect(dlazba).toContainText(obsahuje('33,22 € / m²'))
-  await dlazba.getByRole('button', { name: 'Pridať Dlažba' }).click()
-  await expect(dlazba).toHaveClass(/ramik-vybrany/)
+  await expect(pridat(dlazba)).toBeVisible()
+  await expect(upravit(dlazba)).toHaveCount(0)
+
+  // zaškrtnutie pridá položku s predvoleným množstvom; focus ostane na zaškrtnutí
+  await zaskrtnutie(dlazba).check()
+  await expect(dlazba).toHaveAttribute('data-vybrany', 'true')
+  await expect(zaskrtnutie(dlazba)).toBeFocused()
   const pole = mnozstvo(dlazba)
-  await expect(pole).toBeFocused()
-  await page.keyboard.press('+')
+  await expect(pole).toHaveValue('1,00')
+  await expect(pridat(dlazba)).toHaveCount(0)
+  // písanie (Enter potvrdí), šípky ± 1, Esc vráti rozpísané
+  await pole.click()
+  await page.keyboard.type('2')
+  await page.keyboard.press('Enter')
   await expect(pole).toHaveValue('2,00')
-  await dlazba.getByRole('button', { name: 'Viac – Dlažba' }).click()
+  await page.keyboard.press('ArrowUp')
   await expect(pole).toHaveValue('3,00')
-  await dlazba.getByRole('button', { name: 'Menej – Dlažba' }).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(pole).toHaveValue('2,00')
+  await pole.fill('9')
+  await page.keyboard.press('Escape')
   await expect(pole).toHaveValue('2,00')
   await expect(dlazba).toContainText(obsahuje('66,44 €'))
 
-  // z výmery: výber výmery zákazky → čip „z výmery …“ (zrušenie jedným klikom)
-  await dlazba.getByRole('button', { name: 'z výmery – Dlažba' }).click()
+  // z výmery: štítok otvorí výmery zákazky pod riadkom → väzba (štítok „z výmery“ akcentom, množstvo z výmery)
+  const zVymery = dlazba.locator('[data-rz="z-vymery"]')
+  await expect(zVymery).toHaveAccessibleName('z výmery – Dlažba')
+  await zVymery.click()
   await dlazba.getByRole('group', { name: 'Výmery zákazky' }).getByRole('button', { name: /^Podlaha kúpeľne/ }).click()
-  await expect(dlazba.locator('[data-rz="vazba-karty"]')).toContainText('z výmery Podlaha kúpeľne')
-  await expect(dlazba.locator('[data-rz="vazba-karty"]')).toContainText(obsahuje('6,50 m²'))
-  await expect(dlazba.getByRole('button', { name: 'Zrušiť väzbu na výmeru – Dlažba' })).toBeFocused()
+  await expect(zVymery).toHaveAttribute('data-naviazana', 'true')
+  await expect(zVymery).toHaveAccessibleName('z výmery Podlaha kúpeľne – Dlažba')
+  await expect(zVymery).toBeFocused()
+  await expect(pole).toHaveValue('6,50')
+  // zrušenie väzby: v tom istom výbere; focus na pole množstva
+  await zVymery.click()
   await dlazba.getByRole('button', { name: 'Zrušiť väzbu na výmeru – Dlažba' }).click()
   await expect(pole).toBeFocused()
+  await expect(zVymery).not.toHaveAttribute('data-naviazana', 'true')
 
-  // „Pridať výmeru“ → Výmery zákazky → „Späť do konfigurátora“ otvorí ten istý krok s výberom „z výmery“
-  await dlazba.getByRole('button', { name: 'z výmery – Dlažba' }).click()
+  // „Pridať výmeru“ → Výmery zákazky → „Späť do konfigurátora“ otvorí tú istú sekciu s výberom výmery
+  await zVymery.click()
   await dlazba.locator('[data-rz="pridat-vymeru"]').click()
   await expect(page).toHaveURL(/\/vymery\?z=/)
   await pockajNaHydrataciu(page)
@@ -170,10 +218,13 @@ test('Pridať, stepper (aj klávesy + −), z výmery s návratom z Výmer, Upra
   await expect(dlazba.getByRole('group', { name: 'Výmery zákazky' })).toBeVisible()
   await expect(dlazba.getByRole('group', { name: 'Výmery zákazky' }).getByRole('button').first()).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(dlazba.getByRole('group', { name: 'Výmery zákazky' })).toHaveCount(0)
+  await expect(zVymery).toBeFocused()
 
-  // Upraviť → Podrobnosti v dialógu; miestnosť → štítok na karte; Esc vráti focus na Upraviť
-  const upravit = dlazba.getByRole('button', { name: 'Upraviť – Dlažba' })
-  await upravit.click()
+  // Upraviť (ceruzka) → Podrobnosti v dialógu; miestnosť → štítok v riadku; Hotovo aj Esc vrátia focus
+  const tlacidlo = upravit(dlazba)
+  await expect(tlacidlo).toHaveAccessibleName('Upraviť – Dlažba')
+  await tlacidlo.click()
   const podrobnosti = dialog(page, 'Dlažba')
   await expect(podrobnosti).toBeVisible()
   await expect(podrobnosti.getByRole('group', { name: 'Režim ceny' })).toBeVisible()
@@ -181,32 +232,34 @@ test('Pridať, stepper (aj klávesy + −), z výmery s návratom z Výmer, Upra
   await podrobnosti.getByLabel('Miestnosť').press('Enter')
   await podrobnosti.getByRole('button', { name: 'Hotovo' }).click()
   await expect(podrobnosti).toHaveCount(0)
-  await expect(upravit).toBeFocused()
+  await expect(tlacidlo).toBeFocused()
   await expect(dlazba).toContainText('Miestnosť 1.01 Kúpeľňa')
-  // Esc (mimo poľa) zavrie Podrobnosti a vráti focus na Upraviť
-  await upravit.click()
+  await tlacidlo.click()
   await expect(dialog(page, 'Dlažba')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog(page, 'Dlažba')).toHaveCount(0)
-  await expect(upravit).toBeFocused()
+  await expect(tlacidlo).toBeFocused()
 
-  // Pridať ďalšiu: tá istá položka ešte raz v tej istej karte
-  await upravit.click()
+  // Pridať ďalšiu: tá istá položka cenníka ešte raz – druhý riadok, focus na jeho množstve
+  await tlacidlo.click()
   await dialog(page, 'Dlažba').getByRole('button', { name: 'Pridať ďalšiu' }).click()
   await expect(dialog(page, 'Dlažba')).toHaveCount(0)
-  await expect(dlazba.locator('[data-row]')).toHaveCount(2)
-  await expect(mnozstvo(dlazba).nth(1)).toBeFocused()
+  await expect(dlazba).toHaveCount(2)
+  await expect(mnozstvo(dlazba.nth(1))).toBeFocused()
 
-  // Odobrať z ponuky (v Podrobnostiach) – dve položky, potom karta znova s „Pridať“ a focus naň
-  for (let i = 0; i < 2; i++) {
-    await dlazba.getByRole('button', { name: 'Upraviť – Dlažba' }).first().click()
-    await dialog(page, 'Dlažba').getByRole('button', { name: 'Odobrať z ponuky' }).click()
-    await expect(dialog(page, 'Dlažba')).toHaveCount(0)
-  }
-  await expect(dlazba.getByRole('button', { name: 'Pridať Dlažba' })).toBeFocused()
+  // Odobrať z ponuky (Podrobnosti) jednu a odškrtnutie druhú – riadok znova nevybraný, focus na zaškrtnutí
+  await upravit(dlazba.nth(1)).click()
+  await page.locator('[data-rz="podrobnosti-polozky"]').getByRole('button', { name: 'Odobrať z ponuky' }).click()
+  await expect(page.locator('[data-rz="podrobnosti-polozky"]')).toHaveCount(0)
+  await expect(dlazba).toHaveCount(1)
+  await zaskrtnutie(dlazba).uncheck()
+  await expect(zaskrtnutie(dlazba)).not.toBeChecked()
+  await expect(zaskrtnutie(dlazba)).toBeFocused()
+  await expect(pridat(dlazba)).toBeVisible()
   await cakajNaUlozenie(page)
   const r = await rozpocetZakazky(id)
   expect(r.moduly.find((m) => m.kod === SANITA)?.polozky ?? []).toEqual([])
+  await bezPretecenia(page)
 })
 
 test('mimo cenníka a vlastná položka (aj uloženie do cenníka), hľadanie v celom cenníku s filtrom dodávateľa', async ({ page }, testInfo) => {
@@ -215,8 +268,9 @@ test('mimo cenníka a vlastná položka (aj uloženie do cenníka), hľadanie v 
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, SANITA, 3)
 
-  // Vlastná položka: našepkávanie z cenníka firmy; nová položka mimo cenníka s nákupom
+  // „+ Vlastná položka“ v päte tabuľky: našepkávanie z cenníka firmy; nová položka mimo cenníka s nákupom
   const tlacidlo = page.locator('button[data-rz="vlastna-polozka"]')
+  await expect(tlacidlo).toHaveText('+ Vlastná položka')
   await tlacidlo.click()
   const v = dialog(page, 'Vlastná položka')
   await expect(v).toBeVisible()
@@ -227,13 +281,14 @@ test('mimo cenníka a vlastná položka (aj uloženie do cenníka), hľadanie v 
   await v.getByLabel('Nákup / MJ (nepovinné)').fill('45')
   await v.getByRole('button', { name: 'Pridať položku' }).click()
   await expect(v).toHaveCount(0)
-  const zrkadlo = kartaPolozky(page, nazovVlastnej)
+  const zrkadlo = riadokPolozky(page, nazovVlastnej)
   await expect(zrkadlo).toContainText('mimo cenníka')
   await expect(zrkadlo).toContainText(obsahuje('54,00 € / ks'))
+  await expect(zaskrtnutie(zrkadlo)).toBeChecked()
   await expect(mnozstvo(zrkadlo)).toBeFocused()
 
   // Upraviť → Uložiť do cenníka (rozpočtár smie)
-  await zrkadlo.getByRole('button', { name: `Upraviť – ${nazovVlastnej}` }).click()
+  await upravit(zrkadlo).click()
   const podrobnosti = dialog(page, nazovVlastnej)
   await expect(podrobnosti).toContainText('Položka mimo cenníka')
   await podrobnosti.getByRole('button', { name: 'Uložiť do cenníka' }).click()
@@ -241,79 +296,148 @@ test('mimo cenníka a vlastná položka (aj uloženie do cenníka), hľadanie v 
   await podrobnosti.getByRole('button', { name: 'Hotovo' }).click()
   await cakajNaUlozenie(page)
 
-  // Hľadať v celom cenníku: výsledky po krokoch, Pridať pridá do kroku položky (karta ostane v dialógu vybraná)
+  // Hľadať v celom cenníku: výsledky ako tabuľky po sekciách; „+ Pridať“ pridá do sekcie položky (riadok ostane vybraný)
   await page.locator('[data-rz="hladat-v-cenniku"]').click()
   const h = dialog(page, 'Hľadať v celom cenníku')
   await expect(h.getByLabel('Čo hľadáte')).toBeFocused()
   await expect(h).toContainText('Napíšte názov, výrobcu alebo kód položky.')
   await h.getByLabel('Čo hľadáte').fill('umývadlo na dosku')
-  await expect(h.getByRole('heading', { name: 'Krok 2 · Umývadlá / Batérie' })).toBeVisible()
-  const umyvadlo = kartaPolozky(page, 'Umývadlo na dosku', h)
-  await umyvadlo.getByRole('button', { name: 'Pridať Umývadlo na dosku' }).click()
+  await expect(h.getByRole('heading', { name: 'Umývadlá / Batérie – sekcia 2' })).toBeVisible()
+  const umyvadlo = riadokPolozky(page, 'Umývadlo na dosku', h)
+  await pridat(umyvadlo).click()
   await expect(mnozstvo(umyvadlo)).toBeFocused()
-  await expect(umyvadlo).toHaveClass(/ramik-vybrany/)
-  // filter dodávateľa: dodávateľ, ktorý umývadlo nemá, ho skryje (vybrané ostávajú) – iný dotaz
+  await expect(umyvadlo).toHaveAttribute('data-vybrany', 'true')
   await h.getByLabel('Čo hľadáte').fill('xyz-nič-také')
   await expect(h).toContainText('V cenníku tohto konfigurátora nič také nie je.')
   await h.getByRole('button', { name: 'Zavrieť' }).click()
   await expect(h).toHaveCount(0)
   await expect(page.locator('[data-rz="hladat-v-cenniku"]')).toBeFocused()
 
-  // krok 2 má umývadlo vybrané
+  // sekcia 2 má umývadlo vybrané (počet na záložke)
+  await expect(zalozka(page, 'Umývadlá / Batérie')).toHaveAccessibleName('Umývadlá / Batérie 1')
   await otvorSkladanie(page, SANITA, 2)
-  await expect(mnozstvo(kartaPolozky(page, 'Umývadlo na dosku'))).toHaveValue('1')
+  await expect(mnozstvo(riadokPolozky(page, 'Umývadlo na dosku'))).toHaveValue('1')
 })
 
-test('prehľad krokov a skok; Späť / Vpred prehliadača; neplatný a „posledný“ krok v adrese', async ({ page }, testInfo) => {
+test('záložky sekcií: počet vybraných, klik aj Enter (focus ostane na záložke), adresa ?krok=n, Späť / Vpred prehliadača; neplatný a „posledný“ krok', async ({ page }, testInfo) => {
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, SANITA)
-  await kartaPolozky(page, 'Silikón').getByRole('button', { name: 'Pridať Silikón' }).click()
-  await riadokPostupu(page).click()
-  const p = page.locator('[data-rz="prehlad-krokov"]')
-  await expect(p).toBeVisible()
-  const kroky = p.getByRole('list', { name: 'Kroky konfigurátora' }).getByRole('listitem')
-  await expect(kroky).toHaveCount(7)
-  await expect(kroky.first()).toContainText(obsahuje('1 položka · 9,43 €'))
-  await expect(kroky.first().getByRole('button')).toHaveAttribute('aria-current', 'true')
-  await expect(kroky.nth(1)).toContainText('Nič nevybrané')
-  // ostatné zapnuté konfigurátory s položkami a sumou
-  await expect(p.getByRole('list', { name: 'Konfigurátory zákazky' }).getByRole('link', { name: /05 Podlaha/ })).toHaveAttribute('href', '/modul/podlaha')
-  await kroky.nth(4).getByRole('button').click()
-  await expect(p).toHaveCount(0)
+  await expect(zalozka(page, 'Dlažba / Obklad')).toHaveAttribute('aria-current', 'step')
+  await expect(zalozka(page, 'Dlažba / Obklad')).toHaveAccessibleName('Dlažba / Obklad')
+  await zaskrtnutie(riadokPolozky(page, 'Silikón')).check()
+  await expect(zalozka(page, 'Dlažba / Obklad')).toHaveAccessibleName('Dlažba / Obklad 1')
+  await zaskrtnutie(riadokPolozky(page, 'Dlažba')).check()
+  await expect(zalozka(page, 'Dlažba / Obklad')).toHaveAccessibleName('Dlažba / Obklad 2')
+
+  // klik: sekcia sa prepne bez načítania stránky, focus ostane na záložke
+  await zalozka(page, 'WC').click()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=5$`))
-  await expect(nadpisKroku(page)).toHaveText('WC – čo pôjde do ponuky?')
-  await expect(nadpisKroku(page)).toBeFocused()
+  await expect(aktivnaZalozka(page)).toHaveText('WC')
+  await expect(zalozka(page, 'WC')).toBeFocused()
+  await expect(nadpisKroku(page)).toHaveText(`${SANITA_NAZOV} – WC`)
+  await expect(page.getByRole('table', { name: 'Položky – WC' })).toBeVisible()
+  // klávesnica: Tab na ďalšiu záložku a Enter
+  await page.keyboard.press('Tab')
+  await expect(zalozka(page, 'Radiátor / Ventilátor')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=6$`))
+  await expect(aktivnaZalozka(page)).toHaveText('Radiátor / Ventilátor')
+  await expect(zalozka(page, 'Radiátor / Ventilátor')).toBeFocused()
+  // odkaz záložky je adresa sekcie (nová karta prehliadača)
+  await expect(zalozka(page, 'Doplnky')).toHaveAttribute('href', `/modul/${SANITA}?krok=7`)
 
   await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=5$`))
+  await expect(aktivnaZalozka(page)).toHaveText('WC')
+  await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}$`))
-  await expect(nadpisKroku(page)).toHaveText('Dlažba / Obklad – čo pôjde do ponuky?')
+  await expect(aktivnaZalozka(page)).toHaveText(/^Dlažba \/ Obklad/)
   await page.goForward()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=5$`))
-  await expect(nadpisKroku(page)).toHaveText('WC – čo pôjde do ponuky?')
+  await expect(nadpisKroku(page)).toHaveText(`${SANITA_NAZOV} – WC`)
 
   // neplatný krok → prvý (adresa sa opraví), „posledny“ → posledný (adresa s číslom)
   await otvorSkladanie(page, SANITA, 99)
-  await expect(nadpisKroku(page)).toHaveText('Dlažba / Obklad – čo pôjde do ponuky?')
+  await expect(aktivnaZalozka(page)).toHaveText(/^Dlažba \/ Obklad/)
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}$`))
   await page.goto(`/modul/${SANITA}?krok=posledny`)
-  await expect(nadpisKroku(page)).toHaveText('Doplnky – čo pôjde do ponuky?')
+  await expect(aktivnaZalozka(page)).toHaveText('Doplnky')
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=7$`))
+  await cakajNaUlozenie(page)
+  await bezPretecenia(page)
 })
 
-test('interné údaje: predvolene nič interné; zapnuté – nákup a prirážka na karte, zisk a prirážka v lište (dialóg); prehliadač si voľbu pamätá', async ({ page }, testInfo) => {
+test('bodka nálezu na záložke sekcie s upozornením; „bez ceny“ v lište skočí na položku a otvorí Nákup / MJ', async ({ page }, testInfo) => {
+  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
+  await otvorZakazku(page, id)
+  await otvorSkladanie(page, 'stavba-praca')
+  // vzorová zákazka: Práce murárske majú položku bez ceny, Práce búracie nič
+  await expect(zalozka(page, 'Práce murárske')).toHaveAccessibleName(/^Práce murárske \d+ – nález asistenta$/)
+  await expect(zalozka(page, 'Práce búracie')).toHaveAccessibleName(/^Práce búracie \d+$/)
+  // skrytý text bodky („– nález asistenta“) ostáva v posúvanom riadku záložiek – stránka nepretečie ani na mobile
+  await bezPretecenia(page)
+  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') }).click()
+  await expect(page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()).toBeFocused()
+  await expect(aktivnaZalozka(page)).toHaveAccessibleName(/nález asistenta$/)
+})
+
+test('ponuka ⋯ v riadku záložiek: poradie volieb; Pridať, Premenovať a Odstrániť sekciu (Vrátiť zmenu ju vráti)', async ({ page }, testInfo) => {
+  await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
+  await otvorSkladanie(page, 'podlaha')
+  let menu = await otvorPonukuKroku(page)
+  await expect(menu.locator('[role^="menuitem"]')).toHaveText(['Upraviť v tabuľke', /^Zobraziť náklad a zisk/, 'Pridať sekciu'])
+  await menu.getByRole('menuitem', { name: 'Pridať sekciu' }).click()
+  const d = dialog(page, 'Pridať sekciu')
+  await expect(d.getByLabel('Názov sekcie')).toBeFocused()
+  await d.getByLabel('Názov sekcie').fill('Lišty navyše')
+  await d.getByRole('button', { name: 'Pridať sekciu' }).click()
+  await expect(d).toHaveCount(0)
+  await expect(aktivnaZalozka(page)).toHaveText('Lišty navyše')
+  await expect(page).toHaveURL(/\/modul\/podlaha\?krok=2$/)
+
+  menu = await otvorPonukuKroku(page)
+  await menu.getByRole('menuitem', { name: 'Premenovať sekciu' }).click()
+  const p = dialog(page, 'Premenovať sekciu')
+  await p.getByLabel('Názov sekcie').fill('Lišty a prechody')
+  await p.getByRole('button', { name: 'Uložiť' }).click()
+  await expect(aktivnaZalozka(page)).toHaveText('Lišty a prechody')
+
+  // prázdna sekcia sa odstráni hneď; Vrátiť zmenu ju vráti
+  menu = await otvorPonukuKroku(page)
+  await menu.getByRole('menuitem', { name: 'Odstrániť sekciu' }).click()
+  await expect(zalozka(page, 'Lišty a prechody')).toHaveCount(0)
+  await expect(zalozkySekcii(page).getByRole('link')).toHaveCount(1)
+  await vratitZmenu(page).click()
+  await expect(zalozka(page, 'Lišty a prechody')).toBeVisible()
+  await cakajNaUlozenie(page)
+})
+
+test('interné údaje: predvolene nič interné; zapnuté – stĺpce Nákup / MJ a Zisk (užšie tichý riadok), zisk a prirážka v lište (dialóg); prehliadač si voľbu pamätá', async ({ page }, testInfo) => {
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, SANITA)
-  const dlazba = kartaPolozky(page, 'Dlažba')
+  const dlazba = riadokPolozky(page, 'Dlažba')
   const s = spodnaLista(page)
-  await dlazba.getByRole('button', { name: 'Pridať Dlažba' }).click()
-  await expect(page.locator('[data-rz="interne-karty"]')).toHaveCount(0)
+  await pridat(dlazba).click()
+  await expect(page.locator('[data-rz="nakup-riadku"], [data-rz="interne-riadku"]')).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'Nákup / MJ' })).toHaveCount(0)
   await expect(s.stav).not.toContainText('zisk')
 
   await nastavInterne(page, true)
-  await expect(dlazba.locator('[data-rz="interne-karty"]')).toHaveText(obsahuje('nákup 27,68 € · prirážka 20,0 % · IBV'))
+  if (testInfo.project.name === 'desk-1440') {
+    // na šírku stĺpce Nákup / MJ a Zisk
+    await expect(page.getByRole('columnheader', { name: 'Nákup / MJ' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Zisk' })).toBeVisible()
+    await expect(dlazba.locator('[data-rz="nakup-riadku"]')).toHaveText(obsahuje('27,68 €prirážka 20,0 % · IBV'))
+    await expect(dlazba.locator('[data-rz="zisk-riadku"]')).toHaveText(obsahuje('5,54 €'))
+    await expect(dlazba.locator('[data-rz="interne-riadku"]')).toBeHidden()
+  } else {
+    // užší box: tichý riadok pod názvom
+    await expect(dlazba.locator('[data-rz="interne-riadku"]')).toHaveText(obsahuje('nákup 27,68 € · prirážka 20,0 % · IBV · zisk 5,54 €'))
+    await expect(dlazba.locator('[data-rz="nakup-riadku"]')).toBeHidden()
+  }
   const interneListy = s.lista.locator('[data-rz="interne-listy"]')
   if (testInfo.project.name === 'mobil-390') {
-    // na mobile má stav najviac jeden riadok – zisk a prirážka konfigurátora sú v Ponuke
+    // na mobile má stav najviac dva riadky – zisk a prirážka konfigurátora sú v Ponuke
     await expect(interneListy).toBeHidden()
   } else {
     await expect(interneListy).toHaveText(obsahuje('zisk 5,54 € · prirážka 20,0 %'))
@@ -332,32 +456,33 @@ test('interné údaje: predvolene nič interné; zapnuté – nákup a prirážk
   // prehliadač si voľbu pamätá
   await page.reload()
   await expect(konfigurator(page)).toBeVisible()
-  await expect(kartaPolozky(page, 'Dlažba').locator('[data-rz="interne-karty"]')).toBeVisible()
+  await expect(riadokPolozky(page, 'Dlažba').locator('[data-rz="zisk-riadku"]')).toHaveCount(1)
   await nastavInterne(page, false)
-  await expect(page.locator('[data-rz="interne-karty"]')).toHaveCount(0)
+  await expect(page.locator('[data-rz="nakup-riadku"], [data-rz="interne-riadku"]')).toHaveCount(0)
   await expect(spodnaLista(page).stav).not.toContainText('zisk')
+  await bezPretecenia(page)
 })
 
-test('Vrátiť zmenu: Ctrl Z / Ctrl Shift Z mimo poľa aj tlačidlo v hornej lište', async ({ page }, testInfo) => {
+test('Vrátiť zmenu: Ctrl Z / Ctrl Shift Z mimo poľa aj tlačidlo v prvom riadku', async ({ page }, testInfo) => {
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, SANITA)
-  const obklad = kartaPolozky(page, 'Obklad')
-  await obklad.getByRole('button', { name: 'Pridať Obklad' }).click()
+  const obklad = riadokPolozky(page, 'Obklad')
+  await pridat(obklad).click()
   await expect(mnozstvo(obklad)).toBeFocused()
   // v poli Ctrl Z patrí poľu – focus preč z poľa
   await nadpisKroku(page).click()
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(obklad.getByRole('button', { name: 'Pridať Obklad' })).toBeVisible()
+  await expect(pridat(obklad)).toBeVisible()
   await page.keyboard.press('ControlOrMeta+Shift+z')
   await expect(mnozstvo(obklad)).toHaveValue('1,00')
   await expect(vratitZmenu(page)).toBeEnabled()
   await vratitZmenu(page).click()
-  await expect(obklad.getByRole('button', { name: 'Pridať Obklad' })).toBeVisible()
-  await expect(spodnaLista(page).stav).toContainText(obsahuje(' · 0,00 € · 0 položiek'))
+  await expect(pridat(obklad)).toBeVisible()
+  await expect(spodnaLista(page).stav).toContainText(obsahuje('0 položiek · 0,00 €'))
   await cakajNaUlozenie(page)
 })
 
-test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákazke“ otvorí jeho prvý krok', async ({ page }, testInfo) => {
+test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákazke“ otvorí jeho prvú sekciu', async ({ page }, testInfo) => {
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, 'okna')
   await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'vypnuty')
@@ -366,58 +491,73 @@ test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákaz
   await expect(spodnaLista(page).lista).toHaveCount(0)
   await expect(hornaLista(page).getByRole('button', { name: /^Asistent/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Zapnúť v zákazke' }).click()
-  await expect(nadpisKroku(page)).toHaveText('Materiál a montáž – čo pôjde do ponuky?')
-  await expect(spodnaLista(page).stav).toHaveText(presne('07 Okná · 0,00 € · 0 položiek'))
+  await expect(nadpisKroku(page)).toHaveText('Okná – Materiál a montáž')
+  await expect(spodnaLista(page).stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
   await cakajNaUlozenie(page)
 })
 
-test('klávesnica: Pridať, množstvo, Upraviť a Esc, ponuka ⋯ a Ďalej iba z klávesnice', async ({ page }, testInfo) => {
+test('klávesnica: Medzera na zaškrtnutí, písanie množstva, Upraviť a Esc, ponuka ⋯ a Ďalej iba z klávesnice', async ({ page }, testInfo) => {
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, 'podlaha')
-  const laminat = kartaPolozky(page, LAMINAT)
-  await laminat.getByRole('button', { name: `Pridať ${LAMINAT}` }).focus()
-  await page.keyboard.press('Enter')
+  const laminat = riadokPolozky(page, LAMINAT)
+  await zaskrtnutie(laminat).focus()
+  await page.keyboard.press('Space')
+  await expect(zaskrtnutie(laminat)).toBeChecked()
+  await expect(zaskrtnutie(laminat)).toBeFocused()
+  // Tab do poľa množstva, písanie a Enter
+  await page.keyboard.press('Tab')
   await expect(mnozstvo(laminat)).toBeFocused()
   await page.keyboard.type('12,5')
   await page.keyboard.press('Enter')
   await expect(mnozstvo(laminat)).toHaveValue('12,50')
-  // Tab na „+“, „z výmery“, Upraviť → Enter otvorí Podrobnosti, Esc ich zavrie a vráti focus
-  await laminat.getByRole('button', { name: `Upraviť – ${LAMINAT}` }).focus()
+  // Upraviť → Enter otvorí Podrobnosti, Esc ich zavrie a vráti focus
+  await upravit(laminat).focus()
   await page.keyboard.press('Enter')
   await expect(dialog(page, LAMINAT)).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(laminat.getByRole('button', { name: `Upraviť – ${LAMINAT}` })).toBeFocused()
-  // ponuka ⋯: Enter otvorí, šípky, Esc vráti focus
+  await expect(upravit(laminat)).toBeFocused()
+  // ponuka ⋯: Enter otvorí, Esc vráti focus
   const ponuka = page.locator('[data-rz="ponuka-kroku"] > button')
   await ponuka.focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-rz="ponuka-kroku"] [role="menu"]')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(ponuka).toBeFocused()
-  // spodná lišta: Tab až na hlavné tlačidlo a Enter
+  // Medzera na zaškrtnutí položku aj odoberie (focus ostáva) a znova pridá
+  await zaskrtnutie(laminat).focus()
+  await page.keyboard.press('Space')
+  await expect(zaskrtnutie(laminat)).not.toBeChecked()
+  await expect(zaskrtnutie(laminat)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(zaskrtnutie(laminat)).toBeChecked()
+  // spodná lišta: hlavné tlačidlo a Enter
   await spodnaLista(page).dalej.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}$`))
-  await expect(nadpisKroku(page)).toHaveText('Dlažba / Obklad – čo pôjde do ponuky?')
+  await expect(nadpisKroku(page)).toHaveText(`${SANITA_NAZOV} – Dlažba / Obklad`)
   await cakajNaUlozenie(page)
 })
 
 test.describe('Čitateľ', () => {
   test.use(prihlasenyAko('citatel'))
 
-  test('prejde kroky iba na čítanie: vybrané položky, Podrobnosti bez úprav, žiadne Pridať, steppery ani zostavy', async ({ page }, testInfo) => {
+  test('prejde sekcie iba na čítanie: vybrané položky, zaškrtnutia neaktívne, Podrobnosti bez úprav, žiadne „+ Pridať“, polia, päta ani zostavy', async ({ page }, testInfo) => {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
     await otvorZakazku(page, id)
     await otvorSkladanie(page, 'stavba-praca')
     await expect(nadpisKroku(page)).toBeVisible()
-    const karty = konfigurator(page).locator('[data-karta], [data-karta-mimo]')
-    await expect(karty.first()).toBeVisible()
+    const riadky = konfigurator(page).locator('[data-karta], [data-karta-mimo]')
+    await expect(riadky.first()).toBeVisible()
+    await expect(zaskrtnutie(riadky.first())).toBeDisabled()
+    await expect(zaskrtnutie(riadky.first())).toBeChecked()
+    // iba vybrané položky
+    await expect(konfigurator(page).locator('[data-karta]:not([data-vybrany])')).toHaveCount(0)
     await expect(konfigurator(page).getByRole('button', { name: /^Pridať/ })).toHaveCount(0)
     await expect(konfigurator(page).getByRole('textbox')).toHaveCount(0)
     await expect(page.locator('[data-rz="zostavy-kroku"]')).toHaveCount(0)
     await expect(page.locator('[data-rz="hladat-v-cenniku"], button[data-rz="vlastna-polozka"]')).toHaveCount(0)
     // Podrobnosti iba na čítanie
-    await karty.first().getByRole('button', { name: /^Podrobnosti/ }).click()
+    await riadky.first().getByRole('button', { name: /^Podrobnosti/ }).click()
     const d = page.locator('[data-rz="podrobnosti-polozky"]')
     await expect(d).toBeVisible()
     await expect(d.getByRole('button', { name: 'Odobrať z ponuky' })).toHaveCount(0)
@@ -429,12 +569,15 @@ test.describe('Čitateľ', () => {
     await expect(menu.getByRole('menuitem', { name: 'Pridať sekciu' })).toHaveCount(0)
     await expect(menu.getByRole('menuitem', { name: 'Upraviť v tabuľke' })).toBeVisible()
     await page.keyboard.press('Escape')
-    // Späť / Ďalej fungujú
-    const s = spodnaLista(page)
-    await s.dalej.click()
+    // záložky, Späť / Ďalej fungujú
+    await otvorSekciu(page, 'Práce murárske')
     await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=2$/)
+    const s = spodnaLista(page)
     await s.spat.click()
     await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
+    await s.dalej.click()
+    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=2$/)
+    await bezPretecenia(page)
   })
 
   test('vypnutý konfigurátor: iba veta a Späť na krok 1, bez zapnutia', async ({ page }, testInfo) => {
@@ -451,8 +594,8 @@ test.describe('Čitateľ', () => {
 test('súčet v lište sedí s enginom nad uloženou zákazkou', async ({ page }, testInfo) => {
   const id = await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, SANITA)
-  for (const n of ['Dlažba', 'Silikón', 'Škárovacia hmota']) await kartaPolozky(page, n).getByRole('button', { name: `Pridať ${n}` }).click()
+  for (const n of ['Dlažba', 'Silikón', 'Škárovacia hmota']) await zaskrtnutie(riadokPolozky(page, n)).check()
   await cakajNaUlozenie(page)
   const predaj = vypocitajZakazku(await rozpocetZakazky(id)).moduly[SANITA]?.predaj.zaokruhlene ?? '0'
-  await expect(spodnaLista(page).stav).toContainText(obsahuje(`${eur(predaj)} · 3 položky`))
+  await expect(spodnaLista(page).stav).toContainText(obsahuje(`3 položky · ${eur(predaj)}`))
 })

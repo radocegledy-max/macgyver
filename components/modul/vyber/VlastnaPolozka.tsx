@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { cx } from '@/components/ui/cx'
-import { NahladObrazka, ZastupnyNahlad } from '@/components/ui/Obrazok'
+import { NahladObrazka } from '@/components/ui/Obrazok'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { predajCennika, rovnakaMj } from '@/lib/cennik'
 import { eur, mjL, type Cislo } from '@/lib/kalkulacia'
@@ -20,17 +20,17 @@ import { useDataVyberu } from './DataVyberu'
 import { useAkcieVyberu } from './useAkcieVyberu'
 
 /** Malý náhľad obrázka v návrhu z cenníka (návrh je celý tlačidlo – náhľad sa nezväčšuje, iba ukazuje). */
-const NAHLAD_NAVRHU = 'size-10 rounded-lg'
+const NAHLAD_NAVRHU = 'size-10 rounded-[10px]'
 /** od koľkých znakov našepkávať */
 const OD_ZNAKOV = 2
 
 type Navrhy = { dotaz: string; polozky: PolozkaKonfiguratora[] } | null
 
 /**
- * „Vlastná položka“ (tiché tlačidlo pod kartami) v dialógu: pole Názov s našepkávaním z cenníka celej firmy
+ * „+ Vlastná položka“ (tiché tlačidlo v päte tabuľky položiek) v dialógu: pole Názov s našepkávaním z cenníka celej firmy
  * (`hladajVCenniku`, položky tohto konfigurátora prvé) – výber návrhu pridá položku cenníka do tohto kroku; inak
  * „Pridať položku“ založí položku mimo cenníka (názov, MJ z číselníka, množstvo, nákup / MJ) s voľbou „Uložiť aj
- * do cenníka“ (Admin, Rozpočtár). Po pridaní sa dialóg zavrie a focus ide na množstvo novej karty.
+ * do cenníka“ (Admin, Rozpočtár). Po pridaní sa dialóg zavrie a focus ide na pole množstva nového riadku.
  */
 export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania; prirazka: Cislo; onZavri: () => void }) {
   const obchod = useObchod()
@@ -68,7 +68,7 @@ export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania
   // náhľady: ak má obrázok aspoň jeden návrh, miesto naň majú všetky
   const nahladNavrhov = aktualne?.some((p) => p.obrazok !== null) ?? false
 
-  /** Dialóg sa zavrie a focus ide na množstvo novej položky (karta je pod dialógom). */
+  /** Dialóg sa zavrie a focus ide na množstvo novej položky (riadok je pod dialógom). */
   const zavriNa = (polozkaId: string) => {
     flushSync(onZavri)
     akcie.fokusNaPolozku(polozkaId)
@@ -117,7 +117,7 @@ export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania
       otvoreny
       onZavri={onZavri}
       nadpis="Vlastná položka"
-      popis={`Pridá sa do kroku „${ciel.nazov}“. Najprv hľadáme v cenníku firmy.`}
+      popis={`Pridá sa do sekcie „${ciel.nazov}“. Najprv hľadáme v cenníku firmy.`}
       sirka="siroky"
       rz="dialog-vlastnej-polozky"
       paticka={
@@ -160,33 +160,41 @@ export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania
         </p>
         {aktualne !== null && aktualne.length > 0 && !pridana && (
           <div>
-            <p className="text-sm font-semibold text-ink-2">V cenníku firmy</p>
-            <ul aria-label="Návrhy z cenníka" className="mt-1.5 flex flex-col gap-1.5">
+            <p className="stitok-stlpca text-ink-2">V cenníku firmy</p>
+            <ul aria-label="Návrhy z cenníka" className="mt-1.5 overflow-hidden rounded-card border border-line bg-card">
               {aktualne.map((p) => {
                 const predaj = predajCennika(p.cena, prirazka)
                 const inyModul = p.modulKod !== kod ? modulPodlaKodu(p.modulKod)?.nazov : null
                 return (
-                  <li key={p.id}>
+                  <li key={p.id} className="border-t border-line-2 first:border-t-0">
                     <button
                       type="button"
                       onClick={() => vyber(p)}
-                      className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl bg-card px-3 py-2 text-left ramik transition-colors duration-150 hover:bg-card-2"
+                      className="flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left transition-colors duration-150 hover:bg-vybrany"
                     >
-                      {nahladNavrhov && (p.obrazok ? <NahladObrazka obrazok={p.obrazok} className={NAHLAD_NAVRHU} /> : <ZastupnyNahlad className={cx(NAHLAD_NAVRHU, 'bg-card-2')} />)}
+                      {nahladNavrhov && (p.obrazok ? <NahladObrazka obrazok={p.obrazok} className={NAHLAD_NAVRHU} /> : <span aria-hidden="true" className={cx(NAHLAD_NAVRHU, 'shrink-0')} />)}
                       <span className="min-w-0 flex-1 basis-48">
-                        <span className="block font-medium wrap-break-word">{p.nazov}</span>
-                        <span className="block text-sm text-ink-2">{inyModul ? `${inyModul} · ${p.sekcia || 'bez sekcie'}` : p.sekcia || 'bez sekcie'}</span>
+                        <span className="block text-[15px] font-bold leading-5 wrap-break-word">{p.nazov}</span>
+                        <span className="block text-[13px] text-ink-2">{inyModul ? `${inyModul} · ${p.sekcia || 'bez sekcie'}` : p.sekcia || 'bez sekcie'}</span>
                       </span>
-                      <span className="font-semibold whitespace-nowrap num">{predaj.predajMj === null ? 'bez ceny' : `${eur(predaj.predajMj)} / ${mjL(p.mj)}`}</span>
-                      <span className="text-sm font-semibold text-accent">
-                        Pridať<span className="sr-only"> z cenníka</span>
+                      <span className="whitespace-nowrap num">
+                        {predaj.predajMj === null ? (
+                          <span className="text-ink-2">bez ceny</span>
+                        ) : (
+                          <>
+                            <strong className="font-bold">{eur(predaj.predajMj)}</strong> <span className="text-ink-2">/ {mjL(p.mj)}</span>
+                          </>
+                        )}
+                      </span>
+                      <span className="text-[13px] font-extrabold text-accent-ink">
+                        + Pridať<span className="sr-only"> z cenníka</span>
                       </span>
                     </button>
                   </li>
                 )
               })}
             </ul>
-            <p className="mt-2 text-sm text-ink-2">Nič z toho? Doplňte údaje a pridajte novú položku.</p>
+            <p className="mt-2 text-[13px] text-ink-2">Nič z toho? Doplňte údaje a pridajte novú položku.</p>
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-3">

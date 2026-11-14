@@ -23,16 +23,20 @@ import { oznamCitacke } from '../oznamenie'
 export const SEL_VYBERU = {
   riadok: (id: string) => `[data-row="${CSS.escape(id)}"]`,
   mnozstvo: (id: string) => `[data-row="${CSS.escape(id)}"] [data-k="q:${CSS.escape(id)}"]`,
-  pridat: (katalogId: string) => `[data-karta="${CSS.escape(katalogId)}"] [data-rz="pridat"]`,
+  /** zaškrtnutie (prvého) riadku položky cenníka v tabuľke položiek */
+  pridat: (katalogId: string) => `[data-karta="${CSS.escape(katalogId)}"] input[type="checkbox"]`,
   nadpis: SEL_NADPISU,
 }
 
 export type AkcieVyberu = {
-  /** „Pridať“ / „Pridať ďalšiu“ z cenníka (aj zo zoznamu vlastnej položky); vráti id novej položky zákazky */
-  pridajZCennika: (ciel: CielPridania, p: PolozkaCennikaZaklad, za?: string) => string | null
+  /**
+   * „+ Pridať“, zaškrtnutie a „Pridať ďalšiu“ z cenníka (aj zo zoznamu vlastnej položky); vráti id novej položky
+   * zákazky. Focus ide do poľa množstva novej položky – pri zaškrtnutí (`fokus: false`) ostáva na zaškrtnutí.
+   */
+  pridajZCennika: (ciel: CielPridania, p: PolozkaCennikaZaklad, za?: string, moznosti?: { fokus?: boolean }) => string | null
   /** „Pridať ako novú položku“ */
   pridajVlastnu: (ciel: CielPridania, nova: NovaPolozka) => string | null
-  /** − / + steppera (z textu v poli) */
+  /** šípka hore / dole v poli množstva (z textu v poli) */
   krok: (p: Polozka, smer: 1 | -1, text: string, mnozstvo: Cislo | null) => void
   /** prepísané množstvo; 0 = odobrať */
   zapisMnozstvo: (p: Polozka, text: string) => void
@@ -40,7 +44,7 @@ export type AkcieVyberu = {
   odober: (p: Polozka) => void
   /** „z výmery“ (kód výmery) a zrušenie väzby (null) */
   naviaz: (p: Polozka, vymera: string | null) => void
-  /** focus po odobratí: „Pridať“ karty cenníka, inak nadpis kroku */
+  /** focus po odobratí: zaškrtnutie riadku položky cenníka, inak nadpis */
   fokusPoOdobrati: (p: Pick<Polozka, 'katalogPolozkaId'>) => void
   /** focus na množstvo (inak prvé tlačidlo) vybranej položky – po zatvorení dialógu, ktorý ju pridal */
   fokusNaPolozku: (id: string) => void
@@ -84,14 +88,14 @@ export function useAkcieVyberu(): AkcieVyberu {
   )
 
   const pridaj = useCallback(
-    (vysledok: ReturnType<typeof pridanieZCennika>, nazov: string) => {
+    (vysledok: ReturnType<typeof pridanieZCennika>, nazov: string, sFokusom = true) => {
       if (!vysledok) return null
       let ok = false
       flushSync(() => {
         ok = obchod.vykonaj(vysledok.operacie).ok
       })
       if (!ok) return null
-      fokusNaPolozku(vysledok.polozkaId)
+      if (sFokusom) fokusNaPolozku(vysledok.polozkaId)
       oznam(`Pridané: ${nazov}.`)
       return vysledok.polozkaId
     },
@@ -114,9 +118,9 @@ export function useAkcieVyberu(): AkcieVyberu {
 
   return useMemo<AkcieVyberu>(
     () => ({
-      pridajZCennika: (ciel, p, za) => {
+      pridajZCennika: (ciel, p, za, moznosti) => {
         const ids = { polozka: globalThis.crypto.randomUUID(), sekcia: globalThis.crypto.randomUUID() }
-        return pridaj(pridanieZCennika(obchod.stav().rozpocet, kod, ciel, p, ids, za), p.nazov)
+        return pridaj(pridanieZCennika(obchod.stav().rozpocet, kod, ciel, p, ids, za), p.nazov, moznosti?.fokus ?? true)
       },
       pridajVlastnu: (ciel, nova) =>
         pridaj(pridanieVlastnej(obchod.stav().rozpocet, kod, ciel, nova, globalThis.crypto.randomUUID()), nova.predmet),

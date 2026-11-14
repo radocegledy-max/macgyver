@@ -23,7 +23,7 @@ export function MarkupControl() {
   const poloha = Math.max(0, Math.min(50, Math.round(Number(prirazka) * 1000) / 10))
   return (
     <>
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className="text-[13px] font-bold">
         Prirážka konfigurátora
       </label>
       <input
@@ -45,9 +45,9 @@ export function MarkupControl() {
           hodnota={vPoli}
           readOnly={!upravy}
           onPotvrd={(t) => zapis('mk:m', t)}
-          className="w-14 bg-transparent text-right text-sm font-semibold num"
+          className="w-14 bg-transparent text-right text-[14px] font-bold num"
         />
-        <span className="text-sm text-ink-2">%</span>
+        <span className="text-[14px] text-ink-2">%</span>
       </label>
     </>
   )

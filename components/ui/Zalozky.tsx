@@ -18,8 +18,8 @@ export const TRIEDA_ZALOZKY =
   'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 text-[14px] font-bold transition-colors duration-150'
 const AKTIVNA = 'border-accent text-ink'
 const TICHA = 'border-transparent text-ink-2 hover:text-ink'
-/** Riadok záložiek: linka pod ním, vodorovný posun (záložky sa nezalomia), medzera 26 px. */
-const RIADOK = 'flex gap-x-[26px] overflow-x-auto overscroll-x-contain [scrollbar-width:thin]'
+/** Riadok záložiek: linka pod ním, vodorovný posun (záložky sa nezalomia), medzera 26 px; `relative` – skrytý text pre čítačku (sr-only, absolútne umiestnený) ostane v posúvanom riadku a nepredĺži stránku. */
+const RIADOK = 'relative flex gap-x-[26px] overflow-x-auto overscroll-x-contain [scrollbar-width:thin]'
 
 /** Počet a bodka upozornenia za názvom záložky. */
 function Doplnky({ pocet, upozornenie }: { pocet?: number; upozornenie?: string }) {
@@ -46,7 +46,8 @@ function useAktivnaVidno(riadok: RefObject<HTMLElement | null>, aktivna: string)
     const r = riadok.current
     const z = r?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current]')
     if (!r || !z) return
-    const vlavo = z.offsetLeft - r.offsetLeft
+    // riadok je `relative` – offsetLeft záložky je už voči nemu
+    const vlavo = z.offsetLeft
     if (vlavo < r.scrollLeft || vlavo + z.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollTo({ left: Math.max(0, vlavo - 24) })
   }, [riadok, aktivna])
 }
