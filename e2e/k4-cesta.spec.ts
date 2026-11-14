@@ -192,7 +192,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await expect(k.locator(`[data-nalez="${SANITA}"]`)).toContainText(obsahuje('1 položka bez ceny'))
 
   // Doplniť → krok položky, Podrobnosti s focusom v Nákup / MJ (súhra kontroly so skladaním)
-  await k.getByRole('button', { name: /^Doplniť – Batérie/ }).click()
+  await k.getByRole('button', { name: /^Doplniť – \d+ Batérie/ }).click()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}`))
   const podrobnosti = dialog(page, bezCeny)
   await expect(podrobnosti.getByRole('textbox', { name: /Nákup/ })).toBeFocused()
