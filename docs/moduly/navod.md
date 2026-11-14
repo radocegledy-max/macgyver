@@ -41,10 +41,15 @@ Iné spôsoby sú pod tichým odkazom **Iný spôsob založenia**:
 
 1. Nová prázdna zákazka nemá nič vybrané (iba ak administrátor niektoré konfigurátory nastavil ako predvybrané).
 2. Kliknite na dlaždice konfigurátorov, ktoré zákazka potrebuje – vybraná má farebný rámik a zaškrtnutie vpravo hore.
-   Druhý klik výber zruší; ak už má konfigurátor položky, aplikácia sa spýta (**Vypnúť** – položky ostanú v zákazke,
-   len nepôjdu do ponuky – alebo **Nechať zapnutý**).
+   Druhý klik výber hneď zruší, bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky. Ak konfigurátor položky
+   má, nad spodnou lištou sa ukáže napr. „Podlaha vypnutý · 4 položky ostávajú uložené“ s **Vrátiť**.
 3. Dole vidíte „Vybrané: 3 konfigurátory“. Kliknite na **Ďalej: Výmery**. Kým nič nevyberiete, tlačidlo nejde
    stlačiť a lišta píše „Vyberte aspoň jeden konfigurátor“.
+
+Chcete si zo zákazky so všetkými konfigurátormi (napr. zo vzoru) nechať iba niektoré? Kliknite v spodnej lište na
+**Zrušiť výber** (je tam, keď sú vybrané aspoň dva) – vypne všetky naraz a ukáže „Výber zrušený · položky ostávajú
+uložené“. Potom vyberte tie, ktoré chcete. **Vrátiť** v ozname alebo **Vrátiť zmenu** (Ctrl Z) vráti celý výber
+jedným krokom.
 
 Ďalšie konfigurátory pridáte kedykoľvek neskôr – stačí sa vrátiť na krok 1. **Zákazky** v spodnej lište vás vráti na
 zoznam zákaziek.

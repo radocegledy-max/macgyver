@@ -75,8 +75,8 @@ v novom vzhľade.
 
 ### 4.2 Krok 1 – Konfigurátory
 Nadpis-otázka a veta ako dnes. Dlaždice v skupinách: biely box 12 px, ilustrácia, názov, tichý počet položiek;
-vybraná = rámik 2 px akcentom, plocha `#F5F5FF`, zaškrtnutie vpravo hore. Spodná lišta: „Vybrané: 3 konfigurátory“,
-**Ďalej: Výmery**.
+vybraná = rámik 2 px akcentom, plocha `#F5F5FF`, zaškrtnutie vpravo hore. Spodná lišta: „Vybrané: 3 konfigurátory“
+(od dvoch vybraných s tichým „Zrušiť výber“), **Ďalej: Výmery**. Klik výber prepne hneď, bez otázky (§6).
 
 ### 4.3 Krok 2 – Výmery
 Otázka a polia v boxe (mriežka dvoch až troch stĺpcov, pole = číslo + jednotka v rámiku); „Viac výmer a úpravy“ ako
@@ -206,6 +206,22 @@ a výkonu patria do `docs/ODCHYLKY.md`.
 - Mriežka dlaždíc: na mobile dve v riadku, od 768 px dlaždice aspoň 160 px (pri okne 1 440 px šesť v riadku).
 - Bez výberu je hlavné tlačidlo „Ďalej: Výmery“ neaktívne a lišta povie prečo („Vyberte aspoň jeden konfigurátor“);
   pri prístupe iba na čítanie ostáva aktívne. Späť v lište je „Zákazky“.
+- **Vypnutie bez potvrdenia** (kolo k6, po skúške zadávateľa so vzorom – 18 zapnutých konfigurátorov): klik na
+  vybranú dlaždicu ju vypne hneď, aj keď má konfigurátor položky – položky ostanú v zákazke, opätovné zapnutie ich
+  vráti do ponuky. Pri konfigurátore s položkami sa nad riadkom spodnej lišty ukáže nemodálny oznam „Podlaha vypnutý
+  · 4 položky ostávajú uložené“ s **Vrátiť** (doterajší `RiadokStavu`, ako Archivovať na Zákazkách a Vypnúť z ponuky
+  v Ponuke; Vrátiť zapne konfigurátor novou operáciou, focus späť na dlaždicu). Pri konfigurátore bez položiek je iba
+  prepnutie. Oznam nahradí ďalšie prepnutie a zmizne, keď už nič z neho nie je vypnuté (Vrátiť zmenu, Ctrl Z);
+  sám od seba nezmizne (čin s Vrátiť nemá časový limit).
+- **Zrušiť výber:** od dvoch vybraných je za stavom v lište tiché „Zrušiť výber“ (podčiarknutý odkaz `ink-2`,
+  `ODKAZ_STAVU` – ten istý ako „2 bez ceny“ v skladaní; mimo živej oblasti stavu). Vypne všetky zapnuté konfigurátory
+  zákazky jednou dávkou bez otázky – **jeden krok histórie** (jedno Vrátiť zmenu vráti všetkých) – s oznamom „Výber
+  zrušený · položky ostávajú uložené“ (bez položiek iba „Výber zrušený“) a Vrátiť; focus prejde na Vrátiť (odkaz
+  zanikol), po Vrátiť späť na „Zrušiť výber“. Pri verzii iba na čítanie a role Čitateľ odkaz nie je. Na 390 px sa
+  stav a odkaz môžu zalomiť pod seba.
+- Spodná lišta má na to dve voliteľné časti (`components/ram/SpodnaLista`): `cinStavu` (tichý čin hneď za stavom)
+  a `oznam` (`Hlasenie` nad riadkom lišty, `data-rz="oznam-listy"`, živá oblasť ostáva v DOM aj prázdna). S oznamom
+  je lišta vyššia – `scroll-padding-bottom` v `app/globals.css` sa vtedy zväčší, aby focus Tabom neskončil pod ňou.
 
 ### Krok 2 – Výmery
 - „Viac výmer a úpravy“ je rozbalenie (`?vsetky=1`) s tabuľkou v boxe: Názov · Kód · Hodnota · Výraz · Kde sa
