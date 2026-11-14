@@ -75,6 +75,8 @@ describe('naplnenie zo vzorovej zákazky', () => {
       nastaveniaModulov: 18,
       predvoleneTexty: { moduly: 18, poznamky: 5, terminy: 11, platby: 18 },
       zostavy: { nove: 6, vynechanePolozky: 0 },
+      // dynamický konfigurátor 01 (definicie-seed.ts)
+      definicie: { definicia: true, novePolozky: 16, chybajucePolozky: [], sablonyMiestnosti: { nove: 9, doplnene: 0 }, miestnostiVzoru: 7 },
     })
     expect(popisNaplnenia(v)).toEqual([
       'cenník: 349 položiek (sekcia 349, údaje 123, poradie 349, predvolená väzba 17)',
@@ -84,6 +86,9 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'nastavenia konfigurátorov: 18',
       'predvolené texty konfigurátorov: 18 (poznámky 5, termín 11, splátky 18)',
       'úvodné zostavy konfigurátorov: 6',
+      'definícia konfigurátora 01 Stavba – práca: revízia 1 (nové položky cenníka – príklady z ukážky: 16)',
+      'šablóny miestností z ukážky: nové 9, doplnené značky a rozmery 0',
+      'miestnosti vzorovej zákazky: 7',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -124,6 +129,16 @@ describe('naplnenie zo vzorovej zákazky', () => {
       ['2.01', ''],
       ['2.02', ''],
       ['2.03', ''],
+      // šablóny z ukážky dynamického konfigurátora (definicie-seed.ts)
+      ['obyvacka', 'Obývačka'],
+      ['kuchyna', 'Kuchyňa'],
+      ['spalna', 'Spálňa'],
+      ['detska-izba', 'Detská izba'],
+      ['kupelna', 'Kúpeľňa'],
+      ['wc', 'WC'],
+      ['chodba', 'Chodba'],
+      ['komora', 'Komora'],
+      ['balkon', 'Balkón'],
     ])
 
     const moduly = await db().select().from(nastavenieModulu).orderBy(asc(nastavenieModulu.poradie))
@@ -151,7 +166,8 @@ describe('naplnenie zo vzorovej zákazky', () => {
     const [a] = await db()
       .execute<{ pocet: number }>(sql`select count(*)::int as pocet from audit_log where operacia = 'sprava.naplnenie' and zdroj = 'system'`)
       .then((r) => r.rows)
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18 + 5 + 11 + 18 + 6)
+    // + definícia 01: 16 položiek a ich ceny, revízia, ukazovateľ, 9 šablón miestností, 7 miestností vzoru
+    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7))
 
     // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy
     const zostavy = await db().select().from(zostava).orderBy(asc(zostava.modulKod), asc(zostava.poradie))

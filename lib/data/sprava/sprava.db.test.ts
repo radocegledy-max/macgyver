@@ -159,9 +159,10 @@ describe('číselníky', () => {
 
   it('šablóny miestností: založenie, jedinečný kód, úprava, poradie', async () => {
     const m = ok(await zoznamSablonMiestnosti()).miestnosti
-    expect(m.map((x) => x.kod)).toEqual(['1.01', '1.02', '1.03', '1.04', '1.08', '2.01', '2.02', '2.03'])
+    // 8 kódov zo vzoru + 9 šablón z ukážky dynamického konfigurátora (definicie-seed.ts)
+    expect(m.map((x) => x.kod)).toEqual(['1.01', '1.02', '1.03', '1.04', '1.08', '2.01', '2.02', '2.03', 'obyvacka', 'kuchyna', 'spalna', 'detska-izba', 'kupelna', 'wc', 'chodba', 'komora', 'balkon'])
     const po = ok(await zalozSablonuMiestnosti({ kod: '1.05', nazov: 'Kúpeľňa' })).miestnosti
-    expect(po.at(-1)).toMatchObject({ kod: '1.05', nazov: 'Kúpeľňa', poradie: 9 })
+    expect(po.at(-1)).toMatchObject({ kod: '1.05', nazov: 'Kúpeľňa', poradie: 18 })
     expect(await zalozSablonuMiestnosti({ kod: '1.01' })).toMatchObject({ ok: false, dovod: 'konflikt' })
     const chodba = po[0]!
     expect(ok(await upravSablonuMiestnosti(chodba.id, { nazov: 'Chodba' }, chodba.verziaRiadku)).miestnosti[0]).toMatchObject({ kod: '1.01', nazov: 'Chodba' })

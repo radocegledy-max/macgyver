@@ -1460,3 +1460,24 @@ Pravidlá súbežnosti:
 | 6 | axe | bez novej závislosti, skripty z kola k5 | §9.3 |
 | 7 | Pohyb z ukážky | animácia sumy a druhé hlavné tlačidlo nie; zvýraznenie zmeny áno | §6.2 |
 | 8 | Poznámky a výkres pri generovanom riadku | áno | §4.2 |
+
+---
+
+## 11. Odchýlky od návrhu pri stavbe (fáza A, 14. 11. 2026)
+
+Najmenšie úpravy, ktoré si vyžiadal skutočný kód alebo dáta. Podklad pre balíky B je v správe agenta základu.
+
+| # | Miesto | Odchýlka | Prečo |
+|---|---|---|---|
+| 1 | §2.2 migrácia | `miestnost.poradie` je `double precision` (bolo `integer`) | `miestnost.pridaj { za }` vkladá medzi susedov (desatinné poradie) ako výmery a sekcie |
+| 2 | §3.8 `ceny` | `SnimkaCeny = { nakupMj, cennikovaCena, rabat, platnostOd: string \| null, priklad: boolean }` | položka bez ceny nemá dátum; štítok „príklad“ (rozhodnutie 2) vidí aj Čitateľ, ktorý cenník nedostane |
+| 3 | §3.3 `PravidloRozsahu` | pásmo má `katalog: Uuid \| null` | chýbajúca položka `kat(…)` pri seede = pásmo bez ceny (§8.3 bod 4) |
+| 4 | §3.4 názov | miestnosti v názve a rozpise sú v poradí miestností verzie, nie v poradí kliknutí; „A, B a 3 ďalšie“ s bežnou medzerou | stabilný názov bez ohľadu na poradie klikania; presná zhoda s textom ukážky |
+| 5 | §3.8, §3.6 | cena vlastnej voľby a „Vlastnej práce“ je prepis (`<dlazdica>.<parameter>.<volba>`, `<dlazdica>`), zdroj ceny „vlastna“; vlastná práca môže mať `katalog` | jedno miesto pre ceny zadané v zákazke |
+| 6 | §5.2 | `operacieKonfiguratora(r, definicie, zmena, noveId, { ceny? })` – snímka cien sa pri zmene volieb ustáli na položky používané výskytmi zapnutých dlaždíc (aj pri množstve 0), chýbajúce sa doplnia z cenníka definície | snímka nesmie stratiť cenu, keď množstvo dočasne klesne na 0 (miestnosť odobratá a vrátená) |
+| 7 | §5.3 | strážca kontroluje moduly, ktorých sa dávka dotkla (voľby, miestnosti pri moduloch s voľbami, generované riadky, aj modul bez volieb pri falošnom `konfigKluc`); porovnáva všetky polia, ktoré určuje generátor (`POLIA_GENEROVANE`, aj dodávateľ, väzba, údaje) | úprava pôvodnej položky nespúšťa generátor; prísnejšie porovnanie |
+| 8 | §6.5 skoky | `cielPolozky(rozpocet, kod, polozkaId, { definicie?, pole? })` | krok výskytu je v definícii |
+| 9 | §2.2 poznámky | `zalozZakazkuSRozpoctom` berie `vypocet_miestnosti` vždy z Nastavení (prázdna zákazka, import, sprievodca) | „pri založení sa skopíruje nastavenie“ platí pre každú novú zákazku |
+| 10 | §9.1 | jedna vetva v `components/modul/KonfiguratorKontext.tsx`: žiadosť `vyskyt` tabuľkové skladanie ignoruje | nový variant `ZiadostKonfiguratora` by inak neprešiel typecheckom |
+| 11 | §8.3 značky | Obývačka dostala aj značku `obyvacka` (rýchly štart: farebná stena), Kúpeľňa a WC aj `izba` (návrh dverí „podľa miestností“ = 6 ako v ukážke); kódy nových šablón sú z názvu (`obyvacka`, `detska-izba` …) | ukážka hľadá obývačku a izby podľa názvu – v dátach to robia značky |
+| 12 | §4.1 | výstup generátora má aj chyby `neznamaDlazdica`, `neznamyKrok`, `duplicitnyVyskyt`; `VysledokVyskytu` nesie rozpis, cenu s pôvodom, súčasti aj vypnuté (s množstvom) a krátky popis | rozhranie (B1) nič nepočíta samo |
