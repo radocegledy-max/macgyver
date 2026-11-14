@@ -6,10 +6,10 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 
 /**
- * Údaje zákazky (`/zakazky/[id]`, Koncept 3 §4.6): hlavička (názov, číslo, stav slovom so Zmeniť stav, Otvoriť
- * zákazku, ← Zákazky), Klient a adresa (dialóg, Admin aj AI pre zákazku), Verzie (jedna suma = engine, vydaná ponuka
- * s PDF, nová verzia, porovnanie, otvorenie staršej), Posledné zmeny, Archivácia, Čitateľ. Zákazky sa pripravujú
- * v databáze a po teste zmažú. Projekty desk-1440 a mobil-390.
+ * Údaje zákazky (`/zakazky/[id]`, Vzhľad B §4.6, Koncept 3 §4.6): hlavička (názov, číslo a stav slovom, Otvoriť
+ * zákazku, ‹ Zákazky), boxy Klient a adresa (dialóg, Admin aj AI pre zákazku) a Stav (štítok, Zmeniť stav), tabuľka
+ * Verzie (jedna suma = engine, nová verzia, porovnanie, otvorenie staršej), tabuľka Vydané ponuky (PDF), Posledné
+ * zmeny, Archivácia, Čitateľ. Zákazky sa pripravujú v databáze a po teste zmažú. Projekty desk-1440 a mobil-390.
  */
 
 const ZAKLAD = 'K4 udaje'
@@ -25,6 +25,9 @@ test.afterAll(() => upracZakazky(ZAKLAD))
 const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'tok nezávisí od šírky okna')
 const detail = (page: Page) => page.locator('[data-rz="detail-zakazky"]')
 const verzie = (page: Page) => page.locator('[data-rz="verzie"]')
+/** riadok verzie v tabuľke Verzie (`data-verzia` = číslo verzie) */
+const verzia = (page: Page, cislo?: number) => verzie(page).locator(cislo === undefined ? 'tbody tr[data-verzia]' : `tbody tr[data-verzia="${cislo}"]`)
+const vydane = (page: Page) => page.locator('[data-rz="vydane-ponuky"]')
 
 async function otvorUdaje(page: Page, id: string) {
   await otvorStranku(page, `/zakazky/${id}`)
@@ -45,7 +48,10 @@ test('hlavička: z lišty zákazky cez názov; ← Zákazky, číslo a stav slov
   // žiadne karty so sumami navyše – jedna suma pri verzii
   await expect(detail(page)).not.toContainText(/Zisk|Spolu s DPH/)
   const { vysledok } = await vysledokZakazky(id)
-  await expect(verzie(page).locator('li[data-verzia="1"]')).toContainText(suma(vysledok.dph.zaklad))
+  await expect(verzia(page, 1)).toContainText(suma(vysledok.dph.zaklad))
+  // boxy Klient a adresa a Stav, stav zákazky štítkom
+  await expect(page.locator('[data-rz="stav-zakazky-box"] [data-rz="stav-zakazky"]')).toHaveText('rozpracovaná')
+  await expect(page.locator('[data-rz="stav-zakazky-box"] [aria-current="step"]')).toHaveText('Rozpracovaná')
   await bezVodorovnehoPosuvu(page)
   const otvorit = detail(page).getByRole('link', { name: 'Otvoriť zákazku' })
   // zákazka s ocenenými položkami sa otvorí na Ponuke (tam je vidieť, kde pokračovať)
@@ -95,7 +101,7 @@ test('Zmeniť stav s odoslaním verzie a späť s novou verziou: verzia sa uzamk
   await potvrdenie.getByRole('button', { name: 'Odoslať verziu 1 a zmeniť stav' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: 'je v stave Realizácia.' })).toContainText('Verzia 1 je odoslaná a uzamknutá.')
-  await expect(verzie(page).locator('li[data-verzia="1"]')).toContainText('odoslaná')
+  await expect(verzia(page, 1)).toContainText('odoslaná')
   // späť do Rozpracovanej: Zrušiť nič nezmení; potom nová verzia na úpravy
   potvrdenie = await zmen('Rozpracovaná')
   await expect(potvrdenie).toHaveAccessibleName('Vrátiť zákazku do stavu Rozpracovaná?')
@@ -106,7 +112,7 @@ test('Zmeniť stav s odoslaním verzie a späť s novou verziou: verzia sa uzamk
   potvrdenie = await zmen('Rozpracovaná')
   await potvrdenie.getByRole('button', { name: 'Vytvoriť novú verziu a zmeniť stav' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Vznikla nová verzia' })).toBeVisible()
-  await expect(verzie(page).locator('li[data-verzia]')).toHaveCount(2)
+  await expect(verzia(page)).toHaveCount(2)
   await expect(detail(page).locator('[data-rz="stav-zakazky-text"]')).toHaveText(/ · rozpracovaná$/)
 })
 
@@ -162,16 +168,21 @@ test('Verzie: vydaná ponuka s PDF, nová verzia, porovnanie, otvorenie staršej
   await odosliPoslednuVerziu(id)
   await otvorUdaje(page, id)
   await pockajNaHydrataciu(page)
-  const v1 = verzie(page).locator('li[data-verzia="1"]')
-  await expect(v1).toContainText(/Verzia 1 · odoslaná · ponuka \d{4}-\d{3,}\/1/)
-  await expect(v1.getByRole('link', { name: 'PDF ponuky – Verzia 1' })).toHaveAttribute('href', /^\/api\/export\/pdf\?verzia=/)
+  const v1 = verzia(page, 1)
+  await expect(v1).toContainText('Verzia 1')
+  await expect(v1.locator('[data-rz="stav-verzie"]')).toHaveText('odoslaná')
+  // odoslaná verzia = vydaná ponuka s číslom a PDF
+  const ponuka1 = vydane(page).locator('tr[data-vydana="1"]')
+  await expect(ponuka1).toContainText(/Ponuka \d{4}-\d{3,}\/1/)
+  await expect(ponuka1.getByRole('link', { name: 'PDF ponuky – Verzia 1' })).toHaveAttribute('href', /^\/api\/export\/pdf\?verzia=/)
   // jedna verzia – porovnanie nie je
   await expect(verzie(page).getByRole('button', { name: 'Porovnať verzie' })).toHaveCount(0)
 
   await verzie(page).getByRole('button', { name: /^Vytvoriť novú verziu/ }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorená verzia 2 (kópia poslednej)' })).toBeVisible()
-  await expect(verzie(page).locator('li[data-verzia]')).toHaveCount(2)
-  await expect(verzie(page).locator('li').first()).toContainText('Verzia 2 · rozpracovaná')
+  await expect(verzia(page)).toHaveCount(2)
+  await expect(verzia(page).first()).toContainText('Verzia 2')
+  await expect(verzia(page).first().locator('[data-rz="stav-verzie"]')).toHaveText('rozpracovaná')
   // zmena v novej verzii (príprava v DB) → porovnanie ju ukáže
   const predmet = await odstranPrvuPolozku(id, 'okna')
   await page.reload()
@@ -183,7 +194,7 @@ test('Verzie: vydaná ponuka s PDF, nová verzia, porovnanie, otvorenie staršej
   await expect(porovnanie).toContainText('Odobraté položky (1)')
   await expect(porovnanie).toContainText(predmet)
   const { vysledok } = await vysledokZakazky(id)
-  await expect(verzie(page).locator('li[data-verzia="2"]')).toContainText(suma(vysledok.dph.zaklad))
+  await expect(verzia(page, 2)).toContainText(suma(vysledok.dph.zaklad))
 
   // otvoriť staršiu verziu – iba na čítanie (označenie v lište)
   await verzie(page).getByRole('button', { name: 'Otvoriť verziu 1' }).click()
@@ -226,7 +237,7 @@ test.describe('Čitateľ', () => {
     await expect(page.locator('[data-rz="klient-zakazky"]')).toContainText('Čítaná Klientka')
     await expect(detail(page).getByRole('button', { name: /Upraviť|Zmeniť stav|Vytvoriť novú verziu|Archivovať/ })).toHaveCount(0)
     await expect(page.locator('[data-rz="archivacia"]')).toHaveCount(0)
-    await expect(verzie(page).getByRole('link', { name: 'PDF ponuky – Verzia 1' })).toBeVisible()
+    await expect(vydane(page).getByRole('link', { name: 'PDF ponuky – Verzia 1' })).toBeVisible()
     await expect(detail(page).getByRole('link', { name: 'Otvoriť zákazku' })).toBeVisible()
     await bezVodorovnehoPosuvu(page)
   })
