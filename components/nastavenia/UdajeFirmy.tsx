@@ -10,8 +10,9 @@ import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/na
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import { udajeFirmySchema, type NastaveniaAplikacie, type UdajeFirmy } from '@/lib/nastavenia/vstupy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
-import { BoxCasti, PataBoxu, TeloBoxu } from './spolocne'
+import { BoxCasti, TeloBoxu } from './spolocne'
 import type { Obnovenie } from './texty'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 type PropsCasti = {
   nastavenia: NastaveniaAplikacie
@@ -95,7 +96,7 @@ export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCast
             </div>
           </div>
         </TeloBoxu>
-        <PataBoxu tlacidlo="Uložiť údaje firmy" hlasenie={hlasenie} zmenene={zmenene} />
+        <PataFormulara tlacidlo="Uložiť údaje firmy" hlasenie={hlasenie} zmenene={zmenene} />
       </form>
     </BoxCasti>
   )

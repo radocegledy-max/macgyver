@@ -149,11 +149,11 @@ export function PonukaSkladania({ polozkyKroku, polozkyModulu }: { polozkyKroku:
           rz="odstranit-sekciu"
           paticka={
             <>
-              <Button variant="primary" size="md" onClick={() => odstran(sekciaId)} data-autofocus="">
-                Odstrániť sekciu
-              </Button>
               <Button variant="quiet" size="md" onClick={zavri}>
                 Zrušiť
+              </Button>
+              <Button variant="primary" size="md" onClick={() => odstran(sekciaId)} data-autofocus="">
+                Odstrániť sekciu
               </Button>
             </>
           }
@@ -198,11 +198,11 @@ function DialogNazvuSekcie({
       rz="nazov-sekcie"
       paticka={
         <>
-          <Button type="submit" form="formular-sekcie" variant="primary" size="md">
-            {tlacidlo}
-          </Button>
           <Button variant="quiet" size="md" onClick={onZavri}>
             Zrušiť
+          </Button>
+          <Button type="submit" form="formular-sekcie" variant="primary" size="md">
+            {tlacidlo}
           </Button>
         </>
       }

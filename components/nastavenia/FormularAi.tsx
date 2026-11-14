@@ -8,7 +8,8 @@ import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { ulozNastaveniaAi, type StavAiNastaveni } from '@/lib/data/nastavenia'
 import { aiSchema, poliaAi, type NastaveniaAplikacie, type PoliaAi } from '@/lib/nastavenia/vstupy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
-import { BoxCasti, PataBoxu, TeloBoxu } from './spolocne'
+import { BoxCasti, TeloBoxu } from './spolocne'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 export type ObnovenieAi = { ok: true; nastavenia: NastaveniaAplikacie } | { ok: false; sprava: string }
 
@@ -108,7 +109,7 @@ export function CastAsistenta({
             <p className="mt-2 text-sm font-medium text-ink-2">Prázdne pole = bez limitu. Po vyčerpaní limitu asistent oznámi, že bude znova k dispozícii zajtra.</p>
           </div>
         </TeloBoxu>
-        <PataBoxu tlacidlo="Uložiť nastavenia AI" hlasenie={hlasenie} zmenene={zmenene} />
+        <PataFormulara tlacidlo="Uložiť nastavenia AI" hlasenie={hlasenie} zmenene={zmenene} />
       </form>
     </BoxCasti>
   )

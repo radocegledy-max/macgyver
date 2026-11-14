@@ -4,7 +4,7 @@ import { useCallback, useMemo, type ClipboardEvent, type KeyboardEvent } from 'r
 import { Stranka } from '@/components/ram/Stranka'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { buttonClass } from '@/components/ui/Button'
-import { Icon } from '@/components/ui/Icon'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import type { Polozka } from '@/lib/kalkulacia'
 import { pct } from '@/lib/kalkulacia/format'
 import { cielPosunu, kurzorPola, posunMriezky } from '@/lib/konfigurator/mriezka'
@@ -99,15 +99,7 @@ export function TabulkaKonfiguratora() {
     <Stranka className="@container">
       <HlavickaRamu
         kontext={
-          <button
-            type="button"
-            data-rz="spat-na-skladanie"
-            onClick={() => prejdi({ pohlad: 'skladanie' })}
-            className="-ml-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-          >
-            <Icon name="spat" size={16} />
-            Späť na skladanie
-          </button>
+          <OdkazSpat text="Späť na skladanie" onClick={() => prejdi({ pohlad: 'skladanie' })} rz="spat-na-skladanie" />
         }
         akcie={
           <>

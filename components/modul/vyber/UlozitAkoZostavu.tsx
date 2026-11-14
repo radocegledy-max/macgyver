@@ -78,11 +78,11 @@ export function DialogUlozitZostavu({
       rz="panel-ulozit-zostavu"
       paticka={
         <>
-          <Button type="submit" form={`${id}-f`} variant="primary" size="md" aria-disabled={uklada || undefined} className="aria-disabled:opacity-50">
-            {uklada ? 'Ukladá sa…' : 'Uložiť zostavu'}
-          </Button>
           <Button variant="quiet" size="md" onClick={onZavri}>
             Zrušiť
+          </Button>
+          <Button type="submit" form={`${id}-f`} variant="primary" size="md" aria-disabled={uklada || undefined} className="aria-disabled:opacity-50">
+            {uklada ? 'Ukladá sa…' : 'Uložiť zostavu'}
           </Button>
           {chyby.ine && (
             <p role="alert" className="w-full text-sm font-medium text-error">

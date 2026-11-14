@@ -187,15 +187,16 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
       onZavri={pokusZavriet}
       paticka={
         <div className="w-full">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="md" data-rz="ulozit-zostavu" onClick={() => void uloz()} aria-disabled={pracuje || undefined} className="aria-disabled:opacity-50">
-              Uložiť zostavu
-            </Button>
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
             {zmenene && (
-              <span className="text-sm font-medium text-warn-ink" data-rz="neulozene">
+              <span className="mr-auto inline-flex items-center gap-2 text-[13px] font-bold text-warn-ink" data-rz="neulozene">
+                <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
                 Neuložené zmeny
               </span>
             )}
+            <Button size="md" data-rz="ulozit-zostavu" onClick={() => void uloz()} aria-disabled={pracuje || undefined} className="aria-disabled:opacity-50">
+              Uložiť zostavu
+            </Button>
           </div>
           <RiadokStavu hlasenie={hlasenie} />
         </div>

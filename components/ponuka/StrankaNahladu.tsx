@@ -1,9 +1,8 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
-import { Icon } from '@/components/ui/Icon'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { TRASY } from '@/lib/moduly'
 import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
@@ -79,10 +78,7 @@ export function StrankaNahladu() {
     <div data-rz="stranka-nahladu">
       <HlavickaObrazovky
         nadtitul={
-          <Link href={TRASY.ponuka} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-1 hover:text-ink">
-            <Icon name="spat" size={16} strokeWidth={2.2} />
-            Späť na ponuku
-          </Link>
+          <OdkazSpat href={TRASY.ponuka} text="Späť na ponuku" />
         }
         nadpis="Náhľad pre klienta"
         popis="Takto ponuku dostane klient – PDF vyzerá rovnako. Náklad, prirážky ani zisk v nej nie sú."

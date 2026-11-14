@@ -46,7 +46,7 @@ export function CenyAPrirazky({ data }: { data: Data }) {
   return (
     <>
       <HlavickaSpravy obrazovka={OBRAZOVKA} pod={zmenene ? <p className="mt-1.5 text-[13px] font-medium text-ink-2">Spoločné pravidlá naposledy zmenené {zmenene}</p> : null} />
-      <div className="mt-8">
+      <div className="mt-6">
         <CastSpolocnych pravidla={pravidla} onPravidla={setPravidla} />
         <CastKonfiguratorov pravidla={pravidla} konfiguratory={data.konfiguratory} />
         <CastRabatov dodavatelia={data.dodavatelia} />
@@ -146,7 +146,7 @@ function CastSpolocnych(props: PropsPravidiel) {
             napoveda="Prenesenie daňovej povinnosti sa nastavuje v zákazke."
           />
         </div>
-        <PataFormulara tlacidlo="Uložiť prirážky a DPH" variant="secondary" hlasenie={hlasenie} zmenene={Object.keys(zmeny).length > 0} />
+        <PataFormulara tlacidlo="Uložiť prirážky a DPH" hlasenie={hlasenie} zmenene={Object.keys(zmeny).length > 0} />
       </FormularSpravy>
     </CastSpravy>
   )
@@ -445,7 +445,7 @@ function CastStarejCeny({ datumy, bezCeny, dnes, ...props }: PropsPravidiel & { 
         <p role="status" className="mt-4 rounded-xl bg-pas px-3.5 py-2.5 text-[13px] font-semibold text-ink-2" data-rz="pocet-starych-cien">
           {textStarychCien(mesiacov, pocet, datumy.length)}
         </p>
-        <PataFormulara tlacidlo="Uložiť upozornenie" variant="secondary" hlasenie={hlasenie} zmenene={zmenene} />
+        <PataFormulara tlacidlo="Uložiť upozornenie" hlasenie={hlasenie} zmenene={zmenene} />
       </FormularSpravy>
       <p className="mt-4 max-w-3xl text-[13px] font-medium text-ink-2" data-rz="odkaz-do-cennika">
         Ceny jednotlivých položiek, ich históriu aj hromadnú zmenu o percento upravíte v{' '}

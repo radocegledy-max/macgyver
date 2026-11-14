@@ -28,11 +28,11 @@ export function DialogNazvu({ vymera, onUloz, onZavri }: { vymera: Pick<KartaVym
       rz="dialog-nazvu-vymery"
       paticka={
         <>
-          <Button type="submit" form={`nazov-${vymera.kod}`}>
-            Uložiť názov
-          </Button>
           <Button variant="quiet" onClick={onZavri}>
             Zrušiť
+          </Button>
+          <Button type="submit" form={`nazov-${vymera.kod}`}>
+            Uložiť názov
           </Button>
         </>
       }

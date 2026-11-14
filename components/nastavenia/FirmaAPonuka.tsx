@@ -46,7 +46,7 @@ export function FirmaAPonuka({ nastavenia: zoServera, texty: textyZoServera, uka
 
   return (
     <>
-      <HlavickaSpravy obrazovka={obrazovkaSpravy('firma')} pod={zmenene ? <p className="mt-2 text-sm font-medium text-ink-2">Naposledy zmenené {zmenene}</p> : null} />
+      <HlavickaSpravy obrazovka={obrazovkaSpravy('firma')} pod={zmenene ? <p className="mt-1.5 text-[13px] font-medium text-ink-2">Naposledy zmenené {zmenene}</p> : null} />
 
       <div role="status" data-rz="chybajuce-udaje">
         {chybaju && (
@@ -60,7 +60,7 @@ export function FirmaAPonuka({ nastavenia: zoServera, texty: textyZoServera, uka
       </div>
 
       <div className={`mt-6 ${STLPCE_NASTAVENI}`}>
-        <div className="grid min-w-0 gap-5">
+        <div className="grid min-w-0 gap-8">
           <CastUdajovFirmy nastavenia={nastavenia} onUlozene={setNastavenia} onObnov={obnov} />
           <CastTextovPonuky
             texty={texty}
@@ -76,7 +76,7 @@ export function FirmaAPonuka({ nastavenia: zoServera, texty: textyZoServera, uka
             }}
           />
         </div>
-        <div className="grid min-w-0 gap-5">
+        <div className="grid min-w-0 gap-8">
           <CastLoga nastavenia={nastavenia} onUlozene={setNastavenia} onObnov={obnov} />
           <BoxCasti
             id="ukazka"

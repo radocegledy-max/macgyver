@@ -54,7 +54,7 @@ export function Ciselniky({ jednotky, miestnosti, upravy }: CiselnikyProps) {
         obrazovka={obrazovkaSpravy('ciselniky')}
         pod={!upravy && <p className="mt-1.5 text-[13px] font-medium text-ink-2">Iba na čítanie – upravuje administrátor.</p>}
       />
-      <Zalozky nazov="Jednotky a miestnosti" zaklad={zaklad} zalozky={ZALOZKY} aktivna={aktivna} onVyber={vyber} className="mt-4" />
+      <Zalozky nazov="Jednotky a miestnosti" zaklad={zaklad} zalozky={ZALOZKY} aktivna={aktivna} onVyber={vyber} className="mt-3.5" />
       <div {...panel('jednotky')} data-rz="panel-jednotky">
         <MerneJednotky jednotky={jednotky} upravy={upravy} />
       </div>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Dialog } from '@/components/ui/Dialog'
+import { Dialog, PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
 import { VyberPola } from '@/components/ui/Pole'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
@@ -10,7 +10,6 @@ import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { upravZakazku } from '@/lib/data/zakazky'
 import type { StavZakazky } from '@/lib/db/typy'
 import { nazovStavu, potvrdenieStavu, STAVY_ZAKAZKY, type PotvrdenieStavu } from '@/lib/pohlady/evidencia'
-import { PATA_DIALOGU } from './pataDialogu'
 
 /** Čo zmena stavu potrebuje vedieť o zákazke. */
 export type ZakazkaPreStav = {
@@ -153,12 +152,12 @@ export function DialogZmenyStavu({ karta, onZavri, onHlasenie }: { karta: Zakazk
         </VyberPola>
         <p className="mt-2 text-[13px] font-medium text-ink-2">Rozpracovaná → Odoslaná → Schválená → Realizácia → Ukončená.</p>
         <PotvrdenieStavuZakazky z={karta} zmena={vDialogu} />
-        <div className={PATA_DIALOGU}>
-          <Button type="submit" disabled={zmena.pracuje}>
-            Uložiť stav
-          </Button>
+        <div className={PATA_DIALOGU_V_TELE}>
           <Button variant="quiet" onClick={onZavri}>
             Zrušiť
+          </Button>
+          <Button type="submit" disabled={zmena.pracuje}>
+            Uložiť stav
           </Button>
         </div>
       </form>

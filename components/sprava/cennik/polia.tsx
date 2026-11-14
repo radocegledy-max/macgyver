@@ -2,6 +2,7 @@
 
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
+import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
 import { Pole, TextovePole, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { PoleDatumu } from '@/components/ui/PoleDatumu'
 
@@ -90,7 +91,7 @@ export function TextCennika({ rows = 2, ...props }: TextCennikaProps) {
 }
 
 /** Nadpis bloku v paneli (15 px / 800 – o stupeň menší ako nadpis panela 18 px). */
-export const NADPIS_BLOKU = 'text-[15px] font-extrabold text-ink'
+export { NADPIS_BLOKU }
 
 /** Blok panela za linkou (Cena, Obrázok, Údaje, Použitie, Akcie) – oddelené linkou `line-2` ako riadky tabuľky. */
 export const BLOK_PANELA = 'mt-6 border-t border-line-2 pt-5'

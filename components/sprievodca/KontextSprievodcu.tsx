@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { Icon } from '@/components/ui/Icon'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { TRASY } from '@/lib/moduly'
 
 /**
@@ -9,15 +8,7 @@ import { TRASY } from '@/lib/moduly'
 export function KontextSprievodcu() {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <Link
-        href={TRASY.zakazky}
-        aria-label="Späť na zákazky"
-        data-rz="spat-na-zakazky"
-        className="-ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 font-semibold underline-offset-2 hover:text-ink hover:underline"
-      >
-        <Icon name="chevron" size={14} strokeWidth={2.4} className="rotate-180" />
-        Zákazky
-      </Link>
+      <OdkazSpat href={TRASY.zakazky} text="Zákazky" nazov="Späť na zákazky" rz="spat-na-zakazky" />
       <span aria-hidden="true">·</span>
       <span className="truncate">Nová zákazka s AI sprievodcom</span>
     </span>

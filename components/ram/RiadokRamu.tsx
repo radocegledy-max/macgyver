@@ -96,13 +96,17 @@ function HlavickaVRame({ kontext, akcie, className, children }: { kontext?: Reac
   )
 }
 
-/** Nadpis (a veta) a vpravo od neho akcie obrazovky; na mobile sa akcie zalomia pod nadpis. */
+/**
+ * Nadpis (a veta) a vpravo od neho akcie obrazovky; na mobile sa akcie zalomia pod nadpis. Akcie stoja vždy v línii
+ * nadpisu (tlačidlo 44 px na strede riadku `h1` 36 px) – nie na strede bloku s vetou a tichým riadkom, takže hlavné
+ * tlačidlo je na každej obrazovke v tej istej výške.
+ */
 function RiadokNadpisu({ akcie, children }: { akcie?: ReactNode; children: ReactNode }) {
   if (!akcie) return <div className="mt-1">{children}</div>
   return (
-    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <div className="mt-1 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       {children}
-      <div className="flex flex-wrap items-center gap-2">{akcie}</div>
+      <div className="flex flex-wrap items-center gap-2 sm:-mt-1">{akcie}</div>
     </div>
   )
 }

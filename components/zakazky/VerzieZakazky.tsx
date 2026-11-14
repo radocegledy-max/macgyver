@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Chip, type ChipTone } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { VyberPola } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
@@ -100,9 +101,9 @@ export function VerzieZakazky({
     )
 
   return (
-    <section aria-labelledby={`${id}-nadpis`} data-rz="verzie" className="mt-10">
+    <section aria-labelledby={`${id}-nadpis`} data-rz="verzie" className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-        <h2 id={`${id}-nadpis`} className="text-lg font-extrabold">
+        <h2 id={`${id}-nadpis`} className={NADPIS_CASTI}>
           Verzie
         </h2>
         {upravy && posledna && (

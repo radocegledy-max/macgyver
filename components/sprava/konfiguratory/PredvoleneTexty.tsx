@@ -4,9 +4,10 @@ import { useRouter } from 'next/navigation'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { OznamPoradia, TlacidlaPoradia } from '@/components/sprava/ciselniky/Poradie'
 import { posun, textPoradia, type Smer } from '@/components/sprava/ciselniky/poradie'
-import { BoxCasti, PataBoxu, SIRKA_FORMULARA } from '@/components/nastavenia/spolocne'
+import { BoxCasti, SIRKA_FORMULARA } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
 import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { Icon } from '@/components/ui/Icon'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
@@ -26,10 +27,10 @@ import {
   type PoliaTextov,
 } from './formular'
 import type { UlozNastavenie } from './NastaveniaKonfiguratora'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 /** Časť formulára v boxe (Poznámky, Termín, Platobné podmienky) – oddeľovač riadkov medzi časťami. */
 const BLOK = 'min-w-0 border-t border-line-2 p-5 first:border-t-0'
-const NADPIS_BLOKU = 'text-[15px] font-extrabold text-ink'
 /** Pole formulára (box 44 px s rámikom). */
 const POLE = cx(TRIEDA_POLA, 'block resize-y py-2.5 leading-[1.45]')
 /** „+ Pridať poznámku“ / „+ Pridať splátku“ – čiarkovaný rámik, text akcentom (predloha „+ Pridať“). */
@@ -295,7 +296,7 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
           </fieldset>
         </div>
         <OznamPoradia text={oznam} />
-        <PataBoxu tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />
+        <PataFormulara tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />
       </form>
     </BoxCasti>
   )

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { RiadokUdaja } from '@/components/nastavenia/spolocne'
+import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
@@ -41,7 +42,6 @@ const poliaZ = (d: Dodavatel | null): Polia =>
 const NAJVIAC_POLOZIEK = 8
 
 /** Nadpis bloku v paneli (15 px / 800 – o stupeň menší ako nadpis panela) – ako v paneli položky cenníka. */
-const NADPIS_BLOKU = 'text-[15px] font-extrabold text-ink'
 /** Blok panela za linkou `line-2`. */
 const BLOK = 'mt-8 border-t border-line-2 pt-5'
 
@@ -179,12 +179,12 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
         upravy && (
           <div className="w-full">
             <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p]:mt-0" />
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" form={idFormulara} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-                {novy ? 'Pridať dodávateľa' : 'Uložiť zmeny'}
-              </Button>
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="quiet" onClick={onZavri}>
                 Zrušiť
+              </Button>
+              <Button type="submit" form={idFormulara} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+                {novy ? 'Pridať dodávateľa' : 'Uložiť zmeny'}
               </Button>
             </div>
           </div>

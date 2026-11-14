@@ -47,9 +47,10 @@ describe('prvky Správy', () => {
     )
     expect(html).toMatch(/^<form noValidate="" class="[^"]*rounded-card bg-card[^"]*ramik/)
     expect(html).toContain('data-pata-formulara=""')
-    expect(html).toContain('[&amp;&gt;[data-pata-formulara]]:border-t')
-    expect(html).toContain('Neuložené zmeny')
-    expect(html).toContain('type="submit"')
+    // pätka cez celú šírku boxu (záporný okraj), linka line-2; stav vľavo, Uložiť vpravo a hlavné pri zmene
+    expect(html).toContain('[&amp;&gt;[data-pata-formulara]]:-mx-5')
+    expect(html).toContain('<div data-pata-formulara="" class="border-t border-line-2 px-5 py-3"><div class="flex flex-wrap items-center justify-end')
+    expect(html).toMatch(/Neuložené zmeny<\/span><button type="submit" class="[^"]*bg-accent/)
   })
   it('zaškrtnutie: štítok cez for, veta ako popis, cieľ 44 px', () => {
     const html = renderToStaticMarkup(<Zaskrtnutie popis="Skrytý v kroku 1" napoveda="Dlaždica sa neukáže." checked={false} onChange={() => {}} />)

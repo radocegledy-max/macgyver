@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Button, ButtonLink } from '@/components/ui/Button'
-import { Dialog } from '@/components/ui/Dialog'
+import { Dialog, PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Segmented } from '@/components/ui/Segmented'
@@ -15,7 +15,6 @@ import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { zoskupProblemy } from '@/lib/pohlady/zakazky'
-import { PATA_DIALOGU } from './pataDialogu'
 import { ProblemyImportu } from './ProblemyImportu'
 
 export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel' | 'sprievodca'
@@ -213,18 +212,10 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
 
       <RiadokStavu hlasenie={hlasenie} />
 
-      <div className={PATA_DIALOGU}>
-        {zdroj === 'sprievodca' ? (
-          <ButtonLink href={TRASY.novy}>Otvoriť sprievodcu</ButtonLink>
-        ) : zdroj === 'excel' && !nahlad ? (
-          <Button type="submit" disabled={pracuje || !subor || subor.size > MAX_SUBOR_B}>
-            Skontrolovať súbor
-          </Button>
-        ) : (
-          <Button type="submit" disabled={pracuje}>
-            {zdroj === 'excel' ? 'Založiť zákazku z Excelu' : 'Založiť zákazku'}
-          </Button>
-        )}
+      <div className={PATA_DIALOGU_V_TELE}>
+        <Button variant="quiet" onClick={onZrus}>
+          Zrušiť
+        </Button>
         {zdroj === 'excel' && nahlad && (
           <Button
             variant="secondary"
@@ -238,9 +229,17 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
             Iný súbor
           </Button>
         )}
-        <Button variant="quiet" onClick={onZrus}>
-          Zrušiť
-        </Button>
+        {zdroj === 'sprievodca' ? (
+          <ButtonLink href={TRASY.novy}>Otvoriť sprievodcu</ButtonLink>
+        ) : zdroj === 'excel' && !nahlad ? (
+          <Button type="submit" disabled={pracuje || !subor || subor.size > MAX_SUBOR_B}>
+            Skontrolovať súbor
+          </Button>
+        ) : (
+          <Button type="submit" disabled={pracuje}>
+            {zdroj === 'excel' ? 'Založiť zákazku z Excelu' : 'Založiť zákazku'}
+          </Button>
+        )}
       </div>
     </form>
   )

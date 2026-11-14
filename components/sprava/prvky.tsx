@@ -1,7 +1,7 @@
 import { useId, type FormEventHandler, type HTMLAttributes, type ReactNode } from 'react'
-import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
-import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
+import { PataFormulara, type PataFormularaProps } from '@/components/ui/PataFormulara'
 import { BoxTabulky as BoxTabulkyB, TABULKA as TABULKA_B } from '@/components/ui/Tabulka'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { Zaskrtnutie as ZaskrtnutieB } from '@/components/ui/Zaskrtnutie'
@@ -19,7 +19,7 @@ import { Zaskrtnutie as ZaskrtnutieB } from '@/components/ui/Zaskrtnutie'
  * <CastSpravy nadpis="Spoločné prirážky a DPH" popis="Platia pre nové zákazky.">
  *   <FormularSpravy onSubmit={…} aria-label="…">
  *     <div className="grid gap-5 sm:grid-cols-3">…polia…</div>
- *     <PataFormulara tlacidlo="Uložiť" hlasenie={h} zmenene={z} variant="secondary" />
+ *     <PataFormulara tlacidlo="Uložiť" hlasenie={h} zmenene={z} />
  *   </FormularSpravy>
  * </CastSpravy>
  * <BoxTabulky nazov="Tabuľka dodávateľov" minSirka={720} pata={<…stránkovanie…/>}>
@@ -35,8 +35,8 @@ import { Zaskrtnutie as ZaskrtnutieB } from '@/components/ui/Zaskrtnutie'
 // Časť stránky
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Nadpis časti stránky (18 px / 800 – o stupeň pod nadpisom obrazovky 30 px). */
-export const NADPIS_CASTI = 'text-lg font-extrabold leading-7 tracking-[-0.01em] text-ink'
+/** Nadpis časti stránky (18 px / 800 – o stupeň pod nadpisom obrazovky 30 px) – `components/ui/Nadpisy`. */
+export { NADPIS_CASTI }
 
 export type CastSpravyProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
   /** nadpis časti (h2, 18 px / 800) */
@@ -52,13 +52,13 @@ export type CastSpravyProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
 
 /**
  * Časť stránky Správy: nadpis (18 px / 800), voliteľná veta a obsah – box formulára (`FormularSpravy`), tabuľky
- * (`BoxTabulky`) alebo tichý box (`TichyBlok`). Časti za sebou oddeľuje medzera 40 px (prvá bez nej).
+ * (`BoxTabulky`) alebo tichý box (`TichyBlok`). Časti za sebou oddeľuje medzera 32 px (prvá bez nej) – ako stĺpce nastavení (`gap-y-8`).
  */
 export function CastSpravy({ nadpis, popis, akcie, uroven = 2, children, className, ...rest }: CastSpravyProps) {
   const id = useId()
   const Nadpis = uroven === 2 ? 'h2' : 'h3'
   return (
-    <section aria-labelledby={`${id}-n`} className={cx('mt-10 scroll-mt-24 first:mt-0', className)} {...rest}>
+    <section aria-labelledby={`${id}-n`} className={cx('mt-8 scroll-mt-24 first:mt-0', className)} {...rest}>
       <div className={cx(akcie !== undefined && 'flex flex-wrap items-end justify-between gap-x-6 gap-y-3')}>
         <div className="min-w-0 max-w-3xl">
           <Nadpis id={`${id}-n`} className={NADPIS_CASTI}>
@@ -92,8 +92,8 @@ export const TABULKA = {
   riadok: TABULKA_B.riadok,
   /** bunka tela */
   bunka: TABULKA_B.bunka,
-  /** bunka s ovládacím prvkom 44 px (pole v riadku, čin riadku) – menšie zvislé odsadenie, riadok má okolo 60 px */
-  bunkaOvladaca: 'px-4 py-2 align-middle first:pl-5 last:pr-5',
+  /** bunka s ovládacím prvkom 44 px (pole v riadku, čin riadku) – to isté ako `bunka` (riadok 64 px ako predloha) */
+  bunkaOvladaca: TABULKA_B.bunka,
   /** číselná bunka (vpravo, tabulárne číslice, bez zalomenia) */
   cislo: TABULKA_B.cislo,
   /** vybraný (označený) riadok – plocha `vybrany` */
@@ -186,59 +186,25 @@ export function Zaskrtnutie({ popis, napoveda, checked, onChange, disabled, clas
   )
 }
 
-export type PataFormularaProps = {
-  /** text hlavného tlačidla (Uložiť …) */
-  tlacidlo: ReactNode
-  hlasenie: Hlasenie | null
-  /** formulár má neuložené zmeny */
-  zmenene?: boolean
-  /** ďalšie tlačidlá vedľa (Vrátiť, Zrušiť) */
-  dalsie?: ReactNode
-  /** vzhľad tlačidla – v Správe najčastejšie vedľajšie (hlavné plné je jedno na obrazovke) */
-  variant?: 'primary' | 'secondary'
-}
-
-/**
- * Pätka formulára: Uložiť, „Neuložené zmeny“ (bodka upozornenia) a riadok stavu. V `FormularSpravy` je to pätka
- * boxu – linka `line-2` nad ňou cez celú šírku boxu, ako pätka tabuľky v predlohe. Tlačidlo počas ukladania nereaguje.
- */
-export function PataFormulara({ tlacidlo, hlasenie, zmenene = false, dalsie, variant = 'primary' }: PataFormularaProps) {
-  const pracuje = hlasenie?.druh === 'pracuje'
-  return (
-    <div data-pata-formulara="" className="mt-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={variant} size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-          {tlacidlo}
-        </Button>
-        {dalsie}
-        {zmenene && (
-          <span className="inline-flex items-center gap-2 text-[13px] font-bold text-warn-ink" data-rz="neulozene">
-            <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
-            Neuložené zmeny
-          </span>
-        )}
-      </div>
-      <RiadokStavu hlasenie={hlasenie} />
-    </div>
-  )
-}
+/** Pätka formulára (Uložiť · Neuložené zmeny · stav) – jedna v celej aplikácii: `components/ui/PataFormulara`. */
+export { PataFormulara, type PataFormularaProps }
 
 export type FormularSpravyProps = Omit<HTMLAttributes<HTMLFormElement>, 'onSubmit'> & {
   onSubmit: FormEventHandler<HTMLFormElement>
   children: ReactNode
 }
 
-/** Pätka formulára (`PataFormulara`) ako pätka boxu: cez celú šírku boxu, linka nad ňou. */
-const PATA_V_BOXE =
-  '[&>[data-pata-formulara]]:-mx-5 [&>[data-pata-formulara]]:-mb-5 [&>[data-pata-formulara]]:border-t [&>[data-pata-formulara]]:border-line-2 [&>[data-pata-formulara]]:px-5 [&>[data-pata-formulara]]:py-3 md:[&>[data-pata-formulara]]:-mx-6 md:[&>[data-pata-formulara]]:-mb-6 md:[&>[data-pata-formulara]]:px-6'
+/** Pätka formulára (`PataFormulara`) ako pätka boxu: cez celú šírku boxu (záporný okraj ruší odsadenie boxu). */
+const PATA_V_BOXE = '[&>[data-pata-formulara]]:-mx-5 [&>[data-pata-formulara]]:-mb-5 [&>[data-pata-formulara]]:mt-5'
 
 /**
- * Formulár Správy v boxe (biela plocha, rámik 1 px, polomer 12 px, odsadenie 20 / 24 px; najviac 768 px), štítky
- * nad poľami, bez natívnej validácie (hlášky pri poliach). `PataFormulara` ako posledné dieťa je pätka boxu.
+ * Formulár Správy v boxe (biela plocha, rámik 1 px, polomer 12 px, odsadenie 20 px ako telo boxu `TeloBoxu`
+ * a bunky tabuliek; najviac 768 px), štítky nad poľami, bez natívnej validácie (hlášky pri poliach). `PataFormulara`
+ * ako posledné dieťa je pätka boxu.
  */
 export function FormularSpravy({ className, children, ...rest }: FormularSpravyProps) {
   return (
-    <form noValidate className={cx('max-w-3xl rounded-card bg-card p-5 ramik md:p-6', PATA_V_BOXE, className)} {...rest}>
+    <form noValidate className={cx('max-w-3xl rounded-card bg-card p-5 ramik', PATA_V_BOXE, className)} {...rest}>
       {children}
     </form>
   )

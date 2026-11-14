@@ -6,7 +6,7 @@ import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { upravZakazku } from '@/lib/data/zakazky'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
-import { PATA_DIALOGU } from './pataDialogu'
+import { PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
 
 /**
  * Úprava názvu zákazky a údajov klienta (Ponuka – „Upraviť“ v hlavičke, údaje zákazky – „Klient a adresa“), v dialógu.
@@ -94,12 +94,12 @@ export function UpravaZakazky({
         </div>
       )}
       <RiadokStavu hlasenie={hlasenie} />
-      <div className={PATA_DIALOGU}>
-        <Button type="submit" disabled={hlasenie?.druh === 'pracuje'}>
-          Uložiť
-        </Button>
+      <div className={PATA_DIALOGU_V_TELE}>
         <Button variant="quiet" onClick={() => onHotovo(null)}>
           Zrušiť
+        </Button>
+        <Button type="submit" disabled={hlasenie?.druh === 'pracuje'}>
+          Uložiť
         </Button>
       </div>
     </form>

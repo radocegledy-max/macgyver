@@ -132,6 +132,9 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
           rz="potvrdenie-vypnutia"
           paticka={
             <>
+              <Button variant="secondary" onClick={() => setVypnutie(null)}>
+                Nechať zapnutý
+              </Button>
               <Button
                 data-autofocus
                 onClick={() => {
@@ -140,9 +143,6 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
                 }}
               >
                 Vypnúť
-              </Button>
-              <Button variant="secondary" onClick={() => setVypnutie(null)}>
-                Nechať zapnutý
               </Button>
             </>
           }

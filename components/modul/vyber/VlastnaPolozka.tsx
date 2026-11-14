@@ -122,14 +122,14 @@ export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania
       rz="dialog-vlastnej-polozky"
       paticka={
         <>
+          <Button variant="quiet" size="md" onClick={onZavri}>
+            {pridana ? 'Zavrieť' : 'Zrušiť'}
+          </Button>
           {!pridana && (
             <Button type="submit" form={`${id}-f`} variant="primary" size="md" disabled={stav.druh === 'uklada'}>
               {stav.druh === 'uklada' ? 'Ukladá sa do cenníka…' : 'Pridať položku'}
             </Button>
           )}
-          <Button variant="quiet" size="md" onClick={onZavri}>
-            {pridana ? 'Zavrieť' : 'Zrušiť'}
-          </Button>
         </>
       }
     >

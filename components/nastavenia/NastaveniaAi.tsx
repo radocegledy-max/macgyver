@@ -30,7 +30,7 @@ export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba 
 
   return (
     <>
-      <HlavickaSpravy obrazovka={obrazovkaSpravy('ai')} pod={zmenene ? <p className="mt-2 text-sm font-medium text-ink-2">Naposledy zmenené {zmenene}</p> : null} />
+      <HlavickaSpravy obrazovka={obrazovkaSpravy('ai')} pod={zmenene ? <p className="mt-1.5 text-[13px] font-medium text-ink-2">Naposledy zmenené {zmenene}</p> : null} />
       <div className={`mt-6 ${STLPCE_NASTAVENI}`}>
         <CastAsistenta
           nastavenia={nastavenia}

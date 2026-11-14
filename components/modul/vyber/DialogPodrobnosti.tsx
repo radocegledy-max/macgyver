@@ -110,7 +110,7 @@ export function DialogPodrobnosti({ spolocne }: { spolocne: SpolocneTabulky }) {
             </Button>
           )}
           {upravy && mimoCennika && <UlozitDoCennika polozka={p} maCenu={!v.bezCeny} />}
-          <Button variant="primary" size="md" onClick={zavri} className="ml-auto">
+          <Button variant="primary" size="md" onClick={zavri}>
             Hotovo
           </Button>
         </>

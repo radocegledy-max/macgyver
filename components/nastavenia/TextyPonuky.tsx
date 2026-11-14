@@ -7,8 +7,9 @@ import { ulozTextyPonuky } from '@/lib/sprava/akcie'
 import type { TextyPonuky } from '@/lib/sprava/typy'
 import { textyPonukySchema } from '@/lib/sprava/vstupy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
-import { BoxCasti, PataBoxu, TeloBoxu } from './spolocne'
+import { BoxCasti, TeloBoxu } from './spolocne'
 import type { Obnovenie } from './texty'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 type Polia = { uvod: string; zaver: string; platnostDni: string }
 
@@ -135,7 +136,7 @@ export function CastTextovPonuky({
             />
           </div>
         </TeloBoxu>
-        <PataBoxu tlacidlo="Uložiť texty ponuky" hlasenie={hlasenie} zmenene={zmenene} />
+        <PataFormulara tlacidlo="Uložiť texty ponuky" hlasenie={hlasenie} zmenene={zmenene} />
       </form>
     </BoxCasti>
   )

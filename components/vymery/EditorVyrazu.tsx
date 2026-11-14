@@ -3,9 +3,9 @@
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
-import { PATA_DIALOGU } from '@/components/zakazky/pataDialogu'
 import type { CastVyrazu } from '@/lib/konfigurator/vymery'
 import type { NavrhZmeny } from '@/lib/pohlady/vymery'
+import { PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
 
 /** Výmera vo výraze: tichý štítok (polomer 8 px) bez farby skupiny. */
 const CIP = 'rounded-lg bg-card-2 px-1.5 py-0.5 text-[13px] font-bold text-ink'
@@ -149,11 +149,11 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
       </div>
       {tlacidlo && (
         // editor s vlastnými tlačidlami je v dialógu (Upraviť výraz) – tlačidlá vo vzhľade pätky dialógu
-        <div className={PATA_DIALOGU}>
-          <Button onClick={uloz}>{tlacidlo}</Button>
+        <div className={PATA_DIALOGU_V_TELE}>
           <Button variant="quiet" onClick={onZrus}>
             Zrušiť
           </Button>
+          <Button onClick={uloz}>{tlacidlo}</Button>
         </div>
       )}
     </div>

@@ -10,6 +10,7 @@ import { Button, ButtonLink, buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
@@ -325,7 +326,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               />
             )}
             <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">
-              <h2 id="odoslanie-ponuky" className="text-[15px] font-extrabold">
+              <h2 id="odoslanie-ponuky" className={NADPIS_CASTI}>
                 Odoslanie
               </h2>
               <p className="mt-0.5 text-[13px] font-medium text-ink-2">Klient dostane PDF bez nákladu, prirážky a zisku.</p>
@@ -401,8 +402,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
       )}
 
       {vydane.length > 0 && (
-        <section aria-labelledby="vydane-ponuky" data-rz="vydane-ponuky" className="mt-10">
-          <h2 id="vydane-ponuky" className="text-lg font-extrabold">
+        <section aria-labelledby="vydane-ponuky" data-rz="vydane-ponuky" className="mt-8">
+          <h2 id="vydane-ponuky" className={NADPIS_CASTI}>
             Vydané ponuky
           </h2>
           <VydanePonuky ponuky={vydane} className="mt-3" />

@@ -1,13 +1,15 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Dialog } from '@/components/ui/Dialog'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import type { ZmenaZakazky } from '@/lib/data/evidencia'
@@ -37,14 +39,14 @@ export type DetailZakazkyProps = {
   admin: boolean
 }
 
-/** Box údajov zákazky: nadpis časti 15 px / 800 a voliteľný čin vpravo v hlavičke boxu, pod tým obsah. */
+/** Box údajov zákazky: nadpis časti 18 px / 800 a voliteľný čin vpravo v hlavičke boxu, pod tým obsah. */
 function Box({ nadpis, doplnok, cin, children, rz, className }: { nadpis: string; doplnok?: ReactNode; cin?: ReactNode; children: ReactNode; rz?: string; className?: string }) {
   const id = useId()
   return (
     <section aria-labelledby={`${id}-n`} data-rz={rz} className={`rounded-card bg-card ramik ${className ?? ''}`}>
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-5 pt-2">
         <span className="flex items-center gap-2.5">
-          <h2 id={`${id}-n`} className="py-2 text-[15px] font-extrabold">
+          <h2 id={`${id}-n`} className={cx(NADPIS_CASTI, 'py-2')}>
             {nadpis}
           </h2>
           {doplnok}
@@ -60,7 +62,7 @@ function Box({ nadpis, doplnok, cin, children, rz, className }: { nadpis: string
 function NadpisCasti({ id, children, cin }: { id: string; children: ReactNode; cin?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-      <h2 id={id} className="text-lg font-extrabold">
+      <h2 id={id} className={NADPIS_CASTI}>
         {children}
       </h2>
       {cin}
@@ -109,10 +111,7 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
     <div data-rz="detail-zakazky">
       <HlavickaObrazovky
         nadtitul={
-          <Link href={TRASY.zakazky} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-1 hover:text-ink">
-            <Icon name="spat" size={16} strokeWidth={2.2} />
-            Zákazky
-          </Link>
+          <OdkazSpat href={TRASY.zakazky} text="Zákazky" />
         }
         nadpis={<span className="wrap-break-word">{z.nazov}</span>}
         popis={
@@ -214,7 +213,7 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
       <VerzieZakazky karta={karta} verzie={verzie} upravy={smieMenit} otvorenaVerziaId={karta.aktivna ? aktivnaVerziaId : null} />
 
       {vydane.length > 0 && (
-        <section aria-labelledby={`${id}-vydane`} data-rz="vydane-ponuky" className="mt-10">
+        <section aria-labelledby={`${id}-vydane`} data-rz="vydane-ponuky" className="mt-8">
           <NadpisCasti id={`${id}-vydane`}>Vydané ponuky</NadpisCasti>
           <VydanePonuky ponuky={vydane} className="mt-3" />
         </section>

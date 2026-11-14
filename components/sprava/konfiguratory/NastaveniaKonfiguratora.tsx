@@ -7,10 +7,11 @@ import { ObrazovkaCennika } from '@/components/sprava/cennik/ObrazovkaCennika'
 import { SekcieModulu } from '@/components/sprava/ciselniky/SekcieModulu'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { BoxCasti, PataBoxu, STLPCE_NASTAVENI, TeloBoxu } from '@/components/nastavenia/spolocne'
+import { BoxCasti, STLPCE_NASTAVENI, TeloBoxu } from '@/components/nastavenia/spolocne'
 import { CastSpravy, Zaskrtnutie } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
@@ -26,6 +27,7 @@ import { CISELNE_POLIA_PRIRAZKY, poliaPrirazky, poradiePoPosune, poradieVSkupine
 import { PredvoleneTexty } from './PredvoleneTexty'
 import { adresaZalozky, ZALOZKY_KONFIGURATORA, type ZalozkaKonfiguratora } from './zalozky'
 import { ZostavyKonfiguratora } from './Zostavy'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 /** Údaje vybranej záložky – server načíta iba tie (ostatné pri prepnutí). */
 export type ObsahZalozky =
@@ -85,10 +87,7 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
       <HlavickaSpravy
         nadtitul={
           <span className="flex items-center justify-between gap-3">
-            <Link href={trasaSpravy('konfiguratory')} className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline" data-rz="spat-na-zoznam">
-              <Icon name="chevron" size={16} className="rotate-180" />
-              Konfigurátory
-            </Link>
+            <OdkazSpat href={trasaSpravy('konfiguratory')} text="Konfigurátory" rz="spat-na-zoznam" />
             <NavigaciaKonfiguratorov detail={detail} />
           </span>
         }
@@ -103,7 +102,7 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
         popis="Zmeny platia pre nové zákazky – tie, ktoré už sú, si svoje položky, ceny a texty nechajú."
       />
 
-      <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={ZALOZKY_KONFIGURATORA} aktivna={vybrana} onVyber={vyber} className="mt-5" />
+      <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={ZALOZKY_KONFIGURATORA} aktivna={vybrana} onVyber={vyber} className="mt-3.5" />
       <div role="tabpanel" id={idPanelaZalozky(id, vybrana)} aria-labelledby={idZalozky(id, vybrana)} aria-busy={nacitava || undefined} tabIndex={0} className="mt-5 focus-visible:outline-offset-4" data-zalozka={vybrana}>
         {vybrana !== obsah.zalozka ? (
           <p role="status" className="rounded-card border border-line bg-card px-5 py-4 text-sm font-medium text-ink-2">
@@ -140,8 +139,8 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
   )
 }
 
-/** Tichý odkaz v riadku nad nadpisom (ako „‹ Konfigurátory“). */
-const ODKAZ_SUSEDA = '-mx-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline'
+/** Tichý odkaz v riadku nad nadpisom (ako „‹ Konfigurátory“ – `OdkazSpat`). */
+const ODKAZ_SUSEDA = '-mx-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline'
 
 /**
  * Predchádzajúci / ďalší konfigurátor (poradie čísel 1 – 18) v riadku s „‹ Konfigurátory“: tiché odkazy s číslom
@@ -282,7 +281,7 @@ function PrirazkaAZobrazenie({ n, detail, vsetky: zoServera, uloz }: { n: Nastav
               />
             </div>
           </TeloBoxu>
-          <PataBoxu tlacidlo="Uložiť" hlasenie={hlasenie} zmenene={zmenene} />
+          <PataFormulara tlacidlo="Uložiť" hlasenie={hlasenie} zmenene={zmenene} />
         </form>
       </BoxCasti>
       <PoradieDlazdice kod={n.kod} nazov={n.nazov} skupina={n.skupina} vsetky={zoServera} />
