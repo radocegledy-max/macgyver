@@ -4,7 +4,7 @@
  * AI sprievodca novej zákazky (Vzhľad B §4.8) – dva kroky, vždy s jedným hlavným činom:
  *
  * 1. **Zadanie** – „Čo sa bude rekonštruovať?“: formulár v boxe – povinné polia (typ, rozsah, plocha, štandard),
- *    ostatné pod „Ďalšie údaje“; v pätke boxu hlavný čin „Navrhnúť plán“, priebeh streamu a chyby.
+ *    ostatné pod „Ďalšie údaje“; v pätke boxu hlavný čin „Navrhnúť plán“ vpravo, priebeh streamu a chyby vľavo pod ním.
  * 2. **Plán** – „Skontrolujte plán“: zadanie zbalené do tichého boxu s „Upraviť zadanie“, plán v boxoch (odhad sumy,
  *    konfigurátory ako riadky so zaškrtnutím, výmery ako tabuľka, otázky) a jediné hlavné tlačidlo „Založiť zákazku“.
  *    „Upraviť zadanie“ vráti formulár s doterajšími hodnotami („Navrhnúť nový plán“ / „Späť na plán“ bez zmeny).
@@ -284,16 +284,17 @@ export function Sprievodca() {
               dalsieOtvorene={dalsieOtvorene}
               onDalsie={setDalsieOtvorene}
             />
+            {/* pätka boxu ako PataFormulara: tlačidlá vpravo (vedľajšie vľavo od hlavného), stav vľavo pod nimi */}
             <div className="border-t border-line-2 px-5 py-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={priebeh !== null}>
-                  {plan ? 'Navrhnúť nový plán' : 'Navrhnúť plán'}
-                </Button>
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
                 {plan && (
                   <Button variant="quiet" onClick={spatNaPlan} disabled={priebeh !== null}>
                     Späť na plán
                   </Button>
                 )}
+                <Button type="submit" disabled={priebeh !== null}>
+                  {plan ? 'Navrhnúť nový plán' : 'Navrhnúť plán'}
+                </Button>
               </div>
               <div data-rz="stav-vstupov">
                 <RiadokStavu hlasenie={Object.keys(chyby).length > 0 ? { druh: 'chyba', text: 'Skontrolujte zvýraznené polia.' } : null} />
