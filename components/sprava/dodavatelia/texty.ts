@@ -1,5 +1,5 @@
 /**
- * Dodávatelia (Správa): texty riadku zoznamu, hľadanie a filter stavu – čisté funkcie bez Reactu a servera
+ * Dodávatelia (Správa): texty riadku tabuľky, hľadanie a filter stavu – čisté funkcie bez Reactu a servera
  * (testuje ich texty.test.ts).
  */
 import type { Cislo } from '@/lib/kalkulacia'
@@ -35,10 +35,9 @@ export function textPoloziek(pocet: number): string {
   return plural(pocet, 'položka', 'položky', 'položiek')
 }
 
-/** Tichý riadok pod názvom dodávateľa: „IČO 36123456 · rabat 12 % · neaktívny“ (iba to, čo má); nič = prázdny. */
-export function popisDodavatela(d: Pick<Dodavatel, 'ico' | 'predvolenyRabat' | 'aktivny'>): string {
-  const rabat = textRabatu(d.predvolenyRabat)
-  return [d.ico ? `IČO ${d.ico}` : null, rabat ? `rabat ${rabat}` : null, d.aktivny ? null : 'neaktívny'].filter(Boolean).join(' · ')
+/** Tichý riadok v stĺpci Kontakt pod osobou: „objednavky@siko.sk · +421 900 111 222“ (iba to, čo má); nič = prázdny. */
+export function spojenieDodavatela(d: Pick<Dodavatel, 'email' | 'telefon'>): string {
+  return [d.email.trim(), d.telefon.trim()].filter(Boolean).join(' · ')
 }
 
 export type FilterDodavatelov = 'vsetci' | 'aktivni' | 'neaktivni'

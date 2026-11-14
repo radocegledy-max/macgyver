@@ -8,8 +8,9 @@ import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa · Dodávatelia v Koncepte 3 (§4.7): hľadanie a výber stavu v jednom riadku, zoznam riadkov (názov, IČO ·
- * rabat · stav, počet položiek), panel dodávateľa (Dialog panel) – Admin zakladá s hláškami pri poliach, upravuje,
+ * Správa · Dodávatelia vo Vzhľade B (§4.7): hľadanie a výber stavu v jednom riadku, tabuľka v boxe (Dodávateľ s IČO,
+ * Kontakt, Rabat, Položky v cenníku, Stav; celý riadok otvára panel), panel dodávateľa (Dialog panel) – Admin
+ * zakladá s hláškami pri poliach, upravuje,
  * rieši súbežnú úpravu („Načítať znova“), deaktivuje a maže bez položiek (modálne potvrdenie); dodávateľ s položkami
  * sa zmazať nedá a vedie do Položiek a cien. Rozpočtár iba číta, Čitateľ nemá prístup. Funkčné toky pri 1 440 px,
  * rozloženie pri každej šírke. Dodávateľov „K4 E2E …“ test po sebe zmaže priamo v databáze.
@@ -17,7 +18,7 @@ import { expect, test } from './priprava/test'
 
 const ZAKLAD = 'K4 E2E dodávateľ'
 
-/** Riadok zoznamu podľa názvu dodávateľa (`li[data-dodavatel]`) a jeho jediný čin – otvorenie panela. */
+/** Riadok tabuľky podľa názvu dodávateľa (`tr[data-dodavatel]`) a jeho jediný čin – otvorenie panela (tlačidlo s názvom). */
 const riadok = (page: Page, nazov: string) => page.locator(`[data-dodavatel="${nazov}"]`)
 const otvor = (page: Page, nazov: string) => riadok(page, nazov).getByRole('button', { name: new RegExp(`^${nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
 const nazov = (zaklad: string, projekt: string) => `${ZAKLAD} ${zaklad} ${projekt} ${Date.now().toString(36)}`
@@ -79,7 +80,7 @@ test.describe('Admin', () => {
     await expect(panel).toHaveCount(0)
     await expect(page.getByRole('status').filter({ hasText: `Dodávateľ „${meno}“ je pridaný.` })).toBeVisible()
     await expect(riadok(page, meno)).toContainText('IČO 12345678')
-    await expect(riadok(page, meno)).toContainText(/rabat 12\s%/)
+    await expect(riadok(page, meno)).toContainText(/12\s%/)
     await expect(riadok(page, meno)).toContainText(/0\spoložiek/)
 
     // rovnaký názov (iné veľké písmená) → hláška pri poli ešte pred odoslaním; Esc zavrie a vráti focus
@@ -259,7 +260,7 @@ test.describe('Len na čítanie', () => {
 test.describe('rozloženie', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('bez vodorovného posuvu; jeden riadok filtrov; panel pri 390 px cez celú šírku, inak 480 px', async ({ page }) => {
+  test('bez vodorovného posuvu; jeden riadok filtrov; tabuľka v boxe, klik na riadok otvorí panel; panel pri 390 px cez celú šírku, inak 480 px', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'dodavatelia')
     await pockajNaHydrataciu(page)
@@ -270,8 +271,15 @@ test.describe('rozloženie', () => {
     await expect(filtre.getByRole('searchbox')).toBeVisible()
     await expect(filtre.getByLabel('Stav dodávateľa')).toBeVisible()
     expect(await riadok(page, 'SIKO').evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
+    // tabuľka v boxe (rámik, polomer 12 px) so štítkami stĺpcov verzálkami; filtre v jednom rade (spodky zarovnané)
+    const tabulka = page.getByRole('table', { name: 'Dodávatelia' })
+    expect(await page.getByRole('region', { name: 'Tabuľka dodávateľov' }).locator('..').evaluate((el) => getComputedStyle(el).borderRadius)).toBe('12px')
+    expect(await tabulka.getByRole('columnheader', { name: 'Stav' }).evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase')
+    const [hladanie, vyber] = await Promise.all([filtre.getByRole('searchbox').boundingBox(), filtre.getByLabel('Stav dodávateľa').boundingBox()])
+    if (hladanie && vyber && Math.abs(hladanie.x - vyber.x) > 1) expect(Math.round(hladanie.y + hladanie.height)).toBe(Math.round(vyber.y + vyber.height))
 
-    await otvor(page, 'SIKO').click()
+    // klik do riadku mimo názvu (bunka Stav) otvorí panel
+    await riadok(page, 'SIKO').locator('td').last().click()
     const panel: Locator = panelSpravy(page, 'SIKO')
     await expect(panel).toBeVisible()
     const sirka = page.viewportSize()?.width ?? 0
