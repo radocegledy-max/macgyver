@@ -35,9 +35,10 @@ function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
 }
 
 /**
- * Zbaliteľná sekcia Tabuľky (Main:467–575): hlavička s počtom položiek, štítkom „N bez ceny“, predajom a – so
- * zapnutými internými údajmi – nákladom; telo s hlavičkou stĺpcov, riadkami a „Pridať položku“ (R23) s tlačidlom ⋯
- * na premenovanie a odstránenie sekcie (R57). Prázdna sekcia hlavičku stĺpcov nemá. Bez animácií (Koncept 3 §2).
+ * Zbaliteľná sekcia Tabuľky v boxe (Vzhľad B: rámik 1 px, polomer 12 px): hlavička s počtom položiek, štítkom „N bez
+ * ceny“, predajom a – so zapnutými internými údajmi – nákladom; telo s hlavičkou stĺpcov (plocha `hlavicka`, štítky
+ * 11 px / 800), riadkami oddelenými linkou `line-2` a pätou „Pridať položku“ (R23) s tlačidlom ⋯ na premenovanie
+ * a odstránenie sekcie (R57). Prázdna sekcia hlavičku stĺpcov nemá. Bez animácií.
  */
 export function SectionCard({
   sekcia,
@@ -56,36 +57,36 @@ export function SectionCard({
   const otvorena = otvorene.has(sekcia.sekciaId)
 
   return (
-    <section data-sec={sekcia.sekciaId} className="rounded-card bg-card ramik" aria-label={nazovRegionu}>
+    <section data-sec={sekcia.sekciaId} className="overflow-hidden rounded-card border border-line bg-card" aria-label={nazovRegionu}>
       <h3 className="m-0">
         <button
           type="button"
           onClick={() => prepniSekciu(sekcia.sekciaId)}
           aria-expanded={otvorena}
-          className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-card px-4 py-3 text-left transition-colors duration-150 hover:bg-pas @tab:px-5"
+          className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left transition-colors duration-150 hover:bg-pas @tab:px-5"
         >
           <Icon name="chevron" className={cx('shrink-0 text-ink-2', otvorena && 'rotate-90')} />
-          <span className="text-sm font-semibold text-ink-2 num">{String(poradie).padStart(2, '0')}</span>
+          <span className="text-[13px] font-extrabold text-ink-2 num">{String(poradie).padStart(2, '0')}</span>
           {/* min-w-0 + zalomenie: dlhý ručne zadaný názov (R57) nepretečie pri 390 px */}
-          <span className="min-w-0 text-lg font-bold wrap-break-word">{sekcia.nazov}</span>
-          <span className="text-sm text-ink-2">{plural(sekcia.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
-          {sekcia.bezCeny > 0 && <Chip tone="missing">{stitokBezCeny(sekcia.bezCeny)}</Chip>}
-          <span className="ml-auto flex items-center gap-5 text-right">
+          <span className="min-w-0 text-[16px] font-extrabold wrap-break-word">{sekcia.nazov}</span>
+          <span className="text-[13px] text-ink-2">{plural(sekcia.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
+          {sekcia.bezCeny > 0 && <Chip tone="upozornenie">{stitokBezCeny(sekcia.bezCeny)}</Chip>}
+          <span className="ml-auto flex items-center gap-6 text-right">
             {interne && (
               <span className="hidden @tab:block">
-                <span className="block text-xs leading-4 text-ink-2">náklad</span>
-                <Suma hodnota={sekcia.naklad.zaokruhlene} className="block text-sm font-medium leading-5 num" />
+                <span className="block stitok-stlpca text-ink-2">náklad</span>
+                <Suma hodnota={sekcia.naklad.zaokruhlene} className="block text-[14px] font-semibold leading-5 num" />
               </span>
             )}
             <span>
-              <span className="block text-xs leading-4 text-ink-2">predaj</span>
-              <Suma hodnota={sekcia.predaj.zaokruhlene} className="block text-base font-bold leading-5 num" />
+              <span className="block stitok-stlpca text-ink-2">predaj</span>
+              <Suma hodnota={sekcia.predaj.zaokruhlene} className="block text-[15px] font-extrabold leading-5 num" />
             </span>
           </span>
         </button>
       </h3>
       {otvorena && (
-        <div data-secbody className="px-2 pb-3 @tab:px-3">
+        <div data-secbody>
           {polozky.length > 0 && (
             <div aria-hidden="true" className={MRIEZKA_HLAVICKY}>
               <span>#</span>
@@ -126,7 +127,7 @@ export function SectionCard({
                 type="button"
                 data-rz="pridat-polozku"
                 onClick={() => pridajPolozku(sekcia.sekciaId)}
-                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
+                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 text-[13px] font-bold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
               >
                 <Icon name="plus" size={14} />
                 Pridať položku

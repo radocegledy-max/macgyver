@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, upracZakazky, zalozZakazku } from './priprava/k4'
-import { konfigurator, nadpisKroku, otvorPonukuKroku, otvorSkladanie, riadokPostupu } from './priprava/k4-skladanie'
+import { konfigurator, nadpisKroku, otvorPonukuKroku, otvorSkladanie, zalozkySekcii } from './priprava/k4-skladanie'
 import { rozpocetZakazky } from './priprava/plan'
 
 /**
- * Tabuľka konfigurátora (`?pohlad=tabulka`, Koncept 3 §4.4) – vedľajší pohľad z ponuky ⋯ kroku: „Späť na skladanie“,
- * doterajšia mriežka v novom vzhľade – úprava bunky a klávesnica, detail riadku, sekcie (zbaliť, pridať,
- * premenovať, odstrániť). Každý test má vlastnú kópiu vzorovej zákazky.
+ * Tabuľka konfigurátora (`?pohlad=tabulka`, Vzhľad B §4.4) – vedľajší pohľad z ponuky ⋯ v riadku záložiek: „Späť na
+ * skladanie“, doterajšia mriežka v boxoch (hlavička stĺpcov, oddeľovače, otvorený riadok s plochou `vybrany`) – úprava
+ * bunky a klávesnica, detail riadku, sekcie (zbaliť, pridať, premenovať, odstrániť). Každý test má vlastnú kópiu
+ * vzorovej zákazky.
  */
 
 const ZAKLAD = 'K4 tabuľka'
@@ -47,7 +48,7 @@ async function otvorTabulku(page: Page, nazov: string): Promise<string> {
   return id
 }
 
-test('z ponuky ⋯ do tabuľky a späť na ten istý krok; Späť prehliadača; žiadne farby skupín', async ({ page }, testInfo) => {
+test('z ponuky ⋯ do tabuľky a späť na tú istú sekciu; Späť prehliadača; žiadne farby skupín', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
   await otvorSkladanie(page, 'stavba-praca', 2)
@@ -57,9 +58,11 @@ test('z ponuky ⋯ do tabuľky a späť na ten istý krok; Späť prehliadača; 
   await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka$/)
   await expect(nadpisKroku(page)).toHaveText('01 Stavba – práca')
   await expect(nadpisKroku(page)).toBeFocused()
-  // vedľajší pohľad: bez spodnej lišty a tichého riadku postupu
+  // vedľajší pohľad: bez spodnej lišty a záložiek sekcií; nástroje rámu v prvom riadku vedľa „Späť na skladanie“
   await expect(page.locator('[data-rz="spodna-lista"]')).toHaveCount(0)
-  await expect(riadokPostupu(page)).toHaveCount(0)
+  await expect(zalozkySekcii(page)).toHaveCount(0)
+  await expect(page.locator('[data-rz="riadok-ramu"]').getByRole('button', { name: 'Späť na skladanie' })).toBeVisible()
+  await expect(page.locator('[data-rz="riadok-ramu"]').getByRole('button', { name: 'Vrátiť zmenu' })).toBeVisible()
   await expect(page.locator('[data-g]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Späť na skladanie' }).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=2$/)
@@ -90,10 +93,11 @@ test('bunka: úprava množstva, Enter o riadok nižšie, Vrátiť zmenu; detail 
   await page.keyboard.press('ControlOrMeta+z')
   await expect(bunka).toHaveValue('2')
 
-  // detail riadku: ⋯ otvorí, Esc zavrie
+  // detail riadku: ⋯ otvorí (riadok má plochu vybraného), Esc zavrie
   const detail = page.getByRole('button', { name: `Detail položky ${PARAPETY}` })
   await detail.click()
   await expect(detail).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('[data-row]').filter({ has: detail })).toHaveClass(/bg-vybrany/)
   const panel = page.locator(`[data-row] [data-detail]`)
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('group', { name: 'Režim ceny' })).toBeVisible()
