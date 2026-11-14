@@ -120,7 +120,8 @@ export function TabulkaKonfiguratora() {
       >
         <div className="min-w-0">
           <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-            {cisloKonfiguratora(katalog.cislo)} {katalog.nazov}
+            {/* číslo tichou farbou ako v nastavení konfigurátora v Správe („05 Podlaha“) */}
+            <span className="text-ink-2 num">{cisloKonfiguratora(katalog.cislo)}</span> {katalog.nazov}
           </h1>
           <p className="mt-1.5 text-base font-medium text-ink-2">Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.</p>
         </div>

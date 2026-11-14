@@ -10,6 +10,7 @@ import { ObchodProvider, useRozpocet, useVysledok } from '@/lib/store/react'
 import { ulozit } from '@/lib/store/transport'
 import { usePolozkyPalety } from './PaletaProvider'
 import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
+import { cisloNaDveMiesta } from '@/lib/moduly'
 
 /**
  * Obchod rozpočtu pre celú skupinu (rozpocet): jeden stav pre bočný panel (sumy konfigurátorov a Zákazka spolu),
@@ -100,7 +101,8 @@ function PolozkyModulovVPalete() {
     () =>
       (JSON.parse(json) as PolozkaModuluVPalete[]).map((p) => ({
         id: `polozka-${p.id}`,
-        tag: String(p.cislo),
+        // číslo konfigurátora dvojmiestne ako v bočnom paneli a v Ponuke („05“), nie „5“
+        tag: cisloNaDveMiesta(p.cislo),
         nazov: p.nazov,
         druh: p.druh,
         skupina: p.skupina,

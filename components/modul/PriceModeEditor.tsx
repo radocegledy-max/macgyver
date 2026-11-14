@@ -2,6 +2,7 @@
 
 import { Segmented } from '@/components/ui/Segmented'
 import { cx } from '@/components/ui/cx'
+import { TRIEDA_STITKU } from '@/components/ui/Pole'
 import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
 import { poliaEditora, rezimEditora, ukazovateleDetailu, type RezimEditora } from '@/lib/konfigurator/riadok'
 import { zmenRezim } from '@/lib/operacie'
@@ -35,7 +36,7 @@ export function PriceModeEditor({ polozka, vysledok, prirazkaModulu, ukazovatele
   const ukazovatele = ukazovateleDetailu(vysledok)
   return (
     <div>
-      <p className="text-[13px] font-bold">Režim ceny</p>
+      <p className={TRIEDA_STITKU}>Režim ceny</p>
       <Segmented<RezimEditora>
         label="Režim ceny"
         variant="solid"
@@ -47,7 +48,8 @@ export function PriceModeEditor({ polozka, vysledok, prirazkaModulu, ukazovatele
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {poliaEditora(polozka, vysledok, prirazkaModulu).map((f) => (
           <label key={f.kluc} className="block">
-            <span className="block text-[13px] font-semibold text-ink-2">{f.popis}</span>
+            {/* štítok poľa ako všade (13 px / 700, text) – nie tichý, aby polia ceny a údajov v dialógu vyzerali rovnako */}
+            <span className={cx('block', TRIEDA_STITKU)}>{f.popis}</span>
             <span className={cx('mt-1 flex h-11 items-center gap-1 rounded-xl px-3', f.vypocitane || !upravy ? 'bg-card-2' : 'bg-card ramik-pola')}>
               <Pole
                 kluc={f.kluc}

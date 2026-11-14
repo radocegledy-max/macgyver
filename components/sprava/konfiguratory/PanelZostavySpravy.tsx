@@ -3,12 +3,11 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { PanelSpravy } from '@/components/sprava/dodavatelia/PanelSpravy'
-import { VYBER } from '@/components/sprava/ciselniky/spolocne'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA, Pole, TextovePole } from '@/components/ui/Pole'
+import { TRIEDA_POLA, Pole, TextovePole, VyberPola } from '@/components/ui/Pole'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { hladajVCenniku } from '@/lib/cennik'
@@ -474,21 +473,23 @@ function RiadokPolozky({
         </span>
       </div>
 
-      <div className="mt-2 pr-2">
-        <label htmlFor={`${id}-druh`} className="block text-sm font-bold text-ink">
-          Množstvo
-        </label>
-        <select id={`${id}-druh`} value={r.druh} onChange={(e) => {
-            const druh = e.currentTarget.value as DruhPravidla
-            onZmen((x) => zmenDruh(x, druh))
-          }} className={cx(VYBER, 'mt-1.5 w-full')}>
-          {DRUHY.map((d) => (
-            <option key={d.druh} value={d.druh}>
-              {d.text}
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* výber vo vzhľade VyberPola (vlastná šípka ako všetky výbery v aplikácii) */}
+      <VyberPola
+        popis="Množstvo"
+        id={`${id}-druh`}
+        value={r.druh}
+        onChange={(e) => {
+          const druh = e.currentTarget.value as DruhPravidla
+          onZmen((x) => zmenDruh(x, druh))
+        }}
+        className="mt-2 pr-2"
+      >
+        {DRUHY.map((d) => (
+          <option key={d.druh} value={d.druh}>
+            {d.text}
+          </option>
+        ))}
+      </VyberPola>
       {r.druh === 'pevne' && (
         <Pole
           popis="Pevné množstvo"

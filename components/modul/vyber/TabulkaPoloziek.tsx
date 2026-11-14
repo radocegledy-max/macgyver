@@ -397,6 +397,8 @@ function RiadokPolozky({ polozka: p, katalog, ine = false, mimo = null, ciel, po
                   readOnly={!upravy}
                   onKrok={(smer, text) => akcie.krok(p, smer, text, v.mnozstvo)}
                   onPotvrd={(text) => akcie.zapisMnozstvo(p, text)}
+                  // jedna šírka poľa v stĺpci Množstvo (predloha ~88 px: „72,80 m²“) – číslo vľavo, MJ vpravo
+                  className={upravy ? 'min-w-[5.5rem]! justify-between' : undefined}
                 />
                 {upravy && (naviazana || jeMjVymery(p.mj)) ? (
                   <button

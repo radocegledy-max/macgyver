@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
@@ -24,7 +24,18 @@ const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-[14px] ramik
 const VIACRIADKOVE_POLE =
   'mt-1 block max-h-72 min-h-11 w-full resize-none rounded-xl bg-card px-3 py-2.5 text-[14px] leading-5 ramik-pola field-sizing-content read-only:bg-card-2 read-only:shadow-none'
 /** natívny výber v tvare polí detailu */
-const VYBER = 'mt-1 h-11 w-full min-w-0 rounded-xl bg-card px-3 text-[14px] ramik-pola'
+/** natívny výber vo vzhľade `VyberPola` (components/ui/Pole): rámik poľa, vlastná šípka – obal `ObalVyberu` */
+const VYBER = 'h-11 w-full min-w-0 appearance-none rounded-xl bg-card pl-3 pr-10 text-[14px] ramik-pola'
+
+/** Obal výberu so šípkou ako `VyberPola` (jedna šípka výberu v celej aplikácii). */
+function ObalVyberu({ children }: { children: ReactNode }) {
+  return (
+    <span className="relative mt-1 flex items-center">
+      {children}
+      <Icon name="dole" className="pointer-events-none absolute right-3 text-ink-2" />
+    </span>
+  )
+}
 const POPIS = 'block text-[13px] font-bold text-ink'
 /** rýchle prepínanie väzby (šípky v zatvorenom výbere) = jeden krok Späť */
 const ZNACKA_VAZBY = 'vazba:'
@@ -186,20 +197,22 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
             (moznosti.length > 0 ? (
               <label className="block min-w-0 md:col-span-2">
                 <span className={POPIS}>Väzba na výmeru</span>
-                <select
-                  data-rz="vazba"
-                  value={p.vazba ?? ''}
-                  onChange={(e) => naviaz(e.target.value || null)}
-                  aria-describedby={`${id}-mj ${id}-vazba`}
-                  className={VYBER}
-                >
-                  <option value="">Bez väzby</option>
-                  {moznosti.map((m) => (
-                    <option key={m.kod} value={m.kod}>
-                      {m.text}
-                    </option>
-                  ))}
-                </select>
+                <ObalVyberu>
+                  <select
+                    data-rz="vazba"
+                    value={p.vazba ?? ''}
+                    onChange={(e) => naviaz(e.target.value || null)}
+                    aria-describedby={`${id}-mj ${id}-vazba`}
+                    className={VYBER}
+                  >
+                    <option value="">Bez väzby</option>
+                    {moznosti.map((m) => (
+                      <option key={m.kod} value={m.kod}>
+                        {m.text}
+                      </option>
+                    ))}
+                  </select>
+                </ObalVyberu>
               </label>
             ) : (
               <p className="text-[13px] text-ink-2 md:col-span-2">
@@ -230,14 +243,16 @@ export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazov
             <div className="flex min-w-0 flex-1 basis-64 items-end gap-2 md:flex-none md:basis-auto">
               <label className="block min-w-0 flex-1">
                 <span className={POPIS}>Presunúť do sekcie</span>
-                <select data-rz="presun" value={vybrana} onChange={(e) => setCiel(e.target.value)} className={VYBER}>
-                  <option value="">Vyberte sekciu</option>
-                  {ciele.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.text}
-                    </option>
-                  ))}
-                </select>
+                <ObalVyberu>
+                  <select data-rz="presun" value={vybrana} onChange={(e) => setCiel(e.target.value)} className={VYBER}>
+                    <option value="">Vyberte sekciu</option>
+                    {ciele.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.text}
+                      </option>
+                    ))}
+                  </select>
+                </ObalVyberu>
               </label>
               <Button variant="secondary" size="md" className="shrink-0" disabled={vybrana === ''} onClick={presun}>
                 Presunúť
