@@ -46,7 +46,8 @@ function useAktivnaVidno(riadok: RefObject<HTMLElement | null>, aktivna: string)
     const r = riadok.current
     const z = r?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current]')
     if (!r || !z) return
-    const vlavo = z.offsetLeft - r.offsetLeft
+    // riadok je `relative` – offsetLeft záložky je už voči nemu
+    const vlavo = z.offsetLeft
     if (vlavo < r.scrollLeft || vlavo + z.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollTo({ left: Math.max(0, vlavo - 24) })
   }, [riadok, aktivna])
 }
