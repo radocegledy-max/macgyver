@@ -30,7 +30,19 @@ const nazovEntitySql = sql<string | null>`case ${auditLog.entita}
   when 'zakazka' then (select z.nazov from zakazka z where z.id::text = ${auditLog.entitaId})
   when 'pouzivatel' then (select u.meno from pouzivatel u where u.id = ${auditLog.entitaId})
   when 'zostava' then (select z.nazov from zostava z where z.id::text = ${auditLog.entitaId})
+  when 'miestnost' then (select m.nazov from miestnost m where m.kod = ${auditLog.entitaId} and m.verzia_id = ${auditLog.verziaId} limit 1)
   else null end`
+
+/** Revízia definície konfigurátora: „číslo␟kód konfigurátora“ (názov konfigurátora doplní stránka z lib/moduly). */
+const definiciaSql = sql<string | null>`case when ${auditLog.entita} = 'konfigurator_definicia'
+  then (select d.revizia || chr(31) || d.modul_kod from konfigurator_definicia d where d.id::text = ${auditLog.entitaId}) end`
+
+/** „Stavba – práca · revízia 2“ z „2␟stavba-praca“. */
+function nazovDefinicie(x: string | null): string | null {
+  if (!x) return null
+  const [revizia = '', kod = ''] = x.split('\u001f')
+  return `${modulPodlaKodu(kod)?.nazov ?? kod} · revízia ${revizia}`
+}
 
 /** Sekcia konfigurátora: názov a kód konfigurátora (názov konfigurátora doplní stránka z lib/moduly). */
 const sekciaSablonySql = sql<string | null>`case when ${auditLog.entita} = 'sablona_sekcie'
@@ -77,6 +89,7 @@ export async function historiaZmienDb(tx: DbAleboTransakcia, f: FilterHistorie):
       cisloVerzie: verziaRozpoctu.cislo,
       nazovEntity: nazovEntitySql,
       sekciaSablony: sekciaSablonySql,
+      definicia: definiciaSql,
     })
     .from(auditLog)
     .leftJoin(pouzivatel, eq(pouzivatel.id, auditLog.ktoId))
@@ -97,7 +110,7 @@ export async function historiaZmienDb(tx: DbAleboTransakcia, f: FilterHistorie):
         verziaCislo: r.cisloVerzie ?? null,
         entita: r.a.entita,
         entitaId: r.a.entitaId,
-        nazovEntity: nazovSekcieSablony(r.sekciaSablony) ?? r.nazovEntity ?? null,
+        nazovEntity: nazovSekcieSablony(r.sekciaSablony) ?? nazovDefinicie(r.definicia) ?? r.nazovEntity ?? null,
         pole: r.a.pole,
         stara: zJsonu(r.stara),
         nova: zJsonu(r.nova),

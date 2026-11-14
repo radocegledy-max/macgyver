@@ -14,7 +14,7 @@ import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { dotknuteEntity } from '@/lib/operacie'
 import { nacitajDefiniciuSpravy, polozkyPreDefiniciu, ulozDefiniciu, ulozVolbuDoSpravy } from '@/lib/sprava/akcie-definicie'
-import { archivujPolozkyCennika } from '@/lib/sprava/akcie'
+import { archivujPolozkyCennika, historiaZmien } from '@/lib/sprava/akcie'
 import { miestoDlazdice, nahradDlazdicu, nahradParameter, novaVolba, pridajVolbu } from '@/lib/sprava/definicia/upravy'
 import { cenyKatalogovDb } from '../jadro/definicie'
 import { nacitajVerziu, type NacitanaVerzia } from '../jadro/riadky'
@@ -121,6 +121,11 @@ describe('uloženie, revízie a zamykanie', () => {
     expect(posledny).toMatchObject({ pole: 'dlazdica:dlazba', operacia: 'definicia.uloz' })
     expect(JSON.stringify(posledny.stara)).toContain('"percento":"15"')
     expect(JSON.stringify(posledny.nova)).toContain('"percento":"20"')
+  })
+
+  it('história zmien Správy: revízia s názvom konfigurátora', async () => {
+    const h = ok(await historiaZmien({ entita: 'konfigurator_definicia' }))
+    expect(h.polozky[0]).toMatchObject({ entita: 'konfigurator_definicia', pole: 'dlazdica:dlazba', nazovEntity: 'Stavba – práca · revízia 1', operacia: 'definicia.uloz' })
   })
 
   it('bez zmeny sa nič nezapíše', async () => {
