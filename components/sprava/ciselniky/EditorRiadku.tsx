@@ -80,7 +80,7 @@ export function EditorRiadku({
           }
         }}
       >
-        <div className="flex flex-wrap items-start gap-4">{children}</div>
+        <div className="flex max-w-3xl flex-wrap items-start gap-4">{children}</div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button type="submit" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
             Uložiť
@@ -202,7 +202,7 @@ export function PridanieDoCiselnika({
       <p aria-hidden="true" className="text-[15px] font-extrabold text-ink">
         {nazov}
       </p>
-      <div className="mt-3 flex flex-wrap items-start gap-4 [&>*]:min-w-0">{children}</div>
+      <div className="mt-3 flex max-w-3xl flex-wrap items-start gap-4 [&>*]:min-w-0">{children}</div>
       <div className="-mx-5 mt-4 flex flex-wrap gap-2 border-t border-line-2 px-5 pt-3">
         <Button type="submit" variant="secondary" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
           {tlacidlo}

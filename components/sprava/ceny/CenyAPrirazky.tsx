@@ -217,7 +217,7 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
                       {m.nazov}
                     </Link>
                   </td>
-                  <td className={cx(TABULKA.bunka, 'py-2')}>
+                  <td className={TABULKA.bunkaOvladaca}>
                     <PolePercentaVRiadku
                       popis={`Predvolená prirážka – ${m.nazov}`}
                       hodnota={m.predvolenaPrirazka}
@@ -225,7 +225,7 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
                       onUloz={(t) => uloz(m, 'predvolenaPrirazka', t)}
                     />
                   </td>
-                  <td className={cx(TABULKA.bunka, 'py-2')}>
+                  <td className={TABULKA.bunkaOvladaca}>
                     <PolePercentaVRiadku
                       popis={`Minimálna prirážka – ${m.nazov}`}
                       hodnota={m.minimalnaPrirazka}
@@ -365,7 +365,7 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
       </TichyBlok>
       {ukaz && dodavatelia.length > 0 && (
         <div id={`${id}-rabaty`} data-rz="rabaty-dodavatelov" className={STLPEC}>
-          <BoxTabulky nazov="Rabaty dodávateľov" minSirka={400} className="mt-3">
+          <BoxTabulky nazov="Tabuľka rabatov dodávateľov" minSirka={400} className="mt-3">
             <table className={TABULKA.tabulka} aria-label="Rabaty dodávateľov">
               <thead>
                 <tr>
@@ -385,7 +385,7 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
                   <tr key={x.id} data-dodavatel={x.id} className={TABULKA.riadok}>
                     <td className={cx(TABULKA.bunka, 'font-bold wrap-anywhere')}>{x.nazov}</td>
                     <td className={cx(TABULKA.bunka, TABULKA.cislo, 'font-medium text-ink-2')}>{plural(x.pocetAktivnychPoloziek, 'položka', 'položky', 'položiek')}</td>
-                    <td className={cx(TABULKA.bunka, 'py-2')}>
+                    <td className={TABULKA.bunkaOvladaca}>
                       <PolePercentaVRiadku popis={`Rabat – ${x.nazov}`} hodnota={x.predvolenyRabat} zastupny="žiadny" onUloz={(t) => uloz(x, t)} />
                     </td>
                   </tr>

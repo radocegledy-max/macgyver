@@ -210,13 +210,13 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
                   <th scope="col" className={cx(TABULKA.hlavicka, 'w-40')}>
                     Kedy
                   </th>
-                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-36')}>
+                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-32')}>
                     Kto
                   </th>
-                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-44')}>
+                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-40')}>
                     Zákazka
                   </th>
-                  <th scope="col" className={TABULKA.hlavicka}>
+                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-[30%]')}>
                     Čo
                   </th>
                   <th scope="col" className={TABULKA.hlavicka}>

@@ -27,9 +27,12 @@ export type ZoznamCennikaProps = {
 /** Najmenšia šírka tabuľky – pod ňou sa posúva vo vlastnom boxe (zaškrtnutie a názov ostávajú vľavo). */
 export const MIN_SIRKA_CENNIKA = 800
 
-/** Stĺpec zaškrtnutia (Admin) a názov sa pri vodorovnom posune držia vľavo – názov ostáva vidieť aj na mobile. */
-const VYBER = 'sticky left-0 z-[1] w-14 min-w-14 pl-2.5 pr-0'
-const nazovStlpca = (upravy: boolean) => cx('sticky z-[1] min-w-60 pr-4', upravy ? 'left-14 pl-1' : 'left-0 pl-5')
+/**
+ * Stĺpec zaškrtnutia (Admin) a názov sa pri vodorovnom posune držia vľavo – názov ostáva vidieť aj na mobile. Na úzkej
+ * obrazovke sú užšie (48 + 176 px), aby vedľa nich bolo vidieť aj posúvané stĺpce.
+ */
+const VYBER = 'sticky left-0 z-[1] w-12 min-w-12 pl-0.5 pr-0 sm:w-14 sm:min-w-14 sm:pl-2.5'
+const nazovStlpca = (upravy: boolean) => cx('sticky z-[1] min-w-44 pr-4 sm:min-w-60', upravy ? 'left-12 pl-1 sm:left-14' : 'left-0 pl-4 sm:pl-5')
 /** Štítok stĺpca (hlavička `hlavicka`, 11 px / 800 verzálkami) – odsadenie dáva stĺpec. */
 const STITOK = 'border-b border-line bg-hlavicka stitok-stlpca py-2.5 align-middle font-extrabold text-ink-2'
 /** Bunka tela (odsadenie predlohy); posledný stĺpec 20 px od okraja boxu. */

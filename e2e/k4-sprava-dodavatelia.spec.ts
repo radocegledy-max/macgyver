@@ -278,8 +278,8 @@ test.describe('rozloženie', () => {
     const [hladanie, vyber] = await Promise.all([filtre.getByRole('searchbox').boundingBox(), filtre.getByLabel('Stav dodávateľa').boundingBox()])
     if (hladanie && vyber && Math.abs(hladanie.x - vyber.x) > 1) expect(Math.round(hladanie.y + hladanie.height)).toBe(Math.round(vyber.y + vyber.height))
 
-    // klik do riadku mimo názvu (bunka Stav) otvorí panel
-    await riadok(page, 'SIKO').locator('td').last().click()
+    // klik do riadku mimo názvu (bunka Stav) otvorí panel – plocha činu riadku leží nad bunkami (force: klik na súradnice bunky)
+    await riadok(page, 'SIKO').locator('td:visible').last().click({ force: true })
     const panel: Locator = panelSpravy(page, 'SIKO')
     await expect(panel).toBeVisible()
     const sirka = page.viewportSize()?.width ?? 0

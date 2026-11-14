@@ -92,6 +92,8 @@ export const TABULKA = {
   riadok: TABULKA_B.riadok,
   /** bunka tela */
   bunka: TABULKA_B.bunka,
+  /** bunka s ovládacím prvkom 44 px (pole v riadku, čin riadku) – menšie zvislé odsadenie, riadok má okolo 60 px */
+  bunkaOvladaca: 'px-4 py-2 align-middle first:pl-5 last:pr-5',
   /** číselná bunka (vpravo, tabulárne číslice, bez zalomenia) */
   cislo: TABULKA_B.cislo,
   /** vybraný (označený) riadok – plocha `vybrany` */

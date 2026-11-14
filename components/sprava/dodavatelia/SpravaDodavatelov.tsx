@@ -18,8 +18,10 @@ import { FILTRE_DODAVATELOV, poctyDodavatelov, spojenieDodavatela, textPoloziek,
 
 type Panel = { druh: 'novy' } | { druh: 'detail'; id: string } | null
 
-/** Najmenšia šírka tabuľky dodávateľov – pod ňou sa posúva vo vlastnom boxe. */
-const MIN_SIRKA = 760
+/** Od 768 px: najmenšia šírka tabuľky dodávateľov – pod ňou sa posúva vo vlastnom boxe. */
+const MIN_SIRKA = 'md:min-w-[640px]'
+/** Stĺpce, ktoré sú až od 768 px (na mobile ich nesie panel dodávateľa; neaktívny stav je štítok pod názvom). */
+const OD_MD = 'hidden md:table-cell'
 
 /**
  * Správa · Dodávatelia (Vzhľad B §4.7): nadpis s vetou a jediným hlavným činom „Nový dodávateľ“, hľadanie a výber
@@ -122,7 +124,6 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
       ) : (
         <BoxTabulky
           nazov="Tabuľka dodávateľov"
-          minSirka={MIN_SIRKA}
           className="mt-4"
           data-rz="tabulka-dodavatelov"
           pata={
@@ -133,22 +134,22 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
             </p>
           }
         >
-          <table className={TABULKA.tabulka} aria-label="Dodávatelia">
+          <table className={cx(TABULKA.tabulka, MIN_SIRKA)} aria-label="Dodávatelia">
             <thead>
               <tr>
                 <th scope="col" className={TABULKA.hlavicka}>
                   Dodávateľ
                 </th>
-                <th scope="col" className={TABULKA.hlavicka}>
+                <th scope="col" className={cx(TABULKA.hlavicka, OD_MD)}>
                   Kontakt
                 </th>
-                <th scope="col" className={cx(TABULKA.hlavicka, 'w-24 text-right')}>
+                <th scope="col" className={cx(TABULKA.hlavicka, OD_MD, 'w-24 text-right')}>
                   Rabat
                 </th>
                 <th scope="col" className={cx(TABULKA.hlavicka, 'w-40 text-right')}>
-                  Položky v cenníku
+                  Položky <span className="max-md:sr-only">v cenníku</span>
                 </th>
-                <th scope="col" className={cx(TABULKA.hlavicka, 'w-32')}>
+                <th scope="col" className={cx(TABULKA.hlavicka, OD_MD, 'w-32')}>
                   Stav
                 </th>
               </tr>
@@ -189,20 +190,26 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
 
 /**
  * Riadok tabuľky dodávateľov: celý riadok otvára panel (čin = tlačidlo s názvom v prvej bunke s neviditeľnou plochou
- * cez riadok – `RIADOK_CIN`); neaktívny dodávateľ má tichý názov a štítok „neaktívny“.
+ * cez riadok – `RIADOK_CIN`); neaktívny dodávateľ má tichý názov a štítok „neaktívny“. Pod 768 px iba Dodávateľ
+ * (s IČO a štítkom neaktívneho) a Položky – kontakt a rabat sú v paneli (ako stav a posledná zmena v Zákazkách).
  */
 function RiadokDodavatela({ d, onOtvor }: { d: Dodavatel; onOtvor: () => void }) {
   const spojenie = spojenieDodavatela(d)
   const rabat = textRabatu(d.predvolenyRabat)
   return (
     <tr data-dodavatel={d.nazov} data-aktivny={d.aktivny ? 'ano' : 'nie'} className={cx(TABULKA.riadok, TABULKA.aktivny)}>
-      <td className={cx(TABULKA.bunka, 'py-2.5')}>
+      <td className={TABULKA.bunkaOvladaca}>
         <button type="button" onClick={onOtvor} aria-haspopup="dialog" className={cx(RIADOK_CIN, 'flex min-h-11 w-full min-w-0 flex-col justify-center')}>
           <span className={cx('block text-[15px] font-bold leading-snug [overflow-wrap:anywhere]', d.aktivny ? 'text-ink' : 'text-ink-2')}>{d.nazov}</span>
           {d.ico && <span className="block text-[13px] font-medium text-ink-2 num">IČO {d.ico}</span>}
         </button>
+        {!d.aktivny && (
+          <Chip tone="neutral" className="mt-1 md:hidden">
+            neaktívny
+          </Chip>
+        )}
       </td>
-      <td className={cx(TABULKA.bunka, 'py-2.5')}>
+      <td className={cx(TABULKA.bunkaOvladaca, OD_MD)}>
         {d.kontakt || spojenie ? (
           <>
             {d.kontakt && <span className="block font-semibold [overflow-wrap:anywhere]">{d.kontakt}</span>}
@@ -212,9 +219,9 @@ function RiadokDodavatela({ d, onOtvor }: { d: Dodavatel; onOtvor: () => void })
           <span className="text-ink-2">—</span>
         )}
       </td>
-      <td className={cx(TABULKA.bunka, TABULKA.cislo, rabat ? 'font-bold' : 'text-ink-2')}>{rabat ?? '—'}</td>
+      <td className={cx(TABULKA.bunka, TABULKA.cislo, OD_MD, rabat ? 'font-bold' : 'text-ink-2')}>{rabat ?? '—'}</td>
       <td className={cx(TABULKA.bunka, TABULKA.cislo, d.pocetPoloziek === 0 ? 'text-ink-2' : 'font-bold')}>{textPoloziek(d.pocetPoloziek)}</td>
-      <td className={TABULKA.bunka}>{d.aktivny ? <Chip tone="uspech">aktívny</Chip> : <Chip tone="neutral">neaktívny</Chip>}</td>
+      <td className={cx(TABULKA.bunka, OD_MD)}>{d.aktivny ? <Chip tone="uspech">aktívny</Chip> : <Chip tone="neutral">neaktívny</Chip>}</td>
     </tr>
   )
 }
