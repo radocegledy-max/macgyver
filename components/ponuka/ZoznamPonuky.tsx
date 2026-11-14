@@ -127,7 +127,7 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
                 <TabulkaBunka cislo data-rz="predaj" className="text-[15px] font-extrabold max-md:px-2">
                   {eur(r.predaj)}
                 </TabulkaBunka>
-                <TabulkaBunka className="pl-1 max-md:pr-1">
+                <TabulkaBunka className="pl-1 max-md:pr-1!">
                   <span className="flex items-center justify-end gap-0.5">
                     {menitelna && (
                       <Link href={TRASY.modul(r.kod)} aria-label={`Upraviť ${r.nazov}`} className={buttonClass({ variant: 'quiet', size: 'tight', className: 'px-2.5' })}>
