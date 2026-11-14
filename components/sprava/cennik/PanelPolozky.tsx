@@ -201,7 +201,10 @@ function DetailPanela({
                 />
               </Rozbalenie>
             )}
-            <Rozbalenie nazov="História cien" popis={detail ? String(detail.ceny.length) : undefined} className={upravy ? undefined : 'mt-2'} rz="rozbalit-historiu">
+            <Rozbalenie
+              // počet v zátvorke ako „Posledné zmeny (3)“ a „Archivované zákazky (2)“ – jeden zápis počtu v rozbaleniach
+              nazov={detail ? <>História cien <span className="num">({detail.ceny.length})</span></> : 'História cien'}
+              className={upravy ? undefined : 'mt-2'} rz="rozbalit-historiu">
               <HistoriaCien p={p} ceny={detail?.ceny ?? null} dnes={kontext.dnes} />
             </Rozbalenie>
           </section>

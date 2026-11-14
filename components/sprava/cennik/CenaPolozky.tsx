@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { predajCennika } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import { fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
@@ -270,7 +270,8 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
       ) : ceny.length === 0 ? (
         <p className="mt-1 text-[13px] font-medium text-ink-2">Položka zatiaľ nemá žiadnu cenu.</p>
       ) : (
-        <BoxTabulky nazov="Tabuľka histórie cien" minSirka={560} className="mt-1">
+        // zdroj a autor ceny sú druhý riadok záznamu cez celú šírku – tabuľka sa zmestí do panela (432 px) aj na mobil
+        <BoxTabulky nazov="Tabuľka histórie cien" minSirka={340} className="mt-1">
           <table className="w-full border-collapse text-left text-[13px]">
             <caption className="sr-only">História cien, najnovšia hore; platná cena je označená</caption>
             <thead>
@@ -284,11 +285,8 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
                 <th scope="col" className={cx(STITOK, 'px-2 text-right')}>
                   Cenník · rabat
                 </th>
-                <th scope="col" className={cx(STITOK, 'px-2 text-right')}>
+                <th scope="col" className={cx(STITOK, 'pl-2 pr-3.5 text-right')}>
                   Predaj
-                </th>
-                <th scope="col" className={cx(STITOK, 'pl-2 pr-3.5')}>
-                  Zdroj · kto
                 </th>
               </tr>
             </thead>
@@ -298,23 +296,27 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
                 const buduca = c.platnostOd > dnes
                 const v = predajZaznamu(c, p.prirazka)
                 return (
-                  <tr key={c.id} data-cena={c.id} data-platna={platna || undefined} className={cx('border-t border-line-2 first:border-t-0', platna && 'bg-vybrany')}>
-                    <td className="whitespace-nowrap py-2.5 pl-3.5 pr-2 align-top num">
-                      <span className={cx('block', platna ? 'font-extrabold' : 'font-semibold')}>{fd(c.platnostOd)}</span>
-                      {platna && <span className="text-xs font-extrabold text-accent-ink">platí teraz</span>}
-                      {buduca && <span className="text-xs font-bold text-ink-2">začne platiť</span>}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-2.5 text-right align-top num">{cenaMj(v.nakupMj)}</td>
-                    <td className="whitespace-nowrap px-2 py-2.5 text-right align-top num">
-                      {c.cennikovaCena ? cenaMj(c.cennikovaCena) : '—'}
-                      {textRabatu(c.rabat) && <span className="block text-xs font-medium text-ink-2">{textRabatu(c.rabat)}</span>}
-                    </td>
-                    <td className={cx('whitespace-nowrap px-2 py-2.5 text-right align-top num', platna ? 'font-extrabold' : 'font-semibold')}>{cenaMj(v.predajMj)}</td>
-                    <td className="py-2.5 pl-2 pr-3.5 align-top">
-                      <span className="block font-medium wrap-anywhere">{textZdroja(c)}</span>
-                      <span className="text-xs font-medium text-ink-2">{c.vytvoril ?? 'systém'}</span>
-                    </td>
-                  </tr>
+                  <Fragment key={c.id}>
+                    <tr data-cena={c.id} data-platna={platna || undefined} className={cx('border-t border-line-2 [tbody>&:first-child]:border-t-0', platna && 'bg-vybrany')}>
+                      <td className="whitespace-nowrap py-2.5 pl-3.5 pr-2 align-top num">
+                        <span className={cx('block', platna ? 'font-extrabold' : 'font-semibold')}>{fd(c.platnostOd)}</span>
+                        {platna && <span className="text-xs font-extrabold text-accent-ink">platí teraz</span>}
+                        {buduca && <span className="text-xs font-bold text-ink-2">začne platiť</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right align-top num">{cenaMj(v.nakupMj)}</td>
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right align-top num">
+                        {c.cennikovaCena ? cenaMj(c.cennikovaCena) : '—'}
+                        {textRabatu(c.rabat) && <span className="block text-xs font-medium text-ink-2">{textRabatu(c.rabat)}</span>}
+                      </td>
+                      <td className={cx('whitespace-nowrap py-2.5 pl-2 pr-3.5 text-right align-top num', platna ? 'font-extrabold' : 'font-semibold')}>{cenaMj(v.predajMj)}</td>
+                    </tr>
+                    <tr data-zdroj-ceny={c.id} className={cx(platna && 'bg-vybrany')}>
+                      <td colSpan={4} className="px-3.5 pb-2.5 pt-0 text-[13px] font-medium text-ink-2">
+                        <span className="sr-only">Zdroj a kto: </span>
+                        <span className="text-ink wrap-anywhere">{textZdroja(c)}</span> · {c.vytvoril ?? 'systém'}
+                      </td>
+                    </tr>
+                  </Fragment>
                 )
               })}
             </tbody>

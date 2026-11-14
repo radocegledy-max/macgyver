@@ -43,7 +43,7 @@ const rozsah = (page: Page) => page.locator('[data-rz="rozsah-cennika"]')
 const tabulka = (page: Page) => page.getByRole('table', { name: 'Položky cenníka podľa konfigurátora a sekcie' })
 const panel = (page: Page, nadpis?: string | RegExp) => panelSpravy(page, nadpis)
 const riadok = (page: Page, nazov: string) => tabulka(page).getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${unikni(nazov)}`) }) })
-const historia = (page: Page) => panel(page).locator('[data-rz="historia-cien"] tbody tr')
+const historia = (page: Page) => panel(page).locator('[data-rz="historia-cien"] tbody tr[data-cena]')
 const hladat = (page: Page) => page.getByRole('searchbox', { name: /Hľadať v cenníku/ })
 const oznam = (page: Page) => page.locator('[data-rz="oznam-cennika"]')
 

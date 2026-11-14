@@ -133,7 +133,7 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
             <legend className={cx(NADPIS_BLOKU, 'float-left w-full')}>Poznámky</legend>
             <p className="clear-both pt-0.5 text-sm font-medium text-ink-2">Idú klientovi do ponuky pod konfigurátor.</p>
             {f.poznamky.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-hlavicka px-4 py-3 text-sm font-medium text-ink-2 ramik">Bez poznámok.</p>
+              <p className="mt-2 text-sm font-medium text-ink-2">Bez poznámok.</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2">
                 {f.poznamky.map((p, i) => {
@@ -217,7 +217,7 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
             <legend className={cx(NADPIS_BLOKU, 'float-left w-full')}>Platobné podmienky</legend>
             <p className="clear-both pt-0.5 text-sm font-medium text-ink-2">Splátky v % zo sumy s DPH. Súčet musí byť 100{NB}%, alebo žiadne splátky.</p>
             {f.platby.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-hlavicka px-4 py-3 text-sm font-medium text-ink-2 ramik">Bez splátok.</p>
+              <p className="mt-2 text-sm font-medium text-ink-2">Bez splátok.</p>
             ) : (
               <ol className="mt-3 flex flex-col gap-3">
                 {f.platby.map((p, i) => {

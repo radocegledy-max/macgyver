@@ -273,7 +273,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
             Poradie je poradie v paneli zostavy. Položky s rovnakou skupinou alternatív sú „vyberte jednu“ – vybraná je prvá predvolená.
           </p>
           {f.polozky.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-hlavicka px-4 py-3 text-sm font-medium text-ink-2 ramik">Zostava zatiaľ nemá položky – pridajte ich z cenníka nižšie.</p>
+            <p className="mt-2 text-sm font-medium text-ink-2">Zostava zatiaľ nemá položky – pridajte ich z cenníka nižšie.</p>
           ) : (
             <ul ref={zoznamRef} className="mt-2 flex flex-col rounded-card border border-line bg-card" aria-label="Položky zostavy">
               {f.polozky.map((r, i) => (

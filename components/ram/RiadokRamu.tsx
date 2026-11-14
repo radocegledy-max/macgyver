@@ -33,7 +33,8 @@ const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
  */
 export function RiadokRamu({ kontext, className }: { kontext?: ReactNode; className?: string }) {
   const vRame = useVRame()
-  if (!vRame) return kontext ? <div className={cx('mb-1 text-[13px] font-medium text-ink-2', className)}>{kontext}</div> : null
+  // mimo rámu (404, chyba aplikácie) bez nástrojov, ale rovnako vysoký riadok – nadpis je v tej istej výške ako v ráme
+  if (!vRame) return kontext ? <div className={cx('flex min-h-11 items-center text-[13px] font-medium text-ink-2', className)}>{kontext}</div> : null
   // textový kontext (aj podľa trasy) ostáva v jednom riadku s nástrojmi a skráti sa bodkami; bohatý (odkazy) sa
   // radšej zalomí nad nástroje – nič sa neprekrýva
   const text = kontext === undefined || typeof kontext === 'string'

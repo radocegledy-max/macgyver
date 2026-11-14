@@ -157,7 +157,8 @@ describe('Chip – štítky stavov', () => {
 describe('HlavickaObrazovky, TichyBlok, RiadokStavu', () => {
   it('nadpis obrazovky je h1 30 px / 800 s vetou a akciami vedľa; mimo rámu bez nástrojov, kontext ako tichý riadok', () => {
     const html = renderToStaticMarkup(<HlavickaObrazovky nadtitul="09 Batérie · krok 3 z 7" nadpis="WC – čo pôjde do ponuky?" popis="Veta." akcie={<button type="button">Nová</button>} />)
-    expect(html).toContain('<div class="mb-1 text-[13px] font-medium text-ink-2">09 Batérie · krok 3 z 7</div>')
+    // riadok kontextu 44 px ako v ráme – nadpis je v tej istej výške ako na obrazovkách v ráme
+    expect(html).toContain('<div class="flex min-h-11 items-center text-[13px] font-medium text-ink-2">09 Batérie · krok 3 z 7</div>')
     expect(html).toContain('<h1 class="text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">WC – čo pôjde do ponuky?</h1>')
     expect(html).toContain('<p class="mt-1.5 text-base font-medium text-ink-2">Veta.</p>')
     expect(html).toContain('<button type="button">Nová</button>')

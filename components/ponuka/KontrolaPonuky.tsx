@@ -165,7 +165,7 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlie
           {skratene && (
             <div className="border-t border-line-2 px-3 py-1.5">
               <Button variant="quiet" size="sm" aria-expanded={false} data-rz="vsetky-nalezy" onClick={rozbal}>
-                Zobraziť všetky <span className="num">({pocet})</span>
+                {`Zobraziť všetky (${pocet})`}
               </Button>
             </div>
           )}

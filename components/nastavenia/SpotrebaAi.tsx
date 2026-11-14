@@ -64,7 +64,7 @@ export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
       }
     >
       {riadky.length === 0 ? (
-        <p role="status" className="mx-5 mt-5 rounded-xl bg-hlavicka px-4 py-3 text-sm font-medium text-ink-2 ramik">
+        <p role="status" className="mx-5 mt-5 text-sm font-medium text-ink-2">
           {obdobie === 'dnes' ? 'Dnes AI asistenta ešte nikto nepoužil.' : 'Za posledných 30 dní AI asistenta nikto nepoužil.'}
         </p>
       ) : (
