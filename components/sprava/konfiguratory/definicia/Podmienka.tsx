@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { Pole, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
+import { Pole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Parameter, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { doCnf, jednoduchyStav, zCnf, zJednoduchehoStavu, type Atom, type Cnf, type Literal, type PrvokStavu } from '@/lib/sprava/definicia/podmienky'
@@ -249,7 +249,7 @@ function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: Prvo
           const [druh, x] = e.currentTarget.value.split(':') as ['dlazdica' | 'krok', string]
           if (x) onZmen([...prvky, { druh, id: x }])
         }}
-        className="mt-2 min-h-11 w-full max-w-sm rounded-xl bg-card px-3 text-[16px] text-ink ramik-pola md:text-base"
+        className={cx(TRIEDA_POLA, 'mt-2 max-w-sm')}
       >
         <option value="">+ Pridať dlaždicu alebo krok…</option>
         {def.kroky.map((k) => (

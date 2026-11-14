@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
@@ -13,9 +13,9 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { DataDefinicieSpravy, PolozkaDefinicieSpravy } from '@/lib/data/sprava/definicie'
 import { plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
-import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
+import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
 import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
-import { odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok } from '@/lib/sprava/definicia/upravy'
+import { odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { formatujCas } from '@/lib/store/texty'
 import { useStavZoServera } from '../../useStavZoServera'
@@ -90,6 +90,15 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
     ulozRef.current = uloz
   }, [uloz])
 
+  // ceny na kartách (engine) – iba pri zmene definície alebo cien, nie pri každom písaní
+  const cenyDlazdic = useMemo(() => {
+    const out = new Map<string, CenaNahladu>()
+    if (!stav.definicia) return out
+    const ceny = { ...extra.ceny, ...stav.ceny }
+    for (const { dlazdica } of vsetkyDlazdice(stav.definicia)) out.set(dlazdica.id, cenaDlazdice(dlazdica, { ceny, prirazka: stav.prirazka, texty: stav.definicia.texty }))
+    return out
+  }, [stav.definicia, stav.ceny, stav.prirazka, extra.ceny])
+
   // po posune kroku alebo dlaždice ostane focus na tom istom tlačidle (riadok sa v DOM presunul)
   useLayoutEffect(() => {
     const f = fokus.current
@@ -155,6 +164,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
               onUpravKrok={() => setPanel({ druh: 'krok', ciel: { druh: 'existujuci', id: k.id } })}
               onDlazdica={(ciel) => setPanel({ druh: 'dlazdica', ciel })}
               onOznam={setOznam}
+              cenyDlazdic={cenyDlazdic}
               nastavFokus={nastavFokus}
               setDefinicia={(d) => setStav((s) => ({ ...s, definicia: d }))}
             />
@@ -193,6 +203,7 @@ function KrokDefinicie({
   onUpravKrok,
   onDlazdica,
   onOznam,
+  cenyDlazdic,
   nastavFokus,
   setDefinicia,
 }: {
@@ -204,6 +215,7 @@ function KrokDefinicie({
   onUpravKrok: () => void
   onDlazdica: (c: CielDlazdice) => void
   onOznam: (h: Hlasenie) => void
+  cenyDlazdic: ReadonlyMap<string, CenaNahladu>
   nastavFokus: (selektor: string) => void
   setDefinicia: (d: DefiniciaKonfiguratora) => void
 }) {
@@ -232,7 +244,7 @@ function KrokDefinicie({
       data-krok-id={krok.id}
     >
       <TeloBoxu>
-        <MriezkaDlazdic dlazdice={krok.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
+        <MriezkaDlazdic dlazdice={krok.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} cenyDlazdic={cenyDlazdic} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <Button variant="pridat" size="md" className="min-h-[78px] justify-start px-4" aria-haspopup="dialog" onClick={() => onDlazdica({ druh: 'nova', krokId: krok.id, kde: 'dlazdice' })} data-rz="nova-dlazdica">
             <Icon name="plus" size={18} />
@@ -246,7 +258,7 @@ function KrokDefinicie({
             <h3 className={NADPIS_BLOKU}>{krok.detaily.nazov}</h3>
             <p className="mt-0.5 text-[13px] font-medium text-ink-2">Ukážu sa, keď {textPodmienkyStavu(def, krok.detaily.podmienka)}.</p>
             <div className="mt-3">
-              <MriezkaDlazdic dlazdice={krok.detaily.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
+              <MriezkaDlazdic dlazdice={krok.detaily.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} cenyDlazdic={cenyDlazdic} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
             </div>
             <Button variant="pridat" size="sm" className="mt-3" aria-haspopup="dialog" onClick={() => onDlazdica({ druh: 'nova', krokId: krok.id, kde: 'detaily' })}>
               + Nová dlaždica v detailoch
@@ -280,6 +292,7 @@ function MriezkaDlazdic({
   def,
   onDlazdica,
   onOznam,
+  cenyDlazdic,
   nastavFokus,
   setDefinicia,
 }: {
@@ -287,16 +300,17 @@ function MriezkaDlazdic({
   def: DefiniciaKonfiguratora
   onDlazdica: (c: CielDlazdice) => void
   onOznam: (h: Hlasenie) => void
+  cenyDlazdic: ReadonlyMap<string, CenaNahladu>
   nastavFokus: (selektor: string) => void
   setDefinicia: (d: DefiniciaKonfiguratora) => void
 }) {
-  const { kod, ceny, data, uloz } = useEditor()
+  const { kod, uloz } = useEditor()
   if (dlazdice.length === 0) return <p className="text-sm font-medium text-ink-2">Krok zatiaľ nemá dlaždice.</p>
   return (
     <ul className="grid gap-3 md:grid-cols-2" aria-label="Dlaždice" data-modul={kod}>
       {dlazdice.map((dl, i) => (
         <li key={dl.id} className="relative" data-dlazdica-id={dl.id}>
-          <KartaDlazdice dl={dl} cena={cenaDlazdice(dl, { ceny, prirazka: data.prirazka, texty: def.texty })} onUprav={() => onDlazdica({ druh: 'existujuca', id: dl.id })} sPonukou />
+          <KartaDlazdice dl={dl} cena={cenyDlazdic.get(dl.id) ?? { text: '', priklad: false, bezCeny: true }} onUprav={() => onDlazdica({ druh: 'existujuca', id: dl.id })} sPonukou />
           <span className="absolute right-2 top-1/2 -translate-y-1/2">
             <PonukaAkcii
               nazov={`Ďalšie akcie – ${dl.nazov}`}
