@@ -6,8 +6,29 @@ tak by bolo dobré tam dať, aby sa nemuselo duplikovať tie úkony“. Rozhodnu
 záväzné. Tento dokument ich rozpracúva do dát, kódu a balíkov práce. Kde narazia na kód, je to v texte
 označené **[Narazí na kód]** spolu s najmenšou úpravou.
 
+Rozhodnutia koordinátora k samotnému návrhu sú zhrnuté v tejto hlave a v §10.
+
 Pri rozpore platí: tento dokument pre dynamický konfigurátor, `docs/VZHLAD-B.md` pre vzhľad a rám,
 `docs/KONCEPT-3.md` pre postup. Ukážka je špecifikácia správania, nie kód na skopírovanie.
+
+**Rozhodnutia koordinátora k návrhu (14. 11. 2026, záväzné – text nižšie je s nimi zladený):**
+1. Pole Cena je predaj / MJ (ako v ukážke). Nákup sa berie z cenníka, inak ho dopočíta `nakupZPredaja` (§3.6).
+2. Nové voľby dostanú pri nasadení ceny z ukážky so štítkom „príklad – overte“ (§8.3).
+3. **Modul s definíciou má vždy nové ovládanie, aj keď už má položky zo starého skladania.**
+   - Riadky bez `konfigKluc` sú v rozpočte konfigurátora samostatná skupina **„Pôvodné položky (N) · suma“**
+     (§6.3, §8.1). Skupina je zbalená, dá sa rozbaliť, každá položka sa dá odobrať a „Odobrať všetky“ je jeden
+     krok s Vrátiť.
+   - Pôvodné položky sa upravujú v tabuľkovom pohľade a rátajú sa do súčtu.
+   - Modul s definíciou nemá „Prepnúť“ ani klasický režim.
+   - E2E starého skladania sa presunú na modul bez definície (§8.2).
+4. Nová zákazka začína bez miestností. V kroku 2 sú čipy zo šablóny (Správa: predvolené rozmery a príznak
+   „v novej zákazke“, predvolene žiadna). **Vzorová zákazka dostane pri nasadení 7 miestností z ukážky**
+   (idempotentne, iba ak žiadne nemá; súčty vzoru sa nemenia), §8.3.
+5. Zmena definície v Správe: zákazka ostáva na svojej revízii. „Použiť novú podobu“ príde až v ďalšom vydaní.
+6. axe bez novej závislosti – skripty z kola k5 (axe-core zo pracovného priečinka), §9.3.
+7. Z ukážky sa neprenáša animácia sumy ani druhé hlavné tlačidlo. **Krátke tiché zvýraznenie zmenených riadkov
+   a súm ostáva** (pri `prefers-reduced-motion` vypnuté). Pravidlo pribudne do `docs/VZHLAD-B.md` (balík B1, §6.2).
+8. Poznámka pre klienta, interná poznámka a výkres sa dajú písať aj ku generovanému riadku (§4.2).
 
 Skratky v texte:
 - **definícia** – opis konfigurátora ako dáta (kroky, dlaždice, parametre …);
@@ -202,7 +223,7 @@ CREATE TRIGGER strazit_pouzitu BEFORE UPDATE OR DELETE ON konfigurator_definicia
 -- 2. Aktívna revízia konfigurátora pre nové použitie (null = konfigurátor bez definície = dnešná tabuľka)
 ALTER TABLE nastavenie_modulu ADD COLUMN definicia_id uuid REFERENCES konfigurator_definicia(id) ON DELETE RESTRICT;
 
--- 3. Voľby zákazky pri module (pripnutá revízia + voľby); null = modul v klasickom režime
+-- 3. Voľby zákazky pri module (pripnutá revízia + voľby); null = modul zatiaľ bez volieb
 ALTER TABLE modul
   ADD COLUMN definicia_id uuid REFERENCES konfigurator_definicia(id) ON DELETE RESTRICT,
   ADD COLUMN volby jsonb,
@@ -259,7 +280,7 @@ export type Rozpocet = {
   miestnosti: Miestnost[]             // nové – miestnosti verzie (krok 2), zoradené podľa poradia
   vypocetMiestnosti: VypocetMiestnosti // nové – snímka konštánt plôch
 }
-export type Modul = { …; konfig: KonfigModulu | null }       // nové; null = klasický modul
+export type Modul = { …; konfig: KonfigModulu | null }       // nové; null = bez volieb (rozhranie podľa §6.1)
 export type Polozka = { …; konfigKluc: string | null }       // nové; null = ručná položka
 
 /** Miestnosť verzie. Ako výmera je identifikovaná kódom (DB id sa pri kópii verzie mení, kód nie). */
@@ -857,7 +878,7 @@ Prípady:
 | `miestnost.pridaj { miestnost, za? }` | `miestnost:<kod>` | pridá miestnosť (kód vo verzii jedinečný; novej ho pridelí klient – prvý voľný `m1`, `m2` …) | `miestnost.odstran` |
 | `miestnost.uprav { kod, zmeny }` | `miestnost:<kod>` | názov, rozmery, dvere, okná, značky (kód sa nemení) | `miestnost.uprav` so starými hodnotami |
 | `miestnost.odstran { kod }` | `miestnost:<kod>` | odstráni miestnosť (voľby si kód nechajú; generátor ho ignoruje) | `miestnost.pridaj` na pôvodné miesto |
-| `konfig.nastav { modul, konfig }` | `modul:<kod>` | nahradí celé voľby modulu (aj `null` = späť na klasický – iba ako inverzia) | `konfig.nastav` so starými voľbami |
+| `konfig.nastav { modul, konfig }` | `modul:<kod>` | nahradí celé voľby modulu (aj `null` = modul bez volieb – iba ako inverzia prvého kliku) | `konfig.nastav` so starými voľbami |
 
 Pravidlá:
 - `polozkaSchema` dostane `konfigKluc` (`.default(null)`).
@@ -888,7 +909,8 @@ export function operacieKonfiguratora(r: Rozpocet, definicie: Mapa<Uuid, Definic
 - Písanie do poľa (rozmer miestnosti, dĺžka priečky) posiela dávky so `znacka` = id poľa. Existujúce zlúčenie histórie
   (900 ms) z nich urobí jeden krok.
 - Úprava miestnosti prepočíta všetky moduly s voľbami. Dávka zostane ďaleko pod `NAJVIAC_OPERACII = 2000`.
-- Prvý klik v module bez volieb (§8.1) pošle `konfig.nastav` s `definiciaId` aktívnej revízie.
+- Prvý klik v module bez volieb (§8.1, aj s pôvodnými položkami) pošle `konfig.nastav` s `definiciaId` aktívnej
+  revízie. Pôvodné riadky sa nemenia.
 
 ### 5.3 Strážca na serveri (invariant)
 
@@ -941,9 +963,14 @@ na klientovi aj na serveri z toho istého kódu. Formátovanie bez `Intl` a deci
 
 V `Obrazovka` (`components/modul/KonfiguratorModulu.tsx`) sa zobrazí `SkladanieDynamicke`, keď platí jedno z:
 - `modul.konfig !== null`;
-- modul je **bez položiek**, `konfig` je null a pre jeho kód existuje aktívna definícia.
+- pre kód modulu existuje aktívna definícia (`nastavenie_modulu.definicia_id`), **bez ohľadu na to, či modul už
+  má položky** (rozhodnutie 3).
 
-Inak ostáva dnešné `Skladanie` bez zmeny. Stránka `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` pribalí do dát:
+Iba konfigurátor bez definície ostáva na dnešnom `Skladanie`, bez zmeny. Modul s položkami a bez volieb dostane
+voľby (`konfig.nastav` s aktívnou revíziou) pri prvom kliku. Jeho doterajšie riadky ostanú nezmenené ako „Pôvodné
+položky“ (§6.3).
+
+Stránka `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` pribalí do dát:
 - definíciu: pripnutú revíziu, inak aktívnu;
 - ceny položiek cenníka, na ktoré definícia odkazuje (`cennikDefinicie(definiciaId)`), aj keď nie sú
   v `modul_kod` modulu;
@@ -957,7 +984,7 @@ Inak ostáva dnešné `Skladanie` bez zmeny. Stránka `app/(rozpocet)/(hub)/modu
 |---|---|---|
 | prvý riadok, nadpis, Vrátiť | `HlavickaRamu` (`components/ram/RiadokRamu.tsx`) – ako dnes; „Začať odznova“ je v `PonukaSkladania` (⋯) bez potvrdenia, oznam s Vrátiť | existujúce |
 | Miestnosti (zbalený pás + úprava) | `PasMiestnosti` → `EditorMiestnosti` (zdieľaný s krokom 2, §6.4) | `Rozbalenie`, `Pole`, `NumberInput`, `Button` |
-| Rýchly štart (iba pri prázdnom module) | `RychleStarty` | `Button` (vedľajšie) + `Icon` |
+| Rýchly štart (kým modul nemá žiadny výskyt; pôvodné položky sa nerátajú) | `RychleStarty` | `Button` (vedľajšie) + `Icon` |
 | pás krokov s počtom a sumou | `KrokyKonfiguratora` | `ZalozkyOdkazy` (`?krok=<n>`, ako záložky sekcií) + akcentový štítok „3 · 1 338 €“ |
 | otázka kroku | nadpis kroku (focus po Ďalej/Späť ako dnes) | `NADPIS_CASTI` |
 | odporúčania | `Odporucania` | `TichyBlok` + `Button` vedľajšie „Pridať“ |
@@ -971,6 +998,8 @@ Inak ostáva dnešné `Skladanie` bez zmeny. Stránka `app/(rozpocet)/(hub)/modu
 | Vlastná práca | `VlastnaPraca` (dlaždica s formulárom; našepkávanie z cenníka ako `VlastnaPolozka`) | `Pole`, `VyberPola`, `Volba` |
 | detaily k obkladu | sekcia pod mriežkou s tichým nadpisom | `NADPIS_BLOKU` |
 | Rozpočet naživo | `RozpocetNazivo` | box/stĺpec, `Chip`, `Button` (ikona ✕ s názvom pre čítačku) |
+| Pôvodné položky (rozhodnutie 3) | `PovodnePolozky` v `RozpocetNazivo` | `Rozbalenie`, `Button` |
+| zvýraznenie zmeny (rozhodnutie 7) | `useZvyraznenie` | token `--zvyraznenie` v `app/globals.css` |
 | oznámenie s Vrátiť | `SpodnaLista` → `oznam` (`RiadokStavu`) – **nie vlastný toast** | existujúce |
 | Späť / Ďalej | `SpodnaLista` (`spat`, `dalej`: „Ďalej: Murovanie a omietky“ → … → „Ďalej: Stavba – materiál“ / „Ďalej: Ponuka“) | existujúce |
 
@@ -988,8 +1017,8 @@ Inak ostáva dnešné `Skladanie` bez zmeny. Stránka `app/(rozpocet)/(hub)/modu
 
 Komponent iba volá `operacieKonfiguratora(...)` a `vykonaj`. Nič nepočíta.
 
-**Z ukážky sa podľa docs/PRAVIDLA-VYVOJA.md a Vzhľadu B neprenáša:**
-- animácia sumy a blikanie zmenených čísel (1 s);
+**Z ukážky sa neprenáša** (docs/PRAVIDLA-VYVOJA.md, Vzhľad B, rozhodnutie 7):
+- animácia (pretáčanie) sumy;
 - nábeh dlaždíc a výskytov (`objav`);
 - vlastný toast (nahrádza ho oznam spodnej lišty);
 - druhé hlavné tlačidlo „Pokračovať na ponuku“ v paneli: hlavné tlačidlo je jediné, „Ďalej“ v spodnej lište;
@@ -998,6 +1027,19 @@ Komponent iba volá `operacieKonfiguratora(...)` a `vykonaj`. Nič nepočíta.
 
 Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb žiadny.
 
+**Zvýraznenie zmeny (ostáva z ukážky, rozhodnutie 7)** – spätná väzba „naživo“:
+- Čo sa zvýrazní: číslo alebo riadok, ktorého hodnota sa zmenila činom používateľa – suma výskytu, dlaždice, kroku
+  a modulu, riadok rozpočtu naživo, rozpis miestností, riadok výskytu, z ktorého sa presunula miestnosť.
+- Ako: okamžite dostane plochu nového tokenu `--zvyraznenie` (svetlý aj tmavý režim, odvodený od
+  `akcent-svetly`), ktorá **dozneje do 700 ms**. Text, rozmer ani poloha sa nemenia.
+- Kedy nie:
+  - pri prvom vykreslení;
+  - na poli, do ktorého sa práve píše;
+  - pri `prefers-reduced-motion`.
+- Pravidlo zapíše B1 do `docs/VZHLAD-B.md` §6 (Dizajnový systém) ako výslovnú výnimku z „prechod farby do 150 ms“.
+  Pomocník `useZvyraznenie(kluc, hodnota)` je v `components/modul/dynamicky/`. Riadok „Pohyb“ v `docs/PRAVIDLA-VYVOJA.md` navrhne
+  agent C v správe (sám ho nemení).
+
 ### 6.3 Rozpočet naživo vs. bočný panel a spodná lišta
 
 - **Okno ≥ 1 280 px (bočný panel 272 px + ≥ 1 008 px obsahu):**
@@ -1005,7 +1047,15 @@ Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb ž
     - suma modulu bez DPH;
     - počet položiek, DPH a s DPH z `vysledok.moduly[kod].dph`;
     - riadky po krokoch so ✕ (✕ hlavného riadku odoberie výskyt, ✕ súčasti ju vypne);
-    - ručné položky modulu pod nadpisom „Ďalšie položky“;
+    - **skupina „Pôvodné položky (N) · suma“** (rozhodnutie 3), komponent `PovodnePolozky`:
+      - patria do nej všetky riadky modulu bez `konfigKluc` – zo starého skladania, z importu, zo vzoru, zo
+        sprievodcu, z AI alebo pridané v tabuľkovom pohľade;
+      - je **zbalená** (`Rozbalenie`) a rozbalená ukáže riadky so ✕ (`polozka.odstran`, oznam s Vrátiť);
+      - „Odobrať všetky“ je jedna dávka, jeden krok Vrátiť a oznam s Vrátiť, bez potvrdenia;
+      - tiché „Upraviť v tabuľke“ otvorí `?pohlad=tabulka`;
+      - riadky sa rátajú do sumy modulu (počíta engine, ako dnes);
+      - „bez ceny“ pri nich skočí do tabuľkového pohľadu na riadok;
+      - bez pôvodných položiek skupina nie je;
     - upozornenie „2 položky bez ceny – doplňte ich“ ako tlačidlo skoku;
     - so zapnutými internými údajmi nákup a zisk;
   - **Asistent** sa otvára do toho istého pravého miesta a Rozpočet naživo dočasne nahradí.
@@ -1031,6 +1081,10 @@ Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb ž
 - Nad dnešnými výmerami je box **Miestnosti** (`components/vymery/MiestnostiZakazky.tsx` → `EditorMiestnosti`):
   - riadky Názov · Dĺžka · Šírka · Výška · Dvere · Okná · ✕;
   - pod každým tichý výpočet „podlaha … · steny … · strop … · obvod …“ (z `lib/kalkulacia/konfigurator/miestnosti.ts`);
+  - nová zákazka začína **bez miestností** (rozhodnutie 4). Výnimka je šablóna s príznakom „v novej zákazke“
+    (predvolene žiadna): takú pridá pri založení `zalozPrazdnuZakazkuDb` (cez `sablonaNovejZakazkyDb`
+    a `prazdnyRozpocet`, balík A);
+  - zákazka zo vzoru má miestnosti vzoru (kópia verzie);
   - pridanie z čipov šablóny miestností zo Správy (rozmery, dvere, okná a značky zo šablóny) a „Vlastný názov“;
   - vzorec pod tabuľkou s konštantami verzie.
 - Každá zmena je dávka `operacieKonfiguratora({ miestnosti })` a prepočíta konfigurátory. Odobratie je bez potvrdenia,
@@ -1044,7 +1098,8 @@ Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb ž
 
 ### 6.5 Tabuľkový pohľad, hľadanie, asistent, „bez ceny“
 
-- **Tabuľka** (`TabulkaKonfiguratora`, `?pohlad=tabulka`):
+- **Tabuľka** (`TabulkaKonfiguratora`, `?pohlad=tabulka`) je pre modul s definíciou jediné miesto, kde sa upravujú
+  pôvodné položky (rozhodnutie 3):
   - generované riadky sa zobrazia so štítkom „z konfigurátora“;
   - bunky majú na čítanie, okrem poznámky, internej poznámky a výkresu (§4.2);
   - tlačidlo „Upraviť v konfigurátore“ skočí na krok a otvorí výskyt;
@@ -1189,33 +1244,44 @@ Správy – ponúkne sa v ďalších zákazkách.“ Rozpočtár odkaz nevidí, 
 
 ## 8. Existujúce zákazky a prechod
 
-### 8.1 Odporúčané riešenie (jedno pravidlo)
+### 8.1 Pravidlo (rozhodnutie 3)
 
-**Modul s položkami a bez volieb ostáva v dnešnej tabuľke. Prázdny modul s aktívnou definíciou dostane nové
-ovládanie a voľby sa mu zapíšu pri prvom kliku.**
+**Modul s definíciou má vždy nové ovládanie.** Riadky bez `konfigKluc` sú „Pôvodné položky“ (§6.3), rátajú sa do
+súčtu a upravujú sa v tabuľkovom pohľade. Klasický režim ani „Prepnúť“ pre modul s definíciou neexistuje.
 
 Dôsledky:
 - **Vzorová zákazka** a všetky dnešné zákazky s položkami v module 01 (aj kópie zo vzoru, z Excelu a zo sprievodcu)
-  sa nezmenia. Ich verzie, porovnanie a vydané ponuky ostávajú presné.
-- **Nová prázdna zákazka** má modul 01 rovno v novom ovládaní. Zakladanie zákazky sa nemení
-  (`zalozPrazdnuZakazkuDb`, `prazdnyRozpocet`), pri vytvorení sa nič nezapisuje.
-- **Klasický modul s položkami v rozpracovanej verzii:**
-  - nad tabuľkou je tichý blok „Tento konfigurátor má novú podobu. **Prepnúť**“;
-  - jeden klik pošle `konfig.nastav`, je to jedno Vrátiť;
-  - pôvodné položky ostanú ako **ručné položky** v Rozpočte naživo pod „Ďalšie položky“, so ✕ a s tichým
-    „Odobrať všetky pôvodné“ (jedna dávka a oznam s Vrátiť);
-  - nič sa nemaže samo a nič sa neprevádza odhadom;
-  - automatický prevod riadkov na voľby je odložený (§9.4), lebo miestnosti by bolo treba hádať.
-- **AI sprievodca** (`/novy`) ďalej kopíruje riadky zo vzoru, takže modul 01 ostane klasický. Generovanie volieb
-  sprievodcom je odložené.
+  sa otvoria v novom ovládaní so skupinou „Pôvodné položky (51) · …“.
+  - Dáta sa tým **nemenia**: kým nikto neklikne, modul nemá voľby a jeho riadky, súčty, verzie, porovnanie aj vydané
+    ponuky ostávajú presné.
+  - Prvý klik zapíše voľby (`konfig.nastav`). Je to jedno Vrátiť.
+  - Pôvodné položky sa nemažú samy a neprevádzajú sa odhadom. Používateľ ich odoberie po jednej alebo „Odobrať všetky“.
+  - Automatický prevod riadkov na voľby je odložený (§9.4), lebo miestnosti by bolo treba hádať.
+- **Odoslaná (zamknutá) verzia** s pôvodnými položkami sa ukáže v novom ovládaní iba na čítanie: Rozpočet naživo
+  so skupinou „Pôvodné položky“ a prázdne dlaždice bez ovládania. Nič sa nezapisuje.
+- **Nová prázdna zákazka** má modul 01 rovno v novom ovládaní. Zakladanie zákazky sa mení iba o miestnosti
+  s príznakom „v novej zákazke“ (§6.4).
+- **AI sprievodca** (`/novy`) ďalej kopíruje riadky zo vzoru. V module 01 sa z nich stanú pôvodné položky.
+  Generovanie volieb sprievodcom je odložené.
 
 ### 8.2 Testy E2E a dátová príprava
 
-- Globálna príprava (`e2e/priprava/globalna-priprava.ts`) spustí `naplnSpravu`, takže v testovacej DB bude aj
-  definícia 01.
-- Testy na kópii vzoru ostávajú zelené.
-- Testy, ktoré v **prázdnej** zákazke pracujú s modulom `stavba-praca` cez dnešnú tabuľku, sa presunú na klasický
-  modul (napr. `stavba-material`) alebo na nový tok. Spraví to záverečný agent (§9.3), zoznam spíše agent B1.
+- Globálna príprava (`e2e/priprava/globalna-priprava.ts`) spustí `seedVzorovejZakazky` aj `naplnSpravu`. V testovacej
+  DB tak bude definícia 01 aj 7 miestností vzoru.
+- **Všetky E2E starého skladania nad modulom `stavba-praca`** (na kópii vzoru aj na prázdnej zákazke) prestanú
+  vidieť tabuľku. Presunú sa na modul bez definície, **nemažú sa** a správanie, ktoré overujú, musí ostať pokryté.
+- **Cieľový modul:** odporúčam `podlaha` (05 Podlaha).
+  - Má úvodnú zostavu „Laminátová podlaha – materiál“ s pravidlom z výmery `podlaha_laminat` × 1,1 a položky v m².
+  - **[Narazí na kód]** Väzby na výmery má vo vzore iba modul 01 (`VAZBY_STAVBY` v `lib/import/vzor.ts`).
+    Testy väzieb si preto väzbu pripravia samy: pomocníkmi `zalozPolozkuCennika` s predvolenou väzbou
+    a `pridajVymeru` (`e2e/priprava/k4-skladanie.ts`) alebo čipom „z výmery“.
+- **Dotknuté súbory** (výskyt `stavba-praca`):
+  - `e2e/k4-skladanie`, `k4-tabulka`, `k4-drot`, `k4-cesta`, `k4-ponuka`, `k4-export`, `k4-asistent`,
+    `k4-bezpecnost`, `k4-krok1`, `k4-ram`, `k4-vymery`, `k4-ucet`;
+  - `e2e/priprava/k4-ponuka.ts`.
+
+  Nie každý výskyt overuje tabuľku: Ponuka, export a rám môžu ostať na module 01, ak im stačia sumy a odkazy.
+  Rozhodne agent C podľa toho, čo test naozaj overuje. Zoznam s návrhom spíše agent B1.
 
 ### 8.3 Naplnenie definície 01 a cenníka pri nasadení (seed, idempotentne)
 
@@ -1233,7 +1299,7 @@ Nová funkcia `naplnDefinicie(tx)` v `lib/data/jadro/definicie-seed.ts` sa volá
    - chýbajúce `novaKat` založí v sekcii kroku.
 3. **Ceny nových položiek:** dostanú cenu z ukážky prepočítanú na nákup pri prirážke 20 % a zaokrúhlenú na
    centy, so zdrojom `rucne` a `zdroj_popis = 'Príklad z ukážky konfigurátora – overte'`. Rozhranie pri takejto cene
-   ukáže štítok „príklad“, kým Admin nezadá novú cenu (otázka 2).
+   ukáže štítok „príklad“, kým Admin nezadá novú cenu (rozhodnutie 2).
 
    Nové položky:
 
@@ -1254,10 +1320,17 @@ Nová funkcia `naplnDefinicie(tx)` v `lib/data/jadro/definicie-seed.ts` sa volá
    - doplní **značky šablón miestností**, ale iba prázdne. Návrh: Kúpeľňa → `mokra`, `kupelna`; WC → `mokra`;
      Kuchyňa → `kuchyna`; Balkón → `vonkajsia`; izby, kuchyňa, kúpeľňa a WC → `izba`;
    - chýbajúce šablóny Obývačka … Balkón s rozmermi z ukážky (`MI_RYCHLE`) doplní **iba ak číselník neobsahuje
-     daný názov**;
+     daný názov**, s príznakom „v novej zákazke“ = nie;
    - audit `sprava.naplnenie`, zdroj `system`, ako dnes.
-6. **Overenie seedu:** test `*.db.test.ts` – dvakrát spustený seed dá ten istý stav, definícia prejde
-   `overDefiniciu` a generátor nad VZOR miestnosťami dá kontrolné sumy z §4.3.
+6. **Miestnosti vzorovej zákazky** (rozhodnutie 4):
+   - do poslednej verzie vzoru (`VZOR_ZAKAZKA_ID`) vloží **7 miestností z ukážky** (`VZOR` v predlohe: rozmery,
+     výška 2,6, dvere, okná, značky podľa šablóny, kódy `m1` – `m7`);
+   - iba ak je verzia rozpracovaná a **nemá žiadnu miestnosť** (dnes ich vzor nemá – import Excelu miestnosti nezakladá,
+     píše ich iba do `udaje.miestnost`);
+   - súčty vzoru sa nemenia, lebo modul 01 vzoru nemá voľby, kým naň niekto neklikne;
+   - audit zdroj `system`.
+7. **Overenie seedu:** test `*.db.test.ts` – dvakrát spustený seed dá ten istý stav (aj miestnosti vzoru), definícia
+   prejde `overDefiniciu` a generátor nad VZOR miestnosťami dá kontrolné sumy z §4.3.
 
 ---
 
@@ -1277,8 +1350,9 @@ Vlastní: `lib/kalkulacia/**`, `lib/operacie/**`, `lib/db/schema/**`, `lib/db/mi
 4. Generátor a engine: `miestnosti`, `ceny`, `podmienky`, `nazov`, `generuj`, `odhad`, `sucetRiadkov`,
    `nakupZPredaja` (100 % pokrytie, zlaté sumy §4.3).
 5. Zosúladenie a strážca v `ulozDavkuDb`, plus overenie `definiciaId`.
-6. Definícia 01 (celá ukážka) ako dáta, seed, `overDefiniciu`.
-7. Server: `cennikDefinicie`, `definiciaModulu` (čítanie pre stránku).
+6. Definícia 01 (celá ukážka) ako dáta, seed (§8.3 vrátane miestností vzoru a šablón), `overDefiniciu`.
+7. Miestnosti „v novej zákazke“ pri založení (`sablonaNovejZakazkyDb`, `prazdnyRozpocet`).
+8. Server: `cennikDefinicie`, `definiciaModulu` (čítanie pre stránku).
 
 **Testy:**
 - jednotkové:
@@ -1299,7 +1373,7 @@ Vlastní: `lib/kalkulacia/**`, `lib/operacie/**`, `lib/db/schema/**`, `lib/db/mi
 
 | Balík | Vlastní (iba on mení) | Obsah | Testy | Rozsah |
 |---|---|---|---|---|
-| **B1 Skladanie dynamické** | `components/modul/dynamicky/**`, `components/ui/{Volba,Prepinac}.tsx` (+ export v `index.ts`, nové ikony v `Icon.tsx`), `lib/konfigurator/dynamicky/{akcie,pohlad}.ts`, jedna vetva v `components/modul/KonfiguratorModulu.tsx`, `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` | celé §6.1 – §6.3, §6.5 v module (skoky, ⋯), prepnutie klasického modulu (§8.1), odkaz „Uložiť do Správy“ (volá akciu B3) | jednotkové `akcie`/`pohlad` (prechody volieb, presun podlahovej miestnosti, texty); RTL testy prvkov `Volba`, `Prepinac`; zoznam E2E, ktoré treba presunúť | veľký (~2 500 r.) |
+| **B1 Skladanie dynamické** | `components/modul/dynamicky/**`, `components/ui/{Volba,Prepinac}.tsx` (+ export v `index.ts`, nové ikony v `Icon.tsx`), `lib/konfigurator/dynamicky/{akcie,pohlad}.ts`, jedna vetva v `components/modul/KonfiguratorModulu.tsx`, `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` | celé §6.1 – §6.3, §6.5 v module (skoky, ⋯), Pôvodné položky (§6.3, §8.1), zvýraznenie zmeny a pravidlo do `docs/VZHLAD-B.md` §6, odkaz „Uložiť do Správy“ (volá akciu B3) | jednotkové `akcie`/`pohlad` (prechody volieb, presun podlahovej miestnosti, texty); RTL testy prvkov `Volba`, `Prepinac`; zoznam E2E, ktoré treba presunúť | veľký (~2 500 r.) |
 | **B2 Miestnosti** | `components/vymery/MiestnostiZakazky.tsx`, `components/miestnosti/EditorMiestnosti.tsx` (kontrakt §6.4), `app/(rozpocet)/vymery/page.tsx`, `components/sprava/ciselniky/Miestnosti.tsx`, `lib/data/sprava/ciselniky.ts` (šablóna), `lib/sprava/akcie-miestnosti.ts`, výpočet plôch v Nastaveniach | §6.4, §7.3 | jednotkové (pridanie zo šablóny, kódy miestností, značky); DB test šablóny a nastavení | stredný (~1 000 r.) |
 | **B3 Správa – editor definície** | `components/sprava/konfiguratory/definicia/**`, `zalozky.ts`, `NastaveniaKonfiguratora.tsx` (iba registrácia záložky), `app/(rozpocet)/sprava/konfiguratory/[kod]/page.tsx`, `lib/sprava/akcie-definicie.ts`, `lib/data/sprava/definicie.ts`, história (`lib/data/sprava/historia.ts`, `components/sprava/historia/popisy.ts`) | §7.1, §7.2, §7.4 (server aj DB) | jednotkové formulárov (ako `formular.test.ts`); DB: copy-on-write revízie, zamykanie, audit, `ulozVolbuDoSpravy` | veľký (~2 000 r.) |
 | **B4 Integrácie** | `components/modul/TabulkaKonfiguratora.tsx` + `ItemRow`/`ItemCell` (iba na čítanie pre generované), `lib/konfigurator/skoky.ts`, `components/ponuka/KontrolaPonuky.tsx` (skok), `lib/paleta.ts`, `lib/ai/{kontext,nastroje,suvislosti}.ts` | §6.5 mimo modulu, §5.4 AI | jednotkové (paleta, skoky, AI filter – `nastroje.test.ts`, `kontext.test.ts`); DB: AI návrh na generovaný riadok odmietnutý | stredný (~800 r.) |
@@ -1310,7 +1384,7 @@ Každý balík B napíše aj jeden krátky E2E test svojej obrazovky:
 - B3 `e2e/k7-sprava-definicia.spec.ts`;
 - B4 dopíše skoky do existujúcich `k4-tabulka` a `k4-ponuka`.
 
-Kontrolu axe do týchto testov doplní agent fázy C, lebo zavádza závislosť (§9.3).
+axe každý balík spúšťa nad svojimi obrazovkami skriptami z kola k5 (§9.3), bez novej závislosti.
 
 Pravidlá súbežnosti:
 - `lib/sprava/akcie.ts` nikto nemení, nové akcie sú v nových súboroch.
@@ -1327,12 +1401,15 @@ Pravidlá súbežnosti:
      s odpočtom → Ponuka (PDF, XLSX, náhľad bez interných údajov);
    - nová verzia a porovnanie (žiadne „nové/odstránené“ pri nezmenených voľbách);
    - Čitateľ iba číta;
-   - prepnutie klasického modulu;
+   - vzorová zákazka: modul 01 v novom ovládaní s „Pôvodné položky (51)“ → prvá dlaždica → Odobrať všetky → Vrátiť;
    - Admin: vlastná voľba → Uložiť do Správy → nová zákazka ju ponúkne, stará sa nezmenila;
    - Správa: úprava voľby a ceny cez odkaz do cenníka.
-2. **Presun dotknutých E2E** klasického skladania (§8.2) a celá sada zelená.
-3. **axe:** `@axe-core/playwright` v projekte zatiaľ nie je. Pridať ako devDependency (nahlásiť koordinátorovi),
-   kontrola obrazoviek modulu, kroku 2 a editora Správy pri 1440, 1024 a 390 px, svetlý aj tmavý režim.
+2. **Presun dotknutých E2E** starého skladania z modulu 01 na modul bez definície (§8.2) a celá sada zelená pri
+   troch šírkach (`desk-1440`, `lap-1024`, `mobil-390`).
+3. **axe (rozhodnutie 6):** žiadna nová závislosť.
+   - Skripty z kola k5 (`axe-*.mjs`, axe-core zo pracovného priečinka `kontrola/node_modules`) upravené na nové obrazovky:
+     modul 01 s dialógmi a rozpočtom, krok 2, editor Správy a šablóna miestností.
+   - Šírky 1440 a 390 svetlý aj tmavý, 1024 svetlý.
 4. **Dokumentácia:**
    - poznámka v `docs/KONCEPT-3.md` §4.3 a §4.4 a `docs/VZHLAD-B.md` §4.4 (odkaz sem);
    - návody `docs/moduly/stavba.md`, `navod.md`, `navod-sprava.md`;
@@ -1348,9 +1425,12 @@ Pravidlá súbežnosti:
 - **Nezhoda klient ↔ server v strážcovi.** Rovnaký kód, formátovanie bez `Intl`, decimal.js, test „dvakrát to isté“
   a náhodné testy. Pri chybe strážca radšej odmietne, ako by uložil nekonzistentný stav.
 - **Zásah do domény (`Rozpocet`).** Mechanické úpravy literálov (~33 súborov) robí jeden agent vo fáze A.
-- **Ceny „príklad“ v ostrom cenníku.** Viditeľný štítok a otázka 2. Alternatíva „bez ceny“ je jedným parametrom seedu.
+- **Ceny „príklad“ v ostrom cenníku.** Viditeľný štítok „príklad – overte“ (rozhodnutie 2), kým Admin nezadá cenu.
 - **Objem auditu.** Audit volieb po dlaždiciach (§2.4).
-- **E2E na module 01.** Presun v C, medzi B a C sa E2E nespúšťa ako brána.
+- **E2E na module 01.** Po zlúčení B1 prestane modul 01 ukazovať tabuľku aj vo vzore, takže dotknutých testov je viac
+  (§8.2). Presun robí C, medzi B a C sa celá sada nespúšťa ako brána.
+- **Dvojité položky vo vzore.** Kto na vzore klikne dlaždice a neodoberie pôvodné položky, má prácu v súčte dvakrát.
+  Je to zámer (rozhodnutie 3): skupina je viditeľná so sumou a „Odobrať všetky“ je jeden klik.
 - **Zložitosť editora Správy.** Formuláre nad konečnou množinou pravidiel, nijaký „voľný JSON“. Ak sa termín
   nestihne, B3 dodá najprv Kroky, Dlaždice (základ, parametre, voľby ↔ cenník, súčasti) a odporúčania, a rýchle
   štarty a odpočty v druhom kroku. Definícia 01 zo seedu funguje aj bez nich.
@@ -1363,29 +1443,20 @@ Pravidlá súbežnosti:
 - **„Uložiť výber ako rýchly štart“ zo zákazky** – rýchle štarty sa zatiaľ tvoria v Správe.
 - **„Vytvoriť dlaždice z cenníka“** pre ďalšie konfigurátory – ide sa po jednom, druhý konfigurátor bude mať vlastné
   kolo.
-- **Posuvník ručného množstva, animácie, toast** (§6.2) – pravidlá projektu.
+- **Posuvník ručného množstva, animácia sumy, nábehy, toast** (§6.2) – pravidlá projektu. Zvýraznenie zmeny
+  ostáva (rozhodnutie 7).
 
 ---
 
-## 10. Otvorené otázky (rozhodne koordinátor)
+## 10. Otázky – rozhodnuté 14. 11. 2026
 
-1. **Čo sa píše do poľa „Cena“ v konfigurátore?**
-   - *Odporúčam predaj / MJ* (ako ukážka a rozpočet naživo). Nákup sa vezme z cenníka × príplatok. Keď ho cenník
-     nemá, dopočíta ho engine z prirážky modulu a uloží do prepisu (§3.6). S internými údajmi je aj pole nákupu.
-   - Alternatíva: nákup ako v dnešnej „Vlastnej položke“. Je presnejšia, ale nezhoduje sa so schválenou ukážkou.
-2. **Ceny nových volieb pri nasadení** (formáty, hrúbky, vinyl a drevo, sokel – 16 nových položiek cenníka, §8.3).
-   - *Odporúčam založiť ich s cenami z ukážky* (prepočítanými na nákup, zdroj „príklad – overte“) so štítkom
-     „príklad“. Kompletná rekonštrukcia tak hneď dáva rozumnú sumu.
-   - Alternatíva: bez ceny – „bez ceny“ pri každom novom formáte, kým ich majiteľ nedoplní.
-3. **Rozpracované zákazky s položkami v module 01.**
-   - *Odporúčam nechať ich v tabuľke s tichým „Prepnúť“* (§8.1). Pôvodné položky ostanú ako ručné a dajú sa odobrať.
-   - Alternatíva: bez možnosti prepnutia, nové ovládanie iba v nových zákazkách.
-4. **Miestnosti novej zákazky.**
-   - *Odporúčam začať bez miestností* („nič vopred“), s čipmi zo šablóny jedným klikom. Príznak „v novej zákazke“
-     pri šablóne dovolí Adminovi predvyplniť bežný byt.
-   - Alternatíva: 7 miestností ako v ukážke.
-5. **Zmena definície v Správe a rozpracované zákazky.**
-   - *Odporúčam pevnú revíziu* (zákazka sa nemení, nové zákazky a prvé použitie modulu dostanú novú podobu).
-     „Použiť novú podobu“ v zákazke príde v ďalšom vydaní.
-   - Alternatíva: automaticky aktualizovať prázdne a rozpracované moduly. Je jednoduchšia na pochopenie, ale môže
-     potichu zmeniť sumu rozpracovanej ponuky.
+| # | Otázka | Rozhodnutie | Kde v texte |
+|---|---|---|---|
+| 1 | Čo sa píše do poľa „Cena“ | predaj / MJ; nákup z cenníka × príplatok, inak `nakupZPredaja` uložený v prepise; s internými údajmi aj pole nákupu | §3.6 |
+| 2 | Ceny nových volieb pri nasadení (16 položiek cenníka) | ceny z ukážky prepočítané na nákup, štítok „príklad – overte“ | §8.3 |
+| 3 | Zákazky s položkami v module 01 | **modul s definíciou má vždy nové ovládanie**, riadky bez volieb sú „Pôvodné položky (N) · suma“; E2E sa presunú | §6.1, §6.3, §8.1, §8.2 |
+| 4 | Miestnosti novej zákazky | bez miestností, čipy zo šablóny, príznak „v novej zákazke“ (predvolene žiadna); vzor dostane 7 miestností z ukážky | §6.4, §8.3 |
+| 5 | Zmena definície v Správe | pevná revízia; „Použiť novú podobu“ v ďalšom vydaní | §7.2, §9.4 |
+| 6 | axe | bez novej závislosti, skripty z kola k5 | §9.3 |
+| 7 | Pohyb z ukážky | animácia sumy a druhé hlavné tlačidlo nie; zvýraznenie zmeny áno | §6.2 |
+| 8 | Poznámky a výkres pri generovanom riadku | áno | §4.2 |
