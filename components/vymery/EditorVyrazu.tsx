@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
+import { PATA_DIALOGU } from '@/components/zakazky/pataDialogu'
 import type { CastVyrazu } from '@/lib/konfigurator/vymery'
 import type { NavrhZmeny } from '@/lib/pohlady/vymery'
 
@@ -147,11 +148,10 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
         )}
       </div>
       {tlacidlo && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="secondary" size="md" onClick={uloz}>
-            {tlacidlo}
-          </Button>
-          <Button variant="quiet" size="md" onClick={onZrus}>
+        // editor s vlastnými tlačidlami je v dialógu (Upraviť výraz) – tlačidlá vo vzhľade pätky dialógu
+        <div className={PATA_DIALOGU}>
+          <Button onClick={uloz}>{tlacidlo}</Button>
+          <Button variant="quiet" onClick={onZrus}>
             Zrušiť
           </Button>
         </div>

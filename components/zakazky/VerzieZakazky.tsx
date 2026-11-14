@@ -153,7 +153,7 @@ export function VerzieZakazky({
                   {eur(v.bezDph)}
                   <span className="sr-only"> bez DPH</span>
                 </TabulkaBunka>
-                <TabulkaBunka className="w-28 pl-1 text-right">
+                <TabulkaBunka className="w-px pl-1 text-right">
                   {!v.otvorena && !karta.archivovana && (
                     <Button variant="quiet" size="tight" className="px-2.5" disabled={pracuje} onClick={() => void otvor(v)} aria-label={`Otvoriť verziu ${v.cislo}`}>
                       Otvoriť

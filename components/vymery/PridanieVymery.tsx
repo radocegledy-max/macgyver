@@ -74,9 +74,9 @@ export function PridanieVymery({
       data-rz="nova-vymera"
       className="mt-4 max-w-xl rounded-card bg-card p-5 ramik md:p-6"
     >
-      <h3 id={`${id}-nadpis`} className="text-lg font-extrabold">
+      <h2 id={`${id}-nadpis`} className="text-lg font-extrabold">
         Nová výmera
-      </h3>
+      </h2>
       <div className="mt-4 grid gap-4">
         <Pole
           popis="Názov"

@@ -27,7 +27,15 @@ export function VydanePonuky({ ponuky, className }: { ponuky: readonly VydanaPon
         {ponuky.map((p) => (
           <TabulkaRiadok key={p.verziaId} data-vydana={p.cislo}>
             <TabulkaBunka>
-              <span className="block text-[15px] font-bold num">{p.cisloPonuky ? `Ponuka ${p.cisloPonuky}` : p.nazov}</span>
+              <span className="block text-[15px] font-bold num">
+                {p.cisloPonuky ? (
+                  <>
+                    Ponuka <span className="whitespace-nowrap">{p.cisloPonuky}</span>
+                  </>
+                ) : (
+                  p.nazov
+                )}
+              </span>
               <span className="block text-[13px] font-medium text-ink-2">
                 {p.nazov}
                 <span className="md:hidden">
@@ -42,7 +50,7 @@ export function VydanePonuky({ ponuky, className }: { ponuky: readonly VydanaPon
             <TabulkaBunka cislo className="text-[15px] font-extrabold">
               {eur(p.bezDph)}
             </TabulkaBunka>
-            <TabulkaBunka className="w-24 pl-1">
+            <TabulkaBunka className="w-px pl-1">
               <a href={adresaPdfVerzie(p.verziaId)} aria-label={`PDF ponuky – ${p.nazov}`} className={buttonClass({ variant: 'quiet', size: 'tight', className: 'px-2.5' })}>
                 <Icon name="sipkaDole" size={16} strokeWidth={2.2} />
                 PDF

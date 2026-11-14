@@ -6,7 +6,6 @@ import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import { TABULKA, TabulkaBunka } from '@/components/ui/Tabulka'
-import { plural } from '@/lib/kalkulacia/format'
 import type { KartaVymery, NavrhZmeny, PolozkaVymery } from '@/lib/pohlady/vymery'
 import { CipyVyrazu } from './EditorVyrazu'
 
@@ -18,13 +17,6 @@ export type RiadokVymeryProps = {
   /** Premenovať / Upraviť výraz – dialóg (`VsetkyVymery`) */
   onUprav: (druh: 'nazov' | 'vyraz') => void
   onOdstran: () => NavrhZmeny
-}
-
-/** „5 položiek“, „4 položky + 1 prepísaná“ – počet naviazaných položiek (prepísané ručne zvlášť). */
-function textPouzitia(polozky: readonly PolozkaVymery[]): string {
-  const prepisane = polozky.filter((p) => p.prerusena).length
-  const aktivne = polozky.length - prepisane
-  return plural(aktivne, 'položka', 'položky', 'položiek') + (prepisane > 0 ? ` + ${prepisane} prepísaná` : '')
 }
 
 /**
@@ -68,7 +60,7 @@ export function RiadokVymery({ vymera: v, upravy, onPolozka, onUprav, onOdstran 
           )}
         </TabulkaBunka>
         <TabulkaBunka className="text-[13px] font-medium text-ink-2">
-          <code className="font-[inherit] wrap-anywhere">{v.kod}</code>
+          <code className="whitespace-nowrap font-[inherit]">{v.kod}</code>
         </TabulkaBunka>
         <TabulkaBunka cislo className="font-bold">
           {v.hodnota || '—'} <span className="font-medium text-ink-2">{v.mj}</span>
@@ -91,7 +83,7 @@ export function RiadokVymery({ vymera: v, upravy, onPolozka, onUprav, onOdstran 
               aria-controls={`${id}-polozky`}
               className="-ml-2 inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-bold text-ink transition-colors duration-150 hover:bg-card-2"
             >
-              {textPouzitia(v.polozky)}
+              {v.pocet}
               <Icon name="dole" size={16} className={cx('text-ink-2 transition-transform duration-200 motion-reduce:transition-none', polozky && 'rotate-180')} />
             </button>
           ) : (

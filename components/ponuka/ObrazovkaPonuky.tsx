@@ -293,112 +293,111 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
           <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
         </>
       ) : (
-        <>
-          <div className={cx('mt-6 grid items-start gap-x-6 gap-y-5', !interne && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr]')}>
-            <div className="min-w-0 xl:col-start-1 xl:row-start-1">
-              <ZoznamPonuky
-                obsah={obsah}
-                interne={interne}
-                menitelna={menitelna}
-                prepinac={
-                  <label className="-my-1.5 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] font-semibold text-ink-2">
-                    <input type="checkbox" data-rz="interne-udaje" checked={interne} onChange={(e) => nastavInterne(e.currentTarget.checked)} className="shrink-0" />
-                    Zobraziť náklad a zisk (vidíte iba vy, klient nie)
-                  </label>
-                }
-                onVypni={(r) => zmenVPonuke(r, false)}
-                onPrirazka={(r) => setDialog({ druh: 'prirazka', kod: r.kod })}
-                onDph={() => setDialog({ druh: 'dph' })}
-                onPdf={(href) => void stiahni(href)}
-              />
-              <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
-            </div>
-
-            <div className={cx('grid min-w-0 items-start gap-5', interne ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-cols-1')}>
-              {smieOdoslatVerziu && (
-                <KontrolaPonuky
-                  brzdy={obsah.brzdy}
-                  hlavicka={nalezy}
-                  upravy={upravy}
-                  admin={admin}
-                  onBrzda={opravBrzdu}
-                  onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
-                />
-              )}
-              <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">
-                <h2 id="odoslanie-ponuky" className="text-[15px] font-extrabold">
-                  Odoslanie
-                </h2>
-                <p className="mt-0.5 text-[13px] font-medium text-ink-2">Klient dostane PDF bez nákladu, prirážky a zisku.</p>
-                <div className="mt-4 grid gap-2">
-                  <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', className: 'w-full' })}>
-                    <Icon name="sipkaDole" size={18} strokeWidth={2.2} />
-                    Stiahnuť ponuku (PDF)
-                  </OdkazStiahnutia>
-                  {smieOdoslat && (
-                    <Button ref={odoslat} variant="secondary" data-rz="odoslat-klientovi" disabled={pracuje} onClick={() => setPotvrdit(true)} className="w-full">
-                      Odoslať klientovi
-                    </Button>
-                  )}
-                </div>
-                <div className="mt-3 grid border-t border-line-2 pt-1.5">
-                  <Link href={ADRESA_NAHLADU} className={TICHY_CIN}>
-                    Náhľad pre klienta
-                    <Icon name="sipkaVpravo" size={16} className="text-ink-2" />
-                  </Link>
-                  {upravy && (
-                    <OdkazStiahnutia href={ADRESA_XLSX} className={TICHY_CIN} aria-label="Excel – interný rozpočet s nákupom a prirážkami">
-                      <span>
-                        Excel <span className="font-medium text-ink-2">· interný rozpočet</span>
-                      </span>
-                      <Icon name="sipkaDole" size={16} className="text-ink-2" />
-                    </OdkazStiahnutia>
-                  )}
-                </div>
-              </section>
-            </div>
-
-            <div className="min-w-0 xl:col-start-1 xl:row-start-2">
-              <TextyPonuky
-                texty={texty}
-                konfiguratory={obsah.vPonuke}
-                admin={admin}
-                otvorene={textyOtvorene}
-                onPrepni={setTextyOtvorene}
-                otvoreneKonfiguratory={otvoreneTexty}
-                onPrepniKonfigurator={(kod, o) =>
-                  setOtvoreneTexty((s) => {
-                    const n = new Set(s)
-                    if (o) n.add(kod)
-                    else n.delete(kod)
-                    return n
-                  })
-                }
-              />
-              <ButtonLink href={adresaSkladania} variant="quiet" size="tight" data-rz="spat-na-skladanie" className="mt-2">
-                <Icon name="spat" size={16} strokeWidth={2.2} />
-                Späť na skladanie
-              </ButtonLink>
-            </div>
+        <div className={cx('mt-6 grid items-start gap-x-6 gap-y-5', !interne && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr]')}>
+          <div className={cx('min-w-0', !interne && 'xl:col-start-1 xl:row-start-1')}>
+            <ZoznamPonuky
+              obsah={obsah}
+              interne={interne}
+              menitelna={menitelna}
+              prepinac={
+                <label className="-my-1.5 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] font-semibold text-ink-2">
+                  <input type="checkbox" data-rz="interne-udaje" checked={interne} onChange={(e) => nastavInterne(e.currentTarget.checked)} className="shrink-0" />
+                  Zobraziť náklad a zisk (vidíte iba vy, klient nie)
+                </label>
+              }
+              onVypni={(r) => zmenVPonuke(r, false)}
+              onPrirazka={(r) => setDialog({ druh: 'prirazka', kod: r.kod })}
+              onDph={() => setDialog({ druh: 'dph' })}
+              onPdf={(href) => void stiahni(href)}
+            />
+            <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
           </div>
-          {potvrdit && (
-            // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
-            <Potvrdenie
-              otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
-              popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${pripravena ? '' : ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'}`}
-              onZrus={() => setPotvrdit(false)}
-              navrat={() => odoslat.current}
-              rz="potvrdenie-odoslania"
-            >
-              <Button autoFocus onClick={() => void odosli()}>
-                Odoslať a uzamknúť
-              </Button>
-              <Button variant="quiet" onClick={() => setPotvrdit(false)}>
-                Zrušiť
-              </Button>
-            </Potvrdenie>
-          )}
-        </>
+
+          <div className={cx('grid min-w-0 items-start gap-5', interne ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-cols-1')}>
+            {smieOdoslatVerziu && (
+              <KontrolaPonuky
+                brzdy={obsah.brzdy}
+                hlavicka={nalezy}
+                upravy={upravy}
+                admin={admin}
+                onBrzda={opravBrzdu}
+                onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
+              />
+            )}
+            <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">
+              <h2 id="odoslanie-ponuky" className="text-[15px] font-extrabold">
+                Odoslanie
+              </h2>
+              <p className="mt-0.5 text-[13px] font-medium text-ink-2">Klient dostane PDF bez nákladu, prirážky a zisku.</p>
+              <div className="mt-4 grid gap-2">
+                <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', className: 'w-full' })}>
+                  <Icon name="sipkaDole" size={18} strokeWidth={2.2} />
+                  Stiahnuť ponuku (PDF)
+                </OdkazStiahnutia>
+                {smieOdoslat && (
+                  <Button ref={odoslat} variant="secondary" data-rz="odoslat-klientovi" disabled={pracuje} onClick={() => setPotvrdit(true)} className="w-full">
+                    Odoslať klientovi
+                  </Button>
+                )}
+              </div>
+              {potvrdit && (
+                // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
+                <Potvrdenie
+                  otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
+                  popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${pripravena ? '' : ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'}`}
+                  onZrus={() => setPotvrdit(false)}
+                  navrat={() => odoslat.current}
+                  rz="potvrdenie-odoslania"
+                  className="mt-3"
+                >
+                  <Button autoFocus onClick={() => void odosli()}>
+                    Odoslať a uzamknúť
+                  </Button>
+                  <Button variant="quiet" onClick={() => setPotvrdit(false)}>
+                    Zrušiť
+                  </Button>
+                </Potvrdenie>
+              )}
+              <div className="mt-3 grid border-t border-line-2 pt-1.5">
+                <Link href={ADRESA_NAHLADU} className={TICHY_CIN}>
+                  Náhľad pre klienta
+                  <Icon name="sipkaVpravo" size={16} className="text-ink-2" />
+                </Link>
+                {upravy && (
+                  <OdkazStiahnutia href={ADRESA_XLSX} className={TICHY_CIN} aria-label="Excel – interný rozpočet s nákupom a prirážkami">
+                    <span>
+                      Excel <span className="font-medium text-ink-2">· interný rozpočet</span>
+                    </span>
+                    <Icon name="sipkaDole" size={16} className="text-ink-2" />
+                  </OdkazStiahnutia>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <div className={cx('min-w-0', !interne && 'xl:col-start-1 xl:row-start-2')}>
+            <TextyPonuky
+              texty={texty}
+              konfiguratory={obsah.vPonuke}
+              admin={admin}
+              otvorene={textyOtvorene}
+              onPrepni={setTextyOtvorene}
+              otvoreneKonfiguratory={otvoreneTexty}
+              onPrepniKonfigurator={(kod, o) =>
+                setOtvoreneTexty((s) => {
+                  const n = new Set(s)
+                  if (o) n.add(kod)
+                  else n.delete(kod)
+                  return n
+                })
+              }
+            />
+            <ButtonLink href={adresaSkladania} variant="quiet" size="tight" data-rz="spat-na-skladanie" className="mt-2">
+              <Icon name="spat" size={16} strokeWidth={2.2} />
+              Späť na skladanie
+            </ButtonLink>
+          </div>
+        </div>
       )}
 
       {vydane.length > 0 && (

@@ -43,13 +43,13 @@ describe('karty výmer (Main:1424–1431)', () => {
 
   it('naviazané položky so štítkom modulu; ručne prepísaná väzba (R1: vzor má všetky väzby aktívne)', () => {
     const steny = karty(rozpocet)[0]
-    expect(steny?.pocet).toBe('Naviazané položky: 5')
+    expect(steny?.pocet).toBe('5\u00a0položiek')
     expect(steny?.polozky.map((p) => p.tag)).toEqual(Array(5).fill('1 · Stavba – práca'))
     expect(steny?.polozky[0]).toMatchObject({ nazov: 'Odstránenie starej omietky vo všetkých miestnostiach', modul: 'stavba-praca' })
     const id = steny?.polozky[1]?.id as string
     const r = po(rozpocet, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id, zmeny: { vazbaPrerusena: true, mnozstvo: '70' } }])
     const prepisana = karty(r)[0]
-    expect(prepisana?.pocet).toBe('Naviazané položky: 4 (+1 prepísaná)')
+    expect(prepisana?.pocet).toBe('4\u00a0položky + 1 prepísaná')
     expect(prepisana?.polozky[1]).toMatchObject({ tag: 'ručne prepísané', prerusena: true })
   })
 
@@ -82,7 +82,7 @@ describe('úpravy výmer (R10)', () => {
       operacie: [{ typ: 'vymera.pridaj', vymera: { kod: 'plocha_kuchyne', nazov: 'Plocha kuchyne', mj: 'm2', hodnota: '12.5', vyraz: null } }],
     })
     const r = po(rozpocet, z.ok ? z.operacie : [])
-    expect(karty(r).at(-1)).toMatchObject({ nazov: 'Plocha kuchyne', hodnota: '12,50', pocet: 'Naviazané položky: 0', pouzita: null })
+    expect(karty(r).at(-1)).toMatchObject({ nazov: 'Plocha kuchyne', hodnota: '12,50', pocet: '0\u00a0položiek', pouzita: null })
     expect(navrhOdstranenia(r, 'plocha_kuchyne')).toEqual({ ok: true, operacie: [{ typ: 'vymera.odstran', kod: 'plocha_kuchyne' }] })
     expect(navrhNovejVymery(rozpocet, { nazov: 'Bez hodnoty', odvodena: false, hodnota: '', vyraz: '' })).toMatchObject({
       ok: true,

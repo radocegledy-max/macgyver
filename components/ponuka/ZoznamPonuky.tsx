@@ -38,7 +38,7 @@ function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: bo
     <button
       type="button"
       onClick={onPrirazka}
-      aria-label={`prirážka ${text} – zmeniť prirážku ${r.nazov}`}
+      aria-label={`${text} – zmeniť prirážku ${r.nazov}`}
       className="-my-2 -mr-1.5 inline-flex min-h-11 items-center rounded-lg px-1.5 font-bold text-ink underline decoration-ramik-2 decoration-dotted underline-offset-4 transition-colors duration-150 hover:bg-card-2"
     >
       {text}
@@ -76,18 +76,24 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
               </abbr>
             </TabulkaStlpec>
             <TabulkaStlpec className="max-md:px-2">Konfigurátor</TabulkaStlpec>
-            <TabulkaStlpec className="hidden md:table-cell">Položiek</TabulkaStlpec>
+            <TabulkaStlpec className="hidden w-px whitespace-nowrap md:table-cell">Položiek</TabulkaStlpec>
             {interne && (
               <>
-                <TabulkaStlpec cislo>Náklad</TabulkaStlpec>
-                <TabulkaStlpec cislo>Zisk</TabulkaStlpec>
-                <TabulkaStlpec cislo>Prirážka</TabulkaStlpec>
+                <TabulkaStlpec cislo className="w-px">
+                  Náklad
+                </TabulkaStlpec>
+                <TabulkaStlpec cislo className="w-px">
+                  Zisk
+                </TabulkaStlpec>
+                <TabulkaStlpec cislo className="w-px">
+                  Prirážka
+                </TabulkaStlpec>
               </>
             )}
-            <TabulkaStlpec cislo className="whitespace-nowrap max-md:px-2">
+            <TabulkaStlpec cislo className="w-px whitespace-nowrap max-md:px-2">
               Predaj <span className="max-md:sr-only">bez DPH</span>
             </TabulkaStlpec>
-            <TabulkaStlpec>
+            <TabulkaStlpec className="w-px">
               <span className="sr-only">Akcie</span>
             </TabulkaStlpec>
           </TabulkaHlavicka>
@@ -101,7 +107,7 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
                     {popisRiadku(r)}
                   </span>
                 </TabulkaBunka>
-                <TabulkaBunka data-rz="popis-riadku" className="hidden text-[13px] font-medium text-ink-2 md:table-cell">
+                <TabulkaBunka data-rz="popis-riadku" className="hidden whitespace-nowrap text-[13px] font-medium text-ink-2 md:table-cell">
                   {popisRiadku(r)}
                 </TabulkaBunka>
                 {interne && (
@@ -162,11 +168,11 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
             </dd>
           </div>
           {interne && (
-            <div data-rz="zisk-spolu" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-line-2 pt-3">
+            <div data-rz="zisk-spolu" className="mt-3 flex items-start justify-between gap-x-4 border-t border-line-2 pt-3">
               <dt className="font-medium text-ink-2">
-                Zisk spolu{' '}
-                <span className="text-[13px]">
-                  · prirážka {pct(s.prirazka)} · marža {pct(s.marza)}
+                Zisk spolu
+                <span className="block text-[13px]">
+                  prirážka {pct(s.prirazka)} · marža {pct(s.marza)}
                 </span>
               </dt>
               <dd className="font-bold num">{eur(s.zisk)}</dd>
