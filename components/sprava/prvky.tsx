@@ -87,7 +87,7 @@ export const TABULKA = {
   /** `<table>` (zarovnanie vľavo dedia aj štítky stĺpcov) */
   tabulka: 'w-full border-collapse text-left text-base',
   /** `<th scope="col">` v hlavičke */
-  hlavicka: cx(TABULKA_B.hlavicka, 'px-4 py-2.5 align-middle font-extrabold first:pl-5 last:pr-5'),
+  hlavicka: cx(TABULKA_B.hlavicka, 'whitespace-nowrap px-4 py-2.5 align-middle font-extrabold first:pl-5 last:pr-5'),
   /** riadok tela (oddeľovač nad ním, prvý v `tbody` bez neho) */
   riadok: TABULKA_B.riadok,
   /** bunka tela */
