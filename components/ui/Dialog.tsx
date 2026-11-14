@@ -21,8 +21,12 @@ export type DialogProps = {
    * od hlavného** – to isté pravidlo ako spodná lišta predlohy (Späť · Ďalej) a pätka formulára (`PataFormulara`).
    */
   paticka?: ReactNode
-  /** `stred` = okno uprostred (predvolené), `panel` = panel sprava cez celú výšku (na mobile cez celú obrazovku) */
-  vzhlad?: 'stred' | 'panel'
+  /**
+   * `stred` = okno uprostred (predvolené), `panel` = panel sprava cez celú výšku (na mobile cez celú obrazovku),
+   * `harok` = na mobile hárok od spodu cez celú šírku (najviac 88 % výšky), od 768 px panel sprava 400 px (rozpočet
+   * naživo v užšom okne)
+   */
+  vzhlad?: 'stred' | 'panel' | 'harok'
   /** šírka okna `stred`: `uzky` 480 px (predvolené), `siroky` 720 px */
   sirka?: 'uzky' | 'siroky'
   /** `data-rz` pre testy */
@@ -81,6 +85,7 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
   }, [])
 
   const panel = vzhlad === 'panel'
+  const harok = vzhlad === 'harok'
   const maTelo = Children.toArray(children).length > 0
   return (
     <dialog
@@ -98,14 +103,22 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
       }}
       className={cx(
         'max-h-none max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-[rgb(14_16_32/0.5)]',
-        panel ? 'm-0 ml-auto h-dvh w-full md:w-[480px]' : 'm-auto w-[min(calc(100vw-32px),var(--sirka))]',
+        panel
+          ? 'm-0 ml-auto h-dvh w-full md:w-[480px]'
+          : harok
+            ? 'mx-0 mb-0 mt-auto w-full md:m-0 md:ml-auto md:h-dvh md:w-[400px]'
+            : 'm-auto w-[min(calc(100vw-32px),var(--sirka))]',
       )}
-      style={panel ? undefined : ({ '--sirka': sirka === 'siroky' ? '720px' : '480px' } as CSSProperties)}
+      style={panel || harok ? undefined : ({ '--sirka': sirka === 'siroky' ? '720px' : '480px' } as CSSProperties)}
     >
       <div
         className={cx(
           'flex flex-col bg-card tien',
-          panel ? 'h-full md:rounded-l-card' : 'max-h-[calc(100dvh-32px)] rounded-card',
+          panel
+            ? 'h-full md:rounded-l-card'
+            : harok
+              ? 'max-h-[88dvh] rounded-t-card md:h-full md:max-h-none md:rounded-l-card md:rounded-tr-none'
+              : 'max-h-[calc(100dvh-32px)] rounded-card',
         )}
       >
         <header className={cx('flex items-start gap-3 px-5 pt-4 md:px-6 md:pt-5', !maTelo && 'pb-3 md:pb-4')}>

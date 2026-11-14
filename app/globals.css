@@ -18,7 +18,8 @@
  * - akcent: `accent` (plné tlačidlo, zaškrtnutie, aktívna záložka, odkaz), `accent-hover` (prejdenie plného
  *   tlačidla), `accent-ink` (text na svetlej akcentovej ploche – štítky, „+ Pridať“), `accent-soft` (akcentová plocha
  *   #EEF0FF), `accent-2` (výraznejšia akcentová plocha – prejdenie), `na-akcente` (text na plnom akcente: biely,
- *   v tmavom režime tmavý), `focus` (obrys focusu);
+ *   v tmavom režime tmavý), `focus` (obrys focusu), `zvyraznenie` (plocha pod zmeneným číslom v dynamickom
+ *   konfigurátore – dozneje do 700 ms, `components/modul/dynamicky/useZvyraznenie`);
  * - stavy: `profit` / `profit-soft` (úspech), `warn` (obrys a bodka upozornenia), `warn-ink` / `warn-soft` (text
  *   a plocha upozornenia), `error` / `error-soft` (chyba), `ai` / `ai-soft` (neutrálny štítok AI);
  * - bočný panel (v oboch režimoch tmavý): `panel` (pozadie #0E1020), `panel-ink` (text), `panel-ink-2` (tichý text),
@@ -78,6 +79,8 @@
   --color-accent-ink: #4338CA;
   --color-accent-soft: #EEF0FF;
   --color-accent-2: #E0E3FF;
+  /* zvýraznenie zmeny (rozhodnutie 7 dynamického konfigurátora): plocha pod zmeneným číslom, dozneje do 700 ms */
+  --color-zvyraznenie: #DFE2FF;
   --color-na-akcente: #FFFFFF;
   --color-focus: #5B5BF0;
 
@@ -175,6 +178,7 @@
     --color-accent-ink: #C3C6FF;
     --color-accent-soft: #23264F;
     --color-accent-2: #2D3163;
+    --color-zvyraznenie: #2D3163;
     --color-na-akcente: #0B0D1A;
     --color-focus: #A5B4FC;
     --color-profit: #4ADE80;

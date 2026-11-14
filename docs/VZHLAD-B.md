@@ -178,6 +178,12 @@ a výkonu patria do `docs/ODCHYLKY.md`.
 - **Panel asistenta** (460 px pri pravom okraji) **od 1 280 px zúži obsah** o svoju šírku (`components/shell/Obsah.tsx`
   – tabuľka položiek prejde do zalomených riadkov, spodná lišta sa skráti); pod 1 280 px obsah prekrýva, pod 768 px
   je cez celé okno.
+- **Zvýraznenie zmeny** (dynamický konfigurátor, rozhodnutie 7 v `docs/KONFIGURATOR-DYNAMICKY.md` §6.2) – výslovná
+  výnimka z „prechod farby do 150 ms“: číslo alebo riadok, ktorého hodnota sa zmenila činom používateľa (suma výskytu,
+  dlaždice, kroku a modulu, riadok rozpočtu naživo, rozpis miestností, riadok výskytu, z ktorého sa presunula
+  miestnosť), okamžite dostane plochu tokenu `zvyraznenie` (`#DFE2FF`, tmavý režim `#2D3163`), ktorá **dozneje do
+  700 ms**. Text, rozmer ani poloha sa nemenia. Nie pri prvom vykreslení, na poli, do ktorého sa práve píše, a pri
+  `prefers-reduced-motion`. Pomocník `useZvyraznenie(kluc, hodnota)` v `components/modul/dynamicky/`.
 
 ### Rám
 - **Prvý riadok obsahu kreslí `HlavickaObrazovky`** (rozloženie `HlavickaRamu` v `components/ram/RiadokRamu.tsx`) –

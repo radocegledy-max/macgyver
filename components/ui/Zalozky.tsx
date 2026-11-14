@@ -154,6 +154,11 @@ export type ZalozkyOdkazyProps<K extends string> = {
   bezPosunu?: boolean
   className?: string
   rz?: string
+  /**
+   * hustejší riadok (medzera 18 px, písmo 13 px) – kroky dynamického konfigurátora, kde je vedľa rozpočtu naživo
+   * užší stĺpec a záložka má pod názvom aj súhrn
+   */
+  husto?: boolean
 }
 
 /**
@@ -167,12 +172,12 @@ export type ZalozkyOdkazyProps<K extends string> = {
  *   zalozky={kroky.map((k, i) => ({ kluc: k.id, nazov: k.nazov, href: adresaSkladania(kod, { krok: i }), pocet: k.pocet, upozornenie: k.nalez ? 'nález asistenta' : undefined }))} />
  * ```
  */
-export function ZalozkyOdkazy<K extends string>({ nazov, zalozky, aktivna, aktualny = 'page', koniec, bezPosunu, className, rz }: ZalozkyOdkazyProps<K>) {
+export function ZalozkyOdkazy<K extends string>({ nazov, zalozky, aktivna, aktualny = 'page', koniec, bezPosunu, className, rz, husto = false }: ZalozkyOdkazyProps<K>) {
   const riadok = useRef<HTMLElement>(null)
   useAktivnaVidno(riadok, aktivna)
   return (
     <div className={cx('flex items-end gap-2 border-b border-line', className)} data-rz={rz}>
-      <nav ref={riadok} aria-label={nazov} className={cx(RIADOK, 'min-w-0 flex-1')}>
+      <nav ref={riadok} aria-label={nazov} className={cx(RIADOK, 'min-w-0 flex-1', husto && 'gap-x-[18px]')}>
         {zalozky.map((z) => {
           const vybrana = z.kluc === aktivna
           return (
@@ -182,7 +187,7 @@ export function ZalozkyOdkazy<K extends string>({ nazov, zalozky, aktivna, aktua
               scroll={bezPosunu ? false : undefined}
               aria-current={vybrana ? aktualny : undefined}
               data-zalozka={z.kluc}
-              className={cx(TRIEDA_ZALOZKY, vybrana ? AKTIVNA : TICHA)}
+              className={cx(TRIEDA_ZALOZKY, vybrana ? AKTIVNA : TICHA, husto && 'py-1.5 text-[13px]')}
             >
               {z.nazov}
               <Doplnky pocet={z.pocet} upozornenie={z.upozornenie} />
