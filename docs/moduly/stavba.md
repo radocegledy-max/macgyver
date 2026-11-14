@@ -1,60 +1,75 @@
-# Krok 3 Skladanie a Tabuľka – technický popis (stav po Koncepte 3)
+# Krok 3 Skladanie a Tabuľka – technický popis (stav po Vzhľade B)
 
-Všetkých 18 konfigurátorov (modulov) používa jeden generický konfigurátor. Od Konceptu 3 (`docs/KONCEPT-3.md` §4.4)
-je to **Skladanie krok za krokom**: na obrazovke je vždy jeden krok (sekcia) jedného konfigurátora; poradie prechádza
-zapnuté konfigurátory zákazky v poradí modulov. Mriežka riadkov (doterajší pohľad podľa prototypu) ostáva ako vedľajší
-pohľad **Tabuľka**. Tento dokument hovorí, kde čo je v kóde; návod pre rozpočtára je v `docs/moduly/navod.md`,
-rozhranie Správy a cenníka v `docs/sprava-rozhranie.md`, odchýlky v `docs/ODCHYLKY.md`. Peniaze počíta iba
-`lib/kalkulacia`, každá zmena je operácia z `lib/operacie`.
+Všetkých 18 konfigurátorov (modulov) používa jeden generický konfigurátor. Postup je z Konceptu 3
+(`docs/KONCEPT-3.md` §4.4): zapnuté konfigurátory zákazky v poradí modulov a v každom sekcie ako kroky. Vzhľad
+a výber položiek sú od kola k5 podľa `docs/VZHLAD-B.md` §4.4 a §6: **nadpis = názov konfigurátora, záložky sekcií
+a tabuľka položiek so zaškrtnutím a poľom množstva**; karty položiek a prehľad krokov zanikli. Mriežka riadkov
+(doterajší pohľad podľa prototypu) ostáva ako vedľajší pohľad **Tabuľka**. Tento dokument hovorí, kde čo je
+v kóde; návod pre rozpočtára je v `docs/moduly/navod.md`, rozhranie Správy a cenníka v `docs/sprava-rozhranie.md`,
+odchýlky v `docs/ODCHYLKY.md`. Peniaze počíta iba `lib/kalkulacia`, každá zmena je operácia z `lib/operacie`.
 
 ## Adresy a koreň
 
-- `/modul/<kód>` = prvý krok, `?krok=<n>` (od 1; neplatný → prvý a adresa sa opraví), `?krok=posledny`,
+- `/modul/<kód>` = prvá sekcia, `?krok=<n>` (od 1; neplatný → prvá a adresa sa opraví), `?krok=posledny`,
   `?pohlad=tabulka` (Tabuľka; zrušené `?pohlad=klient` = Skladanie). Krok a pohľad číta klient (`krokZAdresy`,
-  `pohladZAdresy`, `adresaSkladania` v `lib/konfigurator/skladanie.ts`); Späť / Vpred prehliadača funguje.
-- Koreň `[data-rz="konfigurator"][data-pripravene]` s `data-pohlad` (`skladanie` | `tabulka` | `vypnuty`) a `data-krok`;
-  karty `[data-karta]`, položky mimo cenníka `[data-karta-mimo]`. Pomocníci E2E: `e2e/priprava/k4-skladanie.ts`.
+  `pohladZAdresy`, `adresaSkladania` v `lib/konfigurator/skladanie.ts`). Zmena sekcie stránku nenačítava – index je
+  stav `KonfiguratorProvider`, do adresy ide cez `history.pushState` / `replaceState`; Späť / Vpred prehliadača
+  funguje.
+- Koreň `[data-rz="konfigurator"][data-pripravene]` s `data-pohlad` (`skladanie` | `tabulka` | `vypnuty`) a `data-krok`
+  (`components/modul/KonfiguratorModulu.tsx`).
+- Atribúty tabuľky položiek: riadok položky je `[role="rowgroup"]` s `data-row` (id položky zákazky – vybraný riadok),
+  `data-karta` (id položky cenníka – riadok cenníka tejto sekcie, vybraný aj nevybraný), `data-karta-mimo` (id
+  položky zákazky, ktorá nie je riadkom cenníka sekcie: mimo cenníka, z inej sekcie cenníka, archivovaná) a
+  `data-vybrany`. V riadku: zaškrtnutie `[data-rz="vyber-polozky"]`, pole množstva `[data-k="q:<id>"]`, „+ Pridať“
+  `[data-rz="pridat"]`, „z výmery“ `[data-rz="z-vymery"]` (výber pod riadkom `[data-rz="vymery-polozky"]`), Upraviť
+  `[data-rz="upravit"]`. Pomocníci E2E: `e2e/priprava/k4-skladanie.ts` (spodná lišta v `e2e/priprava/k4.ts`).
 - Vypnutý konfigurátor otvorený adresou ukáže jednu vetu a **Zapnúť v zákazke** (tá istá operácia ako dlaždica
-  v kroku 1 a ⋯ v Ponuke).
+  v kroku 1 a „Zapnúť“ v Ponuke).
 
 ## Kde čo je
 
 | Časť | Kde | Poznámka |
 |---|---|---|
-| Stránka | `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `KonfiguratorModulu` | server: aktívna zákazka, cenník konfigurátora (`cennikModulu`), zostavy, MJ, miestnosti → `DataVyberu` |
-| Stav konfigurátora | `components/modul/KonfiguratorKontext.tsx` (`KonfiguratorProvider`, `useKonfigurator`) | kroky, aktívny krok, `prejdi`, detail, zostava, interné údaje (`lib/interne-udaje.ts`), skoky, akcie palety, Ctrl Z |
-| Kroky a navigácia | `lib/konfigurator/skladanie.ts` | `krokySkladania` (sekcie cenníka v poradí šablóny + sekcie zákazky mimo cenníka), `navigaciaKroku` (Späť / Ďalej / Ďalší konfigurátor / Na ponuku), texty tichého riadku a stavu lišty |
-| Obrazovka kroku | `components/modul/Skladanie.tsx` | tichý riadok (otvorí prehľad; na mobile iba číslo konfigurátora), nadpis „<sekcia> – čo pôjde do ponuky?“, zostavy kroku, karty, Hľadať v celom cenníku, Vlastná položka |
-| Karty | `components/modul/vyber/KartyVyberu.tsx` (`KartaCennika`, `KartaMimo`, `RiadokVybranej`), `components/ui/KartaPolozky.tsx`, `components/ui/Stepper.tsx` | Pridať → stepper, suma riadku, Upraviť; z výmery (čip „z výmery …“); bez ceny štítok pri cene a „Doplniť cenu“; obrázok alebo zástupná plocha, ak má obrázok aspoň jedna karta kroku |
-| Podrobnosti | `components/modul/vyber/DialogPodrobnosti.tsx`, `ItemDetail.tsx`, `PriceModeEditor.tsx` | režim ceny, údaje, väzba, presun, Pridať ďalšiu, Odobrať; Uložiť do cenníka pri položke mimo cenníka |
-| Zostavy | `ZostavyKroku.tsx`, `PanelZostavy.tsx`, `UlozitAkoZostavu.tsx`, `@/lib/zostavy` | v kroku iba zostavy s jeho položkou (všetky sú v prehľade krokov); panel = jedna dávka, jedno Vrátiť zmenu; veta „Pridaná zostava …“ zmizne po ďalšej zmene alebo po 10 s |
-| Prehľad krokov | `PrehladKrokov.tsx` | kroky s počtom a sumou, zostavy konfigurátora, ostatné zapnuté konfigurátory – skok kamkoľvek |
-| Ponuka ⋯ kroku | `PonukaKroku.tsx` | Zobraziť náklad a zisk, Upraviť v tabuľke, Uložiť výber ako zostavu, Pridať / Premenovať / Odstrániť sekciu, (Admin) Nastavenia konfigurátora |
-| Spodná lišta | `SpodnaListaSkladania.tsx` → `components/ram/SpodnaLista.tsx` | „09 · 436,13 € · 5 položiek“ (+ „N bez ceny“ / „N bez množstva“ ako skok), s internými údajmi od 768 px druhý tichý riadok „zisk … · prirážka …“ (dialóg prirážky) |
-| Hľadanie a vlastná položka | `HladanieVCenniku.tsx`, `VlastnaPolozka.tsx`, `useAkcieVyberu.ts` | každá akcia je jedna dávka operácií (Vrátiť zmenu, AuditLog, kontrola verzií) |
-| Tabuľka | `TabulkaKonfiguratora.tsx`, `SectionCard.tsx`, `ItemRow.tsx`, `ItemCell.tsx`, `SpravaSekcii.tsx`, `lib/konfigurator/{mriezka,riadok,sekcie,detail,udaje}.ts` | mriežka Množstvo · Nákup / MJ · Predaj / MJ, detail riadku, sekcie, vloženie stĺpca zo schránky – jedna dávka |
-| Asistent | `components/asistent/*`, `lib/asistent/*`, trasy `/api/ai/*` | otvára sa z hornej lišty (počet upozornení); navrhuje, zapíše až Prijať |
-| Skoky | `lib/konfigurator/skoky.ts`, `components/modul/useSkokVModule.ts` | žiadosti `upozornenie`, `polozka`, `zostava` – otvoria krok položky a dajú focus do množstva (`q:`), Nákup / MJ v Podrobnostiach (`c:`) alebo na výber výmery |
+| Stránka | `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `KonfiguratorModulu` | server: aktívna zákazka, cenník konfigurátora (`cennikModulu`), zostavy, MJ, miestnosti, práva (`ulozitDoCennika`, `ulozitZostavu` – Admin a Rozpočtár, `spravaCennika` – Admin) → `DataVyberu`; asistent `AsistentModulu` |
+| Stav konfigurátora | `components/modul/KonfiguratorKontext.tsx` (`KonfiguratorProvider`, `useKonfigurator`) | sekcie (kroky), aktívna sekcia, `prejdi` (`bezFokusu`, `nahradit`), detail (Podrobnosti), zostava, interné údaje (`lib/interne-udaje.ts`), skoky, akcie palety, Ctrl Z |
+| Sekcie a navigácia | `lib/konfigurator/skladanie.ts`, `lib/konfigurator/vyber.ts` | `krokySkladania` (sekcie cenníka v poradí šablóny + sekcie zákazky mimo cenníka), `navigaciaKroku` (Späť / Ďalej), `textDalej` („Ďalej: <sekcia>“ / „Ďalej: <konfigurátor>“ / „Ďalej: Ponuka“), `castiStavu`, `maPlochuObrazka`, `textInternych`; `obsahKroku`, `suhrnKroku` (počet pri záložke), `sekcieSNalezom` (bodka), `pridanieZCennika`, `krokMnozstva`, `operacieMnozstva` |
+| Obrazovka | `components/modul/Skladanie.tsx` | `HlavickaRamu` (prvý riadok „Skladanie · konfigurátor 1 z 3“, nadpis = názov konfigurátora, sekcia iba pre čítačku), záložky sekcií `ZalozkyOdkazy` (`components/ui/Zalozky.tsx` – počet, bodka nálezu, `?krok=<n>`; klik bez načítania, focus ostane na záložke, oznámenie čítačke), zostavy sekcie, tabuľka položiek alebo prázdna sekcia (veta, Admin „Doplniť cenník“), v päte „+ Vlastná položka“ a „Hľadať v celom cenníku“; `VypnutyKonfigurator` |
+| Tabuľka položiek | `components/modul/vyber/TabulkaPoloziek.tsx` | ARIA `table` › `rowgroup` › `row` › `cell`; stĺpce Položka · Cena / MJ · Množstvo · Spolu · Upraviť; zaškrtnutie `components/ui/Zaskrtnutie.tsx` (pridá s `fokus: false` – focus ostane), „+ Pridať“ (focus do poľa množstva), pole množstva `components/ui/PoleMnozstva.tsx` (Enter / Tab potvrdí, Esc vráti, šípky ± 1, 0 = odobrať), štítok / výber „z výmery“ pod riadkom (`ZoznamVymer`), štítky stavu (`stitkyRiadku` z `lib/konfigurator/riadok.ts` – „ručne prepísané“, „vrátiť väzbu ↔ …“, „mimo súčtu“, „Doplniť cenu“), náhľad 40 px (`NahladRiadku`), tichý riadok údajov (`UdajePolozky`), duchový riadok návrhu asistenta (`GhostRowPolozky`). Box je `@container`: pod 768 px zalomený riadok, od 1 024 px so zapnutými internými údajmi stĺpce Nákup / MJ a Zisk (užšie tichý riadok pod názvom). Tá istá položka cenníka viackrát = viac riadkov (`KartaVyberu.instancie`) |
+| Akcie | `components/modul/vyber/useAkcieVyberu.ts` | `pridajZCennika` (voľba `fokus`), `pridajVlastnu`, `krok`, `zapisMnozstvo`, `odober`, `naviaz`; každá akcia je jedna dávka operácií (Vrátiť zmenu, AuditLog, kontrola verzií) a oznámenie čítačke |
+| Podrobnosti | `components/modul/vyber/DialogPodrobnosti.tsx`, `ItemDetail.tsx`, `PriceModeEditor.tsx` | dialóg z ceruzky Upraviť: režim ceny, údaje, väzba, „Presunúť do sekcie“, „Odobrať z ponuky“; v pätke „Pridať ďalšiu“, pri položke mimo cenníka „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“, „Hotovo“ |
+| Zostavy | `ZostavyKroku.tsx`, `PanelZostavy.tsx`, `UlozitAkoZostavu.tsx`, `@/lib/zostavy` | box „Hotová zostava · <názov>“ s „Pridať zostavu“ v každej sekcii, kde má zostava položku (`zostavyPasu(…).vKroku`), viac zostáv pod sebou; panel = riadky ako tabuľka položiek, pole Počet, „Pridať do ponuky“ = jedna dávka, jedno Vrátiť zmenu; veta „Pridaná zostava …“ zmizne po ďalšej zmene alebo po 10 s |
+| Ponuka ⋯ | `components/modul/vyber/PonukaSkladania.tsx` | vpravo v riadku záložiek („Ďalšie akcie – <konfigurátor>“): Upraviť v tabuľke, Uložiť výber ako zostavu, Zobraziť náklad a zisk, Pridať / Premenovať / Odstrániť sekciu, (Admin) Nastavenia konfigurátora |
+| Spodná lišta | `SpodnaListaSkladania.tsx` → `components/ram/SpodnaLista.tsx` | „V tomto konfigurátore 5 položiek · 436,13 €“ (+ „N bez ceny“ / „N bez množstva“ ako skok), s internými údajmi od 768 px druhý tichý riadok „zisk … · prirážka …“ (dialóg „Prirážka konfigurátora“ – `DialogPrirazky`); Späť a „Ďalej: …“ |
+| Hľadanie a vlastná položka | `HladanieVCenniku.tsx`, `VlastnaPolozka.tsx` | hľadanie ukáže výsledky po sekciách ako `TabulkaPoloziek` (zaškrtnutie alebo „+ Pridať“ pridá do sekcie položky); vlastná položka najprv hľadá v cenníku, inak „Pridať položku“ mimo cenníka („Uložiť aj do cenníka“) |
+| Tabuľka | `TabulkaKonfiguratora.tsx`, `SectionCard.tsx`, `ItemRow.tsx`, `ItemCell.tsx`, `SpravaSekcii.tsx`, `lib/konfigurator/{mriezka,riadok,sekcie,detail,udaje}.ts` | `?pohlad=tabulka`, v prvom riadku „Späť na skladanie“; sekcie v boxoch so súčtom (predaj, s internými údajmi náklad) – súčet sekcie je iba tu; mriežka Množstvo · MJ · Nákup / MJ · Predaj / MJ · Spolu, detail riadku, vloženie stĺpca zo schránky – jedna dávka |
+| Asistent | `components/asistent/*`, `lib/asistent/*`, trasy `/api/ai/*` | tlačidlo „Asistent“ s počtom v prvom riadku obsahu (`useAsistentVListe` v `AsistentModulu`), panel vpravo; navrhuje, zapíše až Prijať |
+| Skoky | `lib/konfigurator/skoky.ts`, `components/modul/useSkokVModule.ts` | žiadosti `upozornenie`, `polozka`, `zostava` – otvoria sekciu položky, zvýraznia riadok a dajú focus do množstva (`q:`), do Nákup / MJ v Podrobnostiach (`c:`) alebo do výberu výmery pod riadkom |
 
 ## Súhra s ostatnými krokmi
 
+- **Bočný panel** (`components/ram/BocnyPanel.tsx`): pod krokom Skladanie zapnuté konfigurátory so sumou bez DPH
+  (odkaz na `/modul/<kód>`), aktuálny zvýraznený; „Skladanie“ vedie na prvý zapnutý konfigurátor.
 - **Ponuka → Doplniť** (kontrola pred odoslaním): `poziadajModul(kód, { druh: 'upozornenie' | 'polozka' })` →
-  skladanie otvorí krok položky a Podrobnosti s focusom v Nákup / MJ (bez ceny) alebo stepper (bez množstva).
+  skladanie otvorí sekciu položky a Podrobnosti s focusom v Nákup / MJ (bez ceny) alebo pole množstva (bez množstva).
 - **z výmery → Pridať výmeru** → `TRASY.vymeryZKonfiguratora(kód, { polozka, mj, zostava })` → krok 2 s „Späť do
-  konfigurátora“ → späť na tú istú položku s otvoreným výberom výmery (alebo do znova otvoreného panela zostavy).
-- **Asistent a paleta** (Ctrl K) skáču rovnakým mechanizmom; paleta má kroky zákazky, konfigurátory a položky.
-- **Vrátiť zmenu** je v hornej lište na každom kroku (jeden obchod pre celú zákazku, `lib/store`).
+  konfigurátora …“ → späť na tú istú položku s otvoreným výberom výmery pod riadkom (alebo do znova otvoreného
+  panela zostavy).
+- **Asistent a paleta** (Ctrl K) skáču rovnakým mechanizmom; paleta má kroky zákazky, konfigurátory, položky
+  a akcie „Pridať sekciu“ a „Upraviť v tabuľke“ / „Späť na skladanie“.
+- **Vrátiť zmenu** je v prvom riadku obsahu na každom kroku (jeden obchod pre celú zákazku, `lib/store`).
 
 ## Dáta
 
 Komponent → **operácia** (`lib/operacie`) → **obchod** (`lib/store`, optimisticky, história) → engine
 (`lib/kalkulacia`) prepočíta súčty → `ulozDavku` na serveri (transakcia, verzia riadku, AuditLog; konflikt = hláška
 „… medzitým zmenil používateľ …“ a stav zo servera). Komponenty nič nepočítajú, iba formátujú výsledok enginu.
+Prepísanie množstva naviazanej položky (`zapisBunku`, bunka `q:`) nastaví `vazbaPrerusena`; „vrátiť väzbu“ ju zruší.
 
 ## Špecifiká dát modulov (zo vzoru)
 
 - Klimatizácie: 36 položiek bez množstva → „bez množstva“ v lište a v kontrole ponuky.
-- Batérie a sanita: položky mimo súčtu a pevné ceny; 7 krokov.
+- Batérie a sanita: položky mimo súčtu a pevné ceny; 7 sekcií.
 - Dvere, Mobiliár: režim cenník − rabat; Podlaha, Čalúnenie: bez prirážky hárku (prirážka z Nastavení).
-- Okná, Svietidlá: dlhé popisy a kódy – na karte tichý riadok údajov, celý popis v Podrobnostiach, v náhľade a PDF.
+- Okná, Svietidlá: dlhé popisy a kódy – v riadku tabuľky tichý riadok údajov (najviac dva riadky), celý popis
+  v Podrobnostiach, v náhľade a PDF.
 - Réžia (18): prirážka 100 %.
