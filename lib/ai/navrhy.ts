@@ -17,6 +17,7 @@ import type { Rozpocet } from '@/lib/kalkulacia'
 import type { Operacia } from '@/lib/operacie'
 import { operacieSchema, rozdielDavky } from '@/lib/operacie'
 
+import { kontrolaGenerovanych } from './generovane'
 import type { NovyNavrh } from './prikaz'
 import { normalizuj, normalizujMj } from './text'
 import type { NavrhAi, TypNavrhu, ZdrojNavrhu } from './typy'
@@ -135,7 +136,10 @@ export async function zamietnuteCenyDb(db: DbAleboTransakcia, verziaId: string):
   return out
 }
 
-/** Čakajúce návrhy verzie (voliteľne modulu) s rozdielom voči aktuálnemu stavu; neaplikovateľné sa vynechajú. */
+/**
+ * Čakajúce návrhy verzie (voliteľne modulu) s rozdielom voči aktuálnemu stavu; neaplikovateľné sa vynechajú, rovnako
+ * návrhy, ktoré by menili generovaný riadok dynamického konfigurátora (strážca by ich pri prijatí odmietol).
+ */
 export async function cakajuceNavrhyDb(db: DbAleboTransakcia, verziaId: string, rozpocet: Rozpocet, modulKod?: string): Promise<NavrhAi[]> {
   const riadky = await db
     .select({ n: aiNavrh, kod: modul.kod })
@@ -148,6 +152,7 @@ export async function cakajuceNavrhyDb(db: DbAleboTransakcia, verziaId: string, 
   for (const { n, kod } of riadky) {
     if (modulKod && kod !== modulKod) continue
     const operacie = n.operacie as Operacia[]
+    if (kontrolaGenerovanych(rozpocet, operacie) !== null) continue
     const r = rozdielDavky(rozpocet, operacie)
     if (!r.ok) continue
     const obsah = n.obsah as { povod?: 'engine' | 'ai'; modul?: string | null }
