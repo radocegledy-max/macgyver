@@ -119,10 +119,10 @@ function Skupina<T>({ nazov, polozky, riadok, rz, ton = 'neutralny' }: { nazov: 
   const ukazane = vsetky ? polozky : polozky.slice(0, NAHLAD_RIADKOV)
   return (
     <section aria-labelledby={`${id}-h`} className="mt-5" data-rz={rz}>
-      <h3 id={`${id}-h`} className={cx('text-sm font-semibold', ton === 'chyba' && 'text-error')}>
-        {nazov} <span className="font-normal text-ink-2 num">({polozky.length})</span>
+      <h3 id={`${id}-h`} className={cx('text-[13px] font-extrabold', ton === 'chyba' ? 'text-error' : 'text-ink')}>
+        {nazov} <span className="font-semibold text-ink-2 num">({polozky.length})</span>
       </h3>
-      <ul className="mt-1">{ukazane.map(riadok)}</ul>
+      <ul className="mt-2 overflow-hidden rounded-card bg-card ramik">{ukazane.map(riadok)}</ul>
       {polozky.length > ukazane.length && (
         <Button variant="link" size="tight" onClick={() => setVsetky(true)}>
           Ukázať všetky ({polozky.length})
@@ -132,7 +132,8 @@ function Skupina<T>({ nazov, polozky, riadok, rz, ton = 'neutralny' }: { nazov: 
   )
 }
 
-const RIADOK = 'border-b border-line py-2 text-[13px] last:border-b-0'
+/** Riadok náhľadu v boxe skupiny: oddeľovač `line-2` ako riadky tabuľky. */
+const RIADOK = 'border-t border-line-2 px-3.5 py-2.5 text-[13px] font-medium first:border-t-0'
 
 /** Pri riadku náhľadu: rabat ceny je predvolený rabat dodávateľa (v súbore nebol). */
 function RabatDodavatela({ r }: { r: RabatDodavatelaImportu }) {
@@ -208,12 +209,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
   if (krok.druh === 'vysledok') {
     return (
       <div data-rz="vysledok-importu">
-        <p role="status" className="rounded-card bg-profit-soft px-[18px] py-4 text-[15px] font-semibold text-profit">
+        <p role="status" className="rounded-card bg-profit-soft px-[18px] py-4 font-extrabold text-profit">
           {textVysledkuImportu(krok.vysledok)}
         </p>
-        <p className="mt-3 text-sm text-ink-2">Zoznam cenníka je obnovený. Zmenené ceny majú v histórii zdroj „import“.</p>
+        <p className="mt-3 text-[13px] font-medium text-ink-2">Zoznam cenníka je obnovený. Zmenené ceny majú v histórii zdroj „import“.</p>
         <div className="mt-4">
-          <Button variant="secondary" size="md" onClick={() => setKrok({ druh: 'vyber' })}>
+          <Button variant="secondary" onClick={() => setKrok({ druh: 'vyber' })}>
             Importovať ďalší súbor
           </Button>
         </div>
@@ -233,18 +234,22 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
     ]
     return (
       <div data-rz="nahlad-importu" aria-busy={pracuje || undefined}>
-        <p className="text-sm">
-          Súbor <span className="font-semibold">{n.nazovSuboru}</span> – nič sa ešte neuložilo. Skontrolujte zmeny a potvrďte ich.
+        <p className="text-[13px] font-medium text-ink-2">
+          Súbor <span className="font-bold text-ink">{n.nazovSuboru}</span> – nič sa ešte neuložilo. Skontrolujte zmeny a potvrďte ich.
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {dlazdice.map(([nazov, pocet, kluc]) => (
-            <div key={kluc} data-pocet={kluc} className={cx('rounded-xl px-3 py-2.5', kluc === 'chybne' && pocet > 0 ? 'bg-error-soft text-error' : 'bg-card-2 text-ink')}>
-              <dt className="text-[13px]">{nazov}</dt>
-              <dd className="text-[22px] font-bold leading-7 num">{pocet}</dd>
+            <div
+              key={kluc}
+              data-pocet={kluc}
+              className={cx('rounded-card px-3.5 py-2.5', kluc === 'chybne' && pocet > 0 ? 'bg-error-soft text-error' : 'bg-card text-ink ramik')}
+            >
+              <dt className={cx('stitok-stlpca', kluc === 'chybne' && pocet > 0 ? 'text-error' : 'text-ink-2')}>{nazov}</dt>
+              <dd className="mt-0.5 text-[24px] font-extrabold leading-8 num">{pocet}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-3 text-[13px] text-ink-2">
+        <p className="mt-3 text-[13px] font-medium text-ink-2">
           Rozpoznané stĺpce: {n.stlpce.rozpoznane.join(', ') || '—'}.
           {n.stlpce.ignorovane.length > 0 && <> Ignorované: {n.stlpce.ignorovane.join(', ')}.</>}
         </p>
@@ -328,14 +333,14 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
             </li>
           )}
         />
-        {n.bezZmeny.length > 0 && <p className="mt-5 text-[13px] text-ink-2">Bez zmeny: {plural(n.bezZmeny.length, 'položka', 'položky', 'položiek')} – ostanú, ako sú.</p>}
+        {n.bezZmeny.length > 0 && <p className="mt-5 text-[13px] font-medium text-ink-2">Bez zmeny: {plural(n.bezZmeny.length, 'položka', 'položky', 'položiek')} – ostanú, ako sú.</p>}
 
         <div className="sticky bottom-0 -mx-5 mt-6 border-t border-line bg-card px-5 pb-1 pt-3 md:-mx-6 md:px-6">
           <div className="flex flex-wrap gap-2">
-            <Button size="md" onClick={() => void pouzi()} disabled={pracuje || zmien === 0}>
+            <Button onClick={() => void pouzi()} disabled={pracuje || zmien === 0}>
               {zmien === 0 ? 'Nie je čo importovať' : 'Použiť import'}
             </Button>
-            <Button variant="quiet" size="md" onClick={() => setKrok({ druh: 'vyber' })} disabled={pracuje}>
+            <Button variant="quiet" onClick={() => setKrok({ druh: 'vyber' })} disabled={pracuje}>
               Vybrať iný súbor
             </Button>
           </div>
@@ -354,12 +359,15 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         }}
         onDragLeave={() => setTahanie(false)}
         onDrop={pustenie}
-        className={cx('rounded-card bg-card-2 px-[18px] py-4', tahanie && 'outline-2 outline-dashed outline-focus')}
+        className={cx(
+          'rounded-card border border-dashed px-5 py-5 transition-colors duration-150',
+          tahanie ? 'border-accent bg-accent-soft' : 'border-ramik-2 bg-pas',
+        )}
       >
         <label htmlFor={`${id}-subor`} className={NADPIS_BLOKU}>
           Súbor cenníka
         </label>
-        <p id={`${id}-n`} className="mt-1 text-sm text-ink-2">
+        <p id={`${id}-n`} className="mt-1 text-[13px] font-medium text-ink-2">
           Excel (.xlsx) alebo CSV (.csv), najviac {MAX_SUBOR_TEXT}. Môžete ho sem aj potiahnuť.
         </p>
         {/* pretiahnutie rieši celá sivá plocha (vyššie), nie samotné pole */}
@@ -380,8 +388,8 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         />
       </div>
       <RiadokStavu hlasenie={hlasenie} />
-      <h3 className={`${NADPIS_BLOKU} mt-6`}>Ako má súbor vyzerať</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">
+      <h3 className={`${NADPIS_BLOKU} mt-6 border-t border-line-2 pt-5`}>Ako má súbor vyzerať</h3>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] font-medium text-ink-2 marker:text-ink-3">
         <li>Hlavička je prvý riadok so stĺpcom „Názov“; stĺpce sa spoznajú podľa názvu v ľubovoľnom poradí.</li>
         <li>Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka.</li>
         <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny = dnes); staré ceny ostávajú.</li>
@@ -389,7 +397,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         <li>Najjednoduchšie: vyexportujte cenník, upravte ho v Exceli a nahrajte späť.</li>
       </ul>
       <div className="mt-4">
-        <Button variant="quiet" size="md" onClick={() => void vzor()} disabled={pracuje}>
+        <Button variant="secondary" onClick={() => void vzor()} disabled={pracuje}>
           Stiahnuť vzor
         </Button>
       </div>

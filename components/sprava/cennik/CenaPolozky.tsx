@@ -6,6 +6,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { novaCenaPolozky } from '@/lib/sprava/akcie'
 import type { CenaPolozkyCennika, DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
+import { BoxTabulky } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
@@ -15,6 +16,9 @@ import { chybyCeny, nahladCeny, poleHlaskyServera, prazdnaCena, vstupCeny, type 
 import { PoleCennika, PoleDatumuCennika } from './polia'
 import { cenaMj, textPrirazky, textRabatu, textZdroja } from './stav'
 
+/** Štítok stĺpca histórie cien (hlavička `hlavicka`, 11 px / 800 verzálkami). */
+const STITOK = 'border-b border-line bg-hlavicka stitok-stlpca py-2 align-middle font-extrabold text-ink-2'
+
 /** Polia formulára novej ceny (chyba servera k nim patrí pri poli). */
 const POLIA_CENY: ReadonlySet<string> = new Set(['nakupMj', 'cennikovaCena', 'rabat', 'platnostOd', 'zdrojPopis'])
 
@@ -22,9 +26,9 @@ const POLIA_CENY: ReadonlySet<string> = new Set(['nakupMj', 'cennikovaCena', 'ra
 export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: string }) {
   if (p.cena === null || p.rezim === 'bezCeny') {
     return (
-      <div className={cx('rounded-card bg-card-2 px-[18px] py-4', className)} data-rz="suhrn-ceny">
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Chip tone="missing">bez ceny</Chip>
+      <div className={cx('rounded-card bg-card px-[18px] py-4 ramik', className)} data-rz="suhrn-ceny">
+        <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium">
+          <Chip tone="upozornenie">bez ceny</Chip>
           <span className="text-ink-2">Konfigurátor ju ponúkne bez ceny – rozpočtár by ju musel doplniť ručne.</span>
         </p>
         {p.buducaCena && <BuducaCena p={p} c={p.buducaCena} />}
@@ -32,26 +36,26 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
     )
   }
   return (
-    <div className={cx('rounded-card bg-card-2 px-[18px] py-4', className)} data-rz="suhrn-ceny">
+    <div className={cx('rounded-card bg-card px-[18px] py-4 ramik', className)} data-rz="suhrn-ceny">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <p className="text-[13px] text-ink-2">{p.rezim === 'list' ? 'Predaj / MJ = cenníková cena' : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}</p>
-          <p className="mt-0.5 text-[26px] font-bold leading-8 num">
+          <p className="text-[13px] font-medium text-ink-2">{p.rezim === 'list' ? 'Predaj / MJ = cenníková cena' : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}</p>
+          <p className="mt-0.5 text-[28px] font-extrabold leading-9 tracking-[-0.01em] num">
             {cenaMj(p.predajMj)}
             <span className="ml-1 text-base font-semibold text-ink-2">/ {mjL(p.mj)}</span>
           </p>
         </div>
-        <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm">
-          <dt className="text-ink-2">Nákup / MJ</dt>
-          <dd className="text-right font-semibold num">{cenaMj(p.nakupMj)}</dd>
+        <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-[13px]">
+          <dt className="font-medium text-ink-2">Nákup / MJ</dt>
+          <dd className="text-right font-bold num">{cenaMj(p.nakupMj)}</dd>
           {p.cena.cennikovaCena && (
             <>
-              <dt className="text-ink-2">Cenník {textRabatu(p.cena.rabat) && <span>· rabat {textRabatu(p.cena.rabat).replace('−', '')}</span>}</dt>
-              <dd className="text-right font-semibold num">{cenaMj(p.cena.cennikovaCena)}</dd>
+              <dt className="font-medium text-ink-2">Cenník {textRabatu(p.cena.rabat) && <span>· rabat {textRabatu(p.cena.rabat).replace('−', '')}</span>}</dt>
+              <dd className="text-right font-bold num">{cenaMj(p.cena.cennikovaCena)}</dd>
             </>
           )}
-          <dt className="text-ink-2">Platí od</dt>
-          <dd className="text-right font-semibold num">{fd(p.cena.platnostOd)}</dd>
+          <dt className="font-medium text-ink-2">Platí od</dt>
+          <dd className="text-right font-bold num">{fd(p.cena.platnostOd)}</dd>
         </dl>
       </div>
       {p.buducaCena && <BuducaCena p={p} c={p.buducaCena} />}
@@ -62,7 +66,7 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
 function BuducaCena({ p, c }: { p: PolozkaCennika; c: CenaPolozkyCennika }) {
   const predaj = predajCennika(c, p.prirazka)
   return (
-    <p className="mt-3 border-t border-line pt-3 text-sm text-ink-2">
+    <p className="mt-3 border-t border-line-2 pt-3 text-[13px] font-medium text-ink-2">
       Od <span className="font-semibold text-ink num">{fd(c.platnostOd)}</span> platí nová cena: nákup <span className="num">{cenaMj(predaj.nakupMj)}</span>, predaj{' '}
       <span className="font-semibold text-ink num">{cenaMj(predaj.predajMj)}</span>.
     </p>
@@ -146,7 +150,7 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosl
           />
         )}
       </div>
-      <p className="mt-2 min-h-5 text-sm text-ink-2" aria-live="polite">
+      <p className="mt-2 min-h-5 text-[13px] font-medium text-ink-2" aria-live="polite">
         {nahlad && nahlad.predajMj !== null && prirazka !== null &&
           (f.druh === 'cennik' ? (
             <>
@@ -233,7 +237,7 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
         <Button type="submit" size="md" disabled={pracuje}>
           Uložiť cenu
         </Button>
-        <span className="text-[13px] text-ink-2">Doterajšie ceny ostanú v histórii.</span>
+        <span className="text-[13px] font-medium text-ink-2">Doterajšie ceny ostanú v histórii.</span>
       </div>
       <RiadokStavu hlasenie={hlasenie} />
     </form>
@@ -260,30 +264,30 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
   return (
     <section aria-label="História cien" className="pb-2" data-rz="historia-cien">
       {ceny === null ? (
-        <p role="status" className="mt-1 text-sm text-ink-2">
+        <p role="status" className="mt-1 text-[13px] font-medium text-ink-2">
           Načítava sa história cien…
         </p>
       ) : ceny.length === 0 ? (
-        <p className="mt-1 text-sm text-ink-2">Položka zatiaľ nemá žiadnu cenu.</p>
+        <p className="mt-1 text-[13px] font-medium text-ink-2">Položka zatiaľ nemá žiadnu cenu.</p>
       ) : (
-        <div role="region" aria-label="Tabuľka histórie cien" tabIndex={0} className="relative -mx-1 mt-1 overflow-x-auto px-1">
-          <table className="w-full min-w-[480px] border-collapse border-b border-line text-sm">
+        <BoxTabulky nazov="Tabuľka histórie cien" minSirka={560} className="mt-1">
+          <table className="w-full border-collapse text-left text-[13px]">
             <caption className="sr-only">História cien, najnovšia hore; platná cena je označená</caption>
             <thead>
-              <tr className="whitespace-nowrap text-left text-[13px] font-medium text-ink-2">
-                <th scope="col" className="py-1 pr-2 font-medium">
+              <tr className="whitespace-nowrap">
+                <th scope="col" className={cx(STITOK, 'pl-3.5 pr-2')}>
                   Platí od
                 </th>
-                <th scope="col" className="px-2 py-1 text-right font-medium">
+                <th scope="col" className={cx(STITOK, 'px-2 text-right')}>
                   Nákup
                 </th>
-                <th scope="col" className="px-2 py-1 text-right font-medium">
+                <th scope="col" className={cx(STITOK, 'px-2 text-right')}>
                   Cenník · rabat
                 </th>
-                <th scope="col" className="px-2 py-1 text-right font-medium">
+                <th scope="col" className={cx(STITOK, 'px-2 text-right')}>
                   Predaj
                 </th>
-                <th scope="col" className="py-1 pl-2 font-medium">
+                <th scope="col" className={cx(STITOK, 'pl-2 pr-3.5')}>
                   Zdroj · kto
                 </th>
               </tr>
@@ -294,28 +298,28 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
                 const buduca = c.platnostOd > dnes
                 const v = predajZaznamu(c, p.prirazka)
                 return (
-                  <tr key={c.id} data-cena={c.id} data-platna={platna || undefined} className={cx('border-t border-line', platna && 'bg-accent-soft')}>
-                    <td className="whitespace-nowrap py-2 pr-2 align-top num">
-                      <span className={cx('block', platna && 'font-semibold')}>{fd(c.platnostOd)}</span>
-                      {platna && <span className="text-[13px] font-semibold text-accent">platí teraz</span>}
-                      {buduca && <span className="text-[13px] text-ink-2">začne platiť</span>}
+                  <tr key={c.id} data-cena={c.id} data-platna={platna || undefined} className={cx('border-t border-line-2 first:border-t-0', platna && 'bg-vybrany')}>
+                    <td className="whitespace-nowrap py-2.5 pl-3.5 pr-2 align-top num">
+                      <span className={cx('block', platna ? 'font-extrabold' : 'font-semibold')}>{fd(c.platnostOd)}</span>
+                      {platna && <span className="text-xs font-extrabold text-accent-ink">platí teraz</span>}
+                      {buduca && <span className="text-xs font-bold text-ink-2">začne platiť</span>}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right align-top num">{cenaMj(v.nakupMj)}</td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right align-top num">
+                    <td className="whitespace-nowrap px-2 py-2.5 text-right align-top num">{cenaMj(v.nakupMj)}</td>
+                    <td className="whitespace-nowrap px-2 py-2.5 text-right align-top num">
                       {c.cennikovaCena ? cenaMj(c.cennikovaCena) : '—'}
-                      {textRabatu(c.rabat) && <span className="block text-[13px] text-ink-2">{textRabatu(c.rabat)}</span>}
+                      {textRabatu(c.rabat) && <span className="block text-xs font-medium text-ink-2">{textRabatu(c.rabat)}</span>}
                     </td>
-                    <td className={cx('whitespace-nowrap px-2 py-2 text-right align-top num', platna && 'font-semibold')}>{cenaMj(v.predajMj)}</td>
-                    <td className="py-2 pl-2 align-top">
-                      <span className="block wrap-anywhere">{textZdroja(c)}</span>
-                      <span className="text-[13px] text-ink-2">{c.vytvoril ?? 'systém'}</span>
+                    <td className={cx('whitespace-nowrap px-2 py-2.5 text-right align-top num', platna ? 'font-extrabold' : 'font-semibold')}>{cenaMj(v.predajMj)}</td>
+                    <td className="py-2.5 pl-2 pr-3.5 align-top">
+                      <span className="block font-medium wrap-anywhere">{textZdroja(c)}</span>
+                      <span className="text-xs font-medium text-ink-2">{c.vytvoril ?? 'systém'}</span>
                     </td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
-        </div>
+        </BoxTabulky>
       )}
     </section>
   )

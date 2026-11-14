@@ -7,7 +7,7 @@ import { PoleDatumu } from '@/components/ui/PoleDatumu'
 
 /**
  * Polia formulárov Položiek a cien – polia Konceptu 3 z components/ui (`Pole`, `VyberPola`, `TextovePole`: štítok
- * 14 px nad poľom, box 48 px s rámikom, hláška pri poli s `aria-invalid` a `aria-describedby`) s menami, ktoré
+ * 13 px / 700 nad poľom, box 44 px s rámikom, hláška pri poli s `aria-invalid` a `aria-describedby`) s menami, ktoré
  * používajú formuláre cenníka, a pole dátumu (D. M. RRRR s kalendárom) v tom istom vzhľade.
  */
 
@@ -52,7 +52,7 @@ export function PoleDatumuCennika({ popis, value, onChange, napoveda, chyba, cla
         onNeplatny={onChange}
         chyba={chyba}
         aria-describedby={napoveda ? `${id}-n` : undefined}
-        className="min-h-12 rounded-xl bg-card pl-3.5 ramik-pola"
+        className="min-h-11 rounded-xl bg-card pl-3.5 ramik-pola"
         triedaChyby="shadow-[inset_0_0_0_2px_var(--color-error)]!"
         triedaPola="text-base"
       />
@@ -89,5 +89,8 @@ export function TextCennika({ rows = 2, ...props }: TextCennikaProps) {
   return <TextovePole rows={rows} {...props} />
 }
 
-/** Nadpis bloku v paneli (16 px / 700 – o stupeň menší ako nadpis časti). */
-export const NADPIS_BLOKU = 'text-base font-bold text-ink'
+/** Nadpis bloku v paneli (15 px / 800 – o stupeň menší ako nadpis panela 18 px). */
+export const NADPIS_BLOKU = 'text-[15px] font-extrabold text-ink'
+
+/** Blok panela za linkou (Cena, Obrázok, Údaje, Použitie, Akcie) – oddelené linkou `line-2` ako riadky tabuľky. */
+export const BLOK_PANELA = 'mt-6 border-t border-line-2 pt-5'

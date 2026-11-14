@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
+import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
@@ -35,7 +36,7 @@ import {
 import { FormularUdajov } from './FormularUdajov'
 import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
 import { ObrazokPolozky } from './ObrazokPolozky'
-import { NADPIS_BLOKU } from './polia'
+import { BLOK_PANELA, NADPIS_BLOKU } from './polia'
 import { cisloModulu, nazovModulu, nazovSekcie, textPouzitia, textPouzitiaVZostavach } from './stav'
 
 /** Čo je v paneli: položka (s cieľom focusu) alebo nová položka. */
@@ -167,7 +168,7 @@ function DetailPanela({
         chybaNacitania ? (
           <RiadokStavu hlasenie={{ druh: 'chyba', text: chybaNacitania, akcia: { text: 'Skúsiť znova', onClick: () => void nacitaj() } }} />
         ) : (
-          <p role="status" className="text-sm text-ink-2">
+          <p role="status" className="text-[13px] font-medium text-ink-2">
             Načítava sa položka…
           </p>
         )
@@ -182,7 +183,7 @@ function DetailPanela({
             <h3 id={`${nadpisId}-c`} className={NADPIS_BLOKU}>
               Cena
             </h3>
-            <SuhrnCeny p={p} className="mt-2" />
+            <SuhrnCeny p={p} className="mt-2.5" />
             {upravy && (
               <Rozbalenie
                 nazov={p.rezim === 'bezCeny' ? 'Doplniť cenu' : 'Zmeniť cenu'}
@@ -229,19 +230,19 @@ function DetailPanela({
           )}
           <Pouzitie p={p} detail={detail} />
           {upravy && (
-            <section aria-labelledby={`${nadpisId}-a`} className="mt-8" data-rz="akcie-polozky">
+            <section aria-labelledby={`${nadpisId}-a`} className={BLOK_PANELA} data-rz="akcie-polozky">
               <h3 id={`${nadpisId}-a`} className={NADPIS_BLOKU}>
                 Akcie
               </h3>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void duplikuj()} disabled={hlasenieAkcii?.druh === 'pracuje'}>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => void duplikuj()} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                   Duplikovať
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => void archivuj()} disabled={hlasenieAkcii?.druh === 'pracuje'}>
+                <Button variant="secondary" onClick={() => void archivuj()} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                   {p.aktivna ? 'Archivovať' : 'Obnoviť'}
                 </Button>
                 {p.pouzitaVZakazkach === 0 && p.pouzitaVZostavach === 0 && !mazanie && (
-                  <Button ref={zmazat} variant="quiet" size="sm" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
+                  <Button ref={zmazat} variant="quiet" onClick={() => setMazanie(true)} disabled={hlasenieAkcii?.druh === 'pracuje'}>
                     Zmazať
                   </Button>
                 )}
@@ -263,7 +264,7 @@ function DetailPanela({
                   </Button>
                 </Potvrdenie>
               )}
-              <p className="mt-2 text-[13px] text-ink-2">
+              <p className="mt-2.5 text-[13px] font-medium text-ink-2">
                 Kópia dostane „(kópia)“ v názve, bez kódu a s dnešnou cenou. Archivovaná položka ostane v histórii aj v zákazkách, len sa už neponúka.
                 {p.pouzitaVZakazkach === 0 && p.pouzitaVZostavach === 0
                   ? ' Položku, ktorú nemá žiadna zákazka ani zostava, môžete aj zmazať.'
@@ -274,7 +275,7 @@ function DetailPanela({
               <RiadokStavu hlasenie={hlasenieAkcii} />
             </section>
           )}
-          <p className="mt-6 text-[13px] text-ink-2">
+          <p className="mt-6 border-t border-line-2 pt-4 text-[13px] font-medium text-ink-2">
             Naposledy zmenené {formatujCas(p.zmenene.kedy)}
             {p.zmenene.kto ? ` · ${p.zmenene.kto}` : ''}
           </p>
@@ -284,39 +285,44 @@ function DetailPanela({
   )
 }
 
+/** Zoznam odkazov v boxe (zákazky a zostavy s položkou): riadky s oddeľovačom `line-2`. */
+const ZOZNAM_V_BOXE = 'mt-2 overflow-hidden rounded-card bg-card ramik'
+const RIADOK_V_BOXE = 'border-t border-line-2 first:border-t-0'
+const ODKAZ_V_BOXE = 'flex min-h-11 items-center gap-2 px-3.5 py-1.5 transition-colors duration-150 hover:bg-pas'
+
 /** „Použitá v N zákazkách“ so zoznamom zákaziek (odkaz na detail zákazky). */
 function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCennika | null }) {
   const id = useId()
   const pocet = detail ? Math.max(detail.pouzitaVZakazkach, detail.zakazky.length) : p.pouzitaVZakazkach
   return (
-    <section aria-labelledby={`${id}-p`} className="mt-8" data-rz="pouzitie-polozky">
+    <section aria-labelledby={`${id}-p`} className={BLOK_PANELA} data-rz="pouzitie-polozky">
       <h3 id={`${id}-p`} className={NADPIS_BLOKU}>
         {textPouzitia(pocet)}
       </h3>
       {detail && detail.zakazky.length > 0 && (
-        <ul className="mt-1 flex flex-col">
+        <ul className={ZOZNAM_V_BOXE}>
           {detail.zakazky.map((z) => (
-            <li key={z.id}>
-              <Link href={TRASY.zakazka(z.id)} className="-mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-[15px] hover:bg-card-2">
-                <span className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{z.nazov}</span>
+            <li key={z.id} className={RIADOK_V_BOXE}>
+              <Link href={TRASY.zakazka(z.id)} className={ODKAZ_V_BOXE}>
+                <span className="min-w-0 flex-1 truncate font-bold underline-offset-2 hover:underline">{z.nazov}</span>
                 {z.archivovana && <Chip tone="neutral">archív</Chip>}
-                <span className="shrink-0 text-[13px] text-ink-2 num">verzia {z.poslednaVerzia}</span>
+                <span className="shrink-0 text-[13px] font-medium text-ink-2 num">verzia {z.poslednaVerzia}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {pocet > 0 && <p className="mt-1 text-[13px] text-ink-2">Zmena cenníka zákazky nezmení – ceny v nich ostávajú, kým ich rozpočtár neaktualizuje.</p>}
+      {pocet > 0 && <p className="mt-2 text-[13px] font-medium text-ink-2">Zmena cenníka zákazky nezmení – ceny v nich ostávajú, kým ich rozpočtár neaktualizuje.</p>}
       {(detail ? detail.zostavy.length : p.pouzitaVZostavach) > 0 && (
-        <div data-rz="zostavy-polozky" className="mt-3">
-          <h4 className="text-sm font-semibold text-ink-2">{textPouzitiaVZostavach(detail ? detail.zostavy.length : p.pouzitaVZostavach)}</h4>
+        <div data-rz="zostavy-polozky" className="mt-4">
+          <h4 className="text-[13px] font-bold text-ink-2">{textPouzitiaVZostavach(detail ? detail.zostavy.length : p.pouzitaVZostavach)}</h4>
           {detail && (
-            <ul className="mt-1 flex flex-col">
+            <ul className={ZOZNAM_V_BOXE}>
               {detail.zostavy.map((z) => (
-                <li key={z.id}>
-                  <Link href={`${trasaKonfiguratora(z.modulKod)}?zalozka=zostavy`} className="-mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-[15px] hover:bg-card-2">
-                    <span className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{z.nazov}</span>
-                    <span className="shrink-0 text-[13px] text-ink-2">{nazovModulu(z.modulKod)}</span>
+                <li key={z.id} className={RIADOK_V_BOXE}>
+                  <Link href={`${trasaKonfiguratora(z.modulKod)}?zalozka=zostavy`} className={ODKAZ_V_BOXE}>
+                    <span className="min-w-0 flex-1 truncate font-bold underline-offset-2 hover:underline">{z.nazov}</span>
+                    <span className="shrink-0 text-[13px] font-medium text-ink-2">{nazovModulu(z.modulKod)}</span>
                   </Link>
                 </li>
               ))}
@@ -371,7 +377,7 @@ function UpravaUdajov({ p, kontext, fokusNazov, hlasenie, onHlasenie, onUlozena,
   }
 
   return (
-    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-u`} className="mt-8" data-rz="udaje-polozky">
+    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-u`} className={BLOK_PANELA} data-rz="udaje-polozky">
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
@@ -388,13 +394,12 @@ function UpravaUdajov({ p, kontext, fokusNazov, hlasenie, onHlasenie, onUlozena,
         />
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button type="submit" size="md" disabled={pracuje || !zmenene}>
+        <Button type="submit" variant="secondary" disabled={pracuje || !zmenene}>
           Uložiť zmeny
         </Button>
         {zmenene && (
           <Button
             variant="quiet"
-            size="md"
             onClick={() => {
               setF(povodny)
               setChyby({})
@@ -425,19 +430,19 @@ function UdajeNaCitanie({ p }: { p: PolozkaCennika }) {
     ['Interná poznámka', p.poznamka.trim() || '—'],
   ]
   return (
-    <section aria-labelledby={`${id}-u`} className="mt-8" data-rz="udaje-polozky">
+    <section aria-labelledby={`${id}-u`} className={BLOK_PANELA} data-rz="udaje-polozky">
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
-      <dl className="mt-2 grid gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        {riadky.map(([k, v]) => (
+      <dl className="mt-2.5 grid gap-x-4 overflow-hidden rounded-card bg-card px-3.5 ramik sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        {riadky.map(([k, v], i) => (
           <div key={k} className="contents">
-            <dt className="pt-2 text-[13px] text-ink-2 sm:border-b sm:border-line sm:py-2">{k}</dt>
-            <dd className="whitespace-pre-line border-b border-line pb-2 text-sm sm:py-2">{v}</dd>
+            <dt className={cx('pt-2.5 text-[13px] font-medium text-ink-2 sm:py-2.5', i > 0 && 'border-t border-line-2')}>{k}</dt>
+            <dd className={cx('whitespace-pre-line pb-2.5 font-semibold sm:py-2.5', i > 0 && 'sm:border-t sm:border-line-2')}>{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[13px] text-ink-2">Cenník upravuje administrátor.</p>
+      <p className="mt-3 text-[13px] font-medium text-ink-2">Cenník upravuje administrátor.</p>
     </section>
   )
 }
@@ -497,9 +502,9 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
         kontext={kontext}
         fokusNazov
       />
-      <fieldset className="mt-8">
+      <fieldset className={BLOK_PANELA}>
         <legend className={`${NADPIS_BLOKU} float-left w-full`}>Cena (nepovinné)</legend>
-        <p className="clear-both pt-1 text-[13px] text-ink-2">Bez ceny ju konfigurátor ponúkne označenú „bez ceny“. Cenu viete doplniť aj neskôr.</p>
+        <p className="clear-both pt-1 text-[13px] font-medium text-ink-2">Bez ceny ju konfigurátor ponúkne označenú „bez ceny“. Cenu viete doplniť aj neskôr.</p>
         <PoliaCeny
           f={cena}
           zmen={(z) => {
@@ -513,10 +518,10 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
         />
       </fieldset>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="submit" size="md" disabled={pracuje}>
+        <Button type="submit" disabled={pracuje}>
           Pridať do cenníka
         </Button>
-        <p className="min-w-0 flex-1 basis-48 text-[13px] text-ink-2">Obrázok položky nahráte po jej pridaní.</p>
+        <p className="min-w-0 flex-1 basis-48 text-[13px] font-medium text-ink-2">Obrázok položky nahráte po jej pridaní.</p>
       </div>
       <RiadokStavu hlasenie={hlasenie} />
     </form>

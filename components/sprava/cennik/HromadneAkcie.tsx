@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { klucSekcie } from '@/lib/cennik'
 import { fd, mjL, plural } from '@/lib/kalkulacia/format'
@@ -37,8 +38,10 @@ function textPreskocenych(v: VysledokHromadnejAkcie): string {
 }
 
 /**
- * Hromadné akcie nad vybranými položkami (Admin, Koncept 2 §4): zmena ceny o % (pred potvrdením koľkých položiek sa
- * týka a príklad stará → nová cena), presun do sekcie a archivácia / obnova. Lepkavý pás pod zoznamom.
+ * Hromadné činy nad označenými položkami (Admin): zmena ceny o % (pred potvrdením koľkých položiek sa týka a príklad
+ * stará → nová cena), presun do sekcie a archivácia / obnova. Lepkavý pás dole (box s mäkkým tieňom – pláva nad
+ * tabuľkou ako spodná lišta): vľavo „Vybrané: N položiek“ a Zrušiť výber, vpravo činy; formulár činu sa rozbalí pod
+ * nimi za linkou.
  */
 export function HromadneAkcie({ vybrane, zobrazenie, kontext, onZrusVyber, onHotovo }: HromadneAkcieProps) {
   const id = useId()
@@ -68,23 +71,26 @@ export function HromadneAkcie({ vybrane, zobrazenie, kontext, onZrusVyber, onHot
     <section
       aria-labelledby={`${id}-n`}
       data-rz="hromadne-akcie"
-      className="sticky bottom-3 z-10 mt-4 rounded-card bg-card p-3 ramik-pola md:px-4"
+      className="sticky bottom-4 z-20 mt-4 rounded-card bg-card px-4 py-2.5 tien md:px-5"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 id={`${id}-n`} className="text-[15px] font-semibold text-ink" aria-live="polite">
+        <h2 id={`${id}-n`} className="flex items-center gap-2.5 font-extrabold text-ink" aria-live="polite">
+          <span aria-hidden="true" className="grid size-[22px] place-items-center rounded-[7px] bg-accent text-na-akcente">
+            <Icon name="fajka" size={13} />
+          </span>
           Vybrané: {plural(vybrane.length, 'položka', 'položky', 'položiek')}
         </h2>
-        <Button variant="quiet" size="tight" onClick={onZrusVyber}>
+        <Button variant="quiet" onClick={onZrusVyber}>
           Zrušiť výber
         </Button>
         <div className="flex w-full flex-wrap gap-2 md:ml-auto md:w-auto">
-          <Button variant="secondary" size="sm" aria-expanded={akcia === 'cena'} className={cx(akcia === 'cena' && 'bg-card-2')} onClick={() => setAkcia(akcia === 'cena' ? null : 'cena')}>
+          <Button variant="secondary" aria-expanded={akcia === 'cena'} className={cx(akcia === 'cena' && 'bg-accent-soft text-accent-ink')} onClick={() => setAkcia(akcia === 'cena' ? null : 'cena')}>
             Zmeniť cenu o %
           </Button>
-          <Button variant="secondary" size="sm" aria-expanded={akcia === 'presun'} className={cx(akcia === 'presun' && 'bg-card-2')} onClick={() => setAkcia(akcia === 'presun' ? null : 'presun')}>
+          <Button variant="secondary" aria-expanded={akcia === 'presun'} className={cx(akcia === 'presun' && 'bg-accent-soft text-accent-ink')} onClick={() => setAkcia(akcia === 'presun' ? null : 'presun')}>
             Presunúť do sekcie
           </Button>
-          <Button variant="secondary" size="sm" disabled={pracuje} onClick={() => void archivuj()}>
+          <Button variant="secondary" disabled={pracuje} onClick={() => void archivuj()}>
             {archivovat ? 'Archivovať' : 'Obnoviť'}
           </Button>
         </div>
@@ -118,7 +124,7 @@ function ZmenaCien({ vybrane, dnes, onZrus, onHotovo }: { vybrane: readonly Polo
   }
 
   return (
-    <form noValidate onSubmit={potvrd} aria-label="Zmena ceny o percento" className="mt-3 border-t border-line pt-3" data-rz="zmena-cien">
+    <form noValidate onSubmit={potvrd} aria-label="Zmena ceny o percento" className="-mx-4 mt-2.5 border-t border-line-2 px-4 pb-1.5 pt-4 md:-mx-5 md:px-5" data-rz="zmena-cien">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
         <PoleCennika
           popis="Zmena ceny"
@@ -133,16 +139,16 @@ function ZmenaCien({ vybrane, dnes, onZrus, onHotovo }: { vybrane: readonly Polo
         <PoleDatumuCennika popis="Platí od" value={platnostOd} onChange={setPlatnostOd} />
         <PoleCennika popis="Zdroj (nepovinné)" placeholder="napr. zdraženie 2027" value={zdroj} onChange={(e) => setZdroj(e.currentTarget.value)} />
       </div>
-      <div id={`${id}-nahlad`} role="status" className="mt-3 text-[15px]" data-rz="nahlad-zmeny-cien">
+      <div id={`${id}-nahlad`} role="status" className="mt-3" data-rz="nahlad-zmeny-cien">
         {nahlad.ok ? (
           <>
-            <p className="font-semibold">
+            <p className="font-bold">
               {nahlad.sCenou === 0
                 ? 'Žiadna z vybraných položiek nemá cenu – niet čo zmeniť.'
                 : `Zmení sa cena ${nahlad.sCenou === 1 ? '1 položky' : `${nahlad.sCenou} položiek`}${nahlad.bezCeny > 0 ? `, ${plural(nahlad.bezCeny, 'položka bez ceny sa preskočí', 'položky bez ceny sa preskočia', 'položiek bez ceny sa preskočí')}` : ''}.`}
             </p>
             {nahlad.priklad && (
-              <p className="mt-1 text-ink-2">
+              <p className="mt-1 text-[13px] font-medium text-ink-2">
                 Napríklad {nahlad.priklad.nazov}: {nahlad.priklad.stara.cennikovaCena ? 'cenník' : 'nákup'}{' '}
                 <span className="num">{cenaMj(nahlad.priklad.stara.cennikovaCena ?? nahlad.priklad.stara.nakupMj)}</span> →{' '}
                 <span className="font-semibold text-ink num">{cenaMj(nahlad.priklad.nova.cennikovaCena ?? nahlad.priklad.nova.nakupMj)}</span>, predaj{' '}
@@ -152,7 +158,7 @@ function ZmenaCien({ vybrane, dnes, onZrus, onHotovo }: { vybrane: readonly Polo
             )}
           </>
         ) : (
-          <p className="text-ink-2">Zadajte percento: 5 = zdraženie o 5 %, -3,5 = zlacnenie. Staré ceny ostanú v histórii.</p>
+          <p className="text-[13px] font-medium text-ink-2">Zadajte percento: 5 = zdraženie o 5 %, -3,5 = zlacnenie. Staré ceny ostanú v histórii.</p>
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -189,7 +195,7 @@ function Presun({ vybrane, kontext, onZrus, onHotovo }: { vybrane: readonly Polo
   }
 
   return (
-    <form noValidate onSubmit={presun} aria-label="Presun do sekcie" className="mt-3 border-t border-line pt-3" data-rz="presun-do-sekcie">
+    <form noValidate onSubmit={presun} aria-label="Presun do sekcie" className="-mx-4 mt-2.5 border-t border-line-2 px-4 pb-1.5 pt-4 md:-mx-5 md:px-5" data-rz="presun-do-sekcie">
       <div className="grid gap-3 sm:grid-cols-2">
         <VyberCennika
           popis="Sekcia"
