@@ -198,7 +198,8 @@ test.describe('Admin', () => {
     await expect(panel(page).getByText(`Nová cena je uložená a začne platiť ${fd(buduca)}.`)).toBeVisible()
     await expect(historia(page)).toHaveCount(3)
     await expect(historia(page).first()).toContainText('začne platiť')
-    await expect(historia(page).first()).toContainText('cenník 2027')
+    // zdroj a autor ceny sú druhý riadok záznamu (tabuľka sa zmestí do panela)
+    await expect(historia(page).first().locator('xpath=following-sibling::tr[1]')).toContainText('cenník 2027')
     await expect(historia(page).nth(1)).toHaveAttribute('data-platna', 'true')
     await expect(suhrn).toContainText(`Od ${fd(buduca)} platí nová cena`)
 

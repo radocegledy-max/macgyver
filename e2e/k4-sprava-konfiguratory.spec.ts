@@ -58,7 +58,8 @@ test.describe('Admin', () => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'konfiguratory')
     await expect(tabulkaKonfiguratorov(page).locator('tbody tr')).toHaveCount(18)
-    await overBox(tabulkaKonfiguratorov(page).locator('..'))
+    // box tabuľky (components/ui/Tabulka) – tabuľka je v ňom vo vrstve vodorovného posunu
+    await overBox(page.locator('[data-rz="zoznam-konfiguratorov"]'))
     const okna = riadokKonfiguratora(page, 'okna')
     await expect(okna.locator('td').first()).toHaveText('07')
     await expect(okna.getByRole('link')).toHaveText(/^Okná/)

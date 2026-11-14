@@ -232,7 +232,10 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   // ——— Zákazky: stav Odoslaná; zákazka s položkami sa otvorí na Ponuke (kde pokračovať)
   await otvorZakazky(page)
   const riadok = riadokZakazky(page, nazov)
-  await expect(riadok.locator('[data-rz="popis-zakazky"]')).toHaveText(/ · odoslaná$/)
+  // stav je štítok v riadku (Vzhľad B §4.1), riadok nesie data-stav; popis riadku = číslo · klient
+  await expect(riadok).toHaveAttribute('data-stav', 'odoslane')
+  await expect(riadok.locator('[data-rz="stav-zakazky"]:visible')).toHaveText('odoslaná')
+  await expect(riadok.locator('[data-rz="popis-zakazky"]')).toHaveText(/ · Jana Cestová$/)
   await pockajNaHydrataciu(page)
   await riadok.getByRole('button', { name: new RegExp(`^${nazov}`) }).click()
   await expect(page).toHaveURL(/\/ponuka$/)
