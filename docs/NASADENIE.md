@@ -186,7 +186,7 @@ Služba sa pri páde sama reštartuje (`Restart=always`) a po reštarte servera 
 
 ## 8. Vývoj na tomto serveri
 
-Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`). Pomocníci E2E sú v `e2e/priprava/k4*.ts` (`k4.ts` rám, `k4-kroky12.ts`, `k4-skladanie.ts`, `k4-ponuka.ts`, `k4-sprava.ts`, `k4-nastavenia.ts`).
+Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`). Pomocníci E2E sú v `e2e/priprava/k4*.ts` (`k4.ts` rám, `k4-kroky12.ts`, `k4-skladanie.ts`, `k4-ponuka.ts`, `k4-sprava.ts`, `k4-nastavenia.ts`). Štruktúra rozhrania (`components/ram`, `components/ui`, tokeny v `app/globals.css`, písmo Manrope v `app/pisma`) je v `README.md` v časti „Rozhranie (Vzhľad B)“.
 
 **Pozor – testovacia databáza `DATABASE_URL_TEST` je jedna:** Vitest projekt `databaza` (`*.db.test.ts`, spúšťa ho aj `corepack pnpm test` a kontroly v `scripts/deploy.sh`) ju pred behom vymaže a zmigruje. Nespúšťajte ho súbežne s E2E (ani s `scripts/server/overenie-vydania.sh`) nad tou istou databázou; po ňom znova spustite prípravu E2E – urobí ju každý nový beh Playwrightu (`e2e/priprava/globalna-priprava.ts`: používatelia troch rol, vzorová zákazka, Správa, prihlásenia).
 
