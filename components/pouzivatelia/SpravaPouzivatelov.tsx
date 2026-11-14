@@ -9,11 +9,13 @@ import { VyberPola } from '@/components/ui/Pole'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { ZoznamRiadkov } from '@/components/ui/RiadokZoznamu'
+import { cx } from '@/components/ui/cx'
 import { NAZVY_ROL, ROLY, type Rola } from '@/lib/auth/role'
 import { aktivujPouzivatelaVSprave, deaktivujPouzivatelaVSprave, resetujHesloPouzivatela, zmenRoluPouzivatela, type PouzivatelVSprave } from '@/lib/data/pouzivatelia'
 import { TRASY } from '@/lib/moduly'
 import { obrazovkaSpravy, textPoctuPouzivatelov } from '@/lib/pohlady/sprava'
+import { formatujCas } from '@/lib/store/texty'
+import { TABULKA_S_PONUKOU as T } from '@/components/nastavenia/spolocne'
 import { DocasneHeslo, type ZobrazeneHeslo } from './DocasneHeslo'
 import { NovyPouzivatel } from './NovyPouzivatel'
 import { napovedaRoly, popisPouzivatela, spravaPoAkcii, stitkyPouzivatela, textPotvrdenia, textPrihlasenia, type AkciaPouzivatela } from './texty'
@@ -21,11 +23,12 @@ import { napovedaRoly, popisPouzivatela, spravaPoAkcii, stitkyPouzivatela, textP
 type Potvrdzovana = { druh: AkciaPouzivatela; p: PouzivatelVSprave }
 
 /**
- * Správa · Používatelia (R20, iba Admin; Koncept 3 §4.7): „Nový používateľ“ (jediný hlavný čin → krátky dialóg) a
- * zoznam riadkov – meno so štítkami stavu, pod ním e-mail · rola a posledné prihlásenie. Akcie riadku sú v ponuke ⋯:
- * Zmeniť rolu (dialóg s výberom a dôsledkami), Resetovať heslo, Deaktivovať / Aktivovať (s potvrdením pod riadkom).
- * Dočasné heslo sa ukáže raz nad zoznamom s kopírovaním a upozornením. Poistky (vlastný účet, posledný admin) stráži
- * server; obrazovka ich vysvetlí vopred – vlastný účet nemá v ponuke reset ani deaktiváciu, ale odkaz na Môj účet.
+ * Správa · Používatelia (R20, iba Admin; Vzhľad B §4.7): „Nový používateľ“ (jediný hlavný čin → krátky dialóg) a
+ * tabuľka v boxe – Používateľ (meno so štítkami stavu, pod ním e-mail), Rola (a dvojstupňové overenie), Posledné
+ * prihlásenie, ⋯. Akcie riadku sú v ponuke ⋯: Zmeniť rolu (dialóg s výberom a dôsledkami), Resetovať heslo,
+ * Deaktivovať / Aktivovať (s potvrdením v riadku pod používateľom). Dočasné heslo sa ukáže raz nad tabuľkou
+ * s kopírovaním a upozornením. Poistky (vlastný účet, posledný admin) stráži server; obrazovka ich vysvetlí vopred –
+ * vlastný účet nemá v ponuke reset ani deaktiváciu, ale odkaz na Môj účet. Pod 768 px sú rola a prihlásenie pod menom.
  */
 export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia: PouzivatelVSprave[] }) {
   const [pouzivatelia, setPouzivatelia] = useState(pociatocni)
@@ -61,7 +64,7 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('pouzivatelia')}
         pod={
-          <p className="mt-3 text-sm text-ink-2" data-rz="pocet-pouzivatelov">
+          <p className="mt-2 text-sm font-medium text-ink-2 num" data-rz="pocet-pouzivatelov">
             {textPoctuPouzivatelov(pouzivatelia)}
           </p>
         }
@@ -103,22 +106,40 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
 
       <RiadokStavu hlasenie={hlasenie} className="mt-4 max-w-2xl" />
 
-      <ZoznamRiadkov aria-label="Používatelia" className="mt-4">
-        {pouzivatelia.map((p) => (
-          <RiadokPouzivatela
-            key={p.id}
-            p={p}
-            pracuje={pracuje}
-            potvrdenie={potvrdenie?.p.id === p.id ? potvrdenie.druh : null}
-            onZmenaRoly={() => {
-              setPotvrdenie(null)
-              setZmenaRoly(p)
-            }}
-            onPotvrdenie={(druh) => setPotvrdenie(druh ? { druh, p } : null)}
-            onVykonaj={(druh) => void vykonaj({ druh, p })}
-          />
-        ))}
-      </ZoznamRiadkov>
+      <div className={cx(T.box, 'mt-4')} data-rz="tabulka-pouzivatelov">
+        <table aria-label="Používatelia" className={T.tabulka}>
+          <thead>
+            <tr>
+              <th scope="col" className={T.stlpec}>
+                Používateľ
+              </th>
+              <th scope="col" className={cx(T.stlpec, 'hidden md:table-cell')}>
+                Rola
+              </th>
+              <th scope="col" className={cx(T.stlpec, 'hidden lg:table-cell')}>
+                Posledné prihlásenie
+              </th>
+              <th scope="col" className={cx(T.stlpec, 'w-14')}>
+                <span className="sr-only">Akcie</span>
+              </th>
+            </tr>
+          </thead>
+          {pouzivatelia.map((p) => (
+            <RiadokPouzivatela
+              key={p.id}
+              p={p}
+              pracuje={pracuje}
+              potvrdenie={potvrdenie?.p.id === p.id ? potvrdenie.druh : null}
+              onZmenaRoly={() => {
+                setPotvrdenie(null)
+                setZmenaRoly(p)
+              }}
+              onPotvrdenie={(druh) => setPotvrdenie(druh ? { druh, p } : null)}
+              onVykonaj={(druh) => void vykonaj({ druh, p })}
+            />
+          ))}
+        </table>
+      </div>
 
       {zmenaRoly && (
         <ZmenaRoly
@@ -170,33 +191,52 @@ function RiadokPouzivatela({
       ]
 
   return (
-    <li data-pouzivatel={p.email} data-aktivny={p.aktivny ? 'ano' : 'nie'} className="border-t border-line">
-      <div className="flex items-center gap-3 px-1 py-4">
-        <div className="min-w-0 flex-1">
+    // každý používateľ je vlastná skupina riadkov: riadok s údajmi a pod ním (cez celú šírku) potvrdenie akcie
+    <tbody data-pouzivatel={p.email} data-aktivny={p.aktivny ? 'ano' : 'nie'}>
+      <tr className={cx(!p.aktivny && '[&>td]:bg-pas')}>
+        <td className={cx(T.bunka, !potvrdenie && T.posledny)}>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={p.aktivny ? 'font-semibold text-ink' : 'font-semibold text-ink-2'}>{p.meno}</span>
+            <span className={cx('text-[15px] font-bold', p.aktivny ? 'text-ink' : 'text-ink-2')}>{p.meno}</span>
             {p.ja && <Chip tone="accent">vy</Chip>}
             {stitkyPouzivatela(p).map((s) => (
-              <Chip key={s}>{s}</Chip>
+              <Chip key={s} tone={s === 'deaktivovaný' ? 'neutral' : 'upozornenie'}>
+                {s}
+              </Chip>
             ))}
           </p>
-          <p className="text-sm text-ink-2 [overflow-wrap:anywhere]">{popisPouzivatela(p)}</p>
-          {prihlasenie && <p className="text-sm text-ink-2">{prihlasenie}</p>}
-        </div>
-        <PonukaAkcii nazov={`Ďalšie akcie – ${p.meno}`} polozky={polozky} rz="akcie-pouzivatela" />
-      </div>
+          <p className="text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">
+            <span className="md:hidden">{popisPouzivatela(p)}</span>
+            <span className="hidden md:inline">{p.email}</span>
+          </p>
+          {prihlasenie && <p className="text-sm font-medium text-ink-2 lg:hidden">{prihlasenie}</p>}
+        </td>
+        <td className={cx(T.bunka, 'hidden md:table-cell')}>
+          <span className="block font-semibold text-ink">{NAZVY_ROL[p.rola]}</span>
+          {p.dvojfaktor && <span className="block text-sm font-medium text-ink-2">dvojstupňové overenie</span>}
+        </td>
+        <td className={cx(T.bunka, 'hidden text-sm font-medium text-ink lg:table-cell')}>
+          {p.poslednePrihlasenie ? <span className="whitespace-nowrap num">{formatujCas(p.poslednePrihlasenie)}</span> : <span className="text-ink-2">ešte sa neprihlásil</span>}
+        </td>
+        <td className={cx(T.bunka, !potvrdenie && T.posledny, 'w-14 py-2 pl-0 last:pr-2.5')}>
+          <PonukaAkcii nazov={`Ďalšie akcie – ${p.meno}`} polozky={polozky} rz="akcie-pouzivatela" />
+        </td>
+      </tr>
       {potvrdenie && t && (
-        // Zrušiť aj Esc vrátia focus na ⋯ (ponuka ho tam vrátila pred otvorením potvrdenia)
-        <Potvrdenie otazka={t.otazka} popis={t.popis} onZrus={() => onPotvrdenie(null)} className="mb-4" rz="potvrdenie-pouzivatela">
-          <Button size="md" autoFocus onClick={() => onVykonaj(potvrdenie)}>
-            {t.tlacidlo}
-          </Button>
-          <Button variant="secondary" size="md" onClick={() => onPotvrdenie(null)}>
-            Zrušiť
-          </Button>
-        </Potvrdenie>
+        <tr>
+          <td colSpan={4} className={cx('px-5 pb-4 pt-1', !p.aktivny && 'bg-pas', T.posledny)}>
+            {/* Zrušiť aj Esc vrátia focus na ⋯ (ponuka ho tam vrátila pred otvorením potvrdenia) */}
+            <Potvrdenie otazka={t.otazka} popis={t.popis} onZrus={() => onPotvrdenie(null)} rz="potvrdenie-pouzivatela">
+              <Button size="md" autoFocus onClick={() => onVykonaj(potvrdenie)}>
+                {t.tlacidlo}
+              </Button>
+              <Button variant="secondary" size="md" onClick={() => onPotvrdenie(null)}>
+                Zrušiť
+              </Button>
+            </Potvrdenie>
+          </td>
+        </tr>
       )}
-    </li>
+    </tbody>
   )
 }
 
