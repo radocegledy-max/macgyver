@@ -12,6 +12,7 @@ import { PoleMnozstva } from '@/components/ui/PoleMnozstva'
 import { TABULKA } from '@/components/ui/Tabulka'
 import { Zaskrtnutie } from '@/components/ui/Zaskrtnutie'
 import { cx } from '@/components/ui/cx'
+import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
 import { navrhPolozky } from '@/lib/asistent/pohlad'
 import { jednotkaNovejVymery, jeMjVymery, predajCennika, rovnakaJednotkaVymery } from '@/lib/cennik'
 import type { ObrazokPolozky } from '@/lib/cennik/obrazok'
@@ -281,8 +282,11 @@ function RiadokPolozky({ polozka: p, katalog, ine = false, mimo = null, ciel, po
   const prepniVymery = () => {
     const otvorit = !vymeryOtvorene
     flushSync(() => setVymeryOtvorene(otvorit))
-    // focus na prvú výmeru (alebo odkaz na Výmery)
-    if (otvorit) document.getElementById(idVymer)?.querySelector<HTMLElement>('button, a')?.focus()
+    if (!otvorit) return
+    // celý výber výmer do výhľadu (nad spodnú lištu – scroll-padding) a focus na prvú výmeru (alebo odkaz na Výmery)
+    const vyber = document.getElementById(idVymer)
+    vyber?.scrollIntoView({ block: 'nearest', behavior: jeObmedzenyPohyb() ? 'auto' : 'smooth' })
+    vyber?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true })
   }
 
   const naviaz = (kodVymery: string | null) => {
