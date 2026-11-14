@@ -2,16 +2,19 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { otvorStranku } from './hydratacia.ts'
+import { jeMobil, otvorPanel, zasuvka } from './k4.ts'
 
 /**
- * Pomocníci E2E Správy, účtu a palety v Koncepte 3 (`e2e/k4-sprava-*.spec.ts`, `k4-ucet`, `k4-sprievodca`,
- * `k4-paleta`). Rám a roly sú v `e2e/priprava/k4.ts` (`prihlasenyAko`, `hornaLista`, `ponukaUctu`).
+ * Pomocníci E2E Správy, účtu a palety vo Vzhľade B (`e2e/k4-sprava-*.spec.ts`, `k4-ucet`, `k4-sprievodca`,
+ * `k4-paleta`). Rám a roly sú v `e2e/priprava/k4.ts` (`prihlasenyAko`, `bocnyPanel`, `otvorPanel`, `ponukaUctu`).
+ * Menu Správy je v bočnom paneli (navigácia „Hlavná navigácia“ – skupiny Cenník · Konfigurátory · Firma); pod
+ * 1 024 px v zásuvke, ktorú otvorí `rozbalMenuSpravy`. Obrazovky Správy sú tabuľky a formuláre v boxoch.
  *
  * ```ts
  * test.use(prihlasenyAko('admin'))
  * test('…', async ({ page }) => {
  *   await otvorSpravu(page, 'dodavatelia')            // /sprava/dodavatelia a nadpis h1
- *   await prejdiVMenuSpravy(page, 'Používatelia')     // menu Správy (na mobile cez tlačidlo „Správa: …“)
+ *   await prejdiVMenuSpravy(page, 'Používatelia')     // menu Správy v bočnom paneli (na mobile cez zásuvku)
  *   await expect(panelSpravy(page)).toBeVisible()      // otvorený panel (Dialog vzhlad="panel")
  * })
  * ```
@@ -38,21 +41,22 @@ export async function otvorSpravu(page: Page, kluc: KlucSpravyE2e, parametre = '
   await expect(page.getByRole('heading', { level: 1, name: NADPISY_SPRAVY[kluc], exact: true })).toBeVisible()
 }
 
-/** Menu Správy (`nav` „Správa“). */
+/**
+ * Menu Správy – navigácia „Hlavná navigácia“ v bočnom paneli (Zákazky, Správa a obrazovky Správy v skupinách
+ * `list` „Cenník“ / „Konfigurátory“ / „Firma“). Pod 1 024 px je v zásuvke – vidno ju až po `rozbalMenuSpravy`.
+ */
 export function menuSpravy(page: Page): Locator {
-  return page.getByRole('navigation', { name: 'Správa' })
+  return page.getByRole('navigation', { name: 'Hlavná navigácia' })
 }
 
-/** Na úzkej obrazovke je menu zbalené pod tlačidlom „Správa: …“ – rozbalí ho (široká obrazovka nič nerobí). */
+/** Pod 1 024 px otvorí zásuvku s menu Správy (bočný panel), ak ešte nie je otvorená; na šírke nič nerobí. */
 export async function rozbalMenuSpravy(page: Page): Promise<void> {
-  const tlacidlo = menuSpravy(page).getByRole('button', { name: /^Správa:/ })
-  if (await tlacidlo.isVisible()) {
-    if ((await tlacidlo.getAttribute('aria-expanded')) !== 'true') await tlacidlo.click()
-    await expect(tlacidlo).toHaveAttribute('aria-expanded', 'true')
-  }
+  if (!jeMobil(page)) return
+  if ((await zasuvka(page).count()) === 0) await otvorPanel(page)
+  await expect(menuSpravy(page)).toBeVisible()
 }
 
-/** Prejde na obrazovku Správy cez menu (na mobile ho najprv rozbalí) a počká na jej nadpis. */
+/** Prejde na obrazovku Správy cez menu v bočnom paneli (na mobile cez zásuvku) a počká na jej nadpis. */
 export async function prejdiVMenuSpravy(page: Page, nazov: (typeof NADPISY_SPRAVY)[KlucSpravyE2e]): Promise<void> {
   await rozbalMenuSpravy(page)
   await menuSpravy(page).getByRole('link', { name: nazov, exact: true }).click()
