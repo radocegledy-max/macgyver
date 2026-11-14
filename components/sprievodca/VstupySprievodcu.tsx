@@ -28,18 +28,18 @@ export type VstupySprievodcuProps = {
 }
 
 /**
- * Vstupy sprievodcu v jednom stĺpci (Koncept 3 §4.8): hneď viditeľné sú iba povinné polia – typ objektu, rozsah,
+ * Vstupy sprievodcu v boxe formulára (Vzhľad B §4.8): hneď viditeľné sú iba povinné polia – typ objektu, rozsah,
  * plocha a štandard; typ, rozsah a štandard majú pod poľom návrhy na klik (tlačidlá s `aria-pressed`, vyplnia text,
  * ktorý sa dá prepísať) a `datalist` (R35). Ostatné (výška, počty miestností, rozpočet klienta, termín, poznámka,
- * PDF výkres) sú pod tichým „Ďalšie údaje (nepovinné)“. Polia sú `components/ui/Pole` (štítok nad poľom, 48 px, chyba
+ * PDF výkres) sú pod tichým „Ďalšie údaje (nepovinné)“ za linkou. Polia sú `components/ui/Pole` (štítok nad poľom, 44 px, chyba
  * rámikom a hláškou pod poľom – `aria-invalid`, `aria-describedby`); termín je pole dátumu D. M. RRRR s kalendárom,
  * PDF výber súboru po slovensky. Háčiky `data-w="<pole>"` (focus na prvé chybné pole, testy).
  */
 export function VstupySprievodcu({ formular, chyby, chybaSuboru, nazovPdf, onZmena, onPdf, dalsieOtvorene, onDalsie }: VstupySprievodcuProps) {
   const idPdf = useId()
   return (
-    <div className="mt-8">
-      <div className="flex flex-col gap-6">
+    <div>
+      <div className="flex flex-col gap-6 px-5 py-5">
         {HLAVNE.map((p) => (
           <PoleVstupu key={p.kluc} def={p} hodnota={formular[p.kluc]} chyba={chyby[p.kluc] ?? null} onZmena={(v) => onZmena(p.kluc, v)} />
         ))}
@@ -50,8 +50,9 @@ export function VstupySprievodcu({ formular, chyby, chybaSuboru, nazovPdf, onZme
         otvorene={dalsieOtvorene}
         onPrepni={onDalsie}
         rz="dalsie-udaje"
-        className="mt-6"
-        triedaObsahu="pt-4"
+        className="border-t border-line-2 px-3 py-1.5"
+        triedaTlacidla="text-[14px] text-ink hover:text-ink"
+        triedaObsahu="px-2 pb-4 pt-3"
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
           {DALSIE.map((p) => (
@@ -89,7 +90,7 @@ export function VstupySprievodcu({ formular, chyby, chybaSuboru, nazovPdf, onZme
             </span>
           )}
         </div>
-        <p id={ID_UPOZORNENIA_AI} className="mt-3 text-sm text-ink-2">
+        <p id={ID_UPOZORNENIA_AI} className="mt-3 text-sm font-medium text-ink-2">
           Poznámka a PDF výkres sa posielajú AI asistentovi – neuvádzajte meno, adresu ani kontakty klienta.
         </p>
       </Rozbalenie>
@@ -113,7 +114,7 @@ function PoleVstupu({ def, hodnota, chyba, onZmena }: { def: DefiniciaPola; hodn
           onChange={onZmena}
           onNeplatny={onZmena}
           chyba={chyba}
-          className="min-h-12 rounded-xl bg-card pl-3.5 ramik-pola"
+          className="min-h-11 rounded-xl bg-card pl-3 ramik-pola"
           triedaChyby="shadow-[inset_0_0_0_2px_var(--color-error)]!"
           triedaPola="text-base num"
         />
@@ -168,8 +169,8 @@ function Navrhy({ def, hodnota, onZmena }: { def: DefiniciaPola; hodnota: string
           aria-pressed={m === zvoleny}
           onClick={() => onZmena(m)}
           className={cx(
-            'inline-flex min-h-11 items-center rounded-xl px-3.5 text-[15px] font-medium transition-colors duration-150',
-            m === zvoleny ? 'bg-accent-soft text-accent-ink ramik-vybrany' : 'bg-card text-ink-2 ramik-pola hover:bg-card-2 hover:text-ink',
+            'inline-flex min-h-11 items-center rounded-xl px-3.5 text-[14px] font-bold transition-colors duration-150',
+            m === zvoleny ? 'bg-vybrany text-accent-ink ramik-vybrany' : 'bg-card text-ink-2 ramik-pola hover:bg-card-2 hover:text-ink',
           )}
         >
           {m}
