@@ -22,7 +22,7 @@ import { formatujCas } from '@/lib/store/texty'
 export type DruhZmeny = { kluc: string; nazov: string; skupina: string; operacia: string; operacie?: readonly string[] }
 
 /** Operácie rozpočtu zákazky (položky, sekcie, výmery, konfigurátory zákazky, DPH). */
-const OPERACIE_ROZPOCTU = ['polozka.', 'sekcia.', 'vymera.', 'modul.', 'rozpocet.'] as const
+const OPERACIE_ROZPOCTU = ['polozka.', 'sekcia.', 'vymera.', 'modul.', 'rozpocet.', 'konfig.', 'miestnost.'] as const
 
 /**
  * Druhy zmien vo filtri: celý rozpočet zákazky jedným druhom aj po častiach (položky, sekcie, výmery …), zákazky,
@@ -34,6 +34,8 @@ export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
   { kluc: 'sekcie-rozpoctu', nazov: 'Sekcie', skupina: 'Rozpočet zákazky', operacia: 'sekcia.' },
   { kluc: 'vymery', nazov: 'Výmery', skupina: 'Rozpočet zákazky', operacia: 'vymera.' },
   { kluc: 'moduly', nazov: 'Konfigurátory zákazky', skupina: 'Rozpočet zákazky', operacia: 'modul.' },
+  { kluc: 'volby', nazov: 'Voľby v konfigurátoroch', skupina: 'Rozpočet zákazky', operacia: 'konfig.' },
+  { kluc: 'miestnosti-zakazky', nazov: 'Miestnosti zákazky', skupina: 'Rozpočet zákazky', operacia: 'miestnost.' },
   { kluc: 'dph', nazov: 'DPH zákazky', skupina: 'Rozpočet zákazky', operacia: 'rozpocet.' },
   { kluc: 'zakazky', nazov: 'Zákazky a ich údaje', skupina: 'Zákazky', operacia: 'zakazka.' },
   { kluc: 'verzie', nazov: 'Verzie a odoslanie', skupina: 'Zákazky', operacia: 'verzia.' },
@@ -44,6 +46,7 @@ export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
   { kluc: 'miestnosti', nazov: 'Miestnosti', skupina: 'Správa', operacia: 'sablonaMiestnosti.' },
   { kluc: 'konfiguratory', nazov: 'Nastavenia konfigurátorov', skupina: 'Správa', operacia: 'konfigurator.' },
   { kluc: 'zostavy', nazov: 'Zostavy konfigurátorov', skupina: 'Správa', operacia: 'zostava.' },
+  { kluc: 'definicie', nazov: 'Dlaždice a voľby konfigurátorov', skupina: 'Správa', operacia: 'definicia.' },
   { kluc: 'nastavenia', nazov: 'Firma, ponuka a AI', skupina: 'Správa', operacia: 'nastavenia.' },
   { kluc: 'pouzivatelia', nazov: 'Používatelia', skupina: 'Používatelia', operacia: 'pouzivatel.' },
   { kluc: 'naplnenie', nazov: 'Naplnenie Správy zo vzoru', skupina: 'Systém', operacia: 'sprava.' },
@@ -88,6 +91,10 @@ const OPERACIE: Record<string, string> = {
   'vymera.uprav': 'Upravená výmera',
   'vymera.odstran': 'Odstránená výmera',
   'modul.uprav': 'Upravený konfigurátor zákazky',
+  'konfig.nastav': 'Voľby v konfigurátore',
+  'miestnost.pridaj': 'Pridaná miestnosť',
+  'miestnost.uprav': 'Upravená miestnosť',
+  'miestnost.odstran': 'Odstránená miestnosť',
   'rozpocet.uprav': 'Zmenená DPH zákazky',
   'cennik.zaloz': 'Nová položka cenníka',
   'cennik.uprav': 'Upravená položka cenníka',
@@ -122,6 +129,8 @@ const OPERACIE: Record<string, string> = {
   'zostava.duplikuj': 'Kópia zostavy',
   'zostava.zorad': 'Poradie zostáv',
   'zostava.zmaz': 'Zmazaná zostava',
+  'definicia.uloz': 'Upravené dlaždice a voľby',
+  'definicia.zoZakazky': 'Uložené do Správy zo zákazky',
   'nastavenia.firma': 'Údaje firmy',
   'nastavenia.logo': 'Logo firmy',
   'nastavenia.rozpocty': 'Nastavenia rozpočtov',
@@ -152,6 +161,9 @@ const ENTITY: Record<string, string> = {
   sablona_miestnosti: 'miestnosť',
   nastavenie_modulu: 'nastavenie konfigurátora',
   zostava: 'zostava',
+  konfigurator_definicia: 'dlaždice a voľby',
+  konfig: 'voľby v konfigurátore',
+  miestnost: 'miestnosť zákazky',
   nastavenia: 'nastavenia',
   pouzivatel: 'používateľ',
 }
@@ -232,10 +244,35 @@ const POLIA_SPRAVY: Record<string, string> = {
   staraCenaMesiacov: 'Upozornenie na starú cenu',
   predvolenyRabat: 'Predvolený rabat',
   polozky: 'Položky zostavy',
+  // šablóna miestností a miestnosti zákazky (docs/KONFIGURATOR-DYNAMICKY.md §2.2)
+  dlzka: 'Dĺžka',
+  sirka: 'Šírka',
+  vyska: 'Výška',
+  dvere: 'Dvere',
+  okna: 'Okná',
+  znacky: 'Značky',
+  vNovejZakazke: 'V novej zákazke',
+  vypocetMiestnosti: 'Výpočet plôch',
+  // voľby konfigurátora v zákazke (audit po častiach)
+  dlazdica: 'Dlaždica',
+  vlastneVolby: 'Vlastné voľby',
+  vlastnaDlazdica: 'Vlastná práca',
+  prepisCeny: 'Cena upravená v zákazke',
+  definiciaId: 'Podoba konfigurátora',
+}
+
+/** Časti definície konfigurátora v histórii (`pole` = `dlazdica:<id>`, `krok:<id>` …). */
+const CASTI_DEFINICIE: Record<string, string> = {
+  dlazdica: 'Dlaždica',
+  krok: 'Krok',
+  rychlyStart: 'Rýchly štart',
+  texty: 'Texty v názvoch riadkov',
+  poradie: 'Poradie krokov a rýchlych štartov',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
 export function popisPola(entita: string, pole: string): string {
+  if (entita === 'konfigurator_definicia') return CASTI_DEFINICIE[pole.split(':')[0] as string] ?? 'Časť definície'
   if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov') return nazovPola(pole)
   return POLIA_SPRAVY[pole] ?? nazovPola(pole)
 }
@@ -322,6 +359,12 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
     const nazvy = x.map((p) => (p && typeof p === 'object' && typeof (p as { nazov?: unknown }).nazov === 'string' ? (p as { nazov: string }).nazov : '?'))
     return skrat(`${plural(x.length, 'položka', 'položky', 'položiek')}: ${nazvy.join(', ')}`)
   }
+  if (entita === 'konfigurator_definicia') return textCastiDefinicie(pole, x)
+  if (entita === 'konfig') return textVolieb(pole, x)
+  if (pole === 'definiciaId' && typeof x === 'string') return 'iná podoba (revízia)'
+  if ((pole === 'dlzka' || pole === 'sirka' || pole === 'vyska') && jeCislo(x)) return `${fcislo(x, 0, 3)} m`
+  if (pole === 'znacky' && Array.isArray(x)) return x.length ? skrat(x.join(', ')) : 'bez značiek'
+  if (pole === 'vypocetMiestnosti' && x && typeof x === 'object' && !Array.isArray(x)) return textVypoctu(x as Record<string, unknown>)
   if (pole === 'modulKod' && typeof x === 'string') return modulPodlaKodu(x)?.nazov ?? x
   if (pole === 'mj' && typeof x === 'string') return mjL(x)
   if (jeCislo(x)) {
@@ -335,11 +378,88 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
   return skrat(String(x))
 }
 
+/** Časť definície konfigurátora v histórii: názov dlaždice, kroku či štartu s krátkym súhrnom (nie celé dáta). */
+function textCastiDefinicie(pole: string, x: unknown): string {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return skrat(String(x))
+  const o = x as Record<string, unknown>
+  const pocet = (k: string, a: string, b: string, c: string) => (Array.isArray(o[k]) ? plural((o[k] as unknown[]).length, a, b, c) : null)
+  if (pole.startsWith('dlazdica:')) return skrat([o.nazov, pocet('parametre', 'parameter', 'parametre', 'parametrov'), pocet('sucasti', 'súčasť', 'súčasti', 'súčastí')].filter(Boolean).join(' · '))
+  if (pole.startsWith('krok:')) return skrat([o.nazov, pocet('dlazdice', 'dlaždica', 'dlaždice', 'dlaždíc'), pocet('odporucania', 'odporúčanie', 'odporúčania', 'odporúčaní')].filter(Boolean).join(' · '))
+  if (pole.startsWith('rychlyStart:')) return skrat([o.nazov, pocet('vyskyty', 'výskyt', 'výskyty', 'výskytov')].filter(Boolean).join(' · '))
+  if (pole === 'poradie') return [pocet('kroky', 'krok', 'kroky', 'krokov'), pocet('rychleStarty', 'rýchly štart', 'rýchle štarty', 'rýchlych štartov')].filter(Boolean).join(', ')
+  if (pole === 'texty') return skrat([o.vsetkyMiestnosti, o.vlastneMnozstvo, o.bezMiestnosti].filter((t) => typeof t === 'string').join(' · '))
+  return 'zmenené'
+}
+
+/** Polia časti definície – čo sa v nej zmenilo („Dlaždica – parametre a voľby“). */
+const POLIA_DEFINICIE: Record<string, string> = {
+  nazov: 'názov',
+  ikona: 'ikona',
+  mj: 'jednotka',
+  sekcia: 'sekcia',
+  nazovHlavnej: 'hlavný riadok',
+  mnozstvo: 'množstvo',
+  cena: 'cena',
+  parametre: 'parametre a voľby',
+  sucasti: 'súčasti',
+  nazovRiadku: 'názov riadku',
+  opakovanie: 'viac výskytov',
+  skupinaMiestnosti: 'skupina miestností',
+  odpocty: 'odpočty',
+  navrhMnozstva: 'návrh množstva',
+  novyVyskyt: 'ďalší výskyt',
+  otazka: 'otázka',
+  dlazdice: 'dlaždice',
+  detaily: 'detaily',
+  odporucania: 'odporúčania',
+  vlastnaPraca: 'vlastná práca',
+  vyskyty: 'výskyty',
+  kroky: 'poradie krokov',
+  rychleStarty: 'poradie rýchlych štartov',
+  vsetkyMiestnosti: 'všetky miestnosti',
+  vlastneMnozstvo: 'vlastné množstvo',
+  bezMiestnosti: 'bez miestnosti',
+}
+
+/** Zmenené polia časti definície (obe hodnoty objekty), ľudsky; inak prázdne. */
+export function zmeneneVCasti(stara: unknown, nova: unknown): string[] {
+  if (!stara || !nova || typeof stara !== 'object' || typeof nova !== 'object' || Array.isArray(stara) || Array.isArray(nova)) return []
+  const a = stara as Record<string, unknown>
+  const b = nova as Record<string, unknown>
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((k) => k !== 'id' && JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null))
+    .map((k) => POLIA_DEFINICIE[k] ?? 'iné')
+}
+
+/** Voľby konfigurátora zákazky v histórii (stav dlaždice, vlastná voľba, prepis ceny, snímka ceny). */
+function textVolieb(pole: string, x: unknown): string {
+  if (pole === 'definiciaId') return typeof x === 'string' ? 'pripnutá podoba' : '—'
+  if (!x || typeof x !== 'object') return skrat(String(x))
+  const o = x as Record<string, unknown>
+  if (pole === 'dlazdica') {
+    const n = Array.isArray(o.vyskyty) ? o.vyskyty.length : 0
+    return `${o.zapnuta ? 'zapnutá' : 'vypnutá'} · ${plural(n, 'výskyt', 'výskyty', 'výskytov')}`
+  }
+  if (pole === 'vlastneVolby' && Array.isArray(x)) return skrat(x.map((v) => (v && typeof v === 'object' ? String((v as { nazov?: unknown }).nazov ?? '?') : '?')).join(', '))
+  if (pole === 'vlastnaDlazdica') return typeof o.nazov === 'string' ? skrat(o.nazov) : 'vlastná práca'
+  if (pole === 'prepisCeny') return `${cena(o.predajMj) ?? '—'}${cena(o.nakupMj) ? ` (nákup ${cena(o.nakupMj)})` : ''}`
+  if (pole === 'cena') return textCeny(o)
+  return 'zmenené'
+}
+
+/** Výpočet plôch miestností (Správa): „dvere 1,6 m², okno 1,8 m², výška 2,6 m“. */
+function textVypoctu(o: Record<string, unknown>): string {
+  const c = (k: string, j: string) => (jeCislo(o[k]) ? `${fcislo(o[k] as string, 0, 3)} ${j}` : '?')
+  return `dvere ${c('plochaDveri', 'm²')}, okno ${c('plochaOkna', 'm²')}, šírka dverí ${c('sirkaDveri', 'm')}, výška dverí ${c('vyskaDveri', 'm')}, výška miestnosti ${c('vyskaMiestnosti', 'm')}`
+}
+
 /** Názov z objektu založenia / zmazania (predmet položky, názov, značka, kód). */
 function predmetZObjektu(x: unknown): string | null {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null
   const o = x as Record<string, unknown>
   // miestnosť: „1.01 Chodba“
+  // nová revízia definície: „Stavba – práca · revízia 2“
+  if (typeof o.revizia === 'number' && typeof o.modulKod === 'string') return `${modulPodlaKodu(o.modulKod)?.nazov ?? o.modulKod} · revízia ${o.revizia}`
   if (typeof o.kod === 'string' && o.kod && !('mj' in o) && !('modulKod' in o)) return skrat([o.kod, o.nazov].filter((x) => typeof x === 'string' && x).join(' '))
   for (const k of ['predmet', 'znacka', 'nazov', 'meno']) {
     const h = o[k]
@@ -367,6 +487,9 @@ export function predmetZaznamu(
   if (z.pole === 'nazov' && typeof z.nova === 'string' && z.entita !== 'zakazka') return z.nova
   if (z.entita === 'merna_jednotka' || z.entita === 'vymera') return z.entitaId
   if (z.entita === 'nastavenie_modulu' || z.entita === 'modul') return modulPodlaKodu(z.entitaId)?.nazov ?? z.entitaId
+  // voľby zákazky: iba konfigurátor (kľúč za lomkou je interný)
+  if (z.entita === 'konfig') return modulPodlaKodu(z.entitaId.split('/')[0] as string)?.nazov ?? 'konfigurátor'
+  if (z.entita === 'miestnost') return z.entitaId
   return null
 }
 
@@ -389,12 +512,15 @@ const HLAVNA_ENTITA: Record<string, string> = {
   sablonaSekcie: 'sablona_sekcie',
   sablonaMiestnosti: 'sablona_miestnosti',
   konfigurator: 'nastavenie_modulu',
+  definicia: 'konfigurator_definicia',
+  konfig: 'konfig',
+  miestnost: 'miestnost',
   nastavenia: 'nastavenia',
   pouzivatel: 'pouzivatel',
 }
 
 /** Entity zákazky – bez zákazky v zázname (zákazka bola zmazaná) sa to povie, nie „Správa“. */
-const ENTITY_ZAKAZKY = new Set(['zakazka', 'zakazka_klient', 'verzia', 'modul', 'sekcia', 'polozka', 'vymera'])
+const ENTITY_ZAKAZKY = new Set(['zakazka', 'zakazka_klient', 'verzia', 'modul', 'sekcia', 'polozka', 'vymera', 'konfig', 'miestnost'])
 
 const velke = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
 
@@ -435,6 +561,14 @@ export type RiadokHistorie = {
 
 const ZDROJE: Record<ZaznamHistorie['zdroj'], string | null> = { rucne: null, ai: 'AI', import: 'import', system: 'systém' }
 
+/** Pole riadku: pri časti definície aj čo sa v nej zmenilo („Dlaždica – parametre a voľby“). */
+function popisPolaZaznamu(z: ZaznamHistorie): string {
+  const pole = popisPola(z.entita, z.pole as string)
+  if (z.entita !== 'konfigurator_definicia') return pole
+  const zmenene = [...new Set(zmeneneVCasti(z.stara, z.nova))]
+  return zmenene.length ? `${pole} – ${zmenene.join(', ')}` : pole
+}
+
 /** Záznam AuditLogu → riadok histórie na zobrazenie. */
 export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, string>> = {}): RiadokHistorie {
   const zalozenie = z.pole === null
@@ -455,7 +589,7 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
         : null,
     co: popisOperacie(z),
     predmet: predmetRiadku(z, mena),
-    pole: zalozenie ? null : popisPola(z.entita, z.pole as string),
+    pole: zalozenie ? null : popisPolaZaznamu(z),
     stara: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.stara, mena),
     nova: zalozenie ? null : hodnotaHistorie(z.entita, z.pole, z.nova, mena),
   }

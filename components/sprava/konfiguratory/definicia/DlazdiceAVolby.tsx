@@ -1,0 +1,373 @@
+'use client'
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
+import { Button } from '@/components/ui/Button'
+import { Icon } from '@/components/ui/Icon'
+import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
+import { PataFormulara } from '@/components/ui/PataFormulara'
+import { Pole } from '@/components/ui/Pole'
+import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import type { DataDefinicieSpravy, PolozkaDefinicieSpravy } from '@/lib/data/sprava/definicie'
+import { plural } from '@/lib/kalkulacia/format'
+import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
+import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
+import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
+import { odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
+import { formatujCas } from '@/lib/store/texty'
+import { useStavZoServera } from '../../useStavZoServera'
+import { KartaDlazdice, KartaVlastnejPrace } from './KartaDlazdice'
+import { PoskytovatelEditora, useEditor, type KontextEditora, type VysledokUlozenia } from './kontext'
+import { PanelDlazdice, type CielDlazdice } from './PanelDlazdice'
+import { PanelKroku, type CielKroku } from './PanelKroku'
+import { TlacidlaRiadku } from './prvky'
+import { PanelRychlehoStartu, RychleStartyEditora } from './RychleStarty'
+
+type Panel = { druh: 'krok'; ciel: CielKroku } | { druh: 'dlazdica'; ciel: CielDlazdice } | { druh: 'start'; id: Id | null }
+
+/**
+ * Správa → Konfigurátory → konfigurátor → **Dlaždice a voľby** (docs/KONFIGURATOR-DYNAMICKY.md §7, iba Admin): celý
+ * konfigurátor ako ho uvidí rozpočtár – kroky s otázkou a kartami dlaždíc (cena ako v zákazke), detaily a odporúčania,
+ * rýchle štarty s počtom a sumou, texty v názvoch. Klik otvorí panel (krok, dlaždica, rýchly štart); poradie
+ * a odstránenie sa uložia hneď (oznam s Vrátiť). Ceny sú na čítanie – upravujú sa v cenníku.
+ *
+ * Ukladá sa vždy celá definícia (`ulozDefiniciu`) za sebou s verziou riadku nastavenia; revíziu, ktorú používa
+ * zákazka, server nemení – vznikne nová (zákazky ostávajú na svojej).
+ */
+export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDefinicieSpravy; nazovModulu: string }) {
+  const router = useRouter()
+  const [stav, setStav] = useStavZoServera(zoServera)
+  const [extra, setExtra] = useState<{ polozky: Record<string, PolozkaDefinicieSpravy>; ceny: Record<string, SnimkaCeny> }>({ polozky: {}, ceny: {} })
+  const [oznam, setOznam] = useState<Hlasenie | null>(null)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const verzia = useRef(stav.verziaRiadku)
+  const fronta = useRef<Promise<void>>(Promise.resolve())
+  const fokus = useRef<string | null>(null)
+  const ulozRef = useRef<KontextEditora['uloz'] | null>(null)
+  const nastavFokus = useCallback((x: string) => {
+    fokus.current = x
+  }, [])
+
+  useEffect(() => {
+    verzia.current = zoServera.verziaRiadku
+  }, [zoServera.verziaRiadku])
+
+  const uloz = useCallback(
+    (def: DefiniciaKonfiguratora, moznosti: { oznam?: string; vratit?: DefiniciaKonfiguratora } = {}): Promise<VysledokUlozenia> =>
+      new Promise((resolve) => {
+        fronta.current = fronta.current.then(async () => {
+          let v: Awaited<ReturnType<typeof ulozDefiniciu>>
+          try {
+            v = await ulozDefiniciu(stav.modulKod, def, verzia.current ?? undefined)
+          } catch {
+            v = { ok: false, dovod: 'chyba', sprava: 'Uloženie sa nepodarilo. Skontrolujte pripojenie a skúste to znova.' }
+          }
+          if (!v.ok) {
+            const konflikt = v.dovod === 'konflikt'
+            setOznam({ druh: 'chyba', text: v.sprava, akcia: konflikt ? { text: 'Načítať znova', onClick: () => router.refresh() } : undefined })
+            return resolve({ ok: false, sprava: v.sprava, konflikt })
+          }
+          verzia.current = v.verziaRiadku
+          setStav((s) => ({ ...s, definicia: v.definicia, definiciaId: v.definiciaId, revizia: v.revizia, verziaRiadku: v.verziaRiadku, zmenene: v.zmenene, pouziva: v.novaRevizia ? 0 : s.pouziva }))
+          if (moznosti.oznam) {
+            const vratit = moznosti.vratit
+            setOznam({
+              druh: 'ok',
+              text: `${moznosti.oznam}${v.novaRevizia ? ' Existujúce zákazky si nechali pôvodnú podobu.' : ''}`,
+              akcia: vratit ? { text: 'Vrátiť', onClick: () => void ulozRef.current?.(vratit, { oznam: 'Zmena je vrátená.' }) } : undefined,
+            })
+          }
+          resolve({ ok: true, varovania: v.varovania, zmeny: v.zmeny, novaRevizia: v.novaRevizia })
+        })
+      }),
+    [router, setStav, stav.modulKod],
+  )
+
+  useEffect(() => {
+    ulozRef.current = uloz
+  }, [uloz])
+
+  // ceny na kartách (engine) – iba pri zmene definície alebo cien, nie pri každom písaní
+  const cenyDlazdic = useMemo(() => {
+    const out = new Map<string, CenaNahladu>()
+    if (!stav.definicia) return out
+    const ceny = { ...extra.ceny, ...stav.ceny }
+    for (const { dlazdica } of vsetkyDlazdice(stav.definicia)) out.set(dlazdica.id, cenaDlazdice(dlazdica, { ceny, prirazka: stav.prirazka, texty: stav.definicia.texty }))
+    return out
+  }, [stav.definicia, stav.ceny, stav.prirazka, extra.ceny])
+
+  // po posune kroku alebo dlaždice ostane focus na tom istom tlačidle (riadok sa v DOM presunul)
+  useLayoutEffect(() => {
+    const f = fokus.current
+    if (!f) return
+    fokus.current = null
+    document.querySelector<HTMLElement>(f)?.focus()
+  }, [stav.definicia])
+
+  if (!stav.definicia) {
+    return (
+      <BoxCasti nadpis="Dlaždice a voľby" data-rz="bez-definicie">
+        <TeloBoxu>
+          <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
+          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby má zatiaľ konfigurátor 01 Stavba – práca. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
+        </TeloBoxu>
+      </BoxCasti>
+    )
+  }
+  const def = stav.definicia
+  const kontext: KontextEditora = {
+    kod: stav.modulKod,
+    nazovModulu,
+    data: stav,
+    definicia: def,
+    polozky: { ...extra.polozky, ...stav.polozky },
+    ceny: { ...extra.ceny, ...stav.ceny },
+    pridajPolozky: (polozky, ceny) => setExtra((e) => ({ polozky: { ...e.polozky, ...polozky }, ceny: { ...e.ceny, ...ceny } })),
+    uloz,
+  }
+
+  const posunKroku = async (k: Krok, smer: -1 | 1) => {
+    const novy = posunKrok(def, k.id, smer)
+    if (!novy) return
+    nastavFokus(`[data-krok-id="${k.id}"] [data-smer="${smer < 0 ? 'hore' : 'dole'}"]`)
+    const predtym = def
+    setStav((s) => ({ ...s, definicia: novy }))
+    const v = await uloz(novy, { oznam: `Krok „${k.nazov}“ je ${smer < 0 ? 'vyššie' : 'nižšie'}.` })
+    if (!v.ok) setStav((s) => ({ ...s, definicia: predtym }))
+  }
+
+  return (
+    <PoskytovatelEditora hodnota={kontext}>
+      <div data-rz="dlazdice-a-volby">
+        <p className="text-[13px] font-medium text-ink-2" data-rz="naposledy-zmenene">
+          {stav.zmenene ? `Naposledy zmenené ${formatujCas(stav.zmenene.kedy)}${stav.zmenene.kto ? ` · ${stav.zmenene.kto}` : ''}` : 'Zatiaľ bez zmien'} (revízia {stav.revizia}).{' '}
+          {stav.pouziva > 0
+            ? `Túto podobu používa ${plural(stav.pouziva, 'zákazka', 'zákazky', 'zákaziek')} – zmena platí pre nové, tie si nechajú svoju.`
+            : 'Zmena platí pre nové zákazky.'}{' '}
+          Ceny sa upravujú v cenníku – tu sú na čítanie.
+        </p>
+        <RiadokStavu hlasenie={oznam} />
+
+        <h2 className="sr-only">Kroky</h2>
+        <div className="mt-5 grid gap-8" data-rz="kroky-definicie">
+          {def.kroky.map((k, i) => (
+            <KrokDefinicie
+              key={k.id}
+              krok={k}
+              index={i}
+              pocet={def.kroky.length}
+              def={def}
+              onPosun={(smer) => void posunKroku(k, smer)}
+              onUpravKrok={() => setPanel({ druh: 'krok', ciel: { druh: 'existujuci', id: k.id } })}
+              onDlazdica={(ciel) => setPanel({ druh: 'dlazdica', ciel })}
+              onOznam={setOznam}
+              cenyDlazdic={cenyDlazdic}
+              nastavFokus={nastavFokus}
+              setDefinicia={(d) => setStav((s) => ({ ...s, definicia: d }))}
+            />
+          ))}
+        </div>
+        <Button variant="pridat" size="md" className="mt-4" aria-haspopup="dialog" onClick={() => setPanel({ druh: 'krok', ciel: { druh: 'novy' } })} data-rz="novy-krok">
+          + Nový krok
+        </Button>
+
+        <div className="mt-10">
+          <RychleStartyEditora onOtvor={(id) => setPanel({ druh: 'start', id })} />
+        </div>
+        <TextyDefinicie key={JSON.stringify(def.texty)} texty={def.texty} uloz={(texty) => uloz({ ...def, texty })} />
+
+        {panel?.druh === 'krok' && <PanelKroku key={JSON.stringify(panel.ciel)} ciel={panel.ciel} onZavri={() => setPanel(null)} />}
+        {panel?.druh === 'dlazdica' && (
+          <PanelDlazdice
+            key={JSON.stringify(panel.ciel)}
+            ciel={panel.ciel}
+            onZavri={() => setPanel(null)}
+            onUlozena={() => undefined}
+          />
+        )}
+        {panel?.druh === 'start' && <PanelRychlehoStartu key={panel.id ?? 'novy'} id={panel.id} onZavri={() => setPanel(null)} />}
+      </div>
+    </PoskytovatelEditora>
+  )
+}
+
+function KrokDefinicie({
+  krok,
+  index,
+  pocet,
+  def,
+  onPosun,
+  onUpravKrok,
+  onDlazdica,
+  onOznam,
+  cenyDlazdic,
+  nastavFokus,
+  setDefinicia,
+}: {
+  krok: Krok
+  index: number
+  pocet: number
+  def: DefiniciaKonfiguratora
+  onPosun: (smer: -1 | 1) => void
+  onUpravKrok: () => void
+  onDlazdica: (c: CielDlazdice) => void
+  onOznam: (h: Hlasenie) => void
+  cenyDlazdic: ReadonlyMap<string, CenaNahladu>
+  nastavFokus: (selektor: string) => void
+  setDefinicia: (d: DefiniciaKonfiguratora) => void
+}) {
+  return (
+    <BoxCasti
+      nadpis={
+        <>
+          <span className="text-ink-2 num">{index + 1}.</span> {krok.nazov}
+        </>
+      }
+      popis={
+        <>
+          {krok.otazka} · sekcia {krok.sekcia}
+        </>
+      }
+      akcie={
+        <span className="flex items-center gap-1">
+          <TlacidlaRiadku nazov={`krok ${krok.nazov}`} prvy={index === 0} posledny={index === pocet - 1} onPosun={onPosun} />
+          <Button variant="secondary" size="sm" aria-haspopup="dialog" onClick={onUpravKrok} data-rz="upravit-krok">
+            <Icon name="ceruzka" size={14} />
+            Upraviť krok<span className="sr-only"> {krok.nazov}</span>
+          </Button>
+        </span>
+      }
+      data-krok={krok.nazov}
+      data-krok-id={krok.id}
+    >
+      <TeloBoxu>
+        <MriezkaDlazdic dlazdice={krok.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} cenyDlazdic={cenyDlazdic} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <Button variant="pridat" size="md" className="min-h-[78px] justify-start px-4" aria-haspopup="dialog" onClick={() => onDlazdica({ druh: 'nova', krokId: krok.id, kde: 'dlazdice' })} data-rz="nova-dlazdica">
+            <Icon name="plus" size={18} />
+            Nová dlaždica<span className="sr-only"> v kroku {krok.nazov}</span>
+          </Button>
+          {krok.vlastnaPraca && <KartaVlastnejPrace />}
+        </div>
+
+        {krok.detaily && (
+          <section className="mt-6 border-t border-line-2 pt-4" aria-label={krok.detaily.nazov} data-rz="detaily">
+            <h3 className={NADPIS_BLOKU}>{krok.detaily.nazov}</h3>
+            <p className="mt-0.5 text-[13px] font-medium text-ink-2">Ukážu sa, keď {textPodmienkyStavu(def, krok.detaily.podmienka)}.</p>
+            <div className="mt-3">
+              <MriezkaDlazdic dlazdice={krok.detaily.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} cenyDlazdic={cenyDlazdic} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
+            </div>
+            <Button variant="pridat" size="sm" className="mt-3" aria-haspopup="dialog" onClick={() => onDlazdica({ druh: 'nova', krokId: krok.id, kde: 'detaily' })}>
+              + Nová dlaždica v detailoch
+            </Button>
+          </section>
+        )}
+
+        {krok.odporucania.length > 0 && (
+          <section className="mt-6 border-t border-line-2 pt-4" aria-label={`Odporúčania kroku ${krok.nazov}`} data-rz="odporucania">
+            <h3 className={NADPIS_BLOKU}>Odporúčania</h3>
+            <ul className="mt-2 grid gap-1.5">
+              {krok.odporucania.map((o, i) => {
+                const dl = def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === o.dlazdica)
+                return (
+                  <li key={i} className="text-sm font-medium text-ink-2">
+                    <span className="font-bold text-ink">{o.text}</span> → {dl?.nazov ?? '—'} · keď {textPodmienkyStavu(def, o.podmienka)}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+      </TeloBoxu>
+    </BoxCasti>
+  )
+}
+
+/** Karty dlaždíc kroku (alebo detailov) s ⋯: upraviť, posunúť, odstrániť (uloží sa hneď, oznam s Vrátiť). */
+function MriezkaDlazdic({
+  dlazdice,
+  def,
+  onDlazdica,
+  onOznam,
+  cenyDlazdic,
+  nastavFokus,
+  setDefinicia,
+}: {
+  dlazdice: Dlazdica[]
+  def: DefiniciaKonfiguratora
+  onDlazdica: (c: CielDlazdice) => void
+  onOznam: (h: Hlasenie) => void
+  cenyDlazdic: ReadonlyMap<string, CenaNahladu>
+  nastavFokus: (selektor: string) => void
+  setDefinicia: (d: DefiniciaKonfiguratora) => void
+}) {
+  const { kod, uloz } = useEditor()
+  if (dlazdice.length === 0) return <p className="text-sm font-medium text-ink-2">Krok zatiaľ nemá dlaždice.</p>
+  return (
+    <ul className="grid gap-3 md:grid-cols-2" aria-label="Dlaždice" data-modul={kod}>
+      {dlazdice.map((dl, i) => (
+        <li key={dl.id} className="relative" data-dlazdica-id={dl.id}>
+          <KartaDlazdice dl={dl} cena={cenyDlazdic.get(dl.id) ?? { text: '', priklad: false, bezCeny: true }} onUprav={() => onDlazdica({ druh: 'existujuca', id: dl.id })} sPonukou />
+          <span className="absolute right-2 top-1/2 -translate-y-1/2">
+            <PonukaAkcii
+              nazov={`Ďalšie akcie – ${dl.nazov}`}
+              polozky={[
+                { text: 'Upraviť', onClick: () => onDlazdica({ druh: 'existujuca', id: dl.id }) },
+                { text: 'Parametre a voľby', onClick: () => onDlazdica({ druh: 'existujuca', id: dl.id, cast: 'parametre' }) },
+                { text: 'Posunúť vyššie', disabled: i === 0, onClick: () => void posun(dl, -1) },
+                { text: 'Posunúť nižšie', disabled: i === dlazdice.length - 1, onClick: () => void posun(dl, 1) },
+                { druh: 'oddelovac' },
+                { text: 'Odstrániť', nebezpecna: true, onClick: () => void odstran(dl), rz: 'odstranit-dlazdicu' },
+              ]}
+            />
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  async function posun(dl: Dlazdica, smer: -1 | 1) {
+    const novy = posunDlazdicu(def, dl.id, smer)
+    if (!novy) return
+    nastavFokus(`[data-dlazdica-id="${dl.id}"] > button`)
+    setDefinicia(novy)
+    const v = await uloz(novy, { oznam: `Dlaždica „${dl.nazov}“ je ${smer < 0 ? 'vyššie' : 'nižšie'}.` })
+    if (!v.ok) setDefinicia(def)
+  }
+
+  async function odstran(dl: Dlazdica) {
+    const odkazy = odkazyNa(def, dl.id)
+    if (odkazy.length > 0) return onOznam({ druh: 'chyba', text: `Dlaždicu „${dl.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
+    await uloz(odstranDlazdicu(def, dl.id), { oznam: `Dlaždica „${dl.nazov}“ je odstránená.`, vratit: def })
+  }
+}
+
+/** Texty v názvoch riadkov („celý byt“, „vlastné množstvo“, „bez miestnosti“) – formulár v boxe s pätkou. */
+function TextyDefinicie({ texty, uloz }: { texty: TextyDefinicie; uloz: (t: TextyDefinicie) => Promise<VysledokUlozenia> }) {
+  const [f, setF] = useState(texty)
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const zmenene = JSON.stringify(f) !== JSON.stringify(texty)
+  const odosli = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
+    if (Object.values(f).some((x) => !x.trim())) return setHlasenie({ druh: 'chyba', text: 'Vyplňte všetky tri texty.' })
+    setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
+    const v = await uloz(f)
+    setHlasenie(v.ok ? { druh: 'ok', text: 'Texty sú uložené.' } : { druh: 'chyba', text: v.sprava })
+  }
+  return (
+    <BoxCasti nadpis="Texty v názvoch riadkov" popis="Čo sa pripíše za názov riadku namiesto zoznamu miestností." className="mt-10" data-rz="texty-definicie">
+      <form noValidate onSubmit={odosli} aria-label="Texty v názvoch riadkov">
+        <TeloBoxu className="grid gap-4 sm:grid-cols-3">
+          <Pole popis="Všetky miestnosti" value={f.vsetkyMiestnosti} maxLength={60} onChange={(e) => setF({ ...f, vsetkyMiestnosti: e.currentTarget.value })} napoveda="„Maľovanie – celý byt“" />
+          <Pole popis="Vlastné množstvo" value={f.vlastneMnozstvo} maxLength={60} onChange={(e) => setF({ ...f, vlastneMnozstvo: e.currentTarget.value })} napoveda="keď rozpočtár zadá číslo" />
+          <Pole popis="Bez miestnosti" value={f.bezMiestnosti} maxLength={60} onChange={(e) => setF({ ...f, bezMiestnosti: e.currentTarget.value })} napoveda="keď nie je vybraná žiadna" />
+        </TeloBoxu>
+        <PataFormulara tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />
+      </form>
+    </BoxCasti>
+  )
+}
