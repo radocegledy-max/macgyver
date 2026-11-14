@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Smer B – profesionálny nástroj s bočným panelom</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.b{font-family:Manrope,system-ui,sans-serif;color:#101223;background:#F6F7FB;min-height:100vh;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.side{flex:0 0 272px;box-sizing:border-box;min-height:100vh;padding:24px 20px;background:#0E1020;color:#C9CCE0;display:flex;flex-direction:column}
+.main{flex:999 1 560px;min-width:0;min-height:100vh;box-sizing:border-box;padding:24px 40px 0;display:flex;flex-direction:column}
+.sr{display:flex;align-items:center;gap:12px;min-height:44px;color:#C9CCE0;text-decoration:none;font-weight:600}
+.sn{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;flex:none}
+.kf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 10px 0 12px;border-radius:10px;color:#C9CCE0;text-decoration:none;font-size:13px;font-weight:600}
+.kf.on{background:#1C2040;color:#fff}
+.tb{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:26px;border-bottom:2px solid transparent;color:#5C6180;font-weight:700;text-decoration:none;white-space:nowrap}
+.tb.on{color:#101223;border-bottom-color:#5B5BF0}
+.cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#EEF0FF;color:#4338CA;font-size:11px;font-weight:800;box-sizing:border-box}
+.box{background:#fff;border:1px solid #E4E6EF;border-radius:12px}
+.gr{display:grid;grid-template-columns:44px minmax(0,1fr) 130px 230px 120px;gap:16px;align-items:center;padding:10px 20px}
+.ck{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;padding:0;background:transparent;cursor:pointer}
+.ckb{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;box-sizing:border-box}
+.ob{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:10px;border:1px solid #D5D8E6;background:#fff;color:#101223;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:900px){.side{flex-basis:100%;min-height:0}.gr{grid-template-columns:44px minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="b">
+
+<aside class="side">
+<a href="#" style="display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #fff; text-decoration: none">
+<span aria-hidden="true" style="display: grid; grid-template-columns: 9px 9px; gap: 3px"><span style="width: 9px; height: 9px; border-radius: 3px; background: #fff"></span><span style="width: 9px; height: 9px; border-radius: 3px; background: #fff"></span><span style="width: 9px; height: 9px; border-radius: 3px; background: #fff"></span><span style="width: 9px; height: 9px; border-radius: 3px; background: #7C7CFF"></span></span>
+macguyver
+</a>
+
+<div style="margin-top: 28px">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #8389A8">ZÁKAZKA 2026-003</div>
+<div style="margin-top: 4px; font-size: 15px; font-weight: 700; color: #fff; line-height: 1.35">Byt Nováková – kúpeľňa a maľovanie</div>
+</div>
+
+<nav aria-label="Kroky zákazky" style="margin-top: 24px; display: flex; flex-direction: column; gap: 2px">
+<a class="sr" href="#"><span class="sn" style="background: #23264A; color: #A5B4FC"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span>Konfigurátory<span style="margin-left: auto; font-size: 12px; font-weight: 500; color: #8389A8">3 vybrané</span></a>
+<a class="sr" href="#"><span class="sn" style="background: #23264A; color: #A5B4FC"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span>Výmery<span style="margin-left: auto; font-size: 12px; font-weight: 500; color: #8389A8">7 vyplnených</span></a>
+<a class="sr" href="#" aria-current="step" style="color: #fff; font-weight: 800"><span class="sn" style="background: #5B5BF0; color: #fff">3</span>Skladanie</a>
+<div style="margin: 0 0 6px 26px; display: flex; flex-direction: column; gap: 2px">
+<a class="kf on" href="#"><span style="white-space: nowrap"><span style="color: #A5B4FC; font-weight: 800">01</span>&nbsp; Stavba – práca</span><span class="num" style="font-weight: 800">479,02 €</span></a>
+<a class="kf" href="#"><span><span style="color: #8389A8; font-weight: 800">05</span>&nbsp; Podlaha</span><span style="color: #8389A8">—</span></a>
+<a class="kf" href="#"><span><span style="color: #8389A8; font-weight: 800">09</span>&nbsp; Batérie a sanita</span><span style="color: #8389A8">—</span></a>
+</div>
+<a class="sr" href="#" style="color: #8389A8"><span class="sn" style="box-shadow: inset 0 0 0 1.5px #3A3F63; color: #8389A8">4</span>Ponuka</a>
+</nav>
+
+<div style="margin-top: auto; padding-top: 20px; border-top: 1px solid #23264A">
+<div style="font-size: 12px; color: #8389A8">Zákazka spolu</div>
+<div class="num" style="font-size: 28px; font-weight: 800; color: #fff; line-height: 1.2">479,02 €</div>
+<div style="font-size: 12px; color: #8389A8">bez DPH · 2 položky</div>
+<button type="button" style="display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-top: 16px; padding: 0; border: 0; background: transparent; color: #C9CCE0; font: inherit; font-weight: 600; cursor: pointer">
+<span style="display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #23264A; color: #fff; font-size: 11px; font-weight: 800">PV</span>
+Peter V.
+</button>
+</div>
+</aside>
+
+<main class="main">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div style="font-size: 13px; color: #5C6180">Skladanie · konfigurátor 1 z 3</div>
+<div style="display: flex; gap: 8px">
+<button type="button" class="ob">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B5BF0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 16v4M17 18h4"></path></svg>
+Asistent
+<span class="cnt" style="background: #FEF3C7; color: #92400E">3</span>
+</button>
+<button type="button" class="ob" aria-label="Vrátiť zmenu" style="width: 44px; padding: 0"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg></button>
+<button type="button" class="ob" aria-label="Hľadať" style="width: 44px; padding: 0"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+</div>
+</div>
+
+<h1 style="margin: 4px 0 0; font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em">Stavba – práca</h1>
+
+<nav aria-label="Kroky konfigurátora" style="display: flex; margin-top: 14px; border-bottom: 1px solid #E4E6EF; overflow-x: auto">
+<a class="tb" href="#">Búracie</a>
+<a class="tb" href="#">Murárske</a>
+<a class="tb" href="#">Dvere</a>
+<a class="tb" href="#">Podlahy</a>
+<a class="tb" href="#">Obklady</a>
+<a class="tb on" href="#" aria-current="step">Maliarske <span class="cnt">2</span></a>
+<a class="tb" href="#">Ostatné</a>
+<a class="tb" href="#">Doplnky</a>
+<a class="tb" href="#" style="margin-right: 0">Ďalšie</a>
+</nav>
+
+<div class="box" style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 20px; padding: 12px 12px 12px 16px">
+<span aria-hidden="true" style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #EEF0FF; color: #4338CA; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"></path><path d="m3 13 9 5 9-5"></path></svg></span>
+<div style="flex: 1 1 320px; min-width: 0">
+<div style="font-weight: 800">Hotová zostava · Maľovanie bytu</div>
+<div style="font-size: 13px; color: #5C6180">Penetrácia a biela maľba stien a stropov, množstvá z výmer zákazky.</div>
+</div>
+<button type="button" class="ob">Pridať zostavu</button>
+</div>
+
+<div class="box" style="margin-top: 14px; overflow: hidden">
+<div style="overflow-x: auto">
+<div style="min-width: 820px">
+<div class="gr" style="background: #FAFAFD; border-bottom: 1px solid #E4E6EF; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #5C6180">
+<span></span><span>Položka</span><span style="text-align: right">Cena / MJ</span><span>Množstvo</span><span style="text-align: right">Spolu</span>
+</div>
+
+<div class="gr" style="background: #F5F5FF">
+<button type="button" class="ck" aria-pressed="true" aria-label="Odobrať Penetrovanie maliarske, steny"><span class="ckb" style="background: #5B5BF0; color: #fff"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span></button>
+<div style="min-width: 0"><div style="font-size: 15px; font-weight: 700">Penetrovanie maliarske, steny</div></div>
+<div class="num" style="text-align: right"><strong>1,80 €</strong> <span style="color: #5C6180">/ m²</span></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span class="num" style="display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid #D5D8E6; border-radius: 10px; background: #fff; box-sizing: border-box"><strong>72,80</strong><span style="color: #5C6180">m²</span></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: #EEF0FF; color: #4338CA; font-size: 12px; font-weight: 800">z výmery</span>
+</div>
+<div class="num" style="text-align: right; font-size: 15px; font-weight: 800">131,04 €</div>
+</div>
+
+<div class="gr" style="border-top: 1px solid #EEF0F6">
+<button type="button" class="ck" aria-pressed="false" aria-label="Pridať Penetrovanie maliarske, stropy"><span class="ckb" style="background: #fff; border: 1.5px solid #B9BED3"></span></button>
+<div style="min-width: 0"><div style="font-size: 15px; font-weight: 700">Penetrovanie maliarske, stropy</div></div>
+<div class="num" style="text-align: right"><strong>2,40 €</strong> <span style="color: #5C6180">/ m²</span></div>
+<div><button type="button" style="height: 44px; padding: 0 14px; border: 1px dashed #B9BED3; border-radius: 10px; background: transparent; color: #4338CA; font: inherit; font-weight: 800; cursor: pointer">+ Pridať</button></div>
+<div class="num" style="text-align: right; color: #5C6180">—</div>
+</div>
+
+<div class="gr" style="border-top: 1px solid #EEF0F6; background: #F5F5FF">
+<button type="button" class="ck" aria-pressed="true" aria-label="Odobrať Maľovanie stien a stropov"><span class="ckb" style="background: #5B5BF0; color: #fff"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span></button>
+<div style="min-width: 0"><div style="font-size: 15px; font-weight: 700">Maľovanie stien a stropov</div><div style="font-size: 13px; color: #5C6180">DULUX GN.01.89 biela</div></div>
+<div class="num" style="text-align: right"><strong>3,64 €</strong> <span style="color: #5C6180">/ m²</span></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span class="num" style="display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid #D5D8E6; border-radius: 10px; background: #fff; box-sizing: border-box"><strong>95,60</strong><span style="color: #5C6180">m²</span></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: #EEF0FF; color: #4338CA; font-size: 12px; font-weight: 800">z výmery</span>
+</div>
+<div class="num" style="text-align: right; font-size: 15px; font-weight: 800">347,98 €</div>
+</div>
+
+<div class="gr" style="border-top: 1px solid #EEF0F6">
+<button type="button" class="ck" aria-pressed="false" aria-label="Pridať Maľovanie farebnej steny"><span class="ckb" style="background: #fff; border: 1.5px solid #B9BED3"></span></button>
+<div style="min-width: 0"><div style="font-size: 15px; font-weight: 700">Maľovanie farebnej steny</div><div style="font-size: 13px; color: #5C6180">DULUX K 5.07.77 zelená</div></div>
+<div class="num" style="text-align: right"><strong>4,18 €</strong> <span style="color: #5C6180">/ m²</span></div>
+<div><button type="button" style="height: 44px; padding: 0 14px; border: 1px dashed #B9BED3; border-radius: 10px; background: transparent; color: #4338CA; font: inherit; font-weight: 800; cursor: pointer">+ Pridať</button></div>
+<div class="num" style="text-align: right; color: #5C6180">—</div>
+</div>
+</div>
+</div>
+<div style="display: flex; gap: 4px; flex-wrap: wrap; padding: 6px 12px; border-top: 1px solid #EEF0F6">
+<button type="button" style="height: 44px; padding: 0 10px; border: 0; background: transparent; color: #5C6180; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">+ Vlastná položka</button>
+<button type="button" style="height: 44px; padding: 0 10px; border: 0; background: transparent; color: #5C6180; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Hľadať v celom cenníku</button>
+</div>
+</div>
+
+<div style="flex: 1 1 24px; min-height: 24px"></div>
+
+<footer style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 0 -40px; padding: 14px 40px; background: #fff; border-top: 1px solid #E4E6EF">
+<div><span style="color: #5C6180">V tomto konfigurátore</span> &nbsp;<strong>2 položky</strong> · <strong class="num" style="font-size: 16px">479,02 €</strong></div>
+<div style="display: flex; gap: 8px">
+<button type="button" class="ob" style="border-color: transparent">Späť</button>
+<button type="button" class="ob" style="height: 48px; padding: 0 20px; border-color: #5B5BF0; background: #5B5BF0; color: #fff">
+Ďalej: Ostatné práce
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</button>
+</div>
+</footer>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
