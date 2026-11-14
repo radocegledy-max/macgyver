@@ -104,7 +104,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
       dalsie={
         !nova && (
           <Button variant="quiet" size="md" onClick={() => void odstranit()} data-rz="odstranit-dlazdicu">
-            Odstrániť dlaždicu
+            Odstrániť<span className="sr-only"> dlaždicu</span>
           </Button>
         )
       }

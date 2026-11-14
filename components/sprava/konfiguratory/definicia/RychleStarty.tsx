@@ -205,7 +205,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
               else setHlasenie({ druh: 'chyba', text: v.sprava })
             }}
           >
-            Odstrániť
+            Odstrániť<span className="sr-only"> rýchly štart</span>
           </Button>
         )
       }

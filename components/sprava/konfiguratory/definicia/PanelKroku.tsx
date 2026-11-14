@@ -73,7 +73,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
       dalsie={
         !novy && (
           <Button variant="quiet" size="md" onClick={() => void odstranit()} data-rz="odstranit-krok">
-            Odstrániť krok
+            Odstrániť<span className="sr-only"> krok</span>
           </Button>
         )
       }
