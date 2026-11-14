@@ -39,11 +39,10 @@ export function PriceModeEditor({ polozka, vysledok, prirazkaModulu, ukazovatele
       <p className={TRIEDA_STITKU}>Režim ceny</p>
       <Segmented<RezimEditora>
         label="Režim ceny"
-        variant="solid"
         value={rezimEditora(polozka)}
         onChange={(r) => vykonaj(zmenRezim(obchod.stav().rozpocet, kod, polozka.id, r))}
         options={REZIMY.map((o) => ({ ...o, disabled: !upravy }))}
-        className="mt-2"
+        className="mt-2 flex-wrap"
       />
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {poliaEditora(polozka, vysledok, prirazkaModulu).map((f) => (

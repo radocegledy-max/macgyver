@@ -11,15 +11,14 @@ export type SegmentedOption<V extends string> = {
 
 /**
  * Prepínač jednej z možností vo vzhľade Vzhľadu B (žiadne tiene):
- * - `raised`: tichá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy);
- * - `solid`: biela dráha s rámikom, aktívny = plný akcent (Režim ceny v detaile riadku);
+ * - `raised`: tichá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy,
+ *   Režim ceny v detaile riadku) – každý prepínač dvoch či troch možností; plný akcent má iba hlavné tlačidlo;
  * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = akcentová plocha, voliteľný počet (filtre zoznamov).
  */
-export type SegmentedVariant = 'raised' | 'solid' | 'filter'
+export type SegmentedVariant = 'raised' | 'filter'
 
 const DRAHA: Record<SegmentedVariant, string> = {
   raised: 'flex gap-1 rounded-xl bg-card-2 p-1',
-  solid: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik',
   filter: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik-pola',
 }
 
@@ -29,11 +28,6 @@ function segment(variant: SegmentedVariant, zapnuty: boolean): string {
       return cx(
         'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-[14px] font-bold transition-colors duration-150',
         zapnuty ? 'bg-card text-ink ramik' : 'text-ink-2 hover:text-ink',
-      )
-    case 'solid':
-      return cx(
-        'flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-[14px] font-bold transition-colors duration-150',
-        zapnuty ? 'bg-accent text-na-akcente' : 'text-ink-2 hover:bg-card-2',
       )
     case 'filter':
       return cx('flex min-h-11 items-center rounded-lg px-3.5 text-[14px] font-bold transition-colors duration-150', zapnuty ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-card-2')
