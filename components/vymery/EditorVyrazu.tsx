@@ -3,11 +3,12 @@
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
+import { PATA_DIALOGU } from '@/components/zakazky/pataDialogu'
 import type { CastVyrazu } from '@/lib/konfigurator/vymery'
 import type { NavrhZmeny } from '@/lib/pohlady/vymery'
 
-/** Výmera vo výraze: tichý štítok bez farby skupiny (Koncept 3 §2). */
-const CIP = 'rounded-md bg-card-3 px-1.5 py-0.5 text-[13px] font-semibold text-ink'
+/** Výmera vo výraze: tichý štítok (polomer 8 px) bez farby skupiny. */
+const CIP = 'rounded-lg bg-card-2 px-1.5 py-0.5 text-[13px] font-bold text-ink'
 
 /** Výraz odvodenej výmery ako štítky (výmera) a text (operátor, číslo): „Steny + Stropy − Zelená“. */
 export function CipyVyrazu({ casti }: { casti: readonly CastVyrazu[] }) {
@@ -96,6 +97,7 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
         autoComplete="off"
         spellCheck={false}
         autoFocus={autoFocus}
+        data-autofocus={autoFocus ? '' : undefined}
         value={text}
         aria-invalid={chyba?.pole === 'vyraz' || undefined}
         aria-describedby={`${id}-napoveda${chyba ? ` ${id}-chyba` : ''}`}
@@ -111,9 +113,9 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
             onZrus()
           }
         }}
-        className={`mt-1.5 ${TRIEDA_POLA}`}
+        className={`mt-1.5 ${TRIEDA_POLA} font-medium`}
       />
-      <p id={`${id}-napoveda`} className="mt-1.5 text-sm text-ink-2">
+      <p id={`${id}-napoveda`} className="mt-1.5 text-sm font-medium text-ink-2">
         Kódy výmer, + − × / a zátvorky. Vložiť:
       </p>
       <ul className="mt-1.5 flex flex-wrap gap-2" aria-label="Vložiť výmeru do výrazu">
@@ -146,11 +148,10 @@ export function EditorVyrazu({ pociatocny, cipy, popis, tlacidlo, onUloz, onZrus
         )}
       </div>
       {tlacidlo && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="secondary" size="md" onClick={uloz}>
-            {tlacidlo}
-          </Button>
-          <Button variant="quiet" size="md" onClick={onZrus}>
+        // editor s vlastnými tlačidlami je v dialógu (Upraviť výraz) – tlačidlá vo vzhľade pätky dialógu
+        <div className={PATA_DIALOGU}>
+          <Button onClick={uloz}>{tlacidlo}</Button>
+          <Button variant="quiet" onClick={onZrus}>
             Zrušiť
           </Button>
         </div>

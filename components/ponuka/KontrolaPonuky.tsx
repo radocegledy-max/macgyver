@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { trasaSpravy } from '@/lib/pohlady/sprava'
 import { oznacenieKonfiguratora, type Brzda, type CielBrzdy, type NalezHlavicky } from '@/lib/pohlady/ponuka'
@@ -14,7 +16,8 @@ const TEXT_OPRAVY: Record<CielBrzdy, string> = {
   modul: 'Otvoriť',
 }
 
-const CIN = 'ml-auto inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-sm font-semibold text-warn-ink underline underline-offset-2 hover:bg-card/60'
+/** Riadok nálezu so skokom: celý riadok je čin (cieľ ≥ 44 px), pri prejdení myšou tichá plocha; obrys focusu dnu (box orezáva). */
+const RIADOK = 'flex w-full gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:-outline-offset-2'
 
 export type KontrolaPonukyProps = {
   brzdy: readonly Brzda[]
@@ -27,63 +30,120 @@ export type KontrolaPonukyProps = {
   onKlient: (pole: 'meno' | 'adresa') => void
 }
 
+type Skok = { druh: 'tlacidlo'; onClick: () => void } | { druh: 'odkaz'; href: string }
+
 /**
- * Kontrola pred odoslaním (Koncept 3 §4.5) – jeden blok: zelené „Ponuka je pripravená.“, alebo zoznam toho, čo chýba,
- * a pri každom bode čin, ktorý ho opraví: položky bez ceny / množstva a iné upozornenia enginu → skok do konfigurátora
- * na položku (`lib/konfigurator/skoky`), súčet splátok → platobné podmienky v Textoch ponuky, prirážka pod minimom →
- * dialóg prirážky, chýbajúci klient / adresa → dialóg údajov klienta (Admin a Rozpočtár), údaje firmy a logo → Správa ·
- * Firma a ponuka (Admin; ostatným veta). Doterajšie kontroly obrazovky Ponuka ostali všetky.
+ * Riadok nálezu: bodka upozornenia, čo chýba a pod tým akcentom čin („Doplniť →“). So skokom je celý riadok tlačidlo
+ * alebo odkaz – prístupný názov = čin (`cin`, napr. „Doplniť – 01 Stavba – práca“) a text nálezu; bez skoku (rola,
+ * ktorá ho opraviť nemôže) iba text.
+ */
+function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; children: ReactNode; cin: string; popisCinu: string; skok: Skok | null }) {
+  const obsah = (
+    <>
+      <span aria-hidden="true" className="mt-[7px] size-2 shrink-0 rounded-full bg-warn" />
+      <span className="min-w-0 flex-1">
+        {skok && <span className="sr-only">{popisCinu} – </span>}
+        <span className="block text-[14px] font-medium leading-snug text-ink">{children}</span>
+        {skok && (
+          <span aria-hidden="true" className="mt-1 flex items-center gap-1 text-[13px] font-extrabold text-accent-ink">
+            {cin}
+            <Icon name="sipkaVpravo" size={14} strokeWidth={2.4} />
+          </span>
+        )}
+      </span>
+    </>
+  )
+  return (
+    <li data-nalez={kluc} className="border-t border-line-2 first:border-t-0">
+      {skok?.druh === 'odkaz' ? (
+        <Link href={skok.href} className={RIADOK}>
+          {obsah}
+        </Link>
+      ) : skok ? (
+        <button type="button" onClick={skok.onClick} className={RIADOK}>
+          {obsah}
+        </button>
+      ) : (
+        <div className="flex gap-3 px-5 py-3">{obsah}</div>
+      )}
+    </li>
+  )
+}
+
+/**
+ * Box **Kontrola pred odoslaním** (Vzhľad B §4.5, stĺpec vpravo od tabuľky ponuky): nadpis s počtom nálezov a pod ním
+ * nálezy ako riadky – bodka upozornenia, čo chýba, a celý riadok je skok, ktorý to opraví: položky bez ceny / množstva a iné
+ * upozornenia enginu → skok do konfigurátora na položku (`lib/konfigurator/skoky`), súčet splátok → platobné
+ * podmienky v Textoch ponuky, prirážka pod minimom → dialóg prirážky, chýbajúci klient / adresa → dialóg údajov
+ * klienta (Admin a Rozpočtár), údaje firmy a logo → Správa · Firma a ponuka (Admin; ostatným veta). Všetko v poriadku =
+ * zelený riadok „Ponuka je pripravená.“
  */
 export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlient }: KontrolaPonukyProps) {
-  const pripravena = brzdy.length === 0 && hlavicka.length === 0
+  const pocet = brzdy.length + hlavicka.length
+  const pripravena = pocet === 0
   return (
-    <section aria-labelledby="kontrola-ponuky" data-rz="kontrola-ponuky" data-stav={pripravena ? 'pripravena' : 'nalezy'} className="mt-6">
-      <h2 id="kontrola-ponuky" className="sr-only">
-        Kontrola pred odoslaním
-      </h2>
+    <section aria-labelledby="kontrola-ponuky" data-rz="kontrola-ponuky" data-stav={pripravena ? 'pripravena' : 'nalezy'} className="overflow-hidden rounded-card border border-line bg-card">
+      <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+        <h2 id="kontrola-ponuky" className="text-[15px] font-extrabold">
+          Kontrola pred odoslaním
+        </h2>
+        {!pripravena && (
+          <Chip tone="upozornenie" className="num">
+            {pocet}
+          </Chip>
+        )}
+      </div>
       {pripravena ? (
-        <p className="flex items-center gap-2 rounded-xl bg-profit-soft px-4 py-3.5 text-[15px] font-semibold text-profit">
-          <Icon name="fajka" size={18} strokeWidth={2.4} />
-          Ponuka je pripravená.
-        </p>
+        <div className="px-5 pb-4 pt-2">
+          <p className="flex items-center gap-2.5 rounded-xl bg-profit-soft px-3.5 py-3 text-[14px] font-bold text-profit">
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-profit text-card">
+              <Icon name="fajka" size={13} strokeWidth={3.2} />
+            </span>
+            Ponuka je pripravená.
+          </p>
+        </div>
       ) : (
-        <div className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn-ink">
-          <p className="font-semibold">Pred odoslaním doplňte:</p>
-          <ul className="mt-1" aria-label="Čo pred odoslaním chýba">
-            {hlavicka.map((n) => (
-              <li key={n.kluc} data-nalez={n.kluc} className="flex flex-wrap items-center gap-x-3 border-t border-warn-ink/15 py-1 first:border-t-0">
-                <span className="min-w-0 flex-[1_1_220px] py-2">
+        <>
+          <p className="px-5 text-[13px] font-medium text-ink-2">Pred odoslaním doplňte:</p>
+          <ul className="mt-2 border-t border-line-2 pb-1" aria-label="Čo pred odoslaním chýba">
+            {hlavicka.map((n) => {
+              const klient = n.kluc === 'klient'
+              const skok: Skok | null =
+                n.kluc === 'firma'
+                  ? admin
+                    ? { druh: 'odkaz', href: trasaSpravy('firma') }
+                    : null
+                  : upravy
+                    ? { druh: 'tlacidlo', onClick: () => onKlient(klient ? 'meno' : 'adresa') }
+                    : null
+              const firma = n.kluc === 'firma'
+              return (
+                <Nalez
+                  key={n.kluc}
+                  kluc={n.kluc}
+                  skok={skok}
+                  cin={firma ? 'Doplniť v Správe' : 'Doplniť'}
+                  popisCinu={firma ? 'Doplniť v Správe' : `Doplniť ${klient ? 'meno klienta' : 'adresu klienta'}`}
+                >
                   {n.text}
-                  {n.kluc === 'firma' && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}
-                </span>
-                {n.kluc === 'firma'
-                  ? admin && (
-                      <Link href={trasaSpravy('firma')} className={CIN}>
-                        Doplniť v Správe<span className="sr-only"> – údaje firmy a logo</span>
-                      </Link>
-                    )
-                  : upravy && (
-                      <button type="button" className={CIN} onClick={() => onKlient(n.kluc === 'klient' ? 'meno' : 'adresa')}>
-                        Doplniť<span className="sr-only"> {n.kluc === 'klient' ? 'meno klienta' : 'adresu klienta'}</span>
-                      </button>
-                    )}
-              </li>
-            ))}
+                  {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}
+                </Nalez>
+              )
+            })}
             {brzdy.map((b) => (
-              <li key={b.kod} data-nalez={b.kod} className="flex flex-wrap items-center gap-x-3 border-t border-warn-ink/15 py-1 first:border-t-0">
-                <span className="min-w-0 flex-[1_1_220px] py-2">
-                  <span className="font-semibold">{oznacenieKonfiguratora(b)}:</span> {b.text}
-                </span>
-                {/* „Zmeniť prirážku“ a „Upraviť splátky“ menia ponuku – iba s úpravami; skok do konfigurátora aj na čítanie */}
-                {(upravy || b.ciel === 'upozornenie' || b.ciel === 'polozka' || b.ciel === 'modul') && (
-                  <button type="button" className={CIN} onClick={() => onBrzda(b)} aria-label={`${TEXT_OPRAVY[b.ciel]} – ${b.nazov}: ${b.text}`}>
-                    {TEXT_OPRAVY[b.ciel]}
-                  </button>
-                )}
-              </li>
+              <Nalez
+                key={b.kod}
+                kluc={b.kod}
+                // „Zmeniť prirážku“ a „Upraviť splátky“ menia ponuku – iba s úpravami; skok do konfigurátora aj na čítanie
+                skok={upravy || b.ciel === 'upozornenie' || b.ciel === 'polozka' || b.ciel === 'modul' ? { druh: 'tlacidlo', onClick: () => onBrzda(b) } : null}
+                cin={TEXT_OPRAVY[b.ciel]}
+                popisCinu={TEXT_OPRAVY[b.ciel]}
+              >
+                <span className="font-bold">{oznacenieKonfiguratora(b)}:</span> {b.text}
+              </Nalez>
             ))}
           </ul>
-        </div>
+        </>
       )}
     </section>
   )

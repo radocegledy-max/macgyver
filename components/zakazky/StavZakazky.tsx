@@ -10,6 +10,7 @@ import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { upravZakazku } from '@/lib/data/zakazky'
 import type { StavZakazky } from '@/lib/db/typy'
 import { nazovStavu, potvrdenieStavu, STAVY_ZAKAZKY, type PotvrdenieStavu } from '@/lib/pohlady/evidencia'
+import { PATA_DIALOGU } from './pataDialogu'
 
 /** Čo zmena stavu potrebuje vedieť o zákazke. */
 export type ZakazkaPreStav = {
@@ -150,9 +151,9 @@ export function DialogZmenyStavu({ karta, onZavri, onHlasenie }: { karta: Zakazk
             </option>
           ))}
         </VyberPola>
-        <p className="mt-2 text-sm text-ink-2">Rozpracovaná → Odoslaná → Schválená → Realizácia → Ukončená.</p>
+        <p className="mt-2 text-[13px] font-medium text-ink-2">Rozpracovaná → Odoslaná → Schválená → Realizácia → Ukončená.</p>
         <PotvrdenieStavuZakazky z={karta} zmena={vDialogu} />
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className={PATA_DIALOGU}>
           <Button type="submit" disabled={zmena.pracuje}>
             Uložiť stav
           </Button>

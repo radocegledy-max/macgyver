@@ -15,6 +15,7 @@ import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { zoskupProblemy } from '@/lib/pohlady/zakazky'
+import { PATA_DIALOGU } from './pataDialogu'
 import { ProblemyImportu } from './ProblemyImportu'
 
 export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel' | 'sprievodca'
@@ -131,7 +132,7 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
       {inySposob && (
         <div ref={oblastSposobu} id={`${id}-sposob`} data-rz="iny-sposob" className="mb-5">
           <Segmented label="Spôsob založenia" value={zdroj} onChange={zmenZdroj} options={ZDROJE} className="flex-wrap" />
-          <p className="mt-2 px-1 text-sm text-ink-2" data-rz="popis-zdroja">
+          <p className="mt-2 px-1 text-[13px] font-medium text-ink-2" data-rz="popis-zdroja">
             {POPIS_ZDROJA[zdroj]}
           </p>
         </div>
@@ -172,21 +173,21 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
 
       {zdroj === 'excel' && nahlad && (
         <TichyBlok as="section" aria-label="Náhľad importu" data-rz="nahlad-importu" className="mt-4">
-          <p className="text-sm">
-            <span className="font-semibold">{nahlad.nazovSuboru}</span> · {plural(nahlad.pocetPoloziek, 'položka', 'položky', 'položiek')} ·{' '}
+          <p className="text-sm font-medium">
+            <span className="font-bold">{nahlad.nazovSuboru}</span> · {plural(nahlad.pocetPoloziek, 'položka', 'položky', 'položiek')} ·{' '}
             {plural(nahlad.prehlad.filter((h) => h.harok !== null).length, 'hárok', 'hárky', 'hárkov')}
           </p>
           <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm md:max-w-md">
-            <dt className="text-ink-2">Spolu bez DPH</dt>
-            <dd className="text-right font-semibold num">{eur(nahlad.sumy.bezDph)}</dd>
-            <dt className="text-ink-2">Spolu s DPH</dt>
-            <dd className="text-right font-semibold num">{eur(nahlad.sumy.sDph)}</dd>
-            <dt className="text-ink-2">Zisk</dt>
-            <dd className="text-right font-semibold num">{eur(nahlad.sumy.zisk)}</dd>
+            <dt className="font-medium text-ink-2">Spolu bez DPH</dt>
+            <dd className="text-right font-bold num">{eur(nahlad.sumy.bezDph)}</dd>
+            <dt className="font-medium text-ink-2">Spolu s DPH</dt>
+            <dd className="text-right font-bold num">{eur(nahlad.sumy.sDph)}</dd>
+            <dt className="font-medium text-ink-2">Zisk</dt>
+            <dd className="text-right font-bold num">{eur(nahlad.sumy.zisk)}</dd>
           </dl>
-          <div className="mt-3 rounded-xl bg-card p-2 ramik md:p-3">
-            <h3 className="px-1 text-sm font-semibold text-ink-2">
-              Čo importér našiel <span className="num">({nahlad.problemy.length})</span>
+          <div className="mt-4 border-t border-line-2 pt-3">
+            <h3 className="text-[14px] font-extrabold">
+              Čo importér našiel <span className="font-bold text-ink-2 num">({nahlad.problemy.length})</span>
             </h3>
             <ProblemyImportu skupiny={zoskupProblemy(nahlad.problemy)} />
           </div>
@@ -212,7 +213,7 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
 
       <RiadokStavu hlasenie={hlasenie} />
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+      <div className={PATA_DIALOGU}>
         {zdroj === 'sprievodca' ? (
           <ButtonLink href={TRASY.novy}>Otvoriť sprievodcu</ButtonLink>
         ) : zdroj === 'excel' && !nahlad ? (

@@ -146,7 +146,8 @@ describe('Tabulka – box, hlavička 11 px / 800, oddeľovač riadkov, čísla v
         </tbody>
       </Tabulka>,
     )
-    expect(html).toMatch(/^<div class="overflow-hidden rounded-card border border-line bg-card"><div class="overflow-x-auto overscroll-x-contain"><div style="min-width:720px"><table aria-label="Zákazky"/)
+    // skutočný rámik (border) – inset `ramik` by prekryla plocha hlavičky a vybraného riadku; relative drží sr-only v posune
+    expect(html).toMatch(/^<div class="relative overflow-hidden rounded-card border border-line bg-card"><div class="overflow-x-auto overscroll-x-contain"><div style="min-width:720px"><table aria-label="Zákazky"/)
     expect(html).toContain('<tr class="border-b border-line bg-hlavicka stitok-stlpca text-ink-2">')
     expect(html).toContain('<th scope="col" class="px-4 py-2.5 font-extrabold first:pl-5 last:pr-5 text-right">Suma</th>')
     expect(html).toMatch(/<tr class="border-t border-line-2 first:border-t-0 [^"]*bg-vybrany" data-x="1">/)

@@ -4,13 +4,13 @@ import { expect, test } from './priprava/test'
 import { odosliPoslednuVerziu } from './priprava/databaza'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, prihlasenyAko, spodnaLista, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
-import { bezPretecenia, idPolozky, krok2, polozkaCennikaSVazbou, poleVymery, riadokVymery, viacVymer, vymeryZakazky } from './priprava/k4-kroky12'
+import { bezPretecenia, dialogVymery, idPolozky, krok2, polozkaCennikaSVazbou, poleVymery, riadokVymery, viacVymer, vymeryZakazky } from './priprava/k4-kroky12'
 
 /**
- * Krok 2 zákazky – Výmery (Koncept 3 §4.3): jednoduché polia zadaných výmer, bežné výmery v prázdnej zákazke (väzba
- * cenníka na ne sadne), „Viac výmer a úpravy“ (odvodené výmery, naviazané položky, pridanie v m a bm, premenovanie,
- * odstránenie), návrat z konfigurátora (iba adresa a parametre – skladanie prestavuje iný agent), Čitateľ, odoslaná
- * verzia a 390 px. Zákazky z testu sa po ňom zmažú.
+ * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3): polia zadaných výmer v boxe s odvodenými výmerami ako tichým
+ * výsledkom, bežné výmery v prázdnej zákazke (väzba cenníka na ne sadne), „Viac výmer a úpravy“ (tabuľka všetkých
+ * výmer, naviazané položky, pridanie v m a bm, premenovanie a editor výrazu v dialógu, odstránenie), návrat
+ * z konfigurátora, Čitateľ, odoslaná verzia a 390 px. Zákazky z testu sa po ňom zmažú.
  */
 
 const ZAKLAD = 'K4 výmery'
@@ -28,6 +28,10 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
   await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
   await expect(poleVymery(page, 'Maľba zelená')).toHaveValue('13,20')
   await expect(poleVymery(page, 'Maľba biela')).toHaveCount(0)
+  // odvodené výmery pod poľami ako tichý výsledok (bez poľa)
+  await expect(page.locator('[data-rz="odvodene-vymery"] [data-odvodena="malba_biela"]')).toHaveText(/Maľba biela\s*95,60\s*m²/)
+  // hlavné tlačidlo lišty vedie do skladania
+  await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Skladanie')
   await expect(viacVymer(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('[data-rz="vsetky-vymery"]')).toHaveCount(0)
   // pokojný vzhľad: žiadne karty s tieňom, žiadne farby skupín
@@ -39,6 +43,7 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
   await steny.fill('80')
   await steny.press('Enter')
   await expect(steny).toHaveValue('80,00')
+  await expect(page.locator('[data-odvodena="malba_biela"]')).toHaveText(/102,80\s*m²/)
   await cakajNaUlozenie(page)
   expect((await vymeryZakazky(id)).find((v) => v.kod === 'steny')?.hodnota).toMatch(/^80(\.0+)?$/)
   // slovenské číslo s čiarkou, Tab potvrdí
@@ -119,9 +124,13 @@ test('Viac výmer a úpravy: rozbalenie v adrese, odvodená výmera s výrazom, 
   await pockajNaHydrataciu(page)
   await expect(viacVymer(page)).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('[data-rz="vsetky-vymery"] [data-vymera]')).toHaveCount(9)
+  const tabulka = page.getByRole('table', { name: 'Výmery zákazky' })
+  await expect(tabulka.locator('thead th')).toHaveText(['Názov', 'Kód', 'Hodnota', 'Výraz', 'Kde sa používa', 'Akcie'])
 
   const biela = riadokVymery(page, 'malba_biela')
-  await expect(biela).toContainText(/odvodená:\s*Steny\s*\+\s*Stropy\s*−\s*Zelená/)
+  await expect(biela).toContainText('odvodená')
+  await expect(biela).toContainText('malba_biela')
+  await expect(biela).toContainText(/Steny\s*\+\s*Stropy\s*−\s*Zelená/)
   await expect(biela).toContainText(/95,60\s*m²/)
   await expect(riadokVymery(page, 'podlahy_spolu')).toContainText(/Laminát\s*\+\s*Dlažba/)
   // zmena zadanej výmery v poliach prepočíta odvodenú
@@ -130,7 +139,7 @@ test('Viac výmer a úpravy: rozbalenie v adrese, odvodená výmera s výrazom, 
   await expect(biela).toContainText(/102,80\s*m²/)
 
   const steny = riadokVymery(page, 'steny')
-  const prepinac = steny.getByRole('button', { name: 'Naviazané položky: 5' })
+  const prepinac = steny.getByRole('button', { name: '5 položiek' })
   await expect(prepinac).toHaveAttribute('aria-expanded', 'false')
   await prepinac.click()
   await expect(prepinac).toHaveAttribute('aria-expanded', 'true')
@@ -187,27 +196,40 @@ test('pridanie výmery v m a bm (aj medzi poliami), odvodená s chybou výrazu, 
   await expect(vyraz).toHaveValue('steny + stropy')
   await f.getByRole('button', { name: 'Pridať výmeru' }).click()
   const nova = riadokVymery(page, 'steny_a_stropy')
-  await expect(nova).toContainText(/odvodená:\s*Steny\s*\+\s*Stropy/)
+  await expect(nova).toContainText('odvodená')
+  await expect(nova).toContainText(/Steny\s*\+\s*Stropy/)
   await expect(nova).toContainText(/108,80\s*m²/)
 
-  // úprava výrazu a premenovanie cez ponuku ⋯
-  await nova.getByRole('button', { name: 'Ďalšie akcie – Steny a stropy' }).click()
+  // úprava výrazu a premenovanie cez ponuku ⋯ – v dialógu (Enter uloží, Esc zruší, focus späť na ⋯)
+  const akcie = nova.getByRole('button', { name: 'Ďalšie akcie – Steny a stropy' })
+  await akcie.click()
   await page.getByRole('menuitem', { name: 'Upraviť výraz' }).click()
-  const pole = nova.getByLabel('Výraz', { exact: true })
+  const editor = dialogVymery(page, 'vyraz')
+  const pole = editor.getByLabel('Výraz', { exact: true })
   await expect(pole).toBeFocused()
+  await expect(pole).toHaveValue('steny + stropy')
+  await pole.fill('steny * 2')
+  await pole.press('Escape')
+  await expect(editor).toHaveCount(0)
+  await expect(nova).toContainText(/108,80\s*m²/)
+  await akcie.click()
+  await page.getByRole('menuitem', { name: 'Upraviť výraz' }).click()
   await pole.fill('steny * 2')
   await pole.press('Enter')
+  await expect(editor).toHaveCount(0)
   await expect(nova).toContainText(/145,60\s*m²/)
-  await nova.getByRole('button', { name: 'Ďalšie akcie – Steny a stropy' }).click()
+  await akcie.click()
   await page.getByRole('menuitem', { name: 'Premenovať' }).click()
-  const nazov = nova.getByLabel('Nový názov výmery')
+  const dialogNazvu = dialogVymery(page, 'nazov')
+  const nazov = dialogNazvu.getByLabel('Nový názov výmery')
   await expect(nazov).toBeFocused()
   await nazov.fill('Plocha stropov')
   await nazov.press('Enter')
-  await expect(nova.getByText('Výmera „Plocha stropov“ už v zákazke je.')).toBeVisible()
+  await expect(dialogNazvu.getByText('Výmera „Plocha stropov“ už v zákazke je.')).toBeVisible()
   await nazov.fill('Steny dvakrát')
   await nazov.press('Enter')
-  await expect(nova.getByRole('heading', { level: 3 })).toHaveText('Steny dvakrát')
+  await expect(dialogNazvu).toHaveCount(0)
+  await expect(nova.locator('td').first()).toContainText('Steny dvakrát')
 
   // nepoužitá výmera sa dá odstrániť (focus sa vráti na rozbaľovač), použitá nie – dôvod pri riadku
   await nova.getByRole('button', { name: 'Ďalšie akcie – Steny dvakrát' }).click()
@@ -287,7 +309,7 @@ test.describe('Čitateľ', () => {
     await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(7)
     await expect(poleVymery(page, 'Plocha stien')).toHaveAttribute('readonly', '')
     await viacVymer(page).click()
-    await expect(riadokVymery(page, 'steny').getByRole('button', { name: 'Naviazané položky: 5' })).toBeVisible()
+    await expect(riadokVymery(page, 'steny').getByRole('button', { name: '5 položiek' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Pridať výmeru' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Ďalšie akcie – / })).toHaveCount(0)
 
@@ -307,6 +329,6 @@ test('390 px: polia v jednom stĺpci, rozbalené „Viac výmer“ bez vodorovn�
   expect((a?.height ?? 0) >= 44).toBe(true)
   await bezPretecenia(page)
   await viacVymer(page).click()
-  await riadokVymery(page, 'malba_biela').getByRole('button', { name: /^Naviazané položky/ }).click()
+  await riadokVymery(page, 'malba_biela').getByRole('button', { name: /položk/ }).click()
   await bezPretecenia(page)
 })

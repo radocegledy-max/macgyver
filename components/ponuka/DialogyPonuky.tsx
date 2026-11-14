@@ -58,20 +58,20 @@ export function DialogPrirazky({ kod, onZavri }: { kod: string; onZavri: () => v
           aria-valuetext={`${vPoli} %`}
           className="h-11 min-w-40 flex-1 accent-accent disabled:cursor-default"
         />
-        <label className="flex h-12 items-center gap-1 rounded-xl bg-card px-3.5 ramik-pola">
+        <label className="flex h-11 items-center gap-1 rounded-xl bg-card px-3 ramik-pola">
           <span className="sr-only">Prirážka konfigurátora presne, v percentách</span>
-          <Pole kluc="mk:m" hodnota={vPoli} readOnly={!upravy} onPotvrd={(t) => zapis('mk:m', t)} className="w-14 bg-transparent text-right font-semibold num" />
-          <span className="text-ink-2">%</span>
+          <Pole kluc="mk:m" hodnota={vPoli} readOnly={!upravy} onPotvrd={(t) => zapis('mk:m', t)} className="w-14 bg-transparent text-right font-bold num" />
+          <span className="font-medium text-ink-2">%</span>
         </label>
       </div>
       <div role="status" data-rz="vysledok-prirazky">
-        <dl className="mt-5 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[15px]">
-          <dt className="text-ink-2">Predaj bez DPH</dt>
-          <dd className="text-right font-semibold num">{eur(vysledok.predaj.zaokruhlene)}</dd>
-          <dt className="text-ink-2">Náklad</dt>
-          <dd className="text-right num">{eur(vysledok.naklad.zaokruhlene)}</dd>
-          <dt className="text-ink-2">Zisk · marža {pct(vysledok.marza)}</dt>
-          <dd className="text-right num">{eur(vysledok.zisk.zaokruhlene)}</dd>
+        <dl className="mt-5 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-xl bg-pas px-4 py-3 text-[14px] ramik">
+          <dt className="font-medium text-ink-2">Predaj bez DPH</dt>
+          <dd className="text-right text-[15px] font-extrabold num">{eur(vysledok.predaj.zaokruhlene)}</dd>
+          <dt className="font-medium text-ink-2">Náklad</dt>
+          <dd className="text-right font-semibold num">{eur(vysledok.naklad.zaokruhlene)}</dd>
+          <dt className="font-medium text-ink-2">Zisk · marža {pct(vysledok.marza)}</dt>
+          <dd className="text-right font-semibold num">{eur(vysledok.zisk.zaokruhlene)}</dd>
         </dl>
       </div>
     </Dialog>
@@ -130,9 +130,9 @@ export function DialogDph({ onZavri }: { onZavri: () => void }) {
             if (z.ok) vykonaj(z.operacie)
             else setChyba(z.chyba)
           }}
-          className={cx(TRIEDA_POLA, 'pr-10 text-right num')}
+          className={cx(TRIEDA_POLA, 'pr-10 text-right font-bold num')}
         />
-        <span className="pointer-events-none absolute right-3.5 text-ink-2">%</span>
+        <span className="pointer-events-none absolute right-3.5 font-medium text-ink-2">%</span>
       </span>
       <div role="status">
         {chyba && (
@@ -141,7 +141,7 @@ export function DialogDph({ onZavri }: { onZavri: () => void }) {
           </p>
         )}
       </div>
-      <label className="mt-4 flex min-h-11 items-center gap-3 text-[15px]">
+      <label className="mt-4 flex min-h-11 items-center gap-3 font-semibold">
         <input
           type="checkbox"
           checked={prenesenie}
@@ -150,7 +150,7 @@ export function DialogDph({ onZavri }: { onZavri: () => void }) {
         />
         Prenesenie daňovej povinnosti
       </label>
-      {prenesenie && <p className="text-sm text-ink-2">{POZNAMKA_PRENESENIA}</p>}
+      {prenesenie && <p className="text-[13px] font-medium text-ink-2">{POZNAMKA_PRENESENIA}</p>}
     </Dialog>
   )
 }
@@ -197,7 +197,7 @@ export function DialogKlienta({
         poznamka={poznamka}
         onHotovo={onHotovo}
         doplnok={
-          <p data-rz="platnost-ponuky" className="mt-4 rounded-xl bg-card-2 px-3.5 py-3 text-sm text-ink-2">
+          <p data-rz="platnost-ponuky" className="mt-4 rounded-xl bg-pas px-3.5 py-3 text-[13px] font-medium text-ink-2 ramik">
             Ponuka z <span className="num">{textDatumu(hlavicka.datum)}</span> platí do <span className="num">{textDatumu(hlavicka.platnostDo)}</span> (
             {hlavicka.platnostDni} dní). Platnosť sa nastavuje v Správe – Firma a ponuka.
           </p>

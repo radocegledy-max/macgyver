@@ -38,7 +38,7 @@ export type KartaVymery = {
   vyraz: string | null
   casti: CastVyrazu[]
   chyba: ChybaVyrazu | null
-  /** „Naviazané položky: 4 (+1 prepísaná)“ (Main:1429 – „prepísaná“ vždy v jednotnom čísle ako v dizajne) */
+  /** „Kde sa používa“: „5 položiek“, „4 položky + 1 prepísaná“ („prepísaná“ vždy v jednotnom čísle ako v dizajne) */
   pocet: string
   polozky: PolozkaVymery[]
   /** prečo sa výmera nedá odstrániť (väzby, výrazy iných výmer); null = dá sa */
@@ -91,7 +91,7 @@ export function pohladVymer(rozpocet: Rozpocet, vysledok: VysledokZakazky): Kart
       vyraz: v.vyraz,
       casti: v.vyraz === null ? [] : castiVyrazu(v.vyraz, rozpocet.vymery),
       chyba: vys?.chyba ?? null,
-      pocet: 'Naviazané položky: ' + aktivne + (polozky.length > aktivne ? ` (+${polozky.length - aktivne} prepísaná)` : ''),
+      pocet: plural(aktivne, 'položka', 'položky', 'položiek') + (polozky.length > aktivne ? ` + ${polozky.length - aktivne} prepísaná` : ''),
       polozky,
       pouzita: dovodPouzitia(rozpocet, v.kod),
     }

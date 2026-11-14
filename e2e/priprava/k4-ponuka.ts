@@ -128,7 +128,10 @@ export async function interneUdajeVPrehliadaci(page: Page, zapnute: boolean): Pr
   await page.addInitScript((h) => window.localStorage.setItem('macguyver.interne-udaje', h), zapnute ? '1' : '0')
 }
 
-/** Časti obrazovky Ponuka. */
+/**
+ * Časti obrazovky Ponuka (Vzhľad B §4.5): box s tabuľkou konfigurátorov (`zoznam`, riadky `tr[data-modul]`) a súčtami,
+ * vpravo (od 1 280 px) boxy Kontrola pred odoslaním a Odoslanie (`ciny`), pod tabuľkou Texty ponuky a Vydané ponuky.
+ */
 export function ponuka(page: Page) {
   const zoznam = page.locator('[data-rz="obsah-ponuky"]')
   return {
@@ -136,8 +139,11 @@ export function ponuka(page: Page) {
     hlavicka: page.locator('[data-rz="hlavicka-ponuky"]'),
     stavVerzie: page.locator('[data-rz="stav-verzie"]'),
     zoznam,
-    riadky: zoznam.locator('li[data-modul]'),
-    riadok: (kod: string) => zoznam.locator(`li[data-modul="${kod}"]`),
+    /** riadky tabuľky konfigurátorov (bez hlavičky) */
+    riadky: zoznam.locator('tr[data-modul]'),
+    riadok: (kod: string) => zoznam.locator(`tr[data-modul="${kod}"]`),
+    /** interné bunky riadku (iba so zapnutým „Zobraziť náklad a zisk“): `naklad`, `zisk`, `prirazka` */
+    interneBunka: (kod: string, bunka: 'naklad' | 'zisk' | 'prirazka') => zoznam.locator(`tr[data-modul="${kod}"] [data-rz="${bunka}"]`),
     sucty: page.locator('[data-rz="sucty-ponuky"]'),
     spoluSDph: page.locator('[data-rz="spolu-s-dph"]'),
     ziskSpolu: page.locator('[data-rz="zisk-spolu"]'),
@@ -145,8 +151,12 @@ export function ponuka(page: Page) {
     interne: page.getByRole('checkbox', { name: 'Zobraziť náklad a zisk (vidíte iba vy, klient nie)' }),
     kontrola: page.locator('[data-rz="kontrola-ponuky"]'),
     texty: page.locator('[data-rz="texty-ponuky"]'),
+    /** box Odoslanie (Stiahnuť ponuku (PDF), Odoslať klientovi, Náhľad pre klienta, Excel) */
     ciny: page.locator('[data-rz="ciny-ponuky"]'),
+    spatNaSkladanie: page.locator('[data-rz="spat-na-skladanie"]'),
     vydane: page.locator('[data-rz="vydane-ponuky"]'),
+    /** riadky tabuľky vydaných ponúk (`data-vydana` = číslo verzie) */
+    vydaneRiadky: page.locator('[data-rz="vydane-ponuky"] tr[data-vydana]'),
     prazdna: page.locator('[data-rz="prazdna-ponuka"]'),
   }
 }

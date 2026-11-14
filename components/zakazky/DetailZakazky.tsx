@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Button, buttonClass } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
 import { Dialog } from '@/components/ui/Dialog'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
@@ -13,15 +14,19 @@ import type { ZmenaZakazky } from '@/lib/data/evidencia'
 import type { PrehladVerzie, PrehladZakazky } from '@/lib/data/typy'
 import { archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import { TRASY } from '@/lib/moduly'
-import { nazovStavu, textZmenyZakazky } from '@/lib/pohlady/evidencia'
+import { nazovStavu, STAVY_ZAKAZKY, textZmenyZakazky, type VydanaPonuka } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky } from '@/lib/pohlady/zakazky'
+import { StitokStavu } from './RiadokZakazky'
 import { DialogZmenyStavu } from './StavZakazky'
 import { UpravaZakazky } from './UpravaZakazky'
 import { VerzieZakazky } from './VerzieZakazky'
+import { VydanePonuky } from './VydanePonuky'
 
 export type DetailZakazkyProps = {
   zakazka: PrehladZakazky
   verzie: PrehladVerzie[]
+  /** odoslané verzie (vydané ponuky) – tabuľka s PDF každej */
+  vydane: VydanaPonuka[]
   zmeny: ZmenaZakazky[]
   /** aktívna zákazka a otvorená verzia (cookie) */
   aktivnaId: string | null
@@ -32,15 +37,18 @@ export type DetailZakazkyProps = {
   admin: boolean
 }
 
-/** Časť údajov zákazky: nadpis 18 px / 700 a voliteľný tichý čin vpravo. */
-function Cast({ nadpis, cin, children, rz }: { nadpis: string; cin?: React.ReactNode; children: React.ReactNode; rz?: string }) {
+/** Box údajov zákazky: nadpis časti 15 px / 800 a voliteľný čin vpravo v hlavičke boxu, pod tým obsah. */
+function Box({ nadpis, doplnok, cin, children, rz, className }: { nadpis: string; doplnok?: ReactNode; cin?: ReactNode; children: ReactNode; rz?: string; className?: string }) {
   const id = useId()
   return (
-    <section aria-labelledby={`${id}-n`} data-rz={rz} className="mt-10">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 id={`${id}-n`} className="py-2.5 text-lg font-bold">
-          {nadpis}
-        </h2>
+    <section aria-labelledby={`${id}-n`} data-rz={rz} className={`rounded-card bg-card ramik ${className ?? ''}`}>
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-5 pt-2">
+        <span className="flex items-center gap-2.5">
+          <h2 id={`${id}-n`} className="py-2 text-[15px] font-extrabold">
+            {nadpis}
+          </h2>
+          {doplnok}
+        </span>
         {cin}
       </div>
       {children}
@@ -48,21 +56,37 @@ function Cast({ nadpis, cin, children, rz }: { nadpis: string; cin?: React.React
   )
 }
 
+/** Nadpis časti nad tabuľkou (18 px / 800) a voliteľný čin vpravo. */
+function NadpisCasti({ id, children, cin }: { id: string; children: ReactNode; cin?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+      <h2 id={id} className="text-lg font-extrabold">
+        {children}
+      </h2>
+      {cin}
+    </div>
+  )
+}
+
 /**
- * Údaje zákazky (`/zakazky/[id]`, Koncept 3 §4.6) – doterajší detail v jednom stĺpci: tiché „← Zákazky“, nadpis
- * (názov), pod ním číslo a stav slovom s tichým „Zmeniť stav“ (dialóg s doterajšími potvrdeniami) a jediný hlavný čin
- * „Otvoriť zákazku“. Časti: Klient a adresa (úprava v dialógu), Verzie (zoznam s jednou sumou, vydané ponuky s PDF,
- * nová verzia, porovnanie), zbalené Posledné zmeny a Archivácia. Žiadne karty so sumami navyše. Zákazku neaktivuje –
- * „Otvoriť zákazku“ vedie cez `/zakazky/[id]/otvorit`. Funguje aj pre archivovanú zákazku (obnovenie).
+ * Údaje zákazky (`/zakazky/[id]`, Vzhľad B §4.6, Koncept 3 §4.6): v prvom riadku tiché „‹ Zákazky“, nadpis (názov),
+ * pod ním číslo · stav slovom a jediný hlavný čin „Otvoriť zákazku“. Pod tým boxy **Klient a adresa** (úprava
+ * v dialógu) a **Stav** (štítok, priebeh stavov, „Zmeniť stav“ – dialóg s doterajšími potvrdeniami) vedľa seba (od
+ * 1 024 px), tabuľka **Verzie** (jedna suma, nová verzia, otvorenie staršej, porovnanie v rozbalení), tabuľka
+ * **Vydané ponuky** (PDF každej odoslanej verzie), zbalené Posledné zmeny a box Archivácia. Žiadne karty so sumami
+ * navyše. Zákazku neaktivuje – „Otvoriť zákazku“ vedie cez `/zakazky/[id]/otvorit`. Funguje aj pre archivovanú zákazku
+ * (obnovenie).
  */
-export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVerziaId, upravy, admin }: DetailZakazkyProps) {
+export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, aktivnaVerziaId, upravy, admin }: DetailZakazkyProps) {
   const router = useRouter()
+  const id = useId()
   const karta = useMemo(() => kartaZakazky(z, aktivnaId), [z, aktivnaId])
   const [dialog, setDialog] = useState<'klient' | 'stav' | null>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const archivovana = z.archivovana !== null
   const pracuje = hlasenie?.druh === 'pracuje'
   const smieMenit = upravy && !archivovana
+  const poradie = STAVY_ZAKAZKY.findIndex((s) => s.kluc === z.stav)
 
   const archivuj = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Zákazka sa archivuje…' })
@@ -92,20 +116,13 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
         }
         nadpis={<span className="wrap-break-word">{z.nazov}</span>}
         popis={
-          <span className="flex flex-wrap items-center gap-x-1">
-            <span data-rz="stav-zakazky-text">
-              <span data-rz="cislo-zakazky" className="num">
-                {z.cislo}
-              </span>
-              {' · '}
-              {nazovStavu(z.stav).toLowerCase()}
-              {archivovana && ' · archivovaná'}
+          <span data-rz="stav-zakazky-text">
+            <span data-rz="cislo-zakazky" className="num">
+              {z.cislo}
             </span>
-            {smieMenit && (
-              <Button variant="quiet" size="tight" className="-my-2" onClick={() => setDialog('stav')}>
-                Zmeniť stav
-              </Button>
-            )}
+            {' · '}
+            {nazovStavu(z.stav).toLowerCase()}
+            {archivovana && ' · archivovaná'}
           </span>
         }
         akcie={
@@ -113,7 +130,7 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
             // obyčajný odkaz (bez prefetch) – trasa otvorit zapíše cookie aktívnej zákazky
             <a href={TRASY.otvoritZakazku(z.id, cielOtvorenia(karta.bezDph) === 'ponuka' ? { ciel: 'ponuka' } : {})} className={buttonClass({ variant: 'primary' })}>
               Otvoriť zákazku
-              <Icon name="sipkaVpravo" />
+              <Icon name="sipkaVpravo" size={16} strokeWidth={2.4} />
             </a>
           )
         }
@@ -121,48 +138,99 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
 
       <RiadokStavu hlasenie={hlasenie} />
 
-      <Cast
-        nadpis="Klient a adresa"
-        rz="klient-zakazky"
-        cin={
-          upravy && (
-            <Button variant="quiet" size="tight" onClick={() => setDialog('klient')} aria-label="Upraviť klienta a adresu">
-              Upraviť
-            </Button>
-          )
-        }
-      >
-        <dl className="border-b border-line">
-          {(
-            [
-              ['Klient', z.klient.meno],
-              ['Adresa', z.klient.adresa],
-              ['E-mail', z.klient.email],
-              ['Telefón', z.klient.telefon],
-            ] as const
-          ).map(([popis, hodnota]) => (
-            <div key={popis} className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 border-t border-line py-3 sm:grid-cols-[140px_minmax(0,1fr)]">
-              <dt className="text-ink-2">{popis}</dt>
-              <dd className={hodnota ? 'break-words font-semibold' : 'text-ink-2'}>{hodnota ?? 'nezadané'}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-2 text-sm text-ink-2">Kontakty klienta vidíte iba v aplikácii, asistent AI ich nedostane.</p>
-      </Cast>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+        <Box
+          nadpis="Klient a adresa"
+          rz="klient-zakazky"
+          cin={
+            upravy && (
+              <Button variant="quiet" size="tight" onClick={() => setDialog('klient')} aria-label="Upraviť klienta a adresu" className="-mr-2">
+                <Icon name="ceruzka" size={16} />
+                Upraviť
+              </Button>
+            )
+          }
+        >
+          <dl className="mt-1">
+            {(
+              [
+                ['Klient', z.klient.meno],
+                ['Adresa', z.klient.adresa],
+                ['E-mail', z.klient.email],
+                ['Telefón', z.klient.telefon],
+              ] as const
+            ).map(([popis, hodnota]) => (
+              <div key={popis} className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 border-t border-line-2 px-5 py-3 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <dt className="stitok-stlpca pt-[3px] text-ink-2">{popis}</dt>
+                <dd className={hodnota ? 'break-words font-bold' : 'font-medium text-ink-2'}>{hodnota ?? 'nezadané'}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="border-t border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2">Kontakty klienta vidíte iba v aplikácii, asistent AI ich nedostane.</p>
+        </Box>
+
+        <Box
+          nadpis="Stav"
+          doplnok={
+            <>
+              <StitokStavu stav={z.stav} />
+              {archivovana && <Chip>archivovaná</Chip>}
+            </>
+          }
+          rz="stav-zakazky-box"
+          cin={
+            smieMenit && (
+              <Button variant="quiet" size="tight" onClick={() => setDialog('stav')} className="-mr-2">
+                <Icon name="ceruzka" size={16} />
+                Zmeniť stav
+              </Button>
+            )
+          }
+        >
+          <div className="border-t border-line-2 px-5 pb-5 pt-4">
+            <ol aria-label="Priebeh zákazky" className="grid gap-2">
+              {STAVY_ZAKAZKY.map((s, i) => (
+                <li key={s.kluc} aria-current={s.kluc === z.stav ? 'step' : undefined} className="flex items-center gap-2.5 text-[13px] font-semibold">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      s.kluc === z.stav
+                        ? 'grid size-5 place-items-center rounded-full bg-accent text-na-akcente'
+                        : i < poradie
+                          ? 'grid size-5 place-items-center rounded-full bg-accent-soft text-accent-ink'
+                          : 'size-5 rounded-full shadow-[inset_0_0_0_1.5px_var(--color-ramik)]'
+                    }
+                  >
+                    {i < poradie && <Icon name="fajka" size={11} strokeWidth={3.2} />}
+                  </span>
+                  <span className={s.kluc === z.stav ? 'font-extrabold text-ink' : 'text-ink-2'}>{s.nazov}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </Box>
+      </div>
 
       <VerzieZakazky karta={karta} verzie={verzie} upravy={smieMenit} otvorenaVerziaId={karta.aktivna ? aktivnaVerziaId : null} />
 
-      <Rozbalenie nazov={`Posledné zmeny (${zmeny.length})`} rz="posledne-zmeny" className="mt-8" triedaObsahu="px-1">
+      {vydane.length > 0 && (
+        <section aria-labelledby={`${id}-vydane`} data-rz="vydane-ponuky" className="mt-10">
+          <NadpisCasti id={`${id}-vydane`}>Vydané ponuky</NadpisCasti>
+          <VydanePonuky ponuky={vydane} className="mt-3" />
+        </section>
+      )}
+
+      <Rozbalenie nazov={`Posledné zmeny (${zmeny.length})`} rz="posledne-zmeny" className="mt-8" triedaObsahu="mt-1">
         {zmeny.length === 0 ? (
-          <p className="py-2 text-sm text-ink-2">Zatiaľ bez zmien.</p>
+          <p className="px-2 py-2 text-sm font-medium text-ink-2">Zatiaľ bez zmien.</p>
         ) : (
-          <ul className="mt-1">
+          <ul className="rounded-card bg-card ramik">
             {zmeny.map((x, i) => {
               const t = textZmenyZakazky(x)
               return (
-                <li key={`${x.kedy}-${i}`} className="border-t border-line py-2.5">
-                  <span className="block text-[15px]">{t.text}</span>
-                  <span className="block text-sm text-ink-2">{t.kto}</span>
+                <li key={`${x.kedy}-${i}`} className="border-t border-line-2 px-5 py-2.5 first:border-t-0">
+                  <span className="block font-semibold">{t.text}</span>
+                  <span className="block text-[13px] font-medium text-ink-2">{t.kto}</span>
                 </li>
               )
             })}
@@ -171,16 +239,18 @@ export function DetailZakazky({ zakazka: z, verzie, zmeny, aktivnaId, aktivnaVer
       </Rozbalenie>
 
       {upravy && (
-        <Cast nadpis="Archivácia" rz="archivacia">
-          <p className="text-ink-2">
-            {archivovana
-              ? 'Zákazka je archivovaná – v Zákazkách je skrytá medzi archivovanými. Dáta ostali celé.'
-              : 'Archivovaná zákazka zmizne zo zoznamu Zákaziek, dáta ostanú a dá sa kedykoľvek obnoviť.'}
-          </p>
-          <Button variant="secondary" className="mt-4" disabled={pracuje} onClick={() => void (archivovana ? obnov() : archivuj())}>
-            {archivovana ? 'Obnoviť zákazku' : 'Archivovať zákazku'}
-          </Button>
-        </Cast>
+        <Box nadpis="Archivácia" rz="archivacia" className="mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pb-4">
+            <p className="min-w-0 flex-[1_1_320px] text-sm font-medium text-ink-2">
+              {archivovana
+                ? 'Zákazka je archivovaná – v Zákazkách je skrytá medzi archivovanými. Dáta ostali celé.'
+                : 'Archivovaná zákazka zmizne zo zoznamu Zákaziek, dáta ostanú a dá sa kedykoľvek obnoviť.'}
+            </p>
+            <Button variant="secondary" disabled={pracuje} onClick={() => void (archivovana ? obnov() : archivuj())}>
+              {archivovana ? 'Obnoviť zákazku' : 'Archivovať zákazku'}
+            </Button>
+          </div>
+        </Box>
       )}
 
       {dialog === 'klient' && (

@@ -48,7 +48,7 @@ function NahladZoServera() {
   }, [zmena])
   const nacitava = !Object.is(stav.zmena, zmena)
   return (
-    <div className="mt-8">
+    <div className="mt-6">
       {stav.chyba && (
         <p role="alert" className="mb-4 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">
           {stav.chyba}
@@ -57,8 +57,8 @@ function NahladZoServera() {
       {stav.ponuka ? (
         <NahladPonuky ponuka={stav.ponuka} nacitava={nacitava} />
       ) : (
-        <div aria-busy={nacitava || undefined} className="grid min-h-56 place-items-center rounded-card bg-card-2 p-5">
-          <p role="status" className="text-sm text-ink-2">
+        <div aria-busy={nacitava || undefined} className="mx-auto grid min-h-56 max-w-[940px] place-items-center rounded-card bg-card p-5 ramik">
+          <p role="status" className="text-sm font-medium text-ink-2">
             {nacitava ? 'Načítava sa náhľad ponuky…' : ''}
           </p>
         </div>
@@ -68,9 +68,11 @@ function NahladZoServera() {
 }
 
 /**
- * Náhľad pre klienta (`/ponuka?nahlad=1`, Koncept 3 §4.5 – jediný náhľad v aplikácii): podstránka Ponuky na celú šírku
- * obsahu (dokument ponuky potrebuje od 768 px stĺpce ako v PDF – v dialógu by bol stiesnený). Tiché „Späť na ponuku“
- * nad nadpisom; pás krokov ostáva na kroku 4. Rovnaké práva ako PDF – vidí ho každý prihlásený.
+ * Náhľad pre klienta (`/ponuka?nahlad=1`, Vzhľad B §4.5 – jediný náhľad v aplikácii): podstránka Ponuky na celú šírku
+ * obsahu (dokument ponuky potrebuje od 768 px stĺpce ako v PDF – v dialógu by bol stiesnený). V prvom riadku obsahu
+ * tiché „‹ Späť na ponuku“ (miesto kontextu), nadpis a jedna veta; pod tým dokument ponuky – biele „listy“ s rámikom
+ * na pozadí obsahu, vnútri ako PDF (ten sa nemení). Krok 4 v paneli ostáva aktuálny. Rovnaké práva ako PDF – vidí ho
+ * každý prihlásený.
  */
 export function StrankaNahladu() {
   return (

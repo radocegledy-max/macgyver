@@ -35,10 +35,11 @@ import { cx } from './cx'
  */
 export const TABULKA = {
   /**
-   * box okolo tabuľky (posun je vo vnútri – `posun`); rámik je skutočný `border` (predloha `.box`) – `ramik` (vnútorný
-   * tieň) by prekryla plocha hlavičky a vybraných riadkov a box by na okrajoch stratil linku
+   * box okolo tabuľky (posun je vo vnútri – `posun`); rámik je skutočný `border` ako v predlohe – `ramik` (inset tieň)
+   * by prekryla plocha hlavičky a vybraného riadku; `relative` – absolútne prvky v posúvanej tabuľke (`sr-only`) inak
+   * unikajú z posunu a na mobile rozšíria stránku
    */
-  box: 'overflow-hidden rounded-card border border-line bg-card',
+  box: 'relative overflow-hidden rounded-card border border-line bg-card',
   /** vodorovný posun vo vlastnom boxe */
   posun: 'overflow-x-auto overscroll-x-contain',
   /** hlavička: plocha `hlavicka`, štítky 11 px / 800 verzálkami, linka pod ňou */

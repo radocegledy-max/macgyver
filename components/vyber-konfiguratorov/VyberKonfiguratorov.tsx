@@ -5,9 +5,12 @@ import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { SpodnaLista } from '@/components/ram/SpodnaLista'
 import { Stranka } from '@/components/ram/Stranka'
 import { Button } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { DlazdicaVyberu } from '@/components/ui/DlazdicaVyberu'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import { TichyBlok } from '@/components/ui/TichyBlok'
+import { plural } from '@/lib/kalkulacia/format'
 import { dalsiaDlazdica, jeSipka } from '@/lib/klavesnica/dlazdice'
 import { TRASY } from '@/lib/moduly'
 import { zmenaVPonuke } from '@/lib/pohlady/ponuka'
@@ -21,9 +24,17 @@ export type VyberKonfiguratorovProps = {
 }
 
 /**
- * Krok 1 zákazky – Konfigurátory (Koncept 3 §4.2, predloha `jeVyber`): otázka „Čo sa bude v tejto zákazke robiť?“,
- * dlaždice 18 konfigurátorov v štyroch tichých skupinách a spodná lišta (Zákazky · „Vybrané: 2 konfigurátory“ · Ďalej
- * na Výmery).
+ * Mriežka dlaždíc (Vzhľad B §4.2): na mobile dve v riadku, od 768 px dlaždice aspoň 160 px – pri obsahu 1 088 px
+ * (okno 1 440 px) šesť v riadku (skupiny so 6 konfigurátormi sú celý riadok), pri 672 px (1 024 px) tri. Najdlhší
+ * názov („Batérie / sanita / obklad / dlažba / radiátory“) má najviac tri riadky, ostatné najviac dva (nikdy štyri ako
+ * pri 140 px). Dlaždica má najmenšiu výšku pre dva riadky názvu a počet; dlaždice v riadku sú rovnako vysoké.
+ */
+const MRIEZKA = 'grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]'
+
+/**
+ * Krok 1 zákazky – Konfigurátory (Vzhľad B §4.2, Koncept 3 §4.2): otázka „Čo sa bude v tejto zákazke robiť?“,
+ * dlaždice 18 konfigurátorov v štyroch skupinách so štítkom skupiny (11 px / 800 verzálky) a spodná lišta (Zákazky ·
+ * „Vybrané: 3 konfigurátory“ · **Ďalej: Výmery**).
  *
  * Klik na dlaždicu iba vyberá alebo ruší výber – nikam nevedie. Výber = konfigurátor je v zákazke zapnutý: operácia
  * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu
@@ -82,18 +93,18 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
       <Stranka data-rz="vyber-konfiguratorov" data-rezim={rezim}>
         <HlavickaObrazovky nadpis="Čo sa bude v tejto zákazke robiť?" popis="Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr." />
         {veta && (
-          <p data-rz="iba-na-citanie" className="mt-3 text-sm font-medium text-ink-2">
+          <TichyBlok as="p" data-rz="iba-na-citanie" className="mt-5 text-sm font-medium text-ink-2">
             {veta}
-          </p>
+          </TichyBlok>
         )}
         <HlaskyUkladania />
-        <div onKeyDown={sipky}>
+        <div onKeyDown={sipky} className="mt-2">
           {pohlad.skupiny.map((g) => (
-            <section key={g.kluc} data-group={g.kluc} aria-labelledby={`skupina-${g.kluc}`}>
-              <h2 id={`skupina-${g.kluc}`} className="mb-2.5 mt-6 text-[13px] font-semibold text-ink-2">
+            <section key={g.kluc} data-group={g.kluc} aria-labelledby={`skupina-${g.kluc}`} className="mt-6">
+              <h2 id={`skupina-${g.kluc}`} className="stitok-stlpca mb-3 text-ink-2">
                 {g.nazov}
               </h2>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
+              <div className={MRIEZKA}>
                 {g.dlazdice.map((d) => (
                   <DlazdicaVyberu
                     key={d.kod}
@@ -106,7 +117,7 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
                     vybrana={d.vybrana}
                     onClick={() => prepni(d)}
                     aria-disabled={upravy ? undefined : true}
-                    className={upravy ? undefined : 'cursor-default'}
+                    className={cx('min-h-[168px] justify-start', upravy ? undefined : 'cursor-default')}
                   />
                 ))}
               </div>
@@ -139,8 +150,9 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
       </Stranka>
       <SpodnaLista
         spat={{ href: TRASY.zakazky, text: 'Zákazky', rz: 'spat-kroku' }}
-        stav={pohlad.stav}
-        dalej={{ href: TRASY.vymery, disabled: upravy && bezVyberu, rz: 'dalej-kroku' }}
+        popisStavu={bezVyberu ? undefined : 'Vybrané:'}
+        stav={bezVyberu ? pohlad.stav : <strong>{plural(pohlad.vybranych, 'konfigurátor', 'konfigurátory', 'konfigurátorov')}</strong>}
+        dalej={{ href: TRASY.vymery, text: 'Ďalej: Výmery', disabled: upravy && bezVyberu, rz: 'dalej-kroku' }}
       />
     </>
   )

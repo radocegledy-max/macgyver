@@ -1,11 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
 import { useAdresaKroku } from '@/components/ram/useKrokyZakazky'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button, ButtonLink, buttonClass } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
@@ -100,19 +102,23 @@ function RiadokHlavicky({ h }: { h: HlavickaObrazovky }) {
   )
 }
 
+/** Tichý čin v boxe Odoslanie (Náhľad pre klienta, Excel): riadok cez celú šírku boxu s ikonou vpravo. */
+const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-xl px-2 text-[14px] font-bold text-ink transition-colors duration-150 hover:bg-card-2'
+
 /**
- * Krok 4 – Ponuka (Koncept 3 §4.5, predloha `jePonuka`) pre aktívnu zákazku a verziu, jeden stĺpec v tomto poradí:
- * 1. hlavička „Ponuka pre klienta“ s klientom, adresou a číslom ponuky a tichým Upraviť (dialóg klienta a platnosti);
- *    pri odoslanej (alebo staršej) verzii jedna veta stavu s „Vytvoriť novú verziu“;
- * 2. zoznam konfigurátorov s položkami v jednom rámiku a súčty – Spolu s DPH je jediné veľké číslo (`ZoznamPonuky`);
- *    vypnuté konfigurátory s položkami v tichom zbalenom riadku;
- * 3. prepínač „Zobraziť náklad a zisk“ (interné údaje – nahrádza Zhrnutie; voľbu si pamätá prehliadač,
- *    `lib/interne-udaje`);
- * 4. kontrola pred odoslaním s opravou každého nálezu (`KontrolaPonuky`);
- * 5. Texty ponuky – zbalené (úvod a záver zo Správy, poznámky, termín a platby po konfigurátoroch);
- * 6. činy v jednom riadku: Stiahnuť ponuku (PDF) – hlavný, Odoslať klientovi (potvrdenie, uzamkne verziu), tiché
- *    Náhľad pre klienta (podstránka `/ponuka?nahlad=1`) a Excel, vpravo „Späť na skladanie“; pod tým vydané ponuky.
- * Spodná lišta sprievodcu tu nie je. Rola Len na čítanie a odoslaná verzia: všetko iba na čítanie (PDF a náhľad áno).
+ * Krok 4 – Ponuka (Vzhľad B §4.5, Koncept 3 §4.5) pre aktívnu zákazku a verziu:
+ * 1. nadpis „Ponuka pre klienta“, pod ním klient · adresa · číslo ponuky a tiché Upraviť (dialóg klienta a platnosti);
+ *    pri odoslanej (alebo staršej) verzii box s jednou vetou stavu a „Vytvoriť novú verziu“;
+ * 2. box s tabuľkou konfigurátorov (`ZoznamPonuky`) a pod ňou v tom istom boxe prepínač „Zobraziť náklad a zisk“
+ *    (interné údaje – voľbu si pamätá prehliadač, `lib/interne-udaje`) a súčty so **Spolu s DPH** 26 px / 800;
+ *    vypnuté konfigurátory s položkami v tichom rozbalení pod boxom;
+ * 3. vpravo od tabuľky (od 1 280 px, inak pod ňou; so zapnutými internými údajmi vždy pod ňou – tabuľka má celú
+ *    šírku) úzky stĺpec: box **Kontrola pred odoslaním** (`KontrolaPonuky`) a box **Odoslanie** – Stiahnuť ponuku (PDF)
+ *    hlavné, Odoslať klientovi (modálne potvrdenie, uzamkne verziu), tiché Náhľad pre klienta (`/ponuka?nahlad=1`)
+ *    a Excel;
+ * 4. Texty ponuky ako rozbalenie pod tabuľkou (úvod a záver zo Správy, poznámky, termín a platby po konfigurátoroch)
+ *    a tiché „Späť na skladanie“; pod tým tabuľka Vydané ponuky.
+ * Bez spodnej lišty. Rola Len na čítanie a odoslaná verzia: všetko iba na čítanie (PDF a náhľad áno).
  */
 export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, texty = null, chybaHlavicky, zoSnimky = false }: ObrazovkaPonukyProps) {
   const router = useRouter()
@@ -168,7 +174,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
     const nazov = oznacenieKonfiguratora(r)
     if (vPonuke) {
       // tlačidlo „Zapnúť“ zanikne – focus na Upraviť v jeho riadku zoznamu
-      fokusNa(`[data-rz="obsah-ponuky"] li[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] li[data-modul="${r.kod}"] button`)
+      fokusNa(`[data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] button`)
       setHlasenie({ druh: 'ok', text: `${nazov} je späť v ponuke.` })
     } else {
       // riadok zanikne – focus na riadok „Vypnuté z ponuky“, kam sa konfigurátor presunul
@@ -255,8 +261,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
 
       <div role="status" data-rz="stav-verzie">
         {veta && (
-          <TichyBlok ref={vetaRef} tabIndex={-1} className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <p className="min-w-0 flex-[1_1_320px]">{veta}</p>
+          <TichyBlok ref={vetaRef} tabIndex={-1} ikona="fajka" className="mt-6">
+            <p className="min-w-0 flex-[1_1_320px] font-bold">{veta}</p>
             {verzia.uzamknuta && verzia.posledna && upravy && (
               <Button variant="secondary" disabled={pracuje} onClick={() => void novaVerzia()}>
                 Vytvoriť novú verziu
@@ -270,117 +276,136 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
 
       {prazdna ? (
         <>
-          <TichyBlok data-rz="prazdna-ponuka" className="mt-7 p-6">
-            <p className="mb-3.5">V ponuke zatiaľ nič nie je.</p>
+          <TichyBlok data-rz="prazdna-ponuka" className="mt-6 p-6">
+            <p className="text-[15px] font-bold">V ponuke zatiaľ nič nie je.</p>
             {menitelna ? (
-              <ButtonLink href={adresaSkladania}>Začať skladať</ButtonLink>
+              <>
+                <p className="mt-1 text-sm font-medium text-ink-2">Položky pridáte v skladaní – tu sa z nich zostaví ponuka pre klienta.</p>
+                <ButtonLink href={adresaSkladania} className="mt-4">
+                  Začať skladať
+                  <Icon name="sipkaVpravo" size={16} strokeWidth={2.4} />
+                </ButtonLink>
+              </>
             ) : (
-              <p className="text-sm text-ink-2">Položky do ponuky pridáva Admin alebo Rozpočtár v skladaní.</p>
+              <p className="mt-1 text-sm font-medium text-ink-2">Položky do ponuky pridáva Admin alebo Rozpočtár v skladaní.</p>
             )}
           </TichyBlok>
           <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
         </>
       ) : (
-        <>
-          <ZoznamPonuky
-            obsah={obsah}
-            interne={interne}
-            menitelna={menitelna}
-            onVypni={(r) => zmenVPonuke(r, false)}
-            onZapni={(r) => zmenVPonuke(r, true)}
-            onPrirazka={(r) => setDialog({ druh: 'prirazka', kod: r.kod })}
-            onDph={() => setDialog({ druh: 'dph' })}
-            onPdf={(href) => void stiahni(href)}
-          />
-
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-ink-2">
-            <input
-              type="checkbox"
-              data-rz="interne-udaje"
-              checked={interne}
-              onChange={(e) => nastavInterne(e.currentTarget.checked)}
-              className="shrink-0"
+        <div className={cx('mt-6 grid items-start gap-x-6 gap-y-5', !interne && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr]')}>
+          <div className={cx('min-w-0', !interne && 'xl:col-start-1 xl:row-start-1')}>
+            <ZoznamPonuky
+              obsah={obsah}
+              interne={interne}
+              menitelna={menitelna}
+              prepinac={
+                <label className="-my-1.5 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] font-semibold text-ink-2">
+                  <input type="checkbox" data-rz="interne-udaje" checked={interne} onChange={(e) => nastavInterne(e.currentTarget.checked)} className="shrink-0" />
+                  Zobraziť náklad a zisk (vidíte iba vy, klient nie)
+                </label>
+              }
+              onVypni={(r) => zmenVPonuke(r, false)}
+              onPrirazka={(r) => setDialog({ druh: 'prirazka', kod: r.kod })}
+              onDph={() => setDialog({ druh: 'dph' })}
+              onPdf={(href) => void stiahni(href)}
             />
-            Zobraziť náklad a zisk (vidíte iba vy, klient nie)
-          </label>
+            <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
+          </div>
 
-          {smieOdoslatVerziu && (
-            <KontrolaPonuky
-              brzdy={obsah.brzdy}
-              hlavicka={nalezy}
-              upravy={upravy}
+          <div className={cx('grid min-w-0 items-start gap-5', interne ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-cols-1')}>
+            {smieOdoslatVerziu && (
+              <KontrolaPonuky
+                brzdy={obsah.brzdy}
+                hlavicka={nalezy}
+                upravy={upravy}
+                admin={admin}
+                onBrzda={opravBrzdu}
+                onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
+              />
+            )}
+            <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">
+              <h2 id="odoslanie-ponuky" className="text-[15px] font-extrabold">
+                Odoslanie
+              </h2>
+              <p className="mt-0.5 text-[13px] font-medium text-ink-2">Klient dostane PDF bez nákladu, prirážky a zisku.</p>
+              <div className="mt-4 grid gap-2">
+                <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', className: 'w-full' })}>
+                  <Icon name="sipkaDole" size={18} strokeWidth={2.2} />
+                  Stiahnuť ponuku (PDF)
+                </OdkazStiahnutia>
+                {smieOdoslat && (
+                  <Button ref={odoslat} variant="secondary" data-rz="odoslat-klientovi" disabled={pracuje} onClick={() => setPotvrdit(true)} className="w-full">
+                    Odoslať klientovi
+                  </Button>
+                )}
+              </div>
+              {potvrdit && (
+                // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
+                <Potvrdenie
+                  otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
+                  popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${pripravena ? '' : ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'}`}
+                  onZrus={() => setPotvrdit(false)}
+                  navrat={() => odoslat.current}
+                  rz="potvrdenie-odoslania"
+                  className="mt-3"
+                >
+                  <Button autoFocus onClick={() => void odosli()}>
+                    Odoslať a uzamknúť
+                  </Button>
+                  <Button variant="quiet" onClick={() => setPotvrdit(false)}>
+                    Zrušiť
+                  </Button>
+                </Potvrdenie>
+              )}
+              <div className="mt-3 grid border-t border-line-2 pt-1.5">
+                <Link href={ADRESA_NAHLADU} className={TICHY_CIN}>
+                  Náhľad pre klienta
+                  <Icon name="sipkaVpravo" size={16} className="text-ink-2" />
+                </Link>
+                {upravy && (
+                  <OdkazStiahnutia href={ADRESA_XLSX} className={TICHY_CIN} aria-label="Excel – interný rozpočet s nákupom a prirážkami">
+                    <span>
+                      Excel <span className="font-medium text-ink-2">· interný rozpočet</span>
+                    </span>
+                    <Icon name="sipkaDole" size={16} className="text-ink-2" />
+                  </OdkazStiahnutia>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <div className={cx('min-w-0', !interne && 'xl:col-start-1 xl:row-start-2')}>
+            <TextyPonuky
+              texty={texty}
+              konfiguratory={obsah.vPonuke}
               admin={admin}
-              onBrzda={opravBrzdu}
-              onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
+              otvorene={textyOtvorene}
+              onPrepni={setTextyOtvorene}
+              otvoreneKonfiguratory={otvoreneTexty}
+              onPrepniKonfigurator={(kod, o) =>
+                setOtvoreneTexty((s) => {
+                  const n = new Set(s)
+                  if (o) n.add(kod)
+                  else n.delete(kod)
+                  return n
+                })
+              }
             />
-          )}
-
-          <TextyPonuky
-            texty={texty}
-            konfiguratory={obsah.vPonuke}
-            admin={admin}
-            otvorene={textyOtvorene}
-            onPrepni={setTextyOtvorene}
-            otvoreneKonfiguratory={otvoreneTexty}
-            onPrepniKonfigurator={(kod, o) =>
-              setOtvoreneTexty((s) => {
-                const n = new Set(s)
-                if (o) n.add(kod)
-                else n.delete(kod)
-                return n
-              })
-            }
-          />
-
-          <div data-rz="ciny-ponuky" className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-3">
-            <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', className: 'w-full sm:w-auto' })}>
-              <Icon name="sipkaDole" size={18} strokeWidth={2.2} />
-              Stiahnuť ponuku (PDF)
-            </OdkazStiahnutia>
-            {smieOdoslat && (
-              <Button ref={odoslat} variant="secondary" data-rz="odoslat-klientovi" disabled={pracuje} onClick={() => setPotvrdit(true)}>
-                Odoslať klientovi
-              </Button>
-            )}
-            <ButtonLink href={ADRESA_NAHLADU} variant="quiet" size="md">
-              Náhľad pre klienta
-            </ButtonLink>
-            {upravy && (
-              <OdkazStiahnutia href={ADRESA_XLSX} className={buttonClass({ variant: 'quiet', size: 'md' })} aria-label="Excel – interný rozpočet s nákupom a prirážkami">
-                Excel
-              </OdkazStiahnutia>
-            )}
-            <ButtonLink href={adresaSkladania} variant="quiet" size="md" className="sm:ml-auto">
+            <ButtonLink href={adresaSkladania} variant="quiet" size="tight" data-rz="spat-na-skladanie" className="mt-2">
+              <Icon name="spat" size={16} strokeWidth={2.2} />
               Späť na skladanie
             </ButtonLink>
           </div>
-          {potvrdit && (
-            // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
-            <Potvrdenie
-              otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
-              popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${pripravena ? '' : ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'}`}
-              onZrus={() => setPotvrdit(false)}
-              navrat={() => odoslat.current}
-              className="mt-3"
-              rz="potvrdenie-odoslania"
-            >
-              <Button size="md" autoFocus onClick={() => void odosli()}>
-                Odoslať a uzamknúť
-              </Button>
-              <Button variant="quiet" size="md" onClick={() => setPotvrdit(false)}>
-                Zrušiť
-              </Button>
-            </Potvrdenie>
-          )}
-        </>
+        </div>
       )}
 
       {vydane.length > 0 && (
         <section aria-labelledby="vydane-ponuky" data-rz="vydane-ponuky" className="mt-10">
-          <h2 id="vydane-ponuky" className="text-lg font-bold">
+          <h2 id="vydane-ponuky" className="text-lg font-extrabold">
             Vydané ponuky
           </h2>
-          <VydanePonuky ponuky={vydane} />
+          <VydanePonuky ponuky={vydane} className="mt-3" />
         </section>
       )}
 
