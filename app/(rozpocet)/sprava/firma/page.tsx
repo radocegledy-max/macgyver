@@ -12,8 +12,8 @@ const OBRAZOVKA = obrazovkaSpravy('firma')
 export const metadata: Metadata = { title: OBRAZOVKA.nazov }
 
 /**
- * Správa · Firma a ponuka (dnešné /nastavenia bez AI) – iba Admin: údaje firmy do PDF ponuky s logom, predvolená
- * sadzba DPH, predvolená a minimálna prirážka, texty ponuky. Funguje aj bez aktívnej zákazky (ukážkové PDF potom nie je).
+ * Správa · Firma a ponuka (Koncept 3 §4.7) – iba Admin: údaje firmy do PDF ponuky, logo a texty ponuky. Funguje aj
+ * bez aktívnej zákazky (ukážkové PDF potom nie je). Názov zákazky sa v Správe neukazuje – iba či ukážka je.
  */
 export default async function FirmaStranka() {
   const pouzivatel = await vyzadujPouzivatela()
@@ -21,11 +21,5 @@ export default async function FirmaStranka() {
   const [udaje, aktivny, texty] = await Promise.all([udajeNastaveni(), nacitajAktivnyRozpocetAkJe(), textyPonuky()])
   if (!udaje.ok) return udaje.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={udaje.sprava} />
   if (!texty.ok) return <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={texty.sprava} />
-  return (
-    <FirmaAPonuka
-      nastavenia={udaje.nastavenia}
-      texty={texty.texty}
-      ukazkovePdf={aktivny ? { zakazka: aktivny.zakazka.nazov, verzia: aktivny.verzia.cislo } : null}
-    />
-  )
+  return <FirmaAPonuka nastavenia={udaje.nastavenia} texty={texty.texty} ukazkovePdf={aktivny !== null} />
 }

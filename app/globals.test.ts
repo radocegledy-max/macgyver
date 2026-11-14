@@ -6,37 +6,14 @@ import { compile } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Stráž tokenov: app/globals.css skompilovaný rovnakým Tailwindom (4.3.5) s triedami, ktoré používa
- * prototyp, musí dať to isté CSS ako docs/dizajn/artboardy/rozpocet.css – okrem zámerných rozdielov nižšie.
+ * Stráž dizajnového systému Konceptu 3 (docs/KONCEPT-3.md §2): app/globals.css skompilovaný Tailwindom musí mať
+ * tokeny s hodnotami zo zadania (svetlý režim), tie isté úlohy farieb v tmavom režime a kontrast textu aspoň
+ * 4,5 : 1 na všetkých plochách, kde sa používa – v oboch režimoch. Nahrádza test zhody s prototypom.
  */
 
 const KOREN = fileURLToPath(new URL('..', import.meta.url))
 const TAILWIND = dirname(createRequire(join(KOREN, 'package.json')).resolve('tailwindcss/package.json'))
-
-const prototyp = readFileSync(join(KOREN, 'docs/dizajn/artboardy/rozpocet.css'), 'utf8')
 const globals = readFileSync(join(KOREN, 'app/globals.css'), 'utf8')
-
-/** Zámerné rozdiely oproti prototypu (pozri hlavičku globals.css). */
-const ZAMERNE_ROZDIELY: [hladaj: string, nahrad: string][] = [
-  // písma dodáva next/font (samohostované, so záložnou rodinou „Inter Fallback“ / „Sora Fallback“)
-  ['--font-sans: "Inter",', '--font-sans: var(--pismo-inter),'],
-  ['--font-display: "Sora",', '--font-display: var(--pismo-sora),'],
-  // .sc-interp patrí iba runtime-u dizajnového nástroja (rozbor §8.4)
-  ['  .sc-interp {\n    font: inherit;\n    color: inherit;\n  }\n', ''],
-  // prístupnosť (docs/ODCHYLKY.md): focus Tabom sa neschová pod lepiacu lištu (WCAG 2.4.11)…
-  [
-    '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n  }\n',
-    '    --rz-shadow-pop: 0 2px 6px rgb(22 26 45 / 0.08), 0 30px 70px -16px rgb(22 26 45 / 0.32);\n    scroll-padding-top: 124px;\n    @media (width >= 64rem) {\n      scroll-padding-top: 72px;\n    }\n  }\n',
-  ],
-  // …a tlačidlo kalendára v poli dátumu má viditeľný focus (WCAG 2.4.7)
-  [
-    '  :focus-visible {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n',
-    '  :focus-visible {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n  input[type="date"]:focus-within {\n    outline: 3px solid var(--color-focus);\n    outline-offset: 2px;\n  }\n',
-  ],
-  // vedomá výnimka ANALYZA R55: text skupiny Interiér vo svetlom režime o odtieň tmavší (#0B7F5A má na card-2 4,39 : 1
-  // a na --color-interier-soft 4,43 : 1) – kontrast stráži test nižšie; rozpocet.css ostáva nezmenený
-  ['    --color-interier-ink: #0B7F5A;\n', '    --color-interier-ink: #0B7D59;\n'],
-]
 
 function nacitajStyl(id: string, zaklad: string) {
   const cesta =
@@ -53,15 +30,6 @@ async function skompiluj(kandidati: Iterable<string>) {
   return kompilator.build([...kandidati])
 }
 
-/** Všetky triedy, ktoré sa v rozpocet.css objavujú v selektoroch (s odstránenými escape znakmi). */
-function triedyPrototypu(): Set<string> {
-  const triedy = new Set<string>()
-  for (const m of prototyp.matchAll(/\.((?:\\.|[A-Za-z0-9_-])+)/g)) {
-    if (m[1]) triedy.add(m[1].replace(/\\(.)/g, '$1'))
-  }
-  return triedy
-}
-
 /** Premenné `--x: hodnota` z prvého bloku so zadaným selektorom. */
 function premenne(css: string, selektor: string): Map<string, string> {
   const zaciatok = css.indexOf(`${selektor} {`)
@@ -70,11 +38,7 @@ function premenne(css: string, selektor: string): Map<string, string> {
   return new Map([...telo.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', (m[2] ?? '').replace(/\s+/g, ' ')]))
 }
 
-function bezHlavicky(css: string) {
-  return css.replace(/^\/\*! tailwindcss v[^*]*\*\/\n/, '')
-}
-
-/** Relatívna jas farby #RRGGBB podľa WCAG 2.2 (sRGB). */
+/** Relatívny jas farby #RRGGBB podľa WCAG 2.2 (sRGB). */
 function jas(hex: string): number {
   const [r, g, b] = (hex.slice(1).match(/../g) ?? []).map((x) => {
     const c = parseInt(x, 16) / 255
@@ -89,34 +53,148 @@ function kontrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05)
 }
 
-const SKUPINY = ['stavba', 'povrchy', 'interier', 'rezia'] as const
+/** Hodnoty zo zadania (§2 Farby, svetlý režim). */
+const ZADANIE: Record<string, string> = {
+  '--color-bg': '#FFFFFF',
+  '--color-card': '#FFFFFF',
+  '--color-card-2': '#F4F5F7',
+  '--color-pas': '#FAFAFB',
+  '--color-line': '#E5E7EB',
+  '--color-ramik': '#D9DCE3',
+  '--color-ink': '#12141C',
+  '--color-ink-2': '#5B6272',
+  '--color-accent': '#3550E6',
+  '--color-accent-soft': '#F3F5FF',
+  '--color-focus': '#3550E6',
+  '--color-profit': '#0B7A4C',
+  '--color-profit-soft': '#DFF5EA',
+  '--color-warn-ink': '#6B4A00',
+  '--color-warn-soft': '#FFF6DD',
+  '--color-error': '#C62828',
+  '--color-error-soft': '#FDE8E8',
+}
 
-describe('tokeny v app/globals.css', () => {
-  it('používa ten istý Tailwind ako prototyp (4.3.5)', async () => {
-    const verziaPrototypu = /tailwindcss v([\d.]+)/.exec(prototyp)?.[1]
-    const { version } = (await import('tailwindcss/package.json', { with: { type: 'json' } })).default
-    expect(version).toBe(verziaPrototypu)
+/** Farebné tokeny, ktoré musí mať každý režim (tie isté úlohy farieb). */
+const FAREBNE = [
+  ...Object.keys(ZADANIE),
+  '--color-card-3',
+  '--color-ink-3',
+  '--color-accent-2',
+  '--color-warn',
+  '--color-ai',
+  '--color-ai-soft',
+]
+
+/**
+ * Text × plocha, ktoré sa v rozhraní stretávajú (≥ 4,5 : 1). Hlavné tlačidlo = `bg` na `ink` (čierne s bielym textom,
+ * v tmavom režime naopak).
+ */
+const TEXTY = ['ink', 'ink-2', 'ink-3', 'accent', 'profit', 'error', 'warn-ink', 'ai']
+const PLOCHY = ['bg', 'card', 'card-2', 'pas']
+const PARY: [text: string, plocha: string][] = [
+  ...TEXTY.flatMap((t) => PLOCHY.map((p): [string, string] => [t, p])),
+  ['ink', 'accent-soft'],
+  ['ink-2', 'accent-soft'],
+  ['accent', 'accent-soft'],
+  ['accent', 'accent-2'],
+  ['ink', 'card-3'],
+  ['ink-2', 'card-3'],
+  ['ink-3', 'card-3'],
+  ['profit', 'profit-soft'],
+  ['warn-ink', 'warn-soft'],
+  ['error', 'error-soft'],
+  ['ai', 'ai-soft'],
+  ['bg', 'ink'],
+]
+
+async function tokeny() {
+  const vystup = await skompiluj(['bg-card'])
+  return { svetly: premenne(vystup, ':root, :host'), tmavy: premenne(vystup, '[data-theme="dark"]') }
+}
+
+function farba(tokeny: Map<string, string>, rezim: string, nazov: string): string {
+  const v = tokeny.get(nazov)
+  if (!v || !/^#[0-9A-F]{6}$/i.test(v)) throw new Error(`${rezim}: ${nazov} = ${v}`)
+  return v
+}
+
+describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
+  it('svetlý režim má farby zo zadania', async () => {
+    const { svetly } = await tokeny()
+    expect(Object.fromEntries(Object.keys(ZADANIE).map((k) => [k, svetly.get(k)?.toUpperCase()]))).toEqual(ZADANIE)
   })
 
-  it('svetlé a tmavé tokeny majú rovnaké názvy a hodnoty ako rozpocet.css', async () => {
-    let ocakavane = prototyp
-    for (const [hladaj, nahrad] of ZAMERNE_ROZDIELY) ocakavane = ocakavane.replace(hladaj, nahrad)
-    const vystup = await skompiluj(triedyPrototypu())
+  it('tmavý režim má tie isté úlohy farieb (všetky farebné tokeny) a je skutočne tmavý', async () => {
+    const { svetly, tmavy } = await tokeny()
+    for (const t of FAREBNE) {
+      expect(farba(svetly, 'svetly', t), t).toMatch(/^#/)
+      expect(farba(tmavy, 'tmavy', t), t).toMatch(/^#/)
+    }
+    expect(jas(farba(tmavy, 'tmavy', '--color-bg'))).toBeLessThan(0.02)
+    expect(jas(farba(tmavy, 'tmavy', '--color-ink'))).toBeGreaterThan(0.85)
+  })
 
-    for (const selektor of [':root, :host', '[data-theme="dark"]', '[data-g="stavba"]', '[data-g="rezia"]']) {
-      expect(Object.fromEntries(premenne(vystup, selektor)), selektor).toEqual(
-        Object.fromEntries(premenne(ocakavane, selektor)),
-      )
+  it('text má kontrast aspoň 4,5 : 1 na každej svojej ploche v oboch režimoch', async () => {
+    const { svetly, tmavy } = await tokeny()
+    const pod: string[] = []
+    for (const [rezim, t] of [['svetly', svetly], ['tmavy', tmavy]] as const) {
+      for (const [text, plocha] of PARY) {
+        const pomer = kontrast(farba(t, rezim, `--color-${text}`), farba(t, rezim, `--color-${plocha}`))
+        if (pomer < 4.5) pod.push(`${rezim}: ${text} na ${plocha} = ${pomer.toFixed(2)}`)
+      }
+    }
+    expect(pod).toEqual([])
+  })
+
+  it('obrys focusu, upozornenia a vybraného stavu je viditeľný (≥ 3 : 1 na pozadí)', async () => {
+    const { svetly, tmavy } = await tokeny()
+    for (const [rezim, t] of [['svetly', svetly], ['tmavy', tmavy]] as const) {
+      for (const n of ['focus', 'accent', 'warn']) {
+        expect(kontrast(farba(t, rezim, `--color-${n}`), farba(t, rezim, '--color-bg')), `${rezim} ${n}`).toBeGreaterThanOrEqual(3)
+      }
     }
   })
 
-  it('celé skompilované CSS sa zhoduje s rozpocet.css (okrem zámerných rozdielov)', async () => {
-    let ocakavane = bezHlavicky(prototyp)
-    for (const [hladaj, nahrad] of ZAMERNE_ROZDIELY) {
-      expect(ocakavane, `zámerný rozdiel „${hladaj.trim()}“ sa v prototype nenašiel`).toContain(hladaj)
-      ocakavane = ocakavane.replace(hladaj, nahrad)
+  it('farby skupín v rozhraní nie sú: žiadna obrazovka nepoužíva tokeny skupín ani --g / data-g; tokeny ostávajú iba pre PDF', async () => {
+    const { readdirSync, statSync } = await import('node:fs')
+    const subory: string[] = []
+    const prejdi = (priecinok: string) => {
+      for (const meno of readdirSync(join(KOREN, priecinok))) {
+        const cesta = join(priecinok, meno)
+        if (statSync(join(KOREN, cesta)).isDirectory()) prejdi(cesta)
+        else if (/\.tsx?$/.test(meno) && !/\.test\.tsx?$/.test(meno)) subory.push(cesta)
+      }
     }
-    expect(bezHlavicky(await skompiluj(triedyPrototypu()))).toBe(ocakavane)
+    for (const p of ['app', 'components']) prejdi(p)
+    const skupiny = /\b(?:bg|text|ring|border|fill|stroke|outline|decoration|from|to)-(?:stavba|povrchy|interier|rezia)\b|data-g\b|var\(--g\b/
+    expect(subory.filter((s) => skupiny.test(readFileSync(join(KOREN, s), 'utf8')))).toEqual([])
+    expect(globals).not.toMatch(/--g[:\s]|--g-ink|--g-soft|@utility elev-|--color-night/)
+  })
+
+  it('jedno písmo Inter, žiadna Sora, bodky ani vrhnuté tiene', async () => {
+    const { svetly } = await tokeny()
+    expect(svetly.get('--font-sans')).toMatch(/^var\(--pismo-inter\)/)
+    expect(svetly.has('--font-display')).toBe(false)
+    expect(globals).not.toMatch(/sora/i)
+    expect(globals).not.toMatch(/@utility dots/)
+    expect(globals).not.toMatch(/radial-gradient/)
+    // tiene sú iba rámiky (`inset` alebo 0 0 0 1px), nikdy rozmazané
+    const tiene = [...globals.matchAll(/box-shadow:\s*([^;]+);/g)].map((m) => m[1] ?? '')
+    expect(tiene.length).toBeGreaterThan(0)
+    for (const t of tiene) expect(t, t).toMatch(/^(inset )?0 0 0 [12]px var\(--color-[\w-]+\)$/)
+  })
+
+  it('tvary: karta 14 px, tlačidlo a pole 12 px; utility rámikov a šírky obsahu existujú', async () => {
+    const { svetly } = await tokeny()
+    expect(svetly.get('--radius-card')).toBe('0.875rem')
+    expect(svetly.get('--radius-xl') ?? '0.75rem').toBe('0.75rem')
+    const vystup = await skompiluj(['ramik', 'ramik-pola', 'ramik-vybrany', 'max-w-obsah', 'max-w-siroky', 'rounded-card', 'bg-pas', 'text-accent'])
+    expect(vystup).toMatch(/\.ramik \{\s*box-shadow: inset 0 0 0 1px var\(--color-line\)/)
+    expect(vystup).toMatch(/\.ramik-pola \{\s*box-shadow: inset 0 0 0 1px var\(--color-ramik\)/)
+    expect(vystup).toMatch(/\.ramik-vybrany \{\s*box-shadow: inset 0 0 0 2px var\(--color-accent\)/)
+    expect(vystup).toMatch(/\.max-w-obsah \{\s*max-width: var\(--container-obsah\)/)
+    expect(premenne(vystup, ':root, :host').get('--container-obsah')).toBe('60rem')
+    expect(premenne(vystup, ':root, :host').get('--container-siroky')).toBe('75rem')
   })
 
   it('breakpointy md / lg / xl majú rovnaké hodnoty ako container queries @tab / @lap / @desk', async () => {
@@ -131,43 +209,11 @@ describe('tokeny v app/globals.css', () => {
     }
   })
 
-  it('R55: text skupiny (--g-ink) má kontrast aspoň 4,5 : 1 na card, card-2, bg a --g-soft vo svetlom aj tmavom režime', async () => {
-    const vystup = await skompiluj(triedyPrototypu())
-    const svetly = premenne(vystup, ':root, :host')
-    const tmavy = premenne(vystup, '[data-theme="dark"]')
-    const pomery: Record<string, number> = {}
-    for (const [rezim, tokeny] of [['svetly', svetly], ['tmavy', tmavy]] as const) {
-      const farba = (nazov: string) => {
-        const v = tokeny.get(nazov)
-        if (!v || !/^#[0-9A-F]{6}$/i.test(v)) throw new Error(`${rezim}: ${nazov} = ${v}`)
-        return v
-      }
-      for (const g of SKUPINY) {
-        const ink = farba(`--color-${g}-ink`)
-        for (const podklad of ['card', 'card-2', 'bg', `${g}-soft`]) {
-          pomery[`${rezim} ${g} na ${podklad}`] = kontrast(ink, farba(`--color-${podklad}`))
-        }
-      }
-    }
-    const pod = Object.entries(pomery).filter(([, x]) => x < 4.5)
-    expect(pod, 'pod 4,5 : 1').toEqual([])
-    // Interiér: nová farba tesne vyhovie na card-2 (4,50), odtieň prototypu nie
-    expect(svetly.get('--color-interier-ink')).toBe('#0B7D59')
-    expect(pomery['svetly interier na card-2']).toBeGreaterThan(4.5)
-    expect(kontrast('#0B7F5A', '#EEF0F6')).toBeLessThan(4.4)
-    expect(kontrast('#0B7F5A', '#DDF7EE')).toBeLessThan(4.5)
-    // o krok svetlejší odtieň toho istého tónu (HSL svetlosť 26,9 %) ešte nevyhovie – #0B7D59 je najbližší vyhovujúci
-    expect(kontrast('#0B7E5A', '#EEF0F6')).toBeLessThan(4.5)
+  it('pohyb: pri prefers-reduced-motion žiadne prechody ani animácie', () => {
+    expect(globals).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^}]*transition-duration: 0s !important;/)
   })
 
-  it('farba 3D štítku skupiny je jej svetlý odtieň -ink z tokenov (aj Interiér podľa R55)', async () => {
-    const { SKUPINY: katalog } = await import('@/lib/moduly')
-    const vystup = await skompiluj(triedyPrototypu())
-    const svetly = premenne(vystup, ':root, :host')
-    expect(Object.fromEntries(katalog.map((s) => [s.kluc, s.farbaStitku]))).toEqual(Object.fromEntries(SKUPINY.map((g) => [g, svetly.get(`--color-${g}-ink`)])))
-  })
-
-  it('variant dark: sa riadi data-theme, nie systémom', async () => {
+  it('variant dark sa riadi data-theme, nie systémom', async () => {
     const vystup = await skompiluj(['dark:bg-card'])
     expect(vystup).toContain(':where([data-theme="dark"], [data-theme="dark"] *)')
     expect(vystup).not.toContain('prefers-color-scheme')

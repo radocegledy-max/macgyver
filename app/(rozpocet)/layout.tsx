@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
+import { HornaLista } from '@/components/ram/HornaLista'
+import { PasKrokov } from '@/components/ram/PasKrokov'
+import { RamProvider } from '@/components/ram/RamKontext'
 import { CommandPalette } from '@/components/shell/CommandPalette'
 import { ObchodRozpoctu } from '@/components/shell/ObchodRozpoctu'
 import { Obsah } from '@/components/shell/Obsah'
 import { PaletaProvider } from '@/components/shell/PaletaProvider'
-import { PataShellu } from '@/components/shell/PataShellu'
 import { ShellProvider } from '@/components/shell/ShellProvider'
 import { SkokNaObsah } from '@/components/shell/SkokNaObsah'
-import { TopBar } from '@/components/shell/TopBar'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { nacitajShell } from '@/lib/pohlady/shell'
@@ -14,11 +15,12 @@ import { vidiSpravu } from '@/lib/pohlady/sprava'
 import type { RezimUprav } from '@/lib/store'
 
 /**
- * Shell všetkých obrazoviek rozpočtu: horná lišta, príkazová paleta (Ctrl K), údaje zákazky a obchod rozpočtu
- * (jeden stav pre lištu, rozcestník pod prekrytím, konfigurátory, Výmery aj Ponuku), pod obsahom pätička s účtom
- * (Môj účet, Odhlásiť sa – R20). „Správa“ v navigácii a palete iba pre rolu, ktorá vidí niektorú jej obrazovku.
- * Layout ostáva pripojený pri prechodoch medzi obrazovkami (lišta, stav palety, živé súčty, obchod a jeho história).
- * Bez prihlásenia sa sem nikto nedostane: proxy presmeruje bez cookie, stráž overí reláciu na serveri.
+ * Rám všetkých obrazoviek aplikácie (Koncept 3 §3): horná lišta (mimo zákazky / v zákazke), pod ňou na obrazovkách
+ * zákazky pás krokov, potom obsah obrazovky (obrazovka kroku 1 – 3 si na koniec vloží spodnú lištu `SpodnaLista`),
+ * príkazová paleta (Ctrl K). Údaje zákazky a obchod rozpočtu sú jeden stav pre lištu (suma zákazky, Vrátiť zmenu),
+ * pás krokov (Skladanie) aj všetky kroky. Layout ostáva pripojený pri prechodoch medzi obrazovkami.
+ * „Správa“ v lište a palete iba pre rolu, ktorá vidí niektorú jej obrazovku. Bez prihlásenia sa sem nikto nedostane:
+ * proxy presmeruje bez cookie, stráž overí reláciu na serveri.
  */
 export default async function RozpocetLayout({ children }: { children: ReactNode }) {
   const pouzivatel = await vyzadujPouzivatela()
@@ -39,11 +41,15 @@ export default async function RozpocetLayout({ children }: { children: ReactNode
           }
           minimalnaPrirazka={aktivny?.minimalnaPrirazka ?? null}
         >
-          <SkokNaObsah />
-          <TopBar sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
-          <Obsah>{children}</Obsah>
-          <PataShellu pouzivatel={{ meno: pouzivatel.meno, rola: pouzivatel.rola }} />
-          <CommandPalette sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
+          <RamProvider>
+            <div className="flex min-h-dvh flex-col">
+              <SkokNaObsah />
+              <HornaLista sprava={sprava} pouzivatel={{ meno: pouzivatel.meno, rola: pouzivatel.rola }} zakazkaId={aktivny?.zakazka.id ?? null} />
+              <PasKrokov />
+              <Obsah>{children}</Obsah>
+            </div>
+            <CommandPalette sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
+          </RamProvider>
         </ObchodRozpoctu>
       </PaletaProvider>
     </ShellProvider>

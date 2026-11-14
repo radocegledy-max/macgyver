@@ -1,42 +1,33 @@
 import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
 import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
 import { Ciselniky } from '@/components/sprava/ciselniky/Ciselniky'
-import { DRUHY_CISELNIKOV, type DruhCiselnika } from '@/components/sprava/ciselniky/druhy'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { MODULY, modulPodlaKodu } from '@/lib/moduly'
-import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
-import { zoznamMernychJednotiek, zoznamSablonMiestnosti, zoznamSablonSekcii } from '@/lib/sprava/akcie'
+import { obrazovkaSpravy, smieVidietSpravu, trasaKonfiguratora } from '@/lib/pohlady/sprava'
+import { zoznamMernychJednotiek, zoznamSablonMiestnosti } from '@/lib/sprava/akcie'
 
 const OBRAZOVKA = obrazovkaSpravy('ciselniky')
 export const metadata: Metadata = { title: OBRAZOVKA.nazov }
 
-const prvy = (x: string | string[] | undefined) => (Array.isArray(x) ? x[0] : x)
-
 /**
- * Správa · Číselníky (Koncept 2 §4): merné jednotky, sekcie konfigurátorov (šablóna pre každý z 18 modulov) a
- * miestnosti. Admin zapisuje, Rozpočtár číta. Zvolený číselník a konfigurátor sú v adrese
- * (`?ciselnik=sekcie&konfigurator=stavba-praca`); všetky tri zoznamy sú malé a načítajú sa naraz.
+ * Správa · Jednotky a miestnosti (Koncept 3 §4.7, doterajšie Číselníky): merné jednotky a miestnosti. Kroky
+ * konfigurátorov spravuje nastavenie konfigurátora. Admin zapisuje, Rozpočtár číta; oba zoznamy sú malé a načítajú sa
+ * naraz. Stará adresa sekcií (`?ciselnik=sekcie&konfigurator=<kód>`) presmeruje Admina na kroky konfigurátora.
  */
-export default async function CiselnikyStranka({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function CiselnikyStranka({ searchParams }: PageProps<'/sprava/ciselniky'>) {
   const pouzivatel = await vyzadujPouzivatela()
   if (!smieVidietSpravu('ciselniky', pouzivatel.rola)) return <BezOpravnenia nazov={OBRAZOVKA.nazov} />
-  const parametre = await searchParams
-  const [jednotky, sablony, miestnosti] = await Promise.all([zoznamMernychJednotiek(), zoznamSablonSekcii(), zoznamSablonMiestnosti()])
-  for (const v of [jednotky, sablony, miestnosti]) {
+  const adresa = await searchParams
+  if (adresa.ciselnik === 'sekcie' && smieVidietSpravu('konfiguratory', pouzivatel.rola)) {
+    const kod = typeof adresa.konfigurator === 'string' ? adresa.konfigurator : ''
+    redirect(`${trasaKonfiguratora((modulPodlaKodu(kod) ?? MODULY[0]!).kod)}?zalozka=kroky`)
+  }
+  const [jednotky, miestnosti] = await Promise.all([zoznamMernychJednotiek(), zoznamSablonMiestnosti()])
+  for (const v of [jednotky, miestnosti]) {
     if (!v.ok) return v.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={v.sprava} />
   }
-  if (!jednotky.ok || !sablony.ok || !miestnosti.ok) return null
-  const druh = prvy(parametre.ciselnik)
-  const modul = modulPodlaKodu(prvy(parametre.konfigurator) ?? '') ?? MODULY[0]!
-  return (
-    <Ciselniky
-      jednotky={jednotky.jednotky}
-      sablony={sablony.sablony}
-      miestnosti={miestnosti.miestnosti}
-      druh={DRUHY_CISELNIKOV.includes(druh as DruhCiselnika) ? (druh as DruhCiselnika) : 'jednotky'}
-      modulKod={modul.kod}
-      upravy={pouzivatel.rola === 'admin'}
-    />
-  )
+  if (!jednotky.ok || !miestnosti.ok) return null
+  return <Ciselniky jednotky={jednotky.jednotky} miestnosti={miestnosti.miestnosti} upravy={pouzivatel.rola === 'admin'} />
 }

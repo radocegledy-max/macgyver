@@ -1,4 +1,4 @@
-# Rozpočet v2 (MacGuyver) – pravidlá pre vývoj
+# MacGuyver (v repozitári „Rozpočet v2“) – pravidlá pre vývoj
 
 Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a zariadenie bytov. Celé UI, hlášky, e-maily, komentáre v kóde a správy commitov sú po slovensky.
 
@@ -6,12 +6,14 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 
 | Súbor | Na čo |
 |---|---|
-| `docs/ANALYZA.md` | rozhodnutia, architektúra, plán práce |
-| `docs/analyza/dizajn.md` | rozbor dizajnu s odkazmi na riadky `Main.dc.html` |
+| `docs/KONCEPT-3.md` | **záväzné zadanie rozhrania** (sprievodca krok za krokom: vzhľad, rám, obrazovky, rozhodnutia) |
+| `docs/dizajn/koncept-3/navrh-sprievodca.dc.html` | **schválená predloha** vzhľadu, textov a postupu |
+| `docs/KONCEPT-2.md` | dáta a pravidlá (Správa, cenník, konfigurátor ako výber z cenníka, ponuka a verzie) |
+| `docs/ANALYZA.md` | rozhodnutia, architektúra (rozhranie prekonal Koncept 3) |
 | `docs/analyza/excel.md`, `excel-sucty.json`, `excel-mapovanie.json` | rozbor Excelu, zlaté súčty, mapovanie importu |
-| `docs/dizajn/artboardy/` | **záväzný dizajn** (`Main.dc.html`, `Handoff.dc.html`, `rozpocet.css`) |
+| `docs/dizajn/artboardy/` | pôvodný dizajn prototypu – **iba história**, vzhľad a cestu nahradil Koncept 3 |
 
-Pri rozpore platí: dizajn pre vzhľad a texty, pôvodné zadanie pre logiku a zlaté testy, staršie podklady len tam, kde prvé dva mlčia. Každý rozpor, ktorý nie je rozhodnutý v `docs/ANALYZA.md`, nahlás koordinátorovi a nerozhoduj ho potichu.
+Pri rozpore platí: Koncept 3 a jeho predloha pre rozhranie (vzhľad, texty, postup), pôvodné zadanie pre logiku a zlaté testy, staršie dokumenty len tam, kde prvé dva mlčia. Každý rozpor, ktorý nie je rozhodnutý v `docs/KONCEPT-3.md` alebo `docs/ANALYZA.md`, nahlás koordinátorovi a nerozhoduj ho potichu.
 
 ## Server je zdieľaný a ostrý
 
@@ -37,24 +39,28 @@ corepack pnpm <príkaz>                                  # pnpm (verzia z packag
 
 ## Technológie
 
-Next.js (App Router, Server Components, Server Actions) · TypeScript strict · Tailwind CSS v4 · anime.js v4 · three.js + @react-three/fiber + drei · PostgreSQL 16 + Drizzle ORM · Better Auth · decimal.js · Zod · @anthropic-ai/sdk · Playwright (testy aj PDF) · ExcelJS · Vitest.
+Next.js (App Router, Server Components, Server Actions) · TypeScript strict · Tailwind CSS v4 · PostgreSQL 16 + Drizzle ORM · Better Auth · decimal.js · Zod · @anthropic-ai/sdk · Playwright (testy aj PDF) · ExcelJS · Vitest. (anime.js a three.js s 3D maketou Koncept 3 zrušil.)
 
 Vždy najnovšia stabilná verzia. Viaceré vyšli po tom, čo si sa učil – API si over v oficiálnej dokumentácii alebo v `node_modules`, nehádaj z pamäti.
 
-## Štruktúra (podľa `Handoff.dc.html`, jedna aplikácia, nie monorepo)
+## Štruktúra (jedna aplikácia, nie monorepo)
 
 ```
-app/            layout, globals.css, (rozpocet)/…, prihlasenie, nastavenia, api
-components/     shell · hub · modul · asistent · zhrnutie · ui
+app/            layout, globals.css (tokeny Konceptu 3), not-found, (rozpocet)/…, (ucet)/prihlasenie, api
+components/     ui (prvky) · ram (horná lišta, pás krokov, spodná lišta) · zakazky · vyber-konfiguratorov (krok 1)
+                · vymery (krok 2) · modul (krok 3 skladanie a tabuľka) · ponuka (krok 4) · asistent · sprava
+                · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma)
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK)
-lib/anim        useAnime, useRoll, useSharedTransition
-lib/store       stav modulu na klientovi + história (Ctrl Z)
+lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z)
 lib/db          schéma Drizzle, dotazy, migrácie
 lib/operacie    Zod schémy operácií + ich aplikovanie (zdieľa klient, server, AI)
+lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov)
+lib/konfigurator kroky skladania, karty, skoky na položku
 lib/ai          Claude API, nástroje, prompty
 lib/import      importér Excelu a seed
 lib/export      PDF a XLSX
-public/assets   ikony/ikona-NN.webp · maketa/byt-maketa.{webp,glb} · maketa/byt-maketa-textura.webp
+lib/klient      objekt ponuky pre klienta (bez interných údajov)
+public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
 ```
 
 ## Pravidlá kódu
@@ -63,10 +69,11 @@ public/assets   ikony/ikona-NN.webp · maketa/byt-maketa.{webp,glb} · maketa/by
 - Výpočty robí výhradne `lib/kalkulacia`. Komponenty, server actions ani AI si nič nepočítajú samy.
 - Každá zmena dát je **operácia** z `lib/operacie` (ručná úprava, Späť, AI návrh aj plán sprievodcu). Na serveri sa ukladá v jednej transakcii s kontrolou verzie riadku a zápisom do AuditLogu (zdroj „ručne“ alebo „AI“).
 - Nákupné ceny, prirážky a zisk sa do náhľadu pre klienta ani do PDF nedostanú: tie sa vykresľujú z objektu, ktorý tieto polia vôbec nemá (zostavuje ho server).
-- Vzhľad sa prenáša z `Main.dc.html` 1 : 1 vrátane tried Tailwindu a textov. Nevymýšľaj komponenty ani texty, ktoré dizajn má. Čo dizajn nemá, poskladaj z jeho existujúcich prvkov a tokenov.
+- Vzhľad a texty sú podľa Konceptu 3 a jeho predlohy: jedna úloha a jeden hlavný čin na obrazovke, biele pozadie, jedno písmo (Inter), čierna a jedna modrá, tenké rámiky, žiadne tiene ani farby skupín. Prvky ber z `components/ui` (Button, Dialog, Pole, KartaPolozky, Rozbalenie, PonukaAkcii …) a rám z `components/ram`; čo chýba, poskladaj z nich a z tokenov v `app/globals.css`.
 - Názvy v doméne po slovensky bez diakritiky podľa Handoffu (`Polozka`, `Modul`, `prirazka`, `nakupMj`, `rezim`).
 - Prístupnosť: skutočné `button`/`a`/`label`, viditeľný focus, ovládanie klávesnicou, kontrast WCAG 2.2 AA.
-- Animácie iba cez `useAnime` (rešpektuje `prefers-reduced-motion`, pri odpojení `revert()`, skrytý počiatočný stav nastavuje skript, nie CSS).
+- Pohyb: žiadne nábehy ani animácie čísel; iba prechod farby / rámika do 150 ms a rozbalenie do 200 ms, pri `prefers-reduced-motion` nič.
+- Interné údaje (náklad, prirážka, zisk) sa ukazujú až po zapnutí „Zobraziť náklad a zisk“ – jedna voľba pre celú aplikáciu (`lib/interne-udaje.ts`, kľúč `macguyver.interne-udaje`).
 - V aplikácii nesmie ostať žiadny odkaz `/_blob/`.
 
 ## Pred odovzdaním práce

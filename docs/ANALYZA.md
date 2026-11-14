@@ -1,5 +1,7 @@
 # Rozpočet v2 – analýza, rozhodnutia a plán
 
+> **Koncept 3 (`docs/KONCEPT-3.md`, 13. 11. 2026) nahrádza všetko o vzhľade, animáciách, 3D a obrazovkách z prototypu** (dizajn `Main.dc.html` už nie je záväzný); rozhodnutia o dátach, výpočtoch, bezpečnosti a architektúre (R-čísla mimo vzhľadu) platia ďalej.
+
 Stav k 11. 11. 2026. Podrobné rozbory sú v `docs/analyza/`:
 
 - `dizajn.md` – rozbor dizajnu (formát `.dc.html`, mapa `Main.dc.html` po riadkoch, obrazovky, dáta, logika, animácie, 3D, tokeny, 42 rozporov)

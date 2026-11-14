@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Icon } from '@/components/ui/Icon'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 
 /**
  * Tlačidlá počas ukladania nie sú `disabled` (focus by spadol na `body`), ale `aria-disabled` a klik nič neurobí.
@@ -79,22 +80,20 @@ export function EditorRiadku({
           }
         }}
       >
-        <div className="flex flex-wrap items-start gap-3">
-          {children}
-          <div className="mt-5 flex gap-2">
-            <Button type="submit" size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-              Uložiť
-            </Button>
-            <Button variant="plain" size="md" onClick={zrus}>
-              Zrušiť
-            </Button>
-          </div>
+        <div className="flex flex-wrap items-start gap-4">{children}</div>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button type="submit" size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+            Uložiť
+          </Button>
+          <Button variant="quiet" size="md" onClick={zrus}>
+            Zrušiť
+          </Button>
         </div>
       </form>
       <RiadokStavu hlasenie={hlasenie} />
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
         <Button
-          variant="plain"
+          variant="secondary"
           size="md"
           aria-disabled={pracuje || undefined}
           onClick={() => {
@@ -104,11 +103,11 @@ export function EditorRiadku({
         >
           {aktivna ? 'Deaktivovať' : 'Aktivovať'}
         </Button>
-        <p className="min-w-0 flex-1 basis-60 text-xs text-ink-2">{popisStavu}</p>
+        <p className="min-w-0 flex-1 basis-60 text-[13px] text-ink-2">{popisStavu}</p>
         {onZmaz && !potvrdit && (
           <Button
             ref={zmazat}
-            variant="plain"
+            variant="quiet"
             size="md"
             aria-disabled={pracuje || undefined}
             onClick={() => !pracuje && setPotvrdit(true)}
@@ -136,7 +135,7 @@ export function EditorRiadku({
           >
             Zmazať natrvalo
           </Button>
-          <Button variant="plain" size="md" onClick={() => setPotvrdit(false)}>
+          <Button variant="quiet" size="md" onClick={() => setPotvrdit(false)}>
             Nechať
           </Button>
         </Potvrdenie>
@@ -145,7 +144,11 @@ export function EditorRiadku({
   )
 }
 
-/** Pridanie záznamu na koniec číselníka: polia v riadku a „Pridať“ (na sivom podklade pod zoznamom). */
+/**
+ * Pridanie záznamu (nová jednotka, miestnosť, sekcia, zostava) za jedným klikom: vedľajšie tlačidlo „Nová …“
+ * rozbalí formulár pod sebou (polia, Pridať, Zrušiť). Po pridaní formulár ostáva otvorený na ďalší záznam (polia
+ * vyprázdni volajúci), Zrušiť a Esc ho zbalia a vrátia focus na tlačidlo.
+ */
 export function PridanieDoCiselnika({
   nazov,
   children,
@@ -153,29 +156,61 @@ export function PridanieDoCiselnika({
   hlasenie,
   tlacidlo = 'Pridať',
 }: {
+  /** text tlačidla a názov formulára („Nová jednotka“) */
   nazov: string
   children: ReactNode
   onPridaj: () => void
   hlasenie: Hlasenie | null
   tlacidlo?: string
 }) {
+  const [otvorene, setOtvorene] = useState(false)
+  const otvarac = useRef<HTMLButtonElement>(null)
+  const formular = useRef<HTMLFormElement>(null)
+  useLayoutEffect(() => {
+    if (otvorene) formular.current?.querySelector<HTMLInputElement>('input')?.focus()
+  }, [otvorene])
+  const zavri = () => {
+    setOtvorene(false)
+    requestAnimationFrame(() => otvarac.current?.focus())
+  }
+  if (!otvorene) {
+    return (
+      <div className="mt-4">
+        <Button ref={otvarac} variant="secondary" size="md" aria-expanded={false} onClick={() => setOtvorene(true)}>
+          <Icon name="plus" />
+          {nazov}
+        </Button>
+        <RiadokStavu hlasenie={hlasenie} />
+      </div>
+    )
+  }
   return (
     <form
+      ref={formular}
       noValidate
       aria-label={nazov}
       onSubmit={(e) => {
         e.preventDefault()
         if (hlasenie?.druh !== 'pracuje') onPridaj()
       }}
-      className="mt-4 rounded-2xl bg-card-2 p-3 md:p-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          zavri()
+        }
+      }}
+      className="mt-4 rounded-card bg-card-2 px-[18px] py-4"
     >
-      <p aria-hidden="true" className="text-sm font-semibold">
+      <p aria-hidden="true" className="text-[15px] font-semibold text-ink">
         {nazov}
       </p>
-      <div className="mt-2 flex flex-wrap items-start gap-3 [&>div]:min-w-0">
-        {children}
-        <Button type="submit" size="md" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="mt-5 aria-disabled:cursor-default aria-disabled:opacity-50">
+      <div className="mt-3 flex flex-wrap items-start gap-4 [&>*]:min-w-0">{children}</div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button type="submit" variant="secondary" size="md" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
           {tlacidlo}
+        </Button>
+        <Button variant="quiet" size="md" onClick={zavri}>
+          Zrušiť
         </Button>
       </div>
       <RiadokStavu hlasenie={hlasenie} />

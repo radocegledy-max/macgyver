@@ -1,16 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { zostavHlavicku, zostavModulPreKlienta } from '@/lib/klient/zostav'
 import { DOLOZKA_PRENESENIA } from '@/lib/klient/zobrazenie'
-import { vytvorObchod } from '@/lib/store/obchod'
-import { ObchodProvider } from '@/lib/store/react'
 import { HLAVICKA_VZORU } from '@/lib/testy/ponuka'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
-import { verzieRozpoctu } from '@/lib/testy/server'
 import { textHtml } from '@/lib/testy/strazca'
 
-vi.mock('@/lib/klient/akcie', () => ({ nahladModuluPreKlienta: vi.fn() }))
-const { ClientPreview, NahladPreKlientaVObchode } = await import('./ClientPreview')
+const { ClientPreview } = await import('./ClientPreview')
 
 const VZOR = vzorovaZakazka()
 const text = (html: string) => textHtml(html).replace(/\s+/g, ' ')
@@ -29,7 +25,9 @@ describe('ClientPreview (Main:625–660)', () => {
     expect(t).toContain('Termín Termín bude určený vzájomnou dohodou.')
     expect(t).toContain('50 % po podpise ZoD – 5 469,55 €')
     expect(html).toContain('role="status"')
-    expect(html).toContain('class="mx-auto mt-6 max-w-[940px] rounded-3xl bg-card p-5 elev-card @tab:p-10"')
+    // pokojný vzhľad Konceptu 3: biela plocha s rámikom, bez tieňa a farieb skupín
+    expect(html).toContain('class="mx-auto max-w-[940px] rounded-card bg-card p-5 ramik @tab:p-10 mt-6"')
+    expect(html).not.toMatch(/elev-card|data-g=|font-display/)
     expect(html).not.toContain(DOLOZKA_PRENESENIA)
   })
 
@@ -84,16 +82,5 @@ describe('ClientPreview (Main:625–660)', () => {
     expect(renderToStaticMarkup(<ClientPreview modul={sPoznamkou} />)).toMatch(
       /<span class="col-span-2 @tab:col-span-1">[^<]+<span class="block text-\[13px\] text-ink-2">Pre klienta<\/span><\/span>/,
     )
-  })
-
-  it('NahladPreKlientaVObchode: v obchode sa pred načítaním zo servera ukáže tichý stav načítania', () => {
-    const obchod = vytvorObchod({ rozpocet: VZOR, verziaRozpoctuId: 'v1', verzie: verzieRozpoctu(VZOR) }, { ulozit: async () => ({ ok: true, verzie: {} }) })
-    const html = renderToStaticMarkup(
-      <ObchodProvider obchod={obchod}>
-        <NahladPreKlientaVObchode kod="stavba-praca" />
-      </ObchodProvider>,
-    )
-    expect(html).toContain('aria-busy="true"')
-    expect(text(html)).toContain('Načítava sa náhľad pre klienta…')
   })
 })

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
-import { KARTA_SPRAVY, NADPIS_KARTY } from '@/components/nastavenia/spolocne'
 
-/** Karta jedného číselníka: nadpis, jedna veta, na čo slúži, voliteľný ovládač (výber konfigurátora) a zoznam. */
+/**
+ * Časť jedného zoznamu Správy (merné jednotky, miestnosti, kroky konfigurátora): nadpis časti (18 px / 700), jedna
+ * veta, voliteľný ovládač vpravo a zoznam – bez karty (Koncept 3: časti delia nadpisy, nie karty).
+ */
 export function KartaCiselnika({
   nadpis,
   popis,
@@ -16,10 +18,10 @@ export function KartaCiselnika({
   children: ReactNode
 }) {
   return (
-    <section aria-labelledby={idNadpisu} className={`mt-6 ${KARTA_SPRAVY} max-md:p-3`} data-pcard>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-md:px-2 max-md:pt-2">
+    <section aria-labelledby={idNadpisu} className="mt-10 first:mt-0">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 max-w-2xl">
-          <h2 id={idNadpisu} className={NADPIS_KARTY}>
+          <h2 id={idNadpisu} className="text-lg font-bold leading-7 text-ink">
             {nadpis}
           </h2>
           <p className="mt-1 text-sm text-ink-2">{popis}</p>

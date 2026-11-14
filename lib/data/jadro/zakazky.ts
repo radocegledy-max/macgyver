@@ -243,12 +243,14 @@ export async function zalozZakazkuSRozpoctom(
 export type PredvoleneTextyModulu = { poznamky: readonly string[]; termin: Termin; platby: readonly Platba[] }
 
 /**
- * Šablóna novej zákazky zo Správy (Konfigurátory a Číselníky → Sekcie konfigurátorov). Modul, ktorý v `moduly` nie
- * je, je zapnutý s prirážkou z Nastavení a bez poznámok, termínu a splátok; modul bez `sekcie` nemá sekcie.
+ * Šablóna novej zákazky zo Správy (Konfigurátory a Číselníky → Sekcie konfigurátorov). Šablóna z databázy má všetkých
+ * 18 modulov (chýbajúci riadok nastavenia = nepredvybraný, prirážka z Nastavení); modul, ktorý v `moduly` nie je
+ * (šablóna bez Správy – testy, evaluácie), je zapnutý s prirážkou z Nastavení a bez poznámok, termínu a splátok;
+ * modul bez `sekcie` nemá sekcie.
  */
 export type SablonaNovejZakazky = {
   /**
-   * kód modulu → zapnutý v novej zákazke, predvolená prirážka (null = z Nastavení) a predvolené texty (vynechané =
+   * kód modulu → predvybraný (zapnutý) v novej zákazke, predvolená prirážka (null = z Nastavení) a predvolené texty (vynechané =
    * bez poznámok, termín dohodou, bez splátok)
    */
   moduly: Readonly<Record<string, { zapnuty: boolean; prirazka: Cislo | null; texty?: PredvoleneTextyModulu }>>
@@ -259,7 +261,10 @@ export type SablonaNovejZakazky = {
 /** Bez šablóny: všetky moduly zapnuté s prirážkou z Nastavení, bez sekcií (stav pred Správou). */
 export const BEZ_SABLONY: SablonaNovejZakazky = { moduly: {}, sekcie: {} }
 
-/** Nastavenia konfigurátorov a aktívne šablóny sekcií (2 dotazy). */
+/**
+ * Nastavenia konfigurátorov a aktívne šablóny sekcií (2 dotazy). Modul bez riadku nastavenia je nepredvybraný
+ * (Koncept 3: nová prázdna zákazka začína s ničím vybraným), s prirážkou z Nastavení a bez predvolených textov.
+ */
 export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<SablonaNovejZakazky> {
   const nastaveniaModulov = await tx.select().from(nastavenieModulu)
   const sablony = await tx
@@ -269,9 +274,11 @@ export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<Sabl
     .orderBy(asc(sablonaSekcie.modulKod), asc(sablonaSekcie.poradie), sql`${sablonaSekcie.nazov} collate "sk-x-icu"`)
   const sekcie: Record<string, string[]> = {}
   for (const s of sablony) (sekcie[s.modulKod] ??= []).push(s.nazov)
+  const bezRiadku = MODULY.filter((m) => !nastaveniaModulov.some((n) => n.modulKod === m.kod)).map((m) => [m.kod, { zapnuty: false, prirazka: null }] as const)
   return {
-    moduly: Object.fromEntries(
-      nastaveniaModulov.map((n) => [
+    moduly: Object.fromEntries([
+      ...bezRiadku,
+      ...nastaveniaModulov.map((n) => [
         n.modulKod,
         {
           zapnuty: n.predvoleneZapnuty,
@@ -283,14 +290,15 @@ export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<Sabl
           },
         },
       ]),
-    ),
+    ]),
     sekcie,
   }
 }
 
 /**
- * Šablóna pre plán sprievodcu: prirážky zo Správy áno, zapnutie modulov rozhoduje sprievodca (vypnuté v Správe ponúkne
- * vypnuté – `zakladPlanu`) a sekcie pridá plán zo vzoru; chýbajúce sekcie šablóny sa doplnia až pri použití plánu.
+ * Šablóna pre plán sprievodcu: prirážky zo Správy áno, zapnutie modulov rozhoduje sprievodca podľa zadania
+ * („Predvybraný v novej zákazke“ zo Správy sa naň nevzťahuje – `zakladPlanu`) a sekcie pridá plán zo vzoru; chýbajúce
+ * sekcie šablóny sa doplnia až pri použití plánu.
  */
 export function sablonaPreSprievodcu(s: SablonaNovejZakazky): SablonaNovejZakazky {
   return { moduly: Object.fromEntries(Object.entries(s.moduly).map(([kod, m]) => [kod, { ...m, zapnuty: true }])), sekcie: {} }

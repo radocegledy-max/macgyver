@@ -64,10 +64,12 @@ describe('zoznam a bežné výmery', () => {
     expect(laminat).toMatchObject({ nazov: 'Podlaha laminátová HOME Classic, klik sys.', mj: 'm2', sekcia: 'Materiál', aktivna: true, modulKod: MODUL })
     expect(laminat.pravidlo).toEqual({ druh: 'vymera', kod: 'podlaha_laminat', koeficient: '1.1' })
     expect(v.bezneVymery.slice(0, 2)).toEqual([
-      { kod: 'steny', nazov: 'Plocha stien', mj: 'm2' },
-      { kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2' },
+      { kod: 'steny', nazov: 'Plocha stien', mj: 'm2', vyraz: null },
+      { kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2', vyraz: null },
     ])
     expect(v.bezneVymery.map((b) => b.kod)).toEqual(expect.arrayContaining(['podlahy_spolu', 'malba_biela', 'dlazba']))
+    // odvodené výmery vzoru nesú výraz – krok 2 ich nedá ako pole, vzniknú samy
+    expect(v.bezneVymery.find((b) => b.kod === 'malba_biela')?.vyraz).toBe('steny + stropy - malba_zelena')
     ako('rozpoctar')
     expect(ok(await zostavyKonfiguratora(MODUL, { ibaAktivne: true })).zostavy).toHaveLength(1)
     ako('citatel')

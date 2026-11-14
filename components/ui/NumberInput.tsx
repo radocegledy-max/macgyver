@@ -102,24 +102,25 @@ export type NumberFieldProps = NumberInputProps & {
   unit?: ReactNode
   /** Vypočítané pole: tenký obrys, iba na čítanie (DS „Editor ceny“, Main:1798). */
   computed?: boolean
-  /** Podklad boxu: `card` v detaile riadku (sivý podklad detailu), `card-2` na bielej karte. */
+  /** Pôvodne podklad boxu – v Koncepte 3 má pole vždy bielu plochu s rámikom (parameter ostáva pre staršie obrazovky). */
   surface?: 'card' | 'card-2'
   /** Triedy obalu (label), napr. `md:col-span-2`. */
   className?: string
 }
 
 /**
- * Pole so štítkom a jednotkou v boxe – detail riadku / editor režimu ceny (Main:547–552):
- * štítok, pod ním `h-11 rounded-xl` box s číslom zarovnaným vpravo a jednotkou.
+ * Pole so štítkom a jednotkou v boxe – detail riadku / editor režimu ceny: štítok, pod ním `h-11 rounded-xl` box
+ * s rámikom poľa, číslom zarovnaným vpravo a jednotkou. Vypočítané pole má iba tenkú linku a je iba na čítanie.
  */
-export function NumberField({ label, unit, computed = false, surface = 'card', className, placeholder = '—', readOnly, ...rest }: NumberFieldProps) {
+export function NumberField({ label, unit, computed = false, surface, className, placeholder = '—', readOnly, ...rest }: NumberFieldProps) {
+  void surface // vzhľad poľa je od Konceptu 3 jednotný
   return (
     <label className={cx('block', className)}>
       <span className="block text-xs text-ink-2">{label}</span>
       <span
         className={cx(
           'mt-1 flex h-11 items-center gap-1 rounded-xl px-2.5',
-          computed ? 'ring-1 ring-inset ring-line' : surface === 'card-2' ? 'bg-card-2' : 'bg-card',
+          computed ? 'ramik' : 'bg-card ramik-pola',
         )}
       >
         <NumberInput

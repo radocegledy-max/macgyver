@@ -128,6 +128,28 @@ describe('prázdna zákazka podľa Správy', () => {
       .where(eq(nastavenieModulu.modulKod, 'podlaha'))
   })
 
+  it('Koncept 3: nová prázdna zákazka s nastaveniami z naplnenia (nič predvybrané) a bez riadku nastavenia nemá nič vybrané', async () => {
+    await db().update(nastavenieModulu).set({ predvoleneZapnuty: false }).where(sql`true`)
+    const z = await zalozZakazku({ nazov: 'Nič vybrané' })
+    if (!z.ok) throw new Error(z.sprava)
+    const r = await rozpocetZakazky(z.verziaId)
+    expect(r.moduly).toHaveLength(18)
+    expect(r.moduly.filter((m) => m.zapnuty)).toEqual([])
+    // sekcie a prirážky zo Správy ostávajú (zapnutím v kroku 1 je konfigurátor hneď pripravený)
+    expect(modul(r, 'stavba-praca').sekcie.length).toBeGreaterThan(0)
+    expect(modul(r, 'stavba-material').prirazka).toBe('0.1')
+    // predvybraný konfigurátor je zapnutý; modul bez riadku nastavenia je nepredvybraný
+    await db().update(nastavenieModulu).set({ predvoleneZapnuty: true }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    const [okna] = await db().delete(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'okna')).returning()
+    const s = await sablonaNovejZakazkyDb(db())
+    expect(s.moduly.okna).toEqual({ zapnuty: false, prirazka: null })
+    const z2 = await db().transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'Iba podlaha' }, rozpoctar.id))
+    const r2 = await rozpocetZakazky(z2.verziaId)
+    expect(r2.moduly.filter((m) => m.zapnuty).map((m) => m.kod)).toEqual(['podlaha'])
+    expect(modul(r2, 'okna').prirazka).toBe('0.2')
+    await db().insert(nastavenieModulu).values(okna!)
+  })
+
   it('bez šablóny (null): 18 zapnutých modulov s prirážkou z Nastavení a bez sekcií; prazdnyRozpocet bez šablóny rovnako', async () => {
     const z = await db().transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'Holá' }, rozpoctar.id, null))
     const r = await rozpocetZakazky(z.verziaId)
@@ -143,8 +165,9 @@ describe('sprievodca so Správou', () => {
   }
   const VSTUP = { typ: 'byt', rozsah: 'kompletná rekonštrukcia', standard: 'stredný', plocha: '68', vyska: '2.65', izby: 3, kupelne: 1, wc: 1, rozpocet: '90000', termin: null, poznamka: '' }
 
-  it('plán: modul vypnutý v Správe je ponúknutý vypnutý s dôvodom; prirážka a texty zo Správy majú prednosť pred vzorom', async () => {
-    await db().update(nastavenieModulu).set({ predvoleneZapnuty: false }).where(eq(nastavenieModulu.modulKod, 'svietidla'))
+  it('plán: predvýber zo Správy sa na plán nevzťahuje (konfigurátory podľa zadania); prirážka a texty zo Správy majú prednosť pred vzorom', async () => {
+    // ako po migrácii 0012: nič nie je predvybrané – plán aj tak zapne konfigurátory podľa rozsahu
+    await db().update(nastavenieModulu).set({ predvoleneZapnuty: false }).where(sql`true`)
     const [povodne] = await db().select().from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
     await db()
       .update(nastavenieModulu)
@@ -152,10 +175,12 @@ describe('sprievodca so Správou', () => {
       .where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
     const v = await planSprievodcu(kontext(), VSTUP)
     if (v.stav !== 'plan') throw new Error(v.sprava)
-    expect(v.plan.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, dovod: expect.stringContaining('V Správe') })
+    expect(v.plan.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: true })
+    expect(v.plan.moduly.find((m) => m.kod === 'stavba-praca')).toMatchObject({ zapnuty: true })
+    expect(v.plan.moduly.some((m) => m.dovod.includes('V Správe'))).toBe(false)
 
-    // použitie plánu so svietidlami zapnutými používateľom: bez duplicitných sekcií, chýbajúce sekcie šablóny doplnené
-    const zapnute = [...v.plan.moduly.filter((m) => m.zapnuty).map((m) => m.kod), 'svietidla']
+    // použitie plánu: bez duplicitných sekcií, chýbajúce sekcie šablóny doplnené
+    const zapnute = v.plan.moduly.filter((m) => m.zapnuty).map((m) => m.kod)
     const u = await pouziPlanDb(db(), rozpoctar.id, v.plan.id, { nazov: 'Plán so Správou', zapnuteModuly: zapnute })
     if (!u.ok) throw new Error(u.sprava)
     const r = await rozpocetZakazky(u.verziaId)

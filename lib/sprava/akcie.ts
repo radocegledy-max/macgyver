@@ -708,7 +708,7 @@ export async function detailKonfiguratora(kod: string): Promise<Odpoved<{ detail
 }
 
 /**
- * Úprava konfigurátora: skrytie dlaždice, zapnutie v novej zákazke, predvolená a minimálna prirážka v % (prázdna =
+ * Úprava konfigurátora: skrytie dlaždice, predvýber v novej zákazke, predvolená a minimálna prirážka v % (prázdna =
  * spoločná), popis na dlaždici, predvolené poznámky, termín a splátky novej zákazky (podiel v %, súčet 100 % alebo
  * žiadne) – Admin.
  */

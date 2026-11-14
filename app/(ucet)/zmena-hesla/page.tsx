@@ -1,13 +1,18 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { FormularZmenyHesla } from '@/components/ucet/FormularZmenyHesla'
 import { TlacidloOdhlasenia } from '@/components/ucet/TlacidloOdhlasenia'
 import { bezpecnyNavrat, CESTA_UCTU } from '@/lib/auth/cesty'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { TRASY } from '@/lib/moduly'
 
 export const metadata: Metadata = { title: 'Nastavenie hesla' }
 
-/** Vynútená zmena hesla po prvom prihlásení alebo po resete hesla adminom. */
+/**
+ * Vynútená zmena hesla po prvom prihlásení alebo po resete hesla adminom – v tom istom úzkom stĺpci ako prihlásenie:
+ * nadpis, jedna veta s e-mailom, tri polia hesla, jedno hlavné tlačidlo a tiché Odhlásiť sa.
+ */
 export default async function StrankaZmenyHesla({
   searchParams,
 }: {
@@ -16,23 +21,27 @@ export default async function StrankaZmenyHesla({
   const pouzivatel = await vyzadujPouzivatela({ povolitZmenuHesla: true })
   if (!pouzivatel.musiZmenitHeslo) redirect(CESTA_UCTU)
   const { spat } = await searchParams
-  const pokracovat = bezpecnyNavrat(typeof spat === 'string' ? spat : null)
+  // domov po prihlásení sú Zákazky (Koncept 3 §4.1)
+  const ciel = bezpecnyNavrat(typeof spat === 'string' ? spat : null)
+  const pokracovat = ciel === '/' ? TRASY.zakazky : ciel
 
   return (
-    <main className="flex flex-1 items-start justify-center pb-20 pt-4 md:items-center md:pt-0">
-      <section aria-labelledby="nadpis-zmeny-hesla" className="w-full max-w-[440px] rounded-3xl bg-card p-5 elev-card md:p-8">
-        <p className="text-sm font-medium text-ink-2">{pouzivatel.email}</p>
-        <h1 id="nadpis-zmeny-hesla" className="mt-2 font-display text-[32px] font-extrabold leading-tight tracking-tight">
-          Nastavte si heslo
-        </h1>
-        <p className="mb-6 mt-2 text-sm text-ink-2">
-          Prihlásili ste sa dočasným heslom od administrátora. Pred pokračovaním si nastavte vlastné heslo.
-        </p>
+    <>
+      <HlavickaObrazovky
+        nadpis="Nastavte si heslo"
+        popis={
+          <>
+            Prihlásili ste sa dočasným heslom ako <span className="font-semibold text-ink [overflow-wrap:anywhere]">{pouzivatel.email}</span>. Pred pokračovaním si
+            nastavte vlastné.
+          </>
+        }
+      />
+      <div className="mt-8">
         <FormularZmenyHesla vynutena pokracovat={pokracovat} />
-        <div className="mt-3 flex justify-end">
-          <TlacidloOdhlasenia />
-        </div>
-      </section>
-    </main>
+      </div>
+      <div className="-mx-2 mt-4">
+        <TlacidloOdhlasenia variant="quiet" size="tight" />
+      </div>
+    </>
   )
 }

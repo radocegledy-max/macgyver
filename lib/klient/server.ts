@@ -8,7 +8,7 @@
  * názov zákazky, klienta, platnosť aj texty zo snímky (`lib/data/jadro/snimka-ponuky.ts`).
  *
  * Volajúci (route handler, server action) musí najprv overiť prihlásenie – tu sa už iba číta.
- * Interný `Rozpocet` odtiaľto nikdy neodchádza ku klientovi: vracia sa iba `ModulPreKlienta` / `PonukaPreKlienta`.
+ * Interný `Rozpocet` odtiaľto nikdy neodchádza ku klientovi: vracia sa iba `PonukaPreKlienta`.
  */
 import { eq } from 'drizzle-orm'
 import { logoPonukyDb, nastaveniaPonukyDb, snimkaZJson } from '@/lib/data/jadro/snimka-ponuky'
@@ -16,12 +16,11 @@ import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { db } from '@/lib/db/klient'
 import { verziaRozpoctu } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import type { HlavickaPonuky, ModulPreKlienta, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
+import type { HlavickaPonuky, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
 import {
   cisloPonukyZakazky,
   dnesVBratislave,
   zostavHlavicku,
-  zostavModulPreKlienta,
   zostavPonuku,
   type VstupHlavicky,
   type VstupPonuky,
@@ -115,12 +114,6 @@ export async function nacitajPodkladyPonuky(): Promise<PodkladyPonuky | null> {
     zoSnimky,
     subor: { cisloPonuky: verzia?.cisloPonuky ?? null, zakazka: hlavicka.zakazka, verzia: aktivny.verzia.cislo },
   }
-}
-
-/** Náhľad pre klienta jedného modulu aktívnej zákazky (z uloženého stavu); null = zákazka alebo modul nie je. */
-export async function nacitajModulPreKlienta(kod: string): Promise<ModulPreKlienta | null> {
-  const podklady = await nacitajPodkladyPonuky()
-  return podklady && zostavModulPreKlienta(podklady, kod)
 }
 
 /** Ponuka pre klienta aktívnej zákazky (celá alebo jeden modul) a podklady na názov súboru. */

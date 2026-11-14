@@ -14,10 +14,8 @@ import { nastavenia } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { importujExcel } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { nahladModuluPreKlienta } from '@/lib/klient/akcie'
 import { nacitajPodkladyPonuky } from '@/lib/klient/server'
 import { citajSubor } from '@/lib/testy/data'
-import { klucePonuky } from '@/lib/testy/strazca'
 import { zatvorPrehliadac } from './pdf'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -81,23 +79,6 @@ describe('podklady ponuky z databázy', () => {
   })
 })
 
-describe('server action náhľadu pre klienta', () => {
-  it('prihlásený (aj Len na čítanie) dostane objekt bez nákupných polí; neprihlásený a neznámy modul nie', async () => {
-    for (const rola of ['rozpoctar', 'citatel'] as const) {
-      ako(rola)
-      const o = await nahladModuluPreKlienta('stavba-praca')
-      expect(o.ok).toBe(true)
-      if (!o.ok) continue
-      expect(o.modul.sumy).toEqual({ zaklad: '8893.58', sadzbaDph: '0.23', dph: '2045.53', sDph: '10939.11' })
-      expect([...klucePonuky(o.modul)].filter((k) => /nakup|naklad|prirazk|marz|zisk|rezim|cennik|rabat|dodavatel|interna/i.test(k))).toEqual([])
-      expect(JSON.stringify(o)).not.toContain('Majer')
-    }
-    expect(await nahladModuluPreKlienta('neexistuje')).toMatchObject({ ok: false, dovod: 'neexistuje' })
-    expect(await nahladModuluPreKlienta('../x')).toMatchObject({ ok: false, dovod: 'neexistuje' })
-    ako(null)
-    expect(await nahladModuluPreKlienta('stavba-praca')).toMatchObject({ ok: false, dovod: 'pristup' })
-  })
-})
 
 describe('GET /api/export/xlsx', () => {
   it('neprihlásený 401, Len na čítanie 403, Rozpočtár a Admin dostanú zošit, ktorý sa importuje späť na zlaté súčty', async () => {

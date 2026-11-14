@@ -82,7 +82,7 @@ describe('riadok – štítky, vzhľad, hodnoty', () => {
     expect(texty(stitkyRiadku(p, v, nazovVymery(vzor), true))).toEqual(['↔ Plocha stien'])
     const vz = vzhladRiadku(p, v, false)
     expect(vz.riadok).toBe('rounded-2xl px-2 py-1.5 ')
-    expect(vz.mnozstvo).toContain('bg-(--g-soft) font-semibold text-(--g-ink)')
+    expect(vz.mnozstvo).toContain('bg-accent-soft font-semibold text-accent')
     expect(vz.predaj).toContain('ring-1 ring-inset ring-line')
     expect(hodnotyRiadku(p, v)).toEqual({ mnozstvo: '72,80', mj: 'm²', nakup: '10,00', predaj: '12,00', spolu: `873,60${NB}€` })
     expect(infoVazby(p, v, nazovVymery(vzor))).toBe('Množstvo je naviazané na výmeru „Plocha stien“. Prepísaním množstva sa väzba preruší.')
@@ -126,7 +126,7 @@ describe('riadok – štítky, vzhľad, hodnoty', () => {
   it('zvýraznený čipom výmery', () => {
     const { p, v } = polozka(vzor, 7)
     const vz = vzhladRiadku(p, v, true)
-    expect(vz.riadok).toContain('bg-(--g-soft)')
+    expect(vz.riadok).toContain('bg-accent-soft')
     expect(vz.mnozstvo.endsWith(' bg-card')).toBe(true)
   })
 

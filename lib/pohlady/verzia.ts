@@ -1,0 +1,25 @@
+/**
+ * Spoločné pohľady obrazoviek zákazky: označenie otvorenej verzie iba na čítanie a popis zákazky (horná lišta,
+ * paleta). Čisté funkcie bez Reactu (bežia na serveri aj v klientovi).
+ */
+import type { VysledokZakazky } from '@/lib/kalkulacia/typy'
+
+export type VstupPohladu = {
+  /** `cislo` = číslo zákazky „2026-001“; `oznacenie` = odoslaná alebo staršia verzia (iba na čítanie), inak chýba */
+  zakazka: { cislo?: string; nazov: string; verzia: number; oznacenie?: string }
+  vysledok: VysledokZakazky
+}
+
+/**
+ * Označenie otvorenej verzie, ktorá je iba na čítanie: „odoslaná“ (uzamknutá) alebo „staršia verzia“ (nie posledná,
+ * otvorená na prezretie); upraviteľná verzia null.
+ */
+export function oznacenieVerzie(verzia: { uzamknuta: boolean; posledna: boolean }): string | null {
+  if (verzia.uzamknuta) return 'odoslaná'
+  return verzia.posledna ? null : 'staršia verzia'
+}
+
+/** „VZOR – s klimatizáciami · verzia 1“, pri verzii iba na čítanie „… · verzia 1 · odoslaná“. */
+export function popisZakazky(zakazka: VstupPohladu['zakazka']): string {
+  return `${zakazka.nazov} · verzia ${zakazka.verzia}${zakazka.oznacenie ? ` · ${zakazka.oznacenie}` : ''}`
+}

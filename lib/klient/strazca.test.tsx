@@ -14,7 +14,7 @@
  * rozpoznateľnými reťazcami.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { htmlPonuky } from '@/lib/export/pdf/sablona'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
@@ -34,7 +34,6 @@ import {
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import type { ModulPreKlienta, ObsahModulu, PonukaPreKlienta } from './typy'
 
-vi.mock('@/lib/klient/akcie', () => ({ nahladModuluPreKlienta: vi.fn() }))
 const { ClientPreview } = await import('@/components/modul/ClientPreview')
 
 /** Všetky kľúče objektu do hĺbky (typová úroveň). */

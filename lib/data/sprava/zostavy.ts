@@ -300,12 +300,12 @@ export function textPouzitiaPolozky(zakazky: number, zostavy: number): string {
 }
 
 /**
- * Bežné výmery firmy: výmery vzorovej zákazky (posledná verzia, v jej poradí) a za nimi kódy, ktoré používa cenník
+ * Bežné výmery firmy: výmery vzorovej zákazky (posledná verzia, v jej poradí; odvodené s výrazom) a za nimi kódy, ktoré používa cenník
  * (predvolená väzba) alebo zostavy, s názvom z kódu. Výber kódu výmery v Správe a názov výmery, ktorú zákazka nemá.
  */
 export async function bezneVymeryDb(tx: DbAleboTransakcia): Promise<BeznaVymera[]> {
   const zoVzoru = await tx
-    .select({ kod: vymera.kod, nazov: vymera.nazov, mj: vymera.mj })
+    .select({ kod: vymera.kod, nazov: vymera.nazov, mj: vymera.mj, vyraz: vymera.vyraz })
     .from(vymera)
     .where(
       sql`${vymera.verziaId} = (select ${verziaRozpoctu.id} from ${verziaRozpoctu} where ${verziaRozpoctu.zakazkaId} = ${VZOR_ZAKAZKA_ID} order by ${verziaRozpoctu.cislo} desc limit 1)`,
@@ -316,7 +316,7 @@ export async function bezneVymeryDb(tx: DbAleboTransakcia): Promise<BeznaVymera[
     union
     select distinct vymera as kod from ${zostavaPolozka} where vymera is not null
     order by 1`)
-  const out: BeznaVymera[] = zoVzoru.map((v) => ({ kod: v.kod, nazov: v.nazov, mj: v.mj.trim() || 'm2' }))
+  const out: BeznaVymera[] = zoVzoru.map((v) => ({ kod: v.kod, nazov: v.nazov, mj: v.mj.trim() || 'm2', vyraz: v.vyraz }))
   const videne = new Set(out.map((v) => v.kod))
   for (const { kod } of kody.rows) if (!videne.has(kod)) out.push({ kod, nazov: popisKodu(kod), mj: 'm2' })
   return out

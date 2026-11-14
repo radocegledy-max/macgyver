@@ -1,25 +1,14 @@
 'use client'
 
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { BoxTabulky, TABULKA } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { NahladObrazka } from '@/components/ui/Obrazok'
 import { fd, mjL } from '@/lib/kalkulacia/format'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
-import {
-  cenaMj,
-  cisloModulu,
-  klucSkupiny,
-  nazovModulu,
-  nazovSekcie,
-  skupinaModulu,
-  skupinyStrany,
-  textPrirazky,
-  textRabatu,
-  udajeRiadku,
-  type SkupinaStrany,
-} from './stav'
+import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, skupinyStrany, textPrirazky, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
 
 export type ZoznamCennikaProps = {
   polozky: readonly PolozkaCennika[]
@@ -27,6 +16,8 @@ export type ZoznamCennikaProps = {
   poctySkupin: Readonly<Record<string, number>>
   /** Admin: výber zaškrtnutím a zmena ceny z riadku */
   upravy: boolean
+  /** zoznam jedného konfigurátora (záložka v nastaveniach konfigurátora) – bez hlavičky konfigurátora */
+  jedenModul?: boolean
   vybrane: ReadonlySet<string>
   onVyber: (p: PolozkaCennika, zapnut: boolean) => void
   onVyberVsetky: (zapnut: boolean) => void
@@ -34,27 +25,15 @@ export type ZoznamCennikaProps = {
   onOtvor: (p: PolozkaCennika, ciel?: 'cena') => void
 }
 
-/** Štítok konfigurátora ako v palete Ctrl K: číslo modulu na farbe skupiny. */
-function StitokModulu({ kod }: { kod: string | null }) {
-  return (
-    <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-(--g-ink) px-1.5 text-xs font-bold text-card num">
-      {cisloModulu(kod)}
-    </span>
-  )
-}
-
-/** „predaj pri prirážke 20 %“ – predvolená prirážka konfigurátora, pri ktorej je počítaný predaj (Správa → Konfigurátory). */
-function PrirazkaModulu({ s, className = 'ml-auto' }: { s: SkupinaStrany<PolozkaCennika>; className?: string }) {
-  const p = s.polozky[0]
-  if (!p) return null
-  return <span className={cx('text-xs font-normal text-ink-2', className)}>predaj pri prirážke {textPrirazky(p.prirazka)}</span>
-}
+/** Stĺpec zaškrtnutia (Admin) a názov sa pri vodorovnom posune držia vľavo – názov ostáva vidieť aj na mobile. */
+const VYBER = 'sticky left-0 z-[1] w-12 min-w-12 px-0'
+const nazovStlpca = (upravy: boolean) => cx('sticky z-[1] min-w-56', upravy ? 'left-12' : 'left-0')
 
 function pocetSkupiny(s: SkupinaStrany<PolozkaCennika>, pocty: Readonly<Record<string, number>>): number {
   return pocty[klucSkupiny(s.modulKod, s.sekcia)] ?? s.polozky.length
 }
 
-/** Štítky stavu pri názve: archivovaná, bez ceny (výrazne), budúca cena. */
+/** Štítky stavu pri názve: archivovaná, bez ceny. */
 function Stitky({ p }: { p: PolozkaCennika }) {
   return (
     <>
@@ -64,167 +43,157 @@ function Stitky({ p }: { p: PolozkaCennika }) {
   )
 }
 
-/**
- * Malý náhľad obrázka pri názve (iba položka s obrázkom – ostatné riadky sa nemenia). 40 px sa zmestí do výšky
- * riadku tabuľky (určuje ju tlačidlo predaja, 44 px), riadok sa nezvýši.
- */
-function SNahladom({ p, children }: { p: PolozkaCennika; children: ReactNode }) {
-  if (!p.obrazok) return children
+function ZaskrtnutiePolozky({ p, vybrana, onVyber }: { p: PolozkaCennika; vybrana: boolean; onVyber: ZoznamCennikaProps['onVyber'] }) {
   return (
-    <span className="flex items-center gap-3">
-      <NahladObrazka obrazok={p.obrazok} className="size-10 rounded-lg" />
-      <span className="block min-w-0 flex-1">{children}</span>
-    </span>
-  )
-}
-
-function ZaskrtnutiePolozky({ p, vybrana, onVyber, className }: { p: PolozkaCennika; vybrana: boolean; onVyber: ZoznamCennikaProps['onVyber']; className?: string }) {
-  return (
-    <label className={cx('grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-card-2', className)}>
+    <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
       <span className="sr-only">Vybrať {p.nazov}</span>
-      <input type="checkbox" checked={vybrana} onChange={(e) => onVyber(p, e.currentTarget.checked)} className="size-5 accent-(--g-ink)" />
+      <input type="checkbox" checked={vybrana} onChange={(e) => onVyber(p, e.currentTarget.checked)} className="size-5 accent-accent" />
     </label>
   )
 }
 
 /** Predaj / MJ: Admin ho klikom mení (panel rovno na novej cene); bez ceny „Doplniť cenu“. */
-function Predaj({ p, upravy, onOtvor, className, sMj = false }: { p: PolozkaCennika; upravy: boolean; onOtvor: ZoznamCennikaProps['onOtvor']; className?: string; sMj?: boolean }) {
+function Predaj({ p, upravy, onOtvor }: { p: PolozkaCennika; upravy: boolean; onOtvor: ZoznamCennikaProps['onOtvor'] }) {
   if (p.rezim === 'bezCeny') {
     return upravy ? (
-      <Button size="sm" className={className} aria-label={`Doplniť cenu – ${p.nazov}`} onClick={() => onOtvor(p, 'cena')}>
+      <Button variant="secondary" size="sm" aria-label={`Doplniť cenu – ${p.nazov}`} onClick={() => onOtvor(p, 'cena')}>
         Doplniť cenu
       </Button>
     ) : (
-      <span className={cx('text-ink-2', className)}>—</span>
+      <span className="text-ink-2">—</span>
     )
   }
   const text = cenaMj(p.predajMj)
-  const mj = sMj ? <span className="ml-1 font-normal text-ink-2">/ {mjL(p.mj)}</span> : null
   return upravy ? (
     <button
       type="button"
       onClick={() => onOtvor(p, 'cena')}
-      aria-label={`${text}${sMj ? ` / ${mjL(p.mj)}` : ''} – zmeniť cenu ${p.nazov}`}
-      className={cx('inline-flex min-h-11 items-center rounded-xl px-2 font-semibold underline-offset-2 hover:bg-card-2 hover:underline num', className)}
+      aria-label={`${text} – zmeniť cenu ${p.nazov}`}
+      className="-mr-2 inline-flex min-h-11 items-center rounded-xl px-2 font-semibold underline-offset-2 transition-colors duration-150 hover:bg-card-2 hover:underline num"
     >
       {text}
-      {mj}
     </button>
   ) : (
-    <span className={cx('inline-flex min-h-11 items-center font-semibold num', className)}>
-      {text}
-      {mj}
-    </span>
+    <span className="font-semibold num">{text}</span>
+  )
+}
+
+/** Hlavička skupiny riadkov (konfigurátor alebo sekcia) cez celú šírku tabuľky – text sa drží vľavo pri posune. */
+function HlavickaSkupiny({ stlpcov, children, className }: { stlpcov: number; children: ReactNode; className?: string }) {
+  return (
+    <tr>
+      <th scope="rowgroup" colSpan={stlpcov} className={cx('px-0 text-left font-normal', className)}>
+        <span className="sticky left-0 inline-flex max-w-[calc(100vw-48px)] flex-wrap items-baseline gap-x-3 px-1">{children}</span>
+      </th>
+    </tr>
   )
 }
 
 /**
- * Zoznam cenníka (Koncept 2 §4) po skupinách konfigurátor → sekcia (poradie dátovej vrstvy). Od 1 280 px tabuľka
- * (riadok = položka, hlavičky skupín `scope="rowgroup"`), pod tým karty – rovnako ako Prehľad zákaziek. Názov otvorí
- * panel položky, predaj (Admin) rovno novú cenu; pod názvom tichý riadok údajov (výrobca, rozmer, kód).
+ * Zoznam cenníka (Koncept 3 §4.7): pokojná tabuľka po skupinách konfigurátor → sekcia (poradie dátovej vrstvy) –
+ * hlavička malým sivým textom, riadky s linkou. Široká tabuľka sa na úzkej obrazovke posúva vo vlastnom boxe
+ * a prvý stĺpec (zaškrtnutie a názov) ostáva vľavo. Názov otvorí panel položky, predaj (Admin) rovno novú cenu;
+ * pod názvom tichý riadok údajov (výrobca, rozmer, kód). Cenníková cena s rabatom je tichý riadok pod nákupom.
  */
-export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, onVyberVsetky, onOtvor }: ZoznamCennikaProps) {
-  const id = useId()
+export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false, vybrane, onVyber, onVyberVsetky, onOtvor }: ZoznamCennikaProps) {
   const skupiny = skupinyStrany(polozky)
   const vsetkyVybrane = polozky.length > 0 && polozky.every((p) => vybrane.has(p.id))
-  const stlpcov = upravy ? 8 : 7
+  const stlpcov = upravy ? 7 : 6
 
   return (
-    <>
-      {/* od 1 280 px: tabuľka */}
-      <table className="hidden w-full border-collapse text-sm xl:table" data-rz="tabulka-cennika">
+    <BoxTabulky nazov="Tabuľka položiek cenníka">
+      <table className={cx(TABULKA.tabulka, 'min-w-[760px]')} data-rz="tabulka-cennika">
         <caption className="sr-only">Položky cenníka podľa konfigurátora a sekcie</caption>
         <thead>
-          <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-ink-3">
+          <tr>
             {upravy && (
-              <th scope="col" className="w-11 pb-1 font-semibold">
+              <td className={cx(VYBER, 'bg-bg pb-1 align-bottom')}>
                 <label className="grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
                   <span className="sr-only">Vybrať všetky položky na strane</span>
-                  <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="size-5 accent-(--g-ink)" />
+                  <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="size-5 accent-accent" />
                 </label>
-              </th>
+              </td>
             )}
-            <th scope="col" className="px-2 pb-1 font-semibold">
+            <th scope="col" className={cx(TABULKA.hlavicka, nazovStlpca(upravy), 'bg-bg')}>
               Položka
             </th>
-            <th scope="col" className="w-14 px-2 pb-1 font-semibold">
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-14')}>
               MJ
             </th>
-            <th scope="col" className="w-[104px] px-2 pb-1 text-right font-semibold">
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-32 text-right')}>
               Nákup / MJ
             </th>
-            <th scope="col" className="w-[124px] px-2 pb-1 text-right font-semibold">
-              Cenník · rabat
-            </th>
-            <th scope="col" className="w-[124px] px-2 pb-1 text-right font-semibold">
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-28 text-right')}>
               Predaj / MJ
             </th>
-            <th scope="col" className="w-[136px] px-2 pb-1 font-semibold">
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-32')}>
               Dodávateľ
             </th>
-            <th scope="col" className="w-[104px] px-2 pb-1 font-semibold">
+            <th scope="col" className={cx(TABULKA.hlavicka, 'w-28')}>
               Platí od
             </th>
           </tr>
         </thead>
         {skupiny.map((s) => (
-          <tbody key={s.kluc} data-g={skupinaModulu(s.modulKod)} data-skupina={s.kluc}>
-            {s.prvaVModule && (
-              <tr>
-                <th scope="rowgroup" colSpan={stlpcov} className="px-2 pb-1 pt-5 text-left font-normal">
-                  <span className="flex items-center gap-2.5">
-                    <StitokModulu kod={s.modulKod} />
-                    <span className="font-display text-base font-bold tracking-tight">{nazovModulu(s.modulKod)}</span>
-                    <PrirazkaModulu s={s} />
-                  </span>
-                </th>
-              </tr>
+          <tbody key={s.kluc} data-skupina={s.kluc}>
+            {s.prvaVModule && !jedenModul && (
+              <HlavickaSkupiny stlpcov={stlpcov} className="border-t border-line pb-1 pt-6">
+                <span className="text-[15px] font-bold text-ink">
+                  <span className="text-ink-2 num">{cisloModulu(s.modulKod)}</span> {nazovModulu(s.modulKod)}
+                </span>
+                {s.polozky[0] && <span className="text-[13px] text-ink-2">predaj pri prirážke {textPrirazky(s.polozky[0].prirazka)}</span>}
+              </HlavickaSkupiny>
             )}
-            <tr className="border-b border-line">
-              <th scope="rowgroup" colSpan={stlpcov} className="px-2 pb-1.5 pt-3 text-left text-[13px] font-semibold text-ink-2">
-                {nazovSekcie(s.sekcia)} <span className="font-normal text-ink-3 num">· {pocetSkupiny(s, poctySkupin)}</span>
-              </th>
-            </tr>
+            <HlavickaSkupiny stlpcov={stlpcov} className={cx('pb-2 text-[13px] font-semibold text-ink-2', s.prvaVModule && !jedenModul ? 'pt-2' : 'border-t border-line pt-4')}>
+              <span>
+                {nazovSekcie(s.sekcia)} <span className="font-normal num">· {pocetSkupiny(s, poctySkupin)}</span>
+              </span>
+            </HlavickaSkupiny>
             {s.polozky.map((p) => {
               const udaje = udajeRiadku(p)
               const vybrana = vybrane.has(p.id)
               return (
-                <tr key={p.id} data-polozka={p.id} className={cx('border-b border-line last:border-b-0', vybrana && 'bg-(--g-soft)', !p.aktivna && 'text-ink-2')}>
+                <tr key={p.id} data-polozka={p.id} className={cx(TABULKA.riadok, vybrana && 'bg-accent-soft')}>
                   {upravy && (
-                    <td className="py-0.5">
+                    <td className={cx(VYBER, 'py-1', vybrana ? 'bg-accent-soft' : 'bg-bg')}>
                       <ZaskrtnutiePolozky p={p} vybrana={vybrana} onVyber={onVyber} />
                     </td>
                   )}
-                  <th scope="row" className="px-2 py-2 text-left font-normal">
-                    <SNahladom p={p}>
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <button type="button" onClick={() => onOtvor(p)} className="rounded-lg py-0.5 text-left text-sm font-semibold leading-5 underline-offset-2 hover:underline">
-                          {p.nazov}
-                        </button>
-                        <Stitky p={p} />
+                  <th scope="row" className={cx(TABULKA.bunka, nazovStlpca(upravy), 'py-2 text-left font-normal', upravy && 'pl-1', vybrana ? 'bg-accent-soft' : 'bg-bg')}>
+                    <span className="flex items-center gap-2">
+                      {p.obrazok && <NahladObrazka obrazok={p.obrazok} className="size-10 shrink-0 rounded-lg" />}
+                      <span className="block min-w-0">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <button
+                            type="button"
+                            onClick={() => onOtvor(p)}
+                            className={cx('rounded-lg py-0.5 text-left text-[15px] font-semibold leading-5 underline-offset-2 hover:underline', p.aktivna ? 'text-ink' : 'text-ink-2')}
+                          >
+                            {p.nazov}
+                          </button>
+                          <Stitky p={p} />
+                        </span>
+                        {udaje.length > 0 && <span className="block text-[13px] leading-5 text-ink-2">{udaje.join(' · ')}</span>}
                       </span>
-                      {udaje.length > 0 && <span className="block text-xs text-ink-2">{udaje.join(' · ')}</span>}
-                    </SNahladom>
+                    </span>
                   </th>
-                  <td className="px-2 py-2">{mjL(p.mj)}</td>
-                  <td className="px-2 py-2 text-right num">{p.rezim === 'bezCeny' ? <span className="text-ink-3">—</span> : cenaMj(p.nakupMj)}</td>
-                  <td className="px-2 py-2 text-right num">
-                    {p.cena?.cennikovaCena ? (
-                      <>
-                        {cenaMj(p.cena.cennikovaCena)}
-                        {textRabatu(p.cena.rabat) && <span className="block text-xs text-ink-2">{textRabatu(p.cena.rabat)}</span>}
-                      </>
-                    ) : (
-                      <span className="text-ink-3">—</span>
+                  <td className={TABULKA.bunka}>{mjL(p.mj)}</td>
+                  <td className={cx(TABULKA.bunka, TABULKA.cislo)}>
+                    {p.rezim === 'bezCeny' ? <span className="text-ink-2">—</span> : cenaMj(p.nakupMj)}
+                    {p.cena?.cennikovaCena && (
+                      <span className="block text-[13px] text-ink-2">
+                        cenník {cenaMj(p.cena.cennikovaCena)}
+                        {textRabatu(p.cena.rabat) && ` ${textRabatu(p.cena.rabat)}`}
+                      </span>
                     )}
                   </td>
-                  <td className="py-1 pl-1 pr-0 text-right">
+                  <td className={cx(TABULKA.bunka, 'py-1 text-right')}>
                     <Predaj p={p} upravy={upravy} onOtvor={onOtvor} />
                   </td>
-                  <td className="max-w-[136px] truncate px-2 py-2">{p.dodavatel?.nazov ?? <span className="text-ink-3">—</span>}</td>
-                  <td className="px-2 py-2 num">
-                    {p.cena ? fd(p.cena.platnostOd) : <span className="text-ink-3">—</span>}
-                    {p.buducaCena && <span className="block text-xs text-ink-2">nová od {fd(p.buducaCena.platnostOd)}</span>}
+                  <td className={cx(TABULKA.bunka, 'max-w-32 truncate')}>{p.dodavatel?.nazov ?? <span className="text-ink-2">—</span>}</td>
+                  <td className={cx(TABULKA.bunka, 'num')}>
+                    {p.cena ? fd(p.cena.platnostOd) : <span className="text-ink-2">—</span>}
+                    {p.buducaCena && <span className="block text-[13px] text-ink-2">nová od {fd(p.buducaCena.platnostOd)}</span>}
                   </td>
                 </tr>
               )
@@ -232,69 +201,6 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, vybrane, onVyber, 
           </tbody>
         ))}
       </table>
-
-      {/* pod 1 280 px: karty */}
-      <div className="xl:hidden" data-rz="karty-cennika">
-        {upravy && (
-          <label className="-mt-1 mb-1 inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2.5 text-sm text-ink-2 hover:bg-card-2">
-            <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="size-5 accent-(--g-ink)" />
-            Vybrať všetky na strane
-          </label>
-        )}
-        {skupiny.map((s, i) => (
-          <section key={s.kluc} data-g={skupinaModulu(s.modulKod)} aria-labelledby={`${id}-s${i}`} className={cx(i > 0 && 'mt-2')}>
-            {s.prvaVModule && (
-              <p className="flex items-start gap-2.5 px-2 pt-3">
-                <StitokModulu kod={s.modulKod} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-display text-base font-bold leading-7 tracking-tight">{nazovModulu(s.modulKod)}</span>
-                  <PrirazkaModulu s={s} className="block" />
-                </span>
-              </p>
-            )}
-            <h3 id={`${id}-s${i}`} className="border-b border-line px-2 pb-1.5 pt-3 text-[13px] font-semibold text-ink-2">
-              {s.prvaVModule ? '' : <span className="sr-only">{nazovModulu(s.modulKod)} – </span>}
-              {nazovSekcie(s.sekcia)} <span className="font-normal text-ink-3 num">· {pocetSkupiny(s, poctySkupin)}</span>
-            </h3>
-            <ul>
-              {s.polozky.map((p) => {
-                const udaje = udajeRiadku(p)
-                const vybrana = vybrane.has(p.id)
-                return (
-                  <li key={p.id} data-polozka={p.id} className={cx('flex gap-1 border-b border-line py-2 last:border-b-0', vybrana && 'bg-(--g-soft)', !p.aktivna && 'text-ink-2')}>
-                    {upravy && <ZaskrtnutiePolozky p={p} vybrana={vybrana} onVyber={onVyber} className="-my-0.5" />}
-                    {p.obrazok && <NahladObrazka obrazok={p.obrazok} className={cx('mt-0.5 size-10 rounded-lg', !upravy && 'ml-2')} />}
-                    <div className={cx('min-w-0 flex-1', (!upravy || p.obrazok) && 'pl-2')}>
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <button type="button" onClick={() => onOtvor(p)} className="min-h-11 rounded-lg text-left text-sm font-semibold leading-5 underline-offset-2 hover:underline">
-                          {p.nazov}
-                        </button>
-                        <Stitky p={p} />
-                      </span>
-                      {udaje.length > 0 && <span className="-mt-1.5 block text-xs text-ink-2">{udaje.join(' · ')}</span>}
-                      <span className="flex flex-wrap items-center gap-x-4 text-[13px] text-ink-2">
-                        <span className="text-sm text-ink">
-                          <span className="sr-only">Predaj </span>
-                          <Predaj p={p} upravy={upravy} onOtvor={onOtvor} sMj className={upravy && p.rezim !== 'bezCeny' ? '-ml-2' : undefined} />
-                        </span>
-                        {p.rezim !== 'bezCeny' && <span className="num">Nákup {cenaMj(p.nakupMj)}</span>}
-                        {p.cena?.cennikovaCena && (
-                          <span className="num">
-                            Cenník {cenaMj(p.cena.cennikovaCena)} {textRabatu(p.cena.rabat)}
-                          </span>
-                        )}
-                        {p.dodavatel && <span>{p.dodavatel.nazov}</span>}
-                        {p.cena && <span className="num">od {fd(p.cena.platnostOd)}</span>}
-                        {p.buducaCena && <span className="num">nová od {fd(p.buducaCena.platnostOd)}</span>}
-                      </span>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </>
+    </BoxTabulky>
   )
 }

@@ -10,8 +10,8 @@ const OBRAZOVKA = obrazovkaSpravy('dodavatelia')
 export const metadata: Metadata = { title: OBRAZOVKA.nazov }
 
 /**
- * Správa · Dodávatelia (Koncept 2 §4) – Admin zakladá, upravuje, deaktivuje a maže (bez položiek); Rozpočtár číta.
- * Všetci dodávatelia naraz (desiatky) – filter a hľadanie bežia v prehliadači.
+ * Správa · Dodávatelia (Koncept 3 §4.7) – Admin zakladá, upravuje, deaktivuje a maže (bez položiek); Rozpočtár číta.
+ * Všetci dodávatelia naraz (desiatky) – výber stavu a hľadanie bežia v prehliadači.
  */
 export default async function DodavateliaStranka() {
   const pouzivatel = await vyzadujPouzivatela()

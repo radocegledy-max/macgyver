@@ -191,10 +191,10 @@ describe('konfigurátory a texty ponuky', () => {
     const n = ok(await nastaveniaKonfiguratorov())
     expect(n.predvolenaPrirazka).toBe('0.2')
     expect(n.moduly).toHaveLength(18)
-    expect(n.moduly[1]).toMatchObject({ kod: 'stavba-material', poradie: 2, predvolenaPrirazka: '0.1', efektivnaPrirazka: '0.1', skryty: false, predvoleneZapnuty: true })
+    expect(n.moduly[1]).toMatchObject({ kod: 'stavba-material', poradie: 2, predvolenaPrirazka: '0.1', efektivnaPrirazka: '0.1', skryty: false, predvoleneZapnuty: false })
     const okna = n.moduly.find((m) => m.kod === 'okna')!
-    const u = ok(await upravNastavenieKonfiguratora('okna', { skryty: true, predvoleneZapnuty: false, predvolenaPrirazka: '' }, okna.verziaRiadku ?? undefined))
-    expect(u.moduly.find((m) => m.kod === 'okna')).toMatchObject({ skryty: true, predvoleneZapnuty: false, predvolenaPrirazka: null, efektivnaPrirazka: '0.2' })
+    const u = ok(await upravNastavenieKonfiguratora('okna', { skryty: true, predvoleneZapnuty: true, predvolenaPrirazka: '' }, okna.verziaRiadku ?? undefined))
+    expect(u.moduly.find((m) => m.kod === 'okna')).toMatchObject({ skryty: true, predvoleneZapnuty: true, predvolenaPrirazka: null, efektivnaPrirazka: '0.2' })
     expect(await upravNastavenieKonfiguratora('okna', { skryty: false }, okna.verziaRiadku ?? undefined)).toMatchObject({ ok: false, dovod: 'konflikt' })
     expect(ok(await upravNastavenieKonfiguratora('okna', { predvolenaPrirazka: '17,5 %' })).moduly.find((m) => m.kod === 'okna')?.predvolenaPrirazka).toBe('0.175')
     expect(await upravNastavenieKonfiguratora('okna', { predvolenaPrirazka: '-5' })).toMatchObject({ ok: false, dovod: 'neplatne' })

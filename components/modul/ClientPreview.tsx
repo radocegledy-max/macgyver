@@ -1,9 +1,7 @@
 'use client'
 
-import { Fragment, useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { nahladModuluPreKlienta } from '@/lib/klient/akcie'
+import { Fragment } from 'react'
 import type { ModulPreKlienta, UdajPreKlienta } from '@/lib/klient/typy'
-import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import {
   DOLOZKA_PRENESENIA,
   ODDELOVAC_UDAJOV,
@@ -19,6 +17,12 @@ import {
 } from '@/lib/klient/zobrazenie'
 
 const STLPCE = '@tab:grid-cols-[minmax(0,1fr)_96px_104px_112px]'
+
+/**
+ * Plocha dokumentu ponuky (náhľad pre klienta v Ponuke): biela s rámikom 1 px a polomerom karty, bez tieňa
+ * (Koncept 3 §2); vnútri ako PDF.
+ */
+export const DOKUMENT = 'mx-auto max-w-[940px] rounded-card bg-card p-5 ramik @tab:p-10'
 
 /** Tichý text pod názvom položky (ako poznámka pre klienta); dlhý kód bez medzier sa zalomí, nepretečie. */
 const POD_NAZVOM = 'block text-[13px] text-ink-2 wrap-anywhere'
@@ -60,19 +64,15 @@ export type ClientPreviewProps = {
 }
 
 /**
- * Náhľad pre klienta (Main:625–660): ponuka modulu tak, ako ju dostane klient – bez nákupných cien, prirážok
- * a zisku (R40). Vykresľuje iba objekt, ktorý zostavil server; nič nepočíta. Rozloženie 1 stĺpec → od `@tab`
- * tabuľka so stĺpcami Položka / Množstvo / Cena / MJ / Spolu (kontajner prekrytia konfigurátora).
+ * Náhľad pre klienta jedného konfigurátora (Main:625–660, od Konceptu 3 iba v náhľade celej ponuky na obrazovke
+ * Ponuka – `NahladPonuky`): ponuka modulu tak, ako ju dostane klient – bez nákupných cien, prirážok a zisku (R40).
+ * Vykresľuje iba objekt, ktorý zostavil server; nič nepočíta. Rozloženie 1 stĺpec → od `@tab` tabuľka so stĺpcami
+ * Položka / Množstvo / Cena / MJ / Spolu (šírka kontajnera náhľadu).
  */
 export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
   const h = modul.hlavicka
   return (
-    <article
-      data-rise
-      data-rz="nahlad-pre-klienta"
-      aria-busy={nacitava || undefined}
-      className="mx-auto mt-6 max-w-[940px] rounded-3xl bg-card p-5 elev-card @tab:p-10"
-    >
+    <article data-rz="nahlad-pre-klienta" aria-busy={nacitava || undefined} className={`${DOKUMENT} mt-6`}>
       <header className="flex flex-wrap items-start justify-between gap-4">
         {h.firma.logo ? (
           // logo z Nastavení ako data: URI (bez sieťovej požiadavky); next/image tu nemá čo optimalizovať
@@ -89,10 +89,10 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
         )}
         <div className="text-right">
           <p className="text-[13px] text-ink-2">Cenová ponuka</p>
-          <p className="font-display text-lg font-bold">{h.cisloPonuky}</p>
+          <p className="text-lg font-bold">{h.cisloPonuky}</p>
         </div>
       </header>
-      <h2 className="mt-8 font-display text-[26px] font-extrabold tracking-tight">{modul.nazov}</h2>
+      <h2 className="mt-8 text-2xl font-bold">{modul.nazov}</h2>
       <p className="text-sm text-ink-2">
         {h.zakazka} · verzia {h.verzia}
       </p>
@@ -113,7 +113,7 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
       </div>
       {modul.sekcie.map((s, i) => (
         <section key={`${i}-${s.nazov}`} className="mt-5">
-          <h3 className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-1.5 font-display text-base font-bold">
+          <h3 className="flex items-baseline justify-between gap-3 border-b border-ink pb-1.5 text-base font-bold">
             <span>{s.nazov}</span>
             <span className="num">{textSumy(s.spolu)}</span>
           </h3>
@@ -136,8 +136,8 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
         <dd className="text-right font-semibold num">{textSumy(modul.sumy.zaklad)}</dd>
         <dt className="text-ink-2">{textDph(modul.sumy.sadzbaDph)}</dt>
         <dd className="text-right font-semibold num">{textSumy(modul.sumy.dph)}</dd>
-        <dt className="font-display text-lg font-bold">Spolu s DPH</dt>
-        <dd className="text-right font-display text-lg font-bold num">{textSumy(modul.sumy.sDph)}</dd>
+        <dt className="text-lg font-bold">Spolu s DPH</dt>
+        <dd className="text-right text-lg font-bold num">{textSumy(modul.sumy.sDph)}</dd>
       </dl>
       {modul.prenesenieDanovejPovinnosti ? (
         <p className="ml-auto mt-3 max-w-sm text-[13px] text-ink-2">{DOLOZKA_PRENESENIA}</p>
@@ -169,94 +169,4 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
       </div>
     </article>
   )
-}
-
-export type NahladPreKlientaProps = {
-  /** kód modulu (`stavba-praca`, `dvere` …) */
-  kod: string
-  /**
-   * Počká, kým sa uložia rozpracované zmeny (obchod: `obchod.cakajNaUlozenie()`). Server zostaví náhľad z uloženého
-   * stavu, takže bez čakania by náhľad nemusel obsahovať poslednú úpravu. Identita funkcie nemusí byť stála.
-   */
-  cakajNaUlozenie?: () => Promise<void>
-  /**
-   * Hodnota, ktorá sa zmení pri každej zmene modulu – napr. výsledok modulu z obchodu
-   * (`useVysledok((v) => v.moduly[kod])`). Pri zmene sa po uložení náhľad načíta znova; dovtedy ostáva posledný
-   * s `aria-busy`. Porovnáva sa identitou (`Object.is`).
-   */
-  zmena?: unknown
-}
-
-type Stav = { kod: string | null; zmena: unknown; modul: ModulPreKlienta | null; chyba: string | null }
-
-/**
- * Náhľad pre klienta s načítaním zo servera (server action `nahladModuluPreKlienta`): klient pošle iba kód modulu,
- * interný rozpočet do prehliadača nejde. Prepínač „Interné / Pre klienta“ ho vloží namiesto mriežky.
- * Pri rýchlych zmenách sa uplatní iba odpoveď na poslednú z nich.
- */
-export function NahladPreKlienta({ kod, cakajNaUlozenie, zmena }: NahladPreKlientaProps) {
-  const [stav, setStav] = useState<Stav>({ kod: null, zmena: undefined, modul: null, chyba: null })
-  const pockaj = useEffectEvent(async () => {
-    try {
-      await cakajNaUlozenie?.()
-    } catch {
-      // uloženie zlyhalo – náhľad ukáže posledný uložený stav (chybu ukladania ukazuje stav ukladania)
-    }
-  })
-
-  useEffect(() => {
-    let platne = true
-    void (async () => {
-      await pockaj()
-      try {
-        const odpoved = await nahladModuluPreKlienta(kod)
-        if (!platne) return
-        setStav((s) =>
-          odpoved.ok ? { kod, zmena, modul: odpoved.modul, chyba: null } : { kod, zmena, modul: s.modul, chyba: odpoved.sprava },
-        )
-      } catch {
-        if (platne) setStav((s) => ({ kod, zmena, modul: s.modul, chyba: 'Náhľad pre klienta sa nepodarilo načítať. Skúste to znova.' }))
-      }
-    })()
-    return () => {
-      platne = false
-    }
-  }, [kod, zmena])
-
-  const nacitava = stav.kod !== kod || !Object.is(stav.zmena, zmena)
-  return (
-    <>
-      {stav.chyba ? (
-        <p role="alert" className="mx-auto mt-6 max-w-[940px] rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">
-          {stav.chyba}
-        </p>
-      ) : null}
-      {stav.modul ? (
-        <ClientPreview modul={stav.modul} nacitava={nacitava} />
-      ) : (
-        <div
-          data-rise
-          aria-busy={nacitava || undefined}
-          className="mx-auto mt-6 grid min-h-56 max-w-[940px] place-items-center rounded-3xl bg-card p-5 elev-card @tab:p-10"
-        >
-          <p role="status" className="text-sm text-ink-2">
-            {nacitava ? 'Načítava sa náhľad pre klienta…' : ''}
-          </p>
-        </div>
-      )}
-    </>
-  )
-}
-
-/**
- * Náhľad pre klienta v konfigurátore (vnútri `ObchodProvider`): pred načítaním počká na uloženie zmien v obchode
- * a obnoví sa pri každej zmene modulu (položky, poznámky, termín, splátky) aj jeho výsledku (výmery, prirážka).
- * Zapojenie: `<KonfiguratorModulu kod={kod} nahladPreKlienta={<NahladPreKlientaVObchode kod={kod} />} … />`.
- */
-export function NahladPreKlientaVObchode({ kod }: { kod: string }) {
-  const obchod = useObchod()
-  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
-  const vysledok = useVysledok((v) => v.moduly[kod])
-  const zmena = useMemo(() => [modul, vysledok], [modul, vysledok])
-  return <NahladPreKlienta kod={kod} cakajNaUlozenie={() => obchod.cakajNaUlozenie()} zmena={zmena} />
 }

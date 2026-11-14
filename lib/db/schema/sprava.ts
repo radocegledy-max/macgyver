@@ -72,8 +72,8 @@ export const sablonaMiestnosti = pgTable(
 /**
  * Nastavenie konfigurátora (modulu) pre celú firmu: poradie a skrytie dlaždice, popis na dlaždici, zapnutie a prirážka
  * v novej zákazke, minimálna prirážka (upozornenie „pod minimom“) a predvolené texty novej zákazky (poznámky, termín,
- * platobné podmienky). Chýbajúci riadok = predvolené hodnoty (poradie podľa lib/moduly, zobrazený, zapnutý, prirážky
- * z Nastavení, bez popisu a predvolených textov).
+ * platobné podmienky). Chýbajúci riadok = predvolené hodnoty (poradie podľa lib/moduly, zobrazený, nepredvybraný,
+ * prirážky z Nastavení, bez popisu a predvolených textov).
  */
 export const nastavenieModulu = pgTable(
   'nastavenie_modulu',
@@ -82,7 +82,12 @@ export const nastavenieModulu = pgTable(
     /** Poradie dlaždice na rozcestníku (menšie skôr). Poradie modulov v zákazke a v ponuke sa nemení. */
     poradie: integer('poradie').notNull().default(0),
     skryty: boolean('skryty').notNull().default(false),
-    predvoleneZapnuty: boolean('predvolene_zapnuty').notNull().default(true),
+    /**
+     * „Predvybraný v novej zákazke“: nová prázdna zákazka má konfigurátor v kroku 1 už vybraný (zapnutý). Predvolene
+     * nie – prázdna zákazka začína s ničím vybraným (Koncept 3, migrácia 0012); zákazka zo vzoru, z Excelu a zo
+     * sprievodcu má konfigurátory podľa obsahu.
+     */
+    predvoleneZapnuty: boolean('predvolene_zapnuty').notNull().default(false),
     /** Prirážka modulu v novej zákazke (podiel, 0,2 = 20 %); `null` = predvolená prirážka z Nastavení. */
     predvolenaPrirazka: podiel('predvolena_prirazka'),
     /** Popis na dlaždici rozcestníka (čo sa v konfigurátore skladá); prázdny = predvolený text aplikácie. */

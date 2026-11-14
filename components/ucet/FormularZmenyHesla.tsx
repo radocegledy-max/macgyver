@@ -1,88 +1,152 @@
 'use client'
 
 import { useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { Button } from '@/components/ui/Button'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { chybaNovehoHesla, hlaskaChyby } from '@/lib/auth/hlasky'
 import { authKlient, cakatSekund } from '@/lib/auth/klient'
-import { MIN_DLZKA_HESLA } from '@/lib/auth/pravidla'
-import { Hlasenie, PoleHesla, TLACIDLO_HLAVNE } from './Pole'
+import { MAX_DLZKA_HESLA, MIN_DLZKA_HESLA } from '@/lib/auth/pravidla'
+import { PoleHesla } from './PoleHesla'
+
+type PoleFormulara = 'sucasne' | 'nove' | 'znova'
+type ChybyPoli = Partial<Record<PoleFormulara, string>>
+
+/** Pri ktorom poli ukázať hlášku `chybaNovehoHesla` (dĺžka a zhoda so súčasným → nové heslo, nezhoda → znova). */
+export function poleChybyNovehoHesla(nove: string, znova: string): 'nove' | 'znova' {
+  const dlzkaOk = nove.length >= MIN_DLZKA_HESLA && nove.length <= MAX_DLZKA_HESLA
+  return dlzkaOk && nove !== znova ? 'znova' : 'nove'
+}
+
+export type FormularZmenyHeslaProps = {
+  /**
+   * `true` = prvé prihlásenie alebo reset adminom (/zmena-hesla): dočasné heslo, po zmene pokračuje do aplikácie
+   * a ostatné relácie vždy zanikajú. `false` = Môj účet: súčasné heslo, odhlásenie ostatných si zvolí sám.
+   */
+  vynutena: boolean
+  /** kam pokračovať po vynútenej zmene */
+  pokracovat?: string
+  /** Môj účet: heslo je zmenené (rodič formulár zbalí a ohlási to) */
+  onHotovo?: () => void
+  /** Môj účet: Zrušiť (rodič formulár zbalí) */
+  onZrus?: () => void
+}
 
 /**
- * Zmena hesla. `vynutena` = prvé prihlásenie alebo reset adminom: po zmene pokračuje do aplikácie
- * a ostatné relácie vždy zanikajú. Na stránke Môj účet si to používateľ zvolí sám.
+ * Zmena hesla: tri polia hesla s Zobraziť / Skryť, chyby overenia pri poli (focus na prvé chybné), chyba servera
+ * v riadku stavu pod tlačidlom (focus späť do poľa súčasného hesla). Vynútená zmena má jedno hlavné tlačidlo cez
+ * celú šírku; v Mojom účte je formulár jednou z častí stránky – vedľajšie tlačidlo a tiché Zrušiť.
  */
-export function FormularZmenyHesla({ vynutena, pokracovat = '/' }: { vynutena: boolean; pokracovat?: string }) {
-  const [chyba, setChyba] = useState<string | null>(null)
-  const [uspech, setUspech] = useState(false)
+export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZrus }: FormularZmenyHeslaProps) {
+  const [chybyPoli, setChybyPoli] = useState<ChybyPoli>({})
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [odosiela, setOdosiela] = useState(false)
   const [odhlasitOstatne, setOdhlasitOstatne] = useState(true)
   const odpoved = useRef<Response | undefined>(undefined)
+  const poleSucasne = useRef<HTMLInputElement>(null)
+  const poleNove = useRef<HTMLInputElement>(null)
+  const poleZnova = useRef<HTMLInputElement>(null)
+
+  function chybaPola(pole: PoleFormulara, text: string) {
+    // hláška pri poli sa vykreslí pred focusom – čítačka ju prečíta s poľom
+    flushSync(() => setChybyPoli({ [pole]: text }))
+    ;({ sucasne: poleSucasne, nove: poleNove, znova: poleZnova })[pole].current?.focus()
+  }
+
+  function opravPole(k: PoleFormulara) {
+    if (chybyPoli[k]) setChybyPoli((c) => ({ ...c, [k]: undefined }))
+  }
 
   async function odosli(udalost: FormEvent<HTMLFormElement>) {
     udalost.preventDefault()
-    const formularovyPrvok = udalost.currentTarget
-    const formular = new FormData(formularovyPrvok)
+    const formular = new FormData(udalost.currentTarget)
     const sucasne = String(formular.get('sucasne') ?? '')
     const nove = String(formular.get('nove') ?? '')
     const znova = String(formular.get('znova') ?? '')
-    setUspech(false)
-    if (!sucasne) return setChyba(vynutena ? 'Zadajte dočasné heslo.' : 'Zadajte súčasné heslo.')
+    setHlasenie(null)
+    if (!sucasne) return chybaPola('sucasne', vynutena ? 'Zadajte dočasné heslo.' : 'Zadajte súčasné heslo.')
     const chybaHesla = chybaNovehoHesla(nove, znova, sucasne)
-    if (chybaHesla) return setChyba(chybaHesla)
-    setChyba(null)
+    if (chybaHesla) return chybaPola(poleChybyNovehoHesla(nove, znova), chybaHesla)
+    setChybyPoli({})
     setOdosiela(true)
     try {
       const { error } = await authKlient.changePassword(
         { currentPassword: sucasne, newPassword: nove, revokeOtherSessions: vynutena || odhlasitOstatne },
         { onError: (kontext: { response: Response }) => void (odpoved.current = kontext.response) },
       )
-      if (error) return setChyba(hlaskaChyby(error, cakatSekund(odpoved.current)))
+      if (error) {
+        setHlasenie({ druh: 'chyba', text: hlaskaChyby(error, cakatSekund(odpoved.current)) })
+        poleSucasne.current?.focus()
+        poleSucasne.current?.select()
+        return
+      }
       if (vynutena) {
         window.location.assign(pokracovat)
         return
       }
-      formularovyPrvok.reset()
-      setUspech(true)
+      onHotovo?.()
     } catch {
-      setChyba(hlaskaChyby({ status: 0 }))
+      setHlasenie({ druh: 'chyba', text: hlaskaChyby({ status: 0 }) })
     } finally {
       setOdosiela(false)
     }
   }
 
   return (
-    <form onSubmit={odosli} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={odosli} className="flex flex-col gap-5" aria-busy={odosiela} noValidate>
       <PoleHesla
+        ref={poleSucasne}
         popis={vynutena ? 'Dočasné heslo' : 'Súčasné heslo'}
         name="sucasne"
         autoComplete="current-password"
         required
-        autoFocus={vynutena}
+        autoFocus
+        chyba={chybyPoli.sucasne}
+        onChange={() => opravPole('sucasne')}
       />
       <PoleHesla
+        ref={poleNove}
         popis="Nové heslo"
         name="nove"
         autoComplete="new-password"
         minLength={MIN_DLZKA_HESLA}
         required
         napoveda={`Aspoň ${MIN_DLZKA_HESLA} znakov. Dobré je niekoľko slov alebo krátka veta.`}
+        chyba={chybyPoli.nove}
+        onChange={() => opravPole('nove')}
       />
-      <PoleHesla popis="Nové heslo znova" name="znova" autoComplete="new-password" required />
+      <PoleHesla
+        ref={poleZnova}
+        popis="Nové heslo znova"
+        name="znova"
+        autoComplete="new-password"
+        required
+        chyba={chybyPoli.znova}
+        onChange={() => opravPole('znova')}
+      />
       {vynutena ? null : (
-        <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2">
-          <input
-            type="checkbox"
-            checked={odhlasitOstatne}
-            onChange={(e) => setOdhlasitOstatne(e.target.checked)}
-            className="size-5 shrink-0 accent-ink"
-          />
-          <span>Odhlásiť ostatné zariadenia</span>
+        <label className="-my-1 flex min-h-11 cursor-pointer items-center gap-3 text-base">
+          <input type="checkbox" checked={odhlasitOstatne} onChange={(e) => setOdhlasitOstatne(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+          Odhlásiť sa aj z ostatných zariadení
         </label>
       )}
-      {chyba ? <Hlasenie druh="chyba">{chyba}</Hlasenie> : null}
-      {uspech ? <Hlasenie druh="uspech">Heslo je zmenené.</Hlasenie> : null}
-      <button type="submit" className={TLACIDLO_HLAVNE} disabled={odosiela}>
-        {odosiela ? 'Ukladám…' : vynutena ? 'Nastaviť heslo a pokračovať' : 'Zmeniť heslo'}
-      </button>
+      <div>
+        {vynutena ? (
+          <Button type="submit" size="xl" disabled={odosiela} className="mt-1">
+            {odosiela ? 'Ukladám…' : 'Nastaviť heslo a pokračovať'}
+          </Button>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="secondary" disabled={odosiela}>
+              {odosiela ? 'Ukladám…' : 'Uložiť nové heslo'}
+            </Button>
+            <Button variant="quiet" onClick={onZrus} disabled={odosiela}>
+              Zrušiť
+            </Button>
+          </div>
+        )}
+        <RiadokStavu hlasenie={hlasenie} className="mt-1" />
+      </div>
     </form>
   )
 }

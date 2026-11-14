@@ -57,6 +57,14 @@ export type KartaZakazky = {
   aiPovolene: boolean
 }
 
+/**
+ * Kde pokračovať pri otvorení zákazky (Koncept 3 §4.1): zákazka s ocenenými položkami sa otvorí na Ponuke (prehľad
+ * konfigurátorov, kontrola s tým, čo chýba, a „Upraviť“ do skladania), prázdna na kroku 1 (Konfigurátory).
+ */
+export function cielOtvorenia(bezDph: Cislo | null): 'ponuka' | 'konfiguratory' {
+  return bezDph !== null && d(bezDph).gt(0) ? 'ponuka' : 'konfiguratory'
+}
+
 export function kartaZakazky(z: PrehladZakazky, aktivnaId: string | null): KartaZakazky {
   const sumy = z.sumy
   const bez = sumy ? sumy.pocetModulov - sumy.pocetSUpozornenim : 0

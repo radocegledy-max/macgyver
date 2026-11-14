@@ -128,7 +128,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
 
     const moduly = await db().select().from(nastavenieModulu).orderBy(asc(nastavenieModulu.poradie))
     expect(moduly.map((m) => m.modulKod)).toEqual(MODULY.map((m) => m.kod))
-    expect(moduly.find((m) => m.modulKod === 'stavba-material')).toMatchObject({ poradie: 2, skryty: false, predvoleneZapnuty: true, predvolenaPrirazka: '0.1000000000' })
+    expect(moduly.find((m) => m.modulKod === 'stavba-material')).toMatchObject({ poradie: 2, skryty: false, predvoleneZapnuty: false, predvolenaPrirazka: '0.1000000000' })
     // predvolené texty novej zákazky = poznámky, termín (dohodou s textom) a splátky modulu vzoru; popis a minimum prázdne
     expect(moduly.find((m) => m.modulKod === 'stavba-praca')).toMatchObject({
       popis: '',

@@ -4,11 +4,10 @@
  * poznámku – ani formátované, ani surové. Obsahuje súčty z enginu a hlavičku ponuky.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { INTERNE_TEXTY, podkladyStraze, TEXTY_VZORU } from '@/lib/testy/ponuka'
 import { bezUdajov, najdiZakazane, normalizujText, textHtml, textyUdajov } from '@/lib/testy/strazca'
 
-vi.mock('@/lib/klient/akcie', () => ({ nahladModuluPreKlienta: vi.fn() }))
 const { NahladPonuky } = await import('./NahladPonuky')
 
 const P = await podkladyStraze()

@@ -1,15 +1,16 @@
 import type { Metadata } from 'next'
+import { Stranka } from '@/components/ram/Stranka'
 import { PrehladZakaziek } from '@/components/zakazky/PrehladZakaziek'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { zoznamZakaziek } from '@/lib/data/zakazky'
 
-export const metadata: Metadata = { title: 'Prehľad zákaziek' }
+export const metadata: Metadata = { title: 'Zákazky' }
 
 /**
- * Prehľad zákaziek – evidencia (Main:256–285, R34, Koncept 2 §5). Funguje aj bez aktívnej zákazky (prázdna databáza)
- * – nepotrebuje obchod rozpočtu. Zákazky, archivované zákazky a právo meniť načíta server; filtre, hľadanie
- * a triedenie bežia v prehliadači. Detail zákazky je na `/zakazky/[id]`.
+ * Zákazky – domov po prihlásení (Koncept 3 §4.1). Funguje aj bez aktívnej zákazky (prázdna databáza) – nepotrebuje
+ * obchod rozpočtu. Zákazky, archivované zákazky a právo meniť načíta server; hľadanie a výber stavu bežia
+ * v prehliadači. Údaje zákazky sú na `/zakazky/[id]`.
  */
 export default async function ZakazkyStranka() {
   const pouzivatel = await vyzadujPouzivatela()
@@ -20,13 +21,8 @@ export default async function ZakazkyStranka() {
     smieUpravovat(pouzivatel),
   ])
   return (
-    <main data-g="rezia" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
-      <PrehladZakaziek
-        zakazky={zakazky}
-        archivovane={archivovane}
-        aktivnaId={aktivny?.zakazka.id ?? null}
-        upravy={upravy}
-      />
-    </main>
+    <Stranka>
+      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} />
+    </Stranka>
   )
 }

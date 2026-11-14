@@ -22,6 +22,7 @@ import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { citajSubor } from '@/lib/testy/data'
 
 import { HLASKY } from './hlasky'
+import { MAX_PDF_BAJTOV } from './konfiguracia'
 import { nastavTransport } from './klient'
 import { citajStreamAi } from './stream-klient'
 
@@ -118,3 +119,40 @@ describe('AI trasy: oprávnenie pred streamom', () => {
     }
   })
 })
+
+describe('AI trasy: limit tela (PDF najviac 10 MB) pred čítaním súboru', () => {
+  /** PDF s hlavičkou %PDF a výplňou do danej veľkosti. */
+  const pdfVelkosti = (bajtov: number) => {
+    const b = new Uint8Array(bajtov).fill(0x20)
+    b.set([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a])
+    return new File([b], 'ponuka.pdf', { type: 'application/pdf' })
+  }
+  /** požiadavka s hlavičkou Content-Length (ako od prehliadača), bez čítania tela */
+  const sDlzkou = (cesta: string, dlzka: number) =>
+    new Request(`http://127.0.0.1/api/ai/${cesta}`, { method: 'POST', headers: { 'content-length': String(dlzka), 'content-type': 'multipart/form-data; boundary=x' }, body: 'x' })
+
+  it('import: priveľké telo podľa Content-Length → 413 so slovenskou hláškou (súbor sa nečíta)', async () => {
+    const r = await importPost(sDlzkou('import', MAX_PDF_BAJTOV + 64 * 1024 + 1))
+    expect(r.status).toBe(413)
+    expect(await r.json()).toEqual({ stav: 'chyba', sprava: HLASKY.pdfVelke })
+  })
+
+  it('import: súbor o 1 bajt väčší než 10 MB → 413; presne 10 MB prejde ďalej (stream)', async () => {
+    const velky = await importPost(formular('import', { pdf: pdfVelkosti(MAX_PDF_BAJTOV + 1), modul: 'stavba-praca' }))
+    expect(velky.status).toBe(413)
+    expect(await velky.json()).toEqual({ stav: 'chyba', sprava: HLASKY.pdfVelke })
+    const akurat = await importPost(formular('import', { pdf: pdfVelkosti(MAX_PDF_BAJTOV), modul: 'stavba-praca' }))
+    expect(akurat.status).toBe(200)
+    expect(akurat.headers.get('content-type')).toMatch(/^application\/x-ndjson/)
+    await akurat.body?.cancel()
+  })
+
+  it('sprievodca: priveľké telo aj priveľký výkres → 413', async () => {
+    const r = await sprievodcaPost(sDlzkou('sprievodca', MAX_PDF_BAJTOV + 64 * 1024 + 1))
+    expect(r.status).toBe(413)
+    const s = await sprievodcaPost(formular('sprievodca', { plocha: '68', rozsah: 'kompletná rekonštrukcia', pdf: pdfVelkosti(MAX_PDF_BAJTOV + 1) }))
+    expect(s.status).toBe(413)
+    expect(await s.json()).toEqual({ stav: 'chyba', sprava: HLASKY.pdfVelke })
+  })
+})
+

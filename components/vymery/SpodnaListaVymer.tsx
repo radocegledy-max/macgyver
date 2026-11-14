@@ -1,0 +1,22 @@
+'use client'
+
+import { SpodnaLista } from '@/components/ram/SpodnaLista'
+import { useAdresaKroku, usePrvyKonfigurator } from '@/components/ram/useKrokyZakazky'
+import { TRASY } from '@/lib/moduly'
+
+/**
+ * Spodná lišta kroku 2 Výmery (Koncept 3 §3, predloha): Späť → krok 1 (z konfigurátora späť do neho, na tú istú
+ * položku), stav „Výmery môžete doplniť aj neskôr“, Ďalej → Skladanie (prvý zapnutý konfigurátor). Bez vybraného
+ * konfigurátora vedie Ďalej na krok 1 a stav povie prečo.
+ */
+export function SpodnaListaVymer({ spatDoKonfiguratora }: { spatDoKonfiguratora?: (() => void) | null }) {
+  const prvy = usePrvyKonfigurator()
+  const skladanie = useAdresaKroku(3)
+  return (
+    <SpodnaLista
+      spat={spatDoKonfiguratora ? { onClick: spatDoKonfiguratora, rz: 'spat-kroku' } : { href: TRASY.konfiguratory, rz: 'spat-kroku' }}
+      stav={prvy ? 'Výmery môžete doplniť aj neskôr' : 'Najprv vyberte aspoň jeden konfigurátor'}
+      dalej={prvy ? { href: skladanie, rz: 'dalej-kroku' } : { href: TRASY.konfiguratory, text: 'Vybrať konfigurátory', rz: 'dalej-kroku' }}
+    />
+  )
+}

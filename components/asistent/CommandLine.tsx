@@ -1,21 +1,19 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import type { KeyboardEvent } from 'react'
+import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { vysledokPrikazu, type StavPrikazu, type TonSpravy } from '@/lib/asistent/pohlad'
-import { useAnime } from '@/lib/anim/useAnime'
-import { vycisti } from './anim'
 import { TEXTY } from '@/lib/store'
 import { useRozpocet } from '@/lib/store/react'
 import { useAsistent } from './AsistentKontext'
 
 /** Tiché riadky (R28, R42): nerozpoznaný príkaz a odpoveď ako v dizajne (Main:767), ostatné vo farbách warn / error. */
 const TON: Record<TonSpravy, string> = {
-  tichy: 'mt-2 text-[13px] text-ink-2',
-  upozornenie: 'mt-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn-ink',
-  chyba: 'mt-2 rounded-xl bg-error-soft px-3 py-2 text-[13px] font-medium text-error',
+  tichy: 'mt-2 text-sm text-ink-2',
+  upozornenie: 'mt-2 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink',
+  chyba: 'mt-2 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error',
 }
 
 /**
@@ -39,7 +37,7 @@ export function CommandLine() {
 
   return (
     <section aria-labelledby="rz-a1">
-      <h3 id="rz-a1" className="text-[13px] font-semibold text-ink-2">
+      <h3 id="rz-a1" className="text-sm font-semibold text-ink-2">
         Príkaz v prirodzenom jazyku
       </h3>
       <div className="mt-2 flex gap-2">
@@ -56,17 +54,12 @@ export function CommandLine() {
             autoComplete="off"
             disabled={!upravy}
             aria-describedby={bezPrava ? 'rz-a1-pravo' : undefined}
-            className="h-11 w-full rounded-xl bg-card-2 px-3 text-sm disabled:opacity-60"
+            className="h-11 w-full rounded-xl bg-card px-3 text-base ramik-pola disabled:opacity-60"
           />
         </label>
-        <button
-          type="button"
-          onClick={spustiPrikaz}
-          disabled={!upravy}
-          className="h-11 shrink-0 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-        >
+        <Button variant="secondary" size="md" onClick={spustiPrikaz} disabled={!upravy} className="shrink-0">
           Spustiť
-        </button>
+        </Button>
       </div>
       <div role="status" data-rz="cmd-stav">
         {bezPrava && (
@@ -88,15 +81,11 @@ export function CommandLine() {
   )
 }
 
-/** Výsledok príkazu (Main:769–779): nabehne opacity 0 → 1, y 8 → 0 za 220 ms (Main:1699). */
+/** Výsledok príkazu (Main:769–779), bez nábehu (Koncept 3 §2). */
 function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' }> }) {
   const { kod, upravy, prijmiPrikaz, zamietniPrikaz } = useAsistent()
   const navrh = useRozpocet((s) => s.navrhy.find((n) => n.id === stav.navrhId))
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
-  const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
-    utils.set(koren, { opacity: 0, y: 8 })
-    animate(koren, { opacity: 1, y: 0, duration: 220, ease: 'outCubic', onComplete: () => vycisti(koren) })
-  }, [])
   // návrh medzitým prijatý alebo zamietnutý inde (duchový riadok) – rámček zmizne
   if (!navrh) return null
   const v = vysledokPrikazu({
@@ -107,7 +96,7 @@ function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' 
     predmet: (id) => modul?.polozky.find((p) => p.id === id)?.predmet,
   })
   return (
-    <div ref={ref} data-rz="cmd-res" role="group" aria-label={stav.nazov} className="mt-3 rounded-2xl border-2 border-dashed border-ai p-3">
+    <div data-rz="cmd-res" role="group" aria-label={stav.nazov} className="mt-3 rounded-xl border-2 border-dashed border-ai p-3">
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
         {v.zmeny.map((z, i) => (
           <div key={`z${i}`} className="contents">
@@ -130,19 +119,14 @@ function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' 
           </div>
         )}
       </dl>
-      <p className={cx('mt-2 text-[13px]', navrh.chyba ? 'text-error' : 'text-ink-2')}>{navrh.chyba ?? stav.odovodnenie}</p>
+      <p className={cx('mt-2 text-sm', navrh.chyba ? 'text-error' : 'text-ink-2')}>{navrh.chyba ?? stav.odovodnenie}</p>
       <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          onClick={prijmiPrikaz}
-          disabled={!upravy || navrh.chyba !== null}
-          className="h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-        >
+        <Button variant="secondary" size="md" onClick={prijmiPrikaz} disabled={!upravy || navrh.chyba !== null}>
           Prijať
-        </button>
-        <button type="button" onClick={zamietniPrikaz} disabled={!upravy} className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">
+        </Button>
+        <Button variant="quiet" size="md" onClick={zamietniPrikaz} disabled={!upravy}>
           Zamietnuť
-        </button>
+        </Button>
       </div>
     </div>
   )

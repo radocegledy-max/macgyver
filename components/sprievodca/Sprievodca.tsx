@@ -1,30 +1,33 @@
 'use client'
 
 /**
- * Sprievodca nového rozpočtu s AI plánom (Main:287–360, rozbor §3.7): karta „Vstupy“ a karta „AI plán – kontrolný
- * zoznam“; od 1 024 px vedľa seba (5fr / 6fr).
+ * AI sprievodca novej zákazky (Koncept 3 §4.8) – jeden stĺpec v dvoch krokoch, vždy s jedným hlavným činom:
  *
- * Tok: formulár → overenie pri poliach → POST /api/ai/sprievodca (stream NDJSON, priebeh v tichom riadku – R28) →
- * plán (konfigurátory s dôvodom sa dajú pred použitím vypnúť / zapnúť) → „Založiť rozpočet“ = `pouziPlan` (jedna
- * transakcia, zákazka sa aktivuje) → rozcestník s hláškou a jedným „Späť“ (HlaskaPlanu). Bez AI príde plán
- * z deterministického základu s pokojnou vetou. Všetky sumy počítal engine na serveri; tu sa iba zobrazujú.
+ * 1. **Zadanie** – „Čo sa bude rekonštruovať?“: povinné polia (typ, rozsah, plocha, štandard), ostatné pod „Ďalšie
+ *    údaje“; hlavný čin „Navrhnúť plán“. Priebeh streamu a chyby v tichom riadku pod ním.
+ * 2. **Plán** – „Skontrolujte plán“: zadanie zbalené do tichého súhrnu s „Upraviť zadanie“, plán ako hlavný obsah
+ *    (odhad sumy, konfigurátory, výmery, otázky) a jediné hlavné tlačidlo „Založiť zákazku“. „Upraviť zadanie“ vráti
+ *    formulár s doterajšími hodnotami („Navrhnúť nový plán“ / „Späť na plán“ bez zmeny).
  *
- * Mriežky majú `grid-cols-1` (minmax(0, 1fr)) navyše oproti dizajnu: bez neho by pri 390 px nezalomený názov
- * konfigurátora 9 rozšíril stĺpec a karta by pretiekla na 426 px (prototyp to robí tiež).
- *
- * Animácie (§6.1): karty stránky nabehnú po prechode v aplikácii (`useNabehStranky` – opacity, y 20 → 0, 280 ms,
- * stagger 40), časti plánu po vytvorení (y 12 → 0, 240 ms, stagger 25); pri obmedzenom pohybe nič.
+ * Tok sa nemení: overenie pri poliach → POST /api/ai/sprievodca (stream NDJSON, priebeh v riadku stavu – R28) → plán
+ * (konfigurátory sa dajú pred použitím vypnúť / zapnúť) → „Založiť zákazku“ = `pouziPlan` (jedna transakcia, zákazka
+ * sa aktivuje) → krok 1 novej zákazky s hláškou a jedným „Späť“ (HlaskaPlanu). Bez AI príde plán z deterministického
+ * základu s pokojnou vetou. Všetky sumy počítal engine na serveri; tu sa iba zobrazujú. Focus: po pláne na jeho
+ * začiatok, po „Upraviť zadanie“ na prvé pole, pri chybe na prvé chybné pole (aj v zbalených „Ďalších údajoch“).
  */
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { AiTag } from '@/components/ui/AiTag'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { Stranka } from '@/components/ram/Stranka'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
+import { RiadokStavu } from '@/components/ui/RiadokStavu'
+import { TichyBlok } from '@/components/ui/TichyBlok'
 import { TRASY } from '@/lib/moduly'
 import { pouziPlan } from '@/lib/ai/akcie'
 import { citajStreamAi, jePokojnaChyba } from '@/lib/ai/stream-klient'
 import type { PlanSprievodcu as Plan, VysledokSprievodcu } from '@/lib/ai/typy'
-import { useNabehStranky } from '@/lib/anim/useNabehStranky'
 import {
   chybaNazvu,
   chybaPdf,
@@ -39,11 +42,16 @@ import {
 } from '@/lib/sprievodca/formular'
 import { pohladPlanu, zapnuteNaVolbu, zapnutePodlaPlanu } from '@/lib/sprievodca/plan'
 import { odlozVratenie } from '@/lib/sprievodca/vratenie'
+import { Hlaska } from './Hlaska'
 import { PlanSprievodcu } from './PlanSprievodcu'
-import { RiadokStavu } from './RiadokStavu'
 import { VstupySprievodcu } from './VstupySprievodcu'
+import { jeDalsiePole, maDalsieUdaje, suhrnZadania } from './zadanie'
 
 const CHYBA_SIETE = 'Plán sa nepodarilo vytvoriť – skontrolujte pripojenie a skúste to znova.'
+const NADTITUL = 'Nová zákazka s AI sprievodcom'
+
+/** Zadanie, z ktorého vznikol zobrazený plán (súhrn nad plánom, „Späť na plán“ ho vráti do formulára). */
+type ZadaniePlanu = { formular: FormularSprievodcu; pdf: File | null }
 
 export function Sprievodca() {
   const router = useRouter()
@@ -51,12 +59,16 @@ export function Sprievodca() {
   const [chyby, setChyby] = useState<ChybyFormulara>({})
   const [pdf, setPdf] = useState<File | null>(null)
   const [chybaSuboru, setChybaSuboru] = useState<string | null>(null)
+  const [dalsieOtvorene, setDalsieOtvorene] = useState(false)
   /** priebeh streamu („Pripravujem plán…“, „Odhadujem výmery…“); null = nebeží */
   const [priebeh, setPriebeh] = useState<string | null>(null)
   const [chybaPlanu, setChybaPlanu] = useState<string | null>(null)
-  /** chyba plánu nie je porucha (bez práva, neprihlásený) – tichý riadok warn, nie error */
+  /** chyba plánu nie je porucha (bez práva, neprihlásený) – tichá plocha upozornenia, nie chyba */
   const [chybaPlanuPokojna, setChybaPlanuPokojna] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [zadaniePlanu, setZadaniePlanu] = useState<ZadaniePlanu | null>(null)
+  /** plán existuje, ale používateľ upravuje zadanie (formulár namiesto plánu) */
+  const [upravaZadania, setUpravaZadania] = useState(false)
   const [zapnute, setZapnute] = useState<ReadonlySet<string>>(new Set())
   const [nazov, setNazov] = useState('')
   const [chybaNazvuZakazky, setChybaNazvuZakazky] = useState<string | null>(null)
@@ -65,12 +77,14 @@ export function Sprievodca() {
   const nazovUpraveny = useRef(false)
   const prebieha = useRef<AbortController | null>(null)
   const formularRef = useRef<HTMLFormElement | null>(null)
+  const planRef = useRef<HTMLElement | null>(null)
 
   // stream sa pri odchode zo stránky zruší
   useEffect(() => () => prebieha.current?.abort(), [])
 
-  // nábeh kariet stránky (Main:1408–1412) – iba po prechode v aplikácii, ako Výmery a Zákazky
-  const { ref } = useNabehStranky<HTMLElement>()
+  const navrhnute = useMemo(() => (plan ? zapnutePodlaPlanu(plan) : new Set<string>()), [plan])
+  const pohlad = plan ? pohladPlanu(plan, zapnute) : null
+  const zobrazPlan = pohlad !== null && plan !== null && !upravaZadania
 
   const zmenPole = (k: PoleFormulara, v: string) => {
     setFormular((f) => ({ ...f, [k]: v }))
@@ -97,10 +111,14 @@ export function Sprievodca() {
     setChybaSuboru(zlyPdf)
     if (!overeny.ok || zlyPdf) {
       const chybyPoli = overeny.ok ? {} : overeny.chyby
-      setChyby(chybyPoli)
-      const prve = prvePoleSChybou(chybyPoli)
-      const pole = prve ? formularRef.current?.querySelector<HTMLElement>(`[data-w="${prve}"]`) : formularRef.current?.querySelector<HTMLElement>('[data-w="pdf"]')
-      pole?.focus()
+      const prve: PoleFormulara | 'pdf' = prvePoleSChybou(chybyPoli) ?? 'pdf'
+      // hlášky pri poliach sa vykreslia pred focusom (čítačka prečíta aj chybu); pole v zbalených „Ďalších údajoch“
+      // ich najprv rozbalí
+      flushSync(() => {
+        setChyby(chybyPoli)
+        if (jeDalsiePole(prve)) setDalsieOtvorene(true)
+      })
+      formularRef.current?.querySelector<HTMLElement>(`[data-w="${prve}"]`)?.focus()
       return
     }
     setChyby({})
@@ -134,16 +152,46 @@ export function Sprievodca() {
       setChybaPlanuPokojna(pokojna)
       return
     }
-    setPlan(vysledok.plan)
-    setZapnute(zapnutePodlaPlanu(vysledok.plan))
-    if (!nazovUpraveny.current) setNazov(predvolenyNazov(formular))
-    setChybaNazvuZakazky(null)
+    const novy = vysledok.plan
+    flushSync(() => {
+      setPlan(novy)
+      setZapnute(zapnutePodlaPlanu(novy))
+      setZadaniePlanu({ formular, pdf })
+      setUpravaZadania(false)
+      if (!nazovUpraveny.current) setNazov(predvolenyNazov(formular))
+      setChybaNazvuZakazky(null)
+    })
+    planRef.current?.focus()
+    window.scrollTo({ top: 0 })
+  }
+
+  function upravZadanie() {
+    flushSync(() => {
+      setUpravaZadania(true)
+      setDalsieOtvorene(maDalsieUdaje(formular, pdf?.name ?? null))
+    })
+    formularRef.current?.querySelector<HTMLElement>('[data-w="typ"]')?.focus()
+  }
+
+  /** Späť na plán bez nového návrhu – formulár sa vráti na zadanie, z ktorého plán vznikol. */
+  function spatNaPlan() {
+    flushSync(() => {
+      if (zadaniePlanu) {
+        setFormular(zadaniePlanu.formular)
+        setPdf(zadaniePlanu.pdf)
+      }
+      setChyby({})
+      setChybaSuboru(null)
+      setChybaPlanu(null)
+      setUpravaZadania(false)
+    })
+    planRef.current?.focus()
   }
 
   async function zalozit() {
     if (!plan || zaklada) return
     const chyba = chybaNazvu(nazov)
-    setChybaNazvuZakazky(chyba)
+    flushSync(() => setChybaNazvuZakazky(chyba))
     if (chyba) {
       document.getElementById('rz-w-nazov')?.focus()
       return
@@ -157,65 +205,47 @@ export function Sprievodca() {
         setZaklada(false)
         return
       }
-      // nová zákazka je aktívna (cookie); rozcestník ponúkne jedným krokom vrátiť plán
+      // nová zákazka je aktívna (cookie); krok 1 ponúkne jedným krokom vrátiť plán
       odlozVratenie({ verziaId: v.verziaId, inverzne: v.inverzne })
-      router.push('/')
+      router.push(TRASY.konfiguratory)
     } catch {
-      setChybaZalozenia('Rozpočet sa nepodarilo založiť – skontrolujte pripojenie a skúste to znova.')
+      setChybaZalozenia('Zákazku sa nepodarilo založiť – skontrolujte pripojenie a skúste to znova.')
       setZaklada(false)
     }
   }
 
-  const pohlad = plan ? pohladPlanu(plan, zapnute) : null
-
   return (
-    <main ref={ref} data-g="interier" className="mx-auto max-w-[1400px] px-4 pb-20 pt-4 md:px-6 xl:px-10 xl:pt-6">
-      {/* sprievodca je jeden zo zdrojov novej zákazky – cesta späť na výber zdroja */}
-      <Link
-        href={TRASY.novaZakazka}
-        data-rz="spat-na-novu-zakazku"
-        className="inline-flex h-11 items-center gap-2 rounded-2xl bg-card px-3.5 text-sm font-medium elev-card"
-      >
-        <Icon name="spat" />
-        Späť na novú zákazku
-      </Link>
-      <h1 className="mt-4 font-display text-[32px] font-extrabold leading-tight tracking-tight md:text-[44px]">Sprievodca s AI plánom</h1>
-      <div className="mt-8 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section data-pcard className="rounded-3xl bg-card p-5 elev-card md:p-6" aria-labelledby="rz-w1">
-          <h2 id="rz-w1" className="font-display text-lg font-bold tracking-tight">
-            Vstupy
-          </h2>
-          <form ref={formularRef} noValidate onSubmit={vytvorPlan} aria-busy={priebeh !== null}>
-            <VstupySprievodcu formular={formular} chyby={chyby} chybaSuboru={chybaSuboru} nazovPdf={pdf?.name ?? null} onZmena={zmenPole} onPdf={zmenPdf} />
-            <button
-              type="submit"
-              disabled={priebeh !== null}
-              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-bg disabled:cursor-default disabled:opacity-50"
-            >
-              Vytvoriť AI plán
-            </button>
-            <div role="status" data-rz="stav-vstupov">
-              {Object.keys(chyby).length > 0 && <RiadokStavu ton="error">Skontrolujte zvýraznené polia.</RiadokStavu>}
+    <Stranka>
+      <div className="max-w-[640px]">
+        <ButtonLink href={TRASY.zakazky} variant="quiet" size="tight" data-rz="spat-na-zakazky" className="mb-4 -ml-2">
+          <Icon name="spat" />
+          Späť na zákazky
+        </ButtonLink>
+
+        {zobrazPlan ? (
+          <section ref={planRef} tabIndex={-1} aria-labelledby="rz-w-nadpis-planu" data-rz="plan" className="focus:outline-none">
+            <HlavickaObrazovky
+              id="rz-w-nadpis-planu"
+              nadtitul={NADTITUL}
+              nadpis="Skontrolujte plán"
+              popis="Vypnite, čo v zákazke nebude, a založte ju. Všetko zmeníte aj neskôr."
+            />
+            <TichyBlok data-rz="zadanie" className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="min-w-0">
+                <span className="block text-sm text-ink-2">Zadanie</span>
+                <span className="block font-semibold">{zadaniePlanu ? suhrnZadania(zadaniePlanu.formular, zadaniePlanu.pdf?.name ?? null) : ''}</span>
+              </p>
+              <Button variant="secondary" size="md" onClick={upravZadanie} disabled={zaklada}>
+                Upraviť zadanie
+              </Button>
+            </TichyBlok>
+            <div role="status" data-rz="stav-planu">
+              {pohlad.bezAi && <Hlaska ton="warn">{pohlad.bezAi}</Hlaska>}
             </div>
-          </form>
-        </section>
-        <section data-pcard className="rounded-3xl bg-card p-5 elev-card md:p-6" aria-labelledby="rz-w2" aria-busy={priebeh !== null}>
-          <div className="flex items-center gap-3">
-            <h2 id="rz-w2" className="font-display text-lg font-bold tracking-tight">
-              AI plán – kontrolný zoznam
-            </h2>
-            <AiTag />
-          </div>
-          <div role="status" data-rz="stav-planu">
-            {priebeh !== null && <RiadokStavu ton="ai">{priebeh}</RiadokStavu>}
-            {chybaPlanu && <RiadokStavu ton={chybaPlanuPokojna ? 'warn' : 'error'}>{chybaPlanu}</RiadokStavu>}
-            {pohlad?.bezAi && priebeh === null && <RiadokStavu ton="warn">{pohlad.bezAi}</RiadokStavu>}
-          </div>
-          {!pohlad && priebeh === null && <p className="mt-4 text-sm text-ink-2">Plán sa zobrazí po kliknutí na „Vytvoriť AI plán“.</p>}
-          {pohlad && plan && (
             <PlanSprievodcu
               key={plan.id}
               pohlad={pohlad}
+              navrhnute={navrhnute}
               onPrepni={(kod) =>
                 setZapnute((z) => {
                   const nove = new Set(z)
@@ -235,9 +265,46 @@ export function Sprievodca() {
               chybaZalozenia={chybaZalozenia}
               onZalozit={zalozit}
             />
-          )}
-        </section>
+          </section>
+        ) : (
+          <>
+            <HlavickaObrazovky
+              nadtitul={NADTITUL}
+              nadpis="Čo sa bude rekonštruovať?"
+              popis="Podľa zadania AI navrhne konfigurátory, výmery a odhad sumy. Pred založením ich skontrolujete."
+            />
+            <form ref={formularRef} noValidate onSubmit={vytvorPlan} aria-busy={priebeh !== null} aria-label="Zadanie zákazky">
+              <VstupySprievodcu
+                formular={formular}
+                chyby={chyby}
+                chybaSuboru={chybaSuboru}
+                nazovPdf={pdf?.name ?? null}
+                onZmena={zmenPole}
+                onPdf={zmenPdf}
+                dalsieOtvorene={dalsieOtvorene}
+                onDalsie={setDalsieOtvorene}
+              />
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={priebeh !== null}>
+                  {plan ? 'Navrhnúť nový plán' : 'Navrhnúť plán'}
+                </Button>
+                {plan && (
+                  <Button variant="quiet" onClick={spatNaPlan} disabled={priebeh !== null}>
+                    Späť na plán
+                  </Button>
+                )}
+              </div>
+              <div data-rz="stav-vstupov">
+                <RiadokStavu hlasenie={Object.keys(chyby).length > 0 ? { druh: 'chyba', text: 'Skontrolujte zvýraznené polia.' } : null} />
+              </div>
+              <div role="status" data-rz="stav-planu">
+                {priebeh !== null && <Hlaska ton="pracuje">{priebeh}</Hlaska>}
+                {chybaPlanu && <Hlaska ton={chybaPlanuPokojna ? 'warn' : 'error'}>{chybaPlanu}</Hlaska>}
+              </div>
+            </form>
+          </>
+        )}
       </div>
-    </main>
+    </Stranka>
   )
 }

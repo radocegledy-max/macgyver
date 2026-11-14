@@ -1,8 +1,6 @@
 'use client'
 
-import { animate, utils } from 'animejs'
 import { useId, useLayoutEffect, useRef } from 'react'
-import { useAnime } from '@/lib/anim/useAnime'
 import { adresaObrazka, type ObrazokPolozky } from '@/lib/cennik/obrazok'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { cx } from './cx'
@@ -65,26 +63,12 @@ export type VacsiNahladProps = {
  * `inert`), po otvorení je na tlačidle Zavrieť, Esc, krížik aj klik vedľa zavrú a focus sa vráti na náhľad, ktorý
  * dialóg otvoril. Esc ide cez spoločnú obsluhu aplikácie s prioritou nad konfigurátorom (inak by Esc zavrel aj
  * konfigurátor). Karta sa prispôsobí obrázku (najviac 960 px a výška okna, malý obrázok sa nezväčšuje – nerozmaže sa).
- * Nábeh 180 ms (opacity, mierne zväčšenie); pri obmedzenom pohybe bez animácie.
+ * Bez nábehu (Koncept 3 §2).
  */
 export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
   const dialog = useRef<HTMLDialogElement | null>(null)
   const nadpisId = useId()
   useEsc(true, PRIORITA_ESC.nahlad, onZavri)
-
-  const { ref } = useAnime<HTMLDivElement>(({ koren }) => {
-    utils.set(koren, { opacity: 0, scale: 0.98 })
-    animate(koren, {
-      opacity: 1,
-      scale: 1,
-      duration: 180,
-      ease: 'outCubic',
-      onComplete: () => {
-        koren.style.opacity = ''
-        koren.style.transform = ''
-      },
-    })
-  }, [])
 
   useLayoutEffect(() => {
     const d = dialog.current
@@ -113,9 +97,9 @@ export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
       }}
       className="m-auto max-h-none max-w-none overflow-visible bg-transparent p-4 text-ink backdrop:bg-black/50"
     >
-      <div ref={ref} className="flex max-h-[calc(100dvh-32px)] w-fit max-w-[min(calc(100vw-32px),960px)] min-w-[min(calc(100vw-32px),360px)] flex-col rounded-3xl bg-card p-4 elev-pop md:p-5">
+      <div className="flex max-h-[calc(100dvh-32px)] w-fit max-w-[min(calc(100vw-32px),960px)] min-w-[min(calc(100vw-32px),360px)] flex-col rounded-card bg-card p-4 ramik md:p-5">
         <header className="flex items-start gap-3">
-          <h2 id={nadpisId} className="min-w-0 flex-1 py-2 font-display text-lg font-bold leading-6 tracking-tight wrap-break-word md:text-xl">
+          <h2 id={nadpisId} className="min-w-0 flex-1 py-2 text-lg font-bold leading-6 wrap-break-word">
             {nazov}
           </h2>
           <button
@@ -137,7 +121,7 @@ export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
             width={obrazok.sirka}
             height={obrazok.vyska}
             decoding="async"
-            className="block h-auto max-h-[calc(100dvh-136px)] w-auto max-w-full rounded-2xl bg-white object-contain ring-1 ring-line"
+            className="block h-auto max-h-[calc(100dvh-136px)] w-auto max-w-full rounded-xl bg-white object-contain ring-1 ring-line"
           />
         </div>
       </div>

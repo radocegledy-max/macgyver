@@ -1,0 +1,154 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './priprava/test'
+import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
+import { kartaPolozky, konfigurator, nadpisKroku, otvorSkladanie } from './priprava/k4-skladanie'
+
+/**
+ * Asistent v skladaní (Koncept 3 §3, §4.4): tlačidlo „Asistent“ v hornej lište s počtom otvorí panel v novom vzhľade
+ * (od 768 px nemodálny pri pravom okraji, pod 768 px modálny cez celé okno), cieľový príkaz a AI návrh z mocku
+ * (e2e/ai-mock.json), návrh ceny ako duchový riadok na karte a skoky na položku – otvoria jej krok a kartu. Správanie
+ * AI sa nemení. Každý test má vlastnú kópiu vzorovej zákazky.
+ */
+
+const ZAKLAD = 'K4 asistent'
+const BEZ_AI = process.env.E2E_AI === 'bez'
+const SERVER = { timeout: 20_000 }
+const NB = '[\\s\\u00A0\\u202F]'
+const obsahuje = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, NB))
+const mobil = (page: Page) => (page.viewportSize()?.width ?? 0) < 768
+
+const chyby: string[] = []
+
+test.beforeEach(async ({ page }) => {
+  chyby.length = 0
+  page.on('console', (s) => {
+    if (s.type() === 'error') chyby.push(s.text())
+  })
+  page.on('pageerror', (e) => chyby.push(e.message))
+})
+
+test.afterEach(async ({ page }) => {
+  await page.waitForLoadState('networkidle').catch(() => {})
+  expect(chyby, 'chyby v konzole prehliadača').toEqual([])
+})
+
+test.afterAll(() => upracZakazky(ZAKLAD))
+
+const tlacidlo = (page: Page) => hornaLista(page).getByRole('button', { name: /^Asistent/ })
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Asistent a kontrola' })
+const prikaz = (page: Page) => panel(page).getByRole('textbox', { name: 'Príkaz' })
+
+async function otvor(page: Page, nazov: string): Promise<void> {
+  const id = await zalozZakazku(nazov, { vzor: true })
+  await otvorZakazku(page, id)
+  await otvorSkladanie(page, 'stavba-praca')
+}
+
+async function otvorPanel(page: Page): Promise<void> {
+  await tlacidlo(page).click()
+  await expect(panel(page)).toBeVisible()
+  await expect(prikaz(page)).toBeFocused()
+}
+
+test('panel z hornej lišty: počet, Esc a návrat focusu; od 768 px nemodálny (skladanie ostáva ovládateľné), pod 768 px modálny', async ({ page }, testInfo) => {
+  await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+  await expect(tlacidlo(page)).toHaveAttribute('aria-haspopup', 'dialog')
+  await expect(tlacidlo(page).getByRole('img')).toHaveAccessibleName(/upozorn/)
+  await otvorPanel(page)
+  // bez plávajúceho tlačidla a farieb skupín, rámik namiesto tieňa
+  await expect(page.locator('[data-rz="fab"]')).toHaveCount(0)
+  expect(await panel(page).evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain('rgba(0, 0, 0')
+  if (mobil(page)) {
+    await expect(panel(page)).toHaveAttribute('aria-modal', 'true')
+    await expect(page.locator('[data-rz="konfigurator"]').locator('xpath=ancestor-or-self::*[@inert]')).not.toHaveCount(0)
+  } else {
+    await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true')
+    // skladanie vedľa panela ostáva ovládateľné (Upraviť na prvej karte otvorí Podrobnosti nad panelom)
+    await konfigurator(page).locator('[data-karta], [data-karta-mimo]').first().locator('[data-rz="upravit"]').first().click()
+    const podrobnosti = page.locator('[data-rz="podrobnosti-polozky"]')
+    await expect(podrobnosti).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(podrobnosti).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await prikaz(page).focus()
+  }
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(tlacidlo(page)).toBeFocused()
+})
+
+test.describe('s mockom AI', () => {
+  test.skip(BEZ_AI, 'beží s mockom AI')
+
+  test('cieľový príkaz „zaokrúhli predaj na 9 000 €“ → Prijať → stav v lište 9 000,00 € → Vrátiť zmenu', async ({ page }, testInfo) => {
+    await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+    const stav = spodnaLista(page).stav
+    await expect(stav).toContainText(obsahuje('01 Stavba – práca · 8 893,58 €'))
+    await otvorPanel(page)
+    await prikaz(page).fill('zaokrúhli predaj na 9 000 €')
+    await prikaz(page).press('Enter')
+    const vysledok = panel(page).locator('[data-rz="cmd-res"]')
+    await expect(vysledok).toContainText(obsahuje('8 893,58 € → 9 000,00 €'), SERVER)
+    await vysledok.getByRole('button', { name: 'Prijať' }).click()
+    await expect(stav).toContainText(obsahuje('9 000,00 €'))
+    await cakajNaUlozenie(page)
+    await page.keyboard.press('Escape')
+    await expect(tlacidlo(page)).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(stav).toContainText(obsahuje('8 893,58 €'))
+    await cakajNaUlozenie(page)
+  })
+
+  test('AI príkaz (mock) „pridaj hydroizoláciu do sprchového kúta“ → Prijať → krok novej položky s jej kartou', async ({ page }, testInfo) => {
+    await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+    await otvorPanel(page)
+    await prikaz(page).fill('pridaj hydroizoláciu do sprchového kúta')
+    await prikaz(page).press('Enter')
+    const vysledok = panel(page).locator('[data-rz="cmd-res"]')
+    await expect(vysledok).toContainText('Hydroizolácia sprchového kúta', SERVER)
+    await vysledok.getByRole('button', { name: 'Prijať' }).click()
+    if (mobil(page)) await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
+    await expect(nadpisKroku(page)).toHaveText('Práce obkladačské – čo pôjde do ponuky?')
+    await expect(kartaPolozky(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
+    await cakajNaUlozenie(page)
+  })
+
+  test('návrh ceny: „Ukázať položku“ otvorí krok a kartu s duchovým riadkom; Prijať zníži počet bez ceny', async ({ page }, testInfo) => {
+    await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+    await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') })).toBeVisible()
+    await otvorPanel(page)
+    const navrh = panel(page).locator('li[data-navrh-ceny]').filter({ hasText: 'Osadenie interiérových dverí' })
+    await expect(navrh).toHaveAttribute('data-stav', 'navrh', SERVER)
+    await navrh.getByRole('button', { name: 'Ukázať položku' }).click()
+    if (mobil(page)) await expect(panel(page)).toHaveCount(0)
+    else await page.keyboard.press('Escape')
+    const karta = kartaPolozky(page, 'Osadenie interiérových dverí')
+    await expect(karta).toBeInViewport()
+    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
+    const duch = karta.locator('[data-ghost]')
+    await expect(duch).toContainText(obsahuje('44,70 €/ks'))
+    await duch.getByRole('button', { name: 'Prijať' }).click()
+    await expect(duch).toHaveCount(0)
+    await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('3 bez ceny') })).toBeVisible()
+    await cakajNaUlozenie(page)
+  })
+})
+
+test('upozornenia: klik skočí na krok položky; „bez ceny“ v lište skočí na ďalšiu položku bez ceny a otvorí Nákup / MJ', async ({ page }, testInfo) => {
+  await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+  await otvorPanel(page)
+  const upozornenie = panel(page).getByRole('button', { name: /^Skrátenie\/úprava dverí/ })
+  await expect(upozornenie).toBeVisible(SERVER)
+  await upozornenie.click()
+  if (mobil(page)) await expect(panel(page)).toHaveCount(0)
+  else await page.keyboard.press('Escape')
+  await expect(kartaPolozky(page, 'Skrátenie/úprava dverí')).toBeVisible()
+  await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
+
+  // „4 bez ceny“ v spodnej lište: Podrobnosti položky s focusom v Nákup / MJ
+  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') }).click()
+  const pole = page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()
+  await expect(pole).toBeFocused()
+  await expect(konfigurator(page)).toBeVisible()
+})

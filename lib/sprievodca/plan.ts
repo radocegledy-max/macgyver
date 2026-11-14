@@ -8,7 +8,7 @@
  */
 import type { ModulPlanu, PlanSprievodcu } from '@/lib/ai/typy'
 import { eur, fcislo, NB } from '@/lib/kalkulacia/format'
-import { MODULY, modulPodlaKodu, type Skupina } from '@/lib/moduly'
+import { MODULY, modulPodlaKodu } from '@/lib/moduly'
 
 export const ZASTUPNE_PLANU = {
   dovodVyberu: '[ODÔVODNENIE VÝBERU KONFIGURÁTOROV A ZDROJ]',
@@ -22,7 +22,6 @@ export type PohladModuluPlanu = {
   kod: string
   cislo: number
   nazov: string
-  skupina: Skupina
   zapnuty: boolean
   dovod: string
 }
@@ -80,7 +79,6 @@ function modulPlanu(m: ModulPlanu, zapnute: ReadonlySet<string>): PohladModuluPl
     kod: m.kod,
     cislo: katalog?.cislo ?? m.cislo,
     nazov: katalog?.nazov ?? m.nazov,
-    skupina: katalog?.skupina ?? 'stavba',
     zapnuty: zapnute.has(m.kod),
     dovod: m.dovod.trim(),
   }

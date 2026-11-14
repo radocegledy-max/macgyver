@@ -1,4 +1,4 @@
-import { ClientPreview } from '@/components/modul/ClientPreview'
+import { ClientPreview, DOKUMENT } from '@/components/modul/ClientPreview'
 import { DOLOZKA_PRENESENIA, textDatumu, textDph, textSumy, ZASTUPNE } from '@/lib/klient/zobrazenie'
 import type { HlavickaPonuky, PonukaPreKlienta, RiadokZhrnutia, SumyPreKlienta } from '@/lib/klient/typy'
 import { cisloNaDveMiesta } from '@/lib/moduly'
@@ -22,7 +22,7 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
         )}
         <div className="text-right">
           <p className="text-[13px] text-ink-2">Cenová ponuka</p>
-          <p className="font-display text-lg font-bold">{h.cisloPonuky}</p>
+          <p className="text-lg font-bold">{h.cisloPonuky}</p>
         </div>
       </header>
       {/* štítky blokov sú odseky, nie nadpisy – poradie nadpisov ostáva h1 obrazovky → h2 zákazky (axe heading-order) */}
@@ -53,7 +53,7 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
           </dl>
         </div>
       </div>
-      <h2 className="mt-8 font-display text-[26px] font-extrabold tracking-tight">{h.zakazka}</h2>
+      <h2 className="mt-8 text-2xl font-bold">{h.zakazka}</h2>
       <p className="text-sm text-ink-2">
         Cenová ponuka {h.cisloPonuky} · verzia {h.verzia}
       </p>
@@ -63,12 +63,9 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
 
 function Riadok({ r }: { r: RiadokZhrnutia }) {
   return (
-    <div data-g={r.skupina} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-baseline gap-x-3 border-b border-line py-2 text-sm">
+    <div className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-baseline gap-x-3 border-b border-line py-2 text-sm">
       <span className="text-[13px] text-ink-3 num">{cisloNaDveMiesta(r.cislo)}</span>
-      <span className="flex min-w-0 items-baseline gap-2">
-        <span aria-hidden="true" className="size-2 shrink-0 translate-y-[-1px] rounded-full bg-(--g)" />
-        {r.nazov}
-      </span>
+      <span className="min-w-0">{r.nazov}</span>
       <span className="text-right font-medium num">{textSumy(r.suma)}</span>
     </div>
   )
@@ -82,8 +79,8 @@ function Sucty({ s, prenesenie }: { s: SumyPreKlienta; prenesenie: boolean }) {
         <dd className="text-right font-semibold num">{textSumy(s.zaklad)}</dd>
         <dt className="text-ink-2">{textDph(s.sadzbaDph)}</dt>
         <dd className="text-right font-semibold num">{textSumy(s.dph)}</dd>
-        <dt className="font-display text-lg font-bold">Spolu s DPH</dt>
-        <dd className="text-right font-display text-lg font-bold num">{textSumy(s.sDph)}</dd>
+        <dt className="text-lg font-bold">Spolu s DPH</dt>
+        <dd className="text-right text-lg font-bold num">{textSumy(s.sDph)}</dd>
       </dl>
       {prenesenie ? <p className="ml-auto mt-3 max-w-sm text-[13px] text-ink-2">{DOLOZKA_PRENESENIA}</p> : null}
     </>
@@ -110,20 +107,21 @@ export type NahladPonukyProps = {
 /**
  * Náhľad celej ponuky tak, ako pôjde klientovi (rovnaká štruktúra ako PDF – lib/export/pdf/sablona.ts): titulná
  * strana s logom, dodávateľom, odberateľom, dátumom a platnosťou, úvod ponuky, zhrnutie konfigurátorov s réžiou zvlášť
- * a súčtami, záver ponuky (texty z Nastavení; prázdne sa nekreslia), potom každý konfigurátor ako náhľad pre klienta v module (ClientPreview). Vykresľuje iba objekt pre klienta,
- * nič nepočíta; interné upozornenia v ňom nie sú (tie má obrazovka Ponuka zvlášť).
+ * a súčtami, záver ponuky (texty z Nastavení; prázdne sa nekreslia), potom každý konfigurátor (ClientPreview).
+ * Vykresľuje iba objekt pre klienta zo servera, nič nepočíta; interné upozornenia v ňom nie sú (tie má kontrola pred
+ * odoslaním na obrazovke Ponuka). Plochy dokumentu sú biele s rámikom, bez tieňa (Koncept 3 §2).
  */
 export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
   const h = ponuka.hlavicka
   const z = ponuka.zhrnutie
   return (
     <div data-rz="nahlad-ponuky" aria-busy={nacitava || undefined} className="@container">
-      <article className="mx-auto max-w-[940px] rounded-3xl bg-card p-5 elev-card @tab:p-10">
+      <article className={DOKUMENT}>
         <Hlavicka h={h} />
         <TextPonuky text={ponuka.texty.uvod} druh="uvod" />
         {z && (
           <section aria-label="Zhrnutie ponuky" className="mt-6">
-            <h3 className="border-b-2 border-ink pb-1.5 font-display text-base font-bold">Zhrnutie</h3>
+            <h3 className="border-b border-ink pb-1.5 text-base font-bold">Zhrnutie</h3>
             {z.moduly.map((r) => (
               <Riadok key={r.kod} r={r} />
             ))}
@@ -142,7 +140,7 @@ export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
             )}
             {z.rezia.length > 0 && (
               <>
-                <h3 className="mt-4 border-b-2 border-ink pb-1.5 font-display text-base font-bold">Režijné náklady</h3>
+                <h3 className="mt-4 border-b border-ink pb-1.5 text-base font-bold">Režijné náklady</h3>
                 {z.rezia.map((r) => (
                   <Riadok key={r.kod} r={r} />
                 ))}

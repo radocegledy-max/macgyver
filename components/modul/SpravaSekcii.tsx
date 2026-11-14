@@ -15,7 +15,7 @@ import { useKonfigurator, type HodnotaKonfiguratora } from './KonfiguratorKontex
 import { oznamCitacke } from './oznamenie'
 
 /**
- * Ručná správa sekcií (ANALYZA R57 – dizajn ju nemá, poskladaná z jeho prvkov):
+ * Ručná správa sekcií v Tabuľke (ANALYZA R57; v skladaní sú tie isté operácie v ponuke ⋯ kroku – `PonukaKroku`):
  * - „Pridať sekciu“ pod sekciami a v prázdnom module – riadok ako „Pridať položku“ (R23, R48);
  * - v tele otvorenej sekcie vedľa „Pridať položku“ tlačidlo ⋯ (ghost + ikona ako detail riadku a karta výmery, R45)
  *   s ponukou „Premenovať sekciu“ / „Odstrániť sekciu“ (panel ako úprava výmery, ovládanie ako menu WAI-ARIA: šípky,
@@ -78,16 +78,13 @@ export function useSpravaSekcii(): SpravaSekcii {
   const pridaj = () => {
     const id = globalThis.crypto.randomUUID()
     if (!obchod.vykonaj(pridajSekciu(kod, id)).ok) return
-    const { nastavZobrazenie, otvorene, prepniSekciu } = posledne.current.k
+    const { otvorene, prepniSekciu } = posledne.current.k
     flushSync(() => {
-      nastavZobrazenie('interne')
       if (!otvorene.has(id)) prepniSekciu(id)
       setUprava({ sekciaId: id, druh: 'nazov', nova: true })
     })
     oznam(oznamSekcie({ druh: 'pridana', nazov: NAZOV_NOVEJ_SEKCIE }))
     // pole názvu si focus a výber textu vezme samo pri pripojení
-    const sekcia = korenRef.current?.querySelector(SEL.sekcia(id))
-    if (sekcia) posledne.current.k.animujRozbalenie(sekcia)
   }
   const pridajRef = useRef(pridaj)
   useLayoutEffect(() => {
@@ -173,14 +170,17 @@ export function useSpravaSekcii(): SpravaSekcii {
   }
 }
 
-/** Riadok „Pridať sekciu“ – tvar a farba ako „Pridať položku“ / „Pridať poznámku“ (R23, R48). */
+/** Riadok „Pridať sekciu“ v Tabuľke – tiché tlačidlo ako „Pridať položku“ (R23, R48). */
 export function PridatSekciu({ sprava, className }: { sprava: SpravaSekcii; className?: string }) {
   return (
     <button
       type="button"
       data-rz="pridat-sekciu"
       onClick={sprava.pridaj}
-      className={cx('flex h-11 w-full items-center gap-2 rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)', className)}
+      className={cx(
+        'flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink',
+        className,
+      )}
     >
       <Icon name="plus" size={14} />
       Pridať sekciu
@@ -191,8 +191,8 @@ export function PridatSekciu({ sprava, className }: { sprava: SpravaSekcii; clas
 /** Prázdny modul (žiadna sekcia): tichá veta ako prázdne Výmery / Zákazky a „Pridať sekciu“ (pri úpravách). */
 export function ModulBezSekcii({ sprava, upravy }: { sprava: SpravaSekcii; upravy: boolean }) {
   return (
-    <div data-rz="bez-sekcii" className="mt-7">
-      <p role="status" className="text-sm text-ink-2">
+    <div data-rz="bez-sekcii" className="mt-6">
+      <p role="status" className="text-base text-ink-2">
         {upravy ? 'Modul zatiaľ nemá žiadne sekcie. Pridajte sekciu a v nej položky.' : 'Modul zatiaľ nemá žiadne sekcie.'}
       </p>
       {upravy && <PridatSekciu sprava={sprava} className="mt-3" />}
@@ -237,7 +237,7 @@ export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, 
           aria-haspopup="menu"
           aria-expanded={u?.druh === 'ponuka'}
           aria-controls={u?.druh === 'ponuka' ? `${id}-ponuka` : undefined}
-          aria-label={`Akcie sekcie ${nazovRegionu}`}
+          aria-label={`Ďalšie akcie – ${nazovRegionu}`}
           onClick={() => sprava.prepniPonuku(sekciaId)}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -264,7 +264,7 @@ export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, 
         // Zrušiť aj Esc vrátia focus na ⋯ (`zavri`), odstránenie na ďalšiu sekciu (`potvrdOdstranenie`)
         <Potvrdenie
           otazka={otazkaOdstranenia(nazov, pocetPoloziek)}
-          popis="Späť vráti sekciu aj položky na pôvodné miesto."
+          popis="Vrátiť zmenu (Ctrl Z) vráti sekciu aj položky na pôvodné miesto."
           onZrus={() => sprava.zavri(sekciaId)}
           className="mt-2"
           triedaOtazky="wrap-break-word"
@@ -272,7 +272,7 @@ export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, 
           <Button size="md" autoFocus onClick={() => sprava.potvrdOdstranenie(sekciaId)}>
             Odstrániť sekciu
           </Button>
-          <Button variant="plain" size="md" onClick={() => sprava.zavri(sekciaId)}>
+          <Button variant="secondary" size="md" onClick={() => sprava.zavri(sekciaId)}>
             Zrušiť
           </Button>
         </Potvrdenie>
@@ -326,14 +326,14 @@ function PonukaSekcie({
       ref={ref}
       id={id}
       role="menu"
-      aria-label={`Akcie sekcie ${nazovRegionu}`}
+      aria-label={`Ďalšie akcie – ${nazovRegionu}`}
       onKeyDown={naKlaves}
-      className="mt-2 ml-auto mr-2 flex w-fit max-w-[calc(100%-0.5rem)] flex-wrap justify-end gap-2 rounded-2xl bg-card-2 p-3"
+      className="mt-2 ml-auto mr-2 flex w-fit max-w-[calc(100%-0.5rem)] flex-wrap justify-end gap-2 rounded-card bg-card-2 p-3"
     >
-      <Button role="menuitem" tabIndex={-1} variant="plain" size="sm" onClick={onPremenovat}>
+      <Button role="menuitem" tabIndex={-1} variant="secondary" size="sm" onClick={onPremenovat}>
         Premenovať sekciu
       </Button>
-      <Button role="menuitem" tabIndex={-1} variant="plain" size="sm" onClick={onOdstranit}>
+      <Button role="menuitem" tabIndex={-1} variant="secondary" size="sm" onClick={onOdstranit}>
         <Icon name="zavriet" size={14} />
         Odstrániť sekciu
       </Button>
@@ -369,9 +369,9 @@ function PoleNazvuSekcie({ sekciaId, nazov, sprava }: { sekciaId: string; nazov:
   }
 
   return (
-    <div className="mt-2 rounded-2xl bg-card-2 p-4">
+    <div className="mt-2 rounded-card bg-card-2 p-4">
       <label className="block max-w-xl">
-        <span className="block text-xs text-ink-2">Názov sekcie</span>
+        <span className="block text-sm font-semibold">Názov sekcie</span>
         <input
         ref={ref}
         data-rz="nazov-sekcie"
@@ -397,7 +397,7 @@ function PoleNazvuSekcie({ sekciaId, nazov, sprava }: { sekciaId: string; nazov:
           }
         }}
         onBlur={() => uloz(true)}
-        className="mt-1 h-11 w-full rounded-xl bg-card px-3 text-sm"
+        className="mt-1 h-11 w-full rounded-xl bg-card px-3 text-base ramik-pola"
       />
       </label>
       <div role="status">

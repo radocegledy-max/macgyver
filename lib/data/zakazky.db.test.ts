@@ -113,7 +113,7 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     expect((await zoznamZakaziek()).length).toBe(1)
   })
 
-  it('prázdna zákazka: 18 modulov podľa katalógu, prirážka z Nastavení, aktivuje sa, v prehľade je prvá', async () => {
+  it('prázdna zákazka: 18 modulov podľa katalógu bez predvýberu (bez nastavení Správy nič zapnuté), prirážka z Nastavení, aktivuje sa, v prehľade je prvá', async () => {
     expect(await zalozZakazku({ nazov: '  ' })).toMatchObject({ ok: false, dovod: 'neplatne', sprava: 'Zadajte názov zákazky.' })
     const z = await zalozZakazku({ nazov: 'Byt Ružinov', klient: { meno: 'Ján Novák', adresa: 'Hlavná 1, Bratislava' } })
     expect(z.ok).toBe(true)
@@ -122,7 +122,7 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     const a = await nacitajAktivnyRozpocet()
     expect(a.zakazka).toMatchObject({ id: z.zakazkaId, nazov: 'Byt Ružinov', klient: 'Ján Novák', adresa: 'Hlavná 1, Bratislava' })
     expect(a.rozpocet.moduly.map((m) => m.kod)).toHaveLength(18)
-    expect(a.rozpocet.moduly.every((m) => m.prirazka === '0.2' && m.polozky.length === 0 && m.zapnuty)).toBe(true)
+    expect(a.rozpocet.moduly.every((m) => m.prirazka === '0.2' && m.polozky.length === 0 && !m.zapnuty)).toBe(true)
     expect(a.rozpocet.sadzbaDph).toBe('0.23')
     const zoznam = await zoznamZakaziek()
     expect(zoznam.map((x) => x.nazov)).toEqual(['Byt Ružinov', 'VZOR – s klimatizáciami'])

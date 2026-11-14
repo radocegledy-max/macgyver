@@ -16,15 +16,15 @@ import {
 import type { NovaPolozka } from '@/lib/operacie'
 import { nastavVazbuPolozky, odstranPolozku, zapisBunku } from '@/lib/operacie'
 import { useObchod } from '@/lib/store/react'
-import { useKonfigurator } from '../KonfiguratorKontext'
+import { SEL_NADPISU, useKonfigurator } from '../KonfiguratorKontext'
 import { oznamCitacke } from '../oznamenie'
 
-/** Selektory prvkov pohľadu Konfigurátor (focus po akcii). */
+/** Selektory prvkov skladania (focus po akcii). */
 export const SEL_VYBERU = {
   riadok: (id: string) => `[data-row="${CSS.escape(id)}"]`,
   mnozstvo: (id: string) => `[data-row="${CSS.escape(id)}"] [data-k="q:${CSS.escape(id)}"]`,
   pridat: (katalogId: string) => `[data-karta="${CSS.escape(katalogId)}"] [data-rz="pridat"]`,
-  nadpis: '[data-rz="vyber-nadpis"]',
+  nadpis: SEL_NADPISU,
 }
 
 export type AkcieVyberu = {
@@ -40,12 +40,14 @@ export type AkcieVyberu = {
   odober: (p: Polozka) => void
   /** „z výmery“ (kód výmery) a zrušenie väzby (null) */
   naviaz: (p: Polozka, vymera: string | null) => void
-  /** focus po odobratí: „Pridať“ karty cenníka, inak nadpis výberu */
+  /** focus po odobratí: „Pridať“ karty cenníka, inak nadpis kroku */
   fokusPoOdobrati: (p: Pick<Polozka, 'katalogPolozkaId'>) => void
+  /** focus na množstvo (inak prvé tlačidlo) vybranej položky – po zatvorení dialógu, ktorý ju pridal */
+  fokusNaPolozku: (id: string) => void
 }
 
 /**
- * Akcie pohľadu Konfigurátor nad obchodom: každá je jedna dávka operácií (jedno Späť, AuditLog a kontrola verzie
+ * Akcie skladania nad obchodom: každá je jedna dávka operácií (jedno Späť, AuditLog a kontrola verzie
  * pri ukladaní), po nej sa focus presunie na prvok, ktorý zmysel dáva (prvok akcie zmizol), a čítačka dostane krátke
  * oznámenie (`oznamCitacke`).
  */
@@ -54,13 +56,23 @@ export function useAkcieVyberu(): AkcieVyberu {
   const { kod, vykonaj, korenRef, detail, prepniDetail } = useKonfigurator()
 
   const oznam = useCallback((text: string) => oznamCitacke(korenRef.current, text), [korenRef])
+  // prvok v otvorenom dialógu (hľadanie v cenníku) má prednosť; obsah pod modálnym dialógom focus nedostane
   const fokus = useCallback(
     (selektor: string) => {
-      const el = korenRef.current?.querySelector<HTMLElement>(selektor)
+      const koren = korenRef.current
+      const dialogy = [...(koren?.querySelectorAll<HTMLDialogElement>('dialog[open]') ?? [])]
+      const horny = dialogy.at(-1)
+      const el = horny ? horny.querySelector<HTMLElement>(selektor) : (koren?.querySelector<HTMLElement>(selektor) ?? null)
       el?.focus({ preventScroll: false })
       return el !== null && el !== undefined
     },
     [korenRef],
+  )
+  const fokusNaPolozku = useCallback(
+    (id: string) => {
+      if (!fokus(SEL_VYBERU.mnozstvo(id))) fokus(`${SEL_VYBERU.riadok(id)} button`)
+    },
+    [fokus],
   )
 
   const fokusPoOdobrati = useCallback(
@@ -79,11 +91,11 @@ export function useAkcieVyberu(): AkcieVyberu {
         ok = obchod.vykonaj(vysledok.operacie).ok
       })
       if (!ok) return null
-      if (!fokus(SEL_VYBERU.mnozstvo(vysledok.polozkaId))) fokus(`${SEL_VYBERU.riadok(vysledok.polozkaId)} button`)
+      fokusNaPolozku(vysledok.polozkaId)
       oznam(`Pridané: ${nazov}.`)
       return vysledok.polozkaId
     },
-    [obchod, fokus, oznam],
+    [obchod, fokusNaPolozku, oznam],
   )
 
   const odober = useCallback(
@@ -136,7 +148,8 @@ export function useAkcieVyberu(): AkcieVyberu {
         oznam(vymera === null ? 'Väzba na výmeru je zrušená.' : 'Množstvo je z výmery.')
       },
       fokusPoOdobrati,
+      fokusNaPolozku,
     }),
-    [obchod, kod, pridaj, odober, vykonaj, oznam, fokusPoOdobrati],
+    [obchod, kod, pridaj, odober, vykonaj, oznam, fokusPoOdobrati, fokusNaPolozku],
   )
 }

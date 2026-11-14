@@ -10,8 +10,9 @@ const OBRAZOVKA = obrazovkaSpravy('ceny')
 export const metadata: Metadata = { title: OBRAZOVKA.nazov }
 
 /**
- * Správa · Ceny a prirážky (KONCEPT-2 §7.2, iba Admin): spoločná predvolená a minimálna prirážka, prirážky 18
- * konfigurátorov, sadzba DPH, rabaty aktívnych dodávateľov, upozornenie na starú cenu a odkazy do Cenníka.
+ * Správa · Ceny a prirážky (KONCEPT-2 §7.2, Koncept 3 §4.7, iba Admin): spoločná predvolená a minimálna prirážka
+ * a sadzba DPH, prirážky 18 konfigurátorov, rabaty aktívnych dodávateľov, upozornenie na starú cenu a odkaz do
+ * Položiek a cien.
  */
 export default async function CenyStranka() {
   const pouzivatel = await vyzadujPouzivatela()

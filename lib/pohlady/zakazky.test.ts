@@ -8,6 +8,7 @@ import type { Rozpocet } from '@/lib/kalkulacia/typy'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { citajSubor } from '@/lib/testy/data'
 import {
+  cielOtvorenia,
   hodnotaPola,
   kartaZakazky,
   nazovPola,
@@ -197,5 +198,14 @@ describe('porovnanie verzií', () => {
     expect(hodnotaPola('predmet', '')).toBe('—')
     expect(hodnotaPola('predmet', 'Text')).toBe('Text')
     expect([rozdielEur('12.5'), rozdielEur('-3'), rozdielEur('0')]).toEqual([s('+12,50_€'), s('-3,00_€'), s('0,00_€')])
+  })
+})
+
+describe('kde pokračovať pri otvorení zákazky', () => {
+  it('s ocenenými položkami Ponuka, prázdna (aj bez rozpočtu) krok 1', () => {
+    expect(cielOtvorenia('526.48')).toBe('ponuka')
+    expect(cielOtvorenia('0')).toBe('konfiguratory')
+    expect(cielOtvorenia('0.00')).toBe('konfiguratory')
+    expect(cielOtvorenia(null)).toBe('konfiguratory')
   })
 })

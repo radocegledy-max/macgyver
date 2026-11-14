@@ -7,7 +7,7 @@
 import { cache } from 'react'
 import { nacitajAktivnyRozpocet, type AktivnyRozpocet } from '@/lib/data/rozpocet'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { oznacenieVerzie, type VstupPohladu } from './rozcestnik'
+import { oznacenieVerzie, type VstupPohladu } from './verzia'
 
 /** `{ oznacenie }` iba pri verzii na čítanie (inak pole chýba – rovnaký tvar ako doteraz). */
 export function oznacenie(verzia: { uzamknuta: boolean; posledna: boolean }): { oznacenie?: string } {

@@ -2,8 +2,9 @@
 
 Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora so zostavami,
 Dodávatelia, Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module
-(docs/KONCEPT-2.md §3–4, §7.2). Stav k 13. 11. 2026 po kole k3 (vetva `k3-celok`; migrácie 0010 – zostavy, 0011 –
-obrázky cenníka).
+(docs/KONCEPT-2.md §3–4, §7.2). Stav k 13. 11. 2026 po kole k4 (Koncept 3 – nové obrazovky Správy a skladanie
+krok za krokom; migrácie 0010 – zostavy, 0011 – obrázky cenníka, 0012 – predvýber konfigurátorov). Server actions
+a dátová vrstva sa v kole k4 nemenili okrem významu `predvoleneZapnuty` (časť „Kolo k4“ na konci).
 
 | Kde | Čo | Kto ho importuje |
 |---|---|---|
@@ -194,7 +195,7 @@ kariet (ak má obrázok aspoň jedna položka zostavy, miesto majú všetky riad
 | `detailKonfiguratora(kod)` | kód modulu | `{ detail: DetailKonfiguratora }` = `{ nastavenie, spolocne: { predvolenaPrirazka, minimalnaPrirazka }, cennik: { pocetPoloziek, bezCeny }, predchadzajuci, dalsi }` (susedia v poradí čísel 1 – 18, `{ kod, nazov, cislo }` alebo null) | A | Stránka `/sprava/konfiguratory/<kód>`. Neznámy kód → `neexistuje`. |
 | `upravNastavenieKonfiguratora(kod, zmeny, ocakavanaVerzia?)` | `{ skryty?, predvoleneZapnuty?, predvolenaPrirazka?, minimalnaPrirazka?` (v %, `''` = spoločná)`, popis?` (≤ 160 znakov, medzery sa zlúčia)`, predvolenePoznamky?: string[]` (prázdne sa vynechajú, ≤ 50)`, predvolenyTermin?: { text, rezim?, od?, do? }` (predvolene dohodou)`, predvolenePlatby?: { podiel (v %), udalost }[]` (≤ 20, súčet 100 % alebo žiadne) `}` | `NastaveniaKonfiguratorov` | A | Úprava (chýbajúci riadok sa založí); AuditLog po poliach (`konfigurator.uprav`), rovnaké hodnoty sa nezapisujú. |
 | `zoradKonfiguratory(kody)` | kódy modulov | `NastaveniaKonfiguratorov` | A | Poradie dlaždíc. Poradie modulov **v zákazke a ponuke** (1–18) sa nemení. |
-| `zobrazenieKonfiguratorov()` | – | `{ konfiguratory: { kod, poradie, skryty, popis }[] }` | A, R, Č | Pre rozcestník: poradie, skrytie a popis dlaždíc (prázdny popis = predvolený text rozcestníka). |
+| `zobrazenieKonfiguratorov()` | – | `{ konfiguratory: { kod, poradie, skryty, popis }[] }` | A, R, Č | Pre krok 1: poradie a skrytie dlaždíc (`popis` sa od Konceptu 3 nezobrazuje). |
 | `cenyAPrirazky()` | – | `CenyAPrirazky` = `{ pravidla: PravidlaCien, konfiguratory` (18 v poradí čísel)`, dodavatelia` (aktívni s rabatom)`, datumyCien` (dátumy platnosti aktuálnych cien aktívnych položiek)`, bezCeny, dnes }` | A | Obrazovka Ceny a prirážky. `PravidlaCien` = `{ sadzbaDph, predvolenaPrirazka, minimalnaPrirazka, staraCenaMesiacov, verziaRiadku, zmenene }`. |
 | `ulozPravidlaCien(vstup, ocakavanaVerzia)` | `{ sadzbaDph?, predvolenaPrirazka?, minimalnaPrirazka?` (v %, minimum `''` = bez kontroly)`, staraCenaMesiacov?` (1 – 120, `''` = vypnuté) `}`; verzia = `verziaRiadku` nastavení (spoločná s Firma a ponuka) | `{ pravidla }` | A | Spoločné pravidlá cien; AuditLog entita `nastavenia`, operácia `nastavenia.ceny`. |
 | `textyPonuky()` | – | `{ texty: TextyPonuky }` = `{ uvod, zaver, platnostDni, verziaRiadku }` | A, R, Č | Texty ponuky (predvolene prázdne, platnosť 30 dní). |
@@ -307,7 +308,7 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
 - **Obrazovky**: `/sprava/konfiguratory/<kód>` (Základ, Ceny, Kroky – zdieľaný `SekcieModulu`, Položky a ceny – vložený
   `ObrazovkaCennika` s `vlozeny`, filter v adrese bez `modul`, Predvolené texty), `/sprava/ceny`; Firma a ponuka má
   namiesto DPH a prirážok odkaz. Skratky v pohľade Konfigurátor (iba Admin, `DataVyberu.spravaCennika`):
-  „Nastavenia konfigurátora“ a „⋯ → Upraviť v cenníku“ (`/sprava/cennik?polozka=<id>`); štítok „cena z D. M. RRRR“
+  „Nastavenia konfigurátora“ v ⋯ kroku skladania (skratka „Upraviť v cenníku“ na karte zanikla v Koncepte 3); štítok „cena z D. M. RRRR“
   pri starej cene vidí Admin aj Rozpočtár.
 
 ## Kontrola celku (vetva `k2-kontrola`)
@@ -377,3 +378,23 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   raz za sekundu) zavolá `cennikModulu(kod)`; zmenený cenník nahradí ten zo stránky (porovnanie JSON), nezmenený nič
   neprekreslí. Nové dáta stránky (router) obnovený cenník zahodia.
 - **Formulár položky cenníka**: `FormularPolozky.popis` (do `polozkaCennikaSchema.popis` / zmeny `popis`).
+
+## Kolo k4 – Koncept 3 (vetvy `k4-*`, celok `k4`)
+
+- **Obrazovky Správy:** menu v troch skupinách (`SKUPINY_SPRAVY`, `skupinySpravy(rola)` v `lib/pohlady/sprava.ts`),
+  úvod `/sprava` presmeruje na prvú obrazovku roly; hlavička `components/sprava/HlavickaSpravy.tsx`, časti a prvky
+  `components/sprava/prvky.tsx`, panel `components/sprava/dodavatelia/PanelSpravy.tsx` (Dialog `vzhlad="panel"`),
+  záložky `components/ui/Zalozky.tsx`. Polia sú priamo `Pole` / `TextovePole` (`components/ui/Pole.tsx`), rozbaľovač
+  `components/ui/Rozbalenie.tsx`, focus na prvé chybné pole `components/ui/useFocusNaChybu.ts`.
+- **Nastavenie konfigurátora:** `/sprava/konfiguratory/<kód>?zalozka=polozky|zostavy|kroky|prirazka|texty`; odkazy
+  na susedné konfigurátory s číslom a názvom v riadku s „‹ Konfigurátory“.
+- **`predvoleneZapnuty` = „Predvybraný v novej zákazke“** (migrácia 0012): predvolene `false`, chýbajúci riadok
+  `false` (`sablonaNovejZakazkyDb` dopĺňa všetkých 18 modulov), `naplnSpravu` vkladá `false`; existujúce riadky
+  migrácia jednorazovo prepla na `false`. Nová prázdna zákazka má zapnuté iba predvybrané moduly; zákazka zo vzoru,
+  z Excelu a zo sprievodcu podľa obsahu (`spravaPrePlan` predvýber neberie). V zozname konfigurátorov výnimka
+  „predvybraný v novej zákazke“. `BEZ_SABLONY` (testy, evaluácie) ostáva „všetko zapnuté“.
+- **Bežné výmery** (`bezneVymeryDb`) nesú `vyraz` odvodených výmer vzoru; krok 2 z nich robí polia iba pre zadané
+  a odvodené pridá sám (`navrhBeznejVymery` v `lib/pohlady/vymery.ts`).
+- **Zmazané:** server action `nahladModuluPreKlienta` (`lib/klient/akcie.ts`) – náhľad pre klienta je iba v Ponuke
+  (`nahladPonuky` v `lib/pohlady/nahlad-ponuky.ts`).
+

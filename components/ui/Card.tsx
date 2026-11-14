@@ -6,25 +6,31 @@ type CardElement = 'div' | 'section' | 'article' | 'header' | 'aside' | 'li'
 export type CardProps = HTMLAttributes<HTMLElement> & {
   /** HTML prvok karty (predvolene div). */
   as?: CardElement
-  /**
-   * `card` = biela karta s mäkkým tieňom (všade, Main:111, 220, 374 …);
-   * `night` = tmavá karta (dlaždica Zhrnutie, Main:184).
-   */
-  tone?: 'card' | 'night'
+  /** vybraný stav: rámik 2 px akcentom (rozloženie sa neposunie – rámik je `inset`) */
+  vybrana?: boolean
   ref?: Ref<HTMLElement>
 }
 
 /**
- * Karta `rounded-3xl bg-card elev-card`. Vnútorné odsadenie podľa miesta v dizajne pridaj cez `className`
- * (najčastejšie `p-5`, ďalej `p-5 lg:p-6`, `p-3 md:p-5`).
+ * Karta Konceptu 3 (§2 Tvary): biela plocha, polomer 14 px, rámik 1 px `line` ako `inset` tieň – žiadny vrhnutý
+ * tieň. Vnútorné odsadenie pridaj cez `className` (najčastejšie `p-4`, `p-5`, `md:p-6`).
+ *
+ * ```tsx
+ * <Card className="p-5">…</Card>
+ * <Card as="section" vybrana className="p-4">…</Card>
+ * ```
  */
-export function Card({ as = 'div', tone = 'card', className, ref, ...rest }: CardProps) {
+export function Card({ as = 'div', vybrana = false, className, ref, ...rest }: CardProps) {
   // všetky povolené prvky majú rovnaké atribúty ako div; typ ref sa líši iba menom rozhrania
   const Prvok = as as 'div'
   return (
     <Prvok
       ref={ref as Ref<HTMLDivElement> | undefined}
-      className={cx('rounded-3xl elev-card', tone === 'night' ? 'bg-night text-night-ink' : 'bg-card', className)}
+      className={cx(
+        'rounded-card transition-shadow duration-150 bg-card',
+        vybrana ? 'ramik-vybrany' : 'ramik',
+        className,
+      )}
       {...rest}
     />
   )

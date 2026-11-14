@@ -6,7 +6,7 @@
 # ale proti testovacej databáze. Nad ním pustí E2E testy z repozitára a slot zastaví.
 #
 #   scripts/server/overenie-vydania.sh                      všetky E2E testy, projekt desk-1440
-#   scripts/server/overenie-vydania.sh e2e/rozcestnik.spec.ts --project=mobil-390
+#   scripts/server/overenie-vydania.sh e2e/k4-cesta.spec.ts --project=mobil-390
 #   NECHAT_BEZAT=1 scripts/server/overenie-vydania.sh …      slot po testoch nezastaví (ručné skúšanie)
 #
 # Ostrá doména, ostrá databáza ani sloty a/b sa nemenia.

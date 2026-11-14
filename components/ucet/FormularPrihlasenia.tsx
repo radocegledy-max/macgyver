@@ -1,65 +1,109 @@
 'use client'
 
 import { useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { Button } from '@/components/ui/Button'
+import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import { Pole } from '@/components/ui/Pole'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { CESTA_ZMENY_HESLA } from '@/lib/auth/cesty'
 import { hlaskaChyby, type ChybaAuth } from '@/lib/auth/hlasky'
 import { authKlient, cakatSekund } from '@/lib/auth/klient'
-import { Hlasenie, Pole, PoleHesla, TLACIDLO_HLAVNE } from './Pole'
+import { TRASY } from '@/lib/moduly'
+import { PoleHesla } from './PoleHesla'
 
 type Krok = 'heslo' | 'kod' | 'zalozny'
+type ChybyPoli = Partial<Record<'email' | 'heslo' | 'kod', string>>
+
+const NADPIS: Record<Krok, { nadpis: string; popis: string }> = {
+  heslo: { nadpis: 'Prihlásenie', popis: 'Prihláste sa svojím e-mailom a heslom.' },
+  kod: { nadpis: 'Dvojstupňové overenie', popis: 'Zadajte 6-miestny kód z aplikácie na overovanie.' },
+  zalozny: { nadpis: 'Dvojstupňové overenie', popis: 'Zadajte jeden zo záložných kódov. Každý platí iba raz.' },
+}
+
+const ID_POPISU = 'prihlasenie-popis'
 
 /**
- * Prihlásenie: e-mail a heslo, pri zapnutom 2FA druhý krok (kód z aplikácie alebo záložný kód).
- * Volá /api/auth (obmedzenie pokusov a kontrola pôvodu platia), po úspechu načíta cieľ nanovo,
- * aby server vyrenderoval stránku už s reláciou.
+ * Prihlásenie (Koncept 3 §4.8): nadpis, jedna veta, e-mail a heslo, jedno hlavné tlačidlo cez celú šírku. Pri
+ * zapnutom 2FA druhý krok v tom istom vzhľade (kód z aplikácie alebo záložný kód) – mení sa nadpis a veta.
+ * Prázdne pole = hláška pri poli a focus naň; chyba servera (zlé heslo, veľa pokusov, sieť) = riadok stavu pod
+ * tlačidlom a focus späť do poľa hesla / kódu (označené, dá sa hneď prepísať).
+ *
+ * Volá /api/auth (obmedzenie pokusov a kontrola pôvodu platia), po úspechu načíta cieľ nanovo, aby server
+ * vyrenderoval stránku už s reláciou.
  */
 export function FormularPrihlasenia({ spat }: { spat: string }) {
   const [krok, setKrok] = useState<Krok>('heslo')
-  const [chyba, setChyba] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
+  const [chybyPoli, setChybyPoli] = useState<ChybyPoli>({})
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [odosiela, setOdosiela] = useState(false)
   const [doverovat, setDoverovat] = useState(false)
   const odpoved = useRef<Response | undefined>(undefined)
+  const poleEmailu = useRef<HTMLInputElement>(null)
+  const poleHesla = useRef<HTMLInputElement>(null)
+  const poleKodu = useRef<HTMLInputElement>(null)
 
   const zaznamenaj = { onError: (kontext: { response: Response }) => void (odpoved.current = kontext.response) }
 
-  function chybaZ(e: ChybaAuth) {
-    setChyba(hlaskaChyby(e, cakatSekund(odpoved.current)))
+  /** Chyba servera: neplatný e-mail pri poli, ostatné v riadku stavu; focus späť do poľa, ktoré treba opraviť. */
+  function chybaZ(e: ChybaAuth, pole: HTMLInputElement | null) {
+    const text = hlaskaChyby(e, cakatSekund(odpoved.current))
+    if (e?.code === 'INVALID_EMAIL') {
+      flushSync(() => setChybyPoli({ email: text }))
+      poleEmailu.current?.focus()
+      return
+    }
+    setHlasenie({ druh: 'chyba', text })
+    pole?.focus()
+    pole?.select()
   }
 
-  /** Po prihlásení: s dočasným heslom rovno na jeho zmenu, inak na pôvodnú stránku. */
+  function opravPole(k: keyof ChybyPoli) {
+    if (chybyPoli[k]) setChybyPoli((c) => ({ ...c, [k]: undefined }))
+  }
+
+  function zmenKrok(novy: Krok) {
+    setChybyPoli({})
+    setHlasenie(null)
+    setKrok(novy)
+  }
+
+  /** Po prihlásení: s dočasným heslom rovno na jeho zmenu, inak na pôvodnú stránku (bez nej na Zákazky – domov). */
   function dokonci(odpovedServera: unknown) {
     const pouzivatel = (odpovedServera as { user?: { musiZmenitHeslo?: boolean } } | null)?.user
     if (pouzivatel?.musiZmenitHeslo) {
       window.location.assign(spat === '/' ? CESTA_ZMENY_HESLA : `${CESTA_ZMENY_HESLA}?spat=${encodeURIComponent(spat)}`)
       return
     }
-    window.location.assign(spat)
+    window.location.assign(spat === '/' ? TRASY.zakazky : spat)
   }
 
   async function odosliHeslo(udalost: FormEvent<HTMLFormElement>) {
     udalost.preventDefault()
     const formular = new FormData(udalost.currentTarget)
-    const email = String(formular.get('email') ?? '').trim()
+    const zadany = String(formular.get('email') ?? '').trim()
     const heslo = String(formular.get('heslo') ?? '')
-    if (!email || !heslo) {
-      setChyba(!email ? 'Zadajte e-mail.' : 'Zadajte heslo.')
+    setEmail(zadany)
+    setHlasenie(null)
+    if (!zadany || !heslo) {
+      // hláška pri poli sa vykreslí pred focusom – čítačka ju prečíta s poľom
+      flushSync(() => setChybyPoli({ email: zadany ? undefined : 'Zadajte e-mail.', heslo: heslo ? undefined : 'Zadajte heslo.' }))
+      ;(zadany ? poleHesla : poleEmailu).current?.focus()
       return
     }
-    setChyba(null)
+    setChybyPoli({})
     setOdosiela(true)
     try {
-      const { data, error } = await authKlient.signIn.email(
-        { email, password: heslo, rememberMe: true },
-        zaznamenaj,
-      )
-      if (error) return chybaZ(error)
+      const { data, error } = await authKlient.signIn.email({ email: zadany, password: heslo, rememberMe: true }, zaznamenaj)
+      if (error) return chybaZ(error, poleHesla.current)
       if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
-        setKrok('kod')
+        zmenKrok('kod')
         return
       }
       dokonci(data)
     } catch {
-      chybaZ({ status: 0 })
+      chybaZ({ status: 0 }, poleHesla.current)
     } finally {
       setOdosiela(false)
     }
@@ -68,11 +112,13 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
   async function odosliKod(udalost: FormEvent<HTMLFormElement>) {
     udalost.preventDefault()
     const kod = String(new FormData(udalost.currentTarget).get('kod') ?? '').replace(/\s+/g, '')
+    setHlasenie(null)
     if (!kod) {
-      setChyba('Zadajte kód.')
+      flushSync(() => setChybyPoli({ kod: 'Zadajte kód.' }))
+      poleKodu.current?.focus()
       return
     }
-    setChyba(null)
+    setChybyPoli({})
     setOdosiela(true)
     try {
       const { data, error } =
@@ -80,87 +126,102 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
           ? await authKlient.twoFactor.verifyTotp({ code: kod, trustDevice: doverovat }, zaznamenaj)
           : await authKlient.twoFactor.verifyBackupCode({ code: kod, trustDevice: doverovat }, zaznamenaj)
       if (error) {
-        if (error.code === 'INVALID_TWO_FACTOR_COOKIE' || error.code === 'TWO_FACTOR_NOT_ENABLED') setKrok('heslo')
-        return chybaZ(error)
+        if (error.code === 'INVALID_TWO_FACTOR_COOKIE' || error.code === 'TWO_FACTOR_NOT_ENABLED') {
+          // overenie vypršalo – späť na heslo s hláškou (e-mail ostane vyplnený a dostane focus)
+          setKrok('heslo')
+          setHlasenie({ druh: 'chyba', text: hlaskaChyby(error) })
+          return
+        }
+        return chybaZ(error, poleKodu.current)
       }
       dokonci(data)
     } catch {
-      chybaZ({ status: 0 })
+      chybaZ({ status: 0 }, poleKodu.current)
     } finally {
       setOdosiela(false)
     }
   }
 
+  const { nadpis, popis } = NADPIS[krok]
+  const hlavicka = <HlavickaObrazovky nadpis={nadpis} popis={<span id={ID_POPISU}>{popis}</span>} />
+
   if (krok === 'heslo') {
     return (
-      <form onSubmit={odosliHeslo} className="mt-6 flex flex-col gap-4" noValidate>
-        <Pole popis="E-mail" name="email" type="email" autoComplete="username" inputMode="email" required autoFocus />
-        <PoleHesla popis="Heslo" name="heslo" autoComplete="current-password" required />
-        {chyba ? <Hlasenie druh="chyba">{chyba}</Hlasenie> : null}
-        <button type="submit" className={`mt-1 ${TLACIDLO_HLAVNE}`} disabled={odosiela}>
-          {odosiela ? 'Prihlasujem…' : 'Prihlásiť sa'}
-        </button>
-        <p className="text-[13px] text-ink-2">Zabudnuté heslo vám obnoví administrátor.</p>
-      </form>
+      <>
+        {hlavicka}
+        <form onSubmit={odosliHeslo} className="mt-8 flex flex-col gap-5" aria-busy={odosiela} noValidate>
+          <Pole
+            ref={poleEmailu}
+            popis="E-mail"
+            name="email"
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            defaultValue={email}
+            required
+            autoFocus
+            chyba={chybyPoli.email}
+            onChange={() => opravPole('email')}
+          />
+          <PoleHesla
+            ref={poleHesla}
+            popis="Heslo"
+            name="heslo"
+            autoComplete="current-password"
+            required
+            chyba={chybyPoli.heslo}
+            onChange={() => opravPole('heslo')}
+          />
+          <div>
+            <Button type="submit" size="xl" disabled={odosiela} className="mt-1">
+              {odosiela ? 'Prihlasujem…' : 'Prihlásiť sa'}
+            </Button>
+            <RiadokStavu hlasenie={hlasenie} className="mt-1" />
+          </div>
+          <p className="text-sm text-ink-2">Zabudnuté heslo vám obnoví administrátor.</p>
+        </form>
+      </>
     )
   }
 
   const zalozny = krok === 'zalozny'
   return (
-    <form onSubmit={odosliKod} className="mt-6 flex flex-col gap-4" key={krok} noValidate>
-      <div>
-        <h2 className="font-display text-lg font-bold tracking-tight">Dvojstupňové overenie</h2>
-        <p className="mt-1 text-sm text-ink-2">
-          {zalozny
-            ? 'Zadajte jeden zo záložných kódov. Každý platí iba raz.'
-            : 'Zadajte 6-miestny kód z aplikácie na overovanie.'}
-        </p>
-      </div>
-      <Pole
-        popis={zalozny ? 'Záložný kód' : 'Kód z aplikácie'}
-        name="kod"
-        autoComplete="one-time-code"
-        inputMode={zalozny ? 'text' : 'numeric'}
-        maxLength={zalozny ? 32 : 7}
-        spellCheck={false}
-        required
-        autoFocus
-      />
-      <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-card-2">
-        <input
-          type="checkbox"
-          checked={doverovat}
-          onChange={(e) => setDoverovat(e.target.checked)}
-          className="size-5 shrink-0 accent-ink"
+    <>
+      {hlavicka}
+      <form onSubmit={odosliKod} className="mt-8 flex flex-col gap-5" key={krok} aria-busy={odosiela} noValidate>
+        <Pole
+          ref={poleKodu}
+          popis={zalozny ? 'Záložný kód' : 'Kód z aplikácie'}
+          name="kod"
+          autoComplete="one-time-code"
+          inputMode={zalozny ? 'text' : 'numeric'}
+          maxLength={zalozny ? 32 : 7}
+          spellCheck={false}
+          required
+          autoFocus
+          aria-describedby={ID_POPISU}
+          chyba={chybyPoli.kod}
+          onChange={() => opravPole('kod')}
         />
-        <span>Dôverovať tomuto zariadeniu 30 dní</span>
-      </label>
-      {chyba ? <Hlasenie druh="chyba">{chyba}</Hlasenie> : null}
-      <button type="submit" className={TLACIDLO_HLAVNE} disabled={odosiela}>
-        {odosiela ? 'Overujem…' : 'Overiť'}
-      </button>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setChyba(null)
-            setKrok(zalozny ? 'kod' : 'zalozny')
-          }}
-          className="h-11 rounded-xl px-2 text-sm font-semibold text-stavba-ink"
-        >
-          {zalozny ? 'Použiť kód z aplikácie' : 'Použiť záložný kód'}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setChyba(null)
-            setKrok('heslo')
-          }}
-          className="h-11 rounded-xl px-2 text-sm font-semibold text-ink-2"
-        >
-          Späť na prihlásenie
-        </button>
-      </div>
-    </form>
+        <label className="-my-1 flex min-h-11 cursor-pointer items-center gap-3 text-base">
+          <input type="checkbox" checked={doverovat} onChange={(e) => setDoverovat(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+          Dôverovať tomuto zariadeniu 30 dní
+        </label>
+        <div>
+          <Button type="submit" size="xl" disabled={odosiela}>
+            {odosiela ? 'Overujem…' : 'Overiť'}
+          </Button>
+          <RiadokStavu hlasenie={hlasenie} className="mt-1" />
+        </div>
+        <div className="-mx-2 flex flex-wrap items-center justify-between gap-2">
+          <Button variant="link" size="tight" onClick={() => zmenKrok(zalozny ? 'kod' : 'zalozny')}>
+            {zalozny ? 'Použiť kód z aplikácie' : 'Použiť záložný kód'}
+          </Button>
+          <Button variant="quiet" size="tight" onClick={() => zmenKrok('heslo')}>
+            Späť na prihlásenie
+          </Button>
+        </div>
+      </form>
+    </>
   )
 }

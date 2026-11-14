@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useId, useState } from 'react'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { upravMernuJednotku, zmazMernuJednotku, zalozMernuJednotku, zoradMerneJednotky, zoznamMernychJednotiek } from '@/lib/sprava/akcie'
 import type { MernaJednotka } from '@/lib/sprava/typy'
 import { mernaJednotkaSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
 import { OznamPoradia, usePoradie } from './Poradie'
-import { chybyPoli, PoleSpravy } from './spolocne'
+import { chybyPoli } from './spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { KartaCiselnika } from './KartaCiselnika'
 import { ZoznamCiselnika } from './ZoznamCiselnika'
 
@@ -156,7 +157,7 @@ function UpravaJednotky({
       <p className="w-full text-xs text-ink-2">
         Značka <span className="font-semibold text-ink">{j.znacka}</span> sa nemení.
       </p>
-      <PoleSpravy popis="Názov" naSivom value={nazov} onChange={(e) => setNazov(e.currentTarget.value)} maxLength={100} className="min-w-0 flex-1 basis-56" />
+      <Pole popis="Názov" value={nazov} onChange={(e) => setNazov(e.currentTarget.value)} maxLength={100} className="min-w-0 flex-1 basis-56" />
     </EditorRiadku>
   )
 }
@@ -189,9 +190,8 @@ function NovaJednotka({ jednotky, onPridana }: { jednotky: readonly MernaJednotk
         onPridana(o.jednotky, znacka.trim())
       }}
     >
-      <PoleSpravy
+      <Pole
         popis="Značka"
-        naSivom
         value={znacka}
         onChange={(e) => {
           setZnacka(e.currentTarget.value)
@@ -202,7 +202,7 @@ function NovaJednotka({ jednotky, onPridana }: { jednotky: readonly MernaJednotk
         placeholder="napr. m³"
         className="w-36"
       />
-      <PoleSpravy popis="Názov (nepovinný)" naSivom value={nazov} onChange={(e) => setNazov(e.currentTarget.value)} chyba={chyby.nazov} maxLength={100} placeholder="napr. meter kubický" className="flex-1 basis-56" />
+      <Pole popis="Názov (nepovinný)" value={nazov} onChange={(e) => setNazov(e.currentTarget.value)} chyba={chyby.nazov} maxLength={100} placeholder="napr. meter kubický" className="flex-1 basis-56" />
     </PridanieDoCiselnika>
   )
 }

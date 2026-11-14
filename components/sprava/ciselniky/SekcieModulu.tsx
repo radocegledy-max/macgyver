@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { DruhKonfliktu } from '@/lib/data/odpovede'
 import { plural } from '@/lib/kalkulacia/format'
 import { upravSablonuSekcie, zalozSablonuSekcie, zmazSablonuSekcie, zoradSablonySekcii, zoznamSablonSekcii } from '@/lib/sprava/akcie'
@@ -9,7 +9,8 @@ import type { SablonaSekcie } from '@/lib/sprava/typy'
 import { sablonaSekcieSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
 import { OznamPoradia, usePoradie } from './Poradie'
-import { chybyPoli, PoleSpravy } from './spolocne'
+import { chybyPoli } from './spolocne'
+import { Pole } from '@/components/ui/Pole'
 import { ZoznamCiselnika } from './ZoznamCiselnika'
 
 export type SekcieModuluProps = {
@@ -180,9 +181,8 @@ function UpravaSekcie({
           }
         : {})}
     >
-      <PoleSpravy
+      <Pole
         popis="Názov sekcie"
-        naSivom
         value={nazov}
         onChange={(e) => {
           setNazov(e.currentTarget.value)
@@ -231,9 +231,8 @@ function NovaSekcia({
         onPridana(o.sablony, v.data.nazov)
       }}
     >
-      <PoleSpravy
+      <Pole
         popis="Názov sekcie"
-        naSivom
         value={nazov}
         onChange={(e) => {
           setNazov(e.currentTarget.value)

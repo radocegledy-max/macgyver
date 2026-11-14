@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { cx } from '@/components/ui/cx'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { klucSekcie } from '@/lib/cennik'
 import { fd, mjL, plural } from '@/lib/kalkulacia/format'
 import { archivujPolozkyCennika, presunDoSekcie, zmenCenyOPercento } from '@/lib/sprava/akcie'
@@ -67,20 +68,20 @@ export function HromadneAkcie({ vybrane, zobrazenie, kontext, onZrusVyber, onHot
     <section
       aria-labelledby={`${id}-n`}
       data-rz="hromadne-akcie"
-      className="sticky bottom-3 z-10 mt-4 rounded-3xl bg-card p-3 elev-pop md:p-4"
+      className="sticky bottom-3 z-10 mt-4 rounded-card bg-card p-3 ramik-pola md:px-4"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 id={`${id}-n`} className="text-sm font-semibold" aria-live="polite">
+        <h2 id={`${id}-n`} className="text-[15px] font-semibold text-ink" aria-live="polite">
           Vybrané: {plural(vybrane.length, 'položka', 'položky', 'položiek')}
         </h2>
-        <Button variant="ghost" size="tight" onClick={onZrusVyber}>
+        <Button variant="quiet" size="tight" onClick={onZrusVyber}>
           Zrušiť výber
         </Button>
         <div className="flex w-full flex-wrap gap-2 md:ml-auto md:w-auto">
-          <Button variant={akcia === 'cena' ? 'primary' : 'secondary'} size="sm" aria-expanded={akcia === 'cena'} onClick={() => setAkcia(akcia === 'cena' ? null : 'cena')}>
+          <Button variant="secondary" size="sm" aria-expanded={akcia === 'cena'} className={cx(akcia === 'cena' && 'bg-card-2')} onClick={() => setAkcia(akcia === 'cena' ? null : 'cena')}>
             Zmeniť cenu o %
           </Button>
-          <Button variant={akcia === 'presun' ? 'primary' : 'secondary'} size="sm" aria-expanded={akcia === 'presun'} onClick={() => setAkcia(akcia === 'presun' ? null : 'presun')}>
+          <Button variant="secondary" size="sm" aria-expanded={akcia === 'presun'} className={cx(akcia === 'presun' && 'bg-card-2')} onClick={() => setAkcia(akcia === 'presun' ? null : 'presun')}>
             Presunúť do sekcie
           </Button>
           <Button variant="secondary" size="sm" disabled={pracuje} onClick={() => void archivuj()}>
@@ -132,7 +133,7 @@ function ZmenaCien({ vybrane, dnes, onZrus, onHotovo }: { vybrane: readonly Polo
         <PoleDatumuCennika popis="Platí od" value={platnostOd} onChange={setPlatnostOd} />
         <PoleCennika popis="Zdroj (nepovinné)" placeholder="napr. zdraženie 2027" value={zdroj} onChange={(e) => setZdroj(e.currentTarget.value)} />
       </div>
-      <div id={`${id}-nahlad`} role="status" className="mt-3 text-sm" data-rz="nahlad-zmeny-cien">
+      <div id={`${id}-nahlad`} role="status" className="mt-3 text-[15px]" data-rz="nahlad-zmeny-cien">
         {nahlad.ok ? (
           <>
             <p className="font-semibold">
@@ -158,7 +159,7 @@ function ZmenaCien({ vybrane, dnes, onZrus, onHotovo }: { vybrane: readonly Polo
         <Button type="submit" size="md" disabled={pracuje || (overit && (!nahlad.ok || nahlad.sCenou === 0))} aria-describedby={`${id}-nahlad`}>
           Zmeniť ceny
         </Button>
-        <Button variant="plain" size="md" onClick={onZrus}>
+        <Button variant="quiet" size="md" onClick={onZrus}>
           Zrušiť
         </Button>
       </div>
@@ -215,7 +216,7 @@ function Presun({ vybrane, kontext, onZrus, onHotovo }: { vybrane: readonly Polo
         <Button type="submit" size="md" disabled={hlasenie?.druh === 'pracuje'}>
           Presunúť {plural(vybrane.length, 'položku', 'položky', 'položiek')}
         </Button>
-        <Button variant="plain" size="md" onClick={onZrus}>
+        <Button variant="quiet" size="md" onClick={onZrus}>
           Zrušiť
         </Button>
       </div>

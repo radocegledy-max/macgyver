@@ -1,5 +1,7 @@
 # Koncept 2 – konfigurátor, ktorý skladá ponuku z cenníka
 
+> **Koncept 3 (`docs/KONCEPT-3.md`, 13. 11. 2026) nahrádza rozhranie a cestu z tohto dokumentu** (rozcestník, tri pohľady konfigurátora, Zhrnutie, vzhľad z prototypu); dáta a pravidlá – cenník, Správa, výber z cenníka, zostavy, ponuka, verzie a vydaná ponuka – platia ďalej.
+
 Stav k 12. 11. 2026 večer. Zadávateľ po otvorení aplikácie: „každá jedna sekcia má byť plne interaktívny konfigurátor,
 ktorý má byť maximálne intuitívny a generovať ponuky“ a „majú tam byť cenníky, číselníky, administrácia, evidencia
 zákaziek, nastavenia“. To, čo je nasadené (mriežka riadkov naimportovaných z Excelu, do ktorej sa píše), označil za

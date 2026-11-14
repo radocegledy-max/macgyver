@@ -19,14 +19,14 @@ function Zmeny({ zmeny }: { zmeny: readonly ZmenaNaZobrazenie[] }) {
 }
 
 /**
- * Porovnanie dvoch verzií (nad rámec dizajnu, R20) v štýle tabuľky modulov Zhrnutia (Main:704–737): súčty zákazky
+ * Porovnanie dvoch verzií (nad rámec dizajnu, R20) v údajoch zákazky: súčty zákazky
  * (stará → nová → rozdiel), zmenené moduly s rozdielom predaja, pridané, odobraté a zmenené položky po poliach,
  * výmery a sekcie.
  */
 export function PorovnanieVerzii({ pohlad: p, stara, nova }: { pohlad: PohladPorovnania; stara: string; nova: string }) {
   return (
     <section data-rz="porovnanie" aria-label={`Porovnanie: ${stara} → ${nova}`} className="mt-4">
-      <h4 className="px-2 font-display text-base font-bold tracking-tight">
+      <h4 className="px-2 text-base font-bold">
         {stara} → {nova}
       </h4>
       {p.bezZmien ? (
@@ -41,7 +41,7 @@ export function PorovnanieVerzii({ pohlad: p, stara, nova }: { pohlad: PohladPor
             <span className="text-right">{nova}</span>
             <span className="text-right">Rozdiel</span>
           </div>
-          <dl className="mt-1 rounded-2xl bg-card-2 px-2 py-2 text-sm">
+          <dl className="mt-1 rounded-xl bg-card-2 px-2 py-2 text-sm">
             {p.sucty.map((s) => (
               <div key={s.popis} className={cx('grid grid-cols-2 items-center gap-x-3 px-2 py-1', STLPCE_SUM)}>
                 <dt className="col-span-2 text-ink-2 md:col-span-1">{s.popis}</dt>

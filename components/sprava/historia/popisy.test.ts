@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NB } from '@/lib/kalkulacia/format'
 import type { ZaznamHistorie } from '@/lib/sprava/typy'
-import { dostupneDruhy, druhZmeny, hodnotaHistorie, popisOperacie, popisPola, predmetZaznamu, riadokHistorie, textStrany } from './popisy'
+import { adresaHistorie, dostupneDruhy, druhZmeny, hodnotaHistorie, jeFiltrovane, popisOperacie, popisPola, predmetZaznamu, riadokHistorie, textStrany } from './popisy'
 
 const t = (x: string | null) => (x === null ? null : x.replaceAll(NB, ' '))
 
@@ -135,7 +135,7 @@ describe('predmet a riadok histórie', () => {
         nova: '14',
       }),
     )
-    expect(r).toMatchObject({ kedy: '12. 11. 2026 o 21:05', kto: 'Eva Nováková', zdroj: 'AI', spatZnova: 'Späť', co: 'Upravená položka', pole: 'Množstvo', predmet: null })
+    expect(r).toMatchObject({ kedy: '12. 11. 2026 o 21:05', kto: 'Eva Nováková', zdroj: 'AI', spatZnova: 'Vrátená zmena', co: 'Upravená položka', pole: 'Množstvo', predmet: null })
     expect(r.zakazka).toEqual({ id: 'z1', text: '2026-004 · Byt Ružinov · verzia 2' })
     expect([t(r.stara), t(r.nova)]).toEqual(['12,5', '14'])
   })
@@ -197,5 +197,19 @@ describe('zostavy konfigurátorov', () => {
     expect(hodnotaHistorie('zostava', 'polozky', [])).toBe('bez položiek')
     expect(druhZmeny('zostavy')?.operacia).toBe('zostava.')
     expect(dostupneDruhy(['zostava.uprav']).map((s) => s.skupina)).toEqual(['Správa'])
+  })
+})
+
+describe('filter v adrese', () => {
+  const BEZ = { zakazka: '', kto: '', druh: '', od: '', do: '' }
+  it('prázdne hodnoty a prvá strana sa vynechajú', () => {
+    expect(adresaHistorie('/sprava/historia', BEZ)).toBe('/sprava/historia')
+    expect(adresaHistorie('/sprava/historia', BEZ, 1)).toBe('/sprava/historia')
+    expect(adresaHistorie('/sprava/historia', { ...BEZ, druh: 'cennik', od: '2026-01-01' }, 3)).toBe('/sprava/historia?druh=cennik&od=2026-01-01&strana=3')
+    expect(adresaHistorie('/sprava/historia', { ...BEZ, zakazka: 'mimo', kto: 'a b' })).toBe('/sprava/historia?zakazka=mimo&kto=a+b')
+  })
+  it('filtrované, keď je zapnutý aspoň jeden filter', () => {
+    expect(jeFiltrovane(BEZ)).toBe(false)
+    expect(jeFiltrovane({ ...BEZ, do: '2026-12-31' })).toBe(true)
   })
 })

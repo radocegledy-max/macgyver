@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from 'react'
 
 /**
- * Ikony z Main.dc.html – rovnaké cesty, hrúbky a zakončenia čiar. Žiadna knižnica ikon.
+ * Ikony z Main.dc.html a predlohy Konceptu 3 – rovnaké cesty, hrúbky a zakončenia čiar. Žiadna knižnica ikon.
  * Ikona je vždy dekorácia (`aria-hidden`); názov patrí tlačidlu (text alebo `aria-label`).
  * Predvolená veľkosť a hrúbka sú z najčastejšieho použitia v dizajne (odkaz na riadok pri každej).
  */
@@ -47,7 +47,7 @@ const IKONY = {
       </>
     ),
   },
-  /** šípka doľava – Rozcestník (späť) (Main:368) */
+  /** šípka doľava – späť (Zákazky, Konfigurátory v Správe) */
   spat: {
     velkost: 16,
     hrubka: 2.2,
@@ -75,7 +75,7 @@ const IKONY = {
     zaobleneSpoje: true,
     obsah: <path d="m9 6 6 6-6 6" />,
   },
-  /** späť (undo) – tlačidlo Späť (Main:423) */
+  /** vrátiť (undo) – tlačidlo Vrátiť zmenu v hornej lište (Main:423) */
   vratit: {
     velkost: 16,
     hrubka: 2.2,
@@ -87,7 +87,7 @@ const IKONY = {
       </>
     ),
   },
-  /** plus – Nový rozpočet (Main:266) */
+  /** plus – pridať (Vlastná položka, Pridať sekciu) */
   plus: {
     velkost: 16,
     hrubka: 2.6,
@@ -128,6 +128,43 @@ const IKONY = {
         <path d="m20.5 15.5-4.5-4.5-8.5 8.5" />
       </>
     ),
+  },
+  /** fajka – vybraná dlaždica, „Ponuka je pripravená“, zapnutá voľba v ponuke (Koncept 3) */
+  fajka: {
+    velkost: 14,
+    hrubka: 2.6,
+    zaobleneSpoje: true,
+    obsah: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  },
+  /** iskra – Asistent v hornej lište (na mobile iba ikona; Koncept 3 §3) */
+  asistent: {
+    velkost: 18,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <path d="M12 3.5 13.9 9a2 2 0 0 0 1.2 1.2l5.4 1.8-5.4 1.8a2 2 0 0 0-1.2 1.2L12 20.5 10.1 15a2 2 0 0 0-1.2-1.2L3.5 12l5.4-1.8A2 2 0 0 0 10.1 9Z" />
+      </>
+    ),
+  },
+  /** postava – ponuka účtu na mobile (Koncept 3 §3) */
+  pouzivatel: {
+    velkost: 20,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <circle cx="12" cy="8.5" r="3.75" />
+        <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+      </>
+    ),
+  },
+  /** zobáčik dole – rozbaľovacia ponuka (účet, ⋯) */
+  dole: {
+    velkost: 16,
+    hrubka: 2.4,
+    zaobleneSpoje: true,
+    obsah: <path d="m6 9 6 6 6-6" />,
   },
   /** tri bodky – detail položky (Main:517) */
   viac: {

@@ -13,8 +13,11 @@ const AKCIA = 'ml-auto inline-flex min-h-11 items-center rounded-xl px-2 text-[1
  *
  * `bezVerzie`: obrazovka má o odoslanej / staršej verzii vlastný pruh s ďalším krokom (Ponuka) – stav „zamknute“
  * a „stara“ sa tu potom nekreslí, aby tá istá veta nebola dvakrát.
+ *
+ * `bezTichehoStavu`: tichý text „Ukladá sa / uložené“ ukazuje obrazovka inde (`TichyStavUkladania` – Skladanie ho má
+ * v riadku nad nadpisom, aby sa obsah po prvej zmene neposunul); tu ostanú iba hlášky, chyby a konflikty.
  */
-export function StavUkladania({ bezVerzie = false }: { bezVerzie?: boolean } = {}) {
+export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { bezVerzie?: boolean; bezTichehoStavu?: boolean } = {}) {
   const obchod = useObchod()
   const ukladanie = useRozpocet((s) => s.ukladanie)
   const hlaska = useRozpocet((s) => s.hlaska)
@@ -43,7 +46,7 @@ export function StavUkladania({ bezVerzie = false }: { bezVerzie?: boolean } = {
     obsah = null
   } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara' || ukladanie.stav === 'iba-citanie') {
     obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{ukladanie.sprava}</p>
-  } else if (ukladanie.stav === 'uklada' || zmenene) {
+  } else if (!bezTichehoStavu && (ukladanie.stav === 'uklada' || zmenene)) {
     obsah = <p className="mt-2 px-1 text-right text-[13px] text-ink-3">{ukladanie.sprava}</p>
   }
 
@@ -51,5 +54,20 @@ export function StavUkladania({ bezVerzie = false }: { bezVerzie?: boolean } = {
     <div role="status" data-rz="ukladanie" data-stav={ukladanie.stav}>
       {obsah}
     </div>
+  )
+}
+
+/**
+ * Tichý stav ukladania v jednom riadku („Ukladá sa…“ / „Všetky zmeny sú uložené.“) – až po prvej zmene, inak
+ * prázdny; chyby a konflikty ukáže `StavUkladania`. Na úzkej obrazovke iba „Uložené“ (veta ostáva pre čítačku).
+ */
+export function TichyStavUkladania({ className }: { className?: string }) {
+  const ukladanie = useRozpocet((s) => s.ukladanie)
+  const zmenene = useRozpocet((s) => s.historia.spat + s.historia.znova > 0)
+  const ukaz = ukladanie.stav === 'uklada' || (ukladanie.stav === 'ulozene' && zmenene)
+  return (
+    <p role="status" data-rz="tichy-stav-ukladania" data-stav={ukladanie.stav} className={className}>
+      {ukaz ? ukladanie.sprava : ''}
+    </p>
   )
 }

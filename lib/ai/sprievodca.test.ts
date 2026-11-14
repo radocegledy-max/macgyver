@@ -5,7 +5,7 @@ import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
 import { aplikujDavku } from '@/lib/operacie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
-import { druhRozsahu, odhadSumy, odhadVymer, operaciePodlaVolby, overVstupSprievodcu, sablonaModulov, spravaPrePlan, zakladPlanu } from './sprievodca'
+import { doplnPocty, druhRozsahu, odhadSumy, odhadVymer, operaciePodlaVolby, overVstupSprievodcu, sablonaModulov, spravaPrePlan, zakladPlanu } from './sprievodca'
 import type { VstupSprievodcu } from './typy'
 
 function vstup(z: Partial<VstupSprievodcu>): VstupSprievodcu {
@@ -152,20 +152,32 @@ describe('sprievodca – deterministický základ bez AI', () => {
     expect(aplikujDavku(prazdny(), z.operacie).ok).toBe(true)
   })
 
-  it('Správa: modul vypnutý pre nové zákazky plán ponúkne vypnutý s dôvodom; nastavená prirážka má prednosť pred vzorom', () => {
+  it('Správa: predvýber konfigurátorov (Predvybraný v novej zákazke) sa na plán nevzťahuje; nastavená prirážka má prednosť pred vzorom', () => {
     const sprava = spravaPrePlan({
-      moduly: { svietidla: { zapnuty: false, prirazka: null }, 'stavba-praca': { zapnuty: true, prirazka: '0.33' } },
+      moduly: { svietidla: { zapnuty: false, prirazka: null }, 'stavba-praca': { zapnuty: false, prirazka: '0.33' } },
       sekcie: { 'stavba-praca': ['Práce búracie'] },
     })
-    expect([...(sprava.vypnute ?? [])]).toEqual(['svietidla'])
     expect(sprava.prirazky).toEqual({ 'stavba-praca': '0.33' })
     const z = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId, sprava)
-    expect(z.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, dovod: expect.stringContaining('V Správe') })
-    expect(z.rozpocet.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: false, polozky: [] })
+    // konfigurátory podľa zadania (kompletná rekonštrukcia bytu), nie podľa predvýberu prázdnej zákazky
+    expect(z.moduly.find((m) => m.kod === 'svietidla')).toMatchObject({ zapnuty: true })
+    expect(z.moduly.find((m) => m.kod === 'stavba-praca')).toMatchObject({ zapnuty: true })
+    expect(z.moduly.some((m) => m.dovod.includes('V Správe'))).toBe(false)
     expect(z.rozpocet.moduly.find((m) => m.kod === 'stavba-praca')?.prirazka).toBe('0.33')
-    // modul, ktorý sprievodca aj tak vypína, ostane s vlastným dôvodom
-    const k = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId, { vypnute: new Set(['klimatizacie']) })
-    expect(k.moduly.find((m) => m.kod === 'klimatizacie')?.dovod).not.toContain('V Správe')
+  })
+
+  it('nezadané kúpeľne a WC (0 a 0) pri byte = 1 kúpeľňa s WC ako vzor – plán nepíše „0 kúpeľní“ a mokré konfigurátory zapne', () => {
+    const bezPoctov = vstup({ typ: 'byt', rozsah: 'kompletná rekonštrukcia', standard: 'stredný', plocha: '68' } as never)
+    expect(bezPoctov).toMatchObject({ kupelne: 0, wc: 0 })
+    expect(doplnPocty(bezPoctov)).toMatchObject({ kupelne: 1, wc: 0 })
+    const z = zakladPlanu(bezPoctov, prazdny(), vzorovaZakazka(), noveId)
+    expect(z.pocty).not.toMatch(/0 kúpeľní/)
+    expect(z.pocty).toMatch(/1 kúpeľňa, 1 WC/)
+    expect(z.moduly.find((m) => m.kod === 'zdravotechnika')).toMatchObject({ zapnuty: true })
+    // zadaná kúpeľňa alebo iný rozsah sa nemení
+    expect(doplnPocty(BYT)).toBe(BYT)
+    expect(doplnPocty(KUCHYNA)).toBe(KUCHYNA)
+    expect(doplnPocty(PODLAHY)).toBe(PODLAHY)
   })
 
   it('odhad sumy s rozptylom počíta engine; najmenší rozptyl podľa rozsahu', () => {

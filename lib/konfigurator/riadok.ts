@@ -31,12 +31,12 @@ export type Stitok = {
 
 /** Štítok pod názvom položky (`chip`, Main:1741). */
 const CHIP = 'inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium '
-const CHIP_SKUPINY = CHIP + 'bg-(--g-soft) text-(--g-ink)'
+const CHIP_AKCENT = CHIP + 'bg-accent-soft text-accent'
 const CHIP_NEUTRALNY = CHIP + 'bg-card-2 text-ink-2'
-/** „vrátiť väzbu ↔ …“ (Main:1769); rovnaký tvar má „započítať do súčtu“ */
-const TLACIDLO_VAZBY = 'inline-flex h-11 items-center rounded-xl bg-card-2 px-3 text-[13px] font-semibold text-(--g-ink)'
-/** „Doplniť cenu“ (Main:1773) */
-const TLACIDLO_CENY = 'inline-flex h-11 items-center rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-bg'
+/** „vrátiť väzbu ↔ …“ (Main:1769); rovnaký tvar má „započítať do súčtu“ – tiché tlačidlo akcentom */
+const TLACIDLO_VAZBY = 'inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-accent transition-colors duration-150 hover:bg-card-2'
+/** „Doplniť cenu“ (Main:1773) – vedľajšie tlačidlo (hlavné je na obrazovke iba jedno) */
+const TLACIDLO_CENY = 'inline-flex min-h-11 items-center rounded-xl bg-card px-3.5 text-sm font-semibold text-ink ramik-pola transition-colors duration-150 hover:bg-card-2'
 
 /**
  * Štítky a akcie pod názvom položky v poradí dizajnu. `upravy` = false (iba na čítanie) → bez tlačidiel.
@@ -53,7 +53,7 @@ export function stitkyRiadku(
   const tlacidlo = (druh: DruhStitku, text: string, trieda: string) => {
     if (upravy) out.push({ druh, text, tlacidlo: true, trieda })
   }
-  if (p.vazba !== null && v.naviazana) stitok('vazba', '↔ ' + nazovVymery(p.vazba), CHIP_SKUPINY)
+  if (p.vazba !== null && v.naviazana) stitok('vazba', '↔ ' + nazovVymery(p.vazba), CHIP_AKCENT)
   if (p.vazba !== null && p.vazbaPrerusena) {
     stitok('prepisane', 'ručne prepísané', CHIP_NEUTRALNY)
     tlacidlo('vratitVazbu', 'vrátiť väzbu ↔ ' + nazovVymery(p.vazba), TLACIDLO_VAZBY)
@@ -67,7 +67,7 @@ export function stitkyRiadku(
     tlacidlo('zapocitat', 'započítať do súčtu', TLACIDLO_VAZBY)
   }
   if (v.bezCeny) {
-    stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn font-semibold text-[#12141C]')
+    stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn-soft font-semibold text-warn-ink')
     tlacidlo('doplnitCenu', 'Doplniť cenu', TLACIDLO_CENY)
   }
   return out
@@ -77,7 +77,7 @@ export function stitkyRiadku(
 const BUNKA = 'h-11 w-full min-w-0 rounded-xl px-2.5 text-right text-sm num '
 
 export type VzhladRiadku = {
-  /** obal riadku: bez ceny `bg-warn-soft`, zvýraznený čipom `bg-(--g-soft)` */
+  /** obal riadku: bez ceny `bg-warn-soft`, zvýraznený čipom `bg-accent-soft` */
   riadok: string
   mnozstvo: string
   nakup: string
@@ -93,8 +93,8 @@ export function vzhladRiadku(p: Polozka, v: VysledokPolozky, zvyrazneny: boolean
   const teply = v.bezCeny
   const podklad = teply || zvyrazneny ? 'bg-card' : 'bg-card-2'
   return {
-    riadok: 'rounded-2xl px-2 py-1.5 ' + (teply ? 'bg-warn-soft' : zvyrazneny ? 'bg-(--g-soft)' : ''),
-    mnozstvo: BUNKA + (v.naviazana ? 'bg-(--g-soft) font-semibold text-(--g-ink)' : podklad),
+    riadok: 'rounded-2xl px-2 py-1.5 ' + (teply ? 'bg-warn-soft' : zvyrazneny ? 'bg-accent-soft' : ''),
+    mnozstvo: BUNKA + (v.naviazana ? 'bg-accent-soft font-semibold text-accent' : podklad),
     nakup:
       BUNKA +
       (p.rezim === 'list' ? 'bg-transparent text-ink-2' : p.nakupMj === null ? 'bg-card ring-2 ring-inset ring-warn' : podklad),

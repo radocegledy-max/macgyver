@@ -115,7 +115,7 @@ const OPERACIE: Record<string, string> = {
   'sablonaMiestnosti.uprav': 'Upravená miestnosť',
   'sablonaMiestnosti.zorad': 'Poradie miestností',
   'konfigurator.uprav': 'Nastavenie konfigurátora',
-  'konfigurator.zorad': 'Poradie dlaždíc na rozcestníku',
+  'konfigurator.zorad': 'Poradie dlaždíc v kroku 1',
   'zostava.zaloz': 'Nová zostava',
   'zostava.zKonfiguratora': 'Výber uložený ako zostava',
   'zostava.uprav': 'Upravená zostava',
@@ -203,7 +203,7 @@ const POLIA_SPRAVY: Record<string, string> = {
   aktivny: 'Aktívny',
   znacka: 'Značka',
   skryty: 'Skrytá dlaždica',
-  predvoleneZapnuty: 'Zapnutý v novej zákazke',
+  predvoleneZapnuty: 'Predvybraný v novej zákazke',
   predvolenaPrirazka: 'Predvolená prirážka',
   firmaNazov: 'Názov firmy',
   firmaAdresa: 'Adresa firmy',
@@ -419,7 +419,7 @@ export type RiadokHistorie = {
   kto: string
   /** „AI“, „import“, „systém“; ručná zmena null */
   zdroj: string | null
-  /** „Späť“ / „Znova“ (vrátenie zmeny) */
+  /** „Vrátená zmena“ / „Zopakovaná zmena“ (tlačidlo Vrátiť zmenu / Znova) */
   spatZnova: string | null
   /** zákazka s odkazom; `id` null = zákazka už neexistuje; celé null = zmena Správy (mimo zákaziek) */
   zakazka: { id: string | null; text: string } | null
@@ -444,7 +444,7 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
     kto: z.kto?.meno ?? (z.zdroj === 'import' ? 'Import' : 'Systém'),
     // bez používateľa je zdroj už v mene („Systém“, „Import“)
     zdroj: z.kto ? ZDROJE[z.zdroj] : null,
-    spatZnova: z.spatZnova === 'spat' ? 'Späť' : z.spatZnova === 'znova' ? 'Znova' : null,
+    spatZnova: z.spatZnova === 'spat' ? 'Vrátená zmena' : z.spatZnova === 'znova' ? 'Zopakovaná zmena' : null,
     zakazka: z.zakazka
       ? {
           id: z.zakazka.id,
@@ -465,4 +465,25 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
 export function textStrany(s: { strana: number; pocetStran: number; spolu: number }): string {
   const zaznamy = plural(s.spolu, 'záznam', 'záznamy', 'záznamov')
   return s.pocetStran > 1 ? `Strana ${s.strana} z ${s.pocetStran} · ${zaznamy}` : zaznamy
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Filter v adrese
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Filter histórie v adrese (`?zakazka=…&kto=…&druh=…&od=…&do=…&strana=…`); prázdny reťazec = bez filtra. */
+export type FilterHistorieVAdrese = { zakazka: string; kto: string; druh: string; od: string; do: string }
+
+/** Adresa strany histórie s filtrom: prázdne hodnoty a prvá strana sa vynechajú (`/sprava/historia?druh=cennik`). */
+export function adresaHistorie(cesta: string, filter: FilterHistorieVAdrese, strana = 1): string {
+  const p = new URLSearchParams()
+  for (const k of ['zakazka', 'kto', 'druh', 'od', 'do'] as const) if (filter[k]) p.set(k, filter[k])
+  if (strana > 1) p.set('strana', String(strana))
+  const q = p.toString()
+  return q ? `${cesta}?${q}` : cesta
+}
+
+/** Je zapnutý aspoň jeden filter? */
+export function jeFiltrovane(filter: FilterHistorieVAdrese): boolean {
+  return Object.values(filter).some(Boolean)
 }

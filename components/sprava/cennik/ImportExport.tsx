@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { Button } from '@/components/ui/Button'
+import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { Button, buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
-import { RiadokStavu, type Hlasenie } from '@/components/zakazky/spolocne'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { mjL, pct, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
 import type { NahladImportuCennika, RabatDodavatelaImportu, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'
@@ -37,84 +39,64 @@ export async function stiahniVzor(): Promise<string | null> {
   return null
 }
 
-export type ExportCennikaProps = {
+export type PonukaImportuExportuProps = {
   /** aktuálny filter obrazovky (export ignoruje stránkovanie) */
   filter: VstupFiltraCennika
   /** počet položiek vo filtri */
   pocet: number
-  /** tlačidlo na karte (cenník na stránke konfigurátora) – sivé ako ostatné akcie karty */
-  vKarte?: boolean
+  /** otvorí import (Admin); null = bez importu (Rozpočtár iba exportuje) */
+  onImport: (() => void) | null
+  /** veľkosť tlačidla (v záložke konfigurátora menšie) */
+  velkost?: 'lg' | 'md'
+  /** stav exportu (pracuje / stiahnuté / chyba) – obrazovka ho ukáže v ozname */
+  onHlasenie: (h: Hlasenie | null) => void
 }
 
 /**
- * „Export“ v hlavičke: ponuka Excel / CSV aktuálneho filtra (ten istý formát ako import). Tlačidlo s rozbalením
- * (`aria-expanded`), Esc a klik mimo zavrú, focus sa vráti na tlačidlo.
+ * „Import a export“ v hlavičke Položiek a cien – jedno vedľajšie tlačidlo s ponukou (`PonukaAkcii`): Import z Excelu
+ * alebo CSV (Admin), vzor importu a export aktuálneho filtra do Excelu / CSV (ten istý formát ako import).
  */
-export function ExportCennika({ filter, pocet, vKarte = false }: ExportCennikaProps) {
-  const id = useId()
-  const [otvorene, setOtvorene] = useState(false)
-  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
-  const koren = useRef<HTMLDivElement | null>(null)
-  const tlacidlo = useRef<HTMLButtonElement | null>(null)
-
-  useEffect(() => {
-    if (!otvorene) return
-    const klik = (e: MouseEvent) => {
-      if (!koren.current?.contains(e.target as Node)) setOtvorene(false)
-    }
-    document.addEventListener('mousedown', klik)
-    return () => document.removeEventListener('mousedown', klik)
-  }, [otvorene])
-
+export function PonukaImportuExportu({ filter, pocet, onImport, velkost = 'lg', onHlasenie }: PonukaImportuExportuProps) {
+  const [pracuje, setPracuje] = useState(false)
   const stiahni = async (format: 'xlsx' | 'csv') => {
-    setOtvorene(false)
-    setHlasenie({ druh: 'pracuje', text: 'Pripravuje sa export…' })
+    setPracuje(true)
+    onHlasenie({ druh: 'pracuje', text: 'Pripravuje sa export…' })
     const v = await exportCennika(format, filter)
-    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
+    setPracuje(false)
+    if (!v.ok) return onHlasenie({ druh: 'chyba', text: v.sprava })
     stiahniSubor(v.subor)
-    setHlasenie({ druh: 'ok', text: `Export je stiahnutý (${v.subor.nazov}).` })
-    tlacidlo.current?.focus()
+    onHlasenie({ druh: 'ok', text: `Export je stiahnutý (${v.subor.nazov}).` })
   }
-
+  const vzor = async () => {
+    setPracuje(true)
+    onHlasenie({ druh: 'pracuje', text: 'Pripravuje sa vzor…' })
+    const chyba = await stiahniVzor()
+    setPracuje(false)
+    onHlasenie(chyba ? { druh: 'chyba', text: chyba } : null)
+  }
   return (
-    <div
-      ref={koren}
-      className="relative"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && otvorene) {
-          e.stopPropagation()
-          setOtvorene(false)
-          tlacidlo.current?.focus()
-        }
-      }}
-    >
-      <Button ref={tlacidlo} variant={vKarte ? 'secondary' : 'raised'} size={vKarte ? 'md' : 'lg'} aria-expanded={otvorene} aria-controls={`${id}-ponuka`} onClick={() => setOtvorene((o) => !o)} disabled={hlasenie?.druh === 'pracuje'}>
-        Export
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={cx(otvorene && 'rotate-180')}>
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </Button>
-      {otvorene && (
-        <div id={`${id}-ponuka`} className="absolute right-0 top-full z-20 mt-2 w-72 rounded-2xl bg-card p-2 elev-pop" data-rz="ponuka-exportu">
-          <p className="px-2 pb-1 pt-1 text-xs text-ink-2">
-            {plural(pocet, 'položka', 'položky', 'položiek')} podľa filtra · rovnaký formát ako import
-          </p>
-          <ul>
-            <li>
-              <button type="button" onClick={() => void stiahni('xlsx')} className="flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-medium hover:bg-card-2">
-                Excel (.xlsx)
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => void stiahni('csv')} className="flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-medium hover:bg-card-2">
-                CSV (.csv, oddeľovač ;)
-              </button>
-            </li>
-          </ul>
-        </div>
-      )}
-      {hlasenie && hlasenie.druh !== 'ok' && <RiadokStavu hlasenie={hlasenie} className="absolute right-0 top-full z-10 w-72" />}
-    </div>
+    <PonukaAkcii
+      rz="import-export"
+      tlacidlo={
+        <>
+          {onImport ? 'Import a export' : 'Export'}
+          <Icon name="dole" />
+        </>
+      }
+      triedaTlacidla={buttonClass({ variant: 'secondary', size: velkost })}
+      hlavicka={<span className="num">Export: {plural(pocet, 'položka', 'položky', 'položiek')} podľa filtra</span>}
+      polozky={[
+        ...(onImport
+          ? ([
+              { text: 'Importovať z Excelu alebo CSV…', onClick: onImport, rz: 'importovat' },
+              { text: 'Stiahnuť vzor importu', onClick: () => void vzor(), disabled: pracuje },
+              { druh: 'oddelovac' },
+            ] as const)
+          : []),
+        { text: 'Exportovať do Excelu (.xlsx)', onClick: () => void stiahni('xlsx'), disabled: pracuje, rz: 'export-xlsx' },
+        { text: 'Exportovať do CSV (oddeľovač ;)', onClick: () => void stiahni('csv'), disabled: pracuje, rz: 'export-csv' },
+      ]}
+    />
   )
 }
 
@@ -226,7 +208,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
   if (krok.druh === 'vysledok') {
     return (
       <div data-rz="vysledok-importu">
-        <p role="status" className="rounded-2xl bg-profit-soft p-4 text-sm font-semibold text-profit">
+        <p role="status" className="rounded-card bg-profit-soft px-[18px] py-4 text-[15px] font-semibold text-profit">
           {textVysledkuImportu(krok.vysledok)}
         </p>
         <p className="mt-3 text-sm text-ink-2">Zoznam cenníka je obnovený. Zmenené ceny majú v histórii zdroj „import“.</p>
@@ -256,13 +238,13 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {dlazdice.map(([nazov, pocet, kluc]) => (
-            <div key={kluc} data-pocet={kluc} className={cx('rounded-2xl bg-card-2 px-3 py-2.5', kluc === 'chybne' && pocet > 0 && 'bg-error-soft text-error')}>
-              <dt className="text-xs">{nazov}</dt>
-              <dd className="font-display text-[22px] font-extrabold leading-7 tracking-tight num">{pocet}</dd>
+            <div key={kluc} data-pocet={kluc} className={cx('rounded-xl px-3 py-2.5', kluc === 'chybne' && pocet > 0 ? 'bg-error-soft text-error' : 'bg-card-2 text-ink')}>
+              <dt className="text-[13px]">{nazov}</dt>
+              <dd className="text-[22px] font-bold leading-7 num">{pocet}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-3 text-xs text-ink-2">
+        <p className="mt-3 text-[13px] text-ink-2">
           Rozpoznané stĺpce: {n.stlpce.rozpoznane.join(', ') || '—'}.
           {n.stlpce.ignorovane.length > 0 && <> Ignorované: {n.stlpce.ignorovane.join(', ')}.</>}
         </p>
@@ -353,7 +335,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
             <Button size="md" onClick={() => void pouzi()} disabled={pracuje || zmien === 0}>
               {zmien === 0 ? 'Nie je čo importovať' : 'Použiť import'}
             </Button>
-            <Button variant="plain" size="md" onClick={() => setKrok({ druh: 'vyber' })} disabled={pracuje}>
+            <Button variant="quiet" size="md" onClick={() => setKrok({ druh: 'vyber' })} disabled={pracuje}>
               Vybrať iný súbor
             </Button>
           </div>
@@ -372,12 +354,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         }}
         onDragLeave={() => setTahanie(false)}
         onDrop={pustenie}
-        className={cx('rounded-2xl bg-card-2 p-4', tahanie && 'ring-2 ring-(--g)')}
+        className={cx('rounded-card bg-card-2 px-[18px] py-4', tahanie && 'outline-2 outline-dashed outline-focus')}
       >
         <label htmlFor={`${id}-subor`} className={NADPIS_BLOKU}>
           Súbor cenníka
         </label>
-        <p id={`${id}-n`} className="mt-1 text-[13px] text-ink-2">
+        <p id={`${id}-n`} className="mt-1 text-sm text-ink-2">
           Excel (.xlsx) alebo CSV (.csv), najviac {MAX_SUBOR_TEXT}. Môžete ho sem aj potiahnuť.
         </p>
         {/* pretiahnutie rieši celá sivá plocha (vyššie), nie samotné pole */}
@@ -399,7 +381,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
       </div>
       <RiadokStavu hlasenie={hlasenie} />
       <h3 className={`${NADPIS_BLOKU} mt-6`}>Ako má súbor vyzerať</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-ink-2">
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">
         <li>Hlavička je prvý riadok so stĺpcom „Názov“; stĺpce sa spoznajú podľa názvu v ľubovoľnom poradí.</li>
         <li>Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka.</li>
         <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny = dnes); staré ceny ostávajú.</li>
@@ -407,7 +389,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         <li>Najjednoduchšie: vyexportujte cenník, upravte ho v Exceli a nahrajte späť.</li>
       </ul>
       <div className="mt-4">
-        <Button variant="secondary" size="md" onClick={() => void vzor()} disabled={pracuje}>
+        <Button variant="quiet" size="md" onClick={() => void vzor()} disabled={pracuje}>
           Stiahnuť vzor
         </Button>
       </div>

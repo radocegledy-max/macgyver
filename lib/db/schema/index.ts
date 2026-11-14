@@ -1,5 +1,5 @@
 /**
- * Schéma databázy Rozpočet v2 (PostgreSQL 16, Drizzle ORM).
+ * Schéma databázy aplikácie MacGuyver (PostgreSQL 16, Drizzle ORM).
  * Každá zmena schémy = nová migrácia: `corepack pnpm db:generate` (súbory v lib/db/migracie, v gite).
  * Triggery a počiatočný riadok nastavení sú v ručnej migrácii 0001 (drizzle-kit ich negeneruje).
  */

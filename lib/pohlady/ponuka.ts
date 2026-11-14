@@ -1,15 +1,21 @@
 /**
- * Obrazovka Ponuka (Koncept 2 §5): čo ponuka obsahuje (konfigurátory s predajom a prepínačom „v ponuke“ =
- * `modul.zapnuty`), réžia zvlášť, súčty a upozornenia, ktoré ponuku brzdia. Čisté funkcie bez Reactu – všetky
- * sumy sú z enginu (`VysledokZakazky`), tu sa iba vyberajú a skladajú texty. Adresy exportov na jednom mieste.
+ * Obrazovka Ponuka (krok 4, Koncept 3 §4.5): čo ponuka obsahuje (konfigurátory s položkami v poradí modulov,
+ * predaj a – pod prepínačom interných údajov – náklad, zisk a prirážka), súčty, kontrola pred odoslaním a nastavenie
+ * DPH zákazky (presunuté zo Zhrnutia). Čisté funkcie bez Reactu – všetky sumy sú z enginu (`VysledokZakazky`), tu sa
+ * iba vyberajú a skladajú texty. Adresy exportov na jednom mieste.
  */
+import { d } from '@/lib/kalkulacia/desatinne'
+import { NB, parseNum, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import type { Cislo, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
+import { textDatumu, textDph } from '@/lib/klient/zobrazenie'
+import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
-import { plural } from '@/lib/kalkulacia/format'
-import type { Cislo, Rozpocet, Skupina, VysledokZakazky } from '@/lib/kalkulacia'
-import { textDph } from '@/lib/klient/zobrazenie'
+import { upravRozpocet } from '@/lib/operacie/bunka'
+import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
+import { formatujCas } from '@/lib/store/texty'
 
 // ---------------------------------------------------------------------------------------------------------------
-// Adresy exportov (app/api/export)
+// Adresy exportov (app/api/export) a obrazoviek
 // ---------------------------------------------------------------------------------------------------------------
 
 /** PDF ponuky aktívnej verzie; s kódom modulu ponuka jedného konfigurátora. */
@@ -25,6 +31,14 @@ export function adresaPdfVerzie(verziaId: string): string {
 /** Interný rozpočet XLSX aktívnej verzie (s nákupom a prirážkami – iba Admin a Rozpočtár). */
 export const ADRESA_XLSX = '/api/export/xlsx'
 
+/** Náhľad ponuky pre klienta (jediný náhľad v aplikácii) – podstránka Ponuky. */
+export const ADRESA_NAHLADU = `${TRASY.ponuka}?nahlad=1`
+
+/** Tabuľka konfigurátora (vedľajší pohľad skladania, Koncept 3 §4.4). */
+export function adresaTabulky(kod: string): string {
+  return `${TRASY.modul(kod)}?pohlad=tabulka`
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Obsah ponuky
 // ---------------------------------------------------------------------------------------------------------------
@@ -33,17 +47,34 @@ export type RiadokObsahu = {
   kod: string
   cislo: number
   nazov: string
-  skupina: Skupina
   /** v ponuke = modul je zapnutý (vstupuje do súčtov aj do PDF) */
   vPonuke: boolean
   /** predaj bez DPH modulu z enginu (aj pri vypnutom – vidno, čo by pribudlo) */
   predaj: Cislo
+  /** interné údaje (iba pod prepínačom „Zobraziť náklad a zisk“, klient ich nikdy nedostane) */
+  naklad: Cislo
+  zisk: Cislo
+  /** prirážka konfigurátora z enginu (predaj / náklad); null pri nulovom náklade */
+  prirazka: Cislo | null
+  /** nastavená prirážka modulu (posuvník v dialógu prirážky) */
+  prirazkaModulu: Cislo
   pocetPoloziek: number
-  /** „4 bez ceny · 2 bez množstva“; prázdne = bez upozornení */
-  upozornenie: string
-  /** modul nemá čo ukázať klientovi (žiadna položka) – do PDF nepôjde ani zapnutý */
+  /** položky mimo súčtu (ANALYZA E1) */
+  mimoSuctu: number
+  /** konfigurátor nemá čo ukázať klientovi (žiadna položka) – do PDF nepôjde ani zapnutý; na obrazovke sa nevypisuje */
   prazdny: boolean
 }
+
+/**
+ * Kam vedie oprava nálezu kontroly:
+ * - `upozornenie` – prvá položka bez ceny alebo bez množstva v konfigurátore (skok `upozornenie`, focus do Množstva,
+ *   ak chýba, inak do Nákup / MJ – doterajšie „Doplniť“);
+ * - `polozka` – prvá položka s iným upozornením enginu (prirážka pod minimom, väzba na výmeru, mimo súčtu);
+ * - `splatky` – súčet splátok ≠ 100 % (platobné podmienky sú v Textoch ponuky na tejto obrazovke);
+ * - `prirazka` – prirážka konfigurátora pod minimom (dialóg prirážky na tejto obrazovke);
+ * - `modul` – iné upozornenie celého konfigurátora (otvorí jeho skladanie).
+ */
+export type CielBrzdy = 'upozornenie' | 'polozka' | 'splatky' | 'prirazka' | 'modul'
 
 export type Brzda = {
   kod: string
@@ -64,16 +95,30 @@ export type Brzda = {
   bezCeny: boolean
   /** iné upozornenie než bez ceny / bez množstva – akcia „Skontrolovať“ namiesto „Doplniť“ */
   ine: boolean
+  ciel: CielBrzdy
+}
+
+export type SuctyPonuky = {
+  bezDph: Cislo
+  dph: Cislo
+  sDph: Cislo
+  /** „DPH 23 %“ (pri prenesení daňovej povinnosti „DPH 0 %“) */
+  textDph: string
+  prenesenie: boolean
+  /** interné údaje celku */
+  zisk: Cislo
+  prirazka: Cislo | null
+  marza: Cislo | null
 }
 
 export type ObsahPonuky = {
-  /** konfigurátory 1–17 v poradí */
-  moduly: RiadokObsahu[]
-  /** réžia (skupina `rezia`) zvlášť */
-  rezia: RiadokObsahu[]
-  /** počet konfigurátorov v ponuke (bez prázdnych) */
-  vPonuke: number
-  sucty: { bezDph: Cislo; dph: Cislo; sDph: Cislo; textDph: string }
+  /** všetky konfigurátory zákazky v poradí modulov (aj réžia – skupiny sa už nezobrazujú) */
+  riadky: RiadokObsahu[]
+  /** zapnuté konfigurátory s položkami – riadky zoznamu ponuky */
+  vPonuke: RiadokObsahu[]
+  /** vypnuté konfigurátory s položkami – tichý riadok „Vypnuté z ponuky (N)“ s možnosťou zapnúť */
+  vypnute: RiadokObsahu[]
+  sucty: SuctyPonuky
   /**
    * upozornenia, ktoré brzdia ponuku – iba moduly v ponuke: bez ceny / bez množstva, inak ostatné upozornenia modulu
    * (kontrola „čo treba doriešiť“, ktorá bola kedysi na rozcestníku – Koncept 2 §7.1)
@@ -81,8 +126,12 @@ export type ObsahPonuky = {
   brzdy: Brzda[]
 }
 
-function textUpozornenia(bezCeny: number, bezMnozstva: number): string {
-  return [bezCeny > 0 && `${bezCeny} bez ceny`, bezMnozstva > 0 && `${bezMnozstva} bez množstva`].filter(Boolean).join(' · ')
+/** Kam vedie oprava iných upozornení modulu: dotknutá položka, inak miesto, kde sa ten údaj mení. */
+function cielInych(ine: VysledokZakazky['moduly'][string]['upozornenia'], polozkaId: string | null): CielBrzdy {
+  if (polozkaId) return 'polozka'
+  if (ine.some((u) => u.kod === 'sucetSplatok')) return 'splatky'
+  if (ine.some((u) => u.kod === 'prirazkaModuluPodMinimom')) return 'prirazka'
+  return 'modul'
 }
 
 /** Obsah ponuky z rozpočtu a výsledku enginu (živý obchod na klientovi alebo server). */
@@ -94,11 +143,14 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
       kod: m.kod,
       cislo: m.poradie,
       nazov: m.nazov,
-      skupina: m.skupina,
       vPonuke: m.zapnuty,
       predaj: r?.predaj.zaokruhlene ?? '0',
+      naklad: r?.naklad.zaokruhlene ?? '0',
+      zisk: r?.zisk.zaokruhlene ?? '0',
+      prirazka: r ? r.prirazka : null,
+      prirazkaModulu: m.prirazka,
       pocetPoloziek: r?.pocetPoloziek ?? 0,
-      upozornenie: r ? textUpozornenia(r.bezCeny, r.bezMnozstva) : '',
+      mimoSuctu: r?.mimoSuctu ?? 0,
       prazdny: (r?.pocetPoloziek ?? 0) === 0,
     }
   })
@@ -108,11 +160,12 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
     if (!m.zapnuty || !r) continue
     if (r.bezCeny === 0 && r.bezMnozstva === 0) {
       // iné upozornenia enginu (súčet splátok, prirážka pod minimom, väzba na výmeru, mimo súčtu) – skok na prvú
-      // dotknutú položku, upozornenie celého modulu otvorí modul
+      // dotknutú položku; upozornenie celého modulu sa opraví tam, kde sa ten údaj mení
       const ine = r.upozornenia
       if (ine.length === 0) continue
       const text = ine.length === 1 ? (ine[0] as (typeof ine)[number]).sprava : plural(ine.length, 'upozornenie', 'upozornenia', 'upozornení')
-      brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text, polozkaId: ine.find((u) => u.polozkaId)?.polozkaId ?? null, bezCeny: false, ine: true })
+      const polozkaId = ine.find((u) => u.polozkaId)?.polozkaId ?? null
+      brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text, polozkaId, bezCeny: false, ine: true, ciel: cielInych(ine, polozkaId) })
       continue
     }
     const casti = [
@@ -121,29 +174,144 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
     ].filter(Boolean)
     // skok na prvú položku bez ceny alebo bez množstva v poradí modulu (ako „Zostáva doriešiť“ na rozcestníku kedysi)
     const prva = r.poradiePoloziek.find((id) => r.polozky[id]?.bezCeny || r.polozky[id]?.bezMnozstva) ?? null
-    brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text: casti.join(' · '), polozkaId: prva, bezCeny: prva !== null && r.polozky[prva]?.bezCeny === true, ine: false })
+    brzdy.push({
+      kod: m.kod,
+      cislo: m.poradie,
+      nazov: m.nazov,
+      text: casti.join(' · '),
+      polozkaId: prva,
+      bezCeny: prva !== null && r.polozky[prva]?.bezCeny === true,
+      ine: false,
+      ciel: 'upozornenie',
+    })
   }
+  const neprazdne = riadky.filter((r) => !r.prazdny)
   return {
-    moduly: riadky.filter((r) => r.skupina !== 'rezia'),
-    rezia: riadky.filter((r) => r.skupina === 'rezia'),
-    vPonuke: riadky.filter((r) => r.vPonuke && !r.prazdny).length,
-    sucty: { bezDph: v.dph.zaklad, dph: v.dph.dph, sDph: v.dph.sDph, textDph: textDph(v.sadzbaDph) },
+    riadky,
+    vPonuke: neprazdne.filter((r) => r.vPonuke),
+    vypnute: neprazdne.filter((r) => !r.vPonuke),
+    sucty: {
+      bezDph: v.dph.zaklad,
+      dph: v.dph.dph,
+      sDph: v.dph.sDph,
+      textDph: textDph(v.sadzbaDph),
+      prenesenie: v.prenesenieDanovejPovinnosti,
+      zisk: v.zisk.zaokruhlene,
+      prirazka: v.prirazka,
+      marza: v.marza,
+    },
     brzdy,
   }
 }
 
-/** Prepínač „v ponuke“ = operácia `modul.uprav { zapnuty }` (Späť, AuditLog, ukladanie ako v rozcestníku). */
+/** Prepínač „v ponuke“ = operácia `modul.uprav { zapnuty }` (Vrátiť zmenu, AuditLog, ukladanie ako v kroku 1). */
 export function zmenaVPonuke(kod: string, vPonuke: boolean): Operacia[] {
   return [{ typ: 'modul.uprav', modul: kod, zmeny: { zapnuty: vPonuke } }]
 }
 
-/** „Ponuka obsahuje 12 konfigurátorov“. */
-export function textPoctuVPonuke(n: number): string {
-  return n === 0 ? 'Ponuka zatiaľ neobsahuje žiadny konfigurátor s položkami' : `Ponuka obsahuje ${plural(n, 'konfigurátor', 'konfigurátory', 'konfigurátorov')}`
+/** „01 Stavba – práca“ – číslo a názov konfigurátora v riadkoch a hláškach. */
+export function oznacenieKonfiguratora(r: Pick<RiadokObsahu, 'cislo' | 'nazov'>): string {
+  return `${cisloNaDveMiesta(r.cislo)} ${r.nazov}`
+}
+
+/** Tichý riadok pod názvom konfigurátora: „8 položiek“, „12 položiek · 6 mimo súčtu“. */
+export function popisRiadku(r: Pick<RiadokObsahu, 'pocetPoloziek' | 'mimoSuctu'>): string {
+  const pocet = plural(r.pocetPoloziek, 'položka', 'položky', 'položiek')
+  return r.mimoSuctu > 0 ? `${pocet} · ${r.mimoSuctu}${NB}mimo súčtu` : pocet
 }
 
 /** Riadok súčtu modulov v zhrnutí náhľadu (ako PDF): „Moduly 1 – 17 spolu bez DPH“, „Modul 3 spolu bez DPH“. */
 export function popisModulovPonuky(cisla: readonly number[]): string {
   if (cisla.length === 1) return `Modul ${cisla[0]} spolu bez DPH`
-  return `Moduly ${Math.min(...cisla)} – ${Math.max(...cisla)} spolu bez DPH`
+  return `Moduly ${Math.min(...cisla)} – ${Math.max(...cisla)} spolu bez DPH`
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Hlavička a stav verzie
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Dátum z času ISO 8601 („13. 11. 2026“, v Europe/Bratislava ako `formatujCas`). */
+export function datumZCasu(iso: string): string {
+  return formatujCas(iso).split(' o ')[0] ?? ''
+}
+
+/**
+ * Jedna veta o verzii, ktorá sa už nedá odoslať; null = verzia sa dá odoslať (najnovšia, neodoslaná).
+ * „Verzia 1 je odoslaná klientovi 13. 11. 2026 a uzamknutá.“, „Prezeráte staršiu verziu 1 – je iba na čítanie. …“
+ */
+export function vetaStavuVerzie(verzia: { cislo: number; uzamknuta: boolean; uzamknutaKedy: string | null; posledna: boolean }): string | null {
+  if (verzia.uzamknuta) {
+    const kedy = verzia.uzamknutaKedy ? ` ${datumZCasu(verzia.uzamknutaKedy)}` : ''
+    const dalej = verzia.posledna ? '' : ' Zmeny sa robia v najnovšej verzii zákazky.'
+    return `Verzia ${verzia.cislo} je odoslaná klientovi${kedy} a uzamknutá.${dalej}`
+  }
+  if (!verzia.posledna) return `Prezeráte staršiu verziu ${verzia.cislo} – je iba na čítanie. Odoslať sa dá iba najnovšia verzia zákazky.`
+  return null
+}
+
+/**
+ * Čo v hlavičke ponuky chýba (kontrola pred odoslaním): meno a adresa klienta zákazky, údaje firmy zo Správy (zástupné
+ * texty `[NÁZOV FIRMY]` …, ktoré by klient v PDF dostal).
+ */
+export type ChybaHlavicky = { klient: boolean; adresa: boolean; firma: readonly string[] }
+
+export type NalezHlavicky = { kluc: 'klient' | 'adresa' | 'firma'; text: string }
+
+/** Nálezy hlavičky: čo chýba a čo by klient namiesto toho v PDF dostal. */
+export function nalezyHlavicky(c: ChybaHlavicky): NalezHlavicky[] {
+  const out: NalezHlavicky[] = []
+  if (c.klient) out.push({ kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' })
+  if (c.adresa) out.push({ kluc: 'adresa', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' })
+  if (c.firma.length > 0) {
+    // krátko – rozpočtár to opraviť nemôže, Admin má odkaz do Správy (zástupné texty v PDF ukáže náhľad)
+    const logo = c.firma.includes('[LOGO FIRMY]')
+    const udaje = c.firma.some((x) => x !== '[LOGO FIRMY]')
+    out.push({ kluc: 'firma', text: udaje && logo ? 'Chýbajú údaje firmy a logo' : udaje ? 'Chýbajú údaje firmy' : 'Chýba logo firmy' })
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// DPH zákazky (R21) – pole sadzby v % a prepínač prenesenia → operácia `rozpocet.uprav` (doteraz na Zhrnutí)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Text poznámky pri prenesení daňovej povinnosti (R21). */
+export const POZNAMKA_PRENESENIA = `Prenesenie daňovej povinnosti podľa §${NB}69 ods.${NB}12 písm.${NB}j) zákona č.${NB}222/2004 Z.${NB}z. o${NB}DPH – daň odvedie odberateľ.`
+
+/** Sadzba DPH zákazky v poli („23“) – bez prenesenia (pole ukazuje sadzbu zákazky, nie 0 %). */
+export function sadzbaVPoli(sadzbaZakazky: Cislo): string {
+  return prirazkaVPoli(sadzbaZakazky)
+}
+
+export type ZmenaSadzby = { ok: true; operacie: Operacia[] } | { ok: false; chyba: string }
+
+/**
+ * Text poľa „Sadzba DPH“ v percentách („23“, „20 %“, „19,5“) → operácie. Prázdne alebo neplatné číslo, zápor
+ * a viac ako 100 % je chyba so slovenskou hláškou; rovnaká sadzba = žiadna operácia.
+ */
+export function zmenaSadzby(rozpocet: Rozpocet, text: string): ZmenaSadzby {
+  const num = parseNum(text)
+  if (num === null) return { ok: false, chyba: 'Sadzba DPH musí byť číslo v percentách, napr. „23“.' }
+  const sadzba = naPresnost(d(num).div(100).toFixed(), 'sadzbaDph')
+  if (d(num).isNeg() || !vRozsahu(sadzba, 'sadzbaDph')) return { ok: false, chyba: 'Sadzba DPH musí byť od 0 do 100 %.' }
+  return { ok: true, operacie: upravRozpocet(rozpocet, { sadzbaDph: sadzba }) }
+}
+
+/** Prepínač „Prenesenie daňovej povinnosti“ → operácie (rovnaký stav = žiadna operácia). */
+export function zmenaPrenesenia(rozpocet: Rozpocet, zapnute: boolean): Operacia[] {
+  return upravRozpocet(rozpocet, { prenesenieDanovejPovinnosti: zapnute })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Texty ponuky – súhrn v zbalenom riadku konfigurátora
+// ---------------------------------------------------------------------------------------------------------------
+
+/** „2 poznámky · termín dohodou · 2 splátky“ – čo konfigurátor v textoch ponuky má (tichý riadok pri názve). */
+export function suhrnTextov(m: Pick<Rozpocet['moduly'][number], 'poznamky' | 'termin' | 'platby'>): string {
+  const poznamky = m.poznamky.length === 0 ? 'bez poznámok' : plural(m.poznamky.length, 'poznámka', 'poznámky', 'poznámok')
+  const od = m.termin.od ? textDatumu(m.termin.od) : '…'
+  const doDna = m.termin.do ? textDatumu(m.termin.do) : '…'
+  const termin = m.termin.rezim === 'datumy' ? `termín ${od} – ${doDna}` : 'termín dohodou'
+  const platby = m.platby.length === 0 ? 'bez splátok' : plural(m.platby.length, 'splátka', 'splátky', 'splátok')
+  return [poznamky, termin, platby].join(' · ')
 }

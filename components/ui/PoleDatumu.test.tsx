@@ -27,7 +27,7 @@ describe('PoleDatumu – D. M. RRRR bez ohľadu na jazyk prehliadača', () => {
   it('hláška zvonka: aria-invalid, aria-describedby na hlášku (pred nápovedou) a červený obrys boxu', () => {
     const html = renderToStaticMarkup(<PoleDatumu id="t" value="" onChange={nic} chyba="Termín musí byť platný dátum." aria-describedby="t-n" />)
     expect(html).toContain('aria-invalid="true" aria-describedby="t-chyba t-n"')
-    expect(html).toContain('<p id="t-chyba" class="mt-1 text-xs font-medium text-error">Termín musí byť platný dátum.</p>')
+    expect(html).toContain('<p id="t-chyba" class="mt-1.5 text-sm font-medium text-error">Termín musí byť platný dátum.</p>')
     expect(html).toContain('ring-2 ring-inset ring-error')
   })
 
@@ -50,7 +50,7 @@ describe('VyberSuboru – „Vybrať súbor“ po slovensky, natívne pole v DOM
   it('názov vybraného súboru zvonka; vzhľad hlavného tlačidla bez boxu', () => {
     const html = renderToStaticMarkup(<VyberSuboru id="x" nazovSuboru="cennik-2027.xlsx" vzhlad="hlavne" disabled />)
     expect(html).toContain('>cennik-2027.xlsx</span>')
-    expect(html).toContain('bg-ink px-4 text-sm font-semibold text-bg')
+    expect(html).toContain('rounded-xl bg-ink px-[22px] text-base font-semibold text-bg')
     expect(html).not.toContain('bg-card-2')
     expect(html).toContain('disabled=""')
   })

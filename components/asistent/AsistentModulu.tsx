@@ -1,30 +1,27 @@
 'use client'
 
-import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
-import { AsistentProvider } from './AsistentKontext'
-import { AssistantFab } from './AssistantFab'
+import { useAsistentVListe } from '@/components/ram/RamKontext'
+import { AsistentProvider, useAsistent } from './AsistentKontext'
 import { AssistantPanel } from './AssistantPanel'
 
 /**
  * Asistent a kontrola v konfigurátore modulu (slot `asistent` v `KonfiguratorModulu`, všetkých 18 modulov – R41):
- * stav (kontroly, návrhy, príkaz) ostáva pripojený počas celej práce v module, tlačidlo a panel sa ukazujú iba
- * v zobrazení Interné. Modul (kód, názov) berie z `useKonfigurator()`.
+ * stav (kontroly, návrhy, príkaz) ostáva pripojený počas celej práce v konfigurátore (aj pri prechode krokmi
+ * a do Tabuľky). Panel otvára tlačidlo „Asistent“ s počtom v hornej lište (prihlási sa `useAsistentVListe`; plávajúce
+ * tlačidlo Koncept 3 zrušil). Modul (kód, názov) berie z `useKonfigurator()`.
  */
 export function AsistentModulu() {
   return (
     <AsistentProvider>
-      <Viditelny />
+      <VListe />
+      <AssistantPanel />
     </AsistentProvider>
   )
 }
 
-function Viditelny() {
-  const { zobrazenie } = useKonfigurator()
-  if (zobrazenie !== 'interne') return null
-  return (
-    <>
-      <AssistantFab />
-      <AssistantPanel />
-    </>
-  )
+/** Tlačidlo „Asistent“ v hornej lište (počet upozornení, otvorenie panela). */
+function VListe() {
+  const { pocet, otvoreny, otvor } = useAsistent()
+  useAsistentVListe(pocet, otvoreny, otvor)
+  return null
 }
