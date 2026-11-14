@@ -391,7 +391,7 @@ function SkupinaAlternativ({ kluc, nazov, riadky, ...s }: Spolocne & { kluc: str
             name={id}
             checked={ziadna}
             onChange={() => s.setVolby((v) => vyberRiadok(s.navrh, v, null, false, kluc))}
-            className="size-5 shrink-0 accent-accent"
+            className="shrink-0"
           />
           <label htmlFor={`${id}-ziadna`} className="text-sm text-ink-2">
             Žiadnu z nich
@@ -431,7 +431,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
           }}
           aria-describedby={upozornenia.length > 0 ? `${id}-u` : undefined}
           {...(prvy === r.id ? { 'data-autofocus': '' } : {})}
-          className="mt-0.5 size-5 shrink-0 accent-accent"
+          className="mt-0.5 shrink-0"
         />
         {nahlad && <NahladKarty obrazok={p.obrazok} nazov={p.nazov} trieda={NAHLAD_RIADKU} />}
         <div className="min-w-0 flex-1">

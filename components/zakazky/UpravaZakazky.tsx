@@ -86,7 +86,7 @@ export function UpravaZakazky({
       {admin && (
         <div className="mt-3">
           <label className="flex min-h-11 items-center gap-3 text-[15px]">
-            <input type="checkbox" checked={aiPovolene} onChange={(e) => setAiPovolene(e.currentTarget.checked)} className="size-5 shrink-0 accent-accent" />
+            <input type="checkbox" checked={aiPovolene} onChange={(e) => setAiPovolene(e.currentTarget.checked)} className="shrink-0" />
             AI asistent pre túto zákazku
           </label>
           <p className="text-sm text-ink-2">Vypnutý asistent sa v zákazke neponúka; kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ho vypnete v Správe (AI).</p>

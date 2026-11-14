@@ -47,7 +47,7 @@ function RiadokKonfiguratora({ m, zaklada, onPrepni }: { m: PohladModuluPlanu; z
           onChange={() => onPrepni(m.kod)}
           disabled={zaklada}
           aria-describedby={m.dovod ? idDovodu : undefined}
-          className="mt-0.5 size-5 shrink-0 accent-accent"
+          className="mt-0.5 shrink-0"
         />
         <span className="w-6 shrink-0 text-ink-2 num">{String(m.cislo).padStart(2, '0')}</span>
         <span className="min-w-0 flex-1">

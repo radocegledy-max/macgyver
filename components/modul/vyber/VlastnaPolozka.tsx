@@ -221,7 +221,7 @@ export function VlastnaPolozka({ ciel, prirazka, onZavri }: { ciel: CielPridania
         </div>
         {smieCennik && !pridana && (
           <label className="flex min-h-11 items-center gap-3 text-base">
-            <input type="checkbox" checked={doCennika} onChange={(e) => setDoCennika(e.currentTarget.checked)} className="size-5 shrink-0 accent-accent" />
+            <input type="checkbox" checked={doCennika} onChange={(e) => setDoCennika(e.currentTarget.checked)} className="shrink-0" />
             Uložiť aj do cenníka
           </label>
         )}

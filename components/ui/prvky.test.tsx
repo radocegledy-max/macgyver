@@ -106,11 +106,9 @@ describe('Pole a VyberPola – štítok, chyba a nápoveda', () => {
 })
 
 describe('Zaskrtnutie – natívny checkbox 22 px s cieľom 44 px', () => {
-  it('checkbox s prístupným názvom a stavom; obal 44 px, štvorec 22 px s polomerom 7 px, fajka pri zaškrtnutí', () => {
+  it('checkbox s prístupným názvom a stavom v obale 44 px (vzhľad 22 px / 7 px dáva globals.css každému checkboxu)', () => {
     const html = renderToStaticMarkup(<Zaskrtnutie popis="Penetrovanie maliarske, steny" checked onChange={nic} rz="vyber" />)
-    expect(html).toMatch(/^<label class="relative inline-grid size-11 /)
-    expect(html).toMatch(/<input type="checkbox" aria-label="Penetrovanie maliarske, steny" data-rz="vyber" class="peer [^"]*size-\[22px\][^"]*rounded-\[7px\][^"]*checked:bg-accent[^"]*" checked=""\/>/)
-    expect(html).toContain('peer-checked:opacity-100')
+    expect(html).toBe('<label class="inline-grid size-11 shrink-0 cursor-pointer place-items-center has-[:disabled]:cursor-default"><input type="checkbox" aria-label="Penetrovanie maliarske, steny" data-rz="vyber" checked=""/></label>')
     const vypnute = renderToStaticMarkup(<Zaskrtnutie popis="X" checked={false} onChange={nic} disabled />)
     expect(vypnute).toContain('disabled=""')
     expect(vypnute).not.toContain('checked=""')

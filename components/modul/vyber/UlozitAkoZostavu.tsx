@@ -132,7 +132,7 @@ export function DialogUlozitZostavu({
               ] as const
             ).map(([hodnota, text, pocet]) => (
               <label key={hodnota} className="flex min-h-11 items-center gap-3">
-                <input type="radio" name={`${id}-rozsah`} checked={rozsah === hodnota} onChange={() => setRozsah(hodnota)} className="size-5 shrink-0 accent-accent" />
+                <input type="radio" name={`${id}-rozsah`} checked={rozsah === hodnota} onChange={() => setRozsah(hodnota)} className="shrink-0" />
                 <span className="min-w-0">
                   {text} <span className="text-ink-2 num">· {plural(pocet, 'položka', 'položky', 'položiek')}</span>
                 </span>

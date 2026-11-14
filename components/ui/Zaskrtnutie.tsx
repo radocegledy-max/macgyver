@@ -18,7 +18,9 @@ export type ZaskrtnutieProps = Omit<ComponentProps<'input'>, 'type' | 'className
 /**
  * Zaškrtnutie Vzhľadu B (§4.4, predloha `.ck` / `.ckb`): **natívny checkbox** s vlastným vzhľadom – štvorec 22 px,
  * polomer 7 px; prázdny = biela plocha s rámikom 1,5 px (`zaskrtnutie`, ≥ 3 : 1 – WCAG 1.4.11), zaškrtnutý = plný
- * akcent s bielou fajkou. Cieľ dotyku je celý obal 44 × 44 px (`label`) – klik kamkoľvek v ňom prepne.
+ * akcent s fajkou (vzhľad má každý `input[type="checkbox"]` v aplikácii – app/globals.css; checkbox so štítkom vedľa
+ * stačí dať do `label`). Tento prvok je checkbox bez viditeľného štítku (riadok tabuľky): cieľ dotyku je celý obal
+ * 44 × 44 px (`label`) – klik kamkoľvek v ňom prepne; podporuje aj `indeterminate` (cez `ref`).
  *
  * Prečo checkbox a nie tlačidlo s `aria-pressed` (ako v predlohe): výber položky do ponuky je stav „vybraná /
  * nevybraná“, nie čin – čítačka oznámi stav sama, názov sa pri prepnutí nemení (pri `aria-pressed` by „Pridať X“ /
@@ -34,33 +36,8 @@ export type ZaskrtnutieProps = Omit<ComponentProps<'input'>, 'type' | 'className
  */
 export function Zaskrtnutie({ popis, className, rz, ref, ...rest }: ZaskrtnutieProps) {
   return (
-    <label className={cx('relative inline-grid size-11 shrink-0 cursor-pointer place-items-center has-[:disabled]:cursor-default', className)}>
-      <input
-        ref={ref}
-        type="checkbox"
-        aria-label={popis}
-        data-rz={rz}
-        {...rest}
-        className={cx(
-          'peer col-start-1 row-start-1 size-[22px] cursor-pointer appearance-none rounded-[7px] bg-card shadow-[inset_0_0_0_1.5px_var(--color-zaskrtnutie)] transition-[background-color,box-shadow] duration-150',
-          'checked:bg-accent checked:shadow-none hover:shadow-[inset_0_0_0_1.5px_var(--color-accent)] checked:hover:bg-accent-hover',
-          'disabled:cursor-default disabled:opacity-50',
-        )}
-      />
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width={13}
-        height={13}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={3.4}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="pointer-events-none col-start-1 row-start-1 text-na-akcente opacity-0 peer-checked:opacity-100"
-      >
-        <path d="m5 12 5 5 9-10" />
-      </svg>
+    <label className={cx('inline-grid size-11 shrink-0 cursor-pointer place-items-center has-[:disabled]:cursor-default', className)}>
+      <input ref={ref} type="checkbox" aria-label={popis} data-rz={rz} {...rest} />
     </label>
   )
 }

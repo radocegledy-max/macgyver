@@ -299,7 +299,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               data-rz="interne-udaje"
               checked={interne}
               onChange={(e) => nastavInterne(e.currentTarget.checked)}
-              className="size-5 shrink-0 accent-accent"
+              className="shrink-0"
             />
             Zobraziť náklad a zisk (vidíte iba vy, klient nie)
           </label>

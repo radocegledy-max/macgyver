@@ -255,7 +255,7 @@ export function PanelZostavySpravy({ zostava, bezneVymery, cennik, cennikPodlaId
                 const aktivna = e.currentTarget.checked
                 setF((x) => ({ ...x, aktivna }))
               }}
-              className="mt-0.5 size-5 shrink-0 accent-accent"
+              className="mt-0.5 shrink-0"
             />
             <span className="min-w-0">
               <span className="block text-[15px] font-semibold text-ink">Aktívna</span>
@@ -539,7 +539,7 @@ function RiadokPolozky({
 
       <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
         <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={r.predvolene} onChange={(e) => onZmen({ predvolene: e.currentTarget.checked })} className="size-5 shrink-0 accent-accent" />
+          <input type="checkbox" checked={r.predvolene} onChange={(e) => onZmen({ predvolene: e.currentTarget.checked })} className="shrink-0" />
           Predvolene vybraná
         </label>
         <Pole

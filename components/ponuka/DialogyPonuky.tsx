@@ -146,7 +146,7 @@ export function DialogDph({ onZavri }: { onZavri: () => void }) {
           type="checkbox"
           checked={prenesenie}
           onChange={(e) => vykonaj(zmenaPrenesenia(obchod.stav().rozpocet, e.currentTarget.checked))}
-          className="size-5 shrink-0 accent-accent"
+          className="shrink-0"
         />
         Prenesenie daňovej povinnosti
       </label>

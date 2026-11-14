@@ -247,7 +247,7 @@ describe('tokeny v app/globals.css (Vzhľad B §2)', () => {
     expect(tiene.length).toBeGreaterThan(0)
     for (const t of tiene) {
       if (t.utilita.includes('@utility tien ')) expect(t.hodnota).toMatch(/^0 0 0 1px var\(--color-line\), /)
-      else expect(t.hodnota, t.hodnota).toMatch(/^(inset )?0 0 0 [12]px var\(--color-[\w-]+\)$/)
+      else expect(t.hodnota, t.hodnota).toMatch(/^(none|(inset )?0 0 0 [12](\.5)?px var\(--color-[\w-]+\))$/)
     }
   })
 

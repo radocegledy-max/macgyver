@@ -35,7 +35,8 @@ describe('prvky Správy', () => {
     expect(html).toContain(`aria-describedby="${id}-n"`)
     expect(html).toContain(`<label for="${id}"`)
     expect(html).toContain('size-11')
-    expect(html).toContain('accent-accent')
+    // vzhľad 22 px / 7 px dáva globals.css každému checkboxu (Vzhľad B)
+    expect(html).toContain('type="checkbox"')
   })
   it('prázdny stav: tichá plocha s rolou status', () => {
     const html = renderToStaticMarkup(<PrazdnySpravy nadpis="Nič tu nie je" text="Zmeňte filtre." />)

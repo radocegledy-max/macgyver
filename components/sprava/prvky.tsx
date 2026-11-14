@@ -113,7 +113,7 @@ export function Zaskrtnutie({ popis, napoveda, checked, onChange, disabled, clas
           disabled={disabled}
           onChange={(e) => onChange(e.currentTarget.checked)}
           aria-describedby={napoveda ? `${id}-n` : undefined}
-          className="size-5 accent-accent disabled:opacity-50"
+          className="shrink-0"
         />
       </span>
       <span className="min-w-0 py-2.5">

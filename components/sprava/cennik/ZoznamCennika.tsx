@@ -47,7 +47,7 @@ function ZaskrtnutiePolozky({ p, vybrana, onVyber }: { p: PolozkaCennika; vybran
   return (
     <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
       <span className="sr-only">Vybrať {p.nazov}</span>
-      <input type="checkbox" checked={vybrana} onChange={(e) => onVyber(p, e.currentTarget.checked)} className="size-5 accent-accent" />
+      <input type="checkbox" checked={vybrana} onChange={(e) => onVyber(p, e.currentTarget.checked)} className="shrink-0" />
     </label>
   )
 }
@@ -110,7 +110,7 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
               <td className={cx(VYBER, 'bg-bg pb-1 align-bottom')}>
                 <label className="grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-card-2">
                   <span className="sr-only">Vybrať všetky položky na strane</span>
-                  <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="size-5 accent-accent" />
+                  <input type="checkbox" checked={vsetkyVybrane} onChange={(e) => onVyberVsetky(e.currentTarget.checked)} className="shrink-0" />
                 </label>
               </td>
             )}
