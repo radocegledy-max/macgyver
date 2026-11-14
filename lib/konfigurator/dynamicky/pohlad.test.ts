@@ -11,6 +11,7 @@ import {
   bezVyskytu,
   cenaHlavicky,
   cenaPohladu,
+  cenyVolieb,
   cipyMiestnosti,
   detailyViditelne,
   doPolaCeny,
@@ -18,6 +19,7 @@ import {
   eur0,
   idPodlaKluca,
   krokDlazdice,
+  krokyDefinicie,
   kusy,
   metaRozpoctu,
   odporucaniaKroku,
@@ -29,6 +31,7 @@ import {
   suhrny,
   textBezCeny,
   textMnozstva,
+  textPriplatku,
   textSpolu,
   textZapnutej,
   zoznamRozpoctu,
@@ -91,6 +94,19 @@ describe('hlavička dlaždice', () => {
     // prepis vlastnej voľby sa ráta
     const p = prazdnyKonfig({ prepisyCien: { 'dlazba.format.f30x30': { predajMj: '20', nakupMj: null } } })
     expect(t(cenaHlavicky(zaklad(p), dl('dlazba'), null).text)).toBe('od 20,00 € / m²')
+  })
+
+  it('ceny pri čipoch („Biela 3,64 €“, prepis voľby, pásmo), príplatok „+15 %“, kroky definície pre adresu', () => {
+    const farba = dl('malba').parametre.find((p) => p.id === 'farba') as Extract<ReturnType<typeof dl>['parametre'][number], { typ: 'cena' }>
+    expect(Object.fromEntries(Object.entries(cenyVolieb(zaklad(prazdnyKonfig()), dl('malba'), farba)).map(([k, v]) => [k, t(v)]))).toEqual({ biela: '3,64 €', far: '4,18 €' })
+    const prepis = prazdnyKonfig({ prepisyCien: { 'malba.farba.biela': { predajMj: '5', nakupMj: null } } })
+    expect(t(cenyVolieb(zaklad(prepis), dl('malba'), farba).biela ?? '')).toBe('5,00 €')
+    const format = dl('dlazba').parametre.find((p) => p.id === 'format') as Extract<ReturnType<typeof dl>['parametre'][number], { typ: 'cena' }>
+    expect(t(cenyVolieb(zaklad(prazdnyKonfig()), dl('dlazba'), format).f80x80 ?? '')).toBe('46,00 €')
+    expect(cenyVolieb(zaklad(prazdnyKonfig({ ceny: {} }), null), dl('dlazba'), format)).toEqual({})
+    expect(t(textPriplatku('15'))).toBe('+15 %')
+    expect(textPriplatku('0')).toBe('')
+    expect(krokyDefinicie(DEF).map((k) => [k.id, k.nazov])).toEqual(DEF.kroky.map((k) => [`d:${k.id}`, k.nazov]))
   })
 
   it('cena dlaždice, prepínač bez „/ ks“, bez ceny štítok, vlastná práca z miestností', () => {
