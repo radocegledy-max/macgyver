@@ -29,7 +29,8 @@ export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { 
   const casti = castiStavu({ predaj: vm.predaj.zaokruhlene, pocet: vm.pocetPoloziek })
   return (
     <SpodnaLista
-      popisStavu={<span className="max-md:sr-only">V tomto konfigurátore</span>}
+      // s pravým stĺpcom (1 280 – 1 535 px) je obsah úzky – popis ostáva čítačke, aby stav s „N bez ceny“ bol v 1 riadku
+      popisStavu={<span className={cx('max-md:sr-only', !rozpocetVzdy && 'xl:max-2xl:sr-only')}>V tomto konfigurátore</span>}
       stav={
         <>
           {/* pod 1 280 px má počet tlačidlo „Rozpočet (N)“ – v stave by sa opakoval (na mobile by lišta mala tri riadky) */}

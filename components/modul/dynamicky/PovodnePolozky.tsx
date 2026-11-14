@@ -39,7 +39,8 @@ export const RIADOK_ROZPOCTU = 'group grid grid-cols-[minmax(0,1fr)_auto_44px] i
 /**
  * Skupina „Pôvodné položky (N) · suma“ v rozpočte naživo (rozhodnutie 3, docs/KONFIGURATOR-DYNAMICKY.md §6.3, §8.1):
  * riadky modulu bez `konfigKluc` (staré skladanie, import, vzor, sprievodca, AI, tabuľkový pohľad). Zbalená; rozbalená
- * ukáže riadky so ✕ a „Odobrať všetky“ (jedna dávka s oznamom a Vrátiť, bez potvrdenia) a tiché „Upraviť v tabuľke“.
+ * ukáže nad riadkami „Odobrať všetky“ (jedna dávka s oznamom a Vrátiť, bez potvrdenia) a tiché „Upraviť v tabuľke“
+ * a pod nimi riadky so ✕.
  * Riadky sa rátajú do súčtu modulu (engine). Čitateľ a odoslaná verzia: bez ✕ a „Odobrať všetky“.
  */
 export function PovodnePolozky({ nazov, suma, riadky, upravy, onOdober, onOdoberVsetky, onTabulka, onBezCeny, vzdyX = false, predvoleneOtvorene = false }: PovodnePolozkyProps) {
@@ -67,6 +68,30 @@ export function PovodnePolozky({ nazov, suma, riadky, upravy, onOdober, onOdober
         {otvorene && (
           <>
             <p className="px-2 pb-1.5 text-[12.5px] text-ink-2">Z predošlého skladania – rátajú sa do súčtu. Upravujú sa v tabuľke.</p>
+            {/* akcie hneď pod vetou – pri 51 riadkoch by na konci zoznamu neboli vidno */}
+            <div className="-mt-1 mb-1 flex flex-wrap gap-x-1 px-1" data-rz="akcie-povodnych">
+              {upravy && (
+                <button
+                  type="button"
+                  className="min-h-11 rounded-lg px-2 text-[13px] font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
+                  onClick={() => {
+                    flushSync(() => setOtvorene(false))
+                    onOdoberVsetky()
+                  }}
+                  data-rz="odobrat-vsetky-povodne"
+                >
+                  Odobrať všetky
+                </button>
+              )}
+              <button
+                type="button"
+                className="min-h-11 rounded-lg px-2 text-[13px] font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
+                onClick={onTabulka}
+                data-rz="povodne-v-tabulke"
+              >
+                Upraviť v tabuľke
+              </button>
+            </div>
             <ul className="flex flex-col">
               {riadky.map((r) => (
                 <li key={r.id} className={RIADOK_ROZPOCTU} data-rz="riadok-povodny">
@@ -91,29 +116,6 @@ export function PovodnePolozky({ nazov, suma, riadky, upravy, onOdober, onOdober
                 </li>
               ))}
             </ul>
-            <div className="mt-1 flex flex-wrap gap-x-1 px-1">
-              {upravy && (
-                <button
-                  type="button"
-                  className="min-h-11 rounded-lg px-2 text-[13px] font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-                  onClick={() => {
-                    flushSync(() => setOtvorene(false))
-                    onOdoberVsetky()
-                  }}
-                  data-rz="odobrat-vsetky-povodne"
-                >
-                  Odobrať všetky
-                </button>
-              )}
-              <button
-                type="button"
-                className="min-h-11 rounded-lg px-2 text-[13px] font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-                onClick={onTabulka}
-                data-rz="povodne-v-tabulke"
-              >
-                Upraviť v tabuľke
-              </button>
-            </div>
           </>
         )}
       </div>
