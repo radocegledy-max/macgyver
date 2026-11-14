@@ -16,8 +16,8 @@ const TEXT_OPRAVY: Record<CielBrzdy, string> = {
   modul: 'Otvoriť',
 }
 
-/** Riadok nálezu so skokom: celý riadok je čin (cieľ ≥ 44 px), pri prejdení myšou tichá plocha. */
-const RIADOK = 'flex w-full gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-pas'
+/** Riadok nálezu so skokom: celý riadok je čin (cieľ ≥ 44 px), pri prejdení myšou tichá plocha; obrys focusu dnu (box orezáva). */
+const RIADOK = 'flex w-full gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:-outline-offset-2'
 
 export type KontrolaPonukyProps = {
   brzdy: readonly Brzda[]
