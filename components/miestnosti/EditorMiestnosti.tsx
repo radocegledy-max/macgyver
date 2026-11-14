@@ -1,0 +1,390 @@
+'use client'
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Button } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { TRIEDA_POLA } from '@/components/ui/Pole'
+import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
+import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import type { Operacia } from '@/lib/operacie'
+import {
+  cipySablony,
+  nazovPoOpusteni,
+  odobratie,
+  pridanieVlastnej,
+  pridanieZoSablony,
+  stitokMiestnosti,
+  suhrnMiestnosti,
+  textPola,
+  textVzorca,
+  vypocetRiadku,
+  zmenaCisla,
+  zmenaNazvu,
+  type CiselnePoleMiestnosti,
+} from './miestnosti'
+
+export type EditorMiestnostiProps = {
+  /** miestnosti verzie v poradí (`Rozpocet.miestnosti`) */
+  miestnosti: Miestnost[]
+  /** konštanty výpočtu plôch verzie (`Rozpocet.vypocetMiestnosti`) */
+  vypocet: VypocetMiestnosti
+  /** aktívne šablóny miestností zo Správy (čipy pridania) */
+  sablona: SablonaMiestnosti[]
+  /** úpravy dovolené (inak Čitateľ / odoslaná alebo staršia verzia – iba na čítanie) */
+  upravy: boolean
+  /**
+   * zmena: iba operácie `miestnost.*` – zosúladenie s konfigurátormi (`operacieKonfiguratora`) pridá volajúci; písanie
+   * do jedného poľa posiela rovnakú `znacka` (jeden krok Vrátiť zmenu)
+   */
+  onZmena(ops: Operacia[], znacka?: string): void
+  /** zbalený stav (pás konfigurátora): súhrn a štítky miestností namiesto tabuľky */
+  zbalene?: boolean
+  /** súhrn v zbalenom stave (predvolene áno; volajúci, ktorý ho má v hlavičke – `SuhrnMiestnosti` –, dá `false`) */
+  suhrn?: boolean
+}
+
+/** Mriežka riadku: od 620 px šírky editora stĺpce ako v ukážke, pod tým názov + ✕ a polia s popisom pod sebou. */
+const RIADOK =
+  'grid grid-cols-[repeat(3,minmax(0,1fr))_2.75rem] items-end gap-x-2 gap-y-2 @min-[620px]:grid-cols-[minmax(110px,1fr)_repeat(3,5.5rem)_repeat(2,4.5rem)_2.75rem] @min-[620px]:items-center @min-[620px]:gap-y-1'
+
+/** Čip šablóny (čip ukážky: 13 px / 700, polomer pilulky; cieľ 44 px). */
+const CIP =
+  'inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 text-[13px] font-bold text-ink ramik-pola transition-colors duration-150 hover:bg-card-2'
+/** „Vlastný názov“ – čiarkovaný rámik a text akcentom (ako „+ Pridať“). */
+const CIP_VLASTNY =
+  'inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-ramik-2 px-4 text-[13px] font-extrabold text-accent-ink transition-colors duration-150 hover:border-accent hover:bg-accent-soft'
+
+const POLIA: readonly { pole: CiselnePoleMiestnosti; popis: string; jednotka: string }[] = [
+  { pole: 'dlzka', popis: 'Dĺžka', jednotka: 'm' },
+  { pole: 'sirka', popis: 'Šírka', jednotka: 'm' },
+  { pole: 'vyska', popis: 'Výška', jednotka: 'm' },
+  { pole: 'dvere', popis: 'Dvere', jednotka: 'ks' },
+  { pole: 'okna', popis: 'Okná', jednotka: 'ks' },
+]
+
+/** Značka histórie písania do jedného poľa (rovnaká značka = jeden krok Vrátiť zmenu). */
+const znackaPola = (kod: string, pole: string) => `miestnost:${kod}:${pole}`
+
+/**
+ * Súhrn miestností ako v ukážke („7 miestností · **68,4 m²** podlahy · **195 m²** stien“) – tichý text 13 px s tmavými
+ * číslami. Pre hlavičku boxu (krok 2, pás konfigurátora); prázdny zoznam = nič.
+ */
+export function SuhrnMiestnosti({ miestnosti, vypocet, className }: { miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti; className?: string }) {
+  if (miestnosti.length === 0) return null
+  const s = suhrnMiestnosti(miestnosti, vypocet)
+  return (
+    <span data-rz="suhrn-miestnosti" className={cx('text-[13px] font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink', className)}>
+      {s.pocet} · <strong>{s.podlaha}</strong> podlahy · <strong>{s.steny}</strong> stien
+    </span>
+  )
+}
+
+/**
+ * Zdieľaný editor miestností zákazky (docs/KONFIGURATOR-DYNAMICKY.md §6.4, ukážka `htmlMiestnosti`) – krok 2 aj pás
+ * miestností konfigurátora:
+ * - **tabuľka** Názov · Dĺžka · Šírka · Výška · Dvere · Okná · ✕; čísla po slovensky, písanie mení miestnosť hneď
+ *   (prepočet plôch a konfigurátorov), opustenie poľa číslo naformátuje, Esc vráti hodnotu spred písania; pod riadkom
+ *   tichý výpočet z enginu „podlaha … · steny … · strop … · obvod …“; výška bez vlastnej hodnoty = predvolená verzie;
+ * - **„Pridať miestnosť“** otvorí čipy šablóny zo Správy a „Vlastný názov“ (focus do názvu); opakovaný názov dostane
+ *   poradové číslo, kód prvý voľný `m1`, `m2` …; prázdny zoznam má čipy hneď s jednou vetou;
+ * - **✕** odoberie bez potvrdenia (oznam s Vrátiť robí volajúci), focus prejde na ďalší riadok;
+ * - **vzorec** pod tabuľkou s konštantami verzie;
+ * - **zbalený** stav: súhrn a štítky miestností; iba na čítanie bez pridania, ✕ a s poľami `readonly`.
+ * Pod 620 px šírky editora (container query) sú polia s popisom pod sebou, nič nepreteká, ciele majú 44 px.
+ */
+export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena, zbalene = false, suhrn = true }: EditorMiestnostiProps) {
+  const id = useId()
+  const koren = useRef<HTMLDivElement>(null)
+  const [pridavanie, setPridavanie] = useState(false)
+  // kam dať focus po prekreslení (prvok, z ktorého čin prišiel, zanikol alebo vznikol nový riadok)
+  const fokusPo = useRef<{ selektor: string; oznacit: boolean } | null>(null)
+  useEffect(() => {
+    const ciel = fokusPo.current
+    if (!ciel) return
+    const prvok = koren.current?.querySelector<HTMLElement>(ciel.selektor)
+    if (!prvok) return
+    fokusPo.current = null
+    prvok.focus()
+    if (ciel.oznacit && prvok instanceof HTMLInputElement) prvok.select()
+  })
+
+  if (zbalene) {
+    return (
+      <div ref={koren} data-rz="editor-miestnosti" data-zbalene="">
+        {suhrn && (
+          <p className="text-[13px] font-medium text-ink-2">
+            {miestnosti.length > 0 ? <SuhrnMiestnosti miestnosti={miestnosti} vypocet={vypocet} /> : 'Zákazka zatiaľ nemá miestnosti.'}
+          </p>
+        )}
+        {miestnosti.length > 0 && (
+          <ul aria-label="Miestnosti" className={cx('flex flex-wrap gap-1.5', suhrn && 'mt-3')}>
+            {miestnosti.map((m) => {
+              const s = stitokMiestnosti(m, vypocet)
+              return (
+                <li
+                  key={m.kod}
+                  data-miestnost={m.kod}
+                  className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-pas px-2.5 text-[12.5px] font-medium text-ink-2 ramik num"
+                >
+                  {s.nazov}
+                  <strong className="font-bold text-ink">{s.podlaha ?? 'bez rozmeru'}</strong>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    )
+  }
+
+  const cipy = cipySablony(sablona)
+  const prazdny = miestnosti.length === 0
+  const ukazCipy = upravy && (pridavanie || prazdny)
+
+  const pridajZoSablony = (s: SablonaMiestnosti) => {
+    onZmena([pridanieZoSablony(s, miestnosti)])
+    setPridavanie(false)
+    fokusPo.current = { selektor: '[data-rz="pridat-miestnost"]', oznacit: false }
+  }
+  const pridajVlastnu = () => {
+    const op = pridanieVlastnej(miestnosti)
+    onZmena([op])
+    setPridavanie(false)
+    if (op.typ === 'miestnost.pridaj') fokusPo.current = { selektor: `[data-miestnost="${op.miestnost.kod}"] [data-pole="nazov"]`, oznacit: true }
+  }
+  const odober = (i: number) => {
+    const m = miestnosti[i]
+    if (!m) return
+    // ✕ zanikne – focus na ✕ ďalšieho riadku, inak predošlého, inak na „Pridať miestnosť“
+    const susedna = miestnosti[i + 1] ?? miestnosti[i - 1]
+    fokusPo.current = { selektor: susedna ? `[data-miestnost="${susedna.kod}"] [data-rz="odobrat-miestnost"]` : '[data-rz="pridat-miestnost"]', oznacit: false }
+    onZmena([odobratie(m.kod)])
+  }
+
+  return (
+    <div ref={koren} data-rz="editor-miestnosti" className="@container">
+      {prazdny ? (
+        <p data-rz="bez-miestnosti" className="text-[13px] font-medium text-ink-2">
+          {upravy ? 'Zatiaľ žiadne miestnosti. Pridajte ich jedným klikom – rozmery sa predvyplnia zo šablóny a dajú sa zmeniť.' : 'Zákazka nemá zadané miestnosti.'}
+        </p>
+      ) : (
+        <>
+          <div aria-hidden="true" className={cx(RIADOK, 'mt-3.5 hidden pb-2 stitok-stlpca text-ink-2 @min-[620px]:grid')}>
+            <span>Názov</span>
+            {POLIA.map((p) => (
+              <span key={p.pole}>{p.popis}</span>
+            ))}
+            <span />
+          </div>
+          <ul aria-label="Miestnosti zákazky" className="mt-1 @min-[620px]:mt-0">
+            {miestnosti.map((m, i) => (
+              <RiadokMiestnosti key={m.kod} m={m} poradie={i + 1} vypocet={vypocet} upravy={upravy} onZmena={onZmena} onOdober={() => odober(i)} />
+            ))}
+          </ul>
+        </>
+      )}
+      {upravy && (
+        <div className={cx('flex flex-wrap items-center gap-1.5', prazdny ? 'mt-3' : 'mt-2.5')}>
+          {!prazdny && (
+            <Button
+              variant="secondary"
+              data-rz="pridat-miestnost"
+              aria-expanded={pridavanie}
+              aria-controls={pridavanie ? `${id}-cipy` : undefined}
+              onClick={() => setPridavanie((p) => !p)}
+              className="mr-1"
+            >
+              <Icon name="plus" size={16} />
+              Pridať miestnosť
+            </Button>
+          )}
+          {ukazCipy && (
+            <div id={`${id}-cipy`} role="group" aria-label="Pridať miestnosť" data-rz="cipy-miestnosti" className="contents">
+              {cipy.map((s) => (
+                <button key={s.id} type="button" className={CIP} data-sablona={s.kod} onClick={() => pridajZoSablony(s)}>
+                  {s.nazov}
+                </button>
+              ))}
+              <button type="button" className={CIP_VLASTNY} data-rz="vlastny-nazov" onClick={pridajVlastnu}>
+                Vlastný názov
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {!prazdny && (
+        <p data-rz="vzorec-miestnosti" className="mt-3 text-xs font-medium text-ink-2">
+          {textVzorca(vypocet)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+type PropsRiadku = {
+  m: Miestnost
+  /** poradie od 1 (prístupný názov poľa názvu, náhradný názov) */
+  poradie: number
+  vypocet: VypocetMiestnosti
+  upravy: boolean
+  onZmena: (ops: Operacia[], znacka?: string) => void
+  onOdober: () => void
+}
+
+/** Riadok miestnosti: názov, päť čísel s jednotkou, ✕ a tichý výpočet z enginu pod nimi. */
+function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: PropsRiadku) {
+  const vypocetR = vypocetRiadku(m, vypocet)
+  const nazov = m.nazov.trim() || `${poradie}. miestnosť`
+  return (
+    <li data-miestnost={m.kod} className={cx(RIADOK, 'border-t border-line-2 pb-1.5 pt-2.5 @min-[620px]:pt-1.5')}>
+      <PoleNazvu m={m} poradie={poradie} upravy={upravy} onZmena={onZmena} />
+      {POLIA.map((p) => (
+        <PoleCisla key={p.pole} m={m} nazov={nazov} vypocet={vypocet} upravy={upravy} onZmena={onZmena} {...p} />
+      ))}
+      {upravy ? (
+        <Button
+          variant="secondary"
+          size="icon"
+          data-rz="odobrat-miestnost"
+          aria-label={`Odobrať ${nazov}`}
+          title="Odobrať miestnosť"
+          onClick={onOdober}
+          className="col-start-4 row-start-1 text-ink-2 hover:text-ink @min-[620px]:col-start-auto @min-[620px]:row-start-auto"
+        >
+          <Icon name="zavriet" size={16} />
+        </Button>
+      ) : (
+        <span aria-hidden="true" className="hidden @min-[620px]:block" />
+      )}
+      <p data-rz="vypocet-miestnosti" className="col-span-full text-xs font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink">
+        {vypocetR ? (
+          vypocetR.map((c, i) => (
+            <span key={c.nazov}>
+              {i > 0 && ' · '}
+              {c.nazov} <strong>{c.hodnota}</strong>
+            </span>
+          ))
+        ) : (
+          <span className="font-semibold text-warn-ink">Chýba dĺžka alebo šírka – miestnosť sa do plôch zatiaľ neráta.</span>
+        )}
+      </p>
+    </li>
+  )
+}
+
+/** Názov miestnosti: písanie mení názov hneď (jedna značka), opustenie orežie medzery; prázdny sa vráti. */
+function PoleNazvu({ m, poradie, upravy, onZmena }: Pick<PropsRiadku, 'm' | 'poradie' | 'upravy' | 'onZmena'>) {
+  const povodny = useRef<string | null>(null)
+  const znacka = znackaPola(m.kod, 'nazov')
+  return (
+    <label className="col-span-3 min-w-0 @min-[620px]:col-span-1">
+      <span className="sr-only">Názov {poradie}. miestnosti</span>
+      <input
+        type="text"
+        data-pole="nazov"
+        autoComplete="off"
+        maxLength={200}
+        readOnly={!upravy}
+        value={m.nazov}
+        onFocus={() => {
+          povodny.current = m.nazov
+        }}
+        onChange={(e) => {
+          const op = zmenaNazvu(m, e.currentTarget.value)
+          if (op) onZmena([op], znacka)
+        }}
+        onBlur={() => {
+          const op = upravy ? nazovPoOpusteni(m, povodny.current ?? m.nazov, poradie) : null
+          povodny.current = null
+          if (op) onZmena([op], znacka)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && upravy && povodny.current !== null && povodny.current !== m.nazov) {
+            e.preventDefault()
+            onZmena([{ typ: 'miestnost.uprav', kod: m.kod, zmeny: { nazov: povodny.current } }], znacka)
+          }
+        }}
+        className={cx(TRIEDA_POLA, 'font-medium read-only:bg-card-2')}
+      />
+    </label>
+  )
+}
+
+type PropsPola = Pick<PropsRiadku, 'm' | 'vypocet' | 'upravy' | 'onZmena'> & {
+  nazov: string
+  pole: CiselnePoleMiestnosti
+  popis: string
+  jednotka: string
+}
+
+/**
+ * Číslo s jednotkou v rámiku (700, zarovnané vpravo). Počas písania drží text poľa a každá platná hodnota mení
+ * miestnosť hneď (jedna značka = jeden krok Vrátiť zmenu); opustenie alebo Enter ukáže uloženú hodnotu naformátovanú,
+ * Esc vráti hodnotu spred písania. Popis je nad poľom iba v úzkom editore (širší má hlavičku stĺpcov).
+ */
+function PoleCisla({ m, nazov, vypocet, upravy, onZmena, pole, popis, jednotka }: PropsPola) {
+  const [text, setText] = useState<string | null>(null)
+  const povodna = useRef<Miestnost | null>(null)
+  const znacka = znackaPola(m.kod, pole)
+  const kusy = pole === 'dvere' || pole === 'okna'
+
+  const klaves = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!upravy) return
+    if (e.key === 'Enter') {
+      setText(null)
+      return
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      const vstup = e.currentTarget
+      const p = povodna.current
+      if (p) {
+        const spat = p[pole]
+        const zmeny = { [pole]: spat }
+        if (spat !== m[pole]) onZmena([{ typ: 'miestnost.uprav', kod: m.kod, zmeny }], znacka)
+      }
+      setText(null)
+      requestAnimationFrame(() => vstup.select())
+    }
+  }
+
+  return (
+    <label className={cx('min-w-0', pole === 'dvere' && 'col-start-1 @min-[620px]:col-start-auto')}>
+      <span className="mb-1 block text-xs font-semibold text-ink-2 @min-[620px]:sr-only">
+        {popis}
+        <span className="sr-only"> – {nazov}</span>
+      </span>
+      <span className="relative flex items-center">
+        <input
+          type="text"
+          inputMode={kusy ? 'numeric' : 'decimal'}
+          autoComplete="off"
+          spellCheck={false}
+          data-pole={pole}
+          readOnly={!upravy}
+          value={text ?? textPola(m, pole, vypocet)}
+          onFocus={(e) => {
+            povodna.current = m
+            if (upravy) e.currentTarget.select()
+          }}
+          onChange={(e) => {
+            const t = e.currentTarget.value
+            setText(t)
+            const op = zmenaCisla(m, pole, t)
+            if (op) onZmena([op], znacka)
+          }}
+          onBlur={() => {
+            povodna.current = null
+            setText(null)
+          }}
+          onKeyDown={klaves}
+          className={cx(TRIEDA_POLA, 'pl-2 text-right font-bold num read-only:bg-card-2', kusy ? 'pr-8' : 'pr-7')}
+        />
+        <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-[13px] font-semibold text-ink-2">
+          {jednotka}
+        </span>
+      </span>
+    </label>
+  )
+}
