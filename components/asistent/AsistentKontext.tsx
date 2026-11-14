@@ -17,6 +17,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
+import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
@@ -156,6 +157,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
   const router = useRouter()
   const { kod, katalog, skocNaPolozku, nastavPrirazku } = useKonfigurator()
+  const skocNaCiel = useSkokNaCiel()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const rozpocet = useRozpocet((s) => s.rozpocet)
@@ -643,7 +645,9 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       // pod 768 px panel prekrýva všetko – najprv sa zavrie (Main:1838)
       if (modalny) zavri({ fokus: false })
       if (ciel.druh === 'polozka') {
-        skocNaPolozku(ciel.id)
+        // generovaný riadok → výskyt v konfigurátore (bez ceny do poľa ceny), pôvodná položka dynamického
+        // konfigurátora → tabuľkový pohľad, klasický konfigurátor → riadok skladania (`useSkokNaCiel`)
+        skocNaCiel(ciel.id, obchod.stav().vysledok.moduly[kod]?.polozky[ciel.id]?.bezCeny ? { pole: 'cena' } : {})
         return
       }
       // prirážka konfigurátora je v malom dialógu (interné údaje); platobné podmienky sú v texte ponuky (krok 4)
@@ -652,7 +656,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         nastavPrirazku(true)
       } else router.push(TRASY.ponuka)
     },
-    [modalny, zavri, skocNaPolozku, nastavPrirazku, router],
+    [modalny, zavri, skocNaCiel, obchod, kod, nastavPrirazku, router],
   )
 
   const hodnota = useMemo<HodnotaAsistenta>(

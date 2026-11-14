@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
 import { useAdresaKroku } from '@/components/ram/useKrokyZakazky'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button, ButtonLink, buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
@@ -29,6 +30,7 @@ import {
   nalezyHlavicky,
   obsahPonuky,
   oznacenieKonfiguratora,
+  skokBrzdy,
   vetaStavuVerzie,
   zmenaVPonuke,
   type Brzda,
@@ -124,6 +126,7 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
 export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, texty = null, chybaHlavicky, zoSnimky = false }: ObrazovkaPonukyProps) {
   const router = useRouter()
   const obchod = useObchod()
+  const konfiguratory = useKonfiguratoryZakazky()
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const vysledok = useVysledok((v) => v)
   const menitelna = useRozpocet((s) => s.rezim === 'uprava')
@@ -185,6 +188,12 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   }
 
   const opravBrzdu = (b: Brzda) => {
+    // dynamický konfigurátor: generovaný riadok → výskyt v jeho kroku (pole ceny), pôvodná položka → tabuľkový pohľad
+    const skok = skokBrzdy(obchod.stav().rozpocet, b, konfiguratory)
+    if (skok) {
+      if (!poziadajModul(b.kod, skok.ziadost)) router.push(skok.adresa, { scroll: false })
+      return
+    }
     switch (b.ciel) {
       case 'upozornenie':
         // prvá položka bez ceny / množstva v poradí konfigurátora (focus do Množstva, ak chýba, inak do Nákup / MJ)

@@ -8,6 +8,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { NB, parseNum, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import type { Cislo, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
 import { textDatumu, textDph } from '@/lib/klient/zobrazenie'
+import { jeDynamicky, skokNaPolozku, type KonfiguratoryZakazky, type SkokNaPolozku } from '@/lib/konfigurator/ciel'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { upravRozpocet } from '@/lib/operacie/bunka'
@@ -202,6 +203,23 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
     },
     brzdy,
   }
+}
+
+/**
+ * Skok opravy nálezu kontroly na položku v **dynamickom konfigurátore** (docs/KONFIGURATOR-DYNAMICKY.md §6.5, cez
+ * `cielPolozky`): prvá položka s problémom je
+ * - generovaný riadok → konfigurátor na kroku výskytu, výskyt rozbalený, pri „bez ceny“ focus do poľa ceny;
+ * - pôvodná položka → tabuľkový pohľad; pri „bez ceny / bez množstva“ ďalšia položka s upozornením od začiatku (focus
+ *   do Množstva, ak chýba, inak do Nákup / MJ – prvá je práve táto položka), pri inom upozornení skok na riadok.
+ * null = klasický konfigurátor alebo nález bez položky – ostáva doterajší skok obrazovky Ponuka.
+ */
+export function skokBrzdy(rozpocet: Rozpocet, b: Pick<Brzda, 'kod' | 'polozkaId' | 'bezCeny' | 'ciel'>, k: KonfiguratoryZakazky): SkokNaPolozku | null {
+  if ((b.ciel !== 'upozornenie' && b.ciel !== 'polozka') || b.polozkaId === null) return null
+  const m = rozpocet.moduly.find((x) => x.kod === b.kod)
+  if (!m || !jeDynamicky(m, k)) return null
+  const s = skokNaPolozku(rozpocet, b.kod, b.polozkaId, k, b.bezCeny ? { pole: 'cena' } : {})
+  if (s?.druh === 'tabulka' && b.ciel === 'upozornenie') return { ...s, ziadost: { druh: 'upozornenie', odZaciatku: true } }
+  return s
 }
 
 /** Prepínač „v ponuke“ = operácia `modul.uprav { zapnuty }` (Vrátiť zmenu, AuditLog, ukladanie ako v kroku 1). */
