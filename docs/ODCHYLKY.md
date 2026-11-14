@@ -48,10 +48,11 @@ cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, op
 
 ### Merania (Koncept 3, celok k4)
 
-- **Vitest:** 135 súborov, 1 268 testov prešlo (jednotkové aj nad testovacou DB); pokrytie `lib/kalkulacia`,
-  `lib/operacie`, `lib/store` 100 % (prahy prešli).
-- **E2E:** celá sada (`e2e/k4-*.spec.ts`, 588 testov) na poslednom builde kola: desk-1440 191 prešlo / 5 preskočených, lap-1024 85 / 111, mobil-390 100 / 96, 0 zlyhaní (10,4 min). Preskočené sú testy viazané na jednu šírku (funkcia nezávisí od šírky). Nestály test „iný spôsob založenia“ na mobile (kópia vzoru dlhšie než 5 s) prešiel v oboch celých behoch.
-- **axe-core 4.14** (WCAG 2.0 – 2.2 A + AA + best-practice): 150 behov (25 – 27 obrazoviek novej cesty, dialógov a Správy × 1440 / 390 px × svetlý / tmavý režim; rozpočtár, admin, bez prihlásenia). Jediné porušenie (`label-content-name-mismatch` pri odkazoch na susedný konfigurátor v nastavení konfigurátora, 1440 px, 10 behov) je opravené – viditeľný text „04 Elektroinštalácia“ je v prístupnom názve celý. Nejasné (ručne prezreté): color-contrast na prekrytí dialógu, `th-has-data-cells` v prázdnej tabuľke.
+- **Vitest:** 135 súborov, 1 273 testov prešlo (jednotkové aj nad testovacou DB, vrátane limitov tela
+  `/api/ai/import` a `/api/ai/sprievodca` v `lib/ai/trasy.db.test.ts`); pokrytie `lib/kalkulacia`, `lib/operacie`,
+  `lib/store` 100 % (prahy prešli).
+- **E2E:** celá sada (`e2e/k4-*.spec.ts`, 615 testov) na finálnom builde kola (po bodoch A – D): desk-1440 200 prešlo / 5 preskočených, lap-1024 85 / 120, mobil-390 100 / 105, 0 zlyhaní, 0 nestálych (14,1 min pri zaťaženom serveri). Preskočené sú testy viazané na jednu šírku (funkcia nezávisí od šírky); nové drôty `e2e/k4-drot.spec.ts` (9 testov) bežia iba na desk-1440.
+- **axe-core 4.14** (WCAG 2.0 – 2.2 A + AA + best-practice): 150 behov (25 – 27 obrazoviek novej cesty, dialógov a Správy × 1440 / 390 px × svetlý / tmavý režim; rozpočtár, admin, bez prihlásenia). Jediné porušenie (`label-content-name-mismatch` pri odkazoch na susedný konfigurátor v nastavení konfigurátora, 1440 px, 10 behov) je opravené – viditeľný text „04 Elektroinštalácia“ je v prístupnom názve celý. Nejasné (ručne prezreté): color-contrast na prekrytí dialógu, `th-has-data-cells` v prázdnej tabuľke. Po bodoch A – D znova nad zmenenými stavmi (krok 2 s nulovými operandmi, prvý krok Skladania bez zostáv, karta s miestnosťou, prázdny panel asistenta aj panel vzoru, kontrola ponuky prázdnej aj vzorovej zákazky, ponuka ⋯ v Zákazkách; 8 stavov × 1440 / 390 px × svetlý / tmavý): 32 behov, 0 porušení.
 - **Lighthouse** (desktop, prihlásený rozpočtár, vzorová zákazka): Zákazky, krok 3 (Stavba – práca vzoru, 51 položiek) a Ponuka (18 konfigurátorov vzoru) – výkon 100 / 100 / 100, prístupnosť 100 / 100 / 100, best-practices 100; LCP 0,3 s, TBT 20 – 30 ms, CLS ≤ 0,002.
 - V DOM žiadny odkaz prototypu a žiadna požiadavka na cudziu doménu – stráži to každý E2E test (`e2e/priprava/test.ts`).
 
