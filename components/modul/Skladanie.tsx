@@ -1,18 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { Stranka } from '@/components/ram/Stranka'
-import { NastrojeRamu, RiadokRamu } from '@/components/ram/RiadokRamu'
 import { Button, ButtonLink } from '@/components/ui/Button'
-import { Icon } from '@/components/ui/Icon'
 import { TichyBlok } from '@/components/ui/TichyBlok'
+import { ZalozkyOdkazy } from '@/components/ui/Zalozky'
 import { cx } from '@/components/ui/cx'
 import type { Polozka } from '@/lib/kalkulacia'
 import { plural } from '@/lib/kalkulacia/format'
-import { castiHlavicky, cisloKonfiguratora, indexKrokuSekcie, krokySkladania, maPlochuObrazka, otazkaKroku, zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
-import { obsahKroku, polozkySekcie, sekciaPredKrokom } from '@/lib/konfigurator/vyber'
+import { adresaSkladania, cisloKonfiguratora, indexKrokuSekcie, krokySkladania, maPlochuObrazka, zZo } from '@/lib/konfigurator/skladanie'
+import { obsahKroku, polozkySekcie, sekciaPredKrokom, sekcieSNalezom, suhrnKroku } from '@/lib/konfigurator/vyber'
 import { TRASY } from '@/lib/moduly'
 import { zmenaVPonuke } from '@/lib/pohlady/ponuka'
 import { trasaSpravy } from '@/lib/pohlady/sprava'
@@ -26,11 +26,10 @@ import { UpozorneniePrirazky } from './UpozorneniePrirazky'
 import { useDataVyberu } from './vyber/DataVyberu'
 import { DialogPodrobnosti } from './vyber/DialogPodrobnosti'
 import { HladanieVCenniku } from './vyber/HladanieVCenniku'
-import { KartaCennika, KartaMimo, MRIEZKA_KARIET, type SpolocneKariet } from './vyber/KartyVyberu'
 import { PanelZostavy, type VysledokPridaniaZostavy } from './vyber/PanelZostavy'
-import { PonukaKroku } from './vyber/PonukaKroku'
-import { PrehladKrokov } from './vyber/PrehladKrokov'
+import { PonukaSkladania } from './vyber/PonukaSkladania'
 import { SpodnaListaSkladania } from './vyber/SpodnaListaSkladania'
+import { TabulkaPoloziek, type SpolocneTabulky } from './vyber/TabulkaPoloziek'
 import { VlastnaPolozka } from './vyber/VlastnaPolozka'
 import { ZostavyKroku } from './vyber/ZostavyKroku'
 
@@ -39,34 +38,34 @@ const PRAZDNE: readonly Polozka[] = []
 /** Ako dlho ostane veta „Pridaná zostava …“ (ak sa medzitým nič nezmení). */
 const TRVANIE_HLASENIA_MS = 10_000
 
-/** Nadpis obrazovky (predloha `.h1`) – po zmene kroku naň ide focus. */
-export const TRIEDA_NADPISU = 'text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] wrap-break-word outline-none'
+/** Nadpis obrazovky (Vzhľad B: 30 px / 800, −0,02 em) – po zmene sekcie naň ide focus. */
+export const TRIEDA_NADPISU = 'text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink wrap-break-word outline-none'
 
-type DialogSkladania = 'prehlad' | 'hladanie' | 'vlastna' | null
+/** Tiché činy pod tabuľkou (predloha: 13 px / 700, výška 44 px, odsadenie 10 px). */
+const TICHY_CIN = 'min-h-11 rounded-xl px-2.5 text-[13px] font-bold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
+
+type DialogSkladania = 'hladanie' | 'vlastna' | null
 
 /**
- * Krok 3 Skladanie (Koncept 3 §4.4, predloha `jeKrok`): jeden krok (sekcia) konfigurátora na obrazovke – tichý riadok
- * „09 Batérie a sanita · krok 3 zo 7 · konfigurátor 2 zo 4“ (otvorí prehľad krokov), otázka „<sekcia> – čo pôjde do
- * ponuky?“, hotové zostavy kroku, karty položiek cenníka v mriežke (Pridať → stepper, suma riadku, Upraviť),
- * položky mimo cenníka medzi nimi, pod kartami tiché „Hľadať v celom cenníku“ a „Vlastná položka“; dole spodná lišta
- * (Späť, stav konfigurátora, Ďalej). Všetko ostatné je v ponuke ⋯ kroku alebo v dialógoch. Čitateľ vidí iba vybrané
- * položky bez ovládania.
+ * Krok 3 Skladanie (Vzhľad B §4.4, predloha `smer-b.png`): prvý riadok rámu („Skladanie · konfigurátor 1 z 3“, Asistent,
+ * Vrátiť zmenu, Hľadať), nadpis = názov konfigurátora, **záložky sekcií** (počet vybraných v akcentovom štítku, bodka
+ * pri sekcii s nálezom; sekcia je v adrese `?krok=<n>`) s ponukou ⋯ vpravo, box hotovej zostavy, **tabuľka položiek**
+ * sekcie (zaškrtnutie, pole množstva, „z výmery“, „+ Pridať“, Upraviť) s tichými „+ Vlastná položka“ a „Hľadať
+ * v celom cenníku“ v päte a spodná lišta (stav konfigurátora, Späť, Ďalej: <čo nasleduje>). Čitateľ a odoslaná
+ * verzia vidia iba vybrané položky bez ovládania.
  */
 export function Skladanie() {
   const obchod = useObchod()
   const { kod, katalog, upravy, kroky, index, aktivny, interne, zostava, nastavZostavu, korenRef, prejdi } = useKonfigurator()
   const data = useDataVyberu()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
-  const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const zoznamVymer = useRozpocet((s) => s.rozpocet.vymery)
   const vm = useVysledok((v) => v.moduly[kod])
   const vymery = useVysledok((v) => v.vymery)
-  const poradie = useVysledok((v) => v.poradieModulov)
-  const zapnute = useMemo(() => zapnuteKonfiguratory(moduly, poradie), [moduly, poradie])
   const nazovVymery = useCallback((k: string) => zoznamVymer.find((v) => v.kod === k)?.nazov ?? k, [zoznamVymer])
   const [dialog, setDialog] = useState<DialogSkladania>(null)
-  // posledná pridaná zostava (tichý riadok nad kartami jej kroku): zmizne po zmene kroku, po ďalšej zmene položiek
-  // konfigurátora alebo po chvíli (pokojná obrazovka – Koncept 3 §1)
+  // posledná pridaná zostava (tichý riadok nad tabuľkou jej sekcie): zmizne po zmene sekcie, po ďalšej zmene položiek
+  // konfigurátora alebo po chvíli (pokojná obrazovka)
   const [pridana, setPridana] = useState<{ text: string; sekciaId: string | null; polozky: readonly Polozka[] | undefined } | null>(null)
   useEffect(() => {
     if (!pridana) return
@@ -74,7 +73,7 @@ export function Skladanie() {
     return () => window.clearTimeout(t)
   }, [pridana])
   const [snimkaZostavy, setSnimkaZostavy] = useState<Zostava | null>(null)
-  // iný krok – veta o pridanej zostave patrí iba kroku, do ktorého pribudla
+  // iná sekcia – veta o pridanej zostave patrí iba sekcii, do ktorej pribudla
   const [krokVety, setKrokVety] = useState(index)
   if (krokVety !== index) {
     setKrokVety(index)
@@ -82,12 +81,13 @@ export function Skladanie() {
   }
 
   const polozky = modul?.polozky ?? PRAZDNE
-  const spolocne = useMemo<SpolocneKariet | null>(
+  const spolocne = useMemo<SpolocneTabulky | null>(
     () => (modul && vm ? { prirazka: modul.prirazka, vysledky: vm.polozky, vymery, zoznamVymer, nazovVymery } : null),
     [modul, vm, vymery, zoznamVymer, nazovVymery],
   )
+  const nalezy = useMemo(() => (vm ? sekcieSNalezom(vm) : new Set<string>()), [vm])
 
-  // zostavy: všetky, ktoré cenník ponúka (prehľad), v kroku iba tie s jeho položkou; panel drží zostavu, s ktorou sa otvoril (obnova zostáv pri návrate na kartu ho neprekreslí)
+  // zostavy: v sekcii iba tie s jej položkou; panel drží zostavu, s ktorou sa otvoril (obnova zostáv pri návrate na kartu ho neprekreslí)
   const zostavyVsetky = upravy ? zostavyPasu(data.zostavy, data.cennikPodlaId, aktivny.klucCennika) : []
   const najdena = upravy && zostava !== null ? (data.zostavy.find((z) => z.id === zostava) ?? null) : null
   if (zostava === null ? snimkaZostavy !== null : najdena !== null && snimkaZostavy?.id !== zostava) setSnimkaZostavy(zostava === null ? null : najdena)
@@ -95,7 +95,6 @@ export function Skladanie() {
 
   if (!modul || !vm || !spolocne) return null
 
-  // zostava sa v kroku ukáže iba vtedy, keď má v ňom položku; všetky sú v prehľade krokov
   const zostavyTu = zostavyVsetky.filter((z) => z.vKroku)
   const ciel = { sekciaId: aktivny.sekciaId, nazov: aktivny.nazov, za: sekciaPredKrokom(kroky, index) }
   const obsah = obsahKroku(aktivny, polozky, data.cennikPodlaId)
@@ -103,9 +102,9 @@ export function Skladanie() {
   const nahlad = maPlochuObrazka([...karty.map((k) => k.polozka.obrazok), ...obsah.ine.map((x) => x.cennik?.obrazok)])
   const polozkyKroku = polozkySekcie(polozky, aktivny.sekciaId)
   const polozkyModulu = vm.poradiePoloziek.flatMap((id) => polozky.find((p) => p.id === id) ?? [])
-  const poradieKonfiguratora = zapnute.indexOf(kod) + 1
   const maCennik = data.cennik !== null && data.cennik.pocetPoloziek > 0
   const prazdnyKrok = obsah.ine.length + karty.length === 0
+  const odstupObsahu = zostavyTu.length > 0 ? 'mt-3.5' : 'mt-5'
 
   const poPridaniZostavy = (v: VysledokPridaniaZostavy) => {
     const r = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
@@ -113,7 +112,7 @@ export function Skladanie() {
     const kolko = v.pocet > 1 ? ` (${v.pocet}×)` : ''
     const veta = `Pridaná zostava „${v.nazov}“${kolko} – ${plural(v.polozky.length, 'položka', 'položky', 'položiek')}.`
     flushSync(() => nastavZostavu(null))
-    // ak v otvorenom kroku nič nepribudlo, otvorí sa krok, kam pribudlo najviac položiek
+    // ak v otvorenej sekcii nič nepribudlo, otvorí sa sekcia, kam pribudlo najviac položiek
     const ostava = aktivny.sekciaId !== null && sekcieNovych.includes(aktivny.sekciaId)
     const hlavna = ostava ? aktivny.sekciaId : hlavnaSekcia(sekcieNovych)
     if (!ostava && hlavna) {
@@ -124,97 +123,112 @@ export function Skladanie() {
     oznamCitacke(korenRef.current, veta)
   }
 
+  // záložka sekcie je odkaz (adresa `?krok=<n>` – funguje aj nová karta prehliadača); bežný klik prepne sekciu bez
+  // načítania stránky a focus ostane na záložke – čítačka dostane oznámenie
+  const naKlikZalozky = (e: MouseEvent<HTMLDivElement>) => {
+    const odkaz = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-zalozka]')
+    if (!odkaz || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const i = kroky.findIndex((k) => k.id === odkaz.dataset.zalozka)
+    if (i < 0) return
+    e.preventDefault()
+    if (i === index) return
+    prejdi({ index: i }, { bezFokusu: true })
+    const k = kroky[i]
+    if (k) oznamCitacke(korenRef.current, `Sekcia ${k.nazov}, ${i + 1} ${zZo(kroky.length)} ${kroky.length}.`)
+  }
+
+  const zalozky = kroky.map((k, i) => ({
+    kluc: k.id,
+    nazov: k.nazov,
+    href: adresaSkladania(kod, { krok: i }),
+    pocet: suhrnKroku(k, vm).pocet,
+    upozornenie: k.sekciaId !== null && nalezy.has(k.sekciaId) ? 'nález asistenta' : undefined,
+  }))
+
+  const pata = upravy ? (
+    <>
+      <button type="button" aria-haspopup="dialog" data-rz="vlastna-polozka" onClick={() => setDialog('vlastna')} className={TICHY_CIN}>
+        + Vlastná položka
+      </button>
+      {maCennik && (
+        <button type="button" aria-haspopup="dialog" data-rz="hladat-v-cenniku" onClick={() => setDialog('hladanie')} className={TICHY_CIN}>
+          Hľadať v celom cenníku
+        </button>
+      )}
+    </>
+  ) : undefined
+
   return (
     <>
       <Stranka>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            data-rz="prehlad"
-            onClick={() => setDialog('prehlad')}
-            className="-ml-1.5 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-left text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-          >
-            <span className="min-w-0">
-              {/* na mobile iba číslo konfigurátora (plný názov je v prehľade krokov) – riadok sa nezalomí */}
-              {cisloKonfiguratora(katalog.cislo)}
-              <span className="hidden md:inline"> {katalog.nazov}</span>
-              {castiHlavicky({ cislo: katalog.cislo, nazov: katalog.nazov, index, pocetKrokov: kroky.length, poradieKonfiguratora, pocetKonfiguratorov: zapnute.length })
-                .slice(1)
-                .map((c, i, vsetky) => (
-                  <span key={i} className="whitespace-nowrap">
-                    {' · '}
-                    {c}
-                    {i === vsetky.length - 1 && <Icon name="dole" size={16} className="ml-1 inline-block align-[-3px]" />}
-                  </span>
-                ))}
-            </span>
-          </button>
-          <span className="ml-auto flex shrink-0 items-center gap-2">
-            <TichyStavUkladania className="hidden text-sm text-ink-2 md:block" />
-            <PonukaKroku polozkyKroku={polozkyKroku} polozkyModulu={polozkyModulu} />
-            <NastrojeRamu />
-          </span>
-        </div>
-        <h1 tabIndex={-1} data-rz="nadpis-kroku" className={cx('mt-1', TRIEDA_NADPISU)}>
-          {otazkaKroku(aktivny.nazov)}
-        </h1>
+        <HlavickaRamu akcie={<TichyStavUkladania className="hidden text-[13px] text-ink-3 md:block" />}>
+          <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+            {katalog.nazov}
+            {/* názov sekcie pre čítačku – po zmene sekcie (Ďalej, Späť) ide focus sem */}
+            <span className="sr-only"> – {aktivny.nazov}</span>
+          </h1>
+        </HlavickaRamu>
         <StavUkladania bezTichehoStavu />
         {interne && <UpozorneniePrirazky />}
+
+        <div onClickCapture={naKlikZalozky}>
+          <ZalozkyOdkazy
+            nazov="Sekcie konfigurátora"
+            aktualny="step"
+            aktivna={aktivny.id}
+            zalozky={zalozky}
+            bezPosunu
+            rz="zalozky-sekcii"
+            className="mt-3.5"
+            koniec={<PonukaSkladania polozkyKroku={polozkyKroku} polozkyModulu={polozkyModulu} />}
+          />
+        </div>
+
         {pridana && pridana.sekciaId === aktivny.sekciaId && pridana.polozky === modul.polozky && (
-          <p role="status" data-rz="zostava-pridana" className="mt-3 text-base text-ink-2">
+          <p role="status" data-rz="zostava-pridana" className="mt-4 text-[13px] font-medium text-ink-2">
             {pridana.text}
           </p>
         )}
-        <ZostavyKroku zostavy={zostavyTu} onOtvor={nastavZostavu} />
+        <ZostavyKroku zostavy={zostavyTu} onOtvor={nastavZostavu} className="mt-5" />
 
-        <h2 className="sr-only">Položky kroku</h2>
+        <h2 className="sr-only">Položky – {aktivny.nazov}</h2>
         {prazdnyKrok ? (
-          <TichyBlok as="p" data-rz="prazdny-krok" className="mt-6 text-base text-ink-2">
-            {!upravy
-              ? 'Nič nevybrané.'
-              : data.cennik === null
-                ? 'Cenník sa nepodarilo načítať – pridajte vlastnú položku.'
-                : !maCennik
-                  ? 'Tento konfigurátor zatiaľ nemá cenník – pridajte vlastnú položku.'
-                  : 'V tejto sekcii zatiaľ nie je nič z cenníka.'}
-            {upravy && data.spravaCennika && data.cennik !== null && (
-              <>
-                {' '}
-                <Link href={trasaSpravy('cennik')} data-rz="doplnit-cennik" className="font-semibold text-accent underline-offset-2 hover:underline">
-                  Doplniť cenník
-                </Link>
-              </>
-            )}
+          <TichyBlok data-rz="prazdny-krok" className={cx('flex flex-wrap items-center gap-x-4 gap-y-1', odstupObsahu)}>
+            <p className="min-w-0 flex-[1_1_320px] text-ink-2">
+              {!upravy
+                ? 'V tejto sekcii nie je nič vybrané.'
+                : data.cennik === null
+                  ? 'Cenník sa nepodarilo načítať – pridajte vlastnú položku.'
+                  : !maCennik
+                    ? 'Tento konfigurátor zatiaľ nemá cenník – pridajte vlastnú položku.'
+                    : 'V tejto sekcii zatiaľ nie je nič z cenníka.'}
+              {upravy && data.spravaCennika && data.cennik !== null && (
+                <>
+                  {' '}
+                  <Link href={trasaSpravy('cennik')} data-rz="doplnit-cennik" className="font-bold text-accent-ink underline-offset-2 hover:underline">
+                    Doplniť cenník
+                  </Link>
+                </>
+              )}
+            </p>
+            {pata && <div className="-mx-2.5 flex flex-wrap gap-1">{pata}</div>}
           </TichyBlok>
         ) : (
-          <ul data-rz="karty-kroku" className={cx(MRIEZKA_KARIET, 'mt-6')}>
-            {obsah.ine.map((x) => (
-              <KartaMimo key={x.polozka.id} polozka={x.polozka} mimoCennika={x.mimoCennika} cennik={x.cennik} spolocne={spolocne} nahlad={nahlad} interne={interne} />
-            ))}
-            {karty.map((k) => (
-              <KartaCennika key={k.polozka.id} karta={k} ciel={ciel} spolocne={spolocne} nahlad={nahlad} interne={interne} />
-            ))}
-          </ul>
-        )}
-
-        {upravy && (
-          <div className="-ml-2 mt-5 flex flex-wrap gap-x-1 gap-y-1">
-            {maCennik && (
-              <Button variant="quiet" size="md" aria-haspopup="dialog" data-rz="hladat-v-cenniku" onClick={() => setDialog('hladanie')}>
-                <Icon name="hladat" size={18} />
-                Hľadať v celom cenníku
-              </Button>
-            )}
-            <Button variant="quiet" size="md" aria-haspopup="dialog" data-rz="vlastna-polozka" onClick={() => setDialog('vlastna')}>
-              <Icon name="plus" size={18} />
-              Vlastná položka
-            </Button>
-          </div>
+          <TabulkaPoloziek
+            nazov={`Položky – ${aktivny.nazov}`}
+            ine={obsah.ine}
+            karty={karty}
+            ciel={ciel}
+            spolocne={spolocne}
+            nahlad={nahlad}
+            interne={interne}
+            pata={pata}
+            rz="tabulka-poloziek"
+            className={odstupObsahu}
+          />
         )}
 
         <DialogPodrobnosti spolocne={spolocne} />
-        {dialog === 'prehlad' && <PrehladKrokov zostavy={zostavyVsetky} onZostava={nastavZostavu} onZavri={() => setDialog(null)} />}
         {dialog === 'hladanie' && <HladanieVCenniku spolocne={spolocne} onZavri={() => setDialog(null)} />}
         {dialog === 'vlastna' && <VlastnaPolozka ciel={ciel} prirazka={modul.prirazka} onZavri={() => setDialog(null)} />}
         {otvorenaZostava && <PanelZostavy key={otvorenaZostava.id} zostava={otvorenaZostava} onZavri={() => nastavZostavu(null)} onPridana={poPridaniZostavy} />}
@@ -232,18 +246,21 @@ export function VypnutyKonfigurator() {
   const { kod, katalog, upravy, vykonaj } = useKonfigurator()
   return (
     <Stranka>
-      <RiadokRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`} />
-      <h1 tabIndex={-1} data-rz="nadpis-kroku" className={cx('mt-1', TRIEDA_NADPISU)}>
-        Tento konfigurátor je v zákazke vypnutý
-      </h1>
-      <p className="mt-2 text-base text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
-      <div className="mt-6 flex flex-wrap gap-3">
+      <HlavickaRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`}>
+        <div className="min-w-0">
+          <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+            Tento konfigurátor je v zákazke vypnutý
+          </h1>
+          <p className="mt-1.5 text-base font-medium text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
+        </div>
+      </HlavickaRamu>
+      <div className="mt-6 flex flex-wrap gap-2">
         {upravy && (
           <Button
             data-rz="zapnut-konfigurator"
             onClick={() => {
               vykonaj(zmenaVPonuke(kod, true))
-              // obrazovka sa zmení na prvý krok – focus na jeho nadpis
+              // obrazovka sa zmení na prvú sekciu – focus na nadpis
               requestAnimationFrame(() => document.querySelector<HTMLElement>(SEL_NADPISU)?.focus())
             }}
           >

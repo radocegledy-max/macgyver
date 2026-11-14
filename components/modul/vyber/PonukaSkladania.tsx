@@ -25,11 +25,12 @@ type DialogKroku = 'zostava' | 'pridat-sekciu' | 'premenovat' | 'odstranit' | nu
 const korenKonfiguratora = () => document.querySelector<HTMLElement>('[data-rz="konfigurator"]')
 
 /**
- * Ponuka ⋯ kroku – všetko, čo k vyberaniu netreba stále vidieť: Zobraziť náklad a zisk (prepínač interných údajov; nákup, prirážka a zisk
- * vidíte iba vy), Upraviť v tabuľke, Uložiť výber ako zostavu, Pridať / Premenovať / Odstrániť sekciu a (Admin)
- * Nastavenia konfigurátora. Sekcie sa menia operáciami (jedno Vrátiť zmenu); neprázdnu sekciu odstráni až potvrdenie.
+ * Ponuka ⋯ vpravo v riadku záložiek sekcií (Vzhľad B §4.4) – všetko, čo k vyberaniu netreba stále vidieť: Upraviť
+ * v tabuľke, Uložiť výber ako zostavu, Zobraziť náklad a zisk (prepínač interných údajov; nákup, prirážka a zisk
+ * vidíte iba vy), správa sekcií (Pridať / Premenovať / Odstrániť sekciu) a (Admin) Nastavenia konfigurátora. Sekcie sa
+ * menia operáciami (jedno Vrátiť zmenu); neprázdnu sekciu odstráni až potvrdenie.
  */
-export function PonukaKroku({ polozkyKroku, polozkyModulu }: { polozkyKroku: readonly Polozka[]; polozkyModulu: readonly Polozka[] }) {
+export function PonukaSkladania({ polozkyKroku, polozkyModulu }: { polozkyKroku: readonly Polozka[]; polozkyModulu: readonly Polozka[] }) {
   const obchod = useObchod()
   const { kod, katalog, upravy, aktivny, interne, nastavInterne, prejdi } = useKonfigurator()
   const data = useDataVyberu()
@@ -46,23 +47,20 @@ export function PonukaKroku({ polozkyKroku, polozkyModulu }: { polozkyKroku: rea
   )
   usePolozkyPalety(akciePalety)
 
-  const polozky: PolozkaPonuky[] = [
-    {
-      druh: 'prepinac',
-      text: (
-        <span className="block">
-          Zobraziť náklad a zisk
-          <span className="block text-sm font-normal text-ink-2">nákup a prirážka – vidíte iba vy, klient nie</span>
-        </span>
-      ),
-      zapnuty: interne,
-      onClick: () => nastavInterne(!interne),
-      rz: 'prepinac-internych',
-    },
-    { druh: 'oddelovac' },
-    { text: 'Upraviť v tabuľke', onClick: () => prejdi({ pohlad: 'tabulka' }), rz: 'upravit-v-tabulke' },
-  ]
+  const polozky: PolozkaPonuky[] = [{ text: 'Upraviť v tabuľke', onClick: () => prejdi({ pohlad: 'tabulka' }), rz: 'upravit-v-tabulke' }]
   if (upravy && mozeUlozitZostavu(data, polozkyKroku)) polozky.push({ text: 'Uložiť výber ako zostavu', onClick: () => setDialog('zostava'), rz: 'ulozit-ako-zostavu' })
+  polozky.push({
+    druh: 'prepinac',
+    text: (
+      <span className="block">
+        Zobraziť náklad a zisk
+        <span className="block text-[13px] font-medium text-ink-2">nákup a prirážka – vidíte iba vy, klient nie</span>
+      </span>
+    ),
+    zapnuty: interne,
+    onClick: () => nastavInterne(!interne),
+    rz: 'prepinac-internych',
+  })
   if (upravy) {
     polozky.push({ druh: 'oddelovac' }, { text: 'Pridať sekciu', onClick: () => setDialog('pridat-sekciu'), rz: 'pridat-sekciu' })
     if (sekciaId) {
@@ -100,12 +98,12 @@ export function PonukaKroku({ polozkyKroku, polozkyModulu }: { polozkyKroku: rea
 
   return (
     <>
-      <PonukaAkcii nazov={`Ďalšie akcie – ${aktivny.nazov}`} polozky={polozky} rz="ponuka-kroku" />
+      <PonukaAkcii nazov={`Ďalšie akcie – ${katalog.nazov}`} polozky={polozky} rz="ponuka-kroku" />
       {dialog === 'zostava' && <DialogUlozitZostavu krok={aktivny.nazov} polozkyKroku={polozkyKroku} polozkyModulu={polozkyModulu} onZavri={zavri} />}
       {dialog === 'pridat-sekciu' && (
         <DialogNazvuSekcie
           nadpis="Pridať sekciu"
-          popis="Nová sekcia bude ďalším krokom tohto konfigurátora."
+          popis="Nová sekcia bude ďalšou záložkou tohto konfigurátora."
           tlacidlo="Pridať sekciu"
           onZavri={zavri}
           onUloz={(nazov) => {

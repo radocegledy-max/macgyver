@@ -14,7 +14,7 @@ import { ItemDetail } from '../ItemDetail'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { oznamCitacke } from '../oznamenie'
 import { useDataVyberu } from './DataVyberu'
-import type { SpolocneKariet } from './KartyVyberu'
+import type { SpolocneTabulky } from './TabulkaPoloziek'
 import { useAkcieVyberu } from './useAkcieVyberu'
 
 /**
@@ -64,13 +64,14 @@ function UlozitDoCennika({ polozka, maCenu }: { polozka: Polozka; maCenu: boolea
 }
 
 /**
- * Podrobnosti vybranej položky v dialógu (tiché „Upraviť“ na karte): doterajší detail riadku – režim ceny, údaje,
+ * Podrobnosti vybranej položky v dialógu (tiché „Upraviť“ – ceruzka – na konci riadku tabuľky položiek): doterajší
+ * detail riadku – režim ceny, údaje,
  * miestnosť, poznámka, väzba na výmeru, presun do sekcie a „Odobrať z ponuky“; dole „Pridať ďalšiu“ (tá istá
  * položka cenníka ešte raz, napr. do inej miestnosti) a pri položke mimo cenníka „Uložiť do cenníka“. Iba na čítanie
- * (Čitateľ, odoslaná verzia) bez úprav. Dialóg patrí položke (`detail`), nie karte – ostane otvorený aj po presune
+ * (Čitateľ, odoslaná verzia) bez úprav. Dialóg patrí položke (`detail`), nie riadku – ostane otvorený aj po presune
  * do iného kroku.
  */
-export function DialogPodrobnosti({ spolocne }: { spolocne: SpolocneKariet }) {
+export function DialogPodrobnosti({ spolocne }: { spolocne: SpolocneTabulky }) {
   const { kod, detail, prepniDetail, upravy, kroky } = useKonfigurator()
   const data = useDataVyberu()
   const akcie = useAkcieVyberu()

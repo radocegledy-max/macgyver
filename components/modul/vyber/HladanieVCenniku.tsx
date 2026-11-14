@@ -10,16 +10,17 @@ import { hladajVKrokoch, sekciaPredKrokom, type KrokVyberu } from '@/lib/konfigu
 import { useRozpocet } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDataVyberu } from './DataVyberu'
-import { KartaCennika, MRIEZKA_KARIET, type SpolocneKariet } from './KartyVyberu'
+import { TabulkaPoloziek, type SpolocneTabulky } from './TabulkaPoloziek'
 
 const PRAZDNE: readonly Polozka[] = []
 
 /**
- * „Hľadať v celom cenníku“ (tiché tlačidlo pod kartami): dialóg s hľadaním naprieč všetkými krokmi tohto konfigurátora
- * (názov, kód, výrobca, kód produktu, popis, typ) a filtrom dodávateľa. Výsledky sú karty po krokoch s názvom kroku;
- * „Pridať“ pridá položku do jej kroku (sekcia vznikne pri prvom výbere) a karta ostane v dialógu vybraná so stepperom.
+ * „Hľadať v celom cenníku“ (tiché tlačidlo v päte tabuľky položiek): dialóg s hľadaním naprieč všetkými sekciami
+ * tohto konfigurátora (názov, kód, výrobca, kód produktu, popis, typ) a filtrom dodávateľa. Výsledky sú tabuľky
+ * položiek po sekciách (nadpis = sekcia); zaškrtnutie alebo „+ Pridať“ pridá položku do jej sekcie (sekcia vznikne pri
+ * prvom výbere) a riadok ostane v dialógu vybraný s poľom množstva.
  */
-export function HladanieVCenniku({ onZavri, spolocne }: { onZavri: () => void; spolocne: SpolocneKariet }) {
+export function HladanieVCenniku({ onZavri, spolocne }: { onZavri: () => void; spolocne: SpolocneTabulky }) {
   const { kod, katalog, kroky, interne } = useKonfigurator()
   const data = useDataVyberu()
   const polozky = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.polozky ?? PRAZDNE)
@@ -38,7 +39,7 @@ export function HladanieVCenniku({ onZavri, spolocne }: { onZavri: () => void; s
       otvoreny
       onZavri={onZavri}
       nadpis="Hľadať v celom cenníku"
-      popis={`Vo všetkých krokoch konfigurátora ${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}.`}
+      popis={`Vo všetkých sekciách konfigurátora ${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}.`}
       sirka="siroky"
       rz="hladanie-cennika"
     >
@@ -72,14 +73,11 @@ export function HladanieVCenniku({ onZavri, spolocne }: { onZavri: () => void; s
       </p>
       {vysledky.map((s) => (
         <section key={s.krok.id} aria-labelledby={`${id}-${s.krok.id}`} className="mt-5">
-          <h3 id={`${id}-${s.krok.id}`} className="mb-2.5 text-sm font-semibold text-ink-2">
-            Krok {kroky.indexOf(s.krok) + 1} · {s.krok.nazov}
+          <h3 id={`${id}-${s.krok.id}`} className="mb-2 stitok-stlpca text-ink-2">
+            {s.krok.nazov}
+            <span className="sr-only"> – sekcia {kroky.indexOf(s.krok) + 1}</span>
           </h3>
-          <ul className={MRIEZKA_KARIET}>
-            {s.karty.map((k) => (
-              <KartaCennika key={k.polozka.id} karta={k} ciel={ciel(s.krok)} spolocne={spolocne} uroven={4} nahlad={nahlad} interne={interne} />
-            ))}
-          </ul>
+          <TabulkaPoloziek nazov={`Výsledky – ${s.krok.nazov}`} karty={s.karty} ciel={ciel(s.krok)} spolocne={spolocne} nahlad={nahlad} interne={interne} />
         </section>
       ))}
     </Dialog>

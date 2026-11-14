@@ -35,7 +35,7 @@ import { useDataVyberu } from './vyber/DataVyberu'
 
 export type { Pohlad }
 
-/** Tlačidlo, ktoré otvára detail položky (⋯ v Tabuľke, „Upraviť“ na karte) – sem sa vráti focus po Esc. */
+/** Tlačidlo, ktoré otvára detail položky (⋯ v Tabuľke, ceruzka „Upraviť“ v riadku skladania) – sem sa vráti focus po Esc. */
 export const ATRIBUT_TLACIDLA_DETAILU = 'data-detail-tlacidlo'
 
 /** kam po skoku na položku: pole riadku, `predmet` = názov novej položky, `vymery` = otvorený výber „z výmery“, null = nikam */
@@ -61,9 +61,10 @@ export type HodnotaKonfiguratora = {
   aktivny: KrokVyberu
   /**
    * Prejde na krok alebo pohľad tohto konfigurátora bez načítania stránky (adresa sa zapíše ako nový záznam histórie,
-   * `nahradit` = nahradí ho). Nový krok sa ukáže od začiatku a focus ide na jeho nadpis.
+   * `nahradit` = nahradí ho). Nový krok sa ukáže od začiatku a focus ide na nadpis obrazovky; `bezFokusu` = focus
+   * ostane, kde je (záložka sekcie, na ktorú sa kliklo).
    */
-  prejdi: (ciel: { index?: number; pohlad?: Pohlad }, moznosti?: { nahradit?: boolean }) => void
+  prejdi: (ciel: { index?: number; pohlad?: Pohlad }, moznosti?: { nahradit?: boolean; bezFokusu?: boolean }) => void
   /** id zostavy s otvoreným panelom (aj po návrate z Výmer zákazky); null = zatvorený */
   zostava: string | null
   nastavZostavu: (id: string | null) => void
@@ -77,7 +78,7 @@ export type HodnotaKonfiguratora = {
   otvorene: ReadonlySet<string>
   /** prepne sekciu Tabuľky (vracia, či je otvorená) */
   prepniSekciu: (sekciaId: string) => boolean
-  /** id položky s otvorenými Podrobnosťami (dialóg na karte / detail riadku v Tabuľke) */
+  /** id položky s otvorenými Podrobnosťami (dialóg v skladaní / detail riadku v Tabuľke) */
   detail: string | null
   prepniDetail: (id: string) => boolean
   /** výmera zvýraznená čipom v Tabuľke – riadky naviazané na ňu (aj cez odvodenú) sú zvýraznené */
@@ -92,7 +93,7 @@ export type HodnotaKonfiguratora = {
   /** nová prázdna položka na konci sekcie (akcia palety, „Pridať položku“ v Tabuľke) */
   pridajPolozku: (sekciaId: string) => void
   /**
-   * Skok na položku: otvorí jej krok (v Tabuľke sekciu), odroluje a zvýrazní kartu / riadok; `fokus` = aj focus do
+   * Skok na položku: otvorí jej krok (v Tabuľke sekciu), odroluje a zvýrazní riadok; `fokus` = aj focus do
    * Nákup / MJ (otvorí Podrobnosti); `nova` = položka pridaná inak (návrh asistenta) – Podrobnosti ukážu pole Položka
    */
   skocNaPolozku: (id: string, moznosti?: { fokus?: boolean; nova?: boolean }) => void
@@ -102,7 +103,7 @@ export type HodnotaKonfiguratora = {
   dalsiaSUpozornenim: (moznosti?: { odZaciatku?: boolean }) => void
   /** ďalšia položka bez množstva – focus do Množstva */
   dalsiaBezMnozstva: () => void
-  /** koreň obsahu konfigurátora (karty, riadky, dialógy) */
+  /** koreň obsahu konfigurátora (riadky, dialógy) */
   korenRef: RefObject<HTMLDivElement | null>
 }
 
@@ -205,7 +206,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
   }, [prevzatia])
 
   const prejdi = useCallback(
-    (ciel: { index?: number; pohlad?: Pohlad }, { nahradit = false }: { nahradit?: boolean } = {}) => {
+    (ciel: { index?: number; pohlad?: Pohlad }, { nahradit = false, bezFokusu = false }: { nahradit?: boolean; bezFokusu?: boolean } = {}) => {
       flushSync(() => {
         setStav((s) => {
           const i = ciel.index ?? s.index
@@ -214,9 +215,9 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
         })
         setDetail(null)
       })
-      // nový krok od začiatku, focus na jeho nadpis (čítačka ho prečíta)
+      // nový krok od začiatku, focus na nadpis obrazovky (čítačka ho prečíta aj s názvom sekcie)
       window.scrollTo({ top: 0, behavior: 'auto' })
-      document.querySelector<HTMLElement>(SEL_NADPISU)?.focus({ preventScroll: true })
+      if (!bezFokusu) document.querySelector<HTMLElement>(SEL_NADPISU)?.focus({ preventScroll: true })
     },
     [],
   )
@@ -260,11 +261,14 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
   )
 
   // ---------------------------------------------------------------------------------------------- skoky
-  /** Zvýraznenie karty / riadku po skoku: obrys 2 px akcentom na 1 100 ms (bez „pulznutia“ – Koncept 3 §2). */
+  /**
+   * Zvýraznenie riadku po skoku: obrys 2 px akcentom vo vnútri riadku (box tabuľky ho neoreže) na 1 100 ms (bez
+   * „pulznutia“ – Vzhľad B §2).
+   */
   const blikni = useCallback(
     (prvok: HTMLElement) => {
       prvok.style.outline = '2px solid var(--color-accent)'
-      prvok.style.outlineOffset = '2px'
+      prvok.style.outlineOffset = '-2px'
       neskor(() => {
         prvok.style.outline = ''
         prvok.style.outlineOffset = ''
@@ -288,8 +292,8 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       const koren = korenRef.current
       const riadok = koren?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
       if (!koren || !riadok) return
-      // na karte sa zvýrazní celá karta, v Tabuľke riadok
-      const ciel = riadok.closest<HTMLElement>('[data-karta], [data-karta-mimo]') ?? riadok
+      // zvýrazní sa celý riadok položky (v skladaní `rowgroup` tabuľky položiek, v Tabuľke riadok mriežky)
+      const ciel = riadok
       try {
         ciel.scrollIntoView({ block: 'center', behavior: jeObmedzenyPohyb() ? 'auto' : 'smooth' })
       } catch {
@@ -298,7 +302,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       blikni(ciel)
       if (fokus === null) return
       if (fokus === 'vymery') {
-        // návrat z Výmer zákazky: výber „z výmery“ otvorený, focus na prvej výmere (inak na tlačidle)
+        // návrat z Výmer zákazky: výber „z výmery“ pod riadkom otvorený, focus na prvej výmere (inak na štítku)
         const tlacidlo = riadok.querySelector<HTMLElement>('[data-rz="z-vymery"]')
         if (tlacidlo && tlacidlo.getAttribute('aria-expanded') !== 'true') flushSync(() => tlacidlo.click())
         ;(riadok.querySelector<HTMLElement>('[data-rz="vymery-polozky"] button') ?? tlacidlo)?.focus({ preventScroll: true })
@@ -306,7 +310,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       }
       const kluc = fokus === 'nakup' ? `c:${id}` : fokus === 'mnozstvo' ? `q:${id}` : `pr:${id}`
       let pole = viditelnePole(koren, kluc)
-      // Nákup / MJ a názov sú v Podrobnostiach (na karte dialóg, v Tabuľke pod 1 280 px detail riadku)
+      // Nákup / MJ a názov sú v Podrobnostiach (v skladaní dialóg, v Tabuľke pod 1 024 px detail riadku)
       if (!pole && fokus !== 'mnozstvo') {
         flushSync(() => setDetail(id))
         pole = viditelnePole(koren, kluc)
@@ -394,7 +398,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
     [detail],
   )
 
-  // Esc zavrie detail riadku v Tabuľke (na karte sú Podrobnosti dialóg s vlastným Esc); ak bol focus v detaile,
+  // Esc zavrie detail riadku v Tabuľke (v skladaní sú Podrobnosti dialóg s vlastným Esc); ak bol focus v detaile,
   // vráti sa na ⋯ riadku – inak by zanikol s detailom a ostal na <body>
   useEsc(detail !== null && pohlad === 'tabulka', PRIORITA_ESC.detail, () => {
     const riadok = detail === null ? null : korenRef.current?.querySelector(`[data-row="${CSS.escape(detail)}"]`)

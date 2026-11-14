@@ -152,6 +152,16 @@ export function suhrnKroku(krok: Pick<KrokVyberu, 'sekciaId'>, vm: Pick<Vysledok
   return { pocet: s.pocetPoloziek, predaj: s.predaj.zaokruhlene, bezCeny: s.bezCeny, bezMnozstva: s.bezMnozstva }
 }
 
+/**
+ * Sekcie zákazky s nálezom (bodka upozornenia na záložke sekcie): sekcia, v ktorej má niektorá položka upozornenie
+ * enginu – bez ceny, bez množstva, mimo súčtu, prirážka pod minimom, chyba väzby (to isté, čo asistent ukazuje
+ * v zozname upozornení po položkách).
+ */
+export function sekcieSNalezom(vm: Pick<VysledokModulu, 'sekcie' | 'upozornenia'>): Set<string> {
+  const polozky = new Set(vm.upozornenia.flatMap((u) => (u.polozkaId ? [u.polozkaId] : [])))
+  return new Set(vm.sekcie.filter((s) => s.polozky.some((id) => polozky.has(id))).map((s) => s.sekciaId))
+}
+
 /** Stav kroku na zobrazenie: prázdna, vybrané, upozornenie (bez ceny alebo bez množstva). */
 export function stavKroku(s: SuhrnKroku): 'prazdna' | 'vybrane' | 'upozornenie' {
   if (s.bezCeny > 0 || s.bezMnozstva > 0) return 'upozornenie'
