@@ -274,7 +274,7 @@ test.describe('rozloženie', () => {
     // tabuľka v boxe (rámik, polomer 12 px) so štítkami stĺpcov verzálkami; filtre v jednom rade (spodky zarovnané)
     const tabulka = page.getByRole('table', { name: 'Dodávatelia' })
     expect(await page.getByRole('region', { name: 'Tabuľka dodávateľov' }).locator('..').evaluate((el) => getComputedStyle(el).borderRadius)).toBe('12px')
-    expect(await tabulka.getByRole('columnheader', { name: 'Stav' }).evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase')
+    expect(await tabulka.getByRole('columnheader', { name: 'Dodávateľ' }).evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase')
     const [hladanie, vyber] = await Promise.all([filtre.getByRole('searchbox').boundingBox(), filtre.getByLabel('Stav dodávateľa').boundingBox()])
     if (hladanie && vyber && Math.abs(hladanie.x - vyber.x) > 1) expect(Math.round(hladanie.y + hladanie.height)).toBe(Math.round(vyber.y + vyber.height))
 

@@ -365,7 +365,7 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
       </TichyBlok>
       {ukaz && dodavatelia.length > 0 && (
         <div id={`${id}-rabaty`} data-rz="rabaty-dodavatelov" className={STLPEC}>
-          <BoxTabulky nazov="Tabuľka rabatov dodávateľov" minSirka={400} className="mt-3">
+          <BoxTabulky nazov="Tabuľka rabatov dodávateľov" minSirka={340} className="mt-3">
             <table className={TABULKA.tabulka} aria-label="Rabaty dodávateľov">
               <thead>
                 <tr>
@@ -373,7 +373,7 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
                     Dodávateľ
                   </th>
                   <th scope="col" className={cx(TABULKA.hlavicka, 'text-right')}>
-                    Položky v cenníku
+                    Položky <span className="max-md:sr-only">v cenníku</span>
                   </th>
                   <th scope="col" className={cx(TABULKA.hlavicka, 'w-36 text-right')}>
                     Rabat

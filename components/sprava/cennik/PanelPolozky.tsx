@@ -434,10 +434,10 @@ function UdajeNaCitanie({ p }: { p: PolozkaCennika }) {
       <h3 id={`${id}-u`} className={NADPIS_BLOKU}>
         Údaje položky
       </h3>
-      <dl className="mt-2.5 grid gap-x-4 overflow-hidden rounded-card bg-card px-3.5 ramik sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <dl className="mt-2.5 grid overflow-hidden rounded-card bg-card px-3.5 ramik sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {riadky.map(([k, v], i) => (
           <div key={k} className="contents">
-            <dt className={cx('pt-2.5 text-[13px] font-medium text-ink-2 sm:py-2.5', i > 0 && 'border-t border-line-2')}>{k}</dt>
+            <dt className={cx('pt-2.5 text-[13px] font-medium text-ink-2 sm:py-2.5 sm:pr-4', i > 0 && 'border-t border-line-2')}>{k}</dt>
             <dd className={cx('whitespace-pre-line pb-2.5 font-semibold sm:py-2.5', i > 0 && 'sm:border-t sm:border-line-2')}>{v}</dd>
           </div>
         ))}
