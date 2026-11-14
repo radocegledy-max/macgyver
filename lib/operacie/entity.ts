@@ -4,14 +4,17 @@
  */
 import type { Operacia } from './typy'
 
-/** Kľúč entity: „polozka:<id>“, „sekcia:<id>“, „vymera:<kód>“, „modul:<kód>“ alebo „rozpocet“. */
+/** Kľúč entity: „polozka:<id>“, „sekcia:<id>“, „vymera:<kód>“, „miestnost:<kód>“, „modul:<kód>“ alebo „rozpocet“. */
 export type KlucEntity = string
 
-export type TypEntity = 'polozka' | 'sekcia' | 'vymera' | 'modul' | 'rozpocet'
+export type TypEntity = 'polozka' | 'sekcia' | 'vymera' | 'miestnost' | 'modul' | 'rozpocet'
 
 export const klucPolozky = (id: string): KlucEntity => `polozka:${id}`
 export const klucSekcie = (id: string): KlucEntity => `sekcia:${id}`
 export const klucVymery = (kod: string): KlucEntity => `vymera:${kod}`
+/** Miestnosť verzie (kód je vo verzii jedinečný a pri kópii verzie sa nemení). */
+export const klucMiestnosti = (kod: string): KlucEntity => `miestnost:${kod}`
+/** Modul – aj voľby dynamického konfigurátora (`konfig.nastav`) sú v riadku modulu. */
 export const klucModulu = (kod: string): KlucEntity => `modul:${kod}`
 export const KLUC_ROZPOCTU: KlucEntity = 'rozpocet'
 
@@ -42,9 +45,15 @@ export function klucOperacie(op: Operacia): KlucEntity {
     case 'vymera.odstran':
       return klucVymery(op.kod)
     case 'modul.uprav':
+    case 'konfig.nastav':
       return klucModulu(op.modul)
     case 'rozpocet.uprav':
       return KLUC_ROZPOCTU
+    case 'miestnost.pridaj':
+      return klucMiestnosti(op.miestnost.kod)
+    case 'miestnost.uprav':
+    case 'miestnost.odstran':
+      return klucMiestnosti(op.kod)
   }
 }
 

@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
+import { konfiguratorDefinicia } from './konfigurator.ts'
 import type { PlatbaModuluJson, TerminModuluJson } from './rozpocet.ts'
-import { casovaPeciatka, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+import { casovaPeciatka, mnozstvo, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 
 /**
  * Číselníky a nastavenia konfigurátorov (časť Správa, docs/KONCEPT-2.md §4). Zapisuje iba Admin cez lib/sprava,
@@ -50,7 +51,10 @@ export const sablonaSekcie = pgTable(
   ],
 )
 
-/** Šablóna miestnosti (kód 1.01 … a názov, napr. Chodba) – ponuka miestností pre zákazky. */
+/**
+ * Šablóna miestnosti (kód a názov, napr. Chodba) – čipy miestností v kroku 2: predvolené rozmery, dvere, okná, značky
+ * („mokra“, „kupelna“ …, podľa nich dynamický konfigurátor vyberá predvolené miestnosti) a „v novej zákazke“.
+ */
 export const sablonaMiestnosti = pgTable(
   'sablona_miestnosti',
   {
@@ -59,6 +63,14 @@ export const sablonaMiestnosti = pgTable(
     nazov: textPrazdny('nazov'),
     poradie: integer('poradie').notNull().default(0),
     aktivna: boolean('aktivna').notNull().default(true),
+    /** predvolená dĺžka a šírka v m; `null` = bez rozmeru */
+    dlzka: mnozstvo('dlzka'),
+    sirka: mnozstvo('sirka'),
+    dvere: integer('dvere').notNull().default(1),
+    okna: integer('okna').notNull().default(0),
+    znacky: text('znacky').array().notNull().default(sql`'{}'::text[]`),
+    /** nová prázdna zákazka dostane túto miestnosť (predvolene nie) */
+    vNovejZakazke: boolean('v_novej_zakazke').notNull().default(false),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
@@ -103,6 +115,8 @@ export const nastavenieModulu = pgTable(
       .default({ rezim: 'dohoda', od: null, do: null, text: '' }),
     /** Platobné podmienky novej zákazky (splátky ako `modul.platby`; súčet podielov 1 alebo prázdne). */
     predvolenePlatby: jsonb('predvolene_platby').$type<PlatbaModuluJson[]>().notNull().default([]),
+    /** Aktívna revízia definície dynamického konfigurátora pre nové použitie; `null` = konfigurátor bez definície (tabuľka). */
+    definiciaId: uuid('definicia_id').references(() => konfiguratorDefinicia.id, { onDelete: 'restrict' }),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),

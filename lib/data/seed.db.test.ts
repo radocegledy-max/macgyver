@@ -147,6 +147,8 @@ describe('presnosť čísel cez databázu', () => {
       sadzbaDph: '0.23',
       prenesenieDanovejPovinnosti: false,
       vymery: [{ kod: 'steny', nazov: 'Plocha stien', mj: 'm2', poradie: 1.5, hodnota: '33.155', vyraz: null }],
+      miestnosti: [],
+      vypocetMiestnosti: { plochaDveri: '1.6', plochaOkna: '1.8', sirkaDveri: '0.8', vyskaDveri: '2', vyskaMiestnosti: '2.6' },
       moduly: [
         {
           kod: 'stavba-praca',
@@ -157,12 +159,13 @@ describe('presnosť čísel cez databázu', () => {
           prirazka: '0.2143587421',
           sekcie: [{ id: 's', nazov: 'Sekcia', poradie: 1 }],
           polozky: [
-            { id: 'a', sekciaId: 's', poradie: 1, predmet: 'A', mj: 'm2', vykres: '', dodavatel: '', poznamka: '', internaPoznamka: '', mnozstvo: '33.155', vazba: 'steny', vazbaPrerusena: false, nakupMj: '6.4930', rezim: 'inherit' as const, vlastnaPrirazka: null, pevnaCena: null, cennikovaCena: null, rabat: null, zapocitana: true, udaje: { miestnost: '1.01' }, katalogPolozkaId: null },
-            { id: 'b', sekciaId: 's', poradie: 1.25, predmet: 'B', mj: 'ks', vykres: 'V-1', dodavatel: '', poznamka: '', internaPoznamka: '', mnozstvo: '0', vazba: null, vazbaPrerusena: false, nakupMj: null, rezim: 'own' as const, vlastnaPrirazka: '0.38', pevnaCena: null, cennikovaCena: null, rabat: null, zapocitana: false, udaje: {}, katalogPolozkaId: null },
+            { id: 'a', sekciaId: 's', poradie: 1, predmet: 'A', mj: 'm2', vykres: '', dodavatel: '', poznamka: '', internaPoznamka: '', mnozstvo: '33.155', vazba: 'steny', vazbaPrerusena: false, nakupMj: '6.4930', rezim: 'inherit' as const, vlastnaPrirazka: null, pevnaCena: null, cennikovaCena: null, rabat: null, zapocitana: true, udaje: { miestnost: '1.01' }, katalogPolozkaId: null, konfigKluc: null },
+            { id: 'b', sekciaId: 's', poradie: 1.25, predmet: 'B', mj: 'ks', vykres: 'V-1', dodavatel: '', poznamka: '', internaPoznamka: '', mnozstvo: '0', vazba: null, vazbaPrerusena: false, nakupMj: null, rezim: 'own' as const, vlastnaPrirazka: '0.38', pevnaCena: null, cennikovaCena: null, rabat: null, zapocitana: false, udaje: {}, katalogPolozkaId: null, konfigKluc: null },
           ],
           poznamky: [],
           termin: { rezim: 'dohoda' as const, od: null, do: null, text: 'cca. 5 týždňov' },
           platby: [{ podiel: '0.5', udalost: 'po podpise ZoD' }, { podiel: '0.5', udalost: 'po ukončení' }],
+          konfig: null,
         },
       ],
     }

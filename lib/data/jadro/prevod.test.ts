@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { importujExcel, vytvorVzorovuZakazku } from '@/lib/import'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import type { ModulRiadok, PolozkaRiadok, SekciaRiadok, VymeraRiadok } from '@/lib/db/typy'
+import type { MiestnostRiadok, ModulRiadok, PolozkaRiadok, SekciaRiadok, VymeraRiadok } from '@/lib/db/typy'
 import { citajSubor } from '@/lib/testy/data'
 import { novaPolozka, novyModul, novyRozpocet } from '@/lib/testy/tvorba'
 import {
@@ -16,6 +16,9 @@ import {
   type RiadkyNaZapis,
   type RiadkyVerzie,
 } from './prevod'
+
+/** Konštanty výpočtu plôch ako z jsonb (iné poradie kľúčov – prevod ich ustáli). */
+const VYPOCET_DB = { vyskaMiestnosti: '2.60', plochaDveri: '1.6', plochaOkna: '1.8', sirkaDveri: '0.8', vyskaDveri: '2' }
 
 /** Riadky na zápis → riadky ako z DB (doplní stĺpce, ktoré dopĺňa databáza; numeric s pevnými desatinnými miestami). */
 function akoZDb(riadky: RiadkyNaZapis): RiadkyVerzie {
@@ -36,6 +39,9 @@ function akoZDb(riadky: RiadkyNaZapis): RiadkyVerzie {
         }) as PolozkaRiadok,
     ),
     vymery: riadky.vymery.map((v) => ({ ...sledovanie, miestnostId: null, ...v, hodnota: pevne(v.hodnota, 3) }) as VymeraRiadok),
+    miestnosti: riadky.miestnosti.map(
+      (m) => ({ ...sledovanie, plocha: null, ...m, dlzka: pevne(m.dlzka, 3), sirka: pevne(m.sirka, 3), vyska: pevne(m.vyska, 3) }) as MiestnostRiadok,
+    ),
   }
 }
 
@@ -104,7 +110,7 @@ describe('prevod doména ↔ riadky', () => {
     expect(polozkaA).toMatchObject({ nakupMj: '6.493', mnozstvo: '0' })
     expect(riadky.moduly[0]?.prirazka).toBe('0.2143587421')
 
-    const z = rozpocetZRiadkov({ sadzbaDph: '0.2300', prenesenieDanovejPovinnosti: false, verziaRiadku: 1 }, akoZDb(riadky))
+    const z = rozpocetZRiadkov({ sadzbaDph: '0.2300', prenesenieDanovejPovinnosti: false, verziaRiadku: 1, vypocetMiestnosti: VYPOCET_DB }, akoZDb(riadky))
     const spat = spatNaIdDomeny(z, riadky)
     const ocakavany = structuredClone(rozpocet)
     // poradie položiek: sekcia (s1, s2), potom kľúč triedenia
@@ -135,7 +141,7 @@ describe('prevod doména ↔ riadky', () => {
       moduly: [novyModul({ polozky: [novaPolozka()] })],
     })
     const riadky = akoZDb(riadkyZRozpoctu(r, 'v'))
-    const verzie = verzieRiadkovZRiadkov({ sadzbaDph: '0.23', prenesenieDanovejPovinnosti: false, verziaRiadku: 7 }, riadky)
+    const verzie = verzieRiadkovZRiadkov({ sadzbaDph: '0.23', prenesenieDanovejPovinnosti: false, verziaRiadku: 7, vypocetMiestnosti: VYPOCET_DB }, riadky)
     expect(Object.keys(verzie).sort()).toEqual(
       ['rozpocet', 'modul:m1', 'vymera:steny', `polozka:${riadky.polozky[0]?.id}`, `sekcia:${riadky.sekcie[0]?.id}`, `sekcia:${riadky.sekcie[1]?.id}`].sort(),
     )
@@ -152,7 +158,7 @@ describe('vzorová zákazka: prevod tam a späť bez straty', () => {
   it('všetkých 365 položiek, poradie, väzby a čísla ostanú', () => {
     const riadky = riadkyZRozpoctu(vzor, 'v')
     expect(riadky.polozky).toHaveLength(365)
-    const z = spatNaIdDomeny(rozpocetZRiadkov({ sadzbaDph: '0.2300', prenesenieDanovejPovinnosti: false, verziaRiadku: 1 }, akoZDb(riadky)), riadky)
+    const z = spatNaIdDomeny(rozpocetZRiadkov({ sadzbaDph: '0.2300', prenesenieDanovejPovinnosti: false, verziaRiadku: 1, vypocetMiestnosti: VYPOCET_DB }, akoZDb(riadky)), riadky)
     expect(z).toEqual(vzor)
   })
 })

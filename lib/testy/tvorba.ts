@@ -2,6 +2,7 @@
  * Tvorba malých testovacích objektov (iba pre testy).
  */
 import type { Modul, Polozka, Rozpocet } from '@/lib/kalkulacia'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 
 export function novaPolozka(zmena: Partial<Polozka> = {}): Polozka {
   return {
@@ -26,6 +27,7 @@ export function novaPolozka(zmena: Partial<Polozka> = {}): Polozka {
     zapocitana: true,
     udaje: {},
     katalogPolozkaId: null,
+    konfigKluc: null,
     ...zmena,
   }
 }
@@ -46,10 +48,19 @@ export function novyModul(zmena: Partial<Modul> = {}): Modul {
     poznamky: [],
     termin: { rezim: 'dohoda', od: null, do: null, text: '' },
     platby: [{ podiel: '1', udalost: 'po podpise ZoD' }],
+    konfig: null,
     ...zmena,
   }
 }
 
 export function novyRozpocet(zmena: Partial<Rozpocet> = {}): Rozpocet {
-  return { sadzbaDph: '0.23', prenesenieDanovejPovinnosti: false, vymery: [], moduly: [], ...zmena }
+  return {
+    sadzbaDph: '0.23',
+    prenesenieDanovejPovinnosti: false,
+    vymery: [],
+    miestnosti: [],
+    vypocetMiestnosti: { ...VYCHODZI_VYPOCET_MIESTNOSTI },
+    moduly: [],
+    ...zmena,
+  }
 }

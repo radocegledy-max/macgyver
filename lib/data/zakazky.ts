@@ -58,7 +58,7 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
       // odznak „N z M bez upozornení“ rátá aj „prirážku pod minimom“ z Nastavení (ako rozcestník)
       const minimalnaPrirazka = await minimalnaPrirazkaDb(tx)
       return zakazky.map(({ zakazka, klient, verzia, pocetVerzii, zmena }) => {
-        const prazdne = { moduly: [], sekcie: [], polozky: [], vymery: [] }
+        const prazdne = { moduly: [], sekcie: [], polozky: [], vymery: [], miestnosti: [] }
         const sumy: SumyZakazky | null = verzia
           ? sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(verzia, riadky.get(verzia.id) ?? prazdne), { minimalnaPrirazka }))
           : null

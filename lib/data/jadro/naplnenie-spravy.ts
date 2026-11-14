@@ -143,7 +143,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
-    const vzor = verzia ? rozpocetZRiadkov(verzia, (await nacitajRiadkyVerzii(tx, [verzia.id])).get(verzia.id) ?? { moduly: [], sekcie: [], polozky: [], vymery: [] }) : null
+    const vzor = verzia ? rozpocetZRiadkov(verzia, (await nacitajRiadkyVerzii(tx, [verzia.id])).get(verzia.id) ?? { moduly: [], sekcie: [], polozky: [], vymery: [], miestnosti: [] }) : null
     vysledok.vzor = vzor !== null
 
     if (verzia && vzor) {

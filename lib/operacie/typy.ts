@@ -3,7 +3,8 @@
  */
 import type { z } from '@/lib/zod'
 
-import type { Modul, Platba, Polozka, Rozpocet, Sekcia, Termin, Vymera } from '@/lib/kalkulacia'
+import type { Miestnost, Modul, Platba, Polozka, Rozpocet, Sekcia, Termin, VypocetMiestnosti, Vymera } from '@/lib/kalkulacia'
+import type { KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 
 import type {
   modulSchema,
@@ -15,6 +16,7 @@ import type {
   terminSchema,
   vymeraSchema,
 } from './schemy'
+import type { konfigModuluSchema, miestnostSchema, vypocetMiestnostiSchema } from './schemy-konfiguratora'
 
 export type Operacia = z.infer<typeof operaciaSchema>
 export type TypOperacie = Operacia['typ']
@@ -27,6 +29,9 @@ export type NovaPolozka = OperaciaTypu<'polozka.pridaj'>['polozka']
 export type ZmenyVymery = OperaciaTypu<'vymera.uprav'>['zmeny']
 export type ZmenyModulu = OperaciaTypu<'modul.uprav'>['zmeny']
 export type ZmenyRozpoctu = OperaciaTypu<'rozpocet.uprav'>['zmeny']
+export type ZmenyMiestnosti = OperaciaTypu<'miestnost.uprav'>['zmeny']
+/** Nová miestnosť v `miestnost.pridaj` (bez poradia – určuje ho umiestnenie). */
+export type NovaMiestnost = OperaciaTypu<'miestnost.pridaj'>['miestnost']
 
 export type KodChybyOperacie =
   /** operácia nezodpovedá schéme (typ, pole, číslo …) */
@@ -78,4 +83,7 @@ export type KontrolaSchem = [
   Over<Rovnake<z.infer<typeof vymeraSchema>, Vymera>>,
   Over<Rovnake<z.infer<typeof modulSchema>, Modul>>,
   Over<Rovnake<z.infer<typeof rozpocetSchema>, Rozpocet>>,
+  Over<Rovnake<z.infer<typeof miestnostSchema>, Miestnost>>,
+  Over<Rovnake<z.infer<typeof vypocetMiestnostiSchema>, VypocetMiestnosti>>,
+  Over<Rovnake<z.infer<typeof konfigModuluSchema>, KonfigModulu>>,
 ]

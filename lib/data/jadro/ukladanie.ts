@@ -12,9 +12,10 @@
  * Bez kontroly oprávnení (tú robí server action `ulozDavku`).
  */
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import type { Modul, Polozka, Rozpocet, Sekcia, Vymera } from '@/lib/kalkulacia'
+import type { Miestnost, Modul, Polozka, Rozpocet, Sekcia, Vymera } from '@/lib/kalkulacia'
+import type { KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Databaza, DbAleboTransakcia } from '@/lib/db/klient'
-import { aiNavrh, auditLog, katalogPolozka, modul, polozka, pouzivatel, sekcia, ulozenaDavka, verziaRozpoctu, vymera } from '@/lib/db/schema'
+import { aiNavrh, auditLog, katalogPolozka, miestnost, modul, polozka, pouzivatel, sekcia, ulozenaDavka, verziaRozpoctu, vymera } from '@/lib/db/schema'
 import {
   aplikujDavku,
   dotknuteEntity,
@@ -30,10 +31,13 @@ import {
   doStlpca,
   jeUuid,
   KLUC_ROZPOCTU,
+  klucMiestnosti,
   klucModulu,
   klucPolozky,
   klucSekcie,
   klucVymery,
+  konfigNaStlpce,
+  miestnostNaRiadok,
   modulNaRiadok,
   polozkaNaRiadok,
   vymeraNaRiadok,
@@ -66,11 +70,13 @@ type Entity = {
   polozky: Map<string, { p: Polozka; modul: string }>
   sekcie: Map<string, { s: Sekcia; modul: string }>
   vymery: Map<string, Vymera>
+  miestnosti: Map<string, Miestnost>
   moduly: Map<string, Modul>
 }
 
 function entity(r: Rozpocet): Entity {
-  const e: Entity = { polozky: new Map(), sekcie: new Map(), vymery: new Map(), moduly: new Map() }
+  const e: Entity = { polozky: new Map(), sekcie: new Map(), vymery: new Map(), miestnosti: new Map(), moduly: new Map() }
+  for (const m of r.miestnosti) e.miestnosti.set(m.kod, m)
   for (const m of r.moduly) {
     e.moduly.set(m.kod, m)
     for (const s of m.sekcie) e.sekcie.set(s.id, { s, modul: m.kod })
@@ -101,10 +107,13 @@ const POLIA_POLOZKY = [
   'zapocitana',
   'udaje',
   'katalogPolozkaId',
+  'konfigKluc',
 ] as const satisfies readonly (keyof Polozka)[]
 const POLIA_SEKCIE = ['nazov', 'poradie'] as const satisfies readonly (keyof Sekcia)[]
 const POLIA_VYMERY = ['nazov', 'mj', 'poradie', 'hodnota', 'vyraz'] as const satisfies readonly (keyof Vymera)[]
-const POLIA_MODULU = ['nazov', 'zapnuty', 'prirazka', 'poznamky', 'termin', 'platby'] as const satisfies readonly (keyof Modul)[]
+const POLIA_MIESTNOSTI = ['nazov', 'poradie', 'dlzka', 'sirka', 'vyska', 'dvere', 'okna', 'znacky'] as const satisfies readonly (keyof Miestnost)[]
+/** `konfig` = stĺpce `definicia_id` + `volby` (audit po dlaždiciach, `auditKonfigu`). */
+const POLIA_MODULU = ['nazov', 'zapnuty', 'prirazka', 'poznamky', 'termin', 'platby', 'konfig'] as const satisfies readonly (keyof Modul)[]
 const POLIA_ROZPOCTU = ['sadzbaDph', 'prenesenieDanovejPovinnosti'] as const satisfies readonly (keyof Rozpocet)[]
 
 function rovnake(a: unknown, b: unknown): boolean {
@@ -166,6 +175,8 @@ async function ktoZmenil(tx: DbAleboTransakcia, stav: NacitanaVerzia, kluc: Kluc
         ? riadky.sekcie.find((s) => s.id === id)
         : typ === 'vymera'
           ? riadky.vymery.find((v) => v.kod === id)
+          : typ === 'miestnost'
+            ? riadky.miestnosti.find((m) => m.kod === id)
           : typ === 'modul'
             ? riadky.moduly.find((m) => m.kod === id)
             : typ === 'rozpocet'
@@ -221,6 +232,31 @@ function auditZaznam(k: Kontext, kluc: KlucEntity, entita: string, entitaId: str
   }
 }
 
+/**
+ * Audit zmeny volieb konfigurátora po častiach (docs/KONFIGURATOR-DYNAMICKY.md §2.4), nie celý dokument: entita
+ * `konfig`, `entita_id` = `<modul>` (pole `definiciaId`) alebo `<modul>/<kľúč>`; pole `dlazdica` (stav dlaždice
+ * s výskytmi), `vlastneVolby`, `vlastnaDlazdica`, `prepisCeny`, `cena` (snímka cenníka). Hodnota je stav tej časti
+ * (null = nie je).
+ */
+function auditKonfigu(k: Kontext, kluc: KlucEntity, kod: string, stary: KonfigModulu | null, novy: KonfigModulu | null): ZaznamAuditu[] {
+  const zaznamy: ZaznamAuditu[] = []
+  const pridaj = (entitaId: string, pole: string, a: unknown, b: unknown) => {
+    if (!rovnake(a ?? null, b ?? null)) zaznamy.push(auditZaznam(k, kluc, 'konfig', entitaId, pole, a ?? null, b ?? null))
+  }
+  pridaj(kod, 'definiciaId', stary?.definiciaId, novy?.definiciaId)
+  const casti = <T,>(a: Record<string, T> | undefined, b: Record<string, T> | undefined, pole: string) => {
+    const kluce = [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].sort()
+    for (const x of kluce) pridaj(`${kod}/${x}`, pole, a?.[x], b?.[x])
+  }
+  casti(stary?.dlazdice, novy?.dlazdice, 'dlazdica')
+  casti(stary?.vlastneVolby, novy?.vlastneVolby, 'vlastneVolby')
+  const vlastne = (x: KonfigModulu | null) => (x ? Object.fromEntries(x.vlastneDlazdice.map((v) => [v.id, v])) : undefined)
+  casti(vlastne(stary), vlastne(novy), 'vlastnaDlazdica')
+  casti(stary?.prepisyCien, novy?.prepisyCien, 'prepisCeny')
+  casti(stary?.ceny, novy?.ceny, 'cena')
+  return zaznamy
+}
+
 function overPocet(zmenene: { verziaRiadku: number }[], kluc: KlucEntity): number {
   const [r] = zmenene
   if (!r) throw new SubeznaZmena(kluc)
@@ -257,6 +293,7 @@ async function zapisZmeny(k: Kontext, stare: Entity, nove: Entity, novyRozpocet:
   const riadokPolozky = new Map(stav.riadky.polozky.map((p) => [p.id, p]))
   const riadokSekcie = new Map(stav.riadky.sekcie.map((s) => [s.id, s]))
   const riadokVymery = new Map(stav.riadky.vymery.map((v) => [v.kod, v]))
+  const riadokMiestnosti = new Map(stav.riadky.miestnosti.map((m) => [m.kod, m]))
   const riadokModulu = new Map(stav.riadky.moduly.map((m) => [m.kod, m]))
   const povodneKluce = await klucePredZmazanim(k, [
     ...[...nove.sekcie.keys()].filter((id) => !stare.sekcie.has(id)),
@@ -402,7 +439,47 @@ async function zapisZmeny(k: Kontext, stare: Entity, nove: Entity, novyRozpocet:
     k.audit.push(auditZaznam(k, kluc, 'vymera', kod, null, stara, null))
   }
 
-  // 7. moduly (iba úpravy – moduly operácie nepridávajú ani nemažú)
+  // 7. miestnosti (nové pred zmenenými – kód je vo verzii jedinečný)
+  for (const [kod, m] of nove.miestnosti) {
+    const kluc = klucMiestnosti(kod)
+    const stara = stare.miestnosti.get(kod)
+    if (!stara) {
+      const [r] = await tx
+        .insert(miestnost)
+        .values(miestnostNaRiadok(m, stav.verzia.id, crypto.randomUUID(), ktoId))
+        .returning({ verziaRiadku: miestnost.verziaRiadku })
+      k.verzie[kluc] = r?.verziaRiadku ?? 1
+      k.audit.push(auditZaznam(k, kluc, 'miestnost', kod, null, null, m))
+      continue
+    }
+    const polia = zmenenePolia(stara, m, POLIA_MIESTNOSTI)
+    if (polia.length === 0) continue
+    const r = riadokMiestnosti.get(kod)
+    if (!r) throw new SubeznaZmena(kluc)
+    const novyRiadok = miestnostNaRiadok(m, stav.verzia.id, r.id, ktoId)
+    const zmenene = await tx
+      .update(miestnost)
+      .set({ ...vyber(novyRiadok, polia), zmenilId: ktoId })
+      .where(and(eq(miestnost.id, r.id), eq(miestnost.verziaRiadku, r.verziaRiadku)))
+      .returning({ verziaRiadku: miestnost.verziaRiadku })
+    k.verzie[kluc] = overPocet(zmenene, kluc)
+    for (const pole of polia) k.audit.push(auditZaznam(k, kluc, 'miestnost', kod, pole, stara[pole], m[pole]))
+  }
+  for (const [kod, stara] of stare.miestnosti) {
+    if (nove.miestnosti.has(kod)) continue
+    const kluc = klucMiestnosti(kod)
+    const r = riadokMiestnosti.get(kod)
+    if (!r) throw new SubeznaZmena(kluc)
+    const zmazane = await tx
+      .delete(miestnost)
+      .where(and(eq(miestnost.id, r.id), eq(miestnost.verziaRiadku, r.verziaRiadku)))
+      .returning({ verziaRiadku: miestnost.verziaRiadku })
+    overPocet(zmazane, kluc)
+    k.verzie[kluc] = null
+    k.audit.push(auditZaznam(k, kluc, 'miestnost', kod, null, stara, null))
+  }
+
+  // 8. moduly (iba úpravy – moduly operácie nepridávajú ani nemažú)
   for (const [kod, m] of nove.moduly) {
     const stary = stare.moduly.get(kod)
     const kluc = klucModulu(kod)
@@ -412,19 +489,21 @@ async function zapisZmeny(k: Kontext, stare: Entity, nove: Entity, novyRozpocet:
     const r = riadokModulu.get(kod)
     if (!r) throw new SubeznaZmena(kluc)
     const novyRiadok = modulNaRiadok(m, stav.verzia.id, r.id, ktoId)
+    const stlpce = polia.filter((p) => p !== 'konfig')
     const zmenene = await tx
       .update(modul)
-      .set({ ...vyber(novyRiadok, polia), zmenilId: ktoId })
+      .set({ ...vyber(novyRiadok, stlpce), ...(polia.includes('konfig') ? konfigNaStlpce(m.konfig) : {}), zmenilId: ktoId })
       .where(and(eq(modul.id, r.id), eq(modul.verziaRiadku, r.verziaRiadku)))
       .returning({ verziaRiadku: modul.verziaRiadku })
     k.verzie[kluc] = overPocet(zmenene, kluc)
-    for (const pole of polia) k.audit.push(auditZaznam(k, kluc, 'modul', kod, pole, stary[pole], m[pole]))
+    for (const pole of stlpce) k.audit.push(auditZaznam(k, kluc, 'modul', kod, pole, stary[pole], m[pole]))
+    if (polia.includes('konfig')) k.audit.push(...auditKonfigu(k, kluc, kod, stary.konfig, m.konfig))
   }
   for (const kod of stare.moduly.keys()) {
     if (!nove.moduly.has(kod)) throw new ChybaPrevodu(`Modul ${kod} sa operáciou odstrániť nedá.`)
   }
 
-  // 8. hlavička rozpočtu (DPH, prenesenie daňovej povinnosti) = riadok verzie
+  // 9. hlavička rozpočtu (DPH, prenesenie daňovej povinnosti) = riadok verzie
   const poliaRozpoctu = zmenenePolia(stav.rozpocet, novyRozpocet, POLIA_ROZPOCTU)
   if (poliaRozpoctu.length > 0) {
     const zmenene = await tx

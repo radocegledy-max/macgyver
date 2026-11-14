@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { Cislo, Modul, Polozka, RezimCeny, Rozpocet, Skupina } from '@/lib/kalkulacia'
 import { idPolozky, idSekcie } from '@/lib/import/typy'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 
 const KOREN = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -216,6 +217,7 @@ export function polozkaZMapovania(kod: string, p: PolozkaMapovania, index: numbe
     zapocitana: !p.mimoSuctuExcelu,
     udaje,
     katalogPolozkaId: null,
+    konfigKluc: null,
   }
 }
 
@@ -232,6 +234,7 @@ export function modulZMapovania(h: HarokMapovania, predvolenaPrirazka = '0.2'): 
     poznamky: (h.poznamky?.riadky ?? []).map((r) => r.text),
     termin: { rezim: 'dohoda', od: null, do: null, text: '' },
     platby: (h.platby?.riadky ?? []).map((r) => ({ podiel: r.podiel, udalost: r.udalost })),
+    konfig: null,
   }
 }
 
@@ -241,6 +244,8 @@ export function rozpocetZMapovania(): Rozpocet {
     sadzbaDph: m.zhrnutie.sadzbaDphHodnota,
     prenesenieDanovejPovinnosti: false,
     vymery: [],
+    miestnosti: [],
+    vypocetMiestnosti: { ...VYCHODZI_VYPOCET_MIESTNOSTI },
     moduly: m.harky.map((h) => modulZMapovania(h)),
   }
 }

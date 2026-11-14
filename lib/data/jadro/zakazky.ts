@@ -3,16 +3,16 @@
  * Každá funkcia beží v transakcii, ktorú dostane, a zapisuje AuditLog.
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
-import type { Cislo, Platba, Polozka, Rozpocet, Termin } from '@/lib/kalkulacia'
+import type { Cislo, Miestnost, Platba, Polozka, Rozpocet, Termin, VypocetMiestnosti } from '@/lib/kalkulacia'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import {
   auditLog,
-  miestnost,
   modul,
   nastavenia,
   nastavenieModulu,
   polozka,
   pouzivatel,
+  sablonaMiestnosti,
   sablonaSekcie,
   sekcia,
   verziaRozpoctu,
@@ -26,8 +26,8 @@ import type { VysledokImportu, ZdrojPolozky } from '@/lib/import'
 import { cisloPonukyZakazky } from '@/lib/klient/zostav'
 import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
-import { hlavickaZRozpoctu, kanonicke, riadkyZRozpoctu, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
-import { nacitajRiadkyVerzii, vlozPoKusoch, vlozRiadky } from './riadky'
+import { hlavickaZRozpoctu, kanonicke, kanonickeN, riadkyZRozpoctu, vypocetZJson, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
+import { nacitajRiadkyVerzii, vlozRiadky } from './riadky'
 import { vytvorSnimkuPonukyDb } from './snimka-ponuky'
 
 /** Pevné id vzorovej zákazky – seed ju podľa neho spozná a druhý raz nezaloží. */
@@ -123,6 +123,7 @@ function auditEntitVerzie(
     }
   }
   for (const v of rozpocet.vymery) zaznamy.push(zaznam(k, 'vymera', v.kod, v))
+  for (const m of rozpocet.miestnosti) zaznamy.push(zaznam(k, 'miestnost', m.kod, m))
   return zaznamy
 }
 
@@ -165,7 +166,7 @@ async function vlozVerziu(
   hodnoty: {
     zakazkaId: string
     cislo: number
-    rozpocet: Pick<Rozpocet, 'sadzbaDph' | 'prenesenieDanovejPovinnosti'>
+    rozpocet: Pick<Rozpocet, 'sadzbaDph' | 'prenesenieDanovejPovinnosti' | 'vypocetMiestnosti'>
     ktoId: string | null
     zdrojovaVerziaId?: string | null
     poznamka?: string
@@ -205,8 +206,15 @@ export async function doplnVykresy(tx: DbAleboTransakcia, zakazkaId: string, kto
   return vlozene.map((r) => r.kod)
 }
 
+/** Konštanty výpočtu plôch zo Správy (Nastavenia) – snímka do novej zákazky. */
+export async function vypocetZNastaveni(tx: DbAleboTransakcia): Promise<VypocetMiestnosti> {
+  const [n] = await tx.select({ v: nastavenia.vypocetMiestnosti }).from(nastavenia).where(eq(nastavenia.id, 1))
+  return vypocetZJson(n?.v)
+}
+
 /**
  * Založí zákazku s prvou verziou z `Rozpocet` (importér, prázdny rozpočet). Id domény sa premapujú na UUID.
+ * Konštanty výpočtu plôch verzie sú snímka z Nastavení v čase založenia (nie z `rozpocet.vypocetMiestnosti`).
  * Audit: zákazka, klient (bez hodnôt), verzia a každá entita verzie (pri importe aj pôvod v Exceli).
  */
 export async function zalozZakazkuSRozpoctom(
@@ -225,7 +233,8 @@ export async function zalozZakazkuSRozpoctom(
   },
 ): Promise<ZalozenaZakazka> {
   const z = await vlozZakazku(tx, vstup.udaje, vstup.ktoId, vstup.id)
-  const v = await vlozVerziu(tx, { zakazkaId: z.id, cislo: 1, rozpocet: vstup.rozpocet, ktoId: vstup.ktoId })
+  const vypocetMiestnosti = await vypocetZNastaveni(tx)
+  const v = await vlozVerziu(tx, { zakazkaId: z.id, cislo: 1, rozpocet: { ...vstup.rozpocet, vypocetMiestnosti }, ktoId: vstup.ktoId })
   const riadky = riadkyZRozpoctu(vstup.rozpocet, v.id, { ktoId: vstup.ktoId, katalog: vstup.katalog })
   await vlozRiadky(tx, riadky)
   await doplnVykresy(tx, z.id, vstup.ktoId)
@@ -256,14 +265,20 @@ export type SablonaNovejZakazky = {
   moduly: Readonly<Record<string, { zapnuty: boolean; prirazka: Cislo | null; texty?: PredvoleneTextyModulu }>>
   /** kód modulu → názvy aktívnych šablón sekcií v poradí */
   sekcie: Readonly<Record<string, readonly string[]>>
+  /**
+   * Miestnosti, ktoré dostane nová prázdna zákazka (šablóny miestností s príznakom „v novej zákazke“, v poradí;
+   * vynechané = žiadne). Kódy m1, m2 … a výšku (null = predvolená) doplní `prazdnyRozpocet`.
+   */
+  miestnosti?: readonly Omit<Miestnost, 'kod' | 'poradie' | 'vyska'>[]
 }
 
-/** Bez šablóny: všetky moduly zapnuté s prirážkou z Nastavení, bez sekcií (stav pred Správou). */
+/** Bez šablóny: všetky moduly zapnuté s prirážkou z Nastavení, bez sekcií a miestností (stav pred Správou). */
 export const BEZ_SABLONY: SablonaNovejZakazky = { moduly: {}, sekcie: {} }
 
 /**
- * Nastavenia konfigurátorov a aktívne šablóny sekcií (2 dotazy). Modul bez riadku nastavenia je nepredvybraný
- * (Koncept 3: nová prázdna zákazka začína s ničím vybraným), s prirážkou z Nastavení a bez predvolených textov.
+ * Nastavenia konfigurátorov, aktívne šablóny sekcií a miestnosti „v novej zákazke“ (3 dotazy). Modul bez riadku
+ * nastavenia je nepredvybraný (Koncept 3: nová prázdna zákazka začína s ničím vybraným), s prirážkou z Nastavení
+ * a bez predvolených textov.
  */
 export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<SablonaNovejZakazky> {
   const nastaveniaModulov = await tx.select().from(nastavenieModulu)
@@ -275,6 +290,11 @@ export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<Sabl
   const sekcie: Record<string, string[]> = {}
   for (const s of sablony) (sekcie[s.modulKod] ??= []).push(s.nazov)
   const bezRiadku = MODULY.filter((m) => !nastaveniaModulov.some((n) => n.modulKod === m.kod)).map((m) => [m.kod, { zapnuty: false, prirazka: null }] as const)
+  const miestnosti = await tx
+    .select()
+    .from(sablonaMiestnosti)
+    .where(and(eq(sablonaMiestnosti.aktivna, true), eq(sablonaMiestnosti.vNovejZakazke, true)))
+    .orderBy(asc(sablonaMiestnosti.poradie), sql`${sablonaMiestnosti.nazov} collate "sk-x-icu"`, asc(sablonaMiestnosti.kod))
   return {
     moduly: Object.fromEntries([
       ...bezRiadku,
@@ -292,6 +312,14 @@ export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<Sabl
       ]),
     ]),
     sekcie,
+    miestnosti: miestnosti.map((m) => ({
+      nazov: m.nazov.trim() || m.kod,
+      dlzka: kanonickeN(m.dlzka),
+      sirka: kanonickeN(m.sirka),
+      dvere: m.dvere,
+      okna: m.okna,
+      znacky: [...m.znacky],
+    })),
   }
 }
 
@@ -301,19 +329,38 @@ export async function sablonaNovejZakazkyDb(tx: DbAleboTransakcia): Promise<Sabl
  * sekcie šablóny sa doplnia až pri použití plánu.
  */
 export function sablonaPreSprievodcu(s: SablonaNovejZakazky): SablonaNovejZakazky {
-  return { moduly: Object.fromEntries(Object.entries(s.moduly).map(([kod, m]) => [kod, { ...m, zapnuty: true }])), sekcie: {} }
+  return {
+    moduly: Object.fromEntries(Object.entries(s.moduly).map(([kod, m]) => [kod, { ...m, zapnuty: true }])),
+    sekcie: {},
+    miestnosti: s.miestnosti,
+  }
 }
 
 /**
  * Prázdny rozpočet: 18 modulov podľa katalógu modulov, DPH z Nastavení; zapnutie, prirážka a predvolené poznámky,
  * termín a splátky modulu zo šablóny (Správa → Konfigurátory, prirážka `null` = z Nastavení), sekcie zo šablóny
- * sekcií, bez položiek.
+ * sekcií, bez položiek a bez volieb konfigurátorov; miestnosti „v novej zákazke“ zo šablóny miestností (kódy m1, m2 …).
  */
-export function prazdnyRozpocet(predvolene: { sadzbaDph: string; prirazka: string }, sablona: SablonaNovejZakazky = BEZ_SABLONY): Rozpocet {
+export function prazdnyRozpocet(
+  predvolene: { sadzbaDph: string; prirazka: string; vypocetMiestnosti?: VypocetMiestnosti },
+  sablona: SablonaNovejZakazky = BEZ_SABLONY,
+): Rozpocet {
   return {
     sadzbaDph: kanonicke(predvolene.sadzbaDph),
     prenesenieDanovejPovinnosti: false,
     vymery: [],
+    miestnosti: (sablona.miestnosti ?? []).map((m, i) => ({
+      kod: `m${i + 1}`,
+      nazov: m.nazov,
+      poradie: i + 1,
+      dlzka: m.dlzka,
+      sirka: m.sirka,
+      vyska: null,
+      dvere: m.dvere,
+      okna: m.okna,
+      znacky: [...m.znacky],
+    })),
+    vypocetMiestnosti: vypocetZJson(predvolene.vypocetMiestnosti),
     moduly: MODULY.map((m) => {
       const nastavenie = sablona.moduly[m.kod]
       return {
@@ -328,17 +375,22 @@ export function prazdnyRozpocet(predvolene: { sadzbaDph: string; prirazka: strin
         poznamky: [...(nastavenie?.texty?.poznamky ?? [])],
         termin: { ...(nastavenie?.texty?.termin ?? { rezim: 'dohoda', od: null, do: null, text: '' }) },
         platby: (nastavenie?.texty?.platby ?? []).map((p) => ({ ...p })),
+        konfig: null,
       }
     }),
   }
 }
 
-export async function predvoleneZNastaveni(tx: DbAleboTransakcia): Promise<{ sadzbaDph: string; prirazka: string }> {
+export async function predvoleneZNastaveni(
+  tx: DbAleboTransakcia,
+): Promise<{ sadzbaDph: string; prirazka: string; vypocetMiestnosti: VypocetMiestnosti }> {
   const [n] = await tx
-    .select({ sadzbaDph: nastavenia.predvolenaSadzbaDph, prirazka: nastavenia.predvolenaPrirazka })
+    .select({ sadzbaDph: nastavenia.predvolenaSadzbaDph, prirazka: nastavenia.predvolenaPrirazka, vypocet: nastavenia.vypocetMiestnosti })
     .from(nastavenia)
     .where(eq(nastavenia.id, 1))
-  return n ?? { sadzbaDph: '0.23', prirazka: '0.2' }
+  return n
+    ? { sadzbaDph: n.sadzbaDph, prirazka: n.prirazka, vypocetMiestnosti: vypocetZJson(n.vypocet) }
+    : { sadzbaDph: '0.23', prirazka: '0.2', vypocetMiestnosti: vypocetZJson(null) }
 }
 
 /**
@@ -383,8 +435,10 @@ export async function zalozZakazkuZImportuDb(
 const SLEDOVANIE = new Set(['verziaRiadku', 'vytvorene', 'zmenene'])
 
 /**
- * Hlboká kópia riadkov verzie do inej (prázdnej) verzie: moduly, sekcie, položky, výmery, miestnosti.
- * Nové id, zachované väzby (sekcia ↔ položka, výmera ↔ miestnosť, odkaz na katalóg) a `kluc` sekcií a položiek.
+ * Hlboká kópia riadkov verzie do inej (prázdnej) verzie: miestnosti, moduly, sekcie, položky, výmery.
+ * Nové id, zachované väzby (sekcia ↔ položka, výmera ↔ miestnosť, odkaz na katalóg), `kluc` sekcií a položiek,
+ * `konfig_kluc` generovaných riadkov, voľby konfigurátora (`definicia_id`, `volby`) a kódy miestností – voľby na
+ * miestnosti odkazujú kódom, preto sa nič nepremapúva. Konštanty výpočtu plôch prenesie volajúci (`vlozVerziu`).
  */
 export async function kopirujRiadkyVerzie(
   tx: DbAleboTransakcia,
@@ -394,7 +448,6 @@ export async function kopirujRiadkyVerzie(
 ): Promise<{ poloziek: number }> {
   const riadky = (await nacitajRiadkyVerzii(tx, [zdrojId])).get(zdrojId)
   if (!riadky) return { poloziek: 0 }
-  const miestnosti = await tx.select().from(miestnost).where(eq(miestnost.verziaId, zdrojId))
   const nove = new Map<string, string>()
   const noveId = (stare: string) => {
     const id = crypto.randomUUID()
@@ -404,11 +457,8 @@ export async function kopirujRiadkyVerzie(
   // kópia začína s verziou riadku 1 a novým časom vzniku a zmeny
   const bez = <T extends { verziaRiadku: number; vytvorene: Date; zmenene: Date }>(r: T) =>
     Object.fromEntries(Object.entries(r).filter(([k]) => !SLEDOVANIE.has(k))) as Omit<T, 'verziaRiadku' | 'vytvorene' | 'zmenene'>
-  await vlozPoKusoch(
-    miestnosti.map((m) => ({ ...bez(m), id: noveId(m.id), verziaId: cielId, zmenilId: ktoId })),
-    (kus) => tx.insert(miestnost).values(kus),
-  )
   await vlozRiadky(tx, {
+    miestnosti: riadky.miestnosti.map((m) => ({ ...bez(m), id: noveId(m.id), verziaId: cielId, zmenilId: ktoId })),
     moduly: riadky.moduly.map((m) => ({ ...bez(m), id: noveId(m.id), verziaId: cielId, zmenilId: ktoId })),
     sekcie: riadky.sekcie.map((s) => ({ ...bez(s), id: noveId(s.id), modulId: nove.get(s.modulId) as string, zmenilId: ktoId })),
     polozky: riadky.polozky.map((p) => ({
@@ -451,7 +501,7 @@ export async function novaVerziaDb(tx: DbAleboTransakcia, zakazkaId: string, kto
   const v = await vlozVerziu(tx, {
     zakazkaId,
     cislo: zdroj.cislo + 1,
-    rozpocet: { sadzbaDph: zdroj.sadzbaDph, prenesenieDanovejPovinnosti: zdroj.prenesenieDanovejPovinnosti },
+    rozpocet: { sadzbaDph: zdroj.sadzbaDph, prenesenieDanovejPovinnosti: zdroj.prenesenieDanovejPovinnosti, vypocetMiestnosti: zdroj.vypocetMiestnosti },
     ktoId,
     zdrojovaVerziaId: zdroj.id,
     poznamka: zdroj.poznamka,
@@ -470,7 +520,7 @@ export async function zalozZakazkuZoVzoruDb(tx: DbAleboTransakcia, udaje: UdajeZ
   const v = await vlozVerziu(tx, {
     zakazkaId: z.id,
     cislo: 1,
-    rozpocet: { sadzbaDph: zdroj.sadzbaDph, prenesenieDanovejPovinnosti: zdroj.prenesenieDanovejPovinnosti },
+    rozpocet: { sadzbaDph: zdroj.sadzbaDph, prenesenieDanovejPovinnosti: zdroj.prenesenieDanovejPovinnosti, vypocetMiestnosti: zdroj.vypocetMiestnosti },
     ktoId,
   })
   await kopirujRiadkyVerzie(tx, zdroj.id, v.id, ktoId)

@@ -48,6 +48,8 @@ export type MernaJednotkaRiadok = typeof s.mernaJednotka.$inferSelect
 export type SablonaSekcieRiadok = typeof s.sablonaSekcie.$inferSelect
 export type SablonaMiestnostiRiadok = typeof s.sablonaMiestnosti.$inferSelect
 export type NastavenieModuluRiadok = typeof s.nastavenieModulu.$inferSelect
+export type KonfiguratorDefiniciaRiadok = typeof s.konfiguratorDefinicia.$inferSelect
+export type NovaKonfiguratorDefiniciaRiadok = typeof s.konfiguratorDefinicia.$inferInsert
 
 export type StavZakazky = (typeof s.stavZakazky.enumValues)[number]
 export type StavVerzie = (typeof s.stavVerzie.enumValues)[number]
@@ -57,5 +59,5 @@ export type ZdrojZmeny = (typeof s.zdrojZmeny.enumValues)[number]
 export type StavAiNavrhu = (typeof s.stavAiNavrhu.enumValues)[number]
 export type ZdrojCeny = (typeof s.zdrojCeny.enumValues)[number]
 
-export type { PlatbaModuluJson, TerminModuluJson, UdajePolozkyJson } from './schema/rozpocet.ts'
+export type { PlatbaModuluJson, TerminModuluJson, UdajePolozkyJson, VolbyModuluJson, VypocetMiestnostiJson } from './schema/rozpocet.ts'
 export type { UdajeCennikaJson } from './schema/katalog.ts'

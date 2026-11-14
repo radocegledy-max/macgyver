@@ -1,0 +1,206 @@
+/**
+ * Zod schémy miestností verzie a volieb dynamického konfigurátora (`Modul.konfig`) – docs/KONFIGURATOR-DYNAMICKY.md
+ * §2.3, §3.8. Spoločné časti (voľby parametrov, podmienka výskytu) používa aj schéma definície
+ * (lib/konfigurator/dynamicky/definicia.ts), aby vlastná voľba zákazky mala presne tvar voľby z definície.
+ *
+ * Zhodu s typmi lib/kalkulacia stráži `KontrolaSchem` (lib/operacie/typy.ts).
+ */
+import { z } from '@/lib/zod'
+
+import type { PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+
+import { schemaCisla } from './cisla'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Identifikátory
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Id v definícii (krok, dlaždica, parameter, voľba, súčasť, člen); vlastné voľby a práce zákazky majú `x-<uuid>`. */
+export const RE_ID_DEFINICIE = /^[a-z][a-zA-Z0-9_-]{0,59}$/
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+/** Kód miestnosti verzie: nové „m1“, „m2“ …; z importu aj „1.01“. */
+export const RE_KOD_MIESTNOSTI = /^[A-Za-z0-9._-]{1,40}$/
+/** Značka miestnosti a voľby („mokra“, „kupelna“, „farebna“). */
+export const RE_ZNACKA = /^[a-z0-9-]{1,40}$/
+/** Kľúč prepisu ceny: `<dlazdica>`, `<dlazdica>.<parameter>.<volba>` alebo `<dlazdica>/<sucast>`. */
+const RE_KLUC_PREPISU = /^[a-z][a-zA-Z0-9_-]{0,59}(?:\.[a-z][a-zA-Z0-9_-]{0,59}\.[a-z][a-zA-Z0-9_-]{0,59}|\/[a-z][a-zA-Z0-9_-]{0,59})?$/
+/** Kľúč vlastných volieb: `<dlazdica>.<parameter>`. */
+const RE_KLUC_VOLIEB = /^[a-z][a-zA-Z0-9_-]{0,59}\.[a-z][a-zA-Z0-9_-]{0,59}$/
+const RE_DATUM = /^\d{4}-\d{2}-\d{2}$/
+const RE_FARBA = /^#[0-9a-fA-F]{6}$/
+
+export const idDefinicieSchema = z
+  .string()
+  .regex(RE_ID_DEFINICIE, {
+    error: 'Id smie obsahovať iba písmená bez diakritiky, číslice, „-“ a „_“, musí začínať malým písmenom (najviac 60 znakov).',
+  })
+
+export const uuidSchema = z.string().regex(RE_UUID, { error: 'Odkaz musí byť UUID malými písmenami.' })
+
+export const kodMiestnostiSchema = z
+  .string()
+  .regex(RE_KOD_MIESTNOSTI, {
+    error: 'Kód miestnosti smie obsahovať iba písmená bez diakritiky, číslice, „.“, „-“ a „_“ (najviac 40 znakov).',
+  })
+  .describe('Kód miestnosti verzie, napr. „m1“.')
+
+export const znackaSchema = z
+  .string()
+  .regex(RE_ZNACKA, { error: 'Značka smie obsahovať iba malé písmená bez diakritiky, číslice a „-“ (najviac 40 znakov).' })
+
+export const farbaSchema = z.string().regex(RE_FARBA, { error: 'Farba musí byť v tvare #RRGGBB.' })
+
+function text(max: number, popis: string) {
+  return z.string().max(max, { error: `Text smie mať najviac ${max} znakov.` }).describe(popis)
+}
+
+const mnozstvo = (popis: string) => schemaCisla('mnozstvo', popis)
+/** aspoň jeden znak okrem medzier */
+export const neprazdny = (x: string) => /\S/.test(x)
+const cena = (popis: string) => schemaCisla('cena', popis)
+
+// ---------------------------------------------------------------------------------------------------------------
+// Miestnosti verzie
+// ---------------------------------------------------------------------------------------------------------------
+
+const pocetKusov = (popis: string) =>
+  z
+    .number({ error: 'Počet musí byť celé číslo.' })
+    .int({ error: 'Počet musí byť celé číslo.' })
+    .min(0, { error: 'Počet nesmie byť záporný.' })
+    .max(99, { error: 'Počet smie byť najviac 99.' })
+    .describe(popis)
+
+export const miestnostSchema = z
+  .strictObject({
+    kod: kodMiestnostiSchema,
+    nazov: text(200, 'Názov miestnosti, napr. „Kúpeľňa“.'),
+    poradie: z.number({ error: 'Poradie musí byť konečné číslo.' }).describe('Poradie miestnosti (kľúč triedenia).'),
+    dlzka: mnozstvo('Dĺžka miestnosti v m.').nullable(),
+    sirka: mnozstvo('Šírka miestnosti v m.').nullable(),
+    vyska: mnozstvo('Výška miestnosti v m; null = predvolená výška.').nullable(),
+    dvere: pocetKusov('Počet dverí.'),
+    okna: pocetKusov('Počet okien.'),
+    znacky: z.array(znackaSchema).max(20, { error: 'Miestnosť smie mať najviac 20 značiek.' }).describe('Značky miestnosti.'),
+  })
+  .describe('Miestnosť verzie zákazky.')
+
+export const vypocetMiestnostiSchema = z
+  .strictObject({
+    plochaDveri: mnozstvo('Plocha jedných dverí v m².'),
+    plochaOkna: mnozstvo('Plocha jedného okna v m².'),
+    sirkaDveri: mnozstvo('Šírka dverí v m.'),
+    vyskaDveri: mnozstvo('Výška dverí v m.'),
+    vyskaMiestnosti: mnozstvo('Predvolená výška miestnosti v m.'),
+  })
+  .describe('Konštanty výpočtu plôch miestností.')
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spoločné s definíciou: podmienka výskytu a voľby parametrov
+// ---------------------------------------------------------------------------------------------------------------
+
+export const podmienkaVyskytuSchema: z.ZodType<PodmienkaVyskytu> = z.lazy(() =>
+  z.union([
+    z.strictObject({ parameter: idDefinicieSchema, je: z.array(idDefinicieSchema).min(1).max(50) }),
+    z.strictObject({ parameter: idDefinicieSchema, znacka: znackaSchema }),
+    z.strictObject({ parameter: idDefinicieSchema, zapnuty: z.boolean() }),
+    z.strictObject({ nie: podmienkaVyskytuSchema }),
+    z.strictObject({ vsetky: z.array(podmienkaVyskytuSchema).min(1).max(20) }),
+    z.strictObject({ niektora: z.array(podmienkaVyskytuSchema).min(1).max(20) }),
+  ]),
+)
+
+export const poliaVolby = {
+  id: idDefinicieSchema,
+  nazov: text(120, 'Názov voľby (čip).').refine(neprazdny, { error: 'Názov voľby nesmie byť prázdny.' }),
+  kratko: text(60, 'Krátky text do popisu výskytu.').nullable(),
+  nazovVRiadku: text(200, 'Text voľby v názve riadku.').nullable(),
+  neutralna: z.boolean(),
+  znacky: z.array(znackaSchema).max(20),
+}
+
+export const volbaCenySchema = z.strictObject({
+  ...poliaVolby,
+  katalog: uuidSchema.nullable(),
+  rozmer: z.strictObject({ a: mnozstvo('Rozmer a v cm.'), b: mnozstvo('Rozmer b v cm.') }).nullable(),
+})
+export const volbaPriplatkuSchema = z.strictObject({ ...poliaVolby, percento: schemaCisla('mnozstvo', 'Príplatok v %.') })
+export const volbaVyskySchema = z.strictObject({ ...poliaVolby, vyska: mnozstvo('Výška v m; null = po strop.').nullable() })
+export const volbaInfoSchema = z.strictObject(poliaVolby)
+
+// ---------------------------------------------------------------------------------------------------------------
+// Voľby zákazky (Modul.konfig)
+// ---------------------------------------------------------------------------------------------------------------
+
+const hodnotaParametraSchema = z.union([z.string().max(500, { error: 'Hodnota smie mať najviac 500 znakov.' }), z.boolean()])
+
+export const vyskytSchema = z.strictObject({
+  id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,100}$/, { error: 'Id výskytu smie obsahovať iba písmená bez diakritiky, číslice, „-“ a „_“.' }),
+  parametre: z.record(idDefinicieSchema, hodnotaParametraSchema),
+  miestnosti: z.array(kodMiestnostiSchema).max(200),
+  vlastne: mnozstvo('Vlastné množstvo výskytu.').nullable(),
+  kusy: mnozstvo('Počet kusov.').nullable(),
+  rozmer: z.strictObject({ dlzka: mnozstvo('Dĺžka v m.'), vyska: mnozstvo('Výška v m.') }).nullable(),
+  sucasti: z.record(idDefinicieSchema, z.strictObject({ zapnuta: z.boolean().optional(), mnozstvo: mnozstvo('Množstvo súčasti.').optional() })),
+})
+
+const stavDlazdiceSchema = z.strictObject({
+  zapnuta: z.boolean(),
+  vyskyty: z.array(vyskytSchema).max(200, { error: 'Dlaždica smie mať najviac 200 výskytov.' }),
+})
+
+export const zdrojVlastnejPraceSchema = z.union([
+  z.literal('kusy'),
+  z.literal('rucne'),
+  z.strictObject({ velicina: z.enum(['podlaha', 'steny', 'strop', 'obvod']) }),
+])
+
+export const vlastnaDlazdicaSchema = z.strictObject({
+  id: idDefinicieSchema,
+  krok: idDefinicieSchema,
+  nazov: text(500, 'Názov vlastnej práce.').refine(neprazdny, { error: 'Názov práce nesmie byť prázdny.' }),
+  mj: text(20, 'Merná jednotka.'),
+  katalog: uuidSchema.nullable(),
+  mnozstvo: zdrojVlastnejPraceSchema,
+})
+
+export const snimkaCenySchema = z.strictObject({
+  nakupMj: cena('Nákup / MJ').nullable(),
+  cennikovaCena: cena('Cenníková cena / MJ').nullable(),
+  rabat: schemaCisla('rabat', 'Rabat ako podiel 0 – 1.').nullable(),
+  platnostOd: z.string().regex(RE_DATUM, { error: 'Dátum musí byť v tvare RRRR-MM-DD.' }).nullable(),
+  priklad: z.boolean(),
+})
+
+export const prepisCenySchema = z.strictObject({
+  predajMj: cena('Predaj / MJ pred príplatkom'),
+  nakupMj: cena('Nákup / MJ pred príplatkom').nullable(),
+})
+
+export const konfigModuluSchema = z
+  .strictObject({
+    definiciaId: uuidSchema.describe('Pripnutá revízia definície konfigurátora.'),
+    dlazdice: z.record(idDefinicieSchema, stavDlazdiceSchema),
+    vlastneVolby: z.record(
+      z.string().regex(RE_KLUC_VOLIEB, { error: 'Kľúč vlastných volieb má tvar „dlaždica.parameter“.' }),
+      z.array(z.union([volbaCenySchema, volbaPriplatkuSchema, volbaVyskySchema])).max(100),
+    ),
+    vlastneDlazdice: z.array(vlastnaDlazdicaSchema).max(200),
+    prepisyCien: z.record(
+      z.string().regex(RE_KLUC_PREPISU, { error: 'Kľúč prepisu ceny má tvar „dlaždica“, „dlaždica.parameter.voľba“ alebo „dlaždica/súčasť“.' }),
+      prepisCenySchema,
+    ),
+    ceny: z.record(uuidSchema, snimkaCenySchema),
+  })
+  .describe('Voľby dynamického konfigurátora v module zákazky.')
+
+/** Kľúč generovaného riadku: `<výskyt>:hl` | `<výskyt>:<súčasť>` (rovnaký CHECK ako v DB). */
+export const RE_KONFIG_KLUC = /^[A-Za-z0-9_-]{1,100}:[A-Za-z0-9_-]{1,60}$/
+
+export const konfigKlucSchema = z
+  .string()
+  .regex(RE_KONFIG_KLUC, { error: 'Kľúč generovaného riadku má tvar „výskyt:časť“.' })
+  .describe('Kľúč generovaného riadku konfigurátora; null = ručná položka.')
+
