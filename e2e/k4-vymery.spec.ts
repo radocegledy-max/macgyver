@@ -5,9 +5,11 @@ import { odosliPoslednuVerziu } from './priprava/databaza'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, prihlasenyAko, spodnaLista, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
 import { bezPretecenia, dialogVymery, idPolozky, krok2, polozkaCennikaSVazbou, poleVymery, riadokVymery, viacVymer, vymeryZakazky } from './priprava/k4-kroky12'
+import { boxMiestnosti, kodyMiestnosti } from './priprava/k7-miestnosti'
 
 /**
- * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3): polia zadaných výmer v boxe s odvodenými výmerami ako tichým
+ * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3): box Miestnosti nad výmerami (miestnosti zákazky – podrobne
+ * e2e/k7-miestnosti.spec.ts), polia zadaných výmer v boxe „Ďalšie výmery“ s odvodenými výmerami ako tichým
  * výsledkom, bežné výmery v prázdnej zákazke (väzba cenníka na ne sadne), „Viac výmer a úpravy“ (tabuľka všetkých
  * výmer, naviazané položky, pridanie v m a bm, premenovanie a editor výrazu v dialógu, odstránenie), návrat
  * z konfigurátora, Čitateľ, odoslaná verzia a 390 px. Zákazky z testu sa po ňom zmažú.
@@ -23,7 +25,12 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
   await expect(page).toHaveTitle('Výmery – MacGuyver')
   const k = krok2(page)
   await expect(k.getByRole('heading', { level: 1 })).toHaveText('Aké sú výmery bytu?')
-  await expect(k).toContainText('Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.')
+  await expect(k).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Ostatné výmery sú nepovinné, množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.')
+  // zákazka zo vzoru má 7 miestností vzoru v boxe Miestnosti nad výmerami
+  await expect.poll(() => kodyMiestnosti(page)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'])
+  await expect(page.locator('[data-rz="box-vymer"]').getByRole('heading', { name: 'Ďalšie výmery' })).toBeVisible()
+  const [m, v] = await Promise.all([boxMiestnosti(page).boundingBox(), page.locator('[data-rz="box-vymer"]').boundingBox()])
+  expect(m && v && m.y + m.height <= v.y).toBe(true)
   await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(7)
   await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
   await expect(poleVymery(page, 'Maľba zelená')).toHaveValue('13,20')
@@ -317,6 +324,7 @@ test.describe('Čitateľ', () => {
     await otvorZakazku(page, prazdna, 2)
     await expect(page.locator('[data-rz="polia-vymer"]')).toHaveCount(0)
     await expect(krok2(page)).toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+    await expect(boxMiestnosti(page)).toContainText('Zákazka nemá zadané miestnosti.')
   })
 })
 
