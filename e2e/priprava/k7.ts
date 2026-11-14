@@ -21,7 +21,7 @@ import { POUZIVATELIA_E2E, type RolaE2e } from './stav.ts'
  * Spoločná príprava E2E kola k7 (dynamický konfigurátor) – priamo v testovacej DB, bez UI:
  *
  * ```ts
- * const id = await zalozZakazkuSMiestnostami(nazovZakazky('K7 skladanie', testInfo))   // 7 miestností z ukážky
+ * const id = await zalozZakazkuSMiestnostami(nazovZakazky('K7 skladanie', testInfo))   // 7 miestností z ukážky, 01 zapnutý
  * await nastavVolbyModulu(id, 'stavba-praca', 'kompletna')                              // rýchly štart → 30 riadkov
  * await nastavVolbyModulu(id, 'stavba-praca', (konfig, k) => ({ ...konfig, … }))         // vlastná zmena volieb
  * test.afterAll(() => upracK7('K7 skladanie'))
@@ -58,15 +58,22 @@ export const MIESTNOSTI_UKAZKY: readonly MiestnostE2e[] = MIESTNOSTI_VZORU_01.ma
 }))
 
 /**
- * Prázdna zákazka podľa Správy (konfigurátory, prirážky, sekcie zo šablón) s miestnosťami (predvolene 7 z ukážky,
- * kódy m1 – m7) – vráti id zákazky. Modul 01 nemá voľby (prvý klik v konfigurátore ich zapíše).
+ * Prázdna zákazka podľa Správy (prirážky, sekcie zo šablón) s miestnosťami (predvolene 7 z ukážky, kódy m1 – m7)
+ * a zapnutými konfigurátormi `zapnute` (predvolene 01 Stavba – práca; ostatné podľa „Predvybraný v novej zákazke“) –
+ * vráti id zákazky. Moduly nemajú voľby (prvý klik v konfigurátore ich zapíše).
  */
-export async function zalozZakazkuSMiestnostami(nazov: string, miestnosti: readonly MiestnostE2e[] = MIESTNOSTI_UKAZKY): Promise<string> {
+export async function zalozZakazkuSMiestnostami(
+  nazov: string,
+  miestnosti: readonly MiestnostE2e[] = MIESTNOSTI_UKAZKY,
+  zapnute: readonly string[] = ['stavba-praca'],
+): Promise<string> {
   return sDatabazou((databaza) =>
     databaza.transaction(async (tx) => {
+      const prazdny = prazdnyRozpocet(await predvoleneZNastaveni(tx), await sablonaNovejZakazkyDb(tx))
       const rozpocet: Rozpocet = {
-        ...prazdnyRozpocet(await predvoleneZNastaveni(tx), await sablonaNovejZakazkyDb(tx)),
+        ...prazdny,
         miestnosti: miestnosti.map((m, i) => ({ ...m, kod: `m${i + 1}`, poradie: i + 1, znacky: [...m.znacky] })),
+        moduly: prazdny.moduly.map((m) => (zapnute.includes(m.kod) ? { ...m, zapnuty: true } : m)),
       }
       const z = await zalozZakazkuSRozpoctom(tx, { udaje: { nazov }, rozpocet, ktoId: null, zdroj: 'rucne', operacia: 'zakazka.zaloz' })
       return z.zakazkaId
