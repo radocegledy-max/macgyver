@@ -181,6 +181,9 @@ ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / 
   nesleduje – Ponuka ukáže, čo chýba, a vedie späť do skladania).
 - **Účet v zákazke:** horná lišta v zákazke ponuku účtu nemá (ako predloha) – Môj účet, tmavý režim a odhlásenie sú
   cez logo (Zákazky) alebo Hľadať (Ctrl K).
+- **Ponuka ⋯** má všade prístupný názov „Ďalšie akcie – <čoho>“ (zákazka, konfigurátor, sekcia, výmera, používateľ).
+- **AI sprievodca:** nezadané kúpeľne a WC (0 a 0) pri byte či dome v kompletnej alebo čiastočnej rekonštrukcii = 1
+  kúpeľňa s WC ako vzor (ako izby: 0 = odhad z plochy).
 - **Klávesnica:** po prechode na inú obrazovku dostane focus nadpis obrazovky (`components/ram/FocusPoPrechode.tsx`),
   ak ho obrazovka nepresunula sama; skladanie dáva focus nadpisu kroku pri každom kroku.
 - **Rozpočtár v Správe** vidí iba Položky a ceny, Dodávateľov a Jednotky a miestnosti (na čítanie); Môj účet už

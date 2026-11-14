@@ -27,19 +27,24 @@ cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, op
 
 ### Ostáva – otvorené (Koncept 3)
 
-Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapisujú sa sem, keď sa rozhodnú.
-
 - Karta položky bez obrázka v kroku, kde obrázok má iná karta, má sivú zástupnú plochu (pravidlo „plocha pre všetky
-  karty kroku“) – pri 1 obrázku z mnohých pôsobí prázdne.
+  karty kroku“, ako predloha) – pri 1 obrázku z mnohých pôsobí prázdne.
 - Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
-- Panel asistenta ukazuje aj prázdne časti („Návrhy cien … (0) Žiadne návrhy.“, „Upozornenia (0)“).
-- Karta položky v skladaní: miestnosť je aj v tichom riadku údajov z cenníka (napr. „1.02 · WERIT …“) aj v štítku
-  „Miestnosť 1.02“.
-- Ponuka ⋯ sa volá v Zákazkách „Akcie – …“ a v Ponuke „Ďalšie akcie – …“ (iba prístupný názov).
-- AI sprievodca bez vyplnených kúpeľní a WC (nepovinné) prepočíta kusové položky na „0 kúpeľní, 0 WC“ (logika plánu
-  v `lib/ai`, nezmenená).
-- Upozornenie na chýbajúce údaje firmy je v kontrole ponuky dlhá veta, ktorú rozpočtár nemôže opraviť – ostáva, kým
-  administrátor údaje nevyplní.
+- Odvodená výmera založí chýbajúce operandy s nulou (napr. Maľba zelená 0 po vyplnení stien) – ak má položka cenníka
+  predvolenú väzbu na takú výmeru, jej množstvo bude 0, kým rozpočtár výmeru neprepíše.
+
+### Vyriešené po prechode očami používateľa (celok k4)
+
+| Čo zadrhávalo | Ako je to teraz |
+|---|---|
+| prázdny konfigurátor ponúkal na prvom kroku všetky zostavy („Maľovanie bytu“ pri „Práce búracie“) | zostava je iba v kroku, kde má položku; všetky sú v prehľade krokov |
+| Maľba biela vznikla až s vyplnenou Maľbou zelenou | odvodená bežná výmera vznikne s prvým operandom, chýbajúce operandy dostanú 0 (jedna dávka) |
+| panel asistenta ukazoval prázdne časti („(0) Žiadne návrhy“) | prázdne časti sa neukazujú; keď nie je nič, jedna tichá veta |
+| miestnosť na karte dvakrát (tichý riadok aj štítok) | iba štítok „Miestnosť …“ |
+| ponuka ⋯ mala rôzne prístupné názvy („Akcie – …“, „Akcie sekcie …“, „Upraviť výmeru …“) | všade „Ďalšie akcie – …“ |
+| dlhá veta o chýbajúcich údajoch firmy so zástupnými textmi | „Chýbajú údaje firmy a logo – doplní ich administrátor v Správe.“ (Admin má odkaz) |
+| AI sprievodca bez vyplnených kúpeľní a WC počítal s „0 kúpeľní“ | pri byte či dome v kompletnej / čiastočnej rekonštrukcii počíta s 1 kúpeľňou s WC ako vzor (`doplnPocty`, `lib/ai/sprievodca.ts`) |
+| po prechode na inú obrazovku ostal focus na `body` | focus na nadpise obrazovky (`components/ram/FocusPoPrechode.tsx`) |
 
 ### Merania (Koncept 3, celok k4)
 
