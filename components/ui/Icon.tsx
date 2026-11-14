@@ -15,6 +15,266 @@ type Definicia = {
   obsah: ReactNode
 }
 
+/** Ikona dynamického konfigurátora z ukážky (mriežka 24, čiara 1,6 pri 24 px, zaoblené konce aj spoje). */
+const ik = (obsah: ReactNode, velkost = 24, hrubka = 1.6): Definicia => ({ velkost, hrubka, zaobleneSpoje: true, obsah })
+
+/**
+ * Ikony dynamického konfigurátora (predloha `docs/dizajn/konfigurator-dynamicky/ukazka-01-stavba-praca.html`, `IK`):
+ * dlaždice práce (názov ikony je v definícii – `Dlazdica.ikona`, `RychlyStart.ikona`), odporúčanie, upozornenie,
+ * prázdny rozpočet a počítadlo kusov. Neznámy názov z definície kreslí `ikonaDlazdice` ako `nastroj`.
+ */
+const IKONY_KONFIGURATORA = {
+  /** mínus – počítadlo kusov (o kus menej) */
+  minus: ik(<path d="M5 12h14" />, 18),
+  /** žiarovka – odporúčanie („K búraniu sa hodí kontajner“) */
+  ziarovka: ik(
+    <>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+    </>,
+    18,
+  ),
+  /** trojuholník – upozornenie („2 položky bez ceny – doplňte ich“) */
+  upozornenie: ik(
+    <>
+      <path d="M12 4 2.5 20h19z" />
+      <path d="M12 10v4.5M12 17.5h.01" />
+    </>,
+    18,
+  ),
+  /** zoznam – prázdny rozpočet naživo („Zatiaľ nič.“) */
+  zoznam: ik(
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </>,
+    30,
+  ),
+  domov: ik(
+    <>
+      <path d="m3 11 9-7 9 7" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M10 20v-5h4v5" />
+    </>,
+    20,
+  ),
+  kupelna: ik(
+    <>
+      <path d="M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z" />
+      <path d="M6 12V6.5a2.5 2.5 0 0 1 5 0" />
+      <path d="m7 20-1 1.5M17 20l1 1.5" />
+    </>,
+    20,
+  ),
+  buranie: ik(
+    <>
+      <path d="M3 5h18v14H3z" />
+      <path d="M3 9.7h6M3 14.3h5M15 9.7h6M16 14.3h5M7 5v4.7M18 5v4.7M6 14.3V19M19 14.3V19" />
+      <path d="m13 5-2.5 4.5 3 2-2.5 4 1.5 3.5" />
+    </>,
+  ),
+  skrabka: ik(
+    <>
+      <path d="m3 15 9-9 6 6-9 9H3z" />
+      <path d="m15 9 5-5" />
+    </>,
+  ),
+  stierka: ik(
+    <>
+      <rect x="3" y="12" width="14" height="5" rx="1" />
+      <path d="M10 12V8h8V4" />
+    </>,
+  ),
+  okno: ik(
+    <>
+      <rect x="5" y="3" width="14" height="13" rx="1" />
+      <path d="M12 3v13M5 9.5h14" />
+      <path d="M3 16h18v3H3z" />
+    </>,
+  ),
+  dvere: ik(
+    <>
+      <path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" />
+      <path d="M3 21h18" />
+      <circle cx="15" cy="12.5" r="1" />
+    </>,
+  ),
+  dvereVon: ik(
+    <>
+      <path d="M4 21V3h10v18" />
+      <path d="M2 21h14" />
+      <path d="M17 12h5M19.5 9.5 22 12l-2.5 2.5" />
+      <circle cx="11" cy="12" r="1" />
+    </>,
+  ),
+  zarubna: ik(
+    <>
+      <path d="M5 21V3h14v18" />
+      <path d="M9 21V7h6v14" />
+      <path d="M3 21h18" />
+    </>,
+  ),
+  rura: ik(
+    <>
+      <path d="M8 2v20M16 2v20" />
+      <path d="M6 7h12M6 17h12" />
+    </>,
+  ),
+  tehly: ik(
+    <>
+      <path d="M3 5h18v14H3z" />
+      <path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M12 9.7v4.6M7 14.3V19M17 14.3V19" />
+    </>,
+  ),
+  strop: ik(
+    <>
+      <path d="M3 4h18" />
+      <path d="M7 4v3M17 4v3" />
+      <path d="M3 7h18v3H3z" />
+      <path d="m8 14-2 6M16 14l2 6M12 14v6" />
+    </>,
+  ),
+  vodovaha: ik(
+    <>
+      <rect x="2" y="8.5" width="20" height="7" rx="1.5" />
+      <rect x="9" y="10.5" width="6" height="3" rx="1.5" />
+      <path d="M12 10.5v3" />
+    </>,
+  ),
+  drazka: ik(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="1.5" />
+      <path d="M8 3v5a2 2 0 0 0 2 2h4a2 2 0 0 1 2 2v9" />
+    </>,
+  ),
+  vietor: ik(
+    <>
+      <path d="M3 8h10a3 3 0 1 0-3-3" />
+      <path d="M3 12h15a3 3 0 1 1-3 3" />
+      <path d="M3 16h6" />
+    </>,
+  ),
+  zamok: ik(
+    <>
+      <path d="M6 21V3h12v18" />
+      <path d="M3 21h18" />
+      <rect x="9.5" y="10" width="5" height="4" rx="1" />
+      <path d="M10.5 10V8.5a1.5 1.5 0 0 1 3 0V10" />
+    </>,
+  ),
+  posuv: ik(
+    <>
+      <path d="M3 4h18M4 4v17M20 4v17M2 21h20" />
+      <path d="M7 8h6v13H7z" />
+      <path d="M15 13h3M16.5 11.5 18 13l-1.5 1.5" />
+    </>,
+  ),
+  auto: ik(
+    <>
+      <path d="M2 6h11v10H2z" />
+      <path d="M13 9h4.5l3.5 3.5V16h-8" />
+      <circle cx="6" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </>,
+  ),
+  parkety: ik(
+    <>
+      <path d="M3 5h18v14H3z" />
+      <path d="M3 9.7h18M3 14.3h18" />
+      <path d="M13 5v4.7M7 9.7v4.6M16 14.3V19" />
+    </>,
+  ),
+  dlazba: ik(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="1.5" />
+      <path d="M12 3v18M3 12h18" />
+    </>,
+  ),
+  obklad: ik(
+    <>
+      <rect x="5" y="2.5" width="14" height="19" rx="1.5" />
+      <path d="M5 9h14M5 15.5h14M12 2.5V9M12 15.5v6" />
+    </>,
+  ),
+  jolly: ik(
+    <>
+      <path d="M4 20V9l5-5h11v11l-5 5z" />
+      <path d="M4 9h11v11M15 9l5-5" />
+    </>,
+  ),
+  lista: ik(
+    <>
+      <path d="M5 4v16h15" />
+      <path d="M8.5 4v12.5H20" />
+    </>,
+  ),
+  silikon: ik(<path d="M12 3.5c3.3 4.2 5.5 7 5.5 9.5a5.5 5.5 0 0 1-11 0c0-2.5 2.2-5.3 5.5-9.5z" />),
+  otvor: ik(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="1.5" />
+      <circle cx="12" cy="12" r="4" />
+    </>,
+  ),
+  policka: ik(
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M8 8h8v6H8z" />
+      <path d="M8 11.5h8" />
+    </>,
+  ),
+  valcek: ik(
+    <>
+      <rect x="3" y="3.5" width="15" height="5" rx="1.5" />
+      <path d="M18 6h2.5v5.5H11V15" />
+      <rect x="9.5" y="15" width="3" height="6" rx="1" />
+    </>,
+  ),
+  plachta: ik(
+    <>
+      <path d="M3 20c1.5-5 3.5-8 9-8s7.5 3 9 8z" />
+      <path d="M8 12V8a4 4 0 0 1 8 0v4" />
+    </>,
+  ),
+  metla: ik(
+    <>
+      <path d="m16 3-4 8" />
+      <path d="M8 11h8l1.5 10h-11z" />
+      <path d="M10 15v6M14 15v6" />
+    </>,
+  ),
+  schody: ik(<path d="M3 21h5v-5h5v-5h5V6h3" />),
+  kontajner: ik(
+    <>
+      <path d="M2 8h20l-2 11H4z" />
+      <path d="m6 8 1.5-3h9L18 8" />
+      <path d="M8 12v3M12 12v3M16 12v3" />
+    </>,
+  ),
+  vozik: ik(
+    <>
+      <path d="M3 6h3l2.5 9H19l2-6H7.2" />
+      <circle cx="10" cy="19" r="1.6" />
+      <circle cx="17" cy="19" r="1.6" />
+    </>,
+  ),
+  vesiak: ik(
+    <>
+      <path d="M3 6h18" />
+      <path d="M6 6v12h12V6" />
+      <path d="M10 6v8" />
+    </>,
+  ),
+  garniza: ik(
+    <>
+      <path d="M2 4.5h20" />
+      <path d="M5 4.5V19c1.2-.8 2.3.8 3.5 0s2.3.8 3.5 0V4.5" />
+      <path d="M14 4.5V19c1.2-.8 2.3.8 3.5 0s2.3.8 3.5 0V4.5" />
+    </>,
+  ),
+  /** kľúč – vlastná práca zo zákazky (predvolená ikona dlaždice) */
+  nastroj: ik(<path d="M14.5 6.5a4 4 0 0 0-5.4 5.1l-5.6 5.6a1.8 1.8 0 0 0 2.5 2.5l5.6-5.6a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />),
+} satisfies Record<string, Definicia>
+
 const IKONY = {
   /** lupa – Hľadať (Main:46 18 px, paleta Main:844 20 px, filter Main:147) */
   hladat: {
@@ -211,6 +471,7 @@ const IKONY = {
       </>
     ),
   },
+  ...IKONY_KONFIGURATORA,
 } satisfies Record<string, Definicia>
 
 export type IconName = keyof typeof IKONY
@@ -244,3 +505,8 @@ export function Icon({ name, size, strokeWidth, ...rest }: IconProps) {
 }
 
 export const NAZVY_IKON = Object.keys(IKONY) as IconName[]
+
+/** Názov ikony dlaždice z definície konfigurátora (text zo Správy) → ikona; neznámy názov = `nastroj`. */
+export function ikonaDlazdice(nazov: string): IconName {
+  return Object.hasOwn(IKONY, nazov) ? (nazov as IconName) : 'nastroj'
+}

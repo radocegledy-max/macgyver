@@ -1,0 +1,51 @@
+'use client'
+
+import { useMemo } from 'react'
+import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
+import { rychlyStart } from '@/lib/konfigurator/dynamicky/akcie'
+import { rychleStarty } from '@/lib/konfigurator/dynamicky/pohlad'
+import { useKonfigurator } from '../KonfiguratorKontext'
+import { useDynamicky } from './KontextDynamicky'
+
+/**
+ * Rýchle štarty (predloha `#rychly`, „Začnite jedným klikom“) – kým modul nemá žiadny výskyt (pôvodné položky sa
+ * nerátajú): vedľajšie tlačidlá s ikonou, názvom a odhadom z enginu („30 položiek · 11 479 €“). Klik nastaví voľby
+ * štartu jednou dávkou (oznam „Nastavené: …“ s Vrátiť) a otvorí prvý krok. Na mobile vodorovný pás so zachytávaním.
+ */
+export function RychleStarty() {
+  const { z, konfig, zmen, akcia, otvor } = useDynamicky()
+  const { prejdi } = useKonfigurator()
+  const starty = useMemo(() => rychleStarty(z), [z])
+  if (starty.length === 0) return null
+  return (
+    <section aria-labelledby="rychle-starty" className="flex flex-col gap-2" data-rz="rychle-starty">
+      <h2 id="rychle-starty" className="stitok-stlpca text-ink-2">
+        Začnite jedným klikom
+      </h2>
+      <div className="-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible">
+        {starty.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => {
+              if (!zmen(rychlyStart(akcia, konfig, s.id), { oznam: `Nastavené: ${s.nazov}`, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
+              otvor(null)
+              prejdi({ index: 0 })
+            }}
+            data-rz="rychly-start"
+            data-start={s.id}
+            className="flex min-h-[62px] shrink-0 basis-[78%] snap-start items-center gap-3 rounded-card bg-card px-3.5 py-2.5 text-left ramik transition-shadow duration-150 hover:ramik-vybrany md:basis-auto"
+          >
+            <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+              <Icon name={ikonaDlazdice(s.ikona)} size={20} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-bold leading-tight text-ink">{s.nazov}</span>
+              <span className="mt-px block text-[12.5px] text-ink-2 num">{s.popis}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}

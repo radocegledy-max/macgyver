@@ -1,7 +1,10 @@
 'use client'
 
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { krokyDefinicie } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
+import { SkladanieDynamicke } from './dynamicky/SkladanieDynamicke'
+import type { DataDynamicka } from './dynamicky/KontextDynamicky'
 import { KonfiguratorProvider, useKonfigurator } from './KonfiguratorKontext'
 import { Skladanie, VypnutyKonfigurator } from './Skladanie'
 import { TabulkaKonfiguratora } from './TabulkaKonfiguratora'
@@ -15,21 +18,29 @@ export type KonfiguratorModuluProps = {
   vyber?: DataVyberu
   /** asistent obrazovky (`AsistentModulu` – tlačidlo v prvom riadku obsahu a panel) */
   asistent?: ReactNode
+  /**
+   * dynamický konfigurátor (docs/KONFIGURATOR-DYNAMICKY.md §6.1): modul má voľby alebo aktívnu definíciu – nové
+   * ovládanie aj s pôvodnými položkami; null / vynechané = dnešné skladanie z cenníka
+   */
+  dynamicky?: DataDynamicka | null
 }
 
 const bezOdberu = () => () => {}
 
 /**
  * Krok 3 Skladanie pre konfigurátor `kod` (R49 – jeden pre všetkých 18 modulov): cenník a oprávnenia zo servera,
- * stav konfigurátora (krok a pohľad v adrese, interné údaje, skoky) a obrazovka – Skladanie krok za krokom,
- * Tabuľka (`?pohlad=tabulka`) alebo veta pri vypnutom konfigurátore. `key={kod}`: iný modul = nový stav (krok,
- * dialógy a asistent nepretečú z jedného konfigurátora do druhého).
+ * stav konfigurátora (krok a pohľad v adrese, interné údaje, skoky) a obrazovka – dynamický konfigurátor (modul
+ * s definíciou, kroky z definície), Skladanie krok za krokom, Tabuľka (`?pohlad=tabulka`) alebo veta pri vypnutom
+ * konfigurátore. `key={kod}`: iný modul = nový stav (krok, dialógy a asistent nepretečú z jedného konfigurátora do
+ * druhého).
  */
-export function KonfiguratorModulu({ kod, vyber, asistent }: KonfiguratorModuluProps) {
+export function KonfiguratorModulu({ kod, vyber, asistent, dynamicky = null }: KonfiguratorModuluProps) {
+  const definicia = dynamicky?.konfigurator.definicia
+  const kroky = useMemo(() => (definicia ? krokyDefinicie(definicia) : undefined), [definicia])
   return (
     <DataVyberuProvider data={vyber}>
-      <KonfiguratorProvider key={kod} kod={kod}>
-        <Obrazovka asistent={asistent} />
+      <KonfiguratorProvider key={kod} kod={kod} kroky={kroky}>
+        <Obrazovka asistent={asistent} dynamicky={dynamicky} />
       </KonfiguratorProvider>
     </DataVyberuProvider>
   )
@@ -37,9 +48,10 @@ export function KonfiguratorModulu({ kod, vyber, asistent }: KonfiguratorModuluP
 
 /**
  * Koreň obrazovky (`data-rz="konfigurator"`, `data-pohlad`, `data-krok`, `data-pripravene` po hydratácii – testy
- * naň čakajú): stĺpec, ktorý vyplní okno, aby spodná lišta stála dole. Dialógy a oznámenia pre čítačky sú v ňom.
+ * naň čakajú; `data-ovladanie="dynamicke"` pri module s definíciou): stĺpec, ktorý vyplní okno, aby spodná lišta stála
+ * dole. Dialógy a oznámenia pre čítačky sú v ňom.
  */
-function Obrazovka({ asistent }: { asistent?: ReactNode }) {
+function Obrazovka({ asistent, dynamicky }: { asistent?: ReactNode; dynamicky: DataDynamicka | null }) {
   const { kod, pohlad, index, korenRef } = useKonfigurator()
   const zapnuty = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.zapnuty)
   const maVysledok = useVysledok((v) => v.moduly[kod] !== undefined)
@@ -52,6 +64,7 @@ function Obrazovka({ asistent }: { asistent?: ReactNode }) {
       data-modul={kod}
       data-pohlad={zapnuty ? pohlad : 'vypnuty'}
       data-krok={index + 1}
+      data-ovladanie={dynamicky ? 'dynamicke' : undefined}
       data-pripravene={pripravene || undefined}
       className="flex flex-1 flex-col"
     >
@@ -59,7 +72,7 @@ function Obrazovka({ asistent }: { asistent?: ReactNode }) {
         <VypnutyKonfigurator />
       ) : (
         <>
-          {pohlad === 'tabulka' ? <TabulkaKonfiguratora /> : <Skladanie />}
+          {pohlad === 'tabulka' ? <TabulkaKonfiguratora /> : dynamicky ? <SkladanieDynamicke data={dynamicky} /> : <Skladanie />}
           {asistent}
           <DialogPrirazky />
         </>

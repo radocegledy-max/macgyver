@@ -2,8 +2,10 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { AsistentModulu } from '@/components/asistent/AsistentModulu'
 import { KonfiguratorModulu } from '@/components/modul/KonfiguratorModulu'
+import type { DataDynamicka } from '@/components/modul/dynamicky/KontextDynamicky'
 import type { DataVyberu } from '@/components/modul/vyber/DataVyberu'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { nacitajKonfiguratorModulu } from '@/lib/data/konfigurator'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 import { cennikModulu, zostavyKonfiguratora, zoznamMernychJednotiek, zoznamSablonMiestnosti } from '@/lib/sprava/akcie'
@@ -24,13 +26,14 @@ export default async function KonfiguratorStranka({ params }: PageProps<'/modul/
   const modul = modulPodlaKodu(kod)
   if (!modul) notFound()
   // aktívna zákazka (bez nej presmeruje na /zakazky)
-  const [vstup, pouzivatel, cennik, jednotky, miestnosti, zostavy] = await Promise.all([
+  const [vstup, pouzivatel, cennik, jednotky, miestnosti, zostavy, konfigurator] = await Promise.all([
     nacitajVypocitanuZakazku(),
     vyzadujPouzivatela(),
     cennikModulu(modul.kod),
     zoznamMernychJednotiek({ ibaAktivne: true }),
     zoznamSablonMiestnosti({ ibaAktivne: true }),
     zostavyKonfiguratora(modul.kod, { ibaAktivne: true }),
+    nacitajKonfiguratorModulu(modul.kod),
   ])
   const vyber: DataVyberu = {
     cennik: cennik.ok ? { modulKod: cennik.modulKod, prirazka: cennik.prirazka, datum: cennik.datum, sekcie: cennik.sekcie, dodavatelia: cennik.dodavatelia, pocetPoloziek: cennik.pocetPoloziek, staraCena: cennik.staraCena } : null,
@@ -44,6 +47,17 @@ export default async function KonfiguratorStranka({ params }: PageProps<'/modul/
     ulozitZostavu: pouzivatel.rola === 'admin' || pouzivatel.rola === 'rozpoctar',
   }
 
+  // dynamický konfigurátor (KONFIGURATOR-DYNAMICKY §6.1): modul má voľby alebo aktívnu definíciu – nové ovládanie aj
+  // s pôvodnými položkami; definície všetkých modulov s voľbami (zmena miestností zosúladí každý z nich)
+  const dynamicky: DataDynamicka | null = konfigurator
+    ? {
+        konfigurator,
+        definicie: { ...vstup.aktivny.definicie, [konfigurator.definiciaId]: konfigurator.definicia },
+        admin: pouzivatel.rola === 'admin',
+        verziaId: vstup.aktivny.verzia.id,
+      }
+    : null
+
   // náhľad pre klienta je iba v Ponuke (Koncept 3 §4.4)
-  return <KonfiguratorModulu kod={modul.kod} vyber={vyber} asistent={<AsistentModulu />} />
+  return <KonfiguratorModulu kod={modul.kod} vyber={vyber} asistent={<AsistentModulu />} dynamicky={dynamicky} />
 }
