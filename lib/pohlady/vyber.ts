@@ -3,12 +3,15 @@
  * v štyroch tichých skupinách, vybraná dlaždica = konfigurátor je v zákazke zapnutý (`zapnuty`).
  *
  * Čisté funkcie bez Reactu. Poradie a skrytie dlaždíc sú zo Správy → Konfigurátory (`zobrazenieKonfiguratorov`),
- * počty položiek z enginu. Žiadne peniaze ani popisy – iba ilustrácia, názov a tichý počet položiek.
+ * počty položiek z enginu. Žiadne peniaze ani popisy – iba ilustrácia, názov a tichý počet položiek. Výber sa mení
+ * hneď, bez otázky (vypnutie nič nemaže); vypnutie konfigurátora s položkami a „Zrušiť výber“ ukážu oznam s „Vrátiť“.
  */
 import { ikonaModulu } from '@/lib/assety'
 import { plural } from '@/lib/kalkulacia/format'
-import type { RezimUprav } from '@/lib/store'
 import { MODULY, SKUPINY, type ModulKatalog, type Skupina } from '@/lib/moduly'
+import type { Operacia } from '@/lib/operacie'
+import type { RezimUprav } from '@/lib/store'
+import { zmenaVPonuke } from './ponuka'
 
 /** Poradie a skrytie dlaždice zo Správy → Konfigurátory (`zobrazenieKonfiguratorov`; ďalšie polia sa ignorujú). */
 export type ZobrazenieDlazdice = { kod: string; poradie: number; skryty: boolean }
@@ -77,12 +80,58 @@ export function popisDlazdice(pocet: number): string | null {
   return pocet > 0 ? plural(pocet, 'položka', 'položky', 'položiek') : null
 }
 
-/** Potvrdenie vypnutia konfigurátora s položkami (položky ostanú v zákazke, len nepôjdu do ponuky). */
-export function potvrdenieVypnutia(nazov: string, pocet: number): { nadpis: string; popis: string } {
+/**
+ * Oznam po vypnutí konfigurátora s položkami (bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky):
+ * „Podlaha vypnutý · 1 položka ostáva uložená“, „… · 4 položky ostávajú uložené“, „… · 5 položiek ostáva uložených“.
+ */
+export function oznamVypnutia(nazov: string, pocet: number): string {
+  const ostava = pocet === 1 ? 'ostáva uložená' : pocet >= 2 && pocet <= 4 ? 'ostávajú uložené' : 'ostáva uložených'
+  return `${nazov} vypnutý · ${plural(pocet, 'položka', 'položky', 'položiek')} ${ostava}`
+}
+
+/** Oznam po „Zrušiť výber“; ak žiadny vypnutý konfigurátor nemal položky, iba „Výber zrušený“. */
+export function oznamZruseniaVyberu(sPolozkami: boolean): string {
+  return sPolozkami ? 'Výber zrušený · položky ostávajú uložené' : 'Výber zrušený'
+}
+
+/** „Zrušiť výber“ v spodnej lište: iba v režime úprav a keď sú vybrané aspoň dva konfigurátory. */
+export function ukazZrusitVyber(vybranych: number, rezim: RezimUprav): boolean {
+  return rezim === 'uprava' && vybranych >= 2
+}
+
+/**
+ * Zmena výberu v kroku 1: operácie (jedna dávka = jeden krok Vrátiť zmenu), dotknuté konfigurátory a text oznamu
+ * s „Vrátiť“ (null = bez oznamu – zapnutie alebo vypnutie konfigurátora bez položiek).
+ */
+export type ZmenaVyberu = { kody: string[]; operacie: Operacia[]; oznam: string | null }
+
+/** Klik na dlaždicu: prepne výber hneď, bez otázky; vypnutie konfigurátora s položkami ukáže oznam. */
+export function prepnutieDlazdice(d: Pick<DlazdicaKroku, 'kod' | 'nazov' | 'vybrana' | 'pocet'>): ZmenaVyberu {
   return {
-    nadpis: `Vypnúť konfigurátor ${nazov}?`,
-    popis: `Konfigurátor má ${plural(pocet, 'položku', 'položky', 'položiek')}. Ostanú v zákazke, len nepôjdu do ponuky.`,
+    kody: [d.kod],
+    operacie: zmenaVPonuke(d.kod, !d.vybrana),
+    oznam: d.vybrana && d.pocet > 0 ? oznamVypnutia(d.nazov, d.pocet) : null,
   }
+}
+
+/** „Zrušiť výber“: vypne všetky zapnuté konfigurátory zákazky naraz (aj skryté v Správe) – vždy s oznamom. */
+export function zrusenieVyberu(moduly: readonly ModulVyberu[]): ZmenaVyberu {
+  const zapnute = moduly.filter((m) => m.zapnuty)
+  return {
+    kody: zapnute.map((m) => m.kod),
+    operacie: zapnute.flatMap((m) => zmenaVPonuke(m.kod, false)),
+    oznam: oznamZruseniaVyberu(zapnute.some((m) => m.pocetPoloziek > 0)),
+  }
+}
+
+/** Oznam platí, kým je aspoň jeden z jeho konfigurátorov vypnutý (Vrátiť zmenu / Ctrl Z ho inak spraví zbytočným). */
+export function oznamPlati(kody: readonly string[], moduly: readonly ModulVyberu[]): boolean {
+  return moduly.some((m) => !m.zapnuty && kody.includes(m.kod))
+}
+
+/** „Vrátiť“ v ozname: znova zapne tie z konfigurátorov oznamu, ktoré sú stále vypnuté (jedna dávka). */
+export function vratenieVyberu(kody: readonly string[], moduly: readonly ModulVyberu[]): Operacia[] {
+  return moduly.filter((m) => !m.zapnuty && kody.includes(m.kod)).flatMap((m) => zmenaVPonuke(m.kod, true))
 }
 
 /** Jedna veta, prečo sa výber v kroku 1 nedá meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null. */

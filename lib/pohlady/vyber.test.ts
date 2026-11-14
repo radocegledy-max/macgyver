@@ -4,8 +4,26 @@ import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { NB } from '@/lib/kalkulacia/format'
 import type { Rozpocet } from '@/lib/kalkulacia/typy'
 import { MODULY, SKUPINY } from '@/lib/moduly'
+import { vytvorObchod } from '@/lib/store'
 import { citajSubor } from '@/lib/testy/data'
-import { dlazdiceSkupiny, kodyDlazdic, pohladVyberu, popisDlazdice, potvrdenieVypnutia, textVybranych, vetaIbaNaCitanie, type ModulVyberu, type PohladVyberu } from './vyber'
+import { dobehni, simulovanyServer, verzieRozpoctu } from '@/lib/testy/server'
+import {
+  dlazdiceSkupiny,
+  kodyDlazdic,
+  oznamPlati,
+  oznamVypnutia,
+  oznamZruseniaVyberu,
+  pohladVyberu,
+  popisDlazdice,
+  prepnutieDlazdice,
+  textVybranych,
+  ukazZrusitVyber,
+  vetaIbaNaCitanie,
+  vratenieVyberu,
+  zrusenieVyberu,
+  type ModulVyberu,
+  type PohladVyberu,
+} from './vyber'
 
 const s = (t: string) => t.replaceAll('_', NB)
 
@@ -68,21 +86,93 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
     expect(pohladVyberu({ moduly: prazdne(['podlaha', 'dvere']) }).stav).toBe(s('Vybrané: 2_konfigurátory'))
   })
 
-  it('popis dlaždice a potvrdenie vypnutia (akuzatív: 1 položku, 3 položky, 5 položiek)', () => {
+  it('popis dlaždice a oznam po vypnutí (1 položka ostáva uložená, 3 položky ostávajú uložené, 5 položiek ostáva uložených)', () => {
     expect([popisDlazdice(0), popisDlazdice(1), popisDlazdice(3), popisDlazdice(12)]).toEqual([null, s('1_položka'), s('3_položky'), s('12_položiek')])
-    expect(potvrdenieVypnutia('Podlaha', 1)).toEqual({
-      nadpis: 'Vypnúť konfigurátor Podlaha?',
-      popis: s('Konfigurátor má 1_položku. Ostanú v zákazke, len nepôjdu do ponuky.'),
-    })
-    expect(potvrdenieVypnutia('Okná', 3).popis).toBe(s('Konfigurátor má 3_položky. Ostanú v zákazke, len nepôjdu do ponuky.'))
-    expect(potvrdenieVypnutia('Dvere', 5).popis).toBe(s('Konfigurátor má 5_položiek. Ostanú v zákazke, len nepôjdu do ponuky.'))
+    expect(oznamVypnutia('Podlaha', 1)).toBe(s('Podlaha vypnutý · 1_položka ostáva uložená'))
+    expect(oznamVypnutia('Okná', 3)).toBe(s('Okná vypnutý · 3_položky ostávajú uložené'))
+    expect(oznamVypnutia('Dvere', 5)).toBe(s('Dvere vypnutý · 5_položiek ostáva uložených'))
+    expect(oznamZruseniaVyberu(true)).toBe('Výber zrušený · položky ostávajú uložené')
+    expect(oznamZruseniaVyberu(false)).toBe('Výber zrušený')
   })
 
+  it('„Zrušiť výber“ iba v režime úprav a pri aspoň dvoch vybraných', () => {
+    expect([0, 1, 2, 18].map((n) => ukazZrusitVyber(n, 'uprava'))).toEqual([false, false, true, true])
+    for (const r of ['zamknute', 'stara', 'iba-citanie'] as const) expect(ukazZrusitVyber(18, r)).toBe(false)
+  })
   it('veta pri verzii alebo role iba na čítanie', () => {
     expect(vetaIbaNaCitanie('uprava')).toBeNull()
     expect(vetaIbaNaCitanie('zamknute')).toMatch(/^Táto verzia je odoslaná klientovi/)
     expect(vetaIbaNaCitanie('stara')).toMatch(/staršiu verziu/)
     expect(vetaIbaNaCitanie('iba-citanie')).toBe('Máte prístup iba na čítanie – výber konfigurátorov nemôžete meniť.')
+  })
+})
+
+describe('zmena výberu bez otázky: prepnutie, Zrušiť výber, oznam a Vrátiť', () => {
+  const d = (kod: string, vybrana: boolean, pocet: number) => ({ kod, nazov: 'Podlaha', vybrana, pocet })
+
+  it('prepnutie dlaždice = jedna operácia; oznam iba pri vypnutí konfigurátora s položkami', () => {
+    expect(prepnutieDlazdice(d('podlaha', true, 4))).toEqual({
+      kody: ['podlaha'],
+      operacie: [{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: false } }],
+      oznam: s('Podlaha vypnutý · 4_položky ostávajú uložené'),
+    })
+    expect(prepnutieDlazdice(d('podlaha', true, 0)).oznam).toBeNull()
+    expect(prepnutieDlazdice(d('podlaha', false, 4))).toEqual({
+      kody: ['podlaha'],
+      operacie: [{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: true } }],
+      oznam: null,
+    })
+  })
+
+  it('Zrušiť výber vypne všetky zapnuté (jedna dávka); oznam podľa toho, či mali položky', () => {
+    const m = prazdne(['podlaha', 'dvere', 'okna']).map((x) => (x.kod === 'dvere' ? { ...x, pocetPoloziek: 3 } : x))
+    expect(zrusenieVyberu(m)).toEqual({
+      kody: m.filter((x) => x.zapnuty).map((x) => x.kod),
+      operacie: m.filter((x) => x.zapnuty).map((x) => ({ typ: 'modul.uprav', modul: x.kod, zmeny: { zapnuty: false } })),
+      oznam: 'Výber zrušený · položky ostávajú uložené',
+    })
+    expect(zrusenieVyberu(m).kody.toSorted()).toEqual(['dvere', 'okna', 'podlaha'])
+    expect(zrusenieVyberu(prazdne(['podlaha', 'okna'])).oznam).toBe('Výber zrušený')
+    expect(zrusenieVyberu(prazdne([]))).toEqual({ kody: [], operacie: [], oznam: 'Výber zrušený' })
+  })
+
+  it('oznam platí, kým je niektorý z jeho konfigurátorov vypnutý; Vrátiť zapne iba tie, ktoré sú stále vypnuté', () => {
+    const m = prazdne(['dvere'])
+    expect(oznamPlati(['podlaha', 'dvere'], m)).toBe(true)
+    expect(oznamPlati(['dvere'], m)).toBe(false)
+    expect(oznamPlati([], m)).toBe(false)
+    expect(vratenieVyberu(['podlaha', 'dvere'], m)).toEqual([{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: true } }])
+    expect(vratenieVyberu(['dvere'], m)).toEqual([])
+  })
+
+  it('vzorová zákazka v obchode: Zrušiť výber je jeden krok histórie (jedno Vrátiť zmenu vráti všetkých), Vrátiť z oznamu tiež', async () => {
+    const server = simulovanyServer(rozpocet)
+    const o = vytvorObchod({ rozpocet, verziaRozpoctuId: 'v1', verzie: verzieRozpoctu(rozpocet) }, { ulozit: server.ulozit })
+    const stav = () => moduly(o.stav().rozpocet)
+    const z = zrusenieVyberu(stav())
+    expect(z.kody).toHaveLength(18)
+    expect(z.oznam).toBe('Výber zrušený · položky ostávajú uložené')
+    expect(o.vykonaj(z.operacie)).toEqual({ ok: true })
+    expect(pohladVyberu({ moduly: stav() }).vybranych).toBe(0)
+    // položky ostali v zákazke
+    expect(stav().reduce((n, m) => n + m.pocetPoloziek, 0)).toBe(moduly(rozpocet).reduce((n, m) => n + m.pocetPoloziek, 0))
+    expect(o.stav().historia).toEqual({ spat: 1, znova: 0 })
+    expect(oznamPlati(z.kody, stav())).toBe(true)
+
+    expect(o.spat()).toEqual({ ok: true })
+    expect(pohladVyberu({ moduly: stav() }).vybranych).toBe(18)
+    expect(oznamPlati(z.kody, stav())).toBe(false)
+
+    // Vrátiť z oznamu: znova zapne všetkých jednou dávkou (aj keď medzitým jeden zapol ručne)
+    expect(o.vykonaj(zrusenieVyberu(stav()).operacie)).toEqual({ ok: true })
+    expect(o.vykonaj(prepnutieDlazdice({ kod: 'podlaha', nazov: 'Podlaha', vybrana: false, pocet: 4 }).operacie)).toEqual({ ok: true })
+    const vrat = vratenieVyberu(z.kody, stav())
+    expect(vrat).toHaveLength(17)
+    expect(o.vykonaj(vrat)).toEqual({ ok: true })
+    expect(pohladVyberu({ moduly: stav() }).vybranych).toBe(18)
+    await dobehni()
+    await o.cakajNaUlozenie()
+    expect(server.stav().rozpocet.moduly.every((m) => m.zapnuty)).toBe(true)
   })
 })
 

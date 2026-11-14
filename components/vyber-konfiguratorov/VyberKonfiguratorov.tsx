@@ -1,20 +1,30 @@
 'use client'
 
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
-import { SpodnaLista } from '@/components/ram/SpodnaLista'
+import { ODKAZ_STAVU, SpodnaLista } from '@/components/ram/SpodnaLista'
 import { Stranka } from '@/components/ram/Stranka'
-import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
-import { Dialog } from '@/components/ui/Dialog'
 import { DlazdicaVyberu } from '@/components/ui/DlazdicaVyberu'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { plural } from '@/lib/kalkulacia/format'
 import { dalsiaDlazdica, jeSipka } from '@/lib/klavesnica/dlazdice'
 import { TRASY } from '@/lib/moduly'
-import { zmenaVPonuke } from '@/lib/pohlady/ponuka'
-import { kodyDlazdic, pohladVyberu, potvrdenieVypnutia, vetaIbaNaCitanie, type DlazdicaKroku, type ZobrazenieDlazdice } from '@/lib/pohlady/vyber'
+import {
+  kodyDlazdic,
+  oznamPlati,
+  pohladVyberu,
+  prepnutieDlazdice,
+  ukazZrusitVyber,
+  vetaIbaNaCitanie,
+  vratenieVyberu,
+  zrusenieVyberu,
+  type DlazdicaKroku,
+  type ZmenaVyberu,
+  type ZobrazenieDlazdice,
+} from '@/lib/pohlady/vyber'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { HlaskyUkladania } from './HlaskyUkladania'
 
@@ -31,15 +41,25 @@ export type VyberKonfiguratorovProps = {
  */
 const MRIEZKA = 'grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]'
 
+/** Oznam s „Vrátiť“ po vypnutí: dotknuté konfigurátory, text a kam ide focus po Vrátiť (tlačidlo Vrátiť zanikne). */
+type Oznam = { kody: string[]; text: string; navrat: string }
+
+const DLAZDICA = (kod: string) => `[data-rz="vyber-konfiguratorov"] [data-kod="${kod}"]`
+const ZRUSIT_VYBER = '[data-rz="zrusit-vyber"]'
+const VRATIT = '[data-rz="oznam-listy"] button'
+
 /**
  * Krok 1 zákazky – Konfigurátory (Vzhľad B §4.2, Koncept 3 §4.2): otázka „Čo sa bude v tejto zákazke robiť?“,
  * dlaždice 18 konfigurátorov v štyroch skupinách so štítkom skupiny (11 px / 800 verzálky) a spodná lišta (Zákazky ·
  * „Vybrané: 3 konfigurátory“ · **Ďalej: Výmery**).
  *
  * Klik na dlaždicu iba vyberá alebo ruší výber – nikam nevedie. Výber = konfigurátor je v zákazke zapnutý: operácia
- * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu
- * konfigurátora s položkami sa najprv spýta (položky ostanú v zákazke, len nepôjdu do ponuky). Bez výberu je Ďalej
- * neaktívne a stav v lište vysvetľuje prečo.
+ * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu je
+ * okamžité, bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky; pri konfigurátore s položkami to povie
+ * oznam nad spodnou lištou („Podlaha vypnutý · 4 položky ostávajú uložené“) s **Vrátiť** (doterajší `RiadokStavu`).
+ * Od dvoch vybraných je v lište tiché **Zrušiť výber** – vypne všetky jednou dávkou (jedno Vrátiť zmenu) s oznamom
+ * „Výber zrušený · položky ostávajú uložené“. Oznam zmizne pri ďalšom prepnutí, alebo keď už nič z neho nie je
+ * vypnuté (Vrátiť zmenu, Ctrl Z). Bez výberu je Ďalej neaktívne a stav v lište vysvetľuje prečo.
  *
  * Klávesnica: dlaždice sú prepínacie tlačidlá (`aria-pressed`) v poradí Tab, Medzera / Enter prepne, šípky presúvajú
  * focus medzi dlaždicami. Číselné skratky doterajšieho rozcestníka (1 – 18 otvorí konfigurátor) sú zrušené – krok 1
@@ -59,14 +79,45 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
   // dlaždice viditeľné pri otvorení ostanú, aj keď skrytému konfigurátoru zrušíte výber (nezmizne pod rukou)
   const [pociatocne] = useState(() => kodyDlazdic(pohladVyberu({ moduly: vstup, zobrazenie })))
   const pohlad = useMemo(() => pohladVyberu({ moduly: vstup, zobrazenie, vzdyUkazat: pociatocne }), [vstup, zobrazenie, pociatocne])
-  const [vypnutie, setVypnutie] = useState<DlazdicaKroku | null>(null)
+  const [oznam, setOznam] = useState<Oznam | null>(null)
+  const [chyba, setChyba] = useState<string | null>(null)
+  // kam dať focus po prekreslení (prvok, z ktorého čin prišiel, zanikol); po 5 s sa zabudne
+  const fokusPo = useRef<{ selektor: string; do: number } | null>(null)
+  useEffect(() => {
+    const ciel = fokusPo.current
+    if (!ciel) return
+    const prvok = document.querySelector<HTMLElement>(ciel.selektor)
+    if (prvok) prvok.focus()
+    if (prvok || Date.now() > ciel.do) fokusPo.current = null
+  })
 
-  const nastav = (kod: string, zapnuty: boolean) => void obchod.vykonaj(zmenaVPonuke(kod, zapnuty))
-  const prepni = (d: DlazdicaKroku) => {
-    if (!upravy) return
-    if (d.vybrana && d.pocet > 0) setVypnutie(d)
-    else nastav(d.kod, !d.vybrana)
+  /** Vykoná zmenu výberu; oznam s Vrátiť nahradí predošlý (zmena bez oznamu ho zavrie). */
+  const zmen = (z: ZmenaVyberu, navrat: string) => {
+    const v = obchod.vykonaj(z.operacie)
+    setChyba(v.ok ? null : v.chyba)
+    setOznam(v.ok && z.oznam !== null ? { kody: z.kody, text: z.oznam, navrat } : null)
+    return v.ok
   }
+  const prepni = (d: DlazdicaKroku) => {
+    if (upravy) zmen(prepnutieDlazdice(d), DLAZDICA(d.kod))
+  }
+  const zrusVyber = () => {
+    // „Zrušiť výber“ zanikne (nič nie je vybrané) – focus na Vrátiť v ozname
+    if (zmen(zrusenieVyberu(vstup), ZRUSIT_VYBER)) fokusPo.current = { selektor: VRATIT, do: Date.now() + 5000 }
+  }
+  const vrat = (o: Oznam) => {
+    const v = obchod.vykonaj(vratenieVyberu(o.kody, vstup))
+    setChyba(v.ok ? null : v.chyba)
+    setOznam(null)
+    // Vrátiť zanikne – focus späť na dlaždicu alebo na „Zrušiť výber“, odkiaľ čin prišiel
+    if (v.ok) fokusPo.current = { selektor: o.navrat, do: Date.now() + 5000 }
+  }
+  const hlasenie: Hlasenie | null =
+    chyba !== null
+      ? { druh: 'chyba', text: chyba }
+      : oznam && upravy && oznamPlati(oznam.kody, vstup)
+        ? { druh: 'ok', text: oznam.text, akcia: { text: 'Vrátiť', onClick: () => vrat(oznam) } }
+        : null
 
   const sipky = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!jeSipka(e.key) || e.altKey || e.ctrlKey || e.metaKey) return
@@ -85,7 +136,6 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
     }
   }
 
-  const otazka = vypnutie ? potvrdenieVypnutia(vypnutie.nazov, vypnutie.pocet) : null
   const bezVyberu = pohlad.vybranych === 0
 
   return (
@@ -124,34 +174,20 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
             </section>
           ))}
         </div>
-        <Dialog
-          otvoreny={vypnutie !== null}
-          onZavri={() => setVypnutie(null)}
-          nadpis={otazka?.nadpis}
-          popis={otazka?.popis}
-          rz="potvrdenie-vypnutia"
-          paticka={
-            <>
-              <Button variant="secondary" onClick={() => setVypnutie(null)}>
-                Nechať zapnutý
-              </Button>
-              <Button
-                data-autofocus
-                onClick={() => {
-                  if (vypnutie) nastav(vypnutie.kod, false)
-                  setVypnutie(null)
-                }}
-              >
-                Vypnúť
-              </Button>
-            </>
-          }
-        />
       </Stranka>
       <SpodnaLista
         spat={{ href: TRASY.zakazky, text: 'Zákazky', rz: 'spat-kroku' }}
         popisStavu={bezVyberu ? undefined : 'Vybrané:'}
         stav={bezVyberu ? pohlad.stav : <strong>{plural(pohlad.vybranych, 'konfigurátor', 'konfigurátory', 'konfigurátorov')}</strong>}
+        // null (nie undefined): rozloženie lišty a živá oblasť stavu ostanú, keď odkaz zmizne
+        cinStavu={
+          ukazZrusitVyber(pohlad.vybranych, rezim) ? (
+            <button type="button" onClick={zrusVyber} data-rz="zrusit-vyber" className={ODKAZ_STAVU}>
+              Zrušiť výber
+            </button>
+          ) : null
+        }
+        oznam={hlasenie}
         dalej={{ href: TRASY.vymery, text: 'Ďalej: Výmery', disabled: upravy && bezVyberu, rz: 'dalej-kroku' }}
       />
     </>

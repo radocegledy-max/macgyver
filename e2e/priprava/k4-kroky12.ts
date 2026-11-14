@@ -68,9 +68,18 @@ export async function vybraneDlazdice(page: Page): Promise<string[]> {
     .evaluateAll((el) => el.map((x) => x.getAttribute('data-kod') ?? ''))
 }
 
-/** Dialóg potvrdenia vypnutia konfigurátora s položkami. */
-export function potvrdenieVypnutia(page: Page): Locator {
-  return page.locator('[data-rz="potvrdenie-vypnutia"]')
+/**
+ * Oznam nad spodnou lištou kroku 1 po vypnutí konfigurátora s položkami alebo po „Zrušiť výber“ (živá oblasť
+ * s textom a tlačidlom „Vrátiť“; bez oznamu prázdna).
+ */
+export function oznamVypnutia(page: Page) {
+  const oznam = page.locator('[data-rz="spodna-lista"] [data-rz="oznam-listy"]')
+  return { oznam, text: oznam.locator('p > span'), vratit: oznam.getByRole('button', { name: 'Vrátiť' }) }
+}
+
+/** Tiché „Zrušiť výber“ v spodnej lište kroku 1 (od dvoch vybraných, iba v režime úprav). */
+export function zrusitVyber(page: Page): Locator {
+  return page.locator('[data-rz="spodna-lista"]').getByRole('button', { name: 'Zrušiť výber' })
 }
 
 /** Zapne v poslednej verzii zákazky práve tieto konfigurátory (ostatné vypne) – príprava stavu pred otvorením. */
