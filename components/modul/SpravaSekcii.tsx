@@ -208,6 +208,8 @@ export type OvladanieSekcieProps = {
   nazovRegionu: string
   pocetPoloziek: number
   sprava: SpravaSekcii
+  /** bez ⋯ (Premenovať, Odstrániť) – sekcia s generovanými riadkami dynamického konfigurátora */
+  bezAkcii?: boolean
   /** tlačidlo „Pridať položku“ (riadok sa zúži o ⋯) */
   children: ReactNode
 }
@@ -216,10 +218,12 @@ export type OvladanieSekcieProps = {
  * Riadok „Pridať položku“ s tlačidlom ⋯ vpravo (v stĺpci ⋯ riadkov) a pod ním ponuka, pole názvu alebo potvrdenie
  * odstránenia sekcie.
  */
-export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, sprava, children }: OvladanieSekcieProps) {
+export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, sprava, bezAkcii = false, children }: OvladanieSekcieProps) {
   const id = useId()
   const obal = useRef<HTMLDivElement>(null)
   const u = sprava.uprava?.sekciaId === sekciaId ? sprava.uprava : null
+
+  if (bezAkcii) return <div className="flex items-center gap-2 border-t border-line-2 px-2 py-1 @tab:px-3">{children}</div>
 
   return (
     <div

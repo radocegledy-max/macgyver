@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { otvorStranku } from './priprava/hydratacia'
 import { nazovZakazky, otvorZakazku, prihlasenyAko, upracZakazky, zalozZakazku } from './priprava/k4'
 import { sledujChyby } from './priprava/k4-sprava'
+import { zalozSVolbami } from './priprava/k7-integracie'
 import { expect, test } from './priprava/test'
 
 /**
@@ -12,6 +13,7 @@ import { expect, test } from './priprava/test'
  */
 
 const ZAKLAD = 'E2E K4 Paleta'
+const ZAKLAD_K7 = 'E2E K7 Paleta'
 const paleta = (page: Page) => page.getByRole('dialog', { name: 'Hľadať' })
 const pole = (page: Page) => paleta(page).getByRole('combobox')
 const moznosti = (page: Page) => paleta(page).getByRole('option')
@@ -96,6 +98,37 @@ test.describe('Admin', () => {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/vymery$/)
+  })
+})
+
+test.describe('dynamický konfigurátor', () => {
+  test.afterAll(() => upracZakazky(ZAKLAD_K7))
+
+  test('generovaný riadok otvorí krok svojho výskytu; dlaždica „Dlažba“ otvorí krok Podlahy', async ({ page }, testInfo) => {
+    const chyby = sledujChyby(page)
+    const id = await zalozSVolbami(nazovZakazky(ZAKLAD_K7, testInfo))
+    await otvorZakazku(page, id)
+    // generovaný riadok (položka) z kroku 1 – konfigurátor sa otvorí na kroku jeho výskytu (Maľovanie = 6) a výskyt
+    // prevezme obrazovka dynamického konfigurátora
+    await otvorPaletu(page)
+    await pole(page).fill('maľovanie – biela')
+    const polozky = paleta(page).getByRole('group', { name: 'Položky konfigurátorov' })
+    await expect(polozky.getByRole('option')).toHaveCount(1)
+    await polozky.getByRole('option').click()
+    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=6$/)
+    // dlaždica (skupina „Dlaždice konfigurátorov“; druh „Dlaždica · Stavba – práca“ je pod 640 px skrytý) – hľadá sa aj
+    // podľa kroku; otvorí krok Podlahy aj z otvoreného konfigurátora
+    await otvorPaletu(page)
+    await pole(page).fill('dlažba')
+    const dlazdice = paleta(page).getByRole('group', { name: 'Dlaždice konfigurátorov' })
+    await expect(dlazdice.getByRole('option')).toHaveCount(1)
+    await expect(dlazdice.getByRole('option')).toContainText(/01\s*Dlažba/)
+    await dlazdice.getByRole('option').click()
+    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=4$/)
+    await otvorPaletu(page)
+    await pole(page).fill('podlahy')
+    await expect(paleta(page).getByRole('group', { name: 'Dlaždice konfigurátorov' }).getByRole('option')).toHaveText([/Plávajúca podlaha/, /Dlažba/])
+    expect(chyby).toEqual([])
   })
 })
 

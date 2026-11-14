@@ -158,7 +158,10 @@ type PolozkaBezCeny = {
   udaje: Record<string, string> | undefined
 }
 
-/** Položky modulu bez nákupnej ceny (nie cenník − rabat) v poradí modulu. Položka bez množstva sem nepatrí sama osebe. */
+/**
+ * Položky modulu bez nákupnej ceny (nie cenník − rabat) v poradí modulu. Položka bez množstva sem nepatrí sama osebe,
+ * generovaný riadok dynamického konfigurátora tiež nie – jeho cenu určuje voľba (pole Cena v konfigurátore, §5.4).
+ */
 function polozkyBezCeny(r: Rozpocet, modulKod: string): PolozkaBezCeny[] {
   const m = r.moduly.find((x) => x.kod === modulKod)
   const v = vypocitajZakazku(r).moduly[modulKod]
@@ -166,7 +169,7 @@ function polozkyBezCeny(r: Rozpocet, modulKod: string): PolozkaBezCeny[] {
   const podlaId = new Map(m.polozky.map((p) => [p.id, p]))
   return v.poradiePoloziek
     .map((id) => podlaId.get(id))
-    .filter((p): p is NonNullable<typeof p> => p !== undefined && p.nakupMj === null && p.rezim !== 'list')
+    .filter((p): p is NonNullable<typeof p> => p !== undefined && p.nakupMj === null && p.rezim !== 'list' && p.konfigKluc === null)
     .map((p) => ({
       id: p.id,
       predmet: p.predmet,

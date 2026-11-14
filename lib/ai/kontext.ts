@@ -150,6 +150,11 @@ export type KontextModulu = {
     stav: string[]
     /** technické údaje (`udajePreModel`) */
     udaje?: Record<string, string>
+    /**
+     * riadok vzniká z volieb dynamického konfigurátora (`konfigKluc`) – názov, množstvo ani cenu AI nenavrhuje, mení
+     * ich iba voľba (docs/KONFIGURATOR-DYNAMICKY.md §5.4); pri ručných riadkoch pole chýba
+     */
+    zKonfiguratora?: true
   }[]
   upozornenia: string[]
 }
@@ -176,7 +181,10 @@ export function kontextZakazky(rozpocet: Rozpocet, vysledok: VysledokZakazky = v
   }
 }
 
-/** Jeden modul s položkami (bez poznámok) a výsledkami enginu. */
+/**
+ * Jeden modul s položkami (bez poznámok) a výsledkami enginu. Generovaný riadok dynamického konfigurátora má
+ * `zKonfiguratora: true` (kľúč voľby `konfigKluc` do kontextu nejde – modelu nič nehovorí).
+ */
 export function kontextModulu(rozpocet: Rozpocet, modulKod: string, vysledok: VysledokZakazky = vypocitajZakazku(rozpocet)): KontextModulu | null {
   const m = rozpocet.moduly.find((x) => x.kod === modulKod)
   const r = vysledok.moduly[modulKod]
@@ -212,6 +220,7 @@ export function kontextModulu(rozpocet: Rozpocet, modulKod: string, vysledok: Vy
         predaj: v.predaj,
         stav,
         ...(udaje ? { udaje } : {}),
+        ...(p.konfigKluc !== null ? { zKonfiguratora: true as const } : {}),
       }
     }),
     upozornenia: r.upozornenia.map((u) => u.sprava),

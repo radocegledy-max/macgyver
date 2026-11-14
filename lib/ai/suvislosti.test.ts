@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { aplikujDavku } from '@/lib/operacie'
 import { polozka, upravModul, upravPolozku } from '@/lib/testy/data'
+import { zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { PRAVIDLA, pravidlaModulu, vyhodnotSuvislosti, zodpoveda } from './suvislosti'
@@ -247,5 +249,34 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     expect([nabytok.text, nabytok.novyNavrh?.nazov]).toEqual(['Vstavaný nábytok nemá montáž a dopravu', 'Pridať „Montáž nábytku“ a „Doprava a vynáška nábytku“'])
     expect(kontrola(bez(r, 'elektrospotrebice', [23]), 'elektrospotrebice', 'spotrebice-doprava').text).toBe('Spotrebiče nemajú dopravu')
     expect(kontrola(bez(r, 'mobiliar', [27, 28]), 'mobiliar', 'mobiliar-doprava').text).toBe('Mobiliár nemá dopravu')
+  })
+})
+
+describe('súvislosti v dynamickom konfigurátore (§5.4)', () => {
+  const z = zakazkaSVolbami()
+
+  it('generované riadky sú existujúca práca: Kompletná rekonštrukcia spustí aj splní pravidlá Stavby, nič nenavrhne', () => {
+    const k = vyhodnotSuvislosti(z.rozpocet, 'stavba-praca', { noveId })
+    expect(k.map((x) => [x.pravidlo, x.stav, x.novyNavrh])).toEqual([
+      ['stierkovanie-penetracia', 'splnene', null],
+      ['obklad-sparovanie', 'splnene', null],
+      ['dlazba-nivelizacia', 'splnene', null],
+    ])
+    const dlazba = k.find((x) => x.pravidlo === 'dlazba-nivelizacia')!
+    expect(dlazba.spustace.map((s) => s.id)).toContain(z.riadok('dlazba').id)
+    expect(dlazba.splnajuce.map((s) => s.id)).toEqual([z.riadok('nivelizacia').id])
+  })
+
+  it('bez dlaždice Nivelizácia: návrh „Pridať položku“ pridá iba ručnú položku (bez konfigKluc) a generované riadky nemení', () => {
+    const konfig = z.rozpocet.moduly[0]!.konfig!
+    const bezNivelizacie = { ...konfig, dlazdice: { ...konfig.dlazdice, nivelizacia: { ...konfig.dlazdice.nivelizacia!, zapnuta: false } } }
+    const a = aplikujDavku(z.rozpocet, operacieKonfiguratora(z.rozpocet, z.konfiguratory.definicie, { modul: 'stavba-praca', konfig: bezNivelizacie }, () => 'x'))
+    if (!a.ok) throw new Error(a.chyba.dovod)
+    const k = kontrola(a.rozpocet, 'stavba-praca', 'dlazba-nivelizacia')
+    expect(k.stav).toBe('chyba')
+    expect(k.novyNavrh?.operacie).toEqual([
+      expect.objectContaining({ typ: 'polozka.pridaj', modul: 'stavba-praca', polozka: expect.objectContaining({ predmet: 'Nivelizácia podlahy pod dlažbu', konfigKluc: null }) }),
+    ])
+    expect(k.novyNavrh?.operacie.every((o) => o.typ === 'polozka.pridaj')).toBe(true)
   })
 })

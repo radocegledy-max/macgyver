@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie } from '@/lib/kalkulacia'
 import { eur, plural } from '@/lib/kalkulacia'
-import { stitokBezCeny } from '@/lib/konfigurator/riadok'
+import { jeGenerovany, stitokBezCeny } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
 import { useKonfigurator } from './KonfiguratorKontext'
 import { OvladanieSekcie, type SpravaSekcii } from './SpravaSekcii'
@@ -28,6 +28,8 @@ export type SectionCardProps = {
   nazovVymery: (kod: string) => string
   /** ručná správa sekcií (R57): ⋯ s Premenovať / Odstrániť sekciu, pole názvu, potvrdenie */
   sprava: SpravaSekcii
+  /** id generovaného riadku s tichou hláškou (klávesnica alebo vloženie ho preskočili); null = žiadna */
+  hlaskaPreRiadok?: string | null
 }
 
 function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
@@ -39,6 +41,10 @@ function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
  * ceny“, predajom a – so zapnutými internými údajmi – nákladom; telo s hlavičkou stĺpcov (plocha `hlavicka`, štítky
  * 11 px / 800), riadkami oddelenými linkou `line-2` a pätou „Pridať položku“ (R23) s tlačidlom ⋯ na premenovanie
  * a odstránenie sekcie (R57). Prázdna sekcia hlavičku stĺpcov nemá. Bez animácií.
+ *
+ * Sekcia s generovanými riadkami dynamického konfigurátora (vznikla z kroku) sa nepremenúva ani neodstraňuje – riadky
+ * kroku by inak pribúdali do novej sekcie pôvodného názvu a odstránenie by zmazalo riadky volieb (strážca ho odmietne).
+ * „Pridať položku“ (pôvodná položka) v nej ostáva.
  */
 export function SectionCard({
   sekcia,
@@ -52,6 +58,7 @@ export function SectionCard({
   vymery,
   nazovVymery,
   sprava,
+  hlaskaPreRiadok = null,
 }: SectionCardProps) {
   const { otvorene, prepniSekciu, upravy, pridajPolozku, interne } = useKonfigurator()
   const otvorena = otvorene.has(sekcia.sekciaId)
@@ -111,6 +118,7 @@ export function SectionCard({
                 prirazkaModulu={prirazkaModulu}
                 vymery={vymery}
                 nazovVymery={nazovVymery}
+                hlaska={hlaskaPreRiadok === p.id}
               />
             ) : null
           })}
@@ -121,6 +129,7 @@ export function SectionCard({
               nazovRegionu={nazovRegionu}
               pocetPoloziek={polozky.length}
               sprava={sprava}
+              bezAkcii={polozky.some(jeGenerovany)}
             >
               {/* R23: tiché tlačidlo cez šírku riadku, vpravo ⋯ sekcie (R57) */}
               <button

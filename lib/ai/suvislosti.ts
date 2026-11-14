@@ -24,6 +24,11 @@
  *   asistenta ju ukáže ako tichý riadok bez tlačidla. Aj poznámky „iba mimo súčtu“ a „nemá zadané množstvo“ menujú
  *   konfigurátor, keď je nájdená položka iba v inom (rozpočtár ju v otvorenom module nenájde).
  * AI smie pravidlá doplniť a vysvetliť (lib/ai/poradca.ts), nie nahradiť.
+ *
+ * Dynamický konfigurátor (docs/KONFIGURATOR-DYNAMICKY.md §5.4): generované riadky (`konfigKluc`) sú bežné položky
+ * modulu – rátajú sa ako spúšťač aj ako existujúca práca (dlažba z dlaždice spustí pravidlo, nivelizácia z dlaždice ho
+ * splní, duplicitu nenavrhne). Návrh „Pridať položku“ pridáva iba ručné položky (bez `konfigKluc`) – generovaný riadok
+ * nikdy nemení ani neodstraňuje.
  */
 import type { Modul, Polozka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
