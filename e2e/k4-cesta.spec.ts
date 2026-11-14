@@ -114,7 +114,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await page.goto('/modul/stavba-praca?krok=6')
   await expect(nadpisKroku(page)).toHaveText('Stavba – práca – Práce maliarske')
   await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: 'Pridať zostavu Maľovanie bytu' }).click()
-  const panel = dialog(page, 'Hotová zostava: Maľovanie bytu')
+  const panel = dialog(page, 'Hotová zostava · Maľovanie bytu')
   await panel.getByRole('button', { name: /^Pridať do ponuky/ }).click()
   await expect(panel).toHaveCount(0)
   await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText('Pridaná zostava „Maľovanie bytu“')

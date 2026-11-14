@@ -155,7 +155,7 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
   return (
     <Dialog
       otvoreny
-      nadpis={`Hotová zostava: ${zostava.nazov}`}
+      nadpis={`Hotová zostava · ${zostava.nazov}`}
       popis={zostava.popis || undefined}
       onZavri={onZavri}
       sirka="siroky"

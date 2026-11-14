@@ -132,7 +132,7 @@ test('zostava s počtom a koeficientom: pevné množstvo × počet, výmera × k
   await otvorSekciu(page, sekcia)
   await expect(nadpisKroku(page)).toHaveText(`Čalúnenie – ${sekcia}`)
   await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: `Pridať zostavu ${nazovZostavy}` }).click()
-  const panel = dialog(page, `Hotová zostava: ${nazovZostavy}`)
+  const panel = dialog(page, `Hotová zostava · ${nazovZostavy}`)
   await panel.getByRole('button', { name: `Viac – počet zostáv ${nazovZostavy}` }).click()
   await expect(panel.getByRole('textbox', { name: 'Počet' })).toHaveValue('2')
   await panel.getByRole('button', { name: /^Pridať do ponuky/ }).click()
