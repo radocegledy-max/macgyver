@@ -55,7 +55,7 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
         disabled={zaneprazdnena}
         aktualny={k.aktivna}
         liProps={{ 'data-zakazka': k.id, 'data-stav': k.stav }}
-        akcie={<PonukaAkcii nazov={`Akcie – ${k.nazov}`} polozky={polozky} rz="akcie-zakazky" />}
+        akcie={<PonukaAkcii nazov={`Ďalšie akcie – ${k.nazov}`} polozky={polozky} rz="akcie-zakazky" />}
       />
       {stav && <DialogZmenyStavu karta={k} onZavri={() => setStav(false)} onHlasenie={onHlasenie} />}
     </>

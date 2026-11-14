@@ -362,8 +362,19 @@ export function spravaPrePlan(s: SablonaNovejZakazky): SpravaPrePlan {
   return { prirazky, texty }
 }
 
+/**
+ * Nezadané kúpeľne a WC: formulár ich pošle ako 0 (sú v „Ďalšie údaje (nepovinné)“). Pri byte či dome v kompletnej
+ * alebo čiastočnej rekonštrukcii znamenajú „neviem“ – plán počíta s 1 kúpeľňou s WC ako vzor (rovnako ako izby: 0 =
+ * odhad z plochy), nie s bytom bez kúpeľne. Iné rozsahy sa nemenia.
+ */
+export function doplnPocty(v: VstupSprievodcu): VstupSprievodcu {
+  const r = druhRozsahu(v)
+  return (r === 'kompletna' || r === 'ciastocna') && v.kupelne === 0 && v.wc === 0 ? { ...v, kupelne: 1 } : v
+}
+
 /** Deterministický základ plánu nad prázdnym rozpočtom (18 modulov z Nastavení a Správy). */
-export function zakladPlanu(v: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpocet | null, noveId: () => string, sprava: SpravaPrePlan = {}): ZakladPlanu {
+export function zakladPlanu(vstup: VstupSprievodcu, prazdny: Rozpocet, vzor: Rozpocet | null, noveId: () => string, sprava: SpravaPrePlan = {}): ZakladPlanu {
+  const v = doplnPocty(vstup)
   const moduly = sablonaModulov(v)
   const vymery = odhadVymer(v)
   const rozsah = druhRozsahu(v)
@@ -480,7 +491,7 @@ function zostavPlan(
   const vys = vypocitajZakazku(r)
   const zapnute = new Map(r.moduly.map((m) => [m.kod, m.zapnuty]))
   const rozsah = druhRozsahu(vstup)
-  const odhad = odhadSumy(r, rozsah, popisPoctov(poctyOdhadu(vstup, rozsah), rozsah))
+  const odhad = odhadSumy(r, rozsah, popisPoctov(poctyOdhadu(doplnPocty(vstup), rozsah), rozsah))
   const sDph = d(odhad.sDph)
   const porovnanie =
     vstup.rozpocet === null ? null : sDph.gt(d(vstup.rozpocet).times('1.05')) ? 'nad' : sDph.lt(d(vstup.rozpocet).times('0.85')) ? 'pod' : 'v-rozpocte'

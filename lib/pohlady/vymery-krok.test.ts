@@ -67,22 +67,29 @@ describe('jednoduché polia kroku 2 (Koncept 3 §4.3)', () => {
     expect(polia(prazdny, [])).toEqual([])
   })
 
-  it('vyplnená bežná výmera vznikne s kódom bežnej výmery na svojom mieste; ostatné polia ostanú', () => {
+  it('vyplnená bežná výmera vznikne s kódom na svojom mieste; odvodená vznikne s prvým operandom, chýbajúce operandy s nulou', () => {
+    const poradie = (r: Rozpocet) => [...r.vymery].sort((a, b) => a.poradie - b.poradie).map((v) => [v.kod, v.hodnota, v.vyraz])
+    // stropy sú operand Maľby bielej → steny a maľba zelená vzniknú s nulou, Maľba biela s výrazom vzoru (jedna dávka)
     let r = vyplnBeznu(prazdny, 'stropy', '36')
-    expect(r.vymery).toMatchObject([{ kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2', hodnota: '36', vyraz: null }])
-    r = vyplnBeznu(r, 'malba_zelena', '13,2')
+    expect(poradie(r)).toEqual([
+      ['steny', '0', null],
+      ['stropy', '36', null],
+      ['malba_zelena', '0', null],
+      ['malba_biela', null, 'steny + stropy - malba_zelena'],
+    ])
+    expect(vypocitajZakazku(r).vymery.hodnoty.malba_biela).toBe('36')
+    // ďalšie vyplnenie operandu už iba zmení hodnotu
     r = vyplnBeznu(r, 'steny', '72,8')
-    // steny, stropy aj maľba zelená sú – odvodená Maľba biela vznikla sama s výrazom vzoru (v tej istej dávke)
-    expect(r.vymery.find((v) => v.kod === 'malba_biela')).toMatchObject({ hodnota: null, vyraz: 'steny + stropy - malba_zelena' })
+    r = vyplnBeznu(r, 'malba_zelena', '13,2')
     expect(vypocitajZakazku(r).vymery.hodnoty.malba_biela).toBe('95.6')
+    // dlažba → laminát s nulou a Podlahy spolu
     r = vyplnBeznu(r, 'dlazba', '6,4')
-    // Podlahy spolu potrebujú aj laminát – zatiaľ nie
-    expect(r.vymery.some((v) => v.kod === 'podlahy_spolu')).toBe(false)
-    expect([...r.vymery].sort((a, b) => a.poradie - b.poradie).map((v) => v.kod)).toEqual(['steny', 'stropy', 'dlazba', 'malba_zelena', 'malba_biela'])
+    expect(r.vymery.find((v) => v.kod === 'podlaha_laminat')).toMatchObject({ hodnota: '0', vyraz: null })
+    expect(vypocitajZakazku(r).vymery.hodnoty.podlahy_spolu).toBe('6.4')
     r = vyplnBeznu(r, 'podlaha_laminat', '30,24')
     expect(vypocitajZakazku(r).vymery.hodnoty.podlahy_spolu).toBe('36.64')
-    expect([...r.vymery].sort((a, b) => a.poradie - b.poradie).map((v) => v.kod)).toEqual(['steny', 'stropy', 'podlaha_laminat', 'dlazba', 'podlahy_spolu', 'malba_zelena', 'malba_biela'])
-    r = vyplnBeznu(r, 'podlaha_laminat', '')
+    expect(poradie(r).map((x) => x[0])).toEqual(['steny', 'stropy', 'podlaha_laminat', 'dlazba', 'podlahy_spolu', 'malba_zelena', 'malba_biela'])
+    // polia: zadané bežné výmery (aj s nulou), odvodené nie
     const p = polia(r)
     expect(p.map((x) => x.kod)).toEqual(ZADANE.map((b) => b.kod))
     expect(p.filter((x) => x.bezna === null).map((x) => [x.kod, x.hodnota])).toEqual([
@@ -92,6 +99,18 @@ describe('jednoduché polia kroku 2 (Koncept 3 §4.3)', () => {
       ['dlazba', '6,40'],
       ['malba_zelena', '13,20'],
     ])
+    // jedno Vrátiť zmenu = jedna dávka: prvé vyplnenie sa vráti celé (aj nuly a odvodená)
+    expect(navrhBeznejVymery(prazdny, BEZNE[1]!, '36', BEZNE)).toMatchObject({ ok: true, operacie: { length: 4 } })
+  })
+
+  it('operand mimo bežných výmer odvodenú nezaloží (výraz by nešiel vyhodnotiť)', () => {
+    const bezne: BeznaVymera[] = [
+      { kod: 'a', nazov: 'A', mj: 'm2' },
+      { kod: 'ab', nazov: 'A + B', mj: 'm2', vyraz: 'a + b' },
+    ]
+    const z = navrhBeznejVymery(prazdny, bezne[0]!, '5', bezne)
+    expect(z).toMatchObject({ ok: true, operacie: [{ typ: 'vymera.pridaj', vymera: { kod: 'a' } }] })
+    if (z.ok) expect(z.operacie).toHaveLength(1)
   })
 
   it('zákazka s vlastnou výmerou mimo bežných dostane iba svoje zadané výmery', () => {
@@ -104,9 +123,15 @@ describe('jednoduché polia kroku 2 (Koncept 3 §4.3)', () => {
     expect(navrhBeznejVymery(prazdny, steny, '  ', BEZNE)).toEqual({ ok: true, operacie: [] })
     expect(navrhBeznejVymery(prazdny, steny, 'abc', BEZNE)).toMatchObject({ ok: false, pole: 'hodnota' })
     expect(navrhBeznejVymery(prazdny, steny, '-2', BEZNE)).toMatchObject({ ok: false, pole: 'hodnota' })
+    // steny = operand Maľby bielej: stropy a maľba zelená s nulou, Maľba biela s výrazom – v jednej dávke
     expect(navrhBeznejVymery(prazdny, steny, '12,5', BEZNE)).toEqual({
       ok: true,
-      operacie: [{ typ: 'vymera.pridaj', vymera: { kod: 'steny', nazov: 'Plocha stien', mj: 'm2', hodnota: '12.5', vyraz: null }, za: null }],
+      operacie: [
+        { typ: 'vymera.pridaj', vymera: { kod: 'steny', nazov: 'Plocha stien', mj: 'm2', hodnota: '12.5', vyraz: null }, za: null },
+        { typ: 'vymera.pridaj', vymera: { kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2', hodnota: '0', vyraz: null }, za: 'steny' },
+        { typ: 'vymera.pridaj', vymera: { kod: 'malba_zelena', nazov: 'Maľba zelená', mj: 'm2', hodnota: '0', vyraz: null }, za: 'stropy' },
+        { typ: 'vymera.pridaj', vymera: { kod: 'malba_biela', nazov: 'Maľba biela', mj: 'm2', hodnota: null, vyraz: 'steny + stropy - malba_zelena' }, za: 'malba_zelena' },
+      ],
     })
     expect(navrhBeznejVymery(vzor, steny, '80', BEZNE)).toEqual({ ok: true, operacie: [{ typ: 'vymera.uprav', kod: 'steny', zmeny: { hodnota: '80' } }] })
     expect(navrhBeznejVymery(vzor, BEZNE[8]!, '80', BEZNE)).toMatchObject({ ok: false, pole: 'hodnota' })

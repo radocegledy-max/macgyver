@@ -183,7 +183,7 @@ function RiadokPouzivatela({
           <p className="text-sm text-ink-2 [overflow-wrap:anywhere]">{popisPouzivatela(p)}</p>
           {prihlasenie && <p className="text-sm text-ink-2">{prihlasenie}</p>}
         </div>
-        <PonukaAkcii nazov={`Akcie – ${p.meno}`} polozky={polozky} rz="akcie-pouzivatela" />
+        <PonukaAkcii nazov={`Ďalšie akcie – ${p.meno}`} polozky={polozky} rz="akcie-pouzivatela" />
       </div>
       {potvrdenie && t && (
         // Zrušiť aj Esc vrátia focus na ⋯ (ponuka ho tam vrátila pred otvorením potvrdenia)

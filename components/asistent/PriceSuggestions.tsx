@@ -22,6 +22,8 @@ export function PriceSuggestions() {
     skocNaPolozku(id)
   }
 
+  // prázdna časť sa neukáže (pokojný panel) – živá oblasť stavu hľadania ostáva, aby čítačka oznámila „Hľadám…“
+  if (navrhyCien.length === 0 && !hladanieCien && !chybaCien) return <div role="status" data-rz="ceny-stav" />
   return (
     <section className="mt-7" aria-labelledby="rz-a2">
       <div className="flex items-center justify-between gap-2">
@@ -38,7 +40,6 @@ export function PriceSuggestions() {
         {hladanieCien && <p className="mt-1 text-sm text-ink-2">{hladanieCien}</p>}
         {chybaCien && <p className="mt-1 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink">{chybaCien}</p>}
       </div>
-      {navrhyCien.length === 0 && <p className="mt-1 text-sm text-ink-2">Žiadne návrhy.</p>}
       <ul className="mt-1 flex flex-col gap-2">
         {navrhyCien.map((r) => (
           <li key={r.polozkaId} data-navrh-ceny={r.polozkaId} data-stav={r.stav} className="rounded-xl bg-card p-3 ramik">

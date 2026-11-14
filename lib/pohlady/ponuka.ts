@@ -262,7 +262,12 @@ export function nalezyHlavicky(c: ChybaHlavicky): NalezHlavicky[] {
   const out: NalezHlavicky[] = []
   if (c.klient) out.push({ kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' })
   if (c.adresa) out.push({ kluc: 'adresa', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' })
-  if (c.firma.length > 0) out.push({ kluc: 'firma', text: `Chýbajú údaje firmy – v PDF bude ${c.firma.join(', ')}.` })
+  if (c.firma.length > 0) {
+    // krátko – rozpočtár to opraviť nemôže, Admin má odkaz do Správy (zástupné texty v PDF ukáže náhľad)
+    const logo = c.firma.includes('[LOGO FIRMY]')
+    const udaje = c.firma.some((x) => x !== '[LOGO FIRMY]')
+    out.push({ kluc: 'firma', text: udaje && logo ? 'Chýbajú údaje firmy a logo' : udaje ? 'Chýbajú údaje firmy' : 'Chýba logo firmy' })
+  }
   return out
 }
 

@@ -42,7 +42,7 @@ const HLAVNY =
  * ```tsx
  * <ZoznamRiadkov aria-label="Zákazky">
  *   <RiadokZoznamu nazov={z.nazov} popis="2026-003 · Jana Nováková · rozpracovaná" vpravo="1 160,83 €"
- *     onClick={() => otvor(z.id)} akcie={<PonukaAkcii nazov={`Akcie – ${z.nazov}`} polozky={…} />} />
+ *     onClick={() => otvor(z.id)} akcie={<PonukaAkcii nazov={`Ďalšie akcie – ${z.nazov}`} polozky={…} />} />
  * </ZoznamRiadkov>
  * ```
  */

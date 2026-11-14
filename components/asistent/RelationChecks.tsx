@@ -17,12 +17,13 @@ const ikona = (ok: boolean) =>
  */
 export function RelationChecks() {
   const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost } = useAsistent()
+  // bez pravidiel pre konfigurátor sa časť neukáže (pokojný panel)
+  if (suvislosti.length === 0 && !chybaSuvislosti) return null
   return (
     <section className="mt-7" aria-labelledby="rz-a3">
       <h3 id="rz-a3" className="text-sm font-semibold text-ink-2">
         Kontrola súvislostí
       </h3>
-      {suvislosti.length === 0 && <p className="mt-1 text-sm text-ink-2">Žiadne súvislosti na kontrolu.</p>}
       <ul className="mt-2 flex flex-col gap-1">
         {suvislosti.map((s) => (
           <li key={s.pravidlo} data-pravidlo={s.pravidlo} data-ok={s.ok} className="flex min-h-11 items-center gap-3 text-sm">

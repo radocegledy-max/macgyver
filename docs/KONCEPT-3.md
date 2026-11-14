@@ -78,7 +78,8 @@ zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej**.
 Otázka **„Aké sú výmery bytu?“**, veta „Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.“
 Polia zadaných výmer zákazky (názov, jednotka, hodnota) v mriežke; prázdna zákazka ponúkne bežné výmery (tie, ktoré
 používa cenník a zostavy – `bezneVymeryDb`). Odvodené bežné výmery (výraz vzoru – Podlahy spolu,
-Maľba biela) pole nemajú: vzniknú samy ako odvodené, keď má zákazka všetky výmery z ich výrazu. Všetky výmery,
+Maľba biela) pole nemajú: vzniknú samy ako odvodené, hneď ako je vyplnený prvý operand; chýbajúce operandy sa založia s hodnotou 0
+(jedna dávka, jedno Vrátiť zmenu; logika obrazovky Výmery, nie engine). Všetky výmery,
 naviazané položky a pridanie vlastnej výmery sú pod tichým „Viac výmer a úpravy“ (`?vsetky=1`; miestnosti zákazka
 v rozhraní nemá). Návrat z konfigurátora („z výmery“) ostáva.
 
@@ -174,8 +175,8 @@ ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / 
 - **Nová prázdna zákazka = nič vybrané** (migrácia 0012): predvolená hodnota nastavenia je nie, chýbajúci riadok nie,
   naplnenie Správy nie; existujúce zákazky sa nemenia. Plán AI sprievodcu sa na predvýber neviaže (konfigurátory
   vyberá podľa zadania). Zákazka zo vzoru a z Excelu má konfigurátory podľa obsahu.
-- **Zostavy v kroku:** krok ukáže iba zostavy s jeho položkou; v prázdnom konfigurátore sú na prvom kroku ponúknuté
-  všetky (rýchly začiatok), ostatné sú v prehľade krokov.
+- **Zostavy v kroku:** krok ukáže iba zostavy s jeho položkou (aj v prázdnom konfigurátore); všetky zostavy
+  konfigurátora sú v prehľade krokov.
 - **Otvorenie zákazky:** zákazka s ocenenými položkami sa otvorí na Ponuke, prázdna na kroku 1 (posledný krok sa
   nesleduje – Ponuka ukáže, čo chýba, a vedie späť do skladania).
 - **Účet v zákazke:** horná lišta v zákazke ponuku účtu nemá (ako predloha) – Môj účet, tmavý režim a odhlásenie sú

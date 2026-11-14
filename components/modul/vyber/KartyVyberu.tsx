@@ -52,10 +52,13 @@ const TICHE = 'inline-flex min-h-11 items-center rounded-xl px-2 text-[15px] fon
 
 /**
  * Tichý riadok údajov karty (predloha `p.meta`: „RAKO · 600 × 600 mm · svetlo béžová“): hodnoty krátkych údajov
- * položky oddelené „ · “; ak žiadne nie sú, začiatok popisu (najviac 2 riadky). Bez údajov prázdne (výšku drží karta).
+ * položky oddelené „ · “ (bez miestnosti – tá je štítkom vybranej položky); ak žiadne nie sú, začiatok popisu (najviac
+ * 2 riadky). Bez údajov prázdne (výšku drží karta).
  */
 export function UdajeKarty({ kod, udaje }: { kod: string; udaje: Readonly<Record<string, string>> }) {
-  const u = udajeRiadku(kod, udaje)
+  const vsetky = udajeRiadku(kod, udaje)
+  // miestnosť patrí položke zákazky – na vybranej karte je štítok „Miestnosť …“, v tichom riadku by bola druhýkrát
+  const u = { ...vsetky, kratke: vsetky.kratke.filter((x) => x.pole !== 'miestnost') }
   const text = u.kratke.length > 0 ? u.kratke.map((x) => x.hodnota).join(' · ') : u.popis
   if (!text) return null
   return (

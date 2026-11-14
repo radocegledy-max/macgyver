@@ -265,8 +265,10 @@ function hodnotaZTextu(text: string): { ok: true; hodnota: string | null } | { o
 /**
  * Vyplnenie bežnej výmery, ktorú zákazka ešte nemá: pridá výmeru s kódom, názvom a MJ bežnej výmery za najbližšiu
  * predchádzajúcu bežnú výmeru zákazky (poradie mriežky ostane). Prázdny text = nič; ak ju zákazka medzitým má
- * (zadanú), zmení sa iba hodnota. Odvodené bežné výmery (výraz vzoru), ktorých všetky výmery už zákazka má, pribudnú
- * v tej istej dávke ako odvodené (používateľ ich nepočíta; jedno Vrátiť zmenu vráti všetko).
+ * (zadanú), zmení sa iba hodnota. Odvodená bežná výmera (výraz vzoru) vznikne, hneď ako má zákazka aspoň jeden jej
+ * operand: chýbajúce zadané operandy sa založia s hodnotou 0 a odvodená pribudne s výrazom – všetko v tej istej dávke
+ * (používateľ odvodené nepočíta; jedno Vrátiť zmenu vráti všetko). Operand, ktorý nie je bežná výmera, ani odvodený
+ * operand, ktorý zatiaľ nevznikol, sa nezakladá – takú odvodenú nechá na neskôr.
  */
 export function navrhBeznejVymery(rozpocet: Rozpocet, bezna: BeznaVymera, text: string, bezne: readonly BeznaVymera[]): NavrhZmeny {
   const h = hodnotaZTextu(text)
@@ -286,13 +288,22 @@ export function navrhBeznejVymery(rozpocet: Rozpocet, bezna: BeznaVymera, text: 
     { typ: 'vymera.pridaj', vymera: { kod: bezna.kod, nazov: bezna.nazov, mj: bezna.mj || 'm2', hodnota: h.hodnota, vyraz: null }, ...umiestnenie(bezna.kod) },
   ]
   kody.add(bezna.kod)
-  // odvodené bežné výmery, ktoré sa už dajú vypočítať (aj odvodené z odvodených – kým niečo pribúda)
+  // odvodené bežné výmery s aspoň jedným operandom v zákazke (aj odvodené z odvodených – kým niečo pribúda)
+  const podlaKodu = new Map(bezne.map((b) => [b.kod, b]))
   for (let pribudla = true; pribudla; ) {
     pribudla = false
     for (const b of bezne) {
       if (!b.vyraz || kody.has(b.kod)) continue
       const zavislosti = zavislostiVyrazu(b.vyraz)
-      if (zavislosti.length === 0 || !zavislosti.every((k) => kody.has(k))) continue
+      if (!zavislosti.some((k) => kody.has(k))) continue
+      const chybajuce = zavislosti.filter((k) => !kody.has(k))
+      // chýbajúci operand založíme s nulou iba ako zadanú bežnú výmeru; inak odvodenú zatiaľ nie
+      if (!chybajuce.every((k) => podlaKodu.get(k) && !podlaKodu.get(k)?.vyraz)) continue
+      for (const k of chybajuce) {
+        const o = podlaKodu.get(k) as BeznaVymera
+        operacie.push({ typ: 'vymera.pridaj', vymera: { kod: o.kod, nazov: o.nazov, mj: o.mj || 'm2', hodnota: '0', vyraz: null }, ...umiestnenie(o.kod) })
+        kody.add(o.kod)
+      }
       operacie.push({ typ: 'vymera.pridaj', vymera: { kod: b.kod, nazov: b.nazov, mj: b.mj || 'm2', hodnota: null, vyraz: b.vyraz }, ...umiestnenie(b.kod) })
       kody.add(b.kod)
       pribudla = true

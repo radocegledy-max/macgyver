@@ -161,8 +161,8 @@ export function riadokZakazky(page: Page, nazov: string): Locator {
 
 /** Otvorí ponuku ⋯ riadku zákazky a vráti ju (`menu`). */
 export async function akcieZakazky(page: Page, nazov: string): Promise<Locator> {
-  await riadokZakazky(page, nazov).getByRole('button', { name: `Akcie – ${nazov}` }).click()
-  const menu = page.getByRole('menu', { name: `Akcie – ${nazov}` })
+  await riadokZakazky(page, nazov).getByRole('button', { name: `Ďalšie akcie – ${nazov}` }).click()
+  const menu = page.getByRole('menu', { name: `Ďalšie akcie – ${nazov}` })
   await expect(menu).toBeVisible()
   return menu
 }

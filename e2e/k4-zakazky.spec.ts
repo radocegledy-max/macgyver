@@ -119,10 +119,10 @@ test('akcie riadku v ponuke ⋯: Údaje a verzie, Zmeniť stav s potvrdením, Ar
   const riadok = riadokZakazky(page, nazov)
 
   // klávesnica: Enter otvorí ponuku, ↓ na prvú položku, Esc zavrie a vráti focus
-  const tlacidlo = riadok.getByRole('button', { name: `Akcie – ${nazov}` })
+  const tlacidlo = riadok.getByRole('button', { name: `Ďalšie akcie – ${nazov}` })
   await tlacidlo.focus()
   await page.keyboard.press('Enter')
-  let menu = page.getByRole('menu', { name: `Akcie – ${nazov}` })
+  let menu = page.getByRole('menu', { name: `Ďalšie akcie – ${nazov}` })
   await expect(menu.getByRole('menuitem')).toHaveText(['Údaje a verzie', 'Zmeniť stav', 'Archivovať'])
   await page.keyboard.press('ArrowDown')
   await expect(menu.getByRole('menuitem', { name: 'Údaje a verzie' })).toBeFocused()

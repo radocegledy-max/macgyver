@@ -90,7 +90,20 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
         <PriceSuggestions />
         <RelationChecks />
         <WarningList />
+        <VsetkoVPoriadku />
       </div>
     </section>
   )
 }
+
+/** Keď nie je čo ukázať (žiadne návrhy cien, súvislosti ani upozornenia), jedna tichá veta namiesto prázdnych častí. */
+function VsetkoVPoriadku() {
+  const { navrhyCien, suvislosti, upozornenia } = useAsistent()
+  if (navrhyCien.length > 0 || suvislosti.length > 0 || upozornenia.length > 0) return null
+  return (
+    <p data-rz="asistent-v-poriadku" className="mt-7 text-sm text-ink-2">
+      Konfigurátor nemá žiadne upozornenia ani položky bez ceny.
+    </p>
+  )
+}
+

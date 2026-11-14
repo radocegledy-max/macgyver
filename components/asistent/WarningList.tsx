@@ -10,12 +10,12 @@ import { useAsistent } from './AsistentKontext'
  */
 export function WarningList() {
   const { upozornenia, skocNa } = useAsistent()
+  if (upozornenia.length === 0) return null
   return (
     <section className="mt-7" aria-labelledby="rz-a4">
       <h3 id="rz-a4" className="text-sm font-semibold text-ink-2">
         {nadpisUpozorneni(upozornenia.length)}
       </h3>
-      {upozornenia.length === 0 && <p className="mt-1 text-sm text-ink-2">Žiadne upozornenia.</p>}
       <ul className="mt-2 flex flex-col gap-1">
         {upozornenia.map((u) => (
           <li key={u.kluc}>

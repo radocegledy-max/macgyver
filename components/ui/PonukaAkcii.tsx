@@ -24,7 +24,7 @@ export type PonukaAkciiProps = {
   /** položky ponuky v poradí */
   polozky: readonly PolozkaPonuky[]
   /**
-   * Prístupný názov tlačidla, keď nemá viditeľný text (predvolené tlačidlo ⋯): „Akcie – Byt Nováková“. Pri vlastnom
+   * Prístupný názov tlačidla, keď nemá viditeľný text (predvolené tlačidlo ⋯): „Ďalšie akcie – Byt Nováková“. Pri vlastnom
    * tlačidle s textom ho vynechaj (názov = viditeľný text).
    */
   nazov?: string
@@ -55,7 +55,7 @@ const POLOZKA =
  * tak po zatvorení vráti focus na tlačidlo ⋯).
  *
  * ```tsx
- * <PonukaAkcii nazov={`Akcie – ${z.nazov}`} polozky={[
+ * <PonukaAkcii nazov={`Ďalšie akcie – ${z.nazov}`} polozky={[
  *   { druh: 'odkaz', text: 'Údaje a verzie', href: TRASY.zakazka(z.id) },
  *   { text: 'Zmeniť stav', onClick: () => setDialog('stav') },
  *   { text: 'Archivovať', onClick: () => setDialog('archiv'), nebezpecna: true },

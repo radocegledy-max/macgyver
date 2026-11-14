@@ -36,8 +36,8 @@ const heslo = (page: Page) => page.locator('[data-rz="docasne-heslo"]')
 
 /** Otvorí ponuku ⋯ riadku a vráti ju. */
 async function akcie(page: Page, meno: string): Promise<Locator> {
-  await page.getByRole('button', { name: `Akcie – ${meno}`, exact: true }).click()
-  const menu = page.getByRole('menu', { name: `Akcie – ${meno}` })
+  await page.getByRole('button', { name: `Ďalšie akcie – ${meno}`, exact: true }).click()
+  const menu = page.getByRole('menu', { name: `Ďalšie akcie – ${meno}` })
   await expect(menu).toBeVisible()
   return menu
 }
@@ -196,12 +196,12 @@ test.describe('Admin', () => {
     await pockajNaHydrataciu(page)
     const { email: e, meno } = POUZIVATELIA_E2E.citatel
     const r = riadok(page, e)
-    const tlacidlo = page.getByRole('button', { name: `Akcie – ${meno}`, exact: true })
+    const tlacidlo = page.getByRole('button', { name: `Ďalšie akcie – ${meno}`, exact: true })
 
     // klávesnica: Enter otvorí ponuku, ↓ na prvú položku
     await tlacidlo.focus()
     await page.keyboard.press('Enter')
-    let menu = page.getByRole('menu', { name: `Akcie – ${meno}` })
+    let menu = page.getByRole('menu', { name: `Ďalšie akcie – ${meno}` })
     await page.keyboard.press('ArrowDown')
     await expect(menu.getByRole('menuitem', { name: 'Zmeniť rolu' })).toBeFocused()
     await page.keyboard.press('ArrowDown')

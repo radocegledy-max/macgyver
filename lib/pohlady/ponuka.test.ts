@@ -186,8 +186,10 @@ describe('hlavička, stav verzie a texty', () => {
     expect(nalezyHlavicky({ klient: true, adresa: true, firma: ['[LOGO FIRMY]', '[IČO]'] })).toEqual([
       { kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' },
       { kluc: 'adresa', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' },
-      { kluc: 'firma', text: 'Chýbajú údaje firmy – v PDF bude [LOGO FIRMY], [IČO].' },
+      { kluc: 'firma', text: 'Chýbajú údaje firmy a logo' },
     ])
+    expect(nalezyHlavicky({ klient: false, adresa: false, firma: ['[IČO]'] })).toEqual([{ kluc: 'firma', text: 'Chýbajú údaje firmy' }])
+    expect(nalezyHlavicky({ klient: false, adresa: false, firma: ['[LOGO FIRMY]'] })).toEqual([{ kluc: 'firma', text: 'Chýba logo firmy' }])
   })
 
   it('súhrn textov konfigurátora: poznámky, termín, splátky', () => {

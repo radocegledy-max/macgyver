@@ -19,8 +19,7 @@ cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, op
 | Zákazky | klik na zákazku s ocenenými položkami otvorí Ponuku, prázdnu krok 1 (predloha: „kde sa naposledy skončilo“) | posledný krok sa nesleduje; Ponuka ukáže, čo chýba, a vedie späť do skladania |
 | Horná lišta v zákazke | bez ponuky účtu (ako predloha); účet a odhlásenie cez logo → Zákazky alebo Ctrl K | pokoj lišty; predloha účet v zákazke nemá |
 | Krok 1 | Ďalej bez výberu je neaktívne a stav hovorí „Vyberte aspoň jeden konfigurátor“ | predloha s prázdnym výberom nepočítala |
-| Krok 2 | 7 polí zadaných bežných výmer vzoru (predloha 4 ukážkové); odvodené výmery pole nemajú a vznikajú samy | výmery sú výmery firmy (vzor), nie ukážka; odvodené nemá používateľ počítať |
-| Krok 3 | v prázdnom konfigurátore sú na prvom kroku ponúknuté všetky jeho zostavy | rýchly začiatok; inak sú zostavy iba v ich kroku a v prehľade krokov |
+| Krok 2 | 7 polí zadaných bežných výmer vzoru (predloha 4 ukážkové); odvodené výmery pole nemajú – vzniknú s prvým vyplneným operandom, chýbajúce operandy dostanú 0 | výmery sú výmery firmy (vzor), nie ukážka; odvodené nemá používateľ počítať |
 | Krok 3 – spodná lišta | „09 · 436,13 € · 5 položiek“ bez názvu konfigurátora (predloha s názvom) | pri dlhých názvoch sa stav lámal do 2 – 3 riadkov; názov je v tichom riadku a pre čítačku skrytým textom |
 | Krok 3 – karty | stepper, suma a Upraviť sú v dvoch riadkoch; „Upraviť“, „z výmery“ a čip výmery navyše oproti predlohe | funkcie Konceptu 2 (podrobnosti, väzba na výmeru) ostávajú |
 | Krok 4 | DPH s tichým „Zmeniť“, ⋯ pri konfigurátore, Vydané ponuky a texty ponuky zbalené pod jedným riadkom | funkcie Zhrnutia a Ponuky z Konceptu 2 ostávajú, schované za jeden klik |
@@ -30,13 +29,9 @@ cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, op
 
 Pozri záverečnú správu kola k4 (zoznam „čo stále zadrháva“) – zapisujú sa sem, keď sa rozhodnú.
 
-- Maľba biela vznikne až s vyplnenou Maľbou zelenou (aj 0) – výraz vzoru odčíta zelenú stenu; prázdna zelená by
-  znamenala chybu výrazu, nie nulu.
 - Karta položky bez obrázka v kroku, kde obrázok má iná karta, má sivú zástupnú plochu (pravidlo „plocha pre všetky
   karty kroku“) – pri 1 obrázku z mnohých pôsobí prázdne.
 - Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
-- V prázdnom konfigurátore sú na prvom kroku ponúknuté všetky zostavy, aj keď do kroku nepatria (napr. „Maľovanie
-  bytu“ pri „Práce búracie“) – rýchly začiatok, ale môže mýliť.
 - Panel asistenta ukazuje aj prázdne časti („Návrhy cien … (0) Žiadne návrhy.“, „Upozornenia (0)“).
 - Karta položky v skladaní: miestnosť je aj v tichom riadku údajov z cenníka (napr. „1.02 · WERIT …“) aj v štítku
   „Miestnosť 1.02“.

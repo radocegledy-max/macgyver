@@ -54,7 +54,7 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlie
               <li key={n.kluc} data-nalez={n.kluc} className="flex flex-wrap items-center gap-x-3 border-t border-warn-ink/15 py-1 first:border-t-0">
                 <span className="min-w-0 flex-[1_1_220px] py-2">
                   {n.text}
-                  {n.kluc === 'firma' && !admin && ' Doplní ich administrátor v Správe.'}
+                  {n.kluc === 'firma' && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}
                 </span>
                 {n.kluc === 'firma'
                   ? admin && (

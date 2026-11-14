@@ -109,7 +109,10 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await expect(nadpisKroku(page)).toHaveText('Práce búracie – čo pôjde do ponuky?')
   await expect(spodnaLista(page).stav).toHaveText(presne('01 Stavba – práca · 0,00 € · 0 položiek'))
 
-  // zostava jedným tlačidlom (panel s výberom) – množstvá z výmer zákazky
+  // prvý krok nemá zostavu (blok iba v kroku, kde má zostava položku); zostava jedným tlačidlom v kroku Práce maliarske
+  await expect(page.locator('[data-rz="zostavy-kroku"]')).toHaveCount(0)
+  await page.goto('/modul/stavba-praca?krok=6')
+  await expect(nadpisKroku(page)).toHaveText('Práce maliarske – čo pôjde do ponuky?')
   await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: 'Pridať celú zostavu Maľovanie bytu' }).click()
   const panel = dialog(page, 'Hotová zostava: Maľovanie bytu')
   await panel.getByRole('button', { name: /^Pridať do ponuky/ }).click()

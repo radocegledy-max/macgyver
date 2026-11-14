@@ -17,8 +17,7 @@ import {
 import { rozpocetZakazky } from './priprava/plan'
 
 /**
- * Zostavy v skladaní (Koncept 3 §4.4): tichý blok „Hotová zostava: …“ v kroku (v prázdnom konfigurátore na prvom
- * kroku všetky), panel zostavy v dialógu – výber, počet, alternatívy, chýbajúca výmera doplnená v paneli –, jedna
+ * Zostavy v skladaní (Koncept 3 §4.4): tichý blok „Hotová zostava: …“ iba v kroku, kde má zostava položku, panel zostavy v dialógu – výber, počet, alternatívy, chýbajúca výmera doplnená v paneli –, jedna
  * dávka a jedno Vrátiť zmenu, zostavy mimo kroku v prehľade krokov a „Uložiť výber ako zostavu“ z ponuky ⋯.
  * Testovacie zostavy a položky cenníka (predpona „E2E Zostavy K4“) a zákazky sa po teste zmažú.
  */
@@ -52,16 +51,16 @@ test.afterAll(async () => {
 const WC = 'WC závesné – komplet'
 const UMYVADLO = 'Umývadlo s podomietkovou batériou'
 
-test('zostava v kroku: blok, panel s počtom, jedna dávka a jedno Vrátiť zmenu; v prázdnom konfigurátore všetky, inak v prehľade', async ({ page }, testInfo) => {
+test('zostava v kroku: blok iba v kroku s jej položkou (aj v prázdnom konfigurátore), panel s počtom, jedna dávka a jedno Vrátiť zmenu; ostatné v prehľade', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
   await nechajZapnute(id, [SANITA])
   await otvorZakazku(page, id)
   await otvorSkladanie(page, SANITA)
   const blok = page.locator('[data-rz="zostavy-kroku"]')
-  // prázdny konfigurátor, prvý krok: všetky zostavy
-  await expect(blok).toContainText(`Hotová zostava: ${WC}`)
-  await expect(blok).toContainText(`Hotová zostava: ${UMYVADLO}`)
+  // prázdny konfigurátor, prvý krok (Dlažba / Obklad): žiadna zostava tu nemá položku – blok nie je
+  await expect(nadpisKroku(page)).toHaveText('Dlažba / Obklad – čo pôjde do ponuky?')
+  await expect(blok).toHaveCount(0)
   // krok bez položky zostáv: blok nie je
   await otvorSkladanie(page, SANITA, 3)
   await expect(blok).toHaveCount(0)

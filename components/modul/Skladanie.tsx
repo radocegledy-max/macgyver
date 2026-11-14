@@ -86,8 +86,7 @@ export function Skladanie() {
     [modul, vm, vymery, zoznamVymer, nazovVymery],
   )
 
-  // zostavy: všetky, ktoré cenník ponúka (prehľad), v kroku iba tie s jeho položkou; prázdny konfigurátor na prvom
-  // kroku ukáže všetky; panel drží zostavu, s ktorou sa otvoril (obnova zostáv pri návrate na kartu ho neprekreslí)
+  // zostavy: všetky, ktoré cenník ponúka (prehľad), v kroku iba tie s jeho položkou; panel drží zostavu, s ktorou sa otvoril (obnova zostáv pri návrate na kartu ho neprekreslí)
   const zostavyVsetky = upravy ? zostavyPasu(data.zostavy, data.cennikPodlaId, aktivny.klucCennika) : []
   const najdena = upravy && zostava !== null ? (data.zostavy.find((z) => z.id === zostava) ?? null) : null
   if (zostava === null ? snimkaZostavy !== null : najdena !== null && snimkaZostavy?.id !== zostava) setSnimkaZostavy(zostava === null ? null : najdena)
@@ -95,8 +94,8 @@ export function Skladanie() {
 
   if (!modul || !vm || !spolocne) return null
 
-  const prazdnyModul = vm.pocetPoloziek === 0
-  const zostavyTu = prazdnyModul && index === 0 ? zostavyVsetky : zostavyVsetky.filter((z) => z.vKroku)
+  // zostava sa v kroku ukáže iba vtedy, keď má v ňom položku; všetky sú v prehľade krokov
+  const zostavyTu = zostavyVsetky.filter((z) => z.vKroku)
   const ciel = { sekciaId: aktivny.sekciaId, nazov: aktivny.nazov, za: sekciaPredKrokom(kroky, index) }
   const obsah = obsahKroku(aktivny, polozky, data.cennikPodlaId)
   const karty = upravy ? obsah.karty : obsah.karty.filter((k) => k.instancie.length > 0)

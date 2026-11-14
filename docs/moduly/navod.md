@@ -33,8 +33,8 @@ má konfigurátor položky, aplikácia sa spýta (položky ostanú v zákazke, l
 
 Vyplňte, čo viete (napr. **Plocha stien**, **Plocha stropov**, **Podlaha – laminát**). Výmery sú nepovinné;
 množstvá položiek sa z nich predvyplnia a pri zmene výmery sa prepočítajú. Odvodené výmery (napr. **Maľba biela**
-= steny + stropy − maľba zelená, **Podlahy spolu**) nepočítate – vzniknú samy, keď sú vyplnené všetky výmery, z ktorých
-sa skladajú (pri Maľbe bielej aj Maľba zelená – pokojne 0). Pod poľami je **Viac výmer a úpravy**: všetky výmery
+= steny + stropy − maľba zelená, **Podlahy spolu**) nepočítate – vzniknú samy, hneď ako vyplníte prvú výmeru, z ktorej
+sa skladajú; ostatné jej výmery dostanú 0 (napr. Maľba zelená) a prepíšete ich, keď ich poznáte. Pod poľami je **Viac výmer a úpravy**: všetky výmery
 zákazky aj odvodené, ku ktorým položkám sú naviazané, **Pridať výmeru** (zadaná alebo odvodená výrazom) a ponuka ⋯
 pri výmere (premenovať, upraviť výraz, odstrániť). **Ďalej** otvorí prvý vybraný konfigurátor.
 
@@ -48,7 +48,8 @@ krok:
   kliknutím skočíte kamkoľvek.
 - **Hotová zostava** (sivý blok, ak ju firma pre krok pripravila): **Pridať celú zostavu** otvorí jej položky
   s množstvami (z výmer, pevné alebo z cenníka), počtom zostáv a súčtom; **Pridať do ponuky** ich pridá naraz – jedno
-  Vrátiť zmenu vráti celú zostavu. V prázdnom konfigurátore sú na prvom kroku ponúknuté všetky jeho zostavy.
+  Vrátiť zmenu vráti celú zostavu. Zostava je v kroku, kde má položky; všetky zostavy konfigurátora sú v prehľade
+  krokov.
 - **Karty položiek cenníka**: **Pridať** dá položku do ponuky. Vybraná karta má modrý rámik, množstvo (**−** / **+**
   alebo napíšete číslo a Enter), sumu riadku a tiché **Upraviť**. Pri položke v m², m a bm je **z výmery** – vyberte
   výmeru zákazky (množstvo sa potom drží výmery, čip „z výmery …“, krížik väzbu zruší). Ak výmera ešte nie je,

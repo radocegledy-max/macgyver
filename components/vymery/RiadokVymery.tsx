@@ -86,7 +86,7 @@ export function RiadokVymery({ vymera: v, upravy, onPolozka, onNazov, onVyraz, o
         <p className="shrink-0 py-2.5 text-right font-semibold num">
           {v.hodnota || '—'} <span className="font-normal text-ink-2">{v.mj}</span>
         </p>
-        {upravy && <PonukaAkcii nazov={`Upraviť výmeru ${v.nazov}`} polozky={akcie} />}
+        {upravy && <PonukaAkcii nazov={`Ďalšie akcie – ${v.nazov}`} polozky={akcie} />}
       </div>
       {v.chyba && uprava !== 'vyraz' && <p className="mt-1 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error">{v.chyba.sprava}</p>}
 

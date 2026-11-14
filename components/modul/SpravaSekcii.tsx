@@ -237,7 +237,7 @@ export function OvladanieSekcie({ sekciaId, nazov, nazovRegionu, pocetPoloziek, 
           aria-haspopup="menu"
           aria-expanded={u?.druh === 'ponuka'}
           aria-controls={u?.druh === 'ponuka' ? `${id}-ponuka` : undefined}
-          aria-label={`Akcie sekcie ${nazovRegionu}`}
+          aria-label={`Ďalšie akcie – ${nazovRegionu}`}
           onClick={() => sprava.prepniPonuku(sekciaId)}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -326,7 +326,7 @@ function PonukaSekcie({
       ref={ref}
       id={id}
       role="menu"
-      aria-label={`Akcie sekcie ${nazovRegionu}`}
+      aria-label={`Ďalšie akcie – ${nazovRegionu}`}
       onKeyDown={naKlaves}
       className="mt-2 ml-auto mr-2 flex w-fit max-w-[calc(100%-0.5rem)] flex-wrap justify-end gap-2 rounded-card bg-card-2 p-3"
     >
