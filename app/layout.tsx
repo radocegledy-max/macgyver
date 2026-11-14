@@ -7,36 +7,36 @@ import { ThemeProvider } from '@/components/shell/ThemeProvider'
 import { COOKIE_TEMA, temaZCookie } from '@/lib/tema'
 import './globals.css'
 
-// Písmo Inter (jediné písmo aplikácie, Koncept 3 §2) = tie isté súbory, ktoré Google Fonts dodá Chromiu, pozri
+// Písmo Manrope (jediné písmo aplikácie, Vzhľad B §2) = tie isté súbory, ktoré Google Fonts dodá Chromiu, pozri
 // app/pisma/README.md. next/font/local ich zbalí do /_next/static (za behu žiadne volanie na cudziu doménu). Súbor je
-// variabilné písmo 400–700. Podmnožiny latin a latin-ext majú rovnaké unicode-range ako u Google, preto je každá
-// podmnožina samostatné volanie s rovnakým menom rodiny. Prvé volanie nesie premennú pre globals.css a záložné písmo
-// s upravenými metrikami; latin-ext sa nepreloaduje (slovenské znaky).
+// variabilné písmo 200–800 (používa sa 400–800). Podmnožiny latin a latin-ext majú rovnaké unicode-range ako u Google,
+// preto je každá podmnožina samostatné volanie s rovnakým menom rodiny. Prvé volanie nesie premennú pre globals.css
+// a záložné písmo s upravenými metrikami; latin-ext sa nepreloaduje (slovenské znaky).
 // Argumenty next/font musia byť literály (unicode-range sa preto opakuje), konštanty kompilátor nevyhodnotí.
-// Názov konštanty = názov rodiny: Turbopack z neho skladá hodnotu CSS premennej („Inter, "Inter Fallback"“).
-const Inter = localFont({
-  src: [{ path: './pisma/inter-latin.woff2', weight: '400 700', style: 'normal' }],
+// Názov konštanty = názov rodiny: Turbopack z neho skladá hodnotu CSS premennej („Manrope, "Manrope Fallback"“).
+const Manrope = localFont({
+  src: [{ path: './pisma/manrope-latin.woff2', weight: '200 800', style: 'normal' }],
   declarations: [
-    { prop: 'font-family', value: 'Inter' },
+    { prop: 'font-family', value: 'Manrope' },
     { prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' },
   ],
   display: 'swap',
-  variable: '--pismo-inter',
+  variable: '--pismo-manrope',
 })
 
-const InterExt = localFont({
-  src: [{ path: './pisma/inter-latin-ext.woff2', weight: '400 700', style: 'normal' }],
+const ManropeExt = localFont({
+  src: [{ path: './pisma/manrope-latin-ext.woff2', weight: '200 800', style: 'normal' }],
   declarations: [
-    { prop: 'font-family', value: 'Inter' },
+    { prop: 'font-family', value: 'Manrope' },
     { prop: 'unicode-range', value: 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF' },
   ],
   display: 'swap',
   preload: false,
   adjustFontFallback: false,
-  variable: '--pismo-inter-ext',
+  variable: '--pismo-manrope-ext',
 })
 
-const TRIEDY_PISIEM = [Inter, InterExt].map((p) => p.variable).join(' ')
+const TRIEDY_PISIEM = [Manrope, ManropeExt].map((p) => p.variable).join(' ')
 
 export const metadata: Metadata = {
   title: { default: 'MacGuyver', template: '%s – MacGuyver' },
@@ -59,7 +59,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <SkriptTemy nonce={nonce} />
       </head>
-      <body className="min-h-screen bg-bg font-sans text-base leading-6 text-ink antialiased">
+      <body className="min-h-screen bg-bg font-sans text-base text-ink antialiased">
         <ThemeProvider volba={tema ?? 'system'}>{children}</ThemeProvider>
       </body>
     </html>

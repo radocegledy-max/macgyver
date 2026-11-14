@@ -11,7 +11,7 @@ export function Kbd({ surface = 'card-2', className, ...rest }: KbdProps) {
   return (
     <kbd
       className={cx(
-        'rounded-md px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-2',
+        'rounded-md px-1.5 py-0.5 font-sans text-[11px] font-bold text-ink-2',
         surface === 'card' ? 'bg-card ramik' : 'bg-card-2',
         className,
       )}

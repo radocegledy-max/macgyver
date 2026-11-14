@@ -1,0 +1,164 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+import type { ReactNode } from 'react'
+import { usePaleta } from '@/components/shell/PaletaProvider'
+import { useUdajeShellu } from '@/components/shell/ShellProvider'
+import { buttonClass } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { textPoctu } from '@/lib/asistent/pohlad'
+import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
+import { klucZCesty, obrazovkaSpravy, SKUPINY_SPRAVY, type KlucSpravy } from '@/lib/pohlady/sprava'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { jeTrasaZakazky, kontextTrasy, krokPodlaTrasy } from './kroky'
+import { useAsistentRamu, useVRame } from './RamKontext'
+
+/** Ikonové tlačidlo prvého riadku (predloha `.ob` 44 × 44 px, biele s rámikom). */
+const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
+
+/**
+ * Prvý riadok obsahu (Vzhľad B §3, predloha): vľavo tichý kontext (13 px, napr. „Skladanie · konfigurátor 1 z 3“),
+ * vpravo nástroje rámu – **Asistent** s počtom (iba keď ho obrazovka prihlásila `useAsistentVListe`), **Vrátiť zmenu**
+ * (v zákazke) a **Hľadať** (vždy). Kreslí ho `HlavickaObrazovky` – obrazovka ho tak dostane bez vlastnej práce;
+ * obrazovka s vlastným nadpisom ho vloží sama nad `h1`.
+ *
+ * `kontext` = vlastný tichý kontext obrazovky (text alebo odkaz „‹ Zákazky“); bez neho kontext podľa trasy
+ * (`kontextTrasy`). Mimo rámu aplikácie (prihlásenie, 404) iba `kontext` ako tichý riadok, bez nástrojov.
+ *
+ * ```tsx
+ * <RiadokRamu />                                   // kontext podľa trasy
+ * <RiadokRamu kontext={<Link …>‹ Zákazky</Link>} />
+ * ```
+ */
+export function RiadokRamu({ kontext, className }: { kontext?: ReactNode; className?: string }) {
+  const vRame = useVRame()
+  if (!vRame) return kontext ? <div className={cx('mb-1 text-[13px] font-medium text-ink-2', className)}>{kontext}</div> : null
+  return (
+    <div data-rz="riadok-ramu" className={cx('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
+      <div data-rz="kontext" className="min-w-0 text-[13px] font-medium text-ink-2">
+        {kontext ?? <KontextZTrasy />}
+      </div>
+      <NastrojeRamu />
+    </div>
+  )
+}
+
+/** Kontext podľa trasy – v zákazke s poradím konfigurátora z obchodu rozpočtu. */
+function KontextZTrasy() {
+  const cesta = usePathname()
+  const { zakazka } = useUdajeShellu()
+  if (krokPodlaTrasy(cesta) === 3 && zakazka) return <KontextSkladania cesta={cesta} />
+  const kluc = klucZCesty(cesta)
+  const skupina = kluc ? SKUPINY_SPRAVY.find((s) => s.kluc === obrazovkaSpravy(kluc as KlucSpravy).skupina)?.nazov : null
+  return <>{kontextTrasy(cesta, { skupinaSpravy: skupina ?? null })}</>
+}
+
+function KontextSkladania({ cesta }: { cesta: string }) {
+  const moduly = useRozpocet((s) => s.rozpocet.moduly)
+  const poradie = useVysledok((v) => v.poradieModulov)
+  const zapnute = zapnuteKonfiguratory(moduly, poradie)
+  const kod = decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '')
+  return <>{kontextTrasy(cesta, { konfigurator: { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length } })}</>
+}
+
+/**
+ * Nástroje rámu vpravo v prvom riadku: Asistent (s počtom), Vrátiť zmenu (iba v zákazke) a Hľadať. Pre obrazovku
+ * s vlastným rozložením prvého riadku (inak stačí `RiadokRamu`).
+ */
+export function NastrojeRamu({ className }: { className?: string }) {
+  const cesta = usePathname()
+  const { zakazka } = useUdajeShellu()
+  const vZakazke = jeTrasaZakazky(cesta) && zakazka !== null
+  return (
+    <div data-rz="nastroje-ramu" className={cx('flex shrink-0 items-center gap-2', className)}>
+      <TlacidloAsistenta />
+      {vZakazke && <VratitZmenu />}
+      <TlacidloHladat />
+    </div>
+  )
+}
+
+/**
+ * Stav ukladania obchodu rozpočtu ako atribút pre testy a ďalšie obrazovky (`[data-rz="ukladanie-ramu"][data-stav]`:
+ * `ulozene`, `uklada`, `chyba`, `konflikt`, `zamknute`, `stara`, `iba-citanie`) – nič nekreslí; viditeľný stav
+ * ukladania má obrazovka (`StavUkladania`). Rám ho má raz (app/(rozpocet)/layout.tsx), iba v zákazke.
+ */
+export function StavUkladaniaRamu() {
+  const cesta = usePathname()
+  const { zakazka } = useUdajeShellu()
+  if (!jeTrasaZakazky(cesta) || zakazka === null) return null
+  return <StavUkladania />
+}
+
+function StavUkladania() {
+  const stav = useRozpocet((s) => s.ukladanie.stav)
+  return <span hidden data-rz="ukladanie-ramu" data-stav={stav} />
+}
+
+/**
+ * Vrátiť zmenu (Ctrl Z) – história úprav zákazky. Neaktívne pri prázdnej histórii a mimo režimu úprav. Klávesy
+ * Ctrl/Cmd + Z a Ctrl/Cmd + Shift + Z (Znova) obsluhujú obrazovky (useKlavesyHistorie) – správanie sa nemení.
+ */
+function VratitZmenu() {
+  const obchod = useObchod()
+  const krokov = useRozpocet((s) => s.historia.spat)
+  const upravy = useRozpocet((s) => s.rezim === 'uprava')
+  return (
+    <button
+      type="button"
+      data-rz="vratit-zmenu"
+      onClick={() => obchod.spat()}
+      disabled={krokov === 0 || !upravy}
+      aria-label="Vrátiť zmenu"
+      aria-keyshortcuts="Control+Z Meta+Z"
+      title="Vrátiť zmenu (Ctrl Z)"
+      className={IKONOVE}
+    >
+      <Icon name="vratit" />
+    </button>
+  )
+}
+
+/** Asistent s počtom upozornení – otvára doterajší panel obrazovky (iba keď ho obrazovka prihlásila, dnes konfigurátor). */
+function TlacidloAsistenta() {
+  const asistent = useAsistentRamu()
+  if (!asistent) return null
+  return (
+    <button
+      type="button"
+      data-rz="asistent"
+      onClick={asistent.otvor}
+      aria-expanded={asistent.otvoreny}
+      aria-haspopup="dialog"
+      className={buttonClass({ variant: 'secondary', className: cx('max-md:px-3', asistent.otvoreny && 'bg-card-2') })}
+    >
+      <Icon name="asistent" className="text-accent" />
+      <span className="sr-only md:not-sr-only">Asistent</span>
+      {asistent.pocet > 0 && (
+        <span role="img" aria-label={textPoctu(asistent.pocet)} className="inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-warn-soft px-1.5 text-[11px] font-extrabold text-warn-ink num">
+          {asistent.pocet}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function TlacidloHladat() {
+  const { otvor, otvorena } = usePaleta()
+  return (
+    <button
+      type="button"
+      data-rz="hladat"
+      onClick={otvor}
+      aria-label="Hľadať"
+      aria-haspopup="dialog"
+      aria-expanded={otvorena}
+      aria-keyshortcuts="Control+K Meta+K"
+      title="Hľadať (Ctrl K)"
+      className={IKONOVE}
+    >
+      <Icon name="hladat" size={16} />
+    </button>
+  )
+}

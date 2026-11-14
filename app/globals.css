@@ -1,26 +1,39 @@
 /*
- * Tokeny a globálne štýly aplikácie MacGuyver – dizajnový systém Konceptu 3 (docs/KONCEPT-3.md §2, predloha
- * docs/dizajn/koncept-3/navrh-sprievodca.dc.html). Nahrádza tokeny z prototypu (docs/dizajn/artboardy/rozpocet.css).
- * Hodnoty a kontrast (≥ 4,5 : 1 pre text v oboch režimoch) stráži test app/globals.test.ts.
+ * Tokeny a globálne štýly aplikácie MacGuyver – dizajnový systém Vzhľadu B (docs/VZHLAD-B.md §2, predloha
+ * docs/dizajn/koncept-3/smer-b.png a smer-b.dc.html). Hodnoty a kontrast (≥ 4,5 : 1 pre text v oboch režimoch)
+ * stráži test app/globals.test.ts.
  *
- * Zásady: biele pozadie, jedno písmo (Inter), čierna a jedna modrá (akcent), tenké rámiky namiesto tieňov, žiadne
- * bodkované pozadie, farby skupín ani nábehové animácie. Pohyb: prechod farby / rámika do 150 ms, rozbalenie do 200 ms;
- * pri `prefers-reduced-motion` nič.
+ * Zásady: tichá šedomodrá plocha stránky, biele boxy s rámikom 1 px (12 px), jedno písmo (Manrope 400 – 800), jeden
+ * akcent (#5B5BF0), tmavý bočný panel v oboch režimoch. Tieň iba pri dialógu, paneli a rozbaľovacej ponuke (`tien`).
+ * Pohyb: prechod farby / rámika do 150 ms, rozbalenie do 200 ms; pri `prefers-reduced-motion` nič.
  *
- * Názvy tokenov (triedy Tailwindu `bg-*`, `text-*`, `ring-*` …):
- * - plochy: `bg` (pozadie stránky), `card` (karta, dialóg, panel), `card-2` (tichý blok #F4F5F7), `card-3` (neaktívny
- *   kruh kroku, výraznejšia tichá plocha), `pas` (pás krokov #FAFAFB);
+ * Názvy tokenov (triedy Tailwindu `bg-*`, `text-*`, `border-*`, `ring-*` …):
+ * - plochy obsahu: `bg` (pozadie stránky #F6F7FB), `card` (box, dialóg, pole #FFFFFF), `card-2` (tichá plocha – hover,
+ *   pole iba na čítanie), `card-3` (výraznejšia tichá plocha – vypnutý prepínač), `hlavicka` (hlavička tabuľky
+ *   #FAFAFD), `pas` (jemná plocha – hover riadku, rovnaká ako hlavička), `vybrany` (vybraný riadok a dlaždica #F5F5FF);
  * - text: `ink` (hlavný), `ink-2` (druhý), `ink-3` (tichý – stále ≥ 4,5 : 1);
- * - linky: `line` (oddeľovač, rámik karty), `ramik` (rámik poľa a vedľajšieho tlačidla);
- * - akcent: `accent` (modrá – vybrané, odkazy, hotový krok), `accent-soft` (plocha vybraného), `accent-2` (kruh
- *   hotového kroku), `focus` (obrys focusu);
+ * - linky: `line` (rámik boxu, linka #E4E6EF), `line-2` (oddeľovač riadkov #EEF0F6), `ramik` (rámik poľa a vedľajšieho
+ *   tlačidla #D5D8E6), `ramik-2` (čiarkovaný rámik „+ Pridať“ #B9BED3), `zaskrtnutie` (rámik prázdneho zaškrtnutia –
+ *   tmavší než predloha, aby mal 3 : 1, WCAG 1.4.11);
+ * - akcent: `accent` (plné tlačidlo, zaškrtnutie, aktívna záložka, odkaz), `accent-hover` (prejdenie plného
+ *   tlačidla), `accent-ink` (text na svetlej akcentovej ploche – štítky, „+ Pridať“), `accent-soft` (akcentová plocha
+ *   #EEF0FF), `accent-2` (výraznejšia akcentová plocha – prejdenie), `na-akcente` (text na plnom akcente: biely,
+ *   v tmavom režime tmavý), `focus` (obrys focusu);
  * - stavy: `profit` / `profit-soft` (úspech), `warn` (obrys a bodka upozornenia), `warn-ink` / `warn-soft` (text
  *   a plocha upozornenia), `error` / `error-soft` (chyba), `ai` / `ai-soft` (neutrálny štítok AI);
- * - rozhranie nemá farby skupín (§2): tokeny `stavba`, `povrchy`, `interier`, `rezia` ostávajú iba ako zdroj pravdy pre
+ * - bočný panel (v oboch režimoch tmavý): `panel` (pozadie #0E1020), `panel-ink` (text), `panel-ink-2` (tichý text),
+ *   `panel-aktivny` (aktívna položka), `panel-line` (linka, kruh hotového kroku), `panel-accent` (akcent na tmavom,
+ *   fajka hotového kroku), `panel-buduci` (obrys budúceho kroku), `panel-kruh` (kruh aktuálneho kroku), `logo`
+ *   (štvrtý štvorček loga);
+ * - rozhranie nemá farby skupín: tokeny `stavba`, `povrchy`, `interier`, `rezia` ostávajú iba ako zdroj pravdy pre
  *   farby skupín v PDF ponuky (jeho vzhľad sa nemení – zhodu stráži lib/export/pdf/sablona.test.ts); v rozhraní ich
  *   nič nepoužíva (stráži app/globals.test.ts).
  *
- * Písmo dodáva next/font/local (app/layout.tsx, súbory v app/pisma): `--pismo-inter` = "Inter", "Inter Fallback".
+ * Typografia: základ 14 px / 1,45 (`text-base`), `text-sm` 13 px, `text-xs` 12 px, štítok stĺpca 11 px / 800
+ * verzálkami (`stitok-stlpca`), nadpis obrazovky 30 px / 800 (−0,02 em), nadpis časti 18 px / 800. Polomery:
+ * `rounded-card` 12 px (box, dialóg, dlaždica), `rounded-xl` 10 px (tlačidlo, pole), `rounded-lg` 8 px (štítok).
+ *
+ * Písmo dodáva next/font/local (app/layout.tsx, súbory v app/pisma): `--pismo-manrope` = "Manrope", "Manrope Fallback".
  */
 @import 'tailwindcss';
 
@@ -29,42 +42,68 @@
 
 /* static = premenné sú v :root vždy, aj keď ich žiadna trieda nepoužije (čítanie z JS, aliasy skupín). */
 @theme static {
-  --font-sans: var(--pismo-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--pismo-manrope), ui-sans-serif, system-ui, sans-serif;
 
-  /* tvary: 12 px tlačidlá a polia, 14 px karty a dlaždice; staršie `rounded-2xl` / `rounded-3xl` sa tak zmiernia samy */
-  --radius-card: 0.875rem;
+  /* typografia (§2): základ 14 px / 1,45; staršie `text-sm` / `text-xs` sa tak zhustia samy */
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.45;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.45;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+
+  /* tvary (§2): box 12 px, tlačidlo a pole 10 px, štítok 8 px; staršie `rounded-2xl` / `rounded-3xl` = box */
+  --radius-card: 0.75rem;
+  --radius-xl: 0.625rem;
   --radius-2xl: 0.75rem;
-  --radius-3xl: 0.875rem;
-  /* Inter má rezy 400–700: `font-extrabold` (staré ozdobné nadpisy) = 700 */
-  --font-weight-extrabold: 700;
+  --radius-3xl: 0.75rem;
 
-  --color-bg: #FFFFFF;
+  --color-bg: #F6F7FB;
   --color-card: #FFFFFF;
-  --color-card-2: #F4F5F7;
-  --color-card-3: #ECEEF2;
-  --color-pas: #FAFAFB;
-  --color-ink: #12141C;
-  --color-ink-2: #5B6272;
-  --color-ink-3: #646B7B;
-  --color-line: #E5E7EB;
-  --color-ramik: #D9DCE3;
-  --color-accent: #3550E6;
-  --color-accent-soft: #F3F5FF;
-  --color-accent-2: #E8ECFF;
-  --color-focus: #3550E6;
+  --color-card-2: #F2F3F8;
+  --color-card-3: #E9EBF3;
+  --color-hlavicka: #FAFAFD;
+  --color-pas: #FAFAFD;
+  --color-vybrany: #F5F5FF;
+  --color-ink: #101223;
+  --color-ink-2: #5C6180;
+  --color-ink-3: #61668A;
+  --color-line: #E4E6EF;
+  --color-line-2: #EEF0F6;
+  --color-ramik: #D5D8E6;
+  --color-ramik-2: #B9BED3;
+  --color-zaskrtnutie: #858BA7;
+  --color-accent: #5B5BF0;
+  --color-accent-hover: #4B4BE0;
+  --color-accent-ink: #4338CA;
+  --color-accent-soft: #EEF0FF;
+  --color-accent-2: #E0E3FF;
+  --color-na-akcente: #FFFFFF;
+  --color-focus: #5B5BF0;
 
-  --color-profit: #0B7A4C;
-  --color-profit-soft: #DFF5EA;
-  --color-warn: #B07A00;
-  --color-warn-ink: #6B4A00;
-  --color-warn-soft: #FFF6DD;
-  --color-error: #C62828;
-  --color-error-soft: #FDE8E8;
-  --color-ai: #5B6272;
-  --color-ai-soft: #F4F5F7;
+  --color-profit: #15803D;
+  --color-profit-soft: #DCFCE7;
+  --color-warn: #B45309;
+  --color-warn-ink: #92400E;
+  --color-warn-soft: #FEF3C7;
+  --color-error: #B91C1C;
+  --color-error-soft: #FEE2E2;
+  --color-ai: #5C6180;
+  --color-ai-soft: #F2F3F8;
+
+  /* bočný panel – v oboch režimoch tmavý (§2) */
+  --color-panel: #0E1020;
+  --color-panel-ink: #C9CCE0;
+  --color-panel-ink-2: #8389A8;
+  --color-panel-aktivny: #1C2040;
+  --color-panel-line: #23264A;
+  --color-panel-accent: #A5B4FC;
+  --color-panel-buduci: #3A3F63;
+  --color-panel-kruh: #5B5BF0;
+  --color-logo: #7C7CFF;
 
   /* Farby skupín – iba pre PDF ponuky (lib/export/pdf/sablona.ts FARBY_SKUPIN, zhodu stráži sablona.test.ts); rozhranie
-     ich nepoužíva (§2). */
+     ich nepoužíva. */
   --color-stavba: #5B74FF;
   --color-stavba-ink: #3550E6;
   --color-stavba-soft: #E8ECFF;
@@ -78,8 +117,8 @@
   --color-rezia-ink: #6D3FE0;
   --color-rezia-soft: #EFE7FF;
 
-  /* šírky obsahu (§2): jeden stĺpec 960 px, Správa a tabuľky 1 200 px – `max-w-obsah`, `max-w-siroky` */
-  --container-obsah: 60rem;
+  /* šírka obsahu (§3): do 1 200 px zarovnaná vľavo – `max-w-obsah` (= `max-w-siroky`, staršie meno Správy) */
+  --container-obsah: 75rem;
   --container-siroky: 75rem;
 
   /* container queries @tab / @lap / @desk (768 / 1024 / 1280 px) pre vnorené prvky */
@@ -88,7 +127,7 @@
   --container-desk: 80rem;
 }
 
-/* Breakpointy md / lg / xl (768 / 1024 / 1280 px) – uvedené výslovne, aby sa potichu nezmenili. */
+/* Breakpointy md / lg / xl (768 / 1024 / 1280 px) – uvedené výslovne, aby sa potichu nezmenili. Od lg je bočný panel. */
 @theme {
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
@@ -98,9 +137,9 @@
 @layer base {
   :root {
     /* výška spodnej lišty krokov (components/ram/SpodnaLista) – o toľko sa posúva prvok s focusom nad ňu */
-    --vyska-spodnej-listy: 8.5rem;
+    --vyska-spodnej-listy: 7.5rem;
     @media (width >= 48rem) {
-      --vyska-spodnej-listy: 5.75rem;
+      --vyska-spodnej-listy: 5rem;
     }
     scroll-padding-top: 1rem;
   }
@@ -111,29 +150,37 @@
   }
 
   [data-theme="dark"] {
-    --color-bg: #111318;
-    --color-card: #15181F;
-    --color-card-2: #1D2029;
-    --color-card-3: #252935;
-    --color-pas: #14161C;
-    --color-ink: #F2F4FA;
-    --color-ink-2: #A8AFBF;
-    --color-ink-3: #9AA1B2;
-    --color-line: #2A2E39;
-    --color-ramik: #3A3F4C;
-    --color-accent: #8FA0FF;
-    --color-accent-soft: #1C2242;
-    --color-accent-2: #273061;
-    --color-focus: #AEBAFF;
-    --color-profit: #4ADE9A;
-    --color-profit-soft: #12301F;
-    --color-warn: #E0A93A;
-    --color-warn-ink: #FFD27A;
-    --color-warn-soft: #33290F;
-    --color-error: #FF8A8A;
-    --color-error-soft: #3F1A1A;
-    --color-ai: #A8AFBF;
-    --color-ai-soft: #1D2029;
+    --color-bg: #0B0D1A;
+    --color-card: #14172B;
+    --color-card-2: #1A1D33;
+    --color-card-3: #23264A;
+    --color-hlavicka: #181B33;
+    --color-pas: #181B33;
+    --color-vybrany: #1C2040;
+    --color-ink: #E8EAF6;
+    --color-ink-2: #9BA1C2;
+    --color-ink-3: #9096B8;
+    --color-line: #23264A;
+    --color-line-2: #1E2140;
+    --color-ramik: #343A63;
+    --color-ramik-2: #4E5580;
+    --color-zaskrtnutie: #666C99;
+    --color-accent: #7C7CFF;
+    --color-accent-hover: #9090FF;
+    --color-accent-ink: #C3C6FF;
+    --color-accent-soft: #23264F;
+    --color-accent-2: #2D3163;
+    --color-na-akcente: #0B0D1A;
+    --color-focus: #A5B4FC;
+    --color-profit: #4ADE80;
+    --color-profit-soft: #0F2A1B;
+    --color-warn: #F59E0B;
+    --color-warn-ink: #FCD34D;
+    --color-warn-soft: #33260A;
+    --color-error: #F87171;
+    --color-error-soft: #3A1418;
+    --color-ai: #9BA1C2;
+    --color-ai-soft: #1A1D33;
     color-scheme: dark;
   }
 
@@ -180,17 +227,31 @@
   font-feature-settings: "tnum" 1;
 }
 
-/* rámik karty 1 px ako `inset` tieň – vybraný stav (2 px akcentom) neposunie rozloženie (§2 Tvary) */
+/* rámik boxu 1 px ako `inset` tieň – vybraný stav (2 px akcentom) neposunie rozloženie */
 @utility ramik {
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
 
-/* rámik poľa a vedľajšieho tlačidla (#D9DCE3) */
+/* rámik poľa a vedľajšieho tlačidla (#D5D8E6) */
 @utility ramik-pola {
   box-shadow: inset 0 0 0 1px var(--color-ramik);
 }
 
-/* vybraný stav karty, dlaždice: 2 px akcentom */
+/* vybraný stav boxu, dlaždice: 2 px akcentom */
 @utility ramik-vybrany {
   box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+/* mäkký tieň – iba dialóg, panel a rozbaľovacia ponuka (§2 Tvary); rámik 1 px je súčasťou (v tmavom režime tieň nevidno) */
+@utility tien {
+  box-shadow: 0 0 0 1px var(--color-line), 0 18px 48px -12px rgb(16 18 35 / 0.24), 0 4px 12px -4px rgb(16 18 35 / 0.1);
+}
+
+/* štítok stĺpca a skupiny (§2): 11 px / 800, verzálky, medzery 0,06 em */
+@utility stitok-stlpca {
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }

@@ -169,7 +169,7 @@ function Navrhy({ def, hodnota, onZmena }: { def: DefiniciaPola; hodnota: string
           onClick={() => onZmena(m)}
           className={cx(
             'inline-flex min-h-11 items-center rounded-xl px-3.5 text-[15px] font-medium transition-colors duration-150',
-            m === zvoleny ? 'bg-accent-soft text-accent ramik-vybrany' : 'bg-card text-ink-2 ramik-pola hover:bg-card-2 hover:text-ink',
+            m === zvoleny ? 'bg-accent-soft text-accent-ink ramik-vybrany' : 'bg-card text-ink-2 ramik-pola hover:bg-card-2 hover:text-ink',
           )}
         >
           {m}

@@ -10,11 +10,10 @@ export type SegmentedOption<V extends string> = {
 }
 
 /**
- * Prepínač jednej z možností v tichom vzhľade Konceptu 3 (žiadne tiene):
- * - `raised`: sivá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy);
- * - `solid`: biela dráha s rámikom, aktívny = čierny (Režim ceny v detaile riadku);
- * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = čierny, voliteľný počet (filtre zoznamov). Počet je
- *   stlmený na 80 % (na bielej stále ≥ 4,5 : 1).
+ * Prepínač jednej z možností vo vzhľade Vzhľadu B (žiadne tiene):
+ * - `raised`: tichá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy);
+ * - `solid`: biela dráha s rámikom, aktívny = plný akcent (Režim ceny v detaile riadku);
+ * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = akcentová plocha, voliteľný počet (filtre zoznamov).
  */
 export type SegmentedVariant = 'raised' | 'solid' | 'filter'
 
@@ -28,16 +27,16 @@ function segment(variant: SegmentedVariant, zapnuty: boolean): string {
   switch (variant) {
     case 'raised':
       return cx(
-        'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors duration-150',
+        'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-[14px] font-bold transition-colors duration-150',
         zapnuty ? 'bg-card text-ink ramik' : 'text-ink-2 hover:text-ink',
       )
     case 'solid':
       return cx(
-        'flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-sm font-semibold transition-colors duration-150',
-        zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2',
+        'flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-[14px] font-bold transition-colors duration-150',
+        zapnuty ? 'bg-accent text-na-akcente' : 'text-ink-2 hover:bg-card-2',
       )
     case 'filter':
-      return cx('flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium transition-colors duration-150', zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')
+      return cx('flex min-h-11 items-center rounded-lg px-3.5 text-[14px] font-bold transition-colors duration-150', zapnuty ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-card-2')
   }
 }
 
@@ -73,7 +72,7 @@ export function Segmented<V extends string>({ label, value, onChange, options, v
             className={segment(variant, zapnuty)}
           >
             {o.label}
-            {o.count !== undefined && <span className={cx('ml-1.5 text-xs font-semibold num', variant === 'filter' && 'opacity-80')}>{o.count}</span>}
+            {o.count !== undefined && <span className="ml-1.5 text-xs font-extrabold num">{o.count}</span>}
           </button>
         )
       })}

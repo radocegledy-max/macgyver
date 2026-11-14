@@ -28,6 +28,9 @@ export type KartaPolozkyProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
 }
 
 /**
+ * **Doterajší prvok – Vzhľad B ho nahrádza riadok `Tabulka` so `Zaskrtnutie` a `PoleMnozstva`.** Ostáva, kým ho
+ * skladanie nevymení.
+ *
  * Karta položky (krok 3 Skladanie, predloha `.item` a `.ph`): biela plocha s rámikom 1 px, polomer 14 px, odsadenie
  * 16 px; nahor obrázok alebo zástupná plocha 96 px, pod ním názov, tichý riadok údajov, cena / MJ a dole činy
  * (`children`, prilepené k spodku – karty v rade majú rovnakú výšku). Vybraná = rámik 2 px akcentom.
@@ -64,7 +67,7 @@ export function KartaPolozky({
       {...rest}
     >
       {obrazok === true ? <ZastupnaPlocha /> : obrazok ? <div className="mb-3">{obrazok}</div> : null}
-      {nazov !== undefined && <Nadpis className="text-base font-semibold leading-6">{nazov}</Nadpis>}
+      {nazov !== undefined && <Nadpis className="text-[15px] font-bold leading-snug">{nazov}</Nadpis>}
       {(udaje !== undefined || stitky !== undefined) && (
         <div className="flex min-h-[21px] flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
           {udaje}
@@ -73,7 +76,7 @@ export function KartaPolozky({
       )}
       {cena !== undefined && (
         <p className={cx('mt-2.5 num', podCenou === undefined ? 'mb-3.5' : 'mb-0.5')}>
-          <span className="text-xl font-bold">{cena}</span>
+          <span className="text-lg font-extrabold">{cena}</span>
           {jednotka !== undefined && <span className="text-sm text-ink-2"> / {jednotka}</span>}
         </p>
       )}

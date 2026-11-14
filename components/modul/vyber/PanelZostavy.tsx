@@ -445,7 +445,7 @@ function RiadokPanela({ r, skupina, volby, vysledky, setVolby, navrh, prvy, nahl
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:pl-8">
         {naviazana ? (
-          <span className="inline-flex h-11 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent" data-rz="z-vymery-zostavy">
+          <span className="inline-flex h-11 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent-ink" data-rz="z-vymery-zostavy">
             <span className="min-w-0 truncate font-medium">z výmery {r.zdroj.druh === 'vymera' ? r.zdroj.nazov : r.vazba}</span>
             <span className="ml-2 font-semibold whitespace-nowrap num">
               {mnozstvo === null ? '—' : fq(mnozstvo, mj)}

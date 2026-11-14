@@ -99,8 +99,8 @@ describe('PlanSprievodcu – plán ako hlavný obsah s jedným hlavným činom',
 
   it('jediné hlavné tlačidlo „Založiť zákazku“, názov zákazky v poli; žiadne farby skupín, tiene ani karty', () => {
     const html = vykresliPlan(plan())
-    expect(html.match(/bg-ink /g)).toHaveLength(1)
-    expect(html).toMatch(/<button type="submit" class="[^"]*bg-ink [^"]*">Založiť zákazku<\/button>/)
+    expect(html.match(/bg-accent /g)).toHaveLength(1)
+    expect(html).toMatch(/<button type="submit" class="[^"]*bg-accent [^"]*">Založiť zákazku<\/button>/)
     expect(html).toContain('id="rz-w-nazov"')
     expect(html).toContain('value="Byt 68 m² – kompletná rekonštrukcia"')
     for (const zakazane of ['data-g', '--g', 'elev-', 'font-display', 'rounded-3xl']) expect(html).not.toContain(zakazane)
@@ -157,7 +157,7 @@ describe('VstupySprievodcu – povinné polia hneď, ostatné za jedným klikom'
   it('návrhy: tlačidlá 44 px s aria-pressed, zvolený návrh má rámik a plochu akcentu (nie farbu skupiny)', () => {
     const html = vykresliVstupy()
     expect(html).toContain('role="group" aria-label="Návrhy – Typ objektu" data-w="navrhy-typ"')
-    expect(html).toMatch(/<button type="button" aria-pressed="true" class="[^"]*min-h-11[^"]*bg-accent-soft text-accent ramik-vybrany">Byt<\/button>/)
+    expect(html).toMatch(/<button type="button" aria-pressed="true" class="[^"]*min-h-11[^"]*bg-accent-soft text-accent-ink ramik-vybrany">Byt<\/button>/)
     expect(html).toMatch(/<button type="button" aria-pressed="false" class="[^"]*ramik-pola[^"]*">Rodinný dom<\/button>/)
     expect(html).toContain('<datalist id="rz-w-rozsah-moznosti">')
   })
@@ -165,7 +165,7 @@ describe('VstupySprievodcu – povinné polia hneď, ostatné za jedným klikom'
   it('chyba pri poli: aria-invalid, hláška pod poľom a rámik chyby; PDF s chybou', () => {
     const html = vykresliVstupy({ chyby: { plocha: 'Zadajte plochu v m², napríklad 68.' }, dalsieOtvorene: true, chybaSuboru: 'Súbor nie je PDF.' })
     expect(html).toMatch(/data-w="plocha"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*data-w="plocha"/)
-    expect(html).toContain('<span id="rz-w-plocha-chyba" class="text-sm font-medium text-error">Zadajte plochu v m², napríklad 68.</span>')
+    expect(html).toContain('<span id="rz-w-plocha-chyba" class="text-sm font-semibold text-error">Zadajte plochu v m², napríklad 68.</span>')
     expect(html).toContain('id="rz-w-pdf-chyba"')
   })
 })

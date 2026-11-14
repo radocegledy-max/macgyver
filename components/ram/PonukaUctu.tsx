@@ -3,20 +3,20 @@
 import { useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useTema } from '@/components/shell/ThemeProvider'
-import { Icon } from '@/components/ui/Icon'
 import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { NAZVY_ROL, type Rola } from '@/lib/auth/role'
 import { odhlasitSa } from '@/lib/auth/klient'
 import { TRASY } from '@/lib/moduly'
 import { polozkyUctu } from '@/lib/paleta'
 import { polozkySpravyVPalete } from '@/lib/pohlady/sprava'
+import { inicialy } from './kroky'
 
 export type PouzivatelRamu = { meno: string; rola: Rola }
 
 /**
- * Ponuka účtu v hornej lište mimo zákazky (Koncept 3 §3): tlačidlo s menom (na mobile ikona postavy) → Môj účet,
- * Tmavý režim (zapnuté / vypnuté, voľba sa uloží), Odhlásiť sa. Nad položkami tichý riadok „Prihlásený: meno“
- * a pri role Len na čítanie aj rola. Nahrádza pätičku „Prihlásený: …“ a prepínač témy v lište.
+ * Ponuka účtu na spodku bočného panela (Vzhľad B §3, predloha: kruh 30 px s iniciálami a meno) – v zákazke aj mimo
+ * nej. Otvorí sa nad tlačidlom: Môj účet, Tmavý režim (zapnuté / vypnuté, voľba sa uloží), Odhlásiť sa. Nad položkami
+ * tichý riadok „Prihlásený: meno“ a pri role Len na čítanie aj rola. Prístupný názov tlačidla „Účet – meno“.
  */
 export function PonukaUctu({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
   const { tema, prepni } = useTema()
@@ -24,21 +24,25 @@ export function PonukaUctu({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
   return (
     <PonukaAkcii
       rz="ponuka-uctu"
+      smer="hore"
+      zarovnanie="vlavo"
+      className="w-full"
       hlavicka={
         <>
-          Prihlásený: <span className="font-semibold text-ink">{pouzivatel.meno}</span>
-          {pouzivatel.rola === 'citatel' && <span className="block font-semibold text-warn-ink">{NAZVY_ROL.citatel}</span>}
+          Prihlásený: <span className="font-bold text-ink">{pouzivatel.meno}</span>
+          {pouzivatel.rola === 'citatel' && <span className="block font-bold text-warn-ink">{NAZVY_ROL.citatel}</span>}
         </>
       }
       tlacidlo={
         <>
-          <Icon name="pouzivatel" className="md:hidden" />
+          <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-full bg-panel-line text-[11px] font-extrabold text-white">
+            {inicialy(pouzivatel.meno)}
+          </span>
           <span className="sr-only">Účet – </span>
-          <span className="sr-only md:not-sr-only md:max-w-44 md:truncate">{pouzivatel.meno}</span>
-          <Icon name="dole" className="hidden md:block" />
+          <span className="min-w-0 flex-1 truncate text-left">{pouzivatel.meno}</span>
         </>
       }
-      triedaTlacidla="min-h-11 min-w-11 justify-center gap-1.5 rounded-xl px-2.5 text-[15px] font-semibold text-ink-2 hover:bg-card-2 hover:text-ink md:px-3"
+      triedaTlacidla="min-h-11 w-full gap-2.5 rounded-xl px-1 text-[14px] font-semibold text-panel-ink hover:bg-panel-aktivny hover:text-white focus-visible:outline-panel-accent aria-expanded:bg-panel-aktivny aria-expanded:text-white"
       polozky={[
         { druh: 'odkaz', text: 'Môj účet', href: TRASY.ucet, rz: 'moj-ucet' },
         { druh: 'prepinac', text: 'Tmavý režim', zapnuty: tema === 'dark', onClick: prepni, rz: 'tmavy-rezim' },
@@ -57,7 +61,7 @@ export function PonukaUctu({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
   )
 }
 
-/** Môj účet, Odhlásiť sa a obrazovky Správy, ktoré rola vidí, v palete Ctrl K (vždy – aj v zákazke, kde ponuka účtu nie je). */
+/** Môj účet, Odhlásiť sa a obrazovky Správy, ktoré rola vidí, v palete Ctrl K. */
 export function PolozkyUctuVPalete({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
   const polozky = useMemo(
     () => [...polozkyUctu({ meno: pouzivatel.meno, odhlasit: () => void odhlasitSa() }), ...polozkySpravyVPalete(pouzivatel.rola)],

@@ -445,7 +445,7 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
             className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink aria-disabled:cursor-default aria-disabled:hover:bg-transparent md:ml-0"
           >
             Viac filtrov
-            {skryteZvolene > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent-soft px-1.5 text-[13px] font-semibold text-accent num">{skryteZvolene}</span>}
+            {skryteZvolene > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent-soft px-1.5 text-[13px] font-semibold text-accent-ink num">{skryteZvolene}</span>}
             <Icon name="dole" size={18} className={cx('transition-transform duration-200 motion-reduce:transition-none', otvorene && 'rotate-180')} />
           </button>
           {onZrus && (

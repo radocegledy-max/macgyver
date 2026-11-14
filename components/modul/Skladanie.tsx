@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Stranka } from '@/components/ram/Stranka'
+import { NastrojeRamu, RiadokRamu } from '@/components/ram/RiadokRamu'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { TichyBlok } from '@/components/ui/TichyBlok'
@@ -39,7 +40,7 @@ const PRAZDNE: readonly Polozka[] = []
 const TRVANIE_HLASENIA_MS = 10_000
 
 /** Nadpis obrazovky (predloha `.h1`) – po zmene kroku naň ide focus. */
-export const TRIEDA_NADPISU = 'text-[30px] font-bold leading-[1.2] tracking-[-0.01em] wrap-break-word outline-none'
+export const TRIEDA_NADPISU = 'text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] wrap-break-word outline-none'
 
 type DialogSkladania = 'prehlad' | 'hladanie' | 'vlastna' | null
 
@@ -126,7 +127,7 @@ export function Skladanie() {
   return (
     <>
       <Stranka>
-        <div className="-mt-1.5 flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <button
             type="button"
             aria-haspopup="dialog"
@@ -149,9 +150,10 @@ export function Skladanie() {
                 ))}
             </span>
           </button>
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             <TichyStavUkladania className="hidden text-sm text-ink-2 md:block" />
             <PonukaKroku polozkyKroku={polozkyKroku} polozkyModulu={polozkyModulu} />
+            <NastrojeRamu />
           </span>
         </div>
         <h1 tabIndex={-1} data-rz="nadpis-kroku" className={cx('mt-1', TRIEDA_NADPISU)}>
@@ -230,10 +232,8 @@ export function VypnutyKonfigurator() {
   const { kod, katalog, upravy, vykonaj } = useKonfigurator()
   return (
     <Stranka>
-      <p className="text-sm font-semibold text-ink-2">
-        {cisloKonfiguratora(katalog.cislo)} {katalog.nazov}
-      </p>
-      <h1 tabIndex={-1} data-rz="nadpis-kroku" className={cx('mt-1.5', TRIEDA_NADPISU)}>
+      <RiadokRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`} />
+      <h1 tabIndex={-1} data-rz="nadpis-kroku" className={cx('mt-1', TRIEDA_NADPISU)}>
         Tento konfigurátor je v zákazke vypnutý
       </h1>
       <p className="mt-2 text-base text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>

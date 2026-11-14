@@ -27,11 +27,11 @@ describe('Potvrdenie – modálny alertdialog (vzhľad doterajších potvrdení)
     expect(koren).toContain('role="alertdialog"')
     expect(koren).toContain('aria-modal="true"')
     expect(koren).toContain('data-rz="potvrdenie"')
-    expect(koren).toContain('class="rounded-2xl bg-warn-soft p-4 text-warn-ink mt-3"')
+    expect(koren).toContain('class="rounded-card bg-warn-soft p-4 text-warn-ink mt-3"')
     const nazov = /aria-labelledby="([^"]+)"/.exec(koren)?.[1]
     const popis = /aria-describedby="([^"]+)"/.exec(koren)?.[1]
-    expect(html).toContain(`<p id="${nazov}" class="text-sm font-semibold wrap-break-word">Zmazať dodávateľa „Rendl“?</p>`)
-    expect(html).toContain(`<p id="${popis}" class="mt-1 text-sm">Zmazanie sa nedá vrátiť.</p>`)
+    expect(html).toContain(`<p id="${nazov}" class="text-[14px] font-extrabold wrap-break-word">Zmazať dodávateľa „Rendl“?</p>`)
+    expect(html).toContain(`<p id="${popis}" class="mt-1 text-sm font-medium">Zmazanie sa nedá vrátiť.</p>`)
     expect(html).toMatch(/<div class="mt-3 flex flex-wrap gap-2"><button[^>]*>Zmazať<\/button><button[^>]*>Zrušiť<\/button><\/div><\/div>$/)
   })
 
@@ -42,7 +42,7 @@ describe('Potvrdenie – modálny alertdialog (vzhľad doterajších potvrdení)
       </Potvrdenie>,
     )
     expect(html).not.toContain('aria-describedby')
-    expect(html).toContain('class="rounded-2xl bg-warn-soft p-4 text-warn-ink"')
+    expect(html).toContain('class="rounded-card bg-warn-soft p-4 text-warn-ink"')
   })
 })
 

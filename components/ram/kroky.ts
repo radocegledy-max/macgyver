@@ -1,7 +1,9 @@
 /**
- * Kroky zákazky (Koncept 3 §3): `1 Konfigurátory · 2 Výmery · 3 Skladanie · 4 Ponuka`. Čisté funkcie pre pás krokov,
- * hornú lištu a spodnú lištu – ktorá trasa patrí do zákazky, ktorý krok je aktívny a kam vedie „Skladanie“.
+ * Kroky zákazky (Koncept 3 §3, Vzhľad B §3): `1 Konfigurátory · 2 Výmery · 3 Skladanie · 4 Ponuka`. Čisté funkcie pre
+ * bočný panel, pás krokov na mobile, prvý riadok obsahu a spodnú lištu – ktorá trasa patrí do zákazky, ktorý krok je
+ * aktívny, kam vedie „Skladanie“, tiché údaje krokov a kontext obrazovky.
  */
+import { zZo } from '@/lib/konfigurator/skladanie'
 import { TRASY } from '@/lib/moduly'
 
 export type CisloKroku = 1 | 2 | 3 | 4
@@ -27,7 +29,7 @@ export function krokPodlaTrasy(cesta: string): CisloKroku | null {
   return null
 }
 
-/** Trasa je obrazovkou zákazky (horná lišta „v zákazke“, pás krokov). */
+/** Trasa je obrazovkou zákazky (bočný panel „v zákazke“, pás krokov na mobile). */
 export function jeTrasaZakazky(cesta: string): boolean {
   return krokPodlaTrasy(cesta) !== null
 }
@@ -56,3 +58,67 @@ export function adresaKroku(cislo: CisloKroku, prvyKonfigurator: string | null):
       return TRASY.ponuka
   }
 }
+
+/** Stav kroku v bočnom paneli a páse krokov: pred aktuálnym hotový (fajka), aktuálny (plný kruh), za ním budúci (obrys). */
+export type StavKroku = 'hotovy' | 'aktualny' | 'dalsi'
+
+export function stavKroku(cislo: CisloKroku, aktivny: CisloKroku): StavKroku {
+  return cislo < aktivny ? 'hotovy' : cislo === aktivny ? 'aktualny' : 'dalsi'
+}
+
+/** Tvar podľa počtu: 1 · 2 – 4 · 0 a 5+ (bez čísla – číslo pridá volajúci). */
+function tvar(n: number, jeden: string, dvaAzStyri: string, inak: string): string {
+  return n === 1 ? jeden : n >= 2 && n <= 4 ? dvaAzStyri : inak
+}
+
+/** Tichý údaj kroku 1: „1 vybraný“, „3 vybrané“, „5 vybraných“; nič vybrané → prázdny. */
+export function textVybranych(pocet: number): string {
+  return pocet > 0 ? `${pocet} ${tvar(pocet, 'vybraný', 'vybrané', 'vybraných')}` : ''
+}
+
+/** Tichý údaj kroku 2: „1 vyplnená“, „3 vyplnené“, „7 vyplnených“; nič vyplnené → prázdny. */
+export function textVyplnenych(pocet: number): string {
+  return pocet > 0 ? `${pocet} ${tvar(pocet, 'vyplnená', 'vyplnené', 'vyplnených')}` : ''
+}
+
+/**
+ * Počet vyplnených výmer zákazky: zadané výmery (bez výrazu) s hodnotou inou než 0 – odvodené (Podlahy spolu) sa
+ * nepočítajú, nulu zakladá krok 2 ako chýbajúci operand.
+ */
+export function pocetVyplnenychVymer(vymery: readonly { kod: string; vyraz: string | null }[], hodnoty: Readonly<Record<string, string | null>>): number {
+  return vymery.filter((v) => {
+    if (v.vyraz !== null) return false
+    const h = hodnoty[v.kod]
+    return h !== null && h !== undefined && Number(h) !== 0
+  }).length
+}
+
+/** Iniciály používateľa do kruhu v bočnom paneli: „Peter V.“ → „PV“, „E2E Rozpočtár“ → „ER“, „admin“ → „A“. */
+export function inicialy(meno: string): string {
+  const slova = meno.trim().split(/\s+/).filter(Boolean)
+  return slova
+    .slice(0, 2)
+    .map((s) => s[0]?.toLocaleUpperCase('sk-SK') ?? '')
+    .join('')
+}
+
+/**
+ * Tichý kontext v prvom riadku obsahu (Vzhľad B §3), keď ho obrazovka nedá sama: krok zákazky („Výmery · krok 2 zo 4“),
+ * konfigurátor v skladaní („Skladanie · konfigurátor 1 z 3“), časť Správy („Správa · Cenník“), účet. Zákazky a ostatné
+ * trasy kontext nemajú (prázdny reťazec).
+ */
+export function kontextTrasy(
+  cesta: string,
+  { konfigurator, skupinaSpravy }: { konfigurator?: { poradie: number; pocet: number } | null; skupinaSpravy?: string | null } = {},
+): string {
+  const krok = krokPodlaTrasy(cesta)
+  if (krok === 3) {
+    return konfigurator && konfigurator.poradie > 0 ? `Skladanie · konfigurátor ${konfigurator.poradie} ${zZo(konfigurator.pocet)} ${konfigurator.pocet}` : 'Skladanie'
+  }
+  if (krok !== null) return `${KROKY[krok - 1]?.nazov ?? ''} · krok ${krok} zo 4`
+  if (cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)) return skupinaSpravy ? `Správa · ${skupinaSpravy}` : 'Správa'
+  if (cesta === TRASY.ucet) return 'Účet'
+  if (cesta.startsWith(`${TRASY.zakazky}/`)) return 'Zákazky · údaje zákazky'
+  return ''
+}
+

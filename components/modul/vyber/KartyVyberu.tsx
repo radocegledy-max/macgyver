@@ -216,7 +216,7 @@ export function RiadokVybranej({ polozka: p, nazov, spolocne, cenaCennika }: Ria
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
         {naviazana ? (
-          <span data-rz="vazba-karty" className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent">
+          <span data-rz="vazba-karty" className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-xl bg-accent-soft pl-3 text-sm text-accent-ink">
             <span className="min-w-0 py-1.5 font-medium leading-5 wrap-break-word">z výmery {spolocne.nazovVymery(p.vazba as string)}</span>
             <span className="ml-2 shrink-0 font-semibold whitespace-nowrap num">
               {fq(v.mnozstvo, p.mj) || '—'}

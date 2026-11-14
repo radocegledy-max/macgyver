@@ -3,57 +3,56 @@ import type { ButtonHTMLAttributes, ComponentProps, Ref } from 'react'
 import { cx } from './cx'
 
 /**
- * Tlačidlá Konceptu 3 (§2 Tlačidlá, predloha `.btn`, `.btn-p`, `.btn-s`, `.btn-q`). Vzhľad = `variant` × `size`.
+ * Tlačidlá Vzhľadu B (§2 Tlačidlá, predloha `.ob`, hlavné v spodnej lište). Vzhľad = `variant` × `size`; písmo
+ * 14 px / 700, polomer 10 px.
  *
- * | variant     | vzhľad                                              | použitie                                         |
- * |-------------|-----------------------------------------------------|--------------------------------------------------|
- * | `primary`   | čierne s bielym textom (tmavý režim naopak)         | jediný hlavný čin obrazovky (Ďalej, Nová zákazka)|
- * | `secondary` | biele s rámikom #D9DCE3                             | vedľajší čin (Pridať, Odoslať klientovi, Zrušiť) |
- * | `quiet`     | iba text druhou farbou, pri prejdení tichá plocha   | tichý čin (Späť, Upraviť, Vrátiť zmenu, ikony)   |
- * | `link`      | text akcentom                                       | odkaz v texte alebo riadku („Iný spôsob…“)       |
- *
+ * | variant     | vzhľad                                                   | použitie                                       |
+ * |-------------|----------------------------------------------------------|------------------------------------------------|
+ * | `primary`   | plný akcent s bielym textom (tmavý režim: tmavý text)    | jediný hlavný čin obrazovky (Ďalej, Nová zákazka)|
+ * | `secondary` | biele s rámikom #D5D8E6                                  | vedľajší čin (Pridať zostavu, Asistent, Zrušiť) |
+ * | `quiet`     | iba text druhou farbou, pri prejdení tichá plocha        | tichý čin (Späť, Upraviť, + Vlastná položka)    |
+ * | `link`      | text akcentom                                            | odkaz v texte alebo riadku („Iný spôsob…“)      |
+ * | `pridat`    | čiarkovaný rámik #B9BED3, text akcentom 800              | „+ Pridať“ v riadku tabuľky                     |
  *
  * | size    | výška | kde                                                            |
  * |---------|-------|----------------------------------------------------------------|
- * | `lg`    | 48 px | predvolené – samostatné tlačidlá, spodná lišta, dialóg          |
- * | `md`    | 44 px | husté riadky (zoznam, karta položky, tabuľka)                   |
- * | `sm`    | 44 px | ako `md`, menšie písmo a odsadenie                              |
- * | `xl`    | 48 px | cez celú šírku                                                  |
- * | `tight` | 44 px | textové tlačidlo bez odsadenia (Upraviť v riadku)               |
- * | `icon`  | 44 px | štvorcové tlačidlo s ikonou – vždy s `aria-label`               |
+ * | `md`    | 44 px | predvolené – tlačidlá v obsahu, riadkoch, dialógoch            |
+ * | `lg`    | 48 px | hlavné tlačidlo spodnej lišty                                  |
+ * | `sm`    | 44 px | ako `md`, menšie písmo (13 px) a odsadenie                     |
+ * | `xl`    | 48 px | cez celú šírku (prihlásenie)                                   |
+ * | `tight` | 44 px | textové tlačidlo bez odsadenia (Upraviť v riadku)              |
+ * | `icon`  | 44 px | štvorcové tlačidlo s ikonou – vždy s `aria-label`              |
  *
  * Najviac jedno `primary` na obrazovke (§2). Neaktívne: `disabled` → polopriehľadné. Focus = globálny obrys 2 px
- * akcentom. `className` iba dopĺňa (okraj, `w-full`, `ml-auto`).
+ * akcentom s odsadením 2 px. `className` iba dopĺňa (okraj, `w-full`, `ml-auto`).
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'link'
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'link' | 'pridat'
 export type ButtonSize = 'lg' | 'md' | 'sm' | 'xl' | 'tight' | 'icon'
 
-const VEDLAJSIE = 'bg-card font-semibold text-ink ramik-pola hover:bg-card-2'
-const TICHE = 'font-semibold text-ink-2 hover:bg-card-2 hover:text-ink'
-
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-ink font-semibold text-bg hover:bg-ink/85',
-  secondary: VEDLAJSIE,
-  quiet: TICHE,
-  link: 'font-semibold text-accent underline-offset-2 hover:underline',
+  primary: 'bg-accent font-bold text-na-akcente hover:bg-accent-hover',
+  secondary: 'bg-card font-bold text-ink ramik-pola hover:bg-card-2',
+  quiet: 'font-bold text-ink-2 hover:bg-card-2 hover:text-ink',
+  link: 'font-bold text-accent underline-offset-2 hover:underline',
+  pridat: 'border border-dashed border-ramik-2 font-extrabold text-accent-ink hover:border-accent hover:bg-accent-soft',
 }
 
 const SIZE: Record<ButtonSize, string> = {
-  lg: 'min-h-12 gap-2 rounded-xl px-[22px] text-base',
-  md: 'min-h-11 gap-2 rounded-xl px-4 text-[15px]',
-  sm: 'min-h-11 gap-2 rounded-xl px-3 text-sm',
-  xl: 'min-h-12 w-full gap-2 rounded-xl px-5 text-base',
-  tight: 'min-h-11 gap-1.5 rounded-xl px-2 text-[15px]',
+  lg: 'min-h-12 gap-2 rounded-xl px-5 text-[14px]',
+  md: 'min-h-11 gap-2 rounded-xl px-4 text-[14px]',
+  sm: 'min-h-11 gap-1.5 rounded-xl px-3 text-[13px]',
+  xl: 'min-h-12 w-full gap-2 rounded-xl px-5 text-[14px]',
+  tight: 'min-h-11 gap-1.5 rounded-xl px-2 text-[14px]',
   icon: 'size-11 shrink-0 rounded-xl',
 }
 
 export function buttonClass({
   variant = 'primary',
-  size = 'lg',
+  size = 'md',
   className,
 }: { variant?: ButtonVariant; size?: ButtonSize; className?: string | undefined } = {}): string {
   return cx(
-    'inline-flex items-center justify-center text-center transition-colors duration-150 disabled:cursor-default disabled:opacity-50',
+    'inline-flex items-center justify-center text-center leading-tight transition-colors duration-150 disabled:cursor-default disabled:opacity-50',
     SIZE[size],
     VARIANT[variant],
     className,

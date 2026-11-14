@@ -19,13 +19,13 @@ export type VyberSuboruProps = Omit<ComponentProps<'input'>, 'type' | 'className
 }
 
 const TLACIDLO = {
-  pole: 'min-h-11 rounded-lg bg-card px-4 text-sm font-semibold text-ink ramik-pola',
-  hlavne: 'min-h-12 rounded-xl bg-ink px-[22px] text-base font-semibold text-bg',
+  pole: 'min-h-11 rounded-xl bg-card px-4 text-[14px] font-bold text-ink ramik-pola hover:bg-card-2',
+  hlavne: 'min-h-11 rounded-xl bg-accent px-4 text-[14px] font-bold text-na-akcente hover:bg-accent-hover',
 } as const
 
 const OBAL = {
-  pole: 'rounded-xl bg-card-2 p-1.5 text-sm text-ink-2',
-  hlavne: 'text-sm text-ink-2',
+  pole: 'rounded-xl border border-dashed border-ramik-2 bg-card p-1.5 text-sm font-medium text-ink-2',
+  hlavne: 'text-sm font-medium text-ink-2',
 } as const
 
 /**

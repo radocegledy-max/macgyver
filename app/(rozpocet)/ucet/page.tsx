@@ -49,8 +49,8 @@ export default async function StrankaUctu() {
 
   return (
     <Stranka>
+      <HlavickaObrazovky nadpis="Môj účet" popis={`${pouzivatel.meno} · ${rola}`} />
       <div className="max-w-[640px]">
-        <HlavickaObrazovky nadpis="Môj účet" popis={`${pouzivatel.meno} · ${rola}`} />
 
         <Cast id="ucet-udaje" nadpis="Prihlasovacie údaje">
           <dl className="mt-4 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-8 gap-y-2">

@@ -6,9 +6,9 @@ import { compile } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Stráž dizajnového systému Konceptu 3 (docs/KONCEPT-3.md §2): app/globals.css skompilovaný Tailwindom musí mať
- * tokeny s hodnotami zo zadania (svetlý režim), tie isté úlohy farieb v tmavom režime a kontrast textu aspoň
- * 4,5 : 1 na všetkých plochách, kde sa používa – v oboch režimoch. Nahrádza test zhody s prototypom.
+ * Stráž dizajnového systému Vzhľadu B (docs/VZHLAD-B.md §2): app/globals.css skompilovaný Tailwindom musí mať tokeny
+ * s hodnotami zo zadania (obsah vo svetlom aj tmavom režime, bočný panel), tie isté úlohy farieb v tmavom režime
+ * a kontrast textu aspoň 4,5 : 1 na všetkých plochách, kde sa používa – v oboch režimoch aj v bočnom paneli.
  */
 
 const KOREN = fileURLToPath(new URL('..', import.meta.url))
@@ -53,32 +53,65 @@ function kontrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05)
 }
 
-/** Hodnoty zo zadania (§2 Farby, svetlý režim). */
+/** Hodnoty zo zadania (§2 Farby – obsah, svetlý režim). */
 const ZADANIE: Record<string, string> = {
-  '--color-bg': '#FFFFFF',
+  '--color-bg': '#F6F7FB',
   '--color-card': '#FFFFFF',
-  '--color-card-2': '#F4F5F7',
-  '--color-pas': '#FAFAFB',
-  '--color-line': '#E5E7EB',
-  '--color-ramik': '#D9DCE3',
-  '--color-ink': '#12141C',
-  '--color-ink-2': '#5B6272',
-  '--color-accent': '#3550E6',
-  '--color-accent-soft': '#F3F5FF',
-  '--color-focus': '#3550E6',
-  '--color-profit': '#0B7A4C',
-  '--color-profit-soft': '#DFF5EA',
-  '--color-warn-ink': '#6B4A00',
-  '--color-warn-soft': '#FFF6DD',
-  '--color-error': '#C62828',
-  '--color-error-soft': '#FDE8E8',
+  '--color-hlavicka': '#FAFAFD',
+  '--color-line': '#E4E6EF',
+  '--color-line-2': '#EEF0F6',
+  '--color-ramik': '#D5D8E6',
+  '--color-ramik-2': '#B9BED3',
+  '--color-ink': '#101223',
+  '--color-ink-2': '#5C6180',
+  '--color-accent': '#5B5BF0',
+  '--color-accent-ink': '#4338CA',
+  '--color-accent-soft': '#EEF0FF',
+  '--color-vybrany': '#F5F5FF',
+  '--color-na-akcente': '#FFFFFF',
+  '--color-focus': '#5B5BF0',
+  '--color-profit': '#15803D',
+  '--color-profit-soft': '#DCFCE7',
+  '--color-warn-ink': '#92400E',
+  '--color-warn-soft': '#FEF3C7',
+  '--color-error': '#B91C1C',
+  '--color-error-soft': '#FEE2E2',
 }
 
-/** Farebné tokeny, ktoré musí mať každý režim (tie isté úlohy farieb). */
+/** Hodnoty zo zadania (§2 Tmavý režim obsahu). */
+const ZADANIE_TMAVE: Record<string, string> = {
+  '--color-bg': '#0B0D1A',
+  '--color-card': '#14172B',
+  '--color-hlavicka': '#181B33',
+  '--color-line': '#23264A',
+  '--color-ink': '#E8EAF6',
+  '--color-ink-2': '#9BA1C2',
+  '--color-accent': '#7C7CFF',
+  '--color-vybrany': '#1C2040',
+}
+
+/** Bočný panel – v oboch režimoch tmavý (§2 Farby – bočný panel); tmavý režim ho nemení. */
+const PANEL: Record<string, string> = {
+  '--color-panel': '#0E1020',
+  '--color-panel-ink': '#C9CCE0',
+  '--color-panel-ink-2': '#8389A8',
+  '--color-panel-aktivny': '#1C2040',
+  '--color-panel-line': '#23264A',
+  '--color-panel-accent': '#A5B4FC',
+  '--color-panel-buduci': '#3A3F63',
+  '--color-panel-kruh': '#5B5BF0',
+  '--color-logo': '#7C7CFF',
+}
+
+/** Farebné tokeny obsahu, ktoré musí mať každý režim (tie isté úlohy farieb). */
 const FAREBNE = [
   ...Object.keys(ZADANIE),
+  '--color-card-2',
   '--color-card-3',
+  '--color-pas',
   '--color-ink-3',
+  '--color-zaskrtnutie',
+  '--color-accent-hover',
   '--color-accent-2',
   '--color-warn',
   '--color-ai',
@@ -86,17 +119,19 @@ const FAREBNE = [
 ]
 
 /**
- * Text × plocha, ktoré sa v rozhraní stretávajú (≥ 4,5 : 1). Hlavné tlačidlo = `bg` na `ink` (čierne s bielym textom,
- * v tmavom režime naopak).
+ * Text × plocha, ktoré sa v rozhraní stretávajú (≥ 4,5 : 1). Plné tlačidlo = `na-akcente` na `accent` (aj pri
+ * prejdení `accent-hover`); text akcentom iba na bielych a neutrálnych plochách, na akcentovej ploche `accent-ink`.
  */
 const TEXTY = ['ink', 'ink-2', 'ink-3', 'accent', 'profit', 'error', 'warn-ink', 'ai']
-const PLOCHY = ['bg', 'card', 'card-2', 'pas']
+const PLOCHY = ['bg', 'card', 'card-2', 'hlavicka', 'pas', 'vybrany']
 const PARY: [text: string, plocha: string][] = [
   ...TEXTY.flatMap((t) => PLOCHY.map((p): [string, string] => [t, p])),
   ['ink', 'accent-soft'],
   ['ink-2', 'accent-soft'],
-  ['accent', 'accent-soft'],
-  ['accent', 'accent-2'],
+  ['accent-ink', 'accent-soft'],
+  ['accent-ink', 'accent-2'],
+  ['accent-ink', 'card'],
+  ['accent-ink', 'vybrany'],
   ['ink', 'card-3'],
   ['ink-2', 'card-3'],
   ['ink-3', 'card-3'],
@@ -104,7 +139,19 @@ const PARY: [text: string, plocha: string][] = [
   ['warn-ink', 'warn-soft'],
   ['error', 'error-soft'],
   ['ai', 'ai-soft'],
-  ['bg', 'ink'],
+  ['na-akcente', 'accent'],
+  ['na-akcente', 'accent-hover'],
+]
+
+/** Text × plocha v bočnom paneli (rovnaké v oboch režimoch). `#FFFFFF` = biely text aktívnej položky a čísla. */
+const PARY_PANELA: [text: string, plocha: string][] = [
+  ['panel-ink', 'panel'],
+  ['panel-ink-2', 'panel'],
+  ['panel-accent', 'panel'],
+  ['panel-ink', 'panel-aktivny'],
+  ['panel-ink-2', 'panel-aktivny'],
+  ['panel-accent', 'panel-aktivny'],
+  ['panel-accent', 'panel-line'],
 ]
 
 async function tokeny() {
@@ -118,10 +165,17 @@ function farba(tokeny: Map<string, string>, rezim: string, nazov: string): strin
   return v
 }
 
-describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
+describe('tokeny v app/globals.css (Vzhľad B §2)', () => {
   it('svetlý režim má farby zo zadania', async () => {
     const { svetly } = await tokeny()
     expect(Object.fromEntries(Object.keys(ZADANIE).map((k) => [k, svetly.get(k)?.toUpperCase()]))).toEqual(ZADANIE)
+  })
+
+  it('tmavý režim obsahu má farby zo zadania; bočný panel je v oboch režimoch ten istý tmavý', async () => {
+    const { svetly, tmavy } = await tokeny()
+    expect(Object.fromEntries(Object.keys(ZADANIE_TMAVE).map((k) => [k, tmavy.get(k)?.toUpperCase()]))).toEqual(ZADANIE_TMAVE)
+    expect(Object.fromEntries(Object.keys(PANEL).map((k) => [k, svetly.get(k)?.toUpperCase()]))).toEqual(PANEL)
+    for (const k of Object.keys(PANEL)) expect(tmavy.has(k), k).toBe(false)
   })
 
   it('tmavý režim má tie isté úlohy farieb (všetky farebné tokeny) a je skutočne tmavý', async () => {
@@ -131,7 +185,7 @@ describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
       expect(farba(tmavy, 'tmavy', t), t).toMatch(/^#/)
     }
     expect(jas(farba(tmavy, 'tmavy', '--color-bg'))).toBeLessThan(0.02)
-    expect(jas(farba(tmavy, 'tmavy', '--color-ink'))).toBeGreaterThan(0.85)
+    expect(jas(farba(tmavy, 'tmavy', '--color-ink'))).toBeGreaterThan(0.8)
   })
 
   it('text má kontrast aspoň 4,5 : 1 na každej svojej ploche v oboch režimoch', async () => {
@@ -143,13 +197,23 @@ describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
         if (pomer < 4.5) pod.push(`${rezim}: ${text} na ${plocha} = ${pomer.toFixed(2)}`)
       }
     }
+    // panel je v :root (tmavý režim ho neprepisuje – stráži test vyššie)
+    const panel = svetly
+    for (const [text, plocha] of PARY_PANELA) {
+      const pomer = kontrast(farba(panel, 'panel', `--color-${text}`), farba(panel, 'panel', `--color-${plocha}`))
+      if (pomer < 4.5) pod.push(`panel: ${text} na ${plocha} = ${pomer.toFixed(2)}`)
+    }
+    for (const plocha of ['panel', 'panel-aktivny', 'panel-line', 'panel-kruh']) {
+      const pomer = kontrast('#FFFFFF', farba(panel, 'panel', `--color-${plocha}`))
+      if (pomer < 4.5) pod.push(`panel: biela na ${plocha} = ${pomer.toFixed(2)}`)
+    }
     expect(pod).toEqual([])
   })
 
   it('obrys focusu, upozornenia a vybraného stavu je viditeľný (≥ 3 : 1 na pozadí)', async () => {
     const { svetly, tmavy } = await tokeny()
     for (const [rezim, t] of [['svetly', svetly], ['tmavy', tmavy]] as const) {
-      for (const n of ['focus', 'accent', 'warn']) {
+      for (const n of ['focus', 'accent', 'warn', 'zaskrtnutie']) {
         expect(kontrast(farba(t, rezim, `--color-${n}`), farba(t, rezim, '--color-bg')), `${rezim} ${n}`).toBeGreaterThanOrEqual(3)
       }
     }
@@ -171,29 +235,41 @@ describe('tokeny v app/globals.css (Koncept 3 §2)', () => {
     expect(globals).not.toMatch(/--g[:\s]|--g-ink|--g-soft|@utility elev-|--color-night/)
   })
 
-  it('jedno písmo Inter, žiadna Sora, bodky ani vrhnuté tiene', async () => {
+  it('jedno písmo Manrope, žiadny Inter, Sora ani bodky; rozmazaný tieň iba v utilite `tien`', async () => {
     const { svetly } = await tokeny()
-    expect(svetly.get('--font-sans')).toMatch(/^var\(--pismo-inter\)/)
+    expect(svetly.get('--font-sans')).toMatch(/^var\(--pismo-manrope\)/)
     expect(svetly.has('--font-display')).toBe(false)
-    expect(globals).not.toMatch(/sora/i)
+    expect(globals).not.toMatch(/sora|pismo-inter/i)
     expect(globals).not.toMatch(/@utility dots/)
     expect(globals).not.toMatch(/radial-gradient/)
-    // tiene sú iba rámiky (`inset` alebo 0 0 0 1px), nikdy rozmazané
-    const tiene = [...globals.matchAll(/box-shadow:\s*([^;]+);/g)].map((m) => m[1] ?? '')
+    // tiene: rámiky (`inset` alebo 0 0 0 1px) – jediný rozmazaný je mäkký tieň dialógu, panela a ponuky (`tien`)
+    const tiene = [...globals.matchAll(/(@utility [\w-]+ \{\s*)?box-shadow:\s*([^;]+);/g)].map((m) => ({ utilita: m[1] ?? '', hodnota: m[2] ?? '' }))
     expect(tiene.length).toBeGreaterThan(0)
-    for (const t of tiene) expect(t, t).toMatch(/^(inset )?0 0 0 [12]px var\(--color-[\w-]+\)$/)
+    for (const t of tiene) {
+      if (t.utilita.includes('@utility tien ')) expect(t.hodnota).toMatch(/^0 0 0 1px var\(--color-line\), /)
+      else expect(t.hodnota, t.hodnota).toMatch(/^(inset )?0 0 0 [12]px var\(--color-[\w-]+\)$/)
+    }
   })
 
-  it('tvary: karta 14 px, tlačidlo a pole 12 px; utility rámikov a šírky obsahu existujú', async () => {
+  it('typografia: základ 14 px / 1,45, štítok stĺpca 11 px / 800 verzálkami', async () => {
     const { svetly } = await tokeny()
-    expect(svetly.get('--radius-card')).toBe('0.875rem')
-    expect(svetly.get('--radius-xl') ?? '0.75rem').toBe('0.75rem')
-    const vystup = await skompiluj(['ramik', 'ramik-pola', 'ramik-vybrany', 'max-w-obsah', 'max-w-siroky', 'rounded-card', 'bg-pas', 'text-accent'])
+    expect(svetly.get('--text-base')).toBe('0.875rem')
+    expect(svetly.get('--text-base--line-height')).toBe('1.45')
+    const vystup = await skompiluj(['stitok-stlpca'])
+    expect(vystup).toMatch(/\.stitok-stlpca \{\s*font-size: 11px;\s*line-height: 1\.4;\s*font-weight: 800;\s*letter-spacing: 0\.06em;\s*text-transform: uppercase;/)
+  })
+
+  it('tvary: box 12 px, tlačidlo a pole 10 px; utility rámikov, tieňa a šírky obsahu existujú', async () => {
+    const { svetly } = await tokeny()
+    expect(svetly.get('--radius-card')).toBe('0.75rem')
+    expect(svetly.get('--radius-xl')).toBe('0.625rem')
+    const vystup = await skompiluj(['ramik', 'ramik-pola', 'ramik-vybrany', 'tien', 'max-w-obsah', 'max-w-siroky', 'rounded-card', 'bg-pas', 'text-accent'])
     expect(vystup).toMatch(/\.ramik \{\s*box-shadow: inset 0 0 0 1px var\(--color-line\)/)
     expect(vystup).toMatch(/\.ramik-pola \{\s*box-shadow: inset 0 0 0 1px var\(--color-ramik\)/)
     expect(vystup).toMatch(/\.ramik-vybrany \{\s*box-shadow: inset 0 0 0 2px var\(--color-accent\)/)
+    expect(vystup).toMatch(/\.tien \{\s*box-shadow: 0 0 0 1px var\(--color-line\), /)
     expect(vystup).toMatch(/\.max-w-obsah \{\s*max-width: var\(--container-obsah\)/)
-    expect(premenne(vystup, ':root, :host').get('--container-obsah')).toBe('60rem')
+    expect(premenne(vystup, ':root, :host').get('--container-obsah')).toBe('75rem')
     expect(premenne(vystup, ':root, :host').get('--container-siroky')).toBe('75rem')
   })
 

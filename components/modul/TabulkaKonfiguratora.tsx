@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Stranka } from '@/components/ram/Stranka'
+import { NastrojeRamu } from '@/components/ram/RiadokRamu'
 import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import type { Polozka } from '@/lib/kalkulacia'
@@ -95,7 +96,7 @@ export function TabulkaKonfiguratora() {
 
   return (
     <Stranka sirka="siroky" className="@container">
-      <div className="-mt-1.5 flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <button
           type="button"
           data-rz="spat-na-skladanie"
@@ -105,7 +106,10 @@ export function TabulkaKonfiguratora() {
           <Icon name="spat" size={16} />
           Späť na skladanie
         </button>
-        <TichyStavUkladania className="hidden text-sm text-ink-2 md:block" />
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <TichyStavUkladania className="hidden text-sm text-ink-2 md:block" />
+          <NastrojeRamu />
+        </span>
       </div>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>

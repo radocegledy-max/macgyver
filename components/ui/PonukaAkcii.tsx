@@ -34,6 +34,8 @@ export type PonukaAkciiProps = {
   triedaTlacidla?: string
   /** na ktorú stranu sa ponuka otvorí od tlačidla */
   zarovnanie?: 'vpravo' | 'vlavo'
+  /** smer otvorenia: pod tlačidlo (predvolené) alebo nad neho (ponuka účtu na spodku bočného panela) */
+  smer?: 'dole' | 'hore'
   /** nadpis ponuky nad položkami (napr. meno prihláseného) – iba text, nie je to položka */
   hlavicka?: ReactNode
   className?: string
@@ -42,12 +44,12 @@ export type PonukaAkciiProps = {
 
 /** položka ponuky bez farby textu (farbu dopĺňa `text-ink` / `text-error` – dve farby v jednom zozname tried by sa bili) */
 const POLOZKA =
-  'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-medium transition-colors duration-150 hover:bg-card-2 focus-visible:bg-card-2 focus-visible:outline-offset-0 disabled:cursor-default disabled:opacity-50'
+  'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-semibold transition-colors duration-150 hover:bg-card-2 focus-visible:bg-card-2 focus-visible:outline-offset-0 disabled:cursor-default disabled:opacity-50'
 
 /**
- * Ponuka akcií (vzor WAI-ARIA „menu button“): tlačidlo ⋯ (alebo vlastné, napr. meno v ponuke účtu) otvorí zoznam
- * akcií pod sebou. Akcie riadku zoznamu (Údaje a verzie, Zmeniť stav, Archivovať), ⋯ pri konfigurátore v Ponuke,
- * ponuka účtu v hornej lište.
+ * Ponuka akcií (vzor WAI-ARIA „menu button“): tlačidlo ⋯ (alebo vlastné, napr. používateľ v ponuke účtu) otvorí
+ * zoznam akcií pod sebou (`smer="hore"` nad sebou). Biela plocha, polomer 12 px, mäkký tieň (Vzhľad B §2). Akcie
+ * riadku tabuľky (Údaje a verzie, Zmeniť stav, Archivovať), ⋯ pri konfigurátore v Ponuke, ponuka účtu v bočnom paneli.
  *
  * Klávesnica: Enter / Medzera / ↓ otvorí a dá focus prvej položke, ↑ poslednej; v ponuke ↑ ↓ (dookola), Home, End;
  * Esc zatvorí a vráti focus na tlačidlo (kláves spotrebuje – nezavrie nič pod ním); Tab ponuku zatvorí. Klik vedľa
@@ -62,7 +64,7 @@ const POLOZKA =
  * ]} />
  * ```
  */
-export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnanie = 'vpravo', hlavicka, className, rz }: PonukaAkciiProps) {
+export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnanie = 'vpravo', smer = 'dole', hlavicka, className, rz }: PonukaAkciiProps) {
   const id = useId()
   const [otvorena, setOtvorena] = useState(false)
   const obal = useRef<HTMLDivElement>(null)
@@ -152,7 +154,7 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
         className={
           tlacidlo
             ? cx('inline-flex items-center transition-colors duration-150', triedaTlacidla)
-            : cx('grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink', triedaTlacidla)
+            : cx('grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink aria-expanded:bg-card-2 aria-expanded:text-ink', triedaTlacidla)
         }
       >
         {tlacidlo ?? <Icon name="viac" />}
@@ -165,12 +167,13 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
           aria-labelledby={`${id}-tlacidlo`}
           onKeyDown={klavesPonuky}
           className={cx(
-            'absolute top-full z-40 mt-1 flex min-w-56 max-w-[calc(100vw-32px)] flex-col rounded-xl bg-card p-1 ramik-pola',
+            'absolute z-40 flex min-w-56 max-w-[calc(100vw-32px)] flex-col rounded-card bg-card p-1 text-ink tien',
+            smer === 'hore' ? 'bottom-full mb-1.5' : 'top-full mt-1',
             zarovnanie === 'vpravo' ? 'right-0' : 'left-0',
           )}
         >
           {hlavicka && (
-            <div role="presentation" className="px-3 pb-1 pt-2 text-sm text-ink-2">
+            <div role="presentation" className="px-3 pb-1 pt-2 text-sm font-medium text-ink-2">
               {hlavicka}
             </div>
           )}

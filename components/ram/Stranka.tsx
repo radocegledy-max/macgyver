@@ -2,7 +2,10 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
 
 export type StrankaProps = HTMLAttributes<HTMLElement> & {
-  /** `obsah` = jeden stĺpec do 960 px (predvolené), `siroky` = Správa a tabuľky do 1 200 px */
+  /**
+   * Šírka obsahu – vo Vzhľade B je jedna: do 1 200 px zarovnaná vľavo (§3). `siroky` ostáva ako staršie meno
+   * (Správa, tabuľka) a znamená to isté.
+   */
   sirka?: 'obsah' | 'siroky'
   /** HTML prvok (predvolene `main` – hlavný obsah obrazovky) */
   as?: 'main' | 'div'
@@ -10,18 +13,21 @@ export type StrankaProps = HTMLAttributes<HTMLElement> & {
 }
 
 /**
- * Obal obsahu obrazovky (Koncept 3 §2 Šírka obsahu): stred, najviac 960 px (`siroky` 1 200 px), okraj 24 px (mobil
- * 16 px), hore 40 px (mobil 32 px) a dole 64 px. Spodnú lištu daj **za** tento obal (`SpodnaLista` má plnú šírku).
+ * Obal obsahu obrazovky (Vzhľad B §3): vpravo od bočného panela, okraj 24 px hore a 40 px po stranách (mobil 16 px,
+ * tablet 24 px), šírka obsahu do 1 200 px zarovnaná vľavo, dole 64 px. Prvý riadok obsahu (tichý kontext, Asistent,
+ * Vrátiť zmenu, Hľadať) a nadpis kreslí `HlavickaObrazovky` – daj ju ako prvé dieťa. Spodnú lištu daj **za** tento
+ * obal (`SpodnaLista` má plnú šírku stĺpca obsahu a ten istý vnútorný obal).
  *
  * ```tsx
  * <Stranka><HlavickaObrazovky nadpis="Zákazky" … /> … </Stranka>
- * <Stranka sirka="siroky">…Správa…</Stranka>
+ * <><Stranka>…</Stranka><SpodnaLista … /></>
  * ```
  */
 export function Stranka({ sirka = 'obsah', as = 'main', className, children, ...rest }: StrankaProps) {
+  void sirka // jedna šírka obsahu (§3)
   const Prvok = as
   return (
-    <Prvok className={cx('mx-auto w-full px-4 pb-16 pt-8 md:px-6 md:pt-10', sirka === 'siroky' ? 'max-w-siroky' : 'max-w-obsah', className)} {...rest}>
+    <Prvok className={cx('w-full max-w-[80rem] px-4 pb-16 pt-4 md:px-6 md:pt-5 lg:px-10 lg:pt-6', className)} {...rest}>
       {children}
     </Prvok>
   )

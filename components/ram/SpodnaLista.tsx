@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/Icon'
 
 /** Čin v spodnej lište: odkaz (`href`) alebo tlačidlo (`onClick`). */
 export type CinListy = {
-  /** text tlačidla (predvolene „Späť“ / „Ďalej“) */
+  /** text tlačidla (predvolene „Späť“ / „Ďalej“) – hlavné s názvom toho, čo nasleduje („Ďalej: Výmery“) */
   text?: ReactNode
   href?: string
   onClick?: () => void
@@ -18,20 +18,24 @@ export type CinListy = {
 }
 
 export type SpodnaListaProps = {
-  /** vľavo: krok dozadu (tiché tlačidlo so šípkou) */
+  /** vpravo pred hlavným tlačidlom: krok dozadu (tiché tlačidlo) */
   spat?: CinListy
-  /** v strede: jeden riadok stavu (živá oblasť – čítačka zmenu oznámi), napr. „09 Batérie a sanita: 436,13 € · 5 položiek“ */
+  /**
+   * vľavo: jeden riadok stavu (živá oblasť – čítačka zmenu oznámi), napr. „<strong>2 položky</strong> · <strong>479,02 €</strong>“.
+   * Môže obsahovať aj tiché odkazy skoku („2 bez ceny“) a druhý tichý riadok (interné údaje).
+   */
   stav?: ReactNode
-  /** vpravo: jediné hlavné tlačidlo („Ďalej“, „Ďalší konfigurátor“, „Na ponuku“) so šípkou */
+  /** tichý popis pred stavom (`ink-2`), napr. „V tomto konfigurátore“, „Vybrané:“ */
+  popisStavu?: ReactNode
+  /** vpravo: jediné hlavné tlačidlo (48 px, plný akcent, šípka) – „Ďalej: Ostatné práce“, „Ďalej: Ponuka“ */
   dalej?: CinListy
 }
 
-/** Späť: tiché tlačidlo 48 px s malým odsadením (predloha `.btn-q`, padding 0 8 px). */
-const SPAT =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-base font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink disabled:cursor-default disabled:opacity-50'
+/** Späť: tiché tlačidlo 44 px (predloha `.ob` bez rámika). */
+const SPAT = buttonClass({ variant: 'quiet', className: 'text-ink' })
 
 function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; children: ReactNode }) {
-  const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg' }) : SPAT
+  const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg', className: 'max-md:flex-1' }) : SPAT
   if (cin.href !== undefined && !cin.disabled)
     return (
       <Link href={cin.href} data-rz={cin.rz} onClick={cin.onClick} className={trieda}>
@@ -46,43 +50,39 @@ function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; childr
 }
 
 /**
- * Spodná lišta krokov 1 – 3 (Koncept 3 §3, predloha `footer`): lepkavá na spodku okna, linka nad ňou, vľavo Späť,
- * v strede stav, vpravo jedno hlavné tlačidlo. Na mobile je stav nad tlačidlami (celá šírka), Späť a Ďalej pod ním.
+ * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, biela, linka nad ňou; vľavo stav
+ * („V tomto konfigurátore **2 položky** · **479,02 €**“), vpravo tiché **Späť** a hlavné tlačidlo s názvom toho, čo
+ * nasleduje (**Ďalej: Ostatné práce**). Na mobile je stav nad tlačidlami (celá šírka), pod ním Späť a hlavné tlačidlo.
  *
- * Použitie: obrazovka ju vloží ako **posledný prvok za svoj obsah, mimo obalu so šírkou obsahu** (lišta má plnú šírku
- * a vnútri vlastný obal 960 px) – napr. `<><Stranka>…</Stranka><SpodnaLista …/></>`. Lepí sa k spodku okna, kým je
- * obsah stránky vo výreze; na konci stránky stojí pod obsahom (nič neprekryje). Prvok, ktorý dostane focus Tabom,
- * sa neschová pod ňu (`scroll-padding-bottom` v globals.css podľa `data-rz="spodna-lista"`).
+ * Použitie: obrazovka ju vloží ako **posledný prvok za svoj obsah, mimo obalu `Stranka`** (lišta má plnú šírku
+ * stĺpca obsahu a vnútri ten istý obal ako `Stranka`) – napr. `<><Stranka>…</Stranka><SpodnaLista …/></>`. Lepí sa
+ * k spodku okna, kým je obsah stránky vo výreze; na konci stránky stojí pod obsahom (nič neprekryje). Prvok, ktorý
+ * dostane focus Tabom, sa neschová pod ňu (`scroll-padding-bottom` v globals.css podľa `data-rz="spodna-lista"`).
  *
  * ```tsx
- * <SpodnaLista spat={{ href: '/' }} stav="Výmery môžete doplniť aj neskôr" dalej={{ href: skladanie }} />
- * <SpodnaLista spat={{ onClick: predosly }} stav={`${cislo} ${nazov}: ${suma} · ${pocet}`} dalej={{ text: 'Na ponuku', href: '/ponuka' }} />
+ * <SpodnaLista spat={{ href: '/' }} stav="Výmery môžete doplniť aj neskôr" dalej={{ text: 'Ďalej: Skladanie', href: skladanie }} />
+ * <SpodnaLista popisStavu="V tomto konfigurátore" stav={<><strong>2 položky</strong> · <strong className="text-base">479,02 €</strong></>}
+ *   spat={{ onClick: predosly }} dalej={{ text: 'Ďalej: Ostatné práce', onClick: dalsi }} />
  * ```
  */
-export function SpodnaLista({ spat, stav, dalej }: SpodnaListaProps) {
+export function SpodnaLista({ spat, stav, popisStavu, dalej }: SpodnaListaProps) {
   return (
-    <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-bg">
-      <div className="mx-auto grid w-full max-w-obsah grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 md:min-h-[76px] md:gap-x-4 md:px-6">
-        <div className="justify-self-start">
+    <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card">
+      <div className="flex w-full max-w-[80rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:min-h-[76px] md:flex-nowrap md:px-6 md:py-3.5 lg:px-10">
+        <p role="status" data-rz="stav-listy" className={cx('min-w-0 basis-full text-[14px] font-medium text-ink num md:basis-auto')}>
+          {popisStavu && <span className="text-ink-2">{popisStavu} </span>}
+          {stav}
+        </p>
+        <div className="flex w-full items-center gap-2 md:w-auto md:shrink-0">
           {spat && (
             <Cin cin={spat} hlavny={false}>
-              <Icon name="spat" size={18} />
               {spat.text ?? 'Späť'}
             </Cin>
           )}
-        </div>
-        <p
-          role="status"
-          data-rz="stav-listy"
-          className={cx('order-first col-span-3 min-w-0 text-center text-sm font-semibold num [white-space:normal] md:order-none md:col-span-1 md:text-base')}
-        >
-          {stav}
-        </p>
-        <div className="justify-self-end">
           {dalej && (
             <Cin cin={dalej} hlavny>
               {dalej.text ?? 'Ďalej'}
-              <Icon name="sipkaVpravo" size={18} />
+              <Icon name="sipkaVpravo" size={16} strokeWidth={2.4} />
             </Cin>
           )}
         </div>

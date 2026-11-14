@@ -35,6 +35,8 @@ const HLAVNY =
   'flex min-h-11 min-w-0 flex-1 items-center gap-4 px-1 py-[18px] text-left text-ink transition-colors duration-150 hover:bg-pas disabled:cursor-progress disabled:opacity-60'
 
 /**
+ * **Doterajší prvok – Vzhľad B má zoznamy ako `Tabulka` v boxe.** Ostáva pre obrazovky, ktoré ho ešte používajú.
+ *
  * Riadok zoznamu (predloha `.zr` – Zákazky): celý riadok je jeden čin (odkaz `href` alebo tlačidlo `onClick`), vľavo
  * názov a pod ním tichý riadok, vpravo hodnota a šípka; linka nad riadkom. Akcie riadku (⋯) sú vedľa ako súrodenec.
  * Prístupný názov činu = viditeľný text riadku.
@@ -50,10 +52,10 @@ export function RiadokZoznamu({ nazov, popis, vpravo, akcie, liProps, aktualny, 
   const obsah = (
     <>
       <span className="min-w-0 flex-[1_1_260px]">
-        <span className="block font-semibold wrap-break-word">{nazov}</span>
+        <span className="block font-bold wrap-break-word">{nazov}</span>
         {popis && <span className="block text-sm text-ink-2">{popis}</span>}
       </span>
-      {vpravo !== undefined && <span className="shrink-0 font-semibold num">{vpravo}</span>}
+      {vpravo !== undefined && <span className="shrink-0 font-bold num">{vpravo}</span>}
       <Icon name="chevron" size={20} strokeWidth={2} className="shrink-0 text-ink-2" />
     </>
   )

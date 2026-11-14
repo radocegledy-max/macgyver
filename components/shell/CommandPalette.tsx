@@ -125,8 +125,8 @@ function OknoPalety({ zaklad, doplnkove, zavri }: Okno) {
   }
 
   return (
-    <div {...{ [ATRIBUT_VRSTVY]: '' }} className="fixed inset-0 z-[70] flex items-start justify-center bg-[rgb(18_20_28/0.45)] p-4 pt-[10vh]" onMouseDown={naPozadie}>
-      <div role="dialog" aria-modal="true" aria-label="Hľadať" data-rz="paleta" className="w-full max-w-xl overflow-hidden rounded-card bg-card ramik">
+    <div {...{ [ATRIBUT_VRSTVY]: '' }} className="fixed inset-0 z-[70] flex items-start justify-center bg-[rgb(14_16_32/0.5)] p-4 pt-[10vh]" onMouseDown={naPozadie}>
+      <div role="dialog" aria-modal="true" aria-label="Hľadať" data-rz="paleta" className="w-full max-w-xl overflow-hidden rounded-card bg-card tien">
         <label className="flex items-center gap-3 border-b border-line px-4 md:px-5">
           <Icon name="hladat" size={20} className="shrink-0 text-ink-2" />
           <span className="sr-only">{POPIS}</span>
@@ -147,7 +147,7 @@ function OknoPalety({ zaklad, doplnkove, zavri }: Okno) {
             placeholder={POPIS}
             autoComplete="off"
             spellCheck={false}
-            className="h-14 w-full min-w-0 bg-transparent text-base text-ink placeholder:text-ink-2 focus-visible:outline-none"
+            className="h-14 w-full min-w-0 bg-transparent text-[16px] font-medium text-ink placeholder:text-ink-2 focus-visible:outline-none md:text-[15px]"
           />
           <Kbd className="shrink-0 max-md:hidden">Esc</Kbd>
         </label>
@@ -160,15 +160,15 @@ function OknoPalety({ zaklad, doplnkove, zavri }: Okno) {
               aria-selected={i === aktivna}
               onClick={() => vyber(p)}
               className={cx(
-                'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-left text-[15px] transition-colors duration-150',
-                i === aktivna ? 'bg-card-2 font-semibold text-ink' : 'text-ink hover:bg-card-2',
+                'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-left text-[14px] font-semibold transition-colors duration-150',
+                i === aktivna ? 'bg-vybrany text-ink shadow-[inset_2px_0_0_var(--color-accent)]' : 'text-ink hover:bg-card-2',
               )}
             >
-              <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-md bg-card px-1.5 text-xs font-semibold text-ink-2 ramik num">
+              <span aria-hidden="true" className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-accent-soft px-1.5 text-[11px] font-extrabold text-accent-ink num">
                 {p.tag}
               </span>
               <span className="min-w-0 flex-1 truncate">{p.nazov}</span>
-              <span className="shrink-0 text-[13px] font-normal text-ink-2 max-sm:hidden">{p.druh}</span>
+              <span className="shrink-0 text-[13px] font-medium text-ink-2 max-sm:hidden">{p.druh}</span>
             </li>
           ))}
         </ul>

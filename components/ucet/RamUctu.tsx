@@ -1,27 +1,33 @@
 import type { ReactNode } from 'react'
-import { ZnakLoga } from '@/components/ram/Logo'
+import { TextLoga } from '@/components/ram/Logo'
 import { PrepinacTemy } from './PrepinacTemy'
 
 /**
- * Rám obrazoviek prihlásenia a nastavenia hesla (mimo rámu aplikácie – neprihlásený nevidí lištu ani navigáciu):
- * biela plocha, vpravo hore tichý prepínač témy (v aplikácii je voľba v ponuke účtu, tu inde nie je) a v strede jeden
- * úzky stĺpec (400 px) so slovom macguyver. Logo tu nie je odkaz – Zákazky by neprihláseného vrátili sem. Stĺpec
- * začína v stálej výške (nie zvislo v strede), aby sa logo pri prechode heslo → kód neposúvalo.
+ * Rám obrazoviek prihlásenia, dvojstupňového overenia a nastavenia hesla (Vzhľad B §4.8, mimo rámu aplikácie –
+ * neprihlásený nevidí panel ani navigáciu): vľavo tmavý panel (farby bočného panela) s logom a jednou vetou
+ * o systéme, vpravo formulár v úzkom stĺpci (400 px) a vpravo hore tichý prepínač témy (v aplikácii je voľba
+ * v ponuke účtu). Pod 1 024 px iba formulár s logom nad ním. Logo nie je odkaz – Zákazky by neprihláseného vrátili sem.
+ * Stĺpec začína v stálej výške (nie zvislo v strede), aby sa formulár pri prechode heslo → kód neposúval.
  */
 export function RamUctu({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      {/* hlavička iba s prepínačom témy – všetok obsah je v orientačných bodoch (axe `region`) */}
-      <header className="flex justify-end px-4 pt-3 md:px-6">
-        <PrepinacTemy />
-      </header>
-      <main className="mx-auto w-full max-w-[432px] flex-1 px-4 pb-16 pt-6 md:pt-[8vh]">
-        <p className="flex min-h-11 items-center gap-2.5 text-lg font-bold text-ink">
-          <ZnakLoga />
-          macguyver
-        </p>
-        <div className="mt-10">{children}</div>
-      </main>
+    <div className="flex min-h-dvh bg-bg">
+      {/* tmavý panel – dekorácia s názvom systému; všetok obsah stránky je v orientačných bodoch (axe `region`) */}
+      <aside aria-label="MacGuyver" className="hidden w-[min(44%,560px)] shrink-0 flex-col justify-between bg-panel px-12 py-10 text-panel-ink lg:flex">
+        <TextLoga tmave />
+        <p className="max-w-sm pb-[14vh] text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-white">Rozpočty a ponuky rekonštrukcií – od výmer po PDF.</p>
+        <span aria-hidden="true" />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* hlavička iba s prepínačom témy */}
+        <header className="flex justify-end px-4 pt-3 md:px-6">
+          <PrepinacTemy />
+        </header>
+        <main className="mx-auto w-full max-w-[432px] flex-1 px-4 pb-16 pt-4 md:pt-[8vh]">
+          <TextLoga className="min-h-11 lg:hidden" />
+          <div className="mt-8 lg:mt-0">{children}</div>
+        </main>
+      </div>
     </div>
   )
 }

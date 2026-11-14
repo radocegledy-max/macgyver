@@ -22,9 +22,11 @@ export type StepperProps = {
 }
 
 const TLACIDLO =
-  'grid size-11 shrink-0 place-items-center rounded-xl text-xl font-semibold leading-none text-accent transition-colors duration-150 hover:bg-accent-2'
+  'grid size-11 shrink-0 place-items-center rounded-xl text-xl font-bold leading-none text-accent-ink transition-colors duration-150 hover:bg-accent-2'
 
 /**
+ * **Doterajší prvok – Vzhľad B ho nahrádza `PoleMnozstva` (tie isté propy).** Ostáva, kým ho obrazovky nevymenia.
+ *
  * Stepper množstva (karta položky, panel zostavy; predloha: skupina „Množstvo“ s plochou `accent-soft`, − a + akcentom,
  * číslo 700 v strede): − / pole / + a za ním MJ. Pole sa správa ako bunka mriežky (focus označí text, Enter alebo
  * opustenie potvrdí, Esc zahodí a kláves spotrebuje), navyše + / − a ↑ / ↓ menia množstvo o 1 z práve zobrazeného

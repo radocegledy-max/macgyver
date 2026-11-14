@@ -48,18 +48,18 @@ export function PoleHesla({ popis, napoveda, chyba, id, ref, 'aria-describedby':
           onClick={() => setViditelne((v) => !v)}
           aria-controls={idPola}
           aria-label={`${viditelne ? 'Skryť heslo' : 'Zobraziť heslo'} – ${popis}`}
-          className="absolute right-0.5 min-h-11 min-w-11 rounded-[10px] px-3 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
+          className="absolute right-0 min-h-11 min-w-11 rounded-xl px-3 text-sm font-bold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
         >
           {viditelne ? 'Skryť' : 'Zobraziť'}
         </button>
       </span>
       {napoveda && !chyba && (
-        <span id={`${idPola}-napoveda`} className="text-sm text-ink-2">
+        <span id={`${idPola}-napoveda`} className="text-sm font-medium text-ink-2">
           {napoveda}
         </span>
       )}
       {chyba && (
-        <span id={`${idPola}-chyba`} className="text-sm font-medium text-error">
+        <span id={`${idPola}-chyba`} className="text-sm font-semibold text-error">
           {chyba}
         </span>
       )}

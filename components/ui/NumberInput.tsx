@@ -116,7 +116,7 @@ export function NumberField({ label, unit, computed = false, surface, className,
   void surface // vzhľad poľa je od Konceptu 3 jednotný
   return (
     <label className={cx('block', className)}>
-      <span className="block text-xs text-ink-2">{label}</span>
+      <span className="block text-xs font-bold text-ink-2">{label}</span>
       <span
         className={cx(
           'mt-1 flex h-11 items-center gap-1 rounded-xl px-2.5',
@@ -127,9 +127,9 @@ export function NumberField({ label, unit, computed = false, surface, className,
           {...rest}
           readOnly={computed || readOnly}
           placeholder={placeholder}
-          className="w-full min-w-0 bg-transparent text-right text-sm font-semibold num"
+          className="w-full min-w-0 bg-transparent text-right text-[16px] font-bold num md:text-base"
         />
-        {unit !== undefined && <span className="text-sm text-ink-2">{unit}</span>}
+        {unit !== undefined && <span className="text-base text-ink-2">{unit}</span>}
       </span>
     </label>
   )

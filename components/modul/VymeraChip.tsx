@@ -63,7 +63,7 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
         <span className="mt-1 flex min-h-11 flex-wrap items-center gap-1 text-sm">
           {castiVyrazu(vymera.vyraz, vymery).map((c, i) =>
             c.druh === 'vymera' ? (
-              <span key={i} className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent">
+              <span key={i} className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-ink">
                 {c.text}
               </span>
             ) : (
