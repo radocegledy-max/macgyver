@@ -2,7 +2,8 @@
  * Písma PDF ako base64 pre `@font-face` v šablóne.
  *
  * Statické rezy Inter (400, 500, 600) a Sora (700, 800) v `lib/export/pdf/pisma` vznikli z variabilných písiem
- * aplikácie (app/pisma) skriptom `scripts/pisma-pdf.py`: variabilné písmo by Chromium vložil do PDF ako Type 3
+ * (kedysi v app/pisma; aplikácia má od Vzhľadu B Manrope, PDF ostáva pri Interi a Sore – licencie SIL OFL 1.1 sú
+ * pri rezoch: `OFL-Inter.txt`, `OFL-Sora.txt`) skriptom `scripts/pisma-pdf.py`: variabilné písmo by Chromium vložil do PDF ako Type 3
  * (väčší súbor, horší text), statické vloží ako TrueType s podmnožinou znakov. Čítajú sa raz za beh procesu;
  * v standalone builde ich pribalí `outputFileTracingIncludes` v next.config.ts (trasa /api/export/pdf).
  */
