@@ -9,7 +9,7 @@ import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { NahladObrazka, VacsiNahlad } from '@/components/ui/Obrazok'
 import { PoleMnozstva } from '@/components/ui/PoleMnozstva'
-import { TABULKA } from '@/components/ui/Tabulka'
+import { BoxTabulky, TABULKA } from '@/components/ui/Tabulka'
 import { Zaskrtnutie } from '@/components/ui/Zaskrtnutie'
 import { cx } from '@/components/ui/cx'
 import { jeObmedzenyPohyb } from '@/lib/anim/pohyb'
@@ -141,8 +141,8 @@ export type TabulkaPoloziekProps = {
 export function TabulkaPoloziek({ nazov, ine = [], karty, ciel, spolocne, nahlad, interne, pata, className, rz }: TabulkaPoloziekProps) {
   const m = mriezka(interne)
   return (
-    // box s rámikom ako `border` (nie vnútorný tieň `ramik`): plocha vybraného riadku rámik neprekryje
-    <div data-rz={rz} className={cx('@container overflow-hidden rounded-card border border-line bg-card', className)}>
+    // box tabuľky z components/ui (rámik ako `border` – plocha vybraného riadku ho neprekryje; pätka `TABULKA.pata`)
+    <BoxTabulky data-rz={rz} className={cx('@container', className)} pata={pata}>
       <div role="table" aria-label={nazov} className="[&>[role=rowgroup]:nth-child(2)]:border-t-0">
         <div role="rowgroup">
           <div role="row" className={cx(m, TABULKA.hlavicka, 'min-h-9 py-2.5 @max-tab:sr-only')}>
@@ -205,8 +205,7 @@ export function TabulkaPoloziek({ nazov, ine = [], karty, ciel, spolocne, nahlad
               )),
         )}
       </div>
-      {pata && <div className={TABULKA.pata}>{pata}</div>}
-    </div>
+    </BoxTabulky>
   )
 }
 

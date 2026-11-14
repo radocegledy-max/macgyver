@@ -70,7 +70,7 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
   const [kedy, kto] = k.zmenene.split(' · ')
   return (
     <TabulkaRiadok aktivny data-zakazka={k.id} data-stav={k.stav} className={zaneprazdnena ? 'cursor-progress' : undefined}>
-      <TabulkaBunka className="py-2.5">
+      <TabulkaBunka>
         <button
           type="button"
           onClick={onOtvor}
@@ -95,7 +95,7 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
         <span className="block whitespace-nowrap text-ink num">{kedy}</span>
         {kto && <span className="block">{kto}</span>}
       </TabulkaBunka>
-      <TabulkaBunka className="w-14 py-2 pl-0 last:pr-2.5">
+      <TabulkaBunka className="w-14 pl-0 last:pr-2.5">
         <PonukaAkcii nazov={`Ďalšie akcie – ${k.nazov}`} polozky={polozky} rz="akcie-zakazky" className={TABULKA_NAD_RIADKOM} />
         {stav && <DialogZmenyStavu karta={k} onZavri={() => setStav(false)} onHlasenie={onHlasenie} />}
       </TabulkaBunka>

@@ -1,11 +1,10 @@
 import Link from 'next/link'
-import { TABULKA_S_PONUKOU as T } from '@/components/nastavenia/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
-import { RIADOK_CIN, TABULKA_NAD_RIADKOM } from '@/components/ui/Tabulka'
+import { RIADOK_CIN, TABULKA_NAD_RIADKOM, Tabulka, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { pct, plural } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, SKUPINY } from '@/lib/moduly'
 import { obrazovkaSpravy, trasaKonfiguratora } from '@/lib/pohlady/sprava'
@@ -50,43 +49,34 @@ export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfigu
   return (
     <div>
       <HlavickaSpravy obrazovka={obrazovkaSpravy('konfiguratory')} />
-      <div className={cx(T.box, 'mt-6')}>
-        <table aria-label="Konfigurátory" className={T.tabulka} data-rz="zoznam-konfiguratorov">
-          <thead>
-            <tr>
-              <th scope="col" className={cx(T.stlpec, 'w-12 pr-0 md:w-14')}>
-                Č.
-              </th>
-              <th scope="col" className={T.stlpec}>
-                Konfigurátor
-              </th>
-              <th scope="col" className={cx(T.stlpec, 'hidden xl:table-cell')}>
-                Skupina
-              </th>
-              <th scope="col" className={cx(T.stlpec, 'hidden text-right md:table-cell')}>
-                Položky
-              </th>
-              <th scope="col" className={cx(T.stlpec, 'hidden text-right md:table-cell')}>
-                Zostavy
-              </th>
-              <th scope="col" className={cx(T.stlpec, 'hidden text-right md:table-cell')}>
-                Prirážka
-              </th>
-              <th scope="col" className={cx(T.stlpec, 'hidden w-28 md:table-cell xl:w-40')}>
-                Predvybraný v novej zákazke
-              </th>
-              <th scope="col" className={cx(T.stlpec, 'w-14')}>
-                <span className="sr-only">Akcie</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {moduly.map((m) => (
-              <RiadokKonfiguratora key={m.kod} m={m} polozky={polozky ? (polozky[m.kod] ?? 0) : null} zostavy={zostavy[m.kod] ?? null} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Tabulka nazov="Konfigurátory" className="mt-6" data-rz="zoznam-konfiguratorov">
+        <TabulkaHlavicka>
+          <TabulkaStlpec className="w-12 pr-0 md:w-14">Č.</TabulkaStlpec>
+          <TabulkaStlpec>Konfigurátor</TabulkaStlpec>
+          <TabulkaStlpec className="hidden xl:table-cell">Skupina</TabulkaStlpec>
+          <TabulkaStlpec cislo className="hidden md:table-cell">
+            Položky
+          </TabulkaStlpec>
+          <TabulkaStlpec cislo className="hidden md:table-cell">
+            Zostavy
+          </TabulkaStlpec>
+          <TabulkaStlpec cislo className="hidden md:table-cell">
+            Prirážka
+          </TabulkaStlpec>
+          {/* štítok v jednom riadku ako ostatné (hlavička 37 px); celý názov stĺpca pre čítačku */}
+          <TabulkaStlpec className="hidden whitespace-nowrap md:table-cell">
+            Predvybraný<span className="sr-only"> v novej zákazke</span>
+          </TabulkaStlpec>
+          <TabulkaStlpec className="w-14">
+            <span className="sr-only">Akcie</span>
+          </TabulkaStlpec>
+        </TabulkaHlavicka>
+        <tbody>
+          {moduly.map((m) => (
+            <RiadokKonfiguratora key={m.kod} m={m} polozky={polozky ? (polozky[m.kod] ?? 0) : null} zostavy={zostavy[m.kod] ?? null} />
+          ))}
+        </tbody>
+      </Tabulka>
     </div>
   )
 }
@@ -95,14 +85,13 @@ export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfigu
 function RiadokKonfiguratora({ m, polozky, zostavy }: { m: NastavenieKonfiguratora; polozky: number | null; zostavy: number | null }) {
   const trasa = trasaKonfiguratora(m.kod)
   const prirazka = pct(m.efektivnaPrirazka)
-  const bunka = cx(T.bunka, T.posledny)
   const skoky: PolozkaPonuky[] = ZALOZKY_KONFIGURATORA.map((z) => ({ druh: 'odkaz', text: z.nazov, href: adresaZalozky(trasa, z.kluc), rz: `zalozka-${z.kluc}` }))
   return (
-    <tr data-konfigurator={m.kod} className="relative [&>td]:transition-colors [&>td]:duration-150 hover:[&>td]:bg-pas">
-      <td className={cx(bunka, 'pr-0 align-top text-[15px] font-extrabold text-ink-2 num md:align-middle')}>
+    <TabulkaRiadok aktivny data-konfigurator={m.kod}>
+      <TabulkaBunka className="pr-0 align-top text-[15px] font-extrabold text-ink-2 num md:align-middle">
         <span className="inline-flex min-h-11 items-center">{cisloNaDveMiesta(m.cislo)}</span>
-      </td>
-      <td className={bunka}>
+      </TabulkaBunka>
+      <TabulkaBunka>
         <Link href={trasa} className={cx(RIADOK_CIN, 'flex min-h-11 flex-col justify-center')}>
           <span className="text-[15px] font-bold leading-snug text-ink">{m.nazov}</span>
           <span className="text-sm font-medium text-ink-2 md:hidden">{popisKonfiguratora(polozky, zostavy, prirazka)}</span>
@@ -117,15 +106,19 @@ function RiadokKonfiguratora({ m, polozky, zostavy }: { m: NastavenieKonfigurato
             )}
           </span>
         )}
-      </td>
-      <td className={cx(bunka, 'hidden whitespace-nowrap text-sm font-medium text-ink-2 xl:table-cell')}>{nazovSkupiny(m.skupina)}</td>
-      <td className={cx(bunka, 'hidden text-right font-semibold num md:table-cell')}>{polozky === null ? POMLCKA : polozky}</td>
-      <td className={cx(bunka, 'hidden text-right font-semibold num md:table-cell')}>{zostavy === null ? POMLCKA : zostavy}</td>
-      <td className={cx(bunka, 'hidden whitespace-nowrap text-right md:table-cell')}>
+      </TabulkaBunka>
+      <TabulkaBunka className="hidden whitespace-nowrap text-sm font-medium text-ink-2 xl:table-cell">{nazovSkupiny(m.skupina)}</TabulkaBunka>
+      <TabulkaBunka cislo className="hidden font-semibold md:table-cell">
+        {polozky === null ? POMLCKA : polozky}
+      </TabulkaBunka>
+      <TabulkaBunka cislo className="hidden font-semibold md:table-cell">
+        {zostavy === null ? POMLCKA : zostavy}
+      </TabulkaBunka>
+      <TabulkaBunka cislo className="hidden md:table-cell">
         <span className="block font-extrabold num">{prirazka}</span>
         {m.predvolenaPrirazka === null && <span className="block text-xs font-semibold text-ink-2">spoločná</span>}
-      </td>
-      <td className={cx(bunka, 'hidden md:table-cell')}>
+      </TabulkaBunka>
+      <TabulkaBunka className="hidden md:table-cell">
         {m.predvoleneZapnuty ? (
           <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-accent-ink">
             <Icon name="fajka" size={16} strokeWidth={2.6} />
@@ -134,10 +127,10 @@ function RiadokKonfiguratora({ m, polozky, zostavy }: { m: NastavenieKonfigurato
         ) : (
           POMLCKA
         )}
-      </td>
-      <td className={cx(bunka, 'w-14 py-2 pl-0 last:pr-2.5')}>
+      </TabulkaBunka>
+      <TabulkaBunka className="w-14 pl-0 last:pr-2.5">
         <PonukaAkcii nazov={`Ďalšie akcie – ${m.nazov}`} polozky={skoky} rz="akcie-konfiguratora" className={TABULKA_NAD_RIADKOM} />
-      </td>
-    </tr>
+      </TabulkaBunka>
+    </TabulkaRiadok>
   )
 }

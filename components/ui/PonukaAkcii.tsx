@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './cx'
 import { Icon } from './Icon'
 
@@ -51,6 +51,10 @@ const POLOZKA =
  * zoznam akcií pod sebou (`smer="hore"` nad sebou). Biela plocha, polomer 12 px, mäkký tieň (Vzhľad B §2). Akcie
  * riadku tabuľky (Údaje a verzie, Zmeniť stav, Archivovať), ⋯ pri konfigurátore v Ponuke, ponuka účtu v bočnom paneli.
  *
+ * Poloha: ponuka je `position: fixed` pri tlačidle (prepočíta sa pri posune a zmene okna), takže ju **neoreže žiadny
+ * box** – ani tabuľka v boxe s `overflow-hidden` či vodorovným posunom (⋯ posledného riadku Zákaziek, Konfigurátorov,
+ * Používateľov, Ponuky). Keď sa pod tlačidlo nezmestí (okraj okna, spodná lišta), otvorí sa nad neho a naopak.
+ *
  * Klávesnica: Enter / Medzera / ↓ otvorí a dá focus prvej položke, ↑ poslednej; v ponuke ↑ ↓ (dookola), Home, End;
  * Esc zatvorí a vráti focus na tlačidlo (kláves spotrebuje – nezavrie nič pod ním); Tab ponuku zatvorí. Klik vedľa
  * zatvorí. Výber položky ponuku zavrie, vráti focus na tlačidlo a až potom spustí akciu (dialóg, ktorý akcia otvorí,
@@ -74,6 +78,43 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
   const ciel = useRef<'prva' | 'posledna' | null>(null)
 
   const prvky = () => [...(ponuka.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])') ?? [])]
+
+  // poloha ponuky voči oknu (fixed) – nad tlačidlom alebo pod ním podľa miesta; spodná lišta zakrýva spodok okna
+  useLayoutEffect(() => {
+    if (!otvorena) return
+    const p = ponuka.current
+    const t = spustac.current
+    if (!p || !t) return
+    const umiestni = () => {
+      p.style.left = '0px'
+      p.style.top = '0px'
+      // začiatok súradníc fixed prvku (predok s transformáciou, napr. zásuvka, ho posúva)
+      const zaklad = p.getBoundingClientRect()
+      const r = t.getBoundingClientRect()
+      const sirka = p.offsetWidth
+      const vyska = p.offsetHeight
+      const OKRAJ = 8
+      const MEDZERA = 4
+      const vpravoOkna = document.documentElement.clientWidth
+      const lista = document.querySelector<HTMLElement>('[data-rz="spodna-lista"]')
+      const dno = Math.min(window.innerHeight, lista && !lista.contains(t) ? lista.getBoundingClientRect().top : Infinity)
+      const x = Math.min(Math.max(zarovnanie === 'vpravo' ? r.right - sirka : r.left, OKRAJ), Math.max(OKRAJ, vpravoOkna - sirka - OKRAJ))
+      const dole = r.bottom + MEDZERA
+      const hore = r.top - MEDZERA - vyska
+      const zmestiDole = dole + vyska <= dno - OKRAJ
+      const zmestiHore = hore >= OKRAJ
+      const y = smer === 'hore' ? (zmestiHore || !zmestiDole ? hore : dole) : zmestiDole || !zmestiHore ? dole : hore
+      p.style.left = `${x - zaklad.left}px`
+      p.style.top = `${y - zaklad.top}px`
+    }
+    umiestni()
+    window.addEventListener('resize', umiestni)
+    window.addEventListener('scroll', umiestni, true)
+    return () => {
+      window.removeEventListener('resize', umiestni)
+      window.removeEventListener('scroll', umiestni, true)
+    }
+  }, [otvorena, zarovnanie, smer])
 
   useEffect(() => {
     if (!otvorena) return
@@ -130,6 +171,8 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
       ref={obal}
       data-rz={rz}
       className={cx('relative inline-flex', className)}
+      // otvorená ponuka nad ostatnými riadkami (⋯ v ďalších riadkoch má `relative z-10`)
+      style={otvorena ? { zIndex: 40 } : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && otvorena) {
           e.preventDefault()
@@ -166,11 +209,7 @@ export function PonukaAkcii({ polozky, nazov, tlacidlo, triedaTlacidla, zarovnan
           role="menu"
           aria-labelledby={`${id}-tlacidlo`}
           onKeyDown={klavesPonuky}
-          className={cx(
-            'absolute z-40 flex min-w-56 max-w-[calc(100vw-32px)] flex-col rounded-card bg-card p-1 text-ink tien',
-            smer === 'hore' ? 'bottom-full mb-1.5' : 'top-full mt-1',
-            zarovnanie === 'vpravo' ? 'right-0' : 'left-0',
-          )}
+          className="fixed left-0 top-0 z-40 flex min-w-56 max-w-[calc(100vw-32px)] flex-col rounded-card bg-card p-1 text-ink tien"
         >
           {hlavicka && (
             <div role="presentation" className="px-3 pb-1 pt-2 text-sm font-medium text-ink-2">

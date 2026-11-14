@@ -75,7 +75,7 @@ export function ZoznamCiselnika<T>({ kontajner, ...p }: ZoznamCiselnikaProps<T>)
           const aktivna = p.aktivna(t)
           return (
             <li key={kluc} {...{ [`data-${p.atribut}`]: kluc }} className={cx(TABULKA.riadok, otvoreny && TABULKA.vybrany)}>
-              <div className={cx('grid min-h-14 items-center gap-x-3 px-5 py-2', p.upravy ? 'grid-cols-[28px_minmax(0,1fr)_auto_auto]' : 'grid-cols-[28px_minmax(0,1fr)]', stlpce)}>
+              <div className={cx('grid min-h-16 items-center gap-x-3 px-5 py-2.5', p.upravy ? 'grid-cols-[28px_minmax(0,1fr)_auto_auto]' : 'grid-cols-[28px_minmax(0,1fr)]', stlpce)}>
                 <span className="text-[13px] font-extrabold text-ink-2 num">
                   <span className="sr-only">Poradie </span>
                   {i + 1}.

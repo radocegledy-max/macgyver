@@ -180,7 +180,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
           {textPrazdnehoVyberu(filter, odlozenyDopyt)}
         </p>
       ) : (
-        <Tabulka nazov="Zákazky" className="mt-4" data-rz="tabulka-zakaziek">
+        <Tabulka nazov="Zákazky" className={sFiltrom ? 'mt-4' : 'mt-6'} data-rz="tabulka-zakaziek">
           <TabulkaHlavicka>
             <TabulkaStlpec>Zákazka</TabulkaStlpec>
             <TabulkaStlpec className="hidden md:table-cell">Stav</TabulkaStlpec>

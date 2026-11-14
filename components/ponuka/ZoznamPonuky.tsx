@@ -102,7 +102,7 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
             {obsah.vPonuke.map((r) => (
               <TabulkaRiadok key={r.kod} data-modul={r.kod}>
                 <TabulkaBunka className="hidden w-12 pr-1 text-[13px] font-extrabold text-ink-2 num md:table-cell">{cisloNaDveMiesta(r.cislo)}</TabulkaBunka>
-                <TabulkaBunka className="py-3.5 max-md:pr-2">
+                <TabulkaBunka className="max-md:pr-2">
                   <span className="block text-[15px] font-bold leading-snug wrap-break-word">{r.nazov}</span>
                   <span className="block text-[13px] font-medium text-ink-2 md:hidden">
                     <span className="font-extrabold num">{cisloNaDveMiesta(r.cislo)}</span> · {popisRiadku(r)}

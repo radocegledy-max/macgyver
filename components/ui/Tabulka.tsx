@@ -52,8 +52,11 @@ export const TABULKA = {
   aktivny: 'hover:bg-pas',
   /** číslo: vpravo, tabulárne číslice, nezalomí sa */
   cislo: 'text-right num whitespace-nowrap',
-  /** bunka: zvislé a vodorovné odsadenie predlohy */
-  bunka: 'px-4 py-3 align-middle first:pl-5 last:pr-5',
+  /**
+   * bunka: odsadenie predlohy (`.gr` 10 × 20 px) a výška riadku aspoň 64 px (`h-16` na bunke = najmenšia výška
+   * riadku) – riadok s poľom alebo tlačidlom 44 px aj riadok iba s textom majú v celej aplikácii tú istú výšku
+   */
+  bunka: 'h-16 px-4 py-2.5 align-middle first:pl-5 last:pr-5',
   /** pätka boxu (tiché činy pod tabuľkou: „+ Vlastná položka“, „Hľadať v celom cenníku“) */
   pata: 'flex flex-wrap gap-1 border-t border-line-2 px-3 py-1.5',
 } as const
