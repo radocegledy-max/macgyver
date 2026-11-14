@@ -2,11 +2,14 @@ import { useId, type FormEventHandler, type HTMLAttributes, type ReactNode } fro
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { TABULKA as TABULKA_B } from '@/components/ui/Tabulka'
+import { BoxTabulky as BoxTabulkyB, TABULKA as TABULKA_B } from '@/components/ui/Tabulka'
 import { TichyBlok } from '@/components/ui/TichyBlok'
+import { Zaskrtnutie as ZaskrtnutieB } from '@/components/ui/Zaskrtnutie'
 
 /**
- * Spoločné prvky obrazoviek Správy vo Vzhľade B (§2, §4.7 – ten istý systém ako predloha skladania): časť stránky
+ * Spoločné prvky obrazoviek Správy vo Vzhľade B (§2, §4.7 – ten istý systém ako predloha skladania). `TABULKA`,
+ * `BoxTabulky` a `Zaskrtnutie` sú tenké obaly prvkov z `components/ui` (Tabulka, Zaskrtnutie) s doterajším API Správy –
+ * vzhľad je jeden v celej aplikácii. Časť stránky
  * s nadpisom 18 px / 800, tabuľka v boxe (biela plocha, rámik 1 px, polomer 12 px, hlavička `hlavicka` so štítkami
  * 11 px / 800 verzálkami, riadky s oddeľovačom `line-2`, čísla vpravo; široká tabuľka sa posúva vo vlastnom boxe),
  * formulár v boxe so štítkami nad poľami a pätkou (Uložiť · Neuložené zmeny · stav), zaškrtnutie s vetou a prázdny
@@ -75,7 +78,8 @@ export function CastSpravy({ nadpis, popis, akcie, uroven = 2, children, classNa
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Triedy tabuliek Správy (`<table>` v `BoxTabulky`) – tie isté ako `components/ui/Tabulka` (predloha): hlavička
+ * Triedy tabuliek Správy (`<table>` v `BoxTabulky`) – `TABULKA` z `components/ui/Tabulka` (predloha) pre bunky
+ * `<th>` / `<td>` (štítok stĺpca s odsadením ako `TabulkaStlpec`, bunka ako `TabulkaBunka`): hlavička
  * `hlavicka` so štítkami 11 px / 800 verzálkami a linkou pod sebou, riadky s oddeľovačom `line-2`, bunky 16 / 20 px
  * od okraja boxu, čísla vpravo tabulárnymi číslicami. Stĺpec čísel dostane v hlavičke aj v bunke `text-right`.
  */
@@ -109,26 +113,25 @@ export type BoxTabulkyProps = HTMLAttributes<HTMLDivElement> & {
 }
 
 /**
- * Box tabuľky Správy (predloha `.box`): biela plocha, rámik 1 px, polomer 12 px. Tabuľka sa posúva vodorovne vo
- * vlastnom boxe (stránka nepretečie), posuvná oblasť je zastávka klávesu Tab s názvom (`role="region"`, WCAG 2.1.1)
- * a pri focuse dostane obrys celý box (vnútri by ho orezal polomer). Box je `relative` – texty `sr-only`
- * (absolútne) v bunkách stránku nerozťahujú. `pata` je pätka boxu (linka `line-2` nad ňou).
+ * Box tabuľky Správy = `BoxTabulky` z components/ui (predloha `.box`: biela plocha, rámik 1 px, polomer 12 px,
+ * vodorovný posun vo vlastnom boxe, `pata` pod tabuľkou) s posuvnou oblasťou ako zastávkou klávesu Tab s názvom
+ * (`zastavka` = `nazov`, `role="region"`, WCAG 2.1.1). Pri focuse oblasti dostane obrys celý box (vnútri by ho orezal
+ * polomer). Box je `relative` – texty `sr-only` (absolútne) v bunkách stránku nerozťahujú.
  */
 export function BoxTabulky({ nazov, children, minSirka, pata, className, ...rest }: BoxTabulkyProps) {
   return (
-    <div
+    <BoxTabulkyB
+      zastavka={nazov}
+      minSirka={minSirka}
+      pata={pata}
       className={cx(
-        TABULKA_B.box,
         'relative has-[>[role=region]:focus-visible]:outline-2 has-[>[role=region]:focus-visible]:outline-offset-2 has-[>[role=region]:focus-visible]:outline-focus',
         className,
       )}
       {...rest}
     >
-      <div role="region" aria-label={nazov} tabIndex={0} className={cx(TABULKA_B.posun, 'focus-visible:outline-none')}>
-        {minSirka ? <div style={{ minWidth: minSirka }}>{children}</div> : children}
-      </div>
-      {pata && <div className={cx(TABULKA_B.pata, 'items-center')}>{pata}</div>}
-    </div>
+      {children}
+    </BoxTabulkyB>
   )
 }
 
@@ -148,26 +151,27 @@ export type ZaskrtnutieProps = {
 }
 
 /**
- * Zaškrtávacie pole (22 px – vzhľad z globals.css) s popisom 14 px / 700 a tichou vetou pod ním. Cieľ dotyku 44 px;
- * štvorec stojí na ľavej línii polí formulára.
+ * Zaškrtnutie s viditeľným popisom 14 px / 700 a tichou vetou pod ním: `Zaskrtnutie` z components/ui (22 px, cieľ
+ * dotyku 44 px) a vedľa neho štítok (`label for` – klik naň prepne, je to prístupný názov) s vetou ako
+ * `aria-describedby`. Štvorec stojí na ľavej línii polí formulára.
  */
 export function Zaskrtnutie({ popis, napoveda, checked, onChange, disabled, className, rz }: ZaskrtnutieProps) {
   const id = useId()
   return (
     <div className={cx('flex gap-1.5', className)} data-rz={rz}>
-      <span className="-ml-[11px] grid size-11 shrink-0 place-items-center">
-        <input
-          id={id}
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.currentTarget.checked)}
-          aria-describedby={napoveda ? `${id}-n` : undefined}
-          className="shrink-0"
-        />
-      </span>
+      <ZaskrtnutieB
+        id={id}
+        // prístupný názov dáva viditeľný štítok (aria-labelledby má prednosť pred aria-label)
+        popis={typeof popis === 'string' ? popis : ''}
+        aria-labelledby={`${id}-l`}
+        aria-describedby={napoveda ? `${id}-n` : undefined}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.currentTarget.checked)}
+        className="-ml-[11px]"
+      />
       <span className="min-w-0 py-2.5">
-        <label htmlFor={id} className="block text-base font-bold leading-6 text-ink">
+        <label id={`${id}-l`} htmlFor={id} className="block text-base font-bold leading-6 text-ink">
           {popis}
         </label>
         {napoveda && (

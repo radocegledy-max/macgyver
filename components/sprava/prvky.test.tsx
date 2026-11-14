@@ -32,7 +32,7 @@ describe('prvky Správy', () => {
         <table />
       </BoxTabulky>,
     )
-    expect(html).toContain('rounded-card bg-card ramik')
+    expect(html).toContain('rounded-card border border-line bg-card')
     expect(html).toContain('role="region" aria-label="Tabuľka položiek cenníka" tabindex="0"')
     expect(html).toContain('overflow-x-auto')
     expect(html).toContain('min-width:760px')
@@ -53,11 +53,13 @@ describe('prvky Správy', () => {
   })
   it('zaškrtnutie: štítok cez for, veta ako popis, cieľ 44 px', () => {
     const html = renderToStaticMarkup(<Zaskrtnutie popis="Skrytý v kroku 1" napoveda="Dlaždica sa neukáže." checked={false} onChange={() => {}} />)
-    const id = /<input id="([^"]+)"/.exec(html)?.[1]
+    const id = /<input[^>]* id="([^"]+)"/.exec(html)?.[1]
     expect(id).toBeTruthy()
     expect(html).toContain(`aria-describedby="${id}-n"`)
-    expect(html).toContain(`<label for="${id}"`)
-    expect(html).toContain('size-11')
+    expect(html).toContain(`aria-labelledby="${id}-l"`)
+    expect(html).toContain(`<label id="${id}-l" for="${id}"`)
+    // obal 44 px je Zaskrtnutie z components/ui
+    expect(html).toContain('inline-grid size-11')
     // vzhľad 22 px / 7 px dáva globals.css každému checkboxu (Vzhľad B)
     expect(html).toContain('type="checkbox"')
   })
