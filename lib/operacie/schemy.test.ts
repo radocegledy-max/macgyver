@@ -115,7 +115,7 @@ describe('schémy entít', () => {
 })
 
 describe('schémy operácií', () => {
-  it('12 typov operácií, každý s popisom v JSON schéme pre AI', () => {
+  it('16 typov operácií, každý s popisom v JSON schéme pre AI', () => {
     const js = z.toJSONSchema(operaciaSchema) as unknown as { oneOf: { properties: { typ: { const: string } }; description?: string }[] }
     expect(js.oneOf.map((o) => o.properties.typ.const)).toEqual([...TYPY_OPERACII])
     expect(js.oneOf.every((o) => (o.description ?? '').length > 10)).toBe(true)

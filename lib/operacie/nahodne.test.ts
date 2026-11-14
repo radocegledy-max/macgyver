@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Cislo, Modul, Rozpocet } from '@/lib/kalkulacia'
+import type { KonfigModulu, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { malyRozpocet, vzorovaZakazka, zmraz } from '@/lib/testy/operacie'
 
@@ -51,6 +52,27 @@ function zmenaPolozky(g: Gen, r: Rozpocet): Record<string, unknown> {
 
 let pocitadlo = 0
 
+/** Náhodné voľby konfigurátora (nekanonické čísla a poradie kľúčov – operácia ich ustáli). */
+function nahodnyKonfig(g: Gen): KonfigModulu {
+  const vyskyt = (id: string): Vyskyt => ({
+    id,
+    parametre: g.dalsie() < 0.5 ? { klad: 'diag', format: 'f60x60' } : { format: 'f30x30' },
+    miestnosti: g.dalsie() < 0.5 ? ['m2', 'm1'] : [],
+    vlastne: g.dalsie() < 0.3 ? '5.670' : null,
+    kusy: g.dalsie() < 0.3 ? '2' : null,
+    rozmer: g.dalsie() < 0.3 ? { dlzka: '3.0', vyska: '2.60' } : null,
+    sucasti: g.dalsie() < 0.5 ? { spar: { zapnuta: false }, sokel: { mnozstvo: '4.50' } } : {},
+  })
+  return {
+    definiciaId: '11111111-1111-4111-8111-111111111111',
+    dlazdice: { malba: { zapnuta: g.dalsie() < 0.8, vyskyty: [vyskyt(`v${pocitadlo}`)] }, dlazba: { zapnuta: true, vyskyty: [] } },
+    vlastneVolby: {},
+    vlastneDlazdice: [],
+    prepisyCien: g.dalsie() < 0.5 ? { 'dlazba.format.f60x60': { predajMj: '50.00', nakupMj: null } } : {},
+    ceny: {},
+  }
+}
+
 /** Náhodná operácia nad stavom (môže byť aj neaplikovateľná – napr. odstránenie neprázdnej sekcie). */
 function nahodnaOperacia(g: Gen, r: Rozpocet): Operacia {
   const m = g.vyber(r.moduly) as Modul
@@ -58,7 +80,7 @@ function nahodnaOperacia(g: Gen, r: Rozpocet): Operacia {
   const s = m.sekcie.length > 0 ? g.vyber(m.sekcie) : null
   const v = r.vymery.length > 0 ? g.vyber(r.vymery) : null
   const za = (ids: string[]) => (g.dalsie() < 0.3 ? undefined : g.dalsie() < 0.2 ? null : ids.length > 0 ? g.vyber(ids) : null)
-  const typ = g.cele(14)
+  const typ = g.cele(16)
   pocitadlo++
   if (typ <= 3 && p) return { typ: 'polozka.uprav', modul: m.kod, id: p.id, zmeny: zmenaPolozky(g, r) } as Operacia
   if (typ === 4 && s) {
@@ -89,6 +111,18 @@ function nahodnaOperacia(g: Gen, r: Rozpocet): Operacia {
     return { typ: 'modul.uprav', modul: m.kod, zmeny }
   }
   if (typ === 12) return { typ: 'rozpocet.uprav', zmeny: { sadzbaDph: g.vyber(['0.23', '0.2', '0.1']), prenesenieDanovejPovinnosti: g.dalsie() < 0.3 } }
+  if (typ === 13) {
+    const kody = r.miestnosti.map((x) => x.kod)
+    const mi = r.miestnosti.length > 0 && g.dalsie() < 0.6 ? g.vyber(r.miestnosti) : null
+    if (!mi) {
+      const miestnost = { kod: `m${pocitadlo}`, nazov: 'Izba', dlzka: g.vyber(MNOZSTVA), sirka: '3.40', vyska: null, dvere: g.cele(4), okna: g.cele(3), znacky: g.dalsie() < 0.5 ? [] : ['izba'] }
+      return { typ: 'miestnost.pridaj', miestnost, za: za(kody) }
+    }
+    if (g.dalsie() < 0.3) return { typ: 'miestnost.odstran', kod: mi.kod }
+    const zmeny = g.vyber([{ dlzka: g.vyber(MNOZSTVA) }, { nazov: `Izba ${pocitadlo}`, znacky: ['mokra', 'kupelna'] }, { dvere: g.cele(5), vyska: g.vyber(['2.6', '3.10', null]) }])
+    return { typ: 'miestnost.uprav', kod: mi.kod, zmeny }
+  }
+  if (typ === 14) return { typ: 'konfig.nastav', modul: m.kod, konfig: g.dalsie() < 0.3 ? null : nahodnyKonfig(g) }
   return { typ: 'polozka.uprav', modul: m.kod, id: p?.id ?? 'neexistuje', zmeny: { mnozstvo: '1' } }
 }
 
