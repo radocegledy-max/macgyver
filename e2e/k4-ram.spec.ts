@@ -1,101 +1,138 @@
 import { expect, test } from './priprava/test'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
 import {
+  bocnyPanel,
   cakajNaUlozenie,
-  hornaLista,
+  hlavnaNavigacia,
+  jeMobil,
+  kontextObrazovky,
+  konfiguratorVPaneli,
   krokVPase,
   nazovZakazky,
+  nazovZakazkyVRame,
+  otvorPanel,
+  otvorPonukuUctu,
   otvorZakazky,
   otvorZakazku,
   pasKrokov,
   ponukaUctu,
   prejdiNaKrok,
+  prihlasenyAko,
+  ram,
   spodnaLista,
+  tlacidloAsistenta,
+  tlacidloHladat,
+  tlacidloPonuky,
   upracZakazky,
   vratitZmenu,
+  zakazkaSpolu,
   zalozZakazku,
+  zasuvka,
+  zavriPanel,
 } from './priprava/k4'
 
 /**
- * Rám aplikácie Konceptu 3 (§3): horná lišta mimo zákazky a v zákazke, pás krokov, spodná lišta na Výmerách,
- * Vrátiť zmenu, ponuka účtu, tmavý režim a ovládanie klávesnicou. Testovacia zákazka je kópia vzoru (výmery,
- * položky), po teste sa zmaže.
+ * Rám Vzhľadu B (§3): bočný panel mimo zákazky a v zákazke (kroky so stavom a tichým údajom, zapnuté konfigurátory so
+ * sumou, Zákazka spolu, ponuka účtu), prvý riadok obsahu (kontext, Asistent, Vrátiť zmenu, Hľadať), spodná lišta,
+ * horná lišta so zásuvkou a pásom krokov pod 1 024 px, tmavý režim, Správa v paneli a ovládanie klávesnicou.
+ * Testovacia zákazka je kópia vzoru (výmery, položky, 18 zapnutých konfigurátorov), po teste sa zmaže.
  */
 
 const ZAKLAD = 'K4 rám'
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 
-test('mimo zákazky: logo, Zákazky, Správa a ponuka účtu; žiadny pás krokov ani spodná lišta', async ({ page }) => {
+test('mimo zákazky: logo, Zákazky, Správa a ponuka účtu v paneli; žiadne kroky ani spodná lišta', async ({ page }) => {
   await otvorZakazky(page)
   await expect(page).toHaveTitle('Zákazky – MacGuyver')
-  const lista = hornaLista(page)
-  await expect(lista).toHaveAttribute('data-stav', 'mimo')
-  await expect(lista.getByRole('link', { name: 'macguyver – Zákazky' })).toHaveAttribute('href', '/zakazky')
-  const navigacia = lista.getByRole('navigation', { name: 'Hlavná navigácia' })
+  await expect(ram(page)).toHaveAttribute('data-stav', 'mimo')
+  await pockajNaHydrataciu(page)
+  const panel = await otvorPanel(page)
+  await expect(panel.getByRole('link', { name: 'macguyver – Zákazky' })).toHaveAttribute('href', '/zakazky')
+  const navigacia = hlavnaNavigacia(panel)
   await expect(navigacia.getByRole('link', { name: 'Zákazky' })).toHaveAttribute('aria-current', 'page')
   await expect(navigacia.getByRole('link', { name: 'Správa' })).toBeVisible()
-  await expect(pasKrokov(page)).toHaveCount(0)
+  // mimo Správy sa jej obrazovky nerozbaľujú; mimo zákazky nie je Zákazka spolu ani kroky
+  await expect(navigacia.getByRole('link', { name: 'Položky a ceny' })).toHaveCount(0)
+  await expect(panel.locator('[data-rz="zakazka-spolu"]')).toHaveCount(0)
+  await expect(panel.getByRole('navigation', { name: 'Postup zákazky' })).toHaveCount(0)
   await expect(page.locator('[data-rz="spodna-lista"]')).toHaveCount(0)
   // zrušené prvky starého rámu
-  await expect(page.getByText('Prihlásený:')).toHaveCount(0)
-  await expect(page.locator('[data-rz="sucty-listy"], [data-rz="pata"], [data-rz="fab"]')).toHaveCount(0)
+  await expect(page.locator('[data-rz="pas-krokov"]:visible, [data-rz="navigacia-spravy"]')).toHaveCount(0)
   await expect(page.getByText('rozpočet', { exact: true })).toHaveCount(0)
 
-  // ponuka účtu
-  await pockajNaHydrataciu(page)
+  // ponuka účtu na spodku panela (otvára sa nahor)
   await ponukaUctu(page).click()
   const ponuka = page.getByRole('menu')
   await expect(ponuka).toContainText('Prihlásený: E2E Rozpočtár')
   await expect(ponuka.getByRole('menuitem', { name: 'Môj účet' })).toBeVisible()
   await expect(ponuka.getByRole('menuitemcheckbox', { name: 'Tmavý režim' })).toHaveAttribute('aria-checked', 'false')
   await expect(ponuka.getByRole('menuitem', { name: 'Odhlásiť sa' })).toBeVisible()
+  const tlacidlo = await ponukaUctu(page).boundingBox()
+  const menu = await ponuka.boundingBox()
+  expect(tlacidlo && menu && menu.y + menu.height <= tlacidlo.y + 1).toBe(true)
   await ponuka.getByRole('menuitem', { name: 'Môj účet' }).click()
   await expect(page).toHaveURL(/\/ucet$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Môj účet' })).toBeVisible()
-  await expect(hornaLista(page)).toHaveAttribute('data-stav', 'mimo')
+  await expect(ram(page)).toHaveAttribute('data-stav', 'mimo')
+  await expect(kontextObrazovky(page)).toHaveText('Účet')
 })
 
-test('v zákazke: názov → údaje, Zákazka spolu bez DPH, Vrátiť zmenu, Hľadať; pás krokov podľa trasy', async ({ page }, testInfo) => {
+test('v zákazke: číslo a názov → údaje, kroky so stavom a údajom, konfigurátory so sumou, Zákazka spolu, nástroje prvého riadku', async ({ page }, testInfo) => {
   const nazov = nazovZakazky(ZAKLAD, testInfo)
   const id = await zalozZakazku(nazov, { vzor: true })
   await otvorZakazku(page, id)
-  const lista = hornaLista(page)
-  await expect(lista).toHaveAttribute('data-stav', 'zakazka')
-  await expect(lista.locator('[data-rz="nazov-zakazky"]')).toHaveText(nazov)
-  await expect(lista.locator('[data-rz="nazov-zakazky"]')).toHaveAttribute('href', `/zakazky/${id}`)
-  // zlatý súčet vzoru bez DPH
-  await expect(lista.locator('[data-rz="zakazka-spolu"]')).toHaveText(/Zákazka spolu\s*66\s131,21\s€\s*bez DPH/)
+  await expect(ram(page)).toHaveAttribute('data-stav', 'zakazka')
+  await expect(nazovZakazkyVRame(page)).toHaveText(nazov)
+  await expect(nazovZakazkyVRame(page)).toHaveAttribute('href', `/zakazky/${id}`)
+  // zlatý súčet vzoru bez DPH a počet položiek zapnutých konfigurátorov
+  await expect(zakazkaSpolu(page)).toHaveText(/Zákazka spolu\s*66\s131,21\s€\s*bez DPH · 365\spoložiek/)
+  // prvý riadok obsahu: kontext kroku, Vrátiť zmenu (prázdna história), Hľadať; Asistent iba v konfigurátore
+  await expect(kontextObrazovky(page)).toHaveText('Konfigurátory · krok 1 zo 4')
   await expect(vratitZmenu(page)).toBeDisabled()
   await expect(vratitZmenu(page)).toHaveAttribute('aria-keyshortcuts', 'Control+Z Meta+Z')
-  await expect(lista.getByRole('button', { name: 'Hľadať' })).toBeVisible()
-  // Asistent je iba na obrazovke, ktorá ho má (konfigurátor)
-  await expect(lista.getByRole('button', { name: /Asistent/ })).toHaveCount(0)
-  // mimo-zákazková navigácia v zákazke nie je
-  await expect(lista.getByRole('navigation', { name: 'Hlavná navigácia' })).toHaveCount(0)
+  await expect(tlacidloHladat(page)).toBeVisible()
+  await expect(tlacidloAsistenta(page)).toHaveCount(0)
 
-  // pás krokov: krok 1 aktuálny, Skladanie vedie na prvý zapnutý konfigurátor
+  // kroky: krok 1 aktuálny, Skladanie vedie na prvý zapnutý konfigurátor
   await expect(krokVPase(page, 1)).toHaveAttribute('aria-current', 'step')
   await expect(krokVPase(page, 2)).toHaveAttribute('href', '/vymery')
   await expect(krokVPase(page, 3)).toHaveAttribute('href', '/modul/stavba-praca')
   await expect(krokVPase(page, 4)).toHaveAttribute('href', '/ponuka')
 
-  await prejdiNaKrok(page, 2)
-  await expect(page).toHaveURL(/\/vymery$/)
-  await expect(krokVPase(page, 1)).toHaveAttribute('data-stav', 'hotovy')
-  await expect(krokVPase(page, 3)).toHaveAttribute('data-stav', 'dalsi')
-
-  await prejdiNaKrok(page, 3)
-  await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
+  const panel = await otvorPanel(page)
+  await expect(panel.locator('[data-rz="cislo-zakazky-panela"]')).toHaveText(/^Zákazka 2026-\d{3}$/)
+  await expect(panel.getByRole('link', { name: /^Krok 1: Konfigurátory 18\svybraných/ })).toBeVisible()
+  await expect(panel.getByRole('link', { name: /^Krok 2: Výmery 7\svyplnených/ })).toBeVisible()
+  // zapnuté konfigurátory pod Skladaním so sumou bez DPH
+  const zoznam = panel.getByRole('list', { name: 'Zapnuté konfigurátory' })
+  await expect(zoznam.getByRole('listitem')).toHaveCount(18)
+  await expect(konfiguratorVPaneli(panel, 'stavba-praca')).toHaveText(/^01\s*Stavba – práca\s*8\s893,58\s€$/)
+  await expect(konfiguratorVPaneli(panel, 'stavba-praca')).not.toHaveAttribute('aria-current', 'page')
+  if (!jeMobil(page)) {
+    // dlhý zoznam sa posúva vo vlastnom boxe – panel ostane celý v okne (Zákazka spolu aj účet viditeľné)
+    expect(await zoznam.evaluate((z) => z.scrollHeight > z.clientHeight + 1)).toBe(true)
+    await expect(zakazkaSpolu(page)).toBeInViewport()
+    await expect(ponukaUctu(page)).toBeInViewport()
+  }
+  await konfiguratorVPaneli(panel, 'podlaha').click()
+  await expect(page).toHaveURL(/\/modul\/podlaha$/)
   await expect(page.locator('[data-rz="konfigurator"][data-pripravene]')).toBeVisible()
-  // asistent: tlačidlo v lište s počtom otvorí doterajší panel, Esc ho zavrie a focus sa vráti na tlačidlo
-  const asistent = lista.getByRole('button', { name: /^Asistent/ })
+  await expect(krokVPase(page, 3)).toHaveAttribute('aria-current', 'step')
+  await expect(krokVPase(page, 1)).toHaveAttribute('data-stav', 'hotovy')
+  await expect(krokVPase(page, 4)).toHaveAttribute('data-stav', 'dalsi')
+  const panel3 = await otvorPanel(page)
+  await expect(konfiguratorVPaneli(panel3, 'podlaha')).toHaveAttribute('aria-current', 'page')
+  await zavriPanel(page)
+
+  // asistent: tlačidlo v prvom riadku s počtom otvorí doterajší panel, Esc ho zavrie a focus sa vráti na tlačidlo
+  const asistent = tlacidloAsistenta(page)
   await expect(asistent).toBeVisible()
   await asistent.click()
-  const panel = page.getByRole('dialog', { name: 'Asistent a kontrola' })
-  await expect(panel).toBeVisible()
+  const panelAsistenta = page.getByRole('dialog', { name: 'Asistent a kontrola' })
+  await expect(panelAsistenta).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
+  await expect(panelAsistenta).toHaveCount(0)
   await expect(asistent).toBeFocused()
 
   await prejdiNaKrok(page, 4)
@@ -104,14 +141,14 @@ test('v zákazke: názov → údaje, Zákazka spolu bez DPH, Vrátiť zmenu, Hľ
   await page.goto('/zhrnutie')
   await expect(krokVPase(page, 4)).toHaveAttribute('aria-current', 'step')
 
-  // názov zákazky v lište → údaje zákazky (mimo zákazky)
-  await lista.locator('[data-rz="nazov-zakazky"]').click()
+  // názov zákazky → údaje zákazky (mimo zákazky)
+  await nazovZakazkyVRame(page).click()
   await expect(page).toHaveURL(new RegExp(`/zakazky/${id}$`))
-  await expect(hornaLista(page)).toHaveAttribute('data-stav', 'mimo')
+  await expect(ram(page)).toHaveAttribute('data-stav', 'mimo')
   await expect(pasKrokov(page)).toHaveCount(0)
 })
 
-test('spodná lišta na Výmerách: Späť → krok 1, stav, Ďalej → Skladanie; nič neprekrýva', async ({ page }, testInfo) => {
+test('spodná lišta na Výmerách: stav vľavo, Späť → krok 1, Ďalej → Skladanie; prilepená, nič neprekrýva', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id, 2)
   const s = spodnaLista(page)
@@ -122,6 +159,11 @@ test('spodná lišta na Výmerách: Späť → krok 1, stav, Ďalej → Skladani
   await expect(s.lista.getByRole('link', { name: 'Späť' })).toHaveAttribute('href', '/')
   const dalej = s.lista.getByRole('link', { name: 'Ďalej' })
   await expect(dalej).toHaveAttribute('href', '/modul/stavba-praca')
+  // stav vľavo (na mobile nad tlačidlami), hlavné tlačidlo 48 px vpravo
+  const bStav = await s.stav.boundingBox()
+  const bDalej = await dalej.boundingBox()
+  expect(bDalej?.height).toBeGreaterThanOrEqual(48)
+  expect(bStav && bDalej && (bStav.x < bDalej.x || bStav.y + bStav.height <= bDalej.y)).toBe(true)
   // lišta je prilepená k spodku okna a posledný obsah sa dá odrolovať nad ňu
   const okno = page.viewportSize()
   const box = await s.lista.boundingBox()
@@ -143,18 +185,26 @@ test('spodná lišta na Výmerách: Späť → krok 1, stav, Ďalej → Skladani
   await expect(krokVPase(page, 1)).toHaveAttribute('aria-current', 'step')
 })
 
-test('Vrátiť zmenu (doterajšie „Späť“ histórie): tlačidlo v lište aj Ctrl Z vráti zmenu výmery', async ({ page }, testInfo) => {
+test('Vrátiť zmenu: tlačidlo aj Ctrl Z vráti zmenu výmery; sumy v paneli sa menia naživo', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id, 2)
   const pole = page.getByLabel('Plocha stien v m²')
   await expect(pole).toHaveValue('72,80')
+  const spolu = zakazkaSpolu(page)
+  await expect(spolu).toContainText(/66\s131,21\s€/)
   await pole.fill('80')
   await pole.press('Enter')
   await expect(pole).toHaveValue('80,00')
+  // Zákazka spolu a suma konfigurátora s naviazanou položkou sa zmenia bez obnovenia stránky
+  await expect(spolu).not.toContainText(/66\s131,21\s€/)
+  const panel = await otvorPanel(page)
+  await expect(konfiguratorVPaneli(panel, 'stavba-praca')).not.toContainText(/8\s893,58\s€/)
+  await zavriPanel(page)
   await cakajNaUlozenie(page)
   await expect(vratitZmenu(page)).toBeEnabled()
   await vratitZmenu(page).click()
   await expect(pole).toHaveValue('72,80')
+  await expect(spolu).toContainText(/66\s131,21\s€/)
   await cakajNaUlozenie(page)
   await expect(vratitZmenu(page)).toBeDisabled()
 
@@ -166,40 +216,43 @@ test('Vrátiť zmenu (doterajšie „Späť“ histórie): tlačidlo v lište aj
   await page.keyboard.press('Control+z')
   await expect(pole).toHaveValue('72,80')
   await cakajNaUlozenie(page)
-  await expect(page.getByRole('button', { name: 'Späť', exact: true })).toHaveCount(0)
 })
 
-test('tmavý režim z ponuky účtu: prepne tokeny, uloží voľbu a po načítaní nebliká', async ({ page }) => {
+test('tmavý režim z ponuky účtu: prepne obsah, panel ostane tmavý, voľba sa uloží a po načítaní nebliká', async ({ page }) => {
   await otvorZakazky(page)
   const pozadie = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  expect(await pozadie()).toBe('rgb(255, 255, 255)')
+  const panelu = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-rz="bocny-panel"], [data-rz="horna-lista"]:not([hidden])') as Element).backgroundColor)
+  expect(await pozadie()).toBe('rgb(246, 247, 251)')
+  expect(await panelu()).toBe('rgb(14, 16, 32)')
   await pockajNaHydrataciu(page)
-  await ponukaUctu(page).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Tmavý režim' }).click()
+  let menu = await otvorPonukuUctu(page)
+  await menu.getByRole('menuitemcheckbox', { name: 'Tmavý režim' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  expect(await pozadie()).toBe('rgb(17, 19, 24)')
+  expect(await pozadie()).toBe('rgb(11, 13, 26)')
+  expect(await panelu()).toBe('rgb(14, 16, 32)')
   // focus sa vrátil na tlačidlo ponuky
   await expect(ponukaUctu(page)).toBeFocused()
   const cookie = (await page.context().cookies()).find((c) => c.name === 'tema')
   expect(cookie?.value).toBe('dark')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await ponukaUctu(page).click()
-  await expect(page.getByRole('menuitemcheckbox', { name: 'Tmavý režim' })).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('menuitemcheckbox', { name: 'Tmavý režim' }).click()
+  menu = await otvorPonukuUctu(page)
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'Tmavý režim' })).toHaveAttribute('aria-checked', 'true')
+  await menu.getByRole('menuitemcheckbox', { name: 'Tmavý režim' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
-test('klávesnica: preskočenie na obsah, ponuka účtu šípkami a Esc, pás krokov Tabom, Ctrl K', async ({ page }, testInfo) => {
+test('klávesnica: preskočenie na obsah, logo, ponuka účtu šípkami a Esc, kroky v paneli Tabom, Ctrl K', async ({ page }, testInfo) => {
+  test.skip(jeMobil(page), 'pod 1 024 px má klávesnicu zásuvka – test nižšie')
   await otvorZakazky(page)
   await pockajNaHydrataciu(page)
   await page.keyboard.press('Tab')
   const skok = page.getByRole('link', { name: 'Preskočiť na obsah' })
   await expect(skok).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(hornaLista(page).getByRole('link', { name: 'macguyver – Zákazky' })).toBeFocused()
+  await expect(bocnyPanel(page).getByRole('link', { name: 'macguyver – Zákazky' })).toBeFocused()
 
-  // ponuka účtu: Enter otvorí, ↓ ide na prvú položku, ↑ dookola na poslednú, Esc zavrie a vráti focus
+  // ponuka účtu: ↓ otvorí a ide na prvú položku, ↑ dookola na poslednú, Esc zavrie a vráti focus
   await ponukaUctu(page).focus()
   await page.keyboard.press('ArrowDown')
   const ponuka = page.getByRole('menu')
@@ -210,10 +263,10 @@ test('klávesnica: preskočenie na obsah, ponuka účtu šípkami a Esc, pás kr
   await expect(ponuka).toHaveCount(0)
   await expect(ponukaUctu(page)).toBeFocused()
 
-  // v zákazke: pás krokov je v poradí Tab za lištou; Ctrl K otvorí hľadanie
+  // v zákazke: názov a kroky v poradí Tab; Enter prejde na krok; Ctrl K otvorí hľadanie
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
-  await hornaLista(page).getByRole('button', { name: 'Hľadať' }).focus()
+  await nazovZakazkyVRame(page).focus()
   await page.keyboard.press('Tab')
   await expect(krokVPase(page, 1)).toBeFocused()
   await page.keyboard.press('Tab')
@@ -227,25 +280,56 @@ test('klávesnica: preskočenie na obsah, ponuka účtu šípkami a Esc, pás kr
   await expect(hladat).toHaveCount(0)
 })
 
-test('lišta na mobile: v zákazke dva riadky, pás krokov iba s číslami (okrem aktuálneho), bez vodorovného posunu', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'mobil-390', 'iba 390 px')
+test('pod 1 024 px: horná lišta s názvom zákazky, pás krokov a zásuvka (modálna, Esc, návrat focusu); bez vodorovného posunu', async ({ page }, testInfo) => {
+  test.skip(!jeMobil(page), 'iba pod 1 024 px')
   const nazov = nazovZakazky(ZAKLAD, testInfo)
   const id = await zalozZakazku(nazov, { vzor: true })
   await otvorZakazku(page, id)
-  const lista = hornaLista(page)
-  const logo = await lista.getByRole('link', { name: 'macguyver – Zákazky' }).boundingBox()
-  const nazovBox = await lista.locator('[data-rz="nazov-zakazky"]').boundingBox()
-  expect(logo && nazovBox && nazovBox.y > logo.y + logo.height - 1).toBe(true)
-  // aktuálny krok s názvom, ostatné iba číslo (názov pre čítačku)
+  // bočný panel nie je, je horná lišta: logo, názov zákazky, Ponuka
+  await expect(page.locator('[data-rz="bocny-panel"]:not([data-zasuvka])')).toBeHidden()
+  const lista = page.locator('[data-rz="horna-lista"]')
+  await expect(lista.getByRole('link', { name: 'macguyver – Zákazky' })).toBeVisible()
+  await expect(nazovZakazkyVRame(page)).toHaveText(nazov)
+  // pás krokov: aktuálny krok s názvom, ostatné iba kruh (názov pre čítačku); ciele 44 px
   expect((await krokVPase(page, 1).boundingBox())?.width ?? 0).toBeGreaterThan(100)
   for (const c of [2, 3, 4] as const) expect((await krokVPase(page, c).boundingBox())?.width ?? 99, `krok ${c}`).toBeLessThanOrEqual(48)
-  for (const cesta of ['/', '/vymery', '/zakazky']) {
+  for (const c of [1, 2, 3, 4] as const) expect((await krokVPase(page, c).boundingBox())?.height ?? 0, `krok ${c}`).toBeGreaterThanOrEqual(44)
+
+  // zásuvka: modálna, focus v nej, Esc zavrie a vráti focus na Ponuka
+  await pockajNaHydrataciu(page)
+  await tlacidloPonuky(page).click()
+  const z = zasuvka(page)
+  await expect(z).toBeVisible()
+  await expect(tlacidloPonuky(page)).toHaveAttribute('aria-expanded', 'true')
+  await expect(z.getByRole('button', { name: 'Zavrieť ponuku' })).toBeFocused()
+  await expect(z.locator('[data-rz="zakazka-spolu"]')).toContainText(/66\s131,21\s€/)
+  await expect(z.getByRole('list', { name: 'Zapnuté konfigurátory' }).getByRole('listitem')).toHaveCount(18)
+  // obsah pod zásuvkou je inertný (modálny dialóg) – Tab ostáva v zásuvke
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[data-rz="zasuvka"]'))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(z).toHaveCount(0)
+  await expect(tlacidloPonuky(page)).toBeFocused()
+
+  // odkaz v zásuvke prejde na obrazovku a zásuvku zavrie
+  await tlacidloPonuky(page).click()
+  await z.getByRole('link', { name: /^Krok 2: Výmery/ }).click()
+  await expect(page).toHaveURL(/\/vymery$/)
+  await expect(z).toHaveCount(0)
+  // ponuka účtu je v zásuvke
+  const menu = await otvorPonukuUctu(page)
+  await expect(menu.getByRole('menuitem', { name: 'Môj účet' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await zavriPanel(page)
+
+  for (const cesta of ['/', '/vymery', '/modul/stavba-praca', '/ponuka', '/zakazky', '/ucet']) {
     await page.goto(cesta)
+    await expect(page.locator('h1').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), cesta).toBe(true)
   }
 })
 
-test('jedno písmo Inter z vlastnej domény, žiadna Sora ani cudzia doména', async ({ page, baseURL }) => {
+test('jedno písmo Manrope z vlastnej domény, žiadny Inter ani cudzia doména; farby skupín v rozhraní nie sú', async ({ page, baseURL }) => {
   const povod = new URL(baseURL ?? '').origin
   const cudzie: string[] = []
   page.on('request', (poziadavka) => {
@@ -260,9 +344,16 @@ test('jedno písmo Inter z vlastnej domény, žiadna Sora ani cudzia doména', a
   await page.evaluate(() => document.fonts.ready)
   expect(cudzie).toEqual([])
   expect(pisma.length).toBeGreaterThan(0)
-  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Inter"?,/)
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1') as Element).fontFamily)).toMatch(/^"?Inter"?,/)
-  expect(await page.evaluate(() => [...document.fonts].some((f) => /sora/i.test(f.family)))).toBe(false)
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Manrope"?,/)
+  // nadpis 30 px / 800, základ 14 px
+  const h1 = await page.evaluate(() => {
+    const s = getComputedStyle(document.querySelector('h1') as Element)
+    return [s.fontFamily, s.fontWeight, s.fontSize]
+  })
+  expect(h1[0]).toMatch(/^"?Manrope"?,/)
+  expect(h1.slice(1)).toEqual(['800', '30px'])
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('14px')
+  expect(await page.evaluate(() => [...document.fonts].some((f) => /inter|sora/i.test(f.family)))).toBe(false)
   // farby skupín v rozhraní nie sú – tokeny skupín ostali iba pre PDF a žiadny prvok stránky ich nemá
   const sFarbouSkupiny = await page.evaluate(() => {
     const s = getComputedStyle(document.documentElement)
@@ -276,11 +367,6 @@ test('jedno písmo Inter z vlastnej domény, žiadna Sora ani cudzia doména', a
         }),
       ),
     )
-    // niektoré farby skupín sa zhodujú s akcentom (Stavba ink = akcent, Stavba soft = akcent 2) – tie sú povolené
-    for (const t of ['accent', 'accent-2', 'accent-soft']) {
-      pomocny.style.color = s.getPropertyValue(`--color-${t}`).trim()
-      rgb.delete(getComputedStyle(pomocny).color)
-    }
     pomocny.remove()
     return [...document.querySelectorAll('body *')].filter((e) => {
       const c = getComputedStyle(e)
@@ -288,4 +374,39 @@ test('jedno písmo Inter z vlastnej domény, žiadna Sora ani cudzia doména', a
     }).length
   })
   expect(sFarbouSkupiny).toBe(0)
+})
+
+test.describe('Správa v bočnom paneli', () => {
+  test.use(prihlasenyAko('admin'))
+
+  test('v Správe sú pod ňou jej obrazovky v troch skupinách; vlastné menu Správy nie je', async ({ page }) => {
+    await page.goto('/sprava')
+    await expect(page).toHaveURL(/\/sprava\/cennik$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Položky a ceny' })).toBeVisible()
+    await expect(page.locator('[data-rz="navigacia-spravy"]')).toHaveCount(0)
+    await expect(kontextObrazovky(page)).toHaveText('Správa · Cenník')
+    await pockajNaHydrataciu(page)
+    const nav = hlavnaNavigacia(await otvorPanel(page))
+    for (const [skupina, obrazovky] of [
+      ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
+      ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
+      ['Firma', ['Firma a ponuka', 'Používatelia', 'AI', 'História zmien']],
+    ] as const) {
+      await expect(nav.getByRole('list', { name: skupina }).getByRole('link')).toHaveText([...obrazovky])
+    }
+    await expect(nav.getByRole('link', { name: 'Položky a ceny' })).toHaveAttribute('aria-current', 'page')
+    await nav.getByRole('link', { name: 'Dodávatelia' }).click()
+    await expect(page).toHaveURL(/\/sprava\/dodavatelia$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Dodávatelia' })).toBeVisible()
+    await expect(hlavnaNavigacia(await otvorPanel(page)).getByRole('link', { name: 'Dodávatelia' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+test.describe('Správa v bočnom paneli – Rozpočtár', () => {
+  test('rozpočtár vidí v Správe iba svoje tri obrazovky', async ({ page }) => {
+    await page.goto('/sprava/cennik')
+    await pockajNaHydrataciu(page)
+    const nav = hlavnaNavigacia(await otvorPanel(page))
+    await expect(nav.getByRole('link')).toHaveText(['Zákazky', 'Správa', 'Položky a ceny', 'Dodávatelia', 'Jednotky a miestnosti'])
+  })
 })

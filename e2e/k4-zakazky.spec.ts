@@ -1,15 +1,20 @@
+import type { Locator } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
 import {
   akcieZakazky,
   dialogNovejZakazky,
-  hornaLista,
+  jeMobil,
   nazovZakazky,
+  nazovZakazkyVRame,
   otvorZakazky,
   pasKrokov,
   prihlasenyAko,
+  riadkyZakaziek,
   riadokZakazky,
+  tabulkaZakaziek,
   upracZakazky,
+  zakazkaSpolu,
   zalozZakazku,
   zalozZakazkuVUi,
 } from './priprava/k4'
@@ -18,36 +23,57 @@ import { zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 
 /**
- * Zákazky Konceptu 3 (§4.1): zoznam riadkov, otvorenie zákazky, Nová zákazka ako krátky dialóg, iný spôsob založenia
- * a akcie riadku v ponuke ⋯ (Údaje a verzie, Zmeniť stav s potvrdením, Archivovať s „Vrátiť“). Zákazky z testu sa
- * po ňom zmažú (`upracZakazky`).
+ * Zákazky Vzhľadu B (§4.1): tabuľka v boxe (Zákazka, Stav – štítok, Suma bez DPH, Posledná zmena, ⋯), celý riadok
+ * otvára zákazku, Nová zákazka ako krátky dialóg, iný spôsob založenia a akcie riadku v ponuke ⋯ (Údaje a verzie,
+ * Zmeniť stav s potvrdením, Archivovať s „Vrátiť“). Zákazky z testu sa po ňom zmažú (`upracZakazky`).
  */
+
+/** Viditeľný štítok stavu v riadku (na mobile pod názvom, inak v stĺpci Stav). */
+const stitokStavu = (riadok: Locator) => riadok.locator('[data-rz="stav-zakazky"]:visible')
 
 const ZAKLAD = 'K4 zákazky'
 const VZOR = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 
-test('zoznam: riadok s názvom, číslom · klientom · stavom a sumou; klik otvorí zákazku s položkami na Ponuke, prázdnu na kroku 1', async ({ page }) => {
+test('tabuľka: hlavička, riadok s názvom, číslom, štítkom stavu a sumou; celý riadok otvorí zákazku s položkami na Ponuke', async ({ page }) => {
   await otvorZakazky(page)
+  const tabulka = tabulkaZakaziek(page)
+  await expect(tabulka).toBeVisible()
+  // hlavička 11 px / 800 verzálkami na ploche #FAFAFD; na mobile bez stĺpcov Stav a Posledná zmena
+  const hlavicka = tabulka.locator('thead th:visible')
+  await expect(hlavicka).toHaveText(jeMobil(page) ? ['Zákazka', 'Suma bez DPH', 'Akcie'] : ['Zákazka', 'Stav', 'Suma bez DPH', 'Posledná zmena', 'Akcie'])
+  const styl = await tabulka.locator('thead tr').evaluate((e) => {
+    const s = getComputedStyle(e)
+    const th = getComputedStyle(e.querySelector('th') as Element)
+    return [s.backgroundColor, th.fontSize, th.fontWeight, th.textTransform]
+  })
+  expect(styl).toEqual(['rgb(250, 250, 253)', '11px', '800', 'uppercase'])
+  // box: biela plocha, polomer 12 px
+  expect(await tabulka.evaluate((t) => getComputedStyle(t.closest('.rounded-card') as Element).borderRadius)).toBe('12px')
+
   const vzor = riadokZakazky(page, 'VZOR – s klimatizáciami')
   await expect(vzor).toBeVisible()
-  await expect(vzor.locator('[data-rz="popis-zakazky"]')).toHaveText(/^2026-001 · .*rozpracovaná$/)
+  await expect(vzor.locator('[data-rz="popis-zakazky"]')).toHaveText(/^2026-001( · .+)?$/)
+  await expect(stitokStavu(vzor)).toHaveText('rozpracovaná')
+  await expect(vzor).toHaveAttribute('data-stav', 'rozpracovane')
   await expect(vzor).toContainText(/66\s131,21\s€/)
   // pri najviac 8 zákazkách nie je hľadanie ani výber stavu
-  const pocet = await page.getByRole('list', { name: 'Zákazky' }).getByRole('listitem').count()
-  if (pocet <= 8) await expect(page.locator('[data-rz="filtre-zakaziek"]')).toHaveCount(0)
-  // žiadne tiene ani farebné plochy skupín – riadok je oddelený iba linkou
-  expect(await vzor.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
+  if ((await riadkyZakaziek(page).count()) <= 8) await expect(page.locator('[data-rz="filtre-zakaziek"]')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
+  // klik kamkoľvek v riadku (tu na sumu) otvorí zákazku – plochu riadku prekrýva čin riadku (force: klik na súradnice
+  // sumy, zasiahne ho najvrchnejší prvok)
   await pockajNaHydrataciu(page)
-  await vzor.getByRole('button', { name: /^VZOR – s klimatizáciami/ }).click()
+  await vzor.getByText(/66\s131,21\s€/).click({ force: true })
   await expect(page).toHaveURL(/\/ponuka$/)
   await expect(pasKrokov(page)).toBeVisible()
-  await expect(hornaLista(page).locator('[data-rz="nazov-zakazky"]')).toHaveText('VZOR – s klimatizáciami')
-  // otvorená zákazka je v zozname označená pre čítačku
+  await expect(nazovZakazkyVRame(page)).toHaveText('VZOR – s klimatizáciami')
+  // otvorená zákazka je v tabuľke označená pre čítačku
   await otvorZakazky(page)
   await expect(riadokZakazky(page, 'VZOR – s klimatizáciami').getByRole('button', { name: /^VZOR/ })).toHaveAttribute('aria-current', 'true')
+  await riadokZakazky(page, 'VZOR – s klimatizáciami').getByRole('button', { name: /^VZOR/ }).click()
+  await expect(page).toHaveURL(/\/ponuka$/)
 })
 
 test('Nová zákazka: krátky dialóg (focus do názvu, Esc vráti focus), prázdny názov s hláškou, založenie → krok 1', async ({ page }, testInfo) => {
@@ -59,6 +85,10 @@ test('Nová zákazka: krátky dialóg (focus do názvu, Esc vráti focus), práz
   const d = dialogNovejZakazky(page)
   await expect(d).toBeVisible()
   await expect(d.getByLabel('Názov zákazky')).toBeFocused()
+  // dialóg vo Vzhľade B: polomer 12 px, mäkký tieň, polia 44 px
+  expect(await d.evaluate((e) => getComputedStyle(e.firstElementChild as Element).borderRadius)).toBe('12px')
+  expect(await d.evaluate((e) => getComputedStyle(e.firstElementChild as Element).boxShadow)).toMatch(/rgba\(16, 18, 35/)
+  expect((await d.getByLabel('Názov zákazky').boundingBox())?.height).toBeGreaterThanOrEqual(44)
   await expect(d.getByLabel('Klient (nepovinné)')).toBeVisible()
   await expect(d.getByLabel('Adresa (nepovinné)')).toBeVisible()
   // iné spôsoby sú schované
@@ -74,9 +104,10 @@ test('Nová zákazka: krátky dialóg (focus do názvu, Esc vráti focus), práz
   await expect(d).toHaveCount(0)
 
   await zalozZakazkuVUi(page, { nazov, klient: 'Jana Nováková', adresa: 'Hlavná 1, Bratislava' })
-  await expect(hornaLista(page).locator('[data-rz="nazov-zakazky"]')).toHaveText(nazov)
+  await expect(nazovZakazkyVRame(page)).toHaveText(nazov)
   await otvorZakazky(page)
-  await expect(riadokZakazky(page, nazov).locator('[data-rz="popis-zakazky"]')).toHaveText(/ · Jana Nováková · rozpracovaná$/)
+  await expect(riadokZakazky(page, nazov).locator('[data-rz="popis-zakazky"]')).toHaveText(/^2026-\d{3} · Jana Nováková$/)
+  await expect(stitokStavu(riadokZakazky(page, nazov))).toHaveText('rozpracovaná')
 })
 
 test('iný spôsob založenia: zo vzoru, z Excelu a s AI sprievodcom pod jedným tichým odkazom; ?nova otvorí dialóg', async ({ page }, testInfo) => {
@@ -108,7 +139,7 @@ test('iný spôsob založenia: zo vzoru, z Excelu a s AI sprievodcom pod jedným
   // predvolených 5 s – to bola príčina nestáleho pádu na mobile (server, nie rozhranie)
   await expect(page).toHaveURL(/\/$/, { timeout: 20_000 })
   // kópia vzoru má jeho zlatý súčet
-  await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(/66\s131,21\s€/)
+  await expect(zakazkaSpolu(page)).toContainText(/66\s131,21\s€/)
 })
 
 test('akcie riadku v ponuke ⋯: Údaje a verzie, Zmeniť stav s potvrdením, Archivovať s „Vrátiť“', async ({ page }, testInfo) => {
@@ -148,7 +179,9 @@ test('akcie riadku v ponuke ⋯: Údaje a verzie, Zmeniť stav s potvrdením, Ar
   await expect(potvrdenie).toHaveAccessibleName('Verzia 1 ešte nie je odoslaná. Odoslať ju a zmeniť stav na Schválená?')
   await potvrdenie.getByRole('button', { name: 'Iba zmeniť stav' }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(riadokZakazky(page, nazov).locator('[data-rz="popis-zakazky"]')).toHaveText(/ · schválená$/)
+  await expect(stitokStavu(riadokZakazky(page, nazov))).toHaveText('schválená')
+  // štítok schválenej zákazky má tón úspechu
+  expect(await stitokStavu(riadokZakazky(page, nazov)).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(220, 252, 231)')
 
   // voľná zmena (bez potvrdenia) – späť na Rozpracovaná s neodoslanou verziou
   menu = await akcieZakazky(page, nazov)
@@ -156,7 +189,7 @@ test('akcie riadku v ponuke ⋯: Údaje a verzie, Zmeniť stav s potvrdením, Ar
   await page.getByRole('dialog', { name: 'Zmeniť stav zákazky' }).getByLabel('Stav').selectOption({ label: 'Rozpracovaná' })
   await page.getByRole('dialog', { name: 'Zmeniť stav zákazky' }).getByRole('button', { name: 'Uložiť stav' }).click()
   await expect(page.getByRole('dialog', { name: 'Zmeniť stav zákazky' })).toHaveCount(0)
-  await expect(riadokZakazky(page, nazov).locator('[data-rz="popis-zakazky"]')).toHaveText(/ · rozpracovaná$/)
+  await expect(stitokStavu(riadokZakazky(page, nazov))).toHaveText('rozpracovaná')
 
   // Archivovať: zmizne zo zoznamu, hláška s „Vrátiť“; v archíve „Obnoviť“
   menu = await akcieZakazky(page, nazov)
@@ -180,7 +213,7 @@ test('viac než 8 zákaziek: hľadanie bez diakritiky a výber stavu nad zoznamo
   const filtre = page.locator('[data-rz="filtre-zakaziek"]')
   await expect(filtre).toBeVisible()
   await filtre.getByRole('searchbox', { name: /Hľadať zákazku/ }).fill('kupelna zilina')
-  await expect(page.getByRole('list', { name: 'Zákazky' }).getByRole('listitem')).toHaveCount(1)
+  await expect(riadkyZakaziek(page)).toHaveCount(1)
   await expect(riadokZakazky(page, `${zaklad} Kúpeľňa Žilina`)).toBeVisible()
   await filtre.getByRole('searchbox').fill('')
   await filtre.getByLabel('Stav zákazky').selectOption('ukoncene')
@@ -251,7 +284,7 @@ test('zákazka z Excelu: náhľad (položky, hárky, súčty), založenie – ko
   await expect(nahlad).toContainText(/66\s131,21\s€/)
   await d.getByRole('button', { name: 'Založiť zákazku z Excelu' }).click()
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 })
-  await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(/66\s131,21\s€/)
+  await expect(zakazkaSpolu(page)).toContainText(/66\s131,21\s€/)
   const z = await zakazkaPodlaNazvu(nazov)
   expect(z).not.toBeNull()
   // naplnenie Správy nič nepredvyberá – konfigurátory zapína obsah zošita

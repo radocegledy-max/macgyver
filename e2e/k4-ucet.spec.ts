@@ -6,14 +6,14 @@ import { totpKod } from '../lib/auth/testy/totp.ts'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { pouzivatel } from '../lib/db/schema/auth.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
-import { hornaLista, ponukaUctu, prihlasenyAko } from './priprava/k4'
+import { hlavnaNavigacia, hornaLista, jeMobil, otvorPanel, ponukaUctu, prihlasenyAko, ram } from './priprava/k4'
 import { iba1440, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
 import { BEZ_PRIHLASENIA, emailZmenyHesla, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { expect, test } from './priprava/test'
 
 /**
- * Prihlásenie, zmena hesla, dvojstupňové overenie a Môj účet v Koncepte 3 (§4.8): úzky stĺpec mimo rámu aplikácie
- * (logo nie je odkaz, prepínač témy), chyby pri poli a v riadku stavu, vynútená zmena hesla, zmena hesla v účte,
+ * Prihlásenie, zmena hesla, dvojstupňové overenie a Môj účet vo Vzhľade B (§4.8): mimo rámu aplikácie – vľavo tmavý
+ * panel s logom a jednou vetou, vpravo formulár (na mobile iba formulár s logom; logo nie je odkaz, prepínač témy), chyby pri poli a v riadku stavu, vynútená zmena hesla, zmena hesla v účte,
  * 2FA (zapnutie s QR a záložnými kódmi → prihlásenie kódom → vypnutie), zariadenia, odhlásenie, stráž trás a CSP.
  *
  * Toky, ktoré menia heslo alebo 2FA, majú vlastného používateľa e2e-ucet-*@test.sk založeného priamo cez Better Auth
@@ -89,23 +89,36 @@ test.describe('bez prihlásenia', () => {
     expect(await zdravie.json()).toMatchObject({ ok: true, db: true })
   })
 
-  test('prihlásenie: úzky stĺpec mimo rámu, logo nie je odkaz, nadpis, jedna veta, dve polia a jedno hlavné tlačidlo', async ({ page }) => {
+  test('prihlásenie: tmavý panel s vetou a formulár mimo rámu, logo nie je odkaz, nadpis, jedna veta, dve polia a jedno hlavné tlačidlo', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorStranku(page, '/prihlasenie')
     await expect(hornaLista(page)).toHaveCount(0)
     await expect(page.getByRole('link')).toHaveCount(0)
-    await expect(page.getByRole('main')).toContainText('macguyver')
+    // od 1 024 px tmavý panel s logom a jednou vetou vľavo; na mobile iba formulár s logom
+    const panel = page.getByRole('complementary', { name: 'MacGuyver' })
+    if (jeMobil(page)) {
+      await expect(panel).toBeHidden()
+      await expect(page.getByRole('main').getByText('macguyver', { exact: true })).toBeVisible()
+    } else {
+      await expect(panel).toBeVisible()
+      await expect(panel).toContainText('macguyver')
+      await expect(panel).toContainText('Rozpočty a ponuky rekonštrukcií – od výmer po PDF.')
+      expect(await panel.evaluate((p) => getComputedStyle(p).backgroundColor)).toBe('rgb(14, 16, 32)')
+      await expect(page.getByRole('main').getByText('macguyver', { exact: true })).toBeHidden()
+    }
     await expect(page.getByRole('heading', { level: 1, name: 'Prihlásenie' })).toBeVisible()
     await expect(page.getByText('Prihláste sa svojím e-mailom a heslom.')).toBeVisible()
-    // e-mail má focus hneď po načítaní, polia 48 px, tlačidlo cez celú šírku stĺpca (~400 px)
+    // e-mail má focus hneď po načítaní, polia 44 px, hlavné tlačidlo 48 px cez celú šírku stĺpca (~400 px)
     await expect(page.getByLabel('E-mail')).toBeFocused()
-    expect((await page.getByLabel('E-mail').boundingBox())?.height).toBeGreaterThanOrEqual(48)
+    expect((await page.getByLabel('E-mail').boundingBox())?.height).toBeGreaterThanOrEqual(44)
     const tlacidlo = await page.getByRole('button', { name: 'Prihlásiť sa' }).boundingBox()
     const pole = await page.getByLabel('E-mail').boundingBox()
     expect(tlacidlo?.width).toBeCloseTo(pole?.width ?? 0, 0)
     expect(tlacidlo?.width ?? 0).toBeLessThanOrEqual(400)
-    // biela plocha, bez tieňa a kariet; ciele dotyku ≥ 44 px
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(255, 255, 255)')
+    expect(tlacidlo?.height ?? 0).toBeGreaterThanOrEqual(48)
+    // hlavné tlačidlo plným akcentom; plocha stránky #F6F7FB, bez tieňa a kariet; ciele dotyku ≥ 44 px
+    expect(await page.getByRole('button', { name: 'Prihlásiť sa' }).evaluate((b) => getComputedStyle(b).backgroundColor)).toBe('rgb(91, 91, 240)')
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(246, 247, 251)')
     expect(await page.getByRole('main').evaluate((m) => [...m.querySelectorAll('*')].filter((e) => !/^none$|inset/.test(getComputedStyle(e).boxShadow)).length)).toBe(0)
     for (const b of await page.getByRole('button').all()) expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await overBezPretecenia(page)
@@ -116,7 +129,7 @@ test.describe('bez prihlásenia', () => {
     await otvorStranku(page, '/prihlasenie')
     await page.getByRole('button', { name: 'Prepnúť na tmavý režim' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(17, 19, 24)')
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(11, 13, 26)')
     await expect(page.getByRole('button', { name: 'Prepnúť na svetlý režim' })).toBeFocused()
     await overBezPretecenia(page)
   })
@@ -207,7 +220,7 @@ test.describe('bez prihlásenia', () => {
     await pockajNaHydrataciu(page)
     await overBezPretecenia(page)
     const tlacidlo = await page.getByRole('button', { name: 'Nastaviť heslo a pokračovať' }).boundingBox()
-    expect(tlacidlo?.height ?? 0).toBeGreaterThanOrEqual(48)
+    expect(tlacidlo?.height ?? 0).toBeGreaterThanOrEqual(44)
     await page.getByRole('button', { name: 'Odhlásiť sa' }).click()
     await expect(page).toHaveURL(/\/prihlasenie$/)
   })
@@ -377,9 +390,9 @@ test.describe('Môj účet (zdieľaný Rozpočtár – iba číta)', () => {
     await expect(zariadenia.getByRole('list', { name: 'Prihlásené zariadenia' }).locator('[data-relacia="aktualna"]')).toContainText('toto zariadenie')
     await expect(zariadenia.getByRole('button', { name: 'Odhlásiť z ostatných zariadení' })).toBeVisible()
     await expect(main.getByRole('button', { name: 'Odhlásiť sa', exact: true })).toBeVisible()
-    // tmavý režim je iba v ponuke účtu v lište
+    // tmavý režim je iba v ponuke účtu v bočnom paneli
     await expect(main.getByRole('button', { name: /režim/ })).toHaveCount(0)
-    await expect(hornaLista(page)).toHaveAttribute('data-stav', 'mimo')
+    await expect(ram(page)).toHaveAttribute('data-stav', 'mimo')
     // časti nie sú karty (bez rámika a tieňa), stĺpec najviac 640 px
     for (const s of await main.locator('section').all()) expect(await s.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none')
     expect((await main.getByRole('heading', { level: 2, name: 'Prihlasovacie údaje' }).locator('..').boundingBox())?.width ?? 0).toBeLessThanOrEqual(640)
@@ -424,10 +437,11 @@ test.describe('Môj účet (zdieľaný Rozpočtár – iba číta)', () => {
 test.describe('Môj účet – Admin', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('Správa je iba v hornej lište (Môj účet ju neopakuje)', async ({ page }) => {
+  test('Správa je iba v bočnom paneli (Môj účet ju neopakuje)', async ({ page }) => {
     await otvorUcet(page)
     await expect(page.getByRole('main').getByRole('link', { name: 'Otvoriť Správu' })).toHaveCount(0)
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Správa' })).toHaveAttribute('href', '/sprava')
     await overBezPretecenia(page)
+    await pockajNaHydrataciu(page)
+    await expect(hlavnaNavigacia(await otvorPanel(page)).getByRole('link', { name: 'Správa' })).toHaveAttribute('href', '/sprava')
   })
 })
