@@ -21,6 +21,7 @@ import {
   vysledokZakazky,
   zalozZakazkuPonuky,
 } from './priprava/k4-ponuka'
+import { polozkaStavby, zalozSVolbami, zalozVzorSVolbami } from './priprava/k7-integracie'
 import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
@@ -277,9 +278,32 @@ test('kontrola pred odoslaním: každý nález s opravou – splátky, klient a 
   await expect(ponuka(page).hlavicka).toContainText('Mária Kontrolná · Kontrolná 2, Nitra')
   await expect(k.locator('[data-nalez="klient"], [data-nalez="adresa"]')).toHaveCount(0)
 
-  // bez ceny → skok do konfigurátora (žiadosť `upozornenie` cez lib/konfigurator/skoky)
+  // bez ceny → skok do konfigurátora (žiadosť `upozornenie` cez lib/konfigurator/skoky); 01 má definíciu (nové
+  // ovládanie) a jeho riadky zo vzoru sú pôvodné položky – upravujú sa v tabuľkovom pohľade (rozhodnutie 3, §6.5)
   await k.getByRole('button', { name: /^Doplniť – 01 Stavba – práca: 4\spoložky bez ceny/ }).click()
-  await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
+  await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka$/)
+})
+
+test('kontrola pred odoslaním v dynamickom konfigurátore: generovaný riadok → krok výskytu, pôvodná položka → tabuľka', async ({ page }, testInfo) => {
+  // iba generované riadky (Kompletná rekonštrukcia): prvý bez ceny je „Osadenie interiérových dverí“ v kroku Dvere (3)
+  const id = await zalozSVolbami(nazovZakazky(ZAKLAD, testInfo))
+  await otvorPonuku(page, id)
+  const k = ponuka(page).kontrola
+  await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(/01 Stavba – práca: 2\spoložky bez ceny/)
+  await k.getByRole('button', { name: /^Doplniť – 01 Stavba – práca: 2\spoložky bez ceny/ }).click()
+  await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=3$/)
+  await expect(page.locator('[data-rz="konfigurator"]')).toHaveAttribute('data-pohlad', 'skladanie')
+
+  // kópia vzoru s voľbami: prvá bez ceny je pôvodná položka → tabuľkový pohľad, focus do Nákup / MJ (ďalšia položka
+  // s upozornením od začiatku)
+  const vzor = await zalozVzorSVolbami(nazovZakazky(ZAKLAD, testInfo))
+  await otvorPonuku(page, vzor)
+  await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(/01 Stavba – práca: 6\spoložiek bez ceny/)
+  await k.getByRole('button', { name: /^Doplniť – 01 Stavba – práca: 6\spoložiek bez ceny/ }).click()
+  await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka$/)
+  // Nákup / MJ v riadku (od 1 024 px), užšie v detaile riadku
+  const vzt = await polozkaStavby(vzor, 'Montáž rozvodov - vzduchotechnika', false)
+  await expect(page.locator(':focus')).toHaveAttribute('data-k', `c:${vzt.id}`)
 })
 
 test.describe('Admin', () => {

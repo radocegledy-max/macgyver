@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
 import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky, zalozka } from './priprava/k4-skladanie'
+import { otvorTabulku, zalozSVolbami } from './priprava/k7-integracie'
 
 /**
  * Asistent v skladaní (Vzhľad B §3, §4.4): tlačidlo „Asistent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
@@ -158,4 +159,22 @@ test('upozornenia: klik skočí na sekciu položky; „bez ceny“ v lište sko�
   const pole = page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()
   await expect(pole).toBeFocused()
   await expect(konfigurator(page)).toBeVisible()
+})
+
+test('dynamický konfigurátor: návrhy cien vynechajú generované riadky; upozornenie generovaného riadku skočí do konfigurátora', async ({ page }, testInfo) => {
+  // iba generované riadky (Kompletná rekonštrukcia) – 2 bez ceny; cenu im určuje voľba, nie návrh asistenta (§5.4)
+  const id = await zalozSVolbami(nazovZakazky(ZAKLAD, testInfo))
+  await otvorZakazku(page, id)
+  await otvorTabulku(page)
+  await otvorPanel(page)
+  const upozornenie = panel(page).getByRole('button', { name: /^Osadenie interiérových dverí/ })
+  await expect(upozornenie).toBeVisible(SERVER)
+  await expect(panel(page).getByRole('button', { name: /^Montáž kovania/ })).toBeVisible()
+  await expect(panel(page).getByText(/^Návrhy cien/)).toHaveCount(0)
+  await expect(panel(page).locator('[data-rz="ceny-stav"]')).toBeEmpty()
+  await expect(page.locator('[data-ghost]')).toHaveCount(0)
+  // skok: z tabuľky na pohľad Skladanie (žiadosť na výskyt s poľom ceny – obsluhuje obrazovka konfigurátora)
+  await upozornenie.click()
+  await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'skladanie')
+  await expect(page).toHaveURL(/\/modul\/stavba-praca(\?krok=\d+)?$/)
 })

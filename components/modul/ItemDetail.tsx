@@ -106,8 +106,8 @@ function DetailGenerovaneho({ polozka: p, vysledok }: Pick<ItemDetailProps, 'pol
         <div className="min-w-0">
           <p className={POPIS}>Z konfigurátora</p>
           <p className="mt-1 text-[13px] text-ink-2">
-            Riadok vzniká z voľby konfigurátora {cisloKonfiguratora(katalog.cislo)} {katalog.nazov}. Názov, množstvo a cenu zmeníte voľbou v konfigurátore,
-            tu dopíšete výkres a poznámky.
+            Riadok vzniká z voľby konfigurátora {cisloKonfiguratora(katalog.cislo)} {katalog.nazov}.
+            {upravy && ' Názov, množstvo a cenu zmeníte voľbou v konfigurátore, tu dopíšete výkres a poznámky.'}
           </p>
           <Button variant="secondary" size="md" className="mt-3" data-rz="detail-v-konfiguratore" onClick={() => skocNaCiel(p.id, vysledok.bezCeny ? { pole: 'cena' } : {})}>
             {upravy ? 'Upraviť v konfigurátore' : 'Zobraziť v konfigurátore'}
