@@ -2,7 +2,6 @@
 
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
-import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { klucSekcie } from '@/lib/cennik'
@@ -27,6 +26,9 @@ export type HromadneAkcieProps = {
 }
 
 type Akcia = 'cena' | 'presun' | null
+
+/** Rozbalený čin (otvorený formulár pod ním): akcentová plocha s textom `accent-ink` – variant `aria-expanded` prebije plochu tlačidla. */
+const ROZBALENA = 'aria-expanded:bg-accent-soft aria-expanded:text-accent-ink'
 
 const polozkach = (n: number) => (n === 1 ? '1 položke' : `${n} položkách`)
 
@@ -84,10 +86,10 @@ export function HromadneAkcie({ vybrane, zobrazenie, kontext, onZrusVyber, onHot
           Zrušiť výber
         </Button>
         <div className="flex w-full flex-wrap gap-2 md:ml-auto md:w-auto">
-          <Button variant="secondary" aria-expanded={akcia === 'cena'} className={cx(akcia === 'cena' && 'bg-accent-soft text-accent-ink')} onClick={() => setAkcia(akcia === 'cena' ? null : 'cena')}>
+          <Button variant="secondary" aria-expanded={akcia === 'cena'} className={ROZBALENA} onClick={() => setAkcia(akcia === 'cena' ? null : 'cena')}>
             Zmeniť cenu o %
           </Button>
-          <Button variant="secondary" aria-expanded={akcia === 'presun'} className={cx(akcia === 'presun' && 'bg-accent-soft text-accent-ink')} onClick={() => setAkcia(akcia === 'presun' ? null : 'presun')}>
+          <Button variant="secondary" aria-expanded={akcia === 'presun'} className={ROZBALENA} onClick={() => setAkcia(akcia === 'presun' ? null : 'presun')}>
             Presunúť do sekcie
           </Button>
           <Button variant="secondary" disabled={pracuje} onClick={() => void archivuj()}>

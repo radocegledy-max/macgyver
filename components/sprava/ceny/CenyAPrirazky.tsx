@@ -383,7 +383,7 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
               <tbody>
                 {dodavatelia.map((x) => (
                   <tr key={x.id} data-dodavatel={x.id} className={TABULKA.riadok}>
-                    <td className={cx(TABULKA.bunka, 'font-bold wrap-anywhere')}>{x.nazov}</td>
+                    <td className={cx(TABULKA.bunka, 'font-bold wrap-break-word')}>{x.nazov}</td>
                     <td className={cx(TABULKA.bunka, TABULKA.cislo, 'font-medium text-ink-2')}>{plural(x.pocetAktivnychPoloziek, 'položka', 'položky', 'položiek')}</td>
                     <td className={TABULKA.bunkaOvladaca}>
                       <PolePercentaVRiadku popis={`Rabat – ${x.nazov}`} hodnota={x.predvolenyRabat} zastupny="žiadny" onUloz={(t) => uloz(x, t)} />

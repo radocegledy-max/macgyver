@@ -200,7 +200,7 @@ function RiadokDodavatela({ d, onOtvor }: { d: Dodavatel; onOtvor: () => void })
     <tr data-dodavatel={d.nazov} data-aktivny={d.aktivny ? 'ano' : 'nie'} className={cx(TABULKA.riadok, TABULKA.aktivny)}>
       <td className={TABULKA.bunkaOvladaca}>
         <button type="button" onClick={onOtvor} aria-haspopup="dialog" className={cx(RIADOK_CIN, 'flex min-h-11 w-full min-w-0 flex-col justify-center')}>
-          <span className={cx('block text-[15px] font-bold leading-snug [overflow-wrap:anywhere]', d.aktivny ? 'text-ink' : 'text-ink-2')}>{d.nazov}</span>
+          <span className={cx('block text-[15px] font-bold leading-snug wrap-break-word', d.aktivny ? 'text-ink' : 'text-ink-2')}>{d.nazov}</span>
           {d.ico && <span className="block text-[13px] font-medium text-ink-2 num">IČO {d.ico}</span>}
         </button>
         {!d.aktivny && (
