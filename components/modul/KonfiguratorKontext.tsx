@@ -427,7 +427,8 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       nastavZostavu(z.id)
     } else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
     else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
-    else dalsiaBezCeny({ odZaciatku: z.odZaciatku })
+    else if (z.druh === 'bezCeny') dalsiaBezCeny({ odZaciatku: z.odZaciatku })
+    // `vyskyt` (dynamický konfigurátor) obsluhuje jeho obrazovka – tabuľkové skladanie ho ignoruje
   })
   useEffect(() => {
     const odhlas = registrujModul(kod, (z) => spracuj(z))

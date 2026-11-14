@@ -14,8 +14,10 @@ import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import type { StavVerzie, StavZakazky } from '@/lib/db/typy'
 import type { MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import { TRASY } from '@/lib/moduly'
 import { citajVolbu, COOKIE_AKTIVNEJ, zistiAktivnu } from './jadro/aktivna'
+import { aktivneDefinicieDb, nacitajDefinicie } from './jadro/definicie'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { nacitajVerziu } from './jadro/riadky'
 
@@ -56,6 +58,13 @@ export type AktivnyRozpocet = {
    * `vypocitajZakazku(rozpocet, { minimalnaPrirazka })`, obchod `vytvorObchod(…, { minimalnaPrirazka })`.
    */
   minimalnaPrirazka: MinimalnaPrirazka
+  /**
+   * Definície dynamických konfigurátorov podľa id revízie: revízie pripnuté v moduloch verzie a aktívne revízie zo
+   * Správy. Potrebuje ich zosúladenie na klientovi (`operacieKonfiguratora`) pri zmene volieb aj miestností.
+   */
+  definicie: Record<string, DefiniciaKonfiguratora>
+  /** Aktívna revízia definície podľa kódu modulu (`nastavenie_modulu.definicia_id`); modul bez definície tu nie je. */
+  aktivneDefinicie: Record<string, string>
 }
 
 const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
@@ -63,8 +72,14 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
   const volba = citajVolbu((await cookies()).get(COOKIE_AKTIVNEJ)?.value)
   const aktivna = await zistiAktivnu(db(), volba)
   if (!aktivna) return null
-  const [nacitana, minimalnaPrirazka] = await Promise.all([nacitajVerziu(db(), aktivna.verzia.id), minimalnaPrirazkaDb(db())])
+  const [nacitana, minimalnaPrirazka, aktivneDefinicie] = await Promise.all([
+    nacitajVerziu(db(), aktivna.verzia.id),
+    minimalnaPrirazkaDb(db()),
+    aktivneDefinicieDb(db()),
+  ])
   if (!nacitana) return null
+  const idDefinicii = [...new Set([...nacitana.rozpocet.moduly.flatMap((m) => (m.konfig ? [m.konfig.definiciaId] : [])), ...Object.values(aktivneDefinicie)])]
+  const definicie = await nacitajDefinicie(db(), idDefinicii)
   const { verzia } = nacitana
   const uzamknuta = verzia.uzamknutaKedy !== null
   const posledna = verzia.cislo >= aktivna.cisloPoslednej
@@ -92,6 +107,8 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
     // staršia verzia je iba na prezretie – zmeny sa robia v poslednej (ukladanie ju odmietne tiež)
     smieUpravovat: !uzamknuta && posledna && (await smieUpravovat(pouzivatel)),
     minimalnaPrirazka,
+    definicie,
+    aktivneDefinicie,
   }
 })
 

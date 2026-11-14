@@ -619,7 +619,7 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
 
       // strážca dynamického konfigurátora (§5.3): generované riadky presne podľa generátora, povolené prechody revízie
       const potrebne = potrebneNaOverenie(stav.rozpocet, aplikovane.rozpocet)
-      if (potrebne.definicie.length > 0 || potrebne.aktivneModuly.length > 0) {
+      if (potrebne.kontrola) {
         const definicie = await nacitajDefinicie(tx, potrebne.definicie)
         const aktivne = await aktivneDefinicieDb(tx, potrebne.aktivneModuly)
         const chybaStrazcu = overGenerovaneRiadky(stav.rozpocet, aplikovane.rozpocet, definicie, aktivne)

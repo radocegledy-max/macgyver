@@ -501,3 +501,25 @@ export type VysledokGenerovania = {
   vyskyty: Record<string, VysledokVyskytu>
   chyby: ChybaGenerovania[]
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Šablóna miestností (Správa) – čipy v kroku 2 a v páse miestností konfigurátora
+// ---------------------------------------------------------------------------------------------------------------
+
+export type SablonaMiestnosti = {
+  id: string
+  kod: string
+  nazov: string
+  poradie: number
+  /** predvolená dĺžka a šírka v m; null = bez rozmeru */
+  dlzka: Cislo | null
+  sirka: Cislo | null
+  dvere: number
+  okna: number
+  znacky: string[]
+  /** nová prázdna zákazka dostane túto miestnosť */
+  vNovejZakazke: boolean
+}
+
+/** Položka cenníka, na ktorú definícia odkazuje (názov a MJ pre rozhranie a odkaz „Upraviť v cenníku“). */
+export type PolozkaDefinicie = { nazov: string; mj: string; aktivna: boolean }

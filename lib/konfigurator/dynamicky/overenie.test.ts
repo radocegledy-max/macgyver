@@ -34,8 +34,8 @@ const hl = r1.moduly[0]!.polozky[0]!
 describe('strážca generovaných riadkov', () => {
   it('úplná dávka zo zosúladenia prejde; čo treba načítať', () => {
     expect(over(r0, prvy)).toBeNull()
-    expect(potrebneNaOverenie(r0, r1)).toEqual({ definicie: [DEFINICIA_01_ID], aktivneModuly: ['stavba-praca'] })
-    expect(potrebneNaOverenie(r1, r1)).toEqual({ definicie: [], aktivneModuly: [] })
+    expect(potrebneNaOverenie(r0, r1)).toEqual({ kontrola: true, definicie: [DEFINICIA_01_ID], aktivneModuly: ['stavba-praca'] })
+    expect(potrebneNaOverenie(r1, r1)).toEqual({ kontrola: false, definicie: [], aktivneModuly: [] })
     const zmena = operacieKonfiguratora(r1, DEF, { modul: 'stavba-praca', konfig: konfig({ dlazba: [vyskyt('d1', { miestnosti: ['m5'] })] }) }, noveId)
     expect(over(r1, zmena)).toBeNull()
     expect(over(r1, operacieKonfiguratora(r1, DEF, { miestnosti: [{ typ: 'miestnost.uprav', kod: 'm5', zmeny: { sirka: '2' } }] }, noveId))).toBeNull()

@@ -23,6 +23,7 @@ import type { Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { norm } from '@/lib/kalkulacia'
 import type { ZaznamAuditu } from './audit'
+import { POPIS_PRIKLADU_CENY } from './definicie'
 import {
   definiciaStavbaPraca,
   KOD_MODULU_01,
@@ -35,7 +36,7 @@ import {
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from './zakazky'
 
 /** Popis ceny „príklad“ – rozhranie podľa neho ukáže štítok „príklad – overte“, kým Admin nezadá novú cenu. */
-export const POPIS_PRIKLADU = 'Príklad z ukážky konfigurátora – overte'
+export const POPIS_PRIKLADU = POPIS_PRIKLADU_CENY
 
 export type VysledokDefinicii = {
   /** založená revízia 1 definície 01 */

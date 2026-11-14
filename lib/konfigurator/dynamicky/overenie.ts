@@ -50,15 +50,19 @@ function naKontrolu(stary: Rozpocet, novy: Rozpocet): Kontrola[] {
   return out
 }
 
-/** Čo musí server načítať pred overením: revízie definícií a aktívne revízie modulov (pri prvom kliku). */
-export function potrebneNaOverenie(stary: Rozpocet, novy: Rozpocet): { definicie: Uuid[]; aktivneModuly: string[] } {
+/**
+ * Čo musí server pred overením načítať: revízie definícií a aktívne revízie modulov (pri prvom kliku); `kontrola` =
+ * dávka sa dotkla volieb, miestností pri moduloch s voľbami alebo generovaných riadkov (inak strážcu netreba volať).
+ */
+export function potrebneNaOverenie(stary: Rozpocet, novy: Rozpocet): { kontrola: boolean; definicie: Uuid[]; aktivneModuly: string[] } {
   const definicie = new Set<Uuid>()
   const aktivneModuly: string[] = []
-  for (const k of naKontrolu(stary, novy)) {
+  const moduly = naKontrolu(stary, novy)
+  for (const k of moduly) {
     if (k.modul.konfig) definicie.add(k.modul.konfig.definiciaId)
     if (k.prechod && !k.stary?.konfig && k.modul.konfig) aktivneModuly.push(k.modul.kod)
   }
-  return { definicie: [...definicie].sort(), aktivneModuly }
+  return { kontrola: moduly.length > 0, definicie: [...definicie].sort(), aktivneModuly }
 }
 
 /** Overí dávku (stav pred a po `aplikujDavku`); null = v poriadku, inak hláška pre používateľa. */

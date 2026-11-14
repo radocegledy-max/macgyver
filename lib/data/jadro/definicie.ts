@@ -3,11 +3,16 @@
  * (`nastavenie_modulu.definicia_id`). Bez kontroly oprávnení – volá ich strážca v `ulozDavkuDb`, čítanie pre stránky
  * (lib/data/konfigurator.ts, lib/data/rozpocet.ts), seed a testy.
  */
-import { inArray, isNotNull } from 'drizzle-orm'
+import { asc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { aktualnaCena, dnesnyDatum } from '@/lib/cennik/cena'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { konfiguratorDefinicia, nastavenieModulu } from '@/lib/db/schema'
-import type { DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import { katalogCena, katalogPolozka, konfiguratorDefinicia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
+import type { DefiniciaKonfiguratora, PolozkaDefinicie, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { definiciaSchema } from '@/lib/konfigurator/dynamicky/definicia'
+import { kanonickeN } from './prevod'
+
+/** Popis ceny „príklad“ zo seedu (`definicie-seed.ts`) – podľa neho rozhranie ukáže štítok „príklad – overte“. */
+export const POPIS_PRIKLADU_CENY = 'Príklad z ukážky konfigurátora – overte'
 
 /** Načítaná revízia: dokument (prešiel schémou) a údaje riadku. */
 export type ReviziaDefinicie = {
@@ -51,4 +56,59 @@ export async function aktivneDefinicieDb(tx: DbAleboTransakcia, kody?: readonly 
     .from(nastavenieModulu)
     .where(kody ? inArray(nastavenieModulu.modulKod, [...kody]) : isNotNull(nastavenieModulu.definiciaId))
   return Object.fromEntries(riadky.filter((r) => r.definiciaId !== null).map((r) => [r.modulKod, r.definiciaId as Uuid]))
+}
+
+/**
+ * Aktuálne ceny položiek cenníka ako snímka pre voľby (`SnimkaCeny`): posledná platná cena k dátumu; „príklad“ = cena
+ * zo seedu (zdroj `rucne` s popisom príkladu), kým Admin nezadá novú. Položka bez ceny má všetko null.
+ */
+export async function cenyKatalogovDb(
+  tx: DbAleboTransakcia,
+  ids: readonly string[],
+  datum: string = dnesnyDatum(),
+): Promise<{ ceny: Record<Uuid, SnimkaCeny>; polozky: Record<Uuid, PolozkaDefinicie> }> {
+  if (ids.length === 0) return { ceny: {}, polozky: {} }
+  const polozky = await tx
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, aktivna: katalogPolozka.aktivna })
+    .from(katalogPolozka)
+    .where(inArray(katalogPolozka.id, [...ids]))
+  const ceny = await tx
+    .select()
+    .from(katalogCena)
+    .where(inArray(katalogCena.katalogPolozkaId, [...ids]))
+  const podla = new Map<string, typeof ceny>()
+  for (const c of ceny) podla.set(c.katalogPolozkaId, [...(podla.get(c.katalogPolozkaId) ?? []), c])
+  const out: Record<Uuid, SnimkaCeny> = {}
+  for (const p of polozky) {
+    const c = aktualnaCena((podla.get(p.id) ?? []).map((x) => ({ ...x, vytvorene: x.vytvorene.toISOString() })), datum)
+    out[p.id] = {
+      nakupMj: kanonickeN(c?.nakupMj ?? null),
+      cennikovaCena: kanonickeN(c?.cennikovaCena ?? null),
+      rabat: kanonickeN(c?.rabat ?? null),
+      platnostOd: c?.platnostOd ?? null,
+      priklad: c?.zdroj === 'rucne' && c.zdrojPopis === POPIS_PRIKLADU_CENY,
+    }
+  }
+  return { ceny: out, polozky: Object.fromEntries(polozky.map((p) => [p.id, { nazov: p.nazov, mj: p.mj, aktivna: p.aktivna }])) }
+}
+
+/** Aktívne šablóny miestností v poradí (čipy v kroku 2 a v konfigurátore). */
+export async function sablonaMiestnostiDb(tx: DbAleboTransakcia): Promise<SablonaMiestnosti[]> {
+  const riadky = await tx
+    .select()
+    .from(sablonaMiestnosti)
+    .where(eq(sablonaMiestnosti.aktivna, true))
+    .orderBy(asc(sablonaMiestnosti.poradie), sql`${sablonaMiestnosti.nazov} collate "sk-x-icu"`, asc(sablonaMiestnosti.kod))
+  return riadky.map((r) => ({
+    id: r.id,
+    kod: r.kod,
+    nazov: r.nazov,
+    poradie: r.poradie,
+    dlzka: kanonickeN(r.dlzka),
+    sirka: kanonickeN(r.sirka),
+    dvere: r.dvere,
+    okna: r.okna,
+    znacky: [...r.znacky],
+    vNovejZakazke: r.vNovejZakazke,
+  }))
 }
