@@ -7,7 +7,39 @@
  */
 import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
 import { eur, fpr, fq, mjL, NB, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia'
+import { CHYBA_GENEROVANEHO } from './dynamicky/overenie'
 import { udajePolozky, type UdajPolozky } from './udaje'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Generovaný riadok dynamického konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §4.2, §6.5, rozhodnutie 8)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Riadok vzniká z voľby dynamického konfigurátora (`konfigKluc`) – meniť sa dá iba voľbou. */
+export function jeGenerovany(p: Pick<Polozka, 'konfigKluc'>): boolean {
+  return p.konfigKluc !== null
+}
+
+/**
+ * Tichá hláška, keď klávesnica alebo vloženie zo schránky preskočí generovaný riadok – tá istá veta, akou strážca na
+ * serveri odmietne zmenu generovaného riadku (`CHYBA_GENEROVANEHO`).
+ */
+export const HLASKA_GENEROVANEHO = CHYBA_GENEROVANEHO
+
+/**
+ * Kľúče buniek (`zapisBunku`), ktoré sa pri generovanom riadku smú písať (rozhodnutie 8): výkres a interná poznámka.
+ * Poznámka pre klienta sa zapisuje cez `polozka.uprav { poznamka }` (pole `pk:` v detaile riadku).
+ */
+const UPRAVITELNE_GENEROVANEHO: ReadonlySet<string> = new Set(['vy', 'nt', 'pk'])
+
+/**
+ * Smie sa bunka s kľúčom `typ:id` riadku `p` písať? Ručný riadok áno (všetky polia ako doteraz), generovaný iba výkres,
+ * poznámka pre klienta a interná poznámka – ostatné určuje generátor (`POLIA_GENEROVANE`).
+ */
+export function bunkaUpravitelna(p: Pick<Polozka, 'konfigKluc'>, kluc: string): boolean {
+  if (!jeGenerovany(p)) return true
+  const i = kluc.indexOf(':')
+  return UPRAVITELNE_GENEROVANEHO.has(i < 0 ? kluc : kluc.slice(0, i))
+}
 
 export type DruhStitku =
   | 'vazba'
@@ -20,6 +52,10 @@ export type DruhStitku =
   | 'zapocitat'
   | 'bezCeny'
   | 'doplnitCenu'
+  /** generovaný riadok: štítok „z konfigurátora“ */
+  | 'zKonfiguratora'
+  /** generovaný riadok: „Upraviť v konfigurátore“ (bez práva meniť „Zobraziť v konfigurátore“) – skok na výskyt */
+  | 'vKonfiguratore'
 
 export type Stitok = {
   druh: DruhStitku
@@ -41,6 +77,10 @@ const TLACIDLO_CENY = 'inline-flex min-h-11 items-center rounded-xl bg-card px-3
 /**
  * Štítky a akcie pod názvom položky v poradí dizajnu. `upravy` = false (iba na čítanie) → bez tlačidiel.
  * `nazovVymery(kod)` = názov výmery na obrazovke („Plocha stien“).
+ *
+ * Generovaný riadok (`konfigKluc`) má na začiatku štítok „z konfigurátora“ a namiesto akcií riadku (vrátiť väzbu,
+ * započítať, Doplniť cenu) jediné tlačidlo „Upraviť v konfigurátore“ – skok na výskyt (pri riadku bez ceny do poľa
+ * ceny). Je to iba presun, preto ho má aj rola bez práva meniť („Zobraziť v konfigurátore“).
  */
 export function stitkyRiadku(
   p: Polozka,
@@ -52,6 +92,13 @@ export function stitkyRiadku(
   const stitok = (druh: DruhStitku, text: string, trieda: string) => out.push({ druh, text, tlacidlo: false, trieda })
   const tlacidlo = (druh: DruhStitku, text: string, trieda: string) => {
     if (upravy) out.push({ druh, text, tlacidlo: true, trieda })
+  }
+  if (jeGenerovany(p)) {
+    stitok('zKonfiguratora', 'z konfigurátora', CHIP_AKCENT)
+    if (p.rezim === 'fixed') stitok('pevnaCena', 'pevná predajná cena', CHIP_NEUTRALNY)
+    if (v.bezCeny) stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn-soft text-warn-ink')
+    out.push({ druh: 'vKonfiguratore', text: upravy ? 'Upraviť v konfigurátore' : 'Zobraziť v konfigurátore', tlacidlo: true, trieda: v.bezCeny ? TLACIDLO_CENY : TLACIDLO_VAZBY })
+    return out
   }
   if (p.vazba !== null && v.naviazana) stitok('vazba', '↔ ' + nazovVymery(p.vazba), CHIP_AKCENT)
   if (p.vazba !== null && p.vazbaPrerusena) {
@@ -88,7 +135,15 @@ export type VzhladRiadku = {
   nakupVypocitany: boolean
   /** hodnota „Spolu“ sa nezapočítava (mimo súčtu) */
   spoluMimoSuctu: boolean
+  /** generovaný riadok – množstvo a ceny sú iba text (`HODNOTA_BUNKY`), nie polia; mení ich voľba v konfigurátore */
+  generovany: boolean
 }
+
+/**
+ * Hodnota bunky generovaného riadku (Vzhľad B: rovnaká výška, písmo a zarovnanie ako pole bunky, bez rámika a plochy –
+ * nedá sa doň písať; klávesnica ju v mriežke preskočí).
+ */
+export const HODNOTA_BUNKY = 'flex h-11 min-w-0 items-center justify-end px-2.5 text-[14px] font-semibold num'
 
 /**
  * Triedy riadku Tabuľky a jeho buniek (Vzhľad B): polia na písanie biele s rámikom; naviazané množstvo akcentovou
@@ -103,6 +158,7 @@ export function vzhladRiadku(p: Polozka, v: VysledokPolozky, zvyrazneny: boolean
     predaj: BUNKA + (p.rezim === 'inherit' ? 'bg-transparent ring-1 ring-inset ring-line' : POLE + ' font-bold'),
     nakupVypocitany: p.rezim === 'list',
     spoluMimoSuctu: !p.zapocitana,
+    generovany: jeGenerovany(p),
   }
 }
 

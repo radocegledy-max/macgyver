@@ -63,3 +63,22 @@ export function kurzorPola(pole: { value: string; selectionStart: number | null;
   const koniec = pole.selectionEnd ?? pole.value.length
   return { naZaciatku: zaciatok === 0, naKonci: koniec === pole.value.length, uprava }
 }
+
+/** Najviac toľko riadkov za sebou sa pri posune hore / dole preskočí (generované riadky bez polí). */
+export const POKUSY_RIADKA = 400
+
+/**
+ * Riadok, kam má ísť focus pri posune hore / dole (Enter, ↓, ↑), keď mriežka obsahuje riadky bez polí (generované
+ * riadky dynamického konfigurátora – mení ich voľba, nie bunka): od `riadok` v smere `smer` preskočí riadky, pre
+ * ktoré `preskocit` vráti true. `preskocene` = koľko riadkov sa preskočilo (rozhranie potom ukáže tichú hlášku).
+ * Riadok mimo mriežky (pod posledným, nad prvým) vráti tak, ako je – `cielPosunu` ho nenájde a focus ostane.
+ */
+export function preskocRiadky(riadok: number, smer: 1 | -1, preskocit: (riadok: number) => boolean): { riadok: number; preskocene: number } {
+  let r = riadok
+  let preskocene = 0
+  while (r >= 0 && preskocene < POKUSY_RIADKA && preskocit(r)) {
+    r += smer
+    preskocene++
+  }
+  return { riadok: r, preskocene }
+}

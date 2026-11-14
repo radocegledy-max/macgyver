@@ -8,15 +8,17 @@ import { Icon } from '@/components/ui/Icon'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokPolozky } from '@/lib/kalkulacia'
 import { jednotkaNovejVymery } from '@/lib/cennik/polozka'
 import { moznostiVazby, sekcieNaPresun, upozornenieMj } from '@/lib/konfigurator/detail'
-import { infoVazby } from '@/lib/konfigurator/riadok'
+import { infoVazby, jeGenerovany, ukazovateleDetailu } from '@/lib/konfigurator/riadok'
+import { cisloKonfiguratora } from '@/lib/konfigurator/skladanie'
 import { popisPola, upravitelnePolia, type PoleUdaja } from '@/lib/konfigurator/udaje'
 import { TRASY } from '@/lib/moduly'
-import { nastavVazbuPolozky, odstranPolozku, presunPolozku, upravUdajPolozky } from '@/lib/operacie'
+import { nastavVazbuPolozky, odstranPolozku, presunPolozku, upravPolozku, upravUdajPolozky } from '@/lib/operacie'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 import { oznamCitacke } from './oznamenie'
 import { Pole, PoleTextu } from './Pole'
 import { PriceModeEditor } from './PriceModeEditor'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
+import { useSkokNaCiel } from './useSkokNaCiel'
 import { useDataVyberu } from './vyber/DataVyberu'
 
 const TEXTOVE_POLE = 'mt-1 h-11 w-full rounded-xl bg-card px-3 text-[14px] ramik-pola read-only:bg-card-2 read-only:shadow-none'
@@ -37,6 +39,8 @@ function ObalVyberu({ children }: { children: ReactNode }) {
   )
 }
 const POPIS = 'block text-[13px] font-bold text-ink'
+/** najdlhšia poznámka (ako v schéme položky) */
+const MAX_POZNAMKY = 4000
 /** rýchle prepínanie väzby (šípky v zatvorenom výbere) = jeden krok Späť */
 const ZNACKA_VAZBY = 'vazba:'
 
@@ -71,8 +75,67 @@ export type ItemDetailProps = {
  *   Výmery zákazky; pri nesúlade MJ tiché upozornenie (R28); veta o väzbe ostáva;
  * - riadok akcií (R58, iba s právom meniť): „Presunúť do sekcie“ (výber + tlačidlo – výber sám nič nepresúva, šípky
  *   v zatvorenom výbere by inak presúvali položku pri každom stlačení) a „Odstrániť položku“ (tvar „Odstrániť výmeru“).
+ *
+ * Generovaný riadok dynamického konfigurátora má vlastný detail (`DetailGenerovaneho`).
  */
-export function ItemDetail({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVymery, poOdstraneni, rozlozenie = 'riadok' }: ItemDetailProps) {
+export function ItemDetail(props: ItemDetailProps) {
+  return jeGenerovany(props.polozka) ? <DetailGenerovaneho polozka={props.polozka} vysledok={props.vysledok} /> : <DetailPolozky {...props} />
+}
+
+/**
+ * Detail generovaného riadku (docs/KONFIGURATOR-DYNAMICKY.md §6.5, rozhodnutie 8): názov, množstvo a cenu určuje voľba
+ * v konfigurátore – vľavo veta o pôvode a „Upraviť v konfigurátore“ (skok na výskyt; so zapnutými internými údajmi aj
+ * prirážka, marža a zisk z enginu), vpravo iba polia, ktoré sa ku generovanému riadku smú písať: Výkres, Poznámka pre
+ * klienta (ide do ponuky pod riadok) a Interná poznámka. Režim ceny, dodávateľ, údaje, väzba, presun a odstránenie
+ * nie sú – riadok vzniká a zaniká s voľbou. Poznámky a výkres zosúladenie nemení, prežijú zmenu voľby.
+ */
+function DetailGenerovaneho({ polozka: p, vysledok }: Pick<ItemDetailProps, 'polozka' | 'vysledok'>) {
+  const obchod = useObchod()
+  const { kod, katalog, upravy, zapis, vykonaj, interne } = useKonfigurator()
+  const skocNaCiel = useSkokNaCiel()
+  const ukazovatele = ukazovateleDetailu(vysledok)
+  const poznamka = (popis: string, kluc: string, hodnota: string, uloz: (t: string) => void) => (
+    <label className="block md:col-span-2">
+      <span className={POPIS}>{popis}</span>
+      <PoleTextu kluc={`${kluc}:${p.id}`} hodnota={hodnota} readOnly={!upravy} placeholder="—" maxLength={MAX_POZNAMKY} rows={2} onPotvrd={uloz} className={VIACRIADKOVE_POLE} />
+    </label>
+  )
+  return (
+    <div data-detail data-generovany="" className="mt-2 mb-1 rounded-card border border-line bg-card p-4">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+        <div className="min-w-0">
+          <p className={POPIS}>Z konfigurátora</p>
+          <p className="mt-1 text-[13px] text-ink-2">
+            Riadok vzniká z voľby konfigurátora {cisloKonfiguratora(katalog.cislo)} {katalog.nazov}. Názov, množstvo a cenu zmeníte voľbou v konfigurátore,
+            tu dopíšete výkres a poznámky.
+          </p>
+          <Button variant="secondary" size="md" className="mt-3" data-rz="detail-v-konfiguratore" onClick={() => skocNaCiel(p.id, vysledok.bezCeny ? { pole: 'cena' } : {})}>
+            {upravy ? 'Upraviť v konfigurátore' : 'Zobraziť v konfigurátore'}
+          </Button>
+          {interne && (
+            <p className="mt-3 text-[13px] text-ink-2 num">
+              prirážka <span className="font-bold text-ink">{ukazovatele.prirazka}</span> · marža <span className="font-bold text-ink">{ukazovatele.marza}</span> · zisk{' '}
+              <span className="font-bold text-ink">{ukazovatele.zisk}</span>
+            </p>
+          )}
+        </div>
+        <div className="grid min-w-0 content-start gap-3 md:grid-cols-2">
+          <label className="block">
+            <span className={POPIS}>Výkres</span>
+            <Pole kluc={`vy:${p.id}`} hodnota={p.vykres} inputMode="text" readOnly={!upravy} placeholder="—" onPotvrd={(t) => zapis(`vy:${p.id}`, t)} className={TEXTOVE_POLE} />
+          </label>
+          <span aria-hidden="true" className="hidden md:block" />
+          {poznamka('Poznámka pre klienta', 'pk', p.poznamka, (t) =>
+            vykonaj(upravPolozku(obchod.stav().rozpocet, kod, p.id, { poznamka: t.trim().slice(0, MAX_POZNAMKY) })),
+          )}
+          {poznamka('Interná poznámka', 'nt', p.internaPoznamka, (t) => zapis(`nt:${p.id}`, t))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DetailPolozky({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVymery, poOdstraneni, rozlozenie = 'riadok' }: ItemDetailProps) {
   const obchod = useObchod()
   const { kod, upravy, zapis, vykonaj, nove, prepniDetail, skocNaPolozku, korenRef, interne } = useKonfigurator()
   const data = useDataVyberu()

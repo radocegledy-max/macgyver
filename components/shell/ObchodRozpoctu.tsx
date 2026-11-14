@@ -3,11 +3,13 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { rovnakeMinimum, type MinimalnaPrirazka } from '@/lib/kalkulacia'
+import type { KonfiguratoryZakazky } from '@/lib/konfigurator/ciel'
 import { polozkyModulovVPalete, type PolozkaModuluVPalete } from '@/lib/konfigurator/modul'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { plytkoRovnake, vytvorObchod, type PociatocnyStav } from '@/lib/store'
 import { ObchodProvider, useRozpocet, useVysledok } from '@/lib/store/react'
 import { ulozit } from '@/lib/store/transport'
+import { KonfiguratoryZakazkyProvider } from './KonfiguratoryZakazky'
 import { usePolozkyPalety } from './PaletaProvider'
 import { useNastavSumyShellu, useUdajeShellu } from './ShellProvider'
 import { cisloNaDveMiesta } from '@/lib/moduly'
@@ -22,6 +24,7 @@ import { cisloNaDveMiesta } from '@/lib/moduly'
  * - iný režim úprav tej istej verzie → `nahradStav` (inak sa neuložené zmeny nezahadzujú);
  * - živé súčty zákazky → mini súčty v lište (`useNastavSumyShellu`), pretočia sa po každej zmene;
  * - položky všetkých modulov v palete Ctrl K (od 2 znakov), výber otvorí modul a skočí na riadok (R52);
+ * - definície dynamických konfigurátorov zákazky (`konfiguratory`) pre skoky a paletu (`useKonfiguratoryZakazky`);
  * - minimálna prirážka z Nastavení a Správy (spoločná aj konfigurátorov) ide do enginu obchodu (upozornenie „prirážka
  *   pod minimom“); keď ju admin zmení, vznikne nový obchod s novou hodnotou (ako pri inej verzii) – porovnáva sa
  *   hodnota, nie objekt (každé obnovenie stránky pošle nový objekt).
@@ -29,17 +32,22 @@ import { cisloNaDveMiesta } from '@/lib/moduly'
 export function ObchodRozpoctu({
   pociatocny,
   minimalnaPrirazka = null,
+  konfiguratory = null,
   children,
 }: {
   pociatocny: PociatocnyStav | null
   minimalnaPrirazka?: MinimalnaPrirazka
+  /** definície dynamických konfigurátorov zákazky (`AktivnyRozpocet.definicie` a `aktivneDefinicie`) */
+  konfiguratory?: KonfiguratoryZakazky | null
   children: ReactNode
 }) {
   if (!pociatocny) return children
   return (
-    <Obchod pociatocny={pociatocny} minimalnaPrirazka={minimalnaPrirazka}>
-      {children}
-    </Obchod>
+    <KonfiguratoryZakazkyProvider hodnota={konfiguratory}>
+      <Obchod pociatocny={pociatocny} minimalnaPrirazka={minimalnaPrirazka}>
+        {children}
+      </Obchod>
+    </KonfiguratoryZakazkyProvider>
   )
 }
 
