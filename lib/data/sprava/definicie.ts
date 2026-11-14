@@ -34,7 +34,7 @@ import { definiciaSchema, katalogyDefinicie, mjDefinicie, overDefiniciu } from '
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { MODULY } from '@/lib/moduly'
 import { chybaEditora, textChyby } from '@/lib/sprava/definicia/chyby'
-import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
+import { nahladNazvu, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
 import { idZNazvu, miestoDlazdice, nahradDlazdicu, nahradParameter, novaDlazdica, pridajDlazdicu, pridajVolbu, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import type { Zmenene } from '@/lib/sprava/typy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
@@ -439,7 +439,7 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
       const pasmo = volba.katalog === null && p.pravidlo && volba.rozmer ? (pasmoPravidla(p.pravidlo, volba.rozmer)?.katalog ?? null) : null
       const katalog = volba.katalog ?? pasmo
       if (katalog) return { definiciaId: null, revizia: null, katalogPolozkaId: katalog, novaPolozka: false, cenaId: await novaCena(katalog, c), sprava: ULOZENE }
-      const nova = await novaPolozka(nazovPolozky(def, dl, p.id, volba.id), dl.mj, sekcia, c)
+      const nova = await novaPolozka(nazovPolozkyVolby(dl, def.texty, p.id, volba.id), dl.mj, sekcia, c)
       const upravena = nahradParameter(dl, { ...p, volby: p.volby.map((v) => (v.id === volba.id ? { ...v, katalog: nova.id } : v)) })
       return ulozDef(nahradDlazdicu(def, upravena), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
     }
@@ -474,7 +474,7 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     if (p.typ === 'cena') {
       if (vstup.predajMj !== null) {
         const docasny = pridajVolbu(p, { ...zaklad, katalog: null, rozmer: vstup.rozmer } satisfies VolbaCeny)
-        const nova = await novaPolozka(nazovPolozky(def, nahradParameter(dl, docasny), p.id, id), dl.mj, dl.sekcia ?? miesto.krok.sekcia, zaznam(vstup.predajMj, vstup.nakupMj))
+        const nova = await novaPolozka(nazovPolozkyVolby(nahradParameter(dl, docasny), def.texty, p.id, id), dl.mj, dl.sekcia ?? miesto.krok.sekcia, zaznam(vstup.predajMj, vstup.nakupMj))
         katalog = nova.id
         cenaId = nova.cenaId
       }
@@ -518,12 +518,4 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     nazovRiadku: miestnosti ? [nazov, { miestnosti: true }] : [nazov],
   }
   return ulozDef(pridajDlazdicu(def, krok.id, 'dlazdice', dl), { katalogPolozkaId: katalog, novaPolozka: nova, cenaId })
-}
-
-/** Názov novej položky cenníka pre voľbu: názov riadku dlaždice s touto voľbou bez miestností („Pokládka dlažby 90 × 90 cm“). */
-function nazovPolozky(def: DefiniciaKonfiguratora, dl: Dlazdica, parameter: Id, volba: Id): string {
-  const nazov = nahladNazvu(dl.nazovRiadku, { ...dl, mnozstvo: dl.mnozstvo.druh === 'miestnosti' ? { druh: 'kusy', predvolene: '1' } : dl.mnozstvo }, def.texty, { [parameter]: volba })
-  const v = dl.parametre.find((p) => p.id === parameter)
-  const text = v && 'volby' in v ? (v.volby as { id: string; nazov: string }[]).find((x) => x.id === volba)?.nazov : undefined
-  return nazov || `${dl.nazov} ${text ?? ''}`.trim()
 }

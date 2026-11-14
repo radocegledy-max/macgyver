@@ -49,12 +49,15 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
             const n = nahlady[r.id] as NahladStartu
             return (
               <li key={r.id} className="relative" data-start={r.nazov}>
-                <button type="button" aria-haspopup="dialog" aria-label={`Upraviť rýchly štart ${r.nazov}`} onClick={() => onOtvor(r.id)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-line bg-card py-3 pl-3.5 pr-14 text-left transition-colors duration-150 hover:border-accent">
+                <button type="button" aria-haspopup="dialog" onClick={() => onOtvor(r.id)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-line bg-card py-3 pl-3.5 pr-14 text-left transition-colors duration-150 hover:border-accent">
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
                     <IkonaDlazdice ikona={r.ikona} size={20} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-bold leading-tight text-ink">{r.nazov}</span>
+                    <span className="block text-[15px] font-bold leading-tight text-ink">
+                      <span className="sr-only">Upraviť rýchly štart </span>
+                      {r.nazov}
+                    </span>
                     <span className="mt-0.5 block text-sm font-medium text-ink-2 num" data-rz="nahlad-startu">
                       {textNahladu(n)}
                       {n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}

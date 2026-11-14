@@ -12,14 +12,17 @@ import { IkonaDlazdice } from './prvky'
 const KARTA = 'flex min-h-[78px] w-full items-center gap-3.5 rounded-card border border-line bg-card px-4 py-3.5 text-left'
 
 /** Obsah karty: ikona, názov, cena („od 60,00 € / m²“), štítok príklad. */
-function Obsah({ dl, cena, vpravo }: { dl: Pick<Dlazdica, 'nazov' | 'ikona'>; cena: CenaNahladu | null; vpravo: ReactNode }) {
+function Obsah({ dl, cena, vpravo, predpona }: { dl: Pick<Dlazdica, 'nazov' | 'ikona'>; cena: CenaNahladu | null; vpravo: ReactNode; predpona?: string }) {
   return (
     <>
       <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
         <IkonaDlazdice ikona={dl.ikona} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold text-ink [overflow-wrap:anywhere]">{dl.nazov}</span>
+        <span className="block text-[15px] font-bold text-ink [overflow-wrap:anywhere]">
+          {predpona && <span className="sr-only">{predpona} </span>}
+          {dl.nazov}
+        </span>
         {cena && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-ink-2 num" data-rz="cena-dlazdice">
             {cena.text}
@@ -33,15 +36,14 @@ function Obsah({ dl, cena, vpravo }: { dl: Pick<Dlazdica, 'nazov' | 'ikona'>; ce
 }
 
 /**
- * Karta dlaždice v editore Správy – vyzerá ako dlaždica v zákazke (náhľad). Klik otvorí panel dlaždice; tlačidlo má
- * prístupný názov „Upraviť dlaždicu Dlažba“.
+ * Karta dlaždice v editore Správy – vyzerá ako dlaždica v zákazke (náhľad). Klik otvorí panel dlaždice; prístupný
+ * názov je obsah karty so skrytou predponou („Upraviť dlaždicu Dlažba od 38,00 € / m²“ – viditeľný text je v názve).
  */
 export function KartaDlazdice({ dl, cena, onUprav, sPonukou = false }: { dl: Dlazdica; cena: CenaNahladu; onUprav: () => void; sPonukou?: boolean }) {
   return (
     <button
       type="button"
       aria-haspopup="dialog"
-      aria-label={`Upraviť dlaždicu ${dl.nazov}`}
       onClick={onUprav}
       data-dlazdica={dl.nazov}
       className={cx(KARTA, 'transition-colors duration-150 hover:border-accent', sPonukou && 'pr-14')}
@@ -49,6 +51,7 @@ export function KartaDlazdice({ dl, cena, onUprav, sPonukou = false }: { dl: Dla
       <Obsah
         dl={dl}
         cena={cena}
+        predpona="Upraviť dlaždicu"
         vpravo={
           !sPonukou && (
             <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-line text-ink-2">

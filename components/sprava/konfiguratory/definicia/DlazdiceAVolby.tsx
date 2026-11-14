@@ -332,7 +332,7 @@ function MriezkaDlazdic({
   async function posun(dl: Dlazdica, smer: -1 | 1) {
     const novy = posunDlazdicu(def, dl.id, smer)
     if (!novy) return
-    nastavFokus(`[data-dlazdica-id="${dl.id}"] button[aria-label^="Upraviť dlaždicu"]`)
+    nastavFokus(`[data-dlazdica-id="${dl.id}"] > button`)
     setDefinicia(novy)
     const v = await uloz(novy, { oznam: `Dlaždica „${dl.nazov}“ je ${smer < 0 ? 'vyššie' : 'nižšie'}.` })
     if (!v.ok) setDefinicia(def)

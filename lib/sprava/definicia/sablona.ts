@@ -101,3 +101,15 @@ export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinici
     rozmer: dl.mnozstvo.druh === 'rozmer' ? { dlzka: dl.mnozstvo.dlzka, vyska: '2.6' } : null,
   }).trim()
 }
+
+/**
+ * Názov novej položky cenníka pre voľbu: názov riadku dlaždice s touto voľbou bez miestností („Pokládka dlažby
+ * 90 × 90 cm“) – asistent hľadá súvislosti podľa začiatku názvu; prázdny → „Dlažba 90 × 90“.
+ */
+export function nazovPolozkyVolby(dl: Dlazdica, texty: TextyDefinicie, parameter: Id, volba: Id): string {
+  const bezMiestnosti: Dlazdica = { ...dl, mnozstvo: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' ? { druh: 'kusy', predvolene: '1' } : dl.mnozstvo }
+  const nazov = nahladNazvu(dl.nazovRiadku, bezMiestnosti, texty, { [parameter]: volba })
+  const p = dl.parametre.find((x) => x.id === parameter)
+  const v = p && 'volby' in p ? (p.volby as { id: string; nazov: string }[]).find((x) => x.id === volba) : undefined
+  return nazov || `${dl.nazov} ${v?.nazov ?? ''}`.trim()
+}

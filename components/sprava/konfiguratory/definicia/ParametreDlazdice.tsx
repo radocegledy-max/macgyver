@@ -15,6 +15,7 @@ import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { Blok, PoleCisla, PoleZnaciek, RozbalovaciRiadok, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { textCenyPolozky, VyberPolozky } from './VyberPolozky'
+import { nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
 import { zname } from './ZakladDlazdice'
 
 type Volba = ParameterSVolbami['volby'][number]
@@ -219,7 +220,7 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
                 }}
               />
             </div>
-            {p.typ === 'cena' && <VolbaCenyPolia v={v as VolbaCeny} pravidlo={p.pravidlo} onZmen={(x) => zmenVolbu(i, x)} nova={{ nazov: `${dl.nazov} ${v.nazov}`, mj: dl.mj, sekcia }} />}
+            {p.typ === 'cena' && <VolbaCenyPolia v={v as VolbaCeny} pravidlo={p.pravidlo} onZmen={(x) => zmenVolbu(i, x)} nova={{ nazov: nazovPolozkyVolby(dl, definicia.texty, p.id, v.id), mj: dl.mj, sekcia }} />}
             {p.typ === 'priplatok' && (
               <PoleCisla
                 popis="Príplatok"

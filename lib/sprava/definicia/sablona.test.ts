@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Dlazdica, Sablona } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia01 } from '@/lib/testy/konfigurator'
-import { castZTokenu, nahladNazvu, popisTokenu, sablonaZTokenov, tokenyZoSablony, type Token } from './sablona'
+import { castZTokenu, nahladNazvu, nazovPolozkyVolby, popisTokenu, sablonaZTokenov, tokenyZoSablony, type Token } from './sablona'
 import { miestoDlazdice } from './upravy'
 
 const def = definicia01()
@@ -45,5 +45,12 @@ describe('šablóna názvu ↔ tokeny', () => {
     expect(nahladNazvu(priecky.nazovRiadku, priecky, def.texty)).toMatch(/× 2,60 m$/)
     const s: Sablona = ['Parapety']
     expect(nahladNazvu(s, dl('parapety'), def.texty)).toBe('Parapety')
+  })
+})
+
+describe('názov novej položky cenníka pre voľbu', () => {
+  it('názov riadku s voľbou bez miestností', () => {
+    expect(nazovPolozkyVolby(dl('dlazba'), def.texty, 'format', 'f30x30')).toBe('Pokládka dlažby 30 × 30 cm')
+    expect(nazovPolozkyVolby({ ...dl('dlazba'), nazovRiadku: [{ miestnosti: true }] }, def.texty, 'format', 'f30x30')).toBe('Dlažba 30 × 30')
   })
 })
