@@ -4,7 +4,7 @@ import { odosliPoslednuVerziu } from './priprava/databaza'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, ponukaUctu, prihlasenyAko, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
 import { akcieKonfiguratora, otvorPonuku, ponuka, textPdf, zalozZakazkuPonuky } from './priprava/k4-ponuka'
-import { riadokPolozky, konfigurator, mnozstvo, otvorSkladanie, upracCennik, zalozPolozkuCennika } from './priprava/k4-skladanie'
+import { riadokPolozky, konfigurator, mnozstvo, otvorSkladanie, SANITA, upracCennik, zalozPolozkuCennika } from './priprava/k4-skladanie'
 import { sDatabazou } from './priprava/k4-sprava'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E, STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -126,9 +126,10 @@ test('súbežná úprava tej istej položky v dvoch kartách: druhá dostane hl�
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
   const druha = await context.newPage()
-  await otvorSkladanie(page, 'stavba-praca', 2)
-  await otvorSkladanie(druha, 'stavba-praca', 2)
-  const nazov = 'Murovanie do hrúbky 50 mm'
+  // pole množstva v karte skladania z cenníka (modul 01 má dynamický konfigurátor – §8.2): Batérie / sanita, sekcia WC
+  await otvorSkladanie(page, SANITA, 5)
+  await otvorSkladanie(druha, SANITA, 5)
+  const nazov = 'Závesné WC'
   // prvá karta uloží 3
   await mnozstvo(riadokPolozky(page, nazov)).fill('3')
   await mnozstvo(riadokPolozky(page, nazov)).press('Enter')
@@ -137,7 +138,7 @@ test('súbežná úprava tej istej položky v dvoch kartách: druhá dostane hl�
   await mnozstvo(riadokPolozky(druha, nazov)).fill('4')
   await mnozstvo(riadokPolozky(druha, nazov)).press('Enter')
   await expect(druha.locator('[data-rz="ukladanie"]')).toContainText(`medzitým zmenil používateľ ${POUZIVATELIA_E2E.rozpoctar.meno}`)
-  await expect(mnozstvo(riadokPolozky(druha, nazov))).toHaveValue('3,00')
+  await expect(mnozstvo(riadokPolozky(druha, nazov))).toHaveValue('3')
   await druha.close()
 })
 

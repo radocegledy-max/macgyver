@@ -156,7 +156,7 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
 export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
   const router = useRouter()
-  const { kod, katalog, skocNaPolozku, nastavPrirazku } = useKonfigurator()
+  const { kod, katalog, nastavPrirazku } = useKonfigurator()
   const skocNaCiel = useSkokNaCiel()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
@@ -530,16 +530,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
           setChybaSuvislosti(v.chyba)
           return
         }
-        // sekcia sa otvorí a nový riadok zvýrazní (addHydro, Main:1714–1716)
+        // sekcia sa otvorí a nový riadok zvýrazní (addHydro, Main:1714–1716); v dynamickom konfigurátore je nová
+        // položka pôvodná – skok do tabuľkového pohľadu (`useSkokNaCiel`, §6.5)
         const nova = n.operacie.find((op) => op.typ === 'polozka.pridaj')
-        if (nova?.typ === 'polozka.pridaj') skocNaPolozku(nova.polozka.id, { nova: true })
+        if (nova?.typ === 'polozka.pridaj') skocNaCiel(nova.polozka.id, { nova: true })
       } catch (e) {
         if (!odpojeny.current) setChybaSuvislosti(e instanceof Error && e.message ? e.message : HLASKY.chyba)
       } finally {
         if (!odpojeny.current) setPridava(null)
       }
     },
-    [upravy, obchod, kod, skocNaPolozku],
+    [upravy, obchod, kod, skocNaCiel],
   )
 
   // ------------------------------------------------------------------------------------------------- príkaz
@@ -627,11 +628,12 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       posliPrikaz({ typ: 'chyba', sprava: v.chyba })
       return
     }
-    // pridaná položka: sekcia sa otvorí a riadok zvýrazní (ako „Pridať položku“)
+    // pridaná položka: sekcia sa otvorí a riadok zvýrazní (ako „Pridať položku“); v dynamickom konfigurátore je
+    // pôvodná – skok do tabuľkového pohľadu (`useSkokNaCiel`, §6.5)
     const nova = n?.operacie.find((op) => op.typ === 'polozka.pridaj')
-    if (nova?.typ === 'polozka.pridaj' && nova.modul === kod) skocNaPolozku(nova.polozka.id, { nova: true })
+    if (nova?.typ === 'polozka.pridaj' && nova.modul === kod) skocNaCiel(nova.polozka.id, { nova: true })
     poRozhodnuti()
-  }, [stavPrikazu, obchod, poRozhodnuti, kod, skocNaPolozku])
+  }, [stavPrikazu, obchod, poRozhodnuti, kod, skocNaCiel])
 
   const zamietniPrikaz = useCallback(() => {
     if (stavPrikazu.druh === 'navrh') zamietniNavrhVsade(obchod, stavPrikazu.navrhId)

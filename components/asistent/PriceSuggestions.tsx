@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { nadpisNavrhovCien } from '@/lib/asistent/pohlad'
-import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
+import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
 import { useAsistent } from './AsistentKontext'
 
 /**
@@ -15,12 +15,13 @@ import { useAsistent } from './AsistentKontext'
  */
 export function PriceSuggestions() {
   const { navrhyCien, upravy, hladanieCien, chybaCien, prijmiCenu, zamietniCenu, prijmiVsetkyCeny, modalny, zavri } = useAsistent()
-  const { skocNaPolozku } = useKonfigurator()
+  // pôvodná položka dynamického konfigurátora → tabuľkový pohľad, klasický konfigurátor → riadok skladania (§6.5)
+  const skocNaCiel = useSkokNaCiel()
   const niektoryPrijatelny = navrhyCien.some((r) => r.stav === 'navrh' && r.prijatelny)
   const ukaz = (id: string) => {
     // pod 768 px panel prekrýva celý konfigurátor – riadok by nebolo vidno
     if (modalny) zavri({ fokus: false })
-    skocNaPolozku(id)
+    skocNaCiel(id)
   }
 
   // prázdna časť sa neukáže (pokojný panel) – živá oblasť stavu hľadania ostáva, aby čítačka oznámila „Hľadám…“

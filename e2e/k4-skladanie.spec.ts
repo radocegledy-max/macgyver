@@ -370,13 +370,14 @@ test('záložky sekcií: počet vybraných, klik aj Enter (focus ostane na zálo
 test('bodka nálezu na záložke sekcie s upozornením; „bez ceny“ v lište skočí na položku a otvorí Nákup / MJ', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
-  await otvorSkladanie(page, 'stavba-praca')
-  // vzorová zákazka: Práce murárske majú položku bez ceny, Práce búracie nič
-  await expect(zalozka(page, 'Práce murárske')).toHaveAccessibleName(/^Práce murárske \d+ – nález asistenta$/)
-  await expect(zalozka(page, 'Práce búracie')).toHaveAccessibleName(/^Práce búracie \d+$/)
+  // konfigurátor bez definície (modul 01 má dynamický konfigurátor – §8.2): vzor má v Batériách / sanite položku bez
+  // ceny v sekcii Dlažba / Obklad (Ukončovacie profily jolly) a v Radiátor / Ventilátor (Revízne dvierka), WC nič
+  await otvorSkladanie(page, SANITA)
+  await expect(zalozka(page, 'Radiátor / Ventilátor')).toHaveAccessibleName(/^Radiátor \/ Ventilátor \d+ – nález asistenta$/)
+  await expect(zalozka(page, 'WC')).toHaveAccessibleName(/^WC \d+$/)
   // skrytý text bodky („– nález asistenta“) ostáva v posúvanom riadku záložiek – stránka nepretečie ani na mobile
   await bezPretecenia(page)
-  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') }).click()
+  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('2 bez ceny') }).click()
   await expect(page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()).toBeFocused()
   await expect(aktivnaZalozka(page)).toHaveAccessibleName(/nález asistenta$/)
 })
@@ -544,7 +545,8 @@ test.describe('Čitateľ', () => {
   test('prejde sekcie iba na čítanie: vybrané položky, zaškrtnutia neaktívne, Podrobnosti bez úprav, žiadne „+ Pridať“, polia, päta ani zostavy', async ({ page }, testInfo) => {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
     await otvorZakazku(page, id)
-    await otvorSkladanie(page, 'stavba-praca')
+    // konfigurátor bez definície (Čitateľa modulu 01 s dynamickým konfigurátorom overuje k7-skladanie)
+    await otvorSkladanie(page, SANITA)
     await expect(nadpisKroku(page)).toBeVisible()
     const riadky = konfigurator(page).locator('[data-karta], [data-karta-mimo]')
     await expect(riadky.first()).toBeVisible()
@@ -570,13 +572,13 @@ test.describe('Čitateľ', () => {
     await expect(menu.getByRole('menuitem', { name: 'Upraviť v tabuľke' })).toBeVisible()
     await page.keyboard.press('Escape')
     // záložky, Späť / Ďalej fungujú
-    await otvorSekciu(page, 'Práce murárske')
-    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=2$/)
+    await otvorSekciu(page, 'Umývadlá / Batérie')
+    await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=2$`))
     const s = spodnaLista(page)
     await s.spat.click()
-    await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
+    await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}$`))
     await s.dalej.click()
-    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=2$/)
+    await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=2$`))
     await bezPretecenia(page)
   })
 
