@@ -1,0 +1,1737 @@
+<title>Konfigurátor Stavba – práca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --pozadie:#F6F7FB; --karta:#FFFFFF; --ticha:#FAFAFD; --vybrana:#F5F5FF;
+  --text:#101223; --text-tichy:#5C6180; --linka:#E4E6EF; --ram:#D5D8E6;
+  --akcent:#5B5BF0; --akcent-hover:#4848E0; --akcent-text:#4338CA; --akcent-svetly:#EEF0FF; --na-akcente:#FFFFFF;
+  --panel:#0E1020; --panel-text:#E8EAF7; --panel-tichy:#9196B9; --panel-linka:#262A4C; --panel-aktivny:#1B1E3B; --panel-akcent:#ABABFF;
+  --upoz-text:#8A3B0B; --upoz-plocha:#FEF3C7; --upoz-ram:#EBC56B;
+  --prepinac-gula:#FFFFFF; --blik:#DFE2FF;
+  --toast:#101223; --toast-text:#F2F3FA; --toast-akcent:#ABABFF;
+  --tien:0 1px 2px rgba(16,18,35,.05), 0 1px 1px rgba(16,18,35,.03);
+  --tien-hore:0 10px 30px rgba(16,18,35,.16);
+  --prekryv:rgba(14,16,32,.45);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --pozadie:#0B0D1A; --karta:#151833; --ticha:#111430; --vybrana:#1B1E45;
+    --text:#F2F3FA; --text-tichy:#A6ABCB; --linka:#272B50; --ram:#3A3F6E;
+    --akcent:#7C7CFF; --akcent-hover:#9494FF; --akcent-text:#C7C7FF; --akcent-svetly:#25285E; --na-akcente:#0B0D1A;
+    --panel:#080A16; --panel-text:#E8EAF7; --panel-tichy:#9196B9; --panel-linka:#21244A; --panel-aktivny:#171A38; --panel-akcent:#ABABFF;
+    --upoz-text:#FCD34D; --upoz-plocha:#2B2412; --upoz-ram:#6B5520;
+    --prepinac-gula:#F2F3FA; --blik:#30347A;
+    --toast:#F2F3FA; --toast-text:#101223; --toast-akcent:#4338CA;
+    --tien:0 1px 2px rgba(0,0,0,.35);
+    --tien-hore:0 10px 30px rgba(0,0,0,.5);
+    --prekryv:rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --pozadie:#0B0D1A; --karta:#151833; --ticha:#111430; --vybrana:#1B1E45;
+  --text:#F2F3FA; --text-tichy:#A6ABCB; --linka:#272B50; --ram:#3A3F6E;
+  --akcent:#7C7CFF; --akcent-hover:#9494FF; --akcent-text:#C7C7FF; --akcent-svetly:#25285E; --na-akcente:#0B0D1A;
+  --panel:#080A16; --panel-text:#E8EAF7; --panel-tichy:#9196B9; --panel-linka:#21244A; --panel-aktivny:#171A38; --panel-akcent:#ABABFF;
+  --upoz-text:#FCD34D; --upoz-plocha:#2B2412; --upoz-ram:#6B5520;
+  --prepinac-gula:#F2F3FA; --blik:#30347A;
+  --toast:#F2F3FA; --toast-text:#101223; --toast-akcent:#4338CA;
+  --tien:0 1px 2px rgba(0,0,0,.35);
+  --tien-hore:0 10px 30px rgba(0,0,0,.5);
+  --prekryv:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--pozadie);color:var(--text);font-family:Manrope,system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--akcent);outline-offset:2px}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+kbd{font-family:inherit;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--ticha);border:1px solid var(--linka);color:var(--text-tichy)}
+
+/* ---------- rozloženie ---------- */
+.app{height:100%;display:grid;grid-template-columns:232px minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr);overflow:hidden}
+.lista{display:none}
+.bocny{grid-column:1;grid-row:1;min-height:0;overflow-y:auto;background:var(--panel);color:var(--panel-text);display:flex;flex-direction:column;gap:22px;padding:20px 16px 18px max(16px,env(safe-area-inset-left,0px))}
+.stred{grid-column:2;grid-row:1;min-width:0;min-height:0;overflow-y:auto;padding:26px 28px 72px}
+.rozpocet{grid-column:3;grid-row:1;min-height:0;background:var(--karta);border-left:1px solid var(--linka);display:flex;flex-direction:column;overflow:hidden}
+.spodna{display:none}
+.prekryv{display:none}
+@media (max-width:1099.98px){
+  .app{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr)}
+  .bocny{display:none}
+  .lista{display:flex;grid-column:1/-1;grid-row:1}
+  .stred{grid-column:1;grid-row:2}
+  .rozpocet{grid-column:2;grid-row:2}
+}
+@media (max-width:799.98px){
+  html,body{height:auto}
+  .app{display:block;height:auto;overflow:visible}
+  .stred{overflow:visible;padding:20px max(16px,env(safe-area-inset-right,0px)) 112px max(16px,env(safe-area-inset-left,0px))}
+  .rozpocet{position:fixed;left:0;right:0;bottom:0;z-index:40;max-height:88%;border-left:0;border-radius:16px 16px 0 0;box-shadow:var(--tien-hore);transform:translateY(102%);visibility:hidden;transition:transform .26s ease,visibility 0s linear .26s}
+  .rozpocet.otvoreny{transform:none;visibility:visible;transition:transform .26s ease}
+  .spodna{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;align-items:center;justify-content:space-between;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--karta);border-top:1px solid var(--linka);box-shadow:var(--tien-hore)}
+  .prekryv{display:block;position:fixed;inset:0;z-index:35;background:var(--prekryv)}
+  html.zamknute{overflow:hidden}
+}
+
+/* ---------- tmavá kulisa ---------- */
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.02em;color:var(--panel-text)}
+.logo .s1{fill:var(--akcent)} .logo .s2{fill:var(--panel-akcent)}
+.zak-k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--panel-tichy)}
+.zak-n{font-weight:700;margin-top:3px;line-height:1.3}
+.kroky-b{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.kb{display:flex;align-items:center;gap:10px;padding:8px;border-radius:9px;color:var(--panel-tichy);font-weight:600}
+.kb-c{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;border:1.5px solid var(--panel-linka)}
+.kb.hotovy .kb-c{background:var(--panel-aktivny);border-color:transparent;color:var(--panel-akcent)}
+.kb.akt{color:var(--panel-text)}
+.kb.akt .kb-c{background:var(--akcent);border-color:transparent;color:var(--na-akcente)}
+.konf-b{list-style:none;margin:2px 0 6px 18px;padding:0 0 0 12px;border-left:1px solid var(--panel-linka);display:flex;flex-direction:column;gap:2px}
+.kfb{display:flex;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:8px;font-size:12.5px;color:var(--panel-tichy)}
+.kfb.akt{flex-direction:column;gap:1px;background:var(--panel-aktivny);color:var(--panel-text);font-weight:700}
+.kfb-s{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kfb.akt .kfb-s{color:var(--panel-akcent)}
+.spolu-b{margin-top:auto;padding:14px;border-radius:12px;background:var(--panel-aktivny)}
+.spolu-k{font-size:12px;font-weight:600;color:var(--panel-tichy)}
+.spolu-s{font-size:22px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:2px}
+.spolu-m{font-size:12px;color:var(--panel-tichy);font-variant-numeric:tabular-nums}
+.lista{align-items:center;gap:14px;min-height:56px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--panel);color:var(--panel-text)}
+.lista-z{min-width:0;font-size:13px;color:var(--panel-tichy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lista-z b{color:var(--panel-text)}
+
+/* ---------- stred ---------- */
+.obsah{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.hlava{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hlava-text{min-width:0}
+.nadtitul{font-size:13px;font-weight:600;color:var(--text-tichy)}
+h1{margin:2px 0 0;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.hlava-akcie{display:flex;gap:8px;flex-wrap:wrap}
+.pas{margin:0;display:flex;gap:8px;align-items:flex-start;padding:9px 12px;border-radius:10px;background:var(--ticha);border:1px dashed var(--ram);color:var(--text-tichy);font-size:13px}
+.pas svg{margin-top:2px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ram);background:var(--karta);color:var(--text);font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .15s,border-color .15s}
+.btn:hover{border-color:var(--akcent)}
+.btn[aria-disabled="true"]{opacity:.42;cursor:default}
+.btn[aria-disabled="true"]:hover{border-color:var(--ram)}
+.btn.plne{background:var(--akcent);border-color:var(--akcent);color:var(--na-akcente)}
+.btn.plne:hover{background:var(--akcent-hover);border-color:var(--akcent-hover)}
+.btn.duch{background:transparent;border-color:transparent;color:var(--text-tichy)}
+.btn.duch:hover{background:var(--karta);border-color:var(--linka);color:var(--text)}
+.btn.duch[aria-disabled="true"]:hover{background:transparent;border-color:transparent;color:var(--text-tichy)}
+.btn.male{height:40px;padding:0 12px;font-size:13px}
+.box{background:var(--karta);border:1px solid var(--linka);border-radius:12px;padding:16px;box-shadow:var(--tien)}
+.box-h{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.box-h h2{margin:0;font-size:15px;font-weight:800}
+.box-h .btn{margin-left:auto}
+.ticho{font-size:13px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.ticho b{color:var(--text);font-weight:700}
+
+/* miestnosti */
+.mi{container-type:inline-size}
+.mi-stitky{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.mi-st{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;background:var(--ticha);border:1px solid var(--linka);font-size:12.5px;color:var(--text-tichy);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mi-st b{color:var(--text);font-weight:700}
+.mi-tab{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.mi-hl,.mi-r{display:grid;grid-template-columns:minmax(110px,1fr) repeat(3,84px) repeat(2,66px) 40px;column-gap:8px;align-items:center}
+.mi-hl span{font-size:11.5px;font-weight:700;color:var(--text-tichy);text-transform:uppercase;letter-spacing:.05em}
+.mi-r{padding:6px 0 4px;border-top:1px solid var(--linka);row-gap:4px}
+.mi-r .vstup,.mi-r .pole{height:40px}
+.mi-r .vstup{padding:0 8px 0 10px}
+.mi-r .vstup input{font-size:15px}
+.mi-f{min-width:0}
+.mi-vyp{grid-column:1/-1;font-size:12px;color:var(--text-tichy);font-variant-numeric:tabular-nums;border-radius:6px}
+.mi-vyp b{color:var(--text);font-weight:700}
+.mi-pridaj{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.mi-vzorec{margin:12px 0 0;font-size:12px;color:var(--text-tichy)}
+@container (max-width:620px){
+  .mi-hl{display:none}
+  .mi-r{grid-template-columns:repeat(3,minmax(0,1fr)) 40px;row-gap:8px;padding-top:10px}
+  .mi-nazov{grid-column:1/4}
+  .mi-x{grid-column:4;grid-row:1}
+  .mi-dv{grid-column:1}
+  .mi-ok{grid-column:2}
+  .mi-f[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;font-weight:600;color:var(--text-tichy);margin-bottom:3px}
+  .mi-nazov[data-l]::before{display:none}
+}
+
+/* polia */
+.vstup{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px 0 12px;border:1px solid var(--ram);border-radius:10px;background:var(--karta);min-width:0;transition:border-color .15s,box-shadow .15s}
+.vstup:focus-within{border-color:var(--akcent);box-shadow:0 0 0 3px var(--akcent-svetly)}
+.vstup input{flex:1;min-width:0;width:100%;border:0;outline:0;background:transparent;padding:0;font-size:16px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.vstup input::placeholder{color:var(--text-tichy);font-weight:500;font-size:13px}
+.jedn{color:var(--text-tichy);font-weight:600;font-size:13px;white-space:nowrap}
+.vstup.siroke{width:150px}
+.vstup.male{height:40px;padding:0 8px 0 10px;flex:none}
+.vstup.male input{width:56px;flex:none;font-size:15px}
+.vstup.cena input{width:84px}
+.vstup.mini{height:36px;padding:0 6px 0 8px;flex:none;display:inline-flex}
+.vstup.mini input{width:68px;flex:none}
+.vstup.upoz{border-color:var(--upoz-ram);background:var(--upoz-plocha)}
+.pole{width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid var(--ram);border-radius:10px;background:var(--karta);font-size:16px}
+.pole:focus{outline:none;border-color:var(--akcent);box-shadow:0 0 0 3px var(--akcent-svetly)}
+.pole.cislo{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:0 10px}
+select.pole{padding:0 8px}
+.farba-in{width:44px;height:40px;padding:2px;border:1px solid var(--ram);border-radius:10px;background:var(--karta);cursor:pointer}
+
+/* rýchly štart */
+.rychly{display:flex;flex-direction:column;gap:8px}
+.stitok-k{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tichy)}
+.rychly-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rs{display:flex;align-items:center;gap:12px;min-height:62px;padding:10px 14px;border-radius:12px;border:1px solid var(--linka);background:var(--karta);box-shadow:var(--tien);text-align:left;transition:border-color .15s}
+.rs:hover{border-color:var(--akcent)}
+.rs-i{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--akcent-svetly);color:var(--akcent-text)}
+.rs-t{min-width:0}
+.rs-n{display:block;font-weight:700;line-height:1.25}
+.rs-c{display:block;font-size:12.5px;color:var(--text-tichy);font-variant-numeric:tabular-nums;margin-top:1px}
+
+/* kroky */
+.konfig{display:flex;flex-direction:column;gap:16px;scroll-margin-top:12px}
+.kroky{position:relative;display:flex;gap:4px;padding:4px;background:var(--karta);border:1px solid var(--linka);border-radius:12px;overflow-x:auto;scrollbar-width:none;box-shadow:var(--tien)}
+.kroky::-webkit-scrollbar{display:none}
+.kr{flex:1 1 auto;display:flex;align-items:flex-start;gap:7px;min-height:60px;padding:9px 8px;border:0;border-radius:9px;background:transparent;text-align:left;color:var(--text);transition:background-color .15s}
+.kr:hover{background:var(--ticha)}
+.kr-t{display:flex;flex-direction:column;gap:2px}
+.kr-c{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ticha);border:1px solid var(--linka);color:var(--text-tichy)}
+.kr-n{font-size:13px;font-weight:700;line-height:1.25;margin-top:1px}
+.kr-m{font-size:12px;font-weight:700;color:var(--akcent-text);font-variant-numeric:tabular-nums;min-height:16px;white-space:nowrap}
+.kr.ma .kr-c{background:var(--akcent-svetly);border-color:transparent;color:var(--akcent-text)}
+.kr.akt{background:var(--akcent-svetly)}
+.kr.akt .kr-c{background:var(--akcent);border-color:transparent;color:var(--na-akcente)}
+.krok{display:flex;flex-direction:column;gap:14px}
+.krok-c{font-size:12.5px;font-weight:700;color:var(--text-tichy)}
+.krok-h h2{margin:2px 0 0;font-size:23px;font-weight:800;letter-spacing:-.015em;line-height:1.2}
+.odporucania{display:flex;flex-direction:column;gap:8px}
+.odporucania:empty{display:none}
+.odp{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:12px;background:var(--akcent-svetly);color:var(--akcent-text);font-weight:600}
+.odp-t{flex:1;min-width:0}
+.odp b{font-weight:800;font-variant-numeric:tabular-nums}
+.odp .btn{height:40px;padding:0 14px;flex:none}
+.mriezka{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,264px),1fr));gap:12px;align-items:start}
+.detaily{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.detaily.nove{animation:objav .3s ease-out}
+.tichy-nadpis{margin:0;display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tichy)}
+.tichy-nadpis::after{content:"";flex:1;height:1px;background:var(--linka)}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:6px;padding-top:16px;border-top:1px solid var(--linka)}
+.nav .plne{min-width:0}
+
+/* dlaždica */
+.dl{position:relative;min-width:0;background:var(--karta);border:1px solid var(--linka);border-radius:12px;box-shadow:var(--tien);transition:border-color .15s ease,background-color .2s ease,box-shadow .15s ease}
+.dl:hover{border-color:var(--ram)}
+.dl.zap{background:var(--vybrana);border-color:var(--akcent);box-shadow:0 0 0 1px var(--akcent)}
+.dl.siroka{grid-column:1/-1}
+.dl-hlava{display:grid;grid-template-columns:44px minmax(0,1fr) 30px;align-items:center;gap:12px;width:100%;min-height:76px;padding:14px;border:0;border-radius:11px;background:transparent;text-align:left;color:var(--text)}
+.dl-ikona{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:var(--akcent-svetly);color:var(--akcent-text);transition:background-color .15s,color .15s}
+.dl.zap .dl-ikona{background:var(--akcent);color:var(--na-akcente)}
+.dl-text{min-width:0}
+.dl-nazov{display:block;font-size:15px;font-weight:700;line-height:1.25}
+.dl-cena{display:block;margin-top:3px;font-size:13px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.dl-znak{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--ram);display:grid;place-items:center;color:var(--text-tichy);transition:background-color .15s,border-color .15s,color .15s}
+.dl-hlava:hover .dl-znak{border-color:var(--akcent);color:var(--akcent)}
+.dl.zap .dl-znak{background:var(--akcent);border-color:var(--akcent);color:var(--na-akcente)}
+.dl-telo{display:flex;flex-direction:column;gap:12px;margin:0 14px;padding:12px 0 14px;border-top:1px solid var(--linka)}
+.dl.nove .dl-telo{animation:objav .22s ease-out}
+.dl-pata{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dl-vzorec{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;font-size:12.5px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.dl-suma{font-size:19px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;border-radius:6px;padding:0 4px;margin-left:auto;margin-right:-4px}
+.pole-riadok{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.pocitadlo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pc-btn{width:44px;height:44px;border-radius:10px;border:1px solid var(--ram);background:var(--karta);display:grid;place-items:center;color:var(--text);transition:border-color .15s,color .15s}
+.pc-btn:hover{border-color:var(--akcent);color:var(--akcent)}
+.pc-btn[aria-disabled="true"]{opacity:.38;cursor:default}
+.pc-btn[aria-disabled="true"]:hover{border-color:var(--ram);color:var(--text)}
+.pc-pole{width:64px;height:44px;border-radius:10px;border:1px solid var(--ram);background:var(--karta);text-align:center;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.pc-pole:focus{outline:none;border-color:var(--akcent);box-shadow:0 0 0 3px var(--akcent-svetly)}
+.pc-j{font-weight:600;color:var(--text-tichy);margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--ram);background:var(--karta);font-weight:700;font-size:13px;color:var(--text);white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+.chip:hover{border-color:var(--akcent)}
+.chip small{font-size:12px;font-weight:600;color:var(--text-tichy)}
+.chip[aria-pressed="true"],.chip[aria-checked="true"]{background:var(--akcent-svetly);border-color:var(--akcent);color:var(--akcent-text)}
+.chip[aria-pressed="true"] small,.chip[aria-checked="true"] small{color:var(--akcent-text)}
+.chip.pridaj{border-style:dashed;color:var(--akcent-text);background:transparent}
+.chip.ticho-chip{color:var(--text-tichy)}
+.chip.inde{border-style:dashed;color:var(--text-tichy);font-weight:600}
+.posuvnik{width:100%;height:28px;margin:0;accent-color:var(--akcent);cursor:pointer}
+.odkaz{min-height:32px;padding:0;border:0;background:none;color:var(--akcent-text);font-weight:700;font-size:12.5px;text-decoration:underline;text-underline-offset:3px}
+
+/* výskyty a parametre */
+.vyskyty{display:flex;flex-direction:column;gap:8px}
+.vy{border:1px solid var(--linka);border-radius:10px;background:var(--karta);min-width:0}
+.vy.otv{border-color:var(--ram);box-shadow:var(--tien)}
+.vy-r{display:flex;align-items:center}
+.vy-h{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 12px;border:0;border-radius:10px;background:transparent;text-align:left;color:var(--text)}
+.vy-h:hover{background:var(--ticha)}
+.vy-t{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vy-q{color:var(--text-tichy);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.vy-s{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:88px;text-align:right}
+.vy-ch{color:var(--text-tichy)}
+.vy-x{margin-right:6px}
+.vy-telo{display:flex;flex-direction:column;gap:12px;padding:12px 14px 14px;border-top:1px solid var(--linka)}
+.vy.nove .vy-telo{animation:objav .22s ease-out}
+.par{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;align-items:start}
+.par-n{font-size:12.5px;font-weight:700;color:var(--text-tichy);padding-top:11px}
+.par-v{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.rozpis{font-size:13px;color:var(--text-tichy);font-variant-numeric:tabular-nums;line-height:1.5;padding-top:9px}
+.rozpis b{color:var(--text);font-weight:700}
+.vl-mini{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:4px;padding:10px;border-radius:10px;background:var(--ticha);border:1px dashed var(--ram)}
+.vl-mini label{display:block;font-size:11.5px;font-weight:600;color:var(--text-tichy);margin-bottom:3px}
+.vl-mini .pole{height:40px;font-size:15px}
+.vl-chyba{flex-basis:100%;margin:0;font-size:12.5px;font-weight:700;color:var(--upoz-text)}
+.vl-chyba:empty{display:none}
+.cena-v{gap:6px 10px}
+.cena-op{font-size:13px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.cena-op b{color:var(--text)}
+.stitok{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;vertical-align:middle;background:var(--akcent-svetly);color:var(--akcent-text)}
+.stitok.upoz{background:var(--upoz-plocha);color:var(--upoz-text)}
+.stitok.sivy{background:var(--ticha);color:var(--text-tichy);border:1px solid var(--linka)}
+.vzorka{display:inline-block;flex:none;width:14px;height:14px;border-radius:4px;border:1px solid var(--ram);vertical-align:-2px}
+.vy-pata{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px dashed var(--linka)}
+.pridat-vys{align-self:flex-start;border-style:dashed;color:var(--akcent-text)}
+.riadky{display:flex;flex-direction:column;gap:2px;margin:0 -6px}
+.r{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:4px;align-items:center;padding:3px 6px;border-radius:8px}
+.r-a{grid-row:1/3;align-self:start;display:grid;place-items:center;min-height:44px}
+.r-n{min-width:0;font-weight:600;font-size:13.5px;line-height:1.3;padding-top:6px}
+.r-s{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;padding-top:6px}
+.r-m{grid-column:2/4;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-height:22px;padding-bottom:4px;font-size:12.5px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.r.vyp .r-n{font-weight:500;color:var(--text-tichy)}
+.r.vyp .r-s{font-weight:600;color:var(--text-tichy)}
+.prep{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:10px}
+.prep-k{position:relative;width:34px;height:20px;border-radius:999px;background:var(--ram);transition:background-color .15s}
+.prep-k::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--prepinac-gula);box-shadow:var(--tien);transition:transform .15s}
+.prep[aria-checked="true"] .prep-k{background:var(--akcent)}
+.prep[aria-checked="true"] .prep-k::after{transform:translateX(14px)}
+.ikbtn{width:36px;height:36px;border-radius:9px;border:1px solid var(--ram);background:var(--karta);display:grid;place-items:center;color:var(--text-tichy);flex:none}
+.ikbtn:hover{border-color:var(--akcent);color:var(--text)}
+.nova{display:flex;flex-direction:column;gap:10px}
+.nova label,.nova .pole-l{display:block;font-size:12px;font-weight:600;color:var(--text-tichy);margin-bottom:4px}
+.nova-r{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+/* rozpočet */
+.roz-hlava{padding:22px max(20px,env(safe-area-inset-right,0px)) 16px 20px;border-bottom:1px solid var(--linka)}
+.roz-titul{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--text-tichy)}
+.zive{display:inline-flex;align-items:center;gap:7px}
+.zive::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--akcent);box-shadow:0 0 0 3px var(--akcent-svetly)}
+.roz-zavriet{display:none}
+.roz-suma{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin-top:6px}
+.roz-suma-c{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.roz-suma small{font-size:13px;font-weight:600;color:var(--text-tichy)}
+.roz-meta{margin-top:6px;font-size:12.5px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.roz-meta b{color:var(--text);font-weight:700}
+.roz-zoznam{flex:1;min-height:0;overflow-y:auto;padding:6px 10px 16px}
+.roz-prazdny{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:48px 24px;color:var(--text-tichy)}
+.roz-prazdny p{margin:0;font-size:13.5px;line-height:1.5}
+.roz-prazdny b{color:var(--text)}
+.roz-upoz{display:flex;align-items:center;gap:8px;width:100%;margin:8px 0 2px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--upoz-ram);background:var(--upoz-plocha);color:var(--upoz-text);font-weight:700;font-size:13px;text-align:left}
+.roz-krok{margin-top:10px}
+.roz-krok-h{display:flex;justify-content:space-between;gap:10px;padding:6px 38px 4px 8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.roz-r{display:grid;grid-template-columns:minmax(0,1fr) auto 30px;column-gap:8px;align-items:start;padding:7px 0 7px 8px;border-radius:8px}
+.roz-r:hover{background:var(--ticha)}
+.roz-n{font-size:13px;line-height:1.35}
+.roz-n .vzorka{margin-right:6px}
+.roz-m{grid-column:1;margin-top:2px;font-size:12px;color:var(--text-tichy);font-variant-numeric:tabular-nums}
+.roz-s{grid-column:2;grid-row:1/3;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;padding-top:1px}
+.roz-x{grid-column:3;grid-row:1/3;width:28px;height:28px;margin-top:-3px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--text-tichy);display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.roz-r:hover .roz-x,.roz-x:focus-visible{opacity:1}
+.roz-x:hover{border-color:var(--ram);background:var(--karta);color:var(--text)}
+@media (hover:none){.roz-x{opacity:1}}
+.roz-pata{padding:14px max(20px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) 20px;border-top:1px solid var(--linka)}
+.roz-pata .btn{width:100%}
+.sp-k{font-size:12px;font-weight:600;color:var(--text-tichy)}
+.sp-s{font-size:20px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+
+/* oznámenie */
+.toast{position:fixed;left:260px;bottom:24px;z-index:60;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);padding:6px 6px 6px 16px;min-height:48px;border-radius:12px;background:var(--toast);color:var(--toast-text);box-shadow:var(--tien-hore);font-weight:600;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .18s,transform .18s,visibility 0s linear .18s}
+.toast.ukaz{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .18s}
+.toast-t{min-width:0}
+.toast-btn{flex:none;height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--toast-akcent);font-weight:800}
+.toast-btn:hover{text-decoration:underline}
+@media (max-width:1099.98px){.toast{left:28px}}
+@media (max-width:799.98px){.toast{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));max-width:none;bottom:88px}}
+
+@keyframes objav{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes blik{0%{background-color:var(--blik)}100%{background-color:transparent}}
+.blik{animation:blik 1s ease-out}
+
+/* mobil */
+@media (max-width:799.98px){
+  h1{font-size:27px}
+  .rychly-m{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;margin:-2px -2px -6px}
+  .rychly-m::-webkit-scrollbar{display:none}
+  .rs{flex:0 0 78%;min-height:58px;scroll-snap-align:start}
+  .roz-zavriet{display:inline-flex;height:40px}
+  .roz-hlava{padding-top:16px}
+  .nav .plne{flex:1}
+  .krok-h h2{font-size:21px}
+  .hlava{flex-wrap:nowrap;align-items:flex-end}
+  .hlava kbd,.hlava .btn-t{display:none}
+  .hlava-akcie{flex-wrap:nowrap}
+  .hlava-akcie .btn{width:44px;padding:0}
+  .kroky{gap:2px}
+  .kr{flex:0 0 auto;padding-right:12px}
+  .kr-n{white-space:nowrap}
+  .box-h .btn{margin-left:0}
+  .par{grid-template-columns:minmax(0,1fr);gap:6px}
+  .par-n{padding-top:0}
+  .rozpis{padding-top:0}
+  .vy-h{flex-wrap:wrap;row-gap:2px}
+  .vy-t{flex:1 0 100%;white-space:normal}
+  .vy-q{margin-right:auto}
+  .dl-telo{margin:0 12px}
+  .vy-telo{padding:12px}
+}
+@media (min-width:800px) and (max-width:1099.98px){ .kr-c{display:none} }
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+
+<div class="app" id="app">
+  <header class="lista">
+    <div class="logo"><span data-logo></span>macguyver</div>
+    <span class="lista-z"><b>2026-004</b> · Byt Nováková – rekonštrukcia</span>
+  </header>
+
+  <nav class="bocny" aria-label="Zákazka">
+    <div class="logo"><span data-logo></span>macguyver</div>
+    <div>
+      <div class="zak-k">Zákazka 2026-004</div>
+      <div class="zak-n">Byt Nováková – rekonštrukcia</div>
+    </div>
+    <ol class="kroky-b">
+      <li class="kb hotovy"><span class="kb-c" data-ik="check:12"></span>Konfigurátory</li>
+      <li class="kb hotovy"><span class="kb-c" data-ik="check:12"></span>Výmery</li>
+      <li class="kb akt"><span class="kb-c">3</span>Skladanie</li>
+      <li>
+        <ul class="konf-b">
+          <li class="kfb akt" aria-current="page"><span>01 Stavba – práca</span><span class="kfb-s" id="bk-01">—</span></li>
+          <li class="kfb"><span>02 Stavba – materiál</span><span class="kfb-s">—</span></li>
+          <li class="kfb"><span>03 Zdravotechnika</span><span class="kfb-s">—</span></li>
+        </ul>
+      </li>
+      <li class="kb"><span class="kb-c">4</span>Ponuka</li>
+    </ol>
+    <div class="spolu-b">
+      <div class="spolu-k">Zákazka spolu</div>
+      <div class="spolu-s" id="bk-spolu">0,00 €</div>
+      <div class="spolu-m" id="bk-pocet">0 položiek · bez DPH</div>
+    </div>
+  </nav>
+
+  <main class="stred" id="stred">
+    <div class="obsah">
+      <div class="hlava">
+        <div class="hlava-text">
+          <div class="nadtitul">Skladanie · konfigurátor 1 z 3</div>
+          <h1>Stavba – práca</h1>
+        </div>
+        <div class="hlava-akcie">
+          <button type="button" class="btn" id="btn-vratit" data-akcia="vratit" aria-disabled="true" aria-label="Vrátiť" title="Vrátiť poslednú zmenu (Ctrl Z)"><span data-ik="spat:18"></span><span class="btn-t">Vrátiť</span><kbd>Ctrl Z</kbd></button>
+          <button type="button" class="btn duch" id="btn-odznova" data-akcia="odznova" aria-disabled="true" aria-label="Začať odznova" title="Začať odznova – odobrať všetky práce"><span data-ik="odznova:18"></span><span class="btn-t">Začať odznova</span></button>
+        </div>
+      </div>
+
+      <p class="pas"><span data-ik="info:16"></span><span>Ukážka. Ceny, ktoré máte v cenníku, sú skutočné. Pri nových možnostiach (iné formáty, hrúbky, typy) sú ceny príklad – prepíšete ich jedným klikom.</span></p>
+
+      <section class="box mi" id="mi" aria-label="Miestnosti"></section>
+      <section class="rychly" id="rychly" aria-label="Rýchly štart"></section>
+
+      <section class="konfig" id="konfig" aria-label="Kroky konfigurátora">
+        <div class="kroky" id="kroky"></div>
+        <div class="krok" id="krok"></div>
+      </section>
+    </div>
+  </main>
+
+  <aside class="rozpocet" id="rozpocet" aria-label="Rozpočet naživo">
+    <div class="roz-hlava">
+      <div class="roz-titul"><span class="zive">Rozpočet naživo</span><button type="button" class="btn roz-zavriet" id="roz-zavriet" data-akcia="rozpocetZavri">Zavrieť</button></div>
+      <div class="roz-suma"><span class="roz-suma-c" id="roz-suma-c" data-suma="0.00">0,00 €</span><small>bez DPH</small></div>
+      <div class="roz-meta" id="roz-meta">0 položiek</div>
+    </div>
+    <div class="roz-zoznam" id="roz-zoznam"></div>
+    <div class="roz-pata"><button type="button" class="btn plne" id="btn-ponuka" data-akcia="ponuka">Pokračovať na ponuku <span data-ik="vpravo:16"></span></button></div>
+  </aside>
+
+  <div class="spodna">
+    <div><div class="sp-k">Spolu bez DPH</div><div class="sp-s" id="sp-suma">0,00 €</div></div>
+    <button type="button" class="btn plne" id="btn-rozpocet" data-akcia="rozpocetOtvor" aria-controls="rozpocet" aria-expanded="false"><span>Rozpočet (<span id="sp-pocet">0</span>)</span></button>
+  </div>
+  <div class="prekryv" id="prekryv" data-akcia="rozpocetZavri" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+document.documentElement.lang = 'sk';
+
+/* ================= formátovanie ================= */
+const NB = ' ';
+const NF2 = new Intl.NumberFormat('sk-SK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const NF1 = new Intl.NumberFormat('sk-SK', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const NFQ = new Intl.NumberFormat('sk-SK', {maximumFractionDigits: 2});
+const NF0 = new Intl.NumberFormat('sk-SK', {maximumFractionDigits: 0});
+const r2 = x => Math.round(+(x * 100).toFixed(6)) / 100;   // obchodné zaokrúhlenie na centy (326,025 → 326,03)
+const eur = x => NF2.format(r2(x)) + NB + '€';
+const eur0 = x => NF0.format(Math.round(x)) + NB + '€';
+const mn = (q, j) => ((j === 'm²' || j === 'm' || j === 'bm') && !Number.isInteger(r2(q)) ? NF2.format(q) : NFQ.format(q)) + NB + j;
+const m2 = q => NF2.format(q);
+const doPola = (q, d = 2) => (q == null || isNaN(q)) ? '' : (d === 0 ? String(Math.round(q)) : r2(q).toFixed(d).replace('.', ','));
+function cislo(t) {
+  if (t == null) return null;
+  t = String(t).replace(/[\s  ]/g, '').replace(',', '.');
+  if (t === '' || t === '.' || t === '-') return null;
+  const x = Number(t);
+  return isFinite(x) ? x : null;
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const slovoPol = n => n === 1 ? 'položka' : (n >= 2 && n <= 4) ? 'položky' : 'položiek';
+const slovoMi = n => n === 1 ? 'miestnosť' : (n >= 2 && n <= 4) ? 'miestnosti' : 'miestností';
+const byId = id => document.getElementById(id);
+const malyPohyb = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#8DB580';
+
+/* ================= ikony ================= */
+const IK = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', vlavo: '<path d="M19 12H5M11 6l-6 6 6 6"/>', vpravo: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  dole: '<path d="M6 9l6 6 6-6"/>', hore: '<path d="M18 15l-6-6-6 6"/>',
+  spat: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  odznova: '<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  ziarovka: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  upoz: '<path d="M12 4L2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+  zoznam: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  domov: '<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>',
+  kupelna: '<path d="M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M6 12V6.5a2.5 2.5 0 0 1 5 0"/><path d="M7 20l-1 1.5M17 20l1 1.5"/>',
+  buranie: '<path d="M3 5h18v14H3z"/><path d="M3 9.7h6M3 14.3h5M15 9.7h6M16 14.3h5M7 5v4.7M18 5v4.7M6 14.3V19M19 14.3V19"/><path d="M13 5l-2.5 4.5 3 2-2.5 4 1.5 3.5"/>',
+  skrabka: '<path d="M3 15l9-9 6 6-9 9H3z"/><path d="M15 9l5-5"/>',
+  stierka: '<rect x="3" y="12" width="14" height="5" rx="1"/><path d="M10 12V8h8V4"/>',
+  okno: '<rect x="5" y="3" width="14" height="13" rx="1"/><path d="M12 3v13M5 9.5h14"/><path d="M3 16h18v3H3z"/>',
+  dvere: '<path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r="1"/>',
+  dvereVon: '<path d="M4 21V3h10v18"/><path d="M2 21h14"/><path d="M17 12h5M19.5 9.5L22 12l-2.5 2.5"/><circle cx="11" cy="12" r="1"/>',
+  zarubna: '<path d="M5 21V3h14v18"/><path d="M9 21V7h6v14"/><path d="M3 21h18"/>',
+  rura: '<path d="M8 2v20M16 2v20"/><path d="M6 7h12M6 17h12"/>',
+  tehly: '<path d="M3 5h18v14H3z"/><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M12 9.7v4.6M7 14.3V19M17 14.3V19"/>',
+  strop: '<path d="M3 4h18"/><path d="M7 4v3M17 4v3"/><path d="M3 7h18v3H3z"/><path d="M8 14l-2 6M16 14l2 6M12 14v6"/>',
+  vodovaha: '<rect x="2" y="8.5" width="20" height="7" rx="1.5"/><rect x="9" y="10.5" width="6" height="3" rx="1.5"/><path d="M12 10.5v3"/>',
+  drazka: '<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M8 3v5a2 2 0 0 0 2 2h4a2 2 0 0 1 2 2v9"/>',
+  vietor: '<path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h6"/>',
+  zamok: '<path d="M6 21V3h12v18"/><path d="M3 21h18"/><rect x="9.5" y="10" width="5" height="4" rx="1"/><path d="M10.5 10V8.5a1.5 1.5 0 0 1 3 0V10"/>',
+  posuv: '<path d="M3 4h18M4 4v17M20 4v17M2 21h20"/><path d="M7 8h6v13H7z"/><path d="M15 13h3M16.5 11.5L18 13l-1.5 1.5"/>',
+  auto: '<path d="M2 6h11v10H2z"/><path d="M13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  parkety: '<path d="M3 5h18v14H3z"/><path d="M3 9.7h18M3 14.3h18"/><path d="M13 5v4.7M7 9.7v4.6M16 14.3V19"/>',
+  dlazba: '<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M12 3v18M3 12h18"/>',
+  obklad: '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><path d="M5 9h14M5 15.5h14M12 2.5V9M12 15.5v6"/>',
+  jolly: '<path d="M4 20V9l5-5h11v11l-5 5z"/><path d="M4 9h11v11M15 9l5-5"/>',
+  lista: '<path d="M5 4v16h15"/><path d="M8.5 4v12.5H20"/>',
+  silikon: '<path d="M12 3.5c3.3 4.2 5.5 7 5.5 9.5a5.5 5.5 0 0 1-11 0c0-2.5 2.2-5.3 5.5-9.5z"/>',
+  otvor: '<rect x="3" y="3" width="18" height="18" rx="1.5"/><circle cx="12" cy="12" r="4"/>',
+  policka: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8v6H8z"/><path d="M8 11.5h8"/>',
+  valcek: '<rect x="3" y="3.5" width="15" height="5" rx="1.5"/><path d="M18 6h2.5v5.5H11V15"/><rect x="9.5" y="15" width="3" height="6" rx="1"/>',
+  plachta: '<path d="M3 20c1.5-5 3.5-8 9-8s7.5 3 9 8z"/><path d="M8 12V8a4 4 0 0 1 8 0v4"/>',
+  metla: '<path d="M16 3l-4 8"/><path d="M8 11h8l1.5 10h-11z"/><path d="M10 15v6M14 15v6"/>',
+  schody: '<path d="M3 21h5v-5h5v-5h5V6h3"/>',
+  kontajner: '<path d="M2 8h20l-2 11H4z"/><path d="M6 8l1.5-3h9L18 8"/><path d="M8 12v3M12 12v3M16 12v3"/>',
+  vozik: '<path d="M3 6h3l2.5 9H19l2-6H7.2"/><circle cx="10" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
+  vesiak: '<path d="M3 6h18"/><path d="M6 6v12h12V6"/><path d="M10 6v8"/>',
+  garniza: '<path d="M2 4.5h20"/><path d="M5 4.5V19c1.2-.8 2.3.8 3.5 0s2.3.8 3.5 0V4.5"/><path d="M14 4.5V19c1.2-.8 2.3.8 3.5 0s2.3.8 3.5 0V4.5"/>',
+  nastroj: '<path d="M14.5 6.5a4 4 0 0 0-5.4 5.1L3.5 17.2a1.8 1.8 0 0 0 2.5 2.5l5.6-5.6a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>'
+};
+const ik = (n, s = 24) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${s <= 16 ? 2 : 1.6}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IK[n] || ''}</svg>`;
+const LOGO = '<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><rect class="s1" x="0" y="0" width="10" height="10" rx="2.5"/><rect class="s2" x="12" y="0" width="10" height="10" rx="2.5"/><rect class="s2" x="0" y="12" width="10" height="10" rx="2.5"/><rect class="s1" x="12" y="12" width="10" height="10" rx="2.5"/></svg>';
+
+/* ================= miestnosti ================= */
+const VZOR = [['Obývačka', 5.2, 4.2, 2, 1], ['Kuchyňa', 3.4, 2.8, 1, 1], ['Spálňa', 4.0, 3.4, 1, 1], ['Detská izba', 3.6, 3.0, 1, 1],
+  ['Kúpeľňa', 2.4, 1.8, 1, 0], ['WC', 1.5, 0.9, 1, 0], ['Chodba', 5.0, 1.4, 5, 0]];
+const MI_RYCHLE = {'Obývačka': [5, 4, 2, 1], 'Kuchyňa': [3.4, 2.8, 1, 1], 'Spálňa': [4, 3.4, 1, 1], 'Detská izba': [3.6, 3, 1, 1],
+  'Kúpeľňa': [2.4, 1.8, 1, 0], 'WC': [1.5, 0.9, 1, 0], 'Chodba': [5, 1.4, 3, 0], 'Komora': [2, 1.5, 1, 0], 'Balkón': [3, 1.2, 1, 0]};
+const jeMokra = m => /kúpeľ|kupel|wc|toalet/i.test(m.n);
+const jeKupelna = m => /kúpeľ|kupel/i.test(m.n);
+const jeKuchyna = m => /kuch/i.test(m.n);
+const jeNaLaminat = m => !jeMokra(m) && !jeKuchyna(m) && !/balk|loggi|teras/i.test(m.n);
+function spocitajMi(m) {
+  const podlaha = r2(m.d * m.s), obvod = r2(2 * (m.d + m.s));
+  return Object.assign({}, m, {podlaha, strop: podlaha, obvod, steny: r2(Math.max(0, obvod * m.v - m.dv * 1.6 - m.ok * 1.8))});
+}
+function kontext(s) {
+  const mi = s.miestnosti.map(spocitajMi);
+  const sum = k => r2(mi.reduce((a, m) => a + m[k], 0));
+  const pocty = {};
+  mi.forEach(m => { pocty[m.v] = (pocty[m.v] || 0) + 1; });
+  const vyska = Number(Object.keys(pocty).sort((a, b) => pocty[b] - pocty[a])[0]) || 2.6;
+  return {mi, map: Object.fromEntries(mi.map(m => [m.id, m])), podlaha: sum('podlaha'), steny: sum('steny'), strop: sum('strop'),
+    okna: mi.reduce((a, m) => a + m.ok, 0), izby: mi.filter(m => !/chodb|balk/i.test(m.n)).length, vyska, kryt: {}};
+}
+function kdeText(ms, C) {
+  if (!ms.length) return '';
+  if (ms.length === C.mi.length && ms.length > 1) return 'celý byt';
+  if (ms.length <= 3) return ms.map(m => m.n).join(', ');
+  return `${ms[0].n}, ${ms[1].n} a ${ms.length - 2} ďalšie`;
+}
+
+/* ================= konfigurátor ako dáta =================
+   dlaždica: zdroj množstva ('ks' | 'prepinac' | 'plocha' – z miestností | 'rozmer' – dĺžka × výška | 'ruka' | 'odvodene'),
+   param: skupiny volieb (typ 'zaklad' = cena, 'priplatok' = %, 'vyska', 'info', 'prepinac'), vlastny = druh formulára „+ vlastný“,
+   plocha(m, v, V, C): príspevok jednej miestnosti, suc: súčasti, opak: dá sa pridať viackrát, podlahova: jedna krytina na miestnosť */
+const F = (a, b, x) => Object.assign({id: `f${a}x${b}`, n: `${a} × ${b}`, a, b}, x || {});
+function pravidloDlazby(o) {
+  const m = Math.max(o.a || 0, o.b || 0);
+  if (m <= 30) return {c: 38, n: 'formát do 30 cm'};
+  if (m <= 60) return {c: 42, n: 'formát do 60 cm', cen: 1};
+  if (m <= 90) return {c: 46, n: 'formát do 90 cm'};
+  if (m <= 120) return {c: 52, n: 'formát do 120 cm'};
+  return {c: 60, n: 'formát nad 120 cm'};
+}
+const pravidloObkladu = o => Math.max(o.a || 0, o.b || 0) <= 60 ? {c: 40, n: 'formát do 60 cm'} : {c: 48, n: 'formát nad 60 cm'};
+const vsetky = C => C.mi.map(m => m.id);
+const ks = (id, n, ikona, c, nazov, x) => Object.assign({id, n, ik: ikona, zdroj: 'ks', j: 'ks', c, cen: c != null, nazov: () => nazov}, x || {});
+const sokelA = m => ({q: m.podlaha, sokel: r2(Math.max(0, m.obvod - 0.8 * m.dv)), n: 1});
+const formatN = o => o.moz ? 'mozaika 30 × 30' : o.n;
+
+function plochaObkladu(m, v, V) {
+  const h = V('vyska').h || m.v;
+  return {q: r2(Math.max(0, m.obvod * h - 0.8 * Math.min(h, 2.0) * m.dv))};
+}
+function plochaMalby(m, v, V, C) {
+  const f = V('farba'), far = !!f.farebna, stena = far && v.p.rozsah === 'stena';
+  const co = stena ? 'steny' : V('co').id;
+  const k = C.kryt[m.id] || {far: 0, farS: 0, obk: 0};
+  let st = 0, sp = 0, minus = 0;
+  const minusN = [];
+  if (co !== 'stropy') {
+    if (stena) st = Math.min(m.steny, r2(v.stenaD * m.v));
+    else {
+      st = m.steny;
+      if (!far) {
+        const fo = Math.min(st, k.far), oo = Math.min(st - fo, k.obk);
+        if (fo) minusN.push(`${m2(fo)} farebná`);
+        if (oo) minusN.push(`${m2(oo)} obklad`);
+        minus = r2(fo + oo); st = r2(st - fo - oo);
+      }
+    }
+  }
+  if (co !== 'steny' && !stena) {
+    sp = m.strop;
+    if (!far && k.farS) { const o2 = Math.min(sp, k.farS); minusN.push(`${m2(o2)} farebný strop`); sp = r2(sp - o2); minus = r2(minus + o2); }
+  }
+  return {q: r2(st + sp), st: r2(st), sp: r2(sp), minus, minusN: minusN.join(', ')};
+}
+function obvodObkladu(C, s) {
+  const ids = new Set(), d = s.dl.obklad;
+  if (d && d.zap) d.vys.forEach(v => { if (v.ruka == null) v.kde.forEach(id => ids.add(id)); });
+  const ms = [...ids].map(id => C.map[id]).filter(Boolean);
+  return {q: r2(ms.reduce((a, m) => a + m.obvod, 0)),
+    rozpis: ms.length ? 'obvod miestností s obkladom: ' + ms.map(m => `${m.n} <b>${m2(m.obvod)}</b>`).join(' + ') + ' m' : 'Zatiaľ žiadna miestnosť s obkladom.'};
+}
+
+const KROKY = [
+  {id: 'buranie', n: 'Búranie', otazka: 'Čo sa bude búrať a odstraňovať?', dl: [
+    {id: 'priecky', n: 'Priečky', ik: 'buranie', opak: 1, opakN: 'ďalšiu priečku', zdroj: 'rozmer', j: 'm²',
+      param: [{id: 'hr', n: 'Hrúbka', typ: 'zaklad', vlastny: 'cena', vlN: 'vlastná hrúbka', ukazCenu: 1,
+        volby: [{id: 'h10', n: 'do 10 cm', c: 60, cen: 1}, {id: 'h15', n: 'do 15 cm', c: 72}, {id: 'h30', n: 'do 30 cm', c: 96}]}],
+      nazov: (v, V) => `Demontáž nenosnej priečky ${V('hr').n}, ${m2(v.dlz)} × ${m2(v.vys)} m`},
+    {id: 'omietka', n: 'Stará omietka', ik: 'skrabka', zdroj: 'plocha', j: 'm²', c: 4.80, cen: 1, predKde: vsetky,
+      param: [{id: 'stropy', n: 'Stropy', typ: 'prepinac', kr: 'aj stropy'}],
+      plocha: (m, v) => ({q: r2(m.steny + (v.p.stropy ? m.strop : 0))}),
+      nazov: v => `Odstránenie starej omietky – ${v.p.stropy ? 'steny a stropy' : 'steny'}`},
+    ks('parapety', 'Parapety', 'okno', 60, 'Demontáž parapetných dosiek', {navrh: C => ({t: 'podľa okien', q: C.okna})}),
+    ks('vchodDem', 'Vchodové dvere so zárubňou', 'dvereVon', 67.20, 'Demontáž pôvodných vchodových dverí a zárubne (výsek zárubne a príprava staveb. otvoru)'),
+    ks('zarubne', 'Oceľové zárubne', 'zarubna', 36, 'Odstránenie oceľovej zárubne'),
+    ks('stupacka', 'Stúpačka', 'rura', 24, 'Odstránenie časti kovovej konštrukcie pôvodnej stúpačky')
+  ], odp: [{ak: s => maVyber(s, 'buranie') && !zap(s, 'kontajner'), text: 'K búraniu sa hodí kontajner na odpad', dl: 'kontajner'}]},
+
+  {id: 'murovanie', n: 'Murovanie a omietky', otazka: 'Čo sa bude murovať a omietať?', dl: [
+    {id: 'novePriecky', n: 'Nové priečky', ik: 'tehly', opak: 1, opakN: 'ďalšiu priečku', zdroj: 'rozmer', j: 'm²',
+      param: [
+        {id: 'mat', n: 'Materiál', typ: 'zaklad', vlastny: 'cena', vlN: 'vlastný materiál', ukazCenu: 1, volby: [{id: 'mur', n: 'Murovaná'}, {id: 'sdk', n: 'Sadrokartón', c: 27.58, cen: 1}]},
+        {id: 'hr', n: 'Hrúbka', typ: 'zaklad', vlastny: 'cena', vlN: 'vlastná hrúbka', ukazCenu: 1, pred: 'h10', ak: (v, V) => V('mat').id === 'mur',
+          volby: [{id: 'h5', n: '5 cm', c: 18, cen: 1}, {id: 'h75', n: '7,5 cm', c: 18.30}, {id: 'h10', n: '10 cm', c: 18.60, cen: 1}, {id: 'h125', n: '12,5 cm', c: 19.50}, {id: 'h15', n: '15 cm', c: 21}]}],
+      nazov: (v, V) => {
+        const m = V('mat');
+        return (m.id === 'mur' ? `Murovanie priečky ${V('hr').n}` : m.id === 'sdk' ? 'Montáž sádrokartónovej priečky' : `Priečka – ${m.n}`) + `, ${m2(v.dlz)} × ${m2(v.vys)} m`;
+      }},
+    {id: 'sdkStrop', n: 'Sadrokartónový strop', ik: 'strop', zdroj: 'plocha', j: 'm²', c: 36, cen: 1, predKde: vsetky,
+      plocha: m => ({q: m.strop}), nazov: () => 'Montáž sádrokartónových stropov'},
+    {id: 'stierkovanie', n: 'Stierkovanie', ik: 'stierka', zdroj: 'plocha', j: 'm²', c: 12, cen: 1, predKde: vsetky,
+      param: [{id: 'stropy', n: 'Stropy', typ: 'prepinac', kr: 'aj stropy'}],
+      plocha: (m, v) => ({q: r2(m.steny + (v.p.stropy ? m.strop : 0))}),
+      nazov: v => `Stierkovanie ${v.p.stropy ? 'stien a stropov' : 'stien'} – sadrová omietka`,
+      suc: [{id: 'pen', k: 'Penetrácia', n: 'Penetrovanie stien – murárske práce', c: 0.96, zap: 1},
+        {id: 'siet', k: 'Sieťka', n: 'Montáž podomietkovej sieťky', c: 10.20, zap: 1}]},
+    {id: 'nivelizacia', n: 'Nivelizácia', ik: 'vodovaha', zdroj: 'plocha', j: 'm²', predKde: vsetky,
+      param: [{id: 'hr', n: 'Hrúbka', typ: 'zaklad', vlastny: 'cena', vlN: 'vlastná hrúbka', ukazCenu: 1,
+        volby: [{id: 'h3', n: 'do 3 mm', c: 7.79, cen: 1}, {id: 'h5', n: 'do 5 mm', c: 9.50}, {id: 'h10', n: 'do 10 mm', c: 13}]}],
+      plocha: m => ({q: m.podlaha}), nazov: (v, V) => `Nivelizácia ${V('hr').n}`},
+    ks('otvorDv', 'Úprava dverného otvoru', 'zarubna', 42, 'Úprava dverného otvoru'),
+    ks('spalety', 'Špalety a parapety okien', 'okno', 72, 'Úprava okenných špaliet a parapetov', {navrh: C => ({t: 'podľa okien', q: C.okna})}),
+    ks('drazky', 'Drážky po rozvodoch', 'drazka', 144, 'Vyspravenie drážkovania rozvodov'),
+    ks('vzt', 'Rozvody vzduchotechniky', 'vietor', null, 'Montáž rozvodov - vzduchotechnika')
+  ]},
+
+  {id: 'dvere', n: 'Dvere', otazka: 'Koľko dverí sa bude osádzať?', dl: [
+    ks('bezpDvere', 'Bezpečnostné vchodové dvere', 'zamok', 53.64, 'Osadenie a nastavenie bezpečnostných dverí', {kHl: 'Osadenie a nastavenie',
+      suc: [{id: 'zar', k: 'Zárubňa 150 mm a vybetónovanie', n: 'Osadenie zárubne 150 mm a vybetónovanie', j: 'ks', c: 79.20, zap: 1},
+        {id: 'prah', k: 'Prah a vysprávka špaliet', n: 'Montáž príslušenstva prahu a vysprávka špaliet', j: 'ks', c: 80.16, zap: 1}]}),
+    ks('intDvere', 'Interiérové dvere', 'dvere', null, 'Osadenie interiérových dverí', {kHl: 'Osadenie dverí', navrh: C => ({t: 'podľa miestností', q: C.izby}),
+      suc: [{id: 'kov', k: 'Montáž kovania', n: 'Montáž kovania', j: 'ks', c: null, zap: 1},
+        {id: 'skr', k: 'Skrátenie / úprava dverí', n: 'Skrátenie/úprava dverí', j: 'ks', c: null, zap: 0, uprav: 1}]}),
+    ks('puzdro', 'Stavebné púzdro pre posuvné dvere', 'posuv', 96, 'Montáž stavebného púzdra'),
+    {id: 'doprava', n: 'Doprava a odvoz odpadu', ik: 'auto', zdroj: 'prepinac', j: 'ks', c: 75, cen: 1, nazov: () => 'Doprava odvoz odpadu'}
+  ]},
+
+  {id: 'podlahy', n: 'Podlahy', otazka: 'Aké podlahy sa budú klásť?', dl: [
+    {id: 'plavajuca', n: 'Plávajúca podlaha', ik: 'parkety', opak: 1, opakN: 'ďalšiu podlahu', podlahova: 1, zdroj: 'plocha', j: 'm²',
+      predKde: C => C.mi.filter(jeNaLaminat).map(m => m.id),
+      param: [{id: 'typ', n: 'Typ', typ: 'zaklad', vlastny: 'cena', vlN: 'vlastný typ', ukazCenu: 1,
+        volby: [{id: 'lam', n: 'Laminát', c: 8.34, cen: 1}, {id: 'vin', n: 'Vinyl', c: 9.50}, {id: 'drev', n: 'Drevená', c: 14}]}],
+      plocha: sokelA, rucneA: q => ({sokel: Math.round(4 * Math.sqrt(q)), n: 1}),
+      nazov: (v, V) => `Pokládka plávajúcej podlahy – ${V('typ').n.toLowerCase()}`,
+      suc: [{id: 'sokel', k: 'Soklové lišty', n: 'Montáž soklových profilov', j: 'bm', c: 3.60, zap: 1, uprav: 1, q: A => A.sokel || 0},
+        {id: 'prechod', k: 'Prechodové lišty', n: 'Montáž prechodových profilov', j: 'bm', c: 14.40, zap: 0, uprav: 1, q: A => r2(0.9 * (A.n || 0))}]},
+    {id: 'dlazba', n: 'Dlažba', ik: 'dlazba', opak: 1, opakN: 'ďalšiu dlažbu', podlahova: 1, zdroj: 'plocha', j: 'm²',
+      predKde: C => C.mi.filter(jeMokra).map(m => m.id),
+      param: [
+        {id: 'format', n: 'Formát', typ: 'zaklad', vlastny: 'rozmer', vlN: 'vlastný', pravidlo: pravidloDlazby, pred: 'f60x60',
+          volby: [F(30, 30), F(60, 60), F(80, 80), F(120, 60), F(120, 120)]},
+        {id: 'klad', n: 'Kladenie', typ: 'priplatok', vlastny: 'pct', vlN: 'vlastné',
+          volby: [{id: 'rovno', n: 'Rovno', pct: 0, neutral: 1}, {id: 'vazba', n: 'Na väzbu', pct: 5}, {id: 'diag', n: 'Diagonálne', pct: 15}]}],
+      plocha: sokelA, rucneA: q => ({sokel: Math.round(4 * Math.sqrt(q)), n: 1}),
+      nazov: (v, V) => `Pokládka dlažby ${V('format').n} cm${V('klad').pct ? ', ' + V('klad').n.toLowerCase() : ''}`,
+      suc: [{id: 'spar', k: 'Špárovanie', n: (v, V) => `Špárovanie dlažby ${V('format').n} cm`, c: 3.60, zap: 1},
+        {id: 'sokel', k: 'Sokel z dlažby', n: 'Sokel z dlažby', j: 'bm', c: 12, zap: 0, uprav: 1, q: A => A.sokel || 0}]}
+  ], odp: [{ak: s => (zap(s, 'plavajuca') || zap(s, 'dlazba')) && !zap(s, 'nivelizacia'), text: 'Pod novú podlahu sa zvyčajne robí nivelizácia', dl: 'nivelizacia'}]},
+
+  {id: 'obklady', n: 'Obklady', otazka: 'Kde budú obklady?', dl: [
+    {id: 'obklad', n: 'Obklad stien', ik: 'obklad', opak: 1, opakN: 'ďalší obklad', zdroj: 'plocha', j: 'm²',
+      predKde: C => C.mi.filter(jeKupelna).map(m => m.id),
+      param: [
+        {id: 'format', n: 'Formát', typ: 'zaklad', vlastny: 'rozmer', vlN: 'vlastný', pravidlo: pravidloObkladu, pred: 'f120x60',
+          volby: [F(30, 60), F(60, 60), F(120, 60, {c: 48, cen: 1}), {id: 'moz', n: 'Mozaika 30 × 30', a: 30, b: 30, c: 78, cen: 1, moz: 1}]},
+        {id: 'vyska', n: 'Výška', typ: 'vyska', vlastny: 'vyska', vlN: 'vlastná',
+          volby: [{id: 'strop', n: 'Po strop', h: null}, {id: 'h210', n: '2,10 m', h: 2.1}, {id: 'h120', n: '1,20 m', h: 1.2}]}],
+      plocha: plochaObkladu,
+      nazov: (v, V) => `Montáž obkladu ${formatN(V('format'))} cm, ${V('vyska').n.toLowerCase()}`,
+      suc: [{id: 'spar', k: 'Špárovanie', n: (v, V) => `Špárovanie obkladu ${formatN(V('format'))} cm`, zap: 1,
+        c: (v, V) => { const f = V('format'); return f.moz ? 18 : (f.id === 'f120x60' ? 4.80 : 6.00); }}]}
+  ], detaily: {n: 'Detaily k obkladu', ak: s => zap(s, 'obklad'), dl: [
+    {id: 'jolly', n: 'Jolly hrana', ik: 'jolly', zdroj: 'ruka', j: 'm', c: 36, cen: 1, max: 30, pred: 4, nazov: () => 'Jolly hrana'},
+    {id: 'listy', n: 'Ukončovacie lišty', ik: 'lista', zdroj: 'ruka', j: 'bm', c: 12, cen: 1, max: 20, pred: 2, nazov: () => 'Osadenie ukončovacích líšt L profil do dverného prechodu'},
+    {id: 'silikon', n: 'Silikónovanie', ik: 'silikon', zdroj: 'odvodene', j: 'bm', c: 4.80, cen: 1, odv: obvodObkladu, nazov: () => 'Silikónovanie'},
+    ks('otvory', 'Otvory v obklade', 'otvor', 4.80, 'Vykružovanie otvorov'),
+    ks('policka', 'Polička v sprchovom kúte', 'policka', 24, 'Osadenie poličiek pod obklad sprch kút 1 ks')
+  ]}},
+
+  {id: 'malovanie', n: 'Maľovanie', otazka: 'Ako sa bude maľovať?', dl: [
+    {id: 'malba', n: 'Maľba', ik: 'valcek', opak: 1, opakN: 'ďalšiu farbu', zdroj: 'plocha', j: 'm²', malba: 1, predKde: vsetky,
+      novyP: {farba: 'far', rozsah: 'stena'},
+      param: [
+        {id: 'farba', n: 'Farba', typ: 'zaklad', vlastny: 'cena', vlN: 'vlastná', ukazCenu: 1, vlastnyX: {farebna: 1},
+          volby: [{id: 'biela', n: 'Biela', c: 3.64, cen: 1}, {id: 'far', n: 'Farebná', c: 4.18, cen: 1, farebna: 1}]},
+        {id: 'rozsah', n: 'Rozsah', typ: 'info', ak: (v, V) => !!V('farba').farebna,
+          volby: [{id: 'cela', n: 'Celá miestnosť', neutral: 1}, {id: 'stena', n: 'Jedna stena', kr: '1 stena'}]},
+        {id: 'co', n: 'Čo', typ: 'info', ak: (v, V) => !(V('farba').farebna && v.p.rozsah === 'stena'),
+          volby: [{id: 'oboje', n: 'Steny aj stropy', neutral: 1}, {id: 'steny', n: 'Len steny'}, {id: 'stropy', n: 'Len stropy'}]}],
+      plocha: plochaMalby, rucneA: q => ({st: q, sp: 0}),
+      kdeDoplnok: (v, V) => V('farba').farebna && v.p.rozsah === 'stena' ? ', 1 stena' : '',
+      nazov: (v, V) => {
+        const f = V('farba'), stena = f.farebna && v.p.rozsah === 'stena';
+        const co = stena ? '' : ({oboje: 'steny a stropy', steny: 'steny', stropy: 'stropy'})[V('co').id];
+        return `Maľovanie – ${f.n.toLowerCase()}${f.farebna && v.odtien ? ', ' + v.odtien : ''}${co ? ', ' + co : ''}`;
+      },
+      suc: [{id: 'penSt', k: 'Penetrácia stien', n: 'Penetrovanie maliarske, steny', c: 1.80, zap: 1, q: A => A.st || 0},
+        {id: 'penSp', k: 'Penetrácia stropov', n: 'Penetrovanie maliarske, stropy', c: 2.40, zap: 1, q: A => A.sp || 0}]}
+  ], odp: [{ak: s => zap(s, 'malba') && !zap(s, 'zakryvanie'), text: 'K maľovaniu sa hodí zakrývanie', dl: 'zakryvanie'}]},
+
+  {id: 'zaver', n: 'Na záver', otazka: 'Čo ešte k tomu patrí?', dl: [
+    ks('zakryvanie', 'Zakrývanie', 'plachta', 96, 'Zakrývanie'),
+    ks('cistenie', 'Hrubé čistenie', 'metla', 180, 'Hrubé čistenie'),
+    ks('vynaska', 'Vynáška materiálu', 'schody', 264, 'Vynáška materiálu'),
+    ks('kontajner', 'Kontajner na odpad', 'kontajner', 192, 'Prenájom a odvoz kontajnera na odpad'),
+    ks('presun', 'Presun stavebných hmôt (1 t)', 'vozik', 180, 'Presun stavebných hmôt (1t)'),
+    ks('vesiak', 'Vešiak na uteráky', 'vesiak', 12, 'Montáž vešiaka pre uteráky'),
+    ks('garniza', 'Garniža', 'garniza', 24, 'Montáž garniže')
+  ]}
+];
+KROKY.forEach(k => k.dl.concat(k.detaily ? k.detaily.dl : []).forEach(t => { t.param = t.param || []; t.suc = t.suc || []; }));
+const DL = {}, KROK_DL = {};
+KROKY.forEach((k, i) => {
+  k.dl.forEach(t => { DL[t.id] = t; KROK_DL[t.id] = i; });
+  if (k.detaily) k.detaily.dl.forEach(t => { DL[t.id] = t; KROK_DL[t.id] = i; t.ak = k.detaily.ak; });
+});
+const ZDROJE = [['ks', 'Kusy'], ['ruka', 'Ručne'], ['podlaha', 'Podlaha'], ['steny', 'Steny'], ['strop', 'Strop'], ['obvod', 'Obvod']];
+function defVlastna(c) {
+  const izba = ['podlaha', 'steny', 'strop', 'obvod'].includes(c.zdroj);
+  return {id: c.id, n: c.n, ik: 'nastroj', vlastna: 1, j: c.j, c: c.c, cen: 0, max: 100, pred: 1, param: [], suc: [],
+    zdroj: izba ? 'plocha' : c.zdroj, predKde: vsetky, plocha: izba ? (m => ({q: m[c.zdroj]})) : null,
+    zdrojN: (ZDROJE.find(z => z[0] === c.zdroj) || ['', ''])[1].toLowerCase(), nazov: () => c.n};
+}
+function formaDl(k) { return {id: 'nova-' + k.id, n: 'Vlastná práca', ik: 'plus', forma: 1, param: [], suc: []}; }
+function dlazdiceKroku(s, k) {
+  const vl = (s.vlastneDl[k.id] || []).map(defVlastna);
+  return {hlavne: k.dl.concat(vl, [formaDl(k)]), detaily: k.detaily ? k.detaily.dl : []};
+}
+function najdiDef(s, id) {
+  if (DL[id]) return DL[id];
+  for (const kid in s.vlastneDl) { const c = s.vlastneDl[kid].find(x => x.id === id); if (c) return defVlastna(c); }
+  const k = KROKY.find(x => 'nova-' + x.id === id);
+  return k ? formaDl(k) : null;
+}
+function krokDef(s, id) {
+  if (KROK_DL[id] != null) return KROK_DL[id];
+  for (const kid in s.vlastneDl) if (s.vlastneDl[kid].some(x => x.id === id)) return KROKY.findIndex(k => k.id === kid);
+  return stav.krok;
+}
+
+/* ================= stav ================= */
+function novyStav() {
+  return {miestnosti: VZOR.map((m, i) => ({id: 'm' + (i + 1), n: m[0], d: m[1], s: m[2], v: 2.6, dv: m[3], ok: m[4]})), mId: VZOR.length + 1,
+    dl: {}, vId: 1, xId: 1, cId: 1, otv: null, volby: {}, ceny: {}, vlastneDl: {}, krok: 0};
+}
+let stav = novyStav();
+let historia = [];
+let relacia = null;
+let vys = null;
+const ui = {miOtv: false, pridajMi: false, vlForm: null, vlChyba: '', nova: {}, novaChyba: '', nove: null, noveVy: null, zvyr: [], det: {krok: -1, vid: false}, odp: {krok: -1, ids: new Set()}};
+let sheetOtvoreny = false;
+
+function zap(s, id) { const d = s.dl[id]; return !!(d && d.zap); }
+function maVyber(s, kid) { return KROKY.find(k => k.id === kid).dl.some(t => zap(s, t.id)); }
+const jePrazdne = s => !Object.keys(s.dl).some(id => !id.startsWith('nova-') && s.dl[id].zap);
+function volbyGrp(s, t, g) { return g.volby.concat(s.volby[t.id + '.' + g.id] || []); }
+function vo(s, t, v, gid) {
+  const g = t.param.find(x => x.id === gid);
+  if (!g) return {};
+  const vs = volbyGrp(s, t, g);
+  return vs.find(x => x.id === v.p[gid]) || vs[0];
+}
+const viditelna = (s, t, v, g) => !g.ak || g.ak(v, id => vo(s, t, v, id));
+function novyVys(s, t, C, prvy) {
+  const v = {id: 'o' + (s.vId++), p: {}, kde: [], ruka: null, q: 1, dlz: 3, vys: C.vyska, suc: {}, farba: '#8DB580', odtien: '', stenaD: 4};
+  t.param.forEach(g => { v.p[g.id] = g.typ === 'prepinac' ? false : (g.pred || g.volby[0].id); });
+  if (!prvy && t.novyP) Object.assign(v.p, t.novyP);
+  if (t.zdroj === 'ruka') v.ruka = t.pred || 1;
+  if (t.zdroj === 'plocha' && prvy && t.predKde) v.kde = t.predKde(C);
+  if (t.podlahova) v.kde = v.kde.filter(id => !obsadena(s, id, null));
+  return v;
+}
+function obsadena(s, mid, okrem) {
+  for (const id in s.dl) {
+    const t = DL[id];
+    if (!t || !t.podlahova || !s.dl[id].zap) continue;
+    for (const v of s.dl[id].vys) if (v !== okrem && v.ruka == null && v.kde.includes(mid)) return {t, v};
+  }
+  return null;
+}
+function zapniDl(s, id) {
+  const t = najdiDef(s, id);
+  let d = s.dl[id];
+  if (d && d.vys && d.vys.length) d.zap = true;
+  else d = s.dl[id] = {zap: true, vys: t.forma ? [] : [novyVys(s, t, kontext(s), true)]};
+  return d;
+}
+function najdiVys(s, vid) {
+  for (const id in s.dl) { const d = s.dl[id]; const v = (d.vys || []).find(x => x.id === vid); if (v) return {id, d, v, t: najdiDef(s, id)}; }
+  return null;
+}
+
+/* ================= cena a výpočet ================= */
+function cenaVyskytu(s, t, v) {
+  const V = id => vo(s, t, v, id);
+  let base = null, kluc = t.id + '.c', popis = '', zdroj = 'chyba', najdene = false;
+  const zg = t.param.filter(g => g.typ === 'zaklad' && viditelna(s, t, v, g));
+  for (let i = zg.length - 1; i >= 0 && !najdene; i--) {
+    const g = zg[i], o = V(g.id), k = `${t.id}.${g.id}.${o.id}`;
+    const pr = (o.c == null && g.pravidlo) ? g.pravidlo(o) : null;
+    const zakl = o.c != null ? o.c : (pr ? pr.c : null);
+    if (s.ceny[k] == null && zakl == null) continue;
+    najdene = true; kluc = k; base = s.ceny[k] != null ? s.ceny[k] : zakl;
+    popis = pr ? pr.n : o.n;
+    zdroj = s.ceny[k] != null ? 'upravene' : ((pr ? pr.cen : o.cen) ? 'cennik' : (o.vlastna ? 'vlastna' : 'priklad'));
+    if (s.ceny[k] != null) popis += ` · pôvodne ${eur(zakl == null ? 0 : zakl)}`;
+  }
+  if (!najdene) {
+    base = s.ceny[kluc] != null ? s.ceny[kluc] : (t.c != null ? t.c : null);
+    zdroj = s.ceny[kluc] != null ? (t.c == null ? 'doplnene' : 'upravene') : (t.c == null ? 'chyba' : (t.vlastna ? 'vlastna' : 'cennik'));
+  }
+  const prip = t.param.filter(g => g.typ === 'priplatok' && viditelna(s, t, v, g)).map(g => V(g.id)).filter(o => o.pct);
+  const c = base == null ? null : r2(base * prip.reduce((a, o) => a * (1 + o.pct / 100), 1));
+  return {base, kluc, popis, zdroj, prip, c, zakl: t.c};
+}
+const ZDROJ_N = {cennik: 'z cenníka', priklad: 'príklad', upravene: 'upravené', chyba: 'bez ceny', doplnene: 'doplnené', vlastna: 'vaša cena'};
+
+function vypocitajVyskyt(s, t, v, C) {
+  const V = id => vo(s, t, v, id);
+  const cena = cenaVyskytu(s, t, v);
+  let A, rozpis = '', ms = [];
+  if (t.zdroj === 'ks') A = {q: v.q};
+  else if (t.zdroj === 'prepinac') A = {q: 1};
+  else if (t.zdroj === 'rozmer') A = {q: r2(v.dlz * v.vys)};
+  else if (t.zdroj === 'ruka') A = {q: v.ruka || 0};
+  else if (t.zdroj === 'odvodene') {
+    if (v.ruka != null) A = {q: v.ruka};
+    else { const o = t.odv(C, s); A = {q: o.q}; rozpis = o.rozpis; }
+  } else {
+    if (v.ruka != null) A = Object.assign({q: v.ruka}, t.rucneA ? t.rucneA(v.ruka) : {});
+    else {
+      ms = v.kde.map(id => C.map[id]).filter(Boolean);
+      const casti = ms.map(m => ({m, r: t.plocha(m, v, V, C)}));
+      A = {q: 0};
+      casti.forEach(({r}) => Object.keys(r).forEach(k => { if (typeof r[k] === 'number') A[k] = r2((A[k] || 0) + r[k]); }));
+      const j = t.j || 'm²';
+      rozpis = casti.length
+        ? casti.map(({m, r}) => `${esc(m.n)} <b>${m2(r.q)}</b>${r.minusN ? ` <span>(− ${r.minusN})</span>` : ''}`).join(' + ') + (casti.length > 1 ? ` = <b>${mn(A.q, j)}</b>` : NB + j)
+        : 'Vyberte aspoň jednu miestnosť.';
+    }
+  }
+  const q0 = r2(Math.max(0, A.q));
+  const kdeTxt = t.zdroj === 'plocha' ? (v.ruka != null ? 'vlastné množstvo' : (kdeText(ms, C) || 'bez miestnosti')) + (t.kdeDoplnok ? t.kdeDoplnok(v, V) : '') : '';
+  const pripona = kdeTxt ? ' – ' + kdeTxt : '';
+  const j = t.j || 'ks';
+  const far = t.malba && V('farba').farebna ? hex(v.farba) : null;
+  const rows = [{kluc: v.id + ':hl', vid: v.id, tid: t.id, hl: 1, k: t.kHl || 'Práca', nazov: t.nazov(v, V) + pripona, j, q: q0, cena: cena.c,
+    bezCeny: cena.c == null, suma: r2(q0 * (cena.c || 0)), ckluc: cena.kluc, farba: far}];
+  t.suc.forEach(sd => {
+    const st = v.suc[sd.id] || {};
+    const zapnuta = st.zap != null ? st.zap : !!sd.zap;
+    let q = (sd.uprav && st.q != null) ? st.q : (sd.q ? sd.q(A, v, V, C) : q0);
+    q = r2(Math.max(0, q));
+    const kc = `${t.id}.s.${sd.id}`;
+    const zakl = typeof sd.c === 'function' ? sd.c(v, V) : sd.c;
+    const c = s.ceny[kc] != null ? s.ceny[kc] : (zakl == null ? null : zakl);
+    rows.push({kluc: v.id + ':' + sd.id, vid: v.id, tid: t.id, sid: sd.id, sucast: 1, k: sd.k, nazov: (typeof sd.n === 'function' ? sd.n(v, V) : sd.n) + pripona,
+      j: sd.j || (t.j || 'm²'), q, cena: c, chybaCena: zakl == null, bezCeny: c == null, suma: r2(q * (c || 0)), vyp: !zapnuta, uprav: !!sd.uprav, rucneQ: st.q != null, ckluc: kc});
+  });
+  const suma = r2(rows.filter(r => !r.vyp).reduce((a, r) => a + r.suma, 0));
+  const casti = [];
+  t.param.forEach(g => {
+    if (!viditelna(s, t, v, g)) return;
+    if (g.typ === 'prepinac') { if (v.p[g.id]) casti.push(g.kr); return; }
+    const o = V(g.id);
+    if (!o.neutral) casti.push(o.kr || o.n);
+  });
+  if (far && v.odtien) casti.push(v.odtien);
+  if (t.zdroj === 'rozmer') casti.push(`${m2(v.dlz)} × ${m2(v.vys)} m`);
+  if (t.zdroj === 'plocha') casti.push(v.ruka != null ? 'vlastné množstvo' : (kdeText(ms, C) || 'bez miestnosti'));
+  return {v, t, cena, A, q0, j, rozpis, rows, suma, far, kratko: casti.join(' · ') || t.n};
+}
+
+function vypocitaj(s) {
+  const C = kontext(s);
+  const kr = id => C.kryt[id] || (C.kryt[id] = {far: 0, farS: 0, obk: 0});
+  const dm = s.dl.malba;
+  if (dm && dm.zap) dm.vys.forEach(v => {
+    const V = id => vo(s, DL.malba, v, id);
+    if (!V('farba').farebna || v.ruka != null) return;
+    const stena = v.p.rozsah === 'stena', co = stena ? 'steny' : V('co').id;
+    v.kde.forEach(id => {
+      const m = C.map[id]; if (!m) return;
+      const k = kr(id);
+      if (co !== 'stropy') k.far = r2(k.far + (stena ? Math.min(m.steny, r2(v.stenaD * m.v)) : m.steny));
+      if (co !== 'steny' && !stena) k.farS = r2(k.farS + m.strop);
+    });
+  });
+  const dob = s.dl.obklad;
+  if (dob && dob.zap) dob.vys.forEach(v => {
+    if (v.ruka != null) return;
+    const V = id => vo(s, DL.obklad, v, id);
+    v.kde.forEach(id => { const m = C.map[id]; if (m) kr(id).obk = r2(kr(id).obk + plochaObkladu(m, v, V).q); });
+  });
+  const out = {C, vys: {}, dl: {}, kroky: {}, riadky: [], spolu: 0, bezCeny: []};
+  KROKY.forEach(k => {
+    const krr = {suma: 0, pocet: 0, riadky: []};
+    const D = dlazdiceKroku(s, k);
+    D.hlavne.concat(D.detaily).forEach(t => {
+      if (t.forma || (t.ak && !t.ak(s))) return;
+      const d = s.dl[t.id];
+      if (!d || !d.zap) return;
+      const R = d.vys.map(v => vypocitajVyskyt(s, t, v, C));
+      out.dl[t.id] = {suma: r2(R.reduce((a, x) => a + x.suma, 0)), R};
+      R.forEach(x => {
+        out.vys[x.v.id] = x;
+        krr.pocet++;
+        x.rows.forEach(r => { if (!r.vyp && r.q > 0) { r.krok = k.id; krr.riadky.push(r); } });
+      });
+    });
+    krr.suma = r2(krr.riadky.reduce((a, r) => a + r.suma, 0));
+    out.kroky[k.id] = krr;
+    out.riadky.push(...krr.riadky);
+  });
+  out.spolu = r2(out.riadky.reduce((a, r) => a + r.suma, 0));
+  out.bezCeny = out.riadky.filter(r => r.bezCeny);
+  return out;
+}
+const kopia = s => JSON.parse(JSON.stringify(s));
+function odhad(id) {
+  const s = kopia(stav);
+  zapniDl(s, id);
+  const v = vypocitaj(s);
+  return v.dl[id] ? v.dl[id].suma : 0;
+}
+
+/* ================= rýchly štart (počíta sa z miestností) ================= */
+const RYCHLY = [
+  {id: 'kompletna', n: 'Kompletná rekonštrukcia bytu', ik: 'domov', skladaj: (P, C) => {
+    const vs = C.mi.map(m => m.id), f = fn => C.mi.filter(fn).map(m => m.id);
+    const obyv = C.mi.find(m => /obýv|obyv/i.test(m.n));
+    P('omietka', {kde: vs}); P('vchodDem', {q: 1}); P('parapety', {q: C.okna});
+    P('stierkovanie', {kde: vs}); P('nivelizacia', {kde: vs}); P('drazky', {q: 1}); P('spalety', {q: C.okna});
+    P('bezpDvere', {q: 1}); P('intDvere', {q: C.izby});
+    P('plavajuca', {kde: f(jeNaLaminat)}); P('dlazba', {kde: f(m => jeMokra(m) || jeKuchyna(m))});
+    P('obklad', {kde: f(jeKupelna)}); P('silikon', {});
+    P('malba', {kde: vs});
+    if (obyv) P('malba', {kde: [obyv.id], p: {farba: 'far', rozsah: 'stena'}, stenaD: Math.max(obyv.d, obyv.s), odtien: 'DULUX K 5.07.77', farba: '#8DB580'});
+    P('zakryvanie', {}); P('cistenie', {}); P('vynaska', {}); P('kontajner', {});
+  }},
+  {id: 'kupelna', n: 'Kúpeľňa', ik: 'kupelna', skladaj: (P, C) => {
+    const f = fn => C.mi.filter(fn).map(m => m.id);
+    P('dlazba', {kde: f(jeMokra)}); P('obklad', {kde: f(jeKupelna)}); P('silikon', {}); P('otvory', {q: 6}); P('policka', {q: 1}); P('vesiak', {q: 2}); P('kontajner', {});
+  }},
+  {id: 'malpod', n: 'Maľovanie a podlahy', ik: 'valcek', skladaj: (P, C) => {
+    P('plavajuca', {kde: C.mi.filter(jeNaLaminat).map(m => m.id)}); P('malba', {kde: C.mi.map(m => m.id)}); P('zakryvanie', {}); P('cistenie', {});
+  }}
+];
+function stavPresetu(pr, zaklad) {
+  const s = kopia(zaklad);
+  s.dl = {}; s.otv = null; s.krok = 0;
+  const C = kontext(s);
+  pr.skladaj((id, o) => {
+    const t = DL[id], d = s.dl[id] || (s.dl[id] = {zap: true, vys: []});
+    const v = novyVys(s, t, C, !d.vys.length);
+    const {p, ...zvysok} = o;
+    Object.assign(v, zvysok);
+    if (p) Object.assign(v.p, p);
+    d.vys.push(v);
+  }, C);
+  return s;
+}
+
+/* ================= história ================= */
+function zapis() {
+  historia.push(JSON.stringify(stav));
+  if (historia.length > 50) historia.shift();
+  relacia = null;
+}
+function vrat() {
+  if (!historia.length) { oznam('Nie je čo vrátiť', false); return; }
+  relacia = null;
+  stav = JSON.parse(historia.pop());
+  ui.vlForm = null;
+  vykresli();
+  oznam('Vrátené', false);
+}
+
+/* ================= jemné prekreslenie (pole, do ktorého sa píše, ostáva) ================= */
+function morf(el, html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  morfDeti(el, tmp);
+}
+function rovnake(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return false;
+  if (a.nodeType === 1) {
+    if ((a.id || b.id) && a.id !== b.id) return false;
+    if (a.nodeName === 'INPUT' && a.type !== (b.getAttribute('type') || 'text')) return false;
+  }
+  return true;
+}
+function morfDeti(a, b) {
+  const kluce = new Map();
+  for (const n of a.childNodes) if (n.nodeType === 1 && n.id) kluce.set(n.id, n);
+  const nove = Array.from(b.childNodes);
+  for (let i = 0; i < nove.length; i++) {
+    const nb = nove[i];
+    let na = a.childNodes[i];
+    if (nb.nodeType === 1 && nb.id && kluce.has(nb.id)) {
+      const k = kluce.get(nb.id);
+      if (k !== na) { a.insertBefore(k, na || null); na = k; }
+    }
+    if (!na) { a.appendChild(nb); continue; }
+    if (rovnake(na, nb)) morfUzol(na, nb);
+    else a.insertBefore(nb, na);
+  }
+  while (a.childNodes.length > nove.length) a.removeChild(a.childNodes[nove.length]);
+}
+function morfUzol(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  if (a.nodeName === 'INPUT') {
+    if (a !== document.activeElement) { const nv = b.getAttribute('value') || ''; if (a.value !== nv) a.value = nv; }
+    return;
+  }
+  morfDeti(a, b);
+  if (a.nodeName === 'SELECT' && a !== document.activeElement) a.value = b.getAttribute('data-hodnota') || '';
+}
+
+/* ================= vykreslenie: miestnosti ================= */
+function htmlMiestnosti() {
+  const C = vys.C, n = C.mi.length;
+  const sumar = `${n} ${slovoMi(n)} · <b>${NF1.format(C.podlaha)} m²</b> podlahy · <b>${NF0.format(C.steny)} m²</b> stien`;
+  let h = `<div class="box-h"><h2>Miestnosti</h2><span class="ticho" id="mi-sumar">${sumar}</span>` +
+    `<button type="button" class="btn male" id="mi-prepni" data-akcia="miPrepni" aria-expanded="${ui.miOtv}">${ui.miOtv ? 'Hotovo' : 'Upraviť miestnosti'}</button></div>`;
+  if (!ui.miOtv) {
+    return h + `<div class="mi-stitky">${C.mi.map(m => `<span class="mi-st" data-bk="mis:${m.id}" data-b="${m.podlaha}">${esc(m.n)} <b>${NF1.format(m.podlaha)} m²</b></span>`).join('')}</div>`;
+  }
+  const pole = (m, k, l, j, d) => `<span class="mi-f mi-${k}" data-l="${l}"><span class="vstup"><input id="mi${k}-${m.id}" data-pole="mi" data-id="${m.id}" data-k="${k}" inputmode="decimal" autocomplete="off" value="${doPola(m[k], d)}" aria-label="${l} – ${esc(m.n)}"><span class="jedn">${j}</span></span></span>`;
+  h += `<div class="mi-tab"><div class="mi-hl" aria-hidden="true"><span>Názov</span><span>Dĺžka</span><span>Šírka</span><span>Výška</span><span>Dvere</span><span>Okná</span><span></span></div>`;
+  h += C.mi.map(m => `<div class="mi-r" id="mir-${m.id}">` +
+    `<span class="mi-f mi-nazov" data-l="Názov"><input class="pole" id="min-${m.id}" data-pole="miN" data-id="${m.id}" autocomplete="off" value="${esc(m.n)}" aria-label="Názov miestnosti"></span>` +
+    pole(m, 'd', 'Dĺžka', 'm', 2) + pole(m, 's', 'Šírka', 'm', 2) + pole(m, 'v', 'Výška', 'm', 2) + pole(m, 'dv', 'Dvere', 'ks', 0) + pole(m, 'ok', 'Okná', 'ks', 0) +
+    `<button type="button" class="ikbtn mi-x" id="mix-${m.id}" data-akcia="miOdober" data-id="${m.id}" aria-label="Odobrať ${esc(m.n)}" title="Odobrať miestnosť">${ik('x', 14)}</button>` +
+    `<span class="mi-vyp" data-bk="miv:${m.id}" data-b="${m.podlaha}|${m.steny}|${m.obvod}">podlaha <b>${m2(m.podlaha)} m²</b> · steny <b>${m2(m.steny)} m²</b> · strop <b>${m2(m.strop)} m²</b> · obvod <b>${m2(m.obvod)} m</b></span></div>`).join('');
+  h += `</div><div class="mi-pridaj"><button type="button" class="btn male" id="mi-pridaj" data-akcia="miPridajMenu" aria-expanded="${ui.pridajMi}">${ik('plus', 16)}Pridať miestnosť</button>`;
+  if (ui.pridajMi) h += Object.keys(MI_RYCHLE).map((n, i) => `<button type="button" class="chip" id="mip-${i}" data-akcia="miPridaj" data-n="${n}">${n}</button>`).join('') +
+    `<button type="button" class="chip pridaj" id="mip-vlastny" data-akcia="miPridaj" data-n="">Vlastný názov</button>`;
+  h += `</div><p class="mi-vzorec">Podlaha = dĺžka × šírka · strop = podlaha · obvod = 2 × (dĺžka + šírka) · steny = obvod × výška − dvere × 1,6 m² − okná × 1,8 m²</p>`;
+  return h;
+}
+
+/* ================= vykreslenie: rýchly štart, kroky ================= */
+function htmlRychly() {
+  if (!jePrazdne(stav)) return '';
+  return `<div class="stitok-k">Začnite jedným klikom</div><div class="rychly-m">` + RYCHLY.map(pr => {
+    const v = vypocitaj(stavPresetu(pr, stav));
+    return `<button type="button" class="rs" id="rs-${pr.id}" data-akcia="rychly" data-id="${pr.id}"><span class="rs-i">${ik(pr.ik, 20)}</span><span class="rs-t"><span class="rs-n">${pr.n}</span><span class="rs-c">${v.riadky.length} ${slovoPol(v.riadky.length)} · ${eur0(v.spolu)}</span></span></button>`;
+  }).join('') + '</div>';
+}
+function htmlKroky() {
+  return KROKY.map((k, i) => {
+    const kr = vys.kroky[k.id], ma = kr.pocet > 0, akt = i === stav.krok;
+    return `<button type="button" class="kr${akt ? ' akt' : ''}${ma ? ' ma' : ''}" id="kr-${k.id}" data-akcia="krok" data-i="${i}"${akt ? ' aria-current="step"' : ''}>` +
+      `<span class="kr-c">${ma && !akt ? ik('check', 12) : i + 1}</span><span class="kr-t"><span class="kr-n">${k.n}</span>` +
+      `<span class="kr-m">${ma ? `${kr.pocet} · ${eur0(kr.suma)}` : ''}</span></span></button>`;
+  }).join('');
+}
+function cenaHlavicky(t) {
+  if (t.forma) return 'Názov, jednotka, cena a odkiaľ množstvo';
+  const d = stav.dl[t.id];
+  if (d && d.zap && vys.dl[t.id]) {
+    const n = d.vys.length;
+    return `spolu ${eur(vys.dl[t.id].suma)}` + (t.opak && n > 1 ? ` · ${n}×` : '');
+  }
+  const zg = t.param.filter(g => g.typ === 'zaklad');
+  const j = t.j || 'ks';
+  if (zg.length) {
+    const ceny = [];
+    zg.forEach(g => volbyGrp(stav, t, g).forEach(o => {
+      const k = `${t.id}.${g.id}.${o.id}`;
+      const c = stav.ceny[k] != null ? stav.ceny[k] : (o.c != null ? o.c : (g.pravidlo ? g.pravidlo(o).c : null));
+      if (c != null) ceny.push(c);
+    }));
+    return ceny.length ? `od ${eur(Math.min(...ceny))} / ${j}` : '';
+  }
+  const c = stav.ceny[t.id + '.c'] != null ? stav.ceny[t.id + '.c'] : t.c;
+  if (c == null) return '<span class="stitok upoz">bez ceny</span>';
+  const z = t.zdroj === 'plocha' && t.vlastna ? ` · z miestností (${t.zdrojN})` : '';
+  return t.zdroj === 'prepinac' ? eur(c) : `${eur(c)} / ${j}${z}`;
+}
+const jeZlozita = t => !!(t.opak || t.param.length || t.zdroj === 'plocha' || t.zdroj === 'rozmer');
+
+function htmlDl(t) {
+  const on = zap(stav, t.id);
+  const sir = on && (t.forma || jeZlozita(t));
+  return `<div class="dl${on ? ' zap' : ''}${sir ? ' siroka' : ''}${ui.nove === t.id ? ' nove' : ''}" id="dl-${t.id}">` +
+    `<button type="button" class="dl-hlava" id="dlb-${t.id}" aria-pressed="${on}" data-akcia="prepni" data-id="${t.id}">` +
+    `<span class="dl-ikona">${ik(t.ik)}</span><span class="dl-text"><span class="dl-nazov">${esc(t.n)}</span><span class="dl-cena">${cenaHlavicky(t)}</span></span>` +
+    `<span class="dl-znak" aria-hidden="true">${ik(on ? 'check' : 'plus', 16)}</span></button>` +
+    (on ? `<div class="dl-telo">${t.forma ? htmlNova(t) : jeZlozita(t) ? htmlZlozita(t) : htmlJednoducha(t)}</div>` : '') + '</div>';
+}
+function polCeny(R, id) {
+  const ch = R.cena.c == null;
+  return `<span class="vstup mini cena${ch ? ' upoz' : ''}"><input id="${id}" data-pole="cena" data-k="${R.cena.kluc}" inputmode="decimal" autocomplete="off" placeholder="doplňte" value="${doPola(R.cena.base)}" aria-label="Cena za ${R.j}"><span class="jedn">€ / ${R.j}</span></span>`;
+}
+function htmlJednoducha(t) {
+  const v = stav.dl[t.id].vys[0], R = vys.vys[v.id];
+  if (!R) return '';
+  let h = '';
+  if (t.zdroj === 'ks') {
+    h += `<div class="pocitadlo">` +
+      `<button type="button" class="pc-btn" id="nm-${v.id}" data-akcia="minus" data-v="${v.id}" aria-label="O kus menej" aria-disabled="${v.q <= 1}">${ik('minus', 18)}</button>` +
+      `<input class="pc-pole" id="n-${v.id}" data-pole="q" data-v="${v.id}" inputmode="numeric" autocomplete="off" value="${v.q}" aria-label="Počet kusov – ${esc(t.n)}">` +
+      `<button type="button" class="pc-btn" id="np-${v.id}" data-akcia="plus" data-v="${v.id}" aria-label="O kus viac">${ik('plus', 18)}</button><span class="pc-j">ks</span>`;
+    if (t.navrh) { const n = t.navrh(vys.C); h += `<button type="button" class="chip" id="nav-${v.id}" data-akcia="navrh" data-v="${v.id}" data-q="${n.q}" aria-pressed="${v.q === n.q}">${n.t}: ${n.q}</button>`; }
+    h += '</div>';
+  }
+  if (t.zdroj === 'ruka' || (t.zdroj === 'odvodene' && v.ruka != null)) {
+    h += `<div class="pole-riadok"><span class="vstup siroke"><input id="ru-${v.id}" data-pole="ruka" data-v="${v.id}" inputmode="decimal" autocomplete="off" value="${doPola(v.ruka)}" aria-label="Množstvo – ${esc(t.n)}"><span class="jedn">${t.j}</span></span>` +
+      (t.zdroj === 'odvodene' ? `<button type="button" class="odkaz" id="kv-${v.id}-ruka" data-akcia="kdeRuka" data-v="${v.id}">ručne · vrátiť na výpočet</button>` : '') + '</div>';
+    if (t.max) h += `<input type="range" class="posuvnik" id="pos-${v.id}" data-pole="ruka" data-v="${v.id}" min="0" max="${t.max}" step="0.5" value="${Math.min(v.ruka || 0, t.max)}" aria-label="Posuvník – ${esc(t.n)}">`;
+  }
+  if (t.zdroj === 'odvodene' && v.ruka == null) {
+    h += `<div class="rozpis" data-bk="rz:${v.id}" data-b="${R.q0}">${R.rozpis}</div><div><button type="button" class="chip" id="kv-${v.id}-ruka" data-akcia="kdeRuka" data-v="${v.id}" aria-pressed="false">Vlastné množstvo</button></div>`;
+  }
+  const suc = R.rows.filter(r => r.sucast && (r.q > 0 || r.uprav));
+  if (suc.length) h += `<div class="riadky">${suc.map(r => htmlSucast(v, r)).join('')}</div>`;
+  const z = R.cena.zdroj;
+  h += `<div class="dl-pata"><span class="dl-vzorec">${mn(R.q0, R.j)} ×${polCeny(R, 'cz-' + v.id)}${z === 'chyba' ? '<span class="stitok upoz">bez ceny</span>' : z === 'cennik' ? '' : `<span class="stitok sivy">${ZDROJ_N[z]}</span>`}</span>` +
+    `<span class="dl-suma" data-bk="ds:${v.id}" data-b="${R.suma}">${eur(R.suma)}</span></div>`;
+  if (t.vlastna) h += `<div><button type="button" class="odkaz" id="vzm-${t.id}" data-akcia="vlastnaZmaz" data-id="${t.id}">Odstrániť prácu zo zoznamu</button></div>`;
+  return h;
+}
+function htmlZlozita(t) {
+  const d = stav.dl[t.id];
+  let h = `<div class="vyskyty">${d.vys.map(v => htmlVyskyt(t, v)).join('')}</div>`;
+  if (t.opak) h += `<button type="button" class="btn male pridat-vys" id="vysp-${t.id}" data-akcia="vysPridaj" data-id="${t.id}">${ik('plus', 16)}Pridať ${t.opakN}</button>`;
+  if (t.vlastna) h += `<div><button type="button" class="odkaz" id="vzm-${t.id}" data-akcia="vlastnaZmaz" data-id="${t.id}">Odstrániť prácu zo zoznamu</button></div>`;
+  return h;
+}
+function htmlVyskyt(t, v) {
+  const R = vys.vys[v.id];
+  if (!R) return '';
+  const otv = stav.otv === v.id;
+  const sw = R.far ? `<span class="vzorka" style="background:${R.far}"></span>` : '';
+  let h = `<div class="vy${otv ? ' otv' : ''}${ui.noveVy === v.id ? ' nove' : ''}" id="vy-${v.id}"><div class="vy-r">` +
+    `<button type="button" class="vy-h" id="vyh-${v.id}" data-akcia="vysOtvor" data-v="${v.id}" aria-expanded="${otv}" data-bk="vy:${v.id}" data-b="${R.q0}|${R.suma}">` +
+    `${sw}<span class="vy-t">${esc(R.kratko)}</span><span class="vy-q">${mn(R.q0, R.j)}</span><span class="vy-s">${eur(R.suma)}</span><span class="vy-ch">${ik(otv ? 'hore' : 'dole', 16)}</span></button>` +
+    (t.opak ? `<button type="button" class="ikbtn vy-x" id="vyx-${v.id}" data-akcia="vysOdober" data-v="${v.id}" aria-label="Odobrať: ${esc(R.kratko)}" title="Odobrať">${ik('x', 14)}</button>` : '') + '</div>';
+  if (otv) h += `<div class="vy-telo">${htmlEditor(t, v, R)}</div>`;
+  return h + '</div>';
+}
+function htmlEditor(t, v, R) {
+  const V = id => vo(stav, t, v, id);
+  let h = '';
+  t.param.forEach(g => { if (viditelna(stav, t, v, g)) h += htmlParam(t, v, g); });
+  if (t.malba && V('farba').farebna) {
+    h += `<div class="par"><span class="par-n">Odtieň</span><div class="par-v"><input type="color" class="farba-in" id="fa-${v.id}" data-pole="farba" data-v="${v.id}" value="${hex(v.farba)}" aria-label="Farba">` +
+      `<input class="pole" style="max-width:260px" id="ot-${v.id}" data-pole="odtien" data-v="${v.id}" autocomplete="off" placeholder="napr. DULUX K 5.07.77" value="${esc(v.odtien)}" aria-label="Odtieň"></div></div>`;
+    if (v.p.rozsah === 'stena') h += `<div class="par"><span class="par-n">Stena</span><div class="par-v"><span class="vstup male"><input id="sd-${v.id}" data-pole="stenaD" data-v="${v.id}" inputmode="decimal" autocomplete="off" value="${doPola(v.stenaD)}" aria-label="Dĺžka steny"><span class="jedn">m</span></span><span class="cena-op">dĺžka × výška miestnosti</span></div></div>`;
+  }
+  if (t.zdroj === 'plocha') {
+    const C = vys.C, vsetkyZap = C.mi.length && C.mi.every(m => v.kde.includes(m.id)) && v.ruka == null;
+    h += `<div class="par"><span class="par-n">Kde</span><div class="par-v">` +
+      `<button type="button" class="chip ticho-chip" id="kv-${v.id}-all" data-akcia="kdeVsetky" data-v="${v.id}" aria-pressed="${vsetkyZap}">Všetky</button>` +
+      C.mi.map(m => {
+        const zap_ = v.ruka == null && v.kde.includes(m.id), ina = t.podlahova && !zap_ ? obsadena(stav, m.id, v) : null;
+        return `<button type="button" class="chip${ina ? ' inde' : ''}" id="kv-${v.id}-${m.id}" data-akcia="kdeMi" data-v="${v.id}" data-m="${m.id}" aria-pressed="${zap_}"${ina ? ` title="Teraz v inej podlahe – kliknutím ju presuniete sem"` : ''}>${esc(m.n)}</button>`;
+      }).join('') +
+      `<button type="button" class="chip ticho-chip" id="kv-${v.id}-ruka" data-akcia="kdeRuka" data-v="${v.id}" aria-pressed="${v.ruka != null}">Vlastné množstvo</button></div></div>`;
+    h += `<div class="par"><span class="par-n">Množstvo</span><div class="par-v">` + (v.ruka != null
+      ? `<span class="vstup siroke"><input id="ru-${v.id}" data-pole="ruka" data-v="${v.id}" inputmode="decimal" autocomplete="off" value="${doPola(v.ruka)}" aria-label="Vlastné množstvo"><span class="jedn">${R.j}</span></span>`
+      : `<span class="rozpis" data-bk="rz:${v.id}" data-b="${R.q0}">${R.rozpis}</span>`) + '</div></div>';
+  }
+  if (t.zdroj === 'rozmer') {
+    h += `<div class="par"><span class="par-n">Rozmer</span><div class="par-v">` +
+      `<span class="vstup male"><input id="dz-${v.id}" data-pole="dlz" data-v="${v.id}" inputmode="decimal" autocomplete="off" value="${doPola(v.dlz)}" aria-label="Dĺžka"><span class="jedn">m</span></span><span class="cena-op">×</span>` +
+      `<span class="vstup male"><input id="vz-${v.id}" data-pole="vys" data-v="${v.id}" inputmode="decimal" autocomplete="off" value="${doPola(v.vys)}" aria-label="Výška"><span class="jedn">m</span></span>` +
+      `<span class="cena-op">= <b>${mn(R.q0, 'm²')}</b></span></div></div>`;
+  }
+  const c = R.cena;
+  h += `<div class="par"><span class="par-n">Cena</span><div class="par-v cena-v">${polCeny(R, 'cz-' + v.id)}` +
+    (c.popis ? `<span class="cena-op">${esc(c.popis)}</span>` : '') +
+    `<span class="stitok ${c.zdroj === 'chyba' ? 'upoz' : c.zdroj === 'cennik' ? '' : 'sivy'}">${ZDROJ_N[c.zdroj]}</span>` +
+    (c.zdroj === 'upravene' ? `<button type="button" class="odkaz" id="cr-${v.id}" data-akcia="cenaReset" data-k="${c.kluc}">pôvodná</button>` : '') +
+    c.prip.map(o => `<span class="cena-op">+ ${NFQ.format(o.pct)} % ${esc(o.n.toLowerCase())}</span>`).join('') +
+    (c.prip.length && c.c != null ? `<span class="cena-op">= <b>${eur(c.c)} / ${R.j}</b></span>` : '') + '</div></div>';
+  const suc = R.rows.filter(r => r.sucast && (r.q > 0 || r.uprav));
+  if (suc.length) h += `<div class="par"><span class="par-n">Súčasti</span><div class="riadky" style="margin:0">${suc.map(r => htmlSucast(v, r)).join('')}</div></div>`;
+  h += `<div class="vy-pata"><span class="ticho">${R.rows.filter(r => !r.vyp).length > 1 ? 'Spolu so súčasťami' : 'Spolu'}</span><span class="dl-suma" data-bk="vs:${v.id}" data-b="${R.suma}">${eur(R.suma)}</span></div>`;
+  return h;
+}
+function htmlParam(t, v, g) {
+  if (g.typ === 'prepinac') {
+    return `<div class="par"><span class="par-n">${g.n}</span><div class="par-v"><button type="button" class="chip" id="pp-${v.id}-${g.id}" data-akcia="parPrepni" data-v="${v.id}" data-g="${g.id}" aria-pressed="${!!v.p[g.id]}">${v.p[g.id] ? ik('check', 14) : ik('plus', 14)}${g.kr}</button></div></div>`;
+  }
+  const vs = volbyGrp(stav, t, g), akt = vo(stav, t, v, g.id).id;
+  const chips = vs.map(o => {
+    let hint = '';
+    if (g.typ === 'priplatok' && o.pct) hint = ` <small>+${NFQ.format(o.pct)} %</small>`;
+    if (g.typ === 'zaklad' && g.ukazCenu) {
+      const k = `${t.id}.${g.id}.${o.id}`, c = stav.ceny[k] != null ? stav.ceny[k] : o.c;
+      if (c != null) hint = ` <small>${eur(c)}</small>`;
+    }
+    return `<button type="button" class="chip" role="radio" id="pv-${v.id}-${g.id}-${o.id}" aria-checked="${o.id === akt}" data-akcia="parVol" data-v="${v.id}" data-g="${g.id}" data-o="${o.id}">${esc(o.n)}${hint}</button>`;
+  }).join('');
+  const f = ui.vlForm && ui.vlForm.v === v.id && ui.vlForm.g === g.id;
+  const plus = g.vlastny ? `<button type="button" class="chip pridaj" id="pvx-${v.id}-${g.id}" data-akcia="vlFormOtvor" data-v="${v.id}" data-g="${g.id}" aria-expanded="${f}">+ ${g.vlN}</button>` : '';
+  return `<div class="par"><span class="par-n" id="pn-${v.id}-${g.id}">${g.n}</span><div class="par-v" role="radiogroup" aria-labelledby="pn-${v.id}-${g.id}">${chips}${plus}${f ? htmlVlForm(t, v, g) : ''}</div></div>`;
+}
+function htmlVlForm(t, v, g) {
+  const F_ = ui.vlForm, j = t.j || 'ks';
+  const pole = (k, l, ph, sirka, jed) => `<div><label for="vf-${k}">${l}</label><span class="vstup male"><input id="vf-${k}" data-vf="${k}" ${k === 'n' ? '' : 'inputmode="decimal"'} autocomplete="off" placeholder="${ph}" value="${esc(F_[k])}" style="width:${sirka}px">${jed ? `<span class="jedn">${jed}</span>` : ''}</span></div>`;
+  let h = '<div class="vl-mini">';
+  if (g.vlastny === 'rozmer') {
+    const a = cislo(F_.a), b = cislo(F_.b);
+    const pr = a && b && g.pravidlo ? g.pravidlo({a, b}) : null;
+    h += pole('a', 'Šírka', '90', 52, 'cm') + pole('b', 'Výška', '90', 52, 'cm') + pole('c', `Cena za ${j}`, pr ? NF2.format(pr.c) : '–', 84, '€');
+  } else if (g.vlastny === 'pct') h += pole('n', 'Názov', 'napr. Rybia kosť', 150) + pole('pct', 'Príplatok', '20', 52, '%');
+  else if (g.vlastny === 'vyska') h += pole('h', 'Výška', '1,50', 56, 'm');
+  else h += pole('n', 'Názov', g.id === 'farba' ? 'napr. Umývateľná' : g.id === 'typ' ? 'napr. Korok' : 'napr. 20 cm', 150) + pole('c', `Cena za ${j}`, '0,00', 84, '€');
+  h += `<button type="button" class="btn plne male" id="vf-pridat" data-akcia="vlFormPridaj">Pridať</button><button type="button" class="btn duch male" id="vf-zrus" data-akcia="vlFormZrus">Zrušiť</button>`;
+  return h + `<p class="vl-chyba" aria-live="polite">${esc(ui.vlChyba)}</p></div>`;
+}
+function htmlSucast(v, r) {
+  const sw = `<button type="button" class="prep" role="switch" id="s-${v.id}-${r.sid}" aria-checked="${!r.vyp}" aria-labelledby="rn-${v.id}-${r.sid}" data-akcia="sucast" data-v="${v.id}" data-s="${r.sid}"><span class="prep-k"></span></button>`;
+  let m;
+  if (r.vyp) m = `<span>${mn(r.q, r.j)}</span><span>×</span><span>${r.cena != null ? eur(r.cena) : 'bez ceny'}</span>`;
+  else {
+    const q = r.uprav
+      ? `<span class="vstup male"><input id="sq-${v.id}-${r.sid}" data-pole="sq" data-v="${v.id}" data-s="${r.sid}" inputmode="decimal" autocomplete="off" value="${doPola(r.q)}" aria-label="Množstvo – ${esc(r.k)}"><span class="jedn">${r.j}</span></span>` +
+        (r.rucneQ ? `<button type="button" class="odkaz" id="sqr-${v.id}-${r.sid}" data-akcia="sqReset" data-v="${v.id}" data-s="${r.sid}">prepočítať</button>` : '')
+      : `<span>${mn(r.q, r.j)}</span>`;
+    const c = r.chybaCena
+      ? `<span class="vstup mini cena${r.bezCeny ? ' upoz' : ''}"><input id="c-${v.id}-${r.sid}" data-pole="cena" data-k="${r.ckluc}" inputmode="decimal" autocomplete="off" placeholder="doplňte" value="${doPola(stav.ceny[r.ckluc])}" aria-label="Cena – ${esc(r.k)}"><span class="jedn">€ / ${r.j}</span></span>`
+      : `<span>${eur(r.cena)}</span>`;
+    m = `${q}<span>×</span>${c}`;
+  }
+  return `<div class="r${r.vyp ? ' vyp' : ''}" id="r-${v.id}-${r.sid}" data-bk="s:${v.id}:${r.sid}" data-b="${r.q}|${r.suma}|${r.vyp}"><span class="r-a">${sw}</span>` +
+    `<span class="r-n" id="rn-${v.id}-${r.sid}">${esc(r.k)}${r.bezCeny && !r.vyp ? ' <span class="stitok upoz">bez ceny</span>' : ''}</span>` +
+    `<span class="r-s">${r.vyp ? (r.cena != null ? '+' + NB + eur(r.suma) : '') : eur(r.suma)}</span><span class="r-m">${m}</span></div>`;
+}
+function htmlNova(t) {
+  const kid = t.id.slice(5), f = ui.nova[kid] || (ui.nova[kid] = {n: '', j: 'ks', c: '', z: 'ks'});
+  return `<div class="nova">` +
+    `<div><label for="nv-${kid}-n">Názov práce</label><input class="pole" id="nv-${kid}-n" data-nv="n" data-k="${kid}" autocomplete="off" value="${esc(f.n)}" placeholder="napr. Montáž dekoračnej lišty"></div>` +
+    `<div class="nova-r"><div><label for="nv-${kid}-j">Jednotka</label><select class="pole" id="nv-${kid}-j" data-nv="j" data-k="${kid}" data-hodnota="${f.j}">${['ks', 'm²', 'bm', 'm', 'hod', 'kpl'].map(j => `<option${f.j === j ? ' selected' : ''}>${j}</option>`).join('')}</select></div>` +
+    `<div><label for="nv-${kid}-c">Cena za jednotku</label><span class="vstup"><input id="nv-${kid}-c" data-nv="c" data-k="${kid}" inputmode="decimal" autocomplete="off" value="${esc(f.c)}" placeholder="0,00"><span class="jedn">€</span></span></div></div>` +
+    `<div><span class="pole-l">Odkiaľ sa vezme množstvo</span><div class="par-v" role="radiogroup" aria-label="Zdroj množstva">${ZDROJE.map(z => `<button type="button" class="chip" role="radio" id="nvz-${kid}-${z[0]}" data-akcia="novaZdroj" data-k="${kid}" data-z="${z[0]}" aria-checked="${f.z === z[0]}">${z[1]}${['podlaha', 'steny', 'strop', 'obvod'].includes(z[0]) ? ' <small>z miestností</small>' : ''}</button>`).join('')}</div></div>` +
+    `<p class="vl-chyba" aria-live="polite">${esc(ui.novaChyba)}</p>` +
+    `<div><button type="button" class="btn plne" id="nv-${kid}-pridat" data-akcia="novaPridaj" data-k="${kid}">${ik('plus', 16)}Pridať do kroku</button></div></div>`;
+}
+function odporucaniaHtml(k, nove) {
+  return (k.odp || []).filter(o => o.ak(stav)).map(o =>
+    `<div class="odp" id="odp-${o.dl}" style="${nove.has(o.dl) ? 'animation:objav .28s ease-out' : ''}">${ik('ziarovka', 18)}<span class="odp-t">${o.text} · <b>${eur(odhad(o.dl))}</b></span>` +
+    `<button type="button" class="btn plne" id="odpb-${o.dl}" data-akcia="odporucanie" data-id="${o.dl}">${ik('plus', 16)}Pridať</button></div>`).join('');
+}
+function htmlKrok() {
+  const i = stav.krok, k = KROKY[i], D = dlazdiceKroku(stav, k);
+  const det = !!(k.detaily && k.detaily.ak(stav));
+  const detNove = det && ui.det.krok === i && !ui.det.vid;
+  ui.det = {krok: i, vid: det};
+  const odpTeraz = new Set((k.odp || []).filter(o => o.ak(stav)).map(o => o.dl));
+  const odpNove = new Set([...odpTeraz].filter(x => ui.odp.krok === i && !ui.odp.ids.has(x)));
+  ui.odp = {krok: i, ids: odpTeraz};
+  let h = `<div class="krok-h"><div class="krok-c">Krok ${i + 1} zo ${KROKY.length}</div><h2 id="krok-otazka">${k.otazka}</h2></div>`;
+  h += `<div class="odporucania">${odporucaniaHtml(k, odpNove)}</div>`;
+  h += `<div class="mriezka" id="mriezka-${k.id}">${D.hlavne.map(htmlDl).join('')}</div>`;
+  if (det) h += `<section class="detaily${detNove ? ' nove' : ''}" id="det-${k.id}" aria-labelledby="det-h"><h3 class="tichy-nadpis" id="det-h">${k.detaily.n}</h3><div class="mriezka">${D.detaily.map(htmlDl).join('')}</div></section>`;
+  const dalsi = KROKY[i + 1];
+  h += `<div class="nav"><button type="button" class="btn" id="btn-spat" data-akcia="spat" aria-disabled="${i === 0}">${ik('vlavo', 16)}Späť</button>` +
+    `<button type="button" class="btn plne" id="btn-dalej" data-akcia="dalej">${dalsi ? 'Ďalej: ' + dalsi.n : 'Hotovo: Stavba – materiál'}${ik('vpravo', 16)}</button></div>`;
+  return h;
+}
+
+/* ================= vykreslenie: rozpočet ================= */
+function htmlRozpocet() {
+  if (!vys.riadky.length) return `<div class="roz-prazdny">${ik('zoznam', 30)}<p><b>Zatiaľ nič.</b><br>Kliknite na prácu a hneď uvidíte cenu.</p></div>`;
+  let h = '';
+  const nb = vys.bezCeny.length;
+  if (nb) h += `<button type="button" class="roz-upoz" id="roz-bezceny" data-akcia="doplnCeny">${ik('upoz', 18)}<span>${nb} ${slovoPol(nb)} bez ceny – doplňte ${nb === 1 ? 'ju' : 'ich'}</span></button>`;
+  KROKY.forEach(k => {
+    const kr = vys.kroky[k.id];
+    if (!kr.riadky.length) return;
+    h += `<div class="roz-krok"><div class="roz-krok-h"><span>${k.n}</span><span>${eur(kr.suma)}</span></div>`;
+    kr.riadky.forEach(r => {
+      const odob = r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu';
+      h += `<div class="roz-r" data-kluc="${r.kluc}" data-bk="roz:${r.kluc}" data-b="${r.q}|${r.suma}" data-bn="1">` +
+        `<div class="roz-n">${r.farba ? `<span class="vzorka" style="background:${r.farba}"></span>` : ''}${esc(r.nazov)}</div>` +
+        `<div class="roz-m">${mn(r.q, r.j)} × ${r.cena != null ? eur(r.cena) : '<span class="stitok upoz">bez ceny</span>'}</div>` +
+        `<div class="roz-s">${eur(r.suma)}</div>` +
+        `<button type="button" class="roz-x" data-akcia="odober" data-kluc="${r.kluc}" title="${odob}" aria-label="${odob}: ${esc(r.nazov)}">${ik('x', 14)}</button></div>`;
+    });
+    h += '</div>';
+  });
+  return h;
+}
+
+/* ================= hlavné prekreslenie ================= */
+function blik(el) {
+  if (!el || malyPohyb()) return;
+  el.classList.remove('blik');
+  void el.offsetWidth;
+  el.classList.add('blik');
+}
+let predB = new Map(), prvyRender = true;
+let sumaZobr = 0, sumaCiel = 0, raf = 0;
+function animujSumu(ciel) {
+  const el = byId('roz-suma-c');
+  el.dataset.suma = ciel.toFixed(2);
+  if (ciel === sumaCiel && !raf) { el.textContent = eur(ciel); return; }
+  sumaCiel = ciel;
+  cancelAnimationFrame(raf); raf = 0;
+  if (malyPohyb() || document.hidden) { sumaZobr = ciel; el.textContent = eur(ciel); return; }
+  const od = sumaZobr, t0 = performance.now(), dur = 420;
+  const krok = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    sumaZobr = od + (ciel - od) * e;
+    el.textContent = eur(sumaZobr);
+    if (p < 1) raf = requestAnimationFrame(krok);
+    else { raf = 0; sumaZobr = ciel; el.textContent = eur(ciel); }
+  };
+  raf = requestAnimationFrame(krok);
+}
+function vykresli() {
+  const a = document.activeElement, fid = a && a.id;
+  let sel = null;
+  try { if (a && a.tagName === 'INPUT' && /^(text|search)$/.test(a.type)) sel = [a.selectionStart, a.selectionEnd]; } catch (e) { sel = null; }
+  vys = vypocitaj(stav);
+  morf(byId('mi'), htmlMiestnosti());
+  morf(byId('rychly'), htmlRychly());
+  byId('rychly').hidden = !jePrazdne(stav);
+  morf(byId('kroky'), htmlKroky());
+  morf(byId('krok'), htmlKrok());
+  morf(byId('roz-zoznam'), htmlRozpocet());
+  const s = vys.spolu, dph = r2(s * 0.23), n = vys.riadky.length;
+  animujSumu(s);
+  byId('roz-meta').innerHTML = n ? `${n} ${slovoPol(n)} · DPH 23 % ${eur(dph)}<br>spolu s DPH <b>${eur(r2(s + dph))}</b>` : '0 položiek';
+  byId('sp-suma').textContent = eur(s);
+  byId('sp-pocet').textContent = n;
+  byId('bk-01').textContent = n ? eur0(s) : '—';
+  byId('bk-spolu').textContent = eur(s);
+  byId('bk-pocet').textContent = `${n} ${slovoPol(n)} · bez DPH`;
+  byId('btn-vratit').setAttribute('aria-disabled', String(!historia.length));
+  byId('btn-odznova').setAttribute('aria-disabled', String(jePrazdne(stav) && !Object.keys(stav.ceny).length));
+  // zvýraznenie zmenených čísel
+  const nove = new Map();
+  document.querySelectorAll('[data-bk]').forEach(el => {
+    const k = el.dataset.bk, v = el.dataset.b, o = predB.get(k);
+    if (!prvyRender && ((o !== undefined && o !== v) || (o === undefined && el.dataset.bn))) blik(el);
+    nove.set(k, v);
+  });
+  predB = nove; prvyRender = false;
+  ui.zvyr.forEach(id => blik(byId(id)));
+  ui.zvyr = []; ui.nove = null; ui.noveVy = null;
+  if (fid && document.activeElement !== byId(fid)) {
+    const el = byId(fid);
+    if (el) { el.focus({preventScroll: true}); if (sel && el.setSelectionRange) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* bez výberu */ } } }
+  }
+}
+
+/* ================= oznámenie, navigácia, hárok ================= */
+let toastCas = 0;
+function oznam(text, sVratit) {
+  const t = byId('toast');
+  t.innerHTML = `<span class="toast-t">${esc(text)}</span>` + (sVratit ? `<button type="button" class="toast-btn" id="toast-vratit" data-akcia="vratit">Vrátiť</button>` : '');
+  t.classList.add('ukaz');
+  clearTimeout(toastCas);
+  toastCas = setTimeout(() => t.classList.remove('ukaz'), sVratit ? 6000 : 2600);
+}
+function idiKrok(i, posun = true) {
+  if (i < 0 || i >= KROKY.length) return;
+  stav.krok = i;
+  vykresli();
+  const pas = byId('kroky'), b = byId('kr-' + KROKY[i].id);
+  if (pas.scrollWidth > pas.clientWidth) pas.scrollTo({left: Math.max(0, b.offsetLeft - 24), behavior: malyPohyb() ? 'auto' : 'smooth'});
+  if (!posun) return;
+  const kon = byId('konfig'), r = kon.getBoundingClientRect();
+  const horna = window.matchMedia('(min-width: 800px)').matches ? byId('stred').getBoundingClientRect().top : 0;
+  if (r.top < horna - 1 || r.top > window.innerHeight * 0.6) kon.scrollIntoView({block: 'start', behavior: malyPohyb() ? 'auto' : 'smooth'});
+}
+function otvorHarok() {
+  sheetOtvoreny = true;
+  byId('rozpocet').classList.add('otvoreny');
+  byId('prekryv').hidden = false;
+  byId('btn-rozpocet').setAttribute('aria-expanded', 'true');
+  document.documentElement.classList.add('zamknute');
+  setTimeout(() => byId('roz-zavriet').focus({preventScroll: true}), 30);
+}
+function zavriHarok(vratFokus = true) {
+  if (!sheetOtvoreny) return;
+  sheetOtvoreny = false;
+  byId('rozpocet').classList.remove('otvoreny');
+  byId('prekryv').hidden = true;
+  byId('btn-rozpocet').setAttribute('aria-expanded', 'false');
+  document.documentElement.classList.remove('zamknute');
+  if (vratFokus) byId('btn-rozpocet').focus({preventScroll: true});
+}
+
+/* ================= akcie ================= */
+function prepniMiestnost(v, t, mid, pridaj) {
+  if (!pridaj) { v.kde = v.kde.filter(x => x !== mid); return null; }
+  if (!v.kde.includes(mid)) v.kde.push(mid);
+  if (!t.podlahova) return null;
+  const ina = obsadena(stav, mid, v);
+  if (ina) { ina.v.kde = ina.v.kde.filter(x => x !== mid); ui.zvyr.push('vyh-' + ina.v.id); return ina; }
+  return null;
+}
+const AKCIE = {
+  prepni(b, id) {
+    if (!id.startsWith('nova-')) zapis();          // otvorenie formulára „Vlastná práca“ rozpočet nemení
+    if (zap(stav, id)) stav.dl[id].zap = false;
+    else {
+      const t = najdiDef(stav, id), d = zapniDl(stav, id);
+      ui.nove = id;
+      if (!t.forma && jeZlozita(t) && d.vys[0]) { stav.otv = d.vys[d.vys.length - 1].id; }
+      if (t.forma) ui.novaChyba = '';
+    }
+    vykresli();
+  },
+  vysOtvor(b) { const id = b.dataset.v; stav.otv = stav.otv === id ? null : id; if (stav.otv) ui.noveVy = id; ui.vlForm = null; vykresli(); },
+  vysPridaj(b, id) {
+    const t = najdiDef(stav, id);
+    zapis();
+    const v = novyVys(stav, t, kontext(stav), false);
+    stav.dl[id].vys.push(v);
+    stav.otv = v.id; ui.noveVy = v.id;
+    vykresli();
+    const el = byId('vy-' + v.id); if (el) el.scrollIntoView({block: 'nearest', behavior: malyPohyb() ? 'auto' : 'smooth'});
+  },
+  vysOdober(b) {
+    const n = najdiVys(stav, b.dataset.v); if (!n) return;
+    const meno = vys.vys[n.v.id] ? vys.vys[n.v.id].kratko : n.t.n;
+    zapis();
+    if (n.d.vys.length > 1) n.d.vys = n.d.vys.filter(x => x !== n.v); else n.d.zap = false;
+    vykresli();
+    oznam(`Odobraté: ${n.t.n} – ${meno}`, true);
+  },
+  parVol(b) {
+    const n = najdiVys(stav, b.dataset.v); if (!n || n.v.p[b.dataset.g] === b.dataset.o) return;
+    zapis(); n.v.p[b.dataset.g] = b.dataset.o; vykresli();
+  },
+  parPrepni(b) { const n = najdiVys(stav, b.dataset.v); if (!n) return; zapis(); n.v.p[b.dataset.g] = !n.v.p[b.dataset.g]; vykresli(); },
+  vlFormOtvor(b) {
+    const ot = ui.vlForm && ui.vlForm.v === b.dataset.v && ui.vlForm.g === b.dataset.g;
+    ui.vlForm = ot ? null : {v: b.dataset.v, g: b.dataset.g, a: '', b: '', n: '', c: '', pct: '', h: ''};
+    ui.vlChyba = '';
+    vykresli();
+    if (!ot) { const f = document.querySelector('.vl-mini input'); if (f) f.focus(); }
+  },
+  vlFormZrus() { ui.vlForm = null; vykresli(); },
+  vlFormPridaj() {
+    const F_ = ui.vlForm; if (!F_) return;
+    const n = najdiVys(stav, F_.v); if (!n) return;
+    const g = n.t.param.find(x => x.id === F_.g);
+    const chyba = (m, k) => { ui.vlChyba = m; vykresli(); const f = byId('vf-' + k); if (f) f.focus(); };
+    let o;
+    const id = 'x' + stav.xId;
+    if (g.vlastny === 'rozmer') {
+      const a = cislo(F_.a), bb = cislo(F_.b), c = cislo(F_.c);
+      if (!a || a <= 0) return chyba('Doplňte šírku v cm.', 'a');
+      if (!bb || bb <= 0) return chyba('Doplňte výšku v cm.', 'b');
+      o = {id, n: `${NFQ.format(a)} × ${NFQ.format(bb)}`, a, b: bb, vlastna: 1};
+      if (c != null) o.c = c;
+    } else if (g.vlastny === 'pct') {
+      const p = cislo(F_.pct);
+      if (!F_.n.trim()) return chyba('Doplňte názov.', 'n');
+      if (p == null) return chyba('Doplňte príplatok v %.', 'pct');
+      o = {id, n: F_.n.trim(), pct: p, vlastna: 1};
+    } else if (g.vlastny === 'vyska') {
+      const hh = cislo(F_.h);
+      if (!hh || hh <= 0) return chyba('Doplňte výšku v metroch.', 'h');
+      o = {id, n: `${NF2.format(hh)} m`, h: hh, vlastna: 1};
+    } else {
+      const c = cislo(F_.c);
+      if (!F_.n.trim()) return chyba('Doplňte názov.', 'n');
+      if (c == null) return chyba('Doplňte cenu.', 'c');
+      o = Object.assign({id, n: F_.n.trim(), c, vlastna: 1}, g.vlastnyX || {});
+    }
+    zapis();
+    stav.xId++;
+    const kl = n.t.id + '.' + g.id;
+    (stav.volby[kl] || (stav.volby[kl] = [])).push(o);
+    n.v.p[g.id] = o.id;
+    ui.vlForm = null; ui.vlChyba = '';
+    vykresli();
+    const bt = byId(`pv-${n.v.id}-${g.id}-${o.id}`); if (bt) bt.focus({preventScroll: true});
+    oznam(`Nová voľba „${o.n}“ – ponúkne sa aj pri ďalších`, true);
+  },
+  kdeMi(b) {
+    const n = najdiVys(stav, b.dataset.v); if (!n) return;
+    zapis();
+    const m = b.dataset.m, ma = n.v.ruka == null && n.v.kde.includes(m);
+    n.v.ruka = null;
+    const ina = prepniMiestnost(n.v, n.t, m, !ma);
+    vykresli();
+    if (ina) oznam(`${vys.C.map[m].n} presunutá z „${vys.vys[ina.v.id] ? ina.t.n + ' – ' + vys.vys[ina.v.id].kratko.split(' · ')[0] : ina.t.n}“`, true);
+  },
+  kdeVsetky(b) {
+    const n = najdiVys(stav, b.dataset.v); if (!n) return;
+    zapis();
+    const C = vys.C, vsetko = n.v.ruka == null && C.mi.every(m => n.v.kde.includes(m.id));
+    n.v.ruka = null;
+    if (vsetko) n.v.kde = [];
+    else { let pr = 0; C.mi.forEach(m => { if (prepniMiestnost(n.v, n.t, m.id, true)) pr++; }); if (pr) oznam(`Presunuté z inej podlahy: ${pr} ${slovoMi(pr)}`, true); }
+    vykresli();
+  },
+  kdeRuka(b) {
+    const n = najdiVys(stav, b.dataset.v); if (!n) return;
+    zapis();
+    n.v.ruka = n.v.ruka == null ? (vys.vys[n.v.id] ? vys.vys[n.v.id].q0 : 0) : null;
+    vykresli();
+    if (n.v.ruka != null) { const f = byId('ru-' + n.v.id); if (f) { f.focus(); f.select(); } }
+  },
+  navrh(b) { const n = najdiVys(stav, b.dataset.v); if (!n) return; zapis(); n.v.q = Number(b.dataset.q); vykresli(); },
+  minus(b) { const n = najdiVys(stav, b.dataset.v); if (!n || n.v.q <= 1) return; zapis(); n.v.q = Math.max(1, n.v.q - 1); vykresli(); },
+  plus(b) { const n = najdiVys(stav, b.dataset.v); if (!n) return; zapis(); n.v.q = (n.v.q || 0) + 1; vykresli(); },
+  sucast(b) {
+    const n = najdiVys(stav, b.dataset.v); if (!n) return;
+    const sd = n.t.suc.find(x => x.id === b.dataset.s);
+    zapis();
+    const st = n.v.suc[sd.id] || (n.v.suc[sd.id] = {});
+    st.zap = !(st.zap != null ? st.zap : !!sd.zap);
+    vykresli();
+  },
+  sqReset(b) { const n = najdiVys(stav, b.dataset.v); if (!n) return; zapis(); delete n.v.suc[b.dataset.s].q; vykresli(); },
+  cenaReset(b) { zapis(); delete stav.ceny[b.dataset.k]; vykresli(); },
+  krok(b) { idiKrok(Number(b.dataset.i)); },
+  spat() { idiKrok(stav.krok - 1); },
+  dalej() { if (stav.krok < KROKY.length - 1) idiKrok(stav.krok + 1); else oznam('V ukážke ďalší konfigurátor nie je', false); },
+  odporucanie(b, id) {
+    zapis();
+    zapniDl(stav, id);
+    vykresli();
+    oznam(`Pridané: ${DL[id].n} (krok ${KROKY[KROK_DL[id]].n})`, true);
+  },
+  rychly(b) {
+    const pr = RYCHLY.find(x => x.id === b.dataset.id);
+    zapis();
+    stav = stavPresetu(pr, stav);
+    vykresli();
+    oznam(`Nastavené: ${pr.n}`, true);
+  },
+  vratit() { vrat(); },
+  odznova() {
+    zapis();
+    const n = novyStav();
+    Object.assign(n, {miestnosti: stav.miestnosti, mId: stav.mId, vId: stav.vId, xId: stav.xId, cId: stav.cId});
+    stav = n;
+    ui.vlForm = null;
+    vykresli();
+    oznam('Všetko odobraté', true);
+  },
+  odober(b) {
+    const [vid, sid] = b.dataset.kluc.split(':');
+    const n = najdiVys(stav, vid); if (!n) return;
+    zapis();
+    let meno = n.t.n;
+    if (sid !== 'hl') { (n.v.suc[sid] || (n.v.suc[sid] = {})).zap = false; meno = (n.t.suc.find(x => x.id === sid) || {}).k || meno; }
+    else if (n.d.vys.length > 1) n.d.vys = n.d.vys.filter(x => x !== n.v);
+    else n.d.zap = false;
+    vykresli();
+    oznam(`Odobraté: ${meno}`, true);
+  },
+  doplnCeny() {
+    const r = vys.bezCeny[0]; if (!r) return;
+    zavriHarok(false);
+    const t = najdiDef(stav, r.tid);
+    if (jeZlozita(t)) stav.otv = r.vid;
+    const ki = krokDef(stav, r.tid);
+    if (ki !== stav.krok) idiKrok(ki, false); else vykresli();
+    const pole = byId(r.hl ? 'cz-' + r.vid : `c-${r.vid}-${r.sid}`);
+    if (pole) { pole.scrollIntoView({block: 'center', behavior: malyPohyb() ? 'auto' : 'smooth'}); pole.focus({preventScroll: true}); blik(pole.closest('.r, .dl-pata, .par')); }
+  },
+  miPrepni() { ui.miOtv = !ui.miOtv; ui.pridajMi = false; vykresli(); },
+  miPridajMenu() { ui.pridajMi = !ui.pridajMi; vykresli(); },
+  miPridaj(b) {
+    const C = kontext(stav), nm = b.dataset.n;
+    const r = MI_RYCHLE[nm] || [3, 3, 1, 1];
+    const meno = nm ? (stav.miestnosti.some(m => m.n === nm) ? `${nm} ${stav.miestnosti.filter(m => m.n.startsWith(nm)).length + 1}` : nm) : `Miestnosť ${stav.miestnosti.length + 1}`;
+    zapis();
+    const m = {id: 'm' + (stav.mId++), n: meno, d: r[0], s: r[1], v: C.vyska, dv: r[2], ok: r[3]};
+    stav.miestnosti.push(m);
+    ui.pridajMi = false;
+    vykresli();
+    blik(byId('mir-' + m.id));
+    if (!nm) { const f = byId('min-' + m.id); if (f) { f.focus(); f.select(); } }
+    oznam(`Pridaná miestnosť: ${meno}`, true);
+  },
+  miOdober(b) {
+    const m = stav.miestnosti.find(x => x.id === b.dataset.id); if (!m) return;
+    zapis();
+    stav.miestnosti = stav.miestnosti.filter(x => x !== m);
+    vykresli();
+    oznam(`Odobratá miestnosť: ${m.n}`, true);
+  },
+  novaZdroj(b) { const f = ui.nova[b.dataset.k]; f.z = b.dataset.z; vykresli(); },
+  novaPridaj(b) {
+    const kid = b.dataset.k, f = ui.nova[kid], c = cislo(f.c);
+    const chyba = (m, id) => { ui.novaChyba = m; vykresli(); const el = byId(id); if (el) el.focus(); };
+    if (!f.n.trim()) return chyba('Doplňte názov práce.', `nv-${kid}-n`);
+    if (c == null || c < 0) return chyba('Doplňte cenu za jednotku.', `nv-${kid}-c`);
+    zapis();
+    const def = {id: 'c' + (stav.cId++), n: f.n.trim(), j: f.j, c: r2(c), zdroj: f.z};
+    (stav.vlastneDl[kid] || (stav.vlastneDl[kid] = [])).push(def);
+    const t = defVlastna(def);
+    const v = novyVys(stav, t, kontext(stav), true);
+    stav.dl[def.id] = {zap: true, vys: [v]};
+    if (stav.dl['nova-' + kid]) stav.dl['nova-' + kid].zap = false;
+    if (jeZlozita(t)) stav.otv = v.id;
+    ui.nova[kid] = {n: '', j: f.j, c: '', z: f.z}; ui.novaChyba = ''; ui.nove = def.id;
+    vykresli();
+    const el = byId('dl-' + def.id); if (el) el.scrollIntoView({block: 'nearest', behavior: malyPohyb() ? 'auto' : 'smooth'});
+    oznam(`Pridaná práca: ${def.n}`, true);
+  },
+  vlastnaZmaz(b, id) {
+    zapis();
+    for (const kid in stav.vlastneDl) stav.vlastneDl[kid] = stav.vlastneDl[kid].filter(x => x.id !== id);
+    delete stav.dl[id];
+    vykresli();
+    oznam('Práca odstránená zo zoznamu', true);
+  },
+  ponuka() { oznam('V ukážke sa ponuka nevytvára – rozpočet ostáva tu.', false); },
+  rozpocetOtvor() { otvorHarok(); },
+  rozpocetZavri() { zavriHarok(); }
+};
+
+/* ================= udalosti ================= */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-akcia]');
+  if (!b || b.getAttribute('aria-disabled') === 'true') return;
+  const f = AKCIE[b.dataset.akcia];
+  if (f) f(b, b.dataset.id);
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.vf) { ui.vlForm[el.dataset.vf] = el.value; if (el.dataset.vf === 'a' || el.dataset.vf === 'b' || ui.vlChyba) { ui.vlChyba = ''; vykresli(); } return; }
+  if (el.dataset.nv) { ui.nova[el.dataset.k][el.dataset.nv] = el.value; if (ui.novaChyba) { ui.novaChyba = ''; vykresli(); } return; }
+  const pole = el.dataset.pole;
+  if (!pole) return;
+  if (relacia !== el.id) { zapis(); relacia = el.id; }
+  const x = cislo(el.value);
+  if (pole === 'mi' || pole === 'miN') {
+    const m = stav.miestnosti.find(z => z.id === el.dataset.id);
+    if (pole === 'miN') m.n = el.value;
+    else { const k = el.dataset.k; m[k] = Math.max(0, x == null ? 0 : (k === 'dv' || k === 'ok' ? Math.round(x) : x)); }
+  } else if (pole === 'cena') {
+    if (x == null) delete stav.ceny[el.dataset.k]; else stav.ceny[el.dataset.k] = Math.max(0, x);
+  } else {
+    const n = najdiVys(stav, el.dataset.v);
+    if (!n) return;
+    const v = n.v;
+    if (pole === 'q') { if (x != null) v.q = Math.max(0, Math.round(x)); }
+    else if (pole === 'ruka') v.ruka = Math.max(0, x == null ? 0 : x);
+    else if (pole === 'dlz') v.dlz = Math.max(0, x == null ? 0 : x);
+    else if (pole === 'vys') v.vys = Math.max(0, x == null ? 0 : x);
+    else if (pole === 'stenaD') v.stenaD = Math.max(0, x == null ? 0 : x);
+    else if (pole === 'odtien') v.odtien = el.value;
+    else if (pole === 'farba') v.farba = hex(el.value);
+    else if (pole === 'sq') (v.suc[el.dataset.s] || (v.suc[el.dataset.s] = {})).q = Math.max(0, x == null ? 0 : x);
+  }
+  vykresli();
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.nv === 'j') { ui.nova[el.dataset.k].j = el.value; return; }
+  const pole = el.dataset.pole;
+  if (!pole) return;
+  relacia = null;
+  const x = cislo(el.value);
+  if (pole === 'mi') { const k = el.dataset.k; el.value = doPola(x == null ? 0 : x, k === 'dv' || k === 'ok' ? 0 : 2); }
+  else if (['ruka', 'dlz', 'vys', 'stenaD', 'sq'].includes(pole) && el.type !== 'range') el.value = doPola(x == null ? 0 : x);
+  else if (pole === 'cena') el.value = x == null ? '' : doPola(x);
+});
+document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.pole) relacia = null; });
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); vrat(); return; }
+  if (e.key === 'Escape') { if (sheetOtvoreny) { zavriHarok(); return; } if (ui.vlForm) { AKCIE.vlFormZrus(); return; } }
+  const t = e.target;
+  if (e.key === 'Enter' && t.dataset) {
+    if (t.dataset.vf) { e.preventDefault(); AKCIE.vlFormPridaj(); return; }
+    if (t.dataset.nv && t.tagName === 'INPUT') { e.preventDefault(); AKCIE.novaPridaj(t); return; }
+  }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.dataset && t.dataset.pole === 'q') { e.preventDefault(); AKCIE[e.key === 'ArrowUp' ? 'plus' : 'minus'](t); }
+});
+
+/* ================= štart ================= */
+document.querySelectorAll('[data-logo]').forEach(el => { el.outerHTML = LOGO; });
+document.querySelectorAll('[data-ik]').forEach(el => {
+  const [n, s] = el.dataset.ik.split(':');
+  if (el.className) el.innerHTML = ik(n, Number(s) || 24); else el.outerHTML = ik(n, Number(s) || 24);
+});
+vykresli();
+})();
+</script>
