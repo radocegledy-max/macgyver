@@ -96,7 +96,8 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
   return (
     <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card">
       {oznam !== undefined && (
-        <div data-rz="oznam-listy" className="w-full max-w-[80rem] px-4 has-[p]:pt-1 md:px-6 lg:px-10">
+        // flex: box oznamu je široký ako jeho text (Vrátiť hneď za ním), na mobile najviac cez celú šírku
+        <div data-rz="oznam-listy" className="flex w-full max-w-[80rem] px-4 has-[p]:pt-1 md:px-6 lg:px-10">
           <RiadokStavu hlasenie={oznam} />
         </div>
       )}

@@ -87,7 +87,8 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
     const ciel = fokusPo.current
     if (!ciel) return
     const prvok = document.querySelector<HTMLElement>(ciel.selektor)
-    if (prvok) prvok.focus()
+    // prvok v lepenej spodnej lište je vždy v okne – bez posunu (scroll-padding by stránku odrolovalo na koniec)
+    if (prvok) prvok.focus({ preventScroll: prvok.closest('[data-rz="spodna-lista"]') !== null })
     if (prvok || Date.now() > ciel.do) fokusPo.current = null
   })
 

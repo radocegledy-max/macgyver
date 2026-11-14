@@ -197,7 +197,10 @@ test('Zrušiť výber: vypne všetky naraz bez otázky, položky ostanú; jedno 
   const o = oznamVypnutia(page)
   const vsetky = await kodyDlazdic(page)
 
-  await zrusitVyber(page).click()
+  // klávesnicou (klik Playwrightu by stránku sám posunul k lište): focus bez posunu, Enter
+  await zrusitVyber(page).evaluate((el) => el.focus({ preventScroll: true }))
+  const posun = await page.evaluate(() => window.scrollY)
+  await page.keyboard.press('Enter')
   await expect(s.stav).toHaveText('Vyberte aspoň jeden konfigurátor')
   expect(await vybraneDlazdice(page)).toEqual([])
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -206,6 +209,8 @@ test('Zrušiť výber: vypne všetky naraz bez otázky, položky ostanú; jedno 
   await expect(zrusitVyber(page)).toHaveCount(0)
   await expect(o.text).toHaveText('Výber zrušený · položky ostávajú uložené')
   await expect(o.vratit).toBeFocused()
+  // focus v lepenej lište stránku neodroluje
+  expect(await page.evaluate(() => window.scrollY)).toBe(posun)
   await expect(dlazdica(page, 'Stavba – práca')).toContainText(/51\spoložiek/)
   if (testInfo.project.name === 'mobil-390') {
     // 390 px: lišta s oznamom sa nerozbije, oznam aj tlačidlá sú celé v okne
