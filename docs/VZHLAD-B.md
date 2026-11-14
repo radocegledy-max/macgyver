@@ -170,7 +170,7 @@ a výkonu patria do `docs/ODCHYLKY.md`.
   okna) – neoreže ju žiadny box ani posúvaná tabuľka; keď pod tlačidlom nie je miesto (spodok okna, spodná lišta),
   otvorí sa nahor.
 - **Prepínač dvoch či troch možností** (`components/ui/Segmented`, variant `raised` – predvolený) má tichú dráhu
-  `card-2` a aktívny segment = biela plocha s rámikom (Spôsob založenia zákazky, Zadaná / Odvodená výmera, Režim ceny
+  `card-2` (v tmavom režime `card-3`, inak by aktívny segment na ploche dialógu splýval) a aktívny segment = biela plocha s rámikom (Spôsob založenia zákazky, Zadaná / Odvodená výmera, Režim ceny
   v Podrobnostiach položky, Termín Dohodou / Dátumy, Druh ceny v cenníku, Obdobie spotreby AI); plný akcent má iba
   hlavné tlačidlo. Variant `filter` (akcentová plocha, voliteľný počet) je pre filtre zoznamov (Zobraziť v cenníku).
 - **Pole množstva v tabuľke položiek má jednu šírku 88 px** (`min-w-[5.5rem]`, predloha „72,80 m²“) – číslo vľavo,

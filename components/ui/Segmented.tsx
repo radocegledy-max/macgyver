@@ -11,7 +11,7 @@ export type SegmentedOption<V extends string> = {
 
 /**
  * Prepínač jednej z možností vo vzhľade Vzhľadu B (žiadne tiene):
- * - `raised`: tichá dráha `card-2`, aktívny segment = biela plocha s rámikom (Spôsob založenia, Druh výmery, Režim
+ * - `raised`: tichá dráha `card-2` (v tmavom režime `card-3`), aktívny segment = biela plocha s rámikom (Spôsob založenia, Druh výmery, Režim
  *   ceny v detaile riadku, Termín Dohodou / Dátumy, Druh ceny, Obdobie spotreby AI) – každý prepínač dvoch či troch
  *   možností; plný akcent má iba hlavné tlačidlo;
  * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = akcentová plocha, voliteľný počet (filtre zoznamov).
@@ -19,7 +19,8 @@ export type SegmentedOption<V extends string> = {
 export type SegmentedVariant = 'raised' | 'filter'
 
 const DRAHA: Record<SegmentedVariant, string> = {
-  raised: 'flex gap-1 rounded-xl bg-card-2 p-1',
+  // tmavý režim: dráha `card-3` – aktívny segment (`card`) je tmavší než dráha a na `card-2` (dialóg, box) splýval
+  raised: 'flex gap-1 rounded-xl bg-card-2 p-1 dark:bg-card-3',
   filter: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik-pola',
 }
 
