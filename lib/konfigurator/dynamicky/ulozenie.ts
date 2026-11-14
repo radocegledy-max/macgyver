@@ -1,0 +1,77 @@
+/**
+ * Vstup akcie „Uložiť do Správy“ (docs/KONFIGURATOR-DYNAMICKY.md §7.4) – zdieľajú ho rozhranie konfigurátora (B1,
+ * odkaz pri vlastnej voľbe, vlastnej práci a prepise ceny) a server action v Správe (B3, `ulozVolbuDoSpravy`).
+ * Iba typ a zod schéma; zápis (cena do cenníka, voľba alebo práca do aktívnej definície) robí B3.
+ *
+ * Druhy:
+ * - `cena` – prepis ceny zo zákazky ako nová cena mapovanej položky cenníka (kľúč prepisu `<dlazdica>.<parameter>.<volba>`,
+ *   `<dlazdica>` alebo `<dlazdica>/<sucast>`);
+ * - `volba` – vlastná voľba parametra (názov, podľa druhu rozmer / percento / výška, cena ak ju voľba má);
+ * - `dlazdica` – „Vlastná práca“ zo zákazky ako nová dlaždica kroku (názov, MJ, zdroj množstva, cena).
+ *
+ * Ceny sú predaj / MJ (pred príplatkom) a nákup / MJ – nákup bez cenníka dopočíta rozhranie `nakupZPredaja`.
+ */
+import { z } from '@/lib/zod'
+
+import { idDefinicieSchema, kodModuluSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
+import { schemaCisla } from '@/lib/operacie/cisla'
+
+const cena = (popis: string) => schemaCisla('cena', popis)
+const nazov = z
+  .string()
+  .max(200, { error: 'Názov smie mať najviac 200 znakov.' })
+  .refine((x) => /\S/.test(x), { error: 'Doplňte názov.' })
+
+const RE_KLUC_PREPISU = /^[a-z][a-zA-Z0-9_-]{0,59}(?:\.[a-z][a-zA-Z0-9_-]{0,59}\.[a-z][a-zA-Z0-9_-]{0,59}|\/[a-z][a-zA-Z0-9_-]{0,59})?$/
+
+const spolocne = {
+  /** kód modulu (konfigurátora), napr. „stavba-praca“ */
+  modul: kodModuluSchema,
+  /** verzia zákazky, z ktorej sa ukladá (pôvod ceny `zdroj_zakazka_id`, kontrola práva a volieb) */
+  verziaId: uuidSchema,
+}
+
+export const vstupUlozeniaDoSpravySchema = z.discriminatedUnion('druh', [
+  z.strictObject({
+    ...spolocne,
+    druh: z.literal('cena'),
+    /** kľúč prepisu v `KonfigModulu.prepisyCien` */
+    kluc: z.string().regex(RE_KLUC_PREPISU, { error: 'Kľúč prepisu ceny má tvar „dlaždica“, „dlaždica.parameter.voľba“ alebo „dlaždica/súčasť“.' }),
+    predajMj: cena('Predaj / MJ pred príplatkom'),
+    nakupMj: cena('Nákup / MJ pred príplatkom').nullable(),
+  }),
+  z.strictObject({
+    ...spolocne,
+    druh: z.literal('volba'),
+    dlazdica: idDefinicieSchema,
+    parameter: idDefinicieSchema,
+    /** id vlastnej voľby zákazky (`x-<uuid>`) */
+    volba: idDefinicieSchema,
+    nazov,
+    /** rozmer v cm (druh „rozmer“) */
+    rozmer: z.strictObject({ a: schemaCisla('mnozstvo', 'Rozmer a v cm.'), b: schemaCisla('mnozstvo', 'Rozmer b v cm.') }).nullable(),
+    /** príplatok v % (druh „percento“) */
+    percento: schemaCisla('mnozstvo', 'Príplatok v %.').nullable(),
+    /** výška v m (druh „vyska“) */
+    vyska: schemaCisla('mnozstvo', 'Výška v m.').nullable(),
+    /** cena voľby, ak ju má (druh „nazovCena“ alebo rozmer s cenou) */
+    predajMj: cena('Predaj / MJ').nullable(),
+    nakupMj: cena('Nákup / MJ').nullable(),
+  }),
+  z.strictObject({
+    ...spolocne,
+    druh: z.literal('dlazdica'),
+    /** id vlastnej práce v zákazke (`VlastnaDlazdica.id`) */
+    vlastnaDlazdica: idDefinicieSchema,
+    krok: idDefinicieSchema,
+    nazov,
+    mj: z.string().min(1, { error: 'Vyberte jednotku.' }).max(20),
+    zdroj: zdrojVlastnejPraceSchema,
+    /** položka cenníka, ak ju práca už má */
+    katalog: uuidSchema.nullable(),
+    predajMj: cena('Predaj / MJ').nullable(),
+    nakupMj: cena('Nákup / MJ').nullable(),
+  }),
+])
+
+export type VstupUlozeniaDoSpravy = z.infer<typeof vstupUlozeniaDoSpravySchema>

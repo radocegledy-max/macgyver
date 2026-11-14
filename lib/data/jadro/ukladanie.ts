@@ -5,7 +5,8 @@
  * 2. idempotencia: dávka s rovnakým id už uložená → jej pôvodný výsledok (nič sa nevykoná druhýkrát),
  * 3. uzamknutá verzia alebo staršia (nie posledná) verzia zákazky → `zamknute` (staršia je iba na prezretie),
  * 4. očakávané verzie dotknutých riadkov (nezhoda → `konflikt` s tým, kto a kedy riadok zmenil, a s aktuálnym stavom),
- * 5. `aplikujDavku` na stav z DB (neplatná → `neplatne` so slovenskou hláškou),
+ * 5. `aplikujDavku` na stav z DB (neplatná → `neplatne` so slovenskou hláškou) a strážca dynamického konfigurátora
+ *    (generované riadky presne podľa generátora, lib/konfigurator/dynamicky/overenie.ts),
  * 6. zápis iba zmenených riadkov (`where verzia_riadku = načítaná`), AuditLog po poliach (stará → nová hodnota,
  *    zdroj, id dávky, id AI návrhu, Späť / Znova), záznam dávky; odpoveď = nové verzie dotknutých riadkov.
  *
@@ -25,7 +26,9 @@ import {
   type KlucEntity,
   type VysledokUlozenia,
 } from '@/lib/operacie'
+import { overGenerovaneRiadky, potrebneNaOverenie } from '@/lib/konfigurator/dynamicky/overenie'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
+import { aktivneDefinicieDb, nacitajDefinicie } from './definicie'
 import {
   ChybaPrevodu,
   doStlpca,
@@ -613,6 +616,15 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
 
       const aplikovane = aplikujDavku(stav.rozpocet, davka.operacie)
       if (!aplikovane.ok) return neplatne(aplikovane.chyba.sprava)
+
+      // strážca dynamického konfigurátora (§5.3): generované riadky presne podľa generátora, povolené prechody revízie
+      const potrebne = potrebneNaOverenie(stav.rozpocet, aplikovane.rozpocet)
+      if (potrebne.definicie.length > 0 || potrebne.aktivneModuly.length > 0) {
+        const definicie = await nacitajDefinicie(tx, potrebne.definicie)
+        const aktivne = await aktivneDefinicieDb(tx, potrebne.aktivneModuly)
+        const chybaStrazcu = overGenerovaneRiadky(stav.rozpocet, aplikovane.rozpocet, definicie, aktivne)
+        if (chybaStrazcu) return neplatne(chybaStrazcu)
+      }
       const stareEntity = entity(stav.rozpocet)
       const noveEntity = entity(aplikovane.rozpocet)
       const bezCennika = await chybajuciCennik(tx, stareEntity, noveEntity)
