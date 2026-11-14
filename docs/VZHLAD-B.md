@@ -153,7 +153,31 @@ a výkonu patria do `docs/ODCHYLKY.md`.
   a `rounded-3xl` sú 12 px. Obrazovky preto nemenia triedy, menia sa hodnoty.
 - **Box tabuľky má skutočný rámik** (`border border-line` – `TABULKA.box` v `components/ui/Tabulka.tsx`), nie vnútorný
   tieň `ramik`, ktorý prekrývala plocha hlavičky a vybraného riadku. Box je `relative`, aby texty pre čítačku
-  (`sr-only`) v posúvanej tabuľke nerozširovali stránku na mobile.
+  (`sr-only`) v posúvanej tabuľke nerozširovali stránku na mobile. **Riadok tabuľky má najmenej 64 px** (`h-16` na
+  bunke – `TABULKA.bunka`), **hlavička 36 px** (štítky 11 px / 800, odsadenie 10 px).
+- **Pravidlo pätiek** (predloha ukazuje iba spodnú lištu): **tlačidlá vpravo, vedľajšie (Zrušiť, Späť) vľavo od
+  hlavného, stav vľavo** – v pätke dialógu (`Dialog paticka`, `PATA_DIALOGU`, pre formulár v tele dialógu
+  `PATA_DIALOGU_V_TELE`), vo formulári v boxe (`components/ui/PataFormulara` – „Neuložené zmeny“ vľavo, riadok stavu
+  pod tlačidlami) aj v pätke zadania AI sprievodcu (tie isté triedy, priebeh a chyba vľavo pod tlačidlami). **Uložiť
+  je hlavné tlačidlo iba pri neuložených zmenách**, inak vedľajšie – na obrazovke s viacerými formulármi nie sú dve
+  hlavné tlačidlá naraz.
+- **Nadpisy pod nadpisom obrazovky** sú triedy `components/ui/Nadpisy`: `NADPIS_CASTI` 18 px / 800 (časť obrazovky,
+  nadpis dialógu a panela), `NADPIS_BLOKU` 15 px / 800 (blok vnútri časti alebo panela). Nadpis obrazovky
+  (30 px / 800) kreslí `HlavickaObrazovky`.
+- **Odkaz späť v prvom riadku obsahu** („‹ Zákazky“, „Späť na skladanie“, „Späť na ponuku“) je
+  `components/ui/OdkazSpat` – ten istý vzhľad ako „‹ Zákazky“ v bočnom paneli (13 px / 600, cieľ 44 px).
+- **Ponuka ⋯ (`components/ui/PonukaAkcii`) je `position: fixed`** pri tlačidle (prepočíta sa pri posune a zmene
+  okna) – neoreže ju žiadny box ani posúvaná tabuľka; keď pod tlačidlom nie je miesto (spodok okna, spodná lišta),
+  otvorí sa nahor.
+- **Prepínač dvoch či troch možností** (`components/ui/Segmented`, variant `raised` – predvolený) má tichú dráhu
+  `card-2` a aktívny segment = biela plocha s rámikom (Spôsob založenia zákazky, Zadaná / Odvodená výmera, Režim ceny
+  v Podrobnostiach položky, Termín Dohodou / Dátumy, Druh ceny v cenníku, Obdobie spotreby AI); plný akcent má iba
+  hlavné tlačidlo. Variant `filter` (akcentová plocha, voliteľný počet) je pre filtre zoznamov (Zobraziť v cenníku).
+- **Pole množstva v tabuľke položiek má jednu šírku 88 px** (`min-w-[5.5rem]`, predloha „72,80 m²“) – číslo vľavo,
+  MJ vpravo.
+- **Panel asistenta** (460 px pri pravom okraji) **od 1 280 px zúži obsah** o svoju šírku (`components/shell/Obsah.tsx`
+  – tabuľka položiek prejde do zalomených riadkov, spodná lišta sa skráti); pod 1 280 px obsah prekrýva, pod 768 px
+  je cez celé okno.
 
 ### Rám
 - **Prvý riadok obsahu kreslí `HlavickaObrazovky`** (rozloženie `HlavickaRamu` v `components/ram/RiadokRamu.tsx`) –
@@ -188,7 +212,8 @@ a výkonu patria do `docs/ODCHYLKY.md`.
   používa · ⋯ (Premenovať, Upraviť výraz, Odstrániť výmeru). Premenovanie („Premenovať výmeru“) a editor výrazu
   („Upraviť výraz“) sú v dialógu; „Pridať výmeru“ v pätke boxu otvorí formulár pod ním.
 - Spodná lišta: „Výmery môžete doplniť aj neskôr“ a „Ďalej: Skladanie“; bez zapnutého konfigurátora „Najprv vyberte
-  aspoň jeden konfigurátor“ a „Vybrať konfigurátory“.
+  aspoň jeden konfigurátor“ a „Vybrať konfigurátory“. Veta stavu je v každej spodnej lište tichá (`ink-2`), tmavé sú
+  iba zvýraznené čísla („**51 položiek** · **8 893,58 €**“, „**3 konfigurátory**“).
 
 ### Krok 3 – Skladanie
 - Nadpis = názov konfigurátora (názov sekcie je v ňom iba pre čítačku). Záložka sekcie je odkaz `?krok=<n>` (funguje
@@ -234,7 +259,8 @@ a výkonu patria do `docs/ODCHYLKY.md`.
 - Kontrola pred odoslaním je iba pri najnovšej neodoslanej verzii. Nález je celý riadok-tlačidlo s bodkou
   upozornenia a činom akcentom; **prístupný názov = čin a nález**, napr. „Doplniť – 01 Stavba – práca: 2 položky bez
   ceny“. Činy: Doplniť, Skontrolovať, Upraviť splátky, Zmeniť prirážku, Otvoriť, Doplniť v Správe (údaje firmy a logo,
-  iba Admin – ostatným iba veta).
+  iba Admin – ostatným iba veta). **Pri 7 a viac nálezoch** je vidno prvých 5 a tiché „Zobraziť všetky (N)“ (focus
+  potom na prvý doteraz skrytý nález) – úzky stĺpec vedľa krátkej tabuľky by bol inak niekoľkonásobne dlhší než ona.
 
 ### Údaje zákazky
 - V prvom riadku „‹ Zákazky“, nadpis = názov zákazky, pod ním „číslo · stav“ a jediné hlavné „Otvoriť zákazku“.
@@ -247,8 +273,8 @@ a výkonu patria do `docs/ODCHYLKY.md`.
 ### Správa
 - Časť stránky = **nadpis časti nad boxom** (18 px / 800) a tichá veta, pod nimi box; formulár v boxe má **pätku** cez
   celú šírku boxu (linka, Uložiť, „Neuložené zmeny“, riadok stavu). **Uložiť je hlavné tlačidlo iba pri neuložených
-  zmenách** (`PataBoxu` – Firma a ponuka, AI, Prirážka a zobrazenie a Texty ponuky konfigurátora), inak vedľajšie;
-  v Cenách a prirážkach je Uložiť vždy vedľajšie.
+  zmenách** (`components/ui/PataFormulara` – Firma a ponuka, AI, Ceny a prirážky, Prirážka a zobrazenie, Texty
+  ponuky a predvolené texty konfigurátora), inak vedľajšie.
 - **Od 1 280 px úzky stĺpec vpravo (340 px):** Firma a ponuka (Logo, Ukážka ponuky), AI (Pripojenie), Môj účet
   (Prihlasovacie údaje), Prirážka a zobrazenie (Poradie v kroku 1), plán AI sprievodcu (Odhad sumy, Založenie zákazky).
 - **Položky a ceny:** jedna tabuľka v boxe – stĺpce (zaškrtnutie iba Admin) Položka · MJ · Nákup / MJ · Predaj / MJ ·
@@ -256,7 +282,9 @@ a výkonu patria do `docs/ODCHYLKY.md`.
   sa pri vodorovnom posune držia vľavo; **pätka boxu** s rozsahom („1–50 z 349 položiek“) a stránkovaním; **hromadné
   činy v lepkavom boxe dole** („Vybrané: N položiek“, Zrušiť výber, Zmeniť cenu o %, Presunúť do sekcie, Archivovať /
   Obnoviť); **klik kamkoľvek do riadku** otvorí panel položky (klávesnica: tlačidlo s názvom). Hlavné „Pridať položku“,
-  vedľajšie „Import a export“.
+  vedľajšie „Import a export“. V paneli položky je rozbalenie „História cien (N)“: záznam = dátum platnosti, nákup,
+  cenník a rabat, predaj; **zdroj a autor ceny sú druhý riadok záznamu** cez celú šírku (tabuľka sa zmestí do panela
+  432 px aj na mobil).
 - **Dodávatelia:** stĺpce Dodávateľ (s IČO) · Kontakt · Rabat · Položky v cenníku · Stav; **pod 768 px iba dva
   stĺpce** (Dodávateľ, Položky) – kontakt a rabat sú v paneli. Celý riadok otvorí panel.
 - **Ceny a prirážky v jednom stĺpci do 768 px** (formuláre aj tabuľky); rabaty dodávateľov za „Zobraziť rabaty“.

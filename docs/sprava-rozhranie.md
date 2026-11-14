@@ -343,7 +343,8 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   odstránení obrázka alebo zmazaní položky); nahratie drží riadok zámkom `for share`, upratovanie preskočí zamknuté
   (`skip locked`) – súbeh nezmaže práve nahratý obrázok.
 - **Obrazovky**: `components/ui/Obrazok.tsx` (`NahladObrazka` – vpísaný na bielej ploche aj v tmavom režime, `alt=""`,
-  názov je vedľa; `ZastupnyNahlad`; `VacsiNahlad` – modálny `<dialog>` so spoločnou obsluhou Esc), časť Obrázok v paneli
+  názov je vedľa; `VacsiNahlad` – modálny `<dialog>` so spoločnou obsluhou Esc; bez obrázka nič – riadok tabuľky
+  položiek má prázdne miesto rovnakej šírky, bez sivej plochy), časť Obrázok v paneli
   položky (`components/sprava/cennik/ObrazokPolozky.tsx` – výber súboru, pretiahnutie, Ctrl V), 40 px náhľad v zozname
   cenníka, riadky tabuľky položiek v skladaní a riadky panela zostavy (`NahladRiadku` v
   `components/modul/vyber/TabulkaPoloziek.tsx` – 40 px, klik = väčší náhľad; karty konfigurátora zanikli v kole k5)
@@ -417,9 +418,10 @@ sa iba rozhranie (`docs/VZHLAD-B.md` §4.7 a §6).
   `FormularSpravy` + `PataFormulara` (pätka boxu – Uložiť, „Neuložené zmeny“, riadok stavu), `PrazdnySpravy`
   (tichý box).
 - **`components/nastavenia/spolocne.tsx`** (Firma a ponuka, AI, nastavenie konfigurátora, Môj účet, sprievodca):
-  `BoxCasti`, `TeloBoxu`, `PataBoxu` (Uložiť je hlavné tlačidlo iba pri neuložených zmenách), `TABULKA_S_PONUKOU`
-  (tabuľka s ⋯ bez orezania boxu), `STLPCE_NASTAVENI` (od 1 280 px úzky stĺpec 340 px vpravo), `RiadokUdaja`,
-  `Upozornenie`.
+  `BoxCasti`, `TeloBoxu`, `STLPCE_NASTAVENI` (od 1 280 px úzky stĺpec 340 px vpravo), `SIRKA_FORMULARA`,
+  `RiadokUdaja`, `Upozornenie`; pätka formulára v boxe je `components/ui/PataFormulara` (Uložiť je hlavné tlačidlo
+  iba pri neuložených zmenách). Tabuľka s ⋯ nepotrebuje osobitnú triedu – `PonukaAkcii` je `position: fixed`, box ju
+  neoreže.
 - **Položky a ceny** (`components/sprava/cennik/ObrazovkaCennika.tsx`, `ZoznamCennika.tsx`, `HromadneAkcie.tsx`): jedna
   tabuľka v boxe s riadkami skupín, rozsah a stránkovanie v pätke boxu, klik kamkoľvek do riadku otvorí panel,
   hromadné činy v lepkavom páse dole; hlavné tlačidlo „Pridať položku“.

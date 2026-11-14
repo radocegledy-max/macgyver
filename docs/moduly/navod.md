@@ -90,8 +90,9 @@ v sekcii niečo našiel. Klik na záložku prepne sekciu.
 
 Ďalej na obrazovke:
 
-- **Hotová zostava** (box nad tabuľkou, ak ju firma pre sekciu pripravila): **Pridať zostavu** otvorí jej položky
-  s množstvami (z výmer, pevné alebo z cenníka), poľom **Počet** a súčtom; **Pridať do ponuky** ich pridá naraz –
+- **Hotová zostava · <názov>** (box nad tabuľkou, ak ju firma pre sekciu pripravila): **Pridať zostavu** otvorí
+  panel s rovnakým nadpisom – jej položky s množstvami (z výmer, pevné alebo z cenníka), pole **Počet** a súčet;
+  **Pridať do ponuky** ich pridá naraz –
   jedno Vrátiť zmenu vráti celú zostavu. Zostava je v každej sekcii, kde má položku.
 - Pod tabuľkou: **+ Vlastná položka** (najprv hľadá v cenníku; inak **Pridať položku** mimo cenníka, so zaškrtnutím
   **Uložiť aj do cenníka** ju zapíše do cenníka firmy) a **Hľadať v celom cenníku** (všetky sekcie konfigurátora,
@@ -119,7 +120,8 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
 - **Kontrola pred odoslaním** (vpravo, na užšej obrazovke pod tabuľkou): buď „Ponuka je pripravená.“, alebo zoznam
   toho, čo chýba – klik na riadok to opraví (**Doplniť** pri položkách bez ceny alebo množstva otvorí tú položku
   s kurzorom v poli, ktoré chýba; **Doplniť** pri klientovi otvorí jeho údaje; **Upraviť splátky** otvorí texty
-  konfigurátora). Údaje firmy a logo dopĺňa administrátor v Správe.
+  konfigurátora). Údaje firmy a logo dopĺňa administrátor v Správe. Pri 7 a viac nálezoch je vidno prvých 5
+  a **Zobraziť všetky (N)** ukáže ostatné.
 - **Odoslanie:** **Stiahnuť ponuku (PDF)**, **Odoslať klientovi** (otázka sa ukáže priamo pod tlačidlom – **Odoslať
   a uzamknúť** verziu uzamkne, ďalšie zmeny až v novej verzii), **Náhľad pre klienta** a **Excel** (interný rozpočet
   s nákupom a prirážkami).

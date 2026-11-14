@@ -33,7 +33,8 @@ Spoločné:
   **Väzba na výmeru**, **Popis** (pomáha asistentovi AI, do ponuky nejde), **Interná poznámka** a voliteľne prvá cena
   (**Nákup / MJ** alebo cenník a **Rabat**, **Platí od**). Uloží ju **Pridať do cenníka**; obrázok nahráte až potom.
 - **Klik na riadok** otvorí panel položky: platná cena a **Zmeniť cenu** (nová cena s dátumom platnosti – budúca
-  začne platiť sama), **História cien**, kde sa položka používa (zákazky, zostavy), údaje, **Obrázok**,
+  začne platiť sama), rozbalenie **História cien (N)** (pri každej cene dátum platnosti, nákup, cenník a rabat,
+  predaj a pod nimi zdroj a autor), kde sa položka používa (zákazky, zostavy), údaje, **Obrázok**,
   **Duplikovať**, **Archivovať** (skladanie ju už neponúkne, zákazky ju majú ďalej) a nepoužitú **Zmazať**. Klik
   priamo na predajnú cenu v tabuľke otvorí panel rovno na novej cene; položka bez ceny má v tabuľke **+ Doplniť cenu**.
 - **Obrázok položky**: **Nahrať obrázok** (alebo pretiahnutie, alebo Ctrl + V). JPEG, PNG alebo WebP; veľkú fotku
