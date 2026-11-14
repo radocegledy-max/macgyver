@@ -9,7 +9,7 @@ import { useKonfigurator } from '../KonfiguratorKontext'
 import { oznamCitacke } from '../oznamenie'
 import { useDynamicky } from './KontextDynamicky'
 import { PonukaDynamicka } from './PonukaDynamicka'
-import { useZvyraznenie } from './useZvyraznenie'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 
 /**
  * Názov záložky kroku (predloha `.kr`): kruh s číslom (✓ pri kroku s výberom; iba v širokom okne – v stĺpci vedľa

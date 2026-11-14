@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
-import { PoleMnozstva } from '@/components/ui/PoleMnozstva'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { eur, parseNum } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { navrhMnozstva } from '@/lib/kalkulacia/konfigurator'
@@ -30,7 +30,6 @@ import { CipPrepinaca } from './ParameterVolby'
 import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
 import { SucastiVyskytu } from './SucastiVyskytu'
-import { useZvyraznenie } from './useZvyraznenie'
 import { Rozpis, VyskytDlazdice } from './VyskytDlazdice'
 
 /** Selektor hlavičky dlaždice (focus po Vrátiť, po odobratí výskytu). */
@@ -212,18 +211,18 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
               >
                 <Icon name="minus" size={18} />
               </button>
-              <PoleMnozstva
-                kluc={`kusy:${vyskyt.id}`}
-                hodnota={n}
-                mj="ks"
-                nazov={dl.nazov}
-                bezMnozstva={false}
-                readOnly={false}
-                onKrok={(smer, text) => krok(smer, text)}
+              <PoleCisla
+                hodnota={doPolaMnozstva(n)}
                 onPotvrd={(text) => {
                   const q = parseNum(text)
-                  if (q !== null && vRozsahu(q, 'mnozstvo')) zmen(nastavKusy(konfig, dl.id, vyskyt.id, q))
+                  if (q !== null && vRozsahu(q, 'mnozstvo') && !d(q).eq(n)) zmen(nastavKusy(konfig, dl.id, vyskyt.id, q))
                 }}
+                onSipka={(smer, text) => krok(smer, text)}
+                nazov={`Množstvo (ks) – ${dl.nazov}`}
+                sirka="w-[44px]"
+                stred
+                kluc={`kusy:${vyskyt.id}`}
+                rz="kusy"
               />
               <button
                 type="button"
@@ -234,6 +233,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
               >
                 <Icon name="plus" size={18} />
               </button>
+              <span className="text-[13px] font-semibold text-ink-2">ks</span>
             </>
           ) : (
             <span className="font-bold num">{textMnozstva(n, 'ks')}</span>

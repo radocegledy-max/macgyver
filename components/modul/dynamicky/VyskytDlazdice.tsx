@@ -24,7 +24,7 @@ import { CipPrepinaca, ParameterVolby, RiadokEditora } from './ParameterVolby'
 import { PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
 import { SucastiVyskytu } from './SucastiVyskytu'
-import { useZvyraznenie } from './useZvyraznenie'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 
 /** Selektor riadku výskytu (focus po Vrátiť, skoky). */
 export const selVyskytu = (id: string) => `[data-rz="vyskyt"][data-vyskyt="${CSS.escape(id)}"] [data-rz="riadok-vyskytu"]`

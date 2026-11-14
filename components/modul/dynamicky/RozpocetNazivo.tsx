@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/Icon'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDynamicky } from './KontextDynamicky'
 import { odobratVsetky, PovodnePolozky, RIADOK_ROZPOCTU, X_ROZPOCTU } from './PovodnePolozky'
-import { useZvyraznenie } from './useZvyraznenie'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 
 export type RozpocetNazivoProps = {
   /** v dialógu (okno < 1 280 px): bez vlastného nadpisu (má ho dialóg), ✕ vždy viditeľné */

@@ -12,7 +12,7 @@ import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { cenaZPola, ODKAZ_POLA } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
-import { useZvyraznenie } from './useZvyraznenie'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 
 /**
  * Súčasti výskytu (predloha `.riadky` / `.r`): prepínač (`role="switch"`, názov z textu), názov, suma vpravo a pod

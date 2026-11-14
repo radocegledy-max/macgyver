@@ -8,7 +8,7 @@ import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
-import type { Krok } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { bezVyskytu, detailyViditelne, krokDlazdice, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
@@ -42,9 +42,9 @@ const MRIEZKA = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,264px),1fr))] 
  * rozpočet naživo (od 1 280 px, inak dialóg zo spodnej lišty – miesto mu dočasne zaberie asistent); spodná lišta.
  * Skoky zvonka (výskyt, bez ceny, pôvodná položka) vybaví obsluha žiadostí konfigurátora.
  */
-export function SkladanieDynamicke({ data, ulozitDoSpravy }: { data: DataDynamicka; ulozitDoSpravy?: SlotUlozenia }) {
+export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: DataDynamicka; definicia: DefiniciaKonfiguratora; ulozitDoSpravy?: SlotUlozenia }) {
   return (
-    <DynamickyProvider data={data} ulozitDoSpravy={ulozitDoSpravy}>
+    <DynamickyProvider data={data} definicia={definicia} ulozitDoSpravy={ulozitDoSpravy}>
       <Obrazovka />
     </DynamickyProvider>
   )
@@ -53,7 +53,7 @@ export function SkladanieDynamicke({ data, ulozitDoSpravy }: { data: DataDynamic
 function Obrazovka() {
   const obchod = useObchod()
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
-  const { definicia, konfig, interne, upravy, otvor, gen, modul, vm, data } = useDynamicky()
+  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm } = useDynamicky()
   const asistent = useAsistentRamu()
   const asistentOtvoreny = asistent?.otvoreny ?? false
   const [dialog, setDialog] = useState(false)
@@ -123,7 +123,7 @@ function Obrazovka() {
           dalsiaBezCeny()
           return true
         case 'polozka': {
-          const c = cielPolozky(obchod.stav().rozpocet, kod, z.id, { definicie: { ...data.definicie, [data.konfigurator.definiciaId]: definicia }, pole: z.fokus ? 'cena' : undefined })
+          const c = cielPolozky(obchod.stav().rozpocet, kod, z.id, { definicie, pole: z.fokus ? 'cena' : undefined })
           if (c?.druh === 'vyskyt') return skocNaVyskyt(c.vyskyt, c.sucast, z.fokus)
           if (c?.druh === 'tabulka') povodnaVTabulke(z.id, z.fokus)
           return true

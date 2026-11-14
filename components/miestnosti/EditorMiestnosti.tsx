@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { CisloNazivo } from '@/components/ui/CisloNazivo'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { TRIEDA_POLA } from '@/components/ui/Pole'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import type { Operacia } from '@/lib/operacie'
@@ -71,10 +73,12 @@ const znackaPola = (kod: string, pole: string) => `miestnost:${kod}:${pole}`
  * číslami. Pre hlavičku boxu (krok 2, pás konfigurátora); prázdny zoznam = nič.
  */
 export function SuhrnMiestnosti({ miestnosti, vypocet, className }: { miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti; className?: string }) {
-  if (miestnosti.length === 0) return null
   const s = suhrnMiestnosti(miestnosti, vypocet)
+  // tiché zvýraznenie zmeny (rozhodnutie 7): súhrn sa zmení pri písaní rozmeru alebo pridaní / odobratí miestnosti
+  const ref = useZvyraznenie<HTMLSpanElement>('suhrn-miestnosti', `${s.pocet}|${s.podlaha}|${s.steny}`)
+  if (miestnosti.length === 0) return null
   return (
-    <span data-rz="suhrn-miestnosti" className={cx('text-[13px] font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink', className)}>
+    <span ref={ref} data-rz="suhrn-miestnosti" className={cx('-mx-1 rounded-md px-1 text-[13px] font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink', className)}>
       {s.pocet} · <strong>{s.podlaha}</strong> podlahy · <strong>{s.steny}</strong> stien
     </span>
   )
@@ -236,6 +240,8 @@ type PropsRiadku = {
 function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: PropsRiadku) {
   const vypocetR = vypocetRiadku(m, vypocet)
   const nazov = m.nazov.trim() || `${poradie}. miestnosť`
+  // výpočet pod riadkom sa pri písaní rozmeru ticho zvýrazní (pole, do ktorého sa píše, je v inom prvku)
+  const vypocetRef = useZvyraznenie<HTMLParagraphElement>(`vypocet:${m.kod}`, vypocetR ? vypocetR.map((c) => c.hodnota).join('|') : '')
   return (
     <li data-miestnost={m.kod} className={cx(RIADOK, 'border-t border-line-2 pb-1.5 pt-2.5 @min-[620px]:pt-1.5')}>
       <PoleNazvu m={m} poradie={poradie} upravy={upravy} onZmena={onZmena} />
@@ -257,7 +263,7 @@ function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: Pr
       ) : (
         <span aria-hidden="true" className="hidden @min-[620px]:block" />
       )}
-      <p data-rz="vypocet-miestnosti" className="col-span-full text-xs font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink">
+      <p ref={vypocetRef} data-rz="vypocet-miestnosti" className="col-span-full -mx-1 rounded-md px-1 text-xs font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink">
         {vypocetR ? (
           vypocetR.map((c, i) => (
             <span key={c.nazov}>
@@ -324,30 +330,9 @@ type PropsPola = Pick<PropsRiadku, 'm' | 'vypocet' | 'upravy' | 'onZmena'> & {
  * Esc vráti hodnotu spred písania. Popis je nad poľom iba v úzkom editore (širší má hlavičku stĺpcov).
  */
 function PoleCisla({ m, nazov, vypocet, upravy, onZmena, pole, popis, jednotka }: PropsPola) {
-  const [text, setText] = useState<string | null>(null)
   const povodna = useRef<Miestnost | null>(null)
   const znacka = znackaPola(m.kod, pole)
   const kusy = pole === 'dvere' || pole === 'okna'
-
-  const klaves = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!upravy) return
-    if (e.key === 'Enter') {
-      setText(null)
-      return
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      const vstup = e.currentTarget
-      const p = povodna.current
-      if (p) {
-        const spat = p[pole]
-        const zmeny = { [pole]: spat }
-        if (spat !== m[pole]) onZmena([{ typ: 'miestnost.uprav', kod: m.kod, zmeny }], znacka)
-      }
-      setText(null)
-      requestAnimationFrame(() => vstup.select())
-    }
-  }
 
   return (
     <label className={cx('min-w-0', pole === 'dvere' && 'col-start-1 @min-[620px]:col-start-auto')}>
@@ -356,36 +341,25 @@ function PoleCisla({ m, nazov, vypocet, upravy, onZmena, pole, popis, jednotka }
         <span className="sr-only"> – {nazov}</span>
       </span>
       <span className="relative flex items-center">
-        <input
-          type="text"
+        <CisloNazivo
           inputMode={kusy ? 'numeric' : 'decimal'}
-          autoComplete="off"
-          spellCheck={false}
           data-pole={pole}
           readOnly={!upravy}
-          value={text ?? textPola(m, pole, vypocet)}
-          onMouseDown={(e) => {
-            // klik do neaktívneho poľa označí celé číslo (ako bunky konfigurátora) – písanie ho nahradí
-            const vstup = e.currentTarget
-            if (!upravy || e.button !== 0 || document.activeElement === vstup) return
-            e.preventDefault()
-            vstup.focus({ preventScroll: true })
-          }}
-          onFocus={(e) => {
+          value={textPola(m, pole, vypocet)}
+          onFocus={() => {
             povodna.current = m
-            if (upravy) e.currentTarget.select()
           }}
-          onChange={(e) => {
-            const t = e.currentTarget.value
-            setText(t)
+          onZivo={(t) => {
             const op = zmenaCisla(m, pole, t)
             if (op) onZmena([op], znacka)
           }}
+          onVrat={() => {
+            const p = povodna.current
+            if (p && p[pole] !== m[pole]) onZmena([{ typ: 'miestnost.uprav', kod: m.kod, zmeny: { [pole]: p[pole] } }], znacka)
+          }}
           onBlur={() => {
             povodna.current = null
-            setText(null)
           }}
-          onKeyDown={klaves}
           className={cx(TRIEDA_POLA, 'pl-2 text-right font-bold num read-only:bg-card-2', kusy ? 'pr-8' : 'pr-7')}
         />
         <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-[13px] font-semibold text-ink-2">

@@ -4,21 +4,22 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useId, useMemo } from 'react'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
+import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
 import { Stranka } from '@/components/ram/Stranka'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HlaskyUkladania } from '@/components/vyber-konfiguratorov/HlaskyUkladania'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
-import type { Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { TRASY } from '@/lib/moduly'
 import { zapisBunku } from '@/lib/operacie'
 import { navratZAdresy, navrhBeznejVymery, pohladVymer, poliaVymer, textNavratu, vetaIbaNaCitanieVymer, type NavratDoKonfiguratora, type PoleVymery } from '@/lib/pohlady/vymery'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import type { BeznaVymera } from '@/lib/zostavy/typy'
-import { MiestnostiZakazky, useMiestnostiZakazky } from './MiestnostiZakazky'
+import { MiestnostiZakazky } from './MiestnostiZakazky'
 import { MriezkaVymer } from './MriezkaVymer'
 import { SpodnaListaVymer } from './SpodnaListaVymer'
 import { VsetkyVymery } from './VsetkyVymery'
@@ -65,7 +66,7 @@ export const VETA_KROKU_2 = 'Zadajte miestnosti – konfigurátory z nich vypoč
  * `vymera.uprav` / `vymera.pridaj` (Vrátiť zmenu, Ctrl Z). Čitateľ, odoslaná a staršia verzia: iba na čítanie s jednou
  * vetou prečo.
  */
-export function VymeryZakazky({ bezne, sablona, definicie }: { bezne: readonly BeznaVymera[]; sablona: SablonaMiestnosti[]; definicie: Definicie }) {
+export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[]; sablona: SablonaMiestnosti[] }) {
   const obchod = useObchod()
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const rezim = useRozpocet((s) => s.rezim)
@@ -80,7 +81,8 @@ export function VymeryZakazky({ bezne, sablona, definicie }: { bezne: readonly B
   const spatDoKonfiguratora = useNavratDoKonfiguratora(navrat)
   const vsetky = parametre.get(PARAMETER_VSETKY) === '1'
   const id = useId()
-  const miestnosti = useMiestnostiZakazky(definicie)
+  // definície zákazky z rámu (jediná cesta na klienta) – zmena miestností prepočíta všetky konfigurátory s voľbami
+  const miestnosti = useMiestnostiZakazky(useKonfiguratoryZakazky().definicie)
   useKlavesyHistorie()
 
   const zapisHodnotu = (p: PoleVymery, text: string) => {

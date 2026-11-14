@@ -9,9 +9,8 @@ export const metadata: Metadata = { title: 'Výmery' }
 
 /**
  * Krok 2 zákazky – Výmery (Koncept 3 §4.3, docs/KONFIGURATOR-DYNAMICKY.md §6.4). Obsah počíta klient z obchodu
- * rozpočtu (layout); server overí aktívnu zákazku (bez nej presmeruje na /zakazky) a dodá:
- * - definície dynamických konfigurátorov verzie (zmena miestností prepočíta ich riadky na klientovi –
- *   `operacieKonfiguratora`);
+ * rozpočtu (layout, ktorý dodá aj definície dynamických konfigurátorov – zmena miestností prepočíta ich riadky na
+ * klientovi); server overí aktívnu zákazku (bez nej presmeruje na /zakazky) a dodá:
  * - aktívne šablóny miestností zo Správy (čipy „Pridať miestnosť“);
  * - bežné výmery firmy (výmery vzoru a kódy, ktoré používa cenník a zostavy) – prázdna zákazka ich ponúkne ako polia.
  *   Bežné výmery nezávisia od konfigurátora; vracia ich doterajšia akcia zostáv (Admin, Rozpočtár – Čitateľ výmery
@@ -19,10 +18,11 @@ export const metadata: Metadata = { title: 'Výmery' }
  * Za obsahom spodná lišta krokov.
  */
 export default async function VymeryStranka() {
-  const [{ aktivny }, zostavy, sablona] = await Promise.all([
+  // aktívna zákazka (bez nej presmeruje na /zakazky); definície konfigurátorov má klient z rámu
+  const [, zostavy, sablona] = await Promise.all([
     nacitajVypocitanuZakazku(),
     zostavyKonfiguratora(MODULY[0]?.kod ?? '', { ibaAktivne: true }),
     sablonaMiestnostiZakazky(),
   ])
-  return <VymeryZakazky bezne={zostavy.ok ? zostavy.bezneVymery : []} sablona={sablona.ok ? sablona.sablona : []} definicie={aktivny.definicie} />
+  return <VymeryZakazky bezne={zostavy.ok ? zostavy.bezneVymery : []} sablona={sablona.ok ? sablona.sablona : []} />
 }

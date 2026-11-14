@@ -1129,10 +1129,14 @@ Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb ž
   - ✕ má názov („Odobrať: 60 × 60 · Kuchyňa“).
 - **Parametre:** `fieldset` + `legend` + natívne rádiá (`Volba`).
 - **Prepínač súčasti:** `role="switch"` s `aria-labelledby` na názov.
-- **Polia čísel:**
+- **Polia čísel** (množstvo, rozmer, cena, počet kusov – v konfigurátore aj v editore miestností jeden prvok
+  `components/ui/CisloNazivo`, rozhodnutie koordinátora v kole C podľa ukážky):
   - slovenské čísla (`parseNum`);
-  - Enter a Tab potvrdia;
-  - Esc vráti;
+  - platia **naživo**: každý platný znak hneď prepočíta výskyt, dlaždicu, krok a rozpočet naživo (neplatný text,
+    napr. „4,“, nezapíše nič); zápisy jedného písania majú spoločnú značku histórie – jedno písanie je jeden krok
+    Vrátiť zmenu;
+  - opustenie poľa (Tab, klik inam) alebo Enter číslo naformátuje;
+  - Esc vráti hodnotu spred písania (voľby, resp. miestnosť pri vstupe do poľa);
   - šípky ± 1 pri kusoch.
 - **Ctrl Z** vráti zmenu (dnešný `useKlavesyHistorie`). V textovom poli nechá prehliadaču jeho vlastné späť,
   rovnako ako dnes.

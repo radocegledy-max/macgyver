@@ -5,10 +5,15 @@ import { KonfiguratorModulu } from '@/components/modul/KonfiguratorModulu'
 import type { DataDynamicka } from '@/components/modul/dynamicky/KontextDynamicky'
 import type { DataVyberu } from '@/components/modul/vyber/DataVyberu'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
-import { nacitajKonfiguratorModulu } from '@/lib/data/konfigurator'
+import { nacitajKonfiguratorModulu, type KonfiguratorModulu as DataKonfiguratora } from '@/lib/data/konfigurator'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 import { cennikModulu, zostavyKonfiguratora, zoznamMernychJednotiek, zoznamSablonMiestnosti } from '@/lib/sprava/akcie'
+
+/** Konfigurátor bez definície (tú dodá rám – `useKonfiguratoryZakazky`, aby nešla na klienta dvakrát). */
+function bezDefinicie(k: DataKonfiguratora): DataDynamicka['konfigurator'] {
+  return { definiciaId: k.definiciaId, revizia: k.revizia, aktivna: k.aktivna, cenyDefinicie: k.cenyDefinicie, polozkyDefinicie: k.polozkyDefinicie, sablonaMiestnosti: k.sablonaMiestnosti }
+}
 
 export async function generateMetadata({ params }: PageProps<'/modul/[kod]'>): Promise<Metadata> {
   const { kod } = await params
@@ -48,11 +53,10 @@ export default async function KonfiguratorStranka({ params }: PageProps<'/modul/
   }
 
   // dynamický konfigurátor (KONFIGURATOR-DYNAMICKY §6.1): modul má voľby alebo aktívnu definíciu – nové ovládanie aj
-  // s pôvodnými položkami; definície všetkých modulov s voľbami (zmena miestností zosúladí každý z nich)
+  // s pôvodnými položkami. Definície zákazky (aj tohto modulu) má klient z rámu – sem ide iba id, ceny a šablóna.
   const dynamicky: DataDynamicka | null = konfigurator
     ? {
-        konfigurator,
-        definicie: { ...vstup.aktivny.definicie, [konfigurator.definiciaId]: konfigurator.definicia },
+        konfigurator: bezDefinicie(konfigurator),
         admin: pouzivatel.rola === 'admin',
         verziaId: vstup.aktivny.verzia.id,
       }
