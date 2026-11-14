@@ -21,7 +21,7 @@ const ZAKLAD_CITATELA = zakladnePolozkyPalety({ novy: false })
 const POPIS = 'Hľadať konfigurátor, obrazovku alebo položku'
 
 /** Skupina riadku v palete (štítok 11 px / 800 nad súvislým úsekom riadkov s rovnakou skupinou) podľa druhu položky. */
-export function skupinaVPalete(druh: string): string {
+function skupinaVPalete(druh: string): string {
   if (druh === 'Krok zákazky') return 'Kroky zákazky'
   if (druh === 'Konfigurátor zákazky') return 'Konfigurátory zákazky'
   if (druh.startsWith('Správa')) return 'Správa'
