@@ -8,7 +8,8 @@ import { expect, test } from './priprava/test'
 
 /**
  * Správa → Jednotky a miestnosti (Vzhľad B §4.7, doterajšie Číselníky bez sekcií konfigurátorov): záložky Merné
- * jednotky · Miestnosti (vybraná v adrese `?zalozka=`), zoznam v boxe s hlavičkou stĺpcov. Nová jednotka / miestnosť
+ * jednotky · Miestnosti (vybraná v adrese `?zalozka=`), zoznam v boxe s hlavičkou stĺpcov. Šablóna miestností má
+ * rozmery, dvere, okná a značky; výpočet plôch a „V novej zákazke“ podrobne v e2e/k7-miestnosti.spec.ts. Nová jednotka / miestnosť
  * za jedným klikom („Nová …“), hláška pri poli, úprava riadku (Enter uloží, Esc zavrie a vráti focus), poradie
  * klávesnicou s oznámením, deaktivácia, zmazanie s modálnym potvrdením. Rozpočtár iba číta, Čitateľ nemá prístup.
  * Testovacie jednotky `e2e…` a miestnosti `9.9…` sa po teste zmažú, poradie vráti.
@@ -172,26 +173,37 @@ test.describe('Admin', () => {
     await expect(r).toHaveCount(0)
   })
 
-  test('miestnosti: pridanie s hláškou pri poli, úprava kódu a názvu, deaktivácia', async ({ page }) => {
+  test('miestnosti: pridanie s hláškou pri poli (aj rozmery a značky), úprava kódu, názvu a rozmerov, deaktivácia', async ({ page }) => {
     iba1440()
     await otvorSpravu(page, 'ciselniky')
     await zalozka(page, 'Miestnosti')
     const m = zoznam(page, 'Miestnosti')
     const nova = await novy(page, 'Nová miestnosť')
     await nova.getByLabel('Kód').fill('1.01')
-    await nova.getByRole('button', { name: 'Pridať' }).click()
+    await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
     await expect(nova).toContainText('už v číselníku je')
     await nova.getByLabel('Kód').fill('9.98')
     await nova.getByLabel('Názov (nepovinný)').fill('Komora')
-    await nova.getByRole('button', { name: 'Pridať' }).click()
+    await nova.getByLabel('Dĺžka').fill('-2')
+    await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
+    await expect(nova.getByLabel('Dĺžka')).toHaveAttribute('aria-invalid', 'true')
+    await nova.getByLabel('Dĺžka').fill('2')
+    await nova.getByLabel('Šírka').fill('1,5')
+    await nova.getByRole('group', { name: 'Značky' }).getByRole('checkbox', { name: 'izba' }).check()
+    await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
     await expect(m.locator(':scope > li').last()).toContainText('9.98')
+    await expect(m.locator(':scope > li').last()).toContainText(/2,00 × 1,50\sm · 1\sdvere · 0\sokien/)
+    await expect(m.locator(':scope > li').last()).toContainText('izba')
     await m.getByRole('button', { name: 'Upraviť – 9.98 Komora' }).click()
     const uprava = page.getByRole('form', { name: 'Úprava miestnosti 9.98 Komora' })
+    await expect(uprava.getByLabel('Dĺžka')).toHaveValue('2,00')
     await uprava.getByLabel('Kód').fill('9.99')
-    await uprava.getByLabel('Názov').fill('Šatník')
+    await uprava.getByLabel('Názov', { exact: true }).fill('Šatník')
+    await uprava.getByLabel('Dvere').fill('2')
     await uprava.getByRole('button', { name: 'Uložiť' }).click()
     await expect(m.locator(':scope > li').last()).toContainText('9.99')
     await expect(m.locator(':scope > li').last()).toContainText('Šatník')
+    await expect(m.locator(':scope > li').last()).toContainText(/2\sdvere/)
     await m.getByRole('button', { name: 'Upraviť – 9.99 Šatník' }).click()
     await page.locator('[data-miestnost]').last().getByRole('button', { name: 'Deaktivovať' }).click()
     await expect(m.locator(':scope > li').last()).toContainText('neaktívna')
@@ -208,7 +220,10 @@ test.describe('Rozpočtár', () => {
     await expect(page.getByRole('button', { name: /^Upraviť|^Posunúť|^Nová/ })).toHaveCount(0)
     await zalozka(page, 'Miestnosti')
     await expect(zoznam(page, 'Miestnosti').locator(':scope > li').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Upraviť|^Posunúť|^Nová/ })).toHaveCount(0)
+    await expect(zoznam(page, 'Miestnosti')).toContainText(/Kúpeľňa.*2,40 × 1,80\sm/)
+    await expect(page.getByRole('button', { name: /^Upraviť|^Posunúť|^Nová|^Uložiť/ })).toHaveCount(0)
+    // výpočet plôch iba na čítanie
+    await expect(page.getByRole('form', { name: 'Výpočet plôch' }).getByLabel('Plocha dverí')).toHaveAttribute('readonly', '')
     await overBezPretecenia(page)
   })
 })
