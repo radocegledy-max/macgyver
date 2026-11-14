@@ -1,8 +1,13 @@
 'use client'
 
-import { Button, ButtonLink } from '@/components/ui/Button'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
+import { TABULKA, TABULKA_NAD_RIADKOM, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { eur, pct } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import { adresaPdf, adresaTabulky, POZNAMKA_PRENESENIA, popisRiadku, type ObsahPonuky, type RiadokObsahu } from '@/lib/pohlady/ponuka'
@@ -11,47 +16,47 @@ export type ZoznamPonukyProps = {
   obsah: ObsahPonuky
   /** prepínač „Zobraziť náklad a zisk“ */
   interne: boolean
+  /** prepínač interných údajov v pätke boxu (pod tabuľkou vľavo od súčtov) */
+  prepinac: ReactNode
   /** úpravy povolené (rozpracovaná najnovšia verzia, rola, ktorá smie meniť) */
   menitelna: boolean
   onVypni: (r: RiadokObsahu) => void
-  onZapni: (r: RiadokObsahu) => void
   onPrirazka: (r: RiadokObsahu) => void
   onDph: () => void
   /** stiahnutie PDF jedného konfigurátora (počká na uloženie) */
   onPdf: (href: string) => void
 }
 
-/** Tichý riadok s internými údajmi konfigurátora; prirážka sa dá zmeniť (dialóg), ak sú úpravy povolené. */
-function InterneRiadku({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: boolean; onPrirazka: () => void }) {
-  const prirazka = `prirážka ${pct(r.prirazka)}`
+/** Číslo v internom stĺpci (náklad, zisk) – tichšie než predaj. */
+const INTERNE = 'text-[14px] font-semibold text-ink-2'
+
+/** Prirážka konfigurátora v internom stĺpci; dá sa zmeniť (dialóg), ak sú úpravy povolené. */
+function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: boolean; onPrirazka: () => void }) {
+  const text = pct(r.prirazka)
+  if (!menitelna) return <>{text}</>
   return (
-    <span data-rz="interne-riadku">
-      {' · '}náklad <span className="num">{eur(r.naklad)}</span> · zisk <span className="num">{eur(r.zisk)}</span> ·{' '}
-      {menitelna ? (
-        <button
-          type="button"
-          onClick={onPrirazka}
-          aria-label={`${prirazka} – zmeniť prirážku ${r.nazov}`}
-          className="-my-2 inline-flex min-h-11 items-center rounded-lg px-1 font-medium text-ink underline decoration-dotted underline-offset-4 transition-colors duration-150 hover:bg-card-2"
-        >
-          {prirazka}
-        </button>
-      ) : (
-        prirazka
-      )}
-    </span>
+    <button
+      type="button"
+      onClick={onPrirazka}
+      aria-label={`${text} – zmeniť prirážku ${r.nazov}`}
+      className="-my-2 -mr-1.5 inline-flex min-h-11 items-center rounded-lg px-1.5 font-bold text-ink underline decoration-ramik-2 decoration-dotted underline-offset-4 transition-colors duration-150 hover:bg-card-2"
+    >
+      {text}
+    </button>
   )
 }
 
 /**
- * Zoznam konfigurátorov s položkami (predloha `jePonuka`): jeden rámik, riadok = číslo, názov, počet položiek,
- * predaj bez DPH, tiché Upraviť (→ skladanie konfigurátora) a ponuka ⋯ (Vypnúť z ponuky, Upraviť v tabuľke, PDF iba
- * tohto konfigurátora). Pod riadkami Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie daňovej povinnosti,
- * doteraz na Zhrnutí) a Spolu s DPH – jediné veľké číslo obrazovky. S internými údajmi pribudne pri riadku náklad,
- * zisk a prirážka a pod súčtami „Zisk spolu“ s prirážkou a maržou celku. Vypnuté konfigurátory s položkami sú pod
- * rámikom v tichom zbalenom riadku s možnosťou zapnúť. Rola bez úprav (aj odoslaná verzia): iba na čítanie.
+ * Konfigurátory ponuky v boxe (Vzhľad B §4.5): tabuľka s hlavičkou – Č., Konfigurátor, Položiek, [Náklad, Zisk,
+ * Prirážka – iba so zapnutým „Zobraziť náklad a zisk“], Predaj bez DPH (15 px / 800), Upraviť (→ skladanie
+ * konfigurátora) a ⋯ (Vypnúť z ponuky, Upraviť v tabuľke, PDF iba tohto konfigurátora). Pod tabuľkou v tom istom boxe
+ * vľavo prepínač interných údajov a vpravo súčty: Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie) a **Spolu
+ * s DPH** 26 px / 800 – jediné veľké číslo obrazovky; s internými údajmi „Zisk spolu“ s prirážkou a maržou celku.
+ * Pod 768 px sú číslo a počet položiek pod názvom; v boxe užšom než 640 px (mobil, stĺpec vedľa Kontroly pri 1 280 – 1 439 px)
+ * je Upraviť iba ikona (s prístupným názvom); s internými údajmi sa tabuľka pod 1 280 px posúva vo vlastnom boxe.
+ * Rola bez úprav (aj odoslaná verzia): bez Upraviť, prirážky a Zmeniť.
  */
-export function ZoznamPonuky({ obsah, interne, menitelna, onVypni, onZapni, onPrirazka, onDph, onPdf }: ZoznamPonukyProps) {
+export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onPrirazka, onDph, onPdf }: ZoznamPonukyProps) {
   const s = obsah.sucty
   const akcie = (r: RiadokObsahu): PolozkaPonuky[] => [
     ...(menitelna ? ([{ text: 'Vypnúť z ponuky', onClick: () => onVypni(r), rz: 'vypnut' }] satisfies PolozkaPonuky[]) : []),
@@ -59,104 +64,157 @@ export function ZoznamPonuky({ obsah, interne, menitelna, onVypni, onZapni, onPr
     { text: 'PDF iba tohto konfigurátora', onClick: () => onPdf(adresaPdf(r.kod)), rz: 'pdf-konfiguratora' },
   ]
   return (
-    <>
-      <section aria-labelledby="ponuka-zoznam" data-rz="obsah-ponuky" className="mt-7 rounded-card px-4 pb-5 pt-1 ramik md:px-5">
-        <h2 id="ponuka-zoznam" className="sr-only">
-          Konfigurátory v ponuke
-        </h2>
-        <ul aria-labelledby="ponuka-zoznam">
-          {obsah.vPonuke.map((r) => (
-            <li key={r.kod} data-modul={r.kod} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-4">
-              <span className="w-7 shrink-0 font-semibold text-ink-2 num">{cisloNaDveMiesta(r.cislo)}</span>
-              <span className="min-w-0 flex-[1_1_220px]">
-                <span className="block font-semibold">{r.nazov}</span>
-                <span className="block text-sm text-ink-2" data-rz="popis-riadku">
+    <section aria-labelledby="ponuka-zoznam" data-rz="obsah-ponuky" className={cx(TABULKA.box, '@container')}>
+      <h2 id="ponuka-zoznam" className="sr-only">
+        Konfigurátory v ponuke
+      </h2>
+      <div className={TABULKA.posun}>
+        <table aria-labelledby="ponuka-zoznam" className="w-full border-collapse text-left" style={interne ? { minWidth: 860 } : undefined}>
+          <TabulkaHlavicka>
+            <TabulkaStlpec className="hidden w-12 pr-1 md:table-cell">
+              <abbr title="Číslo" className="no-underline">
+                Č.
+              </abbr>
+            </TabulkaStlpec>
+            <TabulkaStlpec className="max-md:pr-2">Konfigurátor</TabulkaStlpec>
+            <TabulkaStlpec className="hidden w-px md:table-cell">Položiek</TabulkaStlpec>
+            {interne && (
+              <>
+                <TabulkaStlpec cislo className="w-px">
+                  Náklad
+                </TabulkaStlpec>
+                <TabulkaStlpec cislo className="w-px">
+                  Zisk
+                </TabulkaStlpec>
+                <TabulkaStlpec cislo className="w-px">
+                  Prirážka
+                </TabulkaStlpec>
+              </>
+            )}
+            <TabulkaStlpec cislo className="w-px whitespace-nowrap max-md:px-2">
+              Predaj <span className="max-md:sr-only">bez DPH</span>
+            </TabulkaStlpec>
+            <TabulkaStlpec className="w-px">
+              <span className="sr-only">Akcie</span>
+            </TabulkaStlpec>
+          </TabulkaHlavicka>
+          <tbody>
+            {obsah.vPonuke.map((r) => (
+              <TabulkaRiadok key={r.kod} data-modul={r.kod}>
+                <TabulkaBunka className="hidden w-12 pr-1 text-[13px] font-extrabold text-ink-2 num md:table-cell">{cisloNaDveMiesta(r.cislo)}</TabulkaBunka>
+                <TabulkaBunka className="max-md:pr-2">
+                  <span className="block text-[15px] font-bold leading-snug wrap-break-word">{r.nazov}</span>
+                  <span className="block text-[13px] font-medium text-ink-2 md:hidden">
+                    <span className="font-extrabold num">{cisloNaDveMiesta(r.cislo)}</span> · {popisRiadku(r)}
+                  </span>
+                </TabulkaBunka>
+                <TabulkaBunka data-rz="popis-riadku" className="hidden min-w-28 text-[13px] font-medium text-ink-2 md:table-cell">
                   {popisRiadku(r)}
-                  {interne && <InterneRiadku r={r} menitelna={menitelna} onPrirazka={() => onPrirazka(r)} />}
-                </span>
-              </span>
-              <span className="ml-auto flex items-center gap-1">
-                <span data-rz="predaj" className="min-w-[110px] text-right font-bold num">
-                  {eur(r.predaj)}
-                </span>
-                {menitelna && (
-                  <ButtonLink href={TRASY.modul(r.kod)} variant="quiet" size="tight" aria-label={`Upraviť ${r.nazov}`}>
-                    Upraviť
-                  </ButtonLink>
+                </TabulkaBunka>
+                {interne && (
+                  <>
+                    <TabulkaBunka cislo data-rz="naklad" className={INTERNE}>
+                      {eur(r.naklad)}
+                    </TabulkaBunka>
+                    <TabulkaBunka cislo data-rz="zisk" className={INTERNE}>
+                      {eur(r.zisk)}
+                    </TabulkaBunka>
+                    <TabulkaBunka cislo data-rz="prirazka" className={cx(INTERNE, 'text-ink')}>
+                      <Prirazka r={r} menitelna={menitelna} onPrirazka={() => onPrirazka(r)} />
+                    </TabulkaBunka>
+                  </>
                 )}
-                <PonukaAkcii nazov={`Ďalšie akcie – ${r.nazov}`} polozky={akcie(r)} rz="akcie-konfiguratora" />
-              </span>
-            </li>
-          ))}
-        </ul>
-        <dl data-rz="sucty-ponuky" className="pt-4">
-          <div className="flex justify-between gap-4 text-ink-2">
-            <dt>Spolu bez DPH</dt>
-            <dd className="num">{eur(s.bezDph)}</dd>
+                <TabulkaBunka cislo data-rz="predaj" className="text-[15px] font-extrabold max-md:px-2">
+                  {eur(r.predaj)}
+                </TabulkaBunka>
+                <TabulkaBunka className="pl-1 max-md:pr-1!">
+                  <span className="flex items-center justify-end gap-0.5">
+                    {menitelna && (
+                      <Link href={TRASY.modul(r.kod)} aria-label={`Upraviť ${r.nazov}`} className={buttonClass({ variant: 'quiet', size: 'tight', className: 'px-2.5' })}>
+                        <Icon name="ceruzka" size={16} />
+                        <span className="@max-[40rem]:sr-only">Upraviť</span>
+                      </Link>
+                    )}
+                    <PonukaAkcii nazov={`Ďalšie akcie – ${r.nazov}`} polozky={akcie(r)} rz="akcie-konfiguratora" className={TABULKA_NAD_RIADKOM} />
+                  </span>
+                </TabulkaBunka>
+              </TabulkaRiadok>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-t border-line px-5 py-4">
+        <div className="min-w-0 flex-[1_1_240px]">{prepinac}</div>
+        <dl data-rz="sucty-ponuky" className="w-full text-[14px] md:w-[340px]">
+          <div className="flex min-h-8 items-center justify-between gap-4">
+            <dt className="font-medium text-ink-2">Spolu bez DPH</dt>
+            <dd className="font-bold num">{eur(s.bezDph)}</dd>
           </div>
-          <div className="flex min-h-11 items-center justify-between gap-4 text-ink-2">
-            <dt className="flex items-center gap-1">
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            <dt className="flex items-center gap-1 font-medium text-ink-2">
               {s.textDph}
               {menitelna && (
-                <Button variant="quiet" size="tight" onClick={onDph} aria-label="Zmeniť DPH zákazky">
+                <Button variant="quiet" size="tight" onClick={onDph} aria-label="Zmeniť DPH zákazky" className="text-[13px]">
                   Zmeniť
                 </Button>
               )}
             </dt>
-            <dd className="num">{eur(s.dph)}</dd>
+            <dd className="font-bold num">{eur(s.dph)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 pt-1">
-            <dt className="text-lg font-bold">Spolu s DPH</dt>
-            <dd data-rz="spolu-s-dph" className="text-[26px] font-bold leading-tight num">
+          <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line-2 pt-3">
+            <dt className="text-[15px] font-extrabold">Spolu s DPH</dt>
+            <dd data-rz="spolu-s-dph" className="text-[26px] font-extrabold leading-tight tracking-[-0.01em] num">
               {eur(s.sDph)}
             </dd>
           </div>
           {interne && (
-            <div data-rz="zisk-spolu" className="mt-4 flex flex-wrap justify-between gap-x-4 border-t border-line pt-4 text-ink-2">
-              <dt>
-                Zisk spolu{' '}
-                <span className="text-sm">
-                  · prirážka {pct(s.prirazka)} · marža {pct(s.marza)}
+            <div data-rz="zisk-spolu" className="mt-3 flex items-start justify-between gap-x-4 border-t border-line-2 pt-3">
+              <dt className="font-medium text-ink-2">
+                Zisk spolu
+                <span className="block text-[13px]">
+                  prirážka {pct(s.prirazka)} · marža {pct(s.marza)}
                 </span>
               </dt>
-              <dd className="font-semibold text-ink num">{eur(s.zisk)}</dd>
+              <dd className="font-bold num">{eur(s.zisk)}</dd>
             </div>
           )}
         </dl>
         {s.prenesenie && (
-          <p data-rz="prenesenie" className="mt-3 text-sm text-ink-2">
+          <p data-rz="prenesenie" className="w-full text-[13px] font-medium text-ink-2 md:ml-auto md:w-[340px]">
             {POZNAMKA_PRENESENIA}
           </p>
         )}
-      </section>
-      <Vypnute obsah={obsah} menitelna={menitelna} onZapni={onZapni} />
-    </>
+      </div>
+    </section>
   )
 }
 
-/** Vypnuté konfigurátory s položkami – tichý zbalený riadok pod zoznamom s možnosťou zapnúť. */
+/** Vypnuté konfigurátory s položkami – tiché rozbalenie pod boxom ponuky s možnosťou zapnúť. */
 export function Vypnute({ obsah, menitelna, onZapni, className = 'mt-3' }: { obsah: ObsahPonuky; menitelna: boolean; onZapni: (r: RiadokObsahu) => void; className?: string }) {
   if (obsah.vypnute.length === 0) return null
   return (
-    <Rozbalenie nazov={`Vypnuté z ponuky (${obsah.vypnute.length})`} rz="vypnute-z-ponuky" className={className} triedaObsahu="px-1 pb-2">
-      <p className="mt-1 text-sm text-ink-2">Položky ostali v zákazke, do ponuky a súčtov nejdú.</p>
-      <ul className="mt-2" aria-label="Vypnuté z ponuky">
-        {obsah.vypnute.map((r) => (
-          <li key={r.kod} data-modul={r.kod} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-2">
-            <span className="min-w-0 flex-[1_1_220px]">
-              <span className="font-semibold text-ink-2 num">{cisloNaDveMiesta(r.cislo)}</span> {r.nazov}
-              <span className="block text-sm text-ink-2">
-                {popisRiadku(r)} · <span className="num">{eur(r.predaj)}</span>
+    <Rozbalenie nazov={`Vypnuté z ponuky (${obsah.vypnute.length})`} rz="vypnute-z-ponuky" className={className} triedaObsahu="pt-1">
+      <div className={TABULKA.box}>
+        <p className="border-b border-line bg-hlavicka px-5 py-2.5 text-[13px] font-medium text-ink-2">Položky ostali v zákazke, do ponuky a súčtov nejdú.</p>
+        <ul aria-label="Vypnuté z ponuky">
+          {obsah.vypnute.map((r) => (
+            <li key={r.kod} data-modul={r.kod} className={cx(TABULKA.riadok, 'flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5')}>
+              <span className="w-8 shrink-0 text-[13px] font-extrabold text-ink-2 num">{cisloNaDveMiesta(r.cislo)}</span>
+              <span className="min-w-0 flex-[1_1_200px]">
+                <span className="block font-bold text-ink-2">{r.nazov}</span>
+                <span className="block text-[13px] font-medium text-ink-2">{popisRiadku(r)}</span>
               </span>
-            </span>
-            {menitelna && (
-              <Button variant="secondary" size="sm" className="ml-auto" onClick={() => onZapni(r)} aria-label={`Zapnúť do ponuky ${r.nazov}`}>
-                Zapnúť
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+              <span className="font-bold text-ink-2 num">{eur(r.predaj)}</span>
+              {menitelna && (
+                <Button variant="secondary" size="sm" onClick={() => onZapni(r)} aria-label={`Zapnúť do ponuky ${r.nazov}`}>
+                  Zapnúť
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </Rozbalenie>
   )
 }

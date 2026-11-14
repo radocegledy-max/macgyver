@@ -42,15 +42,6 @@ export function NahladObrazka({ obrazok, className, alt = '' }: NahladObrazkaPro
   )
 }
 
-/** Tichý zástupný štvorec položky bez obrázka (keď iné karty kroku obrázok majú) – dekorácia, čítačka ho preskočí. */
-export function ZastupnyNahlad({ className }: { className?: string }) {
-  return (
-    <span aria-hidden="true" data-rz="nahlad-zastupny" className={cx('grid shrink-0 place-items-center bg-card text-ink-3', className)}>
-      <Icon name="obrazok" />
-    </span>
-  )
-}
-
 export type VacsiNahladProps = {
   obrazok: ObrazokPolozky
   /** názov položky – nadpis dialógu (obrázok má prázdny alternatívny text, názov je hneď nad ním) */
@@ -95,11 +86,11 @@ export function VacsiNahlad({ obrazok, nazov, onZavri }: VacsiNahladProps) {
         // klik na podklad (mimo karty dialógu)
         if (e.target === e.currentTarget) onZavri()
       }}
-      className="m-auto max-h-none max-w-none overflow-visible bg-transparent p-4 text-ink backdrop:bg-black/50"
+      className="m-auto max-h-none max-w-none overflow-visible bg-transparent p-4 text-ink backdrop:bg-[rgb(14_16_32/0.5)]"
     >
-      <div className="flex max-h-[calc(100dvh-32px)] w-fit max-w-[min(calc(100vw-32px),960px)] min-w-[min(calc(100vw-32px),360px)] flex-col rounded-card bg-card p-4 ramik md:p-5">
+      <div className="flex max-h-[calc(100dvh-32px)] w-fit max-w-[min(calc(100vw-32px),960px)] min-w-[min(calc(100vw-32px),360px)] flex-col rounded-card bg-card p-4 tien md:p-5">
         <header className="flex items-start gap-3">
-          <h2 id={nadpisId} className="min-w-0 flex-1 py-2 text-lg font-bold leading-6 wrap-break-word">
+          <h2 id={nadpisId} className="min-w-0 flex-1 py-2 text-lg font-extrabold leading-6 wrap-break-word">
             {nazov}
           </h2>
           <button

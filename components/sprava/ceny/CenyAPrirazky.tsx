@@ -10,6 +10,8 @@ import { Pole } from '@/components/ui/Pole'
 import { BoxTabulky, CastSpravy, FormularSpravy, PataFormulara, TABULKA } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { TichyBlok } from '@/components/ui/TichyBlok'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { Cislo } from '@/lib/kalkulacia'
 import { pct, plural } from '@/lib/kalkulacia/format'
@@ -24,14 +26,18 @@ import { pocetStarych, poliaSpolocnych, textRabatov, textSpolocnych, textStarych
 
 const OBRAZOVKA = obrazovkaSpravy('ceny')
 
-/** Odkaz v texte (akcent, podčiarknutý – 5,9 : 1 na bielej). */
-const ODKAZ = 'font-semibold text-accent underline underline-offset-2'
+/** Odkaz v texte (text na akcentovej ploche `accent-ink`, podčiarknutý). */
+const ODKAZ = 'font-bold text-accent-ink underline underline-offset-2'
+
+/** Šírka stĺpca obrazovky: formuláre aj tabuľky tejto stránky majú tú istú šírku (najviac 768 px). */
+const STLPEC = 'max-w-3xl'
 
 /**
- * Správa · Ceny a prirážky (Koncept 3 §4.7, iba Admin): jedna stránka v štyroch častiach pod nadpismi – Spoločné
- * prirážky a DPH (jeden formulár), Prirážky konfigurátorov (tabuľka 18 riadkov, ukladá sa v riadku), Rabaty dodávateľov
- * (tabuľka za jedným klikom, ukladá sa v riadku) a Stará cena (upozornenie po N mesiacoch s počtom dotknutých cien
- * a odkazom do Položiek a cien). Spoločné pravidlá sú v riadku nastavení (verzia riadku spoločná s Firma a ponuka).
+ * Správa · Ceny a prirážky (Vzhľad B §4.7, iba Admin): jedna stránka v štyroch častiach pod nadpismi 18 px, všetko
+ * v boxoch v jednom stĺpci do 768 px – Spoločné prirážky a DPH (formulár v boxe, tri polia vedľa seba), Prirážky
+ * konfigurátorov (tabuľka v boxe, 18 riadkov, ukladá sa v riadku), Rabaty dodávateľov (tabuľka za jedným klikom,
+ * ukladá sa v riadku) a Stará cena (formulár v boxe s počtom dotknutých cien a odkazom do Položiek a cien). Spoločné
+ * pravidlá sú v riadku nastavení (verzia riadku spoločná s Firma a ponuka).
  */
 export function CenyAPrirazky({ data }: { data: Data }) {
   const [pravidla, setPravidla] = useStavZoServera(data.pravidla)
@@ -39,8 +45,8 @@ export function CenyAPrirazky({ data }: { data: Data }) {
 
   return (
     <>
-      <HlavickaSpravy obrazovka={OBRAZOVKA} pod={zmenene ? <p className="mt-3 text-sm text-ink-2">Spoločné pravidlá naposledy zmenené {zmenene}</p> : null} />
-      <div className="mt-10">
+      <HlavickaSpravy obrazovka={OBRAZOVKA} pod={zmenene ? <p className="mt-1.5 text-[13px] font-medium text-ink-2">Spoločné pravidlá naposledy zmenené {zmenene}</p> : null} />
+      <div className="mt-6">
         <CastSpolocnych pravidla={pravidla} onPravidla={setPravidla} />
         <CastKonfiguratorov pravidla={pravidla} konfiguratory={data.konfiguratory} />
         <CastRabatov dodavatelia={data.dodavatelia} />
@@ -110,7 +116,7 @@ function CastSpolocnych(props: PropsPravidiel) {
   return (
     <CastSpravy id="spolocne" nadpis="Spoločné prirážky a DPH" popis="Platia pre nové zákazky. Zákazky, ktoré už sú, sa nemenia.">
       <FormularSpravy aria-label="Spoločné prirážky a DPH" onSubmit={odosli}>
-        <div ref={obal} className="grid gap-5">
+        <div ref={obal} className="grid gap-5 sm:grid-cols-3">
           <Pole
             popis="Predvolená prirážka"
             jednotka="%"
@@ -119,7 +125,6 @@ function CastSpolocnych(props: PropsPravidiel) {
             onChange={zmen('predvolenaPrirazka')}
             chyba={chyby.predvolenaPrirazka}
             napoveda="Dostane ju každý konfigurátor, ktorý nemá vlastnú."
-            className="sm:max-w-sm"
           />
           <Pole
             popis="Minimálna prirážka"
@@ -130,7 +135,6 @@ function CastSpolocnych(props: PropsPravidiel) {
             onChange={zmen('minimalnaPrirazka')}
             chyba={chyby.minimalnaPrirazka}
             napoveda="Pod ňou zákazka upozorní „prirážka pod minimom“ – nič sa nemení. Prázdne = bez kontroly."
-            className="sm:max-w-sm"
           />
           <Pole
             popis="Sadzba DPH"
@@ -140,10 +144,9 @@ function CastSpolocnych(props: PropsPravidiel) {
             onChange={zmen('sadzbaDph')}
             chyba={chyby.sadzbaDph}
             napoveda="Prenesenie daňovej povinnosti sa nastavuje v zákazke."
-            className="sm:max-w-sm"
           />
         </div>
-        <PataFormulara tlacidlo="Uložiť prirážky a DPH" variant="secondary" hlasenie={hlasenie} zmenene={Object.keys(zmeny).length > 0} />
+        <PataFormulara tlacidlo="Uložiť prirážky a DPH" hlasenie={hlasenie} zmenene={Object.keys(zmeny).length > 0} />
       </FormularSpravy>
     </CastSpravy>
   )
@@ -178,15 +181,20 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
       nadpis="Prirážky konfigurátorov"
       popis={`Prázdne pole = spoločná hodnota (${textSpolocnych(pravidla)}). Uloží sa po odchode z poľa alebo klávesom Enter.`}
     >
-      <p className="text-sm text-ink-2" data-rz="pocet-vlastnych">
-        {textVlastnych(konfiguratory)}
-      </p>
-      <div data-rz="prirazky-konfiguratorov">
-        <BoxTabulky nazov="Tabuľka prirážok konfigurátorov" className="mt-3">
-          <table className={cx(TABULKA.tabulka, 'min-w-[30rem]')} aria-label="Prirážky konfigurátorov">
+      <div data-rz="prirazky-konfiguratorov" className={STLPEC}>
+        <BoxTabulky
+          nazov="Tabuľka prirážok konfigurátorov"
+          minSirka={480}
+          pata={
+            <p className="min-h-11 content-center px-2 text-[13px] font-semibold text-ink-2" data-rz="pocet-vlastnych">
+              {textVlastnych(konfiguratory)}
+            </p>
+          }
+        >
+          <table className={TABULKA.tabulka} aria-label="Prirážky konfigurátorov">
             <thead>
               <tr>
-                <th scope="col" className={cx(TABULKA.hlavicka, 'w-14')}>
+                <th scope="col" className={cx(TABULKA.hlavicka, 'w-16')}>
                   Číslo
                 </th>
                 <th scope="col" className={TABULKA.hlavicka}>
@@ -203,13 +211,13 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
             <tbody>
               {konfiguratory.map((m) => (
                 <tr key={m.kod} data-konfigurator={m.kod} className={TABULKA.riadok}>
-                  <td className={cx(TABULKA.bunka, 'text-ink-2 num')}>{cisloNaDveMiesta(m.cislo)}</td>
+                  <td className={cx(TABULKA.bunka, 'font-extrabold text-ink-2 num')}>{cisloNaDveMiesta(m.cislo)}</td>
                   <td className={TABULKA.bunka}>
-                    <Link href={trasaKonfiguratora(m.kod)} className="font-semibold text-ink underline-offset-2 hover:underline">
+                    <Link href={trasaKonfiguratora(m.kod)} className="font-bold text-ink underline-offset-2 hover:text-accent-ink hover:underline">
                       {m.nazov}
                     </Link>
                   </td>
-                  <td className={TABULKA.bunka}>
+                  <td className={TABULKA.bunkaOvladaca}>
                     <PolePercentaVRiadku
                       popis={`Predvolená prirážka – ${m.nazov}`}
                       hodnota={m.predvolenaPrirazka}
@@ -217,7 +225,7 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
                       onUloz={(t) => uloz(m, 'predvolenaPrirazka', t)}
                     />
                   </td>
-                  <td className={TABULKA.bunka}>
+                  <td className={TABULKA.bunkaOvladaca}>
                     <PolePercentaVRiadku
                       popis={`Minimálna prirážka – ${m.nazov}`}
                       hodnota={m.minimalnaPrirazka}
@@ -236,9 +244,9 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
   )
 }
 
-/** Pole v hustom riadku tabuľky (44 px) – ako `TRIEDA_POLA`, s miestom na „%“ vpravo. */
+/** Pole v riadku tabuľky (44 px, predloha poľa množstva) – číslo vpravo, „%“ za ním v rámiku. */
 const POLE_V_RIADKU =
-  'min-h-11 w-full min-w-0 rounded-xl bg-card pl-3 pr-8 text-right text-base font-semibold text-ink ramik-pola num transition-shadow duration-150 placeholder:font-normal placeholder:text-ink-2 aria-[invalid=true]:shadow-[inset_0_0_0_2px_var(--color-error)]'
+  'min-h-11 w-full min-w-0 rounded-xl bg-card pl-3 pr-8 text-right text-base font-bold text-ink ramik-pola num transition-shadow duration-150 placeholder:font-medium placeholder:text-ink-2 focus:shadow-[inset_0_0_0_1px_var(--color-accent)] aria-[invalid=true]:shadow-[inset_0_0_0_2px_var(--color-error)]'
 
 /**
  * Pole percent v riadku tabuľky: uloží sa pri odchode z poľa alebo Enter, Esc vráti uloženú hodnotu; chyba pri poli.
@@ -294,7 +302,7 @@ function PolePercentaVRiadku({ popis, hodnota, zastupny, onUloz }: { popis: stri
           }}
           className={POLE_V_RIADKU}
         />
-        <span aria-hidden="true" className="pointer-events-none absolute right-3 text-base text-ink-2">
+        <span aria-hidden="true" className="pointer-events-none absolute right-3 text-base font-medium text-ink-2">
           %
         </span>
       </span>
@@ -344,27 +352,28 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
         </>
       }
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-sm text-ink-2" data-rz="pocet-rabatov">
+      <TichyBlok ikona="pouzivatel" className={STLPEC}>
+        <p className="min-w-0 flex-[1_1_280px] font-bold" data-rz="pocet-rabatov">
           {textRabatov(dodavatelia)}
         </p>
         {dodavatelia.length > 0 && (
-          <Button variant="secondary" size="md" aria-expanded={ukaz} aria-controls={`${id}-rabaty`} onClick={() => setUkaz((u) => !u)}>
+          <Button variant="secondary" aria-expanded={ukaz} aria-controls={`${id}-rabaty`} onClick={() => setUkaz((u) => !u)}>
             {ukaz ? 'Skryť rabaty' : 'Zobraziť rabaty'}
+            <Icon name="dole" size={16} className={cx('text-ink-2 transition-transform duration-200 motion-reduce:transition-none', ukaz && 'rotate-180')} />
           </Button>
         )}
-      </div>
+      </TichyBlok>
       {ukaz && dodavatelia.length > 0 && (
-        <div id={`${id}-rabaty`} data-rz="rabaty-dodavatelov">
-          <BoxTabulky nazov="Rabaty dodávateľov" className="mt-3">
-            <table className={cx(TABULKA.tabulka, 'min-w-[24rem]')} aria-label="Rabaty dodávateľov">
+        <div id={`${id}-rabaty`} data-rz="rabaty-dodavatelov" className={STLPEC}>
+          <BoxTabulky nazov="Tabuľka rabatov dodávateľov" minSirka={340} className="mt-3">
+            <table className={TABULKA.tabulka} aria-label="Rabaty dodávateľov">
               <thead>
                 <tr>
                   <th scope="col" className={TABULKA.hlavicka}>
                     Dodávateľ
                   </th>
                   <th scope="col" className={cx(TABULKA.hlavicka, 'text-right')}>
-                    Položky v cenníku
+                    Položky <span className="max-md:sr-only">v cenníku</span>
                   </th>
                   <th scope="col" className={cx(TABULKA.hlavicka, 'w-36 text-right')}>
                     Rabat
@@ -374,9 +383,9 @@ function CastRabatov({ dodavatelia: pociatocni }: { dodavatelia: Dodavatel[] }) 
               <tbody>
                 {dodavatelia.map((x) => (
                   <tr key={x.id} data-dodavatel={x.id} className={TABULKA.riadok}>
-                    <td className={cx(TABULKA.bunka, 'font-semibold wrap-anywhere')}>{x.nazov}</td>
-                    <td className={cx(TABULKA.bunka, TABULKA.cislo, 'text-ink-2')}>{plural(x.pocetAktivnychPoloziek, 'položka', 'položky', 'položiek')}</td>
-                    <td className={TABULKA.bunka}>
+                    <td className={cx(TABULKA.bunka, 'font-bold wrap-break-word')}>{x.nazov}</td>
+                    <td className={cx(TABULKA.bunka, TABULKA.cislo, 'font-medium text-ink-2')}>{plural(x.pocetAktivnychPoloziek, 'položka', 'položky', 'položiek')}</td>
+                    <td className={TABULKA.bunkaOvladaca}>
                       <PolePercentaVRiadku popis={`Rabat – ${x.nazov}`} hodnota={x.predvolenyRabat} zastupny="žiadny" onUloz={(t) => uloz(x, t)} />
                     </td>
                   </tr>
@@ -430,15 +439,15 @@ function CastStarejCeny({ datumy, bezCeny, dnes, ...props }: PropsPravidiel & { 
             }}
             chyba={chyby.staraCenaMesiacov}
             napoveda={`Celé číslo 1 až ${MAX_MESIACOV_STAREJ_CENY}. Prázdne = bez upozornenia.`}
-            className="sm:max-w-sm"
+            className="sm:max-w-xs"
           />
         </div>
-        <p role="status" className="mt-3 text-sm text-ink-2" data-rz="pocet-starych-cien">
+        <p role="status" className="mt-4 rounded-xl bg-pas px-3.5 py-2.5 text-[13px] font-semibold text-ink-2" data-rz="pocet-starych-cien">
           {textStarychCien(mesiacov, pocet, datumy.length)}
         </p>
-        <PataFormulara tlacidlo="Uložiť upozornenie" variant="secondary" hlasenie={hlasenie} zmenene={zmenene} />
+        <PataFormulara tlacidlo="Uložiť upozornenie" hlasenie={hlasenie} zmenene={zmenene} />
       </FormularSpravy>
-      <p className="mt-8 max-w-2xl text-sm text-ink-2" data-rz="odkaz-do-cennika">
+      <p className="mt-4 max-w-3xl text-[13px] font-medium text-ink-2" data-rz="odkaz-do-cennika">
         Ceny jednotlivých položiek, ich históriu aj hromadnú zmenu o percento upravíte v{' '}
         <Link href={trasaSpravy('cennik')} className={ODKAZ}>
           Položkách a cenách

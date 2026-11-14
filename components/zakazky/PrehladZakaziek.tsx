@@ -8,8 +8,8 @@ import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
 import { TRIEDA_POLA, VyberPola } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { BoxTabulky, TABULKA, Tabulka, TabulkaHlavicka, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { TichyBlok } from '@/components/ui/TichyBlok'
-import { ZoznamRiadkov } from '@/components/ui/RiadokZoznamu'
 import { aktivujZakazku, archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import type { PrehladZakazky as Zakazka } from '@/lib/data/typy'
 import { TRASY } from '@/lib/moduly'
@@ -32,12 +32,13 @@ export type PrehladZakaziekProps = {
 }
 
 /**
- * Zákazky (Koncept 3 §4.1, domov po prihlásení): nadpis „Zákazky“ s jediným hlavným činom „Nová zákazka“ (krátky
- * dialóg; otvorí ho aj adresa `?nova` – paleta, návrat zo sprievodcu) a zoznam riadkov (názov, číslo · klient · stav,
- * suma bez DPH). Klik otvorí zákazku (aktivuje ju) na kroku 1. Hľadanie (číslo, názov, klient, adresa – bez
- * diakritiky) a výber stavu sú nad zoznamom až pri viac než 8 zákazkách; dovtedy sa ukazujú všetky (aj ukončené).
- * S filtrom „Všetky“ = bez ukončených (tie sú vo výbere „Ukončené“). Akcie riadku sú v ponuke ⋯. Archivované zákazky
- * sú schované pod tichým „Archivované zákazky (N)“ s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav.
+ * Zákazky (Vzhľad B §4.1, domov po prihlásení): nadpis „Zákazky“ s jediným hlavným činom „Nová zákazka“ (krátky
+ * dialóg; otvorí ho aj adresa `?nova` – paleta, návrat zo sprievodcu) a jeden box s tabuľkou: Zákazka (názov, číslo ·
+ * klient), Stav (štítok), Suma bez DPH, Posledná zmena, ⋯. Celý riadok otvorí zákazku (aktivuje ju; s ocenenými
+ * položkami Ponuka, inak krok 1). Hľadanie (číslo, názov, klient, adresa – bez diakritiky) a výber stavu sú nad
+ * tabuľkou až od 9 zákaziek; dovtedy sa ukazujú všetky (aj ukončené). S filtrom „Všetky“ = bez ukončených (tie sú vo
+ * výbere „Ukončené“). Akcie riadku sú v ponuke ⋯. Archivované zákazky sú schované pod tichým „Archivované zákazky (N)“
+ * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav.
  */
 export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: PrehladZakaziekProps) {
   const router = useRouter()
@@ -141,11 +142,11 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
       />
 
       {sFiltrom && (
-        <div className="mt-7 flex flex-wrap items-end gap-3" data-rz="filtre-zakaziek">
+        <div className="mt-6 flex flex-wrap items-end gap-3" data-rz="filtre-zakaziek">
           <label className="relative block min-w-0 flex-[1_1_260px]">
             <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>
-            <Icon name="hladat" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
-            <input type="search" value={dopyt} onChange={(e) => setDopyt(e.target.value)} placeholder="Hľadať zákazku" className={`${TRIEDA_POLA} pl-11`} />
+            <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input type="search" value={dopyt} onChange={(e) => setDopyt(e.target.value)} placeholder="Hľadať zákazku" className={`${TRIEDA_POLA} pl-10`} />
           </label>
           <VyberPola
             popis={<span className="sr-only">Stav zákazky</span>}
@@ -179,23 +180,36 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
           {textPrazdnehoVyberu(filter, odlozenyDopyt)}
         </p>
       ) : (
-        <ZoznamRiadkov aria-label="Zákazky" className="mt-4">
-          {vybrane.map((k) => (
-            <RiadokZakazky
-              key={k.id}
-              karta={k}
-              upravy={upravy}
-              onOtvor={() => void otvor(k)}
-              zaneprazdnena={pracuje}
-              onHlasenie={setHlasenie}
-              onArchivuj={() => void archivuj(k.id, k.nazov)}
-            />
-          ))}
-        </ZoznamRiadkov>
+        <Tabulka nazov="Zákazky" className={sFiltrom ? 'mt-4' : 'mt-6'} data-rz="tabulka-zakaziek">
+          <TabulkaHlavicka>
+            <TabulkaStlpec>Zákazka</TabulkaStlpec>
+            <TabulkaStlpec className="hidden md:table-cell">Stav</TabulkaStlpec>
+            <TabulkaStlpec cislo>
+              Suma <span className="max-md:sr-only">bez DPH</span>
+            </TabulkaStlpec>
+            <TabulkaStlpec className="hidden lg:table-cell">Posledná zmena</TabulkaStlpec>
+            <TabulkaStlpec className="w-14">
+              <span className="sr-only">Akcie</span>
+            </TabulkaStlpec>
+          </TabulkaHlavicka>
+          <tbody>
+            {vybrane.map((k) => (
+              <RiadokZakazky
+                key={k.id}
+                karta={k}
+                upravy={upravy}
+                onOtvor={() => void otvor(k)}
+                zaneprazdnena={pracuje}
+                onHlasenie={setHlasenie}
+                onArchivuj={() => void archivuj(k.id, k.nazov)}
+              />
+            ))}
+          </tbody>
+        </Tabulka>
       )}
 
       {archiv.length > 0 && (
-        <section className="mt-10" aria-labelledby={`${id}-archiv`}>
+        <section className="mt-8" aria-labelledby={`${id}-archiv`}>
           <h2 id={`${id}-archiv`}>
             <Button variant="quiet" size="tight" aria-expanded={ukazArchiv} onClick={() => setUkazArchiv((u) => !u)}>
               <Icon name="chevron" size={16} className={ukazArchiv ? 'rotate-90' : undefined} />
@@ -203,21 +217,23 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
             </Button>
           </h2>
           {ukazArchiv && (
-            <ul className="mt-2 border-b border-line">
-              {archiv.map((k) => (
-                <li key={k.id} data-archivovana={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-1 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-ink-2">{k.nazov}</span>
-                    <span className="block text-sm text-ink-2">{popisRiadkuZakazky(k)}</span>
-                  </span>
-                  {upravy && (
-                    <Button variant="secondary" size="md" disabled={pracuje} aria-label={`Obnoviť – ${k.nazov}`} onClick={() => void obnov(k.id, k.nazov)}>
-                      Obnoviť
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <BoxTabulky className="mt-2">
+              <ul aria-label="Archivované zákazky">
+                {archiv.map((k) => (
+                  <li key={k.id} data-archivovana={k.id} className={`${TABULKA.riadok} flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5`}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold text-ink-2">{k.nazov}</span>
+                      <span className="block text-sm font-medium text-ink-2">{popisRiadkuZakazky(k)}</span>
+                    </span>
+                    {upravy && (
+                      <Button variant="secondary" disabled={pracuje} aria-label={`Obnoviť – ${k.nazov}`} onClick={() => void obnov(k.id, k.nazov)}>
+                        Obnoviť
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </BoxTabulky>
           )}
         </section>
       )}

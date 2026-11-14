@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { RiadokUdaja } from '@/components/nastavenia/spolocne'
+import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
@@ -40,8 +41,9 @@ const poliaZ = (d: Dodavatel | null): Polia =>
 /** Koľko položiek ukázať v paneli (ostatné sú v cenníku). */
 const NAJVIAC_POLOZIEK = 8
 
-/** Nadpis bloku v paneli (16 px / 700 – o stupeň menší ako nadpis panela). */
-const NADPIS_BLOKU = 'text-base font-bold text-ink'
+/** Nadpis bloku v paneli (15 px / 800 – o stupeň menší ako nadpis panela) – ako v paneli položky cenníka. */
+/** Blok panela za linkou `line-2`. */
+const BLOK = 'mt-8 border-t border-line-2 pt-5'
 
 export type PanelDodavatelaProps = {
   /** null = nový dodávateľ */
@@ -177,12 +179,12 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
         upravy && (
           <div className="w-full">
             <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p]:mt-0" />
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" form={idFormulara} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-                {novy ? 'Pridať dodávateľa' : 'Uložiť zmeny'}
-              </Button>
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="quiet" onClick={onZavri}>
                 Zrušiť
+              </Button>
+              <Button type="submit" form={idFormulara} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+                {novy ? 'Pridať dodávateľa' : 'Uložiť zmeny'}
               </Button>
             </div>
           </div>
@@ -224,11 +226,11 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
       )}
 
       {d && (
-        <section aria-labelledby={`${id}-polozky`} className="mt-8 border-t border-line pt-5" data-rz="polozky-dodavatela">
+        <section aria-labelledby={`${id}-polozky`} className={BLOK} data-rz="polozky-dodavatela">
           <h3 id={`${id}-polozky`} className={NADPIS_BLOKU}>
             Položky v cenníku
           </h3>
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="mt-1 text-[13px] font-medium text-ink-2">
             {d.pocetPoloziek === 0
               ? 'Žiadna položka cenníka zatiaľ nemá tohto dodávateľa.'
               : [
@@ -240,22 +242,22 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
           </p>
           {d.pocetPoloziek > 0 &&
             (detail ? (
-              <ul className="mt-2 border-b border-line" aria-label={`Položky dodávateľa ${d.nazov}`}>
+              <ul className="mt-2.5 overflow-hidden rounded-card bg-card ramik" aria-label={`Položky dodávateľa ${d.nazov}`}>
                 {detail.polozky.slice(0, NAJVIAC_POLOZIEK).map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 border-t border-line py-2.5 text-[15px]">
+                  <li key={p.id} className="flex items-center gap-3 border-t border-line-2 px-3.5 py-2.5 first:border-t-0">
                     <span className="min-w-0 flex-1">
-                      <span className="block leading-5 wrap-break-word">{p.nazov}</span>
-                      <span className="block text-sm text-ink-2">
+                      <span className="block font-bold leading-5 wrap-break-word">{p.nazov}</span>
+                      <span className="block text-[13px] font-medium text-ink-2">
                         {[...new Set([p.modulKod ? (modulPodlaKodu(p.modulKod)?.nazov ?? p.modulKod) : null, p.sekcia || null].filter(Boolean))].join(' · ') || 'nezaradená'}
                       </span>
                     </span>
                     {!p.aktivna && <Chip>archivovaná</Chip>}
-                    <span className="shrink-0 text-sm text-ink-2">{mjL(p.mj)}</span>
+                    <span className="shrink-0 text-[13px] font-semibold text-ink-2">{mjL(p.mj)}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p role="status" className="mt-2 text-sm text-ink-2">
+              <p role="status" className="mt-2 text-[13px] font-medium text-ink-2">
                 {chybaDetailu ?? 'Načítavajú sa položky…'}
               </p>
             ))}
@@ -268,15 +270,17 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
       )}
 
       {d && upravy && (
-        <section aria-labelledby={`${id}-stav`} className="mt-8 border-t border-line pt-5" data-rz="stav-dodavatela">
+        <section aria-labelledby={`${id}-stav`} className={BLOK} data-rz="stav-dodavatela">
           <h3 id={`${id}-stav`} className={NADPIS_BLOKU}>
             Stav
           </h3>
-          <p className="mt-1 text-sm text-ink-2">{d.aktivny ? 'Aktívny – spolupracujete s ním.' : 'Neaktívny – ostáva pri svojich položkách v cenníku.'}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ink-2">
+            {d.aktivny ? <Chip tone="uspech">aktívny</Chip> : <Chip tone="neutral">neaktívny</Chip>}
+            {d.aktivny ? 'Spolupracujete s ním.' : 'Ostáva pri svojich položkách v cenníku.'}
+          </p>
           <div className="mt-3 flex flex-wrap gap-3">
             <Button
               variant="secondary"
-              size="md"
               aria-disabled={pracuje || undefined}
               onClick={() => void prepniAktivny()}
               className="aria-disabled:cursor-default aria-disabled:opacity-50"
@@ -285,8 +289,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
             </Button>
             {d.pocetPoloziek === 0 && (
               <Button
-                variant="secondary"
-                size="md"
+                variant="quiet"
                 onClick={() => {
                   if (!pracuje) setMazanie(true)
                 }}
@@ -295,7 +298,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
               </Button>
             )}
           </div>
-          {d.pocetPoloziek > 0 && <p className="mt-2 text-sm text-ink-2">Dodávateľ s položkami v cenníku sa nedá zmazať. Ak s ním už nespolupracujete, deaktivujte ho.</p>}
+          {d.pocetPoloziek > 0 && <p className="mt-2.5 text-[13px] font-medium text-ink-2">Dodávateľ s položkami v cenníku sa nedá zmazať. Ak s ním už nespolupracujete, deaktivujte ho.</p>}
           {mazanie && (
             <Potvrdenie
               otazka={`Zmazať dodávateľa „${d.nazov}“?`}
@@ -340,9 +343,9 @@ function UdajeNaCitanie({ d }: { d: Dodavatel }) {
     ['Poznámka', d.poznamka ? <span className="whitespace-pre-line">{d.poznamka}</span> : null],
   ]
   return (
-    <dl data-rz="udaje-dodavatela">
+    <dl data-rz="udaje-dodavatela" className="rounded-card bg-card px-3.5 ramik">
       {riadky.map(([popis, hodnota]) => (
-        <RiadokUdaja key={popis} popis={popis} className="first:pt-1">
+        <RiadokUdaja key={popis} popis={popis}>
           {hodnota ?? <span className="font-normal text-ink-2">—</span>}
         </RiadokUdaja>
       ))}

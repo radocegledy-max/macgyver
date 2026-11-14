@@ -4,6 +4,7 @@ import { vypocitajZakazku } from '../lib/kalkulacia/zakazka.ts'
 import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { dialogNovejZakazky, krokVPase, nazovZakazky, otvorZakazky, prihlasenyAko, upracZakazkuPodlaNazvu } from './priprava/k4'
 import { iba1440, overBezPretecenia, sledujChyby } from './priprava/k4-sprava'
+import { overBox, pocetHlavnychTlacidiel } from './priprava/k4-nastavenia'
 import { rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
 import { expect, test } from './priprava/test'
 
@@ -441,12 +442,13 @@ test.describe('plán (mock AI)', () => {
 })
 
 test.describe('rozloženie', () => {
-  test('jeden stĺpec bez pretečenia: zadanie aj plán; ciele dotyku ≥ 44 px; bez farieb skupín a tieňov', async ({ page }) => {
+  test('boxy bez pretečenia: zadanie aj plán; ciele dotyku ≥ 44 px; bez farieb skupín a tieňov; jedno hlavné tlačidlo', async ({ page }) => {
     await otvorSprievodcu(page)
     await overBezPretecenia(page)
     for (const b of await page.getByRole('main').getByRole('button').all()) expect((await b.boundingBox())?.height ?? 0, await b.innerText()).toBeGreaterThanOrEqual(44)
-    // stĺpec najviac 640 px (+ okraje stránky)
-    expect((await pole(page, 'typ').boundingBox())?.width ?? 0).toBeLessThanOrEqual(640)
+    // formulár v boxe najviac 760 px
+    expect((await page.getByRole('form', { name: 'Zadanie zákazky' }).boundingBox())?.width ?? 0).toBeLessThanOrEqual(760)
+    await overBox(page.getByRole('form', { name: 'Zadanie zákazky' }))
     await rozbalDalsie(page)
     await overBezPretecenia(page)
 
@@ -459,9 +461,9 @@ test.describe('rozloženie', () => {
       [...m.querySelectorAll('*')].filter((e) => e.hasAttribute('data-g') || !/^none$|inset/.test(getComputedStyle(e).boxShadow)).length,
     )
     expect(zle).toBe(0)
-    // jediné čierne tlačidlo na obrazovke
-    const hlavne = await page.getByRole('main').locator('button, a').evaluateAll((el) => el.filter((x) => getComputedStyle(x).backgroundColor === 'rgb(18, 20, 28)').length)
-    expect(hlavne).toBe(1)
+    // jediné hlavné tlačidlo na obrazovke (plný akcent – Založiť zákazku)
+    await expect.poll(() => pocetHlavnychTlacidiel(page)).toBe(1)
+    await expect(plan(page).getByRole('button', { name: 'Založiť zákazku' })).toHaveCSS('background-color', 'rgb(91, 91, 240)')
   })
 
   test('obmedzený pohyb: plán bez animačných ani inline štýlov', async ({ page }) => {

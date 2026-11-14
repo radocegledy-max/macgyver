@@ -117,13 +117,13 @@ export function Potvrdenie({ otazka, popis, onZrus, children, className, triedaO
       aria-describedby={popis ? `${id}-popis` : undefined}
       data-rz={rz}
       onKeyDown={klaves}
-      className={cx('rounded-2xl bg-warn-soft p-4 text-warn-ink', className)}
+      className={cx('rounded-card bg-warn-soft p-4 text-warn-ink', className)}
     >
-      <p id={`${id}-otazka`} className={cx('text-sm font-semibold', triedaOtazky)}>
+      <p id={`${id}-otazka`} className={cx('text-[14px] font-extrabold', triedaOtazky)}>
         {otazka}
       </p>
       {popis && (
-        <p id={`${id}-popis`} className="mt-1 text-sm">
+        <p id={`${id}-popis`} className="mt-1 text-sm font-medium">
           {popis}
         </p>
       )}

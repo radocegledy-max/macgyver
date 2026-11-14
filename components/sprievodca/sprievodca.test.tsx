@@ -10,7 +10,7 @@ import { Hlaska } from './Hlaska'
 import { PlanSprievodcu, type PlanSprievodcuProps } from './PlanSprievodcu'
 import { VstupySprievodcu, type VstupySprievodcuProps } from './VstupySprievodcu'
 
-/** AI sprievodca v Koncepte 3 (§4.8): vstupy v jednom stĺpci, plán ako zoznam riadkov bez farieb skupín. */
+/** AI sprievodca vo Vzhľade B (§4.8): vstupy v boxe, plán v boxoch – konfigurátory ako riadky so zaškrtnutím, výmery ako tabuľka. */
 
 const nic = () => {}
 const VYP = new Set(['kovovyroba', 'calunenie', 'klimatizacie'])
@@ -60,7 +60,8 @@ describe('PlanSprievodcu – plán ako hlavný obsah s jedným hlavným činom',
   it('odhad sumy jedným číslom ± rozptyl, rozpočet klienta s porovnaním slovom', () => {
     const html = vykresliPlan(plan())
     expect(html).toMatch(/data-rz="odhad-sumy"[^>]*>41 234,56 € <span[^>]*>± 12,5 %<\/span>/)
-    expect(html).toContain('Rozpočet klienta: <span class="font-semibold text-ink num">45 000,00 €</span>')
+    expect(html).toContain('Rozpočet klienta: <span class="font-extrabold text-ink num">45 000,00 €</span>')
+    expect(html).toMatch(/data-rz="odhad-sumy" class="text-\[28px\] font-extrabold/)
     expect(html).toContain('odhad s DPH je nad rozpočtom')
   })
 
@@ -75,7 +76,9 @@ describe('PlanSprievodcu – plán ako hlavný obsah s jedným hlavným činom',
     expect(html).toContain('Ďalšie konfigurátory (3)')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-describedby="rz-w-dovod-stavba-praca"')
-    expect(html).toContain('<span id="rz-w-dovod-stavba-praca" aria-hidden="true" class="block text-sm text-ink-2">Dôvod 1.</span>')
+    expect(html).toContain('<span id="rz-w-dovod-stavba-praca" aria-hidden="true" class="block text-[13px] font-medium text-ink-2">Dôvod 1.</span>')
+    // zapnutý konfigurátor = vybraný riadok (plocha `vybrany`) ako v skladaní
+    expect(html.match(/<li class="[^"]*bg-vybrany"/g)).toHaveLength(15)
     // číslo konfigurátora dvojmiestne, ako v ponuke
     expect(html).toContain('>01</span>')
     expect(html).not.toContain('Klimatizácie')
@@ -87,10 +90,11 @@ describe('PlanSprievodcu – plán ako hlavný obsah s jedným hlavným činom',
     expect(html).not.toContain('Ďalšie konfigurátory')
   })
 
-  it('výmery ako dvojice názov – hodnota s dôvodom; otázky a poradie krokov zbalené', () => {
+  it('výmery ako tabuľka (názov, odhad vpravo, dôvod); otázky a poradie krokov zbalené', () => {
     const html = vykresliPlan(plan())
-    expect(html).toContain('data-vymera="steny"')
-    expect(html).toContain('<dt class="text-sm font-semibold text-ink">Plocha stien</dt><dd class="mt-0.5 text-lg font-semibold num">141,40 m²</dd>')
+    expect(html).toContain('<table aria-label="Výmery podľa plánu"')
+    expect(html).toMatch(/<tr class="[^"]*" data-vymera="steny"><td[^>]*><span class="block text-\[15px\] font-bold text-ink">Plocha stien<\/span>/)
+    expect(html).toMatch(/<td class="[^"]*text-right num[^"]*">141,40 m²<\/td>/)
     expect(html).toContain('Steny ≈ plocha × výška × 0,8.')
     expect(html).toContain('Otázky na obhliadku (2)')
     expect(html).toContain('Poradie krokov (1)')
@@ -99,8 +103,8 @@ describe('PlanSprievodcu – plán ako hlavný obsah s jedným hlavným činom',
 
   it('jediné hlavné tlačidlo „Založiť zákazku“, názov zákazky v poli; žiadne farby skupín, tiene ani karty', () => {
     const html = vykresliPlan(plan())
-    expect(html.match(/bg-ink /g)).toHaveLength(1)
-    expect(html).toMatch(/<button type="submit" class="[^"]*bg-ink [^"]*">Založiť zákazku<\/button>/)
+    expect(html.match(/bg-accent /g)).toHaveLength(1)
+    expect(html).toMatch(/<button type="submit" class="[^"]*bg-accent [^"]*">Založiť zákazku<\/button>/)
     expect(html).toContain('id="rz-w-nazov"')
     expect(html).toContain('value="Byt 68 m² – kompletná rekonštrukcia"')
     for (const zakazane of ['data-g', '--g', 'elev-', 'font-display', 'rounded-3xl']) expect(html).not.toContain(zakazane)
@@ -157,7 +161,7 @@ describe('VstupySprievodcu – povinné polia hneď, ostatné za jedným klikom'
   it('návrhy: tlačidlá 44 px s aria-pressed, zvolený návrh má rámik a plochu akcentu (nie farbu skupiny)', () => {
     const html = vykresliVstupy()
     expect(html).toContain('role="group" aria-label="Návrhy – Typ objektu" data-w="navrhy-typ"')
-    expect(html).toMatch(/<button type="button" aria-pressed="true" class="[^"]*min-h-11[^"]*bg-accent-soft text-accent ramik-vybrany">Byt<\/button>/)
+    expect(html).toMatch(/<button type="button" aria-pressed="true" class="[^"]*min-h-11[^"]*bg-vybrany text-accent-ink ramik-vybrany">Byt<\/button>/)
     expect(html).toMatch(/<button type="button" aria-pressed="false" class="[^"]*ramik-pola[^"]*">Rodinný dom<\/button>/)
     expect(html).toContain('<datalist id="rz-w-rozsah-moznosti">')
   })
@@ -165,7 +169,7 @@ describe('VstupySprievodcu – povinné polia hneď, ostatné za jedným klikom'
   it('chyba pri poli: aria-invalid, hláška pod poľom a rámik chyby; PDF s chybou', () => {
     const html = vykresliVstupy({ chyby: { plocha: 'Zadajte plochu v m², napríklad 68.' }, dalsieOtvorene: true, chybaSuboru: 'Súbor nie je PDF.' })
     expect(html).toMatch(/data-w="plocha"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*data-w="plocha"/)
-    expect(html).toContain('<span id="rz-w-plocha-chyba" class="text-sm font-medium text-error">Zadajte plochu v m², napríklad 68.</span>')
+    expect(html).toContain('<span id="rz-w-plocha-chyba" class="text-sm font-semibold text-error">Zadajte plochu v m², napríklad 68.</span>')
     expect(html).toContain('id="rz-w-pdf-chyba"')
   })
 })

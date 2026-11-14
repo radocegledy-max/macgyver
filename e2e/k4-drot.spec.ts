@@ -4,16 +4,17 @@ import { nastavAiZakazky } from './priprava/databaza'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
 import {
   dialog,
-  kartaPolozky,
   konfigurator,
   mnozstvo,
   nadpisKroku,
   nastavInterne,
   nechajZapnute,
   otvorPonukuKroku,
+  otvorSekciu,
   otvorSkladanie,
+  pridat,
   pridajVymeru,
-  riadokPostupu,
+  riadokPolozky,
   SANITA,
   upracCennik,
   zalozPolozkuCennika,
@@ -51,25 +52,25 @@ test('Vrátiť zmenu po krokoch až po prázdnu zákazku, potom Znova (Ctrl Shif
   await nechajZapnute(id, [SANITA])
   await otvorZakazku(page, id)
   await otvorSkladanie(page, SANITA)
-  const dlazba = kartaPolozky(page, 'Dlažba')
-  const obklad = kartaPolozky(page, 'Obklad')
-  await dlazba.getByRole('button', { name: 'Pridať Dlažba' }).click()
+  const dlazba = riadokPolozky(page, 'Dlažba')
+  const obklad = riadokPolozky(page, 'Obklad')
+  await pridat(dlazba).click()
   await cakajNaUlozenie(page)
-  await dlazba.getByRole('button', { name: 'Viac – Dlažba' }).click()
+  await mnozstvo(dlazba).press('ArrowUp')
   await expect(mnozstvo(dlazba)).toHaveValue('2,00')
   await cakajNaUlozenie(page)
-  await obklad.getByRole('button', { name: 'Pridať Obklad' }).click()
+  await pridat(obklad).click()
   await cakajNaUlozenie(page)
   expect(await polozkyModulu(id, SANITA)).toHaveLength(2)
 
   await vratitZmenu(page).click()
-  await expect(obklad.getByRole('button', { name: 'Pridať Obklad' })).toBeVisible()
+  await expect(pridat(obklad)).toBeVisible()
   await vratitZmenu(page).click()
   await expect(mnozstvo(dlazba)).toHaveValue('1,00')
   await vratitZmenu(page).click()
-  await expect(dlazba.getByRole('button', { name: 'Pridať Dlažba' })).toBeVisible()
+  await expect(pridat(dlazba)).toBeVisible()
   await expect(vratitZmenu(page)).toBeDisabled()
-  await expect(spodnaLista(page).stav).toContainText(obsahuje('0,00 € · 0 položiek'))
+  await expect(spodnaLista(page).stav).toContainText(obsahuje('0 položiek · 0,00 €'))
   await cakajNaUlozenie(page)
   expect(await polozkyModulu(id, SANITA)).toHaveLength(0)
 
@@ -128,17 +129,16 @@ test('zostava s počtom a koeficientom: pevné množstvo × počet, výmera × k
   await pridajVymeru(id, { kod: 'steny', nazov: 'Plocha stien', hodnota: '30' })
   await otvorZakazku(page, id)
   await otvorSkladanie(page, 'calunenie')
-  await riadokPostupu(page).click()
-  await page.locator('[data-rz="prehlad-krokov"]').getByRole('button', { name: new RegExp(sekcia) }).click()
-  await expect(nadpisKroku(page)).toHaveText(`${sekcia} – čo pôjde do ponuky?`)
-  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: `Pridať celú zostavu ${nazovZostavy}` }).click()
-  const panel = dialog(page, `Hotová zostava: ${nazovZostavy}`)
+  await otvorSekciu(page, sekcia)
+  await expect(nadpisKroku(page)).toHaveText(`Čalúnenie – ${sekcia}`)
+  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: `Pridať zostavu ${nazovZostavy}` }).click()
+  const panel = dialog(page, `Hotová zostava · ${nazovZostavy}`)
   await panel.getByRole('button', { name: `Viac – počet zostáv ${nazovZostavy}` }).click()
   await expect(panel.getByRole('textbox', { name: 'Počet' })).toHaveValue('2')
   await panel.getByRole('button', { name: /^Pridať do ponuky/ }).click()
   await expect(panel).toHaveCount(0)
-  await expect(mnozstvo(kartaPolozky(page, `${CENNIK} Vrecia`))).toHaveValue('4')
-  await expect(mnozstvo(kartaPolozky(page, `${CENNIK} Stierka`))).toHaveValue('33,00')
+  await expect(mnozstvo(riadokPolozky(page, `${CENNIK} Vrecia`))).toHaveValue('4')
+  await expect(mnozstvo(riadokPolozky(page, `${CENNIK} Stierka`))).toHaveValue('33,00')
   await cakajNaUlozenie(page)
   const p = await polozkyModulu(id, 'calunenie')
   expect(p.find((x) => x.predmet === `${CENNIK} Stierka`)).toMatchObject({ vazba: null, mnozstvo: '33' })

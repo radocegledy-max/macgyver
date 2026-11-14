@@ -22,12 +22,13 @@ import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa → Položky a ceny (Koncept 3 §4.7): hľadanie a filtre v jednom riadku (konfigurátor, sekcia; zobrazenie
- * a dodávateľ pod „Viac filtrov“) v adrese so Späť a stránkovaním, založenie položky s cenou, nová cena s platnosťou
- * a história (za jedným klikom), zmena ceny zo zoznamu na dva kliky, súbežná zmena údajov, duplikovanie, archivácia
- * a obnova, zmazanie s modálnym potvrdením, hromadné akcie až po označení, Import a export v jednej ponuke (náhľad
- * importu), Rozpočtár iba číta, Čitateľ nemá prístup; rozloženie (tabuľka v posuvnom boxe, panel na mobile cez celú
- * obrazovku). Test si položky zakladá s predponou „E2E K4 Cenník“ a po sebe ich zmaže.
+ * Správa → Položky a ceny (Vzhľad B §4.7): hľadanie a filtre v jednom riadku (konfigurátor, sekcia; zobrazenie
+ * a dodávateľ pod „Viac filtrov“) v adrese so Späť a stránkovaním v pätke boxu, založenie položky s cenou, nová cena
+ * s platnosťou a história (za jedným klikom), zmena ceny zo zoznamu na dva kliky, súbežná zmena údajov, duplikovanie,
+ * archivácia a obnova, zmazanie s modálnym potvrdením, hromadné akcie až po označení, Import a export v jednej ponuke
+ * (náhľad importu), Rozpočtár iba číta, Čitateľ nemá prístup; rozloženie (jedna tabuľka v boxe s riadkami skupín,
+ * posúva sa vo vlastnom boxe, klik na riadok otvorí panel, panel na mobile cez celú obrazovku). Test si položky
+ * zakladá s predponou „E2E K4 Cenník“ a po sebe ich zmaže.
  */
 
 const PREDPONA = 'E2E K4 Cenník'
@@ -42,7 +43,7 @@ const rozsah = (page: Page) => page.locator('[data-rz="rozsah-cennika"]')
 const tabulka = (page: Page) => page.getByRole('table', { name: 'Položky cenníka podľa konfigurátora a sekcie' })
 const panel = (page: Page, nadpis?: string | RegExp) => panelSpravy(page, nadpis)
 const riadok = (page: Page, nazov: string) => tabulka(page).getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${unikni(nazov)}`) }) })
-const historia = (page: Page) => panel(page).locator('[data-rz="historia-cien"] tbody tr')
+const historia = (page: Page) => panel(page).locator('[data-rz="historia-cien"] tbody tr[data-cena]')
 const hladat = (page: Page) => page.getByRole('searchbox', { name: /Hľadať v cenníku/ })
 const oznam = (page: Page) => page.locator('[data-rz="oznam-cennika"]')
 
@@ -197,7 +198,8 @@ test.describe('Admin', () => {
     await expect(panel(page).getByText(`Nová cena je uložená a začne platiť ${fd(buduca)}.`)).toBeVisible()
     await expect(historia(page)).toHaveCount(3)
     await expect(historia(page).first()).toContainText('začne platiť')
-    await expect(historia(page).first()).toContainText('cenník 2027')
+    // zdroj a autor ceny sú druhý riadok záznamu (tabuľka sa zmestí do panela)
+    await expect(historia(page).first().locator('xpath=following-sibling::tr[1]')).toContainText('cenník 2027')
     await expect(historia(page).nth(1)).toHaveAttribute('data-platna', 'true')
     await expect(suhrn).toContainText(`Od ${fd(buduca)} platí nová cena`)
 
@@ -344,7 +346,8 @@ test.describe('Admin', () => {
     await pas.getByLabel('Názov sekcie', { exact: true }).fill(`${PREDPONA} sekcia`)
     await pas.getByRole('button', { name: /^Presunúť 3/ }).click()
     await expect(oznam(page)).toContainText(`Do sekcie „${PREDPONA} sekcia“ sa presunulo: 3`)
-    await expect(tabulka(page).getByRole('rowheader', { name: new RegExp(`^${PREDPONA} sekcia · 3`) })).toBeVisible()
+    // riadok skupiny: „05 Podlaha · <sekcia> · 3“ (podfarbený riadok tabuľky)
+    await expect(tabulka(page).getByRole('rowheader', { name: new RegExp(`Podlaha\\s*·\\s*${PREDPONA} sekcia · 3`) })).toBeVisible()
 
     await tabulka(page).getByRole('checkbox', { name: 'Vybrať všetky položky na strane' }).check()
     await pas.getByRole('button', { name: 'Archivovať' }).click()
@@ -453,12 +456,25 @@ test.describe('Admin', () => {
     expect(chyby).toEqual([])
   })
 
-  test('rozloženie: tabuľka v posuvnom boxe s názvom vľavo, bez vodorovného posuvu stránky; panel na mobile cez celú šírku', async ({ page }) => {
+  test('rozloženie: jedna tabuľka v boxe s hlavičkou a riadkami skupín, posun vo vlastnom boxe s názvom vľavo, klik na riadok otvorí panel; panel na mobile cez celú šírku', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'cennik')
     await expect(tabulka(page)).toBeVisible()
     await overBezPretecenia(page)
     const sirka = page.viewportSize()?.width ?? 0
+    // Vzhľad B: box s rámikom a polomerom 12 px, hlavička `hlavicka` so štítkami verzálkami, rozsah a stránkovanie v pätke boxu
+    const obal = page.getByRole('region', { name: 'Tabuľka položiek cenníka' }).locator('..')
+    expect(await obal.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('12px')
+    const stitok = tabulka(page).getByRole('columnheader', { name: 'Položka' })
+    expect(await stitok.evaluate((el) => [getComputedStyle(el).textTransform, getComputedStyle(el).fontSize, getComputedStyle(el).backgroundColor])).toEqual([
+      'uppercase',
+      '11px',
+      'rgb(250, 250, 253)',
+    ])
+    await expect(obal.getByRole('navigation', { name: 'Strany cenníka' })).toBeVisible()
+    await expect(obal.locator('[data-rz="rozsah-cennika"]')).toHaveText(/^1–50 z/)
+    // riadok skupiny je riadok tabuľky (konfigurátor · sekcia · počet), nie voľný text
+    await expect(tabulka(page).locator('tbody').first().locator('tr').first().getByRole('rowheader')).toHaveText(/^01\s*Stavba – práca\s*·\s*.+·\s*\d+/)
     if (sirka < 768) {
       // tabuľka je širšia ako okno a posúva sa vo vlastnom boxe (región s názvom)
       const box = page.getByRole('region', { name: 'Tabuľka položiek cenníka' })
@@ -470,8 +486,11 @@ test.describe('Admin', () => {
       const b = await nazov.boundingBox()
       expect(b && b.x >= 0 && b.x < sirka).toBe(true)
     }
-    await tabulka(page).getByRole('rowheader').filter({ has: page.getByRole('button') }).first().getByRole('button').first().click()
-    await expect(panel(page)).toBeVisible()
+    // klik kamkoľvek do riadku (bunka Platí od) otvorí panel položky
+    const prvy = tabulka(page).locator('tbody tr[data-polozka]').first()
+    const nazovPrvej = (await prvy.getByRole('rowheader').getByRole('button').first().textContent()) ?? ''
+    await prvy.locator('td').last().click()
+    await expect(panel(page, nazovPrvej.trim())).toBeVisible()
     const box = await panel(page).locator(':scope > div').boundingBox()
     if (sirka < 768) expect(Math.round(box?.width ?? 0)).toBe(sirka)
     else expect(Math.round(box?.width ?? 0)).toBeLessThanOrEqual(480)

@@ -204,7 +204,7 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
           onChange={() => opravPole('kod')}
         />
         <label className="-my-1 flex min-h-11 cursor-pointer items-center gap-3 text-base">
-          <input type="checkbox" checked={doverovat} onChange={(e) => setDoverovat(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+          <input type="checkbox" checked={doverovat} onChange={(e) => setDoverovat(e.target.checked)} className="shrink-0" />
           Dôverovať tomuto zariadeniu 30 dní
         </label>
         <div>

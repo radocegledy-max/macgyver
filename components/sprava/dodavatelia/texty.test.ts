@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   odkazNaCennik,
   poctyDodavatelov,
-  popisDodavatela,
+  spojenieDodavatela,
   textPoloziek,
   textPrazdnehoVyberu,
   textRabatu,
@@ -26,15 +26,15 @@ const dodavatel = (nazov: string, ine: Partial<{ ico: string; kontakt: string; e
 })
 
 describe('riadok dodávateľa', () => {
-  it('popis pod názvom: IČO · rabat · stav – iba to, čo dodávateľ má', () => {
-    expect(popisDodavatela({ ico: '36123456', predvolenyRabat: '0.12', aktivny: true })).toBe(`IČO 36123456 · rabat 12${NB}%`)
-    expect(popisDodavatela({ ico: '', predvolenyRabat: null, aktivny: false })).toBe('neaktívny')
-    expect(popisDodavatela({ ico: '', predvolenyRabat: null, aktivny: true })).toBe('')
-    expect(popisDodavatela({ ico: '12345678', predvolenyRabat: '0.125', aktivny: false })).toBe(`IČO 12345678 · rabat 12,5${NB}% · neaktívny`)
+  it('spojenie v stĺpci Kontakt: e-mail · telefón – iba to, čo dodávateľ má', () => {
+    expect(spojenieDodavatela({ email: 'objednavky@siko.sk', telefon: '+421 900 111 222' })).toBe('objednavky@siko.sk · +421 900 111 222')
+    expect(spojenieDodavatela({ email: ' ', telefon: '0900 123 456' })).toBe('0900 123 456')
+    expect(spojenieDodavatela({ email: '', telefon: '' })).toBe('')
   })
   it('rabat a počet položiek v slovenskom tvare', () => {
     expect(textRabatu(null)).toBeNull()
     expect(textRabatu('0')).toBe(`0${NB}%`)
+    expect(textRabatu('0.125')).toBe(`12,5${NB}%`)
     expect(textPoloziek(1)).toBe(`1${NB}položka`)
     expect(textPoloziek(3)).toBe(`3${NB}položky`)
     expect(textPoloziek(0)).toBe(`0${NB}položiek`)

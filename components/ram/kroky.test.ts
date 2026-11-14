@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { adresaKroku, jeTrasaZakazky, krokPodlaTrasy, KROKY, prvyZapnutyKonfigurator } from './kroky'
+import {
+  adresaKroku,
+  inicialy,
+  jeTrasaZakazky,
+  kontextTrasy,
+  krokPodlaTrasy,
+  KROKY,
+  pocetVyplnenychVymer,
+  prvyZapnutyKonfigurator,
+  stavKroku,
+  textVybranych,
+  textVyplnenych,
+} from './kroky'
 
 describe('kroky zákazky', () => {
   it('štyri kroky v poradí zadania', () => {
@@ -31,5 +43,47 @@ describe('kroky zákazky', () => {
     expect(adresaKroku(3, 'dvere')).toBe('/modul/dvere')
     expect(adresaKroku(3, null)).toBe('/')
     expect([1, 2, 4].map((c) => adresaKroku(c as 1 | 2 | 4, 'dvere'))).toEqual(['/', '/vymery', '/ponuka'])
+  })
+
+  it('stav kroku: pred aktuálnym hotový, aktuálny, za ním ďalší', () => {
+    expect([1, 2, 3, 4].map((c) => stavKroku(c as 1 | 2 | 3 | 4, 3))).toEqual(['hotovy', 'hotovy', 'aktualny', 'dalsi'])
+  })
+
+  it('tiché údaje krokov v bočnom paneli: vybrané konfigurátory a vyplnené výmery so skloňovaním', () => {
+    expect([0, 1, 2, 4, 5, 18].map(textVybranych)).toEqual(['', '1\u00A0vybraný', '2\u00A0vybrané', '4\u00A0vybrané', '5\u00A0vybraných', '18\u00A0vybraných'])
+    expect([0, 1, 3, 7].map(textVyplnenych)).toEqual(['', '1\u00A0vyplnená', '3\u00A0vyplnené', '7\u00A0vyplnených'])
+    const vymery = [
+      { kod: 'a', vyraz: null },
+      { kod: 'b', vyraz: null },
+      { kod: 'c', vyraz: null },
+      { kod: 'd', vyraz: 'a + b' },
+      { kod: 'e', vyraz: null },
+    ]
+    // zadané s hodnotou inou než 0 (odvodené sa nepočítajú, 0 = chýbajúci operand, null = nevyplnená)
+    expect(pocetVyplnenychVymer(vymery, { a: '72.8', b: '0', c: null, d: '72.8' })).toBe(1)
+  })
+
+  it('iniciály používateľa do kruhu', () => {
+    expect(inicialy('Peter V.')).toBe('PV')
+    expect(inicialy('E2E Rozpočtár')).toBe('ER')
+    expect(inicialy(' admin ')).toBe('A')
+    expect(inicialy('Ján Novák Starší')).toBe('JN')
+    expect(inicialy('')).toBe('')
+  })
+
+  it('tichý kontext obrazovky podľa trasy', () => {
+    expect(kontextTrasy('/')).toBe('Konfigurátory · krok 1 zo 4')
+    expect(kontextTrasy('/vymery')).toBe('Výmery · krok 2 zo 4')
+    expect(kontextTrasy('/ponuka')).toBe('Ponuka · krok 4 zo 4')
+    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 1, pocet: 3 } })).toBe('Skladanie · konfigurátor 1 z 3')
+    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 2, pocet: 4 } })).toBe('Skladanie · konfigurátor 2 zo 4')
+    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 0, pocet: 4 } })).toBe('Skladanie')
+    expect(kontextTrasy('/modul/dvere')).toBe('Skladanie')
+    expect(kontextTrasy('/sprava/cennik', { skupinaSpravy: 'Cenník' })).toBe('Správa · Cenník')
+    expect(kontextTrasy('/sprava')).toBe('Správa')
+    expect(kontextTrasy('/ucet')).toBe('Účet')
+    expect(kontextTrasy('/zakazky/abc')).toBe('Zákazky · údaje zákazky')
+    expect(kontextTrasy('/zakazky')).toBe('')
+    expect(kontextTrasy('/novy')).toBe('')
   })
 })

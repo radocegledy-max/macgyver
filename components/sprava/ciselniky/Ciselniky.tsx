@@ -1,6 +1,9 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
+import { useId, useState } from 'react'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
+import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
 import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
 import type { MernaJednotka, SablonaMiestnosti } from '@/lib/sprava/typy'
 import { MerneJednotky } from './MerneJednotky'
@@ -13,17 +16,49 @@ export type CiselnikyProps = {
   upravy: boolean
 }
 
+type ZalozkaCiselnikov = 'jednotky' | 'miestnosti'
+
+const ZALOZKY = [
+  { kluc: 'jednotky', nazov: 'Merné jednotky' },
+  { kluc: 'miestnosti', nazov: 'Miestnosti' },
+] as const satisfies readonly { kluc: ZalozkaCiselnikov; nazov: string }[]
+
 /**
- * Správa · Jednotky a miestnosti (Koncept 3 §4.7, doterajšie Číselníky): dve časti pod sebou – merné jednotky
- * a miestnosti. Kroky (sekcie) konfigurátorov sú v nastavení konfigurátora (záložka Kroky) – iba na jednom mieste.
- * Admin zapisuje, Rozpočtár číta.
+ * Správa · Jednotky a miestnosti (Vzhľad B §4.7, doterajšie Číselníky): nadpis s vetou a **záložky** Merné jednotky ·
+ * Miestnosti (vybraná je v adrese `?zalozka=miestnosti` – odkaz a obnovenie stránky ju zachovajú); panel záložky
+ * má tichú vetu a zoznam v boxe. Oba panely ostávajú v stránke (skrytý panel si drží rozpísanú úpravu). Kroky
+ * (sekcie) konfigurátorov sú v nastavení konfigurátora (záložka Kroky). Admin zapisuje, Rozpočtár číta.
  */
 export function Ciselniky({ jednotky, miestnosti, upravy }: CiselnikyProps) {
+  const zaklad = useId()
+  const parametre = useSearchParams()
+  const [aktivna, setAktivna] = useState<ZalozkaCiselnikov>(parametre.get('zalozka') === 'miestnosti' ? 'miestnosti' : 'jednotky')
+  const vyber = (z: ZalozkaCiselnikov) => {
+    setAktivna(z)
+    const p = new URLSearchParams(parametre.toString())
+    if (z === 'jednotky') p.delete('zalozka')
+    else p.set('zalozka', z)
+    const q = p.toString()
+    window.history.replaceState(null, '', q ? `?${q}` : window.location.pathname)
+  }
+  const panel = (kluc: ZalozkaCiselnikov) => ({
+    role: 'tabpanel' as const,
+    id: idPanelaZalozky(zaklad, kluc),
+    'aria-labelledby': idZalozky(zaklad, kluc),
+    hidden: aktivna !== kluc,
+    className: 'mt-6',
+  })
   return (
     <div>
-      <HlavickaSpravy obrazovka={obrazovkaSpravy('ciselniky')} pod={!upravy && <p className="mt-2 text-sm text-ink-2">Iba na čítanie – upravuje administrátor.</p>} />
-      <div className="mt-10">
+      <HlavickaSpravy
+        obrazovka={obrazovkaSpravy('ciselniky')}
+        pod={!upravy && <p className="mt-1.5 text-[13px] font-medium text-ink-2">Iba na čítanie – upravuje administrátor.</p>}
+      />
+      <Zalozky nazov="Jednotky a miestnosti" zaklad={zaklad} zalozky={ZALOZKY} aktivna={aktivna} onVyber={vyber} className="mt-3.5" />
+      <div {...panel('jednotky')} data-rz="panel-jednotky">
         <MerneJednotky jednotky={jednotky} upravy={upravy} />
+      </div>
+      <div {...panel('miestnosti')} data-rz="panel-miestnosti">
         <Miestnosti miestnosti={miestnosti} upravy={upravy} />
       </div>
     </div>

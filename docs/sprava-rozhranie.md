@@ -2,9 +2,10 @@
 
 Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora so zostavami,
 Dodávatelia, Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module
-(docs/KONCEPT-2.md §3–4, §7.2). Stav k 13. 11. 2026 po kole k4 (Koncept 3 – nové obrazovky Správy a skladanie
-krok za krokom; migrácie 0010 – zostavy, 0011 – obrázky cenníka, 0012 – predvýber konfigurátorov). Server actions
-a dátová vrstva sa v kole k4 nemenili okrem významu `predvoleneZapnuty` (časť „Kolo k4“ na konci).
+(docs/KONCEPT-2.md §3–4, §7.2). Stav k 14. 11. 2026 po kole k5 (Vzhľad B – menu Správy v bočnom paneli, tabuľky
+a formuláre v boxoch, skladanie so záložkami a tabuľkou položiek; `docs/VZHLAD-B.md`); predtým kolo k4 (Koncept 3)
+a migrácie 0010 – zostavy, 0011 – obrázky cenníka, 0012 – predvýber konfigurátorov. Server actions a dátová vrstva
+sa v kole k4 nemenili okrem významu `predvoleneZapnuty` a v kole k5 vôbec (časti „Kolo k4“ a „Kolo k5“ na konci).
 
 | Kde | Čo | Kto ho importuje |
 |---|---|---|
@@ -156,7 +157,7 @@ alternatívy, „už v ponuke“, vynechané), `vymeryNavrhu` / `operacieVymer` 
 `vybraneRiadky` / `vyberRiadok` / `zmenMnozstvo` (výber používateľa), `suhrnVyberu` (súčet a riadky počíta engine
 `vypocitajModul`), `operacieZostavy` (jedna dávka: výmery, chýbajúce sekcie, `polozka.pridaj` – jedno Späť) a
 `hlavnaSekcia` (po pridaní sa otvorí krok, kam pribudlo najviac položiek). Náhľady obrázkov v riadkoch podľa pravidla
-kariet (ak má obrázok aspoň jedna položka zostavy, miesto majú všetky riadky).
+tabuľky položiek (`maPlochuObrazka` – ak má obrázok aspoň jedna položka zostavy, miesto majú všetky riadky).
 
 ### Dodávatelia
 
@@ -308,7 +309,7 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
 - **Obrazovky**: `/sprava/konfiguratory/<kód>` (Základ, Ceny, Kroky – zdieľaný `SekcieModulu`, Položky a ceny – vložený
   `ObrazovkaCennika` s `vlozeny`, filter v adrese bez `modul`, Predvolené texty), `/sprava/ceny`; Firma a ponuka má
   namiesto DPH a prirážok odkaz. Skratky v pohľade Konfigurátor (iba Admin, `DataVyberu.spravaCennika`):
-  „Nastavenia konfigurátora“ v ⋯ kroku skladania (skratka „Upraviť v cenníku“ na karte zanikla v Koncepte 3); štítok „cena z D. M. RRRR“
+  „Nastavenia konfigurátora“ v ⋯ v riadku záložiek skladania (`PonukaSkladania`; skratka „Upraviť v cenníku“ na karte zanikla v Koncepte 3); štítok „cena z D. M. RRRR“
   pri starej cene vidí Admin aj Rozpočtár.
 
 ## Kontrola celku (vetva `k2-kontrola`)
@@ -342,10 +343,12 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   odstránení obrázka alebo zmazaní položky); nahratie drží riadok zámkom `for share`, upratovanie preskočí zamknuté
   (`skip locked`) – súbeh nezmaže práve nahratý obrázok.
 - **Obrazovky**: `components/ui/Obrazok.tsx` (`NahladObrazka` – vpísaný na bielej ploche aj v tmavom režime, `alt=""`,
-  názov je vedľa; `ZastupnyNahlad`; `VacsiNahlad` – modálny `<dialog>` so spoločnou obsluhou Esc), časť Obrázok v paneli
+  názov je vedľa; `VacsiNahlad` – modálny `<dialog>` so spoločnou obsluhou Esc; bez obrázka nič – riadok tabuľky
+  položiek má prázdne miesto rovnakej šírky, bez sivej plochy), časť Obrázok v paneli
   položky (`components/sprava/cennik/ObrazokPolozky.tsx` – výber súboru, pretiahnutie, Ctrl V), 40 px náhľad v zozname
-  cenníka, karty konfigurátora (`NahladKarty` v `KartyVyberu.tsx` – 56 / 80 px), riadky panela zostavy (56 px) a návrhy
-  „Vlastná položka“ (40 px, bez zväčšenia – návrh je celý tlačidlo). Klient (náhľad, PDF, XLSX) obrázky nedostane –
+  cenníka, riadky tabuľky položiek v skladaní a riadky panela zostavy (`NahladRiadku` v
+  `components/modul/vyber/TabulkaPoloziek.tsx` – 40 px, klik = väčší náhľad; karty konfigurátora zanikli v kole k5)
+  a návrhy „Vlastná položka“ (40 px, bez zväčšenia – návrh je celý tlačidlo). Klient (náhľad, PDF, XLSX) obrázky nedostane –
   objekt pre klienta ich nemá.
 
 ## Kolo k3 – spoločné prvky a súhra (vetva `k3-celok`)
@@ -354,7 +357,7 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
   Esc = zrušiť iba potvrdenie, nie panel pod ním, návrat focusu na prvok, ktorý ho otvoril, inak na `navrat`). Používajú
   ho všetky potvrdenia vrátane Správy zostáv (zmazanie; zatvorenie panela s neuloženými zmenami – „Uložiť a zavrieť“,
   „Zahodiť zmeny“, „Pokračovať v úprave“; s neuloženými zmenami sa panel nezavrie ani druhým Esc či krížikom).
-  `PanelSpravy` má voľbu `lepenaPata` (spodné odsadenie posunu pod lepenou pätičkou – focus nezostane pod ňou).
+  (Voľba `lepenaPata` panela `PanelSpravy` už v kóde nie je.)
 - **Polia**: `components/ui/PoleDatumu.tsx` (D. M. RRRR v každom jazyku prehliadača, kalendár cez `showPicker()`,
   hodnota `RRRR-MM-DD`, min / max s hláškou) a `components/ui/VyberSuboru.tsx` („Vybrať súbor“, názov alebo „Nie je
   vybraný žiadny súbor“, pretiahnutie). Natívne `type="date"` ani text výberu súboru nikde viditeľné nie sú (obrázok
@@ -363,12 +366,12 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
 - **Obnova pri návrate na kartu**: `DataVyberuProvider` (`useObnovaPriNavrate`) obnoví cenník modulu
   (`cennikModulu`) aj zostavy s bežnými výmerami (`zostavyKonfiguratora(kod, { ibaAktivne: true })`) – najviac raz za
   sekundu, iba pri skutočnej zmene (porovnanie JSON); nové dáta stránky ich nahradia. Otvorený panel zostavy drží
-  zostavu, s ktorou sa otvoril (`PohladKonfigurator`), takže sa neprekreslí, nezavrie a voľby ostanú.
+  zostavu, s ktorou sa otvoril (dnes `components/modul/Skladanie.tsx`), takže sa neprekreslí, nezavrie a voľby ostanú.
 - **Esc v konfigurátore** (`lib/klavesnica/esc.ts`): paleta → väčší náhľad obrázka → panel konfigurátora (zostava,
-  uloženie výberu) → asistent → detail riadku → modul. Rozpísané pole (stepper, Počet s neplatným textom) Esc spotrebuje
-  samo.
-- **Súhrn konfigurátora** (`useVyskaNadAsistentom` v `SuhrnKonfiguratora.tsx`): najväčšia výška nad plávajúcim
-  tlačidlom asistenta (vlastný posun s prechodom do farby karty), prepočet pri posune, zmene okna a obsahu nad ním.
+  uloženie výberu) → asistent → detail riadku (aj výber výmery pod riadkom v skladaní) → modul. Rozpísané pole (pole
+  množstva, Počet s neplatným textom) Esc spotrebuje samo.
+- **Súhrn konfigurátora** (`useVyskaNadAsistentom` v `SuhrnKonfiguratora.tsx`) – zanikol s plávajúcim tlačidlom
+  asistenta v Koncepte 3; súbor už v kóde nie je.
 
 ## Dotiahnutie (vetva `k2-dotiahnutie`)
 
@@ -398,3 +401,31 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
 - **Zmazané:** server action `nahladModuluPreKlienta` (`lib/klient/akcie.ts`) – náhľad pre klienta je iba v Ponuke
   (`nahladPonuky` v `lib/pohlady/nahlad-ponuky.ts`).
 
+## Kolo k5 – Vzhľad B (vetva `k5`, 14. 11. 2026)
+
+Server actions, typy a dátová vrstva Správy sa nemenili (`lib/sprava`, `lib/data`, `lib/cennik`, `lib/zostavy`); mení
+sa iba rozhranie (`docs/VZHLAD-B.md` §4.7 a §6).
+
+- **Menu Správy je v bočnom paneli aplikácie:** `skupinySpravy(rola)` (`lib/pohlady/sprava.ts`) zostaví
+  `app/(rozpocet)/layout.tsx` a pošle ho ako `sprava` do `components/ram/BocnyPanel.tsx` a `HornaListaMobil.tsx`
+  (pod 1 024 px v zásuvke). Obrazovky Správy sú pod položkou „Správa“ iba na trasách `/sprava/…`, aktívna má
+  `aria-current="page"` (`klucZCesty`). `app/(rozpocet)/sprava/layout.tsx` je iba obal `Stranka` – vlastné menu
+  Správa nemá. Kontext prvého riadku „Správa · <skupina>“ dáva `kontextTrasy` (`components/ram/kroky.ts`).
+- **`components/sprava/HlavickaSpravy.tsx`** = `HlavickaRamu` (prvý riadok s kontextom a Hľadať, nadpis 30 px / 800,
+  veta, tichý riadok `pod`, akcie vpravo).
+- **`components/sprava/prvky.tsx`:** `TABULKA`, `BoxTabulky` a `Zaskrtnutie` sú tenké obaly `components/ui/Tabulka`
+  a `components/ui/Zaskrtnutie` s doterajším API; `CastSpravy` (nadpis časti 18 px / 800 a veta nad boxom),
+  `FormularSpravy` + `PataFormulara` (pätka boxu – Uložiť, „Neuložené zmeny“, riadok stavu), `PrazdnySpravy`
+  (tichý box).
+- **`components/nastavenia/spolocne.tsx`** (Firma a ponuka, AI, nastavenie konfigurátora, Môj účet, sprievodca):
+  `BoxCasti`, `TeloBoxu`, `STLPCE_NASTAVENI` (od 1 280 px úzky stĺpec 340 px vpravo), `SIRKA_FORMULARA`,
+  `RiadokUdaja`, `Upozornenie`; pätka formulára v boxe je `components/ui/PataFormulara` (Uložiť je hlavné tlačidlo
+  iba pri neuložených zmenách). Tabuľka s ⋯ nepotrebuje osobitnú triedu – `PonukaAkcii` je `position: fixed`, box ju
+  neoreže.
+- **Položky a ceny** (`components/sprava/cennik/ObrazovkaCennika.tsx`, `ZoznamCennika.tsx`, `HromadneAkcie.tsx`): jedna
+  tabuľka v boxe s riadkami skupín, rozsah a stránkovanie v pätke boxu, klik kamkoľvek do riadku otvorí panel,
+  hromadné činy v lepkavom páse dole; hlavné tlačidlo „Pridať položku“.
+- **Jednotky a miestnosti** (`components/sprava/ciselniky/Ciselniky.tsx`): záložky Merné jednotky · Miestnosti
+  (`components/ui/Zalozky`, ručná aktivácia), vybraná v adrese `?zalozka=miestnosti` (bez parametra Merné jednotky).
+- **Zoznam konfigurátorov** (`components/sprava/konfiguratory/SpravaKonfiguratorov.tsx`): tabuľka, celý riadok
+  otvorí nastavenie, ⋯ skočí na záložku (`adresaZalozky` v `components/sprava/konfiguratory/zalozky.ts`).

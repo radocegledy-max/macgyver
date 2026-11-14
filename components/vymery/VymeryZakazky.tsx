@@ -1,18 +1,19 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useId, useMemo, useRef } from 'react'
+import { useId, useMemo } from 'react'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { Stranka } from '@/components/ram/Stranka'
-import { cx } from '@/components/ui/cx'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
+import { Rozbalenie } from '@/components/ui/Rozbalenie'
+import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HlaskyUkladania } from '@/components/vyber-konfiguratorov/HlaskyUkladania'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { TRASY } from '@/lib/moduly'
 import { zapisBunku } from '@/lib/operacie'
-import { navratZAdresy, navrhBeznejVymery, poliaVymer, textNavratu, vetaIbaNaCitanieVymer, type NavratDoKonfiguratora, type PoleVymery } from '@/lib/pohlady/vymery'
+import { navratZAdresy, navrhBeznejVymery, pohladVymer, poliaVymer, textNavratu, vetaIbaNaCitanieVymer, type NavratDoKonfiguratora, type PoleVymery } from '@/lib/pohlady/vymery'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import type { BeznaVymera } from '@/lib/zostavy/typy'
 import { MriezkaVymer } from './MriezkaVymer'
@@ -43,15 +44,17 @@ export function useNavratDoKonfiguratora(navrat: NavratDoKonfiguratora | null): 
 }
 
 /**
- * Krok 2 zákazky – Výmery (Koncept 3 §4.3, predloha `jeVymery`) na dvoch úrovniach:
- * - predvolene otázka „Aké sú výmery bytu?“, jedna veta a jednoduchá mriežka polí zadaných výmer zákazky; zákazka,
- *   ktorá má iba bežné výmery firmy (aj prázdna), dostane polia všetkých bežných výmer – výmera vznikne až vyplnením
- *   hodnoty, s kódom bežnej výmery (sadnú na ňu väzby cenníka a zostáv);
- * - pod poľami tichý rozbaľovač „Viac výmer a úpravy“ (stav v adrese `?vsetky=1`): odvodené výmery, naviazané položky,
- *   pridanie, premenovanie a odstránenie výmery.
- * Z konfigurátora (`TRASY.vymeryZKonfiguratora`) je hore jeden tichý blok „Späť do konfigurátora … – k položke …“ a Späť
- * v spodnej lište vedie tam isto. Zmena hodnoty je operácia `vymera.uprav` / `vymera.pridaj` (Vrátiť zmenu, Ctrl Z).
- * Čitateľ, odoslaná a staršia verzia: iba na čítanie s jednou vetou prečo.
+ * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3) na dvoch úrovniach:
+ * - otázka „Aké sú výmery bytu?“, jedna veta a **box s poľami** zadaných výmer zákazky (mriežka 2 – 3 stĺpcov, pole =
+ *   číslo + jednotka v rámiku) a pod nimi odvodené výmery ako tichý výsledok; zákazka, ktorá má iba bežné výmery firmy
+ *   (aj prázdna), dostane polia všetkých bežných výmer – výmera vznikne až vyplnením hodnoty, s kódom bežnej výmery
+ *   (sadnú na ňu väzby cenníka a zostáv);
+ * - pod boxom rozbalenie „Viac výmer a úpravy“ (stav v adrese `?vsetky=1`): všetky výmery v tabuľke, naviazané položky,
+ *   pridanie, premenovanie, editor výrazu a odstránenie výmery.
+ * Z konfigurátora (`TRASY.vymeryZKonfiguratora`) je hore jeden box „Späť do konfigurátora … – k položke …“ a Späť
+ * v spodnej lište vedie tam isto; hlavné tlačidlo lišty je **Ďalej: Skladanie**. Zmena hodnoty je operácia
+ * `vymera.uprav` / `vymera.pridaj` (Vrátiť zmenu, Ctrl Z). Čitateľ, odoslaná a staršia verzia: iba na čítanie s jednou
+ * vetou prečo.
  */
 export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
   const obchod = useObchod()
@@ -61,13 +64,13 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
   const veta = vetaIbaNaCitanieVymer(rezim)
   const vysledok = useVysledok((v) => v)
   const polia = useMemo(() => poliaVymer(rozpocet, vysledok, upravy ? bezne : []), [rozpocet, vysledok, bezne, upravy])
+  const odvodene = useMemo(() => pohladVymer(rozpocet, vysledok).filter((v) => v.odvodena), [rozpocet, vysledok])
   const parametre = useSearchParams()
   const cesta = usePathname()
   const navrat = navratZAdresy(parametre)
   const spatDoKonfiguratora = useNavratDoKonfiguratora(navrat)
   const vsetky = parametre.get(PARAMETER_VSETKY) === '1'
   const id = useId()
-  const prepinac = useRef<HTMLButtonElement>(null)
   useKlavesyHistorie()
 
   const zapisHodnotu = (p: PoleVymery, text: string) => {
@@ -81,10 +84,10 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
     if (operacie.length > 0) obchod.vykonaj(operacie)
   }
 
-  const prepniVsetky = () => {
+  const prepniVsetky = (otvorit: boolean) => {
     const p = new URLSearchParams(window.location.search)
-    if (vsetky) p.delete(PARAMETER_VSETKY)
-    else p.set(PARAMETER_VSETKY, '1')
+    if (otvorit) p.set(PARAMETER_VSETKY, '1')
+    else p.delete(PARAMETER_VSETKY)
     const q = p.toString()
     window.history.replaceState(null, '', `${cesta}${q ? `?${q}` : ''}`)
   }
@@ -92,52 +95,47 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
   return (
     <>
       <Stranka data-rz="vymery" data-rezim={rezim}>
+        <HlavickaObrazovky nadpis="Aké sú výmery bytu?" popis="Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr." />
         {navrat && spatDoKonfiguratora && (
           <button
             type="button"
             data-rz="spat-do-konfiguratora"
             onClick={spatDoKonfiguratora}
-            className="mb-6 flex min-h-11 w-full items-center gap-2 rounded-card bg-card-2 px-[18px] py-3 text-left text-[15px] font-semibold text-ink transition-colors duration-150 hover:bg-card-3"
+            className="mt-5 flex min-h-11 w-full items-center gap-3.5 rounded-card bg-card py-3 pl-4 pr-3 text-left font-bold text-ink ramik transition-colors duration-150 hover:bg-pas"
           >
-            <Icon name="spat" size={18} className="shrink-0 text-ink-2" />
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+              <Icon name="spat" size={18} />
+            </span>
             <span className="min-w-0">{textNavratu(navrat, rozpocet)}</span>
           </button>
         )}
-        <HlavickaObrazovky nadpis="Aké sú výmery bytu?" popis="Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr." />
         {veta && (
-          <p data-rz="iba-na-citanie" className="mt-3 text-sm font-medium text-ink-2">
+          <TichyBlok as="p" data-rz="iba-na-citanie" className="mt-5 text-sm font-medium text-ink-2">
             {veta}
-          </p>
+          </TichyBlok>
         )}
         <HlaskyUkladania />
-        {polia.length > 0 ? (
-          <MriezkaVymer polia={polia} upravy={upravy} onHodnota={zapisHodnotu} />
+        {polia.length > 0 || odvodene.length > 0 ? (
+          <MriezkaVymer polia={polia} odvodene={odvodene} upravy={upravy} onHodnota={zapisHodnotu} />
         ) : (
-          <p className="mt-7 text-ink-2">{rozpocet.vymery.length === 0 ? 'Zákazka zatiaľ nemá žiadne výmery.' : 'Zákazka má iba odvodené výmery – sú vo „Viac výmer a úpravy“.'}</p>
+          <TichyBlok className="mt-6">
+            <p className="font-medium text-ink-2">Zákazka zatiaľ nemá žiadne výmery.</p>
+          </TichyBlok>
         )}
-        {/* rozbaľovač ako nadpis časti (vzor „disclosure“) – riadky výmer pod ním majú nadpisy h3 */}
-        <h2 className="-ml-2 mt-8">
-          <button
-            ref={prepinac}
-            type="button"
-            data-rz="viac-vymer"
-            onClick={prepniVsetky}
-            aria-expanded={vsetky}
-            aria-controls={`${id}-vsetky`}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-          >
-            Viac výmer a úpravy
-            <Icon name="dole" size={18} className={cx('transition-transform duration-200 motion-reduce:transition-none', vsetky && 'rotate-180')} />
-          </button>
-        </h2>
-        {vsetky && (
+        <Rozbalenie
+          nazov="Viac výmer a úpravy"
+          rz="viac-vymer"
+          otvorene={vsetky}
+          onPrepni={prepniVsetky}
+          className="mt-5"
+        >
           <VsetkyVymery
             id={`${id}-vsetky`}
             upravy={upravy}
             mjNovej={navrat?.mj}
-            onOdstranena={() => requestAnimationFrame(() => prepinac.current?.focus())}
+            onOdstranena={() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-rz="viac-vymer"] > button')?.focus())}
           />
-        )}
+        </Rozbalenie>
       </Stranka>
       <SpodnaListaVymer spatDoKonfiguratora={spatDoKonfiguratora} />
     </>

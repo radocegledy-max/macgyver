@@ -42,9 +42,9 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
         // focus v poli výmery drží zvýraznenie (Main:1847)
         if (!e.currentTarget.contains(document.activeElement)) onAktivna(false)
       }}
-      className={cx('rounded-xl bg-card px-3.5 py-2.5', aktivna ? 'ramik-vybrany' : 'ramik')}
+      className={cx('rounded-card bg-card px-3.5 py-2.5 transition-shadow duration-150', aktivna ? 'ramik-vybrany' : 'ramik')}
     >
-      <span className="block text-sm font-medium text-ink-2">{vymera.nazov}</span>
+      <span className="block text-[13px] font-bold text-ink-2">{vymera.nazov}</span>
       {vymera.vyraz === null ? (
         <label className="mt-1 flex items-center gap-1.5">
           <span className="sr-only">{vymera.nazov} v m²</span>
@@ -55,15 +55,15 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
             onPotvrd={onPotvrd}
             onFocus={() => onAktivna(true)}
             onBlur={() => onAktivna(false)}
-            className="h-11 w-[88px] rounded-xl bg-card-2 px-2 text-right text-base font-bold num"
+            className="h-11 w-[88px] rounded-xl bg-card px-2.5 text-right text-[15px] font-bold ramik-pola num read-only:bg-card-2 read-only:shadow-none"
           />
-          <span className="text-sm text-ink-2">m²</span>
+          <span className="text-[13px] text-ink-2">m²</span>
         </label>
       ) : (
         <span className="mt-1 flex min-h-11 flex-wrap items-center gap-1 text-sm">
           {castiVyrazu(vymera.vyraz, vymery).map((c, i) =>
             c.druh === 'vymera' ? (
-              <span key={i} className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent">
+              <span key={i} className="rounded-lg bg-accent-soft px-2 py-0.5 text-xs font-extrabold text-accent-ink">
                 {c.text}
               </span>
             ) : (
@@ -73,11 +73,11 @@ export function VymeraChip({ vymera, vysledok, vymery, polozky, aktivna, upravy,
             ),
           )}
           <span className="text-ink-2">=</span>
-          <span className="text-base font-bold num">{hodnota}</span>
+          <span className="text-[15px] font-bold num">{hodnota}</span>
           <span className="text-ink-2">m²</span>
         </span>
       )}
-      <span className="mt-1 block text-sm text-ink-2">{textPoctuVazieb(pocetVazieb(polozky, vymera.kod))}</span>
+      <span className="mt-1 block text-[13px] text-ink-2">{textPoctuVazieb(pocetVazieb(polozky, vymera.kod))}</span>
     </li>
   )
 }
@@ -92,10 +92,10 @@ export function VymeryBytu() {
   return (
     <section className="mt-6" aria-labelledby="rz-vym">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="rz-vym" className="text-lg font-bold">
+        <h2 id="rz-vym" className="text-lg font-extrabold">
           Výmery bytu
         </h2>
-        <Link href={TRASY.vymery} className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-accent hover:bg-card-2">
+        <Link href={TRASY.vymery} className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-bold text-accent hover:bg-card-2">
           Výmery zákazky
           <Icon name="sipkaVpravo" size={14} strokeWidth={2.4} />
         </Link>

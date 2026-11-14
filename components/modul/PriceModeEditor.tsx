@@ -2,6 +2,7 @@
 
 import { Segmented } from '@/components/ui/Segmented'
 import { cx } from '@/components/ui/cx'
+import { TRIEDA_STITKU } from '@/components/ui/Pole'
 import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
 import { poliaEditora, rezimEditora, ukazovateleDetailu, type RezimEditora } from '@/lib/konfigurator/riadok'
 import { zmenRezim } from '@/lib/operacie'
@@ -35,29 +36,29 @@ export function PriceModeEditor({ polozka, vysledok, prirazkaModulu, ukazovatele
   const ukazovatele = ukazovateleDetailu(vysledok)
   return (
     <div>
-      <p className="text-sm font-semibold">Režim ceny</p>
+      <p className={TRIEDA_STITKU}>Režim ceny</p>
       <Segmented<RezimEditora>
         label="Režim ceny"
-        variant="solid"
         value={rezimEditora(polozka)}
         onChange={(r) => vykonaj(zmenRezim(obchod.stav().rozpocet, kod, polozka.id, r))}
         options={REZIMY.map((o) => ({ ...o, disabled: !upravy }))}
-        className="mt-2"
+        className="mt-2 flex-wrap"
       />
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {poliaEditora(polozka, vysledok, prirazkaModulu).map((f) => (
           <label key={f.kluc} className="block">
-            <span className="block text-sm text-ink-2">{f.popis}</span>
-            <span className={cx('mt-1 flex h-11 items-center gap-1 rounded-xl px-2.5', f.vypocitane || !upravy ? 'bg-card-2' : 'bg-card ramik-pola')}>
+            {/* štítok poľa ako všade (13 px / 700, text) – nie tichý, aby polia ceny a údajov v dialógu vyzerali rovnako */}
+            <span className={cx('block', TRIEDA_STITKU)}>{f.popis}</span>
+            <span className={cx('mt-1 flex h-11 items-center gap-1 rounded-xl px-3', f.vypocitane || !upravy ? 'bg-card-2' : 'bg-card ramik-pola')}>
               <Pole
                 kluc={f.kluc}
                 hodnota={f.hodnota}
                 readOnly={f.vypocitane || !upravy}
                 placeholder="—"
                 onPotvrd={(t) => zapis(f.kluc, t)}
-                className="w-full min-w-0 bg-transparent text-right text-sm font-semibold num"
+                className="w-full min-w-0 bg-transparent text-right text-[14px] font-bold num"
               />
-              <span className="text-sm text-ink-2">{f.jednotka}</span>
+              <span className="text-[14px] text-ink-2">{f.jednotka}</span>
             </span>
           </label>
         ))}
@@ -65,16 +66,16 @@ export function PriceModeEditor({ polozka, vysledok, prirazkaModulu, ukazovatele
       {ukazat && (
         <dl data-rz="ukazovatele-polozky" className="mt-4 flex flex-wrap gap-x-8 gap-y-2">
           <div>
-            <dt className="text-sm text-ink-2">Prirážka = zisk / náklad</dt>
-            <dd className="text-lg font-bold num">{ukazovatele.prirazka}</dd>
+            <dt className="stitok-stlpca text-ink-2">Prirážka = zisk / náklad</dt>
+            <dd className="text-lg font-extrabold num">{ukazovatele.prirazka}</dd>
           </div>
           <div>
-            <dt className="text-sm text-ink-2">Marža = zisk / predaj</dt>
-            <dd className="text-lg font-bold num">{ukazovatele.marza}</dd>
+            <dt className="stitok-stlpca text-ink-2">Marža = zisk / predaj</dt>
+            <dd className="text-lg font-extrabold num">{ukazovatele.marza}</dd>
           </div>
           <div>
-            <dt className="text-sm text-ink-2">Zisk na položke</dt>
-            <dd className="text-lg font-bold num">{ukazovatele.zisk}</dd>
+            <dt className="stitok-stlpca text-ink-2">Zisk na položke</dt>
+            <dd className="text-lg font-extrabold num">{ukazovatele.zisk}</dd>
           </div>
         </dl>
       )}

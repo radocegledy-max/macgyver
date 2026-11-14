@@ -7,9 +7,11 @@ import { ObrazovkaCennika } from '@/components/sprava/cennik/ObrazovkaCennika'
 import { SekcieModulu } from '@/components/sprava/ciselniky/SekcieModulu'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
-import { CastSpravy, FormularSpravy, PataFormulara, Zaskrtnutie } from '@/components/sprava/prvky'
+import { BoxCasti, STLPCE_NASTAVENI, TeloBoxu } from '@/components/nastavenia/spolocne'
+import { CastSpravy, Zaskrtnutie } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
@@ -25,6 +27,7 @@ import { CISELNE_POLIA_PRIRAZKY, poliaPrirazky, poradiePoPosune, poradieVSkupine
 import { PredvoleneTexty } from './PredvoleneTexty'
 import { adresaZalozky, ZALOZKY_KONFIGURATORA, type ZalozkaKonfiguratora } from './zalozky'
 import { ZostavyKonfiguratora } from './Zostavy'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 /** Údaje vybranej záložky – server načíta iba tie (ostatné pri prepnutí). */
 export type ObsahZalozky =
@@ -43,12 +46,12 @@ export type NastaveniaKonfiguratoraProps = {
 export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: true; nastavenie: NastavenieKonfiguratora } | { ok: false; dovod: string; sprava: string }>
 
 /**
- * Správa → Konfigurátory → jeden konfigurátor (Koncept 3 §4.7, iba Admin): nadpis (číslo a názov, späť na zoznam,
- * predchádzajúci / ďalší) a nastavenie v **záložkách** namiesto jednej dlhej stránky – Položky a ceny (ten istý
- * zoznam a panel ako Položky a ceny), Zostavy, Kroky (sekcie – pridať, premenovať, poradie), Prirážka a zobrazenie
- * (prirážky, predvybraný v novej zákazke, skrytie a poradie v kroku 1), Texty ponuky (poznámky, termín, platby).
- * Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera. Verzia riadku nastavenia je
- * spoločná (súbežná úprava).
+ * Správa → Konfigurátory → jeden konfigurátor (Vzhľad B §4.7, iba Admin): prvý riadok „‹ Konfigurátory“ a susedné
+ * konfigurátory, nadpis (číslo a názov), záložky ako v skladaní (podčiarknutá aktívna) – Položky a ceny (ten istý
+ * zoznam a panel ako Položky a ceny), Zostavy (tabuľka v boxe a panel zostavy), Kroky (sekcie – pridať, premenovať,
+ * poradie), Prirážka a zobrazenie (formulár v boxe, vedľa poradie dlaždice v kroku 1), Texty ponuky (poznámky,
+ * termín, platby v jednom boxe). Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera.
+ * Verzia riadku nastavenia je spoločná (súbežná úprava).
  */
 export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfiguratoraProps) {
   const id = useId()
@@ -84,25 +87,25 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
       <HlavickaSpravy
         nadtitul={
           <span className="flex items-center justify-between gap-3">
-            <Link href={trasaSpravy('konfiguratory')} className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline" data-rz="spat-na-zoznam">
-              <Icon name="chevron" size={16} className="rotate-180" />
-              Konfigurátory
-            </Link>
+            <OdkazSpat href={trasaSpravy('konfiguratory')} text="Konfigurátory" rz="spat-na-zoznam" />
             <NavigaciaKonfiguratorov detail={detail} />
           </span>
         }
         nazov={
           <>
-            <span className="text-ink-2 num">{cisloNaDveMiesta(n.cislo)}</span> {n.nazov}
+            <span className="text-ink-2 num">{cisloNaDveMiesta(n.cislo)}</span>
+            {/* medzera ako text – prístupný názov nadpisu je „07 Okná“ */}
+            {' '}
+            {n.nazov}
           </>
         }
         popis="Zmeny platia pre nové zákazky – tie, ktoré už sú, si svoje položky, ceny a texty nechajú."
       />
 
-      <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={ZALOZKY_KONFIGURATORA} aktivna={vybrana} onVyber={vyber} className="mt-8" />
-      <div role="tabpanel" id={idPanelaZalozky(id, vybrana)} aria-labelledby={idZalozky(id, vybrana)} aria-busy={nacitava || undefined} tabIndex={0} className="mt-8 focus-visible:outline-offset-4" data-zalozka={vybrana}>
+      <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={ZALOZKY_KONFIGURATORA} aktivna={vybrana} onVyber={vyber} className="mt-3.5" />
+      <div role="tabpanel" id={idPanelaZalozky(id, vybrana)} aria-labelledby={idZalozky(id, vybrana)} aria-busy={nacitava || undefined} tabIndex={0} className="mt-5 focus-visible:outline-offset-4" data-zalozka={vybrana}>
         {vybrana !== obsah.zalozka ? (
-          <p role="status" className="text-sm text-ink-2">
+          <p role="status" className="rounded-card border border-line bg-card px-5 py-4 text-sm font-medium text-ink-2">
             Načítava sa…
           </p>
         ) : obsah.zalozka === 'polozky' ? (
@@ -136,8 +139,8 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
   )
 }
 
-/** Tichý odkaz v riadku nad nadpisom (ako „‹ Konfigurátory“). */
-const ODKAZ_SUSEDA = '-mx-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 underline-offset-2 hover:text-ink hover:underline'
+/** Tichý odkaz v riadku nad nadpisom (ako „‹ Konfigurátory“ – `OdkazSpat`). */
+const ODKAZ_SUSEDA = '-mx-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline'
 
 /**
  * Predchádzajúci / ďalší konfigurátor (poradie čísel 1 – 18) v riadku s „‹ Konfigurátory“: tiché odkazy s číslom
@@ -226,59 +229,61 @@ function PrirazkaAZobrazenie({ n, detail, vsetky: zoServera, uloz }: { n: Nastav
   }
 
   return (
-    <div className="max-w-2xl">
-      <CastSpravy
+    <div className={STLPCE_NASTAVENI}>
+      <BoxCasti
         nadpis="Prirážka a zobrazenie"
         popis={
           <>
             Prázdna prirážka = spoločná hodnota firmy z{' '}
-            <Link href={trasaSpravy('ceny')} className="font-semibold text-accent underline-offset-2 hover:underline">
+            <Link href={trasaSpravy('ceny')} className="font-bold text-accent-ink underline-offset-2 hover:underline">
               Ceny a prirážky
             </Link>
             .
           </>
         }
       >
-        <FormularSpravy onSubmit={odosli} aria-label="Prirážka a zobrazenie" data-rz="formular-prirazky">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Pole
-              popis="Predvolená prirážka"
-              jednotka="%"
-              inputMode="decimal"
-              value={f.predvolenaPrirazka}
-              onChange={zmen('predvolenaPrirazka')}
-              chyba={chyby.predvolenaPrirazka || undefined}
-              placeholder={pct(s.predvolenaPrirazka).replace(/\s?%$/, '')}
-              napoveda={`Dostane ju konfigurátor v novej zákazke. Prázdne = spoločná ${pct(s.predvolenaPrirazka)}.`}
-            />
-            <Pole
-              popis="Minimálna prirážka"
-              jednotka="%"
-              inputMode="decimal"
-              value={f.minimalnaPrirazka}
-              onChange={zmen('minimalnaPrirazka')}
-              chyba={chyby.minimalnaPrirazka || undefined}
-              placeholder={s.minimalnaPrirazka === null ? 'bez kontroly' : pct(s.minimalnaPrirazka).replace(/\s?%$/, '')}
-              napoveda={`Upozornenie „prirážka pod minimom“. Prázdne = ${s.minimalnaPrirazka === null ? 'spoločné minimum (teraz bez kontroly)' : `spoločné ${pct(s.minimalnaPrirazka)}`}.`}
-            />
-          </div>
-          <div className="mt-5 grid gap-1">
-            <Zaskrtnutie
-              popis="Predvybraný v novej zákazke"
-              napoveda="Nová prázdna zákazka ho bude mať v kroku 1 už vybraný. Existujúce zákazky sa nemenia."
-              checked={f.predvoleneZapnuty}
-              onChange={(x) => setF({ ...f, predvoleneZapnuty: x })}
-            />
-            <Zaskrtnutie
-              popis="Skrytý v kroku 1"
-              napoveda="Dlaždica sa v kroku 1 neukáže. Ak má zákazka v konfigurátore položky alebo ho má zapnutý, dlaždica ostane."
-              checked={f.skryty}
-              onChange={(x) => setF({ ...f, skryty: x })}
-            />
-          </div>
+        <form noValidate onSubmit={odosli} aria-label="Prirážka a zobrazenie" data-rz="formular-prirazky">
+          <TeloBoxu>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Pole
+                popis="Predvolená prirážka"
+                jednotka="%"
+                inputMode="decimal"
+                value={f.predvolenaPrirazka}
+                onChange={zmen('predvolenaPrirazka')}
+                chyba={chyby.predvolenaPrirazka || undefined}
+                placeholder={pct(s.predvolenaPrirazka).replace(/\s?%$/, '')}
+                napoveda={`Dostane ju konfigurátor v novej zákazke. Prázdne = spoločná ${pct(s.predvolenaPrirazka)}.`}
+              />
+              <Pole
+                popis="Minimálna prirážka"
+                jednotka="%"
+                inputMode="decimal"
+                value={f.minimalnaPrirazka}
+                onChange={zmen('minimalnaPrirazka')}
+                chyba={chyby.minimalnaPrirazka || undefined}
+                placeholder={s.minimalnaPrirazka === null ? 'bez kontroly' : pct(s.minimalnaPrirazka).replace(/\s?%$/, '')}
+                napoveda={`Upozornenie „prirážka pod minimom“. Prázdne = ${s.minimalnaPrirazka === null ? 'spoločné minimum (teraz bez kontroly)' : `spoločné ${pct(s.minimalnaPrirazka)}`}.`}
+              />
+            </div>
+            <div className="mt-5 grid gap-1 border-t border-line-2 pt-3">
+              <Zaskrtnutie
+                popis="Predvybraný v novej zákazke"
+                napoveda="Nová prázdna zákazka ho bude mať v kroku 1 už vybraný. Existujúce zákazky sa nemenia."
+                checked={f.predvoleneZapnuty}
+                onChange={(x) => setF({ ...f, predvoleneZapnuty: x })}
+              />
+              <Zaskrtnutie
+                popis="Skrytý v kroku 1"
+                napoveda="Dlaždica sa v kroku 1 neukáže. Ak má zákazka v konfigurátore položky alebo ho má zapnutý, dlaždica ostane."
+                checked={f.skryty}
+                onChange={(x) => setF({ ...f, skryty: x })}
+              />
+            </div>
+          </TeloBoxu>
           <PataFormulara tlacidlo="Uložiť" hlasenie={hlasenie} zmenene={zmenene} />
-        </FormularSpravy>
-      </CastSpravy>
+        </form>
+      </BoxCasti>
       <PoradieDlazdice kod={n.kod} nazov={n.nazov} skupina={n.skupina} vsetky={zoServera} />
     </div>
   )
@@ -305,21 +310,24 @@ function PoradieDlazdice({ kod, nazov, skupina, vsetky: zoServera }: { kod: stri
 
   if (!p) return null
   return (
-    <CastSpravy nadpis="Poradie v kroku 1" popis={`Poradie dlaždice v skupine „${nazovSkupiny}“. Čísla konfigurátorov a poradie v ponuke sa nemenia.`} data-rz="poradie-dlazdice">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-[15px] font-semibold text-ink num" data-rz="poradie-v-skupine">
+    <BoxCasti nadpis="Poradie v kroku 1" popis={`Skupina „${nazovSkupiny}“.`} data-rz="poradie-dlazdice">
+      <TeloBoxu>
+        <p className="text-[26px] font-extrabold leading-tight text-ink num" data-rz="poradie-v-skupine">
           {p.poradie}. z {p.pocet}
         </p>
-        <Button variant="secondary" size="md" aria-disabled={p.poradie <= 1 || pracuje || undefined} onClick={() => p.poradie > 1 && void posun(-1)} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-          <Icon name="chevron" size={16} className="-rotate-90" />
-          Posunúť vyššie
-        </Button>
-        <Button variant="secondary" size="md" aria-disabled={p.poradie >= p.pocet || pracuje || undefined} onClick={() => p.poradie < p.pocet && void posun(1)} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-          <Icon name="chevron" size={16} className="rotate-90" />
-          Posunúť nižšie
-        </Button>
-      </div>
-      <RiadokStavu hlasenie={hlasenie} />
-    </CastSpravy>
+        <p className="mt-1 text-[13px] font-medium text-ink-2">Poradie dlaždice v skupine. Čísla konfigurátorov a poradie v ponuke sa nemenia.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" size="md" aria-disabled={p.poradie <= 1 || pracuje || undefined} onClick={() => p.poradie > 1 && void posun(-1)} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+            <Icon name="chevron" size={16} className="-rotate-90" />
+            Posunúť vyššie
+          </Button>
+          <Button variant="secondary" size="md" aria-disabled={p.poradie >= p.pocet || pracuje || undefined} onClick={() => p.poradie < p.pocet && void posun(1)} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+            <Icon name="chevron" size={16} className="rotate-90" />
+            Posunúť nižšie
+          </Button>
+        </div>
+        <RiadokStavu hlasenie={hlasenie} />
+      </TeloBoxu>
+    </BoxCasti>
   )
 }

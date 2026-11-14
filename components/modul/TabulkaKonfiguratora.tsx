@@ -2,8 +2,9 @@
 
 import { useCallback, useMemo, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Stranka } from '@/components/ram/Stranka'
-import { Icon } from '@/components/ui/Icon'
-import { cx } from '@/components/ui/cx'
+import { HlavickaRamu } from '@/components/ram/RiadokRamu'
+import { buttonClass } from '@/components/ui/Button'
+import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import type { Polozka } from '@/lib/kalkulacia'
 import { pct } from '@/lib/kalkulacia/format'
 import { cielPosunu, kurzorPola, posunMriezky } from '@/lib/konfigurator/mriezka'
@@ -26,10 +27,11 @@ function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
 }
 
 /**
- * Tabuľka konfigurátora (`?pohlad=tabulka`, Koncept 3 §4.4) – vedľajší pohľad mimo postupu, do ktorého sa ide z ponuky
- * ⋯ kroku („Upraviť v tabuľke“): hore tiché „← Späť na skladanie“ a názov konfigurátora, potom doterajšia mriežka
- * riadkov – výmery bytu (iba pri väzbe na výmeru), sekcie s riadkami, detail riadku, „Pridať sekciu“. Bez farieb
- * skupín a bez súm navyše; so zapnutými internými údajmi tichá prirážka konfigurátora a náklad sekcií.
+ * Tabuľka konfigurátora (`?pohlad=tabulka`, Vzhľad B §4.4) – vedľajší pohľad mimo postupu, do ktorého sa ide z ponuky
+ * ⋯ v riadku záložiek skladania („Upraviť v tabuľke“): v prvom riadku tiché „← Späť na skladanie“ a nástroje rámu,
+ * nadpis = číslo a názov konfigurátora, potom doterajšia mriežka riadkov v boxoch – výmery bytu (iba pri väzbe na
+ * výmeru), sekcie s hlavičkou stĺpcov a riadkami, detail riadku, „Pridať sekciu“. So zapnutými internými údajmi
+ * prirážka konfigurátora (vedľajšie tlačidlo pri nadpise – dialóg prirážky) a náklad sekcií.
  *
  * Mriežka (Main:1602–1629): Enter / ↓ / ↑ o riadok, ← → na okraji textu o stĺpec (skryté stĺpce preskočí), F2 režim
  * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie. Obal je kontajner (`@container`) –
@@ -94,36 +96,36 @@ export function TabulkaKonfiguratora() {
   )
 
   return (
-    <Stranka sirka="siroky" className="@container">
-      <div className="-mt-1.5 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          data-rz="spat-na-skladanie"
-          onClick={() => prejdi({ pohlad: 'skladanie' })}
-          className="-ml-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1.5 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
-        >
-          <Icon name="spat" size={16} />
-          Späť na skladanie
-        </button>
-        <TichyStavUkladania className="hidden text-sm text-ink-2 md:block" />
-      </div>
-      <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-          {cisloKonfiguratora(katalog.cislo)} {katalog.nazov}
-        </h1>
-        {interne && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            data-rz="prirazka-tabulky"
-            onClick={() => nastavPrirazku(true)}
-            className="inline-flex min-h-11 items-center rounded-lg px-1.5 text-base text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink num"
-          >
-            Prirážka konfigurátora <strong className="ml-1.5 font-semibold text-ink">{pct(modul.prirazka)}</strong>
-          </button>
-        )}
-      </div>
-      <p className="mt-2 text-base text-ink-2">Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.</p>
+    <Stranka className="@container">
+      <HlavickaRamu
+        kontext={
+          <OdkazSpat text="Späť na skladanie" onClick={() => prejdi({ pohlad: 'skladanie' })} rz="spat-na-skladanie" />
+        }
+        akcie={
+          <>
+            <TichyStavUkladania className="hidden text-[13px] text-ink-3 md:block" />
+            {interne && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                data-rz="prirazka-tabulky"
+                onClick={() => nastavPrirazku(true)}
+                className={buttonClass({ variant: 'secondary', className: 'num' })}
+              >
+                Prirážka konfigurátora <span className="ml-1 font-extrabold text-accent-ink">{pct(modul.prirazka)}</span>
+              </button>
+            )}
+          </>
+        }
+      >
+        <div className="min-w-0">
+          <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+            {/* číslo tichou farbou ako v nastavení konfigurátora v Správe („05 Podlaha“) */}
+            <span className="text-ink-2 num">{cisloKonfiguratora(katalog.cislo)}</span> {katalog.nazov}
+          </h1>
+          <p className="mt-1.5 text-base font-medium text-ink-2">Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.</p>
+        </div>
+      </HlavickaRamu>
       <StavUkladania bezTichehoStavu />
       {interne && <UpozorneniePrirazky />}
       {maVazbyNaVymery(modul.polozky) && <VymeryBytu />}
@@ -131,7 +133,7 @@ export function TabulkaKonfiguratora() {
       <h2 className="sr-only">Sekcie a položky</h2>
       {rozlozenie.length > 0 ? (
         <>
-          <div className={cx('mt-6 flex flex-col gap-3')} onKeyDown={naKlaves} onPaste={naVlozenie}>
+          <div className="mt-6 flex flex-col gap-3.5" onKeyDown={naKlaves} onPaste={naVlozenie}>
             {rozlozenie.map(({ sekcia, polozky }, i) => (
               <SectionCard
                 key={sekcia.sekciaId}

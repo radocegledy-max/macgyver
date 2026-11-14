@@ -1,11 +1,110 @@
 # Odchýlky aplikácie od zadania
 
-**Platí časť „Koncept 3“ hneď nižšie.** Všetko pod ňou (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným
-prototypom `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník,
-konfigurátor s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História
-ostáva kvôli rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+**Platí časť „Vzhľad B“ hneď nižšie** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
+zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
+`docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
+s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
+rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
-## Koncept 3 – sprievodca krok za krokom (kolo k4, 13. 11. 2026)
+## Vzhľad B – profesionálny nástroj s bočným panelom (kolo k5, 14. 11. 2026)
+
+Prekreslenie podľa `docs/VZHLAD-B.md` a predlohy `docs/dizajn/koncept-3/smer-b.png` (smer, ktorý si zadávateľ vybral
+z troch obrázkov). Základ (tokeny, písmo Manrope, `components/ui`, bočný panel, Zákazky), štyri súbežné vetvy
+(Skladanie · krok 1, Výmery, Ponuka a údaje zákazky · Správa cenník · Správa nastavenia, účet, sprievodca, paleta)
+a celok (súhra častí, mŕtvy kód, celá sada E2E, prechod očami). Postup zákazky, dáta, operácie, server, exporty a AI
+sa nemenili (`docs/KONCEPT-3.md` §1, §4 – §7 platia ďalej).
+
+### Vedome inak než predloha (Vzhľad B)
+
+| Kde | Čo je inak | Prečo |
+|---|---|---|
+| polia v celej aplikácii | rámik poľa `#D5D8E6` má na bielej ploche kontrast **1,42 : 1** (WCAG 2.2 – 1.4.11 Kontrast negrafických prvkov chce 3 : 1) | **podľa vybranej predlohy** – zadávateľ si vybral práve tento ľahký vzhľad; pole je vždy so štítkom nad sebou a biela plocha poľa sa odlišuje od pozadia `#F6F7FB`, focus má obrys 2 px akcentom. Vedomá odchýlka od WCAG 1.4.11 |
+| zaškrtnutie | natívny `input[type=checkbox]` (predloha `button aria-pressed`), rámik prázdneho `#858BA7` (3,36 : 1; predloha `#B9BED3`, 1,85 : 1) | natívny prvok má rolu, stav a klávesnicu bez vlastného kódu; rámik 3 : 1 (1.4.11) – zaškrtnutie je jediný ukazovateľ stavu riadku |
+| pätky dialógov, panelov a formulárov | tlačidlá vpravo, vedľajšie (Zrušiť) vľavo od hlavného; stav („Neuložené zmeny“, hlášky) vľavo | predloha ukazuje iba spodnú lištu (Späť · Ďalej vpravo) – rovnaké pravidlo všade (`Dialog`, `PataFormulara`) |
+| Správa – Uložiť | Uložiť je hlavné (akcent) iba pri neuložených zmenách, inak vedľajšie | najviac jedno hlavné tlačidlo na obrazovke aj pri viacerých formulároch (Firma, Ceny a prirážky) |
+| tabuľky | riadok aspoň 64 px aj v Správe (cenník, číselníky, dodávatelia, história); hlavička cenníka s „Vybrať všetky“ 45 px (ostatné 37 px) | jedna výška riadku ako v predlohe; zaškrtnutie v hlavičke má cieľ 44 px |
+| panel asistenta | od 1 280 px zúži obsah o svoju šírku (tabuľka položiek prejde do zalomených riadkov, spodná lišta sa skráti), pod 1 280 px obsah prekrýva | predloha panel nekreslí; prekrytie skrývalo polia množstva, Spolu a Upraviť |
+| Ponuka – Kontrola pred odoslaním | so 7 a viac nálezmi prvých 5 a „Zobraziť všetky (N)“ | úzky stĺpec vedľa krátkej tabuľky bol niekoľkonásobne dlhší než tabuľka |
+| Správa – časti | nadpis časti (18 px / 800) a veta **nad** boxom, časti 32 px od seba | predloha Správu nemá; ten istý systém ako nadpis a obsah obrazovky |
+| Cenník – História cien | zdroj a autor ceny v druhom riadku záznamu | tabuľka sa zmestí do panela (432 px) aj na mobil bez rezania textu |
+
+### Vyriešené v kole k5 (z „Ostáva – otvorené“ Konceptu 3)
+
+- Sivá zástupná plocha na kartách bez obrázka – karty zanikli; v tabuľke položiek má riadok bez obrázka prázdne
+  miesto rovnakej šírky (predloha), bez sivej plochy.
+- Ponuka ⋯ posledného riadku tabuľky (Zákazky, Konfigurátory, Používatelia, Ponuka) sa už neoreže – ponuka je
+  `position: fixed` a pri spodku okna sa otvorí nahor.
+
+### Ostáva – otvorené (Vzhľad B)
+
+- Na mobile sa zisk a prirážka konfigurátora v spodnej lište skladania neukazujú (lišta má najviac dva riadky) – sú
+  v Ponuke (z Konceptu 3).
+- Odvodená výmera založí chýbajúce operandy s nulou (z Konceptu 3) – položka s predvolenou väzbou na takú výmeru má
+  množstvo 0, kým rozpočtár výmeru neprepíše.
+- Zaškrtnutia pri roli Len na čítanie a v odoslanej verzii majú priehľadnosť 0,5 – zaškrtnutý stav je čitateľný
+  (plná akcentová plocha s fajkou), ale pôsobí ako „neaktívne“; zámerne ostáva, lebo zmeniť sa naozaj nedá.
+- Riadky v boxe s vlastným rozložením (číselníky, Kroky, Zostavy v Správe) sú tabuľky s vlastnou mriežkou, nie
+  `Tabulka` z `components/ui` – vzhľad (hlavička, riadok 64 px, oddeľovač) je rovnaký, kód nie.
+- Inline potvrdenie v riadku (`Potvrdenie`) a činy v bloku panela majú hlavné tlačidlo vľavo (prvé) – pravidlo
+  „vedľajšie vľavo od hlavného“ platí pre pätky, nie pre riadok činov v texte.
+
+### Merania (Vzhľad B, celok k5)
+
+Merané na zostavenej aplikácii (standalone, AI mock, testovacia DB) pri zaťaženom zdieľanom serveri.
+
+- **Typecheck a lint:** 0 chýb, 0 upozornení.
+- **Vitest** (`test:pokrytie`, jednotkové aj nad testovacou DB): 135 súborov, **1 287 testov prešlo**; pokrytie
+  `lib/kalkulacia`, `lib/operacie`, `lib/store` 100 % (riadky, vetvy, funkcie, príkazy – prahy prešli). Prvý celý
+  beh pri vysokom zaťažení servera (load 14) mal 2 prekročené časové limity 5 s (`lib/ai/ukazka.test.ts`,
+  `lib/pohlady/shell.test.ts` – import vzorového Excelu pod meraním pokrytia); samostatne aj v druhom celom behu
+  prešli. Vitest maže testovaciu DB – po ňom treba znova prípravu E2E.
+- **E2E, celá sada** (`e2e/k4-*.spec.ts`, 633 testov) na finálnom builde kola (c2793e3): **desk-1440 206 prešlo /
+  5 preskočených, lap-1024 91 / 120, mobil-390 104 / 107 – spolu 401 / 232 / 0 zlyhaní**, 0 nestálych (21,8 min).
+  Prvý celý beh (build 874caca) mal 395 prešlo / 232 preskočených / 6 zlyhaní – všetky v testoch, nie v aplikácii
+  (3 testy v projektoch: `k4-cesta` čakal stav v popise riadku Zákaziek, `k4-sprava-cennik` zdroj ceny v tom istom
+  riadku histórie, `k4-sprava-konfiguratory` box na rodičovi tabuľky); `k4-sprava-dodavatelia:51` v celej sade
+  prešiel. Preskočené sú testy viazané na jednu šírku.
+- **axe-core 4.14** (WCAG 2.0 – 2.2 A + AA + best-practice) nad všetkými obrazovkami, panelmi a dialógmi (rám,
+  Zákazky, Nová zákazka aj z Excelu, krok 1, Výmery a ich dialógy, skladanie – ponuka ⋯, náklad a zisk, výber
+  výmery, panel zostavy, Podrobnosti, vlastná položka, hľadanie, Uložiť ako zostavu, tabuľkový pohľad s detailom,
+  asistent, Čitateľ –, Ponuka – interné údaje, dialógy prirážky, DPH a klienta, potvrdenie odoslania, texty, malá,
+  odoslaná a prázdna zákazka, náhľad pre klienta –, údaje zákazky s porovnaním verzií a dialógmi, Správa – všetkých
+  9 obrazoviek, panely položky, dodávateľa a zostavy, nastavenie konfigurátora so všetkými záložkami, potvrdenia,
+  Nový používateľ –, Môj účet, sprievodca, paleta, 404, Nemáte oprávnenie, prihlásenie aj s chybou, zásuvka na
+  mobile): **457 behov pri 1440 a 390 px vo svetlom aj tmavom režime a 1024 px vo svetlom – 0 porušení**. Nejasné
+  (ručne prezreté): `color-contrast` na stmavenom podklade dialógu, `aria-valid-attr-value` (`aria-controls`
+  zatvorenej ponuky), `th-has-data-cells` (prázdna tabuľka), `label-content-name-mismatch`,
+  `form-field-multiple-labels`. Vynútená zmena hesla v tmavom režime sa nemerala (dočasné heslo už bolo zmenené
+  svetlým behom). Merané na builde 874caca; po posledných zmenách (Podrobnosti položky, panel zostavy v Správe,
+  paleta, 404, focus po prechode) na finálnom builde c2793e3 znova skladanie, nastavenia a rám pri 1440 a 390 px
+  v oboch režimoch: 197 behov, 0 porušení.
+- **Lighthouse 13.6** (desktop, prihlásený rozpočtár, vzorová zákazka, finálny build c2793e3): Zákazky, Skladanie
+  (Stavba – práca, 51 položiek) a Ponuka (18 konfigurátorov) – výkon 100 / 100 / 100, prístupnosť 100 / 100 / 100,
+  best practices 100 / 100 / 100; LCP 0,2 – 0,3 s, TBT 0 – 50 ms, CLS ≤ 0,001 (Ponuka na druhý pokus – prvý beh
+  skončil chybou merania Lighthouse NO_NAVSTART).
+- **Jednota obrazoviek** (skript nad 26 obrazovkami pri 1440 px): odstup nadpis → obsah 24 px všade (záložky 14 px
+  ako predloha), hlavička tabuľky 36 px (cenník so zaškrtnutím 45 px), riadok tabuľky 64 – 65 px, nadpisy častí
+  18 px / 800, najviac jedno hlavné tlačidlo na obrazovke.
+- **Iba klávesnica** (1440 px, rozpočtár): Zákazky → Nová zákazka (7 × Tab, Enter, napísať, Enter) → krok 1 (focus
+  na nadpise, dlaždica Medzerníkom) → Ďalej → Výmery (focus na nadpise, pole, Tab) → Ďalej → Skladanie (focus na
+  nadpise, zaškrtnutie Medzerníkom, Tab do poľa množstva, Enter, Tabom na „Ďalej: Práce murárske“) a Ponuka
+  (Tabom na „Stiahnuť ponuku (PDF)“). Focus všade viditeľný, nikde pod spodnou lištou. Pri tom sa našla a opravila
+  chyba: po Ďalej v spodnej lište a po založení zákazky ostal focus na `body` (`FocusPoPrechode`).
+- Strážcovia: náhľad, PDF a XLSX bez nákupu, prirážky, zisku, dodávateľa a internej poznámky (`k4-bezpecnost`,
+  `k4-export`); v DOM ani v kóde žiadne `/_blob/` a žiadna cudzia doména (`e2e/priprava/test.ts`, grep); v
+  repozitári ani v logoch kola žiadne tajomstvo.
+
+### Neoverené (Vzhľad B)
+
+- Čítačka obrazovky naživo (NVDA, VoiceOver) – overené iba strojovo (axe-core, role a názvy v E2E).
+- Prehliadače iné než Chromium (Firefox, Safari): `position: fixed` ponuky ⋯ pri transformovanom predkovi,
+  `:has()` (panel asistenta, scroll-padding pri spodnej lište), container queries tabuľky položiek, natívny checkbox
+  vo vzhľade B.
+- Skutočné Claude API – E2E aj prechod bežali s mockom AI.
+- Chyba aplikácie (`app/error.tsx`, `app/(rozpocet)/error.tsx`) – overená očami na dočasnej trase v medzibuilde,
+  E2E ju nepokrýva.
+
+## Koncept 3 – sprievodca krok za krokom (kolo k4, 13. 11. 2026) – vzhľad prekonal Vzhľad B, postup a funkcie platia
 
 Prestavba rozhrania v troch fázach: základ (tokeny, `components/ui`, rám, Zákazky), štyri súbežné vetvy (krok 1 a 2,
 krok 3 Skladanie, krok 4 Ponuka a Údaje zákazky, Správa a účet) a celok (súhra, mŕtvy kód, migrácia 0012, E2E novej
@@ -13,6 +112,9 @@ cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, op
 (okrem názvu systému v metadátach a prompte).
 
 ### Vedome inak než predloha (Koncept 3)
+
+Riadky „Horná lišta v zákazke“, „Krok 3 – spodná lišta“ a „Krok 3 – karty“ prekonal Vzhľad B (bočný panel s ponukou
+účtu, stav „V tomto konfigurátore …“, tabuľka položiek); ostatné platia.
 
 | Obrazovka | Čo je inak | Prečo |
 |---|---|---|
@@ -27,11 +129,8 @@ cesty, prechod očami používateľa, dokumentácia). Dátový model, engine, op
 
 ### Ostáva – otvorené (Koncept 3)
 
-- Karta položky bez obrázka v kroku, kde obrázok má iná karta, má sivú zástupnú plochu (pravidlo „plocha pre všetky
-  karty kroku“, ako predloha) – pri 1 obrázku z mnohých pôsobí prázdne.
-- Na mobile sa zisk a prirážka konfigurátora v skladaní neukazujú (lišta má jeden riadok) – sú na Ponuke.
-- Odvodená výmera založí chýbajúce operandy s nulou (napr. Maľba zelená 0 po vyplnení stien) – ak má položka cenníka
-  predvolenú väzbu na takú výmeru, jej množstvo bude 0, kým rozpočtár výmeru neprepíše.
+Presunuté do časti Vzhľad B: sivá zástupná plocha kariet je vyriešená (karty zanikli), zisk na mobile a odvodená
+výmera s nulovými operandmi ostávajú otvorené („Ostáva – otvorené (Vzhľad B)“).
 
 ### Vyriešené po prechode očami používateľa (celok k4)
 

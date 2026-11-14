@@ -2,27 +2,31 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
-import { Button, buttonClass } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
+import { Chip, type ChipTone } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA } from '@/components/ui/Pole'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
+import { VyberPola } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
-import { cx } from '@/components/ui/cx'
+import { Tabulka, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import type { PrehladVerzie } from '@/lib/data/typy'
 import { aktivujVerziu, porovnajVerzie, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { aktivujZakazku } from '@/lib/data/zakazky'
 import { eur } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
-import { adresaPdfVerzie } from '@/lib/pohlady/ponuka'
 import { pohladPorovnania, riadkyVerzii, type KartaZakazky, type PohladPorovnania, type RiadokVerzie } from '@/lib/pohlady/zakazky'
 import { PorovnanieVerzii } from './PorovnanieVerzii'
 
+/** Tón štítku stavu verzie (rozpracovaná = akcent, odoslaná = upozornenie, schválená = úspech, zamietnutá = chyba). */
+const TON_VERZIE: Record<string, ChipTone> = { rozpracovaná: 'accent', odoslaná: 'upozornenie', schválená: 'uspech', zamietnutá: 'chyba' }
+
 /**
- * Verzie rozpočtu v údajoch zákazky (Koncept 3 §4.6): zoznam riadkov – verzia a stav slovom, pri odoslanej číslo
- * ponuky, kto a kedy ju vytvoril / odoslal, vpravo jedna suma (bez DPH), PDF vydanej ponuky (odoslaná verzia = vydaná
- * ponuka) a „Otvoriť“ (staršia verzia iba na čítanie). Pod zoznamom „Vytvoriť novú verziu“ (kópia poslednej) a tiché
- * zbalené „Porovnať verzie“ (dve verzie, rozdiely súčtov, konfigurátorov, položiek a výmer). Verzia sa odosiela
- * v Ponuke (s kontrolou pred odoslaním) alebo zmenou stavu zákazky.
+ * Verzie rozpočtu v údajoch zákazky (Vzhľad B §4.6): nadpis časti s „Vytvoriť novú verziu“ (kópia poslednej) vpravo
+ * a tabuľka v boxe – Verzia (a štítok „otvorená“), Stav (štítok), Zmena (kedy vytvorená / odoslaná a kto), Suma bez
+ * DPH a „Otvoriť“ (staršia verzia iba na čítanie). Číslo ponuky a PDF odoslanej verzie sú v tabuľke Vydané ponuky. Pod
+ * tabuľkou tiché rozbalenie „Porovnať verzie“ (dve verzie, rozdiely súčtov, konfigurátorov, položiek a výmer). Verzia
+ * sa odosiela v Ponuke (s kontrolou pred odoslaním) alebo zmenou stavu zákazky.
  */
 export function VerzieZakazky({
   karta,
@@ -41,7 +45,6 @@ export function VerzieZakazky({
   const router = useRouter()
   const id = useId()
   const verzie = useMemo(() => riadkyVerzii([...zdroj].sort((a, b) => b.cislo - a.cislo), otvorenaVerziaId), [zdroj, otvorenaVerziaId])
-  const cislaPonuk = useMemo(() => new Map(zdroj.map((v) => [v.id, v.cisloPonuky])), [zdroj])
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [vyber, setVyber] = useState<{ a: string; b: string } | null>(() =>
     verzie.length >= 2 ? { a: (verzie[1] as RiadokVerzie).id, b: (verzie[0] as RiadokVerzie).id } : null,
@@ -88,71 +91,85 @@ export function VerzieZakazky({
 
   const vyberVerzie = (kluc: 'a' | 'b', popis: string) =>
     vyber && (
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
-        {popis}
-        <select value={vyber[kluc]} onChange={(e) => setVyber({ ...vyber, [kluc]: e.target.value })} className={cx(TRIEDA_POLA, 'w-40 pr-8 font-normal')}>
-          {verzie.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.nazov}
-            </option>
-          ))}
-        </select>
-      </label>
+      <VyberPola popis={popis} value={vyber[kluc]} onChange={(e) => setVyber({ ...vyber, [kluc]: e.target.value })} className="w-44">
+        {verzie.map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.nazov}
+          </option>
+        ))}
+      </VyberPola>
     )
 
   return (
-    <section aria-labelledby={`${id}-nadpis`} data-rz="verzie" className="mt-10">
-      <h2 id={`${id}-nadpis`} className="text-lg font-bold">
-        Verzie
-      </h2>
-      <ul className="mt-3 border-b border-line" aria-labelledby={`${id}-nadpis`}>
-        {verzie.map((v) => {
-          const cisloPonuky = v.uzamknuta ? cislaPonuk.get(v.id) : null
-          return (
-            <li key={v.id} data-verzia={v.cislo} data-vydana={v.uzamknuta ? v.cislo : undefined} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-3">
-              <span className="min-w-0 flex-[1_1_260px]">
-                <span className="block font-semibold">
-                  {v.nazov}
-                  <span className="font-normal text-ink-2">
-                    {' · '}
-                    {v.stav}
-                    {cisloPonuky ? ` · ponuka ${cisloPonuky}` : ''}
-                    {v.otvorena ? ' · otvorená' : ''}
+    <section aria-labelledby={`${id}-nadpis`} data-rz="verzie" className="mt-8">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+        <h2 id={`${id}-nadpis`} className={NADPIS_CASTI}>
+          Verzie
+        </h2>
+        {upravy && posledna && (
+          <Button variant="secondary" disabled={pracuje} onClick={() => void nova()}>
+            <Icon name="plus" size={16} />
+            Vytvoriť novú verziu
+            <span className="font-medium text-ink-2">(kópia verzie {posledna.cislo})</span>
+          </Button>
+        )}
+      </div>
+      <Tabulka nazov="Verzie" className="mt-3">
+        <TabulkaHlavicka>
+          <TabulkaStlpec>Verzia</TabulkaStlpec>
+          <TabulkaStlpec className="hidden md:table-cell">Stav</TabulkaStlpec>
+          <TabulkaStlpec className="hidden lg:table-cell">Zmena</TabulkaStlpec>
+          <TabulkaStlpec cislo>
+            Suma <span className="max-md:sr-only">bez DPH</span>
+          </TabulkaStlpec>
+          <TabulkaStlpec>
+            <span className="sr-only">Akcie</span>
+          </TabulkaStlpec>
+        </TabulkaHlavicka>
+        <tbody>
+          {verzie.map((v) => {
+            const [kedy, kto] = v.kto.split(' · ')
+            return (
+              <TabulkaRiadok key={v.id} data-verzia={v.cislo} data-vydana={v.uzamknuta ? v.cislo : undefined} vybrany={v.otvorena}>
+                <TabulkaBunka>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[15px] font-bold">{v.nazov}</span>
+                    {v.otvorena && <Chip tone="accent">otvorená</Chip>}
                   </span>
-                </span>
-                <span className="block text-sm text-ink-2">{v.kto}</span>
-              </span>
-              <span className="ml-auto flex items-center gap-1">
-                <span className="font-semibold num">
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-ink-2 md:hidden">
+                    {v.stav}
+                  </span>
+                  <span className="block text-[13px] font-medium text-ink-2 lg:hidden">{v.kto}</span>
+                </TabulkaBunka>
+                <TabulkaBunka className="hidden md:table-cell">
+                  <Chip tone={TON_VERZIE[v.stav] ?? 'neutral'} data-rz="stav-verzie">
+                    {v.stav}
+                  </Chip>
+                </TabulkaBunka>
+                <TabulkaBunka className="hidden text-sm font-medium lg:table-cell">
+                  <span className="block whitespace-nowrap num">{kedy}</span>
+                  {kto && <span className="block text-[13px] text-ink-2">{kto}</span>}
+                </TabulkaBunka>
+                <TabulkaBunka cislo className="text-[15px] font-extrabold">
                   {eur(v.bezDph)}
                   <span className="sr-only"> bez DPH</span>
-                </span>
-                {v.uzamknuta && (
-                  <a href={adresaPdfVerzie(v.id)} aria-label={`PDF ponuky – ${v.nazov}`} className={buttonClass({ variant: 'quiet', size: 'tight', className: 'px-2' })}>
-                    <Icon name="sipkaDole" size={16} strokeWidth={2.2} />
-                    PDF
-                  </a>
-                )}
-                {!v.otvorena && !karta.archivovana && (
-                  <Button variant="quiet" size="tight" className="px-2" disabled={pracuje} onClick={() => void otvor(v)} aria-label={`Otvoriť verziu ${v.cislo}`}>
-                    Otvoriť
-                  </Button>
-                )}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+                </TabulkaBunka>
+                <TabulkaBunka className="w-px pl-1 text-right">
+                  {!v.otvorena && !karta.archivovana && (
+                    <Button variant="quiet" size="tight" className="px-2.5" disabled={pracuje} onClick={() => void otvor(v)} aria-label={`Otvoriť verziu ${v.cislo}`}>
+                      Otvoriť
+                    </Button>
+                  )}
+                </TabulkaBunka>
+              </TabulkaRiadok>
+            )
+          })}
+        </tbody>
+      </Tabulka>
       <RiadokStavu hlasenie={hlasenie} />
-      {upravy && posledna && (
-        <Button variant="secondary" className="mt-4" disabled={pracuje} onClick={() => void nova()}>
-          Vytvoriť novú verziu
-          <span className="font-normal text-ink-2">(kópia verzie {posledna.cislo})</span>
-        </Button>
-      )}
       {verzie.length >= 2 && vyber && (
-        <Rozbalenie nazov="Porovnať verzie" rz="porovnat-verzie" className="mt-4" triedaObsahu="px-1 pb-2">
-          <div role="group" aria-label="Porovnanie verzií" className="mt-2 flex flex-wrap items-end gap-3">
+        <Rozbalenie nazov="Porovnať verzie" rz="porovnat-verzie" className="mt-3" triedaObsahu="mt-1">
+          <div role="group" aria-label="Porovnanie verzií" className="flex flex-wrap items-end gap-3 rounded-card bg-card px-5 py-4 ramik">
             {vyberVerzie('a', 'Verzia')}
             {vyberVerzie('b', 'S verziou')}
             <Button variant="secondary" disabled={pracuje || vyber.a === vyber.b} onClick={() => void porovnaj()}>

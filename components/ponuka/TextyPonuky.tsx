@@ -34,14 +34,14 @@ function TextyKonfiguratora({ r, otvorene, onPrepni }: { r: RiadokObsahu; otvore
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === r.kod))
   if (!modul) return null
   return (
-    <li data-texty={r.kod} className="border-t border-line">
+    <li data-texty={r.kod} className="border-t border-line-2 px-3 py-1">
       <Rozbalenie
         nazov={oznacenieKonfiguratora(r)}
         popis={suhrnTextov(modul)}
         otvorene={otvorene}
         onPrepni={onPrepni}
         triedaTlacidla="py-2 text-[15px] text-ink"
-        triedaObsahu="grid gap-6 pb-6 pl-1 pt-2 md:pl-8"
+        triedaObsahu="grid gap-6 px-2 pb-5 pt-2 md:pl-8"
       >
         <PoznamkyKonfiguratora kod={r.kod} nazov={r.nazov} />
         <TerminKonfiguratora kod={r.kod} nazov={r.nazov} />
@@ -62,27 +62,27 @@ export function TextyPonuky({ texty, konfiguratory, admin, otvorene, onPrepni, o
   const uvod = texty?.uvod.trim() ?? ''
   const zaver = texty?.zaver.trim() ?? ''
   return (
-    <section aria-labelledby="texty-ponuky" data-rz="texty-ponuky" className="mt-4">
+    <section aria-labelledby="texty-ponuky" data-rz="texty-ponuky">
       <h2 id="texty-ponuky" className="sr-only">
         Texty ponuky
       </h2>
-      <Rozbalenie nazov="Texty ponuky – úvod, poznámky, termíny a platby" otvorene={otvorene} onPrepni={onPrepni} triedaObsahu="mt-2 rounded-card px-4 pb-1 pt-4 ramik md:px-5">
-        <section aria-labelledby="uvod-zaver" data-rz="uvod-zaver" className="pb-4">
-          <h3 id="uvod-zaver" className="text-[15px] font-semibold">
+      <Rozbalenie nazov="Texty ponuky – úvod, poznámky, termíny a platby" otvorene={otvorene} onPrepni={onPrepni} triedaObsahu="mt-1 rounded-card bg-card ramik">
+        <section aria-labelledby="uvod-zaver" data-rz="uvod-zaver" className="px-5 pb-3 pt-4">
+          <h3 id="uvod-zaver" className="text-[15px] font-extrabold">
             Úvod a záver ponuky
           </h3>
           {uvod || zaver ? (
-            <div className="mt-1 grid gap-2 text-[15px] text-ink-2">
+            <div className="mt-1 grid gap-2 text-[14px] text-ink-2">
               {uvod && <p className="whitespace-pre-line">{uvod}</p>}
               {zaver && <p className="whitespace-pre-line">{zaver}</p>}
             </div>
           ) : (
-            <p className="mt-1 text-[15px] text-ink-2">Úvod ani záver ponuky nie sú nastavené.</p>
+            <p className="mt-1 text-[14px] text-ink-2">Úvod ani záver ponuky nie sú nastavené.</p>
           )}
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="mt-1 text-[13px] font-medium text-ink-2">
             Sú spoločné pre všetky ponuky firmy.{' '}
             {admin ? (
-              <Link href={trasaSpravy('firma')} className="inline-flex min-h-11 items-center font-semibold text-accent underline-offset-2 hover:underline">
+              <Link href={trasaSpravy('firma')} className="inline-flex min-h-11 items-center font-bold text-accent-ink underline-offset-2 hover:underline">
                 Upraviť v Správe
               </Link>
             ) : (

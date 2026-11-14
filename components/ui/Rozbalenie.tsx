@@ -25,7 +25,7 @@ export type RozbalenieProps = {
 }
 
 /**
- * Tichý zbalený riadok (Koncept 3 §1 – „keď váhaš medzi ukázať a schovať za jeden klik, schovaj“): tlačidlo
+ * Tichý zbalený riadok (Vzhľad B: „Viac výmer a úpravy“, „Texty ponuky“, vypnuté konfigurátory): tlačidlo 14 px / 700
  * so šípkou a `aria-expanded`, pod ním obsah. Obsah je v DOM aj zbalený (`hidden`), aby `aria-controls` vždy
  * ukazovalo na existujúci prvok. Rozbalenie bez animácie (Koncept 3 §2 – povolené do 200 ms, tu netreba).
  *
@@ -51,14 +51,14 @@ export function Rozbalenie({ nazov, popis, children, otvorene, onPrepni, predvol
         aria-controls={`${id}-obsah`}
         onClick={prepni}
         className={cx(
-          'flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left font-semibold transition-colors duration-150 hover:bg-card-2',
-          triedaTlacidla ?? 'text-[15px] text-ink-2 hover:text-ink',
+          'flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left font-bold transition-colors duration-150 hover:bg-card-2',
+          triedaTlacidla ?? 'text-[14px] text-ink-2 hover:text-ink',
         )}
       >
-        <Icon name="chevron" size={16} strokeWidth={2.2} className={cx('shrink-0', otvorena ? '-rotate-90' : 'rotate-90')} />
+        <Icon name="chevron" size={16} strokeWidth={2.2} className={cx('shrink-0 transition-transform duration-200', otvorena ? '-rotate-90' : 'rotate-90')} />
         <span className="min-w-0 flex-1">
           {nazov}
-          {popis && <span className="block text-sm font-normal text-ink-2 sm:ml-2 sm:inline">{popis}</span>}
+          {popis && <span className="block text-sm font-medium text-ink-2 sm:ml-2 sm:inline">{popis}</span>}
         </span>
       </button>
       <div id={`${id}-obsah`} hidden={!otvorena} className={triedaObsahu}>

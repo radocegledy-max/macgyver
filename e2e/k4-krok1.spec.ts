@@ -1,7 +1,20 @@
 import { expect, test } from './priprava/test'
 import { odosliPoslednuVerziu } from './priprava/databaza'
 import { pockajNaHydrataciu } from './priprava/hydratacia'
-import { cakajNaUlozenie, nazovZakazky, otvorZakazku, prejdiNaKrok, prihlasenyAko, spodnaLista, upracZakazky, vratitZmenu, zalozZakazku, zalozZakazkuVUi } from './priprava/k4'
+import {
+  cakajNaUlozenie,
+  krokVPase,
+  nazovZakazky,
+  otvorZakazku,
+  prejdiNaKrok,
+  prihlasenyAko,
+  spodnaLista,
+  tlacidloHladat,
+  upracZakazky,
+  vratitZmenu,
+  zalozZakazku,
+  zalozZakazkuVUi,
+} from './priprava/k4'
 import {
   bezPretecenia,
   dlazdica,
@@ -16,16 +29,17 @@ import {
 } from './priprava/k4-kroky12'
 
 /**
- * Krok 1 zákazky – Konfigurátory (Koncept 3 §4.2): otázka, dlaždice v štyroch tichých skupinách, výber = zapnutie
- * konfigurátora (operácia, Vrátiť zmenu), potvrdenie pri konfigurátore s položkami, poradie a skrytie zo Správy, nová
- * zákazka, žiadny výber, Čitateľ, odoslaná verzia, klávesnica a 390 px. Zákazky z testu sa po ňom zmažú.
+ * Krok 1 zákazky – Konfigurátory (Vzhľad B §4.2, Koncept 3 §4.2): otázka, dlaždice v štyroch skupinách so štítkom
+ * skupiny, výber = zapnutie konfigurátora (operácia, Vrátiť zmenu), potvrdenie pri konfigurátore s položkami, poradie
+ * a skrytie zo Správy, nová zákazka, žiadny výber, Čitateľ, odoslaná verzia, klávesnica, mriežka (dlhé názvy najviac
+ * na dva riadky) a 390 px. Zákazky z testu sa po ňom zmažú.
  */
 
 const ZAKLAD = 'K4 krok 1'
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 
-test('otázka, štyri tiché skupiny, dlaždice s počtom položiek bez peňazí; lišta Zákazky · Vybrané · Ďalej na Výmery', async ({ page }, testInfo) => {
+test('otázka, štyri skupiny so štítkom, dlaždice s počtom položiek bez peňazí; lišta Zákazky · Vybrané · Ďalej: Výmery', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
   await expect(page).toHaveTitle('Konfigurátory – MacGuyver')
@@ -33,6 +47,9 @@ test('otázka, štyri tiché skupiny, dlaždice s počtom položiek bez peňazí
   await expect(k.getByRole('heading', { level: 1 })).toHaveText('Čo sa bude v tejto zákazke robiť?')
   await expect(k).toContainText('Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr.')
   await expect(k.getByRole('heading', { level: 2 })).toHaveText(['Stavebné práce a inštalácie', 'Povrchy, okná a dvere', 'Interiér a vybavenie', 'Réžia'])
+  // štítok skupiny 11 px / 800 verzálkami (Vzhľad B §2)
+  await expect(k.getByRole('heading', { level: 2 }).first()).toHaveCSS('font-size', '11px')
+  await expect(k.getByRole('heading', { level: 2 }).first()).toHaveCSS('text-transform', 'uppercase')
   // skupina má názov (region s nadpisom)
   await expect(k.getByRole('region', { name: 'Povrchy, okná a dvere' }).locator('[data-kod]')).toHaveCount(6)
   expect(await kodyDlazdic(page)).toHaveLength(18)
@@ -45,13 +62,14 @@ test('otázka, štyri tiché skupiny, dlaždice s počtom položiek bez peňazí
   await expect(k).not.toContainText('€')
   await expect(k.locator('a')).toHaveCount(0)
   await expect(k.locator('[data-g]')).toHaveCount(0)
-  expect(await dlazdica(page, 'Podlaha').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(243, 245, 255)')
+  // vybraná = plocha `vybrany` (#F5F5FF) a rámik 2 px akcentom (inset)
+  expect(await dlazdica(page, 'Podlaha').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(245, 245, 255)')
   expect(await dlazdica(page, 'Podlaha').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('inset')
 
   const s = spodnaLista(page)
   await expect(s.stav).toHaveText(/^Vybrané:\s18\skonfigurátorov$/)
   await expect(s.lista.getByRole('link', { name: 'Zákazky' })).toHaveAttribute('href', '/zakazky')
-  await expect(s.dalej).toHaveText('Ďalej')
+  await expect(s.dalej).toHaveText('Ďalej: Výmery')
   await expect(s.dalej).toHaveAttribute('href', '/vymery')
   await s.dalej.click()
   await expect(page).toHaveURL(/\/vymery$/)
@@ -86,8 +104,8 @@ test('klik iba vyberá a ruší výber (nenaviguje); počet v lište; Vrátiť z
   await page.reload()
   await pockajNaHydrataciu(page)
   expect(await vybraneDlazdice(page)).toEqual(['podlaha', 'okna', 'dvere'])
-  // Skladanie v páse krokov začína prvým vybraným konfigurátorom
-  await expect(page.getByRole('navigation', { name: 'Postup zákazky' }).getByRole('link', { name: /^Krok 3/ })).toHaveAttribute('href', '/modul/podlaha')
+  // Skladanie v krokoch zákazky začína prvým vybraným konfigurátorom
+  await expect(krokVPase(page, 3)).toHaveAttribute('href', '/modul/podlaha')
 })
 
 test('bez výberu: výzva v lište a Ďalej neaktívne (aj na Výmerách); po výbere vedie Ďalej ďalej', async ({ page }, testInfo) => {
@@ -250,8 +268,8 @@ test('klávesnica: dlaždice v poradí Tab s aria-pressed, Medzera a Enter prepn
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
   await nastavZapnuteModuly(id, ['stavba-praca'])
   await otvorZakazku(page, id)
-  // Tab z pásu krokov: ďalšia zastávka po kroku 4 je prvá dlaždica
-  await page.getByRole('navigation', { name: 'Postup zákazky' }).getByRole('link', { name: /^Krok 4/ }).focus()
+  // poradie Tab: panel → nástroje prvého riadku (Vrátiť zmenu, Hľadať) → prvá dlaždica
+  await tlacidloHladat(page).focus()
   await page.keyboard.press('Tab')
   await expect(dlazdica(page, 'Stavba – práca')).toBeFocused()
   await page.keyboard.press('ArrowRight')
@@ -273,6 +291,28 @@ test('klávesnica: dlaždice v poradí Tab s aria-pressed, Medzera a Enter prepn
   await page.waitForTimeout(700)
   await expect(page).toHaveURL(/\/$/)
   await cakajNaUlozenie(page)
+})
+
+test('mriežka: dlhé názvy nikdy na štyri riadky, „Drez…“ na dva; dlaždice v riadku rovnako vysoké', async ({ page }, testInfo) => {
+  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
+  await otvorZakazku(page, id)
+  // riadok názvu 14 px × 1,3 = 18,2 px
+  const vyskaNazvu = (kod: string) => dlazdicaPodlaKodu(page, kod).locator('span').first().evaluate((el) => el.getBoundingClientRect().height)
+  expect(await vyskaNazvu('baterie-sanita-obklad-dlazba-radiatory')).toBeLessThan(56)
+  expect(await vyskaNazvu('drez-bateria-a-vybavenie-kuchyne')).toBeLessThan(testInfo.project.name === 'mobil-390' ? 56 : 38)
+  // dlaždice v jednom riadku (rovnaký horný okraj) majú rovnakú výšku
+  const riadky = await krok1(page)
+    .locator('[data-kod]')
+    .evaluateAll((el) => {
+      const podlaY = new Map<number, Set<number>>()
+      for (const x of el) {
+        const r = x.getBoundingClientRect()
+        const y = Math.round(r.top + window.scrollY)
+        podlaY.set(y, (podlaY.get(y) ?? new Set()).add(Math.round(r.height)))
+      }
+      return [...podlaY.values()].map((v) => v.size)
+    })
+  expect(riadky.every((n) => n === 1)).toBe(true)
 })
 
 test('390 px: dve dlaždice v riadku, lišta bez vodorovného pretečenia', async ({ page }, testInfo) => {

@@ -5,13 +5,14 @@ import { DetailZakazky } from '@/components/zakazky/DetailZakazky'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { detailZakazky } from '@/lib/data/evidencia'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
+import { vydanePonuky } from '@/lib/pohlady/evidencia'
 
 export const metadata: Metadata = { title: 'Údaje zákazky' }
 
 /**
- * Údaje zákazky (Koncept 3 §4.6): klient a adresa, stav, verzie s vydanými ponukami a porovnaním, posledné zmeny
- * a archivácia – jeden stĺpec. Zákazku neaktivuje – „Otvoriť zákazku“ vedie na `/zakazky/[id]/otvorit`. Vedie sem názov
- * zákazky v hornej lište a „Údaje a verzie“ v Zákazkách. Neexistujúca zákazka (aj neplatné id) → 404. Funguje aj pre
+ * Údaje zákazky (Vzhľad B §4.6, Koncept 3 §4.6): boxy Klient a adresa a Stav, tabuľky Verzie (s porovnaním) a Vydané
+ * ponuky, posledné zmeny a archivácia. Zákazku neaktivuje – „Otvoriť zákazku“ vedie na `/zakazky/[id]/otvorit`. Vedie sem názov
+ * zákazky v bočnom paneli a „Údaje a verzie“ v Zákazkách. Neexistujúca zákazka (aj neplatné id) → 404. Funguje aj pre
  * archivovanú zákazku (obnovenie).
  */
 export default async function DetailZakazkyStranka({ params }: PageProps<'/zakazky/[id]'>) {
@@ -24,6 +25,7 @@ export default async function DetailZakazkyStranka({ params }: PageProps<'/zakaz
       <DetailZakazky
         zakazka={detail.zakazka}
         verzie={detail.verzie}
+        vydane={vydanePonuky(detail.verzie)}
         zmeny={detail.zmeny}
         aktivnaId={aktivny?.zakazka.id ?? null}
         aktivnaVerziaId={aktivny?.verzia.id ?? null}

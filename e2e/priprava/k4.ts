@@ -8,8 +8,13 @@ import { otvorStranku, pockajNaHydrataciu } from './hydratacia.ts'
 import { STAV_PRIHLASENIA, type RolaE2e } from './stav.ts'
 
 /**
- * Pomocníci E2E pre novú cestu Konceptu 3 (rám aplikácie, Zákazky, kroky zákazky). Testy novej cesty sú v
- * `e2e/k4-*.spec.ts`; každý po sebe upratuje dáta (`upracZakazky`).
+ * Pomocníci E2E pre rám Vzhľadu B (bočný panel, horná lišta so zásuvkou pod 1 024 px, prvý riadok obsahu, spodná
+ * lišta), Zákazky a kroky zákazky. Testy sú v `e2e/k4-*.spec.ts`; každý po sebe upratuje dáta (`upracZakazky`).
+ *
+ * Rám podľa šírky okna: od 1 024 px bočný panel (`bocnyPanel`), pod 1 024 px horná lišta s tenkým pásom krokov
+ * a zásuvkou s obsahom panela (`otvorPanel`). `hornaLista` (doterajšie meno) hľadá v celom ráme okrem obsahu – v paneli
+ * (na mobile v hornej lište a skrytom spodku panela) aj v nástrojoch prvého riadku obsahu (Asistent, Vrátiť zmenu,
+ * Hľadať). Stav rámu (`zakazka` / `mimo`) má `ram(page)`.
  *
  * ```ts
  * test.use(prihlasenyAko('admin'))
@@ -103,17 +108,112 @@ export function dialogNovejZakazky(page: Page): Locator {
   return page.getByRole('dialog', { name: 'Nová zákazka' })
 }
 
-/** Horná lišta (`data-stav` = `zakazka` / `mimo`). */
-export function hornaLista(page: Page): Locator {
-  return page.locator('[data-rz="horna-lista"]')
+// ---------------------------------------------------------------------------------------------------------------
+// Rám Vzhľadu B
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Okno užšie než 1 024 px – rám je horná lišta so zásuvkou (projekt `mobil-390`), inak bočný panel. */
+export function jeMobil(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 1440) < 1024
 }
 
-/** Pás krokov zákazky. */
+/** Obal rámu (`data-stav` = `zakazka` / `mimo`) – jeden prvok na stránke; obsahuje aj obsah obrazovky. */
+export function ram(page: Page): Locator {
+  return page.locator('[data-rz="ram"]')
+}
+
+/**
+ * Rám bez obsahu obrazovky (doterajšie meno z hornej lišty Konceptu 3): od 1 024 px bočný panel + nástroje prvého
+ * riadku obsahu (Asistent, Vrátiť zmenu, Hľadať); pod 1 024 px horná lišta (logo, názov zákazky, Ponuka, pás krokov),
+ * skrytý spodok panela (`zakazka-spolu` – text sa dá overiť, kliknúť nie) a nástroje prvého riadku. Zásuvka do neho
+ * nepatrí (`otvorPanel`). Na `data-stav` použi `ram(page)` – tento lokátor má viac prvkov.
+ */
+export function hornaLista(page: Page): Locator {
+  return jeMobil(page)
+    ? page.locator('[data-rz="horna-lista"], [data-rz="bocny-panel"]:not([data-zasuvka]) [data-rz="spodok-panela"], [data-rz="nastroje-ramu"]')
+    : page.locator('[data-rz="bocny-panel"]:not([data-zasuvka]), [data-rz="nastroje-ramu"]')
+}
+
+/** Bočný panel: od 1 024 px panel vľavo, pod 1 024 px obsah otvorenej zásuvky (otvor ju `otvorPanel`). */
+export function bocnyPanel(page: Page): Locator {
+  return jeMobil(page) ? page.locator('[data-rz="bocny-panel"][data-zasuvka]') : page.locator('[data-rz="bocny-panel"]:not([data-zasuvka])')
+}
+
+/** Zásuvka s obsahom panela pod 1 024 px (`dialog` „Ponuka“). */
+export function zasuvka(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Ponuka' })
+}
+
+/** Tlačidlo „Ponuka“ v hornej lište pod 1 024 px (otvorí zásuvku). */
+export function tlacidloPonuky(page: Page): Locator {
+  return page.locator('[data-rz="horna-lista"]').getByRole('button', { name: 'Ponuka', exact: true })
+}
+
+/** Panel na prácu: od 1 024 px rovno bočný panel, pod 1 024 px otvorí zásuvku a vráti jej panel. */
+export async function otvorPanel(page: Page): Promise<Locator> {
+  if (jeMobil(page)) {
+    await tlacidloPonuky(page).click()
+    await expect(zasuvka(page)).toBeVisible()
+  }
+  return bocnyPanel(page)
+}
+
+/** Zavrie zásuvku (Esc) – od 1 024 px nič nerobí. */
+export async function zavriPanel(page: Page): Promise<void> {
+  if (!jeMobil(page)) return
+  await page.keyboard.press('Escape')
+  await expect(zasuvka(page)).toHaveCount(0)
+}
+
+/** „Zákazka spolu“ v paneli (suma bez DPH a „bez DPH · N položiek“) – na mobile skrytý spodok panela (text sa overí). */
+export function zakazkaSpolu(page: Page): Locator {
+  return page.locator('[data-rz="bocny-panel"]:not([data-zasuvka]) [data-rz="zakazka-spolu"]')
+}
+
+/** Názov zákazky v ráme (odkaz na údaje zákazky): od 1 024 px v paneli, pod 1 024 px v hornej lište. */
+export function nazovZakazkyVRame(page: Page): Locator {
+  return page.locator(jeMobil(page) ? '[data-rz="horna-lista"] [data-rz="nazov-zakazky"]' : '[data-rz="bocny-panel"]:not([data-zasuvka]) [data-rz="nazov-zakazky"]')
+}
+
+/** Zapnutý konfigurátor v paneli pod krokom Skladanie (odkaz s číslom, názvom a sumou; `aria-current="page"` = otvorený). */
+export function konfiguratorVPaneli(panel: Locator, kod: string): Locator {
+  return panel.locator(`[data-konfigurator="${kod}"]`)
+}
+
+/** Tichý kontext v prvom riadku obsahu („Skladanie · konfigurátor 1 z 3“). */
+export function kontextObrazovky(page: Page): Locator {
+  return page.locator('[data-rz="kontext"]')
+}
+
+/** Nástroje rámu v prvom riadku obsahu (Asistent, Vrátiť zmenu, Hľadať). */
+export function nastrojeRamu(page: Page): Locator {
+  return page.locator('[data-rz="nastroje-ramu"]')
+}
+
+/** Tlačidlo „Asistent“ s počtom v prvom riadku obsahu (iba obrazovka, ktorá asistenta prihlásila). */
+export function tlacidloAsistenta(page: Page): Locator {
+  return nastrojeRamu(page).getByRole('button', { name: /^Asistent/ })
+}
+
+/** Tlačidlo „Hľadať“ (Ctrl K) v prvom riadku obsahu. */
+export function tlacidloHladat(page: Page): Locator {
+  return nastrojeRamu(page).getByRole('button', { name: 'Hľadať' })
+}
+
+/** Navigácia mimo zákazky v paneli (Zákazky, Správa a obrazovky Správy). */
+export function hlavnaNavigacia(panel: Locator): Locator {
+  return panel.getByRole('navigation', { name: 'Hlavná navigácia' })
+}
+
+/**
+ * Kroky zákazky: od 1 024 px zvislé kroky v bočnom paneli, pod 1 024 px tenký pás pod hornou lištou (ten istý prístupný
+ * názov „Postup zákazky“; s otvorenou zásuvkou sú dva – vtedy hľadaj v `otvorPanel`).
+ */
 export function pasKrokov(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Postup zákazky' })
 }
 
-/** Odkaz kroku v páse krokov (prístupný názov „Krok N: Názov“). */
+/** Odkaz kroku (prístupný názov „Krok N: Názov …“, `data-stav` = `hotovy` / `aktualny` / `dalsi`). */
 export function krokVPase(page: Page, cislo: CisloKrokuE2e): Locator {
   return pasKrokov(page).getByRole('link', { name: new RegExp(`^Krok ${cislo}: ${KROKY_ZAKAZKY[cislo]}`) })
 }
@@ -124,26 +224,38 @@ export async function prejdiNaKrok(page: Page, cislo: CisloKrokuE2e): Promise<vo
   await expect(krokVPase(page, cislo)).toHaveAttribute('aria-current', 'step')
 }
 
-/** Spodná lišta krokov a jej časti (Späť, stav, hlavné tlačidlo). */
+/** Spodná lišta krokov a jej časti (stav vľavo; Späť a hlavné tlačidlo „Ďalej: …“ vpravo). */
 export function spodnaLista(page: Page) {
   const lista = page.locator('[data-rz="spodna-lista"]')
   return {
     lista,
     spat: lista.getByRole('link', { name: /Späť/ }).or(lista.getByRole('button', { name: /Späť/ })),
     stav: lista.locator('[data-rz="stav-listy"]'),
-    /** hlavné tlačidlo – posledný čin lišty („Ďalej“, „Ďalší konfigurátor“, „Na ponuku“) */
+    /** hlavné tlačidlo – posledný čin lišty („Ďalej“, „Ďalej: Výmery“, „Ďalej: Ponuka“) */
     dalej: lista.locator('a, button').last(),
   }
 }
 
-/** Tlačidlo „Vrátiť zmenu“ v hornej lište (v zákazke). */
+/** Tlačidlo „Vrátiť zmenu“ v prvom riadku obsahu (v zákazke). */
 export function vratitZmenu(page: Page): Locator {
-  return hornaLista(page).getByRole('button', { name: 'Vrátiť zmenu' })
+  return nastrojeRamu(page).getByRole('button', { name: 'Vrátiť zmenu' })
 }
 
-/** Ponuka účtu v hornej lište (mimo zákazky) – tlačidlo s menom; položky sú `menuitem` / `menuitemcheckbox`. */
+/**
+ * Tlačidlo ponuky účtu na spodku bočného panela („Účet – meno“); položky sú `menuitem` / `menuitemcheckbox`. Pod
+ * 1 024 px je v zásuvke – najprv `otvorPanel` (alebo `otvorPonukuUctu`).
+ */
 export function ponukaUctu(page: Page): Locator {
-  return hornaLista(page).getByRole('button', { name: /^Účet – / })
+  return bocnyPanel(page).getByRole('button', { name: /^Účet – / })
+}
+
+/** Otvorí ponuku účtu (pod 1 024 px najprv zásuvku) a vráti ju (`menu`). */
+export async function otvorPonukuUctu(page: Page): Promise<Locator> {
+  await otvorPanel(page)
+  await ponukaUctu(page).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  return menu
 }
 
 /**
@@ -154,9 +266,22 @@ export async function cakajNaUlozenie(page: Page, timeout = 20_000): Promise<voi
   await expect(page.locator('[data-rz="ukladanie-ramu"]')).toHaveAttribute('data-stav', /^(ulozene|zamknute|stara|iba-citanie)$/, { timeout })
 }
 
-/** Riadok zákazky v zozname Zákaziek podľa názvu. */
+/** Tabuľka Zákaziek. */
+export function tabulkaZakaziek(page: Page): Locator {
+  return page.getByRole('table', { name: 'Zákazky' })
+}
+
+/** Riadky zákaziek v tabuľke (bez hlavičky). */
+export function riadkyZakaziek(page: Page): Locator {
+  return tabulkaZakaziek(page).locator('tbody').getByRole('row')
+}
+
+/**
+ * Riadok zákazky v tabuľke Zákaziek podľa názvu (`data-zakazka`, `data-stav`); čin riadku je tlačidlo s názvom
+ * („VZOR – s klimatizáciami 2026-001“), štítok stavu `[data-rz="stav-zakazky"]`, číslo · klient `[data-rz="popis-zakazky"]`.
+ */
 export function riadokZakazky(page: Page, nazov: string): Locator {
-  return page.getByRole('list', { name: 'Zákazky' }).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^${nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }) })
+  return riadkyZakaziek(page).filter({ has: page.getByRole('button', { name: new RegExp(`^${nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }) })
 }
 
 /** Otvorí ponuku ⋯ riadku zákazky a vráti ju (`menu`). */

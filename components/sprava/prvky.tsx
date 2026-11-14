@@ -1,21 +1,45 @@
 import { useId, type FormEventHandler, type HTMLAttributes, type ReactNode } from 'react'
-import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
-import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
+import { PataFormulara, type PataFormularaProps } from '@/components/ui/PataFormulara'
+import { BoxTabulky as BoxTabulkyB, TABULKA as TABULKA_B } from '@/components/ui/Tabulka'
+import { TichyBlok } from '@/components/ui/TichyBlok'
+import { Zaskrtnutie as ZaskrtnutieB } from '@/components/ui/Zaskrtnutie'
 
 /**
- * Spoločné prvky obrazoviek Správy v pokojnom vzhľade Konceptu 3 (§2, §4.7): časť stránky s nadpisom (dlhé formuláre
- * sa delia nadpismi častí, nie kartami), tabuľka (hlavička malým sivým textom, riadky s linkou, široká tabuľka sa
- * posúva vo vlastnom boxe), zaškrtávacie pole s vetou, pätka formulára (Uložiť · Neuložené zmeny · stav) a tichý
- * prázdny stav. Polia sú `Pole`, `VyberPola`, `TextovePole` z components/ui.
+ * Spoločné prvky obrazoviek Správy vo Vzhľade B (§2, §4.7 – ten istý systém ako predloha skladania). `TABULKA`,
+ * `BoxTabulky` a `Zaskrtnutie` sú tenké obaly prvkov z `components/ui` (Tabulka, Zaskrtnutie) s doterajším API Správy –
+ * vzhľad je jeden v celej aplikácii. Časť stránky
+ * s nadpisom 18 px / 800, tabuľka v boxe (biela plocha, rámik 1 px, polomer 12 px, hlavička `hlavicka` so štítkami
+ * 11 px / 800 verzálkami, riadky s oddeľovačom `line-2`, čísla vpravo; široká tabuľka sa posúva vo vlastnom boxe),
+ * formulár v boxe so štítkami nad poľami a pätkou (Uložiť · Neuložené zmeny · stav), zaškrtnutie s vetou a prázdny
+ * stav ako tichý box (`TichyBlok`). Polia sú `Pole`, `VyberPola`, `TextovePole` z components/ui.
+ *
+ * ```tsx
+ * <CastSpravy nadpis="Spoločné prirážky a DPH" popis="Platia pre nové zákazky.">
+ *   <FormularSpravy onSubmit={…} aria-label="…">
+ *     <div className="grid gap-5 sm:grid-cols-3">…polia…</div>
+ *     <PataFormulara tlacidlo="Uložiť" hlasenie={h} zmenene={z} />
+ *   </FormularSpravy>
+ * </CastSpravy>
+ * <BoxTabulky nazov="Tabuľka dodávateľov" minSirka={720} pata={<…stránkovanie…/>}>
+ *   <table className={TABULKA.tabulka}>
+ *     <thead><tr><th scope="col" className={TABULKA.hlavicka}>Dodávateľ</th>…</tr></thead>
+ *     <tbody><tr className={TABULKA.riadok}><td className={TABULKA.bunka}>…</td></tr></tbody>
+ *   </table>
+ * </BoxTabulky>
+ * ```
  */
 
 // ---------------------------------------------------------------------------------------------------------------
 // Časť stránky
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Nadpis časti stránky (18 px / 800 – o stupeň pod nadpisom obrazovky 30 px) – `components/ui/Nadpisy`. */
+export { NADPIS_CASTI }
+
 export type CastSpravyProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
-  /** nadpis časti (h2, 18 px / 700) */
+  /** nadpis časti (h2, 18 px / 800) */
   nadpis: ReactNode
   /** jedna veta pod nadpisom */
   popis?: ReactNode
@@ -27,24 +51,24 @@ export type CastSpravyProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
 }
 
 /**
- * Časť stránky Správy: nadpis (18 px / 700), voliteľná veta a obsah. Časti za sebou oddeľuje medzera 40 px (prvá
- * bez nej) – žiadna karta okolo.
+ * Časť stránky Správy: nadpis (18 px / 800), voliteľná veta a obsah – box formulára (`FormularSpravy`), tabuľky
+ * (`BoxTabulky`) alebo tichý box (`TichyBlok`). Časti za sebou oddeľuje medzera 32 px (prvá bez nej) – ako stĺpce nastavení (`gap-y-8`).
  */
 export function CastSpravy({ nadpis, popis, akcie, uroven = 2, children, className, ...rest }: CastSpravyProps) {
   const id = useId()
   const Nadpis = uroven === 2 ? 'h2' : 'h3'
   return (
-    <section aria-labelledby={`${id}-n`} className={cx('mt-10 scroll-mt-24 first:mt-0', className)} {...rest}>
+    <section aria-labelledby={`${id}-n`} className={cx('mt-8 scroll-mt-24 first:mt-0', className)} {...rest}>
       <div className={cx(akcie !== undefined && 'flex flex-wrap items-end justify-between gap-x-6 gap-y-3')}>
-        <div className="min-w-0 max-w-2xl">
-          <Nadpis id={`${id}-n`} className="text-lg font-bold leading-7 text-ink">
+        <div className="min-w-0 max-w-3xl">
+          <Nadpis id={`${id}-n`} className={NADPIS_CASTI}>
             {nadpis}
           </Nadpis>
-          {popis && <p className="mt-1 text-sm text-ink-2">{popis}</p>}
+          {popis && <p className="mt-1 text-[13px] font-medium text-ink-2">{popis}</p>}
         </div>
         {akcie !== undefined && <div className="flex flex-wrap items-center gap-2">{akcie}</div>}
       </div>
-      {children !== undefined && <div className="mt-4">{children}</div>}
+      {children !== undefined && <div className="mt-3.5">{children}</div>}
     </section>
   )
 }
@@ -53,35 +77,63 @@ export function CastSpravy({ nadpis, popis, akcie, uroven = 2, children, classNa
 // Tabuľka
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Triedy tabuliek Správy: hlavička malým sivým textom, riadky s linkou nad sebou, linka pod poslednou. */
+/**
+ * Triedy tabuliek Správy (`<table>` v `BoxTabulky`) – `TABULKA` z `components/ui/Tabulka` (predloha) pre bunky
+ * `<th>` / `<td>` (štítok stĺpca s odsadením ako `TabulkaStlpec`, bunka ako `TabulkaBunka`): hlavička
+ * `hlavicka` so štítkami 11 px / 800 verzálkami a linkou pod sebou, riadky s oddeľovačom `line-2`, bunky 16 / 20 px
+ * od okraja boxu, čísla vpravo tabulárnymi číslicami. Stĺpec čísel dostane v hlavičke aj v bunke `text-right`.
+ */
 export const TABULKA = {
-  /** `<table>` */
-  tabulka: 'w-full border-collapse border-b border-line text-left text-[15px]',
+  /** `<table>` (zarovnanie vľavo dedia aj štítky stĺpcov) */
+  tabulka: 'w-full border-collapse text-left text-base',
   /** `<th scope="col">` v hlavičke */
-  hlavicka: 'px-3 pb-2 align-bottom text-[13px] font-medium text-ink-2 first:pl-1 last:pr-1',
-  /** riadok tela */
-  riadok: 'border-t border-line',
+  hlavicka: cx(TABULKA_B.hlavicka, 'whitespace-nowrap px-4 py-2.5 align-middle font-extrabold first:pl-5 last:pr-5'),
+  /** riadok tela (oddeľovač nad ním, prvý v `tbody` bez neho) */
+  riadok: TABULKA_B.riadok,
   /** bunka tela */
-  bunka: 'px-3 py-3 align-middle first:pl-1 last:pr-1',
-  /** číselná bunka (zarovnaná vpravo, tabulárne číslice) */
-  cislo: 'text-right num',
+  bunka: TABULKA_B.bunka,
+  /** bunka s ovládacím prvkom 44 px (pole v riadku, čin riadku) – to isté ako `bunka` (riadok 64 px ako predloha) */
+  bunkaOvladaca: TABULKA_B.bunka,
+  /** číselná bunka (vpravo, tabulárne číslice, bez zalomenia) */
+  cislo: TABULKA_B.cislo,
+  /** vybraný (označený) riadok – plocha `vybrany` */
+  vybrany: TABULKA_B.vybrany,
+  /** celý riadok je čin (otvorí panel) – plocha pri prejdení myšou; čin riadku má `RIADOK_CIN` (components/ui/Tabulka) */
+  aktivny: cx(TABULKA_B.aktivny, 'relative'),
+  /** podfarbený riadok skupiny (konfigurátor · sekcia) cez celú šírku tabuľky – linka `line` nad ním */
+  skupina: 'border-t border-line bg-hlavicka text-left',
 } as const
 
 export type BoxTabulkyProps = HTMLAttributes<HTMLDivElement> & {
-  /** prístupný názov posuvnej oblasti (napr. „Položky cenníka“) */
+  /** prístupný názov posuvnej oblasti (napr. „Tabuľka položiek cenníka“) */
   nazov: string
   children: ReactNode
+  /** najmenšia šírka obsahu – pod ňou sa tabuľka posúva vo vlastnom boxe (px) */
+  minSirka?: number
+  /** pätka boxu pod tabuľkou (stránkovanie, tiché činy) – neposúva sa s tabuľkou */
+  pata?: ReactNode
 }
 
 /**
- * Box širokej tabuľky: posúva sa vodorovne sám (stránka nepretečie), dá sa naň dostať klávesom Tab a posúvať šípkami
- * (WCAG 2.1.1), má prístupný názov. Je `relative`, aby texty `sr-only` (absolútne) v bunkách nerozťahovali stránku.
+ * Box tabuľky Správy = `BoxTabulky` z components/ui (predloha `.box`: biela plocha, rámik 1 px, polomer 12 px,
+ * vodorovný posun vo vlastnom boxe, `pata` pod tabuľkou) s posuvnou oblasťou ako zastávkou klávesu Tab s názvom
+ * (`zastavka` = `nazov`, `role="region"`, WCAG 2.1.1). Pri focuse oblasti dostane obrys celý box (vnútri by ho orezal
+ * polomer). Box je `relative` – texty `sr-only` (absolútne) v bunkách stránku nerozťahujú.
  */
-export function BoxTabulky({ nazov, children, className, ...rest }: BoxTabulkyProps) {
+export function BoxTabulky({ nazov, children, minSirka, pata, className, ...rest }: BoxTabulkyProps) {
   return (
-    <div role="region" aria-label={nazov} tabIndex={0} className={cx('relative -mx-1 overflow-x-auto px-1 focus-visible:outline-offset-0', className)} {...rest}>
+    <BoxTabulkyB
+      zastavka={nazov}
+      minSirka={minSirka}
+      pata={pata}
+      className={cx(
+        'relative has-[>[role=region]:focus-visible]:outline-2 has-[>[role=region]:focus-visible]:outline-offset-2 has-[>[role=region]:focus-visible]:outline-focus',
+        className,
+      )}
+      {...rest}
+    >
       {children}
-    </div>
+    </BoxTabulkyB>
   )
 }
 
@@ -100,28 +152,32 @@ export type ZaskrtnutieProps = {
   rz?: string
 }
 
-/** Zaškrtávacie pole s popisom a tichou vetou pod ním (cieľ dotyku 44 px). */
+/**
+ * Zaškrtnutie s viditeľným popisom 14 px / 700 a tichou vetou pod ním: `Zaskrtnutie` z components/ui (22 px, cieľ
+ * dotyku 44 px) a vedľa neho štítok (`label for` – klik naň prepne, je to prístupný názov) s vetou ako
+ * `aria-describedby`. Štvorec stojí na ľavej línii polí formulára.
+ */
 export function Zaskrtnutie({ popis, napoveda, checked, onChange, disabled, className, rz }: ZaskrtnutieProps) {
   const id = useId()
   return (
-    <div className={cx('flex gap-3', className)} data-rz={rz}>
-      <span className="grid size-11 shrink-0 place-items-center">
-        <input
-          id={id}
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.currentTarget.checked)}
-          aria-describedby={napoveda ? `${id}-n` : undefined}
-          className="size-5 accent-accent disabled:opacity-50"
-        />
-      </span>
+    <div className={cx('flex gap-1.5', className)} data-rz={rz}>
+      <ZaskrtnutieB
+        id={id}
+        // prístupný názov dáva viditeľný štítok (aria-labelledby má prednosť pred aria-label)
+        popis={typeof popis === 'string' ? popis : ''}
+        aria-labelledby={`${id}-l`}
+        aria-describedby={napoveda ? `${id}-n` : undefined}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.currentTarget.checked)}
+        className="-ml-[11px]"
+      />
       <span className="min-w-0 py-2.5">
-        <label htmlFor={id} className="block text-[15px] font-semibold leading-6 text-ink">
+        <label id={`${id}-l`} htmlFor={id} className="block text-base font-bold leading-6 text-ink">
           {popis}
         </label>
         {napoveda && (
-          <span id={`${id}-n`} className="mt-0.5 block text-sm text-ink-2">
+          <span id={`${id}-n`} className="mt-0.5 block text-[13px] font-medium text-ink-2">
             {napoveda}
           </span>
         )}
@@ -130,48 +186,25 @@ export function Zaskrtnutie({ popis, napoveda, checked, onChange, disabled, clas
   )
 }
 
-export type PataFormularaProps = {
-  /** text hlavného tlačidla (Uložiť …) */
-  tlacidlo: ReactNode
-  hlasenie: Hlasenie | null
-  /** formulár má neuložené zmeny */
-  zmenene?: boolean
-  /** ďalšie tlačidlá vedľa (Vrátiť, Zrušiť) */
-  dalsie?: ReactNode
-  /** vzhľad tlačidla – v Správe najčastejšie vedľajšie (hlavné čierne je jedno na obrazovke) */
-  variant?: 'primary' | 'secondary'
-}
-
-/** Pätka formulára: Uložiť, „Neuložené zmeny“ a riadok stavu. Tlačidlo počas ukladania nereaguje. */
-export function PataFormulara({ tlacidlo, hlasenie, zmenene = false, dalsie, variant = 'primary' }: PataFormularaProps) {
-  const pracuje = hlasenie?.druh === 'pracuje'
-  return (
-    <>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={variant} size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-          {tlacidlo}
-        </Button>
-        {dalsie}
-        {zmenene && (
-          <span className="text-sm font-medium text-warn-ink" data-rz="neulozene">
-            Neuložené zmeny
-          </span>
-        )}
-      </div>
-      <RiadokStavu hlasenie={hlasenie} />
-    </>
-  )
-}
+/** Pätka formulára (Uložiť · Neuložené zmeny · stav) – jedna v celej aplikácii: `components/ui/PataFormulara`. */
+export { PataFormulara, type PataFormularaProps }
 
 export type FormularSpravyProps = Omit<HTMLAttributes<HTMLFormElement>, 'onSubmit'> & {
   onSubmit: FormEventHandler<HTMLFormElement>
   children: ReactNode
 }
 
-/** Formulár Správy v jednom stĺpci (najviac 640 px), bez natívnej validácie (hlášky pri poliach). */
+/** Pätka formulára (`PataFormulara`) ako pätka boxu: cez celú šírku boxu (záporný okraj ruší odsadenie boxu). */
+const PATA_V_BOXE = '[&>[data-pata-formulara]]:-mx-5 [&>[data-pata-formulara]]:-mb-5 [&>[data-pata-formulara]]:mt-5'
+
+/**
+ * Formulár Správy v boxe (biela plocha, rámik 1 px, polomer 12 px, odsadenie 20 px ako telo boxu `TeloBoxu`
+ * a bunky tabuliek; najviac 768 px), štítky nad poľami, bez natívnej validácie (hlášky pri poliach). `PataFormulara`
+ * ako posledné dieťa je pätka boxu.
+ */
 export function FormularSpravy({ className, children, ...rest }: FormularSpravyProps) {
   return (
-    <form noValidate className={cx('max-w-2xl', className)} {...rest}>
+    <form noValidate className={cx('max-w-3xl rounded-card bg-card p-5 ramik', PATA_V_BOXE, className)} {...rest}>
       {children}
     </form>
   )
@@ -181,13 +214,13 @@ export function FormularSpravy({ className, children, ...rest }: FormularSpravyP
 // Prázdny stav
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Tichý prázdny stav: veta (a voliteľne čin) na ploche `card-2`. */
+/** Prázdny stav ako tichý box (`TichyBlok`): tučná veta, tichý text a voliteľne činy. */
 export function PrazdnySpravy({ nadpis, text, children, className, rz }: { nadpis?: ReactNode; text?: ReactNode; children?: ReactNode; className?: string; rz?: string }) {
   return (
-    <div role="status" className={cx('rounded-card bg-card-2 px-[18px] py-4', className)} data-rz={rz}>
-      {nadpis && <p className="font-semibold text-ink">{nadpis}</p>}
-      {text && <p className={cx('text-sm text-ink-2', nadpis ? 'mt-1' : undefined)}>{text}</p>}
-      {children && <div className="mt-3 flex flex-wrap gap-2">{children}</div>}
-    </div>
+    <TichyBlok role="status" className={className} data-rz={rz}>
+      {nadpis && <p className="font-extrabold text-ink">{nadpis}</p>}
+      {text && <p className={cx('text-[13px] font-medium text-ink-2', nadpis ? 'mt-1' : undefined)}>{text}</p>}
+      {children && <div className="mt-4 flex flex-wrap gap-2">{children}</div>}
+    </TichyBlok>
   )
 }

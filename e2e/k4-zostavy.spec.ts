@@ -1,14 +1,16 @@
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
 import {
+  aktivnaZalozka,
   dialog,
-  kartaPolozky,
   mnozstvo,
   nadpisKroku,
   nechajZapnute,
   otvorPonukuKroku,
+  otvorSekciu,
   otvorSkladanie,
-  riadokPostupu,
+  pridat,
+  riadokPolozky,
   SANITA,
   upracCennik,
   zalozPolozkuCennika,
@@ -17,8 +19,9 @@ import {
 import { rozpocetZakazky } from './priprava/plan'
 
 /**
- * Zostavy v skladaní (Koncept 3 §4.4): tichý blok „Hotová zostava: …“ iba v kroku, kde má zostava položku, panel zostavy v dialógu – výber, počet, alternatívy, chýbajúca výmera doplnená v paneli –, jedna
- * dávka a jedno Vrátiť zmenu, zostavy mimo kroku v prehľade krokov a „Uložiť výber ako zostavu“ z ponuky ⋯.
+ * Zostavy v skladaní (Vzhľad B §4.4): box „Hotová zostava · …“ s „Pridať zostavu“ iba v sekcii, kde má zostava položku
+ * (zostava inej sekcie je v jej záložke), panel zostavy v dialógu – riadky ako tabuľka, výber, počet, alternatívy,
+ * chýbajúca výmera doplnená v paneli –, jedna dávka a jedno Vrátiť zmenu a „Uložiť výber ako zostavu“ z ponuky ⋯.
  * Testovacie zostavy a položky cenníka (predpona „E2E Zostavy K4“) a zákazky sa po teste zmažú.
  */
 
@@ -51,26 +54,26 @@ test.afterAll(async () => {
 const WC = 'WC závesné – komplet'
 const UMYVADLO = 'Umývadlo s podomietkovou batériou'
 
-test('zostava v kroku: blok iba v kroku s jej položkou (aj v prázdnom konfigurátore), panel s počtom, jedna dávka a jedno Vrátiť zmenu; ostatné v prehľade', async ({ page }, testInfo) => {
+test('zostava v sekcii: box iba v sekcii s jej položkou (aj v prázdnom konfigurátore), panel s počtom, jedna dávka a jedno Vrátiť zmenu; zostava inej sekcie v jej záložke', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
   await nechajZapnute(id, [SANITA])
   await otvorZakazku(page, id)
   await otvorSkladanie(page, SANITA)
   const blok = page.locator('[data-rz="zostavy-kroku"]')
-  // prázdny konfigurátor, prvý krok (Dlažba / Obklad): žiadna zostava tu nemá položku – blok nie je
-  await expect(nadpisKroku(page)).toHaveText('Dlažba / Obklad – čo pôjde do ponuky?')
+  // prázdny konfigurátor, prvá sekcia (Dlažba / Obklad): žiadna zostava tu nemá položku – box nie je
+  await expect(aktivnaZalozka(page)).toHaveText('Dlažba / Obklad')
   await expect(blok).toHaveCount(0)
-  // krok bez položky zostáv: blok nie je
+  // sekcia bez položky zostáv: box nie je
   await otvorSkladanie(page, SANITA, 3)
   await expect(blok).toHaveCount(0)
-  // krok WC: iba zostava s položkou v ňom
+  // sekcia WC: iba zostava s položkou v nej
   await otvorSkladanie(page, SANITA, 5)
   await expect(blok.locator('[data-zostava]')).toHaveCount(1)
-  await expect(blok).toContainText(`Hotová zostava: ${WC}`)
-  const otvor = blok.getByRole('button', { name: `Pridať celú zostavu ${WC}` })
+  await expect(blok).toContainText(`Hotová zostava · ${WC}`)
+  const otvor = blok.getByRole('button', { name: `Pridať zostavu ${WC}` })
   await otvor.click()
-  const panel = dialog(page, `Hotová zostava: ${WC}`)
+  const panel = dialog(page, `Hotová zostava · ${WC}`)
   await expect(panel).toBeVisible()
   await expect(panel.locator('[data-riadok-zostavy]')).toHaveCount(5)
   for (const c of await panel.locator('[data-riadok-zostavy] input[type="checkbox"]').all()) await expect(c).toBeChecked()
@@ -80,24 +83,23 @@ test('zostava v kroku: blok iba v kroku s jej položkou (aj v prázdnom konfigur
   await panel.getByRole('button', { name: 'Pridať do ponuky (5 položiek)' }).click()
   await expect(panel).toHaveCount(0)
   await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText(`Pridaná zostava „${WC}“ (2×) – 5 položiek.`)
-  await expect(mnozstvo(kartaPolozky(page, 'Závesné WC'))).toHaveValue('2')
-  await expect(spodnaLista(page).stav).toContainText(obsahuje('· 5 položiek'))
+  await expect(mnozstvo(riadokPolozky(page, 'Závesné WC'))).toHaveValue('2')
+  await expect(spodnaLista(page).stav).toContainText(obsahuje('5 položiek ·'))
   await cakajNaUlozenie(page)
   expect((await rozpocetZakazky(id)).moduly.find((m) => m.kod === SANITA)?.polozky).toHaveLength(5)
 
   // jedno Vrátiť zmenu vráti celú zostavu
   await nadpisKroku(page).click()
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(kartaPolozky(page, 'Závesné WC').getByRole('button', { name: 'Pridať Závesné WC' })).toBeVisible()
-  await expect(spodnaLista(page).stav).toContainText(obsahuje('· 0 položiek'))
+  await expect(pridat(riadokPolozky(page, 'Závesné WC'))).toBeVisible()
+  await expect(spodnaLista(page).stav).toContainText(obsahuje('0 položiek ·'))
 
-  // zostava, ktorá v kroku nie je, sa otvorí z prehľadu krokov
-  await riadokPostupu(page).click()
-  const prehlad = page.locator('[data-rz="prehlad-krokov"]')
-  await prehlad.getByRole('list', { name: 'Zostavy konfigurátora' }).getByRole('button', { name: new RegExp(`Hotová zostava: ${UMYVADLO}`) }).click()
-  await expect(dialog(page, `Hotová zostava: ${UMYVADLO}`)).toBeVisible()
+  // zostava inej sekcie je v jej záložke (Umývadlá / Batérie)
+  await otvorSekciu(page, 'Umývadlá / Batérie')
+  await blok.getByRole('button', { name: `Pridať zostavu ${UMYVADLO}` }).click()
+  await expect(dialog(page, `Hotová zostava · ${UMYVADLO}`)).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(dialog(page, `Hotová zostava: ${UMYVADLO}`)).toHaveCount(0)
+  await expect(dialog(page, `Hotová zostava · ${UMYVADLO}`)).toHaveCount(0)
   await cakajNaUlozenie(page)
 })
 
@@ -126,12 +128,11 @@ test('panel zostavy: chýbajúca výmera doplnená v paneli, alternatívy „vyb
   await nechajZapnute(id, ['calunenie'])
   await otvorZakazku(page, id)
   await otvorSkladanie(page, 'calunenie')
-  // krok so sekciou zostavy (sekcia mimo šablóny je ďalším krokom)
-  await riadokPostupu(page).click()
-  await page.locator('[data-rz="prehlad-krokov"]').getByRole('button', { name: new RegExp(sekcia) }).click()
-  await expect(nadpisKroku(page)).toHaveText(`${sekcia} – čo pôjde do ponuky?`)
-  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: `Pridať celú zostavu ${nazovZostavy}` }).click()
-  const panel = dialog(page, `Hotová zostava: ${nazovZostavy}`)
+  // sekcia zostavy (sekcia mimo šablóny je ďalšou záložkou)
+  await otvorSekciu(page, sekcia)
+  await expect(nadpisKroku(page)).toHaveText(`Čalúnenie – ${sekcia}`)
+  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: `Pridať zostavu ${nazovZostavy}` }).click()
+  const panel = dialog(page, `Hotová zostava · ${nazovZostavy}`)
   await expect(panel).toBeVisible()
   // výmera, ktorú zákazka nemá: pole v paneli (focus naň)
   const vymery = panel.locator('[data-rz="chybajuce-vymery"]')
@@ -148,11 +149,11 @@ test('panel zostavy: chýbajúca výmera doplnená v paneli, alternatívy „vyb
   await expect(panel.getByRole('checkbox', { name: nazvy.e })).not.toBeChecked()
   await panel.getByRole('button', { name: 'Pridať do ponuky (3 položky)' }).click()
   await expect(panel).toHaveCount(0)
-  await expect(kartaPolozky(page, nazvy.a)).toContainText('z výmery')
-  await expect(mnozstvo(kartaPolozky(page, nazvy.b))).toHaveValue('2')
-  await expect(mnozstvo(kartaPolozky(page, nazvy.d))).toHaveValue('1')
-  await expect(kartaPolozky(page, nazvy.c).getByRole('button', { name: `Pridať ${nazvy.c}` })).toBeVisible()
-  await expect(kartaPolozky(page, nazvy.e).getByRole('button', { name: `Pridať ${nazvy.e}` })).toBeVisible()
+  await expect(riadokPolozky(page, nazvy.a).locator('[data-rz="z-vymery"][data-naviazana]')).toHaveText('z výmery')
+  await expect(mnozstvo(riadokPolozky(page, nazvy.b))).toHaveValue('2')
+  await expect(mnozstvo(riadokPolozky(page, nazvy.d))).toHaveValue('1')
+  await expect(pridat(riadokPolozky(page, nazvy.c))).toBeVisible()
+  await expect(pridat(riadokPolozky(page, nazvy.e))).toBeVisible()
   await cakajNaUlozenie(page)
   const r = await rozpocetZakazky(id)
   expect(Number(r.vymery.find((v) => v.kod === 'steny')?.hodnota)).toBe(30)
@@ -164,7 +165,7 @@ test('Uložiť výber ako zostavu (ponuka ⋯): položka mimo cenníka sa vynech
   await nechajZapnute(id, [SANITA])
   await otvorZakazku(page, id)
   await otvorSkladanie(page, SANITA)
-  for (const n of ['Dlažba', 'Silikón']) await kartaPolozky(page, n).getByRole('button', { name: `Pridať ${n}` }).click()
+  for (const n of ['Dlažba', 'Silikón']) await pridat(riadokPolozky(page, n)).click()
   // položka mimo cenníka
   await page.locator('button[data-rz="vlastna-polozka"]').click()
   const v = dialog(page, 'Vlastná položka')
@@ -186,6 +187,6 @@ test('Uložiť výber ako zostavu (ponuka ⋯): položka mimo cenníka sa vynech
   await d.getByLabel('Názov zostavy').fill(nazov)
   await d.getByRole('button', { name: 'Uložiť zostavu' }).click()
   await expect(d).toHaveCount(0)
-  await expect(page.locator('[data-rz="zostavy-kroku"]')).toContainText(`Hotová zostava: ${nazov}`)
+  await expect(page.locator('[data-rz="zostavy-kroku"]')).toContainText(`Hotová zostava · ${nazov}`)
   await cakajNaUlozenie(page)
 })

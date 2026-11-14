@@ -7,15 +7,24 @@ import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
 /**
- * Správa → Jednotky a miestnosti (Koncept 3 §4.7, doterajšie Číselníky bez sekcií konfigurátorov): dve časti pod
- * sebou. Nová jednotka / miestnosť za jedným klikom („Nová …“), hláška pri poli, úprava riadku (Enter uloží, Esc
- * zavrie a vráti focus), poradie klávesnicou s oznámením, deaktivácia, zmazanie s modálnym potvrdením. Rozpočtár
- * iba číta, Čitateľ nemá prístup. Testovacie jednotky `e2e…` a miestnosti `9.9…` sa po teste zmažú, poradie vráti.
+ * Správa → Jednotky a miestnosti (Vzhľad B §4.7, doterajšie Číselníky bez sekcií konfigurátorov): záložky Merné
+ * jednotky · Miestnosti (vybraná v adrese `?zalozka=`), zoznam v boxe s hlavičkou stĺpcov. Nová jednotka / miestnosť
+ * za jedným klikom („Nová …“), hláška pri poli, úprava riadku (Enter uloží, Esc zavrie a vráti focus), poradie
+ * klávesnicou s oznámením, deaktivácia, zmazanie s modálnym potvrdením. Rozpočtár iba číta, Čitateľ nemá prístup.
+ * Testovacie jednotky `e2e…` a miestnosti `9.9…` sa po teste zmažú, poradie vráti.
  */
 
 const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'funkčný tok nezávisí od šírky okna')
 const zoznam = (page: Page, nazov: string) => page.getByRole('list', { name: nazov, exact: true })
 const oznam = (page: Page) => page.locator('p.sr-only[role="status"]:visible')
+const zalozky = (page: Page) => page.getByRole('tablist', { name: 'Jednotky a miestnosti' })
+
+/** Prepne záložku Merné jednotky / Miestnosti a počká na jej panel. */
+async function zalozka(page: Page, nazov: 'Merné jednotky' | 'Miestnosti'): Promise<void> {
+  await zalozky(page).getByRole('tab', { name: nazov }).click()
+  await expect(zalozky(page).getByRole('tab', { name: nazov })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel', { name: nazov })).toBeVisible()
+}
 
 type Zaloha = { znacka: string; nazov: string; poradie: number; aktivna: boolean }[]
 let zaloha: Zaloha
@@ -34,7 +43,7 @@ test.afterAll(async () => {
 
 /** Hlavné údaje riadkov zoznamu v poradí. */
 async function hlavne(l: Locator): Promise<string[]> {
-  return l.locator(':scope > li').evaluateAll((li) => li.map((x) => (x.querySelector('.font-semibold')?.textContent ?? '').trim()))
+  return l.locator(':scope > li').evaluateAll((li) => li.map((x) => (x.querySelector('[data-hlavny]')?.textContent ?? '').trim()))
 }
 
 /** Otvorí formulár „Nová …“ (za jedným klikom) a vráti ho. */
@@ -48,16 +57,33 @@ async function novy(page: Page, nazov: string): Promise<Locator> {
 test.describe('Admin', () => {
   test.use(prihlasenyAko('admin'))
 
-  test('obe časti na jednej stránke, sekcie konfigurátorov tu nie sú; bez vodorovného posuvu', async ({ page }) => {
+  test('záložky Merné jednotky · Miestnosti (vybraná v adrese), zoznam v boxe; sekcie konfigurátorov tu nie sú; bez vodorovného posuvu', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorSpravu(page, 'ciselniky')
-    await expect(page.getByRole('heading', { level: 2, name: 'Merné jednotky' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Miestnosti' })).toBeVisible()
+    await expect(zalozky(page).getByRole('tab')).toHaveText(['Merné jednotky', 'Miestnosti'])
+    await expect(zalozky(page).getByRole('tab', { name: 'Merné jednotky' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('heading', { level: 2, name: 'Merné jednotky' })).toBeAttached()
     await expect(page.getByRole('heading', { name: /Sekcie/ })).toHaveCount(0)
     await expect(zoznam(page, 'Merné jednotky').locator(':scope > li').first()).toBeVisible()
+    await expect(zoznam(page, 'Miestnosti')).toBeHidden()
+    // zoznam je v boxe (rámik, polomer 12 px)
+    expect(await page.locator('[data-rz="zoznam-ciselnika"]').first().evaluate((el) => getComputedStyle(el).borderRadius)).toBe('12px')
     // pridanie je za jedným klikom – formulár sa ukáže až po „Nová …“
     await expect(page.getByRole('form', { name: 'Nová merná jednotka' })).toHaveCount(0)
     await overBezPretecenia(page)
+
+    // druhá záložka: šípka doprava + Enter, v adrese ?zalozka=miestnosti; obnovenie stránky ju zachová
+    await zalozky(page).getByRole('tab', { name: 'Merné jednotky' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(zoznam(page, 'Miestnosti').locator(':scope > li').first()).toBeVisible()
+    await expect(page).toHaveURL(/\?zalozka=miestnosti$/)
+    await page.reload()
+    await expect(zalozky(page).getByRole('tab', { name: 'Miestnosti' })).toHaveAttribute('aria-selected', 'true')
+    await expect(zoznam(page, 'Miestnosti').locator(':scope > li').first()).toBeVisible()
+    await overBezPretecenia(page)
+    await zalozka(page, 'Merné jednotky')
+    await expect(page).toHaveURL(/\/sprava\/ciselniky$/)
     expect(chyby).toEqual([])
   })
 
@@ -149,6 +175,7 @@ test.describe('Admin', () => {
   test('miestnosti: pridanie s hláškou pri poli, úprava kódu a názvu, deaktivácia', async ({ page }) => {
     iba1440()
     await otvorSpravu(page, 'ciselniky')
+    await zalozka(page, 'Miestnosti')
     const m = zoznam(page, 'Miestnosti')
     const nova = await novy(page, 'Nová miestnosť')
     await nova.getByLabel('Kód').fill('1.01')
@@ -178,6 +205,8 @@ test.describe('Rozpočtár', () => {
     await otvorSpravu(page, 'ciselniky')
     await expect(page.getByText('Iba na čítanie – upravuje administrátor.')).toBeVisible()
     await expect(zoznam(page, 'Merné jednotky').locator(':scope > li').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Upraviť|^Posunúť|^Nová/ })).toHaveCount(0)
+    await zalozka(page, 'Miestnosti')
     await expect(zoznam(page, 'Miestnosti').locator(':scope > li').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Upraviť|^Posunúť|^Nová/ })).toHaveCount(0)
     await overBezPretecenia(page)

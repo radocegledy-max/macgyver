@@ -3,8 +3,8 @@ import { cx } from './cx'
 /** Hláška do tichého riadku stavu: pracuje / hotovo / chyba, voliteľne s jednou akciou („Vrátiť“, „Skúsiť znova“). */
 export type Hlasenie = { druh: 'ok' | 'chyba' | 'pracuje'; text: string; akcia?: { text: string; onClick: () => void } }
 
-const BOX = 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm font-medium'
-const AKCIA = 'ml-auto inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold underline underline-offset-2'
+const BOX = 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm font-semibold'
+const AKCIA = 'ml-auto inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-bold underline underline-offset-2'
 
 /**
  * Tichý riadok stavu `role="status"` (R42): pracuje / hotovo tichým textom, chyba na ploche `error-soft`, hláška
@@ -30,14 +30,14 @@ export function RiadokStavu({ hlasenie, className }: { hlasenie: Hlasenie | null
             )}
           </p>
         ) : hlasenie.akcia ? (
-          <p className={cx(BOX, 'bg-card-2 text-ink-2')}>
+          <p className={cx(BOX, 'bg-card text-ink-2 ramik')}>
             <span className="min-w-0 flex-1">{hlasenie.text}</span>
             <button type="button" onClick={hlasenie.akcia.onClick} className={AKCIA}>
               {hlasenie.akcia.text}
             </button>
           </p>
         ) : (
-          <p className="mt-2 px-1 text-sm text-ink-2">{hlasenie.text}</p>
+          <p className="mt-2 px-1 text-sm font-medium text-ink-2">{hlasenie.text}</p>
         ))}
     </div>
   )

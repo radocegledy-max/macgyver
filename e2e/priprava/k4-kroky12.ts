@@ -136,14 +136,22 @@ export function poleVymery(page: Page, nazov: string, mj = 'm²'): Locator {
   return page.locator('[data-rz="polia-vymer"]').getByRole('textbox', { name: `${nazov} v ${mj}`, exact: true })
 }
 
-/** Rozbaľovač „Viac výmer a úpravy“. */
+/** Tlačidlo rozbalenia „Viac výmer a úpravy“ (`aria-expanded`). */
 export function viacVymer(page: Page): Locator {
-  return krok2(page).locator('[data-rz="viac-vymer"]')
+  return krok2(page).locator('[data-rz="viac-vymer"] > button')
 }
 
-/** Riadok výmery vo „Viac výmer a úpravy“ podľa kódu. */
+/**
+ * Výmera v tabuľke „Viac výmer a úpravy“ podľa kódu – vlastný `tbody` (riadok výmery a pod ním naviazané položky,
+ * chyba výrazu a dôvod, prečo sa nedá odstrániť).
+ */
 export function riadokVymery(page: Page, kod: string): Locator {
-  return page.locator(`[data-rz="vsetky-vymery"] [data-vymera="${kod}"]`)
+  return page.locator(`[data-rz="vsetky-vymery"] tbody[data-vymera="${kod}"]`)
+}
+
+/** Dialóg premenovania výmery („Premenovať“ v ⋯) a editora výrazu („Upraviť výraz“). */
+export function dialogVymery(page: Page, druh: 'nazov' | 'vyraz'): Locator {
+  return page.getByRole('dialog', { name: druh === 'nazov' ? 'Premenovať výmeru' : 'Upraviť výraz' })
 }
 
 /** Výmery poslednej verzie zákazky v databáze (v poradí). */

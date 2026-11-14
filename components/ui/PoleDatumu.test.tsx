@@ -44,14 +44,14 @@ describe('VyberSuboru – „Vybrať súbor“ po slovensky, natívne pole v DOM
     expect(html).toMatch(/<input accept="\.xlsx" id="s" type="file" aria-describedby="s-n s-stav" class="peer sr-only"\/>/)
     expect(html).toContain('>Vybrať súbor</span>')
     expect(html).toContain('<span id="s-stav" aria-hidden="true" class="min-w-0 truncate">Nie je vybraný žiadny súbor</span>')
-    expect(html).toContain('rounded-xl bg-card-2 p-1.5')
+    expect(html).toContain('rounded-xl border border-dashed border-ramik-2 bg-card p-1.5')
   })
 
   it('názov vybraného súboru zvonka; vzhľad hlavného tlačidla bez boxu', () => {
     const html = renderToStaticMarkup(<VyberSuboru id="x" nazovSuboru="cennik-2027.xlsx" vzhlad="hlavne" disabled />)
     expect(html).toContain('>cennik-2027.xlsx</span>')
-    expect(html).toContain('rounded-xl bg-ink px-[22px] text-base font-semibold text-bg')
-    expect(html).not.toContain('bg-card-2')
+    expect(html).toContain('rounded-xl bg-accent px-4 text-[14px] font-bold text-na-akcente')
+    expect(html).not.toContain('border-dashed')
     expect(html).toContain('disabled=""')
   })
 })

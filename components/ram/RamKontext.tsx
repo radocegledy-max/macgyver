@@ -2,7 +2,7 @@
 
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-/** Čo horná lišta potrebuje o asistentovi obrazovky (tlačidlo „Asistent“ s počtom upozornení). */
+/** Čo prvý riadok obsahu potrebuje o asistentovi obrazovky (tlačidlo „Asistent“ s počtom upozornení). */
 export type AsistentRamu = {
   /** počet upozornení a čakajúcich návrhov (na tlačidle) */
   pocet: number
@@ -20,8 +20,9 @@ type HodnotaRamu = {
 const KontextRamu = createContext<HodnotaRamu | null>(null)
 
 /**
- * Stav rámu aplikácie zdieľaný medzi lištou a obrazovkou (app/(rozpocet)/layout.tsx): obrazovka s asistentom
- * (konfigurátor) sa prihlási `useAsistentVListe`, horná lišta potom ukáže tlačidlo „Asistent“ s počtom.
+ * Stav rámu aplikácie zdieľaný medzi rámom a obrazovkou (app/(rozpocet)/layout.tsx): obrazovka s asistentom
+ * (konfigurátor) sa prihlási `useAsistentVListe`, prvý riadok obsahu (`RiadokRamu` v `HlavickaObrazovky`) potom ukáže
+ * tlačidlo „Asistent“ s počtom.
  */
 export function RamProvider({ children }: { children: ReactNode }) {
   const [asistent, nastavAsistenta] = useState<AsistentRamu | null>(null)
@@ -29,14 +30,19 @@ export function RamProvider({ children }: { children: ReactNode }) {
   return <KontextRamu value={hodnota}>{children}</KontextRamu>
 }
 
-/** Asistent prihlásený obrazovkou (null = obrazovka asistenta nemá – tlačidlo v lište nie je). */
+/** Je komponent v ráme aplikácie (prihlásený, `app/(rozpocet)`)? Mimo neho (prihlásenie, 404) prvý riadok obsahu nie je. */
+export function useVRame(): boolean {
+  return use(KontextRamu) !== null
+}
+
+/** Asistent prihlásený obrazovkou (null = obrazovka asistenta nemá – tlačidlo v prvom riadku nie je). */
 export function useAsistentRamu(): AsistentRamu | null {
   return use(KontextRamu)?.asistent ?? null
 }
 
 /**
- * Prihlási asistenta obrazovky do hornej lišty (volá ho obrazovka, ktorá má panel asistenta – dnes konfigurátor
- * cez `AsistentModulu`). Pri odpojení obrazovky sa tlačidlo z lišty stratí. Mimo rámu (testy komponentov) nič nerobí.
+ * Prihlási asistenta obrazovky do prvého riadku obsahu (volá ho obrazovka, ktorá má panel asistenta – dnes konfigurátor
+ * cez `AsistentModulu`). Pri odpojení obrazovky sa tlačidlo stratí. Mimo rámu (testy komponentov) nič nerobí.
  */
 export function useAsistentVListe(pocet: number, otvoreny: boolean, otvor: () => void): void {
   const nastav = use(KontextRamu)?.nastavAsistenta

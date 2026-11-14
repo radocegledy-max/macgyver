@@ -75,7 +75,7 @@ const IKONY = {
     zaobleneSpoje: true,
     obsah: <path d="m9 6 6 6-6 6" />,
   },
-  /** vrátiť (undo) – tlačidlo Vrátiť zmenu v hornej lište (Main:423) */
+  /** vrátiť (undo) – tlačidlo Vrátiť zmenu v prvom riadku obsahu */
   vratit: {
     velkost: 16,
     hrubka: 2.2,
@@ -136,14 +136,46 @@ const IKONY = {
     zaobleneSpoje: true,
     obsah: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   },
-  /** iskra – Asistent v hornej lište (na mobile iba ikona; Koncept 3 §3) */
+  /** iskra s krížikom – Asistent v prvom riadku obsahu (predloha Vzhľadu B) */
   asistent: {
+    velkost: 16,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+        <path d="M19 16v4M17 18h4" />
+      </>
+    ),
+  },
+  /** vrstvy – hotová zostava (box zostavy, predloha Vzhľadu B) */
+  vrstvy: {
     velkost: 18,
     hrubka: 2,
     zaobleneSpoje: true,
     obsah: (
       <>
-        <path d="M12 3.5 13.9 9a2 2 0 0 0 1.2 1.2l5.4 1.8-5.4 1.8a2 2 0 0 0-1.2 1.2L12 20.5 10.1 15a2 2 0 0 0-1.2-1.2L3.5 12l5.4-1.8A2 2 0 0 0 10.1 9Z" />
+        <path d="m12 3 9 5-9 5-9-5z" />
+        <path d="m3 13 9 5 9-5" />
+      </>
+    ),
+  },
+  /** tri čiary – ponuka (zásuvka bočného panela pod 1 024 px) */
+  menu: {
+    velkost: 20,
+    hrubka: 2,
+    zaobleneSpoje: false,
+    obsah: <path d="M4 7h16M4 12h16M4 17h16" />,
+  },
+  /** ceruzka – Upraviť (podrobnosti položky v riadku tabuľky) */
+  ceruzka: {
+    velkost: 16,
+    hrubka: 2,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16z" />
+        <path d="m13.5 6.5 4 4" />
       </>
     ),
   },

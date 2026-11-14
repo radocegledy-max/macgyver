@@ -16,7 +16,10 @@ export type DialogProps = {
   popis?: ReactNode
   /** telo dialógu; bez neho (potvrdenie s vetou a tlačidlami) sa telo nevykreslí – pod popisom nie je prázdne miesto */
   children?: ReactNode
-  /** spodok dialógu (tlačidlá) – pri dlhom obsahu ostáva viditeľný */
+  /**
+   * spodok dialógu (tlačidlá) – pri dlhom obsahu ostáva viditeľný. Tlačidlá stoja vpravo, **vedľajšie (Zrušiť) vľavo
+   * od hlavného** – to isté pravidlo ako spodná lišta predlohy (Späť · Ďalej) a pätka formulára (`PataFormulara`).
+   */
   paticka?: ReactNode
   /** `stred` = okno uprostred (predvolené), `panel` = panel sprava cez celú výšku (na mobile cez celú obrazovku) */
   vzhlad?: 'stred' | 'panel'
@@ -27,9 +30,9 @@ export type DialogProps = {
 }
 
 /**
- * Modálny dialóg Konceptu 3 (krátke formuláre, údaje, Podrobnosti položky): natívny `<dialog>` s `showModal()`,
- * takže obsah pod ním je `inert` a focus ostáva v ňom. Biela plocha s rámikom, polomer 14 px, podklad stmavený,
- * žiadny tieň ani nábeh.
+ * Modálny dialóg Vzhľadu B (krátke formuláre, údaje, Podrobnosti položky, panel asistenta / zostavy): natívny
+ * `<dialog>` s `showModal()`, takže obsah pod ním je `inert` a focus ostáva v ňom. Biela plocha, polomer 12 px, mäkký
+ * tieň (`tien` – §2: tieň iba pri dialógu, paneli a ponuke), podklad stmavený, žiadny nábeh.
  *
  * - Focus po otvorení: prvok s atribútom `data-autofocus` (napr. prvé pole), inak prvý ovládací prvok (krížik).
  * - Zatvorenie: krížik „Zavrieť“, Esc (cez spoločnú obsluhu aplikácie s prioritou dialógu – nezavrie nič pod ním)
@@ -38,11 +41,23 @@ export type DialogProps = {
  *
  * ```tsx
  * <Dialog otvoreny={o} onZavri={() => setO(false)} nadpis="Nová zákazka"
- *   paticka={<><Button type="submit" form="f">Založiť</Button><Button variant="quiet" onClick={…}>Zrušiť</Button></>}>
+ *   paticka={<><Button variant="quiet" onClick={…}>Zrušiť</Button><Button type="submit" form="f">Založiť</Button></>}>
  *   <form id="f">…</form>
  * </Dialog>
  * ```
  */
+/**
+ * Pätka dialógu a panela: linka `line` cez celú šírku okna (ako horná linka spodnej lišty), tlačidlá vpravo, vedľajšie
+ * vľavo od hlavného. Pre formulár v tele dialógu (stav tlačidiel patrí formuláru) daj triedu `PATA_DIALOGU_V_TELE`.
+ */
+export const PATA_DIALOGU = 'flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3 md:px-6'
+
+/**
+ * Tlačidlá formulára v tele dialógu (`Dialog` bez `paticka`) vo vzhľade pätky dialógu: záporný okraj ruší odsadenie
+ * tela (px-5 / md:px-6, pb-5 / md:pb-6) – Nová zákazka, Klient a adresa, Zmeniť stav, Upraviť výraz.
+ */
+export const PATA_DIALOGU_V_TELE = `-mx-5 -mb-5 mt-6 md:-mx-6 md:-mb-6 ${PATA_DIALOGU}`
+
 export function Dialog(props: DialogProps) {
   if (!props.otvoreny) return null
   return <OtvorenyDialog {...props} />
@@ -82,20 +97,20 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
         if (e.target === e.currentTarget) onZavri()
       }}
       className={cx(
-        'max-h-none max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-[rgb(18_20_28/0.45)]',
+        'max-h-none max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-[rgb(14_16_32/0.5)]',
         panel ? 'm-0 ml-auto h-dvh w-full md:w-[480px]' : 'm-auto w-[min(calc(100vw-32px),var(--sirka))]',
       )}
       style={panel ? undefined : ({ '--sirka': sirka === 'siroky' ? '720px' : '480px' } as CSSProperties)}
     >
       <div
         className={cx(
-          'flex flex-col bg-card ramik',
+          'flex flex-col bg-card tien',
           panel ? 'h-full md:rounded-l-card' : 'max-h-[calc(100dvh-32px)] rounded-card',
         )}
       >
         <header className={cx('flex items-start gap-3 px-5 pt-4 md:px-6 md:pt-5', !maTelo && 'pb-3 md:pb-4')}>
           <div className="min-w-0 flex-1 py-2.5">
-            <h2 id={`${id}-nadpis`} className="text-lg font-bold leading-6 wrap-break-word">
+            <h2 id={`${id}-nadpis`} className="text-lg font-extrabold leading-6 tracking-[-0.01em] wrap-break-word">
               {nadpis}
             </h2>
             {popis && (
@@ -114,7 +129,7 @@ function OtvorenyDialog({ onZavri, nadpis, popis, children, paticka, vzhlad = 's
           </button>
         </header>
         {maTelo && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-2 md:px-6 md:pb-6">{children}</div>}
-        {paticka && <footer className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 md:px-6">{paticka}</footer>}
+        {paticka && <footer className={PATA_DIALOGU}>{paticka}</footer>}
       </div>
     </dialog>
   )

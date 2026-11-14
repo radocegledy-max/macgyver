@@ -21,6 +21,7 @@ import {
   pridanieVlastnej,
   pridanieZCennika,
   sekciaPredKrokom,
+  sekcieSNalezom,
   stavKroku,
   suhrnKroku,
   vlastnaPolozka,
@@ -201,6 +202,14 @@ describe('obsah kroku a hľadanie', () => {
     expect(stavKroku({ pocet: 2, predaj: '10', bezCeny: 0, bezMnozstva: 0 })).toBe('vybrane')
     expect(stavKroku({ pocet: 2, predaj: '10', bezCeny: 0, bezMnozstva: 1 })).toBe('upozornenie')
   })
+
+  it('sekcie s nálezom (bodka na záložke): sekcia s položkou s upozornením enginu, ostatné nie', () => {
+    const vm = vypocitajZakazku(r).moduly['m1']!
+    expect([...sekcieSNalezom(vm)]).toEqual(['s1'])
+    expect(sekcieSNalezom({ sekcie: vm.sekcie, upozornenia: [] }).size).toBe(0)
+    // upozornenie modulu (bez položky) sekciu neoznačí
+    expect(sekcieSNalezom({ sekcie: vm.sekcie, upozornenia: [{ kod: 'prirazkaModuluPodMinimom', zavaznost: 'varovanie', sprava: 'x' }] }).size).toBe(0)
+  })
 })
 
 describe('pridanie z cenníka', () => {
@@ -273,7 +282,7 @@ describe('pridanie z cenníka', () => {
   })
 })
 
-describe('množstvo (stepper)', () => {
+describe('množstvo (pole množstva)', () => {
   it('± 1 cez decimal.js; bez množstva + dá 1; ≤ 0 = odobrať; mimo rozsahu bez zmeny', () => {
     expect(krokMnozstva(null, 1)).toBe('1')
     expect(krokMnozstva(null, -1)).toBe('bezZmeny')

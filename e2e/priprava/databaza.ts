@@ -28,14 +28,6 @@ export async function zalozTestovaciuZakazku(nazov: string): Promise<string> {
   return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov }, null, null))).zakazkaId)
 }
 
-/** Archivuje zákazku (zmizne z prehľadu; aktívnou bez cookie ostane vzor). */
-export async function archivujTestovaciuZakazku(id: string): Promise<void> {
-  await sDatabazou(async (databaza) => {
-    const [z] = await databaza.select({ id: zakazka.id }).from(zakazka).where(eq(zakazka.id, id))
-    if (z) await databaza.transaction((tx) => archivujZakazkuDb(tx, id, null))
-  })
-}
-
 /** Kópia vzorovej zákazky (verzia 1 s rovnakými dátami, nové id riadkov) – izolované dáta pre test, ktorý ukladá. */
 export async function zalozZakazkuZoVzoru(nazov: string): Promise<string> {
   return sDatabazou(async (databaza) => (await databaza.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov }, null))).zakazkaId)
@@ -68,16 +60,6 @@ export async function zmazTestovacieDataPodlaNazvu(nazovZakazky: string, polozky
   if (polozkyCennika.length === 0) return
   await sDatabazou(async (databaza) => {
     for (const n of polozkyCennika) await databaza.execute(sql`delete from katalog_polozka where nazov = ${n}`)
-  })
-}
-
-/** Odstráni z poslednej verzie zákazky položky s daným predmetom (príprava stavu, ktorý UI nevie vytvoriť). */
-export async function odstranPolozkuZakazky(zakazkaId: string, predmet: string): Promise<number> {
-  return sDatabazou(async (databaza) => {
-    const r = await databaza.execute(sql`
-      delete from polozka p using modul m, verzia_rozpoctu v
-      where p.modul_id = m.id and m.verzia_id = v.id and v.zakazka_id = ${zakazkaId}::uuid and p.predmet = ${predmet}`)
-    return r.rowCount ?? 0
   })
 }
 

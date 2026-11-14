@@ -13,7 +13,6 @@ import {
   textPoctuVyberu,
   textPrazdnehoVyberu,
   textZmenyZakazky,
-  tonStavu,
   vydanePonuky,
   vyberZakazky,
   zhodaHladania,
@@ -48,7 +47,6 @@ describe('stavy zákazky', () => {
     expect(STAVY_ZAKAZKY.map((s) => s.kluc)).toEqual(['rozpracovane', 'odoslane', 'schvalene', 'realizacia', 'ukoncene'])
     expect(STAVY_ZAKAZKY.map((s) => s.nazov)).toEqual(['Rozpracovaná', 'Odoslaná', 'Schválená', 'Realizácia', 'Ukončená'])
     expect(nazovStavu('schvalene')).toBe('Schválená')
-    expect([tonStavu('rozpracovane'), tonStavu('odoslane'), tonStavu('ukoncene')]).toEqual(['neutralny', 'skupina', 'profit'])
   })
 
   it('filtre: Všetky bez ukončených, každý stav zvlášť, počty', () => {

@@ -62,11 +62,11 @@ export function NovyPouzivatel({
       rz="novy-pouzivatel"
       paticka={
         <>
-          <Button type="submit" form={`${id}-formular`} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-            Založiť používateľa
-          </Button>
           <Button variant="quiet" onClick={onZrus}>
             Zrušiť
+          </Button>
+          <Button type="submit" form={`${id}-formular`} aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+            Založiť používateľa
           </Button>
         </>
       }

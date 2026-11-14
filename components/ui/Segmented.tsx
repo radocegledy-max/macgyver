@@ -10,17 +10,17 @@ export type SegmentedOption<V extends string> = {
 }
 
 /**
- * Prepínač jednej z možností v tichom vzhľade Konceptu 3 (žiadne tiene):
- * - `raised`: sivá dráha `card-2`, aktívny segment = biela plocha s rámikom (Interné / Pre klienta, Dohodou / Dátumy);
- * - `solid`: biela dráha s rámikom, aktívny = čierny (Režim ceny v detaile riadku);
- * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = čierny, voliteľný počet (filtre zoznamov). Počet je
- *   stlmený na 80 % (na bielej stále ≥ 4,5 : 1).
+ * Prepínač jednej z možností vo vzhľade Vzhľadu B (žiadne tiene):
+ * - `raised`: tichá dráha `card-2` (v tmavom režime `card-3`), aktívny segment = biela plocha s rámikom (Spôsob založenia, Druh výmery, Režim
+ *   ceny v detaile riadku, Termín Dohodou / Dátumy, Druh ceny, Obdobie spotreby AI) – každý prepínač dvoch či troch
+ *   možností; plný akcent má iba hlavné tlačidlo;
+ * - `filter`: biela dráha s rámikom poľa, zalamuje sa, aktívny = akcentová plocha, voliteľný počet (filtre zoznamov).
  */
-export type SegmentedVariant = 'raised' | 'solid' | 'filter'
+export type SegmentedVariant = 'raised' | 'filter'
 
 const DRAHA: Record<SegmentedVariant, string> = {
-  raised: 'flex gap-1 rounded-xl bg-card-2 p-1',
-  solid: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik',
+  // tmavý režim: dráha `card-3` – aktívny segment (`card`) je tmavší než dráha a na `card-2` (dialóg, box) splýval
+  raised: 'flex gap-1 rounded-xl bg-card-2 p-1 dark:bg-card-3',
   filter: 'flex flex-wrap gap-1 rounded-xl bg-card p-1 ramik-pola',
 }
 
@@ -28,16 +28,11 @@ function segment(variant: SegmentedVariant, zapnuty: boolean): string {
   switch (variant) {
     case 'raised':
       return cx(
-        'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors duration-150',
+        'flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-[14px] font-bold transition-colors duration-150',
         zapnuty ? 'bg-card text-ink ramik' : 'text-ink-2 hover:text-ink',
       )
-    case 'solid':
-      return cx(
-        'flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-sm font-semibold transition-colors duration-150',
-        zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2',
-      )
     case 'filter':
-      return cx('flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium transition-colors duration-150', zapnuty ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-card-2')
+      return cx('flex min-h-11 items-center rounded-lg px-3.5 text-[14px] font-bold transition-colors duration-150', zapnuty ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-card-2')
   }
 }
 
@@ -73,7 +68,7 @@ export function Segmented<V extends string>({ label, value, onChange, options, v
             className={segment(variant, zapnuty)}
           >
             {o.label}
-            {o.count !== undefined && <span className={cx('ml-1.5 text-xs font-semibold num', variant === 'filter' && 'opacity-80')}>{o.count}</span>}
+            {o.count !== undefined && <span className="ml-1.5 text-xs font-extrabold num">{o.count}</span>}
           </button>
         )
       })}

@@ -4,11 +4,13 @@ import { useRouter } from 'next/navigation'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { OznamPoradia, TlacidlaPoradia } from '@/components/sprava/ciselniky/Poradie'
 import { posun, textPoradia, type Smer } from '@/components/sprava/ciselniky/poradie'
+import { BoxCasti, SIRKA_FORMULARA } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
 import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { Icon } from '@/components/ui/Icon'
-import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, NB } from '@/lib/kalkulacia/format'
 import { MAX_POZNAMOK, MAX_SPLATOK } from '@/lib/sprava/vstupy'
@@ -25,14 +27,14 @@ import {
   type PoliaTextov,
 } from './formular'
 import type { UlozNastavenie } from './NastaveniaKonfiguratora'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
-/** Časť formulára (Poznámky, Termín, Platobné podmienky) – nadpis časti, žiadna karta. */
-const BLOK = 'mt-8 min-w-0 first:mt-0'
-const NADPIS_BLOKU = 'text-base font-bold text-ink'
-/** Pole formulára (Koncept 3 – box 48 px s rámikom). */
-const POLE = cx(TRIEDA_POLA, 'block resize-y py-3 leading-6')
-/** „Pridať poznámku“ / „Pridať splátku“ – tiché tlačidlo s plusom. */
-const PRIDAT = '-ml-2 mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-[15px] font-semibold text-accent transition-colors duration-150 hover:bg-card-2 disabled:opacity-50'
+/** Časť formulára v boxe (Poznámky, Termín, Platobné podmienky) – oddeľovač riadkov medzi časťami. */
+const BLOK = 'min-w-0 border-t border-line-2 p-5 first:border-t-0'
+/** Pole formulára (box 44 px s rámikom). */
+const POLE = cx(TRIEDA_POLA, 'block resize-y py-2.5 leading-[1.45]')
+/** „+ Pridať poznámku“ / „+ Pridať splátku“ – čiarkovaný rámik, text akcentom (predloha „+ Pridať“). */
+const PRIDAT = 'mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-ramik-2 px-3.5 text-[14px] font-extrabold text-accent-ink transition-colors duration-150 hover:border-accent hover:bg-accent-soft disabled:opacity-50'
 
 /**
  * Predvolené texty novej zákazky (KONCEPT-2 §7.2): poznámky, termín a platobné podmienky, ktoré dostane konfigurátor
@@ -117,21 +119,21 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
   const sucetSedi = sucet === null || d(sucet).eq(100)
 
   return (
-    <section ref={koren} aria-labelledby={`${id}-n`} className="max-w-2xl" data-rz="texty-ponuky-konfiguratora">
-      <h2 id={`${id}-n`} className="text-lg font-bold leading-7 text-ink">
-        Predvolené texty ponuky
-      </h2>
-      <p className="mt-1 text-sm text-ink-2">
-        Poznámky, termín a splátky, ktoré konfigurátor dostane v každej novej zákazke – v ponuke sa dajú zmeniť. Existujúce zákazky sa nemenia.
-      </p>
-      <form noValidate aria-labelledby={`${id}-n`} onSubmit={odosli} className="mt-6">
+    <BoxCasti
+      ref={koren}
+      nadpis="Predvolené texty ponuky"
+      popis="Poznámky, termín a splátky, ktoré konfigurátor dostane v každej novej zákazke – v ponuke sa dajú zmeniť. Existujúce zákazky sa nemenia."
+      className={SIRKA_FORMULARA}
+      data-rz="texty-ponuky-konfiguratora"
+    >
+      <form noValidate aria-label="Predvolené texty ponuky" onSubmit={odosli}>
         <div>
           {/* Poznámky */}
           <fieldset className={BLOK} data-rz="predvolene-poznamky">
             <legend className={cx(NADPIS_BLOKU, 'float-left w-full')}>Poznámky</legend>
-            <p className="clear-both pt-1 text-sm text-ink-2">Idú klientovi do ponuky pod konfigurátor.</p>
+            <p className="clear-both pt-0.5 text-sm font-medium text-ink-2">Idú klientovi do ponuky pod konfigurátor.</p>
             {f.poznamky.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-2">Bez poznámok.</p>
+              <p className="mt-2 text-sm font-medium text-ink-2">Bez poznámok.</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2">
                 {f.poznamky.map((p, i) => {
@@ -177,7 +179,7 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
               </ul>
             )}
             <button type="button" data-rz="pridat-poznamku" onClick={pridajPoznamku} disabled={f.poznamky.length >= MAX_POZNAMOK} className={PRIDAT}>
-              <Icon name="plus" size={14} />
+              <Icon name="plus" size={14} strokeWidth={2.6} />
               Pridať poznámku
             </button>
           </fieldset>
@@ -185,8 +187,8 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
           {/* Termín */}
           <div className={BLOK} data-rz="predvoleny-termin">
             <h3 className={NADPIS_BLOKU}>Termín</h3>
-            <p className="pt-1 text-sm text-ink-2">Nová zákazka má termín dohodou. Dátumy sa zadávajú v zákazke.</p>
-            <label htmlFor={`${id}-termin`} className="mt-3 block text-sm font-semibold text-ink">
+            <p className="pt-0.5 text-sm font-medium text-ink-2">Nová zákazka má termín dohodou. Dátumy sa zadávajú v zákazke.</p>
+            <label htmlFor={`${id}-termin`} className="mt-3 block text-sm font-bold text-ink">
               Text termínu (nepovinné)
             </label>
             <input
@@ -205,17 +207,17 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
                 {chyby.termin}
               </p>
             )}
-            <p id={`${id}-termin-n`} className="mt-2 text-sm text-ink-2">
-              V ponuke bude: <span className="text-ink">„{textDohody({ rezim: 'dohoda', od: null, do: null, text: f.termin })}“</span>
+            <p id={`${id}-termin-n`} className="mt-2 text-sm font-medium text-ink-2">
+              V ponuke bude: <span className="font-semibold text-ink">„{textDohody({ rezim: 'dohoda', od: null, do: null, text: f.termin })}“</span>
             </p>
           </div>
 
           {/* Platobné podmienky */}
           <fieldset className={BLOK} data-rz="predvolene-splatky">
             <legend className={cx(NADPIS_BLOKU, 'float-left w-full')}>Platobné podmienky</legend>
-            <p className="clear-both pt-1 text-sm text-ink-2">Splátky v % zo sumy s DPH. Súčet musí byť 100{NB}%, alebo žiadne splátky.</p>
+            <p className="clear-both pt-0.5 text-sm font-medium text-ink-2">Splátky v % zo sumy s DPH. Súčet musí byť 100{NB}%, alebo žiadne splátky.</p>
             {f.platby.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-2">Bez splátok.</p>
+              <p className="mt-2 text-sm font-medium text-ink-2">Bez splátok.</p>
             ) : (
               <ol className="mt-3 flex flex-col gap-3">
                 {f.platby.map((p, i) => {
@@ -225,7 +227,7 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
                     <li key={p.kluc} data-splatka={p.kluc}>
                       {/* pod 640 px: podiel a krížik v prvom riadku, text splátky cez celú šírku pod nimi */}
                       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-                        <label className={cx('col-start-1 row-start-1 flex min-h-12 shrink-0 items-center gap-1 rounded-xl bg-card px-3 ramik-pola has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus', chybaPodielu && 'shadow-[inset_0_0_0_2px_var(--color-error)]!')}>
+                        <label className={cx('col-start-1 row-start-1 flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-card px-3 ramik-pola has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus', chybaPodielu && 'shadow-[inset_0_0_0_2px_var(--color-error)]!')}>
                           <span className="sr-only">Podiel {i + 1}. splátky v percentách</span>
                           <input
                             inputMode="decimal"
@@ -277,13 +279,13 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
               </ol>
             )}
             <button type="button" data-rz="pridat-splatku" onClick={pridajSplatku} disabled={f.platby.length >= MAX_SPLATOK} className={PRIDAT}>
-              <Icon name="plus" size={14} />
+              <Icon name="plus" size={14} strokeWidth={2.6} />
               Pridať splátku
             </button>
             {sucet !== null && (
               <p
                 data-rz="sucet-splatok"
-                className={cx('mt-3 rounded-xl px-3 py-2 text-sm font-medium', sucetSedi ? 'bg-card-2 text-ink-2' : 'bg-error-soft text-error')}
+                className={cx('mt-3 rounded-xl px-3 py-2 text-sm font-bold', sucetSedi ? 'bg-hlavicka text-ink-2 ramik' : 'bg-error-soft text-error')}
                 role={sucetSedi ? undefined : 'alert'}
               >
                 Spolu <span className="num">{fcislo(sucet, 0, 4)}{NB}%</span>
@@ -294,18 +296,8 @@ export function PredvoleneTexty({ n, uloz }: { n: NastavenieKonfiguratora; uloz:
           </fieldset>
         </div>
         <OznamPoradia text={oznam} />
-        <RiadokStavu hlasenie={hlasenie} />
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Button type="submit" size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
-            Uložiť texty
-          </Button>
-          {zmenene && (
-            <span className="text-sm font-medium text-warn-ink" data-rz="neulozene">
-              Neuložené zmeny
-            </span>
-          )}
-        </div>
+        <PataFormulara tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />
       </form>
-    </section>
+    </BoxCasti>
   )
 }

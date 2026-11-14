@@ -1,12 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { BoxTabulky, CastSpravy, PrazdnySpravy, TABULKA } from '@/components/sprava/prvky'
 import { cx } from '@/components/ui/cx'
 import { Segmented } from '@/components/ui/Segmented'
+import { TABULKA, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import type { PrehladSpotreby, SpotrebaObdobia } from '@/lib/data/jadro/nastavenia'
 import { fcislo } from '@/lib/kalkulacia/format'
 import { tisice } from '@/lib/nastavenia/vstupy'
+import { BoxCasti } from './spolocne'
 
 type Obdobie = 'dnes' | 'za30Dni'
 
@@ -16,20 +17,27 @@ function usd(x: string): string {
 }
 
 /** Bunky volaní, tokenov a nákladu (riadok používateľa aj súčet). */
-function Hodnoty({ s }: { s: SpotrebaObdobia }) {
+function Hodnoty({ s, spolu = false }: { s: SpotrebaObdobia; spolu?: boolean }) {
   return (
     <>
-      <td className={cx(TABULKA.bunka, TABULKA.cislo)}>{tisice(s.volania)}</td>
-      <td className={cx(TABULKA.bunka, TABULKA.cislo)}>{tisice(s.tokeny)}</td>
-      <td className={cx(TABULKA.bunka, TABULKA.cislo, 'font-semibold')}>{usd(s.nakladUsd)}</td>
+      <TabulkaBunka cislo className={spolu ? 'font-extrabold' : 'font-medium'}>
+        {tisice(s.volania)}
+      </TabulkaBunka>
+      <TabulkaBunka cislo className={spolu ? 'font-extrabold' : 'font-medium'}>
+        {tisice(s.tokeny)}
+      </TabulkaBunka>
+      <TabulkaBunka cislo className="text-[15px] font-extrabold">
+        {usd(s.nakladUsd)}
+      </TabulkaBunka>
     </>
   )
 }
 
 /**
- * Spotreba AI (PROMPT bod 6): dnes a posledných 30 dní po používateľoch – volania, tokeny (vstup + výstup + cache,
- * rovnako ako denný limit) a náklad v USD podľa cenníka Claude API; súčet v pätke tabuľky. Široká tabuľka sa na mobile
- * posúva vo vlastnom boxe.
+ * Spotreba AI (PROMPT bod 6) ako tabuľka v boxe časti (Vzhľad B): dnes a posledných 30 dní po používateľoch –
+ * volania, tokeny (vstup + výstup + cache, rovnako ako denný limit) a náklad v USD podľa cenníka Claude API; súčet
+ * v pätke tabuľky na ploche hlavičky. Prepínač obdobia je v hlavičke boxu. Široká tabuľka sa na mobile posúva vo
+ * vlastnom boxe (stránka nepretečie).
  */
 export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
   const [obdobie, setObdobie] = useState<Obdobie>('dnes')
@@ -37,11 +45,12 @@ export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
   const nazov = obdobie === 'dnes' ? 'Spotreba AI dnes' : 'Spotreba AI za posledných 30 dní'
 
   return (
-    <CastSpravy
+    <BoxCasti
       id="spotreba"
       nadpis="Spotreba"
       popis="Volania, tokeny a náklad asistenta po používateľoch."
       data-rz="spotreba-ai"
+      className="mt-8"
       akcie={
         <Segmented
           label="Obdobie spotreby"
@@ -55,51 +64,44 @@ export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
       }
     >
       {riadky.length === 0 ? (
-        <PrazdnySpravy text={obdobie === 'dnes' ? 'Dnes AI asistenta ešte nikto nepoužil.' : 'Za posledných 30 dní AI asistenta nikto nepoužil.'} />
+        <p role="status" className="mx-5 mt-5 text-sm font-medium text-ink-2">
+          {obdobie === 'dnes' ? 'Dnes AI asistenta ešte nikto nepoužil.' : 'Za posledných 30 dní AI asistenta nikto nepoužil.'}
+        </p>
       ) : (
-        <BoxTabulky nazov={nazov}>
-          <table className={cx(TABULKA.tabulka, 'min-w-[32rem]')} aria-label={nazov}>
-            <thead>
-              <tr>
-                <th scope="col" className={TABULKA.hlavicka}>
-                  Používateľ
-                </th>
-                <th scope="col" className={cx(TABULKA.hlavicka, 'text-right')}>
-                  Volania
-                </th>
-                <th scope="col" className={cx(TABULKA.hlavicka, 'text-right')}>
-                  Tokeny
-                </th>
-                <th scope="col" className={cx(TABULKA.hlavicka, 'text-right')}>
-                  Náklad
-                </th>
-              </tr>
-            </thead>
+        // posúvaná tabuľka bez ovládacích prvkov: zastávka Tab s názvom (posun šípkami – WCAG 2.1.1)
+        <div role="region" aria-label={nazov} tabIndex={0} className={cx(TABULKA.posun, 'focus-visible:outline-offset-[-2px]')}>
+          <table className="w-full min-w-[32rem] border-collapse text-left" aria-label={nazov}>
+            <TabulkaHlavicka>
+              <TabulkaStlpec>Používateľ</TabulkaStlpec>
+              <TabulkaStlpec cislo>Volania</TabulkaStlpec>
+              <TabulkaStlpec cislo>Tokeny</TabulkaStlpec>
+              <TabulkaStlpec cislo>Náklad</TabulkaStlpec>
+            </TabulkaHlavicka>
             <tbody>
               {riadky.map((p) => (
-                <tr key={p.id ?? 'odstraneny'} className={TABULKA.riadok}>
+                <TabulkaRiadok key={p.id ?? 'odstraneny'}>
                   <th scope="row" className={cx(TABULKA.bunka, 'text-left font-normal')}>
-                    <span className="block font-semibold">{p.meno}</span>
-                    {p.email && <span className="block text-sm text-ink-2 [overflow-wrap:anywhere]">{p.email}</span>}
+                    <span className="block text-[15px] font-bold text-ink">{p.meno}</span>
+                    {p.email && <span className="block text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">{p.email}</span>}
                   </th>
                   <Hodnoty s={p[obdobie]} />
-                </tr>
+                </TabulkaRiadok>
               ))}
             </tbody>
             <tfoot>
-              <tr className={cx(TABULKA.riadok, 'font-semibold')}>
-                <th scope="row" className={cx(TABULKA.bunka, 'text-left')}>
+              <tr className="border-t border-line bg-hlavicka">
+                <th scope="row" className={cx(TABULKA.bunka, 'text-left font-extrabold')}>
                   Spolu
                 </th>
-                <Hodnoty s={spotreba.spolu[obdobie]} />
+                <Hodnoty s={spotreba.spolu[obdobie]} spolu />
               </tr>
             </tfoot>
           </table>
-        </BoxTabulky>
+        </div>
       )}
-      <p className="mt-3 max-w-2xl text-sm text-ink-2">
+      <p className={cx('px-5 pb-[18px] text-sm font-medium text-ink-2', riadky.length === 0 ? 'pt-3' : 'border-t border-line-2 pt-3')}>
         Tokeny = vstup, výstup a cache, rovnako ako pri dennom limite. Náklad je v USD podľa cenníka Claude API. Deň sa počíta podľa času v Bratislave.
       </p>
-    </CastSpravy>
+    </BoxCasti>
   )
 }

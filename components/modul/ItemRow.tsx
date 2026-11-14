@@ -13,11 +13,13 @@ import { ItemCell } from './ItemCell'
 import { ItemDetail } from './ItemDetail'
 import { ATRIBUT_TLACIDLA_DETAILU, useKonfigurator } from './KonfiguratorKontext'
 
-/** Mriežka riadku a hlavičky stĺpcov (Main:1849–1850): kontajner < 768 px karta, od 768 px 7 stĺpcov, od 1 024 px 8. */
-export const MRIEZKA_RIADKU =
-  'grid grid-cols-2 items-center gap-x-2 gap-y-2 @tab:grid-cols-[32px_minmax(0,1fr)_96px_36px_112px_112px_44px] @lap:grid-cols-[32px_minmax(0,1fr)_100px_40px_112px_112px_116px_44px]'
-export const MRIEZKA_HLAVICKY =
-  'hidden items-center gap-x-2 px-2 pb-1 pt-1 text-xs font-semibold text-ink-2 @tab:grid @tab:grid-cols-[32px_minmax(0,1fr)_96px_36px_112px_112px_44px] @lap:grid-cols-[32px_minmax(0,1fr)_100px_40px_112px_112px_116px_44px]'
+/** Stĺpce riadku a hlavičky: kontajner < 768 px dva stĺpce (položka cez celý riadok), od 768 px 7 stĺpcov, od 1 024 px 8. */
+const STLPCE =
+  '@tab:grid-cols-[32px_minmax(0,1fr)_96px_36px_112px_112px_44px] @lap:grid-cols-[32px_minmax(0,1fr)_100px_40px_112px_112px_116px_44px]'
+/** Mriežka riadku (Vzhľad B: medzera 8 px, bunky 44 px). */
+export const MRIEZKA_RIADKU = `grid grid-cols-2 items-center gap-x-2 gap-y-2 ${STLPCE}`
+/** Hlavička stĺpcov (Vzhľad B: plocha `hlavicka`, štítky 11 px / 800 verzálkami, linka nad aj pod). */
+export const MRIEZKA_HLAVICKY = `hidden items-center gap-x-2 border-y border-line bg-hlavicka px-3 py-2.5 stitok-stlpca text-ink-2 @tab:grid @tab:px-4 ${STLPCE}`
 
 export type ItemRowProps = {
   polozka: Polozka
@@ -32,8 +34,9 @@ export type ItemRowProps = {
 }
 
 /**
- * Riadok položky (Main:488–570): číslo, predmet so štítkami stavu, množstvo, MJ, nákup / MJ (od 1 280 px), predaj / MJ,
- * spolu a ⋯ detail; pod ním duchový riadok návrhu a detail. Hodnoty sú z enginu, zápis ide cez `zapisBunku`.
+ * Riadok položky Tabuľky (Vzhľad B: riadok tabuľky v boxe sekcie, oddeľovač `line-2`, čísla vpravo, otvorený detail =
+ * plocha `vybrany`): číslo, predmet so štítkami stavu, množstvo, MJ, nákup / MJ (od 1 024 px), predaj / MJ, spolu a ⋯
+ * detail; pod ním duchový riadok návrhu a detail. Hodnoty sú z enginu, zápis ide cez `zapisBunku`.
  *
  * Ďalšie údaje položky (R54, dizajn ich nemá) sú tichý text pod názvom, nie stĺpce mriežky: krátke polia v jednom
  * riadku („Miestnosť 1.02 · Výrobca RAKO“, popis poľa tichší než hodnota), materiál / popis na vlastnom riadku orezaný
@@ -59,13 +62,13 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
   }
 
   return (
-    <div data-row={p.id} className={vzhlad.riadok}>
+    <div data-row={p.id} className={cx('border-t border-line-2 px-3 py-2 transition-colors duration-150 first:border-t-0 @tab:px-4', vzhlad.riadok || (otvoreny && 'bg-vybrany'))}>
       <div className={MRIEZKA_RIADKU}>
-        <span className="hidden text-sm text-ink-2 num @tab:block">{cislo}</span>
+        <span className="hidden text-[13px] font-bold text-ink-2 num @tab:block">{cislo}</span>
         <div className="col-span-2 min-w-0 @tab:col-span-1">
-          <p className={cx('text-[15px] font-medium leading-5', !p.predmet && 'text-ink-2')}>{nazov}</p>
+          <p className={cx('text-[15px] font-bold leading-5 wrap-break-word', !p.predmet && 'text-ink-2')}>{nazov}</p>
           {udaje.kratke.length > 0 && (
-            <p data-udaje="kratke" className="mt-0.5 text-sm leading-5 text-ink-2 wrap-break-word">
+            <p data-udaje="kratke" className="mt-0.5 text-[13px] leading-[18px] text-ink-2 wrap-break-word">
               {udaje.kratke.map((u, i) => (
                 <Fragment key={u.pole}>
                   {i > 0 && ' · '}
@@ -75,7 +78,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
             </p>
           )}
           {udaje.popis !== null && (
-            <p data-udaje="popis" className="mt-0.5 line-clamp-2 text-sm leading-5 text-ink-2 wrap-break-word">
+            <p data-udaje="popis" className="mt-0.5 line-clamp-2 text-[13px] leading-[18px] text-ink-2 wrap-break-word">
               {udaje.popis}
             </p>
           )}
@@ -96,7 +99,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
           )}
         </div>
         <label className="block">
-          <span className="block text-xs text-ink-2 @tab:sr-only">Množstvo ({hodnoty.mj})</span>
+          <span className="block text-xs font-semibold text-ink-2 @tab:sr-only">Množstvo ({hodnoty.mj})</span>
           <ItemCell
             kluc={`q:${p.id}`}
             riadok={riadok}
@@ -108,7 +111,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
             onPotvrd={(t) => zapis(`q:${p.id}`, t)}
           />
         </label>
-        <span className="hidden text-sm text-ink-2 @tab:block">{hodnoty.mj}</span>
+        <span className="hidden text-[13px] text-ink-2 @tab:block">{hodnoty.mj}</span>
         <label className="hidden @lap:block">
           <span className="sr-only">Nákup / MJ</span>
           <ItemCell
@@ -124,7 +127,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
           />
         </label>
         <label className="block">
-          <span className="block text-xs text-ink-2 @tab:sr-only">Predaj / MJ</span>
+          <span className="block text-xs font-semibold text-ink-2 @tab:sr-only">Predaj / MJ</span>
           <ItemCell
             kluc={`s:${p.id}`}
             riadok={riadok}
@@ -137,8 +140,8 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
             onPotvrd={(t) => zapis(`s:${p.id}`, t)}
           />
         </label>
-        <p className={cx('text-right text-sm font-semibold num', vzhlad.spoluMimoSuctu && 'text-ink-2')}>
-          <span className="block text-xs font-normal text-ink-2 @tab:hidden">Spolu</span>
+        <p className={cx('text-right text-[15px] font-extrabold num', vzhlad.spoluMimoSuctu && 'text-ink-2')}>
+          <span className="block text-xs font-semibold text-ink-2 @tab:hidden">Spolu</span>
           {hodnoty.spolu}
         </p>
         <button
@@ -147,7 +150,7 @@ export function ItemRow({ polozka: p, vysledok: v, cislo, riadok, prirazkaModulu
           onClick={() => prepniDetail(p.id)}
           aria-expanded={otvoreny}
           aria-label={`Detail položky ${nazov}`}
-          className="grid size-11 place-items-center justify-self-end rounded-xl text-ink-2 hover:bg-card-2"
+          className="grid size-11 place-items-center justify-self-end rounded-xl text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
         >
           <Icon name="viac" />
         </button>

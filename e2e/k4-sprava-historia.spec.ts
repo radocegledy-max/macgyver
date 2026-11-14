@@ -7,10 +7,10 @@ import { iba1440, otvorSpravu, overBezPretecenia, panelSpravy, sledujChyby } fro
 import { expect, test } from './priprava/test'
 
 /**
- * Správa · História zmien v Koncepte 3 (§4.7, iba Admin): zmena, ktorú test práve spravil (úprava dodávateľa), je
- * navrchu tabuľky čitateľne (čo, čoho sa týka, pole, stará → nová, kto, Správa); filtre zákazka, kto a druh zmeny
- * v jednom riadku, obdobie pod „Viac filtrov“ – všetky v adrese (aj po obnovení stránky); stránkovanie Novšie /
- * Staršie. Rozpočtár ani Čitateľ históriu nevidia. Dodávateľa z testu po sebe zmaže priamo v databáze.
+ * Správa · História zmien vo Vzhľade B (§4.7, iba Admin): zmena, ktorú test práve spravil (úprava dodávateľa), je
+ * navrchu tabuľky v boxe čitateľne (čo, čoho sa týka, pole, stará → nová, kto, Správa); filtre zákazka, kto a druh
+ * zmeny v jednom riadku, obdobie pod „Viac filtrov“ – všetky v adrese (aj po obnovení stránky); stránkovanie Novšie /
+ * Staršie v pätke boxu. Rozpočtár ani Čitateľ históriu nevidia. Dodávateľa z testu po sebe zmaže priamo v databáze.
  */
 
 const ZAKLAD = 'K4 E2E história'
@@ -119,7 +119,7 @@ test.describe('Admin', () => {
     await expect(page).toHaveURL(/\/sprava\/historia$/)
     await expect(page.locator('[data-rz="filtre-historie"]').getByLabel('Zákazka')).toHaveValue('')
     await expect(page.locator('[data-rz="pocet-zaznamov"]')).toContainText(/Strana 1 z \d+/)
-    const strankovanie = page.getByRole('navigation', { name: 'Stránkovanie histórie' })
+    const strankovanie = page.getByRole('region', { name: 'Záznamy histórie' }).locator('..').getByRole('navigation', { name: 'Stránkovanie histórie' })
     await strankovanie.getByRole('link', { name: 'Staršie' }).click()
     await expect(page).toHaveURL(/strana=2/)
     await expect(page.locator('[data-rz="pocet-zaznamov"]')).toContainText(/Strana 2 z \d+/)

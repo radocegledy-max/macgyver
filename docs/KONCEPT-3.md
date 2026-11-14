@@ -1,5 +1,10 @@
 # Koncept 3 – sprievodca krok za krokom (MacGuyver)
 
+> **Poznámka (14. 11. 2026, kolo k5):** vzhľad (§2), rám (§3) a výber položiek v skladaní (§4.4) nahrádza
+> `docs/VZHLAD-B.md` – tmavý bočný panel namiesto hornej lišty a pásu krokov, záložky sekcií a tabuľka položiek so
+> zaškrtnutím namiesto kariet a prehľadu krokov, menu Správy v bočnom paneli. Postup zákazky (4 kroky), adresy, dáta,
+> operácie a funkcie z tohto dokumentu platia ďalej. Miesta, ktoré už neplatia, sú nižšie označené odkazom na VZHLAD-B.
+
 Stav k 13. 11. 2026 večer. Zadávateľ po nasadení tretieho kola: „je to veľmi dizajnovo aj funkčne chaotické“. Na otázku,
 čo konkrétne, vybral: **priveľa vecí naraz, nejasný postup, nepokojný vzhľad** – a smer **Sprievodca krok za krokom**.
 Klikateľný návrh schválil („áno, to je fajn“) s jednou opravou: **systém sa volá MacGuyver**, v logu nemá byť „rozpočet“.
@@ -16,16 +21,20 @@ engine (`lib/kalkulacia`), obchod (`lib/store`), server actions Správy, exporty
 
 1. **Jedna vec na obrazovke.** Každá obrazovka má jednu otázku alebo jednu úlohu a jeden hlavný čin. Čo nie je k úlohe
    treba, je schované za jedným klikom (podrobnosti, interné údaje, tabuľka, asistent).
-2. **Vždy je jasné, kde som a čo je ďalej.** Zákazka má štyri kroky a ich pás je stále hore. Dole je vždy „Späť“
-   a jeden ďalší krok.
+2. **Vždy je jasné, kde som a čo je ďalej.** Zákazka má štyri kroky a ich pás je stále hore (od Vzhľadu B v bočnom
+   paneli, na mobile tenký pás pod hornou lištou – VZHLAD-B §3). Dole je vždy „Späť“ a jeden ďalší krok.
 3. **Peniaze raz.** Na obrazovke je jedna suma, ktorá sa týka práve robenej veci (dole: suma konfigurátora), a hore
-   malá suma zákazky. Žiadne karty s predajom / nákladom / ziskom / maržou / DPH naraz. Náklad, prirážka a zisk sú
+   malá suma zákazky (od Vzhľadu B „Zákazka spolu“ dole v bočnom paneli a sumy konfigurátorov pod krokom Skladanie). Žiadne karty s predajom / nákladom / ziskom / maržou / DPH naraz. Náklad, prirážka a zisk sú
    **interné údaje** – zobrazia sa až po zapnutí (voľba si pamätá prehliadač).
 4. **Pokojný vzhľad.** Biele pozadie, jedno písmo, čierna a jedna modrá, tenké rámiky. Žiadne bodkované pozadie, tiene,
-   farby skupín, veľké ozdobné nadpisy, plávajúce tlačidlá, nábehové animácie ani 3D maketa.
+   farby skupín, veľké ozdobné nadpisy, plávajúce tlačidlá, nábehové animácie ani 3D maketa. (Farby, písmo a tvary
+   nahrádza VZHLAD-B §2; zákaz farieb skupín, plávajúcich tlačidiel, animácií a 3D makety platí ďalej.)
 5. **Vyberá sa, nepíše** (ostáva z Konceptu 2): položky z cenníka firmy, množstvá z výmer, zostavy jedným tlačidlom.
 
 ## 2. Vzhľad (nový dizajnový systém – nahrádza tokeny z prototypu)
+
+> **Neplatí – nahrádza VZHLAD-B §2** (Manrope namiesto Interu, akcent `#5B5BF0`, plocha `#F6F7FB`, boxy s rámikom,
+> tlačidlá 44 px, tmavý bočný panel). Text nižšie ostáva ako záznam Konceptu 3.
 
 - **Písmo:** Inter (400, 500, 600, 700) na všetko; Sora sa prestáva používať. Základ 16 px / 1,5.
   Nadpis obrazovky 30 px / 700; nadpis časti 18 px / 700; pomocný text 14 px.
@@ -44,6 +53,11 @@ engine (`lib/kalkulacia`), obchod (`lib/store`), server actions Správy, exporty
 
 ## 3. Rám aplikácie
 
+> **Neplatí – nahrádza VZHLAD-B §3 a §6:** horná lišta a pás krokov zanikli; jediná navigácia je tmavý bočný panel
+> (kroky, konfigurátory so sumou, Zákazka spolu, ponuka účtu – aj v zákazke), pod 1 024 px horná lišta so zásuvkou
+> a pásom krokov. Vrátiť zmenu, Asistent a Hľadať sú v prvom riadku obsahu; hlavné tlačidlo spodnej lišty má názov
+> toho, čo nasleduje („Ďalej: Výmery“). Text nižšie ostáva ako záznam Konceptu 3.
+
 - **Horná lišta** (64 px, spodná linka): logo – štyri štvorčeky a slovo **macguyver** (vedie na Zákazky). Názov
   systému v titulkoch stránok a textoch: **MacGuyver**.
   - mimo zákazky: vpravo **Zákazky**, **Správa** (podľa roly) a ponuka účtu (meno → Môj účet, tmavý režim, Odhlásiť sa);
@@ -59,7 +73,8 @@ engine (`lib/kalkulacia`), obchod (`lib/store`), server actions Správy, exporty
 ## 4. Obrazovky
 
 ### 4.1 Zákazky (`/zakazky`, domov po prihlásení)
-Nadpis, **Nová zákazka**, zoznam riadkov: názov, pod ním číslo · klient · stav slovom, vpravo suma bez DPH a šípka.
+Nadpis, **Nová zákazka**, zoznam riadkov: názov, pod ním číslo · klient · stav slovom, vpravo suma bez DPH a šípka
+(od Vzhľadu B tabuľka v boxe so stĺpcami Zákazka · Stav · Suma bez DPH · Posledná zmena · ⋯ – VZHLAD-B §4.1).
 Klik otvorí zákazku tam, kde pokračovať: zákazku s ocenenými položkami na **Ponuke** (prehľad, kontrola
 s tým, čo chýba, Upraviť pri každom konfigurátore), prázdnu na kroku 1 (posledný krok sa nesleduje – rozhodnutie celku). Nad zoznamom jedno pole hľadania a výber
 stavu (zobrazia sa, až keď je zákaziek viac než 8). Akcie riadku (Údaje a verzie, Zmeniť stav, Archivovať) v ponuke ⋯.
@@ -72,7 +87,8 @@ Nová prázdna zákazka má **nič vybrané** (nastavenie Správy „Predvybran�
 migrácia 0012). Dlaždice 18 konfigurátorov v štyroch tichých skupinách (ilustrácia 72 px, názov; vybraná = modrý rámik 2 px, plocha
 `#F3F5FF`, fajka vpravo hore; pod názvom tichý počet „5 položiek“, ak nejaké má). Výber = zapnutie modulu v zákazke
 (`zapnuty`); vypnutie modulu s položkami sa spýta (položky ostanú, len nepôjdu do ponuky). Poradie a skrytie dlaždíc
-zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej**.
+zo Správy platí. Spodná lišta: „Vybrané: 2 konfigurátory“, **Ďalej** (od Vzhľadu B „Ďalej: Výmery“, bez výberu
+neaktívne; vzhľad dlaždíc – VZHLAD-B §4.2, §6).
 
 ### 4.3 Krok 2 – Výmery (`/vymery`)
 Otázka **„Aké sú výmery bytu?“**, veta „Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.“
@@ -84,6 +100,13 @@ naviazané položky a pridanie vlastnej výmery sú pod tichým „Viac výmer a
 v rozhraní nemá). Návrat z konfigurátora („z výmery“) ostáva.
 
 ### 4.4 Krok 3 – Skladanie (`/modul/[kod]`, krok v adrese)
+
+> **Výber položiek nahrádza VZHLAD-B §4.4 a §6:** nadpis je názov konfigurátora, pod ním záložky sekcií (počet
+> vybraných, bodka nálezu) s ponukou ⋯; tichý riadok s prehľadom krokov, nadpis-otázka a karty položiek zanikli –
+> položky sú tabuľka so zaškrtnutím, poľom množstva, štítkom „z výmery“, „+ Pridať“ a ceruzkou Upraviť; zostava je box
+> „Hotová zostava · …“ s „Pridať zostavu“; dole „Ďalej: <čo nasleduje>“. Postup (zapnuté konfigurátory v poradí,
+> sekcie ako kroky, `?krok=<n>`), Podrobnosti, zostavy, vlastná položka, hľadanie v cenníku a Tabuľka platia ďalej.
+
 Prechádza **zapnuté konfigurátory v poradí** a v každom **sekcie ako kroky** – vždy jeden na obrazovke:
 - nad nadpisom tichý riadok „09 Batérie a sanita · krok 3 z 7 · konfigurátor 2 z 4“ (na mobile bez názvu
   konfigurátora: „09 · krok 3 zo 7 · konfigurátor 2 zo 4“) (klik naň otvorí zoznam krokov
@@ -107,6 +130,7 @@ iba v Ponuke).
 
 ### 4.5 Krok 4 – Ponuka (`/ponuka`; `/zhrnutie` sem presmeruje)
 Nadpis **„Ponuka pre klienta“**, pod ním klient · adresa · číslo ponuky (tiché **Upraviť** otvorí údaje klienta).
+Obsah platí; rozloženie (tabuľka v boxe, vpravo boxy Kontrola pred odoslaním a Odoslanie) je vo VZHLAD-B §4.5 a §6.
 - zoznam: jeden riadok na konfigurátor s položkami – číslo, názov, počet položiek, predaj bez DPH, **Upraviť** (späť do
   jeho skladania) a ⋯ (vypnúť z ponuky, upraviť v tabuľke, PDF iba tohto konfigurátora); konfigurátory bez položiek sa
   nevypisujú; pod zoznamom Spolu bez DPH, DPH, **Spolu s DPH**;
@@ -127,7 +151,9 @@ stav (nie v zozname verzií).
 ### 4.7 Správa (`/sprava/...`)
 Bežná administrácia v tom istom pokojnom vzhľade (šírka do 1 200 px). Bočné menu v troch skupinách:
 **Cenník** (Položky a ceny, Dodávatelia, Ceny a prirážky) · **Konfigurátory** (Konfigurátory, Jednotky a miestnosti)
-· **Firma** (Firma a ponuka, Používatelia, AI, História zmien). Stránka nastavení konfigurátora je rozdelená do
+· **Firma** (Firma a ponuka, Používatelia, AI, História zmien). (Od Vzhľadu B nemá Správa vlastné menu – tie isté
+skupiny sú pod „Správa“ v bočnom paneli aplikácie, VZHLAD-B §3. **Jednotky a miestnosti** sú záložky Merné jednotky ·
+Miestnosti, vybraná v adrese `?zalozka=miestnosti`.) Stránka nastavení konfigurátora je rozdelená do
 **záložiek**: Položky a ceny · Zostavy · Kroky · **Prirážka a zobrazenie** · Texty ponuky (namiesto jednej dlhej
 stránky; `?zalozka=`). Popis na dlaždici sa nezobrazuje nikde (pole z formulára zmizlo, stĺpec v DB ostal).
 V Správe nie je nikde názov ani suma zákazky.
@@ -145,7 +171,7 @@ ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / 
 - **Ostáva bez zmeny správania:** všetky operácie a Vrátiť zmenu / Znova, ukladanie a konflikty verzií, výmery a väzby,
   zostavy, obrázky cenníka, vlastná položka a uloženie do cenníka, AI asistent a sprievodca, kontrola verzií, vydaná
   ponuka ako presná kópia, PDF a XLSX (vzhľad PDF sa nemení), roly (Čitateľ prejde sprievodcu iba na čítanie – bez
-  Pridať, stepperov a Ďalej mení iba obrazovku), R40 (klient nikdy nedostane interné údaje), prístupnosť WCAG 2.2 AA,
+  Pridať, stepperov a Ďalej mení iba obrazovku; od Vzhľadu B bez zaškrtnutí, „+ Pridať“ a poľa množstva), R40 (klient nikdy nedostane interné údaje), prístupnosť WCAG 2.2 AA,
   šírky 1440 / 1024 / 390 px.
 - **Názov:** logo „macguyver“, titulky „… – MacGuyver“, texty „Nový rozpočet“ → „Nová zákazka“.
 
@@ -176,16 +202,19 @@ ten istý vzhľad a prvky. Rozcestník s 3D maketou, hero, dlaždice Zhrnutie / 
   naplnenie Správy nie; existujúce zákazky sa nemenia. Plán AI sprievodcu sa na predvýber neviaže (konfigurátory
   vyberá podľa zadania). Zákazka zo vzoru a z Excelu má konfigurátory podľa obsahu.
 - **Zostavy v kroku:** krok ukáže iba zostavy s jeho položkou (aj v prázdnom konfigurátore); všetky zostavy
-  konfigurátora sú v prehľade krokov.
+  konfigurátora sú v prehľade krokov. (Prehľad krokov od Vzhľadu B zanikol – zostava je v každej sekcii, kde má
+  položku; VZHLAD-B §6.)
 - **Otvorenie zákazky:** zákazka s ocenenými položkami sa otvorí na Ponuke, prázdna na kroku 1 (posledný krok sa
   nesleduje – Ponuka ukáže, čo chýba, a vedie späť do skladania).
 - **Účet v zákazke:** horná lišta v zákazke ponuku účtu nemá (ako predloha) – Môj účet, tmavý režim a odhlásenie sú
-  cez logo (Zákazky) alebo Hľadať (Ctrl K).
+  cez logo (Zákazky) alebo Hľadať (Ctrl K). (Neplatí od Vzhľadu B: ponuka účtu je na spodku bočného panela vždy, aj
+  v zákazke.)
 - **Ponuka ⋯** má všade prístupný názov „Ďalšie akcie – <čoho>“ (zákazka, konfigurátor, sekcia, výmera, používateľ).
 - **AI sprievodca:** nezadané kúpeľne a WC (0 a 0) pri byte či dome v kompletnej alebo čiastočnej rekonštrukcii = 1
   kúpeľňa s WC ako vzor (ako izby: 0 = odhad z plochy).
 - **Klávesnica:** po prechode na inú obrazovku dostane focus nadpis obrazovky (`components/ram/FocusPoPrechode.tsx`),
-  ak ho obrazovka nepresunula sama; skladanie dáva focus nadpisu kroku pri každom kroku.
+  ak ho obrazovka nepresunula sama; skladanie dáva focus nadpisu kroku pri každom kroku. (Vzhľad B: Ďalej a Späť
+  v lište dajú focus nadpisu, klik na záložku sekcie ho nechá na záložke.)
 - **Rozpočtár v Správe** vidí iba Položky a ceny, Dodávateľov a Jednotky a miestnosti (na čítanie); Môj účet už
   neopakuje odkaz na Správu.
 - **Mŕtve po prestavbe zmazané:** rozcestník, maketa 3D, hlavička a súčty modulu, pohľad Pre klienta v module (aj server

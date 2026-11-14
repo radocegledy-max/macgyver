@@ -10,8 +10,9 @@ const OBRAZOVKA = obrazovkaSpravy('konfiguratory')
 export const metadata: Metadata = { title: OBRAZOVKA.nazov }
 
 /**
- * Správa · Konfigurátory (Koncept 3 §4.7, iba Admin): zoznam 18 konfigurátorov – číslo, názov, počet položiek cenníka
- * a zostáv, výnimky (predvybraný v novej zákazke, skrytý v kroku 1). Riadok otvorí nastavenie konfigurátora v záložkách.
+ * Správa · Konfigurátory (Koncept 3 §4.7, Vzhľad B, iba Admin): tabuľka 18 konfigurátorov – číslo, názov, skupina,
+ * počet položiek cenníka a zostáv, prirážka, predvybraný v novej zákazke, skrytý v kroku 1. Riadok otvorí nastavenie
+ * konfigurátora v záložkách.
  * Počty: položky z ľahkého dotazu počtov cenníka, zostavy zo zoznamu zostáv každého konfigurátora (iba aktívne).
  */
 export default async function KonfiguratoryStranka() {

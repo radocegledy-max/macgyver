@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DocasneHeslo } from '@/components/pouzivatelia/DocasneHeslo'
 import { SpotrebaAi } from './SpotrebaAi'
 
-/** Spotreba AI a dočasné heslo v pokojnom vzhľade Konceptu 3: tabuľka s hlavičkou a súčtom, žiadne tiene ani karty. */
+/** Spotreba AI a dočasné heslo vo Vzhľade B: tabuľka v boxe s hlavičkou a súčtom, box s rámikom bez tieňa. */
 
 const NULA = { tokeny: 0, nakladUsd: '0', volania: 0 }
 

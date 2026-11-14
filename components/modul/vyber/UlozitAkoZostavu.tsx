@@ -78,11 +78,11 @@ export function DialogUlozitZostavu({
       rz="panel-ulozit-zostavu"
       paticka={
         <>
-          <Button type="submit" form={`${id}-f`} variant="primary" size="md" aria-disabled={uklada || undefined} className="aria-disabled:opacity-50">
-            {uklada ? 'Ukladá sa…' : 'Uložiť zostavu'}
-          </Button>
           <Button variant="quiet" size="md" onClick={onZavri}>
             Zrušiť
+          </Button>
+          <Button type="submit" form={`${id}-f`} variant="primary" size="md" aria-disabled={uklada || undefined} className="aria-disabled:opacity-50">
+            {uklada ? 'Ukladá sa…' : 'Uložiť zostavu'}
           </Button>
           {chyby.ine && (
             <p role="alert" className="w-full text-sm font-medium text-error">
@@ -123,7 +123,7 @@ export function DialogUlozitZostavu({
           placeholder="Čo zostava obsahuje – rozpočtár to uvidí pri zostave."
         />
         {vModule.polozky.length > vKroku.polozky.length && (
-          <fieldset className="rounded-card bg-card-2 px-4 py-2">
+          <fieldset className="overflow-hidden rounded-card border border-line">
             <legend className="sr-only">Čo uložiť</legend>
             {(
               [
@@ -131,8 +131,8 @@ export function DialogUlozitZostavu({
                 ['modul', 'Celý konfigurátor', vModule.polozky.length],
               ] as const
             ).map(([hodnota, text, pocet]) => (
-              <label key={hodnota} className="flex min-h-11 items-center gap-3">
-                <input type="radio" name={`${id}-rozsah`} checked={rozsah === hodnota} onChange={() => setRozsah(hodnota)} className="size-5 shrink-0 accent-accent" />
+              <label key={hodnota} className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-line-2 px-4 first:border-t-0 has-checked:bg-vybrany">
+                <input type="radio" name={`${id}-rozsah`} checked={rozsah === hodnota} onChange={() => setRozsah(hodnota)} className="size-[18px] shrink-0 accent-accent" />
                 <span className="min-w-0">
                   {text} <span className="text-ink-2 num">· {plural(pocet, 'položka', 'položky', 'položiek')}</span>
                 </span>
@@ -141,22 +141,22 @@ export function DialogUlozitZostavu({
           </fieldset>
         )}
         <section aria-labelledby={`${id}-p`}>
-          <h3 id={`${id}-p`} className="text-sm font-semibold">
+          <h3 id={`${id}-p`} className="stitok-stlpca text-ink-2">
             Položky zostavy ({vyber.polozky.length})
           </h3>
-          <ul className="mt-1 flex flex-col">
+          <ul className="mt-1.5 overflow-hidden rounded-card border border-line">
             {vyber.polozky.map((p) => {
               const c = data.cennikPodlaId.get(p.katalogPolozkaId)
               return (
-                <li key={p.katalogPolozkaId} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line py-2 last:border-b-0">
-                  <span className="min-w-0 font-medium wrap-break-word">{c?.nazov}</span>
-                  <span className="text-sm text-ink-2 num">{textPravidla(p.pravidlo, c?.mj ?? '', nazovKodu)}</span>
+                <li key={p.katalogPolozkaId} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-t border-line-2 px-4 py-2 first:border-t-0">
+                  <span className="min-w-0 font-bold wrap-break-word">{c?.nazov}</span>
+                  <span className="text-[13px] text-ink-2 num">{textPravidla(p.pravidlo, c?.mj ?? '', nazovKodu)}</span>
                 </li>
               )
             })}
           </ul>
           {(vyber.mimoCennika > 0 || vyber.opakovane > 0) && (
-            <p className="mt-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm text-warn-ink" data-rz="vynechane-z-vyberu">
+            <p className="mt-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] font-semibold text-warn-ink" data-rz="vynechane-z-vyberu">
               {[
                 vyber.mimoCennika > 0 ? `${plural(vyber.mimoCennika, 'položka mimo cenníka sa vynechá', 'položky mimo cenníka sa vynechajú', 'položiek mimo cenníka sa vynechá')} – zostava sa skladá iba z cenníka.` : null,
                 vyber.opakovane > 0 ? `${plural(vyber.opakovane, 'opakovaná položka bude', 'opakované položky budú', 'opakovaných položiek bude')} v zostave raz.` : null,
@@ -165,7 +165,7 @@ export function DialogUlozitZostavu({
                 .join(' ')}
             </p>
           )}
-          <p className="mt-2 text-sm text-ink-2">Množstvá sa uložia tak, ako sú teraz; naviazané na výmeru ostanú z výmery.</p>
+          <p className="mt-2 text-[13px] text-ink-2">Množstvá sa uložia tak, ako sú teraz; naviazané na výmeru ostanú z výmery.</p>
         </section>
       </form>
     </Dialog>

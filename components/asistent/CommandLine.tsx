@@ -11,9 +11,9 @@ import { useAsistent } from './AsistentKontext'
 
 /** Tiché riadky (R28, R42): nerozpoznaný príkaz a odpoveď ako v dizajne (Main:767), ostatné vo farbách warn / error. */
 const TON: Record<TonSpravy, string> = {
-  tichy: 'mt-2 text-sm text-ink-2',
-  upozornenie: 'mt-2 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn-ink',
-  chyba: 'mt-2 rounded-xl bg-error-soft px-3 py-2 text-sm font-medium text-error',
+  tichy: 'mt-2 text-[13px] text-ink-2',
+  upozornenie: 'mt-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-semibold text-warn-ink',
+  chyba: 'mt-2 rounded-xl bg-error-soft px-3 py-2 text-[13px] font-semibold text-error',
 }
 
 /**
@@ -37,7 +37,7 @@ export function CommandLine() {
 
   return (
     <section aria-labelledby="rz-a1">
-      <h3 id="rz-a1" className="text-sm font-semibold text-ink-2">
+      <h3 id="rz-a1" className="stitok-stlpca text-ink-2">
         Príkaz v prirodzenom jazyku
       </h3>
       <div className="mt-2 flex gap-2">
@@ -54,7 +54,7 @@ export function CommandLine() {
             autoComplete="off"
             disabled={!upravy}
             aria-describedby={bezPrava ? 'rz-a1-pravo' : undefined}
-            className="h-11 w-full rounded-xl bg-card px-3 text-base ramik-pola disabled:opacity-60"
+            className="h-11 w-full rounded-xl bg-card px-3 text-[15px] ramik-pola disabled:opacity-60"
           />
         </label>
         <Button variant="secondary" size="md" onClick={spustiPrikaz} disabled={!upravy} className="shrink-0">
@@ -96,30 +96,30 @@ function VysledokPrikazu({ stav }: { stav: Extract<StavPrikazu, { druh: 'navrh' 
     predmet: (id) => modul?.polozky.find((p) => p.id === id)?.predmet,
   })
   return (
-    <div data-rz="cmd-res" role="group" aria-label={stav.nazov} className="mt-3 rounded-xl border-2 border-dashed border-ai p-3">
-      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
+    <div data-rz="cmd-res" role="group" aria-label={stav.nazov} className="mt-3 rounded-card border-2 border-dashed border-ai p-3.5">
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-[14px]">
         {v.zmeny.map((z, i) => (
           <div key={`z${i}`} className="contents">
             <dt className="text-ink-2">{z.popis}</dt>
-            <dd className="font-semibold">{z.text}</dd>
+            <dd className="font-bold">{z.text}</dd>
           </div>
         ))}
         {v.riadky.map((r) => (
           <div key={r.popis} className="contents">
             <dt className="text-ink-2">{r.popis}</dt>
             <dd className="num">
-              <span className="text-ink-2">{r.pred}</span> → <span className="font-semibold">{r.po}</span>
+              <span className="text-ink-2">{r.pred}</span> → <span className="font-extrabold">{r.po}</span>
             </dd>
           </div>
         ))}
         {v.rozdiel && (
           <div className="contents">
             <dt className="text-ink-2">rozdiel</dt>
-            <dd className="num font-semibold">{v.rozdiel}</dd>
+            <dd className="num font-extrabold">{v.rozdiel}</dd>
           </div>
         )}
       </dl>
-      <p className={cx('mt-2 text-sm', navrh.chyba ? 'text-error' : 'text-ink-2')}>{navrh.chyba ?? stav.odovodnenie}</p>
+      <p className={cx('mt-2 text-[13px]', navrh.chyba ? 'text-error' : 'text-ink-2')}>{navrh.chyba ?? stav.odovodnenie}</p>
       <div className="mt-3 flex gap-2">
         <Button variant="secondary" size="md" onClick={prijmiPrikaz} disabled={!upravy || navrh.chyba !== null}>
           Prijať

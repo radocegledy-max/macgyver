@@ -3,11 +3,13 @@
 import { useState } from 'react'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { Pole } from '@/components/ui/Pole'
-import { CastSpravy, FormularSpravy, PataFormulara, Zaskrtnutie } from '@/components/sprava/prvky'
+import { Zaskrtnutie } from '@/components/sprava/prvky'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { ulozNastaveniaAi, type StavAiNastaveni } from '@/lib/data/nastavenia'
 import { aiSchema, poliaAi, type NastaveniaAplikacie, type PoliaAi } from '@/lib/nastavenia/vstupy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
+import { BoxCasti, TeloBoxu } from './spolocne'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 
 export type ObnovenieAi = { ok: true; nastavenia: NastaveniaAplikacie } | { ok: false; sprava: string }
 
@@ -67,46 +69,48 @@ export function CastAsistenta({
   }
 
   return (
-    <CastSpravy id="asistent" nadpis="Asistent AI" popis="Pomáha v zákazkách a v sprievodcovi novou zákazkou. Kontroly a výpočty fungujú aj bez neho.">
-      <FormularSpravy
+    <BoxCasti id="asistent" nadpis="Asistent AI" popis="Pomáha v zákazkách a v sprievodcovi novou zákazkou. Kontroly a výpočty fungujú aj bez neho.">
+      <form
+        noValidate
         aria-label="AI asistent"
         onSubmit={(e) => {
           e.preventDefault()
           void uloz()
         }}
       >
-        <div ref={obal}>
-          <Zaskrtnutie
-            popis="Zapnúť AI asistenta v celej aplikácii"
-            napoveda="Vypnutý asistent zmizne z celej aplikácie. Pre jednu zákazku ho vypnete v jej údajoch."
-            checked={polia.zapnute}
-            onChange={(zapnute) => setPolia((p) => ({ ...p, zapnute }))}
-            className="-ml-3"
-            rz="ai-zapnute"
-          />
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <Pole
-              popis="Denný limit tokenov na používateľa"
-              inputMode="numeric"
-              placeholder="bez limitu"
-              value={polia.limitTokenov}
-              onChange={zmen('limitTokenov')}
-              chyba={chyby.limitTokenov}
+        <TeloBoxu hore={3}>
+          <div ref={obal}>
+            <Zaskrtnutie
+              popis="Zapnúť AI asistenta v celej aplikácii"
+              napoveda="Vypnutý asistent zmizne z celej aplikácie. Pre jednu zákazku ho vypnete v jej údajoch."
+              checked={polia.zapnute}
+              onChange={(zapnute) => setPolia((p) => ({ ...p, zapnute }))}
+              rz="ai-zapnute"
             />
-            <Pole
-              popis="Denný limit nákladov na používateľa"
-              jednotka="USD"
-              inputMode="decimal"
-              placeholder="bez limitu"
-              value={polia.limitNakladovUsd}
-              onChange={zmen('limitNakladovUsd')}
-              chyba={chyby.limitNakladovUsd}
-            />
+            <div className="mt-4 grid gap-5 border-t border-line-2 pt-5 sm:grid-cols-2">
+              <Pole
+                popis="Denný limit tokenov na používateľa"
+                inputMode="numeric"
+                placeholder="bez limitu"
+                value={polia.limitTokenov}
+                onChange={zmen('limitTokenov')}
+                chyba={chyby.limitTokenov}
+              />
+              <Pole
+                popis="Denný limit nákladov na používateľa"
+                jednotka="USD"
+                inputMode="decimal"
+                placeholder="bez limitu"
+                value={polia.limitNakladovUsd}
+                onChange={zmen('limitNakladovUsd')}
+                chyba={chyby.limitNakladovUsd}
+              />
+            </div>
+            <p className="mt-2 text-sm font-medium text-ink-2">Prázdne pole = bez limitu. Po vyčerpaní limitu asistent oznámi, že bude znova k dispozícii zajtra.</p>
           </div>
-          <p className="mt-2 text-sm text-ink-2">Prázdne pole = bez limitu. Po vyčerpaní limitu asistent oznámi, že bude znova k dispozícii zajtra.</p>
-        </div>
+        </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť nastavenia AI" hlasenie={hlasenie} zmenene={zmenene} />
-      </FormularSpravy>
-    </CastSpravy>
+      </form>
+    </BoxCasti>
   )
 }

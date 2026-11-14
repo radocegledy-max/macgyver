@@ -1,13 +1,13 @@
 'use client'
 
 /**
- * AI sprievodca novej zákazky (Koncept 3 §4.8) – jeden stĺpec v dvoch krokoch, vždy s jedným hlavným činom:
+ * AI sprievodca novej zákazky (Vzhľad B §4.8) – dva kroky, vždy s jedným hlavným činom:
  *
- * 1. **Zadanie** – „Čo sa bude rekonštruovať?“: povinné polia (typ, rozsah, plocha, štandard), ostatné pod „Ďalšie
- *    údaje“; hlavný čin „Navrhnúť plán“. Priebeh streamu a chyby v tichom riadku pod ním.
- * 2. **Plán** – „Skontrolujte plán“: zadanie zbalené do tichého súhrnu s „Upraviť zadanie“, plán ako hlavný obsah
- *    (odhad sumy, konfigurátory, výmery, otázky) a jediné hlavné tlačidlo „Založiť zákazku“. „Upraviť zadanie“ vráti
- *    formulár s doterajšími hodnotami („Navrhnúť nový plán“ / „Späť na plán“ bez zmeny).
+ * 1. **Zadanie** – „Čo sa bude rekonštruovať?“: formulár v boxe – povinné polia (typ, rozsah, plocha, štandard),
+ *    ostatné pod „Ďalšie údaje“; v pätke boxu hlavný čin „Navrhnúť plán“ vpravo, priebeh streamu a chyby vľavo pod ním.
+ * 2. **Plán** – „Skontrolujte plán“: zadanie zbalené do tichého boxu s „Upraviť zadanie“, plán v boxoch (odhad sumy,
+ *    konfigurátory ako riadky so zaškrtnutím, výmery ako tabuľka, otázky) a jediné hlavné tlačidlo „Založiť zákazku“.
+ *    „Upraviť zadanie“ vráti formulár s doterajšími hodnotami („Navrhnúť nový plán“ / „Späť na plán“ bez zmeny).
  *
  * Tok sa nemení: overenie pri poliach → POST /api/ai/sprievodca (stream NDJSON, priebeh v riadku stavu – R28) → plán
  * (konfigurátory sa dajú pred použitím vypnúť / zapnúť) → „Založiť zákazku“ = `pouziPlan` (jedna transakcia, zákazka
@@ -19,9 +19,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Stranka } from '@/components/ram/Stranka'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
-import { Icon } from '@/components/ui/Icon'
 import { RiadokStavu } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { TRASY } from '@/lib/moduly'
@@ -43,12 +42,12 @@ import {
 import { pohladPlanu, zapnuteNaVolbu, zapnutePodlaPlanu } from '@/lib/sprievodca/plan'
 import { odlozVratenie } from '@/lib/sprievodca/vratenie'
 import { Hlaska } from './Hlaska'
+import { KontextSprievodcu } from './KontextSprievodcu'
 import { PlanSprievodcu } from './PlanSprievodcu'
 import { VstupySprievodcu } from './VstupySprievodcu'
 import { jeDalsiePole, maDalsieUdaje, suhrnZadania } from './zadanie'
 
 const CHYBA_SIETE = 'Plán sa nepodarilo vytvoriť – skontrolujte pripojenie a skúste to znova.'
-const NADTITUL = 'Nová zákazka s AI sprievodcom'
 
 /** Zadanie, z ktorého vznikol zobrazený plán (súhrn nad plánom, „Späť na plán“ ho vráti do formulára). */
 type ZadaniePlanu = { formular: FormularSprievodcu; pdf: File | null }
@@ -216,83 +215,86 @@ export function Sprievodca() {
 
   return (
     <Stranka>
-      <div className="max-w-[640px]">
-        <ButtonLink href={TRASY.zakazky} variant="quiet" size="tight" data-rz="spat-na-zakazky" className="mb-4 -ml-2">
-          <Icon name="spat" />
-          Späť na zákazky
-        </ButtonLink>
-
-        {zobrazPlan ? (
-          <section ref={planRef} tabIndex={-1} aria-labelledby="rz-w-nadpis-planu" data-rz="plan" className="focus:outline-none">
-            <HlavickaObrazovky
-              id="rz-w-nadpis-planu"
-              nadtitul={NADTITUL}
-              nadpis="Skontrolujte plán"
-              popis="Vypnite, čo v zákazke nebude, a založte ju. Všetko zmeníte aj neskôr."
+      {zobrazPlan ? (
+        <section ref={planRef} tabIndex={-1} aria-labelledby="rz-w-nadpis-planu" data-rz="plan" className="focus:outline-none">
+          <HlavickaObrazovky
+            id="rz-w-nadpis-planu"
+            nadtitul={<KontextSprievodcu />}
+            nadpis="Skontrolujte plán"
+            popis="Vypnite, čo v zákazke nebude, a založte ju. Všetko zmeníte aj neskôr."
+          />
+          <TichyBlok ikona="asistent" data-rz="zadanie" className="mt-6">
+            <p className="min-w-0 flex-[1_1_320px]">
+              <span className="block text-[13px] font-medium text-ink-2">Zadanie</span>
+              <span className="block font-extrabold">{zadaniePlanu ? suhrnZadania(zadaniePlanu.formular, zadaniePlanu.pdf?.name ?? null) : ''}</span>
+            </p>
+            <Button variant="secondary" size="md" onClick={upravZadanie} disabled={zaklada}>
+              Upraviť zadanie
+            </Button>
+          </TichyBlok>
+          <div role="status" data-rz="stav-planu">
+            {pohlad.bezAi && <Hlaska ton="warn">{pohlad.bezAi}</Hlaska>}
+          </div>
+          <PlanSprievodcu
+            key={plan.id}
+            pohlad={pohlad}
+            navrhnute={navrhnute}
+            onPrepni={(kod) =>
+              setZapnute((z) => {
+                const nove = new Set(z)
+                if (nove.has(kod)) nove.delete(kod)
+                else nove.add(kod)
+                return nove
+              })
+            }
+            nazov={nazov}
+            chybaNazvu={chybaNazvuZakazky}
+            onNazov={(t) => {
+              nazovUpraveny.current = true
+              setNazov(t)
+              if (chybaNazvuZakazky) setChybaNazvuZakazky(null)
+            }}
+            zaklada={zaklada}
+            chybaZalozenia={chybaZalozenia}
+            onZalozit={zalozit}
+          />
+        </section>
+      ) : (
+        <>
+          <HlavickaObrazovky
+            nadtitul={<KontextSprievodcu />}
+            nadpis="Čo sa bude rekonštruovať?"
+            popis="Podľa zadania AI navrhne konfigurátory, výmery a odhad sumy. Pred založením ich skontrolujete."
+          />
+          <form
+            ref={formularRef}
+            noValidate
+            onSubmit={vytvorPlan}
+            aria-busy={priebeh !== null}
+            aria-label="Zadanie zákazky"
+            className="mt-6 max-w-[760px] rounded-card border border-line bg-card"
+          >
+            <VstupySprievodcu
+              formular={formular}
+              chyby={chyby}
+              chybaSuboru={chybaSuboru}
+              nazovPdf={pdf?.name ?? null}
+              onZmena={zmenPole}
+              onPdf={zmenPdf}
+              dalsieOtvorene={dalsieOtvorene}
+              onDalsie={setDalsieOtvorene}
             />
-            <TichyBlok data-rz="zadanie" className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <p className="min-w-0">
-                <span className="block text-sm text-ink-2">Zadanie</span>
-                <span className="block font-semibold">{zadaniePlanu ? suhrnZadania(zadaniePlanu.formular, zadaniePlanu.pdf?.name ?? null) : ''}</span>
-              </p>
-              <Button variant="secondary" size="md" onClick={upravZadanie} disabled={zaklada}>
-                Upraviť zadanie
-              </Button>
-            </TichyBlok>
-            <div role="status" data-rz="stav-planu">
-              {pohlad.bezAi && <Hlaska ton="warn">{pohlad.bezAi}</Hlaska>}
-            </div>
-            <PlanSprievodcu
-              key={plan.id}
-              pohlad={pohlad}
-              navrhnute={navrhnute}
-              onPrepni={(kod) =>
-                setZapnute((z) => {
-                  const nove = new Set(z)
-                  if (nove.has(kod)) nove.delete(kod)
-                  else nove.add(kod)
-                  return nove
-                })
-              }
-              nazov={nazov}
-              chybaNazvu={chybaNazvuZakazky}
-              onNazov={(t) => {
-                nazovUpraveny.current = true
-                setNazov(t)
-                if (chybaNazvuZakazky) setChybaNazvuZakazky(null)
-              }}
-              zaklada={zaklada}
-              chybaZalozenia={chybaZalozenia}
-              onZalozit={zalozit}
-            />
-          </section>
-        ) : (
-          <>
-            <HlavickaObrazovky
-              nadtitul={NADTITUL}
-              nadpis="Čo sa bude rekonštruovať?"
-              popis="Podľa zadania AI navrhne konfigurátory, výmery a odhad sumy. Pred založením ich skontrolujete."
-            />
-            <form ref={formularRef} noValidate onSubmit={vytvorPlan} aria-busy={priebeh !== null} aria-label="Zadanie zákazky">
-              <VstupySprievodcu
-                formular={formular}
-                chyby={chyby}
-                chybaSuboru={chybaSuboru}
-                nazovPdf={pdf?.name ?? null}
-                onZmena={zmenPole}
-                onPdf={zmenPdf}
-                dalsieOtvorene={dalsieOtvorene}
-                onDalsie={setDalsieOtvorene}
-              />
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={priebeh !== null}>
-                  {plan ? 'Navrhnúť nový plán' : 'Navrhnúť plán'}
-                </Button>
+            {/* pätka boxu ako PataFormulara: tlačidlá vpravo (vedľajšie vľavo od hlavného), stav vľavo pod nimi */}
+            <div className="border-t border-line-2 px-5 py-3">
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
                 {plan && (
                   <Button variant="quiet" onClick={spatNaPlan} disabled={priebeh !== null}>
                     Späť na plán
                   </Button>
                 )}
+                <Button type="submit" disabled={priebeh !== null}>
+                  {plan ? 'Navrhnúť nový plán' : 'Navrhnúť plán'}
+                </Button>
               </div>
               <div data-rz="stav-vstupov">
                 <RiadokStavu hlasenie={Object.keys(chyby).length > 0 ? { druh: 'chyba', text: 'Skontrolujte zvýraznené polia.' } : null} />
@@ -301,10 +303,10 @@ export function Sprievodca() {
                 {priebeh !== null && <Hlaska ton="pracuje">{priebeh}</Hlaska>}
                 {chybaPlanu && <Hlaska ton={chybaPlanuPokojna ? 'warn' : 'error'}>{chybaPlanu}</Hlaska>}
               </div>
-            </form>
-          </>
-        )}
-      </div>
+            </div>
+          </form>
+        </>
+      )}
     </Stranka>
   )
 }

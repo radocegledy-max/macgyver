@@ -6,17 +6,18 @@ import { png } from '../../lib/testy/obrazky.ts'
 import { otvorStranku } from './hydratacia.ts'
 
 /**
- * Pomocníci E2E kroku 3 Skladanie (Koncept 3 §4.4): príprava dát priamo v testovacej databáze (zapnuté konfigurátory,
- * výmery, položky cenníka s obrázkom, zostavy) a lokátory obrazovky (karta položky, nadpis kroku, prehľad krokov,
- * ponuka ⋯ kroku, spodná lišta je v `k4.ts`). Testy po sebe upracú zákazky (`upracZakazky`) aj cenník a zostavy
- * s predponou (`upracCennik`).
+ * Pomocníci E2E kroku 3 Skladanie (Vzhľad B §4.4): príprava dát priamo v testovacej databáze (zapnuté konfigurátory,
+ * výmery, položky cenníka s obrázkom, zostavy) a lokátory obrazovky (riadok tabuľky položiek, nadpis, záložky sekcií,
+ * ponuka ⋯ v riadku záložiek; spodná lišta je v `k4.ts`). Testy po sebe upracú zákazky (`upracZakazky`) aj cenník
+ * a zostavy s predponou (`upracCennik`).
  *
  * ```ts
  * const id = await zalozZakazku(nazov)                 // prázdna (k4.ts)
  * await nechajZapnute(id, ['podlaha', SANITA])
  * await otvorZakazku(page, id)
  * await otvorSkladanie(page, SANITA, 5)                // /modul/<kód>?krok=5
- * await kartaPolozky(page, 'Dlažba').getByRole('button', { name: 'Pridať Dlažba' }).click()
+ * await pridat(riadokPolozky(page, 'Dlažba')).click()  // „+ Pridať“ (alebo zaskrtnutie(…).check())
+ * await otvorSekciu(page, 'WC')                        // klik na záložku sekcie
  * ```
  */
 
@@ -84,16 +85,6 @@ export async function zalozPolozkuCennika(p: {
   })
 }
 
-/** Id aktívnej položky cenníka podľa konfigurátora a názvu. */
-export async function idPolozkyCennika(modul: string, nazov: string): Promise<string> {
-  return sDatabazou(async (db) => {
-    const r = await db.execute<{ id: string }>(sql`select id from katalog_polozka where modul_kod = ${modul} and nazov = ${nazov} and aktivna limit 1`)
-    const id = r.rows[0]?.id
-    if (!id) throw new Error(`V cenníku ${modul} chýba „${nazov}“.`)
-    return id
-  })
-}
-
 export type PolozkaTestovacejZostavy = {
   id: string
   pravidlo: 'pevne' | 'vymera' | 'cennik'
@@ -146,27 +137,66 @@ export async function otvorSkladanie(page: Page, kod: string, krok?: number): Pr
   await expect(konfigurator(page)).toBeVisible()
 }
 
-/** Nadpis-otázka otvoreného kroku („WC – čo pôjde do ponuky?“). */
+/**
+ * Nadpis obrazovky (`h1` = názov konfigurátora; pre čítačku za ním skrytý názov sekcie: „Stavba – práca – Práce
+ * maliarske“) – po Ďalej / Späť naň ide focus.
+ */
 export function nadpisKroku(page: Page): Locator {
   return page.locator('[data-rz="nadpis-kroku"]')
 }
 
-/** Tichý riadok nad nadpisom („09 … · krok 3 zo 7 · konfigurátor 2 zo 4“) – tlačidlo prehľadu krokov. */
-export function riadokPostupu(page: Page): Locator {
-  return page.locator('[data-rz="prehlad"]')
+/** Riadok záložiek sekcií (navigácia „Sekcie konfigurátora“). */
+export function zalozkySekcii(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Sekcie konfigurátora' })
 }
 
-/** Karta položky (z cenníka aj mimo neho) podľa názvu – na obrazovke alebo v kontajneri (dialóg hľadania). */
-export function kartaPolozky(page: Page, nazov: string | RegExp, v?: Locator): Locator {
-  return (v ?? konfigurator(page)).locator('[data-karta], [data-karta-mimo]').filter({ has: page.getByRole('heading', { name: nazov, exact: typeof nazov === 'string' }) })
+/** Záložka sekcie podľa názvu (odkaz; prístupný názov „<sekcia> <počet> – nález asistenta“ – počet a nález nepovinné). */
+export function zalozka(page: Page, nazov: string): Locator {
+  const vyraz = nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return zalozkySekcii(page).getByRole('link', { name: new RegExp(`^${vyraz}( \\d+)?( – nález asistenta)?$`) })
 }
 
-/** Pole množstva v steppri karty. */
-export function mnozstvo(karta: Locator): Locator {
-  return karta.getByRole('textbox', { name: /^Množstvo/ })
+/** Aktuálna záložka (sekcia otvorená v adrese `?krok=<n>`). */
+export function aktivnaZalozka(page: Page): Locator {
+  return zalozkySekcii(page).locator('a[aria-current="step"]')
 }
 
-/** Otvorí ponuku ⋯ kroku a vráti ju (`menu`). */
+/** Otvorí sekciu klikom na jej záložku a počká, kým je aktuálna. */
+export async function otvorSekciu(page: Page, nazov: string): Promise<void> {
+  const z = zalozka(page, nazov)
+  await z.click()
+  await expect(z).toHaveAttribute('aria-current', 'step')
+}
+
+/**
+ * Riadok tabuľky položiek (položka cenníka aj mimo neho; `rowgroup`) podľa presného názvu – na obrazovke alebo
+ * v kontajneri (dialóg hľadania). Položka cenníka vybraná viackrát = viac riadkov.
+ */
+export function riadokPolozky(page: Page, nazov: string | RegExp, v?: Locator): Locator {
+  return (v ?? konfigurator(page)).locator('[data-karta], [data-karta-mimo]').filter({ has: page.locator('[data-nazov]').getByText(nazov, { exact: typeof nazov === 'string' }) })
+}
+
+/** Zaškrtnutie riadku (pridať / odobrať položku). */
+export function zaskrtnutie(riadok: Locator): Locator {
+  return riadok.locator('[data-rz="vyber-polozky"]')
+}
+
+/** „+ Pridať“ nevybraného riadku. */
+export function pridat(riadok: Locator): Locator {
+  return riadok.locator('[data-rz="pridat"]')
+}
+
+/** Tiché ikonové „Upraviť“ vybraného riadku (Podrobnosti; Čitateľ „Podrobnosti“). */
+export function upravit(riadok: Locator): Locator {
+  return riadok.locator('[data-rz="upravit"]')
+}
+
+/** Pole množstva v riadku. */
+export function mnozstvo(riadok: Locator): Locator {
+  return riadok.getByRole('textbox', { name: /^Množstvo/ })
+}
+
+/** Otvorí ponuku ⋯ v riadku záložiek a vráti ju (`menu`). */
 export async function otvorPonukuKroku(page: Page): Promise<Locator> {
   await page.locator('[data-rz="ponuka-kroku"] > button').click()
   const menu = page.locator('[data-rz="ponuka-kroku"] [role="menu"]')
@@ -174,7 +204,7 @@ export async function otvorPonukuKroku(page: Page): Promise<Locator> {
   return menu
 }
 
-/** Zapne / vypne interné údaje cez ponuku ⋯ kroku. */
+/** Zapne / vypne interné údaje cez ponuku ⋯ (Zobraziť náklad a zisk). */
 export async function nastavInterne(page: Page, zapnute: boolean): Promise<void> {
   const menu = await otvorPonukuKroku(page)
   const prepinac = menu.getByRole('menuitemcheckbox', { name: /^Zobraziť náklad a zisk/ })

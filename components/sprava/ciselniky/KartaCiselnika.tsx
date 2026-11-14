@@ -1,34 +1,27 @@
 import type { ReactNode } from 'react'
 
 /**
- * Časť jedného zoznamu Správy (merné jednotky, miestnosti, kroky konfigurátora): nadpis časti (18 px / 700), jedna
- * veta, voliteľný ovládač vpravo a zoznam – bez karty (Koncept 3: časti delia nadpisy, nie karty).
+ * Časť jedného číselníka Správy (merné jednotky, miestnosti) v paneli záložky: nadpis časti je názov záložky (h2 iba
+ * pre čítačky – viditeľne ho nesie záložka), jedna tichá veta a zoznam v boxe.
  */
 export function KartaCiselnika({
   nadpis,
   popis,
   idNadpisu,
-  ovladac,
   children,
 }: {
   nadpis: string
   popis: ReactNode
   idNadpisu: string
-  ovladac?: ReactNode
   children: ReactNode
 }) {
   return (
-    <section aria-labelledby={idNadpisu} className="mt-10 first:mt-0">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-2xl">
-          <h2 id={idNadpisu} className="text-lg font-bold leading-7 text-ink">
-            {nadpis}
-          </h2>
-          <p className="mt-1 text-sm text-ink-2">{popis}</p>
-        </div>
-        {ovladac}
-      </div>
-      <div className="mt-4">{children}</div>
+    <section aria-labelledby={idNadpisu}>
+      <h2 id={idNadpisu} className="sr-only">
+        {nadpis}
+      </h2>
+      <p className="min-w-0 max-w-3xl text-[13px] font-medium text-ink-2">{popis}</p>
+      <div className="mt-3.5">{children}</div>
     </section>
   )
 }
