@@ -81,20 +81,19 @@ export function EditorRiadku({
         }}
       >
         <div className="flex flex-wrap items-start gap-4">{children}</div>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button type="submit" size="md" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="submit" aria-disabled={pracuje || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
             Uložiť
           </Button>
-          <Button variant="quiet" size="md" onClick={zrus}>
+          <Button variant="quiet" onClick={zrus}>
             Zrušiť
           </Button>
         </div>
       </form>
       <RiadokStavu hlasenie={hlasenie} />
-      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-2 pt-3">
         <Button
           variant="secondary"
-          size="md"
           aria-disabled={pracuje || undefined}
           onClick={() => {
             if (!pracuje) onPrepniAktivnu()
@@ -103,12 +102,11 @@ export function EditorRiadku({
         >
           {aktivna ? 'Deaktivovať' : 'Aktivovať'}
         </Button>
-        <p className="min-w-0 flex-1 basis-60 text-[13px] text-ink-2">{popisStavu}</p>
+        <p className="min-w-0 flex-1 basis-60 text-[13px] font-medium text-ink-2">{popisStavu}</p>
         {onZmaz && !potvrdit && (
           <Button
             ref={zmazat}
             variant="quiet"
-            size="md"
             aria-disabled={pracuje || undefined}
             onClick={() => !pracuje && setPotvrdit(true)}
             className="aria-disabled:cursor-default aria-disabled:opacity-50"
@@ -126,7 +124,6 @@ export function EditorRiadku({
           className="mt-3"
         >
           <Button
-            size="md"
             autoFocus
             onClick={() => {
               setPotvrdit(false)
@@ -135,7 +132,7 @@ export function EditorRiadku({
           >
             Zmazať natrvalo
           </Button>
-          <Button variant="quiet" size="md" onClick={() => setPotvrdit(false)}>
+          <Button variant="quiet" onClick={() => setPotvrdit(false)}>
             Nechať
           </Button>
         </Potvrdenie>
@@ -145,9 +142,10 @@ export function EditorRiadku({
 }
 
 /**
- * Pridanie záznamu (nová jednotka, miestnosť, sekcia, zostava) za jedným klikom: vedľajšie tlačidlo „Nová …“
- * rozbalí formulár pod sebou (polia, Pridať, Zrušiť). Po pridaní formulár ostáva otvorený na ďalší záznam (polia
- * vyprázdni volajúci), Zrušiť a Esc ho zbalia a vrátia focus na tlačidlo.
+ * Pridanie záznamu (nová jednotka, miestnosť, sekcia, zostava) za jedným klikom: vedľajšie tlačidlo „+ Nová …“ pod
+ * zoznamom rozbalí formulár v boxe (biela plocha, rámik, polomer 12 px – polia so štítkami nad nimi, Pridať, Zrušiť).
+ * Po pridaní formulár ostáva otvorený na ďalší záznam (polia vyprázdni volajúci), Zrušiť a Esc ho zbalia a vrátia
+ * focus na tlačidlo.
  */
 export function PridanieDoCiselnika({
   nazov,
@@ -175,8 +173,8 @@ export function PridanieDoCiselnika({
   }
   if (!otvorene) {
     return (
-      <div className="mt-4">
-        <Button ref={otvarac} variant="secondary" size="md" aria-expanded={false} onClick={() => setOtvorene(true)}>
+      <div className="mt-3">
+        <Button ref={otvarac} variant="secondary" aria-expanded={false} onClick={() => setOtvorene(true)}>
           <Icon name="plus" />
           {nazov}
         </Button>
@@ -199,17 +197,17 @@ export function PridanieDoCiselnika({
           zavri()
         }
       }}
-      className="mt-4 rounded-card bg-card-2 px-[18px] py-4"
+      className="mt-3 rounded-card bg-card px-5 py-4 ramik"
     >
-      <p aria-hidden="true" className="text-[15px] font-semibold text-ink">
+      <p aria-hidden="true" className="text-[15px] font-extrabold text-ink">
         {nazov}
       </p>
       <div className="mt-3 flex flex-wrap items-start gap-4 [&>*]:min-w-0">{children}</div>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="submit" variant="secondary" size="md" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
+      <div className="-mx-5 mt-4 flex flex-wrap gap-2 border-t border-line-2 px-5 pt-3">
+        <Button type="submit" variant="secondary" aria-disabled={hlasenie?.druh === 'pracuje' || undefined} className="aria-disabled:cursor-default aria-disabled:opacity-50">
           {tlacidlo}
         </Button>
-        <Button variant="quiet" size="md" onClick={zavri}>
+        <Button variant="quiet" onClick={zavri}>
           Zrušiť
         </Button>
       </div>
