@@ -25,7 +25,8 @@ import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
 /**
- * Krok 4 – Ponuka (Koncept 3 §4.5): zoznam konfigurátorov s položkami a súčty (= engine nad uloženým rozpočtom),
+ * Krok 4 – Ponuka (Vzhľad B §4.5, Koncept 3 §4.5): tabuľka konfigurátorov s položkami a súčty v jednom boxe (= engine
+ * nad uloženým rozpočtom), vpravo od 1 280 px boxy Kontrola pred odoslaním a Odoslanie,
  * vypnutie a zapnutie konfigurátora, interné údaje pod prepínačom (pamätá si ich prehliadač) a zmena prirážky, DPH
  * zákazky, kontrola pred odoslaním s opravou každého nálezu, texty ponuky (poznámky, termín, splátky), náhľad pre
  * klienta bez interných údajov, odoslanie s potvrdením (uzamknutá verzia je presná kópia aj po zmene firmy), nová
@@ -55,14 +56,15 @@ test.afterAll(() => upracZakazky(ZAKLAD))
 /** Rozpočet s konfigurátorom vypnutým z ponuky (očakávané súčty enginu). */
 const bezKonfiguratora = (r: Rozpocet, kod: string): Rozpocet => ({ ...r, moduly: r.moduly.map((m) => (m.kod === kod ? { ...m, zapnuty: false } : m)) })
 
-test('zoznam konfigurátorov s položkami a súčty = engine; prázdne sa nevypisujú; Upraviť vedie do skladania, ⋯ s činmi', async ({ page }, testInfo) => {
+test('tabuľka konfigurátorov s položkami a súčty = engine; prázdne sa nevypisujú; Upraviť vedie do skladania, ⋯ s činmi', async ({ page }, testInfo) => {
   const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['stavba-praca', 'okna'], klient: 'Jana Nováková', adresa: 'Hlavná 1, Bratislava' })
   await otvorPonuku(page, id)
   const p = ponuka(page)
   const { vysledok } = await vysledokZakazky(id)
   await expect(krokVPase(page, 4)).toHaveAttribute('aria-current', 'step')
   await expect(p.hlavicka).toHaveText(/^Jana Nováková · Hlavná 1, Bratislava · ponuka \d{4}-\d{3,}\/1$/)
-  // iba dva konfigurátory s položkami, v poradí modulov
+  // iba dva konfigurátory s položkami, v poradí modulov; tabuľka s hlavičkou
+  await expect(p.zoznam.locator('thead th')).toHaveText(['Č.', 'Konfigurátor', 'Položiek', /^Predaj\s*bez DPH$/, 'Akcie'])
   await expect(p.riadky).toHaveCount(2)
   await expect(p.riadky.nth(0)).toContainText('01Stavba – práca')
   await expect(p.riadky.nth(1)).toContainText('07Okná')
@@ -79,13 +81,17 @@ test('zoznam konfigurátorov s položkami a súčty = engine; prázdne sa nevypi
   await expect(p.spoluSDph).toHaveCSS('font-size', '26px')
   await expect(p.interne).not.toBeChecked()
   await expect(p.ziskSpolu).toHaveCount(0)
-  await expect(p.zoznam).not.toContainText(/náklad|zisk/)
+  await expect(p.zoznam.locator('table')).not.toContainText(/náklad|zisk/i)
   // jeden hlavný čin – Stiahnuť ponuku (PDF); vedľajší Odoslať klientovi
   await expect(p.ciny.getByRole('link', { name: 'Stiahnuť ponuku (PDF)' })).toHaveAttribute('href', '/api/export/pdf')
   await expect(p.ciny.getByRole('button', { name: 'Odoslať klientovi' })).toBeVisible()
   await expect(p.ciny.getByRole('link', { name: 'Náhľad pre klienta' })).toHaveAttribute('href', '/ponuka?nahlad=1')
   await expect(p.ciny.getByRole('link', { name: /^Excel/ })).toHaveAttribute('href', '/api/export/xlsx')
-  await expect(p.ciny.getByRole('link', { name: 'Späť na skladanie' })).toHaveAttribute('href', /^\/modul\//)
+  await expect(p.spatNaSkladanie).toHaveAttribute('href', /^\/modul\//)
+  // od 1 280 px sú Kontrola a Odoslanie vpravo od tabuľky, pod 1 280 px pod ňou
+  const [tabulka, odoslanie] = await Promise.all([p.zoznam.boundingBox(), p.ciny.boundingBox()])
+  if ((page.viewportSize()?.width ?? 0) >= 1280) expect(odoslanie!.x).toBeGreaterThan(tabulka!.x + tabulka!.width)
+  else expect(odoslanie!.y).toBeGreaterThan(tabulka!.y + tabulka!.height)
   // spodná lišta sprievodcu tu nie je
   await expect(page.locator('[data-rz="spodna-lista"]')).toHaveCount(0)
   await bezVodorovnehoPosuvu(page)
@@ -157,10 +163,11 @@ test('interné údaje: prepínač pridá náklad, zisk a prirážku a „Zisk sp
   const stavba = vysledok.moduly['stavba-praca']!
 
   await p.interne.check()
-  const interne = p.riadok('stavba-praca').locator('[data-rz="interne-riadku"]')
-  await expect(interne).toContainText(suma(stavba.naklad.zaokruhlene))
-  await expect(interne).toContainText(suma(stavba.zisk.zaokruhlene))
-  await expect(interne).toContainText(/prirážka 20,0\s%/)
+  // stĺpce Náklad, Zisk a Prirážka v tabuľke
+  await expect(p.zoznam.locator('thead th')).toHaveText(['Č.', 'Konfigurátor', 'Položiek', 'Náklad', 'Zisk', 'Prirážka', /^Predaj\s*bez DPH$/, 'Akcie'])
+  await expect(p.interneBunka('stavba-praca', 'naklad')).toHaveText(suma(stavba.naklad.zaokruhlene))
+  await expect(p.interneBunka('stavba-praca', 'zisk')).toHaveText(suma(stavba.zisk.zaokruhlene))
+  await expect(p.interneBunka('stavba-praca', 'prirazka')).toHaveText(/^20,0\s%$/)
   await expect(p.ziskSpolu).toContainText(suma(vysledok.zisk.zaokruhlene))
   await expect(p.ziskSpolu).toContainText(new RegExp(`marža ${pct(vysledok.marza).replace(/\s/g, '\\s')}`))
   // jedna voľba pre prehliadač: po obnovení ostáva zapnutá
@@ -190,7 +197,7 @@ test('interné údaje: prepínač pridá náklad, zisk a prirážku a „Zisk sp
 
   // vypnutý prepínač interné údaje schová
   await p.interne.uncheck()
-  await expect(p.zoznam.locator('[data-rz="interne-riadku"]')).toHaveCount(0)
+  await expect(p.zoznam.locator('[data-rz="naklad"], [data-rz="zisk"], [data-rz="prirazka"]')).toHaveCount(0)
   await expect(p.ziskSpolu).toHaveCount(0)
 })
 
@@ -251,7 +258,7 @@ test('kontrola pred odoslaním: každý nález s opravou – splátky, klient a 
   await expect(k.locator('[data-nalez="okna"]')).toContainText(/07 Okná: Súčet splátok je 90\s%/)
 
   // súčet splátok → Texty ponuky rozbalené pri Oknách, focus v podiele 1. splátky
-  await k.getByRole('button', { name: /^Upraviť splátky – Okná/ }).click()
+  await k.getByRole('button', { name: /^Upraviť splátky – 07 Okná/ }).click()
   const prva = page.locator('[data-splatky="okna"] [data-k="pl:0"]')
   await expect(prva).toBeFocused()
   await page.keyboard.type('60')
@@ -271,7 +278,7 @@ test('kontrola pred odoslaním: každý nález s opravou – splátky, klient a 
   await expect(k.locator('[data-nalez="klient"], [data-nalez="adresa"]')).toHaveCount(0)
 
   // bez ceny → skok do konfigurátora (žiadosť `upozornenie` cez lib/konfigurator/skoky)
-  await k.getByRole('button', { name: /^Doplniť – Stavba – práca: 4\spoložky bez ceny/ }).click()
+  await k.getByRole('button', { name: /^Doplniť – 01 Stavba – práca: 4\spoložky bez ceny/ }).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca$/)
 })
 
@@ -284,7 +291,7 @@ test.describe('Admin', () => {
     await otvorPonuku(page, id)
     const k = ponuka(page).kontrola
     await expect(k.locator('[data-nalez]')).toHaveCount(1)
-    await expect(k.locator('[data-nalez="firma"]').getByRole('link', { name: 'Doplniť v Správe – údaje firmy a logo' })).toHaveAttribute('href', '/sprava/firma')
+    await expect(k.locator('[data-nalez="firma"]').getByRole('link', { name: /^Doplniť v Správe – Chýbajú údaje firmy a logo/ })).toHaveAttribute('href', '/sprava/firma')
     await nastavUdajeFirmy(LOGO_A)
     try {
       await page.reload()
@@ -443,8 +450,9 @@ test('odoslanie: modálne potvrdenie, uzamknutá verzia, veta stavu, vydané pon
     const menu = await akcieKonfiguratora(page, 'Okná')
     await expect(menu.getByRole('menuitem')).toHaveText(['Zobraziť v tabuľke', 'PDF iba tohto konfigurátora'])
     await page.keyboard.press('Escape')
-    const vydana = p.vydane.locator('li[data-vydana="1"]')
-    await expect(vydana).toContainText(/Verzia 1 · ponuka \d{4}-\d{3,}\/1/)
+    const vydana = p.vydane.locator('tr[data-vydana="1"]')
+    await expect(vydana).toContainText(/Ponuka \d{4}-\d{3,}\/1/)
+    await expect(vydana).toContainText('Verzia 1')
     await expect(vydana).toContainText('E2E Rozpočtár')
     const pdfVerzie = (await vydana.getByRole('link', { name: 'PDF ponuky – Verzia 1' }).getAttribute('href')) as string
     expect(pdfVerzie).toMatch(/^\/api\/export\/pdf\?verzia=/)
@@ -481,7 +489,7 @@ test('odoslanie: modálne potvrdenie, uzamknutá verzia, veta stavu, vydané pon
     await expect(p.stavVerzie).toBeEmpty()
     await expect(p.ciny.getByRole('button', { name: 'Odoslať klientovi' })).toBeFocused()
     await expect(p.hlavicka).toContainText('Nová 3, Žilina')
-    await expect(p.vydane.locator('li[data-vydana]')).toHaveCount(1)
+    await expect(p.vydaneRiadky).toHaveCount(1)
     const nova = await textPdf(page, '/api/export/pdf')
     for (const t of [FIRMA_B.firmaNazov, 'Nová 3, Žilina', FIRMA_B.ponukaUvod]) expect(nova).toContain(t)
   } finally {
@@ -512,7 +520,7 @@ test.describe('Čitateľ', () => {
     await expect(p.kontrola.locator('[data-nalez="stavba-praca"]').getByRole('button', { name: /^Doplniť/ })).toBeVisible()
     // interné údaje podľa dnešných práv (vidí ich), prirážku nezmení
     await p.interne.check()
-    await expect(p.riadok('stavba-praca').locator('[data-rz="interne-riadku"]')).toContainText(/prirážka 20,0\s%/)
+    await expect(p.interneBunka('stavba-praca', 'prirazka')).toHaveText(/^20,0\s%$/)
     await expect(p.riadok('stavba-praca').getByRole('button', { name: /zmeniť prirážku/ })).toHaveCount(0)
     // texty ponuky iba na čítanie
     const obsah = await otvorTextyKonfiguratora(page, '07 Okná')

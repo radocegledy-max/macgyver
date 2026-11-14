@@ -225,7 +225,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
   await expect(p.stavVerzie).toContainText(/^Verzia 1 je odoslaná klientovi/)
-  await expect(p.vydane.locator('li[data-vydana]')).toHaveCount(1)
+  await expect(p.vydaneRiadky).toHaveCount(1)
 
   // ——— Zákazky: stav Odoslaná; zákazka s položkami sa otvorí na Ponuke (kde pokračovať)
   await otvorZakazky(page)
@@ -256,7 +256,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
   await expect(p.stavVerzie).toContainText(/^Verzia 2 je odoslaná klientovi/)
-  await expect(p.vydane.locator('li[data-vydana]')).toHaveCount(2)
+  await expect(p.vydaneRiadky).toHaveCount(2)
   expect(chyby).toEqual([])
 })
 
