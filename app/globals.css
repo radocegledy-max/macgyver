@@ -149,6 +149,11 @@
     scroll-padding-bottom: var(--vyska-spodnej-listy);
   }
 
+  /* s oznamom nad riadkom lišty (krok 1: „… vypnutý · Vrátiť“) je lišta vyššia o riadok oznamu */
+  :root:has([data-rz="spodna-lista"] [data-rz="oznam-listy"] p) {
+    scroll-padding-bottom: calc(var(--vyska-spodnej-listy) + 5.5rem);
+  }
+
   [data-theme="dark"] {
     --color-bg: #0B0D1A;
     --color-card: #14172B;
