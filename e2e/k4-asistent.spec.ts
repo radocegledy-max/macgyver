@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
-import { kartaPolozky, konfigurator, nadpisKroku, otvorSkladanie } from './priprava/k4-skladanie'
+import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky } from './priprava/k4-skladanie'
 
 /**
- * Asistent v skladaní (Koncept 3 §3, §4.4): tlačidlo „Asistent“ v hornej lište s počtom otvorí panel v novom vzhľade
- * (od 768 px nemodálny pri pravom okraji, pod 768 px modálny cez celé okno), cieľový príkaz a AI návrh z mocku
- * (e2e/ai-mock.json), návrh ceny ako duchový riadok na karte a skoky na položku – otvoria jej krok a kartu. Správanie
- * AI sa nemení. Každý test má vlastnú kópiu vzorovej zákazky.
+ * Asistent v skladaní (Vzhľad B §3, §4.4): tlačidlo „Asistent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
+ * od 768 px nemodálny pri pravom okraji, pod 768 px modálny cez celé okno), cieľový príkaz a AI návrh z mocku
+ * (e2e/ai-mock.json), návrh ceny ako duchový riadok pod riadkom tabuľky položiek a skoky na položku – otvoria jej
+ * sekciu a riadok. Správanie AI sa nemení. Každý test má vlastnú kópiu vzorovej zákazky.
  */
 
 const ZAKLAD = 'K4 asistent'
@@ -55,15 +55,17 @@ test('panel z hornej lišty: počet, Esc a návrat focusu; od 768 px nemodálny 
   await expect(tlacidlo(page)).toHaveAttribute('aria-haspopup', 'dialog')
   await expect(tlacidlo(page).getByRole('img')).toHaveAccessibleName(/upozorn/)
   await otvorPanel(page)
-  // bez plávajúceho tlačidla a farieb skupín, rámik namiesto tieňa
+  // bez plávajúceho tlačidla a farieb skupín; mäkký tieň iba na paneli (od 768 px – pod ním je panel cez celé okno)
   await expect(page.locator('[data-rz="fab"]')).toHaveCount(0)
-  expect(await panel(page).evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain('rgba(0, 0, 0')
+  const tien = await panel(page).evaluate((el) => getComputedStyle(el).boxShadow)
+  if (mobil(page)) expect(tien).toBe('none')
+  else expect(tien).toContain('rgba(16, 18, 35')
   if (mobil(page)) {
     await expect(panel(page)).toHaveAttribute('aria-modal', 'true')
     await expect(page.locator('[data-rz="konfigurator"]').locator('xpath=ancestor-or-self::*[@inert]')).not.toHaveCount(0)
   } else {
     await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true')
-    // skladanie vedľa panela ostáva ovládateľné (Upraviť na prvej karte otvorí Podrobnosti nad panelom)
+    // skladanie vedľa panela ostáva ovládateľné (Upraviť v prvom riadku otvorí Podrobnosti nad panelom)
     await konfigurator(page).locator('[data-karta], [data-karta-mimo]').first().locator('[data-rz="upravit"]').first().click()
     const podrobnosti = page.locator('[data-rz="podrobnosti-polozky"]')
     await expect(podrobnosti).toBeVisible()
@@ -83,7 +85,7 @@ test.describe('s mockom AI', () => {
   test('cieľový príkaz „zaokrúhli predaj na 9 000 €“ → Prijať → stav v lište 9 000,00 € → Vrátiť zmenu', async ({ page }, testInfo) => {
     await otvor(page, nazovZakazky(ZAKLAD, testInfo))
     const stav = spodnaLista(page).stav
-    await expect(stav).toContainText(obsahuje('01 Stavba – práca · 8 893,58 €'))
+    await expect(stav).toContainText(obsahuje('51 položiek · 8 893,58 €'))
     await otvorPanel(page)
     await prikaz(page).fill('zaokrúhli predaj na 9 000 €')
     await prikaz(page).press('Enter')
@@ -99,7 +101,7 @@ test.describe('s mockom AI', () => {
     await cakajNaUlozenie(page)
   })
 
-  test('AI príkaz (mock) „pridaj hydroizoláciu do sprchového kúta“ → Prijať → krok novej položky s jej kartou', async ({ page }, testInfo) => {
+  test('AI príkaz (mock) „pridaj hydroizoláciu do sprchového kúta“ → Prijať → sekcia novej položky s jej riadkom', async ({ page }, testInfo) => {
     await otvor(page, nazovZakazky(ZAKLAD, testInfo))
     await otvorPanel(page)
     await prikaz(page).fill('pridaj hydroizoláciu do sprchového kúta')
@@ -109,12 +111,12 @@ test.describe('s mockom AI', () => {
     await vysledok.getByRole('button', { name: 'Prijať' }).click()
     if (mobil(page)) await page.keyboard.press('Escape')
     await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
-    await expect(nadpisKroku(page)).toHaveText('Práce obkladačské – čo pôjde do ponuky?')
-    await expect(kartaPolozky(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
+    await expect(aktivnaZalozka(page)).toHaveText(/^Práce obkladačské/)
+    await expect(riadokPolozky(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
     await cakajNaUlozenie(page)
   })
 
-  test('návrh ceny: „Ukázať položku“ otvorí krok a kartu s duchovým riadkom; Prijať zníži počet bez ceny', async ({ page }, testInfo) => {
+  test('návrh ceny: „Ukázať položku“ otvorí sekciu a riadok s duchovým riadkom; Prijať zníži počet bez ceny', async ({ page }, testInfo) => {
     await otvor(page, nazovZakazky(ZAKLAD, testInfo))
     await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') })).toBeVisible()
     await otvorPanel(page)
@@ -123,10 +125,10 @@ test.describe('s mockom AI', () => {
     await navrh.getByRole('button', { name: 'Ukázať položku' }).click()
     if (mobil(page)) await expect(panel(page)).toHaveCount(0)
     else await page.keyboard.press('Escape')
-    const karta = kartaPolozky(page, 'Osadenie interiérových dverí')
-    await expect(karta).toBeInViewport()
+    const riadok = riadokPolozky(page, 'Osadenie interiérových dverí')
+    await expect(riadok).toBeInViewport()
     await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
-    const duch = karta.locator('[data-ghost]')
+    const duch = riadok.locator('[data-ghost]')
     await expect(duch).toContainText(obsahuje('44,70 €/ks'))
     await duch.getByRole('button', { name: 'Prijať' }).click()
     await expect(duch).toHaveCount(0)
@@ -135,7 +137,7 @@ test.describe('s mockom AI', () => {
   })
 })
 
-test('upozornenia: klik skočí na krok položky; „bez ceny“ v lište skočí na ďalšiu položku bez ceny a otvorí Nákup / MJ', async ({ page }, testInfo) => {
+test('upozornenia: klik skočí na sekciu položky; „bez ceny“ v lište skočí na ďalšiu položku bez ceny a otvorí Nákup / MJ', async ({ page }, testInfo) => {
   await otvor(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorPanel(page)
   const upozornenie = panel(page).getByRole('button', { name: /^Skrátenie\/úprava dverí/ })
@@ -143,7 +145,7 @@ test('upozornenia: klik skočí na krok položky; „bez ceny“ v lište skoč�
   await upozornenie.click()
   if (mobil(page)) await expect(panel(page)).toHaveCount(0)
   else await page.keyboard.press('Escape')
-  await expect(kartaPolozky(page, 'Skrátenie/úprava dverí')).toBeVisible()
+  await expect(riadokPolozky(page, 'Skrátenie/úprava dverí')).toBeVisible()
   await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
 
   // „4 bez ceny“ v spodnej lište: Podrobnosti položky s focusom v Nákup / MJ

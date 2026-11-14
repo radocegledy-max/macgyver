@@ -14,8 +14,9 @@ import { WarningList } from './WarningList'
 const FOKUSOVATELNE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Panel „Asistent a kontrola“ (otvára ho tlačidlo „Asistent“ v hornej lište, Koncept 3 §3) v pokojnom vzhľade: biela
- * plocha s rámikom, bez tieňa a nábehu. Od 768 px panel pri pravom okraji okna pod hornou lištou (460 px, pevný),
+ * Panel „Asistent a kontrola“ (otvára ho tlačidlo „Asistent“ v prvom riadku obsahu, Vzhľad B §3): biela plocha s mäkkým
+ * tieňom (tieň má iba panel), nadpis 18 px / 800, časti so štítkom skupiny a zoznamy ako riadky tabuľky v boxe; bez
+ * nábehu. Od 768 px panel pri pravom okraji okna (460 px, pevný),
  * ktorý prekrýva časť obsahu, ale skladanie vedľa neho ostáva ovládateľné – nemodálny dialóg (aj „Ukázať riadok“
  * funguje pri otvorenom paneli). Pod 768 px cez celé okno – modálny dialóg vykreslený do `body`: všetko ostatné je
  * `inert` a Tab neopustí panel.
@@ -69,11 +70,11 @@ function Panel({ modalny, zavri, prikazRef }: { modalny: boolean; zavri: () => v
       aria-label="Asistent a kontrola"
       onKeyDown={naKlaves}
       {...(modalny ? { [ATRIBUT_VRSTVY]: '' } : {})}
-      className="fixed inset-0 z-50 flex flex-col bg-card ramik md:inset-y-3 md:left-auto md:right-3 md:w-[460px] md:rounded-card"
+      className="fixed inset-0 z-50 flex flex-col bg-card md:inset-y-3 md:left-auto md:right-3 md:w-[460px] md:rounded-card md:tien"
     >
       {/* div, nie header: panel na širokej obrazovke nie je v <main> – <header> by bol druhý „banner“ (axe) */}
       <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-        <h2 className="text-lg font-bold">Asistent a kontrola</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.01em]">Asistent a kontrola</h2>
         <AiTag />
         <button
           type="button"
@@ -101,7 +102,7 @@ function VsetkoVPoriadku() {
   const { navrhyCien, suvislosti, upozornenia } = useAsistent()
   if (navrhyCien.length > 0 || suvislosti.length > 0 || upozornenia.length > 0) return null
   return (
-    <p data-rz="asistent-v-poriadku" className="mt-7 text-sm text-ink-2">
+    <p data-rz="asistent-v-poriadku" className="mt-6 rounded-card border border-line px-4 py-3.5 text-ink-2">
       Konfigurátor nemá žiadne upozornenia ani položky bez ceny.
     </p>
   )
