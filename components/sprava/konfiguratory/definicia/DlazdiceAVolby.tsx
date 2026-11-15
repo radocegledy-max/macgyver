@@ -311,7 +311,7 @@ function MriezkaDlazdic({
       {dlazdice.map((dl, i) => (
         <li key={dl.id} className="relative" data-dlazdica-id={dl.id}>
           <KartaDlazdice dl={dl} cena={cenyDlazdic.get(dl.id) ?? { text: '', priklad: false, bezCeny: true }} onUprav={() => onDlazdica({ druh: 'existujuca', id: dl.id })} sPonukou />
-          <span className="absolute right-2 top-1/2 -translate-y-1/2">
+          <span className="absolute inset-y-0 right-2 flex items-center">
             <PonukaAkcii
               nazov={`Ďalšie akcie – ${dl.nazov}`}
               polozky={[

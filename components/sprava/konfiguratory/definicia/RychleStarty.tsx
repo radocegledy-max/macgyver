@@ -64,7 +64,7 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
                     </span>
                   </span>
                 </button>
-                <span className="absolute right-2 top-1/2 -translate-y-1/2">
+                <span className="absolute inset-y-0 right-2 flex items-center">
                   <PonukaAkcii
                     nazov={`Ďalšie akcie – ${r.nazov}`}
                     polozky={[
