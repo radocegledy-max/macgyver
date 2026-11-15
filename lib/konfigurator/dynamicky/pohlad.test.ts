@@ -28,7 +28,6 @@ import {
   rychleStarty,
   stitokCeny,
   sucastiPohladu,
-  suhrnMiestnosti,
   suhrny,
   textBezCeny,
   textMnozstva,
@@ -206,10 +205,7 @@ describe('výskyt: krátky popis, rozpis, cena, súčasti', () => {
 })
 
 describe('miestnosti, kroky, odporúčania, rýchle štarty', () => {
-  it('súhrn pásu miestností a čipy „Kde“ (podlaha v inej dlažbe)', () => {
-    const s = suhrnMiestnosti(miestnostiVzoru(), { ...VYCHODZI_VYPOCET_MIESTNOSTI })
-    expect([t(s.pocet), t(s.podlaha), t(s.steny)]).toEqual(['7 miestností', '68,4 m²', '195 m²'])
-    expect(s.stitky.map((x) => `${x.nazov} ${t(x.podlaha)}`)).toEqual(['Obývačka 21,8 m²', 'Kuchyňa 9,5 m²', 'Spálňa 13,6 m²', 'Detská izba 10,8 m²', 'Kúpeľňa 4,3 m²', 'WC 1,4 m²', 'Chodba 7,0 m²'])
+  it('čipy „Kde“ (podlaha v inej dlažbe)', () => {
     const k = kontext()
     const dva = pridajVyskyt(k, zapniDlazdicu(k, prazdnyKonfig(), 'dlazba').konfig, 'dlazba').konfig
     const v2 = dva.dlazdice.dlazba!.vyskyty[1]!

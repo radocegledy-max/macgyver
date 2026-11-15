@@ -16,6 +16,13 @@ import { ulozDavkuDb } from './jadro/ukladanie'
 import { odosliVerziuDb, zalozZakazkuZoVzoruDb } from './jadro/zakazky'
 import { prihlasenyAko } from './testy/poziadavka'
 import { ulozDavku } from './ukladanie'
+import type { DefiniciaKonfiguratora, KonfigModulu, RychlyStart } from '@/lib/kalkulacia/konfigurator/typy'
+import { konfigZRychlehoStartu } from '@/lib/kalkulacia/konfigurator/volby'
+import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
+import { CHYBA_GENEROVANEHO } from '@/lib/konfigurator/dynamicky/overenie'
+import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie } from './jadro/definicie'
+import { naplnSpravu } from './jadro/naplnenie-spravy'
 
 vi.mock('next/headers', async () => (await import('./testy/poziadavka')).nextHeaders)
 
@@ -271,6 +278,24 @@ describe('ulozDavku – súbežnosť a idempotencia', () => {
 })
 
 describe('ulozDavku – odmietnutie', () => {
+  it('ručná úprava generovaného riadku dynamického konfigurátora cez server action → neplatne s hláškou strážcu', async () => {
+    await naplnSpravu(db())
+    const s = await stav()
+    const definiciaId = (await aktivneDefinicieDb(db(), ['stavba-praca']))['stavba-praca'] as string
+    const definicia = (await nacitajDefinicie(db(), [definiciaId]))[definiciaId] as DefiniciaKonfiguratora
+    const { ceny } = await cenyKatalogovDb(db(), katalogyDefinicie(definicia))
+    const uuid = () => crypto.randomUUID()
+    const prazdny: KonfigModulu = { definiciaId, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
+    const konfig = konfigZRychlehoStartu(definicia, definicia.rychleStarty[0] as RychlyStart, prazdny, s.rozpocet.miestnosti, s.rozpocet.vypocetMiestnosti, uuid)
+    ok(await ulozDavku(davka(s, operacieKonfiguratora(s.rozpocet, { [definiciaId]: definicia }, { modul: 'stavba-praca', konfig }, uuid, { ceny }))))
+    const s2 = await stav()
+    const gen = stavba(s2.rozpocet).polozky.find((p) => p.konfigKluc !== null) as Rozpocet['moduly'][number]['polozky'][number]
+    expect(await ulozDavku(davka(s2, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: gen.id, zmeny: { mnozstvo: '99' } }]))).toEqual({ ok: false, dovod: 'neplatne', sprava: CHYBA_GENEROVANEHO })
+    expect(await ulozDavku(davka(s2, [{ typ: 'polozka.odstran', modul: 'stavba-praca', id: gen.id }]))).toEqual({ ok: false, dovod: 'neplatne', sprava: CHYBA_GENEROVANEHO })
+    // poznámka a výkres generovaného riadku sa zapísať dajú (§4.2)
+    ok(await ulozDavku(davka(s2, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: gen.id, zmeny: { poznamka: 'Pre klienta', vykres: 'V-7' } }])))
+  })
+
   it('uzamknutá verzia → zamknute', async () => {
     const s = await stav()
     await db().transaction((tx) => odosliVerziuDb(tx, verziaId, eva.id))

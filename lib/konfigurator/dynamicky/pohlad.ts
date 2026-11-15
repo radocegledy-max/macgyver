@@ -20,8 +20,6 @@ import {
   platiStav,
   poliaCeny,
   polozkaZRiadku,
-  suctyMiestnosti,
-  velicinyMiestnosti,
   volbyParametra,
 } from '@/lib/kalkulacia/konfigurator'
 import type {
@@ -401,25 +399,6 @@ export function textSpolu(v: VysledokVyskytu): string {
 // ---------------------------------------------------------------------------------------------------------------
 // Miestnosti
 // ---------------------------------------------------------------------------------------------------------------
-
-/** Súhrn pásu miestností: „7 miestností · **68,4 m²** podlahy · **195 m²** stien“ a štítky „Obývačka **21,8 m²**“. */
-export type SuhrnMiestnosti = {
-  pocet: string
-  podlaha: string
-  steny: string
-  stitky: { kod: string; nazov: string; podlaha: string }[]
-}
-
-export function suhrnMiestnosti(miestnosti: readonly Miestnost[], vypocet: VypocetMiestnosti): SuhrnMiestnosti {
-  const s = suctyMiestnosti(miestnosti, vypocet)
-  const zoradene = [...miestnosti].sort((a, b) => a.poradie - b.poradie)
-  return {
-    pocet: plural(miestnosti.length, 'miestnosť', 'miestnosti', 'miestností'),
-    podlaha: `${fcislo(s.podlaha, 1, 1)}${NB}m²`,
-    steny: `${fcislo(s.steny, 0, 0)}${NB}m²`,
-    stitky: zoradene.map((m) => ({ kod: m.kod, nazov: m.nazov, podlaha: `${fcislo(velicinyMiestnosti(m, vypocet).podlaha, 1, 1)}${NB}m²` })),
-  }
-}
 
 /** Čip miestnosti v „Kde“: vybraná, alebo teraz v inom výskyte tej istej skupiny (podlaha – klik ju presunie). */
 export type CipMiestnosti = { kod: string; nazov: string; vybrana: boolean; inde: boolean }
