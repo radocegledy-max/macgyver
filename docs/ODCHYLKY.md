@@ -7,6 +7,34 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k8 – krok 2 bez výmer vzorového bytu (15. 11. 2026)
+
+**Prečo:** majiteľ v ostrej prevádzke založil zákazku iba s 01 Stavba – práca a v kroku 2 uvidel box „Ďalšie výmery“
+s poľami vzorového bytu (Plocha stien, Dlažba 60 × 60, Obklad 120 × 60, Mozaika 30 × 30, Maľba zelená …) – presne
+to napevno zadané, čo pri ukážke odmietol. Príčina: krok 2 ponúkal každej zákazke všetky „bežné výmery firmy“
+(výmery vzoru + kódy cenníka a zostáv) bez ohľadu na zapnuté konfigurátory; ich väzby pritom patria konfigurátoru 01,
+ktorý je od k7 dynamický a výmery nepoužíva.
+
+**Čo platí teraz:**
+
+- Krok 2 ponúkne prázdne pole bežnej výmery, iba keď ju potrebuje **zapnutý konfigurátor bez definície** –
+  predvolená väzba aktívnej položky jeho cenníka alebo výmera položky jeho aktívnej zostavy (s aktívnou položkou
+  cenníka toho istého konfigurátora), plus operandy takto potrebných odvodených výmer. Dynamický konfigurátor
+  (pripnutá definícia alebo aktívna definícia v Správe) a vypnutý konfigurátor sa nerátajú
+  (`bezneVymeryKroku` v `lib/pohlady/vymery.ts`; `BeznaVymera.moduly` plní `bezneVymeryDb`).
+- Ten istý zúžený zoznam dostane aj vyplnenie poľa (`navrhBeznejVymery`) – vyplnenie „Podlaha – laminát“ už potichu
+  nezaloží „Dlažba 60 × 60“ = 0 ani „Podlahy spolu“.
+- Výmery, ktoré zákazka **už má**, ostávajú v zozname (vzorová zákazka, staršie zákazky a vlastné výmery vyzerajú ako
+  doteraz; nič sa nemaže, bez migrácie). Toto je nad rámec návrhu zadania: bez toho by zákazka s 01 + Podlahou, ktorá
+  už má napr. Plochu stien, prázdne pole „Podlaha – laminát“ nedostala (`poliaVymer` pri výmere mimo zoznamu ukáže iba
+  výmery zákazky).
+- Zákazka bez jediného poľa a odvodenej výmery (napr. iba 01) **nemá box „Ďalšie výmery“** ani vetu „Zákazka zatiaľ
+  nemá žiadne výmery.“ (tú má tabuľka vo „Viac výmer a úpravy“); veta pod otázkou je „Zadajte miestnosti –
+  konfigurátory z nich vypočítajú plochy. Zmeniť a doplniť ich môžete kedykoľvek.“ S boxom ostáva doterajšia veta.
+- Bez zmeny: výber „z výmery“ v starých konfigurátoroch, panel zostavy, Správa (výber kódu výmery) a „Viac výmer
+  a úpravy“ pracujú s celým zoznamom bežných výmer. Výmeru, ktorú žiadny konfigurátor nepotrebuje (napr. dlažba pre
+  09 Batérie / sanita), pridá rozpočtár vo „Viac výmer a úpravy“ (z konfigurátora „Pridať výmeru“ otvorí formulár).
+
 ## Dynamický konfigurátor 01 Stavba – práca (kolo k7, 15. 11. 2026)
 
 Konfigurátor s definíciou (dnes iba 01 Stavba – práca) sa skladá z dlaždíc, volieb a miestností podľa záväzného
