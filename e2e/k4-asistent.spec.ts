@@ -79,8 +79,8 @@ test('panel z prvého riadku obsahu: počet, Esc a návrat focusu; od 768 px nem
     await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true')
     // skladanie vedľa panela ostáva ovládateľné: záložka sekcie myšou, Upraviť v riadku (pod panelom) klávesnicou
     // otvorí Podrobnosti nad panelom
-    await zalozka(page, 'WC').click()
-    await expect(aktivnaZalozka(page)).toHaveText(/^WC/)
+    await zalozka(page, 'Umývadlá / Batérie').click()
+    await expect(aktivnaZalozka(page)).toHaveText(/^Umývadlá \/ Batérie/)
     await expect(panel(page)).toBeVisible()
     await konfigurator(page).locator('[data-karta], [data-karta-mimo]').first().locator('[data-rz="upravit"]').first().focus()
     await page.keyboard.press('Enter')

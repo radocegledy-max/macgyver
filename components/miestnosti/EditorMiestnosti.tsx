@@ -131,7 +131,7 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
                   data-miestnost={m.kod}
                   className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-pas px-2.5 text-[12.5px] font-medium text-ink-2 ramik num"
                 >
-                  {s.nazov}
+                  {s.nazov}{' '}
                   <strong className="font-bold text-ink">{s.podlaha ?? 'bez rozmeru'}</strong>
                 </li>
               )

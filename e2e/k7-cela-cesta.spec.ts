@@ -216,8 +216,7 @@ test('celá cesta: prázdna zákazka → miestnosti → Kompletná rekonštrukci
   // nová verzia má tie isté voľby a miestnosti (kópia verzie) – modul 01 sa otvorí s tým istým súčtom
   await otvorDynamicky(page)
   await expect(lista(page).stav).toHaveText(stavVerzie1)
-  await hornaLista(page).locator('[data-rz="nazov-zakazky"]').click()
-  await expect(page).toHaveURL(new RegExp(`/zakazky/${id}$`))
+  await otvorStranku(page, `/zakazky/${id}`)
   const verzie = page.locator('[data-rz="verzie"]')
   await verzie.getByRole('button', { name: 'Porovnať verzie' }).click()
   await verzie.getByRole('group', { name: 'Porovnanie verzií' }).getByRole('button', { name: 'Porovnať' }).click()

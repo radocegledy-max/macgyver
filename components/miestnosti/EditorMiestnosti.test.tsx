@@ -74,7 +74,7 @@ describe('EditorMiestnosti', () => {
     const h = html({ zbalene: true })
     expect(h).toContain('data-zbalene=""')
     expect(h).toMatch(/3 miestnosti · <strong>26,2 m²<\/strong> podlahy · <strong>\d+ m²<\/strong> stien/)
-    expect(h).toContain('Kúpeľňa<strong class="font-bold text-ink">4,3 m²</strong>')
+    expect(h).toContain('Kúpeľňa <strong class="font-bold text-ink">4,3 m²</strong>')
     expect(h).toContain('bez rozmeru')
     expect(h).not.toContain('<input')
     expect(html({ zbalene: true, suhrn: false })).not.toContain('data-rz="suhrn-miestnosti"')
