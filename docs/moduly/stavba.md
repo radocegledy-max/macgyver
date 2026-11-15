@@ -8,6 +8,11 @@ a tabuľka položiek so zaškrtnutím a poľom množstva**; karty položiek a pr
 v kóde; návod pre rozpočtára je v `docs/moduly/navod.md`, rozhranie Správy a cenníka v `docs/sprava-rozhranie.md`,
 odchýlky v `docs/ODCHYLKY.md`. Peniaze počíta iba `lib/kalkulacia`, každá zmena je operácia z `lib/operacie`.
 
+**Od kola k7 má konfigurátor s definíciou (dnes 01 Stavba – práca) vždy dynamický konfigurátor** – dlaždice, voľby
+a miestnosti namiesto tabuľky položiek (záväzný návrh `docs/KONFIGURATOR-DYNAMICKY.md`, schválená ukážka
+`docs/dizajn/konfigurator-dynamicky/ukazka-01-stavba-praca.html`). Opis nižšie v časti „Dynamický konfigurátor“;
+ostatné časti platia pre konfigurátory bez definície (skladanie z cenníka) a pre tabuľkový pohľad všetkých.
+
 ## Adresy a koreň
 
 - `/modul/<kód>` = prvá sekcia, `?krok=<n>` (od 1; neplatný → prvá a adresa sa opraví), `?krok=posledny`,
@@ -44,6 +49,28 @@ odchýlky v `docs/ODCHYLKY.md`. Peniaze počíta iba `lib/kalkulacia`, každá z
 | Tabuľka | `TabulkaKonfiguratora.tsx`, `SectionCard.tsx`, `ItemRow.tsx`, `ItemCell.tsx`, `SpravaSekcii.tsx`, `lib/konfigurator/{mriezka,riadok,sekcie,detail,udaje}.ts` | `?pohlad=tabulka`, v prvom riadku „Späť na skladanie“; sekcie v boxoch so súčtom (predaj, s internými údajmi náklad) – súčet sekcie je iba tu; mriežka Množstvo · MJ · Nákup / MJ · Predaj / MJ · Spolu, detail riadku, vloženie stĺpca zo schránky – jedna dávka |
 | Asistent | `components/asistent/*`, `lib/asistent/*`, trasy `/api/ai/*` | tlačidlo „Asistent“ s počtom v prvom riadku obsahu (`useAsistentVListe` v `AsistentModulu`), panel vpravo; navrhuje, zapíše až Prijať |
 | Skoky | `lib/konfigurator/skoky.ts`, `components/modul/useSkokVModule.ts` | žiadosti `upozornenie`, `polozka`, `zostava` – otvoria sekciu položky, zvýraznia riadok a dajú focus do množstva (`q:`), do Nákup / MJ v Podrobnostiach (`c:`) alebo do výberu výmery pod riadkom |
+
+## Dynamický konfigurátor (modul s definíciou, kolo k7)
+
+Rozhodnutie o ovládaní: `modul.konfig !== null || aktivneDefinicie[kód] !== undefined` (`jeDynamicky`
+v `lib/konfigurator/ciel.ts`) – aj s pôvodnými položkami. Koreň má navyše `data-ovladanie="dynamicke"`.
+
+| Časť | Kde | Poznámka |
+|---|---|---|
+| Dáta stránky | `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `nacitajKonfiguratorModulu` (`lib/data/konfigurator.ts`) | id revízie (pripnutá, inak aktívna), ceny položiek definície (`cenyDefinicie`, Čitateľ null), názvy položiek, šablóna miestností, `admin`, `verziaId`. **Definície idú na klienta jedinou cestou – z rámu** (`AktivnyRozpocet.definicie` v layoute → `useKonfiguratoryZakazky`); stránka ich neposiela |
+| Obrazovka | `components/modul/dynamicky/SkladanieDynamicke.tsx` | `HlavickaRamu` + nadpis (`data-rz="nadpis-konfiguratora"`), `PasMiestnosti`, `RychleStarty` (kým modul nemá výskyt), `KrokyKonfiguratora` (`ZalozkyOdkazy`, `?krok=<n>`, ⋯ `PonukaDynamicka`), otázka kroku (`data-rz="nadpis-kroku"`), `Odporucania`, mriežka `DlazdicaPrace`, `VlastnaPraca`, detaily kroku; vpravo od 1 280 px `RozpocetNazivo` (inak dialóg „Rozpočet naživo“ – hárok), `SpodnaListaDynamicka`; obsluha žiadostí zvonka (`vyskyt`, `polozka`, `bezCeny`, `pridat`) |
+| Stav | `components/modul/dynamicky/KontextDynamicky.tsx` | voľby z obchodu, `generujModul` a `suhrny` (engine), `zmen(konfig)` = `operacieKonfiguratora` → `vykonaj` (jeden klik = jedna dávka = jedno Vrátiť), oznam s Vrátiť, `zmenMiestnosti` (hák `useMiestnostiZakazky` – ten istý ako krok 2), `pisanie` (značka práve písaného poľa) |
+| Dlaždica, výskyt, voľby | `DlazdicaPrace.tsx`, `VyskytDlazdice.tsx`, `ParameterVolby.tsx` (`components/ui/Volba` – rádio ako čip vo `fieldset`), `VlastnaVolba.tsx`, `SucastiVyskytu.tsx` (`components/ui/Prepinac` – `role="switch"`), `PoleCeny.tsx`, `PoleCisla.tsx` | logika prechodov `lib/konfigurator/dynamicky/akcie.ts`, texty a stavy `pohlad.ts` (`ponukaDlazdicu` – skrytá dlaždica sa ponúka iba zapnutá) |
+| Polia čísel | `components/ui/CisloNazivo.tsx` (cez `PoleCisla` a editor miestností) | platia naživo: písanie zapíše hneď (jedna značka = jeden krok Vrátiť), opustenie / Enter naformátuje, Esc vráti hodnotu spred písania, šípky ± 1 pri kusoch |
+| Miestnosti | `components/miestnosti/EditorMiestnosti.tsx` (+ `SuhrnMiestnosti`), `miestnosti.ts`, `useMiestnostiZakazky.ts` | zdieľané krokom 2 (`components/vymery/MiestnostiZakazky.tsx`) a pásom konfigurátora; pás je zbalený (štítky), „Upraviť miestnosti“ ho rozbalí |
+| Rozpočet naživo | `RozpocetNazivo.tsx`, `PovodnePolozky.tsx` | riadky po krokoch so ✕, „N položky bez ceny – doplňte ich“, skupina „Pôvodné položky (N) · suma“ (akcie Odobrať všetky / Upraviť v tabuľke nad zoznamom) |
+| Zvýraznenie zmeny | `components/ui/useZvyraznenie.ts`, token `--color-zvyraznenie` | tiché podfarbenie zmeneného čísla do 700 ms (suma výskytu, dlaždice, kroku, modulu, riadok rozpočtu, rozpis, súhrn a výpočet miestností); nie pri prvom vykreslení, na poli s focusom ani pri `prefers-reduced-motion` |
+| Uložiť do Správy | `components/sprava/konfiguratory/definicia/UlozitDoSpravy.tsx` cez slot v `KonfiguratorModulu` | iba Admin (stráži `DynamickyProvider` aj server – `ulozVolbuDoSpravy`) |
+| Skoky | `lib/konfigurator/ciel.ts`, `components/modul/useSkokNaCiel.ts` | generovaný riadok → krok a výskyt (pri „bez ceny“ focus do poľa ceny), pôvodná položka → tabuľkový pohľad, klasický konfigurátor → riadok skladania; používa ich Ponuka, paleta, asistent (aj po prijatí príkazu) a tabuľka („Upraviť v konfigurátore“) |
+| Tabuľkový pohľad | `TabulkaKonfiguratora.tsx`, `ItemRow.tsx`, `ItemCell.tsx` | generované riadky iba na čítanie so štítkom „z konfigurátora“ (okrem poznámok a výkresu), pôvodné sa upravujú |
+
+Pomocníci E2E: `e2e/priprava/k7.ts` (zákazka so 7 miestnosťami, `nastavVolbyModulu`), `k7-skladanie.ts`
+(lokátory obrazovky), `k7-miestnosti.ts`, `k7-integracie.ts`, `k7-sprava.ts` (záloha a obnova definície).
 
 ## Súhra s ostatnými krokmi
 

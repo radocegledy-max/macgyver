@@ -92,6 +92,12 @@ od dvoch vybraných tiché **Zrušiť výber** (vypne všetky naraz, jeden krok 
 „Ďalej: Výmery“, bez výberu neaktívne; vzhľad dlaždíc – VZHLAD-B §4.2, §6).
 
 ### 4.3 Krok 2 – Výmery (`/vymery`)
+
+> **Poznámka (kolo k7, 15. 11. 2026):** nad výmerami je box **Miestnosti** (názov, rozmery, dvere, okná; čipy zo
+> šablóny Správy, písanie prepočíta hneď) – z nich počítajú plochy dynamické konfigurátory. Záväzne opisuje
+> `docs/KONFIGURATOR-DYNAMICKY.md` §6.4 a §7.3; veta obrazovky: „Zadajte miestnosti – konfigurátory z nich vypočítajú
+> plochy.“ Výmery nižšie platia ďalej pre konfigurátory bez definície.
+
 Otázka **„Aké sú výmery bytu?“**, veta „Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.“
 Polia zadaných výmer zákazky (názov, jednotka, hodnota) v mriežke; prázdna zákazka ponúkne bežné výmery (tie, ktoré
 používa cenník a zostavy – `bezneVymeryDb`). Odvodené bežné výmery (výraz vzoru – Podlahy spolu,
@@ -101,6 +107,13 @@ naviazané položky a pridanie vlastnej výmery sú pod tichým „Viac výmer a
 v rozhraní nemá). Návrat z konfigurátora („z výmery“) ostáva.
 
 ### 4.4 Krok 3 – Skladanie (`/modul/[kod]`, krok v adrese)
+
+> **Poznámka (kolo k7, 15. 11. 2026):** konfigurátor s definíciou (dnes 01 Stavba – práca) sa skladá
+> v **dynamickom konfigurátore** – miestnosti, rýchle štarty, pás krokov, dlaždice s výskytmi a voľbami, rozpočet
+> naživo, „Pôvodné položky (N)“ pre riadky zo starého skladania. Záväzne opisuje `docs/KONFIGURATOR-DYNAMICKY.md`
+> (§6, §8) a schválená ukážka `docs/dizajn/konfigurator-dynamicky/ukazka-01-stavba-praca.html`. Postup krokov
+> (`?krok=<n>`, „Ďalej: <čo nasleduje>“) a Tabuľka platia aj preň; text nižšie platí pre konfigurátory bez definície.
+
 
 > **Výber položiek nahrádza VZHLAD-B §4.4 a §6:** nadpis je názov konfigurátora, pod ním záložky sekcií (počet
 > vybraných, bodka nálezu) s ponukou ⋯; tichý riadok s prehľadom krokov, nadpis-otázka a karty položiek zanikli –

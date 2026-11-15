@@ -83,6 +83,14 @@ Otázka a polia v boxe (mriežka dvoch až troch stĺpcov, pole = číslo + jedn
 rozbalenie pod boxom; spodná lišta **Ďalej: Skladanie**.
 
 ### 4.4 Krok 3 – Skladanie (podľa predlohy)
+
+> **Poznámka (kolo k7, 15. 11. 2026):** konfigurátor s definíciou (dnes 01 Stavba – práca) nemá záložky sekcií ani
+> tabuľku položiek – má **dynamický konfigurátor** podľa `docs/KONFIGURATOR-DYNAMICKY.md` §6 a schválenej ukážky
+> (pás krokov ako `ZalozkyOdkazy`, dlaždice v boxoch 12 px, čipy `components/ui/Volba`, prepínače
+> `components/ui/Prepinac`, rozpočet naživo vpravo od 1 280 px, inak dialóg-hárok). Rám, tokeny, spodná lišta
+> s jediným hlavným tlačidlom a pravidlá pohybu platia (výnimka – tiché zvýraznenie zmeny do 700 ms – je v §6).
+> Text nižšie platí pre konfigurátory bez definície.
+
 - Nadpis = názov konfigurátora. Pod ním **záložky sekcií** (podčiarknutá aktívna, pri sekcii s položkami počet
   v akcentovom štítku, pri sekcii s nálezom bodka upozornenia); záložky sa posúvajú vodorovne. Sekcia je v adrese
   (`?krok=<n>` ostáva). Doterajší „prehľad krokov“ ako samostatný dialóg zaniká (sú to záložky a bočný panel);
