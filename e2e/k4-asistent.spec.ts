@@ -1,16 +1,24 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
-import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky, zalozka } from './priprava/k4-skladanie'
+import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky, SANITA, upracCennik, zalozka, zalozPolozkuCennika } from './priprava/k4-skladanie'
+import { otvorTabulku, riadokTabulky, zalozSVolbami } from './priprava/k7-integracie'
 
 /**
  * Asistent v skladaní (Vzhľad B §3, §4.4): tlačidlo „Asistent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
  * od 768 px nemodálny pri pravom okraji, pod 768 px modálny cez celé okno), cieľový príkaz a AI návrh z mocku
  * (e2e/ai-mock.json), návrh ceny ako duchový riadok pod riadkom tabuľky položiek a skoky na položku – otvoria jej
  * sekciu a riadok. Správanie AI sa nemení. Každý test má vlastnú kópiu vzorovej zákazky.
+ *
+ * Skladanie z cenníka (záložky sekcií, karty položiek) overujú testy na konfigurátore bez definície – Batérie /
+ * sanita (2 položky vzoru bez ceny: Ukončovacie profily jolly, Revízne dvierka) a Svietidlá; modul 01 má dynamický
+ * konfigurátor (docs/KONFIGURATOR-DYNAMICKY.md §8.2) – na ňom AI príkaz a „bez ceny“ pôvodnej položky vedú do
+ * tabuľkového pohľadu (§6.5).
  */
 
 const ZAKLAD = 'K4 asistent'
+/** položka cenníka, ktorú nájde mock návrhu ceny pre Batérie / sanitu (začína „Revízne dvierka“) */
+const CENNIK = 'Revízne dvierka E2E asistent'
 const BEZ_AI = process.env.E2E_AI === 'bez'
 const SERVER = { timeout: 20_000 }
 const NB = '[\\s\\u00A0\\u202F]'
@@ -32,16 +40,20 @@ test.afterEach(async ({ page }) => {
   expect(chyby, 'chyby v konzole prehliadača').toEqual([])
 })
 
-test.afterAll(() => upracZakazky(ZAKLAD))
+test.afterAll(async () => {
+  await upracZakazky(ZAKLAD)
+  await upracCennik(CENNIK)
+})
 
 const tlacidlo = (page: Page) => hornaLista(page).getByRole('button', { name: /^Asistent/ })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Asistent a kontrola' })
 const prikaz = (page: Page) => panel(page).getByRole('textbox', { name: 'Príkaz' })
 
-async function otvor(page: Page, nazov: string): Promise<void> {
+/** Kópia vzoru otvorená v skladaní konfigurátora `kod` (predvolene Batérie / sanita – bez definície). */
+async function otvor(page: Page, nazov: string, kod = SANITA): Promise<void> {
   const id = await zalozZakazku(nazov, { vzor: true })
   await otvorZakazku(page, id)
-  await otvorSkladanie(page, 'stavba-praca')
+  await otvorSkladanie(page, kod)
 }
 
 async function otvorPanel(page: Page): Promise<void> {
@@ -67,8 +79,8 @@ test('panel z prvého riadku obsahu: počet, Esc a návrat focusu; od 768 px nem
     await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true')
     // skladanie vedľa panela ostáva ovládateľné: záložka sekcie myšou, Upraviť v riadku (pod panelom) klávesnicou
     // otvorí Podrobnosti nad panelom
-    await zalozka(page, 'Práce murárske').click()
-    await expect(aktivnaZalozka(page)).toHaveText(/^Práce murárske/)
+    await zalozka(page, 'Umývadlá / Batérie').click()
+    await expect(aktivnaZalozka(page)).toHaveText(/^Umývadlá \/ Batérie/)
     await expect(panel(page)).toBeVisible()
     await konfigurator(page).locator('[data-karta], [data-karta-mimo]').first().locator('[data-rz="upravit"]').first().focus()
     await page.keyboard.press('Enter')
@@ -88,7 +100,8 @@ test.describe('s mockom AI', () => {
   test.skip(BEZ_AI, 'beží s mockom AI')
 
   test('cieľový príkaz „zaokrúhli predaj na 9 000 €“ → Prijať → stav v lište 9 000,00 € → Vrátiť zmenu', async ({ page }, testInfo) => {
-    await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+    // modul 01 vzoru: dynamický konfigurátor, 51 pôvodných položiek sa rátajú do stavu v lište
+    await otvor(page, nazovZakazky(ZAKLAD, testInfo), 'stavba-praca')
     const stav = spodnaLista(page).stav
     await expect(stav).toContainText(obsahuje('51 položiek · 8 893,58 €'))
     await otvorPanel(page)
@@ -106,8 +119,23 @@ test.describe('s mockom AI', () => {
     await cakajNaUlozenie(page)
   })
 
-  test('AI príkaz (mock) „pridaj hydroizoláciu do sprchového kúta“ → Prijať → sekcia novej položky s jej riadkom', async ({ page }, testInfo) => {
-    await otvor(page, nazovZakazky(ZAKLAD, testInfo))
+  test('AI príkaz (mock) „pridaj montáž LED pásu“ → Prijať → sekcia novej položky s jej riadkom (konfigurátor z cenníka)', async ({ page }, testInfo) => {
+    await otvor(page, nazovZakazky(ZAKLAD, testInfo), 'svietidla')
+    await otvorPanel(page)
+    await prikaz(page).fill('pridaj montáž LED pásu')
+    await prikaz(page).press('Enter')
+    const vysledok = panel(page).locator('[data-rz="cmd-res"]')
+    await expect(vysledok).toContainText('Montáž LED pásu', SERVER)
+    await vysledok.getByRole('button', { name: 'Prijať' }).click()
+    if (mobil(page)) await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/modul\/svietidla(\?krok=\d+)?$/)
+    await expect(aktivnaZalozka(page)).toHaveText(/^Svietidlá/)
+    await expect(riadokPolozky(page, 'Montáž LED pásu')).toBeVisible()
+    await cakajNaUlozenie(page)
+  })
+
+  test('AI príkaz (mock) „pridaj hydroizoláciu do sprchového kúta“ v module 01 → Prijať → pôvodná položka v tabuľkovom pohľade', async ({ page }, testInfo) => {
+    await otvor(page, nazovZakazky(ZAKLAD, testInfo), 'stavba-praca')
     await otvorPanel(page)
     await prikaz(page).fill('pridaj hydroizoláciu do sprchového kúta')
     await prikaz(page).press('Enter')
@@ -115,29 +143,33 @@ test.describe('s mockom AI', () => {
     await expect(vysledok).toContainText('Hydroizolácia sprchového kúta', SERVER)
     await vysledok.getByRole('button', { name: 'Prijať' }).click()
     if (mobil(page)) await page.keyboard.press('Escape')
-    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
-    await expect(aktivnaZalozka(page)).toHaveText(/^Práce obkladačské/)
-    await expect(riadokPolozky(page, 'Hydroizolácia sprchového kúta')).toBeVisible()
+    // položka z AI nie je voľba konfigurátora – je pôvodná a upravuje sa v tabuľke (§6.5)
+    await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka/)
+    await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'tabulka')
+    await expect(riadokTabulky(page, 'Hydroizolácia sprchového kúta', false)).toBeVisible()
     await cakajNaUlozenie(page)
   })
 
   test('návrh ceny: „Ukázať položku“ otvorí sekciu a riadok s duchovým riadkom; Prijať zníži počet bez ceny', async ({ page }, testInfo) => {
+    // zdroj ceny pre mock (hladaj_v_katalogu „revízne dvierka“ → prvý výsledok s cenou = K1)
+    await zalozPolozkuCennika({ nazov: `${CENNIK} ${testInfo.project.name}`, modul: SANITA, sekcia: 'Radiátor / Ventilátor', mj: 'ks', nakup: '35' })
     await otvor(page, nazovZakazky(ZAKLAD, testInfo))
-    await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') })).toBeVisible()
+    await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('2 bez ceny') })).toBeVisible()
     await otvorPanel(page)
-    const navrh = panel(page).locator('li[data-navrh-ceny]').filter({ hasText: 'Osadenie interiérových dverí' })
+    const navrh = panel(page).locator('li[data-navrh-ceny]').filter({ hasText: 'Revízne dvierka' })
     await expect(navrh).toHaveAttribute('data-stav', 'navrh', SERVER)
     await navrh.getByRole('button', { name: 'Ukázať položku' }).click()
     if (mobil(page)) await expect(panel(page)).toHaveCount(0)
     else await page.keyboard.press('Escape')
-    const riadok = riadokPolozky(page, 'Osadenie interiérových dverí')
+    const riadok = riadokPolozky(page, 'Revízne dvierka')
     await expect(riadok).toBeInViewport()
-    await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
+    await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=\\d+$`))
+    await expect(aktivnaZalozka(page)).toHaveText(/^Radiátor \/ Ventilátor/)
     const duch = riadok.locator('[data-ghost]')
-    await expect(duch).toContainText(obsahuje('44,70 €/ks'))
+    await expect(duch).toContainText(obsahuje('35,00 €/ks'))
     await duch.getByRole('button', { name: 'Prijať' }).click()
     await expect(duch).toHaveCount(0)
-    await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('3 bez ceny') })).toBeVisible()
+    await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('1 bez ceny') })).toBeVisible()
     await cakajNaUlozenie(page)
   })
 })
@@ -145,17 +177,46 @@ test.describe('s mockom AI', () => {
 test('upozornenia: klik skočí na sekciu položky; „bez ceny“ v lište skočí na ďalšiu položku bez ceny a otvorí Nákup / MJ', async ({ page }, testInfo) => {
   await otvor(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorPanel(page)
-  const upozornenie = panel(page).getByRole('button', { name: /^Skrátenie\/úprava dverí/ })
+  const upozornenie = panel(page).getByRole('button', { name: /^Revízne dvierka/ })
   await expect(upozornenie).toBeVisible(SERVER)
   await upozornenie.click()
   if (mobil(page)) await expect(panel(page)).toHaveCount(0)
   else await page.keyboard.press('Escape')
-  await expect(riadokPolozky(page, 'Skrátenie/úprava dverí')).toBeVisible()
-  await expect(page).toHaveURL(/\/modul\/stavba-praca\?krok=\d+$/)
+  await expect(riadokPolozky(page, 'Revízne dvierka')).toBeVisible()
+  await expect(aktivnaZalozka(page)).toHaveText(/^Radiátor \/ Ventilátor/)
+  await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=\\d+$`))
 
-  // „4 bez ceny“ v spodnej lište: Podrobnosti položky s focusom v Nákup / MJ
-  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') }).click()
+  // „2 bez ceny“ v spodnej lište: Podrobnosti položky s focusom v Nákup / MJ
+  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('2 bez ceny') }).click()
   const pole = page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()
   await expect(pole).toBeFocused()
   await expect(konfigurator(page)).toBeVisible()
+})
+
+test('modul 01 vzoru: „bez ceny“ v lište dynamického konfigurátora vedie na pôvodnú položku v tabuľkovom pohľade', async ({ page }, testInfo) => {
+  await otvor(page, nazovZakazky(ZAKLAD, testInfo), 'stavba-praca')
+  await expect(konfigurator(page)).toHaveAttribute('data-ovladanie', 'dynamicke')
+  await spodnaLista(page).lista.getByRole('button', { name: obsahuje('4 bez ceny') }).click()
+  await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka/)
+  await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'tabulka')
+  // focus je v riadku prvej pôvodnej položky bez ceny (upravuje sa v tabuľke)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-row]') !== null)).toBe(true)
+})
+
+test('dynamický konfigurátor: návrhy cien vynechajú generované riadky; upozornenie generovaného riadku skočí do konfigurátora', async ({ page }, testInfo) => {
+  // iba generované riadky (Kompletná rekonštrukcia) – 2 bez ceny; cenu im určuje voľba, nie návrh asistenta (§5.4)
+  const id = await zalozSVolbami(nazovZakazky(ZAKLAD, testInfo))
+  await otvorZakazku(page, id)
+  await otvorTabulku(page)
+  await otvorPanel(page)
+  const upozornenie = panel(page).getByRole('button', { name: /^Osadenie interiérových dverí/ })
+  await expect(upozornenie).toBeVisible(SERVER)
+  await expect(panel(page).getByRole('button', { name: /^Montáž kovania/ })).toBeVisible()
+  await expect(panel(page).getByText(/^Návrhy cien/)).toHaveCount(0)
+  await expect(panel(page).locator('[data-rz="ceny-stav"]')).toBeEmpty()
+  await expect(page.locator('[data-ghost]')).toHaveCount(0)
+  // skok: z tabuľky na pohľad Skladanie (žiadosť na výskyt s poľom ceny – obsluhuje obrazovka konfigurátora)
+  await upozornenie.click()
+  await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'skladanie')
+  await expect(page).toHaveURL(/\/modul\/stavba-praca(\?krok=\d+)?$/)
 })

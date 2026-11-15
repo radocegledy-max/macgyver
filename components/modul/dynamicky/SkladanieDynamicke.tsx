@@ -1,0 +1,231 @@
+'use client'
+
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { useAsistentRamu } from '@/components/ram/RamKontext'
+import { HlavickaRamu } from '@/components/ram/RiadokRamu'
+import { Stranka } from '@/components/ram/Stranka'
+import { cx } from '@/components/ui/cx'
+import { Dialog } from '@/components/ui/Dialog'
+import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
+import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
+import { dlazdicaKonfigu, jeZapnuta, jeZlozita, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
+import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { zZo } from '@/lib/konfigurator/skladanie'
+import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
+import { useObchod } from '@/lib/store/react'
+import { useKonfigurator } from '../KonfiguratorKontext'
+import { TRIEDA_NADPISU } from '../Skladanie'
+import { StavUkladania, TichyStavUkladania } from '../StavUkladania'
+import { UpozorneniePrirazky } from '../UpozorneniePrirazky'
+import { DlazdicaPrace, selDlazdice } from './DlazdicaPrace'
+import { DynamickyProvider, useDynamicky, type DataDynamicka, type SlotUlozenia } from './KontextDynamicky'
+import { KrokyKonfiguratora } from './KrokyKonfiguratora'
+import { Odporucania } from './Odporucania'
+import { PasMiestnosti } from './PasMiestnosti'
+import { RozpocetNazivo } from './RozpocetNazivo'
+import { RychleStarty } from './RychleStarty'
+import { SpodnaListaDynamicka } from './SpodnaListaDynamicka'
+import { VlastnaPraca } from './VlastnaPraca'
+
+/** Od tejto šírky okna je rozpočet naživo pravý stĺpec (bočný panel 272 px + ≥ 1 008 px obsahu), inak dialóg. */
+const SIROKE_OKNO = '(min-width: 80rem)'
+
+/** Mriežka dlaždíc (predloha `.mriezka`): stĺpce aspoň 264 px, na mobile jeden. */
+const MRIEZKA = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,264px),1fr))] items-start gap-3'
+
+/**
+ * Krok 3 Skladanie – **dynamický konfigurátor** (docs/KONFIGURATOR-DYNAMICKY.md §6, schválená ukážka
+ * `docs/dizajn/konfigurator-dynamicky/ukazka-01-stavba-praca.html`): modul s definíciou má vždy toto ovládanie, aj
+ * s pôvodnými položkami (rozhodnutie 3). Prvý riadok rámu a nadpis, pás miestností, rýchle štarty (kým nič nie je
+ * vybrané), pás krokov s ⋯, otázka kroku, odporúčania, mriežka dlaždíc, detaily kroku a vlastná práca; vpravo
+ * rozpočet naživo (od 1 280 px, inak dialóg zo spodnej lišty – miesto mu dočasne zaberie asistent); spodná lišta.
+ * Skoky zvonka (výskyt, bez ceny, pôvodná položka) vybaví obsluha žiadostí konfigurátora.
+ */
+export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: DataDynamicka; definicia: DefiniciaKonfiguratora; ulozitDoSpravy?: SlotUlozenia }) {
+  return (
+    <DynamickyProvider data={data} definicia={definicia} ulozitDoSpravy={ulozitDoSpravy}>
+      <Obrazovka />
+    </DynamickyProvider>
+  )
+}
+
+function Obrazovka() {
+  const obchod = useObchod()
+  const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
+  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm } = useDynamicky()
+  const asistent = useAsistentRamu()
+  const asistentOtvoreny = asistent?.otvoreny ?? false
+  const [dialog, setDialog] = useState(false)
+  const krok = (definicia.kroky[index] ?? definicia.kroky[0]) as Krok
+
+  // dialóg rozpočtu sa zavrie, keď sa okno rozšíri na pravý stĺpec
+  useEffect(() => {
+    if (!dialog || asistentOtvoreny) return
+    const mq = window.matchMedia(SIROKE_OKNO)
+    const zmena = () => {
+      if (mq.matches) setDialog(false)
+    }
+    zmena()
+    mq.addEventListener('change', zmena)
+    return () => mq.removeEventListener('change', zmena)
+  }, [dialog, asistentOtvoreny])
+
+  /** Skok na výskyt: krok, rozbalenie, posun a focus (do poľa ceny výskytu alebo súčasti). */
+  const skocNaVyskyt = (vyskyt: string, sucast: string | null, pole: boolean): boolean => {
+    const n = najdiVyskyt(konfig, vyskyt)
+    if (!n) return false
+    const krokId = krokDlazdice(definicia, konfig, n.dlazdica)
+    const i = definicia.kroky.findIndex((k) => k.id === krokId)
+    flushSync(() => setDialog(false))
+    if (i >= 0 && i !== index) prejdi({ index: i }, { bezFokusu: true })
+    const dl = dlazdicaKonfigu(definicia, konfig, n.dlazdica)?.dlazdica
+    if (dl && jeZlozita(dl)) flushSync(() => otvor(vyskyt))
+    requestAnimationFrame(() => {
+      const koren = korenRef.current ?? document
+      const esc = CSS.escape(vyskyt)
+      const ciel =
+        (pole && sucast ? koren.querySelector<HTMLElement>(`[data-k="cena:${esc}:${CSS.escape(sucast)}"]`) : null) ??
+        (pole ? koren.querySelector<HTMLElement>(`[data-k="cena:${esc}"]`) : null) ??
+        koren.querySelector<HTMLElement>(`[data-rz="vyskyt"][data-vyskyt="${esc}"] [data-rz="riadok-vyskytu"]`) ??
+        koren.querySelector<HTMLElement>(selDlazdice(n.dlazdica))
+      if (!ciel) return
+      ciel.scrollIntoView({ block: 'center' })
+      ciel.focus({ preventScroll: true })
+    })
+    return true
+  }
+
+  const povodnaVTabulke = (id: string, fokus = true) => {
+    flushSync(() => setDialog(false))
+    prejdi({ pohlad: 'tabulka' })
+    skocNaPolozku(id, { fokus })
+  }
+
+  /** „N bez ceny – doplňte“: prvý riadok bez ceny (generovaný → pole ceny výskytu, pôvodný → tabuľka). */
+  const dalsiaBezCeny = () => {
+    const z = zoznamRozpoctu(definicia, gen, modul.polozky, vm)
+    const c = z.prvaBezCeny
+    if (!c) return false
+    if (c.druh === 'vyskyt') return skocNaVyskyt(c.vyskyt, c.sucast, true)
+    povodnaVTabulke(c.id)
+    return true
+  }
+
+  // obsluha žiadostí zvonka (Ponuka, paleta, asistent, tabuľka „Upraviť v konfigurátore“) – aktuálne voľby v uzávere
+  useLayoutEffect(() => {
+    obsluhaZiadostiRef.current = (z: ZiadostKonfiguratora) => {
+      switch (z.druh) {
+        case 'vyskyt':
+          return skocNaVyskyt(z.vyskyt, null, z.pole === 'cena')
+        case 'bezCeny':
+        case 'upozornenie':
+          dalsiaBezCeny()
+          return true
+        case 'polozka': {
+          const c = cielPolozky(obchod.stav().rozpocet, kod, z.id, { definicie, pole: z.fokus ? 'cena' : undefined })
+          if (c?.druh === 'vyskyt') return skocNaVyskyt(c.vyskyt, c.sucast, z.fokus)
+          if (c?.druh === 'tabulka') povodnaVTabulke(z.id, z.fokus)
+          return true
+        }
+        case 'pridat':
+          prejdi({ pohlad: 'tabulka' })
+          pridajPolozku(z.sekciaId)
+          return true
+        case 'zostava':
+          return true
+      }
+    }
+    return () => {
+      obsluhaZiadostiRef.current = null
+    }
+  })
+
+  const siroke = !asistentOtvoreny
+  return (
+    <div className="flex min-w-0 flex-1" data-rz="skladanie-dynamicke">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Stranka>
+          <HlavickaRamu akcie={<TichyStavUkladania className="hidden text-[13px] text-ink-3 md:block" />}>
+            <h1 tabIndex={-1} className={TRIEDA_NADPISU} data-rz="nadpis-konfiguratora">
+              {katalog.nazov}
+            </h1>
+          </HlavickaRamu>
+          <StavUkladania bezTichehoStavu />
+          {interne && <UpozorneniePrirazky />}
+          <div className="mt-5 flex flex-col gap-[18px]">
+            <PasMiestnosti />
+            {upravy && bezVyskytu(konfig) && <RychleStarty />}
+            <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">
+              <KrokyKonfiguratora />
+              <ObsahKroku krok={krok} />
+            </section>
+          </div>
+        </Stranka>
+        <SpodnaListaDynamicka onRozpocet={() => setDialog(true)} rozpocetVzdy={!siroke} onBezCeny={dalsiaBezCeny} />
+      </div>
+      {siroke && (
+        <aside aria-label="Rozpočet naživo" className="sticky top-0 hidden h-dvh w-[360px] shrink-0 flex-col border-l border-line bg-card xl:flex" data-rz="rozpocet-stlpec">
+          <RozpocetNazivo onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
+        </aside>
+      )}
+      <Dialog otvoreny={dialog} onZavri={() => setDialog(false)} nadpis="Rozpočet naživo" vzhlad="harok" rz="dialog-rozpoctu">
+        <RozpocetNazivo vDialogu onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
+      </Dialog>
+    </div>
+  )
+}
+
+/** Krok: „Krok 1 zo 7“, otázka (focus po Ďalej / Späť), odporúčania, mriežka dlaždíc s vlastnou prácou, detaily. */
+function ObsahKroku({ krok }: { krok: Krok }) {
+  const { definicia, konfig, upravy } = useDynamicky()
+  const { index } = useKonfigurator()
+  const n = definicia.kroky.length
+  const vlastne = useMemo(() => konfig.vlastneDlazdice.filter((v) => v.krok === krok.id), [konfig.vlastneDlazdice, krok.id])
+  // skrytá dlaždica (Správa) sa neponúka – zákazka, ktorá ju má zapnutú, ju vidí ďalej; Čitateľ vidí iba zapnuté
+  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy))
+  const vlastnePrace = vlastne.filter((v) => upravy || jeZapnuta(konfig, v.id))
+  const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy)) : []
+  const prazdny = hlavne.length + vlastnePrace.length + detaily.length === 0
+  return (
+    <div className="flex flex-col gap-3.5" data-rz="krok" data-krok={krok.id}>
+      <div>
+        <p className="text-[12.5px] font-bold text-ink-2">
+          Krok {index + 1} {zZo(n)} {n}
+        </p>
+        <h2 tabIndex={-1} data-rz="nadpis-kroku" className={cx(NADPIS_CASTI, 'mt-0.5 outline-none')}>
+          {krok.otazka}
+        </h2>
+      </div>
+      <Odporucania krok={krok} />
+      {prazdny && !upravy ? (
+        <p className="rounded-card bg-card px-[18px] py-4 text-ink-2 ramik" data-rz="prazdny-krok">
+          V tomto kroku nie je nič vybrané.
+        </p>
+      ) : (
+        <div className={MRIEZKA} data-rz="mriezka-dlazdic">
+          {hlavne.map((d) => (
+            <DlazdicaPrace key={d.id} dl={d} vlastna={null} />
+          ))}
+          {vlastnePrace.map((v) => {
+            const d = dlazdicaKonfigu(definicia, konfig, v.id)
+            return d ? <DlazdicaPrace key={v.id} dl={d.dlazdica} vlastna={v} /> : null
+          })}
+          {upravy && krok.vlastnaPraca && <VlastnaPraca krok={krok.id} />}
+        </div>
+      )}
+      {detaily.length > 0 && krok.detaily && (
+        <section aria-labelledby={`detaily-${krok.id}`} className="mt-1.5 flex flex-col gap-2.5" data-rz="detaily-kroku">
+          <h3 id={`detaily-${krok.id}`} className="flex items-center gap-2.5 stitok-stlpca text-ink-2 after:h-px after:flex-1 after:bg-line after:content-['']">
+            {krok.detaily.nazov}
+          </h3>
+          <div className={MRIEZKA}>
+            {detaily.map((d) => (
+              <DlazdicaPrace key={d.id} dl={d} vlastna={null} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

@@ -6,6 +6,8 @@
  * Engine si ich vnútri prevádza na `Decimal` (`desatinne.ts`).
  */
 
+import type { KonfigModulu } from './konfigurator/typy'
+
 /** Desatinné číslo ako reťazec s bodkou, napr. „7411.31936“. */
 export type Cislo = string
 
@@ -47,6 +49,11 @@ export type Polozka = {
   udaje: Record<string, string>
   /** položka cenníka, z ktorej položka vznikla (`katalog_polozka.id`); null = mimo cenníka. Engine ho nepoužíva. */
   katalogPolozkaId: string | null
+  /**
+   * Generovaný riadok dynamického konfigurátora: `<výskyt>:hl` | `<výskyt>:<súčasť>` (lib/kalkulacia/konfigurator);
+   * null = ručná položka. Kľúč sa nedá zmeniť – riadok vzniká a zaniká celý.
+   */
+  konfigKluc: string | null
 }
 
 export type Sekcia = { id: string; nazov: string; poradie: number }
@@ -73,6 +80,42 @@ export type Modul = {
   poznamky: string[]
   termin: Termin
   platby: Platba[]
+  /** voľby dynamického konfigurátora (pripnutá revízia definície + voľby); null = modul bez volieb */
+  konfig: KonfigModulu | null
+}
+
+/**
+ * Miestnosť verzie (krok 2). Ako výmera je identifikovaná kódom (DB id sa pri kópii verzie mení, kód nie); voľby
+ * konfigurátora na ňu odkazujú kódom.
+ */
+export type Miestnost = {
+  kod: string
+  nazov: string
+  poradie: number
+  /** m; null = chýba rozmer (miestnosť prispeje nulou) */
+  dlzka: Cislo | null
+  sirka: Cislo | null
+  /** m; null = `VypocetMiestnosti.vyskaMiestnosti` */
+  vyska: Cislo | null
+  /** kusy */
+  dvere: number
+  okna: number
+  /** „mokra“, „kupelna“, „kuchyna“, „izba“ … (zo šablóny miestností v Správe) */
+  znacky: string[]
+}
+
+/** Konštanty výpočtu plôch (Správa → snímka vo verzii zákazky). */
+export type VypocetMiestnosti = {
+  /** m² na jedny dvere (odpočet zo stien) */
+  plochaDveri: Cislo
+  /** m² na jedno okno */
+  plochaOkna: Cislo
+  /** m (sokel, obklad) */
+  sirkaDveri: Cislo
+  /** m (obklad) */
+  vyskaDveri: Cislo
+  /** predvolená výška miestnosti, m */
+  vyskaMiestnosti: Cislo
 }
 
 /** Výmera zákazky. `vyraz != null` → odvodená (napr. „steny + stropy - malba_zelena“), inak zadaná hodnota. */
@@ -91,6 +134,10 @@ export type Rozpocet = {
   /** prenesenie daňovej povinnosti (§ 69 ods. 12 písm. j) zákona č. 222/2004 Z. z.) → DPH 0 % */
   prenesenieDanovejPovinnosti: boolean
   vymery: Vymera[]
+  /** miestnosti verzie (krok 2), zoradené podľa poradia */
+  miestnosti: Miestnost[]
+  /** snímka konštánt výpočtu plôch z času založenia verzie */
+  vypocetMiestnosti: VypocetMiestnosti
   moduly: Modul[]
 }
 

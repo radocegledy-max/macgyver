@@ -1,0 +1,173 @@
+'use client'
+
+import { useEffect, useId, useMemo, useRef } from 'react'
+import { cx } from '@/components/ui/cx'
+import { eur, plural } from '@/lib/kalkulacia'
+import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
+import { metaRozpoctu, textBezCeny, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { useVysledok } from '@/lib/store/react'
+import { Icon } from '@/components/ui/Icon'
+import { useKonfigurator } from '../KonfiguratorKontext'
+import { useDynamicky } from './KontextDynamicky'
+import { odobratVsetky, PovodnePolozky, RIADOK_ROZPOCTU, X_ROZPOCTU } from './PovodnePolozky'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
+
+export type RozpocetNazivoProps = {
+  /** v dialógu (okno < 1 280 px): bez vlastného nadpisu (má ho dialóg), ✕ vždy viditeľné */
+  vDialogu?: boolean
+  /** skok „bez ceny – doplňte“ (zavrie dialóg, otvorí krok a výskyt, focus do ceny) */
+  onDoplnCeny: () => void
+  /** pôvodná položka do tabuľkového pohľadu (riadok, focus do ceny) */
+  onPovodnaVTabulke: (id: string) => void
+}
+
+/**
+ * Rozpočet naživo (docs/KONFIGURATOR-DYNAMICKY.md §6.3, predloha `.rozpocet`): suma modulu bez DPH, počet položiek,
+ * DPH a s DPH (engine), so zapnutými internými údajmi náklad a zisk; upozornenie „2 položky bez ceny – doplňte ich“
+ * (skok do poľa ceny); skupina „Pôvodné položky (N) · suma“; riadky po krokoch so sumou kroku a ✕ (hlavný riadok
+ * odoberie výskyt, súčasť ju vypne – oznam s Vrátiť). Prázdny: „Zatiaľ nič. Kliknite na prácu a hneď uvidíte cenu.“
+ */
+export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulke }: RozpocetNazivoProps) {
+  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne } = useDynamicky()
+  const { prejdi } = useKonfigurator()
+  const id = useId()
+  const sadzba = useVysledok((v) => v.sadzbaDph)
+  const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm), [definicia, gen, modul.polozky, vm])
+  const meta = metaRozpoctu(vm, sadzba)
+  const sumaRef = useZvyraznenie<HTMLSpanElement>('modul', vm.predaj.zaokruhlene)
+  // riadky, ktoré pribudnú po prvom vykreslení zoznamu, sa zvýraznia aj pri pripojení (efekt riadku sa číta skôr)
+  const pripojeny = useRef(false)
+  useEffect(() => {
+    pripojeny.current = true
+  }, [])
+  const jeNovy = useMemo(() => () => pripojeny.current, [])
+  const prazdny = zoznam.kroky.length === 0 && zoznam.povodne === null
+
+  const odober = (r: RiadokRozpoctu) => {
+    if (r.konfigKluc === null) return
+    const o = odoberRiadok(konfig, r.konfigKluc)
+    const nazov = o.sucast ? (gen.vyskyty[r.konfigKluc.slice(0, r.konfigKluc.lastIndexOf(':'))]?.sucasti.find((s) => s.id === o.sucast)?.nazov ?? r.predmet) : r.predmet
+    zmen(o.konfig, { oznam: `Odobraté: ${nazov}` })
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-rz="rozpocet-nazivo">
+      <div className={cx('border-b border-line pb-4', vDialogu ? 'pt-0' : 'px-5 pt-[22px]')}>
+        {!vDialogu && (
+          <h2 className="flex items-center gap-[7px] text-[13px] font-bold text-ink-2">
+            <span aria-hidden="true" className="size-[7px] rounded-full bg-accent shadow-[0_0_0_3px_var(--color-accent-soft)]" />
+            Rozpočet naživo
+          </h2>
+        )}
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span ref={sumaRef} className="-mx-1 rounded-md px-1 text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] num" data-rz="suma-rozpoctu">
+            {eur(vm.predaj.zaokruhlene)}
+          </span>
+          <span className="text-[13px] font-semibold text-ink-2">bez DPH</span>
+        </p>
+        <p className="mt-1.5 text-[12.5px] text-ink-2 num" data-rz="meta-rozpoctu">
+          {vm.pocetPoloziek > 0 ? (
+            <>
+              {meta.polozky} · {meta.dph}
+              <br />
+              spolu s DPH <b className="font-bold text-ink">{meta.sDph}</b>
+              {interne && (
+                <>
+                  <br />
+                  náklad <b className="font-bold text-ink">{eur(vm.naklad.zaokruhlene)}</b> · zisk <b className="font-bold text-ink">{eur(vm.zisk.zaokruhlene)}</b>
+                </>
+              )}
+            </>
+          ) : (
+            plural(0, 'položka', 'položky', 'položiek')
+          )}
+        </p>
+      </div>
+      <div className={cx('min-h-0 flex-1 overflow-y-auto pb-4 pt-1.5', vDialogu ? '-mx-1' : 'px-2.5')}>
+        {prazdny ? (
+          <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center text-ink-2" data-rz="rozpocet-prazdny">
+            <Icon name="zoznam" size={30} />
+            <p className="text-[13.5px] leading-normal">
+              <b className="font-bold text-ink">Zatiaľ nič.</b>
+              <br />
+              Kliknite na prácu a hneď uvidíte cenu.
+            </p>
+          </div>
+        ) : (
+          <>
+            {zoznam.bezCeny > 0 && !upravy && (
+              <p className="mb-0.5 mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-warn bg-warn-soft px-3 py-2 text-[13px] font-bold text-warn-ink" data-rz="rozpocet-bez-ceny">
+                <Icon name="upozornenie" size={18} />
+                <span>{plural(zoznam.bezCeny, 'položka', 'položky', 'položiek')} bez ceny</span>
+              </p>
+            )}
+            {zoznam.bezCeny > 0 && upravy && (
+              <button
+                type="button"
+                onClick={onDoplnCeny}
+                className="mb-0.5 mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-warn bg-warn-soft px-3 py-2 text-left text-[13px] font-bold text-warn-ink"
+                data-rz="rozpocet-bez-ceny"
+              >
+                <Icon name="upozornenie" size={18} />
+                <span>{textBezCeny(zoznam.bezCeny)}</span>
+              </button>
+            )}
+            {zoznam.povodne && (
+              <PovodnePolozky
+                nazov={zoznam.povodne.nazov}
+                suma={zoznam.povodne.suma}
+                riadky={zoznam.povodne.riadky}
+                upravy={upravy}
+                vzdyX={vDialogu}
+                onOdober={(r) => vykonajSOznamom([{ typ: 'polozka.odstran', modul: kod, id: r.id }], { oznam: `Odobraté: ${r.predmet}` })}
+                onOdoberVsetky={() => {
+                  const p = zoznam.povodne
+                  if (p) vykonajSOznamom(odobratVsetky(kod, p.riadky), { oznam: `Odobraté pôvodné položky (${p.pocet})` })
+                }}
+                onTabulka={() => prejdi({ pohlad: 'tabulka' })}
+                onBezCeny={(r) => onPovodnaVTabulke(r.id)}
+              />
+            )}
+            {zoznam.kroky.map((k) => (
+              <section key={k.krok} aria-labelledby={`${id}-${k.krok}`} className="mt-2.5" data-rz="krok-rozpoctu">
+                <h3 id={`${id}-${k.krok}`} className="flex justify-between gap-2.5 pb-1 pl-2 pr-[52px] pt-1.5 stitok-stlpca text-ink-2 num">
+                  <span>{k.nazov}</span>
+                  <span>{k.suma}</span>
+                </h3>
+                <ul className="flex flex-col">
+                  {k.riadky.map((r) => (
+                    <RiadokNazivo key={r.id} r={r} novy={jeNovy} upravy={upravy} vzdyX={vDialogu} onOdober={() => odober(r)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu; novy: () => boolean; upravy: boolean; vzdyX: boolean; onOdober: () => void }) {
+  const ref = useZvyraznenie<HTMLLIElement>(`roz:${r.id}`, `${r.mnozstvo}|${r.suma}`, { priPripojeni: novy })
+  const odob = r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu'
+  return (
+    <li ref={ref} className={RIADOK_ROZPOCTU} data-rz="riadok-rozpoctu" data-kluc={r.konfigKluc ?? undefined}>
+      <span className="min-w-0 pt-1.5 text-[13px] leading-snug">
+        {r.vzorka && <span aria-hidden="true" className="mr-1.5 inline-block size-3.5 rounded align-[-2px] ramik-pola" style={{ backgroundColor: r.vzorka }} />}
+        {r.predmet}
+      </span>
+      <span className="row-span-2 whitespace-nowrap pt-1.5 text-right font-bold num">{r.suma}</span>
+      {upravy ? (
+        <button type="button" className={cx(X_ROZPOCTU, 'row-span-2 -mt-1', !vzdyX && 'opacity-0 group-hover:opacity-100')} aria-label={`${odob}: ${r.predmet}`} title={odob} onClick={onOdober} data-rz="odobrat-riadok">
+          <Icon name="zavriet" size={14} />
+        </button>
+      ) : (
+        <span className="row-span-2" />
+      )}
+      <span className="col-start-1 mt-0.5 flex flex-wrap items-center gap-1 pb-1 text-xs text-ink-2 num">
+        {r.mnozstvo} × {r.cena ?? <span className="inline-flex min-h-6 items-center rounded-lg bg-warn-soft px-2 text-xs font-extrabold text-warn-ink">bez ceny</span>}
+      </span>
+    </li>
+  )
+}

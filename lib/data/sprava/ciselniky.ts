@@ -2,8 +2,10 @@
  * Číselníky v databáze: merné jednotky, šablóny sekcií konfigurátorov (podľa modulu) a šablóny miestností – zoznam,
  * založenie, úprava (aj deaktivácia), poradie a zmazanie nepoužitého záznamu (použitý sa iba deaktivuje – existujúce
  * dáta ostávajú). Premenovanie šablóny sekcie premenuje aj sekciu položiek cenníka modulu (inak by vypadli zo sekcie).
+ * Šablóna miestnosti má aj predvolené rozmery, dvere, okná, značky a „v novej zákazke“ (čipy kroku 2, kolo k7).
  * Bez kontroly oprávnení; AuditLog: entity `merna_jednotka`, `sablona_sekcie`, `sablona_miestnosti` (zmazanie =
- * pole null, stará hodnota celý záznam, nová null).
+ * pole null, stará hodnota celý záznam, nová null; polia šablóny miestností `kod`, `nazov`, `aktivna`, `dlzka`,
+ * `sirka`, `dvere`, `okna`, `znacky`, `vNovejZakazke`).
  */
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { rovnakaMj } from '@/lib/cennik'
@@ -11,11 +13,13 @@ import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogPolozka, mernaJednotka, polozka, sablonaMiestnosti, sablonaSekcie } from '@/lib/db/schema'
 import { plural } from '@/lib/kalkulacia/format'
+import type { Cislo } from '@/lib/kalkulacia'
 import type { MernaJednotka, SablonaMiestnosti, SablonaSekcie } from '@/lib/sprava/typy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
+import { kanonickeN } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
 import type { KontextZapisu } from './cennik'
-import { indexModulu, menaPouzivatelov, overVerziu, zaznamSpravy, zmenene } from './spolocne'
+import { indexModulu, menaPouzivatelov, overVerziu, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
 /**
  * Nové poradie podľa zoznamu kľúčov: uvedené dostanú 1…n v danom poradí, ostatné idú za ne v pôvodnom poradí.
@@ -250,8 +254,36 @@ export async function zoznamSablonMiestnostiDb(tx: DbAleboTransakcia, moznosti: 
     .where(moznosti.ibaAktivne ? eq(sablonaMiestnosti.aktivna, true) : undefined)
     .orderBy(asc(sablonaMiestnosti.poradie), asc(sablonaMiestnosti.kod))
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.zmenilId))
-  return riadky.map((r) => ({ id: r.id, kod: r.kod, nazov: r.nazov, poradie: r.poradie, aktivna: r.aktivna, verziaRiadku: r.verziaRiadku, zmenene: zmenene(r, mena) }))
+  return riadky.map((r) => ({
+    id: r.id,
+    kod: r.kod,
+    nazov: r.nazov,
+    poradie: r.poradie,
+    aktivna: r.aktivna,
+    dlzka: kanonickeN(r.dlzka),
+    sirka: kanonickeN(r.sirka),
+    dvere: r.dvere,
+    okna: r.okna,
+    znacky: [...r.znacky],
+    vNovejZakazke: r.vNovejZakazke,
+    verziaRiadku: r.verziaRiadku,
+    zmenene: zmenene(r, mena),
+  }))
 }
+
+/** Predvolené údaje šablóny miestnosti (čip kroku 2): rozmery v m, dvere, okná, značky, „v novej zákazke“. */
+export type UdajeSablonyMiestnosti = {
+  dlzka: Cislo | null
+  sirka: Cislo | null
+  dvere: number
+  okna: number
+  znacky: string[]
+  vNovejZakazke: boolean
+}
+
+/** Polia šablóny miestnosti, ktoré sa dajú meniť (poradie zvlášť), v poradí auditu. */
+const POLIA_SABLONY_MIESTNOSTI = ['kod', 'nazov', 'aktivna', 'dlzka', 'sirka', 'dvere', 'okna', 'znacky', 'vNovejZakazke'] as const
+type PoleSablonyMiestnosti = (typeof POLIA_SABLONY_MIESTNOSTI)[number]
 
 async function overKodMiestnosti(tx: DbAleboTransakcia, kod: string, okrem?: string): Promise<void> {
   const [x] = await tx
@@ -261,32 +293,69 @@ async function overKodMiestnosti(tx: DbAleboTransakcia, kod: string, okrem?: str
   if (x) throw new ChybaDat('konflikt', `Miestnosť s kódom „${x.kod}“ už v číselníku je.`, { pole: 'kod', konflikt: 'duplicita' })
 }
 
-export async function zalozSablonuMiestnostiDb(tx: DbAleboTransakcia, v: { kod: string; nazov: string }, k: KontextZapisu): Promise<string> {
+/**
+ * Založí miestnosť šablóny na koniec poradia. Bez predvolených údajov ako doteraz (bez rozmerov, 1 dvere, 0 okien,
+ * bez značiek, nie v novej zákazke – predvolené hodnoty stĺpcov).
+ */
+export async function zalozSablonuMiestnostiDb(
+  tx: DbAleboTransakcia,
+  v: { kod: string; nazov: string } & Partial<UdajeSablonyMiestnosti>,
+  k: KontextZapisu,
+): Promise<string> {
   await overKodMiestnosti(tx, v.kod)
   const [m] = await tx.select({ max: sql<number>`coalesce(max(${sablonaMiestnosti.poradie}), 0)::int` }).from(sablonaMiestnosti)
   const poradie = (m?.max ?? 0) + 1
-  const [r] = await tx.insert(sablonaMiestnosti).values({ kod: v.kod, nazov: v.nazov, poradie, zmenilId: k.ktoId }).returning({ id: sablonaMiestnosti.id })
-  await zapisAudit(tx, [zaznamSpravy(k, 'sablona_miestnosti', r!.id, null, null, { kod: v.kod, nazov: v.nazov, poradie, aktivna: true })])
+  const udaje = {
+    dlzka: v.dlzka ?? null,
+    sirka: v.sirka ?? null,
+    dvere: v.dvere ?? 1,
+    okna: v.okna ?? 0,
+    znacky: [...new Set(v.znacky ?? [])],
+    vNovejZakazke: v.vNovejZakazke ?? false,
+  }
+  const [r] = await tx
+    .insert(sablonaMiestnosti)
+    .values({ kod: v.kod, nazov: v.nazov, poradie, ...udaje, zmenilId: k.ktoId })
+    .returning({ id: sablonaMiestnosti.id })
+  await zapisAudit(tx, [zaznamSpravy(k, 'sablona_miestnosti', r!.id, null, null, { kod: v.kod, nazov: v.nazov, poradie, aktivna: true, ...udaje })])
   return r!.id
 }
 
+/**
+ * Úprava miestnosti šablóny (kód, názov, aktívna, predvolené rozmery, dvere, okná, značky, „v novej zákazke“) so
+ * súbežnou úpravou a auditom po poliach; nezmenené polia sa nezapisujú. Vráti novú verziu riadku.
+ */
 export async function upravSablonuMiestnostiDb(
   tx: DbAleboTransakcia,
   id: string,
-  zmeny: { kod?: string; nazov?: string; aktivna?: boolean },
+  zmeny: { kod?: string; nazov?: string; aktivna?: boolean } & Partial<UdajeSablonyMiestnosti>,
   k: KontextZapisu,
   ocakavanaVerzia?: number,
 ): Promise<number> {
   const [r] = await tx.select().from(sablonaMiestnosti).where(eq(sablonaMiestnosti.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Miestnosť neexistuje.')
   await overVerziu(tx, r, ocakavanaVerzia, `Miestnosť „${r.kod}“`)
-  const nove: { kod?: string; nazov?: string; aktivna?: boolean } = {}
+  const stare: Record<PoleSablonyMiestnosti, unknown> = {
+    kod: r.kod,
+    nazov: r.nazov,
+    aktivna: r.aktivna,
+    dlzka: kanonickeN(r.dlzka),
+    sirka: kanonickeN(r.sirka),
+    dvere: r.dvere,
+    okna: r.okna,
+    znacky: [...r.znacky],
+    vNovejZakazke: r.vNovejZakazke,
+  }
+  const nove: Partial<typeof sablonaMiestnosti.$inferInsert> = {}
   const audit: ZaznamAuditu[] = []
-  for (const pole of ['kod', 'nazov', 'aktivna'] as const) {
-    const h = zmeny[pole]
-    if (h === undefined || h === r[pole]) continue
+  for (const pole of POLIA_SABLONY_MIESTNOSTI) {
+    const h = pole === 'znacky' && zmeny.znacky ? [...new Set(zmeny.znacky)] : zmeny[pole]
+    if (h === undefined) continue
+    const stara = stare[pole]
+    const rovnake = pole === 'dlzka' || pole === 'sirka' ? stara === h || (stara !== null && h !== null && rovnakeHodnoty(stara, h, true)) : rovnakeHodnoty(stara, h)
+    if (rovnake) continue
     ;(nove as Record<string, unknown>)[pole] = h
-    audit.push(zaznamSpravy(k, 'sablona_miestnosti', id, pole, r[pole], h))
+    audit.push(zaznamSpravy(k, 'sablona_miestnosti', id, pole, stara, h))
   }
   if (audit.length === 0) return r.verziaRiadku
   if (nove.kod !== undefined) await overKodMiestnosti(tx, nove.kod, id)
@@ -324,5 +393,17 @@ export async function zmazSablonuMiestnostiDb(tx: DbAleboTransakcia, id: string,
     throw new ChybaDat('neplatne', `Miestnosť „${r.kod}“ má ${plural(pocet, 'položka', 'položky', 'položiek')} zákaziek – nedá sa zmazať, môžete ju deaktivovať.`)
   }
   await tx.delete(sablonaMiestnosti).where(eq(sablonaMiestnosti.id, id))
-  await zapisAudit(tx, [zaznamSpravy(k, 'sablona_miestnosti', id, null, { kod: r.kod, nazov: r.nazov, poradie: r.poradie, aktivna: r.aktivna }, null)])
+  const stara = {
+    kod: r.kod,
+    nazov: r.nazov,
+    poradie: r.poradie,
+    aktivna: r.aktivna,
+    dlzka: kanonickeN(r.dlzka),
+    sirka: kanonickeN(r.sirka),
+    dvere: r.dvere,
+    okna: r.okna,
+    znacky: [...r.znacky],
+    vNovejZakazke: r.vNovejZakazke,
+  }
+  await zapisAudit(tx, [zaznamSpravy(k, 'sablona_miestnosti', id, null, stara, null)])
 }

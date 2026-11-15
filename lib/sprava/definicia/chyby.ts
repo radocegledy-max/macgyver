@@ -1,0 +1,154 @@
+/**
+ * Ľudské hlášky overenia definície (docs/KONFIGURATOR-DYNAMICKY.md §7.2): `overDefiniciu` hlási cestu
+ * („kroky.0.odporucania.1“) a id v úvodzovkách – editor v Správe ukazuje miesto názvami („Búranie › odporúčanie 2“)
+ * a namiesto id názov kroku, dlaždice, parametra alebo voľby (aj z pôvodnej, uloženej definície, keď vec v novej už
+ * nie je). Žiadne identifikátory na obrazovke.
+ */
+import type { DefiniciaKonfiguratora, Dlazdica } from '@/lib/kalkulacia/konfigurator/typy'
+import { overDefiniciu, type ChybaDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
+import { vsetkyDlazdice } from './upravy'
+
+/** Časť panela dlaždice, ku ktorej chyba patrí (editor na ňu prepne). */
+export type CastDlazdice = 'zaklad' | 'nazov' | 'parametre' | 'sucasti' | 'odpocty'
+
+export type ChybaEditora = {
+  /** „Podlahy › Dlažba › parametre“ – miesto názvami; prázdne = celá definícia */
+  miesto: string
+  sprava: string
+  /** kam patrí (editor podľa toho zvýrazní dlaždicu, krok alebo rýchly štart) */
+  krok: string | null
+  dlazdica: string | null
+  cast: CastDlazdice | null
+  rychlyStart: string | null
+}
+
+const CASTI: Record<string, { cast: CastDlazdice; text: string }> = {
+  parametre: { cast: 'parametre', text: 'parametre' },
+  sucasti: { cast: 'sucasti', text: 'súčasti' },
+  odpocty: { cast: 'odpocty', text: 'odpočty' },
+  nazovRiadku: { cast: 'nazov', text: 'názov riadku' },
+  mnozstvo: { cast: 'zaklad', text: 'množstvo' },
+  cena: { cast: 'zaklad', text: 'cena' },
+  novyVyskyt: { cast: 'parametre', text: 'ďalší výskyt' },
+}
+
+/** Mapa id → názov z oboch definícií (nová má prednosť) – dlaždice, kroky, rýchle štarty, parametre, voľby, súčasti. */
+function nazvy(defs: readonly (DefiniciaKonfiguratora | null | undefined)[], dlazdicaVCeste: Dlazdica | null): Map<string, string> {
+  const m = new Map<string, string>()
+  const daj = (id: string, nazov: string) => {
+    if (!m.has(id)) m.set(id, nazov)
+  }
+  // najprv dlaždica z cesty (parametre a voľby majú id iba v rámci dlaždice)
+  if (dlazdicaVCeste) {
+    for (const p of dlazdicaVCeste.parametre) {
+      daj(p.id, p.nazov)
+      if ('volby' in p) for (const v of p.volby) daj(v.id, v.nazov)
+    }
+    for (const s of dlazdicaVCeste.sucasti) daj(s.id, s.nazov)
+  }
+  for (const def of defs) {
+    if (!def) continue
+    for (const k of def.kroky) daj(k.id, k.nazov)
+    for (const { dlazdica } of vsetkyDlazdice(def)) daj(dlazdica.id, dlazdica.nazov)
+    for (const r of def.rychleStarty) daj(r.id, r.nazov)
+  }
+  for (const def of defs) {
+    if (!def) continue
+    for (const { dlazdica } of vsetkyDlazdice(def)) {
+      for (const p of dlazdica.parametre) {
+        daj(p.id, p.nazov)
+        if ('volby' in p) for (const v of p.volby) daj(v.id, v.nazov)
+      }
+      for (const s of dlazdica.sucasti) daj(s.id, s.nazov)
+    }
+  }
+  return m
+}
+
+/** Hláška bez id: „…na neznámu dlaždicu „kontajner“.“ → „…na dlaždicu „Kontajner na odpad“, ktorá už nie je.“ */
+function bezId(sprava: string, mena: ReadonlyMap<string, string>): string {
+  let text = sprava.replace(/„([^“]+)“/g, (cele, id: string) => {
+    const nazov = mena.get(id)
+    return nazov === undefined ? cele : `„${nazov}“`
+  })
+  // „neznámu dlaždicu „X““ znamená, že dlaždicu niekto odstránil – povedať to tak
+  text = text.replace(/na neznám(u|y) (dlaždicu|krok|parameter|člen)( s voľbami)? („[^“]+“)\./, (_c, _k, co: string, _s, nazov: string) => {
+    const druh = co === 'dlaždicu' ? 'dlaždicu' : co
+    const ktora = co === 'dlaždicu' ? 'ktorá' : 'ktorý'
+    return `na ${druh} ${nazov}, ${ktora} v konfigurátore už nie je.`
+  })
+  return text
+}
+
+/** Ľudský popis jednej chyby `overDefiniciu` nad definíciou `def` (`povodna` = uložená – názvy odstránených vecí). */
+export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null): ChybaEditora {
+  const casti = c.cesta.split('.')
+  const out: ChybaEditora = { miesto: '', sprava: c.sprava, krok: null, dlazdica: null, cast: null, rychlyStart: null }
+  const miesto: string[] = []
+  let dl: Dlazdica | null = null
+  if (casti[0] === 'kroky' && casti[1] !== undefined) {
+    const krok = def.kroky[Number(casti[1])]
+    if (krok) {
+      out.krok = krok.id
+      miesto.push(krok.nazov)
+      const zoznam = casti[2] === 'detaily' && casti[3] === 'dlazdice' ? krok.detaily?.dlazdice : casti[2] === 'dlazdice' ? krok.dlazdice : undefined
+      const iDl = casti[2] === 'detaily' ? casti[4] : casti[3]
+      if (zoznam && iDl !== undefined) {
+        dl = zoznam[Number(iDl)] ?? null
+        if (dl) {
+          out.dlazdica = dl.id
+          miesto.push(dl.nazov)
+          const zvysok = casti.slice(casti[2] === 'detaily' ? 5 : 4)
+          const cast = zvysok[0] ? CASTI[zvysok[0]] : undefined
+          if (cast) {
+            out.cast = cast.cast
+            const p = zvysok[0] === 'parametre' && zvysok[1] !== undefined ? dl.parametre[Number(zvysok[1])] : undefined
+            const s = zvysok[0] === 'sucasti' && zvysok[1] !== undefined ? dl.sucasti[Number(zvysok[1])] : undefined
+            miesto.push(p ? `parameter ${p.nazov}` : s ? `súčasť ${s.nazov}` : cast.text)
+          } else if (zvysok.length === 0 || zvysok[0] === 'nazov' || zvysok[0] === 'mj' || zvysok[0] === 'ikona') {
+            out.cast = 'zaklad'
+          }
+        }
+      } else if (casti[2] === 'odporucania' && casti[3] !== undefined) {
+        miesto.push(`odporúčanie ${Number(casti[3]) + 1}`)
+      } else if (casti[2] === 'detaily') {
+        miesto.push('detaily kroku')
+      }
+    } else {
+      miesto.push('kroky')
+    }
+  } else if (casti[0] === 'rychleStarty' && casti[1] !== undefined) {
+    const r = def.rychleStarty[Number(casti[1])]
+    out.rychlyStart = r?.id ?? null
+    miesto.push(r ? `rýchly štart ${r.nazov}` : 'rýchle štarty')
+  } else if (casti[0] === 'texty') {
+    miesto.push('texty v názvoch')
+  }
+  out.miesto = miesto.join(' › ')
+  out.sprava = bezId(c.sprava, nazvy([def, povodna], dl))
+  return out
+}
+
+/**
+ * Overí definíciu (zod + krížové odkazy) a chyby opíše ľudsky. Prázdny zoznam = dá sa uložiť. Rovnaké hlášky sa
+ * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití).
+ */
+export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null): ChybaEditora[] {
+  const v = overDefiniciu(def)
+  if (v.ok) return []
+  const videne = new Set<string>()
+  const out: ChybaEditora[] = []
+  for (const c of v.chyby) {
+    const e = chybaEditora(c, def, povodna)
+    const kluc = `${e.miesto}|${e.sprava}`
+    if (videne.has(kluc)) continue
+    videne.add(kluc)
+    out.push(e)
+  }
+  return out
+}
+
+/** Jedna veta pre riadok stavu: „Podlahy › Dlažba › parametre: Parameter „Formát“ nemá žiadnu voľbu.“ */
+export function textChyby(c: ChybaEditora): string {
+  return c.miesto ? `${c.miesto}: ${c.sprava}` : c.sprava
+}

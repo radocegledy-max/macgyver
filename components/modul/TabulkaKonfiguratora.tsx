@@ -1,25 +1,35 @@
 'use client'
 
-import { useCallback, useMemo, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Stranka } from '@/components/ram/Stranka'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { buttonClass } from '@/components/ui/Button'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import type { Polozka } from '@/lib/kalkulacia'
 import { pct } from '@/lib/kalkulacia/format'
-import { cielPosunu, kurzorPola, posunMriezky } from '@/lib/konfigurator/mriezka'
+import { cielPosunu, kurzorPola, posunMriezky, preskocRiadky } from '@/lib/konfigurator/mriezka'
 import { nazvyRegionovSekcii } from '@/lib/konfigurator/modul'
+import { HLASKA_GENEROVANEHO, jeGenerovany } from '@/lib/konfigurator/riadok'
 import { cisloKonfiguratora } from '@/lib/konfigurator/skladanie'
 import { maVazbyNaVymery } from '@/lib/konfigurator/vymery'
 import { vlozZoSchranky } from '@/lib/operacie'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from './KonfiguratorKontext'
+import { oznamCitacke } from './oznamenie'
 import { SectionCard } from './SectionCard'
 import { TRIEDA_NADPISU } from './Skladanie'
 import { ModulBezSekcii, PridatSekciu, useSpravaSekcii } from './SpravaSekcii'
 import { StavUkladania, TichyStavUkladania } from './StavUkladania'
 import { UpozorneniePrirazky } from './UpozorneniePrirazky'
 import { VymeryBytu } from './VymeraChip'
+
+/** Ako dlho ostane tichá hláška pri preskočenom generovanom riadku (potom zmizne; čítačka ju dostala hneď). */
+const TRVANIE_HLASKY = 6000
+
+/** Počet riadkov vloženého textu (ako ich číta `vlozZoSchranky`: bez \r a koncových prázdnych riadkov). */
+function pocetVlozenychRiadkov(text: string): number {
+  return text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').length
+}
 
 /** Bunka mriežky z udalosti (input s `data-r` a `data-c`). */
 function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
@@ -36,6 +46,11 @@ function bunkaMriezky(ciel: EventTarget): HTMLInputElement | null {
  * Mriežka (Main:1602–1629): Enter / ↓ / ↑ o riadok, ← → na okraji textu o stĺpec (skryté stĺpce preskočí), F2 režim
  * úpravy, Esc zahodí; vloženie stĺpca zo schránky (TSV) = jeden krok histórie. Obal je kontajner (`@container`) –
  * stĺpec Nákup / MJ je v riadku od šírky 1 024 px, užšie v detaile riadku.
+ *
+ * Dynamický konfigurátor (docs/KONFIGURATOR-DYNAMICKY.md §6.5): generované riadky sú iba na čítanie (bunky bez polí,
+ * „Upraviť v konfigurátore“), pôvodné položky sa upravujú ako doteraz – tabuľka je jediné miesto, kde sa dajú upraviť
+ * (rozhodnutie 3). Posun hore / dole a vloženie stĺpca generované riadky preskočia; pri preskočenom riadku je pod jeho
+ * názvom chvíľu tichá hláška „Riadok vzniká z voľby konfigurátora – zmeňte voľbu.“ (čítačka ju dostane oznámením).
  */
 export function TabulkaKonfiguratora() {
   const obchod = useObchod()
@@ -51,15 +66,56 @@ export function TabulkaKonfiguratora() {
   const cisla = useMemo(() => new Map((vysledokModulu?.poradiePoloziek ?? []).map((id, i) => [id, i + 1])), [vysledokModulu])
   const nazvyRegionov = useMemo(() => nazvyRegionovSekcii(vysledokModulu?.sekcie ?? []), [vysledokModulu])
 
+  // poradie prvého riadku každej sekcie v otvorených sekciách (`data-r`) a generované riadky podľa poradia (bez polí)
+  const rozlozenie = useMemo(
+    () =>
+      (vysledokModulu?.sekcie ?? []).map((s) => ({
+        sekcia: s,
+        polozky: s.polozky.map((id) => podlaId.get(id)).filter((p): p is Polozka => p !== undefined),
+      })),
+    [vysledokModulu, podlaId],
+  )
+  const { prveRiadky, generovane } = useMemo(() => {
+    const prve: number[] = []
+    const gen = new Map<number, string>()
+    let r = 0
+    for (const { sekcia, polozky } of rozlozenie) {
+      prve.push(r)
+      if (!otvorene.has(sekcia.sekciaId)) continue
+      for (const p of polozky) {
+        if (jeGenerovany(p)) gen.set(r, p.id)
+        r++
+      }
+    }
+    return { prveRiadky: prve, generovane: gen }
+  }, [rozlozenie, otvorene])
+
+  // tichá hláška pri preskočenom generovanom riadku (id riadku, pod ktorého názvom je)
+  const [hlaska, setHlaska] = useState<string | null>(null)
+  useEffect(() => {
+    if (hlaska === null) return
+    const t = setTimeout(() => setHlaska(null), TRVANIE_HLASKY)
+    return () => clearTimeout(t)
+  }, [hlaska])
+  const ukazHlasku = (polozkaId: string | null) => {
+    setHlaska(polozkaId)
+    if (polozkaId !== null) oznamCitacke(korenRef.current, HLASKA_GENEROVANEHO)
+  }
+
   const naKlaves = (e: KeyboardEvent<HTMLDivElement>) => {
     const pole = bunkaMriezky(e.target)
     if (!pole || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
-    const posun = posunMriezky(e.key, { riadok: Number(pole.dataset.r), stlpec: Number(pole.dataset.c) }, kurzorPola(pole, pole.dataset.uprava === '1'))
+    const z = { riadok: Number(pole.dataset.r), stlpec: Number(pole.dataset.c) }
+    const posun = posunMriezky(e.key, z, kurzorPola(pole, pole.dataset.uprava === '1'))
     if (!posun) return
+    // hore / dole cez generované riadky (nemajú polia) na najbližší riadok s bunkou
+    const smer = posun.riadok > z.riadok ? 1 : -1
+    const preskok = posun.smer === 0 ? preskocRiadky(posun.riadok, smer, (r) => generovane.has(r)) : { riadok: posun.riadok, preskocene: 0 }
     const koren = korenRef.current
     const najdi = (r: number, c: number) => koren?.querySelector<HTMLInputElement>(`[data-r="${r}"][data-c="${c}"]`) ?? null
-    const ciel = cielPosunu(posun, (r, c) => (najdi(r, c)?.offsetParent ?? null) !== null)
+    const ciel = cielPosunu({ ...posun, riadok: preskok.riadok }, (r, c) => (najdi(r, c)?.offsetParent ?? null) !== null)
     e.preventDefault()
+    ukazHlasku(preskok.preskocene > 0 ? (generovane.get(posun.riadok) ?? null) : null)
     if (ciel) najdi(ciel.riadok, ciel.stlpec)?.focus()
   }
 
@@ -71,9 +127,17 @@ export function TabulkaKonfiguratora() {
     if (!koren) return
     const r = Number(pole.dataset.r)
     const c = pole.dataset.c as string
-    // kľúče buniek toho istého stĺpca od tohto riadku nadol (viditeľné, v poradí riadkov)
+    // kľúče buniek toho istého stĺpca od tohto riadku nadol (viditeľné, v poradí riadkov); generované riadky sa
+    // preskočia – hodnota ide do ďalšej bunky, ktorá sa písať dá
+    const riadkov = pocetVlozenychRiadkov(text)
     const kluce: string[] = []
-    for (let i = r; ; i++) {
+    let preskoceny: string | null = null
+    for (let i = r; kluce.length < riadkov; i++) {
+      const gen = generovane.get(i)
+      if (gen !== undefined) {
+        preskoceny ??= gen
+        continue
+      }
       const bunka = koren.querySelector<HTMLInputElement>(`[data-r="${i}"][data-c="${c}"]`)
       if (!bunka) break
       kluce.push(bunka.dataset.k as string)
@@ -81,19 +145,12 @@ export function TabulkaKonfiguratora() {
     const operacie = vlozZoSchranky(obchod.stav().rozpocet, kod, kluce, text)
     if (operacie === null) return // nie je to tabuľka – prehliadač vloží text normálne
     e.preventDefault()
+    ukazHlasku(preskoceny)
     vykonaj(operacie)
   }
 
   if (!modul || !vysledokModulu) return null
-
-  // poradie prvého riadku každej sekcie v otvorených sekciách (`data-r`)
-  const rozlozenie = vysledokModulu.sekcie.map((s) => ({
-    sekcia: s,
-    polozky: s.polozky.map((id) => podlaId.get(id)).filter((p): p is Polozka => p !== undefined),
-  }))
-  const prveRiadky = rozlozenie.map((_, i) =>
-    rozlozenie.slice(0, i).reduce((sucet, x) => sucet + (otvorene.has(x.sekcia.sekciaId) ? x.polozky.length : 0), 0),
-  )
+  const sGenerovanymi = modul.polozky.some(jeGenerovany)
 
   return (
     <Stranka className="@container">
@@ -123,7 +180,10 @@ export function TabulkaKonfiguratora() {
             {/* číslo tichou farbou ako v nastavení konfigurátora v Správe („05 Podlaha“) */}
             <span className="text-ink-2 num">{cisloKonfiguratora(katalog.cislo)}</span> {katalog.nazov}
           </h1>
-          <p className="mt-1.5 text-base font-medium text-ink-2">Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.</p>
+          <p className="mt-1.5 text-base font-medium text-ink-2">
+            Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.
+            {sGenerovanymi && ' Riadky z konfigurátora meníte voľbou v konfigurátore, tu im dopíšete výkres a poznámky.'}
+          </p>
         </div>
       </HlavickaRamu>
       <StavUkladania bezTichehoStavu />
@@ -148,6 +208,7 @@ export function TabulkaKonfiguratora() {
                 vymery={vyhodnoteneVymery}
                 nazovVymery={nazovVymery}
                 sprava={sprava}
+                hlaskaPreRiadok={hlaska}
               />
             ))}
           </div>

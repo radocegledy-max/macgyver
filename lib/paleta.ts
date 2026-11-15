@@ -8,6 +8,10 @@
  */
 import { cisloNaDveMiesta, MODULY, TRASY, type Skupina } from './moduly'
 import { norm } from './kalkulacia/format'
+import type { Rozpocet } from './kalkulacia'
+import { dlazdiceModulu, maVyskyt, platiStav } from './kalkulacia/konfigurator/generuj'
+import { definiciaModulu, jeDynamicky, type KonfiguratoryZakazky } from './konfigurator/ciel'
+import { adresaSkladania } from './konfigurator/skladanie'
 
 /** Kam položka vedie: trasa (Link/router) alebo akcia v aplikácii. */
 export type CielPalety =
@@ -75,6 +79,41 @@ export function polozkyZakazkyVPalete({ skladanie, konfiguratory }: { skladanie:
     return m ? [{ id: `modul-${m.cislo}`, tag: cisloNaDveMiesta(m.cislo), nazov: m.nazov, druh: 'Konfigurátor zákazky', kluceHladania: 'konfigurátor', ciel: { href: TRASY.modul(m.kod) } }] : []
   })
   return [...kroky, ...moduly]
+}
+
+/** Druh dlaždice v palete: „Dlaždica · Stavba – práca“ (skupina „Dlaždice konfigurátorov“). */
+export const DRUH_DLAZDICE = 'Dlaždica'
+
+/**
+ * Dlaždice dynamických konfigurátorov v palete (docs/KONFIGURATOR-DYNAMICKY.md §6.5): zapnuté moduly s definíciou
+ * (voľby alebo aktívna revízia), v poradí modulov a krokov definície – „Dlažba“ s druhom „Dlaždica · Stavba – práca“,
+ * hľadá sa aj podľa názvu kroku. Detaily kroku („Jolly hrana“ pri obklade) iba pri splnenej podmienke, vlastné práce
+ * zákazky pod svojím krokom; „Vlastná práca“ (formulár) nie. Výber otvorí konfigurátor na kroku dlaždice (`?krok=<n>`).
+ * Od 2 znakov dopytu ako položky konfigurátorov.
+ */
+export function dlazdiceVPalete(rozpocet: Pick<Rozpocet, 'moduly'>, k: KonfiguratoryZakazky): PolozkaPalety[] {
+  return MODULY.flatMap((katalog) => {
+    const m = rozpocet.moduly.find((x) => x.kod === katalog.kod)
+    if (!m || !m.zapnuty || !jeDynamicky(m, k)) return []
+    const definicia = definiciaModulu(m, k)
+    if (!definicia) return []
+    const konfig = m.konfig ?? { dlazdice: {}, vlastneDlazdice: [] }
+    const indexy = new Map(definicia.kroky.map((x, i) => [x.id, i]))
+    return dlazdiceModulu(definicia, konfig)
+      .filter((x) => !x.detail || (x.krok.detaily !== null && platiStav(definicia, konfig, x.krok.detaily.podmienka)))
+      // skrytá dlaždica (Správa) sa v palete neponúka, okrem zapnutej – zákazka si ju nechala
+      .filter((x) => x.dlazdica.skryta !== true || maVyskyt(konfig, x.dlazdica.id))
+      .map((x) => ({
+        id: `dlazdica-${katalog.kod}-${x.dlazdica.id}`,
+        tag: cisloNaDveMiesta(katalog.cislo),
+        nazov: x.dlazdica.nazov,
+        druh: `${DRUH_DLAZDICE} · ${katalog.nazov}`,
+        kluceHladania: x.krok.nazov,
+        skupina: katalog.skupina,
+        odZnakov: 2,
+        ciel: { href: adresaSkladania(katalog.kod, { krok: indexy.get(x.krok.id) ?? 0 }) },
+      }))
+  })
 }
 
 /** Iniciály mena na štítok „Môj účet“: „Eva Nováková“ → „EN“, jedno slovo → prvé dve písmená. */

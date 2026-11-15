@@ -105,6 +105,11 @@ export type HodnotaKonfiguratora = {
   dalsiaBezMnozstva: () => void
   /** koreň obsahu konfigurátora (riadky, dialógy) */
   korenRef: RefObject<HTMLDivElement | null>
+  /**
+   * Obsluha žiadostí zvonka, ktorú si nastaví obrazovka dynamického konfigurátora (`SkladanieDynamicke`): dostane
+   * žiadosť prvá a vráti true, ak ju vybavila (výskyt, bez ceny, pôvodná položka v tabuľke) – inak ide obvyklou cestou.
+   */
+  obsluhaZiadostiRef: RefObject<((ziadost: ZiadostKonfiguratora) => boolean) | null>
 }
 
 const KontextKonfiguratora = createContext<HodnotaKonfiguratora | null>(null)
@@ -135,14 +140,18 @@ export const SEL_NADPISU = '[data-rz="nadpis-kroku"]'
  * ju zosúladí s `useSearchParams`); zmena adresy zvonka (Späť prehliadača) sa prevezme. Stav patrí jednému modulu:
  * iný modul = nový obal (`key={kod}`). Musí byť vnútri `DataVyberuProvider` (kroky sú zo sekcií cenníka).
  */
-export function KonfiguratorProvider({ kod, children }: { kod: string; children: ReactNode }) {
+export function KonfiguratorProvider({ kod, kroky: krokyZvonka, children }: { kod: string; kroky?: readonly KrokVyberu[]; children: ReactNode }) {
   const obchod = useObchod()
   const katalog = modulPodlaKodu(kod)
   if (!katalog) throw new Error(`Neznámy modul ${kod}.`)
   const upravy = useRozpocet((s) => s.rezim === 'uprava')
   const data = useDataVyberu()
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
-  const kroky = useMemo(() => krokySkladania(data.cennik?.sekcie ?? null, sekcie ?? [], katalog.nazov), [data.cennik, sekcie, katalog.nazov])
+  // dynamický konfigurátor má kroky z definície (`kroky` zvonka), ostatné sekcie cenníka a zákazky
+  const kroky = useMemo(
+    () => (krokyZvonka && krokyZvonka.length > 0 ? krokyZvonka : krokySkladania(data.cennik?.sekcie ?? null, sekcie ?? [], katalog.nazov)),
+    [krokyZvonka, data.cennik, sekcie, katalog.nazov],
+  )
 
   // krok a pohľad z adresy; zmena adresy zvonka (Späť / Vpred prehliadača, odkaz) sa prevezme do stavu
   const parametre = useSearchParams()
@@ -187,6 +196,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
   const indexBezMnozstva = useRef(0)
   const casovace = useRef(new Set<ReturnType<typeof setTimeout>>())
   const korenRef = useRef<HTMLDivElement>(null)
+  const obsluhaZiadostiRef = useRef<((ziadost: ZiadostKonfiguratora) => boolean) | null>(null)
 
   // ---------------------------------------------------------------------------------------------- adresa
   // adresa podľa stavu: Skladanie `?krok=<n>` (prvý krok bez parametra), Tabuľka `?pohlad=tabulka`; krok mimo
@@ -414,6 +424,13 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
   // `poOtvoreni` = žiadosť čakala na otvorenie konfigurátora (prišla z inej obrazovky) – krok nahradí adresu, aby Späť
   // prehliadača viedlo tam, odkiaľ prišla
   const spracuj = useEffectEvent((z: ZiadostKonfiguratora, poOtvoreni = false) => {
+    if (obsluhaZiadostiRef.current?.(z)) return
+    if (z.druh === 'vyskyt' && pohlad === 'tabulka') {
+      // „Upraviť v konfigurátore“ z tabuľky: späť na skladanie, potom žiadosť vybaví obrazovka dynamického konfigurátora
+      flushSync(() => setStav((st) => ({ ...st, pohlad: 'skladanie', zapis: poOtvoreni ? 'replace' : 'push' })))
+      obsluhaZiadostiRef.current?.(z)
+      return
+    }
     if (z.druh === 'polozka') skoc(z.id, z.fokus ? 'nakup' : z.vymery ? 'vymery' : null, { nahradit: poOtvoreni })
     else if (z.druh === 'zostava') {
       // návrat z Výmer zákazky: panel zostavy znova otvorený v Skladaní, na prvom kroku s položkou zostavy
@@ -427,7 +444,8 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       nastavZostavu(z.id)
     } else if (z.druh === 'pridat') pridajPolozku(z.sekciaId)
     else if (z.druh === 'upozornenie') dalsiaSUpozornenim({ odZaciatku: z.odZaciatku })
-    else dalsiaBezCeny({ odZaciatku: z.odZaciatku })
+    else if (z.druh === 'bezCeny') dalsiaBezCeny({ odZaciatku: z.odZaciatku })
+    // `vyskyt` (dynamický konfigurátor) obsluhuje jeho obrazovka (`obsluhaZiadostiRef`) – tabuľkové skladanie ho ignoruje
   })
   useEffect(() => {
     const odhlas = registrujModul(kod, (z) => spracuj(z))
@@ -512,6 +530,7 @@ export function KonfiguratorProvider({ kod, children }: { kod: string; children:
       dalsiaSUpozornenim,
       dalsiaBezMnozstva,
       korenRef,
+      obsluhaZiadostiRef,
     }),
     [
       kod,

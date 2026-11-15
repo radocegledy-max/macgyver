@@ -6,7 +6,16 @@
  */
 import { z } from '@/lib/zod'
 
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
+
 import { schemaCisla } from './cisla'
+import {
+  konfigKlucSchema,
+  kodMiestnostiSchema,
+  konfigModuluSchema,
+  miestnostSchema,
+  vypocetMiestnostiSchema,
+} from './schemy-konfiguratora'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Identifikátory a texty
@@ -113,6 +122,11 @@ const poliaPolozky = {
   katalogPolozkaId: katalogPolozkaIdSchema
     .default(null)
     .describe('Id položky cenníka, z ktorej položka vznikla; null alebo vynechané = mimo cenníka.'),
+  // generovaný riadok dynamického konfigurátora; nepovinné (staré návrhy a plány ho nemajú) – null = ručná položka
+  konfigKluc: konfigKlucSchema
+    .nullable()
+    .default(null)
+    .describe('Kľúč generovaného riadku konfigurátora („výskyt:časť“); null alebo vynechané = ručná položka.'),
 }
 
 export const polozkaSchema = z.strictObject(poliaPolozky).describe('Položka rozpočtu.')
@@ -179,6 +193,7 @@ export const modulSchema = z
     poznamky: poznamkySchema,
     termin: terminSchema,
     platby: platbySchema,
+    konfig: konfigModuluSchema.nullable().default(null).describe('Voľby dynamického konfigurátora; null = modul bez volieb.'),
   })
   .describe('Modul (konfigurátor) rozpočtu.')
 
@@ -189,6 +204,10 @@ export const rozpocetSchema = z
       .boolean()
       .describe('Prenesenie daňovej povinnosti (§ 69 ods. 12 písm. j) zákona č. 222/2004 Z. z.) → DPH 0 %.'),
     vymery: z.array(vymeraSchema),
+    miestnosti: z.array(miestnostSchema).default(() => []).describe('Miestnosti verzie (krok 2).'),
+    vypocetMiestnosti: vypocetMiestnostiSchema
+      .default(() => ({ ...VYCHODZI_VYPOCET_MIESTNOSTI }))
+      .describe('Konštanty výpočtu plôch (snímka verzie).'),
     moduly: z.array(modulSchema),
   })
   .describe('Celý rozpočet (verzia zákazky).')
@@ -212,7 +231,8 @@ const za = (coho: string) =>
 
 export const polozkaZmenySchema = z
   .strictObject({
-    ...polozkaSchema.omit({ id: true, sekciaId: true, poradie: true }).partial().shape,
+    // konfigKluc sa nemení: generovaný riadok vzniká a zaniká celý
+    ...polozkaSchema.omit({ id: true, sekciaId: true, poradie: true, konfigKluc: true }).partial().shape,
     // bez predvolenej hodnoty: vynechaný odkaz sa nemení (default by ho pri každej úprave vynuloval)
     katalogPolozkaId: katalogPolozkaIdSchema
       .optional()
@@ -372,6 +392,43 @@ const rozpocetUprav = z
   })
   .describe('Zmení sadzbu DPH alebo prenesenie daňovej povinnosti.')
 
+// ---------------------------------------------------------------------------------------------------------------
+// Miestnosti a voľby dynamického konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §5.1)
+// ---------------------------------------------------------------------------------------------------------------
+
+const miestnostPridaj = z
+  .strictObject({
+    typ: z.literal('miestnost.pridaj'),
+    miestnost: miestnostSchema.omit({ poradie: true }).describe('Nová miestnosť (kód sa vo verzii nesmie opakovať).'),
+    za: kodMiestnostiSchema
+      .nullable()
+      .optional()
+      .describe('Umiestnenie: kód miestnosti, za ktorú sa vloží; null = na začiatok; vynechané = na koniec.'),
+    poradie: poradieSchema.optional(),
+  })
+  .describe('Pridá miestnosť verzie.')
+
+export const miestnostZmenySchema = z
+  .strictObject(miestnostSchema.omit({ kod: true, poradie: true }).partial().shape)
+  .refine(neprazdne, NEPRAZDNE)
+  .describe('Polia miestnosti, ktoré sa menia (kód sa nemení).')
+
+const miestnostUprav = z
+  .strictObject({ typ: z.literal('miestnost.uprav'), kod: kodMiestnostiSchema, zmeny: miestnostZmenySchema })
+  .describe('Zmení názov, rozmery, dvere, okná alebo značky miestnosti.')
+
+const miestnostOdstran = z
+  .strictObject({ typ: z.literal('miestnost.odstran'), kod: kodMiestnostiSchema })
+  .describe('Odstráni miestnosť (voľby si kód nechajú, generátor ho ignoruje).')
+
+const konfigNastav = z
+  .strictObject({
+    typ: z.literal('konfig.nastav'),
+    modul: kodModuluSchema,
+    konfig: konfigModuluSchema.nullable().describe('Celé nové voľby modulu; null = modul bez volieb.'),
+  })
+  .describe('Nahradí voľby dynamického konfigurátora modulu.')
+
 export const operaciaSchema = z
   .discriminatedUnion('typ', [
     polozkaUprav,
@@ -386,6 +443,10 @@ export const operaciaSchema = z
     vymeraOdstran,
     modulUprav,
     rozpocetUprav,
+    miestnostPridaj,
+    miestnostUprav,
+    miestnostOdstran,
+    konfigNastav,
   ])
   .describe('Jedna operácia nad rozpočtom.')
 
@@ -402,6 +463,10 @@ export const TYPY_OPERACII = [
   'vymera.odstran',
   'modul.uprav',
   'rozpocet.uprav',
+  'miestnost.pridaj',
+  'miestnost.uprav',
+  'miestnost.odstran',
+  'konfig.nastav',
 ] as const
 
 export const NAJVIAC_OPERACII = 2000

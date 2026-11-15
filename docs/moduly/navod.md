@@ -16,8 +16,8 @@ v `docs/moduly/navod-sprava.md`.
   je pás štyroch krokov.
 - **Prvý riadok obsahu:** vľavo kde práve ste (napr. „Výmery · krok 2 zo 4“), vpravo tlačidlá **Asistent** (iba
   v skladaní, číslo = počet upozornení), **Vrátiť zmenu** (šípka späť; vráti vždy jeden krok – aj Ctrl + Z, keď
-  nepíšete do poľa) a **Hľadať** (lupa, Ctrl + K – nájde krok, konfigurátor, položku zákazky, obrazovku Správy aj
-  Môj účet; na obrazovke Zákazky aj zákazku).
+  nepíšete do poľa) a **Hľadať** (lupa, Ctrl + K – nájde krok, konfigurátor, položku zákazky, dlaždicu Stavby –
+  práca (otvorí jej krok), obrazovku Správy aj Môj účet; na obrazovke Zákazky aj zákazku).
 - **Spodná lišta** v krokoch 1 – 3: vľavo stav, vpravo **Späť** a hlavné tlačidlo s tým, čo nasleduje (napr.
   **Ďalej: Výmery**).
 - Otázky typu „Naozaj …?“ zavriete bez zmeny klávesom Esc. Logo **macguyver** vás vždy vráti na Zákazky.
@@ -57,6 +57,21 @@ zoznam zákaziek.
 
 ## 3. Krok 2 – Výmery: „Aké sú výmery bytu?“
 
+**Miestnosti** (box hore) – z nich si konfigurátor Stavba – práca sám vypočíta plochy:
+
+1. Nová zákazka miestnosti nemá. Kliknite na čip **Obývačka**, **Kuchyňa**, **Kúpeľňa** … – miestnosť pribudne
+   s rozmermi, dverami a oknami zo Správy; ďalšiu pridáte cez **Pridať miestnosť**. **Vlastný názov** pridá miestnosť
+   bez rozmerov a dá kurzor do názvu. Rovnaký názov dostane číslo („Spálňa 2“).
+2. Rozmery prepíšte priamo v riadku (Dĺžka · Šírka · Výška · Dvere · Okná, čísla s čiarkou aj bodkou). **Prepočíta
+   sa už počas písania** – súhrn „7 miestností · 68,4 m² podlahy · 195 m² stien“, výpočet pod riadkom aj ceny
+   v konfigurátore. Opustenie poľa číslo naformátuje, **Esc** vráti hodnotu spred písania. Prázdna výška = predvolená
+   výška miestnosti (Správa).
+3. **✕** miestnosť odoberie hneď, bez otázky – dole sa ukáže „Odobratá miestnosť: WC · **Vrátiť**“ (vráti ju aj
+   **Vrátiť zmenu** / Ctrl Z).
+4. Pod tabuľkou je vzorec, podľa ktorého sa plochy počítajú (plocha dverí a okna je zo Správy).
+
+Ostatné výmery (pre konfigurátory, ktoré sa skladajú z cenníka):
+
 1. Vyplňte, čo viete (napr. **Plocha stien**, **Plocha stropov**, **Podlaha – laminát**). Výmery sú nepovinné;
    množstvá položiek sa z nich predvyplnia a pri zmene výmery sa prepočítajú.
 2. Odvodené výmery (napr. **Maľba biela** = steny + stropy − maľba zelená, **Podlahy spolu**) nepočítate – vzniknú
@@ -71,7 +86,70 @@ okne.
 
 ## 4. Krok 3 – Skladanie
 
-Skladáte konfigurátor po konfigurátore. Nadpis je názov konfigurátora a pod ním sú **záložky sekcií** (napr.
+Skladáte konfigurátor po konfigurátore. **01 Stavba – práca** sa skladá z dlaždíc práce (časť 4a), ostatné
+konfigurátory z položiek cenníka (časť 4b).
+
+### 4a. Stavba – práca: dlaždice, voľby a miestnosti
+
+Obrazovka má hore pás **Miestnosti** (súhrn a štítky miestností; **Upraviť miestnosti** rozbalí ten istý editor ako
+v kroku 2 a **Hotovo** ho zbalí), pod ním **Začnite jedným klikom** (rýchle štarty, kým nič nie je vybrané) a **pás
+krokov** Búranie · Murovanie a omietky · Dvere · Podlahy · Obklady · Maľovanie · Na záver. Pri kroku s vybranou
+prácou je počet a suma („3 · 1 244 €“). Vpravo (od šírky 1 280 px) je **Rozpočet naživo**, na užšej obrazovke ho
+otvorí tlačidlo **Rozpočet (30)** v spodnej lište.
+
+- **Rýchly štart** (napr. **Kompletná rekonštrukcia bytu · 30 položiek · 11 479 €**) zapne naraz všetky práce
+  podľa miestností zákazky. Dole sa ukáže „Nastavené: … · **Vrátiť**“. Ďalej sa dá všetko meniť po jednom.
+- **Dlaždica** (Priečky, Stará omietka, Dlažba …) sa zapína klikom na celú hlavičku. Pod názvom je cena („od 60,00 €
+  / m²“), po zapnutí „spolu 258,55 €“. Ďalší klik ju vypne (voľby si pamätá).
+- Zapnutá dlaždica s miestnosťami má **výskyty** – riadky ako „60 × 60 · Kúpeľňa, WC · 5,67 m² · 258,55 €“. Klik na
+  riadok rozbalí jeho voľby, **✕** výskyt odoberie (s Vrátiť). **+ Pridať ďalšiu dlažbu** pridá druhý výskyt (napr.
+  iný formát v kuchyni).
+- V rozbalenom výskyte:
+  - **čipy volieb** (Formát, Kladenie, Farba …) – vybraný je zvýraznený; príplatok je pri čipe („Diagonálne +15 %“);
+  - **+ vlastný** pridá voľbu, ktorú definícia nemá (napr. formát 90 × 90 s cenou 50 €) – ostane v tejto zákazke;
+  - **Kde:** čipy miestností. Miestnosť, ktorá je už v inej podlahe, je tichá s prerušovaným rámikom – klik ju sem
+    presunie a dole sa ukáže „Kúpeľňa presunutá z … · **Vrátiť**“. **Všetky** vyberie všetky, **Vlastné množstvo**
+    prepne na číslo, ktoré napíšete;
+  - **Množstvo:** rozpis „Kúpeľňa **4,32** + WC **1,35** = **5,67 m²**“ (pri maľbe aj odpočet obkladu a farebnej
+    steny);
+  - **Cena:** predajná cena za jednotku so štítkom pôvodu – **z cenníka**, **príklad** (cena z ukážky, overte ju
+    v cenníku), **upravené · pôvodne 42,00 €** (s tichým **pôvodná**, ktoré prepis zruší), **vaša cena** (vlastná
+    voľba), **doplnené**, **bez ceny** (pole je žlté s „doplňte“). Príplatky a výsledná cena sú vedľa („+ 15 %
+    diagonálne = 57,50 € / m²“);
+  - **Súčasti** (Špárovanie, Sokel z dlažby, Penetrácia …) s prepínačom; vypnutá ukazuje, koľko by pridala
+    („+ 139,20 €“);
+  - dole „Spolu so súčasťami“.
+- **Čísla platia už počas písania** (množstvo, rozmer, cena, kusy): suma výskytu, dlaždice, kroku aj rozpočet naživo
+  sa menia hneď. Opustenie poľa (Tab) alebo Enter číslo naformátuje, **Esc** vráti hodnotu spred písania. Jedno
+  písanie je jeden krok Vrátiť zmenu. Pri kusoch pridá alebo uberie 1 aj **šípka hore / dole** (a tlačidlá − / +);
+  čip „podľa okien: 4“ nastaví navrhnutý počet.
+- Zmenené čísla sa na chvíľu jemne podfarbia, aby bolo vidno, čo sa prepočítalo.
+- **Odporúčanie** nad dlaždicami („Pod novú podlahu sa zvyčajne robí nivelizácia · 533,18 €“) pridá prácu jedným
+  klikom **Pridať**.
+- **Vlastná práca** (posledná dlaždica kroku): názov, jednotka, cena a odkiaľ sa berie množstvo (kusy, miestnosti
+  alebo číslo); našepkáva z cenníka.
+- **Detaily k obkladu** (Jolly hrana, Ukončovacie lišty, Silikónovanie …) sa ukážu, keď je zapnutý obklad.
+- **Rozpočet naživo:** suma bez DPH, počet položiek, DPH a s DPH, riadky po krokoch („5,67 m² × 57,50 €“) so **✕**
+  (riadok práce odoberie výskyt, riadok súčasti ju vypne), upozornenie „2 položky bez ceny – doplňte ich“ skočí do
+  poľa ceny. So zapnutým „Zobraziť náklad a zisk“ aj nákup a zisk.
+- **Pôvodné položky (51) · 8 893,58 €:** zákazka, ktorá mala v Stavbe – práca položky ešte pred dlaždicami (vzorová
+  zákazka, kópie, import, sprievodca, položky od asistenta), ich má v rozpočte naživo v zbalenej skupine. Rátajú sa do
+  súčtu. Po rozbalení je hore **Odobrať všetky** (jeden klik, dole „Vrátiť“) a **Upraviť v tabuľke**, pod nimi
+  riadky so ✕. Ak k nim pridáte dlaždice, nezabudnite pôvodné odobrať – inak by bola práca v súčte dvakrát.
+- **⋯ vpravo v páse krokov:** **Upraviť v tabuľke** (všetky riadky konfigurátora; riadky z dlaždíc sú iba na čítanie
+  so štítkom „z konfigurátora“ a tlačidlom **Upraviť v konfigurátore**, dopísať im môžete poznámku, internú poznámku
+  a výkres; pôvodné položky sa tu upravujú ako doteraz), **Zobraziť náklad a zisk**, **Načítať aktuálne ceny
+  z cenníka**, **Začať odznova** (všetko odoberie bez otázky, dole „Vrátiť“) a pre administrátora **Nastavenia
+  konfigurátora**.
+- Administrátor vidí pri vlastnej voľbe, vlastnej práci a upravenej cene tichý odkaz **Uložiť do Správy** – voľba
+  alebo cena sa uloží do Správy a ponúkne sa v ďalších zákazkách (táto zákazka sa nemení).
+
+Dole je stav („V tomto konfigurátore 30 položiek · 11 478,86 € · 2 bez ceny“ – „bez ceny“ skočí do poľa ceny prvej
+takej položky), **Späť** a **Ďalej: <ďalší krok>**, na poslednom kroku **Ďalej: <ďalší konfigurátor>**.
+
+### 4b. Ostatné konfigurátory: položky cenníka
+
+Nadpis je názov konfigurátora a pod ním sú **záložky sekcií** (napr.
 Príprava · Maliarske · …). Číslo pri záložke hovorí, koľko položiek z nej je v ponuke; bodka znamená, že asistent
 v sekcii niečo našiel. Klik na záložku prepne sekciu.
 
@@ -150,8 +228,9 @@ Hlavné tlačidlo **Otvoriť zákazku** vás vráti do práce.
 ## 7. Prístup iba na čítanie
 
 Rola **Čitateľ**, odoslaná verzia a staršia verzia sa prechádzajú tou istou cestou, ale bez zaškrtnutí, **+ Pridať**,
-poľa množstva a úprav – v skladaní vidíte iba vybrané položky a ceruzka otvorí podrobnosti iba na čítanie. Jedna veta
-na obrazovke povie prečo. PDF, náhľad pre klienta a náklad a zisk sú dostupné; Excel iba pre Admina a Rozpočtára.
+poľa množstva a úprav – v skladaní vidíte iba vybrané položky a ceruzka otvorí podrobnosti iba na čítanie. V Stavbe
+– práca sú iba zapnuté dlaždice a ich výskyty bez ovládania, miestnosti iba na čítanie. Jedna veta na obrazovke povie
+prečo. PDF, náhľad pre klienta a náklad a zisk sú dostupné; Excel iba pre Admina a Rozpočtára.
 
 ## 8. Účet
 

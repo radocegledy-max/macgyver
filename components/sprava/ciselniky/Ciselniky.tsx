@@ -5,13 +5,18 @@ import { useId, useState } from 'react'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
 import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
-import type { MernaJednotka, SablonaMiestnosti } from '@/lib/sprava/typy'
+import type { MernaJednotka, SablonaMiestnosti, VypocetMiestnostiSpravy } from '@/lib/sprava/typy'
 import { MerneJednotky } from './MerneJednotky'
 import { Miestnosti } from './Miestnosti'
+import { VypocetPloch } from './VypocetPloch'
 
 export type CiselnikyProps = {
   jednotky: MernaJednotka[]
   miestnosti: SablonaMiestnosti[]
+  /** značky miestností na výber v šablóne (z definícií konfigurátorov a zo šablón) */
+  znacky: string[]
+  /** konštanty výpočtu plôch z Nastavení */
+  vypocet: VypocetMiestnostiSpravy
   /** Admin zapisuje, Rozpočtár číta */
   upravy: boolean
 }
@@ -26,10 +31,11 @@ const ZALOZKY = [
 /**
  * Správa · Jednotky a miestnosti (Vzhľad B §4.7, doterajšie Číselníky): nadpis s vetou a **záložky** Merné jednotky ·
  * Miestnosti (vybraná je v adrese `?zalozka=miestnosti` – odkaz a obnovenie stránky ju zachovajú); panel záložky
- * má tichú vetu a zoznam v boxe. Oba panely ostávajú v stránke (skrytý panel si drží rozpísanú úpravu). Kroky
- * (sekcie) konfigurátorov sú v nastavení konfigurátora (záložka Kroky). Admin zapisuje, Rozpočtár číta.
+ * má tichú vetu a zoznam v boxe. Oba panely ostávajú v stránke (skrytý panel si drží rozpísanú úpravu). Záložka
+ * Miestnosti má pod šablónou miestností box Výpočet plôch (konštanty pre nové zákazky). Kroky (sekcie) konfigurátorov
+ * sú v nastavení konfigurátora (záložka Kroky). Admin zapisuje, Rozpočtár číta.
  */
-export function Ciselniky({ jednotky, miestnosti, upravy }: CiselnikyProps) {
+export function Ciselniky({ jednotky, miestnosti, znacky, vypocet, upravy }: CiselnikyProps) {
   const zaklad = useId()
   const parametre = useSearchParams()
   const [aktivna, setAktivna] = useState<ZalozkaCiselnikov>(parametre.get('zalozka') === 'miestnosti' ? 'miestnosti' : 'jednotky')
@@ -59,7 +65,8 @@ export function Ciselniky({ jednotky, miestnosti, upravy }: CiselnikyProps) {
         <MerneJednotky jednotky={jednotky} upravy={upravy} />
       </div>
       <div {...panel('miestnosti')} data-rz="panel-miestnosti">
-        <Miestnosti miestnosti={miestnosti} upravy={upravy} />
+        <Miestnosti miestnosti={miestnosti} znacky={znacky} upravy={upravy} />
+        <VypocetPloch vypocet={vypocet} upravy={upravy} />
       </div>
     </div>
   )

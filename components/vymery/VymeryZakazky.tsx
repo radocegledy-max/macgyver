@@ -4,18 +4,22 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useId, useMemo } from 'react'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
+import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
 import { Stranka } from '@/components/ram/Stranka'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HlaskyUkladania } from '@/components/vyber-konfiguratorov/HlaskyUkladania'
+import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { TRASY } from '@/lib/moduly'
 import { zapisBunku } from '@/lib/operacie'
 import { navratZAdresy, navrhBeznejVymery, pohladVymer, poliaVymer, textNavratu, vetaIbaNaCitanieVymer, type NavratDoKonfiguratora, type PoleVymery } from '@/lib/pohlady/vymery'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import type { BeznaVymera } from '@/lib/zostavy/typy'
+import { MiestnostiZakazky } from './MiestnostiZakazky'
 import { MriezkaVymer } from './MriezkaVymer'
 import { SpodnaListaVymer } from './SpodnaListaVymer'
 import { VsetkyVymery } from './VsetkyVymery'
@@ -43,9 +47,15 @@ export function useNavratDoKonfiguratora(navrat: NavratDoKonfiguratora | null): 
   }
 }
 
+/** Veta pod otázkou kroku 2 (miestnosti pre dynamické konfigurátory, výmery pre ostatné). */
+export const VETA_KROKU_2 = 'Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Ostatné výmery sú nepovinné, množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.'
+
 /**
- * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3) na dvoch úrovniach:
- * - otázka „Aké sú výmery bytu?“, jedna veta a **box s poľami** zadaných výmer zákazky (mriežka 2 – 3 stĺpcov, pole =
+ * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3, docs/KONFIGURATOR-DYNAMICKY.md §6.4) na troch úrovniach:
+ * - otázka „Aké sú výmery bytu?“, jedna veta a **box Miestnosti** (`MiestnostiZakazky` – miestnosti zákazky s rozmermi,
+ *   z ktorých konfigurátory s definíciou počítajú plochy; zmena prepočíta ich riadky, pridanie a odobratie má oznam
+ *   s Vrátiť v spodnej lište);
+ * - pod ním **box s poľami** zadaných výmer zákazky pre konfigurátory bez definície (mriežka 2 – 3 stĺpcov, pole =
  *   číslo + jednotka v rámiku) a pod nimi odvodené výmery ako tichý výsledok; zákazka, ktorá má iba bežné výmery firmy
  *   (aj prázdna), dostane polia všetkých bežných výmer – výmera vznikne až vyplnením hodnoty, s kódom bežnej výmery
  *   (sadnú na ňu väzby cenníka a zostáv);
@@ -56,7 +66,7 @@ export function useNavratDoKonfiguratora(navrat: NavratDoKonfiguratora | null): 
  * `vymera.uprav` / `vymera.pridaj` (Vrátiť zmenu, Ctrl Z). Čitateľ, odoslaná a staršia verzia: iba na čítanie s jednou
  * vetou prečo.
  */
-export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
+export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[]; sablona: SablonaMiestnosti[] }) {
   const obchod = useObchod()
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const rezim = useRozpocet((s) => s.rezim)
@@ -71,6 +81,8 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
   const spatDoKonfiguratora = useNavratDoKonfiguratora(navrat)
   const vsetky = parametre.get(PARAMETER_VSETKY) === '1'
   const id = useId()
+  // definície zákazky z rámu (jediná cesta na klienta) – zmena miestností prepočíta všetky konfigurátory s voľbami
+  const miestnosti = useMiestnostiZakazky(useKonfiguratoryZakazky().definicie)
   useKlavesyHistorie()
 
   const zapisHodnotu = (p: PoleVymery, text: string) => {
@@ -95,7 +107,7 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
   return (
     <>
       <Stranka data-rz="vymery" data-rezim={rezim}>
-        <HlavickaObrazovky nadpis="Aké sú výmery bytu?" popis="Nepovinné. Množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr." />
+        <HlavickaObrazovky nadpis="Aké sú výmery bytu?" popis={VETA_KROKU_2} />
         {navrat && spatDoKonfiguratora && (
           <button
             type="button"
@@ -115,8 +127,9 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
           </TichyBlok>
         )}
         <HlaskyUkladania />
+        <MiestnostiZakazky sablona={sablona} upravy={upravy} onZmena={miestnosti.zmen} />
         {polia.length > 0 || odvodene.length > 0 ? (
-          <MriezkaVymer polia={polia} odvodene={odvodene} upravy={upravy} onHodnota={zapisHodnotu} />
+          <MriezkaVymer polia={polia} odvodene={odvodene} upravy={upravy} onHodnota={zapisHodnotu} nadpis="Ďalšie výmery" />
         ) : (
           <TichyBlok className="mt-6">
             <p className="font-medium text-ink-2">Zákazka zatiaľ nemá žiadne výmery.</p>
@@ -137,7 +150,7 @@ export function VymeryZakazky({ bezne }: { bezne: readonly BeznaVymera[] }) {
           />
         </Rozbalenie>
       </Stranka>
-      <SpodnaListaVymer spatDoKonfiguratora={spatDoKonfiguratora} />
+      <SpodnaListaVymer spatDoKonfiguratora={spatDoKonfiguratora} oznam={miestnosti.oznam} />
     </>
   )
 }

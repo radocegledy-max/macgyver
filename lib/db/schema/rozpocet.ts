@@ -17,6 +17,7 @@ import {
 import { pouzivatel } from './auth.ts'
 import { rezimCeny, skupinaModulu, stavVerzie } from './enumy.ts'
 import { katalogPolozka } from './katalog.ts'
+import { konfiguratorDefinicia } from './konfigurator.ts'
 import {
   bytea,
   casovaPeciatka,
@@ -39,6 +40,33 @@ export type TerminModuluJson = {
   do: string | null
   text: string
 }
+
+/**
+ * Konštanty výpočtu plôch miestností (jsonb `nastavenia.vypocet_miestnosti` a snímka `verzia_rozpoctu.vypocet_miestnosti`),
+ * tvar `VypocetMiestnosti` z lib/kalkulacia.
+ */
+export type VypocetMiestnostiJson = {
+  plochaDveri: CisloText
+  plochaOkna: CisloText
+  sirkaDveri: CisloText
+  vyskaDveri: CisloText
+  vyskaMiestnosti: CisloText
+}
+
+/** Predvolené konštanty (rovnaké ako `VYCHODZI_VYPOCET_MIESTNOSTI` v lib/kalkulacia/konfigurator/miestnosti.ts). */
+export const PREDVOLENY_VYPOCET_MIESTNOSTI: VypocetMiestnostiJson = {
+  plochaDveri: '1.6',
+  plochaOkna: '1.8',
+  sirkaDveri: '0.8',
+  vyskaDveri: '2',
+  vyskaMiestnosti: '2.6',
+}
+
+/**
+ * Voľby dynamického konfigurátora v module (jsonb `modul.volby`) = `KonfigModulu` z lib/kalkulacia/konfigurator bez
+ * `definiciaId` (tá je v stĺpci `definicia_id`). Tvar overuje zod (lib/operacie); DB stráži iba, že je to objekt.
+ */
+export type VolbyModuluJson = Record<string, unknown>
 
 /** Jedna splátka platobných podmienok (jsonb). `podiel` je podiel zo sumy s DPH (0,5 = 50 %). */
 export type PlatbaModuluJson = { podiel: CisloText; udalost: string }
@@ -111,6 +139,11 @@ export const verziaRozpoctu = pgTable(
     /** logo firmy z času odoslania (`logo_ponuky`); `null` = bez loga alebo bez snímky */
     snimkaLogoId: text('snimka_logo_id').references(() => logoPonuky.id, { onDelete: 'restrict' }),
     poznamka: textPrazdny('poznamka'),
+    /**
+     * Snímka konštánt výpočtu plôch z Nastavení pri založení zákazky (kópia verzie ju prenesie) – zmena v Správe
+     * nezmení už vygenerované riadky.
+     */
+    vypocetMiestnosti: jsonb('vypocet_miestnosti').$type<VypocetMiestnostiJson>().notNull().default(PREDVOLENY_VYPOCET_MIESTNOSTI),
     uzamknutaKedy: casovaPeciatka('uzamknuta_kedy'),
     uzamkolId: text('uzamkol_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
@@ -131,7 +164,10 @@ export const verziaRozpoctu = pgTable(
   ],
 )
 
-/** Miestnosť (kód 1.01 …, názov). */
+/**
+ * Miestnosť verzie (krok 2): kód (nové m1, m2 …; z importu 1.01 …), názov, rozmery, dvere, okná a značky. Voľby
+ * dynamického konfigurátora na ňu odkazujú **kódom** (kópia verzie mení id, nie kód).
+ */
 export const miestnost = pgTable(
   'miestnost',
   {
@@ -141,13 +177,29 @@ export const miestnost = pgTable(
       .references(() => verziaRozpoctu.id, { onDelete: 'cascade' }),
     kod: text('kod').notNull(),
     nazov: textPrazdny('nazov'),
-    poradie: integer('poradie').notNull().default(0),
+    /** Kľúč triedenia (môže byť desatinný – vkladanie medzi susedov v lib/operacie). */
+    poradie: doublePrecision('poradie').notNull().default(0),
     plocha: mnozstvo('plocha'),
+    /** rozmery v m; `null` = chýba (miestnosť prispeje nulou), výška `null` = predvolená výška verzie */
+    dlzka: mnozstvo('dlzka'),
+    sirka: mnozstvo('sirka'),
+    vyska: mnozstvo('vyska'),
+    dvere: integer('dvere').notNull().default(0),
+    okna: integer('okna').notNull().default(0),
+    /** značky miestnosti („mokra“, „kupelna“ …) zo šablóny miestností */
+    znacky: text('znacky').array().notNull().default(sql`'{}'::text[]`),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },
-  (t) => [unique('miestnost_kod_vo_verzii_uq').on(t.verziaId, t.kod)],
+  (t) => [
+    unique('miestnost_kod_vo_verzii_uq').on(t.verziaId, t.kod),
+    check('miestnost_dlzka_check', sql`${t.dlzka} is null or ${t.dlzka} >= 0`),
+    check('miestnost_sirka_check', sql`${t.sirka} is null or ${t.sirka} >= 0`),
+    check('miestnost_vyska_check', sql`${t.vyska} is null or ${t.vyska} >= 0`),
+    check('miestnost_dvere_check', sql`${t.dvere} between 0 and 99`),
+    check('miestnost_okna_check', sql`${t.okna} between 0 and 99`),
+  ],
 )
 
 /**
@@ -201,12 +253,18 @@ export const modul = pgTable(
       .notNull()
       .default({ rezim: 'dohoda', od: null, do: null, text: '' }),
     platby: jsonb('platby').$type<PlatbaModuluJson[]>().notNull().default([]),
+    /** Pripnutá revízia definície dynamického konfigurátora; `null` = modul bez volieb. */
+    definiciaId: uuid('definicia_id').references(() => konfiguratorDefinicia.id, { onDelete: 'restrict' }),
+    /** Voľby zákazky v konfigurátore (`KonfigModulu` bez `definiciaId`); `null` práve vtedy, keď `definicia_id` je null. */
+    volby: jsonb('volby').$type<VolbyModuluJson>(),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },
   (t) => [
     unique('modul_kod_vo_verzii_uq').on(t.verziaId, t.kod),
+    index('modul_definicia_idx').on(t.definiciaId).where(sql`${t.definiciaId} is not null`),
+    check('modul_volby', sql`(${t.definiciaId} is null) = (${t.volby} is null) and (${t.volby} is null or jsonb_typeof(${t.volby}) = 'object')`),
     index('modul_poradie_idx').on(t.verziaId, t.poradie),
     check('modul_poznamky_pole', sql`jsonb_typeof(${t.poznamky}) = 'array'`),
     check('modul_platby_pole', sql`jsonb_typeof(${t.platby}) = 'array'`),
@@ -286,6 +344,11 @@ export const polozka = pgTable(
     udaje: jsonb('udaje').$type<UdajePolozkyJson>().notNull().default({}),
     /** Voliteľný odkaz na katalóg (pôvod položky). */
     katalogPolozkaId: uuid('katalog_polozka_id').references(() => katalogPolozka.id, { onDelete: 'set null' }),
+    /**
+     * Generovaný riadok dynamického konfigurátora: `<výskyt>:hl` | `<výskyt>:<súčasť>`; `null` = ručná položka.
+     * Jedinečný v module (`polozka_konfig_kluc_uq`).
+     */
+    konfigKluc: text('konfig_kluc'),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
@@ -302,5 +365,7 @@ export const polozka = pgTable(
     index('polozka_vazba_idx').on(t.vazba).where(sql`${t.vazba} is not null`),
     check('polozka_rabat', sql`${t.rabat} is null or (${t.rabat} >= 0 and ${t.rabat} <= 1)`),
     check('polozka_udaje_objekt', sql`jsonb_typeof(${t.udaje}) = 'object'`),
+    uniqueIndex('polozka_konfig_kluc_uq').on(t.modulId, t.konfigKluc).where(sql`${t.konfigKluc} is not null`),
+    check('polozka_konfig_kluc_check', sql`${t.konfigKluc} is null or ${t.konfigKluc} ~ '^[A-Za-z0-9_-]{1,100}:[A-Za-z0-9_-]{1,60}$'`),
   ],
 )

@@ -18,6 +18,7 @@ export const SYSTEMOVY_PROMPT = `Si AI asistent rozpočtára v internej aplikác
 - Položka bez ceny má nákup null – to nie je 0 €. Do súčtov nevstupuje a ostáva označená „bez ceny“, kým sa cena nedoplní zo zdroja.
 - Položka „mimo súčtu“ sa zobrazí, ale do súčtov a ponuky sa nezapočíta. Položka bez množstva do súčtov nevstupuje; chýbajúce množstvo nie je chýbajúca cena.
 - Položky konfigurátorov majú technické údaje (miestnosť, výrobca, rozmer, kód produktu, typ, orientácia, profesia, popis, blok, výkres). Výrobca, kód produktu, typ a rozmer určujú konkrétny výrobok.
+- Položka so „zKonfiguratora“: true vzniká z volieb dynamického konfigurátora (dlaždice práce, voľby ako formát dlažby a miestnosti). Jej názov, množstvo ani cenu nenavrhuj – nástroje ju odmietnu; ak treba zmenu, povedz rozpočtárovi, ktorú voľbu v konfigurátore zmeniť. Rátaj ju ako existujúcu prácu (nenavrhuj tú istú prácu znova ako novú položku).
 - Výmery zákazky (m²): steny (plocha stien), stropy, podlaha_laminat, dlazba, obklad_120x60, mozaika, malba_zelena; odvodené: podlahy_spolu = podlaha_laminat + dlazba, malba_biela = steny + stropy − malba_zelena. Položka môže mať množstvo naviazané na výmeru (väzba) – po zmene výmery sa prepočíta.
 
 ## Konfigurátory (moduly zákazky)

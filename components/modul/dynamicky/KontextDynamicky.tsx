@@ -1,0 +1,262 @@
+'use client'
+
+import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
+import type { Hlasenie } from '@/components/ui/RiadokStavu'
+import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
+import type { KonfiguratorModulu as DataKonfiguratora } from '@/lib/data/konfigurator'
+import type { Modul, VysledokModulu } from '@/lib/kalkulacia'
+import { generujModul } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, KonfigModulu, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
+import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
+import { idPodlaKluca, suhrny, type Suhrny, type ZakladPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
+import { ChybaZosuladenia, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import type { Operacia } from '@/lib/operacie'
+import type { MoznostiVykonania } from '@/lib/store'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { useKonfigurator } from '../KonfiguratorKontext'
+import { oznamCitacke } from '../oznamenie'
+
+/**
+ * Dáta dynamického konfigurátora zo servera (stránka modulu, `nacitajKonfiguratorModulu`) – bez samotnej definície:
+ * definície zákazky prídu na klienta jedinou cestou, z rámu (`useKonfiguratoryZakazky`, layout); po zmene v Správe ich
+ * `zapisSpravy` obnoví (`revalidatePath`).
+ */
+export type DataDynamicka = {
+  konfigurator: Omit<DataKonfiguratora, 'definicia'>
+  /** Admin – „Nastavenia konfigurátora“, „Uložiť do Správy“ */
+  admin: boolean
+  /** verzia zákazky (vstup „Uložiť do Správy“) */
+  verziaId: string
+}
+
+/** Slot „Uložiť do Správy“ (`UlozitDoSpravy` zo Správy, zapojí ho `KonfiguratorModulu`; iba Admin). */
+export type SlotUlozenia = (vstup: VstupUlozeniaDoSpravy) => ReactNode
+
+type Oznam = { text: string; spat: number; fokus: string | null }
+
+export type MoznostiZmeny = {
+  /** rovnaká značka do 900 ms = jeden krok Vrátiť (písanie do poľa, ťahanie farby) */
+  znacka?: string
+  /** oznam s Vrátiť v spodnej lište po vratnom čine */
+  oznam?: string
+  /** selektor prvku, na ktorý ide focus po Vrátiť z oznamu */
+  fokus?: string
+}
+
+export type HodnotaDynamicka = {
+  kod: string
+  data: DataDynamicka
+  definicia: DefiniciaKonfiguratora
+  /** definície zákazky (rám) + definícia tohto modulu – zosúladenie, skoky */
+  definicie: Definicie
+  /** voľby modulu (bez uložených volieb prázdne s pripnutou revíziou) */
+  konfig: KonfigModulu
+  modul: Modul
+  vm: VysledokModulu
+  /** generovanie nad aktuálnymi voľbami (výsledky výskytov – rozpis, cena, súčasti, krátky popis) */
+  gen: VysledokGenerovania
+  /** id položky podľa `konfigKluc` */
+  ids: ReadonlyMap<string, string>
+  suhrny: Suhrny
+  z: ZakladPohladu
+  upravy: boolean
+  interne: boolean
+  /** kontext akcií (definícia, miestnosti, nové id) */
+  akcia: KontextAkcie
+  /** nové voľby → zosúladená dávka (jedno Vrátiť); vráti, či sa uložila */
+  zmen: (konfig: KonfigModulu, moznosti?: MoznostiZmeny) => boolean
+  /** iné operácie (pôvodné položky, miestnosti) s oznamom */
+  vykonajSOznamom: (operacie: readonly Operacia[], moznosti?: MoznostiZmeny & Pick<MoznostiVykonania, 'znacka'>) => boolean
+  /** oznam pre spodnú lištu (s Vrátiť), kým sa nič ďalšie nezmenilo */
+  oznam: Hlasenie | null
+  /** zmena miestností z pásu miestností (ako v kroku 2: zosúladenie všetkých konfigurátorov, oznam s Vrátiť) */
+  zmenMiestnosti: (ops: Operacia[], znacka?: string) => void
+  /**
+   * písanie do poľa čísla (`PoleCisla`): zápisy počas písania idú pod značkou poľa – jedno písanie = jeden krok
+   * Vrátiť zmenu; `null` = písanie skončilo (iba ak ešte patrí tomu istému poľu)
+   */
+  pisanie: (znacka: string | null, predtym?: string) => void
+  /** hĺbka histórie pri vstupe do poľa (Esc vráti písanie bez stopy v histórii) */
+  hlbkaHistorie: () => number
+  /**
+   * Esc po písaní: vráti kroky histórie, ktoré písanie pridalo (Vrátiť zmenu potom nevracia „prázdny“ krok); ak
+   * história nestačí (orezaná), zapíše voľby spred písania
+   */
+  vratPisanie: (hlbka: number, pred: KonfigModulu) => void
+  /** rozbalený výskyt (jeden naraz, ako ukážka) */
+  otvoreny: string | null
+  otvor: (vyskyt: string | null) => void
+  /** otvorený formulár „+ vlastný …“ */
+  vlastnaForma: { vyskyt: string; parameter: string } | null
+  nastavVlastnuFormu: (f: { vyskyt: string; parameter: string } | null) => void
+  ulozitDoSpravy: SlotUlozenia | undefined
+}
+
+const Kontext = createContext<HodnotaDynamicka | null>(null)
+
+/** Kontext, ak je (prvok použiteľný aj samostatne – `PoleCisla` v teste prvkov). */
+export function useDynamickyAkJe(): HodnotaDynamicka | null {
+  return use(Kontext)
+}
+
+export function useDynamicky(): HodnotaDynamicka {
+  const h = use(Kontext)
+  if (!h) throw new Error('Dynamický konfigurátor: komponent musí byť vnútri <DynamickyProvider>.')
+  return h
+}
+
+const uuid = () => globalThis.crypto.randomUUID()
+
+/**
+ * Stav obrazovky dynamického konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §6): voľby modulu z obchodu, generovanie
+ * a sumy z enginu, `zmen` = `operacieKonfiguratora` → `vykonaj` (jedno kliknutie = jedna dávka = jedno Vrátiť zmenu),
+ * oznam s Vrátiť, rozbalený výskyt a formulár vlastnej voľby. Musí byť vnútri `KonfiguratorProvider`.
+ */
+export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }: { data: DataDynamicka; definicia: DefiniciaKonfiguratora; ulozitDoSpravy?: SlotUlozenia; children: ReactNode }) {
+  const obchod = useObchod()
+  const ramu = useKonfiguratoryZakazky()
+  const { kod, upravy, interne, korenRef } = useKonfigurator()
+  const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)) as Modul
+  const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti)
+  const vypocet = useRozpocet((s) => s.rozpocet.vypocetMiestnosti)
+  const vm = useVysledok((v) => v.moduly[kod]) as VysledokModulu
+  const spat = useRozpocet((s) => s.historia.spat)
+  const { definiciaId, cenyDefinicie } = data.konfigurator
+  const ulozenyKonfig = modul.konfig
+  const konfig = useMemo(() => konfigModulu({ konfig: ulozenyKonfig }, definiciaId), [ulozenyKonfig, definiciaId])
+  const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet }), [definicia, konfig, miestnosti, vypocet])
+  const ids = useMemo(() => idPodlaKluca(modul.polozky), [modul.polozky])
+  const sumy = useMemo(() => suhrny(definicia, gen, ids, vm), [definicia, gen, ids, vm])
+  const z = useMemo<ZakladPohladu>(() => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie }), [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie])
+  const akcia = useMemo<KontextAkcie>(() => ({ definicia, miestnosti, vypocet, noveId: uuid }), [definicia, miestnosti, vypocet])
+  const definicie = useMemo<Definicie>(() => ({ ...ramu.definicie, [definiciaId]: definicia }), [ramu.definicie, definiciaId, definicia])
+  const pisanieRef = useRef<string | null>(null)
+  const pisanie = useCallback((znacka: string | null, predtym?: string) => {
+    if (znacka !== null || predtym === undefined || pisanieRef.current === predtym) pisanieRef.current = znacka
+  }, [])
+
+  const [oznamStav, setOznam] = useState<Oznam | null>(null)
+  const [otvoreny, otvor] = useState<string | null>(null)
+  const [vlastnaForma, nastavVlastnuFormu] = useState<{ vyskyt: string; parameter: string } | null>(null)
+
+  // miestnosti z pásu: ten istý hák ako krok 2 (zosúladenie, oznam „Pridaná / Odobratá miestnosť“ s Vrátiť); oznam
+  // platí, kým sa história nepohla – ďalšia zmena ho nahradí ako oznamy volieb
+  const miestnostiZakazky = useMiestnostiZakazky(definicie)
+  const [spatPoMiestnosti, setSpatPoMiestnosti] = useState<number | null>(null)
+  const zmenMiestnosti = useCallback(
+    (ops: Operacia[], znacka?: string) => {
+      miestnostiZakazky.zmen(ops, znacka)
+      setOznam(null)
+      setSpatPoMiestnosti(obchod.stav().historia.spat)
+    },
+    [miestnostiZakazky, obchod],
+  )
+
+  const poCine = useCallback(
+    (moznosti: MoznostiZmeny | undefined) => {
+      if (moznosti?.oznam) {
+        const o = { text: moznosti.oznam, spat: obchod.stav().historia.spat, fokus: moznosti.fokus ?? null }
+        setOznam(o)
+        oznamCitacke(korenRef.current, moznosti.oznam)
+      } else setOznam(null)
+    },
+    [obchod, korenRef],
+  )
+
+  const zmen = useCallback(
+    (novy: KonfigModulu, moznosti?: MoznostiZmeny) => {
+      let operacie: Operacia[]
+      try {
+        operacie = operacieKonfiguratora(obchod.stav().rozpocet, definicie, { modul: kod, konfig: novy }, uuid, { ceny: cenyDefinicie })
+      } catch (e) {
+        if (e instanceof ChybaZosuladenia) return false
+        throw e
+      }
+      const znacka = moznosti?.znacka ?? pisanieRef.current
+      const v = obchod.vykonaj(operacie, znacka ? { znacka } : undefined)
+      if (!v.ok) return false
+      poCine(moznosti)
+      return true
+    },
+    [obchod, definicie, kod, cenyDefinicie, poCine],
+  )
+
+  const hlbkaHistorie = useCallback(() => obchod.stav().historia.spat, [obchod])
+  const vratPisanie = useCallback(
+    (hlbka: number, pred: KonfigModulu) => {
+      while (obchod.stav().historia.spat > hlbka) if (!obchod.spat().ok) break
+      const teraz = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)?.konfig ?? null
+      if (teraz !== null && JSON.stringify(teraz) !== JSON.stringify(pred)) zmen(pred)
+      setOznam(null)
+    },
+    [obchod, kod, zmen],
+  )
+
+  const vykonajSOznamom = useCallback(
+    (operacie: readonly Operacia[], moznosti?: MoznostiZmeny) => {
+      if (operacie.length === 0) return false
+      const v = obchod.vykonaj(operacie, moznosti?.znacka ? { znacka: moznosti.znacka } : undefined)
+      if (!v.ok) return false
+      poCine(moznosti)
+      return true
+    },
+    [obchod, poCine],
+  )
+
+  // oznam platí, kým sa história nepohla (Vrátiť zmenu, Ctrl Z alebo ďalšia zmena ho skryjú)
+  const oznamVolieb = useMemo<Hlasenie | null>(() => {
+    if (!oznamStav || oznamStav.spat !== spat) return null
+    return {
+      druh: 'ok',
+      text: oznamStav.text,
+      akcia: {
+        text: 'Vrátiť',
+        onClick: () => {
+          const fokus = oznamStav.fokus
+          obchod.spat()
+          setOznam(null)
+          requestAnimationFrame(() => {
+            const ciel = fokus ? document.querySelector<HTMLElement>(fokus) : null
+            ;(ciel ?? document.querySelector<HTMLElement>('[data-rz="nadpis-kroku"]'))?.focus({ preventScroll: Boolean(ciel) })
+          })
+        },
+      },
+    }
+  }, [oznamStav, spat, obchod])
+  const oznam = oznamVolieb ?? (miestnostiZakazky.oznam && (miestnostiZakazky.oznam.druh === 'chyba' || spatPoMiestnosti === spat) ? miestnostiZakazky.oznam : null)
+
+  const hodnota = useMemo<HodnotaDynamicka>(
+    () => ({
+      kod,
+      data,
+      definicia,
+      definicie,
+      konfig,
+      modul,
+      vm,
+      gen,
+      ids,
+      suhrny: sumy,
+      z,
+      upravy,
+      interne,
+      akcia,
+      zmen,
+      vykonajSOznamom,
+      oznam,
+      zmenMiestnosti,
+      pisanie,
+      hlbkaHistorie,
+      vratPisanie,
+      otvoreny,
+      otvor,
+      vlastnaForma,
+      nastavVlastnuFormu,
+      ulozitDoSpravy: data.admin ? ulozitDoSpravy : undefined,
+    }),
+    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, sumy, z, upravy, interne, akcia, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, vlastnaForma, ulozitDoSpravy],
+  )
+  return <Kontext value={hodnota}>{children}</Kontext>
+}

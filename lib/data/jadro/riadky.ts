@@ -5,7 +5,7 @@
 import { asc, eq, inArray } from 'drizzle-orm'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import type { Databaza, DbAleboTransakcia } from '@/lib/db/klient'
-import { modul, polozka, sekcia, verziaRozpoctu, vymera } from '@/lib/db/schema'
+import { miestnost, modul, polozka, sekcia, verziaRozpoctu, vymera } from '@/lib/db/schema'
 import type { VerziaRozpoctuRiadok } from '@/lib/db/typy'
 import { rozpocetZRiadkov, verzieRiadkovZRiadkov, type RiadkyNaZapis, type RiadkyVerzie } from './prevod'
 
@@ -16,9 +16,14 @@ export async function vlozPoKusoch<T>(polozky: readonly T[], vloz: (kus: T[]) =>
   for (let i = 0; i < polozky.length; i += DAVKA_VKLADANIA) await vloz(polozky.slice(i, i + DAVKA_VKLADANIA))
 }
 
-/** Riadky viacerých verzií naraz (4 dotazy bez ohľadu na počet verzií). */
+/** Prázdne riadky verzie. */
+export function prazdneRiadky(): RiadkyVerzie {
+  return { moduly: [], sekcie: [], polozky: [], vymery: [], miestnosti: [] }
+}
+
+/** Riadky viacerých verzií naraz (5 dotazov bez ohľadu na počet verzií). */
 export async function nacitajRiadkyVerzii(tx: DbAleboTransakcia, verziaIds: readonly string[]): Promise<Map<string, RiadkyVerzie>> {
-  const mapa = new Map<string, RiadkyVerzie>(verziaIds.map((id) => [id, { moduly: [], sekcie: [], polozky: [], vymery: [] }]))
+  const mapa = new Map<string, RiadkyVerzie>(verziaIds.map((id) => [id, prazdneRiadky()]))
   if (verziaIds.length === 0) return mapa
   const ids = [...verziaIds]
   const moduly = await tx.select().from(modul).where(inArray(modul.verziaId, ids)).orderBy(asc(modul.poradie))
@@ -28,6 +33,8 @@ export async function nacitajRiadkyVerzii(tx: DbAleboTransakcia, verziaIds: read
   const sekcie = idModulov.length ? await tx.select().from(sekcia).where(inArray(sekcia.modulId, idModulov)) : []
   const polozky = idModulov.length ? await tx.select().from(polozka).where(inArray(polozka.modulId, idModulov)) : []
   const vymery = await tx.select().from(vymera).where(inArray(vymera.verziaId, ids))
+  const miestnosti = await tx.select().from(miestnost).where(inArray(miestnost.verziaId, ids))
+  for (const m of miestnosti) mapa.get(m.verziaId)?.miestnosti.push(m)
   for (const m of moduly) mapa.get(m.verziaId)?.moduly.push(m)
   for (const s of sekcie) mapa.get(verziaModulu.get(s.modulId) as string)?.sekcie.push(s)
   for (const p of polozky) mapa.get(verziaModulu.get(p.modulId) as string)?.polozky.push(p)
@@ -51,7 +58,7 @@ export async function nacitajVerziuVTransakcii(tx: DbAleboTransakcia, verziaId: 
 }
 
 /**
- * Celá verzia rozpočtu z jedného snímku databázy (transakcia REPEATABLE READ, iba na čítanie): 5 dotazov,
+ * Celá verzia rozpočtu z jedného snímku databázy (transakcia REPEATABLE READ, iba na čítanie): 6 dotazov,
  * dáta a verzie riadkov sú navzájom konzistentné, aj keď súbežne niekto ukladá.
  */
 export async function nacitajVerziu(databaza: Databaza, verziaId: string): Promise<NacitanaVerzia | null> {
@@ -61,8 +68,9 @@ export async function nacitajVerziu(databaza: Databaza, verziaId: string): Promi
   })
 }
 
-/** Vloží pripravené riadky verzie (moduly → sekcie → položky → výmery). */
+/** Vloží pripravené riadky verzie (miestnosti → moduly → sekcie → položky → výmery). */
 export async function vlozRiadky(tx: DbAleboTransakcia, riadky: Omit<RiadkyNaZapis, 'idPoloziek' | 'idSekcii'>): Promise<void> {
+  await vlozPoKusoch(riadky.miestnosti, (kus) => tx.insert(miestnost).values(kus))
   await vlozPoKusoch(riadky.moduly, (kus) => tx.insert(modul).values(kus))
   await vlozPoKusoch(riadky.sekcie, (kus) => tx.insert(sekcia).values(kus))
   await vlozPoKusoch(riadky.polozky, (kus) => tx.insert(polozka).values(kus))

@@ -6,12 +6,19 @@
  * - presnosť sa nestratí: číslo s viac desatinnými miestami, než má stĺpec `numeric`, je chyba (nie potichu zaokrúhlené);
  * - poradie modulov, sekcií, položiek a výmer je kľúč triedenia; pole položiek je zoradené (sekcia, poradie);
  * - id v doméne = id riadku v DB (UUID). Importér dáva vlastné id („stavba-praca-r25“) – pri zápise sa premapujú.
- * - Modul a výmera nemajú v doméne id, identifikuje ich kód (jedinečný vo verzii).
+ * - Modul, výmera a miestnosť nemajú v doméne id, identifikuje ich kód (jedinečný vo verzii).
+ * - Voľby dynamického konfigurátora sú v module: `Modul.konfig` ↔ stĺpce `definicia_id` + `volby` (bez `definiciaId`);
+ *   tvar sa pri načítaní ustáli (`normalizujKonfig` – jsonb poradie kľúčov nezachová).
  */
-import type { Cislo, Modul, Platba, Polozka, Rozpocet, Sekcia, Termin, Vymera } from '@/lib/kalkulacia'
+import type { Cislo, Miestnost, Modul, Platba, Polozka, Rozpocet, Sekcia, Termin, VypocetMiestnosti, Vymera } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
+import type { KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
+import { normalizujKonfig, normalizujVypocet } from '@/lib/operacie/konfig'
 import type {
+  MiestnostRiadok,
   ModulRiadok,
+  NovaMiestnostRiadok,
   NovaPolozkaRiadok,
   NovaSekciaRiadok,
   NovaVymeraRiadok,
@@ -89,9 +96,10 @@ export type RiadkyVerzie = {
   sekcie: SekciaRiadok[]
   polozky: PolozkaRiadok[]
   vymery: VymeraRiadok[]
+  miestnosti: MiestnostRiadok[]
 }
 
-export type HlavickaVerzie = Pick<VerziaRozpoctuRiadok, 'sadzbaDph' | 'prenesenieDanovejPovinnosti' | 'verziaRiadku'>
+export type HlavickaVerzie = Pick<VerziaRozpoctuRiadok, 'sadzbaDph' | 'prenesenieDanovejPovinnosti' | 'verziaRiadku' | 'vypocetMiestnosti'>
 
 /** Stabilné triedenie: kľúč triedenia, pri zhode čas vzniku a id (rovnaké poradie pri každom načítaní). */
 function porovnajRiadky(
@@ -141,7 +149,33 @@ export function polozkaZRiadku(r: PolozkaRiadok): Polozka {
     zapocitana: r.zapocitana,
     udaje: { ...r.udaje },
     katalogPolozkaId: r.katalogPolozkaId,
+    konfigKluc: r.konfigKluc,
   }
+}
+
+export function miestnostZRiadku(r: MiestnostRiadok): Miestnost {
+  return {
+    kod: r.kod,
+    nazov: r.nazov,
+    poradie: r.poradie,
+    dlzka: kanonickeN(r.dlzka),
+    sirka: kanonickeN(r.sirka),
+    vyska: kanonickeN(r.vyska),
+    dvere: r.dvere,
+    okna: r.okna,
+    znacky: [...r.znacky],
+  }
+}
+
+/** Voľby modulu z riadku (`definicia_id` + `volby`); bez revízie null. */
+export function konfigZRiadku(r: Pick<ModulRiadok, 'definiciaId' | 'volby'>): KonfigModulu | null {
+  if (r.definiciaId === null || r.volby === null) return null
+  return normalizujKonfig({ ...(r.volby as Omit<KonfigModulu, 'definiciaId'>), definiciaId: r.definiciaId })
+}
+
+/** Konštanty výpočtu plôch z jsonb (chýbajúci kľúč = predvolená hodnota). */
+export function vypocetZJson(v: Partial<VypocetMiestnosti> | null | undefined): VypocetMiestnosti {
+  return normalizujVypocet({ ...VYCHODZI_VYPOCET_MIESTNOSTI, ...(v ?? {}) })
 }
 
 export function vymeraZRiadku(r: VymeraRiadok): Vymera {
@@ -169,6 +203,7 @@ export function modulZRiadku(r: ModulRiadok, sekcie: Sekcia[] = [], polozky: Pol
     poznamky: [...r.poznamky],
     termin: terminZJson(r.termin),
     platby: platbyZJson(r.platby),
+    konfig: konfigZRiadku(r),
   }
 }
 
@@ -194,6 +229,8 @@ export function rozpocetZRiadkov(verzia: HlavickaVerzie, riadky: RiadkyVerzie): 
     sadzbaDph: kanonicke(verzia.sadzbaDph),
     prenesenieDanovejPovinnosti: verzia.prenesenieDanovejPovinnosti,
     vymery: [...riadky.vymery].sort(porovnajRiadky).map(vymeraZRiadku),
+    miestnosti: [...riadky.miestnosti].sort(porovnajRiadky).map(miestnostZRiadku),
+    vypocetMiestnosti: vypocetZJson(verzia.vypocetMiestnosti),
     moduly,
   }
 }
@@ -202,16 +239,21 @@ export function rozpocetZRiadkov(verzia: HlavickaVerzie, riadky: RiadkyVerzie): 
 export const klucPolozky = (id: string) => `polozka:${id}`
 export const klucSekcie = (id: string) => `sekcia:${id}`
 export const klucVymery = (kod: string) => `vymera:${kod}`
+export const klucMiestnosti = (kod: string) => `miestnost:${kod}`
 export const klucModulu = (kod: string) => `modul:${kod}`
 export const KLUC_ROZPOCTU = 'rozpocet'
 
-/** Verzie riadkov pre kontrolu súbežnej úpravy: `polozka:<id>`, `sekcia:<id>`, `vymera:<kod>`, `modul:<kod>`, `rozpocet`. */
+/**
+ * Verzie riadkov pre kontrolu súbežnej úpravy: `polozka:<id>`, `sekcia:<id>`, `vymera:<kod>`, `miestnost:<kod>`,
+ * `modul:<kod>`, `rozpocet`.
+ */
 export function verzieRiadkovZRiadkov(verzia: HlavickaVerzie, riadky: RiadkyVerzie): Record<string, number> {
   const verzie: Record<string, number> = { [KLUC_ROZPOCTU]: verzia.verziaRiadku }
   for (const m of riadky.moduly) verzie[klucModulu(m.kod)] = m.verziaRiadku
   for (const s of riadky.sekcie) verzie[klucSekcie(s.id)] = s.verziaRiadku
   for (const p of riadky.polozky) verzie[klucPolozky(p.id)] = p.verziaRiadku
   for (const v of riadky.vymery) verzie[klucVymery(v.kod)] = v.verziaRiadku
+  for (const m of riadky.miestnosti) verzie[klucMiestnosti(m.kod)] = m.verziaRiadku
   return verzie
 }
 
@@ -239,6 +281,7 @@ export type RiadkyNaZapis = {
   sekcie: (NovaSekciaRiadok & { id: string })[]
   polozky: (NovaPolozkaRiadok & { id: string })[]
   vymery: (NovaVymeraRiadok & { id: string })[]
+  miestnosti: (NovaMiestnostRiadok & { id: string })[]
   /** id položky v doméne (napr. „stavba-praca-r25“) → UUID riadku */
   idPoloziek: Map<string, string>
   /** id sekcie v doméne → UUID riadku */
@@ -259,6 +302,32 @@ export function modulNaRiadok(m: Modul, verziaId: string, id: string, ktoId: str
     poznamky: [...m.poznamky],
     termin: { rezim: m.termin.rezim, od: m.termin.od, do: m.termin.do, text: m.termin.text },
     platby: m.platby.map((p) => ({ podiel: kanonicke(p.podiel), udalost: p.udalost })),
+    ...konfigNaStlpce(m.konfig),
+    zmenilId: ktoId,
+  }
+}
+
+/** `Modul.konfig` → stĺpce `definicia_id` + `volby` (voľby bez `definiciaId`). */
+export function konfigNaStlpce(konfig: KonfigModulu | null): { definiciaId: string | null; volby: Record<string, unknown> | null } {
+  if (konfig === null) return { definiciaId: null, volby: null }
+  const { definiciaId, ...volby } = normalizujKonfig(konfig)
+  return { definiciaId, volby }
+}
+
+export function miestnostNaRiadok(m: Miestnost, verziaId: string, id: string, ktoId: string | null): NovaMiestnostRiadok & { id: string } {
+  const kde = `Miestnosť ${m.kod}`
+  return {
+    id,
+    verziaId,
+    kod: m.kod,
+    nazov: m.nazov,
+    poradie: poradieOk(m.poradie, kde),
+    dlzka: doStlpcaN(m.dlzka, 'mnozstvo', kde),
+    sirka: doStlpcaN(m.sirka, 'mnozstvo', kde),
+    vyska: doStlpcaN(m.vyska, 'mnozstvo', kde),
+    dvere: m.dvere,
+    okna: m.okna,
+    znacky: [...m.znacky],
     zmenilId: ktoId,
   }
 }
@@ -298,6 +367,7 @@ export function polozkaNaRiadok(
     zapocitana: p.zapocitana,
     udaje: { ...p.udaje },
     katalogPolozkaId,
+    konfigKluc: p.konfigKluc,
     zmenilId: ktoId,
   }
 }
@@ -324,7 +394,7 @@ export function vymeraNaRiadok(v: Vymera, verziaId: string, id: string, ktoId: s
 export function riadkyZRozpoctu(rozpocet: Rozpocet, verziaId: string, moznosti: MoznostiZapisu = {}): RiadkyNaZapis {
   const noveId = moznosti.noveId ?? (() => crypto.randomUUID())
   const ktoId = moznosti.ktoId ?? null
-  const vysledok: RiadkyNaZapis = { moduly: [], sekcie: [], polozky: [], vymery: [], idPoloziek: new Map(), idSekcii: new Map() }
+  const vysledok: RiadkyNaZapis = { moduly: [], sekcie: [], polozky: [], vymery: [], miestnosti: [], idPoloziek: new Map(), idSekcii: new Map() }
   const kody = new Set<string>()
 
   for (const m of rozpocet.moduly) {
@@ -365,13 +435,24 @@ export function riadkyZRozpoctu(rozpocet: Rozpocet, verziaId: string, moznosti: 
     kodyVymer.add(v.kod)
     vysledok.vymery.push(vymeraNaRiadok(v, verziaId, noveId(), ktoId))
   }
+  const kodyMiestnosti = new Set<string>()
+  for (const m of rozpocet.miestnosti) {
+    if (kodyMiestnosti.has(m.kod)) throw new ChybaPrevodu(`Miestnosť ${m.kod} je v rozpočte dvakrát.`)
+    kodyMiestnosti.add(m.kod)
+    vysledok.miestnosti.push(miestnostNaRiadok(m, verziaId, noveId(), ktoId))
+  }
   return vysledok
 }
 
 /** Hlavička verzie z rozpočtu (stĺpce `verzia_rozpoctu`). */
-export function hlavickaZRozpoctu(rozpocet: Pick<Rozpocet, 'sadzbaDph' | 'prenesenieDanovejPovinnosti'>): { sadzbaDph: Cislo; prenesenieDanovejPovinnosti: boolean } {
+export function hlavickaZRozpoctu(rozpocet: Pick<Rozpocet, 'sadzbaDph' | 'prenesenieDanovejPovinnosti' | 'vypocetMiestnosti'>): {
+  sadzbaDph: Cislo
+  prenesenieDanovejPovinnosti: boolean
+  vypocetMiestnosti: VypocetMiestnosti
+} {
   return {
     sadzbaDph: doStlpca(rozpocet.sadzbaDph, 'sadzbaDph', 'Rozpočet'),
     prenesenieDanovejPovinnosti: rozpocet.prenesenieDanovejPovinnosti,
+    vypocetMiestnosti: vypocetZJson(rozpocet.vypocetMiestnosti),
   }
 }

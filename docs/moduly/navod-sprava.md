@@ -77,6 +77,32 @@ konfigurátor.
   nemenia. Úvodné zostavy z nasadenia kola 3 (Maľovanie bytu, Pokládka podláh, Laminátová podlaha – materiál, WC
   závesné – komplet, Umývadlo s podomietkovou batériou, Vypínač – komplet) prejdite – množstvá a kódy výmer patrili
   vzorovému bytu.
+- **Dlaždice a voľby** (iba 01 Stavba – práca, iba administrátor) – ako sa konfigurátor skladá v zákazke. Hore je
+  „Naposledy zmenené … (revízia N)“ a koľko zákaziek túto podobu používa. Pod tým kroky (Búranie, Murovanie
+  a omietky …) s kartami dlaždíc, ktoré vyzerajú ako v zákazke (cena na čítanie, štítok **príklad** pri cene
+  z ukážky, ktorú treba overiť).
+  - **Upraviť krok** – názov, otázka („Čo sa bude búrať a odstraňovať?“), sekcia rozpočtu, „Vlastná práca“, detaily
+    kroku a odporúčania („keď je vybraná X a nie je Y“ → text a dlaždica).
+  - Klik na kartu otvorí **panel dlaždice** so záložkami **Základ** (názov, ikona, jednotka, krok, odkiaľ množstvo –
+    kusy, miestnosti, rozmer, ručne … –, predvolené miestnosti podľa značiek, opakovanie, skupina miestností, návrh
+    množstva), **Názov** (šablóna názvu riadku s náhľadom), **Parametre** (voľby – názov, krátky text, rozmer, príplatok
+    %, výška; pri každej cenovej voľbe položka cenníka s cenou na čítanie a **Upraviť v cenníku**, **Nová položka
+    cenníka**; cenové pásma „do 60 cm → položka“), **Súčasti** a **Odpočty**. Hore je náhľad „Takto ju uvidí
+    rozpočtár“ a názov riadku v rozpočte. **Uložiť dlaždicu** v päte panela.
+  - **⋯ pri karte:** Upraviť, Parametre a voľby, Posunúť vyššie / nižšie, **Skryť v nových zákazkách** (karta dostane
+    štítok „skrytá“; nová zákazka ju neponúkne v kroku, rýchlom štarte, odporúčaní ani v hľadaní, zákazka, ktorá ju má
+    zapnutú, si ju nechá; **Zobraziť v zákazkách** ju vráti) a **Odstrániť** (dlaždicu, na ktorú odkazuje rýchly štart
+    alebo odporúčanie, nepustí a povie odkiaľ). Každá zmena sa uloží hneď a oznam má **Vrátiť**.
+  - **Rýchle štarty** – názov, ikona a zoznam prác (dlaždica, miestnosti podľa značiek, voľby, kusy); náhľad počtu
+    položiek a sumy na vzorových miestnostiach.
+  - **Ceny sa tu neupravujú** – menia sa v cenníku (**Upraviť v cenníku** otvorí tú istú položku). Nová cena v cenníku
+    platí pre nové voľby hneď.
+  - **Revízie:** zmena platí pre nové zákazky. Ak podobu už používa nejaká zákazka, uloží sa ako nová revízia a tá
+    zákazka ostane na svojej (nič sa v nej nemení, nikto nič nepotvrdzuje).
+  - **Uložiť do Správy zo zákazky:** administrátor vidí v konfigurátore zákazky pri vlastnej voľbe (napr. formát
+    90 × 90 za 50 €), vlastnej práci a upravenej cene tichý odkaz **Uložiť do Správy**. Malé okno povie, čo sa uloží
+    („Voľba „90 × 90“ (90 × 90 cm) pribudne v Správe – ďalšie zákazky ju ponúknu.“); voľba sa pridá do Dlaždíc
+    a volieb s položkou cenníka, cena ide do cenníka. Zákazka, z ktorej ste ukladali, sa nemení.
 - **Kroky** – sekcie konfigurátora = záložky skladania v tomto poradí (pridať, premenovať – premenuje aj sekciu
   položiek v cenníku –, poradie, deaktivovať). Existujúce zákazky sa nemenia.
 - **Prirážka a zobrazenie** – predvolená a minimálna prirážka konfigurátora, **Predvybraný v novej zákazke** (nová
@@ -87,9 +113,17 @@ konfigurátor.
   Texty prevzaté zo vzorovej zákazky prečítajte a upravte – patrili konkrétnemu bytu.
 
 ### Jednotky a miestnosti
-Dve záložky: **Merné jednotky** a **Miestnosti** (napr. 1.05 Kúpeľňa – rozpočtár ich dostane na výber v poli
-Miestnosť). Pridáte ich tlačidlom **Nová merná jednotka** / **Nová miestnosť**; ďalej upraviť, poradie (šípky hore /
-dole v riadku), deaktivovať a nepoužitý záznam zmazať.
+Dve záložky: **Merné jednotky** a **Miestnosti**. Pridáte ich tlačidlom **Nová merná jednotka** / **Nová miestnosť**;
+ďalej upraviť, poradie (šípky hore / dole v riadku), deaktivovať a nepoužitý záznam zmazať.
+
+- **Šablóna miestností** (záložka Miestnosti): názov, predvolená dĺžka a šírka, dvere, okná, **značky** (napr.
+  `mokra`, `kupelna`, `izba`, `obyvacka` – podľa nich dlaždice vyberajú predvolené miestnosti: dlažba do mokrých,
+  farebná stena do obývačky) a **V novej zákazke** (takú miestnosť dostane každá nová zákazka hneď; predvolene
+  žiadna). Poradie šablóny je poradie čipov v kroku 2. Kódy z Excelu bez názvu (1.01, 1.02 …) slúžia iba údaju
+  „Miestnosť“ položiek a ako čip sa neponúkajú.
+- **Výpočet plôch:** plocha dverí, plocha okna, šírka a výška dverí a predvolená výška miestnosti. Nové zákazky
+  počítajú s novými hodnotami, existujúca si nechá svoje (vzorec pod miestnosťami v kroku 2 ukazuje hodnoty
+  zákazky).
 
 ## Firma
 

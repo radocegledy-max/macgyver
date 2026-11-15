@@ -25,7 +25,37 @@ export {
   TYPY_OPERACII,
   vymeraSchema,
   vymeraZmenySchema,
+  miestnostZmenySchema,
 } from './schemy'
+
+export {
+  idDefinicieSchema,
+  kodMiestnostiSchema,
+  konfigKlucSchema,
+  konfigModuluSchema,
+  miestnostSchema,
+  podmienkaVyskytuSchema,
+  RE_ID_DEFINICIE,
+  RE_KOD_MIESTNOSTI,
+  RE_KONFIG_KLUC,
+  RE_ZNACKA,
+  snimkaCenySchema,
+  uuidSchema,
+  volbaCenySchema,
+  volbaInfoSchema,
+  volbaPriplatkuSchema,
+  volbaVyskySchema,
+  vypocetMiestnostiSchema,
+  znackaSchema,
+  farbaSchema,
+  zdrojVlastnejPraceSchema,
+  poliaVolby,
+  prepisCenySchema,
+  vyskytSchema,
+  vlastnaDlazdicaSchema,
+} from './schemy-konfiguratora'
+
+export { normalizujKonfig, normalizujMiestnost, normalizujVypocet, normalizujVyskyt } from './konfig'
 
 export { kanonicke, naPresnost, PRAVIDLA_CISEL, rovnakeCisla } from './cisla'
 export type { DruhCisla } from './cisla'
@@ -38,6 +68,7 @@ export { aplikujDavku, aplikujOperaciu, rovnake } from './aplikuj'
 export {
   dotknuteEntity,
   KLUC_ROZPOCTU,
+  klucMiestnosti,
   klucModulu,
   klucOperacie,
   klucPolozky,

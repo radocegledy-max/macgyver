@@ -4,7 +4,9 @@ import { vypocitajZakazku, type Rozpocet } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, NB } from '@/lib/kalkulacia/format'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
+import { BEZ_KONFIGURATOROV } from '@/lib/konfigurator/ciel'
 import { citajSubor } from '@/lib/testy/data'
+import { KLASICKA, POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import {
   ADRESA_NAHLADU,
   ADRESA_XLSX,
@@ -19,6 +21,7 @@ import {
   popisRiadku,
   POZNAMKA_PRENESENIA,
   sadzbaVPoli,
+  skokBrzdy,
   suhrnTextov,
   vetaStavuVerzie,
   zmenaPrenesenia,
@@ -228,5 +231,49 @@ describe('DPH zákazky a prenesenie daňovej povinnosti (R21, doteraz na Zhrnut�
     expect(zmenaSadzby(vzor, '')).toMatchObject({ ok: false })
     expect(zmenaSadzby(vzor, '-5')).toEqual({ ok: false, chyba: 'Sadzba DPH musí byť od 0 do 100 %.' })
     expect(zmenaSadzby(vzor, '120')).toEqual({ ok: false, chyba: 'Sadzba DPH musí byť od 0 do 100 %.' })
+  })
+})
+
+describe('skok z Kontroly pred odoslaním v dynamickom konfigurátore (§6.5, cez cielPolozky)', () => {
+  const z = zakazkaSVolbami()
+  const brzda = (r: Rozpocet) => obsahPonuky(r, vypocitajZakazku(r)).brzdy.find((b) => b.kod === 'stavba-praca')!
+  /** rozpočet, v ktorom je prvá položka s problémom generovaný riadok (pôvodná položka má cenu) */
+  const bezPovodnej = { ...z.rozpocet, moduly: z.rozpocet.moduly.map((m) => (m.kod === 'stavba-praca' ? { ...m, polozky: m.polozky.filter((p) => p.id !== POVODNA) } : m)) }
+
+  it('„bez ceny“ pri generovanom riadku → konfigurátor na kroku výskytu, výskyt a pole ceny', () => {
+    const b = brzda(bezPovodnej)
+    expect(t(b.text)).toBe('3 položky bez ceny')
+    const dvere = z.riadok('intDvere')
+    expect(b.polozkaId).toBe(dvere.id)
+    const vyskyt = z.rozpocet.moduly[0]!.konfig!.dlazdice.intDvere!.vyskyty[0]!.id
+    expect(skokBrzdy(bezPovodnej, b, z.konfiguratory)).toEqual({
+      druh: 'vyskyt',
+      ziadost: { druh: 'vyskyt', vyskyt, pole: 'cena' },
+      adresa: '/modul/stavba-praca?krok=3',
+    })
+  })
+
+  it('pôvodná položka → tabuľkový pohľad (ďalšia položka s upozornením od začiatku = táto); iné upozornenie → riadok', () => {
+    const b = brzda(z.rozpocet)
+    expect(b.polozkaId).toBe(POVODNA)
+    expect(skokBrzdy(z.rozpocet, b, z.konfiguratory)).toEqual({
+      druh: 'tabulka',
+      ziadost: { druh: 'upozornenie', odZaciatku: true },
+      adresa: '/modul/stavba-praca?pohlad=tabulka',
+    })
+    expect(skokBrzdy(z.rozpocet, { ...b, ciel: 'polozka', bezCeny: false }, z.konfiguratory)).toEqual({
+      druh: 'tabulka',
+      ziadost: { druh: 'polozka', id: POVODNA, fokus: false },
+      adresa: '/modul/stavba-praca?pohlad=tabulka',
+    })
+  })
+
+  it('klasický konfigurátor, nález bez položky a iné ciele → null (doterajší skok obrazovky Ponuka)', () => {
+    const b = brzda(z.rozpocet)
+    expect(skokBrzdy(z.rozpocet, { ...b, kod: 'podlaha', polozkaId: KLASICKA }, z.konfiguratory)).toBeNull()
+    expect(skokBrzdy(z.rozpocet, { ...b, polozkaId: null }, z.konfiguratory)).toBeNull()
+    expect(skokBrzdy(z.rozpocet, { ...b, ciel: 'splatky' }, z.konfiguratory)).toBeNull()
+    expect(skokBrzdy(z.rozpocet, { ...b, kod: 'nie' }, z.konfiguratory)).toBeNull()
+    expect(skokBrzdy(vzor, brzda(vzor), BEZ_KONFIGURATOROV)).toBeNull()
   })
 })

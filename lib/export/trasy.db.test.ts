@@ -16,6 +16,7 @@ import { importujExcel } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { nacitajPodkladyPonuky } from '@/lib/klient/server'
 import { citajSubor } from '@/lib/testy/data'
+import { novyRozpocet } from '@/lib/testy/tvorba'
 import { zatvorPrehliadac } from './pdf'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -72,7 +73,7 @@ describe('podklady ponuky z databázy', () => {
         icDph: 'SK2020123456',
         logo: { typ: 'image/png', base64: LOGO.toString('base64') },
       })
-      expect(vypocitajZakazku(p?.rozpocet ?? { sadzbaDph: '0', prenesenieDanovejPovinnosti: false, vymery: [], moduly: [] }).dph.zaklad).toBe('66131.21')
+      expect(vypocitajZakazku(p?.rozpocet ?? novyRozpocet({ sadzbaDph: '0' })).dph.zaklad).toBe('66131.21')
     } finally {
       await db().update(nastavenia).set({ firmaNazov: '', firmaIco: '', firmaDic: '', firmaIcDph: '', firmaAdresa: '', firmaLogo: null, firmaLogoTyp: null }).where(eq(nastavenia.id, 1))
     }

@@ -16,6 +16,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 
 import type { KontextBehu, ZaznamCeny } from './beh'
 import { cenaMimoRozsahu, mesiacovSpat, nakupKatalogu, normalizujKod, platnaCena, statistikaHistorie, zdrojZKatalogu } from './ceny'
+import { hlaskaGenerovaneho, kontrolaGenerovanych } from './generovane'
 import { OBDOBIE_HISTORIE_MESIACOV } from './konfiguracia'
 import { kontextModulu, kontextZakazky } from './kontext'
 import { navrhCiela } from './prikaz'
@@ -71,9 +72,14 @@ function cisloZVstupu(x: string | number, druh: keyof typeof PRAVIDLA_CISEL, co:
   return naPresnost(n, druh)
 }
 
-/** Aplikuje operácie na pracovný stav behu a pridá ich do návrhu; chybná dávka → chyba pre model. */
+/**
+ * Aplikuje operácie na pracovný stav behu a pridá ich do návrhu; chybná dávka → chyba pre model. Úprava, odstránenie
+ * ani presun generovaného riadku dynamického konfigurátora sa nenavrhne (mení sa iba voľbou – §5.4).
+ */
 function pouzi(k: KontextBehu, operacie: Operacia[]): Rozpocet {
   if (operacie.length === 0) return k.pracovny
+  const generovany = kontrolaGenerovanych(k.pracovny, operacie)
+  if (generovany) throw new ChybaNastroja(generovany)
   const v = aplikujDavku(k.pracovny, operacie)
   if (!v.ok) throw new ChybaNastroja(v.chyba.dovod)
   k.pracovny = v.rozpocet
@@ -370,7 +376,7 @@ const navrhniPolozky = nastroj({
 const navrhniCenu = nastroj({
   nazov: 'navrhni_cenu',
   popis:
-    'Navrhne nákupnú cenu / MJ položke bez ceny zo záznamu, ktorý vrátil hladaj_v_katalogu alebo historia_podobnych_zakaziek (zdrojId). Cenu nezadávaš – vezme sa zo záznamu. MJ záznamu musí sedieť s MJ položky.',
+    'Navrhne nákupnú cenu / MJ položke bez ceny zo záznamu, ktorý vrátil hladaj_v_katalogu alebo historia_podobnych_zakaziek (zdrojId). Cenu nezadávaš – vezme sa zo záznamu. MJ záznamu musí sedieť s MJ položky. Položke so „zKonfiguratora“ cenu nenavrhuj – určuje ju voľba v konfigurátore.',
   schema: z.strictObject({
     polozkaId: z.string().max(100).describe('Id položky bez ceny.'),
     zdrojId: z.string().max(20).describe('zdrojId záznamu s cenou.'),
@@ -380,6 +386,8 @@ const navrhniCenu = nastroj({
     const z = k.zaznamy.get(zdrojId)
     if (!z) throw new ChybaNastroja(`zdrojId „${zdrojId}“ nevrátil žiadny nástroj v tomto rozhovore – cenu bez zdroja nenavrhuj.`)
     const { m, p } = najdiPolozku(k, polozkaId)
+    // riadok z volieb dynamického konfigurátora: cenu určuje voľba (pole Cena v konfigurátore), nie návrh
+    if (p.konfigKluc !== null) throw new ChybaNastroja(hlaskaGenerovaneho(m.poradie))
     if (p.nakupMj !== null) throw new ChybaNastroja(`Položka „${p.predmet}“ už nákupnú cenu má.`)
     if (p.rezim === 'list') throw new ChybaNastroja(`Položka „${p.predmet}“ je v režime cenník − rabat – nákup sa počíta z cenníka.`)
     const mjPolozky = normalizujMj(p.mj)

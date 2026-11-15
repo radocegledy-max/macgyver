@@ -133,13 +133,17 @@ export const textPoctu = (n: number) => plural(n, 'upozornenie', 'upozornenia', 
 
 export type PolozkaBezCeny = { id: string; predmet: string; mj: string; sekcia: string }
 
-/** Položky modulu, pre ktoré sa hľadá cena (ako na serveri: bez nákupu, nie v režime cenník − rabat), v poradí modulu. */
+/**
+ * Položky modulu, pre ktoré sa hľadá cena (ako na serveri: bez nákupu, nie v režime cenník − rabat), v poradí modulu.
+ * Generovaný riadok dynamického konfigurátora sem nepatrí – jeho cenu určuje voľba (pole Cena v konfigurátore),
+ * návrh ceny by strážca odmietol (docs/KONFIGURATOR-DYNAMICKY.md §5.4).
+ */
 export function polozkyNaNavrhCien(modul: Modul, vysledok: VysledokModulu): PolozkaBezCeny[] {
   const polozky = new Map(modul.polozky.map((p) => [p.id, p]))
   const sekcie = new Map(modul.sekcie.map((s) => [s.id, s.nazov]))
   return vysledok.poradiePoloziek.flatMap((id) => {
     const p = polozky.get(id)
-    if (!p || p.nakupMj !== null || p.rezim === 'list') return []
+    if (!p || p.nakupMj !== null || p.rezim === 'list' || p.konfigKluc !== null) return []
     return [{ id, predmet: p.predmet, mj: p.mj, sekcia: sekcie.get(p.sekciaId) ?? '' }]
   })
 }

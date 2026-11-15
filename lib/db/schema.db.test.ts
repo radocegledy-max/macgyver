@@ -52,6 +52,7 @@ describe('migrácie', () => {
       'dvojfaktor',
       'katalog_cena',
       'katalog_polozka',
+      'konfigurator_definicia',
       'logo_ponuky',
       'merna_jednotka',
       'miestnost',

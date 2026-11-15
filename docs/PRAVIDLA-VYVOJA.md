@@ -9,6 +9,7 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 | `docs/VZHLAD-B.md` | **záväzné zadanie vzhľadu, rámu a výberu položiek** (tmavý bočný panel, záložky sekcií, tabuľka položiek; §6 rozhodnutia pri stavbe) |
 | `docs/dizajn/koncept-3/smer-b.png`, `smer-b.dc.html` | **vybraná predloha vzhľadu** (obrázok a jeho zdroj) |
 | `docs/KONCEPT-3.md` | **záväzné zadanie postupu a funkcií** (sprievodca: Zákazky → Konfigurátory → Výmery → Skladanie → Ponuka); jeho §2, §3 a §4.4 nahrádza VZHLAD-B |
+| `docs/KONFIGURATOR-DYNAMICKY.md`, `docs/dizajn/konfigurator-dynamicky/` | **záväzný návrh dynamického konfigurátora** (konfigurátor s definíciou – dnes 01 Stavba – práca: miestnosti, dlaždice, voľby, generované riadky, Dlaždice a voľby v Správe) a schválená ukážka so snímkami |
 | `docs/dizajn/koncept-3/navrh-sprievodca.dc.html` | schválená predloha postupu a textov (vzhľad nahradil smer B) |
 | `docs/KONCEPT-2.md` | dáta a pravidlá (Správa, cenník, konfigurátor ako výber z cenníka, ponuka a verzie) |
 | `docs/ANALYZA.md` | rozhodnutia, architektúra (rozhranie prekonal Koncept 3) |
@@ -51,14 +52,19 @@ Vždy najnovšia stabilná verzia. Viaceré vyšli po tom, čo si sa učil – A
 app/            layout, globals.css (tokeny Vzhľadu B), pisma (Manrope), not-found, error, (rozpocet)/…, (ucet)/prihlasenie, api
 components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, prvý riadok obsahu, spodná lišta) · zakazky
                 · vyber-konfiguratorov (krok 1)
-                · vymery (krok 2) · modul (krok 3 skladanie a tabuľka) · ponuka (krok 4) · asistent · sprava
-                · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma)
-lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK)
+                · vymery (krok 2) · miestnosti (editor miestností zákazky – krok 2 aj konfigurátor)
+                · modul (krok 3 skladanie a tabuľka; modul/dynamicky = dynamický konfigurátor) · ponuka (krok 4)
+                · asistent · sprava (aj sprava/konfiguratory/definicia – Dlaždice a voľby) · nastavenia · pouzivatelia
+                · ucet · sprievodca · shell (obchod, paleta, téma)
+lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
+                z volieb, miestnosti, ceny, odhady (100 % pokrytie)
 lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z)
 lib/db          schéma Drizzle, dotazy, migrácie
 lib/operacie    Zod schémy operácií + ich aplikovanie (zdieľa klient, server, AI)
 lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov)
-lib/konfigurator sekcie a riadky skladania, skoky na položku
+lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = definícia (zod), zosúladenie, strážca,
+                akcie a pohľad dynamického konfigurátora
+lib/sprava      server actions Správy; definicia/ = čisté úpravy definície pre editor Dlaždíc a volieb
 lib/ai          Claude API, nástroje, prompty
 lib/import      importér Excelu a seed
 lib/export      PDF a XLSX
@@ -72,10 +78,10 @@ public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
 - Výpočty robí výhradne `lib/kalkulacia`. Komponenty, server actions ani AI si nič nepočítajú samy.
 - Každá zmena dát je **operácia** z `lib/operacie` (ručná úprava, Späť, AI návrh aj plán sprievodcu). Na serveri sa ukladá v jednej transakcii s kontrolou verzie riadku a zápisom do AuditLogu (zdroj „ručne“ alebo „AI“).
 - Nákupné ceny, prirážky a zisk sa do náhľadu pre klienta ani do PDF nedostanú: tie sa vykresľujú z objektu, ktorý tieto polia vôbec nemá (zostavuje ho server).
-- Vzhľad je podľa Vzhľadu B a jeho predlohy (`smer-b.png`), texty a postup podľa Konceptu 3: jedna úloha a najviac jedno hlavné tlačidlo na obrazovke, tmavý bočný panel ako jediná navigácia, obsah na `#F6F7FB` v bielych boxoch s rámikom 1 px a polomerom 12 px, tabuľky s hlavičkou a číslami vpravo, jedno písmo (Manrope), akcent `#5B5BF0`, tieň iba pri dialógu, paneli a ponuke, žiadne farby skupín. Prvky ber z `components/ui` (Button, Tabulka, Zalozky, Zaskrtnutie, PoleMnozstva, TichyBlok, HlavickaObrazovky, Dialog, Pole, Rozbalenie, PonukaAkcii …) a rám z `components/ram` (Stranka, SpodnaLista); čo chýba, poskladaj z nich a z tokenov v `app/globals.css` – vlastné farby ani tiene nepíš.
+- Vzhľad je podľa Vzhľadu B a jeho predlohy (`smer-b.png`), texty a postup podľa Konceptu 3: jedna úloha a najviac jedno hlavné tlačidlo na obrazovke, tmavý bočný panel ako jediná navigácia, obsah na `#F6F7FB` v bielych boxoch s rámikom 1 px a polomerom 12 px, tabuľky s hlavičkou a číslami vpravo, jedno písmo (Manrope), akcent `#5B5BF0`, tieň iba pri dialógu, paneli a ponuke, žiadne farby skupín. Prvky ber z `components/ui` (Button, Tabulka, Zalozky, Zaskrtnutie, PoleMnozstva, TichyBlok, HlavickaObrazovky, Dialog – aj `vzhlad="harok"` (na mobile od spodu), Pole, Rozbalenie, PonukaAkcii, Volba (rádio ako čip vo `fieldset`), Prepinac (`role="switch"`), CisloNazivo (číslo, ktoré platí počas písania), useZvyraznenie …) a rám z `components/ram` (Stranka, SpodnaLista); čo chýba, poskladaj z nich a z tokenov v `app/globals.css` – vlastné farby ani tiene nepíš.
 - Názvy v doméne po slovensky bez diakritiky podľa Handoffu (`Polozka`, `Modul`, `prirazka`, `nakupMj`, `rezim`).
 - Prístupnosť: skutočné `button`/`a`/`label`, viditeľný focus, ovládanie klávesnicou, kontrast WCAG 2.2 AA.
-- Pohyb: žiadne nábehy ani animácie čísel; iba prechod farby / rámika do 150 ms a rozbalenie do 200 ms, pri `prefers-reduced-motion` nič.
+- Pohyb: žiadne nábehy ani animácie čísel; iba prechod farby / rámika do 150 ms a rozbalenie do 200 ms, pri `prefers-reduced-motion` nič. Jediná výnimka: tiché zvýraznenie zmeneného čísla alebo riadku plochou `--color-zvyraznenie`, ktorá dozneje do 700 ms (`components/ui/useZvyraznenie`; nie pri prvom vykreslení, na poli, do ktorého sa píše, ani pri `prefers-reduced-motion`) – `docs/VZHLAD-B.md` §6, `docs/KONFIGURATOR-DYNAMICKY.md` §6.2.
 - Interné údaje (náklad, prirážka, zisk) sa ukazujú až po zapnutí „Zobraziť náklad a zisk“ – jedna voľba pre celú aplikáciu (`lib/interne-udaje.ts`, kľúč `macguyver.interne-udaje`).
 - V aplikácii nesmie ostať žiadny odkaz `/_blob/`.
 

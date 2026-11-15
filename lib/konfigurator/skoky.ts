@@ -6,6 +6,8 @@
  * modul spracuje hneď. Žiadosť pre iný modul čaká – konfigurátor toho modulu ju prevezme po otvorení (s oneskorením
  * na prechod dlaždice, ako `jumpTo` v prototype) a volajúci zatiaľ otvorí trasu modulu.
  */
+import type { Rozpocet } from '@/lib/kalkulacia'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 
 export type ZiadostKonfiguratora =
   /**
@@ -24,6 +26,60 @@ export type ZiadostKonfiguratora =
   | { druh: 'pridat'; sekciaId: string }
   /** otvorí panel zostavy v pohľade Konfigurátor (návrat z Výmer zákazky po „Doplniť výmery“) */
   | { druh: 'zostava'; id: string }
+  /**
+   * dynamický konfigurátor: otvorí krok výskytu, rozbalí výskyt a odroluje naň; `pole: 'cena'` = focus do poľa ceny
+   * (doplnenie ceny zo spodnej lišty, z Kontroly pred odoslaním, z palety)
+   */
+  | { druh: 'vyskyt'; vyskyt: string; pole?: 'cena' }
+
+/** Cieľ skoku na položku modulu: výskyt dynamického konfigurátora (generovaný riadok) alebo tabuľka (pôvodná položka). */
+export type CielPolozky =
+  | {
+      druh: 'vyskyt'
+      vyskyt: string
+      dlazdica: string
+      /** krok výskytu (z definície alebo vlastnej práce); null = definícia nie je k dispozícii */
+      krok: string | null
+      /** súčasť, ktorej riadok to je; null = hlavný riadok */
+      sucast: string | null
+      ziadost: ZiadostKonfiguratora
+    }
+  | { druh: 'tabulka'; polozkaId: string; ziadost: ZiadostKonfiguratora }
+
+/**
+ * Kam skočiť na položku `polozkaId` modulu `kodModulu` (čisté – bez obsluhy): generovaný riadok (`konfigKluc`) →
+ * výskyt a jeho krok (krok podľa pripnutej definície z `definicie` alebo vlastnej práce), inak tabuľkový pohľad.
+ * `pole: 'cena'` sa prenesie do žiadosti výskytu (focus do ceny). null = položka v module nie je.
+ */
+export function cielPolozky(
+  rozpocet: Rozpocet,
+  kodModulu: string,
+  polozkaId: string,
+  moznosti: { definicie?: Readonly<Record<string, DefiniciaKonfiguratora>>; pole?: 'cena' } = {},
+): CielPolozky | null {
+  const modul = rozpocet.moduly.find((m) => m.kod === kodModulu)
+  const p = modul?.polozky.find((x) => x.id === polozkaId)
+  if (!modul || !p) return null
+  if (p.konfigKluc === null || !modul.konfig) return { druh: 'tabulka', polozkaId, ziadost: { druh: 'polozka', id: polozkaId, fokus: moznosti.pole === 'cena' } }
+  const i = p.konfigKluc.lastIndexOf(':')
+  const vyskyt = p.konfigKluc.slice(0, i)
+  const cast = p.konfigKluc.slice(i + 1)
+  const dlazdica = Object.keys(modul.konfig.dlazdice)
+    .sort()
+    .find((id) => modul.konfig?.dlazdice[id]?.vyskyty.some((v) => v.id === vyskyt))
+  if (dlazdica === undefined) return { druh: 'tabulka', polozkaId, ziadost: { druh: 'polozka', id: polozkaId, fokus: moznosti.pole === 'cena' } }
+  const definicia = moznosti.definicie?.[modul.konfig.definiciaId]
+  const krokDefinicie = definicia?.kroky.find((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((d) => d.id === dlazdica))?.id
+  const krok = krokDefinicie ?? modul.konfig.vlastneDlazdice.find((v) => v.id === dlazdica)?.krok ?? null
+  return {
+    druh: 'vyskyt',
+    vyskyt,
+    dlazdica,
+    krok,
+    sucast: cast === 'hl' ? null : cast,
+    ziadost: moznosti.pole ? { druh: 'vyskyt', vyskyt, pole: moznosti.pole } : { druh: 'vyskyt', vyskyt },
+  }
+}
 
 type Spracovatel = { kod: string; fn: (ziadost: ZiadostKonfiguratora) => void }
 type Cakajuca = { kod: string; ziadost: ZiadostKonfiguratora }

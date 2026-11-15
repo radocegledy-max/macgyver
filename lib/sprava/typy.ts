@@ -276,7 +276,32 @@ export type SablonaSekcie = {
   zmenene: Zmenene
 }
 
-export type SablonaMiestnosti = { id: string; kod: string; nazov: string; poradie: number; aktivna: boolean; verziaRiadku: number; zmenene: Zmenene }
+/**
+ * Šablóna miestnosti (Správa → Jednotky a miestnosti → Miestnosti): kód a názov, predvolené rozmery v m (null = bez
+ * rozmeru), dvere, okná a značky pre čip v kroku 2 a „v novej zákazke“ (nová prázdna zákazka ju dostane).
+ */
+export type SablonaMiestnosti = {
+  id: string
+  kod: string
+  nazov: string
+  poradie: number
+  aktivna: boolean
+  dlzka: Cislo | null
+  sirka: Cislo | null
+  dvere: number
+  okna: number
+  znacky: string[]
+  vNovejZakazke: boolean
+  verziaRiadku: number
+  zmenene: Zmenene
+}
+
+/** Konštanty výpočtu plôch miestností v Nastaveniach (Správa) s verziou riadku nastavení na súbežnú úpravu. */
+export type VypocetMiestnostiSpravy = {
+  vypocet: { plochaDveri: Cislo; plochaOkna: Cislo; sirkaDveri: Cislo; vyskaDveri: Cislo; vyskaMiestnosti: Cislo }
+  verziaRiadku: number
+  zmenene: Zmenene
+}
 
 export type NastavenieKonfiguratora = {
   kod: string

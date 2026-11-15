@@ -10,6 +10,7 @@ import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
 import { cennikModulu, detailKonfiguratora, nastaveniaKonfiguratorov, zostavyKonfiguratora, zoznamSablonSekcii } from '@/lib/sprava/akcie'
+import { nacitajDefiniciuSpravy } from '@/lib/sprava/akcie-definicie'
 
 const OBRAZOVKA = obrazovkaSpravy('konfiguratory')
 
@@ -27,6 +28,10 @@ async function nacitajZalozku(kod: string, zalozka: ObsahZalozky['zalozka'], adr
       // cenník tohto konfigurátora: stav z adresy, konfigurátor z trasy
       const v = await nacitajObrazovkuCennika(stavZAdresy({ ...adresa, modul: kod }), true, { modul: kod })
       return v.ok ? { ok: true, obsah: { zalozka, cennik: v.data } } : v
+    }
+    case 'dlazdice': {
+      const d = await nacitajDefiniciuSpravy(kod)
+      return d.ok ? { ok: true, obsah: { zalozka, definicia: d.data } } : d
     }
     case 'zostavy': {
       const [z, c] = await Promise.all([zostavyKonfiguratora(kod), cennikModulu(kod)])
@@ -49,8 +54,9 @@ async function nacitajZalozku(kod: string, zalozka: ObsahZalozky['zalozka'], adr
 
 /**
  * Správa · Konfigurátory · jeden konfigurátor (Koncept 3 §4.7, iba Admin): nastavenie v záložkách – Položky a ceny
- * (ten istý cenník ako Položky a ceny, filtrovaný), Zostavy, Kroky, Prirážka a zobrazenie, Texty ponuky. Záložka je
- * v adrese (`?zalozka=polozky|zostavy|kroky|prirazka|texty`, bez nej Položky a ceny); server načíta iba jej údaje.
+ * (ten istý cenník ako Položky a ceny, filtrovaný), Dlaždice a voľby (definícia dynamického konfigurátora,
+ * docs/KONFIGURATOR-DYNAMICKY.md §7), Zostavy, Kroky, Prirážka a zobrazenie, Texty ponuky. Záložka je v adrese
+ * (`?zalozka=polozky|dlazdice|zostavy|kroky|prirazka|texty`, bez nej Položky a ceny); server načíta iba jej údaje.
  * Neznámy kód → 404.
  */
 export default async function NastaveniaKonfiguratoraStranka({ params, searchParams }: PageProps<'/sprava/konfiguratory/[kod]'>) {

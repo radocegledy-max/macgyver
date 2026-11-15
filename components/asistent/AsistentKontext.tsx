@@ -17,6 +17,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
+import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
@@ -155,7 +156,8 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
 export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
   const router = useRouter()
-  const { kod, katalog, skocNaPolozku, nastavPrirazku } = useKonfigurator()
+  const { kod, katalog, nastavPrirazku } = useKonfigurator()
+  const skocNaCiel = useSkokNaCiel()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const rozpocet = useRozpocet((s) => s.rozpocet)
@@ -528,16 +530,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
           setChybaSuvislosti(v.chyba)
           return
         }
-        // sekcia sa otvorí a nový riadok zvýrazní (addHydro, Main:1714–1716)
+        // sekcia sa otvorí a nový riadok zvýrazní (addHydro, Main:1714–1716); v dynamickom konfigurátore je nová
+        // položka pôvodná – skok do tabuľkového pohľadu (`useSkokNaCiel`, §6.5)
         const nova = n.operacie.find((op) => op.typ === 'polozka.pridaj')
-        if (nova?.typ === 'polozka.pridaj') skocNaPolozku(nova.polozka.id, { nova: true })
+        if (nova?.typ === 'polozka.pridaj') skocNaCiel(nova.polozka.id, { nova: true })
       } catch (e) {
         if (!odpojeny.current) setChybaSuvislosti(e instanceof Error && e.message ? e.message : HLASKY.chyba)
       } finally {
         if (!odpojeny.current) setPridava(null)
       }
     },
-    [upravy, obchod, kod, skocNaPolozku],
+    [upravy, obchod, kod, skocNaCiel],
   )
 
   // ------------------------------------------------------------------------------------------------- príkaz
@@ -625,11 +628,12 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       posliPrikaz({ typ: 'chyba', sprava: v.chyba })
       return
     }
-    // pridaná položka: sekcia sa otvorí a riadok zvýrazní (ako „Pridať položku“)
+    // pridaná položka: sekcia sa otvorí a riadok zvýrazní (ako „Pridať položku“); v dynamickom konfigurátore je
+    // pôvodná – skok do tabuľkového pohľadu (`useSkokNaCiel`, §6.5)
     const nova = n?.operacie.find((op) => op.typ === 'polozka.pridaj')
-    if (nova?.typ === 'polozka.pridaj' && nova.modul === kod) skocNaPolozku(nova.polozka.id, { nova: true })
+    if (nova?.typ === 'polozka.pridaj' && nova.modul === kod) skocNaCiel(nova.polozka.id, { nova: true })
     poRozhodnuti()
-  }, [stavPrikazu, obchod, poRozhodnuti, kod, skocNaPolozku])
+  }, [stavPrikazu, obchod, poRozhodnuti, kod, skocNaCiel])
 
   const zamietniPrikaz = useCallback(() => {
     if (stavPrikazu.druh === 'navrh') zamietniNavrhVsade(obchod, stavPrikazu.navrhId)
@@ -643,7 +647,9 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       // pod 768 px panel prekrýva všetko – najprv sa zavrie (Main:1838)
       if (modalny) zavri({ fokus: false })
       if (ciel.druh === 'polozka') {
-        skocNaPolozku(ciel.id)
+        // generovaný riadok → výskyt v konfigurátore (bez ceny do poľa ceny), pôvodná položka dynamického
+        // konfigurátora → tabuľkový pohľad, klasický konfigurátor → riadok skladania (`useSkokNaCiel`)
+        skocNaCiel(ciel.id, obchod.stav().vysledok.moduly[kod]?.polozky[ciel.id]?.bezCeny ? { pole: 'cena' } : {})
         return
       }
       // prirážka konfigurátora je v malom dialógu (interné údaje); platobné podmienky sú v texte ponuky (krok 4)
@@ -652,7 +658,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         nastavPrirazku(true)
       } else router.push(TRASY.ponuka)
     },
-    [modalny, zavri, skocNaPolozku, nastavPrirazku, router],
+    [modalny, zavri, skocNaCiel, obchod, kod, nastavPrirazku, router],
   )
 
   const hodnota = useMemo<HodnotaAsistenta>(

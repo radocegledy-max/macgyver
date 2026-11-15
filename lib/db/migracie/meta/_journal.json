@@ -92,6 +92,13 @@
       "when": 1794608772309,
       "tag": "0012_predvybrane_konfiguratory",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794690352492,
+      "tag": "0013_dynamicky_konfigurator",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, integer, numeric, pgTable, smallint, text } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, integer, jsonb, numeric, pgTable, smallint, text } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
+import { PREDVOLENY_VYPOCET_MIESTNOSTI, type VypocetMiestnostiJson } from './rozpocet.ts'
 import { bytea, podiel, sadzbaDph, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 
 /**
@@ -36,6 +37,8 @@ export const nastavenia = pgTable(
     ponukaPlatnostDni: integer('ponuka_platnost_dni').notNull().default(30),
     /** Cena cenníka staršia než toľko mesiacov sa v konfigurátore označí „stará cena“; `null` = bez upozornenia. */
     staraCenaMesiacov: integer('stara_cena_mesiacov'),
+    /** Konštanty výpočtu plôch miestností (Správa); pri založení zákazky sa skopírujú do verzie. */
+    vypocetMiestnosti: jsonb('vypocet_miestnosti').$type<VypocetMiestnostiJson>().notNull().default(PREDVOLENY_VYPOCET_MIESTNOSTI),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },

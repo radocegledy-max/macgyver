@@ -23,6 +23,8 @@
  *   poznámky, termín dohodou bez textu, žiadne splátky) a v AuditLogu k nemu nie je záznam (ako pri cenníku).
  * - **úvodné zostavy konfigurátorov** (`uvodne-zostavy.ts`) z položiek cenníka vzoru – každá iba raz: ak k jej pevnému
  *   id v AuditLogu už je záznam (vložená, upravená alebo zmazaná), nevloží sa znova; chýbajúca položka sa vynechá.
+ * - **dynamický konfigurátor 01** (`definicie-seed.ts`): definícia (revízia 1, iba ak 01 nemá žiadnu), 16 položiek
+ *   cenníka s cenou „príklad“, značky a rozmery šablón miestností, 7 miestností vzoru (iba ak vzor nemá žiadnu).
  *
  * Všetko v jednej transakcii so zámkom; každý zápis ide do AuditLogu so zdrojom `system` a operáciou
  * `sprava.naplnenie`.
@@ -38,6 +40,7 @@ import type { Termin } from '@/lib/kalkulacia'
 import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { rozpocetZRiadkov } from './prevod'
+import { naplnDefinicie, popisDefinicii, type VysledokDefinicii } from './definicie-seed'
 import { naplnUvodneZostavy } from './uvodne-zostavy'
 import { nacitajRiadkyVerzii } from './riadky'
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from './zakazky'
@@ -82,6 +85,8 @@ export type VysledokNaplnenia = {
   predvoleneTexty: { moduly: number } & Record<PoleTextov, number>
   /** vložené úvodné zostavy a ich položky, ktoré cenník nemá */
   zostavy: { nove: number; vynechanePolozky: number }
+  /** dynamický konfigurátor 01: definícia, nové položky cenníka, šablóny miestností, miestnosti vzoru (definicie-seed.ts) */
+  definicie: VysledokDefinicii
 }
 
 /** Polia predvolených textov konfigurátora (názvy ako v AuditLogu) a kľúče vo výsledku. */
@@ -140,10 +145,11 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
       nastaveniaModulov: 0,
       predvoleneTexty: { moduly: 0, poznamky: 0, terminy: 0, platby: 0 },
       zostavy: { nove: 0, vynechanePolozky: 0 },
+      definicie: { definicia: false, novePolozky: 0, chybajucePolozky: [], sablonyMiestnosti: { nove: 0, doplnene: 0 }, miestnostiVzoru: 0 },
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
-    const vzor = verzia ? rozpocetZRiadkov(verzia, (await nacitajRiadkyVerzii(tx, [verzia.id])).get(verzia.id) ?? { moduly: [], sekcie: [], polozky: [], vymery: [] }) : null
+    const vzor = verzia ? rozpocetZRiadkov(verzia, (await nacitajRiadkyVerzii(tx, [verzia.id])).get(verzia.id) ?? { moduly: [], sekcie: [], polozky: [], vymery: [], miestnosti: [] }) : null
     vysledok.vzor = vzor !== null
 
     if (verzia && vzor) {
@@ -155,6 +161,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
     await naplnNastaveniaModulov(tx, vzor, vysledok, audit, zaznam, ktoId)
     if (vzor) await naplnPredvoleneTexty(tx, vzor, vysledok, audit, zaznam, ktoId)
     if (vzor) vysledok.zostavy = await naplnUvodneZostavy(tx, audit, zaznam, ktoId)
+    vysledok.definicie = await naplnDefinicie(tx, audit, zaznam, ktoId)
     await zapisAudit(tx, audit)
     return vysledok
   })
@@ -464,7 +471,10 @@ export function popisNaplnenia(v: VysledokNaplnenia): string[] {
   if (t.moduly > 0) riadky.push(`predvolené texty konfigurátorov: ${t.moduly} (poznámky ${t.poznamky}, termín ${t.terminy}, splátky ${t.platby})`)
   if (v.zostavy.nove > 0) riadky.push(`úvodné zostavy konfigurátorov: ${v.zostavy.nove}`)
   if (v.zostavy.vynechanePolozky > 0) riadky.push(`položky úvodných zostáv, ktoré cenník nemá (vynechané): ${v.zostavy.vynechanePolozky}`)
-  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly + v.zostavy.nove
+  riadky.push(...popisDefinicii(v.definicie))
+  const d = v.definicie
+  const definicie = Number(d.definicia) + d.sablonyMiestnosti.nove + d.sablonyMiestnosti.doplnene + d.miestnostiVzoru + d.chybajucePolozky.length
+  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly + v.zostavy.nove + definicie
   if (doplnene === 0) riadky.push('Nič nebolo treba doplniť.')
   return riadky
 }

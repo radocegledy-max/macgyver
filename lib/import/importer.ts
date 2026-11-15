@@ -14,6 +14,7 @@ import { txt } from './texty'
 import type { MoznostiImportu, PrehladHarku, ProblemImportu, VysledokImportu, ZdrojPolozky } from './typy'
 import type { Zosit } from './zosit'
 import { nacitajZositExcel, surova } from './zosit'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 
 const PREDVOLENA_PRIRAZKA = '0.2'
 const PREDVOLENA_SADZBA_DPH = '0.23'
@@ -94,7 +95,14 @@ export function importujZosit(zosit: Zosit, moznosti: MoznostiImportu = {}): Vys
   }
 
   return {
-    rozpocet: { sadzbaDph, prenesenieDanovejPovinnosti: false, vymery: [], moduly },
+    rozpocet: {
+      sadzbaDph,
+      prenesenieDanovejPovinnosti: false,
+      vymery: [],
+      miestnosti: [],
+      vypocetMiestnosti: { ...VYCHODZI_VYPOCET_MIESTNOSTI },
+      moduly,
+    },
     problemy,
     zdroj,
     prehlad,

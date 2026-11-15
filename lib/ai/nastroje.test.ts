@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { polozka } from '@/lib/testy/data'
+import { POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { novyKontextBehu, type DataAi } from './beh'
@@ -142,5 +143,33 @@ describe('nástroje modelu', () => {
     expect(vysledok.vysledky).toEqual([expect.objectContaining({ zdrojId: 'K1', kodProduktu: '523118', popis: 'Nerez, leštený', nakupMj: '149.9' })])
     const h = await spusti('historia_podobnych_zakaziek', { predmet: 'BATÉRIA BLANCO AMBIS', mj: 'ks', kodProduktu: '523118' }, k)
     expect((h.vysledok.ceny as { predmet: string; rovnakyKodProduktu?: boolean }[])[0]).toMatchObject({ predmet: 'Drezová batéria nerez', rovnakyKodProduktu: true })
+  })
+})
+
+describe('generované riadky dynamického konfigurátora (§5.4)', () => {
+  const z = zakazkaSVolbami()
+  const kontext01 = () => novyKontextBehu({ rozpocet: z.rozpocet, modulKod: 'stavba-praca', data, dnes: '2026-11-11', noveId: () => `id-${++n}` })
+
+  it('navrhni_cenu odmietne generovaný riadok zrozumiteľnou vetou a nič nenavrhne; pôvodná položka cenu dostane', async () => {
+    const k = kontext01()
+    await spusti('historia_podobnych_zakaziek', { predmet: 'Montáž kovania', mj: 'ks' }, k)
+    const kovanie = z.riadok('intDvere', 'kov')
+    expect(kovanie.nakupMj).toBeNull()
+    await expect(spusti('navrhni_cenu', { polozkaId: kovanie.id, zdrojId: 'H1' }, k)).rejects.toThrow(
+      new ChybaNastroja('Riadok vzniká z voľby konfigurátora 01 – navrhnite zmenu voľby v konfigurátore.'),
+    )
+    expect(k.operacie).toEqual([])
+    await spusti('navrhni_cenu', { polozkaId: POVODNA, zdrojId: 'H1' }, k)
+    expect(k.operacie).toEqual([{ typ: 'polozka.uprav', modul: 'stavba-praca', id: POVODNA, zmeny: { nakupMj: '13' } }])
+  })
+
+  it('citaj_zakazku označí generované riadky; navrhni_polozky pridáva ručné položky (bez konfigKluc)', async () => {
+    const k = kontext01()
+    const { vysledok } = await spusti('citaj_zakazku', { modul: 'stavba-praca' }, k)
+    const polozky = (vysledok.modul as { polozky: { id: string; zKonfiguratora?: true }[] }).polozky
+    expect(polozky.find((p) => p.id === z.riadok('dlazba').id)?.zKonfiguratora).toBe(true)
+    expect(polozky.find((p) => p.id === POVODNA)).not.toHaveProperty('zKonfiguratora')
+    await spusti('navrhni_polozky', { modul: 'stavba-praca', novaSekcia: 'Práce búracie', polozky: [{ predmet: 'Vybúranie kúta' }], dovod: 'test' }, k)
+    expect(k.operacie).toEqual([expect.objectContaining({ typ: 'polozka.pridaj', polozka: expect.objectContaining({ konfigKluc: null }) })])
   })
 })

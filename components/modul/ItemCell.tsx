@@ -1,5 +1,6 @@
 'use client'
 
+import { HODNOTA_BUNKY } from '@/lib/konfigurator/riadok'
 import { Pole } from './Pole'
 
 export type ItemCellProps = {
@@ -36,5 +37,18 @@ export function ItemCell({ kluc, riadok, stlpec, hodnota, popis, className, read
       onPotvrd={onPotvrd}
       className={className}
     />
+  )
+}
+
+/**
+ * Hodnota bunky generovaného riadku dynamického konfigurátora: rovnaké miesto, písmo a zarovnanie ako pole bunky, ale
+ * iba text – nie je to pole (mení ho voľba v konfigurátore), klávesnica mriežky ho preskočí. Popis (napr. „Množstvo
+ * (m²)“) dáva obal riadku ako pri poli.
+ */
+export function HodnotaBunky({ hodnota, placeholder = '—' }: { hodnota: string; placeholder?: string }) {
+  return (
+    <span data-bunka="generovana" className={HODNOTA_BUNKY}>
+      {hodnota || placeholder}
+    </span>
   )
 }

@@ -6,6 +6,7 @@ import type { Modul, Rozpocet } from '@/lib/kalkulacia'
 import { NB, vypocitajZakazku } from '@/lib/kalkulacia'
 import type { Operacia } from '@/lib/operacie'
 import { cielovaPrirazka, doplnCenu, dotknuteEntity, novaPolozka, pridajPolozku, rozdielDavky, upravModul } from '@/lib/operacie'
+import { POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { odoberajPamat, pamatAsistenta, zmenPamat } from './pamat'
@@ -202,6 +203,14 @@ describe('návrhy cien (Main:1831–1834) a duchový riadok', () => {
     ])
     const sCennikom = { ...m, polozky: m.polozky.map((p) => (p.id === r(28) ? { ...p, rezim: 'list' as const } : p)) }
     expect(polozkyNaNavrhCien(sCennikom, v).map((p) => p.id)).toEqual([r(39), r(40), r(41)])
+  })
+
+  it('generovaný riadok dynamického konfigurátora cenu nehľadá (určuje ju voľba); pôvodná položka áno', () => {
+    const z = zakazkaSVolbami()
+    const stavba = z.rozpocet.moduly[0]!
+    const vysledok = vypocitajZakazku(z.rozpocet).moduly['stavba-praca']!
+    expect(vysledok.bezCeny).toBe(4)
+    expect(polozkyNaNavrhCien(stavba, vysledok).map((p) => [p.id, p.sekcia])).toEqual([[POVODNA, 'Práce búracie']])
   })
 
   it('návrh z obchodu s cenou a zdrojom; bez zdroja vecná veta; hľadá sa; bez práva; zamietnutá sa nezobrazí', () => {

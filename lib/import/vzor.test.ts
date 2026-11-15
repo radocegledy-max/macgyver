@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { citajSubor, polozka, rozpocetZMapovania, upravModul, upravPolozku, zlateSucty } from '@/lib/testy/data'
+import { novyRozpocet } from '@/lib/testy/tvorba'
 import { bezHarkov, zositTestu } from '@/lib/testy/zosit'
 
 import { importujExcel, importujZosit } from './importer'
@@ -113,7 +114,7 @@ describe('importér – zošit inej štruktúry', () => {
     expect(bezZhrnutia.problemy.find((p) => p.kod === 'sadzbaDph')).toMatchObject({ harok: null, bunka: 'H3' })
     expect(bezZhrnutia.rozpocet.moduly.find((m) => m.kod === 'podlaha')?.prirazka).toBe('0.3')
     const zla = importujZosit(zositTestu({ Zhrnutie: { bunky: { H3: 23 } } }), { konfiguracia: [] })
-    expect(zla.rozpocet).toEqual({ sadzbaDph: '0.23', prenesenieDanovejPovinnosti: false, vymery: [], moduly: [] })
+    expect(zla.rozpocet).toEqual(novyRozpocet({ sadzbaDph: '0.23' }))
     expect(zla.problemy.map((p) => `${p.harok} ${p.kod}`)).toEqual(['Zhrnutie sadzbaDph'])
   })
 

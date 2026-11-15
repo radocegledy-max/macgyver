@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, upracZakazky, zalozZakazku } from './priprava/k4'
 import { konfigurator, nadpisKroku, otvorPonukuKroku, otvorSkladanie, zalozkySekcii } from './priprava/k4-skladanie'
+import { otvorTabulku as otvorTabulkuModulu, riadokTabulky, zalozVzorSVolbami } from './priprava/k7-integracie'
 import { rozpocetZakazky } from './priprava/plan'
 
 /**
@@ -134,4 +135,28 @@ test('sekcie v tabuľke: Pridať sekciu (pole názvu), premenovať a odstrániť
   await page.getByRole('menu', { name: 'Ďalšie akcie – Práce dodatočné' }).getByRole('menuitem', { name: 'Odstrániť sekciu' }).click()
   await expect(premenovana).toHaveCount(0)
   await cakajNaUlozenie(page)
+})
+
+test('dynamický konfigurátor: v sekcii z kroku „Pridať položku“ pridá pôvodnú položku, ktorá sa upravuje ako doteraz', async ({ page }, testInfo) => {
+  const id = await zalozVzorSVolbami(nazovZakazky(ZAKLAD, testInfo))
+  await otvorZakazku(page, id)
+  await otvorTabulkuModulu(page)
+  const burace = sekcia(page, 'Práce búracie')
+  // sekcia s generovanými riadkami nemá ⋯ (premenovanie by rozdelilo riadky kroku)
+  await expect(burace.getByRole('button', { name: /^Ďalšie akcie/ })).toHaveCount(0)
+  await burace.getByRole('button', { name: 'Pridať položku' }).click()
+  const nazov = page.getByRole('textbox', { name: 'Položka', exact: true })
+  await expect(nazov).toBeFocused()
+  await nazov.fill('Vybúranie kúta')
+  await page.keyboard.press('Tab')
+  const nova = riadokTabulky(page, 'Vybúranie kúta', false)
+  await expect(nova).toHaveCount(1)
+  await expect(nova.getByText('z konfigurátora', { exact: true })).toHaveCount(0)
+  const mnozstvo = nova.getByRole('textbox', { name: 'Množstvo – Vybúranie kúta' })
+  await mnozstvo.click()
+  await mnozstvo.fill('2')
+  await page.keyboard.press('Enter')
+  await cakajNaUlozenie(page)
+  const p = (await rozpocetZakazky(id)).moduly.find((m) => m.kod === 'stavba-praca')?.polozky.find((x) => x.predmet === 'Vybúranie kúta')
+  expect(p).toMatchObject({ konfigKluc: null, mnozstvo: '2' })
 })

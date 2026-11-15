@@ -7,10 +7,11 @@
  * - `inverzne` sú operácie, ktoré dávku presne vrátia (aj poradie položiek v poli).
  * - Operácia, ktorá nič nemení, vráti ten istý objekt rozpočtu.
  */
-import type { Modul, Polozka, Rozpocet, Vymera } from '@/lib/kalkulacia'
+import type { Miestnost, Modul, Polozka, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { plural, vyhodnotVymery, zavislostiVyrazu } from '@/lib/kalkulacia'
 
 import { kanonicke, kanonickeN } from './cisla'
+import { normalizujKonfig, normalizujMiestnost } from './konfig'
 import { bez, nahrad, predchodca, umiestni, vloz, zoradene } from './poradie'
 import { TYPY_OPERACII } from './schemy'
 import type { KodChybyOperacie, NovaPolozka, Operacia, OperaciaTypu, TypOperacie, VysledokAplikovania } from './typy'
@@ -82,6 +83,7 @@ function polozkaZ(p: NovaPolozka, sekciaId: string, poradie: number): Polozka {
     zapocitana: p.zapocitana,
     udaje: { ...p.udaje },
     katalogPolozkaId: p.katalogPolozkaId,
+    konfigKluc: p.konfigKluc,
   }
 }
 
@@ -117,6 +119,11 @@ function indexPolozky(m: Modul, id: string): number {
 function indexSekcie(m: Modul, id: string): number {
   const i = m.sekcie.findIndex((s) => s.id === id)
   return i >= 0 ? i : zlyhaj('neexistuje', `Sekcia „${id}“ v module „${m.kod}“ neexistuje.`)
+}
+
+function indexMiestnosti(r: Rozpocet, kod: string): number {
+  const i = r.miestnosti.findIndex((m) => m.kod === kod)
+  return i >= 0 ? i : zlyhaj('neexistuje', `Miestnosť „${kod}“ neexistuje.`)
 }
 
 function indexVymery(r: Rozpocet, kod: string): number {
@@ -336,6 +343,50 @@ function vymeraOdstran(r: Rozpocet, op: OperaciaTypu<'vymera.odstran'>): Krok {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Miestnosti a voľby konfigurátora
+// ---------------------------------------------------------------------------------------------------------------
+
+function miestnostPridaj(r: Rozpocet, op: OperaciaTypu<'miestnost.pridaj'>): Krok {
+  const { kod } = op.miestnost
+  if (r.miestnosti.some((m) => m.kod === kod)) zlyhaj('duplicita', `Miestnosť s kódom „${kod}“ už existuje.`)
+  const u = umiestni(zoradene(r.miestnosti, () => true), (m) => m.kod, op.za, op.poradie, () => r.miestnosti.length)
+  if ('chyba' in u) chybaUmiestnenia(u.chyba, op.poradie, 'Miestnosť', 'medzi miestnosťami zákazky')
+  const nova = normalizujMiestnost({ ...op.miestnost, poradie: u.poradie })
+  return { rozpocet: { ...r, miestnosti: vloz(r.miestnosti, u.index, nova) }, inverzne: [{ typ: 'miestnost.odstran', kod }] }
+}
+
+function miestnostUprav(r: Rozpocet, op: OperaciaTypu<'miestnost.uprav'>): Krok {
+  const mi = indexMiestnosti(r, op.kod)
+  const m = r.miestnosti[mi] as Miestnost
+  const zmeny = normalizuj(op.zmeny, ['dlzka', 'sirka', 'vyska']) as Partial<Miestnost>
+  if (zmeny.znacky) zmeny.znacky = [...zmeny.znacky]
+  const { stare, zmena } = stareHodnoty(m, zmeny)
+  const inverzne: Operacia[] = Object.keys(stare).length > 0 ? [{ typ: 'miestnost.uprav', kod: m.kod, zmeny: stare }] : []
+  if (!zmena) return { rozpocet: r, inverzne }
+  return { rozpocet: { ...r, miestnosti: nahrad(r.miestnosti, mi, { ...m, ...zmeny }) }, inverzne }
+}
+
+function miestnostOdstran(r: Rozpocet, op: OperaciaTypu<'miestnost.odstran'>): Krok {
+  const mi = indexMiestnosti(r, op.kod)
+  const m = r.miestnosti[mi] as Miestnost
+  const za = predchodca(zoradene(r.miestnosti, () => true), (x) => x.kod, m.kod)
+  const { poradie, ...miestnost } = m
+  return {
+    rozpocet: { ...r, miestnosti: bez(r.miestnosti, mi) },
+    inverzne: [{ typ: 'miestnost.pridaj', miestnost, za, poradie }],
+  }
+}
+
+function konfigNastav(r: Rozpocet, op: OperaciaTypu<'konfig.nastav'>): Krok {
+  const mi = indexModulu(r, op.modul)
+  const m = r.moduly[mi] as Modul
+  const konfig = op.konfig && normalizujKonfig(op.konfig)
+  const inverzne: Operacia[] = [{ typ: 'konfig.nastav', modul: m.kod, konfig: m.konfig }]
+  if (rovnake(m.konfig, konfig)) return { rozpocet: r, inverzne }
+  return { rozpocet: sModulom(r, mi, { ...m, konfig }), inverzne }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Modul a rozpočet
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -389,6 +440,14 @@ function aplikujJednu(r: Rozpocet, op: Operacia): Krok {
       return modulUprav(r, op)
     case 'rozpocet.uprav':
       return rozpocetUprav(r, op)
+    case 'miestnost.pridaj':
+      return miestnostPridaj(r, op)
+    case 'miestnost.uprav':
+      return miestnostUprav(r, op)
+    case 'miestnost.odstran':
+      return miestnostOdstran(r, op)
+    case 'konfig.nastav':
+      return konfigNastav(r, op)
   }
 }
 

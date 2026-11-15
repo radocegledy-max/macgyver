@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { polozka, upravPolozku } from '@/lib/testy/data'
+import { POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { citliveRetazce, kontextModulu, maskujPoziadavku, maskujText, textKontextu, udajePreModel, ZASTUPNY_TEXT } from './kontext'
@@ -90,5 +91,30 @@ describe('kontext pre model a súkromie', () => {
     expect(text).not.toContain('Novák')
     expect(text).not.toContain('dodavatel')
     expect(udajePreModel({ predmet: 'X', vykres: '', udaje: { cislo: '5', dodavatel: 'Majer' } })).toBeUndefined()
+  })
+})
+
+describe('dynamický konfigurátor v kontexte (§5.4)', () => {
+  it('generovaný riadok má zKonfiguratora: true, ručný nie; kľúč voľby, poznámky ani výskyty do kontextu nejdú', () => {
+    const z = zakazkaSVolbami()
+    const dlazba = z.riadok('dlazba')
+    const r = {
+      ...z.rozpocet,
+      moduly: z.rozpocet.moduly.map((m) => ({
+        ...m,
+        polozky: m.polozky.map((p) => (p.id === dlazba.id ? { ...p, poznamka: 'pre p. Nováka', internaPoznamka: 'zavolať Novákovej' } : p)),
+      })),
+    }
+    const k = kontextModulu(r, 'stavba-praca')!
+    expect(k.polozky).toHaveLength(32)
+    expect(k.polozky.filter((p) => p.zKonfiguratora === true)).toHaveLength(31)
+    expect(k.polozky.find((p) => p.id === dlazba.id)).toMatchObject({ predmet: dlazba.predmet, zKonfiguratora: true })
+    expect(k.polozky.find((p) => p.id === POVODNA)).not.toHaveProperty('zKonfiguratora')
+    const text = textKontextu(r, 'stavba-praca')
+    expect(text).not.toContain('Novák')
+    expect(text).not.toContain('konfigKluc')
+    expect(text).not.toContain(dlazba.konfigKluc!)
+    // klasický modul bez zmeny
+    expect(kontextModulu(r, 'podlaha')!.polozky[0]).not.toHaveProperty('zKonfiguratora')
   })
 })

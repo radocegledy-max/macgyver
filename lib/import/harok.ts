@@ -97,6 +97,7 @@ export function prazdnyModulHarku(konfig: KonfiguraciaHarku, predvolenaPrirazka:
     poznamky: [],
     termin: { rezim: 'dohoda', od: null, do: null, text: '' },
     platby: [],
+    konfig: null,
   }
 }
 
@@ -542,6 +543,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
       zapocitana: !p.mimoSuctu,
       udaje: p.udaje,
       katalogPolozkaId: null,
+      konfigKluc: null,
     }
   })
 
@@ -564,6 +566,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
     sekcie: sekcieModulu,
     polozky,
     ...texty,
+    konfig: null,
   }
 
   // 10) kontrola riadkov a súčtu hárku proti uloženým hodnotám Excelu

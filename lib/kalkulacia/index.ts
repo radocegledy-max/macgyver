@@ -13,7 +13,7 @@ export type { UzolVyrazu, VysledokRozboru, VysledokTokenizacie, VysledokVyrazu }
 export { vypocitajPolozku } from './polozka'
 export type { KontextPolozky } from './polozka'
 
-export { vypocitajModul } from './modul'
+export { sucetRiadkov, vypocitajModul } from './modul'
 export type { KontextModulu } from './modul'
 
 export { vypocitajZakazku } from './zakazka'

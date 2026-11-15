@@ -429,3 +429,30 @@ sa iba rozhranie (`docs/VZHLAD-B.md` §4.7 a §6).
   (`components/ui/Zalozky`, ručná aktivácia), vybraná v adrese `?zalozka=miestnosti` (bez parametra Merné jednotky).
 - **Zoznam konfigurátorov** (`components/sprava/konfiguratory/SpravaKonfiguratorov.tsx`): tabuľka, celý riadok
   otvorí nastavenie, ⋯ skočí na záložku (`adresaZalozky` v `components/sprava/konfiguratory/zalozky.ts`).
+
+## Kolo k7 – dynamický konfigurátor (vetva `k7`, 15. 11. 2026)
+
+Záväzný návrh je `docs/KONFIGURATOR-DYNAMICKY.md` (§7 Správa). Nové akcie sú v nových súboroch, `lib/sprava/akcie.ts`
+sa nemenil.
+
+- **Dlaždice a voľby** (`lib/sprava/akcie-definicie.ts` → `lib/data/sprava/definicie.ts`, iba Admin – `zapisSpravy`,
+  `citanieAdmina`):
+  - `nacitajDefiniciuSpravy(kod)` – definícia, revízia, počet zákaziek na revízii, položky a ceny cenníka definície,
+    MJ, sekcie;
+  - `ulozDefiniciu(kod, dokument, ocakavanaVerzia?)` – zod + `overDefiniciu` (klient aj server), na serveri existencia
+    položiek cenníka a MJ; zamykanie `nastavenie_modulu.verzia_riadku`; **copy-on-write**: revíziu, ktorú používa
+    zákazka, nemení – vznikne `revizia + 1` a ukazovateľ sa presunie; audit po častiach definície;
+  - `polozkyPreDefiniciu(kod, ids)` – názvy a ceny vybraných položiek cenníka (výber položky pri voľbe);
+  - `ulozVolbuDoSpravy(vstup)` (`lib/konfigurator/dynamicky/ulozenie.ts`: `cena` | `volba` | `dlazdica`) – v jednej
+    transakcii cena do cenníka (`zdroj: 'zakazka'`), pri voľbe bez položky nová položka cenníka, voľba alebo práca do
+    aktívnej definície; zákazka sa nemení. Rozhranie: `components/sprava/konfiguratory/definicia/UlozitDoSpravy.tsx`
+    (slot `ulozitDoSpravy` dynamického konfigurátora, zapojený v `components/modul/KonfiguratorModulu.tsx`).
+  - Čisté úpravy definície pre editor: `lib/sprava/definicia/upravy.ts` (aj `prepniSkrytie` – voliteľné
+    `Dlazdica.skryta`: nová zákazka skrytú dlaždicu neponúkne, zákazka so zapnutou si ju nechá), náhľady cez engine
+    `nahlad.ts`, ľudské hlášky overenia `chyby.ts`, šablóna názvu `sablona.ts`, podmienky `podmienky.ts`.
+- **Šablóna miestností a výpočet plôch** (`lib/sprava/akcie-miestnosti.ts` → `lib/data/sprava/ciselniky.ts`,
+  `vypocet-miestnosti.ts`): `sablonaMiestnostiSpravy`, `zalozMiestnostSablony`, `upravMiestnostSablony` (rozmery,
+  dvere, okná, značky, „v novej zákazke“), `vypocetMiestnosti` / `ulozVypocetMiestnosti` (Admin zapisuje, Rozpočtár
+  číta), `sablonaMiestnostiZakazky` (čipy kroku 2 – aktívne šablóny s názvom).
+- **História zmien** opisuje aj časti definície („Dlaždica – parametre a voľby“), voľby a miestnosti zákazky
+  (`lib/data/sprava/historia.ts`, `components/sprava/historia/popisy.ts`).

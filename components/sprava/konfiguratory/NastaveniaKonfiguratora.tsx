@@ -21,7 +21,9 @@ import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { upravNastavenieKonfiguratora, zoradKonfiguratory } from '@/lib/sprava/akcie'
 import type { BeznaVymera, DetailKonfiguratora, NastavenieKonfiguratora, PolozkaKonfiguratora, SablonaSekcie, Zostava } from '@/lib/sprava/typy'
 import { zmenyKonfiguratoraSchema, type VstupZmienKonfiguratora } from '@/lib/sprava/vstupy'
+import type { DataDefinicieSpravy } from '@/lib/data/sprava/definicie'
 import type { DataObrazovkyCennika } from '../cennik/nacitanie'
+import { DlazdiceAVolby } from './definicia/DlazdiceAVolby'
 import { useStavZoServera } from '../useStavZoServera'
 import { CISELNE_POLIA_PRIRAZKY, poliaPrirazky, poradiePoPosune, poradieVSkupine, zmenenePolia, type PoliaPrirazky } from './formular'
 import { PredvoleneTexty } from './PredvoleneTexty'
@@ -32,6 +34,7 @@ import { PataFormulara } from '@/components/ui/PataFormulara'
 /** Údaje vybranej záložky – server načíta iba tie (ostatné pri prepnutí). */
 export type ObsahZalozky =
   | { zalozka: 'polozky'; cennik: DataObrazovkyCennika }
+  | { zalozka: 'dlazdice'; definicia: DataDefinicieSpravy }
   | { zalozka: 'zostavy'; zostavy: Zostava[]; bezneVymery: BeznaVymera[]; cennik: PolozkaKonfiguratora[] }
   | { zalozka: 'kroky'; sablony: SablonaSekcie[] }
   | { zalozka: 'prirazka'; vsetky: NastavenieKonfiguratora[] }
@@ -48,7 +51,7 @@ export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: t
 /**
  * Správa → Konfigurátory → jeden konfigurátor (Vzhľad B §4.7, iba Admin): prvý riadok „‹ Konfigurátory“ a susedné
  * konfigurátory, nadpis (číslo a názov), záložky ako v skladaní (podčiarknutá aktívna) – Položky a ceny (ten istý
- * zoznam a panel ako Položky a ceny), Zostavy (tabuľka v boxe a panel zostavy), Kroky (sekcie – pridať, premenovať,
+ * zoznam a panel ako Položky a ceny), Dlaždice a voľby (editor definície dynamického konfigurátora), Zostavy (tabuľka v boxe a panel zostavy), Kroky (sekcie – pridať, premenovať,
  * poradie), Prirážka a zobrazenie (formulár v boxe, vedľa poradie dlaždice v kroku 1), Texty ponuky (poznámky,
  * termín, platby v jednom boxe). Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera.
  * Verzia riadku nastavenia je spoločná (súbežná úprava).
@@ -125,6 +128,8 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
               ),
             }}
           />
+        ) : obsah.zalozka === 'dlazdice' ? (
+          <DlazdiceAVolby data={obsah.definicia} nazovModulu={n.nazov} />
         ) : obsah.zalozka === 'zostavy' ? (
           <ZostavyKonfiguratora modulKod={n.kod} nazovModulu={n.nazov} zostavy={obsah.zostavy} bezneVymery={obsah.bezneVymery} cennik={obsah.cennik} />
         ) : obsah.zalozka === 'kroky' ? (

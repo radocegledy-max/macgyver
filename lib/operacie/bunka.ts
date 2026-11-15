@@ -320,6 +320,7 @@ export function novaPolozka(id: string, zmeny: Partial<Omit<NovaPolozka, 'id'>> 
     zapocitana: true,
     udaje: {},
     katalogPolozkaId: null,
+    konfigKluc: null,
     ...zmeny,
   }
 }
