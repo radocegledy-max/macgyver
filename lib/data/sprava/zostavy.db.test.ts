@@ -64,18 +64,58 @@ describe('zoznam a bežné výmery', () => {
     expect(laminat).toMatchObject({ nazov: 'Podlaha laminátová HOME Classic, klik sys.', mj: 'm2', sekcia: 'Materiál', aktivna: true, modulKod: MODUL })
     expect(laminat.pravidlo).toEqual({ druh: 'vymera', kod: 'podlaha_laminat', koeficient: '1.1' })
     expect(v.bezneVymery.slice(0, 2)).toEqual([
-      { kod: 'steny', nazov: 'Plocha stien', mj: 'm2', vyraz: null },
-      { kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2', vyraz: null },
+      { kod: 'steny', nazov: 'Plocha stien', mj: 'm2', vyraz: null, moduly: ['stavba-praca'] },
+      { kod: 'stropy', nazov: 'Plocha stropov', mj: 'm2', vyraz: null, moduly: ['stavba-praca'] },
     ])
     expect(v.bezneVymery.map((b) => b.kod)).toEqual(expect.arrayContaining(['podlahy_spolu', 'malba_biela', 'dlazba']))
     // odvodené výmery vzoru nesú výraz – krok 2 ich nedá ako pole, vzniknú samy
     expect(v.bezneVymery.find((b) => b.kod === 'malba_biela')?.vyraz).toBe('steny + stropy - malba_zelena')
+    // konfigurátory, ktoré výmeru potrebujú: laminát aj zostava Podlahy, ostatné iba cenník a zostavy 01
+    expect(v.bezneVymery.find((b) => b.kod === 'podlaha_laminat')?.moduly).toEqual(['podlaha', 'stavba-praca'])
+    expect(v.bezneVymery.filter((b) => b.kod !== 'podlaha_laminat').every((b) => b.moduly?.join() === 'stavba-praca')).toBe(true)
     ako('rozpoctar')
     expect(ok(await zostavyKonfiguratora(MODUL, { ibaAktivne: true })).zostavy).toHaveLength(1)
     ako('citatel')
     expect(await zostavyKonfiguratora(MODUL)).toMatchObject({ ok: false, dovod: 'pristup' })
     ako('admin')
     expect(await zostavyKonfiguratora('neznamy')).toMatchObject({ ok: false, dovod: 'neexistuje' })
+  })
+})
+
+describe('konfigurátory, ktoré bežnú výmeru potrebujú (krok 2)', () => {
+  const laminat = async () => ok(await zostavyKonfiguratora(MODUL)).bezneVymery.find((b) => b.kod === 'podlaha_laminat')?.moduly
+  const kodVazby = 'k8_obvod'
+
+  it('iba aktívna položka cenníka a aktívna zostava s aktívnou položkou vlastného cenníka; kód archivovanej ostáva v zozname', async () => {
+    const [z] = await db().select().from(zostava).where(and(eq(zostava.modulKod, MODUL), eq(zostava.nazov, 'Laminátová podlaha – materiál')))
+    const material = await kp('Podlaha laminátová HOME Classic, klik sys.')
+    const lista = await kp('Soklová lišta')
+    try {
+      expect(await laminat()).toEqual(['podlaha', 'stavba-praca'])
+      // neaktívna zostava výmeru nepotrebuje
+      await db().update(zostava).set({ aktivna: false }).where(eq(zostava.id, z!.id))
+      expect(await laminat()).toEqual(['stavba-praca'])
+      await db().update(zostava).set({ aktivna: true }).where(eq(zostava.id, z!.id))
+      // archivovanú položku zostava pri použití vynechá – jej výmera sa nepotrebuje
+      await db().update(katalogPolozka).set({ aktivna: false }).where(eq(katalogPolozka.id, material.id))
+      expect(await laminat()).toEqual(['stavba-praca'])
+      await db().update(katalogPolozka).set({ aktivna: true }).where(eq(katalogPolozka.id, material.id))
+      // položka zostavy z cenníka iného konfigurátora sa vynechá tiež
+      await db().update(katalogPolozka).set({ modulKod: 'okna' }).where(eq(katalogPolozka.id, material.id))
+      expect(await laminat()).toEqual(['stavba-praca'])
+      await db().update(katalogPolozka).set({ modulKod: MODUL }).where(eq(katalogPolozka.id, material.id))
+      expect(await laminat()).toEqual(['podlaha', 'stavba-praca'])
+
+      // predvolená väzba: archivovaná položka kód v zozname nechá (výber kódu v Správe), ale nepotrebuje ho
+      await db().update(katalogPolozka).set({ predvolenaVazba: kodVazby, aktivna: false }).where(eq(katalogPolozka.id, lista.id))
+      expect(ok(await zostavyKonfiguratora(MODUL)).bezneVymery.find((b) => b.kod === kodVazby)).toEqual({ kod: kodVazby, nazov: 'K8 obvod', mj: 'm2', moduly: [] })
+      await db().update(katalogPolozka).set({ aktivna: true }).where(eq(katalogPolozka.id, lista.id))
+      expect(ok(await zostavyKonfiguratora(MODUL)).bezneVymery.find((b) => b.kod === kodVazby)?.moduly).toEqual([MODUL])
+    } finally {
+      await db().update(zostava).set({ aktivna: z!.aktivna }).where(eq(zostava.id, z!.id))
+      await db().update(katalogPolozka).set({ aktivna: material.aktivna, modulKod: material.modulKod }).where(eq(katalogPolozka.id, material.id))
+      await db().update(katalogPolozka).set({ aktivna: lista.aktivna, predvolenaVazba: lista.predvolenaVazba }).where(eq(katalogPolozka.id, lista.id))
+    }
   })
 })
 
