@@ -48,8 +48,8 @@ export type PoleCislaProps = {
 export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka = 'w-[84px]', stred = false, upozornenie = false, placeholder, kluc, id, disabled, className, rz, inputMode = 'decimal', ref }: PoleCislaProps) {
   const dyn = useDynamickyAkJe()
   const znacka = `pole:${useId()}`
-  // voľby modulu pri vstupe do poľa (Esc ich vráti)
-  const predPisanim = useRef<KonfigModulu | null>(null)
+  // voľby modulu a hĺbka histórie pri vstupe do poľa (Esc ich vráti)
+  const predPisanim = useRef<{ konfig: KonfigModulu; hlbka: number } | null>(null)
   return (
     <label
       data-rz={rz}
@@ -66,7 +66,7 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
         value={hodnota}
         onFocus={() => {
           if (!dyn) return
-          predPisanim.current = dyn.konfig
+          predPisanim.current = { konfig: dyn.konfig, hlbka: dyn.hlbkaHistorie() }
           dyn.pisanie(znacka)
         }}
         onBlur={() => {
@@ -77,7 +77,7 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
         onSipka={onSipka}
         onVrat={() => {
           const pred = predPisanim.current
-          if (dyn && pred && pred !== dyn.konfig) dyn.zmen(pred, { znacka })
+          if (dyn && pred && pred.konfig !== dyn.konfig) dyn.vratPisanie(pred.hlbka, pred.konfig)
         }}
         aria-label={nazov}
         placeholder={placeholder}

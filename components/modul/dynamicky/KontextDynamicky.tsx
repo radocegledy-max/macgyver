@@ -78,6 +78,13 @@ export type HodnotaDynamicka = {
    * Vrátiť zmenu; `null` = písanie skončilo (iba ak ešte patrí tomu istému poľu)
    */
   pisanie: (znacka: string | null, predtym?: string) => void
+  /** hĺbka histórie pri vstupe do poľa (Esc vráti písanie bez stopy v histórii) */
+  hlbkaHistorie: () => number
+  /**
+   * Esc po písaní: vráti kroky histórie, ktoré písanie pridalo (Vrátiť zmenu potom nevracia „prázdny“ krok); ak
+   * história nestačí (orezaná), zapíše voľby spred písania
+   */
+  vratPisanie: (hlbka: number, pred: KonfigModulu) => void
   /** rozbalený výskyt (jeden naraz, ako ukážka) */
   otvoreny: string | null
   otvor: (vyskyt: string | null) => void
@@ -176,6 +183,17 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
     [obchod, definicie, kod, cenyDefinicie, poCine],
   )
 
+  const hlbkaHistorie = useCallback(() => obchod.stav().historia.spat, [obchod])
+  const vratPisanie = useCallback(
+    (hlbka: number, pred: KonfigModulu) => {
+      while (obchod.stav().historia.spat > hlbka) if (!obchod.spat().ok) break
+      const teraz = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)?.konfig ?? null
+      if (teraz !== null && JSON.stringify(teraz) !== JSON.stringify(pred)) zmen(pred)
+      setOznam(null)
+    },
+    [obchod, kod, zmen],
+  )
+
   const vykonajSOznamom = useCallback(
     (operacie: readonly Operacia[], moznosti?: MoznostiZmeny) => {
       if (operacie.length === 0) return false
@@ -230,13 +248,15 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       oznam,
       zmenMiestnosti,
       pisanie,
+      hlbkaHistorie,
+      vratPisanie,
       otvoreny,
       otvor,
       vlastnaForma,
       nastavVlastnuFormu,
       ulozitDoSpravy: data.admin ? ulozitDoSpravy : undefined,
     }),
-    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, sumy, z, upravy, interne, akcia, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, otvoreny, vlastnaForma, ulozitDoSpravy],
+    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, sumy, z, upravy, interne, akcia, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, vlastnaForma, ulozitDoSpravy],
   )
   return <Kontext value={hodnota}>{children}</Kontext>
 }

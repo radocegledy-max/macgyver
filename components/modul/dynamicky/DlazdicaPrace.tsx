@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
-import { eur, parseNum } from '@/lib/kalkulacia'
+import { eur, fcislo, parseNum } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { navrhMnozstva } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VlastnaDlazdica, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
@@ -212,7 +212,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
                 <Icon name="minus" size={18} />
               </button>
               <PoleCisla
-                hodnota={doPolaMnozstva(n)}
+                hodnota={fcislo(n, 0, 3)}
                 onPotvrd={(text) => {
                   const q = parseNum(text)
                   if (q !== null && vRozsahu(q, 'mnozstvo') && !d(q).eq(n)) zmen(nastavKusy(konfig, dl.id, vyskyt.id, q))
