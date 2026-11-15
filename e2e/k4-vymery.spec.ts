@@ -6,11 +6,13 @@ import { pockajNaHydrataciu } from './priprava/hydratacia'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, prihlasenyAko, spodnaLista, upracZakazky, vratitZmenu, zalozZakazku } from './priprava/k4'
 import { bezPretecenia, dialogVymery, idPolozky, krok2, polozkaCennikaSVazbou, poleVymery, riadokVymery, viacVymer, vymeryZakazky } from './priprava/k4-kroky12'
 import { boxMiestnosti, kodyMiestnosti } from './priprava/k7-miestnosti'
+import { boxVymer, docasnaPolozkaCennika } from './priprava/k8'
 
 /**
  * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3): box Miestnosti nad výmerami (miestnosti zákazky – podrobne
  * e2e/k7-miestnosti.spec.ts), polia zadaných výmer v boxe „Ďalšie výmery“ s odvodenými výmerami ako tichým
- * výsledkom, bežné výmery v prázdnej zákazke (väzba cenníka na ne sadne), „Viac výmer a úpravy“ (tabuľka všetkých
+ * výsledkom, bežné výmery v prázdnej zákazke – iba tie, ktoré potrebuje zapnutý konfigurátor bez definície (kolo k8,
+ * podrobne e2e/k8-vymery.spec.ts; väzba cenníka na ne sadne), „Viac výmer a úpravy“ (tabuľka všetkých
  * výmer, naviazané položky, pridanie v m a bm, premenovanie a editor výrazu v dialógu, odstránenie), návrat
  * z konfigurátora, Čitateľ, odoslaná verzia a 390 px. Zákazky z testu sa po ňom zmažú.
  */
@@ -67,58 +69,68 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
   await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
 })
 
-test('prázdna zákazka: polia zadaných bežných výmer (odvodené nie); prvý operand založí odvodenú aj chýbajúce operandy s nulou; väzba cenníka sadne; Vrátiť zmenu po dávkach', async ({ page }, testInfo) => {
-  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
-  await otvorZakazku(page, id, 2)
-  const polia = page.locator('[data-rz="polia-vymer"] input')
-  // 7 zadaných bežných výmer vzoru; odvodené (Podlahy spolu, Maľba biela) sa nepočítajú ručne – pole nemajú
-  await expect(polia).toHaveCount(7)
-  await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(7)
-  for (const nazov of ['Plocha stien', 'Plocha stropov', 'Podlaha – laminát']) await expect(poleVymery(page, nazov)).toHaveValue('')
-  await expect(poleVymery(page, 'Maľba biela')).toHaveCount(0)
-  await expect(poleVymery(page, 'Podlahy spolu')).toHaveCount(0)
-  expect(await vymeryZakazky(id)).toEqual([])
+test('prázdna zákazka: polia potrebných bežných výmer (odvodené nie); prvý operand založí odvodenú aj chýbajúce operandy s nulou; väzba cenníka sadne; Vrátiť zmenu po dávkach', async ({ page }, testInfo) => {
+  // 01 Stavba – práca je dynamický (výmery nepotrebuje) – Maľbu bielu potrebuje položka cenníka 02 Stavba – materiál
+  // (bez definície), laminát zostava Podlahy; ostatné konfigurátory prázdnej zákazky výmery vzoru nepotrebujú
+  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} farba biela ${testInfo.project.name}`, modulKod: 'stavba-material', vazba: 'malba_biela' })
+  try {
+    const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
+    await otvorZakazku(page, id, 2)
+    const polia = page.locator('[data-rz="polia-vymer"] input')
+    // Maľba biela je odvodená (steny + stropy − maľba zelená) – polia dostanú jej operandy, ona sama nie; laminát áno;
+    // dlažba, obklad a mozaika nie (nepotrebuje ich žiadny zapnutý konfigurátor bez definície)
+    await expect(polia).toHaveCount(4)
+    await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(4)
+    await expect(page.locator('[data-rz="polia-vymer"] label')).toHaveText([/^Plocha stien/, /^Plocha stropov/, /^Podlaha – laminát/, /^Maľba zelená/])
+    for (const nazov of ['Plocha stien', 'Plocha stropov', 'Podlaha – laminát']) await expect(poleVymery(page, nazov)).toHaveValue('')
+    await expect(poleVymery(page, 'Maľba biela')).toHaveCount(0)
+    await expect(poleVymery(page, 'Podlahy spolu')).toHaveCount(0)
+    await expect(poleVymery(page, 'Dlažba 60 × 60')).toHaveCount(0)
+    expect(await vymeryZakazky(id)).toEqual([])
 
-  const cennik = await polozkaCennikaSVazbou('steny')
-  // bez výmery sa položka cenníka nenaviaže
-  expect(vazbaZCennika(cennik, [])).toBeNull()
+    const cennik = await polozkaCennikaSVazbou('steny')
+    // bez výmery sa položka cenníka nenaviaže
+    expect(vazbaZCennika(cennik, [])).toBeNull()
 
-  // prvý operand Maľby bielej (stropy) → steny a maľba zelená vzniknú s nulou, Maľba biela s výrazom (jedna dávka)
-  await poleVymery(page, 'Plocha stropov').fill('36')
-  await poleVymery(page, 'Plocha stropov').press('Tab')
-  await expect(poleVymery(page, 'Plocha stien')).toHaveValue('0,00')
-  await expect(poleVymery(page, 'Maľba zelená')).toHaveValue('0,00')
-  await poleVymery(page, 'Plocha stien').fill('72,8')
-  await poleVymery(page, 'Plocha stien').press('Enter')
-  await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
-  // ostatné polia ostali (bez hodnoty laminát, dlažba, obklad, mozaika)
-  await expect(polia).toHaveCount(7)
-  await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(4)
-  await cakajNaUlozenie(page)
-  const vymery = await vymeryZakazky(id)
-  expect(vymery.map((v) => [v.kod, v.mj, v.vyraz])).toEqual([
-    ['steny', 'm2', null],
-    ['stropy', 'm2', null],
-    ['malba_zelena', 'm2', null],
-    ['malba_biela', 'm2', 'steny + stropy - malba_zelena'],
-  ])
-  expect(Number(vymery[0]?.hodnota)).toBe(72.8)
-  expect(Number(vymery[2]?.hodnota)).toBe(0)
-  // položka cenníka s predvolenou väzbou „steny“ sa na novú výmeru naviaže (kód bežnej výmery sedí)
-  expect(vazbaZCennika(cennik, vymery.map((v, i) => ({ ...v, poradie: i })))?.kod).toBe('steny')
+    // prvý operand Maľby bielej (stropy) → steny a maľba zelená vzniknú s nulou, Maľba biela s výrazom (jedna dávka)
+    await poleVymery(page, 'Plocha stropov').fill('36')
+    await poleVymery(page, 'Plocha stropov').press('Tab')
+    await expect(poleVymery(page, 'Plocha stien')).toHaveValue('0,00')
+    await expect(poleVymery(page, 'Maľba zelená')).toHaveValue('0,00')
+    await poleVymery(page, 'Plocha stien').fill('72,8')
+    await poleVymery(page, 'Plocha stien').press('Enter')
+    await expect(poleVymery(page, 'Plocha stien')).toHaveValue('72,80')
+    // ostatné polia ostali (bez hodnoty laminát)
+    await expect(polia).toHaveCount(4)
+    await expect(page.locator('[data-rz="polia-vymer"] [data-bezna]')).toHaveCount(1)
+    await cakajNaUlozenie(page)
+    const vymery = await vymeryZakazky(id)
+    expect(vymery.map((v) => [v.kod, v.mj, v.vyraz])).toEqual([
+      ['steny', 'm2', null],
+      ['stropy', 'm2', null],
+      ['malba_zelena', 'm2', null],
+      ['malba_biela', 'm2', 'steny + stropy - malba_zelena'],
+    ])
+    expect(Number(vymery[0]?.hodnota)).toBe(72.8)
+    expect(Number(vymery[2]?.hodnota)).toBe(0)
+    // položka cenníka s predvolenou väzbou „steny“ sa na novú výmeru naviaže (kód bežnej výmery sedí)
+    expect(vazbaZCennika(cennik, vymery.map((v, i) => ({ ...v, poradie: i })))?.kod).toBe('steny')
 
-  // neplatné číslo sa zahodí, výmera nevznikne
-  await poleVymery(page, 'Dlažba 60 × 60').fill('abc')
-  await poleVymery(page, 'Dlažba 60 × 60').press('Enter')
-  await expect(poleVymery(page, 'Dlažba 60 × 60')).toHaveValue('')
-  // Vrátiť zmenu: najprv hodnota stien, potom celé prvé vyplnenie (stropy, nuly aj Maľba biela) jedným krokom
-  await vratitZmenu(page).click()
-  await expect(poleVymery(page, 'Plocha stien')).toHaveValue('0,00')
-  await vratitZmenu(page).click()
-  await expect(poleVymery(page, 'Plocha stien')).toHaveValue('')
-  await expect(poleVymery(page, 'Plocha stropov')).toHaveValue('')
-  await cakajNaUlozenie(page)
-  expect(await vymeryZakazky(id)).toEqual([])
+    // neplatné číslo sa zahodí, výmera nevznikne
+    await poleVymery(page, 'Podlaha – laminát').fill('abc')
+    await poleVymery(page, 'Podlaha – laminát').press('Enter')
+    await expect(poleVymery(page, 'Podlaha – laminát')).toHaveValue('')
+    // Vrátiť zmenu: najprv hodnota stien, potom celé prvé vyplnenie (stropy, nuly aj Maľba biela) jedným krokom
+    await vratitZmenu(page).click()
+    await expect(poleVymery(page, 'Plocha stien')).toHaveValue('0,00')
+    await vratitZmenu(page).click()
+    await expect(poleVymery(page, 'Plocha stien')).toHaveValue('')
+    await expect(poleVymery(page, 'Plocha stropov')).toHaveValue('')
+    await cakajNaUlozenie(page)
+    expect(await vymeryZakazky(id)).toEqual([])
+  } finally {
+    await zmazPolozku()
+  }
 })
 
 test('Viac výmer a úpravy: rozbalenie v adrese, odvodená výmera s výrazom, naviazané položky vedú do konfigurátora', async ({ page }, testInfo) => {
@@ -309,7 +321,7 @@ test('odoslaná verzia: výmery iba na čítanie s jednou vetou prečo', async (
 test.describe('Čitateľ', () => {
   test.use(prihlasenyAko('citatel'))
 
-  test('vidí výmery aj naviazané položky, nemení ich, nepridáva ani neodstraňuje; prázdna zákazka bez bežných polí', async ({ page }, testInfo) => {
+  test('vidí výmery aj naviazané položky, nemení ich, nepridáva ani neodstraňuje; prázdna zákazka bez bežných polí a bez boxu výmer', async ({ page }, testInfo) => {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
     await otvorZakazku(page, id, 2)
     await expect(krok2(page).locator('[data-rz="iba-na-citanie"]')).toHaveText('Máte prístup iba na čítanie – výmery nemôžete meniť.')
@@ -323,8 +335,13 @@ test.describe('Čitateľ', () => {
     const prazdna = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
     await otvorZakazku(page, prazdna, 2)
     await expect(page.locator('[data-rz="polia-vymer"]')).toHaveCount(0)
-    await expect(krok2(page)).toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+    await expect(boxVymer(page)).toHaveCount(0)
+    await expect(krok2(page)).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Zmeniť a doplniť ich môžete kedykoľvek.')
     await expect(boxMiestnosti(page)).toContainText('Zákazka nemá zadané miestnosti.')
+    // prázdna tabuľka je iba v rozbalení „Viac výmer a úpravy“
+    await expect(krok2(page)).not.toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+    await viacVymer(page).click()
+    await expect(page.locator('[data-rz="vsetky-vymery"]')).toContainText('Zákazka zatiaľ nemá žiadne výmery.')
   })
 })
 

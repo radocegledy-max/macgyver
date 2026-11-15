@@ -32,7 +32,7 @@ export const BEZ_KONFIGURATOROV: KonfiguratoryZakazky = { definicie: {}, aktivne
  * Modul má nové ovládanie (dynamický konfigurátor): má voľby, alebo pre jeho kód existuje aktívna definícia – aj keď
  * má položky zo starého skladania (§6.1, rozhodnutie 3).
  */
-export function jeDynamicky(m: Pick<Modul, 'kod' | 'konfig'>, k: KonfiguratoryZakazky): boolean {
+export function jeDynamicky(m: Pick<Modul, 'kod' | 'konfig'>, k: Pick<KonfiguratoryZakazky, 'aktivne'>): boolean {
   return m.konfig !== null || k.aktivne[m.kod] !== undefined
 }
 

@@ -2,12 +2,14 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { vzorovaZakazkaZExcelu } from '@/lib/import'
 import { vazbaZCennika } from '@/lib/cennik/polozka'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import type { KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Rozpocet } from '@/lib/kalkulacia/typy'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
+import { BEZ_KONFIGURATOROV } from '@/lib/konfigurator/ciel'
 import { TRASY } from '@/lib/moduly'
 import { citajSubor } from '@/lib/testy/data'
 import type { BeznaVymera } from '@/lib/zostavy/typy'
-import { navratZAdresy, navrhBeznejVymery, navrhPremenovania, poliaVymer, textNavratu, vetaIbaNaCitanieVymer } from './vymery'
+import { bezneVymeryKroku, navratZAdresy, navrhBeznejVymery, navrhPremenovania, poliaVymer, textNavratu, vetaIbaNaCitanieVymer } from './vymery'
 
 let vzor: Rozpocet
 let prazdny: Rozpocet
@@ -149,6 +151,94 @@ describe('jednoduché polia kroku 2 (Koncept 3 §4.3)', () => {
     const r = vyplnBeznu(prazdny, 'steny', '50')
     expect(vazbaZCennika(cennik, r.vymery)?.kod).toBe('steny')
     expect(vypocitajZakazku(r).vymery.hodnoty.steny).toBe('50')
+  })
+})
+
+/**
+ * Bežné výmery s konfigurátormi, ktoré ich potrebujú – ako v ostrej databáze po kole k7: všetky väzby cenníka a zostáv
+ * patria konfigurátoru 01 (dnes dynamický), laminát potrebuje aj zostava konfigurátora Podlaha.
+ */
+const BEZNE_M: BeznaVymera[] = BEZNE.map((b) => ({ ...b, moduly: b.kod === 'podlaha_laminat' ? ['podlaha', 'stavba-praca'] : ['stavba-praca'] }))
+/** 01 Stavba – práca má aktívnu definíciu v Správe (dynamický konfigurátor) */
+const DYNAMICKY_01 = { aktivne: { 'stavba-praca': 'definicia-01' } }
+/** zákazka s práve týmito zapnutými konfigurátormi */
+const zapnute = (r: Rozpocet, kody: readonly string[]): Rozpocet => ({ ...r, moduly: r.moduly.map((m) => ({ ...m, zapnuty: kody.includes(m.kod) })) })
+const kodyKroku = (r: Rozpocet, bezne: readonly BeznaVymera[] = BEZNE_M, k: { aktivne: Record<string, string> } = DYNAMICKY_01) => bezneVymeryKroku(bezne, r, k).map((b) => b.kod)
+
+describe('bežné výmery kroku 2 iba pre konfigurátory, ktoré ich potrebujú (kolo k8)', () => {
+  it('iba 01 Stavba – práca (dynamický): žiadna bežná výmera, žiadne pole', () => {
+    const r = zapnute(prazdny, ['stavba-praca'])
+    expect(bezneVymeryKroku(BEZNE_M, r, DYNAMICKY_01)).toEqual([])
+    expect(polia(r, bezneVymeryKroku(BEZNE_M, r, DYNAMICKY_01))).toEqual([])
+  })
+
+  it('01 + Podlaha: jediné pole „Podlaha – laminát“; jeho vyplnenie nezaloží nič navyše (dlažbu ani Podlahy spolu)', () => {
+    const r = zapnute(prazdny, ['stavba-praca', 'podlaha'])
+    const bezne = bezneVymeryKroku(BEZNE_M, r, DYNAMICKY_01)
+    expect(bezne.map((b) => b.kod)).toEqual(['podlaha_laminat'])
+    expect(polia(r, bezne).map((p) => [p.nazov, p.mj, p.hodnota, p.bezna?.kod])).toEqual([['Podlaha – laminát', 'm²', '', 'podlaha_laminat']])
+    expect(navrhBeznejVymery(r, bezne[0]!, '30,24', bezne)).toEqual({
+      ok: true,
+      operacie: [{ typ: 'vymera.pridaj', vymera: { kod: 'podlaha_laminat', nazov: 'Podlaha – laminát', mj: 'm2', hodnota: '30.24', vyraz: null }, za: null }],
+    })
+    // s celým zoznamom by vznikla aj Dlažba 60 × 60 = 0 a odvodené Podlahy spolu (to, čo majiteľ nechcel)
+    expect(navrhBeznejVymery(r, bezne[0]!, '30,24', BEZNE_M)).toMatchObject({ ok: true, operacie: { length: 3 } })
+  })
+
+  it('vypnutý konfigurátor sa neráta; konfigurátor bez definície potrebuje svoje výmery', () => {
+    expect(kodyKroku(zapnute(prazdny, ['podlaha']))).toEqual(['podlaha_laminat'])
+    expect(kodyKroku(zapnute(prazdny, ['okna', 'dvere']))).toEqual([])
+    expect(kodyKroku(zapnute(prazdny, []))).toEqual([])
+    // 01 bez definície (klasický konfigurátor): všetky jeho výmery v pôvodnom poradí, aj odvodené
+    expect(kodyKroku(zapnute(prazdny, ['stavba-praca']), BEZNE_M, BEZ_KONFIGURATOROV)).toEqual(BEZNE.map((b) => b.kod))
+    // bežná výmera bez `moduly` (nikto ju nepotrebuje) sa neponúka
+    expect(kodyKroku(zapnute(prazdny, ['stavba-praca']), BEZNE, BEZ_KONFIGURATOROV)).toEqual([])
+  })
+
+  it('modul s pripnutou definíciou (voľby) je dynamický aj bez aktívnej definície v Správe', () => {
+    const konfig = { definiciaId: 'definicia-01' } as KonfigModulu
+    const r = zapnute(prazdny, ['stavba-praca'])
+    const sVolbami = { ...r, moduly: r.moduly.map((m) => (m.kod === 'stavba-praca' ? { ...m, konfig } : m)) }
+    expect(kodyKroku(sVolbami, BEZNE_M, BEZ_KONFIGURATOROV)).toEqual([])
+    expect(kodyKroku(r, BEZNE_M, BEZ_KONFIGURATOROV)).toHaveLength(BEZNE.length)
+  })
+
+  it('potrebná odvodená výmera prinesie svoje operandy (aj cez inú odvodenú); operand mimo bežných sa ignoruje', () => {
+    const bezne: BeznaVymera[] = [
+      { kod: 'a', nazov: 'A', mj: 'm2' },
+      { kod: 'b', nazov: 'B', mj: 'm2' },
+      { kod: 'ab', nazov: 'A + B', mj: 'm2', vyraz: 'a + b' },
+      { kod: 'c', nazov: 'C', mj: 'm2' },
+      { kod: 'nepotrebna', nazov: 'Nepotrebná', mj: 'm2', moduly: ['dvere'] },
+      { kod: 'abc', nazov: 'AB + C', mj: 'm2', vyraz: 'ab + c - mimo', moduly: ['okna'] },
+    ]
+    const r = zapnute(prazdny, ['okna'])
+    expect(kodyKroku(r, bezne)).toEqual(['a', 'b', 'ab', 'c', 'abc'])
+    // polia iba zadaných; prvý operand založí ostatné s nulou a obe odvodené v jednej dávke
+    const kroku = bezneVymeryKroku(bezne, r, DYNAMICKY_01)
+    expect(polia(r, kroku).map((p) => p.kod)).toEqual(['a', 'b', 'c'])
+    const z = navrhBeznejVymery(r, bezne[0]!, '5', kroku)
+    expect(z.ok && z.operacie.map((o) => (o.typ === 'vymera.pridaj' ? o.vymera.kod : o.typ))).toEqual(['a', 'b', 'ab'])
+  })
+
+  it('výmery, ktoré zákazka už má, ostávajú (aj nepotrebné) – existujúce dáta vyzerajú ako doteraz', () => {
+    const steny = po(prazdny, [{ typ: 'vymera.pridaj', vymera: { kod: 'steny', nazov: 'Plocha stien', mj: 'm2', hodnota: '50', vyraz: null } }])
+    // iba 01: pole so stenami (vyplnené), žiadne prázdne
+    let r = zapnute(steny, ['stavba-praca'])
+    expect(polia(r, bezneVymeryKroku(BEZNE_M, r, DYNAMICKY_01)).map((p) => [p.kod, p.hodnota, p.bezna === null])).toEqual([['steny', '50,00', true]])
+    // 01 + Podlaha: steny a prázdny laminát (poradie bežných výmer)
+    r = zapnute(steny, ['stavba-praca', 'podlaha'])
+    expect(polia(r, bezneVymeryKroku(BEZNE_M, r, DYNAMICKY_01)).map((p) => [p.kod, p.hodnota, p.bezna === null])).toEqual([
+      ['steny', '50,00', true],
+      ['podlaha_laminat', '', false],
+    ])
+    // vzorová zákazka (všetky konfigurátory zapnuté, 01 dynamický): tých istých 7 polí ako s celým zoznamom
+    const vzorKroku = bezneVymeryKroku(BEZNE_M, vzor, DYNAMICKY_01)
+    expect(vzorKroku.map((b) => b.kod)).toEqual(BEZNE.map((b) => b.kod))
+    expect(polia(vzor, vzorKroku)).toEqual(polia(vzor))
+    // vlastná výmera mimo bežných: iba vlastné polia ako doteraz
+    const vlastna = zapnute(po(prazdny, [{ typ: 'vymera.pridaj', vymera: { kod: 'kuchyna', nazov: 'Plocha kuchyne', mj: 'm2', hodnota: '12', vyraz: null } }]), ['podlaha'])
+    expect(polia(vlastna, bezneVymeryKroku(BEZNE_M, vlastna, DYNAMICKY_01)).map((p) => p.kod)).toEqual(['kuchyna'])
   })
 })
 

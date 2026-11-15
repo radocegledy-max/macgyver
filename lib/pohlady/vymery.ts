@@ -9,6 +9,7 @@ import type { ChybaVyrazu, Rozpocet, VysledokZakazky, Vymera } from '@/lib/kalku
 import { vyhodnotVymery, zavislostiVyrazu } from '@/lib/kalkulacia/vymery'
 import { fcislo, mjL, norm, parseNum, plural } from '@/lib/kalkulacia/format'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { jeDynamicky, type KonfiguratoryZakazky } from '@/lib/konfigurator/ciel'
 import { castiVyrazu, type CastVyrazu } from '@/lib/konfigurator/vymery'
 import type { BeznaVymera } from '@/lib/zostavy/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
@@ -221,6 +222,40 @@ export type PoleVymery = {
   bezna: BeznaVymera | null
 }
 
+/**
+ * Bežné výmery pre polia kroku 2 (`poliaVymer`) aj pre ich vyplnenie (`navrhBeznejVymery`) – v pôvodnom poradí iba tie,
+ * ktoré zákazka potrebuje alebo už má:
+ * - **potrebné** = v `moduly` je zapnutý konfigurátor zákazky bez definície (dynamický – pripnutá definícia alebo
+ *   aktívna definícia v Správe – počíta z miestností, výmery nepotrebuje; vypnutý sa neráta) a operandy takto
+ *   potrebných odvodených výmer (aj odvodených z odvodených);
+ * - výmery, ktoré zákazka **už má** (rovnaký kód), ostávajú – existujúce dáta vyzerajú ako doteraz.
+ * Ostatné bežné výmery (napr. výmery vzorového bytu pre konfigurátor, ktorý dnes počíta z miestností) krok 2 neponúkne
+ * ani potichu nezaloží; pridať sa dajú vo „Viac výmer a úpravy“.
+ */
+export function bezneVymeryKroku(
+  bezne: readonly BeznaVymera[],
+  rozpocet: Pick<Rozpocet, 'moduly' | 'vymery'>,
+  konfiguratory: Pick<KonfiguratoryZakazky, 'aktivne'>,
+): BeznaVymera[] {
+  const moduly = new Set(rozpocet.moduly.filter((m) => m.zapnuty && !jeDynamicky(m, konfiguratory)).map((m) => m.kod))
+  const podlaKodu = new Map(bezne.map((b) => [b.kod, b]))
+  const fronta = bezne.filter((b) => b.moduly?.some((m) => moduly.has(m))).map((b) => b.kod)
+  const potrebne = new Set(fronta)
+  // uzáver cez výrazy: operand potrebnej odvodenej je tiež potrebný (iba bežný – iný by sa nezaložil)
+  for (let kod = fronta.pop(); kod !== undefined; kod = fronta.pop()) {
+    const vyraz = podlaKodu.get(kod)?.vyraz
+    if (!vyraz) continue
+    for (const o of zavislostiVyrazu(vyraz)) {
+      if (podlaKodu.has(o) && !potrebne.has(o)) {
+        potrebne.add(o)
+        fronta.push(o)
+      }
+    }
+  }
+  const maZakazka = new Set(rozpocet.vymery.map((v) => v.kod))
+  return bezne.filter((b) => potrebne.has(b.kod) || maZakazka.has(b.kod))
+}
+
 /** Zadaná výmera zákazky ako pole (hodnota z enginu, rovnaký tvar ako na karte výmery). */
 function poleZakazky(v: Vymera, vysledok: VysledokZakazky): PoleVymery {
   const h = vysledok.vymery.vymery[v.kod]?.hodnota ?? null
@@ -229,9 +264,10 @@ function poleZakazky(v: Vymera, vysledok: VysledokZakazky): PoleVymery {
 
 /**
  * Polia jednoduchej mriežky kroku 2. Zákazka, ktorá má iba bežné výmery (aj prázdna zákazka bez výmer), dostane polia
- * zadaných bežných výmer v ich poradí – vyplnené aj zatiaľ prázdne (prázdne nezmiznú, keď sa vyplní prvé). Odvodené
- * bežné výmery (s výrazom vzoru) pole nedostanú – vzniknú samy (`navrhBeznejVymery`). Zákazka s vlastnými výmerami
- * dostane iba svoje zadané výmery v poradí zákazky. Odvodené výmery sú v „Viac výmer“.
+ * zadaných bežných výmer `bezne` v ich poradí – vyplnené aj zatiaľ prázdne (prázdne nezmiznú, keď sa vyplní prvé);
+ * krok 2 sem dáva iba výmery, ktoré zákazka potrebuje alebo má (`bezneVymeryKroku`). Odvodené bežné výmery (s výrazom
+ * vzoru) pole nedostanú – vzniknú samy (`navrhBeznejVymery`). Zákazka s vlastnými výmerami dostane iba svoje zadané
+ * výmery v poradí zákazky. Odvodené výmery sú v „Viac výmer“.
  */
 export function poliaVymer(rozpocet: Rozpocet, vysledok: VysledokZakazky, bezne: readonly BeznaVymera[]): PoleVymery[] {
   const vymery = zoradene(rozpocet.vymery)

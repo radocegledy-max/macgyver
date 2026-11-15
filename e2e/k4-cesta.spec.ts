@@ -93,16 +93,17 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   expect(await zapnuteModuly(id)).toEqual(['stavba-praca', 'podlaha', 'okna', SANITA])
   await spodnaLista(page).dalej.click()
 
-  // ——— krok 2: výmery; odvodená Maľba biela vznikne sama, keď sú steny, stropy aj maľba zelená
+  // ——— krok 2: výmery – iba tie, ktoré potrebujú zapnuté konfigurátory bez definície (01 počíta z miestností):
+  // laminát pre zostavu Podlahy; vyplnenie založí iba ju (kolo k8 – žiadne výmery vzorového bytu navyše)
   await expect(page).toHaveURL(/\/vymery$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Aké sú výmery bytu?' })).toBeVisible()
+  await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
+  await expect(poleVymery(page, 'Plocha stien')).toHaveCount(0)
   await expect(poleVymery(page, 'Maľba biela')).toHaveCount(0)
-  for (const [n, h] of [['Plocha stien', '72,8'], ['Plocha stropov', '36'], ['Maľba zelená', '0'], ['Podlaha – laminát', '30,24']] as const) {
-    await poleVymery(page, n).fill(h)
-    await poleVymery(page, n).press('Tab')
-  }
+  await poleVymery(page, 'Podlaha – laminát').fill('30,24')
+  await poleVymery(page, 'Podlaha – laminát').press('Tab')
   await cakajNaUlozenie(page)
-  expect(vypocitajZakazku((await vysledokZakazky(id)).rozpocet).vymery.hodnoty.malba_biela).toBe('108.8')
+  expect(vypocitajZakazku((await vysledokZakazky(id)).rozpocet).vymery.hodnoty).toEqual({ podlaha_laminat: '30.24' })
   await spodnaLista(page).dalej.click()
 
   // ——— krok 3: prvý konfigurátor (01 má dynamický konfigurátor – dlaždice, nie tabuľka cenníka), prvý krok
@@ -152,15 +153,21 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await page.goto(`/modul/${SANITA}`)
   await pockajNaHydrataciu(page)
 
-  // chýbajúca výmera: Dlažba → z výmery → Pridať výmeru → Výmery → Späť do konfigurátora na tú istú položku
+  // chýbajúca výmera: Dlažba → z výmery → Pridať výmeru → Výmery (formulár novej výmery je otvorený; cenník sanity
+  // na dlažbu väzbu nemá, preto ju krok 2 ako pole neponúka) → Späť do konfigurátora na tú istú položku
   const dlazba = riadokPolozky(page, 'Dlažba')
   await dlazba.getByRole('button', { name: 'Pridať Dlažba' }).click()
   await dlazba.getByRole('button', { name: 'z výmery – Dlažba' }).click()
   await dlazba.locator('[data-rz="pridat-vymeru"]').click()
   await expect(page).toHaveURL(/\/vymery\?z=/)
   await pockajNaHydrataciu(page)
-  await poleVymery(page, 'Dlažba 60 × 60').fill('6,4')
-  await poleVymery(page, 'Dlažba 60 × 60').press('Enter')
+  await expect(poleVymery(page, 'Dlažba 60 × 60')).toHaveCount(0)
+  const novaVymera = page.locator('[data-rz="nova-vymera"]')
+  await novaVymera.getByLabel('Názov').fill('Dlažba 60 × 60')
+  await novaVymera.getByLabel(/^Hodnota/).fill('6,4')
+  await novaVymera.getByRole('button', { name: 'Pridať výmeru' }).click()
+  await expect(novaVymera).toHaveCount(0)
+  await expect(poleVymery(page, 'Dlažba 60 × 60')).toHaveValue('6,40')
   await cakajNaUlozenie(page)
   await page.locator('[data-rz="spat-do-konfiguratora"]').click()
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}`))

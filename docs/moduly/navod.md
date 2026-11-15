@@ -70,13 +70,15 @@ zoznam zákaziek.
    **Vrátiť zmenu** / Ctrl Z).
 4. Pod tabuľkou je vzorec, podľa ktorého sa plochy počítajú (plocha dverí a okna je zo Správy).
 
-Ostatné výmery (pre konfigurátory, ktoré sa skladajú z cenníka):
+**Ďalšie výmery** (box pod Miestnosťami) – iba pre vybrané konfigurátory, ktoré sa skladajú z cenníka. Box ponúkne
+len výmery, ktoré tieto konfigurátory naozaj potrebujú (predvolená väzba položky ich cenníka alebo výmera ich
+zostavy – napr. pri Podlahe **Podlaha – laminát**), a výmery, ktoré zákazka už má. Zákazka iba s konfigurátorom
+Stavba – práca (počíta z miestností) tento box nemá – stačia miestnosti.
 
-1. Vyplňte, čo viete (napr. **Plocha stien**, **Plocha stropov**, **Podlaha – laminát**). Výmery sú nepovinné;
-   množstvá položiek sa z nich predvyplnia a pri zmene výmery sa prepočítajú.
+1. Vyplňte, čo viete. Výmery sú nepovinné; množstvá položiek sa z nich predvyplnia a pri zmene výmery sa prepočítajú.
 2. Odvodené výmery (napr. **Maľba biela** = steny + stropy − maľba zelená, **Podlahy spolu**) nepočítate – vzniknú
    samy, hneď ako vyplníte prvú výmeru, z ktorej sa skladajú; ostatné jej výmery dostanú 0 (napr. Maľba zelená)
-   a prepíšete ich, keď ich poznáte.
+   a prepíšete ich, keď ich poznáte. Výmeru, ktorú žiadny vybraný konfigurátor nepotrebuje, krok 2 nezaloží.
 3. Kliknite na **Ďalej: Skladanie** – otvorí sa prvý vybraný konfigurátor.
 
 **Viac výmer a úpravy** pod poľami rozbalí tabuľku všetkých výmer zákazky (názov, kód, hodnota, výraz a koľko

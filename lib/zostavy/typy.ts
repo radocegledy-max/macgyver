@@ -36,10 +36,12 @@ export type PolozkaZostavy = {
   aktivna: boolean
 }
 
-/** Výmera, ktorú firma bežne používa (kód, názov a MJ) – výber kódu v Správe a názov chýbajúcej výmery v zákazke. */
 /**
- * Bežná výmera firmy (výmera vzorovej zákazky alebo kód, ktorý používa cenník či zostava). `vyraz` = odvodená výmera
- * vzoru (napr. „steny + stropy - malba_zelena“) – krok 2 ju neponúka ako pole, vznikne sama, keď má zákazka všetky
- * výmery z výrazu.
+ * Bežná výmera firmy (výmera vzorovej zákazky alebo kód, ktorý používa cenník či zostava) – výber kódu v Správe, názov
+ * chýbajúcej výmery v zákazke a polia kroku 2. `vyraz` = odvodená výmera vzoru (napr. „steny + stropy - malba_zelena“)
+ * – krok 2 ju neponúka ako pole, vznikne sama, keď má zákazka všetky výmery z výrazu. `moduly` = kódy konfigurátorov,
+ * ktoré ju potrebujú (predvolená väzba aktívnej položky ich cenníka alebo výmera položky ich aktívnej zostavy); krok 2
+ * ponúkne prázdne pole iba pre zapnutý konfigurátor bez definície (`bezneVymeryKroku`). Vynechané = nepotrebuje ju
+ * žiadny konfigurátor.
  */
-export type BeznaVymera = { kod: string; nazov: string; mj: string; vyraz?: string | null }
+export type BeznaVymera = { kod: string; nazov: string; mj: string; vyraz?: string | null; moduly?: string[] }

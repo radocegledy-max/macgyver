@@ -302,6 +302,9 @@ export function textPouzitiaPolozky(zakazky: number, zostavy: number): string {
 /**
  * Bežné výmery firmy: výmery vzorovej zákazky (posledná verzia, v jej poradí; odvodené s výrazom) a za nimi kódy, ktoré používa cenník
  * (predvolená väzba) alebo zostavy, s názvom z kódu. Výber kódu výmery v Správe a názov výmery, ktorú zákazka nemá.
+ * Každá nesie `moduly` – konfigurátory, ktoré ju potrebujú: predvolená väzba **aktívnej** položky ich cenníka, alebo
+ * výmera položky ich **aktívnej** zostavy, ktorej položka cenníka je aktívna a v cenníku toho istého konfigurátora (inak
+ * ju zostava pri použití vynechá). Krok 2 podľa nich ponúka polia iba zapnutým konfigurátorom bez definície.
  */
 export async function bezneVymeryDb(tx: DbAleboTransakcia): Promise<BeznaVymera[]> {
   const zoVzoru = await tx
@@ -311,13 +314,25 @@ export async function bezneVymeryDb(tx: DbAleboTransakcia): Promise<BeznaVymera[
       sql`${vymera.verziaId} = (select ${verziaRozpoctu.id} from ${verziaRozpoctu} where ${verziaRozpoctu.zakazkaId} = ${VZOR_ZAKAZKA_ID} order by ${verziaRozpoctu.cislo} desc limit 1)`,
     )
     .orderBy(asc(vymera.poradie), asc(vymera.kod))
-  const kody = await tx.execute<{ kod: string }>(sql`
-    select distinct predvolena_vazba as kod from ${katalogPolozka} where predvolena_vazba is not null
+  // všetky kódy cenníka a zostáv (aj archivovaných – výber kódu v Správe); `modul` iba tam, kde kód konfigurátor potrebuje
+  const kody = await tx.execute<{ kod: string; modul: string | null }>(sql`
+    select k.predvolena_vazba as kod, case when k.aktivna then k.modul_kod end as modul
+      from ${katalogPolozka} k where k.predvolena_vazba is not null
     union
-    select distinct vymera as kod from ${zostavaPolozka} where vymera is not null
-    order by 1`)
-  const out: BeznaVymera[] = zoVzoru.map((v) => ({ kod: v.kod, nazov: v.nazov, mj: v.mj.trim() || 'm2', vyraz: v.vyraz }))
+    select zp.vymera as kod, case when z.aktivna and k.aktivna and k.modul_kod = z.modul_kod then z.modul_kod end as modul
+      from ${zostavaPolozka} zp
+      join ${zostava} z on z.id = zp.zostava_id
+      join ${katalogPolozka} k on k.id = zp.katalog_polozka_id
+      where zp.vymera is not null
+    order by 1, 2`)
+  const moduly = new Map<string, string[]>()
+  for (const { kod, modul } of kody.rows) {
+    const zoznam = moduly.get(kod) ?? []
+    if (modul !== null && !zoznam.includes(modul)) zoznam.push(modul)
+    moduly.set(kod, zoznam)
+  }
+  const out: BeznaVymera[] = zoVzoru.map((v) => ({ kod: v.kod, nazov: v.nazov, mj: v.mj.trim() || 'm2', vyraz: v.vyraz, moduly: moduly.get(v.kod) ?? [] }))
   const videne = new Set(out.map((v) => v.kod))
-  for (const { kod } of kody.rows) if (!videne.has(kod)) out.push({ kod, nazov: popisKodu(kod), mj: 'm2' })
+  for (const [kod, m] of moduly) if (!videne.has(kod)) out.push({ kod, nazov: popisKodu(kod), mj: 'm2', moduly: m })
   return out
 }
