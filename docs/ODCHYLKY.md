@@ -1,10 +1,131 @@
 # Odchýlky aplikácie od zadania
 
-**Platí časť „Vzhľad B“ hneď nižšie** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
+**Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ hneď nižšie.** Inak
+**platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Dynamický konfigurátor 01 Stavba – práca (kolo k7, 15. 11. 2026)
+
+Konfigurátor s definíciou (dnes iba 01 Stavba – práca) sa skladá z dlaždíc, volieb a miestností podľa záväzného
+návrhu `docs/KONFIGURATOR-DYNAMICKY.md` a ukážky, ktorú zadávateľ schválil
+(`docs/dizajn/konfigurator-dynamicky/ukazka-01-stavba-praca.html`). Základ (dáta, migrácia 0013, operácie, generátor,
+strážca, seed), štyri súbežné balíky (obrazovka konfigurátora · miestnosti v kroku 2 a šablóna · Dlaždice a voľby
+v Správe · tabuľka, skoky a AI) a celok (súhra, presun E2E, celá sada, prechod očami). Ostatných 17 konfigurátorov
+sa skladá z cenníka ako doteraz.
+
+### Vedome inak než ukážka (dynamický konfigurátor)
+
+| Kde | Čo je inak | Prečo |
+|---|---|---|
+| rám | bočný panel, prvý riadok obsahu (Asistent, Vrátiť zmenu, Hľadať) a spodná lišta aplikácie namiesto rámu ukážky | §6.2 návrhu – jeden rám pre celú aplikáciu (Vzhľad B) |
+| pravý stĺpec | bez tlačidla „Pokračovať na ponuku“; jediné hlavné tlačidlo je „Ďalej: …“ v spodnej lište (na poslednom kroku „Ďalej: <ďalší konfigurátor>“ / „Ďalej: Ponuka“) | rozhodnutie 7, najviac jedno hlavné tlačidlo na obrazovke |
+| oznam s Vrátiť | v spodnej lište (`RiadokStavu`), nie plávajúci toast | §6.2 |
+| pohyb | bez pretáčania sumy, bez nábehu dlaždíc a výskytov; ostáva tiché zvýraznenie zmeneného čísla do 700 ms (aj súhrn a výpočet miestností), pri `prefers-reduced-motion` nič | rozhodnutie 7, docs/PRAVIDLA-VYVOJA.md „Pohyb“ |
+| ručné množstvo | bez posuvníka – iba pole (platí počas písania) | §6.2: posuvník duplikoval pole |
+| pás krokov | záložky (`ZalozkyOdkazy`) s podčiarknutím a pod názvom „3 · 1 244 €“, bez číselných krúžkov a boxu ukážky; ⋯ vpravo v riadku | §6.2 (ako záložky sekcií Vzhľadu B) |
+| poznámka „Ukážka. Ceny … sú príklad“ | nie je; cena „príklad“ má štítok pri poli ceny a v Správe | štítok je pri konkrétnej cene (rozhodnutie 2) |
+| čísla | ceny z cenníka nie sú zaokrúhlené na centy (pole ukáže napr. „4,182 €“, čip „4,18 €“) | presná cena cenníka × prirážka (§4.3 – kontrolná suma 11 478,86 €); ukážka mala okrúhle ceny |
+| pôvodné položky | skupina „Pôvodné položky (N) · suma“ v rozpočte naživo (zbalená; akcie „Odobrať všetky“ a „Upraviť v tabuľke“ nad zoznamom) | rozhodnutie 3 – ukážka ich nemá |
+| spodná lišta 1 280 – 1 535 px | „V tomto konfigurátore“ iba pre čítačku (stav s „N bez ceny“ ostane v jednom riadku vedľa rozpočtu naživo) | úzky obsah vedľa pravého stĺpca |
+| Správa | editor definície v rámci Správy (karty dlaždíc ako v zákazke, panel dlaždice) – ukážka Správu nemá | §7, predloha `smer-b.png` |
+| polia čísel | platia počas písania (aj cena a kusy), opustenie / Enter naformátuje, Esc vráti hodnotu spred písania | rozhodnutie koordinátora v kole C podľa ukážky; §6.6 návrhu upravený |
+
+### Rozhodnutia celku k7 (nad rámec návrhu)
+
+- **Jedna cesta definícií na klienta:** definície zákazky idú iba z rámu (`useKonfiguratoryZakazky`, layout); stránka
+  modulu ani krok 2 ich neposielajú. Po uložení v Správe ich obnoví `revalidatePath` (`zapisSpravy`).
+- **Pás miestností = editor kroku 2** (`components/miestnosti/EditorMiestnosti` s hákom `useMiestnostiZakazky`) –
+  dočasná náhrada balíka skladania zmazaná; oznam „Pridaná / Odobratá miestnosť“ s Vrátiť je v spodnej lište
+  konfigurátora (platí, kým sa história nepohne).
+- **Skrytie dlaždice** v Správe (voliteľné `Dlazdica.skryta`): nová zákazka skrytú dlaždicu neponúkne (krok,
+  rýchly štart, odporúčanie, paleta), zákazka so zapnutou si ju nechá. Migrácia netreba (pole v dokumente definície).
+- **Asistent** po prijatí príkazu, súvislosti a pri „Ukázať položku“ skáče cez `useSkokNaCiel` – v module 01 je
+  položka z AI pôvodná a otvorí sa tabuľkový pohľad (§6.5); predtým ostal na Skladaní bez skoku.
+
+### Opravené pri prechode očami a klávesnicou (celok k7)
+
+- Asistent po prijatí príkazu (napr. „pridaj hydroizoláciu“) v module 01 neskočil nikam – teraz otvorí tabuľkový
+  pohľad na novú (pôvodnú) položku; to isté „Ukázať položku“ pri návrhu ceny a pridaná súvislosť.
+- „Odobrať všetky“ a „Upraviť v tabuľke“ boli na konci zoznamu 51 pôvodných položiek – sú hneď pod vetou skupiny.
+- Stav spodnej lišty sa pri 1 280 – 1 535 px lámal na dva riadky („4 bez ceny“ pod sumou).
+- Štítok miestnosti v páse („Obývačka21,8 m²“) nemal medzeru pre čítačku a kopírovanie.
+- Ponuka ⋯ karty dlaždice a rýchleho štartu v Správe sa orezávala boxom kroku (obal tlačidla s `translate`).
+- Počet kusov ukazoval „4,00“ – teraz „4“ ako v ukážke.
+- Esc v poli čísla nechal v histórii prázdny krok (prvé Vrátiť zmenu „nič neurobilo“) – Esc teraz vráti kroky písania.
+
+### Ostáva – otvorené (dynamický konfigurátor)
+
+- **Správa → Miestnosti:** kódy z Excelu bez názvu (1.01 … 2.03, 8 riadkov) sú v zozname pred pomenovanými
+  šablónami (Obývačka …) – prvá obrazovka je plná „bez názvu – v kroku 2 sa neponúka“. Pomôže ich presunúť na koniec
+  (šípky poradia) alebo deaktivovať; presun v kóde by zmenil správanie poradia, ktoré overujú E2E.
+- **Úvodné zostavy modulu 01** (Maľovanie bytu, Pokládka podláh) ostali v Správe, ale v module 01 sa už nedajú
+  použiť (dynamický konfigurátor zostavy nemá) – navrhujem ich v Správe deaktivovať.
+- **Text parametra** (Odtieň maľby) sa zapíše až po opustení poľa (písanie naživo platí pre čísla); vlastná voľba
+  a vlastná práca sú malé formuláre s „Pridať“.
+- **Tabuľkový pohľad:** „Upraviť v konfigurátore“ je pri riadku bez ceny tlačidlo s rámikom, inak tichý odkaz
+  (zámer balíka – výraznejší skok tam, kde chýba cena); dva vzhľady toho istého činu.
+- **Ceny cenníka nezaokrúhlené na centy** sa v poli ceny ukazujú so 4 desatinnými miestami („4,182“), na čipe
+  voľby s dvomi („4,18 €“).
+- Odložené podľa návrhu (§9.4): „Použiť novú podobu“ definície v starej zákazke, automatický prevod pôvodných
+  položiek na voľby, voľby zo sprievodcu a AI, „Vytvoriť dlaždice z cenníka“ pre ďalšie konfigurátory.
+
+### Merania (dynamický konfigurátor, celok k7)
+
+Merané na zostavenej aplikácii (standalone, AI mock, testovacia DB) na finálnom builde kola.
+
+- **Typecheck a lint:** 0 chýb, 0 upozornení.
+- **Vitest** (`test:pokrytie`, jednotkové aj nad testovacou DB): 166 súborov, **1 550 testov prešlo**; pokrytie
+  `lib/kalkulacia` (aj `lib/kalkulacia/konfigurator`), `lib/operacie` a `lib/store` **100 %** (prahy prešli),
+  `lib/konfigurator` 100 % riadkov, `lib/konfigurator/dynamicky` 99,7 % riadkov. Seed definície 01 dvakrát za sebou
+  dá ten istý stav (`lib/data/konfigurator.db.test.ts` – definícia, cenník, šablóny aj 7 miestností vzoru). Strážca
+  generovaných riadkov odmietne úpravu aj odstránenie cez `ulozDavkuDb` aj cez server action `ulozDavku`.
+- **E2E, celá sada** (33 súborov `e2e/k4-*`, `e2e/k7-*`, 735 testov) na finálnom builde: **desk-1440 239 prešlo /
+  6 preskočených, lap-1024 118 / 127, mobil-390 133 / 112 – spolu 490 / 245 / 0 zlyhaní**, 0 nestálych (14,5 min).
+  Prvý celý beh po zlúčení balíkov mal 486 / 245 / 4 zlyhania – 3× chýbajúca medzera v štítku miestnosti (chyba
+  aplikácie, opravená) a 1× test panela asistenta pri 1 024 px klikal na sekciu skrytú v posúvanom riadku záložiek.
+  Preskočené sú testy viazané na jednu šírku.
+- **Presunuté E2E starého skladania** (rozhodnutie 3, §8.2): `k4-asistent` (panel, návrh ceny, upozornenia, „bez ceny“
+  → Batérie / sanita; AI príkaz → Svietidlá; na module 01 pribudli „AI položka → tabuľka“ a „bez ceny pôvodnej
+  položky → tabuľka“), `k4-skladanie` (bodka nálezu, Čitateľ → Batérie / sanita), `k4-bezpecnost` (súbežná úprava →
+  sekcia WC), `k4-cesta` (01 dlaždicou, zostava a „z výmery“ na Podlahe, Okná bez položiek; sprievodca končí na 01
+  s „Pôvodnými položkami“). Žiadny test sa nezmazal.
+- **axe-core 4.14** (WCAG 2.0 – 2.2 A + AA + best-practice) nad základom aplikácie a všetkými obrazovkami, panelmi
+  a dialógmi kola k7 (modul 01 prázdny, s miestnosťami rozbalenými, dlažba s editorom výskytu, vlastná voľba, ponuka
+  ⋯, dialóg rozpočtu, pôvodné položky, Uložiť do Správy, Čitateľ; tabuľkový pohľad s detailom a hláškou, asistent,
+  Ponuka s kontrolou, paleta; krok 2 prázdny, so 7 miestnosťami, čipy, oznam, Čitateľ; Dlaždice a voľby – zoznam,
+  ⋯, panel dlaždice na každej časti, výber položky, panel kroku a rýchleho štartu, Rozpočtár bez prístupu; šablóna
+  miestností a výpočet plôch; cenník a Správa): **392 behov pri 1440 a 390 px vo svetlom aj tmavom režime a 1024 px
+  vo svetlom – 0 porušení**; po posledných zmenách znova modul 01 a Dlaždice a voľby (118 behov, 0 porušení).
+  Nejasné (ručne prezreté): `color-contrast` na stmavenom podklade dialógu, `aria-valid-attr-value` (`aria-controls`
+  zatvorenej ponuky), `th-has-data-cells` (prázdna tabuľka), `form-field-multiple-labels` (pole s popisom aj
+  hláškou).
+- **Iba klávesnica** (1440 px): nadpis kroku → Tab na dlaždicu Dlažba → Medzerník ju zapne a rozbalí výskyt (focus
+  ostane na hlavičke) → Tab: riadok výskytu, ✕, skupina Formát (jedna zastávka, šípky), „+ vlastný“, Kladenie … →
+  pole ceny: písanie prepočíta sumu hneď (258,55 € → 332,26 €), Esc ju vráti, Ctrl Z mimo poľa potom vypne dlaždicu
+  (žiadny prázdny krok) → „Ďalej: Obklady“ Enterom, focus na otázke kroku.
+- **Strážcovia:** náhľad pre klienta a PDF celej cesty bez nákupu, prirážky, zisku, dodávateľa a internej poznámky
+  (aj pri generovaných riadkoch – `k7-cela-cesta`, `k4-export`, `k4-bezpecnost`), bez štítkov „z konfigurátora“
+  a „príklad“; objekt pre klienta (`lib/klient`) voľby ani definíciu nemá; AI kontext bez mena a kontaktu klienta
+  a bez návrhov na generované riadky (`lib/ai/*.test.ts`, `k4-asistent`); v DOM ani v kóde žiadne `/_blob/`, Google
+  Fonts ani cudzia doména (`e2e/priprava/test.ts`, grep); v repozitári ani v logoch kola žiadne tajomstvo.
+- **Snímky** záverečnej sady (42, 1440 / 1024 / 390, svetlý aj tmavý) položené vedľa snímok ukážky; rozdiely sú
+  v tabuľke „Vedome inak“ a v „Ostáva – otvorené“.
+
+### Neoverené (dynamický konfigurátor)
+
+- Čítačka obrazovky naživo (NVDA, VoiceOver) – overené strojovo (axe-core, role a názvy v E2E) a prechodom iba
+  klávesnicou v prehliadači Chromium.
+- Prehliadače iné než Chromium (Firefox, Safari): container queries editora miestností, `:has()` polí, Web Animations
+  zvýraznenia zmeny.
+- Výkon na pomalom zariadení – písanie naživo na 7 miestnostiach a Kompletnej rekonštrukcii bolo plynulé na serveri
+  (Chromium headless), na slabom telefóne sa nemeralo; Lighthouse sa v kole k7 nespúšťal.
+- Skutočné Claude API – E2E aj prechod bežali s mockom AI.
+- „Zákazka so zapnutou skrytou dlaždicou si ju nechá“ je overené jednotkovo (`ponukaDlazdicu`), nie v E2E (skrytie na
+  revízii, ktorú zákazka používa, vytvorí novú revíziu – stará zákazka ostáva na svojej).
+
 
 ## Vzhľad B – profesionálny nástroj s bočným panelom (kolo k5, 14. 11. 2026)
 
