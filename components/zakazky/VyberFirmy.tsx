@@ -23,9 +23,6 @@ export type VyberFirmyProps = {
   popis?: string
   /** `riadok` = popis vľavo od čipov (od 640 px), `pod` = popis nad čipmi ako pri poli formulára */
   rozlozenie?: 'pod' | 'riadok'
-  /** triedy popisu navyše */
-  triedaPopisu?: string
-  disabled?: boolean
   className?: string
   rz?: string
 }
@@ -36,15 +33,14 @@ export type VyberFirmyProps = {
  * o tom rozhoduje volajúci. Dlhý názov firmy sa v čipe skráti (celý ostáva v prístupnom názve). Neaktívna firma
  * zákazky má doplnok „neaktívna“. Nová zákazka, úprava zákazky a riadok „Ponuku vystavuje“ na Ponuke.
  */
-export function VyberFirmy({ firmy, value, onVyber, aktualnaId, popis = 'Ponuku vystavuje', rozlozenie = 'pod', triedaPopisu, disabled, className, rz = 'vyber-firmy' }: VyberFirmyProps) {
+export function VyberFirmy({ firmy, value, onVyber, aktualnaId, popis = 'Ponuku vystavuje', rozlozenie = 'pod', className, rz = 'vyber-firmy' }: VyberFirmyProps) {
   const name = useId()
   return (
     <fieldset className={cx('m-0 min-w-0 border-0 p-0', className)} data-rz={rz}>
       <legend
-        className={cx(
-          rozlozenie === 'riadok' ? 'mb-1.5 p-0 text-[14px] font-semibold text-ink-2 sm:float-left sm:mb-0 sm:mr-3 sm:flex sm:min-h-10 sm:items-center' : cx(TRIEDA_STITKU, 'mb-1.5 p-0'),
-          triedaPopisu,
-        )}
+        className={
+          rozlozenie === 'riadok' ? 'mb-1.5 p-0 text-[14px] font-semibold text-ink-2 sm:float-left sm:mb-0 sm:mr-3 sm:flex sm:min-h-10 sm:items-center' : cx(TRIEDA_STITKU, 'mb-1.5 p-0')
+        }
       >
         {popis}
       </legend>
@@ -56,7 +52,6 @@ export function VyberFirmy({ firmy, value, onVyber, aktualnaId, popis = 'Ponuku 
             value={f.id}
             checked={f.id === value}
             onVyber={() => onVyber(f.id)}
-            disabled={disabled}
             doplnok={f.aktivna ? undefined : 'neaktívna'}
             rz="firma"
           >
