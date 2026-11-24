@@ -13,7 +13,8 @@
  * (JSON: IČ DPH → odpoveď VIES alebo `{ "siet": true }` = sieťová chyba, voliteľne `"cakatMs"`; neznáme číslo =
  * neplatné). Bez mocku a bez vstreknutého `fetch` Vitest skončí chybou.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, resolve } from 'node:path'
 import { normalizujIcDph } from './normalizuj'
 import { HLASKA_NEDOSTUPNE, type VysledokVies } from './typy'
 
@@ -53,8 +54,19 @@ export function vysledokZOdpovede(o: OdpovedVies, icDph: string, teraz: () => Da
   return { stav: 'nedostupne', sprava: HLASKA_NEDOSTUPNE }
 }
 
+/**
+ * Cesta k súboru mocku: relatívna sa hľadá od pracovného priečinka a od priečinka, z ktorého bol proces spustený
+ * (`PWD` – standalone server Next.js mení pracovný priečinok na .next/standalone; rovnako ako `AI_MOCK_SUBOR`).
+ */
+function cestaMocku(cesta: string): string {
+  if (isAbsolute(cesta)) return cesta
+  const kandidati = [resolve(/*turbopackIgnore: true*/ process.cwd(), cesta), ...(process.env.PWD ? [resolve(/*turbopackIgnore: true*/ process.env.PWD, cesta)] : [])]
+  return kandidati.find((k) => existsSync(k)) ?? (kandidati[0] as string)
+}
+
 /** Náhrada VIES zo súboru `VIES_MOCK_SUBOR` (E2E, ručné skúšky) – správa sa ako `fetch` nad VIES. */
-function mockFetch(subor: string): typeof fetch {
+function mockFetch(cesta: string): typeof fetch {
+  const subor = cestaMocku(cesta)
   return (async (vstup: string | URL | Request) => {
     const url = String(vstup instanceof Request ? vstup.url : vstup)
     const m = /\/ms\/([A-Z]{2})\/vat\/([^/?]+)$/.exec(url)
