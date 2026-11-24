@@ -49,7 +49,7 @@ export function ZoznamFiriem({ firmy: zoServera, odstranena = null }: { firmy: F
         }
       />
 
-      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-4" />
+      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p]:px-0" />
 
       <BoxTabulky
         nazov="Tabuľka firiem"
