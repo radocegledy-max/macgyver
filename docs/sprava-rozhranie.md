@@ -1,7 +1,7 @@
 # Rozhranie Správy a cenníka pre obrazovky
 
 Základ pre obrazovky Správy (Cenník, Ceny a prirážky, Konfigurátory a nastavenia jedného konfigurátora so zostavami,
-Dodávatelia, Číselníky, Firma a ponuka – texty, História zmien) a pre pohľad **Konfigurátor** v module
+Dodávatelia, Číselníky, Firmy a ponuka, História zmien) a pre pohľad **Konfigurátor** v module
 (docs/KONCEPT-2.md §3–4, §7.2). Stav k 14. 11. 2026 po kole k5 (Vzhľad B – menu Správy v bočnom paneli, tabuľky
 a formuláre v boxoch, skladanie so záložkami a tabuľkou položiek; `docs/VZHLAD-B.md`); predtým kolo k4 (Koncept 3)
 a migrácie 0010 – zostavy, 0011 – obrázky cenníka, 0012 – predvýber konfigurátorov. Server actions a dátová vrstva
@@ -456,3 +456,43 @@ sa nemenil.
   číta), `sablonaMiestnostiZakazky` (čipy kroku 2 – aktívne šablóny s názvom).
 - **História zmien** opisuje aj časti definície („Dlaždica – parametre a voľby“), voľby a miestnosti zákazky
   (`lib/data/sprava/historia.ts`, `components/sprava/historia/popisy.ts`).
+
+## Kolo k9 – viac firiem, ktoré vystavujú ponuku, a overenie IČ DPH vo VIES (vetva `k9`, 24. 11. 2026)
+
+Migrácia **0014** (`0014_firmy_a_vies.sql`): tabuľka `firma` (údaje, logo, texty a platnosť ponuky, `vies`, `aktivna`,
+`predvolena` – najviac jedna a vždy aktívna, `poradie`), `zakazka.firma_id` (NOT NULL, DEFAULT
+`predvolena_firma_id()`, FK restrict), dodávateľ `dic` / `ic_dph` / `adresa` / `vies`, klient zákazky `ico` / `dic` /
+`ic_dph` / `vies`. `nastavenia.firma_*` a `ponuka_*` sú zastarané (aplikácia ich nepoužíva, zmazať v ďalšom kole).
+
+- **Firmy** (`lib/data/firmy.ts` → `lib/data/sprava/firmy.ts`, typy a zod `lib/firmy/vstupy.ts`): iba Admin
+  (`akciaAdmina`) – `zoznamFiriem`, `detailFirmy`, `zalozFirmu(vstup, { textyZ? })` (texty ponuky prevezme z firmy
+  `textyZ`, obrazovka posiela predvolenú), `ulozUdajeFirmy(id, vstup s vies, verzia)`, `ulozTextyPonukyFirmy`,
+  `nahrajLogoFirmy(FormData: id, verzia, logo)`, `odstranLogoFirmy`, `vytvorKopiuFirmy` (údaje, logo, texty, vies),
+  `nastavPredvolenuFirmu` (iba aktívna; vráti všetky), `nastavAktivnuFirmu` (predvolenú nie), `zmazFirmu` (nie
+  predvolenú, poslednú ani použitú v zákazke). Každý prihlásený: `firmyNaVyber()` → `{ id, nazov, aktivna, predvolena }`.
+  Súbežná úprava cez verziu riadku firmy, AuditLog entita `firma` (operácie `firma.*`, migrácia `firma.migracia`).
+  Nahradili akcie `ulozUdajeFirmy` / `nahrajLogoFirmy` / `odstranLogoFirmy` v `lib/data/nastavenia.ts` a
+  `textyPonuky` / `ulozTextyPonuky` v `lib/sprava/akcie.ts` (zmazané) – `NastaveniaAplikacie` už údaje firmy nemá.
+- **Obrazovka** `/sprava/firma` (kľúč obrazovky ostal `firma`): jedna firma = rovno jej úprava, viac firiem = zoznam;
+  `/sprava/firma/<id>` = úprava firmy (pri jedinej firme presmeruje na `/sprava/firma`); `?nova=` / `?odstranena=`
+  = tichá hláška po pridaní / kópii / odstránení. Komponenty `components/sprava/firmy/*` (ZoznamFiriem, UpravaFirmy,
+  UdajeFirmy, TextyPonuky, StavFirmy, NovaFirma). Odkaz na firmu zákazky: `adresaFirmyVSprave(id)` v
+  `lib/pohlady/sprava.ts`.
+- **Ukážkové PDF firmy:** `GET /api/export/pdf?firma=<id>` – iba Admin (inak 403, neznáma firma 404, spolu s `verzia`
+  400): aktívna zákazka ako rozpracovaná s touto firmou (`nacitajPodkladyPonuky({ firmaId })`).
+- **Zákazka:** `zalozZakazku({ …, firmaId? })`, Excel `FormData.firmaId`, `upravZakazku(id, { firmaId?, klient: { …,
+  ico, dic, icDph, vies } })` → `{ verziaRiadku, firmaId }` (neaktívnu firmu nechá iba zákazke, ktorá ju má; audit
+  `firmaId` ako `{ id, nazov }`, pri klientovi iba názvy polí). `PrehladZakazky.firma` a `klient.ico/dic/icDph/vies`.
+  Výber firmy ukazovať iba pri `ukazatVyberFirmy(firmy, aktualnaId)` (≥ 2 aktívne alebo zákazka s neaktívnou),
+  ponúkať `firmyVoVybere(firmy, aktualnaId)`.
+- **Ponuka:** hlavička z firmy zákazky (`firmaPonuky(firmaId)`, `firmaAOdberatelZakazky(zakazkaId)` v
+  `lib/klient/server.ts`), `HlavickaPonuky.odberatel` (IČO / DIČ / IČ DPH klienta – prázdne sa nevypíšu, bez
+  zástupného textu); snímka odoslanej verzie má doplnkové pole `odberatel` (formát ostáva 1).
+- **VIES** (`lib/vies/`): `overIcDph(icDph)` (`'use server'`, Admin a Rozpočtár, najviac 10 overení za minútu na
+  používateľa v `obmedzenie_pokusov` s kľúčom `vies|<id>`; `VIES_MAX_OVERENI` ho zvýši iba s mockom) →
+  `{ vysledok: { stav: 'platne' | 'neplatne', icDph, kedy, nazov, adresa } | { stav: 'nedostupne' | 'zly-tvar' |
+  'limit', sprava } }`. Výsledok sa ukladá so záznamom (`vies` vo vstupe firmy, dodávateľa a klienta – zod
+  `viesSchema`); uloží sa iba k rovnakému IČ DPH a zmena IČ DPH ho zruší (`viesPreIcDph`). Polia `icoSchema`,
+  `dicSchema`, `icDphSchema` (`lib/vies/vstupy.ts`; 10 číslic = SK, GR → EL). Prvky `components/vies/PoleIcDph`
+  (pole + „Overiť vo VIES“ + riadok výsledku + „Použiť názov a adresu“) a `components/vies/StavVies` (stav na čítanie).
+  Mock pre testy `VIES_MOCK_SUBOR` (`e2e/vies-mock.json`), Vitest vstrekuje `fetch`.

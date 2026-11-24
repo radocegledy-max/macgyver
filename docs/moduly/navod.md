@@ -27,7 +27,10 @@ v `docs/moduly/navod-sprava.md`.
 1. Na obrazovke **Zákazky** kliknite na **Nová zákazka**.
 2. Vyplňte **Názov zákazky** (napr. „Byt Nováková – kúpeľňa“). **Klient** a **Adresa** sú nepovinné – doplniť ich
    môžete aj neskôr (pred odoslaním vám ich pripomenie kontrola).
-3. Kliknite na **Založiť zákazku**. Otvorí sa krok 1.
+3. Keď ponuky vystavuje viac firiem (administrátor ich má v Správe → Firmy a ponuka aspoň dve aktívne), je v dialógu
+   aj **Ponuku vystavuje** – predvybraná je predvolená firma, inú zvolíte jedným klikom. Platí aj pre **Zo vzoru**
+   a **Z Excelu**; sprievodca použije predvolenú firmu (zmeniť ju môžete na Ponuke). S jednou firmou sa na nič nepýta.
+4. Kliknite na **Založiť zákazku**. Otvorí sa krok 1.
 
 Iné spôsoby sú pod tichým odkazom **Iný spôsob založenia**:
 - **Zo vzoru** – kópia vzorovej zákazky firmy (s položkami a výmerami),
@@ -197,6 +200,17 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
 ## 5. Krok 4 – Ponuka pre klienta
 
 - Pod nadpisom je klient · adresa · číslo ponuky; **Upraviť** otvorí údaje klienta a platnosť ponuky.
+- Pri viacerých firmách je pod tým riadok **Ponuku vystavuje** s firmami – inú firmu zvolíte **jedným klikom**
+  (bez potvrdzovania); oznam „Ponuku vystavuje …“ má **Vrátiť**. Hlavička, logo, úvod, záver a platnosť sa hneď
+  prekreslia (aj v **Náhľade pre klienta**, kde je ten istý riadok). Odoslaná verzia ukáže iba „Ponuku vystavila:
+  …“ (firma je v nej uložená pri odoslaní); nová verzia vezme firmu zákazky. Čitateľ vidí iba názov firmy.
+- **Firemný odberateľ:** v **Upraviť** (aj v Údajoch zákazky → Klient a adresa) je tiché rozbalenie **Firemné údaje**
+  – **IČO**, **DIČ**, **IČ DPH** a **Overiť vo VIES** (register EÚ, zadarmo): „Platné IČ DPH · NÁZOV, adresa ·
+  overené …“ s **Použiť názov a adresu** (vyplní Klient a Adresa; keď sú vyplnené inak, ukáže, čo sa prepíše,
+  a prepíše až **Prepísať**), „IČ DPH nie je vo VIES platné“ (iba upozornenie) alebo „VIES práve neodpovedá, skúste
+  to o chvíľu.“ Výsledok sa uloží so zákazkou, zmena IČ DPH ho zruší. Pri fyzickej osobe rozbalenie nechajte
+  zatvorené. Vyplnené IČO, DIČ a IČ DPH klienta sú v ponuke v bloku Odberateľ (náhľad aj PDF). V tom istom dialógu je
+  pri viacerých firmách aj **Ponuku vystavuje**.
 - **Tabuľka konfigurátorov** s položkami: počet položiek, predaj bez DPH, **Upraviť** (späť do jeho skladania) a ⋯
   (**Vypnúť z ponuky**, **Upraviť v tabuľke**, **PDF iba tohto konfigurátora**). Pod ňou **Spolu bez DPH**, DPH
   (**Zmeniť** – sadzba, prenesenie daňovej povinnosti) a **Spolu s DPH**. Vypnuté konfigurátory sú pod tabuľkou vo
@@ -206,8 +220,10 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
 - **Kontrola pred odoslaním** (vpravo, na užšej obrazovke pod tabuľkou): buď „Ponuka je pripravená.“, alebo zoznam
   toho, čo chýba – klik na riadok to opraví (**Doplniť** pri položkách bez ceny alebo množstva otvorí tú položku
   s kurzorom v poli, ktoré chýba; **Doplniť** pri klientovi otvorí jeho údaje; **Upraviť splátky** otvorí texty
-  konfigurátora). Údaje firmy a logo dopĺňa administrátor v Správe. Pri 7 a viac nálezoch je vidno prvých 5
-  a **Zobraziť všetky (N)** ukáže ostatné.
+  konfigurátora). Údaje firmy a logo dopĺňa administrátor v Správe (odkaz vedie na firmu, ktorá ponuku vystavuje).
+  Keď je zapnuté prenesenie daňovej povinnosti a IČ DPH klienta nie je platne overené vo VIES, kontrola to pripomenie
+  jednou vetou (**Doplniť IČ DPH** / **Overiť vo VIES** otvorí firemné údaje klienta); odoslať sa dá aj tak. Pri 7
+  a viac nálezoch je vidno prvých 5 a **Zobraziť všetky (N)** ukáže ostatné.
 - **Odoslanie:** **Stiahnuť ponuku (PDF)**, **Odoslať klientovi** (otázka sa ukáže priamo pod tlačidlom – **Odoslať
   a uzamknúť** verziu uzamkne, ďalšie zmeny až v novej verzii), **Náhľad pre klienta** a **Excel** (interný rozpočet
   s nákupom a prirážkami).
@@ -219,11 +235,12 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
 ## 6. Návrat k rozpracovanej zákazke
 
 Na obrazovke **Zákazky** kliknite na riadok zákazky: zákazka s položkami sa otvorí na **Ponuke** (prehľad, kontrola
-s tým, čo ešte chýba, a **Upraviť** pri každom konfigurátore), prázdna na kroku 1. Keď je zákaziek viac než 8, nad
+s tým, čo ešte chýba, a **Upraviť** pri každom konfigurátore), prázdna na kroku 1. Pri viacerých firmách má tabuľka
+tichý stĺpec **Firma** (na mobile riadok pod stavom). Keď je zákaziek viac než 8, nad
 tabuľkou je hľadanie a výber stavu. Ponuka ⋯ pri zákazke: **Údaje a verzie**, **Zmeniť stav**, **Archivovať**.
 
 **Údaje zákazky** (aj klikom na názov zákazky v bočnom paneli alebo v hornej lište na mobile): **Klient a adresa**
-(**Upraviť**), **Stav** s priebehom stavov (**Zmeniť stav**), **Verzie** (**Otvoriť** staršiu verziu na prezretie,
+(**Upraviť**; aj IČO, DIČ a IČ DPH so stavom overenia vo VIES a pri viacerých firmách „Ponuku vystavuje“), **Stav** s priebehom stavov (**Zmeniť stav**), **Verzie** (**Otvoriť** staršiu verziu na prezretie,
 **Vytvoriť novú verziu**, **Porovnať verzie**), **Vydané ponuky** s PDF, **Posledné zmeny** a **Archivácia**.
 Hlavné tlačidlo **Otvoriť zákazku** vás vráti do práce.
 

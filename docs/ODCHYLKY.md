@@ -7,6 +7,68 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k9 – viac firiem, ktoré vystavujú ponuku, a overenie IČ DPH vo VIES (24. 11. 2026)
+
+**Prečo:** zadávateľ: „pri dodávateľoch aj odberateľoch sprav pls overenie cez VIES, ušetrí to čas a aj kontroluje
+dáta, je to free“ a „sprav možnosť vybrať si firmu, na ktorú robím ponuku, lebo je to asi 3 alebo 4 firmy“.
+
+**Čo platí teraz – firmy:**
+
+- Údaje firmy, logo, úvod, záver a platnosť ponuky sú pri **firme** (tabuľka `firma`), nie v Nastaveniach. Správa →
+  **Firmy a ponuka** (Admin): s jednou firmou rovno jej úprava ako doteraz (pribudli iba tichý čin „Pridať ďalšiu
+  firmu“ a časť Stav s „Vytvoriť kópiu“), s viacerými zoznam firiem a úprava každej (`/sprava/firma/<id>`) s časťou
+  Stav – Nastaviť ako predvolenú, Deaktivovať / Aktivovať, Vytvoriť kópiu, Odstrániť (iba nepoužitú, nie predvolenú
+  ani poslednú). „Pridať firmu“ sa pýta iba na názov a prevezme úvod, záver a platnosť predvolenej firmy (firmy sa
+  líšia údajmi a logom, texty bývajú rovnaké; celú firmu skopíruje „Vytvoriť kópiu“). Ukážkové PDF pri úprave firmy
+  ukáže **upravovanú** firmu (`/api/export/pdf?firma=<id>`, iba Admin).
+- Zákazka má firmu, ktorá ponuku vystavuje (`zakazka.firma_id`). Výber sa ukazuje **iba pri aspoň dvoch aktívnych
+  firmách** (alebo keď má zákazka neaktívnu firmu): v dialógu Nová zákazka (aj zo vzoru a z Excelu; predvybraná
+  predvolená), na Ponuke riadok „Ponuku vystavuje“ s čipmi – zmena jedným klikom bez potvrdenia, oznam s „Vrátiť“,
+  hlavička sa hneď prekreslí (rovnaký riadok je v Náhľade pre klienta) –, v úprave zákazky a v Údajoch zákazky;
+  v Zákazkách tichý stĺpec Firma. Čitateľ firmu nemení (vidí názov). Sprievodca a import mimo dialógu dostanú
+  predvolenú firmu (predvolená hodnota v DB).
+- Ponuka (náhľad, PDF, snímka pri odoslaní, kontrola pred odoslaním) sa kreslí z **firmy zákazky**. Odoslaná verzia
+  ostáva na snímke („Ponuku vystavila: …“); zmena firmy zákazky ani údajov firmy ju nezmení, nová verzia vezme
+  aktuálnu firmu zákazky. Odkazy „Doplniť v Správe“ a „Upraviť v Správe“ z Ponuky vedú na firmu zákazky.
+- Číslovanie zákaziek a ponúk ostáva spoločné, DPH ostáva na verzii (podľa zadania).
+
+**Čo platí teraz – VIES:**
+
+- Dodávateľ má DIČ, IČ DPH a adresu; klient zákazky IČO, DIČ a IČ DPH pod tichým rozbalením „Firemné údaje“
+  (zatvorené, kým nie je nič vyplnené); firma má IČ DPH. Pri všetkých troch je ten istý prvok `PoleIcDph`: „Overiť vo
+  VIES“ → „Overujem…“ → jeden tichý riadok „Platné IČ DPH · NÁZOV, adresa · overené …“ s „Použiť názov a adresu“
+  (prázdne polia vyplní, vyplnené inak ukáže ako rozdiel a prepíše až „Prepísať“), „IČ DPH nie je vo VIES platné“
+  (výstražne, uloženie neblokuje) alebo „VIES práve neodpovedá, skúste to o chvíľu.“; zlý tvar sa do VIES neposiela.
+- Overenie volá server (`lib/vies`, REST rozhranie EK, limit 8 s, jedno opakovanie pri sieťovej chybe) iba
+  s overovaným číslom; Admin a Rozpočtár, najviac 10 overení za minútu na používateľa. Výsledok (platné / neplatné,
+  čas, názov, adresa) sa ukladá so záznamom; zmena IČ DPH ho zruší; „neodpovedá“ sa neukladá.
+- IČO / DIČ / IČ DPH klienta sú v bloku Odberateľ v náhľade a PDF (prázdne sa nevypíšu – fyzická osoba nedostane
+  zástupný text) a v snímke odoslanej verzie. Pri prenesení daňovej povinnosti bez platne overeného IČ DPH klienta
+  kontrola pred odoslaním upozorní jednou vetou (neblokuje). Modelu AI sa tieto údaje neposielajú (maskujú sa ako
+  meno a kontakt).
+
+**Rozhodnutia nad rámec zadania / odchýlky:**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| výber firmy | popis „Ponuku vystavuje“ namiesto „Firma“ | pri poliach Klient a Firemné údaje by „Firma“ znela ako firma klienta |
+| Zákazky | firma ako samostatný tichý stĺpec (na mobile riadok pod stavom), nie text v popise riadku | v popise pri zákazke bez klienta vyzerala ako meno klienta |
+| Pridať firmu | iba názov; úvod, záver a platnosť z predvolenej firmy | krátka cesta bez otázok; celú firmu skopíruje „Vytvoriť kópiu“ |
+| `zakazka.firma_id` | `DEFAULT predvolena_firma_id()` (funkcia v DB) | každé vkladanie bez firmy (sprievodca, import, testy, predošlé vydanie po návrate) dostane predvolenú bez zmeny kódu |
+| výsledok VIES | posiela ho formulár s overeným číslom, server ho uloží iba k rovnakému IČ DPH (nepodpisuje sa) | interná aplikácia s prihlásenými rolami; podvrhnúť „platné“ by šlo iba úmyselne cez nástroje prehliadača |
+| limit VIES | `VIES_MAX_OVERENI` zvýši limit iba spolu s mockom (`VIES_MOCK_SUBOR`) | celá sada E2E overuje desiatky čísel pod tými istými používateľmi v jednej minúte |
+| snímka | nové pole `odberatel` pri formáte 1 (nie formát 2) | predošlé vydanie po návrate snímku k9 prečíta (neznáme pole ignoruje) a nekreslí odoslanú ponuku z aktuálnych údajov |
+| XLSX | bez zmeny | v aplikácii je iba interný XLSX (bez hlavičky firmy a klienta); „XLSX pre klienta“ zo zadania nie je |
+
+**Migrácia 0014_firmy_a_vies** (jediná v kole): tabuľka `firma`; z riadku `nastavenia` (aj prázdneho – v ostrej DB
+je prázdny) vznikne prvá firma (údaje, logo, úvod, záver, platnosť), je predvolená, v Histórii zmien „Firma
+z doterajších Nastavení“; všetky zákazky ju dostanú (`firma_id`, verzie riadkov zákaziek sa nemenia); dodávateľ
+a klient dostanú prázdne nové polia bez overenia; `nastavenia.firma_*` a `ponuka_*` ostávajú (zastarané – zmazať
+v ďalšom kole); odoslané verzie so snímkou sa nemenia. Overené testom nad schémou po 0013 so seedom starého stavu
+(`lib/db/migracia-firmy.db.test.ts`); `db:generate` po migrácii nehlási zmeny.
+
+**Otvorené pre zadávateľa:** pozri správu kola (otázky nižšie sa dopĺňajú pri nasadení).
+
 ## Kolo k8 – krok 2 bez výmer vzorového bytu (15. 11. 2026)
 
 **Prečo:** majiteľ v ostrej prevádzke založil zákazku iba s 01 Stavba – práca a v kroku 2 uvidel box „Ďalšie výmery“
