@@ -18,7 +18,7 @@ import { hlavnaNavigacia, jeMobil, otvorPanel, zavriPanel } from './k4.ts'
 export const SKUPINY_SPRAVY_ADMINA = [
   ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
   ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
-  ['Firma', ['Firma a ponuka', 'Používatelia', 'AI', 'História zmien']],
+  ['Firma', ['Firmy a ponuka', 'Používatelia', 'AI', 'História zmien']],
 ] as const
 
 /** Navigácia v paneli (Zákazky, Správa a obrazovky Správy) – na mobile najprv otvorí zásuvku. */

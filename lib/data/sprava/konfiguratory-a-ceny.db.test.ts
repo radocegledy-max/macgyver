@@ -186,7 +186,7 @@ describe('Ceny a prirážky', () => {
     expect(c.dnes).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
-  it('uloženie pravidiel: iba zmenené polia, AuditLog nastavenia.ceny, verzia riadku, validácia, Firma a ponuka vidí to isté', async () => {
+  it('uloženie pravidiel: iba zmenené polia, AuditLog nastavenia.ceny, verzia riadku, validácia, Nastavenia vidia to isté', async () => {
     const v = await verziaNastaveni()
     const auditPred = (await auditPoli('nastavenia', '1')).length
     const p = ok(await ulozPravidlaCien({ sadzbaDph: '20', predvolenaPrirazka: '22,5', minimalnaPrirazka: '', staraCenaMesiacov: '6' }, v)).pravidla
@@ -253,6 +253,9 @@ describe('rabat dodávateľa', () => {
     expect((await auditPoli('dodavatel', d.id)).map((a) => a.pole)).toEqual([null, 'kontakt', 'icDph', 'vies'])
     ako('rozpoctar')
     expect(ok(await zoznamDodavatelov({ hladat: 'VIES Test' })).dodavatelia[0]).toMatchObject({ dic: '2020000001', icDph: 'SK2020000002', vies: null })
+    // hľadanie nájde aj IČ DPH a DIČ
+    expect(ok(await zoznamDodavatelov({ hladat: 'sk2020000002' })).dodavatelia.map((x) => x.nazov)).toEqual(['VIES Test'])
+    expect(ok(await zoznamDodavatelov({ hladat: '2020000001' })).dodavatelia.map((x) => x.nazov)).toEqual(['VIES Test'])
   })
 
   it('import: cenníková cena bez rabatu dostane rabat dodávateľa (náhľad ho ukáže); rabat zo súboru má prednosť', async () => {

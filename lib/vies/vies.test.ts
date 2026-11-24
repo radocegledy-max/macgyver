@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { resolve } from 'node:path'
 import { normalizujIcDph, overenePre, textIcDph } from './normalizuj'
 import { LIMIT_MS, overVoVies, vysledokZOdpovede } from './sluzba'
 import { adresaZVies, datumOverenia, prevzatieZVies, textNeplatneho, textPlatneho } from './texty'
@@ -119,6 +120,9 @@ describe('služba VIES (bez siete – vstreknutý fetch)', () => {
       expect(await overVoVies('SK2020000003')).toMatchObject({ stav: 'nedostupne' })
       expect(await overVoVies('SK2020000004')).toMatchObject({ stav: 'nedostupne' })
       expect(await overVoVies('DE123456789')).toMatchObject({ stav: 'platne', nazov: '', adresa: '' })
+      // absolútna cesta (standalone server mení pracovný priečinok – relatívnu hľadá aj od PWD)
+      process.env.VIES_MOCK_SUBOR = resolve('e2e/vies-mock.json')
+      expect(await overVoVies('SK2020000006')).toMatchObject({ stav: 'platne', nazov: 'ODBERATEĽ VZOR a. s.' })
     } finally {
       if (povodny === undefined) delete process.env.VIES_MOCK_SUBOR
       else process.env.VIES_MOCK_SUBOR = povodny

@@ -3,7 +3,7 @@ import { cx } from '@/components/ui/cx'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 
 /**
- * Spoločné prvky nastavovacích obrazoviek (Firma a ponuka, AI, nastavenie konfigurátora, Môj účet, sprievodca) vo
+ * Spoločné prvky nastavovacích obrazoviek (Firmy a ponuka, AI, nastavenie konfigurátora, Môj účet, sprievodca) vo
  * Vzhľade B (§2, §4.7, §4.8) – v tom istom systéme ako spoločné prvky Správy (`components/sprava/prvky.tsx`):
  * **časť s boxom** (nadpis časti 18 px / 800 a tichá veta nad boxom, box = biela plocha, rámik 1 px, polomer 12 px),
  * jeho telo (odsadenie 20 px) a **pätka formulára** `PataFormulara` z components/ui (linka `line-2`, stav vľavo, Uložiť vpravo, „Neuložené

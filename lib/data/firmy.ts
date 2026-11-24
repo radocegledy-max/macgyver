@@ -60,13 +60,22 @@ export async function firmyNaVyber(): Promise<Odpoved<{ firmy: FirmaNaVyber[] }>
   return citaniePrihlaseneho('firmyNaVyber', async () => ({ ok: true, firmy: await firmyNaVyberDb(db()) }))
 }
 
-/** Nová firma s údajmi (texty ponuky prázdne, platnosť 30 dní) – Admin. */
-export async function zalozFirmu(vstup: VstupFirmy): Promise<Odpoved<{ firma: Firma }>> {
+/**
+ * Nová firma s údajmi – Admin. Texty ponuky (úvod, záver, platnosť) prevezme z firmy `textyZ` (Pridať firmu: z
+ * predvolenej – firmy sa líšia údajmi a logom, texty ponuky býva rovnaký), bez nej prázdne s platnosťou 30 dní.
+ */
+export async function zalozFirmu(vstup: VstupFirmy, moznosti: { textyZ?: string } = {}): Promise<Odpoved<{ firma: Firma }>> {
   return akciaAdmina('zalozFirmu', async (admin) => {
     const v = udajeFirmySchema.safeParse(vstup)
     if (!v.success) return chybaVstupu(v.error)
-    const id = await db().transaction((tx) => zalozFirmuDb(tx, v.data, kontext(admin.id, 'firma.zaloz')))
-    return firmaAleboChyba(id)
+    const zdroj = moznosti.textyZ
+    if (zdroj !== undefined && !jeUuid(zdroj)) return NEEXISTUJE
+    const id = await db().transaction(async (tx) => {
+      const texty = zdroj === undefined ? undefined : (await detailFirmyDb(tx, zdroj))?.texty
+      if (zdroj !== undefined && !texty) return null
+      return zalozFirmuDb(tx, v.data, kontext(admin.id, 'firma.zaloz'), texty)
+    })
+    return id ? firmaAleboChyba(id) : NEEXISTUJE
   })
 }
 

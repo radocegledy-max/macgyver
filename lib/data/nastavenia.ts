@@ -1,27 +1,19 @@
 'use server'
 
 /**
- * Nastavenia aplikácie (R20) – server actions obrazovky /nastavenia. **Iba rola Admin**: Rozpočtár a Len na čítanie
- * dostanú odpoveď `pristup` so zrozumiteľnou hláškou (`akciaAdmina`), nikdy chybu servera.
+ * Nastavenia aplikácie (R20) – server actions obrazovky Správa → AI (a čítanie nastavení). **Iba rola Admin**:
+ * Rozpočtár a Len na čítanie dostanú odpoveď `pristup` so zrozumiteľnou hláškou (`akciaAdmina`), nikdy chybu servera.
  *
  * Každý zápis overí vstup Zod schémou (lib/nastavenia/vstupy.ts), skontroluje súbežnú úpravu (`ocakavanaVerzia` =
  * verzia riadku nastavení, ktorú admin videl), zapíše AuditLog (entita `nastavenia`) a vráti čerstvé nastavenia.
- * Logo: PNG / JPG bez zmeny, SVG sa pred uložením vykreslí do PNG (lib/nastavenia/logo.ts).
+ * Údaje firmy, logo a texty ponuky sú od kola k9 pri firmách (`lib/data/firmy.ts`).
  */
 import { db } from '@/lib/db/klient'
 import { ziskajTransport } from '@/lib/ai/klient'
 import { MODELY } from '@/lib/ai/konfiguracia'
 import { stavAiPre } from '@/lib/ai/prevadzka'
 import type { StavAi } from '@/lib/ai/typy'
-import { spracujLogo, HLASKY_LOGA, MAX_LOGO_B } from '@/lib/nastavenia/logo'
-import {
-  aiSchema,
-  prvaChybaVstupu,
-  udajeFirmySchema,
-  type NastaveniaAplikacie,
-  type VstupAi,
-  type VstupFirmy,
-} from '@/lib/nastavenia/vstupy'
+import { aiSchema, prvaChybaVstupu, type NastaveniaAplikacie, type VstupAi } from '@/lib/nastavenia/vstupy'
 import { nacitajNastaveniaDb, prehladSpotrebyDb, ulozNastaveniaDb, type PrehladSpotreby, type ZmenyNastaveni } from './jadro/nastavenia'
 import { chyba, type Odpoved } from './odpovede'
 import { akciaAdmina } from './spolocne'
@@ -72,44 +64,6 @@ export async function udajeNastaveni(): Promise<Odpoved<UdajeObrazovkyNastaveni>
     },
     { obnovit: false },
   )
-}
-
-/** Údaje firmy do PDF ponuky (názov, adresa, IČO, DIČ, IČ DPH). */
-export async function ulozUdajeFirmy(vstup: VstupFirmy, ocakavanaVerzia: number): Promise<Odpoved<{ nastavenia: NastaveniaAplikacie }>> {
-  return akciaAdmina('ulozUdajeFirmy', async (admin) => {
-    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
-    const v = udajeFirmySchema.safeParse(vstup)
-    if (!v.success) return chyba('neplatne', prvaChybaVstupu(v.error))
-    const f = v.data
-    return uloz(
-      { firmaNazov: f.nazov, firmaAdresa: f.adresa, firmaIco: f.ico, firmaDic: f.dic, firmaIcDph: f.icDph },
-      admin.id,
-      ocakavanaVerzia,
-      'nastavenia.firma',
-    )
-  })
-}
-
-/** Nahratie loga (formulár: `logo` = súbor, `verzia` = verzia riadku nastavení). */
-export async function nahrajLogoFirmy(formular: FormData): Promise<Odpoved<{ nastavenia: NastaveniaAplikacie }>> {
-  return akciaAdmina('nahrajLogoFirmy', async (admin) => {
-    const verzia = Number(formular.get('verzia'))
-    if (!platnaVerzia(verzia)) return ZLA_VERZIA
-    const subor = formular.get('logo')
-    if (!(subor instanceof Blob) || subor.size === 0) return chyba('neplatne', HLASKY_LOGA.prazdne)
-    if (subor.size > MAX_LOGO_B) return chyba('neplatne', HLASKY_LOGA.velke)
-    const logo = await spracujLogo(new Uint8Array(await subor.arrayBuffer()))
-    if (!logo.ok) return chyba('neplatne', logo.sprava)
-    return uloz({ logo: { data: logo.data, typ: logo.typ } }, admin.id, verzia, 'nastavenia.logo')
-  })
-}
-
-/** Odstránenie loga – v PDF bude znova `[LOGO FIRMY]`. */
-export async function odstranLogoFirmy(ocakavanaVerzia: number): Promise<Odpoved<{ nastavenia: NastaveniaAplikacie }>> {
-  return akciaAdmina('odstranLogoFirmy', async (admin) => {
-    if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
-    return uloz({ logo: null }, admin.id, ocakavanaVerzia, 'nastavenia.logo')
-  })
 }
 
 /** AI pre celú aplikáciu a denné limity na používateľa (prázdne = bez limitu). */

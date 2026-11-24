@@ -15,7 +15,7 @@ import { eq } from 'drizzle-orm'
 import { firmaPonukyDb, logoPonukyDb, snimkaZJson } from '@/lib/data/jadro/snimka-ponuky'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { db } from '@/lib/db/klient'
-import { verziaRozpoctu, zakazka as zakazkaT, zakazkaKlient } from '@/lib/db/schema'
+import { firma as firmaT, verziaRozpoctu, zakazka as zakazkaT, zakazkaKlient } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import type { HlavickaPonuky, OdberatelPonuky, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
 import {
@@ -103,26 +103,38 @@ export async function hlavickaPonukyVerzie({ verzia, zakazka }: VstupHlavickyVer
   }
 }
 
-/** Podklady ponuky aktívnej zákazky; null = v databáze nie je žiadna zákazka. */
-export async function nacitajPodkladyPonuky(): Promise<PodkladyPonuky | null> {
+/** Existuje firma? (ukážka ponuky firmy v Správe – neznáme id = 404) */
+export async function existujeFirma(firmaId: string): Promise<boolean> {
+  const [f] = await db().select({ id: firmaT.id }).from(firmaT).where(eq(firmaT.id, firmaId))
+  return f !== undefined
+}
+
+/**
+ * Podklady ponuky aktívnej zákazky; null = v databáze nie je žiadna zákazka. `firmaId` = ukážka ponuky firmy
+ * (Správa → Firmy a ponuka): aktívna zákazka nakreslená ako rozpracovaná verzia s touto firmou – bez snímky odoslanej
+ * verzie a bez prideleného čísla ponuky, dátum dnes. Volajúci overí, že firma existuje (`existujeFirma`).
+ */
+export async function nacitajPodkladyPonuky(moznosti: { firmaId?: string } = {}): Promise<PodkladyPonuky | null> {
   const aktivny = await nacitajAktivnyRozpocetAkJe()
   if (!aktivny) return null
   const [verzia] = await db()
     .select({ cisloPonuky: verziaRozpoctu.cisloPonuky, snimkaPonuky: verziaRozpoctu.snimkaPonuky, snimkaLogoId: verziaRozpoctu.snimkaLogoId })
     .from(verziaRozpoctu)
     .where(eq(verziaRozpoctu.id, aktivny.verzia.id))
-  const odoslana = aktivny.verzia.uzamknutaKedy
+  const ukazka = moznosti.firmaId !== undefined
+  const odoslana = ukazka ? null : aktivny.verzia.uzamknutaKedy
+  const cisloPonuky = ukazka ? null : (verzia?.cisloPonuky ?? null)
   const zakazka = await firmaAOdberatelZakazky(aktivny.zakazka.id)
   if (!zakazka) return null
   const { hlavicka, texty, zoSnimky } = await hlavickaPonukyVerzie({
     verzia: {
       cislo: aktivny.verzia.cislo,
-      cisloPonuky: verzia?.cisloPonuky ?? null,
+      cisloPonuky,
       uzamknutaKedy: odoslana ? new Date(odoslana) : null,
-      snimkaPonuky: verzia?.snimkaPonuky ?? null,
-      snimkaLogoId: verzia?.snimkaLogoId ?? null,
+      snimkaPonuky: ukazka ? null : (verzia?.snimkaPonuky ?? null),
+      snimkaLogoId: ukazka ? null : (verzia?.snimkaLogoId ?? null),
     },
-    zakazka: { ...aktivny.zakazka, ...zakazka },
+    zakazka: { ...aktivny.zakazka, ...zakazka, ...(moznosti.firmaId ? { firmaId: moznosti.firmaId } : {}) },
   })
   return {
     rozpocet: aktivny.rozpocet,
@@ -130,16 +142,20 @@ export async function nacitajPodkladyPonuky(): Promise<PodkladyPonuky | null> {
     hlavicka,
     texty,
     zoSnimky,
-    subor: { cisloPonuky: verzia?.cisloPonuky ?? null, zakazka: hlavicka.zakazka, verzia: aktivny.verzia.cislo },
+    subor: { cisloPonuky, zakazka: hlavicka.zakazka, verzia: aktivny.verzia.cislo },
   }
 }
 
-/** Ponuka pre klienta aktívnej zákazky (celá alebo jeden modul) a podklady na názov súboru. */
+/**
+ * Ponuka pre klienta aktívnej zákazky (celá alebo jeden modul) a podklady na názov súboru; `firmaId` = ukážka ponuky
+ * s touto firmou (`nacitajPodkladyPonuky`).
+ */
 export async function nacitajPonukuPreKlienta(
-  moznosti: { modul?: string } = {},
+  moznosti: { modul?: string; firmaId?: string } = {},
 ): Promise<{ ponuka: PonukaPreKlienta; subor: PodkladyPonuky['subor'] } | null> {
-  const podklady = await nacitajPodkladyPonuky()
+  const { firmaId, ...zostavenie } = moznosti
+  const podklady = await nacitajPodkladyPonuky(firmaId ? { firmaId } : {})
   if (!podklady) return null
-  const ponuka = zostavPonuku(podklady, moznosti)
+  const ponuka = zostavPonuku(podklady, zostavenie)
   return ponuka && { ponuka, subor: podklady.subor }
 }

@@ -37,7 +37,7 @@ describe('zoznam obrazoviek Správy', () => {
     expect(skupinySpravy('admin').map((s) => [s.nazov, s.obrazovky.map((o) => o.nazov)])).toEqual([
       ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
       ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
-      ['Firma', ['Firma a ponuka', 'Používatelia', 'AI', 'História zmien']],
+      ['Firma', ['Firmy a ponuka', 'Používatelia', 'AI', 'História zmien']],
     ])
     expect(skupinySpravy('rozpoctar').map((s) => [s.nazov, s.obrazovky.map((o) => o.kluc)])).toEqual([
       ['Cenník', ['cennik', 'dodavatelia']],
@@ -85,7 +85,7 @@ describe('zoznam obrazoviek Správy', () => {
       ['%', 'Ceny a prirážky', 'Správa · Cenník', 1, '/sprava/ceny'],
       ['K', 'Konfigurátory', 'Správa · Konfigurátory', 1, '/sprava/konfiguratory'],
       ['#', 'Jednotky a miestnosti', 'Správa · Konfigurátory', 1, '/sprava/ciselniky'],
-      ['F', 'Firma a ponuka', 'Správa · Firma', 1, '/sprava/firma'],
+      ['F', 'Firmy a ponuka', 'Správa · Firma', 1, '/sprava/firma'],
       ['@', 'Používatelia', 'Správa · Firma', 1, '/sprava/pouzivatelia'],
       ['AI', 'AI', 'Správa · Firma', 1, '/sprava/ai'],
       ['H', 'História zmien', 'Správa · Firma', 1, '/sprava/historia'],

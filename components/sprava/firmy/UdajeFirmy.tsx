@@ -1,64 +1,79 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
+import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { Button } from '@/components/ui/Button'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 import { TRIEDA_STITKU, Pole, TextovePole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { VyberSuboru } from '@/components/ui/VyberSuboru'
-import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/nastavenia'
-import { ZASTUPNE } from '@/lib/klient/zobrazenie'
-import { udajeFirmySchema, type NastaveniaAplikacie, type UdajeFirmy } from '@/lib/nastavenia/vstupy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
-import { BoxCasti, TeloBoxu } from './spolocne'
+import { VyberSuboru } from '@/components/ui/VyberSuboru'
+import { PoleIcDph } from '@/components/vies/PoleIcDph'
+import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/firmy'
+import { udajeFirmySchema, type Firma, type UdajeFirmy } from '@/lib/firmy/vstupy'
+import { ZASTUPNE } from '@/lib/klient/zobrazenie'
+import type { ViesJson } from '@/lib/vies/typy'
 import type { Obnovenie } from './texty'
-import { PataFormulara } from '@/components/ui/PataFormulara'
 
-type PropsCasti = {
-  nastavenia: NastaveniaAplikacie
-  onUlozene: (n: NastaveniaAplikacie) => void
-  /** po konflikte súbežnej úpravy: čerstvé nastavenia zo servera */
+export type PropsCasti = {
+  firma: Firma
+  onUlozene: (f: Firma) => void
+  /** po konflikte súbežnej úpravy: čerstvá firma zo servera */
   onObnov: () => Promise<Obnovenie>
 }
 
 const POLIA_FIRMY = ['nazov', 'adresa', 'ico', 'dic', 'icDph'] as const
 
+const rozdielneUdaje = (a: UdajeFirmy, b: UdajeFirmy) => POLIA_FIRMY.some((k) => a[k] !== b[k])
+
 /**
- * Údaje firmy do PDF ponuky (R20): názov, adresa, IČO, DIČ a IČ DPH v jednom formulári. Hlášky pri poliach z tej istej
- * schémy ako na serveri (focus na prvé pole s chybou), „Neuložené zmeny“ a pri súbežnej úprave „Načítať znova“.
- * Nezmenený formulár prevezme čerstvé údaje, keď ich načíta iná časť stránky.
+ * Údaje firmy do PDF ponuky (R20): názov, adresa, IČO, DIČ a IČ DPH s overením vo VIES v jednom formulári. Hlášky pri
+ * poliach z tej istej schémy ako na serveri (focus na prvé pole s chybou), „Neuložené zmeny“ (aj nové overenie VIES,
+ * ktoré sa uloží s údajmi) a pri súbežnej úprave „Načítať znova“. „Použiť názov a adresu“ z VIES vyplní Názov firmy
+ * a Adresu (vyplnené inak ukáže rozdiel). Nezmenený formulár prevezme čerstvé údaje, keď ich načíta iná časť stránky.
  */
-export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
-  const [udaje, setUdaje] = useState<UdajeFirmy>(n.firma)
+export function CastUdajovFirmy({ firma: f, onUlozene, onObnov }: PropsCasti) {
+  const [udaje, setUdaje] = useState<UdajeFirmy>(f.udaje)
+  const [vies, setVies] = useState<ViesJson | null>(f.vies)
   const [chyby, setChyby] = useState<Record<string, string>>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
-  const zmenene = POLIA_FIRMY.some((k) => udaje[k] !== n.firma[k])
+  const zmenene = rozdielneUdaje(udaje, f.udaje) || vies !== f.vies
   // čerstvé údaje zo servera (iná časť načítala znova, obnovenie stránky) prevezme formulár, iba ak v ňom nič nemeníte
-  const [zdroj, setZdroj] = useState(n.firma)
-  if (n.firma !== zdroj) {
-    setZdroj(n.firma)
-    if (!POLIA_FIRMY.some((k) => udaje[k] !== zdroj[k])) setUdaje(n.firma)
+  const [zdroj, setZdroj] = useState(f)
+  if (f !== zdroj) {
+    setZdroj(f)
+    if (!rozdielneUdaje(udaje, zdroj.udaje) && vies === zdroj.vies) {
+      setUdaje(f.udaje)
+      setVies(f.vies)
+    }
+  }
+
+  const zrusChybu = (k: string) => {
+    if (chyby[k]) setChyby((c) => Object.fromEntries(Object.entries(c).filter(([pole]) => pole !== k)))
   }
 
   const zmen = (k: keyof UdajeFirmy) => (e: { currentTarget: { value: string } }) => {
     const hodnota = e.currentTarget.value
     setUdaje((u) => ({ ...u, [k]: hodnota }))
-    if (chyby[k]) setChyby((c) => Object.fromEntries(Object.entries(c).filter(([pole]) => pole !== k)))
+    zrusChybu(k)
   }
 
   const nacitajZnova = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Načítava sa…' })
     const o = await onObnov()
     if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
-    setUdaje(o.nastavenia.firma)
+    setUdaje(o.firma.udaje)
+    setVies(o.firma.vies)
     setChyby({})
     setHlasenie({ druh: 'ok', text: 'Údaje sú načítané znova. Ak treba, zmeny zopakujte.' })
   }
 
   const uloz = async () => {
     if (hlasenie?.druh === 'pracuje') return
-    const v = udajeFirmySchema.safeParse(udaje)
+    const vstup = { ...udaje, vies }
+    const v = udajeFirmySchema.safeParse(vstup)
     if (!v.success) {
       setChyby(chybyPoli(v.error))
       poOdoslani()
@@ -66,12 +81,13 @@ export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCast
     }
     setChyby({})
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const o = await ulozUdajeFirmy(udaje, n.verziaRiadku)
+    const o = await ulozUdajeFirmy(f.id, vstup, f.verziaRiadku)
     if (!o.ok) {
       return setHlasenie({ druh: 'chyba', text: o.sprava, akcia: o.dovod === 'konflikt' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined })
     }
-    setUdaje(o.nastavenia.firma)
-    onUlozene(o.nastavenia)
+    setUdaje(o.firma.udaje)
+    setVies(o.firma.vies)
+    onUlozene(o.firma)
     setHlasenie({ druh: 'ok', text: 'Údaje firmy sú uložené. Nové PDF ponuky ich už obsahuje.' })
   }
 
@@ -89,11 +105,28 @@ export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCast
           <div ref={obal} className="grid gap-5">
             <Pole popis="Názov firmy" value={udaje.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} maxLength={200} autoComplete="organization" />
             <TextovePole popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} chyba={chyby.adresa} rows={2} maxLength={500} />
-            <div className="grid gap-5 sm:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Pole popis="IČO" value={udaje.ico} onChange={zmen('ico')} chyba={chyby.ico} inputMode="numeric" />
               <Pole popis="DIČ" value={udaje.dic} onChange={zmen('dic')} chyba={chyby.dic} inputMode="numeric" />
-              <Pole popis="IČ DPH" value={udaje.icDph} onChange={zmen('icDph')} chyba={chyby.icDph} autoCapitalize="characters" />
             </div>
+            <PoleIcDph
+              value={udaje.icDph}
+              onChange={(hodnota) => {
+                setUdaje((u) => ({ ...u, icDph: hodnota }))
+                zrusChybu('icDph')
+              }}
+              chyba={chyby.icDph}
+              vies={vies}
+              onVies={setVies}
+              nazov={udaje.nazov}
+              adresa={udaje.adresa}
+              onPouzi={({ nazov, adresa }) => {
+                setUdaje((u) => ({ ...u, nazov, adresa }))
+                zrusChybu('nazov')
+                zrusChybu('adresa')
+              }}
+              jednoriadkovaAdresa={false}
+            />
           </div>
         </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť údaje firmy" hlasenie={hlasenie} zmenene={zmenene} />
@@ -106,10 +139,10 @@ export function CastUdajovFirmy({ nastavenia: n, onUlozene, onObnov }: PropsCast
 const PRIJIMA = 'image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg'
 
 /**
- * Logo do PDF ponuky: náhľad (ako v náhľade pre klienta), nahranie hneď po výbere súboru (SVG uloží server ako PNG)
- * a odstránenie – v ponuke potom bude znova zástupný text.
+ * Logo firmy do PDF ponuky: náhľad (ako v náhľade pre klienta), nahranie hneď po výbere súboru (SVG uloží server ako
+ * PNG) a odstránenie – v ponuke potom bude znova zástupný text.
  */
-export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
+export function CastLoga({ firma: f, onUlozene, onObnov }: PropsCasti) {
   const id = useId()
   const subor = useRef<HTMLInputElement>(null)
   const [nazovLoga, setNazovLoga] = useState<string | null>(null)
@@ -132,22 +165,23 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
 
   const nahraj = async (s: File) => {
     setHlasenie({ druh: 'pracuje', text: s.type === 'image/svg+xml' ? 'Logo sa spracúva…' : 'Logo sa nahráva…' })
-    const f = new FormData()
-    f.set('logo', s)
-    f.set('verzia', String(n.verziaRiadku))
-    const v = await nahrajLogoFirmy(f)
+    const formular = new FormData()
+    formular.set('id', f.id)
+    formular.set('logo', s)
+    formular.set('verzia', String(f.verziaRiadku))
+    const v = await nahrajLogoFirmy(formular)
     if (subor.current) subor.current.value = ''
     setNazovLoga(null)
     if (!v.ok) return chyba(v)
-    onUlozene(v.nastavenia)
+    onUlozene(v.firma)
     setHlasenie({ druh: 'ok', text: 'Logo je uložené.' })
   }
 
   const odstran = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Logo sa odstraňuje…' })
-    const v = await odstranLogoFirmy(n.verziaRiadku)
+    const v = await odstranLogoFirmy(f.id, f.verziaRiadku)
     if (!v.ok) return chyba(v)
-    onUlozene(v.nastavenia)
+    onUlozene(v.firma)
     setHlasenie({ druh: 'ok', text: `Logo je odstránené – v ponuke bude znova ${ZASTUPNE.logo}.` })
   }
 
@@ -155,12 +189,12 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
     <BoxCasti id="logo" nadpis="Logo" popis="V hlavičke ponuky – PNG, JPG alebo SVG do 512 kB.">
       <TeloBoxu>
         <div className="grid min-h-24 place-items-center rounded-xl bg-hlavicka p-3 ramik">
-          {n.logo ? (
-            // logo z Nastavení ako data: URI (rovnako ako náhľad pre klienta a PDF)
+          {f.logo ? (
+            // logo firmy ako data: URI (rovnako ako náhľad pre klienta a PDF)
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={`data:${n.logo.typ};base64,${n.logo.base64}`}
-              alt={`Logo firmy${n.firma.nazov ? ` ${n.firma.nazov}` : ''}`}
+              src={`data:${f.logo.typ};base64,${f.logo.base64}`}
+              alt={`Logo firmy${f.udaje.nazov ? ` ${f.udaje.nazov}` : ''}`}
               data-rz="logo-firmy"
               className="h-16 w-auto max-w-full object-contain"
             />
@@ -172,7 +206,7 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
         </div>
         <div className="mt-4 flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${id}-logo`} className={TRIEDA_STITKU}>
-            {n.logo ? 'Nahradiť logo' : 'Nahrať logo'}
+            {f.logo ? 'Nahradiť logo' : 'Nahrať logo'}
           </label>
           <VyberSuboru
             ref={subor}
@@ -188,7 +222,7 @@ export function CastLoga({ nastavenia: n, onUlozene, onObnov }: PropsCasti) {
           />
           <span className="text-[13px] font-medium text-ink-2">SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.</span>
         </div>
-        {n.logo && (
+        {f.logo && (
           <Button variant="quiet" size="md" disabled={pracuje} onClick={() => void odstran()} className="-ml-2 mt-2">
             Odstrániť logo
           </Button>

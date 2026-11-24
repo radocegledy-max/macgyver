@@ -64,7 +64,7 @@ async function zostav(tx: DbAleboTransakcia, riadky: RiadokDodavatela[]): Promis
   }))
 }
 
-/** Dodávatelia podľa názvu (slovenské poradie) s počtom položiek cenníka; filter stavu a hľadanie v názve a IČO. */
+/** Dodávatelia podľa názvu (slovenské poradie) s počtom položiek cenníka; filter stavu a hľadanie v názve, IČO, DIČ a IČ DPH. */
 export async function zoznamDodavatelovDb(tx: DbAleboTransakcia, f: { stav: 'aktivni' | 'neaktivni' | 'vsetci'; hladat?: string } = { stav: 'vsetci' }): Promise<Dodavatel[]> {
   const riadky = await tx
     .select()
@@ -72,7 +72,7 @@ export async function zoznamDodavatelovDb(tx: DbAleboTransakcia, f: { stav: 'akt
     .where(f.stav === 'vsetci' ? undefined : eq(dodavatel.aktivny, f.stav === 'aktivni'))
     .orderBy(sql`${dodavatel.nazov} collate "sk-x-icu"`)
   const hladat = f.hladat?.trim() ?? ''
-  return zostav(tx, hladat ? riadky.filter((r) => zhodaHladania({ nazov: r.nazov, kod: r.ico, udaje: {} }, hladat)) : riadky)
+  return zostav(tx, hladat ? riadky.filter((r) => zhodaHladania({ nazov: r.nazov, kod: [r.ico, r.dic, r.icDph].join(' '), udaje: {} }, hladat)) : riadky)
 }
 
 export type { VstupFiltraDodavatelov }

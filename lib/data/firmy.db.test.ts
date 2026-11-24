@@ -12,6 +12,7 @@ import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { zatvorPrehliadac } from '@/lib/export/pdf/prehliadac'
 import { nacitajPodkladyPonuky } from '@/lib/klient/server'
 import { HLASKY_LOGA } from '@/lib/nastavenia/logo'
+import { historiaZmien } from '@/lib/sprava/akcie'
 import { citajSubor } from '@/lib/testy/data'
 import {
   detailFirmy,
@@ -172,14 +173,19 @@ describe('údaje firmy', () => {
     expect((await predvolena()).nazov).toBe('Prvá')
   })
 
-  it('texty ponuky firmy idú do hlavičky a textov ponuky', async () => {
+  it('texty ponuky firmy (predvolená platnosť 30 dní) idú do hlavičky a textov ponuky; verzia riadku firmy, validácia, iba Admin', async () => {
     const p = await predvolena()
+    expect(ok(await detailFirmy(p.id)).firma.texty).toEqual({ uvod: '', zaver: '', platnostDni: 30 })
     const t = ok(await ulozTextyPonukyFirmy(p.id, { uvod: ' Dobrý deň,\r\nposielame. ', zaver: 'Ďakujeme.', platnostDni: 14 }, p.verziaRiadku)).firma
     expect(t.texty).toEqual({ uvod: 'Dobrý deň,\nposielame.', zaver: 'Ďakujeme.', platnostDni: 14 })
+    expect(t.verziaRiadku).toBeGreaterThan(p.verziaRiadku)
     const podklady = await nacitajPodkladyPonuky()
     expect(podklady?.texty).toEqual({ uvod: 'Dobrý deň,\nposielame.', zaver: 'Ďakujeme.' })
     expect(podklady?.hlavicka.platnostDni).toBe(14)
-    expect(await ulozTextyPonukyFirmy(p.id, { uvod: '', zaver: '', platnostDni: 0 }, t.verziaRiadku)).toMatchObject({ ok: false, dovod: 'neplatne' })
+    expect(await ulozTextyPonukyFirmy(p.id, { uvod: '', zaver: '', platnostDni: 30 }, p.verziaRiadku)).toMatchObject({ ok: false, dovod: 'konflikt' })
+    expect(await ulozTextyPonukyFirmy(p.id, { uvod: '', zaver: '', platnostDni: 0 }, t.verziaRiadku)).toMatchObject({ ok: false, dovod: 'neplatne', sprava: 'Platnosť ponuky je 1 až 365 dní.' })
+    ako('citatel')
+    expect(await ulozTextyPonukyFirmy(p.id, { uvod: '', zaver: '', platnostDni: 30 }, t.verziaRiadku)).toMatchObject({ ok: false, dovod: 'pristup' })
   })
 })
 
@@ -212,6 +218,25 @@ describe('logo', { timeout: 60_000 }, () => {
 })
 
 describe('viac firiem', () => {
+  it('Pridať firmu: texty ponuky z predvolenej, údaje a logo prázdne; neznáma zdrojová firma = neexistuje', async () => {
+    const p = await predvolena()
+    const u = ok(await ulozUdajeFirmy(p.id, FIRMA, p.verziaRiadku)).firma
+    ok(await nahrajLogoFirmy(formular(p.id, new Blob([PNG]), u.verziaRiadku)))
+    const t = ok(await detailFirmy(p.id)).firma
+    ok(await ulozTextyPonukyFirmy(p.id, { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 }, t.verziaRiadku))
+    const nova = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Tretia s. r. o.' }, { textyZ: p.id })).firma
+    expect(nova).toMatchObject({ udaje: { ...PRAZDNA, nazov: 'Tretia s. r. o.' }, logo: null, vies: null, texty: { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 }, predvolena: false })
+    const [a] = await db().select().from(auditLog).where(and(eq(auditLog.operacia, 'firma.zaloz'), eq(auditLog.entitaId, nova.id)))
+    expect(a?.novaHodnota).toMatchObject({ nazov: 'Tretia s. r. o.', texty: { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 } })
+    expect(await zalozFirmu({ ...PRAZDNA, nazov: 'X' }, { textyZ: crypto.randomUUID() })).toMatchObject({ ok: false, dovod: 'neexistuje' })
+    expect(await zalozFirmu({ ...PRAZDNA, nazov: 'X' }, { textyZ: 'zle' })).toMatchObject({ ok: false, dovod: 'neexistuje' })
+    expect(ok(await zoznamFiriem()).firmy).toHaveLength(2)
+    // História zmien: predmet záznamu = názov firmy (prázdny = „Firma bez názvu“)
+    const historia = ok(await historiaZmien({ entita: 'firma', naStranu: 50 })).polozky
+    expect(historia.find((z) => z.entitaId === nova.id)?.nazovEntity).toBe('Tretia s. r. o.')
+    expect(historia.find((z) => z.entitaId === p.id && z.operacia === 'firma.ponuka')?.nazovEntity).toBe(FIRMA.nazov)
+  })
+
   it('nová firma a kópia (údaje, logo, texty, VIES), predvolená, deaktivácia, zmazanie iba nepoužitej', async () => {
     const p = await predvolena()
     const s = ok(await ulozUdajeFirmy(p.id, { ...FIRMA, vies: VIES }, p.verziaRiadku)).firma

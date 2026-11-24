@@ -37,7 +37,7 @@ const STLPEC = 'max-w-3xl'
  * v boxoch v jednom stĺpci do 768 px – Spoločné prirážky a DPH (formulár v boxe, tri polia vedľa seba), Prirážky
  * konfigurátorov (tabuľka v boxe, 18 riadkov, ukladá sa v riadku), Rabaty dodávateľov (tabuľka za jedným klikom,
  * ukladá sa v riadku) a Stará cena (formulár v boxe s počtom dotknutých cien a odkazom do Položiek a cien). Spoločné
- * pravidlá sú v riadku nastavení (verzia riadku spoločná s Firma a ponuka).
+ * pravidlá sú v riadku nastavení (verzia riadku spoločná so Správou → AI).
  */
 export function CenyAPrirazky({ data }: { data: Data }) {
   const [pravidla, setPravidla] = useStavZoServera(data.pravidla)

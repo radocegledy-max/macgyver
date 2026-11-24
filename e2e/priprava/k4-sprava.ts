@@ -27,7 +27,7 @@ export const NADPISY_SPRAVY = {
   ceny: 'Ceny a prirážky',
   konfiguratory: 'Konfigurátory',
   ciselniky: 'Jednotky a miestnosti',
-  firma: 'Firma a ponuka',
+  firma: 'Firmy a ponuka',
   pouzivatelia: 'Používatelia',
   ai: 'AI',
   historia: 'História zmien',

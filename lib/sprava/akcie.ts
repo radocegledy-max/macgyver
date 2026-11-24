@@ -70,7 +70,6 @@ import {
   zoradKonfiguratoryDb,
 } from '@/lib/data/sprava/konfiguratory'
 import { nastavObrazokPolozkyDb, ulozObrazokCennikaDb } from '@/lib/data/sprava/obrazky'
-import { nacitajTextyPonukyDb, ulozTextyPonukyDb } from '@/lib/data/sprava/ponuka'
 import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy, zapisZKonfiguratora } from '@/lib/data/sprava/pristup'
 import { OdkazNeulozeny, ulozDoCennikaDb } from '@/lib/data/sprava/zakazka'
 import {
@@ -102,7 +101,6 @@ import type {
   SablonaSekcie,
   Strana,
   SuborNaStiahnutie,
-  TextyPonuky,
   VysledokHromadnejAkcie,
   VysledokImportuCennika,
   VysledokUlozeniaDoCennika,
@@ -130,7 +128,6 @@ import {
   prvaChybaSpravy,
   sablonaMiestnostiSchema,
   sablonaSekcieSchema,
-  textyPonukySchema,
   ulozDoCennikaSchema,
   zmenaCienSchema,
   zmenyDodavatelaSchema,
@@ -150,7 +147,6 @@ import {
   type VstupNovejCeny,
   type VstupPolozkyCennika,
   type VstupPravidielCien,
-  type VstupTextovPonuky,
   type VstupUlozeniaDoCennika,
   type VstupZmenyCien,
   type VstupZmienDodavatela,
@@ -854,8 +850,8 @@ export async function cenyAPrirazky(): Promise<Odpoved<CenyAPrirazky>> {
 }
 
 /**
- * Uloží spoločné pravidlá cien (polia v % ako vo Firma a ponuka; `staraCenaMesiacov` = mesiace, prázdne = vypnuté).
- * `ocakavanaVerzia` = verzia riadku nastavení (spoločná s Firma a ponuka) – Admin.
+ * Uloží spoločné pravidlá cien (polia v %; `staraCenaMesiacov` = mesiace, prázdne = vypnuté).
+ * `ocakavanaVerzia` = verzia riadku nastavení (spoločná so Správou → AI) – Admin.
  */
 export async function ulozPravidlaCien(vstup: VstupPravidielCien, ocakavanaVerzia: number): Promise<Odpoved<{ pravidla: PravidlaCien }>> {
   return zapisSpravy('ulozPravidlaCien', async (admin) => {
@@ -863,25 +859,6 @@ export async function ulozPravidlaCien(vstup: VstupPravidielCien, ocakavanaVerzi
     const v = pravidlaCienSchema.safeParse(vstup)
     if (!v.success) return chybaVstupu(v.error)
     return { ok: true, pravidla: await db().transaction((tx) => ulozPravidlaCienDb(tx, v.data, admin.id, ocakavanaVerzia)) }
-  })
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Texty ponuky
-// ---------------------------------------------------------------------------------------------------------------
-
-/** Texty ponuky (úvod, záver, platnosť v dňoch) – každý prihlásený (idú do ponuky). */
-export async function textyPonuky(): Promise<Odpoved<{ texty: TextyPonuky }>> {
-  return citaniePrihlaseneho('textyPonuky', async () => ({ ok: true, texty: await nacitajTextyPonukyDb(db()) }))
-}
-
-/** Uloží texty ponuky (`ocakavanaVerzia` = `verziaRiadku` nastavení z `textyPonuky` alebo `udajeNastaveni`) – Admin. */
-export async function ulozTextyPonuky(vstup: VstupTextovPonuky, ocakavanaVerzia: number): Promise<Odpoved<{ texty: TextyPonuky }>> {
-  return zapisSpravy('ulozTextyPonuky', async (admin) => {
-    if (!platnaVerzia(ocakavanaVerzia) || ocakavanaVerzia === undefined) return ZLA_VERZIA
-    const v = textyPonukySchema.safeParse(vstup)
-    if (!v.success) return chybaVstupu(v.error)
-    return { ok: true, texty: await db().transaction((tx) => ulozTextyPonukyDb(tx, v.data, admin.id, ocakavanaVerzia)) }
   })
 }
 

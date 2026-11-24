@@ -487,7 +487,7 @@ export const zmenyKonfiguratoraSchema = z
 export type VstupZmienKonfiguratora = z.input<typeof zmenyKonfiguratoraSchema>
 export type ZmenyKonfiguratora = z.output<typeof zmenyKonfiguratoraSchema>
 
-/** Pravidlá cien (Správa → Ceny a prirážky): polia v % ako vo Firma a ponuka, upozornenie na starú cenu v mesiacoch. */
+/** Pravidlá cien (Správa → Ceny a prirážky): polia v % ako v Nastaveniach rozpočtov, upozornenie na starú cenu v mesiacoch. */
 export const MAX_MESIACOV_STAREJ_CENY = 120
 
 export const pravidlaCienSchema = z

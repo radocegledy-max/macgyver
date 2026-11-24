@@ -111,6 +111,59 @@ describe('polia a hodnoty', () => {
   })
 })
 
+describe('firmy a VIES (kolo k9)', () => {
+  it('operácie firiem ľudsky, druh zmeny „Firmy a ponuka“', () => {
+    for (const [operacia, text] of [
+      ['firma.zaloz', 'Nová firma'],
+      ['firma.udaje', 'Údaje firmy'],
+      ['firma.ponuka', 'Texty ponuky firmy'],
+      ['firma.logo', 'Logo firmy'],
+      ['firma.kopia', 'Kópia firmy'],
+      ['firma.predvolena', 'Predvolená firma'],
+      ['firma.deaktivuj', 'Deaktivovaná firma'],
+      ['firma.aktivuj', 'Aktivovaná firma'],
+      ['firma.zmaz', 'Zmazaná firma'],
+      ['firma.migracia', 'Firma z doterajších Nastavení'],
+    ] as const) {
+      expect(popisOperacie(zaznam({ operacia, entita: 'firma', pole: null }))).toBe(text)
+    }
+    expect(druhZmeny('firmy')).toMatchObject({ nazov: 'Firmy a ponuka', operacia: 'firma.' })
+    expect(popisOperacie(zaznam({ operacia: 'zakazka.uprav', entita: 'zakazka', pole: 'firmaId' }))).toBe('Zmenená firma, ktorá vystavuje ponuku')
+  })
+
+  it('polia firmy a dodávateľa: DIČ, IČ DPH, adresa, overenie VIES, logo, predvolená, texty ponuky', () => {
+    expect(popisPola('firma', 'dic')).toBe('DIČ')
+    expect(popisPola('firma', 'icDph')).toBe('IČ DPH')
+    expect(popisPola('dodavatel', 'icDph')).toBe('IČ DPH')
+    expect(popisPola('dodavatel', 'adresa')).toBe('Adresa')
+    expect(popisPola('dodavatel', 'vies')).toBe('Overenie vo VIES')
+    expect(popisPola('firma', 'logo')).toBe('Logo')
+    expect(popisPola('firma', 'predvolena')).toBe('Predvolená')
+    expect(popisPola('firma', 'ponukaUvod')).toBe('Úvod ponuky')
+    expect(popisPola('firma', 'ponukaPlatnostDni')).toBe('Platnosť ponuky')
+    expect(popisPola('zakazka', 'firmaId')).toBe('Firma')
+  })
+
+  it('hodnoty: výsledok VIES, logo firmy, platnosť, predvolená, firma zákazky', () => {
+    const kedy = '2026-11-24T10:00:00.000Z'
+    expect(t(hodnotaHistorie('firma', 'vies', { stav: 'platne', icDph: 'SK2020000001', kedy, nazov: 'VZOROVÁ STAVEBNÁ s. r. o.', adresa: 'X' }))).toBe(
+      'platné · VZOROVÁ STAVEBNÁ s. r. o. · 24. 11. 2026 o 11:00',
+    )
+    expect(t(hodnotaHistorie('dodavatel', 'vies', { stav: 'neplatne', icDph: 'SK2020000002', kedy, nazov: '', adresa: '' }))).toBe('neplatné · 24. 11. 2026 o 11:00')
+    expect(hodnotaHistorie('dodavatel', 'vies', null)).toBe('—')
+    expect(hodnotaHistorie('firma', 'logo', { typ: 'image/jpeg', bajtov: 10, sha256: 'x' })).toBe('logo (JPEG)')
+    expect(t(hodnotaHistorie('firma', 'ponukaPlatnostDni', 14))).toBe('14 dní')
+    expect(hodnotaHistorie('firma', 'predvolena', true)).toBe('áno')
+    expect(hodnotaHistorie('zakazka', 'firmaId', { id: 'f1', nazov: 'Druhá firma a. s.' })).toBe('Druhá firma a. s.')
+    expect(hodnotaHistorie('zakazka', 'firmaId', { id: 'f1', nazov: ' ' })).toBe('firma bez názvu')
+  })
+
+  it('predmet: názov firmy zo servera, pri založení a zmazaní z hodnoty', () => {
+    expect(predmetZaznamu(zaznam({ entita: 'firma', entitaId: 'f1', pole: 'ico', nazovEntity: 'MacGuyver s. r. o.' }))).toBe('MacGuyver s. r. o.')
+    expect(predmetZaznamu(zaznam({ entita: 'firma', entitaId: 'f1', pole: null, stara: { nazov: 'Zmazaná s. r. o.', ico: '' }, nova: null }))).toBe('Zmazaná s. r. o.')
+  })
+})
+
 describe('predmet a riadok histórie', () => {
   it('predmet z hodnoty založenia, z čitateľného id alebo z mien stránky', () => {
     expect(predmetZaznamu(zaznam({ entita: 'polozka', pole: null, nova: { predmet: 'Demontáž stien', mj: 'm2' } }))).toBe('Demontáž stien')

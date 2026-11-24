@@ -108,7 +108,7 @@ describe('účet a Správa v palete', () => {
       'Ceny a prirážky',
       'Konfigurátory',
       'Jednotky a miestnosti',
-      'Firma a ponuka',
+      'Firmy a ponuka',
       'Používatelia',
       'AI',
       'História zmien',
