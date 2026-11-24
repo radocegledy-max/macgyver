@@ -28,9 +28,12 @@ case "$DATABASE_URL_TEST" in */macguyver_test) ;; *) echo "DATABASE_URL_TEST mus
 
 # Prostredie skúšobného slotu: prepíše databázu a adresu z .env (druhý EnvironmentFile má prednosť).
 # AI sa v skúšobnom slote NIKDY nevolá naostro: odpovede dáva mock z e2e/ai-mock.json (služba nevidí /home,
-# preto kópia v zdieľanom priečinku).
+# preto kópia v zdieľanom priečinku). To isté VIES (overenie IČ DPH): mock z e2e/vies-mock.json – E2E testy
+# skutočnú službu ec.europa.eu nevolajú (v ostrých slotoch a/b sa VIES_MOCK_SUBOR nenastavuje).
 MOCK="$ZAKLAD/shared/tmp/ai-mock.json"
+MOCK_VIES="$ZAKLAD/shared/tmp/vies-mock.json"
 install -m 640 -o root -g macguyver e2e/ai-mock.json "$MOCK"
+install -m 640 -o root -g macguyver e2e/vies-mock.json "$MOCK_VIES"
 umask 077
 cat > "$ZAKLAD/sloty/test.env" <<ENV
 PORT=$PORT
@@ -38,12 +41,13 @@ DATABASE_URL=$DATABASE_URL_TEST
 APP_URL=http://127.0.0.1:$PORT
 BETTER_AUTH_URL=http://127.0.0.1:$PORT
 AI_MOCK_SUBOR=$MOCK
+VIES_MOCK_SUBOR=$MOCK_VIES
 ENV
 
 upratat() {
   if [ "${NECHAT_BEZAT:-0}" != 1 ]; then
     systemctl stop macguyver@test 2>/dev/null || true
-    rm -f "$ZAKLAD/sloty/test" "$MOCK"
+    rm -f "$ZAKLAD/sloty/test" "$MOCK" "$MOCK_VIES"
     printf 'PORT=%s\n' "$PORT" > "$ZAKLAD/sloty/test.env"
   else
     echo "Slot test beží ďalej na http://127.0.0.1:$PORT (zastav: systemctl stop macguyver@test)."
