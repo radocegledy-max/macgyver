@@ -67,7 +67,20 @@ a klient dostanú prázdne nové polia bez overenia; `nastavenia.firma_*` a `pon
 v ďalšom kole); odoslané verzie so snímkou sa nemenia. Overené testom nad schémou po 0013 so seedom starého stavu
 (`lib/db/migracia-firmy.db.test.ts`); `db:generate` po migrácii nehlási zmeny.
 
-**Otvorené pre zadávateľa:** pozri správu kola (otázky nižšie sa dopĺňajú pri nasadení).
+**Merania (záverečný build k9):** typecheck a lint 0 / 0; Vitest 172 súborov, 1 599 testov; E2E celá sada desk-1440
+263 prešlo / 6 preskočených / 0 zlyhalo, lap-1024 130 / 139 / 0, mobil-390 145 / 124 / 0; axe (WCAG 2.2 AA
++ best-practice) na nových a zmenených obrazovkách 80 behov bez porušenia (pred zlúčením, pomocníci kola). Jedno
+skutočné volanie VIES z modulu (verejné číslo IE6388047V) – mapovanie sedí na živú odpoveď.
+
+**Otvorené pre zadávateľa:**
+- Stačí jedno spoločné číslovanie zákaziek a ponúk pre všetky firmy, alebo má mať každá firma vlastný rad čísel
+  ponúk? (Mimo rozsahu k9 – dnes spoločné.)
+- Majú sa firmy líšiť aj DPH / platiteľstvom (napr. jedna neplatiteľ DPH)? (Mimo rozsahu – DPH je na verzii.)
+- „Pridať firmu“ preberá úvod, záver a platnosť z predvolenej firmy – vyhovuje, alebo má nová firma začínať prázdna?
+- Neoverené IČ DPH pri prenesení daňovej povinnosti iba upozorňuje – má odoslanie blokovať?
+
+**Neoverené:** skutočná služba VIES v E2E (zámerne iba mock), čítačka obrazovky ručne, skúšobný slot
+`scripts/server/overenie-vydania.sh` s mockom VIES (skript upravený, nespustený – dotýka sa služby `macguyver@test`).
 
 ## Kolo k8 – krok 2 bez výmer vzorového bytu (15. 11. 2026)
 
