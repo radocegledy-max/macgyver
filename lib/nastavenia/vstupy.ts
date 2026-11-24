@@ -14,14 +14,11 @@ import { cislo, d, D, STO } from '@/lib/kalkulacia/desatinne'
 // Typy pre obrazovku
 // ---------------------------------------------------------------------------------------------------------------
 
-export type UdajeFirmy = { nazov: string; adresa: string; ico: string; dic: string; icDph: string }
-
-/** Logo do PDF (obrázok ako base64 pre `data:` URI v náhľade); null = zástupný text `[LOGO FIRMY]`. */
-export type LogoNastaveni = { typ: string; base64: string; bajtov: number } | null
-
+/**
+ * Nastavenia aplikácie pre Správu (rozpočty, AI). Údaje firmy, logo a texty ponuky sú od kola k9 pri firmách
+ * (`lib/firmy/vstupy.ts`); stĺpce `nastavenia.firma_*` / `ponuka_*` sú zastarané a aplikácia ich nečíta.
+ */
 export type NastaveniaAplikacie = {
-  firma: UdajeFirmy
-  logo: LogoNastaveni
   rozpocty: {
     /** podiel, napr. „0.23“ */
     sadzbaDph: Cislo
@@ -67,58 +64,7 @@ export function poliaAi(n: NastaveniaAplikacie): PoliaAi {
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Údaje firmy
-// ---------------------------------------------------------------------------------------------------------------
-
-const bezMedzier = (x: string) => x.replace(/[\s ]+/g, '')
-
-/**
- * Údaje firmy do PDF. Prázdne pole = v PDF ostane zástupný text. IČO 6–8 číslic, DIČ 10 číslic,
- * IČ DPH s kódom krajiny (SK1234567890); medzery sa pri čísle odstránia, kód krajiny sa zmení na veľké písmená.
- */
-export const udajeFirmySchema = z.strictObject({
-  nazov: z.string().trim().max(200, { error: 'Názov firmy je príliš dlhý (najviac 200 znakov).' }),
-  adresa: z
-    .string()
-    .trim()
-    .max(500, { error: 'Adresa je príliš dlhá (najviac 500 znakov).' })
-    .transform((x) =>
-      x
-        .split(/\r?\n/)
-        .map((r) => r.trim())
-        .filter(Boolean)
-        .join('\n'),
-    ),
-  ico: z
-    .string()
-    .transform(bezMedzier)
-    .refine((x) => x === '' || /^\d{6,8}$/.test(x), { error: 'IČO má 6 až 8 číslic, napríklad 12345678.' }),
-  dic: z
-    .string()
-    .transform(bezMedzier)
-    .refine((x) => x === '' || /^\d{10}$/.test(x), { error: 'DIČ má 10 číslic, napríklad 2012345678.' }),
-  icDph: z
-    .string()
-    .transform((x) => bezMedzier(x).toUpperCase())
-    .refine((x) => x === '' || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(x), {
-      error: 'IČ DPH zadajte s kódom krajiny, napríklad SK2012345678.',
-    }),
-})
-
-export type VstupFirmy = z.input<typeof udajeFirmySchema>
-
-/** Ktoré údaje firmy v PDF ešte chýbajú (zástupné texty, ktoré ostanú v ponuke). */
-export function chybajuceUdajeFirmy(n: Pick<NastaveniaAplikacie, 'firma' | 'logo'>): string[] {
-  const out: string[] = []
-  if (!n.logo) out.push('[LOGO FIRMY]')
-  if (!n.firma.nazov.trim()) out.push('[NÁZOV FIRMY]')
-  if (!n.firma.adresa.trim()) out.push('[ADRESA FIRMY]')
-  if (!n.firma.ico.trim()) out.push('[IČO]')
-  if (!n.firma.dic.trim()) out.push('[DIČ]')
-  if (!n.firma.icDph.trim()) out.push('[IČ DPH]')
-  return out
-}
+const bezMedzier = (x: string) => x.replace(/[\s\u00a0]+/g, '')
 
 // ---------------------------------------------------------------------------------------------------------------
 // Rozpočty (percentá)

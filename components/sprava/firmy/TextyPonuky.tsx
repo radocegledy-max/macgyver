@@ -1,19 +1,19 @@
 'use client'
 
 import { useState } from 'react'
+import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
+import { PataFormulara } from '@/components/ui/PataFormulara'
 import { Pole, TextovePole } from '@/components/ui/Pole'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
-import { ulozTextyPonuky } from '@/lib/sprava/akcie'
-import type { TextyPonuky } from '@/lib/sprava/typy'
-import { textyPonukySchema } from '@/lib/sprava/vstupy'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
-import { BoxCasti, TeloBoxu } from './spolocne'
-import type { Obnovenie } from './texty'
-import { PataFormulara } from '@/components/ui/PataFormulara'
+import { ulozTextyPonukyFirmy } from '@/lib/data/firmy'
+import type { TextyPonukyFirmy } from '@/lib/firmy/vstupy'
+import { textyPonukySchema } from '@/lib/sprava/vstupy'
+import type { PropsCasti } from './UdajeFirmy'
 
 type Polia = { uvod: string; zaver: string; platnostDni: string }
 
-const poliaZ = (t: TextyPonuky): Polia => ({ uvod: t.uvod, zaver: t.zaver, platnostDni: String(t.platnostDni) })
+const poliaZ = (t: TextyPonukyFirmy): Polia => ({ uvod: t.uvod, zaver: t.zaver, platnostDni: String(t.platnostDni) })
 
 const rozdielne = (a: Polia, b: Polia) => a.uvod !== b.uvod || a.zaver !== b.zaver || a.platnostDni.trim() !== b.platnostDni
 
@@ -21,30 +21,19 @@ const rozdielne = (a: Polia, b: Polia) => a.uvod !== b.uvod || a.zaver !== b.zav
 const CHYBA_PLATNOSTI = 'Platnosť ponuky je celé číslo dní od 1 do 365.'
 
 /**
- * Texty ponuky (Koncept 2 §4): úvod nad položkami, záver pod súčtami a platnosť ponuky v dňoch – idú do náhľadu, na
- * obrazovku Ponuka a do PDF. Verzia riadku je spoločná s ostatnými časťami Firma a ponuka (nastavenia sú jeden riadok),
- * preto ju časť berie od rodiča (`verziaRiadku`) a po uložení mu vráti nové texty (`onUlozene`).
+ * Texty ponuky firmy (Koncept 2 §4): úvod nad položkami, záver pod súčtami a platnosť ponuky v dňoch – idú do
+ * náhľadu, na obrazovku Ponuka a do PDF zákaziek s touto firmou. Verzia riadku je spoločná s ostatnými časťami úpravy
+ * firmy (firma je jeden riadok) – časť ju berie z firmy od rodiča a po uložení mu vráti čerstvú firmu (`onUlozene`).
  */
-export function CastTextovPonuky({
-  texty,
-  verziaRiadku,
-  onUlozene,
-  onObnov,
-}: {
-  texty: TextyPonuky
-  /** aktuálna verzia riadku nastavení (po uložení inej časti sa zmení) */
-  verziaRiadku: number
-  onUlozene: (t: TextyPonuky) => void
-  /** po konflikte súbežnej úpravy: čerstvé nastavenia a texty zo servera */
-  onObnov: () => Promise<Obnovenie>
-}) {
+export function CastTextovPonuky({ firma, onUlozene, onObnov }: PropsCasti) {
+  const texty = firma.texty
   const [polia, setPolia] = useState<Polia>(() => poliaZ(texty))
   const [chyby, setChyby] = useState<Record<string, string>>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
   const ulozene = poliaZ(texty)
   const zmenene = rozdielne(polia, ulozene)
-  // čerstvé texty zo servera (iná časť načítala znova) prevezme formulár, iba ak v ňom nič nemeníte
+  // čerstvé texty zo servera (iná časť uložila alebo načítala znova) prevezme formulár, iba ak v ňom nič nemeníte
   const [zdroj, setZdroj] = useState(texty)
   if (texty !== zdroj) {
     setZdroj(texty)
@@ -61,7 +50,7 @@ export function CastTextovPonuky({
     setHlasenie({ druh: 'pracuje', text: 'Načítava sa…' })
     const o = await onObnov()
     if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
-    setPolia(poliaZ(o.texty))
+    setPolia(poliaZ(o.firma.texty))
     setChyby({})
     setHlasenie({ druh: 'ok', text: 'Texty sú načítané znova. Ak treba, zmeny zopakujte.' })
   }
@@ -83,12 +72,12 @@ export function CastTextovPonuky({
     }
     setChyby({})
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const o = await ulozTextyPonuky(vstup, verziaRiadku)
+    const o = await ulozTextyPonukyFirmy(firma.id, vstup, firma.verziaRiadku)
     if (!o.ok) {
       return setHlasenie({ druh: 'chyba', text: o.sprava, akcia: o.dovod === 'konflikt' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined })
     }
-    setPolia(poliaZ(o.texty))
-    onUlozene(o.texty)
+    setPolia(poliaZ(o.firma.texty))
+    onUlozene(o.firma)
     setHlasenie({ druh: 'ok', text: 'Texty ponuky sú uložené.' })
   }
 

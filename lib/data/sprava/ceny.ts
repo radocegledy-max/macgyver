@@ -2,7 +2,7 @@
  * Správa → Ceny a prirážky: spoločné pravidlá cien v Nastaveniach (sadzba DPH, predvolená a minimálna prirážka,
  * upozornenie na starú cenu), prehľad prirážok 18 konfigurátorov, rabaty aktívnych dodávateľov a dátumy platnosti
  * aktuálnych cien (koľkých položiek by sa upozornenie na starú cenu týkalo). Zápis pravidiel ide cez ten istý riadok
- * nastavení ako Firma a ponuka (súbežná úprava, AuditLog entita `nastavenia`, operácia `nastavenia.ceny`).
+ * nastavení ako Správa → AI (súbežná úprava, AuditLog entita `nastavenia`, operácia `nastavenia.ceny`).
  * Bez kontroly oprávnení.
  */
 import { and, eq, sql } from 'drizzle-orm'

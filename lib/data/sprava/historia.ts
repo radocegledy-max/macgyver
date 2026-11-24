@@ -26,6 +26,7 @@ const nazovEntitySql = sql<string | null>`case ${auditLog.entita}
   when 'vymera' then (select v.nazov from vymera v where v.kod = ${auditLog.entitaId} and v.verzia_id = ${auditLog.verziaId} limit 1)
   when 'katalog_polozka' then (select k.nazov from katalog_polozka k where k.id::text = ${auditLog.entitaId})
   when 'dodavatel' then (select d.nazov from dodavatel d where d.id::text = ${auditLog.entitaId})
+  when 'firma' then (select coalesce(nullif(btrim(f.nazov), ''), 'Firma bez názvu') from firma f where f.id::text = ${auditLog.entitaId})
   when 'sablona_miestnosti' then (select btrim(m.kod || ' ' || m.nazov) from sablona_miestnosti m where m.id::text = ${auditLog.entitaId})
   when 'zakazka' then (select z.nazov from zakazka z where z.id::text = ${auditLog.entitaId})
   when 'pouzivatel' then (select u.meno from pouzivatel u where u.id = ${auditLog.entitaId})

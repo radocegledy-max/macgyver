@@ -376,7 +376,7 @@ export type PravidlaCien = {
   minimalnaPrirazka: Cislo | null
   /** upozornenie na starú cenu po N mesiacoch; null = vypnuté */
   staraCenaMesiacov: number | null
-  /** verzia riadku nastavení (spoločná s Firma a ponuka) */
+  /** verzia riadku nastavení (spoločná so Správou → AI) */
   verziaRiadku: number
   zmenene: Zmenene
 }
@@ -394,8 +394,6 @@ export type CenyAPrirazky = {
   /** dnešok v Europe/Bratislava */
   dnes: string
 }
-
-export type TextyPonuky = { uvod: string; zaver: string; platnostDni: number; verziaRiadku: number }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Zostavy konfigurátorov

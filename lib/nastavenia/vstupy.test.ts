@@ -1,20 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import {
-  aiSchema,
-  chybajuceUdajeFirmy,
-  poliaAi,
-  poliaRozpoctov,
-  prvaChybaVstupu,
-  rozpoctySchema,
-  udajeFirmySchema,
-  type NastaveniaAplikacie,
-} from './vstupy'
+import { aiSchema, poliaAi, poliaRozpoctov, prvaChybaVstupu, rozpoctySchema, type NastaveniaAplikacie } from './vstupy'
 
 const NB = ' '
 
 const N: NastaveniaAplikacie = {
-  firma: { nazov: '', adresa: '', ico: '', dic: '', icDph: '' },
-  logo: null,
   rozpocty: { sadzbaDph: '0.23', predvolenaPrirazka: '0.2', minimalnaPrirazka: null },
   ai: { zapnute: true, limitTokenov: 1_000_000, limitNakladovUsd: '5' },
   verziaRiadku: 1,
@@ -26,43 +15,6 @@ function chyba(schema: { safeParse: (x: unknown) => { success: boolean; error?: 
   if (v.success || !v.error) throw new Error('očakávaná chyba')
   return prvaChybaVstupu(v.error)
 }
-
-describe('údaje firmy', () => {
-  it('prázdne polia sú platné (v PDF ostane zástupný text)', () => {
-    expect(udajeFirmySchema.parse({ nazov: ' ', adresa: '', ico: '', dic: '', icDph: '' })).toEqual({ nazov: '', adresa: '', ico: '', dic: '', icDph: '' })
-  })
-
-  it('normalizuje medzery, riadky adresy a kód krajiny', () => {
-    expect(
-      udajeFirmySchema.parse({
-        nazov: '  MacGuyver s. r. o. ',
-        adresa: ' Hlavná 1 \r\n\n  811 01 Bratislava ',
-        ico: '12 345 678',
-        dic: `20${NB}2012 3456`,
-        icDph: 'sk 2020123456',
-      }),
-    ).toEqual({ nazov: 'MacGuyver s. r. o.', adresa: 'Hlavná 1\n811 01 Bratislava', ico: '12345678', dic: '2020123456', icDph: 'SK2020123456' })
-  })
-
-  it('zrozumiteľné hlášky pri neplatnom IČO, DIČ, IČ DPH a dlhom názve', () => {
-    const z = { nazov: '', adresa: '', ico: '', dic: '', icDph: '' }
-    expect(chyba(udajeFirmySchema, { ...z, ico: '12a45678' })).toBe('IČO má 6 až 8 číslic, napríklad 12345678.')
-    expect(chyba(udajeFirmySchema, { ...z, dic: '123' })).toBe('DIČ má 10 číslic, napríklad 2012345678.')
-    expect(chyba(udajeFirmySchema, { ...z, icDph: '2020123456' })).toBe('IČ DPH zadajte s kódom krajiny, napríklad SK2012345678.')
-    expect(chyba(udajeFirmySchema, { ...z, nazov: 'x'.repeat(201) })).toBe('Názov firmy je príliš dlhý (najviac 200 znakov).')
-    expect(udajeFirmySchema.safeParse({ ...z, iny: 'x' }).success).toBe(false)
-  })
-
-  it('chýbajúce údaje = zástupné texty, ktoré ostanú v PDF', () => {
-    expect(chybajuceUdajeFirmy(N)).toEqual(['[LOGO FIRMY]', '[NÁZOV FIRMY]', '[ADRESA FIRMY]', '[IČO]', '[DIČ]', '[IČ DPH]'])
-    expect(
-      chybajuceUdajeFirmy({
-        firma: { nazov: 'Firma', adresa: 'Adresa', ico: '12345678', dic: '', icDph: 'SK1' },
-        logo: { typ: 'image/png', base64: 'AA==', bajtov: 1 },
-      }),
-    ).toEqual(['[DIČ]'])
-  })
-})
 
 describe('rozpočty v percentách', () => {
   it('percentá → podiel, desatinná čiarka aj bodka, znak %', () => {

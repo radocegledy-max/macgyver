@@ -14,7 +14,7 @@ import { firma } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { importujExcel } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { nacitajPodkladyPonuky } from '@/lib/klient/server'
+import { existujeFirma, nacitajPodkladyPonuky } from '@/lib/klient/server'
 import { citajSubor } from '@/lib/testy/data'
 import { novyRozpocet } from '@/lib/testy/tvorba'
 import { zatvorPrehliadac } from './pdf'
@@ -78,6 +78,25 @@ describe('podklady ponuky z databázy', () => {
       await db().update(firma).set({ nazov: '', ico: '', dic: '', icDph: '', adresa: '', logo: null, logoTyp: null }).where(eq(firma.predvolena, true))
     }
   })
+
+  it('ukážka ponuky firmy (Správa): aktívna zákazka s údajmi a textami inej firmy ako rozpracovaná; bez voľby firma zákazky', async () => {
+    const [ina] = await db()
+      .insert(firma)
+      .values({ nazov: 'Ukážková firma a. s.', ico: '87654321', ponukaUvod: 'Úvod ukážkovej', ponukaPlatnostDni: 45, poradie: 9 })
+      .returning({ id: firma.id })
+    try {
+      const u = await nacitajPodkladyPonuky({ firmaId: ina!.id })
+      expect(u?.hlavicka.firma).toMatchObject({ nazov: 'Ukážková firma a. s.', ico: '87654321', adresa: '[ADRESA FIRMY]' })
+      expect(u?.hlavicka.platnostDni).toBe(45)
+      expect(u?.texty?.uvod).toBe('Úvod ukážkovej')
+      expect(u).toMatchObject({ zoSnimky: false, subor: { cisloPonuky: null } })
+      expect((await nacitajPodkladyPonuky())?.hlavicka.firma.nazov).toBe('[NÁZOV FIRMY]')
+      expect(await existujeFirma(ina!.id)).toBe(true)
+      expect(await existujeFirma(crypto.randomUUID())).toBe(false)
+    } finally {
+      await db().delete(firma).where(eq(firma.id, ina!.id))
+    }
+  })
 })
 
 
@@ -122,5 +141,20 @@ describe('GET /api/export/pdf', { timeout: 120_000 }, () => {
     expect(m.status).toBe(200)
     expect(m.headers.get('content-disposition')).toContain('filename="Ponuka-VZOR-s-klimatizaciami-v1-stavba-praca.pdf"')
     expect((await pdfGet(ziadost('/api/export/pdf?modul=neexistuje'))).status).toBe(404)
+  })
+
+  it('?firma=<id> (ukážka v Správe): iba Admin, neznáma firma 404, s verziou 400', async () => {
+    const [f] = await db().select({ id: firma.id }).from(firma).where(eq(firma.predvolena, true))
+    for (const rola of ['citatel', 'rozpoctar'] as const) {
+      ako(rola)
+      expect((await pdfGet(ziadost(`/api/export/pdf?firma=${f!.id}`))).status).toBe(403)
+    }
+    ako('admin')
+    const o = await pdfGet(ziadost(`/api/export/pdf?firma=${f!.id.toUpperCase()}`))
+    expect(o.status).toBe(200)
+    expect(Buffer.from(await o.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-')
+    expect((await pdfGet(ziadost(`/api/export/pdf?firma=${crypto.randomUUID()}`))).status).toBe(404)
+    expect((await pdfGet(ziadost('/api/export/pdf?firma=zle'))).status).toBe(404)
+    expect((await pdfGet(ziadost(`/api/export/pdf?firma=${f!.id}&verzia=${crypto.randomUUID()}`))).status).toBe(400)
   })
 })

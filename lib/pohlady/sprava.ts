@@ -87,8 +87,8 @@ export const OBRAZOVKY_SPRAVY = [
   },
   {
     kluc: 'firma',
-    nazov: 'Firma a ponuka',
-    popis: 'Údaje firmy a logo do PDF ponuky, úvod a záver ponuky a jej platnosť.',
+    nazov: 'Firmy a ponuka',
+    popis: 'Firmy, ktoré vystavujú ponuky: údaje a logo do PDF, úvod, záver a platnosť ponuky.',
     skupina: 'firma',
     vidia: ['admin'],
     tag: 'F',
@@ -181,6 +181,11 @@ export function polozkySpravyVPalete(rola: Rola): PolozkaPalety[] {
     odZnakov: 1,
     ciel: { href: trasaSpravy(o.kluc as KlucSpravy) },
   }))
+}
+
+/** Trasa úpravy jednej firmy (Správa → Firmy a ponuka s viacerými firmami): `/sprava/firma/<id>`. */
+export function trasaFirmy(id: string): string {
+  return `${trasaSpravy('firma')}/${id}`
 }
 
 /** Trasa nastavení jedného konfigurátora (záložky v `?zalozka=`): `/sprava/konfiguratory/stavba-praca`. */
