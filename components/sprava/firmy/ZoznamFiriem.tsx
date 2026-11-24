@@ -22,7 +22,7 @@ const OD_MD = 'hidden md:table-cell'
 
 /**
  * Správa · Firmy a ponuka s viacerými firmami (Vzhľad B §4.7): nadpis s vetou a jediným hlavným činom „Pridať firmu“
- * (dialóg s názvom – úprava novej firmy sa hneď otvorí) a **tabuľka v boxe** – Firma (logo, názov, pod ním IČO),
+ * (dialóg s názvom – úprava novej firmy sa hneď otvorí) a **tabuľka v boxe** – Firma (logo od 640 px, názov, pod ním IČO),
  * Zákazky (počet aj archivovaných), Stav (štítok predvolená / aktívna / neaktívna; neaktívna má tichý názov). Celý
  * riadok otvára úpravu firmy (`/sprava/firma/<id>`) – klávesnica: odkaz s názvom firmy.
  */
@@ -67,7 +67,7 @@ export function ZoznamFiriem({ firmy: zoServera, odstranena = null }: { firmy: F
               <th scope="col" className={TABULKA.hlavicka}>
                 Firma
               </th>
-              <th scope="col" className={cx(TABULKA.hlavicka, 'w-36 text-right')}>
+              <th scope="col" className={cx(TABULKA.hlavicka, 'w-28 text-right md:w-36')}>
                 Zákazky
               </th>
               <th scope="col" className={cx(TABULKA.hlavicka, OD_MD, 'w-36')}>
@@ -99,11 +99,11 @@ function RiadokFirmy({ f }: { f: Firma }) {
     <tr data-firma={nazov} data-stav={stav} className={cx(TABULKA.riadok, TABULKA.aktivny)}>
       <td className={TABULKA.bunkaOvladaca}>
         <span className="flex min-w-0 items-center gap-3.5">
-          <span className="grid h-10 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-hlavicka ramik" aria-hidden="true">
+          <span className="hidden h-11 w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-hlavicka ramik sm:grid" aria-hidden="true">
             {f.logo ? (
               // logo firmy ako data: URI (ako v úprave firmy a v PDF); názov firmy je hneď vedľa
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`data:${f.logo.typ};base64,${f.logo.base64}`} alt="" className="max-h-8 w-auto max-w-14 object-contain" data-rz="logo-v-zozname" />
+              <img src={`data:${f.logo.typ};base64,${f.logo.base64}`} alt="" className="max-h-9 w-auto max-w-[72px] object-contain" data-rz="logo-v-zozname" />
             ) : (
               <Icon name="obrazok" size={16} className="text-ink-2" />
             )}

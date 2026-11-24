@@ -373,15 +373,7 @@ function UdajeNaCitanie({ d }: { d: Dodavatel }) {
   const riadky: [string, ReactNode][] = [
     ['IČO', d.ico ? <span className="num">{d.ico}</span> : null],
     ['DIČ', d.dic ? <span className="num">{d.dic}</span> : null],
-    [
-      'IČ DPH',
-      d.icDph ? (
-        <>
-          <span className="block text-right num">{d.icDph}</span>
-          <StavVies vies={d.vies} icDph={d.icDph} className="mt-0.5 justify-end text-right" />
-        </>
-      ) : null,
-    ],
+    ['IČ DPH', d.icDph ? <span className="num">{d.icDph}</span> : null],
     ['Adresa', d.adresa ? <span className="whitespace-pre-line">{d.adresa}</span> : null],
     ['Kontaktná osoba', d.kontakt || null],
     ['E-mail', d.email ? <a href={`mailto:${d.email}`} className="underline underline-offset-2 [overflow-wrap:anywhere]">{d.email}</a> : null],
@@ -401,11 +393,22 @@ function UdajeNaCitanie({ d }: { d: Dodavatel }) {
   ]
   return (
     <dl data-rz="udaje-dodavatela" className="rounded-card bg-card px-3.5 ramik">
-      {riadky.map(([popis, hodnota]) => (
-        <RiadokUdaja key={popis} popis={popis}>
-          {hodnota ?? <span className="font-normal text-ink-2">—</span>}
-        </RiadokUdaja>
-      ))}
+      {riadky.map(([popis, hodnota]) =>
+        popis === 'IČ DPH' && d.icDph ? (
+          // IČ DPH so stavom overenia vo VIES – tichý riadok cez celú šírku pod číslom (druhé `dd` toho istého `dt`)
+          <div key={popis} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line py-3" data-rz="ic-dph-na-citanie">
+            <dt className="text-sm text-ink-2">{popis}</dt>
+            <dd className="text-[15px] font-semibold text-ink">{hodnota}</dd>
+            <dd className="basis-full">
+              <StavVies vies={d.vies} icDph={d.icDph} />
+            </dd>
+          </div>
+        ) : (
+          <RiadokUdaja key={popis} popis={popis}>
+            {hodnota ?? <span className="font-normal text-ink-2">—</span>}
+          </RiadokUdaja>
+        ),
+      )}
     </dl>
   )
 }

@@ -132,9 +132,11 @@ export function StavFirmy({ firma: f, pocetFiriem, onUlozene, onObnov }: StavFir
             </Button>
           )}
         </div>
-        <p className="mt-2.5 text-[13px] font-medium text-ink-2">
-          {jedina ? 'Kópia prevezme údaje, logo aj texty ponuky – potom stačí zmeniť, čím sa firmy líšia.' : (dovod ?? 'Kópia prevezme údaje, logo aj texty ponuky.')}
-        </p>
+        {(jedina || dovod) && (
+          <p className="mt-2.5 text-[13px] font-medium text-ink-2" data-rz="veta-stavu">
+            {jedina ? 'Kópia prevezme údaje, logo aj texty ponuky – potom stačí zmeniť, čím sa firmy líšia.' : dovod}
+          </p>
+        )}
         {mazanie && (
           <Potvrdenie
             otazka={`Odstrániť firmu „${nazov}“?`}
