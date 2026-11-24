@@ -1,5 +1,5 @@
 import { ClientPreview, DOKUMENT } from '@/components/modul/ClientPreview'
-import { DOLOZKA_PRENESENIA, textDatumu, textDph, textSumy, ZASTUPNE } from '@/lib/klient/zobrazenie'
+import { DOLOZKA_PRENESENIA, riadkyOdberatela, textDatumu, textDph, textSumy, ZASTUPNE } from '@/lib/klient/zobrazenie'
 import type { HlavickaPonuky, PonukaPreKlienta, RiadokZhrnutia, SumyPreKlienta } from '@/lib/klient/typy'
 import { cisloNaDveMiesta } from '@/lib/moduly'
 import { popisModulovPonuky } from '@/lib/pohlady/ponuka'
@@ -40,6 +40,11 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
           <p className={NADPIS_BLOKU}>Odberateľ</p>
           <p className="mt-1 font-semibold">{h.klient}</p>
           <p className="whitespace-pre-line text-ink-2">{h.adresa}</p>
+          {riadkyOdberatela(h.odberatel).map((r) => (
+            <p key={r} data-rz="udaje-odberatela" className="text-ink-2">
+              {r}
+            </p>
+          ))}
         </div>
         <div>
           <p className={NADPIS_BLOKU}>Ponuka</p>

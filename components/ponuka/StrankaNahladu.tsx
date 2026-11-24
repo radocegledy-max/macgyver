@@ -1,12 +1,17 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
+import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import { TRASY } from '@/lib/moduly'
 import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { FirmaPonuky } from './FirmaPonuky'
 import { NahladPonuky } from './NahladPonuky'
 
 type StavNahladu = { zmena: unknown; ponuka: PonukaPreKlienta | null; chyba: string | null }
@@ -14,13 +19,14 @@ type StavNahladu = { zmena: unknown; ponuka: PonukaPreKlienta | null; chyba: str
 /**
  * Náhľad celej ponuky zo servera (po uložení rozpracovaných zmien): server action `nahladPonuky` vráti objekt pre
  * klienta – ten istý, z ktorého sa kreslí PDF, bez nákupu, prirážky, zisku a dodávateľa (R40). Pri ďalšej zmene ostáva
- * posledný s `aria-busy`.
+ * posledný s `aria-busy`. `obnova` = počítadlo zmien mimo rozpočtu (firma zákazky) – zmena načíta náhľad znova.
  */
-function NahladZoServera() {
+function NahladZoServera({ obnova, onPonuka }: { obnova: number; onPonuka: (p: PonukaPreKlienta) => void }) {
   const obchod = useObchod()
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const vysledok = useVysledok((v) => v)
-  const zmena = useMemo(() => [rozpocet, vysledok], [rozpocet, vysledok])
+  const zmena = useMemo(() => [rozpocet, vysledok, obnova], [rozpocet, vysledok, obnova])
+  const nahlas = useEffectEvent((p: PonukaPreKlienta) => onPonuka(p))
   const [stav, setStav] = useState<StavNahladu>({ zmena: undefined, ponuka: null, chyba: null })
   const pockaj = useEffectEvent(async () => {
     try {
@@ -37,6 +43,7 @@ function NahladZoServera() {
         const o = await nahladPonuky()
         if (!platne) return
         setStav((s) => (o.ok ? { zmena, ponuka: o.ponuka, chyba: null } : { zmena, ponuka: s.ponuka, chyba: o.sprava }))
+        if (o.ok) nahlas(o.ponuka)
       } catch {
         if (platne) setStav((s) => ({ zmena, ponuka: s.ponuka, chyba: 'Náhľad ponuky sa nepodarilo načítať. Skúste to znova.' }))
       }
@@ -66,14 +73,33 @@ function NahladZoServera() {
   )
 }
 
+/** Firma zákazky pre riadok „Ponuku vystavuje“ v náhľade (zostaví server stránky Ponuka). */
+export type FirmaNahladu = {
+  firmy: readonly FirmaNaVyber[]
+  firmaId: string
+  zakazkaId: string
+  verziaRiadku: number
+  /** Admin, Rozpočtár */
+  menit: boolean
+  /** odoslaná verzia – firma zo snímky (z načítaného náhľadu), bez výberu */
+  uzamknuta: boolean
+}
+
 /**
  * Náhľad pre klienta (`/ponuka?nahlad=1`, Vzhľad B §4.5 – jediný náhľad v aplikácii): podstránka Ponuky na celú šírku
  * obsahu (dokument ponuky potrebuje od 768 px stĺpce ako v PDF – v dialógu by bol stiesnený). V prvom riadku obsahu
  * tiché „‹ Späť na ponuku“ (miesto kontextu), nadpis a jedna veta; pod tým dokument ponuky – biele „listy“ s rámikom
  * na pozadí obsahu, vnútri ako PDF (ten sa nemení). Krok 4 v paneli ostáva aktuálny. Rovnaké práva ako PDF – vidí ho
  * každý prihlásený.
+ *
+ * Kolo k9: pri viacerých firmách je pod nadpisom riadok **Ponuku vystavuje** (`FirmaPonuky`) – zmena firmy jedným
+ * klikom náhľad hneď načíta znova (hlavička s dodávateľom novej firmy); odoslaná verzia ukáže firmu zo snímky.
  */
-export function StrankaNahladu() {
+export function StrankaNahladu({ firma }: { firma: FirmaNahladu }) {
+  const router = useRouter()
+  const [obnova, setObnova] = useState(0)
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const [vystavila, setVystavila] = useState<string | null>(null)
   return (
     <div data-rz="stranka-nahladu">
       <HlavickaObrazovky
@@ -83,7 +109,29 @@ export function StrankaNahladu() {
         nadpis="Náhľad pre klienta"
         popis="Takto ponuku dostane klient – PDF vyzerá rovnako. Náklad, prirážky ani zisk v nej nie sú."
       />
-      <NahladZoServera />
+      {(!firma.uzamknuta || vystavila !== null) && (
+        <FirmaPonuky
+          firmy={firma.firmy}
+          firmaId={firma.firmaId}
+          vystavila={firma.uzamknuta ? vystavila : null}
+          zakazkaId={firma.zakazkaId}
+          verziaRiadku={firma.verziaRiadku}
+          menit={firma.menit}
+          onHlasenie={setHlasenie}
+          onZmena={() => {
+            setObnova((o) => o + 1)
+            router.refresh()
+          }}
+          className="mt-4"
+        />
+      )}
+      <RiadokStavu hlasenie={hlasenie} />
+      <NahladZoServera
+        obnova={obnova}
+        onPonuka={(p) => {
+          if (firma.uzamknuta) setVystavila(p.hlavicka.firma.nazov === ZASTUPNE.nazovFirmy ? 'Firma bez názvu' : p.hlavicka.firma.nazov)
+        }}
+      />
     </div>
   )
 }

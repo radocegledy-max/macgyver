@@ -36,6 +36,14 @@ describe('strážca: náhľad ponuky pre klienta', () => {
     for (const m of P.ponuka.moduly) expect(html).toContain(`>${m.nazov.replaceAll('&', '&amp;')}<`)
   })
 
+  it('odberateľ (kolo k9): bez firemných údajov nič navyše, s nimi IČO · DIČ a IČ DPH ako pri dodávateľovi', () => {
+    expect(html).not.toContain('udaje-odberatela')
+    const o = (odberatel: { ico: string; dic: string; icDph: string }) =>
+      normalizujText(textHtml(renderToStaticMarkup(<NahladPonuky ponuka={{ ...P.ponuka, hlavicka: { ...P.ponuka.hlavicka, klient: 'ODBERATEĽ VZOR a. s.', adresa: 'Testovacia 5', odberatel } }} />)))
+    expect(o({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' })).toContain('Odberateľ ODBERATEĽ VZOR a. s. Testovacia 5 IČO 87654321 · DIČ 2020000006 IČ DPH SK2020000006 Ponuka')
+    expect(o({ ico: '', dic: '2020000006', icDph: '' })).toContain('Odberateľ ODBERATEĽ VZOR a. s. Testovacia 5 DIČ 2020000006 Ponuka')
+  })
+
   it('žiadna nákupná hodnota, interný text ani slovo o nákupe, prirážke či zisku', () => {
     expect(najdiZakazane(bezUdajov(text, UDAJE), P.zakazane).map((z) => `${z.podoba} (${z.popis})`)).toEqual([])
     for (const t of INTERNE_TEXTY) expect(text, t).not.toContain(t)

@@ -32,7 +32,8 @@ export type KontrolaPonukyProps = {
   /** Admin – údaje firmy dopĺňa v Správe */
   admin: boolean
   onBrzda: (b: Brzda) => void
-  onKlient: (pole: 'meno' | 'adresa') => void
+  /** úprava klienta s focusom na chýbajúcom poli (IČ DPH = s rozbalenými firemnými údajmi) */
+  onKlient: (pole: 'meno' | 'adresa' | 'icDph') => void
 }
 
 type Skok = { druh: 'tlacidlo'; onClick: () => void } | { druh: 'odkaz'; href: string }
@@ -80,8 +81,9 @@ function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; childre
  * nálezy ako riadky – bodka upozornenia, čo chýba, a celý riadok je skok, ktorý to opraví: položky bez ceny / množstva a iné
  * upozornenia enginu → skok do konfigurátora na položku (`lib/konfigurator/skoky`), súčet splátok → platobné
  * podmienky v Textoch ponuky, prirážka pod minimom → dialóg prirážky, chýbajúci klient / adresa → dialóg údajov
- * klienta (Admin a Rozpočtár), údaje firmy a logo → Správa · Firma a ponuka (Admin; ostatným veta). Všetko v poriadku =
- * zelený riadok „Ponuka je pripravená.“
+ * klienta (Admin a Rozpočtár), údaje firmy a logo → Správa · Firma a ponuka (Admin; ostatným veta), prenesenie daňovej
+ * povinnosti bez platne overeného IČ DPH klienta (kolo k9, neblokuje) → úprava klienta s rozbalenými firemnými údajmi
+ * a focusom na IČ DPH (Admin a Rozpočtár). Všetko v poriadku = zelený riadok „Ponuka je pripravená.“
  */
 export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlient }: KontrolaPonukyProps) {
   const pocet = brzdy.length + hlavicka.length
@@ -126,22 +128,24 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, onBrzda, onKlie
             {[
               ...hlavicka.map((n) => {
               const klient = n.kluc === 'klient'
+              const icDph = n.kluc === 'icDph'
               const skok: Skok | null =
                 n.kluc === 'firma'
                   ? admin
                     ? { druh: 'odkaz', href: trasaSpravy('firma') }
                     : null
                   : upravy
-                    ? { druh: 'tlacidlo', onClick: () => onKlient(klient ? 'meno' : 'adresa') }
+                    ? { druh: 'tlacidlo', onClick: () => onKlient(icDph ? 'icDph' : klient ? 'meno' : 'adresa') }
                     : null
               const firma = n.kluc === 'firma'
+              const cin = firma ? 'Doplniť v Správe' : icDph ? (n.cin ?? 'Doplniť IČ DPH') : 'Doplniť'
               return (
                 <Nalez
                   key={n.kluc}
                   kluc={n.kluc}
                   skok={skok}
-                  cin={firma ? 'Doplniť v Správe' : 'Doplniť'}
-                  popisCinu={firma ? 'Doplniť v Správe' : `Doplniť ${klient ? 'meno klienta' : 'adresu klienta'}`}
+                  cin={cin}
+                  popisCinu={firma || icDph ? cin : `Doplniť ${klient ? 'meno klienta' : 'adresu klienta'}`}
                 >
                   {n.text}
                   {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}

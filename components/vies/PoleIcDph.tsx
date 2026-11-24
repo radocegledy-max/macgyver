@@ -31,6 +31,8 @@ export type PoleIcDphProps = {
   jednoriadkovaAdresa?: boolean
   /** iba na čítanie (bez tlačidla) */
   readOnly?: boolean
+  /** pole dostane focus po otvorení dialógu (`data-autofocus`, `components/ui/Dialog`) */
+  autoFocus?: boolean
   popis?: string
   napoveda?: string
   className?: string
@@ -55,6 +57,7 @@ export function PoleIcDph({
   onPouzi,
   jednoriadkovaAdresa = false,
   readOnly = false,
+  autoFocus = false,
   popis = 'IČ DPH',
   napoveda,
   className,
@@ -113,6 +116,7 @@ export function PoleIcDph({
           autoCapitalize="characters"
           spellCheck={false}
           readOnly={readOnly}
+          {...(autoFocus ? { 'data-autofocus': '' } : {})}
           placeholder="napr. SK2012345678"
           aria-invalid={chyba ? true : undefined}
           aria-describedby={[chyba ? `${id}-chyba` : napoveda ? `${id}-napoveda` : null, `${id}-vies`].filter(Boolean).join(' ')}

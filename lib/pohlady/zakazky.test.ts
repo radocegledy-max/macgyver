@@ -11,11 +11,14 @@ import {
   cielOtvorenia,
   hodnotaPola,
   kartaZakazky,
+  maFiremneUdaje,
   nazovPola,
   NAZVY_PROBLEMOV,
   pohladPorovnania,
   riadkyVerzii,
   rozdielEur,
+  stavIcDphKlienta,
+  textOvereniaKlienta,
   textPoctuZakaziek,
   zoskupProblemy,
 } from './zakazky'
@@ -87,6 +90,37 @@ describe('karty zákaziek (Main:270–282, R34)', () => {
     expect(k).toMatchObject({ popis: 'verzia 2 · Ján Novák · Hlavná 1', ton: 'profit', odznak: '18 z 18 bez upozornení', aktivna: false, odoslana: true, archivovana: true })
     const prazdna = kartaZakazky({ ...ZAKAZKA, verzia: null, sumy: null, zmenene: { kedy: 'zly', kto: null } }, null)
     expect(prazdna).toMatchObject({ popis: 'bez verzie · [KLIENT] · [ADRESA]', bezDph: null, odznak: '', zmenene: '' })
+  })
+})
+
+describe('firma a firemný odberateľ (kolo k9)', () => {
+  const vies = (stav: 'platne' | 'neplatne', icDph = 'SK2020000006') => ({ stav, icDph, kedy: '2026-11-24T10:00:00Z', nazov: 'ODBERATEĽ VZOR a. s.', adresa: 'Testovacia 5\n040 01 Košice' })
+
+  it('karta nesie firmu zákazky; prázdny názov = „Firma bez názvu“', () => {
+    expect(kartaZakazky(ZAKAZKA, null).firma).toEqual({ id: 'f1', nazov: 'Firma s. r. o.' })
+    expect(kartaZakazky({ ...ZAKAZKA, firma: { id: 'f2', nazov: ' ' } }, null).firma).toEqual({ id: 'f2', nazov: 'Firma bez názvu' })
+  })
+
+  it('stav IČ DPH: chýba, neoverené, platné / neplatné iba pre to isté číslo', () => {
+    expect(stavIcDphKlienta({ icDph: null, vies: null })).toBe('chyba')
+    expect(stavIcDphKlienta({ icDph: ' ', vies: vies('platne') })).toBe('chyba')
+    expect(stavIcDphKlienta({ icDph: 'SK2020000006', vies: null })).toBe('neoverene')
+    expect(stavIcDphKlienta({ icDph: 'SK2020000006', vies: vies('platne') })).toBe('platne')
+    expect(stavIcDphKlienta({ icDph: 'sk 2020000006', vies: vies('platne') })).toBe('platne')
+    expect(stavIcDphKlienta({ icDph: 'SK2020000006', vies: vies('neplatne') })).toBe('neplatne')
+    // výsledok pre iné číslo neplatí
+    expect(stavIcDphKlienta({ icDph: 'SK2020000001', vies: vies('platne') })).toBe('neoverene')
+  })
+
+  it('firemné údaje a tichý riadok overenia v údajoch zákazky', () => {
+    expect(maFiremneUdaje({ ico: null, dic: null, icDph: null })).toBe(false)
+    expect(maFiremneUdaje({ ico: '', dic: ' ', icDph: null })).toBe(false)
+    expect(maFiremneUdaje({ ico: null, dic: '2020000006', icDph: null })).toBe(true)
+    expect(textOvereniaKlienta({ icDph: null, vies: null })).toBeNull()
+    expect(textOvereniaKlienta({ icDph: 'SK2020000006', vies: null })).toEqual({ text: 'Neoverené vo VIES', ton: 'tichy' })
+    expect(textOvereniaKlienta({ icDph: 'SK2020000006', vies: vies('platne') })).toEqual({ text: 'Platné vo VIES · overené 24. 11. 2026', ton: 'platne' })
+    expect(textOvereniaKlienta({ icDph: 'SK2020000006', vies: vies('neplatne') })).toEqual({ text: 'Vo VIES nie je platné · overené 24. 11. 2026', ton: 'vystraha' })
+    expect(textOvereniaKlienta({ icDph: 'SK2020000006', vies: { ...vies('platne'), kedy: 'zly' } })).toEqual({ text: 'Platné vo VIES', ton: 'platne' })
   })
 })
 

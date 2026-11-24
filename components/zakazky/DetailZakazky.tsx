@@ -15,9 +15,10 @@ import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import type { ZmenaZakazky } from '@/lib/data/evidencia'
 import type { PrehladVerzie, PrehladZakazky } from '@/lib/data/typy'
 import { archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
+import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { TRASY } from '@/lib/moduly'
 import { nazovStavu, STAVY_ZAKAZKY, textZmenyZakazky, type VydanaPonuka } from '@/lib/pohlady/evidencia'
-import { cielOtvorenia, kartaZakazky } from '@/lib/pohlady/zakazky'
+import { cielOtvorenia, kartaZakazky, textOvereniaKlienta } from '@/lib/pohlady/zakazky'
 import { StitokStavu } from './RiadokZakazky'
 import { DialogZmenyStavu } from './StavZakazky'
 import { UpravaZakazky } from './UpravaZakazky'
@@ -37,7 +38,12 @@ export type DetailZakazkyProps = {
   upravy: boolean
   /** Admin – v úprave zákazky aj vypínač AI pre zákazku */
   admin: boolean
+  /** firmy, ktoré vystavujú ponuku (kolo k9): pri viacerých firma zákazky v boxe Klient a adresa a výber v úprave */
+  firmy: readonly FirmaNaVyber[]
 }
+
+/** Riadok údaja v boxe Klient a adresa: popis v stĺpci 88 px (od 640 px 120 px), hodnota vedľa. */
+const RIADOK_UDAJA = 'grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 border-t border-line-2 px-5 py-3 sm:grid-cols-[120px_minmax(0,1fr)]'
 
 /** Box údajov zákazky: nadpis časti 18 px / 800 a voliteľný čin vpravo v hlavičke boxu, pod tým obsah. */
 function Box({ nadpis, doplnok, cin, children, rz, className }: { nadpis: string; doplnok?: ReactNode; cin?: ReactNode; children: ReactNode; rz?: string; className?: string }) {
@@ -78,8 +84,11 @@ function NadpisCasti({ id, children, cin }: { id: string; children: ReactNode; c
  * **Vydané ponuky** (PDF každej odoslanej verzie), zbalené Posledné zmeny a box Archivácia. Žiadne karty so sumami
  * navyše. Zákazku neaktivuje – „Otvoriť zákazku“ vedie cez `/zakazky/[id]/otvorit`. Funguje aj pre archivovanú zákazku
  * (obnovenie).
+ *
+ * Kolo k9: box Klient a adresa ukáže aj vyplnené firemné údaje klienta (IČO, DIČ, IČ DPH so stavom overenia vo VIES –
+ * fyzická osoba ich nemá, riadky sa neukážu) a pri viacerých firmách firmu, ktorá ponuku vystavuje.
  */
-export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, aktivnaVerziaId, upravy, admin }: DetailZakazkyProps) {
+export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, aktivnaVerziaId, upravy, admin, firmy }: DetailZakazkyProps) {
   const router = useRouter()
   const id = useId()
   const karta = useMemo(() => kartaZakazky(z, aktivnaId), [z, aktivnaId])
@@ -89,6 +98,15 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
   const pracuje = hlasenie?.druh === 'pracuje'
   const smieMenit = upravy && !archivovana
   const poradie = STAVY_ZAKAZKY.findIndex((s) => s.kluc === z.stav)
+  const overenie = textOvereniaKlienta(z.klient)
+  // firemné údaje iba vyplnené (fyzická osoba ich nemá – box nemá pôsobiť ako formulár pre firmu)
+  const firemne = (
+    [
+      ['IČO', z.klient.ico],
+      ['DIČ', z.klient.dic],
+      ['IČ DPH', z.klient.icDph],
+    ] satisfies [string, string | null][]
+  ).flatMap(([popis, hodnota]) => (hodnota ? [[popis, hodnota] as const] : []))
 
   const archivuj = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Zákazka sa archivuje…' })
@@ -159,13 +177,41 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
                 ['Telefón', z.klient.telefon],
               ] as const
             ).map(([popis, hodnota]) => (
-              <div key={popis} className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 border-t border-line-2 px-5 py-3 sm:grid-cols-[120px_minmax(0,1fr)]">
+              <div key={popis} className={RIADOK_UDAJA}>
                 <dt className="stitok-stlpca pt-[3px] text-ink-2">{popis}</dt>
                 <dd className={hodnota ? 'break-words font-bold' : 'font-medium text-ink-2'}>{hodnota ?? 'nezadané'}</dd>
               </div>
             ))}
+            {firemne.map(([popis, hodnota]) => (
+              <div key={popis} className={RIADOK_UDAJA} data-rz="firemny-udaj">
+                <dt className="stitok-stlpca pt-[3px] text-ink-2">{popis}</dt>
+                <dd className="min-w-0">
+                  <span className="block break-words font-bold">{hodnota}</span>
+                  {popis === 'IČ DPH' && overenie && (
+                    <span
+                      data-rz="overenie-klienta"
+                      data-vies={overenie.ton}
+                      className={cx(
+                        'mt-1 flex items-start gap-1.5 text-[13px] font-semibold',
+                        overenie.ton === 'vystraha' ? 'text-warn-ink' : 'text-ink-2',
+                      )}
+                    >
+                      {overenie.ton === 'platne' && <Icon name="fajka" size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-profit" />}
+                      {overenie.ton === 'vystraha' && <Icon name="upozornenie" size={14} strokeWidth={2.2} className="mt-0.5 shrink-0" />}
+                      {overenie.text}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ))}
+            {firmy.length > 1 && (
+              <div className={RIADOK_UDAJA} data-rz="firma-zakazky">
+                <dt className="stitok-stlpca pt-[3px] text-ink-2">Ponuku vystavuje</dt>
+                <dd className="break-words font-bold">{z.firma.nazov || 'Firma bez názvu'}</dd>
+              </div>
+            )}
           </dl>
-          <p className="border-t border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2">Kontakty klienta vidíte iba v aplikácii, asistent AI ich nedostane.</p>
+          <p className="border-t border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2">Kontakty a firemné údaje klienta vidíte iba v aplikácii, asistent AI ich nedostane.</p>
         </Box>
 
         <Box
@@ -257,6 +303,7 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
           <UpravaZakazky
             karta={karta}
             admin={admin}
+            firmy={firmy}
             onHotovo={(sprava) => {
               setDialog(null)
               if (sprava) {

@@ -5,12 +5,14 @@ import { StrankaNahladu } from '@/components/ponuka/StrankaNahladu'
 import { Stranka } from '@/components/ram/Stranka'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { detailZakazky } from '@/lib/data/evidencia'
+import { firmyNaVyber } from '@/lib/data/firmy'
 import { firmaAOdberatelZakazky, firmaPonuky, nacitajPodkladyPonuky } from '@/lib/klient/server'
+import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import { PLATNOST_PONUKY_DNI } from '@/lib/klient/zostav'
 import { TRASY } from '@/lib/moduly'
 import { chybajuceUdajeFirmy } from '@/lib/firmy/vstupy'
 import { vydanePonuky } from '@/lib/pohlady/evidencia'
-import { kartaZakazky } from '@/lib/pohlady/zakazky'
+import { kartaZakazky, stavIcDphKlienta } from '@/lib/pohlady/zakazky'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 
 export const metadata: Metadata = { title: 'Ponuka pre klienta' }
@@ -21,27 +23,44 @@ export const metadata: Metadata = { title: 'Ponuka pre klienta' }
  * dodá hlavičku ponuky a texty (úvod, záver) z objektu pre klienta – rozpracovaná verzia z aktuálnej firmy zákazky
  * a klienta zákazky, odoslaná zo snímky z času odoslania –, chýbajúce údaje hlavičky, zákazku na úpravu klienta a vydané
  * ponuky. Bez aktívnej zákazky presmeruje na /zakazky.
+ *
+ * Kolo k9: firmy na výber a firma zákazky pre riadok „Ponuku vystavuje“ (aj v náhľade), pri odoslanej verzii názov
+ * firmy zo snímky a pre kontrolu stav IČ DPH klienta (prenesenie daňovej povinnosti bez platného overenia vo VIES).
  */
 export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka'>) {
   const pouzivatel = await vyzadujPouzivatela()
   const { aktivny } = await nacitajVypocitanuZakazku()
   if ((await searchParams).nahlad !== undefined) {
+    const [upravyNahladu, firmyNahladu, firmaNahladu] = await Promise.all([smieUpravovat(pouzivatel), firmyNaVyber(), firmaAOdberatelZakazky(aktivny.zakazka.id)])
+    if (!firmaNahladu) redirect(TRASY.zakazky)
     return (
       <Stranka>
-        <StrankaNahladu />
+        <StrankaNahladu
+          firma={{
+            firmy: firmyNahladu.ok ? firmyNahladu.firmy : [],
+            firmaId: firmaNahladu.firmaId,
+            zakazkaId: aktivny.zakazka.id,
+            verziaRiadku: aktivny.zakazka.verziaRiadku,
+            menit: upravyNahladu,
+            uzamknuta: aktivny.verzia.uzamknuta,
+          }}
+        />
       </Stranka>
     )
   }
-  const [podklady, detail, upravy, zakazkaFirmy] = await Promise.all([
+  const [podklady, detail, upravy, zakazkaFirmy, firmy] = await Promise.all([
     nacitajPodkladyPonuky(),
     detailZakazky(aktivny.zakazka.id, { zmien: 1 }),
     smieUpravovat(pouzivatel),
     firmaAOdberatelZakazky(aktivny.zakazka.id),
+    firmyNaVyber(),
   ])
   // aktívna zákazka existuje (inak by nacitajVypocitanuZakazku presmerovala); súbežne zmazaná → zoznam zákaziek
   if (!detail || !zakazkaFirmy) redirect(TRASY.zakazky)
   const { firma } = await firmaPonuky(zakazkaFirmy.firmaId)
   const h = podklady?.hlavicka
+  // odoslaná verzia: firma, ktorá ponuku vystavila (snímka z času odoslania; bez názvu = ako vo výbere)
+  const vystavila = aktivny.verzia.uzamknuta ? (h && h.firma.nazov !== ZASTUPNE.nazovFirmy ? h.firma.nazov : 'Firma bez názvu') : null
   return (
     <Stranka>
       <ObrazovkaPonuky
@@ -60,7 +79,9 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
           klient: !aktivny.zakazka.klient,
           adresa: !aktivny.zakazka.adresa,
           firma: chybajuceUdajeFirmy({ udaje: { nazov: firma.nazov ?? '', adresa: firma.adresa ?? '', ico: firma.ico ?? '', dic: firma.dic ?? '', icDph: firma.icDph ?? '' }, logo: firma.logo }),
+          icDphKlienta: stavIcDphKlienta(detail.zakazka.klient),
         }}
+        firma={{ firmy: firmy.ok ? firmy.firmy : [], firmaId: zakazkaFirmy.firmaId, vystavila }}
         verzia={{
           id: aktivny.verzia.id,
           cislo: aktivny.verzia.cislo,
