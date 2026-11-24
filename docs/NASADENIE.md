@@ -117,6 +117,27 @@ export PATH=/opt/node22/bin:$PATH
 corepack pnpm vytvor-admina <e-mail> "<Meno Priezvisko>"
 ```
 
+**Kolo k9 (viac firiem, ktoré vystavujú ponuku, a overenie IČ DPH vo VIES):** migrácia **0014**
+(`0014_firmy_a_vies.sql`). Čo robí s existujúcimi dátami:
+- založí tabuľku `firma` a z riadku `nastavenia` (údaje firmy, logo, úvod, záver a platnosť ponuky – v ostrej DB sú dnes
+  prázdne) vytvorí **prvú firmu**, označí ju predvolenou a zapíše do Histórie zmien „Firma z doterajších Nastavení“;
+- všetkým zákazkám priradí túto firmu (`zakazka.firma_id`, NOT NULL, predvolená hodnota = funkcia
+  `predvolena_firma_id()`); verzie riadkov zákaziek sa nemenia;
+- dodávateľom pridá prázdne DIČ, IČ DPH a adresu, klientom zákaziek prázdne IČO, DIČ a IČ DPH (bez overenia VIES);
+- stĺpce `nastavenia.firma_*` a `ponuka_*` **nemaže** (zastarané – aplikácia ich už nepoužíva; číta ich predošlé
+  vydanie), odoslané verzie so snímkou nemení.
+
+Po nasadení: Správa → **Firmy a ponuka** (s jednou firmou vyzerá ako doterajšia „Firma a ponuka“), výber firmy pri
+zákazke sa ukáže až pri dvoch aktívnych firmách. „Overiť vo VIES“ volá zo servera oficiálne REST rozhranie Európskej
+komisie `https://ec.europa.eu/taxation_customs/vies/rest-api/…` (bez kľúča, časový limit 8 s) – server potrebuje
+**odchádzajúce HTTPS spojenie na ec.europa.eu** (ako na api.anthropic.com pre AI; systemd jednotka ho neobmedzuje).
+Prehliadač ec.europa.eu nevolá (CSP sa nemení). Bez novej premennej v `.env` a bez novej závislosti; `VIES_MOCK_SUBOR`
+sa v ostrej prevádzke **nenastavuje** (iba testy a skúšobný slot `scripts/server/overenie-vydania.sh`).
+Návrat na vydanie pred k9: `scripts/navrat.sh <vydanie>` funguje bez obnovy databázy – staré vydanie nové tabuľky
+a stĺpce nevidí, zákazky zakladá s predvolenou firmou (predvolená hodnota v DB) a ponuku kreslí z `nastavenia.firma_*`
+(údaje z času pred k9; zmeny firiem urobené v k9 neuvidí). Ak by bolo treba vrátiť aj dáta, obnov databázu zo zálohy
+pred nasadením (časť 5).
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):
@@ -131,9 +152,13 @@ corepack pnpm vytvor-admina <e-mail> "<Meno Priezvisko>"
 | `ANTHROPIC_MODEL` | model (predvolene `claude-sonnet-5-5`) |
 | `TZ` | `Europe/Bratislava` |
 
+Iba pre testy (do ostrého `.env` nepatria): `AI_MOCK_SUBOR` (nahrané odpovede Claude API) a `VIES_MOCK_SUBOR`
+(odpovede VIES zo súboru, napr. `e2e/vies-mock.json` – formát v `lib/vies/sluzba.ts`). Playwright a skúšobný slot ich
+nastavia samy; Vitest VIES nikdy nevolá (bez mocku a vstreknutého `fetch` test skončí chybou).
+
 Po zmene `.env` reštartuj bežiaci slot: `systemctl restart macguyver@$(cat /srv/macguyver/aktivny-slot)` (pár sekúnd ukazuje doména stránku údržby).
 
-Údaje firmy do PDF, sadzba DPH, prirážky, limity AI a používatelia sa spravujú v aplikácii v **Správe** (Firma a ponuka, Ceny a prirážky, AI, Používatelia – zapisuje iba rola Admin).
+Údaje firiem do PDF (aj viac firiem, ktoré vystavujú ponuku), sadzba DPH, prirážky, limity AI a používatelia sa spravujú v aplikácii v **Správe** (Firmy a ponuka, Ceny a prirážky, AI, Používatelia – zapisuje iba rola Admin).
 
 ## 5. Zálohy a obnova
 
@@ -186,7 +211,7 @@ Služba sa pri páde sama reštartuje (`Restart=always`) a po reštarte servera 
 
 ## 8. Vývoj na tomto serveri
 
-Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`). Pomocníci E2E sú v `e2e/priprava/k4*.ts` (`k4.ts` rám, `k4-kroky12.ts`, `k4-skladanie.ts`, `k4-ponuka.ts`, `k4-sprava.ts`, `k4-nastavenia.ts`). Štruktúra rozhrania (`components/ram`, `components/ui`, tokeny v `app/globals.css`, písmo Manrope v `app/pisma`) je v `README.md` v časti „Rozhranie (Vzhľad B)“.
+Pravidlá sú v `docs/PRAVIDLA-VYVOJA.md`: Node 22 z `/opt/node22`, `corepack pnpm`, vývojové porty 3320 – 3329, testy iba proti testovacím databázam, ťažké príkazy s `nice -n 15`. E2E testy bežia proti zostavenej verzii a AI v nich nahrádza mock (`AI_MOCK_SUBOR`), overenie IČ DPH mock `VIES_MOCK_SUBOR` (`e2e/vies-mock.json`). Pomocníci E2E sú v `e2e/priprava/k4*.ts` (`k4.ts` rám, `k4-kroky12.ts`, `k4-skladanie.ts`, `k4-ponuka.ts`, `k4-sprava.ts`, `k4-nastavenia.ts`). Štruktúra rozhrania (`components/ram`, `components/ui`, tokeny v `app/globals.css`, písmo Manrope v `app/pisma`) je v `README.md` v časti „Rozhranie (Vzhľad B)“.
 
 **Pozor – testovacia databáza `DATABASE_URL_TEST` je jedna:** Vitest projekt `databaza` (`*.db.test.ts`, spúšťa ho aj `corepack pnpm test` a kontroly v `scripts/deploy.sh`) ju pred behom vymaže a zmigruje. Nespúšťajte ho súbežne s E2E (ani s `scripts/server/overenie-vydania.sh`) nad tou istou databázou; po ňom znova spustite prípravu E2E – urobí ju každý nový beh Playwrightu (`e2e/priprava/globalna-priprava.ts`: používatelia troch rol, vzorová zákazka, Správa, prihlásenia).
 
@@ -195,5 +220,5 @@ GitHub Actions nie sú zapojené: repozitár nemá vzdialený pôvod a nasadzuje
 ## 9. Otvorené
 
 - **Zálohy mimo servera:** kópia je zatiaľ iba na druhom disku toho istého servera. Kópiu na iný stroj zapne `/srv/macguyver/zalohy/zapni-kopiu-na-render.sh` (časť 5) alebo cieľ na Hetzner Storage Box v `.mimo-servera`.
-- **Údaje firmy do PDF** (názov, IČO, DIČ, IČ DPH, adresa, logo) vyplní admin v Správe → Firma a ponuka; dovtedy sú v PDF zástupné texty.
+- **Údaje firmy do PDF** (názov, IČO, DIČ, IČ DPH, adresa, logo) vyplní admin v Správe → Firmy a ponuka (po migrácii 0014 je tam jedna prázdna firma; ďalšie pridá tam); dovtedy sú v PDF zástupné texty.
 - **Kľúč Claude API** bol poslaný cez chat – po projekte ho treba v konzole Anthropic vymeniť, nový zapísať do `.env` a reštartovať slot (časť 4).
