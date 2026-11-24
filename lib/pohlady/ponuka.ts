@@ -14,6 +14,7 @@ import type { Operacia } from '@/lib/operacie'
 import { upravRozpocet } from '@/lib/operacie/bunka'
 import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
 import { formatujCas } from '@/lib/store/texty'
+import type { StavIcDphKlienta } from './zakazky'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Adresy exportov (app/api/export) a obrazoviek
@@ -268,15 +269,28 @@ export function vetaStavuVerzie(verzia: { cislo: number; uzamknuta: boolean; uza
 }
 
 /**
- * Čo v hlavičke ponuky chýba (kontrola pred odoslaním): meno a adresa klienta zákazky, údaje firmy zo Správy (zástupné
- * texty `[NÁZOV FIRMY]` …, ktoré by klient v PDF dostal).
+ * Čo v hlavičke ponuky chýba (kontrola pred odoslaním): meno a adresa klienta zákazky, údaje firmy zákazky zo Správy
+ * (zástupné texty `[NÁZOV FIRMY]` …, ktoré by klient v PDF dostal) a stav IČ DPH klienta pre prenesenie daňovej
+ * povinnosti (kolo k9: `stavIcDphKlienta` – platné iba s overením vo VIES pre číslo v zákazke; vynechané = nekontroluje
+ * sa).
  */
-export type ChybaHlavicky = { klient: boolean; adresa: boolean; firma: readonly string[] }
+export type ChybaHlavicky = { klient: boolean; adresa: boolean; firma: readonly string[]; icDphKlienta?: StavIcDphKlienta }
 
-export type NalezHlavicky = { kluc: 'klient' | 'adresa' | 'firma'; text: string }
+/** Nález hlavičky; `cin` = text opravného činu, kde nie je „Doplniť“ (IČ DPH klienta: „Overiť vo VIES“ …). */
+export type NalezHlavicky = { kluc: 'klient' | 'adresa' | 'firma' | 'icDph'; text: string; cin?: string }
 
-/** Nálezy hlavičky: čo chýba a čo by klient namiesto toho v PDF dostal. */
-export function nalezyHlavicky(c: ChybaHlavicky): NalezHlavicky[] {
+/** Veta kontroly, keď má verzia prenesenie daňovej povinnosti a klient nemá platne overené IČ DPH (neblokuje). */
+export const NALEZ_PRENESENIA: Record<Exclude<StavIcDphKlienta, 'platne'>, { text: string; cin: string }> = {
+  chyba: { text: 'Prenesenie daňovej povinnosti – IČ DPH klienta chýba.', cin: 'Doplniť IČ DPH' },
+  neoverene: { text: 'Prenesenie daňovej povinnosti – IČ DPH klienta nie je overené vo VIES.', cin: 'Overiť vo VIES' },
+  neplatne: { text: 'Prenesenie daňovej povinnosti – IČ DPH klienta nie je vo VIES platné.', cin: 'Skontrolovať IČ DPH' },
+}
+
+/**
+ * Nálezy hlavičky: čo chýba a čo by klient namiesto toho v PDF dostal. `prenesenie` = na verzii je zapnuté prenesenie
+ * daňovej povinnosti (mení sa naživo v dialógu DPH) – vtedy aj jedna veta, ak IČ DPH klienta nie je platne overené.
+ */
+export function nalezyHlavicky(c: ChybaHlavicky, prenesenie = false): NalezHlavicky[] {
   const out: NalezHlavicky[] = []
   if (c.klient) out.push({ kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' })
   if (c.adresa) out.push({ kluc: 'adresa', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' })
@@ -286,6 +300,7 @@ export function nalezyHlavicky(c: ChybaHlavicky): NalezHlavicky[] {
     const udaje = c.firma.some((x) => x !== '[LOGO FIRMY]')
     out.push({ kluc: 'firma', text: udaje && logo ? 'Chýbajú údaje firmy a logo' : udaje ? 'Chýbajú údaje firmy' : 'Chýba logo firmy' })
   }
+  if (prenesenie && c.icDphKlienta && c.icDphKlienta !== 'platne') out.push({ kluc: 'icDph', ...NALEZ_PRENESENIA[c.icDphKlienta] })
   return out
 }
 
