@@ -17,18 +17,36 @@ import { dodavatelSchema } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import { chybyPoli } from '../ciselniky/spolocne'
 import { Pole, TextovePole } from '@/components/ui/Pole'
+import { PoleIcDph } from '@/components/vies/PoleIcDph'
+import { StavVies } from '@/components/vies/StavVies'
+import type { ViesJson } from '@/lib/vies/typy'
 import { PanelSpravy } from './PanelSpravy'
 import { odkazNaCennik, textPoloziek, textRabatu, textWebu, webAdresa } from './texty'
 
-type Polia = { nazov: string; ico: string; kontakt: string; email: string; telefon: string; web: string; poznamka: string; predvolenyRabat: string }
+type Polia = {
+  nazov: string
+  ico: string
+  dic: string
+  icDph: string
+  adresa: string
+  kontakt: string
+  email: string
+  telefon: string
+  web: string
+  poznamka: string
+  predvolenyRabat: string
+}
 
-const PRAZDNE: Polia = { nazov: '', ico: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '', predvolenyRabat: '' }
+const PRAZDNE: Polia = { nazov: '', ico: '', dic: '', icDph: '', adresa: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '', predvolenyRabat: '' }
 
 const poliaZ = (d: Dodavatel | null): Polia =>
   d
     ? {
         nazov: d.nazov,
         ico: d.ico,
+        dic: d.dic,
+        icDph: d.icDph,
+        adresa: d.adresa,
         kontakt: d.kontakt,
         email: d.email,
         telefon: d.telefon,
@@ -69,6 +87,8 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
   const id = useId()
   const novy = d === null
   const [polia, setPolia] = useState<Polia>(() => poliaZ(d))
+  // výsledok „Overiť vo VIES“ – uloží sa so záznamom (server ho zahodí, ak nepatrí k IČ DPH v poli)
+  const [vies, setVies] = useState<ViesJson | null>(d?.vies ?? null)
   const [verzia, setVerzia] = useState(d?.verziaRiadku)
   const [chyby, setChyby] = useState<Record<string, string>>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -93,10 +113,14 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
     }
   }, [dodavatelId])
 
+  const zrusChybu = (k: string) => {
+    if (chyby[k]) setChyby((c) => Object.fromEntries(Object.entries(c).filter(([pole]) => pole !== k)))
+  }
+
   const zmen = (k: keyof Polia) => (e: { currentTarget: { value: string } }) => {
     const hodnota = e.currentTarget.value
     setPolia((p) => ({ ...p, [k]: hodnota }))
-    if (chyby[k]) setChyby((c) => Object.fromEntries(Object.entries(c).filter(([pole]) => pole !== k)))
+    zrusChybu(k)
   }
 
   const nacitajZnova = async () => {
@@ -105,6 +129,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
     const v = await detailDodavatela(d.id)
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setPolia(poliaZ(v.dodavatel))
+    setVies(v.dodavatel.vies)
     setVerzia(v.dodavatel.verziaRiadku)
     setDetail(v.dodavatel)
     setChyby({})
@@ -113,7 +138,8 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
 
   const uloz = async () => {
     if (pracuje) return
-    const v = dodavatelSchema.safeParse(polia)
+    const vstup = { ...polia, vies }
+    const v = dodavatelSchema.safeParse(vstup)
     const noveChyby = v.success ? {} : chybyPoli(v.error)
     const nazov = polia.nazov.trim().toLocaleLowerCase('sk')
     if (!noveChyby.nazov && nazvy.some((x) => x.id !== d?.id && x.nazov.toLocaleLowerCase('sk') === nazov)) {
@@ -125,7 +151,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
       return setHlasenie(null)
     }
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const odpoved = novy ? await zalozDodavatela(polia) : await upravDodavatela(d.id, polia, verzia)
+    const odpoved = novy ? await zalozDodavatela(vstup) : await upravDodavatela(d.id, vstup, verzia)
     if (!odpoved.ok) {
       if (odpoved.konflikt === 'duplicita') {
         setHlasenie(null)
@@ -205,6 +231,26 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
         >
           <Pole popis="Názov" value={polia.nazov} onChange={zmen('nazov')} chyba={chyby.nazov} required aria-required="true" maxLength={200} />
           <Pole popis="IČO" inputMode="numeric" value={polia.ico} onChange={zmen('ico')} chyba={chyby.ico} placeholder="napr. 12345678" />
+          <Pole popis="DIČ" inputMode="numeric" value={polia.dic} onChange={zmen('dic')} chyba={chyby.dic} placeholder="napr. 2012345678" />
+          <PoleIcDph
+            value={polia.icDph}
+            onChange={(hodnota) => {
+              setPolia((p) => ({ ...p, icDph: hodnota }))
+              zrusChybu('icDph')
+            }}
+            chyba={chyby.icDph}
+            vies={vies}
+            onVies={setVies}
+            nazov={polia.nazov}
+            adresa={polia.adresa}
+            onPouzi={({ nazov, adresa }) => {
+              setPolia((p) => ({ ...p, nazov, adresa }))
+              zrusChybu('nazov')
+              zrusChybu('adresa')
+            }}
+            jednoriadkovaAdresa={false}
+          />
+          <TextovePole popis="Adresa" rows={2} value={polia.adresa} onChange={zmen('adresa')} chyba={chyby.adresa} maxLength={500} />
           <Pole popis="Kontaktná osoba" value={polia.kontakt} onChange={zmen('kontakt')} chyba={chyby.kontakt} maxLength={200} />
           <Pole popis="E-mail" type="email" inputMode="email" value={polia.email} onChange={zmen('email')} chyba={chyby.email} />
           <Pole popis="Telefón" type="tel" inputMode="tel" value={polia.telefon} onChange={zmen('telefon')} chyba={chyby.telefon} maxLength={50} />
@@ -326,6 +372,17 @@ function UdajeNaCitanie({ d }: { d: Dodavatel }) {
   const web = webAdresa(d.web)
   const riadky: [string, ReactNode][] = [
     ['IČO', d.ico ? <span className="num">{d.ico}</span> : null],
+    ['DIČ', d.dic ? <span className="num">{d.dic}</span> : null],
+    [
+      'IČ DPH',
+      d.icDph ? (
+        <>
+          <span className="block text-right num">{d.icDph}</span>
+          <StavVies vies={d.vies} icDph={d.icDph} className="mt-0.5 justify-end text-right" />
+        </>
+      ) : null,
+    ],
+    ['Adresa', d.adresa ? <span className="whitespace-pre-line">{d.adresa}</span> : null],
     ['Kontaktná osoba', d.kontakt || null],
     ['E-mail', d.email ? <a href={`mailto:${d.email}`} className="underline underline-offset-2 [overflow-wrap:anywhere]">{d.email}</a> : null],
     ['Telefón', d.telefon ? <a href={`tel:${d.telefon.replace(/[^\d+]/g, '')}`} className="underline underline-offset-2 num">{d.telefon}</a> : null],

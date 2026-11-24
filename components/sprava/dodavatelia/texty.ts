@@ -54,16 +54,19 @@ export function poctyDodavatelov(zoznam: readonly Pick<Dodavatel, 'aktivny'>[]):
   return { vsetci: zoznam.length, aktivni, neaktivni: zoznam.length - aktivni }
 }
 
-/** Hľadanie v názve, IČO, kontakte, e-maile, telefóne a webe bez diakritiky (všetky slová). */
-export function zhodaDodavatela(d: Pick<Dodavatel, 'nazov' | 'ico' | 'kontakt' | 'email' | 'telefon' | 'web'>, dopyt: string): boolean {
+/** Polia, v ktorých hľadá zoznam dodávateľov. */
+type HladanyDodavatel = Pick<Dodavatel, 'nazov' | 'ico' | 'dic' | 'icDph' | 'kontakt' | 'email' | 'telefon' | 'web'>
+
+/** Hľadanie v názve, IČO, DIČ, IČ DPH, kontakte, e-maile, telefóne a webe bez diakritiky (všetky slová). */
+export function zhodaDodavatela(d: HladanyDodavatel, dopyt: string): boolean {
   const slova = norm(dopyt.trim()).split(/\s+/).filter(Boolean)
   if (slova.length === 0) return true
-  const text = norm([d.nazov, d.ico, d.kontakt, d.email, d.telefon, d.web].join(' '))
+  const text = norm([d.nazov, d.ico, d.dic, d.icDph, d.kontakt, d.email, d.telefon, d.web].join(' '))
   return slova.every((s) => text.includes(s))
 }
 
 /** Dodávatelia vo filtri stavu a hľadaní (poradie ostáva – podľa názvu zo servera). */
-export function vyberDodavatelov<T extends Pick<Dodavatel, 'nazov' | 'ico' | 'kontakt' | 'email' | 'telefon' | 'web' | 'aktivny'>>(
+export function vyberDodavatelov<T extends HladanyDodavatel & Pick<Dodavatel, 'aktivny'>>(
   zoznam: readonly T[],
   filter: FilterDodavatelov,
   dopyt: string,
