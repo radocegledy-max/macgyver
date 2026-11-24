@@ -199,3 +199,11 @@ export function textPoctuPouzivatelov(pouzivatelia: readonly { aktivny: boolean 
   const pocet = plural(pouzivatelia.length, 'používateľ', 'používatelia', 'používateľov')
   return deaktivovani > 0 ? `${pocet} · ${plural(deaktivovani, 'deaktivovaný', 'deaktivovaní', 'deaktivovaných')}` : pocet
 }
+
+/**
+ * Úprava firmy v Správe → Firmy a ponuka (kolo k9): `/sprava/firma/<id>`; pri jedinej firme stránka presmeruje na
+ * `/sprava/firma` (úprava jedinej firmy). Ponuka odtiaľto vedie na firmu, ktorá ju vystavuje.
+ */
+export function adresaFirmyVSprave(firmaId: string): string {
+  return `${trasaSpravy('firma')}/${firmaId}`
+}

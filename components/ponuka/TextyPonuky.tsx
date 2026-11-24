@@ -3,14 +3,14 @@
 import Link from 'next/link'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { oznacenieKonfiguratora, suhrnTextov, type RiadokObsahu } from '@/lib/pohlady/ponuka'
-import { trasaSpravy } from '@/lib/pohlady/sprava'
+import { adresaFirmyVSprave } from '@/lib/pohlady/sprava'
 import { useRozpocet } from '@/lib/store/react'
 import { PlatbyKonfiguratora } from './PlatbyKonfiguratora'
 import { PoznamkyKonfiguratora } from './PoznamkyKonfiguratora'
 import { TerminKonfiguratora } from './TerminKonfiguratora'
 
 /**
- * Texty ponuky (úvod, záver) z Nastavení (Správa · Firma a ponuka) – stránka ich dodá z podkladov ponuky
+ * Texty ponuky (úvod, záver) firmy zákazky (Správa · Firmy a ponuka) – stránka ich dodá z podkladov ponuky
  * (`nacitajPodkladyPonuky().texty`; odoslaná verzia zo snímky z času odoslania).
  */
 export type TextyPonuky = { uvod: string; zaver: string } | null
@@ -21,6 +21,8 @@ export type TextyPonukyProps = {
   konfiguratory: readonly RiadokObsahu[]
   /** Admin – odkaz na úpravu úvodu a záveru v Správe */
   admin: boolean
+  /** firma zákazky – úvod a záver sú pri nej (Správa → Firmy a ponuka) */
+  firmaId: string
   /** celá časť rozbalená */
   otvorene: boolean
   onPrepni: (otvorene: boolean) => void
@@ -58,7 +60,7 @@ function TextyKonfiguratora({ r, otvorene, onPrepni }: { r: RiadokObsahu; otvore
  * – pri zapnutí konfigurátora). Konfigurátory sú zbalené, aby sa časť nezaplnila; kontrola pred odoslaním ich otvorí
  * (súčet splátok).
  */
-export function TextyPonuky({ texty, konfiguratory, admin, otvorene, onPrepni, otvoreneKonfiguratory, onPrepniKonfigurator }: TextyPonukyProps) {
+export function TextyPonuky({ texty, konfiguratory, admin, firmaId, otvorene, onPrepni, otvoreneKonfiguratory, onPrepniKonfigurator }: TextyPonukyProps) {
   const uvod = texty?.uvod.trim() ?? ''
   const zaver = texty?.zaver.trim() ?? ''
   return (
@@ -82,7 +84,7 @@ export function TextyPonuky({ texty, konfiguratory, admin, otvorene, onPrepni, o
           <p className="mt-1 text-[13px] font-medium text-ink-2">
             Sú spoločné pre všetky ponuky firmy.{' '}
             {admin ? (
-              <Link href={trasaSpravy('firma')} className="inline-flex min-h-11 items-center font-bold text-accent-ink underline-offset-2 hover:underline">
+              <Link href={adresaFirmyVSprave(firmaId)} className="inline-flex min-h-11 items-center font-bold text-accent-ink underline-offset-2 hover:underline">
                 Upraviť v Správe
               </Link>
             ) : (

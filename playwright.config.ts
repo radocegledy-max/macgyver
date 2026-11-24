@@ -92,6 +92,8 @@ export default defineConfig({
           ANTHROPIC_API_KEY: '',
           AI_MOCK_SUBOR: mockAi,
           VIES_MOCK_SUBOR: mockVies,
+          // celá sada overuje desiatky čísel pod tými istými používateľmi – limit 10 za minútu by ju zastavil
+          VIES_MAX_OVERENI: '1000',
         },
       },
 })

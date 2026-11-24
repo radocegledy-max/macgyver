@@ -351,6 +351,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 hlavicka={nalezy}
                 upravy={upravy}
                 admin={admin}
+                firmaId={firma.firmaId}
                 onBrzda={opravBrzdu}
                 onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
               />
@@ -417,6 +418,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               texty={texty}
               konfiguratory={obsah.vPonuke}
               admin={admin}
+              firmaId={firma.firmaId}
               otvorene={textyOtvorene}
               onPrepni={setTextyOtvorene}
               otvoreneKonfiguratory={otvoreneTexty}

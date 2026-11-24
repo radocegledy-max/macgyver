@@ -9,7 +9,7 @@ import { pripravSpravu, type PouzivateliaTestu, type Rola } from '@/lib/data/spr
 import { db, zatvorDb } from '@/lib/db/klient'
 import { obmedzeniePokusov } from '@/lib/db/schema'
 import { overIcDph } from './akcie'
-import { MAX_OVERENI, OKNO_S, zmestiSaOverenie } from './obmedzenie'
+import { limitOvereni, MAX_OVERENI, OKNO_S, zmestiSaOverenie } from './obmedzenie'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
 
@@ -62,5 +62,12 @@ describe('overIcDph', () => {
     expect(await zmestiSaOverenie(db(), id, neskor)).toBe(true)
     for (let i = 1; i < MAX_OVERENI; i++) expect(await zmestiSaOverenie(db(), id, neskor + i)).toBe(true)
     expect(await zmestiSaOverenie(db(), id, neskor + MAX_OVERENI)).toBe(false)
+  })
+
+  it('vyšší limit (VIES_MAX_OVERENI) platí iba s mockom – so skutočnou službou vždy 10', () => {
+    expect(limitOvereni({})).toBe(10)
+    expect(limitOvereni({ VIES_MAX_OVERENI: '500' })).toBe(10)
+    expect(limitOvereni({ VIES_MAX_OVERENI: '500', VIES_MOCK_SUBOR: 'e2e/vies-mock.json' })).toBe(500)
+    expect(limitOvereni({ VIES_MAX_OVERENI: 'x', VIES_MOCK_SUBOR: 'e2e/vies-mock.json' })).toBe(10)
   })
 })

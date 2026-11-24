@@ -166,7 +166,7 @@ export type HlavickaPonukyNaUpravu = {
 /**
  * Údaje klienta a platnosť ponuky („Upraviť“ v hlavičke Ponuky; „Doplniť“ v kontrole pred odoslaním s focusom na
  * chýbajúce pole): doterajšia úprava zákazky (názov, klient, adresa, kontakty, AI pre Admina) a pod ňou dátum
- * vystavenia a platnosť (platnosť sa nastavuje v Správe · Firma a ponuka). Pri odoslanej verzii veta, že sa zmena
+ * vystavenia a platnosť (platnosť sa nastavuje pri firme v Správe · Firmy a ponuka). Pri odoslanej verzii veta, že sa zmena
  * prejaví až v novej verzii.
  */
 export function DialogKlienta({
