@@ -111,8 +111,8 @@ export function FirmaPonuky({ firmy, firmaId, vystavila, zakazkaId, verziaRiadku
   }
 
   return (
-    <div ref={koren} className={className}>
-      <VyberFirmy firmy={firmy} value={vybrana} onVyber={(id) => void zmen(id, false)} aktualnaId={firmaId} rozlozenie="riadok" rz="firma-ponuky" />
+    <div ref={koren} data-rz="firma-ponuky" className={className}>
+      <VyberFirmy firmy={firmy} value={vybrana} onVyber={(id) => void zmen(id, false)} aktualnaId={firmaId} rozlozenie="riadok" />
     </div>
   )
 }

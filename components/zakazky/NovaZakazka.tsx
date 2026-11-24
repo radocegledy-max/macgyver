@@ -166,7 +166,7 @@ function Formular({ zdrojNaZaciatku, firmy, onZrus }: { zdrojNaZaciatku: ZdrojZa
           />
           <Pole popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="napr. Ján Novák" />
           <Pole popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="napr. Hlavná 1, Bratislava" />
-          {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} popis="Ponuku vystavuje" className="md:col-span-2" />}
+          {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} className="md:col-span-2" />}
           {zdroj === 'excel' && (
             <label className="flex flex-col gap-1.5 text-sm font-semibold md:col-span-2">
               Súbor Excelu

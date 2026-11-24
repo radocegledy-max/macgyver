@@ -36,7 +36,7 @@ export type VyberFirmyProps = {
  * o tom rozhoduje volajúci. Dlhý názov firmy sa v čipe skráti (celý ostáva v prístupnom názve). Neaktívna firma
  * zákazky má doplnok „neaktívna“. Nová zákazka, úprava zákazky a riadok „Ponuku vystavuje“ na Ponuke.
  */
-export function VyberFirmy({ firmy, value, onVyber, aktualnaId, popis = 'Firma', rozlozenie = 'pod', triedaPopisu, disabled, className, rz = 'vyber-firmy' }: VyberFirmyProps) {
+export function VyberFirmy({ firmy, value, onVyber, aktualnaId, popis = 'Ponuku vystavuje', rozlozenie = 'pod', triedaPopisu, disabled, className, rz = 'vyber-firmy' }: VyberFirmyProps) {
   const name = useId()
   return (
     <fieldset className={cx('m-0 min-w-0 border-0 p-0', className)} data-rz={rz}>

@@ -86,9 +86,10 @@ export const UPOZORNENIE_NAHLADU = 'Interné upozornenie, v PDF nebude: '
 /**
  * Firemné údaje odberateľa pod jeho menom a adresou (kolo k9) – v náhľade aj v PDF rovnaký tvar ako pri dodávateľovi:
  * „IČO 12345678 · DIČ 2020000006“ a „IČ DPH SK2020000006“. Prázdne údaje sa vynechajú (fyzická osoba = žiadny riadok,
- * bez zástupných textov).
+ * bez zástupných textov). Popis a číslo sú spojené pevnou medzerou – úzky stĺpec odberateľa zalomí riadok až za „·“.
  */
 export function riadkyOdberatela(o: { ico: string; dic: string; icDph: string }): string[] {
-  const prvy = [o.ico.trim() && `IČO ${o.ico.trim()}`, o.dic.trim() && `DIČ ${o.dic.trim()}`].filter(Boolean).join(' · ')
-  return [prvy, o.icDph.trim() && `IČ DPH ${o.icDph.trim()}`].filter((r): r is string => Boolean(r))
+  const udaj = (popis: string, hodnota: string) => hodnota.trim() && `${popis.replace(/ /g, NB)}${NB}${hodnota.trim()}`
+  const prvy = [udaj('IČO', o.ico), udaj('DIČ', o.dic)].filter(Boolean).join(ODDELOVAC_UDAJOV)
+  return [prvy, udaj('IČ DPH', o.icDph)].filter((r): r is string => Boolean(r))
 }
