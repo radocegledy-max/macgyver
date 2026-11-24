@@ -11,8 +11,11 @@ import type { KodProblemu, ProblemImportu } from '@/lib/import/typy'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, fpr, mjL, pct, plural } from '@/lib/kalkulacia/format'
 import type { Cislo, Zavaznost } from '@/lib/kalkulacia/typy'
+import { nazovFirmy } from '@/lib/firmy/vstupy'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
+import { overenePre } from '@/lib/vies/normalizuj'
+import { datumOverenia } from '@/lib/vies/texty'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Karty zákaziek
@@ -51,6 +54,8 @@ export type KartaZakazky = {
   /** stav zákazky (evidencia, Koncept 2 §5) */
   stav: StavZakazky
   klient: PrehladZakazky['klient']
+  /** firma, ktorá ponuku vystavuje (kolo k9; prázdny názov = „Firma bez názvu“) */
+  firma: { id: string; nazov: string }
   verziaRiadku: number
   archivovana: boolean
   /** AI asistent pre zákazku (vypínač v úprave zákazky, iba Admin) */
@@ -89,10 +94,43 @@ export function kartaZakazky(z: PrehladZakazky, aktivnaId: string | null): Karta
     zmeneneKto: z.zmenene.kto,
     stav: z.stav,
     klient: z.klient,
+    firma: { id: z.firma.id, nazov: nazovFirmy(z.firma) },
     verziaRiadku: z.verziaRiadku,
     archivovana: z.archivovana !== null,
     aiPovolene: z.aiPovolene,
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Firemný odberateľ (kolo k9) – IČO, DIČ, IČ DPH a overenie vo VIES v údajoch zákazky a v kontrole ponuky
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Stav IČ DPH klienta: platne / neplatne overené vo VIES pre číslo v zákazke, neoverené, alebo IČ DPH chýba. */
+export type StavIcDphKlienta = 'platne' | 'neplatne' | 'neoverene' | 'chyba'
+
+/** Stav IČ DPH klienta – uložený výsledok VIES platí, iba ak patrí k číslu v zákazke (`overenePre`). */
+export function stavIcDphKlienta(k: Pick<PrehladZakazky['klient'], 'icDph' | 'vies'>): StavIcDphKlienta {
+  if (!k.icDph?.trim()) return 'chyba'
+  if (!k.vies || !overenePre(k.vies, k.icDph)) return 'neoverene'
+  return k.vies.stav
+}
+
+/** Má klient firemné údaje (IČO, DIČ alebo IČ DPH)? Fyzická osoba nie – obrazovka sa netvári ako formulár pre firmu. */
+export function maFiremneUdaje(k: Pick<PrehladZakazky['klient'], 'ico' | 'dic' | 'icDph'>): boolean {
+  return Boolean(k.ico?.trim() || k.dic?.trim() || k.icDph?.trim())
+}
+
+/**
+ * Tichý riadok overenia pod IČ DPH v údajoch zákazky: „Platné vo VIES · overené 24. 11. 2026“, „Vo VIES nie je
+ * platné · overené …“ (výstražne), „Neoverené vo VIES“; bez IČ DPH null.
+ */
+export function textOvereniaKlienta(k: Pick<PrehladZakazky['klient'], 'icDph' | 'vies'>): { text: string; ton: 'platne' | 'vystraha' | 'tichy' } | null {
+  const stav = stavIcDphKlienta(k)
+  if (stav === 'chyba') return null
+  if (stav === 'neoverene' || !k.vies) return { text: 'Neoverené vo VIES', ton: 'tichy' }
+  const kedy = datumOverenia(k.vies.kedy)
+  const datum = kedy ? ` · overené ${kedy}` : ''
+  return stav === 'platne' ? { text: `Platné vo VIES${datum}`, ton: 'platne' } : { text: `Vo VIES nie je platné${datum}`, ton: 'vystraha' }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

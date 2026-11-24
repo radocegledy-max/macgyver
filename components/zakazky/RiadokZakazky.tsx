@@ -46,6 +46,8 @@ export type RiadokZakazkyProps = {
   onHlasenie: (h: Hlasenie | null) => void
   /** archivovať (doterajšia akcia so „Vrátiť“ v hláške) */
   onArchivuj: () => void
+  /** v aplikácii je viac firiem (kolo k9) – stĺpec Firma (na mobile tichý text vedľa stavu) */
+  sFirmou?: boolean
 }
 
 /**
@@ -53,9 +55,10 @@ export type RiadokZakazkyProps = {
  * Posledná zmena, ⋯. **Celý riadok otvára zákazku** – čin je tlačidlo s názvom v prvej bunke s neviditeľnou plochou cez
  * riadok (`RIADOK_CIN`); aktivuje zákazku a otvorí ju (s ocenenými položkami Ponuka, inak krok 1). Akcie v ponuke ⋯:
  * Údaje a verzie, Zmeniť stav (dialóg s doterajšími potvrdeniami) a Archivovať. Rola Len na čítanie má v ponuke iba
- * Údaje a verzie. Pod 768 px je stav pod názvom a posledná zmena sa nezobrazuje.
+ * Údaje a verzie. Pod 768 px je stav pod názvom a posledná zmena sa nezobrazuje. Pri viacerých firmách (kolo k9) je za
+ * názvom tichý stĺpec Firma (firma, ktorá ponuku vystavuje); pod 768 px je firma tichým textom vedľa štítku stavu.
  */
-export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlasenie, onArchivuj }: RiadokZakazkyProps) {
+export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlasenie, onArchivuj, sFirmou = false }: RiadokZakazkyProps) {
   const [stav, setStav] = useState(false)
   const polozky: PolozkaPonuky[] = [
     { druh: 'odkaz', text: 'Údaje a verzie', href: TRASY.zakazka(k.id), rz: 'udaje-zakazky' },
@@ -83,8 +86,20 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
             {popisRiadkuZakazky(k)}
           </span>
         </button>
-        <StitokStavu stav={k.stav} className="mt-1.5 md:hidden" />
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 md:hidden">
+          <StitokStavu stav={k.stav} />
+          {sFirmou && (
+            <span data-rz="firma-zakazky-mobil" className="min-w-0 text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere]">
+              {k.firma.nazov}
+            </span>
+          )}
+        </span>
       </TabulkaBunka>
+      {sFirmou && (
+        <TabulkaBunka data-rz="firma-zakazky" className="hidden text-sm font-medium text-ink-2 [overflow-wrap:anywhere] md:table-cell">
+          {k.firma.nazov}
+        </TabulkaBunka>
+      )}
       <TabulkaBunka className="hidden md:table-cell">
         <StitokStavu stav={k.stav} />
       </TabulkaBunka>

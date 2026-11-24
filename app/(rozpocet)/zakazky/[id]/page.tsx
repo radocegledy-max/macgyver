@@ -4,6 +4,7 @@ import { Stranka } from '@/components/ram/Stranka'
 import { DetailZakazky } from '@/components/zakazky/DetailZakazky'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { detailZakazky } from '@/lib/data/evidencia'
+import { firmyNaVyber } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { vydanePonuky } from '@/lib/pohlady/evidencia'
 
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: 'Údaje zákazky' }
 export default async function DetailZakazkyStranka({ params }: PageProps<'/zakazky/[id]'>) {
   const pouzivatel = await vyzadujPouzivatela()
   const { id } = await params
-  const [detail, aktivny, upravy] = await Promise.all([detailZakazky(id), nacitajAktivnyRozpocetAkJe(), smieUpravovat(pouzivatel)])
+  const [detail, aktivny, upravy, firmy] = await Promise.all([detailZakazky(id), nacitajAktivnyRozpocetAkJe(), smieUpravovat(pouzivatel), firmyNaVyber()])
   if (!detail) notFound()
   return (
     <Stranka>
@@ -31,6 +32,7 @@ export default async function DetailZakazkyStranka({ params }: PageProps<'/zakaz
         aktivnaVerziaId={aktivny?.verzia.id ?? null}
         upravy={upravy}
         admin={pouzivatel.rola === 'admin'}
+        firmy={firmy.ok ? firmy.firmy : []}
       />
     </Stranka>
   )
