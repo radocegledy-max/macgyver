@@ -13,6 +13,7 @@ import {
   DOLOZKA_PRENESENIA,
   ODDELOVAC_UDAJOV,
   popisUdaja,
+  riadkyOdberatela,
   rozdelUdaje,
   textCenyMj,
   textDatumu,
@@ -178,7 +179,9 @@ function hlavickaDokladu(h: HlavickaPonuky): string {
 <div class="strany">
   <section><h2>Dodávateľ</h2><p class="meno">${esc(h.firma.nazov)}</p><p>${esc(h.firma.adresa)}</p>
     <p>IČO ${esc(h.firma.ico)} · DIČ ${esc(h.firma.dic)}</p><p>IČ DPH ${esc(h.firma.icDph)}</p></section>
-  <section><h2>Odberateľ</h2><p class="meno">${esc(h.klient)}</p><p>${esc(h.adresa)}</p></section>
+  <section><h2>Odberateľ</h2><p class="meno">${esc(h.klient)}</p><p>${esc(h.adresa)}</p>${riadkyOdberatela(h.odberatel)
+    .map((r) => `<p>${esc(r)}</p>`)
+    .join('')}</section>
   <section><h2>Ponuka</h2>
     <dl class="meta">
       <dt>Dátum vystavenia</dt><dd class="num">${esc(textDatumu(h.datum))}</dd>
