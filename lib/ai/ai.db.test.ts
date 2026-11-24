@@ -35,7 +35,19 @@ let citatel: TestovaciPouzivatel & { cookie: string }
 let zakazkaId: string
 let verziaId: string
 
-const KLIENT = { meno: 'Jozef Mrkvička', adresa: 'Hlavná 12, Bratislava', email: 'jozef.mrkvicka@example.sk', telefon: '+421 900 123 456', poznamka: '' }
+const VIES_KLIENTA = { stav: 'platne' as const, icDph: 'SK2021415926', kedy: '2026-11-24T10:00:00.000Z', nazov: 'MRKVIČKA STAVBY s. r. o.', adresa: 'Poľná 7\n821 04 Bratislava' }
+const KLIENT = {
+  meno: 'Jozef Mrkvička',
+  adresa: 'Hlavná 12, Bratislava',
+  email: 'jozef.mrkvicka@example.sk',
+  telefon: '+421 900 123 456',
+  poznamka: '',
+  // firemný odberateľ (kolo k9): IČO, DIČ, IČ DPH a výsledok VIES – modelu nejdú rovnako ako meno a kontakt
+  ico: '31415926',
+  dic: '2021415926',
+  icDph: 'SK2021415926',
+  vies: VIES_KLIENTA,
+}
 const NAZOV = 'Byt Mrkvička Hlavná'
 
 async function pouzivatel(rola: 'rozpoctar' | 'citatel') {
@@ -162,13 +174,20 @@ describe('príkaz poradcu', () => {
     expect(polozkaPodla(await stav(), 'Hydroizolácia sprchového kúta').nakupMj).toBe('18.5')
   })
 
-  it('súkromie: modelu nejde meno, adresa ani kontakty klienta, ani názov zákazky – ani keď sú v texte položky', async () => {
+  it('súkromie: modelu nejde meno, adresa, kontakty ani IČO / DIČ / IČ DPH a údaje z VIES klienta, ani názov zákazky – ani keď sú v texte položky', async () => {
     const s = await stav()
     const p = polozkaPodla(s, 'Montáž garniže')
     const zmena = await ulozDavku({
       id: crypto.randomUUID(),
       verziaRozpoctuId: verziaId,
-      operacie: [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { predmet: 'Montáž garniže u p. Mrkvička, Hlavná 12', internaPoznamka: 'volať +421 900 123 456' } }],
+      operacie: [
+        {
+          typ: 'polozka.uprav',
+          modul: 'stavba-praca',
+          id: p.id,
+          zmeny: { predmet: 'Montáž garniže u p. Mrkvička, Hlavná 12, IČO 31415926', internaPoznamka: 'volať +421 900 123 456, IČ DPH SK2021415926, MRKVIČKA STAVBY s. r. o., Poľná 7' },
+        },
+      ],
       ocakavaneVerzie: { [`polozka:${p.id}`]: s.verzieRiadkov[`polozka:${p.id}`] ?? null },
       zdroj: 'rucne',
       spatZnova: null,
@@ -178,7 +197,7 @@ describe('príkaz poradcu', () => {
     const m = mock([{ kroky: [{ nastroje: [{ nazov: 'citaj_zakazku', vstup: { modul: 'stavba-praca' } }] }, { text: 'Hotovo.' }] }])
     await prikazPoradcu('stavba-praca', 'čo chýba v module?')
     const odoslane = JSON.stringify(m.volania.map((v) => v.params))
-    for (const citlive of ['Mrkvička', 'Hlavná 12', 'Bratislava', 'jozef.mrkvicka@example.sk', '+421 900 123 456', '900 123', NAZOV]) {
+    for (const citlive of ['Mrkvička', 'MRKVIČKA', 'Hlavná 12', 'Bratislava', 'jozef.mrkvicka@example.sk', '+421 900 123 456', '900 123', NAZOV, '31415926', '2021415926', 'SK2021415926', 'Poľná 7']) {
       expect(odoslane).not.toContain(citlive)
     }
     expect(odoslane).toContain('Montáž garniže u p. [OSOBNÝ ÚDAJ]')

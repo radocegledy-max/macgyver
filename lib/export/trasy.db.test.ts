@@ -10,7 +10,7 @@ import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth
 import { SUBOR_VZORU, seedVzorovejZakazky } from '@/lib/data/jadro/seed'
 import { cookiesAplikacie, prihlasenyAko } from '@/lib/data/testy/poziadavka'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { nastavenia } from '@/lib/db/schema'
+import { firma } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { importujExcel } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
@@ -47,22 +47,22 @@ beforeEach(() => {
 })
 
 describe('podklady ponuky z databázy', () => {
-  it('bez údajov firmy zástupné texty; s údajmi z Nastavení firma a logo', async () => {
+  it('bez údajov firmy zástupné texty; s údajmi firmy zákazky firma a logo', async () => {
     const prazdne = await nacitajPodkladyPonuky()
     expect(prazdne?.hlavicka.firma).toEqual({ nazov: '[NÁZOV FIRMY]', adresa: '[ADRESA FIRMY]', ico: '[IČO]', dic: '[DIČ]', icDph: '[IČ DPH]', logo: null })
     // číslo ponuky rozpracovanej verzie je odvodené: číslo zákazky / verzia
     expect(prazdne?.hlavicka).toMatchObject({ klient: '[KLIENT]', adresa: '[ADRESA]', cisloPonuky: expect.stringMatching(/^\d{4}-\d{3,}\/1$/), zakazka: 'VZOR – s klimatizáciami', verzia: 1 })
-    const firma = {
-      firmaNazov: 'Testovacia firma s. r. o.',
-      firmaIco: '12345678',
-      firmaDic: '2020123456',
-      firmaIcDph: 'SK2020123456',
-      firmaAdresa: 'Hlavná 1, 811 01 Bratislava',
-      firmaLogo: LOGO,
-      firmaLogoTyp: 'image/png',
+    const udaje = {
+      nazov: 'Testovacia firma s. r. o.',
+      ico: '12345678',
+      dic: '2020123456',
+      icDph: 'SK2020123456',
+      adresa: 'Hlavná 1, 811 01 Bratislava',
+      logo: LOGO,
+      logoTyp: 'image/png',
     }
-    // riadok nastavení vkladá migrácia 0001; iné testy ho môžu zmazať
-    await db().insert(nastavenia).values({ id: 1, ...firma }).onConflictDoUpdate({ target: nastavenia.id, set: firma })
+    // predvolená firma (všetky zákazky ju majú po migrácii 0014)
+    await db().update(firma).set(udaje).where(eq(firma.predvolena, true))
     try {
       const p = await nacitajPodkladyPonuky()
       expect(p?.hlavicka.firma).toEqual({
@@ -75,7 +75,7 @@ describe('podklady ponuky z databázy', () => {
       })
       expect(vypocitajZakazku(p?.rozpocet ?? novyRozpocet({ sadzbaDph: '0' })).dph.zaklad).toBe('66131.21')
     } finally {
-      await db().update(nastavenia).set({ firmaNazov: '', firmaIco: '', firmaDic: '', firmaIcDph: '', firmaAdresa: '', firmaLogo: null, firmaLogoTyp: null }).where(eq(nastavenia.id, 1))
+      await db().update(firma).set({ nazov: '', ico: '', dic: '', icDph: '', adresa: '', logo: null, logoTyp: null }).where(eq(firma.predvolena, true))
     }
   })
 })

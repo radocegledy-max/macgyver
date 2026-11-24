@@ -47,7 +47,8 @@ export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
   { kluc: 'konfiguratory', nazov: 'Nastavenia konfigurátorov', skupina: 'Správa', operacia: 'konfigurator.' },
   { kluc: 'zostavy', nazov: 'Zostavy konfigurátorov', skupina: 'Správa', operacia: 'zostava.' },
   { kluc: 'definicie', nazov: 'Dlaždice a voľby konfigurátorov', skupina: 'Správa', operacia: 'definicia.' },
-  { kluc: 'nastavenia', nazov: 'Firma, ponuka a AI', skupina: 'Správa', operacia: 'nastavenia.' },
+  { kluc: 'firmy', nazov: 'Firmy a ponuka', skupina: 'Správa', operacia: 'firma.' },
+  { kluc: 'nastavenia', nazov: 'Nastavenia a AI', skupina: 'Správa', operacia: 'nastavenia.' },
   { kluc: 'pouzivatelia', nazov: 'Používatelia', skupina: 'Používatelia', operacia: 'pouzivatel.' },
   { kluc: 'naplnenie', nazov: 'Naplnenie Správy zo vzoru', skupina: 'Systém', operacia: 'sprava.' },
   { kluc: 'seed', nazov: 'Vzorová zákazka z Excelu', skupina: 'Systém', operacia: 'seed' },
@@ -131,6 +132,16 @@ const OPERACIE: Record<string, string> = {
   'zostava.zmaz': 'Zmazaná zostava',
   'definicia.uloz': 'Upravené dlaždice a voľby',
   'definicia.zoZakazky': 'Uložené do Správy zo zákazky',
+  'firma.zaloz': 'Nová firma',
+  'firma.udaje': 'Údaje firmy',
+  'firma.ponuka': 'Texty ponuky firmy',
+  'firma.logo': 'Logo firmy',
+  'firma.kopia': 'Kópia firmy',
+  'firma.predvolena': 'Predvolená firma',
+  'firma.deaktivuj': 'Deaktivovaná firma',
+  'firma.aktivuj': 'Aktivovaná firma',
+  'firma.zmaz': 'Zmazaná firma',
+  'firma.migracia': 'Firma z doterajších Nastavení',
   'nastavenia.firma': 'Údaje firmy',
   'nastavenia.logo': 'Logo firmy',
   'nastavenia.rozpocty': 'Nastavenia rozpočtov',
@@ -156,6 +167,7 @@ const ENTITY: Record<string, string> = {
   katalog_polozka: 'položka cenníka',
   katalog_cena: 'cena v cenníku',
   dodavatel: 'dodávateľ',
+  firma: 'firma',
   merna_jednotka: 'merná jednotka',
   sablona_sekcie: 'sekcia konfigurátora',
   sablona_miestnosti: 'miestnosť',
@@ -172,6 +184,7 @@ const ENTITY: Record<string, string> = {
 export function popisOperacie(z: Pick<ZaznamHistorie, 'operacia' | 'entita' | 'pole' | 'stara' | 'nova'>): string {
   if (z.operacia === 'zakazka.uprav') {
     if (z.entita === 'zakazka_klient') return 'Upravené údaje klienta'
+    if (z.pole === 'firmaId') return 'Zmenená firma, ktorá vystavuje ponuku'
     if (z.pole === 'stav') return 'Zmenený stav zákazky'
     if (z.pole === 'nazov') return 'Premenovaná zákazka'
   }
@@ -208,6 +221,13 @@ const POLIA_SPRAVY: Record<string, string> = {
   modulKod: 'Konfigurátor',
   cena: 'Cena',
   ico: 'IČO',
+  dic: 'DIČ',
+  icDph: 'IČ DPH',
+  adresa: 'Adresa',
+  vies: 'Overenie vo VIES',
+  logo: 'Logo',
+  predvolena: 'Predvolená',
+  firmaId: 'Firma',
   kontakt: 'Kontakt',
   email: 'E-mail',
   telefon: 'Telefón',
@@ -273,7 +293,7 @@ const CASTI_DEFINICIE: Record<string, string> = {
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
 export function popisPola(entita: string, pole: string): string {
   if (entita === 'konfigurator_definicia') return CASTI_DEFINICIE[pole.split(':')[0] as string] ?? 'Časť definície'
-  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov') return nazovPola(pole)
+  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov' && pole !== 'firmaId') return nazovPola(pole)
   return POLIA_SPRAVY[pole] ?? nazovPola(pole)
 }
 
@@ -326,7 +346,17 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
     const u = Object.entries(x as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined)
     return u.length ? skrat(u.map(([k, v]) => `${POLIA_UDAJOV[k] ?? k}: ${String(v)}`).join(', ')) : '—'
   }
-  if (pole === 'firmaLogo' && typeof x === 'object') {
+  if (pole === 'vies' && typeof x === 'object' && !Array.isArray(x)) {
+    const v = x as { stav?: unknown; kedy?: unknown; nazov?: unknown }
+    const kedy = typeof v.kedy === 'string' ? formatujCas(v.kedy) : ''
+    const stav = v.stav === 'platne' ? 'platné' : v.stav === 'neplatne' ? 'neplatné' : 'overené'
+    return skrat([stav, typeof v.nazov === 'string' && v.nazov ? v.nazov : null, kedy || null].filter(Boolean).join(' · '))
+  }
+  if (pole === 'firmaId' && typeof x === 'object' && !Array.isArray(x)) {
+    const n = (x as { nazov?: unknown }).nazov
+    return typeof n === 'string' && n.trim() ? skrat(n) : 'firma bez názvu'
+  }
+  if ((pole === 'firmaLogo' || (pole === 'logo' && entita === 'firma')) && typeof x === 'object') {
     const typ = (x as { typ?: unknown }).typ
     return typeof typ === 'string' ? `logo (${typ.replace(/^image\//, '').toUpperCase()})` : 'logo'
   }

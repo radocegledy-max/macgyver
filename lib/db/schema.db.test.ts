@@ -50,6 +50,7 @@ describe('migrácie', () => {
       'cislovanie_zakazok',
       'dodavatel',
       'dvojfaktor',
+      'firma',
       'katalog_cena',
       'katalog_polozka',
       'konfigurator_definicia',

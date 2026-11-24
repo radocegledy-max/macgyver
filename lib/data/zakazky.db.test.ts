@@ -1,8 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth/testy/pomocky'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, polozka, zakazka } from '@/lib/db/schema'
+import { auditLog, firma, polozka, zakazka } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { nacitajShell } from '@/lib/pohlady/shell'
@@ -203,7 +203,65 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
       adresa: 'Hlavná 1, Bratislava',
       email: null,
       telefon: '+421 900 000 000',
+      ico: null,
+      dic: null,
+      icDph: null,
+      vies: null,
     })
+  })
+
+  it('firemný odberateľ: IČO, DIČ, IČ DPH a výsledok VIES; zmena IČ DPH výsledok zruší; audit bez hodnôt', async () => {
+    const z = (await zoznamZakaziek()).find((x) => x.nazov.startsWith('Byt Ružinov'))
+    if (!z) throw new Error('zákazka')
+    const vies = { stav: 'platne' as const, icDph: 'SK2020000006', kedy: '2026-11-24T10:00:00.000Z', nazov: 'ODBERATEĽ VZOR a. s.', adresa: 'Testovacia 5\n040 01 Košice' }
+    expect(await upravZakazku(z.id, { klient: { ico: '12 345 678', dic: '2020000006', icDph: 'sk 2020000006', vies } })).toMatchObject({ ok: true })
+    let k = (await zoznamZakaziek()).find((x) => x.id === z.id)?.klient
+    expect(k).toMatchObject({ ico: '12345678', dic: '2020000006', icDph: 'SK2020000006', vies })
+    // výsledok pre iné číslo sa neuloží; zmena čísla bez nového výsledku ten starý zruší
+    expect(await upravZakazku(z.id, { klient: { vies: { ...vies, icDph: 'SK2020000001' } } })).toMatchObject({ ok: true })
+    expect((await zoznamZakaziek()).find((x) => x.id === z.id)?.klient.vies).toBeNull()
+    expect(await upravZakazku(z.id, { klient: { vies } })).toMatchObject({ ok: true })
+    expect(await upravZakazku(z.id, { klient: { icDph: 'SK2020000002' } })).toMatchObject({ ok: true })
+    k = (await zoznamZakaziek()).find((x) => x.id === z.id)?.klient
+    expect(k).toMatchObject({ icDph: 'SK2020000002', vies: null })
+    expect(await upravZakazku(z.id, { klient: { ico: '12' } })).toMatchObject({ ok: false, dovod: 'neplatne', sprava: expect.stringContaining('IČO') })
+    expect(await upravZakazku(z.id, { klient: { icDph: 'abc' } })).toMatchObject({ ok: false, dovod: 'neplatne' })
+    const audit = await db()
+      .select({ pole: auditLog.pole, stara: auditLog.staraHodnota, nova: auditLog.novaHodnota })
+      .from(auditLog)
+      .where(and(eq(auditLog.zakazkaId, z.id), eq(auditLog.entita, 'zakazka_klient')))
+    expect(audit.some((a) => a.pole === 'icDph')).toBe(true)
+    expect(audit.every((a) => a.stara === null && a.nova === null)).toBe(true)
+    expect(JSON.stringify(audit)).not.toMatch(/2020000006|ODBERATEĽ/)
+  })
+
+  it('firma, ktorá ponuku vystavuje: predvolená pri založení, výber v dialógu, zmena v zákazke; neaktívnu nová zákazka nedostane', async () => {
+    const [predvolena] = await db().select().from(firma).where(eq(firma.predvolena, true))
+    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', poradie: 1 }).returning()
+    const [stara] = await db().insert(firma).values({ nazov: 'Stará firma', aktivna: false, poradie: 2 }).returning()
+    const bez = await zalozZakazku({ nazov: 'Firma – bez výberu' })
+    const s = await zalozZakazku({ nazov: 'Firma – druhá', firmaId: druha!.id })
+    if (!bez.ok || !s.ok) throw new Error('založenie')
+    const zoznam = await zoznamZakaziek()
+    expect(zoznam.find((x) => x.id === bez.zakazkaId)?.firma).toEqual({ id: predvolena!.id, nazov: 'Firma bez názvu' })
+    expect(zoznam.find((x) => x.id === s.zakazkaId)?.firma).toEqual({ id: druha!.id, nazov: 'Druhá firma s. r. o.' })
+    expect(await zalozZakazku({ nazov: 'Firma – neaktívna', firmaId: stara!.id })).toMatchObject({ ok: false, dovod: 'neplatne', sprava: expect.stringContaining('neaktívna') })
+    expect(await zalozZakazku({ nazov: 'Firma – neexistuje', firmaId: crypto.randomUUID() })).toMatchObject({ ok: false, dovod: 'neexistuje' })
+
+    const z = zoznam.find((x) => x.id === s.zakazkaId)!
+    const u = await upravZakazku(z.id, { firmaId: predvolena!.id }, z.verziaRiadku)
+    expect(u).toMatchObject({ ok: true, firmaId: predvolena!.id, verziaRiadku: z.verziaRiadku + 1 })
+    expect(await upravZakazku(z.id, { firmaId: stara!.id })).toMatchObject({ ok: false, dovod: 'neplatne' })
+    // zákazka s neaktívnou firmou si ju nechá (zmena iných údajov ju nepýta)
+    await db().update(zakazka).set({ firmaId: stara!.id }).where(eq(zakazka.id, z.id))
+    expect(await upravZakazku(z.id, { firmaId: stara!.id, nazov: 'Firma – druhá (stará)' })).toMatchObject({ ok: true })
+    const audit = await db()
+      .select({ stara: auditLog.staraHodnota, nova: auditLog.novaHodnota })
+      .from(auditLog)
+      .where(and(eq(auditLog.zakazkaId, z.id), eq(auditLog.pole, 'firmaId')))
+    expect(audit).toEqual([{ stara: { id: druha!.id, nazov: 'Druhá firma s. r. o.' }, nova: { id: predvolena!.id, nazov: '' } }])
+    await db().delete(zakazka).where(inArray(zakazka.id, [bez.zakazkaId, s.zakazkaId]))
+    await db().delete(firma).where(inArray(firma.id, [druha!.id, stara!.id]))
   })
 
   it('archivácia: zákazka zmizne z prehľadu, aktívnou sa stane iná; obnovenie ju vráti', async () => {

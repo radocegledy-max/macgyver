@@ -1,7 +1,7 @@
 /**
  * Ponuka pre klienta konkrétnej verzie (vydané ponuky – PDF odoslanej verzie z detailu zákazky alebo obrazovky
  * Ponuka) – iba server. Ako `lib/klient/server.ts` pre aktívnu verziu: odoslaná verzia so snímkou má hlavičku a texty
- * z času odoslania (údaje firmy, logo, klient, platnosť, úvod, záver), inak aktuálne z Nastavení a klienta zákazky;
+ * z času odoslania (údaje firmy, logo, klient, platnosť, úvod, záver), inak aktuálne z firmy a klienta zákazky;
  * číslo ponuky a dátum vystavenia (odoslaná verzia = deň odoslania). Výsledok je iba objekt pre klienta
  * (`PonukaPreKlienta`) – interný rozpočet odtiaľto neodchádza.
  *
@@ -25,14 +25,30 @@ export async function nacitajPodkladyVerzie(verziaId: string): Promise<PodkladyP
   if (!nacitana) return null
   const { verzia, rozpocet } = nacitana
   const [z] = await db()
-    .select({ cislo: zakazka.cislo, nazov: zakazka.nazov, klient: zakazkaKlient.meno, adresa: zakazkaKlient.adresa })
+    .select({
+      cislo: zakazka.cislo,
+      nazov: zakazka.nazov,
+      firmaId: zakazka.firmaId,
+      klient: zakazkaKlient.meno,
+      adresa: zakazkaKlient.adresa,
+      ico: zakazkaKlient.ico,
+      dic: zakazkaKlient.dic,
+      icDph: zakazkaKlient.icDph,
+    })
     .from(zakazka)
     .leftJoin(zakazkaKlient, eq(zakazkaKlient.zakazkaId, zakazka.id))
     .where(eq(zakazka.id, verzia.zakazkaId))
   if (!z) return null
   const { hlavicka, texty, zoSnimky } = await hlavickaPonukyVerzie({
     verzia,
-    zakazka: { cislo: z.cislo, nazov: z.nazov, klient: z.klient || null, adresa: z.adresa || null },
+    zakazka: {
+      cislo: z.cislo,
+      nazov: z.nazov,
+      klient: z.klient || null,
+      adresa: z.adresa || null,
+      firmaId: z.firmaId,
+      odberatel: { ico: z.ico ?? '', dic: z.dic ?? '', icDph: z.icDph ?? '' },
+    },
   })
   return {
     rozpocet,

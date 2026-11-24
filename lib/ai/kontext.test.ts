@@ -36,6 +36,9 @@ describe('kontext pre model a súkromie', () => {
     )
     expect(c).not.toContain('Ing.')
     expect(citliveRetazce({})).toEqual([])
+    // firemný odberateľ (kolo k9): IČO, DIČ, IČ DPH (aj bez predpony) a čo vrátil VIES
+    const f = citliveRetazce({ ico: '31415926', dic: '2021415926', icDph: 'SK2021415926', viesNazov: 'MRKVIČKA STAVBY s. r. o.', viesAdresa: 'Poľná 7\n821 04 Bratislava' })
+    expect(f).toEqual(expect.arrayContaining(['31415926', '2021415926', 'SK2021415926', 'MRKVIČKA STAVBY s. r. o.', 'Poľná 7', '821 04 Bratislava']))
   })
 
   it('maskovanie požiadavky: texty aj vnorené výsledky nástrojov; base64 dáta dokumentu ostávajú', () => {

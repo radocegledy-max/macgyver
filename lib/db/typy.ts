@@ -9,6 +9,9 @@ import type * as s from './schema/index.ts'
 export type PouzivatelRiadok = typeof s.pouzivatel.$inferSelect
 export type RelaciaRiadok = typeof s.relacia.$inferSelect
 
+export type FirmaRiadok = typeof s.firma.$inferSelect
+export type NovaFirmaRiadok = typeof s.firma.$inferInsert
+
 export type ZakazkaRiadok = typeof s.zakazka.$inferSelect
 export type NovaZakazkaRiadok = typeof s.zakazka.$inferInsert
 export type ZakazkaKlientRiadok = typeof s.zakazkaKlient.$inferSelect

@@ -38,7 +38,8 @@ const ZAKAZKA: PrehladZakazky = {
   cislo: '2026-001',
   nazov: 'VZOR – s klimatizáciami',
   stav: 'rozpracovane',
-  klient: { meno: null, adresa: null, email: null, telefon: null },
+  klient: { meno: null, adresa: null, email: null, telefon: null, ico: null, dic: null, icDph: null, vies: null },
+  firma: { id: 'f1', nazov: 'Firma s. r. o.' },
   verzia: { id: 'v1', cislo: 1, stav: 'rozpracovana', uzamknuta: false },
   pocetVerzii: 1,
   sumy: { naklad: '55472.01', bezDph: '66131.21', dph: '15210.18', sDph: '81341.39', zisk: '10659.20', pocetModulov: 18, pocetSUpozornenim: 4 },
@@ -76,7 +77,7 @@ describe('karty zákaziek (Main:270–282, R34)', () => {
     const k = kartaZakazky(
       {
         ...ZAKAZKA,
-        klient: { meno: 'Ján Novák', adresa: 'Hlavná 1', email: null, telefon: null },
+        klient: { ...ZAKAZKA.klient, meno: 'Ján Novák', adresa: 'Hlavná 1' },
         sumy: { ...(ZAKAZKA.sumy as NonNullable<PrehladZakazky['sumy']>), pocetSUpozornenim: 0 },
         verzia: { id: 'v2', cislo: 2, stav: 'odoslana', uzamknuta: true },
         archivovana: '2026-11-12T10:00:00Z',

@@ -3,6 +3,7 @@ import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex
 import { pouzivatel } from './auth.ts'
 import { zdrojCeny } from './enumy.ts'
 import { bytea, casovaPeciatka, cenaMj, mnozstvo, podiel, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+import type { ViesJson } from './firma.ts'
 import { zakazka } from './zakazka.ts'
 
 /**
@@ -15,6 +16,11 @@ export const dodavatel = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     nazov: text('nazov').notNull(),
     ico: textPrazdny('ico'),
+    /** DIČ, IČ DPH a adresa (migrácia 0014); `vies` = posledné overenie IČ DPH (zmena IČ DPH ho zruší). */
+    dic: textPrazdny('dic'),
+    icDph: textPrazdny('ic_dph'),
+    adresa: textPrazdny('adresa'),
+    vies: jsonb('vies').$type<ViesJson>(),
     kontakt: textPrazdny('kontakt'),
     email: textPrazdny('email'),
     telefon: textPrazdny('telefon'),

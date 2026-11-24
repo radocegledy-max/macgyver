@@ -11,10 +11,10 @@
 import type { Cislo, Skupina } from '@/lib/kalkulacia'
 import type { PoleUdaja } from '@/lib/konfigurator/udaje'
 
-/** Logo firmy z Nastavení (obrázok ako base64, do stránky ide ako `data:` URI – bez sieťových požiadaviek). */
+/** Logo firmy zákazky (obrázok ako base64, do stránky ide ako `data:` URI – bez sieťových požiadaviek). */
 export type LogoFirmy = { typ: string; base64: string }
 
-/** Údaje firmy z Nastavení; chýbajúci údaj = zástupný text (`[IČO]` …). */
+/** Údaje firmy, ktorá ponuku vystavuje (firma zákazky); chýbajúci údaj = zástupný text (`[IČO]` …). */
 export type FirmaPreKlienta = {
   nazov: string
   adresa: string
@@ -25,10 +25,14 @@ export type FirmaPreKlienta = {
   logo: LogoFirmy | null
 }
 
+/** IČO, DIČ a IČ DPH firemného odberateľa (kolo k9); prázdne = nevypíše sa (fyzická osoba – bez zástupného textu). */
+export type OdberatelPonuky = { ico: string; dic: string; icDph: string }
+
 export type HlavickaPonuky = {
   firma: FirmaPreKlienta
   klient: string
   adresa: string
+  odberatel: OdberatelPonuky
   cisloPonuky: string
   /** dátum vystavenia „YYYY-MM-DD“ (Europe/Bratislava); odoslaná verzia = deň odoslania */
   datum: string

@@ -1,6 +1,6 @@
 /**
  * Dodávatelia v databáze: zoznam s počtom položiek cenníka, detail s položkami, založenie, úprava (aj predvolený
- * rabat z cenníkovej ceny), deaktivácia a zmazanie (iba dodávateľ bez položiek cenníka). Názov je jedinečný bez
+ * rabat z cenníkovej ceny, DIČ, IČ DPH, adresa a výsledok VIES – kolo k9), deaktivácia a zmazanie (iba dodávateľ bez položiek cenníka). Názov je jedinečný bez
  * ohľadu na veľkosť písmen. Bez kontroly oprávnení (lib/sprava/akcie.ts); AuditLog: entita `dodavatel`.
  */
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
@@ -10,6 +10,8 @@ import { dodavatel, katalogPolozka } from '@/lib/db/schema'
 import type { Cislo } from '@/lib/kalkulacia'
 import type { DetailDodavatela, Dodavatel } from '@/lib/sprava/typy'
 import type { VstupDodavatela, VstupFiltraDodavatelov } from '@/lib/sprava/vstupy'
+import type { ViesJson } from '@/lib/vies/typy'
+import { viesPreIcDph } from '@/lib/vies/vstupy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
 import { doStlpca } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
@@ -17,8 +19,8 @@ import type { KontextZapisu } from './cennik'
 import { kanon, menaPouzivatelov, overVerziu, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
 type RiadokDodavatela = typeof dodavatel.$inferSelect
-const POLIA = ['nazov', 'ico', 'kontakt', 'email', 'telefon', 'web', 'poznamka', 'predvolenyRabat'] as const
-const TEXTOVE = ['nazov', 'ico', 'kontakt', 'email', 'telefon', 'web', 'poznamka'] as const
+const POLIA = ['nazov', 'ico', 'dic', 'icDph', 'adresa', 'kontakt', 'email', 'telefon', 'web', 'poznamka', 'predvolenyRabat'] as const
+const TEXTOVE = ['nazov', 'ico', 'dic', 'icDph', 'adresa', 'kontakt', 'email', 'telefon', 'web', 'poznamka'] as const
 
 export type UdajeDodavatela = Required<{ [K in (typeof TEXTOVE)[number]]: string }> & { predvolenyRabat: Cislo | null }
 
@@ -44,6 +46,10 @@ async function zostav(tx: DbAleboTransakcia, riadky: RiadokDodavatela[]): Promis
     id: r.id,
     nazov: r.nazov,
     ico: r.ico,
+    dic: r.dic,
+    icDph: r.icDph,
+    adresa: r.adresa,
+    vies: r.vies ?? null,
     kontakt: r.kontakt,
     email: r.email,
     telefon: r.telefon,
@@ -92,22 +98,39 @@ async function overNazov(tx: DbAleboTransakcia, nazov: string, okrem?: string): 
   if (x) throw new ChybaDat('konflikt', `Dodávateľ „${nazov}“ už existuje.`, { pole: 'nazov', konflikt: 'duplicita' })
 }
 
-export async function zalozDodavatelaDb(tx: DbAleboTransakcia, v: Omit<Required<VstupDodavatela>, 'predvolenyRabat'> & { predvolenyRabat?: Cislo | null }, k: KontextZapisu): Promise<string> {
+export async function zalozDodavatelaDb(
+  tx: DbAleboTransakcia,
+  v: Omit<Required<VstupDodavatela>, 'predvolenyRabat' | 'vies' | 'dic' | 'icDph' | 'adresa'> & {
+    dic?: string
+    icDph?: string
+    adresa?: string
+    predvolenyRabat?: Cislo | null
+    vies?: ViesJson | null
+  },
+  k: KontextZapisu,
+): Promise<string> {
   await overNazov(tx, v.nazov)
-  const hodnoty: UdajeDodavatela = { ...(Object.fromEntries(TEXTOVE.map((p) => [p, v[p]])) as Omit<UdajeDodavatela, 'predvolenyRabat'>), predvolenyRabat: v.predvolenyRabat ?? null }
+  const hodnoty: UdajeDodavatela = {
+    ...(Object.fromEntries(TEXTOVE.map((p) => [p, v[p] ?? ''])) as Omit<UdajeDodavatela, 'predvolenyRabat'>),
+    predvolenyRabat: v.predvolenyRabat ?? null,
+  }
+  const vies = viesPreIcDph(v.vies ?? null, hodnoty.icDph)
   const [r] = await tx
     .insert(dodavatel)
-    .values({ ...hodnoty, predvolenyRabat: rabatDoStlpca(hodnoty.predvolenyRabat), zmenilId: k.ktoId })
+    .values({ ...hodnoty, vies, predvolenyRabat: rabatDoStlpca(hodnoty.predvolenyRabat), zmenilId: k.ktoId })
     .returning({ id: dodavatel.id })
-  await zapisAudit(tx, [zaznamSpravy(k, 'dodavatel', r!.id, null, null, hodnoty)])
+  await zapisAudit(tx, [zaznamSpravy(k, 'dodavatel', r!.id, null, null, { ...hodnoty, ...(vies ? { vies } : {}) })])
   return r!.id
 }
 
-/** Úprava údajov dodávateľa (iba zmenené polia, audit stará → nová). Vráti novú verziu riadku. */
+/**
+ * Úprava údajov dodávateľa (iba zmenené polia, audit stará → nová). Zmena IČ DPH zruší uložený výsledok VIES, ak
+ * neprišiel výsledok pre nové číslo. Vráti novú verziu riadku.
+ */
 export async function upravDodavatelaDb(
   tx: DbAleboTransakcia,
   id: string,
-  zmeny: Partial<UdajeDodavatela>,
+  zmeny: Partial<UdajeDodavatela> & { vies?: ViesJson | null },
   k: KontextZapisu,
   ocakavanaVerzia?: number,
 ): Promise<number> {
@@ -122,10 +145,17 @@ export async function upravDodavatelaDb(
     ;(nove as Record<string, unknown>)[pole] = h
     audit.push(zaznamSpravy(k, 'dodavatel', id, pole, hodnota(r, pole), h))
   }
+  const icDph = nove.icDph ?? r.icDph
+  const poslane = viesPreIcDph(zmeny.vies, icDph)
+  const vies = poslane !== undefined ? poslane : viesPreIcDph(r.vies ?? null, icDph)
+  const zmenaVies = !rovnakeHodnoty(vies, r.vies ?? null)
+  if (zmenaVies) audit.push(zaznamSpravy(k, 'dodavatel', id, 'vies', r.vies ?? null, vies))
   if (audit.length === 0) return r.verziaRiadku
   if (nove.nazov !== undefined) await overNazov(tx, nove.nazov, id)
   const zapis = nove.predvolenyRabat === undefined ? nove : { ...nove, predvolenyRabat: rabatDoStlpca(nove.predvolenyRabat) }
-  const [u] = await tx.update(dodavatel).set({ ...zapis, zmenilId: k.ktoId }).where(eq(dodavatel.id, id)).returning({ verziaRiadku: dodavatel.verziaRiadku })
+  const [u] = await tx
+    .update(dodavatel)
+    .set({ ...zapis, ...(zmenaVies ? { vies } : {}), zmenilId: k.ktoId }).where(eq(dodavatel.id, id)).returning({ verziaRiadku: dodavatel.verziaRiadku })
   await zapisAudit(tx, audit)
   return u!.verziaRiadku
 }

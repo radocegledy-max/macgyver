@@ -6,12 +6,16 @@ import { bytea, podiel, sadzbaDph, sledovanieZmienBezOdkazu, textPrazdny } from 
 
 /**
  * Nastavenia aplikácie – vždy presne jeden riadok (`id = 1`, vloží ho migrácia 0001).
- * Údaje firmy idú do PDF ponuky; prázdne pole = v PDF ostane zástupný text (`[IČO]` …).
+ *
+ * Stĺpce `firma_*` a `ponuka_*` sú **zastarané, zmazať v ďalšom kole**: od migrácie 0014 sú údaje firmy, logo a texty
+ * ponuky v tabuľke `firma` (migrácia z nich založila prvú, predvolenú firmu). Aplikácia ich už nečíta ani nemení;
+ * ostávajú iba kvôli návratu na predošlé vydanie, ktoré ich číta.
  */
 export const nastavenia = pgTable(
   'nastavenia',
   {
     id: smallint('id').primaryKey().default(1),
+    /** zastarané (migrácia 0014 → `firma`), zmazať v ďalšom kole */
     firmaNazov: textPrazdny('firma_nazov'),
     firmaIco: textPrazdny('firma_ico'),
     firmaDic: textPrazdny('firma_dic'),
@@ -30,10 +34,10 @@ export const nastavenia = pgTable(
     aiDennyLimitTokenov: bigint('ai_denny_limit_tokenov', { mode: 'number' }).default(1_000_000),
     /** Denný limit nákladov na používateľa v USD; `null` = bez limitu. */
     aiDennyLimitNakladovUsd: numeric('ai_denny_limit_nakladov_usd', { precision: 12, scale: 4 }).default('5'),
-    /** Texty ponuky pre klienta (PDF, obrazovka Ponuka): úvod nad položkami, záver pod nimi. */
+    /** zastarané (migrácia 0014 → `firma`), zmazať v ďalšom kole – texty ponuky: úvod nad položkami, záver pod nimi. */
     ponukaUvod: textPrazdny('ponuka_uvod'),
     ponukaZaver: textPrazdny('ponuka_zaver'),
-    /** Platnosť ponuky v dňoch od vydania. */
+    /** zastarané (migrácia 0014 → `firma`), zmazať v ďalšom kole – platnosť ponuky v dňoch od vydania. */
     ponukaPlatnostDni: integer('ponuka_platnost_dni').notNull().default(30),
     /** Cena cenníka staršia než toľko mesiacov sa v konfigurátore označí „stará cena“; `null` = bez upozornenia. */
     staraCenaMesiacov: integer('stara_cena_mesiacov'),

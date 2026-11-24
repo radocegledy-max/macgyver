@@ -76,16 +76,16 @@ export async function nastavSplatky(zakazkaId: string, kod: string, platby: read
 }
 
 /**
- * Všetky údaje firmy a logo v Nastaveniach (inak ich kontrola pred odoslaním hlási) – test po sebe volá
+ * Všetky údaje predvolenej firmy a logo (inak ich kontrola pred odoslaním hlási) – test po sebe volá
  * `obnovNastavenia` (e2e/priprava/databaza.ts).
  */
 export async function nastavUdajeFirmy(logo: Buffer): Promise<void> {
   await sDatabazou(async (databaza) => {
     await databaza.execute(sql`
-      update nastavenia set firma_nazov = 'Firma E2E s. r. o.', firma_adresa = 'Skúšobná 1, 811 01 Bratislava',
-        firma_ico = '12345678', firma_dic = '2023456789', firma_ic_dph = 'SK2023456789',
-        firma_logo = ${logo}, firma_logo_typ = 'image/png'
-      where id = 1`)
+      update firma set nazov = 'Firma E2E s. r. o.', adresa = 'Skúšobná 1, 811 01 Bratislava',
+        ico = '12345678', dic = '2023456789', ic_dph = 'SK2023456789',
+        logo = ${logo}, logo_typ = 'image/png'
+      where predvolena`)
   })
 }
 

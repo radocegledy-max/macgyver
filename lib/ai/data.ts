@@ -162,12 +162,28 @@ export async function citliveUdajeZakazky(db: DbAleboTransakcia, zakazkaId: stri
       email: zakazkaKlient.email,
       telefon: zakazkaKlient.telefon,
       poznamka: zakazkaKlient.poznamka,
+      ico: zakazkaKlient.ico,
+      dic: zakazkaKlient.dic,
+      icDph: zakazkaKlient.icDph,
+      vies: zakazkaKlient.vies,
     })
     .from(zakazka)
     .leftJoin(zakazkaKlient, eq(zakazkaKlient.zakazkaId, zakazka.id))
     .where(eq(zakazka.id, zakazkaId))
   return r
-    ? { nazovZakazky: r.nazov, meno: r.meno, adresa: r.adresa, email: r.email, telefon: r.telefon, poznamkaKlienta: r.poznamka }
+    ? {
+        nazovZakazky: r.nazov,
+        meno: r.meno,
+        adresa: r.adresa,
+        email: r.email,
+        telefon: r.telefon,
+        poznamkaKlienta: r.poznamka,
+        ico: r.ico,
+        dic: r.dic,
+        icDph: r.icDph,
+        viesNazov: r.vies?.nazov ?? null,
+        viesAdresa: r.vies?.adresa ?? null,
+      }
     : {}
 }
 

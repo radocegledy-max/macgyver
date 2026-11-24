@@ -3,20 +3,21 @@
  * a texty ponuky, klient, číslo ponuky (uložené pri odoslaní, inak `<číslo zákazky>/<verzia>`) a dátum vystavenia.
  * Z nich `zostav.ts` urobí objekt bez nákupných údajov.
  *
- * Hlavička a texty: rozpracovaná verzia (a verzia odoslaná pred zavedením snímok) berie aktuálne Nastavenia a klienta
- * zákazky; uzamknutá verzia so snímkou (migrácia 0009) presne to, čo klient dostal pri odoslaní – údaje firmy, logo,
- * názov zákazky, klienta, platnosť aj texty zo snímky (`lib/data/jadro/snimka-ponuky.ts`).
+ * Hlavička a texty: rozpracovaná verzia (a verzia odoslaná pred zavedením snímok) berie aktuálnu firmu zákazky
+ * (`zakazka.firma_id`, kolo k9 – údaje, logo, texty a platnosť) a klienta zákazky; uzamknutá verzia so snímkou
+ * (migrácia 0009) presne to, čo klient dostal pri odoslaní – údaje firmy, logo, názov zákazky, klienta, platnosť aj
+ * texty zo snímky (`lib/data/jadro/snimka-ponuky.ts`).
  *
  * Volajúci (route handler, server action) musí najprv overiť prihlásenie – tu sa už iba číta.
  * Interný `Rozpocet` odtiaľto nikdy neodchádza ku klientovi: vracia sa iba `PonukaPreKlienta`.
  */
 import { eq } from 'drizzle-orm'
-import { logoPonukyDb, nastaveniaPonukyDb, snimkaZJson } from '@/lib/data/jadro/snimka-ponuky'
+import { firmaPonukyDb, logoPonukyDb, snimkaZJson } from '@/lib/data/jadro/snimka-ponuky'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { db } from '@/lib/db/klient'
-import { verziaRozpoctu } from '@/lib/db/schema'
+import { verziaRozpoctu, zakazka as zakazkaT, zakazkaKlient } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import type { HlavickaPonuky, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
+import type { HlavickaPonuky, OdberatelPonuky, PonukaPreKlienta, TextyPonukyPreKlienta } from './typy'
 import {
   cisloPonukyZakazky,
   dnesVBratislave,
@@ -36,20 +37,34 @@ export type PodkladyPonuky = VstupPonuky & {
   zoSnimky: boolean
 }
 
-/** Údaje firmy a texty ponuky z Nastavení (logo ako base64) – aktuálne, pre rozpracovanú verziu a kontrolu hlavičky. */
-export async function nastaveniaPonuky(): Promise<{ firma: VstupHlavicky['firma']; texty: TextyPonukyPreKlienta; platnostDni: number }> {
-  const n = await nastaveniaPonukyDb(db())
+/**
+ * Údaje firmy a texty ponuky firmy (logo ako base64) – aktuálne, pre rozpracovanú verziu a kontrolu hlavičky. `firmaId`
+ * = firma zákazky.
+ */
+export async function firmaPonuky(firmaId: string): Promise<{ id: string; firma: VstupHlavicky['firma']; texty: TextyPonukyPreKlienta; platnostDni: number }> {
+  const f = await firmaPonukyDb(db(), firmaId)
   return {
-    firma: { ...n.firma, logo: n.logo ? { typ: n.logo.typ, base64: n.logo.data.toString('base64') } : null },
-    texty: n.texty,
-    platnostDni: n.platnostDni,
+    id: f.id,
+    firma: { ...f.firma, logo: f.logo ? { typ: f.logo.typ, base64: f.logo.data.toString('base64') } : null },
+    texty: f.texty,
+    platnostDni: f.platnostDni,
   }
+}
+
+/** Firma zákazky a IČO / DIČ / IČ DPH klienta (firemný odberateľ) – nie sú v `AktivnyRozpocet` (AI ich nedostane). */
+export async function firmaAOdberatelZakazky(zakazkaId: string): Promise<{ firmaId: string; odberatel: OdberatelPonuky } | null> {
+  const [z] = await db()
+    .select({ firmaId: zakazkaT.firmaId, ico: zakazkaKlient.ico, dic: zakazkaKlient.dic, icDph: zakazkaKlient.icDph })
+    .from(zakazkaT)
+    .leftJoin(zakazkaKlient, eq(zakazkaKlient.zakazkaId, zakazkaT.id))
+    .where(eq(zakazkaT.id, zakazkaId))
+  return z ? { firmaId: z.firmaId, odberatel: { ico: z.ico ?? '', dic: z.dic ?? '', icDph: z.icDph ?? '' } } : null
 }
 
 /** Verzia a zákazka, ku ktorej sa skladá hlavička ponuky. */
 export type VstupHlavickyVerzie = {
   verzia: { cislo: number; cisloPonuky: string | null; uzamknutaKedy: Date | null; snimkaPonuky: unknown; snimkaLogoId: string | null }
-  zakazka: { cislo: string; nazov: string; klient: string | null; adresa: string | null }
+  zakazka: { cislo: string; nazov: string; klient: string | null; adresa: string | null; firmaId: string; odberatel: OdberatelPonuky }
 }
 
 /**
@@ -73,15 +88,16 @@ export async function hlavickaPonukyVerzie({ verzia, zakazka }: VstupHlavickyVer
         zakazka: snimka.zakazka,
         klient: snimka.klient,
         adresa: snimka.adresa,
+        odberatel: snimka.odberatel,
         platnostDni: snimka.platnostDni,
       }),
       texty: snimka.texty,
       zoSnimky: true,
     }
   }
-  const { firma, texty, platnostDni } = await nastaveniaPonuky()
+  const { firma, texty, platnostDni } = await firmaPonuky(zakazka.firmaId)
   return {
-    hlavicka: zostavHlavicku({ ...spolocne, firma, zakazka: zakazka.nazov, klient: zakazka.klient, adresa: zakazka.adresa, platnostDni }),
+    hlavicka: zostavHlavicku({ ...spolocne, firma, zakazka: zakazka.nazov, klient: zakazka.klient, adresa: zakazka.adresa, odberatel: zakazka.odberatel, platnostDni }),
     texty,
     zoSnimky: false,
   }
@@ -96,6 +112,8 @@ export async function nacitajPodkladyPonuky(): Promise<PodkladyPonuky | null> {
     .from(verziaRozpoctu)
     .where(eq(verziaRozpoctu.id, aktivny.verzia.id))
   const odoslana = aktivny.verzia.uzamknutaKedy
+  const zakazka = await firmaAOdberatelZakazky(aktivny.zakazka.id)
+  if (!zakazka) return null
   const { hlavicka, texty, zoSnimky } = await hlavickaPonukyVerzie({
     verzia: {
       cislo: aktivny.verzia.cislo,
@@ -104,7 +122,7 @@ export async function nacitajPodkladyPonuky(): Promise<PodkladyPonuky | null> {
       snimkaPonuky: verzia?.snimkaPonuky ?? null,
       snimkaLogoId: verzia?.snimkaLogoId ?? null,
     },
-    zakazka: aktivny.zakazka,
+    zakazka: { ...aktivny.zakazka, ...zakazka },
   })
   return {
     rozpocet: aktivny.rozpocet,

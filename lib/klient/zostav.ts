@@ -40,7 +40,7 @@ import { ZASTUPNE } from './zobrazenie'
 export { ZASTUPNE }
 
 
-/** Predvolená platnosť ponuky v dňoch od vystavenia (Nastavenia ju menia – `nastavenia.ponuka_platnost_dni`). */
+/** Predvolená platnosť ponuky v dňoch od vystavenia (firma ju mení – `firma.ponuka_platnost_dni`). */
 export const PLATNOST_PONUKY_DNI = 30
 
 /** Číslo ponuky = `<číslo zákazky>/<číslo verzie>`, napr. „2026-014/2“ (pri odoslaní sa uloží do verzie). */
@@ -67,6 +67,8 @@ export type VstupHlavicky = {
   verzia: number
   klient?: string | null
   adresa?: string | null
+  /** IČO, DIČ a IČ DPH firemného odberateľa; vynechané alebo prázdne = nevypíše sa */
+  odberatel?: { ico?: string | null; dic?: string | null; icDph?: string | null } | null
   cisloPonuky?: string | null
   /** dátum vystavenia „YYYY-MM-DD“ */
   datum: string
@@ -100,6 +102,7 @@ export function zostavHlavicku(v: VstupHlavicky): HlavickaPonuky {
     },
     klient: alebo(v.klient, ZASTUPNE.klient),
     adresa: alebo(v.adresa, ZASTUPNE.adresa),
+    odberatel: { ico: v.odberatel?.ico?.trim() ?? '', dic: v.odberatel?.dic?.trim() ?? '', icDph: v.odberatel?.icDph?.trim() ?? '' },
     cisloPonuky: alebo(v.cisloPonuky, ZASTUPNE.cisloPonuky),
     datum: v.datum,
     platnostDo: pridajDni(v.datum, v.platnostDni ?? PLATNOST_PONUKY_DNI),

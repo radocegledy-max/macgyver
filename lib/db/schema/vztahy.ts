@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm'
 import { aiNavrh, aiSpotreba } from './ai.ts'
 import { auditLog } from './audit.ts'
 import { dvojfaktor, pouzivatel, relacia, ucetPrihlasenia } from './auth.ts'
+import { firma } from './firma.ts'
 import { dodavatel, katalogCena, katalogPolozka } from './katalog.ts'
 import { miestnost, modul, polozka, sekcia, verziaRozpoctu, vymera } from './rozpocet.ts'
 import { vykres, zakazka, zakazkaKlient } from './zakazka.ts'
@@ -30,8 +31,13 @@ export const dvojfaktorVztahy = relations(dvojfaktor, ({ one }) => ({
   pouzivatel: one(pouzivatel, { fields: [dvojfaktor.userId], references: [pouzivatel.id] }),
 }))
 
+export const firmaVztahy = relations(firma, ({ many }) => ({
+  zakazky: many(zakazka),
+}))
+
 export const zakazkaVztahy = relations(zakazka, ({ one, many }) => ({
   klient: one(zakazkaKlient, { fields: [zakazka.id], references: [zakazkaKlient.zakazkaId] }),
+  firma: one(firma, { fields: [zakazka.firmaId], references: [firma.id] }),
   zodpovedny: one(pouzivatel, {
     fields: [zakazka.zodpovednyId],
     references: [pouzivatel.id],

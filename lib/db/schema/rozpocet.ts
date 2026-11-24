@@ -82,19 +82,25 @@ export type UdajePolozkyJson = Record<string, string>
  * interné poznámky) sem nepatrí – typ na to nemá polia.
  */
 export type SnimkaPonukyJson = {
-  /** formát snímky (pri zmene tvaru sa zvýši) */
+  /**
+   * formát snímky (pri nezlučiteľnej zmene tvaru sa zvýši; pole pridané tak, aby ho staršie vydanie mohlo ignorovať,
+   * formát nemení – návrat na predošlé vydanie potom kreslí snímku ďalej zo snímky)
+   */
   format: 1
+  /** firma zákazky v čase odoslania (od kola k9 z tabuľky `firma`, predtým z Nastavení) */
   firma: { nazov: string; adresa: string; ico: string; dic: string; icDph: string }
   zakazka: string
   klient: string
   adresa: string
+  /** IČO, DIČ a IČ DPH firemného odberateľa (kolo k9); v snímkach pred k9 chýba = prázdne */
+  odberatel?: { ico: string; dic: string; icDph: string }
   platnostDni: number
   texty: { uvod: string; zaver: string }
 }
 
 /**
  * Logo firmy z odoslaných ponúk (obrázok podľa obsahu: `id` = SHA-256 dát v hex). Pri odoslaní verzie sa sem uloží
- * logo z Nastavení (rovnaké logo iba raz) a verzia naň odkazuje – po výmene loga v Nastaveniach má stará ponuka
+ * logo firmy zákazky (rovnaké logo iba raz) a verzia naň odkazuje – po výmene loga firmy v Správe má stará ponuka
  * stále logo z času odoslania. Riadok je nemenný (trigger) a kým naň odkazuje verzia, nedá sa zmazať.
  */
 export const logoPonuky = pgTable(

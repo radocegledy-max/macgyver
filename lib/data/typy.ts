@@ -2,6 +2,7 @@
  * Typy verejného API lib/data (prehľad zákaziek, verzie). Čísla sú desatinné reťazce s bodkou, časy ISO 8601.
  */
 import type { StavVerzie, StavZakazky } from '@/lib/db/typy'
+import type { ViesJson } from '@/lib/vies/typy'
 
 /** Súčty zákazky z enginu (zaokrúhlené na centy). */
 export type SumyZakazky = {
@@ -22,8 +23,22 @@ export type PrehladZakazky = {
   cislo: string
   nazov: string
   stav: StavZakazky
-  /** Osobné údaje klienta (iba pre obrazovku Prehľad zákaziek, nikdy pre AI); null = nevyplnené. */
-  klient: { meno: string | null; adresa: string | null; email: string | null; telefon: string | null }
+  /**
+   * Osobné údaje klienta (iba pre obrazovky zákaziek, nikdy pre AI); null = nevyplnené. IČO, DIČ, IČ DPH a `vies`
+   * (overenie IČ DPH) iba pri firemnom odberateľovi.
+   */
+  klient: {
+    meno: string | null
+    adresa: string | null
+    email: string | null
+    telefon: string | null
+    ico: string | null
+    dic: string | null
+    icDph: string | null
+    vies: ViesJson | null
+  }
+  /** firma, ktorá ponuku vystavuje (názov „Firma bez názvu“, keď je prázdny) */
+  firma: { id: string; nazov: string }
   /** posledná verzia zákazky (tá sa otvorí po aktivovaní) */
   verzia: { id: string; cislo: number; stav: StavVerzie; uzamknuta: boolean } | null
   pocetVerzii: number

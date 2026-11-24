@@ -5,10 +5,10 @@ import { StrankaNahladu } from '@/components/ponuka/StrankaNahladu'
 import { Stranka } from '@/components/ram/Stranka'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { detailZakazky } from '@/lib/data/evidencia'
-import { nacitajPodkladyPonuky, nastaveniaPonuky } from '@/lib/klient/server'
+import { firmaAOdberatelZakazky, firmaPonuky, nacitajPodkladyPonuky } from '@/lib/klient/server'
 import { PLATNOST_PONUKY_DNI } from '@/lib/klient/zostav'
 import { TRASY } from '@/lib/moduly'
-import { chybajuceUdajeFirmy } from '@/lib/nastavenia/vstupy'
+import { chybajuceUdajeFirmy } from '@/lib/firmy/vstupy'
 import { vydanePonuky } from '@/lib/pohlady/evidencia'
 import { kartaZakazky } from '@/lib/pohlady/zakazky'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Ponuka pre klienta' }
 /**
  * Krok 4 – Ponuka (Koncept 3 §4.5) aktívnej zákazky a verzie; s `?nahlad=1` náhľad pre klienta (jediný náhľad
  * v aplikácii). Obsah ponuky, súčty a kontrolu počíta klient z obchodu rozpočtu (layout) – zmeny sú operácie. Server
- * dodá hlavičku ponuky a texty (úvod, záver) z objektu pre klienta – rozpracovaná verzia z aktuálnych Nastavení
+ * dodá hlavičku ponuky a texty (úvod, záver) z objektu pre klienta – rozpracovaná verzia z aktuálnej firmy zákazky
  * a klienta zákazky, odoslaná zo snímky z času odoslania –, chýbajúce údaje hlavičky, zákazku na úpravu klienta a vydané
  * ponuky. Bez aktívnej zákazky presmeruje na /zakazky.
  */
@@ -32,14 +32,15 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
       </Stranka>
     )
   }
-  const [podklady, detail, upravy, { firma }] = await Promise.all([
+  const [podklady, detail, upravy, zakazkaFirmy] = await Promise.all([
     nacitajPodkladyPonuky(),
     detailZakazky(aktivny.zakazka.id, { zmien: 1 }),
     smieUpravovat(pouzivatel),
-    nastaveniaPonuky(),
+    firmaAOdberatelZakazky(aktivny.zakazka.id),
   ])
   // aktívna zákazka existuje (inak by nacitajVypocitanuZakazku presmerovala); súbežne zmazaná → zoznam zákaziek
-  if (!detail) redirect(TRASY.zakazky)
+  if (!detail || !zakazkaFirmy) redirect(TRASY.zakazky)
+  const { firma } = await firmaPonuky(zakazkaFirmy.firmaId)
   const h = podklady?.hlavicka
   return (
     <Stranka>
@@ -58,7 +59,7 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
         chybaHlavicky={{
           klient: !aktivny.zakazka.klient,
           adresa: !aktivny.zakazka.adresa,
-          firma: chybajuceUdajeFirmy({ firma: { nazov: firma.nazov ?? '', adresa: firma.adresa ?? '', ico: firma.ico ?? '', dic: firma.dic ?? '', icDph: firma.icDph ?? '' }, logo: firma.logo ? { ...firma.logo, bajtov: 0 } : null }),
+          firma: chybajuceUdajeFirmy({ udaje: { nazov: firma.nazov ?? '', adresa: firma.adresa ?? '', ico: firma.ico ?? '', dic: firma.dic ?? '', icDph: firma.icDph ?? '' }, logo: firma.logo }),
         }}
         verzia={{
           id: aktivny.verzia.id,

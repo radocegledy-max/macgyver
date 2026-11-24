@@ -7,6 +7,7 @@ import type { Cislo, Miestnost, Platba, Polozka, Rozpocet, Termin, VypocetMiestn
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import {
   auditLog,
+  firma,
   modul,
   nastavenia,
   nastavenieModulu,
@@ -25,6 +26,8 @@ import type { StavZakazky, VerziaRozpoctuRiadok, ZakazkaKlientRiadok, ZakazkaRia
 import type { VysledokImportu, ZdrojPolozky } from '@/lib/import'
 import { cisloPonukyZakazky } from '@/lib/klient/zostav'
 import { MODULY } from '@/lib/moduly'
+import type { ViesJson } from '@/lib/vies/typy'
+import { viesPreIcDph } from '@/lib/vies/vstupy'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { hlavickaZRozpoctu, kanonicke, kanonickeN, riadkyZRozpoctu, vypocetZJson, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
 import { nacitajRiadkyVerzii, vlozRiadky } from './riadky'
@@ -58,17 +61,48 @@ export class ChybaDat extends Error {
   }
 }
 
-export type UdajeKlienta = { meno: string; adresa: string; email: string; telefon: string; poznamka: string }
+/** Údaje klienta zákazky; IČO, DIČ a IČ DPH iba pri firemnom odberateľovi (kolo k9), `vies` = overenie IČ DPH. */
+export type UdajeKlienta = {
+  meno: string
+  adresa: string
+  email: string
+  telefon: string
+  poznamka: string
+  ico: string
+  dic: string
+  icDph: string
+  vies: ViesJson | null
+}
 
 export type UdajeZakazky = {
   nazov: string
   stav?: StavZakazky
   /** zodpovedný rozpočtár; predvolene ten, kto zákazku zakladá */
   zodpovednyId?: string | null
+  /** firma, ktorá ponuku vystavuje (kolo k9); vynechaná = predvolená */
+  firmaId?: string
   klient?: Partial<UdajeKlienta>
 }
 
-const POLIA_KLIENTA = ['meno', 'adresa', 'email', 'telefon', 'poznamka'] as const
+const POLIA_KLIENTA = ['meno', 'adresa', 'email', 'telefon', 'poznamka', 'ico', 'dic', 'icDph'] as const
+
+/** Rovnaký výsledok VIES (jsonb z DB má iné poradie kľúčov než objekt z formulára). */
+export function rovnakeVies(a: ViesJson | null, b: ViesJson | null): boolean {
+  if (a === null || b === null) return a === b
+  return a.stav === b.stav && a.icDph === b.icDph && a.kedy === b.kedy && a.nazov === b.nazov && a.adresa === b.adresa
+}
+
+/**
+ * Firma pre zákazku (založenie, zmena v zákazke): musí existovať; neaktívna iba vtedy, keď ju zákazka už má
+ * (`aktualnaId`). Vráti riadok (id, názov).
+ */
+export async function overFirmuZakazkyDb(tx: DbAleboTransakcia, id: string, aktualnaId?: string | null): Promise<{ id: string; nazov: string }> {
+  const [r] = await tx.select({ id: firma.id, aktivna: firma.aktivna, nazov: firma.nazov }).from(firma).where(eq(firma.id, id))
+  if (!r) throw new ChybaDat('neexistuje', 'Vybraná firma medzitým zanikla. Načítajte stránku znova.', { pole: 'firmaId' })
+  const nazov = r.nazov.trim() || 'Firma bez názvu'
+  if (!r.aktivna && r.id !== aktualnaId) throw new ChybaDat('neplatne', `Firma „${nazov}“ je neaktívna – novým zákazkám sa neponúka.`, { pole: 'firmaId' })
+  return { id: r.id, nazov: r.nazov }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Audit založenia
@@ -141,10 +175,13 @@ async function vlozZakazku(
 ): Promise<ZakazkaRiadok> {
   const nazov = udaje.nazov.trim()
   if (!nazov) throw new ChybaDat('neplatne', 'Zadajte názov zákazky.')
+  // bez firmy dostane zákazka predvolenú (DEFAULT predvolena_firma_id() v DB)
+  const firmaId = udaje.firmaId ? (await overFirmuZakazkyDb(tx, udaje.firmaId)).id : undefined
   const [z] = await tx
     .insert(zakazka)
     .values({
       ...(id ? { id } : {}),
+      ...(firmaId ? { firmaId } : {}),
       nazov,
       stav: udaje.stav ?? 'rozpracovane',
       zodpovednyId: udaje.zodpovednyId === undefined ? ktoId : udaje.zodpovednyId,
@@ -156,6 +193,7 @@ async function vlozZakazku(
   await tx.insert(zakazkaKlient).values({
     zakazkaId: (z as ZakazkaRiadok).id,
     ...Object.fromEntries(POLIA_KLIENTA.map((p) => [p, (klient[p] ?? '').trim()])),
+    vies: viesPreIcDph(klient.vies ?? null, (klient.icDph ?? '').trim()),
     zmenilId: ktoId,
   })
   return z as ZakazkaRiadok
@@ -543,12 +581,15 @@ export type ZmenyZakazky = {
   stav?: StavZakazky
   zodpovednyId?: string | null
   aiPovolene?: boolean
+  /** firma, ktorá ponuku vystavuje (týka sa neodoslaných verzií – odoslaná má firmu v snímke) */
+  firmaId?: string
   klient?: Partial<UdajeKlienta>
 }
 
 /**
  * Úprava údajov zákazky a klienta. S `ocakavanaVerzia` (verzia riadku zákazky, ktorú používateľ videl) kontroluje
- * súbežnú úpravu. Audit: zmeny polí zákazky so starou a novou hodnotou, pri klientovi iba názov poľa.
+ * súbežnú úpravu. Audit: zmeny polí zákazky so starou a novou hodnotou (firma ako id a názov), pri klientovi iba názov
+ * poľa. Zmena IČ DPH klienta zruší uložený výsledok VIES, ak neprišiel výsledok pre nové číslo.
  */
 export async function upravZakazkuDb(
   tx: DbAleboTransakcia,
@@ -576,6 +617,12 @@ export async function upravZakazkuDb(
   for (const [pole, hodnota] of Object.entries(nove)) {
     zaznamy.push({ ...zaznam(k, 'zakazka', zakazkaId, hodnota, pole), staraHodnota: hodnotaAuditu(z[pole as keyof ZakazkaRiadok]) })
   }
+  if (zmeny.firmaId !== undefined && zmeny.firmaId !== z.firmaId) {
+    const nova = await overFirmuZakazkyDb(tx, zmeny.firmaId, z.firmaId)
+    const [stara] = await tx.select({ id: firma.id, nazov: firma.nazov }).from(firma).where(eq(firma.id, z.firmaId))
+    nove.firmaId = nova.id
+    zaznamy.push({ ...zaznam(k, 'zakazka', zakazkaId, { id: nova.id, nazov: nova.nazov }, 'firmaId'), staraHodnota: hodnotaAuditu(stara ?? { id: z.firmaId }) })
+  }
   let upravena = z
   if (Object.keys(nove).length > 0) {
     const [u] = await tx.update(zakazka).set({ ...nove, zmenilId: ktoId }).where(eq(zakazka.id, zakazkaId)).returning()
@@ -590,6 +637,10 @@ export async function upravZakazkuDb(
       const h = zmeny.klient[pole]
       if (h !== undefined && h.trim() !== (povodnyKlient?.[pole] ?? '')) noveKlienta[pole] = h.trim()
     }
+    const icDph = noveKlienta.icDph ?? povodnyKlient?.icDph ?? ''
+    const poslane = viesPreIcDph(zmeny.klient.vies, icDph)
+    const vies = poslane !== undefined ? poslane : viesPreIcDph(povodnyKlient?.vies ?? null, icDph)
+    if (!rovnakeVies(vies, povodnyKlient?.vies ?? null)) noveKlienta.vies = vies
     if (Object.keys(noveKlienta).length > 0) {
       const [u] = await tx
         .insert(zakazkaKlient)

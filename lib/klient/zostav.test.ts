@@ -26,6 +26,8 @@ describe('hlavička ponuky', () => {
       firma: { nazov: '[NÁZOV FIRMY]', adresa: '[ADRESA FIRMY]', ico: '[IČO]', dic: '[DIČ]', icDph: '[IČ DPH]', logo: null },
       klient: '[KLIENT]',
       adresa: '[ADRESA]',
+      // IČO / DIČ / IČ DPH klienta nemajú zástupný text (fyzická osoba ich nemá) – prázdne sa nevypíšu
+      odberatel: { ico: '', dic: '', icDph: '' },
       cisloPonuky: '[ČÍSLO PONUKY]',
       datum: '2026-11-12',
       platnostDo: '2026-12-12',
@@ -47,9 +49,11 @@ describe('hlavička ponuky', () => {
       verzia: 3,
       klient: 'Ján Novák',
       adresa: 'Dlhá 2',
+      odberatel: { ico: ' 87654321 ', dic: null, icDph: 'SK2020000006' },
       cisloPonuky: 'CP-2026-001',
       datum: '2026-12-20',
     })
+    expect(h.odberatel).toEqual({ ico: '87654321', dic: '', icDph: 'SK2020000006' })
     expect(h.firma).toEqual({ nazov: 'Firma s. r. o.', adresa: 'Hlavná 1, Bratislava', ico: '12345678', dic: '[DIČ]', icDph: '[IČ DPH]', logo: { typ: 'image/png', base64: 'AAAA' } })
     expect([h.klient, h.adresa, h.cisloPonuky, h.platnostDo]).toEqual(['Ján Novák', 'Dlhá 2', 'CP-2026-001', '2027-01-19'])
     expect(zostavHlavicku({ firma: { logo: { typ: 'image/png', base64: '' } }, zakazka: 'x', verzia: 1, datum: '2026-01-01' }).firma.logo).toBeNull()

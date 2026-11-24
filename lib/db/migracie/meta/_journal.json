@@ -99,6 +99,13 @@
       "when": 1794690352492,
       "tag": "0013_dynamicky_konfigurator",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795556353233,
+      "tag": "0014_firmy_a_vies",
+      "breakpoints": true
     }
   ]
 }
