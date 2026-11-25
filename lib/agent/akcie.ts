@@ -9,7 +9,7 @@
  * a zakladá ich v Správe iba Admin. Úlohy zapisuje každý prihlásený (aj Čitateľ – prechody a hľadanie).
  */
 import { randomUUID } from 'node:crypto'
-import { count, eq, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, ne } from 'drizzle-orm'
 import { z } from '@/lib/zod'
 import { smieUpravovat, vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
 import type { Rola } from '@/lib/auth/role'
@@ -89,16 +89,24 @@ export type StavAgenta = {
   navrhyZvyklosti: number
   /** názvy šablón miestností zo Správy (rozpoznanie „obývačka 4x5“) */
   sablonyMiestnosti: string[]
+  /** číslo naposledy zmenenej zákazky firmy (príklad „otvor <číslo>“); null = žiadna */
+  cisloZakazky: string | null
 }
 
 /** Podklady panela agenta pre prihláseného používateľa (načíta sa pri prvom otvorení panela a po zmene skriptov). */
 export async function stavAgenta(): Promise<Odpoved<{ stav: StavAgenta }>> {
   return sPravom('stavAgenta', ['admin', 'rozpoctar', 'citatel'], BEZ_SKRIPTOV, async (p) => {
     const spusta = SPUSTAJU.includes(p.rola)
-    const [skripty, navrhy, sablona] = await Promise.all([
+    const [skripty, navrhy, sablona, posledna] = await Promise.all([
       spusta ? zoznamSkriptovDb(db(), { ibaAktivne: true }) : Promise.resolve([] as Skript[]),
       p.rola === 'admin' ? db().select({ n: count() }).from(agentNavrh).where(eq(agentNavrh.stav, 'caka')) : Promise.resolve([{ n: 0 }]),
       sablonaMiestnostiDb(db()),
+      db()
+        .select({ cislo: zakazka.cislo })
+        .from(zakazka)
+        .where(and(isNull(zakazka.archivovanaKedy), ne(zakazka.id, VZOR_ZAKAZKA_ID)))
+        .orderBy(desc(zakazka.zmenene))
+        .limit(1),
     ])
     const doPanela = skripty
       .filter((s) => s.kroky !== null)
@@ -112,6 +120,7 @@ export async function stavAgenta(): Promise<Odpoved<{ stav: StavAgenta }>> {
         skripty: doPanela,
         navrhyZvyklosti: Number(navrhy[0]?.n ?? 0),
         sablonyMiestnosti: sablona.map((s) => s.nazov).filter((n) => n.trim() !== ''),
+        cisloZakazky: posledna[0]?.cislo || null,
       },
     }
   })
@@ -301,7 +310,7 @@ export async function pravidlaZvycajne(modulKod: string): Promise<Odpoved<{ prav
 
 export type NajdenaZakazka = { id: string; cislo: string; nazov: string }
 
-/** Zákazky podľa čísla alebo časti názvu – iba v aplikácii, nikdy cez AI; najviac 6 (vzorová nie). */
+/** Zákazky podľa čísla alebo časti názvu – iba v aplikácii, nikdy cez AI; najviac 6, naposledy zmenené prvé. */
 export async function hladajZakazky(text: string): Promise<Odpoved<{ zakazky: NajdenaZakazka[] }>> {
   return sPravom('hladajZakazky', ['admin', 'rozpoctar', 'citatel'], BEZ_SKRIPTOV, async () => {
     const t = normalizujText(String(text).slice(0, 200))
@@ -313,7 +322,6 @@ export async function hladajZakazky(text: string): Promise<Odpoved<{ zakazky: Na
     return {
       ok: true,
       zakazky: zhody
-        .filter((r) => r.id !== VZOR_ZAKAZKA_ID)
         .sort((a, b) => b.zmenene.getTime() - a.zmenene.getTime())
         .slice(0, 6)
         .map((r) => ({ id: r.id, cislo: r.cislo, nazov: r.nazov })),

@@ -30,9 +30,12 @@ export function jeObrazovkaZakazky(o: ObrazovkaAgenta): boolean {
   return o === 'konfiguratory' || o === 'vymery' || o === 'skladanie' || o === 'ponuka'
 }
 
+/** Zástupný príklad „otvor <číslo>“ – doplní sa číslo naposledy zmenenej zákazky firmy (bez nej sa vynechá). */
+const OTVOR = 'otvor {cislo}'
+
 /** Príklady pravidiel obrazovky (bez skriptov) – krátke, aby sa zmestili do čipu. */
 const PRAVIDLA_OBRAZOVKY: Record<ObrazovkaAgenta, readonly string[]> = {
-  zakazky: ['nová zákazka Byt Nováková', 'otvor 2026-001', 'cenník'],
+  zakazky: ['nová zákazka Byt Nováková', OTVOR, 'cenník'],
   zakazka: ['ponuka', 'výmery', 'zákazky'],
   konfiguratory: ['zapni podlahy a elektro', 'výmery', 'ponuka'],
   vymery: ['obývačka 4x5, kúpeľňa 2x2,5', 'výška 2,6', 'ponuka'],
@@ -47,10 +50,15 @@ const PRAVIDLA_OBRAZOVKY: Record<ObrazovkaAgenta, readonly string[]> = {
  * Tri príklady pod prázdnym poľom: najviac dva skripty firmy (na obrazovkách, kde skript ide spustiť), zvyšok
  * pravidlá obrazovky. `ukazkaKonfiguratora` = dnešný ukážkový príkaz otvoreného konfigurátora (Skladanie).
  */
-export function prikladyObrazovky(o: ObrazovkaAgenta, k: { skripty: readonly { nazov: string }[]; ukazkaKonfiguratora?: string | null; rola: Rola }): string[] {
+export function prikladyObrazovky(
+  o: ObrazovkaAgenta,
+  k: { skripty: readonly { nazov: string }[]; ukazkaKonfiguratora?: string | null; rola: Rola; cisloZakazky?: string | null },
+): string[] {
   const skripty = jeObrazovkaZakazky(o) || o === 'zakazky' ? k.skripty.slice(0, 2).map((s) => s.nazov) : []
   // Správa → Agent vidí iba Admin, cenník nevidí Čitateľ
-  const pravidla = PRAVIDLA_OBRAZOVKY[o].filter((p) => !(p === 'skripty' && k.rola !== 'admin') && !(p === 'cenník' && k.rola === 'citatel'))
+  const pravidla = PRAVIDLA_OBRAZOVKY[o]
+    .filter((p) => !(p === 'skripty' && k.rola !== 'admin') && !(p === 'cenník' && k.rola === 'citatel'))
+    .flatMap((p) => (p !== OTVOR ? [p] : k.cisloZakazky ? [`otvor ${k.cisloZakazky}`] : []))
   const vlastne = o === 'skladanie' && k.ukazkaKonfiguratora ? [k.ukazkaKonfiguratora, ...pravidla.slice(1)] : [...pravidla]
   return [...new Set([...skripty, ...vlastne])].slice(0, 3)
 }

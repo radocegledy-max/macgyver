@@ -296,7 +296,7 @@ describe('texty', () => {
       'Pridať 12 položiek do Stavba – práca',
     )
     expect(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'Kúpeľňa', start: { druh: 'definicia', id: 'kupelna' } }, n)).toBe('Rýchly štart „Kúpeľňa“ v Stavba – práca')
-    expect(bez(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'X', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'd', miestnosti: null, parametre: {}, mnozstvo: null }] } }, n))).toBe('Zvoliť v Stavba – práca: 1 práca')
+    expect(bez(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'X', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'd', miestnosti: null, parametre: {}, mnozstvo: null }] } }, n))).toBe('Zvoliť 1 prácu v Stavba – práca')
     expect(bez(vetaKroku({ druh: 'prirazka', modul: 'b', prirazka: '0.125' }, n))).toBe('Prirážka Batérie a sanita: 12,5 %')
     expect(vetaKroku({ druh: 'texty', modul: 'b', poznamky: [], platby: [] }, n)).toBe('Texty Batérie a sanita: poznámky a splátky')
     expect(bez(percenta('0.25'))).toBe('25 %')

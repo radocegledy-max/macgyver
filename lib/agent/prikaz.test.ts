@@ -16,6 +16,8 @@ const KONFIGURATORY = [
   { kod: 'podlaha', nazov: 'Podlaha', zapnuty: false },
   { kod: 'elektroinstalacia', nazov: 'Elektroinštalácia', zapnuty: false },
   { kod: 'svietidla', nazov: 'Svietidlá', zapnuty: false },
+  { kod: 'baterie', nazov: 'Batérie / sanita / obklad / dlažba / radiátory', zapnuty: false },
+  { kod: 'drez', nazov: 'Drez, batéria a vybavenie kuchyne', zapnuty: false },
 ]
 
 const SABLONY = ['Obývačka', 'Kúpeľňa', 'Spálňa', 'Detská izba', 'WC', 'Kuchyňa']
@@ -98,6 +100,8 @@ describe('pravidlá', () => {
     expect(rozpoznajPrikaz('Vypni konfigurátor svietidlá', kontext())).toEqual({ druh: 'konfiguratory', zapnut: [], vypnut: ['svietidla'], nenajdene: [] })
     expect(rozpoznajPrikaz('pridaj podlahu, okná', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['podlaha'], vypnut: [], nenajdene: ['okna'] })
     expect(rozpoznajPrikaz('zapni stavbu', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['stavba-praca', 'stavba-material'], vypnut: [], nenajdene: [] })
+    expect(rozpoznajPrikaz('zapni stavba práca a batérie', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['stavba-praca', 'baterie'], vypnut: [], nenajdene: [] })
+    expect(rozpoznajPrikaz('zapni drez', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['drez'], vypnut: [], nenajdene: [] })
     expect(rozpoznajPrikaz('zapni podlahy', kontext({ vZakazke: false }))).toEqual({ druh: 'mimoZakazky', co: 'konfiguratory' })
     // nič nesedí → nie je to príkaz konfigurátorov
     expect(rozpoznajPrikaz('pridaj kúpeľňu 2x2', kontext()).druh).toBe('miestnosti')
@@ -176,6 +180,8 @@ describe('obrazovky', () => {
     expect(prikladyObrazovky('sprava', { skripty: SKRIPTY, rola: 'admin' })).toEqual(['skripty', 'cenník', 'zákazky'])
     expect(prikladyObrazovky('sprava', { skripty: [], rola: 'rozpoctar' })).toEqual(['cenník', 'zákazky'])
     expect(prikladyObrazovky('skladanie', { skripty: [], rola: 'admin', ukazkaKonfiguratora: 'zisk 1 700 €' })[0]).toBe('zisk 1 700 €')
+    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'rozpoctar', cisloZakazky: 'AB-2026-004' })).toEqual(['nová zákazka Byt Nováková', 'otvor AB-2026-004', 'cenník'])
+    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'citatel' })).toEqual(['nová zákazka Byt Nováková'])
     expect(zastupnyText(['zapni podlahy'])).toBe('Napríklad „zapni podlahy“')
     expect(zastupnyText([])).toBe('Čo mám spraviť?')
   })

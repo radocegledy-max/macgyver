@@ -166,11 +166,34 @@ export function cielPrechodu(text: string, ciele: readonly CielPrechodu[]): Ciel
 const RE_KONFIGURATORY = /^(zapni|zapnut|zapnite|pridaj|pridat|pridajte|vypni|vypnut|vypnite|odober|odobrat|odstran)\s+(?:(?:aj\s+)?(?:konfiguratory|konfigurator)\s+)?(.+)$/
 const VYPINA = new Set(['vypni', 'vypnut', 'vypnite', 'odober', 'odobrat', 'odstran'])
 
-/** Konfigurátory, na ktoré sedí časť príkazu (každé slovo časti je začiatkom slova názvu alebo rovnaký základ). */
+/** Sila zhody slova príkazu so slovom názvu: 3 rovnaké, 2 začiatok slova, 1 iná koncovka, 0 nič. */
+function silaZhody(prikaz: string, nazov: string): number {
+  if (prikaz === nazov) return 3
+  if (prikaz.length >= 3 && nazov.startsWith(prikaz)) return 2
+  return zhodaSlova(prikaz, nazov) ? 1 : 0
+}
+
+/**
+ * Konfigurátory, na ktoré sedí časť príkazu (každé slovo časti je začiatkom slova názvu alebo rovnaký základ). Pri
+ * viacerých kandidátoch vyhrá najsilnejšia zhoda (rovnaké slovo pred inou koncovkou, prvé slovo názvu navyše):
+ * „batérie“ = „Batérie / sanita …“, nie „Drez, batéria …“; „stavbu“ ostane oboje (Stavba – práca aj materiál).
+ */
 function konfiguratoryCasti(cast: string, konfiguratory: readonly KonfiguratorPrikazu[]): string[] {
   const hladane = vyznamneSlova(cast).filter((s) => s !== 'konfigurator' && s !== 'konfiguratory')
   if (hladane.length === 0) return []
-  return konfiguratory.filter((k) => vsetkySlova(hladane, vyznamneSlova(k.nazov))).map((k) => k.kod)
+  const skore = konfiguratory.flatMap((k) => {
+    const slovaNazvu = vyznamneSlova(k.nazov)
+    let spolu = 0
+    for (const h of hladane) {
+      let najlepsie = 0
+      slovaNazvu.forEach((s, i) => (najlepsie = Math.max(najlepsie, silaZhody(h, s) * 2 + (i === 0 && silaZhody(h, s) > 0 ? 1 : 0))))
+      if (najlepsie === 0) return []
+      spolu += najlepsie
+    }
+    return [{ kod: k.kod, spolu }]
+  })
+  const max = Math.max(0, ...skore.map((x) => x.spolu))
+  return skore.filter((x) => x.spolu === max).map((x) => x.kod)
 }
 
 function konfiguratory(n: string, k: KontextPrikazu): Rozpoznanie | null {

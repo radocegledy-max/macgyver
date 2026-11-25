@@ -167,7 +167,7 @@ function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuP
                     <li key={i} className="flex items-start gap-2 border-t border-line-2 px-3 first:border-t-0" data-rz="krok-skriptu">
                       <div className="min-w-0 flex-1 py-1 text-[15px]">
                         {k.druh === 'polozky' ? (
-                          <Rozbalenie nazov={veta} triedaTlacidla="text-[15px] text-ink" triedaObsahu="pb-2 pl-7">
+                          <Rozbalenie nazov={<span className="font-medium">{veta}</span>} triedaTlacidla="-ml-2 text-[15px] text-ink" triedaObsahu="pb-2 pl-6">
                             <ul className="grid gap-1 text-sm text-ink-2">
                               {k.polozky.map((p) => (
                                 <li key={p.katalogPolozkaId} className="flex flex-wrap justify-between gap-x-3">
@@ -178,7 +178,7 @@ function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuP
                             </ul>
                           </Rozbalenie>
                         ) : (
-                          <p className="py-2.5">{veta}</p>
+                          <p className="py-2.5 pl-6">{veta}</p>
                         )}
                       </div>
                       <button

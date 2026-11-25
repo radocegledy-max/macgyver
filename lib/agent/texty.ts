@@ -37,7 +37,7 @@ export function vetaKroku(k: KrokSkriptu, nazov: NazovKonfiguratora): string {
     case 'rychlyStart':
       return k.start.druh === 'definicia'
         ? `Rýchly štart „${k.nazov}“ v ${nazov(k.modul)}`
-        : `Zvoliť v ${nazov(k.modul)}: ${plural(k.start.vyskyty.length, 'práca', 'práce', 'prác')}`
+        : `Zvoliť ${plural(k.start.vyskyty.length, 'prácu', 'práce', 'prác')} v ${nazov(k.modul)}`
     case 'prirazka':
       return `Prirážka ${nazov(k.modul)}: ${percenta(k.prirazka)}`
     case 'texty': {

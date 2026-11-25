@@ -219,6 +219,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const [registracia, prihlas] = useState<RegistraciaObrazovky | null>(null)
   const [stav, setStav] = useState<StavAgenta | null>(null)
   const [text, setText] = useState('')
+  /** agent práve spustil prechod na inú obrazovku */
+  const poPrechode = useRef(false)
   const [vysledok, setVysledok] = useState<VysledokAgenta>({ druh: 'nic' })
   const [ulozenie, setUlozenie] = useState<{ nazov: string | null } | null>(null)
   // kontajner častí obrazovky – iba v prehliadači a až po hydratácii (portál server nevykreslí)
@@ -302,9 +304,14 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   useEffect(() => {
     if (otvoreny) void nacitajStav()
   }, [otvoreny, nacitajStav])
-  // iná obrazovka (napr. Správa → Agent po úprave skriptov) – pri ďalšom otvorení sa skripty načítajú znova
+  // iná obrazovka (napr. Správa → Agent po úprave skriptov) – pri ďalšom otvorení sa skripty načítajú znova;
+  // po prechode, ktorý spustil agent („Otváram …“), sa veta aj príkaz zahodia – na novej obrazovke by boli staré
   useEffect(() => {
     nacitanie.current = null
+    if (!poPrechode.current) return
+    poPrechode.current = false
+    setVysledok({ druh: 'nic' })
+    setText('')
   }, [cesta])
 
   // ------------------------------------------------------------------------------------------- odvodené
@@ -316,10 +323,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const skripty = useMemo(() => stav?.skripty ?? [], [stav])
   const priklady = useMemo(
     () =>
-      prikladyObrazovky(obrazovka, { skripty, ukazkaKonfiguratora: obrazovka === 'skladanie' ? ukazkaObrazovky : null, rola })
+      prikladyObrazovky(obrazovka, { skripty, ukazkaKonfiguratora: obrazovka === 'skladanie' ? ukazkaObrazovky : null, rola, cisloZakazky: stav?.cisloZakazky ?? null })
         // v Ponuke sú texty pre klienta vlastnou časťou panela – príklady ich neopakujú
         .filter((p) => obrazovka !== 'ponuka' || textPrikazu(p) === null),
-    [obrazovka, skripty, ukazkaObrazovky, rola],
+    [obrazovka, skripty, ukazkaObrazovky, rola, stav?.cisloZakazky],
   )
   const zastupny = zastupnyText(priklady)
   const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
@@ -389,9 +396,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     async (id: string, nazov: string, text = '') => {
       if (!obchod || !vZakazke) {
         if (obrazovka === 'zakazky') {
+          // dialóg Nová zákazka je modálny – panel by za ním ostal so starou vetou
+          setVysledok({ druh: 'nic' })
+          setText('')
+          zavri({ fokus: false })
           router.push(`${TRASY.novaZakazka}&skript=${encodeURIComponent(id)}`)
-          zavriNaMobile()
-          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(`Otváram Novú zákazku so skriptom „${nazov}“.`), vratit: null })
           return
         }
         setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(vetaMimoZakazky('skript')), vratit: null })
@@ -426,7 +435,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       }
       setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: o.vety, vratit: obchod.stav().historia.spat })
     },
-    [obchod, vZakazke, obrazovka, router, zavriNaMobile, bezPrava, rezim],
+    [obchod, vZakazke, obrazovka, router, zavri, bezPrava, rezim],
   )
 
   /** Príkaz s AI (alebo cieľový príkaz poradcu bez AI) cez obsluhu obrazovky; výsledok ako v Skladaní. */
@@ -608,8 +617,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           }
           const href = r.druh === 'sprievodca' ? `${TRASY.novy}?popis=${encodeURIComponent(r.popis)}` : `${TRASY.novaZakazka}${r.nazov ? `&nazov=${encodeURIComponent(r.nazov)}` : ''}`
           void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
-          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(r.druh === 'sprievodca' ? 'Otváram sprievodcu novou zákazkou s vaším popisom.' : 'Otváram Novú zákazku.'), vratit: null })
-          zavriNaMobile()
+          setVysledok({ druh: 'nic' })
+          setText('')
+          zavri({ fokus: false })
           router.push(href)
           return
         }
@@ -647,6 +657,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
           setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(`Otváram: ${r.ciel.nazov}.`), vratit: null })
           zavriNaMobile()
+          poPrechode.current = true
           router.push(r.ciel.href)
           return
         case 'konfiguratory': {
@@ -706,7 +717,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, prikazAiObrazovky, spusta, uloha, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
   )
 
   const spusti = useCallback(

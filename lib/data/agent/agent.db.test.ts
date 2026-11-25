@@ -169,12 +169,12 @@ describe('úlohy, hľadanie, štatistika', () => {
     expect(await zapisUlohu({ obrazovka: 'ZLÁ', druh: 'pravidlo', vysledok: 'hotovo' })).toMatchObject({ ok: false })
   })
 
-  it('otvor: číslo alebo časť názvu, vzorová nie', async () => {
+  it('otvor: číslo alebo časť názvu (aj vzorová – je v zozname zákaziek)', async () => {
     const z = await hladajZakazkyOk('skuska agenta')
     expect(z.map((x) => x.nazov)).toEqual(['Skúška agenta'])
     const cislo = z[0]!.cislo
     expect((await hladajZakazkyOk(cislo)).map((x) => x.nazov)).toEqual(['Skúška agenta'])
-    expect(await hladajZakazkyOk('VZOR')).toEqual([])
+    expect((await hladajZakazkyOk('VZOR')).map((x) => x.nazov)).toEqual(['VZOR – s klimatizáciami'])
     expect(await hladajZakazkyOk('')).toEqual([])
   })
 })
