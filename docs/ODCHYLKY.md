@@ -39,13 +39,21 @@ dáta, je to free“ a „sprav možnosť vybrať si firmu, na ktorú robím pon
   VIES“ → „Overujem…“ → jeden tichý riadok „Platné IČ DPH · NÁZOV, adresa · overené …“ s „Použiť názov a adresu“
   (prázdne polia vyplní, vyplnené inak ukáže ako rozdiel a prepíše až „Prepísať“), „IČ DPH nie je vo VIES platné“
   (výstražne, uloženie neblokuje) alebo „VIES práve neodpovedá, skúste to o chvíľu.“; zlý tvar sa do VIES neposiela.
-- Overenie volá server (`lib/vies`, REST rozhranie EK, limit 8 s, jedno opakovanie pri sieťovej chybe) iba
-  s overovaným číslom; Admin a Rozpočtár, najviac 10 overení za minútu na používateľa. Výsledok (platné / neplatné,
+- Overenie volá server (`lib/vies`, REST rozhranie EK, limit 8 s na celé overenie, jedno opakovanie iba pri
+  okamžitej sieťovej chybe) iba s overovaným číslom; Admin a Rozpočtár, najviac 10 overení za minútu na používateľa. Výsledok (platné / neplatné,
   čas, názov, adresa) sa ukladá so záznamom; zmena IČ DPH ho zruší; „neodpovedá“ sa neukladá.
 - IČO / DIČ / IČ DPH klienta sú v bloku Odberateľ v náhľade a PDF (prázdne sa nevypíšu – fyzická osoba nedostane
   zástupný text) a v snímke odoslanej verzie. Pri prenesení daňovej povinnosti bez platne overeného IČ DPH klienta
   kontrola pred odoslaním upozorní jednou vetou (neblokuje). Modelu AI sa tieto údaje neposielajú (maskujú sa ako
   meno a kontakt).
+
+**Opravy po generálke nad kópiou ostrých dát (25. 11. 2026):** viacriadková adresa firmy aj odberateľa ostáva v PDF
+po riadkoch (`white-space: pre-line` ako v náhľade, ktorý ju už mal) – predtým sa v PDF zliala do jedného riadku bez
+čiarky; bežiaca hlavička a pätička strán adresu nemajú. V bloku Odberateľ je IČO, DIČ a IČ DPH každé na vlastnom
+riadku bez „·“ (v úzkom stĺpci „·“ visel na konci riadku); blok Dodávateľ sa nemení. Veta pri klientovi teraz hovorí
+pravdu: „E-mail a telefón klienta vidíte iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič
+z toho.“ (poznámka klienta v nej nie je – aplikácia ju nikde neukazuje ani nedá vyplniť). VIES po vypršaní 8 s
+neopakuje – limit platí pre celé overenie, opakuje sa iba okamžitá sieťová chyba, takže sa nečaká 16 s.
 
 **Rozhodnutia nad rámec zadania / odchýlky:**
 
