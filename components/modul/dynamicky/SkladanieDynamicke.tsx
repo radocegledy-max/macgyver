@@ -2,14 +2,15 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useAgentAkJe } from '@/components/agent/AgentKontext'
+import { useAgentAkJe, useAgentDlazdic, type ObsluhaDlazdic } from '@/components/agent/AgentKontext'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
-import { dlazdicaKonfigu, jeZapnuta, jeZlozita, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
+import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
+import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
 import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
@@ -53,7 +54,39 @@ export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: 
 function Obrazovka() {
   const obchod = useObchod()
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
-  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm } = useDynamicky()
+  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data } = useDynamicky()
+
+  // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku
+  const dlazdicePrikazu = useMemo(() => zoznamDlazdicPrikazu(definicia, konfig), [definicia, konfig])
+  const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
+    () => ({
+      kod,
+      dlazdice: dlazdicePrikazu,
+      krok: definicia.kroky[index]?.nazov ?? null,
+      zapni: (ids) => {
+        const ulozeny = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
+        if (!ulozeny) return null
+        const z = zapniDlazdice(akcia, konfigModulu(ulozeny, data.konfigurator.definiciaId), ids)
+        if (z.zapnute.length === 0) return { zapnute: [], ponechane: [] }
+        if (!zmen(z.konfig)) return null
+        const zapnute = z.zapnute.flatMap((id) => dlazdicePrikazu.find((d) => d.id === id) ?? [])
+        const ponechane = z.zapnute.flatMap((id, i) => {
+          const volby = predvoleneVolbyVyskytu(definicia, z.konfig, id, z.vyskyty[i] as string)
+          if (volby.length === 0) return []
+          return z.zapnute.length === 1 ? volby : [`${zapnute[i]?.nazov ?? id} – ${volby.join(', ')}`]
+        })
+        // posledná pridaná práca: jej krok a rozbalený výskyt (ako po kliku na zloženú dlaždicu)
+        const posledna = z.zapnute.at(-1) as string
+        const i = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, z.konfig, posledna))
+        if (i >= 0 && i !== index) prejdi({ index: i }, { bezFokusu: true })
+        const dl = dlazdicaKonfigu(definicia, z.konfig, posledna)?.dlazdica
+        if (dl && jeZlozita(dl)) otvor(z.vyskyty.at(-1) ?? null)
+        return { zapnute, ponechane }
+      },
+    }),
+    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
+  )
+  useAgentDlazdic(obsluhaDlazdic)
   // panel agenta pri pravom okraji zaberie miesto rozpočtu naživo
   const asistentOtvoreny = useAgentAkJe()?.otvoreny ?? false
   const [dialog, setDialog] = useState(false)

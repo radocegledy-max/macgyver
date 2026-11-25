@@ -4,7 +4,8 @@
  *
  * 1. **skript firmy** – zhoda s názvom alebo spúšťacou frázou (presná, alebo všetky slová frázy v krátkom texte);
  * 2. **pravidlá bez AI** – cieľový príkaz konfigurátora (iba Skladanie; vykoná ho dnešný server poradcu), „ulož ako
- *    skript“, „nová zákazka …“, „otvor …“, prechody, „zapni / vypni konfigurátory“, miestnosti;
+ *    skript“, „nová zákazka …“, „otvor …“, prechody, „zapni / vypni konfigurátory“, „pridaj <práca>“ (iba Skladanie
+ *    dynamického konfigurátora, keď príkaz nesedí na konfigurátor), miestnosti;
  * 3. nič z toho → `nic` (panel potom skúsi AI, ak na obrazovke beží, inak pokojná veta s príkladmi).
  *
  * Nič tu nemení dáta – výsledok vykoná panel (operácie cez obchod, server actions, prechod).
@@ -21,6 +22,8 @@ export type ObrazovkaAgenta = 'zakazky' | 'zakazka' | 'konfiguratory' | 'vymery'
 
 export type SkriptPrikazu = { id: string; nazov: string; frazy: readonly string[] }
 export type KonfiguratorPrikazu = { kod: string; nazov: string; zapnuty: boolean }
+/** Dlaždica práce otvoreného dynamického konfigurátora (Skladanie) – pravidlo „pridaj / zapni <práca>“ (kolo k11). */
+export type DlazdicaPrikazu = { id: string; nazov: string; krok: string; zapnuta: boolean }
 
 /** Cieľ prechodu („ponuka“, „cenník“ …): adresa a slová, ktorými sa dá pomenovať. */
 export type CielPrechodu = { kluc: string; nazov: string; href: string; slova: readonly string[] }
@@ -37,6 +40,8 @@ export type KontextPrikazu = {
   miestnosti: readonly string[]
   /** ciele prechodov, ktoré rola vidí */
   ciele: readonly CielPrechodu[]
+  /** dlaždice prác otvoreného dynamického konfigurátora (iba Skladanie s definíciou) */
+  dlazdice?: readonly DlazdicaPrikazu[]
 }
 
 /** Miestnosť z príkazu: názov ako ho používateľ napísal (veľké začiatočné písmeno), rozmery v m. */
@@ -72,6 +77,11 @@ export type Rozpoznanie =
   /** `nejasne` = časť príkazu sedí rovnako na viac konfigurátorov („elektro“) – panel sa opýta čipmi, nič nehádá */
   | { druh: 'konfiguratory'; zapnut: string[]; vypnut: string[]; nenajdene: string[]; nejasne: { cast: string; kody: string[] }[] }
   | { druh: 'miestnosti'; miestnosti: MiestnostPrikazu[] }
+  /**
+   * „pridaj / zapni <práca>“ v Skladaní dynamického konfigurátora (kolo k11): dlaždice na zapnutie ako klik, už
+   * zapnuté, nenájdené časti a nejasné časti (rovnako silná zhoda na viac dlaždíc – čipy, nič sa nehádá)
+   */
+  | { druh: 'dlazdice'; zapnut: string[]; uzZapnute: string[]; nenajdene: string[]; nejasne: { cast: string; ids: string[] }[] }
   /** text pre klienta v Ponuke (text ponuky, sprievodný e-mail – AI; zhrnutie zmien – bez AI) */
   | { druh: 'text'; typ: TypTextu }
   /** pravidlo platí iba v zákazke (konfigurátory, miestnosti, uloženie ako skript) */
@@ -175,14 +185,15 @@ function silaZhody(prikaz: string, nazov: string): number {
 }
 
 /**
- * Konfigurátory, na ktoré sedí časť príkazu (každé slovo časti je začiatkom slova názvu alebo rovnaký základ). Pri
- * viacerých kandidátoch vyhrá najsilnejšia zhoda (rovnaké slovo pred inou koncovkou, prvé slovo názvu navyše):
- * „batérie“ = „Batérie / sanita …“, nie „Drez, batéria …“; „stavbu“ ostane oboje (Stavba – práca aj materiál).
+ * Kandidáti (konfigurátory, dlaždice prác), na ktorých názov sedí časť príkazu (každé slovo časti je začiatkom slova
+ * názvu alebo rovnaký základ). Pri viacerých vyhrá najsilnejšia zhoda (rovnaké slovo pred inou koncovkou, prvé slovo
+ * názvu navyše): „batérie“ = „Batérie / sanita …“, nie „Drez, batéria …“; „stavbu“ ostane oboje (Stavba – práca aj
+ * materiál); „priečky“ = „Priečky“ pred „Nové priečky“. `vynechat` = slová, ktoré iba hovoria, čo je to za vec.
  */
-function konfiguratoryCasti(cast: string, konfiguratory: readonly KonfiguratorPrikazu[]): string[] {
-  const hladane = vyznamneSlova(cast).filter((s) => s !== 'konfigurator' && s !== 'konfiguratory')
+function najsilnejsieZhody(cast: string, kandidati: readonly { kluc: string; nazov: string }[], vynechat: ReadonlySet<string>): string[] {
+  const hladane = vyznamneSlova(cast).filter((s) => !vynechat.has(s))
   if (hladane.length === 0) return []
-  const skore = konfiguratory.flatMap((k) => {
+  const skore = kandidati.flatMap((k) => {
     const slovaNazvu = vyznamneSlova(k.nazov)
     let spolu = 0
     for (const h of hladane) {
@@ -191,20 +202,35 @@ function konfiguratoryCasti(cast: string, konfiguratory: readonly KonfiguratorPr
       if (najlepsie === 0) return []
       spolu += najlepsie
     }
-    return [{ kod: k.kod, spolu }]
+    return [{ kluc: k.kluc, spolu }]
   })
   const max = Math.max(0, ...skore.map((x) => x.spolu))
-  return skore.filter((x) => x.spolu === max).map((x) => x.kod)
+  return [...new Set(skore.filter((x) => x.spolu === max).map((x) => x.kluc))]
+}
+
+const SLOVA_KONFIGURATORA = new Set(['konfigurator', 'konfiguratory'])
+
+function konfiguratoryCasti(cast: string, konfiguratory: readonly KonfiguratorPrikazu[]): string[] {
+  return najsilnejsieZhody(
+    cast,
+    konfiguratory.map((k) => ({ kluc: k.kod, nazov: k.nazov })),
+    SLOVA_KONFIGURATORA,
+  )
+}
+
+/** Časti príkazu oddelené čiarkou, „a“, „aj“, „+“, „plus“, „i“. */
+function castiPrikazu(text: string): string[] {
+  return text
+    .split(/\s*(?:,|;|\+|\ba\b|\baj\b|\bplus\b|\bi\b)\s*/)
+    .map((c) => c.trim())
+    .filter(Boolean)
 }
 
 function konfiguratory(n: string, k: KontextPrikazu): Rozpoznanie | null {
   const m = RE_KONFIGURATORY.exec(n)
   if (!m) return null
   const vypnut = VYPINA.has(m[1] as string)
-  const casti = (m[2] as string)
-    .split(/\s*(?:,|;|\+|\ba\b|\baj\b|\bplus\b|\bi\b)\s*/)
-    .map((c) => c.trim())
-    .filter(Boolean)
+  const casti = castiPrikazu(m[2] as string)
   const najdene: string[] = []
   const nenajdene: string[] = []
   const nejasne: { cast: string; kody: string[] }[] = []
@@ -217,6 +243,38 @@ function konfiguratory(n: string, k: KontextPrikazu): Rozpoznanie | null {
   if (najdene.length === 0 && nejasne.length === 0) return null
   if (!k.vZakazke) return { druh: 'mimoZakazky', co: 'konfiguratory' }
   return { druh: 'konfiguratory', zapnut: vypnut ? [] : najdene, vypnut: vypnut ? najdene : [], nenajdene, nejasne }
+}
+
+const RE_DLAZDICE = /^(?:zapni|zapnut|zapnite|pridaj|pridat|pridajte)\s+(?:(?:aj\s+)?(?:pracu|prace|dlazdicu|dlazdice)\s+)?(.+)$/
+const SLOVA_PRACE = new Set(['praca', 'pracu', 'prace', 'dlazdica', 'dlazdicu', 'dlazdice'])
+
+/**
+ * „pridaj / zapni <práca>“ (kolo k11) – iba v Skladaní dynamického konfigurátora, až keď pravidlo konfigurátorov nič
+ * nenašlo: každá časť príkazu sedí na dlaždicu prác rovnako ako na konfigurátor (`najsilnejsieZhody`); rovnako silná
+ * zhoda na viac dlaždíc = nejasné (čipy), časť bez zhody = nenájdená. Nič nenájdené → null (ďalšie pravidlá, AI).
+ */
+function dlazdice(n: string, k: KontextPrikazu): Rozpoznanie | null {
+  if (k.obrazovka !== 'skladanie' || !k.vZakazke || !k.dlazdice || k.dlazdice.length === 0) return null
+  const m = RE_DLAZDICE.exec(n)
+  if (!m) return null
+  const kandidati = k.dlazdice.map((d) => ({ kluc: d.id, nazov: d.nazov }))
+  const zapnute = new Set(k.dlazdice.filter((d) => d.zapnuta).map((d) => d.id))
+  const zapnut: string[] = []
+  const uzZapnute: string[] = []
+  const nenajdene: string[] = []
+  const nejasne: { cast: string; ids: string[] }[] = []
+  for (const c of castiPrikazu(m[1] as string)) {
+    const ids = najsilnejsieZhody(c, kandidati, SLOVA_PRACE)
+    if (ids.length === 0) nenajdene.push(c)
+    else if (ids.length > 1) nejasne.push({ cast: c, ids })
+    else {
+      const id = ids[0] as string
+      const ciel = zapnute.has(id) ? uzZapnute : zapnut
+      if (!ciel.includes(id)) ciel.push(id)
+    }
+  }
+  if (zapnut.length + uzZapnute.length + nejasne.length === 0) return null
+  return { druh: 'dlazdice', zapnut, uzZapnute, nenajdene, nejasne }
 }
 
 /** Najväčší rozmer miestnosti z príkazu (m) – „dlažba 60x60“ nie je miestnosť. */
@@ -337,6 +395,10 @@ export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
 
   const konf = konfiguratory(n, k)
   if (konf) return konf
+
+  // práce otvoreného dynamického konfigurátora – až keď príkaz nesedí na konfigurátor (kolo k11)
+  const dl = dlazdice(n, k)
+  if (dl) return dl
 
   const miestnosti = miestnostiPrikazu(t, k.miestnosti)
   if (miestnosti) return k.vZakazke ? { druh: 'miestnosti', miestnosti } : { druh: 'mimoZakazky', co: 'miestnosti' }

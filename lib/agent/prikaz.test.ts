@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cielePrechodov, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from './obrazovky'
+import { cielePrechodov, obrazovkaZCesty, prikladyObrazovky, textPrikladuPrace, zakazkaZCesty, zastupnyText } from './obrazovky'
 import { cielPrechodu, miestnostiPrikazu, rozpoznajPrikaz, skriptyPrikazu, textPrikazu, type KontextPrikazu } from './prikaz'
 import { klucPrikazu, normalizujText, zhodaSlova, zvysokTextu } from './slova'
 
@@ -22,6 +22,19 @@ const KONFIGURATORY = [
 ]
 
 const SABLONY = ['Obývačka', 'Kúpeľňa', 'Spálňa', 'Detská izba', 'WC', 'Kuchyňa']
+
+/** Dlaždice prác dynamického konfigurátora 01 (výber) – pravidlo „pridaj <práca>“ (kolo k11). */
+const DLAZDICE = [
+  { id: 'priecky', nazov: 'Priečky', krok: 'Búranie', zapnuta: false },
+  { id: 'zarubne', nazov: 'Oceľové zárubne', krok: 'Búranie', zapnuta: false },
+  { id: 'vchodDem', nazov: 'Vchodové dvere so zárubňou', krok: 'Búranie', zapnuta: false },
+  { id: 'novePriecky', nazov: 'Nové priečky', krok: 'Murovanie a omietky', zapnuta: false },
+  { id: 'stierkovanie', nazov: 'Stierkovanie', krok: 'Murovanie a omietky', zapnuta: false },
+  { id: 'nivelizacia', nazov: 'Nivelizácia', krok: 'Murovanie a omietky', zapnuta: false },
+  { id: 'dlazba', nazov: 'Dlažba', krok: 'Podlahy', zapnuta: false },
+  { id: 'malba', nazov: 'Maľba', krok: 'Maľovanie', zapnuta: true },
+  { id: 'zakryvanie', nazov: 'Zakrývanie', krok: 'Na záver', zapnuta: false },
+]
 
 const ID = '0b6f2a8e-4c1d-4e5f-9a7b-3c2d1e0f9a8b'
 
@@ -173,6 +186,46 @@ describe('pravidlá', () => {
   })
 })
 
+describe('pridaj / zapni <práca> – dynamický konfigurátor (kolo k11)', () => {
+  const sk = (zmena: Partial<KontextPrikazu> = {}) => kontext({ obrazovka: 'skladanie', dlazdice: DLAZDICE, ...zmena })
+  it('zapne dlaždicu ako klik; viac naraz; iný tvar slova; už zapnutá sa povie', () => {
+    expect(rozpoznajPrikaz('pridaj nivelizáciu', sk())).toEqual({ druh: 'dlazdice', zapnut: ['nivelizacia'], uzZapnute: [], nenajdene: [], nejasne: [] })
+    expect(rozpoznajPrikaz('zapni stierkovanie a zakrývanie', sk())).toMatchObject({ druh: 'dlazdice', zapnut: ['stierkovanie', 'zakryvanie'] })
+    expect(rozpoznajPrikaz('pridaj maľbu', sk())).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: ['malba'], nenajdene: [], nejasne: [] })
+    expect(rozpoznajPrikaz('pridaj prácu „Stierkovanie“', sk())).toMatchObject({ druh: 'dlazdice', zapnut: ['stierkovanie'] })
+    // „priečky“ = Priečky (prvé slovo), nie Nové priečky; celý názov rozlíši
+    expect(rozpoznajPrikaz('pridaj priečky', sk())).toMatchObject({ zapnut: ['priecky'] })
+    expect(rozpoznajPrikaz('pridaj nové priečky', sk())).toMatchObject({ zapnut: ['novePriecky'] })
+    expect(rozpoznajPrikaz('pridaj nivelizáciu a xyz', sk())).toMatchObject({ zapnut: ['nivelizacia'], nenajdene: ['xyz'] })
+  })
+
+  it('rovnako silná zhoda na viac dlaždíc = nejasné (čipy); konfigurátor má prednosť; mimo Skladania nie', () => {
+    expect(rozpoznajPrikaz('pridaj zárubňu', sk())).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: [], nenajdene: [], nejasne: [{ cast: 'zarubnu', ids: ['zarubne', 'vchodDem'] }] })
+    // „dlažbu“ sedí na konfigurátor Batérie / sanita / obklad / dlažba – pravidlo konfigurátorov je prvé
+    expect(rozpoznajPrikaz('pridaj dlažbu', sk())).toMatchObject({ druh: 'konfiguratory' })
+    // s miestnosťou to pravidlo nie je (všetky slová musia sedieť) → AI
+    expect(rozpoznajPrikaz('pridaj nivelizáciu do kúpeľne', sk())).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ obrazovka: 'vymery' }))).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ dlazdice: [] }))).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ vZakazke: false }))).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('odober nivelizáciu', sk())).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('pridaj xyz', sk())).toEqual({ druh: 'nic' })
+  })
+
+  it('príklad pod poľom so skutočnou dlaždicou: názov bez skloňovania (úvodzovky, kde by sa koncovka menila)', () => {
+    expect(textPrikladuPrace('Stierkovanie')).toBe('pridaj stierkovanie')
+    expect(textPrikladuPrace('Priečky')).toBe('pridaj priečky')
+    expect(textPrikladuPrace('Maľba')).toBe('pridaj „Maľba“')
+    expect(textPrikladuPrace('Doprava a odvoz odpadu')).toBe('pridaj „Doprava a odvoz odpadu“')
+    expect(rozpoznajPrikaz(textPrikladuPrace('Nivelizácia'), sk())).toMatchObject({ zapnut: ['nivelizacia'] })
+    expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, ukazkaKonfiguratora: 'zisk 1 700 €', pracaKonfiguratora: 'pridaj stierkovanie' })).toEqual(['zisk 1 700 €', 'pridaj stierkovanie', 'zapni podlahy'])
+    expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, pracaKonfiguratora: null })).toEqual(['zaokrúhli predaj na 9 000 €', 'zapni podlahy', 'ponuka'])
+    // Čitateľ a odoslaná verzia príklad nedostanú
+    expect(prikladyObrazovky('skladanie', { rola: 'citatel', vZakazke: true, pracaKonfiguratora: 'pridaj stierkovanie' })).toEqual(['ponuka'])
+    expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, lenCitanie: true, pracaKonfiguratora: 'pridaj stierkovanie' })).toEqual(['ponuka'])
+  })
+})
+
 describe('obrazovky', () => {
   it('obrazovka podľa trasy', () => {
     expect(obrazovkaZCesty('/zakazky')).toBe('zakazky')
@@ -223,7 +276,7 @@ describe('obrazovky', () => {
 })
 
 /** Rozpoznanie, ktoré mení zákazku alebo dáta (Čitateľ ho v príkladoch dostať nesmie). */
-const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'miestnosti', 'text'])
+const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'dlazdice', 'miestnosti', 'text'])
 const OBRAZOVKY = ['zakazky', 'zakazka', 'konfiguratory', 'vymery', 'skladanie', 'ponuka', 'sprava', 'ucet', 'ina'] as const
 const ROLY = ['admin', 'rozpoctar', 'citatel'] as const
 
@@ -242,6 +295,7 @@ describe('príklady pod poľom vždy niečo spravia', () => {
               ...prikladyObrazovky(obrazovka, { ...k, skripty }),
               ...prikladyObrazovky(obrazovka, { ...k, skripty: [], bezTextovPonuky: true }),
               ...(obrazovka === 'skladanie' ? prikladyObrazovky(obrazovka, { ...k, skripty: [], ukazkaKonfiguratora: 'zisk 1 700 €' }) : []),
+              ...(obrazovka === 'skladanie' ? prikladyObrazovky(obrazovka, { ...k, skripty: [], pracaKonfiguratora: textPrikladuPrace('Stierkovanie') }) : []),
             ]
             const kontextPanela = kontext({
               obrazovka,
@@ -249,6 +303,7 @@ describe('príklady pod poľom vždy niečo spravia', () => {
               skripty,
               konfiguratory: vKroku ? KONFIGURATORY : [],
               ciele: cielePrechodov(rola, vKroku ? { prvyKonfigurator: 'stavba-praca' } : null, detailZakazky),
+              ...(obrazovka === 'skladanie' && vKroku ? { dlazdice: DLAZDICE } : {}),
             })
             for (const p of priklady) {
               const r = rozpoznajPrikaz(p, kontextPanela)

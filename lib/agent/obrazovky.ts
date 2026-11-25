@@ -37,6 +37,8 @@ export function jeObrazovkaZakazky(o: ObrazovkaAgenta): boolean {
 
 /** Zástupný príklad „otvor <číslo>“ – doplní sa číslo naposledy zmenenej zákazky firmy (bez nej sa vynechá). */
 const OTVOR = 'otvor {cislo}'
+/** Zástupný príklad „pridaj <práca>“ – skutočná dlaždica otvoreného dynamického konfigurátora (bez nej sa vynechá). */
+const PRACA = 'pridaj {praca}'
 
 /**
  * Príklad pravidla obrazovky. `upravy` = mení zákazku alebo dáta (Čitateľ a odoslaná verzia ho nedostanú),
@@ -61,6 +63,7 @@ const PRAVIDLA_OBRAZOVKY: Record<ObrazovkaAgenta, readonly PrikladObrazovky[]> =
   ],
   skladanie: [
     { text: 'zaokrúhli predaj na 9 000 €', upravy: true, zakazka: true, ukazka: true },
+    { text: PRACA, upravy: true, zakazka: true },
     { text: 'zapni podlahy', upravy: true, zakazka: true },
     { text: 'ponuka', zakazka: true },
   ],
@@ -91,6 +94,11 @@ export type KontextPrikladov = {
   lenCitanie?: boolean
   /** panel Ponuky má texty pre klienta vlastnou časťou – príklady ich neopakujú */
   bezTextovPonuky?: boolean
+  /**
+   * príkaz „pridaj <práca>“ so skutočnou dlaždicou otvoreného dynamického konfigurátora (Skladanie, kolo k11 –
+   * `prikladPrace`); null / vynechané = príklad nie je
+   */
+  pracaKonfiguratora?: string | null
 }
 
 /**
@@ -115,6 +123,7 @@ export function prikladyObrazovky(o: ObrazovkaAgenta, k: KontextPrikladov): stri
     )
     .flatMap((p) => {
       if (p.text === OTVOR) return k.cisloZakazky ? [`otvor ${k.cisloZakazky}`] : []
+      if (p.text === PRACA) return k.pracaKonfiguratora ? [k.pracaKonfiguratora] : []
       return [p.ukazka && k.ukazkaKonfiguratora ? k.ukazkaKonfiguratora : p.text]
     })
   return [...new Set([...skripty, ...pravidla])].slice(0, 3)
@@ -177,4 +186,15 @@ export function cielePrechodov(rola: Rola, zakazka: { prvyKonfigurator: string |
   }
   out.push({ kluc: 'ucet', nazov: 'Účet', href: TRASY.ucet, slova: ['ucet', 'moj ucet', 'zmena hesla', 'heslo'] })
   return out
+}
+
+/**
+ * Text príkladu „pridaj <práca>“ pre dlaždicu (kolo k11): názov malými písmenami, keď sa 4. pád netvorí koncovkou
+ * („pridaj stierkovanie“, „pridaj priečky“); inak názov v úvodzovkách („pridaj „Maľba““) – názov sa neskloňuje
+ * hádaním. Pravidlo príkazu ho rozpozná v oboch tvaroch.
+ */
+export function textPrikladuPrace(nazov: string): string {
+  const slova = nazov.trim().split(/\s+/)
+  const bezKoncovky = slova.every((w) => !/[aá]$/i.test(w))
+  return bezKoncovky ? `pridaj ${nazov.trim().toLocaleLowerCase('sk')}` : `pridaj „${nazov.trim()}“`
 }

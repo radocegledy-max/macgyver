@@ -8,8 +8,8 @@ import type { Miestnost } from '@/lib/kalkulacia'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { fcislo, NB, norm, plural } from '@/lib/kalkulacia/format'
 import type { Operacia } from '@/lib/operacie'
-import type { MiestnostPrikazu, ObrazovkaAgenta } from '@/lib/agent/prikaz'
-import { jeObrazovkaZakazky } from '@/lib/agent/obrazovky'
+import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type MiestnostPrikazu, type ObrazovkaAgenta } from '@/lib/agent/prikaz'
+import { jeObrazovkaZakazky, textPrikladuPrace } from '@/lib/agent/obrazovky'
 import { zoznam, type VetyVysledku } from '@/lib/agent/texty'
 import type { PohladPorovnania } from '@/lib/pohlady/zakazky'
 import type { RezimUprav } from '@/lib/store'
@@ -115,6 +115,53 @@ export function zmenaKonfiguratorov(
   }
   const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
   return { operacie, vety: { hlavna, dalsie, preskocene: [] } }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Práce dynamického konfigurátora („pridaj maľbu“, kolo k11)
+// ---------------------------------------------------------------------------------------------------------------
+
+type DlazdicaVety = { id: string; nazov: string; krok: string }
+
+/**
+ * Príklad pod poľom v Skladaní dynamického konfigurátora: „pridaj <práca>“ so skutočnou dlaždicou (nič napevno) –
+ * prvá ešte nezapnutá, ktorú pravidlo príkazu naozaj rozpozná ako ju samu (nie konfigurátor, nie nejasnú). Žiadna
+ * taká → null (príklad sa vynechá).
+ */
+export function prikladPrace(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu): string | null {
+  for (const d of dlazdice) {
+    if (d.zapnuta) continue
+    const text = textPrikladuPrace(d.nazov)
+    const r = rozpoznajPrikaz(text, { ...k, dlazdice })
+    if (r.druh === 'dlazdice' && r.zapnut.length === 1 && r.zapnut[0] === d.id && r.nejasne.length === 0 && r.nenajdene.length === 0) return text
+  }
+  return null
+}
+
+/**
+ * Vety pravidla „pridaj <práca>“: „Pridaná práca: Maľba (Maľovanie).“, predvolené voľby, ktoré ostali ako po kliku,
+ * už zapnuté, nenájdené a nejasné časti príkazu.
+ */
+export function vetyDlazdic(
+  r: { uzZapnute: readonly string[]; nenajdene: readonly string[]; nejasne: readonly { cast: string; ids: readonly string[] }[] },
+  dlazdice: readonly DlazdicaVety[],
+  zapnute: readonly DlazdicaVety[],
+  ponechane: readonly string[],
+): VetyVysledku {
+  const dl = (id: string) => dlazdice.find((d) => d.id === id)
+  const sKrokom = (d: DlazdicaVety) => `${d.nazov} (${d.krok})`
+  const casti: string[] = []
+  if (zapnute.length > 0) casti.push(`${zapnute.length === 1 ? 'Pridaná práca' : 'Pridané práce'}: ${zoznam(zapnute.map(sKrokom))}.`)
+  if (ponechane.length > 0) casti.push(`Ostali predvolené voľby: ${ponechane.join(', ')} – zmeníte ich pri práci v konfigurátore.`)
+  const uz = r.uzZapnute.flatMap((id) => dl(id) ?? [])
+  if (uz.length > 0) casti.push(`Už ${uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam(uz.map(sKrokom))}.`)
+  if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)
+  for (const n of r.nejasne) {
+    const nazvy = n.ids.flatMap((id) => dl(id)?.nazov ?? [])
+    casti.push(`Pri „${n.cast}“ neviem, ktorú prácu myslíte: ${nazvy.slice(0, -1).join(', ')} alebo ${nazvy.at(-1)} – napíšte celý názov.`)
+  }
+  const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
+  return { hlavna, dalsie, preskocene: [] }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
