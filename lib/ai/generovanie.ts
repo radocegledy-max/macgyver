@@ -21,6 +21,7 @@ import { ocistiZoznam } from './ocista'
 import { POKYNY } from './prompty'
 import { spustiSlucku } from './slucka'
 import { dataPoziadavky, jeBezAi, pripravBeh, type KontextPoziadavky } from './spolocne'
+import { VETA_NEPLATITELA_PRE_MODEL } from './kontext'
 import { normalizuj, normalizujMj } from './text'
 import type { NahladImportu, PolozkaImportu, VstupGenerovania, VysledokGenerovania, VysledokImportu } from './typy'
 
@@ -28,21 +29,27 @@ import type { NahladImportu, PolozkaImportu, VstupGenerovania, VysledokGenerovan
 // Kontext pre texty klientovi (bez nákupu, prirážok a zisku)
 // ---------------------------------------------------------------------------------------------------------------
 
-function kontextPreKlienta(r: Rozpocet) {
-  const v = vypocitajZakazku(r)
+/**
+ * Ponuka pre texty klientovi (text ponuky, e-mail): moduly s predajom, termínom a platbami a súčty. Firma, ktorá nie je
+ * platiteľ DPH (kolo k10): moduly a súčet bez slova DPH („predaj“, „spolu“) a veta pre model, že suma je konečná.
+ */
+function kontextPreKlienta(r: Rozpocet, platitelDph: boolean) {
+  const v = vypocitajZakazku(r, { platitelDph })
+  const moduly = r.moduly
+    .filter((m) => m.zapnuty && m.polozky.length > 0)
+    .map((m) => ({
+      nazov: m.nazov,
+      predaj: v.moduly[m.kod]?.predaj.zaokruhlene,
+      termin: m.termin.text || (m.termin.rezim === 'datumy' ? `${fd(m.termin.od)} – ${fd(m.termin.do)}` : 'dohodou'),
+      platby: m.platby.map((p) => `${pct(p.podiel)} ${p.udalost}`),
+    }))
+  if (!v.platitelDph) return { moduly, spolu: v.dph.zaklad, dph: VETA_NEPLATITELA_PRE_MODEL }
   return {
-    moduly: r.moduly
-      .filter((m) => m.zapnuty && m.polozky.length > 0)
-      .map((m) => ({
-        nazov: m.nazov,
-        predajBezDph: v.moduly[m.kod]?.predaj.zaokruhlene,
-        termin: m.termin.text || (m.termin.rezim === 'datumy' ? `${fd(m.termin.od)} – ${fd(m.termin.do)}` : 'dohodou'),
-        platby: m.platby.map((p) => `${pct(p.podiel)} ${p.udalost}`),
-      })),
+    moduly: moduly.map(({ predaj, ...m }) => ({ nazov: m.nazov, predajBezDph: predaj, termin: m.termin, platby: m.platby })),
     spoluBezDph: v.dph.zaklad,
     dph: { sadzba: pct(v.sadzbaDph), suma: v.dph.dph },
     spoluSDph: v.dph.sDph,
-    prenesenieDanovejPovinnosti: r.prenesenieDanovejPovinnosti,
+    prenesenieDanovejPovinnosti: v.prenesenieDanovejPovinnosti,
   }
 }
 
@@ -74,7 +81,9 @@ export function zhrnutieZmienBezAi(p: PorovnanieVerzii): string {
   if (p.bezZmien) return '- Verzie sa nelíšia.'
   const r: string[] = []
   const z = p.zakazka
-  r.push(`- Spolu bez DPH: ${eur(z.bezDph.stara)} → ${eur(z.bezDph.nova)} (${znamienko(z.bezDph.rozdiel)}), s DPH ${eur(z.sDph.nova)}.`)
+  // obe verzie bez DPH (firma nie je platiteľ – kolo k10): jedna suma „Spolu“
+  if (!z.platitelDph.stara && !z.platitelDph.nova) r.push(`- Spolu: ${eur(z.bezDph.stara)} → ${eur(z.bezDph.nova)} (${znamienko(z.bezDph.rozdiel)}).`)
+  else r.push(`- Spolu bez DPH: ${eur(z.bezDph.stara)} → ${eur(z.bezDph.nova)} (${znamienko(z.bezDph.rozdiel)}), s DPH ${eur(z.sDph.nova)}.`)
   r.push(`- Zisk: ${eur(z.zisk.stara)} → ${eur(z.zisk.nova)} (${znamienko(z.zisk.rozdiel)}).`)
   for (const m of p.moduly) {
     if (d(m.predaj.rozdiel).isZero() && m.pridane + m.odobrate + m.zmenene === 0 && m.zmeny.length === 0) continue
@@ -110,10 +119,10 @@ export async function generuj(k: KontextPoziadavky, vstup: VstupGenerovania, por
   let format: Record<string, unknown> | null = null
   switch (vstup.typ) {
     case 'text_ponuky':
-      sprava = `${POKYNY.text_ponuky}\n\n<ponuka>${JSON.stringify(kontextPreKlienta(r as Rozpocet))}</ponuka>`
+      sprava = `${POKYNY.text_ponuky}\n\n<ponuka>${JSON.stringify(kontextPreKlienta(r as Rozpocet, k.platitelDph ?? true))}</ponuka>`
       break
     case 'email':
-      sprava = `${POKYNY.email}\n\n<ponuka>${JSON.stringify(kontextPreKlienta(r as Rozpocet))}</ponuka>`
+      sprava = `${POKYNY.email}\n\n<ponuka>${JSON.stringify(kontextPreKlienta(r as Rozpocet, k.platitelDph ?? true))}</ponuka>`
       break
     case 'poznamky': {
       const m = (r as Rozpocet).moduly.find((x) => x.kod === vstup.modul)!

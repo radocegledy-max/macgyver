@@ -6,19 +6,19 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, verziaRozpoctu, zakazka } from '@/lib/db/schema'
+import { auditLog, firma, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import { nacitajPodkladyPonuky, nacitajPonukuPreKlienta } from '@/lib/klient/server'
 import { dnesVBratislave, pridajDni } from '@/lib/klient/zostav'
 import { citajSubor } from '@/lib/testy/data'
 import { nacitajPodkladyVerzie } from '@/lib/pohlady/ponuka-verzie'
-import { ulozTextyPonukyFirmy, zoznamFiriem } from '../firmy'
+import { ulozTextyPonukyFirmy, ulozUdajeFirmy, zalozFirmu, zmazFirmu, zoznamFiriem } from '../firmy'
 import { COOKIE_AKTIVNEJ, hodnotaVolby } from '../jadro/aktivna'
 import { importujExcel } from '@/lib/import'
 import { novaVerziaDb, odosliVerziuDb, VZOR_ZAKAZKA_ID, zalozPrazdnuZakazkuDb, zalozZakazkuZImportuDb, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
 import { detailZakazky } from '../evidencia'
 import { cookiesAplikacie } from '../testy/poziadavka'
 import { zoznamVerzii } from '../verzie'
-import { zoznamZakaziek } from '../zakazky'
+import { upravZakazku, zalozZakazku, zoznamZakaziek } from '../zakazky'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -84,6 +84,54 @@ describe('číslo zákazky', () => {
     expect(detail.zakazka.cislo).toBe(`${ROK}-001`)
     expect(detail.verzie.map((v) => v.cisloPonuky)).toEqual([`${ROK}-001/1`])
     expect((await zoznamVerzii(VZOR_ZAKAZKA_ID))[0]?.cisloPonuky).toBe(`${ROK}-001/1`)
+  })
+})
+
+describe('vlastné číslovanie každej firmy (kolo k10)', () => {
+  it('nová zákazka firmy s predponou, zmena firmy zákazky (nové číslo, návrat = to isté, audit), zmena predpony iba pre nové čísla', async () => {
+    ako('admin')
+    const druha = ok(await zalozFirmu({ nazov: 'Číslovaná firma', adresa: '', ico: '', dic: '', icDph: '', predponaCisla: 'cf' })).firma
+    ako('rozpoctar')
+    const a = ok(await zalozZakazku({ nazov: 'Číslo – druhá firma', firmaId: druha.id }))
+    expect(await cislo(a.zakazkaId)).toBe(`CF-${ROK}-001`)
+    aktivuj(a.zakazkaId)
+    expect((await nacitajPodkladyPonuky())?.hlavicka.cisloPonuky).toBe(`CF-${ROK}-001/1`)
+    // zákazka predvolenej firmy → druhá firma: číslo z radu druhej; späť: pôvodné číslo; znova: to isté z radu
+    const b = await db().transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'Číslo – prepínanie' }, pouzivatelia.rozpoctar.id))
+    const povodne = await cislo(b.zakazkaId)
+    const [rb] = await db().select({ v: zakazka.verziaRiadku, f: zakazka.firmaId }).from(zakazka).where(eq(zakazka.id, b.zakazkaId))
+    const zmena = ok(await upravZakazku(b.zakazkaId, { firmaId: druha.id }, rb!.v))
+    expect(zmena.cislo).toBe(`CF-${ROK}-002`)
+    const spat = ok(await upravZakazku(b.zakazkaId, { firmaId: rb!.f }, zmena.verziaRiadku))
+    expect(spat.cislo).toBe(povodne)
+    const znova = ok(await upravZakazku(b.zakazkaId, { firmaId: druha.id }, spat.verziaRiadku))
+    expect(znova.cislo).toBe(`CF-${ROK}-002`)
+    const audit = await db()
+      .select({ stara: auditLog.staraHodnota, nova: auditLog.novaHodnota })
+      .from(auditLog)
+      .where(sql`${auditLog.entitaId} = ${b.zakazkaId} and ${auditLog.pole} = 'cislo'`)
+      .orderBy(auditLog.id)
+    expect(audit).toEqual([
+      { stara: povodne, nova: `CF-${ROK}-002` },
+      { stara: `CF-${ROK}-002`, nova: povodne },
+      { stara: povodne, nova: `CF-${ROK}-002` },
+    ])
+    // úprava bez zmeny firmy číslo nemení a do auditu ho nepíše
+    expect(ok(await upravZakazku(b.zakazkaId, { nazov: 'Číslo – premenovaná' }, znova.verziaRiadku)).cislo).toBe(`CF-${ROK}-002`)
+    // zmena predpony firmy: existujúce zákazky si číslo nechajú, nová zákazka dostane novú predponu
+    ako('admin')
+    const f = ok(await zoznamFiriem()).firmy.find((x) => x.id === druha.id)!
+    ok(await ulozUdajeFirmy(druha.id, { ...f.udaje, predponaCisla: 'CX' }, f.verziaRiadku))
+    ako('rozpoctar')
+    expect([await cislo(a.zakazkaId), await cislo(b.zakazkaId)]).toEqual([`CF-${ROK}-001`, `CF-${ROK}-002`])
+    const c = ok(await zalozZakazku({ nazov: 'Číslo – nová predpona', firmaId: druha.id }))
+    expect(await cislo(c.zakazkaId)).toBe(`CX-${ROK}-001`)
+    // zoznam a hľadanie s predponou
+    expect((await zoznamZakaziek()).find((z) => z.id === c.zakazkaId)?.cislo).toBe(`CX-${ROK}-001`)
+    for (const id of [a.zakazkaId, b.zakazkaId, c.zakazkaId]) await db().delete(zakazka).where(eq(zakazka.id, id))
+    ako('admin')
+    ok(await zmazFirmu(druha.id))
+    expect(await db().select().from(firma).where(eq(firma.id, druha.id))).toEqual([])
   })
 })
 

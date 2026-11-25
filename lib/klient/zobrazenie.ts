@@ -80,6 +80,9 @@ export const DOLOZKA_PRENESENIA =
   'Prenesenie daňovej povinnosti podľa § 69 ods. 12 písm. j) zákona č. 222/2004 Z. z. o dani z pridanej hodnoty ' +
   'v znení neskorších predpisov – daň je povinný zaplatiť príjemca plnenia.'
 
+/** Veta pod súčtom ponuky firmy, ktorá nie je platiteľ DPH (kolo k10) – náhľad aj PDF. */
+export const VETA_NEPLATITELA = 'Dodávateľ nie je platiteľ DPH.'
+
 /** Začiatok interného upozornenia v náhľade (Main:634). */
 export const UPOZORNENIE_NAHLADU = 'Interné upozornenie, v PDF nebude: '
 

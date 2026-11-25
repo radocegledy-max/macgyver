@@ -67,3 +67,33 @@ export function dalsieCisloPonuky(predpona: string, rok: number, posledne: numbe
 export function vetaDalsiehoCisla(predpona: string, rok: number, posledne: number): string {
   return `Ďalšia ponuka dostane číslo ${dalsieCisloPonuky(predpona, rok, posledne)}.`
 }
+
+/**
+ * Číslovanie pre formuláre firmy (Správa → Firmy a ponuka): tento rok v Europe/Bratislava, posledné pridelené poradie
+ * podľa predpony (rad bez záznamu = 0) a predpony všetkých firiem (návrh a obsadená predpona).
+ */
+export type CislovanieFiriem = {
+  rok: number
+  /** predpona ('' = bez predpony) → posledné pridelené poradie v roku `rok` */
+  posledne: Readonly<Record<string, number>>
+  firmy: readonly { id: string; nazov: string; predpona: string }[]
+}
+
+/** Firma, ktorá už má túto predponu (okrem `okremId`); null = predpona je voľná. */
+export function firmaSPredponou(c: CislovanieFiriem, predpona: string, okremId: string | null): { id: string; nazov: string } | null {
+  return c.firmy.find((f) => f.predpona === predpona && f.id !== okremId) ?? null
+}
+
+/**
+ * Hláška pri predpone obsadenej inou firmou – rovnaká ako na serveri (`lib/data/sprava/firmy.ts`). `nazov` = názov
+ * firmy na obrazovke (prázdny = „Firma bez názvu“).
+ */
+export function chybaObsadenejPredpony(predpona: string, nazov: string): string {
+  const kto = `firma „${nazov}“`
+  return predpona ? `Predponu ${predpona} už má ${kto} – zvoľte inú.` : `Bez predpony je už ${kto} – zadajte predponu.`
+}
+
+/** Ukážka pod poľom: veta s číslom ďalšej ponuky v rade predpony (`vetaDalsiehoCisla`) z počítadiel formulára. */
+export function ukazkaCisla(c: CislovanieFiriem, predpona: string): string {
+  return vetaDalsiehoCisla(predpona, c.rok, c.posledne[predpona] ?? 0)
+}

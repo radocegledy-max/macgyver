@@ -52,6 +52,8 @@ export default async function RozpocetLayout({ children }: { children: ReactNode
             aktivny && rezim && { rozpocet: aktivny.rozpocet, verziaRozpoctuId: aktivny.verzia.id, verzie: aktivny.verzieRiadkov, rezim }
           }
           minimalnaPrirazka={aktivny?.minimalnaPrirazka ?? null}
+          // firma zákazky je platiteľ DPH (odoslaná verzia podľa snímky) – súčty bez DPH u neplatiteľa
+          platitelDph={aktivny?.platitelDph ?? true}
           // definície dynamických konfigurátorov – skoky na výskyt a dlaždice v palete Ctrl K
           konfiguratory={aktivny && { definicie: aktivny.definicie, aktivne: aktivny.aktivneDefinicie }}
         >

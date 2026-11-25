@@ -25,6 +25,11 @@ export type KontextPoziadavky = {
   rozpocet: Rozpocet | null
   citlive: CitliveUdaje
   minimalnaPrirazka: MinimalnaPrirazka
+  /**
+   * firma zákazky je platiteľ DPH (kolo k10; `AktivnyRozpocet.platitelDph`); vynechané = áno. Neplatiteľ: kontext pre
+   * model povie, že sumy sú konečné, a texty pre klienta nepíšu „s DPH / bez DPH“.
+   */
+  platitelDph?: boolean
   /** testy podstrčia vlastné dáta, dátum a id */
   data?: DataAi
   dnes?: string

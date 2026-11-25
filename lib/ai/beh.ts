@@ -58,6 +58,8 @@ export type KontextBehu = {
   dnes: string
   noveId: () => string
   minimalnaPrirazka: MinimalnaPrirazka
+  /** firma zákazky je platiteľ DPH (kolo k10) – súčty a kontext zákazky pre model */
+  platitelDph: boolean
   /** sprievodca: dôvody výberu modulov a odhadu výmer */
   plan: StavPlanu | null
   /** položky, ktorým už nástroj navrhol cenu (id → zdrojId) */
@@ -72,6 +74,7 @@ export function novyKontextBehu(v: {
   data: DataAi
   dnes: string
   minimalnaPrirazka?: MinimalnaPrirazka
+  platitelDph?: boolean
   noveId?: () => string
   plan?: boolean
 }): KontextBehu {
@@ -86,6 +89,7 @@ export function novyKontextBehu(v: {
     dnes: v.dnes,
     noveId: v.noveId ?? (() => crypto.randomUUID()),
     minimalnaPrirazka: v.minimalnaPrirazka ?? null,
+    platitelDph: v.platitelDph ?? true,
     plan: v.plan ? { dovodyModulov: new Map(), dovodyVymer: new Map() } : null,
     navrhnuteCeny: new Map(),
     odovodneniaEnginu: [],

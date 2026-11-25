@@ -41,6 +41,7 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
             firmaId: firmaNahladu.firmaId,
             zakazkaId: aktivny.zakazka.id,
             verziaRiadku: aktivny.zakazka.verziaRiadku,
+            cisloVerzie: aktivny.verzia.cislo,
             menit: upravyNahladu,
             uzamknuta: aktivny.verzia.uzamknuta,
           }}
@@ -57,7 +58,7 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
   ])
   // aktívna zákazka existuje (inak by nacitajVypocitanuZakazku presmerovala); súbežne zmazaná → zoznam zákaziek
   if (!detail || !zakazkaFirmy) redirect(TRASY.zakazky)
-  const { firma } = await firmaPonuky(zakazkaFirmy.firmaId)
+  const { firma, platitelDph } = await firmaPonuky(zakazkaFirmy.firmaId)
   const h = podklady?.hlavicka
   // odoslaná verzia: firma, ktorá ponuku vystavila (snímka z času odoslania; bez názvu = ako vo výbere)
   const vystavila = aktivny.verzia.uzamknuta ? (h && h.firma.nazov !== ZASTUPNE.nazovFirmy ? h.firma.nazov : 'Firma bez názvu') : null
@@ -78,7 +79,12 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
         chybaHlavicky={{
           klient: !aktivny.zakazka.klient,
           adresa: !aktivny.zakazka.adresa,
-          firma: chybajuceUdajeFirmy({ udaje: { nazov: firma.nazov ?? '', adresa: firma.adresa ?? '', ico: firma.ico ?? '', dic: firma.dic ?? '', icDph: firma.icDph ?? '' }, logo: firma.logo }),
+          // neplatiteľ DPH (kolo k10) IČ DPH mať nemusí
+          firma: chybajuceUdajeFirmy({
+            udaje: { nazov: firma.nazov ?? '', adresa: firma.adresa ?? '', ico: firma.ico ?? '', dic: firma.dic ?? '', icDph: firma.icDph ?? '' },
+            logo: firma.logo,
+            platitelDph,
+          }),
           icDphKlienta: stavIcDphKlienta(detail.zakazka.klient),
         }}
         firma={{ firmy: firmy.ok ? firmy.firmy : [], firmaId: zakazkaFirmy.firmaId, vystavila }}

@@ -45,7 +45,7 @@ const ZAKAZKA: PrehladZakazky = {
   firma: { id: 'f1', nazov: 'Firma s. r. o.' },
   verzia: { id: 'v1', cislo: 1, stav: 'rozpracovana', uzamknuta: false },
   pocetVerzii: 1,
-  sumy: { naklad: '55472.01', bezDph: '66131.21', dph: '15210.18', sDph: '81341.39', zisk: '10659.20', pocetModulov: 18, pocetSUpozornenim: 4 },
+  sumy: { naklad: '55472.01', bezDph: '66131.21', dph: '15210.18', sDph: '81341.39', platitelDph: true, zisk: '10659.20', pocetModulov: 18, pocetSUpozornenim: 4 },
   zmenene: { kedy: '2026-11-12T09:05:00Z', kto: 'Eva Nováková' },
   archivovana: null,
   verziaRiadku: 3,

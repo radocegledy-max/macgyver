@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { PonukaPreKlienta } from '@/lib/klient/typy'
 import { zostavHlavicku, zostavPonuku } from '@/lib/klient/zostav'
-import { DOLOZKA_PRENESENIA } from '@/lib/klient/zobrazenie'
+import { DOLOZKA_PRENESENIA, VETA_NEPLATITELA } from '@/lib/klient/zobrazenie'
 import { HLAVICKA_VZORU } from '@/lib/testy/ponuka'
 import { textHtml } from '@/lib/testy/strazca'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
@@ -119,6 +119,22 @@ describe('HTML šablóna PDF ponuky', () => {
     expect(DOLOZKA_PRENESENIA).toContain('prenesenie daňovej povinnosti'.replace('p', 'P'))
     expect(DOLOZKA_PRENESENIA).toContain('§ 69 ods. 12 písm. j) zákona č. 222/2004 Z. z.')
     expect(text).not.toContain(DOLOZKA_PRENESENIA)
+  })
+
+  it('firma, ktorá nie je platiteľ DPH (kolo k10): jedna suma Spolu a veta pod ňou, bez DPH, bez doložky, bez IČ DPH', () => {
+    const hlavicka = zostavHlavicku({ firma: { nazov: 'Malá firma', icDph: '' }, zakazka: 'Z', verzia: 1, datum: '2026-11-12', platitelDph: false })
+    const p = zostavPonuku({ rozpocet: { ...VZOR, prenesenieDanovejPovinnosti: true }, hlavicka, platitelDph: false }) as PonukaPreKlienta
+    const h = htmlPonuky(p, null)
+    const t = textHtml(h).replace(/\s+/g, ' ')
+    // zhrnutie + 18 modulov: „Spolu“ a veta, nikde „s DPH“ ani riadok DPH
+    expect(t.split(`Spolu 66 131,21 € ${VETA_NEPLATITELA}`)).toHaveLength(2)
+    expect(t.split(VETA_NEPLATITELA)).toHaveLength(1 + 1 + 18)
+    expect(t).not.toMatch(/s DPH|bez DPH|DPH \d/)
+    expect(t).not.toContain(DOLOZKA_PRENESENIA)
+    expect(t).toContain('Moduly 1 – 17 spolu')
+    expect(h).toContain('<th class="s">Suma</th>')
+    // dodávateľ bez IČ DPH: ani riadok, ani zástupný text (aj v pätke strán)
+    expect(h).not.toContain('IČ DPH')
   })
 
   it('ponuka jedného modulu: bez zhrnutia, modul hneď za hlavičkou', () => {

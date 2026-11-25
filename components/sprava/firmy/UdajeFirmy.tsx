@@ -6,15 +6,18 @@ import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { Button } from '@/components/ui/Button'
 import { PataFormulara } from '@/components/ui/PataFormulara'
 import { TRIEDA_STITKU, Pole, TextovePole } from '@/components/ui/Pole'
+import { Prepinac } from '@/components/ui/Prepinac'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { PoleIcDph } from '@/components/vies/PoleIcDph'
 import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/firmy'
+import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { udajeFirmySchema, type Firma, type UdajeFirmy } from '@/lib/firmy/vstupy'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import type { ViesJson } from '@/lib/vies/typy'
-import type { Obnovenie } from './texty'
+import { chybaPredponyVoFormulari, PolePredpony } from './PolePredpony'
+import { vetaPlatitela, type Obnovenie } from './texty'
 
 export type PropsCasti = {
   firma: Firma
@@ -28,26 +31,41 @@ const POLIA_FIRMY = ['nazov', 'adresa', 'ico', 'dic', 'icDph'] as const
 const rozdielneUdaje = (a: UdajeFirmy, b: UdajeFirmy) => POLIA_FIRMY.some((k) => a[k] !== b[k])
 
 /**
- * Údaje firmy do PDF ponuky (R20): názov, adresa, IČO, DIČ a IČ DPH s overením vo VIES v jednom formulári. Hlášky pri
- * poliach z tej istej schémy ako na serveri (focus na prvé pole s chybou), „Neuložené zmeny“ (aj nové overenie VIES,
- * ktoré sa uloží s údajmi) a pri súbežnej úprave „Načítať znova“. „Použiť názov a adresu“ z VIES vyplní Názov firmy
- * a Adresu (vyplnené inak ukáže rozdiel). Nezmenený formulár prevezme čerstvé údaje, keď ich načíta iná časť stránky.
+ * Údaje firmy do PDF ponuky (R20): názov, adresa, IČO, DIČ a IČ DPH s overením vo VIES, prepínač **Platiteľ DPH**
+ * a **Predpona čísla ponuky** s ukážkou čísla ďalšej ponuky (kolo k10) v jednom formulári. Hlášky pri poliach z tej
+ * istej schémy ako na serveri (focus na prvé pole s chybou; predpona inej firmy sa ohlási hneď pri písaní),
+ * „Neuložené zmeny“ (aj nové overenie VIES, ktoré sa uloží s údajmi) a pri súbežnej úprave „Načítať znova“. „Použiť
+ * názov a adresu“ z VIES vyplní Názov firmy a Adresu (vyplnené inak ukáže rozdiel). Nezmenený formulár prevezme
+ * čerstvé údaje, keď ich načíta iná časť stránky.
  */
-export function CastUdajovFirmy({ firma: f, onUlozene, onObnov }: PropsCasti) {
+export function CastUdajovFirmy({ firma: f, onUlozene, onObnov, cislovanie }: PropsCasti & { cislovanie: CislovanieFiriem }) {
+  const id = useId()
   const [udaje, setUdaje] = useState<UdajeFirmy>(f.udaje)
   const [vies, setVies] = useState<ViesJson | null>(f.vies)
+  const [platitelDph, setPlatitelDph] = useState(f.platitelDph)
+  const [predpona, setPredpona] = useState(f.predponaCisla)
   const [chyby, setChyby] = useState<Record<string, string>>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
-  const zmenene = rozdielneUdaje(udaje, f.udaje) || vies !== f.vies
+  const neulozene = (z: Firma) => rozdielneUdaje(udaje, z.udaje) || vies !== z.vies || platitelDph !== z.platitelDph || predpona !== z.predponaCisla
+  const zmenene = neulozene(f)
+  const chybaPredpony = predpona === f.predponaCisla ? null : chybaPredponyVoFormulari(predpona, cislovanie, f.id)
   // čerstvé údaje zo servera (iná časť načítala znova, obnovenie stránky) prevezme formulár, iba ak v ňom nič nemeníte
   const [zdroj, setZdroj] = useState(f)
   if (f !== zdroj) {
     setZdroj(f)
-    if (!rozdielneUdaje(udaje, zdroj.udaje) && vies === zdroj.vies) {
+    if (!neulozene(zdroj)) {
       setUdaje(f.udaje)
       setVies(f.vies)
+      setPlatitelDph(f.platitelDph)
+      setPredpona(f.predponaCisla)
     }
+  }
+  const prevezmi = (z: Firma) => {
+    setUdaje(z.udaje)
+    setVies(z.vies)
+    setPlatitelDph(z.platitelDph)
+    setPredpona(z.predponaCisla)
   }
 
   const zrusChybu = (k: string) => {
@@ -64,18 +82,17 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov }: PropsCasti) {
     setHlasenie({ druh: 'pracuje', text: 'Načítava sa…' })
     const o = await onObnov()
     if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
-    setUdaje(o.firma.udaje)
-    setVies(o.firma.vies)
+    prevezmi(o.firma)
     setChyby({})
     setHlasenie({ druh: 'ok', text: 'Údaje sú načítané znova. Ak treba, zmeny zopakujte.' })
   }
 
   const uloz = async () => {
     if (hlasenie?.druh === 'pracuje') return
-    const vstup = { ...udaje, vies }
+    const vstup = { ...udaje, vies, platitelDph, predponaCisla: predpona }
     const v = udajeFirmySchema.safeParse(vstup)
-    if (!v.success) {
-      setChyby(chybyPoli(v.error))
+    if (!v.success || chybaPredpony) {
+      setChyby({ ...(v.success ? {} : chybyPoli(v.error)), ...(chybaPredpony ? { predponaCisla: chybaPredpony } : {}) })
       poOdoslani()
       return setHlasenie(null)
     }
@@ -83,16 +100,20 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov }: PropsCasti) {
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const o = await ulozUdajeFirmy(f.id, vstup, f.verziaRiadku)
     if (!o.ok) {
+      if (o.pole === 'predponaCisla') {
+        setChyby({ predponaCisla: o.sprava })
+        poOdoslani()
+        return setHlasenie(null)
+      }
       return setHlasenie({ druh: 'chyba', text: o.sprava, akcia: o.dovod === 'konflikt' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined })
     }
-    setUdaje(o.firma.udaje)
-    setVies(o.firma.vies)
+    prevezmi(o.firma)
     onUlozene(o.firma)
     setHlasenie({ druh: 'ok', text: 'Údaje firmy sú uložené. Nové PDF ponuky ich už obsahuje.' })
   }
 
   return (
-    <BoxCasti id="udaje-firmy" nadpis="Údaje firmy" popis="Hlavička a päta každej ponuky.">
+    <BoxCasti id="udaje-firmy" nadpis="Údaje firmy" popis="Hlavička a päta každej ponuky, DPH a číslo ponuky.">
       <form
         noValidate
         aria-label="Údaje firmy"
@@ -126,6 +147,27 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov }: PropsCasti) {
                 zrusChybu('adresa')
               }}
               jednoriadkovaAdresa={false}
+            />
+            <div className="flex items-start justify-between gap-4" data-rz="platitel-dph-firmy">
+              <div className="min-w-0">
+                <p id={`${id}-platitel`} className={TRIEDA_STITKU}>
+                  Platiteľ DPH
+                </p>
+                <p id={`${id}-platitel-veta`} className="mt-0.5 text-sm font-medium text-ink-2">
+                  {vetaPlatitela(platitelDph)}
+                </p>
+              </div>
+              <Prepinac zapnuty={platitelDph} onPrepni={setPlatitelDph} oznacenie={`${id}-platitel`} popis={`${id}-platitel-veta`} rz="platitel-dph" className="-my-2 -mr-2" />
+            </div>
+            <PolePredpony
+              value={predpona}
+              onChange={(p) => {
+                setPredpona(p)
+                zrusChybu('predponaCisla')
+              }}
+              cislovanie={cislovanie}
+              chyba={chyby.predponaCisla ?? chybaPredpony ?? undefined}
+              existujuca
             />
           </div>
         </TeloBoxu>

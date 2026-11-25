@@ -133,7 +133,8 @@ export function UpravaZakazky({
           },
           karta.verziaRiadku,
         )
-        if (v.ok) onHotovo(`Údaje zákazky „${udaje.nazov.trim()}“ sú uložené.`)
+        // iná firma = číslo z radu novej firmy (kolo k10) – oznam ho povie
+        if (v.ok) onHotovo(`Údaje zákazky „${udaje.nazov.trim()}“ sú uložené.${v.cislo !== karta.cislo ? ` Číslo zákazky je teraz ${v.cislo}.` : ''}`)
         else setHlasenie({ druh: 'chyba', text: v.sprava })
       }}
     >

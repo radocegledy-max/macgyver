@@ -20,7 +20,7 @@ import { expect, test } from './priprava/test'
 
 /**
  * Správa → Firmy a ponuka s viacerými firmami (kolo k9, iba Admin): s jednou firmou obrazovka ako doteraz (bez otázky
- * na firmu, iba nenápadne „Pridať ďalšiu firmu“), pridanie druhej firmy dialógom (texty ponuky z predvolenej) a tretej
+ * na firmu, iba nenápadne „Pridať ďalšiu firmu“), pridanie druhej firmy dialógom (od kola k10 začína prázdna) a tretej
  * kópiou (údaje, logo, texty), zoznam firiem (logo, IČO, počet zákaziek, štítok stavu), predvolená, deaktivácia,
  * odstránenie iba nepoužitej (potvrdenie; použitá a predvolená s vetou prečo), VIES pri firme (výsledok sa uloží
  * s údajmi, zmena IČ DPH ho zruší), Rozpočtár a Čitateľ obrazovku nevidia, História zmien ukáže zmeny firmy.
@@ -58,7 +58,7 @@ test.describe('Admin', () => {
   test.use(prihlasenyAko('admin'))
   test.afterEach(() => obnovNastavenia())
 
-  test('jedna firma bez otázok; druhá dialógom (texty z predvolenej), tretia kópiou; zoznam; História zmien', async ({ page }, testInfo) => {
+  test('jedna firma bez otázok; druhá dialógom (prázdna – kolo k10), tretia kópiou; zoznam; História zmien', async ({ page }, testInfo) => {
     test.skip(!iba1440(testInfo.project.name), 'funkčný tok nezávisí od šírky okna')
     test.slow()
     const chyby = sledujChyby(page)
@@ -78,7 +78,8 @@ test.describe('Admin', () => {
     const pridat = page.getByRole('button', { name: 'Pridať ďalšiu firmu' })
     await pridat.click()
     const dialog = page.getByRole('dialog', { name: 'Nová firma' })
-    await expect(dialog).toHaveAccessibleDescription(`Úvod, záver a platnosť ponuky prevezme z firmy „${PRVA.firmaNazov}“. Údaje a logo doplníte v úprave firmy.`)
+    // kolo k10: nová firma začína prázdna (nič sa nepreberá z predvolenej)
+    await expect(dialog).toHaveAccessibleDescription('Údaje, logo a texty ponuky doplníte v úprave firmy.')
     const nazov = dialog.getByLabel('Názov firmy')
     await expect(nazov).toBeFocused()
     await dialog.getByRole('button', { name: 'Pridať firmu' }).click()
@@ -98,8 +99,8 @@ test.describe('Admin', () => {
     await pockajNaHydrataciu(page)
     await expect(page.getByRole('status').filter({ hasText: 'Firma je pridaná. Doplňte jej údaje a logo.' })).toBeVisible()
     await expect(page.getByText('Aktívna firma · 0 zákaziek')).toBeVisible()
-    await expect(page.getByRole('form', { name: 'Texty ponuky' }).getByLabel('Úvod')).toHaveValue(PRVA.ponukaUvod)
-    await expect(page.getByRole('form', { name: 'Texty ponuky' }).getByLabel('Platnosť ponuky')).toHaveValue('21')
+    await expect(page.getByRole('form', { name: 'Texty ponuky' }).getByLabel('Úvod')).toHaveValue('')
+    await expect(page.getByRole('form', { name: 'Texty ponuky' }).getByLabel('Platnosť ponuky')).toHaveValue('30')
     await expect(udajeFirmy(page).getByLabel('IČO')).toHaveValue('')
     await expect(page.locator('[data-rz="bez-loga"]')).toBeVisible()
     await expect(page.locator('[data-rz="chybajuce-udaje"]')).toContainText('V ponuke zatiaľ chýba: logo, adresa, IČO, DIČ a IČ DPH.')

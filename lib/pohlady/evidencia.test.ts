@@ -138,7 +138,7 @@ describe('potvrdenie zmeny stavu (nevratné vo vzťahu k verzii)', () => {
 })
 
 describe('vydané ponuky a posledné zmeny', () => {
-  const sumy = { naklad: '1', bezDph: '100.00', dph: '23.00', sDph: '123.00', zisk: '10.00', pocetModulov: 18, pocetSUpozornenim: 0 }
+  const sumy = { naklad: '1', bezDph: '100.00', dph: '23.00', sDph: '123.00', platitelDph: true, zisk: '10.00', pocetModulov: 18, pocetSUpozornenim: 0 }
   const v = (cislo: number, uzamknuta: PrehladVerzie['uzamknuta'], o: Partial<PrehladVerzie> = {}): PrehladVerzie => ({
     id: `v${cislo}`,
     cislo,

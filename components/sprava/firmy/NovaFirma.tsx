@@ -7,38 +7,50 @@ import { Dialog, PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { zalozFirmu } from '@/lib/data/firmy'
-import type { Firma } from '@/lib/firmy/vstupy'
+import { firmaSPredponou, navrhPredpony, type CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { trasaFirmy } from '@/lib/pohlady/sprava'
-import { vetaNovejFirmy } from './texty'
+import { chybaPredponyVoFormulari, PolePredpony } from './PolePredpony'
+import { VETA_NOVEJ_FIRMY } from './texty'
 
 export type NovaFirmaProps = {
   otvoreny: boolean
   onZavri: () => void
-  /** predvolená firma – nová firma prevezme jej úvod, záver a platnosť ponuky */
-  predvolena: Firma | null
+  /** rok, počítadlá čísel a predpony firiem – návrh predpony a ukážka čísla ďalšej ponuky */
+  cislovanie: CislovanieFiriem
 }
 
 /**
- * Dialóg „Nová firma“ (Pridať firmu): jediné pole Názov firmy a veta, čo nová firma prevezme. Bez ďalších otázok –
- * texty ponuky (úvod, záver, platnosť) prevezme z predvolenej firmy (firmy sa líšia údajmi a logom, texty býva
- * rovnaký), údaje a logo sa doplnia v úprave firmy, ktorá sa po pridaní hneď otvorí. Celú firmu (aj údaje a logo)
- * skopíruje „Vytvoriť kópiu“ pri firme.
+ * Dialóg „Nová firma“ (Pridať firmu): Názov firmy a Predpona čísla ponuky. Nová firma začína prázdna (kolo k10 – úvod,
+ * záver ani platnosť sa nepreberajú z predvolenej firmy; údaje, logo a texty sa doplnia v úprave firmy, ktorá sa po
+ * pridaní hneď otvorí). Predponu formulár navrhuje z názvu, kým ju používateľ sám neprepíše (`navrhPredpony` –
+ * obsadená dostane číslicu); pod poľom ukážka čísla ďalšej ponuky. Prázdna predpona, ktorú už má iná firma, = server
+ * použije návrh (ukážka to rovno ukáže). Celú firmu (aj údaje a logo) skopíruje „Vytvoriť kópiu“ pri firme.
  */
-export function NovaFirma({ otvoreny, onZavri, predvolena }: NovaFirmaProps) {
+export function NovaFirma({ otvoreny, onZavri, cislovanie }: NovaFirmaProps) {
   return (
-    <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová firma" popis={vetaNovejFirmy(predvolena)} rz="nova-firma">
-      <Formular predvolena={predvolena} onZrus={onZavri} />
+    <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová firma" popis={VETA_NOVEJ_FIRMY} rz="nova-firma">
+      <Formular cislovanie={cislovanie} onZrus={onZavri} />
     </Dialog>
   )
 }
 
-function Formular({ predvolena, onZrus }: { predvolena: Firma | null; onZrus: () => void }) {
+function Formular({ cislovanie, onZrus }: { cislovanie: CislovanieFiriem; onZrus: () => void }) {
   const router = useRouter()
   const pole = useRef<HTMLInputElement>(null)
+  const polePredpony = useRef<HTMLDivElement>(null)
   const [nazov, setNazov] = useState('')
+  // null = predpona sa navrhuje z názvu (používateľ ju ešte neprepísal)
+  const [vlastna, setVlastna] = useState<string | null>(null)
   const [chyba, setChyba] = useState<string | undefined>()
+  const [chybaPredpony, setChybaPredpony] = useState<string | undefined>()
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
+  const navrh = navrhPredpony(nazov, cislovanie.firmy.map((f) => f.predpona))
+  const predpona = vlastna ?? navrh
+  // prázdna predpona, ktorú už má iná firma → server použije návrh
+  const pouzita = predpona === '' && firmaSPredponou(cislovanie, '', null) ? navrh : predpona
+  const zivaChyba = predpona === '' ? null : chybaPredponyVoFormulari(predpona, cislovanie, null)
+  const fokusPredpony = () => polePredpony.current?.querySelector<HTMLInputElement>('input')?.focus()
 
   const pridaj = async () => {
     if (pracuje) return
@@ -47,10 +59,15 @@ function Formular({ predvolena, onZrus }: { predvolena: Firma | null; onZrus: ()
       pole.current?.focus()
       return
     }
+    if (zivaChyba) return fokusPredpony()
     setHlasenie({ druh: 'pracuje', text: 'Pridáva sa…' })
-    const v = await zalozFirmu({ nazov, adresa: '', ico: '', dic: '', icDph: '' }, predvolena ? { textyZ: predvolena.id } : {})
+    const v = await zalozFirmu({ nazov, adresa: '', ico: '', dic: '', icDph: '', predponaCisla: predpona })
     if (!v.ok) {
       setHlasenie(null)
+      if (v.pole === 'predponaCisla') {
+        setChybaPredpony(v.sprava)
+        return fokusPredpony()
+      }
       setChyba(v.sprava)
       return pole.current?.focus()
     }
@@ -66,20 +83,35 @@ function Formular({ predvolena, onZrus }: { predvolena: Firma | null; onZrus: ()
         void pridaj()
       }}
     >
-      <Pole
-        ref={pole}
-        popis="Názov firmy"
-        value={nazov}
-        onChange={(e) => {
-          setNazov(e.currentTarget.value)
-          setChyba(undefined)
-        }}
-        chyba={chyba}
-        maxLength={200}
-        autoComplete="organization"
-        placeholder="napr. MacGuyver Interiéry s. r. o."
-        data-autofocus
-      />
+      <div className="grid gap-5">
+        <Pole
+          ref={pole}
+          popis="Názov firmy"
+          value={nazov}
+          onChange={(e) => {
+            setNazov(e.currentTarget.value)
+            setChyba(undefined)
+            if (vlastna === null) setChybaPredpony(undefined)
+          }}
+          chyba={chyba}
+          maxLength={200}
+          autoComplete="organization"
+          placeholder="napr. MacGuyver Interiéry s. r. o."
+          data-autofocus
+        />
+        <div ref={polePredpony}>
+          <PolePredpony
+            value={predpona}
+            onChange={(p) => {
+              setVlastna(p)
+              setChybaPredpony(undefined)
+            }}
+            cislovanie={cislovanie}
+            chyba={chybaPredpony ?? zivaChyba ?? undefined}
+            pouzita={pouzita}
+          />
+        </div>
+      </div>
       <RiadokStavu hlasenie={hlasenie} />
       <div className={PATA_DIALOGU_V_TELE}>
         <Button variant="quiet" onClick={onZrus}>

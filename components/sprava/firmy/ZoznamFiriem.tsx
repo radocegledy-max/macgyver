@@ -11,6 +11,7 @@ import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { RIADOK_CIN } from '@/components/ui/Tabulka'
+import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { nazovFirmy, type Firma } from '@/lib/firmy/vstupy'
 import { obrazovkaSpravy, trasaFirmy } from '@/lib/pohlady/sprava'
 import { NovaFirma } from './NovaFirma'
@@ -26,11 +27,19 @@ const OD_MD = 'hidden md:table-cell'
  * Zákazky (počet aj archivovaných), Stav (štítok predvolená / aktívna / neaktívna; neaktívna má tichý názov). Celý
  * riadok otvára úpravu firmy (`/sprava/firma/<id>`) – klávesnica: odkaz s názvom firmy.
  */
-export function ZoznamFiriem({ firmy: zoServera, odstranena = null }: { firmy: Firma[]; odstranena?: string | null }) {
+export function ZoznamFiriem({
+  firmy: zoServera,
+  odstranena = null,
+  cislovanie,
+}: {
+  firmy: Firma[]
+  odstranena?: string | null
+  /** rok, počítadlá čísel a predpony firiem – Nová firma (návrh predpony, ukážka čísla) */
+  cislovanie: CislovanieFiriem
+}) {
   const [firmy] = useStavZoServera(zoServera)
   const [nova, setNova] = useState(false)
   const [hlasenie] = useState<Hlasenie | null>(() => (odstranena ? { druh: 'ok', text: `Firma „${odstranena}“ je odstránená.` } : null))
-  const predvolena = firmy.find((f) => f.predvolena) ?? null
 
   // hláška po odstránení sa ukáže raz – adresa bez `?odstranena=`
   useEffect(() => {
@@ -83,7 +92,7 @@ export function ZoznamFiriem({ firmy: zoServera, odstranena = null }: { firmy: F
         </table>
       </BoxTabulky>
 
-      <NovaFirma otvoreny={nova} onZavri={() => setNova(false)} predvolena={predvolena} />
+      <NovaFirma otvoreny={nova} onZavri={() => setNova(false)} cislovanie={cislovanie} />
     </>
   )
 }

@@ -49,13 +49,25 @@ describe('údaje firmy', () => {
     expect(
       chybajuceUdajeFirmy({ udaje: { nazov: 'Firma', adresa: 'Adresa', ico: '12345678', dic: '', icDph: 'SK1' }, logo: { typ: 'image/png', base64: 'AA==', bajtov: 1 } }),
     ).toEqual(['[DIČ]'])
+    // neplatiteľ DPH (kolo k10) IČ DPH mať nemusí
+    expect(chybajuceUdajeFirmy({ udaje: { ...PRAZDNA, nazov: 'N' }, logo: null, platitelDph: false })).toEqual(['[LOGO FIRMY]', '[ADRESA FIRMY]', '[IČO]', '[DIČ]'])
+  })
+
+  it('platiteľ DPH a predpona čísla (kolo k10): predpona veľkými bez diakritiky, 0 – 6 znakov A – Z a 0 – 9', () => {
+    expect(udajeFirmySchema.parse({ ...PRAZDNA, platitelDph: false, predponaCisla: ' mač1 ' })).toEqual({ ...PRAZDNA, platitelDph: false, predponaCisla: 'MAC1' })
+    expect(udajeFirmySchema.parse({ ...PRAZDNA, predponaCisla: '' }).predponaCisla).toBe('')
+    expect('predponaCisla' in udajeFirmySchema.parse(PRAZDNA)).toBe(false)
+    expect(chyba({ ...PRAZDNA, predponaCisla: 'ABCDEFG' })).toBe('Predpona môže mať najviac 6 znakov.')
+    expect(chyba({ ...PRAZDNA, predponaCisla: 'A B' })).toBe('Predpona môže mať iba písmená A – Z a číslice, bez medzier a pomlčiek.')
+    expect(chyba({ ...PRAZDNA, predponaCisla: 'x'.repeat(41) })).toBe('Predpona môže mať najviac 6 znakov.')
+    expect(udajeFirmySchema.safeParse({ ...PRAZDNA, platitelDph: 'nie' }).success).toBe(false)
   })
 })
 
 describe('výber firmy', () => {
-  const a = { id: 'a', nazov: 'A', aktivna: true, predvolena: true }
-  const b = { id: 'b', nazov: 'B', aktivna: true, predvolena: false }
-  const c = { id: 'c', nazov: 'C', aktivna: false, predvolena: false }
+  const a = { id: 'a', nazov: 'A', aktivna: true, predvolena: true, platitelDph: true }
+  const b = { id: 'b', nazov: 'B', aktivna: true, predvolena: false, platitelDph: false }
+  const c = { id: 'c', nazov: 'C', aktivna: false, predvolena: false, platitelDph: true }
 
   it('názov na obrazovke: prázdny = „Firma bez názvu“', () => {
     expect(nazovFirmy({ nazov: '  ' })).toBe('Firma bez názvu')

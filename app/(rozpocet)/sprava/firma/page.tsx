@@ -4,7 +4,7 @@ import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
 import { UpravaFirmy } from '@/components/sprava/firmy/UpravaFirmy'
 import { ZoznamFiriem } from '@/components/sprava/firmy/ZoznamFiriem'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
-import { zoznamFiriem } from '@/lib/data/firmy'
+import { cislovanieFiriem, zoznamFiriem } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
 
@@ -27,13 +27,14 @@ function parameter(adresa: Record<string, string | string[] | undefined>, kluc: 
 export default async function FirmyStranka({ searchParams }: PageProps<'/sprava/firma'>) {
   const pouzivatel = await vyzadujPouzivatela()
   if (!smieVidietSpravu('firma', pouzivatel.rola)) return <BezOpravnenia nazov={OBRAZOVKA.nazov} />
-  const v = await zoznamFiriem()
+  const [v, c] = await Promise.all([zoznamFiriem(), cislovanieFiriem()])
   if (!v.ok) return v.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={v.sprava} />
+  if (!c.ok) return c.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={c.sprava} />
   const odstranena = parameter(await searchParams, 'odstranena')
   const [jedina] = v.firmy
   if (v.firmy.length === 1 && jedina) {
     const aktivny = await nacitajAktivnyRozpocetAkJe()
-    return <UpravaFirmy firma={jedina} pocetFiriem={1} ukazkovePdf={aktivny !== null} odstranena={odstranena} />
+    return <UpravaFirmy firma={jedina} pocetFiriem={1} ukazkovePdf={aktivny !== null} odstranena={odstranena} cislovanie={c.cislovanie} />
   }
-  return <ZoznamFiriem firmy={v.firmy} odstranena={odstranena} />
+  return <ZoznamFiriem firmy={v.firmy} odstranena={odstranena} cislovanie={c.cislovanie} />
 }

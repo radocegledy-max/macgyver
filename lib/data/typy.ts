@@ -10,6 +10,8 @@ export type SumyZakazky = {
   bezDph: string
   dph: string
   sDph: string
+  /** firma verzie je platiteľ DPH (kolo k10); false = jedna suma „Spolu“ (= `bezDph`) */
+  platitelDph: boolean
   zisk: string
   /** počet zapnutých modulov */
   pocetModulov: number

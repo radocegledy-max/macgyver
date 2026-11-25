@@ -9,6 +9,7 @@
  * SVG sa pred uložením vykreslí do PNG (`lib/nastavenia/logo.ts`). Dátová vrstva: `lib/data/sprava/firmy.ts`.
  */
 import { db } from '@/lib/db/klient'
+import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { udajeFirmySchema, type Firma, type FirmaNaVyber, type VstupFirmy } from '@/lib/firmy/vstupy'
 import { HLASKY_LOGA, MAX_LOGO_B, spracujLogo } from '@/lib/nastavenia/logo'
 import { textyPonukySchema, type VstupTextovPonuky } from '@/lib/sprava/vstupy'
@@ -17,6 +18,7 @@ import { chyba, type Odpoved } from './odpovede'
 import { akciaAdmina } from './spolocne'
 import { citaniePrihlaseneho } from './sprava/pristup'
 import {
+  cislovanieFiriemDb,
   detailFirmyDb,
   firmyNaVyberDb,
   kopirujFirmuDb,
@@ -55,31 +57,37 @@ export async function detailFirmy(id: string): Promise<Odpoved<{ firma: Firma }>
   return akciaAdmina('detailFirmy', async () => (jeUuid(id) ? firmaAleboChyba(id) : NEEXISTUJE), { obnovit: false })
 }
 
+/**
+ * Číslovanie pre formuláre firmy (kolo k10): rok, posledné poradie podľa predpony a predpony firiem – ukážka čísla
+ * ďalšej ponuky pod poľom predpony a návrh pri založení – Admin.
+ */
+export async function cislovanieFiriem(): Promise<Odpoved<{ cislovanie: CislovanieFiriem }>> {
+  return akciaAdmina('cislovanieFiriem', async () => ({ ok: true, cislovanie: await cislovanieFiriemDb(db()) }), { obnovit: false })
+}
+
 /** Firmy pre výber v zákazke (Nová zákazka, Ponuka, úprava zákazky) – každý prihlásený. */
 export async function firmyNaVyber(): Promise<Odpoved<{ firmy: FirmaNaVyber[] }>> {
   return citaniePrihlaseneho('firmyNaVyber', async () => ({ ok: true, firmy: await firmyNaVyberDb(db()) }))
 }
 
 /**
- * Nová firma s údajmi – Admin. Texty ponuky (úvod, záver, platnosť) prevezme z firmy `textyZ` (Pridať firmu: z
- * predvolenej – firmy sa líšia údajmi a logom, texty ponuky býva rovnaký), bez nej prázdne s platnosťou 30 dní.
+ * Nová firma s údajmi – Admin. Začína prázdna (kolo k10): úvod a záver ponuky prázdne, platnosť 30 dní, platiteľ DPH;
+ * predpona čísla zadaná (obsadená = chyba pri poli), prázdna (ak ju už má iná firma, návrh z názvu) alebo bez zadania
+ * návrh z názvu. Celú firmu skopíruje `vytvorKopiuFirmy`.
  */
-export async function zalozFirmu(vstup: VstupFirmy, moznosti: { textyZ?: string } = {}): Promise<Odpoved<{ firma: Firma }>> {
+export async function zalozFirmu(vstup: VstupFirmy): Promise<Odpoved<{ firma: Firma }>> {
   return akciaAdmina('zalozFirmu', async (admin) => {
     const v = udajeFirmySchema.safeParse(vstup)
     if (!v.success) return chybaVstupu(v.error)
-    const zdroj = moznosti.textyZ
-    if (zdroj !== undefined && !jeUuid(zdroj)) return NEEXISTUJE
-    const id = await db().transaction(async (tx) => {
-      const texty = zdroj === undefined ? undefined : (await detailFirmyDb(tx, zdroj))?.texty
-      if (zdroj !== undefined && !texty) return null
-      return zalozFirmuDb(tx, v.data, kontext(admin.id, 'firma.zaloz'), texty)
-    })
-    return id ? firmaAleboChyba(id) : NEEXISTUJE
+    const id = await db().transaction((tx) => zalozFirmuDb(tx, v.data, kontext(admin.id, 'firma.zaloz')))
+    return firmaAleboChyba(id)
   })
 }
 
-/** Údaje firmy do PDF (názov, adresa, IČO, DIČ, IČ DPH a výsledok VIES) – Admin. */
+/**
+ * Údaje firmy do PDF (názov, adresa, IČO, DIČ, IČ DPH a výsledok VIES), platiteľ DPH a predpona čísla ponuky (kolo
+ * k10; predpona obsadená inou firmou = chyba pri poli `predponaCisla`) – Admin.
+ */
 export async function ulozUdajeFirmy(id: string, vstup: VstupFirmy, ocakavanaVerzia: number): Promise<Odpoved<{ firma: Firma }>> {
   return akciaAdmina('ulozUdajeFirmy', async (admin) => {
     if (!jeUuid(id)) return NEEXISTUJE

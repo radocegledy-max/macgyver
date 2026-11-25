@@ -326,8 +326,14 @@ export type SuctySkupiny = {
 }
 
 export type VysledokZakazky = {
-  /** použitá sadzba DPH (0 pri prenesení daňovej povinnosti) */
+  /** použitá sadzba DPH (0 pri prenesení daňovej povinnosti a u neplatiteľa DPH) */
   sadzbaDph: Cislo
+  /**
+   * firma, ktorá ponuku vystavuje, je platiteľ DPH (`MoznostiZakazky.platitelDph`); false = ponuka bez DPH – pohľady
+   * ukážu jednu sumu „Spolu“ (= `dph.zaklad`) a vetu „Dodávateľ nie je platiteľ DPH.“
+   */
+  platitelDph: boolean
+  /** prenesenie daňovej povinnosti sa uplatní (iba u platiteľa DPH; uložené je v `Rozpocet`) */
   prenesenieDanovejPovinnosti: boolean
   vymery: VyhodnoteneVymery
   /** všetky moduly (aj vypnuté – kvôli dlaždiciam), kľúč = kód */
