@@ -800,6 +800,21 @@ medzi A a C sa preto nenasadzuje a celá E2E sada nie je brána (ako v kole k7).
 
 ## 11. Rozpory a otvorené otázky
 
+**Rozhodnutia koordinátora (25. 11. 2026) – záväzné pre stavbu:** všetky odporúčania v tabuľke platia, s jednou
+zmenou a tromi upresneniami:
+
+- **Bod 7 (odporúčaný variant) – inak než odporúčanie:** pri **pridaní skupiny** (klik na dlaždicu, rýchly štart,
+  skript) sa ako počiatočný variant zvolí odporúčaný (prvé `odporucane`, ktorého podmienka nad prácami platí), inak
+  predvolený z definície – tak sa správa schválená ukážka (Obklad 120 × 60 začne na Flexibilnom). **Potom sa variant
+  sám nikdy nemení** – keď sa práca zmení, presunie sa iba text „odporúčané …“ pri čipe.
+- **Bod 1:** závislosť aj na zapnutí zdrojového konfigurátora sa stavia celá (hák obchodu, server, strážca s konfliktom)
+  – zjednodušenie z §10.4 sa nepoužije.
+- **Bod 13:** ceny „príklad“ dostanú iba položky bez akejkoľvek ceny; existujúca cena firmy sa nikdy neprepíše.
+  Upozornenie `cenaPriklad` v Kontrole pred odoslaním je podmienkou (fáza A).
+- **Bod 5:** vrstvy a strany iba v Správe (odchýlka od ukážky) – zapísať do `docs/ODCHYLKY.md`.
+
+Zjednodušenia z §10.4 sa bez nového rozhodnutia nepoužijú; ak fáza narastie, agent to napíše do správy a pokračuje.
+
 | # | Rozhodnutie | Čo ukázal kód / dáta | Odporúčanie | Ak sa nerozhodne inak |
 |---|---|---|---|---|
 | 1 | R2 „zdrojový konfigurátor zapnutý“ | `modul.zapnuty` mení 7 ciest (krok 1, Skladanie, Ponuka, pravidlo agenta, skript, `navrhni_moduly`, `navrhni_prace`); dnes zapnutie nemení riadky nikde | hák obchodu + server + konflikt (§4.2, §5.3) | stavia sa podľa §4 |
