@@ -101,10 +101,12 @@ server aj prehliadač):
   ručné položky cenníka konfigurátora (`zostavaZVyberu`: naviazané na výmeru → výmera × 1, inak pevné, bez množstva
   → cenník; každá raz; generované riadky nie), prirážka a texty iné než predvolené zo Správy. `nezahrnute` = počty
   ručných položiek mimo cenníka, opakovaných položiek a vlastných volieb / prác (veta pod prehľadom).
-- `krokyZOperacii(operacie)` – prijatý návrh AI → kroky, iba ak sa dá celý vyjadriť: zapnutie konfigurátorov, nové
-  položky z cenníka (väzba → výmera × 1, množstvo → pevné, inak cenník), prirážka a texty konfigurátora
-  (`sekcia.pridaj` sa vynechá). Vypnutie konfigurátora, položka mimo cenníka alebo generovaná a každá iná operácia
-  → `null` (tlačidlo „Uložiť ako skript – nabudúce bez AI“ sa neukáže).
+- `krokyZOperacii(operacie, { rozpocet, definicie }?)` – prijatý návrh AI → kroky, iba ak sa dá celý vyjadriť:
+  zapnutie konfigurátorov, nové položky z cenníka (väzba → výmera × 1, množstvo → pevné, inak cenník), prirážka
+  a texty konfigurátora (`sekcia.pridaj` sa vynechá); od kola k11 so stavom pred návrhom aj práce dynamického
+  konfigurátora (`konfig.nastav`) ako `rychlyStart` s vloženými výskytmi – iba bez straty (§10.4). Vypnutie
+  konfigurátora, položka mimo cenníka, miestnosť a každá iná operácia → `null` (tlačidlo „Uložiť ako skript –
+  nabudúce bez AI“ sa neukáže).
 
 ## 4. Príkaz – poradie vyhodnotenia (`lib/agent/prikaz.ts`)
 
@@ -127,13 +129,15 @@ názov, zapnutý), názvy šablón miestností zo Správy a ciele prechodov pod�
    „výmery“, „cenník“, „skripty“ …, aj „choď na / otvor …“; kroky zákazky iba v kroku 1 – 4) · „otvor <číslo alebo
    časť názvu>“ / „nájdi zákazku …“ (hľadá sa iba v aplikácii) · „zapni / pridaj / vypni / odober <konfigurátory>“
    (viac naraz – čiarka, „a“, „aj“, „+“; začiatky slov; vyhrá najsilnejšia zhoda, rovnako silná na viac
-   konfigurátorov = `nejasne`) · miestnosti („obývačka 4x5, kúpeľňa 2 × 2,5, výška 2,6“, aj „WC 1x1,5x2,4“; prvé
+   konfigurátorov = `nejasne`) · „pridaj / zapni <práca>“ (kolo k11, iba Skladanie dynamického konfigurátora
+   a až keď príkaz nesedí na konfigurátor – §10.3) · miestnosti („obývačka 4x5, kúpeľňa 2 × 2,5, výška 2,6“, aj „WC 1x1,5x2,4“; prvé
    slovo názvu musí sedieť so šablónou miestností alebo príkaz začína „miestnosť“; rozmer nad 0 a najviac 50 m;
    okrem miestností a výšky nič iné) · časť názvu skriptu (1 – 3 slová po aspoň 4 znaky) → `vyberSkriptu` (sám sa
    nespustí). Konfigurátory, miestnosti a uloženie ako skript mimo kroku 1 – 4 → `mimoZakazky` (pokojná veta).
 3. **AI** – `nic` v kroku 1 – 4 s právom meniť verziu: v Skladaní dnešný poradca (`/api/ai/prikaz`), v Konfigurátoroch,
    Výmerach a Ponuke účel `agent` (`/api/ai/agent`); mimo krokov zákazky (Zákazky, detail zákazky, Správa, Účet) AI
-   nerobí nič (iba „nová zákazka <popis>“ → sprievodca).
+   nerobí nič (iba „nová zákazka <popis>“ → sprievodca). V dynamickom konfigurátore (Skladanie) a pri zapnutom
+   dynamickom konfigurátore (agent) AI navrhuje aj práce z dlaždíc (`navrhni_prace`, kolo k11 – §10.1).
 4. **Nič** → „Toto zatiaľ neviem.“ + príklady obrazovky (`prikladyObrazovky`); keď AI nebeží, veta z `HLASKY`
    (účel `agent` v nej povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ – `bezAiAgenta`). Odoslaná alebo staršia verzia
    a Čitateľ: zmena sa nevykoná ani nepošle AI – pokojná veta (`vetaZakazane`).
@@ -223,7 +227,8 @@ bežia bez AI. AI sa použije iba pri voľnom príkaze.“
 Nový účel `agent` = `BEH.poradca` (low, 8 000 tokenov, 6 krokov); modely ani parametre volania sa nemenia.
 Kontext pre model iba cez `lib/ai/kontext.ts` (`textKontextu` – maskovanie, bez klienta a názvu zákazky), príkaz
 v značke `<prikaz>`. Nástroje: dnešné okrem `navrhni_cenu` a `skontroluj_modul` (ceny rieši Skladanie) + nový
-`navrhni_miestnosti` (miestnosti so zosúladením dynamických konfigurátorov); výsledok je jeden návrh za celú zákazku
+`navrhni_miestnosti` (miestnosti so zosúladením dynamických konfigurátorov; od kola k11 so značkami zo šablóny)
+a pri zapnutom dynamickom konfigurátore `navrhni_prace` (§10.1); výsledok je jeden návrh za celú zákazku
 (`modul = null`, riadky predaj zákazky, zisk, zapnuté konfigurátory, miestnosti). `POST /api/ai/agent` vyžaduje právo
 upravovať a neuzamknutú verziu. Text príkazu sa ukladá iba do `agent_uloha` v databáze aplikácie.
 
@@ -259,7 +264,7 @@ História zmien · účel `agent` s nastavením poradcu · premenovanie „Asist
 | panel – skripty podľa obrazovky | v kroku 1 – 4 čip skript spustí; na Zákazkách otvorí Novú zákazku s vybraným skriptom (`/zakazky?nova=1&skript=<id>`); v Správe, na Účte a na detaile zákazky je namiesto čipov veta a „Spravovať skripty“ (iba Admin), Rozpočtár tam časť Skripty nemá; čipy sú všetky aktívne skripty (najpoužívanejšie prvé, naraz 6 – ostatné rozbalí „Ďalšie skripty (n)“), nefiltrujú sa podľa obrazovky | skript pracuje iba v otvorenej alebo novej zákazke |
 | panel – zvyčajne aj | samostatná časť „Zvyčajne pridávate“ pod Súvislosťami (návrh: riadok v Súvislostiach) | — |
 | výsledok skriptu | hlavná veta zlučuje položky a práce; bez nových položiek je hlavnou vetou prvá zmena (prirážka, texty, čakajúca výmera, zapnuté) so zmenou sumy; hláška Novej zákazky na kroku 1 vynechá „Zapnuté: …“ (výber je vidieť) | „Hotovo, +15,06 €.“ nepovedalo, čo sa zmenilo |
-| Uložiť ako skript z návrhu AI | vie vyjadriť: zapnutie konfigurátorov, nové položky z cenníka, prirážku (ako pevné percento z návrhu – skript neprepočíta cieľ predaja), texty konfigurátora; nevie: vypnutie konfigurátora, položky mimo cenníka, zmeny cien a existujúcich položiek, výmery, miestnosti, voľby dynamického konfigurátora – tlačidlo sa vtedy neukáže; cieľový príkaz bez AI tlačidlo nemá; fráza = celý príkaz | skript je konečná množina krokov (§3) |
+| Uložiť ako skript z návrhu AI | vie vyjadriť: zapnutie konfigurátorov, nové položky z cenníka, prirážku (ako pevné percento z návrhu – skript neprepočíta cieľ predaja), texty konfigurátora, od kola k11 aj práce dynamického konfigurátora bez straty (§10.4); nevie: vypnutie konfigurátora, položky mimo cenníka, zmeny cien a existujúcich položiek, výmery, miestnosti, práce viazané na konkrétne miestnosti – tlačidlo sa vtedy neukáže; cieľový príkaz bez AI tlačidlo nemá; fráza = celý príkaz | skript je konečná množina krokov (§3) |
 | Nová zákazka | „Začať skriptom (nepovinné)“ iba pri prázdnej zákazke (nie Zo vzoru, Z Excelu ani pri sprievodcovi); predvyplnenie z panela adresou (`&nazov=`, `&skript=`); keď skript nič nepridal, „Vrátiť“ nie je | skript sa použije na prázdnu zákazku v tej istej transakcii ako jej založenie |
 | Uložiť zákazku ako skript | skript nemá frázy (spustí ho názov); veta o nezahrnutých povie aj vlastné voľby a opakované položky; zákazka bez obsahu = veta a „Zavrieť“; aspoň jeden krok musí ostať | čo sa nedostane, musí byť povedané |
 | zvyklosti – zdroj | bez archivovaných zákaziek (zadanie: okrem vzorovej) | — |
@@ -281,8 +286,95 @@ hovorí, že kópia je bez spúšťacích fráz; AI agenta mimo Skladania overuj
 
 ### 9.4 Čo kolo nerieši
 
-- AI nad voľbami dynamického konfigurátora (dlaždice a voľby z voľného textu) – návrh AI s voľbami sa ani nedá uložiť
-  ako skript.
+- ~~AI nad voľbami dynamického konfigurátora~~ – postavené v kole k11 (§10): práce z voľného textu (iba pridanie),
+  pravidlo „pridaj <práca>“ a uloženie bezstratového návrhu ako skript. Zmena a odobratie existujúcich prác príkazom
+  ostáva nepostavené.
 - Hromadné úpravy cenníka príkazom (zmena cien, presuny položiek).
-- Lacnejší model pre jednoduché úlohy – modely ani parametre volania sa nemenili.
+- Lacnejší model pre jednoduché úlohy – modely ani parametre volania sa nemenili (ani v kole k11).
 - Mazanie zákazky príkazom – nevratné, agent to nerobí; skript ani pravidlo nič nemažú.
+
+## 10. Kolo k11 – práce z voľného textu v dynamickom konfigurátore
+
+Zadanie: `…/podklady/k11/ZADANIE.md`. Používateľ napíše v Skladaní dynamického konfigurátora (alebo v paneli Agent
+v Konfigurátoroch, Výmerach a Ponuke) vetou, čo sa má robiť – „vymaľuj obývačku a spálňu na bielo, v kúpeľni obklad
+a dlažba“, „pribudne druhá kúpeľňa 2 × 2,5 m, daj do nej dlažbu“ – a agent ukáže návrh: zoznam prác ľudskou rečou
+(„Maľba – Obývačka, Spálňa · biela“) a sumy pred → po z enginu; po „Prijať“ sú práce v konfigurátore presne tak,
+akoby ich naklikal; jedno „Vrátiť“ vráti celý návrh; značka AI.
+
+### 10.1 Nástroj `navrhni_prace` (`lib/ai/prace.ts`, jadro `lib/konfigurator/dynamicky/prace.ts`)
+
+- **Kde:** slučka poradcu v Skladaní, keď je otvorený konfigurátor dynamický (nástroje `NASTROJE_DYNAMICKEHO` =
+  spoločné + `navrhni_miestnosti` + `navrhni_prace`), a agent (účel `agent`), keď zákazka má aspoň jeden zapnutý
+  dynamický konfigurátor (`NASTROJE_AGENTA_PRACE`); miestnosť a práca v nej idú v jednom návrhu. Ostatné konfigurátory
+  majú ďalej `NASTROJE` – ich cachovaná predpona sa nezmenila.
+- **Vstup:** `{ modul, prace: [{ dlazdica, miestnosti?, volby?, kusy?, rozmer?, mnozstvo?, sucasti? }], dovod }` –
+  dlaždica (id z definície), miestnosti (kódy alebo presné názvy miestností zákazky, „vsetky“, alebo „predvolene“ =
+  ako po kliku; pri ďalšom výskyte treba miestnosti zadať), voľby (parameter → id alebo presný názov voľby z ponuky,
+  prepínač, číslo, text), kusy, rozmer (dĺžka, výška), vlastné množstvo, súčasti (zapnutá).
+- **Skladanie volieb** (`pridajPrace`) iba prechodmi z `akcie.ts` – to isté, čo klik: `zapniDlazdicu` (prvý výskyt
+  s predvolenými miestnosťami a voľbami), `pridajVyskyt` (ako „+ Pridať ďalšiu …“), `zvolParameter`, `zmenVyskyt`
+  (miestnosti), `nastavKusy`, `nastavRozmer`, `nastavVlastneMnozstvo`, `prepniSucast`. Výsledok ide do
+  `operacieKonfiguratora` so snímkou cien cenníka definície (`podkladyPracDb` načíta ceny ako obrazovka), takže návrh
+  prejde strážcom generovaných riadkov pri uložení; vypnutý konfigurátor návrh zapne (`modul.uprav`). Peniaze ani
+  množstvá nástroj nepočíta – rozdiel návrhu počíta engine, modelu sa vráti, čo pribudlo (slovami, množstvo z generátora).
+- **Iba pridáva:** existujúce výskyty nemení; dlaždica s jedným výskytom, ktorá už je, aj vypnutá dlaždica, ktorá si
+  pamätá voľby (zapnutím by sa vrátili), je chyba pre model s vetou „zmenu treba spraviť v konfigurátore“; miestnosť,
+  ktorú už má iná podlaha (skupina miestností), sa nepresúva – povie sa to (`vynechane`).
+- **Nič nehádať:** neznáma dlaždica, parameter, voľba, miestnosť či súčasť je `ChybaPrace` → chyba nástroja s tým, čo je
+  na výber („Na výber: f30x30 (30 × 30), …“); parameter, ktorý by sa pri ostatných voľbách neuplatnil, tiež. Voľby,
+  ktoré príkaz nepovedal, ostanú ako po kliku a nástroj ich vráti (`ponechanePredvolene`) – veta ich povie. Vlastné
+  voľby a vlastné práce nástroj nezakladá (existujúcu vlastnú voľbu zákazky vybrať vie).
+- **`navrhni_miestnosti`** (presunutý z `lib/ai/agent.ts`): nová miestnosť dostane dvere, okná a značky zo šablóny
+  miestností s rovnakým názvom („Kúpeľňa 2“ → Kúpeľňa: mokrá, kúpeľňa), výsledok vráti aj kódy miestností.
+
+### 10.2 Kontext, prompt, poistka
+
+- **Kontext iba cez `lib/ai/kontext.ts`:** `textKonfiguratorovPrac` – kroky, dlaždice, parametre a voľby (názvy, ako
+  ich vidí používateľ; id iba ako odkazy; podmienka parametra slovami; skryté dlaždice nie) – ide ako **tretí cachovaný
+  blok systému** za katalógom (mení sa iba so zmenou definície, poradie definície, JSON bez medzier); `textPracZakazky`
+  – miestnosti zákazky (kód, názov, rozmery, dvere, okná, značky) a zapnuté práce slovami (aj vypnuté s pamäťou) – ide
+  do správy (mení sa s každou zmenou). Spolu s automatickým bodom rozhovoru najviac 4 body cache.
+- **Prompt:** `POKYNY.prace` (do správy, nie do systému): práca z definície má prednosť, položka z cenníka iba keď
+  žiadna dlaždica nesedí; nevymýšľať voľby ani miestnosti; novú miestnosť iba s rozmermi; nepovedané voľby nenastavovať
+  a povedať ich; existujúce práce nemeniť; id a kódy do textu nepísať. Systémový prompt sa nezmenil.
+- **Poistka `ocista.ts`:** názvy nástrojov `navrhni_miestnosti` a `navrhni_prace` pribudli; interné id dlaždíc a volieb,
+  ktoré sa v bežnom texte nevyskytnú (s číslicou alebo veľkým písmenom vo vnútri – „f60x60“, „intDvere“), nahradí
+  názvom (`kodyPrac`); bežné slová („biela“, „stena“) nemení.
+
+### 10.3 Pravidlo bez AI „pridaj / zapni <práca>“
+
+`rozpoznajPrikaz` (lib/agent/prikaz.ts) – iba v Skladaní dynamického konfigurátora (obrazovka prihlási dlaždice
+cez `useAgentDlazdic`) a až po pravidle konfigurátorov (keď to nenašlo konfigurátor – „pridaj dlažbu“ preto zapne
+konfigurátor Batérie / sanita / obklad / dlažba, „pridaj dlažbu do kúpeľne“ ide AI). Zhoda názvu tými istými
+pomocníkmi ako konfigurátory (`najsilnejsieZhody` nad `lib/agent/slova.ts`, viac častí naraz); rovnako silná zhoda na
+viac dlaždíc („zárubňu“) → čipy s krokom („Vchodové dvere so zárubňou · Búranie“), nič sa nehádá; už zapnutá →
+„Už je v zákazke: …“. Zapnutie = `zapniDlazdicu` (ako klik, vypnutá si vráti voľby) jednou dávkou cez obchod, jedno
+„Vrátiť“, značka „bez AI“, úloha `pravidlo`; veta „Pridaná práca: Nivelizácia (Murovanie a omietky).“ + „Predvolené
+voľby ostali: Hrúbka – do 3 mm. …“; konfigurátor prejde na krok práce a rozbalí výskyt. Príklad pod poľom
+(`prikladPrace`): prvá nezapnutá dlaždica otvoreného kroku, ktorú pravidlo naozaj zapne („pridaj priečky“; názov sa
+neskloňuje – kde by sa menila koncovka, v úvodzovkách: „pridaj „Maľba““); Čitateľ a odoslaná verzia ho nedostanú.
+
+### 10.4 „Uložiť ako skript – nabudúce bez AI“ pre návrh s prácami
+
+`krokyZOperacii(operacie, { rozpocet: stav pred návrhom, definicie })` vyjadrí voľby z návrhu existujúcim krokom
+`rychlyStart` so `start: { druh: 'vyskyty' }` – tým istým prevodom ako „Uložiť zákazku ako skript“ (`vyskytStartu`:
+miestnosti ako výber bez kódov – všetky / so značkou / predvolené, kusy ako pevné množstvo) – iba keď je bez straty:
+návrh pridal celé nové dlaždice a štart skriptu nad stavom pred návrhom (`konfigZRychlehoStartu`, ako `spustiSkript`)
+vyrobí presne tie isté výskyty. Inak tlačidlo nie je: konkrétne miestnosti, ktoré iná zákazka mať nebude („Obývačka,
+Spálňa“), ďalší výskyt zapnutej dlaždice (skript zapnutú dlaždicu preskočí), rozmer, vlastné množstvo, súčasti,
+vlastné voľby, prepisy cien, nová miestnosť. Nový druh kroku ani zmena schémy krokov či migrácia nie sú.
+
+### 10.5 Karta návrhu, evaluácie, čo nevie
+
+- **Karta návrhu** (`NavrhAi` v `components/agent/AgentPanel.tsx`): „Pribudne“ – nové miestnosti („Nová miestnosť:
+  Kúpeľňa 2 (2 × 2,5 m)“) a práce (`praceNavrhu`, poradie konfigurátora) namiesto generovaných riadkov; sumy
+  z enginu, veta modelu pod nimi (čo vynechal a prečo), Prijať / Zamietnuť, po prijatí „Vrátiť“. Po prijatí
+  v Skladaní konfigurátor ukáže prvú pridanú prácu v jej kroku.
+- **Evaluácie** (`lib/ai/evaluacie/pripady.ts`, `scripts/ai/evaluacie.ts`): `prace-skladanie`, `prace-vymery`,
+  `prace-nic` (príprava zákazky operáciami, vyhodnotenie čistou funkciou `vyhodnotPrace`); suchý beh nad mockom:
+  `ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json corepack pnpm ai:evaluacie prace-skladanie prace-vymery prace-nic`.
+- **Čo nevie (zámerne):** zmeniť alebo odobrať existujúcu prácu príkazom (povie, že to treba spraviť
+  v konfigurátore), založiť vlastnú voľbu alebo vlastnú prácu s cenou, upraviť cenník príkazom, iné dynamické
+  konfigurátory než tie, ktoré majú definíciu (dnes 01), mazať zákazku; pravidlo bez AI nevie práce v miestnostiach
+  (to je AI) ani vypínať dlaždice.
+

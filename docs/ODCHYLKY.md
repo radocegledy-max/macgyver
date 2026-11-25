@@ -7,6 +7,67 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k11 – agent rozumie voľnému príkazu v dynamickom konfigurátore + tri drobnosti (25. 11. 2026)
+
+**Prečo:** zadávateľ chce „šikovného agenta, aby to nežralo veľa kreditu, ale aby to bolo rozumné“; v dynamickom
+konfigurátore (01 Stavba – práca) vedela AI doteraz pridať iba položku z cenníka alebo miestnosť, práce s voľbami
+musel používateľ naklikať (docs/AGENT.md §9.4). Návrh a stav po stavbe: docs/AGENT.md §10.
+
+**Čo platí teraz:**
+
+- **Práce z voľného textu** (AI): v Skladaní dynamického konfigurátora a z panela Agent v Konfigurátoroch, Výmerach
+  a Ponuke (pri zapnutom dynamickom konfigurátore) príkaz vetou („vymaľuj obývačku a spálňu na bielo, v kúpeľni obklad
+  a dlažba“, „pribudne druhá kúpeľňa 2 × 2,5 m, daj do nej dlažbu“) → návrh so zoznamom prác ľudskou rečou („Maľba –
+  Obývačka, Spálňa · biela“, „Nová miestnosť: Kúpeľňa 2 (2 × 2,5 m)“), sumami pred → po z enginu a vetou modelu (čo
+  ostalo predvolené, čo vynechal a prečo) → Prijať = práce v konfigurátore presne ako naklikané (konfigurátor ukáže prvú
+  pridanú prácu) → jedno Vrátiť. Agent iba pridáva, nič nehádá (neznáma voľba či miestnosť → veta, čo je na výber),
+  existujúce práce nemení (povie, že to treba spraviť v konfigurátore).
+- **„pridaj / zapni <práca>“ bez AI** v Skladaní dynamického konfigurátora: zapne dlaždicu ako klik, jedno Vrátiť,
+  značka „bez AI“; nejasný názov → čipy, už zapnutá → pokojná veta; príklad pod poľom so skutočnou dlaždicou.
+- **„Uložiť ako skript – nabudúce bez AI“** aj pod návrhom s prácami – iba keď sa dá vyjadriť bez straty (§10.4).
+- **Zvyklosti:** dôkaz návrhu skriptu = ponuky, v ktorých sú všetky položky spolu – číslo „v N z M“ a zoznam pod ním
+  sú tie isté ponuky; opakovaný príkaz rozbalí „V ktorých zákazkách (n)“.
+- **AI a kredit:** pod úlohami mesiaca veta napr. „AI tento mesiac stála 0,04 USD (všetky použitia vrátane sprievodcu
+  a textov).“, bez spotreby „AI tento mesiac nestála nič.“
+- **Evaluácie:** agent-kupelna pred príkazom vypne čalúnenie; nové prípady prace-skladanie, prace-vymery, prace-nic.
+
+**Odchýlky od zadania a rozhodnutia nad jeho rámec:**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| kontext prác | definícia dlaždíc ide ako tretí cachovaný blok systému (za katalógom), stav zákazky (miestnosti, zapnuté práce) do správy | definícia sa mení iba v Správe – medzi volaniami je bajtovo rovnaká a cachuje sa; spolu s automatickým bodom rozhovoru 4 body cache (viac API nedovolí) |
+| nástroje | poradca v dynamickom konfigurátore má aj `navrhni_miestnosti` (zadanie ho menovalo pri agentovi); agent má pri zapnutom dynamickom konfigurátore iný zoznam nástrojov (`NASTROJE_AGENTA_PRACE`) | príklad zadania „pribudne druhá kúpeľňa …“ platí aj pre Skladanie; nástroj prác je pri agentovi iba vtedy, keď ho zákazka potrebuje – zoznam poradcu ostatných konfigurátorov je bez zmeny |
+| miestnosti z AI | nová miestnosť dostane dvere, okná a značky zo šablóny miestností s rovnakým názvom („Kúpeľňa 2“ → mokrá, kúpeľňa) | ako čip šablóny v editore – inak by ju neskorší klik na Dlažbu alebo Obklad nevybral (k10: bez značiek) |
+| vstup nástroja | miestnosť aj voľba sa dá zadať kódom / id alebo presným názvom (bez diakritiky a veľkosti); iný názov = chyba s ponukou | model v jednom kroku nepozná kód miestnosti, ktorú práve pridáva; presná zhoda nič nehádá |
+| vypnutá dlaždica | dlaždicu, ktorá je vypnutá a pamätá si voľby, AI nenavrhne (veta: zapnite ju v konfigurátore); pravidlo bez AI ju zapne ako klik (voľby sa vrátia) | AI iba pridáva – zapnutím by sa vrátili staré výskyty; pravidlo je klik |
+| karta návrhu | práce v poradí konfigurátora (nie príkazu); keď návrh pridáva práce alebo miestnosti, riadky „pridať / zmeniť <generovaný riadok>“ sa neukážu (aj pri miestnostiach z k10) | používateľ vidí práce tak, ako sú v konfigurátore; generované riadky sú dôsledok volieb – sumy ich zahŕňajú |
+| po prijatí | konfigurátor prejde na krok prvej pridanej práce a rozbalí jej výskyt (Skladanie); pravidlo „pridaj <práca>“ rovnako | „práce sú v konfigurátore“ má byť vidieť |
+| pravidlo bez AI | ide až po pravidle konfigurátorov – „pridaj dlažbu“ / „pridaj obklad“ / „pridaj dvere“ zapnú konfigurátor (Batérie / sanita / obklad / dlažba …, Dvere), nie dlaždicu; príklad pod poľom berie dlaždicu otvoreného kroku, ktorú pravidlo naozaj zapne, a názov neskloňuje (kde by sa menila koncovka, je v úvodzovkách) | poradie zo zadania; skloňovanie by sa hádalo |
+| uloženie ako skript | „bez straty“ = návrh pridal celé nové dlaždice a štart skriptu nad stavom pred návrhom vyrobí presne tie isté výskyty; konkrétne miestnosti („Obývačka, Spálňa“), ďalší výskyt zapnutej dlaždice, rozmer, vlastné množstvo a súčasti tlačidlo nemajú | jediný prevod „Uložiť zákazku ako skript“ ich nevie preniesť; nový druh kroku zadanie nedovolilo |
+| zvyklosti (B2) | návrh skriptu vznikne, iba keď sú položky spolu aspoň v 3 ponukách; číslo „v N z M“ je počet ponúk so všetkými položkami (môže byť menšie než najmenší výskyt jednej položky) | dôkaz musí byť tie ponuky, ktoré ho tvoria; „dávate do ponuky spolu“ musí byť pravda |
+| AI a kredit (B3) | `usd()` je teraz spoločný v `lib/kalkulacia/format.ts` (tabuľka Spotreba aj veta) | zadanie: neduplikovať |
+| evaluácie | skript na začiatku naplní Správu zo vzoru (`naplnSpravu`, idempotentne); prípady prác bežia nad prázdnou zákazkou so zapnutým 01 a miestnosťami zo šablón (predvolené miestnosti novej zákazky nahradí) | definícia 01 a šablóny musia v testovacej DB byť; prípad má mať presne svoje miestnosti |
+
+**Čo kolo nerieši (nestavalo sa):** zmena modelu AI (ostáva Sonnet 5.5), zmena a odobratie existujúcich prác
+príkazom, vlastné voľby a vlastné práce z príkazu, úpravy cenníka príkazom, ďalšie dynamické konfigurátory, mazanie
+zákazky príkazom.
+
+**Dáta:** bez migrácie (`db:generate` nič nevytvorí); bez novej závislosti.
+
+**Merania (vetva `k11`, záverečný build z commitu aeb65f5 – po ňom už iba dokumentácia):** typecheck a lint 0 / 0;
+`db:generate` bez novej migrácie; Vitest 186 súborov, 1 844 testov, pokrytie `lib/kalkulacia`, `lib/operacie`,
+`lib/store` 100 %; E2E celá sada (304 testov) nad týmto buildom desk-1440 298 prešlo / 6 preskočených / 0 zlyhalo,
+lap-1024 147 / 157 / 0, mobil-390 172 / 132 / 0 (preskočené = testy viazané na inú šírku; nový
+`e2e/k11-agent-prace.spec.ts` má 7 testov pri desk-1440 aj mobil-390); axe (WCAG 2.2 AA + best-practice) – panel
+Agent s návrhom prác a s čipmi nejasnej práce v Skladaní 01, Správa → Agent → AI a kredit, 1 440 a 390 px, svetlý aj
+tmavý: 12 behov bez porušenia a bez vodorovného pretečenia; suchý beh evaluácií prace-skladanie, prace-vymery,
+prace-nic nad mockom prešiel.
+
+**Neoverené:** evaluácie so skutočným Claude API (nové prípady ani opravený agent-kupelna – púšťa ich koordinátor;
+agent-kupelna je overený iba jednotkovým testom prípravy a vyhodnotenia); správanie skutočného modelu pri
+nejednoznačných vetách (mock vracia nahrané volania nástrojov); cache hit v skutočnom API (tretí blok systému – overené
+iba, že predpona je bajtovo rovnaká).
+
 ## Kolo k10 – agent: Agent na každej obrazovke, skripty firmy, zvyklosti (25. 11. 2026)
 
 **Prečo:** zadávateľ (aplikáciu bude používať jeho brat – netechnický človek): „dôležité je nech to má šikovného
