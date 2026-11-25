@@ -28,10 +28,17 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
   const [stav, setStav] = useState<Stav | null>(null)
   const nasa = vratenie !== null && vratenie.verziaId === verziaId
 
-  // iná zmena v novej zákazke → vrátiť plán jedným krokom už nejde (Vrátiť zmenu je v lište)
+  // iná zmena v novej zákazke → vrátiť plán jedným krokom už nejde (Vrátiť zmenu je v lište); veta „vrátené“ po
+  // ďalšej zmene už neplatí („zákazka je prázdna“) – zmizne
+  const [zmenyPoVrateni, setZmenyPoVrateni] = useState<number | null>(null)
   useEffect(() => {
     if (nasa && stav === null && zmeny > 0) zrusVratenie()
   }, [nasa, stav, zmeny])
+  if (stav?.druh === 'vratene' && zmenyPoVrateni === null) setZmenyPoVrateni(zmeny)
+  if (stav?.druh === 'vratene' && zmenyPoVrateni !== null && zmeny !== zmenyPoVrateni) {
+    setStav(null)
+    setZmenyPoVrateni(null)
+  }
 
   const viditelna = (nasa && upravy) || stav !== null
   // texty pre zákazku so skriptom; inak plán sprievodcu

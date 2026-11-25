@@ -229,8 +229,10 @@ describe('spustenie skriptu', () => {
     ])
     expect(v.preskocene.map((p) => p.dovod)).toEqual(['neznamyKonfigurator', 'neznamyKonfigurator'])
     const vety = bez(vetyVysledku(v, nazov(r), null))
-    expect(vety.hlavna).toBe('Hotovo.')
-    expect(vety.dalsie).toEqual(['Prirážka Modul 1: 20 % → 25 %.', 'Texty Modul 1: poznámky a termín.', 'Texty Modul 2: splátky.'])
+    expect(vety.hlavna).toBe('Prirážka Modul 1: 20 % → 25 %.')
+    expect(vety.dalsie).toEqual(['Texty Modul 1: poznámky a termín.', 'Texty Modul 2: splátky.'])
+    expect(bez(vetyVysledku(v, nazov(r), '12.5')).hlavna).toBe('Prirážka Modul 1: 20 % → 25 %, +12,50 €.')
+    expect(bez(vetyVysledku({ ...v, prirazky: [], texty: [], zapnute: ['m2'] }, nazov(r), null)).hlavna).toBe('Zapnuté: Modul 2.')
   })
 
   it('nič nové → veta, že všetko už v zákazke je', () => {

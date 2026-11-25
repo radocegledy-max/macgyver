@@ -124,7 +124,7 @@ function typNavrhu(operacie: readonly Operacia[]): TypNavrhu {
 /** Riadky „stará → nová“ za celú zákazku (predaj bez DPH, zisk, zapnuté konfigurátory). */
 function riadkyZakazky(n: NovyNavrh, pred: Rozpocet): RiadokZhrnutia[] {
   const z = n.rozdiel.zakazka
-  const out: RiadokZhrnutia[] = [{ popis: 'predaj zákazky', pred: z.pred.predaj, po: z.po.predaj, format: 'eur' }]
+  const out: RiadokZhrnutia[] = z.pred.predaj !== z.po.predaj ? [{ popis: 'predaj zákazky', pred: z.pred.predaj, po: z.po.predaj, format: 'eur' }] : []
   if (z.pred.zisk !== z.po.zisk) out.push({ popis: 'zisk', pred: z.pred.zisk, po: z.po.zisk, format: 'eur' })
   const zapnute = (r: Rozpocet) => String(r.moduly.filter((m) => m.zapnuty).length)
   const a = aplikujDavku(pred, n.operacie)
@@ -132,7 +132,8 @@ function riadkyZakazky(n: NovyNavrh, pred: Rozpocet): RiadokZhrnutia[] {
   if (a.ok && pred.miestnosti.length !== a.rozpocet.miestnosti.length) {
     out.push({ popis: 'miestnosti', pred: String(pred.miestnosti.length), po: String(a.rozpocet.miestnosti.length), format: 'cislo' })
   }
-  return out
+  // bez zmeny súm a počtov aspoň predaj zákazky (rozpočtár vidí, že sa suma nemení)
+  return out.length > 0 ? out : [{ popis: 'predaj zákazky', pred: z.pred.predaj, po: z.po.predaj, format: 'eur' }]
 }
 
 /**

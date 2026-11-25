@@ -103,7 +103,7 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   } else if (vyskyty > 0) {
     hlavna = `${vyskyty === 1 ? 'Zvolená' : vyskyty <= 4 ? 'Zvolené' : 'Zvolených'} ${prace} ${kde}${suma}.`
   } else if (v.operacie.length > 0) {
-    hlavna = suma ? `Hotovo${suma}.` : 'Hotovo.'
+    hlavna = '' // doplní sa prvou vetou o zmene nižšie (zapnuté konfigurátory, prirážka, texty)
   } else {
     hlavna = 'Skript nič nepridal – všetko už v zákazke je.'
   }
@@ -117,6 +117,11 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   if (v.bezMnozstva > 0) dalsie.push(`${plural(v.bezMnozstva, 'položka je', 'položky sú', 'položiek je')} bez množstva – doplňte ho v konfigurátore.`)
   if (v.bezMiestnosti) dalsie.push('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
   if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
+  if (hlavna === '') {
+    // bez nových položiek a prác: hlavná veta je prvá zmena (prirážka, texty, zapnuté) so zmenou sumy z enginu
+    const prva = dalsie.shift() ?? 'Hotovo.'
+    hlavna = suma ? prva.replace(/\.$/, `${suma}.`) : prva
+  }
   const preskocene = v.preskocene.map((p) => `${p.nazov} – ${textDovodu(p.dovod)}`)
   return { hlavna, dalsie, preskocene }
 }
