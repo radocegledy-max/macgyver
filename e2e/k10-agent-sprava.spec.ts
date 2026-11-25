@@ -94,7 +94,7 @@ test.describe('Admin', () => {
     await expect(krokySkriptu(page)).toHaveText([re('Zapnúť konfigurátory: Podlaha a Okná'), re('Pridať 1 položku do Kovovýroba')])
     await expect(stav(page)).toContainText('je pridaný')
     // rozbalenie položiek kroku: názov a množstvo slovami
-    await kroky(page).getByRole('button', { name: 'Zobraziť položky (1)' }).click()
+    await kroky(page).getByRole('button', { name: 'Položky (1)' }).click()
     await expect(kroky(page)).toContainText(`${POLOZKY.zabradlie} – vždy 2 ks`)
 
     // posun kroku platí hneď, Vrátiť ho vráti

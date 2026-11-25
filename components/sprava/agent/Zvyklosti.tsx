@@ -220,7 +220,7 @@ function Navrh({
         </Rozbalenie>
       )}
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-1 text-sm font-medium text-ink-2">
+      <div className="mt-2 flex flex-wrap items-center gap-x-1 text-sm font-medium text-ink-2">
         <span className="font-bold text-ink" data-rz="dokaz">
           {n.druh === 'prikaz' ? `Prijatý s AI ${n.dokaz.pocet}-krát` : `Dôkaz: ${textDokazu(n.dokaz)}`}
         </span>

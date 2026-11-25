@@ -362,7 +362,7 @@ function RiadokKroku({
           </p>
         )}
         {k.druh === 'polozky' && (
-          <Rozbalenie nazov={`Zobraziť položky (${k.polozky.length})`} className="-ml-2 mt-0.5" rz="polozky-kroku-zoznam">
+          <Rozbalenie nazov={`Položky (${k.polozky.length})`} className="-ml-2 mt-0.5" rz="polozky-kroku-zoznam">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
               {k.polozky.map((p) => (
                 <li key={p.katalogPolozkaId} className="text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">
@@ -373,7 +373,7 @@ function RiadokKroku({
           </Rozbalenie>
         )}
         {prace.length > 0 && (
-          <Rozbalenie nazov={`Zobraziť práce (${prace.length})`} className="-ml-2 mt-0.5">
+          <Rozbalenie nazov={`Práce (${prace.length})`} className="-ml-2 mt-0.5">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
               {prace.map((p, i) => (
                 <li key={i} className="text-sm font-medium text-ink-2">
