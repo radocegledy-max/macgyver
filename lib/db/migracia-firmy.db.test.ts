@@ -118,7 +118,8 @@ describe('migrácia 0014 – firmy a VIES', () => {
       return undefined
     }
     expect(await chyba(sql`delete from firma where id = ${f.id}`)).toBe('23503')
-    expect(await chyba(sql`insert into firma (nazov, predvolena) values ('Druhá', true)`)).toBe('23505')
+    // (s vlastnou predponou – prázdnu má prvá firma, migrácia 0015)
+    expect(await chyba(sql`insert into firma (nazov, predvolena, predpona_cisla) values ('Druhá', true, 'DR')`)).toBe('23505')
     expect(await chyba(sql`update firma set aktivna = false where id = ${f.id}`)).toBe('23514')
   })
 

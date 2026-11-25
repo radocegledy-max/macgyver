@@ -82,7 +82,7 @@ describe('podklady ponuky z databázy', () => {
   it('ukážka ponuky firmy (Správa): aktívna zákazka s údajmi a textami inej firmy ako rozpracovaná; bez voľby firma zákazky', async () => {
     const [ina] = await db()
       .insert(firma)
-      .values({ nazov: 'Ukážková firma a. s.', ico: '87654321', ponukaUvod: 'Úvod ukážkovej', ponukaPlatnostDni: 45, poradie: 9 })
+      .values({ nazov: 'Ukážková firma a. s.', ico: '87654321', ponukaUvod: 'Úvod ukážkovej', ponukaPlatnostDni: 45, poradie: 9, predponaCisla: 'UF' })
       .returning({ id: firma.id })
     try {
       const u = await nacitajPodkladyPonuky({ firmaId: ina!.id })

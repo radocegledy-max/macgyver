@@ -181,7 +181,7 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
   it('zmena firmy zákazky po odoslaní: odoslaná verzia ostane na snímke, nová verzia má novú firmu', async () => {
     const z = await odoslanaZakazka('Snímka – iná firma')
     const pred = await nacitajPonukuVerzie(z.verziaId)
-    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', ico: '55555555', ponukaUvod: 'Úvod druhej', poradie: 1 }).returning()
+    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', ico: '55555555', ponukaUvod: 'Úvod druhej', poradie: 1, predponaCisla: 'DF' }).returning()
     await db().transaction((tx) => upravZakazkuDb(tx, z.zakazkaId, { firmaId: druha!.id }, pouzivatelia.rozpoctar.id))
     expect((await nacitajPonukuVerzie(z.verziaId))?.ponuka).toEqual(pred?.ponuka)
     await db().transaction((tx) => novaVerziaDb(tx, z.zakazkaId, null))

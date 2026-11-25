@@ -75,6 +75,7 @@ describe('migrácie', () => {
       'vykres',
       'vymera',
       'zakazka',
+      'zakazka_cislo_firmy',
       'zakazka_klient',
       'zostava',
       'zostava_polozka',

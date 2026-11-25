@@ -3,6 +3,7 @@ import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { firma } from '../../lib/db/schema/firma.ts'
 import { verziaRozpoctu } from '../../lib/db/schema/rozpocet.ts'
 import { zakazka, zakazkaKlient } from '../../lib/db/schema/zakazka.ts'
+import { navrhPredpony } from '../../lib/firmy/cislovanie.ts'
 
 /**
  * Pomocníci E2E kola k9 – zákazková časť (výber firmy pre zákazku, firemné údaje klienta s VIES). Firmy a klient sa
@@ -55,10 +56,14 @@ export async function pripravFirmy(firmy: readonly FirmaE2e[] = FIRMY_E2E): Prom
         .returning({ id: firma.id })
       if (!predvolena) throw new Error('Chýba predvolená firma.')
       const ids = [predvolena.id]
+      // predpona čísla musí byť medzi firmami jedinečná (migrácia 0015) – návrh z názvu ako pri „Pridať firmu“
+      const obsadene = ['']
       for (const [i, f] of dalsie.entries()) {
+        const predponaCisla = navrhPredpony(f.nazov, obsadene)
+        obsadene.push(predponaCisla)
         const [r] = await tx
           .insert(firma)
-          .values({ nazov: f.nazov, adresa: f.adresa, ico: f.ico, dic: f.dic, icDph: f.icDph, aktivna: f.aktivna ?? true, poradie: i + 1 })
+          .values({ nazov: f.nazov, adresa: f.adresa, ico: f.ico, dic: f.dic, icDph: f.icDph, aktivna: f.aktivna ?? true, poradie: i + 1, predponaCisla })
           .returning({ id: firma.id })
         ids.push(r!.id)
       }

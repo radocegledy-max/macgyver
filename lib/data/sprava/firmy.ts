@@ -9,6 +9,7 @@ import { asc, eq, sql } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { firma, zakazka } from '@/lib/db/schema'
 import type { FirmaRiadok } from '@/lib/db/typy'
+import { navrhPredpony } from '@/lib/firmy/cislovanie'
 import { nazovFirmy, type Firma, type FirmaNaVyber, type TextyPonukyFirmy, type UdajeFirmy } from '@/lib/firmy/vstupy'
 import type { ViesJson } from '@/lib/vies/typy'
 import { viesPreIcDph } from '@/lib/vies/vstupy'
@@ -79,6 +80,12 @@ async function dalsiePoradie(tx: DbAleboTransakcia): Promise<number> {
   return (r?.m ?? -1) + 1
 }
 
+/** Predpony čísla všetkých firiem (aj prázdna, ak ju niektorá má) – zamknuté do konca transakcie (návrh pri založení). */
+async function obsadenePredpony(tx: DbAleboTransakcia): Promise<string[]> {
+  const riadky = await tx.select({ p: firma.predponaCisla }).from(firma).for('update')
+  return riadky.map((r) => r.p)
+}
+
 async function riadokNaUpravu(tx: DbAleboTransakcia, id: string): Promise<FirmaRiadok> {
   const [r] = await tx.select().from(firma).where(eq(firma.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Firma neexistuje. Načítajte stránku znova.')
@@ -93,10 +100,12 @@ export async function zalozFirmuDb(
   texty: TextyPonukyFirmy = { uvod: '', zaver: '', platnostDni: 30 },
 ): Promise<string> {
   const vies = viesPreIcDph(udaje.vies ?? null, udaje.icDph)
+  const predponaCisla = navrhPredpony(udaje.nazov, await obsadenePredpony(tx))
   const [r] = await tx
     .insert(firma)
     .values({
       nazov: udaje.nazov,
+      predponaCisla,
       adresa: udaje.adresa,
       ico: udaje.ico,
       dic: udaje.dic,
@@ -190,10 +199,12 @@ export async function kopirujFirmuDb(tx: DbAleboTransakcia, id: string, k: Konte
   const [r] = await tx.select().from(firma).where(eq(firma.id, id))
   if (!r) throw new ChybaDat('neexistuje', 'Firma neexistuje. Načítajte stránku znova.')
   const nazov = r.nazov.trim() ? `${r.nazov.trim()} (kópia)`.slice(0, 200) : ''
+  const predponaCisla = navrhPredpony(nazov, await obsadenePredpony(tx))
   const [n] = await tx
     .insert(firma)
     .values({
       nazov,
+      predponaCisla,
       adresa: r.adresa,
       ico: r.ico,
       dic: r.dic,

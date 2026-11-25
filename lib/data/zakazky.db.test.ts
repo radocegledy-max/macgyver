@@ -237,8 +237,8 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
 
   it('firma, ktorá ponuku vystavuje: predvolená pri založení, výber v dialógu, zmena v zákazke; neaktívnu nová zákazka nedostane', async () => {
     const [predvolena] = await db().select().from(firma).where(eq(firma.predvolena, true))
-    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', poradie: 1 }).returning()
-    const [stara] = await db().insert(firma).values({ nazov: 'Stará firma', aktivna: false, poradie: 2 }).returning()
+    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', poradie: 1, predponaCisla: 'DF' }).returning()
+    const [stara] = await db().insert(firma).values({ nazov: 'Stará firma', aktivna: false, poradie: 2, predponaCisla: 'SF' }).returning()
     const bez = await zalozZakazku({ nazov: 'Firma – bez výberu' })
     const s = await zalozZakazku({ nazov: 'Firma – druhá', firmaId: druha!.id })
     if (!bez.ok || !s.ok) throw new Error('založenie')

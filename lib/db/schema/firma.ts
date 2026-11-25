@@ -41,6 +41,18 @@ export const firma = pgTable(
     ponukaPlatnostDni: integer('ponuka_platnost_dni').notNull().default(30),
     /** Posledné overenie IČ DPH vo VIES; `null` = neoverené. */
     vies: jsonb('vies').$type<ViesJson>(),
+    /**
+     * Platiteľ DPH (migrácia 0015). Neplatiteľ: ponuky jeho zákaziek sú bez DPH (engine počíta so sadzbou 0, jedna
+     * suma „Spolu“, v ponuke veta „Dodávateľ nie je platiteľ DPH.“); sadzba a prenesenie uložené na verzii sa nemenia.
+     * Odoslaná verzia má údaj v snímke ponuky.
+     */
+    platitelDph: boolean('platitel_dph').notNull().default(true),
+    /**
+     * Predpona čísla zákazky a ponuky (migrácia 0015): 0 – 6 znakov `A–Z0–9` (veľké písmená, bez diakritiky), medzi
+     * firmami jedinečná – aj prázdna (najviac jedna firma bez predpony). Číslo zákazky = `PREDPONA-RRRR-NNN`, pri
+     * prázdnej `RRRR-NNN`. Zmena platí iba pre nové čísla (trigger `pridel_cislo`).
+     */
+    predponaCisla: textPrazdny('predpona_cisla'),
     aktivna: boolean('aktivna').notNull().default(true),
     predvolena: boolean('predvolena').notNull().default(false),
     /** Poradie v zozname a vo výbere (menšie skôr). */
@@ -52,11 +64,14 @@ export const firma = pgTable(
   (t) => [
     // najviac jedna predvolená (aspoň jednu stráži dátová vrstva – predvolená sa nedá zmazať ani deaktivovať)
     uniqueIndex('firma_predvolena_uq').on(t.predvolena).where(sql`${t.predvolena}`),
+    // predpona je uložená veľkými písmenami (CHECK) – jedinečnosť bez ohľadu na veľkosť písmen stačí obyčajným indexom
+    uniqueIndex('firma_predpona_cisla_uq').on(t.predponaCisla),
     index('firma_poradie_idx').on(t.poradie),
     check('firma_logo', sql`(${t.logo} is null) = (${t.logoTyp} is null)`),
     check('firma_platnost_ponuky', sql`${t.ponukaPlatnostDni} between 1 and 365`),
     check('firma_predvolena_aktivna', sql`not ${t.predvolena} or ${t.aktivna}`),
     check('firma_vies', sql`${t.vies} is null or jsonb_typeof(${t.vies}) = 'object'`),
     check('firma_nazov', sql`char_length(${t.nazov}) <= 200`),
+    check('firma_predpona_cisla', sql`${t.predponaCisla} ~ '^[A-Z0-9]{0,6}$'`),
   ],
 )

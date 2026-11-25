@@ -123,7 +123,8 @@ export async function nastavFirmuAPonuku(hodnoty: {
 }
 
 /**
- * Firmy a Nastavenia späť na stav po migrácii: jediná, predvolená firma bez údajov, loga a textov (platnosť 30 dní) –
+ * Firmy a Nastavenia späť na stav po migrácii: jediná, predvolená firma bez údajov, loga a textov (platnosť 30 dní,
+ * platiteľ DPH, bez predpony čísla) –
  * ostatné firmy sa zmažú a ich zákazky dostanú predvolenú; DPH 23 %, prirážka 20 %, bez minima, AI zapnutá.
  */
 export async function obnovNastavenia(): Promise<void> {
@@ -132,7 +133,7 @@ export async function obnovNastavenia(): Promise<void> {
     await databaza.execute(sql`delete from firma where not predvolena`)
     await databaza
       .update(firma)
-      .set({ nazov: '', adresa: '', ico: '', dic: '', icDph: '', vies: null, logo: null, logoTyp: null, ponukaUvod: '', ponukaZaver: '', ponukaPlatnostDni: 30, poradie: 0 })
+      .set({ nazov: '', adresa: '', ico: '', dic: '', icDph: '', vies: null, logo: null, logoTyp: null, ponukaUvod: '', ponukaZaver: '', ponukaPlatnostDni: 30, poradie: 0, platitelDph: true, predponaCisla: '' })
       .where(eq(firma.predvolena, true))
     await databaza
       .update(nastavenia)
