@@ -363,11 +363,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
   const lenCitanie = bezPrava !== null
   const dlazdiceObrazovky = obrazovka === 'skladanie' && vZakazke ? (obsluhaDlazdic?.dlazdice ?? null) : null
-  /**
-   * Príklady pod poľom: iba pravidlá obrazovky, ktoré tu a pre túto rolu naozaj niečo spravia – skripty firmy sú hneď
-   * pod nimi ako čipy časti Skripty a v Ponuke texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny
-   * zoznam = riadok „Napríklad“ sa neukáže).
-   */
+  /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
   const kontextPrikazu = useCallback(
     (s: StavAgenta | null): KontextPrikazu => {
       const r = obchod?.stav()
@@ -393,6 +389,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     const poradie = [...dlazdiceObrazovky.filter((d) => d.krok === krokObrazovky), ...dlazdiceObrazovky.filter((d) => d.krok !== krokObrazovky)]
     return prikladPrace(poradie, kontextPrikazu(stav))
   }, [dlazdiceObrazovky, krokObrazovky, kontextPrikazu, stav])
+  /**
+   * Príklady pod poľom: iba pravidlá obrazovky, ktoré tu a pre túto rolu naozaj niečo spravia – skripty firmy sú hneď
+   * pod nimi ako čipy časti Skripty a v Ponuke texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny
+   * zoznam = riadok „Napríklad“ sa neukáže).
+   */
   const priklady = useMemo(
     () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true, pracaKonfiguratora }),
     [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora],
