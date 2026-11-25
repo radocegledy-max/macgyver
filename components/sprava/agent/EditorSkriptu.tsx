@@ -68,6 +68,11 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
   const [pracuje, setPracuje] = useState(false)
   const podklady = props.podklady
   const nazovKonf = (kod: string) => podklady.konfiguratory.find((k) => k.kod === kod)?.nazov ?? kod
+  // „Vrátiť“ beží neskôr – potrebuje aktuálnu verziu riadku, nie tú z času zmeny
+  const aktualny = useRef({ skript, pracuje })
+  useEffect(() => {
+    aktualny.current = { skript, pracuje }
+  })
 
   // hláška z adresy sa ukáže raz – adresa bez `?hlaska=`
   useEffect(() => {
@@ -82,20 +87,23 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
   const zmen = async (zmena: Zmena, text: string, { vratenie = false }: { vratenie?: boolean } = {}): Promise<boolean> => {
     const predtym = Object.fromEntries(Object.keys(zmena).map((k) => [k, stav[k as keyof Stav]])) as Zmena
     const akcia = vratenie ? undefined : { text: 'Vrátiť', onClick: () => void zmen(predtym, 'Vrátené.', { vratenie: true }) }
-    if (!skript) {
+    const { skript: teraz, pracuje: zaneprazdneny } = aktualny.current
+    if (!teraz) {
       setKoncept((k) => ({ ...k, ...zmena }))
       setChybyKonceptu({})
       setHlasenie({ druh: 'ok', text, akcia })
       return true
     }
-    if (pracuje) return false
+    if (zaneprazdneny) return false
+    aktualny.current = { skript: teraz, pracuje: true }
     setPracuje(true)
-    const v = await upravSkript(skript.id, zmena as VstupZmienSkriptu, skript.verziaRiadku)
+    const v = await upravSkript(teraz.id, zmena as VstupZmienSkriptu, teraz.verziaRiadku)
     setPracuje(false)
     if (!v.ok) {
       setHlasenie({ druh: 'chyba', text: v.sprava, akcia: v.dovod === 'konflikt' ? { text: 'Načítať znova', onClick: () => router.refresh() } : undefined })
       return false
     }
+    aktualny.current = { skript: v.skript, pracuje: false }
     setSkript(v.skript)
     setHlasenie({ druh: 'ok', text, akcia })
     return true
@@ -354,7 +362,7 @@ function RiadokKroku({
           </p>
         )}
         {k.druh === 'polozky' && (
-          <Rozbalenie nazov={`Zobraziť položky (${k.polozky.length})`} className="-ml-2 mt-0.5" rz="polozky-kroku-zoznam">
+          <Rozbalenie nazov={`Položky (${k.polozky.length})`} className="-ml-2 mt-0.5" rz="polozky-kroku-zoznam">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
               {k.polozky.map((p) => (
                 <li key={p.katalogPolozkaId} className="text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">
@@ -365,7 +373,7 @@ function RiadokKroku({
           </Rozbalenie>
         )}
         {prace.length > 0 && (
-          <Rozbalenie nazov={`Zobraziť práce (${prace.length})`} className="-ml-2 mt-0.5">
+          <Rozbalenie nazov={`Práce (${prace.length})`} className="-ml-2 mt-0.5">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
               {prace.map((p, i) => (
                 <li key={i} className="text-sm font-medium text-ink-2">

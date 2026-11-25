@@ -226,7 +226,7 @@ export function PanelKroku({ krok, podklady, onUloz, onZavri }: PanelKrokuProps)
             {konfiguratory.map((k) => (
               <Zaskrtnutie
                 key={k.kod}
-                popis={`${String(k.cislo).padStart(2, '0')}${NB}${k.nazov}`}
+                popis={`${String(k.cislo).padStart(2, '0')} ${k.nazov}`}
                 checked={kody.includes(k.kod)}
                 onChange={(z) => {
                   setKody((x) => (z ? [...x, k.kod] : x.filter((y) => y !== k.kod)))
