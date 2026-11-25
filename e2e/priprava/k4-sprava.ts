@@ -29,7 +29,7 @@ export const NADPISY_SPRAVY = {
   ciselniky: 'Jednotky a miestnosti',
   firma: 'Firmy a ponuka',
   pouzivatelia: 'Používatelia',
-  ai: 'AI',
+  agent: 'Agent',
   historia: 'História zmien',
 } as const
 

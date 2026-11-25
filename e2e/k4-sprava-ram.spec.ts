@@ -88,7 +88,11 @@ test.describe('Admin', () => {
     await otvorStranku(page, '/nastavenia/pouzivatelia')
     await expect(page).toHaveURL(/\/sprava\/pouzivatelia$/)
     await otvorStranku(page, '/nastavenia/ai')
-    await expect(page).toHaveURL(/\/sprava\/ai$/)
+    await expect(page).toHaveURL(/\/sprava\/agent\?zalozka=ai$/)
+    // Správa → AI je od kola k10 záložka „AI a kredit“ obrazovky Agent
+    await otvorStranku(page, '/sprava/ai')
+    await expect(page).toHaveURL(/\/sprava\/agent\?zalozka=ai$/)
+    await expect(page.getByRole('tab', { name: 'AI a kredit' })).toHaveAttribute('aria-selected', 'true')
     await otvorStranku(page, '/nastavenia/nieco-ine')
     await expect(page).toHaveURL(/\/sprava\/cennik$/)
     await otvorStranku(page, '/sprava/ciselniky?ciselnik=sekcie&konfigurator=okna')
@@ -108,7 +112,7 @@ test.describe('Rozpočtár', () => {
     await expect(skupinaSpravy(nav, 'Konfigurátory').getByRole('link')).toHaveText(['Jednotky a miestnosti'])
     await expect(skupinaSpravy(nav, 'Firma')).toHaveCount(0)
     await zavriZasuvkuAkTreba(page)
-    for (const adresa of ['/sprava/ceny', '/sprava/konfiguratory', '/sprava/konfiguratory/okna', '/sprava/firma', '/sprava/pouzivatelia', '/sprava/ai', '/sprava/historia']) {
+    for (const adresa of ['/sprava/ceny', '/sprava/konfiguratory', '/sprava/konfiguratory/okna', '/sprava/firma', '/sprava/pouzivatelia', '/sprava/ai', '/sprava/agent', '/sprava/historia']) {
       await otvorStranku(page, adresa)
       await expect(page.locator('[data-rz="bez-opravnenia"]')).toContainText('Nemáte oprávnenie')
     }

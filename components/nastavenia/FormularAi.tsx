@@ -14,18 +14,22 @@ import { PataFormulara } from '@/components/ui/PataFormulara'
 export type ObnovenieAi = { ok: true; nastavenia: NastaveniaAplikacie } | { ok: false; sprava: string }
 
 /**
- * Asistent AI (PROMPT bod 6, R20): vypínač pre celú aplikáciu a denné limity tokenov a nákladov na používateľa v jednom
- * formulári. Hlášky pri poliach z tej istej schémy ako na serveri; pri súbežnej úprave „Načítať znova“.
+ * AI (PROMPT bod 6, R20; Správa → Agent → AI a kredit): vypínač pre celú aplikáciu a denné limity tokenov a nákladov
+ * na používateľa v jednom formulári. Hlášky pri poliach z tej istej schémy ako na serveri; pri súbežnej úprave
+ * „Načítať znova“. `zmenene` = tichý riadok „Naposledy zmenené …“ pod vetou časti.
  */
 export function CastAsistenta({
   nastavenia: n,
   onUlozene,
   onObnov,
+  zmenene: posledne = '',
 }: {
   nastavenia: NastaveniaAplikacie
   onUlozene: (n: NastaveniaAplikacie, ai: StavAiNastaveni) => void
   /** po konflikte súbežnej úpravy: čerstvé nastavenia zo servera */
   onObnov: () => Promise<ObnovenieAi>
+  /** kedy a kto naposledy zmenil nastavenia („24. 11. 2026 o 10:05 · Eva“) */
+  zmenene?: string
 }) {
   const [polia, setPolia] = useState<PoliaAi>(() => poliaAi(n))
   const [chyby, setChyby] = useState<Record<string, string>>({})
@@ -65,14 +69,23 @@ export function CastAsistenta({
     }
     setPolia(poliaAi(o.nastavenia))
     onUlozene(o.nastavenia, o.ai)
-    setHlasenie({ druh: 'ok', text: o.nastavenia.ai.zapnute ? 'Nastavenia AI sú uložené.' : 'AI asistent je vypnutý pre celú aplikáciu.' })
+    setHlasenie({ druh: 'ok', text: o.nastavenia.ai.zapnute ? 'Nastavenia AI sú uložené.' : 'AI je vypnutá pre celú aplikáciu. Skripty a pravidlá agenta fungujú ďalej.' })
   }
 
   return (
-    <BoxCasti id="asistent" nadpis="Asistent AI" popis="Pomáha v zákazkách a v sprievodcovi novou zákazkou. Kontroly a výpočty fungujú aj bez neho.">
+    <BoxCasti
+      id="asistent"
+      nadpis="AI"
+      popis={
+        <>
+          Agent ju použije pri voľnom príkaze v zákazke a v sprievodcovi novou zákazkou. Skripty, pravidlá a kontroly fungujú aj bez nej.
+          {posledne && <span className="mt-0.5 block">Naposledy zmenené {posledne}</span>}
+        </>
+      }
+    >
       <form
         noValidate
-        aria-label="AI asistent"
+        aria-label="AI"
         onSubmit={(e) => {
           e.preventDefault()
           void uloz()
@@ -81,8 +94,8 @@ export function CastAsistenta({
         <TeloBoxu hore={3}>
           <div ref={obal}>
             <Zaskrtnutie
-              popis="Zapnúť AI asistenta v celej aplikácii"
-              napoveda="Vypnutý asistent zmizne z celej aplikácie. Pre jednu zákazku ho vypnete v jej údajoch."
+              popis="Zapnúť AI v celej aplikácii"
+              napoveda="Vypnutú AI agent nepoužije nikde. Pre jednu zákazku ju vypnete v jej údajoch."
               checked={polia.zapnute}
               onChange={(zapnute) => setPolia((p) => ({ ...p, zapnute }))}
               rz="ai-zapnute"
@@ -106,7 +119,7 @@ export function CastAsistenta({
                 chyba={chyby.limitNakladovUsd}
               />
             </div>
-            <p className="mt-2 text-sm font-medium text-ink-2">Prázdne pole = bez limitu. Po vyčerpaní limitu asistent oznámi, že bude znova k dispozícii zajtra.</p>
+            <p className="mt-2 text-sm font-medium text-ink-2">Prázdne pole = bez limitu. Po vyčerpaní limitu agent oznámi, že AI bude znova k dispozícii zajtra – skripty a pravidlá bežia ďalej.</p>
           </div>
         </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť nastavenia AI" hlasenie={hlasenie} zmenene={zmenene} />

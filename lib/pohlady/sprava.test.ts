@@ -10,7 +10,12 @@ import {
   prvaObrazovkaSpravy,
   skupinySpravy,
   smieVidietSpravu,
+  STARE_ADRESY_SPRAVY,
   textPoctuPouzivatelov,
+  trasaSkriptu,
+  trasaZalozkyAgenta,
+  ZALOZKY_AGENTA,
+  zalozkaAgentaZAdresy,
   trasaKonfiguratora,
   trasaSpravy,
   vidiSpravu,
@@ -37,7 +42,7 @@ describe('zoznam obrazoviek Správy', () => {
     expect(skupinySpravy('admin').map((s) => [s.nazov, s.obrazovky.map((o) => o.nazov)])).toEqual([
       ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
       ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
-      ['Firma', ['Firmy a ponuka', 'Používatelia', 'AI', 'História zmien']],
+      ['Firma', ['Firmy a ponuka', 'Používatelia', 'Agent', 'História zmien']],
     ])
     expect(skupinySpravy('rozpoctar').map((s) => [s.nazov, s.obrazovky.map((o) => o.kluc)])).toEqual([
       ['Cenník', ['cennik', 'dodavatelia']],
@@ -50,14 +55,15 @@ describe('zoznam obrazoviek Správy', () => {
   })
 
   it('Admin vidí všetko; Rozpočtár iba cenník, dodávateľov a jednotky (na čítanie); Len na čítanie Správu nevidí', () => {
-    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ceny', 'konfiguratory', 'ciselniky', 'firma', 'pouzivatelia', 'ai', 'historia'])
+    expect(obrazovkySpravy('admin').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ceny', 'konfiguratory', 'ciselniky', 'firma', 'pouzivatelia', 'agent', 'historia'])
     expect(obrazovkySpravy('rozpoctar').map((o) => o.kluc)).toEqual(['cennik', 'dodavatelia', 'ciselniky'])
     expect(obrazovkySpravy('citatel')).toEqual([])
     expect(vidiSpravu('admin')).toBe(true)
     expect(vidiSpravu('rozpoctar')).toBe(true)
     expect(vidiSpravu('citatel')).toBe(false)
-    expect(smieVidietSpravu('ai', 'admin')).toBe(true)
-    expect(smieVidietSpravu('ai', 'rozpoctar')).toBe(false)
+    expect(smieVidietSpravu('agent', 'admin')).toBe(true)
+    expect(smieVidietSpravu('agent', 'rozpoctar')).toBe(false)
+    expect(smieVidietSpravu('agent', 'citatel')).toBe(false)
     expect(smieVidietSpravu('cennik', 'rozpoctar')).toBe(true)
     expect(smieVidietSpravu('cennik', 'citatel')).toBe(false)
     expect(smieVidietSpravu('ciselniky', 'rozpoctar')).toBe(true)
@@ -75,6 +81,20 @@ describe('zoznam obrazoviek Správy', () => {
     expect(klucZCesty('/sprava/konfiguratory/stavba-praca')).toBe('konfiguratory')
     expect(trasaKonfiguratora('dvere')).toBe('/sprava/konfiguratory/dvere')
     expect(klucZCesty('/zakazky')).toBeNull()
+    expect(klucZCesty('/sprava/agent/novy')).toBe('agent')
+  })
+
+  it('Agent: záložky v adrese (bez parametra Skripty), detail skriptu a stará adresa AI', () => {
+    expect(ZALOZKY_AGENTA.map((z) => z.nazov)).toEqual(['Skripty', 'Zvyklosti', 'AI a kredit'])
+    expect(zalozkaAgentaZAdresy(undefined)).toBe('skripty')
+    expect(zalozkaAgentaZAdresy('zvyklosti')).toBe('zvyklosti')
+    expect(zalozkaAgentaZAdresy(['ai', 'skripty'])).toBe('ai')
+    expect(zalozkaAgentaZAdresy('nieco')).toBe('skripty')
+    expect(trasaZalozkyAgenta('skripty')).toBe('/sprava/agent')
+    expect(trasaZalozkyAgenta('ai')).toBe('/sprava/agent?zalozka=ai')
+    expect(trasaSkriptu('novy')).toBe('/sprava/agent/novy')
+    expect(STARE_ADRESY_SPRAVY.ai).toBe('/sprava/agent?zalozka=ai')
+    expect(obrazovkaSpravy('agent').popis).toBe('Skripty firmy, návrhy zo zvyklostí, AI a kredit.')
   })
 
   it('paleta: obrazovky Správy podľa roly po skupinách menu, až pri hľadaní', () => {
@@ -87,8 +107,11 @@ describe('zoznam obrazoviek Správy', () => {
       ['#', 'Jednotky a miestnosti', 'Správa · Konfigurátory', 1, '/sprava/ciselniky'],
       ['F', 'Firmy a ponuka', 'Správa · Firma', 1, '/sprava/firma'],
       ['@', 'Používatelia', 'Správa · Firma', 1, '/sprava/pouzivatelia'],
-      ['AI', 'AI', 'Správa · Firma', 1, '/sprava/ai'],
+      ['AG', 'Agent', 'Správa · Firma', 1, '/sprava/agent'],
       ['H', 'História zmien', 'Správa · Firma', 1, '/sprava/historia'],
+      ['SK', 'Skripty', 'Správa · Agent', 2, '/sprava/agent'],
+      ['ZV', 'Zvyklosti', 'Správa · Agent', 2, '/sprava/agent?zalozka=zvyklosti'],
+      ['AI', 'AI a kredit', 'Správa · Agent', 2, '/sprava/agent?zalozka=ai'],
     ])
     expect(polozkySpravyVPalete('rozpoctar').map((x) => x.nazov)).toEqual(['Položky a ceny', 'Dodávatelia', 'Jednotky a miestnosti'])
     expect(polozkySpravyVPalete('citatel')).toEqual([])

@@ -110,8 +110,12 @@ describe('účet a Správa v palete', () => {
       'Jednotky a miestnosti',
       'Firmy a ponuka',
       'Používatelia',
-      'AI',
+      'Agent',
       'História zmien',
+    ])
+    expect(filtrujPaletu(admin, 'kredit').map((p) => [p.nazov, ciel(p)])).toEqual([
+      ['Agent', '/sprava/agent'],
+      ['AI a kredit', '/sprava/agent?zalozka=ai'],
     ])
     expect(filtrujPaletu(admin, 'cennik').map((p) => p.nazov)).toEqual(['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky'])
     expect(filtrujPaletu(admin, 'ucet').map((p) => p.nazov)).toEqual(['Môj účet'])

@@ -33,7 +33,7 @@ describe('Spotreba AI', () => {
   })
   it('bez spotreby tichá veta namiesto tabuľky', () => {
     const html = renderToStaticMarkup(<SpotrebaAi spotreba={{ pouzivatelia: [], spolu: { dnes: NULA, za30Dni: NULA } }} />)
-    expect(html).toContain('Dnes AI asistenta ešte nikto nepoužil.')
+    expect(html).toContain('Dnes AI ešte nikto nepoužil.')
     expect(html).not.toContain('<table')
   })
 })
