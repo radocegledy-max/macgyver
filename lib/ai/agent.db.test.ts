@@ -77,7 +77,7 @@ describe('agent s AI (mock)', () => {
       },
     ])
     nastavTransport(m)
-    const v = await vykonajPrikazAgenta(p.k, 'vymery', 'pridaj kúpeľňu a zapni čalúnenie', p.aktivny.definicie)
+    const v = await vykonajPrikazAgenta(p.k, 'vymery', 'pridaj kúpeľňu a zapni čalúnenie', { definicie: p.aktivny.definicie })
     expect(v.stav).toBe('navrh')
     if (v.stav !== 'navrh') return
     expect(v.ai).toBe(true)

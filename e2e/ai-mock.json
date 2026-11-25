@@ -134,6 +134,44 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: stavba-praca)", "<prikaz>vymaľuj obývačku a spálňu na bielo"],
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_prace",
+              "vstup": {
+                "modul": "stavba-praca",
+                "prace": [
+                  { "dlazdica": "malba", "miestnosti": ["Obývačka", "Spálňa"], "volby": { "farba": "biela" } },
+                  { "dlazdica": "obklad", "miestnosti": ["Kúpeľňa"] },
+                  { "dlazdica": "dlazba", "miestnosti": ["Kúpeľňa"] }
+                ],
+                "dovod": "Maľba, obklad a dlažba podľa príkazu."
+              }
+            }
+          ]
+        },
+        { "text": "Navrhujem bielu maľbu v obývačke a spálni a v kúpeľni obklad stien a dlažbu. Formát obkladu (120 × 60, po strop) a dlažby (60 × 60) ostal predvolený – ak chcete iný, zmeňte ho v konfigurátore." }
+      ]
+    },
+    {
+      "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: stavba-praca)", "<prikaz>v kúpeľni daj dlažbu 100 × 100"],
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_prace",
+              "vstup": { "modul": "stavba-praca", "prace": [{ "dlazdica": "dlazba", "miestnosti": ["Kúpeľňa"], "volby": { "format": "100 × 100" } }], "dovod": "Dlažba v kúpeľni." }
+            }
+          ]
+        },
+        { "text": "Formát dlažby 100 × 100 v konfigurátore nie je – na výber je 30 × 30, 60 × 60, 80 × 80, 120 × 60 a 120 × 120. Terasa v zákazke nie je; ak ju chcete vymaľovať, napíšte jej rozmery. Nič som nepridal." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
     },
@@ -168,6 +206,15 @@
           ]
         },
         { "text": "Zapínam konfigurátory pre kúpeľňu: Stavba – práca a Batérie, sanitu, obklad a dlažbu." }
+      ]
+    },
+    {
+      "ucel": "agent",
+      "obsahuje": "<prikaz>pribudne druhá kúpeľňa 2 × 2,5 m",
+      "kroky": [
+        { "nastroje": [{ "nazov": "navrhni_miestnosti", "vstup": { "miestnosti": [{ "nazov": "Kúpeľňa 2", "dlzka": "2", "sirka": "2.5" }], "dovod": "Druhá kúpeľňa z príkazu." } }] },
+        { "nastroje": [{ "nazov": "navrhni_prace", "vstup": { "modul": "stavba-praca", "prace": [{ "dlazdica": "dlazba", "miestnosti": ["Kúpeľňa 2"] }], "dovod": "Dlažba v novej kúpeľni." } }] },
+        { "text": "Pridávam druhú kúpeľňu 2 × 2,5 m a v nej dlažbu. Formát dlažby ostal predvolený 60 × 60 – ak chcete iný, zmeňte ho v konfigurátore." }
       ]
     },
     {

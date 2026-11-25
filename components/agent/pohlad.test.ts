@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import type { PohladPorovnania } from '@/lib/pohlady/zakazky'
-import { pridanieMiestnosti, rezimSkriptov, textZhrnutiaZmien, vetaBezPrava, vetaZakazane, vetaBezSkriptov, vetaMimoZakazky, vetaSkriptovMimoZakazky, vetyMiestnosti, zmenaKonfiguratorov } from './pohlad'
+import { cielePrechodov } from '@/lib/agent/obrazovky'
+import { rozpoznajPrikaz, type KontextPrikazu } from '@/lib/agent/prikaz'
+import { pridanieMiestnosti, prikladPrace, rezimSkriptov, textZhrnutiaZmien, vetaBezPrava, vetaZakazane, vetaBezSkriptov, vetaMimoZakazky, vetaSkriptovMimoZakazky, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
 
 const NB = ' '
 
@@ -124,5 +126,64 @@ describe('zhrnutie zmien bez AI', () => {
     ])
     expect(textZhrnutiaZmien({ ...p, bezZmien: true }, { stara: 'verzia 1', nova: 'Verzia 2' })).toBe('Verzia 2 sa od verzie verzia 1 nelíši.')
     expect(textZhrnutiaZmien({ ...p, moduly: [{ ...p.moduly[0]!, polozky: '' }], pridane: [], odobrate: [], vymery: [], sucty: [] }, { stara: 'v1', nova: 'v2' })).toBe('Zmeny oproti verzii v1:\n- Dvere: +50,00 €')
+  })
+})
+
+describe('panel Agent – práce dynamického konfigurátora (kolo k11)', () => {
+  const D = [
+    { id: 'malba', nazov: 'Maľba', krok: 'Maľovanie', zapnuta: true },
+    { id: 'zarubne', nazov: 'Oceľové zárubne', krok: 'Búranie', zapnuta: false },
+    { id: 'vchodDem', nazov: 'Vchodové dvere so zárubňou', krok: 'Búranie', zapnuta: false },
+    { id: 'stierkovanie', nazov: 'Stierkovanie', krok: 'Murovanie a omietky', zapnuta: false },
+    { id: 'plavajuca', nazov: 'Plávajúca podlaha', krok: 'Podlahy', zapnuta: false },
+  ]
+  const k: KontextPrikazu = { obrazovka: 'skladanie', vZakazke: true, skripty: [], konfiguratory: [{ kod: 'podlaha', nazov: 'Podlaha', zapnuty: true }], miestnosti: [], ciele: cielePrechodov('rozpoctar', { prvyKonfigurator: 'stavba-praca' }) }
+
+  it('vety: pridané práce s krokom, predvolené voľby, už zapnuté, nenájdené a nejasné', () => {
+    const r = { uzZapnute: ['malba'], nenajdene: ['xyz'], nejasne: [{ cast: 'zárubňu', ids: ['zarubne', 'vchodDem'] }] }
+    expect(vetyDlazdic(r, D, [D[4]!], ['Typ – laminát'])).toEqual({
+      hlavna: 'Pridaná práca: Plávajúca podlaha (Podlahy).',
+      dalsie: [
+        'Predvolené voľby ostali: Typ – laminát. Zmeníte ich pri práci v konfigurátore.',
+        'Už je v zákazke: Maľba (Maľovanie).',
+        'Nenašiel som: „xyz“.',
+        'Pri „zárubňu“ neviem, ktorú prácu myslíte: Oceľové zárubne alebo Vchodové dvere so zárubňou – napíšte celý názov.',
+      ],
+      preskocene: [],
+    })
+    expect(vetyDlazdic({ uzZapnute: [], nenajdene: [], nejasne: [] }, D, [D[3]!, D[4]!], []).hlavna).toBe('Pridané práce: Stierkovanie (Murovanie a omietky) a Plávajúca podlaha (Podlahy).')
+    expect(vetyDlazdic({ uzZapnute: ['malba', 'stierkovanie'], nenajdene: [], nejasne: [] }, D, [], []).hlavna).toBe('Už sú v zákazke: Maľba (Maľovanie) a Stierkovanie (Murovanie a omietky).')
+    expect(vetyDlazdic({ uzZapnute: [], nenajdene: [], nejasne: [] }, D, [], []).hlavna).toBe('Nič sa nezmenilo.')
+  })
+
+  it('príklad pod poľom: prvá nezapnutá dlaždica, ktorú pravidlo naozaj zapne (nie konfigurátor, nie nejasná)', () => {
+    // Oceľové zárubne: „pridaj oceľové zárubne“ sedí iba na ňu → príklad
+    expect(prikladPrace(D, k)).toBe('pridaj oceľové zárubne')
+    // „Plávajúca podlaha“ nesedí celá na konfigurátor Podlaha → príklad (v úvodzovkách – koncovka by sa menila)
+    expect(prikladPrace([D[0]!, D[4]!, D[3]!], k)).toBe('pridaj „Plávajúca podlaha“')
+    // dlaždica s názvom konfigurátora – panel by sa musel spýtať (práca, alebo konfigurátor?) → vynechá sa; Stierkovanie áno
+    expect(prikladPrace([D[0]!, { id: 'p', nazov: 'Podlaha', krok: 'Podlahy', zapnuta: false }, D[3]!], k)).toBe('pridaj stierkovanie')
+    expect(prikladPrace([D[0]!], k)).toBeNull()
+  })
+
+  it('práca, alebo konfigurátor? – dva čipy, každý príkaz zopakuje so slovom, ktoré to povie', () => {
+    const moduly = [
+      { kod: 'podlaha', nazov: 'Podlaha' },
+      { kod: 'dvere', nazov: 'Dvere' },
+    ]
+    expect(volbyPraceCiKonfiguratora({ zvysok: 'podlahu', dlazdice: ['plavajuca'], konfiguratory: ['podlaha'] }, D, moduly)).toEqual({
+      text: 'Myslíte pri „podlahu“ prácu v tomto konfigurátore, alebo konfigurátor?',
+      volby: [
+        { kluc: 'praca', nazov: 'Práca: Plávajúca podlaha', popis: 'Podlahy', prikaz: 'pridaj prácu podlahu' },
+        { kluc: 'konfigurator', nazov: 'Konfigurátor: Podlaha', prikaz: 'zapni konfigurátor podlahu' },
+      ],
+    })
+    // viac kandidátov → čip bez názvu (ďalší krok sa opýta, ktorú prácu / ktorý konfigurátor)
+    expect(volbyPraceCiKonfiguratora({ zvysok: 'dvere', dlazdice: ['zarubne', 'vchodDem'], konfiguratory: ['dvere', 'podlaha'] }, D, moduly).volby.map((o) => o.nazov)).toEqual(['Práca v tomto konfigurátore', 'Konfigurátor'])
+    // čipy vedú na jednoznačné príkazy
+    const kk = { ...k, dlazdice: D }
+    expect(rozpoznajPrikaz('pridaj podlahu', kk)).toMatchObject({ druh: 'pracaCiKonfigurator' })
+    expect(rozpoznajPrikaz('pridaj prácu podlahu', kk)).toMatchObject({ druh: 'dlazdice', zapnut: ['plavajuca'] })
+    expect(rozpoznajPrikaz('zapni konfigurátor podlahu', kk)).toMatchObject({ druh: 'konfiguratory', zapnut: ['podlaha'] })
   })
 })

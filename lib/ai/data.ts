@@ -12,10 +12,14 @@ import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { rozpocetZRiadkov, type RiadkyVerzie } from '@/lib/data/jadro/prevod'
 import { nacitajRiadkyVerzii } from '@/lib/data/jadro/riadky'
 import { VZOR_ZAKAZKA_ID } from '@/lib/data/jadro/zakazky'
+import { cenyKatalogovDb, sablonaMiestnostiDb } from '@/lib/data/jadro/definicie'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
+import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 
 import type { DataAi, PodobnaZakazka } from './beh'
 import type { HistorickaCena, KatalogovaPolozka, ZdrojCenyKatalogu } from './ceny'
 import type { CitliveUdaje } from './kontext'
+import type { DynamickyKonfigurator, PodkladyPrac } from './prace'
 
 /**
  * Katalóg (aktívne položky) s celou históriou cien, zoradený deterministicky (modul, názov, MJ). Ceny so zdrojom
@@ -192,4 +196,25 @@ export function textKatalogu(katalog: readonly KatalogovaPolozka[]): string | nu
   if (katalog.length === 0) return null
   const riadky = katalog.map((p) => `${p.modulKod ?? '-'} | ${p.nazov.replace(/\s+/g, ' ').trim()} | ${p.mj || '-'}`)
   return `## Katalóg položiek (modul | predmet | MJ) – ceny a zdroje vracia nástroj hladaj_v_katalogu\n${riadky.join('\n')}`
+}
+
+/**
+ * Podklady prác a miestností pre AI (kolo k11) zo stavu aktívnej zákazky: dynamické konfigurátory z `kody` (Skladanie
+ * – otvorený konfigurátor, agent – zapnuté), ktoré majú definíciu (pripnutú revíziu, inak aktívnu zo Správy), s cenami
+ * položiek cenníka definície (snímka nových volieb – ako `cenyDefinicie` obrazovky) a šablóny miestností zo Správy.
+ */
+export async function podkladyPracDb(
+  db: DbAleboTransakcia,
+  a: { rozpocet: Rozpocet; definicie: Readonly<Record<string, DefiniciaKonfiguratora>>; aktivneDefinicie: Readonly<Record<string, string>> },
+  kody: readonly string[],
+): Promise<PodkladyPrac> {
+  const dynamicke: Record<string, DynamickyKonfigurator> = {}
+  for (const kod of kody) {
+    const m = a.rozpocet.moduly.find((x) => x.kod === kod)
+    const id = m?.konfig?.definiciaId ?? a.aktivneDefinicie[kod]
+    const definicia = id ? a.definicie[id] : undefined
+    if (!m || !id || !definicia || definicia.modulKod !== kod) continue
+    dynamicke[kod] = { kod, nazov: m.nazov, definiciaId: id, definicia, ceny: (await cenyKatalogovDb(db, katalogyDefinicie(definicia))).ceny }
+  }
+  return { definicie: a.definicie, dynamicke, sablonyMiestnosti: await sablonaMiestnostiDb(db) }
 }

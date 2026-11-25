@@ -13,7 +13,7 @@ import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, z
 import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
-import { rozpoznajPrikaz, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
+import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
 import type { VetyVysledku } from '@/lib/agent/texty'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -32,7 +32,7 @@ import type { Obchod, RezimUprav } from '@/lib/store'
 import { useObchodAkJe } from '@/lib/store/react'
 import { spustiAiAgenta, type ChybaPrikazuAi, type SpustiPrikazAi } from './aiAgenta'
 import { AgentPanel } from './AgentPanel'
-import { pridanieMiestnosti, textZhrnutiaZmien, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyMiestnosti, zmenaKonfiguratorov } from './pohlad'
+import { pridanieMiestnosti, prikladPrace, textZhrnutiaZmien, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
 import { UlozenieSkriptu } from './UlozenieSkriptu'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -65,8 +65,25 @@ export type RegistraciaObrazovky = {
   porovnanie?: { stara: VerziaPorovnania; nova: VerziaPorovnania } | null
 }
 
-/** Akcia čipu vo výsledku (kandidáti skriptu, viac zákaziek, príklady). */
-export type AkciaVolby = { druh: 'skript'; id: string; nazov: string } | { druh: 'odkaz'; href: string } | { druh: 'prikaz'; text: string }
+/**
+ * Obsluha prác otvoreného dynamického konfigurátora (Skladanie, kolo k11) – prihlási ju obrazovka konfigurátora
+ * (`useAgentDlazdic`): dlaždice pre pravidlo „pridaj <práca>“ a ich zapnutie ako klik (jedna dávka, jedno Vrátiť).
+ */
+export type ObsluhaDlazdic = {
+  kod: string
+  dlazdice: readonly DlazdicaPrikazu[]
+  /** krok, ktorý je na obrazovke otvorený (príklad pod poľom berie najprv jeho dlaždice) */
+  krok: string | null
+  /** zapne dlaždice ako klik; vráti zapnuté a predvolené voľby nových výskytov, null = nepodarilo sa uložiť */
+  zapni: (ids: readonly string[]) => { zapnute: DlazdicaPrikazu[]; ponechane: string[] } | null
+}
+
+/** Akcia čipu vo výsledku (kandidáti skriptu, viac zákaziek, príklady, nejasná práca). */
+export type AkciaVolby =
+  | { druh: 'skript'; id: string; nazov: string }
+  | { druh: 'odkaz'; href: string }
+  | { druh: 'prikaz'; text: string }
+  | { druh: 'dlazdica'; id: string; nazov: string }
 export type Volba = { kluc: string; nazov: string; popis?: string; akcia: AkciaVolby }
 
 export type TonVysledku = 'ok' | 'tichy' | 'upozornenie'
@@ -95,6 +112,8 @@ type HodnotaAgenta = {
   /** kontajner, do ktorého obrazovka portálom vykreslí svoje časti (zachovajú kontext obrazovky) */
   kontajner: HTMLDivElement | null
   prihlas: (r: RegistraciaObrazovky | null) => void
+  /** práce otvoreného dynamického konfigurátora (kolo k11) */
+  prihlasDlazdice: (o: ObsluhaDlazdic | null) => void
 }
 
 /** Stav panela pre jeho obsah (pole, výsledok, časti). */
@@ -114,6 +133,8 @@ export type HodnotaPanela = {
   poznamka: string | null
   spusti: (text?: string) => void
   spustiSkript: (id: string, nazov: string) => void
+  /** čip nejasnej práce: zapne vybranú dlaždicu (ako „pridaj <práca>“) */
+  zapniDlazdicu: (id: string) => void
   prijmi: () => void
   zamietni: () => void
   vratit: () => void
@@ -158,6 +179,18 @@ export function useAgentObrazovky(r: RegistraciaObrazovky & { casti?: ReactNode 
   }, [prihlas, pocet, prikazAi, ukazka, poznamkaAi, klucPorovnania])
   useEffect(() => () => prihlas?.(null), [prihlas])
   return a?.kontajner && casti ? createPortal(casti, a.kontajner) : null
+}
+
+/**
+ * Prihlási práce otvoreného dynamického konfigurátora do panela Agent (kolo k11): pravidlo bez AI „pridaj / zapni
+ * <práca>“ a príklad pod poľom so skutočnou dlaždicou. Volá ho obrazovka konfigurátora (vnútri jeho kontextu).
+ */
+export function useAgentDlazdic(o: ObsluhaDlazdic | null): void {
+  const prihlas = use(KontextAgenta)?.prihlasDlazdice
+  useEffect(() => {
+    prihlas?.(o)
+  }, [prihlas, o])
+  useEffect(() => () => prihlas?.(null), [prihlas])
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -220,6 +253,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
 
   const [otvoreny, setOtvoreny] = useState(false)
   const [registracia, prihlas] = useState<RegistraciaObrazovky | null>(null)
+  const [obsluhaDlazdic, prihlasDlazdice] = useState<ObsluhaDlazdic | null>(null)
   const [stav, setStav] = useState<StavAgenta | null>(null)
   const [text, setText] = useState('')
   /** agent práve spustil prechod na inú obrazovku */
@@ -328,17 +362,51 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const cisloZakazky = stav?.cisloZakazky ?? null
   const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
   const lenCitanie = bezPrava !== null
+  const dlazdiceObrazovky = obrazovka === 'skladanie' && vZakazke ? (obsluhaDlazdic?.dlazdice ?? null) : null
+  /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
+  const kontextPrikazu = useCallback(
+    (s: StavAgenta | null): KontextPrikazu => {
+      const r = obchod?.stav()
+      const moduly = r?.rozpocet.moduly ?? []
+      const prvy = r ? (zapnuteKonfiguratory(moduly, r.vysledok.poradieModulov)[0] ?? null) : null
+      return {
+        obrazovka,
+        vZakazke,
+        skripty: s?.skripty ?? [],
+        konfiguratory: vZakazke ? moduly.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.zapnuty })) : [],
+        miestnosti: s?.sablonyMiestnosti ?? [],
+        ciele: cielePrechodov(rola, vZakazke ? { prvyKonfigurator: prvy } : null, detailZakazky),
+        ...(dlazdiceObrazovky ? { dlazdice: dlazdiceObrazovky } : {}),
+      }
+    },
+    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky],
+  )
+  // príklad „pridaj <práca>“: skutočná dlaždica otvoreného dynamického konfigurátora, ktorú pravidlo naozaj zapne
+  const krokObrazovky = obsluhaDlazdic?.krok ?? null
+  const pracaKonfiguratora = useMemo(() => {
+    if (!dlazdiceObrazovky) return null
+    // najprv dlaždice otvoreného kroku (to, čo používateľ práve vidí), potom ostatné v poradí konfigurátora
+    const poradie = [...dlazdiceObrazovky.filter((d) => d.krok === krokObrazovky), ...dlazdiceObrazovky.filter((d) => d.krok !== krokObrazovky)]
+    return prikladPrace(poradie, kontextPrikazu(stav))
+  }, [dlazdiceObrazovky, krokObrazovky, kontextPrikazu, stav])
   /**
    * Príklady pod poľom: iba pravidlá obrazovky, ktoré tu a pre túto rolu naozaj niečo spravia – skripty firmy sú hneď
    * pod nimi ako čipy časti Skripty a v Ponuke texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny
    * zoznam = riadok „Napríklad“ sa neukáže).
    */
+  // v Skladaní dynamického konfigurátora príklad, na ktorý by sa panel musel spýtať (práca, alebo konfigurátor?), nie je
+  const nejednoznacny = useMemo(
+    () => (dlazdiceObrazovky ? (p: string) => rozpoznajPrikaz(p, kontextPrikazu(stav)).druh === 'pracaCiKonfigurator' : undefined),
+    [dlazdiceObrazovky, kontextPrikazu, stav],
+  )
   const priklady = useMemo(
-    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true }),
-    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie],
+    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
+    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora, nejednoznacny],
   )
   // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
-  const zastupny = zastupnyText(prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty }))
+  const zastupny = zastupnyText(
+    prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
+  )
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
   const poznamka = bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null)
@@ -568,21 +636,54 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     [spusta, porovnanie, obchod, uloha],
   )
 
-  const kontextPrikazu = useCallback(
-    (s: StavAgenta | null): KontextPrikazu => {
-      const r = obchod?.stav()
-      const moduly = r?.rozpocet.moduly ?? []
-      const prvy = r ? (zapnuteKonfiguratory(moduly, r.vysledok.poradieModulov)[0] ?? null) : null
-      return {
-        obrazovka,
-        vZakazke,
-        skripty: s?.skripty ?? [],
-        konfiguratory: vZakazke ? moduly.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.zapnuty })) : [],
-        miestnosti: s?.sablonyMiestnosti ?? [],
-        ciele: cielePrechodov(rola, vZakazke ? { prvyKonfigurator: prvy } : null, detailZakazky),
+  /** Práce dynamického konfigurátora: zapne dlaždice ako klik (jedna dávka, jedno Vrátiť) a povie, čo pribudlo. */
+  const vykonajDlazdice = useCallback(
+    (r: Extract<Rozpoznanie, { druh: 'dlazdice' }>, text: string) => {
+      if (!obchod) return
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
       }
+      const o = obsluhaDlazdic
+      if (!o) {
+        neviem(null)
+        return
+      }
+      // iba nejasná časť („zárubňu“ = Oceľové zárubne aj Vchodové dvere so zárubňou) → výber čipmi, nič sa nehádá
+      const nejasna = r.nejasne[0]
+      if (r.zapnut.length === 0 && r.uzZapnute.length === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
+        setVysledok({
+          druh: 'volby',
+          ai: false,
+          text: `Ktorú prácu myslíte pri „${nejasna.cast}“?`,
+          volby: nejasna.ids.flatMap((id) => {
+            const d = o.dlazdice.find((x) => x.id === id)
+            return d ? [{ kluc: id, nazov: d.nazov, popis: d.krok, akcia: { druh: 'dlazdica' as const, id, nazov: d.nazov } }] : []
+          }),
+        })
+        return
+      }
+      const v = r.zapnut.length > 0 ? o.zapni(r.zapnut) : { zapnute: [], ponechane: [] }
+      if (v === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Prácu sa nepodarilo pridať – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      const vv = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane)
+      setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.stav().historia.spat : null })
+      void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },
-    [obchod, obrazovka, vZakazke, rola, detailZakazky],
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha],
+  )
+
+  const zapniDlazdicu = useCallback(
+    (id: string) => {
+      const d = obsluhaDlazdic?.dlazdice.find((x) => x.id === id)
+      if (!d) return
+      setText(`pridaj ${d.nazov}`)
+      vykonajDlazdice({ druh: 'dlazdice', zapnut: d.zapnuta ? [] : [id], uzZapnute: d.zapnuta ? [id] : [], nenajdene: [], nejasne: [] }, `pridaj ${d.nazov}`)
+    },
+    [obsluhaDlazdic, vykonajDlazdice],
   )
 
   const vykonaj = useCallback(
@@ -728,6 +829,23 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           vykonajPravidlo(davka, vetyMiestnosti(ops), text)
           return
         }
+        case 'dlazdice':
+          return vykonajDlazdice(r, text)
+        case 'pracaCiKonfigurator': {
+          if (bezPrava) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+            return
+          }
+          // sedí na prácu aj na konfigurátor („pridaj dlažbu“) → otázka čipmi, nič sa nehádá ani nemení
+          const v = volbyPraceCiKonfiguratora(r, obsluhaDlazdic?.dlazdice ?? [], kontextPrikazu(s).konfiguratory)
+          setVysledok({
+            druh: 'volby',
+            ai: false,
+            text: v.text,
+            volby: v.volby.map((o) => ({ kluc: o.kluc, nazov: o.nazov, ...(o.popis ? { popis: o.popis } : {}), akcia: { druh: 'prikaz' as const, text: o.prikaz } })),
+          })
+          return
+        }
         case 'text':
           return spustiText(r.typ, text)
         case 'mimoZakazky':
@@ -748,7 +866,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
   )
 
   const spusti = useCallback(
@@ -775,20 +893,22 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     if (!obchod || vysledok.druh !== 'ai' || vysledok.stav.druh !== 'navrh') return
     const id = vysledok.stav.navrhId
     const n = obchod.stav().navrhy.find((x) => x.id === id)
+    // stav pred prijatím – práce dynamického konfigurátora sa do skriptu prevedú iba bez straty (krokyZOperacii)
+    const pred = obchod.stav().rozpocet
     const v = obchod.prijmiNavrh(id)
     if (!v.ok) {
       setVysledok({ ...vysledok, stav: { druh: 'sprava', ton: 'upozornenie', text: v.chyba } })
       return
     }
     const operacie = n?.operacie ?? []
-    const kroky = vysledok.ai ? krokyZOperacii(operacie) : null
+    const kroky = vysledok.ai ? krokyZOperacii(operacie, { rozpocet: pred, definicie }) : null
     const drzany = navrh.current
     navrh.current = null
     drzany?.obsluha?.poPrijati?.(operacie)
     void drzany?.uloha.then((u) => (u ? oznacUlohu(u, 'prijaty', kroky ? { kroky } : undefined) : null)).catch(() => {})
     setVysledok({ druh: 'prijaty', ai: vysledok.ai, prikaz: vysledok.prikaz, nazov: vysledok.stav.nazov, kroky, vratit: obchod.stav().historia.spat, ulozene: null })
     ulohaPrijateho.current = drzany?.uloha ?? null
-  }, [obchod, vysledok])
+  }, [obchod, vysledok, definicie])
 
   const ulohaPrijateho = useRef<Promise<string | null> | null>(null)
 
@@ -830,7 +950,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   // ------------------------------------------------------------------------------------------- hodnoty
 
   const hodnota = useMemo<HodnotaAgenta>(
-    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas }),
+    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice }),
     [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner],
   )
   const panel = useMemo<HodnotaPanela>(
@@ -849,6 +969,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       poznamka,
       spusti: (t) => void spusti(t),
       spustiSkript: (id, nazov) => void spustiSkript(id, nazov),
+      zapniDlazdicu,
       prijmi,
       zamietni,
       vratit,
@@ -859,7 +980,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       zavri,
       modalny,
     }),
-    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, spustiSkript, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
+    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, spustiSkript, zapniDlazdicu, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
   )
 
   return (

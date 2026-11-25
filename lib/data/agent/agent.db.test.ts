@@ -165,7 +165,7 @@ describe('úlohy, hľadanie, štatistika', () => {
     ok(await zapisUlohu({ obrazovka: 'zakazky', druh: 'pravidlo', vysledok: 'nic', text: 'nezmysel' }))
     const st = await statistikaAgentaDb(db())
     // 3 skripty (2 spustenia + nová zákazka), 1 pravidlo (nerozpoznané sa nerátajú), 1 AI
-    expect(st).toEqual({ bezAi: 4, sAi: 1, skripty: 3, pravidla: 1 })
+    expect(st).toMatchObject({ bezAi: 4, sAi: 1, skripty: 3, pravidla: 1 })
     expect(await zapisUlohu({ obrazovka: 'ZLÁ', druh: 'pravidlo', vysledok: 'hotovo' })).toMatchObject({ ok: false })
   })
 

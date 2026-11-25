@@ -518,4 +518,8 @@ export const NASTROJE: readonly NastrojAi[] = [
   prepocitajScenar,
 ]
 
-export const NAZVY_NASTROJOV = NASTROJE.map((n) => n.nazov)
+/**
+ * Názvy všetkých nástrojov modelu (poistka textu `ocista.ts`, kontrola mocku): spoločné + nástroje miestností a prác
+ * (`lib/ai/prace.ts` – agent a Skladanie dynamického konfigurátora; tu iba názvy, aby sa súbory navzájom nenačítavali).
+ */
+export const NAZVY_NASTROJOV = [...NASTROJE.map((n) => n.nazov), 'navrhni_miestnosti', 'navrhni_prace']

@@ -11,9 +11,10 @@ import { doplnCenu, naPresnost, rozdielDavky, upravPolozku } from '@/lib/operaci
 import { novyKontextBehu, type KontextBehu, type ZaznamCeny } from './beh'
 import { cenaMimoRozsahu, kandidatiCeny } from './ceny'
 import { HLASKY, hlaskaNerozpoznany, hlaskaPrazdnyPrikaz } from './hlasky'
-import { textKontextu, udajePreModel } from './kontext'
+import { kodyPrac, textKonfiguratorovPrac, textKontextu, textPracZakazky, udajePreModel } from './kontext'
 import { klucZdrojaCeny, ulozNavrh, zamietnuteCenyDb } from './navrhy'
-import { NASTROJE } from './nastroje'
+import { NASTROJE, type NastrojAi } from './nastroje'
+import { navrhniMiestnosti, navrhniPrace, type PodkladyPrac } from './prace'
 import { navrhCiela, rozoberPrikaz, type NovyNavrh } from './prikaz'
 import { POKYNY } from './prompty'
 import { spustiSlucku } from './slucka'
@@ -63,11 +64,13 @@ function typNavrhu(operacie: readonly Operacia[]): TypNavrhu {
   return 'prikaz'
 }
 
-/** Riadky „stará → nová“ pre modul z rozdielu enginu. */
-function riadkyModulu(navrh: NovyNavrh, modulKod: string): RiadokZhrnutia[] {
+/** Riadky „stará → nová“ pre modul z rozdielu enginu (+ počet miestností, keď návrh pridáva miestnosti). */
+function riadkyModulu(navrh: NovyNavrh, modulKod: string, pred?: Rozpocet): RiadokZhrnutia[] {
   const m = navrh.rozdiel.moduly.find((x) => x.kod === modulKod)
   if (!m) return []
   const out: RiadokZhrnutia[] = []
+  const pridane = navrh.operacie.filter((o) => o.typ === 'miestnost.pridaj').length
+  if (pred && pridane > 0) out.push({ popis: 'miestnosti', pred: String(pred.miestnosti.length), po: String(pred.miestnosti.length + pridane), format: 'cislo' })
   if (m.prirazkaModulu.pred !== m.prirazkaModulu.po) out.push({ popis: 'prirážka', pred: m.prirazkaModulu.pred, po: m.prirazkaModulu.po, format: 'percento' })
   out.push({ popis: 'predaj', pred: m.pred.predaj, po: m.po.predaj, format: 'eur' })
   if (m.pred.zisk !== m.po.zisk) out.push({ popis: 'zisk', pred: m.pred.zisk, po: m.po.zisk, format: 'eur' })
@@ -80,10 +83,17 @@ function riadkyModulu(navrh: NovyNavrh, modulKod: string): RiadokZhrnutia[] {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Príkaz poradcu. Cieľové príkazy (predaj, zisk, prirážka) rozoberie deterministicky a spočíta engine – bez AI.
- * Ostatné rieši AI nástrojmi; výsledok je jeden návrh (jedna dávka) alebo odpoveď bez návrhu.
+ * Nástroje poradcu v dynamickom konfigurátore (kolo k11): spoločné + miestnosti a práce, v pevnom poradí (cache).
+ * Ostatné konfigurátory majú ďalej `NASTROJE` – ich cachovaná predpona sa nemení.
  */
-export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text: string): Promise<VysledokPrikazu> {
+export const NASTROJE_DYNAMICKEHO: readonly NastrojAi[] = [...NASTROJE, navrhniMiestnosti, navrhniPrace]
+
+/**
+ * Príkaz poradcu. Cieľové príkazy (predaj, zisk, prirážka) rozoberie deterministicky a spočíta engine – bez AI.
+ * Ostatné rieši AI nástrojmi; výsledok je jeden návrh (jedna dávka) alebo odpoveď bez návrhu. `podklady` = práce
+ * a miestnosti (`podkladyPracDb`): keď je otvorený konfigurátor dynamický, AI dostane jeho dlaždice a nástroj prác.
+ */
+export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text: string, podklady: Partial<PodkladyPrac> = {}): Promise<VysledokPrikazu> {
   const r = rozpocetPoziadavky(k)
   if (!maModul(r, modulKod)) return { stav: 'chyba', sprava: HLASKY.modulNeexistuje }
   // ukážka v hláškach podľa otvoreného modulu (R56; v Stavbe text dizajnu) – počíta sa, iba keď ju treba
@@ -107,11 +117,20 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
   }
 
   const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, platitelDph: k.platitelDph ?? true, noveId: k.noveId })
+  // dynamický konfigurátor: dlaždice prác (cachovaný blok), stav prác a miestností zákazky, nástroje prác a miestností
+  const dyn = podklady.dynamicke?.[modulKod]
+  const prace = dyn ? [{ kod: dyn.kod, nazov: dyn.nazov, definicia: dyn.definicia, definiciaId: dyn.definiciaId }] : []
+  if (dyn) {
+    kontext.definicie = { ...(podklady.definicie ?? {}), [dyn.definiciaId]: dyn.definicia }
+    kontext.dynamicke = { [modulKod]: dyn }
+    kontext.sablonyMiestnosti = podklady.sablonyMiestnosti ?? []
+  }
   const vysledok = await spustiSlucku({
     ...beh,
-    nastroje: NASTROJE,
+    nastroje: dyn ? NASTROJE_DYNAMICKEHO : NASTROJE,
     kontext,
-    sprava: `${POKYNY.poradca(modulKod)}\n\n${textKontextu(r, modulKod, k.platitelDph ?? true)}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
+    ...(dyn ? { konfiguratory: textKonfiguratorovPrac(prace), kody: kodyPrac(prace) } : {}),
+    sprava: `${POKYNY.poradca(modulKod)}${dyn ? ` ${POKYNY.prace}` : ''}\n\n${textKontextu(r, modulKod, k.platitelDph ?? true)}${dyn ? `\n${textPracZakazky(r, prace)}` : ''}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
   })
   if (vysledok.stav === 'odmietnute') return { stav: 'chyba', sprava: vysledok.sprava }
   if (jeBezAi(vysledok) && kontext.operacie.length === 0) return { stav: vysledok.stav, sprava: vysledok.sprava }
@@ -140,7 +159,7 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
   // pravdivé vety enginu k cieľu prirážky (napr. „28 položiek s pevnou cenou sa nemení.“) – nie text modelu
   const enginu = [...new Set(kontext.odovodneniaEnginu.map((t) => t.replace(/\s*Zdroj: výpočtový engine\.$/, '')))]
   const odovodnenie = [vysvetlenie, ...enginu].join(' ')
-  return { stav: 'navrh', navrh, riadky: riadkyModulu(novy, modulKod), odovodnenie: `${odovodnenie}${zdrojText}`, ai: true }
+  return { stav: 'navrh', navrh, riadky: riadkyModulu(novy, modulKod, r), odovodnenie: `${odovodnenie}${zdrojText}`, ai: true }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -6,10 +6,11 @@
  * v tomto behu vrátil `hladaj_v_katalogu` alebo `historia_podobnych_zakaziek`, a cenu vezme zo záznamu – nie od modelu.
  */
 import type { Cislo, MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
-import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 
 import type { HistorickaCena, KatalogovaPolozka } from './ceny'
+import type { DynamickyKonfigurator } from './prace'
 import type { ZdrojNavrhu } from './typy'
 
 /** Podobná zákazka pre sprievodcu (bez názvu a klienta). */
@@ -72,6 +73,13 @@ export type KontextBehu = {
    * vynechané = nástroj miestností nie je k dispozícii
    */
   definicie?: Readonly<Record<string, DefiniciaKonfiguratora>>
+  /**
+   * dynamické konfigurátory, v ktorých nástroj `navrhni_prace` smie navrhovať práce (kolo k11: Skladanie dynamického
+   * konfigurátora – ten jeden, agent – zapnuté s definíciou); vynechané = nástroj prác nie je k dispozícii
+   */
+  dynamicke?: Readonly<Record<string, DynamickyKonfigurator>>
+  /** šablóny miestností zo Správy – značky novej miestnosti z `navrhni_miestnosti` podľa názvu */
+  sablonyMiestnosti?: readonly SablonaMiestnosti[]
 }
 
 export function novyKontextBehu(v: {

@@ -8,12 +8,14 @@ import {
   riadkyTextov,
   STITOK_POVODU,
   textMnozstva,
+  textNakladuAi,
   textPoctuSkriptov,
   textPouzitia,
   textPrepoctu,
   textSplatok,
   textStatistiky,
   textTerminu,
+  textZakaziekDokazu,
   vetaPolozky,
   vetaPrijatia,
 } from './texty'
@@ -57,6 +59,11 @@ describe('texty Správy → Agent', () => {
     expect(t(textStatistiky({ bezAi: 41, sAi: 6 }))).toBe('Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.')
     expect(t(textStatistiky({ bezAi: 1, sAi: 0 }))).toBe('Tento mesiac: 1 úloha bez AI (skripty a pravidlá), 0 s AI.')
     expect(textStatistiky({ bezAi: 0, sAi: 0 })).toBe('Tento mesiac agent zatiaľ nič nerobil.')
+    // náklad AI tento mesiac – suma ako v tabuľke Spotreba (usd: 2 – 4 desatinné miesta)
+    expect(t(textNakladuAi('0.21'))).toBe('AI tento mesiac stála 0,21 USD (všetky použitia vrátane sprievodcu a textov).')
+    expect(t(textNakladuAi('0.012345'))).toBe('AI tento mesiac stála 0,0123 USD (všetky použitia vrátane sprievodcu a textov).')
+    expect(textNakladuAi('0')).toBe('AI tento mesiac nestála nič.')
+    expect(textNakladuAi('0.000000')).toBe('AI tento mesiac nestála nič.')
     expect(textPrepoctu('2026-11-24T09:05:00.000Z')).toBe('Naposledy prepočítané 24. 11. 2026 o 10:05.')
     expect(textPrepoctu(null)).toMatch(/po každom odoslaní ponuky/)
   })
@@ -76,5 +83,10 @@ describe('texty Správy → Agent', () => {
     expect(nadpisNavrhu(texty, nazov)).toBe('Predvolený termín – Okná')
     expect(hodnotyTextov(texty)).toEqual({ nova: '4 týždne', doterajsia: 'dohodou' })
     expect(nadpisNavrhu({ druh: 'prikaz', text: 'pridaj obklad', kluc: 'pridaj obklad', kroky: [] }, nazov)).toBe('Nový skript z príkazu „pridaj obklad“')
+    // rozbalenie dôkazu: ponuky (rovnaké číslo ako „v N“), pri opakovanom príkaze zákazky
+    const zakazky = [{ id: 'a', cislo: '2026-001', nazov: 'A' }, { id: 'b', cislo: '2026-002', nazov: 'B' }]
+    expect(textZakaziekDokazu({ zakazky }, 'skript')).toBe('Z ktorých ponúk (2)')
+    expect(textZakaziekDokazu({ zakazky }, 'zvycajne')).toBe('Z ktorých ponúk (2)')
+    expect(textZakaziekDokazu({ zakazky: zakazky.slice(0, 1) }, 'prikaz')).toBe('V ktorých zákazkách (1)')
   })
 })

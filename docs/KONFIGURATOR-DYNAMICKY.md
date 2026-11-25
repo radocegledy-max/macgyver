@@ -152,6 +152,9 @@ Ceny 01 v cenníku sú **nákupné**, pri prirážke 20 % dávajú predajné cen
     nedostane (`zakazka_klient` sa nečíta, `maskujPoziadavku`).
   - Súvislosti (`lib/ai/suvislosti.ts`) hľadajú podľa slovných kmeňov `predmet`.
   - Sprievodca (`lib/ai/sprievodca.ts`, `pouziPlanDb`) kopíruje riadky zo vzoru ako `polozka.pridaj`.
+  - *Doplnok kola k11:* AI navrhuje aj **voľby** dynamického konfigurátora – nástroj `navrhni_prace`
+    (`lib/ai/prace.ts`) skladá nové voľby prechodmi z `akcie.ts` a vydá ich cez `operacieKonfiguratora` (§5.4,
+    docs/AGENT.md §10).
 - **Skladanie dnes:** `app/(rozpocet)/(hub)/modul/[kod]/page.tsx` → `KonfiguratorModulu` → `Skladanie`:
   záložky sekcií, `TabulkaPoloziek`, zostavy, `VlastnaPolozka`, `HladanieVCenniku`, `SpodnaListaSkladania`
   a `PonukaSkladania`. Vedľajší pohľad je `TabulkaKonfiguratora` (`?pohlad=tabulka`).
@@ -952,8 +955,24 @@ na klientovi aj na serveri z toho istého kódu. Formátovanie bez `Intl` a deci
     (filter v `lib/ai/nastroje.ts`);
   - inak by ich aj tak odmietol strážca;
   - `navrhni_polozky` ďalej pridáva ručné riadky;
-  - AI peniaze nepočíta ani v budúcnosti: keď bude navrhovať voľby, urobí to cez `operacieKonfiguratora`, takže
-    počíta generátor.
+  - AI peniaze nepočíta: voľby navrhuje (od kola k11) cez `operacieKonfiguratora`, takže počíta generátor a rozdiel
+    návrhu engine. Podrobnosti v docs/AGENT.md §10, tu v skratke:
+    - **nástroj `navrhni_prace`** (`lib/ai/prace.ts`; čisté jadro `pridajPrace` v `lib/konfigurator/dynamicky/prace.ts`)
+      je v slučke poradcu iba pri dynamickom konfigurátore a v agentovi pri zapnutom dynamickom konfigurátore; vstup
+      = dlaždica, miestnosti (kódy alebo názvy, „vsetky“, „predvolene“), voľby z ponuky, kusy, rozmer, vlastné množstvo,
+      súčasti; voľby skladá **iba prechodmi z `akcie.ts`** (`zapniDlazdicu`, `pridajVyskyt`, `zvolParameter`,
+      `zmenVyskyt`, `nastavKusy`, `nastavRozmer`, `nastavVlastneMnozstvo`, `prepniSucast`) a vydá ich
+      `operacieKonfiguratora(…, { ceny })` so snímkou cien cenníka definície – návrh prejde strážcom (§5.3);
+    - **iba pridáva** (zapne dlaždicu, pridá výskyt, nastaví jeho voľby a miestnosti), existujúce výskyty nemení,
+      miestnosť z inej podlahy (skupina miestností) nepresúva; vlastné voľby ani vlastné práce nezakladá;
+    - **nič nehádá**: neznáma dlaždica, voľba, parameter, miestnosť či súčasť je chyba nástroja s tým, čo je na výber;
+      nepovedané voľby ostanú ako po kliku a nástroj ich vráti modelu, aby ich povedal;
+    - **kontext** (`lib/ai/kontext.ts`): definícia v úspornom tvare (`textKonfiguratorovPrac` – tretí cachovaný blok
+      systému), miestnosti a zapnuté práce zákazky (`textPracZakazky` – v správe); id iba ako odkazy, poistka
+      `ocista.ts` nahradí id dlaždíc a volieb s číslicou alebo veľkým písmenom vo vnútri názvom;
+    - **karta návrhu** v paneli Agent ukáže práce ľudskou rečou („Maľba – Obývačka, Spálňa · biela“ – `praceNavrhu`)
+      namiesto generovaných riadkov;
+    - **bez AI**: v Skladaní príkaz „pridaj / zapni <práca>“ zapne dlaždicu ako klik (docs/AGENT.md §10.3).
 
 ---
 
@@ -1111,7 +1130,8 @@ Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb ž
     preklad `konfigKluc` → výskyt → krok) a z palety sa otvorí krok, rozbalí výskyt a focus ide do poľa ceny.
 - **Paleta Ctrl K** (`lib/paleta.ts`): pre moduly s voľbami nájde aj dlaždice („Dlažba – Stavba – práca“) a otvorí
   ich v kroku.
-- **Asistent** (`AsistentModulu`) ostáva. Návrhy na generovaných riadkoch nevzniknú (§5.4).
+- **Asistent** (`AsistentModulu`) ostáva. Návrhy na generovaných riadkoch nevzniknú (§5.4). Od kola k11 príkaz
+  v paneli Agent navrhuje v dynamickom konfigurátore práce (voľby) a „pridaj <práca>“ zapne dlaždicu bez AI (§5.4).
 - **Ponuka ⋯** (`PonukaSkladania`) pre dynamický modul obsahuje:
   - Upraviť v tabuľke;
   - Zobraziť náklad a zisk;
@@ -1443,7 +1463,9 @@ Pravidlá súbežnosti:
 - **Aktualizácia zákazky na novšiu revíziu definície** („Použiť novú podobu“). Vyžaduje mapovanie zaniknutých
   volieb, prvé vydanie drží pravidlo „zákazka sa nemení“.
 - **Automatický prevod klasických riadkov na voľby a voľby zo sprievodcu a AI.** Miestnosti by sa hádali, AI
-  návrh volieb potrebuje nové nástroje.
+  návrh volieb potrebuje nové nástroje. *Stav po kole k11:* voľby z AI sú postavené (nástroj `navrhni_prace`, iba
+  pridanie – §5.4); prevod klasických riadkov, voľby zo sprievodcu a zmena či odobratie existujúcich prác príkazom
+  ostávajú odložené.
 - **„Uložiť výber ako rýchly štart“ zo zákazky** – rýchle štarty sa zatiaľ tvoria v Správe.
 - **„Vytvoriť dlaždice z cenníka“** pre ďalšie konfigurátory – ide sa po jednom, druhý konfigurátor bude mať vlastné
   kolo.

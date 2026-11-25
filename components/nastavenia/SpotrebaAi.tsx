@@ -5,16 +5,11 @@ import { cx } from '@/components/ui/cx'
 import { Segmented } from '@/components/ui/Segmented'
 import { TABULKA, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import type { PrehladSpotreby, SpotrebaObdobia } from '@/lib/data/jadro/nastavenia'
-import { fcislo } from '@/lib/kalkulacia/format'
+import { usd } from '@/lib/kalkulacia/format'
 import { tisice } from '@/lib/nastavenia/vstupy'
 import { BoxCasti } from './spolocne'
 
 type Obdobie = 'dnes' | 'za30Dni'
-
-/** Náklad v USD: 2 – 4 desatinné miesta („0,0123 USD“, „1,50 USD“). */
-function usd(x: string): string {
-  return `${fcislo(x, 2, 4)} USD`
-}
 
 /** Bunky volaní, tokenov a nákladu (riadok používateľa aj súčet). */
 function Hodnoty({ s, spolu = false }: { s: SpotrebaObdobia; spolu?: boolean }) {

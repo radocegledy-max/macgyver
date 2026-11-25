@@ -177,7 +177,11 @@ function statistikaKonfiguratora(ponuky: readonly PonukaNaRozbor[], kod: string,
   return { kod, ponuky: ponukySKonfiguratorom(ponuky, kod).map((x) => ({ ...x, polozky: polozkyCennika(x.modul, k) })) }
 }
 
-/** Skript zo zvyklosti: položky, ktoré sú aspoň v 60 % ponúk s konfigurátorom (aspoň 2 položky). */
+/**
+ * Skript zo zvyklosti: položky, ktoré sú aspoň v 60 % ponúk s konfigurátorom (aspoň 2 položky). Dôkaz („v 4 zo 6
+ * ponúk“ aj zoznam pod ním) tvoria ponuky, v ktorých sú **všetky** položky skriptu spolu; keď sú spolu v menej ako
+ * 3 ponukách, návrh nevznikne – veta „dávate do ponuky spolu“ by nebola pravda.
+ */
 function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti; polozky: Set<string> } | null {
   const z = s.ponuky.length
   if (z < PRAHY.ponuk) return null
@@ -201,8 +205,11 @@ function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti
     { druh: 'konfiguratory', kody: [s.kod] },
     { druh: 'polozky', modul: s.kod, polozky },
   ]
-  const pocet = Math.min(...casté.map(([, n]) => n))
-  const zakazky = s.ponuky.filter((p) => ids.some((id) => p.polozky.has(id))).map((p) => zakazkaDokazu(p.ponuka))
+  // dôkaz = ponuky so všetkými položkami spolu (počet aj zoznam sú tie isté ponuky)
+  const spolu = s.ponuky.filter((p) => ids.every((id) => p.polozky.has(id)))
+  if (spolu.length < PRAHY.ponuk) return null
+  const pocet = spolu.length
+  const zakazky = spolu.map((p) => zakazkaDokazu(p.ponuka))
   return {
     polozky: new Set(ids),
     navrh: {

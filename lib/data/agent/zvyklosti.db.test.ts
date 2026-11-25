@@ -8,7 +8,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { agentNavrh, agentPravidlo, agentSkript, agentUloha, auditLog, katalogPolozka, modul, nastavenieModulu, polozka, sekcia, zakazka } from '@/lib/db/schema'
+import { agentNavrh, agentPravidlo, agentSkript, agentUloha, aiSpotreba, auditLog, katalogPolozka, modul, nastavenieModulu, polozka, sekcia, zakazka } from '@/lib/db/schema'
 import { pravidlaModulu } from '@/lib/ai/suvislosti'
 import {
   navrhNaUpravu,
@@ -238,6 +238,9 @@ describe('prepočet, prijatie a zamietnutie', () => {
     expect(v1.stav.navrhy.map((n) => n.druh)).toEqual(['skript'])
     const novy = v1.stav.navrhy[0]!
     expect(novy.dokaz.z).toBe(9)
+    // dôkaz = ponuky so všetkými štyrmi položkami spolu (Z3 – Z5), rovnaké číslo ako „v 3 z 9 ponúk“
+    expect(novy.dokaz.pocet).toBe(3)
+    expect(novy.dokaz.zakazky.map((x) => x.nazov).sort()).toEqual(['Z3', 'Z4', 'Z5'])
     const z = await db().select({ id: zakazka.id }).from(zakazka).where(inArray(zakazka.nazov, ['Z7', 'Z8', 'Z9']))
     // archivované zákazky sa nerátajú → skript A, B, C, E rozbor nenájde → neplatný (skrytý); rozhodnuté sa nemenia
     await db().transaction(async (tx) => {
@@ -303,7 +306,20 @@ describe('prepočet po odoslaní, štatistika a oprávnenia', () => {
         // minulý mesiac
         { ktoId: kto, obrazovka: 'skladanie', druh: 'skript', vysledok: 'hotovo', kedy: new Date(Date.now() - 40 * 24 * 3600 * 1000) },
       ])
-    expect(ok(await statistikaAgenta()).statistika).toEqual({ bezAi: 2, sAi: 2, skripty: 1, pravidla: 1 })
+    // bez spotreby AI tento mesiac: 0
+    await db().delete(aiSpotreba)
+    expect(ok(await statistikaAgenta()).statistika).toEqual({ bezAi: 2, sAi: 2, skripty: 1, pravidla: 1, nakladUsd: '0' })
+    // náklad AI: súčet všetkých použití tohto mesiaca (aj sprievodca a texty, aj bez používateľa), minulý mesiac nie
+    await db()
+      .insert(aiSpotreba)
+      .values([
+        { pouzivatelId: kto, model: 'claude-sonnet-5-5', ucel: 'agent', nakladUsd: '0.123456' },
+        { pouzivatelId: null, model: 'claude-sonnet-5-5', ucel: 'sprievodca', nakladUsd: '0.08' },
+        { pouzivatelId: kto, model: 'claude-sonnet-5-5', ucel: 'text_ponuky', nakladUsd: '0.006544' },
+        { pouzivatelId: kto, model: 'claude-sonnet-5-5', ucel: 'poradca', nakladUsd: '5', kedy: new Date(Date.now() - 40 * 24 * 3600 * 1000) },
+      ])
+    expect(ok(await statistikaAgenta()).statistika.nakladUsd).toBe('0.21')
+    await db().delete(aiSpotreba)
   })
 
   it('iba Admin: Rozpočtár a Čitateľ dostanú „pristup“', async () => {

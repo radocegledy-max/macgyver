@@ -1,3 +1,4 @@
+import { podkladyPracDb } from '@/lib/ai/data'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { vykonajPrikaz } from '@/lib/ai/poradca'
 import { kontextAktivnejZakazky } from '@/lib/ai/poziadavka'
@@ -22,7 +23,8 @@ export async function POST(poziadavka: Request): Promise<Response> {
   // prihlásenie, právo upravovať a neuzamknutá verzia ešte pred streamom (401 / 403 / 409)
   const p = await kontextAktivnejZakazky({ zapis: true })
   if (!p.ok) return chybaJson(p.http, p.sprava)
-  return streamujNdjson<VysledokPrikazu>((udalost, signal) => vykonajPrikaz({ ...p.k, udalost, signal }, modul, text), {
+  // otvorený konfigurátor s dlaždicami prác: definícia, ceny jej cenníka a šablóny miestností (kolo k11)
+  return streamujNdjson<VysledokPrikazu>(async (udalost, signal) => vykonajPrikaz({ ...p.k, udalost, signal }, modul, text, await podkladyPracDb(p.k.db, p.aktivny, [modul])), {
     signal: poziadavka.signal,
     kde: 'prikaz',
   })

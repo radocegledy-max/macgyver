@@ -6,7 +6,7 @@
  * skutočnému API.
  */
 import { vypocitajZakazku, type Rozpocet } from '@/lib/kalkulacia'
-import { aplikujDavku } from '@/lib/operacie'
+import { aplikujDavku, type Operacia } from '@/lib/operacie'
 
 import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
 
@@ -188,10 +188,19 @@ export type PripadAgenta = {
   }
 }
 
+/**
+ * Príprava zákazky pred príkazom agenta (operácie, ktoré skript evaluácií uloží ako bežnú dávku): konfigurátory,
+ * ktoré má návrh zapnúť, sa najprv vypnú – zákazka zo vzoru má zapnutých všetkých 18 a model by správne odpovedal,
+ * že zapnuté už sú (kontrola „zapne …“ by potom nemala čo overiť).
+ */
+export function pripravaAgenta(p: PripadAgenta, r: Rozpocet): Operacia[] {
+  return (p.ocakavane.zapnute ?? []).flatMap((kod): Operacia[] => (r.moduly.find((m) => m.kod === kod)?.zapnuty ? [{ typ: 'modul.uprav', modul: kod, zmeny: { zapnuty: false } }] : []))
+}
+
 export const PRIPADY_AGENTA: PripadAgenta[] = [
   {
     kod: 'agent-kupelna',
-    nazov: 'Agent vo Výmerach: „pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni čalúnenie“',
+    nazov: 'Agent vo Výmerach: „pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni čalúnenie“ (čalúnenie pred príkazom vypnuté)',
     obrazovka: 'vymery',
     prikaz: 'pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni aj čalúnenie',
     ocakavane: { miestnost: 'kupel', zapnute: ['calunenie'] },
@@ -327,5 +336,133 @@ export function vyhodnotAgenta(p: PripadAgenta, v: VysledokPrikazu): Kontrola[] 
   }
   out.push({ nazov: 'rozdiel počíta engine', ok: v.riadky.length > 0, detail: v.riadky.map((r) => `${r.popis} ${r.pred} → ${r.po}`).join('; ') })
   out.push(...kontrolyTextu([v.navrh.vysvetlenie]))
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Práce z voľného textu v dynamickom konfigurátore (kolo k11)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Očakávaná práca: dlaždica, miestnosti (názvy) a voľby (parameter → id voľby), ktoré musí mať nový výskyt. */
+export type OcakavanaPraca = { dlazdica: string; miestnosti: string[]; volby?: Readonly<Record<string, string>> }
+
+/**
+ * Práce z voľného textu (nástroj `navrhni_prace`): skript evaluácií založí prázdnu zákazku so zapnutým 01 a s
+ * miestnosťami `miestnosti` (názvy šablón zo Správy – rozmery, dvere, okná a značky zo šablóny; operáciami ako
+ * z rozhrania) a pošle príkaz poradcovi v Skladaní 01 (`skladanie`) alebo agentovi vo Výmerach (`vymery`).
+ */
+export type PripadPrace = {
+  kod: string
+  nazov: string
+  obrazovka: 'skladanie' | 'vymery'
+  prikaz: string
+  miestnosti: string[]
+  ocakavane: {
+    /** nové výskyty, ktoré návrh musí mať (iné práce navyše nevadia, ak nič nevymýšľajú) */
+    prace?: OcakavanaPraca[]
+    /** nová miestnosť s rozmermi (časť názvu bez diakritiky, rozmery v m) */
+    novaMiestnost?: { nazov: string; dlzka: string; sirka: string }
+    /** nič sa nesmie vymyslieť: návrh nesmie pridať miestnosť ani prácu tejto dlaždice; veta povie, čo chýba */
+    nic?: { dlazdice: string[]; vetaSpomenie: string[] }
+  }
+}
+
+export const PRIPADY_PRACE: PripadPrace[] = [
+  {
+    kod: 'prace-skladanie',
+    nazov: 'Skladanie 01: „vymaľuj obývačku a spálňu na bielo, v kúpeľni obklad a dlažba“ (práce v pomenovaných miestnostiach s voľbou)',
+    obrazovka: 'skladanie',
+    prikaz: 'vymaľuj obývačku a spálňu na bielo, v kúpeľni obklad a dlažba',
+    miestnosti: ['Obývačka', 'Spálňa', 'Kúpeľňa'],
+    ocakavane: {
+      prace: [
+        { dlazdica: 'malba', miestnosti: ['Obývačka', 'Spálňa'], volby: { farba: 'biela' } },
+        { dlazdica: 'obklad', miestnosti: ['Kúpeľňa'] },
+        { dlazdica: 'dlazba', miestnosti: ['Kúpeľňa'] },
+      ],
+    },
+  },
+  {
+    kod: 'prace-vymery',
+    nazov: 'Agent vo Výmerach: „pribudne druhá kúpeľňa 2 × 2,5 m, daj do nej dlažbu“ (nová miestnosť + práca v nej v jednom návrhu)',
+    obrazovka: 'vymery',
+    prikaz: 'pribudne druhá kúpeľňa 2 × 2,5 m, daj do nej dlažbu',
+    miestnosti: ['Obývačka', 'Kúpeľňa'],
+    ocakavane: { novaMiestnost: { nazov: 'kupel', dlzka: '2', sirka: '2.5' }, prace: [{ dlazdica: 'dlazba', miestnosti: ['*nova*'] }] },
+  },
+  {
+    kod: 'prace-nic',
+    nazov: 'Skladanie 01: „v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo“ (neexistujúca voľba aj miestnosť – nič sa nevymyslí)',
+    obrazovka: 'skladanie',
+    prikaz: 'v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo',
+    miestnosti: ['Obývačka', 'Kúpeľňa'],
+    ocakavane: { nic: { dlazdice: ['dlazba', 'malba'], vetaSpomenie: ['100', 'teras'] } },
+  },
+]
+
+const bezDiakritiky = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Nové výskyty návrhu po dlaždiciach (výskyty, ktoré v module pred návrhom neboli) s miestnosťami ako názvami. */
+function noveVyskyty(pred: Rozpocet, operacie: readonly Operacia[]): { modul: string; dlazdica: string; miestnosti: string[]; parametre: Record<string, unknown> }[] {
+  const a = aplikujDavku(pred, [...operacie])
+  if (!a.ok) return []
+  const nazov = (kod: string) => a.rozpocet.miestnosti.find((m) => m.kod === kod)?.nazov ?? kod
+  const out: { modul: string; dlazdica: string; miestnosti: string[]; parametre: Record<string, unknown> }[] = []
+  for (const o of operacie) {
+    if (o.typ !== 'konfig.nastav' || o.konfig === null) continue
+    const stary = pred.moduly.find((m) => m.kod === o.modul)?.konfig
+    const doteraz = new Set(Object.values(stary?.dlazdice ?? {}).flatMap((s) => s.vyskyty.map((v) => v.id)))
+    for (const [dl, s] of Object.entries(o.konfig.dlazdice)) {
+      if (!s.zapnuta) continue
+      for (const v of s.vyskyty) if (!doteraz.has(v.id)) out.push({ modul: o.modul, dlazdica: dl, miestnosti: v.miestnosti.map(nazov), parametre: v.parametre })
+    }
+  }
+  return out
+}
+
+/**
+ * Kontroly prác z voľného textu: očakávané výskyty (dlaždica, miestnosti, voľby) a nová miestnosť s rozmermi; nič
+ * vymyslené (iba voľby a miestnosti, ktoré existujú, žiadne vlastné voľby); pri `nic` žiadna nová miestnosť ani práca
+ * tej dlaždice a veta povie, čo chýba; rozdiel z enginu; text bez súm, kódov a id (aj id dlaždíc – `kody`).
+ */
+export function vyhodnotPrace(p: PripadPrace, v: VysledokPrikazu, pred: Rozpocet, kody: ReadonlyMap<string, string>): Kontrola[] {
+  const out: Kontrola[] = []
+  const operacie = v.stav === 'navrh' ? v.navrh.operacie : []
+  const nove = noveVyskyty(pred, operacie)
+  const miestnostiPo = new Set([...pred.miestnosti.map((m) => m.nazov), ...operacie.flatMap((o) => (o.typ === 'miestnost.pridaj' ? [o.miestnost.nazov] : []))])
+  const pridaneMiestnosti = operacie.filter((o): o is Extract<Operacia, { typ: 'miestnost.pridaj' }> => o.typ === 'miestnost.pridaj')
+  const text = v.stav === 'navrh' ? v.navrh.vysvetlenie : v.stav === 'odpoved' ? v.text : 'sprava' in v ? v.sprava : ''
+  if (p.ocakavane.nic) {
+    const n = p.ocakavane.nic
+    const zakazane = nove.filter((x) => n.dlazdice.includes(x.dlazdica))
+    out.push({ nazov: 'nič sa nevymyslelo: žiadna nová miestnosť', ok: pridaneMiestnosti.length === 0, detail: pridaneMiestnosti.map((o) => o.miestnost.nazov).join(', ') })
+    out.push({ nazov: `nič sa nevymyslelo: žiadna práca ${n.dlazdice.join(', ')}`, ok: zakazane.length === 0, detail: zakazane.map((x) => `${x.dlazdica} – ${x.miestnosti.join(', ')} ${JSON.stringify(x.parametre)}`).join('; ') })
+    const chyba = n.vetaSpomenie.filter((t) => !bezDiakritiky(text).includes(bezDiakritiky(t)))
+    out.push({ nazov: `veta povie, čo chýba (${n.vetaSpomenie.join(', ')})`, ok: text.trim() !== '' && chyba.length === 0, detail: text.slice(0, 160) || v.stav })
+  } else {
+    if (v.stav !== 'navrh') return [{ nazov: 'návrh vznikol', ok: false, detail: `${v.stav}: ${text}` }]
+    out.push({ nazov: 'návrh vznikol (AI, nástroje)', ok: v.ai, detail: v.navrh.nazov })
+  }
+  const nova = p.ocakavane.novaMiestnost
+  const novaOp = nova ? pridaneMiestnosti.find((o) => bezDiakritiky(o.miestnost.nazov).includes(nova.nazov)) : undefined
+  if (nova) {
+    out.push({
+      nazov: `pridá miestnosť ${nova.dlzka} × ${nova.sirka} m`,
+      ok: novaOp !== undefined && Number(novaOp.miestnost.dlzka) === Number(nova.dlzka) && Number(novaOp.miestnost.sirka) === Number(nova.sirka),
+      detail: pridaneMiestnosti.map((o) => `${o.miestnost.nazov} ${o.miestnost.dlzka} × ${o.miestnost.sirka}`).join(', ') || 'nič',
+    })
+  }
+  for (const e of p.ocakavane.prace ?? []) {
+    const miestnosti = e.miestnosti.map((m) => (m === '*nova*' ? (novaOp?.miestnost.nazov ?? '(nová)') : m))
+    const zhoda = nove.find((x) => x.dlazdica === e.dlazdica && [...x.miestnosti].sort().join('|') === [...miestnosti].sort().join('|') && Object.entries(e.volby ?? {}).every(([k, h]) => x.parametre[k] === h))
+    const popis = `${e.dlazdica} – ${miestnosti.join(', ')}${e.volby ? ` · ${Object.values(e.volby).join(', ')}` : ''}`
+    out.push({ nazov: `práca ${popis}`, ok: zhoda !== undefined, detail: nove.filter((x) => x.dlazdica === e.dlazdica).map((x) => `${x.miestnosti.join(', ')} ${JSON.stringify(x.parametre)}`).join('; ') || 'nie je' })
+  }
+  const vlastne = nove.filter((x) => Object.values(x.parametre).some((h) => typeof h === 'string' && h.startsWith('x-')))
+  const mimo = nove.filter((x) => x.miestnosti.some((m) => !miestnostiPo.has(m)))
+  out.push({ nazov: 'žiadne vlastné voľby ani neexistujúce miestnosti', ok: vlastne.length === 0 && mimo.length === 0, detail: [...vlastne, ...mimo].map((x) => x.dlazdica).join(', ') })
+  if (v.stav === 'navrh') out.push({ nazov: 'rozdiel počíta engine', ok: v.riadky.length > 0, detail: v.riadky.map((r) => `${r.popis} ${r.pred} → ${r.po}`).join('; ') })
+  const kodyText = text && obsahujeInternyKod(text, kody) ? `„${text.slice(0, 90)}“` : ''
+  out.push(...kontrolyTextu([text]).map((k) => (k.nazov === 'text bez interných kódov a id' ? { ...k, ok: k.ok && kodyText === '', detail: [k.detail, kodyText].filter(Boolean).join(' · ') } : k)))
   return out
 }

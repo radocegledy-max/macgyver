@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { ATRIBUT_VRSTVY, odblokujPozadie, zablokujPozadie } from '@/components/shell/pozadie'
 import { AiTag } from '@/components/ui/AiTag'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -14,6 +15,7 @@ import { MAX_NAZOV_SKRIPTU } from '@/lib/agent/kroky'
 import { trasaAgenta } from '@/lib/agent/obrazovky'
 import { normalizujText, velkymZaciatok } from '@/lib/agent/slova'
 import { vysledokPrikazu, type StavPrikazu } from '@/lib/asistent/pohlad'
+import { praceNavrhu } from '@/lib/konfigurator/dynamicky/prace'
 import { TRASY } from '@/lib/moduly'
 import type { Obchod } from '@/lib/store'
 import { usePanelAgenta, type Volba, type VysledokAgenta } from './AgentKontext'
@@ -242,7 +244,7 @@ function Priklady({ nadpis, priklady, onVyber }: { nadpis: string; priklady: rea
 }
 
 function Volby({ volby }: { volby: readonly Volba[] }) {
-  const { spusti, spustiSkript } = usePanelAgenta()
+  const { spusti, spustiSkript, zapniDlazdicu } = usePanelAgenta()
   return (
     <ul className="mt-2 flex flex-wrap gap-2">
       {volby.map((o) => (
@@ -258,9 +260,16 @@ function Volby({ volby }: { volby: readonly Volba[] }) {
               type="button"
               className={CIP}
               title={o.popis}
-              onClick={() => (o.akcia.druh === 'skript' ? spustiSkript(o.akcia.id, o.akcia.nazov) : spusti((o.akcia as { text: string }).text))}
+              onClick={() => {
+                const a = o.akcia
+                if (a.druh === 'skript') spustiSkript(a.id, a.nazov)
+                else if (a.druh === 'dlazdica') zapniDlazdicu(a.id)
+                else if (a.druh === 'prikaz') spusti(a.text)
+              }}
             >
               {o.nazov}
+              {/* nejasná práca: krok konfigurátora („Búranie“) – dve dlaždice môžu mať podobný názov */}
+              {o.akcia.druh === 'dlazdica' && o.popis && <span className="font-medium text-ink-2">{o.popis}</span>}
             </button>
           )}
         </li>
@@ -329,26 +338,48 @@ function VysledokAi({ v }: { v: Extract<VysledokAgenta, { druh: 'ai' }> }) {
   return null
 }
 
-/** Návrh príkazu (stará → nová hodnota a rozdiel z enginu, zmeny položiek), Prijať / Zamietnuť – ako v Skladaní. */
+/**
+ * Návrh príkazu (stará → nová hodnota a rozdiel z enginu, zmeny položiek), Prijať / Zamietnuť – ako v Skladaní.
+ * Práce dynamického konfigurátora (kolo k11) sú zoznam ľudskou rečou „Maľba – Obývačka, Spálňa · biela“ (a nové
+ * miestnosti) namiesto generovaných riadkov; čo agent vynechal a prečo, povie veta pod ním.
+ */
 function NavrhAi({ stav, kod, ai, prikaz }: { stav: Extract<StavPrikazu, { druh: 'navrh' }>; kod: string | null; ai: boolean; prikaz: string }) {
   const { obchod, prijmi, zamietni } = usePanelAgenta()
+  const { definicie } = useKonfiguratoryZakazky()
   const navrh = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().navrhy.find((n) => n.id === stav.navrhId) ?? null, () => null)
-  const modul = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().rozpocet.moduly.find((m) => m.kod === kod) ?? null, () => null)
+  const rozpocet = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().rozpocet ?? null, () => null)
   const upravy = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().rezim === 'uprava', () => false)
+  const prace = useMemo(() => (navrh && rozpocet ? praceNavrhu(rozpocet, definicie, navrh.operacie) : null), [navrh, rozpocet, definicie])
   // návrh medzitým prijatý alebo zamietnutý inde (duchový riadok) – rámček zmizne
   if (!navrh) return null
+  const modul = rozpocet?.moduly.find((m) => m.kod === kod) ?? null
+  const sPracami = prace !== null && prace.prace.length + prace.miestnosti.length > 0
   const r = vysledokPrikazu({
     riadky: stav.riadky,
     kod: kod ?? '',
     navrh,
     nazovSekcie: (id) => modul?.sekcie.find((s) => s.id === id)?.nazov,
     predmet: (id) => modul?.polozky.find((p) => p.id === id)?.predmet,
+    ...(sPracami ? { generovana: (id: string) => rozpocet?.moduly.some((m) => m.polozky.some((p) => p.id === id && p.konfigKluc !== null)) === true } : {}),
   })
   return (
     <div role="group" aria-label={stav.nazov}>
       <Box ai={ai} prerusovany>
         {/* názov návrhu („Cieľ predaja 9 000,00 €“), ak to nie je iba zopakovaný príkaz */}
         {normalizujText(stav.nazov) !== normalizujText(prikaz) && <p className="mb-2 text-[15px] font-bold leading-5">{stav.nazov}</p>}
+        {sPracami && prace && (
+          <div data-rz="prace-navrhu" className="mb-3">
+            <p className="text-[13px] text-ink-2">Pribudne</p>
+            <ul className="mt-1 grid gap-1 text-[14px] font-semibold leading-5 text-ink [overflow-wrap:anywhere]">
+              {prace.miestnosti.map((t) => (
+                <li key={`m:${t}`}>Nová miestnosť: {t}</li>
+              ))}
+              {prace.prace.map((t, i) => (
+                <li key={`p:${i}`}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-[14px]">
           {r.zmeny.map((z, i) => (
             <div key={`z${i}`} className="contents">

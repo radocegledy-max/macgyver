@@ -4,7 +4,23 @@ import { polozka, upravPolozku } from '@/lib/testy/data'
 import { POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
-import { citliveRetazce, kontextModulu, maskujPoziadavku, maskujText, textKontextu, udajePreModel, VETA_NEPLATITELA_PRE_MODEL, ZASTUPNY_TEXT } from './kontext'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
+import { prepniDlazdicu, zapniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
+import { DEFINICIA_01_ID, definicia01, miestnostiVzoru, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
+
+import {
+  citliveRetazce,
+  kodyPrac,
+  kontextModulu,
+  maskujPoziadavku,
+  maskujText,
+  textKonfiguratorovPrac,
+  textKontextu,
+  textPracZakazky,
+  udajePreModel,
+  VETA_NEPLATITELA_PRE_MODEL,
+  ZASTUPNY_TEXT,
+} from './kontext'
 
 describe('kontext pre model a súkromie', () => {
   it('kontext je iba z rozpočtu: bez poznámok položiek, s výsledkami enginu', () => {
@@ -130,5 +146,42 @@ describe('dynamický konfigurátor v kontexte (§5.4)', () => {
     expect(text).not.toContain(dlazba.konfigKluc!)
     // klasický modul bez zmeny
     expect(kontextModulu(r, 'podlaha')!.polozky[0]).not.toHaveProperty('zKonfiguratora')
+  })
+
+  it('práce (kolo k11): definícia čitateľne a bajtovo rovnako, stav prác a miestností zvlášť, id → názvy pre poistku', () => {
+    const def = definicia01()
+    const k = [{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: def }]
+    const text = textKonfiguratorovPrac(k)
+    expect(text).toBe(textKonfiguratorovPrac([{ ...k[0]!, definicia: definicia01() }]))
+    const json = JSON.parse(text.replace(/^<konfiguratory_prac>|<\/konfiguratory_prac>$/g, ''))
+    expect(json[0]).toMatchObject({ modul: 'stavba-praca', nazov: 'Stavba – práca' })
+    const malba = json[0].kroky.find((x: { krok: string }) => x.krok === 'Maľovanie').dlazdice[0]
+    expect(malba).toMatchObject({ id: 'malba', nazov: 'Maľba', mnozstvo: 'z miestností', predvoleneMiestnosti: 'všetky miestnosti', viacVyskytov: true })
+    expect(malba.parametre[0]).toEqual({ id: 'farba', nazov: 'Farba', volby: [['biela', 'Biela'], ['far', 'Farebná']], predvolena: 'biela' })
+    expect(malba.parametre.find((p: { id: string }) => p.id === 'rozsah')).toMatchObject({ kedy: 'Farba = Farebná' })
+    expect(malba.parametre.some((p: { id: string }) => p.id === 'vzorka')).toBe(false)
+    const obklady = json[0].kroky.find((x: { krok: string }) => x.krok === 'Obklady').dlazdice
+    expect(obklady.find((d: { id: string }) => d.id === 'jolly')).toMatchObject({ ibaPri: 'Detaily k obkladu', mnozstvo: 'zadané množstvo' })
+    const podlahy = json[0].kroky.find((x: { krok: string }) => x.krok === 'Podlahy').dlazdice
+    expect(podlahy.find((d: { id: string }) => d.id === 'dlazba')).toMatchObject({ predvoleneMiestnosti: 'miestnosti so značkou mokra', miestnostNajviacVJednej: 'podlaha' })
+    expect(podlahy.find((d: { id: string }) => d.id === 'plavajuca')).toMatchObject({ predvoleneMiestnosti: 'miestnosti bez značiek mokra, kuchyna, vonkajsia' })
+    const dvere = json[0].kroky.find((x: { krok: string }) => x.krok === 'Dvere').dlazdice
+    expect(dvere.find((d: { id: string }) => d.id === 'intDvere')).toMatchObject({ mnozstvo: 'kusy', predvoleneKusy: '1', sucasti: [['kov', 'Montáž kovania', 'zapnutá'], ['skr', 'Skrátenie / úprava dverí', 'vypnutá']] })
+    expect(json[0].kroky[0].dlazdice.find((d: { id: string }) => d.id === 'omietka').parametre).toEqual([{ id: 'stropy', nazov: 'Stropy', typ: 'prepínač (true / false)' }])
+    // skrytá dlaždica sa neponúka
+    const skryta = { ...def, kroky: def.kroky.map((x) => ({ ...x, dlazdice: x.dlazdice.map((d) => (d.id === 'garniza' ? { ...d, skryta: true } : d)) })) }
+    expect(textKonfiguratorovPrac([{ ...k[0]!, definicia: skryta }])).not.toContain('"garniza"')
+
+    // stav zákazky: miestnosti s kódmi a značkami, zapnuté práce slovami, vypnutá s pamäťou zvlášť
+    const ka = { definicia: def, miestnosti: miestnostiVzoru(), vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: () => crypto.randomUUID() }
+    let konfig = zapniDlazdicu(ka, prazdnyKonfig(), 'malba').konfig
+    konfig = prepniDlazdicu(ka, zapniDlazdicu(ka, konfig, 'zakryvanie').konfig, 'zakryvanie').konfig
+    const stav = textPracZakazky(rozpocet01(konfig), [{ ...k[0]!, definiciaId: DEFINICIA_01_ID }])
+    expect(stav).toContain('<miestnosti_zakazky>[{"kod":"m1","nazov":"Obývačka","dlzka":"5.2","sirka":"4.2","dvere":2,"okna":1,"znacky":["izba","obyvacka"]}')
+    expect(stav).toContain('<prace_zakazky>[{"modul":"stavba-praca","zapnutyKonfigurator":true,"prace":["Maľba – celý byt · biela"],"vypnuteSPamatou":["Zakrývanie"]}]</prace_zakazky>')
+    expect(textPracZakazky(rozpocet01(null), [{ ...k[0]!, definiciaId: DEFINICIA_01_ID }])).toContain('"prace":[]')
+    // id → názov (dlaždica, parameter, voľba, súčasť)
+    const kody = kodyPrac(k)
+    expect([kody.get('intDvere'), kody.get('f60x60'), kody.get('farba'), kody.get('penSt')]).toEqual(['Interiérové dvere', '60 × 60', 'Farba', 'Penetrácia stien'])
   })
 })
