@@ -164,6 +164,29 @@ export function vetyDlazdic(
   return { hlavna, dalsie, preskocene: [] }
 }
 
+/**
+ * Otázka čipmi, keď príkaz v Skladaní dynamického konfigurátora sedí na prácu aj na konfigurátor („pridaj dlažbu“ =
+ * práca Dlažba aj konfigurátor Batérie / sanita / obklad / dlažba …): dva čipy, každý príkaz zopakuje so slovom, ktoré
+ * povie, čo používateľ myslí („pridaj prácu dlažbu“, „zapni konfigurátor dlažbu“). Nič sa nehádá a nič nemení.
+ */
+export function volbyPraceCiKonfiguratora(
+  r: { zvysok: string; dlazdice: readonly string[]; konfiguratory: readonly string[] },
+  dlazdice: readonly DlazdicaVety[],
+  moduly: readonly { kod: string; nazov: string }[],
+): { text: string; volby: { kluc: string; nazov: string; popis?: string; prikaz: string }[] } {
+  const prace = r.dlazdice.flatMap((id) => dlazdice.find((d) => d.id === id) ?? [])
+  const konfiguratory = r.konfiguratory.flatMap((kod) => moduly.find((m) => m.kod === kod) ?? [])
+  const praca = prace.length === 1 ? prace[0] : undefined
+  const konfigurator = konfiguratory.length === 1 ? konfiguratory[0] : undefined
+  return {
+    text: `Myslíte pri „${r.zvysok}“ prácu v tomto konfigurátore, alebo konfigurátor?`,
+    volby: [
+      { kluc: 'praca', nazov: praca ? `Práca: ${praca.nazov}` : 'Práca v tomto konfigurátore', ...(praca ? { popis: praca.krok } : {}), prikaz: `pridaj prácu ${r.zvysok}` },
+      { kluc: 'konfigurator', nazov: konfigurator ? `Konfigurátor: ${konfigurator.nazov}` : 'Konfigurátor', prikaz: `zapni konfigurátor ${r.zvysok}` },
+    ],
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Miestnosti („obývačka 4x5, kúpeľňa 2x2,5“)
 // ---------------------------------------------------------------------------------------------------------------

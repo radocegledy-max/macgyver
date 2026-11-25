@@ -116,6 +116,9 @@ describe('práce z voľného textu (mock AI)', () => {
     expect(vysledky[0]!.content).toContain('nemá voľbu „f100x100“. Na výber: f30x30 (30 × 30)')
     expect(vysledky[1]!.is_error).toBeUndefined()
     expect(vysledky[1]!.content).toContain('Maľba – Obývačka, Spálňa · biela')
+    // práce majú cenu z cenníka (snímka cien nových volieb) – nástroj modelu nehlási „bez ceny“
+    expect(vysledky[1]!.content).not.toContain('bezCeny')
+    expect(vysledky[1]!.content).toMatch(/"predajPo":"[1-9]/)
     // poistka textu: interné id voľby sa v texte nahradí názvom
     expect(v.odovodnenie).toContain('dlažbu 30 × 30 („30 × 30“) v kúpeľni')
     expect(v.odovodnenie).not.toContain('f30x30')

@@ -47,6 +47,12 @@ describe('poistka textu modelu – názvy nástrojov a interné kódy', () => {
     expect(obsahujeInternyKod('montáž v module elektroinstalacia')).toBe(true)
   })
 
+  it('značky tučného písma vypadnú – rozhranie text neformátuje (prípad z ostrého volania, kolo k11)', () => {
+    expect(ocistiText('Návrh nechávam bez zmeny: - **Dlažba:** formát 100 × 100 v konfigurátore nie je.')).toBe('Návrh nechávam bez zmeny: - Dlažba: formát 100 × 100 v konfigurátore nie je.')
+    const prud = ocistovacPrudu()
+    expect(prud.pridaj('**Maľovanie:** miestnosť „Terasa“ v zákazke nie je. ') + prud.dokonci()).toBe('Maľovanie: miestnosť „Terasa“ v zákazke nie je. ')
+  })
+
   it('text bez nástrojov a kódov sa nemení', () => {
     const t = 'Navrhujem pridať hydroizoláciu sprchového kúta (4,5 m²) do sekcie Práce obkladačské.'
     expect(ocistiText(t)).toBe(t)

@@ -131,6 +131,8 @@ describe('práce z príkazu – skladanie volieb prechodmi z akcie.ts', () => {
     expect(vyskyty(v.konfig, 'dlazba')).toMatchObject([{ miestnosti: ['m5'] }])
     expect(vyskyty(v.konfig, 'plavajuca')).toEqual(vyskyty(pred, 'plavajuca'))
     expect(v.vynechane).toEqual(['Obývačka už má prácu „Plávajúca podlaha“ – do „Dlažba“ sa nepridala (presun treba spraviť v konfigurátore).'])
+    // všetky zadané miestnosti má iná podlaha → prázdna práca (bez miestností, bez riadka) sa nenavrhne
+    expect(chyba(() => pridajPrace(k, pred, [{ dlazdica: 'dlazba', miestnosti: ['Obývačka', 'Spálňa'] }]))).toMatch(/všetky zadané miestnosti už majú inú prácu/)
     // vypnutá dlaždica si pamätá výskyty – zapnutím by sa vrátili, agent ju nenavrhne
     const vypnuta = prepniDlazdicu(k, pred, 'plavajuca').konfig
     expect(chyba(() => pridajPrace(k, vypnuta, [{ dlazdica: 'plavajuca' }]))).toMatch(/je vypnutá a pamätá si predošlé voľby/)

@@ -99,6 +99,11 @@ export type KontextPrikladov = {
    * `prikladPrace`); null / vynechané = príklad nie je
    */
   pracaKonfiguratora?: string | null
+  /**
+   * príklad, na ktorý by sa panel na tejto obrazovke musel spýtať (v Skladaní dynamického konfigurátora sedí „zapni
+   * podlahy“ na prácu aj na konfigurátor) – vynechá sa, príklad má niečo spraviť rovno
+   */
+  nejednoznacny?: (text: string) => boolean
 }
 
 /**
@@ -126,6 +131,7 @@ export function prikladyObrazovky(o: ObrazovkaAgenta, k: KontextPrikladov): stri
       if (p.text === PRACA) return k.pracaKonfiguratora ? [k.pracaKonfiguratora] : []
       return [p.ukazka && k.ukazkaKonfiguratora ? k.ukazkaKonfiguratora : p.text]
     })
+    .filter((text) => !k.nejednoznacny?.(text))
   return [...new Set([...skripty, ...pravidla])].slice(0, 3)
 }
 

@@ -106,7 +106,10 @@ function reKodov(kody: ReadonlyMap<string, string>): RegExp | null {
   return ids.length > 0 ? new RegExp(`${UVODZOVKA_L}${NIE_PISMENO_PRED}(${podlaDlzky(ids)})${NIE_PISMENO_ZA}[\`“"”'«»‘]?`, 'gu') : null
 }
 
-/** Nahradí kódy názvami a vynechá UUID a zdrojId (bez zmeny viet); `kody` = interné id dynamických konfigurátorov. */
+/**
+ * Nahradí kódy názvami a vynechá UUID, zdrojId a značky tučného písma (`**` – rozhranie text neformátuje, hviezdičky by
+ * ostali v texte); bez zmeny viet. `kody` = interné id dynamických konfigurátorov.
+ */
 function nahradKody(text: string, kody?: ReadonlyMap<string, string>): string {
   const re = kody ? reKodov(kody) : null
   const t = re ? text.replace(re, (_cele: string, id: string) => `„${kody?.get(id) ?? id}“`) : text
@@ -114,6 +117,7 @@ function nahradKody(text: string, kody?: ReadonlyMap<string, string>): string {
     .replace(RE_KOD, (_cele: string, kod: string) => `„${KODY.get(kod.toLowerCase()) ?? kod}“`)
     .replace(RE_UUID, '')
     .replace(RE_ZDROJ_ID, '')
+    .replace(/\*\*/g, '')
     .replace(/„„/g, '„')
     .replace(/““/g, '“')
 }

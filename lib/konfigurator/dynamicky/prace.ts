@@ -182,6 +182,10 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
             vynechane.push(`${m?.nazov ?? kod} už má ${ina ? `prácu „${ina}“` : 'inú prácu tejto skupiny'} – do „${dl.nazov}“ sa nepridala (presun treba spraviť v konfigurátore).`)
           }
           vybrane = vybrane.filter((x) => !obsadene.has(x))
+          // všetky zadané miestnosti má iná práca skupiny – prázdny výskyt (bez miestností, bez riadka) sa nenavrhuje
+          if (vybrane.length === 0 && kody.length > 0) {
+            throw new ChybaPrace(`„${dl.nazov}“ sa nedá pridať: všetky zadané miestnosti už majú inú prácu tej istej skupiny (miestnosť môže mať iba jednu). Existujúce práce agent nepresúva – povedz rozpočtárovi, že presun spraví v konfigurátore.`)
+          }
         }
         c = zmenVyskyt(c, dl.id, id, (x) => ({ ...x, vlastne: null, miestnosti: vybrane }))
       } else if (!prvy && vstup.mnozstvo === undefined) {

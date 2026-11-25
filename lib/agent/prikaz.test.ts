@@ -201,10 +201,29 @@ describe('pridaj / zapni <práca> – dynamický konfigurátor (kolo k11)', () =
     expect(rozpoznajPrikaz('Pridaj „Zárubňu“', sk())).toMatchObject({ nejasne: [{ cast: 'Zárubňu' }] })
   })
 
-  it('rovnako silná zhoda na viac dlaždíc = nejasné (čipy); konfigurátor má prednosť; mimo Skladania nie', () => {
+  it('práca aj konfigurátor s rovnakým názvom: otázka čipmi, slovo „prácu“ / „konfigurátor“ rozhodne, nič sa nehádá', () => {
+    // „dlažbu“ sedí na prácu Dlažba aj na konfigurátor Batérie / sanita / obklad / dlažba → panel sa opýta
+    expect(rozpoznajPrikaz('Pridaj dlažbu', sk())).toEqual({ druh: 'pracaCiKonfigurator', zvysok: 'dlažbu', dlazdice: ['dlazba'], konfiguratory: ['baterie'] })
+    expect(rozpoznajPrikaz('zapni dlažbu', sk())).toMatchObject({ druh: 'pracaCiKonfigurator', dlazdice: ['dlazba'], konfiguratory: ['baterie'] })
+    // čipy príkaz zopakujú so slovom, ktoré povie, čo používateľ myslí
+    expect(rozpoznajPrikaz('pridaj prácu dlažbu', sk())).toEqual({ druh: 'dlazdice', zapnut: ['dlazba'], uzZapnute: [], nenajdene: [], nejasne: [] })
+    expect(rozpoznajPrikaz('zapni konfigurátor dlažbu', sk())).toEqual({ druh: 'konfiguratory', zapnut: ['baterie'], vypnut: [], nenajdene: [], nejasne: [] })
+    // iba jedno z pravidiel vysvetlí celý príkaz → to (dve práce; dva konfigurátory)
+    expect(rozpoznajPrikaz('pridaj dlažbu a maľbu', sk())).toEqual({ druh: 'dlazdice', zapnut: ['dlazba'], uzZapnute: ['malba'], nenajdene: [], nejasne: [] })
+    expect(rozpoznajPrikaz('zapni dlažbu a svietidlá', sk())).toEqual({ druh: 'konfiguratory', zapnut: ['baterie', 'svietidla'], vypnut: [], nenajdene: [], nejasne: [] })
+    // obe iba časť → konfigurátory ako doteraz (veta povie, čo sa nenašlo)
+    expect(rozpoznajPrikaz('pridaj dlažbu a xyz', sk())).toMatchObject({ druh: 'konfiguratory', zapnut: ['baterie'], nenajdene: ['xyz'] })
+    // vypnutie a odobratie prác pravidlo nerobí – ostáva konfigurátor; mimo dynamického Skladania sa nič nemení
+    expect(rozpoznajPrikaz('vypni dlažbu', sk())).toMatchObject({ druh: 'konfiguratory', vypnut: ['baterie'] })
+    expect(rozpoznajPrikaz('pridaj dlažbu', sk({ dlazdice: [] }))).toMatchObject({ druh: 'konfiguratory', zapnut: ['baterie'] })
+    expect(rozpoznajPrikaz('pridaj dlažbu', sk({ obrazovka: 'konfiguratory' }))).toMatchObject({ druh: 'konfiguratory', zapnut: ['baterie'] })
+    // príklad, na ktorý by sa panel musel spýtať, sa pod poľom neukáže
+    const nejednoznacny = (t: string) => rozpoznajPrikaz(t, sk({ dlazdice: [...DLAZDICE, { id: 'plavajuca', nazov: 'Plávajúca podlaha', krok: 'Podlahy', zapnuta: false }] })).druh === 'pracaCiKonfigurator'
+    expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, ukazkaKonfiguratora: 'zisk 1 700 €', pracaKonfiguratora: 'pridaj stierkovanie', nejednoznacny })).toEqual(['zisk 1 700 €', 'pridaj stierkovanie', 'ponuka'])
+  })
+
+  it('rovnako silná zhoda na viac dlaždíc = nejasné (čipy); mimo Skladania nie', () => {
     expect(rozpoznajPrikaz('pridaj zárubňu', sk())).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: [], nenajdene: [], nejasne: [{ cast: 'zárubňu', ids: ['zarubne', 'vchodDem'] }] })
-    // „dlažbu“ sedí na konfigurátor Batérie / sanita / obklad / dlažba – pravidlo konfigurátorov je prvé
-    expect(rozpoznajPrikaz('pridaj dlažbu', sk())).toMatchObject({ druh: 'konfiguratory' })
     // s miestnosťou to pravidlo nie je (všetky slová musia sedieť) → AI
     expect(rozpoznajPrikaz('pridaj nivelizáciu do kúpeľne', sk())).toEqual({ druh: 'nic' })
     expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ obrazovka: 'vymery' }))).toEqual({ druh: 'nic' })
@@ -278,7 +297,7 @@ describe('obrazovky', () => {
 })
 
 /** Rozpoznanie, ktoré mení zákazku alebo dáta (Čitateľ ho v príkladoch dostať nesmie). */
-const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'dlazdice', 'miestnosti', 'text'])
+const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'dlazdice', 'pracaCiKonfigurator', 'miestnosti', 'text'])
 const OBRAZOVKY = ['zakazky', 'zakazka', 'konfiguratory', 'vymery', 'skladanie', 'ponuka', 'sprava', 'ucet', 'ina'] as const
 const ROLY = ['admin', 'rozpoctar', 'citatel'] as const
 

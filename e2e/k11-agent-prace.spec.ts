@@ -194,6 +194,39 @@ test('pridaj <práca> bez AI: zapne dlaždicu ako klik, jedno Vrátiť; nejasná
   if (testInfo.project.name === 'mobil-390') await bezPretecenia(page)
 })
 
+test('pridaj dlažbu: sedí na prácu aj na konfigurátor → otázka čipmi, nič sa nehádá', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), MIESTNOSTI)
+  await otvorZakazku(page, id)
+  await otvorDynamicky(page)
+  await otvorPanel(page)
+  // príklad, na ktorý by sa panel musel spýtať („zapni podlahy“ = práca Plávajúca podlaha aj konfigurátor Podlaha), pod poľom nie je
+  const priklady = panel(page).locator('[data-rz="agent-priklady"] button')
+  await expect(priklady.filter({ hasText: /^pridaj / })).toHaveCount(1)
+  await expect(priklady.filter({ hasText: 'zapni podlahy' })).toHaveCount(0)
+
+  await prikaz(page, 'pridaj dlažbu')
+  await expect(res(page)).toContainText('Myslíte pri „dlažbu“ prácu v tomto konfigurátore, alebo konfigurátor?')
+  await expect(res(page).getByRole('button')).toHaveText([/^Práca: Dlažba/, /^Konfigurátor: Batérie \/ sanita \/ obklad \/ dlažba \/ radiátory/])
+  await expect(res(page)).toContainText('bez AI')
+  // otázka nič nemení
+  expect(await volby01(id)).toBeNull()
+  await res(page).getByRole('button', { name: /^Práca: Dlažba/ }).click()
+  await expect(res(page)).toContainText('Pridaná práca: Dlažba (Podlahy).')
+  await cakajNaUlozenie(page)
+  expect(vyskyty(await volby01(id), 'dlazba')).toHaveLength(1)
+  expect((await rozpocetZakazky(id)).moduly.find((m) => m.kod === 'baterie-sanita-obklad-dlazba-radiatory')?.zapnuty).toBe(false)
+
+  // druhý čip zapne konfigurátor; práca ostane, ako bola
+  await prikaz(page, 'pridaj dlažbu')
+  await res(page).getByRole('button', { name: /^Konfigurátor: Batérie/ }).click()
+  await expect(res(page)).toContainText('Zapnuté: Batérie / sanita / obklad / dlažba / radiátory.')
+  await cakajNaUlozenie(page)
+  expect((await rozpocetZakazky(id)).moduly.find((m) => m.kod === 'baterie-sanita-obklad-dlazba-radiatory')?.zapnuty).toBe(true)
+  expect(vyskyty(await volby01(id), 'dlazba')).toHaveLength(1)
+  if (testInfo.project.name === 'mobil-390') await bezPretecenia(page)
+})
+
 test('odoslaná verzia: pridaj <práca> ani voľný príkaz nič nezmenia', async ({ page }, testInfo) => {
   const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), MIESTNOSTI)
   await odosliPoslednuVerziu(id)

@@ -32,7 +32,7 @@ import type { Obchod, RezimUprav } from '@/lib/store'
 import { useObchodAkJe } from '@/lib/store/react'
 import { spustiAiAgenta, type ChybaPrikazuAi, type SpustiPrikazAi } from './aiAgenta'
 import { AgentPanel } from './AgentPanel'
-import { pridanieMiestnosti, prikladPrace, textZhrnutiaZmien, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyDlazdic, vetyMiestnosti, zmenaKonfiguratorov } from './pohlad'
+import { pridanieMiestnosti, prikladPrace, textZhrnutiaZmien, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
 import { UlozenieSkriptu } from './UlozenieSkriptu'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -394,12 +394,19 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
    * pod nimi ako čipy časti Skripty a v Ponuke texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny
    * zoznam = riadok „Napríklad“ sa neukáže).
    */
+  // v Skladaní dynamického konfigurátora príklad, na ktorý by sa panel musel spýtať (práca, alebo konfigurátor?), nie je
+  const nejednoznacny = useMemo(
+    () => (dlazdiceObrazovky ? (p: string) => rozpoznajPrikaz(p, kontextPrikazu(stav)).druh === 'pracaCiKonfigurator' : undefined),
+    [dlazdiceObrazovky, kontextPrikazu, stav],
+  )
   const priklady = useMemo(
-    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true, pracaKonfiguratora }),
-    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora],
+    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
+    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora, nejednoznacny],
   )
   // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
-  const zastupny = zastupnyText(prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty, pracaKonfiguratora }))
+  const zastupny = zastupnyText(
+    prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
+  )
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
   const poznamka = bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null)
@@ -824,6 +831,21 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         }
         case 'dlazdice':
           return vykonajDlazdice(r, text)
+        case 'pracaCiKonfigurator': {
+          if (bezPrava) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+            return
+          }
+          // sedí na prácu aj na konfigurátor („pridaj dlažbu“) → otázka čipmi, nič sa nehádá ani nemení
+          const v = volbyPraceCiKonfiguratora(r, obsluhaDlazdic?.dlazdice ?? [], kontextPrikazu(s).konfiguratory)
+          setVysledok({
+            druh: 'volby',
+            ai: false,
+            text: v.text,
+            volby: v.volby.map((o) => ({ kluc: o.kluc, nazov: o.nazov, ...(o.popis ? { popis: o.popis } : {}), akcia: { druh: 'prikaz' as const, text: o.prikaz } })),
+          })
+          return
+        }
         case 'text':
           return spustiText(r.typ, text)
         case 'mimoZakazky':
@@ -844,7 +866,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
   )
 
   const spusti = useCallback(

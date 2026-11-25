@@ -5,7 +5,7 @@
  * 1. **skript firmy** – zhoda s názvom alebo spúšťacou frázou (presná, alebo všetky slová frázy v krátkom texte);
  * 2. **pravidlá bez AI** – cieľový príkaz konfigurátora (iba Skladanie; vykoná ho dnešný server poradcu), „ulož ako
  *    skript“, „nová zákazka …“, „otvor …“, prechody, „zapni / vypni konfigurátory“, „pridaj <práca>“ (iba Skladanie
- *    dynamického konfigurátora, keď príkaz nesedí na konfigurátor), miestnosti;
+ *    dynamického konfigurátora; keď príkaz sedí na prácu aj na konfigurátor, panel sa opýta), miestnosti;
  * 3. nič z toho → `nic` (panel potom skúsi AI, ak na obrazovke beží, inak pokojná veta s príkladmi).
  *
  * Nič tu nemení dáta – výsledok vykoná panel (operácie cez obchod, server actions, prechod).
@@ -82,6 +82,12 @@ export type Rozpoznanie =
    * zapnuté, nenájdené časti a nejasné časti (rovnako silná zhoda na viac dlaždíc – čipy, nič sa nehádá)
    */
   | { druh: 'dlazdice'; zapnut: string[]; uzZapnute: string[]; nenajdene: string[]; nejasne: { cast: string; ids: string[] }[] }
+  /**
+   * Skladanie dynamického konfigurátora: celý príkaz sedí na prácu (dlaždicu) aj na konfigurátor („pridaj dlažbu“ =
+   * práca Dlažba aj konfigurátor Batérie / sanita / obklad / dlažba …) – panel sa opýta čipmi, nič nehádá. `zvysok` =
+   * čo používateľ napísal za slovesom; čip príkaz zopakuje so slovom „prácu“ alebo „konfigurátor“.
+   */
+  | { druh: 'pracaCiKonfigurator'; zvysok: string; dlazdice: string[]; konfiguratory: string[] }
   /** text pre klienta v Ponuke (text ponuky, sprievodný e-mail – AI; zhrnutie zmien – bez AI) */
   | { druh: 'text'; typ: TypTextu }
   /** pravidlo platí iba v zákazke (konfigurátory, miestnosti, uloženie ako skript) */
@@ -249,9 +255,10 @@ const RE_DLAZDICE = /^(?:zapni|zapnut|zapnite|pridaj|pridat|pridajte)\s+(?:(?:aj
 const SLOVA_PRACE = new Set(['praca', 'pracu', 'prace', 'dlazdica', 'dlazdicu', 'dlazdice'])
 
 /**
- * „pridaj / zapni <práca>“ (kolo k11) – iba v Skladaní dynamického konfigurátora, až keď pravidlo konfigurátorov nič
- * nenašlo: každá časť príkazu sedí na dlaždicu prác rovnako ako na konfigurátor (`najsilnejsieZhody`); rovnako silná
- * zhoda na viac dlaždíc = nejasné (čipy), časť bez zhody = nenájdená. Nič nenájdené → null (ďalšie pravidlá, AI).
+ * „pridaj / zapni <práca>“ (kolo k11) – iba v Skladaní dynamického konfigurátora: každá časť príkazu sedí na dlaždicu
+ * prác rovnako ako na konfigurátor (`najsilnejsieZhody`); rovnako silná zhoda na viac dlaždíc = nejasné (čipy), časť
+ * bez zhody = nenájdená. Nič nenájdené → null (ďalšie pravidlá, AI). Čo spraviť, keď príkaz sedí aj na konfigurátor,
+ * rozhoduje `pracaAleboKonfigurator`.
  */
 function dlazdice(t: string, n: string, k: KontextPrikazu): Rozpoznanie | null {
   if (k.obrazovka !== 'skladanie' || !k.vZakazke || !k.dlazdice || k.dlazdice.length === 0) return null
@@ -279,6 +286,36 @@ function dlazdice(t: string, n: string, k: KontextPrikazu): Rozpoznanie | null {
   }
   if (zapnut.length + uzZapnute.length + nejasne.length === 0) return null
   return { druh: 'dlazdice', zapnut, uzZapnute, nenajdene, nejasne }
+}
+
+/** Príkaz výslovne povedal, čo myslí: „zapni konfigurátor podlahy“, „pridaj prácu dlažba“. */
+const RE_VYSLOVNE_KONFIGURATOR = /^\S+\s+(?:aj\s+)?(?:konfiguratory|konfigurator)\s/
+const RE_VYSLOVNE_PRACA = /^\S+\s+(?:aj\s+)?(?:pracu|prace|dlazdicu|dlazdice)\s/
+
+type Konfiguratory = Extract<Rozpoznanie, { druh: 'konfiguratory' }>
+type Dlazdice = Extract<Rozpoznanie, { druh: 'dlazdice' }>
+
+/**
+ * Skladanie dynamického konfigurátora, príkaz „pridaj / zapni …“ sedí na konfigurátor aj na prácu (dlaždicu):
+ * 1. príkaz to povedal slovom („konfigurátor“, „prácu“) → to;
+ * 2. iba jedno z pravidiel vysvetlí všetky časti príkazu („pridaj dlažbu a maľbu“ = dve práce, „zapni dlažbu
+ *    a elektroinštaláciu“ = dva konfigurátory) → to;
+ * 3. obe vysvetlia celý príkaz („pridaj dlažbu“, „zapni podlahy“) → otázka čipmi (`pracaCiKonfigurator`);
+ * 4. obe iba časť → konfigurátory ako pred kolom k11 (veta povie, čo sa nenašlo).
+ */
+function pracaAleboKonfigurator(t: string, n: string, konf: Konfiguratory, dl: Dlazdice): Rozpoznanie {
+  if (RE_VYSLOVNE_KONFIGURATOR.test(n)) return konf
+  if (RE_VYSLOVNE_PRACA.test(n)) return dl
+  const celyKonf = konf.nenajdene.length === 0
+  const celyDl = dl.nenajdene.length === 0
+  if (celyDl && !celyKonf) return dl
+  if (!celyKonf || !celyDl) return konf
+  return {
+    druh: 'pracaCiKonfigurator',
+    zvysok: zvysokTextu(t, 1),
+    dlazdice: [...new Set([...dl.zapnut, ...dl.uzZapnute, ...dl.nejasne.flatMap((x) => x.ids)])],
+    konfiguratory: [...new Set([...konf.zapnut, ...konf.nejasne.flatMap((x) => x.kody)])],
+  }
 }
 
 /** Najväčší rozmer miestnosti z príkazu (m) – „dlažba 60x60“ nie je miestnosť. */
@@ -397,11 +434,11 @@ export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
     if (hladanie) return { druh: 'otvor', hladanie }
   }
 
+  // konfigurátory a práce otvoreného dynamického konfigurátora (kolo k11); sedí oboje → `pracaAleboKonfigurator`
   const konf = konfiguratory(n, k)
-  if (konf) return konf
-
-  // práce otvoreného dynamického konfigurátora – až keď príkaz nesedí na konfigurátor (kolo k11)
   const dl = dlazdice(t, n, k)
+  if (konf?.druh === 'konfiguratory' && dl?.druh === 'dlazdice') return pracaAleboKonfigurator(t, n, konf, dl)
+  if (konf) return konf
   if (dl) return dl
 
   const miestnosti = miestnostiPrikazu(t, k.miestnosti)

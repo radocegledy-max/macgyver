@@ -225,14 +225,16 @@ export const navrhniPrace: NastrojAi = {
     k.pracovny = a.rozpocet
     k.operacie.push(...zapnut, ...davka)
     k.definicie = definicie
-    const gen = generujModul({ definicia: dyn.definicia, konfig: vysledok.konfig, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti })
+    // voľby tak, ako ich návrh uloží – so snímkou cien nových volieb (bez nej by každá nová práca vyšla „bez ceny“)
+    const ulozeny = a.rozpocet.moduly.find((x) => x.kod === v.modul)?.konfig ?? vysledok.konfig
+    const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti })
     const po = vypocitajZakazku(a.rozpocet).moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
     return {
       pridane: vysledok.pridane.map((p) => {
         const r = gen.vyskyty[p.vyskyt]
-        const vyskyt = vysledok.konfig.dlazdice[p.dlazdica]?.vyskyty.find((x) => x.id === p.vyskyt)
+        const vyskyt = ulozeny.dlazdice[p.dlazdica]?.vyskyty.find((x) => x.id === p.vyskyt)
         return {
-          praca: vyskyt ? popisVyskytu(dyn.definicia, vysledok.konfig, p.dlazdica, vyskyt, a.rozpocet.miestnosti) : p.nazov,
+          praca: vyskyt ? popisVyskytu(dyn.definicia, ulozeny, p.dlazdica, vyskyt, a.rozpocet.miestnosti) : p.nazov,
           krok: p.krok,
           ...(r ? { mnozstvo: `${r.mnozstvo} ${r.mj}` } : {}),
           ...(r && d(r.mnozstvo).isZero() ? { poznamka: 'množstvo je 0 – riadok nevznikne (miestnosti bez rozmerov alebo bez miestností)' } : {}),

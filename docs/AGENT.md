@@ -344,8 +344,15 @@ akoby ich naklikal; jedno „Vrátiť“ vráti celý návrh; značka AI.
 ### 10.3 Pravidlo bez AI „pridaj / zapni <práca>“
 
 `rozpoznajPrikaz` (lib/agent/prikaz.ts) – iba v Skladaní dynamického konfigurátora (obrazovka prihlási dlaždice
-cez `useAgentDlazdic`) a až po pravidle konfigurátorov (keď to nenašlo konfigurátor – „pridaj dlažbu“ preto zapne
-konfigurátor Batérie / sanita / obklad / dlažba, „pridaj dlažbu do kúpeľne“ ide AI). Zhoda názvu tými istými
+cez `useAgentDlazdic`); „pridaj dlažbu do kúpeľne“ ide AI. Keď príkaz sedí na prácu aj na konfigurátor
+(`pracaAleboKonfigurator` – „pridaj dlažbu“ = práca Dlažba aj konfigurátor Batérie / sanita / obklad / dlažba, „zapni
+podlahy“ = Plávajúca podlaha aj konfigurátor Podlaha): 1. slovo v príkaze rozhodne („pridaj prácu dlažbu“, „zapni
+konfigurátor dlažbu“); 2. ak iba jedno z pravidiel vysvetlí všetky časti príkazu, platí to („pridaj dlažbu a maľbu“ =
+dve práce); 3. ak obe vysvetlia celý príkaz, panel sa opýta dvoma čipmi („Práca: Dlažba“, „Konfigurátor: Batérie /
+sanita …“ – `volbyPraceCiKonfiguratora`; čip príkaz zopakuje so slovom „prácu“ / „konfigurátor“), nič sa nehádá ani
+nemení; 4. ak obe iba časť, ostávajú konfigurátory ako pred kolom k11. Vypnutie a odobratie („vypni dlažbu“) sa prác
+netýka – ostáva konfigurátor. Príklad pod poľom, na ktorý by sa panel musel spýtať („zapni podlahy“), sa v Skladaní
+dynamického konfigurátora neukáže (`nejednoznacny` v `prikladyObrazovky`). Zhoda názvu tými istými
 pomocníkmi ako konfigurátory (`najsilnejsieZhody` nad `lib/agent/slova.ts`, viac častí naraz); rovnako silná zhoda na
 viac dlaždíc („zárubňu“) → čipy s krokom („Vchodové dvere so zárubňou · Búranie“), nič sa nehádá; už zapnutá →
 „Už je v zákazke: …“. Zapnutie = `zapniDlazdicu` (ako klik, vypnutá si vráti voľby) jednou dávkou cez obchod, jedno
