@@ -54,8 +54,9 @@ components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, 
                 · vyber-konfiguratorov (krok 1)
                 · vymery (krok 2) · miestnosti (editor miestností zákazky – krok 2 aj konfigurátor)
                 · modul (krok 3 skladanie a tabuľka; modul/dynamicky = dynamický konfigurátor) · ponuka (krok 4)
-                · asistent · sprava (aj sprava/konfiguratory/definicia – Dlaždice a voľby) · nastavenia · pouzivatelia
-                · ucet · sprievodca · shell (obchod, paleta, téma)
+                · asistent · sprava (aj sprava/konfiguratory/definicia – Dlaždice a voľby, sprava/firmy – Firmy a ponuka)
+                · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma)
+                · vies (PoleIcDph – IČ DPH s „Overiť vo VIES“ pri firme, dodávateľovi a klientovi)
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
                 z volieb, miestnosti, ceny, odhady (100 % pokrytie)
 lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z)
@@ -68,7 +69,10 @@ lib/sprava      server actions Správy; definicia/ = čisté úpravy definície 
 lib/ai          Claude API, nástroje, prompty
 lib/import      importér Excelu a seed
 lib/export      PDF a XLSX
-lib/klient      objekt ponuky pre klienta (bez interných údajov)
+lib/klient      objekt ponuky pre klienta (bez interných údajov); hlavička z firmy zákazky
+lib/firmy       firmy, ktoré vystavujú ponuku: typy, vstupy (zod), výber firmy pre zákazku
+lib/vies        overenie IČ DPH vo VIES: normalizácia a tvar, služba (iba server, mock VIES_MOCK_SUBOR), server
+                action overIcDph s obmedzením počtu volaní, texty výsledku
 public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
 ```
 

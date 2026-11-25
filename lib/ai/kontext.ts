@@ -50,6 +50,12 @@ export type CitliveUdaje = {
   email?: string | null
   telefon?: string | null
   poznamkaKlienta?: string | null
+  /** firemný odberateľ (kolo k9): IČO, DIČ, IČ DPH a čo k nemu vrátil VIES (názov, adresa) */
+  ico?: string | null
+  dic?: string | null
+  icDph?: string | null
+  viesNazov?: string | null
+  viesAdresa?: string | null
 }
 
 export const ZASTUPNY_TEXT = '[OSOBNÝ ÚDAJ]'
@@ -70,6 +76,14 @@ export function citliveRetazce(u: CitliveUdaje): string[] {
   pridaj(u.telefon)
   if (u.telefon) pridaj(u.telefon.replace(/\s+/g, ''))
   pridaj(u.poznamkaKlienta)
+  pridaj(u.ico)
+  pridaj(u.dic)
+  pridaj(u.icDph)
+  // IČ DPH aj bez predpony krajiny (model by ho inak videl ako číslo)
+  if (u.icDph && /^[A-Z]{2}/.test(u.icDph)) pridaj(u.icDph.slice(2))
+  pridaj(u.viesNazov)
+  for (const riadok of u.viesAdresa?.split(/[,\n]/) ?? []) pridaj(riadok)
+  pridaj(u.viesAdresa)
   // dlhšie skôr (aby sa celé meno nahradilo celé, nie po slovách)
   return [...out].sort((a, b) => b.length - a.length)
 }

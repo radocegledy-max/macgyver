@@ -32,6 +32,12 @@ if (!testovaciaDb || !new URL(testovaciaDb).pathname.endsWith('_test')) {
 const bezAi = process.env.E2E_AI === 'bez'
 const mockAi = bezAi ? '' : process.env.AI_MOCK_SUBOR || 'e2e/ai-mock.json'
 
+/**
+ * VIES (overenie IČ DPH) pod testom nikdy nevolá skutočnú službu: odpovede zo súboru `e2e/vies-mock.json`
+ * (VIES_MOCK_SUBOR, formát v lib/vies/sluzba.ts).
+ */
+const mockVies = process.env.VIES_MOCK_SUBOR || 'e2e/vies-mock.json'
+
 const chromium = devices['Desktop Chrome']
 
 export default defineConfig({
@@ -85,6 +91,9 @@ export default defineConfig({
           BETTER_AUTH_URL: baseURL,
           ANTHROPIC_API_KEY: '',
           AI_MOCK_SUBOR: mockAi,
+          VIES_MOCK_SUBOR: mockVies,
+          // celá sada overuje desiatky čísel pod tými istými používateľmi – limit 10 za minútu by ju zastavil
+          VIES_MAX_OVERENI: '1000',
         },
       },
 })

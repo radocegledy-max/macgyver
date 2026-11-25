@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
+import { firma } from '../../lib/db/schema/firma.ts'
 import { nastavenia } from '../../lib/db/schema/nastavenia.ts'
 import { zakazka } from '../../lib/db/schema/zakazka.ts'
 import { archivujZakazkuDb, odosliVerziuDb, poslednaVerzia, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
@@ -92,8 +93,8 @@ export async function odosliPoslednuVerziu(zakazkaId: string): Promise<void> {
 }
 
 /**
- * Údaje firmy, logo (PNG) a texty ponuky priamo v Nastaveniach (zmena, ktorú inak robí Admin v Správe → Firma
- * a ponuka) – test po sebe volá `obnovNastavenia`.
+ * Údaje, logo (PNG) a texty ponuky **predvolenej firmy** (zmena, ktorú inak robí Admin v Správe → Firmy a ponuka) –
+ * test po sebe volá `obnovNastavenia`.
  */
 export async function nastavFirmuAPonuku(hodnoty: {
   firmaNazov: string
@@ -106,28 +107,36 @@ export async function nastavFirmuAPonuku(hodnoty: {
 }): Promise<void> {
   await sDatabazou(async (databaza) => {
     await databaza
-      .update(nastavenia)
-      .set({ ...hodnoty, firmaLogoTyp: 'image/png' })
-      .where(eq(nastavenia.id, 1))
+      .update(firma)
+      .set({
+        nazov: hodnoty.firmaNazov,
+        adresa: hodnoty.firmaAdresa,
+        ico: hodnoty.firmaIco,
+        logo: hodnoty.firmaLogo,
+        logoTyp: 'image/png',
+        ponukaUvod: hodnoty.ponukaUvod,
+        ponukaZaver: hodnoty.ponukaZaver,
+        ponukaPlatnostDni: hodnoty.ponukaPlatnostDni,
+      })
+      .where(eq(firma.predvolena, true))
   })
 }
 
 /**
- * Nastavenia späť na hodnoty z migrácie (údaje firmy prázdne, bez loga, DPH 23 %, prirážka 20 %, bez minima, AI zapnutá,
- * texty ponuky prázdne, platnosť 30 dní).
+ * Firmy a Nastavenia späť na stav po migrácii: jediná, predvolená firma bez údajov, loga a textov (platnosť 30 dní) –
+ * ostatné firmy sa zmažú a ich zákazky dostanú predvolenú; DPH 23 %, prirážka 20 %, bez minima, AI zapnutá.
  */
 export async function obnovNastavenia(): Promise<void> {
   await sDatabazou(async (databaza) => {
+    await databaza.execute(sql`update zakazka set firma_id = predvolena_firma_id() where firma_id <> predvolena_firma_id()`)
+    await databaza.execute(sql`delete from firma where not predvolena`)
+    await databaza
+      .update(firma)
+      .set({ nazov: '', adresa: '', ico: '', dic: '', icDph: '', vies: null, logo: null, logoTyp: null, ponukaUvod: '', ponukaZaver: '', ponukaPlatnostDni: 30, poradie: 0 })
+      .where(eq(firma.predvolena, true))
     await databaza
       .update(nastavenia)
       .set({
-        firmaNazov: '',
-        firmaAdresa: '',
-        firmaIco: '',
-        firmaDic: '',
-        firmaIcDph: '',
-        firmaLogo: null,
-        firmaLogoTyp: null,
         predvolenaSadzbaDph: '0.23',
         predvolenaPrirazka: '0.2',
         minimalnaPrirazka: null,
@@ -135,9 +144,6 @@ export async function obnovNastavenia(): Promise<void> {
         aiDennyLimitTokenov: 1_000_000,
         aiDennyLimitNakladovUsd: '5',
         staraCenaMesiacov: null,
-        ponukaUvod: '',
-        ponukaZaver: '',
-        ponukaPlatnostDni: 30,
       })
       .where(eq(nastavenia.id, 1))
   })

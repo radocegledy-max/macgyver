@@ -11,7 +11,7 @@ import { nacitajPodkladyPonuky, nacitajPonukuPreKlienta } from '@/lib/klient/ser
 import { dnesVBratislave, pridajDni } from '@/lib/klient/zostav'
 import { citajSubor } from '@/lib/testy/data'
 import { nacitajPodkladyVerzie } from '@/lib/pohlady/ponuka-verzie'
-import { textyPonuky, ulozTextyPonuky } from '@/lib/sprava/akcie'
+import { ulozTextyPonukyFirmy, zoznamFiriem } from '../firmy'
 import { COOKIE_AKTIVNEJ, hodnotaVolby } from '../jadro/aktivna'
 import { importujExcel } from '@/lib/import'
 import { novaVerziaDb, odosliVerziuDb, VZOR_ZAKAZKA_ID, zalozPrazdnuZakazkuDb, zalozZakazkuZImportuDb, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
@@ -119,10 +119,10 @@ describe('číslo ponuky a texty ponuky', () => {
     expect((await nacitajPodkladyVerzie(z.verziaId))?.hlavicka.cisloPonuky).toBe(`${await cislo(z.zakazkaId)}/1`)
   })
 
-  it('texty ponuky a platnosť v dňoch z Nastavení idú do hlavičky a objektu ponuky (aktívna aj vydaná verzia)', async () => {
+  it('texty ponuky a platnosť v dňoch firmy zákazky idú do hlavičky a objektu ponuky (aktívna aj vydaná verzia)', async () => {
     ako('admin')
-    const t = ok(await textyPonuky()).texty
-    ok(await ulozTextyPonuky({ uvod: 'Dobrý deň,\nposielame ponuku.', zaver: 'S pozdravom', platnostDni: 14 }, t.verziaRiadku))
+    const f = ok(await zoznamFiriem()).firmy.find((x) => x.predvolena)!
+    ok(await ulozTextyPonukyFirmy(f.id, { uvod: 'Dobrý deň,\nposielame ponuku.', zaver: 'S pozdravom', platnostDni: 14 }, f.verziaRiadku))
     const z = await db().transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'Texty' }, pouzivatelia.admin.id))
     aktivuj(z.zakazkaId)
     const p = await nacitajPonukuPreKlienta()

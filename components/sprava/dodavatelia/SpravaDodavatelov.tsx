@@ -80,14 +80,14 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
       {dodavatelia.length > 0 && (
         <div className="mt-6 flex flex-wrap items-end gap-3" data-rz="filtre-dodavatelov">
           <label className="relative block min-w-0 flex-[1_1_260px]">
-            <span className="sr-only">Hľadať dodávateľa (názov, IČO, kontakt)</span>
+            <span className="sr-only">Hľadať dodávateľa (názov, IČO, IČ DPH, kontakt)</span>
             <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
             <input
               ref={hladanie}
               type="search"
               value={dopyt}
               onChange={(e) => setDopyt(e.target.value)}
-              placeholder="Hľadať názov, IČO, kontakt"
+              placeholder="Hľadať názov, IČO, IČ DPH, kontakt"
               className={cx(TRIEDA_POLA, 'pl-10')}
             />
           </label>

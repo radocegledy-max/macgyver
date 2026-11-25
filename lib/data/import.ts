@@ -11,6 +11,7 @@ import { predvoleneZNastaveni, zalozZakazkuZImportuDb } from './jadro/zakazky'
 import { chyba, type Odpoved } from './odpovede'
 import { nastavAktivnu, zapis } from './spolocne'
 import type { SumyZakazky } from './typy'
+import { dicSchema, icDphSchema, icoSchema, viesSchema } from '@/lib/vies/vstupy'
 
 const textSchema = (max: number) => z.string().max(max, { error: `Text smie mať najviac ${max} znakov.` })
 
@@ -21,11 +22,18 @@ export const klientSchema = z
     email: textSchema(254),
     telefon: textSchema(50),
     poznamka: textSchema(2000),
+    /** firemný odberateľ (kolo k9): IČO, DIČ, IČ DPH a výsledok „Overiť vo VIES“ pre to isté IČ DPH */
+    ico: icoSchema,
+    dic: dicSchema,
+    icDph: icDphSchema,
+    vies: viesSchema.nullable(),
   })
   .partial()
 
 export const novaZakazkaSchema = z.strictObject({
   nazov: z.string().trim().min(1, { error: 'Zadajte názov zákazky.' }).max(200, { error: 'Názov je príliš dlhý.' }),
+  /** firma, ktorá ponuku vystavuje (výber v dialógu Nová zákazka pri dvoch a viac firmách); vynechaná = predvolená */
+  firmaId: z.uuid({ error: 'Vybraná firma neexistuje.' }).optional(),
   klient: klientSchema.optional(),
 })
 

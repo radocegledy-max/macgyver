@@ -2,11 +2,10 @@
  * Nastavenia aplikácie v DB (jediný riadok `nastavenia`, id = 1): čítanie pre obrazovku Nastavenia, zápis so súbežnou
  * úpravou (`verzia_riadku` zvyšuje trigger z migrácie 0001) a AuditLogom, spotreba AI po používateľoch.
  *
- * Audit: entita `nastavenia`, id `1`, jedno pole = jeden riadok so starou a novou hodnotou. Logo sa do auditu
- * nezapisuje ako obrázok, iba typ, veľkosť a odtlačok SHA-256. Tajomstvá (kľúč Claude API) v nastaveniach nie sú – sú
- * iba v `.env` a obrazovka ukazuje len, či je kľúč nastavený.
+ * Audit: entita `nastavenia`, id `1`, jedno pole = jeden riadok so starou a novou hodnotou. Tajomstvá (kľúč Claude
+ * API) v nastaveniach nie sú – sú iba v `.env` a obrazovka ukazuje len, či je kľúč nastavený. Údaje firmy, logo a texty
+ * ponuky sú od kola k9 v tabuľke `firma` (`lib/data/sprava/firmy.ts`) – stĺpce `firma_*` / `ponuka_*` sa nečítajú.
  */
-import { createHash } from 'node:crypto'
 import { and, eq, gte, isNotNull, sql } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { aiSpotreba, nastavenia, nastavenieModulu, pouzivatel } from '@/lib/db/schema'
@@ -19,27 +18,10 @@ import { ChybaDat, KTO_SYSTEM } from './zakazky'
 
 type RiadokNastaveni = typeof nastavenia.$inferSelect
 
-/** Polia, ktoré obrazovka Nastavenia mení (logo zvlášť). */
+/** Polia, ktoré obrazovky Správy (Ceny a prirážky, AI) v Nastaveniach menia. */
 export type ZmenyNastaveni = Partial<
-  Pick<
-    RiadokNastaveni,
-    | 'firmaNazov'
-    | 'firmaAdresa'
-    | 'firmaIco'
-    | 'firmaDic'
-    | 'firmaIcDph'
-    | 'predvolenaSadzbaDph'
-    | 'predvolenaPrirazka'
-    | 'minimalnaPrirazka'
-    | 'aiZapnute'
-    | 'aiDennyLimitTokenov'
-    | 'aiDennyLimitNakladovUsd'
-    | 'ponukaUvod'
-    | 'ponukaZaver'
-    | 'ponukaPlatnostDni'
-    | 'staraCenaMesiacov'
-  >
-> & { logo?: { data: Buffer; typ: string } | null }
+  Pick<RiadokNastaveni, 'predvolenaSadzbaDph' | 'predvolenaPrirazka' | 'minimalnaPrirazka' | 'aiZapnute' | 'aiDennyLimitTokenov' | 'aiDennyLimitNakladovUsd' | 'staraCenaMesiacov'>
+>
 
 const CISELNE = new Set(['predvolenaSadzbaDph', 'predvolenaPrirazka', 'minimalnaPrirazka', 'aiDennyLimitNakladovUsd'])
 
@@ -56,11 +38,6 @@ function kanon(x: string | null): Cislo | null {
   return x === null ? null : d(x).toFixed()
 }
 
-function popisLoga(data: Buffer | null, typ: string | null): { typ: string; bajtov: number; sha256: string } | null {
-  if (!data || !typ) return null
-  return { typ, bajtov: data.byteLength, sha256: createHash('sha256').update(data).digest('hex') }
-}
-
 /** Nastavenia pre obrazovku (s menom toho, kto ich naposledy zmenil). */
 export async function nacitajNastaveniaDb(tx: DbAleboTransakcia): Promise<NastaveniaAplikacie> {
   const [r] = await tx
@@ -71,11 +48,6 @@ export async function nacitajNastaveniaDb(tx: DbAleboTransakcia): Promise<Nastav
   if (!r) throw new ChybaDat('neexistuje', 'Nastavenia chýbajú. Spustite migrácie databázy.')
   const n = r.n
   return {
-    firma: { nazov: n.firmaNazov, adresa: n.firmaAdresa, ico: n.firmaIco, dic: n.firmaDic, icDph: n.firmaIcDph },
-    logo:
-      n.firmaLogo && n.firmaLogoTyp
-        ? { typ: n.firmaLogoTyp, base64: Buffer.from(n.firmaLogo).toString('base64'), bajtov: n.firmaLogo.byteLength }
-        : null,
     rozpocty: {
       sadzbaDph: kanon(n.predvolenaSadzbaDph),
       predvolenaPrirazka: kanon(n.predvolenaPrirazka),
@@ -127,8 +99,7 @@ export async function ulozNastaveniaDb(
   const nove: Partial<RiadokNastaveni> = {}
   const zaznamy: ZaznamAuditu[] = []
   const k = { ktoId, zakazkaId: null, verziaId: null, entita: 'nastavenia', entitaId: '1', zdroj: 'rucne' as const, operacia }
-  const { logo, ...polia } = zmeny
-  for (const [pole, hodnota] of Object.entries(polia) as [keyof RiadokNastaveni, unknown][]) {
+  for (const [pole, hodnota] of Object.entries(zmeny) as [keyof RiadokNastaveni, unknown][]) {
     if (hodnota === undefined) continue
     const stara = n[pole]
     if (rovnake(pole, stara, hodnota)) continue
@@ -139,15 +110,6 @@ export async function ulozNastaveniaDb(
       staraHodnota: hodnotaAuditu(typeof stara === 'string' && CISELNE.has(pole) ? kanon(stara) : stara),
       novaHodnota: hodnotaAuditu(hodnota),
     })
-  }
-  if (logo !== undefined) {
-    const stare = popisLoga(n.firmaLogo, n.firmaLogoTyp)
-    const novePopis = logo ? popisLoga(logo.data, logo.typ) : null
-    if (stare?.sha256 !== novePopis?.sha256 || stare?.typ !== novePopis?.typ) {
-      nove.firmaLogo = logo?.data ?? null
-      nove.firmaLogoTyp = logo?.typ ?? null
-      zaznamy.push({ ...k, pole: 'firmaLogo', staraHodnota: hodnotaAuditu(stare), novaHodnota: hodnotaAuditu(novePopis) })
-    }
   }
   if (zaznamy.length === 0) return
   await tx

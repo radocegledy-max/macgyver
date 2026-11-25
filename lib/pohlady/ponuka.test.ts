@@ -195,6 +195,24 @@ describe('hlavička, stav verzie a texty', () => {
     expect(nalezyHlavicky({ klient: false, adresa: false, firma: ['[LOGO FIRMY]'] })).toEqual([{ kluc: 'firma', text: 'Chýba logo firmy' }])
   })
 
+  it('nálezy hlavičky (kolo k9): prenesenie daňovej povinnosti bez platne overeného IČ DPH klienta – jedna veta s činom', () => {
+    const bez = { klient: false, adresa: false, firma: [] }
+    // bez prenesenia sa IČ DPH nekontroluje; s prenesením a platným overením tiež nič
+    expect(nalezyHlavicky({ ...bez, icDphKlienta: 'neoverene' })).toEqual([])
+    expect(nalezyHlavicky({ ...bez, icDphKlienta: 'platne' }, true)).toEqual([])
+    expect(nalezyHlavicky(bez, true)).toEqual([])
+    expect(nalezyHlavicky({ ...bez, icDphKlienta: 'neoverene' }, true)).toEqual([
+      { kluc: 'icDph', text: 'Prenesenie daňovej povinnosti – IČ DPH klienta nie je overené vo VIES.', cin: 'Overiť vo VIES' },
+    ])
+    expect(nalezyHlavicky({ ...bez, icDphKlienta: 'neplatne' }, true)).toEqual([
+      { kluc: 'icDph', text: 'Prenesenie daňovej povinnosti – IČ DPH klienta nie je vo VIES platné.', cin: 'Skontrolovať IČ DPH' },
+    ])
+    expect(nalezyHlavicky({ klient: true, adresa: false, firma: [], icDphKlienta: 'chyba' }, true)).toEqual([
+      { kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' },
+      { kluc: 'icDph', text: 'Prenesenie daňovej povinnosti – IČ DPH klienta chýba.', cin: 'Doplniť IČ DPH' },
+    ])
+  })
+
   it('súhrn textov konfigurátora: poznámky, termín, splátky', () => {
     const stavba = vzor.moduly.find((m) => m.kod === 'stavba-praca')!
     expect(t(suhrnTextov(stavba))).toMatch(/^(\d+ poznám(ka|ky|ok)|bez poznámok) · termín dohodou · \d+ splát(ka|ky|ok)$/)

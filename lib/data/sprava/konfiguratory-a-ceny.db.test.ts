@@ -186,7 +186,7 @@ describe('Ceny a prirážky', () => {
     expect(c.dnes).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
-  it('uloženie pravidiel: iba zmenené polia, AuditLog nastavenia.ceny, verzia riadku, validácia, Firma a ponuka vidí to isté', async () => {
+  it('uloženie pravidiel: iba zmenené polia, AuditLog nastavenia.ceny, verzia riadku, validácia, Nastavenia vidia to isté', async () => {
     const v = await verziaNastaveni()
     const auditPred = (await auditPoli('nastavenia', '1')).length
     const p = ok(await ulozPravidlaCien({ sadzbaDph: '20', predvolenaPrirazka: '22,5', minimalnaPrirazka: '', staraCenaMesiacov: '6' }, v)).pravidla
@@ -227,13 +227,35 @@ describe('rabat dodávateľa', () => {
     expect(await upravDodavatela(d.id, { predvolenyRabat: '120' })).toMatchObject({ ok: false, dovod: 'neplatne', sprava: expect.stringContaining('Rabat') })
     expect(ok(await upravDodavatela(d.id, { predvolenyRabat: '' })).dodavatel.predvolenyRabat).toBeNull()
     expect((await auditPoli('dodavatel', d.id)).map((a) => [a.pole, a.nova])).toEqual([
-      [null, { nazov: 'Siko Test', ico: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '', predvolenyRabat: '0.12' }],
+      [null, { nazov: 'Siko Test', ico: '', dic: '', icDph: '', adresa: '', kontakt: '', email: '', telefon: '', web: '', poznamka: '', predvolenyRabat: '0.12' }],
       ['predvolenyRabat', 0.155],
       ['predvolenyRabat', null],
     ])
     ako('rozpoctar')
     expect(ok(await zoznamDodavatelov({ hladat: 'Siko Test' })).dodavatelia[0]?.predvolenyRabat).toBeNull()
     expect(await upravDodavatela(d.id, { predvolenyRabat: '5' })).toEqual(ZAPIS)
+  })
+
+  it('DIČ, IČ DPH, adresa a výsledok VIES (kolo k9): uloží sa iba k tomu istému IČ DPH, zmena čísla ho zruší, audit', async () => {
+    const vies = { stav: 'platne' as const, icDph: 'SK2020000001', kedy: '2026-11-24T10:00:00.000Z', nazov: 'VZOROVÁ STAVEBNÁ s. r. o.', adresa: 'Skúšobná 12\n811 01 Bratislava' }
+    const d = ok(await zalozDodavatela({ nazov: 'VIES Test', icDph: 'sk 2020000001', dic: '2020000001', adresa: ' Skúšobná 12 \n 811 01 Bratislava ', vies })).dodavatel
+    expect(d).toMatchObject({ icDph: 'SK2020000001', dic: '2020000001', adresa: 'Skúšobná 12\n811 01 Bratislava', vies })
+    // iný formulár bez výsledku a s rovnakým číslom = výsledok ostane; iné číslo bez výsledku ho zruší
+    let u = ok(await upravDodavatela(d.id, { kontakt: 'Peter' }, d.verziaRiadku)).dodavatel
+    expect(u.vies).toEqual(vies)
+    u = ok(await upravDodavatela(d.id, { icDph: '2020000002' }, u.verziaRiadku)).dodavatel
+    expect(u).toMatchObject({ icDph: 'SK2020000002', vies: null })
+    // výsledok k inému číslu sa neuloží
+    u = ok(await upravDodavatela(d.id, { vies }, u.verziaRiadku)).dodavatel
+    expect(u.vies).toBeNull()
+    expect(await upravDodavatela(d.id, { icDph: 'X' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'icDph' })
+    expect(await upravDodavatela(d.id, { dic: '12' })).toMatchObject({ ok: false, dovod: 'neplatne', sprava: expect.stringContaining('DIČ') })
+    expect((await auditPoli('dodavatel', d.id)).map((a) => a.pole)).toEqual([null, 'kontakt', 'icDph', 'vies'])
+    ako('rozpoctar')
+    expect(ok(await zoznamDodavatelov({ hladat: 'VIES Test' })).dodavatelia[0]).toMatchObject({ dic: '2020000001', icDph: 'SK2020000002', vies: null })
+    // hľadanie nájde aj IČ DPH a DIČ
+    expect(ok(await zoznamDodavatelov({ hladat: 'sk2020000002' })).dodavatelia.map((x) => x.nazov)).toEqual(['VIES Test'])
+    expect(ok(await zoznamDodavatelov({ hladat: '2020000001' })).dodavatelia.map((x) => x.nazov)).toEqual(['VIES Test'])
   })
 
   it('import: cenníková cena bez rabatu dostane rabat dodávateľa (náhľad ho ukáže); rabat zo súboru má prednosť', async () => {

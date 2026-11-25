@@ -87,8 +87,8 @@ export const OBRAZOVKY_SPRAVY = [
   },
   {
     kluc: 'firma',
-    nazov: 'Firma a ponuka',
-    popis: 'Údaje firmy a logo do PDF ponuky, úvod a záver ponuky a jej platnosť.',
+    nazov: 'Firmy a ponuka',
+    popis: 'Firmy, ktoré vystavujú ponuky: údaje a logo do PDF, úvod, záver a platnosť ponuky.',
     skupina: 'firma',
     vidia: ['admin'],
     tag: 'F',
@@ -183,6 +183,11 @@ export function polozkySpravyVPalete(rola: Rola): PolozkaPalety[] {
   }))
 }
 
+/** Trasa úpravy jednej firmy (Správa → Firmy a ponuka s viacerými firmami): `/sprava/firma/<id>`. */
+export function trasaFirmy(id: string): string {
+  return `${trasaSpravy('firma')}/${id}`
+}
+
 /** Trasa nastavení jedného konfigurátora (záložky v `?zalozka=`): `/sprava/konfiguratory/stavba-praca`. */
 export function trasaKonfiguratora(kod: string): string {
   return `${trasaSpravy('konfiguratory')}/${kod}`
@@ -193,4 +198,12 @@ export function textPoctuPouzivatelov(pouzivatelia: readonly { aktivny: boolean 
   const deaktivovani = pouzivatelia.filter((p) => !p.aktivny).length
   const pocet = plural(pouzivatelia.length, 'používateľ', 'používatelia', 'používateľov')
   return deaktivovani > 0 ? `${pocet} · ${plural(deaktivovani, 'deaktivovaný', 'deaktivovaní', 'deaktivovaných')}` : pocet
+}
+
+/**
+ * Úprava firmy v Správe → Firmy a ponuka (kolo k9): `/sprava/firma/<id>`; pri jedinej firme stránka presmeruje na
+ * `/sprava/firma` (úprava jedinej firmy). Ponuka odtiaľto vedie na firmu, ktorá ju vystavuje.
+ */
+export function adresaFirmyVSprave(firmaId: string): string {
+  return `${trasaSpravy('firma')}/${firmaId}`
 }

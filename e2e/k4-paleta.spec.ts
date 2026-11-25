@@ -48,7 +48,7 @@ test.describe('Admin', () => {
       /Ceny a prirážky/,
       /Konfigurátory/,
       /Jednotky a miestnosti/,
-      /Firma a ponuka/,
+      /Firmy a ponuka/,
       /Používatelia/,
       /AI/,
       /História zmien/,

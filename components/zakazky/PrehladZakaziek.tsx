@@ -12,6 +12,7 @@ import { BoxTabulky, TABULKA, Tabulka, TabulkaHlavicka, TabulkaStlpec } from '@/
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { aktivujZakazku, archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import type { PrehladZakazky as Zakazka } from '@/lib/data/typy'
+import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { FILTRE_EVIDENCIE, poctyEvidencie, textPrazdnehoVyberu, vyberZakazky, zoradZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
@@ -29,6 +30,8 @@ export type PrehladZakaziekProps = {
   aktivnaId: string | null
   /** rola smie zakladať a meniť (Admin, Rozpočtár) */
   upravy: boolean
+  /** firmy, ktoré vystavujú ponuku (kolo k9): výber v Novej zákazke, pri viacerých firmách firma v riadku zákazky */
+  firmy: readonly FirmaNaVyber[]
 }
 
 /**
@@ -38,9 +41,10 @@ export type PrehladZakaziekProps = {
  * položkami Ponuka, inak krok 1). Hľadanie (číslo, názov, klient, adresa – bez diakritiky) a výber stavu sú nad
  * tabuľkou až od 9 zákaziek; dovtedy sa ukazujú všetky (aj ukončené). S filtrom „Všetky“ = bez ukončených (tie sú vo
  * výbere „Ukončené“). Akcie riadku sú v ponuke ⋯. Archivované zákazky sú schované pod tichým „Archivované zákazky (N)“
- * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav.
+ * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav. Pri viacerých firmách (kolo k9) má tabuľka tichý stĺpec
+ * Firma (firma, ktorá ponuku vystavuje).
  */
-export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: PrehladZakaziekProps) {
+export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy }: PrehladZakaziekProps) {
   const router = useRouter()
   const id = useId()
   const karty = useMemo(() => zakazky.map((z) => kartaZakazky(z, aktivnaId)), [zakazky, aktivnaId])
@@ -65,6 +69,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [ukazArchiv, setUkazArchiv] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
+  const sFirmou = firmy.length > 1
 
   const pocty = useMemo(() => poctyEvidencie(karty), [karty])
   const odlozenyDopyt = useDeferredValue(dopyt)
@@ -183,6 +188,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
         <Tabulka nazov="Zákazky" className={sFiltrom ? 'mt-4' : 'mt-6'} data-rz="tabulka-zakaziek">
           <TabulkaHlavicka>
             <TabulkaStlpec>Zákazka</TabulkaStlpec>
+            {sFirmou && <TabulkaStlpec className="hidden md:table-cell">Firma</TabulkaStlpec>}
             <TabulkaStlpec className="hidden md:table-cell">Stav</TabulkaStlpec>
             <TabulkaStlpec cislo>
               Suma <span className="max-md:sr-only">bez DPH</span>
@@ -202,6 +208,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
                 zaneprazdnena={pracuje}
                 onHlasenie={setHlasenie}
                 onArchivuj={() => void archivuj(k.id, k.nazov)}
+                sFirmou={sFirmou}
               />
             ))}
           </tbody>
@@ -238,7 +245,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy }: Pre
         </section>
       )}
 
-      {upravy && <NovaZakazka otvoreny={zalozenie !== null} onZavri={zrusZalozenie} zdrojNaZaciatku={zalozenie ?? 'prazdna'} />}
+      {upravy && <NovaZakazka otvoreny={zalozenie !== null} onZavri={zrusZalozenie} firmy={firmy} zdrojNaZaciatku={zalozenie ?? 'prazdna'} />}
     </>
   )
 }

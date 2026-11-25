@@ -9,7 +9,7 @@ v **História zmien**. Návod pre rozpočtára je v `docs/moduly/navod.md`.
 Keď ste v Správe, sú pod položkou **Správa** v bočnom paneli jej obrazovky v troch skupinách:
 **Cenník** – Položky a ceny · Dodávatelia · Ceny a prirážky;
 **Konfigurátory** – Konfigurátory · Jednotky a miestnosti;
-**Firma** – Firma a ponuka · Používatelia · AI · História zmien.
+**Firma** – Firmy a ponuka · Používatelia · AI · História zmien.
 Správa sa otvorí rovno na prvej obrazovke, ktorú vaša rola vidí (Položky a ceny).
 
 Spoločné:
@@ -49,9 +49,23 @@ Spoločné:
 
 ### Dodávatelia
 Tabuľka: Dodávateľ (pod ním IČO), Kontakt, Rabat, Položky v cenníku a Stav (na mobile iba Dodávateľ a Položky).
-**Nový dodávateľ** otvorí panel (názov, IČO, kontakt, e-mail, telefón, web, poznámka, predvolený rabat) – uloží ho
-**Pridať dodávateľa**. Klik na riadok otvorí panel dodávateľa s jeho položkami: **Uložiť zmeny**, **Deaktivovať**
-(v novej položke sa neponúkne) a dodávateľa bez položiek **Zmazať**.
+Hľadanie nájde dodávateľa aj podľa IČO, DIČ a IČ DPH.
+**Nový dodávateľ** otvorí panel (názov, IČO, DIČ, IČ DPH, adresa, kontakt, e-mail, telefón, web, poznámka, predvolený
+rabat) – uloží ho **Pridať dodávateľa**. Klik na riadok otvorí panel dodávateľa s jeho položkami: **Uložiť zmeny**,
+**Deaktivovať** (v novej položke sa neponúkne) a dodávateľa bez položiek **Zmazať**.
+
+**Overiť vo VIES** (pri poli IČ DPH): aplikácia sa spýta registra EÚ (VIES, zadarmo) a pod poľom ukáže jeden riadok:
+- „**Platné IČ DPH** · NÁZOV, adresa · overené 24. 11. 2026“ a čin **Použiť názov a adresu** – prázdne polia Názov
+  a Adresa vyplní hneď; keď sú vyplnené inak, ukáže, čo sa prepíše, a zmení ich až **Prepísať** (**Nechať** = bez
+  zmeny). Niektoré krajiny (napr. Nemecko) názov a adresu neposkytujú – vtedy je iba „Platné IČ DPH“;
+- „**IČ DPH nie je vo VIES platné**“ – upozornenie, uložiť sa dá;
+- „**VIES práve neodpovedá, skúste to o chvíľu.**“ – služba alebo krajina je chvíľu nedostupná (to neznamená
+  neplatné, nič sa neuloží);
+- zlý tvar čísla (napr. málo číslic) – hláška hneď, do VIES sa nič neposiela.
+IČ DPH píšte s kódom krajiny (SK2012345678); medzery a malé písmená nevadia, samých 10 číslic sa berie ako slovenské.
+Výsledok sa uloží s dodávateľom (**Pridať dodávateľa** / **Uložiť zmeny**) – po otvorení je pri IČ DPH znova vidieť,
+kedy bolo overené. Zmena IČ DPH overenie zruší. Overiť sa dá najviac 10 čísel za minútu. Rozpočtár vidí DIČ, IČ DPH
+so stavom overenia a adresu iba na čítanie.
 
 ### Ceny a prirážky
 **Spoločné prirážky a DPH** (predvolená a minimálna prirážka, sadzba DPH novej zákazky), **Prirážky konfigurátorov**
@@ -127,13 +141,37 @@ Dve záložky: **Merné jednotky** a **Miestnosti**. Pridáte ich tlačidlom **N
 
 ## Firma
 
-### Firma a ponuka
-- **Údaje firmy** do PDF ponuky: **Názov firmy**, **Adresa**, **IČO**, **DIČ**, **IČ DPH**; vedľa (na úzkej obrazovke
-  pod nimi) **Logo** (PNG, JPG alebo SVG do 512 kB). Kým niečo chýba, PDF má zástupný text (napr. [NÁZOV FIRMY])
+### Firmy a ponuka
+Firma, ktorá vystavuje ponuku – jej údaje a logo sú v hlavičke a päte PDF, jej úvod, záver a platnosť v každej ponuke.
+Ponuku môžete vystavovať za viac firiem (napr. 3 – 4 firmy majiteľa).
+
+**S jednou firmou** je obrazovka rovno úpravou tejto firmy (ako doteraz) – nikde v aplikácii sa na firmu nič nepýta:
+- **Údaje firmy** do PDF ponuky: **Názov firmy**, **Adresa**, **IČO**, **DIČ**, **IČ DPH** (s **Overiť vo VIES** –
+  rovnako ako pri dodávateľovi, „Použiť názov a adresu“ vyplní Názov firmy a Adresu); vedľa (na úzkej obrazovke pod
+  nimi) **Logo** (PNG, JPG alebo SVG do 512 kB). Kým niečo chýba, PDF má zástupný text (napr. [NÁZOV FIRMY])
   a Kontrola pred odoslaním na Ponuke na to upozorní.
 - **Texty ponuky**: **Úvod** (nad položkami), **Záver** (pod súčtami), **Platnosť ponuky** v dňoch. **Stiahnuť
-  ukážkové PDF** (časť Ukážka ponuky) stiahne PDF naposledy otvorenej zákazky.
-- Už odoslané ponuky sa nezmenia – každá si pri odoslaní uložila údaje firmy, logo, texty a klienta.
+  ukážkové PDF** (časť Ukážka ponuky) stiahne PDF naposledy otvorenej zákazky **s údajmi upravovanej firmy**.
+- **Stav**: **Vytvoriť kópiu** a tichý čin **Pridať ďalšiu firmu** hore.
+
+**Ďalšia firma:**
+- **Pridať ďalšiu firmu** / **Pridať firmu** – stačí názov; nová firma prevezme úvod, záver a platnosť ponuky
+  z predvolenej firmy a otvorí sa jej úprava (údaje, IČ DPH, logo doplníte tam);
+- **Vytvoriť kópiu** – kópia so všetkým (údaje, logo, texty, overenie VIES) pod názvom „… (kópia)“; zmeníte iba to,
+  čím sa firmy líšia.
+
+**S viacerými firmami** je obrazovka zoznamom firiem (logo, názov, IČO, počet zákaziek, štítok predvolená / aktívna /
+neaktívna); klik na riadok otvorí úpravu firmy (**‹ Firmy a ponuka** späť). V úprave je časť **Stav**:
+- **Nastaviť ako predvolenú** – predvolenú firmu dostane nová zákazka (v dialógu Nová zákazka je predvybraná), zákazka
+  zo sprievodcu a import;
+- **Deaktivovať** – firma sa novým zákazkám neponúka, zákazky, ktoré ju majú, si ju nechajú (**Aktivovať** ju vráti);
+  predvolenú deaktivovať nejde;
+- **Odstrániť** – iba firmu, ktorá nevystavuje ponuku v žiadnej zákazke a nie je predvolená ani posledná (inak je
+  vysvetlené prečo – použitú stačí deaktivovať).
+
+Keď sú aspoň dve aktívne firmy, rozpočtár pri zákazke vyberá, ktorá ponuku vystavuje (`docs/moduly/navod.md`).
+Už odoslané ponuky sa nezmenia – každá si pri odoslaní uložila údaje firmy, logo, texty a klienta (zmena údajov firmy
+ani zmena firmy zákazky odoslanú verziu neovplyvní).
 
 ### Používatelia
 **Nový používateľ** → **Meno a priezvisko**, **E-mail**, **Rola** (Admin, Rozpočtár, Čitateľ). Dočasné heslo sa ukáže
@@ -152,6 +190,6 @@ obdobie **Od** / **Do** pod **Viac filtrov**; staršie záznamy cez **Staršie**
 ## Ako overiť, že zmeny platia
 
 1. **Nová zákazka** → krok 1: predvybrané sú iba konfigurátory s „Predvybraný v novej zákazke“, skrytá dlaždica chýba.
-2. Krok 3: konfigurátor má nové sekcie (záložky), ceny, obrázky a zostavy; Ponuka má predvolené texty, logo a údaje
-   firmy.
+2. Krok 3: konfigurátor má nové sekcie (záložky), ceny, obrázky a zostavy; Ponuka má texty, logo a údaje firmy,
+   ktorá ju vystavuje (predvolenej, ak ste pri zákazke inú nevybrali).
 3. **História zmien** → **Kto** = vy: každá zmena so starou a novou hodnotou.

@@ -11,11 +11,13 @@ import { Segmented } from '@/components/ui/Segmented'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
+import { ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { zoskupProblemy } from '@/lib/pohlady/zakazky'
 import { ProblemyImportu } from './ProblemyImportu'
+import { predvolenaFirmaId, VyberFirmy } from './VyberFirmy'
 
 export type ZdrojZakazky = 'vzor' | 'prazdna' | 'excel' | 'sprievodca'
 
@@ -39,6 +41,8 @@ const POPIS_ZDROJA: Record<ZdrojZakazky, string> = {
 
 export type NovaZakazkaProps = {
   otvoreny: boolean
+  /** firmy, ktoré vystavujú ponuku (server stránky Zákazky); výber sa ukáže iba pri dvoch a viac aktívnych */
+  firmy: readonly FirmaNaVyber[]
   onZavri: () => void
   /** spôsob založenia na začiatku (paleta Ctrl K: „Založiť zákazku zo vzoru“ …); iný než prázdna rozbalí „Iný spôsob“ */
   zdrojNaZaciatku?: ZdrojZakazky
@@ -49,21 +53,29 @@ export type NovaZakazkaProps = {
  * Ostatné spôsoby (zo vzoru, z Excelu, s AI sprievodcom) sú schované pod jedným tichým odkazom „Iný spôsob založenia“
  * v tom istom dialógu. Akcie a overenia sú doterajšie (`zalozZakazku`, `nahladImportu`, `zalozZakazkuZExcelu`; import
  * z Excelu má náhľad pred uložením – počet položiek, súčty z enginu a problémy importéra).
+ *
+ * Pri dvoch a viac aktívnych firmách (kolo k9) je pod klientom voľba **Ponuku vystavuje** (firma – čipy, predvybraná predvolená firma) –
+ * ide do prázdnej zákazky, zákazky zo vzoru aj z Excelu. S jednou firmou sa nepýta nič (zákazka dostane predvolenú).
+ * AI sprievodca ide vlastnou cestou a použije predvolenú firmu.
  */
-export function NovaZakazka({ otvoreny, onZavri, zdrojNaZaciatku = 'prazdna' }: NovaZakazkaProps) {
+export function NovaZakazka({ otvoreny, onZavri, firmy, zdrojNaZaciatku = 'prazdna' }: NovaZakazkaProps) {
   return (
     <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová zákazka" rz="nova-zakazka" sirka="siroky">
-      <Formular key={zdrojNaZaciatku} zdrojNaZaciatku={zdrojNaZaciatku} onZrus={onZavri} />
+      <Formular key={zdrojNaZaciatku} zdrojNaZaciatku={zdrojNaZaciatku} firmy={firmy} onZrus={onZavri} />
     </Dialog>
   )
 }
 
-function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; onZrus: () => void }) {
+function Formular({ zdrojNaZaciatku, firmy, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; firmy: readonly FirmaNaVyber[]; onZrus: () => void }) {
   const router = useRouter()
   const id = useId()
   const [zdroj, setZdroj] = useState<ZdrojZakazky>(zdrojNaZaciatku)
   const [inySposob, setInySposob] = useState(zdrojNaZaciatku !== 'prazdna')
   const [udaje, setUdaje] = useState({ nazov: '', meno: '', adresa: '' })
+  const vyberFirmy = ukazatVyberFirmy(firmy)
+  const [firmaId, setFirmaId] = useState(() => predvolenaFirmaId(firmy))
+  // bez výberu (jedna firma) sa firma neposiela – zákazka dostane predvolenú v databáze
+  const zvolenaFirma = vyberFirmy && firmaId ? firmaId : undefined
   const [subor, setSubor] = useState<File | null>(null)
   const [nahlad, setNahlad] = useState<NahladImportu | null>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -77,6 +89,7 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
     f.set('nazov', udaje.nazov)
     f.set('klientMeno', udaje.meno)
     f.set('klientAdresa', udaje.adresa)
+    if (zvolenaFirma) f.set('firmaId', zvolenaFirma)
     return f
   }
 
@@ -103,7 +116,10 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
       v =
         zdroj === 'excel'
           ? await zalozZakazkuZExcelu(formular())
-          : await zalozZakazku({ nazov: udaje.nazov, klient: { meno: udaje.meno, adresa: udaje.adresa } }, zdroj === 'vzor' ? 'vzor' : 'prazdna')
+          : await zalozZakazku(
+              { nazov: udaje.nazov, ...(zvolenaFirma ? { firmaId: zvolenaFirma } : {}), klient: { meno: udaje.meno, adresa: udaje.adresa } },
+              zdroj === 'vzor' ? 'vzor' : 'prazdna',
+            )
     } catch {
       return setHlasenie({ druh: 'chyba', text: CHYBA_ODOSLANIA })
     }
@@ -150,6 +166,7 @@ function Formular({ zdrojNaZaciatku, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; 
           />
           <Pole popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="napr. Ján Novák" />
           <Pole popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="napr. Hlavná 1, Bratislava" />
+          {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} className="md:col-span-2" />}
           {zdroj === 'excel' && (
             <label className="flex flex-col gap-1.5 text-sm font-semibold md:col-span-2">
               Súbor Excelu

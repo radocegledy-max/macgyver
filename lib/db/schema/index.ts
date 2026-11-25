@@ -5,6 +5,7 @@
  */
 export * from './enumy.ts'
 export * from './auth.ts'
+export * from './firma.ts'
 export * from './zakazka.ts'
 export * from './katalog.ts'
 export * from './konfigurator.ts'

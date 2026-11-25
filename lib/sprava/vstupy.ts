@@ -11,6 +11,7 @@ import { cislo, d, D, STO } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import { rozpoctySchema } from '@/lib/nastavenia/vstupy'
 import { naPresnost, PRAVIDLA_CISEL, terminSchema } from '@/lib/operacie'
+import { dicSchema, icDphSchema, icoSchema, viesSchema } from '@/lib/vies/vstupy'
 
 /** Prvá hláška validácie. */
 export function prvaChybaSpravy(e: z.ZodError): string {
@@ -284,10 +285,22 @@ export type VstupUlozeniaDoCennika = z.input<typeof ulozDoCennikaSchema>
 
 const poliaDodavatela = {
   nazov: z.string().trim().min(1, { error: 'Zadajte názov dodávateľa.' }).max(200, { error: 'Názov smie mať najviac 200 znakov.' }),
-  ico: z
+  ico: icoSchema,
+  /** DIČ, IČ DPH a adresa (kolo k9); `vies` = výsledok „Overiť vo VIES“ pre to isté IČ DPH */
+  dic: dicSchema,
+  icDph: icDphSchema,
+  adresa: z
     .string()
-    .transform((x) => x.replace(/[\s ]+/g, ''))
-    .refine((x) => x === '' || /^\d{6,8}$/.test(x), { error: 'IČO má 6 až 8 číslic, napríklad 12345678.' }),
+    .trim()
+    .max(500, { error: 'Adresa smie mať najviac 500 znakov.' })
+    .transform((x) =>
+      x
+        .split(/\r?\n/)
+        .map((r) => r.trim())
+        .filter(Boolean)
+        .join('\n'),
+    ),
+  vies: viesSchema.nullable(),
   kontakt: z.string().trim().max(200, { error: 'Kontakt smie mať najviac 200 znakov.' }),
   email: z
     .string()
@@ -309,6 +322,10 @@ const poliaDodavatela = {
 export const dodavatelSchema = z.strictObject({
   nazov: poliaDodavatela.nazov,
   ico: poliaDodavatela.ico.default(''),
+  dic: poliaDodavatela.dic.default(''),
+  icDph: poliaDodavatela.icDph.default(''),
+  adresa: poliaDodavatela.adresa.default(''),
+  vies: poliaDodavatela.vies.default(null),
   kontakt: poliaDodavatela.kontakt.default(''),
   email: poliaDodavatela.email.default(''),
   telefon: poliaDodavatela.telefon.default(''),
@@ -470,7 +487,7 @@ export const zmenyKonfiguratoraSchema = z
 export type VstupZmienKonfiguratora = z.input<typeof zmenyKonfiguratoraSchema>
 export type ZmenyKonfiguratora = z.output<typeof zmenyKonfiguratoraSchema>
 
-/** Pravidlá cien (Správa → Ceny a prirážky): polia v % ako vo Firma a ponuka, upozornenie na starú cenu v mesiacoch. */
+/** Pravidlá cien (Správa → Ceny a prirážky): polia v % ako v Nastaveniach rozpočtov, upozornenie na starú cenu v mesiacoch. */
 export const MAX_MESIACOV_STAREJ_CENY = 120
 
 export const pravidlaCienSchema = z

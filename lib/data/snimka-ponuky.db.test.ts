@@ -1,13 +1,13 @@
 /**
  * Vydaná ponuka je presná kópia toho, čo klient dostal (migrácia 0009): pri odoslaní sa uloží snímka hlavičky a textov
- * ponuky a logo; PDF aj náhľad uzamknutej verzie sa kreslia z nej. Po zmene údajov firmy, loga, textov ponuky
- * a klienta sa odoslaná verzia nezmení, nová verzia má nové údaje. Verzia odoslaná pred zavedením snímok berie
+ * ponuky a logo; PDF aj náhľad uzamknutej verzie sa kreslia z nej. Po zmene údajov firmy, loga, textov ponuky,
+ * klienta aj firmy zákazky (kolo k9) sa odoslaná verzia nezmení, nová verzia má nové údaje. Verzia odoslaná pred zavedením snímok berie
  * aktuálne údaje. Databáza snímku po uzamknutí nedovolí zmeniť.
  */
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { logoPonuky, nastavenia, verziaRozpoctu } from '@/lib/db/schema'
+import { firma, logoPonuky, verziaRozpoctu } from '@/lib/db/schema'
 import { nacitajPodkladyPonuky, nacitajPonukuPreKlienta } from '@/lib/klient/server'
 import { dnesVBratislave, pridajDni } from '@/lib/klient/zostav'
 import { nacitajPodkladyVerzie, nacitajPonukuVerzie } from '@/lib/pohlady/ponuka-verzie'
@@ -40,8 +40,34 @@ async function kodChyby(akcia: Promise<unknown>): Promise<string | undefined> {
   return undefined
 }
 
-async function nastav(hodnoty: Partial<typeof nastavenia.$inferInsert>) {
-  await db().update(nastavenia).set(hodnoty).where(eq(nastavenia.id, 1))
+/** Údaje predvolenej firmy (od kola k9 firma zákazky namiesto Nastavení) – mená polí ako v starých Nastaveniach. */
+async function nastav(h: {
+  firmaNazov?: string
+  firmaAdresa?: string
+  firmaIco?: string
+  firmaDic?: string
+  firmaIcDph?: string
+  firmaLogo?: Buffer | null
+  firmaLogoTyp?: string | null
+  ponukaUvod?: string
+  ponukaZaver?: string
+  ponukaPlatnostDni?: number
+}) {
+  await db()
+    .update(firma)
+    .set({
+      nazov: h.firmaNazov,
+      adresa: h.firmaAdresa,
+      ico: h.firmaIco,
+      dic: h.firmaDic,
+      icDph: h.firmaIcDph,
+      logo: h.firmaLogo,
+      logoTyp: h.firmaLogoTyp,
+      ponukaUvod: h.ponukaUvod,
+      ponukaZaver: h.ponukaZaver,
+      ponukaPlatnostDni: h.ponukaPlatnostDni,
+    })
+    .where(eq(firma.predvolena, true))
 }
 
 beforeAll(async () => {
@@ -61,7 +87,7 @@ afterAll(async () => {
 /** Prázdna zákazka s klientom (aktívna), jej verzia 1 odoslaná. */
 async function odoslanaZakazka(nazov: string) {
   const z = await db().transaction((tx) =>
-    zalozPrazdnuZakazkuDb(tx, { nazov, klient: { meno: 'Ján Pôvodný', adresa: 'Stará 1, Trnava' } }, pouzivatelia.rozpoctar.id),
+    zalozPrazdnuZakazkuDb(tx, { nazov, klient: { meno: 'Ján Pôvodný', adresa: 'Stará 1, Trnava', ico: '33333333', icDph: 'SK2020333333' } }, pouzivatelia.rozpoctar.id),
   )
   aktivuj(z.zakazkaId)
   await db().transaction((tx) => odosliVerziuDb(tx, z.verziaId, pouzivatelia.rozpoctar.id))
@@ -72,7 +98,7 @@ async function odoslanaZakazka(nazov: string) {
 async function zmenVsetko(zakazkaId: string) {
   await nastav({ ...FIRMA_B, firmaLogo: LOGO_B, firmaLogoTyp: 'image/png', ponukaUvod: 'Úvod nový', ponukaZaver: 'Záver nový', ponukaPlatnostDni: 45 })
   await db().transaction((tx) =>
-    upravZakazkuDb(tx, zakazkaId, { nazov: 'Premenovaná zákazka', klient: { meno: 'Eva Nová', adresa: 'Nová 3, Žilina' } }, pouzivatelia.rozpoctar.id),
+    upravZakazkuDb(tx, zakazkaId, { nazov: 'Premenovaná zákazka', klient: { meno: 'Eva Nová', adresa: 'Nová 3, Žilina', ico: '44444444', icDph: '' } }, pouzivatelia.rozpoctar.id),
   )
 }
 
@@ -80,6 +106,7 @@ const HLAVICKA_A = {
   firma: { nazov: FIRMA_A.firmaNazov, adresa: FIRMA_A.firmaAdresa, ico: FIRMA_A.firmaIco, dic: FIRMA_A.firmaDic, icDph: FIRMA_A.firmaIcDph, logo: { typ: 'image/png', base64: LOGO_A.toString('base64') } },
   klient: 'Ján Pôvodný',
   adresa: 'Stará 1, Trnava',
+  odberatel: { ico: '33333333', dic: '', icDph: 'SK2020333333' },
   platnostDni: 14,
 }
 
@@ -93,11 +120,12 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
       zakazka: 'Snímka – uloženie',
       klient: 'Ján Pôvodný',
       adresa: 'Stará 1, Trnava',
+      odberatel: { ico: '33333333', dic: '', icDph: 'SK2020333333' },
       platnostDni: 14,
       texty: { uvod: 'Úvod pôvodný', zaver: 'Záver pôvodný' },
     })
     // strážca: snímka nemá kam uložiť nič interné (nákup, prirážku, dodávateľa, interné poznámky, e-mail, telefón)
-    expect(Object.keys(v?.snimkaPonuky ?? {}).sort()).toEqual(['adresa', 'firma', 'format', 'klient', 'platnostDni', 'texty', 'zakazka'])
+    expect(Object.keys(v?.snimkaPonuky ?? {}).sort()).toEqual(['adresa', 'firma', 'format', 'klient', 'odberatel', 'platnostDni', 'texty', 'zakazka'])
     expect(JSON.stringify(v?.snimkaPonuky)).not.toMatch(/nakup|prirazk|zisk|marz|dodavatel|poznamk|email|telefon/i)
     expect(v?.snimkaLogoId).toBe(idLoga('image/png', LOGO_A))
     const loga = await db().select().from(logoPonuky).where(eq(logoPonuky.id, v?.snimkaLogoId as string))
@@ -140,6 +168,7 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
       firma: { nazov: FIRMA_B.firmaNazov, adresa: FIRMA_B.firmaAdresa, ico: FIRMA_B.firmaIco, logo: { typ: 'image/png', base64: LOGO_B.toString('base64') } },
       klient: 'Eva Nová',
       adresa: 'Nová 3, Žilina',
+      odberatel: { ico: '44444444', dic: '', icDph: '' },
       zakazka: 'Premenovaná zákazka',
       platnostDni: 45,
       verzia: 2,
@@ -149,7 +178,26 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
     expect((await nacitajPodkladyVerzie(z.verziaId))?.hlavicka).toMatchObject(HLAVICKA_A)
   })
 
-  it('logo odstránené z Nastavení: odoslaná ponuka má logo ďalej; odoslaná bez loga ostane bez loga', async () => {
+  it('zmena firmy zákazky po odoslaní: odoslaná verzia ostane na snímke, nová verzia má novú firmu', async () => {
+    const z = await odoslanaZakazka('Snímka – iná firma')
+    const pred = await nacitajPonukuVerzie(z.verziaId)
+    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', ico: '55555555', ponukaUvod: 'Úvod druhej', poradie: 1 }).returning()
+    await db().transaction((tx) => upravZakazkuDb(tx, z.zakazkaId, { firmaId: druha!.id }, pouzivatelia.rozpoctar.id))
+    expect((await nacitajPonukuVerzie(z.verziaId))?.ponuka).toEqual(pred?.ponuka)
+    await db().transaction((tx) => novaVerziaDb(tx, z.zakazkaId, null))
+    aktivuj(z.zakazkaId)
+    const nova = await nacitajPodkladyPonuky()
+    expect(nova?.hlavicka.firma).toMatchObject({ nazov: 'Druhá firma s. r. o.', ico: '55555555', adresa: '[ADRESA FIRMY]', logo: null })
+    expect(nova?.texty).toEqual({ uvod: 'Úvod druhej', zaver: '' })
+    // pri odoslaní ide do snímky firma zákazky (druhá), nie predvolená
+    await db().transaction(async (tx) => odosliVerziuDb(tx, (await novaVerziaDb(tx, z.zakazkaId, null)).id, null))
+    const [posledna] = await db().select({ s: verziaRozpoctu.snimkaPonuky }).from(verziaRozpoctu).where(eq(verziaRozpoctu.zakazkaId, z.zakazkaId)).orderBy(sql`cislo desc`).limit(1)
+    expect(posledna?.s?.firma.nazov).toBe('Druhá firma s. r. o.')
+    await db().execute(sql`update zakazka set firma_id = predvolena_firma_id() where firma_id = ${druha!.id}`)
+    await db().delete(firma).where(eq(firma.id, druha!.id))
+  })
+
+  it('logo odstránené z firmy: odoslaná ponuka má logo ďalej; odoslaná bez loga ostane bez loga', async () => {
     const s = await odoslanaZakazka('Snímka – logo')
     await nastav({ firmaLogo: null, firmaLogoTyp: null })
     expect((await nacitajPodkladyVerzie(s.verziaId))?.hlavicka.firma.logo).toEqual({ typ: 'image/png', base64: LOGO_A.toString('base64') })
@@ -197,6 +245,8 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
       zakazka: '',
       klient: '',
       adresa: '',
+      // snímka pred kolom k9 IČO / DIČ / IČ DPH klienta nemá
+      odberatel: { ico: '', dic: '', icDph: '' },
       platnostDni: 30,
       texty: { uvod: '', zaver: '' },
     })

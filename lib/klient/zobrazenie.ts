@@ -82,3 +82,14 @@ export const DOLOZKA_PRENESENIA =
 
 /** Začiatok interného upozornenia v náhľade (Main:634). */
 export const UPOZORNENIE_NAHLADU = 'Interné upozornenie, v PDF nebude: '
+
+/**
+ * Firemné údaje odberateľa pod jeho menom a adresou (kolo k9) – v náhľade aj v PDF každý údaj na vlastnom riadku bez
+ * oddeľovača: „IČO 12345678“, „DIČ 2020000006“, „IČ DPH SK2020000006“ (stĺpec odberateľa je úzky – „IČO … · DIČ …“
+ * by sa zalomil a „·“ by ostal visieť na konci riadku). Prázdne údaje sa vynechajú (fyzická osoba = žiadny riadok,
+ * bez zástupných textov). Popis a číslo sú spojené pevnou medzerou. Blok Dodávateľ má svoj tvar („IČO … · DIČ …“).
+ */
+export function riadkyOdberatela(o: { ico: string; dic: string; icDph: string }): string[] {
+  const udaj = (popis: string, hodnota: string) => hodnota.trim() && `${popis.replace(/ /g, NB)}${NB}${hodnota.trim()}`
+  return [udaj('IČO', o.ico), udaj('DIČ', o.dic), udaj('IČ DPH', o.icDph)].filter((r): r is string => Boolean(r))
+}

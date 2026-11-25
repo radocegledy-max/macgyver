@@ -8,7 +8,8 @@
 import { eq, sql } from 'drizzle-orm'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
-import { auditLog, pouzivatel, zakazka, zakazkaKlient } from '@/lib/db/schema'
+import { auditLog, firma, pouzivatel, zakazka, zakazkaKlient } from '@/lib/db/schema'
+import { nazovFirmy } from '@/lib/firmy/vstupy'
 import type { ZdrojZmeny } from '@/lib/db/typy'
 import { jeUuid } from './jadro/prevod'
 import { posledneZmeny } from './jadro/zakazky'
@@ -114,9 +115,10 @@ export async function detailZakazky(zakazkaId: string, moznosti: { zmien?: numbe
   await vyzadujPouzivatela()
   if (!jeUuid(zakazkaId)) return null
   const [riadok] = await db()
-    .select({ zakazka, klient: zakazkaKlient, zmenilMeno: pouzivatel.name })
+    .select({ zakazka, klient: zakazkaKlient, zmenilMeno: pouzivatel.name, firmaNazov: firma.nazov })
     .from(zakazka)
     .leftJoin(zakazkaKlient, eq(zakazkaKlient.zakazkaId, zakazka.id))
+    .leftJoin(firma, eq(firma.id, zakazka.firmaId))
     .leftJoin(pouzivatel, eq(pouzivatel.id, zakazka.zmenilId))
     .where(eq(zakazka.id, zakazkaId))
   if (!riadok) return null
@@ -141,7 +143,12 @@ export async function detailZakazky(zakazkaId: string, moznosti: { zmien?: numbe
         adresa: klient?.adresa || null,
         email: klient?.email || null,
         telefon: klient?.telefon || null,
+        ico: klient?.ico || null,
+        dic: klient?.dic || null,
+        icDph: klient?.icDph || null,
+        vies: klient?.vies ?? null,
       },
+      firma: { id: z.firmaId, nazov: nazovFirmy({ nazov: riadok.firmaNazov ?? '' }) },
       verzia: posledna ? { id: posledna.id, cislo: posledna.cislo, stav: posledna.stav, uzamknuta: posledna.uzamknuta !== null } : null,
       pocetVerzii: verzie.length,
       sumy: posledna?.sumy ?? null,

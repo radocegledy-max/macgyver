@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, index, integer, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { pouzivatel } from './auth.ts'
 import { stavZakazky } from './enumy.ts'
+import { firma, type ViesJson } from './firma.ts'
 import { casovaPeciatka, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 
 /**
@@ -22,6 +23,14 @@ export const zakazka = pgTable(
     stav: stavZakazky('stav').notNull().default('rozpracovane'),
     /** Zodpovedný rozpočtár. */
     zodpovednyId: text('zodpovedny_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
+    /**
+     * Firma, ktorá ponuku vystavuje (migrácia 0014). Vkladanie bez nej dostane predvolenú firmu (`predvolena_firma_id()`
+     * v DB – sprievodca, import, vzor, testy); použitá firma sa nedá zmazať. Odoslaná verzia má firmu v snímke.
+     */
+    firmaId: uuid('firma_id')
+      .notNull()
+      .default(sql`predvolena_firma_id()`)
+      .references(() => firma.id, { onDelete: 'restrict' }),
     /** AI pre túto zákazku (admin ju vie vypnúť aj globálne v Nastaveniach). */
     aiPovolene: boolean('ai_povolene').notNull().default(true),
     /** Archivovaná zákazka sa nezobrazuje v prehľade; `null` = aktívna. */
@@ -37,13 +46,15 @@ export const zakazka = pgTable(
     check('zakazka_cislo', sql`${t.cislo} ~ '^[0-9]{4}-[0-9]{3,}$'`),
     index('zakazka_stav_idx').on(t.stav),
     index('zakazka_zodpovedny_idx').on(t.zodpovednyId),
+    index('zakazka_firma_idx').on(t.firmaId),
     index('zakazka_aktivne_idx').on(t.zmenene).where(sql`${t.archivovanaKedy} is null`),
   ],
 )
 
 /**
  * Klient zákazky – osobné údaje (1 : 1 so zákazkou). **Nikdy sa neposielajú AI**
- * a nepatria do logov. Prázdny reťazec = nevyplnené.
+ * a nepatria do logov. Prázdny reťazec = nevyplnené. IČO, DIČ a IČ DPH (migrácia 0014) má iba firemný odberateľ;
+ * `vies` = posledné overenie IČ DPH (zmena IČ DPH ho zruší).
  */
 export const zakazkaKlient = pgTable('zakazka_klient', {
   zakazkaId: uuid('zakazka_id')
@@ -54,6 +65,10 @@ export const zakazkaKlient = pgTable('zakazka_klient', {
   email: textPrazdny('email'),
   telefon: textPrazdny('telefon'),
   poznamka: textPrazdny('poznamka'),
+  ico: textPrazdny('ico'),
+  dic: textPrazdny('dic'),
+  icDph: textPrazdny('ic_dph'),
+  vies: jsonb('vies').$type<ViesJson>(),
   ...sledovanieZmienBezOdkazu(),
   zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
 })

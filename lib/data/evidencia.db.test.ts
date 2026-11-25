@@ -74,7 +74,8 @@ describe('detail zákazky', () => {
     if (!z.ok) throw new Error(z.sprava)
     const id = z.zakazkaId
     let d = await detailZakazky(id)
-    expect(d?.zakazka.klient).toEqual({ meno: 'Ján Novák', adresa: 'Hlavná 1', email: null, telefon: null })
+    expect(d?.zakazka.klient).toEqual({ meno: 'Ján Novák', adresa: 'Hlavná 1', email: null, telefon: null, ico: null, dic: null, icDph: null, vies: null })
+    expect(d?.zakazka.firma).toEqual({ id: expect.any(String), nazov: 'Firma bez názvu' })
     expect(d?.zakazka.zmenene.kto).toBe('Test rozpoctar')
 
     expect((await upravZakazku(id, { stav: 'schvalene' }, d?.zakazka.verziaRiadku)).ok).toBe(true)

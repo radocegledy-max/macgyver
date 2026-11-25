@@ -1,9 +1,9 @@
 /**
- * Nastavenia (server actions nad testovacou DB): iba Admin, validácia, súbežná úprava, AuditLog bez obsahu loga,
- * logo (PNG, SVG → PNG v Chromiu, typ, veľkosť), údaje firmy v podkladoch PDF, minimálna prirážka → upozornenie enginu
+ * Nastavenia (server actions nad testovacou DB): iba Admin, validácia, súbežná úprava (údaje firmy, logo a texty ponuky
+ * sú od kola k9 pri firmách – lib/data/firmy.db.test.ts), minimálna prirážka → upozornenie enginu
  * (server aj obchod), limity a vypínač AI čítané z Nastavení, prehľad spotreby.
  */
-import { and, eq, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nastavTransport } from '@/lib/ai/klient'
 import { vytvorMock } from '@/lib/ai/mock'
@@ -14,15 +14,12 @@ import { db, zatvorDb } from '@/lib/db/klient'
 import { aiSpotreba, auditLog, nastavenia } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { zatvorPrehliadac } from '@/lib/export/pdf/prehliadac'
-import { nacitajPodkladyPonuky } from '@/lib/klient/server'
-import { HLASKY_LOGA } from '@/lib/nastavenia/logo'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 import { ulozPravidlaCien } from '@/lib/sprava/akcie'
 import { vytvorObchod } from '@/lib/store'
 import { citajSubor } from '@/lib/testy/data'
-import { citajAudit } from './jadro/audit'
 import { SUBOR_VZORU, seedVzorovejZakazky } from './jadro/seed'
-import { nahrajLogoFirmy, odstranLogoFirmy, udajeNastaveni, ulozNastaveniaAi, ulozUdajeFirmy } from './nastavenia'
+import { udajeNastaveni, ulozNastaveniaAi } from './nastavenia'
 import { nacitajAktivnyRozpocet } from './rozpocet'
 import { ok } from './sprava/testy'
 import { cookiesAplikacie, prihlasenyAko } from './testy/poziadavka'
@@ -34,20 +31,9 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= '/srv/macguyver/browsers'
 const pouzivatelia = {} as Record<'admin' | 'rozpoctar' | 'citatel', TestovaciPouzivatel & { cookie: string }>
 const ako = (rola: keyof typeof pouzivatelia) => prihlasenyAko(pouzivatelia[rola].cookie)
 
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
-const FIRMA = { nazov: 'MacGuyver s. r. o.', adresa: 'Hlavná 1\n811 01 Bratislava', ico: '12345678', dic: '2020123456', icDph: 'SK2020123456' }
-const PRAZDNA_FIRMA = { nazov: '', adresa: '', ico: '', dic: '', icDph: '' }
-
 async function verzia(): Promise<number> {
   const [n] = await db().select({ v: nastavenia.verziaRiadku }).from(nastavenia).where(eq(nastavenia.id, 1))
   return n?.v ?? 0
-}
-
-function formular(subor: Blob | null, v: number, nazov = 'logo.png'): FormData {
-  const f = new FormData()
-  if (subor) f.set('logo', new File([subor], nazov))
-  f.set('verzia', String(v))
-  return f
 }
 
 async function predvolene() {
@@ -104,100 +90,13 @@ describe('oprávnenie', () => {
       ako(rola)
       const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
       expect(await udajeNastaveni()).toEqual(pristup)
-      expect(await ulozUdajeFirmy(FIRMA, v)).toEqual(pristup)
-      expect(await nahrajLogoFirmy(formular(new Blob([PNG]), v))).toEqual(pristup)
-      expect(await odstranLogoFirmy(v)).toEqual(pristup)
+      // údaje firmy, logo a texty ponuky sú od kola k9 pri firmách (lib/data/firmy.db.test.ts)
       // sadzba DPH a prirážky sa ukladajú v Správe → Ceny a prirážky (bývalé „Nastavenia rozpočtov“)
       expect(await ulozPravidlaCien({ sadzbaDph: '20', predvolenaPrirazka: '20', minimalnaPrirazka: '10' }, v)).toEqual(pristup)
       expect(await ulozNastaveniaAi({ zapnute: false, limitTokenov: '', limitNakladovUsd: '' }, v)).toEqual(pristup)
     }
     expect(await verzia()).toBe(v)
     expect(await db().select().from(auditLog).where(eq(auditLog.entita, 'nastavenia'))).toEqual([])
-  })
-})
-
-describe('údaje firmy', () => {
-  it('uloží, zapíše audit (kto, staré → nové) a PDF ich dostane namiesto zástupných textov', async () => {
-    const pred = await nacitajPodkladyPonuky()
-    expect(pred?.hlavicka.firma.ico).toBe('[IČO]')
-
-    const v = await ulozUdajeFirmy({ ...FIRMA, ico: '12 345 678', icDph: 'sk2020123456' }, await verzia())
-    if (!v.ok) throw new Error(v.sprava)
-    expect(v.nastavenia.firma).toEqual(FIRMA)
-    expect(v.nastavenia.zmenene.kto).toBe('Test admin')
-
-    const firma = (await nacitajPodkladyPonuky())?.hlavicka.firma
-    expect(firma).toMatchObject({ nazov: FIRMA.nazov, ico: FIRMA.ico, dic: FIRMA.dic, icDph: FIRMA.icDph })
-
-    // jsonb čítané ako text (Drizzle by reťazec čísla „12345678“ prečítal ako číslo)
-    const audit = await citajAudit(db(), and(eq(auditLog.entita, 'nastavenia'), eq(auditLog.operacia, 'nastavenia.firma')))
-    expect(audit.map((a) => [a.pole, a.stara, a.nova, a.kto?.id, a.zdroj]).sort()).toEqual(
-      [
-        ['firmaAdresa', '', FIRMA.adresa, pouzivatelia.admin.id, 'rucne'],
-        ['firmaDic', '', FIRMA.dic, pouzivatelia.admin.id, 'rucne'],
-        ['firmaIcDph', '', FIRMA.icDph, pouzivatelia.admin.id, 'rucne'],
-        ['firmaIco', '', FIRMA.ico, pouzivatelia.admin.id, 'rucne'],
-        ['firmaNazov', '', FIRMA.nazov, pouzivatelia.admin.id, 'rucne'],
-      ].sort(),
-    )
-    // rovnaké údaje znova = žiadna zmena ani audit
-    const znova = await ulozUdajeFirmy(FIRMA, await verzia())
-    expect(znova.ok).toBe(true)
-    expect(await db().select().from(auditLog).where(eq(auditLog.operacia, 'nastavenia.firma'))).toHaveLength(5)
-  })
-
-  it('neplatné údaje: slovenská hláška, nič sa neuloží', async () => {
-    expect(await ulozUdajeFirmy({ ...PRAZDNA_FIRMA, dic: '12' }, await verzia())).toEqual({
-      ok: false,
-      dovod: 'neplatne',
-      sprava: 'DIČ má 10 číslic, napríklad 2012345678.',
-    })
-    expect(await ulozUdajeFirmy(PRAZDNA_FIRMA, 0)).toMatchObject({ ok: false, dovod: 'neplatne' })
-  })
-
-  it('súbežná úprava: stará verzia nastavení → konflikt s menom toho, kto ich zmenil', async () => {
-    const stara = await verzia()
-    expect((await ulozUdajeFirmy({ ...PRAZDNA_FIRMA, nazov: 'Prvá' }, stara)).ok).toBe(true)
-    const v = await ulozUdajeFirmy({ ...PRAZDNA_FIRMA, nazov: 'Druhá' }, stara)
-    expect(v).toMatchObject({ ok: false, dovod: 'konflikt', sprava: expect.stringMatching(/^Nastavenia medzitým zmenil Test admin \(.+\)\. Načítajte stránku znova\.$/) })
-    const [n] = await db().select({ nazov: nastavenia.firmaNazov }).from(nastavenia)
-    expect(n?.nazov).toBe('Prvá')
-  })
-})
-
-describe('logo', { timeout: 60_000 }, () => {
-  it('PNG: uloží, audit iba typ, veľkosť a odtlačok (nie obrázok); PDF dostane logo; odstránenie vráti [LOGO FIRMY]', async () => {
-    const v = await nahrajLogoFirmy(formular(new Blob([PNG]), await verzia()))
-    if (!v.ok) throw new Error(v.sprava)
-    expect(v.nastavenia.logo).toEqual({ typ: 'image/png', base64: PNG.toString('base64'), bajtov: PNG.byteLength })
-    expect((await nacitajPodkladyPonuky())?.hlavicka.firma.logo).toEqual({ typ: 'image/png', base64: PNG.toString('base64') })
-
-    const [a] = await db().select().from(auditLog).where(eq(auditLog.operacia, 'nastavenia.logo'))
-    expect(a?.pole).toBe('firmaLogo')
-    expect(a?.staraHodnota).toBeNull()
-    expect(a?.novaHodnota).toEqual({ typ: 'image/png', bajtov: PNG.byteLength, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) })
-
-    const o = await odstranLogoFirmy(await verzia())
-    expect(o.ok && o.nastavenia.logo).toBeNull()
-    expect((await nacitajPodkladyPonuky())?.hlavicka.firma.logo).toBeNull()
-  })
-
-  it('SVG sa uloží ako PNG (bez skriptu)', async () => {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><script>alert(1)</script><rect width="40" height="20" fill="red"/></svg>'
-    const v = await nahrajLogoFirmy(formular(new Blob([svg]), await verzia(), 'logo.svg'))
-    if (!v.ok) throw new Error(v.sprava)
-    expect(v.nastavenia.logo?.typ).toBe('image/png')
-    const data = Buffer.from(v.nastavenia.logo?.base64 ?? '', 'base64')
-    expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([800, 400])
-    expect(data.toString('latin1')).not.toContain('script')
-  })
-
-  it('zlý typ, príliš veľký súbor, chýbajúci súbor – hláška a nič sa neuloží', async () => {
-    const v = await verzia()
-    expect(await nahrajLogoFirmy(formular(new Blob(['GIF89a']), v, 'logo.gif'))).toEqual({ ok: false, dovod: 'neplatne', sprava: HLASKY_LOGA.typ })
-    expect(await nahrajLogoFirmy(formular(new Blob([new Uint8Array(600 * 1024)]), v))).toEqual({ ok: false, dovod: 'neplatne', sprava: HLASKY_LOGA.velke })
-    expect(await nahrajLogoFirmy(formular(null, v))).toEqual({ ok: false, dovod: 'neplatne', sprava: HLASKY_LOGA.prazdne })
-    expect(await verzia()).toBe(v)
   })
 })
 

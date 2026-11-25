@@ -1,6 +1,7 @@
 /**
- * Dodávatelia, číselníky (merné jednotky, šablóny sekcií a miestností), nastavenia konfigurátorov, texty ponuky
- * a história zmien cez server actions nad testovacou databázou – vrátane oprávnení (Admin / Rozpočtár / Čitateľ).
+ * Dodávatelia, číselníky (merné jednotky, šablóny sekcií a miestností), nastavenia konfigurátorov a história zmien
+ * cez server actions nad testovacou databázou – vrátane oprávnení (Admin / Rozpočtár / Čitateľ). Texty ponuky sú od
+ * kola k9 pri firmách (lib/data/firmy.db.test.ts).
  */
 import { and, asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,8 +13,6 @@ import {
   historiaZmien,
   nastavAktivnehoDodavatela,
   nastaveniaKonfiguratorov,
-  textyPonuky,
-  ulozTextyPonuky,
   upravDodavatela,
   upravMernuJednotku,
   upravNastavenieKonfiguratora,
@@ -35,7 +34,6 @@ import {
   zoznamSablonSekcii,
 } from '@/lib/sprava/akcie'
 import { sablonaNovejZakazkyDb } from '../jadro/zakazky'
-import { udajeNastaveni } from '../nastavenia'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -210,20 +208,6 @@ describe('konfigurátory a texty ponuky', () => {
     ako('rozpoctar')
     expect(await nastaveniaKonfiguratorov()).toEqual(PRISTUP)
     expect(await upravNastavenieKonfiguratora('okna', { skryty: false })).toEqual(ZAPIS)
-  })
-
-  it('texty ponuky: predvolená platnosť 30 dní, uloženie s verziou nastavení, validácia, čítanie pre každého', async () => {
-    const t = ok(await textyPonuky()).texty
-    expect(t).toMatchObject({ uvod: '', zaver: '', platnostDni: 30 })
-    const u = ok(await ulozTextyPonuky({ uvod: ' Dobrý deň,\r\nposielame ponuku. ', zaver: 'S pozdravom', platnostDni: 14 }, t.verziaRiadku)).texty
-    expect(u).toMatchObject({ uvod: 'Dobrý deň,\nposielame ponuku.', zaver: 'S pozdravom', platnostDni: 14, verziaRiadku: t.verziaRiadku + 1 })
-    expect(await ulozTextyPonuky({ uvod: '', zaver: '', platnostDni: 30 }, t.verziaRiadku)).toMatchObject({ ok: false, dovod: 'konflikt' })
-    expect(await ulozTextyPonuky({ uvod: '', zaver: '', platnostDni: 0 }, u.verziaRiadku)).toMatchObject({ ok: false, sprava: 'Platnosť ponuky je 1 až 365 dní.' })
-    // verzia riadku je spoločná s ostatnými Nastaveniami
-    expect(ok(await udajeNastaveni()).nastavenia.verziaRiadku).toBe(u.verziaRiadku)
-    ako('citatel')
-    expect(ok(await textyPonuky()).texty.platnostDni).toBe(14)
-    expect(await ulozTextyPonuky({ uvod: '', zaver: '', platnostDni: 30 }, u.verziaRiadku)).toEqual(ZAPIS)
   })
 })
 

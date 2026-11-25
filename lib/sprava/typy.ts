@@ -3,6 +3,7 @@
  * Bez serverových závislostí – importuje ich UI aj server. Čísla sú desatinné reťazce (`Cislo`), dátumy `YYYY-MM-DD`,
  * časy ISO 8601. Prehľad funkcií je v docs/sprava-rozhranie.md.
  */
+import type { ViesJson } from '@/lib/vies/typy'
 import type { CenaCennika, PoctyFiltrov, PolozkaCennikaZaklad, RezimCennika, ZakladCeny } from '@/lib/cennik'
 import type { ObrazokCennika, ObrazokPolozky } from '@/lib/cennik/obrazok'
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
@@ -239,6 +240,11 @@ export type Dodavatel = {
   id: string
   nazov: string
   ico: string
+  /** DIČ, IČ DPH, adresa a posledné overenie IČ DPH vo VIES (kolo k9; null = neoverené) */
+  dic: string
+  icDph: string
+  adresa: string
+  vies: ViesJson | null
   kontakt: string
   email: string
   telefon: string
@@ -370,7 +376,7 @@ export type PravidlaCien = {
   minimalnaPrirazka: Cislo | null
   /** upozornenie na starú cenu po N mesiacoch; null = vypnuté */
   staraCenaMesiacov: number | null
-  /** verzia riadku nastavení (spoločná s Firma a ponuka) */
+  /** verzia riadku nastavení (spoločná so Správou → AI) */
   verziaRiadku: number
   zmenene: Zmenene
 }
@@ -388,8 +394,6 @@ export type CenyAPrirazky = {
   /** dnešok v Europe/Bratislava */
   dnes: string
 }
-
-export type TextyPonuky = { uvod: string; zaver: string; platnostDni: number; verziaRiadku: number }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Zostavy konfigurátorov

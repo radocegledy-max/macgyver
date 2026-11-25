@@ -7,7 +7,8 @@ import { Dialog } from '@/components/ui/Dialog'
 import { NumberInput } from '@/components/ui/NumberInput'
 import { TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
 import { cx } from '@/components/ui/cx'
-import { UpravaZakazky } from '@/components/zakazky/UpravaZakazky'
+import { UpravaZakazky, type FokusUpravy } from '@/components/zakazky/UpravaZakazky'
+import { ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { eur, pct, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { textDatumu } from '@/lib/klient/zobrazenie'
 import { oznacenieKonfiguratora, POZNAMKA_PRENESENIA, sadzbaVPoli, zmenaPrenesenia, zmenaSadzby } from '@/lib/pohlady/ponuka'
@@ -165,12 +166,13 @@ export type HlavickaPonukyNaUpravu = {
 /**
  * Údaje klienta a platnosť ponuky („Upraviť“ v hlavičke Ponuky; „Doplniť“ v kontrole pred odoslaním s focusom na
  * chýbajúce pole): doterajšia úprava zákazky (názov, klient, adresa, kontakty, AI pre Admina) a pod ňou dátum
- * vystavenia a platnosť (platnosť sa nastavuje v Správe · Firma a ponuka). Pri odoslanej verzii veta, že sa zmena
+ * vystavenia a platnosť (platnosť sa nastavuje pri firme v Správe · Firmy a ponuka). Pri odoslanej verzii veta, že sa zmena
  * prejaví až v novej verzii.
  */
 export function DialogKlienta({
   karta,
   admin,
+  firmy,
   fokus,
   hlavicka,
   verzia,
@@ -178,14 +180,17 @@ export function DialogKlienta({
 }: {
   karta: KartaZakazky
   admin: boolean
-  fokus: 'nazov' | 'meno' | 'adresa'
+  /** firmy, ktoré vystavujú ponuku – pri viacerých výber firmy zákazky */
+  firmy?: readonly FirmaNaVyber[]
+  fokus: FokusUpravy
   hlavicka: HlavickaPonukyNaUpravu
   verzia: { cislo: number; uzamknuta: boolean; zoSnimky: boolean }
   onHotovo: (sprava: string | null) => void
 }) {
+  const sFirmou = firmy !== undefined && ukazatVyberFirmy(firmy, karta.firma.id)
   const poznamka = verzia.uzamknuta
     ? verzia.zoSnimky
-      ? `Odoslaná verzia ${verzia.cislo} sa nezmení – nové údaje klienta budú až v novej verzii ponuky.`
+      ? `Odoslaná verzia ${verzia.cislo} sa nezmení – nové údaje klienta${sFirmou ? ' a firma' : ''} budú až v novej verzii ponuky.`
       : `Verzia ${verzia.cislo} je odoslaná pred ukladaním hlavičky – ukazuje aktuálne údaje klienta.`
     : undefined
   return (
@@ -193,13 +198,14 @@ export function DialogKlienta({
       <UpravaZakazky
         karta={karta}
         admin={admin}
+        firmy={firmy}
         fokus={fokus}
         poznamka={poznamka}
         onHotovo={onHotovo}
         doplnok={
           <p data-rz="platnost-ponuky" className="mt-4 rounded-xl bg-pas px-3.5 py-3 text-[13px] font-medium text-ink-2 ramik">
             Ponuka z <span className="num">{textDatumu(hlavicka.datum)}</span> platí do <span className="num">{textDatumu(hlavicka.platnostDo)}</span> (
-            {hlavicka.platnostDni} dní). Platnosť sa nastavuje v Správe – Firma a ponuka.
+            {hlavicka.platnostDni} dní). Platnosť sa nastavuje pri firme v Správe – Firmy a ponuka.
           </p>
         }
       />

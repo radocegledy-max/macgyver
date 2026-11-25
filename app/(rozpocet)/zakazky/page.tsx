@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Stranka } from '@/components/ram/Stranka'
 import { PrehladZakaziek } from '@/components/zakazky/PrehladZakaziek'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { firmyNaVyber } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { zoznamZakaziek } from '@/lib/data/zakazky'
 
@@ -10,19 +11,21 @@ export const metadata: Metadata = { title: 'Zákazky' }
 /**
  * Zákazky – domov po prihlásení (Koncept 3 §4.1). Funguje aj bez aktívnej zákazky (prázdna databáza) – nepotrebuje
  * obchod rozpočtu. Zákazky, archivované zákazky a právo meniť načíta server; hľadanie a výber stavu bežia
- * v prehliadači. Údaje zákazky sú na `/zakazky/[id]`.
+ * v prehliadači. Údaje zákazky sú na `/zakazky/[id]`. Firmy, ktoré vystavujú ponuku (výber v Novej zákazke, firma
+ * v riadku zákazky), dodá server spolu so zákazkami – dialóg ich po otvorení nenačítava.
  */
 export default async function ZakazkyStranka() {
   const pouzivatel = await vyzadujPouzivatela()
-  const [zakazky, archivovane, aktivny, upravy] = await Promise.all([
+  const [zakazky, archivovane, aktivny, upravy, firmy] = await Promise.all([
     zoznamZakaziek(),
     zoznamZakaziek({ archivovane: true }),
     nacitajAktivnyRozpocetAkJe(),
     smieUpravovat(pouzivatel),
+    firmyNaVyber(),
   ])
   return (
     <Stranka>
-      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} />
+      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} firmy={firmy.ok ? firmy.firmy : []} />
     </Stranka>
   )
 }

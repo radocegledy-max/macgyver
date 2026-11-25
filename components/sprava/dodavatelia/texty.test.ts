@@ -14,9 +14,14 @@ import {
 
 const NB = ' '
 
-const dodavatel = (nazov: string, ine: Partial<{ ico: string; kontakt: string; email: string; telefon: string; web: string; aktivny: boolean }> = {}) => ({
+const dodavatel = (
+  nazov: string,
+  ine: Partial<{ ico: string; dic: string; icDph: string; kontakt: string; email: string; telefon: string; web: string; aktivny: boolean }> = {},
+) => ({
   nazov,
   ico: '',
+  dic: '',
+  icDph: '',
   kontakt: '',
   email: '',
   telefon: '',
@@ -52,7 +57,7 @@ describe('hľadanie a výber stavu', () => {
   const zoznam = [
     dodavatel('SIKO', { ico: '12345678', web: 'www.siko.sk' }),
     dodavatel('Kúpeľne Žilina', { kontakt: 'Ján Novák', aktivny: false }),
-    dodavatel('Baumax', { email: 'objednavky@baumax.sk' }),
+    dodavatel('Baumax', { email: 'objednavky@baumax.sk', dic: '2020777777', icDph: 'SK2020777777' }),
   ]
   it('hľadá bez diakritiky vo všetkých údajoch, všetky slová musia sedieť', () => {
     expect(zhodaDodavatela(zoznam[1] as (typeof zoznam)[number], 'kupelne zil')).toBe(true)
@@ -60,6 +65,13 @@ describe('hľadanie a výber stavu', () => {
     expect(zhodaDodavatela(zoznam[0] as (typeof zoznam)[number], '1234')).toBe(true)
     expect(zhodaDodavatela(zoznam[0] as (typeof zoznam)[number], 'siko novak')).toBe(false)
     expect(zhodaDodavatela(zoznam[0] as (typeof zoznam)[number], '   ')).toBe(true)
+  })
+  it('nájde aj DIČ a IČ DPH (s kódom krajiny, bez neho, s medzerami)', () => {
+    const baumax = zoznam[2] as (typeof zoznam)[number]
+    expect(zhodaDodavatela(baumax, 'sk2020777777')).toBe(true)
+    expect(zhodaDodavatela(baumax, 'SK 2020 777 777')).toBe(true)
+    expect(zhodaDodavatela(baumax, '2020777777')).toBe(true)
+    expect(vyberDodavatelov(zoznam, 'vsetci', 'SK2020777777').map((d) => d.nazov)).toEqual(['Baumax'])
   })
   it('výber stavu a počty', () => {
     expect(poctyDodavatelov(zoznam)).toEqual({ vsetci: 3, aktivni: 2, neaktivni: 1 })

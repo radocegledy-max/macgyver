@@ -28,6 +28,7 @@ import {
 } from './jadro/zakazky'
 import { importujSubor, klientSchema, novaZakazkaSchema, prvaChyba, sumyZVysledku, type VstupNovejZakazky } from './import'
 import { nastavAktivnu, zapis } from './spolocne'
+import { firmyNaVyberDb } from './sprava/firmy'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
 import type { PrehladZakazky, SumyZakazky } from './typy'
 
@@ -35,6 +36,7 @@ const zmenyZakazkySchema = z.strictObject({
   nazov: z.string().trim().min(1, { error: 'Zadajte názov zákazky.' }).max(200, { error: 'Názov je príliš dlhý.' }).optional(),
   stav: z.enum(stavZakazky.enumValues).optional(),
   aiPovolene: z.boolean().optional(),
+  firmaId: z.uuid({ error: 'Vybraná firma neexistuje.' }).optional(),
   klient: klientSchema.optional(),
 })
 
@@ -53,6 +55,7 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
   return db().transaction(
     async (tx) => {
       const zakazky = await aktivneZakazky(tx, { archivovane })
+      const nazvyFiriem = new Map((await firmyNaVyberDb(tx)).map((f) => [f.id, f.nazov]))
       const ids = zakazky.flatMap((z) => (z.verzia ? [z.verzia.id] : []))
       const riadky = await nacitajRiadkyVerzii(tx, ids)
       // odznak „N z M bez upozornení“ rátá aj „prirážku pod minimom“ z Nastavení (ako rozcestník)
@@ -72,7 +75,12 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
             adresa: klient?.adresa || null,
             email: klient?.email || null,
             telefon: klient?.telefon || null,
+            ico: klient?.ico || null,
+            dic: klient?.dic || null,
+            icDph: klient?.icDph || null,
+            vies: klient?.vies ?? null,
           },
+          firma: { id: zakazka.firmaId, nazov: nazvyFiriem.get(zakazka.firmaId) ?? '' },
           verzia: verzia
             ? { id: verzia.id, cislo: verzia.cislo, stav: verzia.stav, uzamknuta: verzia.uzamknutaKedy !== null }
             : null,
@@ -186,7 +194,7 @@ export async function nahladImportu(formular: FormData): Promise<Odpoved<NahladI
 }
 
 /**
- * Založí zákazku z Excelu (formulár: `subor`, `nazov`, voliteľne `klientMeno`, `klientAdresa`) a aktivuje ju.
+ * Založí zákazku z Excelu (formulár: `subor`, `nazov`, voliteľne `klientMeno`, `klientAdresa`, `firmaId`) a aktivuje ju.
  * Vráti aj problémy importu (rovnaké ako náhľad). Pôvod položiek (hárok, riadok) je v AuditLogu so zdrojom `import`.
  */
 export async function zalozZakazkuZExcelu(
@@ -199,8 +207,10 @@ export async function zalozZakazkuZExcelu(
       const h = formular.get(k)
       return typeof h === 'string' ? h : undefined
     }
+    const firmaId = text('firmaId')
     const overeny = novaZakazkaSchema.safeParse({
       nazov: text('nazov') ?? '',
+      ...(firmaId ? { firmaId } : {}),
       klient: { meno: text('klientMeno') ?? '', adresa: text('klientAdresa') ?? '' },
     })
     if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
@@ -223,7 +233,8 @@ export async function zalozZakazkuZExcelu(
 export type ZmenyZakazkyVstup = z.input<typeof zmenyZakazkySchema>
 
 /**
- * Úprava údajov zákazky (názov, stav, AI) a klienta (meno, adresa, e-mail, telefón, poznámka).
+ * Úprava údajov zákazky (názov, stav, AI, firma, ktorá ponuku vystavuje) a klienta (meno, adresa, e-mail, telefón,
+ * poznámka, IČO, DIČ, IČ DPH a výsledok VIES).
  * `ocakavanaVerzia` = `verziaRiadku` zákazky, ktorú používateľ videl – pri súbežnej zmene `konflikt`.
  * AI pre zákazku (`aiPovolene`) zapína a vypína iba Admin (PROMPT bod 6).
  */
@@ -231,7 +242,7 @@ export async function upravZakazku(
   zakazkaId: string,
   zmeny: ZmenyZakazkyVstup,
   ocakavanaVerzia?: number,
-): Promise<Odpoved<{ verziaRiadku: number }>> {
+): Promise<Odpoved<{ verziaRiadku: number; firmaId: string }>> {
   return zapis('upravZakazku', async (ktoId, pouzivatel) => {
     if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
     const overeny = zmenyZakazkySchema.safeParse(zmeny)
@@ -240,7 +251,7 @@ export async function upravZakazku(
       return chyba('pristup', 'AI asistenta pre zákazku zapína a vypína iba administrátor.')
     }
     const { zakazka } = await db().transaction((tx) => upravZakazkuDb(tx, zakazkaId, overeny.data, ktoId, ocakavanaVerzia))
-    return { ok: true, verziaRiadku: zakazka.verziaRiadku }
+    return { ok: true, verziaRiadku: zakazka.verziaRiadku, firmaId: zakazka.firmaId }
   })
 }
 

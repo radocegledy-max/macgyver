@@ -15,6 +15,7 @@ import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
+import type { FokusUpravy } from '@/components/zakazky/UpravaZakazky'
 import { VydanePonuky } from '@/components/zakazky/VydanePonuky'
 import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
 import { useInterneUdaje } from '@/lib/interne-udaje'
@@ -40,6 +41,7 @@ import {
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
+import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
 import { KontrolaPonuky } from './KontrolaPonuky'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
 import { TextyPonuky, type TextyPonuky as TextyPonukyTyp } from './TextyPonuky'
@@ -79,6 +81,8 @@ export type ObrazovkaPonukyProps = {
   upravy: boolean
   /** Admin – vo formulári klienta aj vypínač AI, údaje firmy a texty ponuky v Správe */
   admin: boolean
+  /** firma, ktorá ponuku vystavuje (kolo k9): riadok „Ponuku vystavuje“ pri viacerých firmách, výber v úprave zákazky */
+  firma: FirmaPonukyUdaje
   texty?: TextyPonukyTyp
   /** chýbajúce údaje hlavičky – vynechané = nekontroluje sa */
   chybaHlavicky?: ChybaHlavicky
@@ -89,7 +93,7 @@ export type ObrazovkaPonukyProps = {
   zoSnimky?: boolean
 }
 
-type OtvorenyDialog = { druh: 'klient'; fokus: 'nazov' | 'meno' | 'adresa' } | { druh: 'dph' } | { druh: 'prirazka'; kod: string } | null
+type OtvorenyDialog = { druh: 'klient'; fokus: FokusUpravy } | { druh: 'dph' } | { druh: 'prirazka'; kod: string } | null
 
 /**
  * „Jana Nováková · Hlavná 1, Bratislava · ponuka 2026-003/1“ – chýbajúce údaje klienta sa vynechajú (rieši ich
@@ -122,14 +126,19 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
  * 4. Texty ponuky ako rozbalenie pod tabuľkou (úvod a záver zo Správy, poznámky, termín a platby po konfigurátoroch)
  *    a tiché „Späť na skladanie“; pod tým tabuľka Vydané ponuky.
  * Bez spodnej lišty. Rola Len na čítanie a odoslaná verzia: všetko iba na čítanie (PDF a náhľad áno).
+ *
+ * Kolo k9: pri viacerých firmách je pod hlavičkou riadok **Ponuku vystavuje** (`FirmaPonuky` – čipy, zmena jedným
+ * klikom s „Vrátiť“; Čitateľ a odoslaná verzia iba názov); kontrola pred odoslaním upozorní, keď má verzia prenesenie
+ * daňovej povinnosti a klient nemá platne overené IČ DPH (čin otvorí úpravu klienta s firemnými údajmi).
  */
-export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, texty = null, chybaHlavicky, zoSnimky = false }: ObrazovkaPonukyProps) {
+export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false }: ObrazovkaPonukyProps) {
   const router = useRouter()
   const obchod = useObchod()
   const konfiguratory = useKonfiguratoryZakazky()
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const vysledok = useVysledok((v) => v)
   const menitelna = useRozpocet((s) => s.rezim === 'uprava')
+  const prenesenie = useRozpocet((s) => s.rozpocet.prenesenieDanovejPovinnosti)
   const obsah = useMemo(() => obsahPonuky(rozpocet, vysledok), [rozpocet, vysledok])
   const [interne, nastavInterne] = useInterneUdaje()
   const stiahni = useStiahnutie()
@@ -154,8 +163,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const smieOdoslat = upravy && smieOdoslatVerziu
   const veta = vetaStavuVerzie(verzia)
   const prazdna = obsah.vPonuke.length === 0
-  const nalezy = smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky) : []
+  const nalezy = smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie) : []
   const pripravena = obsah.brzdy.length === 0 && nalezy.length === 0
+  // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení medzi ne nepatrí)
+  const chybaVPdf = obsah.brzdy.length > 0 || nalezy.some((n) => n.kluc !== 'icDph')
 
   useEffect(() => {
     const ciel = fokusPo.current
@@ -269,6 +280,16 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         }
       />
 
+      <FirmaPonuky
+        {...firma}
+        zakazkaId={karta.id}
+        verziaRiadku={karta.verziaRiadku}
+        menit={upravy}
+        onHlasenie={setHlasenie}
+        onZmena={() => router.refresh()}
+        className="mt-4"
+      />
+
       <div role="status" data-rz="stav-verzie">
         {veta && (
           <TichyBlok ref={vetaRef} tabIndex={-1} ikona="fajka" className="mt-6">
@@ -330,6 +351,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 hlavicka={nalezy}
                 upravy={upravy}
                 admin={admin}
+                firmaId={firma.firmaId}
                 onBrzda={opravBrzdu}
                 onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
               />
@@ -354,7 +376,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
                 <Potvrdenie
                   otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
-                  popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${pripravena ? '' : ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'}`}
+                  popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${
+                    pripravena
+                      ? ''
+                      : chybaVPdf
+                        ? ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'
+                        : ' Kontrola pred odoslaním upozorňuje na IČ DPH klienta pri prenesení daňovej povinnosti.'
+                  }`}
                   onZrus={() => setPotvrdit(false)}
                   navrat={() => odoslat.current}
                   rz="potvrdenie-odoslania"
@@ -390,6 +418,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               texty={texty}
               konfiguratory={obsah.vPonuke}
               admin={admin}
+              firmaId={firma.firmaId}
               otvorene={textyOtvorene}
               onPrepni={setTextyOtvorene}
               otvoreneKonfiguratory={otvoreneTexty}
@@ -423,6 +452,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         <DialogKlienta
           karta={karta}
           admin={admin}
+          firmy={firma.firmy}
           fokus={dialog.fokus}
           hlavicka={h}
           verzia={{ cislo: verzia.cislo, uzamknuta: verzia.uzamknuta, zoSnimky }}

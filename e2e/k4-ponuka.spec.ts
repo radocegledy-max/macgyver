@@ -315,7 +315,8 @@ test.describe('Admin', () => {
     await otvorPonuku(page, id)
     const k = ponuka(page).kontrola
     await expect(k.locator('[data-nalez]')).toHaveCount(1)
-    await expect(k.locator('[data-nalez="firma"]').getByRole('link', { name: /^Doplniť v Správe – Chýbajú údaje firmy a logo/ })).toHaveAttribute('href', '/sprava/firma')
+    // odkaz vedie na úpravu firmy zákazky (kolo k9; pri jedinej firme /sprava/firma/<id> presmeruje na /sprava/firma)
+    await expect(k.locator('[data-nalez="firma"]').getByRole('link', { name: /^Doplniť v Správe – Chýbajú údaje firmy a logo/ })).toHaveAttribute('href', /^\/sprava\/firma\/[0-9a-f-]{36}$/)
     await nastavUdajeFirmy(LOGO_A)
     try {
       await page.reload()

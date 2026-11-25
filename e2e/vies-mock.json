@@ -1,0 +1,9 @@
+{
+  "SK2020000001": { "isValid": true, "userError": "VALID", "name": "VZOROVÁ STAVEBNÁ s. r. o.", "address": "Skúšobná 12\n811 01 Bratislava" },
+  "SK2020000002": { "isValid": false, "userError": "INVALID", "name": "---", "address": "---" },
+  "SK2020000003": { "isValid": false, "userError": "MS_UNAVAILABLE", "name": "---", "address": "---" },
+  "SK2020000004": { "siet": true },
+  "SK2020000005": { "isValid": true, "userError": "VALID", "name": "VZOROVÁ STAVEBNÁ s. r. o.", "address": "Skúšobná 12\n811 01 Bratislava", "cakatMs": 1500 },
+  "SK2020000006": { "isValid": true, "userError": "VALID", "name": "ODBERATEĽ VZOR a. s.", "address": "Testovacia 5\n040 01 Košice" },
+  "DE123456789": { "isValid": true, "userError": "VALID", "name": "---", "address": "---" }
+}

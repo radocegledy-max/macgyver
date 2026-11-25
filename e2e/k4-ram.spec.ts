@@ -416,7 +416,7 @@ test.describe('Správa v bočnom paneli', () => {
     for (const [skupina, obrazovky] of [
       ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
       ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
-      ['Firma', ['Firma a ponuka', 'Používatelia', 'AI', 'História zmien']],
+      ['Firma', ['Firmy a ponuka', 'Používatelia', 'AI', 'História zmien']],
     ] as const) {
       await expect(nav.getByRole('list', { name: skupina }).getByRole('link')).toHaveText([...obrazovky])
     }
