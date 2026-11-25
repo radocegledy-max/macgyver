@@ -12,14 +12,15 @@ import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { klucZCesty, obrazovkaSpravy, SKUPINY_SPRAVY, type KlucSpravy } from '@/lib/pohlady/sprava'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { jeTrasaZakazky, kontextTrasy, krokPodlaTrasy } from './kroky'
-import { useAsistentRamu, useVRame } from './RamKontext'
+import { useAgentAkJe } from '@/components/agent/AgentKontext'
+import { useVRame } from './RamKontext'
 
 /** Ikonové tlačidlo prvého riadku (predloha `.ob` 44 × 44 px, biele s rámikom). */
 const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
 
 /**
  * Prvý riadok obsahu (Vzhľad B §3, predloha): vľavo tichý kontext (13 px, napr. „Skladanie · konfigurátor 1 z 3“),
- * vpravo nástroje rámu – **Asistent** s počtom (iba keď ho obrazovka prihlásila `useAsistentVListe`), **Vrátiť zmenu**
+ * vpravo nástroje rámu – **Agent** (na každej obrazovke rámu; počet iba keď ho obrazovka prihlásila – Skladanie), **Vrátiť zmenu**
  * (v zákazke) a **Hľadať** (vždy). Kreslí ho `HlavickaObrazovky` – obrazovka ho tak dostane bez vlastnej práce;
  * obrazovka s vlastným nadpisom ho vloží sama nad `h1`.
  *
@@ -131,7 +132,7 @@ function KontextSkladania({ cesta }: { cesta: string }) {
 }
 
 /**
- * Nástroje rámu vpravo v prvom riadku: Asistent (s počtom), Vrátiť zmenu (iba v zákazke) a Hľadať. Pre obrazovku
+ * Nástroje rámu vpravo v prvom riadku: Agent (s počtom v Skladaní), Vrátiť zmenu (iba v zákazke) a Hľadať. Pre obrazovku
  * s vlastným rozložením prvého riadku (inak stačí `RiadokRamu`).
  */
 export function NastrojeRamu({ className }: { className?: string }) {
@@ -140,7 +141,7 @@ export function NastrojeRamu({ className }: { className?: string }) {
   const vZakazke = jeTrasaZakazky(cesta) && zakazka !== null
   return (
     <div data-rz="nastroje-ramu" className={cx('flex shrink-0 items-center gap-2', className)}>
-      <TlacidloAsistenta />
+      <TlacidloAgenta />
       {vZakazke && <VratitZmenu />}
       <TlacidloHladat />
     </div>
@@ -188,24 +189,27 @@ function VratitZmenu() {
   )
 }
 
-/** Asistent s počtom upozornení – otvára doterajší panel obrazovky (iba keď ho obrazovka prihlásila, dnes konfigurátor). */
-function TlacidloAsistenta() {
-  const asistent = useAsistentRamu()
-  if (!asistent) return null
+/**
+ * Agent – otvorí jeden panel agenta (components/agent/AgentPanel) na každej obrazovke rámu; počet upozornení
+ * a čakajúcich návrhov iba na obrazovke, ktorá ho prihlásila (Skladanie). Pod 768 px iba ikona (názov pre čítačky).
+ */
+function TlacidloAgenta() {
+  const agent = useAgentAkJe()
+  if (!agent) return null
   return (
     <button
       type="button"
-      data-rz="asistent"
-      onClick={asistent.otvor}
-      aria-expanded={asistent.otvoreny}
+      data-rz="agent"
+      onClick={agent.otvoreny ? () => agent.zavri() : agent.otvor}
+      aria-expanded={agent.otvoreny}
       aria-haspopup="dialog"
-      className={buttonClass({ variant: 'secondary', className: cx('max-md:px-3', asistent.otvoreny && 'bg-card-2') })}
+      className={buttonClass({ variant: 'secondary', className: cx('max-md:px-3', agent.otvoreny && 'bg-card-2') })}
     >
       <Icon name="asistent" className="text-accent" />
-      <span className="sr-only md:not-sr-only">Asistent</span>
-      {asistent.pocet > 0 && (
-        <span role="img" aria-label={textPoctu(asistent.pocet)} className="inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-warn-soft px-1.5 text-[11px] font-extrabold text-warn-ink num">
-          {asistent.pocet}
+      <span className="sr-only md:not-sr-only">Agent</span>
+      {agent.pocet > 0 && (
+        <span role="img" aria-label={textPoctu(agent.pocet)} className="inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-warn-soft px-1.5 text-[11px] font-extrabold text-warn-ink num">
+          {agent.pocet}
         </span>
       )}
     </button>

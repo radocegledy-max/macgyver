@@ -10,7 +10,7 @@ import { formatujCas } from '@/lib/store/texty'
 /** Čo rola smie (nápoveda pri výbere roly). */
 export const POPIS_ROLY: Record<Rola, string> = {
   admin: 'Všetko vrátane Správy a používateľov.',
-  rozpoctar: 'Zakladá a skladá zákazky, číta cenník a dodávateľov, používa AI asistenta.',
+  rozpoctar: 'Zakladá a skladá zákazky, číta cenník a dodávateľov, používa agenta a AI.',
   citatel: 'Iba prezerá zákazky a sťahuje PDF ponuky; nič nemení.',
 }
 

@@ -158,18 +158,22 @@ test('vypnutý konfigurátor nejde klientovi: nie je v náhľade pre klienta ani
   await expect(nahlad).not.toContainText('Okná')
 })
 
-test('asistent v odoslanej verzii: kontroly vidno, príkaz ani prijatie návrhu nie', async ({ page }, testInfo) => {
+test('agent v odoslanej verzii: kontroly vidno, príkaz zákazku nezmení a návrh sa nedá prijať', async ({ page }, testInfo) => {
   iba1440()
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await odosliPoslednuVerziu(id)
   await otvorZakazku(page, id)
   await otvorSkladanie(page, 'stavba-praca')
-  await hornaLista(page).getByRole('button', { name: /^Asistent/ }).click()
-  const panel = page.getByRole('dialog', { name: 'Asistent a kontrola' })
+  await hornaLista(page).getByRole('button', { name: /^Agent/ }).first().click()
+  const panel = page.getByRole('dialog', { name: 'Agent' })
   await expect(panel).toBeVisible()
-  await expect(panel.getByRole('textbox', { name: 'Príkaz' })).toBeDisabled()
-  await expect(panel.getByRole('button', { name: /^(Prijať|Prijať všetky|Pridať položku)$/ })).toHaveCount(0)
   await expect(panel).toContainText(/odoslaná|uzamknutá/)
+  // pole funguje (prechody, hľadanie), ale príkaz, ktorý by menil zákazku, povie pokojnou vetou, prečo nie
+  const pole = panel.getByRole('textbox', { name: 'Čo mám spraviť?' })
+  await pole.fill('zaokrúhli predaj na 9 000 €')
+  await pole.press('Enter')
+  await expect(panel.locator('[data-rz="cmd-res"]')).toContainText('Verzia je odoslaná')
+  await expect(panel.getByRole('button', { name: /^(Prijať|Prijať všetky|Pridať položku)$/ })).toHaveCount(0)
 })
 
 test.describe('Čitateľ', () => {

@@ -121,6 +121,14 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: svietidla)", "<prikaz>daj svietidlám obvyklú prirážku"],
+      "kroky": [
+        { "nastroje": [{ "nazov": "navrhni_zmenu_prirazky", "vstup": { "modul": "svietidla", "ciel": "prirazka", "hodnota": "28" } }] },
+        { "text": "Svietidlám dávate obvykle prirážku 28 %." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "<prikaz>qwerty",
       "kroky": [{ "text": "" }]
     },

@@ -1,0 +1,177 @@
+/**
+ * Čistá logika panela Agent (bez Reactu): čo panel ukáže podľa obrazovky a roly (skripty, časti), operácie a vety
+ * pravidiel bez AI, ktoré vykoná panel sám (zapnutie konfigurátorov, miestnosti z príkazu), pokojné vety bez práva
+ * a mimo zákazky a zhrnutie zmien medzi verziami bez AI. Rozpoznanie príkazu je v `lib/agent/prikaz.ts`.
+ */
+import type { Rola } from '@/lib/auth/role'
+import type { Miestnost } from '@/lib/kalkulacia'
+import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import { fcislo, NB, norm, plural } from '@/lib/kalkulacia/format'
+import type { Operacia } from '@/lib/operacie'
+import type { MiestnostPrikazu, ObrazovkaAgenta } from '@/lib/agent/prikaz'
+import { jeObrazovkaZakazky } from '@/lib/agent/obrazovky'
+import { zoznam, type VetyVysledku } from '@/lib/agent/texty'
+import type { PohladPorovnania } from '@/lib/pohlady/zakazky'
+import type { RezimUprav } from '@/lib/store'
+import { dalsiKodMiestnosti, nazovNovejMiestnosti } from '@/components/miestnosti/miestnosti'
+
+/** Najviac toľko čipov skriptov v paneli (zvyšok je v Správe → Agent → Skripty). */
+export const NAJVIAC_CIPOV = 6
+
+/** Tichý riadok na konci panela – rovnaký na každej obrazovke. */
+export const TICHY_RIADOK = 'Skripty a kontroly bežia bez AI. AI sa použije iba pri voľnom príkaze.'
+
+/**
+ * Čo robí čip skriptu na obrazovke: `spustit` (kroky zákazky 1 – 4), `novaZakazka` (Zákazky – otvorí Novú zákazku
+ * s týmto skriptom), `odkaz` (Správa, Účet, detail zákazky – iba „Všetky skripty“ pre Admina), `nic` (Čitateľ, Rozpočtár
+ * mimo zákazky – časť Skripty nie je).
+ */
+export type RezimSkriptov = 'spustit' | 'novaZakazka' | 'odkaz' | 'nic'
+
+export function rezimSkriptov(o: ObrazovkaAgenta, rola: Rola): RezimSkriptov {
+  if (rola === 'citatel') return 'nic'
+  if (jeObrazovkaZakazky(o)) return 'spustit'
+  if (o === 'zakazky') return 'novaZakazka'
+  return rola === 'admin' ? 'odkaz' : 'nic'
+}
+
+/** Veta prázdnej časti Skripty (firma ešte nemá skripty) – krátko, čo s tým. */
+export function vetaBezSkriptov(r: RezimSkriptov, mozeUlozit: boolean): string {
+  if (r === 'spustit' && mozeUlozit) return 'Firma zatiaľ nemá skripty. Uložte túto zákazku ako skript – nabudúce ju zložíte jedným klikom.'
+  return 'Firma zatiaľ nemá skripty. Uložte hotovú zákazku ako skript (v jej paneli Agent) – nabudúce ju zložíte jedným klikom.'
+}
+
+/** Veta časti Skripty v Správe a na Účte (skripty sa spúšťajú v zákazke). */
+export function vetaSkriptovMimoZakazky(pocet: number): string {
+  return pocet === 0 ? 'Firma zatiaľ nemá skripty.' : `Firma má ${plural(pocet, 'skript', 'skripty', 'skriptov')} – spúšťajú sa v otvorenej zákazke alebo pri novej zákazke.`
+}
+
+/**
+ * Pokojná veta, prečo príkaz nemôže meniť zákazku (null = smie): odoslaná alebo staršia verzia, prístup len na
+ * čítanie. Prechody, hľadanie a texty fungujú ďalej.
+ */
+export function vetaBezPrava(rezim: RezimUprav | null, spusta: boolean): string | null {
+  if (rezim === 'zamknute') return 'Verzia je odoslaná – agent ju nemení. Pre zmeny vytvorte novú verziu.'
+  if (rezim === 'stara') return 'Toto je staršia verzia – agent ju nemení. Zmeny robte v poslednej verzii.'
+  if (rezim === 'iba-citanie' || !spusta) return 'Máte prístup len na čítanie – agent vám otvorí obrazovku alebo nájde zákazku, zákazku nemení.'
+  return null
+}
+
+/** Krátka veta výsledku príkazu, ktorý by menil zákazku bez práva (dlhšie vysvetlenie je pod poľom). */
+export function vetaZakazane(rezim: RezimUprav | null): string {
+  if (rezim === 'zamknute') return 'Verzia je odoslaná – túto zmenu nespravím. Vytvorte novú verziu.'
+  if (rezim === 'stara') return 'Toto je staršia verzia – túto zmenu nespravím. Zmeny robte v poslednej verzii.'
+  return 'Zákazku nemením – máte prístup len na čítanie.'
+}
+
+/** Pravidlo, ktoré platí iba v otvorenej zákazke (kroky 1 – 4). */
+export function vetaMimoZakazky(co: 'konfiguratory' | 'miestnosti' | 'ulozitSkript' | 'skript'): string {
+  switch (co) {
+    case 'konfiguratory':
+      return 'Konfigurátory zapnete v otvorenej zákazke – otvorte ju a skúste to znova.'
+    case 'miestnosti':
+      return 'Miestnosti pridáte v otvorenej zákazke – otvorte ju a skúste to znova.'
+    case 'ulozitSkript':
+      return 'Ako skript sa ukladá otvorená zákazka – otvorte ju a skúste to znova.'
+    case 'skript':
+      return 'Skript spustíte v otvorenej zákazke alebo pri novej zákazke (Zákazky → Nová zákazka).'
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Konfigurátory („zapni podlahy a elektro“)
+// ---------------------------------------------------------------------------------------------------------------
+
+type ModulPrikazu = { kod: string; nazov: string; zapnuty: boolean }
+
+/**
+ * Zapnutie / vypnutie konfigurátorov z príkazu: operácie `modul.uprav { zapnuty }` iba pre tie, ktoré treba zmeniť
+ * (jedna dávka = jedno Vrátiť), a vety výsledku („Zapnuté: Podlaha a Elektroinštalácia.“, „Už zapnuté: …“,
+ * „Nenašiel som: „xyz“.“).
+ */
+export function zmenaKonfiguratorov(
+  r: { zapnut: readonly string[]; vypnut: readonly string[]; nenajdene: readonly string[] },
+  moduly: readonly ModulPrikazu[],
+): { operacie: Operacia[]; vety: VetyVysledku } {
+  const podlaKodu = new Map(moduly.map((m) => [m.kod, m]))
+  const nazov = (kod: string) => podlaKodu.get(kod)?.nazov ?? kod
+  const zapnut = r.zapnut.filter((k) => podlaKodu.get(k)?.zapnuty === false)
+  const vypnut = r.vypnut.filter((k) => podlaKodu.get(k)?.zapnuty === true)
+  const uzZapnute = r.zapnut.filter((k) => podlaKodu.get(k)?.zapnuty === true)
+  const uzVypnute = r.vypnut.filter((k) => podlaKodu.get(k)?.zapnuty === false)
+  const operacie: Operacia[] = [
+    ...zapnut.map((modul): Operacia => ({ typ: 'modul.uprav', modul, zmeny: { zapnuty: true } })),
+    ...vypnut.map((modul): Operacia => ({ typ: 'modul.uprav', modul, zmeny: { zapnuty: false } })),
+  ]
+  const casti: string[] = []
+  if (zapnut.length > 0) casti.push(`Zapnuté: ${zoznam(zapnut.map(nazov))}.`)
+  if (vypnut.length > 0) casti.push(`Vypnuté: ${zoznam(vypnut.map(nazov))}.`)
+  if (uzZapnute.length > 0) casti.push(`Už ${uzZapnute.length === 1 ? 'zapnutý' : 'zapnuté'}: ${zoznam(uzZapnute.map(nazov))}.`)
+  if (uzVypnute.length > 0) casti.push(`Už ${uzVypnute.length === 1 ? 'vypnutý' : 'vypnuté'}: ${zoznam(uzVypnute.map(nazov))}.`)
+  if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)
+  const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
+  return { operacie, vety: { hlavna, dalsie, preskocene: [] } }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Miestnosti („obývačka 4x5, kúpeľňa 2x2,5“)
+// ---------------------------------------------------------------------------------------------------------------
+
+const rozmer = (x: string) => fcislo(x, 0, 3)
+
+/**
+ * Operácie `miestnost.pridaj` pre miestnosti z príkazu: kód `m1`, `m2` … (prvý voľný), názov bez duplicity („Spálňa 2“),
+ * dvere, okná a značky zo šablóny miestností s rovnakým názvom (Správa → Jednotky a miestnosti), inak jedny dvere,
+ * žiadne okno a bez značiek (ako „Vlastný názov“ v editore). Zosúladenie konfigurátorov s voľbami robí volajúci
+ * (`operacieKonfiguratora`).
+ */
+export function pridanieMiestnosti(miestnosti: readonly MiestnostPrikazu[], existujuce: readonly Pick<Miestnost, 'kod' | 'nazov'>[], sablony: readonly SablonaMiestnosti[]): Operacia[] {
+  const doteraz: Pick<Miestnost, 'kod' | 'nazov'>[] = [...existujuce]
+  const out: Operacia[] = []
+  for (const m of miestnosti) {
+    const s = sablony.find((x) => norm(x.nazov.trim()) === norm(m.nazov.trim()))
+    const kod = dalsiKodMiestnosti(doteraz)
+    const nazov = nazovNovejMiestnosti(m.nazov, doteraz)
+    doteraz.push({ kod, nazov })
+    out.push({
+      typ: 'miestnost.pridaj',
+      miestnost: { kod, nazov, dlzka: m.dlzka, sirka: m.sirka, vyska: m.vyska, dvere: s?.dvere ?? 1, okna: s?.okna ?? 0, znacky: s ? [...s.znacky] : [] },
+    })
+  }
+  return out
+}
+
+/** Vety výsledku miestností: „Pridané miestnosti: Obývačka 4 × 5 m a Kúpeľňa 2 × 2,5 m.“ (+ výška). */
+export function vetyMiestnosti(operacie: readonly Operacia[]): VetyVysledku {
+  const pridane = operacie.flatMap((op) => (op.typ === 'miestnost.pridaj' ? [op.miestnost] : []))
+  const popis = (m: (typeof pridane)[number]) =>
+    `${m.nazov} (${rozmer(m.dlzka ?? '0')}${NB}×${NB}${rozmer(m.sirka ?? '0')}${NB}m${m.vyska ? `, výška ${rozmer(m.vyska)}${NB}m` : ''})`
+  const hlavna = `${pridane.length === 1 ? 'Pridaná miestnosť' : 'Pridané miestnosti'}: ${zoznam(pridane.map(popis))}.`
+  return { hlavna, dalsie: ['Plochy sa prepočítali vo Výmerach aj v konfigurátoroch.'], preskocene: [] }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zhrnutie zmien (bez AI)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Zhrnutie zmien medzi dvoma verziami bez AI – text pre klienta (bez zisku): súčty, zmenené konfigurátory, pridané
+ * a odobraté položky, zmenené výmery. Čísla sú z porovnania enginu (`pohladPorovnania`).
+ */
+export function textZhrnutiaZmien(p: PohladPorovnania, verzie: { stara: string; nova: string }): string {
+  if (p.bezZmien) return `${verzie.nova} sa od verzie ${verzie.stara} nelíši.`
+  const riadky: string[] = [`Zmeny oproti verzii ${verzie.stara}:`]
+  for (const s of p.sucty) if (s.zmenene && s.popis !== 'Zisk' && s.popis !== 'DPH') riadky.push(`- ${s.popis}: ${s.rozdiel}`)
+  for (const m of p.moduly) riadky.push(`- ${m.nazov}: ${m.rozdiel}${m.polozky ? ` (položky ${m.polozky})` : ''}`)
+  if (p.pridane.length > 0) riadky.push(`- Pridané: ${zoznam(p.pridane.slice(0, 8).map((x) => x.predmet))}${p.pridane.length > 8 ? ` a ďalšie (${p.pridane.length - 8})` : ''}`)
+  if (p.odobrate.length > 0) riadky.push(`- Odobraté: ${zoznam(p.odobrate.slice(0, 8).map((x) => x.predmet))}${p.odobrate.length > 8 ? ` a ďalšie (${p.odobrate.length - 8})` : ''}`)
+  if (p.vymery.length > 0) riadky.push(`- Zmenené výmery: ${zoznam(p.vymery.map((v) => v.nazov))}`)
+  return riadky.join('\n')
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Neznámy príkaz
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Pokojná veta, keď agent príkazu nerozumie (bez AI alebo AI nič nenavrhla). */
+export const NEVIEM = 'Toto zatiaľ neviem.'

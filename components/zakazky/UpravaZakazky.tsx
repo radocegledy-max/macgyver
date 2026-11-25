@@ -183,16 +183,16 @@ export function UpravaZakazky({
         />
       </Rozbalenie>
       <p className="mt-2 text-[13px] font-medium text-ink-2">
-        E-mail a telefón klienta sa zobrazujú iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.
+        E-mail a telefón klienta sa zobrazujú iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. AI nedostane nič z toho.
       </p>
       {doplnok}
       {admin && (
         <div className="mt-3">
           <label className="flex min-h-11 items-center gap-3 font-semibold">
             <input type="checkbox" checked={aiPovolene} onChange={(e) => setAiPovolene(e.currentTarget.checked)} className="shrink-0" />
-            AI asistent pre túto zákazku
+            AI pre túto zákazku
           </label>
-          <p className="text-[13px] font-medium text-ink-2">Vypnutý asistent sa v zákazke neponúka; kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ho vypnete v Správe (AI).</p>
+          <p className="text-[13px] font-medium text-ink-2">Vypnutá AI sa v zákazke nepoužije; skripty, kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ju vypnete v Správe.</p>
         </div>
       )}
       <RiadokStavu hlasenie={hlasenie} />

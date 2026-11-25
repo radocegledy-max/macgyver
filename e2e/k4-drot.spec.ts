@@ -149,10 +149,10 @@ test('zostava s počtom a koeficientom: pevné množstvo × počet, výmera × k
   expect(await polozkyModulu(id, 'calunenie')).toHaveLength(0)
 })
 
-test.describe('asistent (mock AI)', () => {
-  const panel = (page: Page) => page.getByRole('dialog', { name: 'Asistent a kontrola' })
+test.describe('agent v Skladaní (mock AI)', () => {
+  const panel = (page: Page) => page.getByRole('dialog', { name: 'Agent' })
   const otvorPanel = async (page: Page) => {
-    await hornaLista(page).getByRole('button', { name: /^Asistent/ }).click()
+    await hornaLista(page).getByRole('button', { name: /^Agent/ }).first().click()
     await expect(panel(page)).toBeVisible()
   }
 
@@ -198,9 +198,9 @@ test.describe('asistent (mock AI)', () => {
     await otvorZakazku(page, id)
     await otvorSkladanie(page, 'stavba-praca')
     await otvorPanel(page)
-    await expect(panel(page)).toContainText('AI asistent je pre túto zákazku vypnutý.', SERVER)
+    await expect(panel(page)).toContainText('AI je pre túto zákazku vypnutá.', SERVER)
     await expect(panel(page).locator('li[data-navrh-ceny][data-stav="navrh"]')).toHaveCount(0)
-    const prikaz = panel(page).getByRole('textbox', { name: 'Príkaz' })
+    const prikaz = panel(page).getByRole('textbox', { name: 'Čo mám spraviť?' })
     await prikaz.fill('zaokrúhli predaj na 9 000 €')
     await prikaz.press('Enter')
     const vysledok = panel(page).locator('[data-rz="cmd-res"]')
@@ -211,13 +211,13 @@ test.describe('asistent (mock AI)', () => {
     await cakajNaUlozenie(page)
   })
 
-  test('asistent v konfigurátore mimo Stavby (09): súvislosti konfigurátora a cieľový príkaz na prirážku', async ({ page }, testInfo) => {
+  test('agent v konfigurátore mimo Stavby (09): súvislosti konfigurátora a cieľový príkaz na prirážku', async ({ page }, testInfo) => {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
     await otvorZakazku(page, id)
     await otvorSkladanie(page, SANITA)
     await otvorPanel(page)
     await expect(panel(page).locator('li[data-pravidlo]').first()).toBeVisible(SERVER)
-    const prikaz = panel(page).getByRole('textbox', { name: 'Príkaz' })
+    const prikaz = panel(page).getByRole('textbox', { name: 'Čo mám spraviť?' })
     await prikaz.fill('zvýš prirážku na 35 %')
     await prikaz.press('Enter')
     const vysledok = panel(page).locator('[data-rz="cmd-res"]')

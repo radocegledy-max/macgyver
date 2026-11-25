@@ -58,7 +58,7 @@ export async function pripravBeh(k: KontextPoziadavky, ucel: Ucel, data: DataAi,
   const dovod = await dostupnostAi(k.db, k.pouzivatelId, k.zakazkaId)
   if (dovod) return dovod
   const transport = ziskajTransport()
-  if (!transport) return { stav: 'nedostupne', sprava: 'AI asistent nie je nastavený.' }
+  if (!transport) return { stav: 'nedostupne', sprava: 'AI nie je nastavená.' }
   const katalog = sKatalogom ? textKatalogu(await data.katalog()) : null
   return {
     transport,

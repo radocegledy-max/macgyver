@@ -253,7 +253,7 @@ export async function upravZakazku(
     const overeny = zmenyZakazkySchema.safeParse(zmeny)
     if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
     if (overeny.data.aiPovolene !== undefined && pouzivatel.rola !== 'admin') {
-      return chyba('pristup', 'AI asistenta pre zákazku zapína a vypína iba administrátor.')
+      return chyba('pristup', 'AI pre zákazku zapína a vypína iba administrátor.')
     }
     const { zakazka } = await db().transaction((tx) => upravZakazkuDb(tx, zakazkaId, overeny.data, ktoId, ocakavanaVerzia))
     return { ok: true, verziaRiadku: zakazka.verziaRiadku, firmaId: zakazka.firmaId, cislo: zakazka.cislo }

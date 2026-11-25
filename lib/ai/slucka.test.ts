@@ -176,7 +176,7 @@ describe('slučka nástrojov (mock API)', () => {
     const t = vstup([{ chyba: 'nedostupne' }])
     const chyby = vi.spyOn(console, 'error').mockImplementation(() => {})
     const r = await spustiSlucku(t.v)
-    expect(r).toMatchObject({ stav: 'nedostupne', sprava: expect.stringContaining('nedostupný'), ciastocne: false })
+    expect(r).toMatchObject({ stav: 'nedostupne', sprava: expect.stringContaining('nedostupná'), ciastocne: false })
     expect(t.mock.volania).toHaveLength(3)
     expect(t.cakaj).toHaveBeenCalledTimes(2)
     expect(t.spotreba).toHaveLength(0)

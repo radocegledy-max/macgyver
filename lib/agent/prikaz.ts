@@ -103,7 +103,8 @@ export function skriptyPrikazu(text: string, skripty: readonly SkriptPrikazu[]):
   const t = textSkriptu(text)
   const spojene = t.join(' ')
   if (spojene === '') return []
-  const presne = skripty.filter((s) => [s.nazov, ...s.frazy].some((f) => slova(f).join(' ') === spojene)).map((s) => s.id)
+  // fráza aj text bez úvodného „spusti / daj …“ – fráza uložená z príkazu („daj svietidlám prirážku“) sa zhoduje sama so sebou
+  const presne = skripty.filter((s) => [s.nazov, ...s.frazy].some((f) => textSkriptu(f).join(' ') === spojene)).map((s) => s.id)
   if (presne.length > 0) return presne
   if (SLOVESA_PRAVIDIEL.has(slova(text)[0] ?? '')) return []
   const vyznamne = t.filter((x) => vyznamneSlova(x).length > 0)

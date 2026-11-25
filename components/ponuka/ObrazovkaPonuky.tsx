@@ -1,5 +1,6 @@
 'use client'
 
+import { useAgentObrazovky, type RegistraciaObrazovky } from '@/components/agent/AgentKontext'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -93,6 +94,8 @@ export type ObrazovkaPonukyProps = {
    * zavedením snímok (hlavička je z aktuálnych údajov)
    */
   zoSnimky?: boolean
+  /** dve posledné verzie zákazky – zhrnutie zmien v paneli Agent (null / vynechané = jedna verzia) */
+  porovnanieVerzii?: RegistraciaObrazovky['porovnanie']
 }
 
 type OtvorenyDialog = { druh: 'klient'; fokus: FokusUpravy } | { druh: 'dph' } | { druh: 'prirazka'; kod: string } | null
@@ -137,7 +140,9 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
  * a vetu „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“ namiesto DPH so „Zmeniť“; prenesenie daňovej povinnosti
  * sa neuplatní (ani upozornenie kontroly na IČ DPH klienta). Súčty počíta obchod (engine s platiteľom z rámu).
  */
-export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false }: ObrazovkaPonukyProps) {
+export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false, porovnanieVerzii = null }: ObrazovkaPonukyProps) {
+  // panel Agent: texty pre klienta (text ponuky, e-mail, zhrnutie zmien medzi dvoma poslednými verziami)
+  useAgentObrazovky({ porovnanie: porovnanieVerzii })
   const router = useRouter()
   const obchod = useObchod()
   const konfiguratory = useKonfiguratoryZakazky()
