@@ -65,5 +65,9 @@ describe('zhrnutie zmien bez AI (nad porovnajRozpocty)', () => {
     expect(text).toContain('- Stavba – práca: predaj 8 893,58 € → ')
     expect(text).toContain('- Zmenené výmery: Plocha stien, Maľba biela.')
     expect(zhrnutieZmienBezAi(porovnajRozpocty(a, a))).toBe('- Verzie sa nelíšia.')
+    // obe verzie bez DPH (firma nie je platiteľ – kolo k10): jedna suma Spolu, bez „s DPH“
+    const bezDph = zhrnutieZmienBezAi(porovnajRozpocty(a, b, { stara: false, nova: false }))
+    expect(bezDph.split('\n')[0]).toMatch(/^- Spolu: 66\s131,21\s€ → .* \(\+.*\)\.$/)
+    expect(bezDph).not.toContain('DPH')
   })
 })
