@@ -10,7 +10,15 @@ import type { NavrhCeny, VysledokNavrhovCien } from '../typy'
 import { rozpoznajPrikaz } from '@/lib/agent/prikaz'
 import { cielePrechodov } from '@/lib/agent/obrazovky'
 
-import { pripravaAgenta, PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, vyhodnotAgenta, vyhodnotCeny, vyhodnotPrikaz } from './pripady'
+import { pripravaAgenta, PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, PRIPADY_PRACE, vyhodnotAgenta, vyhodnotCeny, vyhodnotPrace, vyhodnotPrikaz } from './pripady'
+import { kodyPrac } from '../kontext'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
+import { pridajPrace } from '@/lib/konfigurator/dynamicky/prace'
+import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import type { Operacia } from '@/lib/operacie'
+import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
+import type { Rozpocet } from '@/lib/kalkulacia'
+import type { VysledokPrikazu } from '../typy'
 
 describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () => {
   it('prípady poradcu idú cez AI: deterministický rozbor cieľa ich nerozpozná', () => {
@@ -93,5 +101,59 @@ describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () 
       ['iný výrobok rovnakého druhu nie je zdroj (položky ostali bez ceny)', 'KOŠOVÝ SYSTÉM S KRYTOM FLEXON II 60/2 ← Košový systém s krytom'],
     ])
     expect(vyhodnotCeny(p, { ...ok, ai: { stav: 'nedostupne', sprava: 'x' } }).find((k) => !k.ok)?.nazov).toBe('AI párovanie bežalo')
+  })
+
+  it('práce (kolo k11): prípady idú cez AI a vyhodnotenie z operácií návrhu (čistá funkcia)', () => {
+    const DEF = definicia01()
+    const kody = kodyPrac([{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: DEF }])
+    expect(PRIPADY_PRACE.map((p) => p.kod)).toEqual(['prace-skladanie', 'prace-vymery', 'prace-nic'])
+    // zákazka s miestnosťami prípadu (z ukážky: Obývačka m1, Spálňa m3, Kúpeľňa m5)
+    const sMiestnostami = (nazvy: string[]): Rozpocet => ({ ...rozpocet01(null), miestnosti: miestnostiVzoru().filter((m) => nazvy.includes(m.nazov)) })
+    for (const p of PRIPADY_PRACE) {
+      const r = sMiestnostami(p.miestnosti)
+      expect(rozpoznajPrikaz(p.prikaz, { obrazovka: p.obrazovka, vZakazke: true, skripty: [], konfiguratory: r.moduly.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.zapnuty })), miestnosti: ['Kúpeľňa', 'Obývačka'], ciele: [] })).toEqual({ druh: 'nic' })
+    }
+    const navrh = (r: Rozpocet, ops: Operacia[], vysvetlenie: string): VysledokPrikazu => {
+      const d = rozdielDavky(r, ops)
+      if (!d.ok) throw new Error(d.chyba.dovod)
+      return { stav: 'navrh', navrh: { id: 'n', typ: 'prikaz', nazov: 'x', modul: 'stavba-praca', operacie: ops, rozdiel: d.rozdiel, vysvetlenie, zdroje: [], povod: 'ai' }, riadky: [{ popis: 'predaj', pred: '0', po: '1', format: 'eur' }], odovodnenie: vysvetlenie, ai: true }
+    }
+    const prace = (r: Rozpocet, vstup: Parameters<typeof pridajPrace>[2]) => {
+      const k = { definicia: DEF, miestnosti: r.miestnosti, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: idVyskytov('v') }
+      return operacieKonfiguratora(r, { [DEFINICIA_01_ID]: DEF }, { modul: 'stavba-praca', konfig: pridajPrace(k, prazdnyKonfig(), vstup).konfig }, idVyskytov('r'), { ceny: snimka01() })
+    }
+
+    // (1) Skladanie: maľba v obývačke a spálni na bielo, obklad a dlažba v kúpeľni
+    const p1 = PRIPADY_PRACE[0]!
+    const r1 = sMiestnostami(p1.miestnosti)
+    const dobre = prace(r1, [{ dlazdica: 'malba', miestnosti: ['m1', 'm3'], volby: { farba: 'biela' } }, { dlazdica: 'obklad', miestnosti: ['m5'] }, { dlazdica: 'dlazba', miestnosti: ['m5'] }])
+    expect(vyhodnotPrace(p1, navrh(r1, dobre, 'Navrhujem bielu maľbu v obývačke a spálni, obklad a dlažbu v kúpeľni.'), r1, kody).filter((k) => !k.ok)).toEqual([])
+    const zle = prace(r1, [{ dlazdica: 'malba', miestnosti: 'vsetky', volby: { farba: 'far' } }])
+    const nespravne = vyhodnotPrace(p1, navrh(r1, zle, 'Maľba f60x60 za 300 €.'), r1, kody).filter((k) => !k.ok).map((k) => k.nazov)
+    expect(nespravne).toEqual(expect.arrayContaining(['práca malba – Obývačka, Spálňa · biela', 'práca obklad – Kúpeľňa', 'text bez interných kódov a id', 'text bez peňažných súm']))
+    expect(vyhodnotPrace(p1, { stav: 'odpoved', text: 'x' }, r1, kody)).toEqual([{ nazov: 'návrh vznikol', ok: false, detail: 'odpoved: x' }])
+
+    // (2) agent: nová kúpeľňa 2 × 2,5 m a dlažba v nej
+    const p2 = PRIPADY_PRACE[1]!
+    const r2 = sMiestnostami(p2.miestnosti)
+    const miestnost: Operacia = { typ: 'miestnost.pridaj', miestnost: { kod: 'm8', nazov: 'Kúpeľňa 2', dlzka: '2', sirka: '2.5', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'kupelna'] } }
+    const a2 = aplikujDavku(r2, [miestnost])
+    if (!a2.ok) throw new Error(a2.chyba.dovod)
+    const ops2 = [miestnost, ...prace(a2.rozpocet, [{ dlazdica: 'dlazba', miestnosti: ['m8'] }])]
+    expect(vyhodnotPrace(p2, navrh(r2, ops2, 'Pridávam druhú kúpeľňu a dlažbu v nej.'), r2, kody).filter((k) => !k.ok)).toEqual([])
+    const bezMiestnosti = prace(r2, [{ dlazdica: 'dlazba', miestnosti: ['m5'] }])
+    expect(vyhodnotPrace(p2, navrh(r2, bezMiestnosti, 'Dlažba.'), r2, kody).filter((k) => !k.ok).map((k) => k.nazov)).toEqual(['pridá miestnosť 2 × 2.5 m', 'práca dlazba – (nová)'])
+
+    // (3) nič sa nevymyslí: odpoveď bez návrhu, ktorá povie formát aj terasu
+    const p3 = PRIPADY_PRACE[2]!
+    const r3 = sMiestnostami(p3.miestnosti)
+    expect(vyhodnotPrace(p3, { stav: 'odpoved', text: 'Formát 100 × 100 nie je na výber. Terasa v zákazke nie je.' }, r3, kody).filter((k) => !k.ok)).toEqual([])
+    const vymyslene = [{ ...miestnost, miestnost: { ...(miestnost as Extract<Operacia, { typ: 'miestnost.pridaj' }>).miestnost, nazov: 'Terasa' } } as Operacia, ...prace(r3, [{ dlazdica: 'dlazba', miestnosti: ['m5'], volby: { format: 'f120x120' } }])]
+    expect(vyhodnotPrace(p3, navrh(r3, vymyslene, 'Dlažba 120 × 120.'), r3, kody).filter((k) => !k.ok).map((k) => k.nazov)).toEqual([
+      'nič sa nevymyslelo: žiadna nová miestnosť',
+      'nič sa nevymyslelo: žiadna práca dlazba, malba',
+      'veta povie, čo chýba (100, teras)',
+    ])
+    expect(vyhodnotPrace(p3, { stav: 'vypnute', sprava: 'AI je vypnutá.' }, r3, kody).find((k) => k.nazov.startsWith('veta'))).toMatchObject({ ok: false })
   })
 })
