@@ -22,9 +22,11 @@ import type {
   DefiniciaKonfiguratora,
   Dlazdica,
   Id,
+  ParameterCeny,
   ParameterSVolbami,
   SablonaMiestnosti,
   SnimkaCeny,
+  Sucast,
   Uuid,
   VolbaCeny,
   VolbaPriplatku,
@@ -35,7 +37,21 @@ import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozeni
 import { MODULY } from '@/lib/moduly'
 import { chybaEditora, textChyby } from '@/lib/sprava/definicia/chyby'
 import { nahladNazvu, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
-import { idZNazvu, miestoDlazdice, nahradDlazdicu, nahradParameter, novaDlazdica, pridajDlazdicu, pridajVolbu, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import {
+  idZNazvu,
+  miestoDlazdice,
+  nahradDlazdicu,
+  nahradParameter,
+  novaDlazdica,
+  pridajDlazdicu,
+  pridajVolbu,
+  nastavPolozkuVariantu,
+  riadkyVariantu,
+  ulozSpotrebuDoDefinicie,
+  vsetkyDlazdice,
+  type MiestoDlazdice,
+} from '@/lib/sprava/definicia/upravy'
+import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import type { Zmenene } from '@/lib/sprava/typy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, sablonaMiestnostiDb } from '../jadro/definicie'
@@ -91,6 +107,12 @@ export type DataDefinicieSpravy = {
   vypocet: VypocetMiestnosti
   /** predvolená prirážka konfigurátora (podiel) */
   prirazka: Cislo
+  /**
+   * zdroje materiálu k práci (docs/KONFIGURATOR-MATERIAL.md §7): aktívne definície iných konfigurátorov, z ktorých
+   * prác smie tento počítať – výber práce, jej voľby a súčasti, náhľad vety; prázdne = „Materiál k práci“ sa neponúka
+   * (z tohto konfigurátora už počíta iný alebo zdroj nemá dlaždice)
+   */
+  zdroje: ZdrojDefinicieSpravy[]
 }
 
 export type VysledokUlozeniaDefinicie = {
@@ -170,16 +192,26 @@ async function pocetZakaziekDb(tx: DbAleboTransakcia, definiciaId: string): Prom
   return r?.n ?? 0
 }
 
-/** Údaje editora definície konfigurátora `kod` (aktívna revízia, cenník, číselníky, šablóna miestností). */
+/**
+ * Zdroje materiálu k práci pre editor konfigurátora `kod` (hĺbka 1): aktívne definície iných konfigurátorov, ktoré
+ * samy z ničoho nepočítajú; ak z `kod` už počíta iný konfigurátor, žiadne (sám závislý byť nemôže).
+ */
+function zdrojeSpravy(kod: string, ine: Readonly<Record<string, DefiniciaKonfiguratora>>): ZdrojDefinicieSpravy[] {
+  if (Object.values(ine).some((d) => zdrojeDefinicie(d).includes(kod))) return []
+  return MODULY.filter((m) => m.kod !== kod && ine[m.kod] && zdrojeDefinicie(ine[m.kod]!).length === 0).map((m) => ({ kod: m.kod, nazov: m.nazov, definicia: ine[m.kod]! }))
+}
+
+/** Údaje editora definície konfigurátora `kod` (aktívna revízia, cenník, číselníky, šablóna miestností, zdroje). */
 export async function nacitajDefiniciuSpravyDb(tx: DbAleboTransakcia, kod: string): Promise<DataDefinicieSpravy> {
   if (!MODULY.some((m) => m.kod === kod)) throw new ChybaDat('neexistuje', 'Konfigurátor neexistuje.')
   const [n] = await tx.select({ definiciaId: nastavenieModulu.definiciaId, verziaRiadku: nastavenieModulu.verziaRiadku }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, kod))
   const prirazka = await prirazkaModuluDb(tx, kod)
-  const [jednotky, sekcie, sablonaMiestnosti, vypocet] = [
+  const [jednotky, sekcie, sablonaMiestnosti, vypocet, ine] = [
     await zoznamMernychJednotiekDb(tx),
     await zoznamSablonSekciiDb(tx, kod),
     await sablonaMiestnostiDb(tx),
     await vypocetZNastaveni(tx),
+    await ineAktivneDefinicieDb(tx, kod),
   ]
   const zaklad = {
     modulKod: kod,
@@ -189,6 +221,7 @@ export async function nacitajDefiniciuSpravyDb(tx: DbAleboTransakcia, kod: strin
     sablonaMiestnosti,
     vypocet,
     prirazka,
+    zdroje: zdrojeSpravy(kod, ine),
   }
   const prazdne: DataDefinicieSpravy = { ...zaklad, definicia: null, definiciaId: null, revizia: null, zmenene: null, pouziva: 0, polozky: {}, ceny: {} }
   if (!n?.definiciaId) return prazdne
@@ -241,7 +274,6 @@ export function zmeneneCasti(stara: DefiniciaKonfiguratora | null, nova: Definic
   return out
 }
 
-/** Overí definíciu (zod, krížové odkazy, položky cenníka a MJ v DB); vráti ju a varovania. */
 /** Aktívne definície ostatných konfigurátorov podľa kódu modulu (zdroje skupín materiálu a závislé definície). */
 async function ineAktivneDefinicieDb(tx: DbAleboTransakcia, kod: string): Promise<Record<string, DefiniciaKonfiguratora>> {
   const aktivne = Object.entries(await aktivneDefinicieDb(tx)).filter(([k]) => k !== kod)
@@ -252,6 +284,7 @@ async function ineAktivneDefinicieDb(tx: DbAleboTransakcia, kod: string): Promis
   return Object.fromEntries(aktivne.flatMap(([k, id]) => (definicie[id] ? [[k, definicie[id]]] : [])))
 }
 
+/** Overí definíciu (zod, krížové odkazy, položky cenníka a MJ v DB); vráti ju a varovania. */
 async function overNaServeri(tx: DbAleboTransakcia, kod: string, dokument: unknown, stara: DefiniciaKonfiguratora | null): Promise<{ definicia: DefiniciaKonfiguratora; varovania: string[] }> {
   // materiál z prác (docs/KONFIGURATOR-MATERIAL.md §2.4): odkazy skupín na práce aktívnych definícií zdrojov
   const ine = await ineAktivneDefinicieDb(tx, kod)
@@ -433,13 +466,60 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     return { id, cenaId: c ? await vlozCenuDb(tx, id, c, kc, 'zakazka', stav.verzia.zakazkaId) : null }
   }
   /** Uloží zmenenú definíciu (overenie, revízia) a skompletizuje výsledok. */
-  const ulozDef = async (def: DefiniciaKonfiguratora, x: Omit<VysledokUlozeniaDoSpravy, 'definiciaId' | 'revizia' | 'sprava'>): Promise<VysledokUlozeniaDoSpravy> => {
+  const ulozDef = async (def: DefiniciaKonfiguratora, x: Omit<VysledokUlozeniaDoSpravy, 'definiciaId' | 'revizia' | 'sprava'>, sprava = ULOZENE): Promise<VysledokUlozeniaDoSpravy> => {
     const { definicia } = await overNaServeri(tx, vstup.modul, def, aktivna.definicia)
     const v = await zapisDefiniciuDb(tx, vstup.modul, n, aktivna, definicia, kd)
-    return { ...x, definiciaId: v.definiciaId, revizia: v.revizia, sprava: ULOZENE }
+    return { ...x, definiciaId: v.definiciaId, revizia: v.revizia, sprava }
   }
   const def = aktivna.definicia
   const neznama = () => new ChybaDat('neplatne', 'Táto práca už v Správe nie je – upravte ju v Správe › Konfigurátory.')
+
+  // --- variant materiálu k práci (docs/KONFIGURATOR-MATERIAL.md §7 bod 6): cena patrí výrobku – položke z mapy ceny
+  // riadkov, ktoré sa variantom riadia (nie `VolbaCeny.katalog`); vlastný variant zákazky sa uloží ako nový variant
+  /** Vlastný variant zo zákazky (názov, spotreba a balenie zadané v zákazke). */
+  const vlastnyVariant = (dlazdica: Id, parameter: Id, volba: Id): VolbaCeny | undefined => m.konfig?.vlastneVolby[`${dlazdica}.${parameter}`]?.find((v) => v.id === volba) as VolbaCeny | undefined
+  /** Nový variant v Správe (s balením a spotrebou zo zákazky); s cenou nová položka cenníka v mape riadkov. */
+  const ulozVariant = async (miesto: MiestoDlazdice, p: ParameterCeny, nazov: string, zo: Pick<VolbaCeny, 'spotreba' | 'balenie'>, c: ZaznamCeny | null): Promise<VysledokUlozeniaDoSpravy> => {
+    const dl = miesto.dlazdica
+    const meno = nazov.trim()
+    const rovnaka = p.volby.find((v) => v.nazov.trim().toLowerCase() === meno.toLowerCase())
+    if (rovnaka) throw new ChybaDat('konflikt', `Variant „${rovnaka.nazov}“ už v Správe je – ponúkne sa v ďalších zákazkách.`, { konflikt: 'duplicita' })
+    const id = idZNazvu(meno, p.volby.map((v) => v.id), 'v')
+    const volba: VolbaCeny = {
+      id,
+      nazov: meno,
+      kratko: null,
+      nazovVRiadku: null,
+      neutralna: false,
+      znacky: p.vlastna?.znacky ?? [],
+      katalog: null,
+      rozmer: null,
+      ...(zo.spotreba !== undefined ? { spotreba: zo.spotreba } : {}),
+      ...(zo.balenie !== undefined ? { balenie: zo.balenie } : {}),
+    }
+    let upravena = nahradParameter(dl, pridajVolbu(p, volba))
+    if (!c) return ulozDef(nahradDlazdicu(def, upravena), { katalogPolozkaId: null, novaPolozka: false, cenaId: null })
+    const s0 = riadkyVariantu(dl, p.id)[0] as Sucast
+    const nova = await novaPolozka(meno, s0.mj ?? dl.mj, s0.sekcia ?? dl.sekcia ?? miesto.krok.sekcia, c)
+    upravena = nastavPolozkuVariantu(upravena, p.id, id, nova.id)
+    return ulozDef(nahradDlazdicu(def, upravena), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
+  }
+  /** Cena variantu: nová cena jeho položky z mapy riadkov; bez položky nová položka cenníka doplnená do mapy. */
+  const cenaVariantu = async (miesto: MiestoDlazdice, p: ParameterCeny, volbaId: Id, c: ZaznamCeny): Promise<VysledokUlozeniaDoSpravy> => {
+    const dl = miesto.dlazdica
+    const riadky = riadkyVariantu(dl, p.id)
+    const volba = p.volby.find((v) => v.id === volbaId)
+    if (!volba) {
+      const vlastna = vlastnyVariant(dl.id, p.id, volbaId)
+      if (!vlastna) throw neznama()
+      return ulozVariant(miesto, p, vlastna.nazov, vlastna, c)
+    }
+    const katalog = riadky.map((s) => (s.cena.druh === 'podlaParametra' ? s.cena.volby[volba.id] : undefined)).find((x) => x !== undefined)
+    if (katalog) return { definiciaId: null, revizia: null, katalogPolozkaId: katalog, novaPolozka: false, cenaId: await novaCena(katalog, c), sprava: ULOZENE }
+    const s0 = riadky[0] as Sucast
+    const nova = await novaPolozka(`${s0.nazov} – ${volba.nazov}`, s0.mj ?? dl.mj, s0.sekcia ?? dl.sekcia ?? miesto.krok.sekcia, c)
+    return ulozDef(nahradDlazdicu(def, nastavPolozkuVariantu(dl, p.id, volba.id, nova.id)), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
+  }
 
   if (vstup.druh === 'cena') {
     const kluc = rozlozKluc(vstup.kluc)
@@ -455,6 +535,7 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     const sekcia = dl.sekcia ?? miesto.krok.sekcia
     if (kluc.parameter && kluc.volba) {
       const p = dl.parametre.find((x) => x.id === kluc.parameter)
+      if (p?.typ === 'cena' && riadkyVariantu(dl, p.id).length > 0) return cenaVariantu(miesto, p, kluc.volba, c)
       const volba = p?.typ === 'cena' ? p.volby.find((v) => v.id === kluc.volba) : undefined
       if (!p || p.typ !== 'cena' || !volba) throw neznama()
       const pasmo = volba.katalog === null && p.pravidlo && volba.rozmer ? (pasmoPravidla(p.pravidlo, volba.rozmer)?.katalog ?? null) : null
@@ -479,8 +560,15 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     return ulozDef(nahradDlazdicu(def, { ...dl, cena: { druh: 'katalog', katalog: nova.id } }), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
   }
 
-  // „Ako sa to ráta“ do Správy (druh spotreba) – zápis do pravidla / variantu dorobí fáza B (Správa)
-  if (vstup.druh === 'spotreba') throw new ChybaDat('neplatne', 'Uloženie spotreby do Správy zatiaľ nie je hotové – upravte ju v Správe.')
+  // „Ako sa to ráta“ do Správy: spotreba a balenie do pravidla riadku alebo do voľby variantu aktívnej definície – nová
+  // revízia (copy-on-write); zákazka ostáva na svojej revízii a svojom „Ako sa to ráta“
+  if (vstup.druh === 'spotreba') {
+    const v = ulozSpotrebuDoDefinicie(def, vstup)
+    if ('chyba' in v) throw new ChybaDat('neplatne', v.chyba)
+    const bez = { katalogPolozkaId: null, novaPolozka: false, cenaId: null }
+    if (rovnakeHodnoty(v.definicia, def)) return { ...bez, definiciaId: aktivna.id, revizia: aktivna.revizia, sprava: 'Správa už má tieto hodnoty – nič sa nezmenilo.' }
+    return ulozDef(v.definicia, bez, 'Uložené do Správy – nové zákazky to budú rátať takto, táto zákazka ostáva, ako je.')
+  }
 
   if (vstup.druh === 'volba') {
     const miesto = miestoDlazdice(def, vstup.dlazdica)
@@ -492,6 +580,11 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     if (rovnaka) throw new ChybaDat('konflikt', `Voľba „${rovnaka.nazov}“ už v Správe je – ponúkne sa v ďalších zákazkách.`, { konflikt: 'duplicita' })
     const id = idZNazvu(nazov, p.volby.map((v) => v.id), 'v')
     const zaklad = { id, nazov, kratko: null, nazovVRiadku: null, neutralna: false, znacky: p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' ? (p.vlastna?.znacky ?? []) : [] }
+    // vlastný variant materiálu k práci: nový variant (balenie a spotreba zo zákazky), cena do mapy riadkov
+    if (p.typ === 'cena' && riadkyVariantu(dl, p.id).length > 0) {
+      const vlastna = vlastnyVariant(dl.id, p.id, vstup.volba)
+      return ulozVariant(miesto, p, nazov, { spotreba: vlastna?.spotreba, balenie: vlastna?.balenie }, vstup.predajMj !== null ? zaznam(vstup.predajMj, vstup.nakupMj) : null)
+    }
     let katalog: Uuid | null = null
     let cenaId: string | null = null
     let upraveny: ParameterSVolbami
