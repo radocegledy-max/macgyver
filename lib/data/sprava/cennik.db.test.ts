@@ -83,8 +83,8 @@ describe('oprávnenia', () => {
 describe('zoznam a detail', () => {
   it('filtre (konfigurátor, sekcia, nezaradené, dodávateľ, bez ceny, hľadanie bez diakritiky) a stránkovanie', async () => {
     const vsetko = ok(await zoznamCennika({ naStranu: 500 }))
-    // 349 položiek zo vzoru + 16 príkladov pre dynamický konfigurátor 01 (naplnSpravu, definicie-seed)
-    expect(vsetko.spolu).toBe(365)
+    // 349 položiek zo vzoru + 16 príkladov pre dynamický konfigurátor 01 + 5 nových pre 02 (naplnSpravu, definicie-seed)
+    expect(vsetko.spolu).toBe(370)
     // poradie: modul podľa lib/moduly, sekcia podľa šablóny, poradie
     expect(vsetko.polozky[0]).toMatchObject({ modulKod: 'stavba-praca', sekcia: 'Práce búracie' })
     const stavba = ok(await zoznamCennika({ modul: 'stavba-praca', naStranu: 500 }))
@@ -94,11 +94,12 @@ describe('zoznam a detail', () => {
     expect(murarske.polozky.every((p) => p.sekcia === 'Práce murárske')).toBe(true)
     expect(ok(await zoznamCennika({ sekcia: '' })).spolu).toBe(0)
     const bezCeny = ok(await zoznamCennika({ bezCeny: true, naStranu: 500 }))
-    expect(bezCeny.spolu).toBe(365 - 282 - 16)
+    // s cenou: 282 zo vzoru, 16 príkladov 01, 40 príkladov 02 (35 položkám vzoru bez ceny + 5 novým)
+    expect(bezCeny.spolu).toBe(370 - 282 - 16 - 40)
     expect(bezCeny.polozky.every((p) => p.cena === null && p.rezim === 'bezCeny' && p.predajMj === null)).toBe(true)
     expect(ok(await zoznamCennika({ hladat: 'penetracia hlbkova' })).polozky.map((p) => p.nazov)).toEqual(['Penetrácia hĺbková'])
     const strana2 = ok(await zoznamCennika({ naStranu: 100, strana: 2 }))
-    expect(strana2).toMatchObject({ strana: 2, naStranu: 100, pocetStran: 4, spolu: 365 })
+    expect(strana2).toMatchObject({ strana: 2, naStranu: 100, pocetStran: 4, spolu: 370 })
     expect(strana2.polozky).toHaveLength(100)
     expect(ok(await zoznamCennika({ naStranu: 100, strana: 99 })).strana).toBe(4)
     const sDodavatelom = vsetko.polozky.find((p) => p.dodavatel)!
@@ -184,7 +185,8 @@ describe('zápis', () => {
   })
 
   it('nová cena s platnosťou (budúca sa ešte neuplatní), história sa neprepisuje; cenníková cena → režim list', async () => {
-    const id = await idPodlaNazvu('Penetrácia hĺbková')
+    // položka bez ceny, ktorú konfigurátor 02 nepoužíva (príklad by mal novší dátum platnosti)
+    const id = await idPodlaNazvu('Poter cementový')
     const p1 = ok(await novaCenaPolozky(id, { nakupMj: '3,40', platnostOd: '1. 1. 2026', zdrojPopis: 'cenník Baumit 2026' })).polozka
     expect(p1.cena).toMatchObject({ nakupMj: '3.4', platnostOd: '2026-01-01', zdrojPopis: 'cenník Baumit 2026', zdroj: 'rucne' })
     const p2 = ok(await novaCenaPolozky(id, { cennikovaCena: '5', rabat: '20', platnostOd: '2099-01-01' })).polozka
@@ -201,10 +203,11 @@ describe('zápis', () => {
 
   it('hromadne: zmena cien o percento (nový záznam, bez ceny preskočené) a presun do sekcie', async () => {
     const s = await idPodlaNazvu('Stierkovanie stien - sadrová omietka')
-    const bez = await idPodlaNazvu('Omietka sádrová')
+    // položka bez ceny, ktorú konfigurátor 02 nepoužíva (inak by mala cenu „príklad“)
+    const bez = await idPodlaNazvu('Omietka jadrova jednovrstvová')
     const pred = ok(await detailPolozkyCennika(s)).polozka.cena!
     const v = ok(await zmenCenyOPercento({ ids: [s, bez], percento: '10' }))
-    expect(v).toEqual({ ok: true, zmenene: 1, preskocene: [{ id: bez, nazov: 'Omietka sádrová', dovod: 'nemá cenu' }] })
+    expect(v).toEqual({ ok: true, zmenene: 1, preskocene: [{ id: bez, nazov: 'Omietka jadrova jednovrstvová', dovod: 'nemá cenu' }] })
     const po = ok(await detailPolozkyCennika(s)).polozka
     expect(po.ceny).toHaveLength(2)
     expect(Number(po.cena!.nakupMj)).toBeCloseTo(Number(pred.nakupMj) * 1.1, 4)

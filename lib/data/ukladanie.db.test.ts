@@ -20,7 +20,8 @@ import type { DefiniciaKonfiguratora, KonfigModulu, RychlyStart } from '@/lib/ka
 import { konfigZRychlehoStartu } from '@/lib/kalkulacia/konfigurator/volby'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 import { CHYBA_GENEROVANEHO } from '@/lib/konfigurator/dynamicky/overenie'
-import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import { doplnZavisle, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import { zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie } from './jadro/definicie'
 import { naplnSpravu } from './jadro/naplnenie-spravy'
 
@@ -294,6 +295,63 @@ describe('ulozDavku – odmietnutie', () => {
     expect(await ulozDavku(davka(s2, [{ typ: 'polozka.odstran', modul: 'stavba-praca', id: gen.id }]))).toEqual({ ok: false, dovod: 'neplatne', sprava: CHYBA_GENEROVANEHO })
     // poznámka a výkres generovaného riadku sa zapísať dajú (§4.2)
     ok(await ulozDavku(davka(s2, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: gen.id, zmeny: { poznamka: 'Pre klienta', vykres: 'V-7' } }])))
+  })
+
+  it('závislý modul 02: zmena 01 s riadkami 02 prejde, Vrátiť obnoví oboje; zmena zdroja bez riadkov 02 = konflikt modulu 02', async () => {
+    await naplnSpravu(db())
+    const uuid = () => crypto.randomUUID()
+    const aktivne = await aktivneDefinicieDb(db(), ['stavba-praca', 'stavba-material'])
+    const ids = [aktivne['stavba-praca'] as string, aktivne['stavba-material'] as string]
+    const definicie = await nacitajDefinicie(db(), ids)
+    const [d01, d02] = ids.map((id) => definicie[id] as DefiniciaKonfiguratora) as [DefiniciaKonfiguratora, DefiniciaKonfiguratora]
+    const ceny = { ...(await cenyKatalogovDb(db(), katalogyDefinicie(d01))).ceny, ...(await cenyKatalogovDb(db(), katalogyDefinicie(d02))).ceny }
+    const prazdny = (definiciaId: string): KonfigModulu => ({ definiciaId, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} })
+    const s1 = await stav()
+    const k01 = konfigZRychlehoStartu(d01, d01.rychleStarty[0] as RychlyStart, prazdny(ids[0]!), s1.rozpocet.miestnosti, s1.rozpocet.vypocetMiestnosti, uuid)
+    ok(await ulozDavku(davka(s1, operacieKonfiguratora(s1.rozpocet, definicie, { modul: 'stavba-praca', konfig: k01 }, uuid, { ceny }))))
+    const s2 = await stav()
+    const zdroje = zdrojeGenerovania(s2.rozpocet, definicie, d02)
+    const k02 = konfigZRychlehoStartu(d02, d02.rychleStarty[0] as RychlyStart, prazdny(ids[1]!), s2.rozpocet.miestnosti, s2.rozpocet.vypocetMiestnosti, uuid, zdroje)
+    ok(await ulozDavku(davka(s2, operacieKonfiguratora(s2.rozpocet, definicie, { modul: 'stavba-material', konfig: k02 }, uuid, { ceny }))))
+    const s3 = await stav()
+    const material = (r: Rozpocet) => r.moduly.find((m) => m.kod === 'stavba-material')?.polozky.filter((p) => p.konfigKluc !== null) ?? []
+    const hmota = (r: Rozpocet) => material(r).find((p) => p.predmet === 'Samonivelizačná hmota – nivelizácia')?.mnozstvo
+    expect(material(s3.rozpocet)).toHaveLength(21)
+    expect(hmota(s3.rozpocet)).toBe('15')
+
+    // hrúbka nivelizácie v 01 → riadok hmoty v 02 v tej istej dávke
+    const k01b = stavba(s3.rozpocet).konfig as KonfigModulu
+    const niv = k01b.dlazdice.nivelizacia!
+    const hrubsia: KonfigModulu = { ...k01b, dlazdice: { ...k01b.dlazdice, nivelizacia: { ...niv, vyskyty: niv.vyskyty.map((v) => ({ ...v, parametre: { ...v.parametre, hr: 'h10' } })) } } }
+    const ops = operacieKonfiguratora(s3.rozpocet, definicie, { modul: 'stavba-praca', konfig: hrubsia }, uuid, { ceny })
+    ok(await ulozDavku(davka(s3, ops)))
+    const s4 = await stav()
+    // 68,43 m² × 10 mm × 1,6 kg = 1 094,88 × 1,1 = 1 204,368 ÷ 25 → 49 vriec
+    expect(hmota(s4.rozpocet)).toBe('49')
+    // Vrátiť = inverzia celej dávky (aj riadkov 02), strážca ju prijme
+    const v = aplikujDavku(s3.rozpocet, ops)
+    if (!v.ok) throw new Error(v.chyba.sprava)
+    ok(await ulozDavku(davka(s4, v.inverzne, { spatZnova: 'spat' })))
+    const s5 = await stav()
+    expect(hmota(s5.rozpocet)).toBe('15')
+    expect(vypocitajZakazku(s5.rozpocet).predaj.zaokruhlene).toBe(vypocitajZakazku(s3.rozpocet).predaj.zaokruhlene)
+
+    // vypnutie 01 bez zosúladenia 02 (zabudnutá cesta alebo súbeh) = konflikt modulu 02, nie „neplatné“
+    const vypni: Operacia[] = [{ typ: 'modul.uprav', modul: 'stavba-praca', zmeny: { zapnuty: false } }]
+    const konflikt = await ulozDavku(davka(s5, vypni))
+    expect(konflikt).toMatchObject({ ok: false, dovod: 'konflikt', entita: 'modul:stavba-material', kto: 'Eva Nováková' })
+    // s doplnením (hák obchodu) prejde; skupiny sú stíšené, voľby ostanú
+    ok(await ulozDavku(davka(s5, doplnZavisle(s5.rozpocet, definicie, vypni, uuid))))
+    const s6 = await stav()
+    expect(material(s6.rozpocet)).toHaveLength(0)
+    expect(Object.keys(s6.rozpocet.moduly.find((m) => m.kod === 'stavba-material')?.konfig?.dlazdice ?? {})).toHaveLength(10)
+    // úprava generovaného riadku 02 ostáva neplatná (strážca, nie konflikt)
+    const s7 = await stav()
+    const zapni = doplnZavisle(s7.rozpocet, definicie, [{ typ: 'modul.uprav', modul: 'stavba-praca', zmeny: { zapnuty: true } }], uuid)
+    ok(await ulozDavku(davka(s7, zapni)))
+    const s8 = await stav()
+    const riadok = material(s8.rozpocet)[0]!
+    expect(await ulozDavku(davka(s8, [{ typ: 'polozka.uprav', modul: 'stavba-material', id: riadok.id, zmeny: { mnozstvo: '1' } }]))).toEqual({ ok: false, dovod: 'neplatne', sprava: CHYBA_GENEROVANEHO })
   })
 
   it('uzamknutá verzia → zamknute', async () => {

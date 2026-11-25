@@ -1,12 +1,12 @@
 /**
- * Dynamický konfigurátor nad testovacou DB: seed definície 01 (dvakrát), uloženie volieb a miestností, audit po
+ * Dynamický konfigurátor nad testovacou DB: seed definície 01 a 02 (dvakrát), uloženie volieb a miestností, audit po
  * dlaždiciach, strážca, konflikt, kópia verzie, nemennosť revízie, miestnosti „v novej zákazke“.
  */
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { zalozTestovacieho } from '@/lib/auth/testy/pomocky'
 import { db } from '@/lib/db/klient'
-import { auditLog, katalogCena, katalogPolozka, konfiguratorDefinicia, miestnost, modul, nastavenia, nastavenieModulu, polozka, sablonaMiestnosti, verziaRozpoctu } from '@/lib/db/schema'
+import { auditLog, katalogCena, katalogPolozka, konfiguratorDefinicia, mernaJednotka, miestnost, modul, nastavenia, nastavenieModulu, polozka, sablonaMiestnosti, verziaRozpoctu } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
@@ -14,6 +14,8 @@ import { odhadVolieb } from '@/lib/kalkulacia/konfigurator/odhad'
 import { konfigZRychlehoStartu } from '@/lib/kalkulacia/konfigurator/volby'
 import type { DefiniciaKonfiguratora, KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import { katalogyDefinicie, overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
+import { zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
+import { CENY_PRIKLADU_02, MJ_BALENI_02, NOVE_POLOZKY_02 } from './jadro/definicie/stavba-material'
 import { CHYBA_GENEROVANEHO } from '@/lib/konfigurator/dynamicky/overenie'
 import { operacieKonfiguratora, zosuladModul, type ZmenaKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { dotknuteEntity, novaPolozka, type Davka, type Operacia, type VysledokUlozenia } from '@/lib/operacie'
@@ -22,6 +24,7 @@ import { porovnajRozpocty } from './porovnanie'
 import { jsonbAkoText } from './jadro/audit'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, nacitajRevizie, POPIS_PRIKLADU_CENY, sablonaMiestnostiDb } from './jadro/definicie'
 import { naplnSpravu } from './jadro/naplnenie-spravy'
+import { prazdnyVysledokDefinicii } from './jadro/definicie-seed'
 import { rozpocetZRiadkov } from './jadro/prevod'
 import { nacitajVerziu, riadkySKlucmi, type NacitanaVerzia } from './jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from './jadro/seed'
@@ -90,7 +93,8 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(v1.definicie.sablonyMiestnosti.nove).toBe(9)
     const aktivne = await aktivneDefinicieDb(db())
     definiciaId = aktivne['stavba-praca'] as string
-    expect(Object.keys(aktivne)).toEqual(['stavba-praca'])
+    // 01 a nad ňou 02 Stavba – materiál
+    expect(Object.keys(aktivne).sort()).toEqual(['stavba-material', 'stavba-praca'])
     const revizia = (await nacitajRevizie(db(), [definiciaId])).get(definiciaId)
     expect(revizia).toMatchObject({ modulKod: 'stavba-praca', revizia: 1 })
     definicia = revizia!.definicia
@@ -99,7 +103,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
       .select({ nazov: katalogPolozka.nazov, nakup: katalogCena.nakupMj, zdroj: katalogCena.zdroj, popis: katalogCena.zdrojPopis })
       .from(katalogCena)
       .innerJoin(katalogPolozka, eq(katalogPolozka.id, katalogCena.katalogPolozkaId))
-      .where(eq(katalogCena.zdrojPopis, POPIS_PRIKLADU_CENY))
+      .where(and(eq(katalogCena.zdrojPopis, POPIS_PRIKLADU_CENY), eq(katalogPolozka.modulKod, 'stavba-praca')))
     expect(priklady).toHaveLength(16)
     expect(priklady.find((p) => p.nazov === 'Pokládka dlažby – formát do 90 cm')).toMatchObject({ nakup: '38.3300', zdroj: 'rucne' })
     const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
@@ -114,6 +118,51 @@ describe('seed definície 01 (naplnSpravu)', () => {
     ])
     expect(vypocitajZakazku(vzor.rozpocet).predaj.zaokruhlene).toBe(predtym)
     expect(stavba(vzor.rozpocet).konfig).toBeNull()
+    expect(vzor.rozpocet.moduly.find((m) => m.kod === 'stavba-material')?.konfig).toBeNull()
+  })
+
+  it('definícia 02 nad 01: revízia 1, 5 nových položiek, 40 príkladov iba bez ceny (cena firmy ostane), 7 MJ balení', async () => {
+    const aktivne = await aktivneDefinicieDb(db(), ['stavba-material'])
+    const r02 = (await nacitajRevizie(db(), [aktivne['stavba-material'] as string])).get(aktivne['stavba-material'] as string)
+    expect(r02).toMatchObject({ modulKod: 'stavba-material', revizia: 1 })
+    expect(overDefiniciu(r02!.definicia, { zdroje: { 'stavba-praca': definicia } }).ok).toBe(true)
+    expect(r02!.definicia.kroky.map((k) => [k.id, k.dlazdice.length])).toEqual([
+      ['buranie', 1],
+      ['murovanie', 5],
+      ['podlahy', 1],
+      ['obklady', 2],
+      ['malovanie', 3],
+      ['ostatne', 8],
+    ])
+    const polozky02 = await db()
+      .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, sekcia: katalogPolozka.sekcia })
+      .from(katalogPolozka)
+      .where(eq(katalogPolozka.modulKod, 'stavba-material'))
+    expect(polozky02).toHaveLength(53 + 5)
+    for (const n of NOVE_POLOZKY_02) expect(polozky02.find((p) => p.nazov === n.nazov)).toMatchObject({ mj: n.mj, sekcia: 'Materiál stavebný' })
+    const ceny02 = await db()
+      .select({ nazov: katalogPolozka.nazov, nakup: katalogCena.nakupMj, popis: katalogCena.zdrojPopis })
+      .from(katalogCena)
+      .innerJoin(katalogPolozka, eq(katalogPolozka.id, katalogCena.katalogPolozkaId))
+      .where(eq(katalogPolozka.modulKod, 'stavba-material'))
+    const priklady = ceny02.filter((c) => c.popis === POPIS_PRIKLADU_CENY)
+    expect(priklady.map((c) => c.nazov).sort()).toEqual([...Object.keys(CENY_PRIKLADU_02), ...NOVE_POLOZKY_02.map((p) => p.nazov)].sort())
+    expect(priklady).toHaveLength(40)
+    // predaj z ukážky ÷ (1 + prirážka 02 = 10 %), na centy: 13,90 ÷ 1,1 = 12,6364 → 12,64
+    expect(priklady.find((c) => c.nazov === 'Lepidlo S-line LFLEX20 flex')?.nakup).toBe('12.6400')
+    expect(priklady.find((c) => c.nazov === 'YTONG 150')?.nakup).toBe('3.3600')
+    // cena firmy sa neprepíše; položky bez ceny v ukážke ostanú bez ceny
+    expect(ceny02.filter((c) => c.nazov === 'YTONG 50' || c.nazov === 'YTONG 100').map((c) => [c.nazov, c.nakup, c.popis === POPIS_PRIKLADU_CENY])).toEqual(
+      expect.arrayContaining([
+        ['YTONG 50', '1.8460', false],
+        ['YTONG 100', '2.5000', false],
+      ]),
+    )
+    expect(ceny02.filter((c) => c.nazov === 'YTONG 50' || c.nazov === 'YTONG 100')).toHaveLength(2)
+    expect(ceny02.filter((c) => ['Vodoinštalačný materiál', 'Kurenársky materiál', 'Zrkadlo Float s opracovaním'].includes(c.nazov))).toEqual([])
+    const mj = (await db().select({ z: mernaJednotka.znacka }).from(mernaJednotka)).map((x) => x.z)
+    expect(mj).toEqual(expect.arrayContaining([...MJ_BALENI_02]))
+    expect(MJ_BALENI_02).toHaveLength(7)
   })
 
   it('druhé naplnenie nič nezmení (definícia, cenník, šablóny, miestnosti vzoru)', async () => {
@@ -129,16 +178,35 @@ describe('seed definície 01 (naplnSpravu)', () => {
     }
     const pred = await pocty()
     const v2 = await naplnSpravu(db())
-    expect(v2.definicie).toEqual({ definicia: false, novePolozky: 0, chybajucePolozky: [], sablonyMiestnosti: { nove: 0, doplnene: 0 }, miestnostiVzoru: 0 })
+    expect(v2.definicie).toEqual(prazdnyVysledokDefinicii())
+    expect(v2.merneJednotky).toBe(0)
     expect(await pocty()).toEqual(pred)
   })
 
   it('generátor nad definíciou a cenníkom z DB dá kontrolné sumy (Kompletná rekonštrukcia)', async () => {
     const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
     const { ceny } = await cenyKatalogovDb(db(), katalogyDefinicie(definicia))
-    const o = odhadVolieb({ definicia, konfig: { ...kompletna(vzor.rozpocet), ceny }, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, prirazka: '0.2' })
+    const o = odhadVolieb({ definicia, konfig: { ...kompletna(vzor.rozpocet), ceny }, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje: {}, prirazka: '0.2' })
     expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene]).toEqual([30, 2, '11478.86'])
     expect(Object.values(ceny).filter((c) => c.priklad)).toHaveLength(16)
+  })
+
+  it('generátor 02 nad definíciami a cenníkom z DB dá zlatú sadu (Kompletná rekonštrukcia → Materiál ku všetkým prácam)', async () => {
+    const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
+    const id02 = (await aktivneDefinicieDb(db(), ['stavba-material']))['stavba-material'] as string
+    const def02 = (await nacitajDefinicie(db(), [id02]))[id02]!
+    const ceny01 = (await cenyKatalogovDb(db(), katalogyDefinicie(definicia))).ceny
+    const ceny02 = (await cenyKatalogovDb(db(), katalogyDefinicie(def02))).ceny
+    const k01 = { ...kompletna(vzor.rozpocet), ceny: ceny01 }
+    const r = { moduly: [{ kod: 'stavba-praca', zapnuty: true, konfig: k01 }] } as unknown as Rozpocet
+    const zdroje = zdrojeGenerovania(r, { [definiciaId]: definicia }, def02)
+    const prazdne02 = { definiciaId: id02, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: ceny02 }
+    const k02 = konfigZRychlehoStartu(def02, def02.rychleStarty[0]!, prazdne02, vzor.rozpocet.miestnosti, vzor.rozpocet.vypocetMiestnosti, () => crypto.randomUUID(), zdroje)
+    const o = odhadVolieb({ definicia: def02, konfig: k02, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje, prirazka: '0.1' })
+    expect(o.generovanie.chyby).toEqual([])
+    // rovnaké čísla ako jednotková zlatá sada (lib/kalkulacia/konfigurator/material.test.ts)
+    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene]).toEqual([21, 0, '1245.84'])
+    expect(o.generovanie.riadky[1]?.predmet).toBe('Omietka sádrová – stierkovanie')
   })
 
   it('šablóna miestností a aktívne revízie', async () => {

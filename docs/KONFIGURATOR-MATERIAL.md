@@ -842,3 +842,54 @@ Zjednodušenia z §10.4 sa bez nového rozhodnutia nepoužijú; ak fáza narasti
 miesta s `modul.uprav { zapnuty }` som v komponentoch nenašiel, hák ich pokryje tak či tak); koncové medzery v názvoch
 položiek hárku Stavba_materiál; či `kontextSpusteniaDb` načíta ceny definície 02 pre krok `rychlyStart` (komentár
 to tvrdí); výkon generovania na slabom zariadení; čísla zlatej sady nad VZOR (treba spočítať prvým behom).
+
+---
+
+## 12. Odchýlky pri stavbe – fáza A
+
+Čo sa pri stavbe jadra (kolo k13, fáza A) urobilo inak než v §2 – §8 a prečo. Všetko ostatné je podľa návrhu.
+
+1. **Výstup generátora pre 01 bajtovo rovnaký:** nové polia výsledku sú voliteľné a vznikajú iba pri skupine materiálu –
+   `VysledokVyskytu.praca` / `odporucane`, `SucastVyskytu.uplatnena` / `vypocet` (pri 01 chýbajú). `vypocet` je null aj pri
+   neuplatnenej súčasti skupiny (práca jej `ak` nespĺňa). `DlazdicaVKroku.skupina` je iba pri vlastnom materiáli skupiny.
+2. **Strážca:** `overGenerovaneRiadky` ostáva (`string | null`, existujúce testy bez zmeny); pribudol `chybaStrazcu` →
+   `{ sprava, modul, zavisla }`. Konflikt (§5.3) = závislý modul, ktorého voľby dávka nemenila, a zmenil sa jeho zdroj
+   (zapnutie alebo voľby); úprava generovaného riadku 02 ostáva „neplatné“. Revízia závislého modulu, ktorá sa
+   nenačítala (neprejde schémou), sa nepovažuje za závislú. `potrebneNaOverenie.definicie` = revízie všetkých modulov
+   s voľbami, len keď treba kontrolu.
+3. **Chýbajúca revízia zdroja:** `zdrojeGenerovania` zdroj s voľbami, ktorého revízia nie je v `definicie`, **vynechá**
+   (generátor ohlási `chybaZdroj`, zosúladenie vyhodí `ChybaZosuladenia`) – nie `definicia: null`, ktoré by skupinu
+   stíšilo a riadky zmazalo pre chýbajúci vstup.
+4. **`doplnZavisle`** zosúladí iba závislé moduly, ktorým dávka zmenila zdroj (zapnutie alebo voľby) – inú dávku vráti
+   bez zmeny (aj prázdnu a neplatnú). Tabuľková úprava riadku 02 sa tak potichu „neopraví“ (strážca ju odmietne ako dnes).
+   Hák v ráme (`ObchodRozpoctu`) pri `ChybaZosuladenia` pošle dávku bez doplnenia (server → konflikt).
+5. **`SnimkaCeny.nazov`:** `cenyKatalogovDb` vracia názov pri každej položke; `snimkaVolieb` ho vo voľbách nechá iba pri
+   položkách, ktorých názov ide do riadku (`{ material: true }`) – snímky 01 ostávajú bajtovo rovnaké.
+6. **`cenaPriklad`:** jedno varovanie za modul („3 položky majú cenu „príklad“ – overte ich.“, skok na prvý taký riadok),
+   iba generované riadky v súčte bez prepisu. Dotkne sa aj 01: konfigurátor s príkladmi má štítok „1 upozornenie“
+   namiesto „Hotové“ a riadok v Kontrole pred odoslaním (v jeho prospech, §8.5).
+7. **Ceny „príklad“ 02:** nákup = predaj ÷ 1,1 **na centy** (ako 01, `nakupPrikladu(predaj, prirážka)`) – predaj v
+   aplikácii sa od ukážky líši o zlomok centu (13,904 € namiesto 13,90 €); tvrdenie §8.4 „presne“ neplatí.
+8. **Seed 02:** bez aktívnej definície 01 sa 02 nezaloží. Okrem skupín, ktorých práca v 01 nie je, sa vynechá aj skupina,
+   ktorej odkaz (voľba, parameter, súčasť práce) neprejde overením so zdrojom 01. Výsledok je v
+   `VysledokDefinicii.material` (definícia, nové položky, ceny príklad, chýbajúce položky, vynechané skupiny).
+   Ceny príklad dostane položka, ktorá nemá **žiadny** záznam v `katalog_cena`.
+9. **Definícia 02:** „Materiál na zakrývanie“ je v kroku Maľovanie (ako ukážka) so sekciou „Materiál ostatný“; ikony
+   Ostatného materiálu sú z existujúcich (rura, nastroj, okno). Pravidlá sú podľa §8.2 (stojky `zaVyskyt`, spojky
+   ÷ 20 bez rezervy, zakrývanie × 6 / 3 / 1 ks upraviteľné).
+10. **Overenie definície:** variant spotreby s cenou „bez ceny“ je chyba (cena musí byť položka alebo podľa variantu);
+    spotreba a balenie (pravidlo, voľba variantu, `ako`) musia byť **kladné** (zod `kladneMnozstvo`); odporúčanie bez
+    variantu je chyba; rezerva najviac 10 volieb. Server pri uložení zdroja vracia varovania závislej definície ako
+    „Stavba – materiál: <hláška overenia>“.
+11. **Rýchly štart:** `konfigZRychlehoStartu(…, zdroje?)` (nie `prace?`) – so zdrojmi vynechá skupiny bez práce a
+    druhý výskyt skupiny, `vsetkyZPrace` pridá skupiny v poradí definície; bez zdrojov sa nič z toho nevyhodnocuje (01).
+    Počiatočný variant: `novyVyskyt(…, { prace })` a čistá `odporucanyVariant`; `zapniDlazdicu` (akcie.ts, fáza B1) ich
+    má použiť.
+12. **Uloženie do Správy, druh `spotreba`:** schéma vstupu je hotová (`ulozenie.ts`), server ho zatiaľ odmietne
+    („Uloženie spotreby do Správy zatiaľ nie je hotové…“) – zápis dorobí fáza B2.
+13. **Nevyhnutné zásahy mimo územia A** (aby sa aplikácia skompilovala a 02 nespadlo pred fázou B): `ZakladPohladu.zdroje?`
+    a odhady v `pohlad.ts` so `zdroje: z.zdroje ?? {}`; `KontextDynamicky` počíta zdroje zo zákazky (01 nesleduje
+    moduly); `suvislosti.ts` voliteľné `zdroje`; Správa – nové druhy v prepínačoch (`SucastiDlazdice`, `ZakladDlazdice`,
+    `ParametreDlazdice`, `SablonaNazvu`, `UlozitDoSpravy`, `lib/sprava/definicia/{sablona,texty,upravy,nahlad}`) s
+    predvolenými hodnotami bez formulárov; `lib/ai/kontext.ts`, `lib/ai/prace.ts` (`zdroje: {}`),
+    `lib/asistent/pohlad.ts` (popis `cenaPriklad`).

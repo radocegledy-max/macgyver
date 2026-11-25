@@ -108,9 +108,10 @@ describe('dodávatelia', () => {
 describe('číselníky', () => {
   it('merné jednotky: založenie (jedinečná značka bez ohľadu na veľkosť písmen), úprava, deaktivácia, poradie', async () => {
     const j = ok(await zoznamMernychJednotiek()).jednotky
-    expect(j.map((x) => x.znacka)).toEqual(['m²', 'bm', 'm', 'ks', 'set', 'bal', 'km', 'hod', 'rol'])
+    // základné jednotky + balenia materiálu konfigurátora 02 (naplnSpravu)
+    expect(j.map((x) => x.znacka)).toEqual(['m²', 'bm', 'm', 'ks', 'set', 'bal', 'km', 'hod', 'rol', 'vrece', 'kanister', 'vedro', 'plechovka', 'kartuša', 'platňa', 'sada'])
     const po = ok(await zalozMernuJednotku({ znacka: ' kpl ', nazov: 'komplet' })).jednotky
-    expect(po.at(-1)).toMatchObject({ znacka: 'kpl', nazov: 'komplet', poradie: 10, aktivna: true })
+    expect(po.at(-1)).toMatchObject({ znacka: 'kpl', nazov: 'komplet', poradie: 17, aktivna: true })
     expect(await zalozMernuJednotku({ znacka: 'KS' })).toMatchObject({ ok: false, dovod: 'konflikt', sprava: 'Merná jednotka „ks“ už v číselníku je.' })
     expect(await zalozMernuJednotku({ znacka: '' })).toMatchObject({ ok: false, dovod: 'neplatne' })
     const kpl = po.at(-1)!
@@ -224,7 +225,7 @@ describe('história zmien', () => {
     const presne = ok(await historiaZmien({ operacia: 'dodavatel.zaloz' }))
     expect(presne.polozky.every((z) => z.operacia === 'dodavatel.zaloz' && z.pole === null)).toBe(true)
     const system = ok(await historiaZmien({ zdroj: 'system', entita: 'merna_jednotka' }))
-    expect(system.spolu).toBe(9)
+    expect(system.spolu).toBe(9 + 7)
     const vzor = ok(await historiaZmien({ entita: 'polozka', naStranu: 1 }))
     expect(vzor.polozky[0]).toMatchObject({ zakazka: { nazov: 'VZOR – s klimatizáciami' }, verziaCislo: 1, zdroj: 'import' })
     const zakazkaId = vzor.polozky[0]!.zakazka!.id

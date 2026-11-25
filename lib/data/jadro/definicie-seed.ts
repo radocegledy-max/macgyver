@@ -1,6 +1,7 @@
 /**
- * Naplnenie definície konfigurátora 01 Stavba – práca pri nasadení (docs/KONFIGURATOR-DYNAMICKY.md §8.3) – volá ho
- * `naplnSpravu` na konci, v tej istej transakcii. Idempotentné:
+ * Naplnenie definícií konfigurátorov 01 Stavba – práca (docs/KONFIGURATOR-DYNAMICKY.md §8.3) a 02 Stavba – materiál
+ * (docs/KONFIGURATOR-MATERIAL.md §8.1) pri nasadení – volá ho `naplnSpravu` na konci, v tej istej transakcii.
+ * Idempotentné:
  *
  * 1. **definícia a cenník** – iba ak `stavba-praca` ešte nemá žiadnu revíziu (aj keby ju Admin medzičasom zmenil):
  *    - odkazy `kat(…)` sa dohľadajú v cenníku modulu (presná zhoda názvu, aktívna položka); chýbajúca sa nezaloží
@@ -11,19 +12,27 @@
  * 2. **šablóny miestností** – prázdnym značkám a chýbajúcim rozmerom šablón s názvom z ukážky doplní hodnoty,
  *    chýbajúce šablóny Obývačka … Balkón (`MI_RYCHLE`) založí, „v novej zákazke“ = nie;
  * 3. **miestnosti vzorovej zákazky** (rozhodnutie 4) – 7 miestností ukážky (kódy m1 – m7) do poslednej rozpracovanej
- *    verzie vzoru, iba ak nemá žiadnu miestnosť; súčty vzoru sa nemenia (modul 01 vzoru nemá voľby).
+ *    verzie vzoru, iba ak nemá žiadnu miestnosť; súčty vzoru sa nemenia (modul 01 vzoru nemá voľby);
+ * 4. **definícia 02** – iba ak `stavba-material` ešte nemá žiadnu revíziu a 01 má aktívnu definíciu: skladá sa nad
+ *    aktívnou definíciou 01 (skupina, ktorej práca tam nie je, sa vynechá s hlásením), odkazy `kat(…)` v cenníku
+ *    `stavba-material` (názov po `trim()`), 5 nových položiek `nova(…)`, ceny „príklad“ iba položkám **bez akejkoľvek
+ *    ceny** (nákup = predaj ÷ (1 + predvolená prirážka 02), na centy – cena firmy sa nikdy neprepíše), revízia 1
+ *    (`overDefiniciu` so zdrojom 01 musí prejsť) a ukazovateľ `nastavenie_modulu.definicia_id`.
  *
  * Každý zápis ide do AuditLogu so zdrojom `system` (záznamy vracia volajúcemu).
  */
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { dnesnyDatum } from '@/lib/cennik/cena'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { katalogCena, katalogPolozka, konfiguratorDefinicia, miestnost, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
-import type { Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import { katalogCena, katalogPolozka, konfiguratorDefinicia, miestnost, nastavenia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
+import { d } from '@/lib/kalkulacia/desatinne'
+import type { Cislo } from '@/lib/kalkulacia'
+import type { DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { norm } from '@/lib/kalkulacia'
 import type { ZaznamAuditu } from './audit'
-import { POPIS_PRIKLADU_CENY } from './definicie'
+import { aktivneDefinicieDb, nacitajDefinicie, POPIS_PRIKLADU_CENY } from './definicie'
+import { bezChybajucichPrac, CENY_PRIKLADU_02, definiciaStavbaMaterial, KOD_MODULU_02 } from './definicie/stavba-material'
 import {
   definiciaStavbaPraca,
   KOD_MODULU_01,
@@ -49,6 +58,33 @@ export type VysledokDefinicii = {
   sablonyMiestnosti: { nove: number; doplnene: number }
   /** miestnosti vložené do vzorovej zákazky */
   miestnostiVzoru: number
+  /** dynamický konfigurátor 02 Stavba – materiál (docs/KONFIGURATOR-MATERIAL.md §8.1) */
+  material: VysledokMaterialu
+}
+
+export type VysledokMaterialu = {
+  /** založená revízia 1 definície 02 */
+  definicia: boolean
+  /** nové položky cenníka (YTONG 75 …) */
+  novePolozky: number
+  /** ceny „príklad“ položkám, ktoré nemali žiadnu cenu (vrátane nových) */
+  cenyPrikladu: number
+  /** názvy položiek `kat(…)`, ktoré cenník 02 nemá (riadky ostali bez ceny) */
+  chybajucePolozky: string[]
+  /** skupiny, ktorých práca v aktívnej definícii 01 nie je (vynechané) */
+  vynechaneSkupiny: string[]
+}
+
+/** Prázdny výsledok naplnenia definícií (aj pre `naplnSpravu`). */
+export function prazdnyVysledokDefinicii(): VysledokDefinicii {
+  return {
+    definicia: false,
+    novePolozky: 0,
+    chybajucePolozky: [],
+    sablonyMiestnosti: { nove: 0, doplnene: 0 },
+    miestnostiVzoru: 0,
+    material: { definicia: false, novePolozky: 0, cenyPrikladu: 0, chybajucePolozky: [], vynechaneSkupiny: [] },
+  }
 }
 
 type Zaznam = (entita: string, entitaId: string, pole: string | null, stara: unknown, nova: unknown, z?: { zakazkaId: string; verziaId: string }) => ZaznamAuditu
@@ -160,12 +196,115 @@ async function naplnMiestnostiVzoru(tx: DbAleboTransakcia, v: VysledokDefinicii,
   v.miestnostiVzoru = nove.length
 }
 
-/** Naplní definíciu 01, šablóny miestností a miestnosti vzoru (v transakcii volajúceho). */
+/** Predvolená prirážka konfigurátora (Správa → Konfigurátory), inak z Nastavení. */
+async function prirazkaModulu(tx: DbAleboTransakcia, kod: string): Promise<Cislo> {
+  const [n] = await tx.select({ p: nastavenieModulu.predvolenaPrirazka }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, kod))
+  if (n?.p != null) return d(n.p).toFixed()
+  const [z] = await tx.select({ p: nastavenia.predvolenaPrirazka }).from(nastavenia).where(eq(nastavenia.id, 1))
+  return z ? d(z.p).toFixed() : '0.2'
+}
+
+/** Cesty chýb overenia → id dlaždíc skupín, ktoré chybu spôsobili (vynechajú sa a overí sa znova). */
+function skupinySChybou(def: DefiniciaKonfiguratora, cesty: readonly string[]): Set<string> {
+  const out = new Set<string>()
+  for (const c of cesty) {
+    const m = /^kroky\.(\d+)\.dlazdice\.(\d+)/.exec(c)
+    const dl = m ? def.kroky[Number(m[1])]?.dlazdice[Number(m[2])] : undefined
+    if (dl?.mnozstvo.druh === 'zPrace') out.add(dl.id)
+  }
+  return out
+}
+
+async function naplnDefiniciu02(tx: DbAleboTransakcia, v: VysledokMaterialu, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<void> {
+  const [ma] = await tx.select({ id: konfiguratorDefinicia.id }).from(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.modulKod, KOD_MODULU_02)).limit(1)
+  if (ma) return
+  // materiál sa ráta z prác 01 – bez aktívnej definície 01 nie je z čoho
+  const id01 = (await aktivneDefinicieDb(tx, [KOD_MODULU_01]))[KOD_MODULU_01]
+  const def01 = id01 ? (await nacitajDefinicie(tx, [id01]))[id01] : undefined
+  if (!def01) return
+
+  const cennik = await tx
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, poradie: katalogPolozka.poradie })
+    .from(katalogPolozka)
+    .where(and(eq(katalogPolozka.modulKod, KOD_MODULU_02), eq(katalogPolozka.aktivna, true)))
+  const podlaNazvu = new Map<string, Uuid>()
+  for (const p of [...cennik].sort((a, b) => (a.id < b.id ? -1 : 1))) if (!podlaNazvu.has(p.nazov.trim())) podlaNazvu.set(p.nazov.trim(), p.id)
+  let poradie = cennik.reduce((m, p) => Math.max(m, p.poradie), 0)
+  const chybajuce = new Set<string>()
+  const nove = new Map<string, NovaPolozkaCennika>()
+  const pouzite = new Set<string>()
+  definiciaStavbaMaterial({
+    kat: (nazov) => {
+      const id = podlaNazvu.get(nazov) ?? null
+      if (id) pouzite.add(nazov)
+      else chybajuce.add(nazov)
+      return id
+    },
+    nova: (p) => podlaNazvu.get(p.nazov) ?? (nove.set(p.nazov, p), null),
+  })
+
+  const prirazka = await prirazkaModulu(tx, KOD_MODULU_02)
+  const dnes = dnesnyDatum()
+  const cenaPrikladu = async (id: Uuid, predaj: Cislo) => {
+    const nakupMj = nakupPrikladu(predaj, prirazka)
+    await tx.insert(katalogCena).values({ katalogPolozkaId: id, platnostOd: dnes, nakupMj, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU, vytvorilId: ktoId })
+    audit.push(zaznam('katalog_polozka', id, 'cena', null, { platnostOd: dnes, nakupMj, cennikovaCena: null, rabat: null, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU }))
+    v.cenyPrikladu++
+  }
+  for (const p of nove.values()) {
+    const [r] = await tx
+      .insert(katalogPolozka)
+      .values({ nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_02, sekcia: p.sekcia, poradie: ++poradie, zmenilId: ktoId })
+      .returning({ id: katalogPolozka.id })
+    const id = (r as { id: string }).id
+    podlaNazvu.set(p.nazov, id)
+    audit.push(zaznam('katalog_polozka', id, null, null, { nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_02, sekcia: p.sekcia, poradie }))
+    await cenaPrikladu(id, p.prikladPredaj)
+  }
+  v.novePolozky = nove.size
+  // ceny „príklad“ iba položkám bez akejkoľvek ceny – cena firmy sa nikdy neprepíše (rozhodnutie k bodu 13)
+  const sPrikladom = [...pouzite].filter((n) => Object.hasOwn(CENY_PRIKLADU_02, n))
+  const ids = sPrikladom.map((n) => podlaNazvu.get(n) as Uuid)
+  const sCenou = new Set(
+    ids.length === 0 ? [] : (await tx.selectDistinct({ id: katalogCena.katalogPolozkaId }).from(katalogCena).where(inArray(katalogCena.katalogPolozkaId, ids))).map((r) => r.id),
+  )
+  for (const n of sPrikladom.sort((a, b) => a.localeCompare(b, 'sk'))) {
+    const id = podlaNazvu.get(n) as Uuid
+    if (!sCenou.has(id)) await cenaPrikladu(id, CENY_PRIKLADU_02[n] as Cislo)
+  }
+  v.chybajucePolozky = [...chybajuce].sort((a, b) => a.localeCompare(b, 'sk'))
+
+  // definícia nad aktívnou 01: skupiny bez práce (aj s odkazom na voľbu, ktorú Admin v 01 zmenil) sa vynechajú
+  const uplna = definiciaStavbaMaterial({ kat: (nazov) => podlaNazvu.get(nazov) ?? null, nova: (p) => podlaNazvu.get(p.nazov) ?? null })
+  let vysledok = bezChybajucichPrac(uplna, def01)
+  let overenie = overDefiniciu(vysledok.definicia, { zdroje: { [KOD_MODULU_01]: def01 } })
+  if (!overenie.ok) {
+    const zle = skupinySChybou(vysledok.definicia, overenie.chyby.map((c) => c.cesta))
+    vysledok = bezChybajucichPrac(uplna, def01, zle)
+    overenie = overDefiniciu(vysledok.definicia, { zdroje: { [KOD_MODULU_01]: def01 } })
+  }
+  if (!overenie.ok) throw new Error(`Definícia 02 neprešla overením: ${overenie.chyby.map((c) => `${c.cesta}: ${c.sprava}`).join('; ')}`)
+  v.vynechaneSkupiny = vysledok.vynechane
+  const [zalozena] = await tx
+    .insert(konfiguratorDefinicia)
+    .values({ modulKod: KOD_MODULU_02, revizia: 1, format: 1, dokument: overenie.definicia as unknown as Record<string, unknown>, vytvorilId: ktoId, zmenilId: ktoId })
+    .returning({ id: konfiguratorDefinicia.id })
+  const definiciaId = (zalozena as { id: string }).id
+  audit.push(zaznam('konfigurator_definicia', definiciaId, null, null, { modulKod: KOD_MODULU_02, revizia: 1, zdrojovaRevizia: null }))
+  const [n] = await tx.select({ definiciaId: nastavenieModulu.definiciaId }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, KOD_MODULU_02))
+  if (n) await tx.update(nastavenieModulu).set({ definiciaId, zmenilId: ktoId }).where(eq(nastavenieModulu.modulKod, KOD_MODULU_02))
+  else await tx.insert(nastavenieModulu).values({ modulKod: KOD_MODULU_02, definiciaId, zmenilId: ktoId })
+  audit.push(zaznam('nastavenie_modulu', KOD_MODULU_02, 'definiciaId', n?.definiciaId ?? null, definiciaId))
+  v.definicia = true
+}
+
+/** Naplní definíciu 01, šablóny miestností, miestnosti vzoru a definíciu 02 (v transakcii volajúceho). */
 export async function naplnDefinicie(tx: DbAleboTransakcia, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<VysledokDefinicii> {
-  const v: VysledokDefinicii = { definicia: false, novePolozky: 0, chybajucePolozky: [], sablonyMiestnosti: { nove: 0, doplnene: 0 }, miestnostiVzoru: 0 }
+  const v = prazdnyVysledokDefinicii()
   await naplnDefiniciu01(tx, v, audit, zaznam, ktoId)
   await naplnSablonyMiestnosti(tx, v, audit, zaznam, ktoId)
   await naplnMiestnostiVzoru(tx, v, audit, zaznam, ktoId)
+  await naplnDefiniciu02(tx, v.material, audit, zaznam, ktoId)
   return v
 }
 
@@ -178,6 +317,12 @@ export function popisDefinicii(v: VysledokDefinicii): string[] {
     riadky.push(`šablóny miestností z ukážky: nové ${v.sablonyMiestnosti.nove}, doplnené značky a rozmery ${v.sablonyMiestnosti.doplnene}`)
   }
   if (v.miestnostiVzoru > 0) riadky.push(`miestnosti vzorovej zákazky: ${v.miestnostiVzoru}`)
+  const m = v.material
+  if (m.definicia) {
+    riadky.push(`definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: ${m.novePolozky}, ceny „príklad“ položkám bez ceny: ${m.cenyPrikladu})`)
+  }
+  for (const n of m.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 02 nie je – riadok materiálu ostal bez ceny (doplňte ju v cenníku)`)
+  for (const n of m.vynechaneSkupiny) riadky.push(`POZOR: „${n}“ – práca v konfigurátore 01 nie je, skupina materiálu sa vynechala`)
   return riadky
 }
 
