@@ -136,6 +136,12 @@ function riadkyZakazky(n: NovyNavrh, pred: Rozpocet): RiadokZhrnutia[] {
   return out.length > 0 ? out : [{ popis: 'predaj zákazky', pred: z.pred.predaj, po: z.po.predaj, format: 'eur' }]
 }
 
+/** Veta bez AI pre agenta: k „Kontroly a výpočty fungujú ďalej“ patria aj skripty firmy a pravidlá (jedna veta, nie dve). */
+export function bezAiAgenta(sprava: string): string {
+  const KONTROLY = 'Kontroly a výpočty fungujú ďalej'
+  return sprava.includes(KONTROLY) ? sprava.replace(KONTROLY, 'Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej') : `${sprava} Skripty firmy a pravidlá bez AI fungujú ďalej.`
+}
+
 /**
  * Voľný príkaz agenta v zákazke s AI. Bez AI (vypnutá, limit, bez kľúča) pokojná veta; bez zmeny odpoveď modelu.
  * `definicie` = definície dynamických konfigurátorov aktívnej zákazky (zosúladenie miestností).
@@ -151,7 +157,7 @@ export async function vykonajPrikazAgenta(
   if (text.trim() === '') return { stav: 'nerozpoznany', sprava: 'Napíšte, čo mám v zákazke spraviť.' }
   const data = dataPoziadavky(k)
   const beh = await pripravBeh(k, 'agent', data)
-  if (jeBezAi(beh)) return { stav: beh.stav, sprava: `${beh.sprava} Skripty firmy a pravidlá bez AI fungujú ďalej.` }
+  if (jeBezAi(beh)) return { stav: beh.stav, sprava: bezAiAgenta(beh.sprava) }
 
   const kontext = novyKontextBehu({ rozpocet: r, modulKod: null, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
   kontext.definicie = definicie

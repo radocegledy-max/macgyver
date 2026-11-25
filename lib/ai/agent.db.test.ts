@@ -117,7 +117,7 @@ describe('agent s AI (mock)', () => {
     const pocet = m.volania.length
     const v = await vykonajPrikazAgenta(p.k, 'ponuka', 'pridaj kúpeľňu')
     expect(v).toMatchObject({ stav: 'vypnute' })
-    expect('sprava' in v && v.sprava).toContain('Skripty firmy a pravidlá bez AI fungujú ďalej.')
+    expect('sprava' in v && v.sprava).toBe('AI je v Správe vypnutá. Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.')
     expect(m.volania.length).toBe(pocet)
     await db().update(nastavenia).set({ aiZapnute: true }).where(eq(nastavenia.id, 1))
   })

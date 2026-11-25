@@ -111,8 +111,7 @@ test('AI vypnutá v Správe: voľný príkaz dá pokojnú vetu, skript firmy a p
     await prikaz(page, 'navrhni niečo pekné do obývačky')
     const neviem = vysledok(page).locator('[data-rz="agent-neviem"]')
     await expect(neviem).toContainText('Toto zatiaľ neviem.', SERVER)
-    await expect(neviem).toContainText('AI je v Správe vypnutá.')
-    await expect(neviem).toContainText('Skripty firmy a pravidlá bez AI fungujú ďalej.')
+    await expect(neviem).toContainText('AI je v Správe vypnutá. Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.')
     // skript firmy bez AI
     await prikaz(page, skript)
     await expect(res(page)).toContainText(obsahuje('Prirážka Svietidlá: 50 % → 31 %'), SERVER)
