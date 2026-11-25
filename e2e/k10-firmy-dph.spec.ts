@@ -69,10 +69,12 @@ test.describe('Admin – prepínač Platiteľ DPH', () => {
     await expect(udajeFirmy(page).getByRole('status').filter({ hasText: 'Údaje firmy sú uložené' })).toBeVisible()
     await expect(page.locator('[data-rz="chybajuce-udaje"]')).not.toContainText('IČ DPH')
 
+    await nastavPlatitela(druha!, true)
+    // História zmien (tabuľka zmien pri 1 440 px)
+    if (test.info().project.name !== 'desk-1440') return
     await otvorSpravu(page, 'historia', '?druh=firmy')
     const zaznamy = page.getByRole('table', { name: 'Zmeny' }).locator('tbody > tr')
     await expect(zaznamy.filter({ hasText: 'Platiteľ DPH' }).first()).toBeVisible()
-    await nastavPlatitela(druha!, true)
   })
 })
 

@@ -96,7 +96,8 @@ test.describe('Admin – Správa → Firmy a ponuka', () => {
     await expect(udajeFirmy(page).getByRole('status').filter({ hasText: 'Údaje firmy sú uložené' })).toBeVisible()
     expect((await firmaZDb(id!))?.predponaCisla).toBe('MS2')
 
-    // História zmien: predpona firmy
+    // História zmien: predpona firmy (tabuľka zmien pri 1 440 px)
+    if (test.info().project.name !== 'desk-1440') return
     await otvorSpravu(page, 'historia', '?druh=firmy')
     const zaznamy = page.getByRole('table', { name: 'Zmeny' }).locator('tbody > tr')
     await expect(zaznamy.filter({ hasText: 'Predpona čísla ponuky' }).filter({ hasText: 'MS2' }).first()).toBeVisible()
