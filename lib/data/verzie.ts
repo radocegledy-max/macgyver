@@ -6,6 +6,7 @@
  */
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { eq } from 'drizzle-orm'
+import { after } from 'next/server'
 import { db } from '@/lib/db/klient'
 import { zakazka } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
@@ -15,6 +16,7 @@ import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { nacitajRiadkyVerzii, nacitajVerziuVTransakcii, riadkySKlucmi } from './jadro/riadky'
 import { novaVerziaDb, odosliVerziuDb, verzieZakazky } from './jadro/zakazky'
+import { prepocitajZvyklostiPoOdoslani } from './agent/zvyklosti'
 import { sumyZVysledku } from './import'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
 import { porovnajRozpocty, type PorovnanieVerzii } from './porovnanie'
@@ -58,8 +60,21 @@ export async function odosliVerziu(verziaId: string): Promise<Odpoved<{ uzamknut
   return zapis('odosliVerziu', async (ktoId) => {
     if (!jeUuid(verziaId)) return chyba('neexistuje', 'Verzia rozpočtu neexistuje.')
     const v = await db().transaction((tx) => odosliVerziuDb(tx, verziaId, ktoId))
+    await prepocetPoOdoslani()
     return { ok: true, uzamknutaKedy: (v.uzamknutaKedy as Date).toISOString() }
   })
+}
+
+/**
+ * Zvyklosti agenta (docs/AGENT.md §5) sa prepočítajú po odoslaní – mimo transakcie odoslania a v požiadavke až po
+ * odpovedi (`after`), takže odoslanie nespomalia; chyba rozboru sa iba zaloguje. Mimo požiadavky (testy) hneď.
+ */
+async function prepocetPoOdoslani(): Promise<void> {
+  try {
+    after(prepocitajZvyklostiPoOdoslani)
+  } catch {
+    await prepocitajZvyklostiPoOdoslani()
+  }
 }
 
 /**
