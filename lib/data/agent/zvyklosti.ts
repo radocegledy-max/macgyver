@@ -191,8 +191,8 @@ export type VysledokPrepoctu = { nove: number; obnovene: number; neplatne: numbe
 /**
  * Prepočet zvyklostí (po odoslaní verzie a tlačidlom „Prepočítať“): nový odtlačok → `caka`; čakajúci, ktorý rozbor
  * nenašiel → `neplatny`; `neplatny` nájdený znova → `caka` (obnoví obsah a dôkaz); čakajúci nájdený znova dostane
- * čerstvý obsah a dôkaz; `prijaty` a `zamietnuty` sa nemenia (ten istý návrh sa nevráti). Všetky čakajúce a neplatné
- * dostanú `prepocitane` = teraz. Volajúci dá transakciu (zámok proti súbežnému prepočtu).
+ * čerstvý obsah a dôkaz; `prijaty` a `zamietnuty` sa nemenia (ten istý návrh sa nevráti). Všetky návrhy dostanú
+ * `prepocitane` = teraz (čas posledného prepočtu). Volajúci dá transakciu (zámok proti súbežnému prepočtu).
  */
 export async function prepocitajZvyklostiDb(tx: DbAleboTransakcia): Promise<VysledokPrepoctu> {
   await tx.execute(sql`select pg_advisory_xact_lock(${ZAMOK_PREPOCTU})`)
@@ -218,8 +218,8 @@ export async function prepocitajZvyklostiDb(tx: DbAleboTransakcia): Promise<Vysl
       if (e.stav === 'neplatny') obnovene += 1
     }
   }
-  // neplatné, ktoré ostali neplatné, dostanú čas prepočtu (veta „Prepočítané …“ sa berie z najnovšieho)
-  await tx.update(agentNavrh).set({ prepocitane: teraz }).where(eq(agentNavrh.stav, 'neplatny'))
+  // čas prepočtu dostanú všetky návrhy (aj rozhodnuté – ich stav a obsah sa nemení); veta „Naposledy prepočítané …“
+  await tx.update(agentNavrh).set({ prepocitane: teraz })
   const zmiznute = [...existujuce.values()].filter((e) => e.stav === 'caka' && !najdene.has(e.odtlacok)).map((e) => e.id)
   if (zmiznute.length > 0) await tx.update(agentNavrh).set({ stav: 'neplatny', prepocitane: teraz }).where(inArray(agentNavrh.id, zmiznute))
   return { nove, obnovene, neplatne: zmiznute.length, pocetPonuk: ponuky.length }

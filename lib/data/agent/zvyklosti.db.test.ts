@@ -126,8 +126,9 @@ describe('prepočet, prijatie a zamietnutie', () => {
     expect(v.prepocet.pocetPonuk).toBe(6)
     expect(v.stav.vetaMalaPonuk).toBeNull()
     const druhy = v.stav.navrhy.map((n) => n.druh)
-    // skript A + B (v každej ponuke); C a E sú v 3 ponukách vždy spolu (aj s A a B) → zvyčajne aj medzi nimi a k A, B
-    expect(druhy).toEqual(['skript', 'zvycajne', 'zvycajne', 'zvycajne', 'zvycajne', 'zvycajne', 'zvycajne', 'prirazka'])
+    // skript A + B (v každej ponuke); C a E sú v 3 ponukách vždy spolu → zvyčajne aj C → E a E → C (A, B sú v ponukách
+    // tak či tak – v skripte – a zvyčajne aj k nim nevznikne)
+    expect(druhy).toEqual(['skript', 'zvycajne', 'zvycajne', 'prirazka'])
     const skript = v.stav.navrhy[0]
     const zvycajne = v.stav.navrhy.filter((n) => n.druh === 'zvycajne')
     const ce = zvycajne.find((n) => (n.obsah as { ak: { id: string } }).ak.id === C.id && (n.obsah as { pridat: { id: string } }).pridat.id === E.id)
@@ -152,7 +153,7 @@ describe('prepočet, prijatie a zamietnutie', () => {
     // druhý prepočet: tie isté odtlačky – nič nové, žiadne zdvojenie
     const v2 = ok(await prepocitajZvyklosti())
     expect(v2.prepocet).toMatchObject({ nove: 0, obnovene: 0, neplatne: 0 })
-    expect((await vsetkyNavrhy()).length).toBe(8)
+    expect((await vsetkyNavrhy()).length).toBe(4)
     expect(v2.stav.prepocitane).not.toBeNull()
   })
 
@@ -230,32 +231,34 @@ describe('prepočet, prijatie a zamietnutie', () => {
   })
 
   it('čakajúci návrh, ktorý rozbor prestal nachádzať, je neplatný a skrytý; nájdený znova čaká (obnovený)', async () => {
-    const stavy = async () => (await vsetkyNavrhy()).map((n) => n.stav).sort()
-    // čakajú 4 „zvyčajne aj“ (C → A, C → B, E → A, E → B); prijaté: skript, C → E, prirážka; zamietnuté E → C
-    expect((await navrhy()).map((n) => n.druh)).toEqual(['zvycajne', 'zvycajne', 'zvycajne', 'zvycajne'])
-    const z = await db().select({ id: zakazka.id }).from(zakazka).where(inArray(zakazka.nazov, ['Z1', 'Z2', 'Z3', 'Z4']))
-    // archivované zákazky sa nerátajú → ostanú 2 ponuky, rozbor nič nenájde, čakajúce sú neplatné (skryté)
+    // ďalšie 3 ponuky s C a E → C a E sú v 6 z 9 ponúk → nový skript A, B, C, E (iný odtlačok) čaká
+    for (const n of ['Z7', 'Z8', 'Z9']) await ponuka(n, [C, E])
+    const v1 = ok(await prepocitajZvyklosti())
+    expect(v1.prepocet.nove).toBe(1)
+    expect(v1.stav.navrhy.map((n) => n.druh)).toEqual(['skript'])
+    const novy = v1.stav.navrhy[0]!
+    expect(novy.dokaz.z).toBe(9)
+    const z = await db().select({ id: zakazka.id }).from(zakazka).where(inArray(zakazka.nazov, ['Z7', 'Z8', 'Z9']))
+    // archivované zákazky sa nerátajú → skript A, B, C, E rozbor nenájde → neplatný (skrytý); rozhodnuté sa nemenia
     await db().transaction(async (tx) => {
       for (const x of z) await archivujZakazkuDb(tx, x.id, null)
     })
-    const v = ok(await prepocitajZvyklosti())
-    expect(v.prepocet).toMatchObject({ neplatne: 4, pocetPonuk: 2 })
-    expect(v.stav.navrhy).toEqual([])
-    expect(await stavy()).toEqual(['neplatny', 'neplatny', 'neplatny', 'neplatny', 'prijaty', 'prijaty', 'prijaty', 'zamietnuty'])
-    // zákazky späť → neplatné čakajú znova; prijaté a zamietnuté sa nezmenia
+    const v2 = ok(await prepocitajZvyklosti())
+    expect(v2.prepocet).toMatchObject({ neplatne: 1, pocetPonuk: 6 })
+    expect(v2.stav.navrhy).toEqual([])
+    expect((await db().select().from(agentNavrh).where(eq(agentNavrh.id, novy.id)))[0]!.stav).toBe('neplatny')
+    expect((await vsetkyNavrhy()).map((n) => n.stav).sort()).toEqual(['neplatny', 'prijaty', 'prijaty', 'prijaty', 'zamietnuty'])
+    // zákazky späť → neplatný čaká znova (obnovený)
     await db().transaction(async (tx) => {
       for (const x of z) await archivujZakazkuDb(tx, x.id, null, false)
     })
-    const v2 = ok(await prepocitajZvyklosti())
-    expect(v2.prepocet).toMatchObject({ nove: 0, obnovene: 4, neplatne: 0 })
-    expect(v2.stav.navrhy).toHaveLength(4)
-    expect(await stavy()).toEqual(['caka', 'caka', 'caka', 'caka', 'prijaty', 'prijaty', 'prijaty', 'zamietnuty'])
+    const v3 = ok(await prepocitajZvyklosti())
+    expect(v3.prepocet).toMatchObject({ nove: 0, obnovene: 1, neplatne: 0 })
+    expect(v3.stav.navrhy.map((n) => n.id)).toEqual([novy.id])
   })
 
   it('Upraviť a prijať: koncept s krokmi návrhu, uložený skript s iným názvom a frázou; podklady editora', async () => {
-    // ďalšie 3 ponuky s C a E → C a E sú v 6 z 9 ponúk → nový skript A, B, C, E (iný odtlačok)
-    for (const n of ['Z7', 'Z8', 'Z9']) await ponuka(n, [C, E])
-    const n = ok(await prepocitajZvyklosti()).stav.navrhy.find((x) => x.druh === 'skript')!
+    const n = (await navrhy()).find((x) => x.druh === 'skript')!
     expect(n.dokaz.z).toBe(9)
     const u = ok(await navrhNaUpravu(n.id)).navrh
     expect(u.kroky).toEqual((n.obsah as { kroky: unknown }).kroky)
