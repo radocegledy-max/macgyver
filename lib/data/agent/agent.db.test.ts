@@ -188,6 +188,8 @@ describe('Správa → Skripty a oprávnenia', () => {
     expect(await upravSkript(s!.id, { popis: 'x' }, s!.verziaRiadku)).toMatchObject({ ok: false, dovod: 'konflikt' })
     const k = ok(await duplikujSkript(s!.id))
     expect(k.skript.nazov).toBe('Podlaha komplet (kópia)')
+    // kópia bez spúšťacích fráz (rovnaká fráza by spúšťala dva skripty), popis a aktivita ostávajú
+    expect(k.skript).toMatchObject({ frazy: [], popis: 'Laminát s lištami', aktivny: false })
     ok(await zmazSkript(k.skript.id))
     expect(await detailSkriptu(k.skript.id)).toMatchObject({ ok: false, dovod: 'neexistuje' })
     const audit = await db().select({ pole: auditLog.pole, operacia: auditLog.operacia }).from(auditLog).where(eq(auditLog.entita, 'agent_skript')).orderBy(asc(auditLog.id))

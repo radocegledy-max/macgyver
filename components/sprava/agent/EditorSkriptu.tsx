@@ -548,7 +548,7 @@ function StavSkriptu({ skript, pracuje, onAktivny }: { skript: Skript; pracuje: 
     setHlasenie({ druh: 'pracuje', text: 'Kopíruje sa…' })
     const v = await duplikujSkript(skript.id)
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
-    router.push(`${trasaSkriptu(v.skript.id)}?hlaska=${encodeURIComponent(`Kópia „${v.skript.nazov}“ je založená – upravte ju podľa potreby.`)}`)
+    router.push(`${trasaSkriptu(v.skript.id)}?hlaska=${encodeURIComponent(`Kópia „${v.skript.nazov}“ je založená – bez spúšťacích fráz (tie ostali pôvodnému skriptu). Upravte ju podľa potreby.`)}`)
   }
   const zmaz = async () => {
     setHlasenie({ druh: 'pracuje', text: 'Maže sa…' })

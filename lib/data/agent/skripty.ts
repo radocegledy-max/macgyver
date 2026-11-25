@@ -160,7 +160,10 @@ export async function zmazSkriptDb(tx: DbAleboTransakcia, id: string, k: Kontext
   await zapisAudit(tx, [zaznamSpravy(k, ENTITA, id, null, doAuditu({ ...r, kroky: (r.kroky ?? []) as KrokSkriptu[], povod: r.povod as PovodSkriptu }), null)])
 }
 
-/** Kópia „… (kópia)“ s rovnakými krokmi, frázami a aktivitou; vráti id kópie. */
+/**
+ * Kópia „… (kópia)“ s rovnakými krokmi, popisom a aktivitou, ale **bez spúšťacích fráz** – rovnaká fráza by spúšťala dva
+ * skripty naraz (panel by sa pri nej pýtal, ktorý); frázy kópie si Admin doplní sám. Vráti id kópie.
+ */
 export async function duplikujSkriptDb(tx: DbAleboTransakcia, id: string, k: KontextZapisu): Promise<string> {
   const [r] = await tx.select().from(agentSkript).where(eq(agentSkript.id, id))
   if (!r) throw new ChybaDat('neexistuje', NEEXISTUJE)
