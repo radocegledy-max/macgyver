@@ -6,8 +6,9 @@
  * oddelené `\n`, „---“ = krajina údaj neposkytuje) a `requestDate`.
  *
  * Do VIES ide **iba overované IČ DPH** (žiadne číslo žiadateľa, nič o zákazke). Tvar sa skontroluje pred volaním,
- * časový limit je 8 s a pri sieťovej chybe sa volanie raz zopakuje. Adresa služby je iba tu – klient ju nikdy nevidí
- * (strážca „žiadna cudzia doména“ v E2E).
+ * časový limit je 8 s na celé overenie a pri okamžitej sieťovej chybe sa volanie raz zopakuje (po vypršaní limitu nie –
+ * používateľ nečaká dvakrát 8 s). Adresa služby je iba tu – klient ju nikdy nevidí (strážca „žiadna cudzia doména“
+ * v E2E).
  *
  * Testy nikdy nevolajú skutočnú službu: Vitest vstrekne `fetch`, E2E a ručné skúšky nastavia `VIES_MOCK_SUBOR`
  * (JSON: IČ DPH → odpoveď VIES alebo `{ "siet": true }` = sieťová chyba, voliteľne `"cakatMs"`; neznáme číslo =
@@ -88,21 +89,30 @@ function zvolFetch(m: MoznostiVies): typeof fetch {
   return fetch
 }
 
+/** Volanie prerušil časový limit (`AbortSignal.timeout` → `TimeoutError`, prerušenie bez dôvodu → `AbortError`). */
+function jeCasovyLimit(e: unknown): boolean {
+  const meno = typeof e === 'object' && e !== null && 'name' in e ? e.name : null
+  return meno === 'TimeoutError' || meno === 'AbortError'
+}
+
 /**
- * Overí IČ DPH vo VIES. Zlý tvar sa do služby neposiela; sieťová chyba (aj časový limit) sa raz zopakuje, potom
- * `nedostupne`. HTTP chyba služby = `nedostupne`.
+ * Overí IČ DPH vo VIES. Zlý tvar sa do služby neposiela. Časový limit {@link LIMIT_MS} platí pre celé overenie
+ * (aj s opakovaním), používateľ teda nečaká dlhšie: okamžitá sieťová chyba (napr. „fetch failed“) sa raz zopakuje
+ * v zvyšku limitu, po vypršaní limitu je hneď `nedostupne` (žiadny druhý pokus). Druhá sieťová chyba, HTTP chyba
+ * služby a odpoveď, ktorá nie je JSON = `nedostupne`.
  */
 export async function overVoVies(vstup: string, moznosti: MoznostiVies = {}): Promise<VysledokVies> {
   const n = normalizujIcDph(vstup)
   if (!n.ok) return { stav: 'zly-tvar', sprava: n.sprava }
   const f = zvolFetch(moznosti)
   const url = `${ADRESA}/${n.krajina}/vat/${encodeURIComponent(n.cislo)}`
+  const limit = AbortSignal.timeout(LIMIT_MS)
   for (let pokus = 1; pokus <= 2; pokus++) {
     let odpoved: Response
     try {
-      odpoved = await f(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS), cache: 'no-store' })
-    } catch {
-      if (pokus === 1) continue
+      odpoved = await f(url, { headers: { Accept: 'application/json' }, signal: limit, cache: 'no-store' })
+    } catch (e) {
+      if (pokus === 1 && !jeCasovyLimit(e) && !limit.aborted) continue
       return { stav: 'nedostupne', sprava: HLASKA_NEDOSTUPNE }
     }
     if (!odpoved.ok) return { stav: 'nedostupne', sprava: HLASKA_NEDOSTUPNE }

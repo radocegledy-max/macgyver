@@ -88,16 +88,37 @@ describe('služba VIES (bez siete – vstreknutý fetch)', () => {
     expect(naUlozenie({ stav: 'nedostupne', sprava: 'x' })).toBeNull()
   })
 
-  it('sieťová chyba sa raz zopakuje; dvakrát = nedostupné (nie neplatné); HTTP chyba a zlé JSON = nedostupné', async () => {
+  it('okamžitá sieťová chyba → druhý pokus; dvakrát = nedostupné (nie neplatné); HTTP chyba a zlé JSON = nedostupné', async () => {
     const raz = vi.fn().mockRejectedValueOnce(new TypeError('fetch failed')).mockResolvedValueOnce(odpoved(ZIVA_PLATNA))
     expect(await overVoVies('IE6388047V', { fetch: raz })).toMatchObject({ stav: 'platne' })
     expect(raz).toHaveBeenCalledTimes(2)
-    const dvakrat = vi.fn().mockRejectedValue(new DOMException('časový limit', 'TimeoutError'))
+    // oba pokusy majú ten istý limit (8 s na celé overenie, nie 8 s na pokus)
+    const [[, init1], [, init2]] = raz.mock.calls as unknown as [[string, RequestInit], [string, RequestInit]]
+    expect(init2.signal).toBe(init1.signal)
+    const dvakrat = vi.fn().mockRejectedValue(new TypeError('fetch failed'))
     expect(await overVoVies('IE6388047V', { fetch: dvakrat })).toEqual({ stav: 'nedostupne', sprava: expect.any(String) })
     expect(dvakrat).toHaveBeenCalledTimes(2)
     expect(await overVoVies('IE6388047V', { fetch: vi.fn(async () => odpoved({}, 503)) })).toMatchObject({ stav: 'nedostupne' })
     expect(await overVoVies('IE6388047V', { fetch: vi.fn(async () => new Response('<html>', { status: 200 })) })).toMatchObject({ stav: 'nedostupne' })
     expect(LIMIT_MS).toBe(8000)
+  })
+
+  it('časový limit → jediný pokus a hneď nedostupné (používateľ nečaká 2 × 8 s)', async () => {
+    for (const chyba of [new DOMException('časový limit', 'TimeoutError'), new DOMException('prerušené', 'AbortError')]) {
+      const f = vi.fn().mockRejectedValue(chyba)
+      expect(await overVoVies('IE6388047V', { fetch: f })).toEqual({ stav: 'nedostupne', sprava: 'VIES práve neodpovedá, skúste to o chvíľu.' })
+      expect(f).toHaveBeenCalledTimes(1)
+    }
+    // sieťová chyba až po vypršaní limitu (pomalé spojenie) sa tiež neopakuje
+    const vyprsany = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('časový limit', 'TimeoutError')))
+    try {
+      const f = vi.fn().mockRejectedValue(new TypeError('fetch failed'))
+      expect(await overVoVies('IE6388047V', { fetch: f })).toMatchObject({ stav: 'nedostupne' })
+      expect(f).toHaveBeenCalledTimes(1)
+      expect(vyprsany).toHaveBeenCalledWith(LIMIT_MS)
+    } finally {
+      vyprsany.mockRestore()
+    }
   })
 
   it('zlý tvar sa neposiela; bez vstreknutého fetch a mocku test skončí chybou (žiadna skutočná služba)', async () => {
