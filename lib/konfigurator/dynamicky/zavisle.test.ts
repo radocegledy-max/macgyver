@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Rozpocet } from '@/lib/kalkulacia'
+import type { Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { DEFINICIA_01_ID, idKatalogu01 } from '@/lib/testy/konfigurator'
 import { DEFINICIA_02_ID, definicie0102, idKatalogu02, konfig01, konfig02, rozpocet0102, snimka02, vyskyt } from '@/lib/testy/material'
@@ -126,5 +127,74 @@ describe('snímka cien závislého modulu', () => {
     const s01 = konfig01({ kontajner: [vyskyt('k')] })
     const sNazvom = { [idKatalogu01('Prenájom a odvoz kontajnera na odpad')]: { ...s01.ceny[idKatalogu01('Prenájom a odvoz kontajnera na odpad')]!, nazov: 'Prenájom a odvoz kontajnera na odpad' } }
     expect(snimkaVolieb(DEF[DEFINICIA_01_ID]!, { ...s01, ceny: {} }, sNazvom)).toEqual({ [idKatalogu01('Prenájom a odvoz kontajnera na odpad')]: s01.ceny[idKatalogu01('Prenájom a odvoz kontajnera na odpad')] })
+  })
+})
+
+describe('náhodné voľby 01 a 02 (pevné semienko)', () => {
+  /** mulberry32 – deterministický generátor */
+  function generator(semienko: number) {
+    let a = semienko >>> 0
+    const dalsie = () => {
+      a = (a + 0x6d2b79f5) >>> 0
+      let t = a
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const vyber = <T>(pole: readonly T[]): T => pole[Math.floor(dalsie() * pole.length)] as T
+    return { dalsie, vyber }
+  }
+  const d1 = DEF[DEFINICIA_01_ID]!
+  const d2 = DEF[DEFINICIA_02_ID]!
+  const dlazdice = (d: typeof d1) => d.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])])
+  const kody = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']
+
+  it('generátor 02 je deterministický, riadky sedia s balením, zosúladenie je idempotentné a strážca dávku prijme', () => {
+    const g = generator(130)
+    let riadkov = 0
+    let stisenych = 0
+    for (let kolo = 0; kolo < 40; kolo++) {
+      const v01: Record<string, Vyskyt[]> = {}
+      for (const dl of dlazdice(d1)) {
+        if (g.dalsie() < 0.5) continue
+        const parametre: Record<string, string | boolean> = {}
+        for (const p of dl.parametre) {
+          if ('volby' in p && p.volby.length > 0 && g.dalsie() < 0.7) parametre[p.id] = g.vyber(p.volby).id
+          if (p.typ === 'prepinac') parametre[p.id] = g.dalsie() < 0.5
+        }
+        const sucasti = Object.fromEntries(dl.sucasti.filter(() => g.dalsie() < 0.3).map((s) => [s.id, { zapnuta: g.dalsie() < 0.5 }]))
+        const miestnosti = kody.filter(() => g.dalsie() < 0.4)
+        const vlastne = g.dalsie() < 0.1 ? '7.5' : null
+        v01[dl.id] = [vyskyt(`p${kolo}-${dl.id}`, { parametre, sucasti, miestnosti, vlastne, kusy: g.dalsie() < 0.3 ? '2' : null, rozmer: dl.mnozstvo.druh === 'rozmer' ? { dlzka: g.vyber(['0', '2.4', '3.5']), vyska: '2.6' } : null })]
+      }
+      const v02: Record<string, Vyskyt[]> = {}
+      for (const dl of dlazdice(d2)) {
+        if (g.dalsie() < 0.4) continue
+        const parametre: Record<string, string> = {}
+        for (const p of dl.parametre) if ('volby' in p && g.dalsie() < 0.6) parametre[p.id] = g.vyber(p.volby).id
+        const sucasti = Object.fromEntries(dl.sucasti.filter(() => g.dalsie() < 0.3).map((s) => [s.id, { zapnuta: g.dalsie() < 0.6, ...(g.dalsie() < 0.3 ? { ako: { [g.vyber(['-', 'stan', 'flex'])]: { spotreba: '3' } } } : {}) }]))
+        v02[dl.id] = [vyskyt(`g${kolo}-${dl.id}`, { parametre, sucasti, kusy: g.dalsie() < 0.3 ? '3' : null })]
+      }
+      const r0 = rozpocet0102()
+      const r1 = aplikuj(r0, operacieKonfiguratora(r0, DEF, { modul: 'stavba-praca', konfig: konfig01(v01) }, noveId))
+      const ops02 = operacieKonfiguratora(r1, DEF, { modul: 'stavba-material', konfig: konfig02(v02) }, noveId)
+      const r2 = aplikuj(r1, ops02)
+      expect(chybaStrazcu(r1, r2, DEF, AKTIVNE)).toBeNull()
+      expect(zosuladModul(r2, DEF, 'stavba-material', noveId)).toEqual([])
+      const k02 = m02(r2).konfig!
+      for (const p of m02(r2).polozky) expect(Number(p.mnozstvo)).toBeGreaterThan(0)
+      riadkov += m02(r2).polozky.length
+      stisenych += Object.keys(k02.dlazdice).filter((id) => m02(r2).polozky.every((p) => !p.konfigKluc?.startsWith(`g${kolo}-${id}:`))).length
+      // zmena zapnutia zdroja: doplnená dávka prejde strážcom, druhé doplnenie nič nepridá
+      const vypni: Operacia[] = [{ typ: 'modul.uprav', modul: 'stavba-praca', zmeny: { zapnuty: g.dalsie() < 0.5 } }]
+      const plna = doplnZavisle(r2, DEF, vypni, noveId)
+      const r3 = aplikuj(r2, plna)
+      expect(chybaStrazcu(r2, r3, DEF, AKTIVNE)).toBeNull()
+      expect(doplnZavisle(r2, DEF, plna, noveId)).toEqual(plna)
+      expect(m02(r3).konfig).toEqual(k02)
+    }
+    // sada nie je prázdna: veľa riadkov aj stíšených skupín
+    expect(riadkov).toBeGreaterThan(200)
+    expect(stisenych).toBeGreaterThan(20)
   })
 })

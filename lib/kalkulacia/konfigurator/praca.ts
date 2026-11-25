@@ -83,12 +83,22 @@ export function zdrojeGenerovania(
 }
 
 /**
+ * Posledné práce zdroja podľa objektu stavu zdroja: rozhranie počíta generátor závislej definície pre každý odhad
+ * (dlaždice, rýchle štarty) nad tými istými zdrojmi – zdroj sa vygeneruje raz. Vstupy sú nemenné (stav obchodu).
+ */
+const pamatPrac = new WeakMap<ZdrojPrac, { miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti; prace: ReadonlyMap<Id, readonly VyskytPrace[]> }>()
+
+/**
  * Práce jedného zdroja: `generujModul` zdroja (bez zdrojov – hĺbka 1) a výskyty aktívnych dlaždíc s množstvom,
  * MJ, krátkym popisom, dĺžkou (zdroj rozmer), kódmi miestností, hodnotami parametrov a zapnutými súčasťami.
- * Vypnutý zdroj alebo zdroj bez volieb nemá žiadne práce.
+ * Vypnutý zdroj alebo zdroj bez volieb nemá žiadne práce. Ten istý objekt zdroja s tými istými miestnosťami a
+ * konštantami vráti zapamätaný výsledok.
  */
-export function praceZdroja(zdroj: ZdrojPrac, miestnosti: readonly Miestnost[], vypocet: VypocetMiestnosti): Map<Id, VyskytPrace[]> {
+export function praceZdroja(zdroj: ZdrojPrac, miestnosti: readonly Miestnost[], vypocet: VypocetMiestnosti): ReadonlyMap<Id, readonly VyskytPrace[]> {
+  const pamat = pamatPrac.get(zdroj)
+  if (pamat && pamat.miestnosti === miestnosti && pamat.vypocet === vypocet) return pamat.prace
   const out = new Map<Id, VyskytPrace[]>()
+  pamatPrac.set(zdroj, { miestnosti, vypocet, prace: out })
   const { definicia, konfig } = zdroj
   if (!zdroj.zapnuty || konfig === null || definicia === null) return out
   const g = generujModul({ definicia, konfig, miestnosti, vypocet, zdroje: {} })

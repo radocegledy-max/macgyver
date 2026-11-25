@@ -242,6 +242,14 @@ describe('práce zdroja', () => {
     expect(p.get('novePriecky')?.[0]).toMatchObject({ mnozstvo: '9.1', dlzka: '3.5' })
     expect(p.get('novePriecky')?.[0]?.hodnoty.mat).toMatchObject({ typ: 'volba', volba: { id: 'sdk' } })
     expect([...(p.get('stierkovanie')?.[0]?.sucasti ?? [])]).toEqual(['pen'])
+    // ten istý zdroj s tými istými miestnosťami = zapamätaný výsledok; iné miestnosti = nový výpočet
+    const zdroj = { zapnuty: true, definicia: d1, konfig: k }
+    const mi = miestnostiVzoru()
+    const prvy = praceZdroja(zdroj, mi, V)
+    expect(praceZdroja(zdroj, mi, V)).toBe(prvy)
+    expect(praceZdroja(zdroj, [...mi], V)).not.toBe(prvy)
+    expect(praceZdroja(zdroj, mi, { ...V })).not.toBe(prvy)
+    expect(praceZdroja(zdroj, mi, V)).toEqual(prvy)
     // vypnutý zdroj, zdroj bez volieb alebo bez definície = žiadne práce
     expect(praceZdroja({ zapnuty: false, definicia: d1, konfig: k }, miestnostiVzoru(), V).size).toBe(0)
     expect(praceZdroja({ zapnuty: true, definicia: d1, konfig: null }, miestnostiVzoru(), V).size).toBe(0)
