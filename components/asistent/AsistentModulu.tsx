@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useAgentObrazovky } from '@/components/agent/AgentKontext'
 import { ZvycajneAj } from '@/components/agent/ZvycajneAj'
+import { bezAiAgenta } from '@/lib/ai/hlasky'
 import { AsistentProvider, useAsistent } from './AsistentKontext'
 import { PriceSuggestions } from './PriceSuggestions'
 import { RelationChecks } from './RelationChecks'
@@ -31,7 +32,8 @@ function VPaneli() {
     pocet: pocet + zvycajne,
     prikazAi: obsluhaAi,
     ukazka,
-    poznamkaAi: stavAi && stavAi.stav !== 'ok' ? stavAi.sprava : null,
+    // tá istá veta ako agent na ostatných obrazovkách: povie aj skripty firmy a pravidlá bez AI (kolo k12)
+    poznamkaAi: stavAi && stavAi.stav !== 'ok' && stavAi.sprava ? bezAiAgenta(stavAi.sprava) : null,
     casti: <CastiSkladania kod={kod} onZvycajne={setZvycajne} />,
   })
 }

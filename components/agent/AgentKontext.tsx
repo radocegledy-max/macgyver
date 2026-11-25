@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
-import { HLASKY } from '@/lib/ai/hlasky'
+import { bezAiAgenta, HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
 import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
@@ -561,7 +561,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       if (jeBezAi(v)) {
-        neviem(v.sprava)
+        // aj v Skladaní (poradca) tá istá veta ako agent: skripty firmy a pravidlá bez AI fungujú ďalej (kolo k12)
+        neviem(bezAiAgenta(v.sprava))
         void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return
       }
