@@ -61,6 +61,13 @@ export type VstupSlucky = {
   system: string
   /** voliteľný druhý blok systému (katalóg) – cachovaný zvlášť */
   katalog?: string | null
+  /**
+   * voliteľný tretí blok systému – definície dynamických konfigurátorov (`textKonfiguratorovPrac`, kolo k11); mení sa
+   * iba so zmenou definície v Správe, preto je za katalógom a cachuje sa zvlášť
+   */
+  konfiguratory?: string | null
+  /** interné id dynamických konfigurátorov → názov pre rozpočtára (poistka textu `ocista.ts`) */
+  kody?: ReadonlyMap<string, string>
   /** nástroje (null = bez nástrojov) */
   nastroje: readonly NastrojAi[] | null
   /** prvá správa používateľa (pokyny úlohy + kontext + príkaz); smie obsahovať PDF dokument */
@@ -115,10 +122,14 @@ export function definicieNastrojov(nastroje: readonly NastrojAi[]): BetaTool[] {
   return nastroje.map((n) => ({ name: n.nazov, description: n.popis, input_schema: schemaNastroja(n) as BetaTool['input_schema'] }))
 }
 
-/** Systémové bloky s bodmi cache. */
-export function systemoveBloky(system: string, katalog: string | null | undefined): BetaTextBlockParam[] {
+/**
+ * Systémové bloky s bodmi cache: prompt, katalóg a (v dynamickom konfigurátore) definície prác – spolu s automatickým
+ * bodom rozhovoru najviac 4 body cache, ako API dovoľuje.
+ */
+export function systemoveBloky(system: string, katalog: string | null | undefined, konfiguratory?: string | null): BetaTextBlockParam[] {
   const bloky: BetaTextBlockParam[] = [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }]
   if (katalog) bloky.push({ type: 'text', text: katalog, cache_control: { type: 'ephemeral' } })
+  if (konfiguratory) bloky.push({ type: 'text', text: konfiguratory, cache_control: { type: 'ephemeral' } })
   return bloky
 }
 
@@ -194,7 +205,7 @@ export async function spustiSlucku(v: VstupSlucky): Promise<VysledokSlucky> {
   const maxKrokov = v.maxKrokov ?? beh.maxKrokov
   const nastroje = v.nastroje ?? []
   const tools = nastroje.length > 0 ? definicieNastrojov(nastroje) : undefined
-  const system = maskujPoziadavku(systemoveBloky(v.system, v.katalog), v.citlive)
+  const system = maskujPoziadavku(systemoveBloky(v.system, v.katalog, v.konfiguratory), v.citlive)
   const messages: BetaMessageParam[] = [maskujPoziadavku({ role: 'user', content: v.sprava } as BetaMessageParam, v.citlive)]
   const model = MODELY[v.model]
   const cakaj = v.cakaj ?? predvoleneCakanie
@@ -221,7 +232,7 @@ export async function spustiSlucku(v: VstupSlucky): Promise<VysledokSlucky> {
     let sprava: BetaMessage | null = null
     for (let pokus = 0; ; pokus++) {
       let vypisane = false
-      const ocista = ocistovacPrudu()
+      const ocista = ocistovacPrudu(v.kody)
       const posliText = (text: string) => {
         if (text !== '' && !v.format) v.udalost?.({ typ: 'text', text })
       }
@@ -269,7 +280,7 @@ export async function spustiSlucku(v: VstupSlucky): Promise<VysledokSlucky> {
     }
     return {
       stav: sprava.stop_reason === 'max_tokens' ? 'max_tokenov' : 'ok',
-      text: v.format ? textOdpovede(sprava.content) : ocistiText(textOdpovede(sprava.content)),
+      text: v.format ? textOdpovede(sprava.content) : ocistiText(textOdpovede(sprava.content), v.kody),
       krokov: krok + 1,
       spotrebaIds,
       tokeny,

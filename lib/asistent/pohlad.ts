@@ -346,7 +346,9 @@ function hodnota(x: Cislo | null, format: RiadokZhrnutia['format'], nova: boolea
 /**
  * Riadky výsledku príkazu „prirážka 20,0 % → 21,44 %“, „predaj 8 893,58 € → 9 000,00 €“ (Main:771–772). Hodnoty sú
  * z rozdielu v obchode (voči aktuálnemu stavu); kým ho niet, zo servera. Pridá „rozdiel“ predaja modulu v € a riadky
- * operácií, ktoré menia položky (pridať / odobrať / zmeniť).
+ * operácií, ktoré menia položky (pridať / odobrať / zmeniť). S `generovana` sa riadky volieb dynamického konfigurátora
+ * (pridané, zmenené aj odobraté generované riadky a sekcie iba pre ne) vynechajú – návrh ich povie ako práce
+ * (`praceNavrhu`, kolo k11).
  */
 export function vysledokPrikazu(o: {
   riadky: readonly RiadokZhrnutia[]
@@ -356,6 +358,8 @@ export function vysledokPrikazu(o: {
   nazovSekcie: (id: string) => string | undefined
   /** predmet existujúcej položky podľa id */
   predmet: (id: string) => string | undefined
+  /** existujúca položka je generovaný riadok dynamického konfigurátora (vynechá sa) */
+  generovana?: (id: string) => boolean
 }): { riadky: RiadokVysledku[]; rozdiel: string | null; zmeny: ZmenaVysledku[] } {
   const m = o.navrh?.rozdiel?.moduly.find((x) => x.kod === o.kod)
   const ziva = (r: RiadokZhrnutia): [Cislo | null, Cislo | null] => {
@@ -374,7 +378,19 @@ export function vysledokPrikazu(o: {
 
   const noveSekcie = new Map<string, string>()
   const zmeny: ZmenaVysledku[] = []
-  for (const op of o.navrh?.operacie ?? []) {
+  const vsetky = o.navrh?.operacie ?? []
+  const generovana = o.generovana
+  // sekcie, do ktorých návrh pridáva aj ručnú položku (sekcia iba pre generované riadky sa s nimi vynechá)
+  const sRucnou = new Set(vsetky.flatMap((op) => (op.typ === 'polozka.pridaj' && op.polozka.konfigKluc === null ? [op.sekciaId] : [])))
+  const operacie = generovana
+    ? vsetky.filter((op) => {
+        if (op.typ === 'polozka.pridaj') return op.polozka.konfigKluc === null
+        if (op.typ === 'polozka.uprav' || op.typ === 'polozka.odstran') return !generovana(op.id)
+        if (op.typ === 'sekcia.pridaj') return sRucnou.has(op.sekcia.id)
+        return true
+      })
+    : vsetky
+  for (const op of operacie) {
     if (op.typ === 'sekcia.pridaj') {
       noveSekcie.set(op.sekcia.id, op.sekcia.nazov)
       zmeny.push({ popis: 'nová sekcia', text: op.sekcia.nazov })

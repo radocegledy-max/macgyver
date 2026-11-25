@@ -1,112 +1,35 @@
 /**
  * Agent mimo konfigurátora (iba server, kolo k10, docs/AGENT.md §4 bod 3): voľný príkaz v zákazke (krok 1, 2, 4,
  * údaje zákazky), ktorý nevyriešil skript firmy ani pravidlo bez AI. Účel `agent` (úsporné nastavenie ako `poradca`),
- * dnešné návrhové nástroje (konfigurátory, výmery, položky do konfigurátora, cieľ prirážky, scenár, čítanie) a nový
- * nástroj `navrhni_miestnosti`. Výsledok je jeden návrh s rozdielom z enginu (Prijať / Zamietnuť ako v Skladaní).
+ * dnešné návrhové nástroje (konfigurátory, výmery, položky do konfigurátora, cieľ prirážky, scenár, čítanie), nástroj
+ * `navrhni_miestnosti` a pri zapnutom dynamickom konfigurátore `navrhni_prace` (kolo k11, lib/ai/prace.ts). Výsledok
+ * je jeden návrh s rozdielom z enginu (Prijať / Zamietnuť ako v Skladaní).
  *
  * Súkromie ako všade v AI vrstve: kontext zákazky iba cez `textKontextu` (bez klienta a názvu zákazky, maskovanie
  * citlivých reťazcov v `pripravBeh`); text príkazu sa do modelu posiela iba v značke `<prikaz>`.
  */
-import { z } from '@/lib/zod'
 import type { Rozpocet } from '@/lib/kalkulacia'
-import { parseNum } from '@/lib/kalkulacia/format'
-import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
-import { aplikujDavku, naPresnost, rozdielDavky } from '@/lib/operacie'
-import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { d } from '@/lib/kalkulacia/desatinne'
+import { aplikujDavku, rozdielDavky } from '@/lib/operacie'
 
-import { novyKontextBehu, type KontextBehu } from './beh'
+import { novyKontextBehu } from './beh'
 import { HLASKY, hlaskaNerozpoznany } from './hlasky'
-import { textKontextu } from './kontext'
+import { kodyPrac, textKonfiguratorovPrac, textKontextu, textPracZakazky } from './kontext'
 import { ulozNavrh } from './navrhy'
-import { ChybaNastroja, NASTROJE, type NastrojAi } from './nastroje'
+import { NASTROJE, type NastrojAi } from './nastroje'
+import { navrhniMiestnosti, navrhniPrace, type PodkladyPrac } from './prace'
 import type { NovyNavrh } from './prikaz'
 import { POKYNY } from './prompty'
 import { spustiSlucku } from './slucka'
 import { dataPoziadavky, dnesPoziadavky, jeBezAi, pripravBeh, type KontextPoziadavky } from './spolocne'
 import { normalizuj } from './text'
-import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import type { RiadokZhrnutia, TypNavrhu, VysledokPrikazu } from './typy'
-
-/** Kód novej miestnosti: prvý voľný `m1`, `m2` … (ako editor miestností). */
-function dalsiKod(obsadene: ReadonlySet<string>): string {
-  let i = 1
-  while (obsadene.has(`m${i}`)) i++
-  return `m${i}`
-}
-
-const rozmer = z.union([z.string().max(20), z.number()]).describe('Rozmer v metroch, číslo s desatinnou bodkou, napr. „2.5“.')
-
-/**
- * Nový nástroj agenta: miestnosti zákazky (krok Výmery). Pridá miestnosti s rozmermi; riadky dynamických
- * konfigurátorov s voľbami sa zosúladia (`operacieKonfiguratora`), takže návrh prejde strážcom pri uložení.
- */
-const navrhniMiestnosti: NastrojAi = {
-  nazov: 'navrhni_miestnosti',
-  popis:
-    'Navrhne nové miestnosti zákazky (názov, dĺžka a šírka v m, voliteľne svetlá výška, počet dverí a okien). Plochy podláh, stien a stropov z nich vypočíta engine. Existujúce miestnosti nemení.',
-  schema: z.strictObject({
-    miestnosti: z
-      .array(
-        z.strictObject({
-          nazov: z.string().min(1).max(200).describe('Názov miestnosti, napr. „Obývačka“, „Kúpeľňa“.'),
-          dlzka: rozmer,
-          sirka: rozmer,
-          vyska: rozmer.optional(),
-          dvere: z.number().int().min(0).max(20).optional(),
-          okna: z.number().int().min(0).max(20).optional(),
-        }),
-      )
-      .min(1)
-      .max(30),
-    dovod: z.string().max(300).describe('Prečo (krátko, pre rozpočtára).'),
-  }) as unknown as NastrojAi['schema'],
-  stav: 'Pripravujem miestnosti…',
-  async spusti(vstup, k: KontextBehu) {
-    const v = vstup as { miestnosti: { nazov: string; dlzka: string | number; sirka: string | number; vyska?: string | number; dvere?: number; okna?: number }[] }
-    const cislo = (x: string | number | undefined, co: string) => {
-      if (x === undefined) return null
-      const n = parseNum(String(x))
-      if (n === null || d(n).lte(0) || d(n).gt(100)) throw new ChybaNastroja(`${co} musí byť kladné číslo v metroch (najviac 100).`)
-      return naPresnost(n, 'mnozstvo')
-    }
-    const obsadene = new Set(k.pracovny.miestnosti.map((m) => m.kod))
-    const ops: Operacia[] = v.miestnosti.map((m) => {
-      const kod = dalsiKod(obsadene)
-      obsadene.add(kod)
-      return {
-        typ: 'miestnost.pridaj',
-        miestnost: {
-          kod,
-          nazov: m.nazov.trim().slice(0, 200),
-          dlzka: cislo(m.dlzka, `Dĺžka „${m.nazov}“`),
-          sirka: cislo(m.sirka, `Šírka „${m.nazov}“`),
-          vyska: cislo(m.vyska, `Výška „${m.nazov}“`),
-          dvere: m.dvere ?? 1,
-          okna: m.okna ?? 0,
-          znacky: [],
-        },
-      } satisfies Operacia
-    })
-    let davka: Operacia[] = ops
-    if (k.definicie) {
-      try {
-        davka = operacieKonfiguratora(k.pracovny, k.definicie, { miestnosti: ops }, k.noveId)
-      } catch (e) {
-        throw new ChybaNastroja(e instanceof Error ? e.message : 'Miestnosti sa nepodarilo prepočítať v konfigurátoroch.')
-      }
-    }
-    const a = aplikujDavku(k.pracovny, davka)
-    if (!a.ok) throw new ChybaNastroja(a.chyba.dovod)
-    k.pracovny = a.rozpocet
-    k.operacie.push(...davka)
-    return { miestnosti: k.pracovny.miestnosti.map((m) => ({ nazov: m.nazov, dlzka: m.dlzka, sirka: m.sirka })), zakazka: { bezDph: vypocitajZakazku(k.pracovny).dph.zaklad } }
-  },
-}
 
 /** Nástroje agenta: dnešné (bez návrhu ceny – ceny rieši Skladanie) + miestnosti; pevné poradie kvôli cache. */
 export const NASTROJE_AGENTA: readonly NastrojAi[] = [...NASTROJE.filter((n) => n.nazov !== 'navrhni_cenu' && n.nazov !== 'skontroluj_modul'), navrhniMiestnosti]
+
+/** Nástroje agenta, keď zákazka má zapnutý dynamický konfigurátor (kolo k11): + práce z dlaždíc, na konci (cache). */
+export const NASTROJE_AGENTA_PRACE: readonly NastrojAi[] = [...NASTROJE_AGENTA, navrhniPrace]
 
 function skratText(t: string, max = 600): string {
   const s = t.replace(/\s+/g, ' ').trim()
@@ -144,14 +67,10 @@ export function bezAiAgenta(sprava: string): string {
 
 /**
  * Voľný príkaz agenta v zákazke s AI. Bez AI (vypnutá, limit, bez kľúča) pokojná veta; bez zmeny odpoveď modelu.
- * `definicie` = definície dynamických konfigurátorov aktívnej zákazky (zosúladenie miestností).
+ * `podklady` (`podkladyPracDb`): definície dynamických konfigurátorov aktívnej zákazky (zosúladenie miestností),
+ * zapnuté dynamické konfigurátory (dlaždice prác a nástroj `navrhni_prace`) a šablóny miestností zo Správy.
  */
-export async function vykonajPrikazAgenta(
-  k: KontextPoziadavky,
-  obrazovka: string,
-  text: string,
-  definicie: Readonly<Record<string, DefiniciaKonfiguratora>> = {},
-): Promise<VysledokPrikazu> {
+export async function vykonajPrikazAgenta(k: KontextPoziadavky, obrazovka: string, text: string, podklady: Partial<PodkladyPrac> = {}): Promise<VysledokPrikazu> {
   const r = k.rozpocet
   if (!r) return { stav: 'chyba', sprava: HLASKY.zakazkaNeexistuje }
   if (text.trim() === '') return { stav: 'nerozpoznany', sprava: 'Napíšte, čo mám v zákazke spraviť.' }
@@ -160,13 +79,22 @@ export async function vykonajPrikazAgenta(
   if (jeBezAi(beh)) return { stav: beh.stav, sprava: bezAiAgenta(beh.sprava) }
 
   const kontext = novyKontextBehu({ rozpocet: r, modulKod: null, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
-  kontext.definicie = definicie
+  kontext.definicie = podklady.definicie ?? {}
+  kontext.sablonyMiestnosti = podklady.sablonyMiestnosti ?? []
+  // zapnuté dynamické konfigurátory: dlaždice prác (cachovaný blok), stav prác a miestností, nástroj prác
+  const dyn = Object.values(podklady.dynamicke ?? {}).filter((x) => r.moduly.some((m) => m.kod === x.kod && m.zapnuty))
+  const prace = dyn.map((x) => ({ kod: x.kod, nazov: x.nazov, definicia: x.definicia, definiciaId: x.definiciaId }))
+  if (dyn.length > 0) {
+    kontext.dynamicke = Object.fromEntries(dyn.map((x) => [x.kod, x]))
+    kontext.definicie = { ...kontext.definicie, ...Object.fromEntries(dyn.map((x) => [x.definiciaId, x.definicia])) }
+  }
   const obr = normalizuj(obrazovka).replace(/[^a-z-]/g, '').slice(0, 40) || 'zakazka'
   const vysledok = await spustiSlucku({
     ...beh,
-    nastroje: NASTROJE_AGENTA,
+    nastroje: dyn.length > 0 ? NASTROJE_AGENTA_PRACE : NASTROJE_AGENTA,
     kontext,
-    sprava: `${POKYNY.agent(obr)}\n\n${textKontextu(r, null)}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
+    ...(dyn.length > 0 ? { konfiguratory: textKonfiguratorovPrac(prace), kody: kodyPrac(prace) } : {}),
+    sprava: `${POKYNY.agent(obr)}${dyn.length > 0 ? ` ${POKYNY.prace}` : ''}\n\n${textKontextu(r, null)}${dyn.length > 0 ? `\n${textPracZakazky(r, prace)}` : ''}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
   })
   if (vysledok.stav === 'odmietnute') return { stav: 'chyba', sprava: vysledok.sprava }
   if (jeBezAi(vysledok) && kontext.operacie.length === 0) return { stav: vysledok.stav, sprava: vysledok.sprava }

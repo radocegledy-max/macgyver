@@ -14,6 +14,7 @@ import { nastavAktivnu, obnovStranky } from '@/lib/data/spolocne'
 import { porovnajVerzie } from '@/lib/data/verzie'
 import { db } from '@/lib/db/klient'
 
+import { podkladyPracDb } from './data'
 import { HLASKY } from './hlasky'
 import { cakajuceNavrhyDb, zamietniNavrhDb } from './navrhy'
 import { generuj as generujText } from './generovanie'
@@ -54,7 +55,7 @@ export async function prikazPoradcu(modulKod: string, text: string): Promise<Vys
   if (!RE_KOD.test(modulKod)) return chyba(HLASKY.modulNeexistuje)
   const p = await kontextAktivnejZakazky({ zapis: true })
   if (!p.ok) return chyba(p.sprava)
-  return vykonajPrikaz(p.k, modulKod, String(text ?? '').slice(0, 2000))
+  return vykonajPrikaz(p.k, modulKod, String(text ?? '').slice(0, 2000), await podkladyPracDb(p.k.db, p.aktivny, [modulKod]))
 }
 
 /** Návrhy cien pre položky modulu bez ceny (zdroj z katalógu alebo histórie; `sAi` = AI párovanie podobných). */

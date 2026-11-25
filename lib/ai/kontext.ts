@@ -11,6 +11,9 @@
  */
 import type { Cislo, Polozka, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { dlazdiceModulu } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Parameter, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
+import { podmienkaSlovami, popisVyskytu } from '@/lib/konfigurator/dynamicky/prace'
 
 import { normalizuj } from './text'
 
@@ -271,4 +274,138 @@ export function textKontextu(rozpocet: Rozpocet, modulKod: string | null, platit
     if (k) casti.push(`<otvoreny_modul>${JSON.stringify(k)}</otvoreny_modul>`)
   }
   return casti.join('\n')
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dynamické konfigurátory – práce (kolo k11)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Konfigurátor s definíciou pre kontext prác (kód, názov, ako ho vidí rozpočtár, a revízia definície). */
+export type KonfiguratorPrac = { kod: string; nazov: string; definicia: DefiniciaKonfiguratora }
+
+/** Predvolené miestnosti dlaždice slovami (ako ich vyberie klik). */
+function textVyberu(v: VyberMiestnosti): string {
+  switch (v.druh) {
+    case 'vsetky':
+      return 'všetky miestnosti'
+    case 'ziadne':
+      return 'žiadne (zvolí rozpočtár)'
+    case 'soZnackou':
+      return `miestnosti so značkou ${v.znacky.join(' alebo ')}`
+    case 'bezZnaciek':
+      return `miestnosti bez značiek ${v.znacky.join(', ')}`
+    case 'prvaSoZnackou':
+      return `prvá miestnosť so značkou ${v.znacka}`
+  }
+}
+
+const MNOZSTVO_DLAZDICE: Readonly<Record<Dlazdica['mnozstvo']['druh'], string>> = {
+  miestnosti: 'z miestností',
+  kusy: 'kusy',
+  vypinac: 'raz (zapnúť)',
+  rozmer: 'dĺžka × výška',
+  rucne: 'zadané množstvo',
+  odvodene: 'odvodené z inej práce',
+}
+
+/** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */
+function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> | null {
+  const prazdny: KonfigModulu = { definiciaId: '', dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
+  const kedy = p.podmienka ? { kedy: podmienkaSlovami(prazdny, dl, p) } : {}
+  switch (p.typ) {
+    case 'farba':
+      return null
+    case 'prepinac':
+      return { id: p.id, nazov: p.nazov, typ: 'prepínač (true / false)', ...kedy }
+    case 'cislo':
+      return { id: p.id, nazov: p.nazov, typ: `číslo v ${p.jednotka}`, predvolene: p.predvolene, ...kedy }
+    case 'text':
+      return { id: p.id, nazov: p.nazov, typ: 'text', ...kedy }
+    default:
+      return { id: p.id, nazov: p.nazov, volby: p.volby.map((o) => [o.id, o.nazov]), predvolena: p.predvolena ?? p.volby[0]?.id ?? null, ...kedy }
+  }
+}
+
+/**
+ * Definície dynamických konfigurátorov pre model (cachovaný blok systému – mení sa iba so zmenou definície v Správe):
+ * kroky a dlaždice prác s parametrami a voľbami – názvy, ako ich vidí rozpočtár, id iba ako odkazy do vstupov
+ * nástroja. Skryté dlaždice (Správa ich v nových zákazkách neponúka) sa vynechajú. JSON bez medzier, poradie
+ * definície – rovnaký vstup = bajtovo rovnaký text.
+ */
+export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[]): string {
+  const dlazdica = (dl: Dlazdica, detail: string | null) => {
+    const z = dl.mnozstvo
+    return {
+      id: dl.id,
+      nazov: dl.nazov,
+      mj: dl.mj,
+      mnozstvo: MNOZSTVO_DLAZDICE[z.druh],
+      ...(z.druh === 'miestnosti' ? { predvoleneMiestnosti: textVyberu(z.predvoleneMiestnosti) } : {}),
+      ...(z.druh === 'kusy' ? { predvoleneKusy: z.predvolene } : {}),
+      ...(dl.opakovanie ? { viacVyskytov: true } : {}),
+      ...(dl.skupinaMiestnosti ? { miestnostNajviacVJednej: dl.skupinaMiestnosti } : {}),
+      ...(detail ? { ibaPri: detail } : {}),
+      ...(dl.parametre.length > 0 ? { parametre: dl.parametre.flatMap((p) => parameterKontextu(dl, p) ?? []) } : {}),
+      ...(dl.sucasti.length > 0 ? { sucasti: dl.sucasti.map((s) => [s.id, s.nazov, s.zapnuta ? 'zapnutá' : 'vypnutá']) } : {}),
+    }
+  }
+  const moduly = konfiguratory.map((k) => ({
+    modul: k.kod,
+    nazov: k.nazov,
+    kroky: k.definicia.kroky.map((krok) => ({
+      krok: krok.nazov,
+      dlazdice: [
+        ...krok.dlazdice.filter((dl) => !dl.skryta).map((dl) => dlazdica(dl, null)),
+        ...(krok.detaily?.dlazdice ?? []).filter((dl) => !dl.skryta).map((dl) => dlazdica(dl, krok.detaily?.nazov ?? null)),
+      ],
+    })),
+  }))
+  return `<konfiguratory_prac>${JSON.stringify(moduly)}</konfiguratory_prac>`
+}
+
+/**
+ * Stav prác zákazky pre model (do správy – mení sa s každou zmenou): miestnosti (kód, názov, rozmery, značky) a čo je
+ * v dynamických konfigurátoroch už zapnuté (výskyty slovami ako v konfigurátore; vypnutá dlaždica s pamäťou zvlášť).
+ */
+export function textPracZakazky(r: Rozpocet, konfiguratory: readonly (KonfiguratorPrac & { definiciaId: string })[]): string {
+  const miestnosti = [...r.miestnosti]
+    .sort((a, b) => a.poradie - b.poradie)
+    .map((m) => ({ kod: m.kod, nazov: m.nazov, dlzka: m.dlzka, sirka: m.sirka, ...(m.vyska ? { vyska: m.vyska } : {}), dvere: m.dvere, okna: m.okna, znacky: m.znacky }))
+  const prace = konfiguratory.map((k) => {
+    const m = r.moduly.find((x) => x.kod === k.kod)
+    const konfig = m?.konfig ?? null
+    const zapnute: string[] = []
+    const vypnute: string[] = []
+    if (konfig && konfig.definiciaId === k.definiciaId) {
+      for (const x of dlazdiceModulu(k.definicia, konfig)) {
+        const s = konfig.dlazdice[x.dlazdica.id]
+        if (!s || s.vyskyty.length === 0) continue
+        if (s.zapnuta) for (const v of s.vyskyty) zapnute.push(popisVyskytu(k.definicia, konfig, x.dlazdica.id, v, r.miestnosti))
+        else vypnute.push(x.dlazdica.nazov)
+      }
+    }
+    return { modul: k.kod, zapnutyKonfigurator: m?.zapnuty ?? false, prace: zapnute, ...(vypnute.length > 0 ? { vypnuteSPamatou: vypnute } : {}) }
+  })
+  return `<miestnosti_zakazky>${JSON.stringify(miestnosti)}</miestnosti_zakazky>\n<prace_zakazky>${JSON.stringify(prace)}</prace_zakazky>`
+}
+
+/**
+ * Interné id dynamických konfigurátorov → názov, ako ho vidí rozpočtár (dlaždice, parametre, voľby, súčasti) – pre
+ * poistku textu (`ocista.ts`), ktorá nahradí id, čo by sa do textu predsa dostalo.
+ */
+export function kodyPrac(konfiguratory: readonly KonfiguratorPrac[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const k of konfiguratory) {
+    for (const krok of k.definicia.kroky) {
+      for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
+        out.set(dl.id, dl.nazov)
+        for (const p of dl.parametre) {
+          out.set(p.id, p.nazov)
+          if ('volby' in p) for (const o of p.volby) out.set(o.id, o.nazov)
+        }
+        for (const x of dl.sucasti) out.set(x.id, x.nazov)
+      }
+    }
+  }
+  return out
 }

@@ -1,4 +1,5 @@
 import { vykonajPrikazAgenta } from '@/lib/ai/agent'
+import { podkladyPracDb } from '@/lib/ai/data'
 import { kontextAktivnejZakazky } from '@/lib/ai/poziadavka'
 import { chybaJson, streamujNdjson } from '@/lib/ai/stream'
 import type { VysledokPrikazu } from '@/lib/ai/typy'
@@ -19,7 +20,9 @@ export async function POST(poziadavka: Request): Promise<Response> {
   const text = typeof telo.text === 'string' ? telo.text.slice(0, 2000) : ''
   const p = await kontextAktivnejZakazky({ zapis: true })
   if (!p.ok) return chybaJson(p.http, p.sprava)
-  return streamujNdjson<VysledokPrikazu>((udalost, signal) => vykonajPrikazAgenta({ ...p.k, udalost, signal }, obrazovka, text, p.aktivny.definicie), {
+  // zapnuté dynamické konfigurátory (dlaždice prác, ceny ich cenníka) a šablóny miestností (kolo k11)
+  const zapnute = p.aktivny.rozpocet.moduly.filter((m) => m.zapnuty).map((m) => m.kod)
+  return streamujNdjson<VysledokPrikazu>(async (udalost, signal) => vykonajPrikazAgenta({ ...p.k, udalost, signal }, obrazovka, text, await podkladyPracDb(p.k.db, p.aktivny, zapnute)), {
     signal: poziadavka.signal,
     kde: 'agent',
   })

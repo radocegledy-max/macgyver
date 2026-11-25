@@ -26,6 +26,8 @@ export const CINNOSTI_NASTROJOV: Readonly<Record<string, string>> = {
   navrhni_polozky: 'navrhnúť položky',
   navrhni_cenu: 'navrhnúť cenu',
   navrhni_zmenu_prirazky: 'navrhnúť zmenu prirážky',
+  navrhni_miestnosti: 'navrhnúť miestnosti',
+  navrhni_prace: 'navrhnúť práce',
   skontroluj_modul: 'skontrolovať konfigurátor',
   prepocitaj_scenar: 'prepočítať scenár',
 }
@@ -90,9 +92,25 @@ function ocistiVetu(veta: string): string | null {
   return velkePrve(veta, t)
 }
 
-/** Nahradí kódy názvami a vynechá UUID a zdrojId (bez zmeny viet). */
-function nahradKody(text: string): string {
-  return text
+/**
+ * Interné id dynamického konfigurátora, ktoré sa v bežnom texte nevyskytne: s číslicou alebo veľkým písmenom vo
+ * vnútri („f60x60“, „h10“, „bezpDvere“), aspoň 3 znaky. Slová ako „biela“, „typ“, „stena“ sa nenahrádzajú – sú to
+ * bežné slová a model ich dostal ako názvy.
+ */
+export function jeBezpecneId(id: string): boolean {
+  return id.length >= 3 && /^[a-z][a-zA-Z0-9_-]*$/.test(id) && (/\d/.test(id) || /[a-z][A-Z]/.test(id))
+}
+
+function reKodov(kody: ReadonlyMap<string, string>): RegExp | null {
+  const ids = [...kody.keys()].filter(jeBezpecneId)
+  return ids.length > 0 ? new RegExp(`${UVODZOVKA_L}${NIE_PISMENO_PRED}(${podlaDlzky(ids)})${NIE_PISMENO_ZA}[\`“"”'«»‘]?`, 'gu') : null
+}
+
+/** Nahradí kódy názvami a vynechá UUID a zdrojId (bez zmeny viet); `kody` = interné id dynamických konfigurátorov. */
+function nahradKody(text: string, kody?: ReadonlyMap<string, string>): string {
+  const re = kody ? reKodov(kody) : null
+  const t = re ? text.replace(re, (_cele: string, id: string) => `„${kody?.get(id) ?? id}“`) : text
+  return t
     .replace(RE_KOD, (_cele: string, kod: string) => `„${KODY.get(kod.toLowerCase()) ?? kod}“`)
     .replace(RE_UUID, '')
     .replace(RE_ZDROJ_ID, '')
@@ -104,7 +122,7 @@ function nahradKody(text: string): string {
  * Očistí časť textu (bez orezania okrajov – kúsky streamu sa skladajú za sebou). Vety, ktoré by po vynechaní
  * nástroja nedávali zmysel, sa vynechajú aj s oddeľovačom za nimi.
  */
-export function ocistiCast(text: string): string {
+export function ocistiCast(text: string, kody?: ReadonlyMap<string, string>): string {
   if (text === '') return text
   const casti = rozdelNaVety(text)
   let out = ''
@@ -119,17 +137,17 @@ export function ocistiCast(text: string): string {
     }
     out += cista + oddelovac
   }
-  return nahradKody(out)
+  return nahradKody(out, kody)
 }
 
 /** Očistí celý text pre používateľa (poistka + orezanie okrajov). */
-export function ocistiText(text: string): string {
-  return ocistiCast(text).replace(/[ \t]+$/gm, '').trim()
+export function ocistiText(text: string, kody?: ReadonlyMap<string, string>): string {
+  return ocistiCast(text, kody).replace(/[ \t]+$/gm, '').trim()
 }
 
 /** Očistí zoznam (kroky, otázky, poznámky): prázdne položky po očistení vypadnú. */
 export function ocistiZoznam(zoznam: readonly string[]): string[] {
-  return zoznam.map(ocistiText).filter((x) => x !== '')
+  return zoznam.map((x) => ocistiText(x)).filter((x) => x !== '')
 }
 
 /** Obsahuje text názov niektorého nástroja? (evaluácie, testy) */
@@ -137,12 +155,16 @@ export function obsahujeNazovNastroja(text: string): boolean {
   return RE_NASTROJ.test(text)
 }
 
-/** Obsahuje text interný kód konfigurátora alebo výmery, UUID alebo zdrojId? (evaluácie, testy) */
-export function obsahujeInternyKod(text: string): boolean {
+/**
+ * Obsahuje text interný kód konfigurátora alebo výmery, UUID alebo zdrojId? `kody` = aj interné id dynamického
+ * konfigurátora (iba tie, ktoré sa v bežnom texte nevyskytnú – `jeBezpecneId`). (evaluácie, testy)
+ */
+export function obsahujeInternyKod(text: string, kody?: ReadonlyMap<string, string>): boolean {
   RE_KOD.lastIndex = 0
   RE_UUID.lastIndex = 0
   RE_ZDROJ_ID.lastIndex = 0
-  const v = RE_KOD.test(text) || RE_UUID.test(text) || RE_ZDROJ_ID.test(text)
+  const re = kody ? reKodov(kody) : null
+  const v = RE_KOD.test(text) || RE_UUID.test(text) || RE_ZDROJ_ID.test(text) || (re?.test(text) ?? false)
   RE_KOD.lastIndex = 0
   RE_UUID.lastIndex = 0
   RE_ZDROJ_ID.lastIndex = 0
@@ -158,7 +180,7 @@ export function obsahujeSumu(text: string): boolean {
  * Očistenie streamu: text sa posiela po celých vetách (poistka potrebuje celú vetu, aby ju mohla vynechať).
  * `pridaj` vráti, čo sa smie poslať hneď; `dokonci` zvyšok na konci odpovede.
  */
-export function ocistovacPrudu(): { pridaj: (delta: string) => string; dokonci: () => string } {
+export function ocistovacPrudu(kody?: ReadonlyMap<string, string>): { pridaj: (delta: string) => string; dokonci: () => string } {
   let zasobnik = ''
   return {
     pridaj(delta) {
@@ -170,12 +192,12 @@ export function ocistovacPrudu(): { pridaj: (delta: string) => string; dokonci: 
       if (koniec <= 0) return ''
       const hotove = zasobnik.slice(0, koniec)
       zasobnik = zasobnik.slice(koniec)
-      return ocistiCast(hotove)
+      return ocistiCast(hotove, kody)
     },
     dokonci() {
       const zvysok = zasobnik
       zasobnik = ''
-      return ocistiCast(zvysok)
+      return ocistiCast(zvysok, kody)
     },
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { NAZVY_NASTROJOV } from './nastroje'
-import { CINNOSTI_NASTROJOV, obsahujeInternyKod, obsahujeNazovNastroja, obsahujeSumu, ocistiText, ocistiZoznam, ocistovacPrudu } from './ocista'
+import { CINNOSTI_NASTROJOV, jeBezpecneId, obsahujeInternyKod, obsahujeNazovNastroja, obsahujeSumu, ocistiText, ocistiZoznam, ocistovacPrudu } from './ocista'
 
 describe('poistka textu modelu – názvy nástrojov a interné kódy', () => {
   it('každý nástroj má vecnú činnosť', () => {
@@ -77,5 +77,29 @@ describe('poistka streamu', () => {
     const dlhy = 'slovo '.repeat(80)
     expect(o.pridaj(dlhy).length).toBeGreaterThan(0)
     expect(o.dokonci()).toBe('')
+  })
+
+  it('interné id dynamického konfigurátora (kolo k11): iba také, čo sa v texte nevyskytne, sa nahradí názvom', () => {
+    const kody = new Map([
+      ['f60x60', '60 × 60'],
+      ['intDvere', 'Interiérové dvere'],
+      ['biela', 'Biela'],
+      ['h10', 'do 10 cm'],
+    ])
+    expect(jeBezpecneId('f60x60')).toBe(true)
+    expect(jeBezpecneId('intDvere')).toBe(true)
+    expect(jeBezpecneId('biela')).toBe(false)
+    expect(jeBezpecneId('m2')).toBe(false)
+    expect(ocistiText('Dlažba f60x60 a intDvere, maľba biela.', kody)).toBe('Dlažba „60 × 60“ a „Interiérové dvere“, maľba biela.')
+    expect(ocistiText('Dlažba f60x60.')).toBe('Dlažba f60x60.')
+    const prud = ocistovacPrudu(kody)
+    expect(prud.pridaj('Hrúbka h10 ostala. ') + prud.dokonci()).toBe('Hrúbka „do 10 cm“ ostala. ')
+    expect(obsahujeInternyKod('Formát f60x60.', kody)).toBe(true)
+    expect(obsahujeInternyKod('Maľba biela.', kody)).toBe(false)
+    expect(obsahujeInternyKod('Formát f60x60.')).toBe(false)
+    expect(ocistiText('Navrhol som to nástrojom navrhni_prace.')).toBe('Navrhol som to.')
+    expect(ocistiText('Spustiť navrhni_miestnosti.')).toBe('Navrhnúť miestnosti.')
+    expect(ocistiZoznam(['f60x60', ''])).toEqual(['f60x60'])
+    expect(ocistiText('Bez kódov.', new Map([['biela', 'Biela']]))).toBe('Bez kódov.')
   })
 })
