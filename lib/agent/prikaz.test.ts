@@ -57,6 +57,11 @@ describe('skripty', () => {
     expect(skriptyPrikazu('Nová kúpeľňa', SKRIPTY)).toEqual(['s1'])
     expect(skriptyPrikazu('spusti maľovanie bytu', SKRIPTY)).toEqual(['s2'])
   })
+  it('fráza uložená z príkazu, ktorý začína „daj / sprav / spusti“, sa zhoduje sama so sebou', () => {
+    const z = [{ id: 'z1', nazov: 'Obvyklá prirážka', frazy: ['daj svietidlám obvyklú prirážku'] }]
+    expect(skriptyPrikazu('daj svietidlám obvyklú prirážku', z)).toEqual(['z1'])
+    expect(skriptyPrikazu('Daj svietidlam obvyklu prirazku', z)).toEqual(['z1'])
+  })
   it('všetky slová frázy v krátkom texte (iná koncovka)', () => {
     expect(skriptyPrikazu('maľovanie celého bytu', SKRIPTY)).toEqual(['s2'])
     expect(skriptyPrikazu('kúpeľňu komplet prosím', SKRIPTY)).toEqual(['s1'])

@@ -126,10 +126,9 @@ test('v zákazke: číslo a názov → údaje, kroky so stavom a údajom, konfig
   await expect(konfiguratorVPaneli(panel3, 'podlaha')).toHaveAttribute('aria-current', 'page')
   await zavriPanel(page)
 
-  // agent: tlačidlo v prvom riadku s počtom otvorí panel Agent, Esc ho zavrie a focus sa vráti na tlačidlo
+  // agent: tlačidlo v prvom riadku otvorí panel Agent, Esc ho zavrie a focus sa vráti na tlačidlo
   const asistent = tlacidloAgenta(page)
   await expect(asistent).toBeVisible()
-  await expect(asistent.getByRole('img')).toHaveAccessibleName(/upozorn/)
   await asistent.click()
   const panelAsistenta = page.getByRole('dialog', { name: 'Agent' })
   await expect(panelAsistenta).toBeVisible()
