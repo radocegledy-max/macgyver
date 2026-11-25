@@ -13,11 +13,16 @@ import type {
   Krok,
   Odporucanie,
   Parameter,
+  ParameterCeny,
+  ParameterRezervy,
   ParameterSVolbami,
+  PravidloSpotreby,
+  Sablona,
   PodmienkaStavu,
   PodmienkaVyskytu,
   RychlyStart,
   Sucast,
+  Uuid,
   VolbaCeny,
   VolbaInfo,
   VolbaPriplatku,
@@ -25,7 +30,9 @@ import type {
   VolbaZaklad,
   VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
-import { norm } from '@/lib/kalkulacia/format'
+import type { Cislo } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo, norm } from '@/lib/kalkulacia/format'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Id a značky
@@ -49,6 +56,13 @@ export function idZNazvu(nazov: string, obsadene: Iterable<string>, predpona = '
   let id = zaklad
   for (let i = 2; mnozina.has(id) || !RE_ID.test(id); i++) id = `${zaklad}${i}`
   return id
+}
+
+/** Kópia objektu bez daných polí (voliteľné polia definície – `skryta`, `ak`, `znacky` …). */
+export function bezPoli<T extends object, K extends keyof T>(o: T, ...kluce: K[]): Omit<T, K> {
+  const kopia: Partial<T> = { ...o }
+  for (const k of kluce) delete kopia[k]
+  return kopia as Omit<T, K>
 }
 
 /** Značka miestnosti z textu („Mokrá miestnosť“ → „mokra-miestnost“); prázdna = null. */
@@ -270,8 +284,20 @@ export function novyParameter(dl: Dlazdica, typ: TypParametra, nazov: string): P
     case 'farba':
       return { ...z, typ, predvolena: '#8DB580' }
     case 'rezerva':
-      return { ...z, typ, volby: [{ ...zakladVolby('r0', '0 %'), neutralna: true, percento: '0' }], predvolena: 'r0' }
+      return novaRezerva(dl, nazov)
   }
+}
+
+/** Rezerva materiálu k práci: 0 / 5 / 10 / 15 %, predvolene 10 % (ako skupiny zo seedu). */
+export function novaRezerva(dl: Pick<Dlazdica, 'parametre'>, nazov = 'Rezerva'): ParameterRezervy {
+  const v = (percento: string, neutralna = false): VolbaPriplatku => ({ ...zakladVolby(`r${percento}`, `${percento} %`), neutralna, percento })
+  return { id: idZNazvu(nazov, dl.parametre.map((p) => p.id), 'p'), nazov, podmienka: null, typ: 'rezerva', volby: [v('0', true), v('5'), v('10'), v('15')], predvolena: 'r10' }
+}
+
+/** Voľba rezervy s percentom (názov „12 %“, id z percenta; 0 % je neutrálna – v popise sa neukáže). */
+export function volbaRezervy(p: ParameterRezervy, percento: Cislo): VolbaPriplatku {
+  const nazov = `${fcislo(percento, 0, 3)} %`
+  return { ...zakladVolby(idZNazvu(`r${percento.replace('.', '_')}`, p.volby.map((v) => v.id), 'r'), nazov), neutralna: d(percento).isZero(), percento }
 }
 
 /**
@@ -287,7 +313,7 @@ export function zmenTypParametra(p: Parameter, typ: TypParametra, dl: Dlazdica):
   const volby =
     z.typ === 'cena'
       ? zaklad.map((v) => ({ ...v, katalog: null, rozmer: null }))
-      : z.typ === 'priplatok'
+      : z.typ === 'priplatok' || z.typ === 'rezerva'
         ? zaklad.map((v) => ({ ...v, percento: '0' }))
         : z.typ === 'vyska'
           ? zaklad.map((v) => ({ ...v, vyska: null }))
@@ -395,4 +421,192 @@ export function odkazyNa(def: DefiniciaKonfiguratora, id: Id): string[] {
   }
   for (const r of def.rychleStarty) if (r.vyskyty.some((v) => v.dlazdica === id)) out.push(`rýchly štart ${r.nazov}`)
   return [...new Set(out)]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Materiál k práci (docs/KONFIGURATOR-MATERIAL.md §7)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Názov práce vo štvrtom páde pre „Materiál na …“: prvé slovo (a pri prídavnom mene aj druhé) ženského rodu
+ * -a → -u, -á → -ú („Stará omietka“ → „starú omietku“, „Maľba“ → „maľbu“); ostatné ostáva („Obklad stien“, „Nové
+ * priečky“). Slovo písané veľkými (SDK) sa nemení, inak malé začiatočné písmeno.
+ */
+export function akuzativ(nazov: string): string {
+  const slova = nazov.trim().split(/\s+/)
+  const zmen = (w: string): { slovo: string; zmenene: boolean; pridavne: boolean } => {
+    if (/á$/.test(w)) return { slovo: w.replace(/á$/, 'ú'), zmenene: true, pridavne: true }
+    if (/[úi]ca$/.test(w)) return { slovo: w.replace(/a$/, 'u'), zmenene: true, pridavne: true }
+    if (/a$/.test(w)) return { slovo: w.replace(/a$/, 'u'), zmenene: true, pridavne: false }
+    return { slovo: w, zmenene: false, pridavne: false }
+  }
+  const prve = zmen(slova[0] ?? '')
+  if (prve.zmenene) slova[0] = prve.slovo
+  if (prve.pridavne && slova[1] !== undefined) {
+    const druhe = zmen(slova[1])
+    if (druhe.zmenene && !druhe.pridavne) slova[1] = druhe.slovo
+  }
+  const male = (w: string) => (w.length > 1 && w === w.toUpperCase() ? w : w.charAt(0).toLowerCase() + w.slice(1))
+  return slova.map((w, i) => (i === 0 ? male(w) : w)).join(' ')
+}
+
+/** Predvolený názov skupiny k práci: „Materiál na obklad stien“. */
+export function nazovSkupiny(praca: Pick<Dlazdica, 'nazov'>): string {
+  return `Materiál na ${akuzativ(praca.nazov)}`
+}
+
+/** Prípona názvu riadku materiálu: „ – obklad stien“ (práca malými). */
+export function priponaRiadku(praca: Pick<Dlazdica, 'nazov'>): string {
+  const n = praca.nazov.trim()
+  const prve = n.split(/\s+/)[0] ?? ''
+  return ` – ${prve.length > 1 && prve === prve.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)}`
+}
+
+/** Názov riadku materiálu: položka cenníka zo snímky + „ – <práca malými>“ (ako skupiny zo seedu). */
+export function sablonaRiadkuMaterialu(praca: Pick<Dlazdica, 'nazov'>): Sablona {
+  return [{ material: true }, priponaRiadku(praca)]
+}
+
+/**
+ * Dlaždica skupiny materiálu k práci zdroja: „Materiál na <práca>“, ikona a MJ práce, bez ceny hlavného riadku,
+ * bez opakovania a súvislostí, s rezervou 0 / 5 / 10 / 15 % (predvolene 10 %), zatiaľ bez riadkov.
+ */
+export function novaDlazdicaZPrace(def: DefiniciaKonfiguratora, modul: string, praca: Pick<Dlazdica, 'id' | 'nazov' | 'ikona' | 'mj'>): Dlazdica {
+  const nazov = nazovSkupiny(praca)
+  return {
+    ...novaDlazdica(def, nazov, praca.mj),
+    ikona: praca.ikona,
+    nazovHlavnej: 'Materiál',
+    mnozstvo: { druh: 'zPrace', modul, dlazdica: praca.id, ak: null },
+    parametre: [novaRezerva({ parametre: [] })],
+    nazovRiadku: [nazov],
+  }
+}
+
+/**
+ * Prepne dlaždicu na materiál k práci (zdroj množstva „Materiál k práci“): práca zdroja, MJ a podľa nej názov a ikona,
+ * ak ich Admin ešte nezmenil (názov „Nová práca“ alebo „Materiál na <predošlá práca>“). Polia, ktoré skupina nemá
+ * (opakovanie, skupina miestností, odpočty, návrh množstva, cena hlavného riadku), sa vynulujú; rezerva pribudne.
+ */
+export function naSkupinu(dl: Dlazdica, modul: string, praca: Pick<Dlazdica, 'id' | 'nazov' | 'ikona' | 'mj'>, predosla: Pick<Dlazdica, 'nazov' | 'ikona'> | null): Dlazdica {
+  const autoNazov = dl.nazov.trim() === '' || dl.nazov === 'Nová práca' || (predosla !== null && dl.nazov === nazovSkupiny(predosla))
+  const autoIkona = dl.ikona === 'plus' || (predosla !== null && dl.ikona === predosla.ikona)
+  const nazov = autoNazov ? nazovSkupiny(praca) : dl.nazov
+  const bolaSkupina = dl.mnozstvo.druh === 'zPrace'
+  return {
+    ...dl,
+    nazov,
+    ikona: autoIkona ? praca.ikona : dl.ikona,
+    mj: praca.mj,
+    mnozstvo: { druh: 'zPrace', modul, dlazdica: praca.id, ak: bolaSkupina && dl.mnozstvo.druh === 'zPrace' && dl.mnozstvo.dlazdica === praca.id ? dl.mnozstvo.ak : null },
+    cena: { druh: 'ziadna' },
+    opakovanie: null,
+    skupinaMiestnosti: null,
+    odpocty: [],
+    navrhMnozstva: null,
+    nazovHlavnej: bolaSkupina ? dl.nazovHlavnej : 'Materiál',
+    nazovRiadku: autoNazov ? [nazov] : dl.nazovRiadku,
+    parametre: dl.parametre.some((p) => p.typ === 'rezerva') ? dl.parametre : [...dl.parametre, novaRezerva(dl)],
+  }
+}
+
+/** Dlaždica, ktorá prestala byť materiálom k práci: bez rezervy, spotreby, podmienok a značiek riadkov a názvu materiálu. */
+export function bezSkupiny(dl: Dlazdica): Dlazdica {
+  return {
+    ...dl,
+    parametre: dl.parametre.filter((p) => p.typ !== 'rezerva').map((p) => (p.typ === 'cena' && p.vlastna?.druh === 'material' ? { ...p, vlastna: null } : p)),
+    sucasti: dl.sucasti.map((s) => {
+      const zvysok = bezPoli(s, 'ak', 'znacky')
+      const nazovRiadku = s.nazovRiadku.filter((c) => !(typeof c === 'object' && 'material' in c))
+      return { ...zvysok, mnozstvo: s.mnozstvo.druh === 'spotreba' ? { druh: 'hlavne' } : s.mnozstvo, nazovRiadku: nazovRiadku.length > 0 ? nazovRiadku : [s.nazov] }
+    }),
+  }
+}
+
+/** Predvolená spotreba nového riadku: 1 ks na jednotku práce, bez balenia, s rezervou, ak ju skupina má. */
+export function novaSpotreba(dl: Pick<Dlazdica, 'parametre'>): PravidloSpotreby {
+  return {
+    druh: 'spotreba',
+    zaklad: { druh: 'mnozstvo' },
+    spotreba: '1',
+    delit: false,
+    jednotka: 'ks',
+    variant: null,
+    nasobky: [],
+    navyse: null,
+    zaVyskyt: false,
+    rezerva: dl.parametre.some((p) => p.typ === 'rezerva'),
+    balenie: null,
+    odporucane: [],
+  }
+}
+
+/** Nový riadok materiálu skupiny: spotreba z práce, názov riadku „<položka cenníka> – <práca>“, MJ ks. */
+export function novyRiadokMaterialu(dl: Dlazdica, nazov: string, praca: Pick<Dlazdica, 'nazov'> | null): Sucast {
+  return {
+    ...novaSucast(dl, nazov),
+    nazovRiadku: praca ? sablonaRiadkuMaterialu(praca) : [nazov],
+    mj: 'ks',
+    mnozstvo: novaSpotreba(dl),
+  }
+}
+
+/** Spotreba a balenie voľby variantu (null = ako riadok – pole z voľby zmizne). */
+export function nastavSpotrebuVolby(p: ParameterCeny, volba: Id, zmena: { spotreba?: Cislo | null; balenie?: Cislo | null }): ParameterCeny {
+  return {
+    ...p,
+    volby: p.volby.map((v) => {
+      if (v.id !== volba) return v
+      const { spotreba, balenie, ...zvysok } = v
+      const sp = zmena.spotreba === undefined ? spotreba : (zmena.spotreba ?? undefined)
+      const ba = zmena.balenie === undefined ? balenie : (zmena.balenie ?? undefined)
+      return { ...zvysok, ...(sp !== undefined ? { spotreba: sp } : {}), ...(ba !== undefined ? { balenie: ba } : {}) }
+    }),
+  }
+}
+
+/** Riadky skupiny, ktorých spotreba aj cena sa riadia variantom `parameter` (cena podľa toho parametra). */
+export function riadkyVariantu(dl: Dlazdica, parameter: Id): Sucast[] {
+  return dl.sucasti.filter((s) => s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === parameter && s.cena.druh === 'podlaParametra' && s.cena.parameter === parameter)
+}
+
+/** Položka cenníka voľby variantu v cene všetkých riadkov, ktoré sa riadia variantom (cena podľa parametra). */
+export function nastavPolozkuVariantu(dl: Dlazdica, parameter: Id, volba: Id, katalog: Uuid): Dlazdica {
+  return {
+    ...dl,
+    sucasti: dl.sucasti.map((s) => (s.cena.druh === 'podlaParametra' && s.cena.parameter === parameter && riadkyVariantu(dl, parameter).includes(s) ? { ...s, cena: { ...s.cena, volby: { ...s.cena.volby, [volba]: katalog } } } : s)),
+  }
+}
+
+/** Parameter je variant materiálu (cenový parameter skupiny, podľa ktorého sa ráta aspoň jeden riadok). */
+export function jeVariant(dl: Dlazdica, p: Parameter): p is ParameterCeny {
+  return p.typ === 'cena' && dl.mnozstvo.druh === 'zPrace' && dl.sucasti.some((s) => s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === p.id)
+}
+
+/** Vstup „Ako sa to ráta“ do Správy: spotreba a balenie do pravidla riadku alebo do voľby variantu. */
+export type ZmenaSpotreby = { dlazdica: Id; sucast: Id; variant: Id | null; spotreba: Cislo | null; balenie: Cislo | null }
+
+/**
+ * Zapíše spotrebu a balenie zo zákazky do definície: bez variantu do pravidla riadku, s variantom do jeho voľby.
+ * Vráti novú definíciu alebo ľudskú vetu, prečo to nejde (riadok alebo variant už nie je, riadok bez balenia).
+ */
+export function ulozSpotrebuDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaSpotreby): { definicia: DefiniciaKonfiguratora } | { chyba: string } {
+  const dl = miestoDlazdice(def, z.dlazdica)?.dlazdica
+  const s = dl?.sucasti.find((x) => x.id === z.sucast)
+  if (!dl || dl.mnozstvo.druh !== 'zPrace' || !s || s.mnozstvo.druh !== 'spotreba') return { chyba: 'Tento riadok materiálu už v Správe nie je – upravte ho v Správe › Konfigurátory.' }
+  if (z.spotreba === null && z.balenie === null) return { chyba: 'Spotreba ani balenie sa nezmenili – nie je čo uložiť.' }
+  const pravidlo = s.mnozstvo
+  const bezBalenia = `Riadok „${s.nazov}“ sa v Správe ráta bez balenia – veľkosť balenia nastavte v Správe › Konfigurátory.`
+  if (z.variant === null) {
+    if (z.balenie !== null && pravidlo.balenie === null) return { chyba: bezBalenia }
+    const nove: PravidloSpotreby = { ...pravidlo, spotreba: z.spotreba ?? pravidlo.spotreba, balenie: z.balenie ?? pravidlo.balenie }
+    return { definicia: nahradDlazdicu(def, { ...dl, sucasti: dl.sucasti.map((x) => (x.id === s.id ? { ...x, mnozstvo: nove } : x)) }) }
+  }
+  const p = pravidlo.variant === null ? undefined : dl.parametre.find((x): x is ParameterCeny => x.id === pravidlo.variant && x.typ === 'cena')
+  if (!p) return { chyba: `Riadok „${s.nazov}“ už v Správe nemá varianty – upravte ho v Správe › Konfigurátory.` }
+  const volba = p.volby.find((v) => v.id === z.variant)
+  if (!volba) return { chyba: 'Vlastný variant najprv uložte do Správy („Uložiť do Správy“ pri jeho názve) – potom aj jeho spotrebu.' }
+  if (z.balenie !== null && (volba.balenie ?? pravidlo.balenie) === null) return { chyba: bezBalenia }
+  const novy = nastavSpotrebuVolby(p, volba.id, { ...(z.spotreba !== null ? { spotreba: z.spotreba } : {}), ...(z.balenie !== null ? { balenie: z.balenie } : {}) })
+  return { definicia: nahradDlazdicu(def, nahradParameter(dl, novy)) }
 }

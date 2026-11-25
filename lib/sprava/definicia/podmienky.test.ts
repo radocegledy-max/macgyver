@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { hodnotyVyskytu, platiPodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator'
-import type { Dlazdica, HodnotaParametra, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import { hodnotyVyskytu, platiPodmienkaPrace, platiPodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator'
+import type { Dlazdica, HodnotaParametra, PodmienkaPrace, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia01 } from '@/lib/testy/konfigurator'
-import { doCnf, jednoduchyStav, zCnf, zJednoduchehoStavu } from './podmienky'
+import { definicia02 } from '@/lib/testy/material'
+import { doCnf, doCnfPrace, jednoduchyStav, zCnf, zCnfPrace, zJednoduchehoStavu } from './podmienky'
 import { miestoDlazdice, vsetkyDlazdice } from './upravy'
 
 const def = definicia01()
@@ -82,5 +83,45 @@ describe('podmienka stavu „ktorákoľvek z … a nie je …“', () => {
     expect(jednoduchyStav({ vsetky: [{ niektora: [{ dlazdica: 'a' }] }, { nie: { vsetky: [] } } as PodmienkaStavu] })).toBeNull()
     expect(zJednoduchehoStavu({ je: [], nieJe: [{ druh: 'dlazdica', id: 'a' }] })).toBeNull()
     expect(zJednoduchehoStavu({ je: [{ druh: 'krok', id: 'k' }], nieJe: [] })).toEqual({ krok: 'k' })
+  })
+})
+
+describe('podmienka nad prácou (materiál k práci) ako „a zároveň“ z „alebo“', () => {
+  const def02 = definicia02()
+
+  /** Kombinácie volieb a zapnutých súčastí práce (všetky podmnožiny súčastí). */
+  function kombinaciePrace(dl: Dlazdica): { hodnoty: Record<string, HodnotaParametra>; sucasti: Set<string> }[] {
+    const sady = dl.sucasti.reduce<string[][]>((acc, s) => [...acc, ...acc.map((x) => [...x, s.id])], [[]])
+    return kombinacie(dl).flatMap((hodnoty) => sady.map((s) => ({ hodnoty, sucasti: new Set(s) })))
+  }
+
+  it('každá podmienka nad prácou v definícii 02 (skupina, riadky, odporúčania) po prevode platí v tých istých prípadoch', () => {
+    let pocet = 0
+    for (const { dlazdica } of vsetkyDlazdice(def02)) {
+      if (dlazdica.mnozstvo.druh !== 'zPrace') continue
+      const praca = miestoDlazdice(def, dlazdica.mnozstvo.dlazdica)!.dlazdica
+      const zoznam: PodmienkaPrace[] = [
+        ...(dlazdica.mnozstvo.ak ? [dlazdica.mnozstvo.ak] : []),
+        ...dlazdica.sucasti.flatMap((s) => [...(s.ak ? [s.ak] : []), ...(s.mnozstvo.druh === 'spotreba' ? s.mnozstvo.odporucane.map((o) => o.ak) : [])]),
+        { nie: { vsetky: [{ sucast: praca.sucasti[0]?.id ?? 'x', zapnuta: true }, { niektora: [{ sucast: 'x', zapnuta: false }] }] } },
+      ]
+      for (const p of zoznam) {
+        const nova = zCnfPrace(doCnfPrace(p))
+        for (const k of kombinaciePrace(praca)) {
+          const v = { hodnoty: hodnotyVyskytu({ vlastneVolby: {} }, praca, { parametre: k.hodnoty }), sucasti: k.sucasti }
+          expect(nova !== null && platiPodmienkaPrace(nova, v), `${dlazdica.id} ${JSON.stringify(p)}`).toBe(platiPodmienkaPrace(p, v))
+        }
+        pocet++
+      }
+    }
+    expect(pocet).toBeGreaterThan(15)
+  })
+
+  it('zápor súčasti je hodnota („nie je zapnutá“), prázdne riadky vypadnú', () => {
+    expect(doCnfPrace({ nie: { sucast: 'siet', zapnuta: true } })).toEqual([[{ atom: { sucast: 'siet', zapnuta: false }, nie: false }]])
+    expect(doCnfPrace({ nie: { parameter: 'stropy', zapnuty: false } })).toEqual([[{ atom: { parameter: 'stropy', zapnuty: true }, nie: false }]])
+    expect(doCnfPrace(null)).toEqual([])
+    expect(zCnfPrace([[]])).toBeNull()
+    expect(zCnfPrace([[{ atom: { sucast: 'pen', zapnuta: true }, nie: false }], [{ atom: { parameter: 'mat', je: ['mur'] }, nie: true }]])).toEqual({ vsetky: [{ sucast: 'pen', zapnuta: true }, { nie: { parameter: 'mat', je: ['mur'] } }] })
   })
 })

@@ -7,7 +7,7 @@
  * - **podmienka stavu** (detaily, odporúčania) ako „keď je vybraná ktorákoľvek z … a nie je vybraná …“; iný tvar
  *   editor ukáže vetou a ponúkne nahradiť jednoduchým.
  */
-import type { Id, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Id, PodmienkaPrace, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 
 export type Atom = { parameter: Id; je: Id[] } | { parameter: Id; znacka: string } | { parameter: Id; zapnuty: boolean }
 /** jednoduchá podmienka, prípadne zápor („nie je“, „nemá značku“) */
@@ -98,4 +98,52 @@ export function zJednoduchehoStavu(s: JednoduchyStav): PodmienkaStavu | null {
   const kladna: PodmienkaStavu = s.je.length === 1 ? zPrvku(s.je[0] as PrvokStavu) : { niektora: s.je.map(zPrvku) }
   if (s.nieJe.length === 0) return kladna
   return { vsetky: [kladna, ...s.nieJe.map((x): PodmienkaStavu => ({ nie: zPrvku(x) }))] }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Podmienka nad prácou (materiál k práci – docs/KONFIGURATOR-MATERIAL.md §7)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Jednoduchá podmienka nad prácou: parameter práce alebo jej súčasť („práca má zapnuté Sieťka“). */
+export type AtomPrace = Atom | { sucast: Id; zapnuta: boolean }
+export type LiteralPrace = { atom: AtomPrace; nie: boolean }
+/** riadky „a zároveň“ z „alebo“ – ako pri podmienke výskytu */
+export type CnfPrace = LiteralPrace[][]
+
+type NnfPrace = { a: NnfPrace[] } | { o: NnfPrace[] } | { lit: LiteralPrace }
+
+function literalPrace(atom: AtomPrace, nie: boolean): LiteralPrace {
+  // súčasť „vypnutá“ je hodnota, nie zápor (ako prepínač)
+  if ('sucast' in atom && nie) return { atom: { sucast: atom.sucast, zapnuta: !atom.zapnuta }, nie: false }
+  if ('zapnuty' in atom && nie) return { atom: { parameter: atom.parameter, zapnuty: !atom.zapnuty }, nie: false }
+  return { atom, nie }
+}
+
+function nnfPrace(p: PodmienkaPrace, neg: boolean): NnfPrace {
+  if ('nie' in p) return nnfPrace(p.nie, !neg)
+  if ('vsetky' in p) return neg ? { o: p.vsetky.map((x) => nnfPrace(x, true)) } : { a: p.vsetky.map((x) => nnfPrace(x, false)) }
+  if ('niektora' in p) return neg ? { a: p.niektora.map((x) => nnfPrace(x, true)) } : { o: p.niektora.map((x) => nnfPrace(x, false)) }
+  return { lit: literalPrace(p, neg) }
+}
+
+function cnfPrace(n: NnfPrace): CnfPrace {
+  if ('lit' in n) return [[n.lit]]
+  if ('a' in n) return n.a.flatMap(cnfPrace)
+  return n.o.reduce<CnfPrace>((acc, x) => acc.flatMap((k) => cnfPrace(x).map((k2) => [...k, ...k2])), [[]])
+}
+
+/** Podmienka nad prácou → riadky „a zároveň“ z „alebo“ (null = pri každej práci = žiadny riadok). */
+export function doCnfPrace(p: PodmienkaPrace | null): CnfPrace {
+  return p === null ? [] : cnfPrace(nnfPrace(p, false))
+}
+
+function zLiteraluPrace(l: LiteralPrace): PodmienkaPrace {
+  return l.nie ? { nie: l.atom } : l.atom
+}
+
+/** Riadky → podmienka nad prácou (prázdne riadky vypadnú; žiadny = null). */
+export function zCnfPrace(c: CnfPrace): PodmienkaPrace | null {
+  const klauzuly = c.filter((k) => k.length > 0).map((k): PodmienkaPrace => (k.length === 1 ? zLiteraluPrace(k[0] as LiteralPrace) : { niektora: k.map(zLiteraluPrace) }))
+  if (klauzuly.length === 0) return null
+  return klauzuly.length === 1 ? (klauzuly[0] as PodmienkaPrace) : { vsetky: klauzuly }
 }
