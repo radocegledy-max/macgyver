@@ -136,7 +136,7 @@ describe('príkaz poradcu', () => {
   it('nerozpoznaný príkaz bez AI → pokojná hláška s R27; čitateľ návrhy nevytvorí', async () => {
     expect(await prikazPoradcu('stavba-praca', 'pridaj hydroizoláciu do sprchového kúta')).toEqual({
       stav: 'nedostupne',
-      sprava: 'AI asistent nie je nastavený. Kontroly a výpočty fungujú ďalej bez neho. Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zaokrúhli predaj na 9 000 €“.',
+      sprava: 'AI nie je nastavená. Kontroly a výpočty fungujú ďalej bez nej. Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zaokrúhli predaj na 9 000 €“.',
     })
     prihlasenyAko(citatel.cookie)
     expect(await prikazPoradcu('stavba-praca', 'zaokrúhli predaj na 9 000 €')).toMatchObject({ stav: 'chyba', sprava: expect.stringContaining('len na čítanie') })

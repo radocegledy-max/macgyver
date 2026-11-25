@@ -333,13 +333,13 @@ test.describe('firemné údaje klienta a VIES', () => {
     await expect(klient).toContainText(/IČO\s*87654321/)
     await expect(klient).toContainText(/DIČ\s*2020000006/)
     await expect(klient.locator('[data-rz="overenie-klienta"]')).toHaveText(/^Platné vo VIES · overené \d+\. \d+\. \d{4}$/)
-    await expect(klient).toContainText('E-mail a telefón klienta vidíte iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.')
+    await expect(klient).toContainText('E-mail a telefón klienta vidíte iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. AI nedostane nič z toho.')
     await bezVodorovnehoPosuvu(page)
 
     // zmena IČ DPH bez nového overenia výsledok zruší
     await klient.getByRole('button', { name: 'Upraviť klienta a adresu' }).click()
     const d2 = page.getByRole('dialog', { name: 'Klient a adresa' })
-    await expect(d2).toContainText('E-mail a telefón klienta sa zobrazujú iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.')
+    await expect(d2).toContainText('E-mail a telefón klienta sa zobrazujú iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. AI nedostane nič z toho.')
     await expect(d2.getByRole('button', { name: /^Firemné údaje/ })).toHaveAttribute('aria-expanded', 'true')
     await d2.getByLabel('IČ DPH').fill('SK2020000001')
     await expect(d2.locator('[data-rz="vysledok-vies"]')).toBeEmpty()

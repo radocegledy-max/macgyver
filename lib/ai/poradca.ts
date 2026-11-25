@@ -123,7 +123,7 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
   const rozdiel = rozdielDavky(r, kontext.operacie, { minimalnaPrirazka: k.minimalnaPrirazka })
   if (!rozdiel.ok) return { stav: 'chyba', sprava: rozdiel.chyba.dovod }
   const zdroje = unikatneZdroje(kontext.zdroje)
-  const vysvetlenie = skratText(textModelu || 'Návrh pripravil AI asistent nástrojmi aplikácie.')
+  const vysvetlenie = skratText(textModelu || 'Návrh pripravila AI nástrojmi aplikácie.')
   const novy: NovyNavrh = {
     typ: typNavrhu(kontext.operacie),
     nazov: skratText(text, 80),
@@ -345,7 +345,7 @@ export async function skontrolujSuvislosti(k: KontextPoziadavky, modulKod: strin
           operacie: kontext.operacie,
           rozdiel: rozdiel.rozdiel,
           vysvetlenie: skratText(v.text || `AI navrhuje doplniť ${nazvy}.`),
-          zdroje: [{ typ: 'odhad', popis: 'návrh AI asistenta – overte' }],
+          zdroje: [{ typ: 'odhad', popis: 'návrh AI – overte' }],
           povod: 'ai',
         },
       })

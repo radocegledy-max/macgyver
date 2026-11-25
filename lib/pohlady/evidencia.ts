@@ -275,7 +275,7 @@ export function textZmenyZakazky(z: {
     if (z.entita === 'zakazka_klient') text = 'Upravené údaje klienta'
     else if (z.pole === 'stav' && z.nova) text = `Stav: ${nazovStavu(z.nova as StavZakazky)}`
     else if (z.pole === 'nazov' && z.nova) text = `Premenovaná na „${z.nova}“`
-    else if (z.pole === 'aiPovolene') text = 'Zmenený AI asistent pre zákazku'
+    else if (z.pole === 'aiPovolene') text = 'Zmenená AI pre zákazku'
     else text = 'Upravené údaje zákazky'
   } else {
     text = (z.operacia && TEXTY_OPERACII[z.operacia]) || 'Zmena zákazky'

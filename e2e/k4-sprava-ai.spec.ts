@@ -34,7 +34,7 @@ test.describe('Admin', () => {
     await formular.getByLabel('Denný limit tokenov na používateľa').fill('50 000')
     await formular.getByRole('button', { name: 'Uložiť nastavenia AI' }).click()
     await expect(formular.getByRole('status').filter({ hasText: 'AI asistent je vypnutý pre celú aplikáciu.' })).toBeVisible()
-    await expect(page.locator('[data-rz="stav-ai"]')).toHaveText('AI asistent je v Nastaveniach vypnutý. Kontroly a výpočty fungujú ďalej.')
+    await expect(page.locator('[data-rz="stav-ai"]')).toHaveText('AI je v Správe vypnutá. Kontroly a výpočty fungujú ďalej.')
     // kľúč sa nikdy nezobrazí, iba stav
     await expect(page.locator('[data-rz="pripojenie-ai"]')).toContainText('Kľúč Claude API')
     await expect(page.locator('[data-rz="pripojenie-ai"]')).toContainText(/nastavený|testovacie odpovede/)

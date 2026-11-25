@@ -24,10 +24,10 @@ describe('Zalozky – vzor WAI-ARIA tabs', () => {
 
   it('počet v akcentovom štítku a bodka upozornenia s textom pre čítačku', () => {
     const html = renderToStaticMarkup(
-      <Zalozky nazov="X" zaklad="z" zalozky={[{ kluc: 'a', nazov: 'Maliarske', pocet: 2, upozornenie: 'nález asistenta' }, { kluc: 'b', nazov: 'Ostatné', pocet: 0 }]} aktivna="a" onVyber={() => {}} />,
+      <Zalozky nazov="X" zaklad="z" zalozky={[{ kluc: 'a', nazov: 'Maliarske', pocet: 2, upozornenie: 'nález agenta' }, { kluc: 'b', nazov: 'Ostatné', pocet: 0 }]} aktivna="a" onVyber={() => {}} />,
     )
     expect(html).toContain('bg-accent-soft px-1.5 text-[11px] font-extrabold text-accent-ink num">2</span>')
-    expect(html).toContain('<span aria-hidden="true" class="size-2 rounded-full bg-warn"></span><span class="sr-only">– nález asistenta</span>')
+    expect(html).toContain('<span aria-hidden="true" class="size-2 rounded-full bg-warn"></span><span class="sr-only">– nález agenta</span>')
     // nulový počet sa nekreslí
     expect(html.match(/text-accent-ink num/g)).toHaveLength(1)
   })

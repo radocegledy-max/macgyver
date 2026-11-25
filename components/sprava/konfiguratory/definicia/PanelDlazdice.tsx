@@ -119,7 +119,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
       <div role="tabpanel" id={idPanelaZalozky(id, aktivna)} aria-labelledby={idZalozky(id, aktivna)} className="pt-4">
         {aktivna === 'zaklad' && <ZakladDlazdice dl={dl} zmen={setDl} def={novaDef} krokId={krokId} onKrok={setKrokId} />}
         {aktivna === 'nazov' && (
-          <Blok nadpis="Názov riadku v rozpočte" popis="Názov sa začína ako položka cenníka („Pokládka dlažby …“) – asistent podľa neho hľadá súvislosti.">
+          <Blok nadpis="Názov riadku v rozpočte" popis="Názov sa začína ako položka cenníka („Pokládka dlažby …“) – agent podľa neho hľadá súvislosti.">
             <SablonaNazvu sablona={dl.nazovRiadku} onZmen={(nazovRiadku) => setDl({ ...dl, nazovRiadku })} dlazdica={dl} texty={definicia.texty} nahradny={dl.nazov} />
           </Blok>
         )}

@@ -184,7 +184,7 @@ export function FormularUdajov({ f, onZmena, chyby, kontext, fokusNazov }: Formu
         value={f.popis}
         onChange={(e) => zmen('popis', e.currentTarget.value)}
         chyba={chyby.popis}
-        napoveda="Nepovinný voľný opis položky – pomáha asistentovi AI vybrať ju správne. Do ponuky pre klienta nejde."
+        napoveda="Nepovinný voľný opis položky – pomáha AI vybrať ju správne. Do ponuky pre klienta nejde."
         className="sm:col-span-2"
       />
       <TextCennika
