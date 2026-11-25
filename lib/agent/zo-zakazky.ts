@@ -72,17 +72,33 @@ export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly M
   return { dlazdica, miestnosti: vyberZMiestnosti(v.miestnosti, miestnosti), parametre, mnozstvo: v.kusy !== null ? { druh: 'pevne', hodnota: v.kusy } : null }
 }
 
-/** Voľby dynamického konfigurátora → vložené výskyty (bez vlastných volieb a prác). */
+/**
+ * Úpravy riadkov skupiny materiálu (02), ktoré štart skriptu nenesie: prepnutý riadok („dodá klient“, „Ešte sa
+ * hodí“), ručný počet a „Ako sa to ráta“ – každý riadok raz. Skript skupinu pridá s predvolenými riadkami.
+ */
+function upravySkupiny(v: Vyskyt): number {
+  return Object.values(v.sucasti).filter((s) => s.zapnuta !== undefined || s.mnozstvo !== undefined || Object.keys(s.ako ?? {}).length > 0).length
+}
+
+/**
+ * Voľby dynamického konfigurátora → vložené výskyty (bez vlastných volieb a prác). Skupina materiálu (02) ide ako
+ * výskyt s variantom a rezervou (parametre); jej prepnuté riadky, ručné počty a „Ako sa to ráta“ sa pripočítajú do
+ * `vlastne` (veta pod prehľadom ich spomenie).
+ */
 function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vyskyty: VyskytStartu[]; vlastne: number } {
   const m = r.moduly.find((x) => x.kod === kod)
   const konfig = m?.konfig
   const definicia = konfig ? k.definicie[konfig.definiciaId] : undefined
   if (!konfig || !definicia) return { vyskyty: [], vlastne: 0 }
-  const vlastne = konfig.vlastneDlazdice.length + Object.values(konfig.vlastneVolby).reduce((n, v) => n + v.length, 0)
+  let vlastne = konfig.vlastneDlazdice.length + Object.values(konfig.vlastneVolby).reduce((n, v) => n + v.length, 0)
   const vyskyty: VyskytStartu[] = []
   for (const [id, stav] of Object.entries(konfig.dlazdice)) {
-    if (!stav.zapnuta || !najdiDlazdicu(definicia, id)) continue
-    for (const v of stav.vyskyty) vyskyty.push(vyskytStartu(id, v, r.miestnosti))
+    const dl = najdiDlazdicu(definicia, id)
+    if (!stav.zapnuta || !dl) continue
+    for (const v of stav.vyskyty) {
+      vyskyty.push(vyskytStartu(id, v, r.miestnosti))
+      if (dl.mnozstvo.druh === 'zPrace') vlastne += upravySkupiny(v)
+    }
   }
   return { vyskyty, vlastne }
 }
@@ -203,8 +219,14 @@ export function krokyZOperacii(operacie: readonly Operacia[], k?: KontextKrokov)
   const polozky = new Map<string, PolozkaKroku[]>()
   const prace: KrokSkriptu[] = []
   const ostatne: KrokSkriptu[] = []
-  // moduly, ktorých voľby návrh mení – ich generované riadky sú dôsledok volieb, nie samostatné kroky
-  const sVolbami = new Set(operacie.flatMap((o) => (o.typ === 'konfig.nastav' ? [o.modul] : [])))
+  // moduly s voľbami (návrh ich mení, alebo ich zákazka má a návrh mení voľby či zapnutie) – ich generované riadky sú
+  // dôsledok volieb, nie samostatné kroky; aj riadky závislého modulu (materiál 02), ktoré prepočítala zmena 01 –
+  // skript ich vyrobí sám (krok `rychlyStart` 01 aj zapnutie)
+  const zmenaVolieb = operacie.some((o) => o.typ === 'konfig.nastav' || (o.typ === 'modul.uprav' && o.zmeny.zapnuty !== undefined))
+  const sVolbami = new Set([
+    ...operacie.flatMap((o) => (o.typ === 'konfig.nastav' ? [o.modul] : [])),
+    ...(zmenaVolieb ? (k?.rozpocet.moduly.filter((m) => m.konfig !== null).map((m) => m.kod) ?? []) : []),
+  ])
   const generovany = (modul: string, id: string) => k?.rozpocet.moduly.find((m) => m.kod === modul)?.polozky.some((p) => p.id === id && p.konfigKluc !== null) === true
   for (const op of operacie) {
     if (op.typ === 'sekcia.pridaj') continue
