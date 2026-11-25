@@ -169,6 +169,42 @@ export const PRIPADY_CIEN: PripadCien[] = [
   },
 ]
 
+/**
+ * Agent mimo konfigurátora (účel `agent`, kolo k10): voľný príkaz v zákazke, ktorý nevyriešil skript ani pravidlo.
+ * Očakáva sa návrh z nástrojov (miestnosti, zapnutie konfigurátorov, cieľ prirážky) s rozdielom z enginu.
+ */
+export type PripadAgenta = {
+  kod: string
+  nazov: string
+  obrazovka: string
+  prikaz: string
+  ocakavane: {
+    /** časť názvu pridanej miestnosti (bez diakritiky) */
+    miestnost?: string
+    /** konfigurátory, ktoré návrh zapne */
+    zapnute?: string[]
+    /** cieľ prirážky konfigurátora – po prijatí presne táto hodnota (engine) */
+    ciel?: { modul: string; druh: 'predaj' | 'zisk'; hodnota: string }
+  }
+}
+
+export const PRIPADY_AGENTA: PripadAgenta[] = [
+  {
+    kod: 'agent-kupelna',
+    nazov: 'Agent vo Výmerach: „pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni čalúnenie“',
+    obrazovka: 'vymery',
+    prikaz: 'pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni aj čalúnenie',
+    ocakavane: { miestnost: 'kupel', zapnute: ['calunenie'] },
+  },
+  {
+    kod: 'agent-ciel-nabytok',
+    nazov: 'Agent na Ponuke: cieľový zisk konfigurátora slovami',
+    obrazovka: 'ponuka',
+    prikaz: 'na vstavanom nábytku chcem zarobiť presne 4 000 eur, uprav tomu prirážku',
+    ocakavane: { ciel: { modul: 'vstavany-nabytok', druh: 'zisk', hodnota: '4000.00' } },
+  },
+]
+
 export type Kontrola = { nazov: string; ok: boolean; detail: string }
 
 const n = (x: string | null | undefined) => (x === null || x === undefined ? NaN : Number(x))
@@ -267,4 +303,29 @@ export function vyhodnotCeny(p: PripadCien, v: VysledokNavrhovCien): Kontrola[] 
       detail: nemali.map((n) => `${n.predmet} ← ${n.zdroj && 'nazov' in n.zdroj ? n.zdroj.nazov : n.zdroj && 'predmet' in n.zdroj ? n.zdroj.predmet : '?'}`).join('; '),
     },
   ]
+}
+
+/** Kontroly príkazu agenta: návrh z nástrojov, očakávané miestnosti / konfigurátory / cieľ (engine), text bez súm a kódov. */
+export function vyhodnotAgenta(p: PripadAgenta, v: VysledokPrikazu): Kontrola[] {
+  if (v.stav !== 'navrh') return [{ nazov: 'návrh vznikol', ok: false, detail: `${v.stav}: ${'sprava' in v ? v.sprava : 'text' in v ? v.text : ''}` }]
+  const bez = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const out: Kontrola[] = [{ nazov: 'návrh vznikol (AI, nástroje)', ok: v.ai, detail: v.navrh.nazov }]
+  if (p.ocakavane.miestnost) {
+    const m = v.navrh.operacie.filter((o) => o.typ === 'miestnost.pridaj') as { miestnost: { nazov: string; dlzka: string | null; sirka: string | null } }[]
+    const zhoda = m.filter((o) => bez(o.miestnost.nazov).includes(p.ocakavane.miestnost as string))
+    out.push({ nazov: 'pridá očakávanú miestnosť s rozmermi', ok: zhoda.some((o) => o.miestnost.dlzka !== null && o.miestnost.sirka !== null), detail: m.map((o) => `${o.miestnost.nazov} ${o.miestnost.dlzka} × ${o.miestnost.sirka}`).join(', ') || 'nič' })
+  }
+  for (const kod of p.ocakavane.zapnute ?? []) {
+    const zap = v.navrh.operacie.some((o) => o.typ === 'modul.uprav' && o.modul === kod && o.zmeny.zapnuty === true)
+    out.push({ nazov: `zapne ${kod}`, ok: zap, detail: zap ? 'áno' : 'nie' })
+  }
+  if (p.ocakavane.ciel) {
+    const c = p.ocakavane.ciel
+    const m = v.navrh.rozdiel.moduly.find((x) => x.kod === c.modul)
+    const po = m ? (c.druh === 'zisk' ? m.po.zisk : m.po.predaj) : null
+    out.push({ nazov: `${c.druh} ${c.modul} po prijatí presne ${c.hodnota} € (engine)`, ok: po === c.hodnota, detail: `${po ?? '—'}` })
+  }
+  out.push({ nazov: 'rozdiel počíta engine', ok: v.riadky.length > 0, detail: v.riadky.map((r) => `${r.popis} ${r.pred} → ${r.po}`).join('; ') })
+  out.push(...kontrolyTextu([v.navrh.vysvetlenie]))
+  return out
 }

@@ -6,6 +6,7 @@
  * v tomto behu vrátil `hladaj_v_katalogu` alebo `historia_podobnych_zakaziek`, a cenu vezme zo záznamu – nie od modelu.
  */
 import type { Cislo, MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 
 import type { HistorickaCena, KatalogovaPolozka } from './ceny'
@@ -64,6 +65,11 @@ export type KontextBehu = {
   navrhnuteCeny: Map<string, string>
   /** odôvodnenia enginu z návrhových nástrojov (cieľ prirážky: čo sa nemení a prečo) – idú k vysvetleniu návrhu */
   odovodneniaEnginu: string[]
+  /**
+   * definície dynamických konfigurátorov zákazky (agent – navrhni_miestnosti zosúladí riadky volieb s miestnosťami);
+   * vynechané = nástroj miestností nie je k dispozícii
+   */
+  definicie?: Readonly<Record<string, DefiniciaKonfiguratora>>
 }
 
 export function novyKontextBehu(v: {

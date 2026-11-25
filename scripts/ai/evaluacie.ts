@@ -9,9 +9,10 @@ import { resolve } from 'node:path'
 
 import { and, eq, gte, sql } from 'drizzle-orm'
 
-import { PRIPADY_CIEN, PRIPADY_PORADCU, PRIPADY_SPRIEVODCU, vyhodnotCeny, vyhodnotPlan, vyhodnotPrikaz, type Kontrola } from '../../lib/ai/evaluacie/pripady.ts'
+import { PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, PRIPADY_SPRIEVODCU, vyhodnotAgenta, vyhodnotCeny, vyhodnotPlan, vyhodnotPrikaz, type Kontrola } from '../../lib/ai/evaluacie/pripady.ts'
 import { ziskajTransport } from '../../lib/ai/klient.ts'
 import { modelZProstredia } from '../../lib/ai/konfiguracia.ts'
+import { vykonajPrikazAgenta } from '../../lib/ai/agent.ts'
 import { navrhyCien, vykonajPrikaz } from '../../lib/ai/poradca.ts'
 import type { KontextPoziadavky } from '../../lib/ai/spolocne.ts'
 import { planSprievodcu } from '../../lib/ai/sprievodca.ts'
@@ -100,6 +101,16 @@ try {
     const od = new Date()
     const v = await vykonajPrikaz({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.modul, p.prikaz)
     vypis(p.nazov, vyhodnotPrikaz(p, v), await spotrebaOd(od), Date.now() - od.getTime())
+    if (v.stav === 'navrh') console.log(`   vysvetlenie: ${v.odovodnenie}`)
+  }
+
+  for (const p of PRIPADY_AGENTA) {
+    if (vyber.length && !vyber.includes(p.kod)) continue
+    const z = await db.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'AI evaluácia – agent' }, POUZIVATEL))
+    const s = await nacitajVerziu(db, z.verziaId)
+    const od = new Date()
+    const v = await vykonajPrikazAgenta({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.obrazovka, p.prikaz)
+    vypis(p.nazov, vyhodnotAgenta(p, v), await spotrebaOd(od), Date.now() - od.getTime())
     if (v.stav === 'navrh') console.log(`   vysvetlenie: ${v.odovodnenie}`)
   }
 
