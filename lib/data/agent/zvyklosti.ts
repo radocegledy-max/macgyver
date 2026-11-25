@@ -125,11 +125,10 @@ export async function ponukyNaRozborDb(tx: DbAleboTransakcia): Promise<PonukaNaR
 
 /** Kontext rozboru: predvolené hodnoty konfigurátorov, názvy v poradí čísel, aktívny cenník a príkazy prijaté s AI. */
 export async function kontextRozboruDb(tx: DbAleboTransakcia): Promise<KontextRozboru> {
-  const [predvolene, cennik, prikazy] = await Promise.all([
-    predvoleneKonfiguratorovDb(tx),
-    tx.select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, modulKod: katalogPolozka.modulKod }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true)),
-    prijatePrikazyDb(tx),
-  ])
+  // za sebou – v transakcii je jedno spojenie (súbežné dotazy na ňom pg nepodporuje)
+  const predvolene = await predvoleneKonfiguratorovDb(tx)
+  const cennik = await tx.select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, modulKod: katalogPolozka.modulKod }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true))
+  const prikazy = await prijatePrikazyDb(tx)
   return {
     predvolene,
     nazvyKonfiguratorov: Object.fromEntries(MODULY.map((m) => [m.kod, m.nazov])),
@@ -197,7 +196,8 @@ export type VysledokPrepoctu = { nove: number; obnovene: number; neplatne: numbe
  */
 export async function prepocitajZvyklostiDb(tx: DbAleboTransakcia): Promise<VysledokPrepoctu> {
   await tx.execute(sql`select pg_advisory_xact_lock(${ZAMOK_PREPOCTU})`)
-  const [ponuky, k] = await Promise.all([ponukyNaRozborDb(tx), kontextRozboruDb(tx)])
+  const ponuky = await ponukyNaRozborDb(tx)
+  const k = await kontextRozboruDb(tx)
   const navrhy = rozborZvyklosti(ponuky, k)
   const existujuce = new Map((await tx.select().from(agentNavrh)).map((r) => [r.odtlacok, r]))
   const teraz = new Date()
@@ -312,13 +312,11 @@ export async function pravidlaZvycajneDb(tx: DbAleboTransakcia, moznosti: { modu
 
 /** Obrazovka Zvyklostí: čakajúce návrhy, prijaté pravidlá, počet ponúk, posledný prepočet a podklady textov. */
 export async function stavZvyklostiDb(tx: DbAleboTransakcia): Promise<StavZvyklosti> {
-  const [riadky, pravidla, pocetPonuk, [cas], bezneVymery] = await Promise.all([
-    tx.select().from(agentNavrh).where(eq(agentNavrh.stav, 'caka')),
-    pravidlaZvycajneDb(tx),
-    pocetPonukNaRozborDb(tx),
-    tx.select({ kedy: max(agentNavrh.prepocitane) }).from(agentNavrh),
-    bezneVymeryDb(tx),
-  ])
+  const riadky = await tx.select().from(agentNavrh).where(eq(agentNavrh.stav, 'caka'))
+  const pravidla = await pravidlaZvycajneDb(tx)
+  const pocetPonuk = await pocetPonukNaRozborDb(tx)
+  const [cas] = await tx.select({ kedy: max(agentNavrh.prepocitane) }).from(agentNavrh)
+  const bezneVymery = await bezneVymeryDb(tx)
   const navrhy = riadky
     .flatMap((r) => {
       const n = citajNavrh(r)
@@ -564,7 +562,8 @@ export async function podkladyEditoraDb(tx: DbAleboTransakcia, kroky: readonly (
   const definicie = await nacitajDefinicie(tx, Object.values(aktivne))
   const ids = new Set<string>()
   for (const zoznam of kroky) for (const k of zoznam) if (k.druh === 'polozky') for (const p of k.polozky) ids.add(p.katalogPolozkaId)
-  const [bezneVymery, polozky] = await Promise.all([bezneVymeryDb(tx), polozkyCennikaDb(tx, [...ids])])
+  const bezneVymery = await bezneVymeryDb(tx)
+  const polozky = await polozkyCennikaDb(tx, [...ids])
   return {
     konfiguratory: MODULY.map((m) => {
       const id = aktivne[m.kod]
