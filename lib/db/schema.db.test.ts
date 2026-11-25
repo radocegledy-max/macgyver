@@ -44,6 +44,10 @@ describe('migrácie', () => {
       sql`select tablename from pg_tables where schemaname = 'public' order by tablename`,
     )
     expect(tabulky.rows.map((r) => r.tablename)).toEqual([
+      'agent_navrh',
+      'agent_pravidlo',
+      'agent_skript',
+      'agent_uloha',
       'ai_navrh',
       'ai_spotreba',
       'audit_log',
