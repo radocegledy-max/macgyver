@@ -206,11 +206,11 @@ describe('príkaz poradcu', () => {
   it('AI vypnutá v Nastaveniach alebo v zákazke, denný limit tokenov / nákladov, výpadok → pokojný stav, API sa nevolá', async () => {
     const m = mock([{ kroky: [{ text: 'x' }] }])
     await db().update(nastavenia).set({ aiZapnute: false }).where(eq(nastavenia.id, 1))
-    expect(await prikazPoradcu('stavba-praca', 'pomôž')).toMatchObject({ stav: 'vypnute', sprava: expect.stringContaining('v Nastaveniach vypnutý') })
+    expect(await prikazPoradcu('stavba-praca', 'pomôž')).toMatchObject({ stav: 'vypnute', sprava: expect.stringContaining('v Správe vypnutá') })
     expect((await stavAi()).stav).toBe('vypnute')
     await db().update(nastavenia).set({ aiZapnute: true }).where(eq(nastavenia.id, 1))
     await db().update(zakazka).set({ aiPovolene: false }).where(eq(zakazka.id, zakazkaId))
-    expect(await prikazPoradcu('stavba-praca', 'pomôž')).toMatchObject({ stav: 'vypnute', sprava: expect.stringContaining('pre túto zákazku vypnutý') })
+    expect(await prikazPoradcu('stavba-praca', 'pomôž')).toMatchObject({ stav: 'vypnute', sprava: expect.stringContaining('pre túto zákazku vypnutá') })
     expect(await stavAi()).toMatchObject({ stav: 'vypnute', povoleneVZakazke: false, zapnuteVNastaveniach: true })
     await db().update(zakazka).set({ aiPovolene: true }).where(eq(zakazka.id, zakazkaId))
 
@@ -230,7 +230,7 @@ describe('príkaz poradcu', () => {
     const p = await kontextAktivnejZakazky({ zapis: true })
     if (!p.ok) throw new Error('kontext')
     const { vykonajPrikaz } = await import('./poradca')
-    expect(await vykonajPrikaz({ ...p.k, cakaj: async () => {} }, 'stavba-praca', 'pomôž')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringContaining('práve nedostupný') })
+    expect(await vykonajPrikaz({ ...p.k, cakaj: async () => {} }, 'stavba-praca', 'pomôž')).toMatchObject({ stav: 'nedostupne', sprava: expect.stringContaining('práve nedostupná') })
     chyby.mockRestore()
   })
 })
