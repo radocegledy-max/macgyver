@@ -486,7 +486,7 @@ function VysledokTextu({ v }: { v: Extract<VysledokAgenta, { druh: 'text' }> }) 
 // ---------------------------------------------------------------------------------------------------------------
 
 function CastSkriptov() {
-  const { obrazovka, rola, stav, spustiSkript, otvorUlozenie, vZakazke } = usePanelAgenta()
+  const { obrazovka, rola, stav, spustiSkript, otvorUlozenie, vZakazke, zavri, modalny } = usePanelAgenta()
   // skripty nad prvých šesť sa rozbalia priamo v paneli (Rozpočtár do Správy → Agent nesmie)
   const [vsetkyCipy, setVsetkyCipy] = useState(false)
   const zoznam = useRef<HTMLUListElement>(null)
@@ -502,7 +502,13 @@ function CastSkriptov() {
   const dalsie = vsetkyCipy ? 0 : Math.max(0, stav.skripty.length - NAJVIAC_CIPOV)
   const sprava = rola === 'admin' && (
     // bez predbežného načítania – Správa → Agent je ťažká obrazovka a väčšina ľudí na odkaz neklikne
-    <Link href={trasaAgenta('skripty')} prefetch={false} className={buttonClass({ variant: 'link', size: 'tight', className: '-ml-2' })}>
+    <Link
+      href={trasaAgenta('skripty')}
+      prefetch={false}
+      className={buttonClass({ variant: 'link', size: 'tight', className: '-ml-2' })}
+      // na mobile by panel cez celé okno zakryl Správu
+      onClick={() => modalny && zavri({ fokus: false })}
+    >
       Spravovať skripty
     </Link>
   )
@@ -522,7 +528,14 @@ function CastSkriptov() {
           {stav.skripty.slice(0, vsetkyCipy ? undefined : NAJVIAC_CIPOV).map((s) => (
             <li key={s.id} className="max-w-full">
               {rezim === 'novaZakazka' ? (
-                <Link href={`${TRASY.novaZakazka}&skript=${encodeURIComponent(s.id)}`} className={CIP} title={s.popis || undefined} data-skript={s.id}>
+                <Link
+                  href={`${TRASY.novaZakazka}&skript=${encodeURIComponent(s.id)}`}
+                  className={CIP}
+                  title={s.popis || undefined}
+                  data-skript={s.id}
+                  // dialóg Nová zákazka je modálny – panel by ostal za ním (na mobile by dialóg zablokoval)
+                  onClick={() => zavri({ fokus: false })}
+                >
                   {s.nazov}
                 </Link>
               ) : (

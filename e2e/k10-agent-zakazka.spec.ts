@@ -1,5 +1,5 @@
 import { expect, test } from './priprava/test'
-import { dialogNovejZakazky, otvorZakazky, upracZakazkuPodlaNazvu } from './priprava/k4'
+import { dialogNovejZakazky, nastrojeRamu, otvorZakazky, upracZakazkuPodlaNazvu } from './priprava/k4'
 import { upracCennik, zalozPolozkuCennika } from './priprava/k4-sprava'
 import { otvorStranku } from './priprava/hydratacia'
 import { pocetPoloziekModulu, upracSkripty, zalozSkript } from './priprava/k10-agent-zaklad'
@@ -92,4 +92,22 @@ test('z panela agenta: názov a skript predvyplnené adresou; bez skriptu prázd
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator('[data-rz="hlaska-planu"]')).not.toContainText('skriptom')
   expect(await pocetPoloziekModulu(`${znacka} prázdna`, 'podlaha')).toBe(0)
+})
+
+test('čip skriptu v paneli Agent na Zákazkach: panel sa zavrie, Nová zákazka má skript vybraný a názov sa dá písať', async ({ page }, testInfo) => {
+  const znacka = `${P} ${testInfo.project.name}`
+  await otvorZakazky(page)
+  await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
+  const panel = page.getByRole('dialog', { name: 'Agent' })
+  await expect(panel).toBeVisible()
+  await panel.locator('[data-rz="agent-skripty"]').getByRole('link', { name: `${znacka} skript` }).click()
+  // dialóg Nová zákazka je modálny – panel za ním neostane (na mobile by ho zablokoval)
+  await expect(panel).toHaveCount(0)
+  const d = dialogNovejZakazky(page)
+  await expect(d).toBeVisible()
+  await expect(d.getByRole('button', { name: `${znacka} skript` })).toHaveAttribute('aria-pressed', 'true')
+  await d.getByLabel('Názov zákazky').fill(`${znacka} z čipu`)
+  await expect(d.getByLabel('Názov zákazky')).toHaveValue(`${znacka} z čipu`)
+  await d.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(d).toHaveCount(0)
 })
