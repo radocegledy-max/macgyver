@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { aplikujDavku, rozdielDavky } from '@/lib/operacie'
 import type { PolozkaKonfiguratora, SekciaKonfiguratora, Zostava } from '@/lib/sprava/typy'
-import { DEFINICIA_01_ID, definicia01, idVyskytov, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
+import { DEFINICIA_01_ID, definicia01, idVyskytov, prazdnyKonfig, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
+import { pridajPrace } from '@/lib/konfigurator/dynamicky/prace'
+import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { malyRozpocet } from '@/lib/testy/operacie'
 import { novaPolozka } from '@/lib/testy/tvorba'
 
@@ -400,6 +402,82 @@ describe('skript zo zákazky a z návrhu AI', () => {
     expect(krokyZOperacii([{ typ: 'polozka.uprav', modul: 'p', id: 'q', zmeny: { nakupMj: '1' } }] as never)).toBeNull()
     expect(krokyZOperacii([{ typ: 'modul.uprav', modul: 'p', zmeny: { zapnuty: false } }])).toBeNull()
     expect(krokyZOperacii([])).toBeNull()
+  })
+})
+
+describe('„Uložiť ako skript“ z návrhu AI s prácami dynamického konfigurátora (kolo k11)', () => {
+  const DEF = definicia01()
+  const DEFINICIE = { [DEFINICIA_01_ID]: DEF }
+  /** návrh prác nad rozpočtom (ako nástroj navrhni_prace): voľby z pridajPrace + zosúladenie */
+  const navrhPrac = (r: Rozpocet, prace: Parameters<typeof pridajPrace>[2], predpona = 'v') => {
+    const m = r.moduly.find((x) => x.kod === 'stavba-praca')!
+    const k = { definicia: DEF, miestnosti: r.miestnosti, vypocet: r.vypocetMiestnosti, noveId: idVyskytov(predpona) }
+    const konfig = pridajPrace(k, m.konfig ?? prazdnyKonfig(), prace).konfig
+    return operacieKonfiguratora(r, DEFINICIE, { modul: 'stavba-praca', konfig }, idVyskytov(`r${predpona}`), { ceny: snimka01() })
+  }
+  const kontextSkriptu = () => kontext({ cenniky: {}, definicie: DEFINICIE, aktivneDefinicie: { 'stavba-praca': DEFINICIA_01_ID }, cenyDefinicii: { 'stavba-praca': snimka01() }, noveId: idVyskytov('z') })
+  const vyskytyBezId = (r: Rozpocet) =>
+    Object.fromEntries(Object.entries(r.moduly[0]!.konfig!.dlazdice).map(([id, x]) => [id, x.vyskyty.map((v) => ({ ...v, id: null, miestnosti: [...v.miestnosti].sort() }))]))
+
+  it('nové dlaždice bez straty → krok rychlyStart s vloženými výskytmi; skript v inej zákazke vyrobí to isté', () => {
+    const r = rozpocet01(prazdnyKonfig())
+    const ops = navrhPrac(r, [{ dlazdica: 'malba', miestnosti: 'vsetky', volby: { farba: 'biela' } }, { dlazdica: 'obklad' }, { dlazdica: 'intDvere', kusy: '3' }])
+    const kroky = krokyZOperacii(ops, { rozpocet: r, definicie: DEFINICIE })
+    expect(kroky).toEqual([
+      {
+        druh: 'rychlyStart',
+        modul: 'stavba-praca',
+        nazov: 'Stavba – práca',
+        start: {
+          druh: 'vyskyty',
+          vyskyty: [
+            expect.objectContaining({ dlazdica: 'malba', miestnosti: { druh: 'vsetky' }, parametre: expect.objectContaining({ farba: 'biela' }) }),
+            expect.objectContaining({ dlazdica: 'obklad', miestnosti: { druh: 'soZnackou', znacky: ['kupelna'] }, mnozstvo: null }),
+            expect.objectContaining({ dlazdica: 'intDvere', miestnosti: null, mnozstvo: { druh: 'pevne', hodnota: '3' } }),
+          ],
+        },
+      },
+    ])
+    expect(dokumentSkriptuSchema.safeParse({ kroky }).success).toBe(true)
+    // skript nad tou istou zákazkou pred návrhom = tie isté výskyty ako prijatý návrh
+    const a = aplikujDavku(r, ops)
+    if (!a.ok) throw new Error(a.chyba.sprava)
+    const v = spustiSkript(r, kroky!, kontextSkriptu())
+    const b = aplikujDavku(r, v.operacie)
+    if (!b.ok) throw new Error(b.chyba.sprava)
+    expect(vyskytyBezId(b.rozpocet)).toEqual(vyskytyBezId(a.rozpocet))
+  })
+
+  it('nevyjadriteľné bez straty → null (tlačidlo sa neukáže)', () => {
+    const r = rozpocet01(prazdnyKonfig())
+    const k = { rozpocet: r, definicie: DEFINICIE }
+    // konkrétne miestnosti, ktoré iná zákazka mať nebude (výber bez kódov by vyšiel inak)
+    expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'malba', miestnosti: ['Obývačka', 'Spálňa'] }]), k)).toBeNull()
+    // rozmer a vlastné množstvo štart skriptu nenesie; súčasť tiež nie
+    expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'priecky', rozmer: { dlzka: '5' } }]), k)).toBeNull()
+    expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'jolly', mnozstvo: '6' }]), k)).toBeNull()
+    expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'dlazba', sucasti: { sokel: true } }]), k)).toBeNull()
+    // ďalší výskyt zapnutej dlaždice – skript zapnutú dlaždicu preskočí
+    const a = aplikujDavku(r, navrhPrac(r, [{ dlazdica: 'malba' }]))
+    if (!a.ok) throw new Error(a.chyba.sprava)
+    expect(krokyZOperacii(navrhPrac(a.rozpocet, [{ dlazdica: 'malba', miestnosti: 'vsetky', volby: { farba: 'far' } }], 'w'), { rozpocet: a.rozpocet, definicie: DEFINICIE })).toBeNull()
+    // nová miestnosť v tom istom návrhu, bez stavu pred návrhom, neznáma definícia, nič nové
+    const ops = navrhPrac(r, [{ dlazdica: 'malba', miestnosti: 'vsetky' }])
+    expect(krokyZOperacii([{ typ: 'miestnost.pridaj', miestnost: { kod: 'm9', nazov: 'X', dlzka: '2', sirka: '2', vyska: null, dvere: 1, okna: 0, znacky: [] } }, ...ops], k)).toBeNull()
+    expect(krokyZOperacii(ops)).toBeNull()
+    expect(krokyZOperacii(ops, { rozpocet: r, definicie: {} })).toBeNull()
+    const konfigOp = ops.find((o) => o.typ === 'konfig.nastav')!
+    expect(krokyZOperacii([{ ...konfigOp, konfig: r.moduly[0]!.konfig } as never], k)).toBeNull()
+    expect(krokyZOperacii([{ ...konfigOp, konfig: null } as never], k)).toBeNull()
+    // zmena existujúcej dlaždice, vlastná práca alebo prepis ceny, iná revízia, odobratá dlaždica
+    const s = a.rozpocet.moduly[0]!.konfig!
+    const zmen = (x: Partial<typeof s>) => krokyZOperacii([{ typ: 'konfig.nastav', modul: 'stavba-praca', konfig: { ...s, ...x } } as never], { rozpocet: a.rozpocet, definicie: DEFINICIE })
+    expect(zmen({ dlazdice: { ...s.dlazdice, malba: { ...s.dlazdice.malba!, zapnuta: false } } })).toBeNull()
+    expect(zmen({ prepisyCien: { malba: { predajMj: '5', nakupMj: null } } })).toBeNull()
+    expect(zmen({ definiciaId: 'ina' })).toBeNull()
+    expect(zmen({ dlazdice: {} })).toBeNull()
+    expect(zmen({ dlazdice: { ...s.dlazdice, zakryvanie: { zapnuta: false, vyskyty: s.dlazdice.malba!.vyskyty } } })).toBeNull()
+    expect(zmen({ dlazdice: { ...s.dlazdice, zakryvanie: { zapnuta: true, vyskyty: [] } } })).toBeNull()
   })
 })
 

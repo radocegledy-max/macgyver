@@ -1,12 +1,12 @@
 /**
  * Vznik skriptu (docs/AGENT.md §3): „Uložiť zákazku ako skript“ (`skriptZoZakazky`) a „Uložiť ako skript – nabudúce
- * bez AI“ z prijatého návrhu AI (`krokyZOperacii`). Čisté funkcie – prehľad krokov pred uložením kreslí rozhranie,
- * uloží server action `ulozSkript`.
+ * bez AI“ z prijatého návrhu AI (`krokyZOperacii`; od kola k11 aj s prácami dynamického konfigurátora, ak sa dajú
+ * vyjadriť bez straty). Čisté funkcie – prehľad krokov pred uložením kreslí rozhranie, uloží server action `ulozSkript`.
  */
 import type { Cislo, Miestnost, Platba, Polozka, Rozpocet, Termin } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, HodnotaParametra, Uuid, VyberMiestnosti, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import { konfigZRychlehoStartu, najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, HodnotaParametra, KonfigModulu, Uuid, VyberMiestnosti, Vyskyt, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 import { zostavaZVyberu } from '@/lib/zostavy'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
@@ -57,6 +57,21 @@ export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly M
   return null
 }
 
+/**
+ * Výskyt zákazky → výskyt štartu skriptu (jediný prevod pre „Uložiť zákazku ako skript“ aj návrh AI s prácami):
+ * miestnosti ako výber bez kódov (`vyberZMiestnosti`), parametre bez vlastných volieb zákazky (x-… – parameter
+ * ostane predvolený), kusy ako pevné množstvo.
+ */
+export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly Miestnost[]): VyskytStartu {
+  const parametre: Record<string, HodnotaParametra> = {}
+  for (const [p, h] of Object.entries(v.parametre)) {
+    // vlastná voľba zákazky (x-…) sa do skriptu nedá preniesť – parameter ostane predvolený
+    if (typeof h === 'string' && h.startsWith('x-')) continue
+    parametre[p] = h
+  }
+  return { dlazdica, miestnosti: vyberZMiestnosti(v.miestnosti, miestnosti), parametre, mnozstvo: v.kusy !== null ? { druh: 'pevne', hodnota: v.kusy } : null }
+}
+
 /** Voľby dynamického konfigurátora → vložené výskyty (bez vlastných volieb a prác). */
 function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vyskyty: VyskytStartu[]; vlastne: number } {
   const m = r.moduly.find((x) => x.kod === kod)
@@ -67,20 +82,7 @@ function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vysk
   const vyskyty: VyskytStartu[] = []
   for (const [id, stav] of Object.entries(konfig.dlazdice)) {
     if (!stav.zapnuta || !najdiDlazdicu(definicia, id)) continue
-    for (const v of stav.vyskyty) {
-      const parametre: Record<string, HodnotaParametra> = {}
-      for (const [p, h] of Object.entries(v.parametre)) {
-        // vlastná voľba zákazky (x-…) sa do skriptu nedá preniesť – parameter ostane predvolený
-        if (typeof h === 'string' && h.startsWith('x-')) continue
-        parametre[p] = h
-      }
-      vyskyty.push({
-        dlazdica: id,
-        miestnosti: vyberZMiestnosti(v.miestnosti, r.miestnosti),
-        parametre,
-        mnozstvo: v.kusy !== null ? { druh: 'pevne', hodnota: v.kusy } : null,
-      })
-    }
+    for (const v of stav.vyskyty) vyskyty.push(vyskytStartu(id, v, r.miestnosti))
   }
   return { vyskyty, vlastne }
 }
@@ -135,18 +137,86 @@ function pravidloPolozky(p: { mnozstvo: Cislo | null; vazba: string | null }): P
   return { druh: 'cennik' }
 }
 
+/** Stav pred návrhom a definície – na prevod prác dynamického konfigurátora (kolo k11). */
+export type KontextKrokov = { rozpocet: Rozpocet; definicie: Readonly<Record<Uuid, DefiniciaKonfiguratora>> }
+
+const kanonicky = (x: unknown): string => {
+  if (Array.isArray(x)) return `[${x.map(kanonicky).join(',')}]`
+  if (x && typeof x === 'object') return `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${kanonicky((x as Record<string, unknown>)[k])}`).join(',')}}`
+  return JSON.stringify(x)
+}
+
+/** Výskyt bez id (porovnanie: miestnosti ako množina, parametre bez ohľadu na poradie kľúčov). */
+const otlacokVyskytu = (v: Vyskyt) => kanonicky({ ...v, id: null, miestnosti: [...v.miestnosti].sort() })
+
+/**
+ * Voľby dynamického konfigurátora z návrhu (`konfig.nastav`) → krok `rychlyStart` s vloženými výskytmi – iba keď
+ * návrh **pridal celé nové dlaždice** a prevod je bez straty: rovnaký prevod ako „Uložiť zákazku ako skript“
+ * (`vyskytStartu`) spustený nad stavom pred návrhom (`konfigZRychlehoStartu`, ako skript) vyrobí presne tie isté
+ * výskyty (miestnosti, voľby, kusy, rozmer, súčasti). Inak null: zmena existujúcej dlaždice (aj ďalší výskyt –
+ * skript zapnutú dlaždicu preskočí), vlastné voľby a práce, prepis ceny, konkrétne miestnosti, ktoré iná zákazka mať
+ * nebude (výber bez kódov by vyšiel inak), vlastné množstvo, rozmer či súčasti, ktoré štart skriptu nenesie.
+ */
+function krokPrac(op: Extract<Operacia, { typ: 'konfig.nastav' }>, k: KontextKrokov): KrokSkriptu | null {
+  const novy = op.konfig
+  const m = k.rozpocet.moduly.find((x) => x.kod === op.modul)
+  const definicia = novy ? k.definicie[novy.definiciaId] : undefined
+  if (!novy || !m || !definicia) return null
+  const stary: KonfigModulu = m.konfig ?? { definiciaId: novy.definiciaId, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
+  if (stary.definiciaId !== novy.definiciaId) return null
+  if (kanonicky([stary.vlastneVolby, stary.vlastneDlazdice, stary.prepisyCien]) !== kanonicky([novy.vlastneVolby, novy.vlastneDlazdice, novy.prepisyCien])) return null
+  const nove: string[] = []
+  for (const [id, s] of Object.entries(novy.dlazdice)) {
+    const predtym = stary.dlazdice[id]
+    if (predtym && predtym.vyskyty.length > 0) {
+      if (kanonicky(predtym) !== kanonicky(s)) return null
+      continue
+    }
+    if (s.zapnuta && s.vyskyty.length > 0) nove.push(id)
+    else if (s.vyskyty.length > 0) return null
+  }
+  // dlaždica, ktorú návrh odobral (bola, už nie je)
+  if (Object.entries(stary.dlazdice).some(([id, s]) => s.vyskyty.length > 0 && !novy.dlazdice[id])) return null
+  if (nove.length === 0) return null
+  const starty = nove.flatMap((id) => (novy.dlazdice[id]?.vyskyty ?? []).map((v) => vyskytStartu(id, v, k.rozpocet.miestnosti)))
+  if (starty.length > 100) return null
+  // bez straty: štart skriptu nad stavom pred návrhom vyrobí tie isté výskyty
+  let n = 0
+  const sim = konfigZRychlehoStartu(definicia, { id: 'skript', nazov: '', ikona: 'skript', vyskyty: starty }, stary, k.rozpocet.miestnosti, k.rozpocet.vypocetMiestnosti, () => `s${++n}`)
+  for (const id of nove) {
+    const a = (sim.dlazdice[id]?.vyskyty ?? []).map(otlacokVyskytu)
+    const b = (novy.dlazdice[id]?.vyskyty ?? []).map(otlacokVyskytu)
+    if (a.length !== b.length || a.some((x, i) => x !== b[i])) return null
+  }
+  return { druh: 'rychlyStart', modul: op.modul, nazov: m.nazov, start: { druh: 'vyskyty', vyskyty: starty } }
+}
+
 /**
  * Prijatý návrh AI → kroky skriptu, ak sa dá celý vyjadriť krokmi: zapnutie konfigurátorov, položky z cenníka
- * (`katalogPolozkaId`), prirážka a texty konfigurátora; nové sekcie sa vynechajú (vzniknú s položkami). Inak null –
- * napr. zmena ceny, výmery, miestnosti alebo položka mimo cenníka.
+ * (`katalogPolozkaId`), prirážka a texty konfigurátora; nové sekcie sa vynechajú (vzniknú s položkami). S `k` (stav
+ * pred návrhom) aj práce dynamického konfigurátora ako `rychlyStart` s vloženými výskytmi (`krokPrac` – iba bez
+ * straty); generované riadky ich voľieb sa vynechajú (skript ich vyrobí sám). Inak null – napr. zmena ceny, výmery,
+ * miestnosti alebo položka mimo cenníka.
  */
-export function krokyZOperacii(operacie: readonly Operacia[]): KrokSkriptu[] | null {
+export function krokyZOperacii(operacie: readonly Operacia[], k?: KontextKrokov): KrokSkriptu[] | null {
   const zapnut: string[] = []
   const polozky = new Map<string, PolozkaKroku[]>()
+  const prace: KrokSkriptu[] = []
   const ostatne: KrokSkriptu[] = []
+  // moduly, ktorých voľby návrh mení – ich generované riadky sú dôsledok volieb, nie samostatné kroky
+  const sVolbami = new Set(operacie.flatMap((o) => (o.typ === 'konfig.nastav' ? [o.modul] : [])))
+  const generovany = (modul: string, id: string) => k?.rozpocet.moduly.find((m) => m.kod === modul)?.polozky.some((p) => p.id === id && p.konfigKluc !== null) === true
   for (const op of operacie) {
     if (op.typ === 'sekcia.pridaj') continue
+    if (op.typ === 'konfig.nastav') {
+      const krok = k ? krokPrac(op, k) : null
+      if (!krok) return null
+      prace.push(krok)
+      continue
+    }
+    if ((op.typ === 'polozka.uprav' || op.typ === 'polozka.odstran') && sVolbami.has(op.modul) && generovany(op.modul, op.id)) continue
     if (op.typ === 'polozka.pridaj') {
+      if (op.polozka.konfigKluc !== null && sVolbami.has(op.modul)) continue
       if (op.polozka.katalogPolozkaId === null || op.polozka.konfigKluc !== null) return null
       const zoznam = polozky.get(op.modul) ?? []
       if (!zoznam.some((x) => x.katalogPolozkaId === op.polozka.katalogPolozkaId)) {
@@ -169,6 +239,7 @@ export function krokyZOperacii(operacie: readonly Operacia[]): KrokSkriptu[] | n
   }
   const kroky: KrokSkriptu[] = []
   if (zapnut.length > 0) kroky.push({ druh: 'konfiguratory', kody: zapnut })
+  kroky.push(...prace)
   for (const [modul, p] of polozky) kroky.push({ druh: 'polozky', modul, polozky: p.slice(0, NAJVIAC_POLOZIEK_KROKU) })
   kroky.push(...ostatne)
   return kroky.length > 0 ? kroky : null

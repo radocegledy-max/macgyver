@@ -870,20 +870,22 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     if (!obchod || vysledok.druh !== 'ai' || vysledok.stav.druh !== 'navrh') return
     const id = vysledok.stav.navrhId
     const n = obchod.stav().navrhy.find((x) => x.id === id)
+    // stav pred prijatím – práce dynamického konfigurátora sa do skriptu prevedú iba bez straty (krokyZOperacii)
+    const pred = obchod.stav().rozpocet
     const v = obchod.prijmiNavrh(id)
     if (!v.ok) {
       setVysledok({ ...vysledok, stav: { druh: 'sprava', ton: 'upozornenie', text: v.chyba } })
       return
     }
     const operacie = n?.operacie ?? []
-    const kroky = vysledok.ai ? krokyZOperacii(operacie) : null
+    const kroky = vysledok.ai ? krokyZOperacii(operacie, { rozpocet: pred, definicie }) : null
     const drzany = navrh.current
     navrh.current = null
     drzany?.obsluha?.poPrijati?.(operacie)
     void drzany?.uloha.then((u) => (u ? oznacUlohu(u, 'prijaty', kroky ? { kroky } : undefined) : null)).catch(() => {})
     setVysledok({ druh: 'prijaty', ai: vysledok.ai, prikaz: vysledok.prikaz, nazov: vysledok.stav.nazov, kroky, vratit: obchod.stav().historia.spat, ulozene: null })
     ulohaPrijateho.current = drzany?.uloha ?? null
-  }, [obchod, vysledok])
+  }, [obchod, vysledok, definicie])
 
   const ulohaPrijateho = useRef<Promise<string | null> | null>(null)
 
