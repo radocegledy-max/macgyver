@@ -12,6 +12,7 @@ import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib
 import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zastupnyText } from '@/lib/agent/obrazovky'
+import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, textPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
 import type { VetyVysledku } from '@/lib/agent/texty'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
@@ -670,7 +671,23 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
             setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
             return
           }
-          const z = zmenaKonfiguratorov(r, kontextPrikazu(s).konfiguratory)
+          const moduly = kontextPrikazu(s).konfiguratory
+          const z = zmenaKonfiguratorov(r, moduly)
+          // iba nejasná časť („elektro“ = Elektroinštalácia aj Elektrospotrebiče) → výber čipmi, nič sa nehádá
+          const nejasna = r.nejasne[0]
+          if (z.operacie.length === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
+            const sloveso = r.vypnut.length > 0 || /^(vypni|vypnut|vypnite|odober|odobrat|odstran)/.test(normalizujText(text)) ? 'vypni' : 'zapni'
+            setVysledok({
+              druh: 'volby',
+              ai: false,
+              text: `Ktorý konfigurátor myslíte pri „${nejasna.cast}“?`,
+              volby: nejasna.kody.map((kod) => {
+                const nazov = moduly.find((m) => m.kod === kod)?.nazov ?? kod
+                return { kluc: kod, nazov, akcia: { druh: 'prikaz' as const, text: `${sloveso} ${nazov}` } }
+              }),
+            })
+            return
+          }
           if (z.operacie.length === 0) {
             setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: z.vety, vratit: null })
             void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })

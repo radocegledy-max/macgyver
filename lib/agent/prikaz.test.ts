@@ -15,6 +15,7 @@ const KONFIGURATORY = [
   { kod: 'stavba-material', nazov: 'Stavba – materiál', zapnuty: false },
   { kod: 'podlaha', nazov: 'Podlaha', zapnuty: false },
   { kod: 'elektroinstalacia', nazov: 'Elektroinštalácia', zapnuty: false },
+  { kod: 'elektrospotrebice', nazov: 'Elektrospotrebiče', zapnuty: false },
   { kod: 'svietidla', nazov: 'Svietidlá', zapnuty: false },
   { kod: 'baterie', nazov: 'Batérie / sanita / obklad / dlažba / radiátory', zapnuty: false },
   { kod: 'drez', nazov: 'Drez, batéria a vybavenie kuchyne', zapnuty: false },
@@ -96,12 +97,19 @@ describe('pravidlá', () => {
     expect(rozpoznajPrikaz('zaokrúhli predaj na 9 000 €', kontext())).toEqual({ druh: 'nic' })
   })
   it('zapni a vypni konfigurátory (viac naraz, začiatky slov)', () => {
-    expect(rozpoznajPrikaz('zapni podlahy a elektro', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['podlaha', 'elektroinstalacia'], vypnut: [], nenajdene: [] })
-    expect(rozpoznajPrikaz('Vypni konfigurátor svietidlá', kontext())).toEqual({ druh: 'konfiguratory', zapnut: [], vypnut: ['svietidla'], nenajdene: [] })
-    expect(rozpoznajPrikaz('pridaj podlahu, okná', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['podlaha'], vypnut: [], nenajdene: ['okna'] })
-    expect(rozpoznajPrikaz('zapni stavbu', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['stavba-praca', 'stavba-material'], vypnut: [], nenajdene: [] })
-    expect(rozpoznajPrikaz('zapni stavba práca a batérie', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['stavba-praca', 'baterie'], vypnut: [], nenajdene: [] })
-    expect(rozpoznajPrikaz('zapni drez', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['drez'], vypnut: [], nenajdene: [] })
+    expect(rozpoznajPrikaz('zapni podlahy a elektro', kontext())).toEqual({
+      druh: 'konfiguratory',
+      zapnut: ['podlaha'],
+      vypnut: [],
+      nenajdene: [],
+      nejasne: [{ cast: 'elektro', kody: ['elektroinstalacia', 'elektrospotrebice'] }],
+    })
+    expect(rozpoznajPrikaz('zapni podlahy a elektroinštaláciu', kontext())).toMatchObject({ zapnut: ['podlaha', 'elektroinstalacia'], nejasne: [] })
+    expect(rozpoznajPrikaz('Vypni konfigurátor svietidlá', kontext())).toEqual({ druh: 'konfiguratory', zapnut: [], vypnut: ['svietidla'], nenajdene: [], nejasne: [] })
+    expect(rozpoznajPrikaz('pridaj podlahu, okná', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['podlaha'], vypnut: [], nenajdene: ['okna'], nejasne: [] })
+    expect(rozpoznajPrikaz('zapni stavbu', kontext())).toEqual({ druh: 'konfiguratory', zapnut: [], vypnut: [], nenajdene: [], nejasne: [{ cast: 'stavbu', kody: ['stavba-praca', 'stavba-material'] }] })
+    expect(rozpoznajPrikaz('zapni stavba práca a batérie', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['stavba-praca', 'baterie'], vypnut: [], nenajdene: [], nejasne: [] })
+    expect(rozpoznajPrikaz('zapni drez', kontext())).toEqual({ druh: 'konfiguratory', zapnut: ['drez'], vypnut: [], nenajdene: [], nejasne: [] })
     expect(rozpoznajPrikaz('zapni podlahy', kontext({ vZakazke: false }))).toEqual({ druh: 'mimoZakazky', co: 'konfiguratory' })
     // nič nesedí → nie je to príkaz konfigurátorov
     expect(rozpoznajPrikaz('pridaj kúpeľňu 2x2', kontext()).druh).toBe('miestnosti')

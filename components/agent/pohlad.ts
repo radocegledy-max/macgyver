@@ -90,7 +90,7 @@ type ModulPrikazu = { kod: string; nazov: string; zapnuty: boolean }
  * „Nenašiel som: „xyz“.“).
  */
 export function zmenaKonfiguratorov(
-  r: { zapnut: readonly string[]; vypnut: readonly string[]; nenajdene: readonly string[] },
+  r: { zapnut: readonly string[]; vypnut: readonly string[]; nenajdene: readonly string[]; nejasne?: readonly { cast: string; kody: readonly string[] }[] },
   moduly: readonly ModulPrikazu[],
 ): { operacie: Operacia[]; vety: VetyVysledku } {
   const podlaKodu = new Map(moduly.map((m) => [m.kod, m]))
@@ -109,6 +109,10 @@ export function zmenaKonfiguratorov(
   if (uzZapnute.length > 0) casti.push(`Už ${uzZapnute.length === 1 ? 'zapnutý' : 'zapnuté'}: ${zoznam(uzZapnute.map(nazov))}.`)
   if (uzVypnute.length > 0) casti.push(`Už ${uzVypnute.length === 1 ? 'vypnutý' : 'vypnuté'}: ${zoznam(uzVypnute.map(nazov))}.`)
   if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)
+  for (const n of r.nejasne ?? []) {
+    const nazvy = n.kody.map(nazov)
+    casti.push(`Pri „${n.cast}“ neviem, ktorý myslíte: ${nazvy.slice(0, -1).join(', ')} alebo ${nazvy.at(-1)} – napíšte celý názov.`)
+  }
   const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
   return { operacie, vety: { hlavna, dalsie, preskocene: [] } }
 }

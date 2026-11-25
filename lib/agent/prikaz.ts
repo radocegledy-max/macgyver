@@ -69,7 +69,8 @@ export type Rozpoznanie =
   | { druh: 'sprievodca'; popis: string }
   | { druh: 'otvor'; hladanie: string }
   | { druh: 'prechod'; ciel: CielPrechodu }
-  | { druh: 'konfiguratory'; zapnut: string[]; vypnut: string[]; nenajdene: string[] }
+  /** `nejasne` = časť príkazu sedí rovnako na viac konfigurátorov („elektro“) – panel sa opýta čipmi, nič nehádá */
+  | { druh: 'konfiguratory'; zapnut: string[]; vypnut: string[]; nenajdene: string[]; nejasne: { cast: string; kody: string[] }[] }
   | { druh: 'miestnosti'; miestnosti: MiestnostPrikazu[] }
   /** text pre klienta v Ponuke (text ponuky, sprievodný e-mail – AI; zhrnutie zmien – bez AI) */
   | { druh: 'text'; typ: TypTextu }
@@ -206,14 +207,16 @@ function konfiguratory(n: string, k: KontextPrikazu): Rozpoznanie | null {
     .filter(Boolean)
   const najdene: string[] = []
   const nenajdene: string[] = []
+  const nejasne: { cast: string; kody: string[] }[] = []
   for (const c of casti) {
     const kody = konfiguratoryCasti(c, k.konfiguratory)
     if (kody.length === 0) nenajdene.push(c)
-    for (const kod of kody) if (!najdene.includes(kod)) najdene.push(kod)
+    else if (kody.length > 1) nejasne.push({ cast: c, kody })
+    else if (!najdene.includes(kody[0] as string)) najdene.push(kody[0] as string)
   }
-  if (najdene.length === 0) return null
+  if (najdene.length === 0 && nejasne.length === 0) return null
   if (!k.vZakazke) return { druh: 'mimoZakazky', co: 'konfiguratory' }
-  return { druh: 'konfiguratory', zapnut: vypnut ? [] : najdene, vypnut: vypnut ? najdene : [], nenajdene }
+  return { druh: 'konfiguratory', zapnut: vypnut ? [] : najdene, vypnut: vypnut ? najdene : [], nenajdene, nejasne }
 }
 
 /** Najväčší rozmer miestnosti z príkazu (m) – „dlažba 60x60“ nie je miestnosť. */
