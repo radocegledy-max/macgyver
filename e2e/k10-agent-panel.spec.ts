@@ -55,6 +55,7 @@ async function prikaz(page: Page, text: string): Promise<void> {
 
 
 test('panel na každej obrazovke rámu: rovnaká stavba, počet iba v Skladaní, Esc vráti focus na tlačidlo', async ({ page }, testInfo) => {
+  test.setTimeout(120_000) // deväť obrazoviek za sebou
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
   const obrazovky = ['/zakazky', `/zakazky/${id}`, '/', '/vymery', '/modul/stavba-praca', '/modul/svietidla', '/ponuka', '/sprava/cennik', '/ucet']
@@ -88,14 +89,18 @@ test('panel na každej obrazovke rámu: rovnaká stavba, počet iba v Skladaní,
   await otvorPanel(page)
   const texty = panel(page).locator('[data-rz="agent-texty"]')
   await expect(texty.getByRole('button')).toHaveText(['Text ponuky', 'E-mail klientovi'])
+  // príklady neopakujú texty pre klienta
+  await expect(panel(page).locator('[data-rz="agent-priklady"]')).not.toContainText(/text ponuky|e-mail/i)
 })
 
 test('bez AI: skript menom aj frázou (jedno Vrátiť), zapnutie konfigurátorov a miestnosti z príkazu', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
   await otvorPanel(page)
-  // čip skriptu v časti Skripty
+  // čip skriptu v časti Skripty; príklady pod poľom ho neopakujú (iba pravidlá obrazovky)
   await expect(panel(page).locator('[data-rz="agent-skripty"]').getByRole('button', { name: skript(testInfo) })).toBeVisible()
+  await expect(panel(page).locator('[data-rz="agent-priklady"] button').first()).toBeVisible()
+  await expect(panel(page).locator('[data-rz="agent-priklady"]')).not.toContainText(SKRIPT)
 
   // menom
   await prikaz(page, skript(testInfo))

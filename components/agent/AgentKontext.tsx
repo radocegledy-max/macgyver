@@ -321,14 +321,19 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const ukazkaObrazovky = registracia?.ukazka ?? null
   const porovnanie = registracia?.porovnanie ?? null
   const skripty = useMemo(() => stav?.skripty ?? [], [stav])
-  const priklady = useMemo(
-    () =>
-      prikladyObrazovky(obrazovka, { skripty, ukazkaKonfiguratora: obrazovka === 'skladanie' ? ukazkaObrazovky : null, rola, cisloZakazky: stav?.cisloZakazky ?? null })
-        // v Ponuke sú texty pre klienta vlastnou časťou panela – príklady ich neopakujú
-        .filter((p) => obrazovka !== 'ponuka' || textPrikazu(p) === null),
-    [obrazovka, skripty, ukazkaObrazovky, rola, stav?.cisloZakazky],
-  )
-  const zastupny = zastupnyText(priklady)
+  const ukazkaKonfiguratora = obrazovka === 'skladanie' ? ukazkaObrazovky : null
+  const cisloZakazky = stav?.cisloZakazky ?? null
+  /**
+   * Príklady pod poľom: iba pravidlá obrazovky – skripty firmy sú hneď pod nimi ako čipy časti Skripty a v Ponuke
+   * texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny zoznam = riadok „Napríklad“ sa neukáže).
+   */
+  const priklady = useMemo(() => {
+    const pravidla = prikladyObrazovky(obrazovka, { skripty: [], ukazkaKonfiguratora, rola, cisloZakazky })
+    if (obrazovka !== 'ponuka') return pravidla
+    return [...new Set([...pravidla.filter((p) => textPrikazu(p) === null), 'zapni podlahy'])]
+  }, [obrazovka, ukazkaKonfiguratora, rola, cisloZakazky])
+  // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
+  const zastupny = zastupnyText(prikladyObrazovky(obrazovka, { skripty, ukazkaKonfiguratora, rola, cisloZakazky }))
   const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
