@@ -1,6 +1,6 @@
-import { ClientPreview, DOKUMENT } from '@/components/modul/ClientPreview'
-import { DOLOZKA_PRENESENIA, riadkyOdberatela, textDatumu, textDph, textSumy, ZASTUPNE } from '@/lib/klient/zobrazenie'
-import type { HlavickaPonuky, PonukaPreKlienta, RiadokZhrnutia, SumyPreKlienta } from '@/lib/klient/typy'
+import { ClientPreview, DOKUMENT, SuctyPreKlienta } from '@/components/modul/ClientPreview'
+import { riadkyOdberatela, textDatumu, textSumy, ZASTUPNE } from '@/lib/klient/zobrazenie'
+import type { HlavickaPonuky, PonukaPreKlienta, RiadokZhrnutia } from '@/lib/klient/typy'
 import { cisloNaDveMiesta } from '@/lib/moduly'
 import { popisModulovPonuky } from '@/lib/pohlady/ponuka'
 
@@ -34,7 +34,8 @@ function Hlavicka({ h }: { h: HlavickaPonuky }) {
           <p className="text-ink-2">
             IČO {h.firma.ico} · DIČ {h.firma.dic}
           </p>
-          <p className="text-ink-2">IČ DPH {h.firma.icDph}</p>
+          {/* neplatiteľ DPH bez IČ DPH – riadok sa vynechá (kolo k10) */}
+          {h.firma.icDph && <p className="text-ink-2">IČ DPH {h.firma.icDph}</p>}
         </div>
         <div>
           <p className={NADPIS_BLOKU}>Odberateľ</p>
@@ -73,22 +74,6 @@ function Riadok({ r }: { r: RiadokZhrnutia }) {
       <span className="min-w-0">{r.nazov}</span>
       <span className="text-right font-medium num">{textSumy(r.suma)}</span>
     </div>
-  )
-}
-
-function Sucty({ s, prenesenie }: { s: SumyPreKlienta; prenesenie: boolean }) {
-  return (
-    <>
-      <dl className="ml-auto mt-6 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-        <dt className="text-ink-2">Spolu bez DPH</dt>
-        <dd className="text-right font-semibold num">{textSumy(s.zaklad)}</dd>
-        <dt className="text-ink-2">{textDph(s.sadzbaDph)}</dt>
-        <dd className="text-right font-semibold num">{textSumy(s.dph)}</dd>
-        <dt className="text-lg font-bold">Spolu s DPH</dt>
-        <dd className="text-right text-lg font-bold num">{textSumy(s.sDph)}</dd>
-      </dl>
-      {prenesenie ? <p className="ml-auto mt-3 max-w-sm text-[13px] text-ink-2">{DOLOZKA_PRENESENIA}</p> : null}
-    </>
   )
 }
 
@@ -139,7 +124,7 @@ export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
             )}
             {z.moduly.length > 0 && (
               <div className="flex justify-between gap-3 py-2 text-sm font-semibold">
-                <span>{popisModulovPonuky(z.moduly.map((m) => m.cislo))}</span>
+                <span>{popisModulovPonuky(z.moduly.map((m) => m.cislo), ponuka.platitelDph)}</span>
                 <span className="num">{textSumy(z.spoluBezRezie)}</span>
               </div>
             )}
@@ -158,13 +143,16 @@ export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
                 )}
               </>
             )}
-            <Sucty s={z.sumy} prenesenie={ponuka.prenesenieDanovejPovinnosti} />
+            <SuctyPreKlienta s={z.sumy} platitelDph={ponuka.platitelDph} prenesenie={ponuka.prenesenieDanovejPovinnosti} className="mt-6" />
           </section>
         )}
         <TextPonuky text={ponuka.texty.zaver} druh="zaver" />
       </article>
       {ponuka.moduly.map((m) => (
-        <ClientPreview key={m.kod} modul={{ ...m, hlavicka: h, prenesenieDanovejPovinnosti: ponuka.prenesenieDanovejPovinnosti, upozornenia: [] }} />
+        <ClientPreview
+          key={m.kod}
+          modul={{ ...m, hlavicka: h, platitelDph: ponuka.platitelDph, prenesenieDanovejPovinnosti: ponuka.prenesenieDanovejPovinnosti, upozornenia: [] }}
+        />
       ))}
     </div>
   )

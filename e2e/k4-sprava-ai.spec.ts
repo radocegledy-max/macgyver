@@ -38,7 +38,7 @@ test.describe('Admin', () => {
     await formular.getByLabel('Denný limit tokenov na používateľa').fill('50 000')
     await formular.getByRole('button', { name: 'Uložiť nastavenia AI' }).click()
     await expect(formular.getByRole('status').filter({ hasText: 'AI je vypnutá pre celú aplikáciu. Skripty a pravidlá agenta fungujú ďalej.' })).toBeVisible()
-    await expect(page.locator('[data-rz="stav-ai"]')).toHaveText('AI asistent je v Nastaveniach vypnutý. Kontroly a výpočty fungujú ďalej.')
+    await expect(page.locator('[data-rz="stav-ai"]')).toHaveText('AI je v Správe vypnutá. Kontroly a výpočty fungujú ďalej.')
     // kľúč sa nikdy nezobrazí, iba stav
     await expect(page.locator('[data-rz="pripojenie-ai"]')).toContainText('Kľúč Claude API')
     await expect(page.locator('[data-rz="pripojenie-ai"]')).toContainText(/nastavený|testovacie odpovede/)
@@ -52,7 +52,7 @@ test.describe('Admin', () => {
     await poObnoveni.getByRole('checkbox', { name: VYPINAC }).check()
     await poObnoveni.getByRole('button', { name: 'Uložiť nastavenia AI' }).click()
     await expect(poObnoveni.getByRole('status').filter({ hasText: 'Nastavenia AI sú uložené.' })).toBeVisible()
-    await expect(page.locator('[data-rz="stav-ai"]')).not.toContainText('vypnutý')
+    await expect(page.locator('[data-rz="stav-ai"]')).not.toContainText('vypnut')
     expect(chyby).toEqual([])
   })
 

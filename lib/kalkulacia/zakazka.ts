@@ -20,6 +20,12 @@ export type MoznostiZakazky = {
    */
   minimalnaPrirazka?: MinimalnaPrirazka
   /**
+   * Firma, ktorá ponuku vystavuje, je platiteľ DPH (kolo k10; predvolene áno). Neplatiteľ: sadzba 0, prenesenie daňovej
+   * povinnosti sa neuplatní, súčty sú jedna suma „Spolu“ (= základ). Hodnotu dodá volajúci – rozpracovaná verzia zo
+   * živej firmy zákazky, odoslaná zo snímky ponuky.
+   */
+  platitelDph?: boolean
+  /**
    * Výpočet modulu (predvolene `vypocitajModul`). Obchod na klientovi sem podá zapamätanú verziu, aby sa pri zmene
    * jednej bunky neprepočítavali nezmenené moduly. Musí vrátiť to isté ako `vypocitajModul(modul, kontext)`.
    */
@@ -44,7 +50,8 @@ function suctySkupiny(s: Sucet, predajZakazky: Desatinne): SuctySkupiny {
 
 export function vypocitajZakazku(rozpocet: Rozpocet, moznosti: MoznostiZakazky = {}): VysledokZakazky {
   const vymery = vyhodnotVymery(rozpocet.vymery)
-  const sadzbaDph = efektivnaSadzba(rozpocet.sadzbaDph, rozpocet.prenesenieDanovejPovinnosti)
+  const platitelDph = moznosti.platitelDph ?? true
+  const sadzbaDph = efektivnaSadzba(rozpocet.sadzbaDph, rozpocet.prenesenieDanovejPovinnosti, platitelDph)
   const moduly = [...rozpocet.moduly].sort((a, b) => a.poradie - b.poradie)
 
   const vysledky: Record<string, VysledokModulu> = {}
@@ -75,7 +82,8 @@ export function vypocitajZakazku(rozpocet: Rozpocet, moznosti: MoznostiZakazky =
   const zisk = celok.p.minus(celok.n)
   return {
     sadzbaDph,
-    prenesenieDanovejPovinnosti: rozpocet.prenesenieDanovejPovinnosti,
+    platitelDph,
+    prenesenieDanovejPovinnosti: platitelDph && rozpocet.prenesenieDanovejPovinnosti,
     vymery,
     moduly: vysledky,
     poradieModulov: moduly.map((m) => m.kod),

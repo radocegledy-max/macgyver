@@ -10,7 +10,8 @@ import {
   textFiriem,
   textPouzitia,
   textZakaziek,
-  vetaNovejFirmy,
+  VETA_NOVEJ_FIRMY,
+  vetaPlatitela,
   vymenuj,
 } from './texty'
 
@@ -67,12 +68,9 @@ describe('stav firmy', () => {
 })
 
 describe('nová firma', () => {
-  it('veta dialógu: texty ponuky z predvolenej, iba ak nejaké má', () => {
-    expect(vetaNovejFirmy(null)).toBe('Údaje, logo a texty ponuky doplníte v úprave firmy.')
-    expect(vetaNovejFirmy({ udaje: { ...PRAZDNA, nazov: 'A' }, texty: { uvod: '', zaver: '', platnostDni: 30 } })).toBe('Údaje, logo a texty ponuky doplníte v úprave firmy.')
-    expect(vetaNovejFirmy({ udaje: { ...PRAZDNA, nazov: 'MacGuyver s. r. o.' }, texty: { uvod: 'Dobrý deň', zaver: '', platnostDni: 30 } })).toBe(
-      'Úvod, záver a platnosť ponuky prevezme z firmy „MacGuyver s. r. o.“. Údaje a logo doplníte v úprave firmy.',
-    )
-    expect(vetaNovejFirmy({ udaje: PRAZDNA, texty: { uvod: '', zaver: '', platnostDni: 14 } })).toMatch(/z firmy „Firma bez názvu“/)
+  it('veta dialógu (nová firma začína prázdna) a veta pri prepínači Platiteľ DPH', () => {
+    expect(VETA_NOVEJ_FIRMY).toBe('Údaje, logo a texty ponuky doplníte v úprave firmy.')
+    expect(vetaPlatitela(true)).toBe('Ponuky majú súčty bez DPH, DPH a s DPH podľa sadzby zákazky.')
+    expect(vetaPlatitela(false)).toBe('Ponuky tejto firmy sú bez DPH. V ponuke je veta „Dodávateľ nie je platiteľ DPH.“')
   })
 })

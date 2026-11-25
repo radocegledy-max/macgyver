@@ -14,7 +14,7 @@ import { TRASY } from '@/lib/moduly'
 import { naPresnost } from '@/lib/operacie'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import type { Zostava } from '@/lib/sprava/typy'
-import { useObchod, useRozpocet } from '@/lib/store/react'
+import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import {
   krokPoctu,
   maPocet,
@@ -90,6 +90,8 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
   const data = useDataVyberu()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod))
   const vymeryZakazky = useRozpocet((s) => s.rozpocet.vymery)
+  // firma zákazky nie je platiteľ DPH (kolo k10) – súhrn bez „bez DPH“
+  const platitelDph = useVysledok((v) => v.platitelDph)
   const idVymer = useId()
 
   const kontext = useMemo(
@@ -163,7 +165,7 @@ export function PanelZostavy({ zostava, onZavri, onPridana }: { zostava: Zostava
       paticka={
         <>
           <div className="min-w-0 flex-1 basis-40" data-rz="suhrn-zostavy">
-            <p className="text-[13px] font-medium text-ink-2">Spolu bez DPH</p>
+            <p className="text-[13px] font-medium text-ink-2">{platitelDph ? 'Spolu bez DPH' : 'Spolu'}</p>
             <p className="text-xl font-extrabold leading-7 whitespace-nowrap num">{eur(suhrn?.predaj.zaokruhlene ?? '0')}</p>
             {suhrn && (suhrn.bezCeny > 0 || suhrn.bezMnozstva > 0) && (
               <p className="text-sm font-medium text-warn-ink">

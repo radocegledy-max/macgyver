@@ -30,6 +30,7 @@ v `docs/moduly/navod-sprava.md`.
 3. Keď ponuky vystavuje viac firiem (administrátor ich má v Správe → Firmy a ponuka aspoň dve aktívne), je v dialógu
    aj **Ponuku vystavuje** – predvybraná je predvolená firma, inú zvolíte jedným klikom. Platí aj pre **Zo vzoru**
    a **Z Excelu**; sprievodca použije predvolenú firmu (zmeniť ju môžete na Ponuke). S jednou firmou sa na nič nepýta.
+   Číslo zákazky je z radu vybranej firmy – s predponou firmy (napr. „AB-2026-001“), ak ju firma v Správe má.
 4. Kliknite na **Založiť zákazku**. Otvorí sa krok 1.
 
 Iné spôsoby sú pod tichým odkazom **Iný spôsob založenia**:
@@ -201,9 +202,11 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
 
 - Pod nadpisom je klient · adresa · číslo ponuky; **Upraviť** otvorí údaje klienta a platnosť ponuky.
 - Pri viacerých firmách je pod tým riadok **Ponuku vystavuje** s firmami – inú firmu zvolíte **jedným klikom**
-  (bez potvrdzovania); oznam „Ponuku vystavuje …“ má **Vrátiť**. Hlavička, logo, úvod, záver a platnosť sa hneď
-  prekreslia (aj v **Náhľade pre klienta**, kde je ten istý riadok). Odoslaná verzia ukáže iba „Ponuku vystavila:
-  …“ (firma je v nej uložená pri odoslaní); nová verzia vezme firmu zákazky. Čitateľ vidí iba názov firmy.
+  (bez potvrdzovania); oznam „Ponuku vystavuje … Číslo ponuky je teraz AB-2026-003/1.“ má **Vrátiť** (zákazka dostane
+  číslo z radu vybranej firmy; Vrátiť vráti aj pôvodné číslo a opakované prepínanie čísla nemíňa). Hlavička, logo,
+  úvod, záver, platnosť a súčty sa hneď prekreslia (aj v **Náhľade pre klienta**, kde je ten istý riadok). Odoslaná
+  verzia ukáže iba „Ponuku vystavila: …“ (firma aj číslo ponuky sú v nej uložené pri odoslaní); nová verzia vezme
+  firmu zákazky. Čitateľ vidí iba názov firmy.
 - **Firemný odberateľ:** v **Upraviť** (aj v Údajoch zákazky → Klient a adresa) je tiché rozbalenie **Firemné údaje**
   – **IČO**, **DIČ**, **IČ DPH** a **Overiť vo VIES** (register EÚ, zadarmo): „Platné IČ DPH · NÁZOV, adresa ·
   overené …“ s **Použiť názov a adresu** (vyplní Klient a Adresa; keď sú vyplnené inak, ukáže, čo sa prepíše,
@@ -213,7 +216,9 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
   pri viacerých firmách aj **Ponuku vystavuje**.
 - **Tabuľka konfigurátorov** s položkami: počet položiek, predaj bez DPH, **Upraviť** (späť do jeho skladania) a ⋯
   (**Vypnúť z ponuky**, **Upraviť v tabuľke**, **PDF iba tohto konfigurátora**). Pod ňou **Spolu bez DPH**, DPH
-  (**Zmeniť** – sadzba, prenesenie daňovej povinnosti) a **Spolu s DPH**. Vypnuté konfigurátory sú pod tabuľkou vo
+  (**Zmeniť** – sadzba, prenesenie daňovej povinnosti) a **Spolu s DPH**. Keď firma zákazky nie je platiteľ DPH, je
+  tam jedna suma **Spolu** a veta „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“ (DPH sa nemení, prenesenie sa
+  neuplatní); v náhľade a PDF je pod súčtom „Dodávateľ nie je platiteľ DPH.“ Vypnuté konfigurátory sú pod tabuľkou vo
   **Vypnuté z ponuky** (tlačidlo **Zapnúť** ich vráti).
 - **Zobraziť náklad a zisk (vidíte iba vy, klient nie)** v spodku tabuľky pridá náklad, zisk a prirážku (klikom ju
   zmeníte) a zisk spolu.

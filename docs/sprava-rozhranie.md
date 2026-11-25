@@ -245,6 +245,11 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
 
 ## Číslo zákazky, číslo ponuky a texty ponuky (migrácia 0007)
 
+Od kola k10 (migrácia 0015) má každá firma vlastný rad: číslo zákazky `PREDPONA-RRRR-NNN` (`firma.predpona_cisla`,
+prázdna = `RRRR-NNN`), počítadlo `cislovanie_zakazok(predpona, rok)`, rezervácie `zakazka_cislo_firmy` (zmena firmy
+zákazky = číslo z radu novej firmy, návrat = to isté číslo; trigger `pridel_cislo` aj pri `UPDATE OF firma_id`).
+`upravZakazku` vracia aj `cislo`, audit poľa `cislo`. Čisté funkcie predpony a tvaru čísla: `lib/firmy/cislovanie.ts`.
+
 - **Číslo zákazky** `RRRR-NNN` (rok založenia v Europe/Bratislava + poradie v roku, aspoň 3 číslice, jedinečné) prideľuje
   trigger `pridel_cislo` pri každom vložení zákazky (prázdna, zo vzoru, import, sprievodca, seed) z počítadla
   `cislovanie_zakazok`; súbežné založenia dostanú rôzne čísla. Číslo sa nemení. Pribudlo v:
@@ -465,11 +470,14 @@ Migrácia **0014** (`0014_firmy_a_vies.sql`): tabuľka `firma` (údaje, logo, te
 `ic_dph` / `vies`. `nastavenia.firma_*` a `ponuka_*` sú zastarané (aplikácia ich nepoužíva, zmazať v ďalšom kole).
 
 - **Firmy** (`lib/data/firmy.ts` → `lib/data/sprava/firmy.ts`, typy a zod `lib/firmy/vstupy.ts`): iba Admin
-  (`akciaAdmina`) – `zoznamFiriem`, `detailFirmy`, `zalozFirmu(vstup, { textyZ? })` (texty ponuky prevezme z firmy
-  `textyZ`, obrazovka posiela predvolenú), `ulozUdajeFirmy(id, vstup s vies, verzia)`, `ulozTextyPonukyFirmy`,
+  (`akciaAdmina`) – `zoznamFiriem`, `detailFirmy`, `zalozFirmu(vstup)` (od kola k10 prázdne texty a platnosť 30 dní;
+  `vstup.predponaCisla` / `platitelDph` voliteľné), `ulozUdajeFirmy(id, vstup s vies, platitelDph, predponaCisla,
+  verzia)` (obsadená predpona = chyba s `pole: 'predponaCisla'`), `cislovanieFiriem()` (rok, počítadlá a predpony
+  firiem pre formuláre – `lib/firmy/cislovanie.ts`), `ulozTextyPonukyFirmy`,
   `nahrajLogoFirmy(FormData: id, verzia, logo)`, `odstranLogoFirmy`, `vytvorKopiuFirmy` (údaje, logo, texty, vies),
   `nastavPredvolenuFirmu` (iba aktívna; vráti všetky), `nastavAktivnuFirmu` (predvolenú nie), `zmazFirmu` (nie
-  predvolenú, poslednú ani použitú v zákazke). Každý prihlásený: `firmyNaVyber()` → `{ id, nazov, aktivna, predvolena }`.
+  predvolenú, poslednú ani použitú v zákazke). Každý prihlásený: `firmyNaVyber()` → `{ id, nazov, aktivna, predvolena,
+  platitelDph }`.
   Súbežná úprava cez verziu riadku firmy, AuditLog entita `firma` (operácie `firma.*`, migrácia `firma.migracia`).
   Nahradili akcie `ulozUdajeFirmy` / `nahrajLogoFirmy` / `odstranLogoFirmy` v `lib/data/nastavenia.ts` a
   `textyPonuky` / `ulozTextyPonuky` v `lib/sprava/akcie.ts` (zmazané) – `NastaveniaAplikacie` už údaje firmy nemá.
@@ -496,3 +504,24 @@ Migrácia **0014** (`0014_firmy_a_vies.sql`): tabuľka `firma` (údaje, logo, te
   `dicSchema`, `icDphSchema` (`lib/vies/vstupy.ts`; 10 číslic = SK, GR → EL). Prvky `components/vies/PoleIcDph`
   (pole + „Overiť vo VIES“ + riadok výsledku + „Použiť názov a adresu“) a `components/vies/StavVies` (stav na čítanie).
   Mock pre testy `VIES_MOCK_SUBOR` (`e2e/vies-mock.json`), Vitest vstrekuje `fetch`.
+
+## Kolo k10 – platiteľ DPH a vlastné číslovanie každej firmy (vetva `k10`, 25. 11. 2026)
+
+Migrácia **0015** (`0015_firmy_dph_a_cislovanie.sql`): `firma.platitel_dph` (predvolene áno), `firma.predpona_cisla`
+(0 – 6 znakov `A–Z0–9`, jedinečná aj prázdna), `cislovanie_zakazok.predpona` (PK `predpona, rok`), tabuľka
+`zakazka_cislo_firmy` a trigger `pridel_cislo` aj pri zmene firmy (pozri „Číslo zákazky…“ vyššie).
+
+- **Engine:** `vypocitajZakazku(rozpocet, { minimalnaPrirazka, platitelDph })` – neplatiteľ: sadzba 0, prenesenie sa
+  neuplatní; `VysledokZakazky.platitelDph` a `prenesenieDanovejPovinnosti` (uplatnené). Obchod: `vytvorObchod(…,
+  { platitelDph })` a `obchod.nastavPlatitelaDph(p)` (bez nového obchodu, história ostane); rám ho dáva z
+  `AktivnyRozpocet.platitelDph` (rozpracovaná verzia = živá firma zákazky, odoslaná = `snimka_ponuky.platitelDph`,
+  bez údaja = platiteľ; `platitelDphVerzie` v `lib/data/jadro/snimka-ponuky.ts`).
+- **Pohľady:** `SumyShellu`, `SumyZakazky`, `SuctyPonuky` a `PonukaPreKlienta` / `ModulPreKlienta` majú `platitelDph`;
+  `SuctyPreKlienta` (`components/modul/ClientPreview.tsx`) kreslí trojicu alebo jednu sumu „Spolu“ s vetou
+  `VETA_NEPLATITELA`; `vetaNeplatitela(nazov)` pri súčtoch Ponuky (`lib/pohlady/ponuka.ts`). Hlavička neplatiteľa bez
+  IČ DPH nemá zástupný text (`zostavHlavicku({ platitelDph })`), `chybajuceUdajeFirmy({ …, platitelDph })` IČ DPH
+  nevyžaduje. Interný XLSX neplatiteľa: „CELKOVÁ SUMA“ bez riadkov DPH a sadzby (importér ho načíta).
+- **AI:** `KontextPoziadavky.platitelDph`, `KontextBehu.platitelDph`, `textKontextu(r, modul, platitelDph)`;
+  neplatiteľ = `VETA_NEPLATITELA_PRE_MODEL` v kontexte zákazky aj v kontexte textov pre klienta.
+- **Správa:** prepínač Platiteľ DPH a pole Predpona čísla ponuky (`PolePredpony`) v Údajoch firmy, Nová firma
+  s návrhom predpony (`navrhPredpony`); `Prepinac` má voliteľný `popis` (`aria-describedby`).

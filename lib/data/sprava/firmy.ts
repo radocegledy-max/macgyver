@@ -1,15 +1,18 @@
 /**
  * Firmy, ktoré vystavujú ponuku (kolo k9), v databáze: zoznam s počtom zákaziek, výber pre zákazky, založenie,
- * úprava údajov (aj výsledok VIES), textov ponuky a loga, kópia, predvolená, deaktivácia a zmazanie (iba nepoužitá,
- * nie posledná ani predvolená). Bez kontroly oprávnení (lib/data/firmy.ts). AuditLog: entita `firma`, jedno pole =
- * jeden riadok; logo iba typ, veľkosť a odtlačok SHA-256.
+ * úprava údajov (aj výsledok VIES, platiteľ DPH a predpona čísla – kolo k10), textov ponuky a loga, kópia,
+ * predvolená, deaktivácia a zmazanie (iba nepoužitá, nie posledná ani predvolená). Bez kontroly oprávnení
+ * (lib/data/firmy.ts). AuditLog: entita `firma`, jedno pole = jeden riadok; logo iba typ, veľkosť a odtlačok SHA-256.
+ *
+ * Predpona čísla je medzi firmami jedinečná (aj prázdna – index `firma_predpona_cisla_uq`): obsadená = `ChybaDat` pri
+ * poli `predponaCisla`; nová firma s prázdnou predponou, keď prázdnu už má iná firma, a kópia dostanú návrh z názvu.
  */
 import { createHash } from 'node:crypto'
-import { asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { firma, zakazka } from '@/lib/db/schema'
+import { cislovanieZakazok, firma, zakazka } from '@/lib/db/schema'
 import type { FirmaRiadok } from '@/lib/db/typy'
-import { navrhPredpony } from '@/lib/firmy/cislovanie'
+import { chybaObsadenejPredpony, navrhPredpony, type CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { nazovFirmy, type Firma, type FirmaNaVyber, type TextyPonukyFirmy, type UdajeFirmy } from '@/lib/firmy/vstupy'
 import type { ViesJson } from '@/lib/vies/typy'
 import { viesPreIcDph } from '@/lib/vies/vstupy'
@@ -41,6 +44,8 @@ async function zostav(tx: DbAleboTransakcia, riadky: FirmaRiadok[]): Promise<Fir
     logo: r.logo && r.logoTyp ? { typ: r.logoTyp, base64: Buffer.from(r.logo).toString('base64'), bajtov: r.logo.byteLength } : null,
     texty: { uvod: r.ponukaUvod, zaver: r.ponukaZaver, platnostDni: r.ponukaPlatnostDni },
     vies: r.vies ?? null,
+    platitelDph: r.platitelDph,
+    predponaCisla: r.predponaCisla,
     aktivna: r.aktivna,
     predvolena: r.predvolena,
     poradie: r.poradie,
@@ -64,7 +69,10 @@ export async function detailFirmyDb(tx: DbAleboTransakcia, id: string): Promise<
 
 /** Firmy pre výber v zákazke (všetky – neaktívnu ukáže výber iba zákazke, ktorá ju má). */
 export async function firmyNaVyberDb(tx: DbAleboTransakcia): Promise<FirmaNaVyber[]> {
-  const riadky = await tx.select({ id: firma.id, nazov: firma.nazov, aktivna: firma.aktivna, predvolena: firma.predvolena }).from(firma).orderBy(...PORADIE)
+  const riadky = await tx
+    .select({ id: firma.id, nazov: firma.nazov, aktivna: firma.aktivna, predvolena: firma.predvolena, platitelDph: firma.platitelDph })
+    .from(firma)
+    .orderBy(...PORADIE)
   return riadky.map((r) => ({ ...r, nazov: nazovFirmy(r) }))
 }
 
@@ -86,26 +94,69 @@ async function obsadenePredpony(tx: DbAleboTransakcia): Promise<string[]> {
   return riadky.map((r) => r.p)
 }
 
+/** Predponu už má iná firma → `ChybaDat` pri poli (prázdnu tiež – najviac jedna firma bez predpony). */
+async function overVolnuPredponu(tx: DbAleboTransakcia, predpona: string, okremId: string | null): Promise<void> {
+  const [ina] = await tx
+    .select({ nazov: firma.nazov })
+    .from(firma)
+    .where(okremId ? and(eq(firma.predponaCisla, predpona), ne(firma.id, okremId)) : eq(firma.predponaCisla, predpona))
+  if (!ina) return
+  throw new ChybaDat('neplatne', chybaObsadenejPredpony(predpona, nazovFirmy(ina)), { pole: 'predponaCisla' })
+}
+
+/**
+ * Číslovanie pre formuláre firmy: tento rok (Europe/Bratislava), posledné poradie podľa predpony v ňom a predpony
+ * firiem (ukážka „Ďalšia ponuka dostane číslo …“, návrh a obsadená predpona).
+ */
+export async function cislovanieFiriemDb(tx: DbAleboTransakcia, teraz: Date = new Date()): Promise<CislovanieFiriem> {
+  const rok = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bratislava', year: 'numeric' }).format(teraz))
+  const [pocitadla, firmy] = await Promise.all([
+    tx.select({ predpona: cislovanieZakazok.predpona, posledne: cislovanieZakazok.posledne }).from(cislovanieZakazok).where(eq(cislovanieZakazok.rok, rok)),
+    tx.select({ id: firma.id, nazov: firma.nazov, predpona: firma.predponaCisla }).from(firma).orderBy(...PORADIE),
+  ])
+  return {
+    rok,
+    posledne: Object.fromEntries(pocitadla.map((p) => [p.predpona, p.posledne])),
+    firmy: firmy.map((f) => ({ id: f.id, nazov: nazovFirmy(f), predpona: f.predpona })),
+  }
+}
+
+/**
+ * Predpona novej firmy: zadaná (obsadená = chyba), prázdna (ak ju už má iná firma, návrh z názvu) alebo bez zadania
+ * návrh z názvu.
+ */
+async function predponaNovejFirmy(tx: DbAleboTransakcia, nazov: string, zadana: string | undefined): Promise<string> {
+  const obsadene = await obsadenePredpony(tx)
+  if (zadana === undefined || (zadana === '' && obsadene.includes(''))) return navrhPredpony(nazov, obsadene)
+  await overVolnuPredponu(tx, zadana, null)
+  return zadana
+}
+
 async function riadokNaUpravu(tx: DbAleboTransakcia, id: string): Promise<FirmaRiadok> {
   const [r] = await tx.select().from(firma).where(eq(firma.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Firma neexistuje. Načítajte stránku znova.')
   return r
 }
 
-/** Nová firma (aktívna, nie predvolená, na konci poradia) s údajmi a predvolenými textami; vráti id. */
-export async function zalozFirmuDb(
-  tx: DbAleboTransakcia,
-  udaje: UdajeFirmy & { vies?: ViesJson | null },
-  k: KontextZapisu,
-  texty: TextyPonukyFirmy = { uvod: '', zaver: '', platnostDni: 30 },
-): Promise<string> {
+/** Údaje firmy z formulára (údaje do PDF, overenie VIES, platiteľ DPH a predpona čísla – vynechané = bez zmeny). */
+export type UdajeFirmyNaZapis = UdajeFirmy & { vies?: ViesJson | null; platitelDph?: boolean; predponaCisla?: string }
+
+/**
+ * Nová firma (aktívna, nie predvolená, na konci poradia) s údajmi, prázdnymi textami ponuky (platnosť 30 dní – kolo
+ * k10: nič sa nepreberá z predvolenej firmy), platiteľ DPH podľa vstupu (predvolene áno) a predponou čísla
+ * (`predponaNovejFirmy`); vráti id.
+ */
+export async function zalozFirmuDb(tx: DbAleboTransakcia, udaje: UdajeFirmyNaZapis, k: KontextZapisu): Promise<string> {
+  const texty: TextyPonukyFirmy = { uvod: '', zaver: '', platnostDni: 30 }
   const vies = viesPreIcDph(udaje.vies ?? null, udaje.icDph)
-  const predponaCisla = navrhPredpony(udaje.nazov, await obsadenePredpony(tx))
+  const predponaCisla = await predponaNovejFirmy(tx, udaje.nazov, udaje.predponaCisla)
+  const platitelDph = udaje.platitelDph ?? true
   const [r] = await tx
     .insert(firma)
     .values({
       nazov: udaje.nazov,
       predponaCisla,
+      platitelDph,
       adresa: udaje.adresa,
       ico: udaje.ico,
       dic: udaje.dic,
@@ -118,21 +169,16 @@ export async function zalozFirmuDb(
       zmenilId: k.ktoId,
     })
     .returning({ id: firma.id })
-  await zapisAudit(tx, [zaznamSpravy(k, 'firma', r!.id, null, null, { ...udaje, vies, texty })])
+  await zapisAudit(tx, [zaznamSpravy(k, 'firma', r!.id, null, null, { ...udaje, vies, platitelDph, predponaCisla, texty })])
   return r!.id
 }
 
 /**
- * Údaje firmy (názov, adresa, IČO, DIČ, IČ DPH, výsledok VIES): iba zmenené polia, audit stará → nová. Zmena IČ DPH
- * zruší uložený výsledok VIES, ak formulár neposlal výsledok pre nové číslo.
+ * Údaje firmy (názov, adresa, IČO, DIČ, IČ DPH, výsledok VIES, platiteľ DPH, predpona čísla): iba zmenené polia, audit
+ * stará → nová. Zmena IČ DPH zruší uložený výsledok VIES, ak formulár neposlal výsledok pre nové číslo. Predpona
+ * obsadená inou firmou = `ChybaDat` pri poli; zmena platí iba pre nové čísla zákaziek (existujúce sa nemenia).
  */
-export async function upravUdajeFirmyDb(
-  tx: DbAleboTransakcia,
-  id: string,
-  udaje: UdajeFirmy & { vies?: ViesJson | null },
-  k: KontextZapisu,
-  ocakavanaVerzia: number,
-): Promise<void> {
+export async function upravUdajeFirmyDb(tx: DbAleboTransakcia, id: string, udaje: UdajeFirmyNaZapis, k: KontextZapisu, ocakavanaVerzia: number): Promise<void> {
   const r = await riadokNaUpravu(tx, id)
   await overVerziu(tx, r, ocakavanaVerzia, coFirmu(r))
   const nove: Partial<FirmaRiadok> = {}
@@ -147,6 +193,15 @@ export async function upravUdajeFirmyDb(
   if (!rovnakeHodnoty(vies, r.vies ?? null)) {
     nove.vies = vies
     audit.push(zaznamSpravy(k, 'firma', id, 'vies', r.vies ?? null, vies))
+  }
+  if (udaje.platitelDph !== undefined && udaje.platitelDph !== r.platitelDph) {
+    nove.platitelDph = udaje.platitelDph
+    audit.push(zaznamSpravy(k, 'firma', id, 'platitelDph', r.platitelDph, udaje.platitelDph))
+  }
+  if (udaje.predponaCisla !== undefined && udaje.predponaCisla !== r.predponaCisla) {
+    await overVolnuPredponu(tx, udaje.predponaCisla, id)
+    nove.predponaCisla = udaje.predponaCisla
+    audit.push(zaznamSpravy(k, 'firma', id, 'predponaCisla', r.predponaCisla, udaje.predponaCisla))
   }
   if (audit.length === 0) return
   await tx.update(firma).set({ ...nove, zmenilId: k.ktoId }).where(eq(firma.id, id))
@@ -194,7 +249,10 @@ export async function nastavLogoFirmyDb(
   await zapisAudit(tx, [zaznamSpravy(k, 'firma', id, 'logo', stare, nove)])
 }
 
-/** Kópia firmy so všetkými údajmi, logom, textami a výsledkom VIES – „<názov> (kópia)“, aktívna, nie predvolená. */
+/**
+ * Kópia firmy so všetkými údajmi, logom, textami, výsledkom VIES a platiteľom DPH – „<názov> (kópia)“, aktívna, nie
+ * predvolená; predpona čísla vlastná (návrh z názvu kópie – predpona musí byť medzi firmami jedinečná).
+ */
 export async function kopirujFirmuDb(tx: DbAleboTransakcia, id: string, k: KontextZapisu): Promise<string> {
   const [r] = await tx.select().from(firma).where(eq(firma.id, id))
   if (!r) throw new ChybaDat('neexistuje', 'Firma neexistuje. Načítajte stránku znova.')
@@ -205,6 +263,7 @@ export async function kopirujFirmuDb(tx: DbAleboTransakcia, id: string, k: Konte
     .values({
       nazov,
       predponaCisla,
+      platitelDph: r.platitelDph,
       adresa: r.adresa,
       ico: r.ico,
       dic: r.dic,
@@ -226,6 +285,8 @@ export async function kopirujFirmuDb(tx: DbAleboTransakcia, id: string, k: Konte
       ico: r.ico,
       dic: r.dic,
       icDph: r.icDph,
+      platitelDph: r.platitelDph,
+      predponaCisla,
       logo: popisLoga(r.logo, r.logoTyp),
       kopiaZ: r.id,
     }),

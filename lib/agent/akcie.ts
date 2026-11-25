@@ -9,22 +9,25 @@
  * a zakladá ich v Správe iba Admin. Úlohy zapisuje každý prihlásený (aj Čitateľ – prechody a hľadanie).
  */
 import { randomUUID } from 'node:crypto'
-import { isNull } from 'drizzle-orm'
+import { count, eq, isNull } from 'drizzle-orm'
 import { z } from '@/lib/zod'
-import { vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
+import { smieUpravovat, vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
 import type { Rola } from '@/lib/auth/role'
 import { db } from '@/lib/db/klient'
 import { agentNavrh, zakazka } from '@/lib/db/schema'
-import { eq, count } from 'drizzle-orm'
 import { chyba, jeVynimkaNext, odpovedZChyby, type ChybaOdpovede, type Odpoved } from '@/lib/data/odpovede'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { minimalnaPrirazkaDb } from '@/lib/data/jadro/nastavenia'
 import { ChybaDat, VZOR_ZAKAZKA_ID } from '@/lib/data/jadro/zakazky'
-import { obnovStranky } from '@/lib/data/spolocne'
+import { nastavAktivnu, obnovStranky } from '@/lib/data/spolocne'
 import { detailSkriptuDb, duplikujSkriptDb, upravSkriptDb, volnyNazovSkriptuDb, zalozSkriptDb, zmazSkriptDb, zoznamSkriptovDb, type Skript } from '@/lib/data/agent/skripty'
 import { cennikKonfiguratoraDb, kontextSpusteniaDb } from '@/lib/data/agent/spustenie'
 import { oznacUlohuDb, zapisUlohuDb } from '@/lib/data/agent/ulohy'
 import { predvoleneKonfiguratorovDb } from '@/lib/data/agent/predvolene'
+import { zalozZakazkuSoSkriptomDb } from '@/lib/data/agent/nova-zakazka'
+import { pravidlaZvycajneDb } from '@/lib/data/agent/pravidla'
+import type { PravidloZvycajne } from './zvycajne'
+import { novaZakazkaSchema, prvaChyba, type VstupNovejZakazky } from '@/lib/data/import'
 import { sablonaMiestnostiDb } from '@/lib/data/jadro/definicie'
 import { ChybaZosuladenia } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { rozdielDavky, type Operacia } from '@/lib/operacie'
@@ -243,6 +246,53 @@ export async function ulozSkript(vstup: VstupSkriptu, povod: Exclude<PovodSkript
     },
     true,
   )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Nová zákazka so skriptom
+// ---------------------------------------------------------------------------------------------------------------
+
+export type VysledokNovejZakazkySoSkriptom = {
+  zakazkaId: string
+  verziaId: string
+  nazovSkriptu: string
+  vety: VetyVysledku
+  /** inverzia dávky skriptu – „Vrátiť“ na kroku 1 (`odlozVratenie`) */
+  inverzne: Operacia[]
+}
+
+/**
+ * Nová zákazka (prázdna) a skript v jednej transakcii; zákazka sa aktivuje. Chyba skriptu zruší aj založenie.
+ * Admin a Rozpočtár.
+ */
+export async function zalozZakazkuSoSkriptom(vstup: VstupNovejZakazky, skriptId: string): Promise<Odpoved<VysledokNovejZakazkySoSkriptom>> {
+  return sPravom(
+    'zalozZakazkuSoSkriptom',
+    SPUSTAJU,
+    BEZ_SKRIPTOV,
+    async (p) => {
+      if (!(await smieUpravovat(p))) return BEZ_SKRIPTOV
+      if (!ID.safeParse(skriptId).success) return SKRIPT_NEEXISTUJE
+      const v = novaZakazkaSchema.safeParse(vstup)
+      if (!v.success) return chyba('neplatne', prvaChyba(v.error))
+      const z = await zalozZakazkuSoSkriptomDb(db(), p.id, v.data, skriptId)
+      await nastavAktivnu(z.zakazkaId, null)
+      return { ok: true, ...z }
+    },
+    true,
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zvyčajne aj v Skladaní
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Aktívne pravidlá „zvyčajne aj“ konfigurátora (Súvislosti v Skladaní; Čitateľ ich vidí bez „Pridať“). */
+export async function pravidlaZvycajne(modulKod: string): Promise<Odpoved<{ pravidla: PravidloZvycajne[] }>> {
+  return sPravom('pravidlaZvycajne', ['admin', 'rozpoctar', 'citatel'], BEZ_SKRIPTOV, async () => {
+    if (!MODULY.some((m) => m.kod === modulKod)) return { ok: true, pravidla: [] }
+    return { ok: true, pravidla: await pravidlaZvycajneDb(db(), modulKod) }
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------

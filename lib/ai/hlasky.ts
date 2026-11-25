@@ -5,13 +5,13 @@
 import type { BezAi } from './typy'
 
 export const HLASKY = {
-  bezKluca: 'AI asistent nie je nastavený. Kontroly a výpočty fungujú ďalej bez neho.',
-  nedostupne: 'AI asistent je práve nedostupný. Kontroly a výpočty fungujú ďalej, skúste to o chvíľu znova.',
-  odmietnute: 'AI asistent túto požiadavku nespracoval. Skúste ju sformulovať inak.',
-  vypnuteAplikacia: 'AI asistent je v Nastaveniach vypnutý. Kontroly a výpočty fungujú ďalej.',
-  vypnuteZakazka: 'AI asistent je pre túto zákazku vypnutý. Kontroly a výpočty fungujú ďalej.',
-  limitTokenov: 'Dnešný limit AI asistenta je vyčerpaný. Kontroly a výpočty fungujú ďalej, AI bude znova k dispozícii zajtra.',
-  limitNakladov: 'Dnešný limit nákladov AI asistenta je vyčerpaný. Kontroly a výpočty fungujú ďalej, AI bude znova k dispozícii zajtra.',
+  bezKluca: 'AI nie je nastavená. Kontroly a výpočty fungujú ďalej bez nej.',
+  nedostupne: 'AI je práve nedostupná. Kontroly a výpočty fungujú ďalej, skúste to o chvíľu znova.',
+  odmietnute: 'AI túto požiadavku nespracovala. Skúste ju sformulovať inak.',
+  vypnuteAplikacia: 'AI je v Správe vypnutá. Kontroly a výpočty fungujú ďalej.',
+  vypnuteZakazka: 'AI je pre túto zákazku vypnutá. Kontroly a výpočty fungujú ďalej.',
+  limitTokenov: 'Dnešný limit AI je vyčerpaný. Kontroly a výpočty fungujú ďalej, AI bude znova k dispozícii zajtra.',
+  limitNakladov: 'Dnešný limit nákladov na AI je vyčerpaný. Kontroly a výpočty fungujú ďalej, AI bude znova k dispozícii zajtra.',
   /** ANALYZA R27 – jediný vedome zmenený text dizajnu (Stavba; ostatné moduly `hlaskaNerozpoznany`, R56) */
   nerozpoznany: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zaokrúhli predaj na 9 000 €“.',
   pristup: 'Máte prístup len na čítanie – AI návrhy nemôžete vytvárať.',

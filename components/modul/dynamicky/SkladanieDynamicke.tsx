@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useAsistentRamu } from '@/components/ram/RamKontext'
+import { useAgentAkJe } from '@/components/agent/AgentKontext'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
@@ -39,7 +39,7 @@ const MRIEZKA = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,264px),1fr))] 
  * `docs/dizajn/konfigurator-dynamicky/ukazka-01-stavba-praca.html`): modul s definíciou má vždy toto ovládanie, aj
  * s pôvodnými položkami (rozhodnutie 3). Prvý riadok rámu a nadpis, pás miestností, rýchle štarty (kým nič nie je
  * vybrané), pás krokov s ⋯, otázka kroku, odporúčania, mriežka dlaždíc, detaily kroku a vlastná práca; vpravo
- * rozpočet naživo (od 1 280 px, inak dialóg zo spodnej lišty – miesto mu dočasne zaberie asistent); spodná lišta.
+ * rozpočet naživo (od 1 280 px, inak dialóg zo spodnej lišty – miesto mu dočasne zaberie panel Agent); spodná lišta.
  * Skoky zvonka (výskyt, bez ceny, pôvodná položka) vybaví obsluha žiadostí konfigurátora.
  */
 export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: DataDynamicka; definicia: DefiniciaKonfiguratora; ulozitDoSpravy?: SlotUlozenia }) {
@@ -54,8 +54,8 @@ function Obrazovka() {
   const obchod = useObchod()
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
   const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm } = useDynamicky()
-  const asistent = useAsistentRamu()
-  const asistentOtvoreny = asistent?.otvoreny ?? false
+  // panel agenta pri pravom okraji zaberie miesto rozpočtu naživo
+  const asistentOtvoreny = useAgentAkJe()?.otvoreny ?? false
   const [dialog, setDialog] = useState(false)
   const krok = (definicia.kroky[index] ?? definicia.kroky[0]) as Krok
 

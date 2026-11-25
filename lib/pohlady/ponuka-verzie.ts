@@ -39,7 +39,7 @@ export async function nacitajPodkladyVerzie(verziaId: string): Promise<PodkladyP
     .leftJoin(zakazkaKlient, eq(zakazkaKlient.zakazkaId, zakazka.id))
     .where(eq(zakazka.id, verzia.zakazkaId))
   if (!z) return null
-  const { hlavicka, texty, zoSnimky } = await hlavickaPonukyVerzie({
+  const { hlavicka, texty, zoSnimky, platitelDph } = await hlavickaPonukyVerzie({
     verzia,
     zakazka: {
       cislo: z.cislo,
@@ -52,7 +52,7 @@ export async function nacitajPodkladyVerzie(verziaId: string): Promise<PodkladyP
   })
   return {
     rozpocet,
-    vysledok: vypocitajZakazku(rozpocet),
+    vysledok: vypocitajZakazku(rozpocet, { platitelDph }),
     hlavicka,
     texty,
     zoSnimky,

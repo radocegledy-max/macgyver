@@ -67,6 +67,8 @@ export type PorovnanieVerzii = {
   moduly: PorovnanieModulu[]
   zakazka: {
     zmeny: ZmenaPola[]
+    /** firma verzie je platiteľ DPH (kolo k10) – obe nie = súčty bez DPH (jedna suma „Spolu“) */
+    platitelDph: { stara: boolean; nova: boolean }
     naklad: RozdielSumy
     bezDph: RozdielSumy
     dph: RozdielSumy
@@ -140,10 +142,13 @@ function sumyRiadku(v: VysledokZakazky, modul: string, id: string): { predaj: Ci
   return { predaj: naCenty(r?.predaj), naklad: naCenty(r?.nakup) }
 }
 
-/** Porovná dve verzie rozpočtu (`stara` → `nova`). */
-export function porovnajRozpocty(stara: Rozpocet, nova: Rozpocet): PorovnanieVerzii {
-  const vStara = vypocitajZakazku(stara)
-  const vNova = vypocitajZakazku(nova)
+/**
+ * Porovná dve verzie rozpočtu (`stara` → `nova`). `platitelDph` = firma verzie je platiteľ DPH (kolo k10; odoslaná
+ * podľa snímky, rozpracovaná podľa firmy zákazky) – predvolene obe áno.
+ */
+export function porovnajRozpocty(stara: Rozpocet, nova: Rozpocet, platitelDph: { stara: boolean; nova: boolean } = { stara: true, nova: true }): PorovnanieVerzii {
+  const vStara = vypocitajZakazku(stara, { platitelDph: platitelDph.stara })
+  const vNova = vypocitajZakazku(nova, { platitelDph: platitelDph.nova })
   const ps = indexPoloziek(stara)
   const pn = indexPoloziek(nova)
 
@@ -242,6 +247,7 @@ export function porovnajRozpocty(stara: Rozpocet, nova: Rozpocet): PorovnanieVer
 
   const zakazka: PorovnanieVerzii['zakazka'] = {
     zmeny: zmenyPoli(stara, nova, ['sadzbaDph', 'prenesenieDanovejPovinnosti']),
+    platitelDph: { stara: vStara.platitelDph, nova: vNova.platitelDph },
     naklad: rozdiel(vStara.naklad.zaokruhlene, vNova.naklad.zaokruhlene),
     bezDph: rozdiel(vStara.dph.zaklad, vNova.dph.zaklad),
     dph: rozdiel(vStara.dph.dph, vNova.dph.dph),

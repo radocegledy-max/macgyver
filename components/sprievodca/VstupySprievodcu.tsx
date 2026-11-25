@@ -91,7 +91,7 @@ export function VstupySprievodcu({ formular, chyby, chybaSuboru, nazovPdf, onZme
           )}
         </div>
         <p id={ID_UPOZORNENIA_AI} className="mt-3 text-sm font-medium text-ink-2">
-          Poznámka a PDF výkres sa posielajú AI asistentovi – neuvádzajte meno, adresu ani kontakty klienta.
+          Poznámka a PDF výkres sa posielajú AI – neuvádzajte meno, adresu ani kontakty klienta.
         </p>
       </Rozbalenie>
     </div>

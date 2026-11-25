@@ -6,7 +6,8 @@
  * Hlavička a texty: rozpracovaná verzia (a verzia odoslaná pred zavedením snímok) berie aktuálnu firmu zákazky
  * (`zakazka.firma_id`, kolo k9 – údaje, logo, texty a platnosť) a klienta zákazky; uzamknutá verzia so snímkou
  * (migrácia 0009) presne to, čo klient dostal pri odoslaní – údaje firmy, logo, názov zákazky, klienta, platnosť aj
- * texty zo snímky (`lib/data/jadro/snimka-ponuky.ts`).
+ * texty zo snímky (`lib/data/jadro/snimka-ponuky.ts`). Platiteľ DPH (kolo k10) rovnako: rozpracovaná verzia podľa
+ * aktuálnej firmy zákazky, odoslaná podľa snímky (bez údaja = platiteľ) – engine ho dostane s rozpočtom.
  *
  * Volajúci (route handler, server action) musí najprv overiť prihlásenie – tu sa už iba číta.
  * Interný `Rozpocet` odtiaľto nikdy neodchádza ku klientovi: vracia sa iba `PonukaPreKlienta`.
@@ -41,13 +42,16 @@ export type PodkladyPonuky = VstupPonuky & {
  * Údaje firmy a texty ponuky firmy (logo ako base64) – aktuálne, pre rozpracovanú verziu a kontrolu hlavičky. `firmaId`
  * = firma zákazky.
  */
-export async function firmaPonuky(firmaId: string): Promise<{ id: string; firma: VstupHlavicky['firma']; texty: TextyPonukyPreKlienta; platnostDni: number }> {
+export async function firmaPonuky(
+  firmaId: string,
+): Promise<{ id: string; firma: VstupHlavicky['firma']; texty: TextyPonukyPreKlienta; platnostDni: number; platitelDph: boolean }> {
   const f = await firmaPonukyDb(db(), firmaId)
   return {
     id: f.id,
     firma: { ...f.firma, logo: f.logo ? { typ: f.logo.typ, base64: f.logo.data.toString('base64') } : null },
     texty: f.texty,
     platnostDni: f.platnostDni,
+    platitelDph: f.platitelDph,
   }
 }
 
@@ -68,11 +72,15 @@ export type VstupHlavickyVerzie = {
 }
 
 /**
- * Hlavička a texty ponuky verzie: uzamknutá verzia so snímkou zo snímky (a loga z času odoslania), inak z aktuálnych
- * Nastavení a klienta zákazky. Číslo ponuky je uložené pri odoslaní (staršia verzia bez neho = odvodené), dátum
- * vystavenia = deň odoslania (rozpracovaná = dnes).
+ * Hlavička, texty a platiteľ DPH ponuky verzie: uzamknutá verzia so snímkou zo snímky (a loga z času odoslania), inak
+ * z aktuálnej firmy a klienta zákazky. Číslo ponuky je uložené pri odoslaní (staršia verzia bez neho = odvodené),
+ * dátum vystavenia = deň odoslania (rozpracovaná = dnes). Uzamknutá verzia bez snímky je platiteľ (pred kolom k10
+ * boli platiteľmi všetky firmy).
  */
-export async function hlavickaPonukyVerzie({ verzia, zakazka }: VstupHlavickyVerzie): Promise<{ hlavicka: HlavickaPonuky; texty: TextyPonukyPreKlienta; zoSnimky: boolean }> {
+export async function hlavickaPonukyVerzie({
+  verzia,
+  zakazka,
+}: VstupHlavickyVerzie): Promise<{ hlavicka: HlavickaPonuky; texty: TextyPonukyPreKlienta; zoSnimky: boolean; platitelDph: boolean }> {
   const snimka = verzia.uzamknutaKedy ? snimkaZJson(verzia.snimkaPonuky) : null
   const spolocne = {
     verzia: verzia.cislo,
@@ -90,16 +98,30 @@ export async function hlavickaPonukyVerzie({ verzia, zakazka }: VstupHlavickyVer
         adresa: snimka.adresa,
         odberatel: snimka.odberatel,
         platnostDni: snimka.platnostDni,
+        platitelDph: snimka.platitelDph ?? true,
       }),
       texty: snimka.texty,
       zoSnimky: true,
+      platitelDph: snimka.platitelDph ?? true,
     }
   }
-  const { firma, texty, platnostDni } = await firmaPonuky(zakazka.firmaId)
+  const f = await firmaPonuky(zakazka.firmaId)
+  // odoslaná verzia bez snímky (pred migráciou 0009) – vtedy boli platiteľmi všetky firmy
+  const platitelDph = verzia.uzamknutaKedy ? true : f.platitelDph
   return {
-    hlavicka: zostavHlavicku({ ...spolocne, firma, zakazka: zakazka.nazov, klient: zakazka.klient, adresa: zakazka.adresa, odberatel: zakazka.odberatel, platnostDni }),
-    texty,
+    hlavicka: zostavHlavicku({
+      ...spolocne,
+      firma: f.firma,
+      zakazka: zakazka.nazov,
+      klient: zakazka.klient,
+      adresa: zakazka.adresa,
+      odberatel: zakazka.odberatel,
+      platnostDni: f.platnostDni,
+      platitelDph,
+    }),
+    texty: f.texty,
     zoSnimky: false,
+    platitelDph,
   }
 }
 
@@ -126,7 +148,7 @@ export async function nacitajPodkladyPonuky(moznosti: { firmaId?: string } = {})
   const cisloPonuky = ukazka ? null : (verzia?.cisloPonuky ?? null)
   const zakazka = await firmaAOdberatelZakazky(aktivny.zakazka.id)
   if (!zakazka) return null
-  const { hlavicka, texty, zoSnimky } = await hlavickaPonukyVerzie({
+  const { hlavicka, texty, zoSnimky, platitelDph } = await hlavickaPonukyVerzie({
     verzia: {
       cislo: aktivny.verzia.cislo,
       cisloPonuky,
@@ -138,7 +160,8 @@ export async function nacitajPodkladyPonuky(moznosti: { firmaId?: string } = {})
   })
   return {
     rozpocet: aktivny.rozpocet,
-    vysledok: vypocitajZakazku(aktivny.rozpocet),
+    // ukážka firmy = rozpracovaná verzia s tou firmou; inak ako obrazovky (odoslaná podľa snímky)
+    vysledok: vypocitajZakazku(aktivny.rozpocet, { platitelDph: ukazka ? platitelDph : aktivny.platitelDph }),
     hlavicka,
     texty,
     zoSnimky,

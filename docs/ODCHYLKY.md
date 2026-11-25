@@ -7,6 +7,79 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k10 – firmy: platiteľ DPH, vlastné číslovanie každej firmy, nová firma prázdna (25. 11. 2026)
+
+**Prečo:** zadávateľ odpovedal na otázky z kola k9: „DPH daj voliteľne“, číslovanie „áno, každá vlastné“, nová firma
+„asi prázdne“.
+
+**Čo platí teraz:**
+
+- **Nová firma začína prázdna:** „Pridať (ďalšiu) firmu“ nepreberá úvod, záver ani platnosť ponuky z predvolenej firmy
+  (texty prázdne, platnosť 30 dní, platiteľ DPH). „Vytvoriť kópiu“ kopíruje všetko okrem predpony čísla.
+- **Platiteľ DPH** – prepínač v Údajoch firmy (predvolene zapnutý, existujúce firmy zapnuté; veta pod ním povie, čo
+  vypnutie znamená; ukladá sa s údajmi firmy, História zmien). Zákazka firmy, ktorá nie je platiteľ: engine počíta so
+  sadzbou 0 a prenesenie daňovej povinnosti sa neuplatní (uložená sadzba a prenesenie na verzii sa nemenia – keď
+  zákazku znova vystavuje platiteľ, platia). Všade, kde bola trojica bez DPH / DPH / s DPH (súčty Ponuky, náhľad, PDF,
+  súčty konfigurátorov v náhľade a PDF, interný XLSX, porovnanie verzií, náhľad importu, rozpočet naživo konfigurátora),
+  je jedna suma **Spolu**; bočný panel a súhrn zostavy bez „bez DPH“. V ponuke pre klienta (náhľad aj PDF) je pod
+  súčtom „Dodávateľ nie je platiteľ DPH.“ Na Ponuke namiesto DPH so „Zmeniť“ veta „<Firma> nie je platiteľ DPH – ponuka
+  je bez DPH.“ (Admin s odkazom „Upraviť v Správe“ na tú firmu). Doložka a upozornenie kontroly pri prenesení sa
+  neukážu. Odoslaná verzia má údaj v snímke ponuky (staršie snímky = platiteľ) – neskoršia zmena prepínača ani firmy
+  zákazky ju nezmení; rozpracovaná verzia sa riadi aktuálnou firmou. Asistent AI dostane v kontexte zákazky aj
+  v kontexte textov pre klienta vetu, že sumy sú konečné a texty pre klienta nepíšu „s DPH / bez DPH“; veta v systémovom
+  prompte už netvrdí „DPH je 23 %“ (sadzbu uvádza kontext).
+- **Vlastné číslovanie** – „Predpona čísla ponuky“ v Údajoch firmy a v dialógu Nová firma (0 – 6 znakov A – Z a 0 – 9,
+  píše sa rovno veľkými písmenami bez diakritiky; pod poľom vždy „Ďalšia ponuka dostane číslo AB-2026-001/1.“, pri
+  existujúcej firme aj „Zmena platí iba pre nové zákazky – existujúce si číslo nechajú.“). Predpona je medzi firmami
+  jedinečná (aj prázdna); obsadenú ohlási pole hneď pri písaní aj server. Nová firma: návrh z názvu (začiatočné
+  písmená prvých dvoch slov, obsadený + číslica 2, 3 …), kým ho používateľ neprepíše; prázdna predpona, ktorú už má
+  iná firma, = server použije návrh (ukážka to rovno ukáže). Číslo zákazky `PREDPONA-RRRR-NNN` (bez predpony
+  `RRRR-NNN`), číslo ponuky `<číslo zákazky>/<verzia>`. Počítadlo je radom predpony – číslo je jedinečné v celej
+  aplikácii aj po zmene predpony. Zmena firmy zákazky (Ponuka, úprava zákazky) dá zákazke číslo z radu novej firmy,
+  návrat k firme to isté číslo (rezervácie `zakazka_cislo_firmy`), opakované prepínanie čísla nemíňa; oznam „Ponuku
+  vystavuje <Firma>. Číslo ponuky je teraz AB-2026-003/1.“ (po Vrátiť „… Číslo ponuky je znova …“), audit poľa `cislo`.
+  Odoslané verzie si číslo ponuky nechajú. Prideľuje trigger v DB (vloženie aj zmena `firma_id`) – všetky cesty
+  (prázdna, zo vzoru, import, sprievodca, seed), súbežné založenia dostanú rôzne čísla.
+
+**Rozhodnutia nad rámec zadania / odchýlky:**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| IČ DPH neplatiteľa | neplatiteľ bez IČ DPH nedostane v ponuke zástupný text `[IČ DPH]` (riadok sa vynechá) a „V ponuke zatiaľ chýba“ ani kontrola ho nevyžadujú | neplatiteľ IČ DPH spravidla nemá – ponuka by inak mala navždy zástupný text a kontrola by stále hlásila chýbajúce údaje |
+| Údaje firmy | prepínač Platiteľ DPH a Predpona čísla ponuky sú vo formulári Údaje firmy (uložia sa tlačidlom „Uložiť údaje firmy“, „Neuložené zmeny“) | údaje do hlavičky ponuky na jednom mieste; prepínač, ktorý by sa ukladal hneď, by sa v tom istom boxe správal inak ako polia |
+| rok čísla pri zmene firmy | nové číslo z radu novej firmy má rok založenia zákazky (ako číslo pri založení) | `RRRR` v čísle zákazky je rok založenia; zmena firmy v januári nemení rok zákazky |
+| odoslané verzie bez uloženého čísla ponuky | migrácia 0015 im doplní číslo, ktoré dnes ukazujú (`<číslo zákazky>/<verzia>`) | odvodené číslo by sa po zmene firmy zákazky zmenilo – „odoslané verzie si číslo ponuky nechajú“ by neplatilo (týka sa iba verzií odoslaných pred migráciou 0007 – od nej sa číslo pri odoslaní ukladá) |
+| interný XLSX neplatiteľa | súčtový riadok „CELKOVÁ SUMA“ (Zhrnutie aj „SUMA SPOLU“) bez riadkov DPH a sadzby, v Zhrnutí „Dodávateľ nie je platiteľ DPH.“; importér prijme aj riadok „CELKOVÁ SUMA“ | jedna suma ako všade; spätný import zošita ostáva (sadzbu vezme z Nastavení s upozornením) |
+| zoznamy Zákaziek, Verzie, Vydané ponuky | stĺpec „Suma bez DPH“ ostal (jedno číslo na riadok, u neplatiteľa = Spolu) | v zozname sú zákazky rôznych firiem; suma bez DPH je pravdivá pre obe (neplatiteľ DPH nepridáva) a triedenie „Predaj bez DPH“ ostáva jednotné |
+| porovnanie verzií | jedna suma „Spolu“ iba keď sú obe verzie bez DPH; pri zmiešaných (odoslaná ako platiteľ, nová ako neplatiteľ) trojica s DPH 0 pri neplatiteľovi | rozdiel DPH medzi verziami je vtedy informácia |
+| obchod na klientovi | zmena platiteľa (iná firma zákazky, prepínač) prepočíta súčty v tom istom obchode (`nastavPlatitelaDph`), nie nový obchod | zmena firmy na Ponuke nesmie zahodiť históriu Vrátiť zmenu ani neuložené zmeny |
+| prázdna predpona pri úprave existujúcej firmy | obsadená prázdna predpona = chyba pri poli („Bez predpony je už firma …“), návrh sa použije iba pri založení | v úprave by tichá náhrada inou predponou prekvapila |
+| úprava zákazky (dialóg) | po zmene firmy oznam „Údaje zákazky … sú uložené. Číslo zákazky je teraz …“ | zmena čísla sa nesmie stať potichu ani mimo Ponuky |
+| sprievodca nového rozpočtu | odhad sumy „s DPH“ a kontext AI sprievodcu počítajú ako platiteľ | zákazka ešte neexistuje (dostane predvolenú firmu); ak by predvolená firma bola neplatiteľ, zmení sa iba informatívny odhad – na Ponuke už platí správne |
+
+**Migrácia 0015_firmy_dph_a_cislovanie** (jediná v kole): `firma.platitel_dph` (všetky existujúce = áno),
+`firma.predpona_cisla` (predvolená firma prázdna – jej rad `RRRR-NNN` pokračuje; ostatné firmy, ak sú, dostanú návrh
+z názvu, záznam v Histórii zmien „systém“; verzia riadku firmy sa nemení), jedinečný index a CHECK predpony;
+`cislovanie_zakazok.predpona` (dnešné riadky `''`, PK `predpona, rok`); CHECK čísla zákazky
+`^([A-Z0-9]{1,6}-)?[0-9]{4}-[0-9]{3,}$`; tabuľka `zakazka_cislo_firmy` naplnená z existujúcich zákaziek (zákazka,
+jej firma, jej číslo); odoslaným verziám bez uloženého čísla ponuky doplní to isté číslo, aké ukazovali (strážca
+uzamknutia a verzia riadku pri tom vypnuté); trigger `pridel_cislo` pri vložení aj zmene `firma_id`, rezervácia novej
+zákazky po vložení. Žiadne číslo zákazky ani ponuky sa nemení, staré stĺpce sa nemažú. Overené testom nad schémou
+po 0014 s dátami (`lib/db/migracia-cislovanie.db.test.ts`); `db:generate` po migrácii nehlási zmeny.
+
+**Merania (záverečný build k10 – firmy, pred agentom AI):** typecheck a lint 0 / 0; Vitest 174 súborov, 1 620 testov, pokrytie `lib/kalkulacia`, `lib/operacie`,
+`lib/store` 100 %; E2E celá sada desk-1440 270 prešlo / 6 preskočených / 0 zlyhalo; nové a dotknuté specy
+(k10-firmy-*, k9-sprava-firmy, k9-zakazka-firmy, k4-ponuka) pri mobil-390 21 / 17 / 0. lap-1024 a celá sada mobil-390
+po spojení s agentom AI.
+
+**Otvorené pre zadávateľa:**
+- Má neplatiteľ v Údajoch firmy pole IČ DPH vôbec vidieť (dnes áno – niektorí neplatitelia sú registrovaní pre DPH
+  podľa § 7a a IČ DPH majú)?
+- Stačí predpona, alebo bude chcieť aj iný tvar čísla (napr. bez roka)? Sadzba DPH podľa firmy? (Mimo rozsahu k10.)
+
+**Neoverené:** čítačka obrazovky ručne; axe na nových obrazovkách (skripty axe v balíku kola nie sú); súbežné
+prepínanie firmy tej istej zákazky dvoma používateľmi naraz (stráži zámok riadku zákazky a verzia riadku).
+
 ## Kolo k9 – viac firiem, ktoré vystavujú ponuku, a overenie IČ DPH vo VIES (24. 11. 2026)
 
 **Prečo:** zadávateľ: „pri dodávateľoch aj odberateľoch sprav pls overenie cez VIES, ušetrí to čas a aj kontroluje

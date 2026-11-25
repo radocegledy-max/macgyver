@@ -1,9 +1,26 @@
 'use client'
 
+import { useEffect, useId, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
+import { Icon } from '@/components/ui/Icon'
+import { Pole } from '@/components/ui/Pole'
+import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Rozbalenie } from '@/components/ui/Rozbalenie'
+import { navrhSkriptuZoZakazky, ulozSkript } from '@/lib/agent/akcie'
+import type { KrokSkriptu } from '@/lib/agent/kroky'
+import { vetaKroku, zoznam } from '@/lib/agent/texty'
+import type { Nezahrnute } from '@/lib/agent/zo-zakazky'
+import { plural } from '@/lib/kalkulacia/format'
+import { MODULY } from '@/lib/moduly'
+import { useObchod, useRozpocet } from '@/lib/store/react'
+import { nazovVymery, textPravidla } from '@/lib/zostavy'
+
 /**
- * „Uložiť zákazku ako skript“ (docs/AGENT.md §3) – dialóg s prehľadom krokov zo zákazky, názvom a možnosťou vyhodiť
- * krok; uloží `ulozSkript(vstup, 'zakazka')`. Otvára ho panel agenta (riadok v zákazke aj príkaz „ulož ako skript“).
- * Územie vedúceho agenta – panel ho iba vykreslí s týmito vlastnosťami.
+ * „Uložiť zákazku ako skript“ (docs/AGENT.md §3) – dialóg s prehľadom krokov zo zákazky (ako vety, položky
+ * v rozbalení), názvom a možnosťou vyhodiť krok (klik platí hneď, „Vrátiť“ ho vráti); čo sa do skriptu nedostane,
+ * povie veta. Uloží `ulozSkript(vstup, 'zakazka')`. Otvára ho panel agenta (riadok v zákazke aj príkaz „ulož ako
+ * skript“) – panel ho iba vykreslí s týmito vlastnosťami.
  */
 export type UlozenieSkriptuProps = {
   otvoreny: boolean
@@ -15,6 +32,175 @@ export type UlozenieSkriptuProps = {
 }
 
 export function UlozenieSkriptu(props: UlozenieSkriptuProps) {
-  void props
-  return null
+  if (!props.otvoreny) return null
+  return <Otvorene {...props} />
+}
+
+type Navrh = { kroky: KrokSkriptu[]; nezahrnute: Nezahrnute[] }
+
+/** Veta o tom, čo sa do skriptu nedostane; nič → null. */
+export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) => string): string | null {
+  const casti: string[] = []
+  const mimo = n.filter((x) => x.mimoCennika > 0)
+  if (mimo.length > 0) {
+    const pocet = mimo.reduce((s, x) => s + x.mimoCennika, 0)
+    casti.push(`${plural(pocet, 'ručná položka', 'ručné položky', 'ručných položiek')} mimo cenníka (${zoznam(mimo.map((x) => nazov(x.modul)))})`)
+  }
+  const vlastne = n.reduce((s, x) => s + x.vlastne, 0)
+  if (vlastne > 0) casti.push(`${plural(vlastne, 'vlastná voľba alebo práca', 'vlastné voľby a práce', 'vlastných volieb a prác')} dynamického konfigurátora`)
+  const opakovane = n.reduce((s, x) => s + x.opakovane, 0)
+  if (opakovane > 0) casti.push(`${plural(opakovane, 'opakovaná položka', 'opakované položky', 'opakovaných položiek')} (do skriptu ide raz)`)
+  return casti.length > 0 ? `Do skriptu sa nedostanú ${zoznam(casti)}.` : null
+}
+
+function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuProps) {
+  const obchod = useObchod()
+  const moduly = useRozpocet((s) => s.rozpocet.moduly)
+  const vymery = useRozpocet((s) => s.rozpocet.vymery)
+  const idKrokov = useId()
+  const [navrh, setNavrh] = useState<Navrh | null>(null)
+  const [nazov, setNazov] = useState('')
+  const [vyhodene, setVyhodene] = useState<ReadonlySet<number>>(new Set())
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>({ druh: 'pracuje', text: 'Pripravujem prehľad zákazky…' })
+  const [chybaNazvu, setChybaNazvu] = useState<string | null>(null)
+  const nazovModulu = (kod: string) => moduly.find((m) => m.kod === kod)?.nazov ?? MODULY.find((m) => m.kod === kod)?.nazov ?? kod
+
+  useEffect(() => {
+    let zruseny = false
+    void (async () => {
+      // prehľad je nad uloženým stavom zákazky
+      await obchod.cakajNaUlozenie()
+      const v = await navrhSkriptuZoZakazky().catch(() => null)
+      if (zruseny) return
+      if (!v || !v.ok) {
+        setHlasenie({ druh: 'chyba', text: v?.sprava ?? 'Prehľad zákazky sa nepodarilo pripraviť. Skúste to znova.' })
+        return
+      }
+      setNavrh(v.navrh)
+      setNazov(nazovZPrikazu?.trim() || v.nazov)
+      setHlasenie(null)
+    })()
+    return () => {
+      zruseny = true
+    }
+  }, [obchod, nazovZPrikazu])
+
+  const kroky = navrh?.kroky ?? []
+  const ostavajuce = kroky.filter((_, i) => !vyhodene.has(i))
+  const pracuje = hlasenie?.druh === 'pracuje'
+
+  async function uloz() {
+    if (!navrh || ostavajuce.length === 0) return
+    if (!nazov.trim()) {
+      setChybaNazvu('Zadajte názov skriptu.')
+      return
+    }
+    setChybaNazvu(null)
+    setHlasenie({ druh: 'pracuje', text: 'Ukladám skript…' })
+    const v = await ulozSkript({ nazov, frazy: [], kroky: ostavajuce }, 'zakazka').catch(() => null)
+    if (!v || !v.ok) {
+      if (v?.pole === 'nazov') {
+        setChybaNazvu(v.sprava)
+        setHlasenie(null)
+      } else setHlasenie({ druh: 'chyba', text: v?.sprava ?? 'Skript sa nepodarilo uložiť. Skúste to znova.' })
+      return
+    }
+    onUlozene(v.skript)
+  }
+
+  const vetaMimo = navrh ? vetaNezahrnutych(navrh.nezahrnute, nazovModulu) : null
+  const prazdny = navrh !== null && kroky.length === 0
+
+  return (
+    <Dialog
+      otvoreny
+      onZavri={onZavri}
+      nadpis="Uložiť zákazku ako skript"
+      popis="Skript nabudúce pridá to isté jedným klikom – bez AI."
+      sirka="siroky"
+      rz="ulozenie-skriptu"
+      paticka={
+        <>
+          <Button variant="quiet" onClick={onZavri}>
+            {prazdny ? 'Zavrieť' : 'Zrušiť'}
+          </Button>
+          {!prazdny && (
+            <Button data-rz="ulozit-skript" onClick={() => void uloz()} disabled={pracuje || !navrh || ostavajuce.length === 0}>
+              Uložiť skript
+            </Button>
+          )}
+        </>
+      }
+    >
+      {prazdny ? (
+        <p className="text-[15px] text-ink-2">Zákazka zatiaľ nemá nič, čo by sa dalo uložiť. Vyberte konfigurátory a položky a skúste to znova.</p>
+      ) : (
+        navrh && (
+          <div className="grid gap-5">
+            <Pole
+              popis="Názov skriptu"
+              value={nazov}
+              onChange={(e) => setNazov(e.target.value)}
+              chyba={chybaNazvu ?? undefined}
+              maxLength={120}
+              data-autofocus=""
+              placeholder="napr. Kúpeľňa komplet"
+            />
+            <section aria-labelledby={idKrokov}>
+              <h3 id={idKrokov} className="text-sm font-bold">
+                Čo skript spraví
+              </h3>
+              <ol className="mt-2 overflow-hidden rounded-card border border-line" data-rz="kroky-skriptu">
+                {kroky.map((k, i) => {
+                  const veta = vetaKroku(k, nazovModulu)
+                  if (vyhodene.has(i)) {
+                    return (
+                      <li key={i} className="flex min-h-11 items-center gap-2 border-t border-line-2 px-3 text-sm text-ink-2 first:border-t-0" data-rz="vyhodeny-krok">
+                        <span className="min-w-0 flex-1 py-2.5 line-through">{veta}</span>
+                        <Button variant="link" size="tight" onClick={() => setVyhodene(new Set([...vyhodene].filter((x) => x !== i)))}>
+                          Vrátiť
+                        </Button>
+                      </li>
+                    )
+                  }
+                  return (
+                    <li key={i} className="flex items-start gap-2 border-t border-line-2 px-3 first:border-t-0" data-rz="krok-skriptu">
+                      <div className="min-w-0 flex-1 py-1 text-[15px]">
+                        {k.druh === 'polozky' ? (
+                          <Rozbalenie nazov={veta} triedaTlacidla="text-[15px] text-ink" triedaObsahu="pb-2 pl-7">
+                            <ul className="grid gap-1 text-sm text-ink-2">
+                              {k.polozky.map((p) => (
+                                <li key={p.katalogPolozkaId} className="flex flex-wrap justify-between gap-x-3">
+                                  <span className="min-w-0 wrap-anywhere text-ink">{p.nazov}</span>
+                                  <span>{textPravidla(p.pravidlo, '', (kod) => nazovVymery(kod, vymery))}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </Rozbalenie>
+                        ) : (
+                          <p className="py-2.5">{veta}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Vyhodiť krok: ${veta}`}
+                        title="Vyhodiť krok"
+                        onClick={() => setVyhodene(new Set([...vyhodene, i]))}
+                        className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 transition-colors duration-150 hover:bg-card-2 hover:text-ink"
+                      >
+                        <Icon name="zavriet" />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+              {vetaMimo && <p className="mt-2 text-[13px] font-medium text-ink-2">{vetaMimo}</p>}
+              {ostavajuce.length === 0 && <p className="mt-2 text-[13px] font-semibold text-warn-ink">Nechajte v skripte aspoň jeden krok.</p>}
+            </section>
+          </div>
+        )
+      )}
+      <RiadokStavu hlasenie={hlasenie} />
+    </Dialog>
+  )
 }

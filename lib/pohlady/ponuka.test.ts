@@ -70,6 +70,7 @@ describe('obsah ponuky vzorovej zákazky', () => {
       prazdny: false,
     })
     expect(o.sucty).toEqual({
+      platitelDph: true,
       bezDph: '66131.21',
       dph: '15210.18',
       sDph: '81341.39',
@@ -168,6 +169,9 @@ describe('obsah ponuky vzorovej zákazky', () => {
   it('popis súčtu modulov ako v PDF', () => {
     expect(t(popisModulovPonuky([1, 2, 17]))).toBe('Moduly 1 – 17 spolu bez DPH')
     expect(popisModulovPonuky([3])).toBe('Modul 3 spolu bez DPH')
+    // neplatiteľ DPH (kolo k10)
+    expect(t(popisModulovPonuky([1, 2, 17], false))).toBe('Moduly 1 – 17 spolu')
+    expect(popisModulovPonuky([3], false)).toBe('Modul 3 spolu')
   })
 })
 

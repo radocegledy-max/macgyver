@@ -52,7 +52,7 @@ describe('detail zákazky', () => {
       klient: { meno: null, adresa: null, email: null, telefon: null },
       verzia: { cislo: 1, stav: 'rozpracovana', uzamknuta: false },
       pocetVerzii: 1,
-      sumy: { bezDph: '66131.21', sDph: '81341.39', zisk: '10659.20' },
+      sumy: { bezDph: '66131.21', sDph: '81341.39', zisk: '10659.20', platitelDph: true },
       archivovana: null,
     })
     expect(d?.verzie.map((v) => v.cislo)).toEqual([1])

@@ -1,9 +1,8 @@
 /**
  * Správa → Firmy a ponuka (kolo k9): texty obrazoviek bez Reactu a servera – chýbajúce údaje firmy slovami, stav firmy
- * v zozname a v úprave, prečo sa firma nedá odstrániť, veta „Pridať firmu“ (testuje ich texty.test.ts).
+ * v zozname a v úprave, prečo sa firma nedá odstrániť, veta „Pridať firmu“, platiteľ DPH (testuje ich texty.test.ts).
  */
 import type { Firma } from '@/lib/firmy/vstupy'
-import { nazovFirmy } from '@/lib/firmy/vstupy'
 import { plural } from '@/lib/kalkulacia/format'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 
@@ -89,11 +88,14 @@ export function dovodNeodstranenia(f: Pick<Firma, 'predvolena' | 'pocetZakaziek'
   return null
 }
 
-/** Veta v dialógu „Nová firma“: texty ponuky prevezme z predvolenej, ak nejaké má. */
-export function vetaNovejFirmy(predvolena: Pick<Firma, 'texty' | 'udaje'> | null): string {
-  const maTexty = predvolena !== null && (predvolena.texty.uvod.trim() !== '' || predvolena.texty.zaver.trim() !== '' || predvolena.texty.platnostDni !== 30)
-  if (!maTexty) return 'Údaje, logo a texty ponuky doplníte v úprave firmy.'
-  return `Úvod, záver a platnosť ponuky prevezme z firmy „${nazovFirmy(predvolena)}“. Údaje a logo doplníte v úprave firmy.`
+/** Veta v dialógu „Nová firma“ – nová firma začína prázdna (kolo k10: nič sa nepreberá z predvolenej firmy). */
+export const VETA_NOVEJ_FIRMY = 'Údaje, logo a texty ponuky doplníte v úprave firmy.'
+
+/** Veta pod prepínačom „Platiteľ DPH“ pri firme (kolo k10). */
+export function vetaPlatitela(platitelDph: boolean): string {
+  return platitelDph
+    ? 'Ponuky majú súčty bez DPH, DPH a s DPH podľa sadzby zákazky.'
+    : 'Ponuky tejto firmy sú bez DPH. V ponuke je veta „Dodávateľ nie je platiteľ DPH.“'
 }
 
 /** Hláška po príchode na úpravu novej firmy (`?nova=pridana|kopia`). */

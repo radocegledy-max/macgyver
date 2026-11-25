@@ -80,6 +80,8 @@ export const CENNIK_NEZNAMEHO: CennikModelu = { vstup: '5', vystup: '25', cacheZ
 /** Účel volania (stĺpec `ai_spotreba.ucel`). */
 export type Ucel =
   | 'poradca'
+  /** agent mimo konfigurátora (kolo k10) – voľný príkaz v zákazke, keď ho nevyriešil skript ani pravidlo */
+  | 'agent'
   | 'navrh_ceny'
   | 'suvislosti'
   | 'sprievodca'
@@ -96,6 +98,7 @@ export type Usilie = 'low' | 'medium' | 'high'
 /** Nastavenie behu podľa účelu: úsilie modelu, najviac tokenov odpovede a najviac krokov slučky nástrojov. */
 export const BEH: Readonly<Record<Ucel, { usilie: Usilie; maxTokenov: number; maxKrokov: number }>> = {
   poradca: { usilie: 'low', maxTokenov: 8_000, maxKrokov: 6 },
+  agent: { usilie: 'low', maxTokenov: 8_000, maxKrokov: 6 },
   navrh_ceny: { usilie: 'low', maxTokenov: 8_000, maxKrokov: 6 },
   suvislosti: { usilie: 'low', maxTokenov: 4_000, maxKrokov: 4 },
   sprievodca: { usilie: 'medium', maxTokenov: 16_000, maxKrokov: 8 },

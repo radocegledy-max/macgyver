@@ -150,15 +150,23 @@ Ponuku môžete vystavovať za viac firiem (napr. 3 – 4 firmy majiteľa).
   rovnako ako pri dodávateľovi, „Použiť názov a adresu“ vyplní Názov firmy a Adresu); vedľa (na úzkej obrazovke pod
   nimi) **Logo** (PNG, JPG alebo SVG do 512 kB). Kým niečo chýba, PDF má zástupný text (napr. [NÁZOV FIRMY])
   a Kontrola pred odoslaním na Ponuke na to upozorní.
+- V tom istom formulári **Platiteľ DPH** (prepínač, predvolene zapnutý). Vypnutý: ponuky tejto firmy sú bez DPH –
+  na Ponuke, v náhľade a v PDF je jedna suma **Spolu** a v ponuke pre klienta veta „Dodávateľ nie je platiteľ DPH.“
+  (IČ DPH firma mať nemusí). Už odoslané ponuky sa nezmenia.
+- **Predpona čísla ponuky** (najviac 6 písmen A – Z a číslic; malé písmená a diakritika sa upravia samy): čísla
+  zákaziek a ponúk firmy budú `PREDPONA-RRRR-NNN/verzia`, prázdna = `RRRR-NNN/verzia` ako doteraz. Pod poľom je
+  ukážka („Ďalšia ponuka dostane číslo AB-2026-001/1.“). Predponu nesmú mať dve firmy (ani prázdnu). Zmena platí iba
+  pre nové zákazky – existujúce si číslo nechajú.
 - **Texty ponuky**: **Úvod** (nad položkami), **Záver** (pod súčtami), **Platnosť ponuky** v dňoch. **Stiahnuť
   ukážkové PDF** (časť Ukážka ponuky) stiahne PDF naposledy otvorenej zákazky **s údajmi upravovanej firmy**.
 - **Stav**: **Vytvoriť kópiu** a tichý čin **Pridať ďalšiu firmu** hore.
 
 **Ďalšia firma:**
-- **Pridať ďalšiu firmu** / **Pridať firmu** – stačí názov; nová firma prevezme úvod, záver a platnosť ponuky
-  z predvolenej firmy a otvorí sa jej úprava (údaje, IČ DPH, logo doplníte tam);
-- **Vytvoriť kópiu** – kópia so všetkým (údaje, logo, texty, overenie VIES) pod názvom „… (kópia)“; zmeníte iba to,
-  čím sa firmy líšia.
+- **Pridať ďalšiu firmu** / **Pridať firmu** – názov a **Predpona čísla ponuky** (navrhne sa z názvu – začiatočné
+  písmená prvých dvoch slov, obsadená dostane číslicu; môžete ju prepísať). Nová firma začína prázdna (úvod a záver
+  ponuky prázdne, platnosť 30 dní, platiteľ DPH) a otvorí sa jej úprava (údaje, IČ DPH, logo a texty doplníte tam);
+- **Vytvoriť kópiu** – kópia so všetkým (údaje, logo, texty, overenie VIES, platiteľ DPH) pod názvom „… (kópia)“
+  s vlastnou navrhnutou predponou čísla; zmeníte iba to, čím sa firmy líšia.
 
 **S viacerými firmami** je obrazovka zoznamom firiem (logo, názov, IČO, počet zákaziek, štítok predvolená / aktívna /
 neaktívna); klik na riadok otvorí úpravu firmy (**‹ Firmy a ponuka** späť). V úprave je časť **Stav**:
@@ -169,9 +177,10 @@ neaktívna); klik na riadok otvorí úpravu firmy (**‹ Firmy a ponuka** späť
 - **Odstrániť** – iba firmu, ktorá nevystavuje ponuku v žiadnej zákazke a nie je predvolená ani posledná (inak je
   vysvetlené prečo – použitú stačí deaktivovať).
 
-Keď sú aspoň dve aktívne firmy, rozpočtár pri zákazke vyberá, ktorá ponuku vystavuje (`docs/moduly/navod.md`).
-Už odoslané ponuky sa nezmenia – každá si pri odoslaní uložila údaje firmy, logo, texty a klienta (zmena údajov firmy
-ani zmena firmy zákazky odoslanú verziu neovplyvní).
+Keď sú aspoň dve aktívne firmy, rozpočtár pri zákazke vyberá, ktorá ponuku vystavuje (`docs/moduly/navod.md`);
+zákazka potom dostane číslo z radu tej firmy. Už odoslané ponuky sa nezmenia – každá si pri odoslaní uložila údaje
+firmy, logo, texty, klienta, číslo ponuky a to, či firma bola platiteľ DPH (zmena údajov firmy ani zmena firmy
+zákazky odoslanú verziu neovplyvní).
 
 ### Používatelia
 **Nový používateľ** → **Meno a priezvisko**, **E-mail**, **Rola** (Admin, Rozpočtár, Čitateľ). Dočasné heslo sa ukáže

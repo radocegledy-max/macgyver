@@ -5,6 +5,7 @@ import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { firmyNaVyber } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { zoznamZakaziek } from '@/lib/data/zakazky'
+import { stavAgenta } from '@/lib/agent/akcie'
 
 export const metadata: Metadata = { title: 'Zákazky' }
 
@@ -16,16 +17,19 @@ export const metadata: Metadata = { title: 'Zákazky' }
  */
 export default async function ZakazkyStranka() {
   const pouzivatel = await vyzadujPouzivatela()
-  const [zakazky, archivovane, aktivny, upravy, firmy] = await Promise.all([
+  const [zakazky, archivovane, aktivny, upravy, firmy, agent] = await Promise.all([
     zoznamZakaziek(),
     zoznamZakaziek({ archivovane: true }),
     nacitajAktivnyRozpocetAkJe(),
     smieUpravovat(pouzivatel),
     firmyNaVyber(),
+    stavAgenta(),
   ])
+  // aktívne skripty firmy pre „Začať skriptom“ (Čitateľ žiadne)
+  const skripty = agent.ok ? agent.stav.skripty.map(({ id, nazov, popis }) => ({ id, nazov, popis })) : []
   return (
     <Stranka>
-      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} firmy={firmy.ok ? firmy.firmy : []} />
+      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} firmy={firmy.ok ? firmy.firmy : []} skripty={skripty} />
     </Stranka>
   )
 }

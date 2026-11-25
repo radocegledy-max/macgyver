@@ -154,7 +154,7 @@ test.describe('zadanie', () => {
     await rozbalDalsie(page)
     for (const k of ['vyska', 'izby', 'kupelne', 'wc', 'rozpocet', 'termin', 'poznamka', 'pdf']) await expect(pole(page, k)).toBeVisible()
     await expect(pole(page, 'poznamka')).toHaveAttribute('placeholder', /^napr\. /)
-    await expect(pole(page, 'poznamka')).toHaveAccessibleDescription('Poznámka a PDF výkres sa posielajú AI asistentovi – neuvádzajte meno, adresu ani kontakty klienta.')
+    await expect(pole(page, 'poznamka')).toHaveAccessibleDescription('Poznámka a PDF výkres sa posielajú AI – neuvádzajte meno, adresu ani kontakty klienta.')
   })
 
   test('overenie pri poliach: Enter odošle, focus na prvé chybné pole (aj v zbalených „Ďalších údajoch“), PDF iba PDF', async ({ page }) => {
@@ -366,7 +366,7 @@ test.describe('plán (mock AI)', () => {
     await vyplnByt(page, { poznamka: 'E2E-AI-NEDOSTUPNA' })
     await navrhniPlan(page)
     await expect(stavPlanu(page)).toContainText('Odhad bez AI – šablóna podľa rozsahu a štandardu.')
-    await expect(stavPlanu(page)).toContainText('AI asistent je práve nedostupný.')
+    await expect(stavPlanu(page)).toContainText('AI je práve nedostupná.')
     await expect(plan(page)).toContainText(
       'Šablóna podľa rozsahu „kompletná rekonštrukcia“ a štandardu „stredný“; úvodné položky zo vzorovej zákazky zúžené podľa rozsahu a počtu miestností.',
     )

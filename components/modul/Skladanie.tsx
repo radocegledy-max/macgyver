@@ -142,7 +142,7 @@ export function Skladanie() {
     nazov: k.nazov,
     href: adresaSkladania(kod, { krok: i }),
     pocet: suhrnKroku(k, vm).pocet,
-    upozornenie: k.sekciaId !== null && nalezy.has(k.sekciaId) ? 'nález asistenta' : undefined,
+    upozornenie: k.sekciaId !== null && nalezy.has(k.sekciaId) ? 'nález agenta' : undefined,
   }))
 
   const pata = upravy ? (

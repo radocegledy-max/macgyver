@@ -42,8 +42,20 @@ describe('zákazka', () => {
     const z = vypocitajZakazku({ ...rozpocet, prenesenieDanovejPovinnosti: true })
     expect(z.sadzbaDph).toBe('0')
     expect(z.prenesenieDanovejPovinnosti).toBe(true)
+    expect(z.platitelDph).toBe(true)
     expect(z.dph).toMatchObject({ dph: '0.00', sDph: '580.00' })
     expect(z.moduly.a?.dph.sDph).toBe('120.00')
+  })
+
+  it('platiteľ DPH je predvolený; neplatiteľ: sadzba 0, prenesenie sa neuplatní, Spolu = základ (kolo k10)', () => {
+    expect(vypocitajZakazku(rozpocet).platitelDph).toBe(true)
+    expect(vypocitajZakazku(rozpocet, { platitelDph: true })).toEqual(vypocitajZakazku(rozpocet))
+    const z = vypocitajZakazku({ ...rozpocet, prenesenieDanovejPovinnosti: true }, { platitelDph: false })
+    expect([z.platitelDph, z.sadzbaDph, z.prenesenieDanovejPovinnosti]).toEqual([false, '0', false])
+    expect(z.dph).toEqual({ zaklad: '580.00', dph: '0.00', sDph: '580.00', sDphPresne: '580', sadzba: '0' })
+    expect(z.moduly.b?.dph).toMatchObject({ zaklad: '360.00', dph: '0.00', sDph: '360.00' })
+    // predaj, náklad a zisk sa nemenia
+    expect([z.predaj, z.naklad, z.zisk]).toEqual([vypocitajZakazku(rozpocet).predaj, vypocitajZakazku(rozpocet).naklad, vypocitajZakazku(rozpocet).zisk])
   })
 
   it('minimálna prirážka sa prejaví v upozorneniach a v počte modulov s upozornením', () => {

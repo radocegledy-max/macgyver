@@ -4,7 +4,7 @@ import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
 import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
 import { UpravaFirmy } from '@/components/sprava/firmy/UpravaFirmy'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
-import { detailFirmy, zoznamFiriem } from '@/lib/data/firmy'
+import { cislovanieFiriem, detailFirmy, zoznamFiriem } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { nazovFirmy } from '@/lib/firmy/vstupy'
 import { obrazovkaSpravy, smieVidietSpravu, trasaSpravy } from '@/lib/pohlady/sprava'
@@ -25,8 +25,9 @@ export default async function FirmaStranka({ params, searchParams }: PageProps<'
   const pouzivatel = await vyzadujPouzivatela()
   if (!smieVidietSpravu('firma', pouzivatel.rola)) return <BezOpravnenia nazov={OBRAZOVKA.nazov} />
   const id = (await params).id.toLowerCase()
-  const [v, aktivny] = await Promise.all([zoznamFiriem(), nacitajAktivnyRozpocetAkJe()])
+  const [v, c, aktivny] = await Promise.all([zoznamFiriem(), cislovanieFiriem(), nacitajAktivnyRozpocetAkJe()])
   if (!v.ok) return v.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={v.sprava} />
+  if (!c.ok) return c.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={c.sprava} />
   const firma = v.firmy.find((f) => f.id === id)
   if (!firma) notFound()
   if (v.firmy.length === 1) redirect(trasaSpravy('firma'))
@@ -37,6 +38,7 @@ export default async function FirmaStranka({ params, searchParams }: PageProps<'
       pocetFiriem={v.firmy.length}
       ukazkovePdf={aktivny !== null}
       nova={nova === 'pridana' || nova === 'kopia' ? nova : null}
+      cislovanie={c.cislovanie}
     />
   )
 }

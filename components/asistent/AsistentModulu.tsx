@@ -1,27 +1,61 @@
 'use client'
 
-import { useAsistentVListe } from '@/components/ram/RamKontext'
+import { useState } from 'react'
+import { useAgentObrazovky } from '@/components/agent/AgentKontext'
+import { ZvycajneAj } from '@/components/agent/ZvycajneAj'
 import { AsistentProvider, useAsistent } from './AsistentKontext'
-import { AssistantPanel } from './AssistantPanel'
+import { PriceSuggestions } from './PriceSuggestions'
+import { RelationChecks } from './RelationChecks'
+import { WarningList } from './WarningList'
 
 /**
- * Asistent a kontrola v konfigurátore modulu (slot `asistent` v `KonfiguratorModulu`, všetkých 18 modulov – R41):
- * stav (kontroly, návrhy, príkaz) ostáva pripojený počas celej práce v konfigurátore (aj pri prechode krokmi
- * a do Tabuľky). Panel otvára tlačidlo „Asistent“ s počtom v prvom riadku obsahu (prihlási sa `useAsistentVListe`;
- * plávajúce tlačidlo zaniklo). Modul (kód, názov) berie z `useKonfigurator()`.
+ * Konfigurátor modulu v paneli Agent (slot `asistent` v `KonfiguratorModulu`, všetkých 18 modulov – R41): stav
+ * (kontroly, návrhy cien, príkaz poradcu) ostáva pripojený počas celej práce v konfigurátore (aj pri prechode krokmi
+ * a do Tabuľky). Obrazovka sa prihlási do panela Agent (`useAgentObrazovky`): počet na tlačidle (upozornenia,
+ * súvislosti „!“, čakajúce návrhy a „zvyčajne pridávate“), obsluha príkazu poradcu, ukážkový príkaz a stav AI; časti
+ * Návrhy cien, Súvislosti (+ Zvyčajne pridávate) a Upozornenia sa vykreslia portálom do panela – v kontexte
+ * konfigurátora. Modul (kód, názov) berie z `useKonfigurator()`.
  */
 export function AsistentModulu() {
   return (
     <AsistentProvider>
-      <VListe />
-      <AssistantPanel />
+      <VPaneli />
     </AsistentProvider>
   )
 }
 
-/** Tlačidlo „Asistent“ v prvom riadku obsahu (počet upozornení, otvorenie panela). */
-function VListe() {
-  const { pocet, otvoreny, otvor } = useAsistent()
-  useAsistentVListe(pocet, otvoreny, otvor)
-  return null
+function VPaneli() {
+  const { kod, pocet, obsluhaAi, ukazka, stavAi } = useAsistent()
+  const [zvycajne, setZvycajne] = useState(0)
+  return useAgentObrazovky({
+    pocet: pocet + zvycajne,
+    prikazAi: obsluhaAi,
+    ukazka,
+    poznamkaAi: stavAi && stavAi.stav !== 'ok' ? stavAi.sprava : null,
+    casti: <CastiSkladania kod={kod} onZvycajne={setZvycajne} />,
+  })
+}
+
+/** Časti Skladania v paneli Agent: Návrhy cien, Súvislosti (+ Zvyčajne pridávate), Upozornenia. */
+function CastiSkladania({ kod, onZvycajne }: { kod: string; onZvycajne: (n: number) => void }) {
+  return (
+    <>
+      <PriceSuggestions />
+      <RelationChecks />
+      <ZvycajneAj kod={kod} onPocet={onZvycajne} />
+      <WarningList />
+      <VsetkoVPoriadku />
+    </>
+  )
+}
+
+/** Keď nie je čo ukázať (žiadne návrhy cien, súvislosti ani upozornenia), jedna tichá veta namiesto prázdnych častí. */
+function VsetkoVPoriadku() {
+  const { navrhyCien, suvislosti, upozornenia } = useAsistent()
+  if (navrhyCien.length > 0 || suvislosti.length > 0 || upozornenia.length > 0) return null
+  return (
+    <p data-rz="asistent-v-poriadku" className="mt-6 rounded-card border border-line px-4 py-3.5 text-ink-2">
+      Konfigurátor nemá žiadne upozornenia ani položky bez ceny.
+    </p>
+  )
 }

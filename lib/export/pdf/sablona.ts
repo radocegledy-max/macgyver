@@ -21,6 +21,7 @@ import {
   textMnozstva,
   textPercent,
   textSumy,
+  VETA_NEPLATITELA,
   ZASTUPNE,
 } from '@/lib/klient/zobrazenie'
 import { cisloNaDveMiesta, skupina } from '@/lib/moduly'
@@ -69,7 +70,8 @@ function stylPisiem(pisma: PismaPdf | null): string {
 function stylStrany(h: HlavickaPonuky): string {
   const hore = `${h.firma.nazov} · Cenová ponuka ${h.cisloPonuky}`
   const vpravo = `${h.zakazka} · verzia ${h.verzia}`
-  const dole = `IČO ${h.firma.ico} · DIČ ${h.firma.dic} · IČ DPH ${h.firma.icDph}`
+  // neplatiteľ DPH bez IČ DPH (kolo k10) – IČ DPH sa vynechá
+  const dole = `IČO ${h.firma.ico} · DIČ ${h.firma.dic}${h.firma.icDph ? ` · IČ DPH ${h.firma.icDph}` : ''}`
   const okraj = 'font-family:Inter,sans-serif;font-size:7.5pt;color:#5E657B;'
   return `
 @page{size:A4;margin:18mm 16mm 17mm 16mm;
@@ -184,7 +186,7 @@ function hlavickaDokladu(h: HlavickaPonuky): string {
 </header>
 <div class="strany">
   <section><h2>Dodávateľ</h2><p class="meno">${esc(h.firma.nazov)}</p><p class="adresa">${esc(h.firma.adresa)}</p>
-    <p>IČO ${esc(h.firma.ico)} · DIČ ${esc(h.firma.dic)}</p><p>IČ DPH ${esc(h.firma.icDph)}</p></section>
+    <p>IČO ${esc(h.firma.ico)} · DIČ ${esc(h.firma.dic)}</p>${h.firma.icDph ? `<p>IČ DPH ${esc(h.firma.icDph)}</p>` : ''}</section>
   <section><h2>Odberateľ</h2><p class="meno">${esc(h.klient)}</p><p class="adresa">${esc(h.adresa)}</p>${riadkyOdberatela(h.odberatel)
     .map((r) => `<p>${esc(r)}</p>`)
     .join('')}</section>
@@ -210,7 +212,19 @@ function textPonuky(text: string, trieda: 'uvodny' | 'zaverecny'): string {
   return text.trim() === '' ? '' : `\n<section class="text-ponuky ${trieda}" data-text="${trieda}"><p>${esc(text.trim())}</p></section>`
 }
 
-function sucty(s: SumyPreKlienta, prenesenie: boolean): string {
+/**
+ * Súčty pod zhrnutím a pod modulom: Spolu bez DPH, DPH, Spolu s DPH (pri prenesení doložka); firma, ktorá nie je
+ * platiteľ DPH (kolo k10), jedna suma „Spolu“ a veta „Dodávateľ nie je platiteľ DPH.“
+ */
+function sucty(s: SumyPreKlienta, p: Pick<PonukaPreKlienta, 'platitelDph' | 'prenesenieDanovejPovinnosti'>): string {
+  if (!p.platitelDph) {
+    return `
+<dl class="sucty">
+  <dt class="velke">Spolu</dt><dd class="velke num">${textSumy(s.zaklad)}</dd>
+</dl>
+<p class="dolozka" data-neplatitel>${esc(VETA_NEPLATITELA)}</p>`
+  }
+  const prenesenie = p.prenesenieDanovejPovinnosti
   return `
 <dl class="sucty">
   <dt>Spolu bez DPH</dt><dd class="num">${textSumy(s.zaklad)}</dd>
@@ -224,10 +238,12 @@ function riadokZhrnutia(r: RiadokZhrnutia): string {
   return `<tr><td class="c num">${cisloNaDveMiesta(r.cislo)}</td><td><span class="bodka" style="background:${f.g}"></span>${esc(r.nazov)}</td><td class="s num">${textSumy(r.suma)}</td></tr>`
 }
 
-function popisModulov(moduly: RiadokZhrnutia[]): string {
+/** „Moduly 1 – 17 spolu bez DPH“; neplatiteľ DPH (kolo k10) bez „bez DPH“. */
+function popisModulov(moduly: RiadokZhrnutia[], platitelDph: boolean): string {
   const cisla = moduly.map((m) => m.cislo)
-  if (cisla.length === 1) return `Modul ${cisla[0]} spolu bez DPH`
-  return `Moduly ${Math.min(...cisla)}${NB}–${NB}${Math.max(...cisla)} spolu bez DPH`
+  const dph = platitelDph ? ' bez DPH' : ''
+  if (cisla.length === 1) return `Modul ${cisla[0]} spolu${dph}`
+  return `Moduly ${Math.min(...cisla)}${NB}–${NB}${Math.max(...cisla)} spolu${dph}`
 }
 
 function zhrnutie(p: PonukaPreKlienta): string {
@@ -240,7 +256,7 @@ function zhrnutie(p: PonukaPreKlienta): string {
       ? ''
       : `${z.moduly.map(riadokZhrnutia).join('\n')}
 ${zaokr(z.zaokruhlenieModulov)}
-<tr class="medzi"><td colspan="2">${esc(popisModulov(z.moduly))}</td><td class="s num">${textSumy(z.spoluBezRezie)}</td></tr>`
+<tr class="medzi"><td colspan="2">${esc(popisModulov(z.moduly, p.platitelDph))}</td><td class="s num">${textSumy(z.spoluBezRezie)}</td></tr>`
   const rezia =
     z.rezia.length === 0
       ? ''
@@ -250,11 +266,11 @@ ${zaokr(z.zaokruhlenieModulov)}
 <section class="zhrnutie" aria-labelledby="zhrnutie">
   <h2 class="nadpis" id="zhrnutie">Zhrnutie</h2>
   <table>
-    <thead><tr><th>#</th><th>Časť</th><th class="s">Suma bez DPH</th></tr></thead>
+    <thead><tr><th>#</th><th>Časť</th><th class="s">${p.platitelDph ? 'Suma bez DPH' : 'Suma'}</th></tr></thead>
     <tbody>${moduly}</tbody>
   </table>
   ${rezia}
-  <div class="zaver">${sucty(z.sumy, p.prenesenieDanovejPovinnosti)}</div>${textPonuky(p.texty.zaver, 'zaverecny')}
+  <div class="zaver">${sucty(z.sumy, p)}</div>${textPonuky(p.texty.zaver, 'zaverecny')}
 </section>`
 }
 
@@ -295,7 +311,7 @@ export function odhadRiadkovPolozky(r: PolozkaPreKlienta): number {
   )
 }
 
-function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boolean, zaver = ''): string {
+function modul(m: ObsahModulu, h: HlavickaPonuky, dph: Pick<PonukaPreKlienta, 'platitelDph' | 'prenesenieDanovejPovinnosti'>, prvy: boolean, zaver = ''): string {
   const f = FARBY_SKUPIN[m.skupina]
   const sekcie = m.sekcie
     .map(
@@ -334,7 +350,7 @@ function modul(m: ObsahModulu, h: HlavickaPonuky, prenesenie: boolean, prvy: boo
     ${sekcie}
   </table>
   <div class="zaver">
-  ${sucty(m.sumy, prenesenie)}
+  ${sucty(m.sumy, dph)}
   <div class="tri">
     ${poznamky}
     <section><h3>Termín</h3><p>${esc(m.termin)}</p></section>
@@ -369,7 +385,7 @@ ${zhrnutie(p)}
 ${p.moduly
   .map((m, i) =>
     // záver za súčtami: pri celej ponuke za súčtami Zhrnutia, pri ponuke jedného modulu za modulom
-    modul(m, h, p.prenesenieDanovejPovinnosti, i === 0 && p.zhrnutie === null, p.zhrnutie === null && i === p.moduly.length - 1 ? p.texty.zaver : ''),
+    modul(m, h, p, i === 0 && p.zhrnutie === null, p.zhrnutie === null && i === p.moduly.length - 1 ? p.texty.zaver : ''),
   )
   .join('\n')}
 </body>

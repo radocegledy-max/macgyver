@@ -201,6 +201,8 @@ export function popisOperacie(z: Pick<ZaznamHistorie, 'operacia' | 'entita' | 'p
   if (z.operacia === 'zakazka.uprav') {
     if (z.entita === 'zakazka_klient') return 'Upravené údaje klienta'
     if (z.pole === 'firmaId') return 'Zmenená firma, ktorá vystavuje ponuku'
+    // číslo zákazky z radu novej firmy (kolo k10)
+    if (z.pole === 'cislo') return 'Nové číslo zákazky z radu firmy'
     if (z.pole === 'stav') return 'Zmenený stav zákazky'
     if (z.pole === 'nazov') return 'Premenovaná zákazka'
   }
@@ -244,6 +246,9 @@ const POLIA_SPRAVY: Record<string, string> = {
   logo: 'Logo',
   predvolena: 'Predvolená',
   firmaId: 'Firma',
+  cislo: 'Číslo zákazky',
+  platitelDph: 'Platiteľ DPH',
+  predponaCisla: 'Predpona čísla ponuky',
   kontakt: 'Kontakt',
   email: 'E-mail',
   telefon: 'Telefón',
@@ -315,7 +320,7 @@ const CASTI_DEFINICIE: Record<string, string> = {
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
 export function popisPola(entita: string, pole: string): string {
   if (entita === 'konfigurator_definicia') return CASTI_DEFINICIE[pole.split(':')[0] as string] ?? 'Časť definície'
-  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov' && pole !== 'firmaId') return nazovPola(pole)
+  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov' && pole !== 'firmaId' && pole !== 'cislo') return nazovPola(pole)
   return POLIA_SPRAVY[pole] ?? nazovPola(pole)
 }
 
@@ -360,6 +365,7 @@ function textObrazka(o: Record<string, unknown>): string {
 
 /** Hodnota v histórii na zobrazenie („—“ = prázdna). Mena (dodávateľ) dopĺňa `mena`. */
 export function hodnotaHistorie(entita: string, pole: string | null, x: unknown, mena: Readonly<Record<string, string>> = {}): string {
+  if (pole === 'predponaCisla' && x === '') return 'bez predpony'
   if (x === null || x === undefined || x === '') return '—'
   if (pole === null) return typeof x === 'object' ? (predmetZObjektu(x) ?? 'záznam') : skrat(String(x))
   if (typeof x === 'boolean') return x ? 'áno' : 'nie'

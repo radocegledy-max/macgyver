@@ -8,6 +8,9 @@
  * - Ceny a súčty sú vzorce ako v pôvodnom Exceli (predaj = nákup × (1 + prirážka), celkom = cena × množstvo, SUM)
  *   s uloženými hodnotami z enginu; Excel ich pri otvorení prepočíta (`fullCalcOnLoad`).
  * - Hárok Zhrnutie: moduly 1–17, réžia zvlášť, sadzba DPH v jedinej bunke `Zhrnutie!H3`.
+ * - Firma zákazky nie je platiteľ DPH (kolo k10): súčtový riadok „CELKOVÁ SUMA“ (v Zhrnutí aj „SUMA SPOLU“) bez riadkov
+ *   DPH a s DPH, bez sadzby; v Zhrnutí veta „Dodávateľ nie je platiteľ DPH.“ Importér taký hárok načíta tiež (sadzbu
+ *   vezme z Nastavení).
  * - ANALYZA E1: položka „mimo súčtu“ je v hárku (sivá, s poznámkou), ale súčtové vzorce ju vynechajú – presne ako
  *   pôvodný Excel, takže import ju znova označí „mimo súčtu“ a súčty sedia so zlatými hodnotami.
  * - ANALYZA E2: chybný vzorec pôvodného Excelu sa nekopíruje; položka ide s pevnou predajnou cenou (30,80 €), ktorú
@@ -161,7 +164,7 @@ function prazdnaSekcia(nazov: string): VysledokModulu['sekcie'][number] {
   }
 }
 
-function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu): BunkySuctu {
+function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu, platitelDph: boolean): BunkySuctu {
   const { lay, r, stlpce } = stlpceHarku(modul)
   const k = lay.konfig
   const ws = wb.addWorksheet(k.harok, {
@@ -313,7 +316,7 @@ function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu): Bun
     c.font = { bold: true }
     return c
   }
-  tucne(nastav(P, sucet, 'CELKOVÁ SUMA bez DPH'))
+  tucne(nastav(P, sucet, platitelDph ? 'CELKOVÁ SUMA bez DPH' : 'CELKOVÁ SUMA'))
   for (const [stlpec, suma] of [
     [NC, v.naklad.presne],
     [PC, v.predaj.presne],
@@ -328,16 +331,19 @@ function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu): Bun
   tucne(nastav(lay.zisk, sucet, vzorec(`${PC}${sucet}-${NC}${sucet}`, v.zisk.presne), PENIAZE))
   tucne(nastav(lay.prirazka, sucet, vzorec(`IF(${NC}${sucet}=0,"",${lay.zisk}${sucet}/${NC}${sucet})`, v.prirazka), PERCENTA))
   const sadzba = d(v.dph.sadzba)
-  for (const [stlpecSumy, stlpecPopisu, suma] of [
-    [NC, NM, v.naklad.presne],
-    [PC, PM, v.predaj.presne],
-  ] as const) {
-    tucne(nastav(stlpecPopisu, sucet + 1, ' DPH'))
-    tucne(nastav(stlpecSumy, sucet + 1, vzorec(`${stlpecSumy}${sucet}*${BUNKA_SADZBY}`, cislo(d(suma).times(sadzba))), PENIAZE))
-    tucne(nastav(stlpecSumy, sucet + 2, vzorec(`SUM(${stlpecSumy}${sucet}:${stlpecSumy}${sucet + 1})`, cislo(d(suma).times(sadzba.plus(1)))), PENIAZE))
+  // neplatiteľ DPH: jediný súčet „CELKOVÁ SUMA“ (texty pod tabuľkou ostávajú na rovnakom mieste)
+  if (platitelDph) {
+    for (const [stlpecSumy, stlpecPopisu, suma] of [
+      [NC, NM, v.naklad.presne],
+      [PC, PM, v.predaj.presne],
+    ] as const) {
+      tucne(nastav(stlpecPopisu, sucet + 1, ' DPH'))
+      tucne(nastav(stlpecSumy, sucet + 1, vzorec(`${stlpecSumy}${sucet}*${BUNKA_SADZBY}`, cislo(d(suma).times(sadzba))), PENIAZE))
+      tucne(nastav(stlpecSumy, sucet + 2, vzorec(`SUM(${stlpecSumy}${sucet}:${stlpecSumy}${sucet + 1})`, cislo(d(suma).times(sadzba.plus(1)))), PENIAZE))
+    }
+    tucne(nastav(P, sucet + 2, 'CELKOVÁ SUMA s DPH'))
   }
-  tucne(nastav(P, sucet + 2, 'CELKOVÁ SUMA s DPH'))
-  for (const x of [sucet, sucet + 2]) ws.getRow(x).height = 24
+  for (const x of platitelDph ? [sucet, sucet + 2] : [sucet]) ws.getRow(x).height = 24
 
   // texty pod tabuľkou (importér: nadpis + riadky; medzera najviac jeden prázdny riadok)
   let t = sucet + 4
@@ -356,7 +362,6 @@ function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu): Bun
 
 function harokZhrnutia(
   wb: ExcelJS.Workbook,
-  rozpocet: Rozpocet,
   vysledok: VysledokZakazky,
   moduly: { modul: Modul; bunky: BunkySuctu }[],
 ) {
@@ -392,11 +397,16 @@ function harokZhrnutia(
     }
   }
   hlavicka(3)
-  tucne(nastav('G3', 'Sadzba DPH'))
-  const h3 = nastav('H3', Number(vysledok.sadzbaDph), SADZBA)
-  h3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1CF' } }
-  h3.note = 'Jediná sadzba DPH zošita – na ňu odkazujú riadky DPH všetkých hárkov.'
-  if (rozpocet.prenesenieDanovejPovinnosti) {
+  const platitel = vysledok.platitelDph
+  if (platitel) {
+    tucne(nastav('G3', 'Sadzba DPH'))
+    const h3 = nastav('H3', Number(vysledok.sadzbaDph), SADZBA)
+    h3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1CF' } }
+    h3.note = 'Jediná sadzba DPH zošita – na ňu odkazujú riadky DPH všetkých hárkov.'
+  } else {
+    nastav('G3', 'Dodávateľ nie je platiteľ DPH.').font = { italic: true }
+  }
+  if (vysledok.prenesenieDanovejPovinnosti) {
     nastav('G4', 'Prenesenie daňovej povinnosti (§ 69 ods. 12 písm. j) zákona č. 222/2004 Z. z.) – DPH 0 %').font = { italic: true }
   }
 
@@ -423,18 +433,20 @@ function harokZhrnutia(
   const posledny = r - 1
   const sucetBezRezie = r
   const sumaBR = (s: string) => (bezRezie.length > 0 ? `SUM(${s}${prvy}:${s}${posledny})` : '0')
-  tucne(nastav(`B${sucetBezRezie}`, 'SUMA SPOLU bez DPH'))
+  tucne(nastav(`B${sucetBezRezie}`, platitel ? 'SUMA SPOLU bez DPH' : 'SUMA SPOLU'))
   tucne(nastav(`C${sucetBezRezie}`, vzorec(sumaBR('C'), vysledok.bezRezie.predaj.presne), PENIAZE))
   tucne(nastav(`D${sucetBezRezie}`, vzorec(sumaBR('D'), vysledok.bezRezie.naklad.presne), PENIAZE))
   tucne(nastav(`E${sucetBezRezie}`, vzorec(sumaBR('E'), vysledok.bezRezie.zisk.presne), PENIAZE))
-  nastav(`B${sucetBezRezie + 1}`, 'DPH')
-  nastav(`C${sucetBezRezie + 1}`, vzorec(`C${sucetBezRezie}*${BUNKA_SADZBY}`, cislo(d(vysledok.bezRezie.predaj.presne).times(sadzba))), PENIAZE)
-  nastav(`B${sucetBezRezie + 2}`, 'SUMA SPOLU s DPH')
-  nastav(
-    `C${sucetBezRezie + 2}`,
-    vzorec(`SUM(C${sucetBezRezie}:C${sucetBezRezie + 1})`, cislo(d(vysledok.bezRezie.predaj.presne).times(sadzba.plus(1)))),
-    PENIAZE,
-  )
+  if (platitel) {
+    nastav(`B${sucetBezRezie + 1}`, 'DPH')
+    nastav(`C${sucetBezRezie + 1}`, vzorec(`C${sucetBezRezie}*${BUNKA_SADZBY}`, cislo(d(vysledok.bezRezie.predaj.presne).times(sadzba))), PENIAZE)
+    nastav(`B${sucetBezRezie + 2}`, 'SUMA SPOLU s DPH')
+    nastav(
+      `C${sucetBezRezie + 2}`,
+      vzorec(`SUM(C${sucetBezRezie}:C${sucetBezRezie + 1})`, cislo(d(vysledok.bezRezie.predaj.presne).times(sadzba.plus(1)))),
+      PENIAZE,
+    )
+  }
 
   // réžia zvlášť
   r = sucetBezRezie + 4
@@ -443,14 +455,16 @@ function harokZhrnutia(
   for (const x of rezia) riadokModulu(r++, x.modul, x.bunky)
   const sumaRezie = (s: string) => (rezia.length > 0 ? `+SUM(${s}${prvaRezia}:${s}${r - 1})` : '')
   const celok = r + 1
-  tucne(nastav(`B${celok}`, 'CELKOVÁ SUMA bez DPH'))
+  tucne(nastav(`B${celok}`, platitel ? 'CELKOVÁ SUMA bez DPH' : 'CELKOVÁ SUMA'))
   tucne(nastav(`C${celok}`, vzorec(`C${sucetBezRezie}${sumaRezie('C')}`, vysledok.predaj.presne), PENIAZE))
   tucne(nastav(`D${celok}`, vzorec(`D${sucetBezRezie}${sumaRezie('D')}`, vysledok.naklad.presne), PENIAZE))
   tucne(nastav(`E${celok}`, vzorec(`C${celok}-D${celok}`, vysledok.zisk.presne), PENIAZE))
-  nastav(`B${celok + 1}`, 'DPH')
-  nastav(`C${celok + 1}`, vzorec(`C${celok}*${BUNKA_SADZBY}`, cislo(d(vysledok.dph.sDphPresne).minus(d(vysledok.predaj.presne)))), PENIAZE)
-  tucne(nastav(`B${celok + 2}`, 'CELKOVÁ SUMA s DPH'))
-  tucne(nastav(`C${celok + 2}`, vzorec(`SUM(C${celok}:C${celok + 1})`, vysledok.dph.sDphPresne), PENIAZE))
+  if (platitel) {
+    nastav(`B${celok + 1}`, 'DPH')
+    nastav(`C${celok + 1}`, vzorec(`C${celok}*${BUNKA_SADZBY}`, cislo(d(vysledok.dph.sDphPresne).minus(d(vysledok.predaj.presne)))), PENIAZE)
+    tucne(nastav(`B${celok + 2}`, 'CELKOVÁ SUMA s DPH'))
+    tucne(nastav(`C${celok + 2}`, vzorec(`SUM(C${celok}:C${celok + 1})`, vysledok.dph.sDphPresne), PENIAZE))
+  }
   nastav('E1', vzorec(`IF(D${celok}=0,"",E${celok}/D${celok})`, vysledok.prirazka), PERCENTA)
   nastav('D1', 'Prirážka').font = { size: 9, color: { argb: FARBA_HLAVICKY } }
 }
@@ -474,8 +488,8 @@ export async function vytvorXlsx(rozpocet: Rozpocet, moznosti: MoznostiXlsx = {}
   const moduly = [...rozpocet.moduly]
     .sort((a, b) => a.poradie - b.poradie)
     .filter((m) => !moznosti.moduly || moznosti.moduly.includes(m.kod))
-  const hotove = moduly.map((m) => ({ modul: m, bunky: harokModulu(wb, m, vysledok.moduly[m.kod] as VysledokModulu) }))
-  harokZhrnutia(wb, rozpocet, vysledok, hotove)
+  const hotove = moduly.map((m) => ({ modul: m, bunky: harokModulu(wb, m, vysledok.moduly[m.kod] as VysledokModulu, vysledok.platitelDph) }))
+  harokZhrnutia(wb, vysledok, hotove)
   const data = await wb.xlsx.writeBuffer()
   return Buffer.from(data as ArrayBuffer)
 }

@@ -74,6 +74,9 @@ export function textDovodu(d: DovodPreskocenia): string {
   }
 }
 
+/** Začiatok vety o zapnutých konfigurátoroch (hláška na kroku 1 ju vynechá – výber je tam vidieť). */
+export const ZAPNUTE = 'Zapnuté: '
+
 export type VetyVysledku = {
   /** hlavná veta („Pridaných 14 položiek v 3 konfigurátoroch, +4 280,00 €.“) */
   hlavna: string
@@ -91,27 +94,29 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   const pocet = v.pridane.reduce((n, x) => n + x.pocet, 0)
   const vyskyty = v.vyskyty.reduce((n, x) => n + x.pocet, 0)
   const suma = rozdielPredaja !== null && !d(rozdielPredaja).isZero() ? `, ${d(rozdielPredaja).isNeg() ? '−' : '+'}${eur(d(rozdielPredaja).abs().toString())}` : ''
+  const moduly = [...new Set([...v.pridane.map((x) => x.modul), ...v.vyskyty.map((x) => x.modul)])]
+  const kde = moduly.length === 1 ? `do ${nazov(moduly[0] as string)}` : `v ${moduly.length}${NB}konfigurátoroch`
+  const prace = plural(vyskyty, 'práca', 'práce', 'prác')
   let hlavna: string
   if (pocet > 0) {
-    const kde = v.pridane.length === 1 ? `do ${nazov((v.pridane[0] as { modul: string }).modul)}` : `v ${v.pridane.length}${NB}konfigurátoroch`
-    hlavna = `${pridanych(pocet)} ${plural(pocet, 'položka', 'položky', 'položiek')} ${kde}${suma}.`
+    hlavna = `${pridanych(pocet)} ${plural(pocet, 'položka', 'položky', 'položiek')}${vyskyty > 0 ? ` a ${prace}` : ''} ${kde}${suma}.`
   } else if (vyskyty > 0) {
-    hlavna = `${vyskyty === 1 ? 'Zvolená' : vyskyty <= 4 ? 'Zvolené' : 'Zvolených'} ${plural(vyskyty, 'práca', 'práce', 'prác')} v ${zoznam(v.vyskyty.map((x) => nazov(x.modul)))}${suma}.`
+    hlavna = `${vyskyty === 1 ? 'Zvolená' : vyskyty <= 4 ? 'Zvolené' : 'Zvolených'} ${prace} ${kde}${suma}.`
   } else if (v.operacie.length > 0) {
     hlavna = suma ? `Hotovo${suma}.` : 'Hotovo.'
   } else {
     hlavna = 'Skript nič nepridal – všetko už v zákazke je.'
   }
+  // poradie podľa dôležitosti: čo sa zmenilo inak než pridaním, čo treba doplniť, nakoniec zapnuté konfigurátory
   const dalsie: string[] = []
-  if (pocet > 0 && vyskyty > 0) dalsie.push(`Zvolené práce v ${zoznam(v.vyskyty.map((x) => nazov(x.modul)))}: ${vyskyty}.`)
-  if (v.zapnute.length > 0) dalsie.push(`Zapnuté: ${zoznam(v.zapnute.map(nazov))}.`)
   for (const p of v.prirazky) dalsie.push(`Prirážka ${nazov(p.modul)}: ${percenta(p.pred)} → ${percenta(p.po)}.`)
   for (const t of v.texty) dalsie.push(`Texty ${nazov(t.modul)}: ${zoznam(t.polia.map((x) => POLIA_TEXTOV[x]))}.`)
   for (const c of v.cakajuNaVymery) {
     dalsie.push(`Doplňte výmeru „${c.nazov}“ – ${plural(c.polozky, 'položka na ňu čaká', 'položky na ňu čakajú', 'položiek na ňu čaká')}.`)
   }
   if (v.bezMnozstva > 0) dalsie.push(`${plural(v.bezMnozstva, 'položka je', 'položky sú', 'položiek je')} bez množstva – doplňte ho v konfigurátore.`)
-  if (v.bezMiestnosti) dalsie.push('Zákazka zatiaľ nemá miestnosti – práce dostanú množstvo, keď ich doplníte vo Výmerach.')
+  if (v.bezMiestnosti) dalsie.push('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+  if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
   const preskocene = v.preskocene.map((p) => `${p.nazov} – ${textDovodu(p.dovod)}`)
   return { hlavna, dalsie, preskocene }
 }

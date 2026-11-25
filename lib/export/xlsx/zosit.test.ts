@@ -96,6 +96,28 @@ describe('interný XLSX export', () => {
     }
   })
 
+  it('neplatiteľ DPH (kolo k10): jediný súčet „CELKOVÁ SUMA“ bez DPH a sadzby; importér ho načíta späť na rovnaké položky', async () => {
+    const v = vypocitajZakazku(VZOR, { platitelDph: false })
+    const data = await vytvorXlsx(VZOR, { vysledok: v })
+    const zosit = await nacitajZositExcel(data)
+    const zhrnutie = harok(zosit, 'Zhrnutie')
+    const texty: string[] = []
+    for (let r = 1; r <= zhrnutie.maxRiadok; r++) for (const s of 'BG') texty.push(String(zhrnutie.bunka(s, r).hodnota ?? ''))
+    expect(texty).toContain('CELKOVÁ SUMA')
+    expect(texty).toContain('SUMA SPOLU')
+    expect(texty).toContain('Dodávateľ nie je platiteľ DPH.')
+    expect(texty.filter((x) => /DPH/.test(x) && x !== 'Dodávateľ nie je platiteľ DPH.')).toEqual([])
+    const stavba = harok(zosit, 'Stavba')
+    const vStavbe: string[] = []
+    for (let r = 1; r <= stavba.maxRiadok; r++) vStavbe.push(String(stavba.bunka('B', r).hodnota ?? ''))
+    expect(vStavbe).toContain('CELKOVÁ SUMA')
+    expect(vStavbe.some((x) => /DPH/.test(x))).toBe(false)
+    const spat = await importujExcel(data)
+    // sadzba DPH v hárku nie je (neplatiteľ) – importér vezme predvolenú; položky a texty sú rovnaké
+    expect({ ...porovnatelny(spat.rozpocet), sadzbaDph: null }).toEqual({ ...porovnatelny(VZOR), sadzbaDph: null })
+    expect(vypocitajZakazku(spat.rozpocet).predaj.zaokruhlene).toBe('66131.21')
+  })
+
   it('hárok Stavba má rovnaké stĺpce a sekcie ako pôvodný hárok', async () => {
     const povodny = await nacitajZositExcel(citajSubor('docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx'))
     const novy = await nacitajZositExcel(await export1)

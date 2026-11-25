@@ -96,8 +96,9 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     expect(a.verzieRiadkov[`sekcia:${p?.sekciaId}`]).toBe(1)
     expect(await nacitajShell()).toEqual({
       zakazka: { nazov: 'VZOR – s klimatizáciami', verzia: 1 },
-      sumy: { bezDph: '66131.21', sDph: '81341.39', zisk: '10659.20' },
+      sumy: { bezDph: '66131.21', sDph: '81341.39', zisk: '10659.20', platitelDph: true },
     })
+    expect(a.platitelDph).toBe(true)
     // každé volanie vráti vlastnú kópiu
     const b = await nacitajAktivnyRozpocet()
     expect(b.rozpocet).not.toBe(a.rozpocet)

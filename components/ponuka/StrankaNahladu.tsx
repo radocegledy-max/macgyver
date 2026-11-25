@@ -79,6 +79,8 @@ export type FirmaNahladu = {
   firmaId: string
   zakazkaId: string
   verziaRiadku: number
+  /** číslo otvorenej verzie (nové číslo ponuky po zmene firmy) */
+  cisloVerzie: number
   /** Admin, Rozpočtár */
   menit: boolean
   /** odoslaná verzia – firma zo snímky (z načítaného náhľadu), bez výberu */
@@ -116,6 +118,7 @@ export function StrankaNahladu({ firma }: { firma: FirmaNahladu }) {
           vystavila={firma.uzamknuta ? vystavila : null}
           zakazkaId={firma.zakazkaId}
           verziaRiadku={firma.verziaRiadku}
+          cisloVerzie={firma.cisloVerzie}
           menit={firma.menit}
           onHlasenie={setHlasenie}
           onZmena={() => {

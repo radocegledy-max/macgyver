@@ -10,6 +10,8 @@ const AKCIA = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm
 
 type Stav = { druh: 'vracia' | 'vratene' | 'chyba'; text: string }
 
+const TEXTY_PLANU = { zalozene: 'Zákazka je založená podľa plánu.', akcia: 'Späť', vratene: 'Plán je vrátený – zákazka je prázdna.', nevratene: 'Plán sa nepodarilo vrátiť' }
+
 /**
  * Nenápadná hláška na kroku 1 hneď po založení zákazky zo sprievodcu: „Zákazka je založená podľa plánu“ so „Späť“,
  * ktoré plán jedným krokom vráti (`obchod.vykonaj(inverzne)` – jedna dávka; nová zákazka ostane prázdna, aktívna)
@@ -32,19 +34,23 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
   }, [nasa, stav, zmeny])
 
   const viditelna = (nasa && upravy) || stav !== null
+  // texty pre zákazku so skriptom; inak plán sprievodcu
+  const [texty, setTexty] = useState(TEXTY_PLANU)
+  const zVratenia = nasa ? (vratenie.texty ?? TEXTY_PLANU) : null
+  if (zVratenia && zVratenia !== texty) setTexty(zVratenia)
 
   async function spat() {
     if (!vratenie) return
     const v = obchod.vykonaj(vratenie.inverzne)
     zrusVratenie()
     if (!v.ok) {
-      setStav({ druh: 'chyba', text: `Plán sa nepodarilo vrátiť: ${v.chyba}` })
+      setStav({ druh: 'chyba', text: `${texty.nevratene}: ${v.chyba}` })
       return
     }
-    setStav({ druh: 'vracia', text: 'Vraciam plán…' })
+    setStav({ druh: 'vracia', text: 'Vraciam…' })
     await obchod.cakajNaUlozenie()
     const u = obchod.stav().ukladanie
-    setStav(u.stav === 'ulozene' ? { druh: 'vratene', text: 'Plán je vrátený – zákazka je prázdna.' } : { druh: 'chyba', text: u.sprava })
+    setStav(u.stav === 'ulozene' ? { druh: 'vratene', text: texty.vratene } : { druh: 'chyba', text: u.sprava })
   }
 
   function zavriet() {
@@ -52,7 +58,7 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
     setStav(null)
   }
 
-  const text = stav?.text ?? 'Zákazka je založená podľa plánu.'
+  const text = stav?.text ?? texty.zalozene
   return (
     <div role="status" data-rz="hlaska-planu" data-stav={stav?.druh ?? (viditelna ? 'zalozene' : undefined)}>
       {viditelna && (
@@ -67,7 +73,7 @@ export function HlaskaPlanu({ verziaId }: { verziaId: string }) {
             {nasa && stav === null && (
               <button type="button" onClick={spat} className={AKCIA}>
                 <Icon name="vratit" />
-                Späť
+                {texty.akcia}
               </button>
             )}
             {stav?.druh !== 'vracia' && (

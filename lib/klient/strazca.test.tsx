@@ -53,7 +53,7 @@ type ZakazaneKluce =
   | `${string}interna${string}`
 
 const POVOLENE_KLUCE = new Set([
-  ...['hlavicka', 'prenesenieDanovejPovinnosti', 'zhrnutie', 'moduly', 'firma', 'nazov', 'adresa', 'ico', 'dic', 'icDph', 'logo', 'typ', 'base64'],
+  ...['hlavicka', 'platitelDph', 'prenesenieDanovejPovinnosti', 'zhrnutie', 'moduly', 'firma', 'nazov', 'adresa', 'ico', 'dic', 'icDph', 'logo', 'typ', 'base64'],
   ...['klient', 'odberatel', 'cisloPonuky', 'datum', 'platnostDo', 'zakazka', 'verzia', 'spoluBezRezie', 'zaokruhlenieModulov', 'rezia'],
   ...['zaokruhlenieCelku', 'sumy', 'zaklad', 'sadzbaDph', 'dph', 'sDph', 'cislo', 'kod', 'skupina', 'suma', 'sekcie', 'spolu'],
   ...['polozky', 'predmet', 'mnozstvo', 'mj', 'cenaMj', 'vykres', 'poznamka', 'poznamky', 'termin', 'splatky', 'podiel', 'udalost'],
