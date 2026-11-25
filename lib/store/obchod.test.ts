@@ -566,6 +566,36 @@ describe('snímka stavu, prihlásenie a lenivý výpočet', () => {
     expect(prijate[0]?.id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
+  it('platiteľ DPH (kolo k10): z možností do enginu, zmena prepočíta súčty v tom istom obchode – história a návrhy ostanú', () => {
+    const prepocitane: string[] = []
+    const o = obchod(VZOR, simulovanyServer(VZOR).ulozit, { vypocitaj: vytvorVypocet(null, (kod) => prepocitane.push(kod)), platitelDph: false })
+    expect(o.stav().vysledok).toEqual(vypocitajZakazku(VZOR, { platitelDph: false }))
+    expect([o.stav().vysledok.platitelDph, o.stav().vysledok.dph.sDph]).toEqual([false, '66131.21'])
+    ok(o.vykonaj(zapisBunku(VZOR, 'dvere', 'mk:m', '30')))
+    const prva = VZOR.moduly.find((m) => m.kod === S)?.polozky[0]?.id as string
+    ok(o.pridajNavrh({ id: 'n', zdroj: 'ai', nazov: 'Cieľ', operacie: mnozstvo(o, prva, '9') }))
+    let pocet = 0
+    o.prihlas(() => pocet++)
+    // rovnaká hodnota nič nezmení (ani poslucháčov nezavolá)
+    o.nastavPlatitelaDph(false)
+    expect(pocet).toBe(0)
+    const pred = o.stav()
+    prepocitane.length = 0
+    o.nastavPlatitelaDph(true)
+    expect(pocet).toBe(1)
+    expect(o.stav()).not.toBe(pred)
+    expect(o.stav().rozpocet).toBe(pred.rozpocet)
+    expect(o.stav().historia).toEqual({ spat: 1, znova: 0 })
+    expect(o.stav().vysledok).toEqual(vypocitajZakazku(o.stav().rozpocet))
+    // sadzba sa zmenila → prepočítajú sa všetky moduly (podpis obsahuje sadzbu)
+    expect(new Set(prepocitane).size).toBe(18)
+    expect(o.stav().navrhy[0]?.rozdiel?.zakazka.sDph.pred).toBe(o.stav().vysledok.dph.sDph)
+    // späť na neplatiteľa: zapamätaný výsledok pre rozpočet sa neprevezme so starým platiteľom
+    o.nastavPlatitelaDph(false)
+    expect(o.stav().vysledok.dph.dph).toBe('0.00')
+    expect(o.stav().navrhy[0]?.rozdiel?.zakazka.sDph.pred).toBe(o.stav().vysledok.dph.zaklad)
+  })
+
   it('výmera bez hodnoty a väzba na neexistujúcu výmeru: podpis modulu zachytí zmenu', () => {
     const prepocitane: string[] = []
     const vypocitaj = vytvorVypocet(null, (kod) => prepocitane.push(kod))

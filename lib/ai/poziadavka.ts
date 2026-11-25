@@ -49,6 +49,7 @@ export async function kontextAktivnejZakazky(moznosti: {
     rozpocet: aktivny.rozpocet,
     citlive: await citliveUdajeZakazky(db(), aktivny.zakazka.id),
     minimalnaPrirazka: await minimalnaPrirazka(),
+    platitelDph: aktivny.platitelDph,
     udalost: moznosti.udalost,
     signal: moznosti.signal,
   }

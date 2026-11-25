@@ -19,6 +19,10 @@ describe('DPH (ANALYZA R4)', () => {
     expect(vypocitajDph(new Decimal('100.005'), '0').sDph).toBe('100.01')
     expect(efektivnaSadzba('0.23', true)).toBe('0')
     expect(efektivnaSadzba('0.230', false)).toBe('0.23')
+    // neplatiteľ DPH (kolo k10): 0 bez ohľadu na sadzbu a prenesenie
+    expect(efektivnaSadzba('0.23', false, false)).toBe('0')
+    expect(efektivnaSadzba('0.23', true, false)).toBe('0')
+    expect(efektivnaSadzba('0.23', false, true)).toBe('0.23')
   })
 })
 

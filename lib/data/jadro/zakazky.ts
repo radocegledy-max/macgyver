@@ -589,7 +589,9 @@ export type ZmenyZakazky = {
 /**
  * Úprava údajov zákazky a klienta. S `ocakavanaVerzia` (verzia riadku zákazky, ktorú používateľ videl) kontroluje
  * súbežnú úpravu. Audit: zmeny polí zákazky so starou a novou hodnotou (firma ako id a názov), pri klientovi iba názov
- * poľa. Zmena IČ DPH klienta zruší uložený výsledok VIES, ak neprišiel výsledok pre nové číslo.
+ * poľa. Zmena IČ DPH klienta zruší uložený výsledok VIES, ak neprišiel výsledok pre nové číslo. Zmena firmy dá zákazke
+ * číslo z radu novej firmy (trigger `pridel_cislo`, kolo k10 – pri návrate k firme to isté číslo ako predtým); nové
+ * číslo ide do auditu ako pole `cislo`.
  */
 export async function upravZakazkuDb(
   tx: DbAleboTransakcia,
@@ -627,6 +629,8 @@ export async function upravZakazkuDb(
   if (Object.keys(nove).length > 0) {
     const [u] = await tx.update(zakazka).set({ ...nove, zmenilId: ktoId }).where(eq(zakazka.id, zakazkaId)).returning()
     upravena = u as ZakazkaRiadok
+    // číslo zákazky z radu novej firmy (trigger) – do Histórie zmien
+    if (upravena.cislo !== z.cislo) zaznamy.push({ ...zaznam(k, 'zakazka', zakazkaId, upravena.cislo, 'cislo'), staraHodnota: z.cislo })
   }
 
   const [povodnyKlient] = await tx.select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, zakazkaId))

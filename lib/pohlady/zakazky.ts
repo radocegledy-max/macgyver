@@ -330,7 +330,7 @@ export type RiadokPorovnaniaSum = { popis: string; stara: Cislo; nova: Cislo; ro
 
 export type PohladPorovnania = {
   bezZmien: boolean
-  /** súčty zákazky: bez DPH, DPH, s DPH, zisk */
+  /** súčty zákazky: bez DPH, DPH, s DPH, zisk (obe verzie neplatiteľa DPH: Spolu, zisk) */
   sucty: RiadokPorovnaniaSum[]
   /** iba zmenené moduly */
   moduly: {
@@ -372,14 +372,18 @@ const predajRiadku = (stara: Cislo | null, nova: Cislo | null) =>
 
 /** Porovnanie dvoch verzií (`porovnajRozpocty`) → texty na zobrazenie v štýle tabuľky modulov Zhrnutia. */
 export function pohladPorovnania(p: PorovnanieVerzii): PohladPorovnania {
+  // obe verzie bez DPH (firma nie je platiteľ – kolo k10): jedna suma „Spolu“, nie tri rovnaké čísla
+  const bezDph = !p.zakazka.platitelDph.stara && !p.zakazka.platitelDph.nova
   return {
     bezZmien: p.bezZmien,
-    sucty: [
-      zmenaSumy('Spolu bez DPH', p.zakazka.bezDph),
-      zmenaSumy('DPH', p.zakazka.dph),
-      zmenaSumy('Spolu s DPH', p.zakazka.sDph),
-      zmenaSumy('Zisk', p.zakazka.zisk),
-    ],
+    sucty: bezDph
+      ? [zmenaSumy('Spolu', p.zakazka.bezDph), zmenaSumy('Zisk', p.zakazka.zisk)]
+      : [
+          zmenaSumy('Spolu bez DPH', p.zakazka.bezDph),
+          zmenaSumy('DPH', p.zakazka.dph),
+          zmenaSumy('Spolu s DPH', p.zakazka.sDph),
+          zmenaSumy('Zisk', p.zakazka.zisk),
+        ],
     moduly: p.moduly
       .filter((m) => !d(m.predaj.rozdiel).isZero() || !d(m.naklad.rozdiel).isZero() || m.zmeny.length > 0 || m.pridane + m.odobrate + m.zmenene > 0)
       .map((m) => ({

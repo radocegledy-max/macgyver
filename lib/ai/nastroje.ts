@@ -98,8 +98,10 @@ function suctyModulu(r: Rozpocet, kod: string) {
   return v ? { naklad: v.naklad.zaokruhlene, predaj: v.predaj.zaokruhlene, zisk: v.zisk.zaokruhlene, prirazka: v.prirazka, bezCeny: v.bezCeny } : null
 }
 
-function suctyZakazky(r: Rozpocet) {
-  const v = vypocitajZakazku(r)
+/** Súčty zákazky pre model; firma, ktorá nie je platiteľ DPH (kolo k10), má jednu konečnú sumu „spolu“. */
+function suctyZakazky(r: Rozpocet, platitelDph: boolean) {
+  const v = vypocitajZakazku(r, { platitelDph })
+  if (!platitelDph) return { spolu: v.dph.zaklad, zisk: v.zisk.zaokruhlene, zapnutychModulov: v.pocetZapnutych }
   return { bezDph: v.dph.zaklad, sDph: v.dph.sDph, zisk: v.zisk.zaokruhlene, zapnutychModulov: v.pocetZapnutych }
 }
 
@@ -129,7 +131,8 @@ const citajZakazku = nastroj({
   schema: z.strictObject({ modul: kodModulu.optional().describe('Modul, ktorého položky treba vidieť; vynechané = iba prehľad zákazky.') }),
   stav: 'Čítam zákazku…',
   async spusti({ modul: kod }, k) {
-    return { zakazka: kontextZakazky(k.pracovny), ...(kod ? { modul: kontextModulu(k.pracovny, kod) } : {}) }
+    const vysledok = vypocitajZakazku(k.pracovny, { platitelDph: k.platitelDph })
+    return { zakazka: kontextZakazky(k.pracovny, vysledok), ...(kod ? { modul: kontextModulu(k.pracovny, kod, vysledok) } : {}) }
   },
 })
 
@@ -245,14 +248,14 @@ const navrhniModuly = nastroj({
   }),
   stav: 'Vyberám konfigurátory…',
   async spusti({ moduly }, k) {
-    const pred = suctyZakazky(k.pracovny)
+    const pred = suctyZakazky(k.pracovny, k.platitelDph)
     const ops = moduly.flatMap((m) => {
       modul(k.pracovny, m.kod)
       k.plan?.dovodyModulov.set(m.kod, m.dovod)
       return upravModul(k.pracovny, m.kod, { zapnuty: m.zapnuty })
     })
     pouzi(k, ops)
-    return { zmenene: ops.length, zakazka: { pred, po: suctyZakazky(k.pracovny) } }
+    return { zmenene: ops.length, zakazka: { pred, po: suctyZakazky(k.pracovny, k.platitelDph) } }
   },
 })
 
@@ -295,7 +298,7 @@ const navrhniVymery = nastroj({
       throw new ChybaNastroja(`Odvodená výmera ${zaporne.map((v) => v.kod).join(', ')} by bola záporná – uprav odhad (napr. malba_zelena ≤ steny + stropy).`)
     }
     pouzi(k, ops)
-    return { vymery: k.pracovny.vymery.map((v) => ({ kod: v.kod, hodnota: vys.vymery.hodnoty[v.kod] ?? null, odvodena: v.vyraz !== null })), zakazka: suctyZakazky(k.pracovny) }
+    return { vymery: k.pracovny.vymery.map((v) => ({ kod: v.kod, hodnota: vys.vymery.hodnoty[v.kod] ?? null, odvodena: v.vyraz !== null })), zakazka: suctyZakazky(k.pracovny, k.platitelDph) }
   },
 })
 
@@ -495,7 +498,7 @@ const prepocitajScenar = nastroj({
     const po = vypocitajZakazku(r)
     const zmeneneModuly = po.poradieModulov.filter((kod) => moduly.has(kod) || pred.moduly[kod]?.predaj.presne !== po.moduly[kod]?.predaj.presne)
     return {
-      zakazka: { pred: suctyZakazky(k.pracovny), po: suctyZakazky(r) },
+      zakazka: { pred: suctyZakazky(k.pracovny, k.platitelDph), po: suctyZakazky(r, k.platitelDph) },
       moduly: zmeneneModuly.map((kod) => ({ kod, predajPred: pred.moduly[kod]?.predaj.zaokruhlene, predajPo: po.moduly[kod]?.predaj.zaokruhlene })),
     }
   },

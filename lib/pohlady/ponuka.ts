@@ -101,6 +101,11 @@ export type Brzda = {
 }
 
 export type SuctyPonuky = {
+  /**
+   * firma zákazky je platiteľ DPH (kolo k10; odoslaná verzia podľa snímky); false = jedna suma „Spolu“ (= `bezDph`),
+   * namiesto DPH a „Zmeniť“ veta „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“
+   */
+  platitelDph: boolean
   bezDph: Cislo
   dph: Cislo
   sDph: Cislo
@@ -193,6 +198,7 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
     vPonuke: neprazdne.filter((r) => r.vPonuke),
     vypnute: neprazdne.filter((r) => !r.vPonuke),
     sucty: {
+      platitelDph: v.platitelDph,
       bezDph: v.dph.zaklad,
       dph: v.dph.dph,
       sDph: v.dph.sDph,
@@ -239,10 +245,14 @@ export function popisRiadku(r: Pick<RiadokObsahu, 'pocetPoloziek' | 'mimoSuctu'>
   return r.mimoSuctu > 0 ? `${pocet} · ${r.mimoSuctu}${NB}mimo súčtu` : pocet
 }
 
-/** Riadok súčtu modulov v zhrnutí náhľadu (ako PDF): „Moduly 1 – 17 spolu bez DPH“, „Modul 3 spolu bez DPH“. */
-export function popisModulovPonuky(cisla: readonly number[]): string {
-  if (cisla.length === 1) return `Modul ${cisla[0]} spolu bez DPH`
-  return `Moduly ${Math.min(...cisla)} – ${Math.max(...cisla)} spolu bez DPH`
+/**
+ * Riadok súčtu modulov v zhrnutí náhľadu (ako PDF): „Moduly 1 – 17 spolu bez DPH“, „Modul 3 spolu bez DPH“; firma,
+ * ktorá nie je platiteľ DPH (kolo k10), bez „bez DPH“ – „Moduly 1 – 17 spolu“.
+ */
+export function popisModulovPonuky(cisla: readonly number[], platitelDph = true): string {
+  const dph = platitelDph ? ' bez DPH' : ''
+  if (cisla.length === 1) return `Modul ${cisla[0]} spolu${dph}`
+  return `Moduly ${Math.min(...cisla)} – ${Math.max(...cisla)} spolu${dph}`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -307,6 +317,11 @@ export function nalezyHlavicky(c: ChybaHlavicky, prenesenie = false): NalezHlavi
 // ---------------------------------------------------------------------------------------------------------------
 // DPH zákazky (R21) – pole sadzby v % a prepínač prenesenia → operácia `rozpocet.uprav` (doteraz na Zhrnutí)
 // ---------------------------------------------------------------------------------------------------------------
+
+/** Veta pri súčtoch Ponuky, keď firma zákazky nie je platiteľ DPH (namiesto DPH a „Zmeniť“): „ABC s. r. o. nie je …“. */
+export function vetaNeplatitela(nazovFirmy: string): string {
+  return `${nazovFirmy} nie je platiteľ DPH – ponuka je bez DPH.`
+}
 
 /** Text poznámky pri prenesení daňovej povinnosti (R21). */
 export const POZNAMKA_PRENESENIA = `Prenesenie daňovej povinnosti podľa §${NB}69 ods.${NB}12 písm.${NB}j) zákona č.${NB}222/2004 Z.${NB}z. o${NB}DPH – daň odvedie odberateľ.`

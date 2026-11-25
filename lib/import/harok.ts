@@ -2,7 +2,8 @@
  * Rozbor jedného hárku modulu → `Modul` + problémy (docs/analyza/excel.md kap. 2, 6 a 7).
  *
  * Všeobecné pravidlá (nie čísla riadkov):
- * - súčtový riadok = „CELKOVÁ SUMA bez DPH“ v stĺpci B, texty pod tabuľkou začínajú za „CELKOVÁ SUMA s DPH“;
+ * - súčtový riadok = „CELKOVÁ SUMA bez DPH“ v stĺpci B (interný export firmy, ktorá nie je platiteľ DPH: „CELKOVÁ
+ *   SUMA“), texty pod tabuľkou začínajú za „CELKOVÁ SUMA s DPH“ (bez neho dva riadky za súčtovým);
  * - hlavička = riadok s textom „množstvo…“ v stĺpci množstva, má vždy 2 riadky; text v stĺpci predmetu hlavičky
  *   (okrem „predmet“, „popis činnosti“) je názov bloku, v druhom riadku podnázov;
  * - sekcia = riadok s textom v stĺpci predmetu bez číselného množstva, po ktorom nasleduje hlavička;
@@ -147,7 +148,7 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
   let sDphRiadok: number | null = null
   for (let r = 2; r <= harok.maxRiadok; r++) {
     const t = txt(raw('B', r))?.toLowerCase()
-    if (sucetRiadok === null && t?.startsWith('celková suma bez dph')) sucetRiadok = r
+    if (sucetRiadok === null && (t?.startsWith('celková suma bez dph') || t === 'celková suma')) sucetRiadok = r
     else if (sucetRiadok !== null && t?.startsWith('celková suma s dph')) {
       sDphRiadok = r
       break

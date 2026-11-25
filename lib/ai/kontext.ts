@@ -121,10 +121,22 @@ export function maskujPoziadavku<T>(hodnota: T, citlive: readonly string[]): T {
 
 type Sucty = { naklad: Cislo; predaj: Cislo; zisk: Cislo }
 
+/** Veta pre model, keď firma zákazky nie je platiteľ DPH (kolo k10) – v kontexte zákazky aj v kontexte textov pre klienta. */
+export const VETA_NEPLATITELA_PRE_MODEL =
+  'Firma, ktorá ponuku vystavuje, nie je platiteľ DPH: sumy sú konečné, ponuka je bez DPH. V textoch pre klienta nepíš „s DPH“ ani „bez DPH“ – suma je „spolu“.'
+
+/**
+ * Prehľad zákazky pre model. Platiteľ DPH: sadzba, prenesenie a súčty bez DPH aj s DPH. Neplatiteľ (kolo k10): veta
+ * `dph`, súčty bez sumy s DPH (sadzba ani prenesenie sa neuplatnia).
+ */
 export type KontextZakazky = {
-  sadzbaDph: Cislo
-  prenesenieDanovejPovinnosti: boolean
-  sucty: Sucty & { sDph: Cislo }
+  /** firma zákazky je platiteľ DPH */
+  platitelDph: boolean
+  /** neplatiteľ: `VETA_NEPLATITELA_PRE_MODEL` */
+  dph?: string
+  sadzbaDph?: Cislo
+  prenesenieDanovejPovinnosti?: boolean
+  sucty: Sucty & { sDph?: Cislo }
   vymery: { kod: string; nazov: string; mj: string; hodnota: Cislo | null; vyraz: string | null }[]
   moduly: {
     kod: string
@@ -173,12 +185,18 @@ export type KontextModulu = {
   upozornenia: string[]
 }
 
-/** Prehľad zákazky (všetky moduly) bez osobných údajov. */
+/** Prehľad zákazky (všetky moduly) bez osobných údajov; platiteľ DPH podľa výsledku enginu (`vysledok.platitelDph`). */
 export function kontextZakazky(rozpocet: Rozpocet, vysledok: VysledokZakazky = vypocitajZakazku(rozpocet)): KontextZakazky {
+  const sucty = { naklad: vysledok.naklad.zaokruhlene, predaj: vysledok.dph.zaklad, zisk: vysledok.zisk.zaokruhlene }
   return {
-    sadzbaDph: vysledok.sadzbaDph,
-    prenesenieDanovejPovinnosti: rozpocet.prenesenieDanovejPovinnosti,
-    sucty: { naklad: vysledok.naklad.zaokruhlene, predaj: vysledok.dph.zaklad, zisk: vysledok.zisk.zaokruhlene, sDph: vysledok.dph.sDph },
+    ...(vysledok.platitelDph
+      ? {
+          platitelDph: true,
+          sadzbaDph: vysledok.sadzbaDph,
+          prenesenieDanovejPovinnosti: vysledok.prenesenieDanovejPovinnosti,
+          sucty: { ...sucty, sDph: vysledok.dph.sDph },
+        }
+      : { platitelDph: false, dph: VETA_NEPLATITELA_PRE_MODEL, sucty }),
     vymery: rozpocet.vymery.map((v) => ({ kod: v.kod, nazov: v.nazov, mj: v.mj, hodnota: vysledok.vymery.hodnoty[v.kod] ?? v.hodnota, vyraz: v.vyraz })),
     moduly: rozpocet.moduly.map((m) => {
       const r = vysledok.moduly[m.kod]
@@ -241,9 +259,12 @@ export function kontextModulu(rozpocet: Rozpocet, modulKod: string, vysledok: Vy
   }
 }
 
-/** Text kontextu do prvej správy (JSON bez medzier – menej tokenov, deterministické poradie kľúčov). */
-export function textKontextu(rozpocet: Rozpocet, modulKod: string | null): string {
-  const vysledok = vypocitajZakazku(rozpocet)
+/**
+ * Text kontextu do prvej správy (JSON bez medzier – menej tokenov, deterministické poradie kľúčov). `platitelDph` =
+ * firma zákazky je platiteľ DPH (kolo k10; predvolene áno).
+ */
+export function textKontextu(rozpocet: Rozpocet, modulKod: string | null, platitelDph = true): string {
+  const vysledok = vypocitajZakazku(rozpocet, { platitelDph })
   const casti: string[] = [`<zakazka>${JSON.stringify(kontextZakazky(rozpocet, vysledok))}</zakazka>`]
   if (modulKod) {
     const k = kontextModulu(rozpocet, modulKod, vysledok)

@@ -49,6 +49,7 @@ export function sumyZVysledku(v: VysledokZakazky): SumyZakazky {
     bezDph: v.dph.zaklad,
     dph: v.dph.dph,
     sDph: v.dph.sDph,
+    platitelDph: v.platitelDph,
     zisk: v.zisk.zaokruhlene,
     pocetModulov: v.pocetZapnutych,
     pocetSUpozornenim: v.pocetModulovSUpozornenim,

@@ -15,6 +15,7 @@ import { HLASKY_LOGA } from '@/lib/nastavenia/logo'
 import { historiaZmien } from '@/lib/sprava/akcie'
 import { citajSubor } from '@/lib/testy/data'
 import {
+  cislovanieFiriem,
   detailFirmy,
   firmyNaVyber,
   nahrajLogoFirmy,
@@ -108,7 +109,8 @@ describe('oprávnenie', () => {
       expect(await nastavPredvolenuFirmu(p.id)).toEqual(pristup)
       expect(await nastavAktivnuFirmu(p.id, false)).toEqual(pristup)
       expect(await zmazFirmu(p.id)).toEqual(pristup)
-      expect(ok(await firmyNaVyber()).firmy).toEqual([{ id: p.id, nazov: 'Firma bez názvu', aktivna: true, predvolena: true }])
+      expect(ok(await firmyNaVyber()).firmy).toEqual([{ id: p.id, nazov: 'Firma bez názvu', aktivna: true, predvolena: true, platitelDph: true }])
+      expect(await cislovanieFiriem()).toEqual(pristup)
     }
     expect((await predvolena()).verziaRiadku).toBe(p.verziaRiadku)
     expect(await db().select().from(auditLog).where(eq(auditLog.entita, 'firma'))).toEqual([])
@@ -218,18 +220,42 @@ describe('logo', { timeout: 60_000 }, () => {
 })
 
 describe('viac firiem', () => {
-  it('Pridať firmu: texty ponuky z predvolenej, údaje a logo prázdne; neznáma zdrojová firma = neexistuje', async () => {
+  it('Pridať firmu: začína prázdna (kolo k10 – texty sa nepreberajú), platiteľ DPH, predpona zadaná alebo návrh z názvu', async () => {
     const p = await predvolena()
+    expect(p).toMatchObject({ platitelDph: true, predponaCisla: '' })
     const u = ok(await ulozUdajeFirmy(p.id, FIRMA, p.verziaRiadku)).firma
     ok(await nahrajLogoFirmy(formular(p.id, new Blob([PNG]), u.verziaRiadku)))
     const t = ok(await detailFirmy(p.id)).firma
     ok(await ulozTextyPonukyFirmy(p.id, { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 }, t.verziaRiadku))
-    const nova = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Tretia s. r. o.' }, { textyZ: p.id })).firma
-    expect(nova).toMatchObject({ udaje: { ...PRAZDNA, nazov: 'Tretia s. r. o.' }, logo: null, vies: null, texty: { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 }, predvolena: false })
+    // zadaná predpona (malými písmenami, s diakritikou) sa uloží veľkými bez diakritiky
+    const nova = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Tretia s. r. o.', predponaCisla: ' tš ' })).firma
+    expect(nova).toMatchObject({
+      udaje: { ...PRAZDNA, nazov: 'Tretia s. r. o.' },
+      logo: null,
+      vies: null,
+      texty: { uvod: '', zaver: '', platnostDni: 30 },
+      platitelDph: true,
+      predponaCisla: 'TS',
+      predvolena: false,
+    })
     const [a] = await db().select().from(auditLog).where(and(eq(auditLog.operacia, 'firma.zaloz'), eq(auditLog.entitaId, nova.id)))
-    expect(a?.novaHodnota).toMatchObject({ nazov: 'Tretia s. r. o.', texty: { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 } })
-    expect(await zalozFirmu({ ...PRAZDNA, nazov: 'X' }, { textyZ: crypto.randomUUID() })).toMatchObject({ ok: false, dovod: 'neexistuje' })
-    expect(await zalozFirmu({ ...PRAZDNA, nazov: 'X' }, { textyZ: 'zle' })).toMatchObject({ ok: false, dovod: 'neexistuje' })
+    expect(a?.novaHodnota).toMatchObject({ nazov: 'Tretia s. r. o.', platitelDph: true, predponaCisla: 'TS', texty: { uvod: '', zaver: '', platnostDni: 30 } })
+    // obsadená predpona = chyba pri poli; prázdna, keď ju má predvolená firma = návrh z názvu; bez zadania návrh
+    expect(await zalozFirmu({ ...PRAZDNA, nazov: 'Iná', predponaCisla: 'ts' })).toEqual({
+      ok: false,
+      dovod: 'neplatne',
+      sprava: 'Predponu TS už má firma „Tretia s. r. o.“ – zvoľte inú.',
+      pole: 'predponaCisla',
+    })
+    expect(await zalozFirmu({ ...PRAZDNA, nazov: 'Zlá', predponaCisla: 'A-B' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'predponaCisla' })
+    const bezPredpony = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Tretia stavebná', predponaCisla: '' })).firma
+    expect(bezPredpony.predponaCisla).toBe('TS2')
+    const navrh = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Štvrtá Firma' })).firma
+    expect([navrh.predponaCisla, navrh.platitelDph]).toEqual(['SF', true])
+    const neplatitel = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Piata', platitelDph: false })).firma
+    expect(neplatitel).toMatchObject({ platitelDph: false, predponaCisla: 'P' })
+    expect(ok(await zoznamFiriem()).firmy).toHaveLength(5)
+    for (const f of [bezPredpony, navrh, neplatitel]) ok(await zmazFirmu(f.id))
     expect(ok(await zoznamFiriem()).firmy).toHaveLength(2)
     // História zmien: predmet záznamu = názov firmy (prázdny = „Firma bez názvu“)
     const historia = ok(await historiaZmien({ entita: 'firma', naStranu: 50 })).polozky
@@ -252,9 +278,13 @@ describe('viac firiem', () => {
       logo: { typ: 'image/png', base64: PNG.toString('base64') },
       texty: { uvod: 'Úvod A', zaver: 'Záver A', platnostDni: 21 },
       vies: VIES,
+      platitelDph: true,
+      // kópia dostane vlastný návrh predpony (prvé dve slová názvu kópie)
+      predponaCisla: 'MS',
       aktivna: true,
       predvolena: false,
     })
+    expect(nova.predponaCisla).toBe('DF')
     const zoznam = ok(await zoznamFiriem()).firmy
     expect(zoznam.map((f) => [f.udaje.nazov, f.predvolena, f.pocetZakaziek > 0])).toEqual([
       ['MacGuyver s. r. o.', true, true],
@@ -287,6 +317,42 @@ describe('viac firiem', () => {
     await db().delete(zakazka).where(eq(zakazka.id, z.zakazkaId))
     await db().update(firma).set({ predvolena: false }).where(eq(firma.id, kopia.id))
     await db().update(firma).set({ predvolena: true }).where(eq(firma.id, p.id))
+  })
+
+  it('úprava: platiteľ DPH a predpona čísla (jedinečná, aj prázdna) idú do Histórie zmien; kópia kopíruje neplatiteľa', async () => {
+    const p = await predvolena()
+    const druha = ok(await zalozFirmu({ ...PRAZDNA, nazov: 'Druhá firma a. s.' })).firma
+    const vypnuta = ok(await ulozUdajeFirmy(druha.id, { ...druha.udaje, platitelDph: false }, druha.verziaRiadku)).firma
+    expect(vypnuta).toMatchObject({ platitelDph: false, predponaCisla: 'DF' })
+    expect(ok(await firmyNaVyber()).firmy.find((f) => f.id === druha.id)?.platitelDph).toBe(false)
+    // predpona: obsadená prázdna (predvolená), zlý tvar, platná zmena; vynechaná sa nemení
+    expect(await ulozUdajeFirmy(druha.id, { ...druha.udaje, predponaCisla: '' }, vypnuta.verziaRiadku)).toEqual({
+      ok: false,
+      dovod: 'neplatne',
+      sprava: 'Bez predpony je už firma „Firma bez názvu“ – zadajte predponu.',
+      pole: 'predponaCisla',
+    })
+    expect(await ulozUdajeFirmy(druha.id, { ...druha.udaje, predponaCisla: 'ABCDEFG' }, vypnuta.verziaRiadku)).toMatchObject({
+      ok: false,
+      sprava: 'Predpona môže mať najviac 6 znakov.',
+      pole: 'predponaCisla',
+    })
+    const zmenena = ok(await ulozUdajeFirmy(druha.id, { ...druha.udaje, predponaCisla: 'df2' }, vypnuta.verziaRiadku)).firma
+    expect(zmenena.predponaCisla).toBe('DF2')
+    expect(ok(await ulozUdajeFirmy(druha.id, { ...druha.udaje, nazov: 'Druhá' }, zmenena.verziaRiadku)).firma).toMatchObject({ predponaCisla: 'DF2', platitelDph: false })
+    expect(await ulozUdajeFirmy(p.id, { ...PRAZDNA, nazov: p.nazov, predponaCisla: 'DF2' }, p.verziaRiadku)).toMatchObject({ ok: false, pole: 'predponaCisla' })
+    const audit = await db()
+      .select({ pole: auditLog.pole, stara: auditLog.staraHodnota, nova: auditLog.novaHodnota })
+      .from(auditLog)
+      .where(and(eq(auditLog.entitaId, druha.id), eq(auditLog.operacia, 'firma.udaje')))
+    expect(audit.filter((a) => a.pole === 'platitelDph' || a.pole === 'predponaCisla')).toEqual([
+      { pole: 'platitelDph', stara: true, nova: false },
+      { pole: 'predponaCisla', stara: 'DF', nova: 'DF2' },
+    ])
+    const kopia = ok(await vytvorKopiuFirmy(druha.id)).firma
+    expect(kopia).toMatchObject({ platitelDph: false, predponaCisla: 'DK' })
+    ok(await zmazFirmu(kopia.id))
+    ok(await zmazFirmu(druha.id))
   })
 
   it('ponuka sa kreslí z firmy zákazky – zmena firmy v zákazke prekreslí hlavičku, logo aj texty', async () => {

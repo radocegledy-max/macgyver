@@ -10,7 +10,7 @@ import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TABULKA, TABULKA_NAD_RIADKOM, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { eur, pct } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
-import { adresaPdf, adresaTabulky, POZNAMKA_PRENESENIA, popisRiadku, type ObsahPonuky, type RiadokObsahu } from '@/lib/pohlady/ponuka'
+import { adresaPdf, adresaTabulky, POZNAMKA_PRENESENIA, popisRiadku, vetaNeplatitela, type ObsahPonuky, type RiadokObsahu } from '@/lib/pohlady/ponuka'
 
 export type ZoznamPonukyProps = {
   obsah: ObsahPonuky
@@ -25,6 +25,11 @@ export type ZoznamPonukyProps = {
   onDph: () => void
   /** stiahnutie PDF jedného konfigurátora (počká na uloženie) */
   onPdf: (href: string) => void
+  /**
+   * firma, ktorá ponuku vystavuje – pri neplatiteľovi DPH veta „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“;
+   * `sprava` = odkaz Admina na úpravu tej firmy v Správe (null = bez odkazu)
+   */
+  firma: { nazov: string; sprava: string | null }
 }
 
 /** Číslo v internom stĺpci (náklad, zisk) – tichšie než predaj. */
@@ -52,11 +57,14 @@ function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: bo
  * konfigurátora) a ⋯ (Vypnúť z ponuky, Upraviť v tabuľke, PDF iba tohto konfigurátora). Pod tabuľkou v tom istom boxe
  * vľavo prepínač interných údajov a vpravo súčty: Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie) a **Spolu
  * s DPH** 26 px / 800 – jediné veľké číslo obrazovky; s internými údajmi „Zisk spolu“ s prirážkou a maržou celku.
+ * Firma zákazky nie je platiteľ DPH (kolo k10): jedna suma **Spolu** 26 px / 800 a pod ňou pokojná veta „<Firma> nie
+ * je platiteľ DPH – ponuka je bez DPH.“ (Admin s odkazom do Správy na tú firmu) – bez DPH a bez „Zmeniť“; stĺpec
+ * Predaj bez „bez DPH“.
  * Pod 768 px sú číslo a počet položiek pod názvom; v boxe užšom než 640 px (mobil, stĺpec vedľa Kontroly pri 1 280 – 1 439 px)
  * je Upraviť iba ikona (s prístupným názvom); s internými údajmi sa tabuľka pod 1 280 px posúva vo vlastnom boxe.
  * Rola bez úprav (aj odoslaná verzia): bez Upraviť, prirážky a Zmeniť.
  */
-export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onPrirazka, onDph, onPdf }: ZoznamPonukyProps) {
+export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onPrirazka, onDph, onPdf, firma }: ZoznamPonukyProps) {
   const s = obsah.sucty
   const akcie = (r: RiadokObsahu): PolozkaPonuky[] => [
     ...(menitelna ? ([{ text: 'Vypnúť z ponuky', onClick: () => onVypni(r), rz: 'vypnut' }] satisfies PolozkaPonuky[]) : []),
@@ -92,7 +100,7 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
               </>
             )}
             <TabulkaStlpec cislo className="w-px whitespace-nowrap max-md:px-2">
-              Predaj <span className="max-md:sr-only">bez DPH</span>
+              Predaj {s.platitelDph && <span className="max-md:sr-only">bez DPH</span>}
             </TabulkaStlpec>
             <TabulkaStlpec className="w-px">
               <span className="sr-only">Akcie</span>
@@ -147,27 +155,38 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-t border-line px-5 py-4">
         <div className="min-w-0 flex-[1_1_240px]">{prepinac}</div>
         <dl data-rz="sucty-ponuky" className="w-full text-[14px] md:w-[340px]">
-          <div className="flex min-h-8 items-center justify-between gap-4">
-            <dt className="font-medium text-ink-2">Spolu bez DPH</dt>
-            <dd className="font-bold num">{eur(s.bezDph)}</dd>
-          </div>
-          <div className="flex min-h-11 items-center justify-between gap-4">
-            <dt className="flex items-center gap-1 font-medium text-ink-2">
-              {s.textDph}
-              {menitelna && (
-                <Button variant="quiet" size="tight" onClick={onDph} aria-label="Zmeniť DPH zákazky" className="text-[13px]">
-                  Zmeniť
-                </Button>
-              )}
-            </dt>
-            <dd className="font-bold num">{eur(s.dph)}</dd>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line-2 pt-3">
-            <dt className="text-[15px] font-extrabold">Spolu s DPH</dt>
-            <dd data-rz="spolu-s-dph" className="text-[26px] font-extrabold leading-tight tracking-[-0.01em] num">
-              {eur(s.sDph)}
-            </dd>
-          </div>
+          {s.platitelDph ? (
+            <>
+              <div className="flex min-h-8 items-center justify-between gap-4">
+                <dt className="font-medium text-ink-2">Spolu bez DPH</dt>
+                <dd className="font-bold num">{eur(s.bezDph)}</dd>
+              </div>
+              <div className="flex min-h-11 items-center justify-between gap-4">
+                <dt className="flex items-center gap-1 font-medium text-ink-2">
+                  {s.textDph}
+                  {menitelna && (
+                    <Button variant="quiet" size="tight" onClick={onDph} aria-label="Zmeniť DPH zákazky" className="text-[13px]">
+                      Zmeniť
+                    </Button>
+                  )}
+                </dt>
+                <dd className="font-bold num">{eur(s.dph)}</dd>
+              </div>
+              <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line-2 pt-3">
+                <dt className="text-[15px] font-extrabold">Spolu s DPH</dt>
+                <dd data-rz="spolu-s-dph" className="text-[26px] font-extrabold leading-tight tracking-[-0.01em] num">
+                  {eur(s.sDph)}
+                </dd>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-[15px] font-extrabold">Spolu</dt>
+              <dd data-rz="spolu" className="text-[26px] font-extrabold leading-tight tracking-[-0.01em] num">
+                {eur(s.bezDph)}
+              </dd>
+            </div>
+          )}
           {interne && (
             <div data-rz="zisk-spolu" className="mt-3 flex items-start justify-between gap-x-4 border-t border-line-2 pt-3">
               <dt className="font-medium text-ink-2">
@@ -183,6 +202,19 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
         {s.prenesenie && (
           <p data-rz="prenesenie" className="w-full text-[13px] font-medium text-ink-2 md:ml-auto md:w-[340px]">
             {POZNAMKA_PRENESENIA}
+          </p>
+        )}
+        {!s.platitelDph && (
+          <p data-rz="neplatitel-dph" className="w-full text-[13px] font-medium text-ink-2 md:ml-auto md:w-[340px]">
+            {vetaNeplatitela(firma.nazov)}
+            {firma.sprava && (
+              <>
+                {' '}
+                <Link href={firma.sprava} className="inline-flex min-h-11 items-center font-bold text-accent-ink underline-offset-2 hover:underline">
+                  Upraviť v Správe
+                </Link>
+              </>
+            )}
           </p>
         )}
       </div>

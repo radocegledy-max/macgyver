@@ -14,7 +14,10 @@ import type { PoleUdaja } from '@/lib/konfigurator/udaje'
 /** Logo firmy zákazky (obrázok ako base64, do stránky ide ako `data:` URI – bez sieťových požiadaviek). */
 export type LogoFirmy = { typ: string; base64: string }
 
-/** Údaje firmy, ktorá ponuku vystavuje (firma zákazky); chýbajúci údaj = zástupný text (`[IČO]` …). */
+/**
+ * Údaje firmy, ktorá ponuku vystavuje (firma zákazky); chýbajúci údaj = zástupný text (`[IČO]` …). Neplatiteľ DPH
+ * (kolo k10) bez IČ DPH má `icDph` prázdne – riadok IČ DPH sa nevypíše.
+ */
 export type FirmaPreKlienta = {
   nazov: string
   adresa: string
@@ -117,6 +120,12 @@ export type ObsahModulu = {
  */
 export type ModulPreKlienta = ObsahModulu & {
   hlavicka: HlavickaPonuky
+  /**
+   * firma je platiteľ DPH (kolo k10); false = súčet je jedna suma „Spolu“ (= `sumy.zaklad`) s vetou „Dodávateľ nie je
+   * platiteľ DPH.“
+   */
+  platitelDph: boolean
+  /** prenesenie daňovej povinnosti sa uplatní (doložka) – u neplatiteľa nikdy */
   prenesenieDanovejPovinnosti: boolean
   /** časti vety „Interné upozornenie, v PDF nebude: …“; prázdne = bez upozornenia */
   upozornenia: string[]
@@ -143,6 +152,9 @@ export type ZhrnutiePonuky = {
 export type PonukaPreKlienta = {
   hlavicka: HlavickaPonuky
   texty: TextyPonukyPreKlienta
+  /** firma je platiteľ DPH (kolo k10); false = súčty bez DPH (jedna suma „Spolu“) a veta „Dodávateľ nie je platiteľ DPH.“ */
+  platitelDph: boolean
+  /** prenesenie daňovej povinnosti sa uplatní (doložka) – u neplatiteľa nikdy */
   prenesenieDanovejPovinnosti: boolean
   zhrnutie: ZhrnutiePonuky | null
   moduly: ObsahModulu[]

@@ -6,7 +6,8 @@
 import type { KontextModulu, MinimalnaPrirazka, Modul, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajModul, vypocitajZakazku } from '@/lib/kalkulacia'
 
-export type Vypocitaj = (rozpocet: Rozpocet) => VysledokZakazky
+/** Výpočet zákazky; `platitelDph` = firma zákazky je platiteľ DPH (predvolene áno – `MoznostiZakazky.platitelDph`). */
+export type Vypocitaj = (rozpocet: Rozpocet, platitelDph?: boolean) => VysledokZakazky
 
 /** Podpis vstupov modulu, ktoré nie sú v objekte modulu: sadzba DPH a hodnoty (aj chyby) naviazaných výmer. */
 function podpis(modul: Modul, kontext: KontextModulu): string {
@@ -20,12 +21,14 @@ function podpis(modul: Modul, kontext: KontextModulu): string {
 }
 
 /**
- * Vytvorí zapamätaný výpočet. Výsledok je vždy rovnaký ako `vypocitajZakazku(rozpocet, { minimalnaPrirazka })`.
+ * Vytvorí zapamätaný výpočet. Výsledok je vždy rovnaký ako `vypocitajZakazku(rozpocet, { minimalnaPrirazka,
+ * platitelDph })`. Výsledok zákazky sa pamätá pre objekt rozpočtu a platiteľa DPH (zmena firmy zákazky prepočíta iba
+ * súčty a moduly – ich podpis obsahuje použitú sadzbu).
  * @param pocitadlo voliteľne dostane kód každého naozaj prepočítaného modulu (testy)
  */
 export function vytvorVypocet(minimalnaPrirazka: MinimalnaPrirazka = null, pocitadlo?: (kod: string) => void): Vypocitaj {
   const moduly = new WeakMap<Modul, { podpis: string; vysledok: VysledokModulu }>()
-  const zakazky = new WeakMap<Rozpocet, VysledokZakazky>()
+  const zakazky = new WeakMap<Rozpocet, { platitelDph: boolean; vysledok: VysledokZakazky }>()
   const modul = (m: Modul, kontext: KontextModulu): VysledokModulu => {
     const p = podpis(m, kontext)
     const zapamatany = moduly.get(m)
@@ -35,11 +38,11 @@ export function vytvorVypocet(minimalnaPrirazka: MinimalnaPrirazka = null, pocit
     moduly.set(m, { podpis: p, vysledok })
     return vysledok
   }
-  return (rozpocet) => {
+  return (rozpocet, platitelDph = true) => {
     const zapamatany = zakazky.get(rozpocet)
-    if (zapamatany) return zapamatany
-    const vysledok = vypocitajZakazku(rozpocet, { minimalnaPrirazka, vypocitajModul: modul })
-    zakazky.set(rozpocet, vysledok)
+    if (zapamatany?.platitelDph === platitelDph) return zapamatany.vysledok
+    const vysledok = vypocitajZakazku(rozpocet, { minimalnaPrirazka, platitelDph, vypocitajModul: modul })
+    zakazky.set(rozpocet, { platitelDph, vysledok })
     return vysledok
   }
 }

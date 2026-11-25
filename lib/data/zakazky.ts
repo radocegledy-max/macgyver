@@ -16,6 +16,7 @@ import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B } from '@/lib/subory'
 import { overVolbu } from './jadro/aktivna'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
+import { platitelDphVerzie } from './jadro/snimka-ponuky'
 import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
 import { nacitajRiadkyVerzii } from './jadro/riadky'
 import {
@@ -55,15 +56,19 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
   return db().transaction(
     async (tx) => {
       const zakazky = await aktivneZakazky(tx, { archivovane })
-      const nazvyFiriem = new Map((await firmyNaVyberDb(tx)).map((f) => [f.id, f.nazov]))
+      const firmy = await firmyNaVyberDb(tx)
+      const nazvyFiriem = new Map(firmy.map((f) => [f.id, f.nazov]))
+      const platitelia = new Map(firmy.map((f) => [f.id, f.platitelDph]))
       const ids = zakazky.flatMap((z) => (z.verzia ? [z.verzia.id] : []))
       const riadky = await nacitajRiadkyVerzii(tx, ids)
       // odznak „N z M bez upozornení“ rátá aj „prirážku pod minimom“ z Nastavení (ako rozcestník)
       const minimalnaPrirazka = await minimalnaPrirazkaDb(tx)
       return zakazky.map(({ zakazka, klient, verzia, pocetVerzii, zmena }) => {
         const prazdne = { moduly: [], sekcie: [], polozky: [], vymery: [], miestnosti: [] }
+        // platiteľ DPH: rozpracovaná verzia podľa firmy zákazky, odoslaná podľa snímky (kolo k10)
+        const platitelDph = verzia ? platitelDphVerzie(verzia, platitelia.get(zakazka.firmaId) ?? true) : true
         const sumy: SumyZakazky | null = verzia
-          ? sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(verzia, riadky.get(verzia.id) ?? prazdne), { minimalnaPrirazka }))
+          ? sumyZVysledku(vypocitajZakazku(rozpocetZRiadkov(verzia, riadky.get(verzia.id) ?? prazdne), { minimalnaPrirazka, platitelDph }))
           : null
         return {
           id: zakazka.id,
@@ -234,7 +239,7 @@ export type ZmenyZakazkyVstup = z.input<typeof zmenyZakazkySchema>
 
 /**
  * Úprava údajov zákazky (názov, stav, AI, firma, ktorá ponuku vystavuje) a klienta (meno, adresa, e-mail, telefón,
- * poznámka, IČO, DIČ, IČ DPH a výsledok VIES).
+ * poznámka, IČO, DIČ, IČ DPH a výsledok VIES). Vráti aj číslo zákazky – po zmene firmy je z radu novej firmy (kolo k10).
  * `ocakavanaVerzia` = `verziaRiadku` zákazky, ktorú používateľ videl – pri súbežnej zmene `konflikt`.
  * AI pre zákazku (`aiPovolene`) zapína a vypína iba Admin (PROMPT bod 6).
  */
@@ -242,7 +247,7 @@ export async function upravZakazku(
   zakazkaId: string,
   zmeny: ZmenyZakazkyVstup,
   ocakavanaVerzia?: number,
-): Promise<Odpoved<{ verziaRiadku: number; firmaId: string }>> {
+): Promise<Odpoved<{ verziaRiadku: number; firmaId: string; cislo: string }>> {
   return zapis('upravZakazku', async (ktoId, pouzivatel) => {
     if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
     const overeny = zmenyZakazkySchema.safeParse(zmeny)
@@ -251,7 +256,7 @@ export async function upravZakazku(
       return chyba('pristup', 'AI asistenta pre zákazku zapína a vypína iba administrátor.')
     }
     const { zakazka } = await db().transaction((tx) => upravZakazkuDb(tx, zakazkaId, overeny.data, ktoId, ocakavanaVerzia))
-    return { ok: true, verziaRiadku: zakazka.verziaRiadku, firmaId: zakazka.firmaId }
+    return { ok: true, verziaRiadku: zakazka.verziaRiadku, firmaId: zakazka.firmaId, cislo: zakazka.cislo }
   })
 }
 

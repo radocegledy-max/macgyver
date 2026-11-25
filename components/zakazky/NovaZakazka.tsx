@@ -150,6 +150,8 @@ function Formular({
   const [firmaId, setFirmaId] = useState(() => predvolenaFirmaId(firmy))
   // bez výberu (jedna firma) sa firma neposiela – zákazka dostane predvolenú v databáze
   const zvolenaFirma = vyberFirmy && firmaId ? firmaId : undefined
+  // náhľad importu: firma, ktorá nie je platiteľ DPH (kolo k10), má jednu sumu „Spolu“ (= základ z enginu)
+  const platitelDph = firmy.find((f) => f.id === firmaId)?.platitelDph ?? true
   const [subor, setSubor] = useState<File | null>(null)
   const [nahlad, setNahlad] = useState<NahladImportu | null>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -296,10 +298,19 @@ function Formular({
             {plural(nahlad.prehlad.filter((h) => h.harok !== null).length, 'hárok', 'hárky', 'hárkov')}
           </p>
           <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm md:max-w-md">
-            <dt className="font-medium text-ink-2">Spolu bez DPH</dt>
-            <dd className="text-right font-bold num">{eur(nahlad.sumy.bezDph)}</dd>
-            <dt className="font-medium text-ink-2">Spolu s DPH</dt>
-            <dd className="text-right font-bold num">{eur(nahlad.sumy.sDph)}</dd>
+            {platitelDph ? (
+              <>
+                <dt className="font-medium text-ink-2">Spolu bez DPH</dt>
+                <dd className="text-right font-bold num">{eur(nahlad.sumy.bezDph)}</dd>
+                <dt className="font-medium text-ink-2">Spolu s DPH</dt>
+                <dd className="text-right font-bold num">{eur(nahlad.sumy.sDph)}</dd>
+              </>
+            ) : (
+              <>
+                <dt className="font-medium text-ink-2">Spolu</dt>
+                <dd className="text-right font-bold num">{eur(nahlad.sumy.bezDph)}</dd>
+              </>
+            )}
             <dt className="font-medium text-ink-2">Zisk</dt>
             <dd className="text-right font-bold num">{eur(nahlad.sumy.zisk)}</dd>
           </dl>

@@ -106,12 +106,12 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
     return { stav: beh.stav, sprava: `${beh.sprava} ${hlaskaNerozpoznany(u.ai ? null : u.text)}` }
   }
 
-  const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
+  const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, platitelDph: k.platitelDph ?? true, noveId: k.noveId })
   const vysledok = await spustiSlucku({
     ...beh,
     nastroje: NASTROJE,
     kontext,
-    sprava: `${POKYNY.poradca(modulKod)}\n\n${textKontextu(r, modulKod)}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
+    sprava: `${POKYNY.poradca(modulKod)}\n\n${textKontextu(r, modulKod, k.platitelDph ?? true)}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
   })
   if (vysledok.stav === 'odmietnute') return { stav: 'chyba', sprava: vysledok.sprava }
   if (jeBezAi(vysledok) && kontext.operacie.length === 0) return { stav: vysledok.stav, sprava: vysledok.sprava }
@@ -268,7 +268,7 @@ export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznost
     const beh = await pripravBeh(k, 'navrh_ceny', data)
     if (jeBezAi(beh)) ai = beh
     else {
-      const kontext: KontextBehu = novyKontextBehu({ rozpocet: r, modulKod, data, dnes, minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
+      const kontext: KontextBehu = novyKontextBehu({ rozpocet: r, modulKod, data, dnes, minimalnaPrirazka: k.minimalnaPrirazka, platitelDph: k.platitelDph ?? true, noveId: k.noveId })
       // id a predmet prvé (zástupné id mocku „{{id:predmet}}“, lib/ai/mock.ts)
       const zoznam = bezZdroja.map((p) => ({ id: p.id, predmet: p.predmet, mj: p.mj, mnozstvo: p.mnozstvo, sekcia: p.sekcia, ...(p.udaje ? { udaje: p.udaje } : {}) }))
       const v = await spustiSlucku({
@@ -317,13 +317,13 @@ export async function skontrolujSuvislosti(k: KontextPoziadavky, modulKod: strin
   const data = dataPoziadavky(k)
   const beh = await pripravBeh(k, 'suvislosti', data, false)
   if (jeBezAi(beh)) return { modul: modulKod, kontroly, ai: beh, vysvetlenie: null }
-  const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, noveId: k.noveId })
+  const kontext = novyKontextBehu({ rozpocet: r, modulKod, data, dnes: dnesPoziadavky(k), minimalnaPrirazka: k.minimalnaPrirazka, platitelDph: k.platitelDph ?? true, noveId: k.noveId })
   const pravidla = kontroly.map((x) => ({ text: x.text, stav: x.stav, poznamka: x.poznamka }))
   const v = await spustiSlucku({
     ...beh,
     nastroje: NASTROJE,
     kontext,
-    sprava: `${POKYNY.suvislosti(modulKod)}\n\n<vysledky_pravidiel>${JSON.stringify(pravidla)}</vysledky_pravidiel>\n\n${textKontextu(r, modulKod)}`,
+    sprava: `${POKYNY.suvislosti(modulKod)}\n\n<vysledky_pravidiel>${JSON.stringify(pravidla)}</vysledky_pravidiel>\n\n${textKontextu(r, modulKod, k.platitelDph ?? true)}`,
   })
   if (jeBezAi(v) || v.stav === 'odmietnute') {
     return { modul: modulKod, kontroly, ai: jeBezAi(v) ? { stav: v.stav, sprava: v.sprava } : { stav: 'nedostupne', sprava: v.sprava }, vysvetlenie: null }

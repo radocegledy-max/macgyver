@@ -28,16 +28,21 @@ import { cisloNaDveMiesta } from '@/lib/moduly'
  * - definície dynamických konfigurátorov zákazky (`konfiguratory`) pre skoky a paletu (`useKonfiguratoryZakazky`);
  * - minimálna prirážka z Nastavení a Správy (spoločná aj konfigurátorov) ide do enginu obchodu (upozornenie „prirážka
  *   pod minimom“); keď ju admin zmení, vznikne nový obchod s novou hodnotou (ako pri inej verzii) – porovnáva sa
- *   hodnota, nie objekt (každé obnovenie stránky pošle nový objekt).
+ *   hodnota, nie objekt (každé obnovenie stránky pošle nový objekt);
+ * - platiteľ DPH firmy zákazky (kolo k10; rozpracovaná verzia zo živej firmy, odoslaná zo snímky) ide do enginu
+ *   obchodu; zmena (iná firma zákazky, prepínač v Správe) prepočíta súčty v tom istom obchode – história Vrátiť ostane.
  */
 export function ObchodRozpoctu({
   pociatocny,
   minimalnaPrirazka = null,
+  platitelDph = true,
   konfiguratory = null,
   children,
 }: {
   pociatocny: PociatocnyStav | null
   minimalnaPrirazka?: MinimalnaPrirazka
+  /** firma zákazky je platiteľ DPH (`AktivnyRozpocet.platitelDph`) */
+  platitelDph?: boolean
   /** definície dynamických konfigurátorov zákazky (`AktivnyRozpocet.definicie` a `aktivneDefinicie`) */
   konfiguratory?: KonfiguratoryZakazky | null
   children: ReactNode
@@ -45,7 +50,7 @@ export function ObchodRozpoctu({
   if (!pociatocny) return children
   return (
     <KonfiguratoryZakazkyProvider hodnota={konfiguratory}>
-      <Obchod pociatocny={pociatocny} minimalnaPrirazka={minimalnaPrirazka}>
+      <Obchod pociatocny={pociatocny} minimalnaPrirazka={minimalnaPrirazka} platitelDph={platitelDph}>
         {children}
       </Obchod>
     </KonfiguratoryZakazkyProvider>
@@ -54,19 +59,31 @@ export function ObchodRozpoctu({
 
 type DrzanyObchod = { verziaRozpoctuId: string; minimalnaPrirazka: MinimalnaPrirazka; obchod: ReturnType<typeof vytvorObchod> }
 
-function novyObchod(pociatocny: PociatocnyStav, minimalnaPrirazka: MinimalnaPrirazka): DrzanyObchod {
-  return { verziaRozpoctuId: pociatocny.verziaRozpoctuId, minimalnaPrirazka, obchod: vytvorObchod(pociatocny, { ulozit, minimalnaPrirazka }) }
+function novyObchod(pociatocny: PociatocnyStav, minimalnaPrirazka: MinimalnaPrirazka, platitelDph: boolean): DrzanyObchod {
+  return { verziaRozpoctuId: pociatocny.verziaRozpoctuId, minimalnaPrirazka, obchod: vytvorObchod(pociatocny, { ulozit, minimalnaPrirazka, platitelDph }) }
 }
 
-function Obchod({ pociatocny, minimalnaPrirazka, children }: { pociatocny: PociatocnyStav; minimalnaPrirazka: MinimalnaPrirazka; children: ReactNode }) {
-  const [drzany, setDrzany] = useState<DrzanyObchod>(() => novyObchod(pociatocny, minimalnaPrirazka))
+function Obchod({
+  pociatocny,
+  minimalnaPrirazka,
+  platitelDph,
+  children,
+}: {
+  pociatocny: PociatocnyStav
+  minimalnaPrirazka: MinimalnaPrirazka
+  platitelDph: boolean
+  children: ReactNode
+}) {
+  const [drzany, setDrzany] = useState<DrzanyObchod>(() => novyObchod(pociatocny, minimalnaPrirazka, platitelDph))
   let obchod = drzany.obchod
   if (drzany.verziaRozpoctuId !== pociatocny.verziaRozpoctuId || !rovnakeMinimum(drzany.minimalnaPrirazka, minimalnaPrirazka)) {
     // iná zákazka, verzia alebo minimálna prirážka = nový obchod (odvodený stav počas vykreslenia, bez nového pripojenia obsahu)
-    const novy = novyObchod(pociatocny, minimalnaPrirazka)
+    const novy = novyObchod(pociatocny, minimalnaPrirazka, platitelDph)
     setDrzany(novy)
     obchod = novy.obchod
   }
+  // iná firma zákazky alebo jej nastavenie DPH – prepočet v tom istom obchode (rovnaká hodnota nič nezmení)
+  useEffect(() => obchod.nastavPlatitelaDph(platitelDph), [obchod, platitelDph])
   const posledny = useRef(pociatocny)
 
   useEffect(() => {
@@ -90,7 +107,7 @@ function Obchod({ pociatocny, minimalnaPrirazka, children }: { pociatocny: Pocia
 function SumyDoListy() {
   const nastavSumy = useNastavSumyShellu()
   const zobrazene = useUdajeShellu().sumy
-  const sumy = useVysledok((v) => ({ bezDph: v.predaj.zaokruhlene, sDph: v.dph.sDph, zisk: v.zisk.zaokruhlene }), plytkoRovnake)
+  const sumy = useVysledok((v) => ({ bezDph: v.predaj.zaokruhlene, sDph: v.dph.sDph, zisk: v.zisk.zaokruhlene, platitelDph: v.platitelDph }), plytkoRovnake)
   const odlisne = useEffectEvent(() => !plytkoRovnake(zobrazene, sumy))
   useEffect(() => {
     if (odlisne()) nastavSumy(sumy)

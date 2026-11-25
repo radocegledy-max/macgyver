@@ -18,6 +18,7 @@ import { TichyBlok } from '@/components/ui/TichyBlok'
 import type { FokusUpravy } from '@/components/zakazky/UpravaZakazky'
 import { VydanePonuky } from '@/components/zakazky/VydanePonuky'
 import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
+import { nazovFirmy } from '@/lib/firmy/vstupy'
 import { useInterneUdaje } from '@/lib/interne-udaje'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
@@ -38,6 +39,7 @@ import {
   type ChybaHlavicky,
   type RiadokObsahu,
 } from '@/lib/pohlady/ponuka'
+import { adresaFirmyVSprave } from '@/lib/pohlady/sprava'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
@@ -130,6 +132,10 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
  * Kolo k9: pri viacerých firmách je pod hlavičkou riadok **Ponuku vystavuje** (`FirmaPonuky` – čipy, zmena jedným
  * klikom s „Vrátiť“; Čitateľ a odoslaná verzia iba názov); kontrola pred odoslaním upozorní, keď má verzia prenesenie
  * daňovej povinnosti a klient nemá platne overené IČ DPH (čin otvorí úpravu klienta s firemnými údajmi).
+ *
+ * Kolo k10: firma zákazky, ktorá nie je platiteľ DPH (odoslaná verzia podľa snímky), má v súčtoch jednu sumu „Spolu“
+ * a vetu „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“ namiesto DPH so „Zmeniť“; prenesenie daňovej povinnosti
+ * sa neuplatní (ani upozornenie kontroly na IČ DPH klienta). Súčty počíta obchod (engine s platiteľom z rámu).
  */
 export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false }: ObrazovkaPonukyProps) {
   const router = useRouter()
@@ -138,7 +144,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const vysledok = useVysledok((v) => v)
   const menitelna = useRozpocet((s) => s.rezim === 'uprava')
-  const prenesenie = useRozpocet((s) => s.rozpocet.prenesenieDanovejPovinnosti)
+  // prenesenie, ktoré sa naozaj uplatní (u neplatiteľa DPH nikdy – kolo k10; uložené na verzii ostáva)
+  const prenesenie = useVysledok((v) => v.prenesenieDanovejPovinnosti)
   const obsah = useMemo(() => obsahPonuky(rozpocet, vysledok), [rozpocet, vysledok])
   const [interne, nastavInterne] = useInterneUdaje()
   const stiahni = useStiahnutie()
@@ -159,6 +166,11 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const fokusNaVetu = useRef(false)
 
   const pracuje = hlasenie?.druh === 'pracuje'
+  // firma, ktorá ponuku vystavuje (odoslaná verzia zo snímky) – veta pri súčtoch neplatiteľa DPH, Admin s odkazom do Správy
+  const firmaPonuky = {
+    nazov: firma.vystavila ?? nazovFirmy(firma.firmy.find((f) => f.id === firma.firmaId) ?? { nazov: '' }),
+    sprava: admin && !verzia.uzamknuta ? adresaFirmyVSprave(firma.firmaId) : null,
+  }
   const smieOdoslatVerziu = verzia.posledna && !verzia.uzamknuta
   const smieOdoslat = upravy && smieOdoslatVerziu
   const veta = vetaStavuVerzie(verzia)
@@ -284,6 +296,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         {...firma}
         zakazkaId={karta.id}
         verziaRiadku={karta.verziaRiadku}
+        cisloVerzie={verzia.cislo}
         menit={upravy}
         onHlasenie={setHlasenie}
         onZmena={() => router.refresh()}
@@ -340,6 +353,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               onPrirazka={(r) => setDialog({ druh: 'prirazka', kod: r.kod })}
               onDph={() => setDialog({ druh: 'dph' })}
               onPdf={(href) => void stiahni(href)}
+              firma={firmaPonuky}
             />
             <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
           </div>

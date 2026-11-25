@@ -74,6 +74,11 @@ export type VstupHlavicky = {
   datum: string
   /** platnosť ponuky v dňoch (predvolene {@link PLATNOST_PONUKY_DNI}) */
   platnostDni?: number
+  /**
+   * firma je platiteľ DPH (kolo k10; predvolene áno) – neplatiteľ bez IČ DPH nedostane zástupný text `[IČ DPH]`
+   * (riadok IČ DPH sa vynechá; IČ DPH nemusí mať)
+   */
+  platitelDph?: boolean
 }
 
 const alebo = (hodnota: string | null | undefined, zastupny: string) => hodnota?.trim() || zastupny
@@ -97,7 +102,7 @@ export function zostavHlavicku(v: VstupHlavicky): HlavickaPonuky {
       adresa: alebo(v.firma.adresa, ZASTUPNE.adresaFirmy),
       ico: alebo(v.firma.ico, ZASTUPNE.ico),
       dic: alebo(v.firma.dic, ZASTUPNE.dic),
-      icDph: alebo(v.firma.icDph, ZASTUPNE.icDph),
+      icDph: v.platitelDph === false ? (v.firma.icDph?.trim() ?? '') : alebo(v.firma.icDph, ZASTUPNE.icDph),
       logo: v.firma.logo && v.firma.logo.base64 ? { typ: v.firma.logo.typ, base64: v.firma.logo.base64 } : null,
     },
     klient: alebo(v.klient, ZASTUPNE.klient),
@@ -198,8 +203,10 @@ function zostavObsah(modul: Modul, v: VysledokModulu, sadzba: string): Zostavene
 
 export type VstupPonuky = {
   rozpocet: Rozpocet
-  /** výsledok enginu pre `rozpocet` (ak chýba, vypočíta sa) */
+  /** výsledok enginu pre `rozpocet` (ak chýba, vypočíta sa s `platitelDph`) */
   vysledok?: VysledokZakazky
+  /** firma, ktorá ponuku vystavuje, je platiteľ DPH (kolo k10; predvolene áno) – iba keď `vysledok` chýba */
+  platitelDph?: boolean
   hlavicka: HlavickaPonuky
   /** texty ponuky z Nastavení (úvod, záver); vynechané = bez textov */
   texty?: TextyPonukyPreKlienta
@@ -212,7 +219,7 @@ function textyPonuky(t: TextyPonukyPreKlienta | undefined): TextyPonukyPreKlient
 }
 
 function vysledokPre(vstup: VstupPonuky): VysledokZakazky {
-  return vstup.vysledok ?? vypocitajZakazku(vstup.rozpocet)
+  return vstup.vysledok ?? vypocitajZakazku(vstup.rozpocet, { platitelDph: vstup.platitelDph ?? true })
 }
 
 const poradeneModuly = (r: Rozpocet) => [...r.moduly].sort((a, b) => a.poradie - b.poradie)
@@ -227,6 +234,7 @@ export function zostavModulPreKlienta(vstup: VstupPonuky, kod: string): ModulPre
   return {
     ...obsah,
     hlavicka: vstup.hlavicka,
+    platitelDph: vysledok.platitelDph,
     prenesenieDanovejPovinnosti: vysledok.prenesenieDanovejPovinnosti,
     upozornenia,
   }
@@ -247,6 +255,7 @@ export function zostavPonuku(vstup: VstupPonuky, moznosti: { modul?: string } = 
   const zaklad = {
     hlavicka: vstup.hlavicka,
     texty: textyPonuky(vstup.texty),
+    platitelDph: vysledok.platitelDph,
     prenesenieDanovejPovinnosti: vysledok.prenesenieDanovejPovinnosti,
   }
 

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { chybaTvaruPredpony, cisloZakazky, dalsieCisloPonuky, navrhPredpony, upravPredponu, vetaDalsiehoCisla } from './cislovanie'
+import {
+  chybaObsadenejPredpony,
+  chybaTvaruPredpony,
+  cisloZakazky,
+  dalsieCisloPonuky,
+  firmaSPredponou,
+  navrhPredpony,
+  ukazkaCisla,
+  upravPredponu,
+  vetaDalsiehoCisla,
+  type CislovanieFiriem,
+} from './cislovanie'
 
 describe('predpona čísla ponuky', () => {
   it('úprava zadaného textu: okraje, diakritika, veľké písmená', () => {
@@ -40,5 +51,24 @@ describe('predpona čísla ponuky', () => {
     expect(dalsieCisloPonuky('AB', 2026, 0)).toBe('AB-2026-001/1')
     expect(dalsieCisloPonuky('', 2026, 41)).toBe('2026-042/1')
     expect(vetaDalsiehoCisla('MI', 2027, 2)).toBe('Ďalšia ponuka dostane číslo MI-2027-003/1.')
+  })
+
+  it('formulár firmy: ukážka z počítadiel, obsadená predpona inou firmou', () => {
+    const c: CislovanieFiriem = {
+      rok: 2026,
+      posledne: { '': 41, AB: 2 },
+      firmy: [
+        { id: 'a', nazov: 'Prvá', predpona: '' },
+        { id: 'b', nazov: 'Druhá', predpona: 'AB' },
+      ],
+    }
+    expect(ukazkaCisla(c, '')).toBe('Ďalšia ponuka dostane číslo 2026-042/1.')
+    expect(ukazkaCisla(c, 'AB')).toBe('Ďalšia ponuka dostane číslo AB-2026-003/1.')
+    expect(ukazkaCisla(c, 'XY')).toBe('Ďalšia ponuka dostane číslo XY-2026-001/1.')
+    expect(firmaSPredponou(c, 'AB', null)?.nazov).toBe('Druhá')
+    expect(firmaSPredponou(c, 'AB', 'b')).toBeNull()
+    expect(firmaSPredponou(c, '', 'b')?.id).toBe('a')
+    expect(chybaObsadenejPredpony('AB', 'Druhá')).toBe('Predponu AB už má firma „Druhá“ – zvoľte inú.')
+    expect(chybaObsadenejPredpony('', 'Prvá')).toBe('Bez predpony je už firma „Prvá“ – zadajte predponu.')
   })
 })

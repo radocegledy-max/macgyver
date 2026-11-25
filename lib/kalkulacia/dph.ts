@@ -4,7 +4,8 @@
  * - základ = zaokrúhlený súčet bez DPH,
  * - suma s DPH = zaokrúhlené (nezaokrúhlený základ × (1 + sadzba)),
  * - DPH = suma s DPH − základ (doklad vždy sedí),
- * - prenesenie daňovej povinnosti → sadzba 0.
+ * - prenesenie daňovej povinnosti → sadzba 0,
+ * - firma, ktorá ponuku vystavuje, nie je platiteľ DPH (kolo k10) → sadzba 0 a prenesenie sa neuplatní.
  *
  * Splátky: každá okrem poslednej = zaokrúhlený (podiel × nezaokrúhlená suma s DPH), posledná = zaokrúhlená suma
  * s DPH − súčet predchádzajúcich. Ak súčet podielov nie je presne 1, je to chyba a posledná sa počíta ako ostatné.
@@ -14,9 +15,12 @@ import { centy, cislo, d, JEDNA, NULA, STO, zaokruhli } from './desatinne'
 import { fcislo } from './format'
 import type { Cislo, Platba, SumaDph, VysledokSplatok } from './typy'
 
-/** Sadzba, ktorá sa naozaj použije: pri prenesení daňovej povinnosti 0. */
-export function efektivnaSadzba(sadzbaDph: Cislo, prenesenieDanovejPovinnosti: boolean): Cislo {
-  return prenesenieDanovejPovinnosti ? '0' : cislo(d(sadzbaDph))
+/**
+ * Sadzba, ktorá sa naozaj použije: pri prenesení daňovej povinnosti 0, u neplatiteľa DPH 0 (sadzba a prenesenie
+ * uložené na verzii sa nemenia – keď zákazku znova vystavuje platiteľ, platia).
+ */
+export function efektivnaSadzba(sadzbaDph: Cislo, prenesenieDanovejPovinnosti: boolean, platitelDph = true): Cislo {
+  return prenesenieDanovejPovinnosti || !platitelDph ? '0' : cislo(d(sadzbaDph))
 }
 
 /** DPH zo súčtu bez DPH (nezaokrúhleného). */
