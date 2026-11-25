@@ -12,7 +12,7 @@ import { nacitajPodkladyPonuky, nacitajPonukuPreKlienta } from '@/lib/klient/ser
 import { dnesVBratislave, pridajDni } from '@/lib/klient/zostav'
 import { nacitajPodkladyVerzie, nacitajPonukuVerzie } from '@/lib/pohlady/ponuka-verzie'
 import { COOKIE_AKTIVNEJ, hodnotaVolby } from './jadro/aktivna'
-import { idLoga, snimkaZJson } from './jadro/snimka-ponuky'
+import { idLoga, platitelDphVerzie, snimkaZJson } from './jadro/snimka-ponuky'
 import { novaVerziaDb, odosliVerziuDb, upravZakazkuDb, zalozPrazdnuZakazkuDb } from './jadro/zakazky'
 import { pripravSpravu, type PouzivateliaTestu, type Rola } from './sprava/testy'
 import { cookiesAplikacie } from './testy/poziadavka'
@@ -77,6 +77,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   ako('rozpoctar')
   await nastav({ ...FIRMA_A, firmaLogo: LOGO_A, firmaLogoTyp: 'image/png', ponukaUvod: 'Úvod pôvodný', ponukaZaver: 'Záver pôvodný', ponukaPlatnostDni: 14 })
+  await db().update(firma).set({ platitelDph: true }).where(eq(firma.predvolena, true))
 })
 
 afterAll(async () => {
@@ -85,7 +86,8 @@ afterAll(async () => {
 })
 
 /** Prázdna zákazka s klientom (aktívna), jej verzia 1 odoslaná. */
-async function odoslanaZakazka(nazov: string) {
+async function odoslanaZakazka(nazov: string, { neplatitel = false }: { neplatitel?: boolean } = {}) {
+  if (neplatitel) await db().update(firma).set({ platitelDph: false }).where(eq(firma.predvolena, true))
   const z = await db().transaction((tx) =>
     zalozPrazdnuZakazkuDb(tx, { nazov, klient: { meno: 'Ján Pôvodný', adresa: 'Stará 1, Trnava', ico: '33333333', icDph: 'SK2020333333' } }, pouzivatelia.rozpoctar.id),
   )
@@ -121,11 +123,12 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
       klient: 'Ján Pôvodný',
       adresa: 'Stará 1, Trnava',
       odberatel: { ico: '33333333', dic: '', icDph: 'SK2020333333' },
+      platitelDph: true,
       platnostDni: 14,
       texty: { uvod: 'Úvod pôvodný', zaver: 'Záver pôvodný' },
     })
     // strážca: snímka nemá kam uložiť nič interné (nákup, prirážku, dodávateľa, interné poznámky, e-mail, telefón)
-    expect(Object.keys(v?.snimkaPonuky ?? {}).sort()).toEqual(['adresa', 'firma', 'format', 'klient', 'odberatel', 'platnostDni', 'texty', 'zakazka'])
+    expect(Object.keys(v?.snimkaPonuky ?? {}).sort()).toEqual(['adresa', 'firma', 'format', 'klient', 'odberatel', 'platitelDph', 'platnostDni', 'texty', 'zakazka'])
     expect(JSON.stringify(v?.snimkaPonuky)).not.toMatch(/nakup|prirazk|zisk|marz|dodavatel|poznamk|email|telefon/i)
     expect(v?.snimkaLogoId).toBe(idLoga('image/png', LOGO_A))
     const loga = await db().select().from(logoPonuky).where(eq(logoPonuky.id, v?.snimkaLogoId as string))
@@ -181,7 +184,7 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
   it('zmena firmy zákazky po odoslaní: odoslaná verzia ostane na snímke, nová verzia má novú firmu', async () => {
     const z = await odoslanaZakazka('Snímka – iná firma')
     const pred = await nacitajPonukuVerzie(z.verziaId)
-    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', ico: '55555555', ponukaUvod: 'Úvod druhej', poradie: 1 }).returning()
+    const [druha] = await db().insert(firma).values({ nazov: 'Druhá firma s. r. o.', ico: '55555555', ponukaUvod: 'Úvod druhej', poradie: 1, predponaCisla: 'DF' }).returning()
     await db().transaction((tx) => upravZakazkuDb(tx, z.zakazkaId, { firmaId: druha!.id }, pouzivatelia.rozpoctar.id))
     expect((await nacitajPonukuVerzie(z.verziaId))?.ponuka).toEqual(pred?.ponuka)
     await db().transaction((tx) => novaVerziaDb(tx, z.zakazkaId, null))
@@ -247,8 +250,27 @@ describe('snímka hlavičky a textov pri odoslaní', () => {
       adresa: '',
       // snímka pred kolom k9 IČO / DIČ / IČ DPH klienta nemá
       odberatel: { ico: '', dic: '', icDph: '' },
+      // snímka pred kolom k10 údaj o platiteľovi DPH nemá = platiteľ
+      platitelDph: true,
       platnostDni: 30,
       texty: { uvod: '', zaver: '' },
     })
+    expect(snimkaZJson({ format: 1, platitelDph: false })?.platitelDph).toBe(false)
+    expect(snimkaZJson({ format: 1, platitelDph: 'nie' })?.platitelDph).toBe(true)
+  })
+
+  it('neplatiteľ DPH (kolo k10): odoslaná verzia ostáva bez DPH aj po zapnutí platiteľa a zmene firmy; staršia snímka = platiteľ', async () => {
+    const z = await odoslanaZakazka('Snímka – neplatiteľ', { neplatitel: true })
+    const [v] = await db().select().from(verziaRozpoctu).where(eq(verziaRozpoctu.id, z.verziaId))
+    expect(v?.snimkaPonuky?.platitelDph).toBe(false)
+    const pred = await nacitajPonukuVerzie(z.verziaId)
+    expect([pred?.ponuka.platitelDph, pred?.ponuka.zhrnutie?.sumy.dph]).toEqual([false, '0.00'])
+    await db().update(firma).set({ platitelDph: true }).where(eq(firma.predvolena, true))
+    expect((await nacitajPonukuVerzie(z.verziaId))?.ponuka).toEqual(pred?.ponuka)
+    // platitelDphVerzie: odoslaná podľa snímky (bez údaja = platiteľ), rozpracovaná podľa firmy
+    expect(platitelDphVerzie({ uzamknutaKedy: new Date(), snimkaPonuky: v?.snimkaPonuky }, true)).toBe(false)
+    expect(platitelDphVerzie({ uzamknutaKedy: new Date(), snimkaPonuky: { format: 1 } }, false)).toBe(true)
+    expect(platitelDphVerzie({ uzamknutaKedy: new Date(), snimkaPonuky: null }, false)).toBe(true)
+    expect(platitelDphVerzie({ uzamknutaKedy: null, snimkaPonuky: null }, false)).toBe(false)
   })
 })

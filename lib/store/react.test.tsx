@@ -5,7 +5,7 @@ import { vzorovaZakazka } from '@/lib/testy/operacie'
 import { verzieRozpoctu } from '@/lib/testy/server'
 
 import { vytvorObchod } from './obchod'
-import { ObchodProvider, useObchod, useRozpocet, useVysledok } from './react'
+import { ObchodProvider, useObchod, useObchodAkJe, useRozpocet, useVysledok } from './react'
 import { plytkoRovnake } from './vyber'
 
 const VZOR = vzorovaZakazka()
@@ -34,6 +34,21 @@ describe('väzby pre React', () => {
       </ObchodProvider>,
     )
     expect(html).toBe('<p>8893.58<!-- --> · <!-- -->0<!-- --> · <!-- -->ulozene<!-- --> · <!-- -->function</p>')
+  })
+
+  it('useObchodAkJe: bez providera null, s providerom obchod', () => {
+    function Ma() {
+      return <p>{useObchodAkJe() === null ? 'bez' : 's obchodom'}</p>
+    }
+    const obchod = vytvorObchod({ rozpocet: VZOR, verziaRozpoctuId: 'v1', verzie: verzieRozpoctu(VZOR) }, { ulozit: async () => ({ ok: true, verzie: {} }) })
+    expect(renderToString(<Ma />)).toBe('<p>bez</p>')
+    expect(
+      renderToString(
+        <ObchodProvider obchod={obchod}>
+          <Ma />
+        </ObchodProvider>,
+      ),
+    ).toBe('<p>s obchodom</p>')
   })
 
   it('bez providera hook zlyhá so zrozumiteľnou hláškou', () => {

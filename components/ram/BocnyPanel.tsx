@@ -333,7 +333,10 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   )
 }
 
-/** „Zákazka spolu“ na spodku panela: suma bez DPH (28 px / 800) a „bez DPH · N položiek“ – živo z obchodu rozpočtu. */
+/**
+ * „Zákazka spolu“ na spodku panela: suma bez DPH (28 px / 800) a „bez DPH · N položiek“ – živo z obchodu rozpočtu.
+ * Firma zákazky nie je platiteľ DPH (kolo k10): suma je celá suma ponuky – iba „N položiek“.
+ */
 function ZakazkaSpolu() {
   const { sumy } = useUdajeShellu()
   const poloziek = useVysledok((v) => Object.values(v.moduly).reduce((n, m) => n + (m.zapnuty ? m.pocetPoloziek : 0), 0))
@@ -342,7 +345,10 @@ function ZakazkaSpolu() {
     <div data-rz="zakazka-spolu">
       <p className="text-xs font-medium text-panel-ink-2">Zákazka spolu</p>
       <p className="text-[28px] font-extrabold leading-[1.2] tracking-[-0.01em] text-white num">{eur(sumy.bezDph)}</p>
-      <p className="text-xs font-medium text-panel-ink-2">bez DPH · {plural(poloziek, 'položka', 'položky', 'položiek')}</p>
+      <p className="text-xs font-medium text-panel-ink-2">
+        {sumy.platitelDph ? 'bez DPH · ' : ''}
+        {plural(poloziek, 'položka', 'položky', 'položiek')}
+      </p>
     </div>
   )
 }

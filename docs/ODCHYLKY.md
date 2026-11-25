@@ -7,6 +7,186 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k10 – agent: Agent na každej obrazovke, skripty firmy, zvyklosti (25. 11. 2026)
+
+**Prečo:** zadávateľ (aplikáciu bude používať jeho brat – netechnický človek): „dôležité je nech to má šikovného
+agenta, ktorý bude vedieť robiť skripty na základe zvyklostí, aby to nežralo veľa kreditu, ale aby to bolo rozumné“
+a na výklad: „agenta daj všade kam treba“. Návrh stavby, rozhrania a stav po stavbe sú v `docs/AGENT.md` (§9).
+
+**Čo platí teraz:**
+
+- **Panel Agent na každej obrazovke rámu:** tlačidlo „Agent“ v prvom riadku obsahu (Zákazky, detail zákazky,
+  kroky 1 – 4, Správa, Účet; pod 768 px iba ikona), číslo iba v Skladaní (upozornenia, súvislosti, návrhy cien,
+  „zvyčajne pridávate“). Jeden panel s rovnakou stavbou: pole „Čo mám spraviť?“ + Spustiť a pod ním výsledok so
+  značkou **bez AI** / **AI**; pod prázdnym poľom príklady obrazovky (klik spustí); **Skripty** – čipy aktívnych
+  skriptov (naraz 6, najpoužívanejšie prvé – ostatné rozbalí „Ďalšie skripty (n)“), v kroku 1 – 4 aj „Uložiť zákazku
+  ako skript“, pre Admina „Spravovať skripty“; časti obrazovky – Skladanie Návrhy cien, Súvislosti, Zvyčajne pridávate, Upozornenia; Ponuka „Texty pre
+  klienta“ (Text ponuky, E-mail klientovi, pri dvoch verziách Zhrnutie zmien); Zákazky a Správa pre Admina „Návrhy
+  zo zvyklostí (n)“; tichý riadok „Skripty a kontroly bežia bez AI. AI sa použije iba pri voľnom príkaze.“ Od 768 px
+  pri pravom okraji a nemodálny, pod 768 px cez celé okno; Esc zavrie a vráti focus na tlačidlo; akcia „Agent“
+  v palete Ctrl K.
+- **Poradie príkazu:** skript firmy (názov alebo spúšťacia fráza – bez diakritiky, aj s inou koncovkou) → pravidlo
+  bez AI (cieľový príkaz v Skladaní, „ulož ako skript“, „nová zákazka …“, texty Ponuky, prechody, „otvor <číslo /
+  časť názvu>“, „zapni / vypni <konfigurátory>“, miestnosti „obývačka 4x5, kúpeľňa 2x2,5, výška 2,6“) → AI (iba
+  v kroku 1 – 4: v Skladaní dnešný poradca, v Konfigurátoroch, Výmerach a Ponuke nový účel `agent`) → „Toto zatiaľ
+  neviem.“ s príkladmi. Viac skriptov alebo nejasný konfigurátor („elektro“) → čipy na výber, nič sa nehádá. Keď AI
+  nebeží (vypnutá, limit, bez kľúča), skripty a pravidlá fungujú ďalej a veta to povie.
+- **Skripty firmy:** pomenovaný postup zo šiestich druhov krokov (zapnúť konfigurátory, pridať zostavu, pridať
+  položky z cenníka s pravidlom množstva, rýchly štart, prirážka, texty ponuky); beží bez AI jedným klikom ako jedna
+  dávka s jedným „Vrátiť“, nič nemaže ani neprepisuje, preskočené povie s dôvodom, sumy vo vete sú z enginu. Vzniká
+  z „Uložiť zákazku ako skript“ (prehľad krokov ako vety, vyhodiť krok, názov, veta o tom, čo sa nedostane),
+  z „Uložiť ako skript – nabudúce bez AI“ pod prijatým návrhom AI (príkaz sa stane spúšťacou frázou – ten istý
+  príkaz druhýkrát beží bez AI), z prijatého návrhu v Zvyklostiach a tlačidlom „Nový skript“ v Správe. Spúšťa a zo
+  zákazky ukladá Admin a Rozpočtár, upravuje Admin, Čitateľ skripty nevidí.
+- **Nová zákazka skriptom:** v dialógu pri prázdnej zákazke riadok „Začať skriptom (nepovinné)“ s čipmi aktívnych
+  skriptov, nič vybrané vopred; zákazka sa založí a skript použije v jednej transakcii, na kroku 1 hláška „Zákazka je
+  založená so skriptom „…“. …“ s „Vrátiť“ („Skript je vrátený – zákazka je prázdna.“). Čip skriptu na Zákazkách
+  a príkaz „nová zákazka <názov>“ otvoria dialóg predvyplnený.
+- **Zvyklosti:** rozbor bez AI (nulový kredit) nad poslednou odoslanou verziou každej nearchivovanej zákazky okrem
+  vzorovej, od 3 odoslaných ponúk („Agent sa učí z odoslaných ponúk. Zatiaľ sú 2 – návrhy pribudnú od 3.“). Prahy
+  na jednom mieste (`PRAHY` v `lib/agent/zvyklosti.ts`): skript zo zvyklosti = aspoň 2 položky, každá aspoň v 3
+  ponukách a v 60 % ponúk s konfigurátorom; zvyčajne aj = A spolu s B aspoň 3× a v 80 % ponúk s A (najviac 12 na
+  konfigurátor); zvyčajná prirážka a texty = rovnaká hodnota aspoň v 3 ponukách a v 60 %, iná než predvolená;
+  opakovaný príkaz = prijatý s AI aspoň 2×. Každý návrh má dôkaz „v 5 zo 6 ponúk“ a zoznam zákaziek. Prepočet po
+  odoslaní verzie (mimo transakcie – odoslanie nespomalí ani nepokazí) a tlačidlom „Prepočítať“; zamietnutý návrh sa
+  už nevráti.
+- **Zvyčajne aj v Skladaní:** prijaté pravidlo → v paneli časť „Zvyčajne pridávate“ s riadkom „K ‚A‘ zvyčajne
+  pridávate ‚B‘ (v 5 zo 6 ponúk).“ a „Pridať“ (bez AI, jedno Vrátiť zmenu); riadok zmizne, keď B v konfigurátore je.
+- **Správa → Agent** (iba Admin, položka menu „AI“ je teraz „Agent“): záložky **Skripty** (tabuľka Skript · Použitý ·
+  Aktívny s prepínačom a „Vrátiť“; detail s krokmi ako vetami, Upraviť / posun / odstránenie kroku s „Vrátiť“, panel
+  kroku, spúšťacie frázy, Vytvoriť kópiu, Zmazať skript s potvrdením; Nový skript), **Zvyklosti** (návrhy s Prijať /
+  Upraviť a prijať / Zamietnuť a „Vrátiť“, Prepočítať, pravidlá „zvyčajne aj“ s prepínačom) a **AI a kredit**
+  (doterajšia obrazovka Správa → AI a nad ňou „Tento mesiac: N úloh bez AI (skripty a pravidlá), M s AI.“).
+  `/sprava/ai` a `/nastavenia/ai` presmerujú na AI a kredit; záložky sú v palete Ctrl K; História zmien pozná skripty,
+  pravidlá a predvolené hodnoty zo zvyklostí (druh zmeny „Agent – skripty a zvyklosti“).
+- **Úlohy a kredit:** každý príkaz a klik v paneli je úloha (kto, kedy, obrazovka, skript / pravidlo / AI, výsledok;
+  text príkazu iba v databáze aplikácie) – z nich „použitý N-krát“, štatistika mesiaca a opakované príkazy. Nový účel
+  `agent` má úsporné nastavenie poradcu; modely ani parametre volania Claude API sa nemenili.
+- **Premenovanie:** „Asistent“ a „Asistent a kontrola“ sú v celom rozhraní „Agent“ (tlačidlo, panel, hlášky AI,
+  vypínač „AI pre túto zákazku“, nápovedy, „nález agenta“ pri záložke sekcie). Starý panel asistenta a príkazový
+  riadok sú zmazané; kód `components/asistent` ostal pre časti Skladania v paneli.
+
+**Rozhodnutia nad rámec zadania / odchýlky** (všetky v `docs/AGENT.md` §9.2):
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| príklady pod poľom | iba pravidlá obrazovky (najviac 3); skripty sú hneď pod nimi ako čipy, zástupný text môže pomenovať skript | príklady neopakujú čipy skriptov a textov pre klienta, ktoré sú hneď pod poľom |
+| nejasný konfigurátor | „elektro“ (Elektroinštalácia aj Elektrospotrebiče), „stavbu“: jasné časti príkazu sa vykonajú, pri nejasnej veta alebo čipy „Ktorý konfigurátor myslíte pri „elektro“?“ | nič nehádať |
+| časť názvu skriptu | 1 – 3 slová z názvu ponúknu skript na výber, sám sa nespustí ani jediný | neúplný názov nie je istý úmysel |
+| kde beží AI | iba v kroku 1 – 4 aktívnej zákazky; detail zákazky, Zákazky, Správa a Účet bez AI (okrem „nová zákazka <popis>“ → sprievodca) | panel pracuje so zákazkou iba v krokoch |
+| odoslaná / staršia verzia, Čitateľ | príkaz, ktorý by menil zákazku, sa nevykoná ani nepošle AI; pod poľom pokojná veta | AI by aj tak nič nezmenila |
+| čip skriptu na Zákazkách | otvorí Novú zákazku so skriptom vybraným; v Správe a na Účte je namiesto čipov veta a „Spravovať skripty“ (Admin) | skript pracuje iba v otvorenej alebo novej zákazke |
+| po založení zákazky z panela | panel sa zavrie; veta „Otváram …“ sa na novej obrazovke zahodí | modálny dialóg a hláška s „Vrátiť“ na kroku 1 nesmú byť zakryté |
+| Uložiť ako skript z návrhu AI | iba keď sa návrh dá vyjadriť krokmi: zapnutie konfigurátorov, nové položky z cenníka, prirážka (pevné percento), texty; pri cenách, výmerách, miestnostiach, vypnutí konfigurátora či položkách mimo cenníka tlačidlo nie je | skript je konečná množina krokov |
+| Začať skriptom | iba pri prázdnej zákazke (nie Zo vzoru, Z Excelu, sprievodca) | skript sa použije v tej istej transakcii ako založenie prázdnej zákazky |
+| zvyklosti | zdroj bez archivovaných zákaziek; „zvyčajne aj“ bez položiek, ktoré sú v ponukách tak či tak; odtlačok z kľúča návrhu | zamietnutý sa nevráti ani pri inom odvodenom množstve |
+| Vrátiť v Zvyklostiach | po Prijať aj Zamietnuť; prijatý skript, ktorý medzitým niekto upravil, sa nevráti | zásada „namiesto potvrdenia Vrátiť“ |
+| kópia skriptu | „… (kópia)“ bez spúšťacích fráz | dve rovnaké frázy by z príkazu urobili výber |
+| Zvyčajne pridávate | samostatná časť panela pod Súvislosťami (zadanie: v Súvislostiach) | — |
+| štatistika | nerozpoznané príkazy bez AI sa nerátajú; úloha s AI je jedna (návrh → prijatý / zamietnutý) | počty hovoria o kredite |
+
+**Známe nedostatky** (`docs/AGENT.md` §9.3): žiadne otvorené – príklady na detaile zákazky a pre Čitateľa, skripty
+nad šesť pre Rozpočtára („Ďalšie skripty (n)“ v paneli), komentár kópie skriptu a E2E AI agenta mimo Skladania sú
+opravené v záverečnej fáze kola.
+
+**Dáta – migrácia 0016_agent** (jediná v tejto časti kola): iba nové tabuľky `agent_skript`, `agent_uloha`,
+`agent_navrh`, `agent_pravidlo` s CHECK obmedzeniami, indexmi a triggerom verzie riadku pri skripte a pravidle.
+Existujúce tabuľky, zákazky ani verzie riadkov sa nemenia; po migrácii sú nové tabuľky prázdne – firma začína bez
+skriptov a návrhy zo zvyklostí pribudnú pri prvom prepočte (po odoslaní verzie alebo tlačidlom „Prepočítať“).
+
+**Čo sa nerobilo:** AI nad voľbami dynamického konfigurátora, hromadné úpravy cenníka príkazom, lacnejší model pre
+jednoduché úlohy, mazanie zákazky príkazom (nevratné – agent to nerobí), ďalšie dynamické konfigurátory, hlasové
+zadávanie, plánované úlohy.
+
+**Merania (záverečný build k10 – firmy aj agent, commit fad2e70):** typecheck a lint 0 / 0; `db:generate` bez novej
+migrácie; Vitest 183 súborov, 1 815 testov, pokrytie `lib/kalkulacia`, `lib/operacie`, `lib/store` 100 %; E2E celá
+sada (297 testov) nad tým istým buildom desk-1440 291 prešlo / 6 preskočených / 0 zlyhalo, lap-1024 147 / 150 / 0,
+mobil-390 165 / 132 / 0 (preskočené = testy viazané na inú šírku); axe (WCAG 2.2 AA + best-practice) – panel Agent
+na Zákazkách, v kroku 1, Výmerach, Skladaní a Ponuke, Uložiť zákazku ako skript, Nová zákazka so „Začať skriptom“,
+Správa → Agent (Skripty, detail skriptu, Zvyklosti s návrhmi, AI a kredit), Firmy a ponuka, Ponuka neplatiteľa pri
+1 440 a 390 px, svetlý aj tmavý režim: 52 behov bez porušenia a bez vodorovného pretečenia.
+
+**Generálka nad kópiou ostrých dát (25. 11. 2026, po záverečnom builde):** migrácie 0014 – 0016 nad čerstvou kópiou
+prešli, čísla zákaziek ostali rovnaké, doterajšia firma je platiteľ DPH bez predpony; vzorová zákazka má ako
+platiteľ rovnaké súčty ako predtým a po prepnutí na firmu neplatiteľa jednu sumu „Spolu“, vetu „Dodávateľ nie je
+platiteľ DPH.“ a číslo s predponou (obrazovka aj PDF), po návrate pôvodné číslo. Našla jednu chybu: „otvor 2026-001“
+sa pýtal, ktorú zákazku, lebo číslo je aj koncom „DD-2026-001“ druhej firmy – opravené (celé číslo má prednosť,
+`zhodyZakaziek` s testom, commit bd8029f); po oprave nový build, Vitest agenta a E2E `k10-agent-*` pri desk-1440
+(21 testov) prešli.
+
+## Kolo k10 – firmy: platiteľ DPH, vlastné číslovanie každej firmy, nová firma prázdna (25. 11. 2026)
+
+**Prečo:** zadávateľ odpovedal na otázky z kola k9: „DPH daj voliteľne“, číslovanie „áno, každá vlastné“, nová firma
+„asi prázdne“.
+
+**Čo platí teraz:**
+
+- **Nová firma začína prázdna:** „Pridať (ďalšiu) firmu“ nepreberá úvod, záver ani platnosť ponuky z predvolenej firmy
+  (texty prázdne, platnosť 30 dní, platiteľ DPH). „Vytvoriť kópiu“ kopíruje všetko okrem predpony čísla.
+- **Platiteľ DPH** – prepínač v Údajoch firmy (predvolene zapnutý, existujúce firmy zapnuté; veta pod ním povie, čo
+  vypnutie znamená; ukladá sa s údajmi firmy, História zmien). Zákazka firmy, ktorá nie je platiteľ: engine počíta so
+  sadzbou 0 a prenesenie daňovej povinnosti sa neuplatní (uložená sadzba a prenesenie na verzii sa nemenia – keď
+  zákazku znova vystavuje platiteľ, platia). Všade, kde bola trojica bez DPH / DPH / s DPH (súčty Ponuky, náhľad, PDF,
+  súčty konfigurátorov v náhľade a PDF, interný XLSX, porovnanie verzií, náhľad importu, rozpočet naživo konfigurátora),
+  je jedna suma **Spolu**; bočný panel a súhrn zostavy bez „bez DPH“. V ponuke pre klienta (náhľad aj PDF) je pod
+  súčtom „Dodávateľ nie je platiteľ DPH.“ Na Ponuke namiesto DPH so „Zmeniť“ veta „<Firma> nie je platiteľ DPH – ponuka
+  je bez DPH.“ (Admin s odkazom „Upraviť v Správe“ na tú firmu). Doložka a upozornenie kontroly pri prenesení sa
+  neukážu. Odoslaná verzia má údaj v snímke ponuky (staršie snímky = platiteľ) – neskoršia zmena prepínača ani firmy
+  zákazky ju nezmení; rozpracovaná verzia sa riadi aktuálnou firmou. Asistent AI dostane v kontexte zákazky aj
+  v kontexte textov pre klienta vetu, že sumy sú konečné a texty pre klienta nepíšu „s DPH / bez DPH“; veta v systémovom
+  prompte už netvrdí „DPH je 23 %“ (sadzbu uvádza kontext).
+- **Vlastné číslovanie** – „Predpona čísla ponuky“ v Údajoch firmy a v dialógu Nová firma (0 – 6 znakov A – Z a 0 – 9,
+  píše sa rovno veľkými písmenami bez diakritiky; pod poľom vždy „Ďalšia ponuka dostane číslo AB-2026-001/1.“, pri
+  existujúcej firme aj „Zmena platí iba pre nové zákazky – existujúce si číslo nechajú.“). Predpona je medzi firmami
+  jedinečná (aj prázdna); obsadenú ohlási pole hneď pri písaní aj server. Nová firma: návrh z názvu (začiatočné
+  písmená prvých dvoch slov, obsadený + číslica 2, 3 …), kým ho používateľ neprepíše; prázdna predpona, ktorú už má
+  iná firma, = server použije návrh (ukážka to rovno ukáže). Číslo zákazky `PREDPONA-RRRR-NNN` (bez predpony
+  `RRRR-NNN`), číslo ponuky `<číslo zákazky>/<verzia>`. Počítadlo je radom predpony – číslo je jedinečné v celej
+  aplikácii aj po zmene predpony. Zmena firmy zákazky (Ponuka, úprava zákazky) dá zákazke číslo z radu novej firmy,
+  návrat k firme to isté číslo (rezervácie `zakazka_cislo_firmy`), opakované prepínanie čísla nemíňa; oznam „Ponuku
+  vystavuje <Firma>. Číslo ponuky je teraz AB-2026-003/1.“ (po Vrátiť „… Číslo ponuky je znova …“), audit poľa `cislo`.
+  Odoslané verzie si číslo ponuky nechajú. Prideľuje trigger v DB (vloženie aj zmena `firma_id`) – všetky cesty
+  (prázdna, zo vzoru, import, sprievodca, seed), súbežné založenia dostanú rôzne čísla.
+
+**Rozhodnutia nad rámec zadania / odchýlky:**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| IČ DPH neplatiteľa | neplatiteľ bez IČ DPH nedostane v ponuke zástupný text `[IČ DPH]` (riadok sa vynechá) a „V ponuke zatiaľ chýba“ ani kontrola ho nevyžadujú | neplatiteľ IČ DPH spravidla nemá – ponuka by inak mala navždy zástupný text a kontrola by stále hlásila chýbajúce údaje |
+| Údaje firmy | prepínač Platiteľ DPH a Predpona čísla ponuky sú vo formulári Údaje firmy (uložia sa tlačidlom „Uložiť údaje firmy“, „Neuložené zmeny“) | údaje do hlavičky ponuky na jednom mieste; prepínač, ktorý by sa ukladal hneď, by sa v tom istom boxe správal inak ako polia |
+| rok čísla pri zmene firmy | nové číslo z radu novej firmy má rok založenia zákazky (ako číslo pri založení) | `RRRR` v čísle zákazky je rok založenia; zmena firmy v januári nemení rok zákazky |
+| odoslané verzie bez uloženého čísla ponuky | migrácia 0015 im doplní číslo, ktoré dnes ukazujú (`<číslo zákazky>/<verzia>`) | odvodené číslo by sa po zmene firmy zákazky zmenilo – „odoslané verzie si číslo ponuky nechajú“ by neplatilo (týka sa iba verzií odoslaných pred migráciou 0007 – od nej sa číslo pri odoslaní ukladá) |
+| interný XLSX neplatiteľa | súčtový riadok „CELKOVÁ SUMA“ (Zhrnutie aj „SUMA SPOLU“) bez riadkov DPH a sadzby, v Zhrnutí „Dodávateľ nie je platiteľ DPH.“; importér prijme aj riadok „CELKOVÁ SUMA“ | jedna suma ako všade; spätný import zošita ostáva (sadzbu vezme z Nastavení s upozornením) |
+| zoznamy Zákaziek, Verzie, Vydané ponuky | stĺpec „Suma bez DPH“ ostal (jedno číslo na riadok, u neplatiteľa = Spolu) | v zozname sú zákazky rôznych firiem; suma bez DPH je pravdivá pre obe (neplatiteľ DPH nepridáva) a triedenie „Predaj bez DPH“ ostáva jednotné |
+| porovnanie verzií | jedna suma „Spolu“ iba keď sú obe verzie bez DPH; pri zmiešaných (odoslaná ako platiteľ, nová ako neplatiteľ) trojica s DPH 0 pri neplatiteľovi | rozdiel DPH medzi verziami je vtedy informácia |
+| obchod na klientovi | zmena platiteľa (iná firma zákazky, prepínač) prepočíta súčty v tom istom obchode (`nastavPlatitelaDph`), nie nový obchod | zmena firmy na Ponuke nesmie zahodiť históriu Vrátiť zmenu ani neuložené zmeny |
+| prázdna predpona pri úprave existujúcej firmy | obsadená prázdna predpona = chyba pri poli („Bez predpony je už firma …“), návrh sa použije iba pri založení | v úprave by tichá náhrada inou predponou prekvapila |
+| úprava zákazky (dialóg) | po zmene firmy oznam „Údaje zákazky … sú uložené. Číslo zákazky je teraz …“ | zmena čísla sa nesmie stať potichu ani mimo Ponuky |
+| sprievodca nového rozpočtu | odhad sumy „s DPH“ a kontext AI sprievodcu počítajú ako platiteľ | zákazka ešte neexistuje (dostane predvolenú firmu); ak by predvolená firma bola neplatiteľ, zmení sa iba informatívny odhad – na Ponuke už platí správne |
+
+**Migrácia 0015_firmy_dph_a_cislovanie** (jediná v kole): `firma.platitel_dph` (všetky existujúce = áno),
+`firma.predpona_cisla` (predvolená firma prázdna – jej rad `RRRR-NNN` pokračuje; ostatné firmy, ak sú, dostanú návrh
+z názvu, záznam v Histórii zmien „systém“; verzia riadku firmy sa nemení), jedinečný index a CHECK predpony;
+`cislovanie_zakazok.predpona` (dnešné riadky `''`, PK `predpona, rok`); CHECK čísla zákazky
+`^([A-Z0-9]{1,6}-)?[0-9]{4}-[0-9]{3,}$`; tabuľka `zakazka_cislo_firmy` naplnená z existujúcich zákaziek (zákazka,
+jej firma, jej číslo); odoslaným verziám bez uloženého čísla ponuky doplní to isté číslo, aké ukazovali (strážca
+uzamknutia a verzia riadku pri tom vypnuté); trigger `pridel_cislo` pri vložení aj zmene `firma_id`, rezervácia novej
+zákazky po vložení. Žiadne číslo zákazky ani ponuky sa nemení, staré stĺpce sa nemažú. Overené testom nad schémou
+po 0014 s dátami (`lib/db/migracia-cislovanie.db.test.ts`); `db:generate` po migrácii nehlási zmeny.
+
+**Merania (záverečný build k10 – firmy, pred agentom AI):** typecheck a lint 0 / 0; Vitest 174 súborov, 1 620 testov, pokrytie `lib/kalkulacia`, `lib/operacie`,
+`lib/store` 100 %; E2E celá sada desk-1440 270 prešlo / 6 preskočených / 0 zlyhalo; nové a dotknuté specy
+(k10-firmy-*, k9-sprava-firmy, k9-zakazka-firmy, k4-ponuka) pri mobil-390 21 / 17 / 0. lap-1024 a celá sada mobil-390
+po spojení s agentom AI.
+
+**Otvorené pre zadávateľa:**
+- Má neplatiteľ v Údajoch firmy pole IČ DPH vôbec vidieť (dnes áno – niektorí neplatitelia sú registrovaní pre DPH
+  podľa § 7a a IČ DPH majú)?
+- Stačí predpona, alebo bude chcieť aj iný tvar čísla (napr. bez roka)? Sadzba DPH podľa firmy? (Mimo rozsahu k10.)
+
+**Neoverené:** čítačka obrazovky ručne; axe na nových obrazovkách (skripty axe v balíku kola nie sú); súbežné
+prepínanie firmy tej istej zákazky dvoma používateľmi naraz (stráži zámok riadku zákazky a verzia riadku).
+
 ## Kolo k9 – viac firiem, ktoré vystavujú ponuku, a overenie IČ DPH vo VIES (24. 11. 2026)
 
 **Prečo:** zadávateľ: „pri dodávateľoch aj odberateľoch sprav pls overenie cez VIES, ušetrí to čas a aj kontroluje

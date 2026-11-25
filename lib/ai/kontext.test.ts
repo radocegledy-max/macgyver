@@ -4,7 +4,7 @@ import { polozka, upravPolozku } from '@/lib/testy/data'
 import { POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
-import { citliveRetazce, kontextModulu, maskujPoziadavku, maskujText, textKontextu, udajePreModel, ZASTUPNY_TEXT } from './kontext'
+import { citliveRetazce, kontextModulu, maskujPoziadavku, maskujText, textKontextu, udajePreModel, VETA_NEPLATITELA_PRE_MODEL, ZASTUPNY_TEXT } from './kontext'
 
 describe('kontext pre model a súkromie', () => {
   it('kontext je iba z rozpočtu: bez poznámok položiek, s výsledkami enginu', () => {
@@ -21,6 +21,17 @@ describe('kontext pre model a súkromie', () => {
     expect(p25).toMatchObject({ vazba: 'steny', mnozstvo: '72.8', nakupMj: '0.8', rezim: 'inherit', stav: [] })
     expect(k.polozky.filter((p) => p.stav.includes('bez ceny'))).toHaveLength(4)
     expect(kontextModulu(r, 'neexistuje')).toBeNull()
+  })
+
+  it('firma, ktorá nie je platiteľ DPH (kolo k10): kontext povie, že sumy sú konečné, bez sadzby a sumy s DPH', () => {
+    const r = { ...vzorovaZakazka(), prenesenieDanovejPovinnosti: true }
+    const platitel = JSON.parse(textKontextu(r, null).replace(/^<zakazka>|<\/zakazka>$/g, ''))
+    expect(platitel).toMatchObject({ platitelDph: true, sadzbaDph: '0', prenesenieDanovejPovinnosti: true, sucty: { predaj: '66131.21', sDph: '66131.21' } })
+    const z = JSON.parse(textKontextu(r, null, false).replace(/^<zakazka>|<\/zakazka>$/g, ''))
+    expect(z).toMatchObject({ platitelDph: false, dph: VETA_NEPLATITELA_PRE_MODEL, sucty: { predaj: '66131.21' } })
+    expect(Object.keys(z)).not.toContain('sadzbaDph')
+    expect(Object.keys(z.sucty)).not.toContain('sDph')
+    expect(VETA_NEPLATITELA_PRE_MODEL).toContain('nepíš „s DPH“ ani „bez DPH“')
   })
 
   it('citlivé reťazce: celé meno aj jeho slová, adresa po častiach, e-mail, telefón aj bez medzier, názov zákazky', () => {

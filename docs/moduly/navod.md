@@ -14,13 +14,87 @@ v `docs/moduly/navod-sprava.md`.
 - **Na mobile a v úzkom okne** je namiesto panela hore tmavá lišta: logo, názov zákazky a tlačidlo ponuky (tri
   čiarky). To otvorí ten istý panel ako zásuvku; zavriete ju krížikom, klávesom Esc alebo klikom vedľa. Pod lištou
   je pás štyroch krokov.
-- **Prvý riadok obsahu:** vľavo kde práve ste (napr. „Výmery · krok 2 zo 4“), vpravo tlačidlá **Asistent** (iba
-  v skladaní, číslo = počet upozornení), **Vrátiť zmenu** (šípka späť; vráti vždy jeden krok – aj Ctrl + Z, keď
-  nepíšete do poľa) a **Hľadať** (lupa, Ctrl + K – nájde krok, konfigurátor, položku zákazky, dlaždicu Stavby –
-  práca (otvorí jej krok), obrazovku Správy aj Môj účet; na obrazovke Zákazky aj zákazku).
+- **Prvý riadok obsahu:** vľavo kde práve ste (napr. „Výmery · krok 2 zo 4“), vpravo tlačidlá **Agent** (na každej
+  obrazovke – pozri časť „Agent“ nižšie; číslo v skladaní = počet upozornení), **Vrátiť zmenu** (šípka späť; vráti
+  vždy jeden krok – aj Ctrl + Z, keď nepíšete do poľa) a **Hľadať** (lupa, Ctrl + K – nájde krok, konfigurátor,
+  položku zákazky, dlaždicu Stavby – práca (otvorí jej krok), obrazovku Správy aj Môj účet; na obrazovke Zákazky aj
+  zákazku).
 - **Spodná lišta** v krokoch 1 – 3: vľavo stav, vpravo **Späť** a hlavné tlačidlo s tým, čo nasleduje (napr.
   **Ďalej: Výmery**).
 - Otázky typu „Naozaj …?“ zavriete bez zmeny klávesom Esc. Logo **macguyver** vás vždy vráti na Zákazky.
+
+## Agent – napíšte alebo kliknite, čo chcete
+
+Na každej obrazovke je v prvom riadku vpravo tlačidlo **Agent** (na mobile iba ikona). Otvorí panel – na počítači pri
+pravom okraji (obrazovka vedľa ostane ovládateľná), na mobile cez celú obrazovku. Panel je všade rovnaký:
+
+1. **Čo mám spraviť?** – napíšte, čo chcete, a stlačte **Spustiť** (alebo Enter). Pod prázdnym poľom je **Napríklad**
+   s príkazmi pre túto obrazovku – klik na príklad ho rovno spustí. Výsledok sa ukáže hneď pod poľom.
+2. **Skripty** – postupy vašej firmy (napr. „Kúpeľňa komplet“), najpoužívanejšie prvé; keď ich je viac než šesť,
+   ostatné ukáže **Ďalšie skripty (n)**. V zákazke klik na skript ho hneď použije; na obrazovke Zákazky otvorí Novú
+   zákazku s týmto skriptom. V zákazke je pod skriptmi aj **Uložiť zákazku ako skript**. Kým firma skripty nemá,
+   panel povie, ako vzniknú.
+3. Pod tým časti podľa obrazovky: v skladaní **Návrhy cien**, **Súvislosti**, **Zvyčajne pridávate** a
+   **Upozornenia** (číslo na tlačidle Agent hovorí, koľko toho je); na Ponuke **Texty pre klienta**; administrátor
+   má na Zákazkách a v Správe riadok **Návrhy zo zvyklostí (n)**.
+4. Dole tichá veta „Skripty a kontroly bežia bez AI. AI sa použije iba pri voľnom príkaze.“
+
+Panel zavriete krížikom, tlačidlom **Agent** alebo klávesom Esc; otvorí ho aj **Hľadať** (Ctrl + K) → **Agent**.
+
+Pri každom výsledku je malá značka **bez AI** alebo **AI**. Agent vždy skúsi najprv skript firmy, potom pravidlo
+aplikácie a až potom AI – skripty a pravidlá nestoja nič a fungujú aj vtedy, keď je AI vypnutá alebo je dnešný limit
+minutý (panel to povie jednou vetou). Čo agent v zákazke zmení, vráti jedným klikom **Vrátiť** pod výsledkom (alebo
+**Vrátiť zmenu**, Ctrl + Z). Keď príkazu nerozumie, napíše „Toto zatiaľ neviem.“ a ponúkne príklady.
+
+### Čo agent vie bez AI (príklady)
+
+| Napíšete | Kde | Čo sa stane |
+|---|---|---|
+| názov skriptu, napr. „Kúpeľňa komplet“, alebo jeho spúšťaciu frázu | v zákazke | skript pridá svoje položky; výsledok povie, čo pribudlo a čo preskočil |
+| časť názvu skriptu, napr. „kúpeľňa“ | v zákazke | ponúkne skripty s tým slovom – kliknete na ten správny |
+| „zapni podlahy a elektroinštaláciu“, „vypni konfigurátor svietidlá“ | v zákazke | zapne alebo vypne konfigurátory; pri „elektro“ sa opýta, či Elektroinštaláciu, alebo Elektrospotrebiče |
+| „obývačka 4x5, kúpeľňa 2 × 2,5, výška 2,6“ | v zákazke | pridá miestnosti s rozmermi (dvere, okná a značky zo šablóny miestností) a prepočíta plochy |
+| „ponuka“, „výmery“, „otvor ponuku“ | v zákazke | prejde na krok zákazky |
+| „choď na cenník“, „zákazky“ | kdekoľvek | prejde na obrazovku |
+| „otvor 2026-004“, „otvor zákazku Nováková“ | kdekoľvek | otvorí zákazku (viac zhôd → vyberiete kliknutím) |
+| „nová zákazka Byt Nováková“ | kdekoľvek | otvorí Novú zákazku s vyplneným názvom |
+| „nová zákazka rekonštrukcia kúpeľne 6 m2 s vaňou a novou dlažbou“ | kdekoľvek | dlhší popis otvorí AI sprievodcu s týmto popisom |
+| „zaokrúhli predaj na 9 000 €“ | v skladaní | návrh novej prirážky, **Prijať** / **Zamietnuť** |
+| „ulož ako skript Kúpeľňa Novák“ | v zákazke | otvorí Uložiť zákazku ako skript s týmto názvom |
+| „text ponuky“, „e-mail klientovi“ | na Ponuke | pripraví text pre klienta (AI), **Kopírovať** |
+| „zhrnutie zmien“ | na Ponuke | zhrnie zmeny oproti minulej verzii (bez AI; keď má zákazka aspoň dve verzie) |
+
+Iný príkaz v zákazke (napr. „priprav kúpeľňu“) agent pošle AI: tá navrhne zmenu so starou a novou sumou
+a **Prijať** / **Zamietnuť** – nič sa nezapíše, kým neprijmete. Mimo zákazky AI nepoužije.
+
+### Skripty firmy
+
+- Skript je postup vašej firmy, ktorý agent spraví jedným klikom a bez AI: zapne konfigurátory, pridá položky
+  z cenníka (s množstvom z výmer, pevným alebo z cenníka), zvolí práce v Stavbe – práca, nastaví prirážku, poznámky,
+  termín a splátky. Nič nemaže ani neprepisuje: čo už v zákazke je, preskočí a povie prečo (**Preskočené (N)**);
+  keď chýba výmera, pridá ju prázdnu a povie „Doplňte výmeru …“.
+- **Uložiť zákazku ako skript** (pod skriptmi v paneli alebo príkaz „ulož ako skript“): okno ukáže **Čo skript
+  spraví** – kroky ako vety (položky v rozbalení). Krok vyhodíte krížikom (**Vrátiť** ho vráti), upravíte **Názov
+  skriptu** a kliknete na **Uložiť skript**. Ručné položky mimo cenníka, vlastné voľby a opakované položky sa do
+  skriptu nedostanú – povie to veta pod krokmi.
+- **Uložiť ako skript – nabudúce bez AI:** keď prijmete návrh AI, ktorý sa dá zopakovať (zapnutie konfigurátorov,
+  položky z cenníka, prirážka, texty), pod „Prijaté: …“ je pole **Názov skriptu** a toto tlačidlo. Ten istý príkaz
+  potom spustí skript bez AI a bez kreditu.
+- Skripty upravuje, vypína a maže administrátor v Správe → Agent → Skripty. Čitateľ skripty nevidí.
+
+### Nová zákazka so skriptom
+
+V dialógu **Nová zákazka** je pri prázdnej zákazke riadok **Začať skriptom (nepovinné)** s čipmi skriptov firmy –
+nič nie je vybrané. Klik skript vyberie (veta pod čipmi povie, čo spraví), druhý klik výber zruší. **Založiť
+zákazku** ju založí aj so skriptom; nad krokom 1 je veta „Zákazka je založená so skriptom …“ a **Vrátiť** (vráti
+zákazku do prázdna). Pri Zo vzoru, Z Excelu a sprievodcovi riadok nie je.
+
+### Zvyčajne pridávate (skladanie)
+
+Agent sa bez AI učí z odoslaných ponúk vašej firmy. Keď administrátor prijme jeho návrh „zvyčajne aj“, v paneli Agent
+v skladaní sa pod Súvislosťami ukáže **Zvyčajne pridávate**, napr. „K ‚Obklad stien‘ zvyčajne pridávate
+‚Silikónovanie‘ (v 5 zo 6 ponúk).“ – **Pridať** položku hneď pridá (**Vrátiť zmenu** ju vráti). Riadok zmizne, keď
+položka v konfigurátore je.
 
 ## 1. Založte zákazku
 
@@ -30,7 +104,9 @@ v `docs/moduly/navod-sprava.md`.
 3. Keď ponuky vystavuje viac firiem (administrátor ich má v Správe → Firmy a ponuka aspoň dve aktívne), je v dialógu
    aj **Ponuku vystavuje** – predvybraná je predvolená firma, inú zvolíte jedným klikom. Platí aj pre **Zo vzoru**
    a **Z Excelu**; sprievodca použije predvolenú firmu (zmeniť ju môžete na Ponuke). S jednou firmou sa na nič nepýta.
-4. Kliknite na **Založiť zákazku**. Otvorí sa krok 1.
+   Číslo zákazky je z radu vybranej firmy – s predponou firmy (napr. „AB-2026-001“), ak ju firma v Správe má.
+4. Keď firma má skripty, je v dialógu aj **Začať skriptom (nepovinné)** – pozri „Nová zákazka so skriptom“ vyššie.
+5. Kliknite na **Založiť zákazku**. Otvorí sa krok 1.
 
 Iné spôsoby sú pod tichým odkazom **Iný spôsob založenia**:
 - **Zo vzoru** – kópia vzorovej zákazky firmy (s položkami a výmerami),
@@ -138,7 +214,7 @@ otvorí tlačidlo **Rozpočet (30)** v spodnej lište.
   (riadok práce odoberie výskyt, riadok súčasti ju vypne), upozornenie „2 položky bez ceny – doplňte ich“ skočí do
   poľa ceny. So zapnutým „Zobraziť náklad a zisk“ aj nákup a zisk.
 - **Pôvodné položky (51) · 8 893,58 €:** zákazka, ktorá mala v Stavbe – práca položky ešte pred dlaždicami (vzorová
-  zákazka, kópie, import, sprievodca, položky od asistenta), ich má v rozpočte naživo v zbalenej skupine. Rátajú sa do
+  zákazka, kópie, import, sprievodca, položky z návrhu AI), ich má v rozpočte naživo v zbalenej skupine. Rátajú sa do
   súčtu. Po rozbalení je hore **Odobrať všetky** (jeden klik, dole „Vrátiť“) a **Upraviť v tabuľke**, pod nimi
   riadky so ✕. Ak k nim pridáte dlaždice, nezabudnite pôvodné odobrať – inak by bola práca v súčte dvakrát.
 - **⋯ vpravo v páse krokov:** **Upraviť v tabuľke** (všetky riadky konfigurátora; riadky z dlaždíc sú iba na čítanie
@@ -155,7 +231,7 @@ takej položky), **Späť** a **Ďalej: <ďalší krok>**, na poslednom kroku **
 ### 4b. Ostatné konfigurátory: položky cenníka
 
 Nadpis je názov konfigurátora a pod ním sú **záložky sekcií** (napr.
-Príprava · Maliarske · …). Číslo pri záložke hovorí, koľko položiek z nej je v ponuke; bodka znamená, že asistent
+Príprava · Maliarske · …). Číslo pri záložke hovorí, koľko položiek z nej je v ponuke; bodka znamená, že agent
 v sekcii niečo našiel. Klik na záložku prepne sekciu.
 
 **Tabuľka položiek** sekcie – v každom riadku jedna položka cenníka (názov, údaje, Cena / MJ, Množstvo, Spolu):
@@ -190,8 +266,8 @@ v sekcii niečo našiel. Klik na záložku prepne sekciu.
   na skladanie**), **Uložiť výber ako zostavu**, **Zobraziť náklad a zisk** (nákup, prirážka a zisk – vidíte iba
   vy, klient nikdy; prehliadač si voľbu pamätá a platí aj na Ponuke), **Pridať sekciu**, **Premenovať sekciu**,
   **Odstrániť sekciu**.
-- **Asistent** v prvom riadku skontroluje konfigurátor, navrhne chýbajúce ceny (**Prijať** / **Zamietnuť**, **Prijať
-  všetky**) a vykoná príkaz, napr. „zaokrúhli predaj na 9 000 €“.
+- **Agent** v prvom riadku skontroluje konfigurátor, navrhne chýbajúce ceny (**Prijať** / **Zamietnuť**, **Prijať
+  všetky**), pripomenie, čo zvyčajne pridávate (**Pridať**), a vykoná príkaz, napr. „zaokrúhli predaj na 9 000 €“.
 
 Dole je stav konfigurátora („V tomto konfigurátore 5 položiek · 436,13 €“; „2 bez ceny“ alebo „1 bez množstva“
 skočí na prvú takú položku), **Späť** a **Ďalej: <ďalšia sekcia>** – na poslednej sekcii **Ďalej: <ďalší
@@ -201,9 +277,11 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
 
 - Pod nadpisom je klient · adresa · číslo ponuky; **Upraviť** otvorí údaje klienta a platnosť ponuky.
 - Pri viacerých firmách je pod tým riadok **Ponuku vystavuje** s firmami – inú firmu zvolíte **jedným klikom**
-  (bez potvrdzovania); oznam „Ponuku vystavuje …“ má **Vrátiť**. Hlavička, logo, úvod, záver a platnosť sa hneď
-  prekreslia (aj v **Náhľade pre klienta**, kde je ten istý riadok). Odoslaná verzia ukáže iba „Ponuku vystavila:
-  …“ (firma je v nej uložená pri odoslaní); nová verzia vezme firmu zákazky. Čitateľ vidí iba názov firmy.
+  (bez potvrdzovania); oznam „Ponuku vystavuje … Číslo ponuky je teraz AB-2026-003/1.“ má **Vrátiť** (zákazka dostane
+  číslo z radu vybranej firmy; Vrátiť vráti aj pôvodné číslo a opakované prepínanie čísla nemíňa). Hlavička, logo,
+  úvod, záver, platnosť a súčty sa hneď prekreslia (aj v **Náhľade pre klienta**, kde je ten istý riadok). Odoslaná
+  verzia ukáže iba „Ponuku vystavila: …“ (firma aj číslo ponuky sú v nej uložené pri odoslaní); nová verzia vezme
+  firmu zákazky. Čitateľ vidí iba názov firmy.
 - **Firemný odberateľ:** v **Upraviť** (aj v Údajoch zákazky → Klient a adresa) je tiché rozbalenie **Firemné údaje**
   – **IČO**, **DIČ**, **IČ DPH** a **Overiť vo VIES** (register EÚ, zadarmo): „Platné IČ DPH · NÁZOV, adresa ·
   overené …“ s **Použiť názov a adresu** (vyplní Klient a Adresa; keď sú vyplnené inak, ukáže, čo sa prepíše,
@@ -213,7 +291,9 @@ konfigurátor>**, úplne na konci **Ďalej: Ponuka**.
   pri viacerých firmách aj **Ponuku vystavuje**.
 - **Tabuľka konfigurátorov** s položkami: počet položiek, predaj bez DPH, **Upraviť** (späť do jeho skladania) a ⋯
   (**Vypnúť z ponuky**, **Upraviť v tabuľke**, **PDF iba tohto konfigurátora**). Pod ňou **Spolu bez DPH**, DPH
-  (**Zmeniť** – sadzba, prenesenie daňovej povinnosti) a **Spolu s DPH**. Vypnuté konfigurátory sú pod tabuľkou vo
+  (**Zmeniť** – sadzba, prenesenie daňovej povinnosti) a **Spolu s DPH**. Keď firma zákazky nie je platiteľ DPH, je
+  tam jedna suma **Spolu** a veta „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“ (DPH sa nemení, prenesenie sa
+  neuplatní); v náhľade a PDF je pod súčtom „Dodávateľ nie je platiteľ DPH.“ Vypnuté konfigurátory sú pod tabuľkou vo
   **Vypnuté z ponuky** (tlačidlo **Zapnúť** ich vráti).
 - **Zobraziť náklad a zisk (vidíte iba vy, klient nie)** v spodku tabuľky pridá náklad, zisk a prirážku (klikom ju
   zmeníte) a zisk spolu.
@@ -250,6 +330,9 @@ Rola **Čitateľ**, odoslaná verzia a staršia verzia sa prechádzajú tou isto
 poľa množstva a úprav – v skladaní vidíte iba vybrané položky a ceruzka otvorí podrobnosti iba na čítanie. V Stavbe
 – práca sú iba zapnuté dlaždice a ich výskyty bez ovládania, miestnosti iba na čítanie. Jedna veta na obrazovke povie
 prečo. PDF, náhľad pre klienta a náklad a zisk sú dostupné; Excel iba pre Admina a Rozpočtára.
+
+Agent v takej zákazke nič nemení – pod poľom povie prečo (napr. „Verzia je odoslaná – agent ju nemení. Pre zmeny
+vytvorte novú verziu.“). Prechody (napr. „ponuka“) a „otvor <zákazku>“ fungujú; Čitateľ skripty nevidí.
 
 ## 8. Účet
 

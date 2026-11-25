@@ -7,11 +7,15 @@ import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { oznacenieVerzie } from './verzia'
 
-/** Súčty zákazky – desatinné reťazce s bodkou (napr. „66131.21“), nikdy `number`. */
+/**
+ * Súčty zákazky – desatinné reťazce s bodkou (napr. „66131.21“), nikdy `number`. `platitelDph` = firma zákazky je
+ * platiteľ DPH (false: panel ukáže sumu bez „bez DPH“ – je to celá suma ponuky).
+ */
 export type SumyShellu = {
   bezDph: string
   sDph: string
   zisk: string
+  platitelDph: boolean
 }
 
 /** `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/verzia `oznacenieVerzie`). */
@@ -26,20 +30,21 @@ export async function nacitajShell(): Promise<UdajeShellu> {
   const aktivny = await nacitajAktivnyRozpocetAkJe()
   if (!aktivny) return { zakazka: null, sumy: null }
   const o = oznacenieVerzie(aktivny.verzia)
-  return udajeShelluZRozpoctu(aktivny.zakazka.nazov, aktivny.verzia.cislo, aktivny.rozpocet, o)
+  return udajeShelluZRozpoctu(aktivny.zakazka.nazov, aktivny.verzia.cislo, aktivny.rozpocet, o, aktivny.platitelDph)
 }
 
-/** Údaje shellu z rozpočtu (súčty počíta engine). */
+/** Údaje shellu z rozpočtu (súčty počíta engine; `platitelDph` = firma zákazky je platiteľ DPH). */
 export function udajeShelluZRozpoctu(
   nazov: string,
   verzia: number,
   rozpocet: Parameters<typeof vypocitajZakazku>[0],
   oznacenie: string | null = null,
+  platitelDph = true,
 ): UdajeShellu {
-  const vysledok = vypocitajZakazku(rozpocet)
+  const vysledok = vypocitajZakazku(rozpocet, { platitelDph })
   return {
     zakazka: { nazov, verzia, ...(oznacenie ? { oznacenie } : {}) },
-    sumy: { bezDph: vysledok.dph.zaklad, sDph: vysledok.dph.sDph, zisk: vysledok.zisk.zaokruhlene },
+    sumy: { bezDph: vysledok.dph.zaklad, sDph: vysledok.dph.sDph, zisk: vysledok.zisk.zaokruhlene, platitelDph: vysledok.platitelDph },
   }
 }
 

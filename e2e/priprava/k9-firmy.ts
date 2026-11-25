@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { firma, type ViesJson } from '../../lib/db/schema/firma.ts'
 import { dodavatel } from '../../lib/db/schema/katalog.ts'
+import { navrhPredpony } from '../../lib/firmy/cislovanie.ts'
 
 /**
  * Pomocníci E2E kola k9 – Správa → Firmy a ponuka a VIES pri dodávateľoch (k9-sprava-firmy, k9-dodavatelia-vies).
@@ -42,9 +43,11 @@ export async function pomenujPredvolenuFirmu(nazov: string): Promise<void> {
 export async function pridajFirmu(nazov: string, moznosti: { ico?: string; aktivna?: boolean; sZakazkou?: boolean } = {}): Promise<string> {
   return sDatabazou(async (databaza) => {
     const [r] = await databaza.execute<{ m: number | null }>(sql`select max(poradie) as m from firma`).then((x) => x.rows)
+    // predpona čísla musí byť medzi firmami jedinečná (migrácia 0015) – návrh z názvu ako pri „Pridať firmu“
+    const obsadene = (await databaza.select({ p: firma.predponaCisla }).from(firma)).map((x) => x.p)
     const [f] = await databaza
       .insert(firma)
-      .values({ nazov, ico: moznosti.ico ?? '', aktivna: moznosti.aktivna ?? true, poradie: (r?.m ?? 0) + 1 })
+      .values({ nazov, ico: moznosti.ico ?? '', aktivna: moznosti.aktivna ?? true, poradie: (r?.m ?? 0) + 1, predponaCisla: navrhPredpony(nazov, obsadene) })
       .returning({ id: firma.id })
     if (!f) throw new Error('Firma sa nezaložila.')
     if (moznosti.sZakazkou) await databaza.execute(sql`update zakazka set firma_id = ${f.id} where id = (select id from zakazka order by cislo limit 1)`)

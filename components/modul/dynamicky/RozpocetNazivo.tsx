@@ -23,7 +23,8 @@ export type RozpocetNazivoProps = {
 
 /**
  * Rozpočet naživo (docs/KONFIGURATOR-DYNAMICKY.md §6.3, predloha `.rozpocet`): suma modulu bez DPH, počet položiek,
- * DPH a s DPH (engine), so zapnutými internými údajmi náklad a zisk; upozornenie „2 položky bez ceny – doplňte ich“
+ * DPH a s DPH (engine; firma zákazky, ktorá nie je platiteľ DPH – kolo k10: iba suma a počet položiek, bez „bez DPH“),
+ * so zapnutými internými údajmi náklad a zisk; upozornenie „2 položky bez ceny – doplňte ich“
  * (skok do poľa ceny); skupina „Pôvodné položky (N) · suma“; riadky po krokoch so sumou kroku a ✕ (hlavný riadok
  * odoberie výskyt, súčasť ju vypne – oznam s Vrátiť). Prázdny: „Zatiaľ nič. Kliknite na prácu a hneď uvidíte cenu.“
  */
@@ -32,6 +33,7 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
   const { prejdi } = useKonfigurator()
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
+  const platitelDph = useVysledok((v) => v.platitelDph)
   const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm), [definicia, gen, modul.polozky, vm])
   const meta = metaRozpoctu(vm, sadzba)
   const sumaRef = useZvyraznenie<HTMLSpanElement>('modul', vm.predaj.zaokruhlene)
@@ -63,14 +65,20 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
           <span ref={sumaRef} className="-mx-1 rounded-md px-1 text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] num" data-rz="suma-rozpoctu">
             {eur(vm.predaj.zaokruhlene)}
           </span>
-          <span className="text-[13px] font-semibold text-ink-2">bez DPH</span>
+          {platitelDph && <span className="text-[13px] font-semibold text-ink-2">bez DPH</span>}
         </p>
         <p className="mt-1.5 text-[12.5px] text-ink-2 num" data-rz="meta-rozpoctu">
           {vm.pocetPoloziek > 0 ? (
             <>
-              {meta.polozky} · {meta.dph}
-              <br />
-              spolu s DPH <b className="font-bold text-ink">{meta.sDph}</b>
+              {platitelDph ? (
+                <>
+                  {meta.polozky} · {meta.dph}
+                  <br />
+                  spolu s DPH <b className="font-bold text-ink">{meta.sDph}</b>
+                </>
+              ) : (
+                meta.polozky
+              )}
               {interne && (
                 <>
                   <br />

@@ -9,6 +9,8 @@ export type PrepinacProps = {
   oznacenie?: string
   /** prístupný názov, keď viditeľný názov nie je (inak `oznacenie`) */
   nazov?: string
+  /** id prvku s vysvetľujúcou vetou (`aria-describedby`) – napr. čo vypnutie znamená */
+  popis?: string
   disabled?: boolean
   id?: string
   rz?: string
@@ -26,7 +28,7 @@ export type PrepinacProps = {
  * <Prepinac zapnuty={zap} onPrepni={(z) => …} oznacenie="sucast-spar-nazov" />
  * ```
  */
-export function Prepinac({ zapnuty, onPrepni, oznacenie, nazov, disabled, id, rz, className, ref }: PrepinacProps) {
+export function Prepinac({ zapnuty, onPrepni, oznacenie, nazov, popis, disabled, id, rz, className, ref }: PrepinacProps) {
   return (
     <button
       ref={ref}
@@ -36,6 +38,7 @@ export function Prepinac({ zapnuty, onPrepni, oznacenie, nazov, disabled, id, rz
       aria-checked={zapnuty}
       aria-labelledby={oznacenie}
       aria-label={oznacenie ? undefined : nazov}
+      aria-describedby={popis}
       disabled={disabled}
       data-rz={rz}
       onClick={() => onPrepni(!zapnuty)}

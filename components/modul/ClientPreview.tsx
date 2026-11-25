@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment } from 'react'
-import type { ModulPreKlienta, UdajPreKlienta } from '@/lib/klient/typy'
+import type { ModulPreKlienta, SumyPreKlienta, UdajPreKlienta } from '@/lib/klient/typy'
 import {
   DOLOZKA_PRENESENIA,
   ODDELOVAC_UDAJOV,
@@ -13,6 +13,7 @@ import {
   textPercent,
   textSumy,
   UPOZORNENIE_NAHLADU,
+  VETA_NEPLATITELA,
   ZASTUPNE,
 } from '@/lib/klient/zobrazenie'
 
@@ -52,6 +53,40 @@ function UdajePolozky({ udaje }: { udaje: readonly UdajPreKlienta[] }) {
           {popis.hodnota}
         </span>
       ) : null}
+    </>
+  )
+}
+
+/**
+ * Súčty ponuky pre klienta (náhľad celej ponuky aj konfigurátora, ako PDF): Spolu bez DPH, DPH a **Spolu s DPH**,
+ * pri prenesení daňovej povinnosti doložka. Firma nie je platiteľ DPH (kolo k10): jedna suma **Spolu** (základ – sadzba
+ * je 0) a pod ňou „Dodávateľ nie je platiteľ DPH.“ – nie dve rovnaké čísla pod rôznymi menovkami.
+ */
+export function SuctyPreKlienta({ s, platitelDph, prenesenie, className }: { s: SumyPreKlienta; platitelDph: boolean; prenesenie: boolean; className: string }) {
+  if (!platitelDph) {
+    return (
+      <>
+        <dl data-rz="sucty-pre-klienta" className={`ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm ${className}`}>
+          <dt className="text-lg font-bold">Spolu</dt>
+          <dd className="text-right text-lg font-bold num">{textSumy(s.zaklad)}</dd>
+        </dl>
+        <p data-rz="neplatitel-dph" className="ml-auto mt-3 max-w-sm text-[13px] text-ink-2">
+          {VETA_NEPLATITELA}
+        </p>
+      </>
+    )
+  }
+  return (
+    <>
+      <dl data-rz="sucty-pre-klienta" className={`ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm ${className}`}>
+        <dt className="text-ink-2">Spolu bez DPH</dt>
+        <dd className="text-right font-semibold num">{textSumy(s.zaklad)}</dd>
+        <dt className="text-ink-2">{textDph(s.sadzbaDph)}</dt>
+        <dd className="text-right font-semibold num">{textSumy(s.dph)}</dd>
+        <dt className="text-lg font-bold">Spolu s DPH</dt>
+        <dd className="text-right text-lg font-bold num">{textSumy(s.sDph)}</dd>
+      </dl>
+      {prenesenie ? <p className="ml-auto mt-3 max-w-sm text-[13px] text-ink-2">{DOLOZKA_PRENESENIA}</p> : null}
     </>
   )
 }
@@ -131,17 +166,7 @@ export function ClientPreview({ modul, nacitava = false }: ClientPreviewProps) {
           ))}
         </section>
       ))}
-      <dl className="ml-auto mt-8 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-        <dt className="text-ink-2">Spolu bez DPH</dt>
-        <dd className="text-right font-semibold num">{textSumy(modul.sumy.zaklad)}</dd>
-        <dt className="text-ink-2">{textDph(modul.sumy.sadzbaDph)}</dt>
-        <dd className="text-right font-semibold num">{textSumy(modul.sumy.dph)}</dd>
-        <dt className="text-lg font-bold">Spolu s DPH</dt>
-        <dd className="text-right text-lg font-bold num">{textSumy(modul.sumy.sDph)}</dd>
-      </dl>
-      {modul.prenesenieDanovejPovinnosti ? (
-        <p className="ml-auto mt-3 max-w-sm text-[13px] text-ink-2">{DOLOZKA_PRENESENIA}</p>
-      ) : null}
+      <SuctyPreKlienta s={modul.sumy} platitelDph={modul.platitelDph} prenesenie={modul.prenesenieDanovejPovinnosti} className="mt-8" />
       <div className="mt-8 grid gap-6 @tab:grid-cols-3">
         <section>
           <h3 className="text-[13px] font-semibold">Poznámky</h3>

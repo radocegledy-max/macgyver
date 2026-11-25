@@ -20,7 +20,7 @@ import {
   prihlasenyAko,
   ram,
   spodnaLista,
-  tlacidloAsistenta,
+  tlacidloAgenta,
   tlacidloHladat,
   tlacidloPonuky,
   upracZakazky,
@@ -33,7 +33,7 @@ import {
 
 /**
  * Rám Vzhľadu B (§3): bočný panel mimo zákazky a v zákazke (kroky so stavom a tichým údajom, zapnuté konfigurátory so
- * sumou, Zákazka spolu, ponuka účtu), prvý riadok obsahu (kontext, Asistent, Vrátiť zmenu, Hľadať), spodná lišta,
+ * sumou, Zákazka spolu, ponuka účtu), prvý riadok obsahu (kontext, Agent, Vrátiť zmenu, Hľadať), spodná lišta,
  * horná lišta so zásuvkou a pásom krokov pod 1 024 px, tmavý režim, Správa v paneli a ovládanie klávesnicou.
  * Testovacia zákazka je kópia vzoru (výmery, položky, 18 zapnutých konfigurátorov), po teste sa zmaže.
  */
@@ -87,12 +87,13 @@ test('v zákazke: číslo a názov → údaje, kroky so stavom a údajom, konfig
   await expect(nazovZakazkyVRame(page)).toHaveAttribute('href', `/zakazky/${id}`)
   // zlatý súčet vzoru bez DPH a počet položiek zapnutých konfigurátorov
   await expect(zakazkaSpolu(page)).toHaveText(/Zákazka spolu\s*66\s131,21\s€\s*bez DPH · 365\spoložiek/)
-  // prvý riadok obsahu: kontext kroku, Vrátiť zmenu (prázdna história), Hľadať; Asistent iba v konfigurátore
+  // prvý riadok obsahu: kontext kroku, Agent (bez počtu – počet je iba v Skladaní), Vrátiť zmenu (prázdna história), Hľadať
   await expect(kontextObrazovky(page)).toHaveText('Konfigurátory · krok 1 zo 4')
   await expect(vratitZmenu(page)).toBeDisabled()
   await expect(vratitZmenu(page)).toHaveAttribute('aria-keyshortcuts', 'Control+Z Meta+Z')
   await expect(tlacidloHladat(page)).toBeVisible()
-  await expect(tlacidloAsistenta(page)).toHaveCount(0)
+  await expect(tlacidloAgenta(page)).toBeVisible()
+  await expect(tlacidloAgenta(page).getByRole('img')).toHaveCount(0)
 
   // kroky: krok 1 aktuálny, Skladanie vedie na prvý zapnutý konfigurátor
   await expect(krokVPase(page, 1)).toHaveAttribute('aria-current', 'step')
@@ -125,11 +126,11 @@ test('v zákazke: číslo a názov → údaje, kroky so stavom a údajom, konfig
   await expect(konfiguratorVPaneli(panel3, 'podlaha')).toHaveAttribute('aria-current', 'page')
   await zavriPanel(page)
 
-  // asistent: tlačidlo v prvom riadku s počtom otvorí doterajší panel, Esc ho zavrie a focus sa vráti na tlačidlo
-  const asistent = tlacidloAsistenta(page)
+  // agent: tlačidlo v prvom riadku otvorí panel Agent, Esc ho zavrie a focus sa vráti na tlačidlo
+  const asistent = tlacidloAgenta(page)
   await expect(asistent).toBeVisible()
   await asistent.click()
-  const panelAsistenta = page.getByRole('dialog', { name: 'Asistent a kontrola' })
+  const panelAsistenta = page.getByRole('dialog', { name: 'Agent' })
   await expect(panelAsistenta).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(panelAsistenta).toHaveCount(0)
@@ -416,7 +417,7 @@ test.describe('Správa v bočnom paneli', () => {
     for (const [skupina, obrazovky] of [
       ['Cenník', ['Položky a ceny', 'Dodávatelia', 'Ceny a prirážky']],
       ['Konfigurátory', ['Konfigurátory', 'Jednotky a miestnosti']],
-      ['Firma', ['Firmy a ponuka', 'Používatelia', 'AI', 'História zmien']],
+      ['Firma', ['Firmy a ponuka', 'Používatelia', 'Agent', 'História zmien']],
     ] as const) {
       await expect(nav.getByRole('list', { name: skupina }).getByRole('link')).toHaveText([...obrazovky])
     }

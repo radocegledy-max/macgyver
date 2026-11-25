@@ -1,26 +1,14 @@
 'use client'
 
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-  type RefObject,
-} from 'react'
+import { createContext, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
+import { useAgentAkJe, type ObsluhaAi } from '@/components/agent/AgentKontext'
+import type { ChybaPrikazuAi, SpustiPrikazAi } from '@/components/agent/aiAgenta'
 import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
-import { citajStreamAi } from '@/lib/ai/stream-klient'
+import { citajStreamAi, jePokojnaChyba } from '@/lib/ai/stream-klient'
 import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
 import { UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from '@/lib/ai/ukazka'
 import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, VysledokPrikazu } from '@/lib/ai/typy'
@@ -30,7 +18,6 @@ import {
   navrhCenyPolozky,
   pocetNaTlacidle,
   polozkyNaNavrhCien,
-  prikazReducer,
   riadkySuvislosti,
   zoznamNavrhovCien,
   zoznamUpozorneni,
@@ -38,10 +25,8 @@ import {
   type PolozkaUpozornenia,
   type RiadokNavrhuCeny,
   type RiadokSuvislosti,
-  type StavPrikazu,
 } from '@/lib/asistent/pohlad'
-import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
-import type { PolozkaPalety } from '@/lib/paleta'
+import type { Operacia } from '@/lib/operacie'
 import { TRASY } from '@/lib/moduly'
 import type { Obchod, RezimUprav } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
@@ -52,40 +37,22 @@ export const ODSTUP_KONTROLY = 700
 /** Prvá kontrola po otvorení modulu (ms) – až po prechode z dlaždice a nábehu obsahu. */
 export const PRVA_KONTROLA = 600
 
-/** Panel prekrýva celé prekrytie (pod 768 px – `@tab`) → modálny dialóg. */
-const DOTAZ_MODALNY = '(width < 48rem)'
-
-function odoberajModalny(zmena: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
-  const d = window.matchMedia(DOTAZ_MODALNY)
-  d.addEventListener('change', zmena)
-  return () => d.removeEventListener('change', zmena)
-}
-const jeModalny = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(DOTAZ_MODALNY).matches
-
 export type HodnotaAsistenta = {
   kod: string
+  /** panel Agent je otvorený */
   otvoreny: boolean
-  otvor: () => void
   zavri: (moznosti?: { fokus?: boolean }) => void
-  /** panel cez celé prekrytie (pod 768 px) – modálny dialóg */
+  /** panel cez celé okno (pod 768 px) – modálny dialóg */
   modalny: boolean
   /** úpravy sú povolené (nie Len na čítanie ani uzamknutá verzia) */
   upravy: boolean
   rezim: RezimUprav
   /** stav AI (null, kým sa nenačíta) */
   stavAi: StavAi | null
-  fabRef: RefObject<HTMLButtonElement | null>
-  prikazRef: RefObject<HTMLInputElement | null>
-
-  prikaz: string
-  /** ukážkový príkaz otvoreného modulu (placeholder; prázdne pole ho spustí) – R56 */
+  /** ukážkový príkaz otvoreného modulu (príklad pod prázdnym poľom panela) – R56 */
   ukazka: string
-  nastavPrikaz: (text: string) => void
-  stavPrikazu: StavPrikazu
-  spustiPrikaz: () => void
-  prijmiPrikaz: () => void
-  zamietniPrikaz: () => void
+  /** obsluha príkazu poradcu pre panel Agent (cieľové príkazy bez AI, ostatné AI) */
+  obsluhaAi: ObsluhaAi
 
   navrhyCien: RiadokNavrhuCeny[]
   /** priebežný stav hľadania cien (AI) pre tichý riadok; null = nič nebeží */
@@ -141,7 +108,7 @@ async function kontrolaAsistenta(
 const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
 
 /**
- * Stav panela „Asistent a kontrola“ v konfigurátore modulu (AI iba navrhuje, čísla počíta engine, zápis až po Prijať):
+ * Stav častí panela Agent v konfigurátore modulu (AI iba navrhuje, čísla počíta engine, zápis až po Prijať):
  *
  * - po otvorení modulu: stav AI, čakajúce návrhy cien zo servera (duchové riadky), hľadanie cien bez AI v katalógu
  *   a histórii (route handler `/api/ai/navrhy-cien`) a automatická kontrola modulu (`/api/ai/asistent`: ceny mimo
@@ -151,12 +118,13 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
  *   použije návrh zo servera (`skontrolujSuvislosti` v `/api/ai/asistent`), aby sa zapísal ako prijatý AI návrh;
  * - všetko na pozadí ide cez route handlery (fetch), nie server actions – tie klient posiela po jednej a kontrola
  *   by zdržala ukladanie zmien;
- * - príkaz ide streamom `/api/ai/prikaz` (`citajStreamAi`); cieľové príkazy rieši server bez AI.
+ * - príkaz poradcu ide streamom `/api/ai/prikaz` (`citajStreamAi`); cieľové príkazy rieši server bez AI. Pole
+ *   a výsledok kreslí panel Agent (`obsluhaAi`), panel otvára a zatvára `AgentProvider`.
  */
 export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
   const router = useRouter()
-  const { kod, katalog, nastavPrirazku } = useKonfigurator()
+  const { kod, nastavPrirazku } = useKonfigurator()
   const skocNaCiel = useSkokNaCiel()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
@@ -172,23 +140,18 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     () => pamat.verzia,
     () => 0,
   )
-  const modalny = useSyncExternalStore(odoberajModalny, jeModalny, () => false)
+  const agent = useAgentAkJe()
+  const otvoreny = agent?.otvoreny ?? false
+  const modalny = agent?.modalny ?? false
+  const zavriAgenta = agent?.zavri
+  const zavri = useCallback((m?: { fokus?: boolean }) => zavriAgenta?.(m), [zavriAgenta])
 
-  const [otvoreny, setOtvoreny] = useState(false)
   const [stavAi, setStavAi] = useState<StavAi | null>(null)
   const [cenyMimoRozsahu, setCenyMimoRozsahu] = useState<readonly CenaMimoRozsahu[]>([])
   const [hladanieCien, setHladanieCien] = useState<string | null>(null)
   const [chybaCien, setChybaCien] = useState<string | null>(null)
   const [pridava, setPridava] = useState<string | null>(null)
   const [chybaSuvislosti, setChybaSuvislosti] = useState<string | null>(null)
-  const [prikaz, setPrikaz] = useState('')
-  const [stavPrikazu, posliPrikaz] = useReducer(prikazReducer, { druh: 'nic' })
-
-  const fabRef = useRef<HTMLButtonElement>(null)
-  const prikazRef = useRef<HTMLInputElement>(null)
-  const vratitFokus = useRef(false)
-  const ovladacPrikazu = useRef<AbortController | null>(null)
-  const navrhPrikazu = useRef<string | null>(null)
   /** návrhy „Pridať položku“ zo servera podľa pravidla */
   const navrhySuvislosti = useRef(new Map<string, NavrhAi>())
   const kontrolaBezi = useRef(false)
@@ -201,45 +164,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     odpojeny.current = false
     return () => {
       odpojeny.current = true
-      ovladacPrikazu.current?.abort()
     }
   }, [])
-
-  // ------------------------------------------------------------------------------------------------- otvorenie
-
-  const otvor = useCallback(() => setOtvoreny(true), [])
-  const zavri = useCallback(({ fokus = true }: { fokus?: boolean } = {}) => {
-    vratitFokus.current = fokus
-    setOtvoreny(false)
-  }, [])
-
-  // zatvorenie panela vráti focus na tlačidlo (Main:1684); otvorenie dá focus do príkazového poľa (AssistantPanel)
-  useEffect(() => {
-    if (otvoreny || !vratitFokus.current) return
-    vratitFokus.current = false
-    // tlačidlo „Asistent“ v hornej lište (plávajúce tlačidlo Koncept 3 zrušil; `fabRef` ostáva pre prípadné iné tlačidlo)
-    ;(fabRef.current ?? document.querySelector<HTMLElement>('[data-rz="asistent"]'))?.focus({ preventScroll: true })
-  }, [otvoreny])
-
-  // Esc v poradí §5.9: paleta → dialóg → (bunka) → asistent → detail
-  useEsc(otvoreny, PRIORITA_ESC.asistent, () => zavri())
-
-  // akcia palety Ctrl K
-  const akcie = useMemo<PolozkaPalety[]>(
-    () => [
-      {
-        id: 'akcia-asistent',
-        tag: 'AI',
-        nazov: 'Asistent a kontrola',
-        druh: `Akcia · ${katalog.nazov}`,
-        skupina: katalog.skupina,
-        odZnakov: 1,
-        ciel: { akcia: () => otvor() },
-      },
-    ],
-    [katalog, otvor],
-  )
-  usePolozkyPalety(akcie)
 
   // ------------------------------------------------------------------------------------------------- odvodené
 
@@ -545,100 +471,45 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   // ------------------------------------------------------------------------------------------------- príkaz
 
-  /** Čakajúci návrh príkazu sa pri novom príkaze alebo písaní zahodí (iba z obchodu – rozhodnutie to nie je). */
-  const zahodNavrhPrikazu = useCallback(() => {
-    if (navrhPrikazu.current) obchod.zamietniNavrh(navrhPrikazu.current)
-    navrhPrikazu.current = null
-  }, [obchod])
-
-  const nastavPrikaz = useCallback(
-    (text: string) => {
-      setPrikaz(text)
-      if (stavPrikazu.druh === 'nic') return
-      ovladacPrikazu.current?.abort()
-      zahodNavrhPrikazu()
-      posliPrikaz({ typ: 'zrus' })
-    },
-    [stavPrikazu.druh, zahodNavrhPrikazu],
-  )
-
-  const spustiPrikaz = useCallback(async () => {
-    if (!upravy) return
-    const text = prikaz.trim() || ukazka
-    if (!prikaz.trim()) setPrikaz(ukazka)
-    ovladacPrikazu.current?.abort()
-    zahodNavrhPrikazu()
-    const ovladac = new AbortController()
-    ovladacPrikazu.current = ovladac
-    posliPrikaz({ typ: 'spusti' })
-    let hotovo = false
-    let bezAi = false
-    try {
-      // server rozoberá príkaz nad uloženým stavom
-      await obchod.cakajNaUlozenie()
-      if (ovladac.signal.aborted) return
+  /** Príkaz poradcu pre panel Agent: stream `/api/ai/prikaz` nad uloženým stavom (panel pred ním počká na uloženie). */
+  const spustiPoradcu = useCallback<SpustiPrikazAi>(
+    async (text, { signal, priebeh }) => {
       const odpoved = await fetch('/api/ai/prikaz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ modul: kod, text }),
-        signal: ovladac.signal,
+        signal,
       })
+      let vysledok: VysledokPrikazu | ChybaPrikazuAi | null = null
       for await (const u of citajStreamAi<VysledokPrikazu>(odpoved)) {
-        if (ovladac.signal.aborted) return
-        if (u.typ !== 'vysledok') {
-          posliPrikaz({ typ: 'udalost', udalost: u })
-          if (u.typ === 'chyba') hotovo = true
-          continue
-        }
-        hotovo = true
-        let chybaObchodu: string | null = null
-        if (u.vysledok.stav === 'navrh') {
-          const n = u.vysledok.navrh
-          const v = obchod.pridajNavrh({ id: n.id, zdroj: 'ai', nazov: n.nazov, operacie: n.operacie })
-          if (v.ok) navrhPrikazu.current = n.id
-          else chybaObchodu = v.chyba
-        }
-        bezAi = u.vysledok.stav === 'nedostupne' || u.vysledok.stav === 'vypnute' || u.vysledok.stav === 'limit'
-        posliPrikaz({ typ: 'vysledok', vysledok: u.vysledok, chybaObchodu })
+        if (signal.aborted) return null
+        if (u.typ === 'vysledok') vysledok = u.vysledok
+        else if (u.typ === 'chyba') vysledok = { stav: 'chyba', sprava: u.sprava, pokojna: jePokojnaChyba(u) }
+        else priebeh(u)
       }
-      if (!hotovo && !ovladac.signal.aborted) posliPrikaz({ typ: 'chyba', sprava: HLASKY.chyba })
-    } catch {
-      if (!ovladac.signal.aborted && !odpojeny.current) posliPrikaz({ typ: 'chyba', sprava: HLASKY.chyba })
-    } finally {
-      if (ovladacPrikazu.current === ovladac) ovladacPrikazu.current = null
-    }
-    if (bezAi && !odpojeny.current) {
-      const k = await kontrolaAsistenta(kod, {})
-      if (k?.stavAi && !odpojeny.current) setStavAi(k.stavAi)
-    }
-  }, [upravy, prikaz, ukazka, zahodNavrhPrikazu, obchod, kod])
+      const v = vysledok ?? { stav: 'chyba' as const, sprava: HLASKY.chyba }
+      // AI medzitým prestala bežať (vypnutá, limit) – stav AI v paneli sa obnoví
+      if ((v.stav === 'nedostupne' || v.stav === 'vypnute' || v.stav === 'limit') && !odpojeny.current) {
+        void kontrolaAsistenta(kod, {}).then((k) => {
+          if (k?.stavAi && !odpojeny.current) setStavAi(k.stavAi)
+        })
+      }
+      return v
+    },
+    [kod],
+  )
 
-  const poRozhodnuti = useCallback(() => {
-    navrhPrikazu.current = null
-    posliPrikaz({ typ: 'zrus' })
-    setPrikaz('')
-    prikazRef.current?.focus({ preventScroll: true })
-  }, [])
+  /** Po prijatí návrhu z panela: sekcia novej položky sa otvorí a riadok zvýrazní (dynamický – tabuľkový pohľad, §6.5). */
+  const poPrijati = useCallback(
+    (operacie: readonly Operacia[]) => {
+      const nova = operacie.find((op) => op.typ === 'polozka.pridaj')
+      if (nova?.typ !== 'polozka.pridaj' || nova.modul !== kod) return
+      skocNaCiel(nova.polozka.id, { nova: true })
+    },
+    [kod, skocNaCiel],
+  )
 
-  const prijmiPrikaz = useCallback(() => {
-    if (stavPrikazu.druh !== 'navrh') return
-    const n = obchod.stav().navrhy.find((x) => x.id === stavPrikazu.navrhId)
-    const v = obchod.prijmiNavrh(stavPrikazu.navrhId)
-    if (!v.ok) {
-      posliPrikaz({ typ: 'chyba', sprava: v.chyba })
-      return
-    }
-    // pridaná položka: sekcia sa otvorí a riadok zvýrazní (ako „Pridať položku“); v dynamickom konfigurátore je
-    // pôvodná – skok do tabuľkového pohľadu (`useSkokNaCiel`, §6.5)
-    const nova = n?.operacie.find((op) => op.typ === 'polozka.pridaj')
-    if (nova?.typ === 'polozka.pridaj' && nova.modul === kod) skocNaCiel(nova.polozka.id, { nova: true })
-    poRozhodnuti()
-  }, [stavPrikazu, obchod, poRozhodnuti, kod, skocNaCiel])
-
-  const zamietniPrikaz = useCallback(() => {
-    if (stavPrikazu.druh === 'navrh') zamietniNavrhVsade(obchod, stavPrikazu.navrhId)
-    poRozhodnuti()
-  }, [stavPrikazu, obchod, poRozhodnuti])
+  const obsluhaAi = useMemo<ObsluhaAi>(() => ({ spusti: spustiPoradcu, kod, poPrijati }), [spustiPoradcu, kod, poPrijati])
 
   // ------------------------------------------------------------------------------------------------- skoky
 
@@ -665,21 +536,13 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     () => ({
       kod,
       otvoreny,
-      otvor,
       zavri,
       modalny,
       upravy,
       rezim,
       stavAi,
-      fabRef,
-      prikazRef,
-      prikaz,
       ukazka,
-      nastavPrikaz,
-      stavPrikazu,
-      spustiPrikaz: () => void spustiPrikaz(),
-      prijmiPrikaz,
-      zamietniPrikaz,
+      obsluhaAi,
       navrhyCien,
       hladanieCien,
       chybaCien,
@@ -697,19 +560,13 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [
       kod,
       otvoreny,
-      otvor,
       zavri,
       modalny,
       upravy,
       rezim,
       stavAi,
-      prikaz,
       ukazka,
-      nastavPrikaz,
-      stavPrikazu,
-      spustiPrikaz,
-      prijmiPrikaz,
-      zamietniPrikaz,
+      obsluhaAi,
       navrhyCien,
       hladanieCien,
       chybaCien,

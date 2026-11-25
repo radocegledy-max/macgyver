@@ -9,7 +9,7 @@ export type Zalozka<K extends string> = {
   nazov: ReactNode
   /** počet v akcentovom štítku za názvom (napr. vybrané položky sekcie); 0 / bez neho = bez štítku */
   pocet?: number
-  /** bodka upozornenia za názvom (sekcia s nálezom); text je pre čítačku („nález asistenta“) */
+  /** bodka upozornenia za názvom (sekcia s nálezom); text je pre čítačku („nález agenta“) */
   upozornenie?: string
 }
 
@@ -169,7 +169,7 @@ export type ZalozkyOdkazyProps<K extends string> = {
  *
  * ```tsx
  * <ZalozkyOdkazy nazov="Kroky konfigurátora" aktualny="step" aktivna={kluc} koniec={<PonukaAkcii … />}
- *   zalozky={kroky.map((k, i) => ({ kluc: k.id, nazov: k.nazov, href: adresaSkladania(kod, { krok: i }), pocet: k.pocet, upozornenie: k.nalez ? 'nález asistenta' : undefined }))} />
+ *   zalozky={kroky.map((k, i) => ({ kluc: k.id, nazov: k.nazov, href: adresaSkladania(kod, { krok: i }), pocet: k.pocet, upozornenie: k.nalez ? 'nález agenta' : undefined }))} />
  * ```
  */
 export function ZalozkyOdkazy<K extends string>({ nazov, zalozky, aktivna, aktualny = 'page', koniec, bezPosunu, className, rz, husto = false }: ZalozkyOdkazyProps<K>) {

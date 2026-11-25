@@ -5,6 +5,7 @@
 import { z } from '@/lib/zod'
 import type { ViesJson } from '@/lib/vies/typy'
 import { dicSchema, icDphSchema, icoSchema, viesSchema } from '@/lib/vies/vstupy'
+import { chybaTvaruPredpony, upravPredponu } from './cislovanie'
 
 export type UdajeFirmy = { nazov: string; adresa: string; ico: string; dic: string; icDph: string }
 
@@ -21,6 +22,10 @@ export type Firma = {
   texty: TextyPonukyFirmy
   /** posledné overenie IČ DPH vo VIES; null = neoverené */
   vies: ViesJson | null
+  /** platiteľ DPH (kolo k10) – neplatiteľ: ponuky jeho zákaziek sú bez DPH */
+  platitelDph: boolean
+  /** predpona čísla zákazky a ponuky (kolo k10; prázdna = „RRRR-NNN“) */
+  predponaCisla: string
   aktivna: boolean
   predvolena: boolean
   poradie: number
@@ -31,8 +36,11 @@ export type Firma = {
   zmenene: { kedy: string; kto: string | null }
 }
 
-/** Firma vo výbere (Nová zákazka, Ponuka, úprava zákazky) – iba to, čo výber potrebuje. */
-export type FirmaNaVyber = { id: string; nazov: string; aktivna: boolean; predvolena: boolean }
+/**
+ * Firma vo výbere (Nová zákazka, Ponuka, úprava zákazky) – iba to, čo výber potrebuje; `platitelDph` = firma je
+ * platiteľ DPH (náhľad importu u neplatiteľa ukáže jednu sumu).
+ */
+export type FirmaNaVyber = { id: string; nazov: string; aktivna: boolean; predvolena: boolean; platitelDph: boolean }
 
 /** Názov firmy na obrazovke (prázdny = „Firma bez názvu“ – do ponuky ide zástupný text, nie tento). */
 export function nazovFirmy(f: { nazov: string } | { udaje: { nazov: string } }): string {
@@ -61,6 +69,19 @@ export function firmyVoVybere(firmy: readonly FirmaNaVyber[], aktualnaId?: strin
  * krajiny (SK1234567890); medzery sa pri číslach odstránia, kód krajiny sa zmení na veľké písmená. `vies` = výsledok
  * „Overiť vo VIES“ pre toto IČ DPH (iné číslo sa neuloží; vynechané = ostane uložený, ak sa IČ DPH nemení).
  */
+/**
+ * Predpona čísla ponuky (kolo k10): orezaná, bez diakritiky a veľkými písmenami (`upravPredponu`), 0 – 6 znakov A – Z
+ * a 0 – 9. Jedinečnosť medzi firmami overí server (`ChybaDat` pri poli `predponaCisla`).
+ */
+export const predponaCislaSchema = z
+  .string()
+  .max(40, { error: 'Predpona môže mať najviac 6 znakov.' })
+  .transform(upravPredponu)
+  .superRefine((p, ctx) => {
+    const chyba = chybaTvaruPredpony(p)
+    if (chyba) ctx.addIssue({ code: 'custom', message: chyba })
+  })
+
 export const udajeFirmySchema = z.strictObject({
   nazov: z.string().trim().max(200, { error: 'Názov firmy je príliš dlhý (najviac 200 znakov).' }),
   adresa: z
@@ -78,18 +99,28 @@ export const udajeFirmySchema = z.strictObject({
   dic: dicSchema,
   icDph: icDphSchema,
   vies: viesSchema.nullable().optional(),
+  /** platiteľ DPH (kolo k10); vynechané = nemení sa (pri založení áno) */
+  platitelDph: z.boolean().optional(),
+  /**
+   * predpona čísla ponuky (kolo k10); vynechaná = nemení sa (pri založení návrh z názvu). Pri založení prázdna
+   * a obsadená (inou firmou bez predpony) = návrh z názvu.
+   */
+  predponaCisla: predponaCislaSchema.optional(),
 })
 
 export type VstupFirmy = z.input<typeof udajeFirmySchema>
 
-/** Ktoré údaje firmy v PDF ešte chýbajú (zástupné texty, ktoré ostanú v ponuke). */
-export function chybajuceUdajeFirmy(f: { udaje: UdajeFirmy; logo: unknown }): string[] {
+/**
+ * Ktoré údaje firmy v PDF ešte chýbajú (zástupné texty, ktoré ostanú v ponuke). Neplatiteľ DPH (kolo k10) IČ DPH
+ * mať nemusí – v ponuke sa riadok IČ DPH vtedy vynechá.
+ */
+export function chybajuceUdajeFirmy(f: { udaje: UdajeFirmy; logo: unknown; platitelDph?: boolean }): string[] {
   const out: string[] = []
   if (!f.logo) out.push('[LOGO FIRMY]')
   if (!f.udaje.nazov.trim()) out.push('[NÁZOV FIRMY]')
   if (!f.udaje.adresa.trim()) out.push('[ADRESA FIRMY]')
   if (!f.udaje.ico.trim()) out.push('[IČO]')
   if (!f.udaje.dic.trim()) out.push('[DIČ]')
-  if (!f.udaje.icDph.trim()) out.push('[IČ DPH]')
+  if (!f.udaje.icDph.trim() && f.platitelDph !== false) out.push('[IČ DPH]')
   return out
 }

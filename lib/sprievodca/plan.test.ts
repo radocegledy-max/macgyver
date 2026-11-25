@@ -78,14 +78,14 @@ describe('zobrazenie plánu', () => {
     const v = pohladPlanu(
       plan({
         ai: false,
-        stavAi: { stav: 'nedostupne', sprava: 'AI asistent je práve nedostupný.' },
+        stavAi: { stav: 'nedostupne', sprava: 'AI je práve nedostupná.' },
         oznacenie: 'Odhad bez AI – šablóna podľa rozsahu a štandardu',
         porovnanieSRozpoctom: 'v-rozpocte',
         upozornenia: [' PDF výkres sa nepodarilo prečítať. '],
       }),
       new Set(),
     )
-    expect(v.bezAi).toBe('Odhad bez AI – šablóna podľa rozsahu a štandardu. AI asistent je práve nedostupný.')
+    expect(v.bezAi).toBe('Odhad bez AI – šablóna podľa rozsahu a štandardu. AI je práve nedostupná.')
     expect(v.porovnanie).toEqual({ text: 'odhad s DPH je v rozpočte', ton: 'profit' })
     expect(v.upozornenia).toEqual(['PDF výkres sa nepodarilo prečítať.'])
     expect(v.moduly.every((m) => !m.zapnuty)).toBe(true)

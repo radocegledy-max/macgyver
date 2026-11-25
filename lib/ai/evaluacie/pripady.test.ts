@@ -6,12 +6,32 @@ import { vzorovaZakazka } from '@/lib/testy/operacie'
 import { navrhCiela, rozoberPrikaz } from '../prikaz'
 import type { NavrhCeny, VysledokNavrhovCien } from '../typy'
 
-import { PRIPADY_CIEN, PRIPADY_PORADCU, vyhodnotCeny, vyhodnotPrikaz } from './pripady'
+import { rozpoznajPrikaz } from '@/lib/agent/prikaz'
+import { cielePrechodov } from '@/lib/agent/obrazovky'
+
+import { PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, vyhodnotAgenta, vyhodnotCeny, vyhodnotPrikaz } from './pripady'
 
 describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () => {
   it('prípady poradcu idú cez AI: deterministický rozbor cieľa ich nerozpozná', () => {
     for (const p of PRIPADY_PORADCU) expect(rozoberPrikaz(p.prikaz)).toBeNull()
     expect(PRIPADY_PORADCU.map((p) => p.modul)).toEqual(['stavba-praca', 'baterie-sanita-obklad-dlazba-radiatory', 'vstavany-nabytok'])
+  })
+
+  it('prípady agenta idú cez AI: skript ani pravidlo ich nerozpozná; cieľ sa vyhodnotí z enginu', () => {
+    const r = vzorovaZakazka()
+    for (const p of PRIPADY_AGENTA) {
+      const k = { obrazovka: p.obrazovka as 'vymery', vZakazke: true, skripty: [], konfiguratory: r.moduly.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.zapnuty })), miestnosti: ['Kúpeľňa', 'Obývačka'], ciele: cielePrechodov('rozpoctar', { prvyKonfigurator: 'stavba-praca' }) }
+      expect(rozpoznajPrikaz(p.prikaz, k)).toEqual({ druh: 'nic' })
+    }
+    const p = PRIPADY_AGENTA.find((x) => x.kod === 'agent-ciel-nabytok')!
+    const c = navrhCiela(r, 'vstavany-nabytok', { druh: 'zisk', hodnota: '4000', zmena: 'na' })
+    if (!c.ok) throw new Error(c.sprava)
+    const kontroly = vyhodnotAgenta(p, { stav: 'navrh', navrh: { ...c.navrh, id: 'n1', vysvetlenie: 'Upravím prirážku podlahy.' }, riadky: c.riadky, odovodnenie: c.odovodnenie, ai: true })
+    expect(kontroly.filter((k) => !k.ok)).toEqual([])
+    expect(vyhodnotAgenta(p, { stav: 'odpoved', text: 'x' })).toEqual([{ nazov: 'návrh vznikol', ok: false, detail: 'odpoved: x' }])
+    const m = PRIPADY_AGENTA.find((x) => x.kod === 'agent-kupelna')!
+    const ziadne = vyhodnotAgenta(m, { stav: 'navrh', navrh: { ...c.navrh, id: 'n2' }, riadky: [], odovodnenie: '', ai: true })
+    expect(ziadne.filter((k) => !k.ok).map((k) => k.nazov)).toEqual(expect.arrayContaining(['pridá očakávanú miestnosť s rozmermi', 'zapne calunenie', 'rozdiel počíta engine']))
   })
 
   it('cieľový zisk: vyhodnotenie z rozdielu enginu (návrh, ktorý by AI dostala z nástroja)', () => {

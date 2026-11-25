@@ -2,6 +2,8 @@
  * História zmien (Správa): záznam AuditLogu → čitateľný riadok (kedy, kto, zákazka, čo sa stalo, pole, stará →
  * nová hodnota) a druhy zmien pre filter. Čisté funkcie bez Reactu a servera – testuje ich popisy.test.ts.
  */
+import { citajKroky } from '@/lib/agent/kroky'
+import { vetaKroku } from '@/lib/agent/texty'
 import type { StavZakazky } from '@/lib/db/typy'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, fd, fpr, mjL, pct, plural } from '@/lib/kalkulacia/format'
@@ -49,6 +51,7 @@ export const DRUHY_ZMIEN: readonly DruhZmeny[] = [
   { kluc: 'definicie', nazov: 'Dlaždice a voľby konfigurátorov', skupina: 'Správa', operacia: 'definicia.' },
   { kluc: 'firmy', nazov: 'Firmy a ponuka', skupina: 'Správa', operacia: 'firma.' },
   { kluc: 'nastavenia', nazov: 'Nastavenia a AI', skupina: 'Správa', operacia: 'nastavenia.' },
+  { kluc: 'agent', nazov: 'Agent – skripty a zvyklosti', skupina: 'Správa', operacia: 'agent_skript.', operacie: ['agent_skript.', 'agent_pravidlo.', 'konfigurator.zvyklost'] },
   { kluc: 'pouzivatelia', nazov: 'Používatelia', skupina: 'Používatelia', operacia: 'pouzivatel.' },
   { kluc: 'naplnenie', nazov: 'Naplnenie Správy zo vzoru', skupina: 'Systém', operacia: 'sprava.' },
   { kluc: 'seed', nazov: 'Vzorová zákazka z Excelu', skupina: 'Systém', operacia: 'seed' },
@@ -153,6 +156,17 @@ const OPERACIE: Record<string, string> = {
   'pouzivatel.deaktivuj': 'Deaktivovaný používateľ',
   'pouzivatel.aktivuj': 'Aktivovaný používateľ',
   'sprava.naplnenie': 'Naplnenie Správy zo vzoru',
+  'agent_skript.rucne': 'Nový skript',
+  'agent_skript.zakazka': 'Skript zo zákazky',
+  'agent_skript.ai': 'Skript z návrhu AI',
+  'agent_skript.zvyklost': 'Skript zo zvyklostí',
+  'agent_skript.uprav': 'Upravený skript',
+  'agent_skript.kopia': 'Kópia skriptu',
+  'agent_skript.zmaz': 'Zmazaný skript',
+  'agent_pravidlo.zaloz': 'Prijaté pravidlo „zvyčajne aj“',
+  'agent_pravidlo.uprav': 'Zapnuté alebo vypnuté pravidlo „zvyčajne aj“',
+  'agent_pravidlo.zmaz': 'Zrušené pravidlo „zvyčajne aj“',
+  'konfigurator.zvyklost': 'Predvolená hodnota zo zvyklostí',
   seed: 'Vzorová zákazka z Excelu',
 }
 
@@ -178,6 +192,8 @@ const ENTITY: Record<string, string> = {
   miestnost: 'miestnosť zákazky',
   nastavenia: 'nastavenia',
   pouzivatel: 'používateľ',
+  agent_skript: 'skript agenta',
+  agent_pravidlo: 'pravidlo „zvyčajne aj“',
 }
 
 /** Čo sa stalo – ľudský popis operácie (nie technický kľúč); neznámu operáciu opíše podľa entity. */
@@ -185,6 +201,8 @@ export function popisOperacie(z: Pick<ZaznamHistorie, 'operacia' | 'entita' | 'p
   if (z.operacia === 'zakazka.uprav') {
     if (z.entita === 'zakazka_klient') return 'Upravené údaje klienta'
     if (z.pole === 'firmaId') return 'Zmenená firma, ktorá vystavuje ponuku'
+    // číslo zákazky z radu novej firmy (kolo k10)
+    if (z.pole === 'cislo') return 'Nové číslo zákazky z radu firmy'
     if (z.pole === 'stav') return 'Zmenený stav zákazky'
     if (z.pole === 'nazov') return 'Premenovaná zákazka'
   }
@@ -228,6 +246,9 @@ const POLIA_SPRAVY: Record<string, string> = {
   logo: 'Logo',
   predvolena: 'Predvolená',
   firmaId: 'Firma',
+  cislo: 'Číslo zákazky',
+  platitelDph: 'Platiteľ DPH',
+  predponaCisla: 'Predpona čísla ponuky',
   kontakt: 'Kontakt',
   email: 'E-mail',
   telefon: 'Telefón',
@@ -279,6 +300,12 @@ const POLIA_SPRAVY: Record<string, string> = {
   vlastnaDlazdica: 'Vlastná práca',
   prepisCeny: 'Cena upravená v zákazke',
   definiciaId: 'Podoba konfigurátora',
+  // skripty a pravidlá agenta (Správa → Agent)
+  frazy: 'Spúšťacie frázy',
+  kroky: 'Kroky',
+  povod: 'Odkiaľ vznikol',
+  aktivne: 'Aktívne',
+  pravidlo: 'Množstvo',
 }
 
 /** Časti definície konfigurátora v histórii (`pole` = `dlazdica:<id>`, `krok:<id>` …). */
@@ -293,7 +320,7 @@ const CASTI_DEFINICIE: Record<string, string> = {
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
 export function popisPola(entita: string, pole: string): string {
   if (entita === 'konfigurator_definicia') return CASTI_DEFINICIE[pole.split(':')[0] as string] ?? 'Časť definície'
-  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov' && pole !== 'firmaId') return nazovPola(pole)
+  if (ENTITY_ROZPOCTU.has(entita) && pole !== 'stav' && pole !== 'nazov' && pole !== 'firmaId' && pole !== 'cislo') return nazovPola(pole)
   return POLIA_SPRAVY[pole] ?? nazovPola(pole)
 }
 
@@ -338,6 +365,7 @@ function textObrazka(o: Record<string, unknown>): string {
 
 /** Hodnota v histórii na zobrazenie („—“ = prázdna). Mena (dodávateľ) dopĺňa `mena`. */
 export function hodnotaHistorie(entita: string, pole: string | null, x: unknown, mena: Readonly<Record<string, string>> = {}): string {
+  if (pole === 'predponaCisla' && x === '') return 'bez predpony'
   if (x === null || x === undefined || x === '') return '—'
   if (pole === null) return typeof x === 'object' ? (predmetZObjektu(x) ?? 'záznam') : skrat(String(x))
   if (typeof x === 'boolean') return x ? 'áno' : 'nie'
@@ -389,6 +417,10 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
     const nazvy = x.map((p) => (p && typeof p === 'object' && typeof (p as { nazov?: unknown }).nazov === 'string' ? (p as { nazov: string }).nazov : '?'))
     return skrat(`${plural(x.length, 'položka', 'položky', 'položiek')}: ${nazvy.join(', ')}`)
   }
+  if (entita === 'agent_skript') {
+    const t = textSkriptu(pole, x)
+    if (t !== null) return t
+  }
   if (entita === 'konfigurator_definicia') return textCastiDefinicie(pole, x)
   if (entita === 'konfig') return textVolieb(pole, x)
   if (pole === 'definiciaId' && typeof x === 'string') return 'iná podoba (revízia)'
@@ -406,6 +438,21 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
   if (ENTITY_ROZPOCTU.has(entita)) return skrat(hodnotaPola(pole, x))
   if (typeof x === 'object') return Array.isArray(x) ? plural(x.length, 'záznam', 'záznamy', 'záznamov') : 'zmenené'
   return skrat(String(x))
+}
+
+const POVOD_SKRIPTU: Record<string, string> = { rucne: 'v Správe', zakazka: 'zo zákazky', ai: 'z návrhu AI', zvyklost: 'zo zvyklostí' }
+
+/** Skript agenta v histórii: kroky ako vety („2 kroky: Zapnúť konfigurátor: Okná · …“), frázy a pôvod slovami. */
+function textSkriptu(pole: string, x: unknown): string | null {
+  if (pole === 'kroky' && Array.isArray(x)) {
+    const kroky = citajKroky(x)
+    if (!kroky) return plural(x.length, 'krok', 'kroky', 'krokov')
+    const nazov = (kod: string) => modulPodlaKodu(kod)?.nazov ?? kod
+    return skrat(`${plural(kroky.length, 'krok', 'kroky', 'krokov')}: ${kroky.map((k) => vetaKroku(k, nazov)).join(' · ')}`)
+  }
+  if (pole === 'frazy' && Array.isArray(x)) return x.length ? skrat(x.filter((f) => typeof f === 'string').map((f) => `„${f}“`).join(', ')) : 'bez fráz'
+  if (pole === 'povod' && typeof x === 'string') return POVOD_SKRIPTU[x] ?? x
+  return null
 }
 
 /** Časť definície konfigurátora v histórii: názov dlaždice, kroku či štartu s krátkym súhrnom (nie celé dáta). */

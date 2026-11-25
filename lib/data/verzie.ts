@@ -6,15 +6,18 @@
  */
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { eq } from 'drizzle-orm'
+import { after } from 'next/server'
 import { db } from '@/lib/db/klient'
-import { zakazka } from '@/lib/db/schema'
+import { firma, zakazka } from '@/lib/db/schema'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { cisloPonukyZakazky } from '@/lib/klient/zostav'
 import { overVolbu } from './jadro/aktivna'
 import { jeUuid, rozpocetZRiadkov } from './jadro/prevod'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
+import { platitelDphFirmyDb, platitelDphVerzie } from './jadro/snimka-ponuky'
 import { nacitajRiadkyVerzii, nacitajVerziuVTransakcii, riadkySKlucmi } from './jadro/riadky'
 import { novaVerziaDb, odosliVerziuDb, verzieZakazky } from './jadro/zakazky'
+import { prepocitajZvyklostiPoOdoslani } from './agent/zvyklosti'
 import { sumyZVysledku } from './import'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
 import { porovnajRozpocty, type PorovnanieVerzii } from './porovnanie'
@@ -34,7 +37,11 @@ export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> 
       )
       // počet modulov s upozornením rátá aj „prirážku pod minimom“ z Nastavení
       const minimalnaPrirazka = await minimalnaPrirazkaDb(tx)
-      const [z] = await tx.select({ cislo: zakazka.cislo }).from(zakazka).where(eq(zakazka.id, zakazkaId))
+      const [z] = await tx
+        .select({ cislo: zakazka.cislo, platitelDph: firma.platitelDph })
+        .from(zakazka)
+        .innerJoin(firma, eq(firma.id, zakazka.firmaId))
+        .where(eq(zakazka.id, zakazkaId))
       return verzie.map(({ verzia: v, vytvorilMeno, uzamkolMeno }) => ({
         id: v.id,
         cislo: v.cislo,
@@ -44,8 +51,12 @@ export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> 
         zdrojovaVerziaId: v.zdrojovaVerziaId,
         // uložené pri odoslaní, inak odvodené (rozpracovaná verzia, verzia odoslaná pred zavedením čísel)
         cisloPonuky: v.cisloPonuky ?? (z ? cisloPonukyZakazky(z.cislo, v.cislo) : null),
+        // platiteľ DPH: odoslaná verzia podľa snímky, rozpracovaná podľa firmy zákazky (kolo k10)
         sumy: sumyZVysledku(
-          vypocitajZakazku(rozpocetZRiadkov(v, riadky.get(v.id) as NonNullable<ReturnType<typeof riadky.get>>), { minimalnaPrirazka }),
+          vypocitajZakazku(rozpocetZRiadkov(v, riadky.get(v.id) as NonNullable<ReturnType<typeof riadky.get>>), {
+            minimalnaPrirazka,
+            platitelDph: platitelDphVerzie(v, z?.platitelDph ?? true),
+          }),
         ),
       }))
     },
@@ -58,8 +69,21 @@ export async function odosliVerziu(verziaId: string): Promise<Odpoved<{ uzamknut
   return zapis('odosliVerziu', async (ktoId) => {
     if (!jeUuid(verziaId)) return chyba('neexistuje', 'Verzia rozpočtu neexistuje.')
     const v = await db().transaction((tx) => odosliVerziuDb(tx, verziaId, ktoId))
+    await prepocetPoOdoslani()
     return { ok: true, uzamknutaKedy: (v.uzamknutaKedy as Date).toISOString() }
   })
+}
+
+/**
+ * Zvyklosti agenta (docs/AGENT.md §5) sa prepočítajú po odoslaní – mimo transakcie odoslania a v požiadavke až po
+ * odpovedi (`after`), takže odoslanie nespomalia; chyba rozboru sa iba zaloguje. Mimo požiadavky (testy) hneď.
+ */
+async function prepocetPoOdoslani(): Promise<void> {
+  try {
+    after(prepocitajZvyklostiPoOdoslani)
+  } catch {
+    await prepocitajZvyklostiPoOdoslani()
+  }
 }
 
 /**
@@ -103,9 +127,15 @@ export async function porovnajVerzie(staraId: string, novaId: string): Promise<O
       async (tx) => {
         const [a, b] = [await nacitajVerziuVTransakcii(tx, staraId), await nacitajVerziuVTransakcii(tx, novaId)]
         if (!a || !b) return chyba('neexistuje', 'Verzia rozpočtu neexistuje.')
+        // platiteľ DPH každej verzie (odoslaná podľa snímky, rozpracovaná podľa firmy svojej zákazky – kolo k10)
+        const platitel = async (v: typeof a.verzia) => {
+          const [z] = await tx.select({ firmaId: zakazka.firmaId }).from(zakazka).where(eq(zakazka.id, v.zakazkaId))
+          return platitelDphVerzie(v, z ? await platitelDphFirmyDb(tx, z.firmaId) : true)
+        }
         const porovnanie = porovnajRozpocty(
           rozpocetZRiadkov(a.verzia, riadkySKlucmi(a.riadky)),
           rozpocetZRiadkov(b.verzia, riadkySKlucmi(b.riadky)),
+          { stara: await platitel(a.verzia), nova: await platitel(b.verzia) },
         )
         return { ok: true as const, porovnanie }
       },

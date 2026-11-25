@@ -9,7 +9,7 @@ v **História zmien**. Návod pre rozpočtára je v `docs/moduly/navod.md`.
 Keď ste v Správe, sú pod položkou **Správa** v bočnom paneli jej obrazovky v troch skupinách:
 **Cenník** – Položky a ceny · Dodávatelia · Ceny a prirážky;
 **Konfigurátory** – Konfigurátory · Jednotky a miestnosti;
-**Firma** – Firmy a ponuka · Používatelia · AI · História zmien.
+**Firma** – Firmy a ponuka · Používatelia · Agent · História zmien.
 Správa sa otvorí rovno na prvej obrazovke, ktorú vaša rola vidí (Položky a ceny).
 
 Spoločné:
@@ -30,8 +30,9 @@ Spoločné:
   Nákup / MJ, Predaj / MJ, Dodávateľ a Platí od. Pod tabuľkou je počet („1–50 z 349 položiek“) a ďalšie strany.
 - **Pridať položku** otvorí panel **Nová položka**: **Názov položky**, **Konfigurátor**, **Sekcia** (= záložka
   v skladaní), **MJ**, **Dodávateľ**, údaje (výrobca, rozmer, kód …), **Kód v cenníku**, **Predvolené množstvo**,
-  **Väzba na výmeru**, **Popis** (pomáha asistentovi AI, do ponuky nejde), **Interná poznámka** a voliteľne prvá cena
-  (**Nákup / MJ** alebo cenník a **Rabat**, **Platí od**). Uloží ju **Pridať do cenníka**; obrázok nahráte až potom.
+  **Väzba na výmeru**, **Popis** (pomáha AI vybrať položku správne, do ponuky nejde), **Interná poznámka**
+  a voliteľne prvá cena (**Nákup / MJ** alebo cenník a **Rabat**, **Platí od**). Uloží ju **Pridať do cenníka**;
+  obrázok nahráte až potom.
 - **Klik na riadok** otvorí panel položky: platná cena a **Zmeniť cenu** (nová cena s dátumom platnosti – budúca
   začne platiť sama), rozbalenie **História cien (N)** (pri každej cene dátum platnosti, nákup, cenník a rabat,
   predaj a pod nimi zdroj a autor), kde sa položka používa (zákazky, zostavy), údaje, **Obrázok**,
@@ -150,15 +151,23 @@ Ponuku môžete vystavovať za viac firiem (napr. 3 – 4 firmy majiteľa).
   rovnako ako pri dodávateľovi, „Použiť názov a adresu“ vyplní Názov firmy a Adresu); vedľa (na úzkej obrazovke pod
   nimi) **Logo** (PNG, JPG alebo SVG do 512 kB). Kým niečo chýba, PDF má zástupný text (napr. [NÁZOV FIRMY])
   a Kontrola pred odoslaním na Ponuke na to upozorní.
+- V tom istom formulári **Platiteľ DPH** (prepínač, predvolene zapnutý). Vypnutý: ponuky tejto firmy sú bez DPH –
+  na Ponuke, v náhľade a v PDF je jedna suma **Spolu** a v ponuke pre klienta veta „Dodávateľ nie je platiteľ DPH.“
+  (IČ DPH firma mať nemusí). Už odoslané ponuky sa nezmenia.
+- **Predpona čísla ponuky** (najviac 6 písmen A – Z a číslic; malé písmená a diakritika sa upravia samy): čísla
+  zákaziek a ponúk firmy budú `PREDPONA-RRRR-NNN/verzia`, prázdna = `RRRR-NNN/verzia` ako doteraz. Pod poľom je
+  ukážka („Ďalšia ponuka dostane číslo AB-2026-001/1.“). Predponu nesmú mať dve firmy (ani prázdnu). Zmena platí iba
+  pre nové zákazky – existujúce si číslo nechajú.
 - **Texty ponuky**: **Úvod** (nad položkami), **Záver** (pod súčtami), **Platnosť ponuky** v dňoch. **Stiahnuť
   ukážkové PDF** (časť Ukážka ponuky) stiahne PDF naposledy otvorenej zákazky **s údajmi upravovanej firmy**.
 - **Stav**: **Vytvoriť kópiu** a tichý čin **Pridať ďalšiu firmu** hore.
 
 **Ďalšia firma:**
-- **Pridať ďalšiu firmu** / **Pridať firmu** – stačí názov; nová firma prevezme úvod, záver a platnosť ponuky
-  z predvolenej firmy a otvorí sa jej úprava (údaje, IČ DPH, logo doplníte tam);
-- **Vytvoriť kópiu** – kópia so všetkým (údaje, logo, texty, overenie VIES) pod názvom „… (kópia)“; zmeníte iba to,
-  čím sa firmy líšia.
+- **Pridať ďalšiu firmu** / **Pridať firmu** – názov a **Predpona čísla ponuky** (navrhne sa z názvu – začiatočné
+  písmená prvých dvoch slov, obsadená dostane číslicu; môžete ju prepísať). Nová firma začína prázdna (úvod a záver
+  ponuky prázdne, platnosť 30 dní, platiteľ DPH) a otvorí sa jej úprava (údaje, IČ DPH, logo a texty doplníte tam);
+- **Vytvoriť kópiu** – kópia so všetkým (údaje, logo, texty, overenie VIES, platiteľ DPH) pod názvom „… (kópia)“
+  s vlastnou navrhnutou predponou čísla; zmeníte iba to, čím sa firmy líšia.
 
 **S viacerými firmami** je obrazovka zoznamom firiem (logo, názov, IČO, počet zákaziek, štítok predvolená / aktívna /
 neaktívna); klik na riadok otvorí úpravu firmy (**‹ Firmy a ponuka** späť). V úprave je časť **Stav**:
@@ -169,19 +178,79 @@ neaktívna); klik na riadok otvorí úpravu firmy (**‹ Firmy a ponuka** späť
 - **Odstrániť** – iba firmu, ktorá nevystavuje ponuku v žiadnej zákazke a nie je predvolená ani posledná (inak je
   vysvetlené prečo – použitú stačí deaktivovať).
 
-Keď sú aspoň dve aktívne firmy, rozpočtár pri zákazke vyberá, ktorá ponuku vystavuje (`docs/moduly/navod.md`).
-Už odoslané ponuky sa nezmenia – každá si pri odoslaní uložila údaje firmy, logo, texty a klienta (zmena údajov firmy
-ani zmena firmy zákazky odoslanú verziu neovplyvní).
+Keď sú aspoň dve aktívne firmy, rozpočtár pri zákazke vyberá, ktorá ponuku vystavuje (`docs/moduly/navod.md`);
+zákazka potom dostane číslo z radu tej firmy. Už odoslané ponuky sa nezmenia – každá si pri odoslaní uložila údaje
+firmy, logo, texty, klienta, číslo ponuky a to, či firma bola platiteľ DPH (zmena údajov firmy ani zmena firmy
+zákazky odoslanú verziu neovplyvní).
 
 ### Používatelia
 **Nový používateľ** → **Meno a priezvisko**, **E-mail**, **Rola** (Admin, Rozpočtár, Čitateľ). Dočasné heslo sa ukáže
 iba raz – odovzdajte ho osobne; pri prvom prihlásení si ho používateľ zmení. Ponuka ⋯ pri používateľovi: **Zmeniť
 rolu**, **Resetovať heslo** (nové dočasné heslo), **Deaktivovať** / **Aktivovať**; pri vás **Moje heslo a účet**.
 
-### AI
-**Asistent AI** – vypnutie asistenta pre celú aplikáciu a denné limity na používateľa; **Pripojenie** – **Kľúč Claude
-API** (zobrazí sa iba, či je nastavený) a **Model**; **Spotreba**. Vypnutie pre jednu zákazku je v jej Údajoch
-(**Klient a adresa** → **Upraviť** → AI asistent pre túto zákazku).
+### Agent
+Tri záložky: **Skripty** · **Zvyklosti** (číslo = čakajúce návrhy) · **AI a kredit**. Hľadať (Ctrl K) nájde každú
+záložku aj zvlášť (napr. „kredit“); stará adresa Správa → AI vedie na AI a kredit. Rozpočtár a Čitateľ obrazovku
+nevidia – rozpočtár skripty spúšťa a ukladá v paneli Agent v zákazke (`docs/moduly/navod.md`).
+
+**Skripty** – postupy firmy, ktoré agent spraví jedným klikom a bez AI:
+- Tabuľka **Skript** (názov, popis, počet krokov, tichý štítok odkiaľ vznikol – „zo zákazky“, „z AI“, „zo
+  zvyklostí“, prípadne „vypnutý“ alebo „treba opraviť“), **Použitý** („3-krát · naposledy 24. 11. 2026“, „zatiaľ
+  nepoužitý“) a **Aktívny** – prepínač platí hneď, oznam má **Vrátiť**; vypnutý skript agent neponúka ani nespustí
+  príkazom. Pod tabuľkou počet („3 skripty · 1 vypnutý“). Kým firma skripty nemá, je tu veta, ako vznikajú (v zákazke
+  Agent → „Uložiť zákazku ako skript“, návrh v Zvyklostiach, tlačidlo **Nový skript**).
+- **Klik na riadok** otvorí detail skriptu (**‹ Agent** späť; pod nadpisom použitie, odkiaľ vznikol a „Naposledy
+  zmenené …“):
+  - **Názov a popis** – uloží ich **Uložiť**. Názov je čip skriptu v paneli Agent; dva skripty ho mať nesmú.
+  - **Kroky** – každý krok ako veta: „Zapnúť konfigurátory: Stavba – práca a …“, „Pridať 4 položky do …“ (rozbalenie
+    **Položky (4)** s množstvom slovami – „vždy 1 ks“, „z výmery …“), „Rýchly štart „Kúpeľňa“ v Stavba – práca“ alebo
+    „Zvoliť 7 prác v …“ (**Práce (7)**), „Prirážka …: 25 %“, „Texty …: poznámky“. Pri kroku **Upraviť**, šípky hore
+    / dole a krížik (odstrániť) – každá zmena platí hneď a oznam má **Vrátiť**; jediný krok sa odstrániť nedá.
+    Položky, ktoré už nie sú v cenníku konfigurátora, označí štítok „… sa preskočí“.
+  - **Pridať krok** (aj **Upraviť**) otvorí panel kroku. Pri novom kroku najprv **Čo má krok spraviť** (nič nie je
+    vybrané): **Zapnúť konfigurátory** (zaškrtnutím; skript nič nevypína), **Pridať položky z cenníka** (konfigurátor,
+    potom **Pridať položku z cenníka** s hľadaním a pri každej položke **Množstvo** – *Ako v cenníku*, *Pevné
+    množstvo* alebo *Z výmery zákazky* s **Kódom výmery** a **Koeficientom** – 1,1 = rezerva 10 %; poradie šípkami),
+    **Pridať zostavu** (zostavy konfigurátora), **Rýchly štart** (iba keď ho niektorý konfigurátor má), **Nastaviť
+    prirážku** (v %) a **Texty ponuky** (zaškrtnete **Poznámky**, **Termín** alebo **Splátky** – ostatné texty
+    zákazky ostanú). Uloží **Pridať krok** / **Uložiť krok**, **Zrušiť** nič nezmení. Práce uložené zo zákazky sa tu
+    neupravujú – môžete ich nahradiť rýchlym štartom.
+  - **Spúšťacie frázy** – vety, ktoré skript spustia aj bez presného názvu (napr. „kúpeľňa štandard“): **Nová fráza**
+    + **Pridať**, krížik pri fráze ju odoberie (najviac 10). Bez fráz skript spustí jeho názov.
+  - **Stav** – prepínač **Aktívny**, **Vytvoriť kópiu** (kópia „… (kópia)“ s rovnakými krokmi, bez fráz; otvorí sa
+    jej detail) a **Zmazať skript** – jediná otázka „Zmazať skript „…“ natrvalo?“ s **Zmazať natrvalo** / **Nechať**.
+    Zákazky, v ktorých sa skript použil, sa nezmenia; ak ho chcete iba skryť, vypnite ho.
+- **Nový skript** (vpravo hore na záložke Skripty) – **Názov skriptu**, **Krátky popis (nepovinný)**, kroky a frázy;
+  uloží ho **Založiť skript**.
+
+**Zvyklosti** – návrhy, ktoré agent bez AI našiel v odoslaných ponukách (posledná odoslaná verzia každej zákazky
+okrem vzorovej a archivovaných). Rozbor beží sám po každom odoslaní ponuky; **Prepočítať** ho spustí hneď
+(„Prepočítané – 2 nové návrhy.“), dole je „Naposledy prepočítané …“. Kým nie sú odoslané aspoň 3 ponuky, obrazovka
+povie „Agent sa učí z odoslaných ponúk. Zatiaľ sú 2 – návrhy pribudnú od 3.“
+- Druhy návrhov (štítok): **Skript** – položky konfigurátora, ktoré dávate do ponuky spolu (nový skript „Zvyčajné
+  položky – <konfigurátor>“, rozbalenie **Čo skript spraví**); **Zvyčajne aj** – „K „A“ zvyčajne aj „B““ a množstvo
+  B; **Prirážka** – prirážka konfigurátora býva iná než predvolená; **Texty ponuky** – poznámky, termín alebo splátky
+  píšete rovnako (**Navrhované** / **Doteraz**); **Opakovaný príkaz** – príkaz, ktorý ste s AI prijali aspoň dvakrát.
+- **Dôkaz** „v 5 zo 6 ponúk“: v 5 odoslaných ponukách sa to opakovalo zo 6, v ktorých bol tento konfigurátor (pri
+  „zvyčajne aj“ zo 6 ponúk s položkou A). **Z ktorých ponúk (n)** rozbalí zákazky s odkazmi. Pri opakovanom príkaze
+  je namiesto dôkazu „Prijatý s AI N-krát“.
+- Kedy návrh vznikne: skript – aspoň 2 položky, každá aspoň v 3 ponukách a v 60 % ponúk s konfigurátorom; zvyčajne
+  aj – spolu aspoň v 3 ponukách a v 80 % ponúk s položkou A (nie pri položke, ktorá je v ponukách tak či tak);
+  prirážka a texty – rovnaké aspoň v 3 ponukách a v 60 % a iné než predvolené.
+- **Prijať** platí hneď (oznam s **Vrátiť**): skript pribudne v Skriptoch; „zvyčajne aj“ sa stane pravidlom, ktoré
+  agent v skladaní pripomenie; prirážka alebo texty sa stanú predvolenými v konfigurátore (dostanú ich nové zákazky,
+  existujúce sa nezmenia). **Upraviť a prijať** (iba skript) otvorí editor s predvyplnenými krokmi – uloží ho
+  **Uložiť a prijať**. **Zamietnuť** – návrh sa už nevráti, ani po **Prepočítať** (hneď po zamietnutí ho **Vrátiť**
+  vráti medzi čakajúce). Prijatý skript, ktorý ste medzitým upravili, **Vrátiť** nezmaže – zmažte ho v Skriptoch.
+- **Pravidlá „zvyčajne aj“** pod návrhmi – tabuľka Pravidlo · Dôkaz · **Aktívne** (prepínač s **Vrátiť**); vypnuté
+  pravidlo agent v skladaní nepripomína.
+
+**AI a kredit** – hore „Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.“ (skripty a pravidlá kredit
+nemíňajú; príkazy, ktorým agent nerozumel, sa nerátajú). Pod tým **AI** – **Zapnúť AI v celej aplikácii** a denné
+limity tokenov a nákladov na používateľa (prázdne = bez limitu), uloží ich **Uložiť nastavenia AI**; aj s vypnutou
+AI bežia skripty a pravidlá agenta. **Pripojenie** – **Kľúč Claude API** (zobrazí sa iba, či je nastavený) a **Model**;
+**Spotreba** po používateľoch. Vypnutie pre jednu zákazku je v jej Údajoch (**Klient a adresa** → **Upraviť** →
+**AI pre túto zákazku**).
 
 ### História zmien
 Kto, kedy a čo zmenil (stará → nová hodnota) – zákazky aj Správa. Filtre **Zákazka**, **Kto** a **Druh zmeny**,

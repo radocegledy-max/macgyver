@@ -13,7 +13,7 @@ import { STAV_PRIHLASENIA, type RolaE2e } from './stav.ts'
  *
  * Rám podľa šírky okna: od 1 024 px bočný panel (`bocnyPanel`), pod 1 024 px horná lišta s tenkým pásom krokov
  * a zásuvkou s obsahom panela (`otvorPanel`). `hornaLista` (doterajšie meno) hľadá v celom ráme okrem obsahu – v paneli
- * (na mobile v hornej lište a skrytom spodku panela) aj v nástrojoch prvého riadku obsahu (Asistent, Vrátiť zmenu,
+ * (na mobile v hornej lište a skrytom spodku panela) aj v nástrojoch prvého riadku obsahu (Agent, Vrátiť zmenu,
  * Hľadať). Stav rámu (`zakazka` / `mimo`) má `ram(page)`.
  *
  * ```ts
@@ -124,7 +124,7 @@ export function ram(page: Page): Locator {
 
 /**
  * Rám bez obsahu obrazovky (doterajšie meno z hornej lišty Konceptu 3): od 1 024 px bočný panel + nástroje prvého
- * riadku obsahu (Asistent, Vrátiť zmenu, Hľadať); pod 1 024 px horná lišta (logo, názov zákazky, Ponuka, pás krokov),
+ * riadku obsahu (Agent, Vrátiť zmenu, Hľadať); pod 1 024 px horná lišta (logo, názov zákazky, Ponuka, pás krokov),
  * skrytý spodok panela (`zakazka-spolu` – text sa dá overiť, kliknúť nie) a nástroje prvého riadku. Zásuvka do neho
  * nepatrí (`otvorPanel`). Na `data-stav` použi `ram(page)` – tento lokátor má viac prvkov.
  */
@@ -185,14 +185,14 @@ export function kontextObrazovky(page: Page): Locator {
   return page.locator('[data-rz="kontext"]')
 }
 
-/** Nástroje rámu v prvom riadku obsahu (Asistent, Vrátiť zmenu, Hľadať). */
+/** Nástroje rámu v prvom riadku obsahu (Agent, Vrátiť zmenu, Hľadať). */
 export function nastrojeRamu(page: Page): Locator {
   return page.locator('[data-rz="nastroje-ramu"]')
 }
 
-/** Tlačidlo „Asistent“ s počtom v prvom riadku obsahu (iba obrazovka, ktorá asistenta prihlásila). */
-export function tlacidloAsistenta(page: Page): Locator {
-  return nastrojeRamu(page).getByRole('button', { name: /^Asistent/ })
+/** Tlačidlo „Agent“ v prvom riadku obsahu (na každej obrazovke rámu; počet iba v Skladaní). */
+export function tlacidloAgenta(page: Page): Locator {
+  return nastrojeRamu(page).getByRole('button', { name: /^Agent/ })
 }
 
 /** Tlačidlo „Hľadať“ (Ctrl K) v prvom riadku obsahu. */

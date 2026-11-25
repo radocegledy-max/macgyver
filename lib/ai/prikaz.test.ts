@@ -210,3 +210,12 @@ describe('cieľové príkazy v moduloch, kde väčšina položiek nededí prirá
   })
 })
 
+describe('prázdny konfigurátor', () => {
+  it('cieľ predaja aj prirážky povie pokojnou vetou, že nie sú položky', async () => {
+    const { malyRozpocet } = await import('@/lib/testy/operacie')
+    const r = malyRozpocet()
+    const prazdny = { ...r, moduly: r.moduly.map((m) => (m.kod === 'm2' ? { ...m, polozky: [] } : m)) }
+    expect(navrhCiela(prazdny, 'm2', { druh: 'predaj', hodnota: '600', zmena: 'na' })).toEqual({ ok: false, sprava: 'Konfigurátor zatiaľ nemá položky – cieľ nastavíte, keď ich pridáte.' })
+    expect(navrhCiela(prazdny, 'm2', { druh: 'prirazka', hodnota: '25', zmena: 'na' })).toMatchObject({ ok: false })
+  })
+})

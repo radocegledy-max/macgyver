@@ -52,13 +52,14 @@ const CHYBA_SIETE = 'Plán sa nepodarilo vytvoriť – skontrolujte pripojenie a
 /** Zadanie, z ktorého vznikol zobrazený plán (súhrn nad plánom, „Späť na plán“ ho vráti do formulára). */
 type ZadaniePlanu = { formular: FormularSprievodcu; pdf: File | null }
 
-export function Sprievodca() {
+export function Sprievodca({ popis = '' }: { /** predvyplnená poznámka zadania (agent: „nová zákazka <popis>“ → `/novy?popis=…`) */ popis?: string } = {}) {
   const router = useRouter()
-  const [formular, setFormular] = useState<FormularSprievodcu>(PRAZDNY_FORMULAR)
+  const [formular, setFormular] = useState<FormularSprievodcu>(() => (popis.trim() ? { ...PRAZDNY_FORMULAR, poznamka: popis.trim() } : PRAZDNY_FORMULAR))
   const [chyby, setChyby] = useState<ChybyFormulara>({})
   const [pdf, setPdf] = useState<File | null>(null)
   const [chybaSuboru, setChybaSuboru] = useState<string | null>(null)
-  const [dalsieOtvorene, setDalsieOtvorene] = useState(false)
+  // predvyplnený popis je v poznámke pod „Ďalšie údaje“ – časť sa ukáže rozbalená, aby ho bolo vidno
+  const [dalsieOtvorene, setDalsieOtvorene] = useState(() => popis.trim() !== '')
   /** priebeh streamu („Pripravujem plán…“, „Odhadujem výmery…“); null = nebeží */
   const [priebeh, setPriebeh] = useState<string | null>(null)
   const [chybaPlanu, setChybaPlanu] = useState<string | null>(null)

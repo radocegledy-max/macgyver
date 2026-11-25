@@ -650,7 +650,7 @@ export async function planSprievodcu(k: KontextPoziadavky, vstup: VstupSprievodc
     // rozdiel voči prázdnemu rozpočtu (súčty plánu)
     rozdiel: rozdiel.rozdiel,
     vysvetlenie: plan.dovodVyberu,
-    zdroje: [{ typ: 'vzor', popis: 'vzorová zákazka' }, ...(ai ? [{ typ: 'odhad' as const, popis: 'odhad AI asistenta – overiť obhliadkou' }] : [])],
+    zdroje: [{ typ: 'vzor', popis: 'vzorová zákazka' }, ...(ai ? [{ typ: 'odhad' as const, popis: 'odhad AI – overiť obhliadkou' }] : [])],
     povod: ai ? 'ai' : 'engine',
   }
   const ulozeny = await ulozNavrh(k.db, { verziaId: null, modulKod: null, navrh: novy, ktoId: k.pouzivatelId, obsah: { plan, vstup } })

@@ -41,6 +41,8 @@ export type ObrazovkaSpravy = {
   vidia: readonly Rola[]
   /** štítok v palete Ctrl K (1–3 znaky) */
   tag: string
+  /** ďalšie slová, podľa ktorých obrazovku nájde paleta Ctrl K (napr. „ai kredit“ pri Agentovi) */
+  hladanie?: string
 }
 
 /** Obrazovky Správy v poradí menu (Koncept 3 §4.7). */
@@ -102,12 +104,13 @@ export const OBRAZOVKY_SPRAVY = [
     tag: '@',
   },
   {
-    kluc: 'ai',
-    nazov: 'AI',
-    popis: 'Asistent AI pre celú aplikáciu: vypínač, denné limity, stav kľúča a spotreba.',
+    kluc: 'agent',
+    nazov: 'Agent',
+    popis: 'Skripty firmy, návrhy zo zvyklostí, AI a kredit.',
     skupina: 'firma',
     vidia: ['admin'],
-    tag: 'AI',
+    tag: 'AG',
+    hladanie: 'ai kredit skripty zvyklosti spotreba',
   },
   {
     kluc: 'historia',
@@ -172,15 +175,63 @@ function nazovSkupiny(kluc: SkupinaSpravy): string {
  * ukazuje cestu zákazky).
  */
 export function polozkySpravyVPalete(rola: Rola): PolozkaPalety[] {
-  return obrazovkySpravy(rola).map((o) => ({
+  const obrazovky: PolozkaPalety[] = obrazovkySpravy(rola).map((o) => ({
     id: `sprava-${o.kluc}`,
     tag: o.tag,
     nazov: o.nazov,
     druh: `Správa · ${nazovSkupiny(o.skupina)}`,
-    kluceHladania: `správa ${nazovSkupiny(o.skupina)}`,
+    kluceHladania: [`správa ${nazovSkupiny(o.skupina)}`, o.hladanie].filter(Boolean).join(' '),
     odZnakov: 1,
     ciel: { href: trasaSpravy(o.kluc as KlucSpravy) },
   }))
+  // záložky Agenta ako samostatné ciele („kredit“ → AI a kredit) – nehľadajú sa slovom „správa“
+  const agent = smieVidietSpravu('agent', rola)
+    ? ZALOZKY_AGENTA.map((z) => ({
+        id: `sprava-agent-${z.kluc}`,
+        tag: z.tag,
+        nazov: z.nazov,
+        druh: 'Správa · Agent',
+        kluceHladania: `agent ${z.hladanie}`,
+        odZnakov: 2,
+        ciel: { href: trasaZalozkyAgenta(z.kluc) },
+      }))
+    : []
+  return [...obrazovky, ...agent]
+}
+
+/** Záložky Správy → Agent v poradí (`?zalozka=`, bez parametra Skripty); štítok a slová pre paletu Ctrl K. */
+export const ZALOZKY_AGENTA = [
+  { kluc: 'skripty', nazov: 'Skripty', tag: 'SK', hladanie: 'skripty firmy postupy' },
+  { kluc: 'zvyklosti', nazov: 'Zvyklosti', tag: 'ZV', hladanie: 'zvyklosti navrhy zvycajne aj' },
+  { kluc: 'ai', nazov: 'AI a kredit', tag: 'AI', hladanie: 'ai kredit limity spotreba kluc' },
+] as const
+
+export type ZalozkaAgentaSpravy = (typeof ZALOZKY_AGENTA)[number]['kluc']
+
+const KLUCE_ZALOZIEK_AGENTA = new Set<string>(ZALOZKY_AGENTA.map((z) => z.kluc))
+
+/** Záložka Agenta z adresy; neznáma alebo žiadna = Skripty. */
+export function zalozkaAgentaZAdresy(hodnota: string | string[] | undefined | null): ZalozkaAgentaSpravy {
+  const x = Array.isArray(hodnota) ? hodnota[0] : hodnota
+  return x && KLUCE_ZALOZIEK_AGENTA.has(x) ? (x as ZalozkaAgentaSpravy) : 'skripty'
+}
+
+/** Adresa záložky Agenta: `/sprava/agent?zalozka=ai`; Skripty bez parametra. */
+export function trasaZalozkyAgenta(zalozka: ZalozkaAgentaSpravy): string {
+  return zalozka === 'skripty' ? trasaSpravy('agent') : `${trasaSpravy('agent')}?zalozka=${zalozka}`
+}
+
+/** Detail skriptu v Správe → Agent → Skripty: `/sprava/agent/<id>`; nový skript `/sprava/agent/novy`. */
+export function trasaSkriptu(id: string | 'novy'): string {
+  return `${trasaSpravy('agent')}/${id}`
+}
+
+/**
+ * Staré adresy obrazoviek Správy, ktoré sa premenovali (kolo k10: „AI“ → záložka „AI a kredit“ obrazovky Agent) –
+ * `/sprava/ai` a `/nastavenia/ai` presmerujú sem.
+ */
+export const STARE_ADRESY_SPRAVY: Readonly<Record<string, string>> = {
+  ai: trasaZalozkyAgenta('ai'),
 }
 
 /** Trasa úpravy jednej firmy (Správa → Firmy a ponuka s viacerými firmami): `/sprava/firma/<id>`. */

@@ -138,7 +138,7 @@ describe('potvrdenie zmeny stavu (nevratné vo vzťahu k verzii)', () => {
 })
 
 describe('vydané ponuky a posledné zmeny', () => {
-  const sumy = { naklad: '1', bezDph: '100.00', dph: '23.00', sDph: '123.00', zisk: '10.00', pocetModulov: 18, pocetSUpozornenim: 0 }
+  const sumy = { naklad: '1', bezDph: '100.00', dph: '23.00', sDph: '123.00', platitelDph: true, zisk: '10.00', pocetModulov: 18, pocetSUpozornenim: 0 }
   const v = (cislo: number, uzamknuta: PrehladVerzie['uzamknuta'], o: Partial<PrehladVerzie> = {}): PrehladVerzie => ({
     id: `v${cislo}`,
     cislo,
@@ -170,7 +170,7 @@ describe('vydané ponuky a posledné zmeny', () => {
     expect(zm({ operacia: 'zakazka.uprav', pole: 'stav', nova: 'schvalene' })).toEqual({ text: 'Stav: Schválená', kto: '12. 11. 2026 o 10:05 · Eva' })
     expect(zm({ operacia: 'zakazka.uprav', pole: 'nazov', nova: 'Byt 2' }).text).toBe('Premenovaná na „Byt 2“')
     expect(zm({ operacia: 'zakazka.uprav', entita: 'zakazka_klient', pocet: 3 }).text).toBe('Upravené údaje klienta')
-    expect(zm({ operacia: 'zakazka.uprav', pole: 'aiPovolene' }).text).toBe('Zmenený AI asistent pre zákazku')
+    expect(zm({ operacia: 'zakazka.uprav', pole: 'aiPovolene' }).text).toBe('Zmenená AI pre zákazku')
     expect(zm({ operacia: 'zakazka.uprav', pole: 'zodpovednyId' }).text).toBe('Upravené údaje zákazky')
     expect(zm({ operacia: 'verzia.odosli', pocet: 3 }).text).toBe('Verzia odoslaná a uzamknutá')
     expect(zm({ operacia: 'polozka.uprav', zdroj: 'ai', kto: null })).toEqual({ text: 'Upravené položky', kto: '12. 11. 2026 o 10:05 · AI' })

@@ -212,7 +212,7 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
             )}
           </dl>
           <p className="border-t border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2">
-            E-mail a telefón klienta vidíte iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.
+            E-mail a telefón klienta vidíte iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. AI nedostane nič z toho.
           </p>
         </Box>
 

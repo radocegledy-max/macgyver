@@ -94,6 +94,11 @@ export type SnimkaPonukyJson = {
   adresa: string
   /** IČO, DIČ a IČ DPH firemného odberateľa (kolo k9); v snímkach pred k9 chýba = prázdne */
   odberatel?: { ico: string; dic: string; icDph: string }
+  /**
+   * firma bola v čase odoslania platiteľ DPH (kolo k10); v snímkach pred k10 chýba = platiteľ. Neplatiteľ: odoslaná
+   * ponuka je bez DPH (sadzba 0, jedna suma „Spolu“) bez ohľadu na neskoršiu zmenu firmy alebo jej nastavenia.
+   */
+  platitelDph?: boolean
   platnostDni: number
   texty: { uvod: string; zaver: string }
 }

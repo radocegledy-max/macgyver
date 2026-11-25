@@ -121,6 +121,14 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: svietidla)", "<prikaz>daj svietidlám obvyklú prirážku"],
+      "kroky": [
+        { "nastroje": [{ "nazov": "navrhni_zmenu_prirazky", "vstup": { "modul": "svietidla", "ciel": "prirazka", "hodnota": "28" } }] },
+        { "text": "Svietidlám dávate obvykle prirážku 28 %." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "<prikaz>qwerty",
       "kroky": [{ "text": "" }]
     },
@@ -141,6 +149,30 @@
     {
       "ucel": "suvislosti",
       "kroky": [{ "text": "Súvisiace položky – príprava podkladu, príslušenstvo, montáž či doprava – patria do ponuky spolu s hlavnou položkou, inak by v nej chýbali." }]
+    },
+    {
+      "ucel": "agent",
+      "obsahuje": "<prikaz>priprav kúpeľňu",
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_moduly",
+              "vstup": {
+                "moduly": [
+                  { "kod": "stavba-praca", "zapnuty": true, "dovod": "Kúpeľňa potrebuje búracie a obkladačské práce." },
+                  { "kod": "baterie-sanita-obklad-dlazba-radiatory", "zapnuty": true, "dovod": "Batérie, sanita a obklad do kúpeľne." }
+                ]
+              }
+            }
+          ]
+        },
+        { "text": "Zapínam konfigurátory pre kúpeľňu: Stavba – práca a Batérie, sanitu, obklad a dlažbu." }
+      ]
+    },
+    {
+      "ucel": "agent",
+      "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu zákazky. Skúste napríklad „zapni podlahy a elektro“." }]
     }
   ]
 }

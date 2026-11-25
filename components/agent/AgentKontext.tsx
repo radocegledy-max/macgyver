@@ -1,0 +1,886 @@
+'use client'
+
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { usePathname, useRouter } from 'next/navigation'
+import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
+import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
+import { HLASKY } from '@/lib/ai/hlasky'
+import { citajStreamAi } from '@/lib/ai/stream-klient'
+import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
+import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
+import type { KrokSkriptu } from '@/lib/agent/kroky'
+import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
+import { normalizujText } from '@/lib/agent/slova'
+import { rozpoznajPrikaz, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
+import type { VetyVysledku } from '@/lib/agent/texty'
+import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
+import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
+import type { Rola } from '@/lib/auth/role'
+import { porovnajVerzie } from '@/lib/data/verzie'
+import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
+import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
+import { TRASY } from '@/lib/moduly'
+import type { Operacia } from '@/lib/operacie'
+import type { PolozkaPalety } from '@/lib/paleta'
+import { pohladPorovnania } from '@/lib/pohlady/zakazky'
+import { sablonaMiestnostiZakazky } from '@/lib/sprava/akcie-miestnosti'
+import type { Obchod, RezimUprav } from '@/lib/store'
+import { useObchodAkJe } from '@/lib/store/react'
+import { spustiAiAgenta, type ChybaPrikazuAi, type SpustiPrikazAi } from './aiAgenta'
+import { AgentPanel } from './AgentPanel'
+import { pridanieMiestnosti, textZhrnutiaZmien, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyMiestnosti, zmenaKonfiguratorov } from './pohlad'
+import { UlozenieSkriptu } from './UlozenieSkriptu'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Typy
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Obsluha AI obrazovky (Skladanie: dnešný poradca `/api/ai/prikaz`; cieľové príkazy rozoberie bez AI). */
+export type ObsluhaAi = {
+  spusti: SpustiPrikazAi
+  /** kód konfigurátora – texty návrhu (názvy sekcií, predmety položiek) */
+  kod: string
+  /** po prijatí návrhu (otvorí sekciu novej položky a zvýrazní riadok) */
+  poPrijati?: (operacie: readonly Operacia[]) => void
+}
+
+/** Verzia na porovnanie (zhrnutie zmien v Ponuke). */
+export type VerziaPorovnania = { id: string; nazov: string }
+
+/** Čo obrazovka prihlási do panela (`useAgentObrazovky`). */
+export type RegistraciaObrazovky = {
+  /** počet upozornení a čakajúcich návrhov (na tlačidle Agent) */
+  pocet?: number
+  /** obsluha AI obrazovky (voľný príkaz a cieľové príkazy) */
+  prikazAi?: ObsluhaAi | null
+  /** ukážkový príkaz obrazovky (Skladanie: zo súčtu otvoreného konfigurátora) */
+  ukazka?: string | null
+  /** pokojná veta, keď AI na obrazovke nebeží (HLASKY); null = beží alebo nevieme */
+  poznamkaAi?: string | null
+  /** Ponuka: dve posledné verzie zákazky na zhrnutie zmien (null = zákazka má jednu verziu) */
+  porovnanie?: { stara: VerziaPorovnania; nova: VerziaPorovnania } | null
+}
+
+/** Akcia čipu vo výsledku (kandidáti skriptu, viac zákaziek, príklady). */
+export type AkciaVolby = { druh: 'skript'; id: string; nazov: string } | { druh: 'odkaz'; href: string } | { druh: 'prikaz'; text: string }
+export type Volba = { kluc: string; nazov: string; popis?: string; akcia: AkciaVolby }
+
+export type TonVysledku = 'ok' | 'tichy' | 'upozornenie'
+
+/** Výsledok posledného príkazu v paneli (pod poľom). `ai` = značka AI / bez AI. */
+export type VysledokAgenta =
+  | { druh: 'nic' }
+  | { druh: 'bezi'; ai: boolean; text: string; priebeh: string }
+  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean }
+  | { druh: 'volby'; ai: boolean; text: string; volby: Volba[] }
+  /** príkaz poradcu (AI alebo cieľ bez AI): priebeh, návrh s Prijať / Zamietnuť, odpoveď */
+  | { druh: 'ai'; ai: boolean; prikaz: string; stav: StavPrikazu; kod: string | null }
+  /** prijatý návrh AI – „Uložiť ako skript – nabudúce bez AI“, keď sa dá vyjadriť krokmi */
+  | { druh: 'prijaty'; ai: boolean; prikaz: string; nazov: string; kroky: KrokSkriptu[] | null; vratit: number | null; vratene?: boolean; ulozene: string | null }
+  | { druh: 'text'; ai: boolean; nazov: string; text: string }
+  | { druh: 'neviem'; sprava: string | null; priklady: string[] }
+
+type HodnotaAgenta = {
+  rola: Rola
+  otvoreny: boolean
+  modalny: boolean
+  otvor: () => void
+  zavri: (o?: { fokus?: boolean }) => void
+  /** počet na tlačidle (iba obrazovka, ktorá ho prihlásila – Skladanie) */
+  pocet: number
+  /** kontajner, do ktorého obrazovka portálom vykreslí svoje časti (zachovajú kontext obrazovky) */
+  kontajner: HTMLDivElement | null
+  prihlas: (r: RegistraciaObrazovky | null) => void
+}
+
+/** Stav panela pre jeho obsah (pole, výsledok, časti). */
+export type HodnotaPanela = {
+  rola: Rola
+  obrazovka: ObrazovkaAgenta
+  vZakazke: boolean
+  obchod: Obchod | null
+  stav: StavAgenta | null
+  registracia: RegistraciaObrazovky | null
+  text: string
+  nastavText: (t: string) => void
+  vysledok: VysledokAgenta
+  priklady: string[]
+  zastupny: string
+  /** pokojná veta pod poľom (bez práva meniť zákazku, AI nebeží) */
+  poznamka: string | null
+  spusti: (text?: string) => void
+  spustiSkript: (id: string, nazov: string) => void
+  prijmi: () => void
+  zamietni: () => void
+  vratit: () => void
+  ulozAkoSkript: (nazov: string) => Promise<string | null>
+  otvorUlozenie: (nazov: string | null) => void
+  pripojSlot: (el: HTMLDivElement | null) => void
+  poleRef: React.RefObject<HTMLInputElement | null>
+  zavri: (o?: { fokus?: boolean }) => void
+  modalny: boolean
+}
+
+const KontextAgenta = createContext<HodnotaAgenta | null>(null)
+const KontextPanela = createContext<HodnotaPanela | null>(null)
+
+/** Agent rámu (tlačidlo, panel) – null mimo rámu (testy komponentov, prihlásenie). */
+export function useAgentAkJe(): HodnotaAgenta | null {
+  return use(KontextAgenta)
+}
+
+/** Obsah panela (iba v `AgentPanel`). */
+export function usePanelAgenta(): HodnotaPanela {
+  const h = use(KontextPanela)
+  if (!h) throw new Error('Agent: komponent musí byť vnútri <AgentProvider>.')
+  return h
+}
+
+/**
+ * Prihlási obrazovku do panela Agent: počet na tlačidle, obsluhu AI, ukážkový príkaz, porovnanie verzií (Ponuka).
+ * `casti` (napr. Návrhy cien, Súvislosti, Upozornenia v Skladaní) sa vykreslia **portálom** do slotu panela – ostanú
+ * v kontexte obrazovky (`AsistentProvider`, `KonfiguratorKontext`) a pripojené aj pri zatvorenom paneli (v skrytom
+ * držiaku), aby počty a kontroly bežali ďalej. Vráti portál – obrazovka ho vykreslí kdekoľvek vo svojom strome.
+ */
+export function useAgentObrazovky(r: RegistraciaObrazovky & { casti?: ReactNode }): ReactNode {
+  const a = use(KontextAgenta)
+  const prihlas = a?.prihlas
+  const { casti, pocet, prikazAi, ukazka, poznamkaAi, porovnanie } = r
+  const klucPorovnania = porovnanie ? `${porovnanie.stara.id}:${porovnanie.stara.nazov}:${porovnanie.nova.id}:${porovnanie.nova.nazov}` : ''
+  useEffect(() => {
+    prihlas?.({ pocet, prikazAi, ukazka, poznamkaAi, porovnanie })
+    // porovnanie podľa obsahu (obrazovka môže poslať nový objekt pri každom vykreslení)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prihlas, pocet, prikazAi, ukazka, poznamkaAi, klucPorovnania])
+  useEffect(() => () => prihlas?.(null), [prihlas])
+  return a?.kontajner && casti ? createPortal(casti, a.kontajner) : null
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pomocné
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Panel prekrýva celé okno (pod 768 px) → modálny dialóg. */
+const DOTAZ_MODALNY = '(width < 48rem)'
+function odoberajModalny(zmena: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
+  const d = window.matchMedia(DOTAZ_MODALNY)
+  d.addEventListener('change', zmena)
+  return () => d.removeEventListener('change', zmena)
+}
+const jeModalny = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(DOTAZ_MODALNY).matches
+
+const bezOdberu = () => () => {}
+
+/** Režim úprav obchodu (null = bez zákazky). */
+function useRezim(obchod: Obchod | null): RezimUprav | null {
+  return useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().rezim ?? null, () => obchod?.stav().rezim ?? null)
+}
+
+const NAZOV_TEXTU: Record<TypTextu, string> = { text_ponuky: 'Text ponuky', email: 'E-mail klientovi', zhrnutie_zmien: 'Zhrnutie zmien' }
+
+const vety = (hlavna: string, dalsie: string[] = []): VetyVysledku => ({ hlavna, dalsie, preskocene: [] })
+
+const jeBezAi = (v: VysledokPrikazu | ChybaPrikazuAi): v is Extract<VysledokPrikazu, { stav: 'vypnute' | 'nedostupne' | 'limit' }> =>
+  v.stav === 'vypnute' || v.stav === 'nedostupne' || v.stav === 'limit'
+
+/** Fokus na tlačidlo Agent v prvom riadku obsahu (viditeľné, ak je ich v strome viac). */
+function fokusNaTlacidlo(): void {
+  const tlacidla = [...document.querySelectorAll<HTMLElement>('[data-rz="agent"]')]
+  ;(tlacidla.find((t) => t.offsetParent !== null) ?? tlacidla[0])?.focus({ preventScroll: true })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Provider
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Agent na každej obrazovke rámu (docs/AGENT.md §4, §6): jeden stav panela pre celú aplikáciu (app/(rozpocet)/layout.tsx,
+ * vnútri obchodu rozpočtu – bez aktívnej zákazky obchod nie je). Príkaz sa vyhodnotí čistou funkciou `rozpoznajPrikaz`
+ * v poradí skript firmy → pravidlo bez AI → AI; vykoná ho panel: skript cez server (`spustiSkriptAkcia`) a obchod
+ * (jedno Vrátiť), pravidlá operáciami cez obchod, prechodom alebo hľadaním, AI cez obsluhu obrazovky. Každú úlohu
+ * zapíše (`zapisUlohu`, skript zapisuje server). Esc zavrie panel a focus sa vráti na tlačidlo Agent; akcia „Agent“
+ * je v palete Ctrl K na každej obrazovke.
+ */
+export function AgentProvider({ rola, children }: { rola: Rola; children: ReactNode }) {
+  const obchod = useObchodAkJe()
+  const router = useRouter()
+  const cesta = usePathname()
+  const obrazovka = obrazovkaZCesty(cesta)
+  const vZakazke = obchod !== null && jeObrazovkaZakazky(obrazovka)
+  /** detail zákazky (`/zakazky/<id>`) – „ponuka“, „výmery“ ju otvoria */
+  const detailZakazky = obrazovka === 'zakazka' ? zakazkaZCesty(cesta) : null
+  const { definicie } = useKonfiguratoryZakazky()
+  const rezim = useRezim(obchod)
+  const modalny = useSyncExternalStore(odoberajModalny, jeModalny, () => false)
+
+  const [otvoreny, setOtvoreny] = useState(false)
+  const [registracia, prihlas] = useState<RegistraciaObrazovky | null>(null)
+  const [stav, setStav] = useState<StavAgenta | null>(null)
+  const [text, setText] = useState('')
+  /** agent práve spustil prechod na inú obrazovku */
+  const poPrechode = useRef(false)
+  const [vysledok, setVysledok] = useState<VysledokAgenta>({ druh: 'nic' })
+  const [ulozenie, setUlozenie] = useState<{ nazov: string | null } | null>(null)
+  // kontajner častí obrazovky – iba v prehliadači a až po hydratácii (portál server nevykreslí)
+  const [kontajnerCasti] = useState<HTMLDivElement | null>(() => {
+    if (typeof document === 'undefined') return null
+    const k = document.createElement('div')
+    k.dataset.rz = 'casti-obrazovky'
+    return k
+  })
+  const pripojeny = useSyncExternalStore(bezOdberu, () => true, () => false)
+  const kontajner = pripojeny ? kontajnerCasti : null
+
+  const poleRef = useRef<HTMLInputElement>(null)
+  const drziak = useRef<HTMLDivElement>(null)
+  const vratitFokus = useRef(false)
+  const nacitanie = useRef<Promise<StavAgenta | null> | null>(null)
+  const ovladac = useRef<AbortController | null>(null)
+  /** čakajúci návrh AI v obchode (zahodí sa pri novom príkaze alebo písaní) */
+  const navrh = useRef<{ id: string; uloha: Promise<string | null>; obsluha: ObsluhaAi | null } | null>(null)
+  const sablony = useRef<SablonaMiestnosti[] | null>(null)
+  const odpojeny = useRef(false)
+
+  useEffect(() => {
+    odpojeny.current = false
+    return () => {
+      odpojeny.current = true
+      ovladac.current?.abort()
+    }
+  }, [])
+
+  // ------------------------------------------------------------------------------------------- otvorenie
+
+  const otvor = useCallback(() => setOtvoreny(true), [])
+  const zavri = useCallback(({ fokus = true }: { fokus?: boolean } = {}) => {
+    vratitFokus.current = fokus
+    setOtvoreny(false)
+  }, [])
+
+  useEffect(() => {
+    if (otvoreny || !vratitFokus.current) return
+    vratitFokus.current = false
+    fokusNaTlacidlo()
+  }, [otvoreny])
+
+  // zatvorený panel: časti obrazovky sú v skrytom držiaku (ostávajú pripojené – počty a kontroly bežia ďalej)
+  useLayoutEffect(() => {
+    if (!otvoreny && kontajner && drziak.current && kontajner.parentNode !== drziak.current) drziak.current.appendChild(kontajner)
+  }, [otvoreny, kontajner])
+  const pripojSlot = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el && kontajner && kontajner.parentNode !== el) el.appendChild(kontajner)
+    },
+    [kontajner],
+  )
+
+  useEsc(otvoreny, PRIORITA_ESC.asistent, () => zavri())
+
+  const polozkyPalety = useMemo<PolozkaPalety[]>(
+    () => [{ id: 'akcia-agent', tag: '✦', nazov: 'Agent', druh: 'Akcia', kluceHladania: 'príkaz skripty asistent pomoc', odZnakov: 1, ciel: { akcia: () => otvor() } }],
+    [otvor],
+  )
+  usePolozkyPalety(polozkyPalety)
+
+  // ------------------------------------------------------------------------------------------- stav agenta
+
+  const nacitajStav = useCallback(
+    (znova = false): Promise<StavAgenta | null> => {
+      if (!znova && nacitanie.current) return nacitanie.current
+      const p = stavAgenta()
+        .then((o) => {
+          if (!o.ok) return null
+          if (!odpojeny.current) setStav(o.stav)
+          return o.stav
+        })
+        .catch(() => null)
+      nacitanie.current = p
+      return p
+    },
+    [],
+  )
+  useEffect(() => {
+    if (otvoreny) void nacitajStav()
+  }, [otvoreny, nacitajStav])
+  // iná obrazovka (napr. Správa → Agent po úprave skriptov) – pri ďalšom otvorení sa skripty načítajú znova;
+  // po prechode, ktorý spustil agent („Otváram …“), sa veta aj príkaz zahodia – na novej obrazovke by boli staré
+  useEffect(() => {
+    nacitanie.current = null
+    if (!poPrechode.current) return
+    poPrechode.current = false
+    setVysledok({ druh: 'nic' })
+    setText('')
+  }, [cesta])
+
+  // ------------------------------------------------------------------------------------------- odvodené
+
+  const spusta = stav?.spusta ?? rola !== 'citatel'
+  const prikazAiObrazovky = registracia?.prikazAi ?? null
+  const ukazkaObrazovky = registracia?.ukazka ?? null
+  const porovnanie = registracia?.porovnanie ?? null
+  const skripty = useMemo(() => stav?.skripty ?? [], [stav])
+  const ukazkaKonfiguratora = obrazovka === 'skladanie' ? ukazkaObrazovky : null
+  const cisloZakazky = stav?.cisloZakazky ?? null
+  const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
+  const lenCitanie = bezPrava !== null
+  /**
+   * Príklady pod poľom: iba pravidlá obrazovky, ktoré tu a pre túto rolu naozaj niečo spravia – skripty firmy sú hneď
+   * pod nimi ako čipy časti Skripty a v Ponuke texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny
+   * zoznam = riadok „Napríklad“ sa neukáže).
+   */
+  const priklady = useMemo(
+    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true }),
+    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie],
+  )
+  // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
+  const zastupny = zastupnyText(prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty }))
+  const poznamkaAi = registracia?.poznamkaAi ?? null
+  const pocet = registracia?.pocet ?? 0
+  const poznamka = bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null)
+
+  // ------------------------------------------------------------------------------------------- úlohy
+
+  const uloha = useCallback(
+    (v: Omit<VstupUlohy, 'obrazovka' | 'vZakazke'>): Promise<string | null> =>
+      zapisUlohu({ obrazovka, vZakazke, ...v })
+        .then((o) => (o.ok ? o.ulohaId : null))
+        .catch(() => null),
+    [obrazovka, vZakazke],
+  )
+
+  /** Čakajúci návrh AI sa pri novom príkaze alebo písaní zahodí (iba z obchodu – rozhodnutie to nie je). */
+  const zahodNavrh = useCallback(() => {
+    ovladac.current?.abort()
+    ovladac.current = null
+    if (navrh.current && obchod) obchod.zamietniNavrh(navrh.current.id)
+    navrh.current = null
+  }, [obchod])
+
+  const nastavText = useCallback(
+    (t: string) => {
+      setText(t)
+      if (vysledok.druh === 'nic') return
+      zahodNavrh()
+      setVysledok({ druh: 'nic' })
+    },
+    [vysledok.druh, zahodNavrh],
+  )
+
+  /** Zatvorí panel na mobile (prechod na inú obrazovku – panel by ju prekryl). */
+  const zavriNaMobile = useCallback(() => {
+    if (modalny) zavri({ fokus: false })
+  }, [modalny, zavri])
+
+  const neviem = useCallback(
+    (sprava: string | null, kopia: string[] = priklady) => {
+      setVysledok({ druh: 'neviem', sprava, priklady: kopia })
+    },
+    [priklady],
+  )
+
+  // ------------------------------------------------------------------------------------------- vykonanie
+
+  /** Zmena zákazky z pravidla (konfigurátory, miestnosti): jedna dávka cez obchod = jedno Vrátiť. */
+  const vykonajPravidlo = useCallback(
+    (operacie: Operacia[], v: VetyVysledku, text: string) => {
+      if (!obchod) return
+      const r = obchod.vykonaj(operacie)
+      if (!r.ok) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(r.chyba), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: v, vratit: obchod.stav().historia.spat })
+      void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+    },
+    [obchod, uloha],
+  )
+
+  const spustiSkript = useCallback(
+    async (id: string, nazov: string, text = '') => {
+      if (!obchod || !vZakazke) {
+        if (obrazovka === 'zakazky') {
+          // dialóg Nová zákazka je modálny – panel by za ním ostal so starou vetou
+          setVysledok({ druh: 'nic' })
+          setText('')
+          zavri({ fokus: false })
+          router.push(`${TRASY.novaZakazka}&skript=${encodeURIComponent(id)}`)
+          return
+        }
+        setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(vetaMimoZakazky('skript')), vratit: null })
+        return
+      }
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      setVysledok({ druh: 'bezi', ai: false, text: `Spúšťam skript „${nazov}“…`, priebeh: '' })
+      await obchod.cakajNaUlozenie()
+      let o: Awaited<ReturnType<typeof spustiSkriptAkcia>>
+      try {
+        o = await spustiSkriptAkcia(id, { obrazovka, text })
+      } catch {
+        o = { ok: false, dovod: 'chyba', sprava: HLASKY.chyba } as Awaited<ReturnType<typeof spustiSkriptAkcia>>
+      }
+      if (odpojeny.current) return
+      if (!o.ok) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(o.sprava), vratit: null })
+        return
+      }
+      if (o.operacie.length === 0) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: o.vety, vratit: null })
+        return
+      }
+      const v = obchod.vykonaj(o.operacie)
+      if (!v.ok) {
+        void oznacUlohu(o.ulohaId, 'chyba').catch(() => {})
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(`Skript „${o.nazov}“ sa nepodarilo použiť: ${v.chyba}`), vratit: null })
+        return
+      }
+      setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: o.vety, vratit: obchod.stav().historia.spat })
+    },
+    [obchod, vZakazke, obrazovka, router, zavri, bezPrava, rezim],
+  )
+
+  /** Príkaz s AI (alebo cieľový príkaz poradcu bez AI) cez obsluhu obrazovky; výsledok ako v Skladaní. */
+  const spustiAi = useCallback(
+    async (text: string, obsluha: ObsluhaAi | null, ciel: boolean) => {
+      if (!obchod) return
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      const o = new AbortController()
+      ovladac.current = o
+      const kod = obsluha?.kod ?? null
+      setVysledok({ druh: 'ai', ai: !ciel, prikaz: text, stav: prikazReducer({ druh: 'nic' }, { typ: 'spusti' }), kod })
+      const priebeh = (u: UdalostPrikazu) => {
+        if (o.signal.aborted || odpojeny.current) return
+        setVysledok((s) => (s.druh === 'ai' ? { ...s, stav: prikazReducer(s.stav, { typ: 'udalost', udalost: u }) } : s))
+      }
+      let v: VysledokPrikazu | ChybaPrikazuAi | null
+      try {
+        await obchod.cakajNaUlozenie()
+        if (o.signal.aborted) return
+        v = obsluha ? await obsluha.spusti(text, { signal: o.signal, priebeh }) : await spustiAiAgenta(text, { signal: o.signal, priebeh, obrazovka })
+      } catch {
+        v = o.signal.aborted ? null : { stav: 'chyba', sprava: HLASKY.chyba }
+        if (o.signal.aborted) return
+      } finally {
+        if (ovladac.current === o) ovladac.current = null
+      }
+      if (o.signal.aborted || odpojeny.current) return
+      if (v === null) {
+        neviem(null)
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+        return
+      }
+      if (v.stav === 'navrh') {
+        const n = v.navrh
+        const pridany = obchod.pridajNavrh({ id: n.id, zdroj: 'ai', nazov: n.nazov, operacie: n.operacie })
+        if (pridany.ok) navrh.current = { id: n.id, uloha: uloha({ druh: v.ai ? 'ai' : 'pravidlo', vysledok: 'navrh', text, aiNavrhId: n.id }), obsluha }
+        setVysledok({ druh: 'ai', ai: v.ai, prikaz: text, stav: prikazReducer({ druh: 'bezi', stav: '', text: '' }, { typ: 'vysledok', vysledok: v, chybaObchodu: pridany.ok ? null : pridany.chyba }), kod: n.modul ?? kod })
+        return
+      }
+      if (v.stav === 'nerozpoznany') {
+        neviem(null)
+        void uloha({ druh: ciel ? 'pravidlo' : 'ai', vysledok: 'nic', text })
+        return
+      }
+      if (jeBezAi(v)) {
+        neviem(v.sprava)
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+        return
+      }
+      if (v.stav === 'odpoved') {
+        setVysledok({ druh: 'vety', ai: true, ton: 'tichy', vety: vety(v.text), vratit: null })
+        void uloha({ druh: 'ai', vysledok: 'hotovo', text })
+        return
+      }
+      setVysledok({ druh: 'vety', ai: !ciel, ton: 'upozornenie', vety: vety(v.sprava), vratit: null })
+      void uloha({ druh: ciel ? 'pravidlo' : 'ai', vysledok: 'chyba', text })
+    },
+    [obchod, bezPrava, rezim, obrazovka, neviem, uloha],
+  )
+
+  /** Text pre klienta v Ponuke: text ponuky a e-mail cez `/api/ai/generuj` (stream), zhrnutie zmien bez AI. */
+  const spustiText = useCallback(
+    async (typ: TypTextu, text: string) => {
+      const nazov = NAZOV_TEXTU[typ]
+      if (!spusta) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Texty pre klienta pripravuje administrátor a rozpočtár.'), vratit: null })
+        return
+      }
+      if (typ === 'zhrnutie_zmien') {
+        const p = porovnanie
+        if (!p) {
+          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety('Zhrnutie zmien porovná dve verzie – zákazka má zatiaľ jednu.'), vratit: null })
+          return
+        }
+        setVysledok({ druh: 'bezi', ai: false, text: 'Porovnávam verzie…', priebeh: '' })
+        await obchod?.cakajNaUlozenie()
+        const o = await porovnajVerzie(p.stara.id, p.nova.id).catch(() => null)
+        if (odpojeny.current) return
+        if (!o || !o.ok) {
+          setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(o?.sprava ?? HLASKY.chyba), vratit: null })
+          return
+        }
+        setVysledok({ druh: 'text', ai: false, nazov, text: textZhrnutiaZmien(pohladPorovnania(o.porovnanie), { stara: p.stara.nazov, nova: p.nova.nazov }) })
+        void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+        return
+      }
+      const o = new AbortController()
+      ovladac.current = o
+      setVysledok({ druh: 'bezi', ai: true, text: `Píšem: ${nazov}…`, priebeh: '' })
+      let v: VysledokGenerovania | null = null
+      try {
+        await obchod?.cakajNaUlozenie()
+        const odpoved = await fetch('/api/ai/generuj', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ typ }), signal: o.signal })
+        let priebezny = ''
+        for await (const u of citajStreamAi<VysledokGenerovania>(odpoved)) {
+          if (o.signal.aborted || odpojeny.current) return
+          if (u.typ === 'text') {
+            priebezny += u.text
+            setVysledok({ druh: 'bezi', ai: true, text: `Píšem: ${nazov}…`, priebeh: priebezny })
+          } else if (u.typ === 'vysledok') v = u.vysledok
+          else if (u.typ === 'chyba') v = { stav: 'chyba', sprava: u.sprava }
+        }
+      } catch {
+        if (o.signal.aborted) return
+        v = { stav: 'chyba', sprava: HLASKY.chyba }
+      } finally {
+        if (ovladac.current === o) ovladac.current = null
+      }
+      if (odpojeny.current) return
+      if (v?.stav === 'ok') {
+        setVysledok({ druh: 'text', ai: v.ai, nazov, text: v.text })
+        void uloha({ druh: v.ai ? 'ai' : 'pravidlo', vysledok: 'hotovo', text })
+        return
+      }
+      setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(v?.sprava ?? HLASKY.chyba), vratit: null })
+      void uloha({ druh: 'ai', vysledok: v && v.stav !== 'chyba' ? 'nic' : 'chyba', text })
+    },
+    [spusta, porovnanie, obchod, uloha],
+  )
+
+  const kontextPrikazu = useCallback(
+    (s: StavAgenta | null): KontextPrikazu => {
+      const r = obchod?.stav()
+      const moduly = r?.rozpocet.moduly ?? []
+      const prvy = r ? (zapnuteKonfiguratory(moduly, r.vysledok.poradieModulov)[0] ?? null) : null
+      return {
+        obrazovka,
+        vZakazke,
+        skripty: s?.skripty ?? [],
+        konfiguratory: vZakazke ? moduly.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.zapnuty })) : [],
+        miestnosti: s?.sablonyMiestnosti ?? [],
+        ciele: cielePrechodov(rola, vZakazke ? { prvyKonfigurator: prvy } : null, detailZakazky),
+      }
+    },
+    [obchod, obrazovka, vZakazke, rola, detailZakazky],
+  )
+
+  const vykonaj = useCallback(
+    async (r: Rozpoznanie, text: string, s: StavAgenta | null) => {
+      switch (r.druh) {
+        case 'prazdny':
+          setVysledok({ druh: 'nic' })
+          poleRef.current?.focus({ preventScroll: true })
+          return
+        case 'skript': {
+          const skript = s?.skripty.find((x) => x.id === r.skriptId)
+          return spustiSkript(r.skriptId, skript?.nazov ?? 'skript', text)
+        }
+        case 'vyberSkriptu':
+          setVysledok({
+            druh: 'volby',
+            ai: false,
+            text: 'Ktorý skript mám spustiť?',
+            volby: r.skriptIds.flatMap((id) => {
+              const x = s?.skripty.find((y) => y.id === id)
+              return x ? [{ kluc: id, nazov: x.nazov, popis: x.popis || undefined, akcia: { druh: 'skript' as const, id, nazov: x.nazov } }] : []
+            }),
+          })
+          return
+        case 'ciel':
+          return spustiAi(text, prikazAiObrazovky, true)
+        case 'ulozitSkript':
+          if (!spusta) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Skripty ukladá administrátor a rozpočtár.'), vratit: null })
+            return
+          }
+          setUlozenie({ nazov: r.nazov })
+          setVysledok({ druh: 'nic' })
+          void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+          return
+        case 'novaZakazka':
+        case 'sprievodca': {
+          if (!spusta) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Novú zákazku zakladá administrátor a rozpočtár.'), vratit: null })
+            return
+          }
+          const href = r.druh === 'sprievodca' ? `${TRASY.novy}?popis=${encodeURIComponent(r.popis)}` : `${TRASY.novaZakazka}${r.nazov ? `&nazov=${encodeURIComponent(r.nazov)}` : ''}`
+          void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+          setVysledok({ druh: 'nic' })
+          setText('')
+          zavri({ fokus: false })
+          router.push(href)
+          return
+        }
+        case 'otvor': {
+          setVysledok({ druh: 'bezi', ai: false, text: 'Hľadám zákazku…', priebeh: '' })
+          const o = await hladajZakazky(r.hladanie).catch(() => null)
+          if (odpojeny.current) return
+          if (!o || !o.ok) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(o?.sprava ?? HLASKY.chyba), vratit: null })
+            return
+          }
+          if (o.zakazky.length === 0) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(`Zákazku „${r.hladanie}“ som nenašiel. Skúste číslo zákazky alebo časť názvu.`), vratit: null })
+            void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+            return
+          }
+          if (o.zakazky.length > 1) {
+            setVysledok({
+              druh: 'volby',
+              ai: false,
+              text: 'Ktorú zákazku mám otvoriť?',
+              volby: o.zakazky.map((z) => ({ kluc: z.id, nazov: z.nazov || z.cislo, popis: z.cislo, akcia: { druh: 'odkaz', href: TRASY.otvoritZakazku(z.id) } })),
+            })
+            void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+            return
+          }
+          const z = o.zakazky[0] as (typeof o.zakazky)[number]
+          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(`Otváram zákazku ${z.cislo}${z.nazov ? ` · ${z.nazov}` : ''}.`), vratit: null })
+          await uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+          // otvorenie zákazky nastaví aktívnu zákazku (cookie) – plná navigácia ako odkaz „Otvoriť“
+          window.location.assign(TRASY.otvoritZakazku(z.id))
+          return
+        }
+        case 'prechod':
+          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(`Otváram: ${r.ciel.nazov}.`), vratit: null })
+          // krok zákazky z jej detailu: otvorenie nastaví aktívnu zákazku (cookie) – plná navigácia ako pri „otvor …“
+          if (r.ciel.href.startsWith(`${TRASY.zakazky}/`)) {
+            await uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+            window.location.assign(r.ciel.href)
+            return
+          }
+          void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+          zavriNaMobile()
+          poPrechode.current = true
+          router.push(r.ciel.href)
+          return
+        case 'konfiguratory': {
+          if (bezPrava) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+            return
+          }
+          const moduly = kontextPrikazu(s).konfiguratory
+          const z = zmenaKonfiguratorov(r, moduly)
+          // iba nejasná časť („elektro“ = Elektroinštalácia aj Elektrospotrebiče) → výber čipmi, nič sa nehádá
+          const nejasna = r.nejasne[0]
+          if (z.operacie.length === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
+            const sloveso = r.vypnut.length > 0 || /^(vypni|vypnut|vypnite|odober|odobrat|odstran)/.test(normalizujText(text)) ? 'vypni' : 'zapni'
+            setVysledok({
+              druh: 'volby',
+              ai: false,
+              text: `Ktorý konfigurátor myslíte pri „${nejasna.cast}“?`,
+              volby: nejasna.kody.map((kod) => {
+                const nazov = moduly.find((m) => m.kod === kod)?.nazov ?? kod
+                return { kluc: kod, nazov, akcia: { druh: 'prikaz' as const, text: `${sloveso} ${nazov}` } }
+              }),
+            })
+            return
+          }
+          if (z.operacie.length === 0) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: z.vety, vratit: null })
+            void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+            return
+          }
+          vykonajPravidlo(z.operacie, z.vety, text)
+          return
+        }
+        case 'miestnosti': {
+          if (!obchod) return
+          if (bezPrava) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+            return
+          }
+          if (sablony.current === null) {
+            const o = await sablonaMiestnostiZakazky().catch(() => null)
+            sablony.current = o?.ok ? o.sablona : []
+          }
+          const rozpocet = obchod.stav().rozpocet
+          const ops = pridanieMiestnosti(r.miestnosti, rozpocet.miestnosti, sablony.current)
+          let davka: Operacia[]
+          try {
+            davka = operacieKonfiguratora(rozpocet, definicie, { miestnosti: ops }, () => crypto.randomUUID())
+          } catch (e) {
+            if (!(e instanceof ChybaZosuladenia)) throw e
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Miestnosti sa nepodarilo prepočítať v konfigurátoroch – načítajte stránku znova.'), vratit: null })
+            return
+          }
+          vykonajPravidlo(davka, vetyMiestnosti(ops), text)
+          return
+        }
+        case 'text':
+          return spustiText(r.typ, text)
+        case 'mimoZakazky':
+          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(vetaMimoZakazky(r.co)), vratit: null })
+          void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+          return
+        case 'nic':
+          // odoslaná verzia, prístup len na čítanie: AI by aj tak nič nezmenila – pokojná veta s príkladmi
+          if (vZakazke && bezPrava) {
+            neviem(vetaZakazane(rezim))
+            void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+            return
+          }
+          if (vZakazke && obrazovka === 'skladanie' && prikazAiObrazovky) return spustiAi(text, prikazAiObrazovky, false)
+          if (vZakazke) return spustiAi(text, null, false)
+          neviem(null)
+          void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+          return
+      }
+    },
+    [spustiSkript, spustiAi, spustiText, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+  )
+
+  const spusti = useCallback(
+    async (vstup?: string) => {
+      const t = (vstup ?? text).trim()
+      if (vstup !== undefined) setText(vstup)
+      zahodNavrh()
+      if (t === '') {
+        setVysledok({ druh: 'nic' })
+        poleRef.current?.focus({ preventScroll: true })
+        return
+      }
+      // skripty a šablóny miestností treba pred rozpoznaním (prvé otvorenie panela ich ešte môže načítavať)
+      const s = stav ?? (await nacitajStav())
+      if (odpojeny.current) return
+      await vykonaj(rozpoznajPrikaz(t, kontextPrikazu(s)), t, s)
+    },
+    [text, zahodNavrh, stav, nacitajStav, vykonaj, kontextPrikazu],
+  )
+
+  // ------------------------------------------------------------------------------------------- rozhodnutia
+
+  const prijmi = useCallback(() => {
+    if (!obchod || vysledok.druh !== 'ai' || vysledok.stav.druh !== 'navrh') return
+    const id = vysledok.stav.navrhId
+    const n = obchod.stav().navrhy.find((x) => x.id === id)
+    const v = obchod.prijmiNavrh(id)
+    if (!v.ok) {
+      setVysledok({ ...vysledok, stav: { druh: 'sprava', ton: 'upozornenie', text: v.chyba } })
+      return
+    }
+    const operacie = n?.operacie ?? []
+    const kroky = vysledok.ai ? krokyZOperacii(operacie) : null
+    const drzany = navrh.current
+    navrh.current = null
+    drzany?.obsluha?.poPrijati?.(operacie)
+    void drzany?.uloha.then((u) => (u ? oznacUlohu(u, 'prijaty', kroky ? { kroky } : undefined) : null)).catch(() => {})
+    setVysledok({ druh: 'prijaty', ai: vysledok.ai, prikaz: vysledok.prikaz, nazov: vysledok.stav.nazov, kroky, vratit: obchod.stav().historia.spat, ulozene: null })
+    ulohaPrijateho.current = drzany?.uloha ?? null
+  }, [obchod, vysledok])
+
+  const ulohaPrijateho = useRef<Promise<string | null> | null>(null)
+
+  const zamietni = useCallback(() => {
+    if (!obchod || vysledok.druh !== 'ai' || vysledok.stav.druh !== 'navrh') return
+    zamietniNavrhVsade(obchod, vysledok.stav.navrhId)
+    const drzany = navrh.current
+    navrh.current = null
+    void drzany?.uloha.then((u) => (u ? oznacUlohu(u, 'zamietnuty') : null)).catch(() => {})
+    setVysledok({ druh: 'nic' })
+    setText('')
+    poleRef.current?.focus({ preventScroll: true })
+  }, [obchod, vysledok])
+
+  const vratit = useCallback(() => {
+    if (!obchod || (vysledok.druh !== 'vety' && vysledok.druh !== 'prijaty') || vysledok.vratit === null) return
+    const v = obchod.spat()
+    if (v.ok) setVysledok({ ...vysledok, vratene: true })
+  }, [obchod, vysledok])
+
+  /** „Uložiť ako skript – nabudúce bez AI“: príkaz sa stane spúšťacou frázou; vráti chybu alebo null. */
+  const ulozAkoSkript = useCallback(
+    async (nazov: string): Promise<string | null> => {
+      if (vysledok.druh !== 'prijaty' || !vysledok.kroky) return null
+      const o = await ulozSkript({ nazov, frazy: [vysledok.prikaz], kroky: vysledok.kroky }, 'ai').catch(() => null)
+      if (!o) return HLASKY.chyba
+      if (!o.ok) return o.sprava
+      const kroky = vysledok.kroky
+      void ulohaPrijateho.current?.then((u) => (u ? oznacUlohu(u, 'prijaty', { kroky }) : null)).catch(() => {})
+      setVysledok({ ...vysledok, ulozene: o.skript.nazov })
+      void nacitajStav(true)
+      return null
+    },
+    [vysledok, nacitajStav],
+  )
+
+  const otvorUlozenie = useCallback((nazov: string | null) => setUlozenie({ nazov }), [])
+
+  // ------------------------------------------------------------------------------------------- hodnoty
+
+  const hodnota = useMemo<HodnotaAgenta>(
+    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas }),
+    [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner],
+  )
+  const panel = useMemo<HodnotaPanela>(
+    () => ({
+      rola,
+      obrazovka,
+      vZakazke,
+      obchod,
+      stav,
+      registracia,
+      text,
+      nastavText,
+      vysledok,
+      priklady,
+      zastupny,
+      poznamka,
+      spusti: (t) => void spusti(t),
+      spustiSkript: (id, nazov) => void spustiSkript(id, nazov),
+      prijmi,
+      zamietni,
+      vratit,
+      ulozAkoSkript,
+      otvorUlozenie,
+      pripojSlot,
+      poleRef,
+      zavri,
+      modalny,
+    }),
+    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, spustiSkript, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
+  )
+
+  return (
+    <KontextAgenta value={hodnota}>
+      {children}
+      <KontextPanela value={panel}>
+        {otvoreny && <AgentPanel />}
+        <div ref={drziak} hidden data-rz="drziak-casti" />
+        {vZakazke && (
+          <UlozenieSkriptu
+            otvoreny={ulozenie !== null}
+            nazov={ulozenie?.nazov ?? null}
+            onZavri={() => setUlozenie(null)}
+            onUlozene={(s) => {
+              setUlozenie(null)
+              setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: vety(`Skript „${s.nazov}“ je uložený – nájdete ho medzi skriptmi.`), vratit: null })
+              void nacitajStav(true)
+            }}
+          />
+        )}
+      </KontextPanela>
+    </KontextAgenta>
+  )
+}

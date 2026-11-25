@@ -25,6 +25,11 @@ export type KontextPoziadavky = {
   rozpocet: Rozpocet | null
   citlive: CitliveUdaje
   minimalnaPrirazka: MinimalnaPrirazka
+  /**
+   * firma zákazky je platiteľ DPH (kolo k10; `AktivnyRozpocet.platitelDph`); vynechané = áno. Neplatiteľ: kontext pre
+   * model povie, že sumy sú konečné, a texty pre klienta nepíšu „s DPH / bez DPH“.
+   */
+  platitelDph?: boolean
   /** testy podstrčia vlastné dáta, dátum a id */
   data?: DataAi
   dnes?: string
@@ -53,7 +58,7 @@ export async function pripravBeh(k: KontextPoziadavky, ucel: Ucel, data: DataAi,
   const dovod = await dostupnostAi(k.db, k.pouzivatelId, k.zakazkaId)
   if (dovod) return dovod
   const transport = ziskajTransport()
-  if (!transport) return { stav: 'nedostupne', sprava: 'AI asistent nie je nastavený.' }
+  if (!transport) return { stav: 'nedostupne', sprava: 'AI nie je nastavená.' }
   const katalog = sKatalogom ? textKatalogu(await data.katalog()) : null
   return {
     transport,

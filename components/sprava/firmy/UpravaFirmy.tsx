@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { detailFirmy } from '@/lib/data/firmy'
+import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { chybajuceUdajeFirmy, nazovFirmy, type Firma } from '@/lib/firmy/vstupy'
 import { obrazovkaSpravy, trasaSpravy } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
@@ -28,6 +29,8 @@ export type UpravaFirmyProps = {
   nova?: 'pridana' | 'kopia' | null
   /** názov práve odstránenej firmy (`?odstranena=`, po odstránení predposlednej) */
   odstranena?: string | null
+  /** rok, počítadlá čísel a predpony firiem – pole predpony a Nová firma (kolo k10) */
+  cislovanie: CislovanieFiriem
 }
 
 /**
@@ -41,7 +44,7 @@ export type UpravaFirmyProps = {
  * firmu“ v hlavičke a v bloku Stav „Vytvoriť kópiu“. S viacerými firmami je nad nadpisom (názov firmy) tichý odkaz
  * „‹ Firmy a ponuka“ späť na zoznam.
  */
-export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova = null, odstranena = null }: UpravaFirmyProps) {
+export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova = null, odstranena = null, cislovanie }: UpravaFirmyProps) {
   const [firma, setFirma] = useStavZoServera(zoServera)
   const [novaFirma, setNovaFirma] = useState(false)
   const [hlasenie] = useState<Hlasenie | null>(() =>
@@ -87,7 +90,7 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
         />
       )}
 
-      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p]:px-0" />
+      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p:not(.rounded-xl)]:px-0" />
 
       <div role="status" data-rz="chybajuce-udaje">
         {chybaju && (
@@ -102,7 +105,7 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
 
       <div className={`mt-6 ${STLPCE_NASTAVENI}`}>
         <div className="grid min-w-0 gap-8">
-          <CastUdajovFirmy firma={firma} onUlozene={setFirma} onObnov={obnov} />
+          <CastUdajovFirmy firma={firma} onUlozene={setFirma} onObnov={obnov} cislovanie={cislovanie} />
           <CastTextovPonuky firma={firma} onUlozene={setFirma} onObnov={obnov} />
         </div>
         <div className="grid min-w-0 gap-8">
@@ -133,7 +136,7 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
         </div>
       </div>
 
-      {jedina && <NovaFirma otvoreny={novaFirma} onZavri={() => setNovaFirma(false)} predvolena={firma} />}
+      {jedina && <NovaFirma otvoreny={novaFirma} onZavri={() => setNovaFirma(false)} cislovanie={cislovanie} />}
     </>
   )
 }

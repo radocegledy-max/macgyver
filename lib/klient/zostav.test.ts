@@ -59,6 +59,26 @@ describe('hlavička ponuky', () => {
     expect(zostavHlavicku({ firma: { logo: { typ: 'image/png', base64: '' } }, zakazka: 'x', verzia: 1, datum: '2026-01-01' }).firma.logo).toBeNull()
   })
 
+  it('neplatiteľ DPH (kolo k10) bez IČ DPH nedostane zástupný text – riadok IČ DPH sa vynechá; vyplnené ostane', () => {
+    expect(zostavHlavicku({ firma: { icDph: ' ' }, zakazka: 'x', verzia: 1, datum: '2026-01-01', platitelDph: false }).firma.icDph).toBe('')
+    expect(zostavHlavicku({ firma: { icDph: 'SK1' }, zakazka: 'x', verzia: 1, datum: '2026-01-01', platitelDph: false }).firma.icDph).toBe('SK1')
+    expect(zostavHlavicku({ firma: {}, zakazka: 'x', verzia: 1, datum: '2026-01-01', platitelDph: true }).firma.icDph).toBe('[IČ DPH]')
+  })
+
+  it('ponuka firmy, ktorá nie je platiteľ DPH: sadzba 0, bez prenesenia, Spolu = základ (aj modul a splátky)', () => {
+    const r: Rozpocet = { ...VZOR, prenesenieDanovejPovinnosti: true }
+    const p = zostavPonuku({ rozpocet: r, hlavicka: HLAVICKA, platitelDph: false }) as PonukaPreKlienta
+    expect([p.platitelDph, p.prenesenieDanovejPovinnosti]).toEqual([false, false])
+    expect(p.zhrnutie?.sumy).toEqual({ zaklad: '66131.21', sadzbaDph: '0', dph: '0.00', sDph: '66131.21' })
+    sDokladom(p)
+    for (const m of p.moduly) expect(m.sumy.sDph).toBe(m.sumy.zaklad)
+    const modul = zostavModulPreKlienta({ rozpocet: r, hlavicka: HLAVICKA, vysledok: vypocitajZakazku(r, { platitelDph: false }) }, 'stavba-praca')
+    expect([modul?.platitelDph, modul?.prenesenieDanovejPovinnosti]).toEqual([false, false])
+    // platiteľ: všetko ako doteraz
+    const platitel = zostavPonuku({ rozpocet: r, hlavicka: HLAVICKA }) as PonukaPreKlienta
+    expect([platitel.platitelDph, platitel.prenesenieDanovejPovinnosti, platitel.zhrnutie?.sumy.sadzbaDph]).toEqual([true, true, '0'])
+  })
+
   it('dátumy: platnosť cez koniec mesiaca a roka, dnešok v Bratislave', () => {
     expect(pridajDni('2026-01-31', 30)).toBe('2026-03-02')
     expect(pridajDni('2026-12-15', 30)).toBe('2027-01-14')

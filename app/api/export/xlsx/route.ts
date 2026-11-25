@@ -24,7 +24,7 @@ export async function GET(poziadavka: Request): Promise<Response> {
   if (modul && !aktivny.rozpocet.moduly.some((m) => m.kod === modul)) return chybaJson(404, 'Modul v aktívnej zákazke neexistuje.')
   try {
     const data = await vytvorXlsx(aktivny.rozpocet, {
-      vysledok: vypocitajZakazku(aktivny.rozpocet),
+      vysledok: vypocitajZakazku(aktivny.rozpocet, { platitelDph: aktivny.platitelDph }),
       moduly: modul ? [modul] : undefined,
       autor: pouzivatel.meno,
     })

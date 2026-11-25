@@ -129,6 +129,7 @@ describe('firmy a VIES (kolo k9)', () => {
     }
     expect(druhZmeny('firmy')).toMatchObject({ nazov: 'Firmy a ponuka', operacia: 'firma.' })
     expect(popisOperacie(zaznam({ operacia: 'zakazka.uprav', entita: 'zakazka', pole: 'firmaId' }))).toBe('Zmenená firma, ktorá vystavuje ponuku')
+    expect(popisOperacie(zaznam({ operacia: 'zakazka.uprav', entita: 'zakazka', pole: 'cislo' }))).toBe('Nové číslo zákazky z radu firmy')
   })
 
   it('polia firmy a dodávateľa: DIČ, IČ DPH, adresa, overenie VIES, logo, predvolená, texty ponuky', () => {
@@ -142,6 +143,10 @@ describe('firmy a VIES (kolo k9)', () => {
     expect(popisPola('firma', 'ponukaUvod')).toBe('Úvod ponuky')
     expect(popisPola('firma', 'ponukaPlatnostDni')).toBe('Platnosť ponuky')
     expect(popisPola('zakazka', 'firmaId')).toBe('Firma')
+    // kolo k10: číslo zákazky z radu firmy, platiteľ DPH a predpona firmy
+    expect(popisPola('zakazka', 'cislo')).toBe('Číslo zákazky')
+    expect(popisPola('firma', 'platitelDph')).toBe('Platiteľ DPH')
+    expect(popisPola('firma', 'predponaCisla')).toBe('Predpona čísla ponuky')
   })
 
   it('hodnoty: výsledok VIES, logo firmy, platnosť, predvolená, firma zákazky', () => {
@@ -156,6 +161,9 @@ describe('firmy a VIES (kolo k9)', () => {
     expect(hodnotaHistorie('firma', 'predvolena', true)).toBe('áno')
     expect(hodnotaHistorie('zakazka', 'firmaId', { id: 'f1', nazov: 'Druhá firma a. s.' })).toBe('Druhá firma a. s.')
     expect(hodnotaHistorie('zakazka', 'firmaId', { id: 'f1', nazov: ' ' })).toBe('firma bez názvu')
+    expect(hodnotaHistorie('firma', 'predponaCisla', '')).toBe('bez predpony')
+    expect(hodnotaHistorie('firma', 'predponaCisla', 'AB')).toBe('AB')
+    expect(hodnotaHistorie('firma', 'platitelDph', false)).toBe('nie')
   })
 
   it('predmet: názov firmy zo servera, pri založení a zmazaní z hodnoty', () => {
@@ -332,5 +340,33 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
       ['Rozpočet zákazky', ['rozpocet', 'volby', 'miestnosti-zakazky']],
       ['Správa', ['definicie']],
     ])
+  })
+})
+
+describe('agent – skripty a pravidlá „zvyčajne aj“ (kolo k10)', () => {
+  it('operácie, entity, polia a filter „Agent“', () => {
+    expect(popisOperacie({ operacia: 'agent_skript.rucne', entita: 'agent_skript', pole: null, stara: null, nova: { nazov: 'Kúpeľňa' } })).toBe('Nový skript')
+    expect(popisOperacie({ operacia: 'agent_skript.zvyklost', entita: 'agent_skript', pole: null, stara: null, nova: {} })).toBe('Skript zo zvyklostí')
+    expect(popisOperacie({ operacia: 'agent_skript.uprav', entita: 'agent_skript', pole: 'kroky', stara: [], nova: [] })).toBe('Upravený skript')
+    expect(popisOperacie({ operacia: 'agent_pravidlo.zaloz', entita: 'agent_pravidlo', pole: null, stara: null, nova: {} })).toBe('Prijaté pravidlo „zvyčajne aj“')
+    expect(popisOperacie({ operacia: 'konfigurator.zvyklost', entita: 'nastavenie_modulu', pole: 'predvolenaPrirazka', stara: '0.2', nova: '0.25' })).toBe('Predvolená hodnota zo zvyklostí')
+    expect(popisOperacie({ operacia: null, entita: 'agent_pravidlo', pole: null, stara: { x: 1 }, nova: null })).toBe('Zmazané – pravidlo „zvyčajne aj“')
+    expect(popisPola('agent_skript', 'frazy')).toBe('Spúšťacie frázy')
+    expect(popisPola('agent_skript', 'kroky')).toBe('Kroky')
+    expect(popisPola('agent_pravidlo', 'aktivne')).toBe('Aktívne')
+    expect(druhZmeny('agent')?.operacie).toEqual(['agent_skript.', 'agent_pravidlo.', 'konfigurator.zvyklost'])
+    expect(dostupneDruhy(['agent_pravidlo.uprav']).flatMap((s) => s.druhy.map((d) => d.kluc))).toEqual(['agent'])
+  })
+
+  it('hodnoty skriptu: kroky ako vety, frázy, pôvod; predmet z názvu', () => {
+    expect(t(hodnotaHistorie('agent_skript', 'kroky', [{ druh: 'konfiguratory', kody: ['okna', 'dvere'] }, { druh: 'prirazka', modul: 'okna', prirazka: '0.25' }]))).toBe(
+      '2 kroky: Zapnúť konfigurátory: Okná a Dvere · Prirážka Okná: 25 %',
+    )
+    expect(t(hodnotaHistorie('agent_skript', 'kroky', [{ druh: 'neznamy' }]))).toBe('1 krok')
+    expect(hodnotaHistorie('agent_skript', 'frazy', ['kúpeľňa', 'wc'])).toBe('„kúpeľňa“, „wc“')
+    expect(hodnotaHistorie('agent_skript', 'frazy', [])).toBe('bez fráz')
+    expect(hodnotaHistorie('agent_skript', 'povod', 'zakazka')).toBe('zo zákazky')
+    expect(hodnotaHistorie('agent_skript', 'aktivny', false)).toBe('nie')
+    expect(predmetZaznamu({ entita: 'agent_skript', entitaId: 's1', pole: null, stara: null, nova: { nazov: 'Kúpeľňa štandard', kroky: [] } })).toBe('Kúpeľňa štandard')
   })
 })

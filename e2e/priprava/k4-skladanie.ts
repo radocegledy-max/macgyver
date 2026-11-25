@@ -150,10 +150,10 @@ export function zalozkySekcii(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Sekcie konfigurátora' })
 }
 
-/** Záložka sekcie podľa názvu (odkaz; prístupný názov „<sekcia> <počet> – nález asistenta“ – počet a nález nepovinné). */
+/** Záložka sekcie podľa názvu (odkaz; prístupný názov „<sekcia> <počet> – nález agenta“ – počet a nález nepovinné). */
 export function zalozka(page: Page, nazov: string): Locator {
   const vyraz = nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return zalozkySekcii(page).getByRole('link', { name: new RegExp(`^${vyraz}( \\d+)?( – nález asistenta)?$`) })
+  return zalozkySekcii(page).getByRole('link', { name: new RegExp(`^${vyraz}( \\d+)?( – nález agenta)?$`) })
 }
 
 /** Aktuálna záložka (sekcia otvorená v adrese `?krok=<n>`). */

@@ -6,6 +6,7 @@
  * v tomto behu vrátil `hladaj_v_katalogu` alebo `historia_podobnych_zakaziek`, a cenu vezme zo záznamu – nie od modelu.
  */
 import type { Cislo, MinimalnaPrirazka, Rozpocet } from '@/lib/kalkulacia'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 
 import type { HistorickaCena, KatalogovaPolozka } from './ceny'
@@ -58,12 +59,19 @@ export type KontextBehu = {
   dnes: string
   noveId: () => string
   minimalnaPrirazka: MinimalnaPrirazka
+  /** firma zákazky je platiteľ DPH (kolo k10) – súčty a kontext zákazky pre model */
+  platitelDph: boolean
   /** sprievodca: dôvody výberu modulov a odhadu výmer */
   plan: StavPlanu | null
   /** položky, ktorým už nástroj navrhol cenu (id → zdrojId) */
   navrhnuteCeny: Map<string, string>
   /** odôvodnenia enginu z návrhových nástrojov (cieľ prirážky: čo sa nemení a prečo) – idú k vysvetleniu návrhu */
   odovodneniaEnginu: string[]
+  /**
+   * definície dynamických konfigurátorov zákazky (agent – navrhni_miestnosti zosúladí riadky volieb s miestnosťami);
+   * vynechané = nástroj miestností nie je k dispozícii
+   */
+  definicie?: Readonly<Record<string, DefiniciaKonfiguratora>>
 }
 
 export function novyKontextBehu(v: {
@@ -72,6 +80,7 @@ export function novyKontextBehu(v: {
   data: DataAi
   dnes: string
   minimalnaPrirazka?: MinimalnaPrirazka
+  platitelDph?: boolean
   noveId?: () => string
   plan?: boolean
 }): KontextBehu {
@@ -86,6 +95,7 @@ export function novyKontextBehu(v: {
     dnes: v.dnes,
     noveId: v.noveId ?? (() => crypto.randomUUID()),
     minimalnaPrirazka: v.minimalnaPrirazka ?? null,
+    platitelDph: v.platitelDph ?? true,
     plan: v.plan ? { dovodyModulov: new Map(), dovodyVymer: new Map() } : null,
     navrhnuteCeny: new Map(),
     odovodneniaEnginu: [],

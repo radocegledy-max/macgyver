@@ -20,11 +20,12 @@ import { citajVolbu, COOKIE_AKTIVNEJ, zistiAktivnu } from './jadro/aktivna'
 import { aktivneDefinicieDb, nacitajDefinicie } from './jadro/definicie'
 import { minimalnaPrirazkaDb } from './jadro/nastavenia'
 import { nacitajVerziu } from './jadro/riadky'
+import { platitelDphFirmyDb, platitelDphVerzie } from './jadro/snimka-ponuky'
 
 export type AktivnyRozpocet = {
   zakazka: {
     id: string
-    /** číslo zákazky „RRRR-NNN“ */
+    /** číslo zákazky „RRRR-NNN“, s predponou firmy „AB-RRRR-NNN“ (kolo k10) */
     cislo: string
     nazov: string
     /** Osobné údaje klienta – nikdy sa neposielajú AI. `null` = zástupný text [KLIENT] / [ADRESA]. */
@@ -59,6 +60,12 @@ export type AktivnyRozpocet = {
    */
   minimalnaPrirazka: MinimalnaPrirazka
   /**
+   * Firma, ktorá ponuku verzie vystavuje, je platiteľ DPH (kolo k10): rozpracovaná verzia podľa aktuálnej firmy
+   * zákazky, odoslaná podľa snímky ponuky (bez údaja = platiteľ). Obrazovky ho podajú enginu spolu s minimálnou
+   * prirážkou: `vypocitajZakazku(rozpocet, { minimalnaPrirazka, platitelDph })`, obchod `vytvorObchod(…, { platitelDph })`.
+   */
+  platitelDph: boolean
+  /**
    * Definície dynamických konfigurátorov podľa id revízie: revízie pripnuté v moduloch verzie a aktívne revízie zo
    * Správy. Potrebuje ich zosúladenie na klientovi (`operacieKonfiguratora`) pri zmene volieb aj miestností.
    */
@@ -72,10 +79,11 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
   const volba = citajVolbu((await cookies()).get(COOKIE_AKTIVNEJ)?.value)
   const aktivna = await zistiAktivnu(db(), volba)
   if (!aktivna) return null
-  const [nacitana, minimalnaPrirazka, aktivneDefinicie] = await Promise.all([
+  const [nacitana, minimalnaPrirazka, aktivneDefinicie, platitelFirmy] = await Promise.all([
     nacitajVerziu(db(), aktivna.verzia.id),
     minimalnaPrirazkaDb(db()),
     aktivneDefinicieDb(db()),
+    platitelDphFirmyDb(db(), aktivna.zakazka.firmaId),
   ])
   if (!nacitana) return null
   const idDefinicii = [...new Set([...nacitana.rozpocet.moduly.flatMap((m) => (m.konfig ? [m.konfig.definiciaId] : [])), ...Object.values(aktivneDefinicie)])]
@@ -107,6 +115,7 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
     // staršia verzia je iba na prezretie – zmeny sa robia v poslednej (ukladanie ju odmietne tiež)
     smieUpravovat: !uzamknuta && posledna && (await smieUpravovat(pouzivatel)),
     minimalnaPrirazka,
+    platitelDph: platitelDphVerzie(verzia, platitelFirmy),
     definicie,
     aktivneDefinicie,
   }

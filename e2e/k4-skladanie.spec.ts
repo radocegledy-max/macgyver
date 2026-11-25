@@ -373,13 +373,13 @@ test('bodka nálezu na záložke sekcie s upozornením; „bez ceny“ v lište 
   // konfigurátor bez definície (modul 01 má dynamický konfigurátor – §8.2): vzor má v Batériách / sanite položku bez
   // ceny v sekcii Dlažba / Obklad (Ukončovacie profily jolly) a v Radiátor / Ventilátor (Revízne dvierka), WC nič
   await otvorSkladanie(page, SANITA)
-  await expect(zalozka(page, 'Radiátor / Ventilátor')).toHaveAccessibleName(/^Radiátor \/ Ventilátor \d+ – nález asistenta$/)
+  await expect(zalozka(page, 'Radiátor / Ventilátor')).toHaveAccessibleName(/^Radiátor \/ Ventilátor \d+ – nález agenta$/)
   await expect(zalozka(page, 'WC')).toHaveAccessibleName(/^WC \d+$/)
-  // skrytý text bodky („– nález asistenta“) ostáva v posúvanom riadku záložiek – stránka nepretečie ani na mobile
+  // skrytý text bodky („– nález agenta“) ostáva v posúvanom riadku záložiek – stránka nepretečie ani na mobile
   await bezPretecenia(page)
   await spodnaLista(page).lista.getByRole('button', { name: obsahuje('2 bez ceny') }).click()
   await expect(page.locator('[data-rz="podrobnosti-polozky"]').getByRole('textbox', { name: /Nákup/ }).first()).toBeFocused()
-  await expect(aktivnaZalozka(page)).toHaveAccessibleName(/nález asistenta$/)
+  await expect(aktivnaZalozka(page)).toHaveAccessibleName(/nález agenta$/)
 })
 
 test('ponuka ⋯ v riadku záložiek: poradie volieb; Pridať, Premenovať a Odstrániť sekciu (Vrátiť zmenu ju vráti)', async ({ page }, testInfo) => {
@@ -490,7 +490,8 @@ test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákaz
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je v zákazke vypnutý')
   await expect(page.getByRole('link', { name: 'Späť na krok 1' })).toHaveAttribute('href', '/')
   await expect(spodnaLista(page).lista).toHaveCount(0)
-  await expect(hornaLista(page).getByRole('button', { name: /^Asistent/ })).toHaveCount(0)
+  // Agent je na každej obrazovke – vypnutý konfigurátor nemá kontroly, tlačidlo je bez počtu
+  await expect(hornaLista(page).getByRole('button', { name: /^Agent/ }).first().getByRole('img')).toHaveCount(0)
   await page.getByRole('button', { name: 'Zapnúť v zákazke' }).click()
   await expect(nadpisKroku(page)).toHaveText('Okná – Materiál a montáž')
   await expect(spodnaLista(page).stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))

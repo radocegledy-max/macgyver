@@ -32,6 +32,9 @@ const nazovEntitySql = sql<string | null>`case ${auditLog.entita}
   when 'pouzivatel' then (select u.meno from pouzivatel u where u.id = ${auditLog.entitaId})
   when 'zostava' then (select z.nazov from zostava z where z.id::text = ${auditLog.entitaId})
   when 'miestnost' then (select m.nazov from miestnost m where m.kod = ${auditLog.entitaId} and m.verzia_id = ${auditLog.verziaId} limit 1)
+  when 'agent_skript' then (select s.nazov from agent_skript s where s.id::text = ${auditLog.entitaId})
+  when 'agent_pravidlo' then (select 'K „' || a.nazov || '“ zvyčajne aj „' || b.nazov || '“' from agent_pravidlo r
+    join katalog_polozka a on a.id = r.ak_katalog_polozka_id join katalog_polozka b on b.id = r.pridat_katalog_polozka_id where r.id::text = ${auditLog.entitaId})
   else null end`
 
 /** Revízia definície konfigurátora: „číslo␟kód konfigurátora“ (názov konfigurátora doplní stránka z lib/moduly). */

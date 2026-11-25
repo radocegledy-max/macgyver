@@ -245,6 +245,11 @@ cenníka sa volajú ako v `PolozkaCennika` (`sekcia`, `udaje`, `cena` …); obra
 
 ## Číslo zákazky, číslo ponuky a texty ponuky (migrácia 0007)
 
+Od kola k10 (migrácia 0015) má každá firma vlastný rad: číslo zákazky `PREDPONA-RRRR-NNN` (`firma.predpona_cisla`,
+prázdna = `RRRR-NNN`), počítadlo `cislovanie_zakazok(predpona, rok)`, rezervácie `zakazka_cislo_firmy` (zmena firmy
+zákazky = číslo z radu novej firmy, návrat = to isté číslo; trigger `pridel_cislo` aj pri `UPDATE OF firma_id`).
+`upravZakazku` vracia aj `cislo`, audit poľa `cislo`. Čisté funkcie predpony a tvaru čísla: `lib/firmy/cislovanie.ts`.
+
 - **Číslo zákazky** `RRRR-NNN` (rok založenia v Europe/Bratislava + poradie v roku, aspoň 3 číslice, jedinečné) prideľuje
   trigger `pridel_cislo` pri každom vložení zákazky (prázdna, zo vzoru, import, sprievodca, seed) z počítadla
   `cislovanie_zakazok`; súbežné založenia dostanú rôzne čísla. Číslo sa nemení. Pribudlo v:
@@ -465,11 +470,14 @@ Migrácia **0014** (`0014_firmy_a_vies.sql`): tabuľka `firma` (údaje, logo, te
 `ic_dph` / `vies`. `nastavenia.firma_*` a `ponuka_*` sú zastarané (aplikácia ich nepoužíva, zmazať v ďalšom kole).
 
 - **Firmy** (`lib/data/firmy.ts` → `lib/data/sprava/firmy.ts`, typy a zod `lib/firmy/vstupy.ts`): iba Admin
-  (`akciaAdmina`) – `zoznamFiriem`, `detailFirmy`, `zalozFirmu(vstup, { textyZ? })` (texty ponuky prevezme z firmy
-  `textyZ`, obrazovka posiela predvolenú), `ulozUdajeFirmy(id, vstup s vies, verzia)`, `ulozTextyPonukyFirmy`,
+  (`akciaAdmina`) – `zoznamFiriem`, `detailFirmy`, `zalozFirmu(vstup)` (od kola k10 prázdne texty a platnosť 30 dní;
+  `vstup.predponaCisla` / `platitelDph` voliteľné), `ulozUdajeFirmy(id, vstup s vies, platitelDph, predponaCisla,
+  verzia)` (obsadená predpona = chyba s `pole: 'predponaCisla'`), `cislovanieFiriem()` (rok, počítadlá a predpony
+  firiem pre formuláre – `lib/firmy/cislovanie.ts`), `ulozTextyPonukyFirmy`,
   `nahrajLogoFirmy(FormData: id, verzia, logo)`, `odstranLogoFirmy`, `vytvorKopiuFirmy` (údaje, logo, texty, vies),
   `nastavPredvolenuFirmu` (iba aktívna; vráti všetky), `nastavAktivnuFirmu` (predvolenú nie), `zmazFirmu` (nie
-  predvolenú, poslednú ani použitú v zákazke). Každý prihlásený: `firmyNaVyber()` → `{ id, nazov, aktivna, predvolena }`.
+  predvolenú, poslednú ani použitú v zákazke). Každý prihlásený: `firmyNaVyber()` → `{ id, nazov, aktivna, predvolena,
+  platitelDph }`.
   Súbežná úprava cez verziu riadku firmy, AuditLog entita `firma` (operácie `firma.*`, migrácia `firma.migracia`).
   Nahradili akcie `ulozUdajeFirmy` / `nahrajLogoFirmy` / `odstranLogoFirmy` v `lib/data/nastavenia.ts` a
   `textyPonuky` / `ulozTextyPonuky` v `lib/sprava/akcie.ts` (zmazané) – `NastaveniaAplikacie` už údaje firmy nemá.
@@ -496,3 +504,92 @@ Migrácia **0014** (`0014_firmy_a_vies.sql`): tabuľka `firma` (údaje, logo, te
   `dicSchema`, `icDphSchema` (`lib/vies/vstupy.ts`; 10 číslic = SK, GR → EL). Prvky `components/vies/PoleIcDph`
   (pole + „Overiť vo VIES“ + riadok výsledku + „Použiť názov a adresu“) a `components/vies/StavVies` (stav na čítanie).
   Mock pre testy `VIES_MOCK_SUBOR` (`e2e/vies-mock.json`), Vitest vstrekuje `fetch`.
+
+## Kolo k10 – platiteľ DPH a vlastné číslovanie každej firmy (vetva `k10`, 25. 11. 2026)
+
+Migrácia **0015** (`0015_firmy_dph_a_cislovanie.sql`): `firma.platitel_dph` (predvolene áno), `firma.predpona_cisla`
+(0 – 6 znakov `A–Z0–9`, jedinečná aj prázdna), `cislovanie_zakazok.predpona` (PK `predpona, rok`), tabuľka
+`zakazka_cislo_firmy` a trigger `pridel_cislo` aj pri zmene firmy (pozri „Číslo zákazky…“ vyššie).
+
+- **Engine:** `vypocitajZakazku(rozpocet, { minimalnaPrirazka, platitelDph })` – neplatiteľ: sadzba 0, prenesenie sa
+  neuplatní; `VysledokZakazky.platitelDph` a `prenesenieDanovejPovinnosti` (uplatnené). Obchod: `vytvorObchod(…,
+  { platitelDph })` a `obchod.nastavPlatitelaDph(p)` (bez nového obchodu, história ostane); rám ho dáva z
+  `AktivnyRozpocet.platitelDph` (rozpracovaná verzia = živá firma zákazky, odoslaná = `snimka_ponuky.platitelDph`,
+  bez údaja = platiteľ; `platitelDphVerzie` v `lib/data/jadro/snimka-ponuky.ts`).
+- **Pohľady:** `SumyShellu`, `SumyZakazky`, `SuctyPonuky` a `PonukaPreKlienta` / `ModulPreKlienta` majú `platitelDph`;
+  `SuctyPreKlienta` (`components/modul/ClientPreview.tsx`) kreslí trojicu alebo jednu sumu „Spolu“ s vetou
+  `VETA_NEPLATITELA`; `vetaNeplatitela(nazov)` pri súčtoch Ponuky (`lib/pohlady/ponuka.ts`). Hlavička neplatiteľa bez
+  IČ DPH nemá zástupný text (`zostavHlavicku({ platitelDph })`), `chybajuceUdajeFirmy({ …, platitelDph })` IČ DPH
+  nevyžaduje. Interný XLSX neplatiteľa: „CELKOVÁ SUMA“ bez riadkov DPH a sadzby (importér ho načíta).
+- **AI:** `KontextPoziadavky.platitelDph`, `KontextBehu.platitelDph`, `textKontextu(r, modul, platitelDph)`;
+  neplatiteľ = `VETA_NEPLATITELA_PRE_MODEL` v kontexte zákazky aj v kontexte textov pre klienta.
+- **Správa:** prepínač Platiteľ DPH a pole Predpona čísla ponuky (`PolePredpony`) v Údajoch firmy, Nová firma
+  s návrhom predpony (`navrhPredpony`); `Prepinac` má voliteľný `popis` (`aria-describedby`).
+
+## Kolo k10 – Agent: skripty firmy, zvyklosti, úlohy (vetva `k10-agent`, 25. 11. 2026, migrácia 0016)
+
+Návrh, poradie príkazu a odchýlky: `docs/AGENT.md` (§2 dáta, §3 kroky, §6 rozhrania, §9 stav po stavbe). Migrácia
+**0016** (`0016_agent.sql`, schéma `lib/db/schema/agent.ts`) pridáva iba nové tabuľky:
+
+| Tabuľka | Polia (stručne) |
+|---|---|
+| `agent_skript` | `nazov` (≤ 120, jedinečný `lower(nazov)`), `popis` (≤ 300), `frazy text[]` (≤ 10), `kroky jsonb` (pole, `krokySkriptuSchema` v `lib/agent/kroky.ts`), `format`, `aktivny`, `povod` (`rucne` / `zakazka` / `ai` / `zvyklost`), `vytvoril_id`, verzia riadku |
+| `agent_uloha` | `kedy`, `kto_id`, `obrazovka`, `druh` (`skript` / `pravidlo` / `ai`), `vysledok` (`hotovo` / `navrh` / `prijaty` / `zamietnuty` / `nic` / `chyba`), `skript_id`, `zakazka_id`, `ai_navrh_id` (set null), `text` (≤ 2000), `kluc` (≤ 300), `obsah jsonb` |
+| `agent_navrh` | `druh` (`skript` / `zvycajne` / `prirazka` / `texty` / `prikaz`), `odtlacok` (jedinečný), `stav` (`caka` / `prijaty` / `zamietnuty` / `neplatny`), `modul_kod`, `obsah`, `dokaz`, `prepocitane`, `rozhodol_id`, `rozhodnute`, `vysledok_id` |
+| `agent_pravidlo` | `modul_kod`, `ak_katalog_polozka_id` a `pridat_katalog_polozka_id` (cascade, jedinečná dvojica), `pravidlo jsonb` (`PravidloMnozstva`), `pocet`, `z`, `aktivne`, `navrh_id`, verzia riadku |
+
+**Server actions** (`Odpoved<…>`; A = Admin, R = Rozpočtár, Č = Čitateľ) – `lib/agent/akcie.ts`:
+
+| Funkcia | Výstup (`ok: true`) | Kto | Čo robí |
+|---|---|---|---|
+| `stavAgenta()` | `{ stav: StavAgenta }` | A, R, Č | `rola`, `spusta`, `skripty: SkriptPanela[]` (`{ id, nazov, popis, frazy, moduly, pouzity }`, iba aktívne s platnými krokmi, najpoužívanejšie prvé; Č prázdne), `navrhyZvyklosti` (iba A), `sablonyMiestnosti`, `cisloZakazky` (naposledy zmenená nearchivovaná zákazka okrem vzorovej). Volá ho aj `/zakazky` (skripty pre „Začať skriptom“) |
+| `spustiSkriptAkcia(skriptId, { obrazovka, text? })` | `{ nazov, operacie, vety, ulohaId }` | A, R | nad uloženým stavom aktívnej zákazky; bez zákazky `neexistuje`, odoslaná / staršia verzia `zamknute`, neplatné kroky `neplatne`; zapíše úlohu `skript` / `hotovo` |
+| `zapisUlohu(vstup)` | `{ ulohaId }` | A, R, Č | `{ obrazovka, druh, vysledok, text?, skriptId?, aiNavrhId?, vZakazke?, obsah? }` – zákazku vezme server z aktívnej |
+| `oznacUlohu(id, vysledok, { kroky }?)` | – | A, R, Č | `prijaty` / `zamietnuty` / `chyba` / `hotovo` iba vlastnej úlohy; platné `kroky` sa zlúčia do `obsah` |
+| `navrhSkriptuZoZakazky()` | `{ navrh: { kroky, nezahrnute }, nazov }` | A, R | prehľad „Uložiť zákazku ako skript“ nad aktívnou zákazkou, nič neukladá |
+| `ulozSkript(vstup, povod)` | `{ skript: { id, nazov } }` | `rucne`: A; `zakazka`, `ai`: A, R | `VstupSkriptu` = `{ nazov, popis?, frazy?, kroky }`; rovnaký názov → `neplatne` s `pole: 'nazov'` |
+| `zalozZakazkuSoSkriptom(vstup, skriptId)` | `{ zakazkaId, verziaId, nazovSkriptu, vety, inverzne }` | A, R | `VstupNovejZakazky` ako `zalozZakazku`; prázdna zákazka a dávka skriptu (zdroj `rucne`) v jednej transakcii, zákazka sa aktivuje; chyba skriptu zruší aj založenie; `inverzne` → „Vrátiť“ na kroku 1 (`odlozVratenie`) |
+| `hladajZakazky(text)` | `{ zakazky: { id, cislo, nazov }[] }` | A, R, Č | „otvor …“: celé číslo má prednosť, potom jeho koniec, inak všetky slová názvu; nearchivované aj vzorová, najviac 6 |
+| `pravidlaZvycajne(modulKod)` | `{ pravidla: PravidloZvycajne[] }` | A, R, Č | aktívne pravidlá konfigurátora s názvami položiek (B aktívna v cenníku) |
+| `zoznamSkriptov()` · `detailSkriptu(id)` | `{ skripty: Skript[] }` · `{ skript }` | A | `Skript` = `{ id, nazov, popis, frazy, kroky \| null, aktivny, povod, pouzity, naposledy, verziaRiadku, zmenene }` (`kroky: null` = neplatný dokument) |
+| `upravSkript(id, zmeny, ocakavanaVerzia?)` | `{ skript }` | A | `zmeny` = podmnožina `nazov`, `popis`, `frazy`, `kroky`, `aktivny`; súbežná zmena → `konflikt` |
+| `zmazSkript(id, ocakavanaVerzia?)` | – | A | úlohy si nechajú záznam bez odkazu |
+| `duplikujSkript(id)` | `{ skript }` | A | „… (kópia)“, „… (kópia 2)“ – rovnaké kroky, aktivita a pôvod, bez fráz |
+
+`lib/agent/akcie-zvyklosti.ts` – iba A (inak „Nemáte oprávnenie. Agenta v Správe spravuje iba administrátor.“):
+
+| Funkcia | Výstup (`ok: true`) | Čo robí |
+|---|---|---|
+| `zvyklosti()` | `{ stav: StavZvyklosti }` | čakajúce návrhy (`NavrhVSprave` s `veta` a `textDokazu`), prijaté pravidlá (aj vypnuté), `pocetPonuk`, `vetaMalaPonuk`, `prepocitane`, položky a bežné výmery pre texty |
+| `prepocitajZvyklosti()` | `{ stav, prepocet: { nove, obnovene, neplatne, pocetPonuk } }` | rozbor odoslaných ponúk bez AI (zámok proti súbežnému prepočtu) |
+| `prijmiNavrh(id, upraveny?)` | `{ vysledok, stav }` | `vysledok` = `{ druh: 'skript', skriptId, nazov }` \| `{ druh: 'pravidlo', pravidloId }` \| `{ druh: 'konfigurator', modul }`; `upraveny` (`VstupSkriptu`) iba pri skripte a príkaze; rozhodnutý návrh → `konflikt` |
+| `zamietniNavrh(id)` · `vratRozhodnutie(id)` | `{ stav }` | zamietnutie; „Vrátiť“ po rozhodnutí (prijatý a medzitým upravený skript → `konflikt`) |
+| `nastavPravidlo(id, aktivne, ocakavanaVerzia?)` | `{ stav }` | prepínač pravidla „zvyčajne aj“ |
+| `pocetNavrhovZvyklosti()` | `{ pocet }` | štítok záložky Zvyklosti |
+| `podkladyEditoraSkriptov(kroky[][])` | `{ podklady: PodkladyEditora }` | konfigurátory (`dynamicky`, rýchle štarty, názvy dlaždíc), bežné výmery, položky z krokov (`{ nazov, mj, aktivna, modulKod }`) |
+| `navrhNaUpravu(id)` | `{ navrh }` | predvyplnený koncept „Upraviť a prijať“; návrh, ktorý už nečaká → `neexistuje` |
+| `statistikaAgenta()` | `{ statistika: { bezAi, sAi, skripty, pravidla } }` | úlohy od začiatku mesiaca (Europe/Bratislava); nerozpoznané príkazy bez AI sa nerátajú |
+
+Panel kroku editora načítava cenník a zostavy konfigurátora doterajšími `cennikModulu` a `zostavyKonfiguratora`.
+Prepočet zvyklostí po odoslaní verzie: `odosliVerziu` (`lib/data/verzie.ts`) ho spustí cez `after()` mimo transakcie
+odoslania (`prepocitajZvyklostiPoOdoslani`, chyba sa iba zaloguje).
+
+**Adresy:** obrazovka Správy kľúč `agent` (`/sprava/agent`, iba A, skupina Firma) so záložkami `?zalozka=skripty`
+(predvolená, bez parametra) · `zvyklosti` · `ai` (`ZALOZKY_AGENTA`, `trasaZalozkyAgenta`, `zalozkaAgentaZAdresy`
+v `lib/pohlady/sprava.ts`); server načíta iba údaje vybranej záložky. Detail skriptu `/sprava/agent/<id>` (neznámy →
+404), nový skript `/sprava/agent/novy`, „Upraviť a prijať“ `/sprava/agent/novy?navrh=<id>` (`trasaSkriptu`); `?hlaska=`
+= tichá hláška po návrate. `/sprava/ai` a `/nastavenia/ai` trvalo presmerujú na `/sprava/agent?zalozka=ai`
+(`STARE_ADRESY_SPRAVY`). Paleta Ctrl K má obrazovku Agent aj jej tri záložky. Nová zákazka z panela agenta:
+`/zakazky?nova=1&skript=<id>` a `&nazov=<názov>`; sprievodca s popisom `/novy?popis=<text>`.
+
+**`POST /api/ai/agent`** (`app/api/ai/agent/route.ts`, `vykonajPrikazAgenta` v `lib/ai/agent.ts`): telo
+`{ "obrazovka": "vymery", "text": "…" }` (iný než JSON → 422), stream NDJSON ako `/api/ai/prikaz`; vyžaduje aktívnu
+zákazku, právo upravovať a neuzamknutú verziu. Výsledok `VysledokPrikazu`: návrh za celú zákazku (`navrh.modul =
+null`, uložený ako AI návrh), odpoveď bez zmeny, nerozpoznaný príkaz alebo stav bez AI. Účel `agent` v
+`lib/ai/konfiguracia.ts` (ako `poradca`), mock scenáre v `e2e/ai-mock.json`, prípady evaluácií v
+`lib/ai/evaluacie/pripady.ts`.
+
+**História zmien:** entita `agent_skript` (operácie `agent_skript.rucne` / `.zakazka` / `.ai` / `.zvyklost` / `.uprav`
+/ `.kopia` / `.zmaz`; kroky ako vety, frázy a pôvod slovami), entita `agent_pravidlo` (`agent_pravidlo.zaloz` /
+`.uprav` – pole `aktivne` / `.zmaz`), prijatá prirážka alebo texty zo zvyklostí ako `nastavenie_modulu` s operáciou
+`konfigurator.zvyklost`. Filter Druh zmeny „Agent – skripty a zvyklosti“ (`components/sprava/historia/popisy.ts`).

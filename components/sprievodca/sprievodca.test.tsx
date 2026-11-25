@@ -154,7 +154,7 @@ describe('VstupySprievodcu – povinné polia hneď, ostatné za jedným klikom'
   it('rozbalené: ďalšie polia, poznámka a PDF s upozornením, že ich dostane AI', () => {
     const html = vykresliVstupy({ dalsieOtvorene: true })
     for (const k of ['vyska', 'izby', 'kupelne', 'wc', 'rozpocet', 'termin', 'poznamka', 'pdf']) expect(html).toContain(`data-w="${k}"`)
-    expect(html).toContain('Poznámka a PDF výkres sa posielajú AI asistentovi')
+    expect(html).toContain('Poznámka a PDF výkres sa posielajú AI')
     expect(html).toContain('placeholder="D. M. RRRR"')
   })
 

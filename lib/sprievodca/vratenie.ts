@@ -13,6 +13,11 @@ export type OdlozeneVratenie = {
   /** verzia rozpočtu novej zákazky – hláška sa ukáže iba nad ňou */
   verziaId: string
   inverzne: Operacia[]
+  /**
+   * texty hlášky pre iný zdroj než plán sprievodcu (Nová zákazka so skriptom – kolo k10): veta po založení, text
+   * tlačidla a veta po vrátení; vynechané = texty plánu
+   */
+  texty?: { zalozene: string; akcia: string; vratene: string; nevratene: string }
 }
 
 let aktualne: OdlozeneVratenie | null = null

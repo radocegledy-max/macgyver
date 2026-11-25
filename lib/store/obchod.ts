@@ -100,6 +100,11 @@ export type MoznostiObchodu = {
   ulozit: Ulozit
   /** minimálna prirážka z Nastavení a Správy (upozornenia enginu) */
   minimalnaPrirazka?: MinimalnaPrirazka
+  /**
+   * firma zákazky je platiteľ DPH (predvolene áno; rozpracovaná verzia zo živej firmy, odoslaná zo snímky) – mení ho
+   * `nastavPlatitelaDph` bez nového obchodu (história ostane)
+   */
+  platitelDph?: boolean
   /** hodiny v ms (testy podajú falošné) */
   hodiny?: () => number
   /** id novej dávky (predvolene crypto.randomUUID) */
@@ -145,6 +150,11 @@ export type Obchod = {
   vysledokModulu(kod: string): VysledokModulu | undefined
   /** nahradí celý stav (iná verzia, obnovenie zo servera); zahodí históriu, front a návrhy */
   nahradStav(stav: PociatocnyStav): void
+  /**
+   * Firma zákazky je / nie je platiteľ DPH (zmena firmy zákazky alebo jej nastavenia): prepočíta výsledok, história,
+   * front ani návrhy sa nemenia. Rovnaká hodnota nič nezmení.
+   */
+  nastavPlatitelaDph(platitelDph: boolean): void
 }
 
 type Krok = { dopredu: Operacia[]; spat: Operacia[]; znacka: string | null; entity: Set<KlucEntity> }
@@ -177,7 +187,10 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   const noveId = moznosti.noveId ?? (() => globalThis.crypto.randomUUID())
   const maxKrokov = moznosti.maxKrokov ?? 80
   const okno = moznosti.oknoZlucenia ?? 900
-  const vypocitaj = moznosti.vypocitaj ?? vytvorVypocet(moznosti.minimalnaPrirazka ?? null)
+  const vypocet = moznosti.vypocitaj ?? vytvorVypocet(moznosti.minimalnaPrirazka ?? null)
+  let platitelDph = moznosti.platitelDph ?? true
+  /** výpočet s aktuálnym platiteľom DPH (snímka stavu aj rozdiely návrhov) */
+  const vypocitaj = (r: Rozpocet) => vypocet(r, platitelDph)
 
   let verziaRozpoctuId = pociatocny.verziaRozpoctuId
   let rozpocet = pociatocny.rozpocet
@@ -483,6 +496,13 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     return v
   }
 
+  function nastavPlatitelaDph(p: boolean): void {
+    if (p === platitelDph) return
+    platitelDph = p
+    pamatNavrhov = null
+    zmena()
+  }
+
   function nahradStav(s: PociatocnyStav): void {
     generacia++
     verziaRozpoctuId = s.verziaRozpoctuId
@@ -534,5 +554,6 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     },
     vysledokModulu: (kod) => snimka.vysledok.moduly[kod],
     nahradStav,
+    nastavPlatitelaDph,
   }
 }
