@@ -120,6 +120,16 @@ export function skriptyPrikazu(text: string, skripty: readonly SkriptPrikazu[]):
   return [...podlaPoctu].filter(([, n]) => n === najlepsie).map(([id]) => id)
 }
 
+/**
+ * Skripty, ktorých názov alebo fráza obsahuje všetky významné slová krátkeho textu („kúpeľňa“ → „Kúpeľňa komplet“,
+ * „Kúpeľňa malá“) – iba ponuka na výber, skript sa sám nespustí. Slová kratšie ako 4 znaky sa nerátajú.
+ */
+export function skriptyCiastocne(text: string, skripty: readonly SkriptPrikazu[]): string[] {
+  const t = textSkriptu(text).filter((x) => x.length >= 4 && vyznamneSlova(x).length > 0)
+  if (t.length === 0 || t.length > 3) return []
+  return skripty.filter((s) => [s.nazov, ...s.frazy].some((f) => vsetkySlova(t, vyznamneSlova(f)))).map((s) => s.id)
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Pravidlá
 // ---------------------------------------------------------------------------------------------------------------
@@ -303,6 +313,10 @@ export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
 
   const miestnosti = miestnostiPrikazu(t, k.miestnosti)
   if (miestnosti) return k.vZakazke ? { druh: 'miestnosti', miestnosti } : { druh: 'mimoZakazky', co: 'miestnosti' }
+
+  // časť názvu skriptu – ponuka na výber (nič sa nespustí samo)
+  const ciastocne = skriptyCiastocne(t, k.skripty)
+  if (ciastocne.length > 0) return { druh: 'vyberSkriptu', skriptIds: ciastocne }
 
   return { druh: 'nic' }
 }

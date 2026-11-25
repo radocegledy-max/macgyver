@@ -221,7 +221,10 @@ export function pokryteKodom(modul: string, predmetA: string, predmetB: string):
   return pravidlaModulu(modul).some((p) => zodpoveda(predmetA, p.spustac) && p.poziadavky.some((x) => zodpoveda(predmetB, x)))
 }
 
-/** Zvyčajne aj: A∧B aspoň 3× a aspoň 80 % ponúk s A; dvojice v návrhu skriptu a pravidlá v kóde sa vynechajú. */
+/**
+ * Zvyčajne aj: A∧B aspoň 3× a aspoň 80 % ponúk s A. Vynechá sa B, ktoré je v ponukách tak či tak (v návrhu skriptu
+ * alebo v 80 % ponúk s konfigurátorom), a dvojica, ktorú už pokrýva pravidlo v kóde.
+ */
 function navrhyZvycajne(s: Statistika, vSkripte: ReadonlySet<string>, k: KontextRozboru): NavrhZvyklosti[] {
   const sA = new Map<string, number>()
   const sAB = new Map<string, number>()
@@ -244,7 +247,8 @@ function navrhyZvycajne(s: Statistika, vSkripte: ReadonlySet<string>, k: Kontext
     const [a, b] = kluc.split('|') as [string, string]
     const z = sA.get(a) as number
     if (pocet < PRAHY.vyskytovZvycajne || !dostatok(pocet, z, PRAHY.podielZvycajne)) continue
-    if (vSkripte.has(a) && vSkripte.has(b)) continue
+    // B, ktoré je v ponukách tak či tak (v skripte alebo v 80 % ponúk s konfigurátorom), nie je „zvyčajne aj“
+    if (vSkripte.has(b) || dostatok(sA.get(b) ?? 0, s.ponuky.length, PRAHY.podielZvycajne)) continue
     const nazovA = k.cennik.get(a)?.nazov ?? ''
     const nazovB = k.cennik.get(b)?.nazov ?? ''
     if (pokryteKodom(s.kod, nazovA, nazovB)) continue
