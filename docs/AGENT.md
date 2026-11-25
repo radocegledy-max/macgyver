@@ -1,7 +1,8 @@
 # Agent – agent na každej obrazovke, skripty firmy, zvyklosti (kolo k10)
 
-Záväzný návrh stavby (fáza A, 25. 11. 2026). Zadanie: `…/podklady/k10/ZADANIE-AGENT.md`. Kód v `lib/agent`
-(čisté jadro), `lib/data/agent` (databáza), `lib/agent/akcie.ts` (server actions), `components/agent` (panel),
+Záväzný návrh stavby (fáza A, 25. 11. 2026); odseky §1 – §8 sú po stavbe opravené podľa kódu. Zadanie:
+`…/podklady/k10/ZADANIE-AGENT.md`. Kód v `lib/agent` (čisté jadro), `lib/data/agent` (databáza),
+`lib/agent/akcie.ts` a `lib/agent/akcie-zvyklosti.ts` (server actions), `components/agent` (panel),
 `components/sprava/agent` (Správa → Agent). Stav po stavbe a odchýlky sú na konci (§9).
 
 **Jedna veta:** na každej obrazovke je ten istý **Agent** – napíšem alebo kliknem, čo chcem; agent to spraví
@@ -15,31 +16,35 @@ a pravidlá „zvyčajne aj“, ktoré po schválení bežia bez AI.
 | **Skript** | pomenovaný postup firmy: zoznam krokov z konečnej množiny (§3), JSONB overený Zod schémou; beží **bez AI** | `agent_skript`, `lib/agent/kroky.ts` |
 | **Úloha** | jeden príkaz alebo klik v paneli: kto, kedy, obrazovka, druh (skript / pravidlo / AI), výsledok | `agent_uloha` |
 | **Návrh zo zvyklostí** | výsledok deterministického rozboru odoslaných ponúk čakajúci na Admina (skript, zvyčajne aj, prirážka, texty, opakovaný príkaz) so stabilným odtlačkom | `agent_navrh`, `lib/agent/zvyklosti.ts` |
-| **Pravidlo „zvyčajne aj“** | prijaté „k položke A zvyčajne pridávate B“ – kontrola v Skladaní (Súvislosti) s „Pridať“ | `agent_pravidlo`, `lib/agent/zvycajne.ts` |
-| **Obrazovka** | kde je panel otvorený (`zakazky`, `zakazka`, `konfiguratory`, `vymery`, `skladanie`, `ponuka`, `sprava`, `ucet`, `ina`) | `lib/agent/obrazovky.ts` |
+| **Pravidlo „zvyčajne aj“** | prijaté „k položke A zvyčajne pridávate B“ – kontrola v Skladaní (časť „Zvyčajne pridávate“) s „Pridať“ | `agent_pravidlo`, `lib/agent/zvycajne.ts` |
+| **Obrazovka** | kde je panel otvorený (`zakazky`, `zakazka`, `konfiguratory`, `vymery`, `skladanie`, `ponuka`, `sprava`, `ucet`, `ina`) | `ObrazovkaAgenta` v `lib/agent/prikaz.ts`, `obrazovkaZCesty` v `lib/agent/obrazovky.ts` |
 
 ## 2. Dátový model (migrácia `0016_agent`)
 
 Iba nové tabuľky – existujúce dáta sa nemenia.
 
 - **`agent_skript`** – `id` uuid · `nazov` (neprázdny, orezaný, ≤ 120, jedinečný bez ohľadu na veľkosť) · `popis`
-  (≤ 300) · `frazy text[]` (spúšťacie frázy, ≤ 10, každá ≤ 120) · `kroky jsonb` (pole, `skriptSchema`) ·
+  (≤ 300) · `frazy text[]` (spúšťacie frázy, ≤ 10, každá ≤ 120) · `kroky jsonb` (pole, `krokySkriptuSchema`) ·
   `format smallint = 1` · `aktivny` · `povod` (`rucne` | `zakazka` | `ai` | `zvyklost`) · `vytvorene`, `vytvoril_id`,
   `verzia_riadku`, `zmenene`, `zmenil_id` (trigger `zvys_verziu_riadku`). Zmeny do AuditLogu (entita
   `agent_skript`, ako zostava: založenie / zmazanie `pole = null`, inak jeden záznam na pole).
-- **`agent_uloha`** – `id` uuid · `kedy` · `kto_id` · `obrazovka` · `druh` (`skript` | `pravidlo` | `ai`) ·
-  `vysledok` (`hotovo` | `navrh` | `prijaty` | `zamietnuty` | `nic` | `chyba`) · `skript_id` (set null) ·
-  `zakazka_id` (set null) · `ai_navrh_id` (set null) · `text` (príkaz, ≤ 2000, iba v DB aplikácie) · `kluc`
-  (normalizovaný príkaz – `klucPrikazu`) · `obsah jsonb` (napr. `kroky` prijatého AI návrhu, ktoré sa dajú uložiť ako
-  skript). Podklad pre „použitý N-krát, naposledy“, štatistiku a opakované príkazy. Nemaže sa so zákazkou.
+- **`agent_uloha`** – `id` uuid · `kedy` · `kto_id` · `obrazovka` (`^[a-z-]{1,40}$` – obrazovka panela, pri Novej
+  zákazke so skriptom `nova-zakazka`) · `druh` (`skript` | `pravidlo` | `ai`) · `vysledok` (`hotovo` | `navrh` |
+  `prijaty` | `zamietnuty` | `nic` | `chyba`) · `skript_id` (set null) · `zakazka_id` (set null) · `ai_navrh_id`
+  (set null) · `text` (príkaz, ≤ 2000, iba v DB aplikácie) · `kluc` (normalizovaný príkaz – `klucPrikazu`, ≤ 300) ·
+  `obsah jsonb` (napr. `kroky` prijatého AI návrhu, ktoré sa dajú uložiť ako skript). Podklad pre „použitý N-krát,
+  naposledy“ (úlohy `skript` / `hotovo`), štatistiku a opakované príkazy. Nemaže sa so zákazkou.
 - **`agent_navrh`** – `id` · `druh` (`skript` | `zvycajne` | `prirazka` | `texty` | `prikaz`) · `odtlacok` (jedinečný)
-  · `stav` (`caka` | `prijaty` | `zamietnuty` | `neplatny`) · `modul_kod` · `obsah jsonb` (`obsahNavrhuSchema` podľa
-  druhu) · `dokaz jsonb` (`{ pocet, z, zakazky: [{ id, cislo, nazov }] }`) · `vytvorene`, `prepocitane`,
-  `rozhodol_id`, `rozhodnute`, `vysledok_id` (vzniknutý skript / pravidlo). Zamietnutý a prijatý ostávajú navždy
-  (ten istý odtlačok sa už nevráti); čakajúci, ktorý rozbor prestal nachádzať, dostane `neplatny` (skrytý).
+  · `stav` (`caka` | `prijaty` | `zamietnuty` | `neplatny`) · `modul_kod` · `obsah jsonb` (`ObsahNavrhu` podľa druhu
+  + `veta` rozboru; po prijatí prirážky alebo textov aj `pred` = hodnota spred prijatia pre „Vrátiť“) · `dokaz jsonb`
+  (`{ pocet, z, zakazky: [{ id, cislo, nazov }] }`) · `vytvorene`, `prepocitane`, `rozhodol_id`, `rozhodnute`,
+  `vysledok_id` (vzniknutý skript / pravidlo, bez cudzieho kľúča). Zamietnutý a prijatý ostávajú (ten istý odtlačok
+  sa už nevráti); čakajúci, ktorý rozbor prestal nachádzať, dostane `neplatny` (skrytý) a keď ho rozbor nájde znova,
+  znova čaká.
 - **`agent_pravidlo`** – `id` · `modul_kod` · `ak_katalog_polozka_id`, `pridat_katalog_polozka_id` (cascade) ·
   `pravidlo jsonb` (pravidlo množstva B – `PravidloMnozstva` zo zostáv) · `pocet`, `z` (dôkaz) · `aktivne` ·
-  `navrh_id` · `vytvorene`, `verzia_riadku`, `zmenene`, `zmenil_id`; jedinečné `(ak, pridat)`.
+  `navrh_id` (set null) · `vytvorene`, `verzia_riadku`, `zmenene`, `zmenil_id` (trigger `zvys_verziu_riadku`);
+  jedinečné `(ak, pridat)`. AuditLog entita `agent_pravidlo`.
 
 ## 3. Skript a jeho kroky (`lib/agent/kroky.ts`)
 
@@ -56,114 +61,232 @@ type PolozkaKroku = { katalogPolozkaId: Uuid; nazov: string; pravidlo: PravidloM
 type DokumentSkriptu = { kroky: KrokSkriptu[] }    // 1 – 50 krokov, krok najviac 300 položiek
 ```
 
-**Spustenie** – `spustiSkript(r, skript, k): VysledokSpustenia` (čistá funkcia, server aj prehliadač):
+Schéma: `konfiguratory` 1 – 30 kódov, vložené výskyty 1 – 100, `texty` musí nastaviť aspoň jedno pole (poznámky ≤ 50,
+splátky ≤ 20); čísla sú kanonické reťazce. Neplatný dokument v DB → `citajKroky` = `null` (skript sa nespustí, panel
+ho neponúkne, Správa ukáže „treba opraviť“). Názov, popis a frázy sa orežú, frázy bez duplicít bez ohľadu na veľkosť.
+
+**Spustenie** – `spustiSkript(rozpocet, kroky, k): VysledokSpustenia` (`lib/agent/spustenie.ts`, čistá funkcia,
+server aj prehliadač):
 
 - kroky idú po poradí nad priebežným stavom (každý krok vidí výsledok predošlých); výsledok je **jedna dávka**
-  operácií (jedno Vrátiť); `k` = cenníky konfigurátorov, zostavy, definície dynamických konfigurátorov s cenami,
-  bežné výmery, `noveId`;
-- `konfiguratory`: zapne vypnuté (`modul.uprav { zapnuty }`); krok do vypnutého konfigurátora ho zapne tiež a povie to;
+  operácií (jedno Vrátiť); `k` = `KontextSpustenia` (cenníky konfigurátorov skriptu, zostavy, archivované položky,
+  revízie a aktívne definície dynamických konfigurátorov, ceny ich položiek, bežné výmery, `noveId`) – na serveri
+  ho zostaví `kontextSpusteniaDb` (`lib/data/agent/spustenie.ts`);
+- `konfiguratory`: zapne vypnuté (`modul.uprav { zapnuty }`); konfigurátor, ktorý zákazka nemá → preskočený; krok do
+  vypnutého konfigurátora ho zapne tiež a povie to;
 - `zostava` a `polozky`: rozvinutie a dávka cez `rozvinZostavu` / `operacieZostavy` (rovnaké ako panel zostavy):
-  položka, ktorá v konfigurátore už je → preskočená („už v zákazke“), archivovaná / mimo cenníka konfigurátora →
+  položka, ktorá v konfigurátore už je → preskočená („už v zákazke je“), archivovaná / mimo cenníka konfigurátora →
   preskočená; výmera, ktorú zákazka nemá → pridá sa bez hodnoty (`vymera.pridaj`, názov z bežných výmer) a naviazané
-  položky na ňu počkajú (povie „doplňte výmeru …“); koeficient ≠ 1 bez hodnoty výmery → položka bez množstva;
-- `rychlyStart`: dlaždice, ktoré už majú výskyt, ostanú (preskočené); ostatné z definície alebo vložených výskytov
-  (`konfigZRychlehoStartu` nad prázdnymi dlaždicami a zlúčenie) → `operacieKonfiguratora` so snímkou cien;
-- `prirazka` a `texty`: menia iba to, čo krok hovorí, a povedia starú → novú hodnotu;
-- nič sa nemaže ani neprepisuje; výsledok nesie `operacie`, počty (pridané položky podľa konfigurátora, zapnuté,
-  zmenené prirážky a texty) a `preskocene` s dôvodom; vetu skladá `textVysledku(v, rozdiel)` – čísla z enginu
-  (`rozdielDavky`): „Pridaných 14 položiek v 3 konfigurátoroch, +4 280,00 €.“
+  položky na ňu počkajú („Doplňte výmeru …“); koeficient ≠ 1 bez hodnoty výmery → položka bez množstva;
+- `rychlyStart`: konfigurátor bez definície alebo neexistujúci rýchly štart → preskočený; dlaždice, ktoré už majú
+  výskyt, ostanú (preskočené); ostatné z definície alebo vložených výskytov (`konfigZRychlehoStartu` nad prázdnymi
+  dlaždicami a zlúčenie) → `operacieKonfiguratora` so snímkou cien; zákazka bez miestností → veta, že práce dostanú
+  množstvo po doplnení miestností;
+- `prirazka` a `texty`: menia iba to, čo krok hovorí a čo sa od zákazky líši, a povedia starú → novú prirážku /
+  ktoré texty;
+- nič sa nemaže ani neprepisuje; výsledok nesie `operacie`, `pridane`, `zapnute`, `vyskyty`, `prirazky`, `texty`,
+  `cakajuNaVymery`, `bezMnozstva`, `bezMiestnosti` a `preskocene` s dôvodom; nepoužiteľná operácia = výnimka
+  `ChybaSkriptu`. Vety skladá `vetyVysledku(v, nazovKonfiguratora, rozdielPredaja)` (`lib/agent/texty.ts`, čísla
+  z enginu – `rozdielDavky`) → `{ hlavna, dalsie, preskocene }`: „Pridaných 14 položiek a 7 prác v 3
+  konfigurátoroch, +4 280,00 €.“, ďalšie vety (prirážky, texty, čakajúce výmery, bez množstva, bez miestností,
+  nakoniec „Zapnuté: …“) a preskočené („<názov> – už v zákazke je“). Bez nových položiek je hlavnou vetou prvá zmena
+  so sumou, bez zmeny „Skript nič nepridal – všetko už v zákazke je.“
 
-**Vznik skriptu:**
+**Vznik skriptu** (`lib/agent/zo-zakazky.ts`):
 
-- `skriptZoZakazky(r, k)` – zapnuté konfigurátory (s položkami alebo voľbami) · položky cenníka konfigurátora
-  (naviazané na výmeru → `vymera` × 1, inak pevné, bez množstva → cenník; generované riadky nie) · voľby dynamického
-  konfigurátora ako vložené výskyty bez konkrétnych miestností (miestnosti → výber podľa značiek, všetky → `null`) ·
-  prirážky a texty iné než predvolené. Vráti aj vety o tom, čo sa nedostane (ručné položky mimo cenníka).
-- `krokyZOperacii(operacie, r)` – prijatý návrh AI → kroky (iba ak sa dá vyjadriť: zapnutie konfigurátorov, položky
-  z cenníka, prirážka); inak `null` (tlačidlo „Uložiť ako skript“ sa neukáže).
+- `skriptZoZakazky(r, { cenniky, predvolene, definicie })` → `{ kroky, nezahrnute }`: krok `konfiguratory`
+  so zapnutými konfigurátormi (v poradí), potom pre každý z nich voľby dynamického konfigurátora ako `rychlyStart`
+  s vloženými výskytmi (všetky miestnosti → `vsetky`, miestnosti presne vymedzené spoločnou značkou → `soZnackou`,
+  inak predvolené miestnosti dlaždice; kusy → pevné množstvo; vlastná voľba zákazky → parameter ostane predvolený),
+  ručné položky cenníka konfigurátora (`zostavaZVyberu`: naviazané na výmeru → výmera × 1, inak pevné, bez množstva
+  → cenník; každá raz; generované riadky nie), prirážka a texty iné než predvolené zo Správy. `nezahrnute` = počty
+  ručných položiek mimo cenníka, opakovaných položiek a vlastných volieb / prác (veta pod prehľadom).
+- `krokyZOperacii(operacie)` – prijatý návrh AI → kroky, iba ak sa dá celý vyjadriť: zapnutie konfigurátorov, nové
+  položky z cenníka (väzba → výmera × 1, množstvo → pevné, inak cenník), prirážka a texty konfigurátora
+  (`sekcia.pridaj` sa vynechá). Vypnutie konfigurátora, položka mimo cenníka alebo generovaná a každá iná operácia
+  → `null` (tlačidlo „Uložiť ako skript – nabudúce bez AI“ sa neukáže).
 
 ## 4. Príkaz – poradie vyhodnotenia (`lib/agent/prikaz.ts`)
 
-`rozpoznajPrikaz(text, k): Rozpoznanie` – čistá funkcia (v prehliadači), `k` = obrazovka, je zákazka, skripty
-(id, názov, frázy), konfigurátory (kód, názov), rola:
+`rozpoznajPrikaz(text, k): Rozpoznanie` – čistá funkcia (v prehliadači), `k` = `KontextPrikazu`: obrazovka,
+`vZakazke` (krok 1 – 4 aktívnej zákazky), skripty (id, názov, frázy – Čitateľ žiadne), konfigurátory zákazky (kód,
+názov, zapnutý), názvy šablón miestností zo Správy a ciele prechodov podľa roly (`cielePrechodov`):
 
-1. **Skript** – zhoda textu s názvom alebo frázou (bez diakritiky a veľkosti, „spusti / použi / skript“ na začiatku sa
-   vynechá): presná zhoda, alebo všetky slová frázy sú v texte (slovo = rovnaký začiatok, aspoň 4 znaky, koncovka
-   môže byť iná). Príkaz začínajúci slovesom pravidla (zapni, vypni, otvor, nová zákazka, ulož ako skript, choď)
-   berie iba presnú zhodu. Viac kandidátov → `vyberSkriptu` (čipy).
+1. **Skript** – zhoda textu s názvom alebo frázou (bez diakritiky, veľkosti a interpunkcie; úvodné „spusti / použi /
+   skript / urob / sprav / daj“ sa vynechá z textu aj z frázy): presná zhoda má prednosť, inak všetky významné slová
+   frázy (bez spojok a predložiek) sú v texte najviac o dve slová dlhšom – slovo sedí, keď je rovnaké, keď slovo
+   textu (≥ 3 znaky) je začiatkom slova frázy, alebo pri spoločnom začiatku aspoň 4 znaky a najviac o 2 kratšom než
+   kratšie slovo (`zhodaSlova`); pri viacerých vyhrajú frázy s najviac slovami. Text, ktorý začína slovesom pravidla
+   (zapni, vypni, pridaj, odober, otvor, nová, založ, ulož, choď, prejdi, zobraz, ukáž), berie iba presnú zhodu.
+   Viac kandidátov → `vyberSkriptu` (čipy).
 2. **Pravidlá bez AI** (v tomto poradí): cieľový príkaz konfigurátora (`rozoberPrikaz` z `lib/ai/prikaz.ts` – iba
-   v Skladaní; vykoná ho dnešný server) · „ulož ako skript [názov]“ · „nová zákazka <názov>“ (krátky názov) /
-   „nová zákazka <popis>“ (dlhý text → sprievodca s predvyplneným popisom) · „otvor <číslo alebo časť názvu>“ ·
-   prechody („ponuka“, „výmery“, „cenník“, „skripty“ …, aj „choď na / otvor …“) · „zapni / pridaj / vypni
-   <konfigurátory>“ (viac naraz, „a“ / čiarka, začiatky slov) · miestnosti („obývačka 4x5, kúpeľňa 2 × 2,5,
-   výška 2,6“) · v Ponuke texty („text ponuky“, „e-mail klientovi“, „zhrnutie zmien“ – rozpozná pravidlo, text píše
-   `/api/ai/generuj`, zhrnutie zmien je bez AI).
-3. **AI** – `nic` + obrazovka v zákazke a AI beží: v Skladaní dnešný poradca (`/api/ai/prikaz`), inde v zákazke účel
-   `agent` (`/api/ai/agent`); mimo zákazky nič (iba „nová zákazka z popisu“ → sprievodca).
-4. **Nič** → „Toto zatiaľ neviem.“ + tri príklady obrazovky (`prikladyObrazovky`); bez AI veta z `HLASKY`.
+   v Skladaní; vykoná ho dnešný server poradcu bez AI) · „ulož [túto / celú] zákazku ako skript [názov]“ ·
+   „nová / založ / vytvor zákazku <názov>“ (do 5 slov) alebo „… <popis>“ / „… z popisu …“ (6 a viac slov →
+   sprievodca s predvyplneným popisom) · v Ponuke texty („text ponuky“, „e-mail klientovi“, „zhrnutie zmien“ –
+   rozpozná pravidlo, text ponuky a e-mail píše `/api/ai/generuj`, zhrnutie zmien je bez AI) · prechody („ponuka“,
+   „výmery“, „cenník“, „skripty“ …, aj „choď na / otvor …“; kroky zákazky iba v kroku 1 – 4) · „otvor <číslo alebo
+   časť názvu>“ / „nájdi zákazku …“ (hľadá sa iba v aplikácii) · „zapni / pridaj / vypni / odober <konfigurátory>“
+   (viac naraz – čiarka, „a“, „aj“, „+“; začiatky slov; vyhrá najsilnejšia zhoda, rovnako silná na viac
+   konfigurátorov = `nejasne`) · miestnosti („obývačka 4x5, kúpeľňa 2 × 2,5, výška 2,6“, aj „WC 1x1,5x2,4“; prvé
+   slovo názvu musí sedieť so šablónou miestností alebo príkaz začína „miestnosť“; rozmer nad 0 a najviac 50 m;
+   okrem miestností a výšky nič iné) · časť názvu skriptu (1 – 3 slová po aspoň 4 znaky) → `vyberSkriptu` (sám sa
+   nespustí). Konfigurátory, miestnosti a uloženie ako skript mimo kroku 1 – 4 → `mimoZakazky` (pokojná veta).
+3. **AI** – `nic` v kroku 1 – 4 s právom meniť verziu: v Skladaní dnešný poradca (`/api/ai/prikaz`), v Konfigurátoroch,
+   Výmerach a Ponuke účel `agent` (`/api/ai/agent`); mimo krokov zákazky (Zákazky, detail zákazky, Správa, Účet) AI
+   nerobí nič (iba „nová zákazka <popis>“ → sprievodca).
+4. **Nič** → „Toto zatiaľ neviem.“ + príklady obrazovky (`prikladyObrazovky`); keď AI nebeží, veta z `HLASKY`
+   (účel `agent` ju doplní „Skripty firmy a pravidlá bez AI fungujú ďalej.“). Odoslaná alebo staršia verzia
+   a Čitateľ: zmena sa nevykoná ani nepošle AI – pokojná veta (`vetaZakazane`).
 
 Výsledok v paneli má vždy značku **bez AI** / **AI** (`ai: boolean`).
 
-## 5. Zvyklosti (`lib/agent/zvyklosti.ts`, `lib/agent/prahy.ts`)
+## 5. Zvyklosti (`lib/agent/zvyklosti.ts`)
 
 `rozborZvyklosti(ponuky, k): NavrhZvyklosti[]` – deterministicky (bez AI) nad poslednou odoslanou verziou každej
-zákazky okrem vzorovej. Prahy (`PRAHY`): konfigurátor aspoň v 3 ponukách; skript = položky aspoň v 60 % ponúk
-s konfigurátorom (aspoň 2 položky); zvyčajne aj = A∧B aspoň 3× a aspoň 80 % ponúk s A; prirážka a texty = rovnaká
-hodnota aspoň v 3 ponukách a 60 %, iná než predvolená; opakovaný príkaz = ten istý `kluc` prijatý s AI aspoň 2×
-s krokmi. Odtlačok = `druh:modul:hash(obsah)` (stabilný pri rovnakom obsahu). Zvyčajne aj nevznikne pre dvojicu
-v jednom návrhu skriptu, ani keď ju už pokrýva pravidlo v kóde (`lib/ai/suvislosti.ts`).
+nearchivovanej zákazky okrem vzorovej (`ponukyNaRozborDb`). Prahy (`PRAHY` v tom istom súbore): rozbor beží od
+3 odoslaných ponúk; „ponuka s konfigurátorom“ = konfigurátor zapnutý a s aspoň jednou položkou; rátajú sa iba aktívne
+položky cenníka toho konfigurátora (generované riadky nie); skript = položky aspoň v 3 ponukách a v 60 % ponúk
+s konfigurátorom (aspoň 2 položky); zvyčajne aj = A∧B aspoň 3× a aspoň v 80 % ponúk s A, najviac 12 najsilnejších
+na konfigurátor; prirážka a texty = rovnaká hodnota aspoň v 3 ponukách a 60 %, iná než predvolená (prázdne texty
+nie); opakovaný príkaz = ten istý `kluc` prijatý s AI aspoň 2× s krokmi. Pravidlo množstva (`odvodenePravidlo`):
+aspoň 60 % výskytov naviazaných na tú istú výmeru → výmera × 1, všade rovnaké kladné množstvo → pevné, inak cenník.
+Odtlačok = `druh:modul:hash(kľúč)` – kľúčom sú zoradené id položiek (skript), dvojica A, B (zvyčajne aj), hodnota
+(prirážka), pole a hodnota (texty), `kluc` príkazu. Zvyčajne aj nevznikne pre B, ktoré je v návrhu skriptu alebo
+v 80 % ponúk s konfigurátorom (je tam tak či tak), ani keď dvojicu pokrýva pravidlo v kóde (`lib/ai/suvislosti.ts`).
 
-**Prepočet** (`prepocitajZvyklostiDb`): po odoslaní verzie (mimo transakcie odoslania, chyba sa iba zaloguje)
-a tlačidlom „Prepočítať“ – nové odtlačky pribudnú ako `caka`, čakajúce bez zhody → `neplatny`, prijaté a zamietnuté
-sa nemenia. Prijatie: skript → `agent_skript` (povod `zvyklost`); zvyčajne aj → `agent_pravidlo`; prirážka / texty →
-predvolená hodnota konfigurátora v Správe (doterajšia dátová vrstva s AuditLogom).
+**Prepočet** (`prepocitajZvyklostiDb(tx)`, `lib/data/agent/zvyklosti.ts`, zámok `pg_advisory_xact_lock`): po odoslaní
+verzie (`after()` v `lib/data/verzie.ts` – po odpovedi, mimo transakcie odoslania, chyba sa iba zaloguje) a tlačidlom
+„Prepočítať“ – nové odtlačky pribudnú ako `caka`, čakajúci dostane čerstvý obsah a dôkaz, `neplatny` nájdený znova
+opäť čaká, čakajúci bez zhody → `neplatny`, prijaté a zamietnuté sa nemenia; čas prepočtu dostanú všetky. Prijatie
+(`prijmiNavrhDb`): skript → `agent_skript` (pôvod `zvyklost`, voľný názov, popis „Zo zvyklostí – v 5 zo 6 ponúk.“);
+opakovaný príkaz → skript s názvom z príkazu a príkazom ako frázou; zvyčajne aj → `agent_pravidlo` (aktívne);
+prirážka / texty → predvolená hodnota konfigurátora (`upravNastavenieKonfiguratoraDb`, AuditLog `nastavenie_modulu`).
+`vratRozhodnutieDb` („Vrátiť“): návrh znova čaká, prijatý skript sa zmaže (iba ak ho medzitým nikto neupravil),
+pravidlo sa zmaže, predvolená hodnota sa vráti na `obsah.pred`.
 
-**Zvyčajne aj v Skladaní** (`vyhodnotZvycajne(modul, pravidla, cennik)`): aktívne pravidlo, ktorého A je v module
-a B nie → riadok v Súvislostiach „K ‚A‘ zvyčajne pridávate ‚B‘ (v 5 zo 6 ponúk).“ + „Pridať“ (operácie z cenníka ako
-krok `polozky`, bez AI, jedno Vrátiť).
+**Zvyčajne aj v Skladaní** (`vyhodnotZvycajne(modul, pravidla)`, `lib/agent/zvycajne.ts`): aktívne pravidlo
+konfigurátora, ktorého A je v module a B nie (B musí byť aktívna položka cenníka) → riadok „K ‚A‘ zvyčajne pridávate
+‚B‘ (v 5 zo 6 ponúk).“ + „Pridať“ (`pridanieZvycajne` = krok `polozky` cez `spustiSkript`, bez AI, jedno Vrátiť)
+v časti „Zvyčajne pridávate“ pod Súvislosťami; počet riadkov sa pripočíta k číslu na tlačidle Agent.
 
 ## 6. Rozhrania medzi časťami
 
-**Server actions** (`lib/agent/akcie.ts`, `'use server'`, vstupy Zod, odpoveď `Odpoved<…>` z `lib/data/odpovede`):
+**Server actions** (`'use server'`, vstupy Zod, odpoveď `Odpoved<…>` z `lib/data/odpovede`) – `lib/agent/akcie.ts`:
 
 | Akcia | Kto | Čo |
 |---|---|---|
-| `stavAgenta(obrazovka)` | prihlásený | skripty pre panel (aktívne; Čitateľ prázdne), konfigurátory, počet čakajúcich návrhov (Admin), právo spúšťať |
-| `spustiSkriptAkcia(skriptId, { obrazovka, text })` | Admin, Rozpočtár | nad **uloženým** stavom aktívnej zákazky (klient najprv `cakajNaUlozenie`) → `{ operacie, veta, preskocene, ulohaId }`; klient `obchod.vykonaj` (jedno Vrátiť) |
-| `zapisUlohu(vstup)` / `oznacUlohu(id, vysledok, obsah?)` | prihlásený | zápis úlohy pravidla / AI z prehliadača, prijatie / zamietnutie návrhu |
-| `navrhSkriptuZoZakazky()` / `ulozSkript(vstup)` | Admin, Rozpočtár | „Uložiť zákazku ako skript“, „Uložiť ako skript – nabudúce bez AI“ |
-| `zalozZakazkuSoSkriptom(vstup, skriptId)` | Admin, Rozpočtár | Nová zákazka + skript v jednej transakcii; vráti vetu a inverziu pre „Vrátiť“ |
-| `hladajZakazky(text)` | prihlásený | „otvor …“ – iba v aplikácii (číslo, časť názvu) |
-| `zoznamSkriptov` · `detailSkriptu` · `upravSkript` · `zmazSkript` · `duplikujSkript` | Admin | Správa → Agent → Skripty (nový skript v Správe = `ulozSkript(vstup, 'rucne')`) |
-| `zvyklosti` · `prepocitajZvyklosti` · `prijmiNavrh` · `zamietniNavrh` · `nastavPravidlo` | Admin | Správa → Agent → Zvyklosti |
-| `pravidlaZvycajne(modul)` | Admin, Rozpočtár | aktívne pravidlá konfigurátora pre Skladanie |
-| `statistikaAgenta()` | Admin | „Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.“ |
+| `stavAgenta()` | prihlásený | podklady panela: rola, `spusta`, aktívne skripty s platnými krokmi (najpoužívanejšie prvé; Čitateľ prázdne), počet čakajúcich návrhov (Admin), názvy šablón miestností, číslo naposledy zmenenej zákazky; konfigurátory berie panel z obchodu |
+| `spustiSkriptAkcia(skriptId, { obrazovka, text })` | Admin, Rozpočtár | nad **uloženým** stavom aktívnej zákazky (klient najprv `cakajNaUlozenie`), iba posledná neodoslaná verzia → `{ nazov, operacie, vety, ulohaId }`; klient `obchod.vykonaj` (jedno Vrátiť), keď dávku nepoužije, `oznacUlohu(id, 'chyba')` |
+| `zapisUlohu(vstup)` / `oznacUlohu(id, vysledok, { kroky }?)` | prihlásený | zápis úlohy pravidla / AI z prehliadača; `prijaty` / `zamietnuty` / `chyba` / `hotovo` iba vlastnej úlohy, kroky prijatého návrhu sa zlúčia do `obsah` |
+| `navrhSkriptuZoZakazky()` | Admin, Rozpočtár | prehľad „Uložiť zákazku ako skript“ `{ navrh, nazov }` (voľný názov podľa zákazky), nič neukladá |
+| `ulozSkript(vstup, povod)` | `zakazka`, `ai`: Admin, Rozpočtár; `rucne`: Admin | nový skript („Uložiť zákazku ako skript“, „Uložiť ako skript – nabudúce bez AI“, Nový skript v Správe) |
+| `zalozZakazkuSoSkriptom(vstup, skriptId)` | Admin, Rozpočtár | prázdna zákazka + skript v jednej transakcii, zákazka sa aktivuje → `{ zakazkaId, verziaId, nazovSkriptu, vety, inverzne }` (inverzia pre „Vrátiť“) |
+| `hladajZakazky(text)` | prihlásený | „otvor …“ – iba v aplikácii: číslo (aj jeho koniec), inak všetky slová názvu; nearchivované aj vzorová, najviac 6, naposledy zmenené prvé |
+| `pravidlaZvycajne(modul)` | prihlásený | aktívne pravidlá konfigurátora pre Skladanie (Čitateľ ich vidí bez „Pridať“) |
+| `zoznamSkriptov` · `detailSkriptu` · `upravSkript(id, zmeny, verzia?)` · `zmazSkript(id, verzia?)` · `duplikujSkript` | Admin | Správa → Agent → Skripty (nový skript = `ulozSkript(vstup, 'rucne')`) |
+
+`lib/agent/akcie-zvyklosti.ts` (iba Admin):
+
+| Akcia | Čo |
+|---|---|
+| `zvyklosti()` · `prepocitajZvyklosti()` · `prijmiNavrh(id, upraveny?)` · `zamietniNavrh(id)` · `vratRozhodnutie(id)` · `nastavPravidlo(id, aktivne, verzia?)` · `pocetNavrhovZvyklosti()` | Správa → Agent → Zvyklosti (`upraveny` = skript z editora pri „Upraviť a prijať“) |
+| `podkladyEditoraSkriptov(kroky[][])` · `navrhNaUpravu(id)` | editor skriptu (konfigurátory s rýchlymi štartmi a dlaždicami, bežné výmery, položky krokov) a predvyplnený koncept „Upraviť a prijať“ |
+| `statistikaAgenta()` | `{ bezAi, sAi, skripty, pravidla }` tohto mesiaca → „Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.“ |
 
 **Panel** (`components/agent`): `AgentProvider` v ráme (`app/(rozpocet)/layout.tsx`) – jeden stav panela pre celú
-aplikáciu; tlačidlo **Agent** v `NastrojeRamu` na každej obrazovke rámu. Obrazovka sa prihlási
-`useAgentObrazovky({ pocet?, prikaz?, casti? })`: `prikaz` = obsluha AI na tejto obrazovke (Skladanie: dnešný poradca),
-`casti` sa vykreslia **portálom** do slotu panela (zachovajú kontext obrazovky – napr. `AsistentProvider`). Stavba
-panela je všade rovnaká: pole „Čo mám spraviť?“ + Spustiť a výsledok · Skripty (čipy, ≤ 6 + „Všetky skripty“) ·
-časti obrazovky · tichý riadok „Skripty a kontroly bežia bez AI. AI sa použije iba pri voľnom príkaze.“
+aplikáciu; tlačidlo **Agent** v `NastrojeRamu` (`components/ram/RiadokRamu.tsx`) na každej obrazovke rámu. Obrazovka
+sa prihlási `useAgentObrazovky({ pocet?, prikazAi?, ukazka?, poznamkaAi?, porovnanie?, casti? })`: `prikazAi` = obsluha
+AI obrazovky (Skladanie: dnešný poradca, `AsistentModulu`), `ukazka` = ukážkový príkaz konfigurátora, `poznamkaAi` =
+veta, keď AI nebeží, `porovnanie` = dve posledné verzie (Ponuka – zhrnutie zmien); `casti` sa vykreslia **portálom**
+do slotu panela (zachovajú kontext obrazovky – `AsistentProvider`) a pri zatvorenom paneli ostanú pripojené
+v skrytom držiaku. Stavba panela je všade rovnaká: pole „Čo mám spraviť?“ + Spustiť a výsledok · Skripty (čipy,
+≤ 6, „Uložiť zákazku ako skript“ v kroku 1 – 4, „Všetky skripty“ pre Admina) · časti obrazovky (Skladanie portálom;
+Ponuka „Texty pre klienta“; Zákazky a Správa pre Admina „Návrhy zo zvyklostí (n)“) · tichý riadok „Skripty a kontroly
+bežia bez AI. AI sa použije iba pri voľnom príkaze.“
 
 **Menu Správy:** položka „AI“ → **„Agent“** (`/sprava/agent`, záložky Skripty · Zvyklosti · AI a kredit,
-`?zalozka=skripty|zvyklosti|ai`); `/sprava/ai` presmeruje na `/sprava/agent?zalozka=ai`.
+`?zalozka=skripty|zvyklosti|ai`, bez parametra Skripty); `/sprava/ai` a `/nastavenia/ai` presmerujú (trvalo) na
+`/sprava/agent?zalozka=ai`. Detail skriptu `/sprava/agent/<id>`, nový skript `/sprava/agent/novy`, „Upraviť a prijať“
+`/sprava/agent/novy?navrh=<id>`, tichá hláška po návrate `?hlaska=`.
 
 ## 7. Kto čo vlastní (fáza B)
 
 | Územie | Súbory |
 |---|---|
 | vedúci (základ, zákazka) | `lib/agent/*` (jadro), `lib/data/agent/*`, `lib/agent/akcie.ts`, migrácia, Uložiť zákazku ako skript, Nová zákazka skriptom, zvyčajne aj v Skladaní |
-| panel a rám | `components/agent/*`, `components/ram/*`, `components/asistent/*` (premenovanie, napojenie), Ponuka – texty v paneli, `app/(rozpocet)/layout.tsx`, `e2e/k10-agent-panel*.spec.ts` |
-| Správa → Agent | `components/sprava/agent/*`, `app/(rozpocet)/sprava/agent/*`, `lib/pohlady/sprava.ts`, `components/nastavenia/NastaveniaAi.tsx`, `e2e/k10-agent-sprava*.spec.ts` |
-| AI mimo konfigurátora | `app/api/ai/agent/route.ts`, `lib/ai/agent.ts`, `lib/ai/konfiguracia.ts` (iba nový účel), `lib/ai/mock.ts`, `lib/ai/evaluacie/pripady.ts`, `e2e/k10-agent-ai.spec.ts` |
+| panel a rám | `components/agent/*`, `components/ram/*`, `components/asistent/*` (premenovanie, napojenie), Ponuka – texty v paneli, `app/(rozpocet)/layout.tsx`, `e2e/k10-agent-panel.spec.ts` |
+| Správa → Agent | `components/sprava/agent/*`, `app/(rozpocet)/sprava/agent/*`, `lib/agent/akcie-zvyklosti.ts`, `lib/data/agent/zvyklosti.ts`, `lib/pohlady/sprava.ts`, `components/nastavenia/NastaveniaAi.tsx`, `e2e/k10-agent-sprava.spec.ts` |
+| AI mimo konfigurátora | `app/api/ai/agent/route.ts`, `lib/ai/agent.ts`, `lib/ai/konfiguracia.ts` (iba nový účel), `lib/ai/mock.ts`, `e2e/ai-mock.json`, `lib/ai/evaluacie/pripady.ts`, `lib/ai/agent.db.test.ts` (samostatný `e2e/k10-agent-ai.spec.ts` nevznikol) |
 
 ## 8. Súkromie a kredit
 
 Nový účel `agent` = `BEH.poradca` (low, 8 000 tokenov, 6 krokov); modely ani parametre volania sa nemenia.
-Kontext pre model iba cez `lib/ai/kontext.ts` (maskovanie, bez klienta a názvu zákazky). Text príkazu sa ukladá iba
-do `agent_uloha` v databáze aplikácie.
+Kontext pre model iba cez `lib/ai/kontext.ts` (`textKontextu` – maskovanie, bez klienta a názvu zákazky), príkaz
+v značke `<prikaz>`. Nástroje: dnešné okrem `navrhni_cenu` a `skontroluj_modul` (ceny rieši Skladanie) + nový
+`navrhni_miestnosti` (miestnosti so zosúladením dynamických konfigurátorov); výsledok je jeden návrh za celú zákazku
+(`modul = null`, riadky predaj zákazky, zisk, zapnuté konfigurátory, miestnosti). `POST /api/ai/agent` vyžaduje právo
+upravovať a neuzamknutú verziu. Text príkazu sa ukladá iba do `agent_uloha` v databáze aplikácie.
 
 ## 9. Stav po stavbe a odchýlky
 
-(doplní sa na konci kola)
+### 9.1 Postavené podľa návrhu
+
+Dátový model a migrácia 0016 (iba nové tabuľky) · kroky skriptu so Zod schémou · spustenie skriptu ako jedna dávka
+s jedným „Vrátiť“, ktorá nič nemaže ani neprepisuje a povie, čo preskočila · poradie skript firmy → pravidlo bez
+AI → AI so značkou bez AI / AI pri každom výsledku · jeden panel Agent s rovnakou stavbou na každej obrazovke rámu
+(tlačidlo v prvom riadku obsahu, počet iba v Skladaní, od 768 px nemodálny pri pravom okraji, pod 768 px cez celé
+okno) · „Uložiť zákazku ako skript“ s prehľadom krokov · Nová zákazka „Začať skriptom“ v jednej transakcii ·
+„Uložiť ako skript – nabudúce bez AI“ pod prijatým návrhom AI · rozbor zvyklostí s piatimi druhmi návrhov
+a stabilným odtlačkom · „zvyčajne aj“ v Skladaní · prepočet po odoslaní mimo transakcie · zápis každej úlohy
+a štatistika mesiaca · Správa → Agent so záložkami Skripty · Zvyklosti · AI a kredit, presmerovania starých adries,
+História zmien · účel `agent` s nastavením poradcu · premenovanie „Asistent“ → „Agent“ v celom rozhraní (kód
+`components/asistent` a `lib/asistent` ostal; starý `AssistantPanel` a príkazový riadok `CommandLine` sú zmazané).
+
+### 9.2 Odchýlky a doplnky pri stavbe
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| príkaz – nejasný konfigurátor | časť, ktorá sedí rovnako silno na viac konfigurátorov („elektro“ = Elektroinštalácia aj Elektrospotrebiče, „stavbu“ = Stavba – práca aj materiál), sa nehádá: jasné časti sa vykonajú a veta povie „Pri „elektro“ neviem, ktorý myslíte: … – napíšte celý názov.“; keď je nejasná jediná časť, čipy „Ktorý konfigurátor myslíte pri „elektro“?“ (klik = „zapni <celý názov>“) | zadanie: nič nehádať a nič nepredznačiť |
+| príkaz – sila zhody | z viacerých kandidátov vyhrá rovnaké slovo pred inou koncovkou a zhoda s prvým slovom názvu („batérie“ = Batérie / sanita …, nie Drez, batéria …) | „batérie“ sedí začiatkom slova aj na Drez, batéria … |
+| príkaz – časť názvu skriptu | 1 – 3 slová z názvu alebo frázy ponúknu skript na výber čipom, ani jediný kandidát sa nespustí sám | neúplný názov nie je istý úmysel – skript mení zákazku |
+| príkaz – fráza so slovesom | úvodné „spusti / použi / urob / sprav / daj“ sa vynechá aj z frázy, takže fráza uložená z príkazu „daj svietidlám obvyklú prirážku“ sa zhoduje sama so sebou | ten istý príkaz druhýkrát musí bežať bez AI (inak by sa porovnával text bez slovesa s frázou so slovesom) |
+| príkaz – poradie pravidiel | texty Ponuky a prechody idú pred „otvor …“ („otvor ponuku“ je prechod, nie hľadanie zákazky); navyše „nájdi zákazku …“; 6 a viac slov po „nová zákazka“ = popis pre sprievodcu | „otvor ponuku“, „otvor cenník“ sú prechody (§4 návrhu mal „otvor“ pred nimi) |
+| príkaz – kde beží AI | AI iba v kroku 1 – 4 aktívnej zákazky; detail zákazky (`/zakazky/<id>`) nie je „v zákazke“ – bez AI, bez spúšťania skriptov a bez konfigurátorov z príkazu | panel pracuje so zákazkou iba v krokoch 1 – 4 (`jeObrazovkaZakazky`); návrh hovoril „inde v zákazke“ |
+| príkaz – bez práva | odoslaná / staršia verzia a Čitateľ: príkaz, ktorý by menil zákazku, sa nevykoná ani nepošle AI; pod poľom pokojná veta (`vetaBezPrava`); prechody, hľadanie a texty fungujú | AI by aj tak nič nezmenila |
+| panel – príklady | pod prázdnym poľom iba pravidlá obrazovky (najviac 3; v Ponuke bez textov pre klienta, s „zapni podlahy“); skripty sú hneď pod nimi ako čipy časti Skripty; bez príkladov riadok „Napríklad“ nie je; zástupný text môže pomenovať skript | skripty a texty pre klienta sú hneď pod poľom ako čipy – príklady ich neopakujú (návrh dával najprv skripty) |
+| panel – „otvor <číslo>“ | príklad má číslo naposledy zmenenej zákazky firmy (bez zákazky sa vynechá); „otvor“ nájde aj vzorovú zákazku | zadanie: príklady podľa toho, čo firma naozaj má |
+| panel – po prechode | Nová zákazka, sprievodca a čip skriptu na Zákazkách panel zavrú (dialóg je modálny, hláška s „Vrátiť“ na kroku 1 nesmie byť zakrytá); po prechode („Otváram: Cenník.“) sa veta aj príkaz na novej obrazovke zahodia; na mobile sa panel pri prechode zavrie | veta patrila predošlej obrazovke |
+| panel – skripty podľa obrazovky | v kroku 1 – 4 čip skript spustí; na Zákazkách otvorí Novú zákazku s vybraným skriptom (`/zakazky?nova=1&skript=<id>`); v Správe, na Účte a na detaile zákazky je namiesto čipov veta a „Všetky skripty“ (iba Admin), Rozpočtár tam časť Skripty nemá; čipy sú všetky aktívne skripty (najpoužívanejšie prvé, najviac 6), nefiltrujú sa podľa obrazovky | skript pracuje iba v otvorenej alebo novej zákazke |
+| panel – zvyčajne aj | samostatná časť „Zvyčajne pridávate“ pod Súvislosťami (návrh: riadok v Súvislostiach) | — |
+| výsledok skriptu | hlavná veta zlučuje položky a práce; bez nových položiek je hlavnou vetou prvá zmena (prirážka, texty, čakajúca výmera, zapnuté) so zmenou sumy; hláška Novej zákazky na kroku 1 vynechá „Zapnuté: …“ (výber je vidieť) | „Hotovo, +15,06 €.“ nepovedalo, čo sa zmenilo |
+| Uložiť ako skript z návrhu AI | vie vyjadriť: zapnutie konfigurátorov, nové položky z cenníka, prirážku (ako pevné percento z návrhu – skript neprepočíta cieľ predaja), texty konfigurátora; nevie: vypnutie konfigurátora, položky mimo cenníka, zmeny cien a existujúcich položiek, výmery, miestnosti, voľby dynamického konfigurátora – tlačidlo sa vtedy neukáže; cieľový príkaz bez AI tlačidlo nemá; fráza = celý príkaz | skript je konečná množina krokov (§3) |
+| Nová zákazka | „Začať skriptom (nepovinné)“ iba pri prázdnej zákazke (nie Zo vzoru, Z Excelu ani pri sprievodcovi); predvyplnenie z panela adresou (`&nazov=`, `&skript=`); keď skript nič nepridal, „Vrátiť“ nie je | skript sa použije na prázdnu zákazku v tej istej transakcii ako jej založenie |
+| Uložiť zákazku ako skript | skript nemá frázy (spustí ho názov); veta o nezahrnutých povie aj vlastné voľby a opakované položky; zákazka bez obsahu = veta a „Zavrieť“; aspoň jeden krok musí ostať | čo sa nedostane, musí byť povedané |
+| zvyklosti – zdroj | bez archivovaných zákaziek (zadanie: okrem vzorovej) | — |
+| zvyklosti – zvyčajne aj | nevznikne pre B, ktoré je v ponukách tak či tak (v návrhu skriptu alebo v 80 % ponúk s konfigurátorom); najviac 12 na konfigurátor | položku, ktorá v ponukách je tak či tak, netreba pripomínať |
+| zvyklosti – odtlačok | z kľúča, nie z celého obsahu: zamietnutý skript s tými istými položkami sa nevráti ani pri inom odvodenom množstve | „zamietnutý sa už nevráti“ |
+| zvyklosti – Vrátiť | po Prijať aj Zamietnuť je „Vrátiť“ (návrh ho nemal); prijatý skript, ktorý medzitým niekto upravil, sa nevráti („… ste medzitým upravili – ak ho nechcete, zmažte ho v Skriptoch.“); neplatný návrh nájdený znova opäť čaká | zásada „namiesto potvrdenia Vrátiť“ |
+| Správa → Skripty | kópia „… (kópia)“ bez spúšťacích fráz (rovnaké kroky, aktivita a pôvod); zmazanie s jedným potvrdením (nevratné), ostatné zmeny platia hneď s „Vrátiť“; jediný krok uloženého skriptu sa nedá odstrániť; krok „Rýchly štart“ sa ponúkne, iba keď ho niektorý konfigurátor má; vložené výskyty (skript zo zákazky) sa v editore neupravujú – ostanú, alebo ich nahradí rýchly štart definície | dve rovnaké frázy by z príkazu urobili výber (komentár kódu hovorí opak – §9.3); výskyty bez miestností nemajú v Správe editor |
+| štatistika | nerozpoznané príkazy bez AI sa nerátajú; úloha s AI je jeden riadok (návrh → prijatý / zamietnutý); „Pridať“ pri zvyčajne aj a Nová zákazka so skriptom sa rátajú bez AI | počty majú hovoriť o kredite |
+| AI | pri nedostupnej AI veta z `HLASKY` + „Skripty firmy a pravidlá bez AI fungujú ďalej.“; nástroje bez `navrhni_cenu` a `skontroluj_modul` | ceny a kontrola sú v Skladaní |
+| premenovanie | rozhranie hovorí „Agent“ (tlačidlo, panel, hlášky AI, „AI pre túto zákazku“, nápovedy, „nález agenta“ pri záložke, obrazovka Správy); položku palety „Agent“ nájde aj slovo „asistent“ | zadanie: kód premenovať netreba |
+
+### 9.3 Známe nedostatky (zistené pri písaní dokumentácie, neopravené)
+
+- Detail zákazky: príklady „ponuka“ a „výmery“ (a prechody na kroky zákazky) skončia „Toto zatiaľ neviem.“ –
+  `cielePrechodov` tam dostane `null`, lebo obrazovka `zakazka` nie je krok 1 – 4.
+- Čitateľ na Zákazkách dostane príklad „nová zákazka Byt Nováková“, ktorý mu panel odmietne („Novú zákazku zakladá
+  administrátor a rozpočtár.“).
+- Rozpočtár s viac než 6 skriptmi nemá v paneli „Všetky skripty“ (Správa → Agent je iba pre Admina); ostatné spustí
+  názvom, v Novej zákazke vidí všetky.
+- Komentár `duplikujSkriptDb` tvrdí, že kópia má rovnaké frázy – kód frázy nekopíruje (správanie opisuje §9.2).
+- Návrh AI agenta mimo Skladania (`/api/ai/agent` → Prijať → Uložiť ako skript) nemá E2E: scenár „priprav kúpeľňu“
+  v `e2e/ai-mock.json` žiadny spec nepoužíva; pokrýva ho `lib/ai/agent.db.test.ts`.
+
+### 9.4 Čo kolo nerieši
+
+- AI nad voľbami dynamického konfigurátora (dlaždice a voľby z voľného textu) – návrh AI s voľbami sa ani nedá uložiť
+  ako skript.
+- Hromadné úpravy cenníka príkazom (zmena cien, presuny položiek).
+- Lacnejší model pre jednoduché úlohy – modely ani parametre volania sa nemenili.
+- Mazanie zákazky príkazom – nevratné, agent to nerobí; skript ani pravidlo nič nemažú.
