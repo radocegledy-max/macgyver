@@ -549,7 +549,7 @@ Návrh, poradie príkazu a odchýlky: `docs/AGENT.md` (§2 dáta, §3 kroky, §6
 | `navrhSkriptuZoZakazky()` | `{ navrh: { kroky, nezahrnute }, nazov }` | A, R | prehľad „Uložiť zákazku ako skript“ nad aktívnou zákazkou, nič neukladá |
 | `ulozSkript(vstup, povod)` | `{ skript: { id, nazov } }` | `rucne`: A; `zakazka`, `ai`: A, R | `VstupSkriptu` = `{ nazov, popis?, frazy?, kroky }`; rovnaký názov → `neplatne` s `pole: 'nazov'` |
 | `zalozZakazkuSoSkriptom(vstup, skriptId)` | `{ zakazkaId, verziaId, nazovSkriptu, vety, inverzne }` | A, R | `VstupNovejZakazky` ako `zalozZakazku`; prázdna zákazka a dávka skriptu (zdroj `rucne`) v jednej transakcii, zákazka sa aktivuje; chyba skriptu zruší aj založenie; `inverzne` → „Vrátiť“ na kroku 1 (`odlozVratenie`) |
-| `hladajZakazky(text)` | `{ zakazky: { id, cislo, nazov }[] }` | A, R, Č | „otvor …“: číslo (aj jeho koniec), inak všetky slová názvu; nearchivované aj vzorová, najviac 6 |
+| `hladajZakazky(text)` | `{ zakazky: { id, cislo, nazov }[] }` | A, R, Č | „otvor …“: celé číslo má prednosť, potom jeho koniec, inak všetky slová názvu; nearchivované aj vzorová, najviac 6 |
 | `pravidlaZvycajne(modulKod)` | `{ pravidla: PravidloZvycajne[] }` | A, R, Č | aktívne pravidlá konfigurátora s názvami položiek (B aktívna v cenníku) |
 | `zoznamSkriptov()` · `detailSkriptu(id)` | `{ skripty: Skript[] }` · `{ skript }` | A | `Skript` = `{ id, nazov, popis, frazy, kroky \| null, aktivny, povod, pouzity, naposledy, verziaRiadku, zmenene }` (`kroky: null` = neplatný dokument) |
 | `upravSkript(id, zmeny, ocakavanaVerzia?)` | `{ skript }` | A | `zmeny` = podmnožina `nazov`, `popis`, `frazy`, `kroky`, `aktivny`; súbežná zmena → `konflikt` |

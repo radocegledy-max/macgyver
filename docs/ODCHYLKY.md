@@ -19,8 +19,8 @@ a na výklad: „agenta daj všade kam treba“. Návrh stavby, rozhrania a stav
   kroky 1 – 4, Správa, Účet; pod 768 px iba ikona), číslo iba v Skladaní (upozornenia, súvislosti, návrhy cien,
   „zvyčajne pridávate“). Jeden panel s rovnakou stavbou: pole „Čo mám spraviť?“ + Spustiť a pod ním výsledok so
   značkou **bez AI** / **AI**; pod prázdnym poľom príklady obrazovky (klik spustí); **Skripty** – čipy aktívnych
-  skriptov (najviac 6, najpoužívanejšie prvé), v kroku 1 – 4 aj „Uložiť zákazku ako skript“, pre Admina „Všetky
-  skripty“; časti obrazovky – Skladanie Návrhy cien, Súvislosti, Zvyčajne pridávate, Upozornenia; Ponuka „Texty pre
+  skriptov (naraz 6, najpoužívanejšie prvé – ostatné rozbalí „Ďalšie skripty (n)“), v kroku 1 – 4 aj „Uložiť zákazku
+  ako skript“, pre Admina „Spravovať skripty“; časti obrazovky – Skladanie Návrhy cien, Súvislosti, Zvyčajne pridávate, Upozornenia; Ponuka „Texty pre
   klienta“ (Text ponuky, E-mail klientovi, pri dvoch verziách Zhrnutie zmien); Zákazky a Správa pre Admina „Návrhy
   zo zvyklostí (n)“; tichý riadok „Skripty a kontroly bežia bez AI. AI sa použije iba pri voľnom príkaze.“ Od 768 px
   pri pravom okraji a nemodálny, pod 768 px cez celé okno; Esc zavrie a vráti focus na tlačidlo; akcia „Agent“
@@ -75,7 +75,7 @@ a na výklad: „agenta daj všade kam treba“. Návrh stavby, rozhrania a stav
 | časť názvu skriptu | 1 – 3 slová z názvu ponúknu skript na výber, sám sa nespustí ani jediný | neúplný názov nie je istý úmysel |
 | kde beží AI | iba v kroku 1 – 4 aktívnej zákazky; detail zákazky, Zákazky, Správa a Účet bez AI (okrem „nová zákazka <popis>“ → sprievodca) | panel pracuje so zákazkou iba v krokoch |
 | odoslaná / staršia verzia, Čitateľ | príkaz, ktorý by menil zákazku, sa nevykoná ani nepošle AI; pod poľom pokojná veta | AI by aj tak nič nezmenila |
-| čip skriptu na Zákazkách | otvorí Novú zákazku so skriptom vybraným; v Správe a na Účte je namiesto čipov veta a „Všetky skripty“ (Admin) | skript pracuje iba v otvorenej alebo novej zákazke |
+| čip skriptu na Zákazkách | otvorí Novú zákazku so skriptom vybraným; v Správe a na Účte je namiesto čipov veta a „Spravovať skripty“ (Admin) | skript pracuje iba v otvorenej alebo novej zákazke |
 | po založení zákazky z panela | panel sa zavrie; veta „Otváram …“ sa na novej obrazovke zahodí | modálny dialóg a hláška s „Vrátiť“ na kroku 1 nesmú byť zakryté |
 | Uložiť ako skript z návrhu AI | iba keď sa návrh dá vyjadriť krokmi: zapnutie konfigurátorov, nové položky z cenníka, prirážka (pevné percento), texty; pri cenách, výmerách, miestnostiach, vypnutí konfigurátora či položkách mimo cenníka tlačidlo nie je | skript je konečná množina krokov |
 | Začať skriptom | iba pri prázdnej zákazke (nie Zo vzoru, Z Excelu, sprievodca) | skript sa použije v tej istej transakcii ako založenie prázdnej zákazky |
@@ -105,6 +105,14 @@ mobil-390 165 / 132 / 0 (preskočené = testy viazané na inú šírku); axe (WC
 na Zákazkách, v kroku 1, Výmerach, Skladaní a Ponuke, Uložiť zákazku ako skript, Nová zákazka so „Začať skriptom“,
 Správa → Agent (Skripty, detail skriptu, Zvyklosti s návrhmi, AI a kredit), Firmy a ponuka, Ponuka neplatiteľa pri
 1 440 a 390 px, svetlý aj tmavý režim: 52 behov bez porušenia a bez vodorovného pretečenia.
+
+**Generálka nad kópiou ostrých dát (25. 11. 2026, po záverečnom builde):** migrácie 0014 – 0016 nad čerstvou kópiou
+prešli, čísla zákaziek ostali rovnaké, doterajšia firma je platiteľ DPH bez predpony; vzorová zákazka má ako
+platiteľ rovnaké súčty ako predtým a po prepnutí na firmu neplatiteľa jednu sumu „Spolu“, vetu „Dodávateľ nie je
+platiteľ DPH.“ a číslo s predponou (obrazovka aj PDF), po návrate pôvodné číslo. Našla jednu chybu: „otvor 2026-001“
+sa pýtal, ktorú zákazku, lebo číslo je aj koncom „DD-2026-001“ druhej firmy – opravené (celé číslo má prednosť,
+`zhodyZakaziek` s testom, commit bd8029f); po oprave nový build, Vitest agenta a E2E `k10-agent-*` pri desk-1440
+(21 testov) prešli.
 
 ## Kolo k10 – firmy: platiteľ DPH, vlastné číslovanie každej firmy, nová firma prázdna (25. 11. 2026)
 

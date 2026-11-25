@@ -135,7 +135,7 @@ názov, zapnutý), názvy šablón miestností zo Správy a ciele prechodov pod�
    Výmerach a Ponuke účel `agent` (`/api/ai/agent`); mimo krokov zákazky (Zákazky, detail zákazky, Správa, Účet) AI
    nerobí nič (iba „nová zákazka <popis>“ → sprievodca).
 4. **Nič** → „Toto zatiaľ neviem.“ + príklady obrazovky (`prikladyObrazovky`); keď AI nebeží, veta z `HLASKY`
-   (účel `agent` ju doplní „Skripty firmy a pravidlá bez AI fungujú ďalej.“). Odoslaná alebo staršia verzia
+   (účel `agent` v nej povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ – `bezAiAgenta`). Odoslaná alebo staršia verzia
    a Čitateľ: zmena sa nevykoná ani nepošle AI – pokojná veta (`vetaZakazane`).
 
 Výsledok v paneli má vždy značku **bez AI** / **AI** (`ai: boolean`).
@@ -181,7 +181,7 @@ v časti „Zvyčajne pridávate“ pod Súvislosťami; počet riadkov sa pripo�
 | `navrhSkriptuZoZakazky()` | Admin, Rozpočtár | prehľad „Uložiť zákazku ako skript“ `{ navrh, nazov }` (voľný názov podľa zákazky), nič neukladá |
 | `ulozSkript(vstup, povod)` | `zakazka`, `ai`: Admin, Rozpočtár; `rucne`: Admin | nový skript („Uložiť zákazku ako skript“, „Uložiť ako skript – nabudúce bez AI“, Nový skript v Správe) |
 | `zalozZakazkuSoSkriptom(vstup, skriptId)` | Admin, Rozpočtár | prázdna zákazka + skript v jednej transakcii, zákazka sa aktivuje → `{ zakazkaId, verziaId, nazovSkriptu, vety, inverzne }` (inverzia pre „Vrátiť“) |
-| `hladajZakazky(text)` | prihlásený | „otvor …“ – iba v aplikácii: číslo (aj jeho koniec), inak všetky slová názvu; nearchivované aj vzorová, najviac 6, naposledy zmenené prvé |
+| `hladajZakazky(text)` | prihlásený | „otvor …“ – iba v aplikácii (`zhodyZakaziek` v `lib/agent/slova.ts`): celé číslo má prednosť (firmy číslujú každá zvlášť – „2026-001“ je aj koncom „DD-2026-001“), potom koniec čísla, inak všetky slová názvu; nearchivované aj vzorová, najviac 6, naposledy zmenené prvé |
 | `pravidlaZvycajne(modul)` | prihlásený | aktívne pravidlá konfigurátora pre Skladanie (Čitateľ ich vidí bez „Pridať“) |
 | `zoznamSkriptov` · `detailSkriptu` · `upravSkript(id, zmeny, verzia?)` · `zmazSkript(id, verzia?)` · `duplikujSkript` | Admin | Správa → Agent → Skripty (nový skript = `ulozSkript(vstup, 'rucne')`) |
 
@@ -200,7 +200,7 @@ AI obrazovky (Skladanie: dnešný poradca, `AsistentModulu`), `ukazka` = ukážk
 veta, keď AI nebeží, `porovnanie` = dve posledné verzie (Ponuka – zhrnutie zmien); `casti` sa vykreslia **portálom**
 do slotu panela (zachovajú kontext obrazovky – `AsistentProvider`) a pri zatvorenom paneli ostanú pripojené
 v skrytom držiaku. Stavba panela je všade rovnaká: pole „Čo mám spraviť?“ + Spustiť a výsledok · Skripty (čipy,
-≤ 6, „Uložiť zákazku ako skript“ v kroku 1 – 4, „Všetky skripty“ pre Admina) · časti obrazovky (Skladanie portálom;
+≤ 6, „Uložiť zákazku ako skript“ v kroku 1 – 4, „Ďalšie skripty (n)“ nad šesť, „Spravovať skripty“ pre Admina) · časti obrazovky (Skladanie portálom;
 Ponuka „Texty pre klienta“; Zákazky a Správa pre Admina „Návrhy zo zvyklostí (n)“) · tichý riadok „Skripty a kontroly
 bežia bez AI. AI sa použije iba pri voľnom príkaze.“
 
@@ -216,7 +216,7 @@ bežia bez AI. AI sa použije iba pri voľnom príkaze.“
 | vedúci (základ, zákazka) | `lib/agent/*` (jadro), `lib/data/agent/*`, `lib/agent/akcie.ts`, migrácia, Uložiť zákazku ako skript, Nová zákazka skriptom, zvyčajne aj v Skladaní |
 | panel a rám | `components/agent/*`, `components/ram/*`, `components/asistent/*` (premenovanie, napojenie), Ponuka – texty v paneli, `app/(rozpocet)/layout.tsx`, `e2e/k10-agent-panel.spec.ts` |
 | Správa → Agent | `components/sprava/agent/*`, `app/(rozpocet)/sprava/agent/*`, `lib/agent/akcie-zvyklosti.ts`, `lib/data/agent/zvyklosti.ts`, `lib/pohlady/sprava.ts`, `components/nastavenia/NastaveniaAi.tsx`, `e2e/k10-agent-sprava.spec.ts` |
-| AI mimo konfigurátora | `app/api/ai/agent/route.ts`, `lib/ai/agent.ts`, `lib/ai/konfiguracia.ts` (iba nový účel), `lib/ai/mock.ts`, `e2e/ai-mock.json`, `lib/ai/evaluacie/pripady.ts`, `lib/ai/agent.db.test.ts` (samostatný `e2e/k10-agent-ai.spec.ts` nevznikol) |
+| AI mimo konfigurátora | `app/api/ai/agent/route.ts`, `lib/ai/agent.ts`, `lib/ai/konfiguracia.ts` (iba nový účel), `lib/ai/mock.ts`, `e2e/ai-mock.json`, `lib/ai/evaluacie/pripady.ts`, `lib/ai/agent.db.test.ts`, `e2e/k10-agent-ai.spec.ts` |
 
 ## 8. Súkromie a kredit
 
@@ -256,7 +256,7 @@ História zmien · účel `agent` s nastavením poradcu · premenovanie „Asist
 | panel – príklady | pod prázdnym poľom iba pravidlá obrazovky (najviac 3; v Ponuke bez textov pre klienta, s „zapni podlahy“); skripty sú hneď pod nimi ako čipy časti Skripty; bez príkladov riadok „Napríklad“ nie je; zástupný text môže pomenovať skript | skripty a texty pre klienta sú hneď pod poľom ako čipy – príklady ich neopakujú (návrh dával najprv skripty) |
 | panel – „otvor <číslo>“ | príklad má číslo naposledy zmenenej zákazky firmy (bez zákazky sa vynechá); „otvor“ nájde aj vzorovú zákazku | zadanie: príklady podľa toho, čo firma naozaj má |
 | panel – po prechode | Nová zákazka, sprievodca a čip skriptu na Zákazkách panel zavrú (dialóg je modálny, hláška s „Vrátiť“ na kroku 1 nesmie byť zakrytá); po prechode („Otváram: Cenník.“) sa veta aj príkaz na novej obrazovke zahodia; na mobile sa panel pri prechode zavrie | veta patrila predošlej obrazovke |
-| panel – skripty podľa obrazovky | v kroku 1 – 4 čip skript spustí; na Zákazkách otvorí Novú zákazku s vybraným skriptom (`/zakazky?nova=1&skript=<id>`); v Správe, na Účte a na detaile zákazky je namiesto čipov veta a „Všetky skripty“ (iba Admin), Rozpočtár tam časť Skripty nemá; čipy sú všetky aktívne skripty (najpoužívanejšie prvé, najviac 6), nefiltrujú sa podľa obrazovky | skript pracuje iba v otvorenej alebo novej zákazke |
+| panel – skripty podľa obrazovky | v kroku 1 – 4 čip skript spustí; na Zákazkách otvorí Novú zákazku s vybraným skriptom (`/zakazky?nova=1&skript=<id>`); v Správe, na Účte a na detaile zákazky je namiesto čipov veta a „Spravovať skripty“ (iba Admin), Rozpočtár tam časť Skripty nemá; čipy sú všetky aktívne skripty (najpoužívanejšie prvé, naraz 6 – ostatné rozbalí „Ďalšie skripty (n)“), nefiltrujú sa podľa obrazovky | skript pracuje iba v otvorenej alebo novej zákazke |
 | panel – zvyčajne aj | samostatná časť „Zvyčajne pridávate“ pod Súvislosťami (návrh: riadok v Súvislostiach) | — |
 | výsledok skriptu | hlavná veta zlučuje položky a práce; bez nových položiek je hlavnou vetou prvá zmena (prirážka, texty, čakajúca výmera, zapnuté) so zmenou sumy; hláška Novej zákazky na kroku 1 vynechá „Zapnuté: …“ (výber je vidieť) | „Hotovo, +15,06 €.“ nepovedalo, čo sa zmenilo |
 | Uložiť ako skript z návrhu AI | vie vyjadriť: zapnutie konfigurátorov, nové položky z cenníka, prirážku (ako pevné percento z návrhu – skript neprepočíta cieľ predaja), texty konfigurátora; nevie: vypnutie konfigurátora, položky mimo cenníka, zmeny cien a existujúcich položiek, výmery, miestnosti, voľby dynamického konfigurátora – tlačidlo sa vtedy neukáže; cieľový príkaz bez AI tlačidlo nemá; fráza = celý príkaz | skript je konečná množina krokov (§3) |
@@ -266,9 +266,9 @@ História zmien · účel `agent` s nastavením poradcu · premenovanie „Asist
 | zvyklosti – zvyčajne aj | nevznikne pre B, ktoré je v ponukách tak či tak (v návrhu skriptu alebo v 80 % ponúk s konfigurátorom); najviac 12 na konfigurátor | položku, ktorá v ponukách je tak či tak, netreba pripomínať |
 | zvyklosti – odtlačok | z kľúča, nie z celého obsahu: zamietnutý skript s tými istými položkami sa nevráti ani pri inom odvodenom množstve | „zamietnutý sa už nevráti“ |
 | zvyklosti – Vrátiť | po Prijať aj Zamietnuť je „Vrátiť“ (návrh ho nemal); prijatý skript, ktorý medzitým niekto upravil, sa nevráti („… ste medzitým upravili – ak ho nechcete, zmažte ho v Skriptoch.“); neplatný návrh nájdený znova opäť čaká | zásada „namiesto potvrdenia Vrátiť“ |
-| Správa → Skripty | kópia „… (kópia)“ bez spúšťacích fráz (rovnaké kroky, aktivita a pôvod); zmazanie s jedným potvrdením (nevratné), ostatné zmeny platia hneď s „Vrátiť“; jediný krok uloženého skriptu sa nedá odstrániť; krok „Rýchly štart“ sa ponúkne, iba keď ho niektorý konfigurátor má; vložené výskyty (skript zo zákazky) sa v editore neupravujú – ostanú, alebo ich nahradí rýchly štart definície | dve rovnaké frázy by z príkazu urobili výber (komentár kódu hovorí opak – §9.3); výskyty bez miestností nemajú v Správe editor |
+| Správa → Skripty | kópia „… (kópia)“ bez spúšťacích fráz (rovnaké kroky, aktivita a pôvod); zmazanie s jedným potvrdením (nevratné), ostatné zmeny platia hneď s „Vrátiť“; jediný krok uloženého skriptu sa nedá odstrániť; krok „Rýchly štart“ sa ponúkne, iba keď ho niektorý konfigurátor má; vložené výskyty (skript zo zákazky) sa v editore neupravujú – ostanú, alebo ich nahradí rýchly štart definície | dve rovnaké frázy by z príkazu urobili výber; výskyty bez miestností nemajú v Správe editor |
 | štatistika | nerozpoznané príkazy bez AI sa nerátajú; úloha s AI je jeden riadok (návrh → prijatý / zamietnutý); „Pridať“ pri zvyčajne aj a Nová zákazka so skriptom sa rátajú bez AI | počty majú hovoriť o kredite |
-| AI | pri nedostupnej AI veta z `HLASKY` + „Skripty firmy a pravidlá bez AI fungujú ďalej.“; nástroje bez `navrhni_cenu` a `skontroluj_modul` | ceny a kontrola sú v Skladaní |
+| AI | pri nedostupnej AI jedna veta – hláška z `HLASKY`, v ktorej agent povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ (`bezAiAgenta`); nástroje bez `navrhni_cenu` a `skontroluj_modul` | ceny a kontrola sú v Skladaní |
 | premenovanie | rozhranie hovorí „Agent“ (tlačidlo, panel, hlášky AI, „AI pre túto zákazku“, nápovedy, „nález agenta“ pri záložke, obrazovka Správy); položku palety „Agent“ nájde aj slovo „asistent“ | zadanie: kód premenovať netreba |
 
 ### 9.3 Známe nedostatky
