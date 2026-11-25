@@ -191,6 +191,8 @@ export function navrhCiela(
   if (!modul) return { ok: false, sprava: 'Konfigurátor neexistuje.' }
   const vysledokPred = vypocitajZakazku(rozpocet, { minimalnaPrirazka: moznosti.minimalnaPrirazka ?? null }).moduly[modulKod]
   if (!vysledokPred) return { ok: false, sprava: 'Konfigurátor neexistuje.' }
+  // prázdny konfigurátor: nie je čo prepočítať (inak by veta hovorila o „0 položkách s vlastnou cenou“)
+  if (modul.polozky.length === 0) return { ok: false, sprava: 'Konfigurátor zatiaľ nemá položky – cieľ nastavíte, keď ich pridáte.' }
   const pocty = poctyModulu(modul, vysledokPred)
   const nemenia = vetaNemenia(pocty.vlastne)
 
