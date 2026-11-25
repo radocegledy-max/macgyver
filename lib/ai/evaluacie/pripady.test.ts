@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { aplikujDavku, rozdielDavky } from '@/lib/operacie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { navrhCiela, rozoberPrikaz } from '../prikaz'
@@ -9,7 +10,7 @@ import type { NavrhCeny, VysledokNavrhovCien } from '../typy'
 import { rozpoznajPrikaz } from '@/lib/agent/prikaz'
 import { cielePrechodov } from '@/lib/agent/obrazovky'
 
-import { PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, vyhodnotAgenta, vyhodnotCeny, vyhodnotPrikaz } from './pripady'
+import { pripravaAgenta, PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, vyhodnotAgenta, vyhodnotCeny, vyhodnotPrikaz } from './pripady'
 
 describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () => {
   it('prípady poradcu idú cez AI: deterministický rozbor cieľa ich nerozpozná', () => {
@@ -32,6 +33,25 @@ describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () 
     const m = PRIPADY_AGENTA.find((x) => x.kod === 'agent-kupelna')!
     const ziadne = vyhodnotAgenta(m, { stav: 'navrh', navrh: { ...c.navrh, id: 'n2' }, riadky: [], odovodnenie: '', ai: true })
     expect(ziadne.filter((k) => !k.ok).map((k) => k.nazov)).toEqual(expect.arrayContaining(['pridá očakávanú miestnosť s rozmermi', 'zapne calunenie', 'rozdiel počíta engine']))
+  })
+
+  it('agent-kupelna: príprava vypne čalúnenie (zákazka zo vzoru má zapnutých všetkých 18), potom ho návrh môže zapnúť', () => {
+    const r = vzorovaZakazka()
+    expect(r.moduly.every((x) => x.zapnuty)).toBe(true)
+    const p = PRIPADY_AGENTA.find((x) => x.kod === 'agent-kupelna')!
+    const ops = pripravaAgenta(p, r)
+    expect(ops).toEqual([{ typ: 'modul.uprav', modul: 'calunenie', zmeny: { zapnuty: false } }])
+    const a = aplikujDavku(r, ops)
+    if (!a.ok) throw new Error(a.chyba.dovod)
+    expect(a.rozpocet.moduly.find((x) => x.kod === 'calunenie')?.zapnuty).toBe(false)
+    // vypnutý konfigurátor sa nepripravuje znova; prípad bez očakávaných konfigurátorov nič nemení
+    expect(pripravaAgenta(p, a.rozpocet)).toEqual([])
+    expect(pripravaAgenta(PRIPADY_AGENTA.find((x) => x.kod === 'agent-ciel-nabytok')!, r)).toEqual([])
+    // návrh, ktorý čalúnenie zapne (ako by ho dala AI nástrojom navrhni_moduly), kontrolu „zapne calunenie“ splní
+    const rozdiel = rozdielDavky(a.rozpocet, [{ typ: 'modul.uprav', modul: 'calunenie', zmeny: { zapnuty: true } }])
+    if (!rozdiel.ok) throw new Error(rozdiel.chyba.dovod)
+    const navrh = { id: 'n3', typ: 'moduly' as const, nazov: p.prikaz, modul: null, operacie: [{ typ: 'modul.uprav' as const, modul: 'calunenie', zmeny: { zapnuty: true } }], rozdiel: rozdiel.rozdiel, vysvetlenie: 'Zapínam čalúnenie.', zdroje: [], povod: 'ai' as const }
+    expect(vyhodnotAgenta(p, { stav: 'navrh', navrh, riadky: [{ popis: 'zapnuté konfigurátory', pred: '17', po: '18', format: 'cislo' }], odovodnenie: '', ai: true }).find((k) => k.nazov === 'zapne calunenie')).toMatchObject({ ok: true })
   })
 
   it('cieľový zisk: vyhodnotenie z rozdielu enginu (návrh, ktorý by AI dostala z nástroja)', () => {

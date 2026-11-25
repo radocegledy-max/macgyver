@@ -6,7 +6,7 @@
  * skutočnému API.
  */
 import { vypocitajZakazku, type Rozpocet } from '@/lib/kalkulacia'
-import { aplikujDavku } from '@/lib/operacie'
+import { aplikujDavku, type Operacia } from '@/lib/operacie'
 
 import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
 
@@ -188,10 +188,19 @@ export type PripadAgenta = {
   }
 }
 
+/**
+ * Príprava zákazky pred príkazom agenta (operácie, ktoré skript evaluácií uloží ako bežnú dávku): konfigurátory,
+ * ktoré má návrh zapnúť, sa najprv vypnú – zákazka zo vzoru má zapnutých všetkých 18 a model by správne odpovedal,
+ * že zapnuté už sú (kontrola „zapne …“ by potom nemala čo overiť).
+ */
+export function pripravaAgenta(p: PripadAgenta, r: Rozpocet): Operacia[] {
+  return (p.ocakavane.zapnute ?? []).flatMap((kod): Operacia[] => (r.moduly.find((m) => m.kod === kod)?.zapnuty ? [{ typ: 'modul.uprav', modul: kod, zmeny: { zapnuty: false } }] : []))
+}
+
 export const PRIPADY_AGENTA: PripadAgenta[] = [
   {
     kod: 'agent-kupelna',
-    nazov: 'Agent vo Výmerach: „pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni čalúnenie“',
+    nazov: 'Agent vo Výmerach: „pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni čalúnenie“ (čalúnenie pred príkazom vypnuté)',
     obrazovka: 'vymery',
     prikaz: 'pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni aj čalúnenie',
     ocakavane: { miestnost: 'kupel', zapnute: ['calunenie'] },

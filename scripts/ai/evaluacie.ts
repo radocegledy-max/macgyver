@@ -4,12 +4,24 @@
 // zákazku a používateľa „AI evaluácie“, spustí sprievodcu pre 5 prípadov, príkazy poradcu (aj mimo Stavby) a návrh
 // cien s AI a vypíše kontroly a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka
 // a návratový kód 0 / 1.
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { and, eq, gte, sql } from 'drizzle-orm'
 
-import { PRIPADY_AGENTA, PRIPADY_CIEN, PRIPADY_PORADCU, PRIPADY_SPRIEVODCU, vyhodnotAgenta, vyhodnotCeny, vyhodnotPlan, vyhodnotPrikaz, type Kontrola } from '../../lib/ai/evaluacie/pripady.ts'
+import {
+  pripravaAgenta,
+  PRIPADY_AGENTA,
+  PRIPADY_CIEN,
+  PRIPADY_PORADCU,
+  PRIPADY_SPRIEVODCU,
+  vyhodnotAgenta,
+  vyhodnotCeny,
+  vyhodnotPlan,
+  vyhodnotPrikaz,
+  type Kontrola,
+} from '../../lib/ai/evaluacie/pripady.ts'
 import { ziskajTransport } from '../../lib/ai/klient.ts'
 import { modelZProstredia } from '../../lib/ai/konfiguracia.ts'
 import { vykonajPrikazAgenta } from '../../lib/ai/agent.ts'
@@ -17,6 +29,8 @@ import { navrhyCien, vykonajPrikaz } from '../../lib/ai/poradca.ts'
 import type { KontextPoziadavky } from '../../lib/ai/spolocne.ts'
 import { planSprievodcu } from '../../lib/ai/sprievodca.ts'
 import { nacitajVerziu } from '../../lib/data/jadro/riadky.ts'
+import { ulozDavkuDb } from '../../lib/data/jadro/ukladanie.ts'
+import { dotknuteEntity, type Operacia } from '../../lib/operacie/index.ts'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../../lib/data/jadro/seed.ts'
 import { zalozZakazkuZoVzoruDb } from '../../lib/data/jadro/zakazky.ts'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
@@ -55,6 +69,14 @@ async function spotrebaOd(od: Date): Promise<Spotreba> {
     .from(aiSpotreba)
     .where(and(eq(aiSpotreba.pouzivatelId, POUZIVATEL), gte(aiSpotreba.kedy, od)))
   return { ...(r as Omit<Spotreba, 'naklad'>), naklad: Number(r?.naklad ?? 0) }
+}
+
+/** Príprava zákazky operáciami – bežná dávka cez `ulozDavkuDb` (strážca generovaných riadkov, audit), ako z rozhrania. */
+async function ulozOperacie(verziaId: string, operacie: readonly Operacia[], verzieRiadkov: Readonly<Record<string, number>>): Promise<void> {
+  if (operacie.length === 0) return
+  const ocakavaneVerzie = Object.fromEntries(dotknuteEntity([...operacie]).map((k) => [k, verzieRiadkov[k] ?? null]))
+  const v = await ulozDavkuDb(db, { id: randomUUID(), verziaRozpoctuId: verziaId, operacie: [...operacie], ocakavaneVerzie, zdroj: 'rucne', spatZnova: null, navrhId: null }, POUZIVATEL)
+  if (!v.ok) throw new Error(`Príprava zákazky sa neuložila: ${'sprava' in v ? v.sprava : v.dovod}`)
 }
 
 function vypis(nazov: string, kontroly: Kontrola[], spotreba: Spotreba, ms: number) {
@@ -107,6 +129,9 @@ try {
   for (const p of PRIPADY_AGENTA) {
     if (vyber.length && !vyber.includes(p.kod)) continue
     const z = await db.transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'AI evaluácia – agent' }, POUZIVATEL))
+    // konfigurátory, ktoré má návrh zapnúť, pred príkazom vypnúť (zákazka zo vzoru má zapnuté všetky)
+    const pred = await nacitajVerziu(db, z.verziaId)
+    if (pred) await ulozOperacie(z.verziaId, pripravaAgenta(p, pred.rozpocet), pred.verzieRiadkov)
     const s = await nacitajVerziu(db, z.verziaId)
     const od = new Date()
     const v = await vykonajPrikazAgenta({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.obrazovka, p.prikaz)
