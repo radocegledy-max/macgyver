@@ -7,6 +7,99 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k10 – agent: Agent na každej obrazovke, skripty firmy, zvyklosti (25. 11. 2026)
+
+**Prečo:** zadávateľ (aplikáciu bude používať jeho brat – netechnický človek): „dôležité je nech to má šikovného
+agenta, ktorý bude vedieť robiť skripty na základe zvyklostí, aby to nežralo veľa kreditu, ale aby to bolo rozumné“
+a na výklad: „agenta daj všade kam treba“. Návrh stavby, rozhrania a stav po stavbe sú v `docs/AGENT.md` (§9).
+
+**Čo platí teraz:**
+
+- **Panel Agent na každej obrazovke rámu:** tlačidlo „Agent“ v prvom riadku obsahu (Zákazky, detail zákazky,
+  kroky 1 – 4, Správa, Účet; pod 768 px iba ikona), číslo iba v Skladaní (upozornenia, súvislosti, návrhy cien,
+  „zvyčajne pridávate“). Jeden panel s rovnakou stavbou: pole „Čo mám spraviť?“ + Spustiť a pod ním výsledok so
+  značkou **bez AI** / **AI**; pod prázdnym poľom príklady obrazovky (klik spustí); **Skripty** – čipy aktívnych
+  skriptov (najviac 6, najpoužívanejšie prvé), v kroku 1 – 4 aj „Uložiť zákazku ako skript“, pre Admina „Všetky
+  skripty“; časti obrazovky – Skladanie Návrhy cien, Súvislosti, Zvyčajne pridávate, Upozornenia; Ponuka „Texty pre
+  klienta“ (Text ponuky, E-mail klientovi, pri dvoch verziách Zhrnutie zmien); Zákazky a Správa pre Admina „Návrhy
+  zo zvyklostí (n)“; tichý riadok „Skripty a kontroly bežia bez AI. AI sa použije iba pri voľnom príkaze.“ Od 768 px
+  pri pravom okraji a nemodálny, pod 768 px cez celé okno; Esc zavrie a vráti focus na tlačidlo; akcia „Agent“
+  v palete Ctrl K.
+- **Poradie príkazu:** skript firmy (názov alebo spúšťacia fráza – bez diakritiky, aj s inou koncovkou) → pravidlo
+  bez AI (cieľový príkaz v Skladaní, „ulož ako skript“, „nová zákazka …“, texty Ponuky, prechody, „otvor <číslo /
+  časť názvu>“, „zapni / vypni <konfigurátory>“, miestnosti „obývačka 4x5, kúpeľňa 2x2,5, výška 2,6“) → AI (iba
+  v kroku 1 – 4: v Skladaní dnešný poradca, v Konfigurátoroch, Výmerach a Ponuke nový účel `agent`) → „Toto zatiaľ
+  neviem.“ s príkladmi. Viac skriptov alebo nejasný konfigurátor („elektro“) → čipy na výber, nič sa nehádá. Keď AI
+  nebeží (vypnutá, limit, bez kľúča), skripty a pravidlá fungujú ďalej a veta to povie.
+- **Skripty firmy:** pomenovaný postup zo šiestich druhov krokov (zapnúť konfigurátory, pridať zostavu, pridať
+  položky z cenníka s pravidlom množstva, rýchly štart, prirážka, texty ponuky); beží bez AI jedným klikom ako jedna
+  dávka s jedným „Vrátiť“, nič nemaže ani neprepisuje, preskočené povie s dôvodom, sumy vo vete sú z enginu. Vzniká
+  z „Uložiť zákazku ako skript“ (prehľad krokov ako vety, vyhodiť krok, názov, veta o tom, čo sa nedostane),
+  z „Uložiť ako skript – nabudúce bez AI“ pod prijatým návrhom AI (príkaz sa stane spúšťacou frázou – ten istý
+  príkaz druhýkrát beží bez AI), z prijatého návrhu v Zvyklostiach a tlačidlom „Nový skript“ v Správe. Spúšťa a zo
+  zákazky ukladá Admin a Rozpočtár, upravuje Admin, Čitateľ skripty nevidí.
+- **Nová zákazka skriptom:** v dialógu pri prázdnej zákazke riadok „Začať skriptom (nepovinné)“ s čipmi aktívnych
+  skriptov, nič vybrané vopred; zákazka sa založí a skript použije v jednej transakcii, na kroku 1 hláška „Zákazka je
+  založená so skriptom „…“. …“ s „Vrátiť“ („Skript je vrátený – zákazka je prázdna.“). Čip skriptu na Zákazkách
+  a príkaz „nová zákazka <názov>“ otvoria dialóg predvyplnený.
+- **Zvyklosti:** rozbor bez AI (nulový kredit) nad poslednou odoslanou verziou každej nearchivovanej zákazky okrem
+  vzorovej, od 3 odoslaných ponúk („Agent sa učí z odoslaných ponúk. Zatiaľ sú 2 – návrhy pribudnú od 3.“). Prahy
+  na jednom mieste (`PRAHY` v `lib/agent/zvyklosti.ts`): skript zo zvyklosti = aspoň 2 položky, každá aspoň v 3
+  ponukách a v 60 % ponúk s konfigurátorom; zvyčajne aj = A spolu s B aspoň 3× a v 80 % ponúk s A (najviac 12 na
+  konfigurátor); zvyčajná prirážka a texty = rovnaká hodnota aspoň v 3 ponukách a v 60 %, iná než predvolená;
+  opakovaný príkaz = prijatý s AI aspoň 2×. Každý návrh má dôkaz „v 5 zo 6 ponúk“ a zoznam zákaziek. Prepočet po
+  odoslaní verzie (mimo transakcie – odoslanie nespomalí ani nepokazí) a tlačidlom „Prepočítať“; zamietnutý návrh sa
+  už nevráti.
+- **Zvyčajne aj v Skladaní:** prijaté pravidlo → v paneli časť „Zvyčajne pridávate“ s riadkom „K ‚A‘ zvyčajne
+  pridávate ‚B‘ (v 5 zo 6 ponúk).“ a „Pridať“ (bez AI, jedno Vrátiť zmenu); riadok zmizne, keď B v konfigurátore je.
+- **Správa → Agent** (iba Admin, položka menu „AI“ je teraz „Agent“): záložky **Skripty** (tabuľka Skript · Použitý ·
+  Aktívny s prepínačom a „Vrátiť“; detail s krokmi ako vetami, Upraviť / posun / odstránenie kroku s „Vrátiť“, panel
+  kroku, spúšťacie frázy, Vytvoriť kópiu, Zmazať skript s potvrdením; Nový skript), **Zvyklosti** (návrhy s Prijať /
+  Upraviť a prijať / Zamietnuť a „Vrátiť“, Prepočítať, pravidlá „zvyčajne aj“ s prepínačom) a **AI a kredit**
+  (doterajšia obrazovka Správa → AI a nad ňou „Tento mesiac: N úloh bez AI (skripty a pravidlá), M s AI.“).
+  `/sprava/ai` a `/nastavenia/ai` presmerujú na AI a kredit; záložky sú v palete Ctrl K; História zmien pozná skripty,
+  pravidlá a predvolené hodnoty zo zvyklostí (druh zmeny „Agent – skripty a zvyklosti“).
+- **Úlohy a kredit:** každý príkaz a klik v paneli je úloha (kto, kedy, obrazovka, skript / pravidlo / AI, výsledok;
+  text príkazu iba v databáze aplikácie) – z nich „použitý N-krát“, štatistika mesiaca a opakované príkazy. Nový účel
+  `agent` má úsporné nastavenie poradcu; modely ani parametre volania Claude API sa nemenili.
+- **Premenovanie:** „Asistent“ a „Asistent a kontrola“ sú v celom rozhraní „Agent“ (tlačidlo, panel, hlášky AI,
+  vypínač „AI pre túto zákazku“, nápovedy, „nález agenta“ pri záložke sekcie). Starý panel asistenta a príkazový
+  riadok sú zmazané; kód `components/asistent` ostal pre časti Skladania v paneli.
+
+**Rozhodnutia nad rámec zadania / odchýlky** (všetky v `docs/AGENT.md` §9.2):
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| príklady pod poľom | iba pravidlá obrazovky (najviac 3); skripty sú hneď pod nimi ako čipy, zástupný text môže pomenovať skript | príklady neopakujú čipy skriptov a textov pre klienta, ktoré sú hneď pod poľom |
+| nejasný konfigurátor | „elektro“ (Elektroinštalácia aj Elektrospotrebiče), „stavbu“: jasné časti príkazu sa vykonajú, pri nejasnej veta alebo čipy „Ktorý konfigurátor myslíte pri „elektro“?“ | nič nehádať |
+| časť názvu skriptu | 1 – 3 slová z názvu ponúknu skript na výber, sám sa nespustí ani jediný | neúplný názov nie je istý úmysel |
+| kde beží AI | iba v kroku 1 – 4 aktívnej zákazky; detail zákazky, Zákazky, Správa a Účet bez AI (okrem „nová zákazka <popis>“ → sprievodca) | panel pracuje so zákazkou iba v krokoch |
+| odoslaná / staršia verzia, Čitateľ | príkaz, ktorý by menil zákazku, sa nevykoná ani nepošle AI; pod poľom pokojná veta | AI by aj tak nič nezmenila |
+| čip skriptu na Zákazkách | otvorí Novú zákazku so skriptom vybraným; v Správe a na Účte je namiesto čipov veta a „Všetky skripty“ (Admin) | skript pracuje iba v otvorenej alebo novej zákazke |
+| po založení zákazky z panela | panel sa zavrie; veta „Otváram …“ sa na novej obrazovke zahodí | modálny dialóg a hláška s „Vrátiť“ na kroku 1 nesmú byť zakryté |
+| Uložiť ako skript z návrhu AI | iba keď sa návrh dá vyjadriť krokmi: zapnutie konfigurátorov, nové položky z cenníka, prirážka (pevné percento), texty; pri cenách, výmerách, miestnostiach, vypnutí konfigurátora či položkách mimo cenníka tlačidlo nie je | skript je konečná množina krokov |
+| Začať skriptom | iba pri prázdnej zákazke (nie Zo vzoru, Z Excelu, sprievodca) | skript sa použije v tej istej transakcii ako založenie prázdnej zákazky |
+| zvyklosti | zdroj bez archivovaných zákaziek; „zvyčajne aj“ bez položiek, ktoré sú v ponukách tak či tak; odtlačok z kľúča návrhu | zamietnutý sa nevráti ani pri inom odvodenom množstve |
+| Vrátiť v Zvyklostiach | po Prijať aj Zamietnuť; prijatý skript, ktorý medzitým niekto upravil, sa nevráti | zásada „namiesto potvrdenia Vrátiť“ |
+| kópia skriptu | „… (kópia)“ bez spúšťacích fráz | dve rovnaké frázy by z príkazu urobili výber |
+| Zvyčajne pridávate | samostatná časť panela pod Súvislosťami (zadanie: v Súvislostiach) | — |
+| štatistika | nerozpoznané príkazy bez AI sa nerátajú; úloha s AI je jedna (návrh → prijatý / zamietnutý) | počty hovoria o kredite |
+
+**Známe nedostatky** (`docs/AGENT.md` §9.3): na detaile zákazky príklady „ponuka“ a „výmery“ skončia „Toto zatiaľ
+neviem.“; Čitateľ dostane na Zákazkách príklad „nová zákazka …“, ktorý nesmie; Rozpočtár s viac než 6 skriptmi nemá
+v paneli „Všetky skripty“; návrh AI agenta mimo Skladania nemá E2E.
+
+**Dáta – migrácia 0016_agent** (jediná v tejto časti kola): iba nové tabuľky `agent_skript`, `agent_uloha`,
+`agent_navrh`, `agent_pravidlo` s CHECK obmedzeniami, indexmi a triggerom verzie riadku pri skripte a pravidle.
+Existujúce tabuľky, zákazky ani verzie riadkov sa nemenia; po migrácii sú nové tabuľky prázdne – firma začína bez
+skriptov a návrhy zo zvyklostí pribudnú pri prvom prepočte (po odoslaní verzie alebo tlačidlom „Prepočítať“).
+
+**Čo sa nerobilo:** AI nad voľbami dynamického konfigurátora, hromadné úpravy cenníka príkazom, lacnejší model pre
+jednoduché úlohy, mazanie zákazky príkazom (nevratné – agent to nerobí), ďalšie dynamické konfigurátory, hlasové
+zadávanie, plánované úlohy.
+
+**Merania:** (doplní sa po záverečných testoch)
+
 ## Kolo k10 – firmy: platiteľ DPH, vlastné číslovanie každej firmy, nová firma prázdna (25. 11. 2026)
 
 **Prečo:** zadávateľ odpovedal na otázky z kola k9: „DPH daj voliteľne“, číslovanie „áno, každá vlastné“, nová firma
