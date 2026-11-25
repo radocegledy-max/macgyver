@@ -112,7 +112,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
       <BoxCasti nadpis="Dlaždice a voľby" data-rz="bez-definicie">
         <TeloBoxu>
           <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
-          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby má zatiaľ konfigurátor 01 Stavba – práca. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
+          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca a 02 Stavba – materiál. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
         </TeloBoxu>
       </BoxCasti>
     )
@@ -250,7 +250,7 @@ function KrokDefinicie({
             <Icon name="plus" size={18} />
             Nová dlaždica<span className="sr-only"> v kroku {krok.nazov}</span>
           </Button>
-          {krok.vlastnaPraca && <KartaVlastnejPrace />}
+          {krok.vlastnaPraca && <KartaVlastnejPrace nazov={def.texty.vlastnaPraca} />}
         </div>
 
         {krok.detaily && (
@@ -353,26 +353,39 @@ function MriezkaDlazdic({
   }
 }
 
-/** Texty v názvoch riadkov („celý byt“, „vlastné množstvo“, „bez miestnosti“) – formulár v boxe s pätkou. */
+/**
+ * Texty v názvoch riadkov („celý byt“, „vlastné množstvo“, „bez miestnosti“) a názov vlastnej dlaždice na konci kroku
+ * („Vlastný materiál“; prázdne = „Vlastná práca“) – formulár v boxe s pätkou.
+ */
 function TextyDefinicie({ texty, uloz }: { texty: TextyDefinicie; uloz: (t: TextyDefinicie) => Promise<VysledokUlozenia> }) {
-  const [f, setF] = useState(texty)
+  const [f, setF] = useState<TextyDefinicie>(texty)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const zmenene = JSON.stringify(f) !== JSON.stringify(texty)
   const odosli = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
-    if (Object.values(f).some((x) => !x.trim())) return setHlasenie({ druh: 'chyba', text: 'Vyplňte všetky tri texty.' })
+    if ([f.vsetkyMiestnosti, f.vlastneMnozstvo, f.bezMiestnosti].some((x) => !x.trim())) return setHlasenie({ druh: 'chyba', text: 'Vyplňte všetky tri texty v názvoch riadkov.' })
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const v = await uloz(f)
+    const { vlastnaPraca, ...zvysok } = f
+    const v = await uloz(vlastnaPraca?.trim() ? { ...zvysok, vlastnaPraca: vlastnaPraca.trim() } : zvysok)
     setHlasenie(v.ok ? { druh: 'ok', text: 'Texty sú uložené.' } : { druh: 'chyba', text: v.sprava })
   }
   return (
-    <BoxCasti nadpis="Texty v názvoch riadkov" popis="Čo sa pripíše za názov riadku namiesto zoznamu miestností." className="mt-10" data-rz="texty-definicie">
+    <BoxCasti nadpis="Texty v názvoch riadkov" popis="Čo sa pripíše za názov riadku namiesto zoznamu miestností a ako sa volá vlastná dlaždica na konci kroku." className="mt-10" data-rz="texty-definicie">
       <form noValidate onSubmit={odosli} aria-label="Texty v názvoch riadkov">
-        <TeloBoxu className="grid gap-4 sm:grid-cols-3">
+        <TeloBoxu className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Pole popis="Všetky miestnosti" value={f.vsetkyMiestnosti} maxLength={60} onChange={(e) => setF({ ...f, vsetkyMiestnosti: e.currentTarget.value })} napoveda="„Maľovanie – celý byt“" />
           <Pole popis="Vlastné množstvo" value={f.vlastneMnozstvo} maxLength={60} onChange={(e) => setF({ ...f, vlastneMnozstvo: e.currentTarget.value })} napoveda="keď rozpočtár zadá číslo" />
           <Pole popis="Bez miestnosti" value={f.bezMiestnosti} maxLength={60} onChange={(e) => setF({ ...f, bezMiestnosti: e.currentTarget.value })} napoveda="keď nie je vybraná žiadna" />
+          <Pole
+            popis="Názov vlastnej dlaždice"
+            value={f.vlastnaPraca ?? ''}
+            maxLength={60}
+            placeholder="Vlastná práca"
+            onChange={(e) => setF({ ...f, vlastnaPraca: e.currentTarget.value })}
+            napoveda="na konci kroku – napríklad Vlastný materiál"
+            data-rz="nazov-vlastnej"
+          />
         </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />
       </form>
