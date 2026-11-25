@@ -175,7 +175,7 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
         }
       />
 
-      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p]:px-0" />
+      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p:not(.rounded-xl)]:px-0" />
 
       <div className={cx('mt-6', STLPCE_NASTAVENI)}>
         <div className="grid min-w-0 gap-8">

@@ -53,7 +53,7 @@ export function ZoznamSkriptov({ skripty: zoServera, hlaska = null }: { skripty:
   if (skripty.length === 0) {
     return (
       <>
-        <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p]:px-0" />
+        <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p:not(.rounded-xl)]:px-0" />
         <TichyBlok as="section" ikona="asistent" role="status" data-rz="ziadne-skripty" className="max-w-[760px] items-start!">
           <div className="min-w-0 flex-[1_1_320px] py-0.5">
             <p className="font-extrabold text-ink">Firma zatiaľ nemá žiadny skript</p>
@@ -71,7 +71,7 @@ export function ZoznamSkriptov({ skripty: zoServera, hlaska = null }: { skripty:
 
   return (
     <>
-      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p]:px-0" />
+      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p:not(.rounded-xl)]:px-0" />
       <BoxTabulky
         nazov="Tabuľka skriptov"
         data-rz="tabulka-skriptov"

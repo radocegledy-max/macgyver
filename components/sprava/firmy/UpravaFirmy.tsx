@@ -90,7 +90,7 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
         />
       )}
 
-      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p]:px-0" />
+      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p:not(.rounded-xl)]:px-0" />
 
       <div role="status" data-rz="chybajuce-udaje">
         {chybaju && (

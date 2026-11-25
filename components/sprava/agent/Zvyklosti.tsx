@@ -104,7 +104,7 @@ export function ZvyklostiAgenta({ stav: zoServera, hlaska = null }: { stav: Stav
 
   return (
     <div data-rz="zvyklosti-agenta">
-      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p]:px-0" />
+      <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mb-3 [&>p:not(.rounded-xl)]:px-0" />
       <BoxCasti
         nadpis="Návrhy zo zvyklostí"
         popis="Agent ich bez AI našiel v odoslaných ponukách. Prijatý návrh pobeží bez AI, zamietnutý sa už nevráti."
