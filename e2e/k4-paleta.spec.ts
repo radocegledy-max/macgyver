@@ -50,7 +50,7 @@ test.describe('Admin', () => {
       /Jednotky a miestnosti/,
       /Firmy a ponuka/,
       /Používatelia/,
-      /AI/,
+      /Agent/,
       /História zmien/,
     ])
     if (test.info().project.name === 'desk-1440') {

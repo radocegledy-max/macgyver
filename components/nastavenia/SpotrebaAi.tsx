@@ -48,7 +48,7 @@ export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
     <BoxCasti
       id="spotreba"
       nadpis="Spotreba"
-      popis="Volania, tokeny a náklad asistenta po používateľoch."
+      popis="Volania, tokeny a náklad AI po používateľoch."
       data-rz="spotreba-ai"
       className="mt-8"
       akcie={
@@ -65,7 +65,7 @@ export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
     >
       {riadky.length === 0 ? (
         <p role="status" className="mx-5 mt-5 text-sm font-medium text-ink-2">
-          {obdobie === 'dnes' ? 'Dnes AI asistenta ešte nikto nepoužil.' : 'Za posledných 30 dní AI asistenta nikto nepoužil.'}
+          {obdobie === 'dnes' ? 'Dnes AI ešte nikto nepoužil.' : 'Za posledných 30 dní AI nikto nepoužil.'}
         </p>
       ) : (
         // posúvaná tabuľka bez ovládacích prvkov: zastávka Tab s názvom (posun šípkami – WCAG 2.1.1)
