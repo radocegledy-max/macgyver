@@ -11,6 +11,11 @@ import { Segmented } from '@/components/ui/Segmented'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
+import { zalozZakazkuSoSkriptom } from '@/lib/agent/akcie'
+import { odlozVratenie } from '@/lib/sprievodca/vratenie'
+import { CIP, CIP_VOLNY, CIP_VYBRANY } from '@/components/ui/Volba'
+import { TRIEDA_STITKU } from '@/components/ui/Pole'
+import { cx } from '@/components/ui/cx'
 import { ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
@@ -39,6 +44,9 @@ const POPIS_ZDROJA: Record<ZdrojZakazky, string> = {
   sprievodca: 'Zadáte typ objektu, rozsah a plochu – AI navrhne konfigurátory, výmery a odhad sumy a vy plán pred založením skontrolujete.',
 }
 
+/** Skript firmy na výber v riadku „Začať skriptom“ (aktívne skripty – `stavAgenta`). */
+export type SkriptNovejZakazky = { id: string; nazov: string; popis: string }
+
 export type NovaZakazkaProps = {
   otvoreny: boolean
   /** firmy, ktoré vystavujú ponuku (server stránky Zákazky); výber sa ukáže iba pri dvoch a viac aktívnych */
@@ -46,6 +54,12 @@ export type NovaZakazkaProps = {
   onZavri: () => void
   /** spôsob založenia na začiatku (paleta Ctrl K: „Založiť zákazku zo vzoru“ …); iný než prázdna rozbalí „Iný spôsob“ */
   zdrojNaZaciatku?: ZdrojZakazky
+  /** aktívne skripty firmy – riadok „Začať skriptom“ pri prázdnej zákazke (bez skriptov riadok nie je) */
+  skripty?: readonly SkriptNovejZakazky[]
+  /** predvyplnený názov (príkaz agenta „nová zákazka <názov>“) */
+  nazovNaZaciatku?: string
+  /** skript zvolený v paneli agenta (čip skriptu na Zákazkách); inak nič zvolené */
+  skriptNaZaciatku?: string | null
 }
 
 /**
@@ -58,20 +72,80 @@ export type NovaZakazkaProps = {
  * ide do prázdnej zákazky, zákazky zo vzoru aj z Excelu. S jednou firmou sa nepýta nič (zákazka dostane predvolenú).
  * AI sprievodca ide vlastnou cestou a použije predvolenú firmu.
  */
-export function NovaZakazka({ otvoreny, onZavri, firmy, zdrojNaZaciatku = 'prazdna' }: NovaZakazkaProps) {
+export function NovaZakazka({ otvoreny, onZavri, firmy, zdrojNaZaciatku = 'prazdna', skripty = [], nazovNaZaciatku = '', skriptNaZaciatku = null }: NovaZakazkaProps) {
+  const skript = skripty.some((s) => s.id === skriptNaZaciatku) ? skriptNaZaciatku : null
   return (
     <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová zákazka" rz="nova-zakazka" sirka="siroky">
-      <Formular key={zdrojNaZaciatku} zdrojNaZaciatku={zdrojNaZaciatku} firmy={firmy} onZrus={onZavri} />
+      <Formular
+        key={`${zdrojNaZaciatku}|${nazovNaZaciatku}|${skript ?? ''}`}
+        zdrojNaZaciatku={zdrojNaZaciatku}
+        firmy={firmy}
+        onZrus={onZavri}
+        skripty={skripty}
+        nazovNaZaciatku={nazovNaZaciatku}
+        skriptNaZaciatku={skript}
+      />
     </Dialog>
   )
 }
 
-function Formular({ zdrojNaZaciatku, firmy, onZrus }: { zdrojNaZaciatku: ZdrojZakazky; firmy: readonly FirmaNaVyber[]; onZrus: () => void }) {
+/**
+ * „Začať skriptom“ (kolo k10): čipy aktívnych skriptov firmy, nič vybrané vopred; klik vyberie skript, ďalší klik na
+ * ten istý ho zruší. Zákazka sa potom založí a skript použije v jednej transakcii.
+ */
+function ZacatSkriptom({ skripty, value, onVyber }: { skripty: readonly SkriptNovejZakazky[]; value: string | null; onVyber: (id: string | null) => void }) {
+  const id = useId()
+  const zvoleny = skripty.find((s) => s.id === value) ?? null
+  return (
+    <div className="md:col-span-2" data-rz="zacat-skriptom">
+      <p id={id} className={cx(TRIEDA_STITKU, 'mb-1.5')}>
+        Začať skriptom <span className="font-medium text-ink-2">(nepovinné)</span>
+      </p>
+      <div role="group" aria-labelledby={id} className="flex min-w-0 flex-wrap items-center gap-2">
+        {skripty.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            data-rz="skript-novej-zakazky"
+            aria-pressed={s.id === value}
+            title={s.popis || undefined}
+            onClick={() => onVyber(s.id === value ? null : s.id)}
+            className={cx(CIP, s.id === value ? CIP_VYBRANY : CIP_VOLNY)}
+          >
+            <span className="block max-w-[15rem] truncate">{s.nazov}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 px-1 text-[13px] font-medium text-ink-2" aria-live="polite">
+        {zvoleny
+          ? `Skript „${zvoleny.nazov}“ hneď pridá, čo v ňom je.${zvoleny.popis ? ` ${zvoleny.popis}` : ''} Vrátiť sa dá jedným klikom.`
+          : 'Bez skriptu začnete s prázdnou zákazkou.'}
+      </p>
+    </div>
+  )
+}
+
+function Formular({
+  zdrojNaZaciatku,
+  firmy,
+  onZrus,
+  skripty,
+  nazovNaZaciatku,
+  skriptNaZaciatku,
+}: {
+  zdrojNaZaciatku: ZdrojZakazky
+  firmy: readonly FirmaNaVyber[]
+  onZrus: () => void
+  skripty: readonly SkriptNovejZakazky[]
+  nazovNaZaciatku: string
+  skriptNaZaciatku: string | null
+}) {
   const router = useRouter()
   const id = useId()
   const [zdroj, setZdroj] = useState<ZdrojZakazky>(zdrojNaZaciatku)
   const [inySposob, setInySposob] = useState(zdrojNaZaciatku !== 'prazdna')
-  const [udaje, setUdaje] = useState({ nazov: '', meno: '', adresa: '' })
+  const [udaje, setUdaje] = useState({ nazov: nazovNaZaciatku, meno: '', adresa: '' })
+  const [skriptId, setSkriptId] = useState<string | null>(skriptNaZaciatku)
   const vyberFirmy = ukazatVyberFirmy(firmy)
   const [firmaId, setFirmaId] = useState(() => predvolenaFirmaId(firmy))
   // bez výberu (jedna firma) sa firma neposiela – zákazka dostane predvolenú v databáze
@@ -109,7 +183,34 @@ function Formular({ zdrojNaZaciatku, firmy, onZrus }: { zdrojNaZaciatku: ZdrojZa
     setNahlad(v)
   }
 
+  const zalozSoSkriptom = async (id: string) => {
+    setHlasenie({ druh: 'pracuje', text: 'Zákazka sa zakladá a skript sa používa…' })
+    let v: Awaited<ReturnType<typeof zalozZakazkuSoSkriptom>>
+    try {
+      v = await zalozZakazkuSoSkriptom({ nazov: udaje.nazov, ...(zvolenaFirma ? { firmaId: zvolenaFirma } : {}), klient: { meno: udaje.meno, adresa: udaje.adresa } }, id)
+    } catch {
+      return setHlasenie({ druh: 'chyba', text: CHYBA_ODOSLANIA })
+    }
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
+    // výsledok skriptu s „Vrátiť“ ukáže krok 1 (hláška nad obrazovkou, ako po pláne sprievodcu)
+    if (v.inverzne.length > 0) {
+      odlozVratenie({
+        verziaId: v.verziaId,
+        inverzne: v.inverzne,
+        texty: {
+          zalozene: [`Zákazka je založená so skriptom „${v.nazovSkriptu}“. ${v.vety.hlavna}`, ...v.vety.dalsie].join(' '),
+          akcia: 'Vrátiť',
+          vratene: 'Skript je vrátený – zákazka je prázdna.',
+          nevratene: 'Skript sa nepodarilo vrátiť',
+        },
+      })
+    }
+    setHlasenie({ druh: 'pracuje', text: 'Zákazka je založená, otvára sa…' })
+    router.push(TRASY.konfiguratory)
+  }
+
   const zaloz = async () => {
+    if (zdroj === 'prazdna' && skriptId && skripty.some((s) => s.id === skriptId)) return zalozSoSkriptom(skriptId)
     setHlasenie({ druh: 'pracuje', text: 'Zákazka sa zakladá…' })
     let v: Awaited<ReturnType<typeof zalozZakazku>> | Awaited<ReturnType<typeof zalozZakazkuZExcelu>>
     try {
@@ -167,6 +268,7 @@ function Formular({ zdrojNaZaciatku, firmy, onZrus }: { zdrojNaZaciatku: ZdrojZa
           <Pole popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="napr. Ján Novák" />
           <Pole popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="napr. Hlavná 1, Bratislava" />
           {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} className="md:col-span-2" />}
+          {zdroj === 'prazdna' && skripty.length > 0 && <ZacatSkriptom skripty={skripty} value={skriptId} onVyber={setSkriptId} />}
           {zdroj === 'excel' && (
             <label className="flex flex-col gap-1.5 text-sm font-semibold md:col-span-2">
               Súbor Excelu

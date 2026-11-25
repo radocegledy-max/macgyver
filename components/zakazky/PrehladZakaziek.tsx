@@ -17,7 +17,7 @@ import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
 import { FILTRE_EVIDENCIE, poctyEvidencie, textPrazdnehoVyberu, vyberZakazky, zoradZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky, type KartaZakazky } from '@/lib/pohlady/zakazky'
-import { NovaZakazka, type ZdrojZakazky } from './NovaZakazka'
+import { NovaZakazka, type SkriptNovejZakazky, type ZdrojZakazky } from './NovaZakazka'
 import { popisRiadkuZakazky, RiadokZakazky } from './RiadokZakazky'
 
 /** Hľadanie a výber stavu sa ukážu až pri väčšom počte zákaziek (Koncept 3 §4.1). */
@@ -32,6 +32,8 @@ export type PrehladZakaziekProps = {
   upravy: boolean
   /** firmy, ktoré vystavujú ponuku (kolo k9): výber v Novej zákazke, pri viacerých firmách firma v riadku zákazky */
   firmy: readonly FirmaNaVyber[]
+  /** aktívne skripty firmy – riadok „Začať skriptom“ v Novej zákazke (kolo k10; bez skriptov riadok nie je) */
+  skripty?: readonly SkriptNovejZakazky[]
 }
 
 /**
@@ -44,7 +46,7 @@ export type PrehladZakaziekProps = {
  * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav. Pri viacerých firmách (kolo k9) má tabuľka tichý stĺpec
  * Firma (firma, ktorá ponuku vystavuje).
  */
-export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy }: PrehladZakaziekProps) {
+export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy, skripty = [] }: PrehladZakaziekProps) {
   const router = useRouter()
   const id = useId()
   const karty = useMemo(() => zakazky.map((z) => kartaZakazky(z, aktivnaId)), [zakazky, aktivnaId])
@@ -245,7 +247,18 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy
         </section>
       )}
 
-      {upravy && <NovaZakazka otvoreny={zalozenie !== null} onZavri={zrusZalozenie} firmy={firmy} zdrojNaZaciatku={zalozenie ?? 'prazdna'} />}
+      {upravy && (
+        <NovaZakazka
+          otvoreny={zalozenie !== null}
+          onZavri={zrusZalozenie}
+          firmy={firmy}
+          zdrojNaZaciatku={zalozenie ?? 'prazdna'}
+          skripty={skripty}
+          // agent: „nová zákazka <názov>“ a čip skriptu na Zákazkách (`?nova=1&nazov=…&skript=…`)
+          nazovNaZaciatku={novaZAdresy ? (parametre.get('nazov') ?? '').slice(0, 200) : ''}
+          skriptNaZaciatku={novaZAdresy ? parametre.get('skript') : null}
+        />
+      )}
     </>
   )
 }
