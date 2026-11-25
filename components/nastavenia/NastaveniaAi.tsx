@@ -1,6 +1,6 @@
 'use client'
 
-import { textStatistiky } from '@/components/sprava/agent/texty'
+import { textNakladuAi, textStatistiky } from '@/components/sprava/agent/texty'
 import { useStavZoServera } from '@/components/sprava/useStavZoServera'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import type { StatistikaAgenta } from '@/lib/data/agent/ulohy'
@@ -21,9 +21,10 @@ export type NastaveniaAiProps = {
 
 /**
  * Správa → Agent → AI a kredit (Vzhľad B §4.7; do kola k10 Správa → AI): hore tichý blok s úlohami agenta tento
- * mesiac (bez AI – skripty a pravidlá – a s AI), pod ním tri časti v boxoch – AI (vypínač pre celú aplikáciu a denné
- * limity v jednom formulári), vedľa v úzkom stĺpci Pripojenie (stav kľúča a model – hodnota kľúča sa nikdy nezobrazí)
- * a pod nimi Spotreba po používateľoch (tabuľka, dnes / 30 dní). Nadpis kreslí obrazovka Agent (záložky).
+ * mesiac (bez AI – skripty a pravidlá – a s AI) a s tým, čo AI tento mesiac stála (kolo k11), pod ním tri časti
+ * v boxoch – AI (vypínač pre celú aplikáciu a denné limity v jednom formulári), vedľa v úzkom stĺpci Pripojenie (stav
+ * kľúča a model – hodnota kľúča sa nikdy nezobrazí) a pod nimi Spotreba po používateľoch (tabuľka, dnes / 30 dní).
+ * Nadpis kreslí obrazovka Agent (záložky).
  */
 export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba, statistika }: NastaveniaAiProps & { statistika: StatistikaAgenta }) {
   const [nastavenia, setNastavenia] = useStavZoServera(zoServera)
@@ -35,6 +36,9 @@ export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba,
       <TichyBlok as="section" ikona="asistent" aria-label="Úlohy agenta tento mesiac" data-rz="statistika-agenta">
         <div className="min-w-0 flex-[1_1_320px] py-0.5">
           <p className="font-extrabold text-ink">{textStatistiky(statistika)}</p>
+          <p data-rz="naklad-ai" className="mt-0.5 font-semibold text-ink">
+            {textNakladuAi(statistika.nakladUsd)}
+          </p>
           <p className="mt-0.5 text-[13px] font-medium text-ink-2">Skripty a pravidlá kredit nemíňajú. AI sa použije iba pri voľnom príkaze, ktorý agent bez nej nevie spraviť.</p>
         </div>
       </TichyBlok>

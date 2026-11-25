@@ -105,6 +105,20 @@ describe('rozbor zvyklostí', () => {
     expect(rozborZvyklosti(p, kontext()).map((x) => x.odtlacok)).toEqual(n.map((x) => x.odtlacok))
   })
 
+  it('dôkaz skriptu: počet aj zoznam sú ponuky, v ktorých sú všetky položky spolu (B2 kola k11)', () => {
+    // 1 vo všetkých 6, 3 v 1 – 4: „v 4 zo 6“ a pod ním presne tie 4 ponuky (nie 6 ponúk s aspoň jednou položkou)
+    const p = [1, 2, 3, 4, 5, 6].map((i) => ponuka(i, [modul('b', [pol(1), ...(i <= 4 ? [pol(3)] : [])])]))
+    const skript = rozborZvyklosti(p, kontext()).find((x) => x.druh === 'skript')!
+    expect(textDokazu(skript.dokaz)).toBe('v 4 zo 6 ponúk')
+    expect(skript.dokaz.zakazky.map((z) => z.nazov)).toEqual(['Zákazka 1', 'Zákazka 2', 'Zákazka 3', 'Zákazka 4'])
+    expect(skript.dokaz.zakazky).toHaveLength(skript.dokaz.pocet)
+    // každá položka je v 4 zo 6 ponúk, ale spolu iba v 2 (menej ako 3) – „dávate do ponuky spolu“ by nebola pravda
+    const krizom = [1, 2, 3, 4, 5, 6].map((i) => ponuka(i, [modul('b', [...(i <= 4 ? [pol(1)] : []), ...(i >= 3 ? [pol(3)] : [])])]))
+    expect(rozborZvyklosti(krizom, kontext()).filter((x) => x.druh === 'skript')).toEqual([])
+    // ostatné druhy: zoznam = ponuky dôkazu (zvyčajne aj: s A aj B; prirážka a texty: s tou hodnotou)
+    for (const n of rozborZvyklosti(p, kontext())) expect(n.dokaz.zakazky, n.druh).toHaveLength(n.dokaz.pocet)
+  })
+
   it('prirážka a texty iné než predvolené (aspoň 3 a 60 %)', () => {
     const p = [1, 2, 3, 4].map((i) =>
       ponuka(i, [modul('b', [pol(1)], { prirazka: i <= 3 ? '0.25' : '0.2', poznamky: i <= 3 ? ['Montáž do 3 týždňov.'] : [], platby: [{ podiel: '1', udalost: 'po dokončení' }] })]),
@@ -116,6 +130,12 @@ describe('rozbor zvyklostí', () => {
     expect(n[1]!.obsah).toMatchObject({ pole: 'poznamky', hodnota: ['Montáž do 3 týždňov.'] })
     expect(n[2]!.obsah).toMatchObject({ pole: 'platby' })
     expect(n[2]!.dokaz).toMatchObject({ pocet: 4, z: 4 })
+    // zoznam pod dôkazom = ponuky s tou istou hodnotou (prirážka 25 % v 3 zo 4 → 3 ponuky)
+    expect(n.map((x) => [x.dokaz.pocet, x.dokaz.zakazky.length])).toEqual([
+      [3, 3],
+      [3, 3],
+      [4, 4],
+    ])
   })
 
   it('opakovaný príkaz prijatý s AI aspoň 2×', () => {

@@ -5,7 +5,9 @@
  */
 import { and, count, desc, eq, sql } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { agentUloha, zakazka } from '@/lib/db/schema'
+import { agentUloha, aiSpotreba, zakazka } from '@/lib/db/schema'
+import type { Cislo } from '@/lib/kalkulacia'
+import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { citajKroky } from '@/lib/agent/kroky'
 import { klucPrikazu } from '@/lib/agent/slova'
 import type { PrijatyPrikaz } from '@/lib/agent/zvyklosti'
@@ -71,9 +73,11 @@ export type StatistikaAgenta = {
   sAi: number
   skripty: number
   pravidla: number
+  /** čo AI tento mesiac stála v USD – všetky použitia (agent, poradca, sprievodca, texty, návrhy cien), `ai_spotreba` */
+  nakladUsd: Cislo
 }
 
-/** Úlohy tohto mesiaca podľa druhu (nerozpoznané príkazy bez AI sa nerátajú). */
+/** Úlohy tohto mesiaca podľa druhu (nerozpoznané príkazy bez AI sa nerátajú) a čo AI tento mesiac stála. */
 export async function statistikaAgentaDb(tx: DbAleboTransakcia): Promise<StatistikaAgenta> {
   const riadky = await tx
     .select({ druh: agentUloha.druh, pocet: count() })
@@ -81,7 +85,12 @@ export async function statistikaAgentaDb(tx: DbAleboTransakcia): Promise<Statist
     .where(and(sql`${agentUloha.kedy} >= ${ZACIATOK_MESIACA}`, sql`not (${agentUloha.druh} <> 'ai' and ${agentUloha.vysledok} = 'nic')`))
     .groupBy(agentUloha.druh)
   const p = (druh: DruhUlohy) => Number(riadky.find((r) => r.druh === druh)?.pocet ?? 0)
-  return { bezAi: p('skript') + p('pravidlo'), sAi: p('ai'), skripty: p('skript'), pravidla: p('pravidlo') }
+  // kalendárny mesiac podľa času v Bratislave (ako počty úloh); súčet nákladu všetkých volaní AI
+  const [naklad] = await tx
+    .select({ spolu: sql<string>`coalesce(sum(${aiSpotreba.nakladUsd}), 0)::text` })
+    .from(aiSpotreba)
+    .where(sql`${aiSpotreba.kedy} >= ${ZACIATOK_MESIACA}`)
+  return { bezAi: p('skript') + p('pravidlo'), sAi: p('ai'), skripty: p('skript'), pravidla: p('pravidlo'), nakladUsd: cislo(d(naklad?.spolu ?? '0')) }
 }
 
 /**

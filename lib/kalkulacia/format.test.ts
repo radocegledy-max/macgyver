@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import { describe, expect, it } from 'vitest'
 
-import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli } from './format'
+import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli, usd } from './format'
 
 /** text s „_“ namiesto pevnej medzery – čitateľnejšie očakávania */
 const s = (text: string) => text.replaceAll('_', NB)
@@ -18,6 +18,14 @@ describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
     expect(eur('0')).toBe(s('0,00_€'))
     expect(eur(new Decimal('42.1'))).toBe(s('42,10_€'))
     expect(eur(null)).toBe('—')
+  })
+
+  it('usd – náklad AI (2 – 4 desatinné miesta)', () => {
+    expect(usd('0.21')).toBe(s('0,21_USD'))
+    expect(usd('0.0123')).toBe(s('0,0123_USD'))
+    expect(usd('1.5')).toBe(s('1,50_USD'))
+    expect(usd('0.000049')).toBe(s('0,00_USD'))
+    expect(usd('1234.56789')).toBe(s('1_234,5679_USD'))
   })
 
   it('pct, pct2 a prirážka v poli', () => {

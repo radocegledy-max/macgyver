@@ -226,7 +226,7 @@ function Navrh({
         </span>
       </div>
       {n.dokaz.zakazky.length > 0 && (
-        <Rozbalenie nazov={textZakaziekDokazu(n.dokaz)} className="-ml-2" rz="zakazky-dokazu">
+        <Rozbalenie nazov={textZakaziekDokazu(n.dokaz, n.druh)} className="-ml-2" rz="zakazky-dokazu">
           <ul className="mb-1 ml-2 mt-1 flex flex-col gap-0.5 border-l-2 border-line pl-3">
             {n.dokaz.zakazky.map((z) => (
               <li key={z.id} className="text-sm font-medium">

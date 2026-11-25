@@ -6,8 +6,9 @@
 import type { KrokSkriptu, PolozkaKroku, PovodSkriptu } from '@/lib/agent/kroky'
 import { percenta, vetaKroku, zoznam, type NazovKonfiguratora } from '@/lib/agent/texty'
 import type { Dokaz, ObsahNavrhu } from '@/lib/agent/zvyklosti'
-import type { Platba, Termin } from '@/lib/kalkulacia'
-import { fcislo, NB, plural } from '@/lib/kalkulacia/format'
+import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo, NB, plural, usd } from '@/lib/kalkulacia/format'
 import { formatujCas } from '@/lib/store/texty'
 import { textPravidla } from '@/lib/zostavy/texty'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
@@ -80,6 +81,16 @@ export function textStatistiky(s: { bezAi: number; sAi: number }): string {
   return `Tento mesiac: ${plural(s.bezAi, 'úloha', 'úlohy', 'úloh')} bez AI (skripty a pravidlá), ${fcislo(String(s.sAi), 0, 0)}${NB}s AI.`
 }
 
+/**
+ * Čo AI tento mesiac stála (súčet `ai_spotreba` za kalendárny mesiac v Bratislave – všetky použitia AI), suma ako
+ * v tabuľke Spotreba: „AI tento mesiac stála 0,21 USD (všetky použitia vrátane sprievodcu a textov).“; nula → „AI
+ * tento mesiac nestála nič.“
+ */
+export function textNakladuAi(nakladUsd: Cislo): string {
+  if (d(nakladUsd).isZero()) return 'AI tento mesiac nestála nič.'
+  return `AI tento mesiac stála ${usd(nakladUsd)} (všetky použitia vrátane sprievodcu a textov).`
+}
+
 /** Čas posledného prepočtu: „Naposledy prepočítané 24. 11. 2026 o 10:05.“; ešte nebol → veta, čo tlačidlo robí. */
 export function textPrepoctu(prepocitane: string | null): string {
   return prepocitane ? `Naposledy prepočítané ${formatujCas(prepocitane)}.` : 'Rozbor beží sám po každom odoslaní ponuky – alebo teraz tlačidlom.'
@@ -123,9 +134,13 @@ export function hodnotyTextov(o: Extract<ObsahNavrhu, { druh: 'texty' }>): { nov
   return { nova: textSplatok(o.hodnota), doterajsia: textSplatok(o.predvolena) }
 }
 
-/** Dôkaz s rozbalením: „v 5 zo 6 ponúk“ + „Z ktorých ponúk (5)“. */
-export function textZakaziekDokazu(d: Pick<Dokaz, 'zakazky'>): string {
-  return `Z ktorých ponúk (${d.zakazky.length})`
+/**
+ * Rozbalenie dôkazu: „v 5 zo 6 ponúk“ + „Z ktorých ponúk (5)“ – zoznam sú presne ponuky, ktoré dôkaz tvoria (rovnaké
+ * číslo). Opakovaný príkaz nerátá ponuky, ale prijatia („Prijatý s AI 3-krát“) – rozbalenie ukáže zákazky, v ktorých
+ * ho niekto prijal („V ktorých zákazkách (2)“).
+ */
+export function textZakaziekDokazu(d: Pick<Dokaz, 'zakazky'>, druh: ObsahNavrhu['druh'] = 'skript'): string {
+  return druh === 'prikaz' ? `V ktorých zákazkách (${d.zakazky.length})` : `Z ktorých ponúk (${d.zakazky.length})`
 }
 
 /** Hláška po prijatí návrhu. */

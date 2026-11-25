@@ -32,6 +32,11 @@ export function eur(x: CisloVstup | null): string {
   return x === null ? POMLCKA : fcislo(x, 2, 2) + NB + '€'
 }
 
+/** Náklad AI v USD: 2 – 4 desatinné miesta („0,0123 USD“, „1,50 USD“) – tabuľka Spotreba aj veta štatistiky agenta. */
+export function usd(x: CisloVstup): string {
+  return `${fcislo(x, 2, 4)}${NB}USD`
+}
+
 /** Percentá s 1 desatinným miestom: 0.2 → „20,0 %“. null (napr. prirážka pri nulovom náklade) → „—“. */
 export function pct(x: CisloVstup | null): string {
   return x === null ? POMLCKA : fcislo(d(x).times(STO), 1, 1) + NB + '%'
