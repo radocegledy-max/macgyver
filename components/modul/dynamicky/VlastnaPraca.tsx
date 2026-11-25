@@ -9,7 +9,7 @@ import { Pole, VyberPola } from '@/components/ui/Pole'
 import { Volba } from '@/components/ui/Volba'
 import { eur, mjL, parseNum, type Cislo } from '@/lib/kalkulacia'
 import type { SnimkaCeny, ZdrojVlastnejPrace } from '@/lib/kalkulacia/konfigurator/typy'
-import { pridajVlastnuPracu } from '@/lib/konfigurator/dynamicky/akcie'
+import { pridajVlastnuPracu, zdrojVlastnehoMaterialu } from '@/lib/konfigurator/dynamicky/akcie'
 import { doPolaCeny } from '@/lib/konfigurator/dynamicky/pohlad'
 import { hladajVCenniku } from '@/lib/sprava/akcie'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
@@ -30,22 +30,27 @@ const ZDROJE: { id: string; nazov: string; zdroj: ZdrojVlastnejPrace; zMiestnost
 const JEDNOTKY = ['ks', 'm²', 'bm', 'm', 'hod', 'kpl']
 const OD_ZNAKOV = 2
 
-type Formular = { nazov: string; mj: string; cena: string; zdroj: string; katalog: { id: string; snimka: SnimkaCeny; predaj: Cislo | null } | null }
+type Formular = { nazov: string; mj: string; cena: string; mnozstvo: string; zdroj: string; katalog: { id: string; snimka: SnimkaCeny; predaj: Cislo | null } | null }
 
 /**
  * „Vlastná práca“ na konci kroku (predloha `formaDl` / `htmlNova`): dlaždica, ktorá rozbalí formulár – názov práce
  * s našepkávaním z cenníka firmy (výber doplní názov, jednotku, cenu a položku cenníka), jednotka, cena za jednotku
  * a odkiaľ sa vezme množstvo (rádiá: kusy, ručne, z miestností – podlaha, steny, strop, obvod). „Pridať do kroku“
  * založí vlastnú dlaždicu kroku (oznam s Vrátiť). Otvorenie formulára rozpočet nemení.
+ *
+ * Materiál z prác (02, ukážka `htmlNovaOst`): „Vlastný materiál“ (názov z `texty.vlastnaPraca`) – namiesto „odkiaľ
+ * množstvo“ pole Množstvo; kusové MJ majú počítadlo, ostatné zadané množstvo.
  */
 export function VlastnaPraca({ krok }: { krok: string }) {
-  const { konfig, zmen, akcia, modul, kod } = useDynamicky()
+  const { konfig, zmen, akcia, modul, kod, definicia, prace } = useDynamicky()
+  const material = prace !== null
+  const nazovDlazdice = definicia.texty.vlastnaPraca ?? 'Vlastná práca'
   const data = useDataVyberu()
   const id = useId()
   const [otvorena, setOtvorena] = useState(false)
   const jednotky = data.merneJednotky.length > 0 ? data.merneJednotky : JEDNOTKY
-  const [f, setF] = useState<Formular>({ nazov: '', mj: jednotky.find((j) => j === 'ks') ?? jednotky[0] ?? 'ks', cena: '', zdroj: 'kusy', katalog: null })
-  const [chyba, setChyba] = useState<{ pole: 'nazov' | 'cena'; text: string } | null>(null)
+  const [f, setF] = useState<Formular>({ nazov: '', mj: jednotky.find((j) => j === 'ks') ?? jednotky[0] ?? 'ks', cena: '', mnozstvo: '', zdroj: 'kusy', katalog: null })
+  const [chyba, setChyba] = useState<{ pole: 'nazov' | 'cena' | 'mnozstvo'; text: string } | null>(null)
   const [navrhy, setNavrhy] = useState<{ dotaz: string; polozky: PolozkaKonfiguratora[] } | null>(null)
   const poradie = useRef(0)
   const dotaz = f.katalog ? '' : f.nazov.trim()
@@ -74,26 +79,29 @@ export function VlastnaPraca({ krok }: { krok: string }) {
     requestAnimationFrame(() => document.getElementById(`${id}-c`)?.focus())
   }
   const pridaj = () => {
-    const zdroj = ZDROJE.find((z) => z.id === f.zdroj) ?? (ZDROJE[0] as (typeof ZDROJE)[number])
+    const zdroj = material ? zdrojVlastnehoMaterialu(f.mj) : (ZDROJE.find((z) => z.id === f.zdroj) ?? (ZDROJE[0] as (typeof ZDROJE)[number])).zdroj
     const cena = f.cena.trim() === '' ? null : parseNum(f.cena)
+    const mnozstvo = material && f.mnozstvo.trim() !== '' ? parseNum(f.mnozstvo) : null
     const v =
-      f.cena.trim() !== '' && cena === null
-        ? ({ ok: false, pole: 'cena', chyba: 'Cena musí byť číslo, napr. 12,50.' } as const)
-        : pridajVlastnuPracu(
-            akcia,
-            konfig,
-            { krok, nazov: f.nazov, mj: f.mj, cena, zdroj: zdroj.zdroj, katalog: f.katalog ? { id: f.katalog.id, snimka: f.katalog.snimka } : null },
-            { prirazka: modul.prirazka, predajKatalogu: f.katalog?.predaj ?? null },
-          )
+      material && f.mnozstvo.trim() !== '' && mnozstvo === null
+        ? ({ ok: false, pole: 'mnozstvo', chyba: 'Množstvo musí byť číslo, napr. 2.' } as const)
+        : f.cena.trim() !== '' && cena === null
+          ? ({ ok: false, pole: 'cena', chyba: 'Cena musí byť číslo, napr. 12,50.' } as const)
+          : pridajVlastnuPracu(
+              akcia,
+              konfig,
+              { krok, nazov: f.nazov, mj: f.mj, cena, zdroj, katalog: f.katalog ? { id: f.katalog.id, snimka: f.katalog.snimka } : null, mnozstvo },
+              { prirazka: modul.prirazka, predajKatalogu: f.katalog?.predaj ?? null },
+            )
     if (!v.ok) {
       flushSync(() => setChyba({ pole: v.pole, text: v.chyba }))
-      document.getElementById(v.pole === 'nazov' ? `${id}-n` : `${id}-c`)?.focus()
+      document.getElementById(v.pole === 'nazov' ? `${id}-n` : v.pole === 'mnozstvo' ? `${id}-q` : `${id}-c`)?.focus()
       return
     }
-    if (!zmen(v.konfig, { oznam: `Pridaná práca: ${f.nazov.trim()}`, fokus: selDlazdice(`nova-${krok}`) })) return
+    if (!zmen(v.konfig, { oznam: `${material ? 'Pridaný materiál' : 'Pridaná práca'}: ${f.nazov.trim()}`, fokus: selDlazdice(`nova-${krok}`) })) return
     flushSync(() => {
       setOtvorena(false)
-      setF((x) => ({ nazov: '', mj: x.mj, cena: '', zdroj: x.zdroj, katalog: null }))
+      setF((x) => ({ nazov: '', mj: x.mj, cena: '', mnozstvo: '', zdroj: x.zdroj, katalog: null }))
     })
     const el = document.querySelector<HTMLElement>(selDlazdice(v.dlazdica))
     el?.scrollIntoView({ block: 'nearest' })
@@ -114,13 +122,13 @@ export function VlastnaPraca({ krok }: { krok: string }) {
         data-dlazdica={`nova-${krok}`}
         className={HLAVICKA}
       >
-        <ObsahHlavicky ikona="plus" nazov="Vlastná práca" popis="Názov, jednotka, cena a odkiaľ množstvo" zapnuta={otvorena} />
+        <ObsahHlavicky ikona="plus" nazov={nazovDlazdice} popis={material ? 'Názov, jednotka, množstvo a cena' : 'Názov, jednotka, cena a odkiaľ množstvo'} zapnuta={otvorena} />
       </button>
       {otvorena && (
         <form
           id={`${id}-f`}
           noValidate
-          aria-label="Vlastná práca"
+          aria-label={nazovDlazdice}
           className="mx-3.5 flex flex-col gap-2.5 border-t border-line pb-3.5 pt-3 max-md:mx-3"
           onSubmit={(e) => {
             e.preventDefault()
@@ -136,10 +144,10 @@ export function VlastnaPraca({ krok }: { krok: string }) {
         >
           <Pole
             id={`${id}-n`}
-            popis="Názov práce"
+            popis={material ? 'Názov materiálu' : 'Názov práce'}
             value={f.nazov}
             onChange={(e) => zmenPole({ nazov: e.currentTarget.value, katalog: null })}
-            placeholder="napr. Montáž dekoračnej lišty"
+            placeholder={material ? 'napr. Revízne dvierka 30 × 30' : 'napr. Montáž dekoračnej lišty'}
             chyba={chyba?.pole === 'nazov' ? chyba.text : undefined}
             maxLength={500}
             autoComplete="off"
@@ -163,7 +171,7 @@ export function VlastnaPraca({ krok }: { krok: string }) {
               </ul>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cx('grid gap-2', material ? 'grid-cols-3 max-md:grid-cols-2' : 'grid-cols-2')}>
             <VyberPola popis="Jednotka" value={f.mj} onChange={(e) => zmenPole({ mj: e.currentTarget.value })}>
               {(jednotky.includes(f.mj) ? jednotky : [f.mj, ...jednotky]).map((j) => (
                 <option key={j} value={j}>
@@ -171,6 +179,19 @@ export function VlastnaPraca({ krok }: { krok: string }) {
                 </option>
               ))}
             </VyberPola>
+            {material && (
+              <Pole
+                id={`${id}-q`}
+                popis="Množstvo"
+                inputMode="decimal"
+                value={f.mnozstvo}
+                onChange={(e) => zmenPole({ mnozstvo: e.currentTarget.value })}
+                placeholder="1"
+                chyba={chyba?.pole === 'mnozstvo' ? chyba.text : undefined}
+                autoComplete="off"
+                data-rz="mnozstvo-vlastnej-prace"
+              />
+            )}
             <Pole
               id={`${id}-c`}
               popis="Cena za jednotku"
@@ -184,6 +205,7 @@ export function VlastnaPraca({ krok }: { krok: string }) {
               data-rz="cena-vlastnej-prace"
             />
           </div>
+          {!material && (
           <fieldset className="m-0 min-w-0 border-0 p-0" data-rz="zdroj-vlastnej-prace">
             <legend className="mb-1.5 p-0 text-sm font-bold text-ink">Odkiaľ sa vezme množstvo</legend>
             <div className="flex flex-wrap gap-1.5">
@@ -194,6 +216,7 @@ export function VlastnaPraca({ krok }: { krok: string }) {
               ))}
             </div>
           </fieldset>
+          )}
           <div>
             <Button type="submit" variant="secondary" data-rz="pridat-vlastnu-pracu">
               <Icon name="plus" size={16} />

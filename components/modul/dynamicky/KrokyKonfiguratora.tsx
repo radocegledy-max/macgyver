@@ -15,8 +15,8 @@ import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
  * Názov záložky kroku (predloha `.kr`): kruh s číslom (✓ pri kroku s výberom; iba v širokom okne – v stĺpci vedľa
  * rozpočtu naživo a na mobile bez čísel), názov a pod ním akcentom „3 · 1 338 €“ (počet výskytov · suma kroku).
  */
-function NazovKroku({ cislo, nazov, text, aktualny }: { cislo: number; nazov: string; text: string; aktualny: boolean }) {
-  const ref = useZvyraznenie<HTMLSpanElement>(`kr:${cislo}`, text)
+function NazovKroku({ cislo, kluc, nazov, text, aktualny }: { cislo: number; kluc: string; nazov: string; text: string; aktualny: boolean }) {
+  const ref = useZvyraznenie<HTMLSpanElement>(`kr:${kluc}`, text)
   const ma = text !== ''
   return (
     <>
@@ -47,11 +47,12 @@ function NazovKroku({ cislo, nazov, text, aktualny }: { cislo: number; nazov: st
 /**
  * Pás krokov konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §6.2 `KrokyKonfiguratora`): záložky-odkazy `?krok=<n>`
  * (`ZalozkyOdkazy` ako záložky sekcií – bežný klik prepne krok bez načítania stránky, focus ostane na záložke a čítačka
- * dostane „Krok Podlahy, 4 zo 7.“), pri kroku s výberom ✓ a štítok „počet výskytov · suma“, vpravo ponuka ⋯.
+ * dostane „Krok Podlahy, 4 zo 7.“), pri kroku s výberom ✓ a štítok „počet výskytov · suma“ (materiál 02: počet riadkov),
+ * vpravo ponuka ⋯. Kreslia sa iba viditeľné kroky (02 skryje kroky bez prác) – číslo je poradie medzi nimi.
  */
 export function KrokyKonfiguratora() {
   const { kod, kroky, index, prejdi, korenRef } = useKonfigurator()
-  const { definicia, suhrny } = useDynamicky()
+  const { definicia, suhrny, viditelne } = useDynamicky()
   const naKlik = (e: MouseEvent<HTMLDivElement>) => {
     const odkaz = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-zalozka]')
     if (!odkaz || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -61,13 +62,20 @@ export function KrokyKonfiguratora() {
     if (i === index) return
     prejdi({ index: i }, { bezFokusu: true })
     const k = kroky[i]
-    if (k) oznamCitacke(korenRef.current, `Krok ${k.nazov}, ${i + 1} ${zZo(kroky.length)} ${kroky.length}.`)
+    const poradie = viditelne.indexOf(i)
+    if (k) oznamCitacke(korenRef.current, `Krok ${k.nazov}, ${poradie + 1} ${zZo(viditelne.length)} ${viditelne.length}.`)
   }
-  const zalozky = definicia.kroky.map((k, i) => ({
-    kluc: `d:${k.id}`,
-    nazov: <NazovKroku cislo={i + 1} nazov={k.nazov} text={suhrny.kroky[k.id]?.text ?? ''} aktualny={i === index} />,
-    href: adresaSkladania(kod, { krok: i }),
-  }))
+  const zalozky = viditelne.flatMap((i, poradie) => {
+    const k = definicia.kroky[i]
+    if (!k) return []
+    return [
+      {
+        kluc: `d:${k.id}`,
+        nazov: <NazovKroku cislo={poradie + 1} kluc={k.id} nazov={k.nazov} text={suhrny.kroky[k.id]?.text ?? ''} aktualny={i === index} />,
+        href: adresaSkladania(kod, { krok: i }),
+      },
+    ]
+  })
   return (
     <div onClickCapture={naKlik}>
       <ZalozkyOdkazy nazov="Kroky konfigurátora" aktualny="step" aktivna={`d:${definicia.kroky[index]?.id ?? ''}`} zalozky={zalozky} bezPosunu husto rz="kroky-konfiguratora" koniec={<PonukaDynamicka />} />

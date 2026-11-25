@@ -29,7 +29,7 @@ export type RozpocetNazivoProps = {
  * odoberie výskyt, súčasť ju vypne – oznam s Vrátiť). Prázdny: „Zatiaľ nič. Kliknite na prácu a hneď uvidíte cenu.“
  */
 export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulke }: RozpocetNazivoProps) {
-  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne } = useDynamicky()
+  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne, prace } = useDynamicky()
   const { prejdi } = useKonfigurator()
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
@@ -98,7 +98,7 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
             <p className="text-[13.5px] leading-normal">
               <b className="font-bold text-ink">Zatiaľ nič.</b>
               <br />
-              Kliknite na prácu a hneď uvidíte cenu.
+              {prace !== null ? 'Pridajte materiál k práci a hneď uvidíte cenu.' : 'Kliknite na prácu a hneď uvidíte cenu.'}
             </p>
           </div>
         ) : (

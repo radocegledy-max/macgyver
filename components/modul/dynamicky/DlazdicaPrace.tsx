@@ -23,12 +23,13 @@ import {
   prepniDlazdicu,
   prepniVlastneMnozstvo,
 } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaHlavicky, cenaPohladu, doPolaMnozstva, kusy, sucastiPohladu, textMnozstva, textZapnutej } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaHlavicky, cenaPohladu, doPolaMnozstva, hlavickaSkupiny, jednotkaPoctu, kusy, sucastiPohladu, textMnozstva, textZapnutej } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca } from './ParameterVolby'
 import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
+import { SkupinaMaterialu, StisenaSkupina, useSumaSkupiny } from './SkupinaMaterialu'
 import { SucastiVyskytu } from './SucastiVyskytu'
 import { Rozpis, VyskytDlazdice } from './VyskytDlazdice'
 
@@ -38,6 +39,8 @@ export const selDlazdice = (id: string) => `[data-rz="hlavicka-dlazdice"][data-d
 /** Box dlaždice (predloha `.dl`): biela plocha s rámikom 12 px; zapnutá = plocha `vybrany` a rámik 2 px akcentom. */
 export const BOX_DLAZDICE = 'min-w-0 rounded-card bg-card ramik transition-[background-color,box-shadow] duration-150'
 export const BOX_ZAPNUTEJ = 'bg-vybrany ramik-vybrany'
+/** Stíšená skupina materiálu (práca zanikla): tichá plocha a čiarkovaný rámik (ukážka `.dl.stisena`). */
+export const BOX_STISENEJ = 'border border-dashed border-ramik bg-pas shadow-none!'
 
 /** Hlavička dlaždice: ikona 44 px, názov a cena, znak + / ✓ (predloha `.dl-hlava`). */
 export function ObsahHlavicky({
@@ -46,6 +49,7 @@ export function ObsahHlavicky({
   popis,
   zapnuta,
   bezCeny = false,
+  stisena = false,
   popisRef,
 }: {
   ikona: string
@@ -53,16 +57,22 @@ export function ObsahHlavicky({
   popis: string
   zapnuta: boolean
   bezCeny?: boolean
+  /** stíšená skupina materiálu – tichá ikona, názov aj znak */
+  stisena?: boolean
   /** zvýraznenie zmeny sumy „spolu …“ */
   popisRef?: Ref<HTMLSpanElement>
 }) {
+  const zap = zapnuta && !stisena
   return (
     <>
-      <span aria-hidden="true" className={cx('grid size-11 place-items-center rounded-xl transition-colors duration-150', zapnuta ? 'bg-accent text-na-akcente' : 'bg-accent-soft text-accent-ink')}>
+      <span
+        aria-hidden="true"
+        className={cx('grid size-11 place-items-center rounded-xl transition-colors duration-150', stisena ? 'bg-card text-ink-2' : zap ? 'bg-accent text-na-akcente' : 'bg-accent-soft text-accent-ink')}
+      >
         <Icon name={ikonaDlazdice(ikona)} size={24} />
       </span>
       <span className="min-w-0">
-        <span className="block text-[15px] font-bold leading-tight text-ink">{nazov}</span>
+        <span className={cx('block text-[15px] font-bold leading-tight', stisena ? 'text-ink-2' : 'text-ink')}>{nazov}</span>
         <span ref={popisRef} className="-mx-1 mt-[3px] block w-fit rounded-md px-1 text-[13px] text-ink-2 num" data-rz="cena-dlazdice">
           {bezCeny ? <Chip tone="upozornenie">bez ceny</Chip> : popis}
         </span>
@@ -71,7 +81,7 @@ export function ObsahHlavicky({
         aria-hidden="true"
         className={cx(
           'grid size-[30px] place-items-center rounded-full border-[1.5px] transition-colors duration-150',
-          zapnuta ? 'border-accent bg-accent text-na-akcente' : 'border-ramik text-ink-2 group-hover:border-accent group-hover:text-accent',
+          stisena ? 'border-ramik text-ink-2' : zap ? 'border-accent bg-accent text-na-akcente' : 'border-ramik text-ink-2 group-hover:border-accent group-hover:text-accent',
         )}
       >
         <Icon name={zapnuta ? 'fajka' : 'plus'} size={16} />
@@ -90,6 +100,66 @@ export const HLAVICKA = 'group grid min-h-[76px] w-full grid-cols-[44px_minmax(0
  * a pätu „4 ks × [cena] … 240,00 €“. Čitateľ vidí iba zapnuté dlaždice bez ovládania.
  */
 export function DlazdicaPrace({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaDlazdica | null }) {
+  if (dl.mnozstvo.druh === 'zPrace') return <DlazdicaSkupiny dl={dl} />
+  return <DlazdicaPraceZakladna dl={dl} vlastna={vlastna} />
+}
+
+/**
+ * Dlaždica skupiny materiálu (docs/KONFIGURATOR-MATERIAL.md §6, ukážka `htmlSk`): hlavička „Materiál na obklad stien ·
+ * 38,2 m² · 120 × 60 · asi 412 €“ s + / ✓ (klik pridá skupinu s odporúčaným variantom, druhý ju odoberie – oznam
+ * s Vrátiť, bez otázky); zapnutá je cez celý riadok mriežky s riadkami materiálu, zapnutá so zaniknutou prácou je
+ * stíšená („neráta sa“, Odobrať).
+ */
+function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
+  const { z, konfig, zmen, akcia, upravy, gen, prace } = useDynamicky()
+  const zapnuta = jeZapnuta(konfig, dl.id)
+  const vyskyt = zapnuta ? konfig.dlazdice[dl.id]?.vyskyty[0] : undefined
+  const vysledok = vyskyt ? gen.vyskyty[vyskyt.id] : undefined
+  const suma = useSumaSkupiny(dl)
+  const hlavicka = prace ? hlavickaSkupiny(z, dl, prace, zapnuta ? (suma ?? { presne: '0', zaokruhlene: '0' }) : null) : { text: '', stisena: false }
+  const stisena = zapnuta && (hlavicka.stisena || vysledok?.praca?.existuje === false)
+  const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, hlavicka.text)
+
+  const prepni = () => {
+    const p = prepniDlazdicu(akcia, konfig, dl.id)
+    zmen(p.konfig, p.zapnuta ? undefined : { oznam: `Odobraté: ${dl.nazov}`, fokus: `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]` })
+  }
+
+  return (
+    <div
+      data-rz="dlazdica"
+      data-dlazdica={dl.id}
+      data-zapnuta={zapnuta || undefined}
+      data-stisena={stisena || undefined}
+      className={cx(BOX_DLAZDICE, zapnuta && (stisena ? BOX_STISENEJ : BOX_ZAPNUTEJ), zapnuta && 'col-span-full')}
+    >
+      {upravy ? (
+        <button
+          type="button"
+          aria-pressed={zapnuta}
+          onClick={prepni}
+          title={zapnuta ? 'Odobrať celý materiál k tejto práci' : 'Pridať materiál k tejto práci'}
+          data-rz="hlavicka-dlazdice"
+          data-dlazdica={dl.id}
+          className={HLAVICKA}
+        >
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={hlavicka.text} zapnuta={zapnuta} stisena={stisena} popisRef={sumaRef} />
+        </button>
+      ) : (
+        <div className={HLAVICKA} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id}>
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={hlavicka.text} zapnuta={zapnuta} stisena={stisena} />
+        </div>
+      )}
+      {zapnuta && vyskyt && (
+        <div className="mx-3.5 flex flex-col gap-3 border-t border-line pb-3.5 pt-3 max-md:mx-3" data-rz="telo-dlazdice">
+          {stisena || !vysledok ? <StisenaSkupina dl={dl} vyskyt={vyskyt} /> : <SkupinaMaterialu dl={dl} vyskyt={vyskyt} vysledok={vysledok} />}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaDlazdica | null }) {
   const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const zlozita = jeZlozita(dl)
@@ -218,7 +288,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
                   if (q !== null && vRozsahu(q, 'mnozstvo') && !d(q).eq(n)) zmen(nastavKusy(konfig, dl.id, vyskyt.id, q))
                 }}
                 onSipka={(smer, text) => krok(smer, text)}
-                nazov={`Množstvo (ks) – ${dl.nazov}`}
+                nazov={`Množstvo (${jednotkaPoctu(n, vysledok.mj)}) – ${dl.nazov}`}
                 sirka="w-[44px]"
                 stred
                 kluc={`kusy:${vyskyt.id}`}
@@ -233,10 +303,10 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
               >
                 <Icon name="plus" size={18} />
               </button>
-              <span className="text-[13px] font-semibold text-ink-2">ks</span>
+              <span className="text-[13px] font-semibold text-ink-2">{jednotkaPoctu(n, vysledok.mj)}</span>
             </>
           ) : (
-            <span className="font-bold num">{textMnozstva(n, 'ks')}</span>
+            <span className="font-bold num">{textMnozstva(n, vysledok.mj)}</span>
           )}
           {upravy && navrh !== null && dl.navrhMnozstva && (
             <CipPrepinaca zapnuty={d(n).eq(navrh)} onClick={() => zmen(nastavKusy(konfig, dl.id, vyskyt.id, String(Math.max(1, navrh))))} rz="navrh-mnozstva">
