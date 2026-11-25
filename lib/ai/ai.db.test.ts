@@ -372,6 +372,18 @@ describe('kontrola súvislostí a kontrola modulu', () => {
     await prijmiCezObchod(b.kontroly.find((k) => k.pravidlo === 'sprcha-hydroizolacia')!.navrh!)
     const c = (await skontrolujSuvislosti('stavba-praca')) as VysledokSuvislosti
     expect(c.kontroly.find((k) => k.pravidlo === 'sprcha-hydroizolacia')).toMatchObject({ stav: 'upozornenie', text: 'Sprchový kút má hydroizoláciu', navrh: null })
+
+    // kolo k12: návrh sa pripraví iba pre vybrané pravidlá (pravidlo s „Pridať prácu“ v dynamickom konfigurátore ho nemá)
+    const pocet = async () => (await db().select({ n: sql<number>`count(*)::int` }).from(aiNavrh))[0]!.n
+    const pred = await pocet()
+    const p = await kontextAktivnejZakazky({ zapis: true })
+    if (!p.ok) throw new Error('kontext')
+    const { skontrolujSuvislosti: suvislostiPoradcu } = await import('./poradca')
+    const bez = await suvislostiPoradcu(p.k, 'stavba-praca', { pravidla: ['sprcha-hydroizolacia'] })
+    expect(bez.kontroly.find((k) => k.pravidlo === 'stierkovanie-penetracia')).toMatchObject({ stav: 'chyba', navrh: null })
+    const vybrane = await suvislostiPoradcu(p.k, 'stavba-praca', { pravidla: ['stierkovanie-penetracia'] })
+    expect(vybrane.kontroly.find((k) => k.pravidlo === 'stierkovanie-penetracia')!.navrh?.id).toBe(stierka.navrh?.id)
+    expect(await pocet()).toBe(pred)
   })
 
   it('AI doplnenie súvislostí (mock): ďalší návrh s pôvodom ai a vysvetlenie; pravidlá ostávajú', async () => {

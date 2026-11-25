@@ -13,7 +13,7 @@ import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku, rozdielDavky } from '@/lib/operacie'
 
 import { novyKontextBehu } from './beh'
-import { HLASKY, hlaskaNerozpoznany } from './hlasky'
+import { bezAiAgenta, HLASKY, hlaskaNerozpoznany } from './hlasky'
 import { kodyPrac, textKonfiguratorovPrac, textKontextu, textPracZakazky } from './kontext'
 import { ulozNavrh } from './navrhy'
 import { NASTROJE, type NastrojAi } from './nastroje'
@@ -57,12 +57,6 @@ function riadkyZakazky(n: NovyNavrh, pred: Rozpocet): RiadokZhrnutia[] {
   }
   // bez zmeny súm a počtov aspoň predaj zákazky (rozpočtár vidí, že sa suma nemení)
   return out.length > 0 ? out : [{ popis: 'predaj zákazky', pred: z.pred.predaj, po: z.po.predaj, format: 'eur' }]
-}
-
-/** Veta bez AI pre agenta: k „Kontroly a výpočty fungujú ďalej“ patria aj skripty firmy a pravidlá (jedna veta, nie dve). */
-export function bezAiAgenta(sprava: string): string {
-  const KONTROLY = 'Kontroly a výpočty fungujú ďalej'
-  return sprava.includes(KONTROLY) ? sprava.replace(KONTROLY, 'Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej') : `${sprava} Skripty firmy a pravidlá bez AI fungujú ďalej.`
 }
 
 /**

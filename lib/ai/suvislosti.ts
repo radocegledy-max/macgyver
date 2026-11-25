@@ -28,7 +28,9 @@
  * Dynamický konfigurátor (docs/KONFIGURATOR-DYNAMICKY.md §5.4): generované riadky (`konfigKluc`) sú bežné položky
  * modulu – rátajú sa ako spúšťač aj ako existujúca práca (dlažba z dlaždice spustí pravidlo, nivelizácia z dlaždice ho
  * splní, duplicitu nenavrhne). Návrh „Pridať položku“ pridáva iba ručné položky (bez `konfigKluc`) – generovaný riadok
- * nikdy nemení ani neodstraňuje.
+ * nikdy nemení ani neodstraňuje. Od kola k12 panel v Skladaní dynamického konfigurátora namiesto neho ponúkne
+ * „Pridať prácu“, keď zapnutie dlaždice chýbajúcu požiadavku naozaj splní – overí to nasucho týmto istým porovnaním
+ * (`stavPoziadaviek`, `lib/konfigurator/dynamicky/suvislosti.ts`); pravidlá, texty viet ani návrhy sa tým nemenia.
  */
 import type { Modul, Polozka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
@@ -397,8 +399,7 @@ export function vyhodnotSuvislosti(
 
   const out: (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] = []
   for (const pravidlo of pravidla) {
-    const jePoziadavkou = (p: Polozka) => pravidlo.poziadavky.some((z) => zodpoveda(p.predmet, z))
-    const spustace = polozky.filter((p) => p.zapocitana && zodpoveda(p.predmet, pravidlo.spustac) && !jePoziadavkou(p))
+    const spustace = spustacePravidla(polozky, pravidlo)
     if (spustace.length === 0) continue
 
     const chybajuce: Poziadavka[] = []
@@ -408,12 +409,7 @@ export function vyhodnotSuvislosti(
     const lenBezMnozstva: { z: Poziadavka; kod: string | null }[] = []
     const splnajuce: Polozka[] = []
     for (const z of pravidlo.poziadavky) {
-      const najdene: { p: Polozka; kod: string; zapnuty: boolean }[] = []
-      for (const kod of z.moduly ?? [modulKod]) {
-        const x = polozkyModulu(kod)
-        if (!x) continue
-        for (const p of x.polozky) if (zodpoveda(p.predmet, z)) najdene.push({ p, kod, zapnuty: kod === modulKod || x.m.zapnuty })
-      }
+      const najdene = najdiPoziadavku(z, modulKod, polozkyModulu)
       const vPonuke = najdene.filter((x) => x.p.zapocitana && x.zapnuty)
       if (vPonuke.length === 0) {
         const vypnuty = najdene.find((x) => !x.zapnuty)
@@ -467,6 +463,51 @@ export function vyhodnotSuvislosti(
     })
   }
   return out
+}
+
+/** Spúšťače pravidla: započítané položky so vzorom spúšťača, ktoré nie sú samy požiadavkou („Špárovanie obkladu“). */
+function spustacePravidla(polozky: readonly Polozka[], pravidlo: Pravidlo): Polozka[] {
+  const jePoziadavkou = (p: Polozka) => pravidlo.poziadavky.some((z) => zodpoveda(p.predmet, z))
+  return polozky.filter((p) => p.zapocitana && zodpoveda(p.predmet, pravidlo.spustac) && !jePoziadavkou(p))
+}
+
+type NajdenaPolozka = { p: Polozka; kod: string; zapnuty: boolean }
+
+/** Položky, ktoré požiadavku spĺňajú vzorom, v moduloch požiadavky (otvorený modul sa ráta ako zapnutý). */
+function najdiPoziadavku(z: Poziadavka, modulKod: string, polozkyModulu: (kod: string) => { m: Modul; polozky: readonly Polozka[] } | null): NajdenaPolozka[] {
+  const najdene: NajdenaPolozka[] = []
+  for (const kod of z.moduly ?? [modulKod]) {
+    const x = polozkyModulu(kod)
+    if (!x) continue
+    for (const p of x.polozky) if (zodpoveda(p.predmet, z)) najdene.push({ p, kod, zapnuty: kod === modulKod || x.m.zapnuty })
+  }
+  return najdene
+}
+
+/**
+ * Stav požiadavky pravidla: `chyba` = nikde ju niet (návrh „Pridať položku“ ju doplní, ak patrí do otvoreného modulu –
+ * `doModulu`), `inde` = je iba mimo súčtu alebo vo vypnutom konfigurátore, `splnena` = je v ponuke.
+ */
+export type StavPoziadavky = { poziadavka: Poziadavka; stav: 'chyba' | 'inde' | 'splnena'; doModulu: boolean }
+
+/**
+ * Stav požiadaviek pravidla v module – to isté porovnanie ako `vyhodnotSuvislosti` (spúšťače, začiatky slov, započítanie,
+ * zapnutý konfigurátor), iba bez enginu: množstvá a poradie položiek o splnení nerozhodujú. Dynamický konfigurátor ním
+ * nasucho overí, či zapnutie práce chýbajúcu vec naozaj pridá (kolo k12, `lib/konfigurator/dynamicky/suvislosti.ts`).
+ * null = modul neexistuje alebo pravidlo sa v ňom nespustí.
+ */
+export function stavPoziadaviek(rozpocet: Rozpocet, modulKod: string, pravidlo: Pravidlo): StavPoziadavky[] | null {
+  const modul = rozpocet.moduly.find((m) => m.kod === modulKod)
+  if (!modul || spustacePravidla(modul.polozky, pravidlo).length === 0) return null
+  const polozkyModulu = (kod: string) => {
+    const m = kod === modulKod ? modul : rozpocet.moduly.find((x) => x.kod === kod)
+    return m ? { m, polozky: m.polozky } : null
+  }
+  return pravidlo.poziadavky.map((z) => {
+    const najdene = najdiPoziadavku(z, modulKod, polozkyModulu)
+    const stav = najdene.some((x) => x.p.zapocitana && x.zapnuty) ? 'splnena' : najdene.length > 0 ? 'inde' : 'chyba'
+    return { poziadavka: z, stav, doModulu: domovPoziadavky(z, modulKod) === modulKod }
+  })
 }
 
 /** Požiadavky (nominatív) podľa konfigurátora poznámky, v poradí pravidla. */

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, use, useCallback, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAgentAkJe, type ObsluhaAi } from '@/components/agent/AgentKontext'
 import type { ChybaPrikazuAi, SpustiPrikazAi } from '@/components/agent/aiAgenta'
@@ -13,6 +13,7 @@ import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
 import { UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from '@/lib/ai/ukazka'
 import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, VysledokPrikazu } from '@/lib/ai/typy'
 import { odoberajPamat, pamatAsistenta, zmenPamat } from '@/lib/asistent/pamat'
+import { praceSuvislosti } from '@/lib/konfigurator/dynamicky/suvislosti'
 import {
   naOverenie,
   navrhCenyPolozky,
@@ -67,6 +68,10 @@ export type HodnotaAsistenta = {
   pridava: string | null
   chybaSuvislosti: string | null
   pridajSuvislost: (pravidlo: string) => void
+  /** „Pridať prácu“ (dynamický konfigurátor, kolo k12) – zapne dlaždicu ako klik; false = nepodarilo sa */
+  pridajPracu: (pravidlo: string) => boolean
+  /** otvorený konfigurátor má práce (dynamický, obrazovka konfigurátora) – riadky môžu ponúknuť „Pridať prácu“ */
+  sPracami: boolean
 
   upozornenia: PolozkaUpozornenia[]
   /** počet na tlačidle (R30) */
@@ -87,21 +92,34 @@ function doObchodu(obchod: Obchod, n: NavrhAi, nazov = n.nazov): boolean {
   return obchod.pridajNavrh({ id: n.id, zdroj: 'ai', nazov, operacie: n.operacie }).ok
 }
 
-/** Automatická kontrola na serveri (`POST /api/ai/asistent`); pri chybe siete alebo servera null. */
+/**
+ * Automatická kontrola na serveri (`POST /api/ai/asistent`); pri chybe siete alebo servera null. `suvislosti` = pravidlá,
+ * pre ktoré server pripraví návrh „Pridať položku“ (prázdne = žiadne).
+ */
 async function kontrolaAsistenta(
   modul: string,
-  o: { cakajuce?: boolean; suvislosti?: boolean },
+  o: { cakajuce?: boolean; suvislosti?: readonly string[] },
 ): Promise<OdpovedKontrolyAsistenta | null> {
   try {
     const odpoved = await fetch('/api/ai/asistent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ modul, cakajuce: o.cakajuce === true, suvislosti: o.suvislosti === true }),
+      body: JSON.stringify({ modul, cakajuce: o.cakajuce === true, suvislosti: o.suvislosti && o.suvislosti.length > 0 ? o.suvislosti : false }),
     })
     return odpoved.ok ? ((await odpoved.json()) as OdpovedKontrolyAsistenta) : null
   } catch {
     return null
   }
+}
+
+/**
+ * Id položiek návrhu „Pridať položku“ v prehliadači (návrh sa tu iba vyhodnotí – uloží ho server so svojimi id): každá
+ * položka iné. S jedným id pre všetky by návrh s dvoma chýbajúcimi položkami („Umývadlo nemá batériu a sifón“) neplatil
+ * a riadok by nemal tlačidlo (opravené v kole k12).
+ */
+function idNavrhuSuvislosti(): () => string {
+  let n = 0
+  return () => `navrh-suvislosti-${++n}`
 }
 
 /** Vysvetlenie návrhu ceny do duchového riadka („Zdroj: priemer zo 6 zákaziek za 12 mesiacov.“). */
@@ -116,6 +134,8 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
  * - po otvorení panela: AI hľadá podobné predmety pre položky, pre ktoré sa cena bez AI nenašla (raz za reláciu);
  * - kontrola súvislostí sa vyhodnocuje hneď v prehliadači (tie isté pravidlá ako na serveri); „Pridať položku“
  *   použije návrh zo servera (`skontrolujSuvislosti` v `/api/ai/asistent`), aby sa zapísal ako prijatý AI návrh;
+ *   v dynamickom konfigurátore riadok ponúkne „Pridať prácu“, keď zapnutie dlaždice chýbajúcu vec naozaj pridá
+ *   (`praceSuvislosti` nasucho, kolo k12) – zapne ju panel Agent ako „pridaj <práca>“, bez servera a bez návrhu AI;
  * - všetko na pozadí ide cez route handlery (fetch), nie server actions – tie klient posiela po jednej a kontrola
  *   by zdržala ukladanie zmien;
  * - príkaz poradcu ide streamom `/api/ai/prikaz` (`citajStreamAi`); cieľové príkazy rieši server bez AI. Pole
@@ -144,6 +164,11 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const otvoreny = agent?.otvoreny ?? false
   const modalny = agent?.modalny ?? false
   const zavriAgenta = agent?.zavri
+  // práce otvoreného dynamického konfigurátora (prihlásené jeho obrazovkou – v Tabuľke nie sú) – „Pridať prácu“
+  const praceAgenta = agent?.prace?.kod === kod ? agent.prace : null
+  const definiciaPrac = praceAgenta?.definicia ?? null
+  const definiciaIdPrac = praceAgenta?.definiciaId ?? null
+  const pridajPracuAgenta = agent?.pridajPracu
   const zavri = useCallback((m?: { fokus?: boolean }) => zavriAgenta?.(m), [zavriAgenta])
 
   const [stavAi, setStavAi] = useState<StavAi | null>(null)
@@ -190,12 +215,26 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   // výsledok celej zákazky: požiadavky cez dva konfigurátory (dvere → osadenie v Stavbe – práca) sa vyhodnotia ako na
   // serveri (`kontrolaModulu`, nástroj skontroluj_modul) – množstvá položiek iného modulu bez ďalšieho výpočtu
   const kontrolySuvislosti = useMemo(
-    () => (modul && vysledok ? vyhodnotSuvislosti(rozpocet, kod, { vysledok, vysledokZakazky, noveId: () => 'navrh-suvislosti' }) : []),
+    () => (modul && vysledok ? vyhodnotSuvislosti(rozpocet, kod, { vysledok, vysledokZakazky, noveId: idNavrhuSuvislosti() }) : []),
     [rozpocet, kod, modul, vysledok, vysledokZakazky],
   )
+  // „Pridať prácu“ (kolo k12): iba pravidlá s „Pridať položku“, nasucho nad odloženým stavom (práca s voľbami pri
+  // písaní nezdrží) a iba pri otvorenom paneli s právom meniť; pred klikom sa overí znova nad aktuálnym stavom
+  const sPolozkou = kontrolySuvislosti
+    .filter((k) => k.novyNavrh !== null)
+    .map((k) => k.pravidlo)
+    .join(',')
+  const odlozeny = useDeferredValue(rozpocet)
+  const prace = useMemo(
+    () =>
+      otvoreny && upravy && definiciaPrac && definiciaIdPrac && sPolozkou
+        ? praceSuvislosti({ rozpocet: odlozeny, modulKod: kod, definicia: definiciaPrac, definiciaId: definiciaIdPrac, pravidla: sPolozkou.split(',') }).prace
+        : null,
+    [otvoreny, upravy, definiciaPrac, definiciaIdPrac, sPolozkou, odlozeny, kod],
+  )
   const suvislosti = useMemo(
-    () => riadkySuvislosti(kontrolySuvislosti.map((k) => ({ ...k, pridat: k.novyNavrh !== null }))),
-    [kontrolySuvislosti],
+    () => riadkySuvislosti(kontrolySuvislosti.map((k) => ({ ...k, pridat: k.novyNavrh !== null, praca: prace?.get(k.pravidlo) ?? null }))),
+    [kontrolySuvislosti, prace],
   )
 
   const upozornenia = useMemo(
@@ -323,15 +362,21 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         if (odpojeny.current) return
         const prva = prvaKontrola.current
         prvaKontrola.current = false
-        // návrhy „Pridať položku“ treba iba pre nesplnené pravidlá, ktoré ich ešte nemajú (klik je potom okamžitý)
+        // návrhy „Pridať položku“ treba iba pre nesplnené pravidlá, ktoré ich ešte nemajú (klik je potom okamžitý);
+        // pravidlo s „Pridať prácu“ (dynamický konfigurátor, kolo k12) návrh nepotrebuje – server sa naň nevolá
         const pred = obchod.stav()
         const vPred = pred.vysledok.moduly[kod]
-        const chybaju =
+        const bezNavrhu =
           upravy && vPred
-            ? vyhodnotSuvislosti(pred.rozpocet, kod, { vysledok: vPred, vysledokZakazky: pred.vysledok, noveId: () => 'navrh-suvislosti' }).some(
-                (x) => x.novyNavrh !== null && !navrhySuvislosti.current.has(x.pravidlo),
-              )
-            : false
+            ? vyhodnotSuvislosti(pred.rozpocet, kod, { vysledok: vPred, vysledokZakazky: pred.vysledok, noveId: idNavrhuSuvislosti() })
+                .filter((x) => x.novyNavrh !== null && !navrhySuvislosti.current.has(x.pravidlo))
+                .map((x) => x.pravidlo)
+            : []
+        const sPracou =
+          bezNavrhu.length > 0 && definiciaPrac && definiciaIdPrac
+            ? praceSuvislosti({ rozpocet: pred.rozpocet, modulKod: kod, definicia: definiciaPrac, definiciaId: definiciaIdPrac, pravidla: bezNavrhu }).prace
+            : null
+        const chybaju = bezNavrhu.filter((p) => !sPracou?.has(p))
         const k = await kontrolaAsistenta(kod, { cakajuce: prva, suvislosti: chybaju })
         if (odpojeny.current) return
         if (k) {
@@ -434,7 +479,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         const ziskaj = async (znova: boolean) => {
           if (!znova && navrhySuvislosti.current.has(pravidlo)) return navrhySuvislosti.current.get(pravidlo) ?? null
           await obchod.cakajNaUlozenie()
-          const k = await kontrolaAsistenta(kod, { suvislosti: true })
+          const k = await kontrolaAsistenta(kod, { suvislosti: [pravidlo] })
           if (!k?.suvislosti) throw new Error(HLASKY.chyba)
           for (const x of k.suvislosti.kontroly) if (x.navrh) navrhySuvislosti.current.set(x.pravidlo, x.navrh)
           return navrhySuvislosti.current.get(pravidlo) ?? null
@@ -467,6 +512,23 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       }
     },
     [upravy, obchod, kod, skocNaCiel],
+  )
+
+  /**
+   * „Pridať prácu“ (dynamický konfigurátor, kolo k12): nič sa nehádá – práca sa znova overí nasucho nad aktuálnym
+   * stavom (riadok mohol ukazovať odložený výsledok) a zapne ju panel Agent ako „pridaj <práca>“ (jedna dávka, jedno
+   * Vrátiť, veta s Vrátiť vo výsledku panela, úloha bez AI). Žiadny návrh AI, ručná položka ani volanie servera.
+   */
+  const pridajPracu = useCallback(
+    (pravidlo: string): boolean => {
+      if (!upravy || !definiciaPrac || !definiciaIdPrac || !pridajPracuAgenta) return false
+      setChybaSuvislosti(null)
+      const praca = praceSuvislosti({ rozpocet: obchod.stav().rozpocet, modulKod: kod, definicia: definiciaPrac, definiciaId: definiciaIdPrac, pravidla: [pravidlo] }).prace.get(pravidlo)
+      if (praca && pridajPracuAgenta(praca.dlazdica)) return true
+      setChybaSuvislosti('Prácu sa nepodarilo pridať. Skúste to znova.')
+      return false
+    },
+    [upravy, definiciaPrac, definiciaIdPrac, pridajPracuAgenta, obchod, kod],
   )
 
   // ------------------------------------------------------------------------------------------------- príkaz
@@ -558,6 +620,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       pridava,
       chybaSuvislosti,
       pridajSuvislost: (p) => void pridajSuvislost(p),
+      pridajPracu,
+      sPracami: praceAgenta !== null,
       upozornenia,
       pocet,
       skocNa,
@@ -582,6 +646,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       pridava,
       chybaSuvislosti,
       pridajSuvislost,
+      pridajPracu,
+      praceAgenta,
       upozornenia,
       pocet,
       skocNa,

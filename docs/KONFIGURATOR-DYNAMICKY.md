@@ -1132,6 +1132,18 @@ Rozbalenie môže trvať do 200 ms. Pri `prefers-reduced-motion` nie je pohyb ž
   ich v kroku.
 - **Asistent** (`AsistentModulu`) ostáva. Návrhy na generovaných riadkoch nevzniknú (§5.4). Od kola k11 príkaz
   v paneli Agent navrhuje v dynamickom konfigurátore práce (voľby) a „pridaj <práca>“ zapne dlaždicu bez AI (§5.4).
+  Od kola k12 (docs/AGENT.md §11):
+  - **Kontrola súvislostí** ponúkne pri chýbajúcej veci, na ktorú má konfigurátor prácu, **„Pridať prácu“** namiesto
+    „Pridať položku“ – s vetou „Práca: Silikónovanie (Obklady)“ pod textom riadka; klik zapne dlaždicu ako klik
+    (to isté ako „pridaj <práca>“: jedna dávka, jedno Vrátiť, krok práce, rozbalený výskyt), riadok sa zmení na
+    splnený; žiadny návrh AI ani ručná položka;
+  - práca sa ponúkne iba vtedy, keď jej zapnutie požiadavku naozaj splní – nasucho (`praceSuvislosti`: zapnutie ako
+    klik → generátor → to isté porovnanie ako `lib/ai/suvislosti.ts`, splniť ju musí hlavný riadok práce, nie súčasť);
+    v 01 to sú Silikónovanie (obklad → silikón) a Nivelizácia (dlažba → nivelácia); súčasti (Špárovanie, Penetrácia,
+    Sieťka) a hydroizolácia ostávajú „Pridať položku“;
+  - v Tabuľke konfigurátora ostáva „Pridať položku“ (obrazovka konfigurátora práce neprihlási);
+  - poznámka pri nedostupnej AI v paneli povie aj „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“
+    (`bezAiAgenta`).
 - **Ponuka ⋯** (`PonukaSkladania`) pre dynamický modul obsahuje:
   - Upraviť v tabuľke;
   - Zobraziť náklad a zisk;

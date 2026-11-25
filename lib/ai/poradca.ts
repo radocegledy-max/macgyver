@@ -319,16 +319,23 @@ export async function navrhyCien(k: KontextPoziadavky, modulKod: string, moznost
 
 /**
  * Kontrola súvislostí (pravidlá v kóde) s návrhmi „Pridať položku“ uloženými ako čakajúce AI návrhy. S `sAi`
- * AI doplní ďalšie chýbajúce súvisiace položky (ako návrh) a vysvetlí ich – pravidlá nenahrádza.
+ * AI doplní ďalšie chýbajúce súvisiace položky (ako návrh) a vysvetlí ich – pravidlá nenahrádza. `pravidla` = návrh
+ * sa uloží iba pre tieto pravidlá (kolo k12: pravidlo, ktoré v dynamickom konfigurátore ponúkne „Pridať prácu“, návrh
+ * nepotrebuje); vynechané = pre všetky nesplnené.
  */
-export async function skontrolujSuvislosti(k: KontextPoziadavky, modulKod: string, moznosti: { sAi?: boolean } = {}): Promise<VysledokSuvislosti> {
+export async function skontrolujSuvislosti(
+  k: KontextPoziadavky,
+  modulKod: string,
+  moznosti: { sAi?: boolean; pravidla?: readonly string[] } = {},
+): Promise<VysledokSuvislosti> {
   const r = rozpocetPoziadavky(k)
   const kontroly: KontrolaSuvislosti[] = []
   for (const s of vyhodnotSuvislosti(r, modulKod, { noveId: k.noveId })) {
     const { novyNavrh, ...kontrola } = s
-    const navrh = novyNavrh
-      ? await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novyNavrh, ktoId: k.pouzivatelId, kluc: `suvislost:${s.pravidlo}`, rozpocet: r })
-      : null
+    const navrh =
+      novyNavrh && (!moznosti.pravidla || moznosti.pravidla.includes(s.pravidlo))
+        ? await ulozNavrh(k.db, { verziaId: k.verziaId, modulKod, navrh: novyNavrh, ktoId: k.pouzivatelId, kluc: `suvislost:${s.pravidlo}`, rozpocet: r })
+        : null
     kontroly.push({ ...kontrola, navrh })
   }
   if (!moznosti.sAi) return { modul: modulKod, kontroly, ai: { stav: 'nepouzite' }, vysvetlenie: null }

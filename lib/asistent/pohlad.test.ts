@@ -26,6 +26,7 @@ import {
   TEXT_BEZ_ZDROJA,
   TEXT_HLADA,
   textPoctu,
+  textPraceSuvislosti,
   vysledokPrikazu,
   zoznamNavrhovCien,
   zoznamUpozorneni,
@@ -278,7 +279,7 @@ describe('kontrola súvislostí (Main:1837)', () => {
     const d = rozdielDavky(VZOR, sHydro)
     if (!d.ok) throw new Error(d.chyba.sprava)
     const po = riadkySuvislosti(vyhodnotSuvislosti(d.rozpocet, S).map((x) => ({ ...x, pridat: x.novyNavrh !== null })))
-    expect(po[3]).toEqual({ pravidlo: 'sprcha-hydroizolacia', text: 'Sprchový kút má hydroizoláciu', poznamka: 'Hydroizolácia nemá zadané množstvo.', ok: true, pridat: false })
+    expect(po[3]).toEqual({ pravidlo: 'sprcha-hydroizolacia', text: 'Sprchový kút má hydroizoláciu', poznamka: 'Hydroizolácia nemá zadané množstvo.', ok: true, pridat: false, praca: null })
   })
 
   it('bez penetrácie pod stierku: „Stierkovanie nemá penetráciu“ s „Pridať položku“ (maliarska penetrácia sa nepočíta)', () => {
@@ -287,6 +288,20 @@ describe('kontrola súvislostí (Main:1837)', () => {
     expect(riadky[0]).toMatchObject({ text: 'Stierkovanie nemá penetráciu', ok: false, pridat: true })
     // nesplnené bez možnosti návrhu (iba mimo súčtu) – „!“ bez tlačidla
     expect(riadkySuvislosti([{ pravidlo: 'x', stav: 'chyba', text: 't', poznamka: 'p', pridat: false }])[0]).toMatchObject({ ok: false, pridat: false })
+  })
+
+  it('dynamický konfigurátor (kolo k12): riadok s prácou ponúkne „Pridať prácu“ a povie, ktorá práca to bude', () => {
+    const praca = { dlazdica: 'silikon', nazov: 'Silikónovanie', krok: 'Obklady', poziadavky: ['silikon'] }
+    const [s, bez, splnene] = riadkySuvislosti([
+      { pravidlo: 'obklad-sparovanie', stav: 'chyba', text: 'Obklad nemá silikón', poznamka: null, pridat: true, praca },
+      { pravidlo: 'sprcha-hydroizolacia', stav: 'chyba', text: 'Sprchový kút nemá hydroizoláciu', poznamka: null, pridat: true, praca: null },
+      { pravidlo: 'dlazba-nivelizacia', stav: 'splnene', text: 'Dlažba má niveláciu', poznamka: null, pridat: false, praca },
+    ])
+    expect(s).toEqual({ pravidlo: 'obklad-sparovanie', text: 'Obklad nemá silikón', poznamka: null, ok: false, pridat: true, praca: { dlazdica: 'silikon', nazov: 'Silikónovanie', krok: 'Obklady' } })
+    expect(textPraceSuvislosti(s!.praca!)).toBe('Práca: Silikónovanie (Obklady)')
+    // bez práce „Pridať položku“ ako doteraz; splnený riadok tlačidlo nemá
+    expect(bez).toMatchObject({ pridat: true, praca: null })
+    expect(splnene).toMatchObject({ ok: true, pridat: false, praca: null })
   })
 })
 

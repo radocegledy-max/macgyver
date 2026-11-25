@@ -56,7 +56,8 @@ function Obrazovka() {
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
   const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data } = useDynamicky()
 
-  // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku
+  // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
+  // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12)
   const dlazdicePrikazu = useMemo(() => zoznamDlazdicPrikazu(definicia, konfig), [definicia, konfig])
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
@@ -83,6 +84,9 @@ function Obrazovka() {
         if (dl && jeZlozita(dl)) otvor(z.vyskyty.at(-1) ?? null)
         return { zapnute, ponechane }
       },
+      // kontrola súvislostí (kolo k12): „Pridať prácu“ – nasucho nad touto definíciou
+      definicia,
+      definiciaId: data.konfigurator.definiciaId,
     }),
     [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
   )

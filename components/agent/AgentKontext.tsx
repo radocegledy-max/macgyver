@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
-import { HLASKY } from '@/lib/ai/hlasky'
+import { bezAiAgenta, HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
 import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
@@ -19,7 +19,7 @@ import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
-import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
@@ -76,6 +76,12 @@ export type ObsluhaDlazdic = {
   krok: string | null
   /** zapne dlaždice ako klik; vráti zapnuté a predvolené voľby nových výskytov, null = nepodarilo sa uložiť */
   zapni: (ids: readonly string[]) => { zapnute: DlazdicaPrikazu[]; ponechane: string[] } | null
+  /**
+   * definícia konfigurátora a revízia pre modul bez volieb – kontrola súvislostí nasucho overí, ktorá práca chýbajúcu
+   * vec naozaj pridá („Pridať prácu“, kolo k12, `praceSuvislosti`)
+   */
+  definicia: DefiniciaKonfiguratora
+  definiciaId: string
 }
 
 /** Akcia čipu vo výsledku (kandidáti skriptu, viac zákaziek, príklady, nejasná práca). */
@@ -114,6 +120,13 @@ type HodnotaAgenta = {
   prihlas: (r: RegistraciaObrazovky | null) => void
   /** práce otvoreného dynamického konfigurátora (kolo k11) */
   prihlasDlazdice: (o: ObsluhaDlazdic | null) => void
+  /** práce otvoreného dynamického konfigurátora v Skladaní zákazky (null inde – aj v Tabuľke konfigurátora) */
+  prace: ObsluhaDlazdic | null
+  /**
+   * „Pridať prácu“ z kontroly súvislostí (kolo k12): zapne dlaždicu ako pravidlo „pridaj <práca>“ – jedna dávka, jedno
+   * Vrátiť, veta vo výsledku panela, úloha bez AI; false = práca sa nedá pridať (už je zapnutá, bez práva)
+   */
+  pridajPracu: (id: string) => boolean
 }
 
 /** Stav panela pre jeho obsah (pole, výsledok, časti). */
@@ -362,7 +375,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const cisloZakazky = stav?.cisloZakazky ?? null
   const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
   const lenCitanie = bezPrava !== null
-  const dlazdiceObrazovky = obrazovka === 'skladanie' && vZakazke ? (obsluhaDlazdic?.dlazdice ?? null) : null
+  const praceObrazovky = obrazovka === 'skladanie' && vZakazke ? obsluhaDlazdic : null
+  const dlazdiceObrazovky = praceObrazovky?.dlazdice ?? null
   /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
   const kontextPrikazu = useCallback(
     (s: StavAgenta | null): KontextPrikazu => {
@@ -561,7 +575,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       if (jeBezAi(v)) {
-        neviem(v.sprava)
+        // aj v Skladaní (poradca) tá istá veta ako agent: skripty firmy a pravidlá bez AI fungujú ďalej (kolo k12)
+        neviem(bezAiAgenta(v.sprava))
         void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return
       }
@@ -684,6 +699,22 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       vykonajDlazdice({ druh: 'dlazdice', zapnut: d.zapnuta ? [] : [id], uzZapnute: d.zapnuta ? [id] : [], nenajdene: [], nejasne: [] }, `pridaj ${d.nazov}`)
     },
     [obsluhaDlazdic, vykonajDlazdice],
+  )
+
+  /**
+   * „Pridať prácu“ v Kontrole súvislostí (kolo k12): to isté ako čip práce – príkaz „pridaj <práca>“ v poli, zapnutie
+   * ako klik (jedno Vrátiť), veta „Pridaná práca: …“ s Vrátiť, úloha `pravidlo`. Čakajúci návrh AI sa zahodí ako pri
+   * novom príkaze.
+   */
+  const pridajPracu = useCallback(
+    (id: string): boolean => {
+      const d = praceObrazovky?.dlazdice.find((x) => x.id === id)
+      if (!d || d.zapnuta || !obchod || bezPrava) return false
+      zahodNavrh()
+      zapniDlazdicu(id)
+      return true
+    },
+    [praceObrazovky, obchod, bezPrava, zahodNavrh, zapniDlazdicu],
   )
 
   const vykonaj = useCallback(
@@ -950,8 +981,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   // ------------------------------------------------------------------------------------------- hodnoty
 
   const hodnota = useMemo<HodnotaAgenta>(
-    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice }),
-    [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner],
+    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu }),
+    [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu],
   )
   const panel = useMemo<HodnotaPanela>(
     () => ({
