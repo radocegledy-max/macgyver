@@ -92,15 +92,32 @@ export type NavigaciaKroku = {
 /**
  * Spodná lišta (predloha `spat` / `dalej`): Späť = predošlý krok → posledný krok predošlého zapnutého konfigurátora
  * → Výmery; Ďalej = ďalší krok → („Ďalší konfigurátor“) prvý krok ďalšieho → („Na ponuku“) Ponuka. Konfigurátor,
- * ktorý medzi zapnutými nie je, ide ako posledný (Ďalej na Ponuku, Späť na Výmery).
+ * ktorý medzi zapnutými nie je, ide ako posledný (Ďalej na Ponuku, Späť na Výmery). `viditelne` = indexy krokov, ktoré
+ * sa kreslia (materiál z prác skryje kroky bez prác – docs/KONFIGURATOR-MATERIAL.md §6): Späť a Ďalej skryté kroky
+ * preskočia; vynechané = všetky kroky.
  */
-export function navigaciaKroku({ kod, index, pocetKrokov, zapnute }: { kod: string; index: number; pocetKrokov: number; zapnute: readonly string[] }): NavigaciaKroku {
+export function navigaciaKroku({
+  kod,
+  index,
+  pocetKrokov,
+  zapnute,
+  viditelne,
+}: {
+  kod: string
+  index: number
+  pocetKrokov: number
+  zapnute: readonly string[]
+  viditelne?: readonly number[]
+}): NavigaciaKroku {
   const poradie = zapnute.indexOf(kod)
   const predosly = poradie > 0 ? zapnute[poradie - 1] : undefined
   const dalsi = poradie >= 0 ? zapnute[poradie + 1] : undefined
+  const kroky = viditelne ?? Array.from({ length: pocetKrokov }, (_, i) => i)
+  const pred = kroky.filter((i) => i < index && i >= 0).at(-1)
+  const po = kroky.find((i) => i > index && i < pocetKrokov)
   const spat: CielKroku =
-    index > 0 ? { druh: 'krok', index: index - 1 } : predosly ? { druh: 'adresa', href: adresaSkladania(predosly, { krok: POSLEDNY_KROK }) } : { druh: 'adresa', href: TRASY.vymery }
-  if (index < pocetKrokov - 1) return { spat, dalej: { druh: 'krok', index: index + 1 }, coDalej: { druh: 'krok', index: index + 1 } }
+    pred !== undefined ? { druh: 'krok', index: pred } : predosly ? { druh: 'adresa', href: adresaSkladania(predosly, { krok: POSLEDNY_KROK }) } : { druh: 'adresa', href: TRASY.vymery }
+  if (po !== undefined) return { spat, dalej: { druh: 'krok', index: po }, coDalej: { druh: 'krok', index: po } }
   if (dalsi) return { spat, dalej: { druh: 'adresa', href: adresaSkladania(dalsi) }, coDalej: { druh: 'konfigurator', kod: dalsi } }
   return { spat, dalej: { druh: 'adresa', href: TRASY.ponuka }, coDalej: { druh: 'ponuka' } }
 }

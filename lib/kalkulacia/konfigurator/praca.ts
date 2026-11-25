@@ -188,6 +188,14 @@ export function pracaExistuje(dl: Dlazdica, prace: PraceZdrojov): boolean {
   return p === null || p.length > 0
 }
 
+/**
+ * Súčet hlavných množstiev výskytov prác na 2 desatinné miesta (pás prác a hlavička skupiny v rozhraní – rovnaký súčet
+ * ako hlavné množstvo skupiny v generátore).
+ */
+export function mnozstvoPrac(prace: readonly Pick<VyskytPrace, 'mnozstvo'>[]): Cislo {
+  return cislo(r2(prace.reduce((s, x) => s.plus(d(x.mnozstvo)), NULA)))
+}
+
 /** Výskyty spĺňajú podmienku riadku materiálu (`Sucast.ak`; chýba / null = všetky). */
 export function vyhovujucePrace(ak: PodmienkaPrace | null | undefined, prace: readonly VyskytPrace[]): VyskytPrace[] {
   return ak == null ? [...prace] : prace.filter((v) => platiPodmienkaPrace(ak, v))

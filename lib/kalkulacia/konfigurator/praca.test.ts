@@ -9,6 +9,7 @@ import {
   BEZ_VARIANTU,
   ceil6,
   klucAko,
+  mnozstvoPrac,
   odporucaniaSkupiny,
   odporucanyVariant,
   parametreSpotreby,
@@ -343,6 +344,11 @@ describe('rezerva a kľúč „Ako sa to ráta“', () => {
     expect(klucAko({ id: 'flex' })).toBe('flex')
     expect(klucAko(null)).toBe(BEZ_VARIANTU)
     expect(BEZ_VARIANTU).toBe('-')
+  })
+  it('súčet množstiev prác na 2 desatinné miesta (pás prác), bez prác 0', () => {
+    expect(mnozstvoPrac([{ mnozstvo: '271.6' }, { mnozstvo: '15.8' }])).toBe('287.4')
+    expect(mnozstvoPrac([{ mnozstvo: '0.005' }])).toBe('0.01')
+    expect(mnozstvoPrac([])).toBe('0')
   })
   it('definícia 02 má revíziu 02 iba v testoch', () => {
     expect(DEFINICIA_02_ID).not.toBe(DEFINICIA_01_ID)
