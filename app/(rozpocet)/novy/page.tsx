@@ -11,12 +11,14 @@ import { TRASY } from '@/lib/moduly'
 export const metadata: Metadata = { title: 'AI sprievodca' }
 
 /**
- * AI sprievodca novej zákazky (Vzhľad B §4.8). Rola Len na čítanie zákazku zakladať nesmie – namiesto formulára
+ * AI sprievodca novej zákazky (Vzhľad B §4.8); `?popis=` predvyplní poznámku zadania (príkaz agenta). Rola Len na čítanie zákazku zakladať nesmie – namiesto formulára
  * dostane tichý box s vetou prečo a cestou na Zákazky (server to overuje aj v POST /api/ai/sprievodca a v `pouziPlan`).
  */
-export default async function NovyStranka() {
+export default async function NovyStranka({ searchParams }: PageProps<'/novy'>) {
   const pouzivatel = await vyzadujPouzivatela()
-  if (await smieUpravovat(pouzivatel)) return <Sprievodca />
+  // agent: „nová zákazka <dlhý popis>“ otvorí sprievodcu s predvyplneným popisom (poznámka zadania)
+  const { popis } = await searchParams
+  if (await smieUpravovat(pouzivatel)) return <Sprievodca popis={typeof popis === 'string' ? popis.slice(0, 2000) : ''} />
   return (
     <Stranka>
       <HlavickaObrazovky nadtitul={<KontextSprievodcu />} nadpis="Máte prístup len na čítanie" />

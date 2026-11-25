@@ -27,6 +27,14 @@ export function useObchod(): Obchod {
   return obchod
 }
 
+/**
+ * Obchod z kontextu alebo null – pre rám, ktorý beží aj bez aktívnej zákazky (panel agenta na Zákazkách a v Správe;
+ * `ObchodRozpoctu` bez zákazky provider nemá).
+ */
+export function useObchodAkJe(): Obchod | null {
+  return useContext(KontextObchodu)
+}
+
 /** Hodnota vybraná zo stavu obchodu (rozpočet, história, ukladanie, hláška, návrhy, výsledok enginu). */
 export function useRozpocet<U>(selektor: (stav: StavObchodu) => U, rovnake: Rovnake<U> = Object.is): U {
   const obchod = useObchod()

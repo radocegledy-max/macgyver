@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { AgentProvider } from '@/components/agent/AgentKontext'
 import { BocnyPanel } from '@/components/ram/BocnyPanel'
 import { FocusPoPrechode } from '@/components/ram/FocusPoPrechode'
 import { HornaListaMobil } from '@/components/ram/HornaListaMobil'
@@ -22,7 +23,7 @@ import type { RezimUprav } from '@/lib/store'
  * Rám všetkých obrazoviek aplikácie (Vzhľad B §3): vľavo tmavý bočný panel (od 1 024 px; mimo zákazky Zákazky
  * a Správa s jej obrazovkami, v zákazke kroky a konfigurátory, dole Zákazka spolu a účet), pod 1 024 px horná lišta so
  * zásuvkou a pásom krokov; vpravo obsah obrazovky (prvý riadok s kontextom a nástrojmi kreslí `HlavickaObrazovky`,
- * obrazovka kroku 1 – 3 si na koniec vloží spodnú lištu `SpodnaLista`) a príkazová paleta (Ctrl K). Údaje zákazky
+ * obrazovka kroku 1 – 3 si na koniec vloží spodnú lištu `SpodnaLista`), panel Agent (`AgentProvider`) a príkazová paleta (Ctrl K). Údaje zákazky
  * a obchod rozpočtu sú jeden stav pre panel (sumy konfigurátorov a zákazky naživo), prvý riadok (Vrátiť zmenu) aj
  * všetky kroky. Layout ostáva pripojený pri prechodoch medzi obrazovkami. „Správa“ v paneli a palete iba pre rolu,
  * ktorá vidí niektorú jej obrazovku. Bez prihlásenia sa sem nikto nedostane: proxy presmeruje bez cookie, stráž overí
@@ -56,16 +57,19 @@ export default async function RozpocetLayout({ children }: { children: ReactNode
           konfiguratory={aktivny && { definicie: aktivny.definicie, aktivne: aktivny.aktivneDefinicie }}
         >
           <RamProvider>
-            <RamAplikacie>
-              <SkokNaObsah />
-              <BocnyPanel {...panel} />
-              <HornaListaMobil {...panel} />
-              <Obsah>{children}</Obsah>
-            </RamAplikacie>
-            <FocusPoPrechode />
-            <PolozkyUctuVPalete pouzivatel={panel.pouzivatel} />
-            <StavUkladaniaRamu />
-            <CommandPalette sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
+            {/* Agent na každej obrazovke rámu: tlačidlo v prvom riadku obsahu a jeden panel (vnútri obchodu – skripty a pravidlá menia zákazku) */}
+            <AgentProvider rola={pouzivatel.rola}>
+              <RamAplikacie>
+                <SkokNaObsah />
+                <BocnyPanel {...panel} />
+                <HornaListaMobil {...panel} />
+                <Obsah>{children}</Obsah>
+              </RamAplikacie>
+              <FocusPoPrechode />
+              <PolozkyUctuVPalete pouzivatel={panel.pouzivatel} />
+              <StavUkladaniaRamu />
+              <CommandPalette sprava={sprava} novy={pouzivatel.rola !== 'citatel'} />
+            </AgentProvider>
           </RamProvider>
         </ObchodRozpoctu>
       </PaletaProvider>

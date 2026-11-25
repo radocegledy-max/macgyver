@@ -5,7 +5,7 @@ import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky, SANITA, up
 import { otvorTabulku, riadokTabulky, zalozSVolbami } from './priprava/k7-integracie'
 
 /**
- * Asistent v skladaní (Vzhľad B §3, §4.4): tlačidlo „Asistent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
+ * Agent v skladaní (Vzhľad B §3, §4.4, docs/AGENT.md): tlačidlo „Agent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
  * od 768 px nemodálny pri pravom okraji, pod 768 px modálny cez celé okno), cieľový príkaz a AI návrh z mocku
  * (e2e/ai-mock.json), návrh ceny ako duchový riadok pod riadkom tabuľky položiek a skoky na položku – otvoria jej
  * sekciu a riadok. Správanie AI sa nemení. Každý test má vlastnú kópiu vzorovej zákazky.
@@ -45,9 +45,9 @@ test.afterAll(async () => {
   await upracCennik(CENNIK)
 })
 
-const tlacidlo = (page: Page) => hornaLista(page).getByRole('button', { name: /^Asistent/ })
-const panel = (page: Page) => page.getByRole('dialog', { name: 'Asistent a kontrola' })
-const prikaz = (page: Page) => panel(page).getByRole('textbox', { name: 'Príkaz' })
+const tlacidlo = (page: Page) => hornaLista(page).getByRole('button', { name: /^Agent/ }).first()
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Agent' })
+const prikaz = (page: Page) => panel(page).getByRole('textbox', { name: 'Čo mám spraviť?' })
 
 /** Kópia vzoru otvorená v skladaní konfigurátora `kod` (predvolene Batérie / sanita – bez definície). */
 async function otvor(page: Page, nazov: string, kod = SANITA): Promise<void> {

@@ -90,10 +90,17 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
           posledna: aktivny.verzia.posledna,
         }}
         karta={kartaZakazky(detail.zakazka, aktivny.zakazka.id)}
+        porovnanieVerzii={porovnanieVerzii(detail.verzie)}
         vydane={vydanePonuky(detail.verzie)}
         upravy={upravy}
         admin={pouzivatel.rola === 'admin'}
       />
     </Stranka>
   )
+}
+
+/** Dve posledné verzie zákazky na zhrnutie zmien v paneli Agent (verzie sú najnovšia prvá); pri jednej verzii null. */
+function porovnanieVerzii(verzie: readonly { id: string; cislo: number }[]) {
+  const [nova, stara] = verzie
+  return nova && stara ? { stara: { id: stara.id, nazov: `verzia ${stara.cislo}` }, nova: { id: nova.id, nazov: `Verzia ${nova.cislo}` } } : null
 }
