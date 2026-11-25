@@ -98,9 +98,12 @@ export function praceZdroja(zdroj: ZdrojPrac, miestnosti: readonly Miestnost[], 
   const pamat = pamatPrac.get(zdroj)
   if (pamat && pamat.miestnosti === miestnosti && pamat.vypocet === vypocet) return pamat.prace
   const out = new Map<Id, VyskytPrace[]>()
-  pamatPrac.set(zdroj, { miestnosti, vypocet, prace: out })
+  const zapamataj = () => {
+    pamatPrac.set(zdroj, { miestnosti, vypocet, prace: out })
+    return out
+  }
   const { definicia, konfig } = zdroj
-  if (!zdroj.zapnuty || konfig === null || definicia === null) return out
+  if (!zdroj.zapnuty || konfig === null || definicia === null) return zapamataj()
   const g = generujModul({ definicia, konfig, miestnosti, vypocet, zdroje: {} })
   const videne = new Set<string>()
   for (const x of dlazdiceModulu(definicia, konfig)) {
@@ -123,7 +126,8 @@ export function praceZdroja(zdroj: ZdrojPrac, miestnosti: readonly Miestnost[], 
       out.set(x.dlazdica.id, prace)
     }
   }
-  return out
+  // do pamäte až hotový výsledok – výnimka generátora nesmie nechať zapamätaný neúplný zoznam prác
+  return zapamataj()
 }
 
 /**
