@@ -11,7 +11,7 @@ export async function zalozSkript(nazov: string, kroky: KrokSkriptu[], moznosti:
   return sDatabazou(async (db) => {
     const r = await db.execute<{ id: string }>(sql`
       insert into agent_skript (nazov, popis, frazy, kroky, aktivny)
-      values (${nazov}, ${moznosti.popis ?? ''}, ${moznosti.frazy ?? []}::text[], ${JSON.stringify(kroky)}::jsonb, ${moznosti.aktivny ?? true})
+      values (${nazov}, ${moznosti.popis ?? ''}, array(select jsonb_array_elements_text(${JSON.stringify(moznosti.frazy ?? [])}::jsonb)), ${JSON.stringify(kroky)}::jsonb, ${moznosti.aktivny ?? true})
       returning id`)
     return r.rows[0]!.id
   })
