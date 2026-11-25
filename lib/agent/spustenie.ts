@@ -1,0 +1,319 @@
+/**
+ * Spustenie skriptu firmy (docs/AGENT.md §3) – čistá funkcia nad rozpočtom zákazky a cenníkmi: kroky idú po poradí
+ * nad priebežným stavom a výsledok je **jedna dávka** operácií (`lib/operacie`) = jedno Vrátiť. Beží bez AI.
+ *
+ * Skript nič nemaže ani neprepisuje: položka, ktorá v konfigurátore už je, sa preskočí; dlaždica, ktorá už má výskyt,
+ * ostane; prirážku a texty mení iba krok, ktorý to výslovne hovorí. Čo pribudlo, čo sa preskočilo a prečo, povie
+ * `VysledokSpustenia` – vetu pre panel skladá `vetyVysledku` (čísla z enginu – `rozdielDavky`).
+ */
+import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { konfigZRychlehoStartu, najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, KonfigModulu, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import { jeZapnuta, konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
+import { operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import type { Operacia } from '@/lib/operacie'
+import { aplikujDavku, naPresnost } from '@/lib/operacie'
+import type { PolozkaKonfiguratora, SekciaKonfiguratora, Zostava } from '@/lib/sprava/typy'
+import { operacieZostavy, predvoleneVolby, rozvinZostavu, vybraneRiadky } from '@/lib/zostavy'
+import type { BeznaVymera, PolozkaZostavy } from '@/lib/zostavy/typy'
+import type { KrokSkriptu } from './kroky'
+
+/** Cenník konfigurátora (aktívne položky) v tvare, s ktorým pracujú zostavy. */
+export type CennikKonfiguratora = { sekcie: readonly SekciaKonfiguratora[]; podlaId: ReadonlyMap<string, PolozkaKonfiguratora> }
+
+export type KontextSpustenia = {
+  /** cenník každého konfigurátora, ktorého sa skript týka */
+  cenniky: Readonly<Record<string, CennikKonfiguratora>>
+  /** zostavy krokov `zostava` podľa id (aj neaktívne – skript ich použije, ak existujú) */
+  zostavy: Readonly<Record<string, Zostava>>
+  /** položky cenníka skriptu, ktoré sú archivované (dôvod preskočenia) */
+  archivovane: ReadonlySet<string>
+  /** revízie definícií (pripnuté aj aktívne) a aktívna revízia podľa konfigurátora */
+  definicie: Definicie
+  aktivneDefinicie: Readonly<Record<string, Uuid>>
+  /** aktuálne ceny položiek cenníka definície podľa konfigurátora (snímka do volieb) */
+  cenyDefinicii: Readonly<Record<string, Readonly<Record<Uuid, SnimkaCeny>>>>
+  /** bežné výmery firmy (názov a MJ výmery, ktorú zákazka nemá) */
+  bezneVymery: readonly BeznaVymera[]
+  noveId: () => string
+}
+
+export type DovodPreskocenia =
+  /** položka cenníka v konfigurátore zákazky už je */
+  | 'uzVZakazke'
+  | 'archivovana'
+  /** položka už nie je v cenníku tohto konfigurátora */
+  | 'mimoKonfiguratora'
+  | 'neznamyKonfigurator'
+  | 'zostavaNeexistuje'
+  /** konfigurátor nemá dlaždice (nie je dynamický) */
+  | 'bezDefinicie'
+  | 'rychlyStartNeexistuje'
+  /** dlaždica už má výskyt – skript ju nemení */
+  | 'dlazdicaUzMaVyskyt'
+
+export type Preskocena = { dovod: DovodPreskocenia; nazov: string; modul: string | null }
+
+export type VysledokSpustenia = {
+  operacie: Operacia[]
+  /** pridané položky podľa konfigurátora (v poradí prvého pridania) */
+  pridane: { modul: string; pocet: number }[]
+  /** konfigurátory, ktoré skript zapol */
+  zapnute: string[]
+  /** výskyty dlaždíc z rýchleho štartu podľa konfigurátora */
+  vyskyty: { modul: string; pocet: number }[]
+  prirazky: { modul: string; pred: Cislo; po: Cislo }[]
+  texty: { modul: string; polia: ('poznamky' | 'termin' | 'platby')[] }[]
+  /** výmery bez hodnoty, na ktoré pridané položky čakajú (aj nové, ktoré skript pridal bez hodnoty) */
+  cakajuNaVymery: { kod: string; nazov: string; polozky: number }[]
+  /** pridané položky bez množstva (výmera × koeficient bez hodnoty výmery) */
+  bezMnozstva: number
+  /** zákazka nemá miestnosti – riadky dlaždíc ostanú bez množstva, kým ich krok Výmery nedoplní */
+  bezMiestnosti: boolean
+  preskocene: Preskocena[]
+}
+
+/** Operácia skriptu sa nedala aplikovať (nemalo by nastať – kroky sa skladajú nad priebežným stavom). */
+export class ChybaSkriptu extends Error {
+  constructor(sprava: string) {
+    super(sprava)
+    this.name = 'ChybaSkriptu'
+  }
+}
+
+type Priebeh = {
+  r: Rozpocet
+  v: VysledokSpustenia
+}
+
+function pridajOperacie(p: Priebeh, nove: readonly Operacia[]): void {
+  if (nove.length === 0) return
+  const a = aplikujDavku(p.r, nove)
+  if (!a.ok) throw new ChybaSkriptu(a.chyba.sprava)
+  p.r = a.rozpocet
+  p.v.operacie.push(...nove)
+}
+
+function pripocitaj(zoznam: { modul: string; pocet: number }[], modul: string, pocet: number): void {
+  if (pocet === 0) return
+  const x = zoznam.find((z) => z.modul === modul)
+  if (x) x.pocet += pocet
+  else zoznam.push({ modul, pocet })
+}
+
+/** Zapne konfigurátor (ak je vypnutý); neznámy → false a preskočený krok. */
+function zapni(p: Priebeh, kod: string, nazovKroku: string): boolean {
+  const m = p.r.moduly.find((x) => x.kod === kod)
+  if (!m) {
+    p.v.preskocene.push({ dovod: 'neznamyKonfigurator', nazov: nazovKroku, modul: kod })
+    return false
+  }
+  if (!m.zapnuty) {
+    pridajOperacie(p, [{ typ: 'modul.uprav', modul: kod, zmeny: { zapnuty: true } }])
+    if (!p.v.zapnute.includes(kod)) p.v.zapnute.push(kod)
+  }
+  return true
+}
+
+/** Výmera, ktorú zákazka nemá: pridá sa bez hodnoty (názov a MJ z bežných výmer, inak z MJ položky). */
+function novaVymera(kod: string, nazov: string, mj: string): Operacia {
+  return { typ: 'vymera.pridaj', vymera: { kod, nazov: nazov.slice(0, 200), mj: mj.slice(0, 20), hodnota: null, vyraz: null } }
+}
+
+/**
+ * Položky zostavy alebo kroku `polozky` do konfigurátora – rovnako ako panel zostavy s predvoleným výberom:
+ * rozvinutie nad cenníkom a výmerami, chýbajúce výmery sa pridajú bez hodnoty (naviazané položky na ne počkajú),
+ * položky, ktoré už v konfigurátore sú, a vynechané sa preskočia.
+ */
+function pridajPolozky(p: Priebeh, modul: string, polozky: readonly PolozkaZostavy[], k: KontextSpustenia): void {
+  const cennik = k.cenniky[modul]
+  if (!cennik) {
+    for (const x of polozky) p.v.preskocene.push({ dovod: 'mimoKonfiguratora', nazov: x.nazov, modul })
+    return
+  }
+  const kontext = () => {
+    const m = p.r.moduly.find((x) => x.kod === modul)
+    return { cennik: cennik.podlaId, polozkyModulu: m?.polozky ?? [], vymery: p.r.vymery, bezneVymery: k.bezneVymery }
+  }
+  let navrh = rozvinZostavu({ polozky }, kontext())
+  for (const x of navrh.vynechane) p.v.preskocene.push({ dovod: x.dovod, nazov: x.nazov, modul })
+  for (const r of navrh.riadky) if (r.predvolene && r.pocetVPonuke > 0) p.v.preskocene.push({ dovod: 'uzVZakazke', nazov: r.polozka.nazov, modul })
+
+  // výmery, ktoré zákazka nemá a vybraný riadok ich potrebuje → pridať bez hodnoty a rozvinúť znova (väzba)
+  const potrebne = new Set(vybraneRiadky(navrh, predvoleneVolby(navrh)).flatMap((v) => (v.riadok.zdroj.druh === 'vymera' ? [v.riadok.zdroj.kod] : [])))
+  const chybajuce = navrh.chybajuceVymery.filter((ch) => !ch.existuje && potrebne.has(ch.kod))
+  if (chybajuce.length > 0) {
+    pridajOperacie(
+      p,
+      chybajuce.map((ch) => novaVymera(ch.kod, ch.nazov, ch.mj)),
+    )
+    navrh = rozvinZostavu({ polozky }, kontext())
+  }
+  const vybrane = vybraneRiadky(navrh, predvoleneVolby(navrh))
+  if (vybrane.length === 0) return
+  const pridanie = operacieZostavy(p.r, modul, cennik.sekcie, vybrane, [], k.noveId)
+  if (!pridanie) return
+  pridajOperacie(p, pridanie.operacie)
+  pripocitaj(p.v.pridane, modul, pridanie.polozky.length)
+  const hodnoty = new Map<string, Vymera>(p.r.vymery.map((x) => [x.kod, x]))
+  for (const v of vybrane) {
+    if (v.vazba !== null && v.mnozstvo === null) {
+      const vym = hodnoty.get(v.vazba)
+      const x = p.v.cakajuNaVymery.find((c) => c.kod === v.vazba)
+      if (x) x.polozky += 1
+      else p.v.cakajuNaVymery.push({ kod: v.vazba, nazov: vym?.nazov ?? v.vazba, polozky: 1 })
+    } else if (v.vazba === null && v.mnozstvo === null) p.v.bezMnozstva += 1
+  }
+}
+
+/** Položky kroku ako položky zostavy (všetky predvolene vybrané, bez alternatív). */
+function polozkyKroku(krok: Extract<KrokSkriptu, { druh: 'polozky' }>, k: KontextSpustenia): PolozkaZostavy[] {
+  return krok.polozky.map((x, i) => ({
+    id: `krok-${i}`,
+    katalogPolozkaId: x.katalogPolozkaId,
+    poradie: i + 1,
+    pravidlo: x.pravidlo,
+    predvolene: true,
+    skupina: '',
+    nazov: k.cenniky[krok.modul]?.podlaId.get(x.katalogPolozkaId)?.nazov ?? x.nazov,
+    mj: '',
+    sekcia: '',
+    modulKod: krok.modul,
+    aktivna: !k.archivovane.has(x.katalogPolozkaId),
+  }))
+}
+
+/** Definícia, ktorou sa riadia voľby konfigurátora: pripnutá revízia zákazky, inak aktívna. */
+function definiciaModulu(r: Rozpocet, modul: string, k: KontextSpustenia): { id: Uuid; definicia: DefiniciaKonfiguratora } | null {
+  const m = r.moduly.find((x) => x.kod === modul)
+  const id = m?.konfig?.definiciaId ?? k.aktivneDefinicie[modul] ?? null
+  const definicia = id ? k.definicie[id] : undefined
+  return id && definicia ? { id, definicia } : null
+}
+
+function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychlyStart' }>, k: KontextSpustenia): void {
+  const def = definiciaModulu(p.r, krok.modul, k)
+  if (!def) {
+    p.v.preskocene.push({ dovod: 'bezDefinicie', nazov: krok.nazov, modul: krok.modul })
+    return
+  }
+  let vyskyty: readonly VyskytStartu[]
+  if (krok.start.druh === 'definicia') {
+    const id = krok.start.id
+    const s = def.definicia.rychleStarty.find((x) => x.id === id)
+    if (!s) {
+      p.v.preskocene.push({ dovod: 'rychlyStartNeexistuje', nazov: krok.nazov, modul: krok.modul })
+      return
+    }
+    vyskyty = s.vyskyty
+  } else vyskyty = krok.start.vyskyty
+
+  const m = p.r.moduly.find((x) => x.kod === krok.modul)
+  if (!m) return
+  const konfig: KonfigModulu = konfigModulu(m, def.id)
+  const volne: VyskytStartu[] = []
+  for (const vs of vyskyty) {
+    const dl = najdiDlazdicu(def.definicia, vs.dlazdica)
+    if (!dl) continue
+    if (jeZapnuta(konfig, dl.id)) {
+      if (!p.v.preskocene.some((x) => x.dovod === 'dlazdicaUzMaVyskyt' && x.modul === krok.modul && x.nazov === dl.nazov)) {
+        p.v.preskocene.push({ dovod: 'dlazdicaUzMaVyskyt', nazov: dl.nazov, modul: krok.modul })
+      }
+      continue
+    }
+    volne.push(vs)
+  }
+  if (volne.length === 0) return
+  // nové dlaždice z výskytov štartu; dlaždice zákazky ostávajú (štart by ich inak nahradil)
+  const zoStartu = konfigZRychlehoStartu(def.definicia, { id: 'skript', nazov: krok.nazov, ikona: 'skript', vyskyty: volne }, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId)
+  const nove = Object.entries(zoStartu.dlazdice)
+  if (nove.length === 0) return
+  const zlucene: KonfigModulu = { ...konfig, dlazdice: { ...konfig.dlazdice, ...Object.fromEntries(nove) } }
+  const ops = operacieKonfiguratora(p.r, k.definicie, { modul: krok.modul, konfig: zlucene }, k.noveId, { ceny: k.cenyDefinicii[krok.modul] ?? null })
+  pridajOperacie(p, ops)
+  pripocitaj(
+    p.v.vyskyty,
+    krok.modul,
+    nove.reduce((n, [, s]) => n + s.vyskyty.length, 0),
+  )
+  if (p.r.miestnosti.length === 0) p.v.bezMiestnosti = true
+}
+
+const rovnakyJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * Spustí skript nad rozpočtom: jedna dávka operácií a čo sa stalo. Výnimka `ChybaSkriptu` = operácia sa nedala
+ * aplikovať (volajúci povie „Skript sa nepodarilo spustiť“).
+ */
+export function spustiSkript(rozpocet: Rozpocet, kroky: readonly KrokSkriptu[], k: KontextSpustenia): VysledokSpustenia {
+  const p: Priebeh = {
+    r: rozpocet,
+    v: { operacie: [], pridane: [], zapnute: [], vyskyty: [], prirazky: [], texty: [], cakajuNaVymery: [], bezMnozstva: 0, bezMiestnosti: false, preskocene: [] },
+  }
+  for (const krok of kroky) {
+    switch (krok.druh) {
+      case 'konfiguratory':
+        for (const kod of krok.kody) zapni(p, kod, kod)
+        break
+      case 'zostava': {
+        const z = k.zostavy[krok.zostavaId]
+        if (!z) {
+          p.v.preskocene.push({ dovod: 'zostavaNeexistuje', nazov: krok.nazov, modul: krok.modul })
+          break
+        }
+        if (zapni(p, krok.modul, krok.nazov)) pridajPolozky(p, krok.modul, z.polozky, k)
+        break
+      }
+      case 'polozky':
+        if (zapni(p, krok.modul, krok.modul)) pridajPolozky(p, krok.modul, polozkyKroku(krok, k), k)
+        break
+      case 'rychlyStart':
+        if (zapni(p, krok.modul, krok.nazov)) rychlyStartKroku(p, krok, k)
+        break
+      case 'prirazka': {
+        const m = p.r.moduly.find((x) => x.kod === krok.modul)
+        if (!m) {
+          p.v.preskocene.push({ dovod: 'neznamyKonfigurator', nazov: krok.modul, modul: krok.modul })
+          break
+        }
+        const nova = naPresnost(krok.prirazka, 'prirazka')
+        if (d(nova).eq(m.prirazka)) break
+        pridajOperacie(p, [{ typ: 'modul.uprav', modul: krok.modul, zmeny: { prirazka: nova } }])
+        p.v.prirazky.push({ modul: krok.modul, pred: m.prirazka, po: nova })
+        break
+      }
+      case 'texty': {
+        const m = p.r.moduly.find((x) => x.kod === krok.modul)
+        if (!m) {
+          p.v.preskocene.push({ dovod: 'neznamyKonfigurator', nazov: krok.modul, modul: krok.modul })
+          break
+        }
+        const zmeny: { poznamky?: string[]; termin?: typeof m.termin; platby?: typeof m.platby } = {}
+        const polia: ('poznamky' | 'termin' | 'platby')[] = []
+        if (krok.poznamky !== undefined && !rovnakyJson(krok.poznamky, m.poznamky)) {
+          zmeny.poznamky = [...krok.poznamky]
+          polia.push('poznamky')
+        }
+        if (krok.termin !== undefined && !rovnakyJson(krok.termin, m.termin)) {
+          zmeny.termin = { ...krok.termin }
+          polia.push('termin')
+        }
+        if (krok.platby !== undefined && !rovnakyJson(krok.platby, m.platby)) {
+          zmeny.platby = krok.platby.map((x) => ({ ...x }))
+          polia.push('platby')
+        }
+        if (polia.length === 0) break
+        pridajOperacie(p, [{ typ: 'modul.uprav', modul: krok.modul, zmeny }])
+        p.v.texty.push({ modul: krok.modul, polia })
+        break
+      }
+    }
+  }
+  return p.v
+}
+
+/** Nič nepribudlo ani sa nezmenilo. */
+export function jePrazdny(v: VysledokSpustenia): boolean {
+  return v.operacie.length === 0
+}

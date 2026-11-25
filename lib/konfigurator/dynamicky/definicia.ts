@@ -213,7 +213,7 @@ const krokSchema = z.strictObject({
   vlastnaPraca: z.boolean(),
 })
 
-const vyskytStartuSchema = z.strictObject({
+export const vyskytStartuSchema = z.strictObject({
   dlazdica: id,
   miestnosti: vyberMiestnostiSchema.nullable(),
   parametre: z.record(id, z.union([hodnotaParametraSchema, z.strictObject({ z: z.literal('dlhsiaStranaMiestnosti') })])),

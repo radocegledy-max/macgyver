@@ -1,0 +1,315 @@
+/**
+ * Príkaz agenta – rozpoznanie bez AI (docs/AGENT.md §4). Čistá funkcia: beží v prehliadači nad tým, čo panel vie
+ * (skripty firmy, konfigurátory zákazky, šablóny miestností, ciele prechodov podľa roly). Poradie:
+ *
+ * 1. **skript firmy** – zhoda s názvom alebo spúšťacou frázou (presná, alebo všetky slová frázy v krátkom texte);
+ * 2. **pravidlá bez AI** – cieľový príkaz konfigurátora (iba Skladanie; vykoná ho dnešný server poradcu), „ulož ako
+ *    skript“, „nová zákazka …“, „otvor …“, prechody, „zapni / vypni konfigurátory“, miestnosti;
+ * 3. nič z toho → `nic` (panel potom skúsi AI, ak na obrazovke beží, inak pokojná veta s príkladmi).
+ *
+ * Nič tu nemení dáta – výsledok vykoná panel (operácie cez obchod, server actions, prechod).
+ */
+import type { Cislo } from '@/lib/kalkulacia'
+import { norm, parseNum } from '@/lib/kalkulacia/format'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { rozoberPrikaz } from '@/lib/ai/prikaz'
+import { naPresnost } from '@/lib/operacie'
+import { normalizujText, slova, velkymZaciatok, vsetkySlova, vyznamneSlova, zhodaSlova, zvysokTextu } from './slova'
+
+/** Obrazovka, na ktorej je panel otvorený (`obrazovkaZCesty`). */
+export type ObrazovkaAgenta = 'zakazky' | 'zakazka' | 'konfiguratory' | 'vymery' | 'skladanie' | 'ponuka' | 'sprava' | 'ucet' | 'ina'
+
+export type SkriptPrikazu = { id: string; nazov: string; frazy: readonly string[] }
+export type KonfiguratorPrikazu = { kod: string; nazov: string; zapnuty: boolean }
+
+/** Cieľ prechodu („ponuka“, „cenník“ …): adresa a slová, ktorými sa dá pomenovať. */
+export type CielPrechodu = { kluc: string; nazov: string; href: string; slova: readonly string[] }
+
+export type KontextPrikazu = {
+  obrazovka: ObrazovkaAgenta
+  /** je aktívna zákazka (konfigurátory, miestnosti, uloženie zákazky ako skriptu) */
+  vZakazke: boolean
+  /** aktívne skripty, ktoré rola smie spúšťať (Čitateľ žiadne) */
+  skripty: readonly SkriptPrikazu[]
+  /** konfigurátory aktívnej zákazky */
+  konfiguratory: readonly KonfiguratorPrikazu[]
+  /** názvy šablón miestností zo Správy (rozpoznanie „obývačka 4x5“) */
+  miestnosti: readonly string[]
+  /** ciele prechodov, ktoré rola vidí */
+  ciele: readonly CielPrechodu[]
+}
+
+/** Miestnosť z príkazu: názov ako ho používateľ napísal (veľké začiatočné písmeno), rozmery v m. */
+export type MiestnostPrikazu = { nazov: string; dlzka: Cislo; sirka: Cislo; vyska: Cislo | null }
+
+/** Texty Ponuky, ktoré agent vie pripraviť (`/api/ai/generuj`). */
+export type TypTextu = 'text_ponuky' | 'email' | 'zhrnutie_zmien'
+
+const TEXTY: { typ: TypTextu; re: RegExp }[] = [
+  { typ: 'text_ponuky', re: /^(?:napis\s+|priprav\s+|navrhni\s+)?(?:text|uvodny\s+text|sprievodny\s+text)\s+(?:k\s+|do\s+)?ponuky$/ },
+  { typ: 'email', re: /^(?:napis\s+|priprav\s+|navrhni\s+)?(?:sprievodny\s+)?(?:e\s?-?\s?mail|mail)(?:\s+(?:klientovi|pre\s+klienta|k\s+ponuke|s\s+ponukou))?$/ },
+  { typ: 'zhrnutie_zmien', re: /^(?:napis\s+|priprav\s+|ukaz\s+)?(?:zhrnutie|prehlad)\s+zmien(?:\s+(?:oproti\s+)?(?:minulej|predchadzajucej|poslednej)\s+verzii)?$/ },
+]
+
+/** Text Ponuky podľa príkazu („text ponuky“, „e-mail klientovi“, „zhrnutie zmien“). */
+export function textPrikazu(text: string): TypTextu | null {
+  const n = normalizujText(text).replace(/[.,]+$/, '')
+  return TEXTY.find((t) => t.re.test(n))?.typ ?? null
+}
+
+export type Rozpoznanie =
+  | { druh: 'prazdny' }
+  | { druh: 'skript'; skriptId: string }
+  | { druh: 'vyberSkriptu'; skriptIds: string[] }
+  /** cieľový príkaz konfigurátora („zaokrúhli predaj na 9 000 €“) – vykoná server poradcu bez AI */
+  | { druh: 'ciel' }
+  | { druh: 'ulozitSkript'; nazov: string | null }
+  | { druh: 'novaZakazka'; nazov: string }
+  /** „nová zákazka <dlhý popis>“ → AI sprievodca s predvyplneným popisom */
+  | { druh: 'sprievodca'; popis: string }
+  | { druh: 'otvor'; hladanie: string }
+  | { druh: 'prechod'; ciel: CielPrechodu }
+  | { druh: 'konfiguratory'; zapnut: string[]; vypnut: string[]; nenajdene: string[] }
+  | { druh: 'miestnosti'; miestnosti: MiestnostPrikazu[] }
+  /** text pre klienta v Ponuke (text ponuky, sprievodný e-mail – AI; zhrnutie zmien – bez AI) */
+  | { druh: 'text'; typ: TypTextu }
+  /** pravidlo platí iba v zákazke (konfigurátory, miestnosti, uloženie ako skript) */
+  | { druh: 'mimoZakazky'; co: 'konfiguratory' | 'miestnosti' | 'ulozitSkript' }
+  | { druh: 'nic' }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Skripty
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Slovesá na začiatku, ktoré iba hovoria „spusti skript“ („spusti Kúpeľňu“, „skript Kúpeľňa“). */
+const SPUSTI = new Set(['spusti', 'spustit', 'pouzi', 'pouzit', 'skript', 'skriptom', 'urob', 'sprav', 'daj'])
+
+/** Slovesá pravidiel – text, ktorý nimi začína, berie skript iba pri presnej zhode. */
+const SLOVESA_PRAVIDIEL = new Set(['zapni', 'zapnut', 'vypni', 'vypnut', 'otvor', 'otvorit', 'nova', 'novu', 'zaloz', 'uloz', 'ulozit', 'chod', 'prejdi', 'zobraz', 'ukaz', 'pridaj', 'odober'])
+
+/** Text pre porovnanie so skriptom: bez úvodného „spusti / skript“. */
+function textSkriptu(text: string): string[] {
+  const s = slova(text)
+  let i = 0
+  while (i < s.length - 1 && SPUSTI.has(s[i] as string)) i++
+  return s.slice(i)
+}
+
+/**
+ * Skripty, ktoré text spúšťa: presná zhoda s názvom alebo frázou má prednosť; inak všetky významné slová frázy sú
+ * v krátkom texte (najviac o dve slová dlhšom) – a vtedy iba frázy s najviac zhodnými slovami.
+ */
+export function skriptyPrikazu(text: string, skripty: readonly SkriptPrikazu[]): string[] {
+  const t = textSkriptu(text)
+  const spojene = t.join(' ')
+  if (spojene === '') return []
+  const presne = skripty.filter((s) => [s.nazov, ...s.frazy].some((f) => slova(f).join(' ') === spojene)).map((s) => s.id)
+  if (presne.length > 0) return presne
+  if (SLOVESA_PRAVIDIEL.has(slova(text)[0] ?? '')) return []
+  const vyznamne = t.filter((x) => vyznamneSlova(x).length > 0)
+  let najlepsie = 0
+  const podlaPoctu = new Map<string, number>()
+  for (const s of skripty) {
+    for (const f of [s.nazov, ...s.frazy]) {
+      const fs = vyznamneSlova(f)
+      if (fs.length === 0 || vyznamne.length > fs.length + 2 || !vsetkySlova(fs, vyznamne)) continue
+      podlaPoctu.set(s.id, Math.max(podlaPoctu.get(s.id) ?? 0, fs.length))
+      najlepsie = Math.max(najlepsie, fs.length)
+    }
+  }
+  return [...podlaPoctu].filter(([, n]) => n === najlepsie).map(([id]) => id)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pravidlá
+// ---------------------------------------------------------------------------------------------------------------
+
+const RE_ULOZ = /^(?:uloz|ulozit|uloz\s+mi)\s+(?:(?:tuto\s+|celu\s+)?zakazku\s+)?(?:ako|do|za)\s+skript(?:u)?\b/
+
+/** Viac slov alebo veta = popis pre sprievodcu, nie názov zákazky. */
+const SLOV_POPISU = 6
+
+function novaZakazka(text: string, n: string): Rozpoznanie | null {
+  const m = /^(?:nova|novu|zaloz|zalozit|vytvor|vytvorit)\s+(?:novu\s+)?zakazk[aauy]\b/.exec(n)
+  if (!m) return null
+  const pocet = m[0].split(' ').length
+  let zvysok = zvysokTextu(text, pocet)
+  const zPopisu = /^z\s+popisu\b/.exec(normalizujText(zvysok))
+  if (zPopisu) zvysok = zvysokTextu(zvysok, 2)
+  const slovZvysku = zvysok.split(/\s+/).filter(Boolean).length
+  if (zPopisu || slovZvysku >= SLOV_POPISU) return zvysok ? { druh: 'sprievodca', popis: zvysok } : { druh: 'novaZakazka', nazov: '' }
+  return { druh: 'novaZakazka', nazov: zvysok }
+}
+
+const VYPLN_PRECHODU = /^(?:chod|chodte|prejdi|prejdite|zobraz|ukaz|otvor|otvorit|na|do|mi|stranku|obrazovku|krok)\s+/
+
+/** Cieľ prechodu podľa textu („ponuka“, „choď na cenník“, „otvor skripty“). */
+export function cielPrechodu(text: string, ciele: readonly CielPrechodu[]): CielPrechodu | null {
+  let t = normalizujText(text).replace(/[.,]+$/, '')
+  for (let i = 0; i < 4; i++) t = t.replace(VYPLN_PRECHODU, '')
+  t = t.trim()
+  if (t === '') return null
+  return ciele.find((c) => c.slova.some((s) => normalizujText(s) === t)) ?? null
+}
+
+const RE_KONFIGURATORY = /^(zapni|zapnut|zapnite|pridaj|pridat|pridajte|vypni|vypnut|vypnite|odober|odobrat|odstran)\s+(?:(?:aj\s+)?(?:konfiguratory|konfigurator)\s+)?(.+)$/
+const VYPINA = new Set(['vypni', 'vypnut', 'vypnite', 'odober', 'odobrat', 'odstran'])
+
+/** Konfigurátory, na ktoré sedí časť príkazu (každé slovo časti je začiatkom slova názvu alebo rovnaký základ). */
+function konfiguratoryCasti(cast: string, konfiguratory: readonly KonfiguratorPrikazu[]): string[] {
+  const hladane = vyznamneSlova(cast).filter((s) => s !== 'konfigurator' && s !== 'konfiguratory')
+  if (hladane.length === 0) return []
+  return konfiguratory.filter((k) => vsetkySlova(hladane, vyznamneSlova(k.nazov))).map((k) => k.kod)
+}
+
+function konfiguratory(n: string, k: KontextPrikazu): Rozpoznanie | null {
+  const m = RE_KONFIGURATORY.exec(n)
+  if (!m) return null
+  const vypnut = VYPINA.has(m[1] as string)
+  const casti = (m[2] as string)
+    .split(/\s*(?:,|;|\+|\ba\b|\baj\b|\bplus\b|\bi\b)\s*/)
+    .map((c) => c.trim())
+    .filter(Boolean)
+  const najdene: string[] = []
+  const nenajdene: string[] = []
+  for (const c of casti) {
+    const kody = konfiguratoryCasti(c, k.konfiguratory)
+    if (kody.length === 0) nenajdene.push(c)
+    for (const kod of kody) if (!najdene.includes(kod)) najdene.push(kod)
+  }
+  if (najdene.length === 0) return null
+  if (!k.vZakazke) return { druh: 'mimoZakazky', co: 'konfiguratory' }
+  return { druh: 'konfiguratory', zapnut: vypnut ? [] : najdene, vypnut: vypnut ? najdene : [], nenajdene }
+}
+
+/** Najväčší rozmer miestnosti z príkazu (m) – „dlažba 60x60“ nie je miestnosť. */
+const MAX_ROZMER = '50'
+const CISLO = String.raw`(\d+(?:[.,]\d+)?)`
+const KRAT = String.raw`\s*(?:m\s*)?[x×*]\s*`
+/** nad normalizovaným textom (bez diakritiky, malými písmenami) */
+const RE_MIESTNOST = new RegExp(String.raw`([\p{L}][\p{L}\d .\-]*?)\s+${CISLO}${KRAT}${CISLO}(?:${KRAT}${CISLO})?\s*(?:m2|m²|m)?(?=\s|,|;|$)`, 'gu')
+const RE_VYSKA = new RegExp(String.raw`(?:^|[\s,;])(?:svetla\s+)?(?:vyska|vysky|vyske)(?:\s+(?:miestnosti|stropu))?\s*[:=]?\s*${CISLO}\s*m?(?=\s|,|;|$)`, 'u')
+/** slová, ktoré môžu stáť pred názvom miestnosti alebo medzi miestnosťami */
+const UVODNE = new Set(['a', 'aj', 'pridaj', 'pridat', 'pridajte', 'miestnost', 'miestnosti', 'nova', 'nove', 'zaloz'])
+
+function rozmer(text: string): Cislo | null {
+  const num = parseNum(text)
+  if (num === null) return null
+  const x = naPresnost(num, 'mnozstvo')
+  return d(x).gt(0) && d(x).lte(MAX_ROZMER) ? x : null
+}
+
+/** Úsek textu nahradený medzerami (pozície ostatných častí sa nezmenia). */
+function vymaz(text: string, od: number, dlzka: number): string {
+  return text.slice(0, od) + ' '.repeat(dlzka) + text.slice(od + dlzka)
+}
+
+/**
+ * Miestnosti z príkazu „obývačka 4x5, kúpeľňa 2 × 2,5, výška 2,6“ (aj „kúpeľňa 2x2,5x2,6“ s výškou miestnosti).
+ * Celý text musí tvoriť iba miestnosti, výška a oddeľovače; prvé slovo názvu musí sedieť so slovom šablóny miestností
+ * zo Správy, alebo príkaz začína slovom „miestnosť“. Výška „výška 2,6“ platí pre miestnosti príkazu bez vlastnej
+ * výšky. Rozmer 0 alebo nad 50 m → nie je to miestnosť (null).
+ */
+export function miestnostiPrikazu(text: string, sablony: readonly string[]): MiestnostPrikazu[] | null {
+  const povodny = text.normalize('NFC').trim()
+  const n = norm(povodny)
+  // názov sa berie z pôvodného textu (diakritika); normalizácia zloženého písma dĺžku nemení
+  const zdroj = n.length === povodny.length ? povodny : n
+  const vyslovne = /^(?:pridaj\s+|pridat\s+)?miestnost/.test(n)
+  let praca = n
+  let vyska: Cislo | null = null
+  const v = RE_VYSKA.exec(praca)
+  if (v) {
+    vyska = rozmer(v[1] as string)
+    if (vyska === null) return null
+    praca = vymaz(praca, v.index, v[0].length)
+  }
+  const miestnosti: MiestnostPrikazu[] = []
+  let zostatok = praca
+  for (const m of praca.matchAll(RE_MIESTNOST)) {
+    const slovaNazvu = zdroj.slice(m.index, m.index + (m[1] as string).length).trim().split(/\s+/)
+    while (slovaNazvu.length > 0 && UVODNE.has(norm(slovaNazvu[0] as string).replace(/[,;]/g, ''))) slovaNazvu.shift()
+    const nazov = slovaNazvu.join(' ').replace(/^[,;\s]+/, '').trim()
+    const dlzka = rozmer(m[2] as string)
+    const sirka = rozmer(m[3] as string)
+    const vlastnaVyska = m[4] !== undefined ? rozmer(m[4]) : null
+    if (!nazov || dlzka === null || sirka === null || (m[4] !== undefined && vlastnaVyska === null)) return null
+    miestnosti.push({ nazov: velkymZaciatok(nazov), dlzka, sirka, vyska: vlastnaVyska })
+    zostatok = vymaz(zostatok, m.index, m[0].length)
+  }
+  if (miestnosti.length === 0) return null
+  // okrem miestností, výšky a oddeľovačov nič iné
+  const zvysne = zostatok
+    .replace(/[,;.]/g, ' ')
+    .split(/\s+/)
+    .filter((s) => s && !UVODNE.has(s))
+  if (zvysne.length > 0) return null
+  if (!vyslovne) {
+    const slovaSablon = sablony.flatMap((s) => vyznamneSlova(s))
+    const sedi = (nazov: string) => {
+      const prve = vyznamneSlova(nazov)[0]
+      return prve !== undefined && slovaSablon.some((s) => zhodaSlova(prve, s) || zhodaSlova(s, prve))
+    }
+    if (!miestnosti.every((m) => sedi(m.nazov))) return null
+  }
+  return miestnosti.map((m) => ({ ...m, vyska: m.vyska ?? vyska }))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rozpoznanie
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Rozpozná príkaz v poradí skript → pravidlá (docs/AGENT.md §4). `nic` = nič bez AI. */
+export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
+  const t = text.trim()
+  const n = normalizujText(t)
+  if (n === '') return { druh: 'prazdny' }
+
+  // 1. skript firmy
+  const skripty = skriptyPrikazu(t, k.skripty)
+  if (skripty.length === 1) return { druh: 'skript', skriptId: skripty[0] as string }
+  if (skripty.length > 1) return { druh: 'vyberSkriptu', skriptIds: skripty }
+
+  // 2. pravidlá bez AI
+  if (k.obrazovka === 'skladanie' && rozoberPrikaz(t) !== null) return { druh: 'ciel' }
+
+  if (RE_ULOZ.test(n)) {
+    if (!k.vZakazke) return { druh: 'mimoZakazky', co: 'ulozitSkript' }
+    const pocet = (RE_ULOZ.exec(n) as RegExpExecArray)[0].split(' ').length
+    const nazov = zvysokTextu(t, pocet)
+    return { druh: 'ulozitSkript', nazov: nazov || null }
+  }
+
+  const nova = novaZakazka(t, n)
+  if (nova) return nova
+
+  if (k.obrazovka === 'ponuka') {
+    const typ = textPrikazu(t)
+    if (typ) return { druh: 'text', typ }
+  }
+
+  const prechod = cielPrechodu(t, k.ciele)
+  if (prechod) return { druh: 'prechod', ciel: prechod }
+
+  const otvor = /^(?:otvor|otvorit|otvorte)\s+(?:mi\s+)?(?:zakazku\s+|zakazky\s+)?(.+)$/.exec(n) ?? /^(?:najdi|najst|hladaj)\s+(?:mi\s+)?(?:zakazku|zakazky)\s+(.+)$/.exec(n)
+  if (otvor) {
+    const pocet = n.split(' ').length - (otvor[1] as string).split(' ').length
+    const hladanie = zvysokTextu(t, pocet)
+    if (hladanie) return { druh: 'otvor', hladanie }
+  }
+
+  const konf = konfiguratory(n, k)
+  if (konf) return konf
+
+  const miestnosti = miestnostiPrikazu(t, k.miestnosti)
+  if (miestnosti) return k.vZakazke ? { druh: 'miestnosti', miestnosti } : { druh: 'mimoZakazky', co: 'miestnosti' }
+
+  return { druh: 'nic' }
+}
+
+/** Slová, podľa ktorých panel spozná, že text je iba prechod (pre testy a príklady). */
+export function jePrechod(text: string, ciele: readonly CielPrechodu[]): boolean {
+  return cielPrechodu(text, ciele) !== null
+}
+
+export { zhodaSlova }
