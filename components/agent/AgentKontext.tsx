@@ -11,9 +11,9 @@ import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
 import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
-import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zastupnyText } from '@/lib/agent/obrazovky'
+import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
-import { rozpoznajPrikaz, textPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
+import { rozpoznajPrikaz, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
 import type { VetyVysledku } from '@/lib/agent/texty'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -212,6 +212,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const cesta = usePathname()
   const obrazovka = obrazovkaZCesty(cesta)
   const vZakazke = obchod !== null && jeObrazovkaZakazky(obrazovka)
+  /** detail zákazky (`/zakazky/<id>`) – „ponuka“, „výmery“ ju otvoria */
+  const detailZakazky = obrazovka === 'zakazka' ? zakazkaZCesty(cesta) : null
   const { definicie } = useKonfiguratoryZakazky()
   const rezim = useRezim(obchod)
   const modalny = useSyncExternalStore(odoberajModalny, jeModalny, () => false)
@@ -324,18 +326,19 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const skripty = useMemo(() => stav?.skripty ?? [], [stav])
   const ukazkaKonfiguratora = obrazovka === 'skladanie' ? ukazkaObrazovky : null
   const cisloZakazky = stav?.cisloZakazky ?? null
-  /**
-   * Príklady pod poľom: iba pravidlá obrazovky – skripty firmy sú hneď pod nimi ako čipy časti Skripty a v Ponuke
-   * texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny zoznam = riadok „Napríklad“ sa neukáže).
-   */
-  const priklady = useMemo(() => {
-    const pravidla = prikladyObrazovky(obrazovka, { skripty: [], ukazkaKonfiguratora, rola, cisloZakazky })
-    if (obrazovka !== 'ponuka') return pravidla
-    return [...new Set([...pravidla.filter((p) => textPrikazu(p) === null), 'zapni podlahy'])]
-  }, [obrazovka, ukazkaKonfiguratora, rola, cisloZakazky])
-  // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
-  const zastupny = zastupnyText(prikladyObrazovky(obrazovka, { skripty, ukazkaKonfiguratora, rola, cisloZakazky }))
   const bezPrava = vZakazke ? vetaBezPrava(rezim, spusta) : null
+  const lenCitanie = bezPrava !== null
+  /**
+   * Príklady pod poľom: iba pravidlá obrazovky, ktoré tu a pre túto rolu naozaj niečo spravia – skripty firmy sú hneď
+   * pod nimi ako čipy časti Skripty a v Ponuke texty pre klienta vlastnou časťou, príklady ich neopakujú (prázdny
+   * zoznam = riadok „Napríklad“ sa neukáže).
+   */
+  const priklady = useMemo(
+    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true }),
+    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie],
+  )
+  // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
+  const zastupny = zastupnyText(prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty }))
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
   const poznamka = bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null)
@@ -576,10 +579,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         skripty: s?.skripty ?? [],
         konfiguratory: vZakazke ? moduly.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.zapnuty })) : [],
         miestnosti: s?.sablonyMiestnosti ?? [],
-        ciele: cielePrechodov(rola, vZakazke ? { prvyKonfigurator: prvy } : null),
+        ciele: cielePrechodov(rola, vZakazke ? { prvyKonfigurator: prvy } : null, detailZakazky),
       }
     },
-    [obchod, obrazovka, vZakazke, rola],
+    [obchod, obrazovka, vZakazke, rola, detailZakazky],
   )
 
   const vykonaj = useCallback(
@@ -660,8 +663,14 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
         }
         case 'prechod':
-          void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
           setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(`Otváram: ${r.ciel.nazov}.`), vratit: null })
+          // krok zákazky z jej detailu: otvorenie nastaví aktívnu zákazku (cookie) – plná navigácia ako pri „otvor …“
+          if (r.ciel.href.startsWith(`${TRASY.zakazky}/`)) {
+            await uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+            window.location.assign(r.ciel.href)
+            return
+          }
+          void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
           zavriNaMobile()
           poPrechode.current = true
           router.push(r.ciel.href)

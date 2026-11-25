@@ -15,7 +15,7 @@ import type { PohladPorovnania } from '@/lib/pohlady/zakazky'
 import type { RezimUprav } from '@/lib/store'
 import { dalsiKodMiestnosti, nazovNovejMiestnosti } from '@/components/miestnosti/miestnosti'
 
-/** Najviac toľko čipov skriptov v paneli (zvyšok je v Správe → Agent → Skripty). */
+/** Najviac toľko čipov skriptov v paneli naraz – zvyšok rozbalí „Ďalšie skripty (n)“ priamo v paneli. */
 export const NAJVIAC_CIPOV = 6
 
 /** Tichý riadok na konci panela – rovnaký na každej obrazovke. */
@@ -23,7 +23,7 @@ export const TICHY_RIADOK = 'Skripty a kontroly bežia bez AI. AI sa použije ib
 
 /**
  * Čo robí čip skriptu na obrazovke: `spustit` (kroky zákazky 1 – 4), `novaZakazka` (Zákazky – otvorí Novú zákazku
- * s týmto skriptom), `odkaz` (Správa, Účet, detail zákazky – iba „Všetky skripty“ pre Admina), `nic` (Čitateľ, Rozpočtár
+ * s týmto skriptom), `odkaz` (Správa, Účet, detail zákazky – iba „Spravovať skripty“ pre Admina), `nic` (Čitateľ, Rozpočtár
  * mimo zákazky – časť Skripty nie je).
  */
 export type RezimSkriptov = 'spustit' | 'novaZakazka' | 'odkaz' | 'nic'

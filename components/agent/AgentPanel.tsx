@@ -487,13 +487,23 @@ function VysledokTextu({ v }: { v: Extract<VysledokAgenta, { druh: 'text' }> }) 
 
 function CastSkriptov() {
   const { obrazovka, rola, stav, spustiSkript, otvorUlozenie, vZakazke } = usePanelAgenta()
+  // skripty nad prvých šesť sa rozbalia priamo v paneli (Rozpočtár do Správy → Agent nesmie)
+  const [vsetkyCipy, setVsetkyCipy] = useState(false)
+  const zoznam = useRef<HTMLUListElement>(null)
+  const poRozbaleni = useRef(false)
+  useEffect(() => {
+    if (!vsetkyCipy || !poRozbaleni.current) return
+    poRozbaleni.current = false
+    // focus na prvý skript, ktorý pribudol (tlačidlo „Ďalšie skripty“ zmizlo)
+    zoznam.current?.querySelectorAll<HTMLElement>('[data-skript]')[NAJVIAC_CIPOV]?.focus({ preventScroll: true })
+  }, [vsetkyCipy])
   const rezim = rezimSkriptov(obrazovka, rola)
   if (rezim === 'nic' || !stav || !stav.spusta) return null
-  const admin = rola === 'admin'
-  const vsetky = admin && (
+  const dalsie = vsetkyCipy ? 0 : Math.max(0, stav.skripty.length - NAJVIAC_CIPOV)
+  const sprava = rola === 'admin' && (
     // bez predbežného načítania – Správa → Agent je ťažká obrazovka a väčšina ľudí na odkaz neklikne
     <Link href={trasaAgenta('skripty')} prefetch={false} className={buttonClass({ variant: 'link', size: 'tight', className: '-ml-2' })}>
-      Všetky skripty{stav.skripty.length > NAJVIAC_CIPOV ? ` (${stav.skripty.length})` : ''}
+      Spravovať skripty
     </Link>
   )
   return (
@@ -508,8 +518,8 @@ function CastSkriptov() {
           {vetaBezSkriptov(rezim, vZakazke)}
         </p>
       ) : (
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {stav.skripty.slice(0, NAJVIAC_CIPOV).map((s) => (
+        <ul ref={zoznam} className="mt-2 flex flex-wrap gap-2">
+          {stav.skripty.slice(0, vsetkyCipy ? undefined : NAJVIAC_CIPOV).map((s) => (
             <li key={s.id} className="max-w-full">
               {rezim === 'novaZakazka' ? (
                 <Link href={`${TRASY.novaZakazka}&skript=${encodeURIComponent(s.id)}`} className={CIP} title={s.popis || undefined} data-skript={s.id}>
@@ -524,14 +534,27 @@ function CastSkriptov() {
           ))}
         </ul>
       )}
-      {(vsetky || (rezim === 'spustit' && vZakazke)) && (
+      {(sprava || (rezim === 'spustit' && vZakazke) || (rezim !== 'odkaz' && dalsie > 0)) && (
         <div className="mt-1 flex flex-wrap items-center gap-x-4">
+          {rezim !== 'odkaz' && dalsie > 0 && (
+            <Button
+              variant="link"
+              size="tight"
+              className="-ml-2"
+              onClick={() => {
+                poRozbaleni.current = true
+                setVsetkyCipy(true)
+              }}
+            >
+              Ďalšie skripty ({dalsie})
+            </Button>
+          )}
           {rezim === 'spustit' && vZakazke && (
             <Button variant="link" size="tight" className="-ml-2" onClick={() => otvorUlozenie(null)}>
               Uložiť zákazku ako skript
             </Button>
           )}
-          {vsetky}
+          {sprava}
         </div>
       )}
     </section>

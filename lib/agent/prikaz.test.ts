@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cielePrechodov, obrazovkaZCesty, prikladyObrazovky, zastupnyText } from './obrazovky'
+import { cielePrechodov, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from './obrazovky'
 import { cielPrechodu, miestnostiPrikazu, rozpoznajPrikaz, skriptyPrikazu, textPrikazu, type KontextPrikazu } from './prikaz'
 import { klucPrikazu, normalizujText, zhodaSlova, zvysokTextu } from './slova'
 
@@ -22,6 +22,8 @@ const KONFIGURATORY = [
 ]
 
 const SABLONY = ['Obývačka', 'Kúpeľňa', 'Spálňa', 'Detská izba', 'WC', 'Kuchyňa']
+
+const ID = '0b6f2a8e-4c1d-4e5f-9a7b-3c2d1e0f9a8b'
 
 function kontext(zmena: Partial<KontextPrikazu> = {}): KontextPrikazu {
   return {
@@ -184,13 +186,75 @@ describe('obrazovky', () => {
     expect(obrazovkaZCesty('/novy')).toBe('ina')
   })
   it('príklady: skripty firmy, potom pravidlá obrazovky', () => {
-    expect(prikladyObrazovky('konfiguratory', { skripty: SKRIPTY, rola: 'admin' })).toEqual(['Kúpeľňa komplet', 'Maľovanie bytu', 'zapni podlahy a elektro'])
-    expect(prikladyObrazovky('sprava', { skripty: SKRIPTY, rola: 'admin' })).toEqual(['skripty', 'cenník', 'zákazky'])
-    expect(prikladyObrazovky('sprava', { skripty: [], rola: 'rozpoctar' })).toEqual(['cenník', 'zákazky'])
-    expect(prikladyObrazovky('skladanie', { skripty: [], rola: 'admin', ukazkaKonfiguratora: 'zisk 1 700 €' })[0]).toBe('zisk 1 700 €')
-    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'rozpoctar', cisloZakazky: 'AB-2026-004' })).toEqual(['nová zákazka Byt Nováková', 'otvor AB-2026-004', 'cenník'])
-    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'citatel' })).toEqual(['nová zákazka Byt Nováková'])
+    expect(prikladyObrazovky('konfiguratory', { skripty: SKRIPTY, rola: 'admin', vZakazke: true })).toEqual(['Kúpeľňa komplet', 'Maľovanie bytu', 'zapni podlahy a elektro'])
+    expect(prikladyObrazovky('sprava', { skripty: SKRIPTY, rola: 'admin', vZakazke: false })).toEqual(['skripty', 'cenník', 'zákazky'])
+    expect(prikladyObrazovky('sprava', { skripty: [], rola: 'rozpoctar', vZakazke: false })).toEqual(['cenník', 'zákazky'])
+    expect(prikladyObrazovky('skladanie', { skripty: [], rola: 'admin', vZakazke: true, ukazkaKonfiguratora: 'zisk 1 700 €' })[0]).toBe('zisk 1 700 €')
+    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'rozpoctar', vZakazke: false, cisloZakazky: 'AB-2026-004' })).toEqual(['nová zákazka Byt Nováková', 'otvor AB-2026-004', 'cenník'])
+    // Čitateľ nedostane príklad, ktorý mení dáta (nová zákazka), ani cenník
+    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'citatel', vZakazke: false })).toEqual([])
+    expect(prikladyObrazovky('zakazky', { skripty: [], rola: 'citatel', vZakazke: false, cisloZakazky: 'AB-2026-004' })).toEqual(['otvor AB-2026-004'])
+    expect(prikladyObrazovky('konfiguratory', { skripty: [], rola: 'citatel', vZakazke: true })).toEqual(['výmery', 'ponuka'])
+    // odoslaná verzia ako Čitateľ: bez skriptov a úprav
+    expect(prikladyObrazovky('konfiguratory', { skripty: SKRIPTY, rola: 'rozpoctar', vZakazke: true, lenCitanie: true })).toEqual(['výmery', 'ponuka'])
+    // bez aktívnej zákazky nie sú príklady kroku zákazky
+    expect(prikladyObrazovky('vymery', { skripty: SKRIPTY, rola: 'admin', vZakazke: false })).toEqual([])
+    // detail zákazky: „ponuka“ a „výmery“ iba s jej id (otvoria ju)
+    expect(prikladyObrazovky('zakazka', { rola: 'rozpoctar', vZakazke: false })).toEqual(['zákazky'])
+    expect(prikladyObrazovky('zakazka', { rola: 'citatel', vZakazke: false, detailZakazky: ID })).toEqual(['ponuka', 'výmery', 'zákazky'])
+    // Ponuka v paneli: texty pre klienta majú vlastnú časť
+    expect(prikladyObrazovky('ponuka', { rola: 'admin', vZakazke: true })).toEqual(['text ponuky', 'e-mail klientovi', 'výmery'])
+    expect(prikladyObrazovky('ponuka', { rola: 'admin', vZakazke: true, bezTextovPonuky: true })).toEqual(['výmery', 'zapni podlahy'])
+    expect(prikladyObrazovky('ponuka', { rola: 'citatel', vZakazke: true, bezTextovPonuky: true })).toEqual(['výmery'])
     expect(zastupnyText(['zapni podlahy'])).toBe('Napríklad „zapni podlahy“')
     expect(zastupnyText([])).toBe('Čo mám spraviť?')
   })
+  it('detail zákazky: id z adresy, „ponuka“ a „výmery“ zákazku otvoria', () => {
+    expect(zakazkaZCesty(`/zakazky/${ID}`)).toBe(ID)
+    expect(zakazkaZCesty('/zakazky')).toBeNull()
+    expect(zakazkaZCesty('/zakazky/123')).toBeNull()
+    const ciele = cielePrechodov('citatel', null, ID)
+    expect(cielPrechodu('ponuka', ciele)?.href).toBe(`/zakazky/${ID}/otvorit?ciel=ponuka`)
+    expect(cielPrechodu('výmery', ciele)?.href).toBe(`/zakazky/${ID}/otvorit?ciel=vymery`)
+    expect(cielPrechodu('konfigurátory', ciele)?.href).toBe(`/zakazky/${ID}/otvorit`)
+    // s aktívnou zákazkou v kroku platia jej kroky
+    expect(cielPrechodu('ponuka', cielePrechodov('admin', { prvyKonfigurator: null }, ID))?.href).toBe('/ponuka')
+  })
+})
+
+/** Rozpoznanie, ktoré mení zákazku alebo dáta (Čitateľ ho v príkladoch dostať nesmie). */
+const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'miestnosti', 'text'])
+const OBRAZOVKY = ['zakazky', 'zakazka', 'konfiguratory', 'vymery', 'skladanie', 'ponuka', 'sprava', 'ucet', 'ina'] as const
+const ROLY = ['admin', 'rozpoctar', 'citatel'] as const
+
+describe('príklady pod poľom vždy niečo spravia', () => {
+  for (const obrazovka of OBRAZOVKY)
+    for (const rola of ROLY)
+      for (const vZakazke of [true, false])
+        for (const lenCitanie of [false, true]) {
+          // panel: aktívna zákazka iba v kroku zákazky; detail zákazky má id z adresy
+          const vKroku = vZakazke && (obrazovka === 'konfiguratory' || obrazovka === 'vymery' || obrazovka === 'skladanie' || obrazovka === 'ponuka')
+          const detailZakazky = obrazovka === 'zakazka' && vZakazke ? ID : null
+          const skripty = rola === 'citatel' ? [] : SKRIPTY
+          it(`${obrazovka} · ${rola} · ${vKroku ? 's aktívnou zákazkou' : 'bez zákazky'}${detailZakazky ? ' (detail)' : ''}${lenCitanie ? ' · len na čítanie' : ''}`, () => {
+            const k = { rola, vZakazke: vKroku, cisloZakazky: 'AB-2026-004', detailZakazky, lenCitanie: vKroku && lenCitanie }
+            const priklady = [
+              ...prikladyObrazovky(obrazovka, { ...k, skripty }),
+              ...prikladyObrazovky(obrazovka, { ...k, skripty: [], bezTextovPonuky: true }),
+              ...(obrazovka === 'skladanie' ? prikladyObrazovky(obrazovka, { ...k, skripty: [], ukazkaKonfiguratora: 'zisk 1 700 €' }) : []),
+            ]
+            const kontextPanela = kontext({
+              obrazovka,
+              vZakazke: vKroku,
+              skripty,
+              konfiguratory: vKroku ? KONFIGURATORY : [],
+              ciele: cielePrechodov(rola, vKroku ? { prvyKonfigurator: 'stavba-praca' } : null, detailZakazky),
+            })
+            for (const p of priklady) {
+              const r = rozpoznajPrikaz(p, kontextPanela)
+              expect(['nic', 'mimoZakazky', 'prazdny'], `„${p}“ → ${r.druh}`).not.toContain(r.druh)
+              if (rola === 'citatel' || k.lenCitanie) expect(MENI_DATA.has(r.druh), `„${p}“ mení dáta (${r.druh})`).toBe(false)
+            }
+          })
+        }
 })
