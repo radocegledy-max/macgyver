@@ -33,7 +33,7 @@ import { ChybaZosuladenia } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { rozdielDavky, type Operacia } from '@/lib/operacie'
 import { MODULY } from '@/lib/moduly'
 import { frazySkriptuSchema, krokySkriptuSchema, modulySkriptu, nazovSkriptuSchema, novySkriptSchema, popisSkriptuSchema, type KrokSkriptu, type PovodSkriptu, type VstupSkriptu } from './kroky'
-import { normalizujText, vsetkySlova, vyznamneSlova } from './slova'
+import { normalizujText, zhodyZakaziek } from './slova'
 import { ChybaSkriptu, spustiSkript } from './spustenie'
 import { vetyVysledku, type VetyVysledku } from './texty'
 import { skriptZoZakazky, type NavrhSkriptuZoZakazky } from './zo-zakazky'
@@ -316,12 +316,9 @@ export async function hladajZakazky(text: string): Promise<Odpoved<{ zakazky: Na
     const t = normalizujText(String(text).slice(0, 200))
     if (!t) return { ok: true, zakazky: [] }
     const riadky = await db().select({ id: zakazka.id, cislo: zakazka.cislo, nazov: zakazka.nazov, zmenene: zakazka.zmenene }).from(zakazka).where(isNull(zakazka.archivovanaKedy))
-    const slova = vyznamneSlova(t)
-    const presne = riadky.filter((r) => normalizujText(r.cislo) === t || normalizujText(r.cislo).endsWith(t.replace(/\s+/g, '')))
-    const zhody = presne.length > 0 ? presne : riadky.filter((r) => slova.length > 0 && (vsetkySlova(slova, vyznamneSlova(r.nazov)) || normalizujText(r.cislo).includes(t)))
     return {
       ok: true,
-      zakazky: zhody
+      zakazky: zhodyZakaziek(riadky, t)
         .sort((a, b) => b.zmenene.getTime() - a.zmenene.getTime())
         .slice(0, 6)
         .map((r) => ({ id: r.id, cislo: r.cislo, nazov: r.nazov })),

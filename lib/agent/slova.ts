@@ -80,3 +80,20 @@ export function zvysokTextu(text: string, pocet: number): string {
 export function velkymZaciatok(text: string): string {
   return text ? text.charAt(0).toLocaleUpperCase('sk') + text.slice(1) : text
 }
+
+/**
+ * Zákazky podľa čísla alebo časti názvu („otvor …“). Poradie zhôd: celé číslo presne, potom koniec čísla („otvor 012“),
+ * napokon všetky slová názvu alebo časť čísla. Presné číslo má prednosť, lebo firmy číslujú každá zvlášť – „2026-001“
+ * firmy bez predpony je zároveň koncom čísla „DD-2026-001“ firmy s predponou a agent by sa zbytočne pýtal, ktorú.
+ */
+export function zhodyZakaziek<T extends { cislo: string; nazov: string }>(riadky: readonly T[], text: string): T[] {
+  const t = normalizujText(text)
+  if (!t) return []
+  const cislo = t.replace(/\s+/g, '')
+  const rovnake = riadky.filter((r) => normalizujText(r.cislo) === cislo)
+  if (rovnake.length > 0) return rovnake
+  const koncovka = riadky.filter((r) => normalizujText(r.cislo).endsWith(cislo))
+  if (koncovka.length > 0) return koncovka
+  const slova = vyznamneSlova(t)
+  return riadky.filter((r) => slova.length > 0 && (vsetkySlova(slova, vyznamneSlova(r.nazov)) || normalizujText(r.cislo).includes(t)))
+}
