@@ -36,12 +36,28 @@ describe('strážca: náhľad ponuky pre klienta', () => {
     for (const m of P.ponuka.moduly) expect(html).toContain(`>${m.nazov.replaceAll('&', '&amp;')}<`)
   })
 
-  it('odberateľ (kolo k9): bez firemných údajov nič navyše, s nimi IČO · DIČ a IČ DPH ako pri dodávateľovi', () => {
+  it('odberateľ (kolo k9): bez firemných údajov nič navyše, s nimi IČO, DIČ a IČ DPH každé na vlastnom riadku bez „·“', () => {
     expect(html).not.toContain('udaje-odberatela')
-    const o = (odberatel: { ico: string; dic: string; icDph: string }) =>
-      normalizujText(textHtml(renderToStaticMarkup(<NahladPonuky ponuka={{ ...P.ponuka, hlavicka: { ...P.ponuka.hlavicka, klient: 'ODBERATEĽ VZOR a. s.', adresa: 'Testovacia 5', odberatel } }} />)))
-    expect(o({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' })).toContain('Odberateľ ODBERATEĽ VZOR a. s. Testovacia 5 IČO 87654321 · DIČ 2020000006 IČ DPH SK2020000006 Ponuka')
+    const markup = (odberatel: { ico: string; dic: string; icDph: string }) =>
+      renderToStaticMarkup(<NahladPonuky ponuka={{ ...P.ponuka, hlavicka: { ...P.ponuka.hlavicka, klient: 'ODBERATEĽ VZOR a. s.', adresa: 'Testovacia 5', odberatel } }} />)
+    const o = (odberatel: { ico: string; dic: string; icDph: string }) => normalizujText(textHtml(markup(odberatel)))
+    expect(o({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' })).toContain('Odberateľ ODBERATEĽ VZOR a. s. Testovacia 5 IČO 87654321 DIČ 2020000006 IČ DPH SK2020000006 Ponuka')
+    const riadky = [...markup({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' }).matchAll(/data-rz="udaje-odberatela"[^>]*>([^<]*)</g)].map((m) => m[1]?.replace(/ /g, ' '))
+    expect(riadky).toEqual(['IČO 87654321', 'DIČ 2020000006', 'IČ DPH SK2020000006'])
     expect(o({ ico: '', dic: '2020000006', icDph: '' })).toContain('Odberateľ ODBERATEĽ VZOR a. s. Testovacia 5 DIČ 2020000006 Ponuka')
+  })
+
+  it('viacriadková adresa firmy aj odberateľa: riadky ostávajú (whitespace-pre-line), ako v PDF', () => {
+    const h = renderToStaticMarkup(
+      <NahladPonuky
+        ponuka={{
+          ...P.ponuka,
+          hlavicka: { ...P.ponuka.hlavicka, firma: { ...P.ponuka.hlavicka.firma, adresa: 'Hlavná 1\n811 01 Bratislava' }, adresa: 'Testovacia 5\n040 01 Košice' },
+        }}
+      />,
+    )
+    expect(h).toContain('<p class="whitespace-pre-line text-ink-2">Hlavná 1\n811 01 Bratislava</p>')
+    expect(h).toContain('<p class="whitespace-pre-line text-ink-2">Testovacia 5\n040 01 Košice</p>')
   })
 
   it('žiadna nákupná hodnota, interný text ani slovo o nákupe, prirážke či zisku', () => {

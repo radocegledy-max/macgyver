@@ -99,6 +99,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:9.5pt;line-h
 .strany h2{font-size:7.5pt;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E657B}
 .strany p.meno{margin-top:3px;font-weight:600;font-size:10.5pt;color:#12141C}
 .strany p{color:#474D63}
+.strany p.adresa{white-space:pre-line}
 .titul{margin-top:18px}
 .titul h1{font-family:Sora,Inter,sans-serif;font-size:20pt;font-weight:800;letter-spacing:-.01em;line-height:1.2}
 .titul .pod{margin-top:2px;color:#474D63}
@@ -170,6 +171,11 @@ function logo(h: HlavickaPonuky): string {
   return `<span class="logo">${esc(ZASTUPNE.logo)}</span>`
 }
 
+/**
+ * Titulná hlavička: logo a číslo ponuky, bloky Dodávateľ, Odberateľ a Ponuka, názov zákazky. Adresa firmy je
+ * viacriadkové pole („Použiť názov a adresu“ z VIES do nej vloží riadky) – riadky adresy ostávajú (`p.adresa`,
+ * `white-space: pre-line`), ako v náhľade pre klienta.
+ */
 function hlavickaDokladu(h: HlavickaPonuky): string {
   return `
 <header class="hlavicka">
@@ -177,9 +183,9 @@ function hlavickaDokladu(h: HlavickaPonuky): string {
   <div class="doklad"><p class="maly">Cenová ponuka</p><p class="cislo">${esc(h.cisloPonuky)}</p></div>
 </header>
 <div class="strany">
-  <section><h2>Dodávateľ</h2><p class="meno">${esc(h.firma.nazov)}</p><p>${esc(h.firma.adresa)}</p>
+  <section><h2>Dodávateľ</h2><p class="meno">${esc(h.firma.nazov)}</p><p class="adresa">${esc(h.firma.adresa)}</p>
     <p>IČO ${esc(h.firma.ico)} · DIČ ${esc(h.firma.dic)}</p><p>IČ DPH ${esc(h.firma.icDph)}</p></section>
-  <section><h2>Odberateľ</h2><p class="meno">${esc(h.klient)}</p><p>${esc(h.adresa)}</p>${riadkyOdberatela(h.odberatel)
+  <section><h2>Odberateľ</h2><p class="meno">${esc(h.klient)}</p><p class="adresa">${esc(h.adresa)}</p>${riadkyOdberatela(h.odberatel)
     .map((r) => `<p>${esc(r)}</p>`)
     .join('')}</section>
   <section><h2>Ponuka</h2>

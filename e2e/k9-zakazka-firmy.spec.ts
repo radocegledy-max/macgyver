@@ -315,23 +315,31 @@ test.describe('firemné údaje klienta a VIES', () => {
     const k = await klientZakazky(id)
     expect(k).toMatchObject({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006', vies: { stav: 'platne', icDph: 'SK2020000006', nazov: 'ODBERATEĽ VZOR a. s.' } })
 
-    // náhľad a PDF: odberateľ s IČO · DIČ a IČ DPH (ako dodávateľ)
+    // náhľad a PDF: odberateľ s IČO, DIČ a IČ DPH, každé na vlastnom riadku bez „·“; dvojriadková adresa firmy
+    // (textarea, „Použiť názov a adresu“ z VIES) ostane na dvoch riadkoch
+    const [predvolena] = await idFiriem()
+    await upravFirmu(predvolena!, { adresa: 'Skúšobná 1\n811 01 Bratislava' })
     await otvorStranku(page, '/ponuka?nahlad=1')
-    await expect(nahlad(page)).toContainText('OdberateľODBERATEĽ VZOR a. s.Testovacia 5, 040 01 KošiceIČO 87654321 · DIČ 2020000006IČ DPH SK2020000006', { timeout: 20_000 })
+    await expect(nahlad(page)).toContainText('OdberateľODBERATEĽ VZOR a. s.Testovacia 5, 040 01 KošiceIČO 87654321DIČ 2020000006IČ DPH SK2020000006', { timeout: 20_000 })
+    await expect(nahlad(page).locator('[data-rz="udaje-odberatela"]')).toHaveText(['IČO 87654321', 'DIČ 2020000006', 'IČ DPH SK2020000006'])
+    expect(await nahlad(page).getByText('Skúšobná 1').evaluate((e) => (e as HTMLElement).innerText)).toBe('Skúšobná 1\n811 01 Bratislava')
     const pdf = await textPdf(page, '/api/export/pdf', { raw: true })
-    for (const t of ['ODBERATEĽ VZOR a. s.', 'IČO 87654321', 'DIČ 2020000006', 'IČ DPH SK2020000006']) expect(pdf).toContain(t)
+    for (const t of ['ODBERATEĽ VZOR a. s.', 'IČO 87654321', 'DIČ 2020000006', 'IČ DPH SK2020000006', 'Skúšobná 1 811 01 Bratislava']) expect(pdf).toContain(t)
+    expect(pdf).not.toContain('87654321 ·')
 
-    // údaje zákazky: firemné údaje a stav overenia
+    // údaje zákazky: firemné údaje a stav overenia; veta o tom, kam sa údaje klienta dostanú
     await otvorStranku(page, `/zakazky/${id}`)
     const klient = page.locator('[data-rz="klient-zakazky"]')
     await expect(klient).toContainText(/IČO\s*87654321/)
     await expect(klient).toContainText(/DIČ\s*2020000006/)
     await expect(klient.locator('[data-rz="overenie-klienta"]')).toHaveText(/^Platné vo VIES · overené \d+\. \d+\. \d{4}$/)
+    await expect(klient).toContainText('E-mail a telefón klienta vidíte iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.')
     await bezVodorovnehoPosuvu(page)
 
     // zmena IČ DPH bez nového overenia výsledok zruší
     await klient.getByRole('button', { name: 'Upraviť klienta a adresu' }).click()
     const d2 = page.getByRole('dialog', { name: 'Klient a adresa' })
+    await expect(d2).toContainText('E-mail a telefón klienta sa zobrazujú iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.')
     await expect(d2.getByRole('button', { name: /^Firemné údaje/ })).toHaveAttribute('aria-expanded', 'true')
     await d2.getByLabel('IČ DPH').fill('SK2020000001')
     await expect(d2.locator('[data-rz="vysledok-vies"]')).toBeEmpty()

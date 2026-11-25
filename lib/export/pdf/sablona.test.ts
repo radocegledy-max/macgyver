@@ -129,22 +129,51 @@ describe('HTML šablóna PDF ponuky', () => {
     expect(h).toContain('<title>Cenová ponuka [ČÍSLO PONUKY] – Stavba – práca – VZOR – s klimatizáciami</title>')
   })
 
-  it('odberateľ (kolo k9): fyzická osoba bez IČO / DIČ / IČ DPH; firemný odberateľ ich má pod adresou ako dodávateľ, prázdne sa vynechajú', () => {
-    expect(html).toContain('<section><h2>Odberateľ</h2><p class="meno">[KLIENT]</p><p>[ADRESA]</p></section>')
+  it('odberateľ (kolo k9): fyzická osoba bez IČO / DIČ / IČ DPH; firemný odberateľ má každý údaj na vlastnom riadku bez „·“, prázdne sa vynechajú', () => {
+    expect(html).toContain('<section><h2>Odberateľ</h2><p class="meno">[KLIENT]</p><p class="adresa">[ADRESA]</p></section>')
     const s = (odberatel: { ico: string; dic: string; icDph: string }) =>
       htmlPonuky(
         { ...ponuka, hlavicka: zostavHlavicku({ firma: {}, klient: 'ODBERATEĽ VZOR a. s.', adresa: 'Testovacia 5, 040 01 Košice', odberatel, zakazka: 'Z', verzia: 1, datum: '2026-11-12' }) },
         null,
       )
-    // popis a číslo spojené pevnou medzerou (zalomí sa až za „·“)
-    const nb = (t: string) => t.replace(/ · /g, '\u0000').replace(/ /g, '\u00a0').replace(/\u0000/g, '\u00a0· ')
-    expect(s({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' })).toContain(
-      `<section><h2>Odberateľ</h2><p class="meno">ODBERATEĽ VZOR a. s.</p><p>Testovacia 5, 040 01 Košice</p><p>${nb('IČO 87654321 · DIČ 2020000006')}</p><p>${nb('IČ DPH SK2020000006')}</p></section>`,
+    // popis a číslo spojené pevnou medzerou
+    const nb = (t: string) => t.replace(/ /g, ' ')
+    const plny = s({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' })
+    expect(plny).toContain(
+      `<section><h2>Odberateľ</h2><p class="meno">ODBERATEĽ VZOR a. s.</p><p class="adresa">Testovacia 5, 040 01 Košice</p><p>${nb('IČO 87654321')}</p><p>${nb('DIČ 2020000006')}</p><p>${nb('IČ DPH SK2020000006')}</p></section>`,
     )
-    expect(s({ ico: '87654321', dic: '', icDph: '' })).toContain(`<p>Testovacia 5, 040 01 Košice</p><p>${nb('IČO 87654321')}</p></section>`)
-    expect(s({ ico: '', dic: '', icDph: 'SK2020000006' })).toContain(`<p>Testovacia 5, 040 01 Košice</p><p>${nb('IČ DPH SK2020000006')}</p></section>`)
+    // v bloku Odberateľ žiadny oddeľovač (v úzkom stĺpci by „·“ visel na konci riadku); Dodávateľ ostáva „IČO … · DIČ …“
+    expect(/<section><h2>Odberateľ<\/h2>.*?<\/section>/s.exec(plny)?.[0]).not.toContain('·')
+    expect(plny).toContain('<p>IČO [IČO] · DIČ [DIČ]</p><p>IČ DPH [IČ DPH]</p></section>')
+    expect(s({ ico: '87654321', dic: '', icDph: '' })).toContain(`<p class="adresa">Testovacia 5, 040 01 Košice</p><p>${nb('IČO 87654321')}</p></section>`)
+    expect(s({ ico: '', dic: '2020000006', icDph: '' })).toContain(`<p class="adresa">Testovacia 5, 040 01 Košice</p><p>${nb('DIČ 2020000006')}</p></section>`)
+    expect(s({ ico: '', dic: '', icDph: 'SK2020000006' })).toContain(`<p class="adresa">Testovacia 5, 040 01 Košice</p><p>${nb('IČ DPH SK2020000006')}</p></section>`)
     // údaje odberateľa nie sú v pätičke strán (tá patrí dodávateľovi)
-    expect(s({ ico: '87654321', dic: '2020000006', icDph: 'SK2020000006' })).toContain('@bottom-left{content:"IČO [IČO] · DIČ [DIČ] · IČ DPH [IČ DPH]"')
+    expect(plny).toContain('@bottom-left{content:"IČO [IČO] · DIČ [DIČ] · IČ DPH [IČ DPH]"')
+  })
+
+  it('viacriadková adresa firmy aj odberateľa: riadky ostávajú (pre-line), nezlejú sa do jedného; hlavička a pätička strán bez adresy', () => {
+    const h = htmlPonuky(
+      {
+        ...ponuka,
+        hlavicka: zostavHlavicku({
+          firma: { nazov: 'Prvá stavebná s. r. o.', adresa: 'Hlavná 1\n811 01 Bratislava', ico: '12345678', dic: '2012345678', icDph: 'SK2012345678' },
+          klient: 'ODBERATEĽ VZOR a. s.',
+          adresa: 'Testovacia 5\n040 01 Košice',
+          zakazka: 'Z',
+          verzia: 1,
+          datum: '2026-11-12',
+        }),
+      },
+      null,
+    )
+    expect(h).toContain('.strany p.adresa{white-space:pre-line}')
+    expect(h).toContain('<section><h2>Dodávateľ</h2><p class="meno">Prvá stavebná s. r. o.</p><p class="adresa">Hlavná 1\n811 01 Bratislava</p>')
+    expect(h).toContain('<section><h2>Odberateľ</h2><p class="meno">ODBERATEĽ VZOR a. s.</p><p class="adresa">Testovacia 5\n040 01 Košice</p>')
+    // bežiaca hlavička a pätička strán adresu nemajú (jeden riadok: názov firmy, IČO · DIČ · IČ DPH)
+    expect(h).toContain('@top-left{content:"Prvá stavebná s. r. o. · Cenová ponuka [ČÍSLO PONUKY]"')
+    expect(h).toContain('@bottom-left{content:"IČO 12345678 · DIČ 2012345678 · IČ DPH SK2012345678"')
+    expect(/@page\{[^]*?\n\}/.exec(h)?.[0]).not.toMatch(/Hlavná|Bratislava|Košice/)
   })
 
   it('logo z Nastavení ako data: URI; nepovolený typ alebo obsah → zástupný text; texty escapované', () => {
