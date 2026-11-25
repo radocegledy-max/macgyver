@@ -30,9 +30,10 @@ pravom okraji (obrazovka vedľa ostane ovládateľná), na mobile cez celú obra
 
 1. **Čo mám spraviť?** – napíšte, čo chcete, a stlačte **Spustiť** (alebo Enter). Pod prázdnym poľom je **Napríklad**
    s príkazmi pre túto obrazovku – klik na príklad ho rovno spustí. Výsledok sa ukáže hneď pod poľom.
-2. **Skripty** – postupy vašej firmy (napr. „Kúpeľňa komplet“), najpoužívanejšie prvé. V zákazke klik na skript ho
-   hneď použije; na obrazovke Zákazky otvorí Novú zákazku s týmto skriptom. V zákazke je pod skriptmi aj **Uložiť
-   zákazku ako skript**. Kým firma skripty nemá, panel povie, ako vzniknú.
+2. **Skripty** – postupy vašej firmy (napr. „Kúpeľňa komplet“), najpoužívanejšie prvé; keď ich je viac než šesť,
+   ostatné ukáže **Ďalšie skripty (n)**. V zákazke klik na skript ho hneď použije; na obrazovke Zákazky otvorí Novú
+   zákazku s týmto skriptom. V zákazke je pod skriptmi aj **Uložiť zákazku ako skript**. Kým firma skripty nemá,
+   panel povie, ako vzniknú.
 3. Pod tým časti podľa obrazovky: v skladaní **Návrhy cien**, **Súvislosti**, **Zvyčajne pridávate** a
    **Upozornenia** (číslo na tlačidle Agent hovorí, koľko toho je); na Ponuke **Texty pre klienta**; administrátor
    má na Zákazkách a v Správe riadok **Návrhy zo zvyklostí (n)**.

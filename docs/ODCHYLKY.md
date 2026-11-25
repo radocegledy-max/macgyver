@@ -85,9 +85,9 @@ a na výklad: „agenta daj všade kam treba“. Návrh stavby, rozhrania a stav
 | Zvyčajne pridávate | samostatná časť panela pod Súvislosťami (zadanie: v Súvislostiach) | — |
 | štatistika | nerozpoznané príkazy bez AI sa nerátajú; úloha s AI je jedna (návrh → prijatý / zamietnutý) | počty hovoria o kredite |
 
-**Známe nedostatky** (`docs/AGENT.md` §9.3): na detaile zákazky príklady „ponuka“ a „výmery“ skončia „Toto zatiaľ
-neviem.“; Čitateľ dostane na Zákazkách príklad „nová zákazka …“, ktorý nesmie; Rozpočtár s viac než 6 skriptmi nemá
-v paneli „Všetky skripty“; návrh AI agenta mimo Skladania nemá E2E.
+**Známe nedostatky** (`docs/AGENT.md` §9.3): žiadne otvorené – príklady na detaile zákazky a pre Čitateľa, skripty
+nad šesť pre Rozpočtára („Ďalšie skripty (n)“ v paneli), komentár kópie skriptu a E2E AI agenta mimo Skladania sú
+opravené v záverečnej fáze kola.
 
 **Dáta – migrácia 0016_agent** (jediná v tejto časti kola): iba nové tabuľky `agent_skript`, `agent_uloha`,
 `agent_navrh`, `agent_pravidlo` s CHECK obmedzeniami, indexmi a triggerom verzie riadku pri skripte a pravidle.
@@ -98,7 +98,13 @@ skriptov a návrhy zo zvyklostí pribudnú pri prvom prepočte (po odoslaní ver
 jednoduché úlohy, mazanie zákazky príkazom (nevratné – agent to nerobí), ďalšie dynamické konfigurátory, hlasové
 zadávanie, plánované úlohy.
 
-**Merania:** (doplní sa po záverečných testoch)
+**Merania (záverečný build k10 – firmy aj agent, commit fad2e70):** typecheck a lint 0 / 0; `db:generate` bez novej
+migrácie; Vitest 183 súborov, 1 815 testov, pokrytie `lib/kalkulacia`, `lib/operacie`, `lib/store` 100 %; E2E celá
+sada (297 testov) nad tým istým buildom desk-1440 291 prešlo / 6 preskočených / 0 zlyhalo, lap-1024 147 / 150 / 0,
+mobil-390 165 / 132 / 0 (preskočené = testy viazané na inú šírku); axe (WCAG 2.2 AA + best-practice) – panel Agent
+na Zákazkách, v kroku 1, Výmerach, Skladaní a Ponuke, Uložiť zákazku ako skript, Nová zákazka so „Začať skriptom“,
+Správa → Agent (Skripty, detail skriptu, Zvyklosti s návrhmi, AI a kredit), Firmy a ponuka, Ponuka neplatiteľa pri
+1 440 a 390 px, svetlý aj tmavý režim: 52 behov bez porušenia a bez vodorovného pretečenia.
 
 ## Kolo k10 – firmy: platiteľ DPH, vlastné číslovanie každej firmy, nová firma prázdna (25. 11. 2026)
 

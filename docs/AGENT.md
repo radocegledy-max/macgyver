@@ -271,17 +271,13 @@ História zmien · účel `agent` s nastavením poradcu · premenovanie „Asist
 | AI | pri nedostupnej AI veta z `HLASKY` + „Skripty firmy a pravidlá bez AI fungujú ďalej.“; nástroje bez `navrhni_cenu` a `skontroluj_modul` | ceny a kontrola sú v Skladaní |
 | premenovanie | rozhranie hovorí „Agent“ (tlačidlo, panel, hlášky AI, „AI pre túto zákazku“, nápovedy, „nález agenta“ pri záložke, obrazovka Správy); položku palety „Agent“ nájde aj slovo „asistent“ | zadanie: kód premenovať netreba |
 
-### 9.3 Známe nedostatky (zistené pri písaní dokumentácie, neopravené)
+### 9.3 Známe nedostatky
 
-- Detail zákazky: príklady „ponuka“ a „výmery“ (a prechody na kroky zákazky) skončia „Toto zatiaľ neviem.“ –
-  `cielePrechodov` tam dostane `null`, lebo obrazovka `zakazka` nie je krok 1 – 4.
-- Čitateľ na Zákazkách dostane príklad „nová zákazka Byt Nováková“, ktorý mu panel odmietne („Novú zákazku zakladá
-  administrátor a rozpočtár.“).
-- Rozpočtár s viac než 6 skriptmi nemá v paneli „Všetky skripty“ (Správa → Agent je iba pre Admina); ostatné spustí
-  názvom, v Novej zákazke vidí všetky.
-- Komentár `duplikujSkriptDb` tvrdí, že kópia má rovnaké frázy – kód frázy nekopíruje (správanie opisuje §9.2).
-- Návrh AI agenta mimo Skladania (`/api/ai/agent` → Prijať → Uložiť ako skript) nemá E2E: scenár „priprav kúpeľňu“
-  v `e2e/ai-mock.json` žiadny spec nepoužíva; pokrýva ho `lib/ai/agent.db.test.ts`.
+Žiadne otvorené. Nedostatky zistené pri písaní dokumentácie sú opravené v záverečnej fáze kola: príklady pod poľom
+na detaile zákazky „ponuka“, „výmery“ zákazku otvoria a prejdú tam; Čitateľ (aj odoslaná verzia) nedostane príklad,
+ktorý mení dáta – jednotkový test prejde všetky obrazovky × roly; skripty nad šesť rozbalí v paneli „Ďalšie skripty
+(n)“ každý, kto ich smie spúšťať (odkaz „Spravovať skripty“ do Správy iba Admin); komentár `duplikujSkriptDb`
+hovorí, že kópia je bez spúšťacích fráz; AI agenta mimo Skladania overuje `e2e/k10-agent-ai.spec.ts`.
 
 ### 9.4 Čo kolo nerieši
 
