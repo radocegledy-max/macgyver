@@ -4,6 +4,8 @@ import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miest
 import type { KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import { aplikujDavku } from '@/lib/operacie'
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
+import { definicia02, konfig01, prazdnyKonfig02, vyskyt, zdroj01 } from '@/lib/testy/material'
+import { praceZdrojov } from '@/lib/kalkulacia/konfigurator/praca'
 import { prepniDlazdicu, zapniDlazdicu, type KontextAkcie } from './akcie'
 import { ChybaPrace, dlazdicePrikazu, najdiMiestnost, podmienkaSlovami, popisVyskytu, praceNavrhu, predvoleneVolbyVyskytu, pridajPrace, zapniDlazdice } from './prace'
 import { operacieKonfiguratora } from './zosuladenie'
@@ -203,5 +205,32 @@ describe('práce návrhu slovami (karta) a pravidlo bez AI', () => {
     const vyp = prepniDlazdicu(k, z.konfig, 'plavajuca').konfig
     const znova = zapniDlazdice(k, vyp, ['plavajuca'])
     expect(vyskyty(znova.konfig, 'plavajuca')).toEqual(vyskyty(z.konfig, 'plavajuca'))
+  })
+})
+
+describe('materiál z prác (02, kolo k13): pravidlo „pridaj <práca>“ a poistka nástroja prác', () => {
+  const D02 = definicia02()
+  const k02: KontextAkcie = { definicia: D02, miestnosti: miestnostiVzoru(), vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: idVyskytov('g') }
+  const prace = (k01: KonfigModulu | null, zapnuty = true) => praceZdrojov(D02, zdroj01(k01, zapnuty), miestnostiVzoru(), { ...VYCHODZI_VYPOCET_MIESTNOSTI }).prace
+  const obklad = konfig01({ obklad: [vyskyt('o1', { miestnosti: ['m5'] })] })
+
+  it('v 02 iba skupiny, ktorých práca v zákazke je, a dlaždice Ostatného materiálu; bez prác ani jedna skupina', () => {
+    const ids = (p: ReturnType<typeof prace> | null) => dlazdicePrikazu(D02, prazdnyKonfig02(), p).map((x) => x.id)
+    const ostatny = ['vodoinst', 'rohVentil', 'rohVentilPr', 'sifon', 'kurenar', 'pur', 'vrtaky', 'zrkadlo']
+    expect(ids(prace(obklad))).toEqual(['matObklad', ...ostatny])
+    // vypnutý 01, 01 bez volieb a volajúci bez prác: iba Ostatný materiál
+    expect(ids(prace(obklad, false))).toEqual(ostatny)
+    expect(ids(prace(null))).toEqual(ostatny)
+    expect(ids(null)).toEqual(ostatny)
+    // 01 bez zmeny (bez prác zdroja)
+    expect(dlazdicePrikazu(DEF, prazdnyKonfig(), null)).toEqual(dlazdicePrikazu(DEF, prazdnyKonfig()))
+  })
+
+  it('pridajPrace do skupiny materiálu = ChybaPrace (AI 02 nedostane, poistka)', () => {
+    expect(chyba(() => pridajPrace(k02, prazdnyKonfig02(), [{ dlazdica: 'matObklad' }]))).toBe(
+      '„Materiál na obklad stien“ sa počíta z prác iného konfigurátora – navrhni prácu tam, materiál sa prepočíta sám.',
+    )
+    // Ostatný materiál (kusy) ide ako pri 01
+    expect(pridajPrace(k02, prazdnyKonfig02(), [{ dlazdica: 'pur', kusy: '2' }]).pridane).toMatchObject([{ dlazdica: 'pur', nazov: 'PUR pena', krok: 'Ostatný materiál' }])
   })
 })
