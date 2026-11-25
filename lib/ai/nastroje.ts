@@ -13,6 +13,7 @@ import { MODULY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku, doplnCenu, naPresnost, novaPolozka, PRAVIDLA_CISEL, upravModul, upravPolozku, upravVymeru } from '@/lib/operacie'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { ChybaZosuladenia, doplnZavisle } from '@/lib/konfigurator/dynamicky/zosuladenie'
 
 import type { KontextBehu, ZaznamCeny } from './beh'
 import { cenaMimoRozsahu, mesiacovSpat, nakupKatalogu, normalizujKod, platnaCena, statistikaHistorie, zdrojZKatalogu } from './ceny'
@@ -75,16 +76,32 @@ function cisloZVstupu(x: string | number, druh: keyof typeof PRAVIDLA_CISEL, co:
 /**
  * Aplikuje operácie na pracovný stav behu a pridá ich do návrhu; chybná dávka → chyba pre model. Úprava, odstránenie
  * ani presun generovaného riadku dynamického konfigurátora sa nenavrhne (mení sa iba voľbou – §5.4).
+ *
+ * `zavisle`: zmena zapnutia zdrojového konfigurátora (01) prepočíta v tej istej dávke riadky konfigurátorov, ktoré
+ * z neho počítajú materiál (02, `doplnZavisle` – docs/KONFIGURATOR-MATERIAL.md §4.3); bez definícií behu (sprievodca
+ * novej zákazky) sa nedopĺňa nič. Doplnené riadky sú dôsledok – kontrola generovaných riadkov ide iba na `operacie`.
  */
-function pouzi(k: KontextBehu, operacie: Operacia[]): Rozpocet {
+function pouzi(k: KontextBehu, operacie: Operacia[], { zavisle = false }: { zavisle?: boolean } = {}): Rozpocet {
   if (operacie.length === 0) return k.pracovny
   const generovany = kontrolaGenerovanych(k.pracovny, operacie)
   if (generovany) throw new ChybaNastroja(generovany)
-  const v = aplikujDavku(k.pracovny, operacie)
+  const davka = zavisle ? sZavislymi(k.pracovny, k, operacie) : operacie
+  const v = aplikujDavku(k.pracovny, davka)
   if (!v.ok) throw new ChybaNastroja(v.chyba.dovod)
   k.pracovny = v.rozpocet
-  k.operacie.push(...operacie)
+  k.operacie.push(...davka)
   return v.rozpocet
+}
+
+/** Dávka nad stavom `r` doplnená o zosúladenie závislých konfigurátorov (materiál z prác); bez definícií behu bez zmeny. */
+function sZavislymi(r: Rozpocet, k: Pick<KontextBehu, 'definicie' | 'noveId'>, operacie: Operacia[]): Operacia[] {
+  if (!k.definicie) return operacie
+  try {
+    return doplnZavisle(r, k.definicie, operacie, k.noveId)
+  } catch (e) {
+    if (e instanceof ChybaZosuladenia) throw new ChybaNastroja('Materiál z prác tohto konfigurátora sa nepodarilo prepočítať – zmenu navrhni v konfigurátore.')
+    throw e
+  }
 }
 
 function modul(r: Rozpocet, kod: string) {
@@ -254,7 +271,8 @@ const navrhniModuly = nastroj({
       k.plan?.dovodyModulov.set(m.kod, m.dovod)
       return upravModul(k.pracovny, m.kod, { zapnuty: m.zapnuty })
     })
-    pouzi(k, ops)
+    // vypnutie / zapnutie 01 prepočíta materiál z jeho prác (02) v tej istej dávke – Prijať ju uloží celú
+    pouzi(k, ops, { zavisle: true })
     return { zmenene: ops.length, zakazka: { pred, po: suctyZakazky(k.pracovny, k.platitelDph) } }
   },
 })
@@ -483,7 +501,8 @@ const prepocitajScenar = nastroj({
         ops = upravModul(r, z.modul, { prirazka: naPresnost(d(cisloZVstupu(z.percent, 'prirazka', 'Prirážka')).div(100).toFixed(), 'prirazka') })
         moduly.add(z.modul)
       } else if (z.typ === 'zapnuty') {
-        ops = upravModul(r, z.modul, { zapnuty: z.zapnuty })
+        // scenár počíta aj materiál z prác vypnutého / zapnutého konfigurátora (ako návrh navrhni_moduly)
+        ops = sZavislymi(r, k, upravModul(r, z.modul, { zapnuty: z.zapnuty }))
         moduly.add(z.modul)
       } else {
         const v = r.vymery.find((x) => x.kod === z.kod)

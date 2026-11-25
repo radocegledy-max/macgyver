@@ -124,6 +124,9 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
     kontext.definicie = { ...(podklady.definicie ?? {}), [dyn.definiciaId]: dyn.definicia }
     kontext.dynamicke = { [modulKod]: dyn }
     kontext.sablonyMiestnosti = podklady.sablonyMiestnosti ?? []
+  } else if (podklady.definicie) {
+    // aj v inom konfigurátore: navrhni_moduly (zapnutie 01) prepočíta materiál z prác 02 v tej istej dávke
+    kontext.definicie = podklady.definicie
   }
   const vysledok = await spustiSlucku({
     ...beh,
