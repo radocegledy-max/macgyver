@@ -12,6 +12,7 @@ import { TichyBlok } from '@/components/ui/TichyBlok'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { nahladImportu, zalozZakazku, zalozZakazkuZExcelu, type NahladImportu } from '@/lib/data/zakazky'
 import { zalozZakazkuSoSkriptom } from '@/lib/agent/akcie'
+import { ZAPNUTE } from '@/lib/agent/texty'
 import { odlozVratenie } from '@/lib/sprievodca/vratenie'
 import { CIP, CIP_VOLNY, CIP_VYBRANY } from '@/components/ui/Volba'
 import { TRIEDA_STITKU } from '@/components/ui/Pole'
@@ -200,7 +201,7 @@ function Formular({
         verziaId: v.verziaId,
         inverzne: v.inverzne,
         texty: {
-          zalozene: [`Zákazka je založená so skriptom „${v.nazovSkriptu}“. ${v.vety.hlavna}`, ...v.vety.dalsie].join(' '),
+          zalozene: [`Zákazka je založená so skriptom „${v.nazovSkriptu}“. ${v.vety.hlavna}`, ...v.vety.dalsie.filter((x) => !x.startsWith(ZAPNUTE))].join(' '),
           akcia: 'Vrátiť',
           vratene: 'Skript je vrátený – zákazka je prázdna.',
           nevratene: 'Skript sa nepodarilo vrátiť',

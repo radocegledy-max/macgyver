@@ -255,7 +255,7 @@ describe('spustenie skriptu', () => {
     expect(v2.operacie).toEqual([])
     expect(v2.preskocene.every((p) => p.dovod === 'dlazdicaUzMaVyskyt')).toBe(true)
     const vety = bez(vetyVysledku(v, (kod) => (kod === 'stavba-praca' ? 'Stavba – práca' : kod), '100'))
-    expect(vety.hlavna).toMatch(/^Zvolen(é|ých) \d+ prác(e)? v Stavba – práca, \+100,00 €\.$/)
+    expect(vety.hlavna).toMatch(/^Zvolen(é|ých) \d+ prác(e)? do Stavba – práca, \+100,00 €\.$/)
     // vložené výskyty, neznámy štart, modul bez definície
     const v3 = spustiSkript(
       r,
@@ -276,7 +276,7 @@ describe('spustenie skriptu', () => {
     const k = kontext({ cenniky: {}, definicie: { [DEFINICIA_01_ID]: definicia01() }, aktivneDefinicie: { 'stavba-praca': DEFINICIA_01_ID }, cenyDefinicii: {}, noveId: idVyskytov('s') })
     const v = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'stavba-praca', nazov: 'D', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'dlazba', miestnosti: null, parametre: {}, mnozstvo: null }] } }], k)
     expect(v.bezMiestnosti).toBe(true)
-    expect(bez(vetyVysledku(v, (x) => x, null)).dalsie).toContain('Zákazka zatiaľ nemá miestnosti – práce dostanú množstvo, keď ich doplníte vo Výmerach.')
+    expect(bez(vetyVysledku(v, (x) => x, null)).dalsie).toContain('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
   })
 
   it('neaplikovateľná operácia → ChybaSkriptu', () => {
