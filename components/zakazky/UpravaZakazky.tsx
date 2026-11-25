@@ -181,7 +181,9 @@ export function UpravaZakazky({
           autoFocus={fokus === 'icDph'}
         />
       </Rozbalenie>
-      <p className="mt-2 text-[13px] font-medium text-ink-2">Kontakty a firemné údaje klienta sa zobrazujú iba v aplikácii, asistent AI ich nedostane.</p>
+      <p className="mt-2 text-[13px] font-medium text-ink-2">
+        E-mail a telefón klienta sa zobrazujú iba v aplikácii. IČO, DIČ a IČ DPH sú aj v ponuke. Asistent AI nedostane nič z toho.
+      </p>
       {doplnok}
       {admin && (
         <div className="mt-3">
