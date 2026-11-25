@@ -168,6 +168,7 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov, cislovanie }: Pr
               cislovanie={cislovanie}
               chyba={chyby.predponaCisla ?? chybaPredpony ?? undefined}
               existujuca
+              className="sm:max-w-sm"
             />
           </div>
         </TeloBoxu>

@@ -198,6 +198,13 @@ describe('porovnanie verzií', () => {
     ])
     expect(pohlad.pridane).toEqual([])
     expect(pohladPorovnania(porovnajRozpocty(r, r))).toMatchObject({ bezZmien: true, moduly: [], zmenene: [] })
+    // obe verzie firmy, ktorá nie je platiteľ DPH (kolo k10): jedna suma Spolu; zmiešané: trojica (DPH 0 pri neplatiteľovi)
+    const bezDph = pohladPorovnania(porovnajRozpocty(r, nova, { stara: false, nova: false }))
+    expect(bezDph.sucty.map((x) => x.popis)).toEqual(['Spolu', 'Zisk'])
+    expect(bezDph.sucty[0]?.nova).toBe(pohlad.sucty[0]?.nova)
+    const zmiesane = pohladPorovnania(porovnajRozpocty(r, nova, { stara: true, nova: false }))
+    expect(zmiesane.sucty.map((x) => x.popis)).toEqual(['Spolu bez DPH', 'DPH', 'Spolu s DPH', 'Zisk'])
+    expect(zmiesane.sucty[1]?.nova).toBe('0.00')
   })
 
   it('pridaná a odobratá položka, výmera, sekcia, DPH zákazky', () => {
