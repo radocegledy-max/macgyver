@@ -10,6 +10,7 @@ import { dlazdica as konfiguratorVKroku1 } from './priprava/k4-kroky12'
 import { ponuka, sledujChyby, suma, textPdf, vysledokZakazky } from './priprava/k4-ponuka'
 import { upracCennik } from './priprava/k4-skladanie'
 import { upracK7, zalozZakazkuSMiestnostami } from './priprava/k7'
+import { skutocneCenyPrikladov } from './priprava/k13-integracie'
 import { boxMiestnosti, poleMiestnosti, suhrnMiestnosti, textBezNb, vypocetMiestnosti } from './priprava/k7-miestnosti'
 import { dlazdica, editor, hlavickaDlazdice, krok, lista, miestnostKde, otazkaKroku, otvorDynamicky, otvorRozpocet, riadokVyskytu, volba, vyskyty } from './priprava/k7-skladanie'
 import { aktivnaDefinicia, obnovDefiniciu, rozpocetZakazkyK7, zalohaDefinicie, type ZalohaDefinicie } from './priprava/k7-sprava'
@@ -21,8 +22,9 @@ import { expect, test } from './priprava/test'
  * rozpočtár: Nová zákazka → krok 1 (01 Stavba – práca) → **krok 2: miestnosti** z čipov šablóny a písanie rozmeru
  * naživo → **modul 01**: rýchly štart Kompletná rekonštrukcia (30 položiek, 2 bez ceny) → doplnenie cien skokom
  * „bez ceny“ → dlažba v dvoch výskytoch s presunom miestnosti a Vrátiť → obklad a farebná maľba s odpočtom obkladu →
- * zmena rozmeru miestnosti z pásu miestností (prepočet naživo) → **Ponuka** (kontrola bez nálezu, PDF a náhľad pre
- * klienta bez interných údajov, interný XLSX) → odoslanie → nová verzia a porovnanie bez falošných zmien.
+ * zmena rozmeru miestnosti z pásu miestností (prepočet naživo) → **Ponuka** (kontrola: jediný nález konfigurátora sú
+ * ceny „príklad“ – neblokuje, skočí na riadok a po skutočnej cene v cenníku + „Načítať aktuálne ceny“ zmizne; PDF
+ * a náhľad pre klienta bez interných údajov, interný XLSX) → odoslanie → nová verzia a porovnanie bez falošných zmien.
  * Admin: vlastný formát 90 × 90 s cenou → „Uložiť do Správy“ → nová zákazka ho ponúka, stará ostane na svojej
  * podobe; Rozpočtár odkaz nevidí.
  */
@@ -56,7 +58,11 @@ async function stiahni(page: Page, cesta: string): Promise<{ nazov: string; data
   return { nazov: download.suggestedFilename(), data: readFileSync(await download.path()) }
 }
 
+/** skutočné ceny pridané do cenníka namiesto „príklad“ (zmažú sa hneď po načítaní, inak po testoch) */
+let zmazCeny: (() => Promise<void>) | null = null
+
 test.afterAll(async () => {
+  await zmazCeny?.()
   await upracZakazky(ZAKLAD)
   await upracK7(PREDPONA_SPRAVY)
 })
@@ -181,12 +187,43 @@ test('celá cesta: prázdna zákazka → miestnosti → Kompletná rekonštrukci
   const stavVerzie1 = ((await lista(page).stav.textContent()) ?? '').trim()
   const pocetVerzie1 = vypocitajZakazku(await rozpocetZakazkyK7(id)).moduly['stavba-praca']?.pocetPoloziek
 
-  // ——— krok 4: Ponuka – kontrola bez nálezu konfigurátora, PDF a náhľad pre klienta bez interných údajov, XLSX
+  // ——— krok 4: Ponuka – kontrola: jediný nález konfigurátora sú ceny „príklad“ (vymyslené ceny z ukážky) – neblokuje
+  // odoslanie, skočí na riadok; po skutočnej cene v cenníku a „Načítať aktuálne ceny“ zmizne. PDF a náhľad pre klienta
+  // bez interných údajov, XLSX
   await krokVPase(page, 4).click()
   await expect(page).toHaveURL(/\/ponuka$/)
   const p = ponuka(page)
   await expect(p.riadky).toHaveCount(1)
-  await expect(p.kontrola.locator('[data-nalez="stavba-praca"]')).toHaveCount(0)
+  const nalezyKonfiguratorov = p.kontrola.locator('[data-nalez]:not([data-nalez="firma"], [data-nalez="klient"], [data-nalez="adresa"], [data-nalez="icDph"])')
+  const priklad = p.kontrola.locator('[data-nalez="stavba-praca"]')
+  await expect(nalezyKonfiguratorov).toHaveCount(1)
+  await expect(priklad).toContainText(/01 Stavba – práca:\s*\d+\s+(položka má|položky majú|položiek má) cenu „príklad“ – overte (ich|ju)\./)
+  // neblokuje: odoslanie sa dá potvrdiť (tu Zrušiť – odošle sa až nižšie)
+  await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
+  const potvrdenie = page.getByRole('alertdialog')
+  await expect(potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' })).toBeEnabled()
+  await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
+  await expect(potvrdenie).toHaveCount(0)
+  // skok na prvý riadok s cenou „príklad“: konfigurátor 01 na kroku výskytu, výskyt rozbalený so štítkom „príklad“
+  await priklad.getByRole('button').click()
+  await expect(page).toHaveURL(/\/modul\/stavba-praca/)
+  await expect(editor(page).locator('[data-rz="stitok-ceny"]').filter({ hasText: 'príklad' }).first()).toBeVisible()
+  // skutočná cena v cenníku (rovnaký nákup) + „Načítať aktuálne ceny z cenníka“ → štítok „príklad“ zmizne, suma nie
+  const ceny = await skutocneCenyPrikladov(id, 'stavba-praca')
+  zmazCeny = ceny.zmaz
+  expect(ceny.pocet).toBeGreaterThan(0)
+  await otvorDynamicky(page)
+  await page.getByRole('button', { name: 'Ďalšie akcie – Stavba – práca' }).click()
+  await page.getByRole('menu', { name: 'Ďalšie akcie – Stavba – práca' }).getByRole('menuitem', { name: 'Načítať aktuálne ceny z cenníka' }).click()
+  await expect(lista(page).oznam).toContainText('Ceny načítané z aktuálneho cenníka')
+  await expect(lista(page).stav).toHaveText(stavVerzie1)
+  await cakajNaUlozenie(page)
+  await ceny.zmaz()
+  zmazCeny = null
+  await krokVPase(page, 4).click()
+  await expect(page).toHaveURL(/\/ponuka$/)
+  await expect(p.riadky).toHaveCount(1)
+  await expect(nalezyKonfiguratorov).toHaveCount(0)
   await cakajNaUlozenie(page)
   const { vysledok } = await vysledokZakazky(id)
   await expect(p.spoluSDph).toContainText(suma(vysledok.dph.sDph))
