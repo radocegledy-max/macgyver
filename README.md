@@ -10,20 +10,22 @@ postup a obrazovky `docs/KONCEPT-3.md` (sprievodca krok za krokom), vzhľad, rá
 z `docs/KONCEPT-2.md`.
 
 - **Rám:** tmavý bočný panel (mimo zákazky Zákazky a Správa, v zákazke štyri kroky, zapnuté konfigurátory so sumou,
-  Zákazka spolu a ponuka účtu), pod 1 024 px horná lišta so zásuvkou a pásom krokov; v prvom riadku obsahu Asistent
-  (v skladaní), Vrátiť zmenu (Ctrl Z) a Hľadať (Ctrl K); v krokoch 1 – 3 spodná lišta Späť / „Ďalej: <čo nasleduje>“.
+  Zákazka spolu a ponuka účtu), pod 1 024 px horná lišta so zásuvkou a pásom krokov; v prvom riadku obsahu Agent
+  (na každej obrazovke), Vrátiť zmenu (Ctrl Z) a Hľadať (Ctrl K); v krokoch 1 – 3 spodná lišta Späť / „Ďalej: <čo
+  nasleduje>“.
 - **Rozpočtár:** Zákazky (tabuľka; Nová zákazka ako krátky dialóg, zo vzoru, z Excelu alebo s AI sprievodcom),
   krok 1 Konfigurátory (výber dlaždicami, nová prázdna zákazka bez výberu), krok 2 Výmery (jednoduché polia,
   odvodené výmery vznikajú samy, „Viac výmer a úpravy“ s tabuľkou), krok 3 Skladanie (záložky sekcií konfigurátora,
   tabuľka položiek cenníka so zaškrtnutím, poľom množstva a obrázkami, hotové zostavy jedným tlačidlom, množstvo
-  z výmery, vlastná položka uložiteľná do cenníka, tabuľka ako vedľajší pohľad, asistent), krok 4 Ponuka (súčty,
+  z výmery, vlastná položka uložiteľná do cenníka, tabuľka ako vedľajší pohľad, agent), krok 4 Ponuka (súčty,
   náklad a zisk na vyžiadanie, kontrola pred odoslaním s opravou, texty ponuky, náhľad pre klienta, PDF, Excel,
   odoslanie a uzamknutie verzie, vydané ponuky) a Údaje zákazky (klient, stav, verzie a porovnanie, vydané ponuky,
-  posledné zmeny, archivácia). AI asistent iba navrhuje (zapíše sa až po Prijať).
+  posledné zmeny, archivácia). Agent spraví skript firmy alebo pravidlo bez AI; AI iba navrhuje (zapíše sa až po
+  Prijať).
 - **Admin – Správa** (v bočnom paneli skupiny Cenník · Konfigurátory · Firma): Položky a ceny (filtre, ceny
   s platnosťou a históriou, obrázky, hromadná zmena, import a export Excel / CSV), Dodávatelia, Ceny a prirážky,
   Konfigurátory (záložky Položky a ceny · Zostavy · Kroky · Prirážka a zobrazenie · Texty ponuky), Jednotky
-  a miestnosti (záložky), Firma a ponuka, Používatelia, AI a História zmien.
+  a miestnosti (záložky), Firma a ponuka, Používatelia, Agent (skripty, zvyklosti, AI a kredit) a História zmien.
 - **Klient** dostane v náhľade a PDF iba predajné ceny a údaje položiek – nikdy nákup, prirážku, zisk, dodávateľa,
   internú poznámku ani obrázky položiek (filtruje server, strážne testy).
 - **Technológie:** Next.js 16 (App Router, server actions), TypeScript, Tailwind CSS 4, PostgreSQL 16 + Drizzle,
@@ -43,6 +45,7 @@ z `docs/KONCEPT-2.md`.
 | `docs/VZHLAD-B.md` | **záväzné zadanie vzhľadu**: dizajnový systém B, bočný panel, obrazovky, rozhodnutia pri stavbe (§6) |
 | `docs/dizajn/koncept-3/` | predlohy: Vzhľad B (`smer-b.png`, `smer-b.dc.html`) a postup Konceptu 3 (`navrh-sprievodca.dc.html`) |
 | `docs/KONCEPT-2.md` | dáta a pravidlá: Správa, cenník, konfigurátor ako výber z cenníka, ponuka a verzie (rozhranie prekonal Koncept 3) |
+| `docs/AGENT.md` | agent: panel na každej obrazovke, skripty firmy, poradie skript → pravidlo bez AI → AI, zvyklosti, rozhrania a odchýlky (§9) |
 | `docs/moduly/navod.md` | **návod pre rozpočtára**: ponuka od prázdnej zákazky po odoslané PDF a novú verziu |
 | `docs/moduly/navod-sprava.md` | **návod pre majiteľa a administrátora**: firma, ceny, cenník a obrázky, import, konfigurátory a zostavy, číselníky, používatelia |
 | `docs/ANALYZA.md` | rozhodnutia k rozporom (R1 – R59), architektúra, dáta, bezpečnosť |
@@ -81,10 +84,13 @@ corepack pnpm vytvor-admina vy@firma.sk "Meno" --test   # účet na prihlásenie
 - **`components/ram`** – rám aplikácie: `RamAplikacie` (obal), `BocnyPanel` (tmavý panel od 1 024 px: logo, Zákazky
   a Správa s obrazovkami, v zákazke kroky a konfigurátory so sumou, Zákazka spolu, `PonukaUctu`), `HornaListaMobil`
   (pod 1 024 px horná lišta, zásuvka s obsahom panela a pás krokov), `RiadokRamu` (prvý riadok obsahu – kontext
-  a nástroje Asistent, Vrátiť zmenu, Hľadať; `HlavickaRamu`), `kroky.ts` (kroky zákazky, stav kroku, `kontextTrasy`),
-  `RamKontext` (asistent obrazovky v prvom riadku – `useAsistentVListe`), `Stranka` (obal obsahu, šírka do 1 200 px),
+  a nástroje Agent, Vrátiť zmenu, Hľadať; `HlavickaRamu`), `kroky.ts` (kroky zákazky, stav kroku, `kontextTrasy`),
+  `RamKontext` (je komponent v ráme – `useVRame`), `Stranka` (obal obsahu, šírka do 1 200 px),
   `SpodnaLista` (lepkavá lišta krokov 1 – 3), `FocusPoPrechode`, `Logo`, `useKrokyZakazky`. Chyby a 404 mimo rámu:
   `components/shell/RamMimoAplikacie.tsx` a `ChybaAplikacie.tsx`.
+- **Agent** (`docs/AGENT.md`): `components/agent` (panel Agent – `AgentProvider` v ráme, `AgentPanel`, Uložiť zákazku
+  ako skript, Zvyčajne pridávate), `components/sprava/agent` (Správa → Agent), `lib/agent` (kroky skriptu, príkaz,
+  spustenie, zvyklosti, server actions), `lib/data/agent` (databáza).
 - **`components/ui`** – prvky (export v `components/ui/index.ts`); nové vo Vzhľade B: `HlavickaObrazovky` (prvý riadok
   obsahu a nadpis), `Tabulka` (`Tabulka`, `BoxTabulky`, `TABULKA` – box so skutočným rámikom), `Zaskrtnutie`
   (natívny checkbox s cieľom 44 px), `PoleMnozstva` (pole množstva s MJ), `Zalozky` / `ZalozkyOdkazy` (záložky
