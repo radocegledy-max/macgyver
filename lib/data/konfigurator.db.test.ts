@@ -24,7 +24,7 @@ import { porovnajRozpocty } from './porovnanie'
 import { jsonbAkoText } from './jadro/audit'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, nacitajRevizie, POPIS_PRIKLADU_CENY, sablonaMiestnostiDb } from './jadro/definicie'
 import { naplnSpravu } from './jadro/naplnenie-spravy'
-import { prazdnyVysledokDefinicii } from './jadro/definicie-seed'
+import { doplnMjPoloziek, mjPoloziekDefinicie, prazdnyVysledokDefinicii, type Zaznam } from './jadro/definicie-seed'
 import { rozpocetZRiadkov } from './jadro/prevod'
 import { nacitajVerziu, riadkySKlucmi, type NacitanaVerzia } from './jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from './jadro/seed'
@@ -163,6 +163,50 @@ describe('seed definície 01 (naplnSpravu)', () => {
     const mj = (await db().select({ z: mernaJednotka.znacka }).from(mernaJednotka)).map((x) => x.z)
     expect(mj).toEqual(expect.arrayContaining([...MJ_BALENI_02]))
     expect(MJ_BALENI_02).toHaveLength(7)
+  })
+
+  it('položky cenníka 02 bez mernej jednotky dostanú MJ riadku materiálu; vyplnená MJ firmy sa neprepíše', async () => {
+    const aktivne = await aktivneDefinicieDb(db(), ['stavba-material'])
+    const def02 = (await nacitajRevizie(db(), [aktivne['stavba-material'] as string])).get(aktivne['stavba-material'] as string)!.definicia
+    const mjPodla = async (nazvy: readonly string[]) => {
+      const r = await db().select({ nazov: katalogPolozka.nazov, mj: katalogPolozka.mj }).from(katalogPolozka).where(eq(katalogPolozka.modulKod, 'stavba-material'))
+      return nazvy.map((n) => [n, r.find((p) => p.nazov === n)?.mj])
+    }
+    // seed: cena sa zadáva za balenie, v ktorom riadok materiálu počíta
+    expect(await mjPodla(['Penetrácia hĺbková', 'Omietka sádrová', 'SDK Rigips biely', 'Stierka hydroizolačná', 'Vrtáky', 'Zrkadlo Float s opracovaním', 'YTONG 50'])).toEqual([
+      ['Penetrácia hĺbková', 'kanister'],
+      ['Omietka sádrová', 'vrece'],
+      ['SDK Rigips biely', 'platňa'],
+      ['Stierka hydroizolačná', 'vedro'],
+      ['Vrtáky', 'sada'],
+      ['Zrkadlo Float s opracovaním', 'm²'],
+      ['YTONG 50', 'ks'],
+    ])
+    // položky, ktoré definícia nepoužíva, ostali bez zmeny
+    const pouzite = mjPoloziekDefinicie(def02)
+    const vsetky = await db().select({ id: katalogPolozka.id, mj: katalogPolozka.mj }).from(katalogPolozka).where(eq(katalogPolozka.modulKod, 'stavba-material'))
+    expect(vsetky.filter((p) => pouzite.has(p.id)).every((p) => p.mj !== '')).toBe(true)
+    expect(vsetky.filter((p) => !pouzite.has(p.id) && p.mj === '').length).toBeGreaterThan(0)
+    const [auditMj] = (await db().execute<{ n: number }>(sql`select count(*)::int n from audit_log where entita = 'katalog_polozka' and pole = 'mj' and zdroj = 'system'`)).rows
+    expect(auditMj?.n).toBe(38)
+
+    // vyplnená MJ firmy (cena za liter) ostane, prázdna sa doplní; druhé volanie nič nezmení
+    const nastav = (nazov: string, mj: string) => db().update(katalogPolozka).set({ mj }).where(and(eq(katalogPolozka.modulKod, 'stavba-material'), eq(katalogPolozka.nazov, nazov)))
+    await nastav('Penetrácia hĺbková', 'l')
+    await nastav('Omietka sádrová', '')
+    const zaznamy: unknown[][] = []
+    const zaznam: Zaznam = (entita, entitaId, pole, stara, nova) => {
+      zaznamy.push([entita, pole, stara, nova])
+      return { entita, entitaId, pole } as ReturnType<Zaznam>
+    }
+    expect(await doplnMjPoloziek(db(), def02, [], zaznam, null)).toBe(1)
+    expect(zaznamy).toEqual([['katalog_polozka', 'mj', '', 'vrece']])
+    expect(await mjPodla(['Penetrácia hĺbková', 'Omietka sádrová'])).toEqual([
+      ['Penetrácia hĺbková', 'l'],
+      ['Omietka sádrová', 'vrece'],
+    ])
+    expect(await doplnMjPoloziek(db(), def02, [], zaznam, null)).toBe(0)
+    await nastav('Penetrácia hĺbková', 'kanister')
   })
 
   it('druhé naplnenie nič nezmení (definícia, cenník, šablóny, miestnosti vzoru)', async () => {

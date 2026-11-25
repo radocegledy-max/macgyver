@@ -27,7 +27,7 @@ import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogCena, katalogPolozka, konfiguratorDefinicia, miestnost, nastavenia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
 import { d } from '@/lib/kalkulacia/desatinne'
 import type { Cislo } from '@/lib/kalkulacia'
-import type { DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Cena, DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { norm } from '@/lib/kalkulacia'
 import type { ZaznamAuditu } from './audit'
@@ -69,6 +69,8 @@ export type VysledokMaterialu = {
   novePolozky: number
   /** ceny „príklad“ položkám, ktoré nemali žiadnu cenu (vrátane nových) */
   cenyPrikladu: number
+  /** položky cenníka bez mernej jednotky, ktorým sa doplnila MJ riadku materiálu (vrece, kanister …) */
+  doplneneMj: number
   /** názvy položiek `kat(…)`, ktoré cenník 02 nemá (riadky ostali bez ceny) */
   chybajucePolozky: string[]
   /** skupiny, ktorých práca v aktívnej definícii 01 nie je (vynechané) */
@@ -83,11 +85,11 @@ export function prazdnyVysledokDefinicii(): VysledokDefinicii {
     chybajucePolozky: [],
     sablonyMiestnosti: { nove: 0, doplnene: 0 },
     miestnostiVzoru: 0,
-    material: { definicia: false, novePolozky: 0, cenyPrikladu: 0, chybajucePolozky: [], vynechaneSkupiny: [] },
+    material: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], vynechaneSkupiny: [] },
   }
 }
 
-type Zaznam = (entita: string, entitaId: string, pole: string | null, stara: unknown, nova: unknown, z?: { zakazkaId: string; verziaId: string }) => ZaznamAuditu
+export type Zaznam = (entita: string, entitaId: string, pole: string | null, stara: unknown, nova: unknown, z?: { zakazkaId: string; verziaId: string }) => ZaznamAuditu
 
 /** Kód novej šablóny miestnosti z názvu („Detská izba“ → „detska-izba“), jedinečný bez ohľadu na veľkosť písmen. */
 function kodSablony(nazov: string, obsadene: Set<string>): string {
@@ -215,6 +217,61 @@ function skupinySChybou(def: DefiniciaKonfiguratora, cesty: readonly string[]): 
   return out
 }
 
+/**
+ * Merná jednotka, v ktorej definícia položku cenníka počíta: MJ riadku materiálu (súčasť skupiny – „vrece“,
+ * „kanister“ …) alebo MJ dlaždice (hlavný riadok Ostatného materiálu). Prvé použitie v poradí definície vyhráva.
+ */
+export function mjPoloziekDefinicie(def: DefiniciaKonfiguratora): Map<Uuid, string> {
+  const out = new Map<Uuid, string>()
+  const pridaj = (id: Uuid | null, mj: string) => {
+    if (id !== null && mj.trim() !== '' && !out.has(id)) out.set(id, mj)
+  }
+  const cena = (c: Cena, mj: string) => {
+    if (c.druh === 'katalog') pridaj(c.katalog, mj)
+    if (c.druh === 'podlaParametra') {
+      Object.values(c.volby).forEach((x) => pridaj(x, mj))
+      pridaj(c.inak, mj)
+      c.pravidlo?.pasma.forEach((x) => pridaj(x.katalog, mj))
+    }
+  }
+  for (const krok of def.kroky) {
+    for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
+      for (const s of dl.sucasti) cena(s.cena, s.mj ?? dl.mj)
+      // skupina materiálu nemá hlavný riadok – jej cena ani voľby parametrov MJ neurčujú
+      if (dl.mnozstvo.druh === 'zPrace') continue
+      cena(dl.cena, dl.mj)
+      for (const p of dl.parametre) {
+        if (p.typ !== 'cena') continue
+        p.volby.forEach((o) => pridaj(o.katalog, dl.mj))
+        p.pravidlo?.pasma.forEach((x) => pridaj(x.katalog, dl.mj))
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Cena položky cenníka platí za mernú jednotku riadku materiálu (vrece, kanister …): položkám cenníka BEZ mernej
+ * jednotky, ktoré definícia používa, sa doplní, aby ju bolo v cenníku vidno. Vyplnená merná jednotka firmy sa nikdy
+ * neprepíše. Vráti počet doplnených položiek.
+ */
+export async function doplnMjPoloziek(tx: DbAleboTransakcia, def: DefiniciaKonfiguratora, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<number> {
+  const mjRiadkov = mjPoloziekDefinicie(def)
+  if (mjRiadkov.size === 0) return 0
+  const polozky = await tx
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj })
+    .from(katalogPolozka)
+    .where(inArray(katalogPolozka.id, [...mjRiadkov.keys()]))
+  let pocet = 0
+  for (const p of polozky.filter((x) => x.mj.trim() === '').sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))) {
+    const mj = mjRiadkov.get(p.id) as string
+    await tx.update(katalogPolozka).set({ mj, zmenilId: ktoId }).where(eq(katalogPolozka.id, p.id))
+    audit.push(zaznam('katalog_polozka', p.id, 'mj', p.mj, mj))
+    pocet++
+  }
+  return pocet
+}
+
 async function naplnDefiniciu02(tx: DbAleboTransakcia, v: VysledokMaterialu, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<void> {
   const [ma] = await tx.select({ id: konfiguratorDefinicia.id }).from(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.modulKod, KOD_MODULU_02)).limit(1)
   if (ma) return
@@ -285,6 +342,7 @@ async function naplnDefiniciu02(tx: DbAleboTransakcia, v: VysledokMaterialu, aud
   }
   if (!overenie.ok) throw new Error(`Definícia 02 neprešla overením: ${overenie.chyby.map((c) => `${c.cesta}: ${c.sprava}`).join('; ')}`)
   v.vynechaneSkupiny = vysledok.vynechane
+  v.doplneneMj = await doplnMjPoloziek(tx, overenie.definicia, audit, zaznam, ktoId)
   const [zalozena] = await tx
     .insert(konfiguratorDefinicia)
     .values({ modulKod: KOD_MODULU_02, revizia: 1, format: 1, dokument: overenie.definicia as unknown as Record<string, unknown>, vytvorilId: ktoId, zmenilId: ktoId })
@@ -319,7 +377,7 @@ export function popisDefinicii(v: VysledokDefinicii): string[] {
   if (v.miestnostiVzoru > 0) riadky.push(`miestnosti vzorovej zákazky: ${v.miestnostiVzoru}`)
   const m = v.material
   if (m.definicia) {
-    riadky.push(`definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: ${m.novePolozky}, ceny „príklad“ položkám bez ceny: ${m.cenyPrikladu})`)
+    riadky.push(`definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: ${m.novePolozky}, ceny „príklad“ položkám bez ceny: ${m.cenyPrikladu}, doplnené merné jednotky položkám cenníka: ${m.doplneneMj})`)
   }
   for (const n of m.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 02 nie je – riadok materiálu ostal bez ceny (doplňte ju v cenníku)`)
   for (const n of m.vynechaneSkupiny) riadky.push(`POZOR: „${n}“ – práca v konfigurátore 01 nie je, skupina materiálu sa vynechala`)

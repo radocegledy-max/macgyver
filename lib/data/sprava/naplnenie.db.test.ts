@@ -84,7 +84,8 @@ describe('naplnenie zo vzorovej zákazky', () => {
         sablonyMiestnosti: { nove: 9, doplnene: 0 },
         miestnostiVzoru: 7,
         // dynamický konfigurátor 02 nad 01: 5 nových položiek, príklad 35 položkám bez ceny + 5 novým
-        material: { definicia: true, novePolozky: 5, cenyPrikladu: 40, chybajucePolozky: [], vynechaneSkupiny: [] },
+        // + 38 položkám cenníka bez mernej jednotky sa doplnila MJ riadku materiálu (vrece, kanister …)
+        material: { definicia: true, novePolozky: 5, cenyPrikladu: 40, doplneneMj: 38, chybajucePolozky: [], vynechaneSkupiny: [] },
       },
     })
     expect(popisNaplnenia(v)).toEqual([
@@ -98,7 +99,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'definícia konfigurátora 01 Stavba – práca: revízia 1 (nové položky cenníka – príklady z ukážky: 16)',
       'šablóny miestností z ukážky: nové 9, doplnené značky a rozmery 0',
       'miestnosti vzorovej zákazky: 7',
-      'definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 40)',
+      'definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 40, doplnené merné jednotky položkám cenníka: 38)',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -177,8 +178,8 @@ describe('naplnenie zo vzorovej zákazky', () => {
       .execute<{ pocet: number }>(sql`select count(*)::int as pocet from audit_log where operacia = 'sprava.naplnenie' and zdroj = 'system'`)
       .then((r) => r.rows)
     // + definícia 01: 16 položiek a ich ceny, revízia, ukazovateľ, 9 šablón miestností, 7 miestností vzoru
-    // + 7 merných jednotiek balení a definícia 02: 5 položiek, 40 cien „príklad“, revízia, ukazovateľ
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 1 + 1))
+    // + 7 merných jednotiek balení a definícia 02: 5 položiek, 40 cien „príklad“, 38 doplnených MJ, revízia, ukazovateľ
+    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1))
 
     // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy
     const zostavy = await db().select().from(zostava).orderBy(asc(zostava.modulKod), asc(zostava.poradie))
