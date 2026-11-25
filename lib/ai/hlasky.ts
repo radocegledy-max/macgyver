@@ -38,6 +38,20 @@ export function hlaskaPrazdnyPrikaz(priklad: string): string {
   return `Zadajte príkaz, napríklad „${priklad}“.`
 }
 
+const KONTROLY = 'Kontroly a výpočty fungujú ďalej'
+const AGENT = 'Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej'
+const AGENT_DOPLNOK = 'Skripty firmy a pravidlá bez AI fungujú ďalej.'
+
+/**
+ * Veta bez AI pre panel Agent – agent mimo Skladania (`lib/ai/agent.ts`) aj poznámka a výsledok v Skladaní (kolo
+ * k12): k „Kontroly a výpočty fungujú ďalej“ patria aj skripty firmy a pravidlá (jedna veta, nie dve). Veta, ktorá to
+ * už hovorí (napr. zo servera agenta), ostane, ako je.
+ */
+export function bezAiAgenta(sprava: string): string {
+  if (sprava.includes(AGENT) || sprava.includes(AGENT_DOPLNOK)) return sprava
+  return sprava.includes(KONTROLY) ? sprava.replace(KONTROLY, AGENT) : `${sprava} ${AGENT_DOPLNOK}`
+}
+
 export function bezAi(stav: BezAi['stav'], sprava: string): BezAi {
   return { stav, sprava }
 }

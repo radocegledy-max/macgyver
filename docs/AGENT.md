@@ -139,7 +139,8 @@ názov, zapnutý), názvy šablón miestností zo Správy a ciele prechodov pod�
    nerobí nič (iba „nová zákazka <popis>“ → sprievodca). V dynamickom konfigurátore (Skladanie) a pri zapnutom
    dynamickom konfigurátore (agent) AI navrhuje aj práce z dlaždíc (`navrhni_prace`, kolo k11 – §10.1).
 4. **Nič** → „Toto zatiaľ neviem.“ + príklady obrazovky (`prikladyObrazovky`); keď AI nebeží, veta z `HLASKY`
-   (účel `agent` v nej povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ – `bezAiAgenta`). Odoslaná alebo staršia verzia
+   (agent v nej povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ – `bezAiAgenta` v `lib/ai/hlasky.ts`,
+   od kola k12 aj v Skladaní – §11.2). Odoslaná alebo staršia verzia
    a Čitateľ: zmena sa nevykoná ani nepošle AI – pokojná veta (`vetaZakazane`).
 
 Výsledok v paneli má vždy značku **bez AI** / **AI** (`ai: boolean`).
@@ -273,7 +274,7 @@ História zmien · účel `agent` s nastavením poradcu · premenovanie „Asist
 | zvyklosti – Vrátiť | po Prijať aj Zamietnuť je „Vrátiť“ (návrh ho nemal); prijatý skript, ktorý medzitým niekto upravil, sa nevráti („… ste medzitým upravili – ak ho nechcete, zmažte ho v Skriptoch.“); neplatný návrh nájdený znova opäť čaká | zásada „namiesto potvrdenia Vrátiť“ |
 | Správa → Skripty | kópia „… (kópia)“ bez spúšťacích fráz (rovnaké kroky, aktivita a pôvod); zmazanie s jedným potvrdením (nevratné), ostatné zmeny platia hneď s „Vrátiť“; jediný krok uloženého skriptu sa nedá odstrániť; krok „Rýchly štart“ sa ponúkne, iba keď ho niektorý konfigurátor má; vložené výskyty (skript zo zákazky) sa v editore neupravujú – ostanú, alebo ich nahradí rýchly štart definície | dve rovnaké frázy by z príkazu urobili výber; výskyty bez miestností nemajú v Správe editor |
 | štatistika | nerozpoznané príkazy bez AI sa nerátajú; úloha s AI je jeden riadok (návrh → prijatý / zamietnutý); „Pridať“ pri zvyčajne aj a Nová zákazka so skriptom sa rátajú bez AI | počty majú hovoriť o kredite |
-| AI | pri nedostupnej AI jedna veta – hláška z `HLASKY`, v ktorej agent povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ (`bezAiAgenta`); nástroje bez `navrhni_cenu` a `skontroluj_modul` | ceny a kontrola sú v Skladaní |
+| AI | pri nedostupnej AI jedna veta – hláška z `HLASKY`, v ktorej agent povie „Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“ (`bezAiAgenta`, od kola k12 v `lib/ai/hlasky.ts` a aj v Skladaní); nástroje bez `navrhni_cenu` a `skontroluj_modul` | ceny a kontrola sú v Skladaní |
 | premenovanie | rozhranie hovorí „Agent“ (tlačidlo, panel, hlášky AI, „AI pre túto zákazku“, nápovedy, „nález agenta“ pri záložke, obrazovka Správy); položku palety „Agent“ nájde aj slovo „asistent“ | zadanie: kód premenovať netreba |
 
 ### 9.3 Známe nedostatky
@@ -390,3 +391,66 @@ vlastné voľby, prepisy cien, nová miestnosť. Nový druh kroku ani zmena sch�
   konfigurátory než tie, ktoré majú definíciu (dnes 01), mazať zákazku; pravidlo bez AI nevie práce v miestnostiach
   (to je AI) ani vypínať dlaždice.
 
+## 11. Kolo k12 – súvislosti ponúknu prácu, veta bez AI aj v Skladaní
+
+Zadanie: `…/podklady/k12/ZADANIE.md`. Dve drobnosti v paneli Agent dynamického konfigurátora; pravidlá súvislostí
+(`PRAVIDLA`) ani texty viet sa nemenili, nová migrácia ani závislosť nie je.
+
+### 11.1 „Pridať prácu“ v Kontrole súvislostí
+
+- **Kde:** iba Skladanie konfigurátora s definíciou (dnes 01), na obrazovke konfigurátora – tá prihlási práce
+  (`useAgentDlazdic`, `ObsluhaDlazdic` má od k12 aj definíciu a jej revíziu). V Tabuľke konfigurátora práce prihlásené
+  nie sú a riadky majú „Pridať položku“ ako doteraz (rovnako ako pravidlo „pridaj <práca>“, §10.3). Konfigurátory bez
+  definície sa nemenia.
+- **Čo vidí používateľ:** riadok nesplnenej súvislosti, ktorý by mal „Pridať položku“, má **„Pridať prácu“** a pod
+  textom „Práca: Silikónovanie (Obklady)“ (`textPraceSuvislosti`). Klik je ten istý ako čip práce pri pravidle
+  „pridaj <práca>“: v poli „pridaj Silikónovanie“, čakajúci návrh AI sa zahodí, dlaždica sa zapne ako klik
+  (`ObsluhaDlazdic.zapni` → `zapniDlazdice`: jedna dávka, jedno „Vrátiť“), konfigurátor prejde na krok práce
+  a zloženú rozbalí, výsledok panela „Pridaná práca: Silikónovanie (Obklady).“ so značkou „bez AI“ a „Vrátiť“, úloha
+  `pravidlo` (štatistika bez AI). Riadok sa sám zmení na splnený („Obklad má špárovanie a silikón“) a focus ostane
+  pri ňom. Žiadny návrh AI (`ai_navrh`), ručná položka ani volanie servera navyše. Čitateľ a odoslaná verzia tlačidlo
+  nemajú.
+- **Nič sa nehádá** (`praceSuvislosti`, `lib/konfigurator/dynamicky/suvislosti.ts`): pre každú požiadavku, ktorú by
+  pridal návrh „Pridať položku“ (chýba celkom a patrí do otvoreného konfigurátora), sa skúsi každý kandidát – dlaždica
+  definície, ktorá nie je zapnutá (skrytá v Správe nie, vlastné práce zákazky nie) – nasucho: zapne sa ako klik
+  (`zapniDlazdice`), generátor vyrobí riadky (`generujModul`) a tá istá požiadavka sa vyhodnotí tým istým porovnaním
+  (`stavPoziadaviek` v `lib/ai/suvislosti.ts` – spoločné spúšťače a hľadanie s `vyhodnotSuvislosti`). Navyše ju musí
+  splniť **hlavný riadok** práce, nie jej súčasť (súčasť „Špárovanie dlažby“ by inak „splnila“ špárovanie obkladu
+  a ponúkla by sa Dlažba). Práve jedna vyhovuje → tá; viac → prvá v poradí konfigurátora, iba keď sú všetky v tom
+  istom kroku, inak žiadna (zoznam `viac`); žiadna → „Pridať položku“. Riadok ponúkne prácu prvej požiadavky pravidla,
+  ktorá ju má; po kliku sa vyhodnotí znova (napr. Obklad s vypnutým prepínačom Špárovanie: „nemá špárovanie
+  a silikón“ → „Pridať prácu“ Silikónovanie → „nemá špárovanie“ → „Pridať položku“).
+- **Kedy sa počíta:** iba pri otvorenom paneli s právom meniť a iba keď niektoré pravidlo má „Pridať položku“; nad
+  odloženým stavom obchodu (`useDeferredValue` – písanie do poľa v konfigurátore nezdrží) a pred klikom znova nad
+  aktuálnym. Kontrola na pozadí ním vynechá pravidlá s prácou zo žiadosti o návrhy. Jedno vyhodnotenie nad zákazkou
+  Kompletná rekonštrukcia (31 riadkov, asi 35 kandidátov, jedno nesplnené pravidlo) trvalo 13 ms na zaťaženom serveri
+  (`nice -n 15`); keď nič nechýba, generátor sa nevolá.
+- **Opravené popri tom:** návrh „Pridať položku“ sa v prehliadači skladal s jedným id pre všetky nové položky – riadok
+  s dvoma chýbajúcimi požiadavkami („Umývadlo nemá batériu a sifón“) tlačidlo nemal v žiadnom konfigurátore; teraz má
+  každá položka iné id (`idNavrhuSuvislosti`).
+- **Server:** `POST /api/ai/asistent` prijme `suvislosti` aj ako zoznam kódov pravidiel a návrh „Pridať položku“
+  uloží iba pre ne (`skontrolujSuvislosti(…, { pravidla })` v `lib/ai/poradca.ts`; `true` = všetky ako doteraz).
+  Panel posiela kontrolou na pozadí iba pravidlá bez práce a klikom „Pridať položku“ iba kliknuté pravidlo.
+- **Pravidlá Stavby – práca (01):**
+
+  | Pravidlo | Požiadavka | Tlačidlo | Prečo |
+  |---|---|---|---|
+  | Stierkovanie → penetrácia, sieťka | penetrácia, sieťka | Pridať položku | sú iba súčasti Stierkovania (prepínače) – súčasti kolo nerieši |
+  | Obklad → špárovanie a silikón | silikón | **Pridať prácu** (Silikónovanie · Obklady) | dlaždica „Silikónovanie“ (detail Obkladov) – hlavný riadok „Silikónovanie“ |
+  | | špárovanie | Pridať položku | iba súčasť Obkladu; súčasť „Špárovanie dlažby“ Dlažby sa neráta (nie je hlavný riadok) |
+  | Dlažba → nivelácia | nivelácia | **Pridať prácu** (Nivelizácia · Murovanie a omietky) | dlaždica „Nivelizácia“ – hlavný riadok „Nivelizácia do 3 mm …“ |
+  | Sprchový kút → hydroizolácia | hydroizolácia | Pridať položku | v definícii 01 nie je práca s hydroizoláciou |
+
+  Žiadna požiadavka v 01 nemá viac vyhovujúcich dlaždíc (overuje `lib/konfigurator/dynamicky/suvislosti.test.ts`).
+
+### 11.2 Veta bez AI aj v Skladaní
+
+`bezAiAgenta` je spoločná čistá funkcia v `lib/ai/hlasky.ts` (prehliadač aj server; veta, ktorá skripty a pravidlá
+už spomína, ostane, ako je); `lib/ai/agent.ts` ju používa ďalej. V Skladaní ňou panel skladá poznámku pod poľom zo
+stavu AI („AI je v Správe vypnutá. Skripty firmy, pravidlá bez AI aj výpočty fungujú ďalej.“) a vetu pod „Toto
+zatiaľ neviem.“ po voľnom príkaze, keď AI nebeží (poradca vracia hlášku z `HLASKY`).
+
+### 11.3 Čo kolo nerieši
+
+Súčasti prác v súvislostiach (požiadavku, ktorú by splnilo iba zapnutie súčasti, má ďalej „Pridať položku“), zmena
+a odobratie prác príkazom, nové pravidlá súvislostí, ďalšie dynamické konfigurátory, zmena modelu AI, Správa.

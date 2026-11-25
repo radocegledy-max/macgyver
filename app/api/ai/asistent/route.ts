@@ -12,7 +12,7 @@ export type OdpovedKontrolyAsistenta = {
   /** čakajúce návrhy modulu (iba pri `cakajuce: true`) */
   cakajuce: NavrhAi[] | null
   kontrola: VysledokKontrolyModulu
-  /** návrhy „Pridať položku“ (iba pri `suvislosti: true` a práve meniť) */
+  /** návrhy „Pridať položku“ (iba pri `suvislosti` a práve meniť) */
   suvislosti: VysledokSuvislosti | null
 }
 
@@ -20,7 +20,8 @@ export type OdpovedKontrolyAsistenta = {
  * POST /api/ai/asistent – automatická kontrola modulu pre panel „Asistent a kontrola“ jednou požiadavkou, bez AI:
  * stav AI, čakajúce návrhy (po otvorení Stavby), kontrola modulu (`kontrolaModulu` – ceny mimo rozsahu katalógu
  * a histórie) a návrhy „Pridať položku“ (`skontrolujSuvislosti`, zapíše čakajúce AI návrhy – iba s právom meniť).
- * Telo: `{ "modul": "stavba-praca", "cakajuce": true, "suvislosti": true }`.
+ * Telo: `{ "modul": "stavba-praca", "cakajuce": true, "suvislosti": true }`; `suvislosti` môže byť aj zoznam kódov
+ * pravidiel – návrh sa pripraví iba pre ne (kolo k12: pravidlo s „Pridať prácu“ v dynamickom konfigurátore ho nemá).
  *
  * Route handler, nie server actions: tie klient posiela po jednej, takže kontrola na pozadí (čítanie katalógu
  * a histórie zákaziek) by zdržala ukladanie zmien (`ulozDavku`).
@@ -45,7 +46,11 @@ export async function POST(poziadavka: Request): Promise<Response> {
       kontrolaModulu(p.k, modul),
     ])
     // návrhy „Pridať položku“ sa ukladajú ako čakajúce AI návrhy – iba s právom meniť túto (poslednú, neodoslanú) verziu
-    const suvislosti = telo.suvislosti === true && p.aktivny.smieUpravovat ? await skontrolujSuvislosti(p.k, modul) : null
+    const pravidla = Array.isArray(telo.suvislosti)
+      ? telo.suvislosti.filter((x): x is string => typeof x === 'string' && /^[a-z0-9-]{1,80}$/.test(x)).slice(0, 50)
+      : null
+    const chce = telo.suvislosti === true || (pravidla !== null && pravidla.length > 0)
+    const suvislosti = chce && p.aktivny.smieUpravovat ? await skontrolujSuvislosti(p.k, modul, pravidla ? { pravidla } : {}) : null
     const odpoved: OdpovedKontrolyAsistenta = { stavAi, cakajuce, kontrola, suvislosti }
     return Response.json(odpoved, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {

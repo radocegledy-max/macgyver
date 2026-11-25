@@ -268,11 +268,26 @@ export type RiadokSuvislosti = {
   ok: boolean
   /** „Pridať položku“ – iba keď pravidlo vie navrhnúť chýbajúcu položku */
   pridat: boolean
+  /**
+   * dynamický konfigurátor (kolo k12): práca, ktorej zapnutie chýbajúcu vec naozaj pridá – riadok ponúkne „Pridať
+   * prácu“ namiesto „Pridať položku“ a povie, ktorá práca to bude; null = „Pridať položku“ ako doteraz
+   */
+  praca: { dlazdica: string; nazov: string; krok: string } | null
+}
+
+/** Veta pod riadkom s „Pridať prácu“: ktorá práca a v ktorom kroku („Práca: Silikónovanie (Obklady)“). */
+export function textPraceSuvislosti(praca: { nazov: string; krok: string }): string {
+  return `Práca: ${praca.nazov} (${praca.krok})`
 }
 
 /** ✓ = splnené (aj keď súvisiaca položka zatiaľ nemá množstvo – to hlási zoznam upozornení), ! = chýba (Main:1837). */
-export function riadkySuvislosti(kontroly: readonly (Pick<KontrolaSuvislosti, 'pravidlo' | 'stav' | 'text' | 'poznamka'> & { pridat: boolean })[]): RiadokSuvislosti[] {
-  return kontroly.map((k) => ({ pravidlo: k.pravidlo, text: k.text, poznamka: k.poznamka, ok: k.stav !== 'chyba', pridat: k.stav === 'chyba' && k.pridat }))
+export function riadkySuvislosti(
+  kontroly: readonly (Pick<KontrolaSuvislosti, 'pravidlo' | 'stav' | 'text' | 'poznamka'> & { pridat: boolean; praca?: RiadokSuvislosti['praca'] })[],
+): RiadokSuvislosti[] {
+  return kontroly.map((k) => {
+    const pridat = k.stav === 'chyba' && k.pridat
+    return { pravidlo: k.pravidlo, text: k.text, poznamka: k.poznamka, ok: k.stav !== 'chyba', pridat, praca: pridat && k.praca ? { dlazdica: k.praca.dlazdica, nazov: k.praca.nazov, krok: k.praca.krok } : null }
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------

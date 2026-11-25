@@ -7,6 +7,68 @@ zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opis
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
 
+## Kolo k12 – súvislosti v dynamickom konfigurátore ponúknu prácu, veta bez AI aj v Skladaní (25. 11. 2026)
+
+**Prečo:** v Skladaní 01 panel Agent pri „Obklad nemá silikón“ ponúkal „Pridať položku“ (ručná položka bez množstva,
+MJ a ceny), hoci konfigurátor má prácu Silikónovanie s množstvom aj cenou – dve cesty k tej istej veci a tá z panela
+horšia. Poznámka pri nedostupnej AI v Skladaní nehovorila, že skripty firmy a pravidlá bez AI fungujú ďalej. Návrh
+a stav: docs/AGENT.md §11.
+
+**Čo platí teraz:**
+
+- **„Pridať prácu“** v Kontrole súvislostí dynamického konfigurátora (obrazovka konfigurátora, právo meniť): keď má
+  konfigurátor na chýbajúcu vec prácu, ktorej zapnutie ju naozaj pridá, riadok ponúkne „Pridať prácu“ a pod textom
+  „Práca: Silikónovanie (Obklady)“. Klik = čip práce pri „pridaj <práca>“: dlaždica zapnutá ako klik, jedna dávka,
+  jedno „Vrátiť“ vo výsledku panela („Pridaná práca: Silikónovanie (Obklady).“, bez AI), konfigurátor na kroku práce
+  (zložená rozbalená), riadok sa sám zmení na splnený, úloha `pravidlo`. Žiadny návrh AI, ručná položka ani volanie
+  servera navyše. V 01: Silikónovanie (obklad → silikón) a Nivelizácia (dlažba → nivelácia); penetrácia, sieťka,
+  špárovanie (súčasti) a hydroizolácia (bez práce) majú ďalej „Pridať položku“. Ostatné konfigurátory sa nemenia.
+- **Veta bez AI v Skladaní:** poznámka pod poľom aj veta pod „Toto zatiaľ neviem.“ = „… Skripty firmy, pravidlá bez AI
+  aj výpočty fungujú ďalej.“ – tá istá funkcia ako agent na ostatných obrazovkách (`bezAiAgenta`, `lib/ai/hlasky.ts`).
+
+**Odchýlky od zadania a rozhodnutia nad jeho rámec:**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| overenie nasucho | požiadavku musí splniť **hlavný riadok** novej práce, nie jej súčasť (navyše k vyhodnoteniu tým istým porovnaním) | súčasť Dlažby „Špárovanie dlažby“ sedí na vzor „špárov…“ – bez toho by sa pri „Obklad nemá špárovanie“ ponúkla Dlažba (hádanie) |
+| riadok s viacerými chýbajúcimi | riadok ponúkne prácu prvej požiadavky, ktorá ju má; zvyšok ukáže po kliku („Obklad nemá špárovanie a silikón“ s vypnutým prepínačom Špárovanie → Pridať prácu Silikónovanie → „Obklad nemá špárovanie“ → Pridať položku) | zadanie hovorí o jednej požiadavke; jedno tlačidlo v riadku (390 px), každá vec najlepšou cestou |
+| kandidáti | vlastné práce zákazky („Vlastná práca“) kandidátmi nie sú | zadanie: „ponúkané dlaždice definície“ |
+| Tabuľka konfigurátora | riadky majú „Pridať položku“ ako doteraz | práce prihlasuje obrazovka konfigurátora (ako pri „pridaj <práca>“); druhá cesta zapínania by bola kópia |
+| server | `POST /api/ai/asistent` prijme `suvislosti` aj ako zoznam pravidiel; návrh „Pridať položku“ (`ai_navrh`) sa pripraví iba pre pravidlá bez práce (kontrola na pozadí) alebo kliknuté pravidlo | inak by kontrola na pozadí uložila návrh AI aj pre pravidlo s „Pridať prácu“ (zadanie: žiadny `ai_navrh`) |
+| pole a návrh | po kliku je v poli „pridaj Silikónovanie“ a čakajúci návrh AI sa zahodí (ako pri novom príkaze) | pole a výsledok panela majú hovoriť to isté; návrh by inak ostal visieť v obchode |
+| focus | po kliku ide focus na riadok súvislosti (tlačidlo zmizne); veta s „Vrátiť“ je v oblasti stavu panela | focus by spadol na `body`; focus na „Vrátiť“ by pri podržanom Enter zmenu hneď vrátil |
+| veta bez AI | `bezAiAgenta` aj pre vetu pod „Toto zatiaľ neviem.“ po príkaze poradcu v Skladaní (nielen poznámka); vetu, ktorá to už hovorí, nemení | v tom istom paneli by inak boli dve rôzne vety o tom istom stave |
+
+**Opravené pri teste (stará chyba, nie z tohto kola):** panel skladal návrh „Pridať položku“ v prehliadači s jedným
+id pre všetky nové položky, takže riadok s dvoma chýbajúcimi požiadavkami („Umývadlo nemá batériu a sifón“, „Obklad
+nemá špárovanie a silikón“) tlačidlo nemal vôbec – v žiadnom konfigurátore. Teraz má každá položka iné id
+(`idNavrhuSuvislosti` v `components/asistent/AsistentKontext.tsx`); uložený návrh dáva server so svojimi id ako doteraz.
+Toto je jediná zmena, ktorú vidno aj v konfigurátoroch bez definície (riadok s dvoma chýbajúcimi má „Pridať položku“).
+
+**Čo kolo nerieši (nestavalo sa):** súčasti prác v súvislostiach (požiadavky splniteľné iba súčasťou: penetrácia
+a sieťka Stierkovania, špárovanie Obkladu), zmena a odobratie prác príkazom, nové pravidlá súvislostí, ďalšie
+dynamické konfigurátory, zmena modelu AI, Správa.
+
+**Dáta:** bez migrácie (`db:generate` nič nevytvorí); bez novej závislosti.
+
+**Merania (vetva `k12`, záverečný build z commitu 9babd6c – po ňom už iba dokumentácia):** typecheck a lint 0 / 0;
+`db:generate` bez novej migrácie; Vitest 188 súborov, 1 858 testov; `test:pokrytie` – prahy 100 % `lib/kalkulacia`,
+`lib/operacie`, `lib/store` prešli (beh s `--testTimeout=60000`: server bol pod záťažou iných webov – load 23 – 26,
+a dva behy s predvoleným limitom 5 s padli na časovom limite ťažkých testov, ktorých sa kolo nedotýka – `ukazka`,
+`nahodne`, `zosit`, `pohlady/shell` – druhý beh bol zastavený pred koncom; bez neho prešiel aj bežný `pnpm test`); E2E celá sada (312 testov) nad týmto buildom desk-1440
+306 prešlo / 6 preskočených / 0 zlyhalo, lap-1024 147 / 165 / 0, mobil-390 180 / 132 / 0 (preskočené = testy viazané
+na inú šírku; nový `e2e/k12-suvislosti-prace.spec.ts` má 7 testov pri desk-1440 aj mobil-390); axe (WCAG 2.2 AA
++ best-practice) – panel Agent s Kontrolou súvislostí a „Pridať prácu“ v Skladaní 01 pred klikom aj po ňom, 1 440
+a 390 px, svetlý aj tmavý: 8 behov bez porušenia a bez vodorovného pretečenia; prechod očami 1 440 (tmavý aj svetlý)
+a 390 (tmavý) vrátane ovládania klávesnicou (Tab na „Pridať prácu“, Enter, viditeľný focus na riadku).
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo (overené iba axe, mená a programový focus);
+rýchlosť vyhodnotenia nasucho na pomalom počítači (meraná iba na serveri); generálka nad kópiou ostrých dát (kolo
+sa ostrých dát netýka – pravidlá aj generátor sú bez zmeny); keď si Tabuľka konfigurátora vyžiada návrh „Pridať
+položku“ a používateľ sa vráti na obrazovku konfigurátora, riadok ponúkne prácu a čakajúci návrh na serveri ostane
+nevyužitý (ako pri iných zmenách doteraz). Popri tom videné, nemenené: pri otvorenom paneli na desktope môže byť
+zapnutá dlaždica v pravom stĺpci mriežky pod panelom (rozloženie z k10 – rovnako pri „pridaj <práca>“).
+
 ## Kolo k11 – agent rozumie voľnému príkazu v dynamickom konfigurátore + tri drobnosti (25. 11. 2026)
 
 **Prečo:** zadávateľ chce „šikovného agenta, aby to nežralo veľa kreditu, ale aby to bolo rozumné“; v dynamickom
