@@ -152,7 +152,7 @@ export function vetyDlazdic(
   const sKrokom = (d: DlazdicaVety) => `${d.nazov} (${d.krok})`
   const casti: string[] = []
   if (zapnute.length > 0) casti.push(`${zapnute.length === 1 ? 'Pridaná práca' : 'Pridané práce'}: ${zoznam(zapnute.map(sKrokom))}.`)
-  if (ponechane.length > 0) casti.push(`Ostali predvolené voľby: ${ponechane.join(', ')} – zmeníte ich pri práci v konfigurátore.`)
+  if (ponechane.length > 0) casti.push(`Predvolené voľby ostali: ${ponechane.join(', ')}. Zmeníte ich pri práci v konfigurátore.`)
   const uz = r.uzZapnute.flatMap((id) => dl(id) ?? [])
   if (uz.length > 0) casti.push(`Už ${uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam(uz.map(sKrokom))}.`)
   if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)

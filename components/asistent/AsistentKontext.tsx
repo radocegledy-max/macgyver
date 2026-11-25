@@ -499,12 +499,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [kod],
   )
 
-  /** Po prijatí návrhu z panela: sekcia novej položky sa otvorí a riadok zvýrazní (dynamický – tabuľkový pohľad, §6.5). */
+  /**
+   * Po prijatí návrhu z panela: sekcia novej položky sa otvorí a riadok zvýrazní (dynamický – tabuľkový pohľad, §6.5).
+   * Práce dynamického konfigurátora (generovaný riadok, kolo k11): konfigurátor ukáže prvú pridanú prácu v jej kroku –
+   * až po prekreslení, keď obrazovka konfigurátora pozná nový výskyt.
+   */
   const poPrijati = useCallback(
     (operacie: readonly Operacia[]) => {
       const nova = operacie.find((op) => op.typ === 'polozka.pridaj')
       if (nova?.typ !== 'polozka.pridaj' || nova.modul !== kod) return
-      skocNaCiel(nova.polozka.id, { nova: true })
+      if (nova.polozka.konfigKluc !== null) requestAnimationFrame(() => skocNaCiel(nova.polozka.id))
+      else skocNaCiel(nova.polozka.id, { nova: true })
     },
     [kod, skocNaCiel],
   )

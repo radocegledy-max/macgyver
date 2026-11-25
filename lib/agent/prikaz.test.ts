@@ -196,11 +196,13 @@ describe('pridaj / zapni <práca> – dynamický konfigurátor (kolo k11)', () =
     // „priečky“ = Priečky (prvé slovo), nie Nové priečky; celý názov rozlíši
     expect(rozpoznajPrikaz('pridaj priečky', sk())).toMatchObject({ zapnut: ['priecky'] })
     expect(rozpoznajPrikaz('pridaj nové priečky', sk())).toMatchObject({ zapnut: ['novePriecky'] })
-    expect(rozpoznajPrikaz('pridaj nivelizáciu a xyz', sk())).toMatchObject({ zapnut: ['nivelizacia'], nenajdene: ['xyz'] })
+    expect(rozpoznajPrikaz('pridaj nivelizáciu a Xyž', sk())).toMatchObject({ zapnut: ['nivelizacia'], nenajdene: ['Xyž'] })
+    // úvodzovky okolo názvu (príklad pod poľom) – časť ako ju používateľ napísal
+    expect(rozpoznajPrikaz('Pridaj „Zárubňu“', sk())).toMatchObject({ nejasne: [{ cast: 'Zárubňu' }] })
   })
 
   it('rovnako silná zhoda na viac dlaždíc = nejasné (čipy); konfigurátor má prednosť; mimo Skladania nie', () => {
-    expect(rozpoznajPrikaz('pridaj zárubňu', sk())).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: [], nenajdene: [], nejasne: [{ cast: 'zarubnu', ids: ['zarubne', 'vchodDem'] }] })
+    expect(rozpoznajPrikaz('pridaj zárubňu', sk())).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: [], nenajdene: [], nejasne: [{ cast: 'zárubňu', ids: ['zarubne', 'vchodDem'] }] })
     // „dlažbu“ sedí na konfigurátor Batérie / sanita / obklad / dlažba – pravidlo konfigurátorov je prvé
     expect(rozpoznajPrikaz('pridaj dlažbu', sk())).toMatchObject({ druh: 'konfiguratory' })
     // s miestnosťou to pravidlo nie je (všetky slová musia sedieť) → AI

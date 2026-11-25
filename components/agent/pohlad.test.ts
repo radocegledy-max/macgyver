@@ -144,7 +144,7 @@ describe('panel Agent – práce dynamického konfigurátora (kolo k11)', () => 
     expect(vetyDlazdic(r, D, [D[4]!], ['Typ – laminát'])).toEqual({
       hlavna: 'Pridaná práca: Plávajúca podlaha (Podlahy).',
       dalsie: [
-        'Ostali predvolené voľby: Typ – laminát – zmeníte ich pri práci v konfigurátore.',
+        'Predvolené voľby ostali: Typ – laminát. Zmeníte ich pri práci v konfigurátore.',
         'Už je v zákazke: Maľba (Maľovanie).',
         'Nenašiel som: „xyz“.',
         'Pri „zárubňu“ neviem, ktorú prácu myslíte: Oceľové zárubne alebo Vchodové dvere so zárubňou – napíšte celý názov.',

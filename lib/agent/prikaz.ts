@@ -253,7 +253,7 @@ const SLOVA_PRACE = new Set(['praca', 'pracu', 'prace', 'dlazdica', 'dlazdicu', 
  * nenašlo: každá časť príkazu sedí na dlaždicu prác rovnako ako na konfigurátor (`najsilnejsieZhody`); rovnako silná
  * zhoda na viac dlaždíc = nejasné (čipy), časť bez zhody = nenájdená. Nič nenájdené → null (ďalšie pravidlá, AI).
  */
-function dlazdice(n: string, k: KontextPrikazu): Rozpoznanie | null {
+function dlazdice(t: string, n: string, k: KontextPrikazu): Rozpoznanie | null {
   if (k.obrazovka !== 'skladanie' || !k.vZakazke || !k.dlazdice || k.dlazdice.length === 0) return null
   const m = RE_DLAZDICE.exec(n)
   if (!m) return null
@@ -263,10 +263,14 @@ function dlazdice(n: string, k: KontextPrikazu): Rozpoznanie | null {
   const uzZapnute: string[] = []
   const nenajdene: string[] = []
   const nejasne: { cast: string; ids: string[] }[] = []
-  for (const c of castiPrikazu(m[1] as string)) {
+  const casti = castiPrikazu(m[1] as string)
+  // časti tak, ako ich používateľ napísal (s diakritikou) – do viet a otázky nad čipmi
+  const povodne = castiPrikazu(zvysokTextu(t, n.split(' ').length - (m[1] as string).split(' ').length))
+  const ako = (i: number, c: string) => (povodne.length === casti.length ? (povodne[i] as string) : c)
+  for (const [i, c] of casti.entries()) {
     const ids = najsilnejsieZhody(c, kandidati, SLOVA_PRACE)
-    if (ids.length === 0) nenajdene.push(c)
-    else if (ids.length > 1) nejasne.push({ cast: c, ids })
+    if (ids.length === 0) nenajdene.push(ako(i, c))
+    else if (ids.length > 1) nejasne.push({ cast: ako(i, c), ids })
     else {
       const id = ids[0] as string
       const ciel = zapnute.has(id) ? uzZapnute : zapnut
@@ -397,7 +401,7 @@ export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
   if (konf) return konf
 
   // práce otvoreného dynamického konfigurátora – až keď príkaz nesedí na konfigurátor (kolo k11)
-  const dl = dlazdice(n, k)
+  const dl = dlazdice(t, n, k)
   if (dl) return dl
 
   const miestnosti = miestnostiPrikazu(t, k.miestnosti)
