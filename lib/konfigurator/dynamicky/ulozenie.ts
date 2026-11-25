@@ -7,13 +7,15 @@
  * - `cena` – prepis ceny zo zákazky ako nová cena mapovanej položky cenníka (kľúč prepisu `<dlazdica>.<parameter>.<volba>`,
  *   `<dlazdica>` alebo `<dlazdica>/<sucast>`);
  * - `volba` – vlastná voľba parametra (názov, podľa druhu rozmer / percento / výška, cena ak ju voľba má);
- * - `dlazdica` – „Vlastná práca“ zo zákazky ako nová dlaždica kroku (názov, MJ, zdroj množstva, cena).
+ * - `dlazdica` – „Vlastná práca“ zo zákazky ako nová dlaždica kroku (názov, MJ, zdroj množstva, cena);
+ * - `spotreba` – „Ako sa to ráta“ riadku materiálu (docs/KONFIGURATOR-MATERIAL.md §7 bod 6): spotreba a veľkosť
+ *   balenia do pravidla súčasti alebo do voľby variantu aktívnej definície (null = bez zmeny tej hodnoty).
  *
  * Ceny sú predaj / MJ (pred príplatkom) a nákup / MJ – nákup bez cenníka dopočíta rozhranie `nakupZPredaja`.
  */
 import { z } from '@/lib/zod'
 
-import { idDefinicieSchema, kodModuluSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
+import { idDefinicieSchema, kladneMnozstvo, kodModuluSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
 import { schemaCisla } from '@/lib/operacie/cisla'
 
 const cena = (popis: string) => schemaCisla('cena', popis)
@@ -71,6 +73,17 @@ export const vstupUlozeniaDoSpravySchema = z.discriminatedUnion('druh', [
     katalog: uuidSchema.nullable(),
     predajMj: cena('Predaj / MJ').nullable(),
     nakupMj: cena('Nákup / MJ').nullable(),
+  }),
+  z.strictObject({
+    ...spolocne,
+    druh: z.literal('spotreba'),
+    /** skupina materiálu a jej riadok (súčasť s pravidlom spotreba) */
+    dlazdica: idDefinicieSchema,
+    sucast: idDefinicieSchema,
+    /** zvolený variant (voľba parametra variantu); null = súčasť bez variantu – hodnoty idú do pravidla */
+    variant: idDefinicieSchema.nullable(),
+    spotreba: kladneMnozstvo('Spotreba na jednotku.').nullable(),
+    balenie: kladneMnozstvo('Veľkosť balenia.').nullable(),
   }),
 ])
 

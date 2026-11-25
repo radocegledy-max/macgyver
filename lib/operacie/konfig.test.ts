@@ -7,7 +7,7 @@ import { malyRozpocet, zmraz } from '@/lib/testy/operacie'
 import { aplikujDavku, aplikujOperaciu } from './aplikuj'
 import { dotknuteEntity, klucOperacie, rozlozKluc } from './entity'
 import { normalizujKonfig, normalizujMiestnost, normalizujVypocet, normalizujVyskyt } from './konfig'
-import { konfigModuluSchema, miestnostSchema, podmienkaVyskytuSchema } from './schemy-konfiguratora'
+import { kladneMnozstvo, konfigModuluSchema, miestnostSchema, podmienkaPraceSchema, podmienkaVyskytuSchema } from './schemy-konfiguratora'
 import { operaciaSchema, rozpocetSchema } from './schemy'
 import type { Operacia, VysledokAplikovania } from './typy'
 
@@ -150,6 +150,51 @@ describe('konfig.nastav', () => {
       vyskaDveri: '2',
       vyskaMiestnosti: '2.6',
     })
+  })
+})
+
+describe('materiál z prác – nové polia volieb sa nestratia (docs/KONFIGURATOR-MATERIAL.md §2.3)', () => {
+  const R = malyRozpocet()
+  const z = { kratko: null, nazovVRiadku: null, neutralna: false, znacky: [] }
+  const volby = konfig({
+    dlazdice: {
+      matObklad: {
+        zapnuta: true,
+        vyskyty: [{ id: 'g1', parametre: { lepidlo: 'x-m' }, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: { lepidlo: { ako: { stan: { spotreba: '6.0' }, '-': { balenie: '20.00' }, flex: {} } } } }],
+      },
+    },
+    vlastneVolby: { 'matObklad.lepidlo': [{ id: 'x-m', nazov: 'Lepidlo Mapei', ...z, katalog: null, rozmer: null, spotreba: '5.50', balenie: '25.0' }] },
+    vlastneDlazdice: [{ id: 'x-v', krok: 'obklady', nazov: 'Lepidlo Ceresit', mj: 'vrece', katalog: null, mnozstvo: 'kusy', skupina: 'matObklad' }],
+    prepisyCien: { 'matObklad.lepidlo.x-m': { predajMj: '12.50', nakupMj: null } },
+    ceny: { '00000000-0000-4000-8000-000000000001': { nakupMj: '12.6400', cennikovaCena: null, rabat: null, platnostOd: '2026-11-25', priklad: true, nazov: 'Lepidlo S-line LFLEX20 flex' } },
+  })
+
+  it('konfig.nastav → JSON → schéma → späť bez straty (ako, vlastný variant, skupina, názov v snímke)', () => {
+    const v = ok(aplikujOperaciu(R, { typ: 'konfig.nastav', modul: 'm1', konfig: volby }))
+    const k = v.rozpocet.moduly[0]?.konfig as KonfigModulu
+    expect(k.dlazdice.matObklad?.vyskyty[0]?.sucasti.lepidlo).toEqual({ ako: { '-': { balenie: '20' }, flex: {}, stan: { spotreba: '6' } } })
+    expect(k.vlastneVolby['matObklad.lepidlo']?.[0]).toMatchObject({ spotreba: '5.5', balenie: '25' })
+    expect(k.vlastneDlazdice[0]).toEqual({ id: 'x-v', krok: 'obklady', nazov: 'Lepidlo Ceresit', mj: 'vrece', katalog: null, mnozstvo: 'kusy', skupina: 'matObklad' })
+    expect(Object.values(k.ceny)[0]).toEqual({ nakupMj: '12.64', cennikovaCena: null, rabat: null, platnostOd: '2026-11-25', priklad: true, nazov: 'Lepidlo S-line LFLEX20 flex' })
+    const json = JSON.parse(JSON.stringify(k)) as unknown
+    const p = konfigModuluSchema.parse(json)
+    expect(normalizujKonfig(p)).toEqual(k)
+    expect(ok(aplikujOperaciu(v.rozpocet, { typ: 'konfig.nastav', modul: 'm1', konfig: p })).rozpocet).toBe(v.rozpocet)
+  })
+
+  it('schémy: kladná spotreba a balenie, kľúč „Ako sa to ráta“, podmienka nad prácou', () => {
+    const chyby = (x: unknown) => konfigModuluSchema.safeParse(x).error?.issues.map((i) => i.message) ?? []
+    const sAko = (ako: unknown) => konfig({ dlazdice: { g: { zapnuta: true, vyskyty: [{ id: 'g1', parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: { s: { ako: ako as never } } }] } } })
+    expect(chyby(sAko({ stan: { spotreba: '0' } }))).toEqual(['Číslo musí byť väčšie ako 0.'])
+    expect(chyby(sAko({ stan: { balenie: '-1' } })).length).toBeGreaterThan(0)
+    expect(chyby(sAko({ 'Zly kluc': {} })).length).toBeGreaterThan(0)
+    expect(chyby(sAko({ stan: { iné: '1' } })).length).toBeGreaterThan(0)
+    expect(chyby(sAko({ '-': { spotreba: '0.001' } }))).toEqual([])
+    expect(kladneMnozstvo('x').safeParse('abc').success).toBe(false)
+    expect(kladneMnozstvo('x').safeParse('0.5').success).toBe(true)
+    expect(podmienkaPraceSchema.safeParse({ niektora: [{ sucast: 'penSt', zapnuta: true }, { nie: { parameter: 'farba', znacka: 'farebna' } }] }).success).toBe(true)
+    expect(podmienkaPraceSchema.safeParse({ vsetky: [{ parameter: 'mat', je: ['mur'] }, { parameter: 'stropy', zapnuty: true }] }).success).toBe(true)
+    expect(podmienkaPraceSchema.safeParse({ sucast: 'pen' }).success).toBe(false)
   })
 })
 

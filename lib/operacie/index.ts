@@ -35,6 +35,8 @@ export {
   konfigModuluSchema,
   miestnostSchema,
   podmienkaVyskytuSchema,
+  podmienkaPraceSchema,
+  kladneMnozstvo,
   RE_ID_DEFINICIE,
   RE_KOD_MIESTNOSTI,
   RE_KONFIG_KLUC,

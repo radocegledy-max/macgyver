@@ -17,7 +17,7 @@ import { dnesnyDatum, predajCennika, rovnakaCena } from '@/lib/cennik'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogCena, katalogPolozka, konfiguratorDefinicia, mernaJednotka, modul, nastavenieModulu, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { Cislo, VypocetMiestnosti } from '@/lib/kalkulacia'
-import { nakupZPredaja, pasmoPravidla } from '@/lib/kalkulacia/konfigurator'
+import { nakupZPredaja, pasmoPravidla, zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -38,7 +38,7 @@ import { nahladNazvu, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
 import { idZNazvu, miestoDlazdice, nahradDlazdicu, nahradParameter, novaDlazdica, pridajDlazdicu, pridajVolbu, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import type { Zmenene } from '@/lib/sprava/typy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
-import { cenyKatalogovDb, sablonaMiestnostiDb } from '../jadro/definicie'
+import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, sablonaMiestnostiDb } from '../jadro/definicie'
 import { nacitajVerziuVTransakcii } from '../jadro/riadky'
 import { ChybaDat, vypocetZNastaveni } from '../jadro/zakazky'
 import { vlozCenuDb, zalozPolozkuCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
@@ -242,8 +242,20 @@ export function zmeneneCasti(stara: DefiniciaKonfiguratora | null, nova: Definic
 }
 
 /** Overí definíciu (zod, krížové odkazy, položky cenníka a MJ v DB); vráti ju a varovania. */
+/** Aktívne definície ostatných konfigurátorov podľa kódu modulu (zdroje skupín materiálu a závislé definície). */
+async function ineAktivneDefinicieDb(tx: DbAleboTransakcia, kod: string): Promise<Record<string, DefiniciaKonfiguratora>> {
+  const aktivne = Object.entries(await aktivneDefinicieDb(tx)).filter(([k]) => k !== kod)
+  const definicie = await nacitajDefinicie(
+    tx,
+    aktivne.map(([, id]) => id),
+  )
+  return Object.fromEntries(aktivne.flatMap(([k, id]) => (definicie[id] ? [[k, definicie[id]]] : [])))
+}
+
 async function overNaServeri(tx: DbAleboTransakcia, kod: string, dokument: unknown, stara: DefiniciaKonfiguratora | null): Promise<{ definicia: DefiniciaKonfiguratora; varovania: string[] }> {
-  const v = overDefiniciu(dokument)
+  // materiál z prác (docs/KONFIGURATOR-MATERIAL.md §2.4): odkazy skupín na práce aktívnych definícií zdrojov
+  const ine = await ineAktivneDefinicieDb(tx, kod)
+  const v = overDefiniciu(dokument, { zdroje: ine })
   if (!v.ok) {
     const c = v.chyby[0] as { cesta: string; sprava: string }
     const p = definiciaSchema.safeParse(dokument)
@@ -251,8 +263,17 @@ async function overNaServeri(tx: DbAleboTransakcia, kod: string, dokument: unkno
   }
   const def = v.definicia
   if (def.modulKod !== kod) throw new ChybaDat('neplatne', 'Definícia patrí inému konfigurátoru.')
-  const ids = katalogyDefinicie(def)
   const varovania: string[] = []
+  // hĺbka 1 opačným smerom: z tohto konfigurátora počíta iný – sám z iného počítať nesmie; závislej definícii, ktorá
+  // odkazuje na prácu alebo voľbu, ktorá v novej podobe nie je, sa to povie (varovanie, nie chyba)
+  for (const [zavislyKod, zavisla] of Object.entries(ine)) {
+    if (!zdrojeDefinicie(zavisla).includes(kod)) continue
+    const nazov = MODULY.find((m) => m.kod === zavislyKod)?.nazov ?? zavislyKod
+    if (zdrojeDefinicie(def).length > 0) throw new ChybaDat('neplatne', `Z tohto konfigurátora počíta materiál konfigurátor ${nazov} – sám z iného počítať nemôže.`)
+    const o = overDefiniciu(zavisla, { zdroje: { ...ine, [kod]: def } })
+    if (!o.ok) for (const c of o.chyby) varovania.push(`${nazov}: ${c.sprava}`)
+  }
+  const ids = katalogyDefinicie(def)
   if (ids.length > 0) {
     const riadky = await tx.select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, aktivna: katalogPolozka.aktivna }).from(katalogPolozka).where(inArray(katalogPolozka.id, ids))
     if (riadky.length !== ids.length) throw new ChybaDat('neplatne', 'Niektorá vybraná položka cenníka už neexistuje – vyberte ju znova.')
@@ -457,6 +478,9 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     const nova = await novaPolozka(nahladNazvu(dl.nazovRiadku, dl, def.texty).replace(/ – .*$/, '') || dl.nazov, dl.mj, sekcia, c)
     return ulozDef(nahradDlazdicu(def, { ...dl, cena: { druh: 'katalog', katalog: nova.id } }), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
   }
+
+  // „Ako sa to ráta“ do Správy (druh spotreba) – zápis do pravidla / variantu dorobí fáza B (Správa)
+  if (vstup.druh === 'spotreba') throw new ChybaDat('neplatne', 'Uloženie spotreby do Správy zatiaľ nie je hotové – upravte ju v Správe.')
 
   if (vstup.druh === 'volba') {
     const miesto = miestoDlazdice(def, vstup.dlazdica)

@@ -227,7 +227,8 @@ export const navrhniPrace: NastrojAi = {
     k.definicie = definicie
     // voľby tak, ako ich návrh uloží – so snímkou cien nových volieb (bez nej by každá nová práca vyšla „bez ceny“)
     const ulozeny = a.rozpocet.moduly.find((x) => x.kod === v.modul)?.konfig ?? vysledok.konfig
-    const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti })
+    // poradca dostane iba definície bez skupín materiálu (02 do `dynamicke` nepatrí – integrácia) – zdroje netreba
+    const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti, zdroje: {} })
     const po = vypocitajZakazku(a.rozpocet).moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
     return {
       pridane: vysledok.pridane.map((p) => {

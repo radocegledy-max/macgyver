@@ -16,6 +16,7 @@ const NAZVY: Record<Token['druh'], string> = {
   miestnosti: 'Miestnosti',
   rozmer: 'Rozmer',
   podmienka: 'Text s podmienkou',
+  material: 'Názov materiálu',
 }
 
 export type SablonaNazvuProps = {

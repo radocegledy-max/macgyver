@@ -13,12 +13,15 @@ export type Token =
   | { druh: 'miestnosti' }
   | { druh: 'rozmer' }
   | { druh: 'podmienka'; text: string; ak: PodmienkaVyskytu }
+  /** názov materiálu (položka cenníka riadku skupiny materiálu) */
+  | { druh: 'material' }
 
 export function tokenZCasti(c: CastSablony): Token {
   if (typeof c === 'string') return { druh: 'text', text: c }
   if ('parameter' in c) return { druh: 'parameter', parameter: c.parameter, tvar: c.tvar, predpona: c.predpona, vynechatNeutralnu: c.vynechatNeutralnu }
   if ('miestnosti' in c) return { druh: 'miestnosti' }
   if ('rozmer' in c) return { druh: 'rozmer' }
+  if ('material' in c) return { druh: 'material' }
   return { druh: 'podmienka', text: c.text, ak: c.ak }
 }
 
@@ -34,6 +37,8 @@ export function castZTokenu(t: Token): CastSablony {
       return { rozmer: true }
     case 'podmienka':
       return { text: t.text, ak: t.ak }
+    case 'material':
+      return { material: true }
   }
 }
 
@@ -77,6 +82,8 @@ export function popisTokenu(t: Token, dl: Pick<Dlazdica, 'parametre'>): string {
       return 'rozmer'
     case 'podmienka':
       return `„${t.text}“ keď ${textPodmienky(dl, t.ak)}`
+    case 'material':
+      return 'názov položky cenníka'
   }
 }
 

@@ -7,6 +7,7 @@
  * ich zhodu s týmito typmi stráži typecheck (`KontrolaSchem`).
  */
 import type { Cislo } from '../typy'
+import type { HodnotyVyskytu } from './podmienky'
 
 /** Stabilné id v rámci definície (krok, dlaždica, parameter, voľba, súčasť, člen), `^[a-z][a-zA-Z0-9_-]{0,59}$`. */
 export type Id = string
@@ -27,6 +28,8 @@ export type TextyDefinicie = {
   vlastneMnozstvo: string
   /** „bez miestnosti“ */
   bezMiestnosti: string
+  /** názov dlaždice „Vlastná práca“ v kroku („Vlastný materiál“); chýba = „Vlastná práca“ */
+  vlastnaPraca?: string
 }
 
 export type DefiniciaKonfiguratora = {
@@ -102,6 +105,11 @@ export type ZdrojMnozstva =
   | { druh: 'miestnosti'; cleny: ClenPlochy[]; predvoleneMiestnosti: VyberMiestnosti; odhadPriVlastnom: 'stvorec' | null }
   /** silikón = obvod miestností s obkladom (bez výskytov s vlastným množstvom) */
   | { druh: 'odvodene'; velicina: 'obvod'; zDlazdice: Id }
+  /**
+   * skupina materiálu (docs/KONFIGURATOR-MATERIAL.md §2.2): množstvo z výskytov dlaždice `dlazdica` zdrojového
+   * konfigurátora `modul` (pripnutá revízia zákazky), ktoré spĺňajú `ak`; hlavný riadok nevznikne
+   */
+  | { druh: 'zPrace'; modul: string; dlazdica: Id; ak: PodmienkaPrace | null }
 
 /** Hlavné množstvo výskytu z miestností = súčet členov, ktorých podmienka platí, cez vybrané miestnosti. */
 export type ClenPlochy = { id: Id; velicina: VelicinaMiestnosti; parameter: Id | null; podmienka: PodmienkaVyskytu | null }
@@ -147,16 +155,22 @@ export type VolbaZaklad = {
   neutralna: boolean
   znacky: string[]
 }
-/** rozmer v cm (formáty dlažby a obkladu) */
-export type VolbaCeny = VolbaZaklad & { katalog: Uuid | null; rozmer: { a: Cislo; b: Cislo } | null }
+/**
+ * rozmer v cm (formáty dlažby a obkladu); `spotreba` a `balenie` = variant materiálu prepíše hodnoty pravidla
+ * spotreby súčasti, ktorá je od tohto parametra závislá (chýba = podľa pravidla)
+ */
+export type VolbaCeny = VolbaZaklad & { katalog: Uuid | null; rozmer: { a: Cislo; b: Cislo } | null; spotreba?: Cislo; balenie?: Cislo }
 /** percento príplatku; „0“ = neutrálna */
 export type VolbaPriplatku = VolbaZaklad & { percento: Cislo }
 /** výška v m; null = po strop */
 export type VolbaVysky = VolbaZaklad & { vyska: Cislo | null }
 export type VolbaInfo = VolbaZaklad
 
-/** „+ vlastný …“: aký formulár ponúkne a aké značky dostane nová voľba (vlastná farba je farebná). */
-export type VlastnaVolbaDef = { druh: 'nazovCena' | 'rozmer' | 'percento' | 'vyska'; text: string; znacky: string[] }
+/**
+ * „+ vlastný …“: aký formulár ponúkne a aké značky dostane nová voľba (vlastná farba je farebná). `material` =
+ * vlastný variant materiálu (názov, balenie, cena) – iba pri variante skupiny materiálu.
+ */
+export type VlastnaVolbaDef = { druh: 'nazovCena' | 'rozmer' | 'percento' | 'vyska' | 'material'; text: string; znacky: string[] }
 
 /** Cenové pravidlo podľa parametra: pásmo podľa rozmeru voľby → položka cenníka (null = pásmo bez ceny). */
 export type PravidloRozsahu = {
@@ -192,6 +206,8 @@ export type ParameterCislo = ZakladParametra & { typ: 'cislo'; jednotka: string;
 export type ParameterText = ZakladParametra & { typ: 'text'; placeholder: string }
 /** vzorka (#RRGGBB), iba rozhranie */
 export type ParameterFarba = ZakladParametra & { typ: 'farba'; predvolena: string }
+/** Rezerva skupiny materiálu: 0 / 5 / 10 / 15 % (voľby ako príplatok), iba v skupine (zdroj `zPrace`). */
+export type ParameterRezervy = ZakladParametra & { typ: 'rezerva'; volby: VolbaPriplatku[]; predvolena: Id | null }
 
 export type Parameter =
   | ParameterCeny
@@ -202,9 +218,10 @@ export type Parameter =
   | ParameterCislo
   | ParameterText
   | ParameterFarba
+  | ParameterRezervy
 
-/** Parameter s voľbami (cena, príplatok, výška, info). */
-export type ParameterSVolbami = ParameterCeny | ParameterPriplatku | ParameterVysky | ParameterInfo
+/** Parameter s voľbami (cena, príplatok, výška, info, rezerva). */
+export type ParameterSVolbami = ParameterCeny | ParameterPriplatku | ParameterVysky | ParameterInfo | ParameterRezervy
 
 // --- súčasti, podmienky, súvislosti, odporúčania, rýchle štarty (§3.4) -----------------------------------------
 
@@ -228,6 +245,13 @@ export type Sucast = {
   zapnuta: boolean
   /** množstvo sa dá prepísať (soklové lišty) – „prepočítať“ vráti pravidlo */
   upravitelna: boolean
+  /**
+   * iba v skupine materiálu: riadok patrí iba k výskytom práce, ktoré spĺňajú podmienku (tvárnice pri murovanej
+   * priečke); chýba / null = ku všetkým
+   */
+  ak?: PodmienkaPrace | null
+  /** iba v skupine materiálu: značky riadku (`hmota` – rýchly štart „Iba lepidlá, hmoty a farby“) */
+  znacky?: string[]
 }
 
 /**
@@ -244,6 +268,74 @@ export type PravidloSucasti =
   /** prechodové lišty 0,9 × počet miestností */
   | { druh: 'pocetMiestnosti'; koeficient: Cislo }
   | { druh: 'pevne'; mnozstvo: Cislo }
+  /** iba v skupine materiálu: spotreba z prác zdroja (kg na m², celé balenia) */
+  | PravidloSpotreby
+
+// --- materiál z prác (docs/KONFIGURATOR-MATERIAL.md §2.2) ------------------------------------------------------
+
+/**
+ * Podmienka nad jedným výskytom práce zdroja: jeho parametre (ako `PodmienkaVyskytu`) alebo zapnutá súčasť práce
+ * (stierkovanie má sieťku). Vyhodnocuje sa nad hodnotami výskytu zdrojovej dlaždice.
+ */
+export type PodmienkaPrace =
+  | { parameter: Id; je: Id[] }
+  | { parameter: Id; znacka: string }
+  | { parameter: Id; zapnuty: boolean }
+  /** súčasť práce je zapnutá / vypnutá */
+  | { sucast: Id; zapnuta: boolean }
+  | { nie: PodmienkaPrace }
+  | { vsetky: PodmienkaPrace[] }
+  | { niektora: PodmienkaPrace[] }
+
+/** Na čom sa meria spotreba – na každom vyhovujúcom výskyte práce zvlášť, potom sa sčíta. */
+export type ZakladSpotreby =
+  /** hlavné množstvo výskytu práce (m² obkladu, bm silikónu, ks drážok) */
+  | { druh: 'mnozstvo' }
+  /** dĺžka výskytu so zdrojom rozmer (priečka) */
+  | { druh: 'dlzka' }
+  /** veličina miestností výskytu práce (zdroj miestnosti), voliteľne iba miestnosti so značkou / bez značiek */
+  | {
+      druh: 'miestnosti'
+      velicina: 'podlaha' | 'strop' | 'obvod' | 'steny' | 'obvodBezDveri'
+      vyber: Extract<VyberMiestnosti, { druh: 'soZnackou' | 'bezZnaciek' }> | null
+    }
+
+export type NasobokSpotreby =
+  /** pevné číslo s popisom („2“ · „strany“, „vrstvy“) */
+  | { druh: 'cislo'; hodnota: Cislo; popis: string }
+  /** podľa voľby parametra práce (hrúbka h3 → 3 mm); voľba mimo tabuľky → `inak` (null = príspevok 0) */
+  | { druh: 'volbaPrace'; parameter: Id; hodnoty: Record<Id, Cislo>; inak: Cislo | null; jednotka: string }
+
+/**
+ * Spotreba súčasti skupiny: na každý vyhovujúci výskyt práce základ × násobky × spotreba (pri `delit` ÷ spotreba)
+ * + `navyse`; súčet s rezervou skupiny (`rezerva`) zaokrúhlený nahor na celé balenia (pri `zaVyskyt` za každý výskyt
+ * zvlášť). Bez balenia množstvo v `jednotka` na 2 desatinné miesta.
+ */
+export type PravidloSpotreby = {
+  druh: 'spotreba'
+  zaklad: ZakladSpotreby
+  /** na jednotku základu (5,5 kg na m²); pri `delit` základ ÷ spotreba (10 m² na liter, rozostup 0,6 m) */
+  spotreba: Cislo
+  delit: boolean
+  /** jednotka potreby: „kg“, „l“, „m“, „m²“, „ks“ (výpočet slovami, veľkosť balenia) */
+  jednotka: string
+  /** parameter typu `cena` tej istej dlaždice: spotreba a balenie podľa zvoleného variantu (`VolbaCeny`) */
+  variant: Id | null
+  nasobky: NasobokSpotreby[]
+  /** pripočíta sa ku každému výskytu s kladným základom (stojky: + 1) */
+  navyse: Cislo | null
+  /** celé balenia za každý výskyt zvlášť (stojky každej priečky), inak zo súčtu */
+  zaVyskyt: boolean
+  /** počíta sa s rezervou skupiny (parameter typu `rezerva`) */
+  rezerva: boolean
+  /** veľkosť balenia v `jednotka`; null = bez balenia (MJ riadku = jednotka) */
+  balenie: Cislo | null
+  /** „odporúčané pre veľký formát“ – voľba variantu, ktorá sa hodí k práci (pri pridaní skupiny sa zvolí, potom iba text) */
+  odporucane: { volba: Id; ak: PodmienkaPrace; text: string }[]
+}
+
+/** „Ako sa to ráta“ v zákazke – prepis spotreby a veľkosti balenia (pre jeden variant súčasti). */
+export type PrepisSpotreby = { spotreba?: Cislo; balenie?: Cislo }
 
 /** Podmienka nad parametrami jedného výskytu (hodnoty sa berú aj zo skrytých parametrov). */
 export type PodmienkaVyskytu =
@@ -283,7 +375,17 @@ export type Odpocet = {
 /** „K búraniu sa hodí kontajner“ + odhad ceny a „Pridať“ (zapne dlaždicu). */
 export type Odporucanie = { podmienka: PodmienkaStavu; text: string; dlazdica: Id }
 
-export type RychlyStart = { id: Id; nazov: string; ikona: Ikona; vyskyty: VyskytStartu[] }
+export type RychlyStart = {
+  id: Id
+  nazov: string
+  ikona: Ikona
+  vyskyty: VyskytStartu[]
+  /**
+   * „Materiál ku všetkým prácam“: skupina ku každej práci zdroja, ktorá v zákazke je (`vyskyty` sú prázdne);
+   * `znacka` = iba riadky so značkou (ostatné súčasti vypnuté, skupina bez uplatnenej súčasti so značkou sa nepridá)
+   */
+  vsetkyZPrace?: { znacka: string | null }
+}
 
 /** Hodnota parametra vo výskyte: voľba | prepínač | číslo | text / farba. */
 export type HodnotaParametra = Id | boolean | Cislo | string
@@ -312,6 +414,11 @@ export type CastSablony =
   | { rozmer: true }
   /** „, 1 stena“ */
   | { text: string; ak: PodmienkaVyskytu }
+  /**
+   * iba v názve súčasti skupiny materiálu: názov položky cenníka riadku zo snímky (`SnimkaCeny.nazov`), bez položky
+   * názov zvoleného variantu, inak názov súčasti
+   */
+  | { material: true }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Voľby zákazky – `Modul.konfig` (§3.8)
@@ -326,12 +433,21 @@ export type SnimkaCeny = {
   platnostOd: string | null
   /** cena je príklad (zdroj „rucne“ s popisom „Príklad z ukážky konfigurátora – overte“) – štítok „príklad“ */
   priklad: boolean
+  /**
+   * názov položky cenníka z času výberu – iba pri položkách, ktorých názov ide do riadku (`{ material: true }`);
+   * chýba = názov sa do riadku neberie
+   */
+  nazov?: string
 }
 
 /** Prepis ceny v zákazke: predaj / MJ pred príplatkom a nákup (null = z cenníka zo snímky). */
 export type PrepisCeny = { predajMj: Cislo; nakupMj: Cislo | null }
 
-export type StavSucasti = { zapnuta?: boolean; mnozstvo?: Cislo }
+/**
+ * `ako` = „Ako sa to ráta“ (iba spotreba v skupine): prepis spotreby a balenia podľa zvoleného variantu (kľúč = id
+ * voľby variantu, `'-'` = súčasť bez variantu) – po prepnutí na iný variant sa neuplatní, po návrate platí znova.
+ */
+export type StavSucasti = { zapnuta?: boolean; mnozstvo?: Cislo; ako?: Record<string, PrepisSpotreby> }
 
 export type Vyskyt = {
   /** stabilné (UUID od klienta) – základ `konfigKluc` */
@@ -355,8 +471,12 @@ export type VolbaZakazky = VolbaCeny | VolbaPriplatku | VolbaVysky
 
 export type ZdrojVlastnejPrace = 'kusy' | 'rucne' | { velicina: 'podlaha' | 'steny' | 'strop' | 'obvod' }
 
-/** „Vlastná práca“ v zákazke: dlaždica s jedným výskytom; cena = položka cenníka alebo prepis pod jej id. */
-export type VlastnaDlazdica = { id: string; krok: Id; nazov: string; mj: string; katalog: Uuid | null; mnozstvo: ZdrojVlastnejPrace }
+/**
+ * „Vlastná práca“ v zákazke: dlaždica s jedným výskytom; cena = položka cenníka alebo prepis pod jej id. `skupina` =
+ * „+ Vlastný materiál“ vnútri skupiny materiálu (riadky idú hneď za skupinu a vznikajú iba pri aktívnej skupine
+ * s existujúcou prácou).
+ */
+export type VlastnaDlazdica = { id: string; krok: Id; nazov: string; mj: string; katalog: Uuid | null; mnozstvo: ZdrojVlastnejPrace; skupina?: Id }
 
 export type KonfigModulu = {
   /** pripnutá revízia definície */
@@ -465,10 +585,20 @@ export type SucastVyskytu = {
   upravitelna: boolean
   /** množstvo je ručne prepísané („prepočítať“) */
   rucne: boolean
-  /** kľúč prepisu ceny súčasti (`<dlazdica>/<sucast>`) */
+  /**
+   * kľúč prepisu ceny súčasti (`<dlazdica>/<sucast>`; spotreba s variantom a cenou podľa parametra:
+   * `<dlazdica>.<variant>.<voľba>` – cena sa viaže na výrobok)
+   */
   klucCeny: string
   zdrojCeny: ZdrojCeny
   katalog: Uuid | null
+  /**
+   * iba v skupine materiálu (chýba mimo skupiny): aspoň jeden výskyt práce spĺňa `Sucast.ak` – neuplatnená súčasť sa
+   * neukáže a nič nevyrobí
+   */
+  uplatnena?: boolean
+  /** iba v skupine materiálu: výpočet spotreby (pravidlo `spotreba` uplatnenej súčasti), inak null */
+  vypocet?: VypocetSpotreby | null
 }
 
 export type VysledokVyskytu = {
@@ -491,13 +621,93 @@ export type VysledokVyskytu = {
   vzorka: string | null
   /** konfigKluc riadkov, ktoré výskyt vyrobil (množstvo > 0, zapnuté), v poradí */
   riadky: string[]
+  /**
+   * iba skupina materiálu (chýba pri ostatných dlaždiciach): práca zdroja, z ktorej sa materiál ráta – `existuje` =
+   * aspoň jeden výskyt práce spĺňa `zPrace.ak` (aj s množstvom 0); inak je skupina stíšená a nič nevyrobí
+   */
+  praca?: { existuje: boolean; dlazdica: Id; nazov: string; mnozstvo: Cislo; mj: string; vyskyty: number }
+  /** iba skupina materiálu: odporúčané voľby variantov podľa prác („odporúčané pre veľký formát“) – iba text */
+  odporucane?: { parameter: Id; volba: Id; text: string }[]
 }
 
 export type ChybaGenerovania = {
-  kod: 'neznamaDlazdica' | 'neznamaVolba' | 'neznamyKrok' | 'duplicitnyVyskyt'
+  /** `chybaZdroj` = chýba stav zdrojového konfigurátora (volajúci zabudol `zdroje`); `zavislyZdroj` = zdroj sám závisí */
+  kod: 'neznamaDlazdica' | 'neznamaVolba' | 'neznamyKrok' | 'duplicitnyVyskyt' | 'chybaZdroj' | 'zavislyZdroj'
   dlazdica: string
   vyskyt: string | null
   sprava: string
+}
+
+// --- materiál z prác: vstup a výpočet (docs/KONFIGURATOR-MATERIAL.md §2.2, §3) -----------------------------------
+
+/**
+ * Stav zdrojového konfigurátora v zákazke (`zdrojeGenerovania`); generátor z neho spočíta práce (výskyty) sám tým
+ * istým kódom. `definicia` = pripnutá revízia zdroja (null iba bez volieb).
+ */
+export type ZdrojPrac = { zapnuty: boolean; definicia: DefiniciaKonfiguratora | null; konfig: KonfigModulu | null }
+
+/** Výskyt práce zdroja pre materiál (`praceZdroja`). */
+export type VyskytPrace = {
+  vyskyt: string
+  /** hlavné množstvo výskytu (2 desatinné miesta) a jeho MJ */
+  mnozstvo: Cislo
+  mj: string
+  /** krátky popis výskytu („60 × 60 · Kúpeľňa, WC“) */
+  kratko: string
+  /** dĺžka (zdroj rozmer), inak null */
+  dlzka: Cislo | null
+  /** kódy miestností výskytu (zdroj miestnosti bez vlastného množstva, odvodené množstvo) */
+  miestnosti: string[]
+  /** výskyt má vlastné množstvo – veličiny miestností sa nedajú zistiť */
+  vlastne: boolean
+  /** hodnoty parametrov výskytu práce (aj skrytých) */
+  hodnoty: HodnotyVyskytu
+  /** zapnuté súčasti práce */
+  sucasti: ReadonlySet<Id>
+}
+
+/** Príspevok jedného výskytu práce do spotreby (výpočet slovami). */
+export type PrispevokSpotreby = {
+  vyskyt: string
+  /** krátky popis výskytu práce */
+  kde: string
+  zaklad: Cislo
+  /** „m²“, „m“, „ks“ … */
+  jednotkaZakladu: string
+  /** použité násobky („2 strany“, „10 cm“) */
+  nasobky: { hodnota: Cislo; popis: string }[]
+  navyse: Cislo | null
+  /** potreba výskytu v jednotke pravidla (pred rezervou) */
+  potreba: Cislo
+  /** celé balenia výskytu – iba pri `zaVyskyt` */
+  balenia: Cislo | null
+  /** prečo je príspevok 0: vlastné množstvo práce, práca bez rozmeru, voľba bez hodnoty násobku */
+  poznamka: 'bezMiestnosti' | 'bezRozmeru' | 'bezHodnoty' | null
+}
+
+/** Výpočet spotreby súčasti skupiny (`vypocetSpotreby`) – štruktúra pre výpočet slovami a „Ako sa to ráta“. */
+export type VypocetSpotreby = {
+  prispevky: PrispevokSpotreby[]
+  /** použitá spotreba (prepis → variant → pravidlo) */
+  spotreba: Cislo
+  delit: boolean
+  jednotka: string
+  /** súčet potrieb výskytov (pred rezervou) */
+  potreba: Cislo
+  /** percento rezervy, iba ak sa uplatní (pravidlo s rezervou a percento > 0), inak null */
+  rezerva: Cislo | null
+  /** potreba × (1 + rezerva) */
+  sRezervou: Cislo
+  /** použitá veľkosť balenia (prepis → variant → pravidlo); null = bez balenia */
+  balenie: Cislo | null
+  /** množstvo riadku: počet balení (bez balenia potreba s rezervou na 2 desatinné miesta) */
+  mnozstvo: Cislo
+  /** MJ riadku */
+  mj: string
+  /** počet je ručne prepísaný (počítadlo) – `mnozstvo` je ručný počet */
+  rucne: boolean
+  /** spotreba alebo balenie sú upravené v zákazke („Ako sa to ráta“) */
+  upravene: boolean
 }
 
 export type VysledokGenerovania = {

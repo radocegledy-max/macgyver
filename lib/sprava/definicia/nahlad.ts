@@ -60,7 +60,8 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
     const parametre = hlavny && v !== null ? { ...predvolene, [hlavny.id]: v } : predvolene
     const konfig = prazdnyKonfig(k.ceny)
     konfig.dlazdice[dl.id] = { zapnuta: true, vyskyty: [{ id: ID_VYSKYTU, parametre, miestnosti: [], vlastne: '1', kusy: '1', rozmer: { dlzka: '1', vyska: '1' }, sucasti: {} }] }
-    const o = odhadVolieb({ definicia: def, konfig, miestnosti: [], vypocet: VYCHODZI_VYPOCET_MIESTNOSTI, prirazka: k.prirazka })
+    // náhľad ceny dlaždice bez prác zákazky (skupiny materiálu: Správa, fáza B)
+    const o = odhadVolieb({ definicia: def, konfig, miestnosti: [], vypocet: VYCHODZI_VYPOCET_MIESTNOSTI, zdroje: {}, prirazka: k.prirazka })
     const r = o.modul.polozky[`${ID_VYSKYTU}:hl`]
     if (r && !r.bezCeny && r.predajMj !== null) {
       ceny.push(r.predajMj)
@@ -100,6 +101,6 @@ export function nahladStartu(
 ): NahladStartu {
   let i = 0
   const konfig = konfigZRychlehoStartu(def, start, prazdnyKonfig(k.ceny), k.miestnosti, k.vypocet, () => `n${++i}`)
-  const o = odhadVolieb({ definicia: def, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, prirazka: k.prirazka })
+  const o = odhadVolieb({ definicia: def, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: {}, prirazka: k.prirazka })
   return { pocetRiadkov: o.pocetRiadkov, bezCeny: o.bezCeny, predaj: o.predaj }
 }

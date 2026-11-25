@@ -94,3 +94,12 @@ describe('krátky popis výskytu', () => {
     expect(kratkyPopis(kontext('malba', { farba: 'far', odtien: '  ' }))).toBe('Farebná')
   })
 })
+
+describe('názov materiálu', () => {
+  it('{ material: true } = názov z kontextu (bez neho prázdne)', () => {
+    const dlazdica = najdiDlazdicu(def, 'dlazba') as Dlazdica
+    const k: KontextNazvu = { dlazdica, hodnoty: hodnotyVyskytu(prazdnyKonfig(), dlazdica, { parametre: {} }), texty: T, miestnosti: null, rozmer: null }
+    expect(nazovZoSablony([{ material: true }, ' – obklad stien'], { ...k, material: 'Lepidlo S-line LFLEX20 flex' })).toBe('Lepidlo S-line LFLEX20 flex – obklad stien')
+    expect(nazovZoSablony([{ material: true }, ' – obklad stien'], k)).toBe(' – obklad stien')
+  })
+})

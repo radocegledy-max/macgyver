@@ -284,7 +284,7 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
             <PravidloEditor pravidlo={p.pravidlo} onZmen={(pravidlo) => zmen({ ...p, pravidlo })} nova={{ nazov: dl.nazov, mj: dl.mj, sekcia }} />
           </>
         )}
-        {p.typ !== 'info' && (
+        {p.typ !== 'info' && p.typ !== 'rezerva' && (
           <div>
             <Zaskrtni
               popis="Rozpočtár môže pridať vlastnú voľbu"

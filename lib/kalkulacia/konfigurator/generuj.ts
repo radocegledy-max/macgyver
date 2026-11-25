@@ -16,11 +16,14 @@
 import type { Desatinne } from '../desatinne'
 import { cislo, d, D, JEDNA, NULA } from '../desatinne'
 import type { Cislo, Miestnost, Polozka, VypocetMiestnosti } from '../typy'
-import { cenaVyskytu, katalogCeny, klucCenySucasti, poliaCeny, zdrojCeny } from './ceny'
+import { cenaVyskytu, katalogCeny, klucCenyRiadku, klucCenySucasti, poliaCeny, zdrojCeny } from './ceny'
 import { hodnotaVeliciny, najcastejsiaVyska, r2, velicinyMiestnosti } from './miestnosti'
 import { kratkyPopis, nazovZoSablony, type KontextNazvu } from './nazov'
-import type { HodnotyVyskytu, Volba } from './podmienky'
+import type { HodnotyVyskytu, Volba, ZvolenaHodnota } from './podmienky'
 import { hodnotyVyskytu, jeParameterSVolbami, jeViditelny, platiPodmienkaStavu, platiPodmienkaVyskytu } from './podmienky'
+import type { PraceZdrojov, ZdrojZPrace } from './praca'
+import { klucAko, odporucaniaSkupiny, percentoRezervy, praceZdrojov, praceZPrace, vypocetSpotreby, vyhovujucePrace } from './praca'
+import { najdiDlazdicu } from './volby'
 import type {
   ChybaGenerovania,
   ClenPlochy,
@@ -35,10 +38,13 @@ import type {
   SucastVyskytu,
   VelicinyMiestnosti,
   VlastnaDlazdica,
+  VolbaCeny,
   VolbaVysky,
   Vyskyt,
+  VypocetSpotreby,
   VysledokGenerovania,
   VysledokVyskytu,
+  ZdrojPrac,
 } from './typy'
 
 export type VstupGenerovania = {
@@ -46,6 +52,11 @@ export type VstupGenerovania = {
   konfig: KonfigModulu
   miestnosti: readonly Miestnost[]
   vypocet: VypocetMiestnosti
+  /**
+   * stav zdrojových konfigurátorov (`zdrojeGenerovania`) – povinné, aby každé volanie rozhodlo; definícia bez skupín
+   * materiálu (01) a testy 01: `{}`. Chýbajúci zdroj závislej definície = chyba `chybaZdroj` (skupina nevyrobí nič).
+   */
+  zdroje: Readonly<Record<string, ZdrojPrac>>
 }
 
 /** Ikona a názov hlavného riadku „Vlastnej práce“ zo zákazky. */
@@ -85,17 +96,33 @@ export function dlazdicaVlastnejPrace(v: VlastnaDlazdica): Dlazdica {
   }
 }
 
-/** Dlaždica v kontexte: krok, či je v detailoch, či je to vlastná práca zákazky. */
-export type DlazdicaVKroku = { dlazdica: Dlazdica; krok: Krok; detail: boolean; vlastna: boolean }
+/**
+ * Dlaždica v kontexte: krok, či je v detailoch, či je to vlastná práca zákazky; `skupina` = vlastný materiál skupiny
+ * (iba ak ho vlastná dlaždica má).
+ */
+export type DlazdicaVKroku = { dlazdica: Dlazdica; krok: Krok; detail: boolean; vlastna: boolean; skupina?: Id }
 
-/** Všetky dlaždice modulu v poradí generovania (vlastné práce s neznámym krokom vynechá). */
+function vlastnaVKroku(v: VlastnaDlazdica, krok: Krok): DlazdicaVKroku {
+  const x: DlazdicaVKroku = { dlazdica: dlazdicaVlastnejPrace(v), krok, detail: false, vlastna: true }
+  if (v.skupina !== undefined) x.skupina = v.skupina
+  return x
+}
+
+/**
+ * Všetky dlaždice modulu v poradí generovania (vlastné práce s neznámym krokom vynechá). Vlastný materiál skupiny
+ * (`VlastnaDlazdica.skupina`) ide hneď za svoju skupinu v tom istom kroku, ostatné vlastné dlaždice na koniec kroku.
+ */
 export function dlazdiceModulu(definicia: DefiniciaKonfiguratora, konfig: Pick<KonfigModulu, 'vlastneDlazdice'>): DlazdicaVKroku[] {
   const out: DlazdicaVKroku[] = []
   for (const krok of definicia.kroky) {
-    for (const dl of krok.dlazdice) out.push({ dlazdica: dl, krok, detail: false, vlastna: false })
-    for (const dl of krok.detaily?.dlazdice ?? []) out.push({ dlazdica: dl, krok, detail: true, vlastna: false })
-    for (const v of konfig.vlastneDlazdice) {
-      if (v.krok === krok.id) out.push({ dlazdica: dlazdicaVlastnejPrace(v), krok, detail: false, vlastna: true })
+    const vlastne = konfig.vlastneDlazdice.filter((v) => v.krok === krok.id)
+    const vKroku = [...krok.dlazdice.map((dl) => ({ dl, detail: false })), ...(krok.detaily?.dlazdice ?? []).map((dl) => ({ dl, detail: true }))]
+    for (const { dl, detail } of vKroku) {
+      out.push({ dlazdica: dl, krok, detail, vlastna: false })
+      for (const v of vlastne) if (v.skupina === dl.id) out.push(vlastnaVKroku(v, krok))
+    }
+    for (const v of vlastne) {
+      if (v.skupina === undefined || !vKroku.some((x) => x.dl.id === v.skupina)) out.push(vlastnaVKroku(v, krok))
     }
   }
   return out
@@ -144,6 +171,8 @@ type Kontext = {
   vstup: VstupGenerovania
   veliciny: Map<string, VelicinyMiestnosti>
   poradie: Map<string, number>
+  /** práce zdrojov (iba závislá definícia; inak prázdne) */
+  prace: PraceZdrojov
 }
 
 /** Pripravený výskyt: hodnoty parametrov, miestnosti a hrubé hodnoty členov po miestnostiach. */
@@ -300,6 +329,9 @@ function mnozstvoVyskytu(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[
       const prvy = zdroj.cleny[0]
       return { q, cleny: new Map(prvy ? [[prvy.id, q]] : []), rozpis: [], pocet: 0, rozmer: null }
     }
+    case 'zPrace':
+      // skupina materiálu: súčet množstiev prác (iba na zobrazenie a odhad, hlavný riadok nevznikne)
+      return { ...bez(r2(praceZPrace(zdroj, k.prace).reduce((s, x) => s.plus(x.mnozstvo), NULA))), rozmer: null }
   }
 }
 
@@ -323,6 +355,9 @@ function mnozstvoSucasti(k: Kontext, p: Pripraveny, s: Dlazdica['sucasti'][numbe
       return d(pravidlo.koeficient).times(vlastne ? 1 : m.pocet)
     case 'pevne':
       return d(pravidlo.mnozstvo)
+    case 'spotreba':
+      // spotreba patrí iba do skupiny materiálu (overDefiniciu) – mimo skupiny nič
+      return NULA
   }
 }
 
@@ -346,6 +381,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
   const dl = x.dlazdica
   const konfig = k.vstup.konfig
   const m = mnozstvoVyskytu(k, p, vsetky)
+  if (dl.mnozstvo.druh === 'zPrace') return vyrobSkupinu(k, p, m, dl.mnozstvo)
   const q0 = r2(kladne(m.q))
   const nazvyMiestnosti = p.miestnosti.map((kod) => (k.veliciny.get(kod) as VelicinyMiestnosti).nazov)
   const kontextNazvu: KontextNazvu = {
@@ -435,14 +471,122 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
 }
 
 /**
+ * Skupina materiálu (docs/KONFIGURATOR-MATERIAL.md §3.2): riadky súčastí z vyhovujúcich výskytov práce zdroja, bez
+ * hlavného riadku. Práca, ktorá v zákazke nie je, = stíšená skupina (všetky súčasti neuplatnené, žiadny riadok).
+ */
+function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): { riadky: GenerovanyRiadok[]; vysledok: VysledokVyskytu } {
+  const { x, vyskyt, hodnoty } = p
+  const dl = x.dlazdica
+  const konfig = k.vstup.konfig
+  const prace = praceZPrace(z, k.prace)
+  const existuje = prace.length > 0
+  const zdrojovaDefinicia = (k.vstup.zdroje[z.modul] as ZdrojPrac).definicia
+  const zdrojova = zdrojovaDefinicia === null ? null : najdiDlazdicu(zdrojovaDefinicia, z.dlazdica)
+  const mj = zdrojova?.mj ?? dl.mj
+  const rezerva = percentoRezervy(dl, hodnoty)
+  const kontextNazvu: KontextNazvu = { dlazdica: dl, hodnoty, texty: k.vstup.definicia.texty, miestnosti: null, rozmer: null }
+  const cena = cenaVyskytu(dl, hodnoty, konfig, x.vlastna)
+  const riadky: GenerovanyRiadok[] = []
+  const zaklad = { krok: x.krok.id, dlazdica: dl.id, vyskyt: vyskyt.id }
+  const sucasti: SucastVyskytu[] = []
+  for (const s of dl.sucasti) {
+    const stav = vyskyt.sucasti[s.id] ?? {}
+    const zapnuta = stav.zapnuta ?? s.zapnuta
+    const vyhovujuce = vyhovujucePrace(s.ak, prace)
+    const uplatnena = vyhovujuce.length > 0
+    const rucne = s.upravitelna && stav.mnozstvo !== undefined
+    const mjRiadku = s.mj ?? dl.mj
+    const pravidlo = s.mnozstvo
+    // zvolený variant spotreby (parameter typu cena tej istej dlaždice; hodnoty sú aj zo skrytých parametrov)
+    const variantId = pravidlo.druh === 'spotreba' ? pravidlo.variant : null
+    const hodnotaVariantu = variantId === null ? null : (hodnoty[variantId] as Extract<ZvolenaHodnota, { typ: 'volba' }>)
+    const variant = (hodnotaVariantu?.volba ?? null) as VolbaCeny | null
+    let vypocet: VypocetSpotreby | null = null
+    let q: Desatinne
+    if (pravidlo.druh === 'spotreba') {
+      // neuplatnená súčasť (práca jej podmienku nespĺňa) sa nepočíta
+      const prepis = stav.ako?.[klucAko(variant)] ?? null
+      if (uplatnena) vypocet = vypocetSpotreby(pravidlo, vyhovujuce, { veliciny: k.veliciny, vypocet: k.vstup.vypocet, rezerva, variant, prepis, mj: mjRiadku })
+      q = vypocet === null ? NULA : d(vypocet.mnozstvo)
+    } else if (pravidlo.druh === 'hlavne') {
+      q = vyhovujuce.reduce((sum, v) => sum.plus(v.mnozstvo), NULA)
+    } else {
+      q = mnozstvoSucasti(k, p, s, m)
+    }
+    if (rucne) q = d(stav.mnozstvo as Cislo)
+    q = r2(kladne(q))
+    // ručný počet (počítadlo) nahradí výsledok výpočtu
+    if (rucne && vypocet) vypocet = { ...vypocet, mnozstvo: cislo(q), rucne: true }
+    const katalog = katalogCeny(s.cena, hodnoty)
+    const klucCeny = klucCenyRiadku(dl.id, s, hodnoty)
+    const prepis = konfig.prepisyCien[klucCeny] ?? null
+    // vlastný variant zákazky má cenu iba z prepisu pod kľúčom variantu
+    const vlastnyVariant = hodnotaVariantu !== null && hodnotaVariantu.vlastna && klucCeny !== klucCenySucasti(dl.id, s.id)
+    const konfigKluc = `${vyskyt.id}:${s.id}`
+    sucasti.push({
+      id: s.id,
+      nazov: s.nazov,
+      konfigKluc,
+      zapnuta,
+      mnozstvo: cislo(q),
+      mj: mjRiadku,
+      upravitelna: s.upravitelna,
+      rucne,
+      klucCeny,
+      zdrojCeny: zdrojCeny(katalog, prepis, vlastnyVariant, konfig),
+      katalog,
+      uplatnena,
+      vypocet,
+    })
+    if (!uplatnena || !zapnuta || !q.gt(0)) continue
+    const material = (katalog === null ? undefined : konfig.ceny[katalog]?.nazov) ?? variant?.nazov ?? s.nazov
+    riadky.push({
+      konfigKluc,
+      sekcia: sekciaRiadku(x, s.sekcia),
+      ...zaklad,
+      sucast: s.id,
+      predmet: nazovZoSablony(s.nazovRiadku, { ...kontextNazvu, material }).slice(0, MAX_PREDMET),
+      mj: mjRiadku,
+      mnozstvo: cislo(q),
+      ...poliaCeny(katalog, prepis, konfig, JEDNA),
+      katalogPolozkaId: katalog,
+      vzorka: null,
+    })
+  }
+  const q0 = cislo(m.q)
+  return {
+    riadky,
+    vysledok: {
+      vyskyt: vyskyt.id,
+      dlazdica: dl.id,
+      krok: x.krok.id,
+      mnozstvo: q0,
+      mj,
+      vlastne: false,
+      miestnosti: [],
+      rozmer: null,
+      cena,
+      sucasti,
+      kratko: kratkyPopis(kontextNazvu),
+      vzorka: null,
+      riadky: riadky.map((r) => r.konfigKluc),
+      praca: { existuje, dlazdica: z.dlazdica, nazov: zdrojova?.nazov ?? dl.nazov, mnozstvo: q0, mj, vyskyty: prace.length },
+      odporucane: odporucaniaSkupiny(dl, prace),
+    },
+  }
+}
+
+/**
  * Vygeneruje riadky modulu z volieb. Výskyt s chybou (neznáma voľba, duplicitné id) sa vynechá a chyba ide do `chyby`;
  * výskyt odkazujúci na miestnosť, ktorá už nie je, ju ticho vynechá (ako ukážka).
  */
 export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
+  const zdrojov = praceZdrojov(vstup.definicia, vstup.zdroje, vstup.miestnosti, vstup.vypocet)
   const k: Kontext = {
     vstup,
     veliciny: new Map(vstup.miestnosti.map((m) => [m.kod, velicinyMiestnosti(m, vstup.vypocet)])),
     poradie: new Map([...vstup.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m, i) => [m.kod, i])),
+    prace: zdrojov.prace,
   }
   const { definicia, konfig } = vstup
   const chyby: ChybaGenerovania[] = []
@@ -459,17 +603,35 @@ export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
     }
   }
 
+  chyby.push(...zdrojov.chyby)
+
   const aktivne = aktivneDlazdice(definicia, konfig)
+  // skupiny materiálu s existujúcou prácou – vlastný materiál skupiny sa generuje iba pri nich
+  const existujuce = new Set(
+    vsetky
+      .filter((x) => aktivne.has(x.dlazdica.id) && x.dlazdica.mnozstvo.druh === 'zPrace' && praceZPrace(x.dlazdica.mnozstvo, k.prace).length > 0)
+      .map((x) => x.dlazdica.id),
+  )
   const pripravene: Pripraveny[] = []
   const videne = new Set<string>()
   for (const x of vsetky) {
     if (!aktivne.has(x.dlazdica.id)) continue
+    const zdroj = x.dlazdica.mnozstvo
+    // skupina bez stavu zdroja (chyba `chybaZdroj`) a vlastný materiál skupiny bez práce nevyrobia nič
+    if (zdroj.druh === 'zPrace' && !k.prace.has(zdroj.modul)) continue
+    if (x.skupina !== undefined && !existujuce.has(x.skupina)) continue
+    let poradie = 0
     for (const vyskyt of (konfig.dlazdice[x.dlazdica.id] as KonfigModulu['dlazdice'][string]).vyskyty) {
       if (videne.has(vyskyt.id)) {
         chyby.push({ kod: 'duplicitnyVyskyt', dlazdica: x.dlazdica.id, vyskyt: vyskyt.id, sprava: `Výskyt „${vyskyt.id}“ je v module dvakrát.` })
         continue
       }
       videne.add(vyskyt.id)
+      // skupina má jeden výskyt (rozhranie viac nevytvorí) – ráta sa prvý
+      if (zdroj.druh === 'zPrace' && poradie++ > 0) {
+        chyby.push({ kod: 'duplicitnyVyskyt', dlazdica: x.dlazdica.id, vyskyt: vyskyt.id, sprava: `Skupina „${x.dlazdica.nazov}“ má viac výskytov – ráta sa iba prvý.` })
+        continue
+      }
       const p = priprav(k, x, vyskyt)
       if ('kod' in p) chyby.push(p)
       else pripravene.push(p)

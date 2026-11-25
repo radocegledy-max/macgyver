@@ -51,6 +51,7 @@ export const POPIS_UPOZORNENIA: Record<KodUpozornenia, string> = {
   sucetSplatok: 'súčet splátok',
   vazbaNeexistuje: 'chybná väzba na výmeru',
   chybaVymery: 'chyba výmery',
+  cenaPriklad: 'cena „príklad“',
 }
 
 const POPIS_ROZSAHU = { nizka: 'nákup pod obvyklým rozsahom', vysoka: 'nákup nad obvyklým rozsahom' } as const

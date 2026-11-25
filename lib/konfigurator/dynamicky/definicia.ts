@@ -14,17 +14,22 @@ import type {
   DefiniciaKonfiguratora,
   Dlazdica,
   Parameter,
+  PodmienkaPrace,
   PodmienkaStavu,
   PodmienkaVyskytu,
   PravidloRozsahu,
   Sablona,
+  Sucast,
   Uuid,
 } from '@/lib/kalkulacia/konfigurator/typy'
+import { d } from '@/lib/kalkulacia/desatinne'
 import {
   farbaSchema,
   idDefinicieSchema,
+  kladneMnozstvo,
   kodModuluSchema,
   mapaChyb,
+  podmienkaPraceSchema,
   podmienkaVyskytuSchema,
   uuidSchema,
   volbaCenySchema,
@@ -79,6 +84,7 @@ const zdrojMnozstvaSchema = z.discriminatedUnion('druh', [
     odhadPriVlastnom: z.literal('stvorec').nullable(),
   }),
   z.strictObject({ druh: z.literal('odvodene'), velicina: z.literal('obvod'), zDlazdice: id }),
+  z.strictObject({ druh: z.literal('zPrace'), modul: kodModuluSchema, dlazdica: id, ak: podmienkaPraceSchema.nullable() }),
 ])
 
 const pravidloRozsahuSchema = z.strictObject({
@@ -87,7 +93,7 @@ const pravidloRozsahuSchema = z.strictObject({
 })
 
 const vlastnaVolbaDefSchema = z.strictObject({
-  druh: z.enum(['nazovCena', 'rozmer', 'percento', 'vyska']),
+  druh: z.enum(['nazovCena', 'rozmer', 'percento', 'vyska', 'material']),
   text: neprazdny(60),
   znacky: z.array(znackaSchema).max(20),
 })
@@ -123,6 +129,7 @@ const parameterSchema = z.discriminatedUnion('typ', [
   z.strictObject({ ...zakladParametra, typ: z.literal('cislo'), jednotka: text(20), predvolene: cislo, popis: text(200) }),
   z.strictObject({ ...zakladParametra, typ: z.literal('text'), placeholder: text(200) }),
   z.strictObject({ ...zakladParametra, typ: z.literal('farba'), predvolena: farbaSchema }),
+  z.strictObject({ ...zakladParametra, typ: z.literal('rezerva'), volby: z.array(volbaPriplatkuSchema).max(10), predvolena: id.nullable() }),
 ])
 
 const cenaSchema = z.discriminatedUnion('druh', [
@@ -145,6 +152,7 @@ const sablonaSchema = z
       z.strictObject({ miestnosti: z.literal(true) }),
       z.strictObject({ rozmer: z.literal(true) }),
       z.strictObject({ text: text(200), ak: podmienkaVyskytuSchema }),
+      z.strictObject({ material: z.literal(true) }),
     ]),
   )
   .min(1, { error: 'Názov riadku musí mať aspoň jednu časť.' })
@@ -156,6 +164,40 @@ const pravidloSucastiSchema = z.discriminatedUnion('druh', [
   z.strictObject({ druh: z.literal('miestnosti'), velicina: velicinaSchema }),
   z.strictObject({ druh: z.literal('pocetMiestnosti'), koeficient: cislo }),
   z.strictObject({ druh: z.literal('pevne'), mnozstvo: cislo }),
+  z.strictObject({
+    druh: z.literal('spotreba'),
+    zaklad: z.discriminatedUnion('druh', [
+      z.strictObject({ druh: z.literal('mnozstvo') }),
+      z.strictObject({ druh: z.literal('dlzka') }),
+      z.strictObject({
+        druh: z.literal('miestnosti'),
+        velicina: z.enum(['podlaha', 'strop', 'obvod', 'steny', 'obvodBezDveri']),
+        vyber: z
+          .discriminatedUnion('druh', [
+            z.strictObject({ druh: z.literal('soZnackou'), znacky: z.array(znackaSchema).min(1).max(20) }),
+            z.strictObject({ druh: z.literal('bezZnaciek'), znacky: z.array(znackaSchema).min(1).max(20) }),
+          ])
+          .nullable(),
+      }),
+    ]),
+    spotreba: kladneMnozstvo('Spotreba na jednotku.'),
+    delit: z.boolean(),
+    jednotka: neprazdny(20),
+    variant: id.nullable(),
+    nasobky: z
+      .array(
+        z.discriminatedUnion('druh', [
+          z.strictObject({ druh: z.literal('cislo'), hodnota: cislo, popis: text(60) }),
+          z.strictObject({ druh: z.literal('volbaPrace'), parameter: id, hodnoty: z.record(id, cislo), inak: cislo.nullable(), jednotka: text(20) }),
+        ]),
+      )
+      .max(5),
+    navyse: cislo.nullable(),
+    zaVyskyt: z.boolean(),
+    rezerva: z.boolean(),
+    balenie: kladneMnozstvo('Veľkosť balenia.').nullable(),
+    odporucane: z.array(z.strictObject({ volba: id, ak: podmienkaPraceSchema, text: neprazdny(120) })).max(10),
+  }),
 ])
 
 const sucastSchema = z.strictObject({
@@ -168,6 +210,10 @@ const sucastSchema = z.strictObject({
   mnozstvo: pravidloSucastiSchema,
   zapnuta: z.boolean(),
   upravitelna: z.boolean(),
+  /** iba v skupine materiálu: riadok patrí iba k prácam, ktoré spĺňajú podmienku */
+  ak: podmienkaPraceSchema.nullable().optional(),
+  /** iba v skupine materiálu: značky riadku („hmota“) */
+  znacky: z.array(znackaSchema).max(10).optional(),
 })
 
 const odpocetSchema = z.strictObject({
@@ -224,9 +270,24 @@ export const definiciaSchema = z
   .strictObject({
     format: z.literal(1),
     modulKod: kodModuluSchema,
-    texty: z.strictObject({ vsetkyMiestnosti: neprazdny(60), vlastneMnozstvo: neprazdny(60), bezMiestnosti: neprazdny(60) }),
+    texty: z.strictObject({
+      vsetkyMiestnosti: neprazdny(60),
+      vlastneMnozstvo: neprazdny(60),
+      bezMiestnosti: neprazdny(60),
+      vlastnaPraca: neprazdny(60).optional(),
+    }),
     kroky: z.array(krokSchema).max(20),
-    rychleStarty: z.array(z.strictObject({ id, nazov: neprazdny(120), ikona, vyskyty: z.array(vyskytStartuSchema).max(100) })).max(20),
+    rychleStarty: z
+      .array(
+        z.strictObject({
+          id,
+          nazov: neprazdny(120),
+          ikona,
+          vyskyty: z.array(vyskytStartuSchema).max(100),
+          vsetkyZPrace: z.strictObject({ znacka: znackaSchema.nullable() }).optional(),
+        }),
+      )
+      .max(20),
   })
   .describe('Definícia dynamického konfigurátora.')
 
@@ -301,13 +362,36 @@ export function mozuSaPrekryvat(dl: Dlazdica, a: PodmienkaVyskytu | null, b: Pod
   return skus(0)
 }
 
+export type MoznostiOverenia = {
+  /**
+   * aktívne definície zdrojových konfigurátorov podľa kódu modulu (editor, server, seed): odkazy skupín materiálu na
+   * práce, ich parametre, voľby a súčasti a hĺbka 1 (zdroj sám nepočíta z iného); vynechané = bez týchto kontrol
+   */
+  zdroje?: Readonly<Record<string, DefiniciaKonfiguratora>>
+}
+
+/** Dlaždica definície podľa id (aj v detailoch). */
+function dlazdicaDefinicie(def: DefiniciaKonfiguratora, id: string): Dlazdica | undefined {
+  return dlazdiceSCestou(def).find((x) => x.dl.id === id)?.dl
+}
+
+/** Súčasť má v názve riadku názov materiálu (`{ material: true }`). */
+const maNazovMaterialu = (s: Sablona) => s.some((c) => typeof c === 'object' && 'material' in c)
+
 /**
  * Overí definíciu: zod schéma (slovenské hlášky) a krížové odkazy – jedinečné id, existujúce parametre, voľby,
  * členy a dlaždice v podmienkach, odpočtoch, odporúčaniach a rýchlych štartoch, parameter typu výška pri obklade
  * stien a číslo pri jednej stene, pásma vzostupne s posledným „nad“, odpočet bez prekrytia na tej istej dlaždici,
  * odvodené množstvo z dlaždice s miestnosťami, aspoň jeden krok.
+ *
+ * Skupiny materiálu (zdroj `zPrace`, docs/KONFIGURATOR-MATERIAL.md §2.4): bez opakovania, skupiny miestností,
+ * odpočtov, návrhu množstva a ceny hlavného riadku, zdroj iný modul; súčasti s pravidlom spotreba, pevne alebo hlavné;
+ * spotreba, `Sucast.ak`, značky súčasti, názov materiálu a parameter rezerva iba v skupine; variant spotreby je cenový
+ * parameter dlaždice a cena súčasti je položka alebo podľa toho istého parametra; bez balenia MJ súčasti = jednotka;
+ * rezerva v pravidle iba s parametrom rezerva (najviac jeden, percentá do 100); vlastná voľba „materiál“ iba pri
+ * variante; rýchly štart „ku všetkým prácam“ bez výskytov. So `zdroje` aj odkazy na práce zdroja (§2.4 bod 6).
  */
-export function overDefiniciu(vstup: unknown): VysledokOverenia {
+export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): VysledokOverenia {
   const v = definiciaSchema.safeParse(vstup, { error: (p) => (p.code === 'invalid_union' ? 'Neplatná podoba hodnoty.' : mapaChyb(p)) })
   if (!v.success) return { ok: false, chyby: v.error.issues.map((i) => ({ cesta: i.path.join('.'), sprava: i.message })) }
   const def = v.data
@@ -452,7 +536,113 @@ export function overDefiniciu(vstup: unknown): VysledokOverenia {
     })
   })
 
+  // --- skupiny materiálu (zdroj zPrace) ---------------------------------------------------------------------------
+  const overPrace = (zdroj: Dlazdica | undefined, p: PodmienkaPrace | null | undefined, cesta: string): void => {
+    if (!zdroj || p == null) return
+    if ('nie' in p) return overPrace(zdroj, p.nie, cesta)
+    if ('vsetky' in p || 'niektora' in p) {
+      for (const x of 'vsetky' in p ? p.vsetky : p.niektora) overPrace(zdroj, x, cesta)
+      return
+    }
+    if ('sucast' in p) {
+      if (!zdroj.sucasti.some((x) => x.id === p.sucast)) chyba(cesta, `Práca „${zdroj.nazov}“ nemá súčasť „${p.sucast}“.`)
+      return
+    }
+    overVyskytu(zdroj, p, cesta)
+  }
+
+  for (const { dl, cesta } of dlazdice) {
+    const skupina = dl.mnozstvo.druh === 'zPrace' ? dl.mnozstvo : null
+    const rezervy = dl.parametre.filter((p) => p.typ === 'rezerva')
+    dl.parametre.forEach((p, pi) => {
+      const c = `${cesta}.parametre.${pi}`
+      if (p.typ === 'rezerva') {
+        if (!skupina) chyba(c, 'Rezerva patrí iba do materiálu k práci.')
+        if (p.volby.some((o) => d(o.percento).gt(100))) chyba(c, 'Rezerva smie byť najviac 100 %.')
+      }
+      if (p.typ === 'cena' && p.vlastna?.druh === 'material') {
+        const variant = dl.sucasti.some((s) => s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === p.id)
+        if (!variant) chyba(`${c}.vlastna`, 'Vlastný materiál sa dá pridať iba pri variante materiálu.')
+      }
+    })
+    if (rezervy.length > 1) chyba(`${cesta}.parametre`, 'Materiál k práci smie mať najviac jednu rezervu.')
+    overSablonuMaterialu(dl.nazovRiadku, `${cesta}.nazovRiadku`, false)
+    dl.sucasti.forEach((s, si) => {
+      const c = `${cesta}.sucasti.${si}`
+      overSablonuMaterialu(s.nazovRiadku, `${c}.nazovRiadku`, skupina !== null)
+      if (!skupina) {
+        if (s.mnozstvo.druh === 'spotreba') chyba(`${c}.mnozstvo`, 'Spotreba z práce patrí iba do materiálu k práci.')
+        if (s.ak != null) chyba(`${c}.ak`, 'Podmienka nad prácou patrí iba do materiálu k práci.')
+        if (s.znacky !== undefined && s.znacky.length > 0) chyba(`${c}.znacky`, 'Značky riadku patria iba do materiálu k práci.')
+        return
+      }
+      if (s.mnozstvo.druh !== 'spotreba' && s.mnozstvo.druh !== 'pevne' && s.mnozstvo.druh !== 'hlavne') {
+        chyba(`${c}.mnozstvo`, 'Riadok materiálu sa ráta zo spotreby, pevne alebo ako množstvo práce.')
+      }
+      if (s.mnozstvo.druh === 'spotreba') overSpotrebu(dl, s, rezervy.length > 0, c)
+    })
+    if (!skupina) continue
+    if (dl.opakovanie !== null) chyba(`${cesta}.opakovanie`, 'Materiál k práci sa nepridáva viackrát.')
+    if (dl.skupinaMiestnosti !== null) chyba(`${cesta}.skupinaMiestnosti`, 'Materiál k práci nemá skupinu miestností.')
+    if (dl.odpocty.length > 0) chyba(`${cesta}.odpocty`, 'Materiál k práci nemá odpočty.')
+    if (dl.navrhMnozstva !== null) chyba(`${cesta}.navrhMnozstva`, 'Materiál k práci nemá návrh množstva.')
+    if (dl.cena.druh !== 'ziadna') chyba(`${cesta}.cena`, 'Materiál k práci nemá cenu hlavného riadku – ceny majú riadky materiálu.')
+    if (skupina.modul === def.modulKod) chyba(`${cesta}.mnozstvo`, 'Materiál k práci musí počítať z iného konfigurátora.')
+    if (!moznosti.zdroje) continue
+    const zdrojovaDef = moznosti.zdroje[skupina.modul]
+    if (!zdrojovaDef) {
+      chyba(`${cesta}.mnozstvo`, `Konfigurátor „${skupina.modul}“ nemá dlaždice – materiál nemá z čoho počítať.`)
+      continue
+    }
+    if (dlazdiceSCestou(zdrojovaDef).some((x) => x.dl.mnozstvo.druh === 'zPrace')) {
+      chyba(`${cesta}.mnozstvo`, `Konfigurátor „${skupina.modul}“ sám počíta z iného konfigurátora – materiál z neho počítať nemôže.`)
+    }
+    const zdroj = dlazdicaDefinicie(zdrojovaDef, skupina.dlazdica)
+    if (!zdroj) {
+      chyba(`${cesta}.mnozstvo`, `Konfigurátor „${skupina.modul}“ nemá prácu „${skupina.dlazdica}“.`)
+      continue
+    }
+    overPrace(zdroj, skupina.ak, `${cesta}.mnozstvo.ak`)
+    dl.sucasti.forEach((s, si) => {
+      const c = `${cesta}.sucasti.${si}`
+      overPrace(zdroj, s.ak, `${c}.ak`)
+      if (s.mnozstvo.druh !== 'spotreba') return
+      const m = s.mnozstvo
+      m.odporucane.forEach((o, oi) => overPrace(zdroj, o.ak, `${c}.mnozstvo.odporucane.${oi}.ak`))
+      if (m.zaklad.druh === 'dlzka' && zdroj.mnozstvo.druh !== 'rozmer') chyba(`${c}.mnozstvo`, `Práca „${zdroj.nazov}“ nemá dĺžku (dĺžka × výška).`)
+      if (m.zaklad.druh === 'miestnosti' && zdroj.mnozstvo.druh !== 'miestnosti') chyba(`${c}.mnozstvo`, `Práca „${zdroj.nazov}“ sa nepočíta z miestností.`)
+      m.nasobky.forEach((n, ni) => {
+        if (n.druh !== 'volbaPrace') return
+        const par = zdroj.parametre.find((x) => x.id === n.parameter)
+        if (!par || !('volby' in par)) return void chyba(`${c}.mnozstvo.nasobky.${ni}`, `Práca „${zdroj.nazov}“ nemá parameter s voľbami „${n.parameter}“.`)
+        for (const o of Object.keys(n.hodnoty)) if (!par.volby.some((x) => x.id === o)) chyba(`${c}.mnozstvo.nasobky.${ni}`, `Parameter „${par.nazov}“ nemá voľbu „${o}“.`)
+      })
+    })
+  }
+
+  function overSablonuMaterialu(sablona: Sablona, cesta: string, povolene: boolean): void {
+    if (!povolene && maNazovMaterialu(sablona)) chyba(cesta, 'Názov materiálu patrí iba do riadku materiálu k práci.')
+  }
+
+  function overSpotrebu(dl: Dlazdica, s: Sucast, maRezervu: boolean, c: string): void {
+    const m = s.mnozstvo as Extract<Sucast['mnozstvo'], { druh: 'spotreba' }>
+    if (m.balenie === null && s.mj !== m.jednotka) chyba(`${c}.mj`, `Bez balenia musí mať riadok jednotku „${m.jednotka}“.`)
+    if (m.rezerva && !maRezervu) chyba(`${c}.mnozstvo`, 'Riadok počíta s rezervou, ale materiál k práci rezervu nemá.')
+    if (m.variant !== null) {
+      const par = dl.parametre.find((x) => x.id === m.variant)
+      if (par?.typ !== 'cena') chyba(`${c}.mnozstvo`, `Variant „${m.variant}“ nie je cenový parameter dlaždice „${dl.nazov}“.`)
+      if (s.cena.druh === 'podlaParametra' && s.cena.parameter !== m.variant) chyba(`${c}.cena`, 'Cena riadku sa musí riadiť tým istým variantom ako spotreba.')
+      if (s.cena.druh === 'ziadna') chyba(`${c}.cena`, 'Riadok s variantom potrebuje položku cenníka alebo cenu podľa variantu.')
+      for (const o of m.odporucane) {
+        if (par?.typ === 'cena' && !par.volby.some((x) => x.id === o.volba)) chyba(`${c}.mnozstvo`, `Variant „${par.nazov}“ nemá voľbu „${o.volba}“.`)
+      }
+    } else if (m.odporucane.length > 0) {
+      chyba(`${c}.mnozstvo`, 'Odporúčanie potrebuje variant.')
+    }
+  }
+
   def.rychleStarty.forEach((r, ri) => {
+    if (r.vsetkyZPrace && r.vyskyty.length > 0) chyba(`rychleStarty.${ri}.vyskyty`, 'Rýchly štart „ku všetkým prácam“ nemá vlastné výskyty.')
     r.vyskyty.forEach((vs, vi) => {
       const c = `rychleStarty.${ri}.vyskyty.${vi}`
       const dl = podlaId.get(vs.dlazdica)

@@ -6,7 +6,9 @@
  * 3. uzamknutá verzia alebo staršia (nie posledná) verzia zákazky → `zamknute` (staršia je iba na prezretie),
  * 4. očakávané verzie dotknutých riadkov (nezhoda → `konflikt` s tým, kto a kedy riadok zmenil, a s aktuálnym stavom),
  * 5. `aplikujDavku` na stav z DB (neplatná → `neplatne` so slovenskou hláškou) a strážca dynamického konfigurátora
- *    (generované riadky presne podľa generátora, lib/konfigurator/dynamicky/overenie.ts),
+ *    (generované riadky presne podľa generátora, lib/konfigurator/dynamicky/overenie.ts); závislý modul (materiál),
+ *    ktorého voľby dávka nemenila a strážca ho odmietol pre zmenu zdroja, = `konflikt` modulu (súbeh dvoch ľudí alebo
+ *    zabudnutá cesta – klient prevezme stav servera), nie „neplatné“,
  * 6. zápis iba zmenených riadkov (`where verzia_riadku = načítaná`), AuditLog po poliach (stará → nová hodnota,
  *    zdroj, id dávky, id AI návrhu, Späť / Znova), záznam dávky; odpoveď = nové verzie dotknutých riadkov.
  *
@@ -26,7 +28,7 @@ import {
   type KlucEntity,
   type VysledokUlozenia,
 } from '@/lib/operacie'
-import { overGenerovaneRiadky, potrebneNaOverenie } from '@/lib/konfigurator/dynamicky/overenie'
+import { chybaStrazcu, potrebneNaOverenie } from '@/lib/konfigurator/dynamicky/overenie'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { aktivneDefinicieDb, nacitajDefinicie } from './definicie'
 import {
@@ -617,13 +619,16 @@ export async function ulozDavkuDb(databaza: Databaza, davka: Davka, ktoId: strin
       const aplikovane = aplikujDavku(stav.rozpocet, davka.operacie)
       if (!aplikovane.ok) return neplatne(aplikovane.chyba.sprava)
 
-      // strážca dynamického konfigurátora (§5.3): generované riadky presne podľa generátora, povolené prechody revízie
+      // strážca dynamického konfigurátora (§5.3): generované riadky presne podľa generátora, povolené prechody revízie;
+      // definície všetkých modulov s voľbami (aj zdroja závislého modulu – docs/KONFIGURATOR-MATERIAL.md §5.2)
       const potrebne = potrebneNaOverenie(stav.rozpocet, aplikovane.rozpocet)
       if (potrebne.kontrola) {
         const definicie = await nacitajDefinicie(tx, potrebne.definicie)
         const aktivne = await aktivneDefinicieDb(tx, potrebne.aktivneModuly)
-        const chybaStrazcu = overGenerovaneRiadky(stav.rozpocet, aplikovane.rozpocet, definicie, aktivne)
-        if (chybaStrazcu) return neplatne(chybaStrazcu)
+        const odmietnutie = chybaStrazcu(stav.rozpocet, aplikovane.rozpocet, definicie, aktivne)
+        // zmena zdroja bez zosúladeného závislého modulu (súbeh alebo zabudnutá cesta) = konflikt modulu (§5.3)
+        if (odmietnutie?.zavisla) return konflikt(tx, stav, klucModulu(odmietnutie.modul))
+        if (odmietnutie) return neplatne(odmietnutie.sprava)
       }
       const stareEntity = entity(stav.rozpocet)
       const noveEntity = entity(aplikovane.rozpocet)

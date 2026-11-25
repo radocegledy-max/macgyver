@@ -1,6 +1,7 @@
 /**
  * Dynamický konfigurátor – čisté funkcie enginu (docs/KONFIGURATOR-DYNAMICKY.md §3, §4): veličiny miestností,
- * podmienky, ceny, názvy, generátor riadkov, odhad a tvorba volieb. Typy sú v `typy.ts`.
+ * podmienky, ceny, názvy, generátor riadkov, odhad a tvorba volieb; materiál z prác zdroja (`praca.ts`,
+ * docs/KONFIGURATOR-MATERIAL.md §3). Typy sú v `typy.ts`.
  */
 export type * from './typy'
 
@@ -21,7 +22,7 @@ export {
 } from './podmienky'
 export type { HodnotyVyskytu, Volba, ZvolenaHodnota } from './podmienky'
 
-export { cenaVyskytu, katalogCeny, klucCenySucasti, maCenu, nakupZoSnimky, nakupZPredaja, pasmoPravidla, poliaCeny, r4, zdrojCeny } from './ceny'
+export { cenaVyskytu, katalogCeny, klucCenyRiadku, klucCenySucasti, maCenu, nakupZoSnimky, nakupZPredaja, pasmoPravidla, poliaCeny, r4, zdrojCeny } from './ceny'
 export type { PoliaCeny } from './ceny'
 
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
@@ -44,3 +45,25 @@ export type { MoznostiVyskytu } from './volby'
 
 export { modulZGenerovania, odhadVolieb } from './odhad'
 export type { OdhadVolieb } from './odhad'
+
+export {
+  BEZ_VARIANTU,
+  ceil6,
+  klucAko,
+  odporucaniaSkupiny,
+  odporucanyVariant,
+  parametreSpotreby,
+  percentoRezervy,
+  pracaExistuje,
+  praceSkupiny,
+  praceZdroja,
+  praceZdrojov,
+  praceZPrace,
+  platiPodmienkaPrace,
+  velicinyPodlaKodu,
+  vyhovujucePrace,
+  vypocetSpotreby,
+  zdrojeDefinicie,
+  zdrojeGenerovania,
+} from './praca'
+export type { KontextSpotreby, PraceZdrojov, ZdrojZPrace } from './praca'

@@ -113,6 +113,8 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora): stri
       const zdroj = def ? vsetkyDlazdice(def).find((x) => x.dlazdica.id === m.zDlazdice)?.dlazdica.nazov : undefined
       return `obvod miestností s dlaždicou ${zdroj ?? 'inou'}`
     }
+    case 'zPrace':
+      return `materiál k práci ${m.dlazdica} (${m.modul})`
   }
 }
 
@@ -193,5 +195,7 @@ export function textPravidla(p: PravidloSucasti, dl: Dlazdica): string {
       return `${fcislo(p.koeficient, 0, 3)} × počet miestností`
     case 'pevne':
       return `vždy ${fcislo(p.mnozstvo, 0, 3)}`
+    case 'spotreba':
+      return `${fcislo(p.spotreba, 0, 3)} ${p.jednotka}${p.balenie === null ? '' : ` · balenie ${fcislo(p.balenie, 0, 3)} ${p.jednotka}`}${p.rezerva ? ' · s rezervou' : ''}`
   }
 }

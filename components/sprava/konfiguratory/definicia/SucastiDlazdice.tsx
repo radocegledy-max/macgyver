@@ -27,6 +27,9 @@ function novePravidlo(druh: PravidloSucasti['druh'], dl: Dlazdica): PravidloSuca
       return { druh, koeficient: '1' }
     case 'pevne':
       return { druh, mnozstvo: '1' }
+    case 'spotreba':
+      // formulár spotreby doplní fáza B (Správa) – zatiaľ predvolené pravidlo
+      return { druh, zaklad: { druh: 'mnozstvo' }, spotreba: '1', delit: false, jednotka: dl.mj, variant: null, nasobky: [], navyse: null, zaVyskyt: false, rezerva: false, balenie: null, odporucane: [] }
   }
 }
 

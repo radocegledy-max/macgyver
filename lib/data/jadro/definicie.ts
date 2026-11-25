@@ -60,7 +60,8 @@ export async function aktivneDefinicieDb(tx: DbAleboTransakcia, kody?: readonly 
 
 /**
  * Aktuálne ceny položiek cenníka ako snímka pre voľby (`SnimkaCeny`): posledná platná cena k dátumu; „príklad“ = cena
- * zo seedu (zdroj `rucne` s popisom príkladu), kým Admin nezadá novú. Položka bez ceny má všetko null.
+ * zo seedu (zdroj `rucne` s popisom príkladu), kým Admin nezadá novú; názov položky (riadok materiálu). Položka bez
+ * ceny má ceny null.
  */
 export async function cenyKatalogovDb(
   tx: DbAleboTransakcia,
@@ -87,6 +88,8 @@ export async function cenyKatalogovDb(
       rabat: kanonickeN(c?.rabat ?? null),
       platnostOd: c?.platnostOd ?? null,
       priklad: c?.zdroj === 'rucne' && c.zdrojPopis === POPIS_PRIKLADU_CENY,
+      // názov do riadku materiálu (`{ material: true }`); snímka volieb si ho nechá iba tam (`snimkaVolieb`)
+      nazov: p.nazov,
     }
   }
   return { ceny: out, polozky: Object.fromEntries(polozky.map((p) => [p.id, { nazov: p.nazov, mj: p.mj, aktivna: p.aktivna }])) }

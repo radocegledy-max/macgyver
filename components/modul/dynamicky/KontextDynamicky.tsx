@@ -6,7 +6,8 @@ import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
 import type { KonfiguratorModulu as DataKonfiguratora } from '@/lib/data/konfigurator'
 import type { Modul, VysledokModulu } from '@/lib/kalkulacia'
-import { generujModul } from '@/lib/kalkulacia/konfigurator'
+import { generujModul, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator'
+import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
 import { idPodlaKluca, suhrny, type Suhrny, type ZakladPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
@@ -109,6 +110,9 @@ export function useDynamicky(): HodnotaDynamicka {
 
 const uuid = () => globalThis.crypto.randomUUID()
 
+/** Definícia bez skupín materiálu (01) nemá zdroje – stabilný prázdny objekt (generovanie sa nepočíta zbytočne). */
+const BEZ_ZDROJOV: VstupGenerovania['zdroje'] = {}
+
 /**
  * Stav obrazovky dynamického konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §6): voľby modulu z obchodu, generovanie
  * a sumy z enginu, `zmen` = `operacieKonfiguratora` → `vykonaj` (jedno kliknutie = jedna dávka = jedno Vrátiť zmenu),
@@ -126,12 +130,19 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const { definiciaId, cenyDefinicie } = data.konfigurator
   const ulozenyKonfig = modul.konfig
   const konfig = useMemo(() => konfigModulu({ konfig: ulozenyKonfig }, definiciaId), [ulozenyKonfig, definiciaId])
-  const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet }), [definicia, konfig, miestnosti, vypocet])
+  const definicie = useMemo<Definicie>(() => ({ ...ramu.definicie, [definiciaId]: definicia }), [ramu.definicie, definiciaId, definicia])
+  // materiál z prác (02): stav zdrojových konfigurátorov zo zákazky; 01 zdroje nemá (moduly sa vôbec nesledujú)
+  const zavisla = useMemo(() => zdrojeDefinicie(definicia).length > 0, [definicia])
+  const moduly = useRozpocet((s) => (zavisla ? s.rozpocet.moduly : null))
+  const zdroje = useMemo(() => (moduly === null ? BEZ_ZDROJOV : zdrojeGenerovania({ moduly }, definicie, definicia)), [moduly, definicie, definicia])
+  const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet, zdroje }), [definicia, konfig, miestnosti, vypocet, zdroje])
   const ids = useMemo(() => idPodlaKluca(modul.polozky), [modul.polozky])
   const sumy = useMemo(() => suhrny(definicia, gen, ids, vm), [definicia, gen, ids, vm])
-  const z = useMemo<ZakladPohladu>(() => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie }), [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie])
+  const z = useMemo<ZakladPohladu>(
+    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, zdroje }),
+    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje],
+  )
   const akcia = useMemo<KontextAkcie>(() => ({ definicia, miestnosti, vypocet, noveId: uuid }), [definicia, miestnosti, vypocet])
-  const definicie = useMemo<Definicie>(() => ({ ...ramu.definicie, [definiciaId]: definicia }), [ramu.definicie, definiciaId, definicia])
   const pisanieRef = useRef<string | null>(null)
   const pisanie = useCallback((znacka: string | null, predtym?: string) => {
     if (znacka !== null || predtym === undefined || pisanieRef.current === predtym) pisanieRef.current = znacka

@@ -21,6 +21,7 @@ import {
   poliaCeny,
   polozkaZRiadku,
   volbyParametra,
+  type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
 import type {
   CenaVyskytu,
@@ -51,6 +52,11 @@ export type ZakladPohladu = {
   prirazka: Cislo
   /** ceny položiek cenníka definície (`nacitajKonfiguratorModulu`); Čitateľ null */
   cenyDefinicie: Readonly<Record<Uuid, SnimkaCeny>> | null
+  /**
+   * stav zdrojových konfigurátorov (`zdrojeGenerovania`) – iba závislá definícia (materiál 02); vynechané = `{}`
+   * (skupiny materiálu sa v odhadoch nevyrobia)
+   */
+  zdroje?: VstupGenerovania['zdroje']
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -451,7 +457,7 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
     if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica) || jeSkryta(z.definicia, o.dlazdica)) continue
     const k = { definicia: z.definicia, miestnosti: z.miestnosti, vypocet: z.vypocet, noveId: idOdhadu() }
     const hypoteza = zapniDlazdicu(k, { ...z.konfig, ceny }, o.dlazdica).konfig
-    const odhad = odhadVolieb({ definicia: z.definicia, konfig: hypoteza, miestnosti: z.miestnosti, vypocet: z.vypocet, prirazka: z.prirazka })
+    const odhad = odhadVolieb({ definicia: z.definicia, konfig: hypoteza, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     out.push({ dlazdica: o.dlazdica, text: o.text, odhad: eur((odhad.dlazdice[o.dlazdica] ?? { zaokruhlene: '0' }).zaokruhlene) })
   }
   return out
@@ -464,7 +470,7 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   return z.definicia.rychleStarty.map((s) => {
     const konfig = konfigZRychlehoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu())
-    const o = odhadVolieb({ definicia: z.definicia, konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, prirazka: z.prirazka })
+    const o = odhadVolieb({ definicia: z.definicia, konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     return {
       id: s.id,
       nazov: s.nazov,

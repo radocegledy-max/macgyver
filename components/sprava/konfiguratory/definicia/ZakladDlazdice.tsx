@@ -45,6 +45,9 @@ function novyZdroj(druh: ZdrojMnozstva['druh'], dl: Dlazdica, def: DefiniciaKonf
       const zdroj = vsetkyDlazdice(def).find((m) => m.dlazdica.id !== dl.id && m.dlazdica.mnozstvo.druh === 'miestnosti')
       return { druh, velicina: 'obvod', zDlazdice: zdroj?.dlazdica.id ?? '' }
     }
+    case 'zPrace':
+      // výber práce zdroja doplní fáza B (Správa)
+      return { druh, modul: 'stavba-praca', dlazdica: dl.id, ak: null }
   }
 }
 

@@ -4,6 +4,7 @@
  */
 export { aplikujIsto, vytvorObchod } from './obchod'
 export type {
+  DoplnenieDavky,
   Hlaska,
   MoznostiObchodu,
   MoznostiVykonania,

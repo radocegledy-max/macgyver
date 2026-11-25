@@ -609,3 +609,58 @@ describe('snímka stavu, prihlásenie a lenivý výpočet', () => {
     expect((opat.moduly[1] as Modul).polozky[0]?.vazba).toBe('a')
   })
 })
+
+describe('doplnenie dávky (závislé konfigurátory, docs/KONFIGURATOR-MATERIAL.md §4.2)', () => {
+  /** hák: zmena zapnutia modulu m2 pripojí úpravu riadku p1 (ako zosúladenie závislého konfigurátora) */
+  function hak() {
+    const volania: Operacia[][] = []
+    const fn = (_r: Rozpocet, ops: readonly Operacia[]): Operacia[] => {
+      volania.push([...ops])
+      return ops.some((x) => x.typ === 'modul.uprav') ? [...ops, { typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { mnozstvo: '7' } }] : [...ops]
+    }
+    return { fn, volania }
+  }
+  const vypni: Operacia[] = [{ typ: 'modul.uprav', modul: 'm2', zmeny: { zapnuty: false } }]
+
+  it('pri modul.uprav doplní dávku: jeden krok Vrátiť, jedna dávka na server; Späť a Znova hák nevolajú', async () => {
+    const server = simulovanyServer(M)
+    const h = hak()
+    const o = obchod(M, server.ulozit, { doplnDavku: h.fn })
+    ok(o.vykonaj(vypni))
+    expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('7')
+    expect(o.stav().rozpocet.moduly.find((m) => m.kod === 'm2')?.zapnuty).toBe(false)
+    expect(o.stav().historia).toEqual({ spat: 1, znova: 0 })
+    await dobehni()
+    expect(server.prijate.map((d) => d.operacie.map((x) => x.typ))).toEqual([['modul.uprav', 'polozka.uprav']])
+    ok(o.spat())
+    expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('2')
+    expect(o.stav().rozpocet.moduly.find((m) => m.kod === 'm2')?.zapnuty).toBe(true)
+    ok(o.znova())
+    expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('7')
+    expect(h.volania).toHaveLength(1)
+    // iná zmena prejde hákom bez doplnenia
+    ok(o.vykonaj(mnozstvo(o, 'p2', '3')))
+    expect(h.volania).toHaveLength(2)
+    await dobehni()
+    expect(server.prijate.at(-1)?.operacie).toEqual(mnozstvo(o, 'p2', '3'))
+  })
+
+  it('prijatie návrhu (navrhId) nesie presne operácie návrhu; hák sa dá vypnúť a zapnúť', async () => {
+    const server = simulovanyServer(M)
+    const h = hak()
+    const o = obchod(M, server.ulozit)
+    o.nastavDoplnenieDavky(h.fn)
+    ok(o.pridajNavrh({ id: 'n1', zdroj: 'ai', nazov: 'Vypnúť', operacie: vypni }))
+    ok(o.prijmiNavrh('n1'))
+    expect(h.volania).toHaveLength(0)
+    expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('2')
+    await dobehni()
+    expect(server.prijate[0]).toMatchObject({ navrhId: 'n1', operacie: vypni })
+    o.nastavDoplnenieDavky(null)
+    ok(o.vykonaj([{ typ: 'modul.uprav', modul: 'm2', zmeny: { zapnuty: true } }]))
+    expect([h.volania.length, pol(o.stav().rozpocet, 'p1')?.mnozstvo]).toEqual([0, '2'])
+    o.nastavDoplnenieDavky(h.fn)
+    ok(o.vykonaj(vypni))
+    expect([h.volania.length, pol(o.stav().rozpocet, 'p1')?.mnozstvo]).toEqual([1, '7'])
+  })
+})

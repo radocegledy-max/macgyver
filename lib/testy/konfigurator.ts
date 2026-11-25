@@ -129,7 +129,7 @@ export function idVyskytov(predpona = 'v'): () => string {
 
 /** Vstup generátora s miestnosťami ukážky a predvolenými konštantami. */
 export function vstup01(konfig: KonfigModulu, miestnosti: Miestnost[] = miestnostiVzoru()) {
-  return { definicia: definicia01(), konfig, miestnosti, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI } }
+  return { definicia: definicia01(), konfig, miestnosti, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, zdroje: {} }
 }
 
 /** Rozpočet s modulom stavba-praca bez položiek a 7 miestnosťami ukážky (bez sekcií). */

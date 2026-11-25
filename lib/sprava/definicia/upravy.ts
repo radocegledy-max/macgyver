@@ -238,6 +238,8 @@ export function novaVolba(p: ParameterSVolbami, nazov: string): ParameterSVolbam
       return { ...z, vyska: null } satisfies VolbaVysky
     case 'info':
       return z satisfies VolbaInfo
+    case 'rezerva':
+      return { ...z, percento: '0' } satisfies VolbaPriplatku
   }
 }
 
@@ -267,6 +269,8 @@ export function novyParameter(dl: Dlazdica, typ: TypParametra, nazov: string): P
       return { ...z, typ, placeholder: '' }
     case 'farba':
       return { ...z, typ, predvolena: '#8DB580' }
+    case 'rezerva':
+      return { ...z, typ, volby: [{ ...zakladVolby('r0', '0 %'), neutralna: true, percento: '0' }], predvolena: 'r0' }
   }
 }
 

@@ -46,9 +46,12 @@ export type NovaPolozkaCennika = {
   prikladPredaj: Cislo
 }
 
-/** Nákup / MJ príkladu z ukážky: predaj pri prirážke 20 % prepočítaný na nákup a zaokrúhlený na centy (§8.3). */
-export function nakupPrikladu(predaj: Cislo): Cislo {
-  return cislo(d(predaj).div('1.2').toDecimalPlaces(2, D.ROUND_HALF_UP))
+/**
+ * Nákup / MJ príkladu z ukážky: predaj pri prirážke modulu (01: 20 %, 02: predvolená prirážka konfigurátora)
+ * prepočítaný na nákup a zaokrúhlený na centy (§8.3; docs/KONFIGURATOR-MATERIAL.md §8.1 bod 5).
+ */
+export function nakupPrikladu(predaj: Cislo, prirazka: Cislo = '0.2'): Cislo {
+  return cislo(d(predaj).div(d(prirazka).plus(1)).toDecimalPlaces(2, D.ROUND_HALF_UP))
 }
 
 /** 16 nových položiek cenníka pre voľby z ukážky (§8.3, rozhodnutie 2). */

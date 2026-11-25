@@ -1,11 +1,12 @@
 /**
  * Kontroly modulu (ANALYZA R30): bez ceny, bez množstva, mimo súčtu, prirážka riadku alebo modulu pod minimom,
  * súčet splátok ≠ 100 % (iba v module s aspoň jednou započítanou položkou), väzba na neexistujúcu výmeru, chyba výrazu
- * výmery.
+ * výmery, ceny „príklad“ v generovaných riadkoch dynamického konfigurátora (docs/KONFIGURATOR-MATERIAL.md §8.5 –
+ * jedno varovanie za modul so skokom na prvý taký riadok, neblokuje).
  * Text v číselnom poli hlási importér (v dátach enginu text v číselnom poli byť nemôže).
  */
 import { d } from './desatinne'
-import { pct } from './format'
+import { pct, plural } from './format'
 import type { Cislo, Modul, Upozornenie, VysledokPolozky, VysledokSplatok } from './typy'
 
 /**
@@ -69,5 +70,18 @@ export function skontrolujModul({ modul, polozky, splatky, minimalnaPrirazka }: 
   // súčet splátok sa hlási iba v module, ktorý má čo fakturovať – aspoň jednu započítanú položku (prázdny modul novej
   // zákazky so splátkami 0 % nemá kričať „1 upozornenie“)
   if (splatky.chyba && modul.polozky.some((p) => p.zapocitana)) out.push({ kod: 'sucetSplatok', zavaznost: 'chyba', sprava: splatky.chyba })
+  // cena „príklad“ zo snímky konfigurátora (riadok bez prepisu ceny) – pripomienka pred odoslaním ponuky
+  const ceny = modul.konfig?.ceny
+  if (ceny) {
+    const priklady = modul.polozky.filter(
+      (p) => p.konfigKluc !== null && p.katalogPolozkaId !== null && p.rezim !== 'fixed' && ceny[p.katalogPolozkaId]?.priklad === true && (polozky[p.id] as VysledokPolozky).vSucte,
+    )
+    const prva = priklady[0]
+    if (prva) {
+      const n = priklady.length
+      const sprava = `${plural(n, 'položka má', 'položky majú', 'položiek má')} cenu „príklad“ – ${n === 1 ? 'overte ju' : 'overte ich'}.`
+      out.push({ kod: 'cenaPriklad', zavaznost: 'varovanie', sprava, polozkaId: prva.id })
+    }
+  }
   return out
 }

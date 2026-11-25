@@ -7,7 +7,8 @@
  */
 import { z } from '@/lib/zod'
 
-import type { PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import type { PodmienkaPrace, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import { d } from '@/lib/kalkulacia/desatinne'
 
 import { schemaCisla } from './cisla'
 
@@ -55,6 +56,9 @@ function text(max: number, popis: string) {
 }
 
 const mnozstvo = (popis: string) => schemaCisla('mnozstvo', popis)
+/** kladné množstvo (spotreba, veľkosť balenia – delí sa ním) */
+export const kladneMnozstvo = (popis: string) =>
+  schemaCisla('mnozstvo', popis).refine((x) => !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(x) || d(x).gt(0), { error: 'Číslo musí byť väčšie ako 0.' })
 /** aspoň jeden znak okrem medzier */
 export const neprazdny = (x: string) => /\S/.test(x)
 const cena = (popis: string) => schemaCisla('cena', popis)
@@ -110,6 +114,19 @@ export const podmienkaVyskytuSchema: z.ZodType<PodmienkaVyskytu> = z.lazy(() =>
   ]),
 )
 
+/** Podmienka nad výskytom práce zdroja (skupina materiálu): parametre práce alebo zapnutá súčasť práce. */
+export const podmienkaPraceSchema: z.ZodType<PodmienkaPrace> = z.lazy(() =>
+  z.union([
+    z.strictObject({ parameter: idDefinicieSchema, je: z.array(idDefinicieSchema).min(1).max(50) }),
+    z.strictObject({ parameter: idDefinicieSchema, znacka: znackaSchema }),
+    z.strictObject({ parameter: idDefinicieSchema, zapnuty: z.boolean() }),
+    z.strictObject({ sucast: idDefinicieSchema, zapnuta: z.boolean() }),
+    z.strictObject({ nie: podmienkaPraceSchema }),
+    z.strictObject({ vsetky: z.array(podmienkaPraceSchema).min(1).max(20) }),
+    z.strictObject({ niektora: z.array(podmienkaPraceSchema).min(1).max(20) }),
+  ]),
+)
+
 export const poliaVolby = {
   id: idDefinicieSchema,
   nazov: text(120, 'Názov voľby (čip).').refine(neprazdny, { error: 'Názov voľby nesmie byť prázdny.' }),
@@ -123,6 +140,10 @@ export const volbaCenySchema = z.strictObject({
   ...poliaVolby,
   katalog: uuidSchema.nullable(),
   rozmer: z.strictObject({ a: mnozstvo('Rozmer a v cm.'), b: mnozstvo('Rozmer b v cm.') }).nullable(),
+  /** variant materiálu: spotreba na jednotku základu (prepíše pravidlo spotreby) */
+  spotreba: kladneMnozstvo('Spotreba variantu materiálu.').optional(),
+  /** variant materiálu: veľkosť balenia */
+  balenie: kladneMnozstvo('Veľkosť balenia variantu materiálu.').optional(),
 })
 export const volbaPriplatkuSchema = z.strictObject({ ...poliaVolby, percento: schemaCisla('mnozstvo', 'Príplatok v %.') })
 export const volbaVyskySchema = z.strictObject({ ...poliaVolby, vyska: mnozstvo('Výška v m; null = po strop.').nullable() })
@@ -143,7 +164,20 @@ export const vyskytSchema = z.strictObject({
   vlastne: mnozstvo('Vlastné množstvo výskytu.').nullable(),
   kusy: mnozstvo('Počet kusov.').nullable(),
   rozmer: z.strictObject({ dlzka: mnozstvo('Dĺžka v m.'), vyska: mnozstvo('Výška v m.') }).nullable(),
-  sucasti: z.record(idDefinicieSchema, z.strictObject({ zapnuta: z.boolean().optional(), mnozstvo: mnozstvo('Množstvo súčasti.').optional() })),
+  sucasti: z.record(
+    idDefinicieSchema,
+    z.strictObject({
+      zapnuta: z.boolean().optional(),
+      mnozstvo: mnozstvo('Množstvo súčasti.').optional(),
+      /** „Ako sa to ráta“: kľúč = id voľby variantu, „-“ = súčasť bez variantu */
+      ako: z
+        .record(
+          z.union([idDefinicieSchema, z.literal('-')]),
+          z.strictObject({ spotreba: kladneMnozstvo('Spotreba.').optional(), balenie: kladneMnozstvo('Veľkosť balenia.').optional() }),
+        )
+        .optional(),
+    }),
+  ),
 })
 
 const stavDlazdiceSchema = z.strictObject({
@@ -164,6 +198,8 @@ export const vlastnaDlazdicaSchema = z.strictObject({
   mj: text(20, 'Merná jednotka.'),
   katalog: uuidSchema.nullable(),
   mnozstvo: zdrojVlastnejPraceSchema,
+  /** „+ Vlastný materiál“ vnútri skupiny materiálu (id dlaždice skupiny) */
+  skupina: idDefinicieSchema.optional(),
 })
 
 export const snimkaCenySchema = z.strictObject({
@@ -172,6 +208,8 @@ export const snimkaCenySchema = z.strictObject({
   rabat: schemaCisla('rabat', 'Rabat ako podiel 0 – 1.').nullable(),
   platnostOd: z.string().regex(RE_DATUM, { error: 'Dátum musí byť v tvare RRRR-MM-DD.' }).nullable(),
   priklad: z.boolean(),
+  /** názov položky cenníka z času výberu (iba položky, ktorých názov ide do riadku materiálu) */
+  nazov: z.string().max(500, { error: 'Názov smie mať najviac 500 znakov.' }).optional(),
 })
 
 export const prepisCenySchema = z.strictObject({

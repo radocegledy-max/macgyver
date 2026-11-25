@@ -24,6 +24,8 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy): string {
       const cena = v.predajMj !== null ? ` s cenou ${eur(v.predajMj)} za jednotku` : ''
       return `Práca „${v.nazov}“${cena} pribudne v Správe ako dlaždica kroku – ďalšie zákazky ju ponúknu.`
     }
+    case 'spotreba':
+      return 'Spotreba a balenie sa uložia do Správy – ďalšie zákazky ich dostanú.'
   }
 }
 

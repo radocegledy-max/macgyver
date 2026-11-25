@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } 
 import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { rovnakeMinimum, type MinimalnaPrirazka } from '@/lib/kalkulacia'
 import type { KonfiguratoryZakazky } from '@/lib/konfigurator/ciel'
+import { ChybaZosuladenia, doplnZavisle } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { polozkyModulovVPalete, type PolozkaModuluVPalete } from '@/lib/konfigurator/modul'
 import { dlazdiceVPalete, type PolozkaPalety } from '@/lib/paleta'
 import { plytkoRovnake, vytvorObchod, type PociatocnyStav } from '@/lib/store'
@@ -30,7 +31,10 @@ import { cisloNaDveMiesta } from '@/lib/moduly'
  *   pod minimom“); keď ju admin zmení, vznikne nový obchod s novou hodnotou (ako pri inej verzii) – porovnáva sa
  *   hodnota, nie objekt (každé obnovenie stránky pošle nový objekt);
  * - platiteľ DPH firmy zákazky (kolo k10; rozpracovaná verzia zo živej firmy, odoslaná zo snímky) ide do enginu
- *   obchodu; zmena (iná firma zákazky, prepínač v Správe) prepočíta súčty v tom istom obchode – história Vrátiť ostane.
+ *   obchodu; zmena (iná firma zákazky, prepínač v Správe) prepočíta súčty v tom istom obchode – história Vrátiť ostane;
+ * - doplnenie dávok (`nastavDoplnenieDavky`): zmena zapnutia alebo volieb zdrojového konfigurátora z ľubovoľnej
+ *   obrazovky (krok 1, Ponuka, pravidlá agenta) pripojí zosúladenie závislých konfigurátorov s definíciami rámu
+ *   (`doplnZavisle`, docs/KONFIGURATOR-MATERIAL.md §4.2); keď sa zosúladiť nedá, dávka ide bez neho (strážca → konflikt).
  */
 export function ObchodRozpoctu({
   pociatocny,
@@ -84,6 +88,19 @@ function Obchod({
   }
   // iná firma zákazky alebo jej nastavenie DPH – prepočet v tom istom obchode (rovnaká hodnota nič nezmení)
   useEffect(() => obchod.nastavPlatitelaDph(platitelDph), [obchod, platitelDph])
+  // závislé konfigurátory (materiál z prác) sa zosúladia v tej istej dávke ako zmena ich zdroja
+  const { definicie } = useKonfiguratoryZakazky()
+  useEffect(() => {
+    obchod.nastavDoplnenieDavky((r, ops) => {
+      try {
+        return doplnZavisle(r, definicie, ops, () => globalThis.crypto.randomUUID())
+      } catch (e) {
+        if (e instanceof ChybaZosuladenia) return [...ops]
+        throw e
+      }
+    })
+    return () => obchod.nastavDoplnenieDavky(null)
+  }, [obchod, definicie])
   const posledny = useRef(pociatocny)
 
   useEffect(() => {

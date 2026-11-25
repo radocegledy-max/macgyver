@@ -14,6 +14,7 @@
  */
 import type { Modul, Polozka, Rozpocet } from '@/lib/kalkulacia'
 import { generujModul, POLIA_GENEROVANE, polozkaZRiadku } from '@/lib/kalkulacia/konfigurator'
+import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { rovnake } from '@/lib/operacie'
 import type { Definicie } from './zosuladenie'
@@ -22,6 +23,12 @@ export const CHYBA_GENEROVANEHO = 'Riadok vzniká z voľby konfigurátora – zm
 
 /** Aktívna revízia definície podľa kódu modulu (`nastavenie_modulu.definicia_id`); null = bez definície. */
 export type AktivneDefinicie = Readonly<Record<string, Uuid | null>>
+
+/**
+ * Odmietnutie strážcu: hláška, modul a či ide o závislý modul (materiál), ktorého voľby dávka nemenila – zmenil sa
+ * iba jeho zdroj (`ulozDavkuDb` vtedy vráti konflikt modulu, nie „neplatné“: súbeh alebo zabudnutá cesta).
+ */
+export type ChybaStrazcu = { sprava: string; modul: string; zavisla: boolean }
 
 const generovane = (m: Modul) => m.polozky.filter((p) => p.konfigKluc !== null)
 
@@ -35,53 +42,90 @@ function inyObsah(a: readonly Polozka[], b: readonly Polozka[]): boolean {
   })
 }
 
-type Kontrola = { modul: Modul; stary: Modul | undefined; prechod: boolean }
-
-function naKontrolu(stary: Rozpocet, novy: Rozpocet): Kontrola[] {
-  const miestnosti = stary.miestnosti !== novy.miestnosti || !rovnake(stary.vypocetMiestnosti, novy.vypocetMiestnosti)
-  const out: Kontrola[] = []
-  for (const m of novy.moduly) {
-    const s = stary.moduly.find((x) => x.kod === m.kod)
-    if (s === m && !(miestnosti && m.konfig)) continue
-    const prechod = !rovnake(s?.konfig ?? null, m.konfig)
-    const riadky = inyObsah(s ? generovane(s) : [], generovane(m))
-    if (prechod || riadky || (miestnosti && m.konfig !== null)) out.push({ modul: m, stary: s, prechod })
+/** Kódy modulov, ktorým dávka zmenila voľby alebo zapnutie (môžu byť zdrojom iného modulu). */
+function zmeneneZdroje(stary: Rozpocet, novy: Rozpocet): Set<string> {
+  const out = new Set<string>()
+  for (const kod of new Set([...stary.moduly, ...novy.moduly].map((m) => m.kod))) {
+    const s = stary.moduly.find((x) => x.kod === kod)
+    const m = novy.moduly.find((x) => x.kod === kod)
+    if (s === m) continue
+    if (s?.zapnuty !== m?.zapnuty || !rovnake(s?.konfig ?? null, m?.konfig ?? null)) out.add(kod)
   }
   return out
 }
 
 /**
- * Čo musí server pred overením načítať: revízie definícií a aktívne revízie modulov (pri prvom kliku); `kontrola` =
- * dávka sa dotkla volieb, miestností pri moduloch s voľbami alebo generovaných riadkov (inak strážcu netreba volať).
+ * Modul s voľbami závisí od niektorého zo zmenených zdrojov: s definíciami presne (`zdrojeDefinicie`), bez nich
+ * (čo načítať) každý iný modul s voľbami je kandidát. Revízia, ktorá nie je v `definicie`, nie je závislá.
  */
-export function potrebneNaOverenie(stary: Rozpocet, novy: Rozpocet): { kontrola: boolean; definicie: Uuid[]; aktivneModuly: string[] } {
-  const definicie = new Set<Uuid>()
-  const aktivneModuly: string[] = []
-  const moduly = naKontrolu(stary, novy)
-  for (const k of moduly) {
-    if (k.modul.konfig) definicie.add(k.modul.konfig.definiciaId)
-    if (k.prechod && !k.stary?.konfig && k.modul.konfig) aktivneModuly.push(k.modul.kod)
-  }
-  return { kontrola: moduly.length > 0, definicie: [...definicie].sort(), aktivneModuly }
+function zavisiOd(m: Modul, zmenene: ReadonlySet<string>, definicie: Definicie | null): boolean {
+  if (m.konfig === null || [...zmenene].every((kod) => kod === m.kod)) return false
+  if (definicie === null) return true
+  const def = definicie[m.konfig.definiciaId]
+  return def !== undefined && zdrojeDefinicie(def).some((kod) => kod !== m.kod && zmenene.has(kod))
 }
 
-/** Overí dávku (stav pred a po `aplikujDavku`); null = v poriadku, inak hláška pre používateľa. */
-export function overGenerovaneRiadky(stary: Rozpocet, novy: Rozpocet, definicie: Definicie, aktivne: AktivneDefinicie): string | null {
-  for (const { modul: m, stary: s } of naKontrolu(stary, novy)) {
+type Kontrola = { modul: Modul; stary: Modul | undefined; prechod: boolean; zavisla: boolean }
+
+function naKontrolu(stary: Rozpocet, novy: Rozpocet, definicie: Definicie | null): Kontrola[] {
+  const miestnosti = stary.miestnosti !== novy.miestnosti || !rovnake(stary.vypocetMiestnosti, novy.vypocetMiestnosti)
+  const zmenene = zmeneneZdroje(stary, novy)
+  const out: Kontrola[] = []
+  for (const m of novy.moduly) {
+    const s = stary.moduly.find((x) => x.kod === m.kod)
+    // závislý modul (materiál 02): zdroj zmenil voľby alebo zapnutie – riadky musia sedieť aj s novými prácami
+    const zavisla = zmenene.size > 0 && zavisiOd(m, zmenene, definicie)
+    if (s === m && !(miestnosti && m.konfig) && !zavisla) continue
+    const prechod = !rovnake(s?.konfig ?? null, m.konfig)
+    const riadky = inyObsah(s ? generovane(s) : [], generovane(m))
+    if (prechod || riadky || (miestnosti && m.konfig !== null) || zavisla) out.push({ modul: m, stary: s, prechod, zavisla })
+  }
+  return out
+}
+
+/**
+ * Čo musí server pred overením načítať: revízie definícií všetkých modulov s voľbami v novom stave (aj zdrojov
+ * závislých modulov – dnes najviac dve) a aktívne revízie modulov (pri prvom kliku); `kontrola` = dávka sa dotkla
+ * volieb, miestností pri moduloch s voľbami, generovaných riadkov alebo volieb / zapnutia modulu, od ktorého môže
+ * závisieť iný modul s voľbami (inak strážcu netreba volať).
+ */
+export function potrebneNaOverenie(stary: Rozpocet, novy: Rozpocet): { kontrola: boolean; definicie: Uuid[]; aktivneModuly: string[] } {
+  const moduly = naKontrolu(stary, novy, null)
+  if (moduly.length === 0) return { kontrola: false, definicie: [], aktivneModuly: [] }
+  const definicie = new Set<Uuid>()
+  for (const m of novy.moduly) if (m.konfig) definicie.add(m.konfig.definiciaId)
+  const aktivneModuly = moduly.filter((k) => k.prechod && !k.stary?.konfig && k.modul.konfig).map((k) => k.modul.kod)
+  return { kontrola: true, definicie: [...definicie].sort(), aktivneModuly }
+}
+
+/**
+ * Overí dávku (stav pred a po `aplikujDavku`); null = v poriadku, inak odmietnutie s modulom. Závislý modul sa
+ * generuje so stavom zdrojov z nového stavu (`zdrojeGenerovania`); chýbajúca revízia zdroja = odmietnutie.
+ */
+export function chybaStrazcu(stary: Rozpocet, novy: Rozpocet, definicie: Definicie, aktivne: AktivneDefinicie): ChybaStrazcu | null {
+  for (const { modul: m, stary: s, zavisla } of naKontrolu(stary, novy, definicie)) {
+    const chyba = (sprava: string): ChybaStrazcu => ({ sprava, modul: m.kod, zavisla: zavisla && rovnake(s?.konfig ?? null, m.konfig) })
     const predtym = s?.konfig?.definiciaId ?? null
     const teraz = m.konfig?.definiciaId ?? null
     if (teraz === null) {
-      if (generovane(m).length > 0) return CHYBA_GENEROVANEHO
+      if (generovane(m).length > 0) return chyba(CHYBA_GENEROVANEHO)
       continue
     }
-    if (predtym === null && aktivne[m.kod] !== teraz) return 'Konfigurátor má novšiu podobu – načítajte stránku znova.'
-    if (predtym !== null && predtym !== teraz) return 'Zákazka ostáva na svojej podobe konfigurátora – revíziu nemožno zmeniť.'
+    if (predtym === null && aktivne[m.kod] !== teraz) return chyba('Konfigurátor má novšiu podobu – načítajte stránku znova.')
+    if (predtym !== null && predtym !== teraz) return chyba('Zákazka ostáva na svojej podobe konfigurátora – revíziu nemožno zmeniť.')
     const definicia = definicie[teraz]
-    if (!definicia || definicia.modulKod !== m.kod) return 'Definícia konfigurátora pre tento modul neexistuje.'
-    const ocakavane = generujModul({ definicia, konfig: m.konfig as NonNullable<Modul['konfig']>, miestnosti: novy.miestnosti, vypocet: novy.vypocetMiestnosti })
+    if (!definicia || definicia.modulKod !== m.kod) return chyba('Definícia konfigurátora pre tento modul neexistuje.')
+    const zdroje = zdrojeGenerovania(novy, definicie, definicia)
+    const ocakavane = generujModul({ definicia, konfig: m.konfig as NonNullable<Modul['konfig']>, miestnosti: novy.miestnosti, vypocet: novy.vypocetMiestnosti, zdroje })
+    if (ocakavane.chyby.some((c) => c.kod === 'chybaZdroj')) return chyba('Konfigurátor, z ktorého sa materiál ráta, nie je načítaný – načítajte stránku znova.')
     const skutocne = generovane(m)
     const ciel = ocakavane.riadky.map((g) => polozkaZRiadku(g, { id: g.konfigKluc, sekciaId: '', poradie: 0 }))
-    if (inyObsah(ciel, skutocne)) return CHYBA_GENEROVANEHO
+    if (inyObsah(ciel, skutocne)) return chyba(CHYBA_GENEROVANEHO)
   }
   return null
+}
+
+/** Overí dávku (stav pred a po `aplikujDavku`); null = v poriadku, inak hláška pre používateľa (`chybaStrazcu`). */
+export function overGenerovaneRiadky(stary: Rozpocet, novy: Rozpocet, definicie: Definicie, aktivne: AktivneDefinicie): string | null {
+  return chybaStrazcu(stary, novy, definicie, aktivne)?.sprava ?? null
 }
