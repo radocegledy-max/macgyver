@@ -316,10 +316,12 @@ akoby ich naklikal; jedno „Vrátiť“ vráti celý návrh; značka AI.
   (miestnosti), `nastavKusy`, `nastavRozmer`, `nastavVlastneMnozstvo`, `prepniSucast`. Výsledok ide do
   `operacieKonfiguratora` so snímkou cien cenníka definície (`podkladyPracDb` načíta ceny ako obrazovka), takže návrh
   prejde strážcom generovaných riadkov pri uložení; vypnutý konfigurátor návrh zapne (`modul.uprav`). Peniaze ani
-  množstvá nástroj nepočíta – rozdiel návrhu počíta engine, modelu sa vráti, čo pribudlo (slovami, množstvo z generátora).
+  množstvá nástroj nepočíta – rozdiel návrhu počíta engine, modelu sa vráti, čo pribudlo (slovami, množstvo z generátora
+  nad uloženými voľbami so snímkou cien – bez nej by každá nová práca vyšla modelu ako „bez ceny“).
 - **Iba pridáva:** existujúce výskyty nemení; dlaždica s jedným výskytom, ktorá už je, aj vypnutá dlaždica, ktorá si
   pamätá voľby (zapnutím by sa vrátili), je chyba pre model s vetou „zmenu treba spraviť v konfigurátore“; miestnosť,
-  ktorú už má iná podlaha (skupina miestností), sa nepresúva – povie sa to (`vynechane`).
+  ktorú už má iná podlaha (skupina miestností), sa nepresúva – povie sa to (`vynechane`); ak ju majú všetky zadané
+  miestnosti, práca sa nenavrhne prázdna (chyba pre model).
 - **Nič nehádať:** neznáma dlaždica, parameter, voľba, miestnosť či súčasť je `ChybaPrace` → chyba nástroja s tým, čo je
   na výber („Na výber: f30x30 (30 × 30), …“); parameter, ktorý by sa pri ostatných voľbách neuplatnil, tiež. Voľby,
   ktoré príkaz nepovedal, ostanú ako po kliku a nástroj ich vráti (`ponechanePredvolene`) – veta ich povie. Vlastné
@@ -336,10 +338,13 @@ akoby ich naklikal; jedno „Vrátiť“ vráti celý návrh; značka AI.
   do správy (mení sa s každou zmenou). Spolu s automatickým bodom rozhovoru najviac 4 body cache.
 - **Prompt:** `POKYNY.prace` (do správy, nie do systému): práca z definície má prednosť, položka z cenníka iba keď
   žiadna dlaždica nesedí; nevymýšľať voľby ani miestnosti; novú miestnosť iba s rozmermi; nepovedané voľby nenastavovať
-  a povedať ich; existujúce práce nemeniť; id a kódy do textu nepísať. Systémový prompt sa nezmenil.
+  a povedať ich; existujúce práce nemeniť; id a kódy do textu nepísať. Systémový prompt sa nezmenil. Spoločný pokyn
+  textu pre rozpočtára (`TEXT_PRE_ROZPOCTARA`, tiež v správe) od k11 žiada obyčajný text bez formátovania – so
+  skutočným API model pri dlhšej odpovedi písal „**Dlažba:**“ a odrážky.
 - **Poistka `ocista.ts`:** názvy nástrojov `navrhni_miestnosti` a `navrhni_prace` pribudli; interné id dlaždíc a volieb,
   ktoré sa v bežnom texte nevyskytnú (s číslicou alebo veľkým písmenom vo vnútri – „f60x60“, „intDvere“), nahradí
-  názvom (`kodyPrac`); bežné slová („biela“, „stena“) nemení.
+  názvom (`kodyPrac`); bežné slová („biela“, „stena“) nemení; značky tučného písma (`**`) vynechá – rozhranie text
+  neformátuje.
 
 ### 10.3 Pravidlo bez AI „pridaj / zapni <práca>“
 

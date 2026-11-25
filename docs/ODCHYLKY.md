@@ -63,10 +63,37 @@ Agent s návrhom prác a s čipmi nejasnej práce v Skladaní 01, Správa → Ag
 tmavý: 12 behov bez porušenia a bez vodorovného pretečenia; suchý beh evaluácií prace-skladanie, prace-vymery,
 prace-nic nad mockom prešiel.
 
-**Neoverené:** evaluácie so skutočným Claude API (nové prípady ani opravený agent-kupelna – púšťa ich koordinátor;
-agent-kupelna je overený iba jednotkovým testom prípravy a vyhodnotenia); správanie skutočného modelu pri
-nejednoznačných vetách (mock vracia nahrané volania nástrojov); cache hit v skutočnom API (tretí blok systému – overené
-iba, že predpona je bajtovo rovnaká).
+**Kontrola kola (po stavbe, commit 3f65f1b a ďalšie):**
+
+- **Opravené:** „pridaj dlažbu“ v konfigurátore prác zaplo iný konfigurátor → otázka dvoma čipmi (riadok „pravidlo
+  bez AI“ vyššie, docs/AGENT.md §10.3); `navrhni_prace` vracal modelu pri každej novej práci `bezCeny` (výsledok sa
+  počítal z volieb bez snímky cien) → počíta sa z uložených volieb; práca, ktorej všetky zadané miestnosti má iná
+  podlaha, sa nenavrhne prázdna; model písal značky tučného písma („**Dlažba:**“) → pokyn písať obyčajný text
+  (`TEXT_PRE_ROZPOCTARA`, v správe – cache sa nemení) a poistka v `ocista.ts`.
+- **Evaluácie so skutočným Claude API (25. 11. 2026, Sonnet 5.5):** agent-kupelna, prace-skladanie, prace-vymery,
+  prace-nic – všetky kontroly prešli (prvý beh 8 volaní, 0,2465 USD; po úprave pokynu a nástroja opakovane prace-*:
+  0,0348 a 0,0426 USD). Cache: tretí blok systému sa číta (prace-nic po prace-skladanie: čítanie 26 003, zápis 3 670
+  tokenov). **Cena jedného voľného príkazu:** studený (prvý po viac ako 5 minútach) 0,067 – 0,083 USD – zápis
+  predpony 24 – 30 tisíc tokenov (nástroje, systém, katalóg, definícia prác); teplý 0,014 – 0,022 USD. Definícia prác
+  01 pridáva k predpone asi 3 – 4 tisíc tokenov.
+- **Lacnejší model (jedno meranie, Haiku 5.5 cez `ANTHROPIC_MODEL`):** tie isté 4 prípady 0,0147 USD (asi 17×
+  menej); práce a miestnosti navrhol rovnako, pri prace-vymery raz prehodil dĺžku a šírku novej miestnosti (kontrola
+  prípadu neprešla), texty sú asi 2 – 3× dlhšie; vetu „práca nemá cenu“ písal iba pred opravou nástroja. Model sa
+  nemenil – rozhodnutie patrí zadávateľovi (smerovanie účelu na iný model nie je postavené).
+- **Generálka nad čerstvou kópiou ostrých dát (build 3f65f1b, AI mock):** bez novej migrácie, čísla 4 zákaziek rovnaké;
+  na skutočnej zákazke (01 Stavba – práca, 51 položiek) „pridaj dlažbu“ → čipy → práca pridaná → Vrátiť, „pridaj
+  nivelizáciu“ → Vrátiť, návrh prác z vety → Prijať → Vrátiť: súčet zákazky aj konfigurátora po každom Vrátiť aj po
+  obnovení stránky rovnaký ako pred (66 314,76 € / 9 133,58 €); bez chýb konzoly, bez 5xx, bez cudzích domén.
+
+- **Merania po opravách (build z commitu 3f65f1b – po ňom už iba dokumentácia):** typecheck a lint 0 / 0; Vitest 186
+  súborov, 1 847 testov; E2E celá sada desk-1440 299 prešlo / 6 preskočených / 0 zlyhalo (305 testov – pribudol
+  „pridaj dlažbu: … otázka čipmi“); testy agenta (`k10-agent-*`, `k11-agent-prace`) desk-1440 aj mobil-390 53 prešlo /
+  5 preskočených. Celá sada pri lap-1024 a mobil-390 bežala naposledy nad buildom aeb65f5 (pred opravami – tie menia
+  iba rozpoznanie príkazu, texty a výsledok nástroja, nie rozloženie).
+
+**Neoverené:** správanie skutočného modelu pri iných vetách než v štyroch prípadoch (nejednoznačné a dlhé príkazy);
+tlačidlo „Uložiť ako skript“ pod návrhom s prácami v prehliadači (overené jednotkovo – v E2E návrh obsahuje konkrétne
+miestnosti, takže tlačidlo správne nie je).
 
 ## Kolo k10 – agent: Agent na každej obrazovke, skripty firmy, zvyklosti (25. 11. 2026)
 
