@@ -24,7 +24,13 @@
  *    ako v ukážke) iba ak položka nemá žiadny záznam ceny, MJ iba položkám bez MJ, šablóne „WC“ značka `wc` (iba
  *    pridať), revízia 1 (`overDefiniciu` s aktívnymi definíciami ostatných konfigurátorov; odporúčanie z iného
  *    konfigurátora, ktoré neprejde – Admin zmenil 01 –, sa vynechá s hlásením) a `nastavenie_modulu.definicia_id`.
- *    Existujúcu cenu, položku, MJ ani iné nastavenie firmy nikdy neprepíše.
+ *    Existujúcu cenu, položku, MJ ani iné nastavenie firmy nikdy neprepíše;
+ * 6. **definícia 04 Elektroinštalácia** (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §7.1) – iba ak `elektroinstalacia` ešte
+ *    nemá žiadnu revíziu: odkazy `kat(…)` v cenníku `elektroinstalacia` (aktívne, názov po `trim()`), sekcie a MJ riadkov
+ *    = sekcie a MJ použitých položiek cenníka, 5 nových položiek `nova(…)` s cenou „príklad“ (nákup zo vzorového Excelu
+ *    a predaj × 1,38 na 4 desatinné miesta) iba ak položka nemá žiadny záznam ceny, MJ iba položkám bez MJ, šablóne
+ *    „Chodba“ značka `chodba` (iba pridať), revízia 1 a `nastavenie_modulu.definicia_id`. Existujúcu cenu, položku,
+ *    názov, MJ ani iné nastavenie firmy nikdy neprepíše.
  *
  * Každý zápis ide do AuditLogu so zdrojom `system` (záznamy vracia volajúcemu).
  */
@@ -41,6 +47,7 @@ import type { ZaznamAuditu } from './audit'
 import { aktivneDefinicieDb, nacitajDefinicie, POPIS_PRIKLADU_CENY } from './definicie'
 import { bezChybajucichPrac, CENY_PRIKLADU_02, definiciaStavbaMaterial, KOD_MODULU_02 } from './definicie/stavba-material'
 import { definiciaZdravotechnika, KOD_MODULU_03, NOVE_POLOZKY_03, ZNACKA_WC } from './definicie/zdravotechnika'
+import { definiciaElektroinstalacia, KOD_MODULU_04, NOVE_POLOZKY_04, ZNACKA_CHODBA, type NovaPolozka04 } from './definicie/elektroinstalacia'
 import {
   definiciaStavbaPraca,
   KOD_MODULU_01,
@@ -70,6 +77,25 @@ export type VysledokDefinicii = {
   material: VysledokMaterialu
   /** dynamický konfigurátor 03 Zdravotechnika (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §7.1) */
   zdravotechnika: VysledokZdravotechniky
+  /** dynamický konfigurátor 04 Elektroinštalácia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §7.1) */
+  elektroinstalacia: VysledokElektroinstalacie
+}
+
+export type VysledokElektroinstalacie = {
+  /** založená revízia 1 definície 04 */
+  definicia: boolean
+  /** nové položky cenníka (Rámček 1-násobný, Prístroj spínača č. 1 / 5 / 6, Kryt spínača 1-tlačidlový) */
+  novePolozky: number
+  /** ceny „príklad“ (nákup a predaj × 1,38) položkám bez akejkoľvek ceny (iba nové položky z `nova(…)`) */
+  cenyPrikladu: number
+  /** položky cenníka bez mernej jednotky, ktorým sa doplnila MJ riadku */
+  doplneneMj: number
+  /** názvy položiek `kat(…)`, ktoré cenník 04 nemá (riadky ostali bez ceny) */
+  chybajucePolozky: string[]
+  /** šablóne miestnosti „Chodba“ sa pridala značka `chodba` */
+  znackaChodba: boolean
+  /** odporúčania z iného konfigurátora, ktoré sa vynechali (text) – ich podmienka v aktívnej definícii neplatí */
+  vynechaneOdporucania: string[]
 }
 
 export type VysledokZdravotechniky = {
@@ -114,6 +140,7 @@ export function prazdnyVysledokDefinicii(): VysledokDefinicii {
     miestnostiVzoru: 0,
     material: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], vynechaneSkupiny: [] },
     zdravotechnika: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaWc: false, vynechaneOdporucania: [] },
+    elektroinstalacia: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: false, vynechaneOdporucania: [] },
   }
 }
 
@@ -485,7 +512,98 @@ async function naplnDefiniciu03(tx: DbAleboTransakcia, v: VysledokZdravotechniky
   v.definicia = true
 }
 
-/** Naplní definíciu 01, šablóny miestností, miestnosti vzoru, definíciu 02 a 03 (v transakcii volajúceho). */
+async function naplnDefiniciu04(tx: DbAleboTransakcia, v: VysledokElektroinstalacie, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<void> {
+  const [ma] = await tx.select({ id: konfiguratorDefinicia.id }).from(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.modulKod, KOD_MODULU_04)).limit(1)
+  if (ma) return
+
+  const cennik = await tx
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, poradie: katalogPolozka.poradie, sekcia: katalogPolozka.sekcia, mj: katalogPolozka.mj })
+    .from(katalogPolozka)
+    .where(and(eq(katalogPolozka.modulKod, KOD_MODULU_04), eq(katalogPolozka.aktivna, true)))
+  const podlaNazvu = new Map<string, { id: Uuid; sekcia: string; mj: string }>()
+  for (const p of [...cennik].sort((a, b) => (a.id < b.id ? -1 : 1))) if (!podlaNazvu.has(p.nazov.trim())) podlaNazvu.set(p.nazov.trim(), { id: p.id, sekcia: p.sekcia, mj: p.mj })
+  let poradie = cennik.reduce((m, p) => Math.max(m, p.poradie), 0)
+  const chybajuce = new Set<string>()
+  const nove = new Map<string, NovaPolozka04>()
+  const zNovych = new Set<string>()
+  const sekcia = (nazov: string) => podlaNazvu.get(nazov)?.sekcia ?? null
+  const mj = (nazov: string) => podlaNazvu.get(nazov)?.mj ?? null
+  // 1. prechod: odkazy a nové položky (definícia sa skladá dvakrát – po založení nových položiek s ich id)
+  definiciaElektroinstalacia({
+    kat: (nazov) => podlaNazvu.get(nazov)?.id ?? (chybajuce.add(nazov), null),
+    nova: (p) => {
+      zNovych.add(p.nazov)
+      return podlaNazvu.get(p.nazov)?.id ?? (nove.set(p.nazov, p), null)
+    },
+    sekcia,
+    mj,
+  })
+  for (const p of nove.values()) {
+    const [r] = await tx
+      .insert(katalogPolozka)
+      .values({ nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_04, sekcia: p.sekcia, poradie: ++poradie, zmenilId: ktoId })
+      .returning({ id: katalogPolozka.id })
+    const id = (r as { id: string }).id
+    podlaNazvu.set(p.nazov, { id, sekcia: p.sekcia, mj: p.mj })
+    audit.push(zaznam('katalog_polozka', id, null, null, { nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_04, sekcia: p.sekcia, poradie }))
+  }
+  v.novePolozky = nove.size
+  v.chybajucePolozky = [...chybajuce].sort((a, b) => a.localeCompare(b, 'sk'))
+
+  // ceny „príklad“ iba položkám z `nova(…)` bez akéhokoľvek záznamu ceny – cena firmy sa nikdy neprepíše; nákup zo
+  // vzorového Excelu a predaj s prirážkou sekcie 38 % (riadok `own` – štítok „príklad“ aj upozornenie pred odoslaním)
+  const dnes = dnesnyDatum()
+  const priklady = [...zNovych].map((n) => ({ nazov: n, id: (podlaNazvu.get(n) as { id: Uuid }).id }))
+  const sCenou = new Set(
+    (await tx.selectDistinct({ id: katalogCena.katalogPolozkaId }).from(katalogCena).where(inArray(katalogCena.katalogPolozkaId, priklady.map((p) => p.id)))).map((r) => r.id),
+  )
+  for (const p of priklady.sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))) {
+    if (sCenou.has(p.id)) continue
+    const x = NOVE_POLOZKY_04.find((n) => n.nazov === p.nazov) as NovaPolozka04
+    const cena = { platnostOd: dnes, nakupMj: x.prikladNakup, predajMj: x.prikladPredaj, zdroj: 'rucne' as const, zdrojPopis: POPIS_PRIKLADU }
+    await tx.insert(katalogCena).values({ katalogPolozkaId: p.id, ...cena, vytvorilId: ktoId })
+    audit.push(zaznam('katalog_polozka', p.id, 'cena', null, { platnostOd: dnes, nakupMj: x.prikladNakup, predajMj: x.prikladPredaj, cennikovaCena: null, rabat: null, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU }))
+    v.cenyPrikladu++
+  }
+
+  // definícia nad aktívnymi definíciami ostatných konfigurátorov (rovnako ako 03 – 04 dnes z iného konfigurátora nečíta)
+  const aktivne = Object.entries(await aktivneDefinicieDb(tx)).filter(([kod]) => kod !== KOD_MODULU_04)
+  const nacitane = await nacitajDefinicie(tx, aktivne.map(([, id]) => id))
+  const zdroje = Object.fromEntries(aktivne.flatMap(([kod, id]) => (nacitane[id] ? [[kod, nacitane[id]]] : [])))
+  let definicia = definiciaElektroinstalacia({ kat: (nazov) => podlaNazvu.get(nazov)?.id ?? null, nova: (p) => podlaNazvu.get(p.nazov)?.id ?? null, sekcia, mj })
+  let overenie = overDefiniciu(definicia, { zdroje })
+  if (!overenie.ok) {
+    const zle = odporucaniaSChybou(definicia, overenie.chyby.map((c) => c.cesta))
+    v.vynechaneOdporucania = definicia.kroky.flatMap((k, ki) => k.odporucania.filter((_, oi) => zle.has(`${ki}.${oi}`)).map((o) => o.text))
+    definicia = { ...definicia, kroky: definicia.kroky.map((k, ki) => ({ ...k, odporucania: k.odporucania.filter((_, oi) => !zle.has(`${ki}.${oi}`)) })) }
+    overenie = overDefiniciu(definicia, { zdroje })
+  }
+  if (!overenie.ok) throw new Error(`Definícia 04 neprešla overením: ${overenie.chyby.map((c) => `${c.cesta}: ${c.sprava}`).join('; ')}`)
+  v.doplneneMj = await doplnMjPoloziek(tx, overenie.definicia, audit, zaznam, ktoId)
+
+  // značka `chodba` šablóne „Chodba“ (iba pridať; premenovaná šablóna = nič – Chodba ráta „inak“); zákazky sa nemenia
+  const sablony = await tx.select({ id: sablonaMiestnosti.id, nazov: sablonaMiestnosti.nazov, znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti)
+  for (const s of sablony.filter((x) => x.nazov.trim().toLowerCase() === 'chodba' && !x.znacky.includes(ZNACKA_CHODBA))) {
+    const znacky = [...s.znacky, ZNACKA_CHODBA]
+    await tx.update(sablonaMiestnosti).set({ znacky, zmenilId: ktoId }).where(eq(sablonaMiestnosti.id, s.id))
+    audit.push(zaznam('sablona_miestnosti', s.id, 'znacky', s.znacky, znacky))
+    v.znackaChodba = true
+  }
+
+  const [zalozena] = await tx
+    .insert(konfiguratorDefinicia)
+    .values({ modulKod: KOD_MODULU_04, revizia: 1, format: 1, dokument: overenie.definicia as unknown as Record<string, unknown>, vytvorilId: ktoId, zmenilId: ktoId })
+    .returning({ id: konfiguratorDefinicia.id })
+  const definiciaId = (zalozena as { id: string }).id
+  audit.push(zaznam('konfigurator_definicia', definiciaId, null, null, { modulKod: KOD_MODULU_04, revizia: 1, zdrojovaRevizia: null }))
+  const [n] = await tx.select({ definiciaId: nastavenieModulu.definiciaId }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, KOD_MODULU_04))
+  if (n) await tx.update(nastavenieModulu).set({ definiciaId, zmenilId: ktoId }).where(eq(nastavenieModulu.modulKod, KOD_MODULU_04))
+  else await tx.insert(nastavenieModulu).values({ modulKod: KOD_MODULU_04, definiciaId, zmenilId: ktoId })
+  audit.push(zaznam('nastavenie_modulu', KOD_MODULU_04, 'definiciaId', n?.definiciaId ?? null, definiciaId))
+  v.definicia = true
+}
+
+/** Naplní definíciu 01, šablóny miestností, miestnosti vzoru, definíciu 02, 03 a 04 (v transakcii volajúceho). */
 export async function naplnDefinicie(tx: DbAleboTransakcia, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<VysledokDefinicii> {
   const v = prazdnyVysledokDefinicii()
   await naplnDefiniciu01(tx, v, audit, zaznam, ktoId)
@@ -493,6 +611,7 @@ export async function naplnDefinicie(tx: DbAleboTransakcia, audit: ZaznamAuditu[
   await naplnMiestnostiVzoru(tx, v, audit, zaznam, ktoId)
   await naplnDefiniciu02(tx, v.material, audit, zaznam, ktoId)
   await naplnDefiniciu03(tx, v.zdravotechnika, audit, zaznam, ktoId)
+  await naplnDefiniciu04(tx, v.elektroinstalacia, audit, zaznam, ktoId)
   return v
 }
 
@@ -519,6 +638,14 @@ export function popisDefinicii(v: VysledokDefinicii): string[] {
   }
   for (const n of z.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 03 nie je – riadok montáže ostal bez ceny (doplňte ju v cenníku)`)
   for (const n of z.vynechaneOdporucania) riadky.push(`POZOR: odporúčanie „${n}“ sa v konfigurátore 03 vynechalo – v konfigurátore, na ktorý odkazuje, jeho podmienka nesedí`)
+  const e = v.elektroinstalacia
+  if (e.definicia) {
+    riadky.push(
+      `definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: ${e.novePolozky}, ceny „príklad“ položkám bez ceny: ${e.cenyPrikladu}, doplnené merné jednotky položkám cenníka: ${e.doplneneMj}${e.znackaChodba ? ', šablóna miestnosti „Chodba“ dostala značku chodba' : ''})`,
+    )
+  }
+  for (const n of e.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 04 nie je – riadok ostal bez ceny (doplňte ju v cenníku)`)
+  for (const n of e.vynechaneOdporucania) riadky.push(`POZOR: odporúčanie „${n}“ sa v konfigurátore 04 vynechalo – v konfigurátore, na ktorý odkazuje, jeho podmienka nesedí`)
   return riadky
 }
 

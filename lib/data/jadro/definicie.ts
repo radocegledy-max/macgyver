@@ -6,7 +6,10 @@
 import { asc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { aktualnaCena, dnesnyDatum } from '@/lib/cennik/cena'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { katalogCena, katalogPolozka, konfiguratorDefinicia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
+import { katalogCena, katalogPolozka, konfiguratorDefinicia, nastavenia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
+import type { Cislo } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { vlastnyPredaj } from '@/lib/kalkulacia/konfigurator/ceny'
 import type { DefiniciaKonfiguratora, PolozkaDefinicie, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { definiciaSchema } from '@/lib/konfigurator/dynamicky/definicia'
 import { kanonickeN } from './prevod'
@@ -59,20 +62,40 @@ export async function aktivneDefinicieDb(tx: DbAleboTransakcia, kody?: readonly 
 }
 
 /**
+ * Predvolené prirážky modulov (Správa → Konfigurátory, inak z Nastavení; bez nich 0,2) podľa kódu modulu – položka
+ * s vlastnou cenou sa porovnáva s nimi (`vlastnyPredaj`).
+ */
+async function prirazkyModulovDb(tx: DbAleboTransakcia, kody: readonly (string | null)[]): Promise<{ modul: (kod: string | null) => Cislo }> {
+  const [z] = await tx.select({ p: nastavenia.predvolenaPrirazka }).from(nastavenia).where(eq(nastavenia.id, 1))
+  const zaklad = z ? d(z.p).toFixed() : '0.2'
+  const zname = kody.filter((k): k is string => k !== null)
+  const riadky = zname.length === 0 ? [] : await tx.select({ kod: nastavenieModulu.modulKod, p: nastavenieModulu.predvolenaPrirazka }).from(nastavenieModulu).where(inArray(nastavenieModulu.modulKod, zname))
+  const mapa = new Map(riadky.filter((r) => r.p !== null).map((r) => [r.kod, d(r.p as string).toFixed()]))
+  return { modul: (kod) => (kod === null ? zaklad : (mapa.get(kod) ?? zaklad)) }
+}
+
+/**
  * Aktuálne ceny položiek cenníka ako snímka pre voľby (`SnimkaCeny`): posledná platná cena k dátumu; „príklad“ = cena
  * zo seedu (zdroj `rucne` s popisom príkladu), kým Admin nezadá novú; názov položky (riadok materiálu). Položka bez
  * ceny má ceny null.
+ *
+ * `predaj` (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3) = `predaj_mj` platného záznamu, iba keď položka má vlastnú
+ * cenu: záznam bez cenníkovej ceny, s nákupom > 0 a predajom iným než round4(nákup × (1 + predvolená prirážka modulu
+ * položky)) – prirážka podľa `moznosti.prirazka`, inak z nastavení modulu položky. Snímka volieb ho nechá iba pri
+ * definícii s `predajZCennika` (`snimkaVolieb`), preto voľby 01 – 03 ostávajú bez zmeny.
  */
 export async function cenyKatalogovDb(
   tx: DbAleboTransakcia,
   ids: readonly string[],
   datum: string = dnesnyDatum(),
+  moznosti: { prirazka?: Cislo } = {},
 ): Promise<{ ceny: Record<Uuid, SnimkaCeny>; polozky: Record<Uuid, PolozkaDefinicie> }> {
   if (ids.length === 0) return { ceny: {}, polozky: {} }
   const polozky = await tx
-    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, aktivna: katalogPolozka.aktivna })
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, aktivna: katalogPolozka.aktivna, modulKod: katalogPolozka.modulKod })
     .from(katalogPolozka)
     .where(inArray(katalogPolozka.id, [...ids]))
+  const prirazky = moznosti.prirazka === undefined ? await prirazkyModulovDb(tx, [...new Set(polozky.map((p) => p.modulKod))]) : null
   const ceny = await tx
     .select()
     .from(katalogCena)
@@ -82,12 +105,18 @@ export async function cenyKatalogovDb(
   const out: Record<Uuid, SnimkaCeny> = {}
   for (const p of polozky) {
     const c = aktualnaCena((podla.get(p.id) ?? []).map((x) => ({ ...x, vytvorene: x.vytvorene.toISOString() })), datum)
+    const nakupMj = kanonickeN(c?.nakupMj ?? null)
+    const cennikovaCena = kanonickeN(c?.cennikovaCena ?? null)
+    const prirazka = moznosti.prirazka ?? (prirazky as { modul: (kod: string | null) => Cislo }).modul(p.modulKod)
+    const predaj = vlastnyPredaj({ nakupMj, cennikovaCena, predajMj: kanonickeN(c?.predajMj ?? null) }, prirazka)
     out[p.id] = {
-      nakupMj: kanonickeN(c?.nakupMj ?? null),
-      cennikovaCena: kanonickeN(c?.cennikovaCena ?? null),
+      nakupMj,
+      cennikovaCena,
       rabat: kanonickeN(c?.rabat ?? null),
       platnostOd: c?.platnostOd ?? null,
       priklad: c?.zdroj === 'rucne' && c.zdrojPopis === POPIS_PRIKLADU_CENY,
+      // predaj položky s vlastnou cenou (riadok `own` pri `predajZCennika`)
+      ...(predaj !== null ? { predaj } : {}),
       // názov do riadku materiálu (`{ material: true }`); snímka volieb si ho nechá iba tam (`snimkaVolieb`)
       nazov: p.nazov,
     }
