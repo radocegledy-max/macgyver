@@ -109,8 +109,8 @@ function Obrazovka() {
         const u = z.ukaz
         if (u) {
           // vec v mriežke (04): krok s mriežkou, editor stĺpca (nie pri `rozbalit: false` – „vyplň zvyčajné počty“) a
-          // mriežka do pohľadu; mimo mriežky ako doteraz. `rozbalit` číta obranne (typ z B3 príde pri zlučovaní).
-          const c = ukazanieZmeny(definicia, z.konfig, { dlazdica: u.dlazdica, vyskyt: u.vyskyt, ...((u as { rozbalit?: false }).rozbalit === false ? { rozbalit: false as const } : {}) })
+          // mriežka do pohľadu; mimo mriežky ako doteraz (`ZmenaPrikazu.ukaz` – panel agenta)
+          const c = ukazanieZmeny(definicia, z.konfig, u)
           if (c.krok >= 0 && c.krok !== index) prejdi({ index: c.krok }, { bezFokusu: true })
           if (c.otvorit !== undefined) otvor(c.otvorit)
           if (c.mriezka) requestAnimationFrame(() => (korenRef.current ?? document).querySelector<HTMLElement>('[data-rz="mriezka"]')?.scrollIntoView({ block: 'nearest' }))
