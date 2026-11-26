@@ -890,6 +890,18 @@ miestností v ostrej: Obývačka `izba, obyvacka` · Kuchyňa `kuchyna, izba` ·
    kým to fáza nepovie koordinátorovi; prvé na rade by bolo „`PoleNaKus` bez Uložiť do Správy“, nikdy nie zlučovanie.
 10. **Poradie odkladania pri náraste** (ak by fáza B1 nestíhala): Enter = ďalší riadok → memoizácia nad rámec
     potreby → nič z toho, čo je na snímkach ukážky 01 – 17.
+11. **Vlastná prirážka je údaj položky cenníka (rozhodnutie počas fázy A – má prednosť pred bodom 1, §3.3 a §6 bod
+    10):** návrh rozpoznával položku s vlastnou cenou porovnaním `predaj_mj` s nákupom × (1 + predvolená prirážka
+    modulu). `predaj_mj` je však história – pri 44 z 52 položiek cenníka je to nákup × 1,1 z importu; po zmene
+    predvolenej prirážky konfigurátora v Správe (10 → 15 %) by sa všetky tvárili ako „vlastná prirážka 10 %“ a 04 by
+    zmenu ignoroval. Preto: stĺpec `katalog_polozka.vlastna_prirazka` (migrácia `0017_vlastna_prirazka`, jediná
+    v kole; `null` = prirážka konfigurátora), snímka `predaj` = round4(nákup × (1 + vlastná prirážka)), riadok ostáva
+    `own` s prirážkou round10(predaj ÷ nákup − 1) – zlatá sada bez zmeny. Seed pri prvom naplnení 04 označí položky,
+    ktorých `predaj_mj` nesedí s prirážkou modulu (v ostrej 7 × 0,38 a hrebeň 1,2), a 5 nových (0,38); záznamy cien
+    sa nemenia a neskoršie naplnenia stĺpec neprepisujú. **Správa → Cenník (B2):** pole položky „Prirážka: podľa
+    konfigurátora / vlastná [38] %“ a údaj „vlastná prirážka 38 %“ pri cene – iba v cenníku konfigurátora, ktorého
+    aktívna definícia má `predajZCennika`; voľba pri novej cene z bodu 1b sa nestavia (nová nákupná cena prirážku
+    položky zachová sama). Hrebeň firma opraví prepnutím na „podľa konfigurátora“ (15,40 €).
 
 **Neoverené:** obsah ostrej DB – názvy položiek po normalizácii (dvojité medzery, nové riadky), `katalog_polozka.sekcia`
 (najmä „podružný materiál“, „cestovné náklady“), `predaj_mj` 8 položiek a ich počty v ostatných cenníkoch (batérie 32,
