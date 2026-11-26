@@ -199,7 +199,9 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                           dlazdica={dl}
                           rz="podmienka-sucasti"
                         />
-                        <p className="mt-1 text-[13px] font-medium text-ink-2">Riadok sa ráta, iba keď má vec takúto voľbu – napríklad rohové ventily iba pri stojankovej batérii. Pri inej voľbe ho rozpočtár neuvidí.</p>
+                        {(s.podmienka != null || dl.parametre.some((p) => 'volby' in p || p.typ === 'prepinac')) && (
+                          <p className="mt-1 text-[13px] font-medium text-ink-2">Riadok sa ráta, iba keď má vec takúto voľbu – napríklad rohové ventily iba pri stojankovej batérii. Pri inej voľbe ho rozpočtár neuvidí.</p>
+                        )}
                       </div>
                     )}
                     <div>

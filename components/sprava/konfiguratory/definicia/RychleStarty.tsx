@@ -204,7 +204,11 @@ export function TeloVyskytuStartu({
           <VyberPola
             popis="Kde"
             value={kde}
-            onChange={(e) => onZmen(zmenKdeStartu(v, e.currentTarget.value as KdeStartu, navrhy))}
+            onChange={(e) => {
+              // vybrané miestnosti začnú značkou, kam ide prvý kus (WC → wc), inak prvou známou
+              const prve = kusyV.predvolene.flatMap((k) => ('znacka' in k ? [k.znacka] : []))
+              onZmen(zmenKdeStartu(v, e.currentTarget.value as KdeStartu, [...prve, ...navrhy]))
+            }}
             napoveda={kde === 'predvolene' ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty), data.sablonaMiestnosti)}.` : kde === 'navrh' ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.' : 'V každej vybranej miestnosti zákazky rovnaký počet kusov.'}
           >
             <option value="predvolene">Ako pri dlaždici (kam ide prvý kus)</option>
