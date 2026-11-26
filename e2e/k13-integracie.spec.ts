@@ -192,7 +192,7 @@ test('skript s 01 aj 02: „ulož ako skript“ so skupinami (veta o úpravách)
   const kroky = d.locator('[data-rz="kroky-skriptu"] [data-rz="krok-skriptu"]')
   await expect(kroky.filter({ hasText: obsahuje('Zapnúť konfigurátory: Stavba – práca a Stavba – materiál') })).toHaveCount(1)
   await expect(kroky.filter({ hasText: obsahuje(`Zvoliť ${vzor.skupiny.length} prác v Stavba – materiál`) })).toHaveCount(1)
-  await expect(d).toContainText(obsahuje('Do skriptu sa nedostanú 1 vlastná voľba alebo práca dynamického konfigurátora.'))
+  await expect(d).toContainText(obsahuje('Do skriptu sa nedostanú ručné úpravy pri 1 práci (vybrané miestnosti, vlastné množstvo alebo prepnuté súčasti – skript použije predvolené).'))
   await d.getByRole('button', { name: 'Uložiť skript' }).click()
   await expect(d).toHaveCount(0, SERVER)
 

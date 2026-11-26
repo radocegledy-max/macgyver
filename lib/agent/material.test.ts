@@ -166,9 +166,9 @@ describe('Uložiť zákazku ako skript so skupinami 02', () => {
         ],
       },
     })
-    // 01 pred 02 (poradie konfigurátorov); 2 upravené riadky obkladu + 1 vlastná voľba rezervy
+    // 01 pred 02 (poradie konfigurátorov); skupina obkladu s upravenými riadkami (1 práca) + 1 vlastná voľba rezervy
     expect(navrh.kroky.map((k) => (k.druh === 'rychlyStart' ? k.modul : k.druh))).toEqual(['konfiguratory', 'stavba-praca', 'stavba-material'])
-    expect(navrh.nezahrnute).toEqual([{ modul: 'stavba-material', mimoCennika: 0, opakovane: 0, vlastne: 3 }])
+    expect(navrh.nezahrnute).toEqual([{ modul: 'stavba-material', mimoCennika: 0, opakovane: 0, vlastne: 1, upravy: 1 }])
 
     // ten istý skript v novej zákazke s rovnakými prácami vyrobí tie isté skupiny (bez úprav riadkov) – strážca prijme
     const nova = rozpocet0102()

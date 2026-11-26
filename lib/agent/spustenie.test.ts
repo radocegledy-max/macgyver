@@ -353,7 +353,7 @@ describe('skript zo zákazky a z návrhu AI', () => {
       { druh: 'prirazka', modul: 'm1', prirazka: '0.3' },
       { druh: 'texty', modul: 'm1', poznamky: ['Iná poznámka'] },
     ])
-    expect(n.nezahrnute).toEqual([{ modul: 'm1', mimoCennika: 4, opakovane: 1, vlastne: 0 }])
+    expect(n.nezahrnute).toEqual([{ modul: 'm1', mimoCennika: 4, opakovane: 1, vlastne: 0, upravy: 0 }])
   })
 
   it('voľby dynamického konfigurátora ako vložené výskyty bez konkrétnych miestností', () => {
@@ -376,7 +376,49 @@ describe('skript zo zákazky a z návrhu AI', () => {
     expect(vyberZMiestnosti([], m)).toBeNull()
     expect(vyberZMiestnosti(['neznama'], m)).toBeNull()
     const kupelne = m.filter((x) => x.znacky.includes('kupelna')).map((x) => x.kod)
-    expect(vyberZMiestnosti(kupelne, m)).toMatchObject({ druh: 'soZnackou' })
+    expect(vyberZMiestnosti(kupelne, m)).toEqual({ druh: 'soZnackou', znacky: ['kupelna'] })
+    // viac značiek: Kuchyňa + Kúpeľňa + WC = mokré alebo kuchyňa (čo najmenej značiek, najprv tá, čo pokryje viac)
+    expect(vyberZMiestnosti(['m2', 'm5', 'm6'], m)).toEqual({ druh: 'soZnackou', znacky: ['mokra', 'kuchyna'] })
+    // doplnok: obytné miestnosti a chodba = všetko okrem mokrých a kuchyne (Chodba značku nemá)
+    expect(vyberZMiestnosti(['m1', 'm3', 'm4', 'm7'], m)).toEqual({ druh: 'bezZnaciek', znacky: ['mokra', 'kuchyna'] })
+    // ručný výber, ktorý značky nevymedzia (Obývačka a Spálňa; Detská izba má tú istú značku) → predvolené miestnosti
+    expect(vyberZMiestnosti(['m1', 'm3'], m)).toBeNull()
+  })
+
+  it('Kompletná rekonštrukcia → skript → pri rovnakých miestnostiach tie isté riadky; ručne vybrané miestnosti sa priznajú', () => {
+    const D = { [DEFINICIA_01_ID]: definicia01() }
+    const k = kontext({ cenniky: {}, definicie: D, aktivneDefinicie: { 'stavba-praca': DEFINICIA_01_ID }, cenyDefinicii: { 'stavba-praca': snimka01() }, noveId: idVyskytov('s') })
+    const po = (r: Rozpocet, kroky: KrokSkriptu[], kontextSpustenia: KontextSpustenia) => {
+      const a = aplikujDavku(r, spustiSkript(r, kroky, kontextSpustenia).operacie)
+      if (!a.ok) throw new Error(a.chyba.sprava)
+      return a.rozpocet
+    }
+    const stavba = (r: Rozpocet) => r.moduly.find((x) => x.kod === 'stavba-praca') as Rozpocet['moduly'][number]
+    const riadky = (r: Rozpocet) => stavba(r).polozky.map((p) => [p.predmet, p.mnozstvo, p.mj])
+    const zdroj = po(rozpocet01(), [{ druh: 'rychlyStart', modul: 'stavba-praca', nazov: 'Kompletná rekonštrukcia', start: { druh: 'definicia', id: 'kompletna' } }], k)
+    const n = skriptZoZakazky(zdroj, { cenniky: {}, predvolene: {}, definicie: D })
+    expect(n.nezahrnute).toEqual([])
+    const krok = n.kroky.find((x) => x.druh === 'rychlyStart')
+    // dlažba v Kuchyni, Kúpeľni a WC: predvolené miestnosti dlaždice sú iba mokré – skript si pamätá značky
+    expect(krok?.druh === 'rychlyStart' && krok.start.druh === 'vyskyty' && krok.start.vyskyty.find((x) => x.dlazdica === 'dlazba')?.miestnosti).toEqual({
+      druh: 'soZnackou',
+      znacky: ['mokra', 'kuchyna'],
+    })
+    const ciel = po(rozpocet01(), n.kroky, { ...k, noveId: idVyskytov('z') })
+    expect(riadky(ciel).length).toBeGreaterThan(20)
+    expect(riadky(ciel)).toEqual(riadky(zdroj))
+
+    // ručne vybrané miestnosti (Obývačka a Spálňa) značky nevymedzia → skript dá predvolené a veta to povie
+    const konfig = stavba(zdroj).konfig as NonNullable<Rozpocet['moduly'][number]['konfig']>
+    const dlazba = konfig.dlazdice.dlazba as NonNullable<(typeof konfig.dlazdice)[string]>
+    const upraveny = { ...konfig, dlazdice: { ...konfig.dlazdice, dlazba: { ...dlazba, vyskyty: dlazba.vyskyty.map((v) => ({ ...v, miestnosti: ['m1', 'm3'] })) } } }
+    const rucne: Rozpocet = { ...zdroj, moduly: zdroj.moduly.map((x) => (x.kod === 'stavba-praca' ? { ...x, konfig: upraveny } : x)) }
+    expect(skriptZoZakazky(rucne, { cenniky: {}, predvolene: {}, definicie: D }).nezahrnute).toEqual([{ modul: 'stavba-praca', mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 1 }])
+    // vypnutá súčasť alebo vlastné množstvo práce = tiež ručná úprava
+    const prvy = Object.entries(konfig.dlazdice).find(([, s]) => s.vyskyty.length > 0) as [string, (typeof konfig.dlazdice)[string]]
+    const sMnozstvom = { ...konfig, dlazdice: { ...konfig.dlazdice, [prvy[0]]: { ...prvy[1], vyskyty: prvy[1].vyskyty.map((v) => ({ ...v, vlastne: '3' })) } } }
+    const r2: Rozpocet = { ...zdroj, moduly: zdroj.moduly.map((x) => (x.kod === 'stavba-praca' ? { ...x, konfig: sMnozstvom } : x)) }
+    expect(skriptZoZakazky(r2, { cenniky: {}, predvolene: {}, definicie: D }).nezahrnute).toEqual([{ modul: 'stavba-praca', mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: prvy[1].vyskyty.length }])
   })
 
   it('kroky z prijatého návrhu AI', () => {
