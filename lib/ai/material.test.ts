@@ -9,7 +9,9 @@ import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { chybaStrazcu } from '@/lib/konfigurator/dynamicky/overenie'
 import { doplnZavisle, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
-import { aplikujDavku, type Operacia } from '@/lib/operacie'
+import { vysledokPrikazu } from '@/lib/asistent/pohlad'
+import { eur } from '@/lib/kalkulacia/format'
+import { aplikujDavku, rozdielDavky, type Operacia } from '@/lib/operacie'
 import { DEFINICIA_01_ID, definicia01, snimka01 } from '@/lib/testy/konfigurator'
 import { DEFINICIA_02_ID, definicie0102, konfig01, konfig02, rozpocet0102, vyskyt } from '@/lib/testy/material'
 
@@ -108,12 +110,29 @@ describe('navrhni_prace so závislým konfigurátorom', () => {
     expect(chybaStrazcu(r, k.pracovny, DEF, AKTIVNE)).toBeNull()
   })
 
-  it('zapnutý 01: nová práca prepočíta skupinu 02 v tej istej dávke', async () => {
+  it('zapnutý 01: nová práca prepočíta skupinu 02 v tej istej dávke; karta návrhu: predaj materiálu a rozdiel zákazky', async () => {
     const r = zakazka()
     const k = kontext(r)
     await navrhniPrace.spusti({ modul: 'stavba-praca', prace: [{ dlazdica: 'dlazba', miestnosti: ['Kúpeľňa', 'WC'] }], dovod: 'x' }, k)
     expect(riadky02(k.pracovny)).toContain('Lepidlo S-line LSTAN20 standard – dlažba')
     expect(chybaStrazcu(r, k.pracovny, DEF, AKTIVNE)).toBeNull()
+    // karta návrhu v Skladaní 01 (lib/asistent/pohlad.ts): riadok materiálu naživo z rozdielu, rozdiel = celá zákazka
+    const rozdiel = rozdielDavky(r, k.operacie)
+    if (!rozdiel.ok) throw new Error(rozdiel.chyba.sprava)
+    const m02r = rozdiel.rozdiel.moduly.find((x) => x.kod === 'stavba-material')!
+    const v = vysledokPrikazu({
+      riadky: [
+        { popis: 'predaj', pred: '0', po: '0', format: 'eur' },
+        { popis: 'predaj Stavba – materiál', pred: '0', po: '0', format: 'eur' },
+      ],
+      kod: 'stavba-praca',
+      navrh: { rozdiel: rozdiel.rozdiel, operacie: k.operacie },
+      nazovSekcie: () => undefined,
+      predmet: () => undefined,
+    })
+    expect(v.riadky[1]).toEqual({ popis: 'predaj Stavba – materiál', pred: eur(m02r.pred.predaj), po: eur(m02r.po.predaj) })
+    expect(v.rozdiel).toBe(`+${eur(rozdiel.rozdiel.zakazka.rozdiel.predaj)}`)
+    expect(rozdiel.rozdiel.zakazka.rozdiel.predaj).not.toBe(rozdiel.rozdiel.moduly.find((x) => x.kod === 'stavba-praca')!.rozdiel.predaj)
   })
 
   it('02 nie je medzi dynamickými – práce do neho AI nenavrhne (chyba pre model)', async () => {
