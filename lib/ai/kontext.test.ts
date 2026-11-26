@@ -9,6 +9,7 @@ import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miest
 import { prepniDlazdicu, rychlyStart, zapniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
 import { DEFINICIA_03_ID, definicia03, konfig03, rozpocet03, vec } from '@/lib/testy/zdravotechnika'
+import { DEFINICIA_04_ID, definicia04, konfig04, rozpocet04, vec04 } from '@/lib/testy/elektroinstalacia'
 import { NASTROJE_AGENTA, NASTROJE_AGENTA_PRACE } from './agent'
 import { NASTROJE } from './nastroje'
 import { NASTROJE_DYNAMICKEHO } from './poradca'
@@ -241,5 +242,53 @@ describe('text pre AI s vecami 03 (kolo k14) – 01 a nástroje bajtovo rovnaké
     const c = konfig03({ radiator: [vec('r1', { m1: 1, m2: 1, m3: 1, m4: 1 })], wc: [vec('w1', { m6: 1 }, 1)] })
     const stav = textPracZakazky(rozpocet03(c), [{ ...k03[0]!, definiciaId: DEFINICIA_03_ID }])
     expect(stav.replace(/[\u00a0\u202f]/g, ' ')).toContain('"prace":["WC závesné – WC, Inde · 2 ks","Radiátor – Obývačka, Kuchyňa a 2 ďalšie · 4 ks · výmena za nový"]')
+  })
+})
+
+describe('text pre AI s mriežkou 04 (kolo k15) – 01, 03 a nástroje bajtovo rovnaké (cache)', () => {
+  const odtlacok = (x: string) => createHash('sha256').update(x).digest('hex')
+  const k01 = [{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: definicia01() }]
+  const k03 = [{ kod: 'zdravotechnika', nazov: 'Zdravotechnika', definicia: definicia03() }]
+  const k04 = [{ kod: 'elektroinstalacia', nazov: 'Elektroinštalácia', definicia: definicia04() }]
+
+  it('zlatý reťazec bloku 03 ako pred kolom k15 (blok 01 a nástroje stráži test kola k14 vyššie)', () => {
+    // odtlačok vyrobený nad k15 @ 8ef3724 pred zmenami B3 – zmena = zmenená cachovaná predpona 03
+    const blok03 = textKonfiguratorovPrac(k03)
+    expect(blok03.length).toBe(2356)
+    expect(odtlacok(blok03)).toBe('a396279667d600831b0cf96dd703cc9835715337666d932b3d5226d7018af2eb')
+    expect(odtlacok(textKonfiguratorovPrac(k01))).toBe('5e71dfc3d117cad93fad43a639b4f3eea1c0e20eb84f80efd13226798ea0b8ad')
+    // 01, 03 a 04 v jednej zákazke: bloky 01 a 03 sú jej začiatkom bez zmeny
+    expect(textKonfiguratorovPrac([...k01, ...k03, ...k04]).startsWith(textKonfiguratorovPrac([...k01, ...k03]).slice(0, -'}]</konfiguratory_prac>'.length))).toBe(true)
+  })
+
+  it('blok 04: krok mriežky s príznakom a vetou o cieľovom počte, veci mriežky bez „kde“ so „zvycajne“; ≈ 1 000 tokenov', () => {
+    const text = textKonfiguratorovPrac(k04)
+    // 3 484 znakov ≈ 1 050 – 1 250 tokenov (2,8 – 3,3 znaku na token pri slovenskom JSON); 03 má 2 356, 01 6 708
+    expect(text.length).toBe(3484)
+    const json = JSON.parse(text.replace(/^<konfiguratory_prac>|<\/konfiguratory_prac>$/g, ''))
+    expect(json[0].mriezka).toBe('V kroku s „mriezka“ je kusy cieľový počet v každej zadanej miestnosti (nie navyše, 0 = žiadne), miestnosti treba zadať, iné voľby = ďalší stĺpec; ["zvycajne"] = podľa zvyčajných počtov (vec so „zvycajne“) do miestností, kde ešte nie je.')
+    // veta o veciach bez častí, ktoré 04 nepoužíva (návrh, okno, každá, doplnky)
+    expect(json[0].veci).toBe('Dlaždica s „kde“ je vec: kusy po miestnostiach. V navrhni_prace: miestnosti = kódy miestností, kusy = počet v každej (predvolene 1), vynechané = 1 kus podľa „kde“ (značka miestnosti, inde = bez miestnosti). Zapnutá vec s rovnakými voľbami dostane kusy navyše.')
+    const krok = (n: string) => json[0].kroky.find((x: { krok: string }) => x.krok === n)
+    expect(krok('Miestnosti').mriezka).toBe(true)
+    expect(krok('Spotrebiče').mriezka).toBeUndefined()
+    expect(krok('Miestnosti').dlazdice.map((d: { id: string }) => d.id)).toEqual(['zasuvky', 'vypinace', 'svetla', 'internet'])
+    expect(krok('Miestnosti').dlazdice[0]).toEqual({
+      id: 'zasuvky',
+      nazov: 'Zásuvky',
+      zvycajne: true,
+      parametre: [
+        { id: 'co', nazov: 'Čo sa robí', volby: [['novy', 'Nový vývod'], ['vymena', 'Iba výmena prístroja']], predvolena: 'novy' },
+        { id: 'stena', nazov: 'Do čoho sa osádza', volby: [['bet', 'Betón alebo panel'], ['sdk', 'Sadrokartón']], predvolena: 'bet', kedy: 'Čo sa robí = Nový vývod' },
+      ],
+    })
+    // vec mimo mriežky má „kde“ ako 03
+    expect(krok('Spotrebiče').dlazdice[0]).toEqual({ id: 'doska', nazov: 'Indukčná varná doska (400 V)', kde: 'kuchyna>inde' })
+  })
+
+  it('stav prác: stĺpec mriežky s počtom v každej miestnosti, prázdny stĺpec sa vynechá', () => {
+    const c = konfig04({ zasuvky: [vec04('z1', { m1: 6, m2: 7, m3: 4, m4: 4, m5: 2, m7: 2 }), vec04('z2', {})], svetla: [vec04('s', {})], doska: [vec04('d', { m2: 1 })] })
+    const stav = textPracZakazky(rozpocet04(c), [{ ...k04[0]!, definiciaId: DEFINICIA_04_ID }]).replace(/[  ]/g, ' ')
+    expect(stav).toContain('"prace":["Zásuvky – Obývačka 6×, Kuchyňa 7×, Spálňa 4×, Detská izba 4×, Kúpeľňa 2×, Chodba 2× · 25 ks","Indukčná varná doska (400 V) – Kuchyňa · 1 ks"]')
   })
 })

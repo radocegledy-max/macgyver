@@ -15,7 +15,7 @@ import { norm, parseNum } from '@/lib/kalkulacia/format'
 import { generujModul, kodyVoVolbach, najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { ChybaPrace, popisVyskytu, pridajPrace, type MiestnostiPrace, type VstupPrace } from '@/lib/konfigurator/dynamicky/prace'
+import { ChybaPrace, popisVyskytu, pridajPrace, type MiestnostiPrace, type VstupPrace, type ZmenaPoctu } from '@/lib/konfigurator/dynamicky/prace'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku, naPresnost } from '@/lib/operacie'
@@ -153,16 +153,23 @@ type VstupNastroja = {
 const textCisla = (x: string | number) => String(x).trim()
 
 /**
- * Miestnosti z nástroja: pri veci `["navrh"]` = miestnosti návrhu (blok konfigurátora s vecami to modelu povie);
- * schéma nástroja sa kvôli tomu nemení – cachovaná predpona ostatných konfigurátorov ostáva bajtovo rovnaká.
+ * Miestnosti z nástroja: pri veci `["navrh"]` = miestnosti návrhu (blok konfigurátora s vecami to modelu povie),
+ * pri veci v mriežke `["zvycajne"]` = zvyčajné počty (kolo k15); schéma nástroja sa kvôli tomu nemení – cachovaná
+ * predpona ostatných konfigurátorov ostáva bajtovo rovnaká.
  */
 function miestnostiNastroja(m: string[] | 'vsetky' | 'predvolene'): MiestnostiPrace {
-  return Array.isArray(m) && m.length === 1 && norm(String(m[0]).trim()) === 'navrh' ? 'navrh' : m
+  const jediny = Array.isArray(m) && m.length === 1 ? norm(String(m[0]).trim()) : null
+  return jediny === 'navrh' ? 'navrh' : jediny === 'zvycajne' ? 'zvycajne' : m
 }
 
 /** Kam kusy veci pribudli – pre model („Kúpeľňa 1, Inde 1“). */
 function pribudloKusov(kusy: readonly { kod: string | null; kusy: string }[], miestnosti: readonly { kod: string; nazov: string }[]): string {
   return kusy.map((x) => `${x.kod === null ? 'Inde' : (miestnosti.find((m) => m.kod === x.kod)?.nazov ?? x.kod)} ${x.kusy}`).join(', ')
+}
+
+/** Cieľové počty veci v mriežke – pre model („Kuchyňa 7→8, Spálňa 0→4“, kolo k15). */
+function zmenyPoctov(ciel: readonly ZmenaPoctu[], miestnosti: readonly { kod: string; nazov: string }[]): string {
+  return ciel.map((x) => `${miestnosti.find((m) => m.kod === x.kod)?.nazov ?? x.kod} ${x.pred}→${x.po}`).join(', ')
 }
 
 /**
@@ -249,9 +256,11 @@ export const navrhniPrace: NastrojAi = {
     const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti, zdroje: {} })
     const vysledokPo = vypocitajZakazku(a.rozpocet)
     const po = vysledokPo.moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
-    // „bez ceny“ pri dlaždici bez hlavného riadku (vec) podľa jej riadkov z enginu – cena hlavného riadku tam nie je
+    // „bez ceny“ pri dlaždici bez hlavného riadku (vec) podľa jej riadkov z enginu – cena hlavného riadku tam nie je;
+    // pri zlúčených riadkoch (04, kolo k15) je kľúč výskytu kľúčom časti – riadok zákazky má kľúč zlúčeného riadku
     const polozky = new Map((a.rozpocet.moduly.find((x) => x.kod === v.modul)?.polozky ?? []).flatMap((x) => (x.konfigKluc === null ? [] : [[x.konfigKluc, x.id] as const])))
-    const riadokBezCeny = (kluc: string) => vysledokPo.moduly[v.modul]?.polozky[polozky.get(kluc) ?? '']?.bezCeny === true
+    const zluceny = new Map(gen.riadky.flatMap((x) => (x.zlozenie ?? []).map((c) => [c.kluc, x.konfigKluc] as const)))
+    const riadokBezCeny = (kluc: string) => vysledokPo.moduly[v.modul]?.polozky[polozky.get(zluceny.get(kluc) ?? kluc) ?? '']?.bezCeny === true
     return {
       pridane: vysledok.pridane.map((p) => {
         const r = gen.vyskyty[p.vyskyt]
@@ -263,6 +272,8 @@ export const navrhniPrace: NastrojAi = {
           krok: p.krok,
           ...(r ? { mnozstvo: `${r.mnozstvo} ${r.mj}` } : {}),
           ...(p.kusy ? { pribudlo: pribudloKusov(p.kusy, a.rozpocet.miestnosti), ...(p.novy === false ? { doExistujucej: true } : {}) } : {}),
+          // vec v mriežke (kolo k15): cieľové počty v miestnostiach pred → po
+          ...(p.ciel ? { pocty: zmenyPoctov(p.ciel, a.rozpocet.miestnosti) } : {}),
           ...(r && d(r.mnozstvo).isZero() ? { poznamka: 'množstvo je 0 – riadok nevznikne (miestnosti bez rozmerov alebo bez miestností)' } : {}),
           ...(bezCeny ? { bezCeny: true } : {}),
         }
