@@ -19,7 +19,7 @@ type Pole = { kluc: PoleVlastnejVolby; popis: string; placeholder: string; jedno
 export type MaterialVolby = { jednotka: string; balenie: Cislo | null; mj: string }
 
 /** Polia formulára podľa druhu vlastnej voľby (texty a placeholdery z ukážok `htmlVlForm` a 02 `htmlVfForm`). */
-function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, material?: MaterialVolby): Pole[] {
+function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, material?: MaterialVolby, vec = false): Pole[] {
   switch (druh) {
     case 'material':
       return [
@@ -44,7 +44,8 @@ function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, mat
       return [{ kluc: 'vyska', popis: 'Výška', placeholder: '1,50', jednotka: 'm', sirka: 'w-[56px]', cislo: true }]
     default:
       return [
-        { kluc: 'nazov', popis: 'Názov', placeholder: parameter === 'farba' ? 'napr. Umývateľná' : parameter === 'typ' ? 'napr. Korok' : 'napr. 20 cm', sirka: 'w-[150px]', cislo: false },
+        // vec bez hlavného riadku (vlastný radiátor): názov výrobku, nie príklad z 01
+        { kluc: 'nazov', popis: 'Názov', placeholder: vec ? 'napr. iný typ a rozmer' : parameter === 'farba' ? 'napr. Umývateľná' : parameter === 'typ' ? 'napr. Korok' : 'napr. 20 cm', sirka: vec ? 'w-[190px]' : 'w-[150px]', cislo: false },
         { kluc: 'cena', popis: `Cena za ${mj}`, placeholder: '0,00', jednotka: '€', sirka: 'w-[84px]', cislo: true },
       ]
   }
@@ -62,7 +63,7 @@ export function VlastnaVolba({ dl, vyskyt, parameter, material }: { dl: Dlazdica
   const [hodnoty, setHodnoty] = useState<Record<PoleVlastnejVolby, string>>({ nazov: '', a: '', b: '', cena: '', percento: '', vyska: '', balenie: '' })
   const [chyba, setChyba] = useState<{ pole: PoleVlastnejVolby; text: string } | null>(null)
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
-  const zoznam = polia(parameter.vlastna.druh, dl.mj, parameter.id, material)
+  const zoznam = polia(parameter.vlastna.druh, dl.mj, parameter.id, material, dl.bezHlavnehoRiadku === true)
   // formát: cena pásma cenníka pre zadaný rozmer ako placeholder ceny („46,00“ pri 90 × 90), inak „–“
   const a = parseNum(hodnoty.a)
   const b = parseNum(hodnoty.b)

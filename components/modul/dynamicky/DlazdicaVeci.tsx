@@ -1,0 +1,88 @@
+'use client'
+
+import { useMemo } from 'react'
+import { flushSync } from 'react-dom'
+import { Button } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
+import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
+import { cenaZaKus, jeVec, kusyDlazdice, textZapnutej, textZapnutejVeci } from '@/lib/konfigurator/dynamicky/pohlad'
+import { BOX_DLAZDICE, BOX_ZAPNUTEJ, HLAVICKA, ObsahHlavicky, selDlazdice } from './DlazdicaPrace'
+import { useSumaVeci } from './EditorVeci'
+import { useDynamicky } from './KontextDynamicky'
+import { VyskytDlazdice } from './VyskytDlazdice'
+
+/**
+ * Dlaždica veci (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §5 `DlazdicaVeci`, ukážka `htmlDl`): hlavička je prepínacie
+ * tlačidlo – vypnutá „od 141,57 € za kus“ a „+“ (klik pridá jeden kus na predvolené miesto a rozbalí editor), zapnutá
+ * „2 ks · spolu 283,14 €“ a „✓“ (klik vec odoberie bez otázky – oznam s Vrátiť, výskyty si pamätá). Zapnutá je cez celý
+ * riadok mriežky s výskytmi („Kúpeľňa · podomietková batéria · 1 ks · 111,10 €“) a „+ Pridať ďalšie …“. To isté telo
+ * má dlaždica bez hlavného riadku (Rozvody – „spolu 580,00 €“). Čitateľ vidí iba zapnuté veci bez ovládania.
+ */
+export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
+  const { z, konfig, zmen, akcia, upravy, gen, otvor } = useDynamicky()
+  const zapnuta = jeZapnuta(konfig, dl.id)
+  const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
+  const suma = useSumaVeci(dl)
+  // cena vypnutej veci = najnižšia suma kusu cez kombinácie volieb (engine) – iba kým je vypnutá
+  const vypnuta = useMemo(() => (zapnuta ? null : cenaZaKus(z, dl)), [zapnuta, z, dl])
+  const popis = vypnuta
+    ? vypnuta.text
+    : jeVec(dl)
+      ? textZapnutejVeci(suma, kusyDlazdice(gen, konfig, dl.id))
+      : textZapnutej(suma, vyskyty.length, dl.opakovanie !== null)
+  const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, zapnuta ? popis : '')
+
+  const prepni = () => {
+    const p = prepniDlazdicu(akcia, konfig, dl.id)
+    const hlavicka = selDlazdice(dl.id)
+    flushSync(() => {
+      if (!zmen(p.konfig, p.zapnuta ? undefined : { oznam: `Odobraté: ${dl.nazov}`, fokus: hlavicka })) return
+      otvor(p.zapnuta ? p.vyskyt : null)
+    })
+  }
+
+  return (
+    <div data-rz="dlazdica" data-dlazdica={dl.id} data-zapnuta={zapnuta || undefined} data-vec="" className={cx(BOX_DLAZDICE, zapnuta && BOX_ZAPNUTEJ, zapnuta && 'col-span-full')}>
+      {upravy ? (
+        <button type="button" aria-pressed={zapnuta} onClick={prepni} title={zapnuta ? `Odobrať: ${dl.nazov}` : undefined} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id} className={HLAVICKA}>
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? false} popisRef={sumaRef} />
+        </button>
+      ) : (
+        <div className={HLAVICKA} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id}>
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? false} />
+        </div>
+      )}
+      {zapnuta && (
+        <div className="mx-3.5 flex flex-col gap-3 border-t border-line pb-3.5 pt-3 max-md:mx-3" data-rz="telo-dlazdice">
+          <div className="flex flex-col gap-2">
+            {vyskyty.map((v) => {
+              const r = gen.vyskyty[v.id] as VysledokVyskytu | undefined
+              return r ? <VyskytDlazdice key={v.id} dl={dl} vyskyt={v} vysledok={r} /> : null
+            })}
+          </div>
+          {upravy && dl.opakovanie && (
+            <Button
+              variant="pridat"
+              size="sm"
+              className="self-start max-md:whitespace-normal max-md:text-left"
+              data-rz="pridat-vyskyt"
+              onClick={() => {
+                const p = pridajVyskyt(akcia, konfig, dl.id)
+                flushSync(() => {
+                  if (zmen(p.konfig) && p.vyskyt) otvor(p.vyskyt)
+                })
+                if (p.vyskyt) document.querySelector(`[data-rz="vyskyt"][data-vyskyt="${CSS.escape(p.vyskyt)}"]`)?.scrollIntoView({ block: 'nearest' })
+              }}
+            >
+              <Icon name="plus" size={16} />
+              Pridať {dl.opakovanie.pridatText}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

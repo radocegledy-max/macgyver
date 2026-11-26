@@ -35,6 +35,11 @@ export type PoleCenyProps = {
   kompaktne?: boolean
   /** slot „Uložiť do Správy“ (Admin) – pri prepise ceny */
   ulozenie?: ReactNode
+  /**
+   * časti poľa sú položky zalamovaného riadku rodiča („2 × [cena] štítok pôvodná …“ – riadok montáže veci), nie
+   * vlastný blok; predvolene blok
+   */
+  vRiadku?: boolean
 }
 
 /**
@@ -43,7 +48,7 @@ export type PoleCenyProps = {
  * „pôvodná“ (zmaže prepis), príplatky „+ 15 % diagonálne“ a „= 57,50 € / m²“. Bez ceny má pole plochu upozornenia
  * a „doplňte“. Interné údaje pridajú pole Nákup / MJ. Čitateľ vidí iba text.
  */
-export function PoleCeny({ cena, nazov, kluc, upravy, interne, onCena, onNakup, kompaktne = false, ulozenie }: PoleCenyProps) {
+export function PoleCeny({ cena, nazov, kluc, upravy, interne, onCena, onNakup, kompaktne = false, ulozenie, vRiadku = false }: PoleCenyProps) {
   const bezCeny = cena.predajMj === null
   const stitok = (!kompaktne || cena.zdroj !== 'cennik') && (
     <Chip tone={cena.stitok.ton} data-rz="stitok-ceny">
@@ -51,7 +56,7 @@ export function PoleCeny({ cena, nazov, kluc, upravy, interne, onCena, onNakup, 
     </Chip>
   )
   return (
-    <div className={cx('flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5', kompaktne && 'gap-x-2')} data-rz="pole-ceny">
+    <div className={vRiadku ? 'contents' : cx('flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5', kompaktne && 'gap-x-2')} data-rz="pole-ceny">
       {upravy ? (
         <PoleCisla
           hodnota={doPolaCeny(cena.predajMj)}

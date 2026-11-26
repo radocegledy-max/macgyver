@@ -8,7 +8,7 @@ import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
 import { mjL, parseNum } from '@/lib/kalkulacia'
 import type { Dlazdica, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { prepniSucast, pridajVlastnuPracu, zdrojVlastnehoMaterialu } from '@/lib/konfigurator/dynamicky/akcie'
-import type { EsteSaHodiPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { jeVec, skladaSaZRiadkov, type EsteSaHodiPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDataVyberu } from '../vyber/DataVyberu'
 import { useDynamicky } from './KontextDynamicky'
 import { RiadokEditora } from './ParameterVolby'
@@ -22,6 +22,10 @@ type Pole = 'nazov' | 'mnozstvo' | 'cena'
  * skupina sama nepridáva („+ PUR pena 6,90 €“ – klik ju zapne ako riadok s počtom, jedno Vrátiť) a „+ Vlastný materiál“
  * s mini formulárom (názov, MJ, množstvo, cena za MJ) – vlastná dlaždica patriaca skupine (stíchne so zaniknutou
  * prácou). Enter pridá, Esc / Zrušiť zavrie; chyba v živej oblasti s focusom do poľa.
+ *
+ * Vec a dlaždica bez hlavného riadku (03, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §5): jeden čip môže zapnúť viac riadkov
+ * (`Sucast.cip` – „Rohový ventil s montážou“), „+ Vlastná položka“ má iba názov a cenu za kus – patrí výskytu a ráta
+ * sa × počet kusov (`kusyVeci`; bez kusov raz).
  */
 export function EsteSaHodi({ dl, vyskyt, krok, cipy }: { dl: Dlazdica; vyskyt: Vyskyt; krok: string; cipy: EsteSaHodiPohladu[] }) {
   const { konfig, zmen, upravy, akcia, modul, definicia } = useDynamicky()
@@ -34,21 +38,25 @@ export function EsteSaHodi({ dl, vyskyt, krok, cipy }: { dl: Dlazdica; vyskyt: V
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
   if (!upravy) return null
   const nazovVlastneho = definicia.texty.vlastnaPraca ?? 'Vlastný materiál'
+  // vec / dlaždica bez hlavného riadku: vlastná položka výskytu – iba názov a cena za kus
+  const polozkaVeci = skladaSaZRiadkov(dl)
+  const vec = jeVec(dl)
 
   const pridaj = () => {
-    const mnozstvo = f.mnozstvo.trim() === '' ? null : parseNum(f.mnozstvo)
+    const mnozstvo = polozkaVeci || f.mnozstvo.trim() === '' ? null : parseNum(f.mnozstvo)
     const cena = f.cena.trim() === '' ? null : parseNum(f.cena)
     const zle: { pole: Pole; text: string } | null =
-      f.mnozstvo.trim() !== '' && mnozstvo === null ? { pole: 'mnozstvo', text: 'Množstvo musí byť číslo, napr. 2.' } : f.cena.trim() !== '' && cena === null ? { pole: 'cena', text: 'Cena musí byť číslo, napr. 12,50.' } : null
-    const v = zle
-      ? ({ ok: false, pole: zle.pole, chyba: zle.text } as const)
-      : pridajVlastnuPracu(akcia, konfig, { krok, nazov: f.nazov, mj: f.mj, cena, zdroj: zdrojVlastnehoMaterialu(f.mj), katalog: null, skupina: dl.id, mnozstvo }, { prirazka: modul.prirazka, predajKatalogu: null })
+      !polozkaVeci && f.mnozstvo.trim() !== '' && mnozstvo === null ? { pole: 'mnozstvo', text: 'Množstvo musí byť číslo, napr. 2.' } : f.cena.trim() !== '' && cena === null ? { pole: 'cena', text: 'Cena musí byť číslo, napr. 12,50.' } : null
+    const vstup = polozkaVeci
+      ? { krok, nazov: f.nazov, mj: dl.mj, cena, zdroj: vec ? ('kusyVeci' as const) : ('kusy' as const), katalog: null, vyskyt: vyskyt.id }
+      : { krok, nazov: f.nazov, mj: f.mj, cena, zdroj: zdrojVlastnehoMaterialu(f.mj), katalog: null, skupina: dl.id, mnozstvo }
+    const v = zle ? ({ ok: false, pole: zle.pole, chyba: zle.text } as const) : pridajVlastnuPracu(akcia, konfig, vstup, { prirazka: modul.prirazka, predajKatalogu: null })
     if (!v.ok) {
       setChyba({ pole: v.pole, text: v.chyba })
       poOdoslani()
       return
     }
-    if (!zmen(v.konfig, { oznam: `Pridaný materiál: ${f.nazov.trim()}`, fokus: `[data-rz="vlastny-material"][data-skupina="${CSS.escape(dl.id)}"]` })) return
+    if (!zmen(v.konfig, { oznam: `${polozkaVeci ? 'Pridaná položka' : 'Pridaný materiál'}: ${f.nazov.trim()}`, fokus: `[data-rz="vlastny-material"][data-skupina="${CSS.escape(dl.id)}"]` })) return
     flushSync(() => {
       setOtvorena(false)
       setF((x) => ({ nazov: '', mj: x.mj, mnozstvo: '', cena: '' }))
@@ -105,7 +113,8 @@ export function EsteSaHodi({ dl, vyskyt, krok, cipy }: { dl: Dlazdica; vyskyt: V
           data-rz="este-sa-hodi-cip"
           data-sucast={c.id}
           onClick={() => {
-            flushSync(() => zmen(prepniSucast(konfig, dl.id, vyskyt.id, c.id, true), { oznam: `Pridané: ${c.nazov}`, fokus: `[data-rz="este-sa-hodi"]` }))
+            // jeden čip môže zapnúť viac riadkov (`Sucast.cip`) – jedna dávka, jedno Vrátiť
+            flushSync(() => zmen(c.sucasti.reduce((k, sid) => prepniSucast(k, dl.id, vyskyt.id, sid, true), konfig), { oznam: `Pridané: ${c.nazov}`, fokus: `[data-rz="este-sa-hodi"]` }))
             document.querySelector<HTMLElement>(`[data-rz="dlazdica"][data-dlazdica="${CSS.escape(dl.id)}"] [data-rz="riadok-materialu"][data-sucast="${CSS.escape(c.id)}"] [role="switch"]`)?.focus()
           }}
         >
@@ -143,7 +152,11 @@ export function EsteSaHodi({ dl, vyskyt, krok, cipy }: { dl: Dlazdica; vyskyt: V
             }
           }}
         >
-          {pole('nazov', 'Názov', 'w-[180px] max-md:w-[150px]', { placeholder: 'napr. Kotvy do betónu', prve: true })}
+          {pole('nazov', 'Názov', polozkaVeci ? 'w-[220px] max-md:w-[170px]' : 'w-[180px] max-md:w-[150px]', { placeholder: polozkaVeci ? 'napr. Revízne dvierka' : 'napr. Kotvy do betónu', prve: true })}
+          {polozkaVeci ? (
+            pole('cena', `Cena za ${mjL(dl.mj)}`, 'w-[70px]', { placeholder: '0,00', jednotka: '€', cislo: true })
+          ) : (
+            <>
           <div>
             <label htmlFor={`${id}-mj`} className="mb-1 block text-xs font-semibold text-ink-2">
               MJ
@@ -166,12 +179,19 @@ export function EsteSaHodi({ dl, vyskyt, krok, cipy }: { dl: Dlazdica; vyskyt: V
           </div>
           {pole('mnozstvo', 'Množstvo', 'w-[56px]', { placeholder: '1', cislo: true })}
           {pole('cena', `Cena za ${mjL(f.mj)}`, 'w-[70px]', { placeholder: '0,00', jednotka: '€', cislo: true })}
+            </>
+          )}
           <Button variant="secondary" size="sm" onClick={pridaj} data-rz="vlastny-material-pridat">
             Pridať
           </Button>
           <Button variant="quiet" size="sm" onClick={zrus}>
             Zrušiť
           </Button>
+          {polozkaVeci && (
+            <p className="basis-full text-[12.5px] text-ink-2" data-rz="vlastna-polozka-veta">
+              {vec ? 'Ráta sa × počet kusov.' : 'Ráta sa raz.'}
+            </p>
+          )}
           <p id={`${id}-chyba`} aria-live="polite" className="basis-full text-[12.5px] font-bold text-warn-ink empty:hidden">
             {chyba?.text ?? ''}
           </p>

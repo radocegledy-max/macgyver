@@ -17,8 +17,9 @@ import {
   prepniVlastneMnozstvo,
   vsetkyMiestnosti,
 } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaPohladu, cipyMiestnosti, doPolaMnozstva, rozpisVyskytu, sucastiPohladu, textMnozstva, textSpolu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaPohladu, cipyMiestnosti, doPolaMnozstva, riadokVeci, rozpisVyskytu, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textSpolu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
+import { EditorVeci, useSumaVyskytuVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca, ParameterVolby, RiadokEditora } from './ParameterVolby'
 import { PoleCeny } from './PoleCeny'
@@ -32,22 +33,29 @@ export const selVyskytu = (id: string) => `[data-rz="vyskyt"][data-vyskyt="${CSS
 /**
  * Výskyt dlaždice (predloha `.vy`): riadok – vzorka farby, krátky popis („60 × 60 · Kuchyňa“), množstvo, suma
  * a zobáčik – je tlačidlo `aria-expanded` (rozbalí editor; rozbalený je najviac jeden výskyt), vedľa ✕ „Odobrať: …“
- * pri opakovanej dlaždici. Editor: parametre, Kde, Množstvo, Rozmer, Cena, Súčasti a „Spolu so súčasťami“.
+ * pri opakovanej dlaždici. Editor: parametre, Kde, Množstvo, Rozmer, Cena, Súčasti a „Spolu so súčasťami“. Vec
+ * a dlaždica bez hlavného riadku (03): riadok „Kúpeľňa · podomietková batéria · 1 ks“ so sumou aj vlastných položiek
+ * výskytu, telo `EditorVeci`.
  */
 export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vyskyt; vysledok: VysledokVyskytu }) {
-  const { otvoreny, otvor, upravy, suhrny, konfig, zmen, nastavVlastnuFormu } = useDynamicky()
+  const { z, otvoreny, otvor, upravy, suhrny, konfig, zmen, nastavVlastnuFormu } = useDynamicky()
   const id = useId()
   const otvoreny_ = upravy && otvoreny === vyskyt.id
-  const suma = suhrny.vyskyty[vyskyt.id]?.zaokruhlene ?? '0'
-  const riadokRef = useZvyraznenie<HTMLDivElement>(`vy:${vyskyt.id}`, `${vysledok.mnozstvo}|${suma}`)
-  const mnozstvo = textMnozstva(vysledok.mnozstvo, vysledok.mj)
+  const veci = skladaSaZRiadkov(dl)
+  const sumaVeci = useSumaVyskytuVeci(vyskyt.id)
+  const suma = veci ? sumaVeci.zaokruhlene : (suhrny.vyskyty[vyskyt.id]?.zaokruhlene ?? '0')
+  const riadok = veci ? riadokVeci(z, dl, vyskyt, vysledok) : { kratko: vysledok.kratko, mnozstvo: textMnozstva(vysledok.mnozstvo, vysledok.mj) }
+  const riadokRef = useZvyraznenie<HTMLDivElement>(`vy:${vyskyt.id}`, `${riadok.mnozstvo}|${suma}`)
+  const mnozstvo = riadok.mnozstvo
   const obsahRiadku = (
     <>
       {vysledok.vzorka && <span aria-hidden="true" className="size-3.5 shrink-0 rounded ramik-pola" style={{ backgroundColor: vysledok.vzorka }} />}
       <span className="min-w-0 flex-1 truncate font-bold max-md:basis-full max-md:whitespace-normal" data-rz="kratko">
-        {vysledok.kratko}
+        {riadok.kratko}
       </span>
-      <span className="whitespace-nowrap text-[13px] text-ink-2 num max-md:mr-auto">{mnozstvo}</span>
+      <span className={cx('whitespace-nowrap text-[13px] text-ink-2 num max-md:mr-auto', veci && 'font-bold')} data-rz="mnozstvo-vyskytu">
+        {mnozstvo}
+      </span>
       <span className="min-w-[88px] whitespace-nowrap text-right font-extrabold num" data-rz="suma-vyskytu">
         {eur(suma)}
       </span>
@@ -81,12 +89,12 @@ export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
         {upravy && dl.opakovanie && (
           <button
             type="button"
-            aria-label={`Odobrať: ${vysledok.kratko}`}
+            aria-label={`Odobrať: ${riadok.kratko}`}
             title="Odobrať"
             onClick={() => {
               const posledny = (konfig.dlazdice[dl.id]?.vyskyty.length ?? 0) <= 1
               zmen(odoberVyskyt(konfig, dl.id, vyskyt.id), {
-                oznam: `Odobraté: ${dl.nazov} – ${vysledok.kratko}`,
+                oznam: `Odobraté: ${dl.nazov} – ${riadok.kratko}`,
                 fokus: posledny ? `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]` : selVyskytu(vyskyt.id),
               })
               if (otvoreny_) otvor(null)
@@ -104,7 +112,7 @@ export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
       </div>
       {otvoreny_ && (
         <div id={`${id}-editor`} className="flex flex-col gap-3 border-t border-line px-3.5 pb-3.5 pt-3 max-md:px-3" data-rz="editor-vyskytu">
-          <EditorVyskytu dl={dl} vyskyt={vyskyt} vysledok={vysledok} />
+          {veci ? <EditorVeci dl={dl} vyskyt={vyskyt} vysledok={vysledok} /> : <EditorVyskytu dl={dl} vyskyt={vyskyt} vysledok={vysledok} />}
         </div>
       )}
     </div>

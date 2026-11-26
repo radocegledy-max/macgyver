@@ -179,6 +179,8 @@ export function definiciaZdravotechnika(k: OdkazyKatalogu03): DefiniciaKonfigura
         podmienka: { parameter: 'ako', je: ['pausal'] },
       }),
       riadok('pripojenia', 'Rozvod vody a odpadu k pripojeniu', 'Rozvod vody a odpadu k jednému pripojeniu', {
+        // MJ položky (ks za pripojenie), nie MJ dlaždice (set) – „4 ks × 145,00 €“
+        mj: 'ks',
         nazovRiadku: ['Rozvod vody a odpadu k jednému pripojeniu'],
         podmienka: { parameter: 'ako', je: ['pripojenia'] },
         mnozstvo: { druh: 'kusyDlazdic', znacka: ZNACKA_PRIPOJENIA, tvary: ['pripojenie', 'pripojenia', 'pripojení'] },
