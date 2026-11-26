@@ -2,11 +2,15 @@
  * Odhad ceny hypotetických volieb (odporúčanie „K búraniu sa hodí kontajner · 230,40 €“, cena rýchleho štartu,
  * „od 42,00 € / m²“, náhľad v Správe): generátor → položky → engine (`vypocitajModul`) s prirážkou modulu.
  * Rozhranie ani generátor tak nepočítajú peniaze samy.
+ *
+ * Zlúčené riadky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.4): suma modulu a počet položiek sú zo zlúčených riadkov,
+ * sumy dlaždíc, výskytov a krokov z ich častí (`castiRiadkov` – druhý výpočet enginu nad časťami).
  */
 import { vypocitajModul, sucetRiadkov } from '../modul'
 import type { Cislo, Modul, Suma, VysledokModulu } from '../typy'
 import { generujModul, polozkaZRiadku, type VstupGenerovania } from './generuj'
-import type { VysledokGenerovania } from './typy'
+import type { GenerovanyRiadok, VysledokGenerovania } from './typy'
+import { castiRiadkov } from './zlucenie'
 
 export type OdhadVolieb = {
   generovanie: VysledokGenerovania
@@ -17,7 +21,7 @@ export type OdhadVolieb = {
   naklad: Suma
   pocetRiadkov: number
   bezCeny: number
-  /** suma riadkov dlaždice */
+  /** suma riadkov dlaždice (pri zlúčených riadkoch z ich častí) */
   dlazdice: Record<string, Suma>
   /** suma riadkov výskytu */
   vyskyty: Record<string, Suma>
@@ -46,11 +50,16 @@ export function modulZGenerovania(generovanie: VysledokGenerovania, prirazka: Ci
 /** Odhad sumy volieb pri prirážke modulu (generátor + engine). */
 export function odhadVolieb(vstup: VstupGenerovania & { prirazka: Cislo; sadzbaDph?: Cislo }): OdhadVolieb {
   const generovanie = generujModul(vstup)
-  const modul = vypocitajModul(modulZGenerovania(generovanie, vstup.prirazka), { vymery: null, sadzbaDph: vstup.sadzbaDph ?? '0' })
-  const skupiny = (kluc: (r: VysledokGenerovania['riadky'][number]) => string) => {
+  const kontext = { vymery: null, sadzbaDph: vstup.sadzbaDph ?? '0' }
+  const modul = vypocitajModul(modulZGenerovania(generovanie, vstup.prirazka), kontext)
+  // sumy vecí a krokov z častí zlúčených riadkov (bez zlúčenia tie isté riadky a ten istý výsledok enginu)
+  const zlucene = generovanie.riadky.some((r) => r.zlozenie !== undefined)
+  const casti: GenerovanyRiadok[] = zlucene ? castiRiadkov(generovanie) : generovanie.riadky
+  const modulCasti = zlucene ? vypocitajModul(modulZGenerovania({ ...generovanie, riadky: casti }, vstup.prirazka), kontext) : modul
+  const skupiny = (kluc: (r: GenerovanyRiadok) => string) => {
     const ids = new Map<string, string[]>()
-    for (const r of generovanie.riadky) ids.set(kluc(r), [...(ids.get(kluc(r)) ?? []), r.konfigKluc])
-    return Object.fromEntries([...ids].map(([k, v]) => [k, sucetRiadkov(v, modul)]))
+    for (const r of casti) ids.set(kluc(r), [...(ids.get(kluc(r)) ?? []), r.konfigKluc])
+    return Object.fromEntries([...ids].map(([k, v]) => [k, sucetRiadkov(v, modulCasti)]))
   }
   return {
     generovanie,

@@ -13,6 +13,10 @@
  *   súčasti ako doteraz; súčasť dlaždice bez hlavného riadku s cenou podľa cenového parametra (`cenaPodlaVolby`) má
  *   kľúč voľby `<dlazdica>.<parameter>.<voľba>` (vlastný radiátor – cena „cestuje“ s voľbou, nie so súčasťou).
  *
+ * - predaj z cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3): pri `predajZCennika` definície, bez prepisu a so
+ *   `SnimkaCeny.predaj` (položka s vlastnou cenou) ide riadok ako `own` – nákup ako inak, prirážka = predaj ÷ nákup − 1
+ *   na 10 desatinných miest (stĺpec `vlastna_prirazka`), predaj / MJ v engine = predaj cenníka (± 1e-10).
+ *
  * Generátor nečíta cenník živý, iba snímku `konfig.ceny`.
  */
 import type { Desatinne } from '../desatinne'
@@ -42,6 +46,20 @@ import type {
 /** Zaokrúhlenie ceny MJ na 4 desatinné miesta ROUND_HALF_UP. */
 export function r4(x: Desatinne): Desatinne {
   return x.toDecimalPlaces(4, D.ROUND_HALF_UP)
+}
+
+/** Prirážka položky s vlastnou cenou: predaj ÷ nákup − 1 na 10 desatinných miest (ROUND_HALF_UP, stĺpec `podiel`). */
+export function prirazkaZPredaja(predajMj: Cislo, nakupMj: Cislo): Cislo {
+  return cislo(d(predajMj).div(d(nakupMj)).minus(JEDNA).toDecimalPlaces(10, D.ROUND_HALF_UP))
+}
+
+/**
+ * Snímka položky s vlastnou cenou (§3.3): predaj cenníka `predajMj` je iný, než dá predvolená prirážka modulu – pri
+ * cene bez cenníkovej ceny a s nákupom > 0. Vráti predaj, inak null (položka sa ráta prirážkou modulu).
+ */
+export function vlastnyPredaj(c: { nakupMj: Cislo | null; cennikovaCena: Cislo | null; predajMj: Cislo | null }, prirazkaModulu: Cislo): Cislo | null {
+  if (c.cennikovaCena !== null || c.nakupMj === null || c.predajMj === null || !d(c.nakupMj).gt(0)) return null
+  return r4(d(c.nakupMj).times(JEDNA.plus(d(prirazkaModulu)))).eq(d(c.predajMj)) ? null : cislo(d(c.predajMj))
 }
 
 /**
@@ -105,15 +123,23 @@ export type PoliaCeny = {
   pevnaCena: Cislo | null
   cennikovaCena: Cislo | null
   rabat: Cislo | null
+  /** iba režim `own` (predaj z cenníka) */
+  vlastnaPrirazka?: Cislo
 }
 
-/** Polia ceny riadku z prepisu alebo snímky cenníka, vynásobené koeficientom príplatkov. */
-export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfig: Pick<KonfigModulu, 'ceny'>, koeficient: Desatinne): PoliaCeny {
+/**
+ * Polia ceny riadku z prepisu alebo snímky cenníka, vynásobené koeficientom príplatkov. `predajZCennika` (voľba
+ * definície) = položka s vlastnou cenou (`SnimkaCeny.predaj`) ide ako `own` s jej prirážkou (§3.3).
+ */
+export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfig: Pick<KonfigModulu, 'ceny'>, koeficient: Desatinne, predajZCennika = false): PoliaCeny {
   const snimka = katalog === null ? undefined : konfig.ceny[katalog]
   const krat = (x: Desatinne | null) => (x === null ? null : cislo(r4(x.times(koeficient))))
   if (prepis) {
     const nakup = prepis.nakupMj !== null ? d(prepis.nakupMj) : nakupZoSnimky(snimka)
     return { rezim: 'fixed', nakupMj: krat(nakup), pevnaCena: krat(d(prepis.predajMj)), cennikovaCena: null, rabat: null }
+  }
+  if (predajZCennika && snimka?.predaj !== undefined && snimka.cennikovaCena === null && snimka.nakupMj !== null && d(snimka.nakupMj).gt(0)) {
+    return { rezim: 'own', nakupMj: krat(d(snimka.nakupMj)), pevnaCena: null, cennikovaCena: null, rabat: null, vlastnaPrirazka: prirazkaZPredaja(snimka.predaj, snimka.nakupMj) }
   }
   if (snimka?.cennikovaCena != null) {
     return {

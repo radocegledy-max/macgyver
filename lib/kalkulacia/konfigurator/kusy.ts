@@ -6,11 +6,15 @@
  *
  * Kusy sú celé čísla (zod: miestnosť 1 – 9 999, „Inde“ 0 – 9 999); počíta sa cez decimal.js, výstup sú reťazce `Cislo`.
  * Napevno podľa názvu miestnosti nič – rozhodujú značky a okná miestností (dáta šablóny).
+ *
+ * Zvyčajné počty (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.1): počet veci v miestnosti podľa jej značiek (prvé
+ * pravidlo, ktorého značku miestnosť má, inak `inak`), rozdelenie po miestnostiach, prázdne riadky mriežky a súčet
+ * kusov výskytu.
  */
 import type { Desatinne } from '../desatinne'
 import { cislo, d, D, NULA } from '../desatinne'
 import type { Cislo, Miestnost, Rozpocet } from '../typy'
-import type { Dlazdica, Id, KonfigModulu, MiestoKusu, NavrhMnozstva, Rozmiestnenie, Vyskyt } from './typy'
+import type { DefiniciaKonfiguratora, Dlazdica, Id, KonfigModulu, Krok, MiestoKusu, NavrhMnozstva, Rozmiestnenie, Vyskyt, ZvycajnePocty } from './typy'
 
 /** Čo kusy potrebujú z miestnosti zákazky (poradie, okná, dvere, značky). */
 export type MiestnostKusu = Pick<Miestnost, 'kod' | 'poradie' | 'okna' | 'dvere' | 'znacky'>
@@ -168,4 +172,61 @@ export function kusyVMiestnosti(r: Pick<Rozpocet, 'moduly'>, kod: string): Cislo
     }
   }
   return cislo(n)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zvyčajné počty a mriežka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.1)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Zvyčajný počet veci v miestnosti: prvé pravidlo, ktorého značku miestnosť má, inak `inak` (miestnosť bez značiek =
+ * `inak`). Celé nezáporné číslo.
+ */
+export function zvycajnyPocet(z: ZvycajnePocty, m: Pick<Miestnost, 'znacky'>): number {
+  const pravidlo = z.pravidla.find((p) => m.znacky.includes(p.znacka))
+  return kus(pravidlo ? pravidlo.pocet : z.inak).toNumber()
+}
+
+/**
+ * Zvyčajné počty veci po miestnostiach (v poradí miestností, iba miestnosti s kladným počtom); `vyber` = iba tieto
+ * kódy. Vec bez zvyčajných počtov = nič.
+ */
+export function rozdelenieZvycajne(dl: Pick<Dlazdica, 'zvycajne'>, miestnosti: readonly MiestnostKusu[], vyber?: readonly string[]): Record<string, Cislo> {
+  const out: Record<string, Cislo> = {}
+  if (!dl.zvycajne) return out
+  const kody = vyber === undefined ? null : new Set(vyber)
+  for (const m of zoradene(miestnosti)) {
+    if (kody !== null && !kody.has(m.kod)) continue
+    const n = zvycajnyPocet(dl.zvycajne, m)
+    if (n > 0) out[m.kod] = String(n)
+  }
+  return out
+}
+
+/** Všetky kusy výskytu (súčet čísel rozmiestnenia vrátane „Inde“ a zaniknutých kódov); bez rozmiestnenia 0. */
+export function sucetKusov(v: Pick<Vyskyt, 'rozmiestnenie'>): Cislo {
+  const r = v.rozmiestnenie ?? BEZ_KUSOV
+  return cislo(Object.values(r.miestnosti).reduce((s, n) => s.plus(kus(n)), kus(r.inde)))
+}
+
+/** Veci kroku (zdroj `kusyVMiestnostiach`, aj v detailoch) v poradí definície. */
+export function veciKroku(krok: Pick<Krok, 'dlazdice' | 'detaily'>): Dlazdica[] {
+  return [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])].filter((dl) => dl.mnozstvo.druh === 'kusyVMiestnostiach')
+}
+
+/**
+ * Prázdne riadky mriežky kroku: kódy miestností (v poradí miestností), v ktorých nemá kus žiadny výskyt zapnutej veci
+ * kroku – „Vyplniť zvyčajné počty“ vyplní práve tieto. Vypnutá vec (zapamätané výskyty) sa neráta.
+ */
+export function prazdneMiestnosti(definicia: DefiniciaKonfiguratora, konfig: Pick<KonfigModulu, 'dlazdice'>, krok: Id, miestnosti: readonly MiestnostKusu[]): string[] {
+  const k = definicia.kroky.find((x) => x.id === krok)
+  if (!k) return []
+  const obsadene = new Set<string>()
+  for (const dl of veciKroku(k)) {
+    if (!konfig.dlazdice[dl.id]?.zapnuta) continue
+    for (const kod of obsadeneKusmi(konfig, dl.id)) obsadene.add(kod)
+  }
+  return zoradene(miestnosti)
+    .map((m) => m.kod)
+    .filter((kod) => !obsadene.has(kod))
 }
