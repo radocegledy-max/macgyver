@@ -38,6 +38,8 @@ async function otvorRiadok(panel: Locator, nazov: string): Promise<Locator> {
 }
 
 const vety = async (r: Locator) => (await r.locator('[data-rz="veta-vypoctu"]').allTextContents()).map(nb)
+/** Celá veta výpočtu – medzi číslom a jednotkou je pevná medzera (tá istá veta ako v zákazke, `textVypoctu`). */
+const veta = (t: string) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s')}$`)
 
 test.describe('Admin', () => {
   test.use(prihlasenyAko('admin'))
@@ -74,7 +76,7 @@ test.describe('Admin', () => {
     const flex = lep.locator('[data-variant="Flexibilné"]')
     await flex.getByLabel('Spotreba – Flexibilné').fill('6')
     await flex.getByLabel('Balenie – Flexibilné').fill('20')
-    await expect(lep.locator('[data-rz="veta-vypoctu"]').nth(1)).toHaveText(/Flexibilné: Pri 10 m²: 10 m² × 6 kg = 60 kg \+ 10 % rezerva → 4\s+vrecia po 20 kg/)
+    await expect(lep.locator('[data-rz="veta-vypoctu"]').nth(1)).toHaveText(veta('Flexibilné: Pri 10 m²: 10 m² × 6 kg = 60 kg + 10 % rezerva → 4 vrecia po 20 kg'))
     await overBezPretecenia(page)
     await panel.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
     await expect(panel.getByText('Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
@@ -99,7 +101,7 @@ test.describe('Admin', () => {
     await novy.getByLabel('Veľkosť balenia').fill('5')
     await novy.getByLabel('Jednotka riadku').selectOption('vrece')
     await novy.getByLabel('Patrí medzi lepidlá, hmoty a farby').check()
-    await expect(novy.locator('[data-rz="veta-vypoctu"]')).toHaveText(/^Pri 10 m²: 10 m² × 0,3 kg = 3 kg \+ 10 % rezerva → 1\s+vrece po 5 kg$/)
+    await expect(novy.locator('[data-rz="veta-vypoctu"]')).toHaveText(veta('Pri 10 m²: 10 m² × 0,3 kg = 3 kg + 10 % rezerva → 1 vrece po 5 kg'))
     await panel.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
     await expect(panel.getByText('Dlaždica je uložená.', { exact: true })).toBeVisible()
     const po = (await aktivnaDefinicia(KOD_02)).definicia
@@ -125,7 +127,7 @@ test.describe('Admin', () => {
     const r = panel.locator('[data-sucast="Podložka"]')
     await r.getByLabel('Spotreba na 1 m²').fill('1,1')
     await r.getByLabel('Jednotka spotreby').fill('m²')
-    await expect(r.locator('[data-rz="veta-vypoctu"]')).toHaveText('Pri 10 m²: 10 m² × 1,1 m² = 11 m² + 10 % rezerva → 12,1 m²')
+    await expect(r.locator('[data-rz="veta-vypoctu"]')).toHaveText(veta('Pri 10 m²: 10 m² × 1,1 m² = 11 m² + 10 % rezerva → 12,10 m²'))
     await overBezPretecenia(page)
     await panel.getByRole('button', { name: 'Pridať dlaždicu' }).click()
     await expect(page.getByText('Dlaždica „Materiál na plávajúcu podlahu“ je uložená.')).toBeVisible()
