@@ -4,11 +4,12 @@
  * s cenou „príklad“ pri 38 %), miestnosti šablóny po seede 04 (Chodba so značkou `chodba`) a staršej zákazky.
  */
 import type { Miestnost, Rozpocet } from '@/lib/kalkulacia'
-import { vlastnyPredaj } from '@/lib/kalkulacia/konfigurator/ceny'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { najkratsiaPrirazka, predajPriVlastnejPrirazke, r4 } from '@/lib/kalkulacia/konfigurator/ceny'
 import type { VstupGenerovania } from '@/lib/kalkulacia/konfigurator/generuj'
 import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { DefiniciaKonfiguratora, KonfigModulu, Rozmiestnenie, SnimkaCeny, Uuid, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
-import { definiciaElektroinstalacia, NOVE_POLOZKY_04, SEKCIE_04, ZNACKA_CHODBA } from '@/lib/data/jadro/definicie/elektroinstalacia'
+import { definiciaElektroinstalacia, NOVE_POLOZKY_04, PRIRAZKA_PRIKLADU_04, SEKCIE_04, ZNACKA_CHODBA } from '@/lib/data/jadro/definicie/elektroinstalacia'
 import { miestnostiVzoru } from './konfigurator'
 
 export const DEFINICIA_04_ID = '44444444-4444-4444-8444-444444444444'
@@ -100,13 +101,24 @@ export function definicia04(zmena: Partial<DefiniciaKonfiguratora> = {}): Defini
 }
 
 /**
- * Snímka cien všetkých položiek cenníka 04 tak, ako ju dá `cenyKatalogovDb` pri prirážke modulu 10 %: nákup, predaj
- * položiek s vlastnou cenou (`vlastnyPredaj`), názov; nové položky s cenou „príklad“ (nákup a predaj × 1,38).
+ * Vlastná prirážka položky po seede 04 (`katalog_polozka.vlastna_prirazka`): položky vzoru, ktorých predaj ≠ nákup ×
+ * 1,1, dostanú najkratšiu prirážku, ktorá dá ich predaj (7 × 0,38 a hrebeň 1,2); nové položky 0,38; ostatné null.
+ */
+export function vlastnaPrirazka04(nazov: string): string | null {
+  if (NOVE_POLOZKY_04.some((p) => p.nazov === nazov)) return PRIRAZKA_PRIKLADU_04
+  const p = CENNIK_04[nazov]
+  if (!p?.nakup || !p.predaj || r4(d(p.nakup).times(d(PRIRAZKA_04).plus(1))).eq(d(p.predaj))) return null
+  return najkratsiaPrirazka(p.nakup, p.predaj)
+}
+
+/**
+ * Snímka cien všetkých položiek cenníka 04 tak, ako ju dá `cenyKatalogovDb` po seede: nákup, predaj položiek
+ * s vlastnou prirážkou (`vlastnaPrirazka04`), názov; nové položky s cenou „príklad“ (nákup a predaj × 1,38).
  */
 export function snimka04(): Record<Uuid, SnimkaCeny> {
   const out: Record<Uuid, SnimkaCeny> = {}
-  const pridaj = (nazov: string, nakup: string | null, predajMj: string | null, priklad: boolean) => {
-    const predaj = vlastnyPredaj({ nakupMj: nakup, cennikovaCena: null, predajMj }, PRIRAZKA_04)
+  const pridaj = (nazov: string, nakup: string | null, priklad: boolean) => {
+    const predaj = predajPriVlastnejPrirazke({ nakupMj: nakup, cennikovaCena: null }, vlastnaPrirazka04(nazov))
     out[idKatalogu04(nazov)] = {
       nakupMj: nakup,
       cennikovaCena: null,
@@ -117,8 +129,8 @@ export function snimka04(): Record<Uuid, SnimkaCeny> {
       nazov,
     }
   }
-  for (const [nazov, p] of Object.entries(CENNIK_04)) pridaj(nazov, p.nakup, p.predaj, false)
-  for (const p of NOVE_POLOZKY_04) pridaj(p.nazov, p.prikladNakup, p.prikladPredaj, true)
+  for (const [nazov, p] of Object.entries(CENNIK_04)) pridaj(nazov, p.nakup, false)
+  for (const p of NOVE_POLOZKY_04) pridaj(p.nazov, p.prikladNakup, true)
   return out
 }
 

@@ -27,18 +27,21 @@
  *    Existujúcu cenu, položku, MJ ani iné nastavenie firmy nikdy neprepíše;
  * 6. **definícia 04 Elektroinštalácia** (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §7.1) – iba ak `elektroinstalacia` ešte
  *    nemá žiadnu revíziu: odkazy `kat(…)` v cenníku `elektroinstalacia` (aktívne, názov po `trim()`), sekcie a MJ riadkov
- *    = sekcie a MJ použitých položiek cenníka, 5 nových položiek `nova(…)` s cenou „príklad“ (nákup zo vzorového Excelu
- *    a predaj × 1,38 na 4 desatinné miesta) iba ak položka nemá žiadny záznam ceny, MJ iba položkám bez MJ, šablóne
- *    „Chodba“ značka `chodba` (iba pridať), revízia 1 a `nastavenie_modulu.definicia_id`. Existujúcu cenu, položku,
- *    názov, MJ ani iné nastavenie firmy nikdy neprepíše.
+ *    = sekcie a MJ použitých položiek cenníka, 5 nových položiek `nova(…)` s vlastnou prirážkou 0,38 a cenou „príklad“
+ *    (nákup zo vzorového Excelu a predaj × 1,38 na 4 desatinné miesta) iba ak položka nemá žiadny záznam ceny,
+ *    vlastná prirážka položkám cenníka 04 bez nej, ktorých platný predaj sa líši od prirážky konfigurátora (najkratšia
+ *    prirážka, ktorá dá ich predaj – rozhodnutie koordinátora k15), MJ iba položkám bez MJ, šablóne „Chodba“ značka
+ *    `chodba` (iba pridať), revízia 1 a `nastavenie_modulu.definicia_id`. Existujúcu cenu, položku, názov, MJ ani iné
+ *    nastavenie firmy nikdy neprepíše (záznamy cien sa nemenia).
  *
  * Každý zápis ide do AuditLogu so zdrojom `system` (záznamy vracia volajúcemu).
  */
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { dnesnyDatum } from '@/lib/cennik/cena'
+import { aktualnaCena, dnesnyDatum } from '@/lib/cennik/cena'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogCena, katalogPolozka, konfiguratorDefinicia, miestnost, nastavenia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { najkratsiaPrirazka, r4 } from '@/lib/kalkulacia/konfigurator/ceny'
 import type { Cislo } from '@/lib/kalkulacia'
 import type { Cena, DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
@@ -47,7 +50,7 @@ import type { ZaznamAuditu } from './audit'
 import { aktivneDefinicieDb, nacitajDefinicie, POPIS_PRIKLADU_CENY } from './definicie'
 import { bezChybajucichPrac, CENY_PRIKLADU_02, definiciaStavbaMaterial, KOD_MODULU_02 } from './definicie/stavba-material'
 import { definiciaZdravotechnika, KOD_MODULU_03, NOVE_POLOZKY_03, ZNACKA_WC } from './definicie/zdravotechnika'
-import { definiciaElektroinstalacia, KOD_MODULU_04, NOVE_POLOZKY_04, ZNACKA_CHODBA, type NovaPolozka04 } from './definicie/elektroinstalacia'
+import { definiciaElektroinstalacia, KOD_MODULU_04, NOVE_POLOZKY_04, PRIRAZKA_PRIKLADU_04, ZNACKA_CHODBA, type NovaPolozka04 } from './definicie/elektroinstalacia'
 import {
   definiciaStavbaPraca,
   KOD_MODULU_01,
@@ -88,6 +91,8 @@ export type VysledokElektroinstalacie = {
   novePolozky: number
   /** ceny „príklad“ (nákup a predaj × 1,38) položkám bez akejkoľvek ceny (iba nové položky z `nova(…)`) */
   cenyPrikladu: number
+  /** existujúce položky cenníka 04, ktoré dostali vlastnú prirážku podľa svojho predaja (7 × 0,38 a hrebeň 1,2) */
+  vlastnePrirazky: number
   /** položky cenníka bez mernej jednotky, ktorým sa doplnila MJ riadku */
   doplneneMj: number
   /** názvy položiek `kat(…)`, ktoré cenník 04 nemá (riadky ostali bez ceny) */
@@ -140,7 +145,7 @@ export function prazdnyVysledokDefinicii(): VysledokDefinicii {
     miestnostiVzoru: 0,
     material: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], vynechaneSkupiny: [] },
     zdravotechnika: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaWc: false, vynechaneOdporucania: [] },
-    elektroinstalacia: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: false, vynechaneOdporucania: [] },
+    elektroinstalacia: { definicia: false, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: false, vynechaneOdporucania: [] },
   }
 }
 
@@ -517,9 +522,25 @@ async function naplnDefiniciu04(tx: DbAleboTransakcia, v: VysledokElektroinstala
   if (ma) return
 
   const cennik = await tx
-    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, poradie: katalogPolozka.poradie, sekcia: katalogPolozka.sekcia, mj: katalogPolozka.mj })
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, poradie: katalogPolozka.poradie, sekcia: katalogPolozka.sekcia, mj: katalogPolozka.mj, vlastnaPrirazka: katalogPolozka.vlastnaPrirazka })
     .from(katalogPolozka)
     .where(and(eq(katalogPolozka.modulKod, KOD_MODULU_04), eq(katalogPolozka.aktivna, true)))
+
+  // vlastná prirážka existujúcim položkám (rozhodnutie koordinátora k15): platný predaj ≠ round4(nákup × (1 + prirážka
+  // konfigurátora)) → najkratšia prirážka, ktorá ho dá; ceny ani položky s prirážkou sa nemenia
+  const prirazka04 = await prirazkaModulu(tx, KOD_MODULU_04)
+  const bezPrirazky = cennik.filter((p) => p.vlastnaPrirazka === null)
+  const zaznamy =
+    bezPrirazky.length === 0 ? [] : await tx.select().from(katalogCena).where(inArray(katalogCena.katalogPolozkaId, bezPrirazky.map((p) => p.id)))
+  for (const p of [...bezPrirazky].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk') || (a.id < b.id ? -1 : 1))) {
+    const c = aktualnaCena(zaznamy.filter((x) => x.katalogPolozkaId === p.id).map((x) => ({ ...x, vytvorene: x.vytvorene.toISOString() })), dnesnyDatum())
+    if (!c || c.cennikovaCena !== null || c.nakupMj === null || c.predajMj === null || !d(c.nakupMj).gt(0)) continue
+    if (r4(d(c.nakupMj).times(d(prirazka04).plus(1))).eq(d(c.predajMj))) continue
+    const vlastna = najkratsiaPrirazka(d(c.nakupMj).toFixed(), d(c.predajMj).toFixed())
+    await tx.update(katalogPolozka).set({ vlastnaPrirazka: vlastna, zmenilId: ktoId }).where(eq(katalogPolozka.id, p.id))
+    audit.push(zaznam('katalog_polozka', p.id, 'vlastnaPrirazka', null, vlastna))
+    v.vlastnePrirazky++
+  }
   const podlaNazvu = new Map<string, { id: Uuid; sekcia: string; mj: string }>()
   for (const p of [...cennik].sort((a, b) => (a.id < b.id ? -1 : 1))) if (!podlaNazvu.has(p.nazov.trim())) podlaNazvu.set(p.nazov.trim(), { id: p.id, sekcia: p.sekcia, mj: p.mj })
   let poradie = cennik.reduce((m, p) => Math.max(m, p.poradie), 0)
@@ -539,13 +560,14 @@ async function naplnDefiniciu04(tx: DbAleboTransakcia, v: VysledokElektroinstala
     mj,
   })
   for (const p of nove.values()) {
+    // nová položka má vlastnú prirážku sekcie (38 %) – predaj „príkladu“ = nákup × 1,38 aj po zmene prirážky konfigurátora
     const [r] = await tx
       .insert(katalogPolozka)
-      .values({ nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_04, sekcia: p.sekcia, poradie: ++poradie, zmenilId: ktoId })
+      .values({ nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_04, sekcia: p.sekcia, poradie: ++poradie, vlastnaPrirazka: PRIRAZKA_PRIKLADU_04, zmenilId: ktoId })
       .returning({ id: katalogPolozka.id })
     const id = (r as { id: string }).id
     podlaNazvu.set(p.nazov, { id, sekcia: p.sekcia, mj: p.mj })
-    audit.push(zaznam('katalog_polozka', id, null, null, { nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_04, sekcia: p.sekcia, poradie }))
+    audit.push(zaznam('katalog_polozka', id, null, null, { nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_04, sekcia: p.sekcia, poradie, vlastnaPrirazka: PRIRAZKA_PRIKLADU_04 }))
   }
   v.novePolozky = nove.size
   v.chybajucePolozky = [...chybajuce].sort((a, b) => a.localeCompare(b, 'sk'))
@@ -641,7 +663,7 @@ export function popisDefinicii(v: VysledokDefinicii): string[] {
   const e = v.elektroinstalacia
   if (e.definicia) {
     riadky.push(
-      `definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: ${e.novePolozky}, ceny „príklad“ položkám bez ceny: ${e.cenyPrikladu}, doplnené merné jednotky položkám cenníka: ${e.doplneneMj}${e.znackaChodba ? ', šablóna miestnosti „Chodba“ dostala značku chodba' : ''})`,
+      `definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: ${e.novePolozky}, ceny „príklad“ položkám bez ceny: ${e.cenyPrikladu}, vlastná prirážka položkám cenníka: ${e.vlastnePrirazky}, doplnené merné jednotky položkám cenníka: ${e.doplneneMj}${e.znackaChodba ? ', šablóna miestnosti „Chodba“ dostala značku chodba' : ''})`,
     )
   }
   for (const n of e.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 04 nie je – riadok ostal bez ceny (doplňte ju v cenníku)`)

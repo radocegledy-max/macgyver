@@ -120,6 +120,13 @@
       "when": 1795590647559,
       "tag": "0016_agent",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795728633294,
+      "tag": "0017_vlastna_prirazka",
+      "breakpoints": true
     }
   ]
 }

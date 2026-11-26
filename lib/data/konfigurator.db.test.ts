@@ -301,6 +301,32 @@ describe('seed definície 01 (naplnSpravu)', () => {
       ['Rámček 1-násobný', '1.5314', '2.1133'],
     ])
     expect(ceny04.find((c) => c.nazov === 'hrebeň prepojovací 1F')).toMatchObject({ nakup: '14.0000', predaj: '30.8000', popis: expect.not.stringContaining('Príklad') })
+    // vlastná prirážka (stĺpec položky, migrácia 0017): 7 položiek sekcie Zásuvky a vypínače s 0,38 (predaj vzoru
+    // = nákup × 1,38), hrebeň 1,2 (14,00 → 30,80 – chyba vzorového Excelu, seed ju neopravuje) a 5 nových s 0,38
+    const prirazky = await db()
+      .select({ nazov: katalogPolozka.nazov, p: katalogPolozka.vlastnaPrirazka })
+      .from(katalogPolozka)
+      .where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), sql`${katalogPolozka.vlastnaPrirazka} is not null`))
+    expect(prirazky.map((x) => [x.nazov, x.p]).sort()).toEqual(
+      [
+        ['Ethernetové pripojenie', '0.3800000000'],
+        ['Kryt 2xRJ', '0.3800000000'],
+        ['Kryt spínača', '0.3800000000'],
+        ['Kryt spínača 1-tlačidlový', '0.3800000000'],
+        ['Kryt zásuvky s clonkami', '0.3800000000'],
+        ['Prístroj spínača', '0.3800000000'],
+        ['Prístroj spínača č. 1 jednopólový', '0.3800000000'],
+        ['Prístroj spínača č. 5 sériový', '0.3800000000'],
+        ['Prístroj spínača č. 6 striedavý', '0.3800000000'],
+        ['Prístroj zásuvky s clonkami', '0.3800000000'],
+        ['Rámček', '0.3800000000'],
+        ['Rámček 1-násobný', '0.3800000000'],
+        ['hrebeň prepojovací 1F', '1.2000000000'],
+      ].sort(),
+    )
+    // ostatné moduly vlastnú prirážku nemajú (01 – 03 sa nedotkne)
+    const [ine] = await db().select({ n: sql<number>`count(*)::int` }).from(katalogPolozka).where(sql`${katalogPolozka.modulKod} <> 'elektroinstalacia' and ${katalogPolozka.vlastnaPrirazka} is not null`)
+    expect(ine?.n).toBe(0)
     const [chodba] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
     expect(chodba?.znacky).toEqual(['chodba'])
     // vzor: modul 04 bez volieb, miestnosti vzoru (Chodba) sa nemenia
@@ -317,6 +343,15 @@ describe('seed definície 01 (naplnSpravu)', () => {
     // nepoužíva), hrebeň a 5 príkladov
     expect(Object.values(ceny).filter((c) => c.predaj !== undefined)).toHaveLength(12)
     expect(Object.values(ceny).filter((c) => c.priklad)).toHaveLength(5)
+    // zmena predvolenej prirážky konfigurátora (10 % → 15 %): predaj položiek s vlastnou prirážkou sa nezmení, ostatné
+    // predaj nedostanú (riadky `inherit` sa prepočítajú novou prirážkou)
+    await db().update(nastavenieModulu).set({ predvolenaPrirazka: '0.15' }).where(eq(nastavenieModulu.modulKod, 'elektroinstalacia'))
+    try {
+      const { ceny: po } = await cenyKatalogovDb(db(), katalogyDefinicie(def04))
+      expect(po).toEqual(ceny)
+    } finally {
+      await db().update(nastavenieModulu).set({ predvolenaPrirazka: '0.1' }).where(eq(nastavenieModulu.modulKod, 'elektroinstalacia'))
+    }
     // nová zákazka zo šablóny: 7 miestností šablóny po seede (Chodba so značkou chodba)
     const sablona = await sablonaMiestnostiDb(db())
     const mena = ['Obývačka', 'Kuchyňa', 'Spálňa', 'Detská izba', 'Kúpeľňa', 'WC', 'Chodba']
@@ -339,6 +374,13 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(sucet('kompletna', miestnosti)).toEqual([34, 0, '2969.40'])
     expect(sucet('vymena', miestnosti)).toEqual([8, 0, '451.69'])
     expect(sucet('kuchyna', miestnosti)).toEqual([21, 0, '717.73'])
+    // pri prirážke konfigurátora 15 % sa prepočítajú iba riadky bez vlastnej prirážky (kryt zásuvky ostáva 1,2112 €)
+    const k15 = start('kompletna', miestnosti)
+    const o15 = odhadVolieb({ definicia: def04, konfig: { ...k15, ceny: snimkaVolieb(def04, k15, null) }, miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje: {}, prirazka: '0.15' })
+    const riadok = (predmet: string) => o15.modul.polozky[o15.generovanie.riadky.find((r) => r.predmet === predmet)!.konfigKluc]!
+    expect(riadok('Kryt zásuvky s clonkami').predajMj?.slice(0, 6)).toBe('1.2111')
+    expect(riadok('krabičky univerzálne').predajMj).toBe('0.345')
+    expect(o15.predaj.zaokruhlene).not.toBe('2969.40')
     // vzorová zákazka (Chodba bez chodba, WC so značkou wc): Chodba „inak“ – o 1 zásuvku a 2 svetlá menej, vypínač rovnako
     const kVzor = start('kompletna', vzor.rozpocet.miestnosti)
     expect(Object.fromEntries(['zasuvky', 'vypinace', 'svetla', 'internet'].map((id) => [id, kVzor.dlazdice[id]!.vyskyty[0]!.rozmiestnenie!.miestnosti.m7 ?? '0']))).toEqual({ zasuvky: '1', vypinace: '1', svetla: '1', internet: '0' })
@@ -449,11 +491,14 @@ describe('seed definície 01 (naplnSpravu)', () => {
     await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id04))
     await db().update(katalogPolozka).set({ mj: 'kpl' }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'B16')))
     await db().update(sablonaMiestnosti).set({ znacky: ['moja'] }).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
+    // Admin zmenil vlastnú prirážku krytu zásuvky – iná hodnota sa nikdy neprepíše
+    await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.5' }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'Kryt zásuvky s clonkami')))
     try {
       const v = await naplnSpravu(db())
-      expect(v.definicie.elektroinstalacia).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: true, vynechaneOdporucania: [] })
+      // vlastná prirážka položiek už je – nenastaví sa znova ani neprepíše
+      expect(v.definicie.elektroinstalacia).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: true, vynechaneOdporucania: [] })
       expect(popisDefinicii(v.definicie)).toEqual([
-        'definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: 0, ceny „príklad“ položkám bez ceny: 0, doplnené merné jednotky položkám cenníka: 0, šablóna miestnosti „Chodba“ dostala značku chodba)',
+        'definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: 0, ceny „príklad“ položkám bez ceny: 0, vlastná prirážka položkám cenníka: 0, doplnené merné jednotky položkám cenníka: 0, šablóna miestnosti „Chodba“ dostala značku chodba)',
       ])
       expect(await pocetCien()).toBe(pred)
       const [b16] = await db().select({ mj: katalogPolozka.mj }).from(katalogPolozka).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'B16')))
@@ -465,9 +510,16 @@ describe('seed definície 01 (naplnSpravu)', () => {
       expect(def.kroky[2]!.dlazdice[0]!.sucasti.find((s) => s.id === 'b16')?.mj).toBe('kpl')
       const [chodba] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
       expect(chodba?.znacky).toEqual(['moja', 'chodba'])
-      // ďalšie naplnenie 04 už nerobí nič (revízia je)
+      const [kryt] = await db().select({ p: katalogPolozka.vlastnaPrirazka }).from(katalogPolozka).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'Kryt zásuvky s clonkami')))
+      expect(kryt?.p).toBe('0.5000000000')
+      // ďalšie naplnenie 04 už nerobí nič (revízia je) – ani pri vlastnej prirážke zrušenej Adminom
+      await db().update(katalogPolozka).set({ vlastnaPrirazka: null }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'hrebeň prepojovací 1F')))
       expect((await naplnSpravu(db())).definicie.elektroinstalacia.definicia).toBe(false)
+      const [hreben] = await db().select({ p: katalogPolozka.vlastnaPrirazka }).from(katalogPolozka).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'hrebeň prepojovací 1F')))
+      expect(hreben?.p).toBeNull()
     } finally {
+      await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.38' }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'Kryt zásuvky s clonkami')))
+      await db().update(katalogPolozka).set({ vlastnaPrirazka: '1.2' }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'hrebeň prepojovací 1F')))
       await db().update(katalogPolozka).set({ mj: 'ks' }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'B16')))
       await db().update(sablonaMiestnosti).set({ znacky: ['chodba'] }).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
     }

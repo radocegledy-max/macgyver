@@ -543,8 +543,8 @@ export type SnimkaCeny = {
   /** cena je príklad (zdroj „rucne“ s popisom „Príklad z ukážky konfigurátora – overte“) – štítok „príklad“ */
   priklad: boolean
   /**
-   * predaj / MJ položky s vlastnou cenou (predaj cenníka ≠ nákup × (1 + predvolená prirážka modulu)) – iba pri
-   * definícii s `predajZCennika` (riadok `own`, §3.3); chýba = predaj podľa prirážky modulu
+   * predaj / MJ položky s vlastnou prirážkou (`katalog_polozka.vlastna_prirazka`: round4(nákup × (1 + vlastná))) –
+   * iba pri definícii s `predajZCennika` (riadok `own`, §3.3); chýba = predaj podľa prirážky konfigurátora
    */
   predaj?: Cislo
   /**

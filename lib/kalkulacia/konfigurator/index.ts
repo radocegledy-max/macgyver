@@ -36,9 +36,10 @@ export {
   nakupZPredaja,
   pasmoPravidla,
   poliaCeny,
+  najkratsiaPrirazka,
+  predajPriVlastnejPrirazke,
   prirazkaZPredaja,
   r4,
-  vlastnyPredaj,
   zdrojCeny,
 } from './ceny'
 export type { CenaSucasti, PoliaCeny } from './ceny'

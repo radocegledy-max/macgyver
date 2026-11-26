@@ -54,12 +54,27 @@ export function prirazkaZPredaja(predajMj: Cislo, nakupMj: Cislo): Cislo {
 }
 
 /**
- * Snímka položky s vlastnou cenou (§3.3): predaj cenníka `predajMj` je iný, než dá predvolená prirážka modulu – pri
- * cene bez cenníkovej ceny a s nákupom > 0. Vráti predaj, inak null (položka sa ráta prirážkou modulu).
+ * Predaj / MJ položky s vlastnou prirážkou (`katalog_polozka.vlastna_prirazka`, §3.3 a rozhodnutie koordinátora k15):
+ * round4(nákup × (1 + vlastná prirážka)) – iba pri cene bez cenníkovej ceny a s nákupom > 0, inak null (položka sa
+ * ráta prirážkou konfigurátora). Snímka cien ho nesie ako `SnimkaCeny.predaj`.
  */
-export function vlastnyPredaj(c: { nakupMj: Cislo | null; cennikovaCena: Cislo | null; predajMj: Cislo | null }, prirazkaModulu: Cislo): Cislo | null {
-  if (c.cennikovaCena !== null || c.nakupMj === null || c.predajMj === null || !d(c.nakupMj).gt(0)) return null
-  return r4(d(c.nakupMj).times(JEDNA.plus(d(prirazkaModulu)))).eq(d(c.predajMj)) ? null : cislo(d(c.predajMj))
+export function predajPriVlastnejPrirazke(c: { nakupMj: Cislo | null; cennikovaCena: Cislo | null }, vlastnaPrirazka: Cislo | null): Cislo | null {
+  if (vlastnaPrirazka === null || c.cennikovaCena !== null || c.nakupMj === null || !d(c.nakupMj).gt(0)) return null
+  return cislo(r4(d(c.nakupMj).times(JEDNA.plus(d(vlastnaPrirazka)))))
+}
+
+/**
+ * Najkratšia prirážka, ktorá z nákupu dá presne predaj / MJ na 4 desatinné miesta (seed 04 – vlastná prirážka položky
+ * z histórie cien): najprv na 2, potom na 4 desatinné miesta, inak round10(predaj ÷ nákup − 1). Nákup > 0.
+ */
+export function najkratsiaPrirazka(nakupMj: Cislo, predajMj: Cislo): Cislo {
+  const nakup = d(nakupMj)
+  const presna = d(predajMj).div(nakup).minus(JEDNA)
+  for (const miesta of [2, 4]) {
+    const p = presna.toDecimalPlaces(miesta, D.ROUND_HALF_UP)
+    if (r4(nakup.times(JEDNA.plus(p))).eq(d(predajMj))) return cislo(p)
+  }
+  return prirazkaZPredaja(predajMj, nakupMj)
 }
 
 /**
