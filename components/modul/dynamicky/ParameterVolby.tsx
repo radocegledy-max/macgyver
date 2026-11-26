@@ -115,6 +115,7 @@ export function ParameterVolby({
   parameter,
   farba,
   poznamka,
+  poznamkaPod,
 }: {
   dl: Dlazdica
   vyskyt: Vyskyt
@@ -123,6 +124,8 @@ export function ParameterVolby({
   farba: Parameter | null
   /** tichá poznámka za voľbami (rezerva: „iba pre materiál z plochy a dĺžky“) */
   poznamka?: ReactNode
+  /** veta pod voľbami cez celú šírku (Rozvody: „4 pripojenia – podľa toho, čo ste vybrali …“) */
+  poznamkaPod?: ReactNode
 }) {
   const { z, konfig, zmen, upravy, vlastnaForma, nastavVlastnuFormu } = useDynamicky()
   const id = useId()
@@ -229,6 +232,7 @@ export function ParameterVolby({
       )}
       {formaOtvorena && vlastna && <VlastnaVolba dl={dl} vyskyt={vyskyt} parameter={p as ParameterSVolbami & { vlastna: NonNullable<typeof vlastna> }} />}
       {poznamka && <span className="text-[13px] text-ink-2">{poznamka}</span>}
+      {poznamkaPod && <div className="mt-0.5 basis-full">{poznamkaPod}</div>}
     </RiadokEditora>
   )
 }

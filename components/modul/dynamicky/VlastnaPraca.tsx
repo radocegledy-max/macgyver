@@ -10,7 +10,7 @@ import { Volba } from '@/components/ui/Volba'
 import { eur, mjL, parseNum, type Cislo } from '@/lib/kalkulacia'
 import type { SnimkaCeny, ZdrojVlastnejPrace } from '@/lib/kalkulacia/konfigurator/typy'
 import { pridajVlastnuPracu, zdrojVlastnehoMaterialu } from '@/lib/konfigurator/dynamicky/akcie'
-import { doPolaCeny } from '@/lib/konfigurator/dynamicky/pohlad'
+import { doPolaCeny, maVeci, pasMiestnosti } from '@/lib/konfigurator/dynamicky/pohlad'
 import { hladajVCenniku } from '@/lib/sprava/akcie'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
 import { useDataVyberu } from '../vyber/DataVyberu'
@@ -39,11 +39,14 @@ type Formular = { nazov: string; mj: string; cena: string; mnozstvo: string; zdr
  * založí vlastnú dlaždicu kroku (oznam s Vrátiť). Otvorenie formulára rozpočet nemení.
  *
  * Materiál z prác (02, ukážka `htmlNovaOst`): „Vlastný materiál“ (názov z `texty.vlastnaPraca`) – namiesto „odkiaľ
- * množstvo“ pole Množstvo; kusové MJ majú počítadlo, ostatné zadané množstvo.
+ * množstvo“ pole Množstvo; kusové MJ majú počítadlo, ostatné zadané množstvo. Rovnako definícia bez plôch (03 –
+ * „Vlastná položka“, ukážka `htmlNova`): z miestností sa tam nič neráta.
  */
 export function VlastnaPraca({ krok }: { krok: string }) {
   const { konfig, zmen, akcia, modul, kod, definicia, prace } = useDynamicky()
-  const material = prace !== null
+  // materiál z prác (02) a definícia bez plôch (03 – veci): pole Množstvo namiesto „odkiaľ množstvo“ (z miestností nie)
+  const material = prace !== null || !pasMiestnosti(definicia).plochy
+  const veci = prace === null && maVeci(definicia)
   const nazovDlazdice = definicia.texty.vlastnaPraca ?? 'Vlastná práca'
   const data = useDataVyberu()
   const id = useId()
@@ -98,7 +101,7 @@ export function VlastnaPraca({ krok }: { krok: string }) {
       document.getElementById(v.pole === 'nazov' ? `${id}-n` : v.pole === 'mnozstvo' ? `${id}-q` : `${id}-c`)?.focus()
       return
     }
-    if (!zmen(v.konfig, { oznam: `${material ? 'Pridaný materiál' : 'Pridaná práca'}: ${f.nazov.trim()}`, fokus: selDlazdice(`nova-${krok}`) })) return
+    if (!zmen(v.konfig, { oznam: `${veci ? 'Pridaná položka' : material ? 'Pridaný materiál' : 'Pridaná práca'}: ${f.nazov.trim()}`, fokus: selDlazdice(`nova-${krok}`) })) return
     flushSync(() => {
       setOtvorena(false)
       setF((x) => ({ nazov: '', mj: x.mj, cena: '', mnozstvo: '', zdroj: x.zdroj, katalog: null }))
@@ -144,7 +147,7 @@ export function VlastnaPraca({ krok }: { krok: string }) {
         >
           <Pole
             id={`${id}-n`}
-            popis={material ? 'Názov materiálu' : 'Názov práce'}
+            popis={veci ? 'Názov' : material ? 'Názov materiálu' : 'Názov práce'}
             value={f.nazov}
             onChange={(e) => zmenPole({ nazov: e.currentTarget.value, katalog: null })}
             placeholder={material ? 'napr. Revízne dvierka 30 × 30' : 'napr. Montáž dekoračnej lišty'}

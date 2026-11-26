@@ -271,6 +271,85 @@ const IKONY_KONFIGURATORA = {
       <path d="M14 4.5V19c1.2-.8 2.3.8 3.5 0s2.3.8 3.5 0V4.5" />
     </>,
   ),
+  // --- veci konfigurátora 03 Zdravotechnika (schválená ukážka `ukazka-03-zdravotechnika.html`, `IK`) ---
+  wc: ik(
+    <>
+      <rect x="6" y="3" width="12" height="6" rx="1.5" />
+      <path d="M4 11h16a8 8 0 0 1-5 7.3V21H9v-2.7A8 8 0 0 1 4 11z" />
+    </>,
+  ),
+  umyvadlo: ik(
+    <>
+      <path d="M3 11h18c0 3.3-4 6-9 6s-9-2.7-9-6z" />
+      <path d="M12 17v4M9 21h6" />
+      <path d="M10 11V6.5A2.5 2.5 0 0 1 12.5 4H15" />
+    </>,
+  ),
+  sprcha: ik(
+    <>
+      <path d="M5 21V6.5A3.5 3.5 0 0 1 8.5 3h1A3.5 3.5 0 0 1 13 6.5V8" />
+      <path d="M9 8h8" />
+      <path d="M10 11.5v1M13 11.5v1M16 11.5v1M11.5 15.5v1M14.5 15.5v1M13 19v1" />
+    </>,
+  ),
+  vana: ik(
+    <>
+      <path d="M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z" />
+      <path d="M6 12V6.5a2.5 2.5 0 0 1 5 0" />
+      <path d="m7 20-1 1.5M17 20l1 1.5" />
+    </>,
+  ),
+  pracka: ik(
+    <>
+      <rect x="4" y="2.5" width="16" height="19" rx="2" />
+      <path d="M4 7h16" />
+      <circle cx="12" cy="14" r="4.5" />
+      <path d="M7.5 4.8h.01M10.5 4.8h.01" />
+      <path d="M10 15a2.5 2.5 0 0 0 4 0" />
+    </>,
+  ),
+  drez: ik(
+    <>
+      <path d="M2 11h20" />
+      <path d="M5 11v2.5A3.5 3.5 0 0 0 8.5 17h7a3.5 3.5 0 0 0 3.5-3.5V11" />
+      <path d="M11 11V5.5A2.5 2.5 0 0 1 13.5 3H15a2 2 0 0 1 2 2v1" />
+    </>,
+  ),
+  umyvacka: ik(
+    <>
+      <rect x="4" y="2.5" width="16" height="19" rx="2" />
+      <path d="M4 7.5h16" />
+      <path d="M8 5h3" />
+      <path d="M7 18a3 3 0 0 1 6 0M11 18a3 3 0 0 1 6 0" />
+    </>,
+  ),
+  radiator: ik(
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="1.5" />
+      <path d="M7.5 6v12M12 6v12M16.5 6v12" />
+      <path d="M5 18v2M19 18v2" />
+    </>,
+  ),
+  rebrik: ik(
+    <>
+      <path d="M7 3v18M17 3v18" />
+      <path d="M7 7h10M7 10.7h10M7 14.3h10M7 18h10" />
+    </>,
+  ),
+  merac: ik(
+    <>
+      <circle cx="12" cy="12" r="6" />
+      <path d="M2 12h4M18 12h4" />
+      <path d="m12 12 3-3" />
+      <path d="M9.5 15h5" />
+    </>,
+  ),
+  balik: ik(
+    <>
+      <path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" />
+      <path d="m3 7.5 9 4.5 9-4.5M12 12v9" />
+    </>,
+  ),
   /** kľúč – vlastná práca zo zákazky (predvolená ikona dlaždice) */
   nastroj: ik(<path d="M14.5 6.5a4 4 0 0 0-5.4 5.1l-5.6 5.6a1.8 1.8 0 0 0 2.5 2.5l5.6-5.6a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />),
 } satisfies Record<string, Definicia>

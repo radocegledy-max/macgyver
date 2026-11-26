@@ -2,12 +2,28 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
+import type { Rozpocet } from '@/lib/kalkulacia'
+import { kusyVMiestnosti } from '@/lib/kalkulacia/konfigurator/kusy'
+import { plural } from '@/lib/kalkulacia/format'
 import { ChybaZosuladenia, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 import { oznamMiestnosti, oznamPlati, type OznamMiestnosti } from './miestnosti'
 
 const HLASKA_ZOSULADENIA = 'Miestnosti sa nepodarilo prepočítať v konfigurátoroch – načítajte stránku znova.'
+
+/**
+ * Oznam pri odobratí miestnosti, v ktorej sú kusy vecí (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.3 bod 4): „Odobratá
+ * miestnosť: Kúpeľňa – 2 kusy prešli pod „Inde““ (počet z volieb pred dávkou – `kusyVMiestnosti`; nič sa nemaže, Vrátiť
+ * vráti miestnosť s tým istým kódom a kusy sa vrátia samy). Text „Inde“ z definície modulu, ktorý tam kusy má.
+ */
+function sKusmi(o: OznamMiestnosti, r: Pick<Rozpocet, 'moduly'>, definicie: Definicie): OznamMiestnosti {
+  const n = Number(kusyVMiestnosti(r, o.kod))
+  if (n <= 0) return o
+  const modul = r.moduly.find((m) => m.zapnuty && m.konfig && Number(kusyVMiestnosti({ moduly: [m] }, o.kod)) > 0)
+  const inde = (modul?.konfig && definicie[modul.konfig.definiciaId]?.texty.inde) || 'Inde'
+  return { ...o, text: `${o.text} – ${plural(n, 'kus prešiel', 'kusy prešli', 'kusov prešlo')} pod „${inde}“` }
+}
 
 /**
  * Zmena miestností zákazky (krok 2 aj pás miestností konfigurátora): každá zmena z editora = jedna dávka `operacieKonfiguratora({ miestnosti })`
@@ -48,8 +64,9 @@ export function useMiestnostiZakazky(definicie: Definicie): { zmen: (ops: Operac
   }
 
   const zmen = (ops: Operacia[], znacka?: string) => {
-    const o = oznamMiestnosti(ops, obchod.stav().rozpocet.miestnosti)
-    if (vykonaj(ops, znacka) && o) setOznam(o)
+    const r = obchod.stav().rozpocet
+    const o = oznamMiestnosti(ops, r.miestnosti)
+    if (vykonaj(ops, znacka) && o) setOznam(o.druh === 'odobrata' ? sKusmi(o, r, definicie) : o)
   }
 
   const vrat = (o: OznamMiestnosti) => {

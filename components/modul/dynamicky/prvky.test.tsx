@@ -145,3 +145,57 @@ describe('VypocetSlovami – výpočet slovami z častí pohľadu (materiál 02)
     expect(h.replace(/<[^>]+>/g, '')).toBe(`38,2${NB}m² × 5,5${NB}kg = 210,1${NB}kg + 10${NB}% rezerva → 10${NB}vriec po 25${NB}kg`)
   })
 })
+
+describe('KdeAKolko – čip miestnosti ako počítadlo (03 Zdravotechnika)', () => {
+  it('čip s kusmi: „Kúpeľňa · 1“, aria-pressed, samostatné „−“ s názvom miestnosti; bez kusov bez „−“; „Inde“ čiarkovaný', async () => {
+    const { CipKusu } = await import('./KdeAKolko')
+    const s = renderToStaticMarkup(<CipKusu vyskyt="v1" c={{ kod: 'm5', nazov: 'Kúpeľňa', pocet: 1, inde: false }} upravy onPridaj={nic} onUber={nic} />)
+    expect(s).toContain('aria-pressed="true"')
+    expect(s).toContain('aria-label="Kúpeľňa: ubrať kus"')
+    // prístupný názov tlačidla obsahuje viditeľný text (WCAG 2.5.3): „Kúpeľňa · 1 – pridať kus“
+    expect(s.replace(/<[^>]+>/g, '')).toBe(`Kúpeľňa ·${NB}1 – pridať kus`)
+    expect(s).toContain('data-pocet="1"')
+    const bez = renderToStaticMarkup(<CipKusu vyskyt="v1" c={{ kod: 'm1', nazov: 'Obývačka', pocet: 0, inde: false }} upravy onPridaj={nic} onUber={nic} />)
+    expect(bez).toContain('aria-pressed="false"')
+    expect(bez.replace(/<[^>]+>/g, '')).toBe('Obývačka – pridať kus')
+    expect(bez).not.toContain('kus-ubrat')
+    const inde = renderToStaticMarkup(<CipKusu vyskyt="v1" c={{ kod: null, nazov: 'Inde', pocet: 0, inde: true }} upravy onPridaj={nic} onUber={nic} />)
+    expect(inde).toContain('border-dashed')
+    expect(inde).toContain('data-kod=""')
+  })
+
+  it('Čitateľ: čip bez ovládania (disabled), bez „−“', async () => {
+    const { CipKusu } = await import('./KdeAKolko')
+    const h = renderToStaticMarkup(<CipKusu vyskyt="v1" c={{ kod: 'm6', nazov: 'WC', pocet: 2, inde: false }} upravy={false} onPridaj={nic} onUber={nic} />)
+    expect(h).toContain('disabled=""')
+    expect(h).not.toContain('kus-ubrat')
+    expect(h.replace(/<[^>]+>/g, '')).toBe(`WC ·${NB}2 – pridať kus`)
+  })
+})
+
+describe('EditorVeci – veta odvodeného počtu (Rozvody)', () => {
+  it('počet tučne, „– podľa toho …“ a rozpis menším písmom', async () => {
+    const { VetaPoctu } = await import('./EditorVeci')
+    const h = renderToStaticMarkup(
+      <VetaPoctu veta={{ casti: [{ text: `4${NB}pripojenia`, tucne: true }, { text: ' – podľa toho, čo ste vybrali v ďalších krokoch.', tucne: false }], rozpis: 'WC závesné 1 · Umývadlo 2 · Drez 1', pocet: `4${NB}pripojenia` }} kluc="r" />,
+    )
+    expect(h).toContain(`<b class="font-extrabold text-ink">4${NB}pripojenia</b>`)
+    expect(h).toContain('data-rz="rozpis-poctu">WC závesné 1 · Umývadlo 2 · Drez 1</span>')
+    const nula = renderToStaticMarkup(<VetaPoctu veta={{ casti: [{ text: 'Zatiaľ 0 pripojení – rátajú sa: WC závesné.', tucne: false }], rozpis: null, pocet: '0' }} kluc="r" />)
+    expect(nula).not.toContain('rozpis-poctu')
+  })
+})
+
+describe('Icon – 11 ikon vecí 03 (čiarové, z ukážky)', () => {
+  it('wc, umývadlo, sprcha, vaňa, práčka, drez, umývačka, radiátor, rebrík, merač, balík', async () => {
+    const { Icon, ikonaDlazdice, NAZVY_IKON } = await import('@/components/ui/Icon')
+    const veci = ['wc', 'umyvadlo', 'sprcha', 'vana', 'pracka', 'drez', 'umyvacka', 'radiator', 'rebrik', 'merac', 'balik'] as const
+    for (const n of veci) {
+      expect(NAZVY_IKON).toContain(n)
+      expect(ikonaDlazdice(n)).toBe(n)
+      const svg = renderToStaticMarkup(<Icon name={n} />)
+      expect(svg).toContain('stroke="currentColor"')
+      expect(svg).toContain('aria-hidden="true"')
+    }
+  })
+})

@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef } from 'react'
 import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
 import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
-import { metaRozpoctu, textBezCeny, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { metaRozpoctu, textBezCeny, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useVysledok } from '@/lib/store/react'
 import { Icon } from '@/components/ui/Icon'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -104,7 +104,7 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
             <p className="text-[13.5px] leading-normal">
               <b className="font-bold text-ink">Zatiaľ nič.</b>
               <br />
-              {prace !== null ? 'Pridajte materiál k práci a hneď uvidíte cenu.' : 'Kliknite na prácu a hneď uvidíte cenu.'}
+              {textPrazdnehoRozpoctu(definicia, prace !== null)}
             </p>
           </div>
         ) : (

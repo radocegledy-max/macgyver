@@ -13,7 +13,7 @@ import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
-import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { bezVyskytu, detailyViditelne, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
 import { useObchod } from '@/lib/store/react'
@@ -214,8 +214,9 @@ function Obrazovka() {
   })
 
   const siroke = !asistentOtvoreny
-  // pás miestností iba pri definícii, ktorá z miestností počíta (02 počíta z prác 01 – pás prác)
-  const zMiestnosti = useMemo(() => definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((d) => d.mnozstvo.druh === 'miestnosti')), [definicia])
+  // pás miestností iba pri definícii, ktorá z miestností počíta – plochy (01) alebo kusy po miestnostiach (03, bez
+  // plôch: štítky s oknom); 02 počíta z prác 01 – pás prác
+  const pas = useMemo(() => pasMiestnosti(definicia), [definicia])
   return (
     <div className="flex min-w-0 flex-1" data-rz="skladanie-dynamicke">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -228,7 +229,7 @@ function Obrazovka() {
           <StavUkladania bezTichehoStavu />
           {interne && <UpozorneniePrirazky />}
           <div className="mt-5 flex flex-col gap-[18px]">
-            {zMiestnosti && <PasMiestnosti />}
+            {pas.ukaz && <PasMiestnosti plochy={pas.plochy} />}
             {prace !== null && <PasPrac />}
             {upravy && bezVyskytu(konfig) && <RychleStarty />}
             <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">

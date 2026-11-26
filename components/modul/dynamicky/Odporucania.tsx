@@ -3,19 +3,39 @@
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { pridajZoStartu } from '@/lib/kalkulacia/konfigurator'
 import type { Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { zapniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
-import { krokDlazdice, odporucaniaKroku } from '@/lib/konfigurator/dynamicky/pohlad'
+import { krokDlazdice, odporucaniaKroku, type OdporucaniePohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { selDlazdice } from './DlazdicaPrace'
 import { useDynamicky } from './KontextDynamicky'
 
 /**
  * Odporúčania kroku (predloha `.odp`): „K búraniu sa hodí kontajner na odpad · **230,40 €**“ – odhad ceny z enginu
  * (`odhadVolieb`) – a vedľajšie „Pridať“ (zapne dlaždicu, aj v inom kroku; oznam s Vrátiť). Iba pri úpravách.
+ * Odporúčanie s výskytom (03 – „V Stavbe – práca sa stierkuje a maľuje …“) má text tlačidla z definície so sumou
+ * („Zložiť a vrátiť · 374,00 €“) a klik pridá výskyt ako rýchly štart (`pridajZoStartu`, jedno Vrátiť).
  */
 export function Odporucania({ krok }: { krok: Krok }) {
   const { z, konfig, zmen, akcia, definicia, upravy } = useDynamicky()
   const odporucania = useMemo(() => (upravy ? odporucaniaKroku(z, krok) : []), [z, krok, upravy])
   if (odporucania.length === 0) return null
+
+  const pridaj = (o: OdporucaniePohladu, nazov: string, ciel: Krok | undefined) => {
+    if (o.start) {
+      const p = pridajZoStartu(definicia, o.start, konfig, akcia.miestnosti, akcia.vypocet, akcia.noveId, akcia.zdroje)
+      // odporúčanie po pridaní zmizne – Vrátiť vráti focus na hlavičku dlaždice
+      if (zmen(p.konfig, { oznam: o.oznam ?? `Pridané: ${nazov}`, fokus: selDlazdice(o.dlazdica) })) {
+        requestAnimationFrame(() => document.querySelector<HTMLElement>(selDlazdice(o.dlazdica))?.focus({ preventScroll: true }))
+      }
+      return
+    }
+    zmen(zapniDlazdicu(akcia, konfig, o.dlazdica).konfig, {
+      oznam: `Pridané: ${nazov}${ciel && ciel.id !== krok.id ? ` (krok ${ciel.nazov})` : ''}`,
+      fokus: `[data-rz="odporucanie"][data-dlazdica="${CSS.escape(o.dlazdica)}"] button`,
+    })
+  }
+
   return (
     <div className="flex flex-col gap-2" data-rz="odporucania">
       {odporucania.map((o) => {
@@ -25,21 +45,26 @@ export function Odporucania({ krok }: { krok: Krok }) {
           <div key={o.dlazdica} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-card bg-accent-soft py-2 pl-3.5 pr-2 font-semibold text-accent-ink" data-rz="odporucanie" data-dlazdica={o.dlazdica}>
             <Icon name="ziarovka" size={18} />
             <span className="min-w-0 flex-1 basis-56">
-              {o.text} · <b className="font-extrabold num">{o.odhad}</b>
+              {o.tlacidlo ? (
+                o.text
+              ) : (
+                <>
+                  {o.text} · <b className="font-extrabold num">{o.odhad}</b>
+                </>
+              )}
             </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                zmen(zapniDlazdicu(akcia, konfig, o.dlazdica).konfig, {
-                  oznam: `Pridané: ${nazov}${ciel && ciel.id !== krok.id ? ` (krok ${ciel.nazov})` : ''}`,
-                  fokus: `[data-rz="odporucanie"][data-dlazdica="${CSS.escape(o.dlazdica)}"] button`,
-                })
-              }
-              data-rz="pridat-odporucanie"
-            >
+            <Button variant="secondary" size="sm" className={o.tlacidlo ? 'max-md:whitespace-normal max-md:text-left' : undefined} onClick={() => pridaj(o, nazov, ciel)} data-rz="pridat-odporucanie">
               <Icon name="plus" size={16} />
-              Pridať<span className="sr-only">: {nazov}</span>
+              {o.tlacidlo ? (
+                <>
+                  {o.tlacidlo} · <span className="num">{o.odhad}</span>
+                  <span className="sr-only">: {nazov}</span>
+                </>
+              ) : (
+                <>
+                  Pridať<span className="sr-only">: {nazov}</span>
+                </>
+              )}
             </Button>
           </div>
         )
