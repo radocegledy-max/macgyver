@@ -3,6 +3,7 @@ import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, ParameterCeny, PravidloSpotreby, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia01, miestnostiVzoru, snimka01 } from '@/lib/testy/konfigurator'
 import { definicia02, snimka02 } from '@/lib/testy/material'
+import { definicia03 } from '@/lib/testy/zdravotechnika'
 import { cenaDlazdice, miestnostiNahladu, nahladSpotreby, nahladStartu, zavisiOdPrac } from './nahlad'
 import { miestoDlazdice } from './upravy'
 
@@ -30,6 +31,10 @@ describe('rýchly štart na šablóne miestností', () => {
     const s = (nazov: string, x: Partial<SablonaMiestnosti> = {}): SablonaMiestnosti => ({ id: nazov, kod: nazov, nazov, poradie: 1, dlzka: '3', sirka: '2', dvere: 1, okna: 0, znacky: [], vNovejZakazke: false, ...x })
     expect(miestnostiNahladu([s('A'), s('B', { dlzka: null }), s('C')]).map((m) => m.kod)).toEqual(['A', 'C'])
     expect(miestnostiNahladu([s('A'), s('B', { vNovejZakazke: true })]).map((m) => [m.kod, m.poradie])).toEqual([['B', 1]])
+    // veci bez plôch (03): rozmery nerozhodujú – rátajú sa aj miestnosti bez rozmerov; 01 (plochy) a 02 (bez vecí) nie
+    expect(miestnostiNahladu([s('A'), s('B', { dlzka: null, sirka: null }), s('C')], definicia03()).map((m) => m.kod)).toEqual(['A', 'B', 'C'])
+    expect(miestnostiNahladu([s('A'), s('B', { dlzka: null }), s('C')], definicia01()).map((m) => m.kod)).toEqual(['A', 'C'])
+    expect(miestnostiNahladu([s('A'), s('B', { dlzka: null }), s('C')], definicia02()).map((m) => m.kod)).toEqual(['A', 'C'])
   })
 
   it('Kompletná rekonštrukcia na 7 miestnostiach ukážky: 30 riadkov, 2 bez ceny, 11 478,86 €', () => {

@@ -86,6 +86,9 @@ describe('naplnenie zo vzorovej zákazky', () => {
         // dynamický konfigurátor 02 nad 01: 5 nových položiek, príklad 35 položkám bez ceny + 5 novým
         // + 38 položkám cenníka bez mernej jednotky sa doplnila MJ riadku materiálu (vrece, kanister …)
         material: { definicia: true, novePolozky: 5, cenyPrikladu: 40, doplneneMj: 38, chybajucePolozky: [], vynechaneSkupiny: [] },
+        // dynamický konfigurátor 03 Zdravotechnika: 3 nové položky s príkladom, MJ „Prerobenie prípojky k radiátoru“;
+        // šablóna WC je nová (so značkou wc) – pridávať netreba
+        zdravotechnika: { definicia: true, novePolozky: 3, cenyPrikladu: 3, doplneneMj: 1, chybajucePolozky: [], znackaWc: false, vynechaneOdporucania: [] },
       },
     })
     expect(popisNaplnenia(v)).toEqual([
@@ -100,6 +103,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'šablóny miestností z ukážky: nové 9, doplnené značky a rozmery 0',
       'miestnosti vzorovej zákazky: 7',
       'definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 40, doplnené merné jednotky položkám cenníka: 38)',
+      'definícia konfigurátora 03 Zdravotechnika: revízia 1 (nové položky cenníka: 3, ceny „príklad“ položkám bez ceny: 3, doplnené merné jednotky položkám cenníka: 1)',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -179,7 +183,8 @@ describe('naplnenie zo vzorovej zákazky', () => {
       .then((r) => r.rows)
     // + definícia 01: 16 položiek a ich ceny, revízia, ukazovateľ, 9 šablón miestností, 7 miestností vzoru
     // + 7 merných jednotiek balení a definícia 02: 5 položiek, 40 cien „príklad“, 38 doplnených MJ, revízia, ukazovateľ
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1))
+    // + definícia 03: 3 položky, 3 ceny „príklad“, 1 doplnená MJ, revízia, ukazovateľ
+    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1) + (3 + 3 + 1 + 1 + 1))
 
     // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy
     const zostavy = await db().select().from(zostava).orderBy(asc(zostava.modulKod), asc(zostava.poradie))

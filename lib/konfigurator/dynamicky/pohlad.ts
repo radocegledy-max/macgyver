@@ -9,15 +9,21 @@ import { cislo, cisloN, d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, mjL, NB, plural, tvarBalenia } from '@/lib/kalkulacia/format'
 import type { Cislo, Miestnost, Polozka, Suma, VypocetMiestnosti, VysledokModulu, VysledokPolozky } from '@/lib/kalkulacia/typy'
 import {
+  cenaPodlaVolby,
   dlazdiceModulu,
   hodnotyVyskytu,
+  jeParameterSVolbami,
   jeViditelny,
   katalogCeny,
+  kdeVyskytu,
   klucAko,
-  konfigZRychlehoStartu,
+  klucPrepisu,
+  kratkyPopis,
+  kusyVyskytu,
   mnozstvoPrac,
   nakupZoSnimky,
   najdiDlazdicu,
+  navrhMnozstva,
   obsadeneMiestnosti,
   odhadVolieb,
   parametreSpotreby,
@@ -27,9 +33,12 @@ import {
   polozkaZRiadku,
   praceSkupiny,
   praceZdrojov,
+  pridajZoStartu,
+  TEXT_MIESTA_VECI,
   volbyParametra,
   zdrojeDefinicie,
   zvolenaVolba,
+  zvysokNavrhu,
   type PraceZdrojov,
   type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
@@ -40,22 +49,28 @@ import type {
   Id,
   KonfigModulu,
   Krok,
+  Odporucanie,
   ParameterCeny,
   ParameterRezervy,
+  PolozkaDefinicie,
   PravidloSpotreby,
   PrepisCeny,
+  RychlyStart,
   SnimkaCeny,
+  StavSucasti,
   Sucast,
   SucastVyskytu,
   Uuid,
   VlastnaDlazdica,
   VolbaCeny,
   Vyskyt,
+  VyskytStartu,
   VypocetSpotreby,
   VysledokGenerovania,
   VysledokVyskytu,
   ZakladSpotreby,
   ZdrojCeny,
+  ZdrojPrac,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { adresaSkladania } from '../skladanie'
@@ -76,6 +91,11 @@ export type ZakladPohladu = {
    * (skupiny materiálu sa v odhadoch nevyrobia)
    */
   zdroje?: VstupGenerovania['zdroje']
+  /**
+   * stav iných konfigurátorov zákazky, na ktoré odkazujú odporúčania definície (`Odporucanie.zKonfiguratora` –
+   * `zdrojeGenerovania(r, definicie, def, modulyOdporucani(def))`); iba na čítanie, riadky od nich nezávisia
+   */
+  ine?: Readonly<Record<string, ZdrojPrac>>
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -200,16 +220,17 @@ export function cenaHlavicky(z: ZakladPohladu, dl: Dlazdica, vlastna: VlastnaDla
   for (const p of dl.parametre) {
     if (p.typ !== 'cena') continue
     for (const v of volbyParametra(z.konfig, dl.id, p) as VolbaCeny[]) {
-      const prepis = z.konfig.prepisyCien[`${dl.id}.${p.id}.${v.id}`]
       const katalog = v.katalog ?? (p.pravidlo && v.rozmer ? (pasmoPravidla(p.pravidlo, v.rozmer)?.katalog ?? null) : null)
+      const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog)]
       const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
       if (c !== null) cenoveVolby.push(c)
     }
   }
   const od = minimum(cenoveVolby)
   if (od !== null) return { text: `od ${eur(od)} / ${mj}`, bezCeny: false }
-  const prepis = z.konfig.prepisyCien[dl.id]
-  const c = prepis ? prepis.predajMj : predajKatalogu(katalogCeny(dl.cena, hodnotyVyskytu(z.konfig, dl, { parametre: {} })), ceny, z.prirazka)
+  const katalog = katalogCeny(dl.cena, hodnotyVyskytu(z.konfig, dl, { parametre: {} }))
+  const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, dl.id, katalog, vlastna !== null)]
+  const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
   if (c === null) return { text: 'bez ceny', bezCeny: true }
   if (dl.mnozstvo.druh === 'vypinac') return { text: eur(c), bezCeny: false }
   const zMiestnosti = vlastna && typeof vlastna.mnozstvo === 'object' ? ` · z miestností (${NAZOV_VELICINY[vlastna.mnozstvo.velicina]})` : ''
@@ -220,14 +241,17 @@ const NAZOV_VELICINY = { podlaha: 'podlaha', steny: 'steny', strop: 'strop', obv
 
 /**
  * Cena pri čipe voľby (parameter s `ukazCenu` – „Biela 3,64 €“): prepis voľby, inak predaj položky cenníka voľby
- * alebo pásma; voľba bez ceny ostane bez doplnku.
+ * alebo pásma; voľba bez ceny ostane bez doplnku. Dlaždica bez hlavného riadku (vec – „Doskový typ 21 175,89 €“):
+ * cenu voľby nesie mapa súčasti, ktorej cena sa riadi týmto parametrom (`cenyVariantov`).
  */
 export function cenyVolieb(z: ZakladPohladu, dl: Dlazdica, p: Extract<Dlazdica['parametre'][number], { typ: 'cena' }>): Record<Id, string> {
+  const sucast = dl.bezHlavnehoRiadku === true ? dl.sucasti.find((s) => cenaPodlaVolby(dl, s) && s.cena.druh === 'podlaParametra' && s.cena.parameter === p.id) : undefined
+  if (sucast) return cenyVariantov(z, dl, sucast, p)
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const out: Record<Id, string> = {}
   for (const v of volbyParametra(z.konfig, dl.id, p) as VolbaCeny[]) {
-    const prepis = z.konfig.prepisyCien[`${dl.id}.${p.id}.${v.id}`]
     const katalog = v.katalog ?? (p.pravidlo && v.rozmer ? (pasmoPravidla(p.pravidlo, v.rozmer)?.katalog ?? null) : null)
+    const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog)]
     const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
     if (c !== null) out[v.id] = eur(c)
   }
@@ -492,35 +516,100 @@ export function ponukaDlazdicu(
   return prace === null || dl.mnozstvo?.druh !== 'zPrace' || (praceSkupiny(dl as Dlazdica, prace)?.length ?? 0) > 0
 }
 
-/** Odporúčanie kroku s odhadom ceny: „K búraniu sa hodí kontajner na odpad · 230,40 €“. */
-export type OdporucaniePohladu = { dlazdica: Id; text: string; odhad: string }
+/**
+ * Odporúčanie kroku s odhadom ceny: „K búraniu sa hodí kontajner na odpad · 230,40 €“. S výskytom (`Odporucanie.vyskyt`)
+ * klik pridá výskyt ako rýchly štart (`pridajZoStartu`) – `start`, text tlačidla („Zložiť a vrátiť · 374,00 €“), kusy
+ * a oznam („Pridané: Radiátor – zložiť a vrátiť späť (4 ks)“); bez neho klik zapne dlaždicu.
+ */
+export type OdporucaniePohladu = {
+  dlazdica: Id
+  text: string
+  odhad: string
+  /** text tlačidla (definícia); null = „Pridať“ */
+  tlacidlo: string | null
+  /** čo klik pridá (výskyt odporúčania ako rýchly štart); null = zapnutie dlaždice */
+  start: RychlyStart | null
+  /** oznam po pridaní výskytu; null = dnešný oznam „Pridané: <dlaždica>“ */
+  oznam: string | null
+}
+
+/** Výskyt odporúčania ako rýchly štart s jediným výskytom (`pridajZoStartu` – rozhranie aj odhad). */
+export function startOdporucania(o: Pick<Odporucanie, 'dlazdica'> & { vyskyt: VyskytStartu }): RychlyStart {
+  return { id: `odporucanie-${o.dlazdica}`, nazov: '', ikona: '', vyskyty: [o.vyskyt] }
+}
+
+/** Odporúčanie z iného konfigurátora platí: modul je zapnutý, má voľby a podmienka platí nad jeho pripnutou revíziou. */
+function platiZInehoModulu(z: Pick<ZakladPohladu, 'ine'>, o: Odporucanie): boolean {
+  if (!o.zKonfiguratora) return true
+  const ine = z.ine?.[o.zKonfiguratora.modul]
+  return !!ine && ine.zapnuty && ine.definicia !== null && ine.konfig !== null && platiStav(ine.definicia, ine.konfig, o.zKonfiguratora.podmienka)
+}
 
 export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const out: OdporucaniePohladu[] = []
   for (const o of krok.odporucania) {
-    if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica) || jeSkryta(z.definicia, o.dlazdica)) continue
+    if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica) || jeSkryta(z.definicia, o.dlazdica) || !platiZInehoModulu(z, o)) continue
     const k = { definicia: z.definicia, miestnosti: z.miestnosti, vypocet: z.vypocet, noveId: idOdhadu(), ...(z.zdroje ? { zdroje: z.zdroje } : {}) }
-    const hypoteza = zapniDlazdicu(k, { ...z.konfig, ceny }, o.dlazdica).konfig
+    const start = o.vyskyt ? startOdporucania({ dlazdica: o.dlazdica, vyskyt: o.vyskyt }) : null
+    let hypoteza: KonfigModulu
+    if (start) {
+      const p = pridajZoStartu(z.definicia, start, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, k.noveId, z.zdroje)
+      // nič by sa nepridalo (návrh bez miestnosti s oknom) – odporúčanie sa neponúkne
+      if (p.pridane.length === 0) continue
+      hypoteza = p.konfig
+    } else hypoteza = zapniDlazdicu(k, { ...z.konfig, ceny }, o.dlazdica).konfig
     const odhad = odhadVolieb({ definicia: z.definicia, konfig: hypoteza, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
-    out.push({ dlazdica: o.dlazdica, text: o.text, odhad: eur((odhad.dlazdice[o.dlazdica] ?? { zaokruhlene: '0' }).zaokruhlene) })
+    const suma = eur((odhad.dlazdice[o.dlazdica] ?? { zaokruhlene: '0' }).zaokruhlene)
+    let oznam: string | null = null
+    if (start) {
+      const dl = najdiDlazdicu(z.definicia, o.dlazdica)
+      const vyskyty = Object.values(odhad.generovanie.vyskyty).filter((v) => v.dlazdica === o.dlazdica)
+      if (dl) {
+        const v = hypoteza.dlazdice[o.dlazdica]?.vyskyty.at(-1)
+        const volby = v ? textVolieb(z, dl, v) : ''
+        const kusy = jeVec(dl) ? ` (${textMnozstva(cislo(vyskyty.reduce((s, x) => s.plus(d(x.mnozstvo)), d('0'))), 'ks')})` : ''
+        oznam = `Pridané: ${dl.nazov}${volby ? ` – ${volby}` : ''}${kusy}`
+      }
+    }
+    out.push({ dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam })
   }
   return out
 }
 
-/** Rýchly štart s odhadom: „30 položiek · 11 479 €“. */
-export type RychlyStartPohladu = { id: Id; nazov: string; ikona: string; popis: string; pocet: number; predaj: Cislo }
+/** Zoznam „A, B a C“. */
+const zoznam = (casti: readonly string[]) => (casti.length <= 1 ? (casti[0] ?? '') : `${casti.slice(0, -1).join(', ')} a ${casti.at(-1)}`)
 
 /**
- * Rýchle štarty s odhadom z enginu. Materiál z prác (so zdrojmi): skupiny iba k prácam zákazky s odporúčaným variantom;
- * štart „ku všetkým prácam“, ktorý by nepridal nič (zákazka nemá práce), sa neponúkne.
+ * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Vec, ktorú štart nemá kam dať (`pridajZoStartu` – dôvod
+ * `bezMiesta`): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť s oknom“); štart, ktorý
+ * by nepridal nič, má `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
+ */
+export type RychlyStartPohladu = { id: Id; nazov: string; ikona: string; popis: string; pocet: number; predaj: Cislo; nepridane: string | null; nedostupny: string | null }
+
+/**
+ * Rýchle štarty s odhadom z enginu – tým istým `pridajZoStartu` ako klik (modul je bez výskytu, štart iba pridáva).
+ * Materiál z prác (so zdrojmi): skupiny iba k prácam zákazky s odporúčaným variantom; štart „ku všetkým prácam“, ktorý by
+ * nepridal nič (zákazka nemá práce), sa neponúkne.
  */
 export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   return z.definicia.rychleStarty.flatMap((s) => {
-    const konfig = konfigZRychlehoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje)
-    const o = odhadVolieb({ definicia: z.definicia, konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
+    const p = pridajZoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje)
+    const o = odhadVolieb({ definicia: z.definicia, konfig: p.konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     if (s.vsetkyZPrace && z.zdroje && o.pocetRiadkov === 0) return []
+    const bezMiesta = p.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ nazov: x.dlazdica.nazov, miesto: TEXT_MIESTA_VECI[x.miesto] }] : []))
+    const miesta = [...new Set(bezMiesta.map((x) => x.miesto))]
+    const nedostupny = p.pridane.length === 0 && bezMiesta.length > 0 ? `Najprv pridajte ${zoznam(miesta)}.` : null
+    const nepridane =
+      nedostupny === null && bezMiesta.length > 0
+        ? miesta
+            .map((m) => {
+              const nazvy = bezMiesta.filter((x) => x.miesto === m).map((x) => x.nazov)
+              return `${zoznam(nazvy)} sa ${nazvy.length === 1 ? 'nepridá' : 'nepridajú'} – zákazka nemá ${m}`
+            })
+            .join('; ')
+        : null
     return [
       {
         id: s.id,
@@ -529,6 +618,8 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
         popis: `${plural(o.pocetRiadkov, 'položka', 'položky', 'položiek')} · ${eur0(o.predaj.zaokruhlene)}`,
         pocet: o.pocetRiadkov,
         predaj: o.predaj.zaokruhlene,
+        nepridane,
+        nedostupny,
       },
     ]
   })
@@ -831,8 +922,8 @@ export function cenyVariantov(z: ZakladPohladu, dl: Dlazdica, s: Sucast, p: Para
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const out: Record<Id, string> = {}
   for (const v of volbyParametra(z.konfig, dl.id, p)) {
-    const prepis = z.konfig.prepisyCien[`${dl.id}.${p.id}.${v.id}`]
     const katalog = s.cena.druh === 'podlaParametra' && s.cena.parameter === p.id ? (s.cena.volby[v.id] ?? null) : null
+    const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog)]
     const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
     if (c !== null) out[v.id] = eur(c)
   }
@@ -903,10 +994,23 @@ export type RiadokMaterialuPohladu = {
   vypocet: CastTextu[] | null
   variant: VariantPohladu | null
   ako: AkoPohladu | null
+  /** súčasti toho istého čipu „Ešte sa hodí“ (`Sucast.cip`) – „odobrať“ vráti medzi čipy všetky; inak chýba */
+  cip?: Id[]
+  /** cena súčasti sa riadi cenovým parametrom (`cenaPodlaVolby` – vlastný radiátor: „Uložiť do Správy“ celú voľbu) */
+  parameterCeny?: Id
 }
 
-/** Čip „Ešte sa hodí“ (súčasť, ktorú skupina nepridáva sama): názov a cena („PUR pena 6,90 €“). */
-export type EsteSaHodiPohladu = { id: Id; nazov: string; cena: string | null }
+/**
+ * Čip „Ešte sa hodí“ (súčasť, ktorú skupina nepridáva sama): názov a cena („PUR pena 6,90 €“); súčasti s rovnakým
+ * `Sucast.cip` tvoria jeden čip („Rohový ventil s montážou 12,87 €“ – klik zapne `sucasti`).
+ */
+export type EsteSaHodiPohladu = { id: Id; nazov: string; cena: string | null; sucasti: Id[] }
+
+/** Voľby pohľadu riadkov pri veci (dlaždica bez hlavného riadku – `RiadkyVeci`). */
+export type MoznostiRiadkov = {
+  /** názvy položiek cenníka definície (pod ľudským názvom riadku – snímka názov nenesie) */
+  polozky?: Readonly<Record<Uuid, PolozkaDefinicie>>
+}
 
 /** Skupina materiálu v zákazke: riadky, čipy „Ešte sa hodí“, rezerva (iba ak ju niektorý riadok ráta). */
 export type SkupinaPohladu = { riadky: RiadokMaterialuPohladu[]; esteSaHodi: EsteSaHodiPohladu[]; rezerva: ParameterRezervy | null }
@@ -916,7 +1020,9 @@ export type SkupinaPohladu = { riadky: RiadokMaterialuPohladu[]; esteSaHodi: Est
  * definícia pridáva, alebo zapnutá „navyše“) a čipy „Ešte sa hodí“ (súčasť, ktorú definícia nepridáva, a je vypnutá).
  * Čísla sú z generátora a enginu (`riadokCeny`), tu sa iba vyberajú a formátujú.
  */
-export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu): SkupinaPohladu {
+export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu, moznosti: MoznostiRiadkov | null = null): SkupinaPohladu {
+  // vec a dlaždica bez hlavného riadku (03): riadok, ktorý nevznikol (0 pripojení), sa nekreslí; čipy podľa `cip`
+  const riadkyVeci = skladaSaZRiadkov(dl)
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const hodnoty = hodnotyVyskytu(z.konfig, dl, vyskyt)
   const rezervaParam = (dl.parametre.find((p) => p.typ === 'rezerva' && jeViditelny(p, hodnoty)) as ParameterRezervy | undefined) ?? null
@@ -930,11 +1036,17 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
   for (const s of vysledok.sucasti) {
     const def = dl.sucasti.find((x) => x.id === s.id)
     if (!def || s.uplatnena === false) continue
+    if (riadkyVeci && d(s.mnozstvo).isZero()) continue
     const prepis = z.konfig.prepisyCien[s.klucCeny] ?? null
     const r = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { mnozstvo: s.mnozstvo })
     if (!def.zapnuta && !s.zapnuta) {
+      const skupina = def.cip === undefined ? undefined : esteSaHodi.find((e) => e.nazov === def.cip && e.sucasti.length > 0 && dl.sucasti.find((x) => x.id === e.id)?.cip === def.cip)
+      if (skupina) {
+        skupina.sucasti.push(s.id)
+        continue
+      }
       const c = riadokCeny(s.katalog, prepis, ceny, z.prirazka)
-      esteSaHodi.push({ id: s.id, nazov: s.nazov, cena: c.predajMj === null ? null : eur(c.predajMj) })
+      esteSaHodi.push({ id: s.id, nazov: def.cip ?? s.nazov, cena: c.predajMj === null ? null : eur(c.predajMj), sucasti: [s.id] })
       continue
     }
     const pravidlo = def.mnozstvo.druh === 'spotreba' ? (def.mnozstvo as PravidloSpotreby) : null
@@ -946,7 +1058,9 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
       variantUz.add(parameter.id)
       variant = { parameter, ceny: cenyVariantov(z, dl, def, parameter), odporucane: (vysledok.odporucane ?? []).filter((o) => o.parameter === parameter.id).map((o) => ({ volba: o.volba, text: o.text })) }
     }
-    const snimkaNazov = s.katalog === null ? undefined : ceny[s.katalog]?.nazov
+    const snimkaNazov = s.katalog === null ? undefined : (ceny[s.katalog]?.nazov ?? moznosti?.polozky?.[s.katalog]?.nazov)
+    const parameterCeny = def.cena.druh === 'podlaParametra' && cenaPodlaVolby(dl, def) ? def.cena.parameter : null
+    const volbaCeny = parameterCeny === null ? null : zvolenaVolba(hodnoty, parameterCeny)
     const cenaV: CenaVyskytu = { kluc: s.klucCeny, zdroj: s.zdrojCeny, popis: '', katalog: s.katalog, prepis, priplatky: [], koeficient: '1' }
     let ako: AkoPohladu | null = null
     if (pravidlo) {
@@ -968,10 +1082,13 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
         upravene: pouzite.upravene,
       }
     }
+    const cip = def.cip === undefined ? null : dl.sucasti.filter((x) => x.cip === def.cip).map((x) => x.id)
     riadky.push({
+      ...(cip ? { cip } : {}),
+      ...(parameterCeny !== null ? { parameterCeny } : {}),
       id: s.id,
       nazov: s.nazov,
-      polozka: snimkaNazov ?? volbaVariantu?.nazov ?? '',
+      polozka: snimkaNazov ?? volbaVariantu?.nazov ?? volbaCeny?.nazov ?? '',
       zapnuta: s.zapnuta,
       navyse: !def.zapnuta,
       mnozstvo: s.mnozstvo,
@@ -986,6 +1103,15 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
       variant,
       ako,
     })
+  }
+  // čip veci: cena jedného kusu so súčasťami čipu (engine nad hypotetickým kusom – „2 ventily na kus“, dva riadky)
+  if (riadkyVeci) {
+    for (const e of esteSaHodi) {
+      const len = new Set(e.sucasti)
+      const stav = Object.fromEntries(dl.sucasti.map((x) => [x.id, { zapnuta: len.has(x.id) }]))
+      const c = cenaJednehoKusu(z, dl, { id: vyskyt.id, parametre: vyskyt.parametre, sucasti: stav })
+      e.cena = c === null ? null : eur(c.zaokruhlene)
+    }
   }
   return { riadky, esteSaHodi, rezerva: rezervaSaRata ? rezervaParam : null }
 }
@@ -1031,4 +1157,239 @@ export function textVypoctu(v: VypocetSpotreby, o: { bezRezervy: boolean; praca:
     else if (p.poznamka === 'bezHodnoty') out.push(t(` · ${p.kde ? `„${p.kde}“` : 'Voľba práce'} nemá v Správe spotrebu – materiál sa zaň neráta.`))
   }
   return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Veci – kusy po miestnostiach a dlaždice bez hlavného riadku (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §5)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Dlaždica je vec – kusy po miestnostiach („Kde a koľko“). */
+export function jeVec(dl: Pick<Dlazdica, 'mnozstvo'>): boolean {
+  return dl.mnozstvo.druh === 'kusyVMiestnostiach'
+}
+
+/** Dlaždica sa skladá z riadkov s prepínačom (vec, Rozvody – bez hlavného riadku): editor „Z čoho sa to skladá“. */
+export function skladaSaZRiadkov(dl: Pick<Dlazdica, 'mnozstvo' | 'bezHlavnehoRiadku'>): boolean {
+  return jeVec(dl) || dl.bezHlavnehoRiadku === true
+}
+
+/** Definícia má veci (texty rozpočtu „Kliknite na vec …“, pás miestností bez plôch). */
+export function maVeci(definicia: DefiniciaKonfiguratora): boolean {
+  return dlazdiceModulu(definicia, { vlastneDlazdice: [] }).some((x) => jeVec(x.dlazdica))
+}
+
+/**
+ * Pás miestností: ukáže sa pri definícii, ktorá počíta z miestností (plochy) alebo má veci (kusy po miestnostiach);
+ * `plochy` = definícia ráta plochy (01 – súhrn „68,4 m² podlahy“, štítky s plochou), inak štítky s oknom (03).
+ */
+export function pasMiestnosti(definicia: DefiniciaKonfiguratora): { ukaz: boolean; plochy: boolean } {
+  const zdroje = dlazdiceModulu(definicia, { vlastneDlazdice: [] }).map((x) => x.dlazdica.mnozstvo.druh)
+  const plochy = zdroje.some((z) => z === 'miestnosti' || z === 'odvodene')
+  return { ukaz: plochy || zdroje.includes('kusyVMiestnostiach'), plochy }
+}
+
+/** Súhrn miestností bez plôch: „7 miestností · 4 s oknom“ (žiadna s oknom: „· bez okna“); bez miestností prázdne. */
+export function suhrnMiestnostiBezPloch(miestnosti: readonly Pick<Miestnost, 'okna'>[]): string {
+  if (miestnosti.length === 0) return ''
+  const sOknom = miestnosti.filter((m) => m.okna > 0).length
+  return `${plural(miestnosti.length, 'miestnosť', 'miestnosti', 'miestností')} · ${sOknom > 0 ? `${sOknom} s oknom` : 'bez okna'}`
+}
+
+/** Prázdny rozpočet naživo: „Kliknite na vec …“ pri definícii s vecami, „… na prácu …“ inak, materiál z prác vlastný text. */
+export function textPrazdnehoRozpoctu(definicia: DefiniciaKonfiguratora, material: boolean): string {
+  if (material) return 'Pridajte materiál k práci a hneď uvidíte cenu.'
+  return maVeci(definicia) ? 'Kliknite na vec a hneď uvidíte cenu.' : 'Kliknite na prácu a hneď uvidíte cenu.'
+}
+
+/** Najviac kombinácií volieb, cez ktoré sa hľadá najnižšia cena kusu (inak predvolené voľby). */
+export const NAJVIAC_KOMBINACII = 64
+
+/** Id hypotetického výskytu v odhade ceny kusu. */
+const ODHAD_KUSU = 'odhad-kus'
+
+/**
+ * Suma jedného kusu výskytu z enginu (`odhadVolieb` nad hypotetickým výskytom s jedným kusom bez miestnosti): voľby
+ * a stav súčastí výskytu; riadky `kusyDlazdic` (počet z iných vecí) sa nerátajú; s `vlastne` aj vlastné položky
+ * výskytu (× 1 kus). null = žiadny riadok alebo niektorý riadok bez ceny.
+ */
+export function cenaJednehoKusu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'id' | 'parametre' | 'sucasti'>, { vlastne = false }: { vlastne?: boolean } = {}): Suma | null {
+  const sucasti: Record<Id, StavSucasti> = { ...vyskyt.sucasti }
+  for (const s of dl.sucasti) if (s.mnozstvo.druh === 'kusyDlazdic') sucasti[s.id] = { ...sucasti[s.id], zapnuta: false }
+  const v: Vyskyt = { id: vyskyt.id, parametre: vyskyt.parametre, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti, ...(jeVec(dl) ? { rozmiestnenie: { miestnosti: {}, inde: '1' } } : {}) }
+  const vlastneVeci = vlastne ? z.konfig.vlastneDlazdice.filter((x) => x.vyskyt === vyskyt.id) : []
+  const dlazdice: KonfigModulu['dlazdice'] = { [dl.id]: { zapnuta: true, vyskyty: [v] } }
+  for (const x of vlastneVeci) {
+    const stav = z.konfig.dlazdice[x.id]
+    if (stav) dlazdice[x.id] = stav
+  }
+  const konfig: KonfigModulu = { ...z.konfig, ceny: cenyOdhadu(z.konfig, z.cenyDefinicie), dlazdice, vlastneDlazdice: vlastneVeci }
+  const o = odhadVolieb({ definicia: z.definicia, konfig, miestnosti: [], vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
+  return o.pocetRiadkov === 0 || o.bezCeny > 0 ? null : o.predaj
+}
+
+/** Kombinácie volieb parametrov dlaždice (aj vlastné voľby zákazky); viac ako `NAJVIAC_KOMBINACII` = iba predvolené. */
+function kombinacieVolieb(z: Pick<ZakladPohladu, 'konfig'>, dl: Dlazdica): Record<Id, Id>[] {
+  let out: Record<Id, Id>[] = [{}]
+  for (const p of dl.parametre) {
+    if (!jeParameterSVolbami(p)) continue
+    const volby = volbyParametra(z.konfig, dl.id, p)
+    if (volby.length === 0) continue
+    out = out.flatMap((k) => volby.map((v) => ({ ...k, [p.id]: v.id })))
+    if (out.length > NAJVIAC_KOMBINACII) return [{}]
+  }
+  return out
+}
+
+/**
+ * Hlavička vypnutej veci (§5 `cenaZaKus`): „od 141,57 € za kus“ = najnižšia suma jedného kusu cez kombinácie volieb
+ * (engine; bez riadkov `kusyDlazdic`, bez „Ešte sa hodí“). Dlaždica bez hlavného riadku s prepínačom (Rozvody): suma
+ * pri predvolených voľbách („880,00 €“), inak najnižšia („od …“). Bez ceny štítok.
+ */
+export function cenaZaKus(z: ZakladPohladu, dl: Dlazdica): CenaHlavicky {
+  const kus = (parametre: Record<Id, Id>) => cenaJednehoKusu(z, dl, { id: ODHAD_KUSU, parametre, sucasti: {} })
+  if (!jeVec(dl)) {
+    const predvolene = kus({})
+    if (predvolene !== null) return { text: eur(predvolene.zaokruhlene), bezCeny: false }
+  }
+  const sumy = kombinacieVolieb(z, dl).flatMap((k) => kus(k) ?? [])
+  if (sumy.length === 0) return { text: 'bez ceny', bezCeny: true }
+  const min = sumy.reduce((m, x) => (d(x.presne).lt(d(m.presne)) ? x : m))
+  return { text: `od ${eur(min.zaokruhlene)}${jeVec(dl) ? ' za kus' : ''}`, bezCeny: false }
+}
+
+/** Kusy zapnutej veci spolu (všetky výskyty – hlavné množstvá z generovania). */
+export function kusyDlazdice(gen: VysledokGenerovania, konfig: Pick<KonfigModulu, 'dlazdice'>, dl: Id): Cislo {
+  return cislo((konfig.dlazdice[dl]?.vyskyty ?? []).reduce((s, v) => s.plus(d(gen.vyskyty[v.id]?.mnozstvo ?? '0')), d('0')))
+}
+
+/** Hlavička zapnutej veci: „2 ks · spolu 283,14 €“. */
+export function textZapnutejVeci(suma: Suma, kusy: Cislo): string {
+  return `${textMnozstva(kusy, 'ks')} · spolu ${eur(suma.zaokruhlene)}`
+}
+
+/** Voľby výskytu krátko („podomietková batéria“) – bez miestností; bez volieb prázdne. */
+function textVolieb(z: Pick<ZakladPohladu, 'konfig' | 'definicia'>, dl: Dlazdica, v: Pick<Vyskyt, 'parametre'>): string {
+  const t = kratkyPopis({ dlazdica: dl, hodnoty: hodnotyVyskytu(z.konfig, dl, v), texty: z.definicia.texty, miestnosti: null, rozmer: null })
+  return t === dl.nazov ? '' : t
+}
+
+/** „4 pripojenia“ – počet kusov dlaždíc so značkou s tvarom z definície. */
+export function textPoctuZnacky(z: NonNullable<SucastVyskytu['zDlazdic']>): string {
+  return plural(Number(z.pocet), ...z.tvary)
+}
+
+/** Riadok výskytu veci: „Kúpeľňa · podomietková batéria“ a „1 ks“; Rozvody „Podľa počtu pripojení“ a „4 pripojenia“. */
+export type RiadokVeciPohladu = { kratko: string; mnozstvo: string }
+
+export function riadokVeci(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu): RiadokVeciPohladu {
+  if (jeVec(dl)) {
+    const kde = kdeVyskytu(
+      { nazvy: vysledok.miestnosti.map((m) => m.nazov), pocetVsetkych: z.miestnosti.length, vlastne: false, pocty: vysledok.miestnosti.map((m) => Number(m.hodnota)), inde: Number(vysledok.inde?.kusy ?? '0') },
+      z.definicia.texty,
+    )
+    return { kratko: velkym([kde, textVolieb(z, dl, vyskyt)].filter((x) => x !== '').join(' · ')), mnozstvo: textMnozstva(vysledok.mnozstvo, vysledok.mj) }
+  }
+  // bez hlavného riadku: zvolené voľby celými názvami (aj neutrálne – „Paušálom za byt“), počet podľa súčasti so značkou
+  const hodnoty = hodnotyVyskytu(z.konfig, dl, vyskyt)
+  const volby = dl.parametre.filter((p) => jeViditelny(p, hodnoty)).flatMap((p) => {
+    const h = hodnoty[p.id]
+    return h?.typ === 'volba' && h.volba ? [h.volba.nazov] : []
+  })
+  const zDlazdic = vysledok.sucasti.find((s) => s.zDlazdic && s.uplatnena !== false)?.zDlazdic
+  return { kratko: volby.join(' · ') || vysledok.kratko, mnozstvo: zDlazdic ? textPoctuZnacky(zDlazdic) : textMnozstvaRiadku(vysledok.mnozstvo, vysledok.mj) }
+}
+
+/** Parameter, od ktorého podmienka súčasti závisí – iba ak je jediný („Ako počítať“); inak null. */
+export function parameterPodmienky(p: Sucast['podmienka']): Id | null {
+  const ids = new Set<Id>()
+  const zber = (x: NonNullable<Sucast['podmienka']>): void => {
+    if ('nie' in x) zber(x.nie)
+    else if ('vsetky' in x) x.vsetky.forEach(zber)
+    else if ('niektora' in x) x.niektora.forEach(zber)
+    else ids.add(x.parameter)
+  }
+  if (p) zber(p)
+  return ids.size === 1 ? ([...ids][0] as Id) : null
+}
+
+/** Veta odvodeného počtu (Rozvody): „**4 pripojenia** – podľa toho, čo ste vybrali v ďalších krokoch.“ a rozpis. */
+export type VetaOdvodenehoPoctu = { casti: CastTextu[]; rozpis: string | null; pocet: string }
+
+/**
+ * Veta pri súčasti s počtom kusov dlaždíc so značkou (`zDlazdic`): počet tučne, „podľa toho, čo ste vybrali v ďalších
+ * krokoch“ (iba keď sú všetky také dlaždice v neskorších krokoch), rozpis „WC závesné 1 · Umývadlo 2 · Drez 1“; pri
+ * nule „Zatiaľ 0 pripojení – rátajú sa: WC závesné, Umývadlo, …“ (riadok nevznikne). Bez `zDlazdic` null.
+ */
+export function vetaOdvodenehoPoctu(definicia: DefiniciaKonfiguratora, dl: Pick<Dlazdica, 'id'>, s: Pick<SucastVyskytu, 'zDlazdic'>): VetaOdvodenehoPoctu | null {
+  const zd = s.zDlazdic
+  if (!zd) return null
+  const pocet = textPoctuZnacky(zd)
+  if (d(zd.pocet).isZero()) return { casti: [t(`Zatiaľ ${pocet} – rátajú sa: ${zd.dlazdice.map((x) => x.nazov).join(', ')}.`)], rozpis: null, pocet }
+  const kroky = definicia.kroky.map((k) => dlazdiceKroku(k).map((x) => x.id))
+  const krokDl = kroky.findIndex((ids) => ids.includes(dl.id))
+  const dalsie = zd.dlazdice.every((x) => kroky.findIndex((ids) => ids.includes(x.id)) > krokDl)
+  return {
+    casti: [t(pocet, true), t(` – podľa toho, čo ste vybrali${dalsie ? ' v ďalších krokoch' : ''}.`)],
+    rozpis: zd.dlazdice.filter((x) => d(x.pocet).gt(0)).map((x) => `${x.nazov} ${fcislo(x.pocet, 0, 0)}`).join(' · '),
+    pocet,
+  }
+}
+
+/** Čip „Kde a koľko“: miestnosť (alebo „Inde“ – `kod` null) a počet kusov výskytu v nej. */
+export type CipKusov = { kod: string | null; nazov: string; pocet: number; inde: boolean }
+
+/** Návrh na jeden klik („Do každej miestnosti s oknom · 4“); `hotovo` = každá miestnosť návrhu už kus má. */
+export type NavrhVyskytuPohladu = { text: string; pocet: number; hotovo: boolean }
+
+export type KdeAKolkoPohladu = {
+  cipy: CipKusov[]
+  /** „2 ks“ */
+  spolu: string
+  /** tichá veta o kusoch z odobratých miestností („1 kus pod „Inde“ je z odobratej miestnosti.“), inak null */
+  zOdobratych: string | null
+  navrh: NavrhVyskytuPohladu | null
+}
+
+/** Návrh veci nad miestnosťami zákazky (`navrhMnozstva`, `zvysokNavrhu`); bez návrhu alebo bez takej miestnosti null. */
+export function navrhVyskytu(z: Pick<ZakladPohladu, 'konfig' | 'miestnosti'>, dl: Dlazdica): NavrhVyskytuPohladu | null {
+  if (dl.navrhMnozstva === null || !jeVec(dl)) return null
+  const pocet = navrhMnozstva(dl.navrhMnozstva, z.miestnosti)
+  if (pocet === 0) return null
+  return { text: dl.navrhMnozstva.text, pocet, hotovo: Object.keys(zvysokNavrhu(dl, z.konfig, z.miestnosti)).length === 0 }
+}
+
+/**
+ * „Kde a koľko“ (§5 `KdeAKolko`): čip za každú miestnosť zákazky v poradí a „Inde“ s počtom kusov výskytu (kusy
+ * zaniknutých miestností sú pod „Inde“ – `kusyVyskytu`), súčet „2 ks“, veta o kusoch z odobratých miestností a návrh.
+ */
+export function kdeAKolko(z: Pick<ZakladPohladu, 'konfig' | 'miestnosti' | 'definicia'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'rozmiestnenie'>): KdeAKolkoPohladu {
+  const k = kusyVyskytu(vyskyt, z.miestnosti)
+  const podla = new Map(k.podla)
+  const cipy: CipKusov[] = [...z.miestnosti]
+    .sort((a, b) => a.poradie - b.poradie)
+    .map((m) => ({ kod: m.kod, nazov: m.nazov, pocet: Number(podla.get(m.kod) ?? '0'), inde: false }))
+  cipy.push({ kod: null, nazov: z.definicia.texty.inde ?? 'Inde', pocet: Number(k.inde), inde: true })
+  const n = Number(k.zOdobratych)
+  const inde = z.definicia.texty.inde ?? 'Inde'
+  return {
+    cipy,
+    spolu: textMnozstva(k.spolu, 'ks'),
+    zOdobratych: n > 0 ? `${plural(n, 'kus', 'kusy', 'kusov')} pod „${inde}“ ${n === 1 ? 'je' : 'sú'} z odobratej miestnosti.` : null,
+    navrh: navrhVyskytu(z, dl),
+  }
+}
+
+/**
+ * Päta editora veci: „Spolu za 2 ks · 141,57 € za kus“ (cena kusu z enginu – `cenaJednehoKusu` s vlastnými položkami
+ * výskytu); kus bez ceny „Spolu za 2 ks“; dlaždica bez kusov (Rozvody) „Spolu“.
+ */
+export function textSpoluVeci(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu): string {
+  if (!jeVec(dl)) return 'Spolu'
+  const kus = cenaJednehoKusu(z, dl, vyskyt, { vlastne: true })
+  return `Spolu za ${textMnozstva(vysledok.mnozstvo, 'ks')}${kus ? ` · ${eur(kus.zaokruhlene)} za kus` : ''}`
+}
+
+/** Pole ručného množstva bez hodnoty (Doprava s predvolenými 0 km): veta v dlaždici – v rozpočte sa riadok neráta. */
+export function vetaBezMnozstva(mj: string): string {
+  return mj === 'km' ? 'Doplňte kilometre – kým nie sú, v rozpočte sa neráta.' : 'Doplňte množstvo – kým nie je, v rozpočte sa neráta.'
 }

@@ -5,7 +5,7 @@
  *
  * Druhy:
  * - `cena` – prepis ceny zo zákazky ako nová cena mapovanej položky cenníka (kľúč prepisu `<dlazdica>.<parameter>.<volba>`,
- *   `<dlazdica>` alebo `<dlazdica>/<sucast>`);
+ *   `<dlazdica>`, `<dlazdica>/<sucast>` alebo `k-<uuid položky>` – definícia s `prepisPodlaPolozky`);
  * - `volba` – vlastná voľba parametra (názov, podľa druhu rozmer / percento / výška, cena ak ju voľba má);
  * - `dlazdica` – „Vlastná práca“ zo zákazky ako nová dlaždica kroku (názov, MJ, zdroj množstva, cena);
  * - `spotreba` – „Ako sa to ráta“ riadku materiálu (docs/KONFIGURATOR-MATERIAL.md §7 bod 6): spotreba a veľkosť
@@ -24,7 +24,9 @@ const nazov = z
   .max(200, { error: 'Názov smie mať najviac 200 znakov.' })
   .refine((x) => /\S/.test(x), { error: 'Doplňte názov.' })
 
-const RE_KLUC_PREPISU = /^[a-z][a-zA-Z0-9_-]{0,59}(?:\.[a-z][a-zA-Z0-9_-]{0,59}\.[a-z][a-zA-Z0-9_-]{0,59}|\/[a-z][a-zA-Z0-9_-]{0,59})?$/
+/** Rovnaký tvar ako `RE_KLUC_PREPISU` v lib/operacie/schemy-konfiguratora.ts (aj `k-<uuid položky cenníka>`). */
+const RE_KLUC_PREPISU =
+  /^(?:k-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-zA-Z0-9_-]{0,59}(?:\.[a-z][a-zA-Z0-9_-]{0,59}\.[a-z][a-zA-Z0-9_-]{0,59}|\/[a-z][a-zA-Z0-9_-]{0,59})?)$/
 
 const spolocne = {
   /** kód modulu (konfigurátora), napr. „stavba-praca“ */
@@ -38,7 +40,9 @@ export const vstupUlozeniaDoSpravySchema = z.discriminatedUnion('druh', [
     ...spolocne,
     druh: z.literal('cena'),
     /** kľúč prepisu v `KonfigModulu.prepisyCien` */
-    kluc: z.string().regex(RE_KLUC_PREPISU, { error: 'Kľúč prepisu ceny má tvar „dlaždica“, „dlaždica.parameter.voľba“ alebo „dlaždica/súčasť“.' }),
+    kluc: z
+      .string()
+      .regex(RE_KLUC_PREPISU, { error: 'Kľúč prepisu ceny má tvar „dlaždica“, „dlaždica.parameter.voľba“, „dlaždica/súčasť“ alebo „k-<položka cenníka>“.' }),
     predajMj: cena('Predaj / MJ pred príplatkom'),
     nakupMj: cena('Nákup / MJ pred príplatkom').nullable(),
   }),

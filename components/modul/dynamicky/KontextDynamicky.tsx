@@ -7,7 +7,7 @@ import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakaz
 import type { KonfiguratorModulu as DataKonfiguratora } from '@/lib/data/konfigurator'
 import type { Modul, VysledokModulu } from '@/lib/kalkulacia'
 import { generujModul, type PraceZdrojov, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator'
-import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
+import { modulyOdporucani, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
 import { idPodlaKluca, praceZakladu, suhrny, viditelneKroky, type Suhrny, type ZakladPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
@@ -137,14 +137,21 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const definicie = useMemo<Definicie>(() => ({ ...ramu.definicie, [definiciaId]: definicia }), [ramu.definicie, definiciaId, definicia])
   // materiál z prác (02): stav zdrojových konfigurátorov zo zákazky; 01 zdroje nemá (moduly sa vôbec nesledujú)
   const zavisla = useMemo(() => zdrojeDefinicie(definicia).length > 0, [definicia])
-  const moduly = useRozpocet((s) => (zavisla ? s.rozpocet.moduly : null))
-  const zdroje = useMemo(() => (moduly === null ? BEZ_ZDROJOV : zdrojeGenerovania({ moduly }, definicie, definicia)), [moduly, definicie, definicia])
+  // odporúčania z iného konfigurátora (03: „V Stavbe – práca sa stierkuje a maľuje …“) – stav tých modulov iba na čítanie
+  const odporucaniaZInych = useMemo(() => modulyOdporucani(definicia), [definicia])
+  const sledovatModuly = zavisla || odporucaniaZInych.length > 0
+  const moduly = useRozpocet((s) => (sledovatModuly ? s.rozpocet.moduly : null))
+  const zdroje = useMemo(() => (moduly === null || !zavisla ? BEZ_ZDROJOV : zdrojeGenerovania({ moduly }, definicie, definicia)), [moduly, definicie, definicia, zavisla])
+  const ine = useMemo(
+    () => (moduly === null || odporucaniaZInych.length === 0 ? undefined : zdrojeGenerovania({ moduly }, definicie, definicia, odporucaniaZInych)),
+    [moduly, definicie, definicia, odporucaniaZInych],
+  )
   const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet, zdroje }), [definicia, konfig, miestnosti, vypocet, zdroje])
   const ids = useMemo(() => idPodlaKluca(modul.polozky), [modul.polozky])
   const sumy = useMemo(() => suhrny(definicia, gen, ids, vm, { riadky: zavisla }), [definicia, gen, ids, vm, zavisla])
   const z = useMemo<ZakladPohladu>(
-    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, ...(zavisla ? { zdroje } : {}) }),
-    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje, zavisla],
+    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}) }),
+    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje, zavisla, ine],
   )
   const akcia = useMemo<KontextAkcie>(() => ({ definicia, miestnosti, vypocet, noveId: uuid, ...(zavisla ? { zdroje } : {}) }), [definicia, miestnosti, vypocet, zdroje, zavisla])
   const prace = useMemo(() => praceZakladu(z), [z])

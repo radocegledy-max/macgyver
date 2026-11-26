@@ -92,7 +92,7 @@ konfigurátor.
   nemenia. Úvodné zostavy z nasadenia kola 3 (Maľovanie bytu, Pokládka podláh, Laminátová podlaha – materiál, WC
   závesné – komplet, Umývadlo s podomietkovou batériou, Vypínač – komplet) prejdite – množstvá a kódy výmer patrili
   vzorovému bytu.
-- **Dlaždice a voľby** (01 Stavba – práca a 02 Stavba – materiál, iba administrátor) – ako sa konfigurátor skladá
+- **Dlaždice a voľby** (01 Stavba – práca, 02 Stavba – materiál a 03 Zdravotechnika, iba administrátor) – ako sa konfigurátor skladá
   v zákazke. Pri 02 je dlaždica **Materiál k práci** (ku ktorej práci z 01 patrí, „Iba pri“), záložky **Riadky
   materiálu** (spotreba z práce ľudskou rečou – z čoho sa počíta, koľko na m² alebo „vystačí na“, násobky, navyše na
   prácu, rezerva, balenie – s náhľadom vety výpočtu na 10 m²; pri položke cenníka v inej jednotke, než v akej riadok
@@ -118,10 +118,23 @@ konfigurátor.
     platí pre nové voľby hneď.
   - **Revízie:** zmena platí pre nové zákazky. Ak podobu už používa nejaká zákazka, uloží sa ako nová revízia a tá
     zákazka ostane na svojej (nič sa v nej nemení, nikto nič nepotvrdzuje).
+  - **Veci (03 Zdravotechnika):** karta „od 141,57 € za kus · 5 riadkov“. V Základe zdroj **Kusy po miestnostiach**
+    s blokom **Kam ide prvý kus** („1. Najprv miestnosť so značkou wc · 2. Potom kupelna“, „Inak pôjde pod „Inde““
+    a náhľad na šablóne miestností), **Bez hlavného riadku – cenu tvoria súčasti**, **Značky dlaždice** (napr.
+    pripojenie), návrh **Miestnosti s oknom**. Záložka **Z čoho sa skladá**: riadok s položkou cenníka, **Počet na kus**
+    (2 rohové ventily pri umývadle), **Iba pri voľbe** (napr. iba pri stojankovej batérii), **Text čipu Ešte sa hodí**
+    pri vypnutom riadku, pravidlo **Počet kusov dlaždíc so značkou** (Rozvody podľa počtu pripojení); pri type radiátora
+    cenu určuje riadok Radiátor. Kroky: odporúčanie **Iba keď v inom konfigurátore** (v Stavbe – práca je stierkovanie
+    a maľba) s výskytom („Zložiť a vrátiť“ do každej miestnosti s oknom) a textom tlačidla. Rýchly štart: pri veci **Kde**
+    (ako pri dlaždici, podľa návrhu, vybrané miestnosti + kusov v každej) s náhľadom kusov. V Textoch „Názov miesta bez
+    miestnosti“ (Inde) a **Prepísaná cena platí pre položku cenníka v celom konfigurátore**. Neplatné nastavenie povie
+    veta pri poli (to isté miesto dvakrát, vec bez riadkov) a uložiť sa nedá.
   - **Uložiť do Správy zo zákazky:** administrátor vidí v konfigurátore zákazky pri vlastnej voľbe (napr. formát
     90 × 90 za 50 €), vlastnej práci a upravenej cene tichý odkaz **Uložiť do Správy**. Malé okno povie, čo sa uloží
     („Voľba „90 × 90“ (90 × 90 cm) pribudne v Správe – ďalšie zákazky ju ponúknu.“); voľba sa pridá do Dlaždíc
-    a volieb s položkou cenníka, cena ide do cenníka. Zákazka, z ktorej ste ukladali, sa nemení.
+    a volieb s položkou cenníka, cena ide do cenníka. Zákazka, z ktorej ste ukladali, sa nemení. V Zdravotechnike aj
+    pri upravenej cene riadku (nová cena položky cenníka), vlastnom radiátore (nová voľba typu s položkou) a vlastnej
+    položke veci (nový riadok veci, ponúkne sa v „Ešte sa hodí“).
 - **Kroky** – sekcie konfigurátora = záložky skladania v tomto poradí (pridať, premenovať – premenuje aj sekciu
   položiek v cenníku –, poradie, deaktivovať). Existujúce zákazky sa nemenia.
 - **Prirážka a zobrazenie** – predvolená a minimálna prirážka konfigurátora, **Predvybraný v novej zákazke** (nová

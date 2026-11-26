@@ -77,6 +77,17 @@ describe('kód a názov novej miestnosti', () => {
     expect(dalsiKodMiestnosti([{ kod: '1.01' }, { kod: 'm1' }])).toBe('m2')
   })
 
+  it('kód odobratej miestnosti, na ktorý ešte odkazujú voľby konfigurátorov, sa neopakuje (§4.3)', () => {
+    const bezM3 = VZOR.filter((m) => m.kod !== 'm3')
+    expect(dalsiKodMiestnosti(bezM3, new Set(['m3']))).toBe('m8')
+    expect(dalsiKodMiestnosti(bezM3, new Set(['m3', 'm8', 'm9']))).toBe('m10')
+    expect(dalsiKodMiestnosti(bezM3, new Set())).toBe('m3')
+    const op = pridanieZoSablony(sablona('Kúpeľňa'), bezM3, new Set(['m3']))
+    expect(op.typ === 'miestnost.pridaj' && op.miestnost.kod).toBe('m8')
+    const vl = pridanieVlastnej(bezM3, new Set(['m3']))
+    expect(vl.typ === 'miestnost.pridaj' && vl.miestnost.kod).toBe('m8')
+  })
+
   it('opakovaný názov dostane poradové číslo (bez ohľadu na veľkosť písmen), prvý voľný', () => {
     expect(nazovNovejMiestnosti('Balkón', VZOR)).toBe('Balkón')
     expect(nazovNovejMiestnosti('Spálňa', VZOR)).toBe('Spálňa 2')

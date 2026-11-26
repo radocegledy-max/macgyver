@@ -9,7 +9,9 @@ import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import { kodyVoVolbach } from '@/lib/kalkulacia/konfigurator/kusy'
 import type { Operacia } from '@/lib/operacie'
+import { useObchodAkJe } from '@/lib/store/react'
 import {
   cipySablony,
   nazovPoOpusteni,
@@ -99,6 +101,9 @@ export function SuhrnMiestnosti({ miestnosti, vypocet, className }: { miestnosti
  */
 export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena, zbalene = false, suhrn = true }: EditorMiestnostiProps) {
   const id = useId()
+  // kódy, na ktoré odkazujú voľby konfigurátorov (v čase kliku) – kód odobratej miestnosti nová miestnosť nedostane
+  const obchod = useObchodAkJe()
+  const pouzite = () => (obchod ? kodyVoVolbach(obchod.stav().rozpocet) : new Set<string>())
   const koren = useRef<HTMLDivElement>(null)
   const [pridavanie, setPridavanie] = useState(false)
   // kam dať focus po prekreslení (prvok, z ktorého čin prišiel, zanikol alebo vznikol nový riadok)
@@ -147,12 +152,12 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
   const ukazCipy = upravy && (pridavanie || prazdny)
 
   const pridajZoSablony = (s: SablonaMiestnosti) => {
-    onZmena([pridanieZoSablony(s, miestnosti)])
+    onZmena([pridanieZoSablony(s, miestnosti, pouzite())])
     setPridavanie(false)
     fokusPo.current = { selektor: '[data-rz="pridat-miestnost"]', oznacit: false }
   }
   const pridajVlastnu = () => {
-    const op = pridanieVlastnej(miestnosti)
+    const op = pridanieVlastnej(miestnosti, pouzite())
     onZmena([op])
     setPridavanie(false)
     if (op.typ === 'miestnost.pridaj') fokusPo.current = { selektor: `[data-miestnost="${op.miestnost.kod}"] [data-pole="nazov"]`, oznacit: true }

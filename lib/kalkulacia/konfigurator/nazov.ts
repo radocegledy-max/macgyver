@@ -10,8 +10,20 @@ import type { HodnotyVyskytu } from './podmienky'
 import { jeViditelny, platiPodmienkaVyskytu } from './podmienky'
 import type { Dlazdica, Sablona, TextyDefinicie } from './typy'
 
-/** Miestnosti výskytu pre text: názvy vybraných (existujúcich) miestností v poradí verzie a počet miestností verzie. */
-export type MiestnostiNazvu = { nazvy: readonly string[]; pocetVsetkych: number; vlastne: boolean }
+/**
+ * Miestnosti výskytu pre text: názvy vybraných (existujúcich) miestností v poradí verzie a počet miestností verzie.
+ * Kusy po miestnostiach (`kusyVMiestnostiach`): `pocty` = kusy v miestnosti (k `nazvy`), `inde` = kusy bez miestnosti
+ * (aj zo zaniknutých miestností).
+ */
+export type MiestnostiNazvu = { nazvy: readonly string[]; pocetVsetkych: number; vlastne: boolean; pocty?: readonly number[]; inde?: number }
+
+/** „Kúpeľňa, WC“ | „Obývačka, Kuchyňa a 3 ďalšie“ (viac ako 3 mená). */
+function zoznamMien(nazvy: readonly string[]): string {
+  const n = nazvy.length
+  if (n <= 3) return nazvy.join(', ')
+  const zvysok = n - 2
+  return `${nazvy[0]}, ${nazvy[1]} a ${zvysok} ${zvysok <= 4 ? 'ďalšie' : 'ďalších'}`
+}
 
 /**
  * „Kúpeľňa, WC“ | „celý byt“ (všetky miestnosti, aspoň dve) | „Obývačka, Kuchyňa a 3 ďalšie“; bez miestností prázdne.
@@ -20,14 +32,30 @@ export function textMiestnosti(nazvy: readonly string[], pocetVsetkych: number, 
   const n = nazvy.length
   if (n === 0) return ''
   if (n === pocetVsetkych && n > 1) return texty.vsetkyMiestnosti
-  if (n <= 3) return nazvy.join(', ')
-  const zvysok = n - 2
-  return `${nazvy[0]}, ${nazvy[1]} a ${zvysok} ${zvysok <= 4 ? 'ďalšie' : 'ďalších'}`
+  return zoznamMien(nazvy)
 }
 
-/** Text miestností výskytu so zdrojom miestnosti: vlastné množstvo, miestnosti alebo „bez miestnosti“. */
+/** Názov miesta s počtom kusov („Kúpeľňa 2×“; jeden kus bez počtu). */
+const sPoctom = (nazov: string, pocet: number) => (pocet > 1 ? `${nazov} ${pocet}×` : nazov)
+
+/**
+ * Text kusov po miestnostiach (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §3.2 krok 8): „Kúpeľňa 2×, WC“, „Obývačka, Kuchyňa
+ * a 2 ďalšie, Inde“, „Inde 2×“; „celý byt“ iba keď majú po jednom kuse všetky miestnosti (aspoň dve) a nič nie je
+ * „Inde“ (text `texty.inde`, predvolene „Inde“). Bez kusov „bez miestnosti“.
+ */
+function textKusov(m: MiestnostiNazvu, pocty: readonly number[], texty: TextyDefinicie): string {
+  const inde = m.inde ?? 0
+  const n = m.nazvy.length
+  if (inde === 0 && n === m.pocetVsetkych && n > 1 && pocty.every((p) => p === 1)) return texty.vsetkyMiestnosti
+  const mena = zoznamMien(m.nazvy.map((x, i) => sPoctom(x, pocty[i] as number)))
+  const bez = inde > 0 ? sPoctom(texty.inde ?? 'Inde', inde) : ''
+  return [mena, bez].filter((x) => x !== '').join(', ') || texty.bezMiestnosti
+}
+
+/** Text miestností výskytu so zdrojom miestnosti: vlastné množstvo, miestnosti (aj kusy po miestnostiach) alebo „bez miestnosti“. */
 export function kdeVyskytu(m: MiestnostiNazvu, texty: TextyDefinicie): string {
   if (m.vlastne) return texty.vlastneMnozstvo
+  if (m.pocty !== undefined) return textKusov(m, m.pocty, texty)
   return textMiestnosti(m.nazvy, m.pocetVsetkych, texty) || texty.bezMiestnosti
 }
 

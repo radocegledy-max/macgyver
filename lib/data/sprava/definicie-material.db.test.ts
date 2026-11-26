@@ -74,12 +74,16 @@ describe('načítanie a uloženie definície 02', () => {
     const d = await nacitaj()
     expect(d).toMatchObject({ modulKod: KOD, revizia: 1, pouziva: 0, prirazka: '0.1' })
     expect(d.definicia?.kroky.map((k) => k.nazov)).toEqual(['Búranie', 'Murovanie a omietky', 'Podlahy', 'Obklady', 'Maľovanie', 'Ostatný materiál'])
-    expect(d.zdroje.map((z) => [z.kod, z.nazov])).toEqual([['stavba-praca', 'Stavba – práca']])
+    // zdroje = aktívne definície iných konfigurátorov, ktoré samy nepočítajú z iného (od kola k14 aj 03 Zdravotechnika)
+    expect(d.zdroje.map((z) => [z.kod, z.nazov])).toEqual([
+      ['stavba-praca', 'Stavba – práca'],
+      ['zdravotechnika', 'Zdravotechnika'],
+    ])
     expect(miestoDlazdice(d.zdroje[0]!.definicia, 'obklad')?.dlazdica.nazov).toBe('Obklad stien')
     expect(d.polozky[await idPolozky('Lepidlo S-line LFLEX20 flex')]).toMatchObject({ priklad: true })
     expect((await nacitaj('stavba-praca')).zdroje).toEqual([])
-    // konfigurátor bez dlaždíc by mohol počítať z 01 (z neho nepočíta nikto)
-    expect((await nacitaj('okna')).zdroje.map((z) => z.kod)).toEqual(['stavba-praca'])
+    // konfigurátor bez dlaždíc by mohol počítať z 01 aj 03 (z nich nepočíta nikto)
+    expect((await nacitaj('okna')).zdroje.map((z) => z.kod)).toEqual(['stavba-praca', 'zdravotechnika'])
   })
 
   it('zmenená spotreba flexibilného lepidla a balenie sa uložia (nepoužitá revízia na mieste, audit dlaždice)', async () => {

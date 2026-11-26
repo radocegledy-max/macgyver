@@ -593,3 +593,23 @@ null`, uložený ako AI návrh), odpoveď bez zmeny, nerozpoznaný príkaz alebo
 / `.kopia` / `.zmaz`; kroky ako vety, frázy a pôvod slovami), entita `agent_pravidlo` (`agent_pravidlo.zaloz` /
 `.uprav` – pole `aktivne` / `.zmaz`), prijatá prirážka alebo texty zo zvyklostí ako `nastavenie_modulu` s operáciou
 `konfigurator.zvyklost`. Filter Druh zmeny „Agent – skripty a zvyklosti“ (`components/sprava/historia/popisy.ts`).
+
+## Kolo k14 – 03 Zdravotechnika: veci v Správe (vetva `k14`, 26. 11. 2026)
+
+Záväzný návrh `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` §6 (Správa) a §11 (odchýlky). Bez migrácie, bez nových akcií –
+rozšírené sú existujúce:
+
+- **`ulozVolbuDoSpravy(vstup)`** (`lib/data/sprava/definicie.ts`): `druh: 'cena'` s kľúčom `k-<uuid>`
+  (`prepisPodlaPolozky`) = nová cena tej položky cenníka (položka mimo konfigurátora sa odmietne vetou); cena a vlastná
+  voľba nad súčasťou s cenou podľa voľby (vlastný radiátor) = nová voľba bez položky + nová položka cenníka v mape
+  súčasti; `druh: 'dlazdica'` pri vlastnej položke veci (`VlastnaDlazdica.vyskyt`) = nová súčasť veci (vypnutá, čip s jej
+  názvom), s cenou nová položka cenníka. Revízia sa mení copy-on-write (nová iba pri revízii, ktorú používa zákazka).
+  Rozhranie: slot `ulozitDoSpravy` aj v riadku vlastnej položky veci (`RiadokVlastnehoMaterialu`); veta dialógu pri
+  `zdroj: 'kusyVeci'` („Položka … pribudne v Správe pri tejto veci …“).
+- **`nacitajDefiniciuSpravyDb`:** `DataDefinicieSpravy.ine` = ostatné aktívne definície (odporúčanie „Iba keď v inom
+  konfigurátore“, overenie rovnako ako server); 02 má medzi zdrojmi aj 03.
+- **Čisté funkcie editora** (`lib/sprava/definicia/`): `upravy.ts` – `maVeci`, `jeVec`, `naKusyPoMiestnostiach`,
+  `nastavBezHlavnehoRiadku`, `novaSucastVeci`, `riadkyVariantu` (aj cena podľa voľby), `ratanieZPloch` (karta „Vlastná
+  položka“ – „…, množstvo a cena“ v definícii bez plôch); `nahlad.ts` – `cenaDlazdice` pri veci „od … € za kus · N
+  riadkov“ (`cenaZaKus` z pohľadu zákazky), `nahladVyskytuStartu`, `miestnostiNahladu(sablona, def)` (pri veciach bez
+  plôch aj miestnosti šablóny bez rozmerov); `texty.ts` a `chyby.ts` – vety zdroja, pravidiel a overenia §2.4.

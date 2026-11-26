@@ -7,7 +7,11 @@
  * - snímka cenníka v režime `list` → `list`, inak `inherit` s nákupom; bez ceny `inherit` bez nákupu (engine: „bez ceny“);
  * - prepis (predaj / MJ pred príplatkom) → `fixed`, pevná cena = predaj × koeficient, nákup = (nákup prepisu ?? nákup
  *   položky cenníka zo snímky) × koeficient;
- * - ceny sa zaokrúhľujú na 4 desatinné miesta ROUND_HALF_UP (ako `cenaZmenenaOPercento`).
+ * - ceny sa zaokrúhľujú na 4 desatinné miesta ROUND_HALF_UP (ako `cenaZmenenaOPercento`);
+ * - kľúč prepisu (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §3.2 krok 7, §4.6): pri `prepisPodlaPolozky` definície má riadok
+ *   s položkou cenníka kľúč `k-<uuid položky>` (cena platí pre položku v celom module), inak kľúč dlaždice / voľby /
+ *   súčasti ako doteraz; súčasť dlaždice bez hlavného riadku s cenou podľa cenového parametra (`cenaPodlaVolby`) má
+ *   kľúč voľby `<dlazdica>.<parameter>.<voľba>` (vlastný radiátor – cena „cestuje“ s voľbou, nie so súčasťou).
  *
  * Generátor nečíta cenník živý, iba snímku `konfig.ceny`.
  */
@@ -19,6 +23,7 @@ import { jeViditelny, zvolenaVolba } from './podmienky'
 import type {
   Cena,
   CenaVyskytu,
+  DefiniciaKonfiguratora,
   Dlazdica,
   Id,
   KonfigModulu,
@@ -132,15 +137,67 @@ export function zdrojCeny(katalog: Uuid | null, prepis: PrepisCeny | null, vlast
 
 type Vyhra = { kluc: string; popis: string; katalog: Uuid | null; vlastna: boolean }
 
+/** Kľúč prepisu ceny položky cenníka (`prepisPodlaPolozky`): `k-<uuid>`. */
+export function klucPolozky(katalog: Uuid): string {
+  return `k-${katalog}`
+}
+
+/**
+ * Kľúč prepisu ceny (spoločný pre generátor aj pohľad): pri `prepisPodlaPolozky` definície a položke cenníka
+ * `k-<uuid položky>`, inak `zaklad` (dnešný kľúč dlaždice, voľby alebo súčasti). Vlastná voľba a vlastná dlaždica
+ * (`vlastna`) majú cenu vždy pod svojím kľúčom.
+ */
+export function klucPrepisu(definicia: Pick<DefiniciaKonfiguratora, 'prepisPodlaPolozky'>, zaklad: string, katalog: Uuid | null, vlastna = false): string {
+  return definicia.prepisPodlaPolozky === true && katalog !== null && !vlastna ? klucPolozky(katalog) : zaklad
+}
+
+/**
+ * Cena súčasti sa viaže na voľbu (nie na súčasť): dlaždica bez hlavného riadku a cena súčasti podľa cenového parametra
+ * dlaždice (vlastný radiátor). Predikát pre kľúč ceny aj Správu („Uložiť do Správy“ – nová voľba s cenou).
+ */
+export function cenaPodlaVolby(dl: Pick<Dlazdica, 'bezHlavnehoRiadku' | 'parametre'>, s: Pick<Sucast, 'cena'>): boolean {
+  const c = s.cena
+  return dl.bezHlavnehoRiadku === true && c.druh === 'podlaParametra' && dl.parametre.some((p) => p.typ === 'cena' && p.id === c.parameter)
+}
+
+/** Cena riadku súčasti: položka cenníka, kľúč prepisu a či je to cena vlastnej voľby (štítok „vaša cena“). */
+export type CenaSucasti = { katalog: Uuid | null; kluc: string; vlastna: boolean }
+
+/**
+ * Položka cenníka a kľúč prepisu súčasti (generátor, pohľad, Správa): `k-<uuid>` pri `prepisPodlaPolozky` a položke,
+ * inak kľúč voľby pri spotrebe s variantom (02) a pri `cenaPodlaVolby`, inak `<dlazdica>/<sucast>` (01 bez zmeny).
+ * `vlastna` = cena je prepis vlastnej voľby pod kľúčom voľby.
+ */
+export function cenaSucasti(
+  definicia: Pick<DefiniciaKonfiguratora, 'prepisPodlaPolozky'>,
+  dl: Pick<Dlazdica, 'id' | 'bezHlavnehoRiadku' | 'parametre'>,
+  s: Pick<Sucast, 'id' | 'cena' | 'mnozstvo'>,
+  hodnoty: HodnotyVyskytu,
+): CenaSucasti {
+  const katalog = katalogCeny(s.cena, hodnoty)
+  if (definicia.prepisPodlaPolozky === true && katalog !== null) return { katalog, kluc: klucPolozky(katalog), vlastna: false }
+  const kluc = klucCenyRiadku(dl.id, s, hodnoty)
+  if (kluc !== klucCenySucasti(dl.id, s.id)) return { katalog, kluc, vlastna: (hodnoty[(s.mnozstvo as { variant: Id }).variant] as Extract<ZvolenaHodnota, { typ: 'volba' }>).vlastna }
+  if (cenaPodlaVolby(dl, s)) {
+    const parameter = (s.cena as Extract<Cena, { druh: 'podlaParametra' }>).parameter
+    // hodnoty sú zo všetkých parametrov dlaždice (`hodnotyVyskytu`); neznáma voľba skrytého parametra = kľúč súčasti
+    const h = hodnoty[parameter] as Extract<ZvolenaHodnota, { typ: 'volba' }>
+    if (h.volba) return { katalog, kluc: `${dl.id}.${parameter}.${h.volba.id}`, vlastna: h.vlastna }
+  }
+  return { katalog, kluc, vlastna: false }
+}
+
 /**
  * Cena hlavného riadku výskytu (bez polí riadku): kľúč prepisu, popis, položka cenníka, prepis, príplatky a koeficient.
- * `vlastnaDlazdica` = „Vlastná práca“ (jej cena je prepis pod id dlaždice).
+ * `vlastnaDlazdica` = „Vlastná práca“ (jej cena je prepis pod id dlaždice); `prepisPodlaPolozky` = definícia viaže
+ * prepis na položku cenníka (kľúč `k-<uuid>`, nie pri vlastnej voľbe ani vlastnej dlaždici).
  */
 export function cenaVyskytu(
   dlazdica: Dlazdica,
   hodnoty: HodnotyVyskytu,
   konfig: Pick<KonfigModulu, 'prepisyCien' | 'ceny'>,
   vlastnaDlazdica = false,
+  prepisPodlaPolozky = false,
 ): CenaVyskytu {
   let vyhra: Vyhra | null = null
   const cenove = dlazdica.parametre.filter((p) => p.typ === 'cena' && jeViditelny(p, hodnoty))
@@ -157,6 +214,7 @@ export function cenaVyskytu(
     vyhra = { kluc, popis: pasmo ? pasmo.popis : volba.nazov, katalog: katalog ?? pasmo?.katalog ?? null, vlastna: h.vlastna }
   }
   vyhra ??= { kluc: dlazdica.id, popis: '', katalog: katalogCeny(dlazdica.cena, hodnoty), vlastna: vlastnaDlazdica }
+  vyhra.kluc = klucPrepisu({ prepisPodlaPolozky }, vyhra.kluc, vyhra.katalog, vyhra.vlastna)
 
   const priplatky: CenaVyskytu['priplatky'] = []
   let koeficient = JEDNA

@@ -9,7 +9,7 @@ import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { fcislo, NB, norm, plural } from '@/lib/kalkulacia/format'
 import type { Operacia } from '@/lib/operacie'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type MiestnostPrikazu, type ObrazovkaAgenta } from '@/lib/agent/prikaz'
-import { jeObrazovkaZakazky, textPrikladuPrace } from '@/lib/agent/obrazovky'
+import { jeObrazovkaZakazky, textPrikladuPrace, textPrikladuVeci } from '@/lib/agent/obrazovky'
 import { zoznam, type VetyVysledku } from '@/lib/agent/texty'
 import type { PohladPorovnania } from '@/lib/pohlady/zakazky'
 import type { RezimUprav } from '@/lib/store'
@@ -125,17 +125,38 @@ type DlazdicaVety = { id: string; nazov: string; krok: string }
 
 /**
  * Príklad pod poľom v Skladaní dynamického konfigurátora: „pridaj <práca>“ so skutočnou dlaždicou (nič napevno) –
- * prvá ešte nezapnutá, ktorú pravidlo príkazu naozaj rozpozná ako ju samu (nie konfigurátor, nie nejasnú). Žiadna
- * taká → null (príklad sa vynechá).
+ * prvá ešte nezapnutá, ktorú pravidlo príkazu naozaj rozpozná ako ju samu (nie konfigurátor, nie nejasnú). Definícia
+ * s vecami (kolo k14) ukáže najprv, čo agent s vecami vie: vec s návrhom množstva a počtom kusov návrhu v zákazke
+ * („pridaj 4× radiátor“ – pravidlo ich dá podľa návrhu), inak vec bez počtu („pridaj wc závesné“ – kus na predvolené
+ * miesto, bez miestností pod „Inde“). Žiadna taká → null (príklad sa vynechá).
  */
 export function prikladPrace(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu): string | null {
+  const rozpoznaj = (text: string) => rozpoznajPrikaz(text, { ...k, dlazdice })
+  const veci = dlazdice.filter((d) => d.vec !== undefined && !d.zapnuta)
+  for (const d of veci) {
+    const n = d.vec?.kusyNavrhu ?? 0
+    if (n < 2) continue
+    const text = textPrikladuVeci(d.nazov, n)
+    if (jeKusVeci(rozpoznaj(text), d.id, n)) return text
+  }
+  for (const d of veci) {
+    const text = textPrikladuPrace(d.nazov)
+    if (jeKusVeci(rozpoznaj(text), d.id, null)) return text
+  }
   for (const d of dlazdice) {
     if (d.zapnuta) continue
     const text = textPrikladuPrace(d.nazov)
-    const r = rozpoznajPrikaz(text, { ...k, dlazdice })
+    const r = rozpoznaj(text)
     if (r.druh === 'dlazdice' && r.zapnut.length === 1 && r.zapnut[0] === d.id && r.nejasne.length === 0 && r.nenajdene.length === 0) return text
   }
   return null
+}
+
+/** Rozpoznanie je práve jedna vec s daným počtom, bez miestnosti z príkazu a bez ničoho navyše. */
+function jeKusVeci(r: ReturnType<typeof rozpoznajPrikaz>, id: string, pocet: number | null): boolean {
+  if (r.druh !== 'dlazdice' || r.zapnut.length + r.uzZapnute.length + r.nejasne.length + r.nenajdene.length > 0) return false
+  const [x, ...dalsie] = r.kusy ?? []
+  return x !== undefined && dalsie.length === 0 && x.id === id && x.pocet === pocet && x.miestnosti === null
 }
 
 /**
@@ -196,17 +217,22 @@ export function volbyPraceCiKonfiguratora(
 const rozmer = (x: string) => fcislo(x, 0, 3)
 
 /**
- * Operácie `miestnost.pridaj` pre miestnosti z príkazu: kód `m1`, `m2` … (prvý voľný), názov bez duplicity („Spálňa 2“),
- * dvere, okná a značky zo šablóny miestností s rovnakým názvom (Správa → Jednotky a miestnosti), inak jedny dvere,
- * žiadne okno a bez značiek (ako „Vlastný názov“ v editore). Zosúladenie konfigurátorov s voľbami robí volajúci
- * (`operacieKonfiguratora`).
+ * Operácie `miestnost.pridaj` pre miestnosti z príkazu: kód `m1`, `m2` … (prvý voľný, bez kódov vo voľbách
+ * konfigurátorov `pouzite` – `kodyVoVolbach`), názov bez duplicity („Spálňa 2“), dvere, okná a značky zo šablóny
+ * miestností s rovnakým názvom (Správa → Jednotky a miestnosti), inak jedny dvere, žiadne okno a bez značiek (ako
+ * „Vlastný názov“ v editore). Zosúladenie konfigurátorov s voľbami robí volajúci (`operacieKonfiguratora`).
  */
-export function pridanieMiestnosti(miestnosti: readonly MiestnostPrikazu[], existujuce: readonly Pick<Miestnost, 'kod' | 'nazov'>[], sablony: readonly SablonaMiestnosti[]): Operacia[] {
+export function pridanieMiestnosti(
+  miestnosti: readonly MiestnostPrikazu[],
+  existujuce: readonly Pick<Miestnost, 'kod' | 'nazov'>[],
+  sablony: readonly SablonaMiestnosti[],
+  pouzite: ReadonlySet<string> = new Set(),
+): Operacia[] {
   const doteraz: Pick<Miestnost, 'kod' | 'nazov'>[] = [...existujuce]
   const out: Operacia[] = []
   for (const m of miestnosti) {
     const s = sablony.find((x) => norm(x.nazov.trim()) === norm(m.nazov.trim()))
-    const kod = dalsiKodMiestnosti(doteraz)
+    const kod = dalsiKodMiestnosti(doteraz, pouzite)
     const nazov = nazovNovejMiestnosti(m.nazov, doteraz)
     doteraz.push({ kod, nazov })
     out.push({

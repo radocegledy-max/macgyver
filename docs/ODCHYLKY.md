@@ -1,12 +1,110 @@
 # Odchýlky aplikácie od zadania
 
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
-materiál navyše kolo k13.** Inak
+materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k14 – tretí dynamický konfigurátor 03 Zdravotechnika (26. 11. 2026)
+
+**Prečo:** zdravotechnika sa v Exceli rátala riadkami cenníka (montáž misy, predstenový systém, ventily …), ktoré
+rozpočtár musel poznať a spočítať po kusoch. Zadávateľ schválil ukážku `…/podklady/ukazka03/ukazka-03-zdravotechnika.html`:
+rozpočtár vyberá **veci** (WC závesné, umývadlo, radiátor …), ťukne miestnosť a montážne riadky sa poskladajú samy.
+Záväzný návrh, rozhodnutia koordinátora (§10.1) a odchýlky pri stavbe po fázach (§11): `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md`.
+Agent a skripty s vecami: `docs/AGENT.md` §13.
+
+**Čo platí teraz:**
+
+- **03 Zdravotechnika** je dynamický konfigurátor na tom istom jadre ako 01 a 02 (definícia, voľby, generované riadky,
+  strážca, Vrátiť) – bez SQL migrácie. Jadro dostalo všeobecné schopnosti (rozhoduje tvar definície, nikde kód modulu):
+  zdroj množstva **kusy po miestnostiach** (kusy v miestnostiach + „Inde“, kam ide prvý kus podľa značiek a okien),
+  dlaždica **bez hlavného riadku** (všetky riadky sú súčasti s prepínačom), súčasť **iba pri voľbe** a **počet na kus**,
+  pravidlo **počet kusov dlaždíc so značkou** (Rozvody „podľa počtu pripojení“), cena súčasti podľa voľby (vlastný
+  radiátor), odporúčanie **z iného konfigurátora** s výskytom (v 01 stierkovanie a maľba → „Zložiť a vrátiť“), jeden čip
+  „Ešte sa hodí“ za viac riadkov, vlastná položka veci × počet kusov, prepísaná cena platí pre **položku cenníka v celom
+  03** (`prepisPodlaPolozky`).
+- **Obrazovka v zákazke:** pás miestností (štítky s oknom, „7 miestností · 4 s oknom“, ten istý editor ako 01), rýchle
+  štarty (Kompletná zdravotechnika bytu 28 položiek · 3 008 €; v zákazke bez miestností povedia, čo vypadne, a štart bez
+  výsledku je stíšený), dlaždica veci („od 141,57 € za kus“ / „2 ks · spolu 283,14 €“), **Kde a koľko** (čip miestnosti
+  = +1 kus, „−“, „Inde“, návrh „Do každej miestnosti s oknom · 4“), voľby s cenou na čipe, **Z čoho sa to skladá**
+  (ľudský názov, položka cenníka, „2 × [cena] € / ks“, štítok, suma), Rozvody s vetou „4 pripojenia – podľa toho, čo
+  ste vybrali …“, odporúčanie v Kúrení, Doprava, rozpočet naživo.
+- **Správa → Konfigurátory → Zdravotechnika → Dlaždice a voľby:** „Kusy po miestnostiach“ s blokom „Kam ide prvý kus“,
+  „Bez hlavného riadku“, značky, „Počet na kus“, „Iba pri voľbe“, pravidlo počtu kusov dlaždíc so značkou, text čipu,
+  odporúčanie „Iba keď v inom konfigurátore“ s výskytom, rýchly štart s „Kde“ a náhľadom; karta veci „od … € za kus ·
+  N riadkov“. Admin uloží zo zákazky do Správy prepísanú cenu položky, vlastný radiátor aj vlastnú položku veci.
+- **Agent a skripty:** „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“ bez AI (obrazovka prejde na krok veci
+  a rozbalí ju), AI `navrhni_prace` s vecami, „Uložiť zákazku ako skript“ s vecami (v inej zákazke kusy podľa jej
+  značiek a okien).
+
+**Odchýlky od návrhu a ukážky (fázy A – C; podrobne `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` §11):**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| Doprava | bez kilometrov prázdne pole s focusom a veta „Doplňte kilometre – kým nie sú, v rozpočte sa neráta.“; v rozpočte naživo **žiadny riadok** (ukážka 0 €) | generátor nevyrába riadok s množstvom 0 (rozhodnutie koordinátora, §10.1 bod 15) |
+| predmet riadku | rozpočet naživo a PDF píšu **názov položky cenníka + miestnosti** („Montáž predstenového systému … – Kúpeľňa, WC“); ľudský názov („Predstenový systém“) je v editore nad položkou | ako 01 / 02 a doterajšie ponuky (§10.1 bod 16); zmena by bola iba dáto |
+| ✕ pri riadku | ✕ v rozpočte naživo **vypne riadok** (súčasť), aj pri veci s jediným riadkom; vec sa odoberá v dlaždici | ako 01 / 02 (UKS bod 11); ukážka by vec odobrala |
+| vlastná voľba | pridaná voľba (vlastný radiátor) je **za** „Dodá klient“, „+ vlastný“ je posledný | poradie volieb definície (`volbyParametra`), ukážka ju dávala pred „Dodá klient“ |
+| miestnosti | WC sa hľadá **značkou** `wc` (šablóne „WC“ ju pridal seed), nie názvom; staršie zákazky ju nemajú – prvé WC ide do Kúpeľne, ťuknutím sa presunie | nič napevno podľa názvu (R2) |
+| kód miestnosti | kód novej miestnosti sa **neopakuje** po odobratí (ani v 01 – opravuje tichú nepresnosť 01: výskyt sa už neprilepí k novej miestnosti so starým kódom) | kusy odobratej miestnosti by sa inak „presťahovali“ do novej |
+| úprava miestností | ten istý rozbaľovací editor v páse ako 01, nie prechod do kroku Výmery; ukazuje aj rozmery | §10.1 bod 14 – rovnaký produkt ako 01 |
+| rýchly štart | po kliku skočí na prvý krok (Rozvody) ako 01 / 02; ukážka ostala na Kúpeľni | jedno správanie štartov |
+| oznam s Vrátiť | v spodnej lište, nie plávajúci toast | ako 01 / 02 |
+| „Uložiť do Správy“ | text slotu zo Správy (nie „Uložiť aj do Správy“), iba Admin | ako 01 / 02 |
+| „od … za kus“ | aj pri veciach bez volieb; Rozvody pri predvolenej voľbe „880,00 €“ (bez „od“, bez „za kus“) | jedna funkcia `cenaZaKus` |
+| odobratie veci | cez hlavičku dlaždice s oznamom a Vrátiť (v 01 vypnutie dlaždice oznam nemá) | ako skupina v 02 |
+| zákazka bez miestností | veta v páse a pri „Kde a koľko“ („ťuknutím na „Inde“ pridáte jeden kus“); rýchly štart povie, čo vypadne („Radiátor sa nepridá – zákazka nemá miestnosť s oknom“), štart bez výsledku je stíšený s vetou „Najprv pridajte miestnosť s oknom.“ | nová zákazka u zadávateľa začína bez miestností (doplnok koordinátora, fáza C) |
+| ikona Rozvodov | vlastná ikona `rozvody` z ukážky (rúry s kolenom); `rura` 01 a 02 sa nemení | fáza C – `rura` pripomínala „#“ |
+| Rozvody – riadok | ľudský názov „Pripojenia“ nad položkou „Rozvod vody a odpadu k jednému pripojeniu“; MJ riadku `ks` („3 ks × 145,00 €“) | fáza B1 / C – predtým takmer duplicitný text a „3 sety“ |
+| Správa | zdroj „Kusy po miestnostiach“ a návrh „Miestnosti s oknom“ sa ponúkajú aj v 01 / 02 (možnosti výberu); vymazanie návrhu pri zmene zdroja platí aj v 01; podnadpis rýchleho štartu je pre všetky definície rovnaký; karta „Vlastná položka / Vlastný materiál“ v definícii bez plôch (02, 03) píše „Názov, jednotka, množstvo a cena“ | B2 a fáza C – žiadne nové polia v 01 / 02, iba voľby a pravdivé texty |
+| Správa – náhľady | náhľad rýchleho štartu a odporúčania pri veciach ráta aj miestnosti šablóny bez rozmerov | pri veciach rozmery nerozhodujú (fáza C) |
+| agent – príklad | pod poľom „pridaj 4× radiátor“ (počet = kusy návrhu v zákazke), bez miestností „pridaj wc závesné“; množné číslo sa nehádá | príklad musí pravidlom naozaj prejsť; skloňovanie názvov z definície sa nehádá (ako k11) |
+| AI | návrh „do každej miestnosti s oknom“ ako `["navrh"]`, nie nový enum; blok 03 skrátený (~0,7 – 0,85 tis. tokenov) | schéma a popis nástroja ostali bajtovo rovnaké (cache 01) |
+| skript | vec, ktorú skript nezopakuje presne (kusy v iných miestnostiach, prepnuté riadky), veta povie jej rečou – „skript dá kusy na predvolené miesto s predvolenými riadkami“; v zákazke bez miestností „Veci sú pod „Inde“ …“ a „Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“ | fáza C – predtým veta o prácach a o Výmerach |
+
+**Opravené pri spojení (fáza C):** „Uložiť do Správy“ pri vlastnej položke veci chýbalo v rozhraní (server B2 ho vedel);
+príklad pod poľom agenta v 03 ukazoval Rozvody namiesto veci; odpoveď agenta „(spolu N ks)“ rátala iba jeden výskyt
+veci; veta skriptu v zákazke bez miestností hovorila o Výmerach a mlčala o nepridanom radiátore; rýchle štarty v zákazke
+bez miestností ukazovali „0 položiek · 0 €“ ako bežnú ponuku; chyba „Doplňte názov práce.“ pri vlastnej položke veci;
+nápoveda „Počet na kus“ v úzkom stĺpci; karta veci v Správe bez „od … € za kus“; karta „Vlastná položka“ v Správe s „odkiaľ
+množstvo“. Podrobne `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` §11 „Fáza C“.
+
+**Dáta:** bez migrácie (`db:generate` nič nevytvorí); bez novej závislosti. Seed pridá definíciu 03 (iba keď 03 nemá
+revíziu), 3 položky cenníka s cenou „príklad“ (Rozvod k pripojeniu 145,00 €, Montáž vane 95,00 €, Montáž batérie
+vaňovej 38,50 €), MJ `ks` jedinej položke, ktorá MJ nemala, a šablóne miestnosti „WC“ značku `wc`; existujúcu cenu,
+položku, MJ ani nastavenie firmy neprepíše.
+
+**Merania (vetva `k14`, záverečný build z commitu 6519e8e – po ňom už iba E2E a dokumentácia):** typecheck a lint
+0 / 0; `db:generate` bez novej migrácie; Vitest 212 súborov, 2 195 testov (aj `snimka-0102.test.ts` – výstup 01 a 02
+bajtovo rovnaký); `test:pokrytie` – prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli; build 2× (zámok).
+**E2E celá sada** nad týmto buildom: desk-1440 358 prešlo / 6 preskočených / 1 zlyhal / 4 nespustené – zlyhal test
+`e2e/k14-zdravotechnika.spec.ts` (zastaraný predpoklad, že vzorová zákazka nemá pri WC značku wc; v čerstvej DB ju má)
+a sériový spec za ním nebežal; po rozdelení testu ten spec desk-1440 13 / 13 prešlo, teda desk 364 prešlo / 6
+preskočených / 0 zlyhalo; lap-1024 154 / 216 / 0; mobil-390 206 / 164 / 0 (preskočené = testy viazané na inú šírku).
+Pred fázou C (zlúčené balíky, build 020d213) desk-1440 351 / 6 / 0. Zlaté sumy 01 11 478,86 € / 30 riadkov a 02
+1 244,32 € / 21 riadkov overuje E2E aj snímkový test. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 8 stavov
+(03 prázdny, bez miestností so stíšeným štartom, s vecami, editor veci s vlastnou položkou, Rozvody, Kúrenie
+s odporúčaním; Správa – stránka 03, riadok veci s „Počet na kus“) × 1 440 a 390 svetlý / tmavý + 1 024 svetlý = 40
+behov bez porušenia a bez vodorovného pretečenia. **Výkon** (zákazka po Kompletnej + umývadlo, vaňa, WC navyše – 33
+riadkov 03, CPU 4× spomalené cez CDP, čas od kliku po snímku s novým textom, 10 meraní): pridať kus medián 73 ms (max
+124 ms – prvé), zmena voľby batérie 75 ms (max 107 ms), prepnutie riadku 64 ms (max 120 ms), vykreslenie kroku
+s piatimi vypnutými vecami („od … za kus“ cez kombinácie volieb) 32 ms (max 58 ms), pridať kus pri štyroch vypnutých
+veciach v kroku 73 ms (max 99 ms) – bez zapamätania `cenaZaKus` je všetko pod 300 ms. Suchý beh evaluácií nad mockom
+(`prace-skladanie prace-vymery prace-nic prace-veci agent-kupelna`) 5 ✔. Prechod očami 1 440 / 1 024 / 390, svetlý
+aj tmavý, vedľa snímok ukážky 01 – 12; 01 vyzerá ako pred kolom.
+
+**Rozdiely oproti ukážke, ktoré ostali:** pás krokov sú záložky aplikácie (ako 01 / 02), bez tichého pásu „Ukážka…“,
+bez hárku simulácie miestností a bez „Pokračovať na ponuku“ v pravom stĺpci; spodná lišta aplikácie (stav, Späť,
+Ďalej) aj na mobile (ukážka „Spolu bez DPH“ a „Rozpočet (5)“); predmet riadku v rozpočte naživo je názov položky cenníka;
+rýchly štart skočí na Rozvody; v zákazke bez miestností má karta Kompletnej o riadok viac (čo vypadne).
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; súbeh dvoch rôznych používateľov (overené
+dve okná toho istého používateľa); evaluácie AI so skutočným API (iba mock); generálka seedu nad kópiou ostrých dát
+po fáze C (robí koordinátor); výkon na skutočnom slabom zariadení (iba CPU 4× v Chromiu); „Uložiť do Správy“ pri 390
+(ukladacie toky iba pri 1 440).
 
 ## Kolo k13 – druhý dynamický konfigurátor 02 Stavba – materiál (26. 11. 2026)
 

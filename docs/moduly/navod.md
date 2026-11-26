@@ -60,6 +60,8 @@ minutý (panel to povie jednou vetou). Čo agent v zákazke zmení, vráti jedn�
 | „nová zákazka Byt Nováková“ | kdekoľvek | otvorí Novú zákazku s vyplneným názvom |
 | „nová zákazka rekonštrukcia kúpeľne 6 m2 s vaňou a novou dlažbou“ | kdekoľvek | dlhší popis otvorí AI sprievodcu s týmto popisom |
 | „zaokrúhli predaj na 9 000 €“ | v skladaní | návrh novej prirážky, **Prijať** / **Zamietnuť** |
+| „pridaj maľbu“, „zapni dlažbu“ | v konfigurátore s dlaždicami (Stavba – práca, materiál, Zdravotechnika) | zapne prácu ako klik a ukáže ju v jej kroku |
+| „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“, „pridaj wc“ | v Zdravotechnike | pridá kusy veci: počet bez miestnosti podľa návrhu („do každej miestnosti s oknom“), s miestnosťou do nej; vec, ktorá už je, dostane kus („spolu 2 ks“); obrazovka ukáže vec v jej kroku |
 | „ulož ako skript Kúpeľňa Novák“ | v zákazke | otvorí Uložiť zákazku ako skript s týmto názvom |
 | „text ponuky“, „e-mail klientovi“ | na Ponuke | pripraví text pre klienta (AI), **Kopírovať** |
 | „zhrnutie zmien“ | na Ponuke | zhrnie zmeny oproti minulej verzii (bez AI; keď má zákazka aspoň dve verzie) |
@@ -168,7 +170,8 @@ okne.
 ## 4. Krok 3 – Skladanie
 
 Skladáte konfigurátor po konfigurátore. **01 Stavba – práca** sa skladá z dlaždíc práce (časť 4a), **02 Stavba –
-materiál** z prác, ktoré sú v 01 (časť 4a2), ostatné konfigurátory z položiek cenníka (časť 4b).
+materiál** z prác, ktoré sú v 01 (časť 4a2), **03 Zdravotechnika** z vecí po miestnostiach (časť 4a3), ostatné
+konfigurátory z položiek cenníka (časť 4b).
 
 ### 4a. Stavba – práca: dlaždice, voľby a miestnosti
 
@@ -247,6 +250,41 @@ Materiál sa ráta sám z prác v 01 – lepidlo z m² obkladu, hmota z plochy a
   (s Vrátiť). Keď sa práca vráti, skupina ožije.
 - Zmena v 01 (napr. hrúbka nivelizácie, priečka na sadrokartón) materiál prepočíta hneď; jedno Vrátiť vráti oboje.
 - Rovnaký výrobok vo viacerých skupinách (napr. penetrácia) sa zaokrúhľuje na celé balenia v každej skupine zvlášť.
+
+### 4a3. Zdravotechnika: veci po miestnostiach
+
+Vyberáte veci – **WC závesné, Umývadlo, Sprchový kút, Vaňa, Práčka, Drez, Umývačka, Radiátor …** – a ťuknete, v ktorej
+miestnosti sú. Montážne riadky (osadenie, ventily, batéria …) sa z cenníka poskladajú samy.
+
+- Hore je pás **Miestnosti zákazky** („7 miestností · 4 s oknom“, štítky s ikonou okna); **Upraviť miestnosti** rozbalí
+  ten istý editor ako v Stavbe – práca. Zákazka bez miestností: veta, že kusy pôjdu pod **Inde**, a **Pridať miestnosti**.
+- **Začnite jedným klikom:** **Kompletná zdravotechnika bytu** (28 položiek · 3 008 € pri 7 miestnostiach), **Iba kúpeľňa
+  a WC**, **Iba výmena radiátorov**. Keď zákazka nemá miestnosť s oknom, karta povie „Radiátor sa nepridá – zákazka nemá
+  miestnosť s oknom“; štart, ktorý by nepridal nič, je stíšený s vetou „Najprv pridajte miestnosť s oknom.“
+- **Vypnutá vec** ukazuje „od 141,57 € za kus“ a **+**. Klik ju zapne – prvý kus ide tam, kam patrí (WC do WC, inak do
+  kúpeľne; radiátor do prvej miestnosti s oknom), bez miestností pod **Inde**. Zapnutá: „2 ks · spolu 283,14 €“.
+- **Kde a koľko:** ťuk na miestnosť pridá jeden kus („Kúpeľňa · 1“), **−** pri nej kus uberie; čip **Inde** je pre kus
+  bez miestnosti. Presun = ťuk na novú miestnosť a **−** pri starej. Posledný ubratý kus vec vypne (dole „Vrátiť“).
+  Radiátor má návrh **Do každej miestnosti s oknom · 4** – jeden klik dá kus do každej.
+- **Voľby ako čipy** (batéria, čo sa s radiátorom robí, typ radiátora s cenou telesa, **Dodá klient**, **+ vlastný**
+  radiátor s názvom a cenou za kus).
+- **Z čoho sa to skladá:** každý riadok s prepínačom (vypnutý „Neráta sa.“ a koľko by pridal), ľudský názov, pod ním
+  položka cenníka, „2 × 18,70 € / ks“ so štítkom (**z cenníka**, **príklad**, **upravené**, **vaša cena**) a suma.
+  Prepísaná cena platí pre tú položku v celej Zdravotechnike (ten istý ventil pri WC, umývadle aj dreze).
+- **Ešte sa hodí:** riadky, ktoré sa nepridajú samé (Prerobenie prípojky; pri práčke jeden čip pridá ventil aj montáž)
+  a **+ Vlastná položka** (názov, cena za kus – ráta sa × počet kusov).
+- **+ Pridať ďalšie umývadlo s iným nastavením** – druhý výskyt (iná batéria, iná miestnosť).
+- **Rozvody:** paušálom za byt alebo **Podľa počtu pripojení** – počet sa ráta z vecí v ďalších krokoch („4 pripojenia –
+  WC závesné 1 · Umývadlo 2 · Drez 1“).
+- **Kúrenie:** keď je v Stavbe – práca stierkovanie a maľba, odporúčanie ponúkne **Zložiť a vrátiť · 374,00 €** (radiátory
+  sa zložia a vrátia späť).
+- **Na záver:** Pomocný materiál, Presun meračov, **Doprava** – bez kilometrov sa v rozpočte neráta (veta to povie).
+- Odobratá miestnosť s kusmi: dole „Odobratá miestnosť: WC – 2 kusy prešli pod „Inde““ s **Vrátiť** (kusy sa vrátia);
+  suma sa nemení.
+- **Pôvodné položky (N):** zákazka, ktorá mala v Zdravotechnike ručné položky (napr. vzorová), ich má v rozpočte naživo
+  v zbalenej skupine – rátajú sa do súčtu, ako v Stavbe – práca.
+- Administrátor vidí pri upravenej cene, vlastnom radiátore a vlastnej položke tichý **Uložiť do Správy** (ďalšie zákazky
+  dostanú novú cenu, voľbu alebo riadok; táto zákazka sa nemení).
 
 ### 4b. Ostatné konfigurátory: položky cenníka
 

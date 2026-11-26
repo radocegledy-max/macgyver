@@ -8,18 +8,37 @@
  * Pravidlá: iba pridáva (zapne dlaždicu, pridá výskyt) – existujúce výskyty nemení, miestnosť z inej podlahy
  * nepresúva; nič nehádá – neznáma dlaždica, voľba alebo miestnosť je chyba (`ChybaPrace`) s tým, čo je na výber;
  * voľbu, ktorú príkaz nepovedal, nechá tak, ako ju necháva klik (predvolená), a povie ju (`ponechane`).
+ *
+ * Veci (zdroj `kusyVMiestnostiach`, kolo k14 – docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §8): kusy sa kladú jadrom
+ * `pridajKusy` – miestnosti = kde, kusy = počet v každej, „navrh“ = miestnosti návrhu veci, inak predvolené miesto
+ * podľa značiek a okien; zapnutá vec s rovnakými voľbami dostane kusy navyše (aj pravidlo bez AI „pridaj 4 radiátory“).
  */
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, NB, norm } from '@/lib/kalkulacia/format'
 import type { Cislo, Miestnost, Rozpocet } from '@/lib/kalkulacia/typy'
-import { dlazdiceModulu, hodnotyVyskytu, najdiDlazdicu, obsadeneMiestnosti, textMiestnosti, textRozmeru } from '@/lib/kalkulacia/konfigurator'
+import { dlazdiceModulu, hodnotyVyskytu, kdeVyskytu, kusyVyskytu, najdiDlazdicu, obsadeneMiestnosti, rozdelenieNavrhu, textMiestnosti, textRozmeru } from '@/lib/kalkulacia/konfigurator'
 import { jeParameterSVolbami, jeViditelny, volbyParametra } from '@/lib/kalkulacia/konfigurator/podmienky'
 import { pracaExistuje, type PraceZdrojov } from '@/lib/kalkulacia/konfigurator/praca'
-import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, Rozmiestnenie, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku } from '@/lib/operacie'
 import { naPresnost } from '@/lib/operacie/cisla'
-import { dlazdicaKonfigu, jeZapnuta, nastavKusy, nastavRozmer, nastavVlastneMnozstvo, prepniSucast, pridajVyskyt, zapniDlazdicu, zmenVyskyt, zvolParameter, type KontextAkcie } from './akcie'
+import {
+  dlazdicaKonfigu,
+  jeZapnuta,
+  nastavKusy,
+  nastavRozmer,
+  nastavVlastneMnozstvo,
+  NAJVIAC_KUSOV,
+  prepniSucast,
+  pridajKusy,
+  pridajVyskyt,
+  zapniDlazdicu,
+  zmenVyskyt,
+  zvolParameter,
+  type DovodKusov,
+  type KontextAkcie,
+} from './akcie'
 import type { Definicie } from './zosuladenie'
 
 /** Chyba vstupu práce (neznáma dlaždica, voľba, miestnosť …) – veta, čo chýba a čo je na výber. */
@@ -30,8 +49,11 @@ export class ChybaPrace extends Error {
   }
 }
 
-/** Miestnosti práce: kódy alebo názvy miestností zákazky, všetky, alebo tie, ktoré dlaždica vyberie sama (klik). */
-export type MiestnostiPrace = readonly string[] | 'vsetky' | 'predvolene'
+/**
+ * Miestnosti práce: kódy alebo názvy miestností zákazky, všetky, alebo tie, ktoré dlaždica vyberie sama (klik);
+ * `navrh` = miestnosti návrhu veci („Do každej miestnosti s oknom“ – iba vec s návrhom).
+ */
+export type MiestnostiPrace = readonly string[] | 'vsetky' | 'predvolene' | 'navrh'
 
 /** Jedna práca z príkazu: dlaždica a to, čo príkaz povedal (ostatné ostane ako po kliku). */
 export type VstupPrace = {
@@ -47,8 +69,11 @@ export type VstupPrace = {
   sucasti?: Readonly<Record<Id, boolean>>
 }
 
-/** Pridaný výskyt (pre výsledok nástroja a vety). */
-export type PridanyVyskyt = { dlazdica: Id; vyskyt: string; nazov: string; krok: string }
+/**
+ * Pridaný výskyt (pre výsledok nástroja a vety). Vec: kam koľko kusov pribudlo (null = „Inde“) a či je výskyt nový
+ * (inak kusy prišli do existujúceho výskytu s rovnakými voľbami).
+ */
+export type PridanyVyskyt = { dlazdica: Id; vyskyt: string; nazov: string; krok: string; kusy?: { kod: string | null; kusy: Cislo }[]; novy?: boolean }
 
 /** Výsledok skladania: nové voľby, pridané výskyty, ponechané predvolené voľby a vynechané miestnosti (vety). */
 export type VysledokPrac = {
@@ -108,9 +133,10 @@ function hodnotaZPrikazu(konfig: KonfigModulu, dl: Dlazdica, p: Parameter, x: st
   }
 }
 
-/** Kódy miestností výskytu podľa príkazu (null = nechať, ako ich dal klik). */
-function kodyMiestnosti(k: KontextAkcie, m: MiestnostiPrace | undefined): string[] | null {
+/** Kódy miestností výskytu podľa príkazu (null = nechať, ako ich dal klik); návrh má iba vec. */
+function kodyMiestnosti(k: KontextAkcie, m: MiestnostiPrace | undefined, dl: Dlazdica): string[] | null {
   if (m === undefined || m === 'predvolene') return null
+  if (m === 'navrh') throw new ChybaPrace(`„${dl.nazov}“ nemá návrh miestností – zadaj miestnosti (kódy alebo názvy).`)
   if (m === 'vsetky') return [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((x) => x.kod)
   return [...new Set(m.map((ref) => najdiMiestnost(k.miestnosti, ref).kod))]
 }
@@ -133,6 +159,14 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
     const krok = dlazdiceModulu(k.definicia, c).find((x) => x.dlazdica.id === dl.id)?.krok.nazov ?? ''
     const stav = c.dlazdice[dl.id]
     if (dl.skryta && !jeZapnuta(c, dl.id)) throw new ChybaPrace(`„${dl.nazov}“ sa v nových zákazkách neponúka (skrytá v Správe).`)
+    // vec: kusy do miestností (jadro `pridajKusy`) – zapnutá s rovnakými voľbami dostane kusy navyše
+    if (dl.mnozstvo.druh === 'kusyVMiestnostiach') {
+      const x = pridajVec(k, c, dl, vstup, krok)
+      c = x.konfig
+      pridane.push(x.pridany)
+      if (x.ponechane) ponechane.push(x.ponechane)
+      continue
+    }
     if (stav && !stav.zapnuta && stav.vyskyty.length > 0) {
       throw new ChybaPrace(`„${dl.nazov}“ je vypnutá a pamätá si predošlé voľby – zapnutím by sa vrátili. Nenavrhuj ju; povedz rozpočtárovi, nech ju zapne v konfigurátore.`)
     }
@@ -154,24 +188,15 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
     // voľby parametrov (iba ponúkané); nepovedané ostanú ako po kliku
     const zadane = new Set<string>()
     for (const [pid, x] of Object.entries(vstup.volby ?? {})) {
-      const p = dl.parametre.find((y) => y.id === pid) ?? dl.parametre.find((y) => rovnakyNazov(y.nazov, pid))
-      if (!p) {
-        const moznosti = dl.parametre.filter((y) => y.typ !== 'farba').map((y) => `${y.id} (${y.nazov})`)
-        throw new ChybaPrace(`„${dl.nazov}“ nemá parameter „${pid}“.${moznosti.length > 0 ? ` Parametre: ${moznosti.join(', ')}.` : ' Nemá žiadne voľby.'}`)
-      }
+      const p = najdiParameter(dl, pid)
       c = zvolParameter(c, dl.id, id, p.id, hodnotaZPrikazu(c, dl, p, x))
       zadane.add(p.id)
     }
-    const v = c.dlazdice[dl.id]?.vyskyty.find((x) => x.id === id) as Vyskyt
-    const hodnoty = hodnotyVyskytu(c, dl, v)
-    for (const pid of zadane) {
-      const p = dl.parametre.find((y) => y.id === pid) as Parameter
-      if (!jeViditelny(p, hodnoty)) throw new ChybaPrace(`Pri „${dl.nazov}“ sa „${p.nazov}“ uplatní iba pri inej voľbe (${podmienkaSlovami(c, dl, p)}) – takto by nič nezmenil.`)
-    }
+    overViditelnost(c, dl, id, zadane)
 
     // miestnosti (iba dlaždice z miestností); v skupine (podlaha) sa miestnosť z inej práce nepresúva
     const zdroj = dl.mnozstvo.druh
-    const kody = kodyMiestnosti(k, vstup.miestnosti)
+    const kody = kodyMiestnosti(k, vstup.miestnosti, dl)
     if (zdroj === 'miestnosti') {
       if (vstup.mnozstvo !== undefined && kody !== null) throw new ChybaPrace(`Pri „${dl.nazov}“ zadaj buď miestnosti, alebo vlastné množstvo.`)
       if (kody !== null) {
@@ -214,23 +239,116 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
       c = nastavVlastneMnozstvo(c, dl.id, id, cisloZPrikazu(vstup.mnozstvo, `Množstvo „${dl.nazov}“`))
     }
     for (const [sid, zap] of Object.entries(vstup.sucasti ?? {})) {
-      const s = dl.sucasti.find((x) => x.id === sid) ?? dl.sucasti.find((x) => rovnakyNazov(x.nazov, sid))
-      if (!s) throw new ChybaPrace(`„${dl.nazov}“ nemá súčasť „${sid}“.${dl.sucasti.length > 0 ? ` Súčasti: ${dl.sucasti.map((x) => `${x.id} (${x.nazov})`).join(', ')}.` : ''}`)
-      c = prepniSucast(c, dl.id, id, s.id, zap)
+      c = prepniSucast(c, dl.id, id, najdiSucast(dl, sid).id, zap)
     }
 
     // čo príkaz nepovedal a ostalo predvolené (viditeľné voľby) – povie to veta
-    const konecny = c.dlazdice[dl.id]?.vyskyty.find((x) => x.id === id) as Vyskyt
-    const h = hodnotyVyskytu(c, dl, konecny)
-    const nechane = dl.parametre.flatMap((p) => {
-      if (zadane.has(p.id) || !jeParameterSVolbami(p) || !jeViditelny(p, h)) return []
-      const z = h[p.id]
-      return z?.typ === 'volba' && z.volba ? [`${p.nazov} – ${z.volba.nazov}`] : []
-    })
-    if (nechane.length > 0) ponechane.push(`${dl.nazov}: ${nechane.join(', ')}`)
+    const nechane = nechaneVolby(c, dl, id, zadane)
+    if (nechane) ponechane.push(nechane)
     pridane.push({ dlazdica: dl.id, vyskyt: id, nazov: dl.nazov, krok })
   }
   return { konfig: c, pridane, ponechane, vynechane }
+}
+
+/** Parameter dlaždice podľa id alebo presného názvu; neznámy = chyba s tým, čo dlaždica má. */
+function najdiParameter(dl: Dlazdica, pid: string): Parameter {
+  const p = dl.parametre.find((y) => y.id === pid) ?? dl.parametre.find((y) => rovnakyNazov(y.nazov, pid))
+  if (p) return p
+  const moznosti = dl.parametre.filter((y) => y.typ !== 'farba').map((y) => `${y.id} (${y.nazov})`)
+  throw new ChybaPrace(`„${dl.nazov}“ nemá parameter „${pid}“.${moznosti.length > 0 ? ` Parametre: ${moznosti.join(', ')}.` : ' Nemá žiadne voľby.'}`)
+}
+
+/** Súčasť dlaždice podľa id alebo presného názvu; neznáma = chyba so súčasťami dlaždice. */
+function najdiSucast(dl: Dlazdica, sid: string): Dlazdica['sucasti'][number] {
+  const s = dl.sucasti.find((x) => x.id === sid) ?? dl.sucasti.find((x) => rovnakyNazov(x.nazov, sid))
+  if (s) return s
+  throw new ChybaPrace(`„${dl.nazov}“ nemá súčasť „${sid}“.${dl.sucasti.length > 0 ? ` Súčasti: ${dl.sucasti.map((x) => `${x.id} (${x.nazov})`).join(', ')}.` : ''}`)
+}
+
+/** Zadaný parameter, ktorý sa pri ostatných voľbách výskytu neuplatní, je chyba (nič by nezmenil). */
+function overViditelnost(c: KonfigModulu, dl: Dlazdica, vyskyt: string, zadane: ReadonlySet<string>): void {
+  const v = c.dlazdice[dl.id]?.vyskyty.find((x) => x.id === vyskyt) as Vyskyt
+  const hodnoty = hodnotyVyskytu(c, dl, v)
+  for (const pid of zadane) {
+    const p = dl.parametre.find((y) => y.id === pid) as Parameter
+    if (!jeViditelny(p, hodnoty)) throw new ChybaPrace(`Pri „${dl.nazov}“ sa „${p.nazov}“ uplatní iba pri inej voľbe (${podmienkaSlovami(c, dl, p)}) – takto by nič nezmenil.`)
+  }
+}
+
+/** Viditeľné voľby výskytu, ktoré príkaz nepovedal a ostali predvolené („Maľba: Čo – Steny aj stropy“); žiadne = null. */
+function nechaneVolby(c: KonfigModulu, dl: Dlazdica, vyskyt: string, zadane: ReadonlySet<string>): string | null {
+  const konecny = c.dlazdice[dl.id]?.vyskyty.find((x) => x.id === vyskyt) as Vyskyt
+  const h = hodnotyVyskytu(c, dl, konecny)
+  const nechane = dl.parametre.flatMap((p) => {
+    if (zadane.has(p.id) || !jeParameterSVolbami(p) || !jeViditelny(p, h)) return []
+    const z = h[p.id]
+    return z?.typ === 'volba' && z.volba ? [`${p.nazov} – ${z.volba.nazov}`] : []
+  })
+  return nechane.length > 0 ? `${dl.nazov}: ${nechane.join(', ')}` : null
+}
+
+/**
+ * Vec z príkazu AI (`navrhni_prace`): voľby z ponuky, miestnosti = kde (kódy / názvy, „vsetky“, „navrh“ = miestnosti
+ * návrhu), kusy = počet v každej (predvolene 1), vynechané miestnosti = predvolené miesto podľa značiek a okien.
+ * Kusy kladie `pridajKusy`: zapnutá vec s rovnakými voľbami (aj predvolenými) dostane kusy do existujúceho výskytu,
+ * s opakovaním a inými voľbami pribudne ďalší výskyt, bez opakovania je iná voľba chyba. Súčasti sa nastavia iba
+ * v novom výskyte (čip „Ešte sa hodí“ s rovnakým textom zapne všetky svoje riadky – ako klik); existujúci výskyt sa
+ * nemení, okrem pribudnutých kusov.
+ */
+function pridajVec(k: KontextAkcie, c: KonfigModulu, dl: Dlazdica, vstup: VstupPrace, krok: string): { konfig: KonfigModulu; pridany: PridanyVyskyt; ponechane: string | null } {
+  if (vstup.rozmer !== undefined) throw new ChybaPrace(`„${dl.nazov}“ nemá rozmer – ráta sa na kusy po miestnostiach (miestnosti a kusy v každej).`)
+  if (vstup.mnozstvo !== undefined) throw new ChybaPrace(`„${dl.nazov}“ sa ráta na kusy po miestnostiach – namiesto množstva zadaj miestnosti a kusy (počet v každej).`)
+  const volby: Record<Id, HodnotaParametra> = {}
+  for (const [pid, x] of Object.entries(vstup.volby ?? {})) {
+    const p = najdiParameter(dl, pid)
+    volby[p.id] = hodnotaZPrikazu(c, dl, p, x)
+  }
+  const miestnosti = vstup.miestnosti === 'navrh' ? 'navrh' : kodyMiestnosti(k, vstup.miestnosti, dl)
+  let kusy: Cislo | undefined
+  if (vstup.kusy !== undefined) {
+    kusy = cisloZPrikazu(vstup.kusy, `Kusy „${dl.nazov}“`)
+    if (!d(kusy).isInteger()) throw new ChybaPrace(`Kusy „${dl.nazov}“ musia byť celé číslo (počet v každej miestnosti).`)
+  }
+  const r = pridajKusy(k, c, dl.id, { ...(kusy !== undefined ? { kusy } : {}), ...(miestnosti !== null ? { miestnosti } : {}), volby })
+  if (!r.ok) throw new ChybaPrace(vetaKusov(k, c, dl, r.dovod))
+  let konfig = r.konfig
+  overViditelnost(konfig, dl, r.vyskyt, new Set(Object.keys(volby)))
+  const v = konfig.dlazdice[dl.id]?.vyskyty.find((x) => x.id === r.vyskyt) as Vyskyt
+  for (const [sid, zap] of Object.entries(vstup.sucasti ?? {})) {
+    const s = najdiSucast(dl, sid)
+    if (!r.novyVyskyt) {
+      if ((v.sucasti[s.id]?.zapnuta ?? s.zapnuta) !== zap) {
+        throw new ChybaPrace(`„${dl.nazov}“ už v zákazke je s rovnakými voľbami – kusy sa pridajú k nemu; ${zap ? 'zapnutie' : 'vypnutie'} riadku „${s.nazov}“ treba spraviť v konfigurátore.`)
+      }
+      continue
+    }
+    // čip „Ešte sa hodí“ s rovnakým textom zapne všetky svoje riadky (Práčka: montáž ventilu aj ventil)
+    for (const x of zap && s.cip !== undefined ? dl.sucasti.filter((y) => y.cip === s.cip) : [s]) konfig = prepniSucast(konfig, dl.id, r.vyskyt, x.id, zap)
+  }
+  return {
+    konfig,
+    pridany: { dlazdica: dl.id, vyskyt: r.vyskyt, nazov: dl.nazov, krok, kusy: r.pridane, novy: r.novyVyskyt },
+    ponechane: r.novyVyskyt ? nechaneVolby(konfig, dl, r.vyskyt, new Set(Object.keys(volby))) : null,
+  }
+}
+
+/** Prečo sa kusy veci nepridali – veta pre model. */
+function vetaKusov(k: KontextAkcie, c: KonfigModulu, dl: Dlazdica, dovod: DovodKusov): string {
+  switch (dovod) {
+    case 'zlyPocet':
+      return `Kusy „${dl.nazov}“ musia byť celé číslo 1 – ${NAJVIAC_KUSOV} (počet v každej miestnosti).`
+    case 'bezNavrhu':
+      return dl.navrhMnozstva
+        ? `Pri „${dl.nazov}“ návrh „${dl.navrhMnozstva.text}“ v tejto zákazke nemá žiadnu miestnosť – zadaj miestnosti (kódy alebo názvy).`
+        : `„${dl.nazov}“ nemá návrh miestností – zadaj miestnosti (kódy alebo názvy).`
+    case 'inaVolba': {
+      const v = c.dlazdice[dl.id]?.vyskyty[0]
+      const teraz = v ? ` (${popisVyskytu(k.definicia, c, dl.id, v, k.miestnosti)})` : ''
+      return `„${dl.nazov}“ už v zákazke je s inou voľbou${teraz} a ďalší výskyt mať nemôže – kusy s inou voľbou agent nepridá; zmenu treba spraviť v konfigurátore.`
+    }
+    default:
+      return `„${dl.nazov}“ sa nepodarilo pridať.`
+  }
 }
 
 function cisloZPrikazu(x: Cislo, co: string): Cislo {
@@ -277,9 +395,11 @@ export function podmienkaSlovami(konfig: KonfigModulu, dl: Dlazdica, p: Pick<Par
 /**
  * Výskyt slovami: „Maľba – Obývačka, Spálňa · biela“, „Dlažba – Kúpeľňa · 30 × 30, na väzbu“, „Interiérové dvere ·
  * 4 ks“. Voľby = nie neutrálne voľby viditeľných parametrov, zapnuté prepínače, vyplnené texty (ako krátky popis
- * výskytu v konfigurátore); miestnosti v poradí zákazky („celý byt“ pri všetkých).
+ * výskytu v konfigurátore); miestnosti v poradí zákazky („celý byt“ pri všetkých). Vec (kusy po miestnostiach):
+ * „Radiátor – Obývačka, Kuchyňa a 2 ďalšie · 4 ks · výmena za nový“ (kusy z enginu `kusyVyskytu`, „Inde“ podľa
+ * definície); `navyse` = kusy, ktoré pribudli do existujúceho výskytu („WC závesné – Kúpeľňa · +1 ks“).
  */
-export function popisVyskytu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dlazdica: Id, v: Vyskyt, miestnosti: readonly Miestnost[]): string {
+export function popisVyskytu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dlazdica: Id, v: Vyskyt, miestnosti: readonly Miestnost[], { navyse = false }: { navyse?: boolean } = {}): string {
   const n = dlazdicaKonfigu(definicia, konfig, dlazdica)
   if (!n) return dlazdica
   const dl = n.dlazdica
@@ -296,6 +416,14 @@ export function popisVyskytu(definicia: DefiniciaKonfiguratora, konfig: KonfigMo
   const zoradene = [...miestnosti].sort((a, b) => a.poradie - b.poradie)
   let kde = ''
   const z = dl.mnozstvo
+  if (z.druh === 'kusyVMiestnostiach') {
+    const k = kusyVyskytu(v, zoradene)
+    const pocty = new Map(k.podla)
+    const sKusmi = zoradene.filter((m) => pocty.has(m.kod))
+    const miesta = kdeVyskytu({ nazvy: sKusmi.map((m) => m.nazov), pocty: sKusmi.map((m) => Number(pocty.get(m.kod))), inde: Number(k.inde), pocetVsetkych: zoradene.length, vlastne: false }, definicia.texty)
+    const kusy = `${navyse ? '+' : ''}${fcislo(k.spolu, 0, 0)}${NB}ks`
+    return `${dl.nazov} – ${[miesta, kusy, volby.join(', ')].filter(Boolean).join(' · ')}`
+  }
   if (z.druh === 'miestnosti' || z.druh === 'odvodene') {
     if (v.vlastne !== null) kde = `${definicia.texty.vlastneMnozstvo} ${fcislo(v.vlastne, 0, 2)}${NB}${dl.mj}`
     else if (z.druh === 'miestnosti') {
@@ -337,18 +465,51 @@ export function praceNavrhu(r: Rozpocet, definicie: Definicie, operacie: readonl
     for (const x of dlazdiceModulu(definicia, o.konfig)) {
       const s = o.konfig.dlazdice[x.dlazdica.id]
       if (!s?.zapnuta) continue
-      for (const v of s.vyskyty) if (!doteraz.has(v.id)) out.prace.push(popisVyskytu(definicia, o.konfig, x.dlazdica.id, v, a.rozpocet.miestnosti))
+      for (const v of s.vyskyty) {
+        if (!doteraz.has(v.id)) out.prace.push(popisVyskytu(definicia, o.konfig, x.dlazdica.id, v, a.rozpocet.miestnosti))
+        else {
+          // vec: kusy, ktoré pribudli do existujúceho výskytu („WC závesné – Kúpeľňa · +1 ks“)
+          const pred = stary?.dlazdice[x.dlazdica.id]?.vyskyty.find((y) => y.id === v.id)
+          const navyse = pred && x.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach' ? pribudnuteKusy(pred, v, a.rozpocet.miestnosti) : null
+          if (navyse) out.prace.push(popisVyskytu(definicia, o.konfig, x.dlazdica.id, { ...v, rozmiestnenie: navyse }, a.rozpocet.miestnosti, { navyse: true }))
+        }
+      }
     }
   }
   return out
+}
+
+/** Kusy, ktoré pribudli medzi dvoma stavmi výskytu veci (po miestnostiach zákazky a „Inde“); nič = null. */
+function pribudnuteKusy(pred: Vyskyt, po: Vyskyt, miestnosti: readonly Miestnost[]): Rozmiestnenie | null {
+  const a = kusyVyskytu(pred, miestnosti)
+  const b = kusyVyskytu(po, miestnosti)
+  const predtym = new Map(a.podla)
+  const out: Rozmiestnenie = { miestnosti: {}, inde: '0' }
+  for (const [kod, n] of b.podla) {
+    const x = d(n).minus(predtym.get(kod) ?? '0')
+    if (x.gt(0)) out.miestnosti[kod] = x.toString()
+  }
+  const inde = d(b.inde).minus(a.inde)
+  if (inde.gt(0)) out.inde = inde.toString()
+  return Object.keys(out.miestnosti).length > 0 || inde.gt(0) ? out : null
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pravidlo bez AI „pridaj <práca>“
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Dlaždica pre pravidlo príkazu: id, názov (ako ju vidí používateľ), či je zapnutá a či sa ponúka. */
-export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: boolean }
+/**
+ * Dlaždica pre pravidlo príkazu: id, názov (ako ju vidí používateľ), či je zapnutá a či sa ponúka. Kolo k14: `vec` =
+ * dlaždica definície so zdrojom kusy po miestnostiach (počet a „do <miestnosť>“, návrh = text čipu návrhu,
+ * `kusyNavrhu` = koľko kusov dá návrh v miestnostiach zákazky – príklad „pridaj 4 radiátory“), `kusy` = kusová dlaždica
+ * (počet nastaví kusy).
+ */
+export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: boolean; vec?: { navrh: string | null; kusyNavrhu?: number }; kusy?: true }
+
+/** Kusy návrhu veci v miestnostiach zákazky („Do každej miestnosti s oknom“ = počet miestností s oknom). */
+function kusyNavrhu(dl: Pick<Dlazdica, 'navrhMnozstva'>, miestnosti: readonly Miestnost[]): number {
+  return dl.navrhMnozstva === null ? 0 : Object.values(rozdelenieNavrhu(dl.navrhMnozstva, miestnosti)).reduce((s, n) => s + Number(n), 0)
+}
 
 /**
  * Dlaždice, ktoré pravidlo „pridaj / zapni <názov>“ pozná: ponúkané dlaždice definície (skrytá iba zapnutá – aby
@@ -356,13 +517,19 @@ export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: bo
  *
  * Skupina materiálu (02, zdroj `zPrace`) iba vtedy, keď jej práca v zákazke je (`pracaExistuje` nad `prace` –
  * `praceZdrojov` so stavom zdrojov zákazky); bez `prace` žiadna – pravidlo by inak zaplo stíšenú skupinu. Dlaždice bez
- * väzby na práce (Ostatný materiál) a 01 sa nemenia.
+ * väzby na práce (Ostatný materiál) a 01 sa nemenia. S `miestnosti` (zákazka) dostane vec s návrhom aj `kusyNavrhu`.
  */
-export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null): DlazdicaPrikazu[] {
+export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null, miestnosti: readonly Miestnost[] | null = null): DlazdicaPrikazu[] {
   return dlazdiceModulu(definicia, konfig)
     .filter((x) => x.dlazdica.skryta !== true || jeZapnuta(konfig, x.dlazdica.id))
     .filter((x) => x.dlazdica.mnozstvo.druh !== 'zPrace' || (prace !== null && pracaExistuje(x.dlazdica, prace)))
-    .map((x) => ({ id: x.dlazdica.id, nazov: x.dlazdica.nazov, krok: x.krok.nazov, zapnuta: jeZapnuta(konfig, x.dlazdica.id) }))
+    .map((x) => {
+      const z = x.dlazdica.mnozstvo.druh
+      const navrh = x.dlazdica.navrhMnozstva?.text ?? null
+      const vec = { navrh, ...(navrh !== null && miestnosti !== null ? { kusyNavrhu: kusyNavrhu(x.dlazdica, miestnosti) } : {}) }
+      const druh = z === 'kusyVMiestnostiach' && !x.vlastna ? { vec } : z === 'kusy' ? { kusy: true as const } : {}
+      return { id: x.dlazdica.id, nazov: x.dlazdica.nazov, krok: x.krok.nazov, zapnuta: jeZapnuta(konfig, x.dlazdica.id), ...druh }
+    })
 }
 
 /**
@@ -397,3 +564,119 @@ export function predvoleneVolbyVyskytu(definicia: DefiniciaKonfiguratora, konfig
   })
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pravidlo bez AI „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“ (kolo k14)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Časť príkazu s vecou alebo s počtom: dlaždica, počet z príkazu (null = nepovedal) a kde – kódy miestností zákazky,
+ * `navrh` (text čipu návrhu veci), `vsetky`, null = nepovedal.
+ */
+export type KusyPrikazu = { id: Id; pocet: number | null; miestnosti: readonly string[] | 'navrh' | 'vsetky' | null }
+
+/** Vec, do ktorej pravidlo pridalo kusy: kam koľko (null = „Inde“), či je výskyt nový a koľko kusov má vec v zákazke
+ * spolu (všetky jej výskyty). */
+export type VecPrikazu = { id: Id; nazov: string; krok: string; vyskyt: string; novy: boolean; pridane: { kod: string | null; kusy: Cislo }[]; spolu: Cislo }
+
+export type VysledokPrikazuPrac = {
+  konfig: KonfigModulu
+  /** dlaždice zapnuté ako klik (aj kusová dlaždica s počtom) a ich nové výskyty */
+  zapnute: Id[]
+  vyskyty: string[]
+  /** kusové dlaždice s počtom z príkazu */
+  kusy: { id: Id; kusy: Cislo }[]
+  veci: VecPrikazu[]
+  /** počet, ktorý sa do zadaných miestností nedá rozdeliť rovnako (3 kusy do 2 miestností) – nič sa nepridalo */
+  nerozdelene: { id: Id; pocet: number; miestnosti: number }[]
+  /** veci, ktoré sa nepridali (návrh bez miestnosti …) */
+  chyby: { id: Id; dovod: DovodKusov }[]
+  /** predvolené voľby nových výskytov („Batéria – stojanková“) */
+  ponechane: string[]
+  /** výskyt, ktorý obrazovka ukáže (krok, rozbalenie) – posledný pridaný */
+  ukaz: { dlazdica: Id; vyskyt: string } | null
+}
+
+/** Rozdelí počet z príkazu do `n` miestností: jedna miestnosť = celý počet, inak rovnako v každej (inak null). */
+function vKazdej(pocet: number, n: number): number | null {
+  if (n <= 1) return pocet
+  return pocet % n === 0 ? pocet / n : null
+}
+
+/**
+ * Pravidlo bez AI „pridaj <vec / práca>“ s počtom a miestnosťou (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §8) – jedna
+ * zmena volieb (jedna dávka, jedno Vrátiť), iba pridáva:
+ * - `zapnut` – dlaždice ako klik (`zapniDlazdice`);
+ * - vec – kusy jadrom `pridajKusy` (aj keď je zapnutá – pridá kusy): miestnosti z príkazu (počet rovnako do každej),
+ *   návrh, všetky; počet bez miestnosti = návrh, ak má návrh presne toľko kusov, inak predvolené miesto podľa značiek
+ *   a okien; bez počtu jeden kus;
+ * - kusová dlaždica s počtom – zapne ako klik a nastaví kusy (zapnutú pravidlo nemení – povie to rozpoznanie).
+ */
+export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnut: readonly Id[]; kusy: readonly KusyPrikazu[] }): VysledokPrikazuPrac {
+  const z = zapniDlazdice(k, konfig, p.zapnut)
+  let c = z.konfig
+  const out: VysledokPrikazuPrac = { konfig: c, zapnute: [...z.zapnute], vyskyty: [...z.vyskyty], kusy: [], veci: [], nerozdelene: [], chyby: [], ponechane: [], ukaz: null }
+  const nove: { dlazdica: Id; vyskyt: string; nazov: string }[] = z.zapnute.map((id, i) => ({ dlazdica: id, vyskyt: z.vyskyty[i] as string, nazov: dlazdicaKonfigu(k.definicia, c, id)?.dlazdica.nazov ?? id }))
+  const kroky = new Map(dlazdiceModulu(k.definicia, c).map((x) => [x.dlazdica.id, x.krok.nazov]))
+  for (const x of p.kusy) {
+    const dl = najdiDlazdicu(k.definicia, x.id)
+    if (!dl) continue
+    if (dl.mnozstvo.druh !== 'kusyVMiestnostiach') {
+      // kusová dlaždica s počtom: zapnúť ako klik a nastaviť kusy (zapnutá ostane, ako je)
+      if (jeZapnuta(c, dl.id)) continue
+      const zap = zapniDlazdicu(k, c, dl.id)
+      if (!zap.vyskyt) continue
+      c = zap.konfig
+      if (dl.mnozstvo.druh === 'kusy' && x.pocet !== null) {
+        c = nastavKusy(c, dl.id, zap.vyskyt, String(x.pocet))
+        out.kusy.push({ id: dl.id, kusy: String(x.pocet) })
+      }
+      out.zapnute.push(dl.id)
+      out.vyskyty.push(zap.vyskyt)
+      nove.push({ dlazdica: dl.id, vyskyt: zap.vyskyt, nazov: dl.nazov })
+      continue
+    }
+    const kody = x.miestnosti === 'vsetky' ? [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => m.kod) : x.miestnosti
+    let miestnosti: readonly string[] | 'navrh' | undefined = kody === null || kody.length === 0 ? undefined : kody
+    let kusy = 1
+    if (x.pocet !== null) {
+      // kusy návrhu v zákazke („Do každej miestnosti s oknom“ = počet miestností s oknom)
+      const navrh = kusyNavrhu(dl, k.miestnosti)
+      if (miestnosti === undefined) {
+        // počet bez miestnosti: návrh, ak má presne toľko kusov („pridaj 4 radiátory“ = 4 miestnosti s oknom)
+        if (navrh > 0 && navrh === x.pocet) miestnosti = 'navrh'
+        else kusy = x.pocet
+      } else {
+        const kazda = vKazdej(x.pocet, miestnosti === 'navrh' ? navrh : miestnosti.length)
+        if (kazda === null) {
+          out.nerozdelene.push({ id: dl.id, pocet: x.pocet, miestnosti: miestnosti === 'navrh' ? navrh : miestnosti.length })
+          continue
+        }
+        kusy = kazda
+      }
+    }
+    const r = pridajKusy(k, c, dl.id, { kusy: String(kusy), ...(miestnosti !== undefined ? { miestnosti } : {}) })
+    if (!r.ok) {
+      out.chyby.push({ id: dl.id, dovod: r.dovod })
+      continue
+    }
+    c = r.konfig
+    // „(spolu N ks)“ = kusy veci v zákazke cez všetky jej výskyty (umývadlo v kúpeľni aj „Inde“)
+    const spolu = (c.dlazdice[dl.id]?.vyskyty ?? []).reduce((n, y) => n.plus(d(kusyVyskytu(y, k.miestnosti).spolu)), d('0'))
+    out.veci.push({ id: dl.id, nazov: dl.nazov, krok: kroky.get(dl.id) ?? '', vyskyt: r.vyskyt, novy: r.novyVyskyt, pridane: r.pridane, spolu: spolu.toString() })
+    if (r.novyVyskyt) nove.push({ dlazdica: dl.id, vyskyt: r.vyskyt, nazov: dl.nazov })
+    out.ukaz = { dlazdica: dl.id, vyskyt: r.vyskyt }
+  }
+  // predvolené voľby nových výskytov (ako veta po kliku): pri jednom bez názvu, pri viacerých s názvom
+  for (const n of nove) {
+    const volby = predvoleneVolbyVyskytu(k.definicia, c, n.dlazdica, n.vyskyt)
+    if (volby.length === 0) continue
+    out.ponechane.push(...(nove.length === 1 ? volby : [`${n.nazov}: ${volby.join(', ')}`]))
+  }
+  if (out.ukaz === null && nove.length > 0) {
+    const posledny = nove.at(-1) as (typeof nove)[number]
+    out.ukaz = { dlazdica: posledny.dlazdica, vyskyt: posledny.vyskyt }
+  }
+  out.konfig = c
+  return out
+}

@@ -3,6 +3,9 @@ import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import type { PohladPorovnania } from '@/lib/pohlady/zakazky'
 import { cielePrechodov } from '@/lib/agent/obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu } from '@/lib/agent/prikaz'
+import { dlazdicePrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import { miestnostiVzoru } from '@/lib/testy/konfigurator'
+import { definicia03, konfig03, prazdnyKonfig03, vec } from '@/lib/testy/zdravotechnika'
 import { pridanieMiestnosti, prikladPrace, rezimSkriptov, textZhrnutiaZmien, vetaBezPrava, vetaZakazane, vetaBezSkriptov, vetaMimoZakazky, vetaSkriptovMimoZakazky, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
 
 const NB = ' '
@@ -85,6 +88,9 @@ describe('miestnosti z príkazu', () => {
       ['m3', 'kúpeľňa', 1, 0, ['mokra', 'kupelna']],
       ['m4', 'Obývačka 3', 1, 0, []],
     ])
+    // kód odobratej miestnosti, na ktorý odkazujú voľby konfigurátorov, sa neopakuje
+    const sPouzitymi = pridanieMiestnosti([{ nazov: 'Komora', dlzka: '2', sirka: '1', vyska: null }], [{ kod: 'm1', nazov: 'Obývačka' }], sablony, new Set(['m2']))
+    expect(sPouzitymi[0]?.typ === 'miestnost.pridaj' && sPouzitymi[0].miestnost.kod).toBe('m3')
     const v = vetyMiestnosti(ops)
     expect(v.hlavna).toBe(`Pridané miestnosti: Obývačka 2 (4${NB}×${NB}5${NB}m), kúpeľňa (2${NB}×${NB}2,5${NB}m, výška 2,6${NB}m) a Obývačka 3 (3${NB}×${NB}3${NB}m).`)
     expect(vetyMiestnosti(ops.slice(0, 1)).hlavna).toMatch(/^Pridaná miestnosť: /)
@@ -168,6 +174,31 @@ describe('panel Agent – práce dynamického konfigurátora (kolo k11)', () => 
     // dlaždica s názvom konfigurátora – panel by sa musel spýtať (práca, alebo konfigurátor?) → vynechá sa; Stierkovanie áno
     expect(prikladPrace([D[0]!, { id: 'p', nazov: 'Podlaha', krok: 'Podlahy', zapnuta: false }, D[3]!], k)).toBe('pridaj stierkovanie')
     expect(prikladPrace([D[0]!], k)).toBeNull()
+  })
+
+  it('príklad pri veciach (03): vec s návrhom a počtom kusov návrhu v zákazke, bez miestností vec bez počtu; pravidlo ho naozaj spraví', () => {
+    const M = miestnostiVzoru()
+    const s03 = (miestnosti: typeof M, konfig = prazdnyKonfig03()) => {
+      const dlazdice = dlazdicePrikazu(definicia03(), konfig, null, miestnosti)
+      const kk: KontextPrikazu = { ...k, konfiguratory: [{ kod: 'zdravotechnika', nazov: 'Zdravotechnika', zapnuty: true }], miestnostiZakazky: miestnosti.map((m) => ({ kod: m.kod, nazov: m.nazov })) }
+      return { dlazdice, kk }
+    }
+    // 7 miestností, 4 s oknom: „pridaj 4× radiátor“ = návrh (pravidlo: počet sedí na návrh → do miestností s oknom)
+    const a = s03(M)
+    expect(a.dlazdice.find((x) => x.id === 'radiator')?.vec).toEqual({ navrh: 'Do každej miestnosti s oknom', kusyNavrhu: 4 })
+    expect(prikladPrace(a.dlazdice, a.kk)).toBe('pridaj 4× radiátor')
+    expect(rozpoznajPrikaz('pridaj 4× radiátor', { ...a.kk, dlazdice: a.dlazdice })).toMatchObject({ druh: 'dlazdice', kusy: [{ id: 'radiator', pocet: 4, miestnosti: null }] })
+    // zákazka bez miestností: návrh nemá kusy – prvá nezapnutá vec bez počtu (Rozvody nie sú vec)
+    const b = s03([])
+    expect(prikladPrace(b.dlazdice, b.kk)).toBe('pridaj wc závesné')
+    // zapnutý radiátor sa neponúka; jediná miestnosť s oknom (1 kus návrhu) = bez počtu
+    const c = s03(M, konfig03({ radiator: [vec('r1', { m1: 1 })] }))
+    expect(prikladPrace(c.dlazdice, c.kk)).toBe('pridaj wc závesné')
+    const d = s03(M.map((m, i) => ({ ...m, okna: i === 0 ? 1 : 0 })))
+    expect(prikladPrace(d.dlazdice, d.kk)).toBe('pridaj wc závesné')
+    // všetky veci zapnuté → práca ako doteraz (Rozvody)
+    const vsetky = s03(M, konfig03(Object.fromEntries(a.dlazdice.filter((x) => x.vec).map((x) => [x.id, [vec(`${x.id}1`, { m1: 1 })]]))))
+    expect(prikladPrace(vsetky.dlazdice, vsetky.kk)).toBe('pridaj „Nové rozvody vody a kanalizácie“')
   })
 
   it('práca, alebo konfigurátor? – dva čipy, každý príkaz zopakuje so slovom, ktoré to povie', () => {

@@ -172,6 +172,25 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: zdravotechnika)", "<prikaz>wc a umývadlo do kúpeľne, radiátory do izieb"],
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_prace",
+              "vstup": {
+                "modul": "zdravotechnika",
+                "prace": [{ "dlazdica": "wc", "miestnosti": ["Kúpeľňa"] }, { "dlazdica": "umyvadlo", "miestnosti": ["Kúpeľňa"] }, { "dlazdica": "radiator", "miestnosti": ["navrh"] }],
+                "dovod": "WC a umývadlo v kúpeľni, radiátory do miestností s oknom."
+              }
+            }
+          ]
+        },
+        { "text": "Pridávam WC a umývadlo do kúpeľne a radiátory do každej miestnosti s oknom. Batéria umývadla ostala stojanková a radiátory sú na výmenu za nový – ak chcete inak, zmeňte to v konfigurátore." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
     },

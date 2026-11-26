@@ -22,8 +22,38 @@ export {
 } from './podmienky'
 export type { HodnotyVyskytu, Volba, ZvolenaHodnota } from './podmienky'
 
-export { cenaVyskytu, katalogCeny, klucCenyRiadku, klucCenySucasti, maCenu, nakupZoSnimky, nakupZPredaja, pasmoPravidla, poliaCeny, r4, zdrojCeny } from './ceny'
-export type { PoliaCeny } from './ceny'
+export {
+  cenaPodlaVolby,
+  cenaSucasti,
+  cenaVyskytu,
+  katalogCeny,
+  klucCenyRiadku,
+  klucCenySucasti,
+  klucPolozky,
+  klucPrepisu,
+  maCenu,
+  nakupZoSnimky,
+  nakupZPredaja,
+  pasmoPravidla,
+  poliaCeny,
+  r4,
+  zdrojCeny,
+} from './ceny'
+export type { CenaSucasti, PoliaCeny } from './ceny'
+
+export {
+  BEZ_KUSOV,
+  kodyVoVolbach,
+  kusyVMiestnosti,
+  kusyVyskytu,
+  miestoKusu,
+  obsadeneKusmi,
+  rozdelenieNavrhu,
+  splnaMiesto,
+  zlucZaniknute,
+  zvysokNavrhu,
+} from './kusy'
+export type { KusyVyskytu, MiestnostKusu } from './kusy'
 
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
 export type { KontextNazvu, MiestnostiNazvu } from './nazov'
@@ -40,8 +70,19 @@ export {
 } from './generuj'
 export type { DlazdicaVKroku, VstupGenerovania } from './generuj'
 
-export { konfigZRychlehoStartu, najdiDlazdicu, navrhMnozstva, novyVyskyt, obsadeneMiestnosti, vyberMiestnosti } from './volby'
-export type { MoznostiVyskytu } from './volby'
+export {
+  jedenKus,
+  konfigZRychlehoStartu,
+  najdiDlazdicu,
+  navrhMnozstva,
+  novyVyskyt,
+  obsadeneMiestnosti,
+  pridajZoStartu,
+  rozmiestnenieStartu,
+  TEXT_MIESTA_VECI,
+  vyberMiestnosti,
+} from './volby'
+export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, VysledokPridaniaZoStartu } from './volby'
 
 export { modulZGenerovania, odhadVolieb } from './odhad'
 export type { OdhadVolieb } from './odhad'
@@ -51,6 +92,7 @@ export {
   ceil6,
   klucAko,
   mnozstvoPrac,
+  modulyOdporucani,
   odporucaniaSkupiny,
   odporucanyVariant,
   parametreSpotreby,

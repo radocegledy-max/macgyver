@@ -4,7 +4,7 @@
  * náhľad názvu na ukážkovom výskyte (predvolené voľby, Kúpeľňa a WC) cez `nazovZoSablony` enginu.
  */
 import { hodnotyVyskytu, nazovZoSablony, predvolenaHodnota } from '@/lib/kalkulacia/konfigurator'
-import type { CastSablony, Dlazdica, HodnotaParametra, Id, PodmienkaVyskytu, Sablona, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
+import type { CastSablony, Dlazdica, HodnotaParametra, Id, PodmienkaVyskytu, Sablona, Sucast, TextyDefinicie, VolbaZaklad } from '@/lib/kalkulacia/konfigurator/typy'
 import { textPodmienky } from './texty'
 
 export type Token =
@@ -90,6 +90,9 @@ export function popisTokenu(t: Token, dl: Pick<Dlazdica, 'parametre'>): string {
 /** Ukážkové miestnosti náhľadu názvu (dve z celého bytu). */
 export const UKAZKA_MIESTNOSTI = { nazvy: ['Kúpeľňa', 'WC'], pocetVsetkych: 7, vlastne: false } as const
 
+/** Ukážkový kus veci náhľadu názvu (kusy po miestnostiach): jeden kus v Kúpeľni. */
+export const UKAZKA_KUSU = { nazvy: ['Kúpeľňa'], pocty: [1], inde: 0, pocetVsetkych: 7, vlastne: false } as const
+
 /**
  * Náhľad názvu riadku: predvolené voľby dlaždice (prípadne `hodnoty` navyše), miestnosti Kúpeľňa a WC pri zdroji
  * z miestností, rozmer 4,00 × 2,60 m pri zdroji rozmer; `material` = názov materiálu riadku skupiny (položka cenníka).
@@ -104,10 +107,23 @@ export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinici
     dlazdica: dl,
     hodnoty: hodnotyVyskytu({ vlastneVolby: {} }, dl, { parametre }),
     texty,
-    miestnosti: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' ? UKAZKA_MIESTNOSTI : null,
+    miestnosti: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' ? UKAZKA_MIESTNOSTI : dl.mnozstvo.druh === 'kusyVMiestnostiach' ? UKAZKA_KUSU : null,
     rozmer: dl.mnozstvo.druh === 'rozmer' ? { dlzka: dl.mnozstvo.dlzka, vyska: '2.6' } : null,
     ...(material !== undefined ? { material } : {}),
   }).trim()
+}
+
+/**
+ * Názov novej položky cenníka pre voľbu, ktorej cenu nesie súčasť (vec bez hlavného riadku – vlastný radiátor):
+ * názov riadku súčasti s touto voľbou bez miestností („Radiátor Korado 22“); prázdny → „<súčasť> – <voľba>“.
+ */
+export function nazovPolozkySucasti(dl: Dlazdica, s: Pick<Sucast, 'nazov' | 'nazovRiadku'>, texty: TextyDefinicie, parameter: Id, volba: Pick<VolbaZaklad, 'id' | 'nazov'>): string {
+  const bezMiestnosti: Dlazdica = { ...dl, mnozstvo: { druh: 'kusy', predvolene: '1' } }
+  const sVolbou: Dlazdica = {
+    ...bezMiestnosti,
+    parametre: dl.parametre.map((p) => (p.id === parameter && p.typ === 'cena' && !p.volby.some((v) => v.id === volba.id) ? { ...p, volby: [...p.volby, { id: volba.id, nazov: volba.nazov, kratko: null, nazovVRiadku: null, neutralna: false, znacky: [], katalog: null, rozmer: null }] } : p)),
+  }
+  return nahladNazvu(s.nazovRiadku, sVolbou, texty, { [parameter]: volba.id }) || `${s.nazov} – ${volba.nazov}`
 }
 
 /**
@@ -115,7 +131,7 @@ export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinici
  * 90 × 90 cm“) – asistent hľadá súvislosti podľa začiatku názvu; prázdny → „Dlažba 90 × 90“.
  */
 export function nazovPolozkyVolby(dl: Dlazdica, texty: TextyDefinicie, parameter: Id, volba: Id): string {
-  const bezMiestnosti: Dlazdica = { ...dl, mnozstvo: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' ? { druh: 'kusy', predvolene: '1' } : dl.mnozstvo }
+  const bezMiestnosti: Dlazdica = { ...dl, mnozstvo: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' || dl.mnozstvo.druh === 'kusyVMiestnostiach' ? { druh: 'kusy', predvolene: '1' } : dl.mnozstvo }
   const nazov = nahladNazvu(dl.nazovRiadku, bezMiestnosti, texty, { [parameter]: volba })
   const p = dl.parametre.find((x) => x.id === parameter)
   const v = p && 'volby' in p ? (p.volby as { id: string; nazov: string }[]).find((x) => x.id === volba) : undefined

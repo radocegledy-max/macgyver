@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/Button'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
 import type { DefiniciaKonfiguratora, Dlazdica, Id } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
+import { chybyDefinicie, textChyby, zdrojeOverenia, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
 import { miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
-import { pracaSkupiny, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
+import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
 import { PanelEditora } from './PanelEditora'
@@ -27,7 +27,7 @@ import { ZakladDlazdice } from './ZakladDlazdice'
 function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly ZdrojDefinicieSpravy[]): Dlazdica {
   const krok = def.kroky.find((k) => k.id === krokId)
   const sSkupinou = krok?.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ?? false
-  const vsetky = zdroje.flatMap((z) => vsetkyDlazdice(z.definicia).map((m) => ({ kod: z.kod, dlazdica: m.dlazdica, rovnaky: m.krok.nazov === krok?.nazov })))
+  const vsetky = zdroje.flatMap((z) => pracePreMaterial(z.definicia).map((m) => ({ kod: z.kod, dlazdica: m.dlazdica, rovnaky: m.krok.nazov === krok?.nazov })))
   const prace = [...vsetky.filter((x) => x.rovnaky), ...vsetky.filter((x) => !x.rovnaky)]
   if (!sSkupinou || prace.length === 0) return novaDlazdica(def, 'Nová práca')
   const maju = new Set(vsetkyDlazdice(def).flatMap((m) => (m.dlazdica.mnozstvo.druh === 'zPrace' ? [`${m.dlazdica.mnozstvo.modul}:${m.dlazdica.mnozstvo.dlazdica}`] : [])))
@@ -64,7 +64,8 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [nova, setNova] = useState(ciel.druh === 'nova')
   const novaDef = useMemo(() => definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId), [definicia, ciel, nova, dl, krokId])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, data.zdroje).map(textChyby), [novaDef, definicia, data.zdroje])
+  const zdroje = useMemo(() => zdrojeOverenia(data), [data])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, zdroje).map(textChyby), [novaDef, definicia, zdroje])
   const zmenene = nova || JSON.stringify(dl) !== JSON.stringify(povodna) || krokId !== povodnyKrok
   const krok = novaDef.kroky.find((k) => k.id === krokId)
   const sekcia = dl.sekcia ?? krok?.sekcia ?? ''
@@ -90,7 +91,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
       return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
     }
     const po = odstranDlazdicu(definicia, dl.id)
-    const ch = chybyDefinicie(po, definicia, data.zdroje)
+    const ch = chybyDefinicie(po, definicia, zdroje)
     if (ch.length > 0) return setHlasenie({ druh: 'chyba', text: textChyby(ch[0]!) })
     setHlasenie({ druh: 'pracuje', text: 'Odstraňuje sa…' })
     const v = await uloz(po, { oznam: `Dlaždica „${povodna.nazov}“ je odstránená.`, vratit: definicia })
@@ -98,21 +99,30 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     onZavri()
   }
 
-  // materiál k práci nemá hlavný riadok (názov) ani odpočty – riadky materiálu a varianty s rezervou
+  // materiál k práci nemá hlavný riadok (názov) ani odpočty – riadky materiálu a varianty s rezervou; vec bez hlavného
+  // riadku nemá záložku Názov (názvy majú jej riadky) a súčasti sú „Z čoho sa skladá“
   const skupina = dl.mnozstvo.druh === 'zPrace'
+  const bezHlavneho = dl.bezHlavnehoRiadku === true
   const zalozky = skupina
     ? [
         { kluc: 'zaklad' as const, nazov: 'Základ' },
         { kluc: 'sucasti' as const, nazov: 'Riadky materiálu' },
         { kluc: 'parametre' as const, nazov: 'Varianty a rezerva' },
       ]
-    : [
-        { kluc: 'zaklad' as const, nazov: 'Základ' },
-        { kluc: 'nazov' as const, nazov: 'Názov' },
-        { kluc: 'parametre' as const, nazov: 'Parametre' },
-        { kluc: 'sucasti' as const, nazov: 'Súčasti' },
-        ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
-      ]
+    : bezHlavneho
+      ? [
+          { kluc: 'zaklad' as const, nazov: 'Základ' },
+          { kluc: 'parametre' as const, nazov: 'Parametre' },
+          { kluc: 'sucasti' as const, nazov: 'Z čoho sa skladá' },
+          ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
+        ]
+      : [
+          { kluc: 'zaklad' as const, nazov: 'Základ' },
+          { kluc: 'nazov' as const, nazov: 'Názov' },
+          { kluc: 'parametre' as const, nazov: 'Parametre' },
+          { kluc: 'sucasti' as const, nazov: 'Súčasti' },
+          ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
+        ]
   const praca = dl.mnozstvo.druh === 'zPrace' ? pracaSkupiny(data.zdroje, dl.mnozstvo) : null
   const aktivna = zalozky.some((z) => z.kluc === zalozka) ? zalozka : 'zaklad'
 
@@ -145,6 +155,17 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
               </>
             ) : (
               'Práca, z ktorej sa materiál ráta, už nie je – vyberte ju v Základe.'
+            )}
+          </p>
+        ) : bezHlavneho ? (
+          <p className="mt-2 text-[13px] font-medium text-ink-2" data-rz="popis-veci">
+            {dl.sucasti.length > 0 ? (
+              <>
+                Riadky v rozpočte: <strong className="font-bold text-ink">{dl.sucasti.filter((x) => x.zapnuta).length}</strong> pri každom kuse
+                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{nahladNazvu(dl.sucasti[0]!.nazovRiadku, dl, definicia.texty) || dl.sucasti[0]!.nazov}“.
+              </>
+            ) : (
+              'Vec zatiaľ nemá riadky – pridajte ich v záložke Z čoho sa skladá.'
             )}
           </p>
         ) : (

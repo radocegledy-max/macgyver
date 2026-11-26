@@ -38,20 +38,52 @@ const RIADOK = 'grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 bor
 const DETAIL = 'col-span-2 col-start-2 mt-2 flex min-w-0 flex-col gap-2 max-md:col-span-3 max-md:col-start-1'
 const SUMA = 'whitespace-nowrap rounded-md px-1 pt-px text-right text-[15px] num -mr-1'
 
+/**
+ * Riadok montáže (vec 03, ukážka `.mr` + `@container`, UKS bod 9): od 640 px šírky zoznamu (1 440 px okna) v jednom
+ * riadku – prepínač · názov a položka · „2 × [cena] štítok“ · suma; užší ako riadok materiálu (detail pod názvom,
+ * na mobile cez celú šírku). Zoznam riadkov musí mať `@container`.
+ */
+const RIADOK_MONTAZE =
+  "grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-2.5 [grid-template-areas:'a_h_s'_'._d_d'] first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:[grid-template-areas:'a_h_s'_'d_d_d'] @min-[640px]:grid-cols-[44px_minmax(0,1fr)_minmax(0,280px)_96px] @min-[640px]:items-center @min-[640px]:[grid-template-areas:'a_h_d_s']"
+const DETAIL_MONTAZE = 'mt-1.5 flex min-w-0 flex-col gap-2 [grid-area:d] @min-[640px]:mt-0'
+
+/** Rozloženie riadku: materiál 02 (detail pod názvom) alebo montáž veci 03 (od 640 px v jednom riadku). */
+export type RozlozenieRiadku = 'material' | 'montaz'
+
 /** Hlavička riadku: prepínač (názov z textu), názov a tichá položka cenníka, suma vpravo. */
-function HlavaRiadku({ id, nazov, popis, zapnuta, suma, sumaRef, upravy, onPrepni }: { id: string; nazov: string; popis: ReactNode; zapnuta: boolean; suma: string; sumaRef: React.Ref<HTMLSpanElement>; upravy: boolean; onPrepni: (z: boolean) => void }) {
+function HlavaRiadku({
+  id,
+  nazov,
+  popis,
+  zapnuta,
+  suma,
+  sumaRef,
+  upravy,
+  onPrepni,
+  montaz = false,
+}: {
+  id: string
+  nazov: string
+  popis: ReactNode
+  zapnuta: boolean
+  suma: string
+  sumaRef: React.Ref<HTMLSpanElement>
+  upravy: boolean
+  onPrepni: (z: boolean) => void
+  montaz?: boolean
+}) {
   return (
     <>
-      <span className="-mt-1.5 grid place-items-center self-start max-md:-ml-1">
+      <span className={cx('-mt-1.5 grid place-items-center self-start max-md:-ml-1', montaz && '[grid-area:a] @min-[640px]:mt-0 @min-[640px]:self-center')}>
         <Prepinac zapnuty={zapnuta} oznacenie={`${id}-n`} popis={zapnuta ? undefined : `${id}-v`} disabled={!upravy} onPrepni={onPrepni} rz="prepinac-riadku" />
       </span>
-      <span className="min-w-0 pt-px">
+      <span className={cx('min-w-0 pt-px', montaz && '[grid-area:h] @min-[640px]:pt-0')}>
         <span id={`${id}-n`} className={cx('block text-[14.5px] leading-snug', zapnuta ? 'font-bold text-ink' : 'font-semibold text-ink-2')}>
           {nazov}
         </span>
         {popis && <span className="mt-px block text-[12.5px] text-ink-2">{popis}</span>}
       </span>
-      <span ref={sumaRef} className={cx(SUMA, zapnuta ? 'font-extrabold text-ink' : 'font-semibold text-ink-2')} data-rz="suma-riadku">
+      <span ref={sumaRef} className={cx(SUMA, zapnuta ? 'font-extrabold text-ink' : 'font-semibold text-ink-2', montaz && 'self-start [grid-area:s] @min-[640px]:self-center @min-[640px]:pt-0')} data-rz="suma-riadku">
         {suma}
       </span>
     </>
@@ -96,11 +128,12 @@ function Pocitadlo({ q, mj, nazov, minimum, onMnozstvo, rz }: { q: Cislo; mj: st
 /** Vlastný variant zákazky, ktorý má riadok zvolený (názov a cenu z „+ vlastné“) – „Uložiť do Správy“ pri jeho cene. */
 type VlastnyVariant = { dlazdica: string; parameter: string; volba: string; nazov: string }
 
-/** Zvolený variant riadku, ak je vlastný variant zákazky (x-…); inak null. */
+/** Zvolený variant riadku (02) alebo voľba, podľa ktorej sa riadi cena riadku (vec 03 – vlastný radiátor), ak je vlastná voľba zákazky (x-…); inak null. */
 function vlastnyVariantRiadku(konfig: Parameters<typeof hodnotyVyskytu>[0], dl: Dlazdica, vyskyt: Vyskyt, r: RiadokMaterialuPohladu): VlastnyVariant | null {
-  if (!r.variant) return null
-  const h = hodnotyVyskytu(konfig, dl, vyskyt)[r.variant.parameter.id]
-  return h?.typ === 'volba' && h.vlastna && h.volba ? { dlazdica: dl.id, parameter: r.variant.parameter.id, volba: h.volba.id, nazov: h.volba.nazov } : null
+  const parameter = r.variant?.parameter.id ?? r.parameterCeny
+  if (parameter === undefined) return null
+  const h = hodnotyVyskytu(konfig, dl, vyskyt)[parameter]
+  return h?.typ === 'volba' && h.vlastna && h.volba ? { dlazdica: dl.id, parameter, volba: h.volba.id, nazov: h.volba.nazov } : null
 }
 
 /**
@@ -108,7 +141,7 @@ function vlastnyVariantRiadku(konfig: Parameters<typeof hodnotyVyskytu>[0], dl: 
  * (iba Admin): pri prepise ceny výrobku z cenníka nová cena; pri vlastnom variante celý variant (názov, balenie, cena)
  * – jeho spotrebu potom upraví Admin v Správe.
  */
-function CenaRiadku({ cena, nazov, kluc, vlastny }: { cena: CenaPohladu; nazov: string; kluc: string; vlastny: VlastnyVariant | null }) {
+function CenaRiadku({ cena, nazov, kluc, vlastny, vRiadku = false }: { cena: CenaPohladu; nazov: string; kluc: string; vlastny: VlastnyVariant | null; vRiadku?: boolean }) {
   const { konfig, zmen, upravy, interne, modul, ulozitDoSpravy, kod, data } = useDynamicky()
   const prepis = konfig.prepisyCien[cena.kluc]
   const ulozenie = !ulozitDoSpravy
@@ -143,6 +176,7 @@ function CenaRiadku({ cena, nazov, kluc, vlastny }: { cena: CenaPohladu; nazov: 
         if (cena.predajMj !== null) zmen(nastavNakupPrepisu(konfig, cena.kluc, c, cena.predajMj, { snimka: cena.snimka, prirazka: modul.prirazka }))
       }}
       ulozenie={ulozenie}
+      vRiadku={vRiadku}
     />
   )
 }
@@ -202,15 +236,36 @@ function VariantyMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vyskyt; r:
  * „10 vriec × [cena] [štítok]“ alebo počítadlo (upraviteľný počet, „prepočítať podľa práce“), „Ako sa to ráta“.
  * Riadok „Ešte sa hodí“ má „odobrať“ (späť medzi čipy). Čitateľ vidí všetko na čítanie.
  */
-export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vyskyt; r: RiadokMaterialuPohladu }) {
+export function RiadokMaterialu({
+  dl,
+  vyskyt,
+  r,
+  rozlozenie = 'material',
+  nerata = 'Neráta sa – dodá klient alebo netreba.',
+}: {
+  dl: Dlazdica
+  vyskyt: Vyskyt
+  r: RiadokMaterialuPohladu
+  rozlozenie?: RozlozenieRiadku
+  /** veta vypnutého riadku (materiál „… dodá klient alebo netreba“, montáž veci „Neráta sa.“) */
+  nerata?: string
+}) {
   const { konfig, zmen, upravy } = useDynamicky()
   const id = useId()
   const [akoOtvorene, setAkoOtvorene] = useState(false)
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`mr:${vyskyt.id}:${r.id}`, `${r.suma}|${r.zapnuta}`)
   const textVypoctu = r.vypocet?.map((c) => c.text).join('') ?? ''
   const vypocetRef = useZvyraznenie<HTMLElement>(`mv:${vyskyt.id}:${r.id}`, textVypoctu)
+  const montaz = rozlozenie === 'montaz'
+  // riadok čipu „Ešte sa hodí“ s viacerými súčasťami (ventil s montážou) – „odobrať“ vráti medzi čipy všetky
+  const nazovOdobratia = r.cip ? (dl.sucasti.find((x) => x.id === r.id)?.cip ?? r.nazov) : r.nazov
   const odobrat = r.navyse && upravy && (
-    <button type="button" className={ODKAZ_POLA} onClick={() => zmen(prepniSucast(konfig, dl.id, vyskyt.id, r.id, false), { oznam: `Odobraté: ${r.nazov}` })} data-rz="odobrat-riadok">
+    <button
+      type="button"
+      className={ODKAZ_POLA}
+      onClick={() => zmen((r.cip ?? [r.id]).reduce((k, sid) => prepniSucast(k, dl.id, vyskyt.id, sid, false), konfig), { oznam: `Odobraté: ${nazovOdobratia}` })}
+      data-rz="odobrat-riadok"
+    >
       odobrať<span className="sr-only"> – {r.nazov}</span>
     </button>
   )
@@ -225,7 +280,7 @@ export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vysky
     </span>
   )
   return (
-    <div className={RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
+    <div className={montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
       <HlavaRiadku
         id={id}
         nazov={r.nazov}
@@ -235,11 +290,12 @@ export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vysky
         sumaRef={sumaRef}
         upravy={upravy}
         onPrepni={(z) => zmen(prepniSucast(konfig, dl.id, vyskyt.id, r.id, z))}
+        montaz={montaz}
       />
-      <div className={cx(DETAIL, !r.zapnuta && 'mt-0.5')}>
+      <div className={cx(montaz ? DETAIL_MONTAZE : DETAIL, !r.zapnuta && 'mt-0.5')}>
         {!r.zapnuta ? (
           <p id={`${id}-v`} className="text-[13px] text-ink-2" data-rz="riadok-nerata">
-            Neráta sa – dodá klient alebo netreba.
+            {nerata}
           </p>
         ) : (
           <>
@@ -252,11 +308,12 @@ export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vysky
                   <span aria-hidden="true">×</span>
                 </>
               ) : (
-                <span>
-                  {r.mnozstvoText} <span aria-hidden="true">×</span>
+                <span className={montaz ? 'whitespace-nowrap' : undefined} data-rz="mnozstvo-riadku">
+                  {/* montáž: „2 ×“ – jednotka je pri cene („€ / ks“) */}
+                  {montaz ? fcislo(r.mnozstvo, 0, 2) : r.mnozstvoText} <span aria-hidden="true">×</span>
                 </span>
               )}
-              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} />
+              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} vRiadku={montaz} />
               {r.ako && (
                 <button
                   type="button"
@@ -286,8 +343,21 @@ export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vysky
  * Vlastný materiál v skupine („+ Vlastný materiál“ – vlastná dlaždica so `skupina`): prepínač, názov, „vlastný
  * materiál“, suma; počítadlo kusov alebo zadané množstvo, cena za jednotku a „odobrať“ (dlaždica zanikne – Vrátiť).
  */
-export function RiadokVlastnehoMaterialu({ v, vysledok }: { v: VlastnaDlazdica; vysledok: VysledokVyskytu | undefined }) {
-  const { z, konfig, zmen, upravy, akcia, suhrny } = useDynamicky()
+export function RiadokVlastnehoMaterialu({
+  v,
+  vysledok,
+  rozlozenie = 'material',
+  popis = 'vlastný materiál',
+  nerata = 'Neráta sa – dodá klient alebo netreba.',
+}: {
+  v: VlastnaDlazdica
+  vysledok: VysledokVyskytu | undefined
+  rozlozenie?: RozlozenieRiadku
+  /** tichý text pod názvom („vlastný materiál“, „vlastná položka“) */
+  popis?: string
+  nerata?: string
+}) {
+  const { z, konfig, zmen, upravy, akcia, suhrny, ulozitDoSpravy, kod, data } = useDynamicky()
   const id = useId()
   const stav = konfig.dlazdice[v.id]
   const zapnuta = stav?.zapnuta === true
@@ -295,32 +365,56 @@ export function RiadokVlastnehoMaterialu({ v, vysledok }: { v: VlastnaDlazdica; 
   const suma = vysledok ? (suhrny.vyskyty[vysledok.vyskyt]?.zaokruhlene ?? '0') : null
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`vm:${v.id}`, `${suma ?? ''}|${zapnuta}`)
   const cena = vysledok ? cenaPohladu(z, vysledok.cena, vysledok.mj) : null
+  const montaz = rozlozenie === 'montaz'
   const odobrat = upravy && (
     <button type="button" className={ODKAZ_POLA} onClick={() => zmen(odstranVlastnuPracu(konfig, v.id), { oznam: `Odobraté: ${v.nazov}` })} data-rz="odobrat-vlastny">
       odobrať{zapnuta ? '' : ' zo zoznamu'}
       <span className="sr-only"> – {v.nazov}</span>
     </button>
   )
+  // vlastná položka veci (Admin): „Uložiť do Správy“ – server z nej spraví riadok veci s čipom „Ešte sa hodí“
+  const ulozenie =
+    upravy && v.vyskyt !== undefined && ulozitDoSpravy
+      ? ulozitDoSpravy({
+          druh: 'dlazdica',
+          modul: kod,
+          verziaId: data.verziaId,
+          vlastnaDlazdica: v.id,
+          krok: v.krok,
+          nazov: v.nazov,
+          mj: v.mj,
+          zdroj: v.mnozstvo,
+          katalog: v.katalog,
+          predajMj: konfig.prepisyCien[v.id]?.predajMj ?? null,
+          nakupMj: konfig.prepisyCien[v.id]?.nakupMj ?? null,
+        })
+      : null
   return (
-    <div className={RIADOK} data-rz="riadok-materialu" data-vlastny={v.id} data-zapnuta={zapnuta || undefined}>
+    <div className={montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-vlastny={v.id} data-zapnuta={zapnuta || undefined}>
       <HlavaRiadku
         id={id}
         nazov={v.nazov}
-        popis="vlastný materiál"
+        popis={popis}
         zapnuta={zapnuta}
         suma={suma === null ? '' : eur(suma)}
         sumaRef={sumaRef}
         upravy={upravy}
         onPrepni={() => zmen(prepniDlazdicu(akcia, konfig, v.id).konfig)}
+        montaz={montaz}
       />
-      <div className={cx(DETAIL, !zapnuta && 'mt-0.5')}>
+      <div className={cx(montaz ? DETAIL_MONTAZE : DETAIL, !zapnuta && 'mt-0.5')}>
         {!zapnuta || !vysledok || !vyskyt || !cena ? (
           <p id={`${id}-v`} className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
-            Neráta sa – dodá klient alebo netreba. {odobrat}
+            {nerata} {odobrat}
           </p>
         ) : (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num">
-            {!upravy ? (
+            {v.mnozstvo === 'kusyVeci' ? (
+              // vlastná položka veci: × počet kusov výskytu (mení sa s „Kde a koľko“)
+              <span className="whitespace-nowrap" data-rz="mnozstvo-riadku">
+                {fcislo(vysledok.mnozstvo, 0, 2)} <span aria-hidden="true">×</span>
+              </span>
+            ) : !upravy ? (
               <span>
                 {textMnozstvaRiadku(vysledok.mnozstvo, vysledok.mj)} <span aria-hidden="true">×</span>
               </span>
@@ -345,8 +439,9 @@ export function RiadokVlastnehoMaterialu({ v, vysledok }: { v: VlastnaDlazdica; 
                 <span aria-hidden="true">×</span>
               </>
             )}
-            <CenaRiadku cena={cena} nazov={v.nazov} kluc={`cena:${vyskyt.id}`} vlastny={null} />
+            <CenaRiadku cena={cena} nazov={v.nazov} kluc={`cena:${vyskyt.id}`} vlastny={null} vRiadku={montaz} />
             {odobrat}
+            {ulozenie}
           </div>
         )}
       </div>

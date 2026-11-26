@@ -23,13 +23,14 @@ import {
   prepniDlazdicu,
   prepniVlastneMnozstvo,
 } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaHlavicky, cenaPohladu, doPolaMnozstva, hlavickaSkupiny, jednotkaPoctu, kusy, sucastiPohladu, textMnozstva, textZapnutej } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaHlavicky, cenaPohladu, doPolaMnozstva, hlavickaSkupiny, jednotkaPoctu, kusy, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textZapnutej, vetaBezMnozstva } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca } from './ParameterVolby'
 import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
 import { SkupinaMaterialu, StisenaSkupina, useSumaSkupiny } from './SkupinaMaterialu'
+import { DlazdicaVeci } from './DlazdicaVeci'
 import { SucastiVyskytu } from './SucastiVyskytu'
 import { Rozpis, VyskytDlazdice } from './VyskytDlazdice'
 
@@ -101,6 +102,8 @@ export const HLAVICKA = 'group grid min-h-[76px] w-full grid-cols-[44px_minmax(0
  */
 export function DlazdicaPrace({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaDlazdica | null }) {
   if (dl.mnozstvo.druh === 'zPrace') return <DlazdicaSkupiny dl={dl} />
+  // vec (kusy po miestnostiach) a dlaždica bez hlavného riadku (Rozvody) – riadky s prepínačom, „Kde a koľko“
+  if (vlastna === null && skladaSaZRiadkov(dl)) return <DlazdicaVeci dl={dl} />
   return <DlazdicaPraceZakladna dl={dl} vlastna={vlastna} />
 }
 
@@ -176,10 +179,16 @@ function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: Vlastna
 
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
+    let ok = false
     flushSync(() => {
-      if (!zmen(p.konfig)) return
+      ok = zmen(p.konfig)
+      if (!ok) return
       if (p.zapnuta && zlozita && p.vyskyt) otvor(p.vyskyt)
     })
+    // ručné množstvo bez predvolenej hodnoty (Doprava – 0 km): po pridaní focus do prázdneho poľa
+    if (ok && p.zapnuta && p.vyskyt && dl.mnozstvo.druh === 'rucne' && d(dl.mnozstvo.predvolene).isZero()) {
+      document.querySelector<HTMLInputElement>(`[data-k="mnozstvo:${CSS.escape(p.vyskyt)}"]`)?.focus()
+    }
   }
 
   return (
@@ -271,6 +280,8 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
     zmen(nastavKusy(konfig, dl.id, vyskyt.id, cislo(d(t).plus(smer))))
   }
   const prepis = konfig.prepisyCien[cena.kluc]
+  // ručné množstvo, ktoré ešte nikto nezadal a predvolené je 0 (Doprava): prázdne pole s vetou – riadok nevznikne
+  const bezMnozstva = zdroj === 'rucne' && vyskyt.vlastne === null && d(vysledok.mnozstvo).isZero()
   return (
     <>
       {zdroj === 'kusy' && (
@@ -324,7 +335,9 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
       {(zdroj === 'rucne' || (zdroj === 'odvodene' && vyskyt.vlastne !== null)) && (
         <div className="flex flex-wrap items-center gap-2">
           <PoleCisla
-            hodnota={doPolaMnozstva(vyskyt.vlastne ?? vysledok.mnozstvo)}
+            hodnota={bezMnozstva ? '' : doPolaMnozstva(vyskyt.vlastne ?? vysledok.mnozstvo)}
+            upozornenie={bezMnozstva}
+            placeholder={bezMnozstva ? 'doplňte' : undefined}
             onPotvrd={(t) => {
               const q = parseNum(t)
               if (q !== null && vRozsahu(q, 'mnozstvo')) zmen(nastavVlastneMnozstvo(konfig, dl.id, vyskyt.id, q))
@@ -340,6 +353,11 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
             <button type="button" className={ODKAZ_POLA} onClick={() => zmen(prepniVlastneMnozstvo(konfig, dl.id, vyskyt.id, vysledok.mnozstvo))}>
               ručne · vrátiť na výpočet
             </button>
+          )}
+          {bezMnozstva && (
+            <span className="text-[13px] font-semibold text-warn-ink" data-rz="veta-bez-mnozstva">
+              {vetaBezMnozstva(vysledok.mj)}
+            </span>
           )}
         </div>
       )}

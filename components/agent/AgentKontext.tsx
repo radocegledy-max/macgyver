@@ -14,13 +14,15 @@ import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
-import type { VetyVysledku } from '@/lib/agent/texty'
+import { vetyPoctu, vetyVeci, type VetyVysledku } from '@/lib/agent/texty'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
-import { zdrojeDefinicie, type DefiniciaKonfiguratora, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import { kodyVoVolbach, zdrojeDefinicie, type DefiniciaKonfiguratora, type KonfigModulu, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
+import type { KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
+import { pridajZPrikazu, type VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { TRASY } from '@/lib/moduly'
@@ -82,7 +84,17 @@ export type ObsluhaDlazdic = {
    */
   definicia: DefiniciaKonfiguratora
   definiciaId: string
+  /**
+   * pravidlo „pridaj <vec>“ s počtom a miestnosťou (kolo k14, „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“):
+   * zmena volieb ako klik – `zmena` dostane kontext akcií a uložené voľby modulu a vráti nové voľby a výskyt, ktorý
+   * obrazovka ukáže (krok, rozbalenie); jedna dávka, jedno Vrátiť. 'nic' = zmena nič nezmenila, 'chyba' = nepodarilo
+   * sa uložiť. Chýba (obrazovka ho neprihlásila) = vec sa zapne ako klik.
+   */
+  uprav?: (zmena: (k: KontextAkcie, konfig: KonfigModulu) => ZmenaPrikazu | null) => 'ulozene' | 'nic' | 'chyba'
 }
+
+/** Nové voľby z pravidla a výskyt, ktorý sa ukáže (krok a rozbalenie ako po kliku). */
+export type ZmenaPrikazu = { konfig: KonfigModulu; ukaz: { dlazdica: string; vyskyt: string } | null }
 
 /** Akcia čipu vo výsledku (kandidáti skriptu, viac zákaziek, príklady, nejasná práca). */
 export type AkciaVolby =
@@ -391,6 +403,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         miestnosti: s?.sablonyMiestnosti ?? [],
         ciele: cielePrechodov(rola, vZakazke ? { prvyKonfigurator: prvy } : null, detailZakazky),
         ...(dlazdiceObrazovky ? { dlazdice: dlazdiceObrazovky } : {}),
+        // veci: „pridaj umývadlo do kúpeľne“ – miestnosti otvorenej zákazky (kolo k14)
+        ...(dlazdiceObrazovky && r ? { miestnostiZakazky: [...r.rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => ({ kod: m.kod, nazov: m.nazov })) } : {}),
       }
     },
     [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky],
@@ -666,7 +680,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       }
       // iba nejasná časť („zárubňu“ = Oceľové zárubne aj Vchodové dvere so zárubňou) → výber čipmi, nič sa nehádá
       const nejasna = r.nejasne[0]
-      if (r.zapnut.length === 0 && r.uzZapnute.length === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
+      if (r.zapnut.length === 0 && r.uzZapnute.length === 0 && (r.kusy?.length ?? 0) === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
         setVysledok({
           druh: 'volby',
           ai: false,
@@ -678,13 +692,39 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         })
         return
       }
-      const v = r.zapnut.length > 0 ? o.zapni(r.zapnut) : { zapnute: [], ponechane: [] }
+      // veci a kusové dlaždice s počtom (kolo k14): kusy do miestností – jedna zmena volieb ako klik, jedno Vrátiť
+      const uprav = o.uprav
+      if (r.kusy && r.kusy.length > 0 && uprav) {
+        const drz: { v: VysledokPrikazuPrac | null } = { v: null }
+        const stav = uprav((k, konfig) => {
+          const x = pridajZPrikazu(k, konfig, { zapnut: r.zapnut, kusy: r.kusy ?? [] })
+          drz.v = x
+          return x.konfig === konfig ? null : { konfig: x.konfig, ukaz: x.ukaz }
+        })
+        const v = drz.v
+        if (stav === 'chyba' || v === null) {
+          setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Nepodarilo sa to pridať – načítajte stránku znova.'), vratit: null })
+          void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+          return
+        }
+        const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+        const vv = vetyVeci(v, r, o.dlazdice, miestnosti, o.definicia.texty.inde ?? 'Inde')
+        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vv, vratit: stav === 'ulozene' ? obchod.stav().historia.spat : null })
+        void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+        return
+      }
+      // obrazovka bez úpravy kusov: vec sa zapne ako klik (prvý kus na predvolené miesto)
+      const zapnut = uprav ? r.zapnut : [...r.zapnut, ...(r.kusy ?? []).flatMap((x) => (o.dlazdice.some((d) => d.id === x.id && !d.zapnuta) && !r.zapnut.includes(x.id) ? [x.id] : []))]
+      const v = zapnut.length > 0 ? o.zapni(zapnut) : { zapnute: [], ponechane: [] }
       if (v === null) {
         setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Prácu sa nepodarilo pridať – načítajte stránku znova.'), vratit: null })
         void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
         return
       }
-      const vv = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeDefinicie(o.definicia).length > 0 })
+      const vd = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeDefinicie(o.definicia).length > 0 })
+      // počet pri dlaždici, ktorá sa nepočíta na kusy („pridaj 2 maľby“), sa iba povie
+      const poctu = vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice)
+      const vv = poctu.length === 0 ? vd : v.zapnute.length + r.uzZapnute.length + r.nenajdene.length + r.nejasne.length === 0 ? { ...vd, hlavna: poctu[0] as string, dalsie: poctu.slice(1) } : { ...vd, dalsie: [...vd.dalsie, ...poctu] }
       setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.stav().historia.spat : null })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },
@@ -848,7 +888,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
             sablony.current = o?.ok ? o.sablona : []
           }
           const rozpocet = obchod.stav().rozpocet
-          const ops = pridanieMiestnosti(r.miestnosti, rozpocet.miestnosti, sablony.current)
+          // kód odobratej miestnosti, na ktorý ešte odkazujú voľby, nová miestnosť nedostane (§4.3)
+          const ops = pridanieMiestnosti(r.miestnosti, rozpocet.miestnosti, sablony.current, kodyVoVolbach(rozpocet))
           let davka: Operacia[]
           try {
             davka = operacieKonfiguratora(rozpocet, definicie, { miestnosti: ops }, () => crypto.randomUUID())

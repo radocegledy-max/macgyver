@@ -7,11 +7,11 @@ import { Pole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pol
 import { RiadokStavu } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { cx } from '@/components/ui/cx'
-import { pasmoPravidla } from '@/lib/kalkulacia/konfigurator'
+import { hodnotyVyskytu, pasmoPravidla, platiPodmienkaVyskytu, predvolenaHodnota } from '@/lib/kalkulacia/konfigurator'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { mjL, plural } from '@/lib/kalkulacia/format'
-import type { Dlazdica, Parameter, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Dlazdica, HodnotaParametra, Parameter, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
 import { jednotkaZakladu, textParametra, TYPY_PARAMETROV, TYPY_PARAMETROV_SKUPINY } from '@/lib/sprava/definicia/texty'
 import { bezPoli, nahradParameter, novaVolba, novyParameter, posunVZozname, pridajVolbu, volbaRezervy, zmenTypParametra, type TypParametra } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
@@ -222,8 +222,10 @@ function ParameterEditor({ p, dl, sekcia, zmen, onOdstranenaVolba }: { p: Parame
 }
 
 function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVolbami; dl: Dlazdica; sekcia: string; zmen: (p: Parameter) => void; onOdstranena: (text: string, vratit: () => void) => void }) {
-  const { data, definicia } = useEditor()
+  const { data, definicia, polozky } = useEditor()
   const variant = dl.mnozstvo.druh === 'zPrace' && p.typ === 'cena'
+  // vec bez hlavného riadku: cenu voľby nesie súčasť s cenou podľa voľby (teleso radiátora) – položka pri voľbe nie je
+  const cenuNesieSucast = p.typ === 'cena' && dl.bezHlavnehoRiadku === true
   const druhyVlastnej = variant ? VLASTNY_VARIANT : p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' ? DRUHY_VLASTNEJ[p.typ] : []
   const [nova, setNova] = useState('')
   const navrhy = zname(definicia, data.sablonaMiestnosti)
@@ -259,7 +261,8 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
                 }}
               />
             </div>
-            {p.typ === 'cena' && !variant && <VolbaCenyPolia v={v as VolbaCeny} pravidlo={p.pravidlo} onZmen={(x) => zmenVolbu(i, x)} nova={{ nazov: nazovPolozkyVolby(dl, definicia.texty, p.id, v.id), mj: dl.mj, sekcia }} />}
+            {p.typ === 'cena' && !variant && (!cenuNesieSucast || (v as VolbaCeny).katalog !== null) && <VolbaCenyPolia v={v as VolbaCeny} pravidlo={p.pravidlo} onZmen={(x) => zmenVolbu(i, x)} nova={{ nazov: nazovPolozkyVolby(dl, definicia.texty, p.id, v.id), mj: dl.mj, sekcia }} />}
+            {cenuNesieSucast && <p className="mt-1.5 text-[13px] font-medium text-ink-2" data-rz="cenu-nesie-sucast">{textCenyVolbyVeci(dl, p.id, v.id, polozky)}</p>}
             {variant && <VolbaVariantuPolia v={v as VolbaCeny} parameter={p.id} dl={dl} onZmen={(x) => zmenVolbu(i, x)} />}
             {p.typ === 'priplatok' && (
               <PoleCisla
@@ -325,8 +328,13 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
         </VyberPola>
         {p.typ === 'cena' && !variant && (
           <>
-            <Zaskrtni popis="Pri voľbách ukázať cenu" napoveda="Napríklad „Biela 3,60 €“ pri farbe." checked={p.ukazCenu} onZmen={(ukazCenu) => zmen({ ...p, ukazCenu })} />
-            <PravidloEditor pravidlo={p.pravidlo} onZmen={(pravidlo) => zmen({ ...p, pravidlo })} nova={{ nazov: dl.nazov, mj: dl.mj, sekcia }} />
+            <Zaskrtni
+              popis="Pri voľbách ukázať cenu"
+              napoveda={cenuNesieSucast ? 'Napríklad „Doskový typ 21 175,89 €“ – cena riadku, ktorý sa voľbou riadi.' : 'Napríklad „Biela 3,60 €“ pri farbe.'}
+              checked={p.ukazCenu}
+              onZmen={(ukazCenu) => zmen({ ...p, ukazCenu })}
+            />
+            {(!cenuNesieSucast || p.pravidlo !== null) && <PravidloEditor pravidlo={p.pravidlo} onZmen={(pravidlo) => zmen({ ...p, pravidlo })} nova={{ nazov: dl.nazov, mj: dl.mj, sekcia }} />}
           </>
         )}
         {p.typ !== 'info' && p.typ !== 'rezerva' && (
@@ -481,6 +489,28 @@ function RezervaEditor({ p, zmen }: { p: ParameterRezervy; zmen: (p: Parameter) 
       </VyberPola>
     </fieldset>
   )
+}
+
+/**
+ * Cena voľby veci bez hlavného riadku: položky cenníka pri tejto voľbe v súčastiach s cenou podľa voľby („Cenu
+ * určuje riadok Radiátor: Teleso vykurovacie doskové typ 21 600x1600“), inak veta, kde ju nastaviť.
+ */
+function textCenyVolbyVeci(dl: Dlazdica, parameter: string, volba: string, polozky: Record<string, { nazov: string }>): string {
+  const riadky = dl.sucasti.filter((s) => s.cena.druh === 'podlaParametra' && s.cena.parameter === parameter)
+  if (riadky.length === 0) return 'Voľba cenu nemá – riadok s cenou podľa tejto voľby nastavte v záložke Z čoho sa skladá (Cena › Podľa voľby parametra).'
+  // hodnoty výskytu s touto voľbou (ostatné parametre predvolené) – riadok, ktorý sa pri nej nepridá, sa tak povie
+  const parametre: Record<string, HodnotaParametra> = {}
+  for (const p of dl.parametre) {
+    const h = predvolenaHodnota(p)
+    if (h !== null) parametre[p.id] = h
+  }
+  const hodnoty = hodnotyVyskytu({ vlastneVolby: {} }, dl, { parametre: { ...parametre, [parameter]: volba } })
+  const casti = riadky.map((s) => {
+    if (s.podmienka && !platiPodmienkaVyskytu(s.podmienka, hodnoty)) return `${s.nazov}: pri tejto voľbe sa nepridá (Iba pri voľbe)`
+    const kat = s.cena.druh === 'podlaParametra' ? (s.cena.volby[volba] ?? s.cena.inak) : null
+    return `${s.nazov}: ${kat ? (polozky[kat]?.nazov ?? 'položka cenníka') : 'zatiaľ bez položky – v zákazke bude bez ceny'}`
+  })
+  return `Cenu určuje riadok ${casti.join(' · ')} (Z čoho sa skladá › Cena).`
 }
 
 /** Popis parametra materiálu k práci v zozname: „Variant materiálu · 2 varianty“, „0 % · 5 % · 10 % · 15 % · predvolene 10 %“. */

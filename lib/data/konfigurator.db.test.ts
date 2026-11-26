@@ -11,7 +11,7 @@ import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { odhadVolieb } from '@/lib/kalkulacia/konfigurator/odhad'
-import { konfigZRychlehoStartu } from '@/lib/kalkulacia/konfigurator/volby'
+import { konfigZRychlehoStartu, pridajZoStartu } from '@/lib/kalkulacia/konfigurator/volby'
 import type { DefiniciaKonfiguratora, KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import { katalogyDefinicie, overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
@@ -24,7 +24,8 @@ import { porovnajRozpocty } from './porovnanie'
 import { jsonbAkoText } from './jadro/audit'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, nacitajRevizie, POPIS_PRIKLADU_CENY, sablonaMiestnostiDb } from './jadro/definicie'
 import { naplnSpravu } from './jadro/naplnenie-spravy'
-import { doplnMjPoloziek, mjPoloziekDefinicie, prazdnyVysledokDefinicii, type Zaznam } from './jadro/definicie-seed'
+import { doplnMjPoloziek, mjPoloziekDefinicie, popisDefinicii, prazdnyVysledokDefinicii, type Zaznam } from './jadro/definicie-seed'
+import { NOVE_POLOZKY_03 } from './jadro/definicie/zdravotechnika'
 import { rozpocetZRiadkov } from './jadro/prevod'
 import { nacitajVerziu, riadkySKlucmi, type NacitanaVerzia } from './jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from './jadro/seed'
@@ -93,8 +94,8 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(v1.definicie.sablonyMiestnosti.nove).toBe(9)
     const aktivne = await aktivneDefinicieDb(db())
     definiciaId = aktivne['stavba-praca'] as string
-    // 01 a nad ňou 02 Stavba – materiál
-    expect(Object.keys(aktivne).sort()).toEqual(['stavba-material', 'stavba-praca'])
+    // 01, nad ňou 02 Stavba – materiál a 03 Zdravotechnika
+    expect(Object.keys(aktivne).sort()).toEqual(['stavba-material', 'stavba-praca', 'zdravotechnika'])
     const revizia = (await nacitajRevizie(db(), [definiciaId])).get(definiciaId)
     expect(revizia).toMatchObject({ modulKod: 'stavba-praca', revizia: 1 })
     definicia = revizia!.definicia
@@ -165,6 +166,84 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(MJ_BALENI_02).toHaveLength(7)
   })
 
+  it('definícia 03 Zdravotechnika: revízia 1, 3 nové položky s cenou „príklad“, MJ prípojky, značka wc šablóne WC, sekcie z cenníka', async () => {
+    const aktivne = await aktivneDefinicieDb(db())
+    const id03 = aktivne.zdravotechnika as string
+    const r03 = (await nacitajRevizie(db(), [id03])).get(id03)
+    expect(r03).toMatchObject({ modulKod: 'zdravotechnika', revizia: 1 })
+    const def03 = r03!.definicia
+    const zdroje = await nacitajDefinicie(db(), [aktivne['stavba-praca'] as string, aktivne['stavba-material'] as string])
+    expect(overDefiniciu(def03, { zdroje: { 'stavba-praca': zdroje[aktivne['stavba-praca'] as string]!, 'stavba-material': zdroje[aktivne['stavba-material'] as string]! } }).ok).toBe(true)
+    expect(def03.prepisPodlaPolozky).toBe(true)
+    expect(def03.kroky.map((k) => [k.id, k.dlazdice.map((x) => x.id), k.sekcia])).toEqual([
+      ['rozvody', ['rozvody', 'merace'], 'Izolácie tepelné, zdravotechnika - vnútorná kanalizácia, zdravotechnika - vnútorný vodovod'],
+      ['kupelna', ['wc', 'umyvadlo', 'sprcha', 'vana', 'pracka'], 'Zdravotechnika - zariaďovacie predmety'],
+      ['kuchyna', ['drez', 'umyvacka'], 'Zdravotechnika - zariaďovacie predmety'],
+      ['kurenie', ['radiator', 'rebrik'], 'Ústredné kúrenie - vykurovacie telesá'],
+      ['zaver', ['pomocny', 'doprava'], 'Ústredné kúrenie - vykurovacie telesá'],
+    ])
+    // odporúčanie z 01 (stierkovanie a maľba sú v aktívnej 01) ostalo
+    expect(def03.kroky[3]!.odporucania[0]!.zKonfiguratora).toEqual({ modul: 'stavba-praca', podmienka: { vsetky: [{ dlazdica: 'stierkovanie' }, { dlazdica: 'malba' }] } })
+    const radiator = def03.kroky[3]!.dlazdice[0]!
+    expect(radiator.sucasti.map((x) => [x.id, x.sekcia])).toEqual([
+      ['dem', 'Ústredné kúrenie - vykurovacie telesá'],
+      ['mont', 'Ústredné kúrenie - vykurovacie telesá'],
+      ['teleso', 'Ústredné kúrenie - vykurovacie telesá'],
+      ['tvMont', 'Ústredné kúrenie - armatúry'],
+      ['tv', 'Ústredné kúrenie - armatúry'],
+      ['spiat', 'Ústredné kúrenie - armatúry'],
+      ['hlavMont', 'Ústredné kúrenie - armatúry'],
+      ['hlav', 'Ústredné kúrenie - armatúry'],
+      ['pripojka', 'Ústredné kúrenie - vykurovacie telesá'],
+    ])
+    // všetky odkazy na cenník sa našli (aj „Ventil termostatický … 1/2”“ s typografickou úvodzovkou)
+    expect(katalogyDefinicie(def03)).toHaveLength(30)
+    const polozky03 = await db()
+      .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, sekcia: katalogPolozka.sekcia })
+      .from(katalogPolozka)
+      .where(eq(katalogPolozka.modulKod, 'zdravotechnika'))
+    expect(polozky03).toHaveLength(27 + 3)
+    for (const n of NOVE_POLOZKY_03) expect(polozky03.find((p) => p.nazov === n.nazov)).toMatchObject({ mj: 'ks', sekcia: n.sekcia })
+    expect(polozky03.find((p) => p.nazov === 'Prerobenie prípojky k radiátoru')?.mj).toBe('ks')
+    const ceny03 = await db()
+      .select({ nazov: katalogPolozka.nazov, nakup: katalogCena.nakupMj, popis: katalogCena.zdrojPopis })
+      .from(katalogCena)
+      .innerJoin(katalogPolozka, eq(katalogPolozka.id, katalogCena.katalogPolozkaId))
+      .where(eq(katalogPolozka.modulKod, 'zdravotechnika'))
+    // ceny firmy (27) bez zmeny, príklad iba 3 novým: nákup na 4 desatinné miesta → predaj presne 145,00 · 95,00 · 38,50 €
+    expect(ceny03).toHaveLength(30)
+    expect(ceny03.filter((c) => c.popis === POPIS_PRIKLADU_CENY).map((c) => [c.nazov, c.nakup]).sort()).toEqual([
+      ['Montáž batérie vaňovej', '35.0000'],
+      ['Montáž vane', '86.3636'],
+      ['Rozvod vody a odpadu k jednému pripojeniu', '131.8182'],
+    ])
+    expect(ceny03.find((c) => c.nazov === 'Teleso vykurovacie doskové typ 21 600x1600')).toMatchObject({ nakup: '159.9000', popis: expect.not.stringContaining('Príklad') })
+    const [wc] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'WC'))
+    expect(wc?.znacky).toEqual(['mokra', 'izba', 'wc'])
+    // vzor: modul 03 bez volieb, súčty sa nemenia (prvý test)
+    const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
+    expect(vzor.rozpocet.moduly.find((m) => m.kod === 'zdravotechnika')?.konfig).toBeNull()
+  })
+
+  it('generátor 03 nad definíciou a cenníkom z DB: Kompletná zdravotechnika 3 008,17 € / 28 položiek nad miestnosťami vzoru', async () => {
+    const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
+    const id03 = (await aktivneDefinicieDb(db(), ['zdravotechnika'])).zdravotechnika as string
+    const def03 = (await nacitajDefinicie(db(), [id03]))[id03]!
+    const { ceny } = await cenyKatalogovDb(db(), katalogyDefinicie(def03))
+    const prazdne03 = { definiciaId: id03, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny }
+    const k03 = pridajZoStartu(def03, def03.rychleStarty[0]!, prazdne03, vzor.rozpocet.miestnosti, vzor.rozpocet.vypocetMiestnosti, () => crypto.randomUUID()).konfig
+    const prirazka = vzor.rozpocet.moduly.find((m) => m.kod === 'zdravotechnika')!.prirazka
+    expect(prirazka).toBe('0.1')
+    const o = odhadVolieb({ definicia: def03, konfig: k03, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje: {}, prirazka })
+    expect(o.generovanie.chyby).toEqual([])
+    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene]).toEqual([28, 0, '3008.17'])
+    // príklady: Rozvod k pripojeniu 145,00 €, vaňa 95,00 + 38,50 €
+    const rozvody = { ...k03, dlazdice: { rozvody: { zapnuta: true, vyskyty: [{ ...k03.dlazdice.rozvody!.vyskyty[0]!, parametre: { ako: 'pripojenia' } }] }, wc: k03.dlazdice.wc!, vana: { zapnuta: true, vyskyty: [{ ...k03.dlazdice.wc!.vyskyty[0]!, id: 'vana1' }] } } }
+    const o2 = odhadVolieb({ definicia: def03, konfig: rozvody, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje: {}, prirazka })
+    expect([o2.dlazdice.rozvody?.zaokruhlene, o2.dlazdice.vana?.zaokruhlene]).toEqual(['290.00', '133.50'])
+    expect(Object.values(ceny).filter((c) => c.priklad)).toHaveLength(3)
+  })
+
   it('položky cenníka 02 bez mernej jednotky dostanú MJ riadku materiálu; vyplnená MJ firmy sa neprepíše', async () => {
     const aktivne = await aktivneDefinicieDb(db(), ['stavba-material'])
     const def02 = (await nacitajRevizie(db(), [aktivne['stavba-material'] as string])).get(aktivne['stavba-material'] as string)!.definicia
@@ -187,7 +266,12 @@ describe('seed definície 01 (naplnSpravu)', () => {
     const vsetky = await db().select({ id: katalogPolozka.id, mj: katalogPolozka.mj }).from(katalogPolozka).where(eq(katalogPolozka.modulKod, 'stavba-material'))
     expect(vsetky.filter((p) => pouzite.has(p.id)).every((p) => p.mj !== '')).toBe(true)
     expect(vsetky.filter((p) => !pouzite.has(p.id) && p.mj === '').length).toBeGreaterThan(0)
-    const [auditMj] = (await db().execute<{ n: number }>(sql`select count(*)::int n from audit_log where entita = 'katalog_polozka' and pole = 'mj' and zdroj = 'system'`)).rows
+    // doplnené MJ položiek cenníka 02 (MJ položky 03 doplnil seed 03 – overuje ho test 03)
+    const [auditMj] = (
+      await db().execute<{ n: number }>(
+        sql`select count(*)::int n from audit_log a join katalog_polozka k on k.id::text = a.entita_id where a.entita = 'katalog_polozka' and a.pole = 'mj' and a.zdroj = 'system' and k.modul_kod = 'stavba-material'`,
+      )
+    ).rows
     expect(auditMj?.n).toBe(38)
 
     // vyplnená MJ firmy (cena za liter) ostane, prázdna sa doplní; druhé volanie nič nezmení
@@ -225,6 +309,59 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(v2.definicie).toEqual(prazdnyVysledokDefinicii())
     expect(v2.merneJednotky).toBe(0)
     expect(await pocty()).toEqual(pred)
+  })
+
+  it('03 sa naplní iba bez revízie: nové položky a ceny sa nezaložia znova, MJ ani značky firmy sa neprepíšu, šablóne WC sa iba pridá wc', async () => {
+    const id03 = (await aktivneDefinicieDb(db(), ['zdravotechnika'])).zdravotechnika as string
+    const pocetCien = async () => (await db().execute<{ n: number }>(sql`select count(*)::int n from katalog_cena`)).rows[0]?.n
+    const pred = await pocetCien()
+    // Admin by 03 vymazal (iba v teste), zmenil MJ položky a značky šablóny WC
+    await db().update(nastavenieModulu).set({ definiciaId: null }).where(eq(nastavenieModulu.modulKod, 'zdravotechnika'))
+    await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id03))
+    await db().update(katalogPolozka).set({ mj: 'kpl' }).where(and(eq(katalogPolozka.modulKod, 'zdravotechnika'), eq(katalogPolozka.nazov, 'Prerobenie prípojky k radiátoru')))
+    await db().update(sablonaMiestnosti).set({ znacky: ['mokra', 'moja'] }).where(eq(sablonaMiestnosti.nazov, 'WC'))
+    try {
+      const v = await naplnSpravu(db())
+      expect(v.definicie.zdravotechnika).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaWc: true, vynechaneOdporucania: [] })
+      expect(popisDefinicii(v.definicie)).toEqual([
+        'definícia konfigurátora 03 Zdravotechnika: revízia 1 (nové položky cenníka: 0, ceny „príklad“ položkám bez ceny: 0, doplnené merné jednotky položkám cenníka: 0, šablóna miestnosti „WC“ dostala značku wc)',
+      ])
+      expect(await pocetCien()).toBe(pred)
+      const [p] = await db().select({ mj: katalogPolozka.mj }).from(katalogPolozka).where(and(eq(katalogPolozka.modulKod, 'zdravotechnika'), eq(katalogPolozka.nazov, 'Prerobenie prípojky k radiátoru')))
+      expect(p?.mj).toBe('kpl')
+      const [wc] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'WC'))
+      expect(wc?.znacky).toEqual(['mokra', 'moja', 'wc'])
+      // ďalšie naplnenie 03 už nerobí nič (revízia je)
+      expect((await naplnSpravu(db())).definicie.zdravotechnika.definicia).toBe(false)
+    } finally {
+      await db().update(katalogPolozka).set({ mj: 'ks' }).where(and(eq(katalogPolozka.modulKod, 'zdravotechnika'), eq(katalogPolozka.nazov, 'Prerobenie prípojky k radiátoru')))
+      await db().update(sablonaMiestnosti).set({ znacky: ['mokra', 'izba', 'wc'] }).where(eq(sablonaMiestnosti.nazov, 'WC'))
+    }
+  })
+
+  it('03 bez stierkovania v aktívnej 01: odporúčanie z iného konfigurátora sa vynechá s hlásením, definícia sa uloží', async () => {
+    const aktivne = await aktivneDefinicieDb(db())
+    const id03 = aktivne.zdravotechnika as string
+    const id01 = aktivne['stavba-praca'] as string
+    await db().update(nastavenieModulu).set({ definiciaId: null }).where(sql`${nastavenieModulu.modulKod} in ('zdravotechnika', 'stavba-praca')`)
+    await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id03))
+    try {
+      const v = await naplnSpravu(db())
+      expect(v.definicie.zdravotechnika).toMatchObject({ definicia: true, vynechaneOdporucania: ['V Stavbe – práca sa stierkuje a maľuje – radiátory sa pri tom zvyčajne zložia a vrátia späť.'] })
+      expect(popisDefinicii(v.definicie)).toContain(
+        'POZOR: odporúčanie „V Stavbe – práca sa stierkuje a maľuje – radiátory sa pri tom zvyčajne zložia a vrátia späť.“ sa v konfigurátore 03 vynechalo – v konfigurátore, na ktorý odkazuje, jeho podmienka nesedí',
+      )
+      const nove = (await aktivneDefinicieDb(db(), ['zdravotechnika'])).zdravotechnika as string
+      const d = (await nacitajDefinicie(db(), [nove]))[nove]!
+      expect(d.kroky[3]!.odporucania).toEqual([])
+      expect(d.kroky[4]!.odporucania).toHaveLength(1)
+      // pôvodná 03 späť (ostatné testy rátajú s odporúčaním)
+      await db().update(nastavenieModulu).set({ definiciaId: null }).where(eq(nastavenieModulu.modulKod, 'zdravotechnika'))
+      await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, nove))
+    } finally {
+      await db().update(nastavenieModulu).set({ definiciaId: id01 }).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+    }
+    expect((await naplnSpravu(db())).definicie.zdravotechnika).toMatchObject({ definicia: true, vynechaneOdporucania: [] })
   })
 
   it('generátor nad definíciou a cenníkom z DB dá kontrolné sumy (Kompletná rekonštrukcia)', async () => {
@@ -419,7 +556,7 @@ describe('revízia definície a nová zákazka', () => {
       const s = (await nacitajVerziu(db(), z.verziaId)) as NacitanaVerzia
       expect(s.rozpocet.miestnosti).toEqual([
         { kod: 'm1', nazov: 'Kúpeľňa', poradie: 1, dlzka: '2.4', sirka: '1.8', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'kupelna', 'izba'] },
-        { kod: 'm2', nazov: 'WC', poradie: 2, dlzka: '1.5', sirka: '0.9', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'izba'] },
+        { kod: 'm2', nazov: 'WC', poradie: 2, dlzka: '1.5', sirka: '0.9', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'izba', 'wc'] },
       ])
       expect(s.rozpocet.vypocetMiestnosti).toEqual({ plochaDveri: '1.5', plochaOkna: '1.8', sirkaDveri: '0.9', vyskaDveri: '2', vyskaMiestnosti: '2.5' })
       expect(s.rozpocet.moduly.every((m) => m.konfig === null && m.polozky.length === 0)).toBe(true)

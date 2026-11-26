@@ -4,7 +4,7 @@
 // zákazku, Správu zo vzoru a používateľa „AI evaluácie“, spustí sprievodcu pre 5 prípadov, príkazy poradcu (aj mimo
 // Stavby), agenta, práce z voľného textu v dynamickom konfigurátore (kolo k11) a návrh cien s AI a vypíše kontroly
 // a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka a návratový kód 0 / 1.
-// Suchý beh bez API: ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json … ai:evaluacie prace-skladanie prace-vymery prace-nic
+// Suchý beh bez API: ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json … ai:evaluacie prace-skladanie prace-vymery prace-nic prace-veci
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -163,7 +163,8 @@ try {
     if (vyber.length && !vyber.includes(p.kod)) continue
     const z = await db.transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'AI evaluácia – práce' }, POUZIVATEL))
     const pred = (await nacitajVerziu(db, z.verziaId))!
-    const priprava: Operacia[] = pred.rozpocet.moduly.some((m) => m.kod === 'stavba-praca' && !m.zapnuty) ? [{ typ: 'modul.uprav', modul: 'stavba-praca', zmeny: { zapnuty: true } }] : []
+    const modul = p.modul ?? 'stavba-praca'
+    const priprava: Operacia[] = pred.rozpocet.moduly.some((m) => m.kod === modul && !m.zapnuty) ? [{ typ: 'modul.uprav', modul, zmeny: { zapnuty: true } }] : []
     // miestnosti prípadu namiesto tých, ktoré nová zákazka dostala zo šablóny (kódy za doterajšími – voľby ich nemajú)
     for (const m of pred.rozpocet.miestnosti) priprava.push({ typ: 'miestnost.odstran', kod: m.kod })
     const prvy = pred.rozpocet.miestnosti.length + 1
@@ -177,11 +178,11 @@ try {
     const aktivne = await aktivneDefinicieDb(db)
     const definicie = await nacitajDefinicie(db, [...new Set([...s.rozpocet.moduly.flatMap((m) => (m.konfig ? [m.konfig.definiciaId] : [])), ...Object.values(aktivne)])])
     const kody = s.rozpocet.moduly.filter((m) => m.zapnuty).map((m) => m.kod)
-    const podklady = await podkladyPracDb(db, { rozpocet: s.rozpocet, definicie, aktivneDefinicie: aktivne }, p.obrazovka === 'skladanie' ? ['stavba-praca'] : kody)
+    const podklady = await podkladyPracDb(db, { rozpocet: s.rozpocet, definicie, aktivneDefinicie: aktivne }, p.obrazovka === 'skladanie' ? [modul] : kody)
     const kodyPracModelu = kodyPrac(Object.values(podklady.dynamicke))
     const kk = { ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s.rozpocet }
     const od = new Date()
-    const v = p.obrazovka === 'skladanie' ? await vykonajPrikaz(kk, 'stavba-praca', p.prikaz, podklady) : await vykonajPrikazAgenta(kk, p.obrazovka, p.prikaz, podklady)
+    const v = p.obrazovka === 'skladanie' ? await vykonajPrikaz(kk, modul, p.prikaz, podklady) : await vykonajPrikazAgenta(kk, p.obrazovka, p.prikaz, podklady)
     vypis(p.nazov, vyhodnotPrace(p, v, s.rozpocet, kodyPracModelu), await spotrebaOd(od), Date.now() - od.getTime())
     if (v.stav === 'navrh') {
       for (const t of praceNavrhu(s.rozpocet, definicie, v.navrh.operacie).prace) console.log(`   práca: ${t.replaceAll('\u00a0', ' ')}`)

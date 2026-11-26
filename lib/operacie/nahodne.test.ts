@@ -62,6 +62,8 @@ function nahodnyKonfig(g: Gen): KonfigModulu {
     kusy: g.dalsie() < 0.3 ? '2' : null,
     rozmer: g.dalsie() < 0.3 ? { dlzka: '3.0', vyska: '2.60' } : null,
     sucasti: g.dalsie() < 0.5 ? { spar: { zapnuta: false }, sokel: { mnozstvo: '4.50' } } : {},
+    // kusy po miestnostiach (veci 03) – nekanonické počty a kód zaniknutej miestnosti
+    ...(g.dalsie() < 0.3 ? { rozmiestnenie: { miestnosti: { m9: '02', m1: '1' }, inde: '0' } } : {}),
   })
   return {
     definiciaId: '11111111-1111-4111-8111-111111111111',

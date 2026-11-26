@@ -5,7 +5,23 @@
  * platnosť celku overí `overDefiniciu`, číslo výsledku jadro (`vypocetSpotreby`).
  */
 import type { Cislo } from '@/lib/kalkulacia'
-import type { Dlazdica, Id, NasobokSpotreby, ParameterCeny, ParameterSVolbami, PravidloSpotreby, Sucast, ZakladSpotreby } from '@/lib/kalkulacia/konfigurator/typy'
+import type {
+  DefiniciaKonfiguratora,
+  Dlazdica,
+  Id,
+  MiestoKusu,
+  NasobokSpotreby,
+  Odporucanie,
+  ParameterCeny,
+  ParameterSVolbami,
+  PodmienkaStavu,
+  PravidloSpotreby,
+  PravidloSucasti,
+  Sucast,
+  VyberMiestnosti,
+  VyskytStartu,
+  ZakladSpotreby,
+} from '@/lib/kalkulacia/konfigurator/typy'
 import { ZAKLADY_SPOTREBY } from './texty'
 import { bezPoli } from './upravy'
 
@@ -162,4 +178,124 @@ export function prepniHmotu(s: Sucast, hmota: boolean): Sucast {
 export function pravidloRiadku(druh: 'spotreba' | 'pevne' | 'hlavne', s: Sucast, spotreba: PravidloSpotreby): Sucast {
   if (druh === 'spotreba') return { ...s, mnozstvo: spotreba, mj: spotreba.balenie === null ? spotreba.jednotka : (s.mj ?? 'bal') }
   return { ...s, mnozstvo: druh === 'pevne' ? { druh, mnozstvo: '1' } : { druh } }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Veci (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6): „Kam ide prvý kus“, počet na kus, počet kusov dlaždíc so značkou,
+// „Kde“ výskytu rýchleho štartu a odporúčania, odporúčanie z iného konfigurátora
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Druh kritéria miesta prvého kusu (výber vo formulári). */
+export type DruhMiesta = 'znacka' | 'okno' | 'kazda'
+
+export function druhMiesta(k: MiestoKusu): DruhMiesta {
+  return 'znacka' in k ? 'znacka' : 'okno' in k ? 'okno' : 'kazda'
+}
+
+/** Kritérium daného druhu (značka zostane z predošlého kritéria, inak prvá známa, inak „kupelna“). */
+export function miestoDruhu(druh: DruhMiesta, predosle: MiestoKusu | null, navrhy: readonly string[]): MiestoKusu {
+  if (druh === 'okno') return { okno: true }
+  if (druh === 'kazda') return { kazda: true }
+  return { znacka: predosle && 'znacka' in predosle ? predosle.znacka : (navrhy[0] ?? 'kupelna') }
+}
+
+const klucMiesta = (k: MiestoKusu) => ('znacka' in k ? `z:${k.znacka}` : druhMiesta(k))
+
+/**
+ * Ďalšie kritérium „Kam ide prvý kus“: značka, ktorú zoznam ešte nemá (z návrhov), inak miestnosť s oknom, inak
+ * ktorákoľvek miestnosť; všetko už je = null (tlačidlo sa neponúkne).
+ */
+export function dalsieMiesto(predvolene: readonly MiestoKusu[], navrhy: readonly string[]): MiestoKusu | null {
+  const ma = new Set(predvolene.map(klucMiesta))
+  const znacka = navrhy.find((z) => !ma.has(`z:${z}`))
+  if (znacka !== undefined) return { znacka }
+  if (!ma.has('okno')) return { okno: true }
+  if (!ma.has('kazda')) return { kazda: true }
+  return null
+}
+
+/** Kritériá, ktoré sú v zozname viackrát (overenie ich odmietne – formulár ich označí). */
+export function duplicitneMiesta(predvolene: readonly MiestoKusu[]): Set<number> {
+  const videne = new Map<string, number>()
+  const out = new Set<number>()
+  predvolene.forEach((k, i) => {
+    const kl = klucMiesta(k)
+    if (videne.has(kl)) out.add(i)
+    else videne.set(kl, i)
+  })
+  return out
+}
+
+/** Počet na kus pravidla „Rovnaké ako množstvo“ (1 = pole sa nezapíše – výstup ostáva bez `krat`). */
+export function nastavKrat(p: Extract<PravidloSucasti, { druh: 'hlavne' }>, krat: Cislo): Extract<PravidloSucasti, { druh: 'hlavne' }> {
+  return krat === '1' ? { druh: 'hlavne' } : { druh: 'hlavne', krat }
+}
+
+/** Nové pravidlo „Počet kusov dlaždíc so značkou“: značka inej dlaždice (prvá známa), tvary „kus / kusy / kusov“. */
+export function novePravidloKusov(def: DefiniciaKonfiguratora, dl: Pick<Dlazdica, 'id' | 'znacky'>): Extract<PravidloSucasti, { druh: 'kusyDlazdic' }> {
+  const vlastne = new Set(dl.znacky ?? [])
+  const ine = new Map<string, number>()
+  for (const k of def.kroky)
+    for (const x of [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]) {
+      if (x.id === dl.id) continue
+      for (const z of x.znacky ?? []) if (!vlastne.has(z)) ine.set(z, (ine.get(z) ?? 0) + 1)
+    }
+  const znacka = [...ine.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? 'pripojenie'
+  return { druh: 'kusyDlazdic', znacka, tvary: ['kus', 'kusy', 'kusov'] }
+}
+
+/** „Kde“ výskytu veci v rýchlom štarte alebo odporúčaní: ako pri dlaždici, podľa návrhu, vybrané miestnosti. */
+export type KdeStartu = 'predvolene' | 'navrh' | 'vybrane'
+
+export function kdeStartu(vs: Pick<VyskytStartu, 'miestnosti' | 'mnozstvo'>): KdeStartu {
+  if (vs.miestnosti !== null) return 'vybrane'
+  return vs.mnozstvo?.druh === 'navrh' ? 'navrh' : 'predvolene'
+}
+
+/** Počet kusov výskytu (v predvolenom mieste alebo v každej vybranej miestnosti); bez čísla 1. */
+export function kusyStartu(vs: Pick<VyskytStartu, 'mnozstvo'>): Cislo {
+  return vs.mnozstvo?.druh === 'pevne' ? vs.mnozstvo.hodnota : '1'
+}
+
+/**
+ * Zmena „Kde“: ako pri dlaždici (počet kusov ostane), podľa návrhu (bez počtu – rozdelí návrh), vybrané miestnosti
+ * (predvolene miestnosti s prvou známou značkou, počet kusov v každej ostane).
+ */
+export function zmenKdeStartu(vs: VyskytStartu, kde: KdeStartu, navrhy: readonly string[]): VyskytStartu {
+  const kusy = kusyStartu(vs)
+  const mnozstvo = kusy === '1' ? null : { druh: 'pevne' as const, hodnota: kusy }
+  if (kde === 'navrh') return { ...vs, miestnosti: null, mnozstvo: { druh: 'navrh' } }
+  if (kde === 'predvolene') return { ...vs, miestnosti: null, mnozstvo }
+  const miestnosti: VyberMiestnosti = vs.miestnosti ?? { druh: 'soZnackou', znacky: [navrhy[0] ?? 'kupelna'] }
+  return { ...vs, miestnosti, mnozstvo }
+}
+
+/** Počet kusov výskytu (1 = bez čísla – predvolené). */
+export function nastavKusyStartu(vs: VyskytStartu, kusy: Cislo): VyskytStartu {
+  if (vs.mnozstvo?.druh === 'navrh') return vs
+  return { ...vs, mnozstvo: kusy === '1' ? null : { druh: 'pevne', hodnota: kusy } }
+}
+
+/** Odporúčanie „Iba keď v inom konfigurátore“ – zapnúť (prvý iný konfigurátor, jeho prvá dlaždica) alebo vypnúť. */
+export function nastavZKonfiguratora(o: Odporucanie, ina: { kod: string; definicia: DefiniciaKonfiguratora } | null): Odporucanie {
+  if (!ina) return bezPoli(o, 'zKonfiguratora')
+  const prva = ina.definicia.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])])[0]
+  const podmienka: PodmienkaStavu = prva ? { dlazdica: prva.id } : { krok: ina.definicia.kroky[0]?.id ?? 'krok' }
+  return { ...o, zKonfiguratora: { modul: ina.kod, podmienka } }
+}
+
+/** Odporúčanie „Čo pridá“: iba zapne dlaždicu (bez výskytu), alebo výskyt s voľbami a miestom (dlaždica = odporúčaná). */
+export function nastavVyskytOdporucania(o: Odporucanie, sVyskytom: boolean): Odporucanie {
+  if (!sVyskytom) return bezPoli(o, 'vyskyt')
+  return { ...o, vyskyt: o.vyskyt?.dlazdica === o.dlazdica ? o.vyskyt : { dlazdica: o.dlazdica, miestnosti: null, parametre: {}, mnozstvo: null } }
+}
+
+/** Odporúčaná dlaždica sa zmenila – výskyt (ak je) ide za ňou s predvolenými voľbami. */
+export function zmenDlazdicuOdporucania(o: Odporucanie, dlazdica: Id): Odporucanie {
+  return { ...o, dlazdica, ...(o.vyskyt ? { vyskyt: { dlazdica, miestnosti: null, parametre: {}, mnozstvo: null } } : {}) }
+}
+
+/** Text tlačidla odporúčania (prázdne = „Pridať“ – pole sa nezapíše). */
+export function nastavTlacidlo(o: Odporucanie, text: string): Odporucanie {
+  return text.trim() === '' ? bezPoli(o, 'tlacidlo') : { ...o, tlacidlo: text.slice(0, 40) }
 }

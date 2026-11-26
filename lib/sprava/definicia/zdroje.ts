@@ -34,3 +34,11 @@ export function pracaSkupiny(zdroje: readonly ZdrojDefinicieSpravy[], z: Pick<Zd
 export function definicieZdrojov(zdroje: readonly ZdrojDefinicieSpravy[]): Record<string, DefiniciaKonfiguratora> {
   return Object.fromEntries(zdroje.map((z) => [z.kod, z.definicia]))
 }
+
+/**
+ * Práce zdroja, z ktorých sa smie počítať materiál (výber „Práca“ a nová skupina): dlaždice s hlavným riadkom – vec
+ * bez hlavného riadku (WC, radiátor z 03 Zdravotechnika) množstvo práce nemá, ponúka sa až uložená skupina k nej.
+ */
+export function pracePreMaterial(def: DefiniciaKonfiguratora): ReturnType<typeof vsetkyDlazdice> {
+  return vsetkyDlazdice(def).filter((m) => m.dlazdica.bezHlavnehoRiadku !== true)
+}

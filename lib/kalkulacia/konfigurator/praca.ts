@@ -59,17 +59,33 @@ export function zdrojeDefinicie(def: DefiniciaKonfiguratora): string[] {
 }
 
 /**
+ * Kódy konfigurátorov, na ktorých stav sa odvolávajú odporúčania definície (`Odporucanie.zKonfiguratora`, §4.5) –
+ * v poradí, bez duplicít. Iba na čítanie (pohľad): riadky definície od nich nezávisia.
+ */
+export function modulyOdporucani(def: DefiniciaKonfiguratora): string[] {
+  const out: string[] = []
+  for (const k of def.kroky) {
+    for (const o of k.odporucania) if (o.zKonfiguratora && !out.includes(o.zKonfiguratora.modul)) out.push(o.zKonfiguratora.modul)
+  }
+  return out
+}
+
+/**
  * Stav zdrojov zo zákazky pre generovanie závislej definície: `zapnuty`, voľby a ich pripnutá revízia. Zdroj, ktorý
  * v zákazke nie je alebo nemá voľby, má práce prázdne. Zdroj s voľbami, ktorého revízia nie je v `definicie`, sa
  * **vynechá** – generátor ohlási `chybaZdroj`, zosúladenie zlyhá a riadky sa nezmažú pre chýbajúci vstup.
+ *
+ * `kody` = stav týchto modulov namiesto zdrojov definície (odporúčania z iného konfigurátora – `modulyOdporucani`,
+ * `ZakladPohladu.ine`); vynechané = zdroje definície (`zdrojeDefinicie`).
  */
 export function zdrojeGenerovania(
   r: Pick<Rozpocet, 'moduly'>,
   definicie: Readonly<Record<Uuid, DefiniciaKonfiguratora>>,
   def: DefiniciaKonfiguratora,
+  kody: readonly string[] = zdrojeDefinicie(def),
 ): Record<string, ZdrojPrac> {
   const out: Record<string, ZdrojPrac> = {}
-  for (const kod of zdrojeDefinicie(def)) {
+  for (const kod of kody) {
     const m = r.moduly.find((x) => x.kod === kod)
     if (!m?.konfig) {
       out[kod] = { zapnuty: m?.zapnuty ?? false, definicia: null, konfig: null }

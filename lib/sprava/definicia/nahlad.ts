@@ -6,7 +6,18 @@
 import type { Cislo, Miestnost, Suma, VypocetMiestnosti } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, mjL, plural } from '@/lib/kalkulacia/format'
-import { hodnotyVyskytu, konfigZRychlehoStartu, odhadVolieb, percentoRezervy, predvolenaHodnota, VYCHODZI_VYPOCET_MIESTNOSTI, vypocetSpotreby } from '@/lib/kalkulacia/konfigurator'
+import {
+  dlazdiceModulu,
+  hodnotyVyskytu,
+  kdeVyskytu,
+  konfigZRychlehoStartu,
+  kusyVyskytu,
+  odhadVolieb,
+  percentoRezervy,
+  predvolenaHodnota,
+  VYCHODZI_VYPOCET_MIESTNOSTI,
+  vypocetSpotreby,
+} from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -23,8 +34,11 @@ import type {
   VelicinyMiestnosti,
   VolbaCeny,
   VyskytPrace,
+  VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus } from '@/lib/konfigurator/dynamicky/pohlad'
+import { nazovZdroja } from './texty'
 import { miestoDlazdice } from './upravy'
 
 const ID_VYSKYTU = 'nahlad'
@@ -55,6 +69,17 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
     kroky: [{ id: 'k', nazov: 'Náhľad', otazka: 'Náhľad', sekcia: 'Náhľad', dlazdice: [dl], detaily: null, odporucania: [], vlastnaPraca: false }],
     rychleStarty: [],
   }
+  // dlaždica bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka; vec ukáže to isté ako vypnutá vec
+  // v zákazke („od 141,57 € za kus“ – `cenaZaKus` cez kombinácie volieb) a počet riadkov, Rozvody „Áno / nie · 2 riadky“;
+  // štítok „príklad“, keď má niektorá súčasť cenu príklad
+  if (dl.bezHlavnehoRiadku) {
+    const priklad = dl.sucasti.some((x) => x.cena.druh === 'katalog' && k.ceny[x.cena.katalog]?.priklad === true)
+    const riadky = plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')
+    if (dl.mnozstvo.druh !== 'kusyVMiestnostiach') return { text: `${nazovZdroja(dl.mnozstvo.druh)} · ${riadky}`, priklad, bezCeny: false }
+    const z = { definicia: def, konfig: prazdnyKonfig(k.ceny), miestnosti: [], vypocet: VYCHODZI_VYPOCET_MIESTNOSTI, prirazka: k.prirazka, cenyDefinicie: k.ceny }
+    const kus = cenaZaKus(z, dl)
+    return { text: `${kus.text} · ${riadky}`, priklad, bezCeny: kus.bezCeny }
+  }
   const predvolene: Record<Id, HodnotaParametra> = {}
   for (const p of dl.parametre) {
     const h = predvolenaHodnota(p)
@@ -83,9 +108,15 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
   return { text: `${rozne ? 'od ' : ''}${eur(najnizsia)} / ${mjL(dl.mj)}`, priklad, bezCeny: false }
 }
 
-/** Miestnosti náhľadu rýchlych štartov: šablóny „v novej zákazke“, inak všetky s rozmermi (v poradí šablóny). */
-export function miestnostiNahladu(sablona: readonly SablonaMiestnosti[]): Miestnost[] {
-  const sRozmerom = sablona.filter((s) => s.dlzka !== null && s.sirka !== null)
+/**
+ * Miestnosti náhľadu rýchlych štartov: šablóny „v novej zákazke“, inak všetky s rozmermi (v poradí šablóny). Definícia
+ * s vecami bez plôch (03 – kusy po miestnostiach; `def`) ráta aj miestnosti bez rozmerov – pri veciach rozmery
+ * nerozhodujú.
+ */
+export function miestnostiNahladu(sablona: readonly SablonaMiestnosti[], def?: DefiniciaKonfiguratora): Miestnost[] {
+  const zdroje = def ? dlazdiceModulu(def, { vlastneDlazdice: [] }).map((x) => x.dlazdica.mnozstvo.druh) : []
+  const bezRozmerov = zdroje.includes('kusyVMiestnostiach') && !zdroje.some((z) => z === 'miestnosti' || z === 'odvodene')
+  const sRozmerom = bezRozmerov ? sablona : sablona.filter((s) => s.dlzka !== null && s.sirka !== null)
   const vNovej = sRozmerom.filter((s) => s.vNovejZakazke)
   return (vNovej.length > 0 ? vNovej : sRozmerom).map((s, i) => ({
     kod: s.kod,
@@ -112,6 +143,30 @@ export function nahladStartu(
   const konfig = konfigZRychlehoStartu(def, start, prazdnyKonfig(k.ceny), k.miestnosti, k.vypocet, () => `n${++i}`)
   const o = odhadVolieb({ definicia: def, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: {}, prirazka: k.prirazka })
   return { pocetRiadkov: o.pocetRiadkov, bezCeny: o.bezCeny, predaj: o.predaj }
+}
+
+/** Kam a koľko kusov veci by výskyt štartu vložil na miestnostiach náhľadu („4 ks – Obývačka, Kuchyňa a 2 ďalšie“). */
+export type NahladVyskytu = { kusy: Cislo; kde: string } | { kusy: null; kde: null }
+
+/**
+ * Výskyt veci (kusy po miestnostiach) v rýchlom štarte alebo odporúčaní na miestnostiach náhľadu: koľko kusov a kam
+ * – tým istým jadrom ako zákazka (`konfigZRychlehoStartu`, `kusyVyskytu`, `kdeVyskytu`). Výskyt, ktorý by sa
+ * nevložil (podľa návrhu bez miestnosti s oknom, vybrané miestnosti, ktoré šablóna nemá), = `{ kusy: null }`.
+ * Iná dlaždica než vec = null (náhľad sa neukazuje).
+ */
+export function nahladVyskytuStartu(def: DefiniciaKonfiguratora, vs: VyskytStartu, k: { miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti }): NahladVyskytu | null {
+  const dl = miestoDlazdice(def, vs.dlazdica)?.dlazdica
+  if (!dl || dl.mnozstvo.druh !== 'kusyVMiestnostiach') return null
+  let i = 0
+  const konfig = konfigZRychlehoStartu(def, { id: 'nahlad', nazov: 'Náhľad', ikona: 'domov', vyskyty: [vs] }, prazdnyKonfig({}), k.miestnosti, k.vypocet, () => `n${++i}`)
+  // výskyt štartu pri veci = jeden výskyt s kusmi po miestnostiach (rozmiestnenie robí jadro)
+  const v = konfig.dlazdice[dl.id]?.vyskyty[0]
+  if (!v) return { kusy: null, kde: null }
+  const x = kusyVyskytu(v, k.miestnosti)
+  if (d(x.spolu).isZero()) return { kusy: null, kde: null }
+  const nazvy = new Map(k.miestnosti.map((m) => [m.kod, m.nazov]))
+  const kde = kdeVyskytu({ nazvy: x.podla.map(([kod]) => nazvy.get(kod) ?? kod), pocty: x.podla.map(([, n]) => Number(n)), inde: Number(x.inde), pocetVsetkych: k.miestnosti.length, vlastne: false }, def.texty)
+  return { kusy: x.spolu, kde }
 }
 
 /**

@@ -13,7 +13,7 @@ import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
-import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { bezVyskytu, detailyViditelne, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
 import { useObchod } from '@/lib/store/react'
@@ -63,8 +63,9 @@ function Obrazovka() {
   // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
   const dlazdicePrikazu = useMemo(
     // práce zdrojov z kontextu (jedno generovanie pre obrazovku aj pravidlo „pridaj <práca>“)
-    () => zoznamDlazdicPrikazu(definicia, konfig, prace),
-    [definicia, konfig, prace],
+    // miestnosti zákazky: koľko kusov dá návrh veci (príklad „pridaj 4 radiátory“ pod poľom agenta)
+    () => zoznamDlazdicPrikazu(definicia, konfig, prace, akcia.miestnosti),
+    [definicia, konfig, prace, akcia.miestnosti],
   )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
@@ -94,6 +95,22 @@ function Obrazovka() {
       // kontrola súvislostí (kolo k12): „Pridať prácu“ – nasucho nad touto definíciou
       definicia,
       definiciaId: data.konfigurator.definiciaId,
+      // „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“ (kolo k14 B3): zmena volieb ako klik, výskyt v jeho kroku
+      uprav: (zmena) => {
+        const ulozeny = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
+        if (!ulozeny) return 'chyba'
+        const z = zmena(akcia, konfigModulu(ulozeny, data.konfigurator.definiciaId))
+        if (!z) return 'nic'
+        if (!zmen(z.konfig)) return 'chyba'
+        const u = z.ukaz
+        if (u) {
+          const i = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, z.konfig, u.dlazdica))
+          if (i >= 0 && i !== index) prejdi({ index: i }, { bezFokusu: true })
+          const dl = dlazdicaKonfigu(definicia, z.konfig, u.dlazdica)?.dlazdica
+          if (dl && jeZlozita(dl)) otvor(u.vyskyt)
+        }
+        return 'ulozene'
+      },
     }),
     [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
   )
@@ -198,8 +215,9 @@ function Obrazovka() {
   })
 
   const siroke = !asistentOtvoreny
-  // pás miestností iba pri definícii, ktorá z miestností počíta (02 počíta z prác 01 – pás prác)
-  const zMiestnosti = useMemo(() => definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((d) => d.mnozstvo.druh === 'miestnosti')), [definicia])
+  // pás miestností iba pri definícii, ktorá z miestností počíta – plochy (01) alebo kusy po miestnostiach (03, bez
+  // plôch: štítky s oknom); 02 počíta z prác 01 – pás prác
+  const pas = useMemo(() => pasMiestnosti(definicia), [definicia])
   return (
     <div className="flex min-w-0 flex-1" data-rz="skladanie-dynamicke">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -212,7 +230,7 @@ function Obrazovka() {
           <StavUkladania bezTichehoStavu />
           {interne && <UpozorneniePrirazky />}
           <div className="mt-5 flex flex-col gap-[18px]">
-            {zMiestnosti && <PasMiestnosti />}
+            {pas.ukaz && <PasMiestnosti plochy={pas.plochy} />}
             {prace !== null && <PasPrac />}
             {upravy && bezVyskytu(konfig) && <RychleStarty />}
             <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">

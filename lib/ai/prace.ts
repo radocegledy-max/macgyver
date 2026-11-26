@@ -12,10 +12,10 @@ import { z } from '@/lib/zod'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { norm, parseNum } from '@/lib/kalkulacia/format'
-import { generujModul } from '@/lib/kalkulacia/konfigurator'
+import { generujModul, kodyVoVolbach, najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { ChybaPrace, popisVyskytu, pridajPrace, type VstupPrace } from '@/lib/konfigurator/dynamicky/prace'
+import { ChybaPrace, popisVyskytu, pridajPrace, type MiestnostiPrace, type VstupPrace } from '@/lib/konfigurator/dynamicky/prace'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku, naPresnost } from '@/lib/operacie'
@@ -43,7 +43,7 @@ export type PodkladyPrac = {
   sablonyMiestnosti: readonly SablonaMiestnosti[]
 }
 
-/** Kód novej miestnosti: prvý voľný `m1`, `m2` … (ako editor miestností). */
+/** Kód novej miestnosti: prvý voľný `m1`, `m2` … (ako editor miestností; `obsadene` aj s kódmi vo voľbách – §4.3). */
 function dalsiKod(obsadene: ReadonlySet<string>): string {
   let i = 1
   while (obsadene.has(`m${i}`)) i++
@@ -93,7 +93,8 @@ export const navrhniMiestnosti: NastrojAi = {
       if (n === null || d(n).lte(0) || d(n).gt(100)) throw new ChybaNastroja(`${co} musí byť kladné číslo v metroch (najviac 100).`)
       return naPresnost(n, 'mnozstvo')
     }
-    const obsadene = new Set(k.pracovny.miestnosti.map((m) => m.kod))
+    // kód odobratej miestnosti, na ktorý ešte odkazujú voľby konfigurátorov, nová miestnosť nedostane (§4.3)
+    const obsadene = new Set([...k.pracovny.miestnosti.map((m) => m.kod), ...kodyVoVolbach(k.pracovny)])
     const ops: Operacia[] = v.miestnosti.map((m) => {
       const kod = dalsiKod(obsadene)
       obsadene.add(kod)
@@ -152,6 +153,19 @@ type VstupNastroja = {
 const textCisla = (x: string | number) => String(x).trim()
 
 /**
+ * Miestnosti z nástroja: pri veci `["navrh"]` = miestnosti návrhu (blok konfigurátora s vecami to modelu povie);
+ * schéma nástroja sa kvôli tomu nemení – cachovaná predpona ostatných konfigurátorov ostáva bajtovo rovnaká.
+ */
+function miestnostiNastroja(m: string[] | 'vsetky' | 'predvolene'): MiestnostiPrace {
+  return Array.isArray(m) && m.length === 1 && norm(String(m[0]).trim()) === 'navrh' ? 'navrh' : m
+}
+
+/** Kam kusy veci pribudli – pre model („Kúpeľňa 1, Inde 1“). */
+function pribudloKusov(kusy: readonly { kod: string | null; kusy: string }[], miestnosti: readonly { kod: string; nazov: string }[]): string {
+  return kusy.map((x) => `${x.kod === null ? 'Inde' : (miestnosti.find((m) => m.kod === x.kod)?.nazov ?? x.kod)} ${x.kusy}`).join(', ')
+}
+
+/**
  * Nástroj prác dynamického konfigurátora (Skladanie dynamického konfigurátora a agent, keď zákazka má zapnutý
  * dynamický konfigurátor): dlaždica, miestnosti, voľby z ponuky a číselné vstupy dlaždice → jedna dávka volieb
  * so zosúladenými riadkami.
@@ -196,7 +210,7 @@ export const navrhniPrace: NastrojAi = {
     const kontext: KontextAkcie = { definicia: dyn.definicia, miestnosti: k.pracovny.miestnosti, vypocet: k.pracovny.vypocetMiestnosti, noveId: k.noveId }
     const prace: VstupPrace[] = v.prace.map((p) => ({
       dlazdica: p.dlazdica,
-      ...(p.miestnosti !== undefined ? { miestnosti: p.miestnosti } : {}),
+      ...(p.miestnosti !== undefined ? { miestnosti: miestnostiNastroja(p.miestnosti) } : {}),
       ...(p.volby ? { volby: p.volby } : {}),
       ...(p.kusy !== undefined ? { kusy: textCisla(p.kusy) } : {}),
       ...(p.rozmer ? { rozmer: { dlzka: textCisla(p.rozmer.dlzka), ...(p.rozmer.vyska !== undefined ? { vyska: textCisla(p.rozmer.vyska) } : {}) } } : {}),
@@ -233,17 +247,24 @@ export const navrhniPrace: NastrojAi = {
     const ulozeny = a.rozpocet.moduly.find((x) => x.kod === v.modul)?.konfig ?? vysledok.konfig
     // poradca dostane iba definície bez skupín materiálu (02 do `dynamicke` nepatrí – integrácia) – zdroje netreba
     const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti, zdroje: {} })
-    const po = vypocitajZakazku(a.rozpocet).moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
+    const vysledokPo = vypocitajZakazku(a.rozpocet)
+    const po = vysledokPo.moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
+    // „bez ceny“ pri dlaždici bez hlavného riadku (vec) podľa jej riadkov z enginu – cena hlavného riadku tam nie je
+    const polozky = new Map((a.rozpocet.moduly.find((x) => x.kod === v.modul)?.polozky ?? []).flatMap((x) => (x.konfigKluc === null ? [] : [[x.konfigKluc, x.id] as const])))
+    const riadokBezCeny = (kluc: string) => vysledokPo.moduly[v.modul]?.polozky[polozky.get(kluc) ?? '']?.bezCeny === true
     return {
       pridane: vysledok.pridane.map((p) => {
         const r = gen.vyskyty[p.vyskyt]
         const vyskyt = ulozeny.dlazdice[p.dlazdica]?.vyskyty.find((x) => x.id === p.vyskyt)
+        const bezHlavneho = najdiDlazdicu(dyn.definicia, p.dlazdica)?.bezHlavnehoRiadku === true
+        const bezCeny = bezHlavneho ? (r?.riadky ?? []).some(riadokBezCeny) : r?.cena.zdroj === 'chyba'
         return {
           praca: vyskyt ? popisVyskytu(dyn.definicia, ulozeny, p.dlazdica, vyskyt, a.rozpocet.miestnosti) : p.nazov,
           krok: p.krok,
           ...(r ? { mnozstvo: `${r.mnozstvo} ${r.mj}` } : {}),
+          ...(p.kusy ? { pribudlo: pribudloKusov(p.kusy, a.rozpocet.miestnosti), ...(p.novy === false ? { doExistujucej: true } : {}) } : {}),
           ...(r && d(r.mnozstvo).isZero() ? { poznamka: 'množstvo je 0 – riadok nevznikne (miestnosti bez rozmerov alebo bez miestností)' } : {}),
-          ...(r?.cena.zdroj === 'chyba' ? { bezCeny: true } : {}),
+          ...(bezCeny ? { bezCeny: true } : {}),
         }
       }),
       ...(vysledok.ponechane.length > 0 ? { ponechanePredvolene: vysledok.ponechane } : {}),

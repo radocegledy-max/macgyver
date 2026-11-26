@@ -41,7 +41,7 @@ function stavSucasti(s: StavSucasti): StavSucasti {
 }
 
 export function normalizujVyskyt(v: Vyskyt): Vyskyt {
-  return {
+  const out: Vyskyt = {
     id: v.id,
     parametre: zoradenyZaznam(v.parametre, (x) => x),
     miestnosti: [...v.miestnosti],
@@ -50,6 +50,9 @@ export function normalizujVyskyt(v: Vyskyt): Vyskyt {
     rozmer: v.rozmer && { dlzka: kanonicke(v.rozmer.dlzka), vyska: kanonicke(v.rozmer.vyska) },
     sucasti: zoradenyZaznam(v.sucasti, stavSucasti),
   }
+  // kusy po miestnostiach (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §2.3) – kódy zoradené, počty kanonicky
+  if (v.rozmiestnenie !== undefined) out.rozmiestnenie = { miestnosti: zoradenyZaznam(v.rozmiestnenie.miestnosti, kanonicke), inde: kanonicke(v.rozmiestnenie.inde) }
+  return out
 }
 
 function volbaZakazky(o: VolbaZakazky): VolbaZakazky {
@@ -80,6 +83,7 @@ function vlastnaDlazdica(x: VlastnaDlazdica): VlastnaDlazdica {
     mnozstvo: typeof x.mnozstvo === 'string' ? x.mnozstvo : { velicina: x.mnozstvo.velicina },
   }
   if (x.skupina !== undefined) out.skupina = x.skupina
+  if (x.vyskyt !== undefined) out.vyskyt = x.vyskyt
   return out
 }
 
