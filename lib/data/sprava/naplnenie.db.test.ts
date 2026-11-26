@@ -70,18 +70,28 @@ describe('naplnenie zo vzorovej zákazky', () => {
       odkazy: 0,
       odkazyBezZhody: 0,
       sablonySekcii: { nove: 48, moduly: 18 },
-      merneJednotky: 9,
+      // 9 základných + 7 balení materiálu (konfigurátor 02)
+      merneJednotky: 16,
       sablonyMiestnosti: 8,
       nastaveniaModulov: 18,
       predvoleneTexty: { moduly: 18, poznamky: 5, terminy: 11, platby: 18 },
       zostavy: { nove: 6, vynechanePolozky: 0 },
       // dynamický konfigurátor 01 (definicie-seed.ts)
-      definicie: { definicia: true, novePolozky: 16, chybajucePolozky: [], sablonyMiestnosti: { nove: 9, doplnene: 0 }, miestnostiVzoru: 7 },
+      definicie: {
+        definicia: true,
+        novePolozky: 16,
+        chybajucePolozky: [],
+        sablonyMiestnosti: { nove: 9, doplnene: 0 },
+        miestnostiVzoru: 7,
+        // dynamický konfigurátor 02 nad 01: 5 nových položiek, príklad 35 položkám bez ceny + 5 novým
+        // + 38 položkám cenníka bez mernej jednotky sa doplnila MJ riadku materiálu (vrece, kanister …)
+        material: { definicia: true, novePolozky: 5, cenyPrikladu: 40, doplneneMj: 38, chybajucePolozky: [], vynechaneSkupiny: [] },
+      },
     })
     expect(popisNaplnenia(v)).toEqual([
       'cenník: 349 položiek (sekcia 349, údaje 123, poradie 349, predvolená väzba 17)',
       'šablóny sekcií: 48 v 18 moduloch',
-      'merné jednotky: 9',
+      'merné jednotky: 16',
       'šablóny miestností: 8',
       'nastavenia konfigurátorov: 18',
       'predvolené texty konfigurátorov: 18 (poznámky 5, termín 11, splátky 18)',
@@ -89,6 +99,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'definícia konfigurátora 01 Stavba – práca: revízia 1 (nové položky cenníka – príklady z ukážky: 16)',
       'šablóny miestností z ukážky: nové 9, doplnené značky a rozmery 0',
       'miestnosti vzorovej zákazky: 7',
+      'definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 40, doplnené merné jednotky položkám cenníka: 38)',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -113,7 +124,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
     ])
 
     const mj = await db().select().from(mernaJednotka).orderBy(asc(mernaJednotka.poradie))
-    expect(mj.map((j) => j.znacka)).toEqual(['m²', 'bm', 'm', 'ks', 'set', 'bal', 'km', 'hod', 'rol'])
+    expect(mj.map((j) => j.znacka)).toEqual(['m²', 'bm', 'm', 'ks', 'set', 'bal', 'km', 'hod', 'rol', 'vrece', 'kanister', 'vedro', 'plechovka', 'kartuša', 'platňa', 'sada'])
     expect(mj[0]).toMatchObject({ nazov: 'meter štvorcový', aktivna: true })
     // dáta zákaziek a cenníka ostávajú s „m2“ a „sety“
     const [m2] = await db().execute<{ pocet: number }>(sql`select count(*)::int as pocet from polozka where mj in ('m2', 'sety')`).then((r) => r.rows)
@@ -167,7 +178,8 @@ describe('naplnenie zo vzorovej zákazky', () => {
       .execute<{ pocet: number }>(sql`select count(*)::int as pocet from audit_log where operacia = 'sprava.naplnenie' and zdroj = 'system'`)
       .then((r) => r.rows)
     // + definícia 01: 16 položiek a ich ceny, revízia, ukazovateľ, 9 šablón miestností, 7 miestností vzoru
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + 9 + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7))
+    // + 7 merných jednotiek balení a definícia 02: 5 položiek, 40 cien „príklad“, 38 doplnených MJ, revízia, ukazovateľ
+    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1))
 
     // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy
     const zostavy = await db().select().from(zostava).orderBy(asc(zostava.modulKod), asc(zostava.poradie))
@@ -329,7 +341,7 @@ describe('databáza bez vzorovej zákazky', () => {
 
   it('doplní iba merné jednotky z cenníka a nastavenia konfigurátorov (prirážka z Nastavení)', async () => {
     const v = await naplnSpravu(db())
-    expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 9, nastaveniaModulov: 18, predvoleneTexty: { moduly: 0 }, zostavy: { nove: 0 } })
+    expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 16, nastaveniaModulov: 18, predvoleneTexty: { moduly: 0 }, zostavy: { nove: 0 } })
     expect(popisNaplnenia(v)[0]).toBe('Vzorová zákazka v databáze nie je – cenník, šablóny sekcií a miestností sa nedopĺňajú.')
     expect((await db().select().from(nastavenieModulu)).every((m) => m.predvolenaPrirazka === null)).toBe(true)
   })

@@ -44,6 +44,8 @@ export type KontextNazvu = {
   miestnosti: MiestnostiNazvu | null
   /** rozmer výskytu (iba zdroj rozmer), inak null */
   rozmer: { dlzka: Cislo; vyska: Cislo } | null
+  /** názov materiálu riadku skupiny (`{ material: true }`): položka cenníka zo snímky, variant, inak názov súčasti */
+  material?: string
 }
 
 /** Text parametra v názve (skrytý parameter, prázdny text a farba = nič). */
@@ -78,6 +80,8 @@ export function nazovZoSablony(sablona: Sablona, k: KontextNazvu): string {
       if (k.miestnosti) out += ' – ' + kdeVyskytu(k.miestnosti, k.texty)
     } else if ('rozmer' in c) {
       if (k.rozmer) out += ', ' + textRozmeru(k.rozmer)
+    } else if ('material' in c) {
+      out += k.material ?? ''
     } else if (platiPodmienkaVyskytu(c.ak, k.hodnoty)) {
       out += c.text
     }

@@ -3,22 +3,28 @@
  * súčastí, výber miestností) a vety o podmienkach („keď Farba je Farebná a Rozsah je Jedna stena“). Čisté funkcie –
  * nič nepočítajú, iba opisujú dáta definície.
  */
-import { fcislo, plural } from '@/lib/kalkulacia/format'
+import type { Cislo } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo, mjL, mjMnozne, plural } from '@/lib/kalkulacia/format'
 import type {
   Cena,
   DefiniciaKonfiguratora,
   Dlazdica,
   NavrhMnozstva,
   Parameter,
+  PodmienkaPrace,
   PodmienkaStavu,
   PodmienkaVyskytu,
+  PravidloSpotreby,
   PravidloSucasti,
   VelicinaMiestnosti,
   VyberMiestnosti,
+  ZakladSpotreby,
   ZdrojMnozstva,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import type { TypParametra } from './upravy'
 import { vsetkyDlazdice } from './upravy'
+import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
 export const ZDROJE_MNOZSTVA: readonly { druh: ZdrojMnozstva['druh']; nazov: string; popis: string }[] = [
   { druh: 'miestnosti', nazov: 'Z miestností', popis: 'Plocha alebo obvod vybraných miestností zákazky.' },
@@ -27,6 +33,7 @@ export const ZDROJE_MNOZSTVA: readonly { druh: ZdrojMnozstva['druh']; nazov: str
   { druh: 'rozmer', nazov: 'Dĺžka × výška', popis: 'Rozmer steny alebo priečky v metroch.' },
   { druh: 'rucne', nazov: 'Zadané číslo', popis: 'Množstvo, ktoré rozpočtár napíše (lišty, Jolly hrana).' },
   { druh: 'odvodene', nazov: 'Z inej dlaždice', popis: 'Obvod miestností, v ktorých je iná dlaždica (silikón pri obklade).' },
+  { druh: 'zPrace', nazov: 'Materiál k práci', popis: 'Materiál sa počíta z práce iného konfigurátora – napríklad lepidlo z obkladu v Stavbe – práca.' },
 ]
 
 export const VELICINY: readonly { velicina: VelicinaMiestnosti; nazov: string; popis: string }[] = [
@@ -48,6 +55,17 @@ export const TYPY_PARAMETROV: readonly { typ: TypParametra; nazov: string; popis
   { typ: 'cislo', nazov: 'Číslo', popis: 'Napríklad dĺžka steny.' },
   { typ: 'text', nazov: 'Text', popis: 'Napríklad odtieň farby.' },
   { typ: 'farba', nazov: 'Farba vzorky', popis: 'Iba ukážka farby v rozpočte naživo.' },
+  { typ: 'rezerva', nazov: 'Rezerva v %', popis: 'Koľko materiálu navyše – napríklad 0, 5, 10 alebo 15 %. Pripočíta sa k riadkom „s rezervou“.' },
+]
+
+/** Parametre materiálu k práci („Varianty a rezerva“): variant výrobku a rezerva. */
+export const TYPY_PARAMETROV_SKUPINY: readonly { typ: TypParametra; nazov: string; popis: string }[] = [
+  {
+    typ: 'cena',
+    nazov: 'Variant materiálu',
+    popis: 'Rozpočtár vyberie výrobok (napríklad Štandardné / Flexibilné). Položku cenníka určí riadok materiálu, spotrebu a balenie môže mať každý variant vlastné.',
+  },
+  { typ: 'rezerva', nazov: 'Rezerva v %', popis: 'Koľko materiálu navyše – napríklad 0, 5, 10 alebo 15 %. Pripočíta sa k riadkom „s rezervou“.' },
 ]
 
 export const PRAVIDLA_SUCASTI: readonly { druh: PravidloSucasti['druh']; nazov: string }[] = [
@@ -56,6 +74,14 @@ export const PRAVIDLA_SUCASTI: readonly { druh: PravidloSucasti['druh']; nazov: 
   { druh: 'miestnosti', nazov: 'Z vybraných miestností' },
   { druh: 'pocetMiestnosti', nazov: 'Počet miestností × koeficient' },
   { druh: 'pevne', nazov: 'Pevné množstvo' },
+  { druh: 'spotreba', nazov: 'Spotreba z práce' },
+]
+
+/** Pravidlá riadku materiálu k práci (iné skupina nepovolí). */
+export const PRAVIDLA_RIADKU_MATERIALU: readonly { druh: PravidloSucasti['druh']; nazov: string }[] = [
+  { druh: 'spotreba', nazov: 'Spotreba z práce (kg na m², vystačí na …)' },
+  { druh: 'pevne', nazov: 'Pevný počet (napríklad 1 ks)' },
+  { druh: 'hlavne', nazov: 'Rovnaké ako množstvo práce' },
 ]
 
 export const VYBERY_MIESTNOSTI: readonly { druh: VyberMiestnosti['druh']; nazov: string }[] = [
@@ -97,7 +123,7 @@ export function textVyberu(v: VyberMiestnosti | null): string {
 }
 
 /** Krátky popis zdroja množstva pre kartu a zoznam („Z miestností · podlaha · mokra“). */
-export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora): string {
+export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroje: readonly ZdrojDefinicieSpravy[] = []): string {
   switch (m.druh) {
     case 'kusy':
       return `kusy, predvolene ${fcislo(m.predvolene, 0, 3)}`
@@ -112,6 +138,10 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora): stri
     case 'odvodene': {
       const zdroj = def ? vsetkyDlazdice(def).find((x) => x.dlazdica.id === m.zDlazdice)?.dlazdica.nazov : undefined
       return `obvod miestností s dlaždicou ${zdroj ?? 'inou'}`
+    }
+    case 'zPrace': {
+      const p = pracaSkupiny(zdroje, m)
+      return p ? `materiál k práci ${p.dlazdica.nazov} (${p.zdroj.nazov})` : 'materiál k práci, ktorá už nie je'
     }
   }
 }
@@ -178,11 +208,11 @@ export function textPodmienkyStavu(def: DefiniciaKonfiguratora, p: PodmienkaStav
   return t(p)
 }
 
-/** Popis pravidla súčasti pre zoznam („rovnaké ako hlavné“, „obvod bez dverí vybraných miestností“). */
-export function textPravidla(p: PravidloSucasti, dl: Dlazdica): string {
+/** Popis pravidla súčasti pre zoznam („rovnaké ako hlavné“, „obvod bez dverí vybraných miestností“); `mj` = MJ riadku. */
+export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null = null): string {
   switch (p.druh) {
     case 'hlavne':
-      return 'rovnaké ako hlavné množstvo'
+      return dl.mnozstvo.druh === 'zPrace' ? 'rovnaké ako množstvo práce' : 'rovnaké ako hlavné množstvo'
     case 'cleny': {
       const cleny = dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.cleny : []
       return `časť: ${p.cleny.map((c) => nazovVeliciny(cleny.find((x) => x.id === c)?.velicina ?? 'podlaha').toLowerCase()).join(', ')}`
@@ -193,5 +223,92 @@ export function textPravidla(p: PravidloSucasti, dl: Dlazdica): string {
       return `${fcislo(p.koeficient, 0, 3)} × počet miestností`
     case 'pevne':
       return `vždy ${fcislo(p.mnozstvo, 0, 3)}`
+    case 'spotreba':
+      return textSpotreby(p, dl, mj)
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Materiál k práci (docs/KONFIGURATOR-MATERIAL.md §7)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Na čom sa meria spotreba – voľby poľa „Počíta sa z“ (kód: `mnozstvo`, `dlzka`, `m:<veličina>`). */
+export const ZAKLADY_SPOTREBY: readonly { kod: string; nazov: string; popis: string }[] = [
+  { kod: 'mnozstvo', nazov: 'Množstvo práce', popis: 'm² obkladu, bm silikónu, ks drážok – v jednotke práce.' },
+  { kod: 'dlzka', nazov: 'Dĺžka práce', popis: 'Pri práci „dĺžka × výška“ (priečka) – iba dĺžka v m.' },
+  { kod: 'm:podlaha', nazov: 'Podlaha miestností práce', popis: 'm² podlahy miestností, v ktorých sa práca robí.' },
+  { kod: 'm:strop', nazov: 'Strop miestností práce', popis: 'm² stropu miestností, v ktorých sa práca robí.' },
+  { kod: 'm:steny', nazov: 'Steny miestností práce', popis: 'm² stien (bez dverí a okien) miestností, v ktorých sa práca robí.' },
+  { kod: 'm:obvod', nazov: 'Obvod miestností práce', popis: 'Obvod miestností v m – napríklad tesniaca páska okolo podlahy.' },
+  { kod: 'm:obvodBezDveri', nazov: 'Obvod miestností bez dverí', popis: 'Obvod miestností v m bez šírky dverí.' },
+]
+
+/** Jednotka základu spotreby: dĺžka a obvod v m, plochy miestností v m², množstvo v MJ práce (`mjPrace`). */
+export function jednotkaZakladu(z: ZakladSpotreby, mjPrace: string): string {
+  if (z.druh === 'mnozstvo') return mjL(mjPrace)
+  if (z.druh === 'dlzka') return 'm'
+  return z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+}
+
+/** „5,5 kg na m²“, pri delení „1 l na 10 m²“ (jednotka vystačí na). */
+export function textSpotrebyNaJednotku(p: Pick<PravidloSpotreby, 'spotreba' | 'delit' | 'jednotka' | 'zaklad'>, mjPrace: string, spotreba: Cislo = p.spotreba): string {
+  const jz = jednotkaZakladu(p.zaklad, mjPrace)
+  return p.delit ? `1 ${mjL(p.jednotka)} na ${fcislo(spotreba, 0, 3)} ${jz}` : `${fcislo(spotreba, 0, 3)} ${mjL(p.jednotka)} na ${jz}`
+}
+
+/** „vrece 25 kg“ (MJ riadku a veľkosť balenia); bez balenia „bez balenia“; kus po 1 kuse sa nevypisuje (null). */
+export function textBalenia(balenie: Cislo | null, jednotka: string, mj: string | null): string | null {
+  if (balenie === null) return 'bez balenia'
+  if (mj !== null && mj === jednotka && d(balenie).eq(1)) return null
+  return `${mj === null ? 'balenie' : mjL(mj)} ${fcislo(balenie, 0, 3)} ${mjL(jednotka)}`
+}
+
+/**
+ * Riadok materiálu s položkou cenníka v inej MJ, než v akej riadok počíta (položka za kg, riadok vrecia): jedna veta
+ * pri výbere položky – neblokuje (cena za kg pri vreciach by v zákazke dala zlú sumu). Rovnaká alebo neznáma MJ = null.
+ */
+export function vetaInejMj(mjPolozky: string, mjRiadku: string): string | null {
+  const a = mjPolozky.trim()
+  const b = mjRiadku.trim()
+  if (!a || !b || a === b) return null
+  return `Cena položky je za ${mjL(a)}, riadok počíta ${mjMnozne(b)} – skontrolujte cenu.`
+}
+
+/** Popis pravidla spotreby do zoznamu: „5,5 kg na m² · vrece 25 kg · s rezervou“. */
+function textSpotreby(p: PravidloSpotreby, dl: Dlazdica, mj: string | null): string {
+  let prve = textSpotrebyNaJednotku(p, dl.mj)
+  for (const n of p.nasobky) prve += n.druh === 'cislo' ? ` × ${fcislo(n.hodnota, 0, 3)} ${n.popis}`.trimEnd() : ` × podľa voľby práce${n.jednotka ? ` (${n.jednotka})` : ''}`
+  const casti = [prve]
+  if (p.navyse !== null) casti.push(`+ ${fcislo(p.navyse, 0, 3)} na každú prácu`)
+  const balenie = textBalenia(p.balenie, p.jednotka, mj)
+  if (balenie) casti.push(balenie)
+  if (p.zaVyskyt) casti.push('celé za každú prácu')
+  if (p.variant !== null) casti.push(`podľa variantu ${dl.parametre.find((x) => x.id === p.variant)?.nazov ?? ''}`.trim())
+  if (p.rezerva) casti.push('s rezervou')
+  return casti.join(' · ')
+}
+
+/** Podmienka nad prácou ako veta: „Materiál je Murovaná a Hrúbka je 10 cm“, „práca má zapnuté Sieťka“. */
+export function textPodmienkyPrace(praca: Pick<Dlazdica, 'parametre' | 'sucasti'> | null, p: PodmienkaPrace | null): string {
+  if (p === null) return 'vždy'
+  if ('vsetky' in p) return p.vsetky.map((x) => obalPrace(praca, x)).join(' a ')
+  if ('niektora' in p) return p.niektora.map((x) => obalPrace(praca, x)).join(' alebo ')
+  if ('sucast' in p) return textSucastiPrace(praca, p.sucast, p.zapnuta)
+  if ('nie' in p) {
+    const x = p.nie
+    if ('sucast' in x) return textSucastiPrace(praca, x.sucast, !x.zapnuta)
+    if ('parameter' in x) return zakladna(praca ?? { parametre: [] }, x, true)
+    return `neplatí (${textPodmienkyPrace(praca, x)})`
+  }
+  return zakladna(praca ?? { parametre: [] }, p, false)
+}
+
+function obalPrace(praca: Pick<Dlazdica, 'parametre' | 'sucasti'> | null, p: PodmienkaPrace): string {
+  const t = textPodmienkyPrace(praca, p)
+  return 'vsetky' in p || 'niektora' in p ? `(${t})` : t
+}
+
+function textSucastiPrace(praca: Pick<Dlazdica, 'sucasti'> | null, id: string, zapnuta: boolean): string {
+  const nazov = praca?.sucasti.find((s) => s.id === id)?.nazov ?? 'súčasť, ktorá už nie je'
+  return `práca má ${zapnuta ? 'zapnuté' : 'vypnuté'} ${nazov}`
 }

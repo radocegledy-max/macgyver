@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import { describe, expect, it } from 'vitest'
 
-import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli, usd } from './format'
+import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, mjMnozne, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli, tvarBalenia, usd } from './format'
 
 /** text s „_“ namiesto pevnej medzery – čitateľnejšie očakávania */
 const s = (text: string) => text.replaceAll('_', NB)
@@ -147,5 +147,29 @@ describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
       const nf = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: min, maximumFractionDigits: max })
       for (const h of hodnoty) expect(fcislo(h, min, max), `${h} ${min}–${max}`).toBe(nf.format(Number(h)).replace(uzka, NB))
     }
+  })
+})
+
+describe('tvar balenia (materiál z prác)', () => {
+  it('1 · 2 – 4 · 5 a viac, neznáma MJ a necelý počet bez skloňovania', () => {
+    const t = (mj: string, n: string) => tvarBalenia(mj, n).replace(NB, ' ')
+    expect([t('vrece', '1'), t('vrece', '2'), t('vrece', '4'), t('vrece', '10')]).toEqual(['1 vrece', '2 vrecia', '4 vrecia', '10 vriec'])
+    expect([t('kanister', '2'), t('vedro', '6'), t('plechovka', '2'), t('kartuša', '3'), t('platňa', '9'), t('rol', '1'), t('set', '1'), t('sada', '5'), t('ks', '84')]).toEqual([
+      '2 kanistre',
+      '6 vedier',
+      '2 plechovky',
+      '3 kartuše',
+      '9 platní',
+      '1 rolka',
+      '1 set',
+      '5 sád',
+      '84 ks',
+    ])
+    expect([t('vrece', '0'), t('kg', '25'), t('m2', '2.5'), t('vrece', '1.5')]).toEqual(['0 vriec', '25 kg', '2,5 m²', '1,5 vrece'])
+    expect(tvarBalenia('vrece', new Decimal(1000))).toBe(`1${NB}000${NB}vriec`)
+  })
+
+  it('MJ v množnom čísle bez počtu', () => {
+    expect([mjMnozne('vrece'), mjMnozne('kanister'), mjMnozne('rol'), mjMnozne('ks'), mjMnozne('kg'), mjMnozne('m2')]).toEqual(['vrecia', 'kanistre', 'rolky', 'ks', 'kg', 'm²'])
   })
 })

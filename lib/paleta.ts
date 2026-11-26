@@ -10,6 +10,8 @@ import { cisloNaDveMiesta, MODULY, TRASY, type Skupina } from './moduly'
 import { norm } from './kalkulacia/format'
 import type { Rozpocet } from './kalkulacia'
 import { dlazdiceModulu, maVyskyt, platiStav } from './kalkulacia/konfigurator/generuj'
+import { pracaExistuje, praceZdrojov, zdrojeDefinicie, zdrojeGenerovania } from './kalkulacia/konfigurator/praca'
+import type { DefiniciaKonfiguratora, ZdrojPrac } from './kalkulacia/konfigurator/typy'
 import { definiciaModulu, jeDynamicky, type KonfiguratoryZakazky } from './konfigurator/ciel'
 import { adresaSkladania } from './konfigurator/skladanie'
 
@@ -85,13 +87,34 @@ export function polozkyZakazkyVPalete({ skladanie, konfiguratory }: { skladanie:
 export const DRUH_DLAZDICE = 'Dlaždica'
 
 /**
+ * Stav zdroja z tých istých volieb a zapnutia ako minule = ten istý objekt: práce zdroja (`praceZdroja`) sa pamätajú
+ * podľa objektu zdroja, paleta sa prepočíta pri každej zmene zákazky – generátor 01 tak nebeží znova pri zmene, ktorá
+ * 01 nemení. Kľúč = voľby modulu (nemenné v obchode).
+ */
+const pamatZdrojov = new WeakMap<object, ZdrojPrac>()
+
+function zdrojePalety(rozpocet: Pick<Rozpocet, 'moduly'>, k: KonfiguratoryZakazky, definicia: DefiniciaKonfiguratora): Record<string, ZdrojPrac> {
+  const zdroje = zdrojeGenerovania(rozpocet, k.definicie, definicia)
+  for (const [kod, z] of Object.entries(zdroje)) {
+    if (z.konfig === null) continue
+    const minule = pamatZdrojov.get(z.konfig)
+    if (minule && minule.zapnuty === z.zapnuty && minule.definicia === z.definicia) zdroje[kod] = minule
+    else pamatZdrojov.set(z.konfig, z)
+  }
+  return zdroje
+}
+
+/**
  * Dlaždice dynamických konfigurátorov v palete (docs/KONFIGURATOR-DYNAMICKY.md §6.5): zapnuté moduly s definíciou
  * (voľby alebo aktívna revízia), v poradí modulov a krokov definície – „Dlažba“ s druhom „Dlaždica · Stavba – práca“,
  * hľadá sa aj podľa názvu kroku. Detaily kroku („Jolly hrana“ pri obklade) iba pri splnenej podmienke, vlastné práce
  * zákazky pod svojím krokom; „Vlastná práca“ (formulár) nie. Výber otvorí konfigurátor na kroku dlaždice (`?krok=<n>`).
  * Od 2 znakov dopytu ako položky konfigurátorov.
+ *
+ * Materiál z prác (02, docs/KONFIGURATOR-MATERIAL.md §9): skupina iba vtedy, keď jej práca v zákazke je (stav zdrojov
+ * zákazky – vypnutý zdroj nemá práce), inak by paleta otvorila krok bez dlaždice; Ostatný materiál ako iné dlaždice.
  */
-export function dlazdiceVPalete(rozpocet: Pick<Rozpocet, 'moduly'>, k: KonfiguratoryZakazky): PolozkaPalety[] {
+export function dlazdiceVPalete(rozpocet: Pick<Rozpocet, 'moduly' | 'miestnosti' | 'vypocetMiestnosti'>, k: KonfiguratoryZakazky): PolozkaPalety[] {
   return MODULY.flatMap((katalog) => {
     const m = rozpocet.moduly.find((x) => x.kod === katalog.kod)
     if (!m || !m.zapnuty || !jeDynamicky(m, k)) return []
@@ -99,10 +122,12 @@ export function dlazdiceVPalete(rozpocet: Pick<Rozpocet, 'moduly'>, k: Konfigura
     if (!definicia) return []
     const konfig = m.konfig ?? { dlazdice: {}, vlastneDlazdice: [] }
     const indexy = new Map(definicia.kroky.map((x, i) => [x.id, i]))
+    const prace = zdrojeDefinicie(definicia).length > 0 ? praceZdrojov(definicia, zdrojePalety(rozpocet, k, definicia), rozpocet.miestnosti, rozpocet.vypocetMiestnosti).prace : null
     return dlazdiceModulu(definicia, konfig)
       .filter((x) => !x.detail || (x.krok.detaily !== null && platiStav(definicia, konfig, x.krok.detaily.podmienka)))
       // skrytá dlaždica (Správa) sa v palete neponúka, okrem zapnutej – zákazka si ju nechala
       .filter((x) => x.dlazdica.skryta !== true || maVyskyt(konfig, x.dlazdica.id))
+      .filter((x) => prace === null || pracaExistuje(x.dlazdica, prace))
       .map((x) => ({
         id: `dlazdica-${katalog.kod}-${x.dlazdica.id}`,
         tag: cisloNaDveMiesta(katalog.cislo),

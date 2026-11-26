@@ -3,6 +3,8 @@ import { BEZ_KONFIGURATOROV } from './konfigurator/ciel'
 import { dlazdiceVPalete, filtrujPaletu, inicialy, MAX_POLOZIEK_PALETY, polozkyUctu, polozkyZakazkyVPalete, posunAktivnu, zakladnePolozkyPalety, type PolozkaPalety } from './paleta'
 import { polozkySpravyVPalete } from './pohlady/sprava'
 import { zakazkaSVolbami } from './testy/integracie'
+import { DEFINICIA_01_ID } from './testy/konfigurator'
+import { DEFINICIA_02_ID, definicie0102, konfig01, rozpocet0102, vyskyt } from './testy/material'
 
 const ciel = (p: PolozkaPalety) => ('href' in p.ciel ? p.ciel.href : 'akcia')
 
@@ -167,5 +169,30 @@ describe('dlaždice dynamických konfigurátorov v palete (§6.5)', () => {
     expect(dlazdiceVPalete(bezVolieb, BEZ_KONFIGURATOROV)).toEqual([])
     // definícia, ktorú klient nemá (iná revízia), sa preskočí
     expect(dlazdiceVPalete(z.rozpocet, { definicie: {}, aktivne: z.konfiguratory.aktivne })).toEqual([])
+  })
+})
+
+describe('dlaždice 02 Stavba – materiál v palete (kolo k13)', () => {
+  const kz = { definicie: definicie0102(), aktivne: { 'stavba-praca': DEFINICIA_01_ID, 'stavba-material': DEFINICIA_02_ID } }
+  const r = (zapnuty01 = true) => {
+    const x = rozpocet0102(konfig01({ obklad: [vyskyt('o1', { miestnosti: ['m5'] })] }), null)
+    return { ...x, moduly: x.moduly.map((m) => (m.kod === 'stavba-praca' ? { ...m, zapnuty: zapnuty01 } : m)) }
+  }
+  const material = (p: PolozkaPalety[]) => p.filter((x) => x.druh === 'Dlaždica · Stavba – materiál').map((x) => [x.tag, x.nazov, ciel(x)])
+
+  it('iba skupiny, ktorých práca v zákazke je (obklad → materiál na obklad), a Ostatný materiál; vypnutý 01 = iba Ostatný', () => {
+    const s = material(dlazdiceVPalete(r(), kz))
+    expect(s.slice(0, 2)).toEqual([
+      ['02', 'Materiál na obklad stien', '/modul/stavba-material?krok=4'],
+      ['02', 'Vodoinštalačný materiál', '/modul/stavba-material?krok=6'],
+    ])
+    expect(s.map((x) => x[1])).not.toContain('Materiál na dlažbu')
+    expect(material(dlazdiceVPalete(r(false), kz)).map((x) => x[1])).toEqual([
+      'Vodoinštalačný materiál', 'Rohový ventil', 'Rohový ventil práčkový', 'Sifón práčkový', 'Kurenársky materiál', 'PUR pena', 'Vrtáky', 'Zrkadlo Float s opracovaním',
+    ])
+    // opakovaný výpočet nad tým istým stavom dá to isté (zapamätané práce zdroja)
+    const z = r()
+    expect(dlazdiceVPalete(z, kz)).toEqual(dlazdiceVPalete(z, kz))
+    expect(dlazdiceVPalete({ ...z, moduly: [...z.moduly] }, kz)).toEqual(dlazdiceVPalete(z, kz))
   })
 })

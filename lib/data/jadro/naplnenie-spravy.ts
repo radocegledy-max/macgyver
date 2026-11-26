@@ -12,7 +12,8 @@
  *   názov a MJ bez ohľadu na veľkosť písmen a okrajové medzery); uzamknutá verzia vzoru sa nemení.
  * - **šablóny sekcií**: sekcie vzoru v jeho poradí, iba pre modul, ktorý ešte nemá žiadnu šablónu (rovnomenné sekcie
  *   – dvakrát „Interiérové dvere“ – sú v šablóne raz: druhá je ďalší výskyt toho istého, nie iný krok).
- * - **merné jednotky**: m², bm, m, ks, set, bal, km, hod, rol a ďalšie značky z cenníka a zákaziek (v číselníku
+ * - **merné jednotky**: m², bm, m, ks, set, bal, km, hod, rol, balenia materiálu (vrece, kanister, vedro, plechovka,
+ *   kartuša, platňa, sada – konfigurátor 02) a ďalšie značky z cenníka a zákaziek (v číselníku
  *   „m2“ → „m²“, „sety“ → „set“; dáta zákaziek a cenníka sa nemenia), iba chýbajúce značky.
  * - **šablóny miestností**: kódy miestností z údajov položiek vzoru (1.01 …) a z miestností vzoru, iba ak je číselník
  *   prázdny; názov z miestností vzoru, inak prázdny.
@@ -24,7 +25,9 @@
  * - **úvodné zostavy konfigurátorov** (`uvodne-zostavy.ts`) z položiek cenníka vzoru – každá iba raz: ak k jej pevnému
  *   id v AuditLogu už je záznam (vložená, upravená alebo zmazaná), nevloží sa znova; chýbajúca položka sa vynechá.
  * - **dynamický konfigurátor 01** (`definicie-seed.ts`): definícia (revízia 1, iba ak 01 nemá žiadnu), 16 položiek
- *   cenníka s cenou „príklad“, značky a rozmery šablón miestností, 7 miestností vzoru (iba ak vzor nemá žiadnu).
+ *   cenníka s cenou „príklad“, značky a rozmery šablón miestností, 7 miestností vzoru (iba ak vzor nemá žiadnu);
+ *   **konfigurátor 02 Stavba – materiál** nad aktívnou 01 (revízia 1, iba ak 02 nemá žiadnu): 5 nových položiek,
+ *   ceny „príklad“ iba položkám bez ceny.
  *
  * Všetko v jednej transakcii so zámkom; každý zápis ide do AuditLogu so zdrojom `system` a operáciou
  * `sprava.naplnenie`.
@@ -40,7 +43,7 @@ import type { Termin } from '@/lib/kalkulacia'
 import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { rozpocetZRiadkov } from './prevod'
-import { naplnDefinicie, popisDefinicii, type VysledokDefinicii } from './definicie-seed'
+import { naplnDefinicie, popisDefinicii, prazdnyVysledokDefinicii, type VysledokDefinicii } from './definicie-seed'
 import { naplnUvodneZostavy } from './uvodne-zostavy'
 import { nacitajRiadkyVerzii } from './riadky'
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from './zakazky'
@@ -61,6 +64,14 @@ export const ZAKLADNE_MJ: readonly { znacka: string; nazov: string }[] = [
   { znacka: 'km', nazov: 'kilometer' },
   { znacka: 'hod', nazov: 'hodina' },
   { znacka: 'rol', nazov: 'rolka' },
+  // balenia materiálu (konfigurátor 02 – docs/KONFIGURATOR-MATERIAL.md §8.1 bod 6)
+  { znacka: 'vrece', nazov: 'vrece' },
+  { znacka: 'kanister', nazov: 'kanister' },
+  { znacka: 'vedro', nazov: 'vedro' },
+  { znacka: 'plechovka', nazov: 'plechovka' },
+  { znacka: 'kartuša', nazov: 'kartuša' },
+  { znacka: 'platňa', nazov: 'platňa' },
+  { znacka: 'sada', nazov: 'sada' },
 ]
 
 /** Polia cenníka, ktoré naplnenie dopĺňa (názvy ako v AuditLogu). */
@@ -145,7 +156,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
       nastaveniaModulov: 0,
       predvoleneTexty: { moduly: 0, poznamky: 0, terminy: 0, platby: 0 },
       zostavy: { nove: 0, vynechanePolozky: 0 },
-      definicie: { definicia: false, novePolozky: 0, chybajucePolozky: [], sablonyMiestnosti: { nove: 0, doplnene: 0 }, miestnostiVzoru: 0 },
+      definicie: prazdnyVysledokDefinicii(),
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
@@ -473,7 +484,8 @@ export function popisNaplnenia(v: VysledokNaplnenia): string[] {
   if (v.zostavy.vynechanePolozky > 0) riadky.push(`položky úvodných zostáv, ktoré cenník nemá (vynechané): ${v.zostavy.vynechanePolozky}`)
   riadky.push(...popisDefinicii(v.definicie))
   const d = v.definicie
-  const definicie = Number(d.definicia) + d.sablonyMiestnosti.nove + d.sablonyMiestnosti.doplnene + d.miestnostiVzoru + d.chybajucePolozky.length
+  const definicie =
+    Number(d.definicia) + d.sablonyMiestnosti.nove + d.sablonyMiestnosti.doplnene + d.miestnostiVzoru + d.chybajucePolozky.length + Number(d.material.definicia) + d.material.chybajucePolozky.length
   const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly + v.zostavy.nove + definicie
   if (doplnene === 0) riadky.push('Nič nebolo treba doplniť.')
   return riadky

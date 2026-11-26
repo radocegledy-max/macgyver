@@ -306,6 +306,7 @@ const MNOZSTVO_DLAZDICE: Readonly<Record<Dlazdica['mnozstvo']['druh'], string>> 
   rozmer: 'dĺžka × výška',
   rucne: 'zadané množstvo',
   odvodene: 'odvodené z inej práce',
+  zPrace: 'materiál z prác iného konfigurátora',
 }
 
 /** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */

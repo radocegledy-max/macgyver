@@ -210,6 +210,15 @@
     },
     {
       "ucel": "agent",
+      "obsahuje": "<prikaz>pribudne druhá kúpeľňa 2 × 2,5 m, pridaj ju a zapni aj čalúnenie",
+      "kroky": [
+        { "nastroje": [{ "nazov": "navrhni_miestnosti", "vstup": { "miestnosti": [{ "nazov": "Kúpeľňa 2", "dlzka": "2", "sirka": "2.5" }], "dovod": "Druhá kúpeľňa z príkazu." } }] },
+        { "nastroje": [{ "nazov": "navrhni_moduly", "vstup": { "moduly": [{ "kod": "calunenie", "zapnuty": true, "dovod": "Čalúnenie podľa príkazu." }] } }] },
+        { "text": "Pridávam druhú kúpeľňu 2 × 2,5 m a zapínam čalúnenie." }
+      ]
+    },
+    {
+      "ucel": "agent",
       "obsahuje": "<prikaz>pribudne druhá kúpeľňa 2 × 2,5 m",
       "kroky": [
         { "nastroje": [{ "nazov": "navrhni_miestnosti", "vstup": { "miestnosti": [{ "nazov": "Kúpeľňa 2", "dlzka": "2", "sirka": "2.5" }], "dovod": "Druhá kúpeľňa z príkazu." } }] },

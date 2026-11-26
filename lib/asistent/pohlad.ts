@@ -51,6 +51,7 @@ export const POPIS_UPOZORNENIA: Record<KodUpozornenia, string> = {
   sucetSplatok: 'súčet splátok',
   vazbaNeexistuje: 'chybná väzba na výmeru',
   chybaVymery: 'chyba výmery',
+  cenaPriklad: 'cena „príklad“',
 }
 
 const POPIS_ROZSAHU = { nizka: 'nákup pod obvyklým rozsahom', vysoka: 'nákup nad obvyklým rozsahom' } as const
@@ -360,7 +361,8 @@ function hodnota(x: Cislo | null, format: RiadokZhrnutia['format'], nova: boolea
 
 /**
  * Riadky výsledku príkazu „prirážka 20,0 % → 21,44 %“, „predaj 8 893,58 € → 9 000,00 €“ (Main:771–772). Hodnoty sú
- * z rozdielu v obchode (voči aktuálnemu stavu); kým ho niet, zo servera. Pridá „rozdiel“ predaja modulu v € a riadky
+ * z rozdielu v obchode (voči aktuálnemu stavu); kým ho niet, zo servera. Pridá „rozdiel“ predaja modulu v € (keď návrh
+ * prepočítal aj iný konfigurátor – materiál 02 pri prácach v 01 – rozdiel predaja zákazky) a riadky
  * operácií, ktoré menia položky (pridať / odobrať / zmeniť). S `generovana` sa riadky volieb dynamického konfigurátora
  * (pridané, zmenené aj odobraté generované riadky a sekcie iba pre ne) vynechajú – návrh ich povie ako práce
  * (`praceNavrhu`, kolo k11).
@@ -377,19 +379,25 @@ export function vysledokPrikazu(o: {
   generovana?: (id: string) => boolean
 }): { riadky: RiadokVysledku[]; rozdiel: string | null; zmeny: ZmenaVysledku[] } {
   const m = o.navrh?.rozdiel?.moduly.find((x) => x.kod === o.kod)
+  // iné konfigurátory, ktoré návrh prepočítal (materiál 02 pri návrhu prác v 01, kolo k13) – riadok „predaj <názov>“
+  const ine = o.navrh?.rozdiel?.moduly.filter((x) => x.kod !== o.kod && x.pred.predaj !== x.po.predaj) ?? []
   const ziva = (r: RiadokZhrnutia): [Cislo | null, Cislo | null] => {
     if (!m) return [r.pred, r.po]
     if (r.popis === 'prirážka') return [m.prirazkaModulu.pred, m.prirazkaModulu.po]
     if (r.popis === 'predaj') return [m.pred.predaj, m.po.predaj]
     if (r.popis === 'zisk') return [m.pred.zisk, m.po.zisk]
     if (r.popis === 'bez ceny') return [String(m.bezCeny.pred), String(m.bezCeny.po)]
+    const iny = ine.find((x) => r.popis === `predaj ${x.nazov}`)
+    if (iny) return [iny.pred.predaj, iny.po.predaj]
     return [r.pred, r.po]
   }
   const riadky = o.riadky.map((r) => {
     const [pred, po] = ziva(r)
     return { popis: r.popis, pred: hodnota(pred, r.format, false), po: hodnota(po, r.format, true) }
   })
-  const rozdiel = m ? `${m.rozdiel.predaj.startsWith('-') ? '' : '+'}${eur(m.rozdiel.predaj)}` : null
+  // rozdiel predaja modulu; keď návrh prepočítal aj iný konfigurátor, rozdiel celej zákazky (engine)
+  const zmena = m ? (ine.length > 0 && o.navrh?.rozdiel ? o.navrh.rozdiel.zakazka.rozdiel.predaj : m.rozdiel.predaj) : null
+  const rozdiel = zmena !== null ? `${zmena.startsWith('-') ? '' : '+'}${eur(zmena)}` : null
 
   const noveSekcie = new Map<string, string>()
   const zmeny: ZmenaVysledku[] = []

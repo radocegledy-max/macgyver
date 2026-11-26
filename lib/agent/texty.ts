@@ -52,9 +52,16 @@ function pridanych(n: number): string {
   return n === 1 ? 'Pridaná' : n >= 2 && n <= 4 ? 'Pridané' : 'Pridaných'
 }
 
-/** Dôvod preskočenia ako vedľajšia veta. */
-export function textDovodu(d: DovodPreskocenia): string {
+/** Miesto v konfigurátore: „v Stavbe – práca“ (Stavba → v Stavbe), iný názov „v konfigurátore Okná“. */
+function vKonfiguratore(nazov: string): string {
+  return /^Stavba(\s|$)/.test(nazov) ? `v ${nazov.replace(/^Stavba/, 'Stavbe')}` : `v konfigurátore ${nazov}`
+}
+
+/** Dôvod preskočenia ako vedľajšia veta; `zdroj` = názov zdrojového konfigurátora pri dôvode `bezPrace`. */
+export function textDovodu(d: DovodPreskocenia, zdroj?: string): string {
   switch (d) {
+    case 'bezPrace':
+      return zdroj ? `práca ${vKonfiguratore(zdroj)} nie je` : 'práca, z ktorej sa materiál počíta, v zákazke nie je'
     case 'uzVZakazke':
       return 'už v zákazke je'
     case 'archivovana':
@@ -71,6 +78,8 @@ export function textDovodu(d: DovodPreskocenia): string {
       return 'rýchly štart už neexistuje'
     case 'dlazdicaUzMaVyskyt':
       return 'práca už je zvolená – skript ju nemení'
+    case 'materialUzPridany':
+      return 'materiál už je pridaný – skript ho nemení'
   }
 }
 
@@ -122,7 +131,7 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
     const prva = dalsie.shift() ?? 'Hotovo.'
     hlavna = suma ? prva.replace(/\.$/, `${suma}.`) : prva
   }
-  const preskocene = v.preskocene.map((p) => `${p.nazov} – ${textDovodu(p.dovod)}`)
+  const preskocene = v.preskocene.map((p) => `${p.nazov} – ${textDovodu(p.dovod, p.zdroj === undefined ? undefined : nazov(p.zdroj))}`)
   return { hlavna, dalsie, preskocene }
 }
 

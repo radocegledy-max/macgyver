@@ -13,12 +13,15 @@ export type Token =
   | { druh: 'miestnosti' }
   | { druh: 'rozmer' }
   | { druh: 'podmienka'; text: string; ak: PodmienkaVyskytu }
+  /** názov materiálu (položka cenníka riadku skupiny materiálu) */
+  | { druh: 'material' }
 
 export function tokenZCasti(c: CastSablony): Token {
   if (typeof c === 'string') return { druh: 'text', text: c }
   if ('parameter' in c) return { druh: 'parameter', parameter: c.parameter, tvar: c.tvar, predpona: c.predpona, vynechatNeutralnu: c.vynechatNeutralnu }
   if ('miestnosti' in c) return { druh: 'miestnosti' }
   if ('rozmer' in c) return { druh: 'rozmer' }
+  if ('material' in c) return { druh: 'material' }
   return { druh: 'podmienka', text: c.text, ak: c.ak }
 }
 
@@ -34,6 +37,8 @@ export function castZTokenu(t: Token): CastSablony {
       return { rozmer: true }
     case 'podmienka':
       return { text: t.text, ak: t.ak }
+    case 'material':
+      return { material: true }
   }
 }
 
@@ -77,6 +82,8 @@ export function popisTokenu(t: Token, dl: Pick<Dlazdica, 'parametre'>): string {
       return 'rozmer'
     case 'podmienka':
       return `„${t.text}“ keď ${textPodmienky(dl, t.ak)}`
+    case 'material':
+      return 'názov položky cenníka'
   }
 }
 
@@ -85,9 +92,9 @@ export const UKAZKA_MIESTNOSTI = { nazvy: ['Kúpeľňa', 'WC'], pocetVsetkych: 7
 
 /**
  * Náhľad názvu riadku: predvolené voľby dlaždice (prípadne `hodnoty` navyše), miestnosti Kúpeľňa a WC pri zdroji
- * z miestností, rozmer 4,00 × 2,60 m pri zdroji rozmer.
+ * z miestností, rozmer 4,00 × 2,60 m pri zdroji rozmer; `material` = názov materiálu riadku skupiny (položka cenníka).
  */
-export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinicie, hodnoty: Record<Id, HodnotaParametra> = {}): string {
+export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinicie, hodnoty: Record<Id, HodnotaParametra> = {}, material?: string): string {
   const parametre: Record<Id, HodnotaParametra> = {}
   for (const p of dl.parametre) {
     const h = hodnoty[p.id] ?? predvolenaHodnota(p)
@@ -99,6 +106,7 @@ export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinici
     texty,
     miestnosti: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' ? UKAZKA_MIESTNOSTI : null,
     rozmer: dl.mnozstvo.druh === 'rozmer' ? { dlzka: dl.mnozstvo.dlzka, vyska: '2.6' } : null,
+    ...(material !== undefined ? { material } : {}),
   }).trim()
 }
 

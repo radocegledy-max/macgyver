@@ -19,11 +19,12 @@ import { useDynamicky } from './KontextDynamicky'
  */
 export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { onRozpocet: () => void; rozpocetVzdy: boolean; onBezCeny: () => void }) {
   const { kod, index, kroky, prejdi, interne, nastavPrirazku } = useKonfigurator()
-  const { vm, oznam } = useDynamicky()
+  const { vm, oznam, viditelne } = useDynamicky()
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const poradie = useVysledok((v) => v.poradieModulov)
   const zapnute = useMemo(() => zapnuteKonfiguratory(moduly, poradie), [moduly, poradie])
-  const nav = navigaciaKroku({ kod, index, pocetKrokov: kroky.length, zapnute })
+  // skryté kroky (materiál bez prác) Späť a Ďalej preskočia
+  const nav = navigaciaKroku({ kod, index, pocetKrokov: kroky.length, zapnute, viditelne })
   const cin = (c: CielKroku, text: CinListy['text'], rz: string): CinListy =>
     c.druh === 'krok' ? { text, rz, onClick: () => prejdi({ index: c.index }) } : { text, rz, href: c.href }
   const casti = castiStavu({ predaj: vm.predaj.zaokruhlene, pocet: vm.pocetPoloziek })

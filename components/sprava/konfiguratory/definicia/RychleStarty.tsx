@@ -12,9 +12,10 @@ import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { fcislo, plural } from '@/lib/kalkulacia/format'
 import type { Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { chybyDefinicie, textChyby } from '@/lib/sprava/definicia/chyby'
-import { miestnostiNahladu, nahladStartu, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
+import { miestnostiNahladu, nahladStartu, zavisiOdPrac, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
 import { textVyberu } from '@/lib/sprava/definicia/texty'
-import { miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { maSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
 import { Blok, IkonaDlazdice, ikonyNaVyber, PoleCisla, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
@@ -25,6 +26,9 @@ export function textNahladu(n: NahladStartu): string {
   return `${plural(n.pocetRiadkov, 'položka', 'položky', 'položiek')} · ${fcislo(n.predaj.zaokruhlene, 0, 0)} €`
 }
 
+/** Materiál k práci: počet a suma závisia od prác zákazky – v Správe sa neukážu. */
+const ZAVISI = 'Závisí od prác v zákazke'
+
 /**
  * Rýchle štarty (Správa → Dlaždice a voľby): karty ako „Začnite jedným klikom“ v zákazke s počtom riadkov a sumou na
  * miestnostiach zo šablóny; ⋯ poradie a odstránenie (oznam s Vrátiť), klik otvorí panel.
@@ -33,20 +37,25 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
   const { definicia, data, ceny, uloz } = useEditor()
   const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
   const nahlady = useMemo(
-    () => Object.fromEntries(definicia.rychleStarty.map((r) => [r.id, nahladStartu(definicia, r, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })])),
+    () => Object.fromEntries(definicia.rychleStarty.map((r) => [r.id, zavisiOdPrac(definicia, r) ? null : nahladStartu(definicia, r, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })])),
     [definicia, ceny, data.prirazka, data.vypocet, miestnosti],
   )
   const plocha = miestnosti.length
+  const zavisia = definicia.rychleStarty.filter((r) => zavisiOdPrac(definicia, r)).length
+  const popis =
+    zavisia > 0 && zavisia === definicia.rychleStarty.length
+      ? '„Začnite jedným klikom“ v zákazke – materiál k prácam naraz. Počet položiek a suma závisia od prác v zákazke – ukážu sa až tam.'
+      : `„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti)${zavisia > 0 ? '; materiál k práci závisí od prác v zákazke' : ''}.`
   return (
     <BoxCasti
       nadpis="Rýchle štarty"
-      popis={`„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti).`}
+      popis={popis}
       data-rz="rychle-starty"
     >
       <TeloBoxu>
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Rýchle štarty">
           {definicia.rychleStarty.map((r, i) => {
-            const n = nahlady[r.id] as NahladStartu
+            const n = nahlady[r.id] as NahladStartu | null
             return (
               <li key={r.id} className="relative" data-start={r.nazov}>
                 <button type="button" aria-haspopup="dialog" onClick={() => onOtvor(r.id)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-line bg-card py-3 pl-3.5 pr-14 text-left transition-colors duration-150 hover:border-accent">
@@ -59,8 +68,8 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
                       {r.nazov}
                     </span>
                     <span className="mt-0.5 block text-sm font-medium text-ink-2 num" data-rz="nahlad-startu">
-                      {textNahladu(n)}
-                      {n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}
+                      {n ? textNahladu(n) : ZAVISI}
+                      {n && n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}
                     </span>
                   </span>
                 </button>
@@ -165,9 +174,14 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   const [novy, setNovy] = useState(!existujuci)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajRychlyStart(definicia, start) : nahradRychlyStart(definicia, start)), [definicia, start, novy])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia).map(textChyby), [novaDef, definicia])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, data.zdroje).map(textChyby), [novaDef, definicia, data.zdroje])
   const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
-  const nahlad = useMemo(() => (chyby.length ? null : nahladStartu(novaDef, start, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })), [chyby.length, novaDef, start, ceny, data.prirazka, data.vypocet, miestnosti])
+  const zavisi = zavisiOdPrac(novaDef, start)
+  const nahlad = useMemo(
+    () => (chyby.length || zavisi ? null : nahladStartu(novaDef, start, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })),
+    [chyby.length, zavisi, novaDef, start, ceny, data.prirazka, data.vypocet, miestnosti],
+  )
+  const kVsetkym = start.vsetkyZPrace !== undefined
   const dlazdice = vsetkyDlazdice(definicia)
   const navrhy = zname(definicia, data.sablonaMiestnosti)
   const zmenene = novy || JSON.stringify(start) !== JSON.stringify(povodny)
@@ -186,7 +200,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   return (
     <PanelEditora
       nadpis={novy ? 'Nový rýchly štart' : povodny.nazov}
-      podnadpis="Rýchly štart nahradí výber dlaždíc v zákazke týmito výskytmi."
+      podnadpis={kVsetkym ? 'Rýchly štart pridá v zákazke materiál k prácam, ktoré v nej sú.' : 'Rýchly štart nahradí výber dlaždíc v zákazke týmito výskytmi.'}
       tlacidlo={novy ? 'Pridať rýchly štart' : 'Uložiť rýchly štart'}
       zmenene={zmenene}
       chyby={chyby}
@@ -217,6 +231,10 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
               <strong className="font-bold text-ink num">{textNahladu(nahlad)}</strong> bez DPH
               {nahlad.bezCeny > 0 && ` · ${nahlad.bezCeny} bez ceny`} · na {plural(miestnosti.length, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny
             </>
+          ) : zavisi ? (
+            <>
+              <strong className="font-bold text-ink">{ZAVISI}</strong> – materiál sa pridá k prácam, ktoré v nej sú, s cenami z cenníka.
+            </>
           ) : (
             'Náhľad sa ukáže po oprave chýb.'
           )}
@@ -228,91 +246,116 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
           <VyberIkony ikona={start.ikona} ikony={ikonyNaVyber([...definicia.rychleStarty.map((r) => r.ikona), ...dlazdice.map((x) => x.dlazdica.ikona)])} onZmen={(ikona) => setStart({ ...start, ikona })} />
         </div>
       </Blok>
-      <Blok nadpis={`Výskyty (${start.vyskyty.length})`} popis="Každý výskyt zapne dlaždicu s miestnosťami a voľbami – dlaždica môže byť aj viackrát (dve maľby)." rz="vyskyty-startu">
-        <ol className="grid gap-2" aria-label="Výskyty rýchleho štartu">
-          {start.vyskyty.map((v, i) => {
-            const m = miestoDlazdice(definicia, v.dlazdica)
-            const dl = m?.dlazdica
-            return (
-              <li key={i} className={RIADOK_PANELA} data-vyskyt={dl?.nazov ?? ''}>
-                <div className="flex items-end gap-1">
-                  <VyberPola popis={`${i + 1}. dlaždica`} value={v.dlazdica} onChange={(e) => zmenVyskyt(i, novyVyskytStartu(e.currentTarget.value))} className="min-w-0 flex-1">
-                    {!dl && <option value={v.dlazdica}>dlaždica, ktorá už nie je</option>}
-                    {definicia.kroky.map((k) => (
-                      <optgroup key={k.id} label={k.nazov}>
-                        {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.nazov}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </VyberPola>
-                  <TlacidlaRiadku
-                    nazov={`výskyt ${dl?.nazov ?? i + 1}`}
-                    prvy={i === 0}
-                    posledny={i === start.vyskyty.length - 1}
-                    onPosun={(smer) => {
-                      const vyskyty = posunVZozname(start.vyskyty, i, smer)
-                      if (vyskyty) setStart({ ...start, vyskyty })
-                    }}
-                    onOdober={() => setStart({ ...start, vyskyty: start.vyskyty.filter((_, j) => j !== i) })}
-                  />
-                </div>
-                {dl && (
-                  <div className="mt-2 grid gap-2">
-                    {dl.mnozstvo.druh === 'miestnosti' && (
-                      <>
-                        <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => zmenVyskyt(i, { ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
-                        {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(miestnosti) => zmenVyskyt(i, { ...v, miestnosti })} navrhy={navrhy} sPrvou />}
-                      </>
-                    )}
-                    <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => zmenVyskyt(i, { ...v, parametre })} />
-                    {dl.mnozstvo.druh === 'kusy' && (
-                      <div className="flex flex-wrap items-end gap-2">
-                        <VyberPola
-                          popis="Kusy"
-                          value={v.mnozstvo?.druh ?? ''}
-                          onChange={(e) => {
-                            const x = e.currentTarget.value
-                            zmenVyskyt(i, { ...v, mnozstvo: x === 'pevne' ? { druh: 'pevne', hodnota: '1' } : x === 'navrh' ? { druh: 'navrh' } : null })
-                          }}
-                          className="min-w-0 basis-48"
-                        >
-                          <option value="">predvolené ({dl.mnozstvo.predvolene})</option>
-                          <option value="pevne">pevný počet</option>
-                          {dl.navrhMnozstva && <option value="navrh">{dl.navrhMnozstva.text}</option>}
-                        </VyberPola>
-                        {v.mnozstvo?.druh === 'pevne' && <PoleCisla popis="Počet" hodnota={v.mnozstvo.hodnota} onZmen={(x) => x !== null && zmenVyskyt(i, { ...v, mnozstvo: { druh: 'pevne', hodnota: x } })} className="w-32" />}
-                      </div>
-                    )}
+      {(maSkupiny(definicia) || kVsetkym) && (
+        <Blok nadpis="Materiál ku všetkým prácam" rz="k-vsetkym-pracam">
+          <Zaskrtni
+            popis="Materiál ku všetkým prácam"
+            napoveda="V zákazke pridá materiál ku každej práci, ktorá v nej je – namiesto výberu dlaždíc nižšie."
+            checked={kVsetkym}
+            onZmen={(x) => {
+              if (x) setStart({ ...start, vsetkyZPrace: { znacka: null }, vyskyty: [] })
+              else setStart(bezPoli(start, 'vsetkyZPrace'))
+            }}
+            rz="vsetky-z-prace"
+          />
+          {kVsetkym && (
+            <Zaskrtni
+              popis="Iba lepidlá, hmoty a farby"
+              napoveda="Pridá iba riadky so značkou „lepidlá, hmoty a farby“; ostatné ostanú vypnuté a materiál bez takého riadku sa nepridá."
+              checked={start.vsetkyZPrace?.znacka != null}
+              onZmen={(x) => setStart({ ...start, vsetkyZPrace: { znacka: x ? 'hmota' : null } })}
+              rz="iba-hmoty"
+            />
+          )}
+        </Blok>
+      )}
+      {!kVsetkym && (
+        <Blok nadpis={`Výskyty (${start.vyskyty.length})`} popis="Každý výskyt zapne dlaždicu s miestnosťami a voľbami – dlaždica môže byť aj viackrát (dve maľby)." rz="vyskyty-startu">
+          <ol className="grid gap-2" aria-label="Výskyty rýchleho štartu">
+            {start.vyskyty.map((v, i) => {
+              const m = miestoDlazdice(definicia, v.dlazdica)
+              const dl = m?.dlazdica
+              return (
+                <li key={i} className={RIADOK_PANELA} data-vyskyt={dl?.nazov ?? ''}>
+                  <div className="flex items-end gap-1">
+                    <VyberPola popis={`${i + 1}. dlaždica`} value={v.dlazdica} onChange={(e) => zmenVyskyt(i, novyVyskytStartu(e.currentTarget.value))} className="min-w-0 flex-1">
+                      {!dl && <option value={v.dlazdica}>dlaždica, ktorá už nie je</option>}
+                      {definicia.kroky.map((k) => (
+                        <optgroup key={k.id} label={k.nazov}>
+                          {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.nazov}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </VyberPola>
+                    <TlacidlaRiadku
+                      nazov={`výskyt ${dl?.nazov ?? i + 1}`}
+                      prvy={i === 0}
+                      posledny={i === start.vyskyty.length - 1}
+                      onPosun={(smer) => {
+                        const vyskyty = posunVZozname(start.vyskyty, i, smer)
+                        if (vyskyty) setStart({ ...start, vyskyty })
+                      }}
+                      onOdober={() => setStart({ ...start, vyskyty: start.vyskyty.filter((_, j) => j !== i) })}
+                    />
                   </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-        <label className="mt-3 grid max-w-sm gap-1.5">
-          <span className={TRIEDA_STITKU}>Pridať výskyt dlaždice</span>
-          <select
-            value=""
-            onChange={(e) => e.currentTarget.value && setStart({ ...start, vyskyty: [...start.vyskyty, novyVyskytStartu(e.currentTarget.value)] })}
-            className={TRIEDA_POLA}
-            data-rz="pridat-vyskyt"
-          >
-            <option value="">+ Vyberte dlaždicu…</option>
-            {definicia.kroky.map((k) => (
-              <optgroup key={k.id} label={k.nazov}>
-                {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.nazov}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-      </Blok>
+                  {dl && (
+                    <div className="mt-2 grid gap-2">
+                      {dl.mnozstvo.druh === 'miestnosti' && (
+                        <>
+                          <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => zmenVyskyt(i, { ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
+                          {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(miestnosti) => zmenVyskyt(i, { ...v, miestnosti })} navrhy={navrhy} sPrvou />}
+                        </>
+                      )}
+                      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => zmenVyskyt(i, { ...v, parametre })} />
+                      {dl.mnozstvo.druh === 'kusy' && (
+                        <div className="flex flex-wrap items-end gap-2">
+                          <VyberPola
+                            popis="Kusy"
+                            value={v.mnozstvo?.druh ?? ''}
+                            onChange={(e) => {
+                              const x = e.currentTarget.value
+                              zmenVyskyt(i, { ...v, mnozstvo: x === 'pevne' ? { druh: 'pevne', hodnota: '1' } : x === 'navrh' ? { druh: 'navrh' } : null })
+                            }}
+                            className="min-w-0 basis-48"
+                          >
+                            <option value="">predvolené ({dl.mnozstvo.predvolene})</option>
+                            <option value="pevne">pevný počet</option>
+                            {dl.navrhMnozstva && <option value="navrh">{dl.navrhMnozstva.text}</option>}
+                          </VyberPola>
+                          {v.mnozstvo?.druh === 'pevne' && <PoleCisla popis="Počet" hodnota={v.mnozstvo.hodnota} onZmen={(x) => x !== null && zmenVyskyt(i, { ...v, mnozstvo: { druh: 'pevne', hodnota: x } })} className="w-32" />}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+          <label className="mt-3 grid max-w-sm gap-1.5">
+            <span className={TRIEDA_STITKU}>Pridať výskyt dlaždice</span>
+            <select
+              value=""
+              onChange={(e) => e.currentTarget.value && setStart({ ...start, vyskyty: [...start.vyskyty, novyVyskytStartu(e.currentTarget.value)] })}
+              className={TRIEDA_POLA}
+              data-rz="pridat-vyskyt"
+            >
+              <option value="">+ Vyberte dlaždicu…</option>
+              {definicia.kroky.map((k) => (
+                <optgroup key={k.id} label={k.nazov}>
+                  {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nazov}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        </Blok>
+      )}
     </PanelEditora>
   )
 }

@@ -1,0 +1,355 @@
+'use client'
+
+import { useId, useState, type ReactNode } from 'react'
+import { Chip } from '@/components/ui/Chip'
+import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
+import { Prepinac } from '@/components/ui/Prepinac'
+import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
+import { Volba } from '@/components/ui/Volba'
+import { parseNum, type Cislo } from '@/lib/kalkulacia'
+import { cislo, d } from '@/lib/kalkulacia/desatinne'
+import { eur, fcislo } from '@/lib/kalkulacia/format'
+import { hodnotyVyskytu, volbyParametra } from '@/lib/kalkulacia/konfigurator'
+import type { Dlazdica, VlastnaDlazdica, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import {
+  nastavKusy,
+  nastavMnozstvoSucasti,
+  nastavNakupPrepisu,
+  nastavPrepisCeny,
+  nastavVlastneMnozstvo,
+  odstranVlastnuPracu,
+  prepniDlazdicu,
+  prepniSucast,
+  zvolParameter,
+} from '@/lib/konfigurator/dynamicky/akcie'
+import { cenaPohladu, doPolaMnozstva, jednotkaPoctu, textMnozstvaRiadku, type CenaPohladu, type RiadokMaterialuPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { vRozsahu } from '@/lib/operacie/cisla'
+import { AkoSaRata } from './AkoSaRata'
+import { useDynamicky } from './KontextDynamicky'
+import { CipPridat } from './ParameterVolby'
+import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
+import { PoleCisla } from './PoleCisla'
+import { VlastnaVolba } from './VlastnaVolba'
+import { VypocetSlovami } from './VypocetSlovami'
+
+/** Riadok materiálu (predloha `.mr`): prepínač · názov a položka · suma; pod nimi detail (od 768 px odsadený o prepínač). */
+const RIADOK = 'grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-3 first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5'
+const DETAIL = 'col-span-2 col-start-2 mt-2 flex min-w-0 flex-col gap-2 max-md:col-span-3 max-md:col-start-1'
+const SUMA = 'whitespace-nowrap rounded-md px-1 pt-px text-right text-[15px] num -mr-1'
+
+/** Hlavička riadku: prepínač (názov z textu), názov a tichá položka cenníka, suma vpravo. */
+function HlavaRiadku({ id, nazov, popis, zapnuta, suma, sumaRef, upravy, onPrepni }: { id: string; nazov: string; popis: ReactNode; zapnuta: boolean; suma: string; sumaRef: React.Ref<HTMLSpanElement>; upravy: boolean; onPrepni: (z: boolean) => void }) {
+  return (
+    <>
+      <span className="-mt-1.5 grid place-items-center self-start max-md:-ml-1">
+        <Prepinac zapnuty={zapnuta} oznacenie={`${id}-n`} popis={zapnuta ? undefined : `${id}-v`} disabled={!upravy} onPrepni={onPrepni} rz="prepinac-riadku" />
+      </span>
+      <span className="min-w-0 pt-px">
+        <span id={`${id}-n`} className={cx('block text-[14.5px] leading-snug', zapnuta ? 'font-bold text-ink' : 'font-semibold text-ink-2')}>
+          {nazov}
+        </span>
+        {popis && <span className="mt-px block text-[12.5px] text-ink-2">{popis}</span>}
+      </span>
+      <span ref={sumaRef} className={cx(SUMA, zapnuta ? 'font-extrabold text-ink' : 'font-semibold text-ink-2')} data-rz="suma-riadku">
+        {suma}
+      </span>
+    </>
+  )
+}
+
+/** Počítadlo kusov / pole množstva riadku (zakrývanie, „Ešte sa hodí“, vlastný materiál). */
+function Pocitadlo({ q, mj, nazov, minimum, onMnozstvo, rz }: { q: Cislo; mj: string; nazov: string; minimum: number; onMnozstvo: (q: Cislo) => void; rz: string }) {
+  const n = cislo(d(q).toDecimalPlaces(0))
+  const krok = (smer: 1 | -1, text: string) => {
+    const t = parseNum(text) ?? n
+    const novy = d(t).plus(smer)
+    if (novy.gte(minimum)) onMnozstvo(cislo(novy))
+  }
+  const tlacidlo = 'grid size-11 place-items-center rounded-xl bg-card text-ink ramik-pola transition-colors duration-150 hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:text-ink'
+  return (
+    <span className="inline-flex items-center gap-1.5" data-rz={rz}>
+      <button type="button" aria-label={`O kus menej – ${nazov}`} disabled={d(n).lte(minimum)} onClick={() => krok(-1, n)} className={tlacidlo} data-rz="kus-menej">
+        <Icon name="minus" size={18} />
+      </button>
+      <PoleCisla
+        hodnota={fcislo(n, 0, 3)}
+        onPotvrd={(text) => {
+          const v = parseNum(text)
+          if (v !== null && vRozsahu(v, 'mnozstvo') && d(v).gte(minimum) && !d(v).eq(n)) onMnozstvo(v)
+        }}
+        onSipka={krok}
+        nazov={`Počet – ${nazov}`}
+        sirka="w-[44px]"
+        stred
+        inputMode="numeric"
+        rz="pocet-riadku"
+      />
+      <button type="button" aria-label={`O kus viac – ${nazov}`} onClick={() => krok(1, n)} className={tlacidlo} data-rz="kus-viac">
+        <Icon name="plus" size={18} />
+      </button>
+      <span className="text-[13px] font-semibold text-ink-2">{jednotkaPoctu(n, mj)}</span>
+    </span>
+  )
+}
+
+/** Vlastný variant zákazky, ktorý má riadok zvolený (názov a cenu z „+ vlastné“) – „Uložiť do Správy“ pri jeho cene. */
+type VlastnyVariant = { dlazdica: string; parameter: string; volba: string; nazov: string }
+
+/** Zvolený variant riadku, ak je vlastný variant zákazky (x-…); inak null. */
+function vlastnyVariantRiadku(konfig: Parameters<typeof hodnotyVyskytu>[0], dl: Dlazdica, vyskyt: Vyskyt, r: RiadokMaterialuPohladu): VlastnyVariant | null {
+  if (!r.variant) return null
+  const h = hodnotyVyskytu(konfig, dl, vyskyt)[r.variant.parameter.id]
+  return h?.typ === 'volba' && h.vlastna && h.volba ? { dlazdica: dl.id, parameter: r.variant.parameter.id, volba: h.volba.id, nazov: h.volba.nazov } : null
+}
+
+/**
+ * Pole ceny za balenie so štítkom pôvodu (zápis prepisu pod kľúčom riadku – variant: kľúč výrobku). „Uložiť do Správy“
+ * (iba Admin): pri prepise ceny výrobku z cenníka nová cena; pri vlastnom variante celý variant (názov, balenie, cena)
+ * – jeho spotrebu potom upraví Admin v Správe.
+ */
+function CenaRiadku({ cena, nazov, kluc, vlastny }: { cena: CenaPohladu; nazov: string; kluc: string; vlastny: VlastnyVariant | null }) {
+  const { konfig, zmen, upravy, interne, modul, ulozitDoSpravy, kod, data } = useDynamicky()
+  const prepis = konfig.prepisyCien[cena.kluc]
+  const ulozenie = !ulozitDoSpravy
+    ? null
+    : vlastny
+      ? ulozitDoSpravy({
+          druh: 'volba',
+          modul: kod,
+          verziaId: data.verziaId,
+          dlazdica: vlastny.dlazdica,
+          parameter: vlastny.parameter,
+          volba: vlastny.volba,
+          nazov: vlastny.nazov,
+          rozmer: null,
+          percento: null,
+          vyska: null,
+          predajMj: prepis?.predajMj ?? null,
+          nakupMj: prepis?.nakupMj ?? null,
+        })
+      : prepis && cena.zdroj !== 'vlastna'
+        ? ulozitDoSpravy({ druh: 'cena', modul: kod, verziaId: data.verziaId, kluc: cena.kluc, predajMj: prepis.predajMj, nakupMj: prepis.nakupMj })
+        : null
+  return (
+    <PoleCeny
+      cena={cena}
+      nazov={`Cena za ${cena.mj} – ${nazov}`}
+      kluc={kluc}
+      upravy={upravy}
+      interne={interne}
+      onCena={(c) => zmen(nastavPrepisCeny(konfig, cena.kluc, c, { snimka: cena.snimka, prirazka: modul.prirazka }))}
+      onNakup={(c) => {
+        if (cena.predajMj !== null) zmen(nastavNakupPrepisu(konfig, cena.kluc, c, cena.predajMj, { snimka: cena.snimka, prirazka: modul.prirazka }))
+      }}
+      ulozenie={ulozenie}
+    />
+  )
+}
+
+/**
+ * Varianty riadku (ukážka `htmlVarianty`): rádiá-čipy s cenou za balenie („Flexibilné 13,90 €“), za odporúčanou voľbou
+ * štítok „odporúčané pre veľký formát“ (iba text – zvolený variant sa sám nemení) a „+ vlastné“ (názov, balenie, cena).
+ */
+function VariantyMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vyskyt; r: RiadokMaterialuPohladu & { variant: NonNullable<RiadokMaterialuPohladu['variant']> } }) {
+  const { konfig, zmen, upravy, vlastnaForma, nastavVlastnuFormu } = useDynamicky()
+  const p = r.variant.parameter
+  const hodnoty = hodnotyVyskytu(konfig, dl, vyskyt)
+  const h = hodnoty[p.id]
+  const zvolena = h?.typ === 'volba' ? h.volba?.id : undefined
+  const formaOtvorena = vlastnaForma?.vyskyt === vyskyt.id && vlastnaForma.parameter === p.id
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0" data-rz={`parameter-${p.id}`}>
+      <legend className="sr-only">
+        {p.nazov} – {r.nazov}
+      </legend>
+      {volbyParametra(konfig, dl.id, p).map((v) => {
+        const odp = r.variant.odporucane.find((o) => o.volba === v.id)
+        return (
+          <span key={v.id} className="contents">
+            <Volba name={`${vyskyt.id}-${p.id}`} value={v.id} checked={v.id === zvolena} disabled={!upravy} onVyber={() => zmen(zvolParameter(konfig, dl.id, vyskyt.id, p.id, v.id))} doplnok={r.variant.ceny[v.id]} rz={`volba-${v.id}`}>
+              {v.nazov}
+            </Volba>
+            {odp && (
+              <Chip tone="accent" data-rz="odporucane">
+                <Icon name="ziarovka" size={12} />
+                {odp.text}
+              </Chip>
+            )}
+          </span>
+        )
+      })}
+      {upravy && p.vlastna && (
+        <CipPridat otvoreny={formaOtvorena} onClick={() => nastavVlastnuFormu(formaOtvorena ? null : { vyskyt: vyskyt.id, parameter: p.id })} rz="pridat-vlastnu-volbu">
+          {p.vlastna.text}
+        </CipPridat>
+      )}
+      {formaOtvorena && p.vlastna && (
+        <VlastnaVolba
+          dl={dl}
+          vyskyt={vyskyt}
+          parameter={{ ...p, vlastna: p.vlastna }}
+          material={{ jednotka: r.ako?.jednotka ?? '', balenie: r.ako?.predvolene.balenie ?? null, mj: r.cena.mj }}
+        />
+      )}
+    </fieldset>
+  )
+}
+
+/**
+ * Riadok materiálu v skupine (docs/KONFIGURATOR-MATERIAL.md §6, ukážka `htmlMr`): prepínač „dodá klient“ (vypnutý =
+ * „Neráta sa – dodá klient alebo netreba.“ a koľko by pridal), názov s položkou cenníka, varianty, výpočet slovami,
+ * „10 vriec × [cena] [štítok]“ alebo počítadlo (upraviteľný počet, „prepočítať podľa práce“), „Ako sa to ráta“.
+ * Riadok „Ešte sa hodí“ má „odobrať“ (späť medzi čipy). Čitateľ vidí všetko na čítanie.
+ */
+export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vyskyt; r: RiadokMaterialuPohladu }) {
+  const { konfig, zmen, upravy } = useDynamicky()
+  const id = useId()
+  const [akoOtvorene, setAkoOtvorene] = useState(false)
+  const sumaRef = useZvyraznenie<HTMLSpanElement>(`mr:${vyskyt.id}:${r.id}`, `${r.suma}|${r.zapnuta}`)
+  const textVypoctu = r.vypocet?.map((c) => c.text).join('') ?? ''
+  const vypocetRef = useZvyraznenie<HTMLElement>(`mv:${vyskyt.id}:${r.id}`, textVypoctu)
+  const odobrat = r.navyse && upravy && (
+    <button type="button" className={ODKAZ_POLA} onClick={() => zmen(prepniSucast(konfig, dl.id, vyskyt.id, r.id, false), { oznam: `Odobraté: ${r.nazov}` })} data-rz="odobrat-riadok">
+      odobrať<span className="sr-only"> – {r.nazov}</span>
+    </button>
+  )
+  const vypocet = r.vypocet && (
+    <span className="flex flex-wrap items-center gap-x-1.5">
+      <VypocetSlovami ref={vypocetRef} casti={r.vypocet} className="-mx-1 rounded-md px-1 text-[13px] leading-normal text-ink-2" />
+      {r.rucne && upravy && (
+        <button type="button" className={ODKAZ_POLA} onClick={() => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, null))} data-rz="prepocitat">
+          prepočítať podľa práce<span className="sr-only"> – {r.nazov}</span>
+        </button>
+      )}
+    </span>
+  )
+  return (
+    <div className={RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
+      <HlavaRiadku
+        id={id}
+        nazov={r.nazov}
+        popis={r.polozka}
+        zapnuta={r.zapnuta}
+        suma={r.suma}
+        sumaRef={sumaRef}
+        upravy={upravy}
+        onPrepni={(z) => zmen(prepniSucast(konfig, dl.id, vyskyt.id, r.id, z))}
+      />
+      <div className={cx(DETAIL, !r.zapnuta && 'mt-0.5')}>
+        {!r.zapnuta ? (
+          <p id={`${id}-v`} className="text-[13px] text-ink-2" data-rz="riadok-nerata">
+            Neráta sa – dodá klient alebo netreba.
+          </p>
+        ) : (
+          <>
+            {r.variant && <VariantyMaterialu dl={dl} vyskyt={vyskyt} r={{ ...r, variant: r.variant }} />}
+            {!r.upravitelna && vypocet}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num" data-rz="cena-riadku">
+              {r.upravitelna && upravy ? (
+                <>
+                  <Pocitadlo q={r.mnozstvo} mj={r.cena.mj} nazov={r.nazov} minimum={0} onMnozstvo={(q) => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))} rz="pocitadlo-riadku" />
+                  <span aria-hidden="true">×</span>
+                </>
+              ) : (
+                <span>
+                  {r.mnozstvoText} <span aria-hidden="true">×</span>
+                </span>
+              )}
+              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} />
+              {r.ako && (
+                <button
+                  type="button"
+                  aria-expanded={akoOtvorene}
+                  aria-controls={akoOtvorene ? `${id}-ako` : undefined}
+                  onClick={() => setAkoOtvorene((o) => !o)}
+                  className={cx(ODKAZ_POLA, 'ml-auto max-md:ml-0')}
+                  data-rz="ako-prepni"
+                >
+                  Ako sa to ráta
+                  <span className="sr-only"> – {r.nazov}</span>
+                  <Icon name="dole" size={14} className={cx('ml-1 transition-transform duration-200', akoOtvorene && 'rotate-180')} />
+                </button>
+              )}
+              {odobrat}
+            </div>
+            {r.upravitelna && vypocet}
+            {akoOtvorene && r.ako && <AkoSaRata id={`${id}-ako`} dl={dl} vyskyt={vyskyt} sucast={r.id} nazov={r.nazov} ako={r.ako} />}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Vlastný materiál v skupine („+ Vlastný materiál“ – vlastná dlaždica so `skupina`): prepínač, názov, „vlastný
+ * materiál“, suma; počítadlo kusov alebo zadané množstvo, cena za jednotku a „odobrať“ (dlaždica zanikne – Vrátiť).
+ */
+export function RiadokVlastnehoMaterialu({ v, vysledok }: { v: VlastnaDlazdica; vysledok: VysledokVyskytu | undefined }) {
+  const { z, konfig, zmen, upravy, akcia, suhrny } = useDynamicky()
+  const id = useId()
+  const stav = konfig.dlazdice[v.id]
+  const zapnuta = stav?.zapnuta === true
+  const vyskyt = stav?.vyskyty[0]
+  const suma = vysledok ? (suhrny.vyskyty[vysledok.vyskyt]?.zaokruhlene ?? '0') : null
+  const sumaRef = useZvyraznenie<HTMLSpanElement>(`vm:${v.id}`, `${suma ?? ''}|${zapnuta}`)
+  const cena = vysledok ? cenaPohladu(z, vysledok.cena, vysledok.mj) : null
+  const odobrat = upravy && (
+    <button type="button" className={ODKAZ_POLA} onClick={() => zmen(odstranVlastnuPracu(konfig, v.id), { oznam: `Odobraté: ${v.nazov}` })} data-rz="odobrat-vlastny">
+      odobrať{zapnuta ? '' : ' zo zoznamu'}
+      <span className="sr-only"> – {v.nazov}</span>
+    </button>
+  )
+  return (
+    <div className={RIADOK} data-rz="riadok-materialu" data-vlastny={v.id} data-zapnuta={zapnuta || undefined}>
+      <HlavaRiadku
+        id={id}
+        nazov={v.nazov}
+        popis="vlastný materiál"
+        zapnuta={zapnuta}
+        suma={suma === null ? '' : eur(suma)}
+        sumaRef={sumaRef}
+        upravy={upravy}
+        onPrepni={() => zmen(prepniDlazdicu(akcia, konfig, v.id).konfig)}
+      />
+      <div className={cx(DETAIL, !zapnuta && 'mt-0.5')}>
+        {!zapnuta || !vysledok || !vyskyt || !cena ? (
+          <p id={`${id}-v`} className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
+            Neráta sa – dodá klient alebo netreba. {odobrat}
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num">
+            {!upravy ? (
+              <span>
+                {textMnozstvaRiadku(vysledok.mnozstvo, vysledok.mj)} <span aria-hidden="true">×</span>
+              </span>
+            ) : v.mnozstvo === 'kusy' ? (
+              <>
+                <Pocitadlo q={vysledok.mnozstvo} mj={vysledok.mj} nazov={v.nazov} minimum={1} onMnozstvo={(q) => zmen(nastavKusy(konfig, v.id, vyskyt.id, q))} rz="pocitadlo-riadku" />
+                <span aria-hidden="true">×</span>
+              </>
+            ) : (
+              <>
+                <PoleCisla
+                  hodnota={doPolaMnozstva(vyskyt.vlastne ?? vysledok.mnozstvo)}
+                  onPotvrd={(t) => {
+                    const q = parseNum(t)
+                    if (q !== null && vRozsahu(q, 'mnozstvo')) zmen(nastavVlastneMnozstvo(konfig, v.id, vyskyt.id, q))
+                  }}
+                  jednotka={vysledok.mj}
+                  nazov={`Množstvo – ${v.nazov}`}
+                  sirka="w-[64px]"
+                  rz="mnozstvo-riadku"
+                />
+                <span aria-hidden="true">×</span>
+              </>
+            )}
+            <CenaRiadku cena={cena} nazov={v.nazov} kluc={`cena:${vyskyt.id}`} vlastny={null} />
+            {odobrat}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

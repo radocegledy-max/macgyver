@@ -137,3 +137,35 @@ export function parseNum(text: string | null | undefined): Cislo | null {
 export function norm(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
+
+/** Tvary merných jednotiek balení: 1 · 2 – 4 · 5 a viac (gramatika, nie dáta firmy). */
+const TVARY_BALENI: Readonly<Record<string, readonly [string, string, string]>> = {
+  ks: ['ks', 'ks', 'ks'],
+  set: ['set', 'sety', 'setov'],
+  sada: ['sada', 'sady', 'sád'],
+  vrece: ['vrece', 'vrecia', 'vriec'],
+  kanister: ['kanister', 'kanistre', 'kanistrov'],
+  vedro: ['vedro', 'vedrá', 'vedier'],
+  plechovka: ['plechovka', 'plechovky', 'plechoviek'],
+  kartuša: ['kartuša', 'kartuše', 'kartuší'],
+  platňa: ['platňa', 'platne', 'platní'],
+  rol: ['rolka', 'rolky', 'roliek'],
+}
+
+/** MJ v množnom čísle bez počtu („riadok počíta vrecia“, „kanistre“); neznáma MJ ako značka („kg“, „m²“). */
+export function mjMnozne(mj: string): string {
+  return TVARY_BALENI[mj]?.[1] ?? mjL(mj)
+}
+
+/**
+ * Počet balení slovom (docs/KONFIGURATOR-MATERIAL.md §3.4): „1 vrece“, „2 vrecia“, „10 vriec“, „3 kartuše“.
+ * Neznáma MJ a necelý počet ostanú bez skloňovania („2,5 m²“). Medzi číslom a slovom pevná medzera.
+ */
+export function tvarBalenia(mj: string, n: CisloVstup): string {
+  const v = d(n)
+  const tvary = TVARY_BALENI[mj]
+  if (!tvary || !v.isInteger()) return `${fcislo(v, 0, 2)}${NB}${mjL(mj)}`
+  const pocet = v.abs()
+  const tvar = pocet.eq(1) ? tvary[0] : pocet.gte(2) && pocet.lte(4) ? tvary[1] : tvary[2]
+  return `${fcislo(v, 0, 0)}${NB}${tvar}`
+}

@@ -20,7 +20,7 @@
  */
 import { pravidlaModulu, stavPoziadaviek, zodpoveda, type Poziadavka, type Pravidlo } from '@/lib/ai/suvislosti'
 import type { Rozpocet } from '@/lib/kalkulacia'
-import { dlazdiceModulu, generujModul, polozkaZRiadku, type DlazdicaVKroku } from '@/lib/kalkulacia/konfigurator'
+import { dlazdiceModulu, generujModul, polozkaZRiadku, type DlazdicaVKroku, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, GenerovanyRiadok, Id, KonfigModulu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, konfigModulu, type KontextAkcie } from './akcie'
 import { zapniDlazdice } from './prace'
@@ -46,6 +46,11 @@ export type VstupPracSuvislosti = {
   definiciaId: Uuid
   /** iba tieto pravidlá (napr. tie, ktoré majú „Pridať položku“); vynechané = všetky pravidlá konfigurátora */
   pravidla?: readonly string[]
+  /**
+   * stav zdrojových konfigurátorov závislej definície (`zdrojeGenerovania`, materiál 02); vynechané = `{}` – skupiny
+   * materiálu nemajú hlavný riadok, súvislosti ich tak či tak neponúkajú
+   */
+  zdroje?: VstupGenerovania['zdroje']
 }
 
 const PRAZDNY: VysledokPracSuvislosti = { prace: new Map(), viac: [] }
@@ -106,7 +111,7 @@ export function praceSuvislosti(vstup: VstupPracSuvislosti): VysledokPracSuvislo
   for (const x of kandidati) {
     const z = zapniDlazdice(k, konfig, [x.dlazdica.id])
     if (z.zapnute.length === 0) continue
-    const riadky = generujModul({ definicia, konfig: z.konfig, miestnosti: r.miestnosti, vypocet: r.vypocetMiestnosti }).riadky
+    const riadky = generujModul({ definicia, konfig: z.konfig, miestnosti: r.miestnosti, vypocet: r.vypocetMiestnosti, zdroje: vstup.zdroje ?? {} }).riadky
     // hlavné riadky výskytov práce (dlaždica bola vypnutá – všetky jej riadky sú nové)
     const hlavneRiadky = riadky.filter((g) => g.dlazdica === x.dlazdica.id && g.sucast === null)
     // rýchle sito: hlavný riadok práce musí sedieť na niektorú chýbajúcu požiadavku (inak netreba nič vyhodnocovať)

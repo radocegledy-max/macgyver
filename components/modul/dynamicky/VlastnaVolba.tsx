@@ -4,7 +4,9 @@ import { useId, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
-import { parseNum } from '@/lib/kalkulacia'
+import { parseNum, type Cislo } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo, mjL } from '@/lib/kalkulacia/format'
 import type { Dlazdica, ParameterSVolbami, VlastnaVolbaDef, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { pridajVlastnuVolbu, vlastnaVolba, type PoleVlastnejVolby } from '@/lib/konfigurator/dynamicky/akcie'
 import { pasmoPravidla } from '@/lib/kalkulacia/konfigurator'
@@ -13,9 +15,20 @@ import { useDynamicky } from './KontextDynamicky'
 
 type Pole = { kluc: PoleVlastnejVolby; popis: string; placeholder: string; jednotka?: string; sirka: string; cislo: boolean }
 
-/** Polia formulára podľa druhu vlastnej voľby (texty a placeholdery z ukážky `htmlVlForm`). */
-function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string): Pole[] {
+/** Vlastný variant materiálu: jednotka a predvolené balenie (placeholder), MJ riadku (cena za balenie). */
+export type MaterialVolby = { jednotka: string; balenie: Cislo | null; mj: string }
+
+/** Polia formulára podľa druhu vlastnej voľby (texty a placeholdery z ukážok `htmlVlForm` a 02 `htmlVfForm`). */
+function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, material?: MaterialVolby): Pole[] {
   switch (druh) {
+    case 'material':
+      return [
+        { kluc: 'nazov', popis: 'Názov z cenníka', placeholder: 'napr. Lepidlo Mapei', sirka: 'w-[170px]', cislo: false },
+        ...(material?.balenie != null && !d(material.balenie).eq(1)
+          ? [{ kluc: 'balenie' as const, popis: 'Balenie', placeholder: fcislo(material.balenie, 0, 3), jednotka: material.jednotka, sirka: 'w-[52px]', cislo: true }]
+          : []),
+        { kluc: 'cena', popis: `Cena za ${mjL(material?.mj ?? mj)}`, placeholder: '0,00', jednotka: '€', sirka: 'w-[70px]', cislo: true },
+      ]
     case 'rozmer':
       return [
         { kluc: 'a', popis: 'Šírka', placeholder: '90', jednotka: 'cm', sirka: 'w-[52px]', cislo: true },
@@ -43,13 +56,13 @@ function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string): Po
  * a focus ide do poľa s chybou; po pridaní focus na nový čip a oznam „Nová voľba „90 × 90“ – ponúkne sa aj pri
  * ďalších“ s Vrátiť. Voľba sa uloží do volieb zákazky (ponúkne sa aj ďalším výskytom), cena ako prepis.
  */
-export function VlastnaVolba({ dl, vyskyt, parameter }: { dl: Dlazdica; vyskyt: Vyskyt; parameter: ParameterSVolbami & { vlastna: VlastnaVolbaDef } }) {
+export function VlastnaVolba({ dl, vyskyt, parameter, material }: { dl: Dlazdica; vyskyt: Vyskyt; parameter: ParameterSVolbami & { vlastna: VlastnaVolbaDef }; material?: MaterialVolby }) {
   const { z, konfig, zmen, nastavVlastnuFormu, modul } = useDynamicky()
   const id = useId()
-  const [hodnoty, setHodnoty] = useState<Record<PoleVlastnejVolby, string>>({ nazov: '', a: '', b: '', cena: '', percento: '', vyska: '' })
+  const [hodnoty, setHodnoty] = useState<Record<PoleVlastnejVolby, string>>({ nazov: '', a: '', b: '', cena: '', percento: '', vyska: '', balenie: '' })
   const [chyba, setChyba] = useState<{ pole: PoleVlastnejVolby; text: string } | null>(null)
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
-  const zoznam = polia(parameter.vlastna.druh, dl.mj, parameter.id)
+  const zoznam = polia(parameter.vlastna.druh, dl.mj, parameter.id, material)
   // formát: cena pásma cenníka pre zadaný rozmer ako placeholder ceny („46,00“ pri 90 × 90), inak „–“
   const a = parseNum(hodnoty.a)
   const b = parseNum(hodnoty.b)
@@ -59,7 +72,7 @@ export function VlastnaVolba({ dl, vyskyt, parameter }: { dl: Dlazdica; vyskyt: 
 
   const pridaj = () => {
     const c = (k: PoleVlastnejVolby) => (hodnoty[k].trim() === '' ? null : parseNum(hodnoty[k]))
-    const v = vlastnaVolba(parameter, { nazov: hodnoty.nazov, a: c('a'), b: c('b'), cena: c('cena'), percento: c('percento'), vyska: c('vyska') }, globalThis.crypto.randomUUID())
+    const v = vlastnaVolba(parameter, { nazov: hodnoty.nazov, a: c('a'), b: c('b'), cena: c('cena'), percento: c('percento'), vyska: c('vyska'), balenie: c('balenie') }, globalThis.crypto.randomUUID())
     if (!v.ok) {
       setChyba({ pole: v.pole, text: v.chyba })
       poOdoslani()

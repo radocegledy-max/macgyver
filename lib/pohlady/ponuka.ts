@@ -95,6 +95,8 @@ export type Brzda = {
   polozkaId: string | null
   /** prvá položka je bez ceny (skok dá fokus do Nákup / MJ, inak do Množstva) */
   bezCeny: boolean
+  /** jediné, čo konfigurátor brzdí, sú ceny „príklad“ – klient v PDF žiadny chýbajúci údaj neuvidí */
+  ibaPriklad: boolean
   /** iné upozornenie než bez ceny / bez množstva – akcia „Skontrolovať“ namiesto „Doplniť“ */
   ine: boolean
   ciel: CielBrzdy
@@ -172,7 +174,8 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
       if (ine.length === 0) continue
       const text = ine.length === 1 ? (ine[0] as (typeof ine)[number]).sprava : plural(ine.length, 'upozornenie', 'upozornenia', 'upozornení')
       const polozkaId = ine.find((u) => u.polozkaId)?.polozkaId ?? null
-      brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text, polozkaId, bezCeny: false, ine: true, ciel: cielInych(ine, polozkaId) })
+      const ibaPriklad = ine.every((u) => u.kod === 'cenaPriklad')
+      brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text, polozkaId, bezCeny: false, ibaPriklad, ine: true, ciel: cielInych(ine, polozkaId) })
       continue
     }
     const casti = [
@@ -188,6 +191,7 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
       text: casti.join(' · '),
       polozkaId: prva,
       bezCeny: prva !== null && r.polozky[prva]?.bezCeny === true,
+      ibaPriklad: false,
       ine: false,
       ciel: 'upozornenie',
     })

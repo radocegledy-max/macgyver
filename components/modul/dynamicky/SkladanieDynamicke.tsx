@@ -1,17 +1,19 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAgentAkJe, useAgentDlazdic, type ObsluhaDlazdic } from '@/components/agent/AgentKontext'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
+import { ButtonLink } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
+import { Icon } from '@/components/ui/Icon'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
-import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { bezVyskytu, detailyViditelne, krokDlazdice, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
 import { useObchod } from '@/lib/store/react'
@@ -24,6 +26,7 @@ import { DynamickyProvider, useDynamicky, type DataDynamicka, type SlotUlozenia 
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
 import { Odporucania } from './Odporucania'
 import { PasMiestnosti } from './PasMiestnosti'
+import { PasPrac } from './PasPrac'
 import { RozpocetNazivo } from './RozpocetNazivo'
 import { RychleStarty } from './RychleStarty'
 import { SpodnaListaDynamicka } from './SpodnaListaDynamicka'
@@ -54,11 +57,15 @@ export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: 
 function Obrazovka() {
   const obchod = useObchod()
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
-  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data } = useDynamicky()
+  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data, prace } = useDynamicky()
 
   // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
-  // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12)
-  const dlazdicePrikazu = useMemo(() => zoznamDlazdicPrikazu(definicia, konfig), [definicia, konfig])
+  // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
+  const dlazdicePrikazu = useMemo(
+    // práce zdrojov z kontextu (jedno generovanie pre obrazovku aj pravidlo „pridaj <práca>“)
+    () => zoznamDlazdicPrikazu(definicia, konfig, prace),
+    [definicia, konfig, prace],
+  )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
       kod,
@@ -91,6 +98,18 @@ function Obrazovka() {
     [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
   )
   useAgentDlazdic(obsluhaDlazdic)
+
+  // materiál z prác: vstup na krok, ktorý sa nekreslí (Ďalej z 01 na prvý krok 02 bez prác, stará adresa), presmeruje
+  // na najbližší viditeľný krok – iba pri vstupe; krok, ktorý sa vyprázdni počas práce, ostáva otvorený
+  const vstup = useRef(true)
+  useEffect(() => {
+    if (!vstup.current) return
+    vstup.current = false
+    if (prace === null) return
+    const prirodzene = viditelneKroky(definicia, konfig, upravy, -1, prace)
+    if (prirodzene.length === 0 || prirodzene.includes(index)) return
+    prejdi({ index: prirodzene.find((i) => i > index) ?? (prirodzene.at(-1) as number) }, { nahradit: true, bezFokusu: true })
+  }, [prace, definicia, konfig, upravy, index, prejdi])
   // panel agenta pri pravom okraji zaberie miesto rozpočtu naživo
   const asistentOtvoreny = useAgentAkJe()?.otvoreny ?? false
   const [dialog, setDialog] = useState(false)
@@ -179,6 +198,8 @@ function Obrazovka() {
   })
 
   const siroke = !asistentOtvoreny
+  // pás miestností iba pri definícii, ktorá z miestností počíta (02 počíta z prác 01 – pás prác)
+  const zMiestnosti = useMemo(() => definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((d) => d.mnozstvo.druh === 'miestnosti')), [definicia])
   return (
     <div className="flex min-w-0 flex-1" data-rz="skladanie-dynamicke">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -191,7 +212,8 @@ function Obrazovka() {
           <StavUkladania bezTichehoStavu />
           {interne && <UpozorneniePrirazky />}
           <div className="mt-5 flex flex-col gap-[18px]">
-            <PasMiestnosti />
+            {zMiestnosti && <PasMiestnosti />}
+            {prace !== null && <PasPrac />}
             {upravy && bezVyskytu(konfig) && <RychleStarty />}
             <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">
               <KrokyKonfiguratora />
@@ -213,29 +235,43 @@ function Obrazovka() {
   )
 }
 
-/** Krok: „Krok 1 zo 7“, otázka (focus po Ďalej / Späť), odporúčania, mriežka dlaždíc s vlastnou prácou, detaily. */
+/**
+ * Krok: „Krok 1 zo 7“ (poradie medzi viditeľnými krokmi), otázka (focus po Ďalej / Späť), odporúčania, mriežka dlaždíc
+ * s vlastnou prácou, detaily. Materiál z prác (02): skupina sa ponúkne, iba keď jej práca v zákazke je; vlastný
+ * materiál skupiny je v skupine; krok bez prác má vetu a „Upraviť práce“.
+ */
 function ObsahKroku({ krok }: { krok: Krok }) {
-  const { definicia, konfig, upravy } = useDynamicky()
+  const { definicia, konfig, upravy, prace, viditelne } = useDynamicky()
   const { index } = useKonfigurator()
-  const n = definicia.kroky.length
-  const vlastne = useMemo(() => konfig.vlastneDlazdice.filter((v) => v.krok === krok.id), [konfig.vlastneDlazdice, krok.id])
+  const n = viditelne.length
+  const poradie = Math.max(0, viditelne.indexOf(index))
+  const vlastne = useMemo(() => konfig.vlastneDlazdice.filter((v) => v.krok === krok.id && v.skupina === undefined), [konfig.vlastneDlazdice, krok.id])
   // skrytá dlaždica (Správa) sa neponúka – zákazka, ktorá ju má zapnutú, ju vidí ďalej; Čitateľ vidí iba zapnuté
-  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy))
+  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace))
   const vlastnePrace = vlastne.filter((v) => upravy || jeZapnuta(konfig, v.id))
-  const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy)) : []
+  const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace)) : []
   const prazdny = hlavne.length + vlastnePrace.length + detaily.length === 0
+  const bezPrac = prazdny && prace !== null && upravy && krok.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ? prazdnyKrokMaterialu(definicia) : null
   return (
     <div className="flex flex-col gap-3.5" data-rz="krok" data-krok={krok.id}>
       <div>
         <p className="text-[12.5px] font-bold text-ink-2">
-          Krok {index + 1} {zZo(n)} {n}
+          Krok {poradie + 1} {zZo(n)} {n}
         </p>
         <h2 tabIndex={-1} data-rz="nadpis-kroku" className={cx(NADPIS_CASTI, 'mt-0.5 outline-none')}>
           {krok.otazka}
         </h2>
       </div>
       <Odporucania krok={krok} />
-      {prazdny && !upravy ? (
+      {bezPrac ? (
+        <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-ramik bg-pas px-[18px] py-4 text-ink-2" data-rz="prazdny-krok">
+          <p>{bezPrac.text}</p>
+          <ButtonLink href={bezPrac.upravit} variant="secondary" size="sm" data-rz="upravit-prace">
+            <Icon name="ceruzka" size={16} />
+            Upraviť práce
+          </ButtonLink>
+        </div>
+      ) : prazdny && !upravy ? (
         <p className="rounded-card bg-card px-[18px] py-4 text-ink-2 ramik" data-rz="prazdny-krok">
           V tomto kroku nie je nič vybrané.
         </p>

@@ -27,6 +27,7 @@ import type {
   PravidloRozsahu,
   RezimGenerovaneho,
   SnimkaCeny,
+  Sucast,
   Uuid,
   VolbaCeny,
   VolbaPriplatku,
@@ -181,4 +182,18 @@ export function cenaVyskytu(
 /** Kľúč prepisu ceny súčasti. */
 export function klucCenySucasti(dlazdica: Id, sucast: Id): string {
   return `${dlazdica}/${sucast}`
+}
+
+/**
+ * Kľúč prepisu ceny riadku súčasti (docs/KONFIGURATOR-MATERIAL.md §3.2 krok 6.4): spotreba s variantom a cenou podľa
+ * toho istého parametra → kľúč variantu `<dlazdica>.<variant>.<voľba>` (cena sa viaže na výrobok, nie na riadok –
+ * ten istý kľúč dostane cena vlastného variantu); inak `<dlazdica>/<sucast>` (01 – bez zmeny).
+ */
+export function klucCenyRiadku(dlazdica: Id, s: Pick<Sucast, 'id' | 'cena' | 'mnozstvo'>, hodnoty: HodnotyVyskytu): string {
+  const m = s.mnozstvo
+  if (m.druh === 'spotreba' && m.variant !== null && s.cena.druh === 'podlaParametra' && s.cena.parameter === m.variant) {
+    const volba = zvolenaVolba(hodnoty, m.variant)
+    if (volba) return `${dlazdica}.${m.variant}.${volba.id}`
+  }
+  return klucCenySucasti(dlazdica, s.id)
 }

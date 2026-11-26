@@ -235,6 +235,8 @@ export type KodUpozornenia =
   | 'sucetSplatok'
   | 'vazbaNeexistuje'
   | 'chybaVymery'
+  /** generovaný riadok konfigurátora má cenu „príklad“ zo snímky (bez prepisu) – pripomienka pred odoslaním */
+  | 'cenaPriklad'
 
 export type Upozornenie = {
   kod: KodUpozornenia

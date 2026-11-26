@@ -101,12 +101,18 @@ export type CenaEditorProps = {
   onZmen: (c: Cena) => void
   dlazdica: Dlazdica
   nova: NavrhPolozky
+  /** riadok materiálu: MJ, v akej riadok počíta (veta pri položke v inej MJ) */
+  mjRiadku?: string
   rz?: string
 }
 
-/** Cena riadku (hlavného alebo súčasti): položka cenníka, podľa voľby parametra, alebo bez ceny. */
-export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEditorProps) {
-  const sVolbami = dlazdica.parametre.filter((p): p is ParameterSVolbami => 'volby' in p)
+/**
+ * Cena riadku (hlavného alebo súčasti): položka cenníka, podľa voľby parametra, alebo bez ceny. V riadku materiálu
+ * k práci „podľa variantu“ – položka pri každom variante výrobku (bez pásiem podľa rozmeru).
+ */
+export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, mjRiadku, rz }: CenaEditorProps) {
+  const material = dlazdica.mnozstvo.druh === 'zPrace'
+  const sVolbami = dlazdica.parametre.filter((p): p is ParameterSVolbami => 'volby' in p && (!material || p.typ === 'cena'))
   // „Položka cenníka“ bez vybranej položky (kým ju Admin nenájde) – cena je zatiaľ bez ceny
   const [cakaNaPolozku, setCakaNaPolozku] = useState(false)
   const druh = cakaNaPolozku && cena.druh === 'ziadna' ? 'katalog' : cena.druh
@@ -124,7 +130,7 @@ export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEdit
         }}
       >
         <option value="katalog">Položka cenníka</option>
-        {sVolbami.length > 0 && <option value="podlaParametra">Podľa voľby parametra</option>}
+        {sVolbami.length > 0 && <option value="podlaParametra">{material ? 'Podľa variantu' : 'Podľa voľby parametra'}</option>}
         <option value="ziadna">Bez ceny – doplní rozpočtár v zákazke</option>
       </VyberPola>
       {druh === 'katalog' && (
@@ -136,11 +142,12 @@ export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEdit
             onZmen(id ? { druh: 'katalog', katalog: id } : { druh: 'ziadna' })
           }}
           nova={nova}
+          mjRiadku={mjRiadku}
         />
       )}
       {cena.druh === 'podlaParametra' && (
         <div className="grid gap-2">
-          <VyberPola popis="Parameter" value={cena.parameter} onChange={(e) => onZmen({ ...cena, parameter: e.currentTarget.value, volby: {} })}>
+          <VyberPola popis={material ? 'Variant' : 'Parameter'} value={cena.parameter} onChange={(e) => onZmen({ ...cena, parameter: e.currentTarget.value, volby: {} })}>
             {sVolbami.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nazov}
@@ -159,10 +166,11 @@ export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEdit
                 onZmen({ ...cena, volby })
               }}
               nova={{ ...nova, nazov: `${nova.nazov} ${v.nazov}` }}
+              mjRiadku={mjRiadku}
             />
           ))}
-          <PravidloEditor pravidlo={cena.pravidlo} onZmen={(pravidlo) => onZmen({ ...cena, pravidlo })} nova={nova} />
-          <VyberPolozky popis="Pri ostatných voľbách" hodnota={cena.inak} onZmen={(inak) => onZmen({ ...cena, inak })} nova={nova} />
+          {(!material || cena.pravidlo !== null) && <PravidloEditor pravidlo={cena.pravidlo} onZmen={(pravidlo) => onZmen({ ...cena, pravidlo })} nova={nova} />}
+          {(!material || cena.inak !== null) && <VyberPolozky popis="Pri ostatných voľbách" hodnota={cena.inak} onZmen={(inak) => onZmen({ ...cena, inak })} nova={nova} mjRiadku={mjRiadku} />}
         </div>
       )}
     </div>

@@ -7,9 +7,11 @@ import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
 import type {
   KonfigModulu,
   PrepisCeny,
+  PrepisSpotreby,
   SnimkaCeny,
   StavSucasti,
   VlastnaDlazdica,
+  VolbaCeny,
   VolbaZakazky,
   Vyskyt,
 } from '@/lib/kalkulacia/konfigurator/typy'
@@ -23,10 +25,18 @@ export function zoradenyZaznam<T, U>(zaznam: Readonly<Record<string, T>>, hodnot
   return out
 }
 
+function prepisSpotreby(p: PrepisSpotreby): PrepisSpotreby {
+  const out: PrepisSpotreby = {}
+  if (p.spotreba !== undefined) out.spotreba = kanonicke(p.spotreba)
+  if (p.balenie !== undefined) out.balenie = kanonicke(p.balenie)
+  return out
+}
+
 function stavSucasti(s: StavSucasti): StavSucasti {
   const out: StavSucasti = {}
   if (s.zapnuta !== undefined) out.zapnuta = s.zapnuta
   if (s.mnozstvo !== undefined) out.mnozstvo = kanonicke(s.mnozstvo)
+  if (s.ako !== undefined) out.ako = zoradenyZaznam(s.ako, prepisSpotreby)
   return out
 }
 
@@ -53,11 +63,15 @@ function volbaZakazky(o: VolbaZakazky): VolbaZakazky {
   }
   if ('percento' in o) return { ...zaklad, percento: kanonicke(o.percento) }
   if ('vyska' in o) return { ...zaklad, vyska: kanonickeN(o.vyska) }
-  return { ...zaklad, katalog: o.katalog, rozmer: o.rozmer && { a: kanonicke(o.rozmer.a), b: kanonicke(o.rozmer.b) } }
+  const cena: VolbaCeny = { ...zaklad, katalog: o.katalog, rozmer: o.rozmer && { a: kanonicke(o.rozmer.a), b: kanonicke(o.rozmer.b) } }
+  // vlastný variant materiálu (spotreba a balenie)
+  if (o.spotreba !== undefined) cena.spotreba = kanonicke(o.spotreba)
+  if (o.balenie !== undefined) cena.balenie = kanonicke(o.balenie)
+  return cena
 }
 
 function vlastnaDlazdica(x: VlastnaDlazdica): VlastnaDlazdica {
-  return {
+  const out: VlastnaDlazdica = {
     id: x.id,
     krok: x.krok,
     nazov: x.nazov,
@@ -65,6 +79,8 @@ function vlastnaDlazdica(x: VlastnaDlazdica): VlastnaDlazdica {
     katalog: x.katalog,
     mnozstvo: typeof x.mnozstvo === 'string' ? x.mnozstvo : { velicina: x.mnozstvo.velicina },
   }
+  if (x.skupina !== undefined) out.skupina = x.skupina
+  return out
 }
 
 function prepis(p: PrepisCeny): PrepisCeny {
@@ -72,13 +88,15 @@ function prepis(p: PrepisCeny): PrepisCeny {
 }
 
 function snimka(c: SnimkaCeny): SnimkaCeny {
-  return {
+  const out: SnimkaCeny = {
     nakupMj: kanonickeN(c.nakupMj),
     cennikovaCena: kanonickeN(c.cennikovaCena),
     rabat: kanonickeN(c.rabat),
     platnostOd: c.platnostOd,
     priklad: c.priklad,
   }
+  if (c.nazov !== undefined) out.nazov = c.nazov
+  return out
 }
 
 /** Voľby modulu v kanonickom tvare (nový objekt; vstup sa nemení). */

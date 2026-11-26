@@ -6,7 +6,9 @@
  */
 import type { DefiniciaKonfiguratora, Dlazdica } from '@/lib/kalkulacia/konfigurator/typy'
 import { overDefiniciu, type ChybaDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
+import { MODULY } from '@/lib/moduly'
 import { vsetkyDlazdice } from './upravy'
+import { definicieZdrojov, type ZdrojDefinicieSpravy } from './zdroje'
 
 /** Časť panela dlaždice, ku ktorej chyba patrí (editor na ňu prepne). */
 export type CastDlazdice = 'zaklad' | 'nazov' | 'parametre' | 'sucasti' | 'odpocty'
@@ -32,8 +34,11 @@ const CASTI: Record<string, { cast: CastDlazdice; text: string }> = {
   novyVyskyt: { cast: 'parametre', text: 'ďalší výskyt' },
 }
 
-/** Mapa id → názov z oboch definícií (nová má prednosť) – dlaždice, kroky, rýchle štarty, parametre, voľby, súčasti. */
-function nazvy(defs: readonly (DefiniciaKonfiguratora | null | undefined)[], dlazdicaVCeste: Dlazdica | null): Map<string, string> {
+/**
+ * Mapa id → názov z oboch definícií (nová má prednosť) – dlaždice, kroky, rýchle štarty, parametre, voľby, súčasti;
+ * za nimi kódy konfigurátorov („stavba-praca“ → „Stavba – práca“) a veci zdrojových definícií (práce materiálu).
+ */
+function nazvy(defs: readonly (DefiniciaKonfiguratora | null | undefined)[], dlazdicaVCeste: Dlazdica | null, zdroje: readonly DefiniciaKonfiguratora[] = []): Map<string, string> {
   const m = new Map<string, string>()
   const daj = (id: string, nazov: string) => {
     if (!m.has(id)) m.set(id, nazov)
@@ -62,6 +67,17 @@ function nazvy(defs: readonly (DefiniciaKonfiguratora | null | undefined)[], dla
       for (const s of dlazdica.sucasti) daj(s.id, s.nazov)
     }
   }
+  for (const x of MODULY) daj(x.kod, x.nazov)
+  for (const def of zdroje) {
+    for (const { dlazdica } of vsetkyDlazdice(def)) {
+      daj(dlazdica.id, dlazdica.nazov)
+      for (const p of dlazdica.parametre) {
+        daj(p.id, p.nazov)
+        if ('volby' in p) for (const v of p.volby) daj(v.id, v.nazov)
+      }
+      for (const s of dlazdica.sucasti) daj(s.id, s.nazov)
+    }
+  }
   return m
 }
 
@@ -80,8 +96,14 @@ function bezId(sprava: string, mena: ReadonlyMap<string, string>): string {
   return text
 }
 
-/** Ľudský popis jednej chyby `overDefiniciu` nad definíciou `def` (`povodna` = uložená – názvy odstránených vecí). */
-export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null): ChybaEditora {
+/** Časti skupiny materiálu majú v editore iné názvy (záložky „Varianty a rezerva“, „Riadky materiálu“). */
+const CASTI_SKUPINY: Record<string, string> = { parametre: 'varianty a rezerva', sucasti: 'riadky materiálu', mnozstvo: 'práca' }
+
+/**
+ * Ľudský popis jednej chyby `overDefiniciu` nad definíciou `def` (`povodna` = uložená – názvy odstránených vecí,
+ * `zdroje` = definície zdrojov materiálu – názvy prác, ich volieb a súčastí).
+ */
+export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null, zdroje: readonly DefiniciaKonfiguratora[] = []): ChybaEditora {
   const casti = c.cesta.split('.')
   const out: ChybaEditora = { miesto: '', sprava: c.sprava, krok: null, dlazdica: null, cast: null, rychlyStart: null }
   const miesto: string[] = []
@@ -104,7 +126,8 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
             out.cast = cast.cast
             const p = zvysok[0] === 'parametre' && zvysok[1] !== undefined ? dl.parametre[Number(zvysok[1])] : undefined
             const s = zvysok[0] === 'sucasti' && zvysok[1] !== undefined ? dl.sucasti[Number(zvysok[1])] : undefined
-            miesto.push(p ? `parameter ${p.nazov}` : s ? `súčasť ${s.nazov}` : cast.text)
+            const skupina = dl.mnozstvo.druh === 'zPrace'
+            miesto.push(p ? `${skupina ? (p.typ === 'rezerva' ? 'rezerva' : 'variant') : 'parameter'} ${p.nazov}` : s ? `${skupina ? 'riadok' : 'súčasť'} ${s.nazov}` : skupina ? (CASTI_SKUPINY[zvysok[0]!] ?? cast.text) : cast.text)
           } else if (zvysok.length === 0 || zvysok[0] === 'nazov' || zvysok[0] === 'mj' || zvysok[0] === 'ikona') {
             out.cast = 'zaklad'
           }
@@ -125,21 +148,22 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
     miesto.push('texty v názvoch')
   }
   out.miesto = miesto.join(' › ')
-  out.sprava = bezId(c.sprava, nazvy([def, povodna], dl))
+  out.sprava = bezId(c.sprava, nazvy([def, povodna], dl, zdroje))
   return out
 }
 
 /**
  * Overí definíciu (zod + krížové odkazy) a chyby opíše ľudsky. Prázdny zoznam = dá sa uložiť. Rovnaké hlášky sa
- * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití).
+ * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití). So `zdroje` (editor konfigurátora s materiálom
+ * k práci) aj odkazy na práce zdrojov – ako pri uložení na serveri.
  */
-export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null): ChybaEditora[] {
-  const v = overDefiniciu(def)
+export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null, zdroje?: readonly ZdrojDefinicieSpravy[]): ChybaEditora[] {
+  const v = overDefiniciu(def, zdroje ? { zdroje: definicieZdrojov(zdroje) } : {})
   if (v.ok) return []
   const videne = new Set<string>()
   const out: ChybaEditora[] = []
   for (const c of v.chyby) {
-    const e = chybaEditora(c, def, povodna)
+    const e = chybaEditora(c, def, povodna, zdroje?.map((z) => z.definicia))
     const kluc = `${e.miesto}|${e.sprava}`
     if (videne.has(kluc)) continue
     videne.add(kluc)

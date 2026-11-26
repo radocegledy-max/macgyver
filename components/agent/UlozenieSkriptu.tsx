@@ -48,6 +48,10 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   }
   const vlastne = n.reduce((s, x) => s + x.vlastne, 0)
   if (vlastne > 0) casti.push(`${plural(vlastne, 'vlastná voľba alebo práca', 'vlastné voľby a práce', 'vlastných volieb a prác')} dynamického konfigurátora`)
+  const upravy = n.reduce((s, x) => s + x.upravy, 0)
+  if (upravy > 0) {
+    casti.push(`ručné úpravy pri ${plural(upravy, 'práci', 'prácach', 'prácach')} (vybrané miestnosti, vlastné množstvo alebo prepnuté súčasti – skript použije predvolené)`)
+  }
   const opakovane = n.reduce((s, x) => s + x.opakovane, 0)
   if (opakovane > 0) casti.push(`${plural(opakovane, 'opakovaná položka', 'opakované položky', 'opakovaných položiek')} (do skriptu ide raz)`)
   return casti.length > 0 ? `Do skriptu sa nedostanú ${zoznam(casti)}.` : null

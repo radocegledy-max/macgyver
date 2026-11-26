@@ -108,7 +108,22 @@ const pocetDesatin = (x: string) => doPolaMnozstva(x)
  * s jednotkou (dĺžka steny) a text (odtieň) – farba (vzorka) hneď za textom je v tom istom riadku pred ním, ako
  * v ukážke („Odtieň [■] [DULUX K 5.07.77]“).
  */
-export function ParameterVolby({ dl, vyskyt, hodnoty, parameter, farba }: { dl: Dlazdica; vyskyt: Vyskyt; hodnoty: HodnotyVyskytu; parameter: Parameter; farba: Parameter | null }) {
+export function ParameterVolby({
+  dl,
+  vyskyt,
+  hodnoty,
+  parameter,
+  farba,
+  poznamka,
+}: {
+  dl: Dlazdica
+  vyskyt: Vyskyt
+  hodnoty: HodnotyVyskytu
+  parameter: Parameter
+  farba: Parameter | null
+  /** tichá poznámka za voľbami (rezerva: „iba pre materiál z plochy a dĺžky“) */
+  poznamka?: ReactNode
+}) {
   const { z, konfig, zmen, upravy, vlastnaForma, nastavVlastnuFormu } = useDynamicky()
   const id = useId()
   const nazovSkupiny = `${vyskyt.id}-${parameter.id}`
@@ -213,6 +228,7 @@ export function ParameterVolby({ dl, vyskyt, hodnoty, parameter, farba }: { dl: 
         </CipPridat>
       )}
       {formaOtvorena && vlastna && <VlastnaVolba dl={dl} vyskyt={vyskyt} parameter={p as ParameterSVolbami & { vlastna: NonNullable<typeof vlastna> }} />}
+      {poznamka && <span className="text-[13px] text-ink-2">{poznamka}</span>}
     </RiadokEditora>
   )
 }

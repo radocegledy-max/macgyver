@@ -9,6 +9,10 @@
  * - Konflikt: obchod prevezme stav servera, zahodí dávku a ďalšie neuložené zmeny tých istých (alebo inými zmenených)
  *   entít, odstráni z histórie kroky, ktoré už neplatia, a vystaví hlášku, kto a kedy riadok zmenil.
  * - Návrhy (AI, príkaz, plán sprievodcu) čakajú s rozdielom voči aktuálnemu stavu; prijatie = jedna dávka, jedno Späť.
+ * - Doplnenie dávky (`doplnDavku`, `nastavDoplnenieDavky`): pred aplikovaním dávky bez návrhu ju obchod dá doplniť –
+ *   rám ňou pripojí zosúladenie závislých konfigurátorov (materiál z prác, docs/KONFIGURATOR-MATERIAL.md §4.2), keď
+ *   dávka zmení zapnutie alebo voľby ich zdroja z ľubovoľnej obrazovky. Späť / Znova a prijatie návrhu (operácie
+ *   zložil server úplné) sa nedopĺňajú.
  */
 import type { MinimalnaPrirazka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import type {
@@ -95,9 +99,14 @@ export type PociatocnyStav = {
   rezim?: RezimUprav
 }
 
+/** Doplnenie dávky pred aplikovaním (rovnaká dávka = nič netreba); musí byť idempotentné a nesmie vyhodiť výnimku. */
+export type DoplnenieDavky = (r: Rozpocet, operacie: readonly Operacia[]) => Operacia[]
+
 export type MoznostiObchodu = {
   /** transport (dátová vrstva); výnimka = chyba siete */
   ulozit: Ulozit
+  /** doplnenie dávky bez návrhu (zosúladenie závislých konfigurátorov); mení ho `nastavDoplnenieDavky` */
+  doplnDavku?: DoplnenieDavky
   /** minimálna prirážka z Nastavení a Správy (upozornenia enginu) */
   minimalnaPrirazka?: MinimalnaPrirazka
   /**
@@ -155,6 +164,11 @@ export type Obchod = {
    * front ani návrhy sa nemenia. Rovnaká hodnota nič nezmení.
    */
   nastavPlatitelaDph(platitelDph: boolean): void
+  /**
+   * Doplnenie dávok bez návrhu pred aplikovaním (rám: zosúladenie závislých konfigurátorov s definíciami zákazky);
+   * null = bez doplnenia. Stav, história ani front sa nemenia.
+   */
+  nastavDoplnenieDavky(doplnDavku: DoplnenieDavky | null): void
 }
 
 type Krok = { dopredu: Operacia[]; spat: Operacia[]; znacka: string | null; entity: Set<KlucEntity> }
@@ -189,6 +203,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   const okno = moznosti.oknoZlucenia ?? 900
   const vypocet = moznosti.vypocitaj ?? vytvorVypocet(moznosti.minimalnaPrirazka ?? null)
   let platitelDph = moznosti.platitelDph ?? true
+  let doplnDavku: DoplnenieDavky | null = moznosti.doplnDavku ?? null
   /** výpočet s aktuálnym platiteľom DPH (snímka stavu aj rozdiely návrhov) */
   const vypocitaj = (r: Rozpocet) => vypocet(r, platitelDph)
 
@@ -426,13 +441,14 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   function vykonaj(operacie: readonly Operacia[], m: MoznostiVykonania = {}): VysledokVykonania {
     const z = zakaz()
     if (z) return z
-    const v = aplikujDavku(rozpocet, operacie)
+    // dávka bez návrhu sa doplní (závislé konfigurátory); prijatie návrhu nesie presne operácie návrhu
+    const ops = doplnDavku !== null && m.navrhId === undefined ? doplnDavku(rozpocet, operacie) : [...operacie]
+    const v = aplikujDavku(rozpocet, ops)
     if (!v.ok) return { ok: false, chyba: v.chyba.sprava }
     if (v.rozpocet === rozpocet) return { ok: true }
     const cas = hodiny()
     const znacka = m.znacka ?? null
     const vrch = spat[spat.length - 1]
-    const ops = [...operacie]
     const entity = new Set(dotknuteEntity(ops))
     if (vrch && znacka !== null && posledna?.znacka === znacka && vrch.znacka === znacka && cas - posledna.cas < okno) {
       vrch.dopredu = zlucOperacie([...vrch.dopredu, ...ops])
@@ -555,5 +571,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     vysledokModulu: (kod) => snimka.vysledok.moduly[kod],
     nahradStav,
     nastavPlatitelaDph,
+    nastavDoplnenieDavky(fn) {
+      doplnDavku = fn
+    },
   }
 }

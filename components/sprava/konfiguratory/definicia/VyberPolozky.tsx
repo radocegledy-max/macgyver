@@ -15,6 +15,7 @@ import type { PolozkaDefinicieSpravy } from '@/lib/data/sprava/definicie'
 import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { hladajVCenniku, zalozPolozkuCennika } from '@/lib/sprava/akcie'
 import { polozkyPreDefiniciu } from '@/lib/sprava/akcie-definicie'
+import { vetaInejMj } from '@/lib/sprava/definicia/texty'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
 import { useEditor } from './kontext'
 import { PoleCisla } from './prvky'
@@ -63,6 +64,8 @@ export type VyberPolozkyProps = {
   bezPolozky?: boolean
   /** text namiesto „bez položky cenníka“ (napr. cena z pásma podľa rozmeru) */
   bezPolozkyText?: ReactNode
+  /** riadok materiálu: MJ, v akej riadok počíta – položka v inej MJ dostane vetu „skontrolujte cenu“ (neblokuje) */
+  mjRiadku?: string
   rz?: string
 }
 
@@ -70,7 +73,7 @@ export type VyberPolozkyProps = {
  * Výber položky cenníka v editore: vybraná položka s cenou na čítanie a „Upraviť v cenníku“; „Zmeniť“ otvorí
  * hľadanie v celom cenníku (položky konfigurátora prvé) a „Nová položka cenníka“ (založí ju a hneď vyberie).
  */
-export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, bezPolozkyText, rz }: VyberPolozkyProps) {
+export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, bezPolozkyText, mjRiadku, rz }: VyberPolozkyProps) {
   const id = useId()
   const { kod, polozky, pridajPolozky } = useEditor()
   const [hlada, setHlada] = useState(false)
@@ -78,6 +81,7 @@ export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, 
   const [vysledky, setVysledky] = useState<PolozkaKonfiguratora[] | null>(null)
   const [novaOtvorena, setNovaOtvorena] = useState(false)
   const p = hodnota ? polozky[hodnota] : undefined
+  const inaMj = p && mjRiadku !== undefined ? vetaInejMj(p.mj, mjRiadku) : null
 
   useEffect(() => {
     if (!hlada || dotaz.trim().length < 2) return
@@ -130,6 +134,11 @@ export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, 
               </Button>
             )}
           </span>
+          {inaMj && (
+            <p className="w-full pb-1 text-[13px] font-semibold text-warn-ink" data-rz="ina-mj-polozky">
+              {inaMj}
+            </p>
+          )}
         </div>
       )}
       {hlada && (

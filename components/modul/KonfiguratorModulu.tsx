@@ -53,8 +53,11 @@ export function KonfiguratorModulu({ kod, vyber, asistent, dynamicky = null }: K
   )
 }
 
-/** „Uložiť do Správy“ v editore výskytu (§7.4) – `DynamickyProvider` ho ukáže iba Adminovi. */
-const ulozitDoSpravy = (vstup: VstupUlozeniaDoSpravy) => <UlozitDoSpravy vstup={vstup} />
+/**
+ * „Uložiť do Správy“ v editore výskytu (§7.4) – `DynamickyProvider` ho ukáže iba Adminovi. Kľúč = čo sa uloží: iná
+ * hodnota alebo iný variant na tom istom mieste ponúkne uloženie znova (inak by ostal oznam „Uložené…“ z predošlej).
+ */
+const ulozitDoSpravy = (vstup: VstupUlozeniaDoSpravy) => <UlozitDoSpravy key={JSON.stringify(vstup)} vstup={vstup} />
 
 /**
  * Koreň obrazovky (`data-rz="konfigurator"`, `data-pohlad`, `data-krok`, `data-pripravene` po hydratácii – testy

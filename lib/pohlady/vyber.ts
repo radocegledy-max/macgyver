@@ -90,6 +90,22 @@ export function oznamVypnutia(nazov: string, pocet: number): string {
   return `Konfigurátor ${nazov} je vypnutý · ${plural(pocet, 'položka', 'položky', 'položiek')} ${ostava}`
 }
 
+/**
+ * Dovetok oznamu po vypnutí konfigurátora, z ktorého prác ráta iný konfigurátor (materiál z prác): jeho položky
+ * z rozpočtu zmizli a po zapnutí sa vrátia – „ · položky v Stavba – materiál, ktoré sa z neho rátajú, sa vrátia po
+ * zapnutí“. Porovná počty položiek ostatných konfigurátorov pred zmenou a po nej; nič neubudlo = prázdny text.
+ */
+export function dovetokZavislych(
+  pred: readonly { kod: string; nazov: string; polozky: readonly unknown[] }[],
+  po: readonly { kod: string; polozky: readonly unknown[] }[],
+  kody: readonly string[],
+): string {
+  const ubudlo = pred.filter((m) => !kody.includes(m.kod) && (po.find((x) => x.kod === m.kod)?.polozky.length ?? 0) < m.polozky.length).map((m) => m.nazov)
+  return ubudlo.length > 0 ? ` · položky v ${zoznamNazvov(ubudlo)}, ktoré sa z neho rátajú, sa vrátia po zapnutí` : ''
+}
+
+const zoznamNazvov = (n: readonly string[]) => (n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} a ${n.at(-1)}`)
+
 /** Oznam po „Zrušiť výber“; ak žiadny vypnutý konfigurátor nemal položky, iba „Výber zrušený“. */
 export function oznamZruseniaVyberu(sPolozkami: boolean): string {
   return sPolozkami ? 'Výber zrušený · položky ostávajú uložené' : 'Výber zrušený'

@@ -40,7 +40,7 @@ const RE_CISLO = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
 const RE_FARBA = /^#[0-9a-fA-F]{6}$/
 
 export function jeParameterSVolbami(p: Parameter): p is ParameterSVolbami {
-  return p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' || p.typ === 'info'
+  return p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' || p.typ === 'info' || p.typ === 'rezerva'
 }
 
 /** Vlastné voľby zákazky pre parameter dlaždice. */

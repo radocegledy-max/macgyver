@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
 import { rychlyStart } from '@/lib/konfigurator/dynamicky/akcie'
-import { rychleStarty } from '@/lib/konfigurator/dynamicky/pohlad'
+import { rychleStarty, viditelneKroky } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDynamicky } from './KontextDynamicky'
 
@@ -13,7 +13,7 @@ import { useDynamicky } from './KontextDynamicky'
  * štartu jednou dávkou (oznam „Nastavené: …“ s Vrátiť) a otvorí prvý krok. Na mobile vodorovný pás so zachytávaním.
  */
 export function RychleStarty() {
-  const { z, konfig, zmen, akcia, otvor } = useDynamicky()
+  const { z, konfig, zmen, akcia, otvor, definicia, prace, upravy } = useDynamicky()
   const { prejdi } = useKonfigurator()
   const starty = useMemo(() => rychleStarty(z), [z])
   if (starty.length === 0) return null
@@ -22,15 +22,17 @@ export function RychleStarty() {
       <h2 id="rychle-starty" className="stitok-stlpca text-ink-2">
         Začnite jedným klikom
       </h2>
-      <div className="-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible">
+      <div className={`-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:overflow-visible ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
         {starty.map((s) => (
           <button
             key={s.id}
             type="button"
             onClick={() => {
-              if (!zmen(rychlyStart(akcia, konfig, s.id), { oznam: `Nastavené: ${s.nazov}`, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
+              const novy = rychlyStart(akcia, konfig, s.id)
+              if (!zmen(novy, { oznam: `Nastavené: ${s.nazov}`, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
               otvor(null)
-              prejdi({ index: 0 })
+              // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)
+              prejdi({ index: viditelneKroky(definicia, novy, upravy, -1, prace)[0] ?? 0 })
             }}
             data-rz="rychly-start"
             data-start={s.id}

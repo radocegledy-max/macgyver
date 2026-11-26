@@ -7,11 +7,15 @@ import { RiadokStavu } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { mjL } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Odpocet, PravidloSucasti, Sucast, VelicinaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
-import { nazovVeliciny, PRAVIDLA_SUCASTI, textCeny, textPravidla, VELICINY } from '@/lib/sprava/definicia/texty'
-import { novaSucast, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { pravidloRiadku, prepniHmotu, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
+import { nazovVeliciny, PRAVIDLA_RIADKU_MATERIALU, PRAVIDLA_SUCASTI, textCeny, textPodmienkyPrace, textPravidla, VELICINY } from '@/lib/sprava/definicia/texty'
+import { novaSpotreba, novaSucast, novyRiadokMaterialu, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { CenaEditor } from './CenaEditor'
+import { FormularSpotreby } from './FormularSpotreby'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
+import { PodmienkaPraceEditor } from './PodmienkaPrace'
 import { Blok, PoleCisla, RIADOK_PANELA, RozbalovaciRiadok, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { SablonaNazvu } from './SablonaNazvu'
 
@@ -27,11 +31,18 @@ function novePravidlo(druh: PravidloSucasti['druh'], dl: Dlazdica): PravidloSuca
       return { druh, koeficient: '1' }
     case 'pevne':
       return { druh, mnozstvo: '1' }
+    case 'spotreba':
+      return novaSpotreba(dl)
   }
 }
 
 /** Panel dlaždice → Súčasti: ďalšie riadky výskytu (špárovanie, sokel, penetrácia) – názov, cena, pravidlo množstva. */
 export function SucastiDlazdice({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica) => void; sekcia: string }) {
+  if (dl.mnozstvo.druh === 'zPrace') return <RiadkyMaterialu dl={dl} zmen={zmen} sekcia={sekcia} />
+  return <SucastiBezne dl={dl} zmen={zmen} sekcia={sekcia} />
+}
+
+function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica) => void; sekcia: string }) {
   const { data, definicia } = useEditor()
   const [otvorena, setOtvorena] = useState<string | null>(null)
   const [nazov, setNazov] = useState('')
@@ -91,7 +102,7 @@ export function SucastiDlazdice({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl:
                   </div>
                   <CenaEditor popis="Cena" cena={s.cena} onZmen={(cena) => zmenSucast(i, { ...s, cena })} dlazdica={dl} nova={{ nazov: s.nazov, mj: s.mj ?? dl.mj, sekcia: s.sekcia ?? sekcia }} />
                   <VyberPola popis="Množstvo" value={s.mnozstvo.druh} onChange={(e) => zmenSucast(i, { ...s, mnozstvo: novePravidlo(e.currentTarget.value as PravidloSucasti['druh'], dl) })}>
-                    {PRAVIDLA_SUCASTI.filter((p) => (p.druh === 'cleny' || p.druh === 'miestnosti' || p.druh === 'pocetMiestnosti' ? dl.mnozstvo.druh === 'miestnosti' || s.mnozstvo.druh === p.druh : true)).map((p) => (
+                    {PRAVIDLA_SUCASTI.filter((p) => (p.druh === 'cleny' || p.druh === 'miestnosti' || p.druh === 'pocetMiestnosti' ? dl.mnozstvo.druh === 'miestnosti' || s.mnozstvo.druh === p.druh : p.druh !== 'spotreba' || s.mnozstvo.druh === 'spotreba')).map((p) => (
                       <option key={p.druh} value={p.druh}>
                         {p.nazov}
                       </option>
@@ -166,6 +177,175 @@ export function SucastiDlazdice({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl:
         </div>
       </Blok>
     </div>
+  )
+}
+
+/**
+ * Materiál k práci → **Riadky materiálu** (docs/KONFIGURATOR-MATERIAL.md §7 bod 2): čo sa k práci kúpi – názov,
+ * položka cenníka (pevná alebo podľa variantu), spotreba z práce vo formulári s náhľadom vety, „Iba keď“ (podmienka
+ * nad prácou), predvolene zapnutý (inak „Ešte sa hodí“), značka „lepidlá, hmoty a farby“ a názov riadku v rozpočte.
+ */
+function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica) => void; sekcia: string }) {
+  const { data, definicia, polozky } = useEditor()
+  /** Názov materiálu do náhľadu názvu riadku: položka cenníka (pri variante predvoleného výrobku), inak variant, inak riadok. */
+  const nazovMaterialu = (s: Sucast): string => {
+    const c = s.cena
+    if (c.druh === 'katalog') return polozky[c.katalog]?.nazov ?? s.nazov
+    if (c.druh !== 'podlaParametra') return s.nazov
+    const p = dl.parametre.find((x) => x.id === c.parameter)
+    const volby = p && 'volby' in p ? (p.volby as { id: string; nazov: string }[]) : []
+    const v = p && 'predvolena' in p ? (p.predvolena ?? volby[0]?.id) : undefined
+    const kat = v ? c.volby[v] : undefined
+    return (kat ? polozky[kat]?.nazov : undefined) ?? volby.find((x) => x.id === v)?.nazov ?? s.nazov
+  }
+  const [otvorena, setOtvorena] = useState<string | null>(null)
+  const [nazov, setNazov] = useState('')
+  const [oznam, setOznam] = useState<{ text: string; vratit: () => void } | null>(null)
+  const praca = dl.mnozstvo.druh === 'zPrace' ? (pracaSkupiny(data.zdroje, dl.mnozstvo)?.dlazdica ?? null) : null
+  const zmenSucast = (i: number, s: Sucast) => zmen({ ...dl, sucasti: dl.sucasti.map((x, j) => (j === i ? s : x)) })
+  /** Cena riadku do zoznamu: položka cenníka menom; cena podľa variantu spotreby sa neopakuje (povie to spotreba). */
+  const textCenyRiadku = (s: Sucast): string | null => {
+    const c = s.cena
+    if (c.druh === 'katalog') return polozky[c.katalog]?.nazov ?? 'položka cenníka'
+    if (c.druh === 'ziadna') return 'bez ceny – doplní rozpočtár'
+    if (s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === c.parameter) return null
+    return `cena podľa variantu ${dl.parametre.find((x) => x.id === c.parameter)?.nazov ?? ''}`.trim()
+  }
+  return (
+    <div data-rz="sucasti-dlazdice">
+      <Blok
+        nadpis={`Riadky materiálu (${dl.sucasti.length})`}
+        popis="Čo sa k práci kúpi. Množstvo sa ráta z práce v zákazke; rozpočtár riadok vypne prepínačom „dodá klient“."
+      >
+        {dl.sucasti.length === 0 && <p className="text-sm font-medium text-ink-2">Materiál zatiaľ nemá riadky – pridajte prvý nižšie (napríklad lepidlo).</p>}
+        <ol className="grid gap-2" aria-label="Riadky materiálu">
+          {dl.sucasti.map((s, i) => (
+            <li key={s.id} data-sucast={s.nazov}>
+              <RozbalovaciRiadok
+                nazov={s.nazov}
+                popis={[textPravidla(s.mnozstvo, dl, s.mj), textCenyRiadku(s), s.ak ? `iba keď ${textPodmienkyPrace(praca, s.ak)}` : null, s.zapnuta ? null : 'ešte sa hodí (pridá ho rozpočtár)'].filter(Boolean).join(' · ')}
+                otvoreny={otvorena === s.id}
+                onPrepni={(o) => setOtvorena(o ? s.id : null)}
+                cinnosti={
+                  <TlacidlaRiadku
+                    nazov={`riadok ${s.nazov}`}
+                    prvy={i === 0}
+                    posledny={i === dl.sucasti.length - 1}
+                    onPosun={(smer) => {
+                      const sucasti = posunVZozname(dl.sucasti, i, smer)
+                      if (sucasti) zmen({ ...dl, sucasti })
+                    }}
+                    onOdober={() => {
+                      const predtym = dl
+                      zmen({ ...dl, sucasti: dl.sucasti.filter((x) => x.id !== s.id) })
+                      setOznam({ text: `Riadok „${s.nazov}“ je odstránený – uloží sa s materiálom.`, vratit: () => zmen(predtym) })
+                    }}
+                  />
+                }
+              >
+                <div className="grid gap-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Pole popis="Názov riadku" value={s.nazov} maxLength={120} onChange={(e) => zmenSucast(i, { ...s, nazov: e.currentTarget.value })} napoveda="V zákazke pri prepínači – napríklad Lepidlo na obklad." />
+                    <VyberPola popis="Sekcia v rozpočte" value={s.sekcia ?? ''} onChange={(e) => zmenSucast(i, { ...s, sekcia: e.currentTarget.value || null })}>
+                      <option value="">ako materiál</option>
+                      {data.sekcie.map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </VyberPola>
+                  </div>
+                  <CenaEditor popis="Cena" cena={s.cena} onZmen={(cena) => zmenSucast(i, { ...s, cena })} dlazdica={dl} nova={{ nazov: s.nazov, mj: s.mj ?? dl.mj, sekcia: s.sekcia ?? sekcia }} mjRiadku={s.mj ?? dl.mj} />
+                  <VyberPola
+                    popis="Ako sa ráta množstvo"
+                    value={s.mnozstvo.druh}
+                    onChange={(e) => zmenSucast(i, pravidloRiadku(e.currentTarget.value as 'spotreba' | 'pevne' | 'hlavne', s, novaSpotreba(dl)))}
+                    data-rz="pravidlo-riadku"
+                  >
+                    {PRAVIDLA_RIADKU_MATERIALU.map((p) => (
+                      <option key={p.druh} value={p.druh}>
+                        {p.nazov}
+                      </option>
+                    ))}
+                    {!PRAVIDLA_RIADKU_MATERIALU.some((p) => p.druh === s.mnozstvo.druh) && <option value={s.mnozstvo.druh}>{textPravidla(s.mnozstvo, dl)} (materiál k práci to nevie)</option>}
+                  </VyberPola>
+                  {s.mnozstvo.druh === 'spotreba' && <FormularSpotreby dl={dl} s={s as RiadokSpotreby} praca={praca} zmen={(x) => zmenSucast(i, x)} zmenDlazdicu={zmen} />}
+                  {s.mnozstvo.druh === 'pevne' && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <PoleCisla popis="Pevný počet" hodnota={s.mnozstvo.mnozstvo} onZmen={(x) => x !== null && zmenSucast(i, { ...s, mnozstvo: { druh: 'pevne', mnozstvo: x } })} jednotka={mjL(s.mj ?? dl.mj)} />
+                      <VyberJednotky s={s} dl={dl} onZmen={(mj) => zmenSucast(i, { ...s, mj })} />
+                    </div>
+                  )}
+                  {s.mnozstvo.druh === 'hlavne' && <VyberJednotky s={s} dl={dl} onZmen={(mj) => zmenSucast(i, { ...s, mj })} />}
+                  <PodmienkaPraceEditor
+                    popis="Iba keď"
+                    hodnota={s.ak ?? null}
+                    onZmen={(ak) => zmenSucast(i, { ...s, ak })}
+                    praca={praca}
+                    vzdy="Pri každej práci"
+                    napoveda="Napríklad tvárnice iba pri murovanej priečke, sieťka iba keď ju stierkovanie má."
+                    rz="iba-ked"
+                  />
+                  <div>
+                    <Zaskrtni
+                      popis="Pridá sa sám"
+                      napoveda="Vypnutý riadok rozpočtár uvidí v „Ešte sa hodí“ a pridá ho jedným klikom."
+                      checked={s.zapnuta}
+                      onZmen={(zapnuta) => zmenSucast(i, { ...s, zapnuta })}
+                    />
+                    <Zaskrtni popis="Počet sa dá prepísať" napoveda="Rozpočtár zmení počet v zákazke (napríklad zakrývacie fólie); „prepočítať“ vráti výpočet." checked={s.upravitelna} onZmen={(upravitelna) => zmenSucast(i, { ...s, upravitelna })} />
+                    <Zaskrtni
+                      popis="Patrí medzi lepidlá, hmoty a farby"
+                      napoveda="Rýchly štart „Iba lepidlá, hmoty a farby“ pridá iba takéto riadky."
+                      checked={(s.znacky ?? []).includes('hmota')}
+                      onZmen={(x) => zmenSucast(i, prepniHmotu(s, x))}
+                      rz="hmota"
+                    />
+                  </div>
+                  <Rozbalenie nazov="Názov riadku v rozpočte" triedaObsahu="pt-1">
+                    <SablonaNazvu sablona={s.nazovRiadku} onZmen={(nazovRiadku) => zmenSucast(i, { ...s, nazovRiadku })} dlazdica={dl} texty={definicia.texty} nahradny={s.nazov} sMaterialom material={nazovMaterialu(s)} />
+                  </Rozbalenie>
+                </div>
+              </RozbalovaciRiadok>
+            </li>
+          ))}
+        </ol>
+        <RiadokStavu hlasenie={oznam ? { druh: 'ok', text: oznam.text, akcia: { text: 'Vrátiť', onClick: () => (oznam.vratit(), setOznam(null)) } } : null} />
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <Pole popis="Nový riadok materiálu" value={nazov} maxLength={120} placeholder="napr. Penetrácia" onChange={(e) => setNazov(e.currentTarget.value)} className="min-w-0 flex-1 basis-40" data-rz="novy-riadok" />
+          <Button
+            variant="pridat"
+            size="md"
+            onClick={() => {
+              const s = novyRiadokMaterialu(dl, nazov.trim() || 'Materiál', praca)
+              zmen({ ...dl, sucasti: [...dl.sucasti, s] })
+              setOtvorena(s.id)
+              setNazov('')
+            }}
+            data-rz="pridat-riadok"
+          >
+            + Pridať riadok materiálu
+          </Button>
+        </div>
+      </Blok>
+    </div>
+  )
+}
+
+/** Jednotka riadku bez spotreby (pevný počet, ako práca). */
+function VyberJednotky({ s, dl, onZmen }: { s: Sucast; dl: Dlazdica; onZmen: (mj: string | null) => void }) {
+  const { data } = useEditor()
+  return (
+    <VyberPola popis="Jednotka" value={s.mj ?? ''} onChange={(e) => onZmen(e.currentTarget.value || null)}>
+      <option value="">ako práca ({mjL(dl.mj)})</option>
+      {data.jednotky
+        .filter((j) => j.aktivna || j.znacka === s.mj)
+        .map((j) => (
+          <option key={j.znacka} value={j.znacka}>
+            {mjL(j.znacka)}
+          </option>
+        ))}
+    </VyberPola>
   )
 }
 

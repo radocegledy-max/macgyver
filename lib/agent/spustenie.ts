@@ -9,9 +9,10 @@
 import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { konfigZRychlehoStartu, najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, KonfigModulu, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import { pracaExistuje, praceZdrojov, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
-import { operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import { doplnZavisle, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku, naPresnost } from '@/lib/operacie'
 import type { PolozkaKonfiguratora, SekciaKonfiguratora, Zostava } from '@/lib/sprava/typy'
@@ -52,8 +53,13 @@ export type DovodPreskocenia =
   | 'rychlyStartNeexistuje'
   /** dlaždica už má výskyt – skript ju nemení */
   | 'dlazdicaUzMaVyskyt'
+  /** skupina materiálu (02) už je v zákazke – skript ju nemení */
+  | 'materialUzPridany'
+  /** skupina materiálu, ktorej práca v zdrojovom konfigurátore (`zdroj`) nie je – materiál by sa nerátal */
+  | 'bezPrace'
 
-export type Preskocena = { dovod: DovodPreskocenia; nazov: string; modul: string | null }
+/** `zdroj` = kód zdrojového konfigurátora pri dôvode `bezPrace` („práca v Stavbe – práca nie je“). */
+export type Preskocena = { dovod: DovodPreskocenia; nazov: string; modul: string | null; zdroj?: string }
 
 export type VysledokSpustenia = {
   operacie: Operacia[]
@@ -199,6 +205,7 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     return
   }
   let vyskyty: readonly VyskytStartu[]
+  let vsetkyZPrace: RychlyStart['vsetkyZPrace']
   if (krok.start.druh === 'definicia') {
     const id = krok.start.id
     const s = def.definicia.rychleStarty.find((x) => x.id === id)
@@ -207,27 +214,49 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
       return
     }
     vyskyty = s.vyskyty
+    vsetkyZPrace = s.vsetkyZPrace
   } else vyskyty = krok.start.vyskyty
 
   const m = p.r.moduly.find((x) => x.kod === krok.modul)
   if (!m) return
   const konfig: KonfigModulu = konfigModulu(m, def.id)
+  // materiál z prác (02): práce zdrojov v priebežnom stave skriptu (01 pred 02 – poradie konfigurátorov)
+  const zdroje = zdrojeDefinicie(def.definicia).length > 0 ? zdrojeGenerovania(p.r, k.definicie, def.definicia) : undefined
+  const prace = zdroje ? praceZdrojov(def.definicia, zdroje, p.r.miestnosti, p.r.vypocetMiestnosti).prace : null
+  const uzMa = (dl: Dlazdica) => {
+    const dovod: DovodPreskocenia = dl.mnozstvo.druh === 'zPrace' ? 'materialUzPridany' : 'dlazdicaUzMaVyskyt'
+    if (!p.v.preskocene.some((x) => x.dovod === dovod && x.modul === krok.modul && x.nazov === dl.nazov)) {
+      p.v.preskocene.push({ dovod, nazov: dl.nazov, modul: krok.modul })
+    }
+  }
   const volne: VyskytStartu[] = []
   for (const vs of vyskyty) {
     const dl = najdiDlazdicu(def.definicia, vs.dlazdica)
     if (!dl) continue
     if (jeZapnuta(konfig, dl.id)) {
-      if (!p.v.preskocene.some((x) => x.dovod === 'dlazdicaUzMaVyskyt' && x.modul === krok.modul && x.nazov === dl.nazov)) {
-        p.v.preskocene.push({ dovod: 'dlazdicaUzMaVyskyt', nazov: dl.nazov, modul: krok.modul })
+      uzMa(dl)
+      continue
+    }
+    // skupina, ktorej práca v zákazke nie je, sa nepridá – povie sa prečo
+    if (prace !== null && dl.mnozstvo.druh === 'zPrace' && !pracaExistuje(dl, prace)) {
+      if (!p.v.preskocene.some((x) => x.dovod === 'bezPrace' && x.modul === krok.modul && x.nazov === dl.nazov)) {
+        p.v.preskocene.push({ dovod: 'bezPrace', nazov: dl.nazov, modul: krok.modul, zdroj: dl.mnozstvo.modul })
       }
       continue
     }
     volne.push(vs)
   }
-  if (volne.length === 0) return
-  // nové dlaždice z výskytov štartu; dlaždice zákazky ostávajú (štart by ich inak nahradil)
-  const zoStartu = konfigZRychlehoStartu(def.definicia, { id: 'skript', nazov: krok.nazov, ikona: 'skript', vyskyty: volne }, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId)
-  const nove = Object.entries(zoStartu.dlazdice)
+  if (volne.length === 0 && !(vsetkyZPrace && prace !== null)) return
+  // nové dlaždice z výskytov štartu; dlaždice zákazky ostávajú (štart by ich inak nahradil); „Materiál ku všetkým
+  // prácam“ sa rozvinie nad aktuálnymi prácami (skupina, ktorú zákazka už má, ostane, ako je)
+  const start: RychlyStart = { id: 'skript', nazov: krok.nazov, ikona: 'skript', vyskyty: volne, ...(vsetkyZPrace ? { vsetkyZPrace } : {}) }
+  const zoStartu = konfigZRychlehoStartu(def.definicia, start, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId, zdroje)
+  const nove = Object.entries(zoStartu.dlazdice).filter(([id]) => {
+    if (!jeZapnuta(konfig, id)) return true
+    const dl = najdiDlazdicu(def.definicia, id)
+    if (dl) uzMa(dl)
+    return false
+  })
   if (nove.length === 0) return
   const zlucene: KonfigModulu = { ...konfig, dlazdice: { ...konfig.dlazdice, ...Object.fromEntries(nove) } }
   const ops = operacieKonfiguratora(p.r, k.definicie, { modul: krok.modul, konfig: zlucene }, k.noveId, { ceny: k.cenyDefinicii[krok.modul] ?? null })
@@ -244,7 +273,7 @@ const rovnakyJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.strin
 
 /**
  * Spustí skript nad rozpočtom: jedna dávka operácií a čo sa stalo. Výnimka `ChybaSkriptu` = operácia sa nedala
- * aplikovať (volajúci povie „Skript sa nepodarilo spustiť“).
+ * aplikovať (volajúci povie „Skript sa nepodarilo spustiť“); `ChybaZosuladenia` = chýba revízia definície.
  */
 export function spustiSkript(rozpocet: Rozpocet, kroky: readonly KrokSkriptu[], k: KontextSpustenia): VysledokSpustenia {
   const p: Priebeh = {
@@ -310,6 +339,9 @@ export function spustiSkript(rozpocet: Rozpocet, kroky: readonly KrokSkriptu[], 
       }
     }
   }
+  // zapnutie zdroja krokom `konfiguratory` (01 bol vypnutý) prepočíta materiál z jeho prác (02) v tej istej dávke;
+  // dávka, ktorá závislé moduly už zosúladila, ostane bez zmeny (docs/KONFIGURATOR-MATERIAL.md §4.3, §9)
+  p.v.operacie = doplnZavisle(rozpocet, k.definicie, p.v.operacie, k.noveId)
   return p.v
 }
 

@@ -115,3 +115,40 @@ describe('minimálna prirážka konfigurátora', () => {
     expect(rovnakeMinimum('0.1', { spolocna: '0.1', moduly: {} })).toBe(false)
   })
 })
+
+describe('ceny „príklad“ v generovaných riadkoch', () => {
+  const snimka = (priklad: boolean) => ({ nakupMj: '10', cennikovaCena: null, rabat: null, platnostOd: '2026-11-25', priklad })
+  const konfig = {
+    definiciaId: '00000000-0000-4000-8000-000000000000',
+    dlazdice: {},
+    vlastneVolby: {},
+    vlastneDlazdice: [],
+    prepisyCien: {},
+    ceny: { a: snimka(true), b: snimka(false) },
+  }
+  const generovana = (id: string, katalog: string | null, x: Parameters<typeof novaPolozka>[0] = {}) =>
+    novaPolozka({ id, poradie: id.charCodeAt(0), predmet: `Riadok ${id}`, nakupMj: '10', katalogPolozkaId: katalog, konfigKluc: `v:${id}`, ...x })
+
+  it('jedno varovanie za modul so skokom na prvý riadok; prepis, ručná položka, iná položka a mimo súčtu sa nerátajú', () => {
+    const m = novyModul({
+      konfig,
+      polozky: [
+        generovana('p', 'a', { zapocitana: false }),
+        generovana('q', 'a'),
+        generovana('r', 'a', { rezim: 'fixed', pevnaCena: '12' }),
+        generovana('s', 'b'),
+        generovana('t', null),
+        novaPolozka({ id: 'u', poradie: 99, predmet: 'Ručná', nakupMj: '10', katalogPolozkaId: 'a' }),
+        generovana('w', 'a'),
+      ],
+    })
+    expect(upozornenia(m).filter((u) => u.kod === 'cenaPriklad')).toEqual([{ kod: 'cenaPriklad', zavaznost: 'varovanie', sprava: `2${NB}položky majú cenu „príklad“ – overte ich.`, polozkaId: 'q' }])
+    const jedna = novyModul({ konfig, polozky: [generovana('q', 'a')] })
+    expect(upozornenia(jedna)).toEqual([{ kod: 'cenaPriklad', zavaznost: 'varovanie', sprava: `1${NB}položka má cenu „príklad“ – overte ju.`, polozkaId: 'q' }])
+    const pat = novyModul({ konfig, polozky: ['a1', 'a2', 'a3', 'a4', 'a5'].map((id) => generovana(id, 'a')) })
+    expect(upozornenia(pat)[0]?.sprava).toBe(`5${NB}položiek má cenu „príklad“ – overte ich.`)
+    // bez príkladov a modul bez volieb
+    expect(upozornenia(novyModul({ konfig, polozky: [generovana('s', 'b')] }))).toEqual([])
+    expect(upozornenia(novyModul({ polozky: [generovana('q', 'a')] }))).toEqual([])
+  })
+})

@@ -454,3 +454,33 @@ zatiaľ neviem.“ po voľnom príkaze, keď AI nebeží (poradca vracia hlášk
 
 Súčasti prác v súvislostiach (požiadavku, ktorú by splnilo iba zapnutie súčasti, má ďalej „Pridať položku“), zmena
 a odobratie prác príkazom, nové pravidlá súvislostí, ďalšie dynamické konfigurátory, zmena modelu AI, Správa.
+
+## 12. Kolo k13 – agent, AI a skripty s materiálom (02 Stavba – materiál)
+
+Konfigurátor 02 skladá materiál sám z prác 01 (docs/KONFIGURATOR-MATERIAL.md). Agent ho nemení priamo – mení práce
+v 01 a materiál sa prepočíta v tej istej dávke (jedno Vrátiť vráti oboje).
+
+**Vie:**
+
+- **Zapnúť / vypnúť 01** pravidlom bez AI („vypni stavbu prácu“, „zapni stavbu prácu“), skriptom aj návrhom AI
+  (`navrhni_moduly`, scenár „čo ak“): materiál 02 sa prepočíta v tej istej dávke (`doplnZavisle`); vypnutá 01 = skupiny
+  02 ostanú zapnuté a stíšené, riadky preč, suma 0; obrazovka 02 povie „Konfigurátor Stavba – práca je v tejto
+  zákazke vypnutý – materiál z prác sa neráta.“
+- **Návrh prác AI v 01** (`navrhni_prace`, §10): po prijatí pribudnú aj riadky 02 (stíšené skupiny ožijú); karta
+  návrhu ukáže riadok „predaj Stavba – materiál“ a rozdiel za celú zákazku.
+- **„pridaj materiál na …“ bez AI** v obrazovke 02: zapne skupinu ako klik („Pridaný materiál: Materiál na obklad
+  stien (Obklady).“) – ponúka iba skupiny, ktorých práca v zákazke je, a Ostatný materiál; paleta rovnako.
+- **Skripty:** „Uložiť zákazku ako skript“ nesie skupiny 02 s variantom a rezervou (miestnosti 01 značkami, aj viac
+  značiek a doplnok); prepnuté riadky, ručné počty a „Ako sa to ráta“ skript nenesie – veta pod prehľadom ich spočíta
+  medzi „ručné úpravy pri N prácach“. Krok `rychlyStart` 02 preskočí skupinu bez práce („… práca v Stavbe – práca nie
+  je“) a skupinu, ktorú zákazka už má („materiál už je pridaný – skript ho nemení“); „Materiál ku všetkým prácam“
+  pridá skupiny k prácam cieľovej zákazky.
+
+**Nevie (zámerne):**
+
+- AI nemení 02 (poradca ho nemá medzi dynamickými konfigurátormi; `pridajPrace` pri skupine materiálu odmietne) –
+  položky z AI v 02 sú pôvodné položky.
+- Pravidlo bez AI nevie meniť variant, rezervu, „Ako sa to ráta“ ani vypnúť riadok materiálu – to je obrazovka 02.
+- „Uložiť ako skript“ pod návrhom AI prevedie miestnosti iba ako „všetky“ alebo jednou značkou (§10.4); viac značiek
+  a doplnok („bez mokrých“) iba „Uložiť zákazku ako skript“ – fráza príkazu by inak v inej zákazke vybrala iné
+  miestnosti.

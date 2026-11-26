@@ -11,6 +11,7 @@ import {
   dlazdiceSkupiny,
   kodyDlazdic,
   oznamPlati,
+  dovetokZavislych,
   oznamVypnutia,
   oznamZruseniaVyberu,
   pohladVyberu,
@@ -91,6 +92,19 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
     expect(oznamVypnutia('Podlaha', 1)).toBe(s('Konfigurátor Podlaha je vypnutý · 1_položka ostáva uložená'))
     expect(oznamVypnutia('Okná', 3)).toBe(s('Konfigurátor Okná je vypnutý · 3_položky ostávajú uložené'))
     expect(oznamVypnutia('Dvere', 5)).toBe(s('Konfigurátor Dvere je vypnutý · 5_položiek ostáva uložených'))
+    // vypnutie konfigurátora prác: položky materiálu, ktoré sa z neho rátajú, z rozpočtu zmizli (po zapnutí sa vrátia)
+    const m = (kod: string, nazov: string, n: number) => ({ kod, nazov, polozky: Array.from({ length: n }) })
+    const pred = [m('stavba-praca', 'Stavba – práca', 30), m('stavba-material', 'Stavba – materiál', 21), m('okna', 'Okná', 2)]
+    expect(dovetokZavislych(pred, [m('stavba-praca', '', 30), m('stavba-material', '', 0), m('okna', '', 2)], ['stavba-praca'])).toBe(
+      ' · položky v Stavba – materiál, ktoré sa z neho rátajú, sa vrátia po zapnutí',
+    )
+    expect(dovetokZavislych(pred, [m('stavba-praca', '', 30), m('stavba-material', '', 3), m('okna', '', 0)], ['stavba-praca'])).toBe(
+      ' · položky v Stavba – materiál a Okná, ktoré sa z neho rátajú, sa vrátia po zapnutí',
+    )
+    // nič neubudlo, ubudlo iba v prepnutom konfigurátore alebo konfigurátor po zmene chýba
+    expect(dovetokZavislych(pred, pred, ['stavba-praca'])).toBe('')
+    expect(dovetokZavislych(pred, [m('stavba-praca', '', 0), m('stavba-material', '', 21), m('okna', '', 2)], ['stavba-praca'])).toBe('')
+    expect(dovetokZavislych(pred, [m('stavba-praca', '', 30), m('stavba-material', '', 21)], ['stavba-praca'])).toBe(' · položky v Okná, ktoré sa z neho rátajú, sa vrátia po zapnutí')
     expect(oznamZruseniaVyberu(true)).toBe('Výber zrušený · položky ostávajú uložené')
     expect(oznamZruseniaVyberu(false)).toBe('Výber zrušený')
   })

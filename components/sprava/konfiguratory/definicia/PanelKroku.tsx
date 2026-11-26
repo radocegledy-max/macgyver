@@ -29,7 +29,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const [novy, setNovy] = useState(ciel.druh === 'novy')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajKrok(definicia, krok) : nahradKrok(definicia, krok)), [definicia, krok, novy])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia).map(textChyby), [novaDef, definicia])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, data.zdroje).map(textChyby), [novaDef, definicia, data.zdroje])
   const zmenene = novy || JSON.stringify(krok) !== JSON.stringify(povodny)
   const dlazdice = vsetkyDlazdice(novaDef).map((m) => m.dlazdica)
   const sekcie = data.sekcie.includes(krok.sekcia) ? data.sekcie : [krok.sekcia, ...data.sekcie]

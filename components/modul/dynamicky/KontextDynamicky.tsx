@@ -6,10 +6,11 @@ import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
 import type { KonfiguratorModulu as DataKonfiguratora } from '@/lib/data/konfigurator'
 import type { Modul, VysledokModulu } from '@/lib/kalkulacia'
-import { generujModul } from '@/lib/kalkulacia/konfigurator'
+import { generujModul, type PraceZdrojov, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator'
+import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { idPodlaKluca, suhrny, type Suhrny, type ZakladPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { idPodlaKluca, praceZakladu, suhrny, viditelneKroky, type Suhrny, type ZakladPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { ChybaZosuladenia, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
@@ -63,8 +64,12 @@ export type HodnotaDynamicka = {
   z: ZakladPohladu
   upravy: boolean
   interne: boolean
-  /** kontext akcií (definícia, miestnosti, nové id) */
+  /** kontext akcií (definícia, miestnosti, nové id; pri materiáli z prác aj stav zdrojov) */
   akcia: KontextAkcie
+  /** materiál z prác (02): práce zdrojových konfigurátorov zo zákazky; definícia bez zdrojov (01) null */
+  prace: PraceZdrojov | null
+  /** indexy krokov, ktoré sa kreslia (02 skryje kroky bez prác; 01 všetky) */
+  viditelne: number[]
   /** nové voľby → zosúladená dávka (jedno Vrátiť); vráti, či sa uložila */
   zmen: (konfig: KonfigModulu, moznosti?: MoznostiZmeny) => boolean
   /** iné operácie (pôvodné položky, miestnosti) s oznamom */
@@ -109,6 +114,9 @@ export function useDynamicky(): HodnotaDynamicka {
 
 const uuid = () => globalThis.crypto.randomUUID()
 
+/** Definícia bez skupín materiálu (01) nemá zdroje – stabilný prázdny objekt (generovanie sa nepočíta zbytočne). */
+const BEZ_ZDROJOV: VstupGenerovania['zdroje'] = {}
+
 /**
  * Stav obrazovky dynamického konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §6): voľby modulu z obchodu, generovanie
  * a sumy z enginu, `zmen` = `operacieKonfiguratora` → `vykonaj` (jedno kliknutie = jedna dávka = jedno Vrátiť zmenu),
@@ -117,7 +125,7 @@ const uuid = () => globalThis.crypto.randomUUID()
 export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }: { data: DataDynamicka; definicia: DefiniciaKonfiguratora; ulozitDoSpravy?: SlotUlozenia; children: ReactNode }) {
   const obchod = useObchod()
   const ramu = useKonfiguratoryZakazky()
-  const { kod, upravy, interne, korenRef } = useKonfigurator()
+  const { kod, upravy, interne, korenRef, index } = useKonfigurator()
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)) as Modul
   const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti)
   const vypocet = useRozpocet((s) => s.rozpocet.vypocetMiestnosti)
@@ -126,12 +134,21 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const { definiciaId, cenyDefinicie } = data.konfigurator
   const ulozenyKonfig = modul.konfig
   const konfig = useMemo(() => konfigModulu({ konfig: ulozenyKonfig }, definiciaId), [ulozenyKonfig, definiciaId])
-  const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet }), [definicia, konfig, miestnosti, vypocet])
-  const ids = useMemo(() => idPodlaKluca(modul.polozky), [modul.polozky])
-  const sumy = useMemo(() => suhrny(definicia, gen, ids, vm), [definicia, gen, ids, vm])
-  const z = useMemo<ZakladPohladu>(() => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie }), [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie])
-  const akcia = useMemo<KontextAkcie>(() => ({ definicia, miestnosti, vypocet, noveId: uuid }), [definicia, miestnosti, vypocet])
   const definicie = useMemo<Definicie>(() => ({ ...ramu.definicie, [definiciaId]: definicia }), [ramu.definicie, definiciaId, definicia])
+  // materiál z prác (02): stav zdrojových konfigurátorov zo zákazky; 01 zdroje nemá (moduly sa vôbec nesledujú)
+  const zavisla = useMemo(() => zdrojeDefinicie(definicia).length > 0, [definicia])
+  const moduly = useRozpocet((s) => (zavisla ? s.rozpocet.moduly : null))
+  const zdroje = useMemo(() => (moduly === null ? BEZ_ZDROJOV : zdrojeGenerovania({ moduly }, definicie, definicia)), [moduly, definicie, definicia])
+  const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet, zdroje }), [definicia, konfig, miestnosti, vypocet, zdroje])
+  const ids = useMemo(() => idPodlaKluca(modul.polozky), [modul.polozky])
+  const sumy = useMemo(() => suhrny(definicia, gen, ids, vm, { riadky: zavisla }), [definicia, gen, ids, vm, zavisla])
+  const z = useMemo<ZakladPohladu>(
+    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, ...(zavisla ? { zdroje } : {}) }),
+    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje, zavisla],
+  )
+  const akcia = useMemo<KontextAkcie>(() => ({ definicia, miestnosti, vypocet, noveId: uuid, ...(zavisla ? { zdroje } : {}) }), [definicia, miestnosti, vypocet, zdroje, zavisla])
+  const prace = useMemo(() => praceZakladu(z), [z])
+  const viditelne = useMemo(() => viditelneKroky(definicia, konfig, upravy, index, prace), [definicia, konfig, upravy, index, prace])
   const pisanieRef = useRef<string | null>(null)
   const pisanie = useCallback((znacka: string | null, predtym?: string) => {
     if (znacka !== null || predtym === undefined || pisanieRef.current === predtym) pisanieRef.current = znacka
@@ -243,6 +260,8 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       upravy,
       interne,
       akcia,
+      prace,
+      viditelne,
       zmen,
       vykonajSOznamom,
       oznam,
@@ -256,7 +275,7 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       nastavVlastnuFormu,
       ulozitDoSpravy: data.admin ? ulozitDoSpravy : undefined,
     }),
-    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, sumy, z, upravy, interne, akcia, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, vlastnaForma, ulozitDoSpravy],
+    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, sumy, z, upravy, interne, akcia, prace, viditelne, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, vlastnaForma, ulozitDoSpravy],
   )
   return <Kontext value={hodnota}>{children}</Kontext>
 }
