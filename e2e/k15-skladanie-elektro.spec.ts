@@ -20,13 +20,14 @@ import { expect, test } from './priprava/test'
 
 const ZAKLAD = 'K15 skladanie elektro'
 const NB = '[\\s\\u00A0\\u202F]'
-const vyraz = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, NB)
+// medzera v očakávaní = jedna alebo viac medzier (veta s poľom deliteľa má okolo poľa dve)
+const vyraz = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, `${NB}+`)
 const obsahuje = (text: string) => new RegExp(vyraz(text))
 const presne = (text: string) => new RegExp(`^${vyraz(text)}$`)
 const norm = (t: string) => t.replace(/[\s\u00a0\u202f]+/g, ' ').trim()
 
 /** Kódy miestností zákazky zo šablóny (m1 – m7). */
-const KOD: Record<string, string> = { Obývačka: 'm1', Kuchyňa: 'm2', Spálňa: 'm3', 'Detská izba': 'm4', Kúpeľňa: 'm5', WC: 'm6', Chodba: 'm7' }
+const KOD: Record<string, string> = { Obývačka: 'm1', Kuchyňa: 'm2', Spálňa: 'm3', 'Detská izba': 'm4', Kúpeľňa: 'm5', WC: 'm6', Chodba: 'm7', Pracovňa: 'm8' }
 
 const chyby: string[] = []
 
@@ -190,6 +191,9 @@ test('Kompletná (34 · 2 969,40 €, sekcie a kroky) → Vrátiť → zvyčajn�
   await volba(e, 'Betón alebo panel').click()
   await cakajNaUlozenie(page)
   await zaKus(page, 'Spolu za 29 ks · 29,74 € za kus')
+  // cena v poli = predaj z cenníka (vlastná prirážka 38 %), tá istá ako v rozpočte – nie nákup × prirážka konfigurátora
+  await expect(riadokEditora(page, 'kryt').locator('[data-rz="cena-vyskytu"] input')).toHaveValue('1,2112')
+  await expect(riadokEditora(page, 'kryt').locator('[data-rz="suma-riadku"]')).toHaveText(presne('35,12 €'))
   const kabel = riadokEditora(page, 'kabel')
   await expect(kabel.locator('[data-rz="na-kus-vysledok"]')).toHaveText(obsahuje('116 m'))
   const naKus = kabel.locator('[data-rz="pole-na-kus"] input')
@@ -470,7 +474,7 @@ test.describe('Admin', () => {
     await otvorDynamicky(page, undefined, 'elektroinstalacia')
     const odkaz = page.locator('[data-rz="pas-zvycajnych"] [data-rz="odkaz-zvycajnych"]')
     await expect(odkaz).toHaveText('Zvyčajné počty')
-    await expect(odkaz).toHaveAttribute('href', '/sprava/konfiguratory/elektroinstalacia?zalozka=dlazdice')
+    await expect(odkaz).toHaveAttribute('href', '/sprava/konfiguratory/elektroinstalacia?zalozka=dlazdice&krok=miestnosti')
     await page.locator('[data-rz="vyplnit-zvycajne"]').click()
     await cakajNaUlozenie(page)
     await expect(page.locator('[data-rz="zvycajne-odkaz"] [data-rz="odkaz-zvycajnych"]')).toBeVisible()

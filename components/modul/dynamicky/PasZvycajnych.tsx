@@ -11,15 +11,18 @@ import { jeZapnuta, vyplnZvycajne } from '@/lib/konfigurator/dynamicky/akcie'
 import { pasZvycajnych } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDynamicky } from './KontextDynamicky'
 
-/** Adresa Správy – Dlaždice a voľby konfigurátora (zvyčajné počty sa nastavujú pri veciach kroku s mriežkou). */
-export const adresaZvycajnych = (kod: string) => `/sprava/konfiguratory/${encodeURIComponent(kod)}?zalozka=dlazdice`
+/**
+ * Adresa Správy – Dlaždice a voľby konfigurátora s otvoreným panelom kroku s mriežkou (zvyčajné počty sa nastavujú pri
+ * veciach toho kroku): `/sprava/konfiguratory/<kód>?zalozka=dlazdice&krok=<id kroku>`.
+ */
+export const adresaZvycajnych = (kod: string, krok: string) => `/sprava/konfiguratory/${encodeURIComponent(kod)}?${new URLSearchParams({ zalozka: 'dlazdice', krok }).toString()}`
 
 /** Tichý odkaz „Zvyčajné počty“ do Správy (iba Admin). */
-function OdkazZvycajnych() {
+function OdkazZvycajnych({ krok }: { krok: string }) {
   const { kod } = useDynamicky()
   return (
     <Link
-      href={adresaZvycajnych(kod)}
+      href={adresaZvycajnych(kod, krok)}
       className="inline-flex min-h-11 items-center rounded-lg px-1 text-[13px] font-bold text-accent-ink underline decoration-1 underline-offset-[3px] transition-colors duration-150 hover:bg-accent-soft"
       data-rz="odkaz-zvycajnych"
     >
@@ -41,7 +44,7 @@ export function PasZvycajnych({ krok }: { krok: Krok }) {
   if (!pas) {
     return data.admin && upravy ? (
       <div className="-my-2 flex justify-end" data-rz="zvycajne-odkaz">
-        <OdkazZvycajnych />
+        <OdkazZvycajnych krok={krok.id} />
       </div>
     ) : null
   }
@@ -68,7 +71,7 @@ export function PasZvycajnych({ krok }: { krok: Krok }) {
           <Icon name="plus" size={16} />
           Vyplniť zvyčajné počty
         </Button>
-        {data.admin && <OdkazZvycajnych />}
+        {data.admin && <OdkazZvycajnych krok={krok.id} />}
       </span>
     </div>
   )
