@@ -12,7 +12,7 @@
 import type { Cislo, Polozka, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { dlazdiceModulu } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Parameter, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, MiestoKusu, Parameter, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { podmienkaSlovami, popisVyskytu } from '@/lib/konfigurator/dynamicky/prace'
 
 import { normalizuj } from './text'
@@ -307,9 +307,21 @@ const MNOZSTVO_DLAZDICE: Readonly<Record<Dlazdica['mnozstvo']['druh'], string>> 
   rucne: 'zadané množstvo',
   odvodene: 'odvodené z inej práce',
   zPrace: 'materiál z prác iného konfigurátora',
-  // kolo k14 fáza A: iba aby sa dal typ zostaviť – text pre AI dorobia integrácie (B3)
+  // vec (kolo k14) má v kontexte namiesto množstva „kde“ – text pre úplnosť typu
   kusyVMiestnostiach: 'kusy po miestnostiach',
 }
+
+/** Miesto prvého kusu veci krátko: „wc>kupelna>inde“ (značka miestnosti, okno = s oknom, kazda = ktorákoľvek). */
+function textMiesta(predvolene: readonly MiestoKusu[]): string {
+  return [...predvolene.map((k) => ('znacka' in k ? k.znacka : 'okno' in k ? 'okno' : 'kazda')), 'inde'].join('>')
+}
+
+/**
+ * Ako sa s vecami pracuje nástrojom – jedna veta do bloku konfigurátora, ktorý veci má (pri 01 / 02 nie je – ich
+ * blok sa nemení ani o bajt). Návrh sa zadáva ako `miestnosti: ["navrh"]` – schéma nástroja ostáva tá istá (cache).
+ */
+const VETA_VECI =
+  'Dlaždica s „kde“ je vec: kusy po miestnostiach. V navrhni_prace: miestnosti = kódy miestností, kusy = počet v každej (predvolene 1), ["navrh"] = podľa „navrh“, vynechané = 1 kus podľa „kde“ (značka miestnosti, okno = miestnosť s oknom, kazda = ktorákoľvek, inde = bez miestnosti). Zapnutá vec s rovnakými voľbami dostane kusy navyše. „doplnky“ = súčasti, ktoré sa dajú zapnúť (sucasti).'
 
 /** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */
 function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> | null {
@@ -338,6 +350,8 @@ function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> 
 export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[]): string {
   const dlazdica = (dl: Dlazdica, detail: string | null) => {
     const z = dl.mnozstvo
+    // vec a dlaždica bez hlavného riadku (kolo k14): skrátený tvar – riadky súčastí určujú voľby, uvedú sa iba doplnky
+    if (z.druh === 'kusyVMiestnostiach' || dl.bezHlavnehoRiadku) return dlazdicaVeci(dl, detail)
     return {
       id: dl.id,
       nazov: dl.nazov,
@@ -355,6 +369,7 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
   const moduly = konfiguratory.map((k) => ({
     modul: k.kod,
     nazov: k.nazov,
+    ...(maVeci(k.definicia) ? { veci: VETA_VECI } : {}),
     kroky: k.definicia.kroky.map((krok) => ({
       krok: krok.nazov,
       dlazdice: [
@@ -364,6 +379,35 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
     })),
   }))
   return `<konfiguratory_prac>${JSON.stringify(moduly)}</konfiguratory_prac>`
+}
+
+/** Definícia má aspoň jednu vec (zdroj kusy po miestnostiach) medzi ponúkanými dlaždicami. */
+function maVeci(definicia: DefiniciaKonfiguratora): boolean {
+  return definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((d) => !d.skryta && d.mnozstvo.druh === 'kusyVMiestnostiach'))
+}
+
+/**
+ * Vec (kusy po miestnostiach) a dlaždica bez hlavného riadku v kontexte – skrátený tvar (§10.1, ~1 000 tokenov za
+ * 03): bez MJ kusov, miesto prvého kusu „kde“, návrh, parametre ako pri 01, z riadkov iba tie, ktoré sa dajú zapnúť
+ * („doplnky“; súčasti s rovnakým textom čipu ako jeden). Zapnuté riadky vyplývajú z volieb – model ich nepotrebuje.
+ */
+function dlazdicaVeci(dl: Dlazdica, detail: string | null): Record<string, unknown> {
+  const z = dl.mnozstvo
+  const doplnky: [string, string][] = []
+  for (const s of dl.sucasti) {
+    if (s.zapnuta || (s.cip !== undefined && doplnky.some(([, text]) => text === s.cip))) continue
+    doplnky.push([s.id, s.cip ?? s.nazov])
+  }
+  return {
+    id: dl.id,
+    nazov: dl.nazov,
+    ...(z.druh === 'kusyVMiestnostiach' ? { kde: textMiesta(z.predvolene) } : { mj: dl.mj, mnozstvo: MNOZSTVO_DLAZDICE[z.druh] }),
+    ...(z.druh === 'kusyVMiestnostiach' && dl.navrhMnozstva ? { navrh: dl.navrhMnozstva.text } : {}),
+    ...(dl.opakovanie ? { viacVyskytov: true } : {}),
+    ...(detail ? { ibaPri: detail } : {}),
+    ...(dl.parametre.length > 0 ? { parametre: dl.parametre.flatMap((p) => parameterKontextu(dl, p) ?? []) } : {}),
+    ...(doplnky.length > 0 ? { doplnky } : {}),
+  }
 }
 
 /**
