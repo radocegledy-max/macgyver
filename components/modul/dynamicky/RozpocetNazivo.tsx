@@ -91,7 +91,13 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
           )}
         </p>
       </div>
-      <div className={cx('min-h-0 flex-1 overflow-y-auto pb-4 pt-1.5', vDialogu ? '-mx-1' : 'px-2.5')}>
+      {/* Čitateľ nemá v zozname nič fokusovateľné – posúvaný zoznam musí dostať focus sám (klávesnica, axe) */}
+      <div
+        className={cx('min-h-0 flex-1 overflow-y-auto pb-4 pt-1.5', vDialogu ? '-mx-1' : 'px-2.5')}
+        tabIndex={upravy ? undefined : 0}
+        role={upravy ? undefined : 'region'}
+        aria-label={upravy ? undefined : 'Riadky rozpočtu'}
+      >
         {prazdny ? (
           <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center text-ink-2" data-rz="rozpocet-prazdny">
             <Icon name="zoznam" size={30} />

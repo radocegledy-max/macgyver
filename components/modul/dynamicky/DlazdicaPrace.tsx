@@ -1,6 +1,6 @@
 'use client'
 
-import type { Ref } from 'react'
+import { useMemo, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
@@ -116,7 +116,11 @@ function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
   const vyskyt = zapnuta ? konfig.dlazdice[dl.id]?.vyskyty[0] : undefined
   const vysledok = vyskyt ? gen.vyskyty[vyskyt.id] : undefined
   const suma = useSumaSkupiny(dl)
-  const hlavicka = prace ? hlavickaSkupiny(z, dl, prace, zapnuta ? (suma ?? { presne: '0', zaokruhlene: '0' }) : null) : { text: '', stisena: false }
+  // odhad vypnutej skupiny generuje hypotetické voľby – iba pri zmene volieb, prác alebo sumy
+  const hlavicka = useMemo(
+    () => (prace ? hlavickaSkupiny(z, dl, prace, zapnuta ? (suma ?? { presne: '0', zaokruhlene: '0' }) : null) : { text: '', stisena: false }),
+    [z, dl, prace, zapnuta, suma],
+  )
   const stisena = zapnuta && (hlavicka.stisena || vysledok?.praca?.existuje === false)
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, hlavicka.text)
 
@@ -160,9 +164,11 @@ function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
 }
 
 function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaDlazdica | null }) {
-  const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data } = useDynamicky()
+  const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data, prace } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const zlozita = jeZlozita(dl)
+  // materiál z prác (02): vlastný materiál namiesto vlastnej práce
+  const material = prace !== null
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = suhrny.dlazdice[dl.id] ?? { presne: '0', zaokruhlene: '0' }
   const hlavicka = zapnuta ? { text: textZapnutej(suma, vyskyty.length, dl.opakovanie !== null), bezCeny: false } : cenaHlavicky(z, dl, vlastna)
@@ -238,9 +244,9 @@ function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: Vlastna
                 type="button"
                 className={ODKAZ_POLA}
                 data-rz="odstranit-vlastnu-pracu"
-                onClick={() => zmen(odstranVlastnuPracu(konfig, dl.id), { oznam: 'Práca odstránená zo zoznamu' })}
+                onClick={() => zmen(odstranVlastnuPracu(konfig, dl.id), { oznam: material ? 'Materiál odstránený zo zoznamu' : 'Práca odstránená zo zoznamu' })}
               >
-                Odstrániť prácu zo zoznamu
+                {material ? 'Odstrániť zo zoznamu' : 'Odstrániť prácu zo zoznamu'}
               </button>
             </div>
           )}
