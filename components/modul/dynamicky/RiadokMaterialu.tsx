@@ -55,6 +55,13 @@ const DETAIL_MONTAZE = 'mt-1.5 flex min-w-0 flex-col gap-2 [grid-area:d] @min-[6
 const RIADOK_MONTAZE_NA =
   "grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-2.5 [grid-template-areas:'a_h_s'_'._d_d'] first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:[grid-template-areas:'a_h_s'_'d_d_d'] @min-[640px]:grid-cols-[44px_minmax(0,1fr)_96px]"
 const DETAIL_MONTAZE_NA = 'mt-1.5 flex min-w-0 flex-col gap-2 [grid-area:d]'
+/**
+ * Riadok montáže s vetou pod ním (dopočítaný počet „7 ks – 1 na každé [4] zásuvky“, stav upraveného čísla): cena
+ * ostáva vpravo ako v bežnom riadku, veta je ďalší riadok cez celú šírku (ukážka `.mr-x`).
+ */
+const RIADOK_MONTAZE_X =
+  "grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-2.5 [grid-template-areas:'a_h_s'_'._d_d'_'._x_x'] first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:[grid-template-areas:'a_h_s'_'d_d_d'_'x_x_x'] @min-[640px]:grid-cols-[44px_minmax(0,1fr)_minmax(0,280px)_96px] @min-[640px]:items-center @min-[640px]:[grid-template-areas:'a_h_d_s'_'._x_x_x']"
+const VETA_MONTAZE = 'mt-1.5 flex min-w-0 flex-col items-start gap-1.5 [grid-area:x]'
 
 /** Rozloženie riadku: materiál 02 (detail pod názvom) alebo montáž veci 03 (od 640 px v jednom riadku). */
 export type RozlozenieRiadku = 'material' | 'montaz'
@@ -269,12 +276,20 @@ export function RiadokMaterialu({
   // číslo pravidla v zákazke (04): „4 m na kus“ / RCD „2 ks“ (pole namiesto počítadla) a veta deliteľa
   const naKus = r.zapnuta ? (r.naKus ?? null) : null
   const delitel = r.zapnuta ? (r.delitel ?? null) : null
-  const sirokyDetail = montaz && naKus !== null && naKus.vysledok !== null
+  // pole „na kus“ (kábel veci, RCD) – detail pod názvom cez celú šírku; veta deliteľa a stav čísla – ďalší riadok
+  const sirokyDetail = montaz && naKus !== null
   const pravidlo = naKus?.upravene ? { povodne: naKus.textPovodne } : delitel?.upravene ? { povodne: delitel.povodne } : null
+  const vetaPod = montaz && !sirokyDetail && (delitel !== null || pravidlo !== null)
   const ulozeniePravidla =
     pravidlo && ulozitDoSpravy
       ? ulozitDoSpravy({ druh: 'pravidlo', modul: kod, verziaId: data.verziaId, dlazdica: dl.id, sucast: r.id, krat: naKus?.hodnota ?? null, delitel: naKus ? null : (delitel?.delitel ?? null) })
       : null
+  const vetaPravidla = (delitel || pravidlo) && (
+    <>
+      {delitel && <VetaDelitela dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} v={delitel} />}
+      {pravidlo && <StavPravidla povodne={pravidlo.povodne} nazov={r.nazov} onPovodne={() => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, r.id, null))} ulozenie={ulozeniePravidla} />}
+    </>
+  )
   // riadok čipu „Ešte sa hodí“ s viacerými súčasťami (ventil s montážou) – „odobrať“ vráti medzi čipy všetky
   const nazovOdobratia = r.cip ? (dl.sucasti.find((x) => x.id === r.id)?.cip ?? r.nazov) : r.nazov
   const odobrat = r.navyse && upravy && (
@@ -298,7 +313,7 @@ export function RiadokMaterialu({
     </span>
   )
   return (
-    <div className={sirokyDetail ? RIADOK_MONTAZE_NA : montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
+    <div className={sirokyDetail ? RIADOK_MONTAZE_NA : vetaPod ? RIADOK_MONTAZE_X : montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
       <HlavaRiadku
         id={id}
         nazov={r.nazov}
@@ -351,19 +366,12 @@ export function RiadokMaterialu({
               {odobrat}
             </div>
             {r.upravitelna && vypocet}
-            {delitel && <VetaDelitela dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} v={delitel} />}
-            {pravidlo && (
-              <StavPravidla
-                povodne={pravidlo.povodne}
-                nazov={r.nazov}
-                onPovodne={() => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, r.id, null))}
-                ulozenie={ulozeniePravidla}
-              />
-            )}
+            {!vetaPod && vetaPravidla}
             {akoOtvorene && r.ako && <AkoSaRata id={`${id}-ako`} dl={dl} vyskyt={vyskyt} sucast={r.id} nazov={r.nazov} ako={r.ako} />}
           </>
         )}
       </div>
+      {vetaPod && <div className={VETA_MONTAZE}>{vetaPravidla}</div>}
     </div>
   )
 }

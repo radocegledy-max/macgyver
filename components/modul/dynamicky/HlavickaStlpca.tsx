@@ -61,7 +61,7 @@ export function HlavickaStlpca({ kluc, ikona, nazov, popis, vyskyt, dlazdica, ot
           data-dlazdica={dlazdica}
           data-vyskyt={vyskyt}
           className={cx(
-            'flex min-h-[58px] w-full min-w-[112px] flex-col items-center justify-end gap-0.5 rounded-[10px] border px-1.5 py-1.5 text-ink transition-colors duration-150',
+            'flex min-h-[58px] w-full min-w-[108px] flex-col items-center justify-end gap-0.5 rounded-[10px] border px-1.5 py-1.5 text-ink transition-colors duration-150',
             otvoreny ? 'border-accent bg-accent-soft text-accent-ink' : 'border-transparent hover:border-ramik',
             odobratelny && 'pr-[30px]',
           )}
@@ -69,7 +69,7 @@ export function HlavickaStlpca({ kluc, ikona, nazov, popis, vyskyt, dlazdica, ot
           {obsah}
         </button>
       ) : (
-        <div className="flex min-h-[58px] w-full min-w-[112px] flex-col items-center justify-end gap-0.5 px-1.5 py-1.5" data-rz="hlavicka-stlpca" data-stlpec={kluc}>
+        <div className="flex min-h-[58px] w-full min-w-[108px] flex-col items-center justify-end gap-0.5 px-1.5 py-1.5" data-rz="hlavicka-stlpca" data-stlpec={kluc}>
           {obsah}
         </div>
       )}

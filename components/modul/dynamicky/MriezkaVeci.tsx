@@ -23,7 +23,7 @@ export function viditelnyPrvok(sel: string): HTMLElement | null {
 }
 
 /** Tlačidlá − / + počítadla mriežky (cieľ 44 px; Tab ich preskočí – šípky v poli menia počet). */
-const TLACIDLO = 'grid h-11 w-10 shrink-0 place-items-center rounded-[10px] transition-colors duration-150 hover:text-accent-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-ink-2'
+const TLACIDLO = 'grid h-11 shrink-0 place-items-center rounded-[10px] transition-colors duration-150 hover:text-accent-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-ink-2'
 
 /**
  * Počítadlo bunky mriežky (ukážka `.gc`): − [číslo] +, číslo je pole čísla naživo (`PoleCisla` – jedno písanie = jedno
@@ -80,7 +80,7 @@ export function Bunka({
       data-rz="bunka"
       data-pocet={pocet}
     >
-      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus menej`} disabled={!ma} onClick={() => onPocet(pocet - 1)} className={TLACIDLO} data-rz="bunka-menej">
+      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus menej`} disabled={!ma} onClick={() => onPocet(pocet - 1)} className={cx(TLACIDLO, karta ? 'w-11' : 'w-[38px]')} data-rz="bunka-menej">
         <Icon name="minus" size={16} />
       </button>
       <span ref={ref} className="rounded-lg">
@@ -100,7 +100,7 @@ export function Bunka({
           }}
           onKlaves={enter}
           nazov={nazov}
-          sirka="w-10"
+          sirka={karta ? 'w-11' : 'w-[38px]'}
           stred
           inputMode="numeric"
           kluc={kluc}
@@ -108,7 +108,7 @@ export function Bunka({
           triedaCisla={ma ? 'font-extrabold text-accent-ink' : 'font-semibold text-ink-2'}
         />
       </span>
-      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus viac`} onClick={() => onPocet(pocet + 1)} className={TLACIDLO} data-rz="bunka-viac">
+      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus viac`} onClick={() => onPocet(pocet + 1)} className={cx(TLACIDLO, karta ? 'w-11' : 'w-[38px]')} data-rz="bunka-viac">
         <Icon name="plus" size={16} />
       </button>
     </span>
@@ -207,7 +207,8 @@ export function MriezkaVeci({ krok }: { krok: Krok }) {
 /** Tabuľka mriežky (od 600 px boxu): `th scope="col"` hlavičky stĺpcov, `th scope="row"` miestnosti, pätka „Spolu“. */
 export function TabulkaMriezky({ m, otvoreny, upravy, otazka, inde, akcie }: { m: ReturnType<typeof mriezka>; otvoreny: string | null; upravy: boolean; otazka: string; inde: string; akcie: AkcieMriezky }) {
   const aktivny = (s: StlpecMriezky) => s.vyskyt.id === otvoreny
-  const bunka = 'w-[1%] border-t border-line px-[3px] py-[5px] text-center align-middle last:pr-2.5'
+  // 5 stĺpcov sa pri 1 440 px zmestí (počítadlo 38 + 38 + 38 px), viac roluje vo vlastnom obale
+  const bunka = 'w-[1%] border-t border-line px-0.5 py-[5px] text-center align-middle last:pr-2.5'
   return (
     <div className="hidden @min-[600px]:block" data-rz="mriezka-tabulka">
       <div className="overflow-x-auto overscroll-x-contain rounded-card">
@@ -219,7 +220,7 @@ export function TabulkaMriezky({ m, otvoreny, upravy, otazka, inde, akcie }: { m
                 Miestnosť
               </th>
               {m.stlpce.map((s) => (
-                <th key={s.kluc} scope="col" className={cx('w-[1%] px-[3px] pb-1.5 pt-2 align-bottom font-normal last:pr-2.5', aktivny(s) && 'bg-vybrany')}>
+                <th key={s.kluc} scope="col" className={cx('w-[1%] px-0.5 pb-1.5 pt-2 align-bottom font-normal last:pr-2.5', aktivny(s) && 'bg-vybrany')}>
                   <HlavickaStlpca
                     kluc={s.kluc}
                     ikona={s.dlazdica.ikona}
@@ -275,7 +276,7 @@ export function TabulkaMriezky({ m, otvoreny, upravy, otazka, inde, akcie }: { m
                 Spolu
               </th>
               {m.stlpce.map((s) => (
-                <td key={s.kluc} className={cx('border-t border-line px-[3px] pb-3 pt-2.5 text-center last:pr-2.5', aktivny(s) && 'bg-vybrany')}>
+                <td key={s.kluc} className={cx('border-t border-line px-0.5 pb-3 pt-2.5 text-center last:pr-2.5', aktivny(s) && 'bg-vybrany')}>
                   <Spolu kluc={s.kluc} kusy={s.kusy} />
                 </td>
               ))}
