@@ -258,6 +258,71 @@ describe('práce z voľného textu (mock AI)', () => {
     expect(z.polozky.filter((x) => x.konfigKluc !== null).length).toBe(5 + 3 + 8)
   })
 
+  it('mriežka 04 (kolo k15): „v kuchyni 8 zásuviek a indukcia, inde zvyčajne“ – zvyčajné počty, cieľový počet 7 → 8, strážca prijme', async () => {
+    const p = await kontext()
+    const r0 = p.k.rozpocet!
+    const kod = (nazov: string) => r0.miestnosti.find((x) => x.nazov === nazov)!.kod
+    const m = vytvorMock([
+      {
+        ucel: 'poradca',
+        obsahuje: ['(kód pre nástroje: elektroinstalacia)', '<prikaz>v kuchyni 8 zásuviek'],
+        kroky: [
+          {
+            nastroje: [
+              // vec v mriežke bez miestností – chyba pre model (nič sa nehádá)
+              { nazov: 'navrhni_prace', vstup: { modul: 'elektroinstalacia', prace: [{ dlazdica: 'zasuvky', kusy: 8 }], dovod: 'x' } },
+              {
+                nazov: 'navrhni_prace',
+                vstup: {
+                  modul: 'elektroinstalacia',
+                  prace: [
+                    { dlazdica: 'zasuvky', miestnosti: ['zvycajne'] },
+                    { dlazdica: 'zasuvky', miestnosti: ['Kuchyňa'], kusy: 8 },
+                    { dlazdica: 'doska', miestnosti: ['Kuchyňa'] },
+                  ],
+                  dovod: 'Zásuvky podľa zvyčajných počtov, v kuchyni 8 a indukčná doska.',
+                },
+              },
+            ],
+          },
+          { text: 'Zásuvky sú podľa zvyčajných počtov, v kuchyni 8, a pribudla indukčná doska.' },
+        ],
+      },
+    ])
+    nastavTransport(m)
+    const podklady = await podkladyPracDb(p.k.db, p.aktivny, ['elektroinstalacia'])
+    expect(Object.keys(podklady.dynamicke)).toEqual(['elektroinstalacia'])
+    const v = await vykonajPrikaz(p.k, 'elektroinstalacia', 'v kuchyni 8 zásuviek a indukcia, inde zvyčajne', podklady)
+    expect(v.stav).toBe('navrh')
+    if (v.stav !== 'navrh') return
+    const vysledky = m.volania[1]!.params.messages.at(-1)!.content as { is_error?: boolean; content: string }[]
+    expect(vysledky[0]).toMatchObject({ is_error: true })
+    expect(vysledky[0]!.content).toContain('„Zásuvky“ je v mriežke miestností a nemá predvolené miesto – zadaj miestnosti')
+    expect(vysledky[1]!.is_error).toBeUndefined()
+    // cieľový počet: kuchyňa 7 (zvyčajne) → 8, nie 15
+    expect(vysledky[1]!.content).toContain('"pocty":"Kuchyňa 7→8"')
+    // cachovaný blok 04: krok s mriežkou a veta o cieľovom počte
+    const blok = (m.volania[0]!.params.system as { text: string }[])[2]!.text
+    expect(blok).toContain('"krok":"Miestnosti","mriezka":true')
+    expect(blok).toContain('"mriezka":"V kroku s „mriezka“ je kusy cieľový počet')
+    expect(JSON.stringify(m.volania.map((x) => x.params))).not.toContain('Peter Tajný')
+    // prijatie prejde strážcom generovaných riadkov (zlúčené riadky 04); pôvodné položky ostanú
+    const r = (await nacitajVerziu(db(), verziaId))!.rozpocet
+    const povodne = r.moduly.find((x) => x.kod === 'elektroinstalacia')!.polozky.filter((x) => x.konfigKluc === null).length
+    expect(praceNavrhu(r, p.aktivny.definicie, v.navrh.operacie).prace.map((x) => x.replace(NB, ' '))).toEqual([
+      expect.stringMatching(/^Zásuvky – .*Kuchyňa 8×.* ks$/),
+      'Indukčná varná doska (400 V) – Kuchyňa · 1 ks',
+    ])
+    expect((await prijmi(v)).ok).toBe(true)
+    const po = (await nacitajVerziu(db(), verziaId))!.rozpocet
+    const e = po.moduly.find((x) => x.kod === 'elektroinstalacia')!
+    expect(e.konfig!.dlazdice.zasuvky?.vyskyty).toHaveLength(1)
+    expect(e.konfig!.dlazdice.zasuvky!.vyskyty[0]!.rozmiestnenie!.miestnosti[kod('Kuchyňa')]).toBe('8')
+    expect(e.konfig!.dlazdice.doska?.vyskyty).toMatchObject([{ rozmiestnenie: { miestnosti: { [kod('Kuchyňa')]: '1' }, inde: '0' } }])
+    expect(e.polozky.filter((x) => x.konfigKluc === null)).toHaveLength(povodne)
+    expect(e.polozky.some((x) => x.konfigKluc?.startsWith('k-'))).toBe(true)
+  })
+
   it('agent bez zapnutého dynamického konfigurátora: nástroj prác nemá; neznámy konfigurátor v nástroji = chyba pre model', async () => {
     const p = await kontext()
     const m = vytvorMock([{ ucel: 'agent', kroky: [{ nastroje: [{ nazov: 'navrhni_prace', vstup: { modul: 'dvere', prace: [{ dlazdica: 'x' }], dovod: 'x' } }] }, { text: 'Dvere nemajú dlaždice prác.' }] }])
