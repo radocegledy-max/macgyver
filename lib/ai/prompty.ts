@@ -43,7 +43,7 @@ function konfigurator(kod: string): string {
 
 /** Spoločná veta o texte pre rozpočtára (pravidlá 2 a 3 systémového promptu). */
 const TEXT_PRE_ROZPOCTARA =
-  'Text pre rozpočtára píš bez súm v eurách (rozdiel zobrazí aplikácia z enginu), bez názvov nástrojov a bez kódov a id – konfigurátory a výmery pomenuj názvom; množstvá a m² uviesť smieš. Píš súvislý obyčajný text – bez hviezdičiek, odrážok, nadpisov a iného formátovania.'
+  'Text pre rozpočtára píš bez súm v eurách (rozdiel zobrazí aplikácia z enginu), bez názvov nástrojov a bez kódov a id – konfigurátory a výmery pomenuj názvom; množstvá a m² uviesť smieš. Píš súvislý obyčajný text – bez hviezdičiek, odrážok, nadpisov a iného formátovania. Rozpočtárovi vykaj („zadali ste“, nie „zadal si“).'
 
 /** Pokyny úloh – idú na začiatok prvej správy používateľa (nie do systémového promptu, kvôli cache). */
 export const POKYNY = {

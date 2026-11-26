@@ -143,8 +143,16 @@ try {
     const pred = await nacitajVerziu(db, z.verziaId)
     if (pred) await ulozOperacie(z.verziaId, pripravaAgenta(p, pred.rozpocet), pred.verzieRiadkov)
     const s = await nacitajVerziu(db, z.verziaId)
+    // podklady ako v aplikácii (app/api/ai/agent): definície pripnuté zákazkou aj aktívne – zákazka s voľbami
+    // dynamických konfigurátorov (práce, materiál) sa pri novej miestnosti zosúlaďuje s nimi
+    const aktivneAgenta = await aktivneDefinicieDb(db)
+    const moduly = s?.rozpocet.moduly ?? []
+    const definicieAgenta = await nacitajDefinicie(db, [...new Set([...moduly.flatMap((m) => (m.konfig ? [m.konfig.definiciaId] : [])), ...Object.values(aktivneAgenta)])])
+    const podkladyAgenta = s
+      ? await podkladyPracDb(db, { rozpocet: s.rozpocet, definicie: definicieAgenta, aktivneDefinicie: aktivneAgenta }, moduly.filter((m) => m.zapnuty).map((m) => m.kod))
+      : {}
     const od = new Date()
-    const v = await vykonajPrikazAgenta({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.obrazovka, p.prikaz)
+    const v = await vykonajPrikazAgenta({ ...k, zakazkaId: z.zakazkaId, verziaId: z.verziaId, rozpocet: s?.rozpocet ?? null }, p.obrazovka, p.prikaz, podkladyAgenta)
     vypis(p.nazov, vyhodnotAgenta(p, v), await spotrebaOd(od), Date.now() - od.getTime())
     if (v.stav === 'navrh') console.log(`   vysvetlenie: ${v.odovodnenie}`)
   }
