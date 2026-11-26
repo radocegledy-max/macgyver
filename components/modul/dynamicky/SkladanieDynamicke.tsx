@@ -14,7 +14,7 @@ import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
 import { nicNiePridane } from '@/lib/kalkulacia/konfigurator'
-import { detailyViditelne, jeVec, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { detailyViditelne, jeVec, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, ukazanieZmeny, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
 import { useObchod } from '@/lib/store/react'
@@ -108,15 +108,17 @@ function Obrazovka() {
         if (!zmen(z.konfig)) return 'chyba'
         const u = z.ukaz
         if (u) {
-          const i = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, z.konfig, u.dlazdica))
-          if (i >= 0 && i !== index) prejdi({ index: i }, { bezFokusu: true })
-          const dl = dlazdicaKonfigu(definicia, z.konfig, u.dlazdica)?.dlazdica
-          if (dl && jeZlozita(dl)) otvor(u.vyskyt)
+          // vec v mriežke (04): krok s mriežkou, editor stĺpca (nie pri `rozbalit: false` – „vyplň zvyčajné počty“) a
+          // mriežka do pohľadu; mimo mriežky ako doteraz. `rozbalit` číta obranne (typ z B3 príde pri zlučovaní).
+          const c = ukazanieZmeny(definicia, z.konfig, { dlazdica: u.dlazdica, vyskyt: u.vyskyt, ...((u as { rozbalit?: false }).rozbalit === false ? { rozbalit: false as const } : {}) })
+          if (c.krok >= 0 && c.krok !== index) prejdi({ index: c.krok }, { bezFokusu: true })
+          if (c.otvorit !== undefined) otvor(c.otvorit)
+          if (c.mriezka) requestAnimationFrame(() => (korenRef.current ?? document).querySelector<HTMLElement>('[data-rz="mriezka"]')?.scrollIntoView({ block: 'nearest' }))
         }
         return 'ulozene'
       },
     }),
-    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
+    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor, korenRef],
   )
   useAgentDlazdic(obsluhaDlazdic)
 

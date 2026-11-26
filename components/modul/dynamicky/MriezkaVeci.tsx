@@ -1,8 +1,9 @@
 'use client'
 
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/Button'
+import { CisloNazivo } from '@/components/ui/CisloNazivo'
 import { cx } from '@/components/ui/cx'
 import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
@@ -15,7 +16,6 @@ import { mriezka, nazvyStlpcov, virtualnyKonfig, type RiadokMriezky, type Stlpec
 import { EditorVeci } from './EditorVeci'
 import { HlavickaStlpca, ID_EDITORA_STLPCA, selHlavickyStlpca } from './HlavickaStlpca'
 import { PrekrytieDynamicky, useDynamicky, type HodnotaDynamicka } from './KontextDynamicky'
-import { PoleCisla } from './PoleCisla'
 
 /** Prvý viditeľný prvok podľa selektora (tabuľka aj karty sú v DOM, jedno skryje šírka boxu). */
 export function viditelnyPrvok(sel: string): HTMLElement | null {
@@ -25,20 +25,68 @@ export function viditelnyPrvok(sel: string): HTMLElement | null {
 /** Tlačidlá − / + počítadla mriežky (cieľ 44 px; Tab ich preskočí – šípky v poli menia počet). */
 const TLACIDLO = 'grid h-11 shrink-0 place-items-center rounded-[10px] transition-colors duration-150 hover:text-accent-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-ink-2'
 
+/** Čo pole bunky potrebuje z kontextu pri písaní (jedno písanie = jedno Vrátiť, Esc) – cez stabilný getter. */
+export type ProstredieBunky = () => Pick<HodnotaDynamicka, 'konfig' | 'hlbkaHistorie' | 'pisanie' | 'vratPisanie'> | null
+
 /**
- * Počítadlo bunky mriežky (ukážka `.gc`): − [číslo] +, číslo je pole čísla naživo (`PoleCisla` – jedno písanie = jedno
- * Vrátiť, Esc vráti, šípky ± 1), 0 tlmená, „−“ pri 0 vypnuté, kusy akcentom (v otvorenom stĺpci s rámikom). Prístupný
- * názov „Zásuvky – Obývačka“. Enter skočí do ďalšieho riadku toho istého stĺpca. Čitateľ vidí číslo ako text.
+ * Pole čísla bunky: to isté správanie ako `PoleCisla` (naživo, značka histórie písania, Esc vráti, šípky ± 1), ale bez
+ * odberu kontextu – pri písaní do jednej bunky sa ostatné bunky neprekresľujú (`Bunka` je memo).
  */
-export function Bunka({
-  pocet,
+function PoleBunky({
+  hodnota,
   nazov,
   kluc,
-  aktivny,
-  karta = false,
-  upravy,
-  onPocet,
+  sirka,
+  triedaCisla,
+  prostredie,
+  onZivo,
+  onSipka,
+  onKlaves,
 }: {
+  hodnota: string
+  nazov: string
+  kluc: string
+  sirka: string
+  triedaCisla: string
+  prostredie: ProstredieBunky
+  onZivo: (t: string) => void
+  onSipka: (smer: 1 | -1, t: string) => void
+  onKlaves: (e: KeyboardEvent<HTMLInputElement>) => void
+}) {
+  const znacka = `pole:${useId()}`
+  const predPisanim = useRef<{ konfig: HodnotaDynamicka['konfig']; hlbka: number } | null>(null)
+  return (
+    <label data-rz="bunka-pole" className="inline-flex h-11 min-w-0 shrink-0 cursor-text items-center justify-center">
+      <CisloNazivo
+        value={hodnota}
+        onFocus={() => {
+          const d = prostredie()
+          if (!d) return
+          predPisanim.current = { konfig: d.konfig, hlbka: d.hlbkaHistorie() }
+          d.pisanie(znacka)
+        }}
+        onBlur={() => {
+          predPisanim.current = null
+          prostredie()?.pisanie(null, znacka)
+        }}
+        onZivo={onZivo}
+        onSipka={onSipka}
+        onKeyDown={onKlaves}
+        onVrat={() => {
+          const d = prostredie()
+          const pred = predPisanim.current
+          if (d && pred && pred.konfig !== d.konfig) d.vratPisanie(pred.hlbka, pred.konfig)
+        }}
+        aria-label={nazov}
+        data-k={kluc}
+        inputMode="numeric"
+        className={cx('h-9 min-w-0 rounded-lg bg-transparent text-center text-[16px] num focus:bg-card focus:shadow-[0_0_0_2px_var(--color-accent)] focus:outline-none', sirka, triedaCisla)}
+      />
+    </label>
+  )
+}
+
+export type BunkaProps = {
   pocet: number
   /** „Zásuvky – Obývačka“ */
   nazov: string
@@ -46,11 +94,23 @@ export function Bunka({
   kluc: string
   /** stĺpec s otvoreným editorom */
   aktivny: boolean
-  /** v karte miestnosti (mobil) – rámik aj pri 0 */
+  /** v karte miestnosti (mobil) – rámik aj pri 0, ciele 44 px */
   karta?: boolean
   upravy: boolean
-  onPocet: (n: number) => void
-}) {
+  /** kľúč stĺpca a miestnosť (null = „Inde“) – `onPocet` je stabilný a stĺpec si nájde v aktuálnej mriežke */
+  stlpec: string
+  kod: string | null
+  onPocet: (stlpec: string, kod: string | null, n: number) => void
+  prostredie: ProstredieBunky
+}
+
+/**
+ * Počítadlo bunky mriežky (ukážka `.gc`): − [číslo] +, číslo je pole čísla naživo (jedno písanie = jedno Vrátiť, Esc
+ * vráti, šípky ± 1), 0 tlmená, „−“ pri 0 vypnuté, kusy akcentom (v otvorenom stĺpci s rámikom). Prístupný názov
+ * „Zásuvky – Obývačka“. Enter skočí do ďalšieho riadku toho istého stĺpca. Čitateľ vidí číslo ako text. Memo – pri
+ * písaní do bunky sa prekreslí iba tá, ktorej sa počet zmenil.
+ */
+export const Bunka = memo(function Bunka({ pocet, nazov, kluc, aktivny, karta = false, upravy, stlpec, kod, onPocet, prostredie }: BunkaProps) {
   const ref = useZvyraznenie<HTMLSpanElement>(`bu:${kluc}`, String(pocet))
   if (!upravy)
     return (
@@ -59,17 +119,19 @@ export function Bunka({
       </span>
     )
   const ma = pocet > 0
+  const nastav = (n: number) => onPocet(stlpec, kod, n)
   const enter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
     // iba tabuľka (`bunka:<stĺpec>:<riadok>`) – v karte je ďalší riadok iná karta
-    const [, stlpec, riadok] = /^bunka:(.+):(\d+)$/.exec(kluc) ?? []
-    if (stlpec === undefined || riadok === undefined) return
-    const ciel = e.currentTarget.closest('table')?.querySelector<HTMLInputElement>(`[data-k="${CSS.escape(`bunka:${stlpec}:${Number(riadok) + 1}`)}"]`)
+    const [, st, riadok] = /^bunka:(.+):(\d+)$/.exec(kluc) ?? []
+    if (st === undefined || riadok === undefined) return
+    const ciel = e.currentTarget.closest('table')?.querySelector<HTMLInputElement>(`[data-k="${CSS.escape(`bunka:${st}:${Number(riadok) + 1}`)}"]`)
     if (ciel) {
       e.preventDefault()
       ciel.focus()
     }
   }
+  const sirka = karta ? 'w-11' : 'w-[38px]'
   return (
     <span
       className={cx(
@@ -80,40 +142,37 @@ export function Bunka({
       data-rz="bunka"
       data-pocet={pocet}
     >
-      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus menej`} disabled={!ma} onClick={() => onPocet(pocet - 1)} className={cx(TLACIDLO, karta ? 'w-11' : 'w-[38px]')} data-rz="bunka-menej">
+      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus menej`} disabled={!ma} onClick={() => nastav(pocet - 1)} className={cx(TLACIDLO, sirka)} data-rz="bunka-menej">
         <Icon name="minus" size={16} />
       </button>
       <span ref={ref} className="rounded-lg">
-        <PoleCisla
-          vzhlad="bunka"
+        <PoleBunky
           hodnota={String(pocet)}
-          onPotvrd={(t) => {
+          nazov={nazov}
+          kluc={kluc}
+          sirka={sirka}
+          triedaCisla={ma ? 'font-extrabold text-accent-ink' : 'font-semibold text-ink-2'}
+          prostredie={prostredie}
+          onZivo={(t) => {
             const q = parseNum(t)
             if (q === null || !/^\d+$/.test(q)) return
             const n = Math.min(Number(q), NAJVIAC_KUSOV)
-            if (n !== pocet) onPocet(n)
+            if (n !== pocet) nastav(n)
           }}
           onSipka={(smer, t) => {
             const q = parseNum(t)
             const n = q !== null && /^\d+$/.test(q) ? Number(q) : pocet
-            if (n + smer >= 0) onPocet(n + smer)
+            if (n + smer >= 0) nastav(n + smer)
           }}
           onKlaves={enter}
-          nazov={nazov}
-          sirka={karta ? 'w-11' : 'w-[38px]'}
-          stred
-          inputMode="numeric"
-          kluc={kluc}
-          rz="bunka-pole"
-          triedaCisla={ma ? 'font-extrabold text-accent-ink' : 'font-semibold text-ink-2'}
         />
       </span>
-      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus viac`} onClick={() => onPocet(pocet + 1)} className={cx(TLACIDLO, karta ? 'w-11' : 'w-[38px]')} data-rz="bunka-viac">
+      <button type="button" tabIndex={-1} aria-label={`${nazov}: o kus viac`} onClick={() => nastav(pocet + 1)} className={cx(TLACIDLO, sirka)} data-rz="bunka-viac">
         <Icon name="plus" size={16} />
       </button>
     </span>
   )
-}
+})
 
 /** Súčet stĺpca v pätke (blik pri zmene). */
 function Spolu({ kluc, kusy }: { kluc: string; kusy: number }) {
@@ -136,7 +195,10 @@ function SuhrnKarty({ kluc, text }: { kluc: string; text: string }) {
 }
 
 export type AkcieMriezky = {
-  nastav: (s: StlpecMriezky, kod: string | null, n: number) => void
+  /** počet v bunke – stabilný (memo `Bunka`), stĺpec podľa kľúča v aktuálnej mriežke */
+  nastavBunku: (stlpec: string, kod: string | null, n: number) => void
+  /** kontext pre pole bunky (písanie, Esc) – stabilný getter */
+  prostredie: ProstredieBunky
   prepni: (s: StlpecMriezky) => void
   odober: (s: StlpecMriezky) => void
   navrhni: (r: RiadokMriezky) => void
@@ -152,19 +214,33 @@ export type AkcieMriezky = {
  * (`nastavKusyVMiestnosti`, `vyplnZvycajne`, `odoberVyskyt`), komponent nič nepočíta.
  */
 export function MriezkaVeci({ krok }: { krok: Krok }) {
-  const { z, gen, sumy, konfig, zmen, akcia, upravy, otvoreny, otvor, idStlpca } = useDynamicky()
+  const dyn = useDynamicky()
+  const { z, gen, sumy, konfig, zmen, akcia, upravy, otvoreny, otvor, idStlpca } = dyn
   const virtualne = useMemo(() => new Map(veciKroku(krok).map((dl) => [dl.id, idStlpca(dl.id)])), [krok, idStlpca])
   const m = useMemo(() => mriezka(z, krok, gen, sumy, { upravy, virtualne }), [z, krok, gen, sumy, upravy, virtualne])
   const [karta, setKarta] = useState<string | null>(null)
   const otvorenyStlpec = m.stlpce.find((s) => s.vyskyt.id === otvoreny) ?? null
 
   const zaklad = (s: StlpecMriezky) => (s.virtualny ? virtualnyKonfig(akcia, konfig, new Map([[s.dlazdica.id, s.vyskyt.id]])) : konfig)
+  const nastav = (s: StlpecMriezky, kod: string | null, n: number) => {
+    // prázdny stĺpec: 0 nič nemení; prvé číslo zhmotní výskyt s id stĺpca (editor ostane otvorený)
+    if (s.virtualny && n <= 0) return
+    zmen(nastavKusyVMiestnosti(akcia, zaklad(s), s.dlazdica.id, s.vyskyt.id, kod, n).konfig)
+  }
+  // stabilné odkazy pre memo bunky: aktuálne voľby a mriežka cez ref (bunka, ktorá sa neprekreslila, nemá starý stav)
+  const aktualne = useRef({ dyn, m, nastav })
+  useLayoutEffect(() => {
+    aktualne.current = { dyn, m, nastav }
+  })
+  const nastavBunku = useCallback((stlpec: string, kod: string | null, n: number) => {
+    const a = aktualne.current
+    const s = a.m.stlpce.find((x) => x.kluc === stlpec)
+    if (s) a.nastav(s, kod, n)
+  }, [])
+  const prostredie = useCallback<ProstredieBunky>(() => aktualne.current.dyn, [])
   const akcie: AkcieMriezky = {
-    nastav: (s, kod, n) => {
-      // prázdny stĺpec: 0 nič nemení; prvé číslo zhmotní výskyt s id stĺpca (editor ostane otvorený)
-      if (s.virtualny && n <= 0) return
-      zmen(nastavKusyVMiestnosti(akcia, zaklad(s), s.dlazdica.id, s.vyskyt.id, kod, n).konfig)
-    },
+    nastavBunku,
+    prostredie,
     prepni: (s) => {
       const otvorit = otvoreny !== s.vyskyt.id
       flushSync(() => otvor(otvorit ? s.vyskyt.id : null))
@@ -263,7 +339,10 @@ export function TabulkaMriezky({ m, otvoreny, upravy, otazka, inde, akcie }: { m
                       kluc={`bunka:${s.kluc}:${i}`}
                       aktivny={aktivny(s)}
                       upravy={upravy}
-                      onPocet={(n) => akcie.nastav(s, r.kod, n)}
+                      stlpec={s.kluc}
+                      kod={r.kod}
+                      onPocet={akcie.nastavBunku}
+                      prostredie={akcie.prostredie}
                     />
                   </td>
                 ))}
@@ -375,7 +454,10 @@ export function KartyMriezky({
                         aktivny={s.vyskyt.id === otvoreny}
                         karta
                         upravy={upravy}
-                        onPocet={(n) => akcie.nastav(s, r.kod, n)}
+                        stlpec={s.kluc}
+                        kod={r.kod}
+                        onPocet={akcie.nastavBunku}
+                        prostredie={akcie.prostredie}
                       />
                     </div>
                   ))}

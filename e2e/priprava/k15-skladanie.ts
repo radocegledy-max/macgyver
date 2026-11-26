@@ -64,7 +64,7 @@ export function hlavickaStlpca(page: Page, nazov: string): Locator {
 
 /** Popis v hlavičke stĺpca („25 ks · 743,57 €“) – normalizované medzery. */
 export async function popisStlpca(page: Page, nazov: string): Promise<string> {
-  return (await hlavickaStlpca(page, nazov).locator('[data-rz="popis-stlpca"]').innerText()).replace(/[\s  ]+/g, ' ').trim()
+  return (await hlavickaStlpca(page, nazov).locator('[data-rz="popis-stlpca"]').innerText()).replace(/[\s\u00a0\u202f]+/g, ' ').trim()
 }
 
 /** Pätka „Spolu“ všetkých stĺpcov tabuľky. */
@@ -84,11 +84,10 @@ export function riadokEditora(page: Page, sucast: string): Locator {
 
 /** Skupiny (sekcie) rozpočtu naživo: [názov, suma] – normalizované medzery. */
 export async function sekcieRozpoctu(koren: Locator): Promise<[string, string][]> {
-  const h = await koren.locator('[data-rz="krok-rozpoctu"] h3').allInnerTexts()
-  return h.map((t) => {
-    const [n = '', s = ''] = t.split('\n').map((x) => x.replace(/[\s  ]+/g, ' ').trim())
-    return [n, s] as [string, string]
-  })
+  // textContent – nadpis je verzálkami iba v CSS
+  const n = await koren.locator('[data-rz="krok-rozpoctu"] h3 > span:first-child').allTextContents()
+  const s = await koren.locator('[data-rz="krok-rozpoctu"] h3 > span:last-child').allTextContents()
+  return n.map((x, j) => [x.trim(), (s[j] ?? '').replace(/[\s\u00a0\u202f]+/g, ' ').trim()] as [string, string])
 }
 
 /** Počká, kým je editor otvorený pri stĺpci daného názvu. */

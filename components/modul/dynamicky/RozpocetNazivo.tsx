@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
 import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
@@ -49,25 +49,23 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
 
   const odober = (r: RiadokRozpoctu) => {
     if (r.konfigKluc === null) return
-    // zlúčený riadok (04): ✕ vypne všetky jeho časti jednou zmenou – oznam povie, pri čom („– zásuvky, vypínače a internet“)
-    const o = odoberRiadok(konfig, r.konfigKluc, r.zlozenie)
+    // zlúčený riadok (04): ✕ vypne všetky jeho časti jednou zmenou – oznam povie, pri čom („– zásuvky, vypínače a internet“);
+    // časti z aktuálneho generovania (riadok sa nemusel prekresliť – `RiadokNazivo` je memo)
+    const zlozenie = r.zlozenie ? (gen.riadky.find((x) => x.konfigKluc === r.konfigKluc)?.zlozenie ?? r.zlozenie) : undefined
+    const o = odoberRiadok(konfig, r.konfigKluc, zlozenie)
     if (o.casti) {
-      zmen(o.konfig, { oznam: oznamOdobratia(r.predmet, o.casti.map((c) => c.dlazdica)) })
+      zmen(o.konfig, { oznam: oznamOdobratia(definicia, r.predmet, o.casti.map((c) => c.dlazdica)) })
       return
     }
     const nazov = o.sucast ? (gen.vyskyty[r.konfigKluc.slice(0, r.konfigKluc.lastIndexOf(':'))]?.sucasti.find((s) => s.id === o.sucast)?.nazov ?? r.predmet) : r.predmet
     zmen(o.konfig, { oznam: `Odobraté: ${nazov}` })
   }
-  /** „Odobraté: krabičky univerzálne – zásuvky, vypínače a internet“ (názvy vecí malým, bez opakovania). */
-  const oznamOdobratia = (predmet: string, dlazdice: string[]) => {
-    const nazvy = [...new Set(dlazdice)].flatMap((id) => {
-      const dl = najdiDlazdicu(definicia, id)
-      return dl ? [malym(dl.nazov)] : []
-    })
-    const kde = nazvy.length <= 1 ? (nazvy[0] ?? '') : `${nazvy.slice(0, -1).join(', ')} a ${nazvy.at(-1)}`
-    return kde ? `Odobraté: ${predmet} – ${kde}` : `Odobraté: ${predmet}`
-  }
-
+  // stabilné ✕ pre memo riadky (vždy aktuálne voľby – ref)
+  const odoberRef = useRef(odober)
+  useLayoutEffect(() => {
+    odoberRef.current = odober
+  })
+  const odoberStabilne = useCallback((r: RiadokRozpoctu) => odoberRef.current(r), [])
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-rz="rozpocet-nazivo">
       <div className={cx('border-b border-line pb-4', vDialogu ? 'pt-0' : 'px-5 pt-[22px]')}>
@@ -166,7 +164,7 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
                 </h3>
                 <ul className="flex flex-col">
                   {k.riadky.map((r) => (
-                    <RiadokNazivo key={r.id} r={r} novy={jeNovy} upravy={upravy} vzdyX={vDialogu} onOdober={() => odober(r)} />
+                    <RiadokNazivo key={r.id} r={r} novy={jeNovy} upravy={upravy} vzdyX={vDialogu} onOdober={odoberStabilne} />
                   ))}
                 </ul>
               </section>
@@ -178,7 +176,27 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
   )
 }
 
-function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu; novy: () => boolean; upravy: boolean; vzdyX: boolean; onOdober: () => void }) {
+/** „Odobraté: krabičky univerzálne – zásuvky, vypínače a internet“ (názvy vecí malým, bez opakovania). */
+function oznamOdobratia(definicia: Parameters<typeof najdiDlazdicu>[0], predmet: string, dlazdice: string[]): string {
+  const nazvy = [...new Set(dlazdice)].flatMap((id) => {
+    const dl = najdiDlazdicu(definicia, id)
+    return dl ? [malym(dl.nazov)] : []
+  })
+  const kde = nazvy.length <= 1 ? (nazvy[0] ?? '') : `${nazvy.slice(0, -1).join(', ')} a ${nazvy.at(-1)}`
+  return kde ? `Odobraté: ${predmet} – ${kde}` : `Odobraté: ${predmet}`
+}
+
+type RiadokNazivoProps = { r: RiadokRozpoctu; novy: () => boolean; upravy: boolean; vzdyX: boolean; onOdober: (r: RiadokRozpoctu) => void }
+
+/** Riadok sa prekreslí iba pri zmene toho, čo ukazuje (písanie do bunky mriežky nemení ostatné riadky). */
+const POLIA_RIADKU = ['id', 'konfigKluc', 'predmet', 'mnozstvo', 'cena', 'suma', 'bezCeny', 'vzorka', 'sucast', 'odkial'] as const
+const RiadokNazivo = memo(
+  RiadokNazivoTelo,
+  (a: RiadokNazivoProps, b: RiadokNazivoProps) =>
+    a.upravy === b.upravy && a.vzdyX === b.vzdyX && a.novy === b.novy && a.onOdober === b.onOdober && (a.r.zlozenie !== undefined) === (b.r.zlozenie !== undefined) && (a.r.zlozenie?.length ?? 0) === (b.r.zlozenie?.length ?? 0) && POLIA_RIADKU.every((k) => a.r[k] === b.r[k]),
+)
+
+function RiadokNazivoTelo({ r, novy, upravy, vzdyX, onOdober }: RiadokNazivoProps) {
   const ref = useZvyraznenie<HTMLLIElement>(`roz:${r.id}`, `${r.mnozstvo}|${r.suma}`, { priPripojeni: novy })
   const viacVeci = new Set(r.zlozenie?.map((c) => c.vyskyt) ?? []).size > 1
   const odob = viacVeci ? 'Odobrať pri všetkých veciach' : r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu'
@@ -190,7 +208,7 @@ function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu;
       </span>
       <span className="row-span-2 whitespace-nowrap pt-1.5 text-right font-bold num">{r.suma}</span>
       {upravy ? (
-        <button type="button" className={cx(X_ROZPOCTU, 'row-span-2 -mt-1', !vzdyX && 'opacity-0 group-hover:opacity-100')} aria-label={`${odob}: ${r.predmet}`} title={odob} onClick={onOdober} data-rz="odobrat-riadok">
+        <button type="button" className={cx(X_ROZPOCTU, 'row-span-2 -mt-1', !vzdyX && 'opacity-0 group-hover:opacity-100')} aria-label={`${odob}: ${r.predmet}`} title={odob} onClick={() => onOdober(r)} data-rz="odobrat-riadok">
           <Icon name="zavriet" size={14} />
         </button>
       ) : (

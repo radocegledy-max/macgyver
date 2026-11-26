@@ -33,6 +33,7 @@ import {
   suhrnRiadkovKroku,
   suhrny,
   textPrazdnehoRozpoctu,
+  ukazanieZmeny,
   vetaDelitela,
   virtualnyKonfig,
   zakladSum,
@@ -378,5 +379,17 @@ describe('pás miestností a prázdny rozpočet podľa tvaru definície', () => 
     expect(t(suhrnMiestnostiBezPloch(M))).toBe('7 miestností · 4 s oknom')
     expect(textPrazdnehoRozpoctu(DEF, false)).toBe('Zadajte kusy v miestnostiach alebo kliknite na vec a hneď uvidíte cenu.')
     expect(textPrazdnehoRozpoctu(definicia03(), false)).toBe('Kliknite na vec a hneď uvidíte cenu.')
+  })
+})
+
+describe('ukázanie zmeny od agenta (`uprav` – `ukaz`)', () => {
+  it('vec v mriežke: krok mriežky, editor stĺpca, mriežka do pohľadu; `rozbalit: false` editor neotvára; mimo mriežky ako doteraz', () => {
+    const k = { vlastneDlazdice: [] }
+    expect(ukazanieZmeny(DEF, k, { dlazdica: 'zasuvky', vyskyt: 'v1' })).toEqual({ krok: 0, otvorit: 'v1', mriezka: true })
+    expect(ukazanieZmeny(DEF, k, { dlazdica: 'zasuvky', vyskyt: 'v1', rozbalit: false })).toEqual({ krok: 0, otvorit: undefined, mriezka: true })
+    expect(ukazanieZmeny(DEF, k, { dlazdica: 'doska', vyskyt: 'd1' })).toEqual({ krok: 1, otvorit: 'd1', mriezka: false })
+    expect(ukazanieZmeny(DEF, k, { dlazdica: 'sut', vyskyt: 's1' })).toEqual({ krok: 4, otvorit: undefined, mriezka: false })
+    const d3 = definicia03()
+    expect(ukazanieZmeny(d3, k, { dlazdica: 'wc', vyskyt: 'w1' })).toMatchObject({ otvorit: 'w1', mriezka: false })
   })
 })

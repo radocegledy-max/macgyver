@@ -240,7 +240,7 @@ describe('MriezkaVeci – tabuľka a karty (04, §5)', () => {
     const sDruhym = pridajVyskyt(k, vyplnene, 'zasuvky').konfig
     return { model, prazdny: t04.prazdnyKonfig04(), vyplnene, sDruhym }
   }
-  const akcie = { nastav: nic, prepni: nic, odober: nic, navrhni: nic }
+  const akcie = { nastavBunku: nic, prostredie: () => null, prepni: nic, odober: nic, navrhni: nic }
 
   it('tabuľka: th scope col / row, počítadlo „Zásuvky – Kuchyňa“ (Tab preskočí − / +), „−“ pri 0 vypnuté, Navrhnúť v prázdnom riadku, pätka', async () => {
     const { TabulkaMriezky } = await import('./MriezkaVeci')

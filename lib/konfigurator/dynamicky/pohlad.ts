@@ -87,7 +87,7 @@ import type {
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { adresaSkladania } from '../skladanie'
-import { jeZapnuta, zapniDlazdicu, type KontextAkcie } from './akcie'
+import { dlazdicaKonfigu, jeZapnuta, jeZlozita, zapniDlazdicu, type KontextAkcie } from './akcie'
 
 /** Čo pohľad potrebuje zo zákazky a zo servera. */
 export type ZakladPohladu = {
@@ -1878,4 +1878,26 @@ export function mriezka(
     return { kod: m.kod, nazov: m.nazov, inde, navrhnut, suhrn: casti.length > 0 ? casti.join(' · ') : 'zatiaľ nič' }
   })
   return { stlpce, riadky, spolu: stlpce.map((s) => s.kusy) }
+}
+
+/** Čo obrazovka urobí po zmene od agenta (`ObsluhaDlazdic.uprav` – `ukaz`). */
+export type UkazanieZmeny = {
+  /** index kroku dlaždice (-1 = neznámy) */
+  krok: number
+  /** výskyt, ktorého editor sa otvorí; null = žiadny (zavrie), undefined = otvorený editor sa nemení */
+  otvorit: string | null | undefined
+  /** vec v mriežke: mriežku posunúť do pohľadu */
+  mriezka: boolean
+}
+
+/**
+ * Kam ukázať zmenu od agenta (B3): krok dlaždice; vec v mriežke (04) – mriežku do pohľadu a editor stĺpca výskytu, pri
+ * `rozbalit: false` („vyplň zvyčajné počty“) editor neotvárať; mimo mriežky (01 – 03) ako doteraz – zložitá dlaždica
+ * rozbalí výskyt.
+ */
+export function ukazanieZmeny(definicia: DefiniciaKonfiguratora, konfig: Pick<KonfigModulu, 'vlastneDlazdice'>, ukaz: { dlazdica: string; vyskyt: string; rozbalit?: false }): UkazanieZmeny {
+  const krok = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, konfig, ukaz.dlazdica))
+  if (jeVecVMriezke(definicia, ukaz.dlazdica)) return { krok, otvorit: ukaz.rozbalit === false ? undefined : ukaz.vyskyt, mriezka: true }
+  const dl = dlazdicaKonfigu(definicia, konfig, ukaz.dlazdica)?.dlazdica
+  return { krok, otvorit: dl && jeZlozita(dl) ? ukaz.vyskyt : undefined, mriezka: false }
 }

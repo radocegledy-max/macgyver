@@ -131,12 +131,10 @@ export function VetaDelitela({ dl, vyskyt, sucast, nazovRiadku, v }: { dl: Dlazd
     )
   return (
     <span ref={ref} className="-mx-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md px-1 text-[13px] text-ink-2 num" data-rz="veta-delitela">
-      <b className="font-extrabold text-ink">{v.pocet}</b>
-      <span>– {v.pred}</span>
-      <PoleNaKus hodnota={doPola(v.delitel)} upravene={v.upravene} nazov={`${v.nazovPola} – ${nazovRiadku}`} maly onCislo={(q) => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, sucast, q))} rz="pole-delitela" />
-      <span>{v.po}</span>
-      <span aria-hidden="true">·</span>
-      <span>{v.mate}</span>
+      {/* medzery medzi časťami flexu sa nekreslia, ale text vety ich má (čítačka, kopírovanie) */}
+      <b className="font-extrabold text-ink">{v.pocet}</b> <span>– {v.pred}</span>{' '}
+      <PoleNaKus hodnota={doPola(v.delitel)} upravene={v.upravene} nazov={`${v.nazovPola} – ${nazovRiadku}`} maly onCislo={(q) => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, sucast, q))} rz="pole-delitela" />{' '}
+      <span>{v.po}</span> <span aria-hidden="true">·</span> <span>{v.mate}</span>
     </span>
   )
 }
