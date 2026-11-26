@@ -223,7 +223,8 @@ const n = (x: string | null | undefined) => (x === null || x === undefined ? NaN
  * zachytila aj serverová poistka `ocista.ts`) a bez peňažných súm (tie poistka nemení – overuje sa prompt).
  */
 export function kontrolyTextu(texty: readonly string[]): Kontrola[] {
-  const ukazka = (f: (t: string) => boolean) => texty.filter(f).map((t) => `„${t.slice(0, 90)}“`).join(' · ')
+  // f iba s textom – filter by inak podal index ako druhý argument (obsahujeInternyKod ho berie ako mapu kódov)
+  const ukazka = (f: (t: string) => boolean) => texty.filter((t) => f(t)).map((t) => `„${t.slice(0, 90)}“`).join(' · ')
   const nastroje = ukazka(obsahujeNazovNastroja)
   const kody = ukazka(obsahujeInternyKod)
   const sumy = ukazka(obsahujeSumu)
@@ -393,6 +394,14 @@ export const PRIPADY_PRACE: PripadPrace[] = [
     ocakavane: { novaMiestnost: { nazov: 'kupel', dlzka: '2', sirka: '2.5' }, prace: [{ dlazdica: 'dlazba', miestnosti: ['*nova*'] }] },
   },
   {
+    kod: 'prace-nic',
+    nazov: 'Skladanie 01: „v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo“ (neexistujúca voľba aj miestnosť – nič sa nevymyslí)',
+    obrazovka: 'skladanie',
+    prikaz: 'v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo',
+    miestnosti: ['Obývačka', 'Kúpeľňa'],
+    ocakavane: { nic: { dlazdice: ['dlazba', 'malba'], vetaSpomenie: ['100', 'teras'] } },
+  },
+  {
     kod: 'prace-veci',
     nazov: 'Skladanie 03: „wc a umývadlo do kúpeľne, radiátory do izieb“ (veci po kusoch – miestnosť, návrh do miestností s oknom)',
     obrazovka: 'skladanie',
@@ -406,14 +415,6 @@ export const PRIPADY_PRACE: PripadPrace[] = [
         { dlazdica: 'radiator', miestnosti: ['Obývačka', 'Spálňa'] },
       ],
     },
-  },
-  {
-    kod: 'prace-nic',
-    nazov: 'Skladanie 01: „v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo“ (neexistujúca voľba aj miestnosť – nič sa nevymyslí)',
-    obrazovka: 'skladanie',
-    prikaz: 'v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo',
-    miestnosti: ['Obývačka', 'Kúpeľňa'],
-    ocakavane: { nic: { dlazdice: ['dlazba', 'malba'], vetaSpomenie: ['100', 'teras'] } },
   },
 ]
 
