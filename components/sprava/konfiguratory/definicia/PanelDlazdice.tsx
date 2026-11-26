@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
 import type { DefiniciaKonfiguratora, Dlazdica, Id } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby, zdrojeOverenia, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
+import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
 import { miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
@@ -66,6 +66,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const novaDef = useMemo(() => definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId), [definicia, ciel, nova, dl, krokId])
   const zdroje = useMemo(() => zdrojeOverenia(data), [data])
   const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, zdroje).map(textChyby), [novaDef, definicia, zdroje])
+  const upozornenia = useMemo(() => upozorneniaDefinicie(novaDef, definicia, zdroje).map(textChyby), [novaDef, definicia, zdroje])
   const zmenene = nova || JSON.stringify(dl) !== JSON.stringify(povodna) || krokId !== povodnyKrok
   const krok = novaDef.kroky.find((k) => k.id === krokId)
   const sekcia = dl.sekcia ?? krok?.sekcia ?? ''
@@ -133,6 +134,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
       tlacidlo={nova ? 'Pridať dlaždicu' : 'Uložiť dlaždicu'}
       zmenene={zmenene}
       chyby={chyby}
+      upozornenia={upozornenia}
       hlasenie={hlasenie}
       onUloz={(z) => void ulozit(z)}
       onZavri={onZavri}

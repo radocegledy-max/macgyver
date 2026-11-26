@@ -5,17 +5,30 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Segmented } from '@/components/ui/Segmented'
 import type { DefiniciaKonfiguratora, Id, Krok, Odporucanie } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
-import { nastavTlacidlo, nastavVyskytOdporucania, nastavZKonfiguratora, zmenDlazdicuOdporucania } from '@/lib/sprava/definicia/formular'
+import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import {
+  nastavSuhrnRiadkov,
+  nastavTlacidlo,
+  nastavVyskytOdporucania,
+  nastavZKonfiguratora,
+  nastavZobrazenie,
+  pridajAj,
+  veciMriezky,
+  zmenAj,
+  zmenDlazdicuOdporucania,
+  znackyRiadkovDefinicie,
+} from '@/lib/sprava/definicia/formular'
 import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
 import { maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
 import { PodmienkaStavuEditor } from './Podmienka'
-import { Blok, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
+import { Blok, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { TeloVyskytuStartu } from './RychleStarty'
+import { ZvycajnePocty } from './ZvycajnePocty'
 
 export type CielKroku = { druh: 'existujuci'; id: Id } | { druh: 'novy' }
 
@@ -35,6 +48,12 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const novaDef = useMemo(() => (novy ? pridajKrok(definicia, krok) : nahradKrok(definicia, krok)), [definicia, krok, novy])
   const ine = useMemo(() => zdrojeOverenia(data), [data])
   const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, ine).map(textChyby), [novaDef, definicia, ine])
+  const upozornenia = useMemo(() => upozorneniaDefinicie(novaDef, definicia, ine).map(textChyby), [novaDef, definicia, ine])
+  // „Ako sa ukážu veci“ – krok s vecou po miestnostiach (alebo už s mriežkou); súhrn riadkov – definícia so značkami
+  // riadkov, ktoré niečo ráta (alebo krok už súhrn má) – podľa tvaru, 01 – 03 ich nevidia
+  const sVecami = veciMriezky(krok).length > 0 || krok.zobrazenie !== undefined
+  const znackyRiadkov = znackyRiadkovDefinicie(novaDef)
+  const sSuhrnom = krok.suhrnRiadkov !== undefined || znackyRiadkov.length > 0
   // odporúčanie z iného konfigurátora, „Čo pridá“ a text tlačidla – pri definícii tvaru vecí (01 a 02 ich nevidia,
   // kým ich odporúčanie nemá)
   const veci = maVeci(definicia)
@@ -74,6 +93,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
       tlacidlo={novy ? 'Pridať krok' : 'Uložiť krok'}
       zmenene={zmenene}
       chyby={chyby}
+      upozornenia={upozornenia}
       hlasenie={hlasenie}
       onUloz={(z) => void ulozit(z)}
       onZavri={onZavri}
@@ -100,6 +120,35 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
           <Zaskrtni popis="Vlastná práca na konci kroku" napoveda="Rozpočtár si v kroku pridá prácu, ktorá v konfigurátore nie je." checked={krok.vlastnaPraca} onZmen={(vlastnaPraca) => setKrok({ ...krok, vlastnaPraca })} />
         </div>
       </Blok>
+
+      {(sVecami || sSuhrnom) && (
+        <Blok nadpis="Ako sa ukážu veci" popis="Ako rozpočtár v zákazke zadá veci po miestnostiach – zásuvky, vypínače, svetlá." rz="zobrazenie-kroku">
+          <div className="grid gap-3">
+            {sVecami && (
+              <div>
+                <Segmented
+                  label="Ako sa ukážu veci"
+                  value={krok.zobrazenie === 'mriezka' ? 'mriezka' : 'dlazdice'}
+                  onChange={(x) => setKrok(nastavZobrazenie(krok, x === 'mriezka'))}
+                  options={[
+                    { value: 'dlazdice', label: 'Dlaždice' },
+                    { value: 'mriezka', label: 'Mriežka miestností' },
+                  ]}
+                  className="max-w-sm"
+                />
+                <p className="mt-1.5 text-[13px] font-medium text-ink-2">
+                  {krok.zobrazenie === 'mriezka'
+                    ? 'Mriežka: riadky sú miestnosti zákazky, stĺpce veci kroku – rozpočtár píše počty do tabuľky alebo ich vyplní zvyčajnými počtami.'
+                    : 'Dlaždice: každá vec je karta, kusy sa ťukajú po miestnostiach.'}
+                </p>
+              </div>
+            )}
+            {sSuhrnom && <SuhrnRiadkovKroku krok={krok} znacky={znackyRiadkov} onZmen={setKrok} />}
+          </div>
+        </Blok>
+      )}
+
+      {krok.zobrazenie === 'mriezka' && <ZvycajnePocty krok={krok} onZmen={setKrok} />}
 
       <Blok nadpis="Detaily kroku" popis="Dlaždice, ktoré sa ukážu, až keď je niečo vybrané – napríklad Detaily k obkladu." rz="detaily-kroku">
         <Zaskrtni
@@ -155,7 +204,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
               <div className="mt-2">
                 <PodmienkaStavuEditor hodnota={o.podmienka} onZmen={(podmienka) => zmenOdporucanie(i, { ...o, podmienka })} def={novaDef} predvolene={{ druh: 'krok', id: krok.id }} />
               </div>
-              {(veci || o.zKonfiguratora || o.vyskyt || o.tlacidlo !== undefined) && <DalsieOdporucania o={o} def={novaDef} ine={ine} onZmen={(x) => zmenOdporucanie(i, x)} />}
+              {(veci || o.zKonfiguratora || o.vyskyt || o.tlacidlo !== undefined || o.aj !== undefined) && <DalsieOdporucania o={o} def={novaDef} ine={ine} onZmen={(x) => zmenOdporucanie(i, x)} />}
             </li>
           ))}
         </ol>
@@ -233,6 +282,7 @@ function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: Defin
         />
         {o.vyskyt && dl && <TeloVyskytuStartu v={o.vyskyt} dl={dl} def={def} onZmen={(vyskyt) => onZmen({ ...o, vyskyt })} miestnosti={miestnosti} vypocet={data.vypocet} />}
       </div>
+      <PridaAj o={o} def={def} onZmen={onZmen} />
       <Pole
         popis="Text tlačidla"
         value={o.tlacidlo ?? ''}
@@ -243,6 +293,83 @@ function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: Defin
         className="max-w-sm"
         data-rz="text-tlacidla"
       />
+    </div>
+  )
+}
+
+/**
+ * Odporúčanie → **„Pridá aj“** (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 5): ďalšie dlaždice, ktoré jeden klik
+ * pridá spolu s odporúčanou (drážkovanie aj pokládka kabeláže) – jedno Vrátiť. Odhad na tlačidle v zákazke je ich súčet.
+ */
+function PridaAj({ o, def, onZmen }: { o: Odporucanie; def: DefiniciaKonfiguratora; onZmen: (o: Odporucanie) => void }) {
+  const dlazdice = vsetkyDlazdice(def).map((m) => m.dlazdica)
+  const aj = o.aj ?? []
+  const volne = dlazdice.filter((d) => d.id !== o.dlazdica && !aj.some((x) => x.dlazdica === d.id))
+  return (
+    <div data-rz="prida-aj">
+      <p className="text-sm font-bold text-ink">Pridá aj</p>
+      <p className="mt-0.5 text-[13px] font-medium text-ink-2">Ďalšie dlaždice, ktoré pridá ten istý klik – napríklad drážkovanie aj pokládku kabeláže („Pridať oboje“).</p>
+      {aj.length > 0 && (
+        <ol className="mt-2 grid gap-2" aria-label="Pridá aj">
+          {aj.map((x, i) => (
+            <li key={i} className="flex items-end gap-1">
+              <VyberPola popis={`${i + 1}. dlaždica`} value={x.dlazdica} onChange={(e) => onZmen(zmenAj(o, i, e.currentTarget.value))} className="min-w-0 flex-1" data-rz="prida-aj-dlazdica">
+                {!dlazdice.some((d) => d.id === x.dlazdica) && <option value={x.dlazdica}>dlaždica, ktorá už nie je</option>}
+                {def.kroky.map((k) => (
+                  <optgroup key={k.id} label={k.nazov}>
+                    {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]
+                      .filter((d) => d.id === x.dlazdica || (d.id !== o.dlazdica && !aj.some((y) => y.dlazdica === d.id)))
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.nazov}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </VyberPola>
+              <TlacidlaRiadku nazov={`dlaždicu ${dlazdice.find((d) => d.id === x.dlazdica)?.nazov ?? i + 1} z „Pridá aj“`} prvy posledny onOdober={() => onZmen(zmenAj(o, i, null))} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {volne.length > 0 && aj.length < 5 && (
+        <Button variant="pridat" size="sm" className="mt-2" onClick={() => onZmen(pridajAj(o, volne))} data-rz="pridat-aj">
+          + Pridať ďalšiu dlaždicu
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Krok → **súhrn riadkov pod krokom** (box „Káble sa rátajú samy“, §6 bod 1): riadky so značkou (káble zo zásuviek,
+ * vypínačov a svetiel) sa ukážu pod krokom spolu – značka, nadpis a veta pod ním.
+ */
+function SuhrnRiadkovKroku({ krok, znacky, onZmen }: { krok: Krok; znacky: readonly string[]; onZmen: (k: Krok) => void }) {
+  const s = krok.suhrnRiadkov
+  return (
+    <div data-rz="suhrn-riadkov">
+      <Zaskrtni
+        popis="Súhrn riadkov pod krokom"
+        napoveda="Box pod krokom so všetkými riadkami jednej značky – napríklad „Káble sa rátajú samy“ s metrami káblov zo zásuviek, vypínačov a svetiel."
+        checked={s !== undefined}
+        onZmen={(x) => onZmen(nastavSuhrnRiadkov(krok, x, znacky[0]))}
+        rz="suhrn-zaskrtnutie"
+      />
+      {s && (
+        <div className="mt-1 grid gap-3">
+          <PoleZnaciek
+            popis="Riadky so značkou"
+            znacky={[s.znacka]}
+            navrhy={znacky}
+            onZmen={(z) => onZmen({ ...krok, suhrnRiadkov: { ...s, znacka: z[z.length - 1] ?? s.znacka } })}
+            napoveda="Značku dostane riadok pri súčasti (Z čoho sa skladá › Značky riadku) – napríklad kabel."
+            rz="suhrn-znacka"
+          />
+          <Pole popis="Nadpis boxu" value={s.nadpis} maxLength={80} onChange={(e) => onZmen({ ...krok, suhrnRiadkov: { ...s, nadpis: e.currentTarget.value } })} napoveda="Napríklad „Káble sa rátajú samy“." />
+          <Pole popis="Veta pod nadpisom (nepovinné)" value={s.veta} maxLength={200} onChange={(e) => onZmen({ ...krok, suhrnRiadkov: { ...s, veta: e.currentTarget.value } })} napoveda="Napríklad kde sa metre upravia." />
+        </div>
+      )}
     </div>
   )
 }

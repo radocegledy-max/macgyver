@@ -1,14 +1,15 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { Pole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
+import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Parameter, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { doCnf, jednoduchyStav, zCnf, zJednoduchehoStavu, type Atom, type Cnf, type Literal, type PrvokStavu } from '@/lib/sprava/definicia/podmienky'
-import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
+import { textPodmienky, textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
 import { znackaZTextu } from '@/lib/sprava/definicia/upravy'
 
 /** Parametre, ktoré sa dajú dať do podmienky (s voľbami alebo zaškrtnutie). */
@@ -216,13 +217,26 @@ function RiadokLiteralu({ l, parametre, onZmen, onOdober }: { l: Literal; parame
 
 const kluc = (p: PrvokStavu) => `${p.druh}:${p.id}`
 
+/**
+ * Dlaždica podmienky smie mať „a jej voľba je …“ (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 5): vec v kroku
+ * s mriežkou s parametrom s voľbami (prázdny stĺpec sa neráta, voľba stĺpca rozhoduje – nový vývod / výmena), alebo
+ * podmienka voľbu už má. Inde (01 – 03) sa neponúka.
+ */
+function dlazdicaSVolbou(def: DefiniciaKonfiguratora, p: PrvokStavu): Dlazdica | null {
+  if (p.druh !== 'dlazdica') return null
+  const dl = def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === p.id)
+  if (!dl) return null
+  return p.ak !== undefined || (jeVecVMriezke(def, dl.id) && dl.parametre.some(doPodmienky)) ? dl : null
+}
+
 function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: PrvokStavu[]; onZmen: (p: PrvokStavu[]) => void; def: DefiniciaKonfiguratora }) {
   const id = useId()
-  const nazov = (p: PrvokStavu) =>
-    p.druh === 'krok'
-      ? `čokoľvek v kroku ${def.kroky.find((k) => k.id === p.id)?.nazov ?? ''}`
-      : (def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === p.id)?.nazov ?? 'dlaždica, ktorá už nie je')
+  const [volba, setVolba] = useState<string | null>(null)
+  const dlazdica = (p: PrvokStavu) => def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === p.id)
+  const nazov = (p: PrvokStavu) => (p.druh === 'krok' ? `čokoľvek v kroku ${def.kroky.find((k) => k.id === p.id)?.nazov ?? ''}` : (dlazdica(p)?.nazov ?? 'dlaždica, ktorá už nie je'))
   const vybrane = new Set(prvky.map(kluc))
+  const otvoreny = prvky.find((p) => kluc(p) === volba)
+  const dlOtvoreneho = otvoreny ? dlazdicaSVolbou(def, otvoreny) : null
   return (
     <div className="min-w-0">
       <p id={`${id}-p`} className={TRIEDA_STITKU}>
@@ -230,15 +244,43 @@ function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: Prvo
       </p>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         {prvky.length === 0 && <span className="text-sm font-medium text-ink-2">nič</span>}
-        {prvky.map((p) => (
-          <span key={kluc(p)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-card-2 pl-2.5 text-[13px] font-bold text-ink ramik">
-            {nazov(p)}
-            <button type="button" aria-label={`Odobrať ${nazov(p)}`} onClick={() => onZmen(prvky.filter((x) => kluc(x) !== kluc(p)))} className="grid size-9 place-items-center rounded-lg text-ink-2 hover:text-ink">
-              <Icon name="zavriet" size={14} />
-            </button>
-          </span>
-        ))}
+        {prvky.map((p) => {
+          const dl = dlazdicaSVolbou(def, p)
+          const ak = p.druh === 'dlazdica' && p.ak && dl ? textPodmienky(dl, p.ak) : null
+          return (
+            <span key={kluc(p)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-card-2 pl-2.5 text-[13px] font-bold text-ink ramik" data-prvok={nazov(p)}>
+              {nazov(p)}
+              {ak && <span className="font-medium text-ink-2">· {ak}</span>}
+              {dl && (
+                <button
+                  type="button"
+                  aria-expanded={volba === kluc(p)}
+                  onClick={() => setVolba(volba === kluc(p) ? null : kluc(p))}
+                  className="min-h-9 rounded-lg px-2 text-[13px] font-semibold text-accent-ink underline-offset-2 hover:underline"
+                  data-rz="volba-prvku"
+                >
+                  voľba<span className="sr-only"> – {nazov(p)}</span>
+                </button>
+              )}
+              <button type="button" aria-label={`Odobrať ${nazov(p)}`} onClick={() => onZmen(prvky.filter((x) => kluc(x) !== kluc(p)))} className="grid size-9 place-items-center rounded-lg text-ink-2 hover:text-ink">
+                <Icon name="zavriet" size={14} />
+              </button>
+            </span>
+          )
+        })}
       </div>
+      {otvoreny?.druh === 'dlazdica' && dlOtvoreneho && (
+        <div className="mt-2 rounded-xl border border-line bg-card p-2.5" data-rz="volba-dlazdice">
+          <PodmienkaVyskytuEditor
+            popis={`${dlOtvoreneho.nazov} – iba s voľbou`}
+            vzdy="S akoukoľvek"
+            hodnota={otvoreny.ak ?? null}
+            onZmen={(ak) => onZmen(prvky.map((x) => (kluc(x) !== kluc(otvoreny) || x.druh !== 'dlazdica' ? x : ak === null ? { druh: 'dlazdica', id: x.id } : { ...x, ak })))}
+            dlazdica={dlOtvoreneho}
+          />
+          <p className="mt-1 text-[13px] font-medium text-ink-2">Napríklad iba nový vývod – pri samej výmene prístroja sa podmienka nesplní.</p>
+        </div>
+      )}
       <label htmlFor={`${id}-v`} className="sr-only">
         Pridať – {popis}
       </label>

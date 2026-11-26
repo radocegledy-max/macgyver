@@ -17,6 +17,8 @@ export type PanelEditoraProps = {
   zmenene: boolean
   /** chyby overenia (ľudsky) – kým sú, neuloží sa */
   chyby: readonly string[]
+  /** upozornenia overenia (mriežka bez veci …) – uloženiu nebránia, ukážu sa pri ňom */
+  upozornenia?: readonly string[]
   hlasenie: Hlasenie | null
   /** uloženie; `zavriet` = z otázky pri zatvorení */
   onUloz: (zavriet: boolean) => void
@@ -33,7 +35,7 @@ export type PanelEditoraProps = {
  * Zatvorenie s neuloženými zmenami sa opýta priamo v paneli (Uložiť a zavrieť / Zahodiť zmeny / Pokračovať) – ako
  * panel zostavy. Čísla, ktoré sa nedajú prečítať, uloženie zastavia.
  */
-export function PanelEditora({ nadpis, podnadpis, tlacidlo, zmenene, chyby, hlasenie, onUloz, onZavri, dalsie, children, rz }: PanelEditoraProps) {
+export function PanelEditora({ nadpis, podnadpis, tlacidlo, zmenene, chyby, upozornenia = [], hlasenie, onUloz, onZavri, dalsie, children, rz }: PanelEditoraProps) {
   const id = useId()
   const [zatvorit, setZatvorit] = useState(false)
   const { pocet, nastav } = useNeplatnePolia()
@@ -85,6 +87,16 @@ export function PanelEditora({ nadpis, podnadpis, tlacidlo, zmenene, chyby, hlas
               ))}
               {vsetkyChyby.length > 4 && <li>… a ďalšie ({vsetkyChyby.length - 4}).</li>}
             </ul>
+          )}
+          {vsetkyChyby.length === 0 && upozornenia.length > 0 && (
+            <div className="mt-2 rounded-xl bg-warn-soft px-3 py-2 text-sm font-semibold text-warn-ink" data-rz="upozornenia-definicie">
+              <p>Upozornenie – uloží sa aj tak:</p>
+              <ul className="mt-0.5 grid gap-1 font-medium">
+                {upozornenia.slice(0, 3).map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </div>
           )}
           <RiadokStavu hlasenie={hlasenie} />
         </div>

@@ -9,6 +9,7 @@ import type {
   DefiniciaKonfiguratora,
   Dlazdica,
   Id,
+  Krok,
   MiestoKusu,
   NasobokSpotreby,
   Odporucanie,
@@ -17,13 +18,14 @@ import type {
   PodmienkaStavu,
   PravidloSpotreby,
   PravidloSucasti,
+  RychlyStart,
   Sucast,
   VyberMiestnosti,
   VyskytStartu,
   ZakladSpotreby,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { ZAKLADY_SPOTREBY } from './texty'
-import { bezPoli } from './upravy'
+import { bezPoli, posunVZozname } from './upravy'
 
 /** Riadok so spotrebou z práce (pravidlo `spotreba`). */
 export type RiadokSpotreby = Sucast & { mnozstvo: PravidloSpotreby }
@@ -244,10 +246,14 @@ export function novePravidloKusov(def: DefiniciaKonfiguratora, dl: Pick<Dlazdica
   return { druh: 'kusyDlazdic', znacka, tvary: ['kus', 'kusy', 'kusov'] }
 }
 
-/** „Kde“ výskytu veci v rýchlom štarte alebo odporúčaní: ako pri dlaždici, podľa návrhu, vybrané miestnosti. */
-export type KdeStartu = 'predvolene' | 'navrh' | 'vybrane'
+/**
+ * „Kde“ výskytu veci v rýchlom štarte alebo odporúčaní: ako pri dlaždici, podľa návrhu, vybrané miestnosti, podľa
+ * zvyčajných počtov (vo všetkých miestnostiach zákazky alebo vo výbere – docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 6).
+ */
+export type KdeStartu = 'predvolene' | 'navrh' | 'vybrane' | 'zvycajne'
 
 export function kdeStartu(vs: Pick<VyskytStartu, 'miestnosti' | 'mnozstvo'>): KdeStartu {
+  if (vs.mnozstvo?.druh === 'zvycajne') return 'zvycajne'
   if (vs.miestnosti !== null) return 'vybrane'
   return vs.mnozstvo?.druh === 'navrh' ? 'navrh' : 'predvolene'
 }
@@ -264,6 +270,8 @@ export function kusyStartu(vs: Pick<VyskytStartu, 'mnozstvo'>): Cislo {
 export function zmenKdeStartu(vs: VyskytStartu, kde: KdeStartu, navrhy: readonly string[]): VyskytStartu {
   const kusy = kusyStartu(vs)
   const mnozstvo = kusy === '1' ? null : { druh: 'pevne' as const, hodnota: kusy }
+  // zvyčajné počty: výber miestností ostáva (null = všetky miestnosti zákazky)
+  if (kde === 'zvycajne') return { ...vs, mnozstvo: { druh: 'zvycajne' } }
   if (kde === 'navrh') return { ...vs, miestnosti: null, mnozstvo: { druh: 'navrh' } }
   if (kde === 'predvolene') return { ...vs, miestnosti: null, mnozstvo }
   const miestnosti: VyberMiestnosti = vs.miestnosti ?? { druh: 'soZnackou', znacky: [navrhy[0] ?? 'kupelna'] }
@@ -272,7 +280,7 @@ export function zmenKdeStartu(vs: VyskytStartu, kde: KdeStartu, navrhy: readonly
 
 /** Počet kusov výskytu (1 = bez čísla – predvolené). */
 export function nastavKusyStartu(vs: VyskytStartu, kusy: Cislo): VyskytStartu {
-  if (vs.mnozstvo?.druh === 'navrh') return vs
+  if (vs.mnozstvo?.druh === 'navrh' || vs.mnozstvo?.druh === 'zvycajne') return vs
   return { ...vs, mnozstvo: kusy === '1' ? null : { druh: 'pevne', hodnota: kusy } }
 }
 
@@ -298,4 +306,187 @@ export function zmenDlazdicuOdporucania(o: Odporucanie, dlazdica: Id): Odporucan
 /** Text tlačidla odporúčania (prázdne = „Pridať“ – pole sa nezapíše). */
 export function nastavTlacidlo(o: Odporucanie, text: string): Odporucanie {
   return text.trim() === '' ? bezPoli(o, 'tlacidlo') : { ...o, tlacidlo: text.slice(0, 40) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Elektroinštalácia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6): mriežka a zvyčajné počty kroku, deliteľ a „riadky,
+// ktoré vzniknú“ pri pravidle kusov so značkou, značky riadku, „Pridá aj“ pri odporúčaní, výskyt štartu „podľa
+// zvyčajných počtov“ a „Pridať iba keď …“
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Veci kroku (zdroj „Kusy po miestnostiach“) – stĺpce mriežky aj matice zvyčajných počtov (v poradí kroku). */
+export function veciMriezky(krok: Pick<Krok, 'dlazdice'>): Dlazdica[] {
+  return krok.dlazdice.filter((dl) => dl.mnozstvo.druh === 'kusyVMiestnostiach')
+}
+
+/** Krok s novými dlaždicami (veci sa menia v mieste, ostatné dlaždice ostávajú). */
+function sVecami(krok: Krok, f: (dl: Dlazdica) => Dlazdica): Krok {
+  return { ...krok, dlazdice: krok.dlazdice.map((dl) => (dl.mnozstvo.druh === 'kusyVMiestnostiach' ? f(dl) : dl)) }
+}
+
+/** Zobrazenie vecí kroku: dlaždice (pole sa nezapíše) alebo mriežka miestnosti × veci. */
+export function nastavZobrazenie(krok: Krok, mriezka: boolean): Krok {
+  return mriezka ? { ...krok, zobrazenie: 'mriezka' } : bezPoli(krok, 'zobrazenie')
+}
+
+/**
+ * Typy miestností matice zvyčajných počtov v poradí riadkov: najprv `poradie` (riadky, ktoré editor ukazuje – aj typ,
+ * ktorý zatiaľ nemá číslo v žiadnej veci), potom značky pravidiel vecí kroku, ktoré v ňom nie sú, v poradí prvého
+ * výskytu (pravidlá prvej veci, potom ďalších).
+ */
+export function typyZvycajnych(krok: Pick<Krok, 'dlazdice'>, poradie: readonly string[] = []): string[] {
+  const out: string[] = []
+  for (const z of poradie) if (!out.includes(z)) out.push(z)
+  for (const dl of veciMriezky(krok)) for (const p of dl.zvycajne?.pravidla ?? []) if (!out.includes(p.znacka)) out.push(p.znacka)
+  return out
+}
+
+/** Bunka matice: počet veci pri type miestnosti (`typ` null = „Iná miestnosť“); null = prázdna (platí ďalší typ). */
+export function bunkaZvycajnych(dl: Pick<Dlazdica, 'zvycajne'>, typ: string | null): Cislo | null {
+  if (!dl.zvycajne) return null
+  if (typ === null) return dl.zvycajne.inak
+  return dl.zvycajne.pravidla.find((p) => p.znacka === typ)?.pocet ?? null
+}
+
+/**
+ * Zmena bunky matice zvyčajných počtov (počet celý 0 – 99 v kanonickom tvare; null = prázdna bunka):
+ * - typ miestnosti: číslo vloží / zmení pravidlo veci na mieste podľa poradia typov `poradie` (vec bez zvyčajných
+ *   počtov ich dostane, „Iná miestnosť“ 0); prázdna bunka pravidlo odoberie – pre ten typ platí ďalší, ktorý miestnosť má;
+ * - „Iná miestnosť“ (`typ` null): číslo zmení `inak`; prázdna pri veci bez pravidiel zvyčajné počty veci zruší (vec sa
+ *   nevypĺňa), pri veci s pravidlami sa nemení (formulár povie „Doplňte číslo“).
+ */
+export function nastavBunkuZvycajnych(krok: Krok, vec: Id, typ: string | null, pocet: Cislo | null, poradie: readonly string[]): Krok {
+  return sVecami(krok, (dl) => {
+    if (dl.id !== vec) return dl
+    const z = dl.zvycajne
+    if (typ === null) {
+      if (pocet !== null) return { ...dl, zvycajne: { pravidla: z?.pravidla ?? [], inak: pocet } }
+      return z && z.pravidla.length === 0 ? bezPoli(dl, 'zvycajne') : dl
+    }
+    const ine = (z?.pravidla ?? []).filter((p) => p.znacka !== typ)
+    if (pocet === null) return z ? { ...dl, zvycajne: { ...z, pravidla: ine } } : dl
+    const index = (x: string) => {
+      const i = poradie.indexOf(x)
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i
+    }
+    const kam = ine.findIndex((p) => index(p.znacka) > index(typ))
+    const pravidla = kam < 0 ? [...ine, { znacka: typ, pocet }] : [...ine.slice(0, kam), { znacka: typ, pocet }, ...ine.slice(kam)]
+    return { ...dl, zvycajne: { pravidla, inak: z?.inak ?? '0' } }
+  })
+}
+
+/** Nový typ miestnosti: každá vec so zvyčajnými počtami dostane pravidlo s počtom „Iná miestnosť“ (na konci poradia). */
+export function pridajTypZvycajnych(krok: Krok, typ: string): Krok {
+  return sVecami(krok, (dl) => {
+    const z = dl.zvycajne
+    if (!z || z.pravidla.some((p) => p.znacka === typ)) return dl
+    return { ...dl, zvycajne: { ...z, pravidla: [...z.pravidla, { znacka: typ, pocet: z.inak }] } }
+  })
+}
+
+/** Odoberie typ miestnosti zo zvyčajných počtov všetkých vecí kroku (miestnosť toho typu sa riadi ďalším typom). */
+export function odoberTypZvycajnych(krok: Krok, typ: string): Krok {
+  return sVecami(krok, (dl) => (dl.zvycajne ? { ...dl, zvycajne: { ...dl.zvycajne, pravidla: dl.zvycajne.pravidla.filter((p) => p.znacka !== typ) } } : dl))
+}
+
+/**
+ * Posun typu miestnosti vyššie / nižšie – poradie platí pre všetky veci kroku naraz (pravidlá každej veci sa zoradia
+ * podľa nového poradia typov). Vráti krok a nové poradie riadkov; mimo okraja null.
+ */
+export function posunTypZvycajnych(krok: Krok, typ: string, smer: -1 | 1, poradie: readonly string[] = []): { krok: Krok; poradie: string[] } | null {
+  const typy = typyZvycajnych(krok, poradie)
+  const nove = posunVZozname(typy, typy.indexOf(typ), smer)
+  if (!nove) return null
+  const k = sVecami(krok, (dl) => (dl.zvycajne ? { ...dl, zvycajne: { ...dl.zvycajne, pravidla: [...dl.zvycajne.pravidla].sort((a, b) => nove.indexOf(a.znacka) - nove.indexOf(b.znacka)) } } : dl))
+  return { krok: k, poradie: nove }
+}
+
+/** „Ako sa to volá“ veci (1 zásuvka / 2 zásuvky / 5 zásuviek); všetky tri prázdne = pole preč (kus / kusy / kusov). */
+export function nastavTvaryVeci(dl: Dlazdica, tvary: readonly [string, string, string]): Dlazdica {
+  if (tvary.every((t) => t.trim() === '')) return bezPoli(dl, 'tvary')
+  return { ...dl, tvary: [tvary[0], tvary[1], tvary[2]] }
+}
+
+type PravidloKusov = Extract<PravidloSucasti, { druh: 'kusyDlazdic' }>
+
+/** Deliteľ pravidla kusov so značkou („Jeden na každých [4]“); null = pole preč – počet je rovnaký ako kusov. */
+export function nastavDelitel(p: PravidloKusov, delitel: Cislo | null): PravidloKusov {
+  return delitel === null ? bezPoli(p, 'delitel') : { ...p, delitel }
+}
+
+/** „Rátať kusy vecí“ (pole preč) / „Rátať riadky, ktoré vzniknú“ (`zRiadkov`). */
+export function nastavZRiadkov(p: PravidloKusov, zRiadkov: boolean): PravidloKusov {
+  return zRiadkov ? { ...p, zRiadkov: true } : bezPoli(p, 'zRiadkov')
+}
+
+/** Značky riadku súčasti (krabica, kabel); prázdne = pole preč. */
+export function nastavZnackyRiadku(s: Sucast, znacky: readonly string[]): Sucast {
+  return znacky.length > 0 ? { ...s, znacky: [...znacky] } : bezPoli(s, 'znacky')
+}
+
+/** Značky riadkov, ktoré niečo ráta: pravidlá „riadky, ktoré vzniknú“ a súhrny riadkov krokov (návrhy pri súčasti). */
+export function znackyRiadkovDefinicie(def: DefiniciaKonfiguratora): string[] {
+  const out = new Set<string>()
+  for (const k of def.kroky) {
+    if (k.suhrnRiadkov) out.add(k.suhrnRiadkov.znacka)
+    for (const dl of [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]) {
+      for (const s of dl.sucasti) {
+        if (s.mnozstvo.druh === 'kusyDlazdic' && s.mnozstvo.zRiadkov) out.add(s.mnozstvo.znacka)
+        if (dl.mnozstvo.druh !== 'zPrace') for (const z of s.znacky ?? []) out.add(z)
+      }
+    }
+  }
+  return [...out].sort()
+}
+
+/** Niečo v definícii ráta riadky so značkou (pravidlo „riadky, ktoré vzniknú“ alebo súhrn riadkov kroku). */
+export function rataZnackyRiadkov(def: DefiniciaKonfiguratora): boolean {
+  return def.kroky.some(
+    (k) => k.suhrnRiadkov !== undefined || [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((dl) => dl.sucasti.some((s) => s.mnozstvo.druh === 'kusyDlazdic' && s.mnozstvo.zRiadkov === true)),
+  )
+}
+
+/**
+ * Súčasti so značkou riadku (mimo materiálu k práci) po názve s dlaždicami, kde sú: „Krabica (Zásuvky, Vypínače,
+ * Internet)“ – rozpis, čo ráta pravidlo „riadky, ktoré vzniknú“.
+ */
+export function sucastiSoZnackouRiadku(def: DefiniciaKonfiguratora, znacka: string): string[] {
+  const podlaNazvu = new Map<string, string[]>()
+  for (const k of def.kroky) {
+    for (const dl of [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]) {
+      if (dl.mnozstvo.druh === 'zPrace') continue
+      for (const s of dl.sucasti) if (s.znacky?.includes(znacka)) podlaNazvu.set(s.nazov, [...(podlaNazvu.get(s.nazov) ?? []), dl.nazov])
+    }
+  }
+  return [...podlaNazvu].map(([nazov, dlazdice]) => `${nazov} (${dlazdice.join(', ')})`)
+}
+
+/** Súhrn riadkov pod krokom („Káble sa rátajú samy“) – zapnúť s predvolenými textami alebo vypnúť. */
+export function nastavSuhrnRiadkov(krok: Krok, zapnuty: boolean, znacka = 'kabel'): Krok {
+  if (!zapnuty) return bezPoli(krok, 'suhrnRiadkov')
+  return { ...krok, suhrnRiadkov: krok.suhrnRiadkov ?? { znacka, nadpis: 'Rátajú sa samy', veta: '' } }
+}
+
+/** „Pridá aj“ pri odporúčaní: ďalšia dlaždica toho istého kliku (prvá, ktorú odporúčanie ešte nepridáva). */
+export function pridajAj(o: Odporucanie, dlazdice: readonly Pick<Dlazdica, 'id'>[]): Odporucanie {
+  const ma = new Set([o.dlazdica, ...(o.aj ?? []).map((x) => x.dlazdica)])
+  const dalsia = dlazdice.find((d) => !ma.has(d.id))
+  if (!dalsia) return o
+  return { ...o, aj: [...(o.aj ?? []), { dlazdica: dalsia.id, miestnosti: null, parametre: {}, mnozstvo: null }] }
+}
+
+/** Zmena dlaždice „Pridá aj“ (výskyt s predvolenými voľbami); `null` = odobrať. Prázdny zoznam = pole preč. */
+export function zmenAj(o: Odporucanie, i: number, dlazdica: Id | null): Odporucanie {
+  const aj = (o.aj ?? []).flatMap((x, j) => (j !== i ? [x] : dlazdica === null ? [] : [{ dlazdica, miestnosti: null, parametre: {}, mnozstvo: null }]))
+  return aj.length > 0 ? { ...o, aj } : bezPoli(o, 'aj')
+}
+
+/** Výskyt štartu: „Pridať iba keď …“ – podmienka nad voľbami po ostatných výskytoch štartu; null = vždy. */
+export function nastavAkVyskytu(vs: VyskytStartu, ak: PodmienkaStavu | null): VyskytStartu {
+  return ak === null ? bezPoli(vs, 'ak') : { ...vs, ak }
+}
+
+/** „Veta, keď štart nemá kam“ (prázdne = pole preč – „Najprv pridajte …“). */
+export function nastavBezMiesta(r: RychlyStart, veta: string): RychlyStart {
+  return veta.trim() === '' ? bezPoli(r, 'bezMiesta') : { ...r, bezMiesta: veta.slice(0, 120) }
 }
