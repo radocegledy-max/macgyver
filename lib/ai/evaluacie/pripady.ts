@@ -355,6 +355,8 @@ export type PripadPrace = {
   kod: string
   nazov: string
   obrazovka: 'skladanie' | 'vymery'
+  /** dynamický konfigurátor Skladania (vynechané = 01 Stavba – práca); kolo k14: 03 Zdravotechnika s vecami */
+  modul?: string
   prikaz: string
   miestnosti: string[]
   ocakavane: {
@@ -391,6 +393,21 @@ export const PRIPADY_PRACE: PripadPrace[] = [
     ocakavane: { novaMiestnost: { nazov: 'kupel', dlzka: '2', sirka: '2.5' }, prace: [{ dlazdica: 'dlazba', miestnosti: ['*nova*'] }] },
   },
   {
+    kod: 'prace-veci',
+    nazov: 'Skladanie 03: „wc a umývadlo do kúpeľne, radiátory do izieb“ (veci po kusoch – miestnosť, návrh do miestností s oknom)',
+    obrazovka: 'skladanie',
+    modul: 'zdravotechnika',
+    prikaz: 'wc a umývadlo do kúpeľne, radiátory do izieb',
+    miestnosti: ['Obývačka', 'Spálňa', 'Kúpeľňa', 'WC'],
+    ocakavane: {
+      prace: [
+        { dlazdica: 'wc', miestnosti: ['Kúpeľňa'] },
+        { dlazdica: 'umyvadlo', miestnosti: ['Kúpeľňa'] },
+        { dlazdica: 'radiator', miestnosti: ['Obývačka', 'Spálňa'] },
+      ],
+    },
+  },
+  {
     kod: 'prace-nic',
     nazov: 'Skladanie 01: „v kúpeľni daj dlažbu 100 × 100 a vymaľuj terasu na bielo“ (neexistujúca voľba aj miestnosť – nič sa nevymyslí)',
     obrazovka: 'skladanie',
@@ -414,7 +431,8 @@ function noveVyskyty(pred: Rozpocet, operacie: readonly Operacia[]): { modul: st
     const doteraz = new Set(Object.values(stary?.dlazdice ?? {}).flatMap((s) => s.vyskyty.map((v) => v.id)))
     for (const [dl, s] of Object.entries(o.konfig.dlazdice)) {
       if (!s.zapnuta) continue
-      for (const v of s.vyskyty) if (!doteraz.has(v.id)) out.push({ modul: o.modul, dlazdica: dl, miestnosti: v.miestnosti.map(nazov), parametre: v.parametre })
+      // vec (kolo k14): miestnosti s kusmi (rozmiestnenie) – „Inde“ nemá miestnosť
+      for (const v of s.vyskyty) if (!doteraz.has(v.id)) out.push({ modul: o.modul, dlazdica: dl, miestnosti: [...v.miestnosti, ...Object.keys(v.rozmiestnenie?.miestnosti ?? {})].map(nazov), parametre: v.parametre })
     }
   }
   return out

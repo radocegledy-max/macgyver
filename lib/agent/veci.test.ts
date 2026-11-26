@@ -19,8 +19,12 @@ import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { idVyskytov, miestnostiVzoru } from '@/lib/testy/konfigurator'
 import { DEFINICIA_03_ID, definicia03, konfig03, prazdnyKonfig03, rozpocet03, snimka03, vec } from '@/lib/testy/zdravotechnika'
 
+import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
+import { dlazdiceVPalete } from '@/lib/paleta'
+
 import type { KrokSkriptu } from './kroky'
 import { spustiSkript, type KontextSpustenia } from './spustenie'
+import { rozborZvyklosti, type PonukaNaRozbor } from './zvyklosti'
 import { krokyZOperacii, skriptZoZakazky } from './zo-zakazky'
 
 const DEF = definicia03()
@@ -185,5 +189,37 @@ describe('Uložiť ako skript – nabudúce bez AI (návrh AI s vecami)', () => 
       { dlazdica: 'radiator', miestnosti: ['Spálňa'] },
     ])
     expect(krokyZOperacii(ops, { rozpocet: iba, definicie: DEFINICIE })).toBeNull()
+  })
+})
+
+describe('bez zmeny kódu: paleta, zvyklosti a súvislosti s vecami 03', () => {
+  const ka = (): KontextAkcie => ({ definicia: DEF, miestnosti: miestnostiVzoru(), vypocet: V, noveId: idVyskytov('b') })
+  const kompletna = () => zakazka(rychlyStart(ka(), prazdnyKonfig03(), 'kompletna'))
+
+  it('paleta Ctrl K: veci sú bežné dlaždice (krok, druh „Dlaždica · Zdravotechnika“)', () => {
+    const p = dlazdiceVPalete(kompletna(), { definicie: DEFINICIE, aktivne: AKTIVNE })
+    expect(p.map((x) => x.nazov)).toEqual(expect.arrayContaining(['WC závesné', 'Umývadlo', 'Radiátor', 'Nové rozvody vody a kanalizácie']))
+    expect(p.find((x) => x.nazov === 'Radiátor')).toMatchObject({ druh: 'Dlaždica · Zdravotechnika', kluceHladania: 'Kúrenie', ciel: { href: '/modul/zdravotechnika?krok=4' } })
+  })
+
+  it('zvyklosti: generované riadky 03 sa nerátajú (rovnaké ručné položky by skript navrhli)', () => {
+    const r = kompletna()
+    const m = r.moduly[0]!
+    const ponuky = (generovana: boolean): PonukaNaRozbor[] =>
+      [1, 2, 3].map((i) => ({
+        zakazkaId: `z${i}`,
+        cislo: `2026-00${i}`,
+        nazov: `Byt ${i}`,
+        moduly: [{ kod: m.kod, zapnuty: true, prirazka: m.prirazka, poznamky: [], termin: m.termin, platby: [], polozky: m.polozky.map((p) => ({ katalogPolozkaId: p.katalogPolozkaId, predmet: p.predmet, mnozstvo: p.mnozstvo, vazba: null, vazbaPrerusena: false, generovana })) }],
+      }))
+    const cennik = new Map(m.polozky.flatMap((p) => (p.katalogPolozkaId ? [[p.katalogPolozkaId, { nazov: p.predmet, modulKod: m.kod }] as const] : [])))
+    const k = { predvolene: {}, nazvyKonfiguratorov: { zdravotechnika: 'Zdravotechnika' }, cennik, prikazy: [] }
+    expect(m.polozky.length).toBe(28)
+    expect(rozborZvyklosti(ponuky(true), k)).toEqual([])
+    expect(rozborZvyklosti(ponuky(false), k).map((n) => n.druh)).toContain('skript')
+  })
+
+  it('kontrola súvislostí: pre Zdravotechniku nie je žiadne pravidlo – nič neponúkne', () => {
+    expect(vyhodnotSuvislosti(kompletna(), 'zdravotechnika')).toEqual([])
   })
 })
