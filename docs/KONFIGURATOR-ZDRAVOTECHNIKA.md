@@ -777,6 +777,27 @@ Medzi A a C sa nenasadzuje (03 by ukázal veci starým editorom výskytu).
 | 21 | ukážka | pridaná vlastná voľba pred „Dodá klient“, hľadanie WC podľa názvu, ✕ pri jedinom riadku odoberie vec, MJ „kpl“ | poradie `volbyParametra`, značky (§7.4), ✕ a MJ podľa 01 / 02 a cenníka (UKS body 6, 10, 11) | odchýlky v ODCHYLKY |
 | 22 | UKS bod 2 prepis ceny | engine viaže prepis na dlaždicu / súčasť; ukážka na položku cenníka v zákazke | voľba definície `prepisPodlaPolozky` (b), 01 / 02 bez nej (§4.6) | prepis platí pre položku v celom 03 |
 
+### 10.1 Rozhodnutia koordinátora (26. 11. 2026) – majú prednosť pred tabuľkou
+
+Všetky odporúčania v tabuľke platia, s týmito spresneniami:
+
+- **Bod 14 – „Upraviť miestnosti“:** 03 dostane **ten istý rozbaľovací editor miestností v páse ako 01** (žiadny
+  prechod do kroku Výmery, žiadny nový návrat do veci – riadok o `lib/moduly.ts`, `lib/pohlady/vymery.ts`
+  a `components/vymery/VymeryZakazky.tsx` v §4.7 a v balíku B1 sa **nestavia**). Pás pri definícii bez plôch ukáže
+  štítky miestností s ikonou okna a súhrn „N miestností · M s oknom“; rozbalený editor je komponent 01 bez zmeny
+  správania. Dôvod: rovnaký produkt ako 01, ukážka má úpravu miestností tiež na mieste, menej kódu.
+- **Bod 13 – ceny „príklad“ 03:** nákup na 4 desatinné miesta (predaj presne 145,00 / 95,00 / 38,50 €). Ceny 01 a 02
+  sa nemenia.
+- **Bod 15 – Doprava bez kilometrov:** veta v dlaždici, v rozpočte naživo riadok nevznikne (odchýlka od ukážky do
+  `docs/ODCHYLKY.md`).
+- **Bod 16 – predmet riadku:** názov položky cenníka + miestnosti, ako 01 / 02. Ľudský názov ostáva v editore.
+- **Bod 22 – prepis ceny:** možnosť (b), `prepisPodlaPolozky` zapnuté iba v definícii 03.
+- **Text pre AI:** skrátený variant bloku 03 (~1 000 tokenov); zlatý reťazec bloku 01 sa nemení.
+- **Rozsah:** vopred sa neodkladá nič z §9.4. Ak fáza A narastie nad odhad, odkladá sa v tomto poradí a napíše sa to
+  do správy: „Uložiť do Správy“ pri vlastnej položke veci → oznam s počtom kusov pri odobratí miestnosti.
+- **Nasadenie (pre záverečnú správu):** naplnenie pri nasadení pridá do cenníka 3 položky s cenou „príklad“
+  a šablóne miestnosti „WC“ značku `wc`; nič iné v nastaveniach firmy sa nemení.
+
 **Neoverené:** presné texty `katalog_polozka.sekcia` a názvov položiek 03 v ostrej DB (typografická úvodzovka „1/2”“,
 koncové medzery); `nastavenie_modulu.predvolena_prirazka` pre `zdravotechnika` = 0,1 (podľa vzoru a Excelu); či
 niektorý E2E počíta s opakovaným kódom miestnosti (`m7`); veľkosť bloku `<konfiguratory_prac>` pre 01 (porovnanie
