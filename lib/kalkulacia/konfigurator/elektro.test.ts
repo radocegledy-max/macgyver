@@ -13,7 +13,7 @@ import type { Miestnost } from '../typy'
 import { delitelSucasti, generujModul, jePridana, jeVecVMriezke, kratSucasti, nicNiePridane, platiStav, pridaneVyskyty } from './generuj'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
 import { modulZGenerovania, odhadVolieb } from './odhad'
-import type { KonfigModulu, Vyskyt } from './typy'
+import type { KonfigModulu, Sucast, Vyskyt } from './typy'
 import { pridajZoStartu } from './volby'
 import { castiRiadkov } from './zlucenie'
 
@@ -186,8 +186,8 @@ describe('deliteľ a riadky so značkou (§3.2, §3.7 bod 3)', () => {
 
 describe('množstvo na kus v zákazke (§2.3 R4)', () => {
   it('číslo pravidla súčasti: zákazka (iba upraviteľná) → definícia; súčasť bez čísla null', () => {
-    const kabel = { mnozstvo: { druh: 'hlavne', krat: '4' }, upravitelna: true } as const
-    const b16 = { mnozstvo: { druh: 'kusyDlazdic', znacka: 'z', tvary: ['a', 'b', 'c'], delitel: '4' }, upravitelna: true } as const
+    const kabel: Pick<Sucast, 'mnozstvo' | 'upravitelna'> = { mnozstvo: { druh: 'hlavne', krat: '4' }, upravitelna: true }
+    const b16: Pick<Sucast, 'mnozstvo' | 'upravitelna'> = { mnozstvo: { druh: 'kusyDlazdic', znacka: 'z', tvary: ['a', 'b', 'c'], delitel: '4' }, upravitelna: true }
     expect([kratSucasti(kabel, { krat: '5' }), kratSucasti(kabel, undefined), kratSucasti({ ...kabel, upravitelna: false }, { krat: '5' })]).toEqual(['5', '4', '4'])
     expect([kratSucasti({ mnozstvo: { druh: 'hlavne' }, upravitelna: true }, { krat: '5' }), kratSucasti(b16, { krat: '5' })]).toEqual([null, null])
     expect([delitelSucasti(b16, { delitel: '5' }), delitelSucasti(b16, {}), delitelSucasti({ ...b16, upravitelna: false }, { delitel: '5' })]).toEqual(['5', '4', '4'])
