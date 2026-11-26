@@ -383,7 +383,7 @@ test('bez ceny: položka riadku montáže bez ceny → „1 bez ceny“ skočí 
   await expect(riadokMontaze(page, 'mont').locator('[data-rz="suma-riadku"]')).toHaveText(presne('55,00 €'))
 })
 
-test('staršia zákazka (vzor): ručné riadky 03 pod „Pôvodné položky (N)“, suma sa nezmenila; WC bez značky ide do Kúpeľne, ťuk ho presunie', async ({ page }, testInfo) => {
+test('staršia zákazka (vzor): ručné riadky 03 pod „Pôvodné položky (N)“, suma sa nezmenila; vec popri nich ich nemení', async ({ page }, testInfo) => {
   iba1440()
   test.setTimeout(120_000)
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
@@ -392,16 +392,26 @@ test('staršia zákazka (vzor): ručné riadky 03 pod „Pôvodné položky (N)�
   const rucne = m03.polozky.filter((p) => p.konfigKluc === null).length
   expect(rucne).toBeGreaterThan(0)
   const sumaPred = pred.vysledok.moduly[KOD_03]!.predaj.zaokruhlene
-  // WC vo vzore nemá značku wc (zákazky z doby pred kolom)
-  expect(pred.rozpocet.miestnosti.find((m) => m.nazov === 'WC')?.znacky ?? []).not.toContain('wc')
   await otvorZakazku(page, id)
   await otvorDynamicky(page, 2, KOD_03)
   await expect(lista(page).stav).toContainText(suma(sumaPred))
   const r = await otvorRozpocet(page)
   await expect(r.locator('[data-rz="povodne-prepni"]')).toHaveText(new RegExp(`^Pôvodné položky \\(${rucne}\\)`))
   await zavriRozpocet(page)
+  // vec popri pôvodných riadkoch: pribudnú jej riadky, pôvodné ostanú
+  await hlavickaDlazdice(page, 'umyvadlo').click()
+  await cakajNaUlozenie(page)
+  const po = await vysledokZakazky(id)
+  expect(po.rozpocet.moduly.find((m) => m.kod === KOD_03)!.polozky.filter((p) => p.konfigKluc === null)).toHaveLength(rucne)
+})
 
-  // prvé WC: predvolené miesto „najprv WC (značka), potom kúpeľňa“ – WC bez značky → Kúpeľňa
+test('staršia zákazka s WC bez značky wc: prvé WC ide do Kúpeľne, ťuk ho presunie do WC', async ({ page }, testInfo) => {
+  iba1440()
+  // miestnosti zákaziek spred kola k14 – šablóna WC ešte nemala značku wc
+  const bezWc = MIESTNOSTI_UKAZKY.map((m) => ({ ...m, znacky: m.znacky.filter((z) => z !== 'wc') }))
+  const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), bezWc, [KOD_03])
+  await otvorZakazku(page, id)
+  await otvorDynamicky(page, 2, KOD_03)
   await hlavickaDlazdice(page, 'wc').click()
   await cakajNaUlozenie(page)
   await editorVeci(page, 'wc')
@@ -412,9 +422,7 @@ test('staršia zákazka (vzor): ručné riadky 03 pod „Pôvodné položky (N)�
   await cakajNaUlozenie(page)
   expect(await kusyNaCipoch(page)).toEqual([['WC', 1]])
   await expect(riadok(page, 'wc').kratko).toHaveText('WC')
-  // pôvodné riadky ostali (vec ich nezmenila)
-  const po = await vysledokZakazky(id)
-  expect(po.rozpocet.moduly.find((m) => m.kod === KOD_03)!.polozky.filter((p) => p.konfigKluc === null)).toHaveLength(rucne)
+  expect(await hlavickaVeci(page, 'wc')).toBe('1 ks · spolu 141,57 €')
 })
 
 test('klávesnica: Enter a medzera na čipe miestnosti pridajú kus, Tab na „−“, posledný ubratý kus vypne vec s focusom na hlavičke', async ({ page }, testInfo) => {
