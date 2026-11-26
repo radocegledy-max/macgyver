@@ -24,8 +24,11 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy): string {
       const cena = v.predajMj !== null ? ` s cenou ${eur(v.predajMj)} za jednotku` : ''
       return `Práca „${v.nazov}“${cena} pribudne v Správe ako dlaždica kroku – ďalšie zákazky ju ponúknu.`
     }
-    case 'spotreba':
-      return 'Spotreba a balenie sa uložia do Správy – ďalšie zákazky ich dostanú.'
+    case 'spotreba': {
+      const co = [v.spotreba !== null ? `spotreba ${fcislo(v.spotreba, 0, 3)}` : null, v.balenie !== null ? `balenie ${fcislo(v.balenie, 0, 3)}` : null].filter(Boolean).join(' a ')
+      const obe = v.spotreba !== null && v.balenie !== null
+      return `${co.charAt(0).toUpperCase()}${co.slice(1)} sa ${obe ? 'uložia' : 'uloží'} do Správy ako predvolené – platí pre nové zákazky.`
+    }
   }
 }
 
@@ -94,7 +97,7 @@ export function UlozitDoSpravy({ vstup, onUlozene, className }: UlozitDoSpravyPr
           </>
         }
       >
-        <p className="text-sm font-medium text-ink-2">Táto zákazka sa nemení – voľba v nej ostane ako vlastná.</p>
+        <p className="text-sm font-medium text-ink-2">{vstup.druh === 'spotreba' ? 'Táto zákazka sa nemení – ráta ďalej tak, ako ste nastavili.' : 'Táto zákazka sa nemení – voľba v nej ostane ako vlastná.'}</p>
         <RiadokStavu hlasenie={hlasenie} />
       </Dialog>
     </span>

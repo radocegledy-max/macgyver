@@ -86,15 +86,15 @@ export function NahladKarty({ dl, cena }: { dl: Pick<Dlazdica, 'nazov' | 'ikona'
   )
 }
 
-/** „Vlastná práca“ na konci kroku (ako v zákazke) – iba na ukážku, zapína sa v nastavení kroku. */
-export function KartaVlastnejPrace() {
+/** „Vlastná práca“ (alebo názov z textov definície) na konci kroku (ako v zákazke) – iba na ukážku, zapína sa v nastavení kroku. */
+export function KartaVlastnejPrace({ nazov }: { nazov?: string }) {
   return (
     <div className={cx(KARTA, 'border-dashed')} data-rz="vlastna-praca">
       <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-card-2 text-ink-2">
         <Icon name="plus" size={20} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold text-ink">Vlastná práca</span>
+        <span className="block text-[15px] font-bold text-ink">{nazov ?? 'Vlastná práca'}</span>
         <span className="block text-sm font-medium text-ink-2">Názov, jednotka, cena a odkiaľ množstvo – doplní rozpočtár</span>
       </span>
     </div>

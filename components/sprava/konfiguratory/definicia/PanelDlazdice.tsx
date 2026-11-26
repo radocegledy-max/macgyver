@@ -9,7 +9,8 @@ import type { DefiniciaKonfiguratora, Dlazdica, Id } from '@/lib/kalkulacia/konf
 import { chybyDefinicie, textChyby, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
-import { miestoDlazdice, nahradDlazdicu, novaDlazdica, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku } from '@/lib/sprava/definicia/upravy'
+import { miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { pracaSkupiny, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
 import { PanelEditora } from './PanelEditora'
@@ -18,6 +19,21 @@ import { Blok } from './prvky'
 import { SablonaNazvu } from './SablonaNazvu'
 import { OdpoctyDlazdice, SucastiDlazdice } from './SucastiDlazdice'
 import { ZakladDlazdice } from './ZakladDlazdice'
+
+/**
+ * Nová dlaždica v kroku: v kroku s materiálom k práci rovno materiál k práci zdroja, ktorá ho ešte nemá – najprv
+ * z rovnomenného kroku zdroja (Podlahy → Plávajúca podlaha); Admin prácu zmení v Základe. Inde dlaždica na kusy.
+ */
+function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly ZdrojDefinicieSpravy[]): Dlazdica {
+  const krok = def.kroky.find((k) => k.id === krokId)
+  const sSkupinou = krok?.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ?? false
+  const vsetky = zdroje.flatMap((z) => vsetkyDlazdice(z.definicia).map((m) => ({ kod: z.kod, dlazdica: m.dlazdica, rovnaky: m.krok.nazov === krok?.nazov })))
+  const prace = [...vsetky.filter((x) => x.rovnaky), ...vsetky.filter((x) => !x.rovnaky)]
+  if (!sSkupinou || prace.length === 0) return novaDlazdica(def, 'Nová práca')
+  const maju = new Set(vsetkyDlazdice(def).flatMap((m) => (m.dlazdica.mnozstvo.druh === 'zPrace' ? [`${m.dlazdica.mnozstvo.modul}:${m.dlazdica.mnozstvo.dlazdica}`] : [])))
+  const p = prace.find((x) => !maju.has(`${x.kod}:${x.dlazdica.id}`)) ?? prace[0]!
+  return novaDlazdicaZPrace(def, p.kod, p.dlazdica)
+}
 
 /** Čo panel upravuje: existujúcu dlaždicu, alebo novú v kroku (dlaždice kroku alebo jeho detaily). */
 export type CielDlazdice = { druh: 'existujuca'; id: Id; cast?: CastDlazdice } | { druh: 'nova'; krokId: Id; kde: 'dlazdice' | 'detaily' }
@@ -32,14 +48,15 @@ export function definiciaSDlazdicou(def: DefiniciaKonfiguratora, ciel: CielDlazd
 /**
  * Panel dlaždice (Správa → Dlaždice a voľby): náhľad karty a názvu riadku ako v zákazke, záložky Základ · Názov riadku ·
  * Parametre · Súčasti · Odpočty, pätka s Uložiť (celá definícia sa overí – chyby ľudsky) a Odstrániť dlaždicu (oznam
- * s Vrátiť na stránke; dlaždicu, na ktorú niečo odkazuje, najprv treba z tých miest odobrať).
+ * s Vrátiť na stránke; dlaždicu, na ktorú niečo odkazuje, najprv treba z tých miest odobrať). Materiál k práci
+ * (docs/KONFIGURATOR-MATERIAL.md §7) má záložky Základ (práca, „Iba pri“) · Riadky materiálu · Varianty a rezerva.
  */
 export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice; onZavri: () => void; onUlozena: (id: Id) => void }) {
   const id = useId()
   const router = useRouter()
   const { definicia, data, ceny, uloz } = useEditor()
   const miesto = ciel.druh === 'existujuca' ? miestoDlazdice(definicia, ciel.id) : null
-  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? novaDlazdica(definicia, 'Nová práca'))
+  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? (ciel.druh === 'nova' ? novaVKroku(definicia, ciel.krokId, data.zdroje) : novaDlazdica(definicia, 'Nová práca')))
   const [dl, setDl] = useState<Dlazdica>(povodna)
   const [povodnyKrok, setPovodnyKrok] = useState<Id>(miesto?.krok.id ?? (ciel.druh === 'nova' ? ciel.krokId : ''))
   const [krokId, setKrokId] = useState<Id>(povodnyKrok)
@@ -47,7 +64,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [nova, setNova] = useState(ciel.druh === 'nova')
   const novaDef = useMemo(() => definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId), [definicia, ciel, nova, dl, krokId])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia).map(textChyby), [novaDef, definicia])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, data.zdroje).map(textChyby), [novaDef, definicia, data.zdroje])
   const zmenene = nova || JSON.stringify(dl) !== JSON.stringify(povodna) || krokId !== povodnyKrok
   const krok = novaDef.kroky.find((k) => k.id === krokId)
   const sekcia = dl.sekcia ?? krok?.sekcia ?? ''
@@ -73,7 +90,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
       return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
     }
     const po = odstranDlazdicu(definicia, dl.id)
-    const ch = chybyDefinicie(po, definicia)
+    const ch = chybyDefinicie(po, definicia, data.zdroje)
     if (ch.length > 0) return setHlasenie({ druh: 'chyba', text: textChyby(ch[0]!) })
     setHlasenie({ druh: 'pracuje', text: 'Odstraňuje sa…' })
     const v = await uloz(po, { oznam: `Dlaždica „${povodna.nazov}“ je odstránená.`, vratit: definicia })
@@ -81,13 +98,22 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     onZavri()
   }
 
-  const zalozky = [
-    { kluc: 'zaklad' as const, nazov: 'Základ' },
-    { kluc: 'nazov' as const, nazov: 'Názov' },
-    { kluc: 'parametre' as const, nazov: 'Parametre' },
-    { kluc: 'sucasti' as const, nazov: 'Súčasti' },
-    ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
-  ]
+  // materiál k práci nemá hlavný riadok (názov) ani odpočty – riadky materiálu a varianty s rezervou
+  const skupina = dl.mnozstvo.druh === 'zPrace'
+  const zalozky = skupina
+    ? [
+        { kluc: 'zaklad' as const, nazov: 'Základ' },
+        { kluc: 'sucasti' as const, nazov: 'Riadky materiálu' },
+        { kluc: 'parametre' as const, nazov: 'Varianty a rezerva' },
+      ]
+    : [
+        { kluc: 'zaklad' as const, nazov: 'Základ' },
+        { kluc: 'nazov' as const, nazov: 'Názov' },
+        { kluc: 'parametre' as const, nazov: 'Parametre' },
+        { kluc: 'sucasti' as const, nazov: 'Súčasti' },
+        ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
+      ]
+  const praca = dl.mnozstvo.druh === 'zPrace' ? pracaSkupiny(data.zdroje, dl.mnozstvo) : null
   const aktivna = zalozky.some((z) => z.kluc === zalozka) ? zalozka : 'zaklad'
 
   return (
@@ -111,9 +137,21 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     >
       <Blok nadpis="Takto ju uvidí rozpočtár">
         <NahladKarty dl={dl} cena={cena} />
-        <p className="mt-2 text-[13px] font-medium text-ink-2">
-          Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty) || '—'}</strong>
-        </p>
+        {skupina ? (
+          <p className="mt-2 text-[13px] font-medium text-ink-2" data-rz="popis-skupiny">
+            {praca ? (
+              <>
+                Ponúkne sa, keď je v zákazke práca <strong className="font-bold text-ink">{praca.dlazdica.nazov}</strong> ({praca.zdroj.nazov}). Riadky v rozpočte sú riadky materiálu.
+              </>
+            ) : (
+              'Práca, z ktorej sa materiál ráta, už nie je – vyberte ju v Základe.'
+            )}
+          </p>
+        ) : (
+          <p className="mt-2 text-[13px] font-medium text-ink-2">
+            Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty) || '—'}</strong>
+          </p>
+        )}
       </Blok>
       <Zalozky nazov="Časti dlaždice" zaklad={id} zalozky={zalozky} aktivna={aktivna} onVyber={setZalozka} className="mt-5" />
       <div role="tabpanel" id={idPanelaZalozky(id, aktivna)} aria-labelledby={idZalozky(id, aktivna)} className="pt-4">
