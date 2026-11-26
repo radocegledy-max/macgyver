@@ -17,7 +17,7 @@ import { dnesnyDatum, predajCennika, rovnakaCena } from '@/lib/cennik'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogCena, katalogPolozka, konfiguratorDefinicia, mernaJednotka, modul, nastavenieModulu, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { Cislo, VypocetMiestnosti } from '@/lib/kalkulacia'
-import { nakupZPredaja, pasmoPravidla, zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator'
+import { cenaPodlaVolby, nakupZPredaja, pasmoPravidla, zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -35,8 +35,9 @@ import type {
 import { definiciaSchema, katalogyDefinicie, mjDefinicie, overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { MODULY } from '@/lib/moduly'
+import { RE_KLUC_POLOZKY } from '@/lib/operacie'
 import { chybaEditora, textChyby } from '@/lib/sprava/definicia/chyby'
-import { nahladNazvu, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
+import { nahladNazvu, nazovPolozkySucasti, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
 import {
   idZNazvu,
   miestoDlazdice,
@@ -46,6 +47,7 @@ import {
   pridajDlazdicu,
   pridajVolbu,
   nastavPolozkuVariantu,
+  novaSucastVeci,
   riadkyVariantu,
   ulozSpotrebuDoDefinicie,
   vsetkyDlazdice,
@@ -113,6 +115,12 @@ export type DataDefinicieSpravy = {
    * (z tohto konfigurátora už počíta iný alebo zdroj nemá dlaždice)
    */
   zdroje: ZdrojDefinicieSpravy[]
+  /**
+   * aktívne definície všetkých ostatných konfigurátorov (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6 bod 6) – odporúčanie
+   * „Iba keď v inom konfigurátore“ (výber konfigurátora a podmienka nad jeho dlaždicami) a overenie definície v editore
+   * rovnako ako na serveri (`overDefiniciu(…, { zdroje })`); bez obmedzenia hĺbky
+   */
+  ine: ZdrojDefinicieSpravy[]
 }
 
 export type VysledokUlozeniaDefinicie = {
@@ -222,6 +230,7 @@ export async function nacitajDefiniciuSpravyDb(tx: DbAleboTransakcia, kod: strin
     vypocet,
     prirazka,
     zdroje: zdrojeSpravy(kod, ine),
+    ine: MODULY.filter((m) => m.kod !== kod && ine[m.kod]).map((m) => ({ kod: m.kod, nazov: m.nazov, definicia: ine[m.kod]! })),
   }
   const prazdne: DataDefinicieSpravy = { ...zaklad, definicia: null, definiciaId: null, revizia: null, zmenene: null, pouziva: 0, polozky: {}, ceny: {} }
   if (!n?.definiciaId) return prazdne
@@ -474,6 +483,38 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
   const def = aktivna.definicia
   const neznama = () => new ChybaDat('neplatne', 'Táto práca už v Správe nie je – upravte ju v Správe › Konfigurátory.')
 
+  /** Vlastná položka veci zo zákazky → nová súčasť veci (vypnutá, čip s jej názvom); s cenou do cenníka. */
+  async function ulozPolozkuVeci(): Promise<VysledokUlozeniaDoSpravy> {
+    if (vstup.druh !== 'dlazdica') throw neznama()
+    const vlastna = m!.konfig?.vlastneDlazdice.find((x) => x.id === vstup.vlastnaDlazdica)
+    const vyskyt = vlastna?.vyskyt
+    const vecId = vyskyt === undefined ? undefined : Object.entries(m!.konfig?.dlazdice ?? {}).find(([, st]) => st.vyskyty.some((v) => v.id === vyskyt))?.[0]
+    if (!vlastna || !vecId) throw new ChybaDat('neplatne', 'Táto vlastná položka už v zákazke nie je – načítajte stránku znova.')
+    const miesto = miestoDlazdice(def, vecId)
+    if (!miesto || miesto.dlazdica.mnozstvo.druh === 'zPrace') throw new ChybaDat('neplatne', 'Táto vec už v Správe nie je – položku k nej pridajte v Správe › Konfigurátory.')
+    const dl = miesto.dlazdica
+    const nazov = vstup.nazov.trim()
+    const rovnaka = dl.sucasti.find((x) => x.nazov.trim().toLowerCase() === nazov.toLowerCase())
+    if (rovnaka) throw new ChybaDat('konflikt', `Riadok „${rovnaka.nazov}“ už pri veci ${dl.nazov} v Správe je.`, { konflikt: 'duplicita' })
+    let katalog = vstup.katalog
+    let cenaId: string | null = null
+    let nova = false
+    if (katalog) {
+      if (vstup.predajMj !== null) cenaId = await novaCena(katalog, zaznam(vstup.predajMj, vstup.nakupMj))
+    } else if (vstup.predajMj !== null) {
+      const x = await novaPolozka(nazov, vstup.mj, dl.sekcia ?? miesto.krok.sekcia, zaznam(vstup.predajMj, vstup.nakupMj))
+      katalog = x.id
+      cenaId = x.cenaId
+      nova = true
+    }
+    const s = novaSucastVeci(dl, nazov, vstup.mj, katalog)
+    return ulozDef(
+      nahradDlazdicu(def, { ...dl, sucasti: [...dl.sucasti, s] }),
+      { katalogPolozkaId: katalog, novaPolozka: nova, cenaId },
+      `Uložené do Správy – v ďalších zákazkách sa pri veci ${dl.nazov} ponúkne v „Ešte sa hodí“.`,
+    )
+  }
+
   // --- variant materiálu k práci (docs/KONFIGURATOR-MATERIAL.md §7 bod 6): cena patrí výrobku – položke z mapy ceny
   // riadkov, ktoré sa variantom riadia (nie `VolbaCeny.katalog`); vlastný variant zákazky sa uloží ako nový variant
   /** Vlastný variant zo zákazky (názov, spotreba a balenie zadané v zákazke). */
@@ -500,7 +541,9 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     let upravena = nahradParameter(dl, pridajVolbu(p, volba))
     if (!c) return ulozDef(nahradDlazdicu(def, upravena), { katalogPolozkaId: null, novaPolozka: false, cenaId: null })
     const s0 = riadkyVariantu(dl, p.id)[0] as Sucast
-    const nova = await novaPolozka(meno, s0.mj ?? dl.mj, s0.sekcia ?? dl.sekcia ?? miesto.krok.sekcia, c)
+    // vec bez hlavného riadku (vlastný radiátor): položka dostane názov riadku súčasti s touto voľbou („Radiátor Korado 22“)
+    const nazovPolozky = cenaPodlaVolby(dl, s0) ? nazovPolozkySucasti(dl, s0, def.texty, p.id, volba) : meno
+    const nova = await novaPolozka(nazovPolozky, s0.mj ?? dl.mj, s0.sekcia ?? dl.sekcia ?? miesto.krok.sekcia, c)
     upravena = nastavPolozkuVariantu(upravena, p.id, id, nova.id)
     return ulozDef(nahradDlazdicu(def, upravena), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
   }
@@ -517,13 +560,23 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     const katalog = riadky.map((s) => (s.cena.druh === 'podlaParametra' ? s.cena.volby[volba.id] : undefined)).find((x) => x !== undefined)
     if (katalog) return { definiciaId: null, revizia: null, katalogPolozkaId: katalog, novaPolozka: false, cenaId: await novaCena(katalog, c), sprava: ULOZENE }
     const s0 = riadky[0] as Sucast
-    const nova = await novaPolozka(`${s0.nazov} – ${volba.nazov}`, s0.mj ?? dl.mj, s0.sekcia ?? dl.sekcia ?? miesto.krok.sekcia, c)
+    const nazovPolozky = cenaPodlaVolby(dl, s0) ? nazovPolozkySucasti(dl, s0, def.texty, p.id, volba) : `${s0.nazov} – ${volba.nazov}`
+    const nova = await novaPolozka(nazovPolozky, s0.mj ?? dl.mj, s0.sekcia ?? dl.sekcia ?? miesto.krok.sekcia, c)
     return ulozDef(nahradDlazdicu(def, nastavPolozkuVariantu(dl, p.id, volba.id, nova.id)), { katalogPolozkaId: nova.id, novaPolozka: true, cenaId: nova.cenaId })
   }
 
   if (vstup.druh === 'cena') {
-    const kluc = rozlozKluc(vstup.kluc)
     const c = zaznam(vstup.predajMj, vstup.nakupMj)
+    // prepis ceny položky cenníka v celom konfigurátore (`prepisPodlaPolozky`, kľúč `k-<uuid>` – docs/KONFIGURATOR-
+    // ZDRAVOTECHNIKA.md §4.6): nová cena tej položky; položka musí patriť konfigurátoru (aktívnej revízii alebo revízii zákazky)
+    if (RE_KLUC_POLOZKY.test(vstup.kluc)) {
+      const katalog = vstup.kluc.slice(2)
+      const revizia = m.konfig ? (await nacitajDefinicie(tx, [m.konfig.definiciaId]))[m.konfig.definiciaId] : undefined
+      const patri = katalogyDefinicie(def).includes(katalog) || (revizia !== undefined && katalogyDefinicie(revizia).includes(katalog))
+      if (!patri) throw new ChybaDat('neplatne', 'Táto položka cenníka už v konfigurátore nie je – cenu upravte v Správe › Cenník.')
+      return { definiciaId: null, revizia: null, katalogPolozkaId: katalog, novaPolozka: false, cenaId: await novaCena(katalog, c), sprava: ULOZENE }
+    }
+    const kluc = rozlozKluc(vstup.kluc)
     const vlastna = m.konfig?.vlastneDlazdice.find((x) => x.id === kluc.dlazdica)
     if (vlastna) {
       if (!vlastna.katalog) throw new ChybaDat('neplatne', 'Vlastnú prácu uložte do Správy celú – „Uložiť do Správy“ pri jej názve.')
@@ -604,6 +657,10 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     return ulozDef(nahradDlazdicu(def, nahradParameter(dl, upraveny)), { katalogPolozkaId: katalog, novaPolozka: katalog !== null, cenaId })
   }
 
+  // vlastná položka veci (zdroj `kusyVeci`, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6 bod 10) → nová súčasť tej veci
+  // v Správe: vypnutá, s čipom „Ešte sa hodí“ s jej názvom, množstvo = počet kusov, cena = položka cenníka
+  if (vstup.zdroj === 'kusyVeci') return ulozPolozkuVeci()
+
   // vlastná práca → nová dlaždica kroku
   const krok = def.kroky.find((x) => x.id === vstup.krok)
   if (!krok) throw neznama()
@@ -626,8 +683,7 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
   const dl: Dlazdica = {
     ...novaDlazdica(def, nazov, vstup.mj),
     mnozstvo:
-      // vlastná položka veci (`kusyVeci`) sa zatiaľ uloží ako kusová dlaždica – vetvu „nová súčasť veci“ dorobí Správa (B2)
-      zdroj === 'kusy' || zdroj === 'kusyVeci'
+      zdroj === 'kusy'
         ? { druh: 'kusy', predvolene: '1' }
         : zdroj === 'rucne'
           ? { druh: 'rucne', predvolene: '1' }
