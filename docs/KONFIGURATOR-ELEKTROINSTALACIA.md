@@ -960,3 +960,10 @@ Stav 26. 11. 2026 (vetva `k15`). Kde sa jadro od textu §2 – §9 odchýlilo a 
 11. **Výstup 01 – 03** stráži `snimka-0102.test.ts` (doplnená o `snimkaVolieb` 01 / 02, miestnosti bez `chodba`)
     a nový `snimka-03.test.ts` (generátor, odhady, štarty aj bez miestností, nové výskyty, snímka cien, akcie nad
     kusmi, 40 náhodných volieb) – odtlačky vyrobené nad `k15` 1eb51b4 pred zmenou jadra, zhodné.
+12. **E2E po fáze A** (`desk-1440`, výber zo zadania fázy: k4-krok1, k4-vymery, k4-ram, k7-*, k10-agent-panel,
+    k11-agent-prace, k12-suvislosti-prace, k13-*, k14-*): 136 prešlo, 4 preskočené, 1 zlyhal –
+    `e2e/k4-vymery.spec.ts:72` podľa §9.2 (berie `elektroinstalacia` ako konfigurátor bez definície; po seede 04 polia
+    výmer 1 namiesto 4 – presun urobí B3). Dočasný dymový test (zmazaný): 04 sa otvorí dnešným editorom, rýchle štarty
+    „34 položiek · 2 969 €“, „8 · 452 €“, „21 · 718 €“, Kompletná = 34 položiek · 2 969,40 €, Vrátiť, vec a kroky bez
+    chyby v konzole. **Pre B1:** sumy vecí a krokov v dnešnom pohľade sú pri zlúčených riadkoch 0 € (`suhrny` sčítava
+    riadky podľa kľúča výskytu) – treba ich rátať z `castiRiadkov` / `odhadVolieb` (§3.4).
