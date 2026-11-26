@@ -32,7 +32,8 @@ export async function nastavStierkovanieAMalbu01(zakazkaId: string): Promise<voi
 export function cipKusov(page: Page, nazov: string): Locator {
   return editor(page)
     .locator('[data-rz="cip-kusov"]')
-    .filter({ has: page.locator('[data-rz="kus-pridat"]', { hasText: new RegExp(`^${nazov}(\\s|·|$)`) }) })
+    // text tlačidla: „Kúpeľňa“, „Kúpeľňa · 1“ + „ – pridať kus“ (Kúpeľňa 2 sa nezhoduje s Kúpeľňa)
+    .filter({ has: page.locator('[data-rz="kus-pridat"]', { hasText: new RegExp(`^${nazov}( ·| –|$)`) }) })
 }
 
 /** „+1 kus“ – ťuknutie na čip miestnosti. */

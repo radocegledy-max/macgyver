@@ -98,9 +98,9 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
       ))}
       {riadky && (
         <section aria-labelledby={`${id}-sk`} className="flex flex-col" data-rz="z-coho-sa-sklada">
-          <h4 id={`${id}-sk`} className="flex items-center gap-2.5 stitok-stlpca text-ink-2 after:h-px after:flex-1 after:bg-line after:content-['']">
+          <h3 id={`${id}-sk`} className="flex items-center gap-2.5 stitok-stlpca text-ink-2 after:h-px after:flex-1 after:bg-line after:content-['']">
             Z čoho sa to skladá
-          </h4>
+          </h3>
           <div className="@container flex flex-col pt-1" data-rz="riadky-materialu">
             {s.riadky.map((r) => (
               <RiadokMaterialu key={r.id} dl={dl} vyskyt={vyskyt} r={r} rozlozenie="montaz" nerata="Neráta sa." />

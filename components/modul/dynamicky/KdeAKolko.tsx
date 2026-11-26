@@ -94,7 +94,6 @@ export function CipKusu({ vyskyt, c, upravy, onPridaj, onUber }: { vyskyt: strin
         type="button"
         aria-pressed={ma}
         disabled={!upravy}
-        aria-label={`${c.nazov}: pridať kus${ma ? ` (teraz ${c.pocet})` : ''}`}
         onClick={onPridaj}
         data-rz="kus-pridat"
         data-kod={c.kod ?? ''}
@@ -105,10 +104,12 @@ export function CipKusu({ vyskyt, c, upravy, onPridaj, onUber }: { vyskyt: strin
       >
         {c.nazov}
         {ma && (
-          <span ref={pocetRef} className="-mr-0.5 ml-1.5 rounded px-0.5 num" data-rz="pocet-kusov">
-            ·&nbsp;{c.pocet}
+          <span ref={pocetRef} className="-mr-0.5 rounded px-0.5 num" data-rz="pocet-kusov">
+            {' '}·&nbsp;{c.pocet}
           </span>
         )}
+        {/* prístupný názov = viditeľný text + čin („Kúpeľňa · 1 – pridať kus“), WCAG 2.5.3 */}
+        <span className="sr-only"> – pridať kus</span>
       </button>
       {ma && upravy && (
         <button
