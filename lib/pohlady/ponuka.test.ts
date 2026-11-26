@@ -116,7 +116,14 @@ describe('obsah ponuky vzorovej zákazky', () => {
     const r2 = { ...vzor, moduly: vzor.moduly.map((m) => (m.kod === baterie.kod ? doplnene : m)) }
     const v2 = vypocitajZakazku(r2)
     expect(v2.moduly[baterie.kod]?.upozornenia.some((u) => u.kod === 'mimoSuctu')).toBe(true)
-    expect(obsahPonuky(r2, v2).brzdy.find((b) => b.kod === baterie.kod)).toMatchObject({ ine: true, ciel: 'polozka' })
+    expect(obsahPonuky(r2, v2).brzdy.find((b) => b.kod === baterie.kod)).toMatchObject({ ine: true, ciel: 'polozka', ibaPriklad: false })
+    // jediné upozornenie = ceny „príklad“ (konfigurátor materiálu alebo prác): ponuka je úplná, treba ich iba overiť
+    const vysledok = v2.moduly[baterie.kod]!
+    const priklad = { kod: 'cenaPriklad' as const, zavaznost: 'varovanie' as const, sprava: '2 položky majú cenu „príklad“ – overte ich.', polozkaId: doplnene.polozky[0]!.id }
+    const v3 = { ...v2, moduly: { ...v2.moduly, [baterie.kod]: { ...vysledok, upozornenia: [priklad] } } }
+    expect(obsahPonuky(r2, v3).brzdy.find((x) => x.kod === baterie.kod)).toMatchObject({ ine: true, ibaPriklad: true, text: priklad.sprava, polozkaId: priklad.polozkaId })
+    const v4 = { ...v2, moduly: { ...v2.moduly, [baterie.kod]: { ...vysledok, upozornenia: [priklad, ...vysledok.upozornenia] } } }
+    expect(obsahPonuky(r2, v4).brzdy.find((x) => x.kod === baterie.kod)).toMatchObject({ ibaPriklad: false })
   })
 
   it('iné upozornenia: súčet splátok → splátky v Textoch ponuky, prirážka pod minimom → prirážka alebo položka', () => {

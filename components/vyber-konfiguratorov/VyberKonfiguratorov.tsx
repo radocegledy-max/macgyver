@@ -13,6 +13,7 @@ import { plural } from '@/lib/kalkulacia/format'
 import { dalsiaDlazdica, jeSipka } from '@/lib/klavesnica/dlazdice'
 import { TRASY } from '@/lib/moduly'
 import {
+  dovetokZavislych,
   kodyDlazdic,
   oznamPlati,
   pohladVyberu,
@@ -94,9 +95,12 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
 
   /** Vykoná zmenu výberu; oznam s Vrátiť nahradí predošlý (zmena bez oznamu ho zavrie). */
   const zmen = (z: ZmenaVyberu, navrat: string) => {
+    const pred = obchod.stav().rozpocet.moduly
     const v = obchod.vykonaj(z.operacie)
     setChyba(v.ok ? null : v.chyba)
-    setOznam(v.ok && z.oznam !== null ? { kody: z.kody, text: z.oznam, navrat } : null)
+    // vypnutie konfigurátora prác: materiál, ktorý sa z neho ráta, zmizol z rozpočtu – oznam to povie
+    const dovetok = v.ok && z.oznam !== null && z.kody.length === 1 ? dovetokZavislych(pred, obchod.stav().rozpocet.moduly, z.kody) : ''
+    setOznam(v.ok && z.oznam !== null ? { kody: z.kody, text: z.oznam + dovetok, navrat } : null)
     return v.ok
   }
   const prepni = (d: DlazdicaKroku) => {

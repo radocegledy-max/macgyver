@@ -182,8 +182,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const prazdna = obsah.vPonuke.length === 0
   const nalezy = smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie) : []
   const pripravena = obsah.brzdy.length === 0 && nalezy.length === 0
-  // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení medzi ne nepatrí)
-  const chybaVPdf = obsah.brzdy.length > 0 || nalezy.some((n) => n.kluc !== 'icDph')
+  // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení ani ceny
+  // „príklad“ medzi ne nepatria – ponuka je s nimi úplná, len ich treba overiť)
+  const chybaVPdf = obsah.brzdy.some((b) => !b.ibaPriklad) || nalezy.some((n) => n.kluc !== 'icDph')
+  const upozornuje = [
+    obsah.brzdy.some((b) => b.ibaPriklad) && 'ceny označené „príklad“',
+    nalezy.some((n) => n.kluc === 'icDph') && 'IČ DPH klienta pri prenesení daňovej povinnosti',
+  ].filter((x): x is string => typeof x === 'string')
 
   useEffect(() => {
     const ciel = fokusPo.current
@@ -400,7 +405,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                       ? ''
                       : chybaVPdf
                         ? ' Kontrola pred odoslaním ešte niečo našla – klient v PDF uvidí chýbajúce údaje.'
-                        : ' Kontrola pred odoslaním upozorňuje na IČ DPH klienta pri prenesení daňovej povinnosti.'
+                        : ` Kontrola pred odoslaním upozorňuje na ${upozornuje.join(' a na ')}.`
                   }`}
                   onZrus={() => setPotvrdit(false)}
                   navrat={() => odoslat.current}
