@@ -25,6 +25,7 @@ import {
   type VysledokUlozeniaDefinicie,
   type VysledokUlozeniaDoSpravy,
 } from '@/lib/data/sprava/definicie'
+import { modulySPredajomZCennikaDb } from '@/lib/data/sprava/cennik'
 import { prirazkyModulov } from '@/lib/data/sprava/spolocne'
 import { citanieAdmina, zapisSpravy } from '@/lib/data/sprava/pristup'
 import type { SnimkaCeny } from '@/lib/kalkulacia/konfigurator/typy'
@@ -63,7 +64,7 @@ export async function polozkyPreDefiniciu(kod: string, ids: string[]): Promise<O
       ...(await db().transaction(
         async (tx) => {
           const p = await prirazkyModulov(tx)
-          return polozkyDefinicieDb(tx, ids, p.moduly.get(kod) ?? p.globalna)
+          return polozkyDefinicieDb(tx, ids, p.moduly.get(kod) ?? p.globalna, (await modulySPredajomZCennikaDb(tx)).has(kod))
         },
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
       )),
