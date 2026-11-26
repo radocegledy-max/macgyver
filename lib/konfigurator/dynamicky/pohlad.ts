@@ -165,14 +165,15 @@ export function cenyOdhadu(konfig: Pick<KonfigModulu, 'ceny'>, cenyDefinicie: Za
 
 /**
  * Výsledok enginu pre hypotetický riadok s položkou cenníka `katalog`, prepisom a koeficientom príplatkov (predaj / MJ,
- * nákup / MJ, riadok = množstvo × predaj). Tou istou cestou vzniká generovaný riadok (`poliaCeny`).
+ * nákup / MJ, riadok = množstvo × predaj). Tou istou cestou vzniká generovaný riadok (`poliaCeny`) – aj s predajom
+ * z cenníka pri definícii s `predajZCennika` (04: položka s vlastnou prirážkou 38 % – Kryt zásuvky 1,2112, nie 0,9655).
  */
 export function riadokCeny(
   katalog: Uuid | null,
   prepis: PrepisCeny | null,
   ceny: Readonly<Record<Uuid, SnimkaCeny>>,
   prirazka: Cislo,
-  { koeficient = '1', mnozstvo = '1' }: { koeficient?: Cislo; mnozstvo?: Cislo } = {},
+  { koeficient = '1', mnozstvo = '1', predajZCennika = false }: { koeficient?: Cislo; mnozstvo?: Cislo; predajZCennika?: boolean } = {},
 ): VysledokPolozky {
   const polozka: Polozka = polozkaZRiadku(
     {
@@ -185,7 +186,7 @@ export function riadokCeny(
       predmet: '',
       mj: '',
       mnozstvo,
-      ...poliaCeny(katalog, prepis, { ceny }, d(koeficient)),
+      ...poliaCeny(katalog, prepis, { ceny }, d(koeficient), predajZCennika),
       katalogPolozkaId: katalog,
       vzorka: null,
     },
@@ -194,10 +195,16 @@ export function riadokCeny(
   return vypocitajPolozku(polozka, { prirazkaModulu: prirazka, vymery: null })
 }
 
-/** Predaj / MJ položky cenníka (bez prepisu, bez príplatku) pri prirážke modulu; bez ceny null. */
-export function predajKatalogu(katalog: Uuid | null, ceny: Readonly<Record<Uuid, SnimkaCeny>>, prirazka: Cislo): Cislo | null {
-  return katalog === null ? null : riadokCeny(katalog, null, ceny, prirazka).predajMj
+/**
+ * Predaj / MJ položky cenníka (bez prepisu, bez príplatku) pri prirážke modulu; pri `predajZCennika` predaj položky
+ * s vlastnou prirážkou; bez ceny null.
+ */
+export function predajKatalogu(katalog: Uuid | null, ceny: Readonly<Record<Uuid, SnimkaCeny>>, prirazka: Cislo, predajZCennika = false): Cislo | null {
+  return katalog === null ? null : riadokCeny(katalog, null, ceny, prirazka, { predajZCennika }).predajMj
 }
+
+/** Definícia berie predaj z cenníka (`predajZCennika`, §3.3) – voľba pre `riadokCeny` a `predajKatalogu`. */
+const zCennika = (z: Pick<ZakladPohladu, 'definicia'>) => z.definicia.predajZCennika === true
 
 /** Štítok pôvodu ceny (rozhodnutie 1): text a tón štítku. */
 export type StitokCeny = { text: string; ton: 'accent' | 'neutral' | 'upozornenie' }
@@ -235,7 +242,7 @@ export function cenaHlavicky(z: ZakladPohladu, dl: Dlazdica, vlastna: VlastnaDla
     for (const v of volbyParametra(z.konfig, dl.id, p) as VolbaCeny[]) {
       const katalog = v.katalog ?? (p.pravidlo && v.rozmer ? (pasmoPravidla(p.pravidlo, v.rozmer)?.katalog ?? null) : null)
       const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog)]
-      const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
+      const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
       if (c !== null) cenoveVolby.push(c)
     }
   }
@@ -243,7 +250,7 @@ export function cenaHlavicky(z: ZakladPohladu, dl: Dlazdica, vlastna: VlastnaDla
   if (od !== null) return { text: `od ${eur(od)} / ${mj}`, bezCeny: false }
   const katalog = katalogCeny(dl.cena, hodnotyVyskytu(z.konfig, dl, { parametre: {} }))
   const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, dl.id, katalog, vlastna !== null)]
-  const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
+  const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
   if (c === null) return { text: 'bez ceny', bezCeny: true }
   if (dl.mnozstvo.druh === 'vypinac') return { text: eur(c), bezCeny: false }
   const zMiestnosti = vlastna && typeof vlastna.mnozstvo === 'object' ? ` · z miestností (${NAZOV_VELICINY[vlastna.mnozstvo.velicina]})` : ''
@@ -265,7 +272,7 @@ export function cenyVolieb(z: ZakladPohladu, dl: Dlazdica, p: Extract<Dlazdica['
   for (const v of volbyParametra(z.konfig, dl.id, p) as VolbaCeny[]) {
     const katalog = v.katalog ?? (p.pravidlo && v.rozmer ? (pasmoPravidla(p.pravidlo, v.rozmer)?.katalog ?? null) : null)
     const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog)]
-    const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
+    const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
     if (c !== null) out[v.id] = eur(c)
   }
   return out
@@ -401,11 +408,11 @@ export type CenaPohladu = {
 export function cenaPohladu(z: ZakladPohladu, cena: CenaVyskytu, mj: string): CenaPohladu {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const snimka = cena.katalog === null ? undefined : ceny[cena.katalog]
-  const predajK = predajKatalogu(cena.katalog, ceny, z.prirazka)
+  const predajK = predajKatalogu(cena.katalog, ceny, z.prirazka, zCennika(z))
   const predajMj = cena.prepis?.predajMj ?? predajK
   const nakup = cena.prepis?.nakupMj ?? cisloN(nakupZoSnimky(snimka))
   const priplatky = cena.priplatky.map((p) => `+ ${fcislo(p.percento, 0, 2)}${NB}% ${p.nazov.toLowerCase()}`)
-  const po = priplatky.length > 0 && predajMj !== null ? riadokCeny(cena.katalog, cena.prepis, ceny, z.prirazka, { koeficient: cena.koeficient }).predajMj : null
+  const po = priplatky.length > 0 && predajMj !== null ? riadokCeny(cena.katalog, cena.prepis, ceny, z.prirazka, { koeficient: cena.koeficient, predajZCennika: zCennika(z) }).predajMj : null
   return {
     kluc: cena.kluc,
     zdroj: cena.zdroj,
@@ -451,7 +458,7 @@ export function sucastiPohladu(z: ZakladPohladu, sucasti: readonly SucastVyskytu
     .filter((s) => d(s.mnozstvo).gt(0) || s.upravitelna)
     .map((s) => {
       const prepis = z.konfig.prepisyCien[s.klucCeny] ?? null
-      const r = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { mnozstvo: s.mnozstvo })
+      const r = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { mnozstvo: s.mnozstvo, predajZCennika: zCennika(z) })
       const poleCeny = s.zdrojCeny === 'chyba' || s.zdrojCeny === 'doplnene'
       return {
         id: s.id,
@@ -980,7 +987,7 @@ export function cenyVariantov(z: ZakladPohladu, dl: Dlazdica, s: Sucast, p: Para
   for (const v of volbyParametra(z.konfig, dl.id, p)) {
     const katalog = s.cena.druh === 'podlaParametra' && s.cena.parameter === p.id ? (s.cena.volby[v.id] ?? null) : null
     const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog)]
-    const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka)
+    const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
     if (c !== null) out[v.id] = eur(c)
   }
   return out
@@ -1100,14 +1107,14 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
     // vec v mriežke ukáže riadky aj pri 0 kusoch (prázdny stĺpec); dopočítaný riadok s deliteľom vetu „Zatiaľ žiadne …“
     if (riadkyVeci && d(s.mnozstvo).isZero() && !mriezka && !s.zDlazdic?.delitel) continue
     const prepis = z.konfig.prepisyCien[s.klucCeny] ?? null
-    const r = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { mnozstvo: s.mnozstvo })
+    const r = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { mnozstvo: s.mnozstvo, predajZCennika: zCennika(z) })
     if (!def.zapnuta && !s.zapnuta) {
       const skupina = def.cip === undefined ? undefined : esteSaHodi.find((e) => e.nazov === def.cip && e.sucasti.length > 0 && dl.sucasti.find((x) => x.id === e.id)?.cip === def.cip)
       if (skupina) {
         skupina.sucasti.push(s.id)
         continue
       }
-      const c = riadokCeny(s.katalog, prepis, ceny, z.prirazka)
+      const c = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { predajZCennika: zCennika(z) })
       esteSaHodi.push({ id: s.id, nazov: def.cip ?? s.nazov, cena: c.predajMj === null ? null : eur(c.predajMj), sucasti: [s.id] })
       continue
     }

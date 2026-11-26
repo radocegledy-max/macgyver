@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, type Ref } from 'react'
+import { useId, useRef, type KeyboardEvent, type Ref } from 'react'
 import { CisloNazivo } from '@/components/ui/CisloNazivo'
 import { cx } from '@/components/ui/cx'
 import type { KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
@@ -36,6 +36,17 @@ export type PoleCislaProps = {
   rz?: string
   inputMode?: 'decimal' | 'numeric' | 'text'
   ref?: Ref<HTMLInputElement>
+  /** číslo je upravené v zákazke („4 m na kus“, deliteľ) – akcentová plocha a rámik */
+  upravene?: boolean
+  /**
+   * vzhľad: `pole` = rámik 44 px (predvolene), `bunka` = bez rámika, iba číslo (počítadlo mriežky – rámik a plochu
+   * dáva obal bunky)
+   */
+  vzhlad?: 'pole' | 'bunka'
+  /** kláves v poli pred vlastnou obsluhou (mriežka: Enter = ďalší riadok toho istého stĺpca) */
+  onKlaves?: (e: KeyboardEvent<HTMLInputElement>) => void
+  /** triedy čísla navyše (bunka mriežky: tlmená 0, akcentové kusy) */
+  triedaCisla?: string
 }
 
 /**
@@ -45,7 +56,28 @@ export type PoleCislaProps = {
  * zmenu). Focus označí celé číslo, klik do rámika dá focus poľu (obal je `label`). S `upozornenie` (cena chýba) má
  * plochu upozornenia.
  */
-export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka = 'w-[84px]', stred = false, upozornenie = false, placeholder, kluc, id, disabled, className, rz, inputMode = 'decimal', ref }: PoleCislaProps) {
+export function PoleCisla({
+  hodnota,
+  onPotvrd,
+  onSipka,
+  jednotka,
+  nazov,
+  sirka = 'w-[84px]',
+  stred = false,
+  upozornenie = false,
+  placeholder,
+  kluc,
+  id,
+  disabled,
+  className,
+  rz,
+  inputMode = 'decimal',
+  ref,
+  upravene = false,
+  vzhlad = 'pole',
+  onKlaves,
+  triedaCisla,
+}: PoleCislaProps) {
   const dyn = useDynamickyAkJe()
   const znacka = `pole:${useId()}`
   // voľby modulu a hĺbka histórie pri vstupe do poľa (Esc ich vráti)
@@ -54,8 +86,10 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
     <label
       data-rz={rz}
       className={cx(
-        'inline-flex h-11 min-w-0 max-w-full shrink-0 cursor-text items-center gap-1.5 rounded-xl px-2.5 transition-shadow duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
-        upozornenie ? 'bg-warn-soft shadow-[inset_0_0_0_1px_var(--color-warn)]' : 'bg-card ramik-pola',
+        vzhlad === 'bunka'
+          ? 'inline-flex h-11 min-w-0 shrink-0 cursor-text items-center justify-center'
+          : 'inline-flex h-11 min-w-0 max-w-full shrink-0 cursor-text items-center gap-1.5 rounded-xl px-2.5 transition-shadow duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
+        vzhlad === 'bunka' ? '' : upozornenie ? 'bg-warn-soft shadow-[inset_0_0_0_1px_var(--color-warn)]' : upravene ? 'bg-accent-soft shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'bg-card ramik-pola',
         disabled && 'cursor-default opacity-60',
         className,
       )}
@@ -75,6 +109,7 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
         }}
         onZivo={onPotvrd}
         onSipka={onSipka}
+        onKeyDown={onKlaves}
         onVrat={() => {
           const pred = predPisanim.current
           if (dyn && pred && pred.konfig !== dyn.konfig) dyn.vratPisanie(pred.hlbka, pred.konfig)
@@ -84,7 +119,14 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
         data-k={kluc}
         disabled={disabled}
         inputMode={inputMode}
-        className={cx('min-w-0 bg-transparent text-[16px] font-bold text-ink num focus:outline-none md:text-[15px]', stred ? 'text-center' : 'text-right', sirka)}
+        className={cx(
+          vzhlad === 'bunka'
+            ? 'h-9 min-w-0 rounded-lg bg-transparent text-[16px] num focus:bg-card focus:shadow-[0_0_0_2px_var(--color-accent)] focus:outline-none'
+            : cx('min-w-0 bg-transparent text-[16px] font-bold num focus:outline-none md:text-[15px]', upravene ? 'text-accent-ink' : 'text-ink'),
+          stred ? 'text-center' : 'text-right',
+          sirka,
+          triedaCisla,
+        )}
       />
       {jednotka && <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-ink-2">{jednotka}</span>}
     </label>

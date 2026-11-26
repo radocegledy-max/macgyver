@@ -18,6 +18,7 @@ import { definicia03, konfig03, vec as vec03 } from '@/lib/testy/zdravotechnika'
 import { nastavCisloSucasti, nastavKusyVMiestnosti, odoberRiadok, pridajVyskyt, rychlyStart, vyplnZvycajne, zvolParameter, type KontextAkcie } from './akcie'
 import {
   cenaKusuStlpca,
+  doPolaCeny,
   idPodlaKluca,
   malym,
   mriezka,
@@ -298,6 +299,19 @@ describe('riadky editora: pole „na kus“, veta deliteľa, súhrn káblov (§5
     const nula = poKliku(konfig04({ rozvadzac: [vypinac04('r')] })).gen.vyskyty.r!.sucasti.find((s) => s.id === 'b16')!
     expect(vetaDelitela(nula)).toMatchObject({ pocet: null, nula: 'Zatiaľ žiadne zásuvky – dopočítajú sa, keď ich pridáte.' })
     expect(vetaDelitela({ mnozstvo: '1', mj: 'ks' })).toBeNull()
+  })
+
+  it('cena v riadku editora a na čipe je predaj z cenníka (vlastná prirážka 38 %), nie nákup × prirážka modulu', () => {
+    const k = kompletna()
+    const zv = k.konfig.dlazdice.zasuvky!.vyskyty[0]!
+    const r = skupinaPohladu(z(k.konfig), dl('zasuvky'), zv, k.gen.vyskyty[zv.id]!).riadky
+    const kryt = r.find((x) => x.id === 'kryt')!
+    // riadok `own` s prirážkou na 10 miest – v poli 4 desatinné miesta ako v cenníku
+    expect([doPolaCeny(kryt.cena.predajMj), doPolaCeny(kryt.cena.predajKatalogu), t(kryt.suma)]).toEqual(['1,2112', '1,2112', '30,28 €'])
+    expect(doPolaCeny(r.find((x) => x.id === 'pristroj')?.cena.predajMj ?? null)).toBe('1,9981')
+    expect(r.find((x) => x.id === 'krabica')?.cena.predajMj).toBe('0.33')
+    // 01 – 03 (bez predajZCennika): nákup × (1 + prirážka modulu)
+    expect(skupinaPohladu(z(k.konfig, { definicia: { ...DEF, predajZCennika: false } }), dl('zasuvky'), zv, k.gen.vyskyty[zv.id]!).riadky.find((x) => x.id === 'kryt')?.cena.predajMj).toBe('0.96547')
   })
 
   it('editor: riadky veci v mriežke aj pri 0 kusoch; riadok s deliteľom pri nule ostane s vetou', () => {

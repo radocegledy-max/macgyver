@@ -359,6 +359,112 @@ const IKONY_KONFIGURATORA = {
       <path d="m3 7.5 9 4.5 9-4.5M12 12v9" />
     </>,
   ),
+  // --- veci konfigurátora 04 Elektroinštalácia (schválená ukážka `ukazka-04-elektroinstalacia.html`, `IK`) ---
+  zasuvka: ik(
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="10" cy="12" r=".6" />
+      <circle cx="14" cy="12" r=".6" />
+    </>,
+  ),
+  vypinac: ik(
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <rect x="9" y="7.5" width="6" height="9" rx="1.5" />
+      <path d="M9 12h6" />
+    </>,
+  ),
+  svetlo: ik(
+    <>
+      <path d="M12 3v4" />
+      <path d="M5.5 14.5a6.5 6.5 0 0 1 13 0z" />
+      <path d="M9.8 17.5a2.2 2.2 0 0 0 4.4 0" />
+    </>,
+  ),
+  internet: ik(
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <path d="M8 10h8v6H8z" />
+      <path d="M10.5 10V8.5h3V10" />
+      <path d="M10 13.2v1.4M12 13.2v1.4M14 13.2v1.4" />
+    </>,
+  ),
+  /** indukčná varná doska */
+  doska: ik(
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="2" />
+      <circle cx="8.5" cy="10.5" r="2.6" />
+      <circle cx="15.5" cy="10.5" r="2.6" />
+      <path d="M7 16.5h3M14 16.5h3" />
+    </>,
+  ),
+  ventilator: ik(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="1.5" />
+      <path d="M12 10.5c-1.4-2.2-1.2-4.6.3-5s2.7 1.9.6 5" />
+      <path d="M13.4 12.6c2.6.1 4.6 1.4 4.2 2.9s-3 1.5-4.5-1.7" />
+      <path d="M10.6 12.7c-1.1 2.3-3.2 3.6-4.3 2.6s-.1-3.2 3.5-3.4" />
+    </>,
+  ),
+  ledpas: ik(
+    <>
+      <rect x="3" y="9.5" width="18" height="5" rx="1.5" />
+      <circle cx="7" cy="12" r=".6" />
+      <circle cx="12" cy="12" r=".6" />
+      <circle cx="17" cy="12" r=".6" />
+      <path d="M7 6.5 6 5M12 6V4M17 6.5 18 5M7 17.5 6 19M12 18v2M17 17.5l1 1.5" />
+    </>,
+  ),
+  tv: ik(
+    <>
+      <rect x="3" y="4" width="18" height="12.5" rx="2" />
+      <path d="M8.5 20.5h7M12 16.5v4" />
+    </>,
+  ),
+  rozvadzac: ik(
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M4 8h16M4 16h16" />
+      <path d="M7.5 10v4M10.5 10v4M13.5 10v4M16.5 10v4" />
+    </>,
+  ),
+  /** trojfázový prívod (blesk) */
+  privod: ik(<path d="M13 2.5 5.5 13H11l-1 8.5L18.5 11H13z" />),
+  /** skrinka pre dátové rozvody */
+  skrinka: ik(
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M7 9.5h3v3H7zM14 9.5h3v3h-3z" />
+      <path d="M7 16h10" />
+    </>,
+  ),
+  /** pospojovanie kúpeľne (uzemnenie) */
+  pospojovanie: ik(<path d="M12 3v9M5 12h14M7.5 15.5h9M10 19h4" />),
+  /** pokládka kabeláže */
+  kabel: ik(
+    <>
+      <path d="M4 20v-4a4 4 0 0 1 4-4h8a4 4 0 0 0 4-4V4" />
+      <path d="M2.5 20h3M18.5 4h3" />
+    </>,
+  ),
+  prieraz: ik(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M3 9h4M17 9h4M3 15h4M17 15h4M10 3v2.5M14 18.5V21" />
+      <circle cx="12" cy="12" r="4" />
+    </>,
+  ),
+  /** likvidácia stavebnej sute */
+  sut: ik(
+    <>
+      <path d="M4 7h16" />
+      <path d="M9.5 7V4.5h5V7" />
+      <path d="m6 7 1 13h10l1-13" />
+      <path d="M10 11v5M14 11v5" />
+    </>,
+  ),
   /** kľúč – vlastná práca zo zákazky (predvolená ikona dlaždice) */
   nastroj: ik(<path d="M14.5 6.5a4 4 0 0 0-5.4 5.1l-5.6 5.6a1.8 1.8 0 0 0 2.5 2.5l5.6-5.6a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />),
 } satisfies Record<string, Definicia>

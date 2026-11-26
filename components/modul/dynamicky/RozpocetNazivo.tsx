@@ -3,8 +3,9 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
+import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
 import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
-import { metaRozpoctu, textBezCeny, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { malym, metaRozpoctu, textBezCeny, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useVysledok } from '@/lib/store/react'
 import { Icon } from '@/components/ui/Icon'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -34,7 +35,8 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
   const platitelDph = useVysledok((v) => v.platitelDph)
-  const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm), [definicia, gen, modul.polozky, vm])
+  // zlučovanie riadkov (04): po sekciách modulu s „odkiaľ“; 01 – 03 po krokoch ako doteraz
+  const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm, { sekcie: modul.sekcie, konfig }), [definicia, gen, modul.polozky, modul.sekcie, konfig, vm])
   const meta = metaRozpoctu(vm, sadzba)
   const sumaRef = useZvyraznenie<HTMLSpanElement>('modul', vm.predaj.zaokruhlene)
   // riadky, ktoré pribudnú po prvom vykreslení zoznamu, sa zvýraznia aj pri pripojení (efekt riadku sa číta skôr)
@@ -47,9 +49,23 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
 
   const odober = (r: RiadokRozpoctu) => {
     if (r.konfigKluc === null) return
-    const o = odoberRiadok(konfig, r.konfigKluc)
+    // zlúčený riadok (04): ✕ vypne všetky jeho časti jednou zmenou – oznam povie, pri čom („– zásuvky, vypínače a internet“)
+    const o = odoberRiadok(konfig, r.konfigKluc, r.zlozenie)
+    if (o.casti) {
+      zmen(o.konfig, { oznam: oznamOdobratia(r.predmet, o.casti.map((c) => c.dlazdica)) })
+      return
+    }
     const nazov = o.sucast ? (gen.vyskyty[r.konfigKluc.slice(0, r.konfigKluc.lastIndexOf(':'))]?.sucasti.find((s) => s.id === o.sucast)?.nazov ?? r.predmet) : r.predmet
     zmen(o.konfig, { oznam: `Odobraté: ${nazov}` })
+  }
+  /** „Odobraté: krabičky univerzálne – zásuvky, vypínače a internet“ (názvy vecí malým, bez opakovania). */
+  const oznamOdobratia = (predmet: string, dlazdice: string[]) => {
+    const nazvy = [...new Set(dlazdice)].flatMap((id) => {
+      const dl = najdiDlazdicu(definicia, id)
+      return dl ? [malym(dl.nazov)] : []
+    })
+    const kde = nazvy.length <= 1 ? (nazvy[0] ?? '') : `${nazvy.slice(0, -1).join(', ')} a ${nazvy.at(-1)}`
+    return kde ? `Odobraté: ${predmet} – ${kde}` : `Odobraté: ${predmet}`
   }
 
   return (
@@ -164,7 +180,8 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
 
 function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu; novy: () => boolean; upravy: boolean; vzdyX: boolean; onOdober: () => void }) {
   const ref = useZvyraznenie<HTMLLIElement>(`roz:${r.id}`, `${r.mnozstvo}|${r.suma}`, { priPripojeni: novy })
-  const odob = r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu'
+  const viacVeci = new Set(r.zlozenie?.map((c) => c.vyskyt) ?? []).size > 1
+  const odob = viacVeci ? 'Odobrať pri všetkých veciach' : r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu'
   return (
     <li ref={ref} className={RIADOK_ROZPOCTU} data-rz="riadok-rozpoctu" data-kluc={r.konfigKluc ?? undefined}>
       <span className="min-w-0 pt-1.5 text-[13px] leading-snug">
@@ -179,9 +196,14 @@ function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu;
       ) : (
         <span className="row-span-2" />
       )}
-      <span className="col-start-1 mt-0.5 flex flex-wrap items-center gap-1 pb-1 text-xs text-ink-2 num">
+      <span className={cx('col-start-1 mt-0.5 flex flex-wrap items-center gap-1 text-xs text-ink-2 num', !r.odkial && 'pb-1')}>
         {r.mnozstvo} × {r.cena ?? <span className="inline-flex min-h-6 items-center rounded-lg bg-warn-soft px-2 text-xs font-extrabold text-warn-ink">bez ceny</span>}
       </span>
+      {r.odkial && (
+        <span className="col-start-1 mt-px pb-1 text-[11.5px] leading-snug text-ink-2 num" data-rz="odkial">
+          {r.odkial}
+        </span>
+      )}
     </li>
   )
 }
