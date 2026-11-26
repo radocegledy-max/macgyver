@@ -145,7 +145,7 @@ describe('hlavička a riadky skupiny', () => {
     expect(sk.rezerva?.id).toBe('rezerva')
     const lep = sk.riadky[0]!
     expect(lep.variant?.parameter.id).toBe('lepidlo')
-    expect(Object.fromEntries(Object.entries(lep.variant?.ceny ?? {}).map(([k, v]) => [k, s(v)]))).toEqual({ stan: '6,90 €', flex: '13,90 €' })
+    expect(Object.fromEntries(Object.entries(lep.variant?.ceny ?? {}).map(([k, v]) => [k, s(v)]))).toEqual({ stan: '6,93 €', flex: '13,86 €' })
     expect(lep.variant?.odporucane).toEqual([{ volba: 'flex', text: 'odporúčané pre veľký formát' }])
     expect(lep.ako).toMatchObject({ kluc: 'flex', variant: 'flex', spotreba: '5.5', predvolene: { spotreba: '5.5', balenie: '25' }, jednotka: 'kg', jednotkaSpotreby: 'kg na m²', jednotkaBalenia: 'kg vo vreci', upravene: false })
     expect(text(lep.vypocet ?? [])).toBe('20,24 m² × 5,5 kg = 111,32 kg + 10 % rezerva → **5 vriec** po 25 kg')
@@ -170,7 +170,7 @@ describe('hlavička a riadky skupiny', () => {
       ['lepidlo', false, false],
       ['pur', true, true],
     ])
-    expect(sk.esteSaHodi.map((e) => [e.id, e.nazov, e.cena === null ? null : s(e.cena)])).toEqual([['rohovnik', 'Rohovník', '1,20 €']])
+    expect(sk.esteSaHodi.map((e) => [e.id, e.nazov, e.cena === null ? null : s(e.cena)])).toEqual([['rohovnik', 'Rohovník', '1,21 €']])
     // tvárnice: balenie 1 ks – pole balenia sa neukáže
     expect(sk.riadky[0]?.ako).toMatchObject({ jednotkaBalenia: null, jednotkaSpotreby: 'ks na m²' })
     expect(sk.riadky[1]?.ako?.jednotkaSpotreby).toBe('kg na m² a cm')

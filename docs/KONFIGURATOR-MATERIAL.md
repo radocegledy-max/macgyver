@@ -625,7 +625,7 @@ Volá sa v `naplnDefinicie` za 01, v tej istej transakcii, audit `sprava.naplnen
 4. Nové položky `nova('…')` (§8.3) sa založia v sekcii „Materiál stavebný“ s MJ balenia.
 5. **Ceny „príklad“:** položka dostane cenu, **iba ak nemá žiadny záznam v `katalog_cena`** (existujúce ceny firmy
    sa nikdy neprepisujú – YTONG 50 a 100 ostanú). Cena z tabuľky je predaj za balenie, uloží sa nákup =
-   predaj ÷ (1 + predvolená prirážka `stavba-material` z `nastavenie_modulu`, inak z Nastavení), na 4 desatinné miesta, zdroj
+   predaj ÷ (1 + predvolená prirážka `stavba-material` z `nastavenie_modulu`, inak z Nastavení), na desaťcenty, zdroj
    `rucne`, popis `POPIS_PRIKLADU_CENY` (štítok „príklad“ ako pri 01). `nakupPrikladu` dnes delí napevno 1,2 –
    dostane parameter prirážky (01 ostane na 0,2).
 6. Merné jednotky balení, ktoré číselník nemá (porovnanie bez veľkosti): **vrece, kanister, vedro, plechovka,
@@ -868,9 +868,10 @@ to tvrdí); výkon generovania na slabom zariadení; čísla zlatej sady nad VZO
 6. **`cenaPriklad`:** jedno varovanie za modul („3 položky majú cenu „príklad“ – overte ich.“, skok na prvý taký riadok),
    iba generované riadky v súčte bez prepisu. Dotkne sa aj 01: konfigurátor s príkladmi má štítok „1 upozornenie“
    namiesto „Hotové“ a riadok v Kontrole pred odoslaním (v jeho prospech, §8.5).
-7. **Ceny „príklad“ 02:** nákup = predaj ÷ (1 + prirážka 02) **na 4 desatinné miesta** (`nakupPrikladu(predaj,
-   prirážka, 4)`; 01 ostáva na centy, ako je v prevádzke) – predaj v zákazke vyjde ako v ukážke (13,90 €). Fáza A ich
-   mala na centy (13,904 €); koordinátor to po prechode obrazovky zmenil. Zlatá sada nad vzorom: 1 245,70 € predaj.
+7. **Ceny „príklad“ 02:** nákup = predaj z ukážky ÷ (1 + prirážka 02) **na desaťcenty** (`nakupPrikladu(predaj,
+   prirážka, 1)`; 01 ostáva na centy, ako je v prevádzke) – nákup v cenníku je okrúhly (12,60 €) a predaj v zákazke
+   vyjde na centy (13,86 €; ukážka mala 13,90 €). Fáza A ich mala na centy (predaj 13,904 €), skúška so 4 miestami
+   dala pri niektorých cenách 16,0001 €; koordinátor to po prechode obrazovky zmenil. Tvrdenie §8.4 „presne“ neplatí.
 8. **Seed 02:** bez aktívnej definície 01 sa 02 nezaloží. Okrem skupín, ktorých práca v 01 nie je, sa vynechá aj skupina,
    ktorej odkaz (voľba, parameter, súčasť práce) neprejde overením so zdrojom 01. Výsledok je v
    `VysledokDefinicii.material` (definícia, nové položky, ceny príklad, chýbajúce položky, vynechané skupiny).
