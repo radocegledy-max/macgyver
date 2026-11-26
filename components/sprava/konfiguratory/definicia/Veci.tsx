@@ -61,11 +61,8 @@ export function KamIdePrvyKus({
           return (
             <li key={i} className={RIADOK_PANELA} data-rz="miesto-kusu">
               <div className="flex flex-wrap items-end gap-2">
-                <span className="pb-3 text-sm font-bold text-ink-2 num" aria-hidden="true">
-                  {i === 0 ? 'Najprv' : 'Potom'}
-                </span>
                 <VyberPola
-                  popis={`${i + 1}. miesto`}
+                  popis={i === 0 ? '1. Najprv' : `${i + 1}. Potom`}
                   value={druh}
                   onChange={(e) => zmen(i, miestoDruhu(e.currentTarget.value as DruhMiesta, k, znacky))}
                   className="min-w-0 flex-1 basis-44"

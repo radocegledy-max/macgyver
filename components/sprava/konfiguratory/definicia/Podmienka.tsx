@@ -271,10 +271,11 @@ function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: Prvo
 
 /**
  * Podmienka nad celými voľbami modulu (detaily kroku, odporúčania): „keď je vybraná ktorákoľvek z …“ a „nie je
- * vybraná …“. Zložitejší tvar sa ukáže vetou s „Nahradiť jednoduchou podmienkou“.
+ * vybraná …“. Zložitejší tvar sa ukáže vetou s „Nahradiť jednoduchou podmienkou“. So `sVsetkymi` (odporúčanie z iného
+ * konfigurátora) aj „keď sú vybrané všetky z …“ – prepínač „Stačí jedna / Všetky“.
  */
-export function PodmienkaStavuEditor({ hodnota, onZmen, def, predvolene }: { hodnota: PodmienkaStavu; onZmen: (p: PodmienkaStavu) => void; def: DefiniciaKonfiguratora; predvolene: PrvokStavu }) {
-  const s = jednoduchyStav(hodnota)
+export function PodmienkaStavuEditor({ hodnota, onZmen, def, predvolene, sVsetkymi = false }: { hodnota: PodmienkaStavu; onZmen: (p: PodmienkaStavu) => void; def: DefiniciaKonfiguratora; predvolene: PrvokStavu; sVsetkymi?: boolean }) {
+  const s = jednoduchyStav(hodnota, { vsetky: sVsetkymi })
   if (!s) {
     return (
       <div className="rounded-xl bg-card-2 p-3" data-rz="podmienka-stavu">
@@ -291,7 +292,19 @@ export function PodmienkaStavuEditor({ hodnota, onZmen, def, predvolene }: { hod
   }
   return (
     <div className="grid gap-3 rounded-xl bg-card-2 p-3" data-rz="podmienka-stavu">
-      <VyberPrvkov popis="Keď je vybraná ktorákoľvek z" prvky={s.je} onZmen={(je) => zmen({ je })} def={def} />
+      {sVsetkymi && (
+        <Segmented
+          label="Koľko z vybraných musí byť v zákazke"
+          value={s.vsetky ? 'vsetky' : 'jedna'}
+          onChange={(x) => zmen({ vsetky: x === 'vsetky' })}
+          options={[
+            { value: 'jedna', label: 'Stačí jedna' },
+            { value: 'vsetky', label: 'Všetky' },
+          ]}
+          className="max-w-xs"
+        />
+      )}
+      <VyberPrvkov popis={s.vsetky ? 'Keď sú vybrané všetky z' : 'Keď je vybraná ktorákoľvek z'} prvky={s.je} onZmen={(je) => zmen({ je })} def={def} />
       <VyberPrvkov popis="a nie je vybraná" prvky={s.nieJe} onZmen={(nieJe) => zmen({ nieJe })} def={def} />
     </div>
   )

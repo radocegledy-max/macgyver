@@ -28,6 +28,7 @@ import {
   zmenKdeStartu,
 } from './formular'
 import { cenaDlazdice, nahladStartu, nahladVyskytuStartu } from './nahlad'
+import { jednoduchyStav, zJednoduchehoStavu } from './podmienky'
 import { nahladNazvu, nazovPolozkySucasti } from './sablona'
 import { MIESTA_KUSU, NAVRHY_MNOZSTVA, PRAVIDLA_SUCASTI, textInde, textKamIdePrvyKus, textMiestaKusu, textPravidla, textSucastiVeci, textZdroja, ZDROJE_MNOZSTVA } from './texty'
 import {
@@ -319,6 +320,21 @@ describe('chyby – pravidlá vecí ľudskou vetou (§2.4)', () => {
     expect(zdrojeOverenia({ zdroje: [ZDROJ_01], ine: [ZDROJ_01, z03] }).map((x) => x.kod)).toEqual(['stavba-praca', 'zdravotechnika'])
     expect(zdrojeOverenia({ zdroje: [ZDROJ_01] }).map((x) => x.kod)).toEqual(['stavba-praca'])
     expect(zdrojeOverenia({ zdroje: [ZDROJ_01], ine: [z03] }).map((x) => x.kod)).toEqual(['zdravotechnika', 'stavba-praca'])
+  })
+})
+
+describe('podmienky – „všetky z“ pri odporúčaní z iného konfigurátora', () => {
+  it('stierkovanie a maľba: bez voľby zložitá (ako doteraz), s voľbou „všetky z“; späť ten istý tvar', () => {
+    const p = { vsetky: [{ dlazdica: 'stierkovanie' }, { dlazdica: 'malba' }] }
+    expect(jednoduchyStav(p)).toBeNull()
+    const s = jednoduchyStav(p, { vsetky: true })
+    expect(s).toEqual({ je: [{ druh: 'dlazdica', id: 'stierkovanie' }, { druh: 'dlazdica', id: 'malba' }], nieJe: [], vsetky: true })
+    expect(zJednoduchehoStavu(s!)).toEqual(p)
+    expect(zJednoduchehoStavu({ ...s!, vsetky: false })).toEqual({ niektora: [{ dlazdica: 'stierkovanie' }, { dlazdica: 'malba' }] })
+    expect(zJednoduchehoStavu({ je: [{ druh: 'krok', id: 'k' }], nieJe: [{ druh: 'dlazdica', id: 'a' }], vsetky: true })).toEqual({ vsetky: [{ krok: 'k' }, { nie: { dlazdica: 'a' } }] })
+    expect(zJednoduchehoStavu({ je: [{ druh: 'krok', id: 'k' }, { druh: 'krok', id: 'l' }], nieJe: [{ druh: 'dlazdica', id: 'a' }], vsetky: true })).toEqual({ vsetky: [{ krok: 'k' }, { krok: 'l' }, { nie: { dlazdica: 'a' } }] })
+    // „ktorákoľvek z“ spolu s ďalším kladným členom ani s voľbou nie
+    expect(jednoduchyStav({ vsetky: [{ niektora: [{ dlazdica: 'a' }, { dlazdica: 'b' }] }, { dlazdica: 'c' }] }, { vsetky: true })).toBeNull()
   })
 })
 

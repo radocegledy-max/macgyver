@@ -213,6 +213,7 @@ function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: Defin
                 hodnota={o.zKonfiguratora.podmienka}
                 onZmen={(podmienka) => o.zKonfiguratora && onZmen({ ...o, zKonfiguratora: { ...o.zKonfiguratora, podmienka } })}
                 def={ina.definicia}
+                sVsetkymi
                 predvolene={vsetkyDlazdice(ina.definicia)[0] ? { druh: 'dlazdica', id: vsetkyDlazdice(ina.definicia)[0]!.dlazdica.id } : { druh: 'krok', id: ina.definicia.kroky[0]?.id ?? '' }}
               />
             ) : (

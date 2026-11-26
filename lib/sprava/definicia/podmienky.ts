@@ -60,16 +60,21 @@ export function zCnf(c: Cnf): PodmienkaVyskytu | null {
 
 /** Dlaždica alebo celý krok („čokoľvek v kroku“). */
 export type PrvokStavu = { druh: 'dlazdica'; id: Id } | { druh: 'krok'; id: Id }
-export type JednoduchyStav = { je: PrvokStavu[]; nieJe: PrvokStavu[] }
+/** `vsetky` = „keď sú vybrané všetky z“ (inak „ktorákoľvek z“) – iba editor, ktorý to dovolí (odporúčanie z iného konfigurátora). */
+export type JednoduchyStav = { je: PrvokStavu[]; nieJe: PrvokStavu[]; vsetky?: boolean }
 
 const prvok = (p: PodmienkaStavu): PrvokStavu | null => ('dlazdica' in p ? { druh: 'dlazdica', id: p.dlazdica } : 'krok' in p ? { druh: 'krok', id: p.krok } : null)
 const zPrvku = (p: PrvokStavu): PodmienkaStavu => (p.druh === 'dlazdica' ? { dlazdica: p.id } : { krok: p.id })
 
-/** Podmienka stavu v jednoduchom tvare, inak null (zložitú editor ukáže vetou). */
-export function jednoduchyStav(p: PodmienkaStavu): JednoduchyStav | null {
+/**
+ * Podmienka stavu v jednoduchom tvare, inak null (zložitú editor ukáže vetou). S `vsetky` aj „všetky z“ – dva a viac
+ * kladných prvkov naraz (stierkovanie a maľba); bez nej ako doteraz iba „ktorákoľvek z“.
+ */
+export function jednoduchyStav(p: PodmienkaStavu, moznosti: { vsetky?: boolean } = {}): JednoduchyStav | null {
   const casti = 'vsetky' in p ? p.vsetky : [p]
   const out: JednoduchyStav = { je: [], nieJe: [] }
   let kladne = 0
+  let sNiektorou = false
   for (const c of casti) {
     const x = prvok(c)
     if (x) {
@@ -80,6 +85,7 @@ export function jednoduchyStav(p: PodmienkaStavu): JednoduchyStav | null {
       if (prvky.some((y) => y === null)) return null
       out.je.push(...(prvky as PrvokStavu[]))
       kladne++
+      sNiektorou = true
     } else if ('nie' in c) {
       const y = prvok(c.nie)
       if (!y) return null
@@ -88,16 +94,19 @@ export function jednoduchyStav(p: PodmienkaStavu): JednoduchyStav | null {
       return null
     }
   }
-  // dva kladné členy by znamenali „a zároveň“ – to jednoduchý tvar („ktorákoľvek z“) nevie
-  return kladne <= 1 ? out : null
+  // dva kladné členy znamenajú „a zároveň“ – „ktorákoľvek z“ to nevie, „všetky z“ áno (iba samé prvky)
+  if (kladne <= 1) return out
+  return moznosti.vsetky && !sNiektorou ? { ...out, vsetky: true } : null
 }
 
 /** Jednoduchý tvar → podmienka stavu; bez „je vybraná“ null (podmienka chýba). */
 export function zJednoduchehoStavu(s: JednoduchyStav): PodmienkaStavu | null {
   if (s.je.length === 0) return null
+  const nie = s.nieJe.map((x): PodmienkaStavu => ({ nie: zPrvku(x) }))
+  if (s.vsetky && s.je.length > 1) return { vsetky: [...s.je.map(zPrvku), ...nie] }
   const kladna: PodmienkaStavu = s.je.length === 1 ? zPrvku(s.je[0] as PrvokStavu) : { niektora: s.je.map(zPrvku) }
-  if (s.nieJe.length === 0) return kladna
-  return { vsetky: [kladna, ...s.nieJe.map((x): PodmienkaStavu => ({ nie: zPrvku(x) }))] }
+  if (nie.length === 0) return kladna
+  return { vsetky: [kladna, ...nie] }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

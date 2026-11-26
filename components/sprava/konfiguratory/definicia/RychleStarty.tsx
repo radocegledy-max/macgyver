@@ -205,7 +205,7 @@ export function TeloVyskytuStartu({
             popis="Kde"
             value={kde}
             onChange={(e) => onZmen(zmenKdeStartu(v, e.currentTarget.value as KdeStartu, navrhy))}
-            napoveda={kde === 'predvolene' ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty))}.` : kde === 'navrh' ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.' : 'V každej vybranej miestnosti zákazky rovnaký počet kusov.'}
+            napoveda={kde === 'predvolene' ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty), data.sablonaMiestnosti)}.` : kde === 'navrh' ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.' : 'V každej vybranej miestnosti zákazky rovnaký počet kusov.'}
           >
             <option value="predvolene">Ako pri dlaždici (kam ide prvý kus)</option>
             {(dl.navrhMnozstva || kde === 'navrh') && <option value="navrh">Podľa návrhu – {dl.navrhMnozstva?.text ?? 'dlaždica návrh nemá'}</option>}
@@ -293,7 +293,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   return (
     <PanelEditora
       nadpis={novy ? 'Nový rýchly štart' : povodny.nazov}
-      podnadpis={kVsetkym ? 'Rýchly štart pridá v zákazke materiál k prácam, ktoré v nej sú.' : 'Rýchly štart nahradí výber dlaždíc v zákazke týmito výskytmi.'}
+      podnadpis={kVsetkym ? 'Rýchly štart pridá v zákazke materiál k prácam, ktoré v nej sú.' : 'Rýchly štart pridá v zákazke tieto výskyty – ponúka sa, kým v konfigurátore nič nie je.'}
       tlacidlo={novy ? 'Pridať rýchly štart' : 'Uložiť rýchly štart'}
       zmenene={zmenene}
       chyby={chyby}

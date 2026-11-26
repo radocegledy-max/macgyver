@@ -7,11 +7,11 @@ import { Pole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pol
 import { RiadokStavu } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { cx } from '@/components/ui/cx'
-import { pasmoPravidla } from '@/lib/kalkulacia/konfigurator'
+import { hodnotyVyskytu, pasmoPravidla, platiPodmienkaVyskytu, predvolenaHodnota } from '@/lib/kalkulacia/konfigurator'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { mjL, plural } from '@/lib/kalkulacia/format'
-import type { Dlazdica, Parameter, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Dlazdica, HodnotaParametra, Parameter, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
 import { jednotkaZakladu, textParametra, TYPY_PARAMETROV, TYPY_PARAMETROV_SKUPINY } from '@/lib/sprava/definicia/texty'
 import { bezPoli, nahradParameter, novaVolba, novyParameter, posunVZozname, pridajVolbu, volbaRezervy, zmenTypParametra, type TypParametra } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
@@ -498,9 +498,17 @@ function RezervaEditor({ p, zmen }: { p: ParameterRezervy; zmen: (p: Parameter) 
 function textCenyVolbyVeci(dl: Dlazdica, parameter: string, volba: string, polozky: Record<string, { nazov: string }>): string {
   const riadky = dl.sucasti.filter((s) => s.cena.druh === 'podlaParametra' && s.cena.parameter === parameter)
   if (riadky.length === 0) return 'Voľba cenu nemá – riadok s cenou podľa tejto voľby nastavte v záložke Z čoho sa skladá (Cena › Podľa voľby parametra).'
+  // hodnoty výskytu s touto voľbou (ostatné parametre predvolené) – riadok, ktorý sa pri nej nepridá, sa tak povie
+  const parametre: Record<string, HodnotaParametra> = {}
+  for (const p of dl.parametre) {
+    const h = predvolenaHodnota(p)
+    if (h !== null) parametre[p.id] = h
+  }
+  const hodnoty = hodnotyVyskytu({ vlastneVolby: {} }, dl, { parametre: { ...parametre, [parameter]: volba } })
   const casti = riadky.map((s) => {
+    if (s.podmienka && !platiPodmienkaVyskytu(s.podmienka, hodnoty)) return `${s.nazov}: pri tejto voľbe sa nepridá (Iba pri voľbe)`
     const kat = s.cena.druh === 'podlaParametra' ? (s.cena.volby[volba] ?? s.cena.inak) : null
-    return `${s.nazov}: ${kat ? (polozky[kat]?.nazov ?? 'položka cenníka') : 'bez položky – riadok sa nepridá s cenou'}`
+    return `${s.nazov}: ${kat ? (polozky[kat]?.nazov ?? 'položka cenníka') : 'zatiaľ bez položky – v zákazke bude bez ceny'}`
   })
   return `Cenu určuje riadok ${casti.join(' · ')} (Z čoho sa skladá › Cena).`
 }
