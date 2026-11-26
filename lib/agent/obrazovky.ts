@@ -204,3 +204,11 @@ export function textPrikladuPrace(nazov: string): string {
   const bezKoncovky = slova.every((w) => !/[aá]$/i.test(w))
   return bezKoncovky ? `pridaj ${nazov.trim().toLocaleLowerCase('sk')}` : `pridaj „${nazov.trim()}“`
 }
+
+/**
+ * Text príkladu s počtom pre vec s návrhom množstva (kolo k14): „pridaj 4× radiátor“ – počet = kusy návrhu v zákazke
+ * (pravidlo ich dá podľa návrhu), názov ako pri práci; množné číslo sa nehádá („4×“ ako „Kúpeľňa 2×“ v aplikácii).
+ */
+export function textPrikladuVeci(nazov: string, pocet: number): string {
+  return textPrikladuPrace(nazov).replace(/^pridaj /, `pridaj ${pocet}× `)
+}

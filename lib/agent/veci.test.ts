@@ -138,7 +138,7 @@ describe('Uložiť zákazku ako skript – veci podľa značiek a okien', () => 
         { dlazdica: 'wc', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '2' } },
       ],
     })
-    expect(s.nezahrnute).toEqual([{ modul: 'zdravotechnika', mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 2 }])
+    expect(s.nezahrnute).toEqual([{ modul: 'zdravotechnika', mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 2, upravyVeci: 2 }])
     // zákazka bez miestností: kusy „Inde“ = predvolené miesto (presne)
     const bez = skriptZoZakazky(zakazka(konfig03({ wc: [vec('w1', {}, 3)] }), []), ZO_ZAKAZKY)
     expect(vyskytyKroku(bez.kroky)).toEqual({ druh: 'vyskyty', vyskyty: [{ dlazdica: 'wc', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '3' } }] })

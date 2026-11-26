@@ -63,8 +63,9 @@ function Obrazovka() {
   // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
   const dlazdicePrikazu = useMemo(
     // práce zdrojov z kontextu (jedno generovanie pre obrazovku aj pravidlo „pridaj <práca>“)
-    () => zoznamDlazdicPrikazu(definicia, konfig, prace),
-    [definicia, konfig, prace],
+    // miestnosti zákazky: koľko kusov dá návrh veci (príklad „pridaj 4 radiátory“ pod poľom agenta)
+    () => zoznamDlazdicPrikazu(definicia, konfig, prace, akcia.miestnosti),
+    [definicia, konfig, prace, akcia.miestnosti],
   )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({

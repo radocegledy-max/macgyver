@@ -500,10 +500,16 @@ function pribudnuteKusy(pred: Vyskyt, po: Vyskyt, miestnosti: readonly Miestnost
 
 /**
  * Dlaždica pre pravidlo príkazu: id, názov (ako ju vidí používateľ), či je zapnutá a či sa ponúka. Kolo k14: `vec` =
- * dlaždica definície so zdrojom kusy po miestnostiach (počet a „do <miestnosť>“, návrh = text čipu návrhu), `kusy` =
- * kusová dlaždica (počet nastaví kusy).
+ * dlaždica definície so zdrojom kusy po miestnostiach (počet a „do <miestnosť>“, návrh = text čipu návrhu,
+ * `kusyNavrhu` = koľko kusov dá návrh v miestnostiach zákazky – príklad „pridaj 4 radiátory“), `kusy` = kusová dlaždica
+ * (počet nastaví kusy).
  */
-export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: boolean; vec?: { navrh: string | null }; kusy?: true }
+export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: boolean; vec?: { navrh: string | null; kusyNavrhu?: number }; kusy?: true }
+
+/** Kusy návrhu veci v miestnostiach zákazky („Do každej miestnosti s oknom“ = počet miestností s oknom). */
+function kusyNavrhu(dl: Pick<Dlazdica, 'navrhMnozstva'>, miestnosti: readonly Miestnost[]): number {
+  return dl.navrhMnozstva === null ? 0 : Object.values(rozdelenieNavrhu(dl.navrhMnozstva, miestnosti)).reduce((s, n) => s + Number(n), 0)
+}
 
 /**
  * Dlaždice, ktoré pravidlo „pridaj / zapni <názov>“ pozná: ponúkané dlaždice definície (skrytá iba zapnutá – aby
@@ -511,15 +517,17 @@ export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: bo
  *
  * Skupina materiálu (02, zdroj `zPrace`) iba vtedy, keď jej práca v zákazke je (`pracaExistuje` nad `prace` –
  * `praceZdrojov` so stavom zdrojov zákazky); bez `prace` žiadna – pravidlo by inak zaplo stíšenú skupinu. Dlaždice bez
- * väzby na práce (Ostatný materiál) a 01 sa nemenia.
+ * väzby na práce (Ostatný materiál) a 01 sa nemenia. S `miestnosti` (zákazka) dostane vec s návrhom aj `kusyNavrhu`.
  */
-export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null): DlazdicaPrikazu[] {
+export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null, miestnosti: readonly Miestnost[] | null = null): DlazdicaPrikazu[] {
   return dlazdiceModulu(definicia, konfig)
     .filter((x) => x.dlazdica.skryta !== true || jeZapnuta(konfig, x.dlazdica.id))
     .filter((x) => x.dlazdica.mnozstvo.druh !== 'zPrace' || (prace !== null && pracaExistuje(x.dlazdica, prace)))
     .map((x) => {
       const z = x.dlazdica.mnozstvo.druh
-      const druh = z === 'kusyVMiestnostiach' && !x.vlastna ? { vec: { navrh: x.dlazdica.navrhMnozstva?.text ?? null } } : z === 'kusy' ? { kusy: true as const } : {}
+      const navrh = x.dlazdica.navrhMnozstva?.text ?? null
+      const vec = { navrh, ...(navrh !== null && miestnosti !== null ? { kusyNavrhu: kusyNavrhu(x.dlazdica, miestnosti) } : {}) }
+      const druh = z === 'kusyVMiestnostiach' && !x.vlastna ? { vec } : z === 'kusy' ? { kusy: true as const } : {}
       return { id: x.dlazdica.id, nazov: x.dlazdica.nazov, krok: x.krok.nazov, zapnuta: jeZapnuta(konfig, x.dlazdica.id), ...druh }
     })
 }
@@ -567,7 +575,8 @@ export function predvoleneVolbyVyskytu(definicia: DefiniciaKonfiguratora, konfig
  */
 export type KusyPrikazu = { id: Id; pocet: number | null; miestnosti: readonly string[] | 'navrh' | 'vsetky' | null }
 
-/** Vec, do ktorej pravidlo pridalo kusy: kam koľko (null = „Inde“), či je výskyt nový a koľko kusov má výskyt spolu. */
+/** Vec, do ktorej pravidlo pridalo kusy: kam koľko (null = „Inde“), či je výskyt nový a koľko kusov má vec v zákazke
+ * spolu (všetky jej výskyty). */
 export type VecPrikazu = { id: Id; nazov: string; krok: string; vyskyt: string; novy: boolean; pridane: { kod: string | null; kusy: Cislo }[]; spolu: Cislo }
 
 export type VysledokPrikazuPrac = {
@@ -632,7 +641,7 @@ export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnu
     let kusy = 1
     if (x.pocet !== null) {
       // kusy návrhu v zákazke („Do každej miestnosti s oknom“ = počet miestností s oknom)
-      const navrh = dl.navrhMnozstva === null ? 0 : Object.values(rozdelenieNavrhu(dl.navrhMnozstva, k.miestnosti)).reduce((s, n) => s + Number(n), 0)
+      const navrh = kusyNavrhu(dl, k.miestnosti)
       if (miestnosti === undefined) {
         // počet bez miestnosti: návrh, ak má presne toľko kusov („pridaj 4 radiátory“ = 4 miestnosti s oknom)
         if (navrh > 0 && navrh === x.pocet) miestnosti = 'navrh'
@@ -652,8 +661,9 @@ export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnu
       continue
     }
     c = r.konfig
-    const v = c.dlazdice[dl.id]?.vyskyty.find((y) => y.id === r.vyskyt) as Vyskyt
-    out.veci.push({ id: dl.id, nazov: dl.nazov, krok: kroky.get(dl.id) ?? '', vyskyt: r.vyskyt, novy: r.novyVyskyt, pridane: r.pridane, spolu: kusyVyskytu(v, k.miestnosti).spolu })
+    // „(spolu N ks)“ = kusy veci v zákazke cez všetky jej výskyty (umývadlo v kúpeľni aj „Inde“)
+    const spolu = (c.dlazdice[dl.id]?.vyskyty ?? []).reduce((n, y) => n.plus(d(kusyVyskytu(y, k.miestnosti).spolu)), d('0'))
+    out.veci.push({ id: dl.id, nazov: dl.nazov, krok: kroky.get(dl.id) ?? '', vyskyt: r.vyskyt, novy: r.novyVyskyt, pridane: r.pridane, spolu: spolu.toString() })
     if (r.novyVyskyt) nove.push({ dlazdica: dl.id, vyskyt: r.vyskyt, nazov: dl.nazov })
     out.ukaz = { dlazdica: dl.id, vyskyt: r.vyskyt }
   }

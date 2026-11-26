@@ -30,7 +30,7 @@ export type KonfiguratorPrikazu = { kod: string; nazov: string; zapnuty: boolean
  * Kolo k14: `vec` = kusy po miestnostiach (počet a „do <miestnosť>“; `navrh` = text čipu návrhu), `kusy` = kusová
  * dlaždica (počet nastaví kusy).
  */
-export type DlazdicaPrikazu = { id: string; nazov: string; krok: string; zapnuta: boolean; vec?: { navrh: string | null }; kusy?: true }
+export type DlazdicaPrikazu = { id: string; nazov: string; krok: string; zapnuta: boolean; vec?: { navrh: string | null; kusyNavrhu?: number }; kusy?: true }
 
 /** Miestnosť otvorenej zákazky (pravidlo „pridaj umývadlo do kúpeľne“). */
 export type MiestnostZakazkyPrikazu = { kod: string; nazov: string }

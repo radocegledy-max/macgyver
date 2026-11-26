@@ -39,6 +39,9 @@ export type Nezahrnute = {
    * ráta“); skript ich pridá s predvoleným nastavením
    */
   upravy: number
+  /** z `upravy` veci (kusy po miestnostiach): kusy rozmiestnené ručne alebo prepnuté riadky – skript dá kusy na
+   * predvolené miesto (iba keď je aspoň jedna) */
+  upravyVeci?: number
 }
 
 export type NavrhSkriptuZoZakazky = { kroky: KrokSkriptu[]; nezahrnute: Nezahrnute[] }
@@ -181,22 +184,23 @@ const otlacokUprav = (v: Vyskyt) =>
  * ide ako výskyt s variantom a rezervou (parametre); započíta sa, keď má prepnuté riadky, ručné počty alebo „Ako sa
  * to ráta“.
  */
-function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vyskyty: VyskytStartu[]; vlastne: number; upravy: number } {
+function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vyskyty: VyskytStartu[]; vlastne: number; upravy: number; upravyVeci: number } {
   const m = r.moduly.find((x) => x.kod === kod)
   const konfig = m?.konfig
   const definicia = konfig ? k.definicie[konfig.definiciaId] : undefined
-  if (!konfig || !definicia) return { vyskyty: [], vlastne: 0, upravy: 0 }
+  if (!konfig || !definicia) return { vyskyty: [], vlastne: 0, upravy: 0, upravyVeci: 0 }
   const vlastne = konfig.vlastneDlazdice.length + Object.values(konfig.vlastneVolby).reduce((n, v) => n + v.length, 0)
   let upravy = 0
+  let upravyVeci = 0
   const vyskyty: VyskytStartu[] = []
-  const prace: { id: string; vyskyty: Vyskyt[] }[] = []
+  const prace: { id: string; vyskyty: Vyskyt[]; vec: boolean }[] = []
   for (const [id, stav] of Object.entries(konfig.dlazdice)) {
     const dl = najdiDlazdicu(definicia, id)
     if (!stav.zapnuta || !dl) continue
     if (dl.mnozstvo.druh === 'kusyVMiestnostiach') vyskyty.push(...vyskytyVeci(id, dl, stav.vyskyty, r.miestnosti))
     else for (const v of stav.vyskyty) vyskyty.push(vyskytStartu(id, v, r.miestnosti))
     if (dl.mnozstvo.druh === 'zPrace') upravy += stav.vyskyty.filter(maUpravySkupiny).length
-    else prace.push({ id, vyskyty: stav.vyskyty })
+    else prace.push({ id, vyskyty: stav.vyskyty, vec: dl.mnozstvo.druh === 'kusyVMiestnostiach' })
   }
   if (prace.length > 0) {
     let n = 0
@@ -205,10 +209,12 @@ function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vysk
     const sim = konfigZRychlehoStartu(definicia, { id: 'skript', nazov: '', ikona: 'skript', vyskyty: starty }, prazdne, r.miestnosti, r.vypocetMiestnosti, () => `s${++n}`)
     for (const p of prace) {
       const zoSkriptu = (sim.dlazdice[p.id]?.vyskyty ?? []).map(otlacokUprav)
-      upravy += p.vyskyty.filter((v, i) => otlacokUprav(v) !== zoSkriptu[i]).length
+      const n = p.vyskyty.filter((v, i) => otlacokUprav(v) !== zoSkriptu[i]).length
+      upravy += n
+      if (p.vec) upravyVeci += n
     }
   }
-  return { vyskyty, vlastne, upravy }
+  return { vyskyty, vlastne, upravy, upravyVeci }
 }
 
 /** Ručné položky konfigurátora (bez generovaných riadkov) → položky kroku s pravidlom množstva. */
@@ -235,9 +241,10 @@ export function skriptZoZakazky(r: Rozpocet, k: KontextZoZakazky): NavrhSkriptuZ
   if (zapnute.length > 0) kroky.push({ druh: 'konfiguratory', kody: zapnute.map((m) => m.kod) })
   for (const m of zapnute) {
     const n: Nezahrnute = { modul: m.kod, mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 0 }
-    const { vyskyty, vlastne, upravy } = vyskytyZoZakazky(r, m.kod, k)
+    const { vyskyty, vlastne, upravy, upravyVeci } = vyskytyZoZakazky(r, m.kod, k)
     n.vlastne = vlastne
     n.upravy = upravy
+    if (upravyVeci > 0) n.upravyVeci = upravyVeci
     if (vyskyty.length > 0) kroky.push({ druh: 'rychlyStart', modul: m.kod, nazov: m.nazov, start: { druh: 'vyskyty', vyskyty: vyskyty.slice(0, 100) } })
     const p = polozkyZoZakazky(m.polozky, k.cenniky[m.kod] ?? new Map())
     n.mimoCennika = p.mimoCennika

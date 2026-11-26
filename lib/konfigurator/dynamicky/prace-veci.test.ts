@@ -96,6 +96,11 @@ describe('pravidlo „pridaj …“ s počtom a miestnosťou (pridajZPrikazu)', 
     expect(druhy.veci).toMatchObject([{ novy: false, spolu: '2' }])
     expect(vety(druhy)).toEqual(['Pridané: WC závesné – WC (spolu 2 ks).'])
     expect(predaj(druhy.konfig)).toBe('283.14')
+    // „spolu“ = kusy veci v zákazke cez všetky výskyty (Kúpeľňa 1 ks + druhý výskyt „Inde“ 1 ks → po pridaní 3 ks)
+    const dve = konfig03({ umyvadlo: [vec('u1', { m5: 1 }), vec('u2', {}, 1, { parametre: { bat: 'podom' } })] })
+    const tretie = pridajZPrikazu(k(), dve, { zapnut: [], kusy: [{ id: 'umyvadlo', pocet: null, miestnosti: ['m5'] }] })
+    expect(tretie.veci).toMatchObject([{ vyskyt: 'u1', novy: false, spolu: '3' }])
+    expect(vety(tretie)).toEqual(['Pridané: Umývadlo – Kúpeľňa (spolu 3 ks).'])
     // kusová dlaždica (Presun meračov) s počtom: zapne ako klik a nastaví kusy; s ňou aj práca bez počtu
     const m = pridajZPrikazu(k(), prazdnyKonfig03(), { zapnut: ['pomocny'], kusy: [{ id: 'merace', pocet: 2, miestnosti: null }] })
     expect(m.konfig.dlazdice.merace?.vyskyty).toMatchObject([{ kusy: '2' }])
