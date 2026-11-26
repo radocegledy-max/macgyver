@@ -850,6 +850,47 @@ by ostať (03 rovnako), **neoverené**; `lib/data/sprava/naplnenie.db.test.ts:18
 | 19 | R16 pôvodné + generované v jednej sekcii | zosúladenie páruje sekcie podľa názvu | bez zmeny (ako 01 – 03) | duplicitné krabice v starej zákazke, kým rozpočtár pôvodné neodoberie |
 | 20 | testy | `e2e/k4-vymery.spec.ts:72` berie 04 ako bez definície | presun na `podlaha` (B3) | §9.2 |
 
+### 10.1 Rozhodnutia koordinátora (26. 11. 2026) – majú prednosť pred tabuľkou
+
+Overené koordinátorom v ostrej DB (iba čítanie, 26. 11. 2026): cenník `elektroinstalacia` má 52 aktívnych položiek
+(51 s cenou, „TV krytka“ bez ceny), prirážka modulu 0,1; **8 položiek má `predaj_mj` ≠ nákup × 1,1** (sedem v sekcii
+„Zásuvky a vypínače“ s 38 % + „hrebeň prepojovací 1F“ 14,00 → 30,80); cenníky `stavba-praca`, `stavba-material`
+a `zdravotechnika` takú položku **nemajú** (0 / 0 / 0) – 01 – 03 sa teda zmenou nedotknú ani dátami. Názvy položiek
+v DB sú presne tie zo zadania ukážky (vrátane „Demontáž pvodných …“, „"N" zbernice“, „24 modulová ovrchová skriňa“);
+sekcie: „podružný materiál“ = Elektroinštalačný materiál, „cestovné náklady“ = Elektromontážne práce. Šablóny
+miestností v ostrej: Obývačka `izba, obyvacka` · Kuchyňa `kuchyna, izba` · Spálňa, Detská izba `izba` · Kúpeľňa
+`mokra, kupelna, izba` · WC `mokra, izba` (značku `wc` pridá až nasadenie k14) · Chodba, Komora bez značiek · Balkón
+`vonkajsia`; žiadna nie je „v novej zákazke“.
+
+1. **Predaj z cenníka (bod 1, 3) – prijaté podľa odporúčania:** voľba definície `predajZCennika` (zapnutá iba v 04),
+   snímka `predaj` iba pri položke s vlastnou cenou, riadok `own` s prirážkou `predaj ÷ nákup − 1` na 10 miest.
+   Dôvod: sekcia mala 38 % už v Exceli firmy a ukážka ju tak ukazuje. **Správa → Cenník (B2) ide ďalej než §6 bod 10:**
+   (a) údaj „vlastná prirážka 38 %“ pri položke sa ukáže **iba v cenníku modulu, ktorého aktívna definícia má
+   `predajZCennika`** (inde by klamal – starý konfigurátor predaj neberie); (b) formulár novej ceny takej položky má
+   voľbu „Predaj: s vlastnou prirážkou 38 % (X €) / s prirážkou konfigurátora 10 % (Y €)“, predvolená prvá; druhá
+   zapíše cenu bez `predaj_mj` (položka sa vráti k prirážke modulu) – tým Admin opraví aj hrebeň. Starý generický
+   konfigurátor a ostatné cenníky sa v k15 nemenia.
+2. **Hrebeň 30,80 € (bod 2):** aplikácia ráta to, čo je v cenníku (30,80; kontrolné sumy ukážky ostávajú). Cenu firmy
+   seed neprepisuje. Koordinátor to oznámi zadávateľovi ako chybu Excelu; oprava = jeden krok v Správe podľa bodu 1b.
+3. **Prázdny výskyt, `nastavKusyVMiestnosti`, `krat` / `delitel`, `zRiadkov`, zlúčený kľúč a sumy z častí, `aj`,
+   `VyskytStartu.ak`, `bezMiesta`, pravidlo `mokra`, sekcia „Rozvádzač“ pri drobnom materiáli (body 4 – 8, 10 – 12, 14):**
+   prijaté podľa odporúčania. ✕ pri zlúčenom riadku vypne všetky časti jednou dávkou (UKS 7).
+4. **Odporúčanie rozvádzača a drážkovania podľa „nového vývodu“ (bod 9):** prijaté (presnejšie než ukážka).
+5. **Zlatá sada a E2E nad novou zákazkou z miestností šablóny po seede (bod 13):** prijaté. Staršia zákazka (Chodba
+   bez `chodba`, WC bez `wc`) má vlastný test: Chodba „inak“ 1 / 1 / 1 / 0, WC cez `mokra` 0 / 1 / 1 / 0.
+6. **Klávesnica a texty (body 15, 16):** šípky menia počet, Tab chodí po bunkách; „1 na každé 4 zásuvky“ číslicou;
+   nadpis „Z čoho sa to skladá“; typ miestnosti pod názvom sa nekreslí. Oznam po vyplnení má text ukážky:
+   „Vyplnené zvyčajnými počtami · Vrátiť“.
+7. **Agent a AI (body 17, 18):** „pridaj 4 zásuvky“ bez miestnosti = otázka čipmi miestností + „Inde“; AI počet
+   v mriežke je cieľový. Prijaté.
+8. **Presun `e2e/k4-vymery.spec.ts:72` (bod 20):** nie na `podlaha` (je ďalší v poradí – test by sa sťahoval znova),
+   ale na konfigurátor **čo najďalej v poradí** (18 `rezijne-naklady`, 17 `klimatizacie` …), s ktorým očakávania testu
+   vyjdú; ak vyjdú iba s `podlaha`, ostane tam s poznámkou v teste. Rozhodne B3 podľa behu.
+9. **Rozsah:** stavia sa všetko z §5 – §8.1 okrem §8.3 (zvyklosti – iba návrh). Zjednodušenia z §9.4 sa nepoužijú,
+   kým to fáza nepovie koordinátorovi; prvé na rade by bolo „`PoleNaKus` bez Uložiť do Správy“, nikdy nie zlučovanie.
+10. **Poradie odkladania pri náraste** (ak by fáza B1 nestíhala): Enter = ďalší riadok → memoizácia nad rámec
+    potreby → nič z toho, čo je na snímkach ukážky 01 – 17.
+
 **Neoverené:** obsah ostrej DB – názvy položiek po normalizácii (dvojité medzery, nové riadky), `katalog_polozka.sekcia`
 (najmä „podružný materiál“, „cestovné náklady“), `predaj_mj` 8 položiek a ich počty v ostatných cenníkoch (batérie 32,
 dvere 7, podlaha 4), predvolená prirážka `elektroinstalacia` = 0,1, šablóny sekcií a miestností v DB; či 02 má v cenníku
