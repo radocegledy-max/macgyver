@@ -15,7 +15,9 @@ import { plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
 import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
-import { odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, maVeci, odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { formatujCas } from '@/lib/store/texty'
 import { useStavZoServera } from '../../useStavZoServera'
@@ -112,7 +114,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
       <BoxCasti nadpis="Dlaždice a voľby" data-rz="bez-definicie">
         <TeloBoxu>
           <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
-          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca a 02 Stavba – materiál. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
+          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál a 03 Zdravotechnika. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
         </TeloBoxu>
       </BoxCasti>
     )
@@ -167,6 +169,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
               cenyDlazdic={cenyDlazdic}
               nastavFokus={nastavFokus}
               setDefinicia={(d) => setStav((s) => ({ ...s, definicia: d }))}
+              ine={zdrojeOverenia(stav)}
             />
           ))}
         </div>
@@ -177,7 +180,10 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         <div className="mt-10">
           <RychleStartyEditora onOtvor={(id) => setPanel({ druh: 'start', id })} />
         </div>
-        <TextyDefinicie key={JSON.stringify(def.texty)} texty={def.texty} uloz={(texty) => uloz({ ...def, texty })} />
+        <TextyDefinicie key={JSON.stringify(def.texty)} texty={def.texty} sInde={maVeci(def) || def.texty.inde !== undefined} uloz={(texty) => uloz({ ...def, texty })} />
+        {(maVeci(def) || def.prepisPodlaPolozky !== undefined) && (
+          <PrepisPodlaPolozky key={String(def.prepisPodlaPolozky)} zapnute={def.prepisPodlaPolozky === true} uloz={(x) => uloz(x ? { ...def, prepisPodlaPolozky: true } : bezPrepisu(def))} />
+        )}
 
         {panel?.druh === 'krok' && <PanelKroku key={JSON.stringify(panel.ciel)} ciel={panel.ciel} onZavri={() => setPanel(null)} />}
         {panel?.druh === 'dlazdica' && (
@@ -206,6 +212,7 @@ function KrokDefinicie({
   cenyDlazdic,
   nastavFokus,
   setDefinicia,
+  ine,
 }: {
   krok: Krok
   index: number
@@ -218,6 +225,8 @@ function KrokDefinicie({
   cenyDlazdic: ReadonlyMap<string, CenaNahladu>
   nastavFokus: (selektor: string) => void
   setDefinicia: (d: DefiniciaKonfiguratora) => void
+  /** ostatné konfigurátory (odporúčanie z iného konfigurátora – veta podmienky jeho názvami) */
+  ine: readonly ZdrojDefinicieSpravy[]
 }) {
   return (
     <BoxCasti
@@ -272,9 +281,12 @@ function KrokDefinicie({
             <ul className="mt-2 grid gap-1.5">
               {krok.odporucania.map((o, i) => {
                 const dl = def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === o.dlazdica)
+                const ina = o.zKonfiguratora ? ine.find((x) => x.kod === o.zKonfiguratora?.modul) : undefined
                 return (
-                  <li key={i} className="text-sm font-medium text-ink-2">
+                  <li key={i} className="text-sm font-medium text-ink-2" data-rz="odporucanie-kroku">
                     <span className="font-bold text-ink">{o.text}</span> → {dl?.nazov ?? '—'} · keď {textPodmienkyStavu(def, o.podmienka)}
+                    {o.zKonfiguratora && ` · a v konfigurátore ${ina?.nazov ?? 'bez dlaždíc'} ${ina ? textPodmienkyStavu(ina.definicia, o.zKonfiguratora.podmienka) : ''}`.trimEnd()}
+                    {o.tlacidlo && ` · tlačidlo „${o.tlacidlo}“`}
                   </li>
                 )
               })}
@@ -353,11 +365,50 @@ function MriezkaDlazdic({
   }
 }
 
+/** Definícia bez voľby „prepísaná cena platí pre položku“ (pole preč – kľúče prepisov ako pri 01 a 02). */
+const bezPrepisu = (def: DefiniciaKonfiguratora): DefiniciaKonfiguratora => bezPoli(def, 'prepisPodlaPolozky')
+
+/**
+ * „Prepísaná cena platí pre položku cenníka v celom konfigurátore zákazky“ (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.6,
+ * §6 bod 8) – zaškrtnutie v boxe s pätkou; zmena platí pre nové zákazky.
+ */
+function PrepisPodlaPolozky({ zapnute, uloz }: { zapnute: boolean; uloz: (x: boolean) => Promise<VysledokUlozenia> }) {
+  const [x, setX] = useState(zapnute)
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const zmenene = x !== zapnute
+  const odosli = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
+    setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
+    const v = await uloz(x)
+    setHlasenie(v.ok ? { druh: 'ok', text: v.novaRevizia ? 'Uložené. Rozpracované zákazky ostávajú na svojej podobe.' : 'Uložené.' } : { druh: 'chyba', text: v.sprava })
+  }
+  return (
+    <BoxCasti nadpis="Prepísaná cena v zákazke" popis="Keď rozpočtár v zákazke prepíše cenu riadku." className="mt-10" data-rz="prepis-podla-polozky">
+      <form noValidate onSubmit={odosli} aria-label="Prepísaná cena v zákazke">
+        <TeloBoxu>
+          <label className="flex min-h-11 items-start gap-3 py-2">
+            <input type="checkbox" checked={x} onChange={(e) => setX(e.currentTarget.checked)} className="mt-0.5 shrink-0" data-rz="prepis-podla-polozky-zaskrtnutie" />
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-ink">Prepísaná cena platí pre položku cenníka v celom konfigurátore zákazky</span>
+              <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
+                Napríklad rohový ventil za 6,00 € sa zmení naraz pri WC, umývadle aj dreze. Bez zaškrtnutia platí prepis iba pre jednu vec. Zmena platí pre nové zákazky – rozpracované ostávajú na svojej podobe.
+              </span>
+            </span>
+          </label>
+        </TeloBoxu>
+        <PataFormulara tlacidlo="Uložiť" hlasenie={hlasenie} zmenene={zmenene} />
+      </form>
+    </BoxCasti>
+  )
+}
+
 /**
  * Texty v názvoch riadkov („celý byt“, „vlastné množstvo“, „bez miestnosti“) a názov vlastnej dlaždice na konci kroku
- * („Vlastný materiál“; prázdne = „Vlastná práca“) – formulár v boxe s pätkou.
+ * („Vlastný materiál“; prázdne = „Vlastná práca“); pri veciach aj názov miesta bez miestnosti („Inde“) – formulár
+ * v boxe s pätkou.
  */
-function TextyDefinicie({ texty, uloz }: { texty: TextyDefinicie; uloz: (t: TextyDefinicie) => Promise<VysledokUlozenia> }) {
+function TextyDefinicie({ texty, sInde, uloz }: { texty: TextyDefinicie; sInde: boolean; uloz: (t: TextyDefinicie) => Promise<VysledokUlozenia> }) {
   const [f, setF] = useState<TextyDefinicie>(texty)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const zmenene = JSON.stringify(f) !== JSON.stringify(texty)
@@ -366,8 +417,8 @@ function TextyDefinicie({ texty, uloz }: { texty: TextyDefinicie; uloz: (t: Text
     if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
     if ([f.vsetkyMiestnosti, f.vlastneMnozstvo, f.bezMiestnosti].some((x) => !x.trim())) return setHlasenie({ druh: 'chyba', text: 'Vyplňte všetky tri texty v názvoch riadkov.' })
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const { vlastnaPraca, ...zvysok } = f
-    const v = await uloz(vlastnaPraca?.trim() ? { ...zvysok, vlastnaPraca: vlastnaPraca.trim() } : zvysok)
+    const { vlastnaPraca, inde, ...zvysok } = f
+    const v = await uloz({ ...zvysok, ...(vlastnaPraca?.trim() ? { vlastnaPraca: vlastnaPraca.trim() } : {}), ...(inde?.trim() ? { inde: inde.trim() } : {}) })
     setHlasenie(v.ok ? { druh: 'ok', text: 'Texty sú uložené.' } : { druh: 'chyba', text: v.sprava })
   }
   return (
@@ -386,6 +437,17 @@ function TextyDefinicie({ texty, uloz }: { texty: TextyDefinicie; uloz: (t: Text
             napoveda="na konci kroku – napríklad Vlastný materiál"
             data-rz="nazov-vlastnej"
           />
+          {sInde && (
+            <Pole
+              popis="Názov miesta bez miestnosti"
+              value={f.inde ?? ''}
+              maxLength={30}
+              placeholder="Inde"
+              onChange={(e) => setF({ ...f, inde: e.currentTarget.value })}
+              napoveda="kus veci bez miestnosti – čip aj názov riadku („WC, Inde 2×“)"
+              data-rz="nazov-inde"
+            />
+          )}
         </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />
       </form>

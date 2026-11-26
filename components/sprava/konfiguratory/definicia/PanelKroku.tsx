@@ -5,13 +5,17 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
-import type { Id, Krok, Odporucanie } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby } from '@/lib/sprava/definicia/chyby'
-import { nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import type { DefiniciaKonfiguratora, Id, Krok, Odporucanie } from '@/lib/kalkulacia/konfigurator/typy'
+import { chybyDefinicie, textChyby, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import { nastavTlacidlo, nastavVyskytOdporucania, nastavZKonfiguratora, zmenDlazdicuOdporucania } from '@/lib/sprava/definicia/formular'
+import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
+import { maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
 import { PodmienkaStavuEditor } from './Podmienka'
 import { Blok, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
+import { TeloVyskytuStartu } from './RychleStarty'
 
 export type CielKroku = { druh: 'existujuci'; id: Id } | { druh: 'novy' }
 
@@ -29,7 +33,11 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const [novy, setNovy] = useState(ciel.druh === 'novy')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajKrok(definicia, krok) : nahradKrok(definicia, krok)), [definicia, krok, novy])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, data.zdroje).map(textChyby), [novaDef, definicia, data.zdroje])
+  const ine = useMemo(() => zdrojeOverenia(data), [data])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, ine).map(textChyby), [novaDef, definicia, ine])
+  // odporúčanie z iného konfigurátora, „Čo pridá“ a text tlačidla – pri definícii tvaru vecí (01 a 02 ich nevidia,
+  // kým ich odporúčanie nemá)
+  const veci = maVeci(definicia)
   const zmenene = novy || JSON.stringify(krok) !== JSON.stringify(povodny)
   const dlazdice = vsetkyDlazdice(novaDef).map((m) => m.dlazdica)
   const sekcie = data.sekcie.includes(krok.sekcia) ? data.sekcie : [krok.sekcia, ...data.sekcie]
@@ -133,7 +141,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
                   onOdober={() => setKrok({ ...krok, odporucania: krok.odporucania.filter((_, j) => j !== i) })}
                 />
               </div>
-              <VyberPola popis="Ponúkne dlaždicu" value={o.dlazdica} onChange={(e) => zmenOdporucanie(i, { ...o, dlazdica: e.currentTarget.value })} className="mt-2">
+              <VyberPola popis="Ponúkne dlaždicu" value={o.dlazdica} onChange={(e) => zmenOdporucanie(i, zmenDlazdicuOdporucania(o, e.currentTarget.value))} className="mt-2">
                 {novaDef.kroky.map((k) => (
                   <optgroup key={k.id} label={k.nazov}>
                     {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
@@ -147,6 +155,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
               <div className="mt-2">
                 <PodmienkaStavuEditor hodnota={o.podmienka} onZmen={(podmienka) => zmenOdporucanie(i, { ...o, podmienka })} def={novaDef} predvolene={{ druh: 'krok', id: krok.id }} />
               </div>
+              {(veci || o.zKonfiguratora || o.vyskyt || o.tlacidlo !== undefined) && <DalsieOdporucania o={o} def={novaDef} ine={ine} onZmen={(x) => zmenOdporucanie(i, x)} />}
             </li>
           ))}
         </ol>
@@ -157,5 +166,83 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
         )}
       </Blok>
     </PanelEditora>
+  )
+}
+
+/**
+ * Odporúčanie pri veciach (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6 bod 6): „Iba keď v inom konfigurátore“ (konfigurátor
+ * a podmienka nad jeho dlaždicami – napríklad v Stavbe – práca je stierkovanie a maľba), „Čo pridá“ (iba zapne
+ * dlaždicu, alebo výskyt s voľbami a miestom – Radiátor zložiť a vrátiť do každej miestnosti s oknom) a text tlačidla.
+ */
+function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: DefiniciaKonfiguratora; ine: readonly ZdrojDefinicieSpravy[]; onZmen: (o: Odporucanie) => void }) {
+  const { data } = useEditor()
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
+  const ina = o.zKonfiguratora ? ine.find((x) => x.kod === o.zKonfiguratora?.modul) : undefined
+  const dl = miestoDlazdice(def, o.dlazdica)?.dlazdica
+  const vybrane = ine.filter((x) => x.kod !== def.modulKod)
+  return (
+    <div className="mt-3 grid gap-3 border-t border-line-2 pt-3" data-rz="dalsie-odporucania">
+      <div data-rz="z-konfiguratora">
+        <Zaskrtni
+          popis="Iba keď v inom konfigurátore"
+          napoveda="Odporúčanie sa ukáže, iba keď je v zákazke zapnutý iný konfigurátor s vybranými dlaždicami – napríklad v Stavbe – práca stierkovanie a maľba."
+          checked={o.zKonfiguratora !== undefined}
+          onZmen={(x) => onZmen(nastavZKonfiguratora(o, x ? (vybrane[0] ?? null) : null))}
+          rz="iba-ked-iny"
+        />
+        {o.zKonfiguratora && (
+          <div className="mt-1 grid gap-2">
+            <VyberPola
+              popis="Konfigurátor"
+              value={o.zKonfiguratora.modul}
+              onChange={(e) => {
+                const x = vybrane.find((y) => y.kod === e.currentTarget.value)
+                if (x) onZmen(nastavZKonfiguratora(o, x))
+              }}
+              data-rz="iny-konfigurator"
+            >
+              {!ina && <option value={o.zKonfiguratora.modul}>konfigurátor, ktorý dlaždice nemá</option>}
+              {vybrane.map((x) => (
+                <option key={x.kod} value={x.kod}>
+                  {x.nazov}
+                </option>
+              ))}
+            </VyberPola>
+            {ina ? (
+              <PodmienkaStavuEditor
+                hodnota={o.zKonfiguratora.podmienka}
+                onZmen={(podmienka) => o.zKonfiguratora && onZmen({ ...o, zKonfiguratora: { ...o.zKonfiguratora, podmienka } })}
+                def={ina.definicia}
+                sVsetkymi
+                predvolene={vsetkyDlazdice(ina.definicia)[0] ? { druh: 'dlazdica', id: vsetkyDlazdice(ina.definicia)[0]!.dlazdica.id } : { druh: 'krok', id: ina.definicia.kroky[0]?.id ?? '' }}
+              />
+            ) : (
+              <p className="text-[13px] font-medium text-ink-2">Tento konfigurátor nemá dlaždice – vyberte iný.</p>
+            )}
+            <p className="text-[13px] font-medium text-ink-2">Riadky tohto konfigurátora od neho nezávisia – iba sa podľa neho ukáže rada.</p>
+          </div>
+        )}
+      </div>
+      <div data-rz="co-prida">
+        <Zaskrtni
+          popis="Čo pridá: výskyt s voľbami"
+          napoveda={dl ? `Bez zaškrtnutia klik iba zapne dlaždicu ${dl.nazov} (ako v zákazke). So zaškrtnutím ju pridá s voľbami a miestom nižšie.` : 'Klik pridá odporúčanú dlaždicu s voľbami a miestom.'}
+          checked={o.vyskyt !== undefined}
+          onZmen={(x) => onZmen(nastavVyskytOdporucania(o, x))}
+          rz="s-vyskytom"
+        />
+        {o.vyskyt && dl && <TeloVyskytuStartu v={o.vyskyt} dl={dl} def={def} onZmen={(vyskyt) => onZmen({ ...o, vyskyt })} miestnosti={miestnosti} vypocet={data.vypocet} />}
+      </div>
+      <Pole
+        popis="Text tlačidla"
+        value={o.tlacidlo ?? ''}
+        maxLength={40}
+        placeholder="Pridať"
+        onChange={(e) => onZmen(nastavTlacidlo(o, e.currentTarget.value))}
+        napoveda="Napríklad „Zložiť a vrátiť“. Prázdne = „Pridať“."
+        className="max-w-sm"
+        data-rz="text-tlacidla"
+      />
+    </div>
   )
 }

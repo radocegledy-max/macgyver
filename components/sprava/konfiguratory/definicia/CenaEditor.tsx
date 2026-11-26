@@ -112,6 +112,8 @@ export type CenaEditorProps = {
  */
 export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, mjRiadku, rz }: CenaEditorProps) {
   const material = dlazdica.mnozstvo.druh === 'zPrace'
+  // materiál k práci a vec bez hlavného riadku: položka pri každej voľbe, bez pásiem a „pri ostatných voľbách“ (ak nie sú)
+  const jednoducha = material || dlazdica.bezHlavnehoRiadku === true
   const sVolbami = dlazdica.parametre.filter((p): p is ParameterSVolbami => 'volby' in p && (!material || p.typ === 'cena'))
   // „Položka cenníka“ bez vybranej položky (kým ju Admin nenájde) – cena je zatiaľ bez ceny
   const [cakaNaPolozku, setCakaNaPolozku] = useState(false)
@@ -169,8 +171,8 @@ export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, mjRiadku, rz }
               mjRiadku={mjRiadku}
             />
           ))}
-          {(!material || cena.pravidlo !== null) && <PravidloEditor pravidlo={cena.pravidlo} onZmen={(pravidlo) => onZmen({ ...cena, pravidlo })} nova={nova} />}
-          {(!material || cena.inak !== null) && <VyberPolozky popis="Pri ostatných voľbách" hodnota={cena.inak} onZmen={(inak) => onZmen({ ...cena, inak })} nova={nova} mjRiadku={mjRiadku} />}
+          {(!jednoducha || cena.pravidlo !== null) && <PravidloEditor pravidlo={cena.pravidlo} onZmen={(pravidlo) => onZmen({ ...cena, pravidlo })} nova={nova} />}
+          {(!jednoducha || cena.inak !== null) && <VyberPolozky popis="Pri ostatných voľbách" hodnota={cena.inak} onZmen={(inak) => onZmen({ ...cena, inak })} nova={nova} mjRiadku={mjRiadku} />}
         </div>
       )}
     </div>

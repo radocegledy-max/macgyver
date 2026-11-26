@@ -6,7 +6,17 @@
 import type { Cislo, Miestnost, Suma, VypocetMiestnosti } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, mjL, plural } from '@/lib/kalkulacia/format'
-import { hodnotyVyskytu, konfigZRychlehoStartu, odhadVolieb, percentoRezervy, predvolenaHodnota, VYCHODZI_VYPOCET_MIESTNOSTI, vypocetSpotreby } from '@/lib/kalkulacia/konfigurator'
+import {
+  hodnotyVyskytu,
+  kdeVyskytu,
+  konfigZRychlehoStartu,
+  kusyVyskytu,
+  odhadVolieb,
+  percentoRezervy,
+  predvolenaHodnota,
+  VYCHODZI_VYPOCET_MIESTNOSTI,
+  vypocetSpotreby,
+} from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -23,8 +33,10 @@ import type {
   VelicinyMiestnosti,
   VolbaCeny,
   VyskytPrace,
+  VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { nazovZdroja } from './texty'
 import { miestoDlazdice } from './upravy'
 
 const ID_VYSKYTU = 'nahlad'
@@ -48,6 +60,12 @@ export type CenaNahladu = {
 export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; texty: TextyDefinicie }): CenaNahladu {
   // materiál k práci nemá hlavný riadok – cenu majú riadky materiálu, ktoré závisia od práce v zákazke
   if (dl.mnozstvo.druh === 'zPrace') return { text: `Materiál k práci · ${plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')}`, priklad: false, bezCeny: false }
+  // vec bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka („Kusy po miestnostiach · 5 riadkov“);
+  // cenu za kus ukáže zákazka (závisí od volieb) – tu štítok „príklad“, keď má niektorá súčasť cenu príklad
+  if (dl.bezHlavnehoRiadku) {
+    const priklad = dl.sucasti.some((x) => x.cena.druh === 'katalog' && k.ceny[x.cena.katalog]?.priklad === true)
+    return { text: `${nazovZdroja(dl.mnozstvo.druh)} · ${plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')}`, priklad, bezCeny: false }
+  }
   const def: DefiniciaKonfiguratora = {
     format: 1,
     modulKod: 'nahlad',
@@ -112,6 +130,30 @@ export function nahladStartu(
   const konfig = konfigZRychlehoStartu(def, start, prazdnyKonfig(k.ceny), k.miestnosti, k.vypocet, () => `n${++i}`)
   const o = odhadVolieb({ definicia: def, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: {}, prirazka: k.prirazka })
   return { pocetRiadkov: o.pocetRiadkov, bezCeny: o.bezCeny, predaj: o.predaj }
+}
+
+/** Kam a koľko kusov veci by výskyt štartu vložil na miestnostiach náhľadu („4 ks – Obývačka, Kuchyňa a 2 ďalšie“). */
+export type NahladVyskytu = { kusy: Cislo; kde: string } | { kusy: null; kde: null }
+
+/**
+ * Výskyt veci (kusy po miestnostiach) v rýchlom štarte alebo odporúčaní na miestnostiach náhľadu: koľko kusov a kam
+ * – tým istým jadrom ako zákazka (`konfigZRychlehoStartu`, `kusyVyskytu`, `kdeVyskytu`). Výskyt, ktorý by sa
+ * nevložil (podľa návrhu bez miestnosti s oknom, vybrané miestnosti, ktoré šablóna nemá), = `{ kusy: null }`.
+ * Iná dlaždica než vec = null (náhľad sa neukazuje).
+ */
+export function nahladVyskytuStartu(def: DefiniciaKonfiguratora, vs: VyskytStartu, k: { miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti }): NahladVyskytu | null {
+  const dl = miestoDlazdice(def, vs.dlazdica)?.dlazdica
+  if (!dl || dl.mnozstvo.druh !== 'kusyVMiestnostiach') return null
+  let i = 0
+  const konfig = konfigZRychlehoStartu(def, { id: 'nahlad', nazov: 'Náhľad', ikona: 'domov', vyskyty: [vs] }, prazdnyKonfig({}), k.miestnosti, k.vypocet, () => `n${++i}`)
+  // výskyt štartu pri veci = jeden výskyt s kusmi po miestnostiach (rozmiestnenie robí jadro)
+  const v = konfig.dlazdice[dl.id]?.vyskyty[0]
+  if (!v) return { kusy: null, kde: null }
+  const x = kusyVyskytu(v, k.miestnosti)
+  if (d(x.spolu).isZero()) return { kusy: null, kde: null }
+  const nazvy = new Map(k.miestnosti.map((m) => [m.kod, m.nazov]))
+  const kde = kdeVyskytu({ nazvy: x.podla.map(([kod]) => nazvy.get(kod) ?? kod), pocty: x.podla.map(([, n]) => Number(n)), inde: Number(x.inde), pocetVsetkych: k.miestnosti.length, vlastne: false }, def.texty)
+  return { kusy: x.spolu, kde }
 }
 
 /**
