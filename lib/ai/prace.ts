@@ -211,14 +211,18 @@ export const navrhniPrace: NastrojAi = {
       throw e
     }
     const definicie = { ...(k.definicie ?? {}), [dyn.definiciaId]: dyn.definicia }
+    // poradie: najprv zapnutie modulu, potom zosúladenie nad zapnutým stavom – závislé konfigurátory (materiál z prác,
+    // docs/KONFIGURATOR-MATERIAL.md §4.3) by inak videli práce vypnutého modulu ako zaniknuté a riadky by nesedeli
+    const zapnut: Operacia[] = m.zapnuty ? [] : [{ typ: 'modul.uprav', modul: v.modul, zmeny: { zapnuty: true } }]
+    const zapnuty = aplikujDavku(k.pracovny, zapnut)
+    if (!zapnuty.ok) throw new ChybaNastroja(zapnuty.chyba.dovod)
     let davka: Operacia[]
     try {
-      davka = operacieKonfiguratora(k.pracovny, definicie, { modul: v.modul, konfig: vysledok.konfig }, k.noveId, { ceny: dyn.ceny })
+      davka = operacieKonfiguratora(zapnuty.rozpocet, definicie, { modul: v.modul, konfig: vysledok.konfig }, k.noveId, { ceny: dyn.ceny })
     } catch (e) {
       if (e instanceof ChybaZosuladenia) throw new ChybaNastroja('Práce sa nepodarilo zosúladiť s konfigurátorom.')
       throw e
     }
-    const zapnut: Operacia[] = m.zapnuty ? [] : [{ typ: 'modul.uprav', modul: v.modul, zmeny: { zapnuty: true } }]
     const pred = vypocitajZakazku(k.pracovny).moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
     const a = aplikujDavku(k.pracovny, [...zapnut, ...davka])
     if (!a.ok) throw new ChybaNastroja(a.chyba.dovod)

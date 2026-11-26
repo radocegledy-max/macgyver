@@ -14,6 +14,7 @@ import { fcislo, NB, norm } from '@/lib/kalkulacia/format'
 import type { Cislo, Miestnost, Rozpocet } from '@/lib/kalkulacia/typy'
 import { dlazdiceModulu, hodnotyVyskytu, najdiDlazdicu, obsadeneMiestnosti, textMiestnosti, textRozmeru } from '@/lib/kalkulacia/konfigurator'
 import { jeParameterSVolbami, jeViditelny, volbyParametra } from '@/lib/kalkulacia/konfigurator/podmienky'
+import { pracaExistuje, type PraceZdrojov } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku } from '@/lib/operacie'
@@ -127,6 +128,8 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
   for (const vstup of prace) {
     const dl = najdiDlazdicu(k.definicia, vstup.dlazdica)
     if (!dl) throw new ChybaPrace(`Dlaždica „${vstup.dlazdica}“ v konfigurátore nie je – použi id dlaždice zo zoznamu prác.`)
+    // skupina materiálu (02) sa počíta z prác iného konfigurátora – poistka, AI 02 v zozname prác nedostane (R9)
+    if (dl.mnozstvo.druh === 'zPrace') throw new ChybaPrace(`„${dl.nazov}“ sa počíta z prác iného konfigurátora – navrhni prácu tam, materiál sa prepočíta sám.`)
     const krok = dlazdiceModulu(k.definicia, c).find((x) => x.dlazdica.id === dl.id)?.krok.nazov ?? ''
     const stav = c.dlazdice[dl.id]
     if (dl.skryta && !jeZapnuta(c, dl.id)) throw new ChybaPrace(`„${dl.nazov}“ sa v nových zákazkách neponúka (skrytá v Správe).`)
@@ -350,10 +353,15 @@ export type DlazdicaPrikazu = { id: Id; nazov: string; krok: string; zapnuta: bo
 /**
  * Dlaždice, ktoré pravidlo „pridaj / zapni <názov>“ pozná: ponúkané dlaždice definície (skrytá iba zapnutá – aby
  * pravidlo povedalo, že už je) a vlastné práce zákazky, v poradí konfigurátora.
+ *
+ * Skupina materiálu (02, zdroj `zPrace`) iba vtedy, keď jej práca v zákazke je (`pracaExistuje` nad `prace` –
+ * `praceZdrojov` so stavom zdrojov zákazky); bez `prace` žiadna – pravidlo by inak zaplo stíšenú skupinu. Dlaždice bez
+ * väzby na práce (Ostatný materiál) a 01 sa nemenia.
  */
-export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu): DlazdicaPrikazu[] {
+export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null): DlazdicaPrikazu[] {
   return dlazdiceModulu(definicia, konfig)
     .filter((x) => x.dlazdica.skryta !== true || jeZapnuta(konfig, x.dlazdica.id))
+    .filter((x) => x.dlazdica.mnozstvo.druh !== 'zPrace' || (prace !== null && pracaExistuje(x.dlazdica, prace)))
     .map((x) => ({ id: x.dlazdica.id, nazov: x.dlazdica.nazov, krok: x.krok.nazov, zapnuta: jeZapnuta(konfig, x.dlazdica.id) }))
 }
 

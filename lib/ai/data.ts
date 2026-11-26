@@ -13,6 +13,7 @@ import { rozpocetZRiadkov, type RiadkyVerzie } from '@/lib/data/jadro/prevod'
 import { nacitajRiadkyVerzii } from '@/lib/data/jadro/riadky'
 import { VZOR_ZAKAZKA_ID } from '@/lib/data/jadro/zakazky'
 import { cenyKatalogovDb, sablonaMiestnostiDb } from '@/lib/data/jadro/definicie'
+import { zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 
@@ -202,6 +203,10 @@ export function textKatalogu(katalog: readonly KatalogovaPolozka[]): string | nu
  * Podklady prác a miestností pre AI (kolo k11) zo stavu aktívnej zákazky: dynamické konfigurátory z `kody` (Skladanie
  * – otvorený konfigurátor, agent – zapnuté), ktoré majú definíciu (pripnutú revíziu, inak aktívnu zo Správy), s cenami
  * položiek cenníka definície (snímka nových volieb – ako `cenyDefinicie` obrazovky) a šablóny miestností zo Správy.
+ *
+ * Závislá definícia (materiál z prác – 02 Stavba – materiál, docs/KONFIGURATOR-MATERIAL.md §9) do `dynamicke` nepatrí:
+ * AI pre materiál nové schopnosti nemá (R9), nástroje a cachovaná predpona poradcu ostanú ako pri klasickom module
+ * a položky z AI sú v ňom „Pôvodné položky“. `definicie` ostávajú všetky – zosúladenie zmeny 01 prepočíta aj 02.
  */
 export async function podkladyPracDb(
   db: DbAleboTransakcia,
@@ -213,7 +218,7 @@ export async function podkladyPracDb(
     const m = a.rozpocet.moduly.find((x) => x.kod === kod)
     const id = m?.konfig?.definiciaId ?? a.aktivneDefinicie[kod]
     const definicia = id ? a.definicie[id] : undefined
-    if (!m || !id || !definicia || definicia.modulKod !== kod) continue
+    if (!m || !id || !definicia || definicia.modulKod !== kod || zdrojeDefinicie(definicia).length > 0) continue
     dynamicke[kod] = { kod, nazov: m.nazov, definiciaId: id, definicia, ceny: (await cenyKatalogovDb(db, katalogyDefinicie(definicia))).ceny }
   }
   return { definicie: a.definicie, dynamicke, sablonyMiestnosti: await sablonaMiestnostiDb(db) }

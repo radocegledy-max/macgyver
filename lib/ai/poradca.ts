@@ -75,6 +75,10 @@ function riadkyModulu(navrh: NovyNavrh, modulKod: string, pred?: Rozpocet): Riad
   out.push({ popis: 'predaj', pred: m.pred.predaj, po: m.po.predaj, format: 'eur' })
   if (m.pred.zisk !== m.po.zisk) out.push({ popis: 'zisk', pred: m.pred.zisk, po: m.po.zisk, format: 'eur' })
   if (m.bezCeny.pred !== m.bezCeny.po) out.push({ popis: 'bez ceny', pred: String(m.bezCeny.pred), po: String(m.bezCeny.po), format: 'cislo' })
+  // iný konfigurátor, ktorý návrh prepočítal (materiál z prác 02 pri návrhu prác v 01) – suma návrhu ho zahrnie
+  for (const x of navrh.rozdiel.moduly) {
+    if (x.kod !== modulKod && x.pred.predaj !== x.po.predaj) out.push({ popis: `predaj ${x.nazov}`, pred: x.pred.predaj, po: x.po.predaj, format: 'eur' })
+  }
   return out
 }
 
@@ -124,6 +128,9 @@ export async function vykonajPrikaz(k: KontextPoziadavky, modulKod: string, text
     kontext.definicie = { ...(podklady.definicie ?? {}), [dyn.definiciaId]: dyn.definicia }
     kontext.dynamicke = { [modulKod]: dyn }
     kontext.sablonyMiestnosti = podklady.sablonyMiestnosti ?? []
+  } else if (podklady.definicie) {
+    // aj v inom konfigurátore: navrhni_moduly (zapnutie 01) prepočíta materiál z prác 02 v tej istej dávke
+    kontext.definicie = podklady.definicie
   }
   const vysledok = await spustiSlucku({
     ...beh,

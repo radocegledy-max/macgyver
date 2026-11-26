@@ -8,6 +8,7 @@ import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
+import { praceZdrojov } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
@@ -54,11 +55,14 @@ export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: 
 function Obrazovka() {
   const obchod = useObchod()
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
-  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data } = useDynamicky()
+  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data, z } = useDynamicky()
 
   // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
-  // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12)
-  const dlazdicePrikazu = useMemo(() => zoznamDlazdicPrikazu(definicia, konfig), [definicia, konfig])
+  // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
+  const dlazdicePrikazu = useMemo(
+    () => zoznamDlazdicPrikazu(definicia, konfig, praceZdrojov(definicia, z.zdroje ?? {}, z.miestnosti, z.vypocet).prace),
+    [definicia, konfig, z.zdroje, z.miestnosti, z.vypocet],
+  )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
       kod,
