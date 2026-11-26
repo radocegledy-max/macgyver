@@ -6,6 +6,7 @@
 import type { Cislo } from '@/lib/kalkulacia'
 import { d, STO } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
+import { TEXT_MIESTA_VECI } from '@/lib/kalkulacia/konfigurator/volby'
 import type { VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import type { KrokSkriptu } from './kroky'
 import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
@@ -126,6 +127,12 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   }
   if (v.bezMnozstva > 0) dalsie.push(`${plural(v.bezMnozstva, 'položka je', 'položky sú', 'položiek je')} bez množstva – doplňte ho v konfigurátore.`)
   if (v.bezMiestnosti) dalsie.push('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+  // veci (kusy po miestnostiach): kam išli kusy a čo sa nepridalo – pravdivo podľa toho, čo skript spravil
+  if (v.veciInde !== null) dalsie.push(`Veci sú pod „${v.veciInde}“, kým zákazka nemá miestnosti – potom ich v konfigurátore presuniete.`)
+  for (const miesto of [...new Set(v.bezMiesta.map((x) => x.miesto))]) {
+    const nazvy = v.bezMiesta.filter((x) => x.miesto === miesto).map((x) => x.nazov)
+    dalsie.push(`Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[miesto]}.`)
+  }
   if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
   if (hlavna === '') {
     // bez nových položiek a prác: hlavná veta je prvá zmena (prirážka, texty, zapnuté) so zmenou sumy z enginu

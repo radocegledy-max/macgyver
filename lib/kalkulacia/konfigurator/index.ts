@@ -79,9 +79,10 @@ export {
   obsadeneMiestnosti,
   pridajZoStartu,
   rozmiestnenieStartu,
+  TEXT_MIESTA_VECI,
   vyberMiestnosti,
 } from './volby'
-export type { MoznostiVyskytu, PreskocenieStartu, VysledokPridaniaZoStartu } from './volby'
+export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, VysledokPridaniaZoStartu } from './volby'
 
 export { modulZGenerovania, odhadVolieb } from './odhad'
 export type { OdhadVolieb } from './odhad'

@@ -238,8 +238,24 @@ export function konfigZRychlehoStartu(
   return novy
 }
 
-/** Prečo rýchly štart dlaždicu nepridal: je už zapnutá s výskytom, alebo jej práca (materiál) v zákazke nie je. */
-export type PreskocenieStartu = { dlazdica: Dlazdica; dovod: 'zapnuta' | 'bezPrace' }
+/** Akú miestnosť vec potrebuje, keď ju štart nemal kam dať: podľa návrhu s oknom / s dverami, inak vhodnú. */
+export type MiestoVeci = 'sOknom' | 'sDverami' | 'vhodna'
+
+/** Miesto veci slovami (4. pád): „zákazka nemá miestnosť s oknom“, „najprv pridajte miestnosť s oknom“. */
+export const TEXT_MIESTA_VECI: Readonly<Record<MiestoVeci, string>> = { sOknom: 'miestnosť s oknom', sDverami: 'miestnosť s dverami', vhodna: 'vhodnú miestnosť' }
+
+/**
+ * Prečo rýchly štart dlaždicu nepridal: je už zapnutá s výskytom, jej práca (materiál) v zákazke nie je, alebo vec
+ * nemá v zákazke miestnosť (návrh „do každej miestnosti s oknom“ bez takej miestnosti, vybrané miestnosti, ktoré
+ * zákazka nemá).
+ */
+export type PreskocenieStartu = { dlazdica: Dlazdica; dovod: 'zapnuta' | 'bezPrace' } | { dlazdica: Dlazdica; dovod: 'bezMiesta'; miesto: MiestoVeci }
+
+/** Miesto, ktoré výskyt štartu veci potrebuje (návrh podľa okien / dverí, inak vhodná miestnosť). */
+function miestoVyskytuVeci(dl: Dlazdica, vs: VyskytStartu): MiestoVeci {
+  const v = vs.mnozstvo?.druh === 'navrh' ? dl.navrhMnozstva?.velicina : undefined
+  return v === 'okna' || v === 'miestnostiSOknom' ? 'sOknom' : v === 'dvere' ? 'sDverami' : 'vhodna'
+}
 
 export type VysledokPridaniaZoStartu = {
   /** voľby po štarte (bez pridania tie isté voľby) */
@@ -259,7 +275,8 @@ const zapnutaSVyskytom = (konfig: Pick<KonfigModulu, 'dlazdice'>, id: Id) => {
  * Rýchly štart, ktorý **iba pridáva** (R6, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.2): nové dlaždice z výskytov štartu,
  * zapnuté dlaždice zákazky ostávajú, ako sú (štart ich preskočí – `preskocene` s dôvodom), skupina materiálu, ktorej
  * práca v zákazke nie je, sa nepridá. Výskyty sa skladajú `konfigZRychlehoStartu` (aj „Materiál ku všetkým prácam“
- * nad aktuálnymi prácami); vypnutá dlaždica so zapamätanými výskytmi dostane výskyty štartu. Jedno pravidlo pre
+ * nad aktuálnymi prácami); vypnutá dlaždica so zapamätanými výskytmi dostane výskyty štartu. Vec, ktorú štart nemá
+ * kam dať, je v `preskocene` s dôvodom `bezMiesta` (karta štartu a veta skriptu to povedia). Jedno pravidlo pre
  * rýchly štart v rozhraní, krok skriptu (`lib/agent/spustenie.ts`) aj odporúčanie s výskytom.
  */
 export function pridajZoStartu(
@@ -290,6 +307,13 @@ export function pridajZoStartu(
   }
   if (volne.length === 0 && !(start.vsetkyZPrace && prace !== null)) return { konfig, pridane: [], preskocene }
   const zoStartu = konfigZRychlehoStartu(definicia, { ...start, vyskyty: volne }, konfig, miestnosti, vypocet, noveId, zdroje)
+  // vec, ktorú štart nemal kam dať (návrh bez miestnosti s oknom, vybrané miestnosti, ktoré zákazka nemá) – povie sa prečo
+  for (const vs of volne) {
+    const dl = najdiDlazdicu(definicia, vs.dlazdica) as Dlazdica
+    if (dl.mnozstvo.druh !== 'kusyVMiestnostiach' || dl.skryta || zoStartu.dlazdice[dl.id]) continue
+    if (preskocene.some((p) => p.dovod === 'bezMiesta' && p.dlazdica.id === dl.id)) continue
+    preskocene.push({ dlazdica: dl, dovod: 'bezMiesta', miesto: miestoVyskytuVeci(dl, vs) })
+  }
   const nove: [Id, StavDlazdice][] = []
   for (const [id, stav] of Object.entries(zoStartu.dlazdice)) {
     if (!zapnutaSVyskytom(konfig, id)) {

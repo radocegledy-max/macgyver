@@ -8,7 +8,7 @@
  */
 import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { pridajZoStartu } from '@/lib/kalkulacia/konfigurator'
+import { najdiDlazdicu, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
 import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
@@ -75,8 +75,12 @@ export type VysledokSpustenia = {
   cakajuNaVymery: { kod: string; nazov: string; polozky: number }[]
   /** pridané položky bez množstva (výmera × koeficient bez hodnoty výmery) */
   bezMnozstva: number
-  /** zákazka nemá miestnosti – riadky dlaždíc ostanú bez množstva, kým ich krok Výmery nedoplní */
+  /** zákazka nemá miestnosti – riadky prác (nie vecí) ostanú bez množstva, kým ich krok Výmery nedoplní */
   bezMiestnosti: boolean
+  /** zákazka nemá miestnosti a skript pridal veci (kusy po miestnostiach) – kusy sú pod týmto miestom („Inde“) */
+  veciInde: string | null
+  /** veci, ktoré skript nemal kam dať (návrh „do každej miestnosti s oknom“ bez takej miestnosti …) */
+  bezMiesta: { nazov: string; modul: string; miesto: MiestoVeci }[]
   preskocene: Preskocena[]
 }
 
@@ -226,7 +230,13 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
   // všetkým prácam“ sa rozvinie nad aktuálnymi prácami (skupina, ktorú zákazka už má, ostane, ako je)
   const start: RychlyStart = { id: 'skript', nazov: krok.nazov, ikona: 'skript', vyskyty: [...vyskyty], ...(vsetkyZPrace ? { vsetkyZPrace } : {}) }
   const v = pridajZoStartu(def.definicia, start, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId, zdroje)
-  for (const { dlazdica: dl, dovod } of v.preskocene) {
+  for (const pr of v.preskocene) {
+    const { dlazdica: dl, dovod } = pr
+    // vec bez miesta – veta „Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“ (nie medzi preskočenými)
+    if (pr.dovod === 'bezMiesta') {
+      if (!p.v.bezMiesta.some((y) => y.modul === krok.modul && y.nazov === dl.nazov)) p.v.bezMiesta.push({ nazov: dl.nazov, modul: krok.modul, miesto: pr.miesto })
+      continue
+    }
     // skupina, ktorej práca v zákazke nie je, sa nepridá; zapnutá dlaždica ostane – povie sa prečo (raz)
     const x: Preskocena =
       dovod === 'bezPrace'
@@ -242,7 +252,18 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     krok.modul,
     v.pridane.reduce((n, x) => n + x.vyskyty, 0),
   )
-  if (p.r.miestnosti.length === 0) p.v.bezMiestnosti = true
+  if (p.r.miestnosti.length === 0) {
+    // bez miestností: práce čakajú na miestnosti, veci (kusy po miestnostiach) idú pod „Inde“; v definícii s vecami bez
+    // plôch (03) na miestnosti nečaká nič iné (Rozvody, Pomocný materiál) – veta o prácach by tam nebola pravdivá
+    const veci = v.pridane.filter((x) => najdiDlazdicu(def.definicia, x.dlazdica)?.mnozstvo.druh === 'kusyVMiestnostiach')
+    if (veci.length < v.pridane.length && (!maZdroj(def.definicia, ['kusyVMiestnostiach']) || maZdroj(def.definicia, ['miestnosti', 'odvodene']))) p.v.bezMiestnosti = true
+    if (veci.length > 0) p.v.veciInde ??= def.definicia.texty.inde ?? 'Inde'
+  }
+}
+
+/** Niektorá dlaždica definície má zdroj množstva z `zdroje` (veci: kusy po miestnostiach; plochy: miestnosti, odvodené). */
+function maZdroj(definicia: DefiniciaKonfiguratora, zdroje: readonly string[]): boolean {
+  return definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((dl) => zdroje.includes(dl.mnozstvo.druh)))
 }
 
 const rovnakyJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -254,7 +275,7 @@ const rovnakyJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.strin
 export function spustiSkript(rozpocet: Rozpocet, kroky: readonly KrokSkriptu[], k: KontextSpustenia): VysledokSpustenia {
   const p: Priebeh = {
     r: rozpocet,
-    v: { operacie: [], pridane: [], zapnute: [], vyskyty: [], prirazky: [], texty: [], cakajuNaVymery: [], bezMnozstva: 0, bezMiestnosti: false, preskocene: [] },
+    v: { operacie: [], pridane: [], zapnute: [], vyskyty: [], prirazky: [], texty: [], cakajuNaVymery: [], bezMnozstva: 0, bezMiestnosti: false, veciInde: null, bezMiesta: [], preskocene: [] },
   }
   for (const krok of kroky) {
     switch (krok.druh) {

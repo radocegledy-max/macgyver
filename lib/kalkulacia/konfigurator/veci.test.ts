@@ -13,7 +13,7 @@ import { kdeVyskytu, textMiestnosti } from './nazov'
 import { hodnotyVyskytu } from './podmienky'
 import { modulyOdporucani, zdrojeGenerovania } from './praca'
 import type { Dlazdica, KonfigModulu, RychlyStart, Sucast, VolbaCeny } from './typy'
-import { jedenKus, konfigZRychlehoStartu, najdiDlazdicu, navrhMnozstva, novyVyskyt, pridajZoStartu, rozmiestnenieStartu } from './volby'
+import { jedenKus, konfigZRychlehoStartu, najdiDlazdicu, navrhMnozstva, novyVyskyt, pridajZoStartu, rozmiestnenieStartu, TEXT_MIESTA_VECI } from './volby'
 
 const d3 = definicia03()
 const M = miestnostiVzoru()
@@ -180,6 +180,31 @@ describe('rýchly štart, ktorý iba pridáva (pridajZoStartu)', () => {
     expect(v.konfig.dlazdice.sprcha!.vyskyty.map((x) => x.rozmiestnenie)).toEqual([{ miestnosti: { m5: '1' }, inde: '0' }])
     // vypnutá dlaždica mimo štartu si pamätá výskyty
     expect(v.konfig.dlazdice.umyvacka).toEqual(sVypnutou.dlazdice.umyvacka)
+  })
+
+  it('vec bez miesta: dôvod `bezMiesta` s miestom (okno, dvere, vhodná) raz za vec; skrytá a umiestnená vec nie', () => {
+    const miesta = (p: ReturnType<typeof pridajZoStartu>) => p.preskocene.map((x) => [x.dlazdica.id, x.dovod, x.dovod === 'bezMiesta' ? x.miesto : null])
+    // Kompletná v zákazke bez miestností: radiátor podľa návrhu sa nevloží, ostatné veci idú pod „Inde“
+    const bez = pridajZoStartu(d3, d3.rychleStarty[0]!, prazdnyKonfig03(), [], V, idVyskytov())
+    expect(miesta(bez)).toEqual([['radiator', 'bezMiesta', 'sOknom']])
+    expect(bez.pridane.map((x) => x.dlazdica)).not.toContain('radiator')
+    // iba radiátory: nič nepridá, voľby sú tie isté
+    const k = prazdnyKonfig03()
+    const iba = pridajZoStartu(d3, d3.rychleStarty[2]!, k, [], V, idVyskytov())
+    expect(iba.konfig).toBe(k)
+    expect([iba.pridane, miesta(iba)]).toEqual([[], [['radiator', 'bezMiesta', 'sOknom']]])
+    expect(TEXT_MIESTA_VECI.sOknom).toBe('miestnosť s oknom')
+    // návrh podľa dverí, podľa značky, bez návrhu; vybrané miestnosti, ktoré zákazka nemá; dva výskyty jednej veci = raz
+    const sRadiatorom = (zmena: Partial<Dlazdica>) => ({ ...d3, kroky: d3.kroky.map((kr) => ({ ...kr, dlazdice: kr.dlazdice.map((x) => (x.id === 'radiator' ? { ...x, ...zmena } : x)) })) })
+    const navrh = { ...vs('radiator'), mnozstvo: { druh: 'navrh' as const } }
+    const bezDveri = M.map((m) => ({ ...m, dvere: 0 }))
+    expect(miesta(pridajZoStartu(sRadiatorom({ navrhMnozstva: { text: 'Pri dverách', velicina: 'dvere', znacka: null } }), start([navrh, navrh]), k, bezDveri, V, idVyskytov()))).toEqual([['radiator', 'bezMiesta', 'sDverami']])
+    expect(miesta(pridajZoStartu(sRadiatorom({ navrhMnozstva: { text: 'Do garáže', velicina: 'miestnostiSoZnackou', znacka: 'garaz' } }), start([navrh]), k, M, V, idVyskytov()))).toEqual([['radiator', 'bezMiesta', 'vhodna']])
+    expect(miesta(pridajZoStartu(sRadiatorom({ navrhMnozstva: null }), start([navrh]), k, M, V, idVyskytov()))).toEqual([['radiator', 'bezMiesta', 'vhodna']])
+    expect(miesta(pridajZoStartu(d3, start([{ ...vs('wc'), miestnosti: { druh: 'soZnackou', znacky: ['garaz'] } }]), k, M, V, idVyskytov()))).toEqual([['wc', 'bezMiesta', 'vhodna']])
+    // okná (počet okien) = miestnosť s oknom; skrytá vec sa nehlási (štart ju neponúka)
+    expect(miesta(pridajZoStartu(sRadiatorom({ navrhMnozstva: { text: 'Pod okná', velicina: 'okna', znacka: null } }), start([navrh]), k, [], V, idVyskytov()))).toEqual([['radiator', 'bezMiesta', 'sOknom']])
+    expect(miesta(pridajZoStartu(sRadiatorom({ skryta: true }), start([navrh, vs('wc')]), k, [], V, idVyskytov()))).toEqual([])
   })
 
   it('nič nové = tie isté voľby; materiál: bez práce sa nepridá, „ku všetkým prácam“ nepridá skupinu, ktorú zákazka má', () => {

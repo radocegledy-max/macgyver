@@ -11,6 +11,8 @@ import { useDynamicky } from './KontextDynamicky'
  * Rýchle štarty (predloha `#rychly`, „Začnite jedným klikom“) – kým modul nemá žiadny výskyt (pôvodné položky sa
  * nerátajú): vedľajšie tlačidlá s ikonou, názvom a odhadom z enginu („30 položiek · 11 479 €“). Klik nastaví voľby
  * štartu jednou dávkou (oznam „Nastavené: …“ s Vrátiť) a otvorí prvý krok. Na mobile vodorovný pás so zachytávaním.
+ * Štart, z ktorého vec vypadne (nemá kam ísť), povie pod sumou čo a prečo; štart, ktorý by nepridal nič, je stíšená
+ * karta bez kliku s vetou, čo treba urobiť („Najprv pridajte miestnosť s oknom.“).
  */
 export function RychleStarty() {
   const { z, konfig, zmen, akcia, otvor, definicia, prace, upravy } = useDynamicky()
@@ -23,30 +25,56 @@ export function RychleStarty() {
         Začnite jedným klikom
       </h2>
       <div className={`-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:overflow-visible ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
-        {starty.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => {
-              const novy = rychlyStart(akcia, konfig, s.id)
-              if (!zmen(novy, { oznam: `Nastavené: ${s.nazov}`, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
-              otvor(null)
-              // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)
-              prejdi({ index: viditelneKroky(definicia, novy, upravy, -1, prace)[0] ?? 0 })
-            }}
-            data-rz="rychly-start"
-            data-start={s.id}
-            className="flex min-h-[62px] shrink-0 basis-[78%] snap-start items-center gap-3 rounded-card bg-card px-3.5 py-2.5 text-left ramik transition-shadow duration-150 hover:ramik-vybrany md:basis-auto"
-          >
-            <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
-              <Icon name={ikonaDlazdice(s.ikona)} size={20} />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-bold leading-tight text-ink">{s.nazov}</span>
-              <span className="mt-px block text-[12.5px] text-ink-2 num">{s.popis}</span>
-            </span>
-          </button>
-        ))}
+        {starty.map((s) =>
+          s.nedostupny !== null ? (
+            // štart by nepridal nič (vec nemá kam ísť) – stíšená karta bez kliku, namiesto „0 položiek“ čo treba urobiť
+            <div
+              key={s.id}
+              data-rz="rychly-start"
+              data-start={s.id}
+              data-nedostupny=""
+              className="flex min-h-[62px] shrink-0 basis-[78%] snap-start items-center gap-3 rounded-card bg-card-2 px-3.5 py-2.5 text-left ramik md:basis-auto"
+            >
+              <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-card text-ink-2">
+                <Icon name={ikonaDlazdice(s.ikona)} size={20} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-bold leading-tight text-ink-2">{s.nazov}</span>
+                <span className="mt-px block text-[12.5px] text-ink-2" data-rz="start-nedostupny">
+                  {s.nedostupny}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => {
+                const novy = rychlyStart(akcia, konfig, s.id)
+                if (!zmen(novy, { oznam: `Nastavené: ${s.nazov}`, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
+                otvor(null)
+                // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)
+                prejdi({ index: viditelneKroky(definicia, novy, upravy, -1, prace)[0] ?? 0 })
+              }}
+              data-rz="rychly-start"
+              data-start={s.id}
+              className="flex min-h-[62px] shrink-0 basis-[78%] snap-start items-center gap-3 rounded-card bg-card px-3.5 py-2.5 text-left ramik transition-shadow duration-150 hover:ramik-vybrany md:basis-auto"
+            >
+              <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+                <Icon name={ikonaDlazdice(s.ikona)} size={20} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-bold leading-tight text-ink">{s.nazov}</span>
+                <span className="mt-px block text-[12.5px] text-ink-2 num">{s.popis}</span>
+                {s.nepridane !== null && (
+                  <span className="mt-px block text-[12.5px] text-ink-2" data-rz="start-nepridane">
+                    {s.nepridane}
+                  </span>
+                )}
+              </span>
+            </button>
+          ),
+        )}
       </div>
     </section>
   )

@@ -301,7 +301,25 @@ describe('spustenie skriptu', () => {
     const k = kontext({ cenniky: {}, definicie: { [DEFINICIA_01_ID]: definicia01() }, aktivneDefinicie: { 'stavba-praca': DEFINICIA_01_ID }, cenyDefinicii: {}, noveId: idVyskytov('s') })
     const v = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'stavba-praca', nazov: 'D', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'dlazba', miestnosti: null, parametre: {}, mnozstvo: null }] } }], k)
     expect(v.bezMiestnosti).toBe(true)
+    expect([v.veciInde, v.bezMiesta]).toEqual([null, []])
     expect(bez(vetyVysledku(v, (x) => x, null)).dalsie).toContain('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+  })
+
+  it('zákazka bez miestností – veci sú pod „Inde“, radiátor podľa návrhu sa nepridá (veta povie prečo); práce 01 ako doteraz', () => {
+    const r = rozpocet03(konfig03({}), [])
+    const k = kontext({ cenniky: {}, definicie: { [DEFINICIA_03_ID]: definicia03() }, aktivneDefinicie: { zdravotechnika: DEFINICIA_03_ID }, cenyDefinicii: { zdravotechnika: snimka03() }, noveId: idVyskytov('z') })
+    const v = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Kompletná', start: { druh: 'definicia', id: 'kompletna' } }], k)
+    // Rozvody a Pomocný materiál nie sú veci a nečakajú na miestnosti (vypínač, kusy) – veta o prácach by bola nepravdivá
+    expect([v.bezMiestnosti, v.veciInde, v.bezMiesta]).toEqual([false, 'Inde', [{ nazov: 'Radiátor', modul: 'zdravotechnika', miesto: 'sOknom' }]])
+    expect(v.preskocene).toEqual([])
+    const vety = bez(vetyVysledku(v, (x) => x, null)).dalsie
+    expect(vety).toContain('Veci sú pod „Inde“, kým zákazka nemá miestnosti – potom ich v konfigurátore presuniete.')
+    expect(vety).toContain('Nepridané: Radiátor – zákazka nemá miestnosť s oknom.')
+    expect(vety).not.toContain('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+    // iba radiátory: nič sa nepridá, veta povie prečo
+    const iba = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Radiátory', start: { druh: 'definicia', id: 'radiatory' } }], k)
+    expect([iba.operacie, iba.bezMiestnosti, iba.veciInde]).toEqual([[], false, null])
+    expect(vetyVysledku(iba, (x) => x, null)).toMatchObject({ hlavna: 'Skript nič nepridal – všetko už v zákazke je.', dalsie: ['Nepridané: Radiátor – zákazka nemá miestnosť s oknom.'] })
   })
 
   it('neaplikovateľná operácia → ChybaSkriptu', () => {

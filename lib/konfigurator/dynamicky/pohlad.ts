@@ -18,7 +18,6 @@ import {
   kdeVyskytu,
   klucAko,
   klucPrepisu,
-  konfigZRychlehoStartu,
   kratkyPopis,
   kusyVyskytu,
   mnozstvoPrac,
@@ -35,6 +34,7 @@ import {
   praceSkupiny,
   praceZdrojov,
   pridajZoStartu,
+  TEXT_MIESTA_VECI,
   volbyParametra,
   zdrojeDefinicie,
   zvolenaVolba,
@@ -577,19 +577,39 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
   return out
 }
 
-/** Rýchly štart s odhadom: „30 položiek · 11 479 €“. */
-export type RychlyStartPohladu = { id: Id; nazov: string; ikona: string; popis: string; pocet: number; predaj: Cislo }
+/** Zoznam „A, B a C“. */
+const zoznam = (casti: readonly string[]) => (casti.length <= 1 ? (casti[0] ?? '') : `${casti.slice(0, -1).join(', ')} a ${casti.at(-1)}`)
 
 /**
- * Rýchle štarty s odhadom z enginu. Materiál z prác (so zdrojmi): skupiny iba k prácam zákazky s odporúčaným variantom;
- * štart „ku všetkým prácam“, ktorý by nepridal nič (zákazka nemá práce), sa neponúkne.
+ * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Vec, ktorú štart nemá kam dať (`pridajZoStartu` – dôvod
+ * `bezMiesta`): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť s oknom“); štart, ktorý
+ * by nepridal nič, má `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
+ */
+export type RychlyStartPohladu = { id: Id; nazov: string; ikona: string; popis: string; pocet: number; predaj: Cislo; nepridane: string | null; nedostupny: string | null }
+
+/**
+ * Rýchle štarty s odhadom z enginu – tým istým `pridajZoStartu` ako klik (modul je bez výskytu, štart iba pridáva).
+ * Materiál z prác (so zdrojmi): skupiny iba k prácam zákazky s odporúčaným variantom; štart „ku všetkým prácam“, ktorý by
+ * nepridal nič (zákazka nemá práce), sa neponúkne.
  */
 export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   return z.definicia.rychleStarty.flatMap((s) => {
-    const konfig = konfigZRychlehoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje)
-    const o = odhadVolieb({ definicia: z.definicia, konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
+    const p = pridajZoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje)
+    const o = odhadVolieb({ definicia: z.definicia, konfig: p.konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     if (s.vsetkyZPrace && z.zdroje && o.pocetRiadkov === 0) return []
+    const bezMiesta = p.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ nazov: x.dlazdica.nazov, miesto: TEXT_MIESTA_VECI[x.miesto] }] : []))
+    const miesta = [...new Set(bezMiesta.map((x) => x.miesto))]
+    const nedostupny = p.pridane.length === 0 && bezMiesta.length > 0 ? `Najprv pridajte ${zoznam(miesta)}.` : null
+    const nepridane =
+      nedostupny === null && bezMiesta.length > 0
+        ? miesta
+            .map((m) => {
+              const nazvy = bezMiesta.filter((x) => x.miesto === m).map((x) => x.nazov)
+              return `${zoznam(nazvy)} sa ${nazvy.length === 1 ? 'nepridá' : 'nepridajú'} – zákazka nemá ${m}`
+            })
+            .join('; ')
+        : null
     return [
       {
         id: s.id,
@@ -598,6 +618,8 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
         popis: `${plural(o.pocetRiadkov, 'položka', 'položky', 'položiek')} · ${eur0(o.predaj.zaokruhlene)}`,
         pocet: o.pocetRiadkov,
         predaj: o.predaj.zaokruhlene,
+        nepridane,
+        nedostupny,
       },
     ]
   })
