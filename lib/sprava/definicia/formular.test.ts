@@ -6,8 +6,12 @@ import { definicia02, idKatalogu02 } from '@/lib/testy/material'
 import {
   kodZakladu,
   nastavHodnotuNasobku,
+  noveOdporucanie,
   novyNasobok,
   odoberNasobok,
+  odoberOdporucanie,
+  pridajOdporucanie,
+  zmenOdporucanie,
   parametrePrace,
   pravidloRiadku,
   prepniHmotu,
@@ -126,6 +130,27 @@ describe('variant a násobky', () => {
     expect(s3.mnozstvo.nasobky.map((x) => x.druh)).toEqual(['volbaPrace', 'cislo'])
     expect(odoberNasobok(s3, 0).mnozstvo.nasobky).toEqual([{ druh: 'cislo', hodnota: '2', popis: 'strany' }])
     platna(dl, s3)
+  })
+})
+
+describe('odporúčané varianty', () => {
+  it('nové odporúčanie: voľba bez odporúčania, podmienka nad prvou voľbou práce; úprava a odobratie', () => {
+    const dl = skupina('matObklad')
+    const lep = riadok(dl, 'lepidlo')
+    const p = variantySkupiny(dl)[0]!
+    expect(lep.mnozstvo.odporucane.map((o) => o.volba)).toEqual(['flex', 'flex'])
+    const n = noveOdporucanie(lep, p, praca('obklad'))
+    expect(n).toEqual({ volba: 'stan', ak: { parameter: 'format', je: ['f30x60'] }, text: 'odporúčané' })
+    const s2 = pridajOdporucanie(lep, n!)
+    expect(s2.mnozstvo.odporucane).toHaveLength(3)
+    const s3 = zmenOdporucanie(s2, 2, { ...n!, text: 'odporúčané pre malý formát' })
+    expect(s3.mnozstvo.odporucane[2]?.text).toBe('odporúčané pre malý formát')
+    expect(odoberOdporucanie(s3, 0).mnozstvo.odporucane.map((o) => o.text)).toEqual(['odporúčané pre mozaiku', 'odporúčané pre malý formát'])
+    platna(dl, s3)
+    // práca bez volieb so súčasťou: podmienka nad súčasťou; bez volieb aj súčastí nič
+    expect(noveOdporucanie(lep, p, praca('stierkovanie'))?.ak).toEqual({ sucast: 'pen', zapnuta: true })
+    expect(noveOdporucanie(lep, p, praca('zakryvanie'))).toBeNull()
+    expect(noveOdporucanie(lep, { volby: [] }, praca('obklad'))).toBeNull()
   })
 })
 

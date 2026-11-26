@@ -119,6 +119,32 @@ export function odoberNasobok(s: RiadokSpotreby, i: number): RiadokSpotreby {
   return sPravidlom(s, { nasobky: s.mnozstvo.nasobky.filter((_, j) => j !== i) })
 }
 
+/** Odporúčanie variantu pri práci („odporúčané pre veľký formát“) – text pri čipe a počiatočný variant pri pridaní. */
+export type OdporucanieVariantu = PravidloSpotreby['odporucane'][number]
+
+/**
+ * Nové odporúčanie: voľba variantu (prvá, ktorú ešte žiadne odporúčanie nemá), podmienka nad prvou voľbou práce
+ * (prípadne súčasťou) a text; práca bez volieb a súčastí ho nedovolí (null).
+ */
+export function noveOdporucanie(s: RiadokSpotreby, variant: Pick<ParameterCeny, 'volby'>, praca: Pick<Dlazdica, 'parametre' | 'sucasti'> | null): OdporucanieVariantu | null {
+  const p = parametrePrace(praca)[0]
+  const ak = p ? { parameter: p.id, je: [p.volby[0]?.id ?? ''] } : praca?.sucasti[0] ? { sucast: praca.sucasti[0].id, zapnuta: true } : null
+  const volba = variant.volby.find((v) => !s.mnozstvo.odporucane.some((o) => o.volba === v.id)) ?? variant.volby[0]
+  return ak && volba ? { volba: volba.id, ak, text: 'odporúčané' } : null
+}
+
+export function zmenOdporucanie(s: RiadokSpotreby, i: number, o: OdporucanieVariantu): RiadokSpotreby {
+  return sPravidlom(s, { odporucane: s.mnozstvo.odporucane.map((x, j) => (j === i ? o : x)) })
+}
+
+export function pridajOdporucanie(s: RiadokSpotreby, o: OdporucanieVariantu): RiadokSpotreby {
+  return sPravidlom(s, { odporucane: [...s.mnozstvo.odporucane, o] })
+}
+
+export function odoberOdporucanie(s: RiadokSpotreby, i: number): RiadokSpotreby {
+  return sPravidlom(s, { odporucane: s.mnozstvo.odporucane.filter((_, j) => j !== i) })
+}
+
 /** Ostatné polia pravidla (spôsob, spotreba, navyše, celé za prácu, rezerva). */
 export function zmenPravidlo(s: RiadokSpotreby, p: Partial<Pick<PravidloSpotreby, 'delit' | 'spotreba' | 'navyse' | 'zaVyskyt' | 'rezerva'>>): RiadokSpotreby {
   return sPravidlom(s, p)

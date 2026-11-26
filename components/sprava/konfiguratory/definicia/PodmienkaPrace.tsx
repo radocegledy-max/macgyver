@@ -47,6 +47,8 @@ export type PodmienkaPraceProps = {
   vzdy?: string
   /** napoveda pod prepínačom (príklad) */
   napoveda?: string
+  /** podmienka musí byť (odporúčanie variantu) – bez „Pri každej práci“, posledný riadok sa neodoberie */
+  povinna?: boolean
   rz?: string
 }
 
@@ -55,17 +57,20 @@ export type PodmienkaPraceProps = {
  * „a zároveň“ z „alebo“ jednoduchých podmienok nad voľbami práce (Materiál je Murovaná) a jej súčasťami (práca má
  * zapnuté Sieťka) – ako podmienka výskytu, iba nad prácou iného konfigurátora. Pod tým veta, čo podmienka znamená.
  */
-export function PodmienkaPraceEditor({ popis, hodnota, onZmen, praca, vzdy = 'Pri každej práci', napoveda, rz }: PodmienkaPraceProps) {
+export function PodmienkaPraceEditor({ popis, hodnota, onZmen, praca, vzdy = 'Pri každej práci', napoveda, povinna = false, rz }: PodmienkaPraceProps) {
   const parametre = (praca?.parametre ?? []).filter(doPodmienky)
   const sucasti = praca?.sucasti ?? []
   const c = doCnfPrace(hodnota)
-  const nastav = (n: CnfPrace) => onZmen(zCnfPrace(n))
+  const nastav = (n: CnfPrace) => {
+    const p = zCnfPrace(n)
+    if (p !== null || !povinna) onZmen(p)
+  }
   const novy = (): LiteralPrace | null => (parametre[0] ? literalPreParameter(parametre[0]) : sucasti[0] ? { atom: { sucast: sucasti[0].id, zapnuta: true }, nie: false } : null)
   const moze = parametre.length > 0 || sucasti.length > 0
   return (
     <fieldset className="min-w-0" data-rz={rz ?? 'podmienka-prace'}>
       <legend className={TRIEDA_STITKU}>{popis}</legend>
-      {!moze && hodnota === null ? (
+      {povinna ? null : !moze && hodnota === null ? (
         <p className="mt-1 text-[13px] font-medium text-ink-2">{vzdy} – práca nemá voľby ani súčasti, na ktoré by sa dalo pýtať.</p>
       ) : (
         <Segmented
@@ -127,9 +132,11 @@ export function PodmienkaPraceEditor({ popis, hodnota, onZmen, praca, vzdy = 'Pr
           >
             + a zároveň
           </Button>
-          <p className="text-[13px] font-medium text-ink-2" data-rz="veta-podmienky-prace">
-            Iba keď {textPodmienkyPrace(praca, hodnota)}.
-          </p>
+          {!povinna && (
+            <p className="text-[13px] font-medium text-ink-2" data-rz="veta-podmienky-prace">
+              Iba keď {textPodmienkyPrace(praca, hodnota)}.
+            </p>
+          )}
         </div>
       )}
     </fieldset>
@@ -166,7 +173,7 @@ function RiadokLiteralu({
           const novy = parametre.find((x) => x.id === id)
           if (novy) onZmen(literalPreParameter(novy))
         }}
-        className="min-w-0 flex-1 basis-40"
+        className="min-w-0 flex-1 basis-36"
       >
         {!zname && <option value={kluc(a)}>{'sucast' in a ? 'súčasť, ktorá už nie je' : 'voľba, ktorá už nie je'}</option>}
         {parametre.length > 0 && (
@@ -198,7 +205,7 @@ function RiadokLiteralu({
           if (o === 'je' || o === 'nieJe') onZmen({ atom: 'je' in a ? a : literalPreParameter(p, o).atom, nie: o === 'nieJe' })
           else onZmen(literalPreParameter(p, o))
         }}
-        className="min-w-0 basis-40"
+        className="min-w-0 basis-36"
       >
         {'sucast' in a ? (
           <>

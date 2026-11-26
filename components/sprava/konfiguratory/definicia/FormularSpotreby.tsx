@@ -5,15 +5,19 @@ import { Button } from '@/components/ui/Button'
 import { Pole, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
 import { mjL } from '@/lib/kalkulacia/format'
-import type { Dlazdica, NasobokSpotreby } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Dlazdica, NasobokSpotreby, ParameterCeny } from '@/lib/kalkulacia/konfigurator/typy'
 import {
   JEDNOTKY_POTREBY,
   kodZakladu,
   nastavHodnotuNasobku,
+  noveOdporucanie,
   novyNasobok,
   odoberNasobok,
+  odoberOdporucanie,
   parametrePrace,
   pridajNasobok,
+  pridajOdporucanie,
+  zmenOdporucanie,
   variantySkupiny,
   zakladyPrePracu,
   zmenBalenie,
@@ -29,6 +33,7 @@ import { nahladSpotreby } from '@/lib/sprava/definicia/nahlad'
 import { jednotkaZakladu, textSpotrebyNaJednotku, ZAKLADY_SPOTREBY } from '@/lib/sprava/definicia/texty'
 import { nahradParameter, nastavSpotrebuVolby } from '@/lib/sprava/definicia/upravy'
 import { useEditor } from './kontext'
+import { PodmienkaPraceEditor } from './PodmienkaPrace'
 import { PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { zname } from './ZakladDlazdice'
 
@@ -204,9 +209,10 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[13px] font-medium text-ink-2">Položku cenníka každého variantu vyberte vyššie v Cene (podľa voľby).</p>
+              <p className="mt-2 text-[13px] font-medium text-ink-2">Položku cenníka každého variantu vyberte vyššie v Cene (podľa variantu).</p>
             </fieldset>
           )}
+          {variant && <Odporucania s={s} variant={variant} praca={praca} zmen={zmen} />}
         </div>
       )}
 
@@ -333,6 +339,50 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
         </p>
       </section>
     </div>
+  )
+}
+
+/**
+ * Odporúčania variantu („odporúčané pre veľký formát“): voľba, kedy (podmienka nad prácou) a text pri čipe. Pri
+ * pridaní materiálu do zákazky sa zvolí prvý odporúčaný variant, potom sa variant sám nemení – iba text.
+ */
+function Odporucania({ s, variant, praca, zmen }: { s: RiadokSpotreby; variant: ParameterCeny; praca: Dlazdica | null; zmen: (s: RiadokSpotreby) => void }) {
+  const nove = noveOdporucanie(s, variant, praca)
+  return (
+    <fieldset className="min-w-0" data-rz="odporucania-variantu">
+      <legend className={TRIEDA_STITKU}>Odporúčané varianty ({s.mnozstvo.odporucane.length})</legend>
+      <p className="mt-0.5 text-[13px] font-medium text-ink-2">
+        Napríklad flexibilné lepidlo pri veľkom formáte – v zákazke sa pri pridaní materiálu zvolí, potom je to už iba text pri variante.
+      </p>
+      {s.mnozstvo.odporucane.length > 0 && (
+        <ol className="mt-2 grid gap-2" aria-label="Odporúčané varianty">
+          {s.mnozstvo.odporucane.map((o, i) => (
+            <li key={i} className={RIADOK_PANELA} data-rz="odporucanie-variantu">
+              <div className="flex items-end gap-1">
+                <VyberPola popis={`${i + 1}. odporúčaný variant`} value={o.volba} onChange={(e) => zmen(zmenOdporucanie(s, i, { ...o, volba: e.currentTarget.value }))} className="min-w-0 flex-1">
+                  {!variant.volby.some((v) => v.id === o.volba) && <option value={o.volba}>variant, ktorý už nie je</option>}
+                  {variant.volby.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.nazov}
+                    </option>
+                  ))}
+                </VyberPola>
+                <TlacidlaRiadku nazov={`${i + 1}. odporúčanie`} prvy posledny onOdober={() => zmen(odoberOdporucanie(s, i))} />
+              </div>
+              <Pole popis="Text pri variante" value={o.text} maxLength={120} onChange={(e) => zmen(zmenOdporucanie(s, i, { ...o, text: e.currentTarget.value }))} napoveda="Napríklad „odporúčané pre veľký formát“." className="mt-2" />
+              <div className="mt-2">
+                <PodmienkaPraceEditor popis="Keď" hodnota={o.ak} onZmen={(ak) => ak && zmen(zmenOdporucanie(s, i, { ...o, ak }))} praca={praca} povinna rz="ked-odporucane" />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {nove && s.mnozstvo.odporucane.length < 10 && (
+        <Button variant="pridat" size="sm" className="mt-2" onClick={() => zmen(pridajOdporucanie(s, nove))} data-rz="pridat-odporucanie">
+          + Odporúčanie
+        </Button>
+      )}
+    </fieldset>
   )
 }
 
