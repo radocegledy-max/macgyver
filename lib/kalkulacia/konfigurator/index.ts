@@ -50,6 +50,7 @@ export {
   BEZ_VARIANTU,
   ceil6,
   klucAko,
+  mnozstvoPrac,
   odporucaniaSkupiny,
   odporucanyVariant,
   parametreSpotreby,

@@ -126,3 +126,22 @@ describe('PovodnePolozky – „Pôvodné položky (N) · suma“ (rozhodnutie 3
     ])
   })
 })
+
+describe('VypocetSlovami – výpočet slovami z častí pohľadu (materiál 02)', () => {
+  it('časti v poradí, výsledok tučne, nič nepočíta', async () => {
+    const { VypocetSlovami } = await import('./VypocetSlovami')
+    const h = renderToStaticMarkup(
+      <VypocetSlovami
+        casti={[
+          { text: `38,2${NB}m² × 5,5${NB}kg = 210,1${NB}kg + 10${NB}% rezerva → `, tucne: false },
+          { text: `10${NB}vriec`, tucne: true },
+          { text: ` po 25${NB}kg`, tucne: false },
+        ]}
+        className="text-ink-2"
+      />,
+    )
+    expect(h).toMatch(/^<span class="num text-ink-2" data-rz="vypocet">/)
+    expect(h).toContain(`<b class="font-extrabold text-ink">10${NB}vriec</b>`)
+    expect(h.replace(/<[^>]+>/g, '')).toBe(`38,2${NB}m² × 5,5${NB}kg = 210,1${NB}kg + 10${NB}% rezerva → 10${NB}vriec po 25${NB}kg`)
+  })
+})

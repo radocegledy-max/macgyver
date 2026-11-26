@@ -17,6 +17,9 @@ import {
   najdiDlazdicu,
   novyVyskyt,
   obsadeneMiestnosti,
+  praceZdrojov,
+  praceZPrace,
+  type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
@@ -26,13 +29,16 @@ import type {
   KonfigModulu,
   ParameterSVolbami,
   PrepisCeny,
+  PrepisSpotreby,
   SnimkaCeny,
   StavSucasti,
   Uuid,
   VlastnaDlazdica,
   VlastnaVolbaDef,
+  VolbaCeny,
   VolbaZakazky,
   Vyskyt,
+  VyskytPrace,
   ZdrojVlastnejPrace,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
@@ -43,6 +49,18 @@ export type KontextAkcie = {
   miestnosti: readonly Miestnost[]
   vypocet: VypocetMiestnosti
   noveId: () => string
+  /**
+   * stav zdrojových konfigurátorov (`zdrojeGenerovania`) – iba závislá definícia (materiál 02): pridanie skupiny
+   * zvolí odporúčaný variant podľa prác, rýchly štart „ku všetkým prácam“ pridá skupiny k prácam zákazky; vynechané =
+   * skupiny sa nevyhodnocujú (01)
+   */
+  zdroje?: VstupGenerovania['zdroje']
+}
+
+/** Práce skupiny materiálu (`praceZPrace`) zo zdrojov kontextu; dlaždica, ktorá nie je skupina, alebo bez zdrojov undefined. */
+export function praceDlazdice(k: KontextAkcie, dl: Dlazdica): readonly VyskytPrace[] | undefined {
+  if (dl.mnozstvo.druh !== 'zPrace' || k.zdroje === undefined) return undefined
+  return praceZPrace(dl.mnozstvo, praceZdrojov(k.definicia, k.zdroje, k.miestnosti, k.vypocet).prace)
 }
 
 /** Voľby bez ničoho (prvý klik v module bez volieb ich zapíše s pripnutou revíziou). */
@@ -80,7 +98,8 @@ function sDlazdicou(konfig: KonfigModulu, id: Id, stav: KonfigModulu['dlazdice']
 
 /**
  * Zapne dlaždicu: vypnutá si pamätá výskyty (zapne sa s nimi), bez výskytu dostane prvý s predvolenými miestnosťami.
- * Vráti nové voľby a id posledného výskytu (rozbalí sa v editore). Zapnutú dlaždicu nemení.
+ * Skupina materiálu (so zdrojmi v kontexte) dostane počiatočný variant odporúčaný podľa prác (rozhodnutie k bodu 7),
+ * potom sa variant sám nemení. Vráti nové voľby a id posledného výskytu (rozbalí sa v editore). Zapnutú dlaždicu nemení.
  */
 export function zapniDlazdicu(k: KontextAkcie, konfig: KonfigModulu, id: Id): { konfig: KonfigModulu; vyskyt: string | null } {
   const stav = konfig.dlazdice[id]
@@ -88,7 +107,8 @@ export function zapniDlazdicu(k: KontextAkcie, konfig: KonfigModulu, id: Id): { 
   if (stav && stav.vyskyty.length > 0) return { konfig: sDlazdicou(konfig, id, { ...stav, zapnuta: true }), vyskyt: stav.vyskyty.at(-1)?.id ?? null }
   const najdena = dlazdicaKonfigu(k.definicia, konfig, id)
   if (!najdena) return { konfig, vyskyt: null }
-  const v = novyVyskyt(k.definicia, najdena.dlazdica, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: true })
+  const prace = praceDlazdice(k, najdena.dlazdica)
+  const v = novyVyskyt(k.definicia, najdena.dlazdica, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: true, ...(prace ? { prace } : {}) })
   return { konfig: sDlazdicou(konfig, id, { zapnuta: true, vyskyty: [v] }), vyskyt: v.id }
 }
 
@@ -223,7 +243,9 @@ export function nastavRozmer(konfig: KonfigModulu, id: Id, vyskyt: string, rozme
 function sSucastou(v: Vyskyt, sucast: Id, zmena: (s: StavSucasti) => StavSucasti): Vyskyt {
   const nova = zmena(v.sucasti[sucast] ?? {})
   const sucasti = { ...v.sucasti }
-  if (nova.zapnuta === undefined && nova.mnozstvo === undefined) delete sucasti[sucast]
+  // prázdny stav súčasti zanikne (aj „Ako sa to ráta“ bez prepisov)
+  if (nova.ako !== undefined && Object.keys(nova.ako).length === 0) delete nova.ako
+  if (nova.zapnuta === undefined && nova.mnozstvo === undefined && nova.ako === undefined) delete sucasti[sucast]
   else sucasti[sucast] = nova
   return { ...v, sucasti }
 }
@@ -233,10 +255,34 @@ export function prepniSucast(konfig: KonfigModulu, id: Id, vyskyt: string, sucas
   return zmenVyskyt(konfig, id, vyskyt, (v) => sSucastou(v, sucast, (s) => ({ ...s, zapnuta })))
 }
 
-/** Ručné množstvo súčasti (soklové lišty); null = „prepočítať“ podľa pravidla. */
+/** Ručné množstvo súčasti (soklové lišty, zakrývanie); null = „prepočítať“ podľa pravidla. */
 export function nastavMnozstvoSucasti(konfig: KonfigModulu, id: Id, vyskyt: string, sucast: Id, mnozstvo: Cislo | null): KonfigModulu {
   return zmenVyskyt(konfig, id, vyskyt, (v) =>
-    sSucastou(v, sucast, (s) => (mnozstvo === null ? (s.zapnuta === undefined ? {} : { zapnuta: s.zapnuta }) : { ...s, mnozstvo: naPresnost(mnozstvo, 'mnozstvo') })),
+    sSucastou(v, sucast, (s) => {
+      if (mnozstvo !== null) return { ...s, mnozstvo: naPresnost(mnozstvo, 'mnozstvo') }
+      const zvysok = { ...s }
+      delete zvysok.mnozstvo
+      return zvysok
+    }),
+  )
+}
+
+/**
+ * „Ako sa to ráta“ riadku materiálu (docs/KONFIGURATOR-MATERIAL.md §6): prepis spotreby a veľkosti balenia pre zvolený
+ * variant (`kluc` = `klucAko`); pole, ktoré sa nemení, sa neukladá. `null` = „vrátiť predvolené hodnoty“ (prepis
+ * variantu zanikne, prepisy iných variantov ostávajú). Hodnoty sú kladné čísla na presnosť množstva.
+ */
+export function nastavAko(konfig: KonfigModulu, id: Id, vyskyt: string, sucast: Id, kluc: string, prepis: PrepisSpotreby | null): KonfigModulu {
+  return zmenVyskyt(konfig, id, vyskyt, (v) =>
+    sSucastou(v, sucast, (s) => {
+      const ako = { ...(s.ako ?? {}) }
+      const novy: PrepisSpotreby = {}
+      if (prepis?.spotreba !== undefined) novy.spotreba = naPresnost(prepis.spotreba, 'mnozstvo')
+      if (prepis?.balenie !== undefined) novy.balenie = naPresnost(prepis.balenie, 'mnozstvo')
+      if (novy.spotreba === undefined && novy.balenie === undefined) delete ako[kluc]
+      else ako[kluc] = novy
+      return { ...s, ako }
+    }),
   )
 }
 
@@ -292,9 +338,11 @@ export type VstupVlastnejVolby = {
   percento: Cislo | null
   /** výška v m */
   vyska: Cislo | null
+  /** veľkosť balenia vlastného variantu materiálu (v jednotke spotreby: 25 kg); null = ako pravidlo */
+  balenie?: Cislo | null
 }
 
-export type PoleVlastnejVolby = 'nazov' | 'a' | 'b' | 'cena' | 'percento' | 'vyska'
+export type PoleVlastnejVolby = 'nazov' | 'a' | 'b' | 'cena' | 'percento' | 'vyska' | 'balenie'
 
 export type VysledokVlastnejVolby = { ok: true; volba: VolbaZakazky; cena: Cislo | null } | { ok: false; pole: PoleVlastnejVolby; chyba: string }
 
@@ -326,6 +374,16 @@ export function vlastnaVolba(parameter: ParameterSVolbami & { vlastna: VlastnaVo
     case 'vyska':
       if (!kladne(vstup.vyska)) return { ok: false, pole: 'vyska', chyba: 'Doplňte výšku v metroch.' }
       return { ok: true, volba: { ...zaklad, nazov: `${fcislo(vstup.vyska, 2, 2)} m`, vyska: naPresnost(vstup.vyska, 'mnozstvo') }, cena: null }
+    case 'material': {
+      // vlastný variant materiálu (ukážka „+ vlastné“): názov, balenie (nepovinné – inak ako pravidlo) a cena za balenie
+      if (!nazov) return { ok: false, pole: 'nazov', chyba: 'Doplňte názov.' }
+      const balenie = vstup.balenie ?? null
+      if (balenie !== null && !kladne(balenie)) return { ok: false, pole: 'balenie', chyba: 'Balenie musí byť kladné číslo.' }
+      if (!nezaporne(vstup.cena, 'cena')) return { ok: false, pole: 'cena', chyba: 'Doplňte cenu.' }
+      const volba: VolbaCeny = { ...zaklad, nazov, katalog: null, rozmer: null }
+      if (balenie !== null) volba.balenie = naPresnost(balenie, 'mnozstvo')
+      return { ok: true, volba, cena: vstup.cena }
+    }
     default:
       if (!nazov) return { ok: false, pole: 'nazov', chyba: 'Doplňte názov.' }
       if (!nezaporne(vstup.cena, 'cena')) return { ok: false, pole: 'cena', chyba: 'Doplňte cenu.' }
@@ -356,10 +414,13 @@ export function pridajVlastnuVolbu(
 // Rýchly štart, odporúčanie, začať odznova, vlastná práca, rozpočet naživo
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Rýchly štart (ako `stavPresetu` ukážky): dlaždice nahradia výskyty štartu; vlastné voľby, práce a prepisy ostávajú. */
+/**
+ * Rýchly štart (ako `stavPresetu` ukážky): dlaždice nahradia výskyty štartu; vlastné voľby, práce a prepisy ostávajú.
+ * So zdrojmi v kontexte (materiál 02): skupiny k prácam zákazky s odporúčaným variantom, „ku všetkým prácam“.
+ */
 export function rychlyStart(k: KontextAkcie, konfig: KonfigModulu, start: Id): KonfigModulu {
   const s = k.definicia.rychleStarty.find((x) => x.id === start)
-  return s ? konfigZRychlehoStartu(k.definicia, s, konfig, k.miestnosti, k.vypocet, k.noveId) : konfig
+  return s ? konfigZRychlehoStartu(k.definicia, s, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje) : konfig
 }
 
 /** Začať odznova: bez dlaždíc, vlastných volieb, vlastných prác a prepisov (miestnosti ostávajú, revízia tiež). */
@@ -396,9 +457,13 @@ export type VstupVlastnejPrace = {
   zdroj: ZdrojVlastnejPrace
   /** položka cenníka (našepkávanie) so snímkou ceny; null = mimo cenníka */
   katalog: { id: Uuid; snimka: SnimkaCeny } | null
+  /** „+ Vlastný materiál“ vnútri skupiny materiálu (riadky idú za skupinu a vznikajú iba pri existujúcej práci) */
+  skupina?: Id
+  /** zadané množstvo (vlastný materiál – kusy alebo ručné množstvo); vynechané = predvolené (1) */
+  mnozstvo?: Cislo | null
 }
 
-export type VysledokVlastnejPrace = { ok: true; konfig: KonfigModulu; dlazdica: Id } | { ok: false; pole: 'nazov' | 'cena'; chyba: string }
+export type VysledokVlastnejPrace = { ok: true; konfig: KonfigModulu; dlazdica: Id } | { ok: false; pole: 'nazov' | 'cena' | 'mnozstvo'; chyba: string }
 
 /**
  * „Pridať do kroku“: nová vlastná dlaždica (id `x-<uuid>`) s jedným zapnutým výskytom (miestnosti = všetky). Cena:
@@ -409,15 +474,28 @@ export function pridajVlastnuPracu(k: KontextAkcie, konfig: KonfigModulu, vstup:
   if (!nazov) return { ok: false, pole: 'nazov', chyba: 'Doplňte názov práce.' }
   if (vstup.katalog === null && (vstup.cena === null || !vRozsahu(vstup.cena, 'cena'))) return { ok: false, pole: 'cena', chyba: 'Doplňte cenu za jednotku.' }
   if (vstup.cena !== null && !vRozsahu(vstup.cena, 'cena')) return { ok: false, pole: 'cena', chyba: 'Cena nesmie byť záporná.' }
+  const mnozstvo = vstup.mnozstvo ?? null
+  if (mnozstvo !== null && !(vRozsahu(mnozstvo, 'mnozstvo') && d(mnozstvo).gt(0))) return { ok: false, pole: 'mnozstvo', chyba: 'Množstvo musí byť kladné číslo.' }
   const id = `x-${k.noveId()}`
   const v: VlastnaDlazdica = { id, krok: vstup.krok, nazov, mj: vstup.mj.trim().slice(0, 20) || 'ks', katalog: vstup.katalog?.id ?? null, mnozstvo: vstup.zdroj }
+  if (vstup.skupina !== undefined) v.skupina = vstup.skupina
   let novy: KonfigModulu = { ...konfig, vlastneDlazdice: [...konfig.vlastneDlazdice, v] }
   if (vstup.katalog) novy = { ...novy, ceny: { ...novy.ceny, [vstup.katalog.id]: vstup.katalog.snimka } }
-  const vyskyt = novyVyskyt(k.definicia, dlazdicaVlastnejPrace(v), novy, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: true })
+  let vyskyt = novyVyskyt(k.definicia, dlazdicaVlastnejPrace(v), novy, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: true })
+  if (mnozstvo !== null && vstup.zdroj === 'kusy') vyskyt = { ...vyskyt, kusy: cislo(D.min(D.max(d(mnozstvo).toDecimalPlaces(0, D.ROUND_HALF_UP), 1), 999_999)) }
+  else if (mnozstvo !== null && vstup.zdroj === 'rucne') vyskyt = { ...vyskyt, vlastne: naPresnost(mnozstvo, 'mnozstvo') }
   novy = sDlazdicou(novy, id, { zapnuta: true, vyskyty: [vyskyt] })
   const inaCena = vstup.cena !== null && (zaklad.predajKatalogu === null || naPresnost(vstup.cena, 'cena') !== naPresnost(zaklad.predajKatalogu, 'cena'))
   if (inaCena && vstup.cena !== null) novy = nastavPrepisCeny(novy, id, vstup.cena, { snimka: vstup.katalog?.snimka, prirazka: zaklad.prirazka })
   return { ok: true, konfig: novy, dlazdica: id }
+}
+
+/** Merné jednotky vlastného materiálu, ktoré sa rátajú na celé kusy (počítadlo); ostatné majú ručné množstvo. */
+const KUSOVE_MJ = new Set(['ks', 'set', 'sada', 'bal', 'vrece', 'kanister', 'vedro', 'plechovka', 'kartuša', 'platňa', 'rol', 'kpl'])
+
+/** Odkiaľ vlastný materiál berie množstvo: kusové MJ počítadlo, inak zadané množstvo (m², bm, kg …). */
+export function zdrojVlastnehoMaterialu(mj: string): ZdrojVlastnejPrace {
+  return KUSOVE_MJ.has(mj.trim()) ? 'kusy' : 'rucne'
 }
 
 /** „Odstrániť prácu zo zoznamu“: vlastná dlaždica, jej výskyty a prepis ceny zaniknú. */

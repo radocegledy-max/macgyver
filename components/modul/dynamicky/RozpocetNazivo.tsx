@@ -29,7 +29,7 @@ export type RozpocetNazivoProps = {
  * odoberie výskyt, súčasť ju vypne – oznam s Vrátiť). Prázdny: „Zatiaľ nič. Kliknite na prácu a hneď uvidíte cenu.“
  */
 export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulke }: RozpocetNazivoProps) {
-  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne } = useDynamicky()
+  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne, prace } = useDynamicky()
   const { prejdi } = useKonfigurator()
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
@@ -91,14 +91,20 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
           )}
         </p>
       </div>
-      <div className={cx('min-h-0 flex-1 overflow-y-auto pb-4 pt-1.5', vDialogu ? '-mx-1' : 'px-2.5')}>
+      {/* Čitateľ nemá v zozname nič fokusovateľné – posúvaný zoznam musí dostať focus sám (klávesnica, axe) */}
+      <div
+        className={cx('min-h-0 flex-1 overflow-y-auto pb-4 pt-1.5', vDialogu ? '-mx-1' : 'px-2.5')}
+        tabIndex={upravy ? undefined : 0}
+        role={upravy ? undefined : 'region'}
+        aria-label={upravy ? undefined : 'Riadky rozpočtu'}
+      >
         {prazdny ? (
           <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center text-ink-2" data-rz="rozpocet-prazdny">
             <Icon name="zoznam" size={30} />
             <p className="text-[13.5px] leading-normal">
               <b className="font-bold text-ink">Zatiaľ nič.</b>
               <br />
-              Kliknite na prácu a hneď uvidíte cenu.
+              {prace !== null ? 'Pridajte materiál k práci a hneď uvidíte cenu.' : 'Kliknite na prácu a hneď uvidíte cenu.'}
             </p>
           </div>
         ) : (

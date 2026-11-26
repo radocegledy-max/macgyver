@@ -126,6 +126,14 @@ describe('Späť a Ďalej', () => {
     expect(navigaciaKroku({ kod: 'okna', index: 0, pocetKrokov: 2, zapnute })).toMatchObject({ spat: { href: '/vymery' }, dalej: { druh: 'krok', index: 1 } })
     expect(navigaciaKroku({ kod: 'okna', index: 1, pocetKrokov: 2, zapnute })).toMatchObject({ dalej: { href: '/ponuka' }, coDalej: { druh: 'ponuka' } })
   })
+
+  it('skryté kroky (materiál bez prác) Späť a Ďalej preskočia; otvorený skrytý krok vedie na susedné viditeľné', () => {
+    const viditelne = [0, 3, 5]
+    expect(navigaciaKroku({ kod: 'dvere', index: 0, pocetKrokov: 6, zapnute, viditelne })).toMatchObject({ dalej: { druh: 'krok', index: 3 }, coDalej: { druh: 'krok', index: 3 } })
+    expect(navigaciaKroku({ kod: 'dvere', index: 3, pocetKrokov: 6, zapnute, viditelne })).toMatchObject({ spat: { druh: 'krok', index: 0 }, dalej: { druh: 'krok', index: 5 } })
+    expect(navigaciaKroku({ kod: 'dvere', index: 5, pocetKrokov: 6, zapnute, viditelne })).toMatchObject({ spat: { druh: 'krok', index: 3 }, coDalej: { druh: 'konfigurator', kod: 'svietidla' } })
+    expect(navigaciaKroku({ kod: 'dvere', index: 1, pocetKrokov: 6, zapnute, viditelne: [3, 5] })).toMatchObject({ spat: { druh: 'adresa', href: '/modul/stavba-praca?krok=posledny' }, dalej: { druh: 'krok', index: 3 } })
+  })
 })
 
 describe('texty', () => {
