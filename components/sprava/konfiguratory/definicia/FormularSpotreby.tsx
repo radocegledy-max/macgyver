@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Pole, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
@@ -170,8 +170,8 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
               </p>
               <ul className="mt-2 grid gap-2">
                 {variant.volby.map((v) => (
-                  <li key={v.id} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_10rem]" data-variant={v.nazov}>
-                    <span className="text-sm font-bold text-ink sm:pb-3">{v.nazov}</span>
+                  <li key={v.id} className="grid grid-cols-2 items-start gap-x-2 gap-y-1" data-variant={v.nazov}>
+                    <span className="col-span-2 text-sm font-bold text-ink [overflow-wrap:anywhere]">{v.nazov}</span>
                     <PoleCisla
                       popis={
                         <>
@@ -200,9 +200,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                         jednotka={mjL(p.jednotka)}
                         rz="balenie-variantu"
                       />
-                    ) : (
-                      <span aria-hidden="true" />
-                    )}
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -338,13 +336,36 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
   )
 }
 
-/** Jednotka potreby (kg, l, m …) – text s návrhmi (bežné jednotky a číselník). */
+/** Jednotka potreby (kg, l, m …) – text s návrhmi (bežné jednotky a číselník); prázdny text sa neuloží. */
 function PoleJednotky({ id, hodnota, onZmen }: { id: string; hodnota: string; onZmen: (j: string) => void }) {
   const { data } = useEditor()
+  const [text, setText] = useState(hodnota)
+  const [posledna, setPosledna] = useState(hodnota)
+  // nová hodnota zvonka (Vrátiť, iný riadok) prepíše text
+  if (posledna !== hodnota) {
+    setPosledna(hodnota)
+    if (text.trim() !== hodnota) setText(hodnota)
+  }
   const navrhy = [...new Set([...JEDNOTKY_POTREBY, ...data.jednotky.filter((j) => j.aktivna).map((j) => j.znacka)])]
   return (
     <>
-      <Pole popis="Jednotka spotreby" value={hodnota} maxLength={20} list={id} onChange={(e) => onZmen(e.currentTarget.value.trim() || hodnota)} napoveda="kg, l, m, m², ks …" data-rz="jednotka-spotreby" />
+      <Pole
+        popis="Jednotka spotreby"
+        value={text}
+        maxLength={20}
+        list={id}
+        onChange={(e) => {
+          const t = e.currentTarget.value
+          setText(t)
+          if (t.trim()) {
+            setPosledna(t.trim())
+            onZmen(t.trim())
+          }
+        }}
+        chyba={text.trim() ? undefined : 'Doplňte jednotku, napríklad kg.'}
+        napoveda="kg, l, m, m², ks …"
+        data-rz="jednotka-spotreby"
+      />
       <datalist id={id}>
         {navrhy.map((n) => (
           <option key={n} value={n} />

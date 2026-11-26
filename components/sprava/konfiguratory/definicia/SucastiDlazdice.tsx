@@ -203,6 +203,14 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
   const [oznam, setOznam] = useState<{ text: string; vratit: () => void } | null>(null)
   const praca = dl.mnozstvo.druh === 'zPrace' ? (pracaSkupiny(data.zdroje, dl.mnozstvo)?.dlazdica ?? null) : null
   const zmenSucast = (i: number, s: Sucast) => zmen({ ...dl, sucasti: dl.sucasti.map((x, j) => (j === i ? s : x)) })
+  /** Cena riadku do zoznamu: položka cenníka menom; cena podľa variantu spotreby sa neopakuje (povie to spotreba). */
+  const textCenyRiadku = (s: Sucast): string | null => {
+    const c = s.cena
+    if (c.druh === 'katalog') return polozky[c.katalog]?.nazov ?? 'položka cenníka'
+    if (c.druh === 'ziadna') return 'bez ceny – doplní rozpočtár'
+    if (s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === c.parameter) return null
+    return `cena podľa variantu ${dl.parametre.find((x) => x.id === c.parameter)?.nazov ?? ''}`.trim()
+  }
   return (
     <div data-rz="sucasti-dlazdice">
       <Blok
@@ -215,7 +223,7 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
             <li key={s.id} data-sucast={s.nazov}>
               <RozbalovaciRiadok
                 nazov={s.nazov}
-                popis={`${textPravidla(s.mnozstvo, dl, s.mj)} · ${textCeny(s.cena, dl)}${s.ak ? ` · iba keď ${textPodmienkyPrace(praca, s.ak)}` : ''}${s.zapnuta ? '' : ' · ešte sa hodí (pridá ho rozpočtár)'}`}
+                popis={[textPravidla(s.mnozstvo, dl, s.mj), textCenyRiadku(s), s.ak ? `iba keď ${textPodmienkyPrace(praca, s.ak)}` : null, s.zapnuta ? null : 'ešte sa hodí (pridá ho rozpočtár)'].filter(Boolean).join(' · ')}
                 otvoreny={otvorena === s.id}
                 onPrepni={(o) => setOtvorena(o ? s.id : null)}
                 cinnosti={

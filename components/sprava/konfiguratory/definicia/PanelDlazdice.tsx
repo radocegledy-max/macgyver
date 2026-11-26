@@ -9,8 +9,8 @@ import type { DefiniciaKonfiguratora, Dlazdica, Id } from '@/lib/kalkulacia/konf
 import { chybyDefinicie, textChyby, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
-import { miestoDlazdice, nahradDlazdicu, novaDlazdica, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku } from '@/lib/sprava/definicia/upravy'
-import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
+import { miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { pracaSkupiny, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
 import { PanelEditora } from './PanelEditora'
@@ -19,6 +19,21 @@ import { Blok } from './prvky'
 import { SablonaNazvu } from './SablonaNazvu'
 import { OdpoctyDlazdice, SucastiDlazdice } from './SucastiDlazdice'
 import { ZakladDlazdice } from './ZakladDlazdice'
+
+/**
+ * Nová dlaždica v kroku: v kroku s materiálom k práci rovno materiál k práci zdroja, ktorá ho ešte nemá – najprv
+ * z rovnomenného kroku zdroja (Podlahy → Plávajúca podlaha); Admin prácu zmení v Základe. Inde dlaždica na kusy.
+ */
+function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly ZdrojDefinicieSpravy[]): Dlazdica {
+  const krok = def.kroky.find((k) => k.id === krokId)
+  const sSkupinou = krok?.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ?? false
+  const vsetky = zdroje.flatMap((z) => vsetkyDlazdice(z.definicia).map((m) => ({ kod: z.kod, dlazdica: m.dlazdica, rovnaky: m.krok.nazov === krok?.nazov })))
+  const prace = [...vsetky.filter((x) => x.rovnaky), ...vsetky.filter((x) => !x.rovnaky)]
+  if (!sSkupinou || prace.length === 0) return novaDlazdica(def, 'Nová práca')
+  const maju = new Set(vsetkyDlazdice(def).flatMap((m) => (m.dlazdica.mnozstvo.druh === 'zPrace' ? [`${m.dlazdica.mnozstvo.modul}:${m.dlazdica.mnozstvo.dlazdica}`] : [])))
+  const p = prace.find((x) => !maju.has(`${x.kod}:${x.dlazdica.id}`)) ?? prace[0]!
+  return novaDlazdicaZPrace(def, p.kod, p.dlazdica)
+}
 
 /** Čo panel upravuje: existujúcu dlaždicu, alebo novú v kroku (dlaždice kroku alebo jeho detaily). */
 export type CielDlazdice = { druh: 'existujuca'; id: Id; cast?: CastDlazdice } | { druh: 'nova'; krokId: Id; kde: 'dlazdice' | 'detaily' }
@@ -41,7 +56,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const router = useRouter()
   const { definicia, data, ceny, uloz } = useEditor()
   const miesto = ciel.druh === 'existujuca' ? miestoDlazdice(definicia, ciel.id) : null
-  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? novaDlazdica(definicia, 'Nová práca'))
+  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? (ciel.druh === 'nova' ? novaVKroku(definicia, ciel.krokId, data.zdroje) : novaDlazdica(definicia, 'Nová práca')))
   const [dl, setDl] = useState<Dlazdica>(povodna)
   const [povodnyKrok, setPovodnyKrok] = useState<Id>(miesto?.krok.id ?? (ciel.druh === 'nova' ? ciel.krokId : ''))
   const [krokId, setKrokId] = useState<Id>(povodnyKrok)

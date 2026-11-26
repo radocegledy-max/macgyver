@@ -10,7 +10,7 @@ import { cx } from '@/components/ui/cx'
 import { pasmoPravidla } from '@/lib/kalkulacia/konfigurator'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { mjL } from '@/lib/kalkulacia/format'
+import { mjL, plural } from '@/lib/kalkulacia/format'
 import type { Dlazdica, Parameter, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
 import { jednotkaZakladu, textParametra, TYPY_PARAMETROV, TYPY_PARAMETROV_SKUPINY } from '@/lib/sprava/definicia/texty'
 import { bezPoli, nahradParameter, novaVolba, novyParameter, posunVZozname, pridajVolbu, volbaRezervy, zmenTypParametra, type TypParametra } from '@/lib/sprava/definicia/upravy'
@@ -91,7 +91,7 @@ export function ParametreDlazdice({ dl, zmen, sekcia }: ParametreDlazdiceProps) 
             <li key={p.id} data-parameter={p.nazov}>
               <RozbalovaciRiadok
                 nazov={p.nazov}
-                popis={textParametra(p)}
+                popis={skupina ? textParametraSkupiny(p) : textParametra(p)}
                 otvoreny={otvoreny === p.id}
                 onPrepni={(o) => setOtvoreny(o ? p.id : null)}
                 cinnosti={
@@ -236,12 +236,14 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
   }
   return (
     <fieldset className="min-w-0" data-rz="volby-parametra">
-      <legend className="text-sm font-bold text-ink">Voľby ({p.volby.length})</legend>
+      <legend className="text-sm font-bold text-ink">
+        {variant ? 'Varianty' : 'Voľby'} ({p.volby.length})
+      </legend>
       <ol className="mt-1.5 grid gap-2" aria-label={`Voľby parametra ${p.nazov}`}>
         {p.volby.map((v, i) => (
           <li key={v.id} className="rounded-xl bg-card-2 p-2.5" data-volba={v.nazov}>
             <div className="flex items-end gap-1">
-              <Pole popis={`${i + 1}. voľba`} value={v.nazov} maxLength={120} onChange={(e) => zmenVolbu(i, { ...v, nazov: e.currentTarget.value })} className="min-w-0 flex-1" />
+              <Pole popis={`${i + 1}. ${variant ? 'variant' : 'voľba'}`} value={v.nazov} maxLength={120} onChange={(e) => zmenVolbu(i, { ...v, nazov: e.currentTarget.value })} className="min-w-0 flex-1" />
               <TlacidlaRiadku
                 nazov={`voľbu ${v.nazov}`}
                 prvy={i === 0}
@@ -289,7 +291,7 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
       </ol>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <Pole
-          popis="Nová voľba"
+          popis={variant ? 'Nový variant' : 'Nová voľba'}
           value={nova}
           maxLength={120}
           placeholder={variant ? 'napr. Flexibilné' : p.typ === 'cena' ? 'napr. 90 × 90' : 'Názov voľby'}
@@ -304,12 +306,17 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
           data-rz="nova-volba"
         />
         <Button variant="pridat" size="md" onClick={pridaj}>
-          + Pridať voľbu
+          {variant ? '+ Pridať variant' : '+ Pridať voľbu'}
         </Button>
       </div>
       <div className="mt-3 grid gap-3">
-        <VyberPola popis="Predvolená voľba" value={p.predvolena ?? ''} onChange={(e) => zmen({ ...p, predvolena: e.currentTarget.value || null } as Parameter)} napoveda="Vybraná pri novom výskyte.">
-          <option value="">žiadna – vyberie rozpočtár</option>
+        <VyberPola
+          popis={variant ? 'Predvolený variant' : 'Predvolená voľba'}
+          value={p.predvolena ?? ''}
+          onChange={(e) => zmen({ ...p, predvolena: e.currentTarget.value || null } as Parameter)}
+          napoveda={variant ? 'Vybraný, keď rozpočtár materiál pridá – ak práca neodporučí iný.' : 'Vybraná pri novom výskyte.'}
+        >
+          <option value="">{variant ? 'žiadny – vyberie rozpočtár' : 'žiadna – vyberie rozpočtár'}</option>
           {p.volby.map((v) => (
             <option key={v.id} value={v.id}>
               {v.nazov}
@@ -474,4 +481,14 @@ function RezervaEditor({ p, zmen }: { p: ParameterRezervy; zmen: (p: Parameter) 
       </VyberPola>
     </fieldset>
   )
+}
+
+/** Popis parametra materiálu k práci v zozname: „Variant materiálu · 2 varianty“, „0 % · 5 % · 10 % · 15 % · predvolene 10 %“. */
+function textParametraSkupiny(p: Parameter): string {
+  if (p.typ === 'rezerva') {
+    const predvolena = p.volby.find((v) => v.id === p.predvolena)?.nazov
+    return `${p.volby.map((v) => v.nazov).join(' · ')}${predvolena ? ` · predvolene ${predvolena}` : ''}`
+  }
+  if (p.typ === 'cena') return `Variant materiálu · ${plural(p.volby.length, 'variant', 'varianty', 'variantov')}`
+  return textParametra(p)
 }

@@ -41,10 +41,15 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
     [definicia, ceny, data.prirazka, data.vypocet, miestnosti],
   )
   const plocha = miestnosti.length
+  const zavisia = definicia.rychleStarty.filter((r) => zavisiOdPrac(definicia, r)).length
+  const popis =
+    zavisia > 0 && zavisia === definicia.rychleStarty.length
+      ? '„Začnite jedným klikom“ v zákazke – materiál k prácam naraz. Počet položiek a suma závisia od prác v zákazke – ukážu sa až tam.'
+      : `„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti)${zavisia > 0 ? '; materiál k práci závisí od prác v zákazke' : ''}.`
   return (
     <BoxCasti
       nadpis="Rýchle štarty"
-      popis={`„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti).`}
+      popis={popis}
       data-rz="rychle-starty"
     >
       <TeloBoxu>
@@ -195,7 +200,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   return (
     <PanelEditora
       nadpis={novy ? 'Nový rýchly štart' : povodny.nazov}
-      podnadpis="Rýchly štart nahradí výber dlaždíc v zákazke týmito výskytmi."
+      podnadpis={kVsetkym ? 'Rýchly štart pridá v zákazke materiál k prácam, ktoré v nej sú.' : 'Rýchly štart nahradí výber dlaždíc v zákazke týmito výskytmi.'}
       tlacidlo={novy ? 'Pridať rýchly štart' : 'Uložiť rýchly štart'}
       zmenene={zmenene}
       chyby={chyby}
