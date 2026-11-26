@@ -9,11 +9,13 @@ import { Icon } from '@/components/ui/Icon'
 import { Pole, TRIEDA_POLA, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
+import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
 import { fcislo, plural } from '@/lib/kalkulacia/format'
-import type { Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby } from '@/lib/sprava/definicia/chyby'
-import { miestnostiNahladu, nahladStartu, zavisiOdPrac, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
-import { textVyberu } from '@/lib/sprava/definicia/texty'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import { chybyDefinicie, textChyby, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import { kdeStartu, kusyStartu, nastavKusyStartu, zmenKdeStartu, type KdeStartu } from '@/lib/sprava/definicia/formular'
+import { miestnostiNahladu, nahladStartu, nahladVyskytuStartu, zavisiOdPrac, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
+import { textInde, textKamIdePrvyKus, textVyberu } from '@/lib/sprava/definicia/texty'
 import { bezPoli, miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
@@ -164,6 +166,98 @@ function ParametreVyskytu({ dl, hodnoty, onZmen }: { dl: Dlazdica; hodnoty: Reco
   )
 }
 
+/**
+ * Telo výskytu štartu (rýchly štart, odporúčanie „Čo pridá“): miestnosti pri dlaždici z miestností, voľby parametrov,
+ * kusy pri kusovej dlaždici; pri veci (kusy po miestnostiach) „Kde“ – ako pri dlaždici, podľa návrhu alebo vybrané
+ * miestnosti s počtom kusov v každej – a náhľad, kam a koľko kusov by išlo na miestnostiach zo šablóny.
+ */
+export function TeloVyskytuStartu({
+  v,
+  dl,
+  def,
+  onZmen,
+  miestnosti,
+  vypocet,
+}: {
+  v: VyskytStartu
+  dl: Dlazdica
+  def: DefiniciaKonfiguratora
+  onZmen: (v: VyskytStartu) => void
+  miestnosti: readonly Miestnost[]
+  vypocet: VypocetMiestnosti
+}) {
+  const { data } = useEditor()
+  const navrhy = zname(def, data.sablonaMiestnosti)
+  const kusyV = dl.mnozstvo.druh === 'kusyVMiestnostiach' ? dl.mnozstvo : null
+  const kde = kdeStartu(v)
+  const nahlad = useMemo(() => (kusyV ? nahladVyskytuStartu(def, v, { miestnosti, vypocet }) : null), [kusyV, def, v, miestnosti, vypocet])
+  return (
+    <div className="mt-2 grid gap-2" data-rz="telo-vyskytu">
+      {dl.mnozstvo.druh === 'miestnosti' && (
+        <>
+          <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => onZmen({ ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
+          {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
+        </>
+      )}
+      {kusyV && (
+        <div className="grid gap-2" data-rz="kde-vyskytu">
+          <VyberPola
+            popis="Kde"
+            value={kde}
+            onChange={(e) => onZmen(zmenKdeStartu(v, e.currentTarget.value as KdeStartu, navrhy))}
+            napoveda={kde === 'predvolene' ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty))}.` : kde === 'navrh' ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.' : 'V každej vybranej miestnosti zákazky rovnaký počet kusov.'}
+          >
+            <option value="predvolene">Ako pri dlaždici (kam ide prvý kus)</option>
+            {(dl.navrhMnozstva || kde === 'navrh') && <option value="navrh">Podľa návrhu – {dl.navrhMnozstva?.text ?? 'dlaždica návrh nemá'}</option>}
+            <option value="vybrane">Vybrané miestnosti</option>
+          </VyberPola>
+          {kde === 'vybrane' && v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
+          {kde !== 'navrh' && (
+            <PoleCisla
+              popis={kde === 'vybrane' ? 'Kusov v každej' : 'Koľko kusov'}
+              hodnota={kusyStartu(v)}
+              onZmen={(x) => x !== null && onZmen(nastavKusyStartu(v, x))}
+              miest={0}
+              className="max-w-40"
+              rz="kusy-vyskytu"
+            />
+          )}
+          {nahlad && (
+            <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-vyskytu">
+              {nahlad.kusy !== null ? (
+                <>
+                  Na šablóne miestností: <strong className="font-bold text-ink num">{fcislo(nahlad.kusy, 0, 0)} ks</strong> – {nahlad.kde}
+                </>
+              ) : (
+                'Na miestnostiach zo šablóny by sa vec nepridala – žiadna miestnosť nespĺňa výber (v zákazke s inými miestnosťami áno).'
+              )}
+            </p>
+          )}
+        </div>
+      )}
+      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => onZmen({ ...v, parametre })} />
+      {dl.mnozstvo.druh === 'kusy' && (
+        <div className="flex flex-wrap items-end gap-2">
+          <VyberPola
+            popis="Kusy"
+            value={v.mnozstvo?.druh ?? ''}
+            onChange={(e) => {
+              const x = e.currentTarget.value
+              onZmen({ ...v, mnozstvo: x === 'pevne' ? { druh: 'pevne', hodnota: '1' } : x === 'navrh' ? { druh: 'navrh' } : null })
+            }}
+            className="min-w-0 basis-48"
+          >
+            <option value="">predvolené ({dl.mnozstvo.predvolene})</option>
+            <option value="pevne">pevný počet</option>
+            {dl.navrhMnozstva && <option value="navrh">{dl.navrhMnozstva.text}</option>}
+          </VyberPola>
+          {v.mnozstvo?.druh === 'pevne' && <PoleCisla popis="Počet" hodnota={v.mnozstvo.hodnota} onZmen={(x) => x !== null && onZmen({ ...v, mnozstvo: { druh: 'pevne', hodnota: x } })} className="w-32" />}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Panel rýchleho štartu: názov, ikona, výskyty (dlaždica, miestnosti, parametre, kusy) a náhľad počtu a sumy. */
 export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: () => void }) {
   const router = useRouter()
@@ -174,7 +268,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   const [novy, setNovy] = useState(!existujuci)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajRychlyStart(definicia, start) : nahradRychlyStart(definicia, start)), [definicia, start, novy])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, data.zdroje).map(textChyby), [novaDef, definicia, data.zdroje])
+  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, zdrojeOverenia(data)).map(textChyby), [novaDef, definicia, data])
   const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
   const zavisi = zavisiOdPrac(novaDef, start)
   const nahlad = useMemo(
@@ -183,7 +277,6 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   )
   const kVsetkym = start.vsetkyZPrace !== undefined
   const dlazdice = vsetkyDlazdice(definicia)
-  const navrhy = zname(definicia, data.sablonaMiestnosti)
   const zmenene = novy || JSON.stringify(start) !== JSON.stringify(povodny)
   const zmenVyskyt = (i: number, v: VyskytStartu) => setStart({ ...start, vyskyty: start.vyskyty.map((x, j) => (j === i ? v : x)) })
 
@@ -301,35 +394,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
                       onOdober={() => setStart({ ...start, vyskyty: start.vyskyty.filter((_, j) => j !== i) })}
                     />
                   </div>
-                  {dl && (
-                    <div className="mt-2 grid gap-2">
-                      {dl.mnozstvo.druh === 'miestnosti' && (
-                        <>
-                          <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => zmenVyskyt(i, { ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
-                          {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(miestnosti) => zmenVyskyt(i, { ...v, miestnosti })} navrhy={navrhy} sPrvou />}
-                        </>
-                      )}
-                      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => zmenVyskyt(i, { ...v, parametre })} />
-                      {dl.mnozstvo.druh === 'kusy' && (
-                        <div className="flex flex-wrap items-end gap-2">
-                          <VyberPola
-                            popis="Kusy"
-                            value={v.mnozstvo?.druh ?? ''}
-                            onChange={(e) => {
-                              const x = e.currentTarget.value
-                              zmenVyskyt(i, { ...v, mnozstvo: x === 'pevne' ? { druh: 'pevne', hodnota: '1' } : x === 'navrh' ? { druh: 'navrh' } : null })
-                            }}
-                            className="min-w-0 basis-48"
-                          >
-                            <option value="">predvolené ({dl.mnozstvo.predvolene})</option>
-                            <option value="pevne">pevný počet</option>
-                            {dl.navrhMnozstva && <option value="navrh">{dl.navrhMnozstva.text}</option>}
-                          </VyberPola>
-                          {v.mnozstvo?.druh === 'pevne' && <PoleCisla popis="Počet" hodnota={v.mnozstvo.hodnota} onZmen={(x) => x !== null && zmenVyskyt(i, { ...v, mnozstvo: { druh: 'pevne', hodnota: x } })} className="w-32" />}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {dl && <TeloVyskytuStartu v={v} dl={dl} def={definicia} onZmen={(x) => zmenVyskyt(i, x)} miestnosti={miestnosti} vypocet={data.vypocet} />}
                 </li>
               )
             })}

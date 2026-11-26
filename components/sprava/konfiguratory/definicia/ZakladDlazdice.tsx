@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { mjL } from '@/lib/kalkulacia/format'
 import type { ClenPlochy, DefiniciaKonfiguratora, Dlazdica, Id, VelicinaMiestnosti, VyberMiestnosti, ZdrojMnozstva } from '@/lib/kalkulacia/konfigurator/typy'
-import { NAVRHY_MNOZSTVA, VELICINY, VYBERY_MIESTNOSTI, ZDROJE_MNOZSTVA } from '@/lib/sprava/definicia/texty'
-import { bezSkupiny, idZNazvu, naSkupinu, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
-import { pracaSkupiny, type ZdrojDefinicieSpravy, type ZdrojSkupiny } from '@/lib/sprava/definicia/zdroje'
+import { NAVRHY_MNOZSTVA, textInde, VELICINY, VYBERY_MIESTNOSTI, ZDROJE_MNOZSTVA } from '@/lib/sprava/definicia/texty'
+import { bezPoli, bezSkupiny, idZNazvu, jeVec, maVeci, naKusyPoMiestnostiach, naSkupinu, nastavBezHlavnehoRiadku, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy, type ZdrojSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { CenaEditor } from './CenaEditor'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { PodmienkaPraceEditor } from './PodmienkaPrace'
 import { Blok, ikonyNaVyber, PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
+import { KamIdePrvyKus, ZnackyDlazdice } from './Veci'
 
 /** Známe značky miestností: zo šablóny a z definície (výbery miestností, návrhy). */
 export function zname(def: DefiniciaKonfiguratora, sablona: readonly { znacky: readonly string[] }[]): string[] {
@@ -51,15 +52,29 @@ function novyZdroj(druh: ZdrojMnozstva['druh'], dl: Dlazdica, def: DefiniciaKonf
       // naSkupinu ho nahradí prvou prácou zdroja (ZakladDlazdice)
       return { druh, modul: '', dlazdica: dl.id, ak: null }
     case 'kusyVMiestnostiach':
-      // kolo k14 fáza A: iba aby sa dal typ zostaviť – blok „Kam ide prvý kus“ dorobí Správa (B2)
+      // ZakladDlazdice prepína cez naKusyPoMiestnostiach (bez hlavného riadku); prvý kus do ktorejkoľvek miestnosti
       return { druh, predvolene: [{ kazda: true }] }
+  }
+}
+
+/** Napoveda návrhu pri veci – čo klik na čip v zákazke spraví. */
+function textNavrhuVeci(v: NonNullable<Dlazdica['navrhMnozstva']>['velicina']): string {
+  switch (v) {
+    case 'miestnostiSOknom':
+      return 'Klik dá jeden kus do každej miestnosti s oknom.'
+    case 'okna':
+      return 'Klik dá do každej miestnosti toľko kusov, koľko má okien.'
+    case 'dvere':
+      return 'Klik dá do každej miestnosti toľko kusov, koľko má dverí.'
+    case 'miestnostiSoZnackou':
+      return 'Klik dá jeden kus do každej miestnosti so značkou (bez značky do každej miestnosti).'
   }
 }
 
 /** Prvá práca prvého zdroja (predvolená pri prepnutí na „Materiál k práci“). */
 function prvaPraca(zdroje: readonly ZdrojDefinicieSpravy[]): { kod: string; dlazdica: Dlazdica } | null {
   for (const z of zdroje) {
-    const prva = vsetkyDlazdice(z.definicia)[0]
+    const prva = pracePreMaterial(z.definicia)[0]
     if (prva) return { kod: z.kod, dlazdica: prva.dlazdica }
   }
   return null
@@ -89,15 +104,20 @@ function PracaSkupiny({ dl, m, zmen }: { dl: Dlazdica; m: ZdrojSkupiny; zmen: (d
       >
         {!praca && <option value={hodnota}>práca, ktorá už nie je</option>}
         {zdroje.map((z) =>
-          z.definicia.kroky.map((k) => (
-            <optgroup key={`${z.kod}:${k.id}`} label={zdroje.length > 1 ? `${z.nazov} › ${k.nazov}` : k.nazov}>
-              {[...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => (
-                <option key={d.id} value={`${z.kod}:${d.id}`}>
-                  {d.nazov}
-                </option>
-              ))}
-            </optgroup>
-          )),
+          z.definicia.kroky.map((k) => {
+            // veci bez hlavného riadku (WC, radiátor) nemajú množstvo práce, z ktorého by sa materiál rátal – neponúkajú sa
+            const prace = pracePreMaterial(z.definicia).filter((x) => x.krok.id === k.id)
+            if (prace.length === 0) return null
+            return (
+              <optgroup key={`${z.kod}:${k.id}`} label={zdroje.length > 1 ? `${z.nazov} › ${k.nazov}` : k.nazov}>
+                {prace.map(({ dlazdica: d }) => (
+                  <option key={d.id} value={`${z.kod}:${d.id}`}>
+                    {d.nazov}
+                  </option>
+                ))}
+              </optgroup>
+            )
+          }),
         )}
       </VyberPola>
       {praca && (
@@ -179,6 +199,10 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
   const nova = { nazov: dl.nazov, mj: dl.mj, sekcia: dl.sekcia ?? krok?.sekcia ?? '' }
   const skupina = m.druh === 'zPrace'
   const ponukaZPrace = data.zdroje.length > 0 && prvaPraca(data.zdroje) !== null
+  // polia vecí (bez hlavného riadku, značky) – iba pri definícii alebo dlaždici tvaru vecí (01 a 02 ich nevidia)
+  const veci = !skupina && (maVeci(def) || jeVec(dl))
+  const bezHlavneho = dl.bezHlavnehoRiadku === true
+  const kusyVMiestnostiach = m.druh === 'kusyVMiestnostiach'
 
   return (
     <div data-rz="zaklad-dlazdice">
@@ -214,9 +238,10 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
               </option>
             ))}
           </VyberPola>
-          {!skupina && (
+          {!skupina && !bezHlavneho && (
             <Pole popis="Hlavný riadok medzi súčasťami" value={dl.nazovHlavnej} maxLength={120} onChange={(e) => zmen({ ...dl, nazovHlavnej: e.currentTarget.value })} napoveda="Napríklad „Pokládka“ – riadok nad prepínačmi súčastí v zákazke." />
           )}
+          {veci && <ZnackyDlazdice dl={dl} def={def} onZmen={(znacky) => zmen(znacky.length > 0 ? { ...dl, znacky } : bezPoli(dl, 'znacky'))} />}
         </div>
       </Blok>
 
@@ -238,8 +263,11 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                 return
               }
               const zaklad = m.druh === 'zPrace' ? bezSkupiny(dl) : dl
+              if (druh === 'kusyVMiestnostiach') return zmen(naKusyPoMiestnostiach(zaklad))
               const mnozstvo = novyZdroj(druh, zaklad, def)
-              zmen({ ...zaklad, mnozstvo, ...(druh !== 'miestnosti' ? { odpocty: [], skupinaMiestnosti: null } : {}) })
+              // návrh množstva sa uplatní iba pri kusoch (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §2.4 bod 2) – pri inom zdroji preč
+              const bezNavrhu = druh !== 'kusy' && zaklad.navrhMnozstva !== null ? { navrhMnozstva: null } : {}
+              zmen({ ...zaklad, mnozstvo, ...(druh !== 'miestnosti' ? { odpocty: [], skupinaMiestnosti: null } : {}), ...bezNavrhu })
             }}
           >
             {ZDROJE_MNOZSTVA.filter((z) => (z.druh !== 'odvodene' || sMiestnostami.length > 0 || m.druh === 'odvodene') && (z.druh !== 'zPrace' || ponukaZPrace || m.druh === 'zPrace')).map((z) => (
@@ -250,17 +278,32 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
           </VyberPola>
           {(m.druh === 'kusy' || m.druh === 'rucne') && <PoleCisla popis="Predvolené množstvo" hodnota={m.predvolene} onZmen={(x) => x !== null && zmen({ ...dl, mnozstvo: { ...m, predvolene: x } })} jednotka={mjL(dl.mj)} className="max-w-48" />}
           {m.druh === 'rozmer' && <PoleCisla popis="Predvolená dĺžka" hodnota={m.dlzka} onZmen={(x) => x !== null && zmen({ ...dl, mnozstvo: { ...m, dlzka: x } })} jednotka="m" napoveda="Výška je najčastejšia výška miestností zákazky." className="max-w-48" />}
-          {m.druh === 'kusy' && (
-            <div>
+          {kusyVMiestnostiach && <KamIdePrvyKus predvolene={m.predvolene} onZmen={(predvolene) => zmen({ ...dl, mnozstvo: { ...m, predvolene } })} znacky={navrhy} sablona={data.sablonaMiestnosti} inde={textInde(def.texty)} />}
+          {(m.druh === 'kusy' || kusyVMiestnostiach) && (
+            <div data-rz="navrh-mnozstva">
               <Zaskrtni
                 popis="Ponúknuť návrh množstva"
-                napoveda="Čip „podľa okien: 4“ pri počítadle – počet okien, dverí alebo miestností zákazky."
+                napoveda={
+                  kusyVMiestnostiach
+                    ? 'Čip „Do každej miestnosti s oknom · 4“ v zákazke – klik pridá kusy do každej miestnosti podľa návrhu.'
+                    : 'Čip „podľa okien: 4“ pri počítadle – počet okien, dverí alebo miestností zákazky.'
+                }
                 checked={dl.navrhMnozstva !== null}
-                onZmen={(x) => zmen({ ...dl, navrhMnozstva: x ? { text: 'podľa okien', velicina: 'okna', znacka: null } : null })}
+                onZmen={(x) =>
+                  zmen({
+                    ...dl,
+                    navrhMnozstva: x ? (kusyVMiestnostiach ? { text: 'Do každej miestnosti s oknom', velicina: 'miestnostiSOknom', znacka: null } : { text: 'podľa okien', velicina: 'okna', znacka: null }) : null,
+                  })
+                }
               />
               {dl.navrhMnozstva && (
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <VyberPola popis="Návrh podľa" value={dl.navrhMnozstva.velicina} onChange={(e) => dl.navrhMnozstva && zmen({ ...dl, navrhMnozstva: { ...dl.navrhMnozstva, velicina: e.currentTarget.value as 'okna' } })}>
+                  <VyberPola
+                    popis="Návrh podľa"
+                    value={dl.navrhMnozstva.velicina}
+                    onChange={(e) => dl.navrhMnozstva && zmen({ ...dl, navrhMnozstva: { ...dl.navrhMnozstva, velicina: e.currentTarget.value as 'okna' } })}
+                    napoveda={kusyVMiestnostiach ? textNavrhuVeci(dl.navrhMnozstva.velicina) : undefined}
+                  >
                     {NAVRHY_MNOZSTVA.map((n) => (
                       <option key={n.velicina} value={n.velicina}>
                         {n.nazov}
@@ -382,7 +425,19 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
         </div>
       </Blok>
 
-      {!skupina && (
+      {!skupina && veci && (
+        <Blok nadpis="Riadky v rozpočte" rz="riadky-veci">
+          <Zaskrtni
+            popis="Bez hlavného riadku – cenu tvoria súčasti"
+            napoveda="Vec (WC, radiátor) nemá jeden hlavný riadok: v rozpočte sú iba riadky zo záložky „Z čoho sa skladá“, každý so svojou položkou cenníka a prepínačom."
+            checked={bezHlavneho}
+            onZmen={(x) => zmen(nastavBezHlavnehoRiadku(dl, x))}
+            rz="bez-hlavneho-riadku"
+          />
+        </Blok>
+      )}
+
+      {!skupina && !bezHlavneho && (
         <Blok nadpis="Cena hlavného riadku" popis="Platí, keď cenu neurčí voľba parametra s cenou." rz="cena-dlazdice-editor">
           <CenaEditor popis="Cena" cena={dl.cena} onZmen={(cena) => zmen({ ...dl, cena })} dlazdica={dl} nova={nova} />
         </Blok>
