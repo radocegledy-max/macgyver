@@ -758,7 +758,7 @@ export function pasPrac(z: ZakladPohladu, prace: PraceZdrojov | null): PasPracPo
       nadpis: `Práce ${pady.genitiv}`,
       cipy,
       suhrn,
-      prazdne: n > 0 ? null : zdroj && !zdroj.zapnuty ? `Konfigurátor ${pady.nazov} je v tejto zákazke vypnutý – materiál z prác sa neráta.` : `${velkym(pady.lokal)} nie je vybraná žiadna práca.`,
+      prazdne: n > 0 ? null : zdroj && !zdroj.zapnuty ? `Konfigurátor ${pady.nazov} je v tejto zákazke vypnutý – materiál z prác sa neráta.` : `${velkym(pady.lokal)} zatiaľ nie je zvolená žiadna práca. Materiál sa poskladá z prác, ktoré tam zvolíte – ručne pridané položky sa nerátajú.`,
       upravit: adresaSkladania(kod, { krok }),
     }
   })
