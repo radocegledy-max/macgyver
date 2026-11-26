@@ -53,6 +53,8 @@ export type DovodPreskocenia =
   | 'rychlyStartNeexistuje'
   /** dlaždica už má výskyt – skript ju nemení */
   | 'dlazdicaUzMaVyskyt'
+  /** skupina materiálu (02) už je v zákazke – skript ju nemení */
+  | 'materialUzPridany'
   /** skupina materiálu, ktorej práca v zdrojovom konfigurátore (`zdroj`) nie je – materiál by sa nerátal */
   | 'bezPrace'
 
@@ -222,8 +224,9 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
   const zdroje = zdrojeDefinicie(def.definicia).length > 0 ? zdrojeGenerovania(p.r, k.definicie, def.definicia) : undefined
   const prace = zdroje ? praceZdrojov(def.definicia, zdroje, p.r.miestnosti, p.r.vypocetMiestnosti).prace : null
   const uzMa = (dl: Dlazdica) => {
-    if (!p.v.preskocene.some((x) => x.dovod === 'dlazdicaUzMaVyskyt' && x.modul === krok.modul && x.nazov === dl.nazov)) {
-      p.v.preskocene.push({ dovod: 'dlazdicaUzMaVyskyt', nazov: dl.nazov, modul: krok.modul })
+    const dovod: DovodPreskocenia = dl.mnozstvo.druh === 'zPrace' ? 'materialUzPridany' : 'dlazdicaUzMaVyskyt'
+    if (!p.v.preskocene.some((x) => x.dovod === dovod && x.modul === krok.modul && x.nazov === dl.nazov)) {
+      p.v.preskocene.push({ dovod, nazov: dl.nazov, modul: krok.modul })
     }
   }
   const volne: VyskytStartu[] = []

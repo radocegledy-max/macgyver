@@ -19,7 +19,7 @@ import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
-import type { DefiniciaKonfiguratora, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import { zdrojeDefinicie, type DefiniciaKonfiguratora, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
@@ -684,7 +684,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
         return
       }
-      const vv = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane)
+      const vv = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeDefinicie(o.definicia).length > 0 })
       setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.stav().historia.spat : null })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },

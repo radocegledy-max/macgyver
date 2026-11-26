@@ -78,6 +78,8 @@ export function textDovodu(d: DovodPreskocenia, zdroj?: string): string {
       return 'rýchly štart už neexistuje'
     case 'dlazdicaUzMaVyskyt':
       return 'práca už je zvolená – skript ju nemení'
+    case 'materialUzPridany':
+      return 'materiál už je pridaný – skript ho nemení'
   }
 }
 

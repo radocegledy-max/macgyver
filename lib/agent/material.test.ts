@@ -96,7 +96,8 @@ describe('krok rýchly štart v 02 (skript)', () => {
     const po = aplikuj(r, v.operacie)
     expect(skupiny02(po)).toEqual(['matNivelizacia', 'matObklad'])
     expect(m(po, 'stavba-material').konfig?.dlazdice.matObklad?.vyskyty).toEqual([vyskyt('g-obklad', { parametre: { lepidlo: 'flex' } })])
-    expect(v.preskocene).toEqual([{ dovod: 'dlazdicaUzMaVyskyt', nazov: 'Materiál na obklad stien', modul: 'stavba-material' }])
+    expect(v.preskocene).toEqual([{ dovod: 'materialUzPridany', nazov: 'Materiál na obklad stien', modul: 'stavba-material' }])
+    expect(textDovodu('materialUzPridany')).toBe('materiál už je pridaný – skript ho nemení')
     expect(v.vyskyty).toEqual([{ modul: 'stavba-material', pocet: 1 }])
     expect(chybaStrazcu(r, po, DEF, AKTIVNE)).toBeNull()
     // bez prác (01 vypnutý) štart nepridá nič a nič nehlási

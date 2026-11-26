@@ -154,6 +154,10 @@ describe('panel Agent – práce dynamického konfigurátora (kolo k11)', () => 
     expect(vetyDlazdic({ uzZapnute: [], nenajdene: [], nejasne: [] }, D, [D[3]!, D[4]!], []).hlavna).toBe('Pridané práce: Stierkovanie (Murovanie a omietky) a Plávajúca podlaha (Podlahy).')
     expect(vetyDlazdic({ uzZapnute: ['malba', 'stierkovanie'], nenajdene: [], nejasne: [] }, D, [], []).hlavna).toBe('Už sú v zákazke: Maľba (Maľovanie) a Stierkovanie (Murovanie a omietky).')
     expect(vetyDlazdic({ uzZapnute: [], nenajdene: [], nejasne: [] }, D, [], []).hlavna).toBe('Nič sa nezmenilo.')
+    // materiál z prác (02): „Pridaný materiál“, „ktorý materiál myslíte“
+    const m = vetyDlazdic({ uzZapnute: [], nenajdene: [], nejasne: [{ cast: 'zárubňu', ids: ['zarubne', 'vchodDem'] }] }, D, [D[3]!, D[4]!], [], { material: true })
+    expect(m.hlavna).toBe('Pridaný materiál: Stierkovanie (Murovanie a omietky) a Plávajúca podlaha (Podlahy).')
+    expect(m.dalsie).toEqual(['Pri „zárubňu“ neviem, ktorý materiál myslíte: Oceľové zárubne alebo Vchodové dvere so zárubňou – napíšte celý názov.'])
   })
 
   it('príklad pod poľom: prvá nezapnutá dlaždica, ktorú pravidlo naozaj zapne (nie konfigurátor, nie nejasná)', () => {
