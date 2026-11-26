@@ -89,7 +89,7 @@ describe('AI a 02 Stavba – materiál (mock AI)', () => {
     const podklady = await podkladyPracDb(p.k.db, p.aktivny, ['stavba-praca', 'stavba-material'])
     expect(Object.keys(podklady.dynamicke)).toEqual(['stavba-praca'])
     // definície ostávajú všetky (zosúladenie 02 pri zmene 01)
-    expect(Object.values(podklady.definicie).map((d) => d.modulKod).sort()).toEqual(['stavba-material', 'stavba-praca'])
+    expect(Object.values(podklady.definicie).map((d) => d.modulKod).sort()).toEqual(['stavba-material', 'stavba-praca', 'zdravotechnika'])
     const m = vytvorMock([{ ucel: 'poradca', kroky: [{ text: 'Nič nemením.' }] }])
     nastavTransport(m)
     expect(await vykonajPrikaz(p.k, 'stavba-material', 'ako to vyzerá?', await podkladyPracDb(p.k.db, p.aktivny, ['stavba-material']))).toEqual({ stav: 'odpoved', text: 'Nič nemením.' })
