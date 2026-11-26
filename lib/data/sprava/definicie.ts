@@ -626,7 +626,8 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
   const dl: Dlazdica = {
     ...novaDlazdica(def, nazov, vstup.mj),
     mnozstvo:
-      zdroj === 'kusy'
+      // vlastná položka veci (`kusyVeci`) sa zatiaľ uloží ako kusová dlaždica – vetvu „nová súčasť veci“ dorobí Správa (B2)
+      zdroj === 'kusy' || zdroj === 'kusyVeci'
         ? { druh: 'kusy', predvolene: '1' }
         : zdroj === 'rucne'
           ? { druh: 'rucne', predvolene: '1' }

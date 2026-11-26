@@ -823,14 +823,18 @@ export const RYCHLE_STARTY_01: RychlyStart[] = [
 // Miestnosti z ukážky (VZOR, MI_RYCHLE) a značky šablón
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Značky podľa názvu miestnosti (návrh §8.3.5) – seed ich doplní prázdnym šablónam. */
+/**
+ * Značky podľa názvu miestnosti (návrh §8.3.5) – seed ich doplní prázdnym šablónam. `wc` (WC sa dá nájsť značkou –
+ * konfigurátor 03, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §7.4) pre nové inštalácie; existujúcej šablóne „WC“ ju pridá
+ * naplnenie 03.
+ */
 export const ZNACKY_MIESTNOSTI: Readonly<Record<string, readonly string[]>> = {
   Obývačka: ['izba', 'obyvacka'],
   Kuchyňa: ['kuchyna', 'izba'],
   Spálňa: ['izba'],
   'Detská izba': ['izba'],
   Kúpeľňa: ['mokra', 'kupelna', 'izba'],
-  WC: ['mokra', 'izba'],
+  WC: ['mokra', 'izba', 'wc'],
   Chodba: [],
   Komora: [],
   Balkón: ['vonkajsia'],

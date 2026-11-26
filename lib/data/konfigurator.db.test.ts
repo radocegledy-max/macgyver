@@ -419,7 +419,7 @@ describe('revízia definície a nová zákazka', () => {
       const s = (await nacitajVerziu(db(), z.verziaId)) as NacitanaVerzia
       expect(s.rozpocet.miestnosti).toEqual([
         { kod: 'm1', nazov: 'Kúpeľňa', poradie: 1, dlzka: '2.4', sirka: '1.8', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'kupelna', 'izba'] },
-        { kod: 'm2', nazov: 'WC', poradie: 2, dlzka: '1.5', sirka: '0.9', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'izba'] },
+        { kod: 'm2', nazov: 'WC', poradie: 2, dlzka: '1.5', sirka: '0.9', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'izba', 'wc'] },
       ])
       expect(s.rozpocet.vypocetMiestnosti).toEqual({ plochaDveri: '1.5', plochaOkna: '1.8', sirkaDveri: '0.9', vyskaDveri: '2', vyskaMiestnosti: '2.5' })
       expect(s.rozpocet.moduly.every((m) => m.konfig === null && m.polozky.length === 0)).toBe(true)

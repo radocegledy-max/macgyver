@@ -33,6 +33,9 @@ function novePravidlo(druh: PravidloSucasti['druh'], dl: Dlazdica): PravidloSuca
       return { druh, mnozstvo: '1' }
     case 'spotreba':
       return novaSpotreba(dl)
+    case 'kusyDlazdic':
+      // kolo k14 fáza A: iba aby sa dal typ zostaviť – formulár „Počet kusov dlaždíc so značkou“ dorobí Správa (B2)
+      return { druh, znacka: 'pripojenie', tvary: ['kus', 'kusy', 'kusov'] }
   }
 }
 

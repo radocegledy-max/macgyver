@@ -50,6 +50,9 @@ function novyZdroj(druh: ZdrojMnozstva['druh'], dl: Dlazdica, def: DefiniciaKonf
     case 'zPrace':
       // naSkupinu ho nahradí prvou prácou zdroja (ZakladDlazdice)
       return { druh, modul: '', dlazdica: dl.id, ak: null }
+    case 'kusyVMiestnostiach':
+      // kolo k14 fáza A: iba aby sa dal typ zostaviť – blok „Kam ide prvý kus“ dorobí Správa (B2)
+      return { druh, predvolene: [{ kazda: true }] }
   }
 }
 

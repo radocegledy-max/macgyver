@@ -143,6 +143,9 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroj
       const p = pracaSkupiny(zdroje, m)
       return p ? `materiál k práci ${p.dlazdica.nazov} (${p.zdroj.nazov})` : 'materiál k práci, ktorá už nie je'
     }
+    case 'kusyVMiestnostiach':
+      // kolo k14 fáza A: najkratší text – vetu „najprv WC, potom kúpeľňa“ dorobí Správa (B2)
+      return 'kusy po miestnostiach'
   }
 }
 
@@ -225,6 +228,9 @@ export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null
       return `vždy ${fcislo(p.mnozstvo, 0, 3)}`
     case 'spotreba':
       return textSpotreby(p, dl, mj)
+    case 'kusyDlazdic':
+      // kolo k14 fáza A: najkratší text – dorobí Správa (B2)
+      return `počet dlaždíc so značkou ${p.znacka}`
   }
 }
 

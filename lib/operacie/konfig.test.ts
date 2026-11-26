@@ -7,7 +7,7 @@ import { malyRozpocet, zmraz } from '@/lib/testy/operacie'
 import { aplikujDavku, aplikujOperaciu } from './aplikuj'
 import { dotknuteEntity, klucOperacie, rozlozKluc } from './entity'
 import { normalizujKonfig, normalizujMiestnost, normalizujVypocet, normalizujVyskyt } from './konfig'
-import { kladneMnozstvo, konfigModuluSchema, miestnostSchema, podmienkaPraceSchema, podmienkaVyskytuSchema } from './schemy-konfiguratora'
+import { kladneMnozstvo, konfigModuluSchema, miestnostSchema, podmienkaPraceSchema, podmienkaVyskytuSchema, RE_KLUC_POLOZKY, RE_KLUC_PREPISU } from './schemy-konfiguratora'
 import { operaciaSchema, rozpocetSchema } from './schemy'
 import type { Operacia, VysledokAplikovania } from './typy'
 
@@ -195,6 +195,56 @@ describe('materiál z prác – nové polia volieb sa nestratia (docs/KONFIGURAT
     expect(podmienkaPraceSchema.safeParse({ niektora: [{ sucast: 'penSt', zapnuta: true }, { nie: { parameter: 'farba', znacka: 'farebna' } }] }).success).toBe(true)
     expect(podmienkaPraceSchema.safeParse({ vsetky: [{ parameter: 'mat', je: ['mur'] }, { parameter: 'stropy', zapnuty: true }] }).success).toBe(true)
     expect(podmienkaPraceSchema.safeParse({ sucast: 'pen' }).success).toBe(false)
+  })
+})
+
+describe('veci 03 – nové polia volieb sa nestratia (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §2.3)', () => {
+  const R = malyRozpocet()
+  const U = '00000000-0000-4000-8003-000000000012'
+  const vec = (rozmiestnenie: unknown) => konfig({ dlazdice: { wc: { zapnuta: true, vyskyty: [{ id: 'w1', parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: {}, rozmiestnenie: rozmiestnenie as never }] } } })
+  const volby = konfig({
+    dlazdice: {
+      umyvadlo: { zapnuta: true, vyskyty: [{ id: 'u1', parametre: { bat: 'podom' }, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: {}, rozmiestnenie: { miestnosti: { m6: '1', m5: '02' }, inde: '00' } }] },
+      'x-z': { zapnuta: true, vyskyty: [{ id: 'vz', parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: {} }] },
+    },
+    vlastneDlazdice: [{ id: 'x-z', krok: 'kupelna', nazov: 'Zrkadlo', mj: 'ks', katalog: null, mnozstvo: 'kusyVeci', skupina: 'umyvadlo', vyskyt: 'u1' }],
+    prepisyCien: { [`k-${U}`]: { predajMj: '6.00', nakupMj: null }, 'radiator.typ.x-k': { predajMj: '210', nakupMj: '190.9091' } },
+  })
+
+  it('konfig.nastav → JSON → schéma → späť bez straty (rozmiestnenie, vlastná položka veci, kľúč položky)', () => {
+    const v = ok(aplikujOperaciu(R, { typ: 'konfig.nastav', modul: 'm1', konfig: volby }))
+    const k = v.rozpocet.moduly[0]?.konfig as KonfigModulu
+    expect(k.dlazdice.umyvadlo?.vyskyty[0]?.rozmiestnenie).toEqual({ miestnosti: { m5: '2', m6: '1' }, inde: '0' })
+    expect(Object.keys(k.dlazdice.umyvadlo?.vyskyty[0]?.rozmiestnenie?.miestnosti ?? {})).toEqual(['m5', 'm6'])
+    // výskyt bez rozmiestnenia ho nedostane (01 / 02 bez zmeny)
+    expect('rozmiestnenie' in (k.dlazdice['x-z']?.vyskyty[0] ?? {})).toBe(false)
+    expect(k.vlastneDlazdice[0]).toEqual({ id: 'x-z', krok: 'kupelna', nazov: 'Zrkadlo', mj: 'ks', katalog: null, mnozstvo: 'kusyVeci', skupina: 'umyvadlo', vyskyt: 'u1' })
+    expect(k.prepisyCien[`k-${U}`]).toEqual({ predajMj: '6', nakupMj: null })
+    const p = konfigModuluSchema.parse(JSON.parse(JSON.stringify(k)) as unknown)
+    expect(normalizujKonfig(p)).toEqual(k)
+    expect(ok(aplikujOperaciu(v.rozpocet, { typ: 'konfig.nastav', modul: 'm1', konfig: p })).rozpocet).toBe(v.rozpocet)
+    expect(normalizujVyskyt(p.dlazdice.umyvadlo!.vyskyty[0]!)).toEqual(k.dlazdice.umyvadlo!.vyskyty[0])
+  })
+
+  it('schéma: celé kusy (v miestnosti aspoň 1, „Inde“ aj 0, najviac 9 999), najviac 200 miestností, kľúč `k-<uuid>`', () => {
+    const chyby = (x: unknown) => konfigModuluSchema.safeParse(x).error?.issues.map((i) => i.message) ?? []
+    expect(chyby(vec({ miestnosti: { m1: '1' }, inde: '0' }))).toEqual([])
+    expect(chyby(vec({ miestnosti: { m1: '0' }, inde: '0' }))).toEqual(['Počet kusov v miestnosti musí byť aspoň 1.'])
+    expect(chyby(vec({ miestnosti: { m1: '1.5' }, inde: '0' }))).toEqual(['Počet kusov musí byť celé číslo 0 – 9 999.'])
+    expect(chyby(vec({ miestnosti: {}, inde: '10000' }))).toEqual(['Počet kusov musí byť celé číslo 0 – 9 999.'])
+    expect(chyby(vec({ miestnosti: { 'zlý kód': '1' }, inde: '0' })).length).toBeGreaterThan(0)
+    expect(chyby(vec({ miestnosti: {}, inde: '0', navyse: 1 })).length).toBeGreaterThan(0)
+    const vela = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`m${i}`, '1']))
+    expect(chyby(vec({ miestnosti: vela, inde: '0' }))).toEqual(['Výskyt smie mať kusy najviac v 200 miestnostiach.'])
+    expect(chyby(konfig({ prepisyCien: { [`k-${U}`]: { predajMj: '1', nakupMj: null } } }))).toEqual([])
+    expect(chyby(konfig({ prepisyCien: { [`K-${U}`]: { predajMj: '1', nakupMj: null } } })).length).toBeGreaterThan(0)
+    expect(RE_KLUC_POLOZKY.test(`k-${U}`)).toBe(true)
+    expect(RE_KLUC_POLOZKY.test('k-zakryvanie')).toBe(false)
+    expect(RE_KLUC_PREPISU.test(`k-${U}`) && RE_KLUC_PREPISU.test('wc/rv') && RE_KLUC_PREPISU.test('radiator.typ.x-k')).toBe(true)
+    const vl = (x: unknown) => konfig({ vlastneDlazdice: [{ id: 'x-z', krok: 'k', nazov: 'Z', mj: 'ks', katalog: null, mnozstvo: 'kusyVeci', ...(x as object) }] })
+    expect(chyby(vl({ vyskyt: 'u-1_A' }))).toEqual([])
+    expect(chyby(vl({ vyskyt: 'u 1' })).length).toBeGreaterThan(0)
+    expect(chyby(vl({ mnozstvo: 'kusyIne' })).length).toBeGreaterThan(0)
   })
 })
 

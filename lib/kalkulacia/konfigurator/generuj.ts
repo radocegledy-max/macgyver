@@ -12,11 +12,19 @@
  * - ceny podľa `ceny.ts` (4 desatinné miesta), súčty zaokrúhľuje iba engine;
  * - `konfigKluc` iba z id výskytu a súčasti; id riadkov prideľuje zosúladenie, nie generátor;
  * - miestnosti idú do predmetu („ – Kúpeľňa, WC“), nie do `udaje.miestnost`.
+ *
+ * Veci 03 (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §3.2): zdroj `kusyVMiestnostiach` (kusy po miestnostiach, zaniknuté
+ * miestnosti pod „Inde“), dlaždica bez hlavného riadku, súčasť iba pri voľbe (`Sucast.podmienka`), počet na kus
+ * (`hlavne.krat`), kusy dlaždíc so značkou (`kusyDlazdic` – predpočítajú sa pred výrobou riadkov, poradie krokov
+ * nerozhoduje), kľúč prepisu podľa položky cenníka (`prepisPodlaPolozky`) a vlastná položka veci (× kusy výskytu).
+ * Dlaždica bez týchto polí dá bajtovo rovnaký výstup ako doteraz.
  */
 import type { Desatinne } from '../desatinne'
 import { cislo, d, D, JEDNA, NULA } from '../desatinne'
 import type { Cislo, Miestnost, Polozka, VypocetMiestnosti } from '../typy'
-import { cenaVyskytu, katalogCeny, klucCenyRiadku, klucCenySucasti, poliaCeny, zdrojCeny } from './ceny'
+import { cenaSucasti, cenaVyskytu, poliaCeny, zdrojCeny } from './ceny'
+import type { KusyVyskytu } from './kusy'
+import { BEZ_KUSOV, kusyVyskytu } from './kusy'
 import { hodnotaVeliciny, najcastejsiaVyska, r2, velicinyMiestnosti } from './miestnosti'
 import { kratkyPopis, nazovZoSablony, type KontextNazvu } from './nazov'
 import type { HodnotyVyskytu, Volba, ZvolenaHodnota } from './podmienky'
@@ -34,6 +42,7 @@ import type {
   KonfigModulu,
   Krok,
   OdpocetVMiestnosti,
+  PravidloSucasti,
   RozpisMiestnosti,
   SucastVyskytu,
   VelicinyMiestnosti,
@@ -63,9 +72,12 @@ export type VstupGenerovania = {
 const IKONA_VLASTNEJ = 'nastroj'
 const NAZOV_HLAVNEJ = 'Práca'
 
-/** Dlaždica „Vlastná práca“ zo zákazky ako dlaždica definície (jeden výskyt, cena = položka cenníka alebo prepis). */
+/**
+ * Dlaždica „Vlastná práca“ zo zákazky ako dlaždica definície (jeden výskyt, cena = položka cenníka alebo prepis).
+ * Vlastná položka veci (`kusyVeci`) = kusy po miestnostiach – generátor jej dá rozmiestnenie výskytu `v.vyskyt`.
+ */
 export function dlazdicaVlastnejPrace(v: VlastnaDlazdica): Dlazdica {
-  const zMiestnosti = typeof v.mnozstvo === 'object'
+  const zMiestnosti = typeof v.mnozstvo === 'object' || v.mnozstvo === 'kusyVeci'
   return {
     id: v.id,
     nazov: v.nazov,
@@ -83,7 +95,9 @@ export function dlazdicaVlastnejPrace(v: VlastnaDlazdica): Dlazdica {
           }
         : v.mnozstvo === 'kusy'
           ? { druh: 'kusy', predvolene: '1' }
-          : { druh: 'rucne', predvolene: '1' },
+          : v.mnozstvo === 'kusyVeci'
+            ? { druh: 'kusyVMiestnostiach', predvolene: [] }
+            : { druh: 'rucne', predvolene: '1' },
     cena: v.katalog === null ? { druh: 'ziadna' } : { druh: 'katalog', katalog: v.katalog },
     parametre: [],
     sucasti: [],
@@ -98,13 +112,14 @@ export function dlazdicaVlastnejPrace(v: VlastnaDlazdica): Dlazdica {
 
 /**
  * Dlaždica v kontexte: krok, či je v detailoch, či je to vlastná práca zákazky; `skupina` = vlastný materiál skupiny
- * (iba ak ho vlastná dlaždica má).
+ * alebo dlaždica veci (iba ak ho vlastná dlaždica má); `vyskyt` = vlastná položka veci patrí tomuto výskytu.
  */
-export type DlazdicaVKroku = { dlazdica: Dlazdica; krok: Krok; detail: boolean; vlastna: boolean; skupina?: Id }
+export type DlazdicaVKroku = { dlazdica: Dlazdica; krok: Krok; detail: boolean; vlastna: boolean; skupina?: Id; vyskyt?: string }
 
 function vlastnaVKroku(v: VlastnaDlazdica, krok: Krok): DlazdicaVKroku {
   const x: DlazdicaVKroku = { dlazdica: dlazdicaVlastnejPrace(v), krok, detail: false, vlastna: true }
   if (v.skupina !== undefined) x.skupina = v.skupina
+  if (v.vyskyt !== undefined) x.vyskyt = v.vyskyt
   return x
 }
 
@@ -167,12 +182,17 @@ export function platiStav(
 // Výskyty
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Kusy dlaždíc so značkou (pravidlo `kusyDlazdic`): počet a rozpis po dlaždiciach. */
+type KusyZnacky = NonNullable<SucastVyskytu['zDlazdic']>
+
 type Kontext = {
   vstup: VstupGenerovania
   veliciny: Map<string, VelicinyMiestnosti>
   poradie: Map<string, number>
   /** práce zdrojov (iba závislá definícia; inak prázdne) */
   prace: PraceZdrojov
+  /** značka → kusy dlaždíc so značkou (predpočítané z pripravených výskytov pred výrobou riadkov) */
+  znacky: Map<string, Omit<KusyZnacky, 'tvary'>>
 }
 
 /** Pripravený výskyt: hodnoty parametrov, miestnosti a hrubé hodnoty členov po miestnostiach. */
@@ -180,12 +200,14 @@ type Pripraveny = {
   x: DlazdicaVKroku
   vyskyt: Vyskyt
   hodnoty: HodnotyVyskytu
-  /** kódy existujúcich miestností výskytu v poradí verzie (bez duplicít) */
+  /** kódy existujúcich miestností výskytu v poradí verzie (bez duplicít); kusy po miestnostiach = miestnosti s kusmi */
   miestnosti: string[]
   /** platné členy plochy (podmienka) */
   cleny: ClenPlochy[]
   /** miestnosť → člen → hrubá hodnota */
   hrube: Map<string, Map<Id, Desatinne>>
+  /** iba zdroj `kusyVMiestnostiach`: kusy výskytu po miestnostiach a „Inde“ */
+  kusy: KusyVyskytu | null
 }
 
 function miestnostiVyskytu(k: Kontext, vyskyt: Vyskyt): string[] {
@@ -217,14 +239,15 @@ function priprav(k: Kontext, x: DlazdicaVKroku, vyskyt: Vyskyt): Pripraveny | Ch
       }
     }
   }
-  const miestnosti = dl.mnozstvo.druh === 'miestnosti' && vyskyt.vlastne === null ? miestnostiVyskytu(k, vyskyt) : []
+  const kusy = dl.mnozstvo.druh === 'kusyVMiestnostiach' ? kusyVyskytu(vyskyt, k.vstup.miestnosti) : null
+  const miestnosti = kusy ? kusy.podla.map(([kod]) => kod) : dl.mnozstvo.druh === 'miestnosti' && vyskyt.vlastne === null ? miestnostiVyskytu(k, vyskyt) : []
   const cleny = dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.cleny.filter((c) => c.podmienka === null || platiPodmienkaVyskytu(c.podmienka, hodnoty)) : []
   const hrube = new Map<string, Map<Id, Desatinne>>()
   for (const kod of miestnosti) {
     const v = k.veliciny.get(kod) as VelicinyMiestnosti
     hrube.set(kod, new Map(cleny.map((c) => [c.id, hodnotaVeliciny(v, c.velicina, k.vstup.vypocet, vstupClena(c, hodnoty))])))
   }
-  return { x, vyskyt, hodnoty, miestnosti, cleny, hrube }
+  return { x, vyskyt, hodnoty, miestnosti, cleny, hrube, kusy }
 }
 
 /** Hrubá plocha výskytu v miestnosti cez vybrané členy (na odpočet). */
@@ -332,6 +355,12 @@ function mnozstvoVyskytu(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[
     case 'zPrace':
       // skupina materiálu: súčet množstiev prác (iba na zobrazenie a odhad, hlavný riadok nevznikne)
       return { ...bez(r2(praceZPrace(zdroj, k.prace).reduce((s, x) => s.plus(x.mnozstvo), NULA))), rozmer: null }
+    case 'kusyVMiestnostiach': {
+      // všetky kusy (aj zo zaniknutých miestností – nič sa nestratí); rozpis za existujúce miestnosti
+      const kusy = p.kusy as KusyVyskytu
+      const rozpis: RozpisMiestnosti[] = kusy.podla.map(([kod, n]) => ({ kod, nazov: (k.veliciny.get(kod) as VelicinyMiestnosti).nazov, hodnota: n, hruba: n, odpocty: [], chybaRozmer: false }))
+      return { q: d(kusy.spolu), cleny: new Map(), rozpis, pocet: kusy.podla.length, rozmer: null }
+    }
   }
 }
 
@@ -341,7 +370,9 @@ function mnozstvoSucasti(k: Kontext, p: Pripraveny, s: Dlazdica['sucasti'][numbe
   const pravidlo = s.mnozstvo
   switch (pravidlo.druh) {
     case 'hlavne':
-      return m.q
+      return pravidlo.krat === undefined ? m.q : m.q.times(d(pravidlo.krat))
+    case 'kusyDlazdic':
+      return d((k.znacky.get(pravidlo.znacka) as Omit<KusyZnacky, 'tvary'>).pocet)
     case 'cleny':
       return pravidlo.cleny.reduce((sum, c) => sum.plus(m.cleny.get(c) ?? NULA), NULA)
     case 'miestnosti': {
@@ -388,17 +419,19 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
     dlazdica: dl,
     hodnoty,
     texty: k.vstup.definicia.texty,
-    miestnosti:
-      dl.mnozstvo.druh === 'miestnosti'
+    miestnosti: p.kusy
+      ? { nazvy: nazvyMiestnosti, pocetVsetkych: k.vstup.miestnosti.length, vlastne: false, pocty: p.kusy.podla.map(([, n]) => Number(n)), inde: Number(p.kusy.inde) }
+      : dl.mnozstvo.druh === 'miestnosti'
         ? { nazvy: nazvyMiestnosti, pocetVsetkych: k.vstup.miestnosti.length, vlastne: vyskyt.vlastne !== null }
         : null,
     rozmer: m.rozmer,
   }
-  const cena = cenaVyskytu(dl, hodnoty, konfig, x.vlastna)
+  const cena = cenaVyskytu(dl, hodnoty, konfig, x.vlastna, k.vstup.definicia.prepisPodlaPolozky === true)
   const vzorka = vzorkaVyskytu(p)
   const riadky: GenerovanyRiadok[] = []
   const zaklad = { krok: x.krok.id, dlazdica: dl.id, vyskyt: vyskyt.id }
-  if (q0.gt(0)) {
+  // dlaždica bez hlavného riadku (vec 03, Rozvody): všetky riadky sú súčasti
+  if (!dl.bezHlavnehoRiadku && q0.gt(0)) {
     riadky.push({
       konfigKluc: `${vyskyt.id}:hl`,
       sekcia: sekciaRiadku(x),
@@ -416,14 +449,15 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
   for (const s of dl.sucasti) {
     const stav = vyskyt.sucasti[s.id] ?? {}
     const zapnuta = stav.zapnuta ?? s.zapnuta
+    // súčasť iba pri voľbe (podmienka nad vlastným výskytom); neuplatnená ostane v zozname, riadok nevznikne
+    const uplatnena = s.podmienka == null || platiPodmienkaVyskytu(s.podmienka, hodnoty)
     const rucne = s.upravitelna && stav.mnozstvo !== undefined
     const q = r2(kladne(rucne ? d(stav.mnozstvo as Cislo) : mnozstvoSucasti(k, p, s, m)))
-    const katalog = katalogCeny(s.cena, hodnoty)
-    const klucCeny = klucCenySucasti(dl.id, s.id)
+    const { katalog, kluc: klucCeny, vlastna } = cenaSucasti(k.vstup.definicia, dl, s, hodnoty)
     const prepis = konfig.prepisyCien[klucCeny] ?? null
     const konfigKluc = `${vyskyt.id}:${s.id}`
     const mj = s.mj ?? dl.mj
-    sucasti.push({
+    const sucast: SucastVyskytu = {
       id: s.id,
       nazov: s.nazov,
       konfigKluc,
@@ -433,10 +467,13 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
       upravitelna: s.upravitelna,
       rucne,
       klucCeny,
-      zdrojCeny: zdrojCeny(katalog, prepis, false, konfig),
+      zdrojCeny: zdrojCeny(katalog, prepis, vlastna, konfig),
       katalog,
-    })
-    if (!zapnuta || !q.gt(0)) continue
+    }
+    if (s.podmienka != null) sucast.uplatnena = uplatnena
+    if (s.mnozstvo.druh === 'kusyDlazdic') sucast.zDlazdic = kusyZnacky(k, s.mnozstvo)
+    sucasti.push(sucast)
+    if (!uplatnena || !zapnuta || !q.gt(0)) continue
     riadky.push({
       konfigKluc,
       sekcia: sekciaRiadku(x, s.sekcia),
@@ -450,24 +487,29 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
       vzorka: null,
     })
   }
-  return {
-    riadky,
-    vysledok: {
-      vyskyt: vyskyt.id,
-      dlazdica: dl.id,
-      krok: x.krok.id,
-      mnozstvo: cislo(q0),
-      mj: dl.mj,
-      vlastne: vyskyt.vlastne !== null && (dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene'),
-      miestnosti: m.rozpis,
-      rozmer: m.rozmer,
-      cena,
-      sucasti,
-      kratko: kratkyPopis(kontextNazvu),
-      vzorka,
-      riadky: riadky.map((r) => r.konfigKluc),
-    },
+  const vysledok: VysledokVyskytu = {
+    vyskyt: vyskyt.id,
+    dlazdica: dl.id,
+    krok: x.krok.id,
+    mnozstvo: cislo(q0),
+    mj: dl.mj,
+    vlastne: vyskyt.vlastne !== null && (dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene'),
+    miestnosti: m.rozpis,
+    rozmer: m.rozmer,
+    cena,
+    sucasti,
+    kratko: kratkyPopis(kontextNazvu),
+    vzorka,
+    riadky: riadky.map((r) => r.konfigKluc),
   }
+  if (p.kusy) vysledok.inde = { kusy: p.kusy.inde, zOdobratych: p.kusy.zOdobratych }
+  return { riadky, vysledok }
+}
+
+/** Kusy dlaždíc so značkou pre súčasť s pravidlom `kusyDlazdic` (veta „4 pripojenia – WC závesné 1 · Umývadlo 2“). */
+function kusyZnacky(k: Kontext, pravidlo: Extract<PravidloSucasti, { druh: 'kusyDlazdic' }>): KusyZnacky {
+  const z = k.znacky.get(pravidlo.znacka) as Omit<KusyZnacky, 'tvary'>
+  return { pocet: z.pocet, tvary: [...pravidlo.tvary], dlazdice: z.dlazdice.map((x) => ({ ...x })) }
 }
 
 /**
@@ -485,7 +527,7 @@ function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): {
   const mj = zdrojova?.mj ?? dl.mj
   const rezerva = percentoRezervy(dl, hodnoty)
   const kontextNazvu: KontextNazvu = { dlazdica: dl, hodnoty, texty: k.vstup.definicia.texty, miestnosti: null, rozmer: null }
-  const cena = cenaVyskytu(dl, hodnoty, konfig, x.vlastna)
+  const cena = cenaVyskytu(dl, hodnoty, konfig, x.vlastna, k.vstup.definicia.prepisPodlaPolozky === true)
   const riadky: GenerovanyRiadok[] = []
   const zaklad = { krok: x.krok.id, dlazdica: dl.id, vyskyt: vyskyt.id }
   const sucasti: SucastVyskytu[] = []
@@ -493,7 +535,8 @@ function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): {
     const stav = vyskyt.sucasti[s.id] ?? {}
     const zapnuta = stav.zapnuta ?? s.zapnuta
     const vyhovujuce = vyhovujucePrace(s.ak, prace)
-    const uplatnena = vyhovujuce.length > 0
+    // práca spĺňa `ak` a voľba skupiny spĺňa `podmienka` (variant)
+    const uplatnena = vyhovujuce.length > 0 && (s.podmienka == null || platiPodmienkaVyskytu(s.podmienka, hodnoty))
     const rucne = s.upravitelna && stav.mnozstvo !== undefined
     const mjRiadku = s.mj ?? dl.mj
     const pravidlo = s.mnozstvo
@@ -510,6 +553,7 @@ function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): {
       q = vypocet === null ? NULA : d(vypocet.mnozstvo)
     } else if (pravidlo.druh === 'hlavne') {
       q = vyhovujuce.reduce((sum, v) => sum.plus(v.mnozstvo), NULA)
+      if (pravidlo.krat !== undefined) q = q.times(d(pravidlo.krat))
     } else {
       q = mnozstvoSucasti(k, p, s, m)
     }
@@ -517,11 +561,9 @@ function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): {
     q = r2(kladne(q))
     // ručný počet (počítadlo) nahradí výsledok výpočtu
     if (rucne && vypocet) vypocet = { ...vypocet, mnozstvo: cislo(q), rucne: true }
-    const katalog = katalogCeny(s.cena, hodnoty)
-    const klucCeny = klucCenyRiadku(dl.id, s, hodnoty)
+    // vlastný variant zákazky má cenu iba z prepisu pod kľúčom variantu (`vlastna`)
+    const { katalog, kluc: klucCeny, vlastna: vlastnyVariant } = cenaSucasti(k.vstup.definicia, dl, s, hodnoty)
     const prepis = konfig.prepisyCien[klucCeny] ?? null
-    // vlastný variant zákazky má cenu iba z prepisu pod kľúčom variantu
-    const vlastnyVariant = hodnotaVariantu !== null && hodnotaVariantu.vlastna && klucCeny !== klucCenySucasti(dl.id, s.id)
     const konfigKluc = `${vyskyt.id}:${s.id}`
     sucasti.push({
       id: s.id,
@@ -587,6 +629,7 @@ export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
     veliciny: new Map(vstup.miestnosti.map((m) => [m.kod, velicinyMiestnosti(m, vstup.vypocet)])),
     poradie: new Map([...vstup.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m, i) => [m.kod, i])),
     prace: zdrojov.prace,
+    znacky: new Map(),
   }
   const { definicia, konfig } = vstup
   const chyby: ChybaGenerovania[] = []
@@ -606,20 +649,17 @@ export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
   chyby.push(...zdrojov.chyby)
 
   const aktivne = aktivneDlazdice(definicia, konfig)
-  // skupiny materiálu s existujúcou prácou – vlastný materiál skupiny sa generuje iba pri nich
+  // skupiny materiálu s existujúcou prácou a ostatné aktívne dlaždice definície – vlastný materiál skupiny a vlastná
+  // položka veci sa generujú iba pri nich
   const existujuce = new Set(
     vsetky
-      .filter((x) => aktivne.has(x.dlazdica.id) && x.dlazdica.mnozstvo.druh === 'zPrace' && praceZPrace(x.dlazdica.mnozstvo, k.prace).length > 0)
+      .filter((x) => aktivne.has(x.dlazdica.id) && !x.vlastna && (x.dlazdica.mnozstvo.druh !== 'zPrace' || praceZPrace(x.dlazdica.mnozstvo, k.prace).length > 0))
       .map((x) => x.dlazdica.id),
   )
   const pripravene: Pripraveny[] = []
   const videne = new Set<string>()
-  for (const x of vsetky) {
-    if (!aktivne.has(x.dlazdica.id)) continue
+  const pripravVyskyty = (x: DlazdicaVKroku, ciel: Pripraveny[], rozmiestnenie?: Vyskyt['rozmiestnenie']) => {
     const zdroj = x.dlazdica.mnozstvo
-    // skupina bez stavu zdroja (chyba `chybaZdroj`) a vlastný materiál skupiny bez práce nevyrobia nič
-    if (zdroj.druh === 'zPrace' && !k.prace.has(zdroj.modul)) continue
-    if (x.skupina !== undefined && !existujuce.has(x.skupina)) continue
     let poradie = 0
     for (const vyskyt of (konfig.dlazdice[x.dlazdica.id] as KonfigModulu['dlazdice'][string]).vyskyty) {
       if (videne.has(vyskyt.id)) {
@@ -632,11 +672,32 @@ export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
         chyby.push({ kod: 'duplicitnyVyskyt', dlazdica: x.dlazdica.id, vyskyt: vyskyt.id, sprava: `Skupina „${x.dlazdica.nazov}“ má viac výskytov – ráta sa iba prvý.` })
         continue
       }
-      const p = priprav(k, x, vyskyt)
+      const p = priprav(k, x, rozmiestnenie ? { ...vyskyt, rozmiestnenie } : vyskyt)
       if ('kod' in p) chyby.push(p)
-      else pripravene.push(p)
+      else ciel.push(p)
     }
   }
+  // vlastné položky veci čakajú, kým sú pripravené všetky výskyty (výskyt veci môže byť v ďalšom kroku)
+  const polozkyVeci: { index: number; x: DlazdicaVKroku }[] = []
+  for (const x of vsetky) {
+    if (!aktivne.has(x.dlazdica.id)) continue
+    const zdroj = x.dlazdica.mnozstvo
+    // skupina bez stavu zdroja (chyba `chybaZdroj`) a vlastný materiál skupiny bez práce nevyrobia nič
+    if (zdroj.druh === 'zPrace' && !k.prace.has(zdroj.modul)) continue
+    if (x.skupina !== undefined && !existujuce.has(x.skupina)) continue
+    if (x.vyskyt !== undefined) polozkyVeci.push({ index: pripravene.length, x })
+    else pripravVyskyty(x, pripravene)
+  }
+  // od konca, aby indexy vloženia ostali platné; výskyt veci, ktorý nie je pripravený (vypnutý, odobratý), = nič
+  for (const { index, x } of polozkyVeci.reverse()) {
+    const vec = pripravene.find((p) => p.vyskyt.id === x.vyskyt && !p.x.vlastna)
+    if (!vec) continue
+    const ciel: Pripraveny[] = []
+    // „× počet kusov“: vlastná položka veci dostane kusy a miestnosti svojho výskytu
+    pripravVyskyty(x, ciel, x.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach' ? (vec.vyskyt.rozmiestnenie ?? BEZ_KUSOV) : undefined)
+    pripravene.splice(index, 0, ...ciel)
+  }
+  k.znacky = kusyZnaciek(k, vsetky, pripravene)
 
   const riadky: GenerovanyRiadok[] = []
   const vyskyty: Record<string, VysledokVyskytu> = {}
@@ -646,6 +707,32 @@ export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
     vyskyty[p.vyskyt.id] = v.vysledok
   }
   return { riadky, vyskyty, chyby }
+}
+
+/**
+ * Kusy dlaždíc so značkou pre všetky značky pravidiel `kusyDlazdic` definície: súčet hlavných množstiev pripravených
+ * výskytov (zapnuté aktívne dlaždice) dlaždíc so značkou a rozpis po dlaždiciach v poradí definície (skrytá dlaždica
+ * iba s kusmi).
+ */
+function kusyZnaciek(k: Kontext, vsetky: readonly DlazdicaVKroku[], pripravene: readonly Pripraveny[]): Kontext['znacky'] {
+  const out: Kontext['znacky'] = new Map()
+  for (const x of vsetky) {
+    for (const s of x.dlazdica.sucasti) {
+      if (s.mnozstvo.druh !== 'kusyDlazdic' || out.has(s.mnozstvo.znacka)) continue
+      const znacka = s.mnozstvo.znacka
+      let pocet = NULA
+      const dlazdice: Omit<KusyZnacky, 'tvary'>['dlazdice'] = []
+      for (const y of vsetky) {
+        if (!(y.dlazdica.znacky ?? []).includes(znacka)) continue
+        const n = pripravene.filter((p) => p.x === y).reduce((sum, p) => sum.plus(r2(kladne(mnozstvoVyskytu(k, p, pripravene).q))), NULA)
+        if (y.dlazdica.skryta && n.isZero()) continue
+        dlazdice.push({ id: y.dlazdica.id, nazov: y.dlazdica.nazov, pocet: cislo(n) })
+        pocet = pocet.plus(n)
+      }
+      out.set(znacka, { pocet: cislo(pocet), dlazdice })
+    }
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------------------

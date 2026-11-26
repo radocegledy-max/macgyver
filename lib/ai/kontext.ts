@@ -307,6 +307,8 @@ const MNOZSTVO_DLAZDICE: Readonly<Record<Dlazdica['mnozstvo']['druh'], string>> 
   rucne: 'zadané množstvo',
   odvodene: 'odvodené z inej práce',
   zPrace: 'materiál z prác iného konfigurátora',
+  // kolo k14 fáza A: iba aby sa dal typ zostaviť – text pre AI dorobia integrácie (B3)
+  kusyVMiestnostiach: 'kusy po miestnostiach',
 }
 
 /** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */

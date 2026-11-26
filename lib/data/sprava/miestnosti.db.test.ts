@@ -46,7 +46,8 @@ describe('šablóna miestností', () => {
     const kupelna = s.miestnosti.find((m) => m.nazov === 'Kúpeľňa')
     expect(kupelna).toMatchObject({ dlzka: '2.4', sirka: '1.8', dvere: 1, okna: 0, znacky: ['mokra', 'kupelna', 'izba'], vNovejZakazke: false, aktivna: true })
     expect(s.miestnosti.some((m) => m.nazov === '' && /^\d/.test(m.kod))).toBe(true)
-    expect(s.znacky).toEqual(['izba', 'kuchyna', 'kupelna', 'mokra', 'obyvacka', 'vonkajsia'])
+    // + značka wc šablóny WC (konfigurátor 03)
+    expect(s.znacky).toEqual(['izba', 'kuchyna', 'kupelna', 'mokra', 'obyvacka', 'vonkajsia', 'wc'])
     // doterajšia akcia zoznamu vráti tie isté údaje (aj nové polia)
     expect(ok(await zoznamSablonMiestnosti()).miestnosti.find((m) => m.id === kupelna?.id)).toMatchObject({ znacky: ['mokra', 'kupelna', 'izba'] })
   })
@@ -110,7 +111,7 @@ describe('šablóna miestností', () => {
       const v = (await nacitajVerziu(db(), z.verziaId)) as NacitanaVerzia
       // v poradí šablóny (WC pred Balkónom), kódy m1, m2, predvolená výška verzie
       expect(v.rozpocet.miestnosti).toEqual([
-        { kod: 'm1', nazov: 'WC', poradie: 1, dlzka: '1.6', sirka: '0.9', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'izba'] },
+        { kod: 'm1', nazov: 'WC', poradie: 1, dlzka: '1.6', sirka: '0.9', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'izba', 'wc'] },
         { kod: 'm2', nazov: 'Balkón', poradie: 2, dlzka: '3', sirka: '1.2', vyska: null, dvere: 1, okna: 0, znacky: ['vonkajsia'] },
       ])
       expect(((await nacitajVerziu(db(), pred.verziaId)) as NacitanaVerzia).rozpocet.miestnosti).toEqual([])
