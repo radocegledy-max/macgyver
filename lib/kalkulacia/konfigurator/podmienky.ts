@@ -127,15 +127,18 @@ export function jeViditelny(p: Pick<Parameter, 'podmienka'>, hodnoty: HodnotyVys
   return p.podmienka === null || platiPodmienkaVyskytu(p.podmienka, hodnoty)
 }
 
-/** Podmienka nad celými voľbami modulu (detaily, odporúčania). */
+/**
+ * Podmienka nad celými voľbami modulu (detaily, odporúčania). Leaf dlaždice s `ak` (docs/KONFIGURATOR-
+ * ELEKTROINSTALACIA.md §2.3) odovzdá podmienku nad voľbami výskytu volajúcemu (`maDlazdica(id, ak)`).
+ */
 export function platiPodmienkaStavu(
   p: PodmienkaStavu,
-  maDlazdica: (dlazdica: Id) => boolean,
+  maDlazdica: (dlazdica: Id, ak?: PodmienkaVyskytu) => boolean,
   maKrok: (krok: Id) => boolean,
 ): boolean {
   if ('nie' in p) return !platiPodmienkaStavu(p.nie, maDlazdica, maKrok)
   if ('vsetky' in p) return p.vsetky.every((x) => platiPodmienkaStavu(x, maDlazdica, maKrok))
   if ('niektora' in p) return p.niektora.some((x) => platiPodmienkaStavu(x, maDlazdica, maKrok))
-  if ('dlazdica' in p) return maDlazdica(p.dlazdica)
+  if ('dlazdica' in p) return p.ak === undefined ? maDlazdica(p.dlazdica) : maDlazdica(p.dlazdica, p.ak)
   return maKrok(p.krok)
 }

@@ -37,6 +37,9 @@ function stavSucasti(s: StavSucasti): StavSucasti {
   if (s.zapnuta !== undefined) out.zapnuta = s.zapnuta
   if (s.mnozstvo !== undefined) out.mnozstvo = kanonicke(s.mnozstvo)
   if (s.ako !== undefined) out.ako = zoradenyZaznam(s.ako, prepisSpotreby)
+  // množstvo na kus a deliteľ v zákazke (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.4) – bez nich by ich operácia zahodila
+  if (s.krat !== undefined) out.krat = kanonicke(s.krat)
+  if (s.delitel !== undefined) out.delitel = kanonicke(s.delitel)
   return out
 }
 
@@ -99,6 +102,8 @@ function snimka(c: SnimkaCeny): SnimkaCeny {
     platnostOd: c.platnostOd,
     priklad: c.priklad,
   }
+  // predaj položky s vlastnou cenou (definícia s `predajZCennika`)
+  if (c.predaj !== undefined) out.predaj = kanonicke(c.predaj)
   if (c.nazov !== undefined) out.nazov = c.nazov
   return out
 }

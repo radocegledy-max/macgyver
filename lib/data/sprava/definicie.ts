@@ -657,6 +657,10 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     return ulozDef(nahradDlazdicu(def, nahradParameter(dl, upraveny)), { katalogPolozkaId: katalog, novaPolozka: katalog !== null, cenaId })
   }
 
+  // „4 m na kus“ / „1 na každé 5“ do Správy (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9) – zápis dorobí B2;
+  // k15 fáza A má iba schému vstupu
+  if (vstup.druh === 'pravidlo') throw new ChybaDat('neplatne', 'Uloženie tohto čísla do Správy ešte nie je hotové – upravte ho v Správe › Konfigurátory.')
+
   // vlastná položka veci (zdroj `kusyVeci`, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6 bod 10) → nová súčasť tej veci
   // v Správe: vypnutá, s čipom „Ešte sa hodí“ s jej názvom, množstvo = počet kusov, cena = položka cenníka
   if (vstup.zdroj === 'kusyVeci') return ulozPolozkuVeci()

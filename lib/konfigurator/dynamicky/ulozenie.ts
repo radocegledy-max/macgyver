@@ -9,13 +9,15 @@
  * - `volba` – vlastná voľba parametra (názov, podľa druhu rozmer / percento / výška, cena ak ju voľba má);
  * - `dlazdica` – „Vlastná práca“ zo zákazky ako nová dlaždica kroku (názov, MJ, zdroj množstva, cena);
  * - `spotreba` – „Ako sa to ráta“ riadku materiálu (docs/KONFIGURATOR-MATERIAL.md §7 bod 6): spotreba a veľkosť
- *   balenia do pravidla súčasti alebo do voľby variantu aktívnej definície (null = bez zmeny tej hodnoty).
+ *   balenia do pravidla súčasti alebo do voľby variantu aktívnej definície (null = bez zmeny tej hodnoty);
+ * - `pravidlo` – „4 m na kus“ alebo „1 na každé 5“ zo zákazky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.3 R4): nové
+ *   číslo do pravidla súčasti aktívnej definície (`hlavne.krat` alebo `kusyDlazdic.delitel`; null = bez zmeny).
  *
  * Ceny sú predaj / MJ (pred príplatkom) a nákup / MJ – nákup bez cenníka dopočíta rozhranie `nakupZPredaja`.
  */
 import { z } from '@/lib/zod'
 
-import { idDefinicieSchema, kladneMnozstvo, kodModuluSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
+import { delitelSchema, idDefinicieSchema, kladneMnozstvo, kodModuluSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
 import { schemaCisla } from '@/lib/operacie/cisla'
 
 const cena = (popis: string) => schemaCisla('cena', popis)
@@ -88,6 +90,17 @@ export const vstupUlozeniaDoSpravySchema = z.discriminatedUnion('druh', [
     variant: idDefinicieSchema.nullable(),
     spotreba: kladneMnozstvo('Spotreba na jednotku.').nullable(),
     balenie: kladneMnozstvo('Veľkosť balenia.').nullable(),
+  }),
+  z.strictObject({
+    ...spolocne,
+    druh: z.literal('pravidlo'),
+    /** dlaždica a jej súčasť s pravidlom `hlavne.krat` alebo `kusyDlazdic.delitel` */
+    dlazdica: idDefinicieSchema,
+    sucast: idDefinicieSchema,
+    /** nové množstvo na kus (null = bez zmeny) */
+    krat: kladneMnozstvo('Množstvo na kus.').nullable(),
+    /** nový deliteľ (null = bez zmeny) */
+    delitel: delitelSchema.nullable(),
   }),
 ])
 

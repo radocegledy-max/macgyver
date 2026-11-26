@@ -31,6 +31,11 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy): string {
       const obe = v.spotreba !== null && v.balenie !== null
       return `${co.charAt(0).toUpperCase()}${co.slice(1)} sa ${obe ? 'uložia' : 'uloží'} do Správy ako predvolené – platí pre nové zákazky.`
     }
+    // k15 fáza A (najmenšia vetva, aby sa typ zostavil; text a rozhranie dorobí Správa – B2)
+    case 'pravidlo':
+      return v.krat !== null
+        ? `${fcislo(v.krat, 0, 3)} na kus sa uloží do Správy – nové zákazky to budú rátať takto.`
+        : `Jeden na každých ${v.delitel ?? ''} sa uloží do Správy – nové zákazky to budú rátať takto.`
   }
 }
 
