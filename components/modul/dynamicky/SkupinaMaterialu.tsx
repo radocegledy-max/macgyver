@@ -16,15 +16,15 @@ import { RiadokMaterialu, RiadokVlastnehoMaterialu } from './RiadokMaterialu'
 
 /** Suma skupiny: riadky skupiny a jej vlastného materiálu (engine `sucetRiadkov`). */
 export function useSumaSkupiny(dl: Dlazdica): Suma | null {
-  const { konfig, gen, ids, vm } = useDynamicky()
+  const { konfig, gen, sumy } = useDynamicky()
   return useMemo(() => {
     const stav = konfig.dlazdice[dl.id]
     const v = stav?.zapnuta ? stav.vyskyty[0] : undefined
     const r = v ? gen.vyskyty[v.id] : undefined
     if (!r) return null
     const vlastne = konfig.vlastneDlazdice.filter((x) => x.skupina === dl.id).flatMap((x) => konfig.dlazdice[x.id]?.vyskyty.flatMap((y) => gen.vyskyty[y.id]?.riadky ?? []) ?? [])
-    return sumaKlucov([...r.riadky, ...vlastne], ids, vm)
-  }, [konfig, gen, ids, vm, dl.id])
+    return sumaKlucov([...r.riadky, ...vlastne], sumy.ids, sumy.vm)
+  }, [konfig, gen, sumy, dl.id])
 }
 
 /**

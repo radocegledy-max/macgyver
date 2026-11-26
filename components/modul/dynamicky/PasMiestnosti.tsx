@@ -22,13 +22,14 @@ import { useDynamicky } from './KontextDynamicky'
  * zákazky · 7 miestností · 4 s oknom“, zbalené štítky s ikonou okna; rozbalený je ten istý editor ako v 01. Bez
  * miestností veta, že kusy pôjdu pod „Inde“, a „Pridať miestnosti“ (šablóny zo Správy).
  */
-export function PasMiestnosti({ plochy = true }: { plochy?: boolean }) {
+export function PasMiestnosti({ plochy = true, okna = true }: { plochy?: boolean; okna?: boolean }) {
   const { z, upravy, data, zmenMiestnosti, definicia } = useDynamicky()
   const id = useId()
   const [otvorene, setOtvorene] = useState(false)
   const bez = z.miestnosti.length === 0
   const miestnosti = [...z.miestnosti]
-  const suhrn = suhrnMiestnostiBezPloch(miestnosti)
+  // definícia bez okien (04 – vec nehľadá miestnosť s oknom): „7 miestností“, štítky bez ikony okna
+  const suhrn = suhrnMiestnostiBezPloch(miestnosti, okna)
   const suhrnRef = useZvyraznenie<HTMLSpanElement>('suhrn-miestnosti-veci', suhrn)
   const inde = definicia.texty.inde ?? 'Inde'
 
@@ -75,11 +76,11 @@ export function PasMiestnosti({ plochy = true }: { plochy?: boolean }) {
                 key={m.kod}
                 data-miestnost={m.kod}
                 className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-pas px-2.5 text-[12.5px] font-medium text-ink-2 ramik"
-                title={m.okna > 0 ? 'má okno' : undefined}
+                title={okna && m.okna > 0 ? 'má okno' : undefined}
               >
-                {m.okna > 0 && <Icon name="okno" size={14} aria-hidden="true" />}
+                {okna && m.okna > 0 && <Icon name="okno" size={14} aria-hidden="true" />}
                 {m.nazov}
-                {m.okna > 0 && <span className="sr-only"> (má okno)</span>}
+                {okna && m.okna > 0 && <span className="sr-only"> (má okno)</span>}
               </li>
             ))}
           </ul>

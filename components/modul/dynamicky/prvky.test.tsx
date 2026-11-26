@@ -199,3 +199,113 @@ describe('Icon – 11 ikon vecí 03 (čiarové, z ukážky)', () => {
     }
   })
 })
+
+describe('Icon – ikony vecí 04 (čiarové, tvary z ukážky)', () => {
+  it('zásuvka, vypínač, svetlo, internet, doska, ventilátor, LED pás, TV, rozvádzač, prívod, skrinka, pospojovanie, kábel, prieraz, suť', async () => {
+    const { Icon, ikonaDlazdice, NAZVY_IKON } = await import('@/components/ui/Icon')
+    const veci = ['zasuvka', 'vypinac', 'svetlo', 'internet', 'doska', 'ventilator', 'ledpas', 'tv', 'rozvadzac', 'privod', 'skrinka', 'pospojovanie', 'kabel', 'prieraz', 'sut'] as const
+    for (const n of veci) {
+      expect(NAZVY_IKON).toContain(n)
+      expect(ikonaDlazdice(n)).toBe(n)
+      const svg = renderToStaticMarkup(<Icon name={n} />)
+      expect(svg).toContain('stroke="currentColor"')
+      expect(svg).toContain('stroke-width="1.6"')
+    }
+    // demontáž kreslí ukážka kľúčom – definícia 04 má názov „demontaz“, ktorý ikonu nemá
+    expect(ikonaDlazdice('demontaz')).toBe('nastroj')
+  })
+})
+
+describe('MriezkaVeci – tabuľka a karty (04, §5)', () => {
+  const nacitaj = async () => {
+    const { mriezka, zakladSum, idPodlaKluca } = await import('@/lib/konfigurator/dynamicky/pohlad')
+    const { vyplnZvycajne, pridajVyskyt } = await import('@/lib/konfigurator/dynamicky/akcie')
+    const { generujModul } = await import('@/lib/kalkulacia/konfigurator')
+    const { vypocitajModul } = await import('@/lib/kalkulacia')
+    const t04 = await import('@/lib/testy/elektroinstalacia')
+    const { idVyskytov } = await import('@/lib/testy/konfigurator')
+    const { VYCHODZI_VYPOCET_MIESTNOSTI } = await import('@/lib/kalkulacia/konfigurator/miestnosti')
+    const def = t04.definicia04()
+    const M = t04.miestnostiSablony04()
+    const k = { definicia: def, miestnosti: M, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: idVyskytov('m') }
+    const krok = def.kroky[0]!
+    const model = (konfig: ReturnType<typeof t04.prazdnyKonfig04>, upravy = true) => {
+      const gen = generujModul({ definicia: def, konfig, miestnosti: M, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, zdroje: {} })
+      const vm = vypocitajModul(t04.rozpocet04().moduly[0]!, { vymery: null, sadzbaDph: '0' })
+      const z = { definicia: def, konfig, miestnosti: M, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, prirazka: t04.PRIRAZKA_04, cenyDefinicie: t04.snimka04() }
+      const virtualne = new Map(['zasuvky', 'vypinace', 'svetla', 'internet'].map((id) => [id, `v-${id}`]))
+      return mriezka(z, krok, gen, zakladSum(gen, idPodlaKluca([]), vm, '0.1'), { upravy, virtualne })
+    }
+    const vyplnene = vyplnZvycajne(k, t04.prazdnyKonfig04(), 'miestnosti').konfig
+    const sDruhym = pridajVyskyt(k, vyplnene, 'zasuvky').konfig
+    return { model, prazdny: t04.prazdnyKonfig04(), vyplnene, sDruhym }
+  }
+  const akcie = { nastavBunku: nic, prostredie: () => null, prepni: nic, odober: nic, navrhni: nic }
+
+  it('tabuľka: th scope col / row, počítadlo „Zásuvky – Kuchyňa“ (Tab preskočí − / +), „−“ pri 0 vypnuté, Navrhnúť v prázdnom riadku, pätka', async () => {
+    const { TabulkaMriezky } = await import('./MriezkaVeci')
+    const { model, prazdny } = await nacitaj()
+    const h = renderToStaticMarkup(<TabulkaMriezky m={model(prazdny)} otvoreny={null} upravy otazka="Čo bude v ktorej miestnosti?" inde="Inde" akcie={akcie} />)
+    expect(h).toContain('<caption class="sr-only">Čo bude v ktorej miestnosti?</caption>')
+    expect(h.match(/<th scope="col"/g)).toHaveLength(5)
+    // 7 miestností + Inde + Spolu
+    expect(h.match(/<th scope="row"/g)).toHaveLength(9)
+    expect(h).toContain('aria-label="Zásuvky – Kuchyňa"')
+    expect(h).toContain('aria-label="Internet – Inde"')
+    expect(h).toContain('inputMode="numeric"')
+    expect(h).toContain('aria-label="Zásuvky – Kuchyňa: o kus menej"')
+    expect(h).toMatch(/tabindex="-1" aria-label="Zásuvky – Kuchyňa: o kus menej" disabled=""/)
+    expect(h.match(/data-rz="navrhnut"/g)).toHaveLength(7)
+    expect(h).toContain('aria-expanded="false"')
+    expect(h.replace(/<[^>]+>/g, '|')).toContain(`|od 29,74${NB}€ za kus|`)
+    // prvý stĺpec veci nemá ✕
+    expect(h).not.toContain('data-rz="odobrat-stlpec"')
+  })
+
+  it('vyplnená s druhým stĺpcom: otvorený stĺpec aria-expanded a zvýraznený, ✕ iba pri ďalšom stĺpci, pätka 25 / 0 / 12 …; Čitateľ čísla ako text', async () => {
+    const { TabulkaMriezky } = await import('./MriezkaVeci')
+    const { model, sDruhym } = await nacitaj()
+    const m = model(sDruhym)
+    const druhy = m.stlpce[1]!
+    const h = renderToStaticMarkup(<TabulkaMriezky m={m} otvoreny={druhy.vyskyt.id} upravy otazka="Q" inde="Inde" akcie={akcie} />)
+    expect(h.match(/data-rz="odobrat-stlpec"/g)).toHaveLength(1)
+    expect(h).toContain('aria-label="Odobrať stĺpec Zásuvky (2)"')
+    expect(h).toContain(`aria-expanded="true" aria-controls="editor-stlpca"`)
+    expect([...h.matchAll(/data-rz="spolu-stlpca">(\d+)</g)].map((x) => x[1])).toEqual(['25', '0', '12', '16', '3'])
+    expect(h).not.toContain('data-rz="navrhnut"')
+    const cit = renderToStaticMarkup(<TabulkaMriezky m={model(sDruhym, false)} otvoreny={null} upravy={false} otazka="Q" inde="Inde" akcie={akcie} />)
+    expect(cit).not.toContain('<input')
+    expect(cit).not.toContain('<button')
+    expect(cit).toContain('data-pocet="7"')
+  })
+
+  it('karty: rad vecí „Zásuvky · 25“ (aria-expanded), karta so súhrnom, rozbalená jedna s počítadlami; prázdna „zatiaľ nič“ + Navrhnúť', async () => {
+    const { KartyMriezky } = await import('./MriezkaVeci')
+    const { model, vyplnene, prazdny } = await nacitaj()
+    const h = renderToStaticMarkup(<KartyMriezky m={model(vyplnene)} otvoreny={null} upravy karta="m2" setKarta={nic} akcie={akcie} />)
+    expect(h.replace(/<[^>]+>/g, '|')).toContain('|Zásuvky · 25|')
+    expect(h.match(/data-rz="vec-karty"/g)).toHaveLength(4)
+    expect(h.match(/data-rz="karta-miestnosti"/g)).toHaveLength(8)
+    expect(h).toContain(`7${NB}zásuviek · 2${NB}vypínače · 3${NB}svetlá`)
+    // rozbalená je jedna (Kuchyňa) – 4 počítadlá
+    expect(h.match(/data-rz="bunka-pole"/g)).toHaveLength(4)
+    expect(h).toContain('aria-label="Zásuvky – Kuchyňa"')
+    const p = renderToStaticMarkup(<KartyMriezky m={model(prazdny)} otvoreny={null} upravy karta={null} setKarta={nic} akcie={akcie} />)
+    expect(p).toContain('zatiaľ nič')
+    expect(p.match(/data-rz="navrhnut"/g)).toHaveLength(7)
+    expect(p).not.toContain('data-rz="bunka-pole"')
+  })
+
+  it('hlavička stĺpca: button aria-expanded, ikona, názov a popis; Čitateľ bez tlačidla', async () => {
+    const { HlavickaStlpca } = await import('./HlavickaStlpca')
+    const h = renderToStaticMarkup(
+      <HlavickaStlpca kluc="zasuvky:1" ikona="zasuvka" nazov="Zásuvky · sadrokartón" popis={`6 ks · 138,86${NB}€`} vyskyt="v2" dlazdica="zasuvky" otvoreny odobratelny upravy onPrepni={nic} onOdober={nic} />,
+    )
+    expect(h).toContain('aria-expanded="true"')
+    expect(h).toContain('data-stlpec="zasuvky:1"')
+    expect(h).toContain('Zásuvky · sadrokartón')
+    expect(h).toContain('aria-label="Odobrať stĺpec Zásuvky · sadrokartón"')
+    const cit = renderToStaticMarkup(<HlavickaStlpca kluc="zasuvky:0" ikona="zasuvka" nazov="Zásuvky" popis="x" vyskyt="v1" dlazdica="zasuvky" otvoreny={false} odobratelny={false} upravy={false} onPrepni={nic} onOdober={nic} />)
+    expect(cit).not.toContain('<button')
+  })
+})
