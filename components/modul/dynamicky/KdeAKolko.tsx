@@ -48,7 +48,7 @@ export function KdeAKolko({ dl, vyskyt }: { dl: Dlazdica; vyskyt: Vyskyt }) {
         <CipKusu key={c.kod ?? '-'} vyskyt={vyskyt.id} c={c} upravy={upravy} onPridaj={() => pridaj(c)} onUber={() => uber(c)} />
       ))}
       <p className="mt-0.5 basis-full text-[12.5px] text-ink-2 empty:hidden" data-rz="kde-veta">
-        {upravy ? 'Ťuknutím na miestnosť pridáte jeden kus.' : null}
+        {upravy ? (p.cipy.length > 1 ? 'Ťuknutím na miestnosť pridáte jeden kus.' : `Zákazka nemá miestnosti – ťuknutím na „${p.cipy[0]?.nazov ?? 'Inde'}“ pridáte jeden kus.`) : null}
         {p.zOdobratych && (
           <>
             {upravy && ' '}
