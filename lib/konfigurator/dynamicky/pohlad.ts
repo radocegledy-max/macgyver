@@ -764,6 +764,17 @@ export function pasPrac(z: ZakladPohladu, prace: PraceZdrojov | null): PasPracPo
   })
 }
 
+/**
+ * Veta stíšenej skupiny: práca zo zákazky zmizla („Táto práca už v zákazke nie je – materiál sa neráta.“), alebo je
+ * zdrojový konfigurátor vypnutý (krok 1, Ponuka, agent) – práca v ňom ostala, iba sa neráta.
+ */
+export function vetaStisenejSkupiny(z: Pick<ZakladPohladu, 'zdroje'>, dl: Dlazdica): string {
+  const kod = dl.mnozstvo.druh === 'zPrace' ? dl.mnozstvo.modul : null
+  const zdroj = kod === null ? undefined : z.zdroje?.[kod]
+  if (kod !== null && zdroj && !zdroj.zapnuty) return `Konfigurátor ${padyZdroja(kod).nazov} je v tejto zákazke vypnutý – materiál sa neráta.`
+  return 'Táto práca už v zákazke nie je – materiál sa neráta.'
+}
+
 /** Veta prázdneho kroku materiálu („V Stavbe – práca nie sú práce, ku ktorým by sem patril materiál.“) a odkaz na 01. */
 export function prazdnyKrokMaterialu(definicia: DefiniciaKonfiguratora): { text: string; upravit: string } | null {
   const kod = zdrojeDefinicie(definicia)[0]

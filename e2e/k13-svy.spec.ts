@@ -477,6 +477,7 @@ test('Agent v 02: „vypni stavbu prácu“ → materiál stíšený, suma 0 →
   // obrazovka 02: pás prác povie prečo, skupiny ostanú stíšené, riadky preč, suma 0
   await expect(pasPrac(page)).toContainText('Konfigurátor Stavba – práca je v tejto zákazke vypnutý – materiál z prác sa neráta.')
   await expect(dlazdica(page, 'matNivelizacia')).toHaveAttribute('data-stisena', 'true')
+  await expect(dlazdica(page, 'matNivelizacia').locator('[data-rz="stisena-skupina"]')).toContainText('Konfigurátor Stavba – práca je v tejto zákazke vypnutý – materiál sa neráta.')
   const vyp = await stavStavby(id)
   expect([vyp.zapnuty01, vyp.riadky, vyp.skupiny]).toEqual([false, [], pred.skupiny])
   await listaSediSEnginom(page, id)

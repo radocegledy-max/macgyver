@@ -8,7 +8,7 @@ import { eur, type Suma } from '@/lib/kalkulacia'
 import { hodnotyVyskytu } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
-import { adresaPrace, skupinaPohladu, sumaKlucov } from '@/lib/konfigurator/dynamicky/pohlad'
+import { adresaPrace, skupinaPohladu, sumaKlucov, vetaStisenejSkupiny } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDynamicky } from './KontextDynamicky'
 import { ParameterVolby } from './ParameterVolby'
 import { EsteSaHodi } from './EsteSaHodi'
@@ -69,7 +69,7 @@ export function SkupinaMaterialu({ dl, vyskyt, vysledok }: { dl: Dlazdica; vysky
 
 /**
  * Stíšená skupina (ukážka `htmlStisena`): práca, ku ktorej materiál patrí, už v zákazke nie je – „Táto práca už
- * v zákazke nie je – materiál sa neráta.“, riadky, ktoré sa nerátajú, „Odobrať“ (vypne skupinu, oznam s Vrátiť;
+ * v zákazke nie je – materiál sa neráta.“ (pri vypnutom zdrojovom konfigurátore veta o ňom), riadky, ktoré sa nerátajú, „Odobrať“ (vypne skupinu, oznam s Vrátiť;
  * po vrátení práce sa ponúkne s pôvodným stavom) a „Upraviť práce“ (01).
  */
 export function StisenaSkupina({ dl, vyskyt }: { dl: Dlazdica; vyskyt: Vyskyt }) {
@@ -84,7 +84,7 @@ export function StisenaSkupina({ dl, vyskyt }: { dl: Dlazdica; vyskyt: Vyskyt })
     <div className="flex flex-col gap-2" data-rz="stisena-skupina">
       <p className="flex items-start gap-2 font-bold text-ink">
         <Icon name="upozornenie" size={16} className="mt-0.5 shrink-0 text-ink-2" />
-        <span>Táto práca už v zákazke nie je – materiál sa neráta.</span>
+        <span>{vetaStisenejSkupiny(z, dl)}</span>
       </p>
       {unikatne.length > 0 && <p className="ml-6 text-[13px] text-ink-2 max-md:ml-0">{unikatne.join(', ')}</p>}
       {upravy && (

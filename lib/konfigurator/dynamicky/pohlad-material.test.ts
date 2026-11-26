@@ -26,6 +26,7 @@ import {
   textMnozstvaRiadku,
   textPrace,
   textVypoctu,
+  vetaStisenejSkupiny,
   viditelneKroky,
   type CastTextu,
   type ZakladPohladu,
@@ -113,6 +114,10 @@ describe('pás prác', () => {
     expect(adresaPrace(bez, dl('matObklad'))).toBe(`/modul/stavba-praca?krok=${krokObkladov01 + 1}`)
     expect(adresaPrace({ zdroje: {} }, dl('matObklad'))).toBe('/modul/stavba-praca')
     expect(adresaPrace(bez, dl('vodoinst'))).toBeNull()
+    // stíšená skupina: práca zmizla vs. zdrojový konfigurátor vypnutý (práca v ňom ostala)
+    expect(vetaStisenejSkupiny(bez, dl('matObklad'))).toBe('Táto práca už v zákazke nie je – materiál sa neráta.')
+    expect(vetaStisenejSkupiny(vyp, dl('matObklad'))).toBe('Konfigurátor Stavba – práca je v tejto zákazke vypnutý – materiál sa neráta.')
+    expect(vetaStisenejSkupiny(vyp, dl('vodoinst'))).toBe('Táto práca už v zákazke nie je – materiál sa neráta.')
   })
 })
 
