@@ -1,11 +1,96 @@
 # Odchýlky aplikácie od zadania
 
-**Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ hneď nižšie.** Inak
+**Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
+materiál navyše kolo k13.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k13 – druhý dynamický konfigurátor 02 Stavba – materiál (26. 11. 2026)
+
+**Prečo:** materiál k prácam (lepidlá, hmoty, tvárnice, farby, sadrokartón …) sa v Exceli rátal ručne; zadávateľ
+schválil ukážku `…/podklady/k13/ukazka-02-stavba-material.html`, v ktorej sa materiál poskladá sám z prác prvého
+konfigurátora. Záväzný návrh, rozhodnutia koordinátora (§11) a odchýlky pri stavbe po fázach (§12):
+`docs/KONFIGURATOR-MATERIAL.md`. Agent a skripty s materiálom: `docs/AGENT.md` §12.
+
+**Čo platí teraz:**
+
+- **02 Stavba – materiál** je dynamický konfigurátor na tom istom jadre ako 01 (definícia, voľby, generované riadky,
+  strážca, Vrátiť) – bez SQL migrácie. Skupina materiálu sa ponúkne iba pri práci, ktorá v 01 je; množstvo sa ráta zo
+  spotreby na prácach 01 (násobky, „navyše“, rezerva skupiny 0 / 5 / 10 / 15 %, celé balenia) a výpočet je pri riadku
+  slovami („38,2 m² × 5,5 kg = 210,1 kg + 10 % rezerva → 10 vriec po 25 kg“).
+- **Obrazovka v zákazke:** pás „Práce zo Stavby – práca“ (čipy s množstvom, „Upraviť práce“), rýchle štarty „Materiál ku
+  všetkým prácam“ a „Iba lepidlá, hmoty a farby“, kroky iba s prácami + Ostatný materiál, varianty výrobku s cenou za
+  balenie a „odporúčané pre …“ (pri pridaní skupiny sa zvolí odporúčaný, potom sa variant sám nemení), „dodá klient“,
+  „Ešte sa hodí“, „+ Vlastný materiál“, „Ako sa to ráta“ (spotreba a balenie pre túto zákazku), stíšená skupina, keď
+  práca zanikne (Odobrať / Vrátiť), rozpočet naživo.
+- **Väzba 01 → 02:** každá zmena prác alebo zapnutia 01 (obrazovka, krok 1, Ponuka, agent, skript, AI) prepočíta 02
+  v tej istej dávke a jedno Vrátiť vráti oboje; server zmenu 01 bez riadkov 02 odmietne ako konflikt. Vypnutá 01 =
+  skupiny 02 stíšené, suma 0, veta v páse prác.
+- **Správa → Konfigurátory → Stavba – materiál → Dlaždice a voľby:** „Materiál k práci“ (práca, „Iba pri“), riadky
+  materiálu s formulárom spotreby (ľudskou rečou, náhľad vety výpočtu na 10 m²), varianty, rezerva, odporúčania,
+  rýchle štarty; zmena = nová revízia, rozpracované zákazky ostávajú na svojej. Admin uloží zo zákazky do Správy
+  spotrebu a balenie („Ako sa to ráta“), cenu výrobku aj vlastný variant.
+- **Ceny „príklad“:** 40 položiek materiálu bez akejkoľvek ceny dostalo cenu z ukážky so štítkom „príklad“; Kontrola
+  pred odoslaním na ne upozorní (01 aj 02, neblokuje), skok vedie na riadok.
+
+**Odchýlky od návrhu a ukážky (fázy A – C):**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| „Ako sa to ráta“ | v zákazke iba spotreba a balenie; vrstvy, strany, rozostup a „set na“ iba v Správe (ukážka ich dovolila meniť v zákazke) | rozhodnutie koordinátora k bodu 5 návrhu – jedno miesto pre konštrukčné násobky |
+| zaokrúhľovanie | rovnaký výrobok vo viacerých skupinách (Penetrácia hĺbková pri stierkovaní, nivelizácii, dlažbe, obklade, maľbe) sa zaokrúhľuje na celé balenia **za každú skupinu zvlášť** – nezlučuje sa | tak je to v schválenej ukážke (rozhodnutie koordinátora) |
+| ceny „príklad“ 02 | nákup v cenníku na desaťcenty (12,60 €), predaj v zákazke na centy (13,86 €; ukážka 13,90 €); zlatá sada nad vzorom 1 244,32 € predaj / 1 131,20 € náklad | nákup na centy dával 13,904 €, na 4 miesta 16,0001 €; okrúhla cena v cenníku |
+| odporúčaný variant | pri pridaní skupiny (klik, rýchly štart, skript) sa zvolí odporúčaný (Obklad 120 × 60 → Flexibilné), potom sa sám nemení – presúva sa iba text „odporúčané …“ | rozhodnutie koordinátora k bodu 7 (ukážka) namiesto prísneho R3 |
+| kroky | viditeľné iba kroky s prácami, Ostatný materiál a otvorený krok; adresa skrytého kroku presmeruje | ukážka; adresa kroku ostáva index |
+| pás miestností | v 02 nie je | materiál sa neráta z miestností, ale z prác |
+| poznámka „Ukážka …“ a hárok simulácie prác | nie sú (štítok „príklad“ je pri cene; práce sa menia v 01) | R6, ako pri 01 |
+| „Uložiť do Správy“ | text „Uložiť do Správy“, iba Admin, iba pri upravených hodnotách; vlastný variant sa ukladá pri jeho cene, jeho spotrebu potom Admin upraví v Správe | slot zo Správy ako v 01; spotreba vlastného variantu nemá v Správe kam ísť, kým variant nie je |
+| veta výpočtu | v Správe aj v zákazke tá istá funkcia (`textVypoctu`): spotreba pred násobkami, spotreba a balenie na 3 desatinné miesta | fáza C – predtým mala Správa vlastnú vetu v inom poradí |
+| jednotka spotreby | voľný text s návrhmi (kg, l nie sú v číselníku MJ); riadok bez balenia potrebuje MJ z číselníka | MJ riadku ide do rozpočtu, jednotka spotreby iba do vety |
+| položka v inej MJ | Správa pri výbere položky pre riadok materiálu s inou MJ povie „Cena položky je za ks, riadok počíta vrecia – skontrolujte cenu.“; neblokuje | seed doplnil prázdne MJ položiek MJ riadku; iná MJ je možná zámerne (napr. cena za kus pri balení) |
+| AI | AI nemení 02 (položky z AI v 02 sú pôvodné položky); mení práce v 01 a 02 sa prepočíta | R9 – návrh 01 sa nesmie zmeniť |
+| pravidlo a paleta v 02 | ponúkajú iba skupiny, ktorých práca je, a Ostatný materiál (ani zapnutú stíšenú skupinu); „pridaj materiál na …“ hovorí „Pridaný materiál“ | skupina bez práce by sa nerátala |
+| skripty | skupina, ktorú zákazka už má: „materiál už je pridaný – skript ho nemení“; prepnuté riadky, ručné počty a „Ako sa to ráta“ skript nenesie (veta ich spočíta medzi ručné úpravy) | krok skriptu je výskyt so voľbami, nie stav riadkov |
+| skript z návrhu AI | miestnosti iba „všetky“ alebo jednou značkou; viac značiek a doplnok („bez mokrých“) iba „Uložiť zákazku ako skript“ | fráza príkazu by v inej zákazke vybrala iné miestnosti (docs/AGENT.md §10.4) |
+| upozornenie „príklad“ | dotkne sa aj 01 – konfigurátor s príkladmi má „1 upozornenie“ namiesto „Hotové“ a riadok v Kontrole pred odoslaním | ceny „príklad“ sú vymyslené; upozornenie sa dá vyriešiť skutočnou cenou |
+
+**Opravené pri spojení (fáza C):** pozri `docs/KONFIGURATOR-MATERIAL.md` §12 „Fáza C“ – jedna veta výpočtu, veta pri
+položke v inej MJ, „Uložiť do Správy“ pri vlastnom variante (predtým chýbalo, hoci server to vedel, a veta pri
+spotrebe odkazovala na neexistujúce tlačidlo), slot „Uložiť do Správy“ po zmene hodnoty ponúkne uloženie znova (predtým
+ostal oznam „Uložené“ z predošlého uloženia aj pri inom variante), „Pridaný materiál“ a „materiál už je pridaný“,
+skript z návrhu AI nezovšeobecní konkrétne miestnosti (regresia zo zlúčenia – padal `e2e/k11-agent-prace.spec.ts`).
+
+**Dáta:** bez migrácie (`db:generate` nič nevytvorí); bez novej závislosti. Seed (`naplnSpravu`) založí definíciu
+02, 5 nových položiek, 7 MJ balení, ceny „príklad“ iba položkám bez ceny a doplní prázdne MJ položiek 02 (idempotentne).
+
+**Merania (vetva `k13`, záverečný build z commitu 5873210 – po ňom už iba E2E očakávania a dokumentácia):** typecheck
+a lint 0 / 0; `db:generate` bez novej migrácie; Vitest 199 súborov, 2 021 testov; `test:pokrytie` – prahy 100 %
+`lib/kalkulacia`, `lib/operacie`, `lib/store` prešli; build 3× (zámok). **E2E celá sada (337 testov)** nad týmto
+buildom: desk-1440 329 prešlo / 6 preskočených / 2 zlyhali, lap-1024 149 / 186 / 2, mobil-390 190 / 147 / 0 – obe
+zlyhania boli to isté zastarané očakávanie v `e2e/k13-sprava-material.spec.ts` (náhľad vety po zjednotení má pevné
+medzery a „12,10 m²“), po úprave ten spec desk + lap 9 prešlo / 1 preskočený / 0 zlyhalo (mobil ho v celom behu už
+mal upravený). Preskočené = testy viazané na inú šírku. Nový `e2e/k13-svy.spec.ts` (8 testov, desk). **axe** (WCAG 2.2
+AA + best-practice): 14 stavov × 1 440 / 390 × svetlý / tmavý = 56 behov bez porušenia a bez vodorovného pretečenia –
+02 prázdny, bez prác, so skupinami, „Ako sa to ráta“ + vlastný variant + vlastný materiál, stíšená skupina, 01 vypnutá,
+Admin „Ako sa to ráta“ s „Uložiť do Správy“ a dialóg, Čitateľ; Správa – stránka, Základ, riadok so spotrebou, položka
+v inej MJ, Varianty a rezerva. **Výkon** (zákazka s 12 skupinami / 30 riadkami 02 a 21 výskytmi prác 01, CPU 4×
+spomalené cez CDP, čas od kliku po snímku s novým textom, 10 meraní): prepnutie variantu medián 79 ms (max 220 ms – prvé),
+rezerva medián 55 ms (max 71 ms), hrúbka nivelizácie v 01 (prepočíta aj 02) medián 95 ms (max 169 ms). Prechod očami
+1 440 / 1 024 / 390 vedľa snímok ukážky, poradie pri klávesnici v 02 (pás prác → kroky → skupina → riadky) logické.
+
+**Rozdiely oproti ukážke, ktoré ostali:** ceny „príklad“ na centy (13,86 € namiesto 13,90 €, 8,91 € namiesto 8,90 €);
+pás krokov sú záložky aplikácie – pri 1 024 px s bočným panelom je „Ostatný materiál“ čiastočne za okrajom (riadok sa
+posúva vodorovne, ako v 01); rýchle štarty na mobile v posuvnom riadku a „Ďalej: Murovanie a omie…“ skrátené (ako v 01);
+jednotka balenia sa pri cene ukazuje značkou z číselníka („€ / rol“); rozpočet naživo pri všetkých skupinách stíšených
+hovorí „Zatiaľ nič. Pridajte materiál k práci …“; v Správe → Cenník majú 7 položiek 02, ktoré definícia nepoužíva, MJ
+prázdnu („/ —“; seed dopĺňa MJ iba použitým).
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; súbeh dvoch rôznych používateľov (overené dve
+okná toho istého používateľa); evaluácie AI so skutočným API (iba mock); generálka nad kópiou ostrých dát (bez migrácie,
+seed je idempotentný – nespúšťal som ho nad ostrou DB); výkon na skutočnom slabom zariadení (iba CPU 4× v Chromiu).
 
 ## Kolo k12 – súvislosti v dynamickom konfigurátore ponúknu prácu, veta bez AI aj v Skladaní (25. 11. 2026)
 

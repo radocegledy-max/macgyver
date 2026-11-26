@@ -92,8 +92,12 @@ konfigurátor.
   nemenia. Úvodné zostavy z nasadenia kola 3 (Maľovanie bytu, Pokládka podláh, Laminátová podlaha – materiál, WC
   závesné – komplet, Umývadlo s podomietkovou batériou, Vypínač – komplet) prejdite – množstvá a kódy výmer patrili
   vzorovému bytu.
-- **Dlaždice a voľby** (iba 01 Stavba – práca, iba administrátor) – ako sa konfigurátor skladá v zákazke. Hore je
-  „Naposledy zmenené … (revízia N)“ a koľko zákaziek túto podobu používa. Pod tým kroky (Búranie, Murovanie
+- **Dlaždice a voľby** (01 Stavba – práca a 02 Stavba – materiál, iba administrátor) – ako sa konfigurátor skladá
+  v zákazke. Pri 02 je dlaždica **Materiál k práci** (ku ktorej práci z 01 patrí, „Iba pri“), záložky **Riadky
+  materiálu** (spotreba z práce ľudskou rečou – z čoho sa počíta, koľko na m² alebo „vystačí na“, násobky, navyše na
+  prácu, rezerva, balenie – s náhľadom vety výpočtu na 10 m²; pri položke cenníka v inej jednotke, než v akej riadok
+  počíta, veta „skontrolujte cenu“) a **Varianty a rezerva**. Zmena vytvorí novú podobu – rozpracované zákazky ostávajú
+  na svojej. Hore je „Naposledy zmenené … (revízia N)“ a koľko zákaziek túto podobu používa. Pod tým kroky (Búranie, Murovanie
   a omietky …) s kartami dlaždíc, ktoré vyzerajú ako v zákazke (cena na čítanie, štítok **príklad** pri cene
   z ukážky, ktorú treba overiť).
   - **Upraviť krok** – názov, otázka („Čo sa bude búrať a odstraňovať?“), sekcia rozpočtu, „Vlastná práca“, detaily

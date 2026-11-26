@@ -845,9 +845,12 @@ to tvrdí); výkon generovania na slabom zariadení; čísla zlatej sady nad VZO
 
 ---
 
-## 12. Odchýlky pri stavbe – fáza A
+## 12. Odchýlky pri stavbe – fázy A, B a C
 
-Čo sa pri stavbe jadra (kolo k13, fáza A) urobilo inak než v §2 – §8 a prečo. Všetko ostatné je podľa návrhu.
+Čo sa pri stavbe (kolo k13) urobilo inak než v §2 – §9 a prečo. Všetko ostatné je podľa návrhu. Zhrnutie pre
+používateľa a merania kola sú v `docs/ODCHYLKY.md` (kolo k13).
+
+### Fáza A – jadro
 
 1. **Výstup generátora pre 01 bajtovo rovnaký:** nové polia výsledku sú voliteľné a vznikajú iba pri skupine materiálu –
    `VysledokVyskytu.praca` / `odporucane`, `SucastVyskytu.uplatnena` / `vypocet` (pri 01 chýbajú). `vypocet` je null aj pri
@@ -895,3 +898,89 @@ to tvrdí); výkon generovania na slabom zariadení; čísla zlatej sady nad VZO
     `ParametreDlazdice`, `SablonaNazvu`, `UlozitDoSpravy`, `lib/sprava/definicia/{sablona,texty,upravy,nahlad}`) s
     predvolenými hodnotami bez formulárov; `lib/ai/kontext.ts`, `lib/ai/prace.ts` (`zdroje: {}`),
     `lib/asistent/pohlad.ts` (popis `cenaPriklad`).
+
+### Fáza B1 – obrazovka v zákazke (§6)
+
+1. Zdroje idú do akcií a pohľadu (`KontextAkcie.zdroje`, nepovinné): `zapniDlazdicu` posiela `prace` do `novyVyskyt`
+   (odporúčaný počiatočný variant), `rychlyStart` a `pohlad.rychleStarty` posielajú zdroje. Nová čistá funkcia jadra
+   `mnozstvoPrac` (súčet množstiev prác pre pás a hlavičku skupiny).
+2. Kroky 02: viditeľné sú iba kroky s prácami, Ostatný materiál a otvorený krok (`navigaciaKroku(…, viditelne)`);
+   adresa skrytého kroku presmeruje na viditeľný. Pás miestností sa v 02 neukazuje.
+3. Tlačidlo zo slotu Správy má text „Uložiť do Správy“ a ukazuje sa iba pri upravených hodnotách. Oznam po rýchlom
+   štarte „Nastavené: Materiál ku všetkým prácam“ (ako v 01). Ikona stíšenej skupiny je trojuholník.
+4. Pády názvu zdroja („zo Stavby – práca“, „v Stavbe – práca“) sú v malej tabuľke v `pohlad.ts`. Riadok bez rezervy
+   v skupine s rezervou má dovetok „· bez rezervy“.
+5. „Ako sa to ráta“ je vlastný odkaz s panelom, nie `Rozbalenie`. Čitateľ nevidí cenu pri variantoch, ktoré nie sú
+   v snímke cien.
+
+### Fáza B2 – Správa (§7)
+
+1. Náhľad vety výpočtu na vzorovom množstve (10 jednotiek práce, dĺžka 4 m, predvolená rezerva skupiny). Pôvodne
+   vlastná funkcia `vetaVypoctu` – vo fáze C zjednotená s obrazovkou (`textVypoctu`, nižšie).
+2. Spotreba a balenie pri variante sa dajú upraviť na dvoch miestach nad tými istými dátami (riadok materiálu
+   „Spotreba podľa variantu“ aj Varianty a rezerva).
+3. Jednotka spotreby je voľný text s návrhmi (kg a l nie sú v číselníku MJ); riadok bez balenia potrebuje MJ
+   z číselníka, inak server uloženie odmietne vetou.
+4. Predvolený názov „Materiál na …“ skloňuje heuristika `akuzativ`. Nová položka pre variant bez položky dostane názov
+   „<riadok> – <variant>“. „Nová dlaždica“ v kroku so skupinami = materiál k práci z rovnomenného kroku. Navyše editor
+   odporúčaných variantov.
+5. „Uložiť do Správy“ pri spotrebe (druh `spotreba`): bez variantu do pravidla riadku, s variantom do voľby variantu,
+   nová revízia (copy-on-write), rovnaké hodnoty revíziu nevytvoria; vlastný variant zákazky a balenie pri riadku bez
+   balenia server odmietne vetou. Cena variantu ide do položky z mapy ceny riadkov (kľúč `<dl>.<variant>.<voľba>`).
+
+### Fáza B3 – integrácie (§4.3, §9)
+
+1. Všetky cesty, ktoré menia zapnutie alebo voľby 01 (krok 1, Ponuka „Vypnúť z ponuky“ / „Zapnúť“, pravidlo agenta,
+   skript, AI `navrhni_moduly` a `navrhni_prace`, scenár „čo ak“), prepočítajú 02 v tej istej dávke; jedno Vrátiť
+   vráti oboje. `navrhni_prace` najprv zapne modul, potom zosúladí; `spustiSkript` volá na konci `doplnZavisle`.
+2. AI: 02 nie je medzi dynamickými konfigurátormi poradcu (`podkladyPracDb`), `pridajPrace` pri `zPrace` vráti
+   `ChybaPrace`. Pravidlo „pridaj <práca>“ aj paleta ponúkajú v 02 iba skupiny s existujúcou prácou a Ostatný
+   materiál (ani zapnutú stíšenú skupinu). Karta návrhu AI v 01 ukáže aj riadok „predaj Stavba – materiál“, rozdiel
+   je za celú zákazku.
+3. Skripty: „Uložiť zákazku ako skript“ nesie skupiny 02 s variantom a rezervou; krok `rychlyStart` skupinu bez práce
+   preskočí s dôvodom („… práca v Stavbe – práca nie je“) a rozvinie „Materiál ku všetkým prácam“. `krokyZOperacii`
+   vynechá generované riadky každého modulu s voľbami. Test výmer `k4-vymery` presunutý na 03 Zdravotechnika.
+
+### Zlúčenie fázy B (koordinátor)
+
+1. Práce zdroja sa do pamäte zapíšu až po dokončení generovania (`praca.ts`).
+2. Seed 02 doplní položkám cenníka bez MJ mernú jednotku riadku materiálu (38 položiek; vyplnenú MJ neprepíše).
+3. `dlazdicePrikazu` dostáva práce z kontextu (`useDynamicky().prace`) – jedno generovanie pre obrazovku aj pravidlo.
+4. Skript zo zákazky: `vyberZMiestnosti` vie viac značiek a doplnok („bez značiek“); `Nezahrnute.upravy` počíta
+   práce, ktoré skript presne nezopakuje (vybrané miestnosti, vlastné množstvo, rozmer, prepnuté súčasti; v 02
+   skupina s prepnutými riadkami, ručným počtom alebo „Ako sa to ráta“).
+5. Ponuka: potvrdenie odoslania pri jedinom náleze „príklad“ netvrdí, že klient uvidí chýbajúce údaje (`Brzda.ibaPriklad`);
+   oznam po vypnutí zdroja v kroku 1 má dovetok o položkách 02, ktoré sa po zapnutí vrátia.
+6. Ceny „príklad“ 02 majú nákup na desaťcenty (bod 7 fázy A). Veta pásu prác bez prác: „V Stavbe – práca zatiaľ nie je
+   zvolená žiadna práca. Materiál sa poskladá z prác, ktoré tam zvolíte – ručne pridané položky sa nerátajú.“
+
+### Fáza C – spojenie a kontrola
+
+1. **Jedna veta výpočtu:** náhľad v Správe (`nahladSpotreby`) skladá vetu tou istou funkciou ako riadok v zákazke
+   (`textVypoctu` v `lib/konfigurator/dynamicky/pohlad.ts`); `vetaVypoctu` zanikla. Poradie ako v ukážke – spotreba
+   pred násobkami („10 m² × 1,6 kg × 3 mm“; Správa mala predtým „× 3 mm × 1,6 kg“), spotreba a balenie na 3 desatinné
+   miesta (predtým v zákazke 2), bez rezervy a balenia rovno výsledok („10 m² × 0,5 ks = 5 ks“), voľba práce bez čísla
+   = veta na konci („· Voľba práce nemá v Správe spotrebu – materiál sa zaň neráta.“).
+2. **Položka cenníka v inej MJ** než riadok materiálu (Správa, výber položky pri riadku aj pri variante): veta „Cena
+   položky je za ks, riadok počíta vrecia – skontrolujte cenu.“ (`vetaInejMj`, `mjMnozne` v `format.ts`); neblokuje.
+3. **Vlastný variant zo zákazky do Správy:** pri cene vlastného variantu je „Uložiť do Správy“ (druh `volba` – server
+   ho uloží ako nový variant s položkou cenníka; B1 ho pri vlastnom variante neponúkal, hoci server to vedel). Spotreba
+   vlastného variantu z „Ako sa to ráta“ ostáva odmietnutá; veta servera teraz ukazuje na skutočné tlačidlo („…
+   („Uložiť do Správy“ pri jeho cene) – jeho spotrebu potom upravte v Správe.“; predtým „pri jeho názve“, kde nič
+   nebolo). Slot „Uložiť do Správy“ má kľúč podľa toho, čo ukladá – po zmene hodnoty alebo variantu sa ponúkne znova.
+4. **Agent a skripty v 02:** pravidlo „pridaj materiál na …“ hovorí „Pridaný materiál: …“ (nie „Pridaná práca“);
+   krok skriptu pri skupine, ktorú zákazka už má, „materiál už je pridaný – skript ho nemení“ (nový dôvod
+   `materialUzPridany`).
+5. **Návrh AI → skript (k11) bez zovšeobecnenia miestností:** `krokyZOperacii` prevádza miestnosti iba ako „všetky“
+   alebo jednou značkou (`vyberZMiestnosti(…, { ibaJednaZnacka: true })`); viac značiek a doplnok z bodu 4 zlúčenia
+   platia iba pre „Uložiť zákazku ako skript“. Inak by „vymaľuj obývačku a spálňu“ v zákazke s jednou kúpeľňou dostalo
+   „Uložiť ako skript“ s výberom „bez mokrých“ (docs/AGENT.md §10.4).
+6. **Stíšená skupina pri vypnutom zdroji:** „Konfigurátor Stavba – práca je v tejto zákazke vypnutý – materiál sa
+   neráta.“ namiesto „Táto práca už v zákazke nie je …“ (práca v 01 ostala, iba je vypnutá; `vetaStisenejSkupiny`).
+7. **Overené E2E** (`e2e/k13-svy.spec.ts`): celá cesta cez rozhranie až po PDF, XLSX a porovnanie verzií, „Uložiť do
+   Správy“ zo zákazky (spotreba, cena variantu, vlastný variant), zmena v Správe vs. rozpracovaná zákazka, veta pri inej
+   MJ, Rozpočtár bez tlačidla, Agent v 02, súbeh dvoch okien (konflikt: „Položku „Samonivelizačná hmota – nivelizácia“
+   medzitým zmenil používateľ … Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.“).
+8. **Upravené očakávania E2E:** `k13-sprava-material` – náhľad vety po bode 1 má medzi číslom a jednotkou pevnú medzeru
+   a množstvo v m² na dve desatinné miesta („→ 12,10 m²“, predtým „12,1 m²“). Ostatné specy kola k13, `k7-cela-cesta`
+   a `k4-krok1` po zmenách koordinátora prešli bez úpravy.

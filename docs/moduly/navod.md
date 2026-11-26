@@ -167,8 +167,8 @@ okne.
 
 ## 4. Krok 3 – Skladanie
 
-Skladáte konfigurátor po konfigurátore. **01 Stavba – práca** sa skladá z dlaždíc práce (časť 4a), ostatné
-konfigurátory z položiek cenníka (časť 4b).
+Skladáte konfigurátor po konfigurátore. **01 Stavba – práca** sa skladá z dlaždíc práce (časť 4a), **02 Stavba –
+materiál** z prác, ktoré sú v 01 (časť 4a2), ostatné konfigurátory z položiek cenníka (časť 4b).
 
 ### 4a. Stavba – práca: dlaždice, voľby a miestnosti
 
@@ -227,6 +227,26 @@ otvorí tlačidlo **Rozpočet (30)** v spodnej lište.
 
 Dole je stav („V tomto konfigurátore 30 položiek · 11 478,86 € · 2 bez ceny“ – „bez ceny“ skočí do poľa ceny prvej
 takej položky), **Späť** a **Ďalej: <ďalší krok>**, na poslednom kroku **Ďalej: <ďalší konfigurátor>**.
+
+### 4a2. Stavba – materiál: materiál k prácam
+
+Materiál sa ráta sám z prác v 01 – lepidlo z m² obkladu, hmota z plochy a hrúbky nivelizácie, tvárnice z priečky.
+
+- Hore je pás **Práce zo Stavby – práca** (čipy prác s množstvom, „10 prác · materiál pri 2 z 10“) a **Upraviť práce**
+  (otvorí 01). Bez prác veta, že treba najprv zvoliť práce v 01; pri vypnutej 01 veta, že materiál sa neráta.
+- **Začnite jedným klikom:** **Materiál ku všetkým prácam** alebo **Iba lepidlá, hmoty a farby** (počet položiek
+  a suma vopred). V krokoch sú iba tie, kde je práca, a **Ostatný materiál**.
+- **Skupina** („Materiál na obklad stien · 20,24 m² · 120 × 60“) sa zapína klikom na hlavičku. V nej **riadky
+  materiálu**: prepínač (vypnutý = „dodá klient alebo netreba“), varianty výrobku s cenou za balenie (pri pridaní sa
+  zvolí odporúčaný – napr. Flexibilné pri veľkom formáte – potom sa sám nemení), výpočet slovami („20,24 m² × 5,5 kg
+  = 111,32 kg + 10 % rezerva → **5 vriec** po 25 kg“), cena so štítkom (**príklad** = cena z ukážky, overte ju)
+  a **Ako sa to ráta** – spotreba a balenie pre túto zákazku (administrátor ich môže **Uložiť do Správy** pre nové
+  zákazky). Pod riadkami **Rezerva** 0 / 5 / 10 / 15 %, **Ešte sa hodí** (riadky, ktoré sa nepridajú samé)
+  a **+ Vlastný materiál**.
+- Keď práca v 01 zanikne (alebo je 01 vypnutá), skupina je **stíšená** – materiál sa neráta, **Odobrať** ju odoberie
+  (s Vrátiť). Keď sa práca vráti, skupina ožije.
+- Zmena v 01 (napr. hrúbka nivelizácie, priečka na sadrokartón) materiál prepočíta hneď; jedno Vrátiť vráti oboje.
+- Rovnaký výrobok vo viacerých skupinách (napr. penetrácia) sa zaokrúhľuje na celé balenia v každej skupine zvlášť.
 
 ### 4b. Ostatné konfigurátory: položky cenníka
 
