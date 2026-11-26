@@ -882,6 +882,7 @@ export function nastavCisloSucasti(k: Pick<KontextAkcie, 'definicia'>, konfig: K
   const povodne = (pole === 'krat' ? (m as { krat: Cislo }).krat : (m as { delitel: Cislo }).delitel) as Cislo
   let nove: Cislo | null = null
   if (hodnota !== null) {
+    if (!/^\d+(?:\.\d+)?$/.test(hodnota)) return konfig
     if (pole === 'krat') {
       if (!kladne(hodnota)) return konfig
       nove = naPresnost(hodnota, 'mnozstvo')

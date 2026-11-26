@@ -25,7 +25,8 @@ const MAX_PREDMET = 500
 /** Sekcia ako časť kľúča: bez diakritiky, malé písmená, nealfanumerické → „-“, najviac 60 znakov (prázdna = „sekcia“). */
 export function slugSekcie(sekcia: string, pripona = ''): string {
   const zaklad = norm(sekcia).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sekcia'
-  return `${zaklad.slice(0, MAX_SLUG - pripona.length).replace(/-+$/, '') || 'sekcia'}${pripona}`
+  // zaklad nezačína „-“, preto ostane neprázdny aj po skrátení (prípona má najviac pár znakov)
+  return `${zaklad.slice(0, MAX_SLUG - pripona.length).replace(/-+$/, '')}${pripona}`
 }
 
 /** Kľúč zlúčeného riadku: `k-<uuid položky>:<slug sekcie>` (`pripona` = „-2“ pri zhode slugov dvoch sekcií). */
