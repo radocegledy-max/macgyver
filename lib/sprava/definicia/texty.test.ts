@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Dlazdica, PravidloSpotreby } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia01 } from '@/lib/testy/konfigurator'
 import { definicia02 } from '@/lib/testy/material'
-import { jednotkaZakladu, textBalenia, textPodmienkyPrace, textPravidla, textSpotrebyNaJednotku, textZdroja, ZDROJE_MNOZSTVA } from './texty'
+import { jednotkaZakladu, textBalenia, textPodmienkyPrace, textPravidla, textSpotrebyNaJednotku, textZdroja, vetaInejMj, ZDROJE_MNOZSTVA } from './texty'
 import { miestoDlazdice } from './upravy'
 import type { ZdrojDefinicieSpravy } from './zdroje'
 
@@ -47,6 +47,13 @@ describe('materiál k práci – texty Správy', () => {
     expect(textBalenia('25', 'kg', null)).toBe('balenie 25 kg')
     expect(textBalenia('1', 'ks', 'ks')).toBeNull()
     expect(textBalenia(null, 'kg', 'kg')).toBe('bez balenia')
+  })
+
+  it('položka cenníka v inej MJ než riadok: jedna veta, rovnaká alebo prázdna MJ nič', () => {
+    expect(vetaInejMj('kg', 'vrece')).toBe('Cena položky je za kg, riadok počíta vrecia – skontrolujte cenu.')
+    expect(vetaInejMj('m2', 'platňa')).toBe('Cena položky je za m², riadok počíta platne – skontrolujte cenu.')
+    expect(vetaInejMj('ks', 'kg')).toBe('Cena položky je za ks, riadok počíta kg – skontrolujte cenu.')
+    expect([vetaInejMj('vrece', 'vrece'), vetaInejMj('', 'vrece'), vetaInejMj('kg', ' ')]).toEqual([null, null, null])
   })
 
   it('podmienka nad prácou vetou: voľby, súčasti, zápor, a / alebo', () => {

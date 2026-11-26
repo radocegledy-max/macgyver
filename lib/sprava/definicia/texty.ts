@@ -5,7 +5,7 @@
  */
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { fcislo, mjL, plural } from '@/lib/kalkulacia/format'
+import { fcislo, mjL, mjMnozne, plural } from '@/lib/kalkulacia/format'
 import type {
   Cena,
   DefiniciaKonfiguratora,
@@ -261,6 +261,17 @@ export function textBalenia(balenie: Cislo | null, jednotka: string, mj: string 
   if (balenie === null) return 'bez balenia'
   if (mj !== null && mj === jednotka && d(balenie).eq(1)) return null
   return `${mj === null ? 'balenie' : mjL(mj)} ${fcislo(balenie, 0, 3)} ${mjL(jednotka)}`
+}
+
+/**
+ * Riadok materiálu s položkou cenníka v inej MJ, než v akej riadok počíta (položka za kg, riadok vrecia): jedna veta
+ * pri výbere položky – neblokuje (cena za kg pri vreciach by v zákazke dala zlú sumu). Rovnaká alebo neznáma MJ = null.
+ */
+export function vetaInejMj(mjPolozky: string, mjRiadku: string): string | null {
+  const a = mjPolozky.trim()
+  const b = mjRiadku.trim()
+  if (!a || !b || a === b) return null
+  return `Cena položky je za ${mjL(a)}, riadok počíta ${mjMnozne(b)} – skontrolujte cenu.`
 }
 
 /** Popis pravidla spotreby do zoznamu: „5,5 kg na m² · vrece 25 kg · s rezervou“. */

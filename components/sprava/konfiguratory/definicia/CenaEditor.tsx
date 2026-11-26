@@ -101,6 +101,8 @@ export type CenaEditorProps = {
   onZmen: (c: Cena) => void
   dlazdica: Dlazdica
   nova: NavrhPolozky
+  /** riadok materiálu: MJ, v akej riadok počíta (veta pri položke v inej MJ) */
+  mjRiadku?: string
   rz?: string
 }
 
@@ -108,7 +110,7 @@ export type CenaEditorProps = {
  * Cena riadku (hlavného alebo súčasti): položka cenníka, podľa voľby parametra, alebo bez ceny. V riadku materiálu
  * k práci „podľa variantu“ – položka pri každom variante výrobku (bez pásiem podľa rozmeru).
  */
-export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEditorProps) {
+export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, mjRiadku, rz }: CenaEditorProps) {
   const material = dlazdica.mnozstvo.druh === 'zPrace'
   const sVolbami = dlazdica.parametre.filter((p): p is ParameterSVolbami => 'volby' in p && (!material || p.typ === 'cena'))
   // „Položka cenníka“ bez vybranej položky (kým ju Admin nenájde) – cena je zatiaľ bez ceny
@@ -140,6 +142,7 @@ export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEdit
             onZmen(id ? { druh: 'katalog', katalog: id } : { druh: 'ziadna' })
           }}
           nova={nova}
+          mjRiadku={mjRiadku}
         />
       )}
       {cena.druh === 'podlaParametra' && (
@@ -163,10 +166,11 @@ export function CenaEditor({ popis, cena, onZmen, dlazdica, nova, rz }: CenaEdit
                 onZmen({ ...cena, volby })
               }}
               nova={{ ...nova, nazov: `${nova.nazov} ${v.nazov}` }}
+              mjRiadku={mjRiadku}
             />
           ))}
           {(!material || cena.pravidlo !== null) && <PravidloEditor pravidlo={cena.pravidlo} onZmen={(pravidlo) => onZmen({ ...cena, pravidlo })} nova={nova} />}
-          {(!material || cena.inak !== null) && <VyberPolozky popis="Pri ostatných voľbách" hodnota={cena.inak} onZmen={(inak) => onZmen({ ...cena, inak })} nova={nova} />}
+          {(!material || cena.inak !== null) && <VyberPolozky popis="Pri ostatných voľbách" hodnota={cena.inak} onZmen={(inak) => onZmen({ ...cena, inak })} nova={nova} mjRiadku={mjRiadku} />}
         </div>
       )}
     </div>

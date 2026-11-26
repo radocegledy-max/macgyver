@@ -255,7 +255,7 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
                       ))}
                     </VyberPola>
                   </div>
-                  <CenaEditor popis="Cena" cena={s.cena} onZmen={(cena) => zmenSucast(i, { ...s, cena })} dlazdica={dl} nova={{ nazov: s.nazov, mj: s.mj ?? dl.mj, sekcia: s.sekcia ?? sekcia }} />
+                  <CenaEditor popis="Cena" cena={s.cena} onZmen={(cena) => zmenSucast(i, { ...s, cena })} dlazdica={dl} nova={{ nazov: s.nazov, mj: s.mj ?? dl.mj, sekcia: s.sekcia ?? sekcia }} mjRiadku={s.mj ?? dl.mj} />
                   <VyberPola
                     popis="Ako sa ráta množstvo"
                     value={s.mnozstvo.druh}

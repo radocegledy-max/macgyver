@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import { describe, expect, it } from 'vitest'
 
-import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli, tvarBalenia, usd } from './format'
+import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, mjMnozne, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli, tvarBalenia, usd } from './format'
 
 /** text s „_“ namiesto pevnej medzery – čitateľnejšie očakávania */
 const s = (text: string) => text.replaceAll('_', NB)
@@ -167,5 +167,9 @@ describe('tvar balenia (materiál z prác)', () => {
     ])
     expect([t('vrece', '0'), t('kg', '25'), t('m2', '2.5'), t('vrece', '1.5')]).toEqual(['0 vriec', '25 kg', '2,5 m²', '1,5 vrece'])
     expect(tvarBalenia('vrece', new Decimal(1000))).toBe(`1${NB}000${NB}vriec`)
+  })
+
+  it('MJ v množnom čísle bez počtu', () => {
+    expect([mjMnozne('vrece'), mjMnozne('kanister'), mjMnozne('rol'), mjMnozne('ks'), mjMnozne('kg'), mjMnozne('m2')]).toEqual(['vrecia', 'kanistre', 'rolky', 'ks', 'kg', 'm²'])
   })
 })

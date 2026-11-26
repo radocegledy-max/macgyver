@@ -152,6 +152,11 @@ const TVARY_BALENI: Readonly<Record<string, readonly [string, string, string]>> 
   rol: ['rolka', 'rolky', 'roliek'],
 }
 
+/** MJ v množnom čísle bez počtu („riadok počíta vrecia“, „kanistre“); neznáma MJ ako značka („kg“, „m²“). */
+export function mjMnozne(mj: string): string {
+  return TVARY_BALENI[mj]?.[1] ?? mjL(mj)
+}
+
 /**
  * Počet balení slovom (docs/KONFIGURATOR-MATERIAL.md §3.4): „1 vrece“, „2 vrecia“, „10 vriec“, „3 kartuše“.
  * Neznáma MJ a necelý počet ostanú bez skloňovania („2,5 m²“). Medzi číslom a slovom pevná medzera.
