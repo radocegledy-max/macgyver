@@ -7,6 +7,8 @@
  * na prechod dlaždice, ako `jumpTo` v prototype) a volajúci zatiaľ otvorí trasu modulu.
  */
 import type { Rozpocet } from '@/lib/kalkulacia'
+import { generujModul } from '@/lib/kalkulacia/konfigurator/generuj'
+import { zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 
 export type ZiadostKonfiguratora =
@@ -49,7 +51,9 @@ export type CielPolozky =
 /**
  * Kam skočiť na položku `polozkaId` modulu `kodModulu` (čisté – bez obsluhy): generovaný riadok (`konfigKluc`) →
  * výskyt a jeho krok (krok podľa pripnutej definície z `definicie` alebo vlastnej práce), inak tabuľkový pohľad.
- * `pole: 'cena'` sa prenesie do žiadosti výskytu (focus do ceny). null = položka v module nie je.
+ * Zlúčený riadok (`k-<uuid>:<sekcia>`, docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.4) → výskyt jeho prvej časti
+ * (generátor nad pripnutou definíciou z `definicie`; bez nej tabuľka). `pole: 'cena'` sa prenesie do žiadosti výskytu
+ * (focus do ceny). null = položka v module nie je.
  */
 export function cielPolozky(
   rozpocet: Rozpocet,
@@ -61,9 +65,10 @@ export function cielPolozky(
   const p = modul?.polozky.find((x) => x.id === polozkaId)
   if (!modul || !p) return null
   if (p.konfigKluc === null || !modul.konfig) return { druh: 'tabulka', polozkaId, ziadost: { druh: 'polozka', id: polozkaId, fokus: moznosti.pole === 'cena' } }
-  const i = p.konfigKluc.lastIndexOf(':')
-  const vyskyt = p.konfigKluc.slice(0, i)
-  const cast = p.konfigKluc.slice(i + 1)
+  const kluc = klucPrvejCasti(rozpocet, modul.konfig, p.konfigKluc, moznosti.definicie) ?? p.konfigKluc
+  const i = kluc.lastIndexOf(':')
+  const vyskyt = kluc.slice(0, i)
+  const cast = kluc.slice(i + 1)
   const dlazdica = Object.keys(modul.konfig.dlazdice)
     .sort()
     .find((id) => modul.konfig?.dlazdice[id]?.vyskyty.some((v) => v.id === vyskyt))
@@ -79,6 +84,20 @@ export function cielPolozky(
     sucast: cast === 'hl' ? null : cast,
     ziadost: moznosti.pole ? { druh: 'vyskyt', vyskyt, pole: moznosti.pole } : { druh: 'vyskyt', vyskyt },
   }
+}
+
+/** Kľúč prvej časti zlúčeného riadku (`k-…`) z generátora nad pripnutou definíciou; iný kľúč alebo bez definície null. */
+function klucPrvejCasti(
+  rozpocet: Rozpocet,
+  konfig: NonNullable<Rozpocet['moduly'][number]['konfig']>,
+  konfigKluc: string,
+  definicie: Readonly<Record<string, DefiniciaKonfiguratora>> | undefined,
+): string | null {
+  if (!konfigKluc.startsWith('k-')) return null
+  const definicia = definicie?.[konfig.definiciaId]
+  if (!definicia) return null
+  const g = generujModul({ definicia, konfig, miestnosti: rozpocet.miestnosti, vypocet: rozpocet.vypocetMiestnosti, zdroje: zdrojeGenerovania(rozpocet, definicie, definicia) })
+  return g.riadky.find((r) => r.konfigKluc === konfigKluc)?.zlozenie?.[0]?.kluc ?? null
 }
 
 type Spracovatel = { kod: string; fn: (ziadost: ZiadostKonfiguratora) => void }

@@ -6,10 +6,16 @@
  * Veci (zdroj `kusyVMiestnostiach`, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.2): nový výskyt dá prvý kus do miestnosti
  * podľa kritérií (ďalší výskyt do miestnosti, kde kus dlaždice ešte nie je), výskyt štartu = predvolené miesto, návrh
  * alebo n kusov v každej vybranej miestnosti; `pridajZoStartu` = rýchly štart, ktorý iba pridáva.
+ *
+ * Konfigurátor 04 (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.3, §4.2): výskyt štartu podľa zvyčajných počtov
+ * (`mnozstvo: zvycajne`), podmienený výskyt štartu (`VyskytStartu.ak` – vyhodnotí sa po ostatných výskytoch štartu),
+ * odporúčanie s viacerými dlaždicami (`startZOdporucania` – `Odporucanie.aj`) a vec v mriežke bez kusu, ktorá sa
+ * neráta ako pridaná (štart ju nahradí).
  */
 import { cislo, d, D } from '../desatinne'
 import type { Miestnost, VypocetMiestnosti } from '../typy'
-import { miestoKusu, obsadeneKusmi, rozdelenieNavrhu } from './kusy'
+import { jePridana, platiStav } from './generuj'
+import { miestoKusu, obsadeneKusmi, rozdelenieNavrhu, rozdelenieZvycajne } from './kusy'
 import { najcastejsiaVyska } from './miestnosti'
 import { predvolenaHodnota } from './podmienky'
 import type { PraceZdrojov } from './praca'
@@ -21,6 +27,7 @@ import type {
   Id,
   KonfigModulu,
   NavrhMnozstva,
+  Odporucanie,
   Rozmiestnenie,
   RychlyStart,
   StavDlazdice,
@@ -128,14 +135,20 @@ export function jedenKus(kod: string | null): Rozmiestnenie {
  * rozmiestnenie nového výskytu), `mnozstvo: navrh` = rozdelenie návrhu (bez neho alebo prázdne → null, výskyt sa
  * nevloží), `miestnosti: výber` = n kusov (`pevne`, predvolene 1) v každej vybranej miestnosti (prázdny výber → null),
  * `miestnosti: null` + `pevne n` = n kusov v predvolenom mieste. Výber s návrhom = návrh iba vo vybraných miestnostiach.
+ * `mnozstvo: zvycajne` = zvyčajný počet veci v každej miestnosti výberu (`miestnosti: null` = všetky miestnosti
+ * zákazky), miestnosti s 0 sa vynechajú; nič = null (výskyt sa nevloží).
  */
 export function rozmiestnenieStartu(
-  dl: Pick<Dlazdica, 'navrhMnozstva'>,
+  dl: Pick<Dlazdica, 'navrhMnozstva'> & Partial<Pick<Dlazdica, 'zvycajne'>>,
   vs: Pick<VyskytStartu, 'miestnosti' | 'mnozstvo'>,
   miestnosti: readonly Miestnost[],
   predvolene: Rozmiestnenie,
 ): Rozmiestnenie | null {
   const vybrane = vs.miestnosti === null ? null : new Set(vyberMiestnosti(vs.miestnosti, miestnosti))
+  if (vs.mnozstvo?.druh === 'zvycajne') {
+    const r = rozdelenieZvycajne(dl, miestnosti, vybrane === null ? undefined : [...vybrane])
+    return Object.keys(r).length === 0 ? null : { miestnosti: r, inde: '0' }
+  }
   if (vs.mnozstvo?.druh === 'navrh') {
     if (dl.navrhMnozstva === null) return null
     const rozdelenie = Object.entries(rozdelenieNavrhu(dl.navrhMnozstva, miestnosti)).filter(([kod]) => vybrane === null || vybrane.has(kod))
@@ -190,10 +203,13 @@ export function konfigZRychlehoStartu(
   const novy: KonfigModulu = { ...konfig, dlazdice: {} }
   const podlaKodu = new Map(miestnosti.map((m) => [m.kod, m]))
   const prace: PraceZdrojov | null = zdroje ? praceZdrojov(definicia, zdroje, miestnosti, vypocet).prace : null
-  for (const vs of start.vyskyty) {
+  // výskyty s podmienkou (`ak`) až po ostatných – podmienka sa vyhodnotí nad voľbami zákazky spolu s výskytmi štartu
+  const poradie = [...start.vyskyty.filter((vs) => vs.ak === undefined), ...start.vyskyty.filter((vs) => vs.ak !== undefined)]
+  for (const vs of poradie) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica)
     // skrytá dlaždica sa v novej voľbe neponúka (Správa ju skryla) – ani rýchlym štartom
     if (!dl || dl.skryta) continue
+    if (vs.ak !== undefined && !platiStav(definicia, { ...novy, dlazdice: { ...konfig.dlazdice, ...novy.dlazdice } }, vs.ak)) continue
     const stav = novy.dlazdice[dl.id] ?? { zapnuta: true, vyskyty: [] }
     const praceSkupiny = prace !== null && dl.mnozstvo.druh === 'zPrace' ? praceZPrace(dl.mnozstvo, prace) : undefined
     // skupina bez práce sa nepridá; skupina má jeden výskyt
@@ -253,6 +269,7 @@ export type PreskocenieStartu = { dlazdica: Dlazdica; dovod: 'zapnuta' | 'bezPra
 
 /** Miesto, ktoré výskyt štartu veci potrebuje (návrh podľa okien / dverí, inak vhodná miestnosť). */
 function miestoVyskytuVeci(dl: Dlazdica, vs: VyskytStartu): MiestoVeci {
+  // zvyčajné počty: zákazka nemá miestnosť, kde by vec zvyčajne bola – „vhodnú miestnosť“
   const v = vs.mnozstvo?.druh === 'navrh' ? dl.navrhMnozstva?.velicina : undefined
   return v === 'okna' || v === 'miestnostiSOknom' ? 'sOknom' : v === 'dvere' ? 'sDverami' : 'vhodna'
 }
@@ -266,9 +283,13 @@ export type VysledokPridaniaZoStartu = {
   preskocene: PreskocenieStartu[]
 }
 
-const zapnutaSVyskytom = (konfig: Pick<KonfigModulu, 'dlazdice'>, id: Id) => {
-  const s = konfig.dlazdice[id]
-  return s !== undefined && s.zapnuta && s.vyskyty.length > 0
+/**
+ * Výskyt odporúčania ako rýchly štart (`pridajZoStartu` – rozhranie aj odhad): výskyt odporúčania (bez neho
+ * predvolený výskyt dlaždice) a výskyty „pridá aj“ (`Odporucanie.aj` – „Pridať oboje“), jedna dávka.
+ */
+export function startZOdporucania(o: Pick<Odporucanie, 'dlazdica' | 'vyskyt' | 'aj'>): RychlyStart {
+  const hlavny: VyskytStartu = o.vyskyt ?? { dlazdica: o.dlazdica, miestnosti: null, parametre: {}, mnozstvo: null }
+  return { id: `odporucanie-${o.dlazdica}`, nazov: '', ikona: '', vyskyty: [hlavny, ...(o.aj ?? [])] }
 }
 
 /**
@@ -277,7 +298,8 @@ const zapnutaSVyskytom = (konfig: Pick<KonfigModulu, 'dlazdice'>, id: Id) => {
  * práca v zákazke nie je, sa nepridá. Výskyty sa skladajú `konfigZRychlehoStartu` (aj „Materiál ku všetkým prácam“
  * nad aktuálnymi prácami); vypnutá dlaždica so zapamätanými výskytmi dostane výskyty štartu. Vec, ktorú štart nemá
  * kam dať, je v `preskocene` s dôvodom `bezMiesta` (karta štartu a veta skriptu to povedia). Jedno pravidlo pre
- * rýchly štart v rozhraní, krok skriptu (`lib/agent/spustenie.ts`) aj odporúčanie s výskytom.
+ * rýchly štart v rozhraní, krok skriptu (`lib/agent/spustenie.ts`) aj odporúčanie s výskytom. Vec v mriežke bez
+ * kusu (prázdny stĺpec, §4.3) nie je „zapnutá s výskytom“ – štart jej prázdne výskyty nahradí (Vrátiť ich vráti).
  */
 export function pridajZoStartu(
   definicia: DefiniciaKonfiguratora,
@@ -289,6 +311,7 @@ export function pridajZoStartu(
   zdroje?: Readonly<Record<string, ZdrojPrac>>,
 ): VysledokPridaniaZoStartu {
   const prace: PraceZdrojov | null = zdroje ? praceZdrojov(definicia, zdroje, miestnosti, vypocet).prace : null
+  const zapnutaSVyskytom = (k: Pick<KonfigModulu, 'dlazdice'>, id: Id) => jePridana(definicia, k, id)
   const preskocene: PreskocenieStartu[] = []
   const volne: VyskytStartu[] = []
   for (const vs of start.vyskyty) {
