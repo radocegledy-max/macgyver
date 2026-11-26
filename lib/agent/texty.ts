@@ -6,6 +6,7 @@
 import type { Cislo } from '@/lib/kalkulacia'
 import { d, STO } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
+import type { VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import type { KrokSkriptu } from './kroky'
 import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
 
@@ -138,4 +139,79 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
 /** Krátky súhrn preskočených („2 položky sa preskočili“) pre jeden riadok. */
 export function textPreskocenych(n: number): string {
   return plural(n, 'vec sa preskočila', 'veci sa preskočili', 'vecí sa preskočilo')
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pravidlo „pridaj <vec>“ (kolo k14)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Dlaždica vo vete: id, názov a krok („Radiátor (Kúrenie)“). */
+type DlazdicaVety = { id: string; nazov: string; krok: string }
+
+/** Počet, ktorý pravidlo nepoužilo (dlaždica sa nepočíta na kusy / kusová už je v zákazke). */
+type PocetNepouzity = { id: string; dovod: 'nieKusy' | 'zapnuta' }
+
+/** Vety o počte, ktorý pravidlo nepoužilo („pridaj 2 maľby“). */
+export function vetyPoctu(nepouzity: readonly PocetNepouzity[], dlazdice: readonly DlazdicaVety[]): string[] {
+  return nepouzity.flatMap((x) => {
+    const d = dlazdice.find((y) => y.id === x.id)
+    if (!d) return []
+    return x.dovod === 'nieKusy' ? `Počet pri „${d.nazov}“ som nepoužil – množstvo sa tam ráta inak než na kusy.` : `Počet pri „${d.nazov}“ som nezmenil – zmeníte ho v konfigurátore.`
+  })
+}
+
+/** Kam kusy pribudli: „Obývačka, Kuchyňa, Spálňa“, „Kúpeľňa 2×“, „Inde“ (všetky miesta, v poradí miestností). */
+function kamPribudli(pridane: VysledokPrikazuPrac['veci'][number]['pridane'], miestnosti: readonly { kod: string; nazov: string }[], inde: string): string {
+  return pridane
+    .map((x) => {
+      const nazov = x.kod === null ? inde : (miestnosti.find((m) => m.kod === x.kod)?.nazov ?? inde)
+      return d(x.kusy).gt(1) ? `${nazov} ${fcislo(x.kusy, 0, 0)}×` : nazov
+    })
+    .join(', ')
+}
+
+/**
+ * Vety pravidla „pridaj <vec>“ s počtom a miestnosťou: „Pridané: Radiátor – Obývačka, Kuchyňa, Spálňa, Detská izba.“
+ * (do existujúceho výskytu „… (spolu 2 ks)“), pridané práce („Pridaná práca: Presun meračov (Rozvody) · 2 ks.“),
+ * predvolené voľby nových výskytov, už zapnuté, nepoužitý alebo nerozdelený počet, nenájdené a nejasné časti.
+ * `inde` = názov miesta bez miestnosti z definície („Inde“).
+ */
+export function vetyVeci(
+  v: Pick<VysledokPrikazuPrac, 'zapnute' | 'kusy' | 'veci' | 'nerozdelene' | 'chyby' | 'ponechane'>,
+  r: { uzZapnute: readonly string[]; nenajdene: readonly string[]; nejasne: readonly { cast: string; ids: readonly string[] }[]; pocetNepouzity?: readonly PocetNepouzity[] },
+  dlazdice: readonly DlazdicaVety[],
+  miestnosti: readonly { kod: string; nazov: string }[],
+  inde: string,
+): VetyVysledku {
+  const dl = (id: string) => dlazdice.find((x) => x.id === id)
+  const sKrokom = (x: DlazdicaVety) => `${x.nazov} (${x.krok})`
+  const casti: string[] = []
+  if (v.veci.length > 0) {
+    casti.push(`Pridané: ${v.veci.map((x) => `${x.nazov} – ${kamPribudli(x.pridane, miestnosti, inde)}${x.novy ? '' : ` (spolu ${fcislo(x.spolu, 0, 0)}${NB}ks)`}`).join('; ')}.`)
+  }
+  const prace = v.zapnute.flatMap((id) => {
+    const x = dl(id)
+    if (!x) return []
+    const kusy = v.kusy.find((y) => y.id === id)
+    return [`${sKrokom(x)}${kusy ? ` · ${fcislo(kusy.kusy, 0, 0)}${NB}ks` : ''}`]
+  })
+  if (prace.length > 0) casti.push(`${prace.length === 1 ? 'Pridaná práca' : 'Pridané práce'}: ${zoznam(prace)}.`)
+  if (v.ponechane.length > 0) casti.push(`Predvolené voľby ostali: ${v.ponechane.join(', ')}. Zmeníte ich v konfigurátore.`)
+  const uz = r.uzZapnute.flatMap((id) => dl(id) ?? [])
+  if (uz.length > 0) casti.push(`Už ${uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam(uz.map(sKrokom))}.`)
+  casti.push(...vetyPoctu(r.pocetNepouzity ?? [], dlazdice))
+  for (const x of v.nerozdelene) {
+    casti.push(`${plural(x.pocet, 'kus', 'kusy', 'kusov')} „${dl(x.id)?.nazov ?? x.id}“ neviem rovnako rozdeliť do ${plural(x.miestnosti, 'miestnosti', 'miestností', 'miestností')} – napíšte počet pre každú miestnosť zvlášť.`)
+  }
+  for (const x of v.chyby) {
+    const nazov = dl(x.id)?.nazov ?? x.id
+    casti.push(x.dovod === 'bezNavrhu' ? `„${nazov}“: v zákazke nie je miestnosť pre návrh – napíšte, do ktorej miestnosti.` : `„${nazov}“ sa nepodarilo pridať.`)
+  }
+  if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)
+  for (const n of r.nejasne) {
+    const nazvy = n.ids.flatMap((id) => dl(id)?.nazov ?? [])
+    casti.push(`Pri „${n.cast}“ neviem, ktorú prácu myslíte: ${nazvy.slice(0, -1).join(', ')} alebo ${nazvy.at(-1)} – napíšte celý názov.`)
+  }
+  const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
+  return { hlavna, dalsie, preskocene: [] }
 }

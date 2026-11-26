@@ -17,6 +17,7 @@ import { pridajPrace } from '@/lib/konfigurator/dynamicky/prace'
 import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
+import { DEFINICIA_03_ID, definicia03, prazdnyKonfig03, rozpocet03, snimka03 } from '@/lib/testy/zdravotechnika'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import type { VysledokPrikazu } from '../typy'
 
@@ -106,7 +107,7 @@ describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () 
   it('práce (kolo k11): prípady idú cez AI a vyhodnotenie z operácií návrhu (čistá funkcia)', () => {
     const DEF = definicia01()
     const kody = kodyPrac([{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: DEF }])
-    expect(PRIPADY_PRACE.map((p) => p.kod)).toEqual(['prace-skladanie', 'prace-vymery', 'prace-nic'])
+    expect(PRIPADY_PRACE.map((p) => p.kod)).toEqual(['prace-skladanie', 'prace-vymery', 'prace-nic', 'prace-veci'])
     // zákazka s miestnosťami prípadu (z ukážky: Obývačka m1, Spálňa m3, Kúpeľňa m5)
     const sMiestnostami = (nazvy: string[]): Rozpocet => ({ ...rozpocet01(null), miestnosti: miestnostiVzoru().filter((m) => nazvy.includes(m.nazov)) })
     for (const p of PRIPADY_PRACE) {
@@ -155,5 +156,24 @@ describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () 
       'veta povie, čo chýba (100, teras)',
     ])
     expect(vyhodnotPrace(p3, { stav: 'vypnute', sprava: 'AI je vypnutá.' }, r3, kody).find((k) => k.nazov.startsWith('veta'))).toMatchObject({ ok: false })
+
+    // (4) veci 03 (kolo k14): miestnosti s kusmi z rozmiestnenia – WC a umývadlo v kúpeľni, radiátory v izbách s oknom
+    const p4 = PRIPADY_PRACE[3]!
+    expect(p4.modul).toBe('zdravotechnika')
+    const r4 = rozpocet03(null, miestnostiVzoru().filter((m) => p4.miestnosti.includes(m.nazov)))
+    const D3 = definicia03()
+    const kody3 = kodyPrac([{ kod: 'zdravotechnika', nazov: 'Zdravotechnika', definicia: D3 }])
+    const veci = (vstup: Parameters<typeof pridajPrace>[2]) => {
+      const k = { definicia: D3, miestnosti: r4.miestnosti, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: idVyskytov('w') }
+      return operacieKonfiguratora(r4, { [DEFINICIA_03_ID]: D3 }, { modul: 'zdravotechnika', konfig: pridajPrace(k, prazdnyKonfig03(), vstup).konfig }, idVyskytov('q'), { ceny: snimka03() })
+    }
+    const navrh03 = (ops: Operacia[], vysvetlenie: string): VysledokPrikazu => {
+      const v = navrh(r4, ops, vysvetlenie)
+      return v.stav === 'navrh' ? { ...v, navrh: { ...v.navrh, modul: 'zdravotechnika' } } : v
+    }
+    const dobre4 = veci([{ dlazdica: 'wc', miestnosti: ['Kúpeľňa'] }, { dlazdica: 'umyvadlo', miestnosti: ['Kúpeľňa'] }, { dlazdica: 'radiator', miestnosti: 'navrh' }])
+    expect(vyhodnotPrace(p4, navrh03(dobre4, 'Pridávam WC a umývadlo do kúpeľne a radiátory do miestností s oknom.'), r4, kody3).filter((k) => !k.ok)).toEqual([])
+    const vsade = veci([{ dlazdica: 'wc' }, { dlazdica: 'radiator', miestnosti: 'vsetky' }])
+    expect(vyhodnotPrace(p4, navrh03(vsade, 'Radiátory všade.'), r4, kody3).filter((k) => !k.ok).map((k) => k.nazov)).toEqual(['práca wc – Kúpeľňa', 'práca umyvadlo – Kúpeľňa', 'práca radiator – Obývačka, Spálňa'])
   })
 })

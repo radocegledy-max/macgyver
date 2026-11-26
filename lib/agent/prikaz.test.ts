@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { dlazdicePrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import { miestnostiVzoru } from '@/lib/testy/konfigurator'
+import { definicia03, konfig03, prazdnyKonfig03, vec } from '@/lib/testy/zdravotechnika'
 import { cielePrechodov, obrazovkaZCesty, prikladyObrazovky, textPrikladuPrace, zakazkaZCesty, zastupnyText } from './obrazovky'
 import { cielPrechodu, miestnostiPrikazu, rozpoznajPrikaz, skriptyPrikazu, textPrikazu, type KontextPrikazu } from './prikaz'
 import { klucPrikazu, normalizujText, zhodaSlova, zvysokTextu } from './slova'
@@ -244,6 +247,66 @@ describe('pridaj / zapni <práca> – dynamický konfigurátor (kolo k11)', () =
     // Čitateľ a odoslaná verzia príklad nedostanú
     expect(prikladyObrazovky('skladanie', { rola: 'citatel', vZakazke: true, pracaKonfiguratora: 'pridaj stierkovanie' })).toEqual(['ponuka'])
     expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, lenCitanie: true, pracaKonfiguratora: 'pridaj stierkovanie' })).toEqual(['ponuka'])
+  })
+})
+
+describe('pridaj <vec> – počet a miestnosť (kolo k14, 03 Zdravotechnika)', () => {
+  const MIESTNOSTI = miestnostiVzoru().map((m) => ({ kod: m.kod, nazov: m.nazov }))
+  const sk03 = (zmena: Partial<KontextPrikazu> = {}, konfig = prazdnyKonfig03()) =>
+    kontext({ obrazovka: 'skladanie', dlazdice: dlazdicePrikazu(definicia03(), konfig), miestnostiZakazky: MIESTNOSTI, ...zmena })
+  const veci = (kusy: unknown[], x: object = {}) => ({ druh: 'dlazdice', zapnut: [], uzZapnute: [], nenajdene: [], nejasne: [], kusy, ...x })
+
+  it('„pridaj 4 radiátory“, „pridaj dve umývadlá“: počet na začiatku (číslom aj slovom); bez miestnosti = rozhodne návrh', () => {
+    expect(rozpoznajPrikaz('pridaj 4 radiátory', sk03())).toEqual(veci([{ id: 'radiator', pocet: 4, miestnosti: null }]))
+    expect(rozpoznajPrikaz('Pridaj dve umývadlá', sk03())).toEqual(veci([{ id: 'umyvadlo', pocet: 2, miestnosti: null }]))
+    expect(rozpoznajPrikaz('pridaj 2 ks radiátorov', sk03())).toEqual(veci([{ id: 'radiator', pocet: 2, miestnosti: null }]))
+    // vec aj zapnutá ide do kusov (pridá kus), nie medzi „už je“
+    expect(rozpoznajPrikaz('pridaj wc', sk03({}, konfig03({ wc: [vec('w1', { m6: 1 })] })))).toEqual(veci([{ id: 'wc', pocet: null, miestnosti: null }]))
+  })
+
+  it('„pridaj umývadlo do kúpeľne“: koncovka s miestnosťami zákazky (pády, viac miestností, predložky), návrh, všetky', () => {
+    expect(rozpoznajPrikaz('pridaj umývadlo do kúpeľne', sk03())).toEqual(veci([{ id: 'umyvadlo', pocet: null, miestnosti: ['m5'] }]))
+    expect(rozpoznajPrikaz('pridaj wc a umývadlo do kúpeľne', sk03())).toEqual(
+      veci([
+        { id: 'wc', pocet: null, miestnosti: ['m5'] },
+        { id: 'umyvadlo', pocet: null, miestnosti: ['m5'] },
+      ]),
+    )
+    expect(rozpoznajPrikaz('pridaj 2 radiátory do obývačky a spálne', sk03())).toEqual(veci([{ id: 'radiator', pocet: 2, miestnosti: ['m1', 'm3'] }]))
+    expect(rozpoznajPrikaz('pridaj radiátor do detskej izby', sk03())).toEqual(veci([{ id: 'radiator', pocet: null, miestnosti: ['m4'] }]))
+    expect(rozpoznajPrikaz('pridaj umývadlo v kúpeľni a vo WC', sk03())).toEqual(veci([{ id: 'umyvadlo', pocet: null, miestnosti: ['m5', 'm6'] }]))
+    expect(rozpoznajPrikaz('pridaj radiátory do každej miestnosti s oknom', sk03())).toEqual(veci([{ id: 'radiator', pocet: null, miestnosti: 'navrh' }]))
+    expect(rozpoznajPrikaz('pridaj radiátor do všetkých miestností', sk03())).toEqual(veci([{ id: 'radiator', pocet: null, miestnosti: 'vsetky' }]))
+    // „Kúpeľňa 2“: „do kúpeľne 2“ ju nájde, „do kúpeľne“ ostane Kúpeľňa
+    const dve = [...MIESTNOSTI, { kod: 'm8', nazov: 'Kúpeľňa 2' }]
+    expect(rozpoznajPrikaz('pridaj vaňu do kúpeľne 2', sk03({ miestnostiZakazky: dve }))).toEqual(veci([{ id: 'vana', pocet: null, miestnosti: ['m8'] }]))
+    expect(rozpoznajPrikaz('pridaj vaňu do kúpeľne', sk03({ miestnostiZakazky: dve }))).toEqual(veci([{ id: 'vana', pocet: null, miestnosti: ['m5'] }]))
+  })
+
+  it('nič nehádať: miestnosť, ktorú zákazka nemá, a koncovka pri práci, ktorá nie je vec = ako doteraz (AI)', () => {
+    expect(rozpoznajPrikaz('pridaj umývadlo do kúpeľne 2', sk03())).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('pridaj umývadlo do kúpeľne', sk03({ miestnostiZakazky: [] }))).toEqual({ druh: 'nic' })
+    // Rozvody nie sú vec – „do kúpeľne“ sa nečíta, príkaz ide AI
+    expect(rozpoznajPrikaz('pridaj rozvody do kúpeľne', sk03())).toEqual({ druh: 'nic' })
+    // 01 s miestnosťami zákazky v kontexte: bez zmeny
+    expect(rozpoznajPrikaz('pridaj nivelizáciu do kúpeľne', kontext({ obrazovka: 'skladanie', dlazdice: DLAZDICE, miestnostiZakazky: MIESTNOSTI }))).toEqual({ druh: 'nic' })
+    expect(rozpoznajPrikaz('pridaj 4 radiátory', sk03({ obrazovka: 'vymery' }))).toEqual({ druh: 'nic' })
+  })
+
+  it('kusová dlaždica s počtom (vypnutá) do kusov; zapnutá a dlaždica bez kusov: počet sa nepoužije a povie', () => {
+    expect(rozpoznajPrikaz('pridaj 2 presuny meračov', sk03())).toEqual(veci([{ id: 'merace', pocet: 2, miestnosti: null }]))
+    expect(rozpoznajPrikaz('pridaj 2 pomocné materiály', sk03())).toEqual({ druh: 'dlazdice', zapnut: ['pomocny'], uzZapnute: [], nenajdene: [], nejasne: [], pocetNepouzity: [{ id: 'pomocny', dovod: 'nieKusy' }] })
+    const zap = sk03({ dlazdice: dlazdicePrikazu(definicia03(), konfig03({ merace: [{ ...vec('p1', {}), rozmiestnenie: undefined, kusy: '1' }] })) })
+    expect(rozpoznajPrikaz('pridaj 3 presuny meračov', zap)).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: ['merace'], nenajdene: [], nejasne: [], pocetNepouzity: [{ id: 'merace', dovod: 'zapnuta' }] })
+    // 01: „pridaj 2 maľby“ = Maľba (zapnutá) + veta o počte; bez čísla presne ako kolo k11
+    expect(rozpoznajPrikaz('pridaj 2 maľby', kontext({ obrazovka: 'skladanie', dlazdice: DLAZDICE }))).toEqual({ druh: 'dlazdice', zapnut: [], uzZapnute: ['malba'], nenajdene: [], nejasne: [], pocetNepouzity: [{ id: 'malba', dovod: 'nieKusy' }] })
+  })
+
+  it('vec aj konfigurátor (Batérie / … / radiátory): otázka čipmi; čip „pridaj prácu …“ ide do kusov', () => {
+    expect(rozpoznajPrikaz('pridaj radiátor', sk03())).toEqual({ druh: 'pracaCiKonfigurator', zvysok: 'radiátor', dlazdice: ['radiator'], konfiguratory: ['baterie'] })
+    expect(rozpoznajPrikaz('pridaj prácu radiátor', sk03())).toEqual(veci([{ id: 'radiator', pocet: null, miestnosti: null }]))
+    // s počtom alebo miestnosťou konfigurátor nesedí – rozhodne vec
+    expect(rozpoznajPrikaz('pridaj 4 radiátory', sk03())).toMatchObject({ druh: 'dlazdice' })
   })
 })
 

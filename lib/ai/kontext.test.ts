@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
 import { polozka, upravPolozku } from '@/lib/testy/data'
@@ -5,8 +6,14 @@ import { POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
-import { prepniDlazdicu, zapniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
-import { DEFINICIA_01_ID, definicia01, miestnostiVzoru, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
+import { prepniDlazdicu, rychlyStart, zapniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
+import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
+import { DEFINICIA_03_ID, definicia03, konfig03, rozpocet03, vec } from '@/lib/testy/zdravotechnika'
+import { NASTROJE_AGENTA, NASTROJE_AGENTA_PRACE } from './agent'
+import { NASTROJE } from './nastroje'
+import { NASTROJE_DYNAMICKEHO } from './poradca'
+import { POKYNY } from './prompty'
+import { definicieNastrojov } from './slucka'
 
 import {
   citliveRetazce,
@@ -183,5 +190,56 @@ describe('dynamický konfigurátor v kontexte (§5.4)', () => {
     // id → názov (dlaždica, parameter, voľba, súčasť)
     const kody = kodyPrac(k)
     expect([kody.get('intDvere'), kody.get('f60x60'), kody.get('farba'), kody.get('penSt')]).toEqual(['Interiérové dvere', '60 × 60', 'Farba', 'Penetrácia stien'])
+  })
+})
+
+describe('text pre AI s vecami 03 (kolo k14) – 01 a nástroje bajtovo rovnaké (cache)', () => {
+  const odtlacok = (x: unknown) => createHash('sha256').update(typeof x === 'string' ? x : JSON.stringify(x)).digest('hex')
+  const k01 = [{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: definicia01() }]
+  const k03 = [{ kod: 'zdravotechnika', nazov: 'Zdravotechnika', definicia: definicia03() }]
+
+  it('zlatý reťazec: blok 01, stav prác 01, kódy, nástroje poradcu a agenta a pokyny ako pred kolom k14', () => {
+    // odtlačky vyrobené nad k14 @ 48ee2a1 pred zmenami B3 (lib/ai je tam zhodný s main e853cc2) – zmena = zmenená
+    // cachovaná predpona 01 alebo nástrojov; je to chyba v kóde, nie dôvod odtlačok prepísať
+    const blok01 = textKonfiguratorovPrac(k01)
+    expect(blok01.length).toBe(6708)
+    expect(odtlacok(blok01)).toBe('5e71dfc3d117cad93fad43a639b4f3eea1c0e20eb84f80efd13226798ea0b8ad')
+    const ka = { definicia: definicia01(), miestnosti: miestnostiVzoru(), vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: idVyskytov() }
+    const stav = definicia01().rychleStarty.map((x) => textPracZakazky(rozpocet01(rychlyStart(ka, prazdnyKonfig(), x.id)), [{ ...k01[0]!, definiciaId: DEFINICIA_01_ID }]))
+    expect(odtlacok(stav)).toBe('8605c05cacacd6d2e5e16cf1b4f6bd8f41e07311faef37d630b5bacb2e2bad14')
+    expect(odtlacok([...kodyPrac(k01)])).toBe('ad51f53d234004bd442130f8c712399f9dc78cfe27992d5462e68d3a23528b4e')
+    expect(odtlacok(definicieNastrojov(NASTROJE))).toBe('9ada9e0b524adbb334f9bbfe3fb07a2f00198bd21237f2dd92b390b5e94661d4')
+    expect(odtlacok(definicieNastrojov(NASTROJE_DYNAMICKEHO))).toBe('1f5feeef62e956c2f3673d7034a3fc036835173b3137c057168fdd47f0fa37ee')
+    expect(odtlacok(definicieNastrojov(NASTROJE_AGENTA))).toBe('a7e388a139113f271d8d823473e88cfe6aeeab020bde34e379b4b093ce6ec9ed')
+    expect(odtlacok(definicieNastrojov(NASTROJE_AGENTA_PRACE))).toBe('24884e902597b948edf5767b6af383b6414fc87243518e2f5e45738ab3b0ea50')
+    expect(odtlacok([POKYNY.prace, POKYNY.poradca('stavba-praca'), POKYNY.agent('vymery')])).toBe('7fec938b5c55ede205c00bd46d8077e4de2899ad83666b63ddeb7d5629875061')
+    // 01 aj 03 v jednej zákazke: blok 01 je jeho začiatkom bez zmeny
+    expect(textKonfiguratorovPrac([...k01, ...k03]).startsWith(blok01.slice(0, -'}]</konfiguratory_prac>'.length))).toBe(true)
+  })
+
+  it('blok 03 – skrátený tvar: vec s „kde“ a návrhom, doplnky (čip ako jeden), veta o veciach; ≈ 1 000 tokenov', () => {
+    const text = textKonfiguratorovPrac(k03)
+    // skrátený variant (§10.1): 2 356 znakov ≈ 700 – 850 tokenov (2,8 – 3,3 znaku na token pri slovenskom JSON)
+    expect(text.length).toBe(2356)
+    expect(text.length).toBeLessThan(3300)
+    const json = JSON.parse(text.replace(/^<konfiguratory_prac>|<\/konfiguratory_prac>$/g, ''))
+    expect(json[0].veci).toMatch(/^Dlaždica s „kde“ je vec: kusy po miestnostiach\. V navrhni_prace: miestnosti = kódy miestností, kusy = počet v každej/)
+    const dl = (krok: string, id: string) => json[0].kroky.find((x: { krok: string }) => x.krok === krok).dlazdice.find((d: { id: string }) => d.id === id)
+    expect(dl('Kúpeľňa a WC', 'wc')).toEqual({ id: 'wc', nazov: 'WC závesné', kde: 'wc>kupelna>inde' })
+    expect(dl('Kúpeľňa a WC', 'pracka')).toEqual({ id: 'pracka', nazov: 'Práčka', kde: 'kupelna>inde', doplnky: [['rvMont', 'Rohový ventil s montážou']] })
+    expect(dl('Kúrenie', 'radiator')).toMatchObject({ kde: 'okno>kazda>inde', navrh: 'Do každej miestnosti s oknom', viacVyskytov: true, doplnky: [['pripojka', 'Prerobenie prípojky']] })
+    expect(dl('Kúrenie', 'radiator').parametre[1]).toEqual({ id: 'typ', nazov: 'Radiátor', volby: [['d21', 'Doskový typ 21, 600 × 1600'], ['klient', 'Dodá klient']], predvolena: 'd21', kedy: 'nie (Čo sa s ním robí = Zložiť a vrátiť späť)' })
+    // dlaždica bez hlavného riadku, ktorá nie je vec (Rozvody): riadky vyplývajú z voľby – bez súčastí
+    expect(dl('Rozvody', 'rozvody')).toEqual({ id: 'rozvody', nazov: 'Nové rozvody vody a kanalizácie', mj: 'set', mnozstvo: 'raz (zapnúť)', parametre: [{ id: 'ako', nazov: 'Ako počítať', volby: [['pausal', 'Paušálom za byt'], ['pripojenia', 'Podľa počtu pripojení']], predvolena: 'pausal' }] })
+    // dlaždica s hlavným riadkom ako pri 01
+    expect(dl('Rozvody', 'merace')).toEqual({ id: 'merace', nazov: 'Presun meračov', mj: 'ks', mnozstvo: 'kusy', predvoleneKusy: '1' })
+    // 01 vetu o veciach nemá
+    expect(textKonfiguratorovPrac(k01)).not.toContain('"veci"')
+  })
+
+  it('stav prác: výskyty vecí slovami (kde, kusy, voľby) – ako karta návrhu', () => {
+    const c = konfig03({ radiator: [vec('r1', { m1: 1, m2: 1, m3: 1, m4: 1 })], wc: [vec('w1', { m6: 1 }, 1)] })
+    const stav = textPracZakazky(rozpocet03(c), [{ ...k03[0]!, definiciaId: DEFINICIA_03_ID }])
+    expect(stav.replace(/[\u00a0\u202f]/g, ' ')).toContain('"prace":["WC závesné – WC, Inde · 2 ks","Radiátor – Obývačka, Kuchyňa a 2 ďalšie · 4 ks · výmena za nový"]')
   })
 })

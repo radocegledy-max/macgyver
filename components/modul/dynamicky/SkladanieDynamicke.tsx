@@ -94,6 +94,22 @@ function Obrazovka() {
       // kontrola súvislostí (kolo k12): „Pridať prácu“ – nasucho nad touto definíciou
       definicia,
       definiciaId: data.konfigurator.definiciaId,
+      // „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“ (kolo k14 B3): zmena volieb ako klik, výskyt v jeho kroku
+      uprav: (zmena) => {
+        const ulozeny = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
+        if (!ulozeny) return 'chyba'
+        const z = zmena(akcia, konfigModulu(ulozeny, data.konfigurator.definiciaId))
+        if (!z) return 'nic'
+        if (!zmen(z.konfig)) return 'chyba'
+        const u = z.ukaz
+        if (u) {
+          const i = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, z.konfig, u.dlazdica))
+          if (i >= 0 && i !== index) prejdi({ index: i }, { bezFokusu: true })
+          const dl = dlazdicaKonfigu(definicia, z.konfig, u.dlazdica)?.dlazdica
+          if (dl && jeZlozita(dl)) otvor(u.vyskyt)
+        }
+        return 'ulozene'
+      },
     }),
     [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
   )

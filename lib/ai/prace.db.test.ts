@@ -185,6 +185,79 @@ describe('práce z voľného textu (mock AI)', () => {
     expect(dlazba.at(-1)).toMatchObject({ miestnosti: [miestnost.miestnost.kod] })
   })
 
+  it('veci 03 (kolo k14): „wc a umývadlo do kúpeľne, radiátory do izieb“ – kusy po miestnostiach, návrh, strážca prijme', async () => {
+    const p = await kontext()
+    const r0 = p.k.rozpocet!
+    const kod = (nazov: string) => r0.miestnosti.find((x) => x.nazov === nazov)!.kod
+    const sOknom = [...r0.miestnosti].sort((a, b) => a.poradie - b.poradie).filter((x) => x.okna > 0).map((x) => x.kod)
+    expect(sOknom.length).toBeGreaterThan(0)
+    const m = vytvorMock([
+      {
+        ucel: 'poradca',
+        obsahuje: ['(kód pre nástroje: zdravotechnika)', '<prikaz>wc a umývadlo do kúpeľne'],
+        kroky: [
+          {
+            nastroje: [
+              // vec bez návrhu – chyba pre model s tým, čo treba (nič sa nehádá)
+              { nazov: 'navrhni_prace', vstup: { modul: 'zdravotechnika', prace: [{ dlazdica: 'wc', miestnosti: ['navrh'] }], dovod: 'x' } },
+              {
+                nazov: 'navrhni_prace',
+                vstup: {
+                  modul: 'zdravotechnika',
+                  prace: [
+                    { dlazdica: 'wc', miestnosti: ['Kúpeľňa'] },
+                    { dlazdica: 'umyvadlo', miestnosti: ['Kúpeľňa'], volby: { bat: 'podom' } },
+                    { dlazdica: 'radiator', miestnosti: ['navrh'] },
+                  ],
+                  dovod: 'WC a umývadlo v kúpeľni, radiátory do miestností s oknom.',
+                },
+              },
+            ],
+          },
+          { text: 'Pridávam WC a umývadlo s podomietkovou batériou do kúpeľne a radiátory do miestností s oknom.' },
+        ],
+      },
+    ])
+    nastavTransport(m)
+    const podklady = await podkladyPracDb(p.k.db, p.aktivny, ['zdravotechnika'])
+    expect(Object.keys(podklady.dynamicke)).toEqual(['zdravotechnika'])
+    const v = await vykonajPrikaz(p.k, 'zdravotechnika', 'wc a umývadlo do kúpeľne, radiátory do izieb', podklady)
+    expect(v.stav).toBe('navrh')
+    if (v.stav !== 'navrh') return
+    const vysledky = m.volania[1]!.params.messages.at(-1)!.content as { is_error?: boolean; content: string }[]
+    expect(vysledky[0]).toMatchObject({ is_error: true })
+    expect(vysledky[0]!.content).toContain('„WC závesné“ nemá návrh miestností – zadaj miestnosti')
+    expect(vysledky[1]!.is_error).toBeUndefined()
+    // výsledok pre model: kde a koľko, ceny z cenníka (riadky veci nie sú „bez ceny“)
+    expect(vysledky[1]!.content).toContain('"pribudlo":"Kúpeľňa 1"')
+    expect(vysledky[1]!.content).toContain(`"mnozstvo":"${sOknom.length} ks"`)
+    expect(vysledky[1]!.content).not.toContain('bezCeny')
+    // cachovaný blok s vecami (skrátený), stav prác a miestností v správe
+    const prva = m.volania[0]!.params
+    expect(prva.tools?.map((x) => (x as { name: string }).name)).toEqual(NASTROJE_DYNAMICKEHO.map((n) => n.nazov))
+    const blok = (prva.system as { text: string }[])[2]!.text
+    expect(blok).toContain('"veci":"Dlaždica s „kde“ je vec')
+    expect(blok).toContain('"kde":"okno>kazda>inde","navrh":"Do každej miestnosti s oknom"')
+    expect(JSON.stringify(m.volania.map((x) => x.params))).not.toContain('Peter Tajný')
+    // karta návrhu slovami
+    const r = (await nacitajVerziu(db(), verziaId))!.rozpocet
+    const karta = praceNavrhu(r, p.aktivny.definicie, v.navrh.operacie).prace.map((x) => x.replace(NB, ' '))
+    expect(karta[0]).toBe('WC závesné – Kúpeľňa · 1 ks')
+    expect(karta[1]).toBe('Umývadlo – Kúpeľňa · 1 ks · podomietková batéria')
+    expect(karta[2]).toMatch(new RegExp(`^Radiátor – .* · ${sOknom.length} ks · výmena za nový$`))
+    // prijatie prejde strážcom generovaných riadkov; pôvodné položky 03 ostanú
+    const povodne = r.moduly.find((x) => x.kod === 'zdravotechnika')!.polozky.filter((x) => x.konfigKluc === null).length
+    expect((await prijmi(v)).ok).toBe(true)
+    const po = (await nacitajVerziu(db(), verziaId))!.rozpocet
+    const z = po.moduly.find((x) => x.kod === 'zdravotechnika')!
+    expect(z.konfig!.dlazdice.wc?.vyskyty).toMatchObject([{ rozmiestnenie: { miestnosti: { [kod('Kúpeľňa')]: '1' }, inde: '0' } }])
+    expect(z.konfig!.dlazdice.umyvadlo?.vyskyty).toMatchObject([{ parametre: { bat: 'podom' }, rozmiestnenie: { miestnosti: { [kod('Kúpeľňa')]: '1' }, inde: '0' } }])
+    expect(Object.keys(z.konfig!.dlazdice.radiator!.vyskyty[0]!.rozmiestnenie!.miestnosti)).toEqual(sOknom)
+    expect(z.polozky.filter((x) => x.konfigKluc === null)).toHaveLength(povodne)
+    // WC 5 riadkov, umývadlo s podomietkovou batériou 3, radiátor (výmena) 8
+    expect(z.polozky.filter((x) => x.konfigKluc !== null).length).toBe(5 + 3 + 8)
+  })
+
   it('agent bez zapnutého dynamického konfigurátora: nástroj prác nemá; neznámy konfigurátor v nástroji = chyba pre model', async () => {
     const p = await kontext()
     const m = vytvorMock([{ ucel: 'agent', kroky: [{ nastroje: [{ nazov: 'navrhni_prace', vstup: { modul: 'dvere', prace: [{ dlazdica: 'x' }], dovod: 'x' } }] }, { text: 'Dvere nemajú dlaždice prác.' }] }])
