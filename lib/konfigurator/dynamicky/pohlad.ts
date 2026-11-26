@@ -985,14 +985,17 @@ const VELICINY_TEXT: Readonly<Record<string, string>> = { podlaha: 'podlahu', st
  * Výpočet slovami (§3.4) zo štruktúry generátora: „38,2 m² × 5,5 kg = 210,1 kg + 10 % rezerva → **10 vriec** po
  * 25 kg“, delenie a navyše „3,5 m ÷ 0,6 m + 1 = 6,83 ks → **7 ks**“, viac výskytov s popisom („Kúpeľňa, WC 5,67 m² ×
  * 1,6 kg × 3 mm + Obývačka …“), „· bez rezervy“ pri riadku bez rezervy v skupine s rezervou, poznámka pri výskyte,
- * ktorý sa nedá zrátať, a ručne upravený počet. Komponent iba vykreslí časti.
+ * ktorý sa nedá zrátať, a ručne upravený počet. Komponent iba vykreslí časti. Tú istú vetu skladá aj náhľad v Správe
+ * (`nahladSpotreby` – vzorové množstvo); spotreba a balenie na 3 desatinné miesta (presnosť definície).
  */
 export function textVypoctu(v: VypocetSpotreby, o: { bezRezervy: boolean; praca: string; zaklad: ZakladSpotreby | null }): CastTextu[] {
   const c = (x: Cislo) => fcislo(x, 0, 2)
+  const c3 = (x: Cislo) => fcislo(x, 0, 3)
+  const j = mjL(v.jednotka)
   const viac = v.prispevky.length > 1
   const casti = v.prispevky.map((p) => {
-    const nasobky = p.nasobky.map((n) => ` × ${c(n.hodnota)}${NB}${n.popis}`).join('')
-    const spotreba = v.delit ? ` ÷ ${c(v.spotreba)}${NB}${mjL(p.jednotkaZakladu)}` : ` × ${c(v.spotreba)}${NB}${v.jednotka}`
+    const nasobky = p.nasobky.map((n) => ` × ${c(n.hodnota)}${n.popis ? `${NB}${n.popis}` : ''}`).join('')
+    const spotreba = v.delit ? ` ÷ ${c3(v.spotreba)}${NB}${mjL(p.jednotkaZakladu)}` : ` × ${c3(v.spotreba)}${NB}${j}`
     const navyse = p.navyse !== null && d(p.zaklad).gt(0) ? ` + ${c(p.navyse)}` : ''
     return `${viac ? `${p.kde} ` : ''}${c(p.zaklad)}${NB}${mjL(p.jednotkaZakladu)}${v.delit ? `${nasobky}${spotreba}` : `${spotreba}${nasobky}`}${navyse}`
   })
@@ -1000,13 +1003,13 @@ export function textVypoctu(v: VypocetSpotreby, o: { bezRezervy: boolean; praca:
   const vysledok = textMnozstvaRiadku(v.mnozstvo, v.mj)
   const out: CastTextu[] = []
   if (v.rucne) {
-    out.push(t(`Upravené ručne na `), t(vysledok, true), t(` · podľa práce ${vzorec} = ${c(v.potreba)}${NB}${v.jednotka}`))
+    out.push(t(`Upravené ručne na `), t(vysledok, true), t(` · podľa práce ${vzorec} = ${c(v.potreba)}${NB}${j}`))
   } else {
     const rovnake = v.rezerva === null && (v.balenie === null || d(v.balenie).eq(1)) && d(v.potreba).eq(d(v.mnozstvo))
     const rezerva = v.rezerva !== null ? ` + ${c(v.rezerva)}${NB}% rezerva` : ''
     if (rovnake) out.push(t(`${vzorec} = `), t(vysledok, true))
-    else out.push(t(`${vzorec} = ${c(v.potreba)}${NB}${v.jednotka}${rezerva} → `), t(vysledok, true))
-    if (v.balenie !== null && !d(v.balenie).eq(1)) out.push(t(` po ${c(v.balenie)}${NB}${v.jednotka}`))
+    else out.push(t(`${vzorec} = ${c(v.potreba)}${NB}${j}${rezerva} → `), t(vysledok, true))
+    if (v.balenie !== null && !d(v.balenie).eq(1)) out.push(t(` po ${c3(v.balenie)}${NB}${j}`))
     if (o.bezRezervy) out.push(t(' · bez rezervy'))
   }
   for (const p of v.prispevky) {
@@ -1014,7 +1017,7 @@ export function textVypoctu(v: VypocetSpotreby, o: { bezRezervy: boolean; praca:
       const velicina = o.zaklad?.druh === 'miestnosti' ? `${VELICINY_TEXT[o.zaklad.velicina] ?? 'plochu'} ${o.zaklad.vyber?.druh === 'soZnackou' ? 'vybraných ' : ''}miestností` : 'plochu miestností'
       out.push(t(` · ${viac ? `${p.kde}: ` : ''}${o.praca} má zadané vlastné množstvo – ${velicina} nevieme zistiť.`))
     } else if (p.poznamka === 'bezRozmeru') out.push(t(` · ${viac ? `${p.kde}: ` : ''}${o.praca} nemá rozmer – dĺžku nevieme zistiť.`))
-    else if (p.poznamka === 'bezHodnoty') out.push(t(` · „${p.kde}“ nemá v Správe spotrebu – materiál sa zaň neráta.`))
+    else if (p.poznamka === 'bezHodnoty') out.push(t(` · ${p.kde ? `„${p.kde}“` : 'Voľba práce'} nemá v Správe spotrebu – materiál sa zaň neráta.`))
   }
   return out
 }

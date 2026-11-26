@@ -77,19 +77,21 @@ describe('materiál k práci', () => {
     expect(text(nahladSpotreby(flex6, sucast(flex6, 'lepidlo'), praca('obklad')))[1]).toBe('Flexibilné: Pri 10 m²: 10 m² × 6 kg = 60 kg + 10 % rezerva → *4 vrecia* po 20 kg')
   })
 
+  // tá istá veta ako pri riadku v zákazke (textVypoctu): spotreba pred násobkami (ako ukážka), bez rezervy a balenia
+  // rovno výsledok
   it('delenie, násobky, navyše, celé za prácu, bez rezervy, bez balenia, voľba práce bez čísla', () => {
     expect(text(nahladSpotreby(skupina('matMalbaBiela'), sucast(skupina('matMalbaBiela'), 'farba'), praca('malba')))).toEqual(['Pri 10 m²: 10 m² × 2 vrstvy ÷ 10 m² = 2 l + 10 % rezerva → *1 vedro* po 10 l'])
     const priecky = skupina('matPriecky')
     expect(text(nahladSpotreby(priecky, sucast(priecky, 'cd'), praca('novePriecky')))).toEqual(['Pri 4 m: 4 m ÷ 0,6 m + 1 = 7,67 ks → *8 ks*'])
-    expect(text(nahladSpotreby(priecky, sucast(priecky, 'lepidlo'), praca('novePriecky')))).toEqual(['Pri 10 m²: 10 m² × 5 cm × 0,25 kg = 12,5 kg + 10 % rezerva → *1 vrece* po 25 kg'])
+    expect(text(nahladSpotreby(priecky, sucast(priecky, 'lepidlo'), praca('novePriecky')))).toEqual(['Pri 10 m²: 10 m² × 0,25 kg × 5 cm = 12,5 kg + 10 % rezerva → *1 vrece* po 25 kg'])
     const niv = skupina('matNivelizacia')
-    expect(text(nahladSpotreby(niv, sucast(niv, 'hmota'), praca('nivelizacia')))).toEqual(['Pri 10 m²: 10 m² × 3 mm × 1,6 kg = 48 kg + 10 % rezerva → *3 vrecia* po 25 kg'])
-    expect(text(nahladSpotreby(skupina('matOmietka'), sucast(skupina('matOmietka'), 'vrecia'), praca('omietka')))).toEqual(['Pri 10 m²: 10 m² × 0,5 ks = 5 ks → *5 ks*'])
+    expect(text(nahladSpotreby(niv, sucast(niv, 'hmota'), praca('nivelizacia')))).toEqual(['Pri 10 m²: 10 m² × 1,6 kg × 3 mm = 48 kg + 10 % rezerva → *3 vrecia* po 25 kg'])
+    expect(text(nahladSpotreby(skupina('matOmietka'), sucast(skupina('matOmietka'), 'vrecia'), praca('omietka')))).toEqual(['Pri 10 m²: 10 m² × 0,5 ks = *5 ks*'])
     // bez balenia: v jednotke spotreby na 2 desatinné miesta
     const bezBalenia = { ...sucast(niv, 'pen'), mj: 'l', mnozstvo: { ...(sucast(niv, 'pen').mnozstvo as PravidloSpotreby), balenie: null } }
     expect(text(nahladSpotreby(niv, bezBalenia, praca('nivelizacia')))).toEqual(['Pri 10 m²: 10 m² × 0,15 l = 1,5 l + 10 % rezerva → *1,65 l*'])
     // práca už nie je: násobok podľa voľby nemá číslo → 0
-    expect(text(nahladSpotreby(niv, sucast(niv, 'hmota'), null))).toEqual(['Pri 10 m²: 10 m² × 1,6 kg (voľba práce nemá číslo – 0) = 0 kg + 10 % rezerva → *0 vriec* po 25 kg'])
+    expect(text(nahladSpotreby(niv, sucast(niv, 'hmota'), null))).toEqual(['Pri 10 m²: 10 m² × 1,6 kg = 0 kg + 10 % rezerva → *0 vriec* po 25 kg · Voľba práce nemá v Správe spotrebu – materiál sa zaň neráta.'])
     expect(nahladSpotreby(niv, { ...sucast(niv, 'hmota'), mnozstvo: { druh: 'hlavne' } }, praca('nivelizacia'))).toEqual([])
   })
 })

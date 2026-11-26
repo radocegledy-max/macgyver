@@ -5,7 +5,7 @@
  */
 import type { Cislo, Miestnost, Suma, VypocetMiestnosti } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { eur, fcislo, mjL, plural, tvarBalenia } from '@/lib/kalkulacia/format'
+import { eur, fcislo, mjL, plural } from '@/lib/kalkulacia/format'
 import { hodnotyVyskytu, konfigZRychlehoStartu, odhadVolieb, percentoRezervy, predvolenaHodnota, VYCHODZI_VYPOCET_MIESTNOSTI, vypocetSpotreby } from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
@@ -22,9 +22,9 @@ import type {
   TextyDefinicie,
   VelicinyMiestnosti,
   VolbaCeny,
-  VypocetSpotreby,
   VyskytPrace,
 } from '@/lib/kalkulacia/konfigurator/typy'
+import { textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { miestoDlazdice } from './upravy'
 
 const ID_VYSKYTU = 'nahlad'
@@ -126,8 +126,8 @@ export function zavisiOdPrac(def: DefiniciaKonfiguratora, start: RychlyStart): b
 // Náhľad vety výpočtu spotreby (docs/KONFIGURATOR-MATERIAL.md §7 bod 2)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Časť vety výpočtu (tučná = výsledok – počet balení). */
-export type CastVety = { text: string; tucne: boolean }
+/** Časť vety výpočtu (tučné = výsledok) – tá istá veta ako pri riadku v zákazke (`textVypoctu`). */
+export type CastVety = CastTextu
 
 /** Riadok náhľadu: variant (pri spotrebe podľa variantu) a veta „Pri 10 m²: … → 3 vrecia po 25 kg“. */
 export type RiadokNahladuSpotreby = { variant: string | null; casti: CastVety[] }
@@ -172,27 +172,6 @@ function vzorPrace(p: PravidloSpotreby, praca: Dlazdica | null): { vyskyt: Vysky
 const c2 = (x: Cislo) => fcislo(x, 0, 2)
 
 /**
- * Veta výpočtu z výsledku jadra: „10 m² × 5,5 kg = 55 kg + 10 % rezerva → **3 vrecia** po 25 kg“; pri delení
- * „10 m² × 2 vrstvy ÷ 10 m² = 2 l“, navyše „4 m ÷ 0,6 m + 1 = 7,67 ks → **8 ks**“. Nič nepočíta – iba skladá text.
- */
-export function vetaVypoctu(v: VypocetSpotreby): CastVety[] {
-  const casti: string[] = []
-  for (const p of v.prispevky) {
-    let t = `${c2(p.zaklad)} ${mjL(p.jednotkaZakladu)}`
-    for (const n of p.nasobky) t += ` × ${c2(n.hodnota)}${n.popis ? ` ${n.popis}` : ''}`
-    t += v.delit ? ` ÷ ${fcislo(v.spotreba, 0, 3)} ${mjL(p.jednotkaZakladu)}` : ` × ${fcislo(v.spotreba, 0, 3)} ${mjL(v.jednotka)}`
-    if (p.navyse !== null && d(p.zaklad).gt(0)) t += ` + ${c2(p.navyse)}`
-    if (p.poznamka === 'bezHodnoty') t += ' (voľba práce nemá číslo – 0)'
-    casti.push(t)
-  }
-  const out: CastVety[] = [{ text: `${casti.join(' + ')} = ${c2(v.potreba)} ${mjL(v.jednotka)}${v.rezerva !== null ? ` + ${c2(v.rezerva)} % rezerva` : ''} → `, tucne: false }]
-  if (v.balenie === null) return [...out, { text: `${c2(v.mnozstvo)} ${mjL(v.mj)}`, tucne: true }]
-  out.push({ text: tvarBalenia(v.mj, v.mnozstvo), tucne: true })
-  if (!(v.mj === v.jednotka && d(v.balenie).eq(1))) out.push({ text: ` po ${fcislo(v.balenie, 0, 3)} ${mjL(v.jednotka)}`, tucne: false })
-  return out
-}
-
-/**
  * Náhľad vety výpočtu riadku materiálu na vzorovom množstve („Pri 10 m²: 10 m² × 5,5 kg = 55 kg + 10 % rezerva →
  * 3 vrecia po 25 kg“) – jadro `vypocetSpotreby` s predvolenou rezervou skupiny; pri spotrebe podľa variantu jeden
  * riadok za každý variant. `praca` = dlaždica zdroja (MJ, voľby násobkov); null = práca už nie je.
@@ -213,6 +192,6 @@ export function nahladSpotreby(dl: Dlazdica, s: Sucast, praca: Dlazdica | null, 
     const v = vypocetSpotreby(p, [vyskyt], { veliciny, vypocet, rezerva, variant: volba, prepis: null, mj: s.mj ?? dl.mj })
     const prvy = v.prispevky[0]
     const uvod = prvy ? `Pri ${c2(prvy.zaklad)} ${mjL(prvy.jednotkaZakladu)}: ` : ''
-    return { variant: volba?.nazov ?? null, casti: [{ text: uvod, tucne: false }, ...vetaVypoctu(v)] }
+    return { variant: volba?.nazov ?? null, casti: [{ text: uvod, tucne: false }, ...textVypoctu(v, { bezRezervy: false, praca: praca?.nazov ?? 'Práca', zaklad: p.zaklad })] }
   })
 }
