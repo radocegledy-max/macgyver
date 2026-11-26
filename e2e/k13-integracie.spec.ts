@@ -231,6 +231,8 @@ test('AI (mock): návrh prác v 01 → Prijať → riadky 02 pribudnú (stíšen
   await otvorPanel(page)
   await prikaz(page, 'vymaľuj obývačku a spálňu na bielo, v kúpeľni obklad a dlažba')
   await expect(res(page).locator('[data-rz="prace-navrhu"] li')).toHaveCount(3, SERVER)
+  // suma návrhu zahrnie aj materiál: riadok „predaj Stavba – materiál“ 0,00 € → …, rozdiel celej zákazky
+  await expect(res(page)).toContainText(obsahuje('predaj Stavba – materiál0,00 € →'))
   await res(page).getByRole('button', { name: 'Prijať' }).click()
   await expect(res(page)).toContainText('Prijaté')
   await cakajNaUlozenie(page)
