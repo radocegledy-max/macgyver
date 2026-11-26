@@ -185,7 +185,13 @@ function kamPribudli(pridane: VysledokPrikazuPrac['veci'][number]['pridane'], mi
  */
 export function vetyVeci(
   v: Pick<VysledokPrikazuPrac, 'zapnute' | 'kusy' | 'veci' | 'nerozdelene' | 'chyby' | 'ponechane'>,
-  r: { uzZapnute: readonly string[]; nenajdene: readonly string[]; nejasne: readonly { cast: string; ids: readonly string[] }[]; pocetNepouzity?: readonly PocetNepouzity[] },
+  r: {
+    uzZapnute: readonly string[]
+    nenajdene: readonly string[]
+    nejasne: readonly { cast: string; ids: readonly string[] }[]
+    pocetNepouzity?: readonly PocetNepouzity[]
+    bezMiesta?: readonly { cast: string }[]
+  },
   dlazdice: readonly DlazdicaVety[],
   miestnosti: readonly { kod: string; nazov: string }[],
   inde: string,
@@ -219,6 +225,70 @@ export function vetyVeci(
     const nazvy = n.ids.flatMap((id) => dl(id)?.nazov ?? [])
     casti.push(`Pri „${n.cast}“ neviem, ktorú prácu myslíte: ${nazvy.slice(0, -1).join(', ')} alebo ${nazvy.at(-1)} – napíšte celý názov.`)
   }
+  // vec bez miesta bez miestnosti (kolo k15): nič sa nehádá – veta, čo napísať
+  for (const b of r.bezMiesta ?? []) casti.push(vetaBezMiesta(b.cast, miestnosti))
   const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
   return { hlavna, dalsie, preskocene: [] }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Mriežka miestností (kolo k15, 04 Elektroinštalácia)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Počet veci jej tvarmi („25 zásuviek“, „3 internetové zásuvky“); bez tvarov „Zásuvky 25 ks“. */
+export function pocetVeci(n: number, nazov: string, tvary: readonly [string, string, string] | null): string {
+  return tvary ? plural(n, ...tvary) : `${nazov} ${fcislo(String(n), 0, 0)}${NB}ks`
+}
+
+/** Názvy miestností podľa kódov (v poradí kódov; neznámy kód sa vynechá). */
+function nazvyMiestnosti(kody: readonly string[], miestnosti: readonly { kod: string; nazov: string }[]): string[] {
+  return kody.flatMap((kod) => miestnosti.find((m) => m.kod === kod)?.nazov ?? [])
+}
+
+/**
+ * Vety pravidla „vyplň zvyčajné počty“: „Vyplnené zvyčajné počty: 25 zásuviek, 12 vypínačov, 16 svetiel a 3 internetové
+ * zásuvky.“ (menované miestnosti: „Vyplnené zvyčajné počty – Kuchyňa: 7 zásuviek …“), miestnosti, ktoré už niečo mali,
+ * ostali; nič na vyplnenie = „Všetky miestnosti už niečo majú.“; miestnosť, ktorú zákazka nemá, a zákazka bez miestností
+ * – veta, čo napísať. `miestnosti` = miestnosti zákazky v poradí.
+ */
+export function vetyZvycajnych(
+  v: { pridane: readonly { nazov: string; tvary: readonly [string, string, string] | null; kusy: Cislo }[]; miestnosti: readonly string[]; plne: readonly string[] } | null,
+  r: { miestnosti: readonly string[] | null; nenajdene: string | null },
+  miestnosti: readonly { kod: string; nazov: string }[],
+): VetyVysledku {
+  const vety = (hlavna: string, dalsie: string[] = []): VetyVysledku => ({ hlavna, dalsie, preskocene: [] })
+  if (miestnosti.length === 0) return vety('Zákazka zatiaľ nemá miestnosti – zvyčajné počty sa dávajú do miestností. Pridajte ich (napríklad „obývačka 4x5“).')
+  if (r.nenajdene !== null) return vety(`Miestnosť „${r.nenajdene}“ v zákazke nie je. Miestnosti zákazky: ${zoznam(miestnosti.map((m) => m.nazov))}.`)
+  const plne = nazvyMiestnosti(v?.plne ?? [], miestnosti)
+  const vetaPlnych = plne.length > 0 ? `${zoznam(plne)} už ${plne.length === 1 ? 'niečo má' : 'niečo majú'} – zvyčajné počty dávam iba do prázdnych miestností, počty zmeníte v mriežke.` : null
+  if (!v || v.pridane.length === 0) return vety(vetaPlnych ?? 'Všetky miestnosti už niečo majú.')
+  const pocty = zoznam(v.pridane.map((p) => pocetVeci(Number(p.kusy), p.nazov, p.tvary)))
+  const kde = r.miestnosti !== null ? ` – ${zoznam(nazvyMiestnosti(v.miestnosti, miestnosti))}` : ''
+  const dalsie: string[] = []
+  if (vetaPlnych) dalsie.push(vetaPlnych)
+  // všetky prázdne: miestnosti, ktoré už niečo mali, ostali, ako sú
+  const ostali = r.miestnosti === null ? miestnosti.filter((m) => !v.miestnosti.includes(m.kod)).map((m) => m.nazov) : []
+  if (ostali.length > 0 && v.miestnosti.length > 0) dalsie.push(`${zoznam(ostali)} ${ostali.length === 1 ? 'ostala' : 'ostali'}, ako ${ostali.length === 1 ? 'bola' : 'boli'}.`)
+  return vety(`Vyplnené zvyčajné počty${kde}: ${pocty}.`, dalsie)
+}
+
+/**
+ * Otázka čipmi, keď vec bez predvoleného miesta príde bez miestnosti („pridaj 4 zásuvky“, kolo k15): „Kam mám pridať
+ * 4 zásuvky?“ a čipy miestností zákazky + „Inde“; čip príkaz zopakuje s miestnosťou („pridaj 4 zásuvky do miestnosti
+ * Kuchyňa“, „pridaj 4 zásuvky inde“). Nič sa nehádá ani nemení.
+ */
+export function otazkaMiesta(cast: string, zvysok: string, miestnosti: readonly { kod: string; nazov: string }[], inde: string): { text: string; volby: { kluc: string; nazov: string; prikaz: string }[] } {
+  return {
+    text: `Kam mám pridať ${cast}?`,
+    volby: [
+      ...miestnosti.map((m) => ({ kluc: m.kod, nazov: m.nazov, prikaz: `pridaj ${zvysok} do miestnosti ${m.nazov}` })),
+      { kluc: 'inde', nazov: inde, prikaz: `pridaj ${zvysok} inde` },
+    ],
+  }
+}
+
+/** Veta k veci bez miesta v príkaze s ďalšími časťami („pridaj 4 zásuvky a dosku“): pri nej napísať miestnosť. */
+export function vetaBezMiesta(cast: string, miestnosti: readonly { nazov: string }[]): string {
+  const prva = miestnosti[0]?.nazov
+  return `Pri „${cast}“ napíšte, kam ich dať${prva ? ` – napríklad „pridaj ${cast} do miestnosti ${prva}“` : ''}.`
 }
