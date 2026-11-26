@@ -93,10 +93,44 @@ function Pocitadlo({ q, mj, nazov, minimum, onMnozstvo, rz }: { q: Cislo; mj: st
   )
 }
 
-/** Pole ceny za balenie so štítkom pôvodu (zápis prepisu pod kľúčom riadku – variant: kľúč výrobku). */
-function CenaRiadku({ cena, nazov, kluc }: { cena: CenaPohladu; nazov: string; kluc: string }) {
+/** Vlastný variant zákazky, ktorý má riadok zvolený (názov a cenu z „+ vlastné“) – „Uložiť do Správy“ pri jeho cene. */
+type VlastnyVariant = { dlazdica: string; parameter: string; volba: string; nazov: string }
+
+/** Zvolený variant riadku, ak je vlastný variant zákazky (x-…); inak null. */
+function vlastnyVariantRiadku(konfig: Parameters<typeof hodnotyVyskytu>[0], dl: Dlazdica, vyskyt: Vyskyt, r: RiadokMaterialuPohladu): VlastnyVariant | null {
+  if (!r.variant) return null
+  const h = hodnotyVyskytu(konfig, dl, vyskyt)[r.variant.parameter.id]
+  return h?.typ === 'volba' && h.vlastna && h.volba ? { dlazdica: dl.id, parameter: r.variant.parameter.id, volba: h.volba.id, nazov: h.volba.nazov } : null
+}
+
+/**
+ * Pole ceny za balenie so štítkom pôvodu (zápis prepisu pod kľúčom riadku – variant: kľúč výrobku). „Uložiť do Správy“
+ * (iba Admin): pri prepise ceny výrobku z cenníka nová cena; pri vlastnom variante celý variant (názov, balenie, cena)
+ * – jeho spotrebu potom upraví Admin v Správe.
+ */
+function CenaRiadku({ cena, nazov, kluc, vlastny }: { cena: CenaPohladu; nazov: string; kluc: string; vlastny: VlastnyVariant | null }) {
   const { konfig, zmen, upravy, interne, modul, ulozitDoSpravy, kod, data } = useDynamicky()
   const prepis = konfig.prepisyCien[cena.kluc]
+  const ulozenie = !ulozitDoSpravy
+    ? null
+    : vlastny
+      ? ulozitDoSpravy({
+          druh: 'volba',
+          modul: kod,
+          verziaId: data.verziaId,
+          dlazdica: vlastny.dlazdica,
+          parameter: vlastny.parameter,
+          volba: vlastny.volba,
+          nazov: vlastny.nazov,
+          rozmer: null,
+          percento: null,
+          vyska: null,
+          predajMj: prepis?.predajMj ?? null,
+          nakupMj: prepis?.nakupMj ?? null,
+        })
+      : prepis && cena.zdroj !== 'vlastna'
+        ? ulozitDoSpravy({ druh: 'cena', modul: kod, verziaId: data.verziaId, kluc: cena.kluc, predajMj: prepis.predajMj, nakupMj: prepis.nakupMj })
+        : null
   return (
     <PoleCeny
       cena={cena}
@@ -108,11 +142,7 @@ function CenaRiadku({ cena, nazov, kluc }: { cena: CenaPohladu; nazov: string; k
       onNakup={(c) => {
         if (cena.predajMj !== null) zmen(nastavNakupPrepisu(konfig, cena.kluc, c, cena.predajMj, { snimka: cena.snimka, prirazka: modul.prirazka }))
       }}
-      ulozenie={
-        ulozitDoSpravy && prepis && cena.zdroj !== 'vlastna'
-          ? ulozitDoSpravy({ druh: 'cena', modul: kod, verziaId: data.verziaId, kluc: cena.kluc, predajMj: prepis.predajMj, nakupMj: prepis.nakupMj })
-          : null
-      }
+      ulozenie={ulozenie}
     />
   )
 }
@@ -226,7 +256,7 @@ export function RiadokMaterialu({ dl, vyskyt, r }: { dl: Dlazdica; vyskyt: Vysky
                   {r.mnozstvoText} <span aria-hidden="true">×</span>
                 </span>
               )}
-              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} />
+              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} />
               {r.ako && (
                 <button
                   type="button"
@@ -315,7 +345,7 @@ export function RiadokVlastnehoMaterialu({ v, vysledok }: { v: VlastnaDlazdica; 
                 <span aria-hidden="true">×</span>
               </>
             )}
-            <CenaRiadku cena={cena} nazov={v.nazov} kluc={`cena:${vyskyt.id}`} />
+            <CenaRiadku cena={cena} nazov={v.nazov} kluc={`cena:${vyskyt.id}`} vlastny={null} />
             {odobrat}
           </div>
         )}

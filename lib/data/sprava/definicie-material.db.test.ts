@@ -163,7 +163,7 @@ describe('Uložiť aj do Správy zo zákazky', () => {
     expect(await ulozVolbuDoSpravy({ druh: 'spotreba', modul: KOD, verziaId: z.verziaId, dlazdica: 'matObklad', sucast: 'lepidlo', variant: 'x-mapei', spotreba: '5', balenie: null })).toMatchObject({
       ok: false,
       dovod: 'neplatne',
-      sprava: 'Vlastný variant najprv uložte do Správy („Uložiť do Správy“ pri jeho názve) – potom aj jeho spotrebu.',
+      sprava: 'Vlastný variant najprv uložte do Správy („Uložiť do Správy“ pri jeho cene) – jeho spotrebu potom upravte v Správe.',
     })
     expect(await ulozVolbuDoSpravy({ druh: 'spotreba', modul: KOD, verziaId: z.verziaId, dlazdica: 'matPriecky', sucast: 'pur', variant: null, spotreba: '2', balenie: null })).toMatchObject({
       ok: false,

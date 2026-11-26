@@ -605,7 +605,7 @@ export function ulozSpotrebuDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaSpo
   const p = pravidlo.variant === null ? undefined : dl.parametre.find((x): x is ParameterCeny => x.id === pravidlo.variant && x.typ === 'cena')
   if (!p) return { chyba: `Riadok „${s.nazov}“ už v Správe nemá varianty – upravte ho v Správe › Konfigurátory.` }
   const volba = p.volby.find((v) => v.id === z.variant)
-  if (!volba) return { chyba: 'Vlastný variant najprv uložte do Správy („Uložiť do Správy“ pri jeho názve) – potom aj jeho spotrebu.' }
+  if (!volba) return { chyba: 'Vlastný variant najprv uložte do Správy („Uložiť do Správy“ pri jeho cene) – jeho spotrebu potom upravte v Správe.' }
   if (z.balenie !== null && (volba.balenie ?? pravidlo.balenie) === null) return { chyba: bezBalenia }
   const novy = nastavSpotrebuVolby(p, volba.id, { ...(z.spotreba !== null ? { spotreba: z.spotreba } : {}), ...(z.balenie !== null ? { balenie: z.balenie } : {}) })
   return { definicia: nahradDlazdicu(def, nahradParameter(dl, novy)) }
