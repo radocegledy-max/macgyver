@@ -303,7 +303,7 @@ async function naplnDefiniciu02(tx: DbAleboTransakcia, v: VysledokMaterialu, aud
   const prirazka = await prirazkaModulu(tx, KOD_MODULU_02)
   const dnes = dnesnyDatum()
   const cenaPrikladu = async (id: Uuid, predaj: Cislo) => {
-    const nakupMj = nakupPrikladu(predaj, prirazka)
+    const nakupMj = nakupPrikladu(predaj, prirazka, 4)
     await tx.insert(katalogCena).values({ katalogPolozkaId: id, platnostOd: dnes, nakupMj, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU, vytvorilId: ktoId })
     audit.push(zaznam('katalog_polozka', id, 'cena', null, { platnostOd: dnes, nakupMj, cennikovaCena: null, rabat: null, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU }))
     v.cenyPrikladu++

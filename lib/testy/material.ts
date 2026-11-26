@@ -47,7 +47,7 @@ export function snimka02(): Record<Uuid, SnimkaCeny> {
   }
   const priklady = [...Object.entries(CENY_PRIKLADU_02), ...NOVE_POLOZKY_02.map((p) => [p.nazov, p.prikladPredaj] as const)]
   for (const [nazov, predaj] of priklady) {
-    out[idKatalogu02(nazov)] = { nakupMj: nakupPrikladu(predaj, PRIRAZKA_02), cennikovaCena: null, rabat: null, platnostOd: '2026-11-25', priklad: true, nazov }
+    out[idKatalogu02(nazov)] = { nakupMj: nakupPrikladu(predaj, PRIRAZKA_02, 4), cennikovaCena: null, rabat: null, platnostOd: '2026-11-25', priklad: true, nazov }
   }
   return out
 }

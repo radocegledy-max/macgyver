@@ -148,9 +148,9 @@ describe('seed definície 01 (naplnSpravu)', () => {
     const priklady = ceny02.filter((c) => c.popis === POPIS_PRIKLADU_CENY)
     expect(priklady.map((c) => c.nazov).sort()).toEqual([...Object.keys(CENY_PRIKLADU_02), ...NOVE_POLOZKY_02.map((p) => p.nazov)].sort())
     expect(priklady).toHaveLength(40)
-    // predaj z ukážky ÷ (1 + prirážka 02 = 10 %), na centy: 13,90 ÷ 1,1 = 12,6364 → 12,64
-    expect(priklady.find((c) => c.nazov === 'Lepidlo S-line LFLEX20 flex')?.nakup).toBe('12.6400')
-    expect(priklady.find((c) => c.nazov === 'YTONG 150')?.nakup).toBe('3.3600')
+    // predaj z ukážky ÷ (1 + prirážka 02 = 10 %), na 4 desatinné miesta: 13,90 ÷ 1,1 = 12,6364 (predaj späť 13,90)
+    expect(priklady.find((c) => c.nazov === 'Lepidlo S-line LFLEX20 flex')?.nakup).toBe('12.6364')
+    expect(priklady.find((c) => c.nazov === 'YTONG 150')?.nakup).toBe('3.3636')
     // cena firmy sa neprepíše; položky bez ceny v ukážke ostanú bez ceny
     expect(ceny02.filter((c) => c.nazov === 'YTONG 50' || c.nazov === 'YTONG 100').map((c) => [c.nazov, c.nakup, c.popis === POPIS_PRIKLADU_CENY])).toEqual(
       expect.arrayContaining([
@@ -249,7 +249,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     const o = odhadVolieb({ definicia: def02, konfig: k02, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje, prirazka: '0.1' })
     expect(o.generovanie.chyby).toEqual([])
     // rovnaké čísla ako jednotková zlatá sada (lib/kalkulacia/konfigurator/material.test.ts)
-    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene]).toEqual([21, 0, '1245.84'])
+    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene]).toEqual([21, 0, '1245.70'])
     expect(o.generovanie.riadky[1]?.predmet).toBe('Omietka sádrová – stierkovanie')
   })
 

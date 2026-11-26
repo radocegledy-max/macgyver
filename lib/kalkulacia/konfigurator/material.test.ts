@@ -315,7 +315,7 @@ describe('zlatá sada nad miestnosťami ukážky: Kompletná rekonštrukcia 01 �
     const o = odhadVolieb({ ...vstup02(k02, k01), prirazka: PRIRAZKA_02, sadzbaDph: '0.23' })
     expect(o.generovanie.chyby).toEqual([])
     expect(o.generovanie.riadky.map((r) => [r.predmet, r.mnozstvo, r.mj])).toEqual(ZLATA_SADA)
-    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene, o.naklad.zaokruhlene]).toEqual([21, 0, '1245.84', '1132.58'])
+    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene, o.naklad.zaokruhlene]).toEqual([21, 0, '1245.70', '1132.46'])
     // determinizmus
     expect(generujModul(vstup02(k02, k01))).toEqual(o.generovanie)
   })
