@@ -168,8 +168,9 @@ export function nahladVyskytuStartu(def: DefiniciaKonfiguratora, vs: VyskytStart
   if (!v) return { kusy: null, kde: null }
   const x = kusyVyskytu(v, k.miestnosti)
   if (d(x.spolu).isZero()) return { kusy: null, kde: null }
+  // miestnosť šablóny bez názvu (import zo vzoru – „1.01“) sa v náhľade volá kódom
   const nazvy = new Map(k.miestnosti.map((m) => [m.kod, m.nazov]))
-  const kde = kdeVyskytu({ nazvy: x.podla.map(([kod]) => nazvy.get(kod) ?? kod), pocty: x.podla.map(([, n]) => Number(n)), inde: Number(x.inde), pocetVsetkych: k.miestnosti.length, vlastne: false }, def.texty)
+  const kde = kdeVyskytu({ nazvy: x.podla.map(([kod]) => nazvy.get(kod) || kod), pocty: x.podla.map(([, n]) => Number(n)), inde: Number(x.inde), pocetVsetkych: k.miestnosti.length, vlastne: false }, def.texty)
   return { kusy: x.spolu, kde }
 }
 

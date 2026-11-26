@@ -39,7 +39,7 @@ import {
   zmenKdeStartu,
   znackyRiadkovDefinicie,
 } from './formular'
-import { cenaDlazdice, nahladStartu, nahladZvycajnych } from './nahlad'
+import { cenaDlazdice, nahladStartu, nahladVyskytuStartu, nahladZvycajnych } from './nahlad'
 import { jednoduchyStav, zJednoduchehoStavu } from './podmienky'
 import { miestnostiSoZnackou, textDelitela, textNaKus, textPodmienkyStavu, textPravidla, textSucastiVeci } from './texty'
 import { miestoDlazdice, nahradKrok, ulozPravidloDoDefinicie } from './upravy'
@@ -335,5 +335,12 @@ describe('karta dlaždice 04 (cena ako v zákazke)', () => {
     expect(nb(cenaDlazdice(dl('zasuvky'), { ...k, predajZCennika: true }).text)).toBe('od 10,71 € za kus · 8 riadkov')
     expect(nb(cenaDlazdice(dl('zasuvky'), k).text)).toBe('od 9,63 € za kus · 8 riadkov')
     expect(nb(cenaDlazdice(dl('svetla'), { ...k, predajZCennika: true }).text)).toBe('od 4,68 € za kus · 2 riadky')
+  })
+})
+
+describe('náhľad výskytu štartu nad šablónou s miestnosťou bez názvu', () => {
+  it('miestnosť bez názvu (import zo vzoru) sa volá kódom', () => {
+    const miestnosti = [{ ...miestnostiSablony04()[1]!, kod: '1.01', nazov: '' }]
+    expect(nahladVyskytuStartu(def, def.rychleStarty[0]!.vyskyty[0]!, { miestnosti, vypocet: VYCHODZI_VYPOCET_MIESTNOSTI })).toEqual({ kusy: '7', kde: '1.01 7×' })
   })
 })
