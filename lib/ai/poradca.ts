@@ -75,6 +75,10 @@ function riadkyModulu(navrh: NovyNavrh, modulKod: string, pred?: Rozpocet): Riad
   out.push({ popis: 'predaj', pred: m.pred.predaj, po: m.po.predaj, format: 'eur' })
   if (m.pred.zisk !== m.po.zisk) out.push({ popis: 'zisk', pred: m.pred.zisk, po: m.po.zisk, format: 'eur' })
   if (m.bezCeny.pred !== m.bezCeny.po) out.push({ popis: 'bez ceny', pred: String(m.bezCeny.pred), po: String(m.bezCeny.po), format: 'cislo' })
+  // iný konfigurátor, ktorý návrh prepočítal (materiál z prác 02 pri návrhu prác v 01) – suma návrhu ho zahrnie
+  for (const x of navrh.rozdiel.moduly) {
+    if (x.kod !== modulKod && x.pred.predaj !== x.po.predaj) out.push({ popis: `predaj ${x.nazov}`, pred: x.pred.predaj, po: x.po.predaj, format: 'eur' })
+  }
   return out
 }
 

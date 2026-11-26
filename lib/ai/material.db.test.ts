@@ -138,6 +138,11 @@ describe('AI a 02 Stavba – materiál (mock AI)', () => {
     // návrh nesie aj riadky materiálu (02) – sumy návrhu ich zahrnú
     expect(v.navrh.operacie.some((o) => o.typ === 'polozka.pridaj' && o.modul === 'stavba-material')).toBe(true)
     expect(v.navrh.rozdiel.moduly.map((x) => x.kod)).toEqual(expect.arrayContaining(['stavba-praca', 'stavba-material']))
+    // karta návrhu: predaj 01 a k nemu predaj materiálu 02 (pred → po; 02 vzoru má aj pôvodné položky)
+    expect(v.riadky.map((r) => r.popis)).toEqual(['predaj', 'zisk', 'predaj Stavba – materiál'])
+    const material = v.riadky.at(-1)!
+    expect(material.format).toBe('eur')
+    expect(Number(material.po)).toBeGreaterThan(Number(material.pred))
     expect((await prijmi(v)).ok).toBe(true)
     const po = await stav()
     // materiál na obklad je stíšený (obklad v 01 nie je)
