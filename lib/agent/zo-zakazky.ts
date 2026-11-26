@@ -69,12 +69,19 @@ function znackyVymedzenia(skupina: readonly Miestnost[], mimo: readonly Miestnos
 }
 
 /**
+ * `ibaJednaZnacka` – prijatý návrh AI z príkazu (docs/AGENT.md §10.4): iba „všetky“ alebo jedna značka, ktorá miestnosti
+ * presne vymedzí; viac značiek ani doplnok nie („vymaľuj obývačku a spálňu“ by v zákazke s jednou kúpeľňou vyšlo „bez
+ * mokrých“ a skript s tou frázou by v inej zákazke vymaľoval aj kuchyňu a chodbu).
+ */
+export type MoznostiVyberu = { ibaJednaZnacka?: boolean }
+
+/**
  * Výber miestností výskytu bez konkrétnych kódov: všetky miestnosti → „všetky“; miestnosti, ktoré presne vymedzujú
  * značky → „so značkou“ (aj viac značiek: kuchyňa + mokré); miestnosti, ktoré ostanú po vynechaní značiek → „bez
  * značiek“ (obytné = bez mokrých a kuchyne); inak null (predvolené miestnosti dlaždice – `skriptZoZakazky` taký
  * výskyt započíta medzi ručné úpravy, ak predvolené miestnosti vyjdú inak).
  */
-export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly Miestnost[]): VyberMiestnosti | null {
+export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly Miestnost[], { ibaJednaZnacka = false }: MoznostiVyberu = {}): VyberMiestnosti | null {
   if (kody.length === 0 || miestnosti.length === 0) return null
   const vybrane = new Set(kody)
   if (miestnosti.every((m) => vybrane.has(m.kod))) return { druh: 'vsetky' }
@@ -82,7 +89,8 @@ export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly M
   if (zvolene.length === 0) return null
   const ostatne = miestnosti.filter((m) => !vybrane.has(m.kod))
   const so = znackyVymedzenia(zvolene, ostatne)
-  if (so !== null) return { druh: 'soZnackou', znacky: so }
+  if (so !== null && (!ibaJednaZnacka || so.length === 1)) return { druh: 'soZnackou', znacky: so }
+  if (ibaJednaZnacka) return null
   const bez = znackyVymedzenia(ostatne, zvolene)
   if (bez !== null) return { druh: 'bezZnaciek', znacky: bez }
   return null
@@ -93,14 +101,14 @@ export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly M
  * miestnosti ako výber bez kódov (`vyberZMiestnosti`), parametre bez vlastných volieb zákazky (x-… – parameter
  * ostane predvolený), kusy ako pevné množstvo.
  */
-export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly Miestnost[]): VyskytStartu {
+export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly Miestnost[], moznosti: MoznostiVyberu = {}): VyskytStartu {
   const parametre: Record<string, HodnotaParametra> = {}
   for (const [p, h] of Object.entries(v.parametre)) {
     // vlastná voľba zákazky (x-…) sa do skriptu nedá preniesť – parameter ostane predvolený
     if (typeof h === 'string' && h.startsWith('x-')) continue
     parametre[p] = h
   }
-  return { dlazdica, miestnosti: vyberZMiestnosti(v.miestnosti, miestnosti), parametre, mnozstvo: v.kusy !== null ? { druh: 'pevne', hodnota: v.kusy } : null }
+  return { dlazdica, miestnosti: vyberZMiestnosti(v.miestnosti, miestnosti, moznosti), parametre, mnozstvo: v.kusy !== null ? { druh: 'pevne', hodnota: v.kusy } : null }
 }
 
 /**
@@ -242,7 +250,7 @@ function krokPrac(op: Extract<Operacia, { typ: 'konfig.nastav' }>, k: KontextKro
   // dlaždica, ktorú návrh odobral (bola, už nie je)
   if (Object.entries(stary.dlazdice).some(([id, s]) => s.vyskyty.length > 0 && !novy.dlazdice[id])) return null
   if (nove.length === 0) return null
-  const starty = nove.flatMap((id) => (novy.dlazdice[id]?.vyskyty ?? []).map((v) => vyskytStartu(id, v, k.rozpocet.miestnosti)))
+  const starty = nove.flatMap((id) => (novy.dlazdice[id]?.vyskyty ?? []).map((v) => vyskytStartu(id, v, k.rozpocet.miestnosti, { ibaJednaZnacka: true })))
   if (starty.length > 100) return null
   // bez straty: štart skriptu nad stavom pred návrhom vyrobí tie isté výskyty
   let n = 0

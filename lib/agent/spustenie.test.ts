@@ -379,6 +379,9 @@ describe('skript zo zákazky a z návrhu AI', () => {
     expect(vyberZMiestnosti(kupelne, m)).toEqual({ druh: 'soZnackou', znacky: ['kupelna'] })
     // viac značiek: Kuchyňa + Kúpeľňa + WC = mokré alebo kuchyňa (čo najmenej značiek, najprv tá, čo pokryje viac)
     expect(vyberZMiestnosti(['m2', 'm5', 'm6'], m)).toEqual({ druh: 'soZnackou', znacky: ['mokra', 'kuchyna'] })
+    // návrh AI z príkazu: iba jedna značka (viac značiek ani doplnok nie)
+    expect(vyberZMiestnosti(kupelne, m, { ibaJednaZnacka: true })).toEqual({ druh: 'soZnackou', znacky: ['kupelna'] })
+    expect(vyberZMiestnosti(['m2', 'm5', 'm6'], m, { ibaJednaZnacka: true })).toBeNull()
     // doplnok: obytné miestnosti a chodba = všetko okrem mokrých a kuchyne (Chodba značku nemá)
     expect(vyberZMiestnosti(['m1', 'm3', 'm4', 'm7'], m)).toEqual({ druh: 'bezZnaciek', znacky: ['mokra', 'kuchyna'] })
     // ručný výber, ktorý značky nevymedzia (Obývačka a Spálňa; Detská izba má tú istú značku) → predvolené miestnosti
@@ -495,6 +498,13 @@ describe('„Uložiť ako skript“ z návrhu AI s prácami dynamického konfigu
     const k = { rozpocet: r, definicie: DEFINICIE }
     // konkrétne miestnosti, ktoré iná zákazka mať nebude (výber bez kódov by vyšiel inak)
     expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'malba', miestnosti: ['Obývačka', 'Spálňa'] }]), k)).toBeNull()
+    // ani v zákazke s jednou kúpeľňou: Obývačka a Spálňa sú tam „bez mokrých“ (skript zo zákazky to tak povie), ale
+    // skript s frázou príkazu by v inej zákazke vymaľoval aj kuchyňu a chodbu
+    const tri = { ...r, miestnosti: r.miestnosti.filter((x) => ['Obývačka', 'Spálňa', 'Kúpeľňa'].includes(x.nazov)) }
+    const kody = tri.miestnosti.filter((x) => x.nazov !== 'Kúpeľňa').map((x) => x.kod)
+    expect(vyberZMiestnosti(kody, tri.miestnosti)).toEqual({ druh: 'bezZnaciek', znacky: ['mokra'] })
+    expect(vyberZMiestnosti(kody, tri.miestnosti, { ibaJednaZnacka: true })).toBeNull()
+    expect(krokyZOperacii(navrhPrac(tri, [{ dlazdica: 'malba', miestnosti: ['Obývačka', 'Spálňa'] }]), { rozpocet: tri, definicie: DEFINICIE })).toBeNull()
     // rozmer a vlastné množstvo štart skriptu nenesie; súčasť tiež nie
     expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'priecky', rozmer: { dlzka: '5' } }]), k)).toBeNull()
     expect(krokyZOperacii(navrhPrac(r, [{ dlazdica: 'jolly', mnozstvo: '6' }]), k)).toBeNull()
