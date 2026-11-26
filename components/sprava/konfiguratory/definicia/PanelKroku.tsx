@@ -47,7 +47,14 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajKrok(definicia, krok) : nahradKrok(definicia, krok)), [definicia, krok, novy])
   const ine = useMemo(() => zdrojeOverenia(data), [data])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, ine).map(textChyby), [novaDef, definicia, ine])
+  // chyby tohto kroku prvé
+  const chyby = useMemo(
+    () =>
+      chybyDefinicie(novaDef, definicia, ine)
+        .sort((a, b) => Number(b.krok === krok.id) - Number(a.krok === krok.id))
+        .map(textChyby),
+    [novaDef, definicia, ine, krok.id],
+  )
   const upozornenia = useMemo(() => upozorneniaDefinicie(novaDef, definicia, ine).map(textChyby), [novaDef, definicia, ine])
   // „Ako sa ukážu veci“ – krok s vecou po miestnostiach (alebo už s mriežkou); súhrn riadkov – definícia so značkami
   // riadkov, ktoré niečo ráta (alebo krok už súhrn má) – podľa tvaru, 01 – 03 ich nevidia

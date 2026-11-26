@@ -67,7 +67,7 @@ function BunkaPoctu({ hodnota, onZmen, popis, povinna, rz }: { hodnota: Cislo | 
             onZmen(k)
           }
         }}
-        className={cx(TRIEDA_POLA, 'w-14 px-1 text-center num placeholder:text-ink-2')}
+        className={cx(TRIEDA_POLA, 'w-12 px-1 text-center num placeholder:text-ink-2 sm:w-14')}
       />
       {chyba && (
         <span id={`${id}-chyba`} className="sr-only">

@@ -61,7 +61,7 @@ export type CenaNahladu = {
  * Cena dlaždice na karte (ako v zákazke): predaj / MJ hlavného riadku pri predvolených voľbách; ak má cenový parameter
  * viac volieb s rôznou cenou, „od“ najnižšej. Výskyt má vlastné množstvo 1 – na miestnostiach nezáleží.
  */
-export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; texty: TextyDefinicie }): CenaNahladu {
+export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; texty: TextyDefinicie; predajZCennika?: boolean }): CenaNahladu {
   // materiál k práci nemá hlavný riadok – cenu majú riadky materiálu, ktoré závisia od práce v zákazke
   if (dl.mnozstvo.druh === 'zPrace') return { text: `Materiál k práci · ${plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')}`, priklad: false, bezCeny: false }
   const def: DefiniciaKonfiguratora = {
@@ -70,6 +70,8 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
     texty: k.texty,
     kroky: [{ id: 'k', nazov: 'Náhľad', otazka: 'Náhľad', sekcia: 'Náhľad', dlazdice: [dl], detaily: null, odporucania: [], vlastnaPraca: false }],
     rychleStarty: [],
+    // predaj z cenníka (04): položka s vlastnou prirážkou má na karte svoj predaj ako v zákazke
+    ...(k.predajZCennika ? { predajZCennika: true } : {}),
   }
   // dlaždica bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka; vec ukáže to isté ako vypnutá vec
   // v zákazke („od 141,57 € za kus“ – `cenaZaKus` cez kombinácie volieb) a počet riadkov, Rozvody „Áno / nie · 2 riadky“;

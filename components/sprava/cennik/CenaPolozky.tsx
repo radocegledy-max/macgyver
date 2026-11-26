@@ -426,7 +426,8 @@ export function PrirazkaPolozky({ p, onUlozena }: PrirazkaPolozkyProps) {
           onChange={(e) => zmen({ ...f, percento: e.currentTarget.value })}
           chyba={chyba ?? undefined}
           napoveda="Predaj = nákup × (1 + prirážka). Nová nákupná cena ju zachová, zmena prirážky konfigurátora ju nezmení."
-          className="mt-3 sm:max-w-56"
+          // úzke je iba pole – nápoveda pod ním ide na šírku formulára
+          className="mt-3 [&>.relative]:sm:max-w-56"
           data-rz="vlastna-prirazka"
         />
       )}

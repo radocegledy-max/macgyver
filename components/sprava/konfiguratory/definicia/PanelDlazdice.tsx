@@ -65,12 +65,22 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const [nova, setNova] = useState(ciel.druh === 'nova')
   const novaDef = useMemo(() => definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId), [definicia, ciel, nova, dl, krokId])
   const zdroje = useMemo(() => zdrojeOverenia(data), [data])
-  const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, zdroje).map(textChyby), [novaDef, definicia, zdroje])
+  // chyby tejto dlaždice prvé (zmena značky sadry ukáže najprv sadru, až potom krabice, ktoré už nič neráta)
+  const chyby = useMemo(
+    () =>
+      chybyDefinicie(novaDef, definicia, zdroje)
+        .sort((a, b) => Number(b.dlazdica === dl.id) - Number(a.dlazdica === dl.id))
+        .map(textChyby),
+    [novaDef, definicia, zdroje, dl.id],
+  )
   const upozornenia = useMemo(() => upozorneniaDefinicie(novaDef, definicia, zdroje).map(textChyby), [novaDef, definicia, zdroje])
   const zmenene = nova || JSON.stringify(dl) !== JSON.stringify(povodna) || krokId !== povodnyKrok
   const krok = novaDef.kroky.find((k) => k.id === krokId)
   const sekcia = dl.sekcia ?? krok?.sekcia ?? ''
-  const cena = useMemo(() => cenaDlazdice(dl, { ceny, prirazka: data.prirazka, texty: definicia.texty }), [dl, ceny, data.prirazka, definicia.texty])
+  const cena = useMemo(
+    () => cenaDlazdice(dl, { ceny, prirazka: data.prirazka, texty: definicia.texty, predajZCennika: definicia.predajZCennika === true }),
+    [dl, ceny, data.prirazka, definicia.texty, definicia.predajZCennika],
+  )
 
   const ulozit = async (zavriet: boolean) => {
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })

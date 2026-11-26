@@ -102,7 +102,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
     const out = new Map<string, CenaNahladu>()
     if (!stav.definicia) return out
     const ceny = { ...extra.ceny, ...stav.ceny }
-    for (const { dlazdica } of vsetkyDlazdice(stav.definicia)) out.set(dlazdica.id, cenaDlazdice(dlazdica, { ceny, prirazka: stav.prirazka, texty: stav.definicia.texty }))
+    for (const { dlazdica } of vsetkyDlazdice(stav.definicia)) out.set(dlazdica.id, cenaDlazdice(dlazdica, { ceny, prirazka: stav.prirazka, texty: stav.definicia.texty, predajZCennika: stav.definicia.predajZCennika === true }))
     return out
   }, [stav.definicia, stav.ceny, stav.prirazka, extra.ceny])
 
@@ -119,7 +119,9 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
       <BoxCasti nadpis="Dlaždice a voľby" data-rz="bez-definicie">
         <TeloBoxu>
           <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
-          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál a 03 Zdravotechnika. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
+          <p className="mt-1 text-[13px] font-medium text-ink-2">
+            Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika a 04 Elektroinštalácia. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.
+          </p>
         </TeloBoxu>
       </BoxCasti>
     )
@@ -194,7 +196,21 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
           />
         )}
 
-        {panel?.druh === 'krok' && <PanelKroku key={JSON.stringify(panel.ciel)} ciel={panel.ciel} onZavri={() => setPanel(null)} />}
+        {panel?.druh === 'krok' && (
+          <PanelKroku
+            key={JSON.stringify(panel.ciel)}
+            ciel={panel.ciel}
+            onZavri={() => {
+              setPanel(null)
+              // panel otvorený odkazom („?krok=“) – po zatvorení sa adresa vráti bez neho (obnovenie ho neotvorí znova)
+              if (adresa.has('krok')) {
+                const u = new URL(window.location.href)
+                u.searchParams.delete('krok')
+                window.history.replaceState(null, '', u)
+              }
+            }}
+          />
+        )}
         {panel?.druh === 'dlazdica' && (
           <PanelDlazdice
             key={JSON.stringify(panel.ciel)}

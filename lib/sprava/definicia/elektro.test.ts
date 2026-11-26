@@ -39,7 +39,7 @@ import {
   zmenKdeStartu,
   znackyRiadkovDefinicie,
 } from './formular'
-import { nahladStartu, nahladZvycajnych } from './nahlad'
+import { cenaDlazdice, nahladStartu, nahladZvycajnych } from './nahlad'
 import { jednoduchyStav, zJednoduchehoStavu } from './podmienky'
 import { miestnostiSoZnackou, textDelitela, textNaKus, textPodmienkyStavu, textPravidla, textSucastiVeci } from './texty'
 import { miestoDlazdice, nahradKrok, ulozPravidloDoDefinicie } from './upravy'
@@ -326,5 +326,14 @@ describe('„Uložiť do Správy“ čísla pravidla zo zákazky', () => {
     expect(ulozit('zasuvky', 'kabel', null, '5')).toEqual({ chyba: 'Riadok „Kábel k zásuvke“ sa v Správe ráta inak – číslo upravte v Správe › Konfigurátory.' })
     expect(ulozit('rozvadzac', 'b16', '2', null)).toEqual({ chyba: 'Riadok „Ističe zásuvkových okruhov“ sa v Správe ráta inak – číslo upravte v Správe › Konfigurátory.' })
     expect(ulozit('zasuvky', 'kabel', null, null)).toEqual({ chyba: 'Číslo sa nezmenilo – nie je čo uložiť.' })
+  })
+})
+
+describe('karta dlaždice 04 (cena ako v zákazke)', () => {
+  it('vec s predajom z cenníka: „od 10,71 € za kus“ (výmena prístroja, kryt 1,2112 €); bez predaja z cenníka nižšia cena pri prirážke 10 %', () => {
+    const k = { ceny: snimka04(), prirazka: PRIRAZKA_04, texty: def.texty }
+    expect(nb(cenaDlazdice(dl('zasuvky'), { ...k, predajZCennika: true }).text)).toBe('od 10,71 € za kus · 8 riadkov')
+    expect(nb(cenaDlazdice(dl('zasuvky'), k).text)).toBe('od 9,63 € za kus · 8 riadkov')
+    expect(nb(cenaDlazdice(dl('svetla'), { ...k, predajZCennika: true }).text)).toBe('od 4,68 € za kus · 2 riadky')
   })
 })
