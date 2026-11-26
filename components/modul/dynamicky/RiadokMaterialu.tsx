@@ -357,7 +357,7 @@ export function RiadokVlastnehoMaterialu({
   popis?: string
   nerata?: string
 }) {
-  const { z, konfig, zmen, upravy, akcia, suhrny } = useDynamicky()
+  const { z, konfig, zmen, upravy, akcia, suhrny, ulozitDoSpravy, kod, data } = useDynamicky()
   const id = useId()
   const stav = konfig.dlazdice[v.id]
   const zapnuta = stav?.zapnuta === true
@@ -372,6 +372,23 @@ export function RiadokVlastnehoMaterialu({
       <span className="sr-only"> – {v.nazov}</span>
     </button>
   )
+  // vlastná položka veci (Admin): „Uložiť do Správy“ – server z nej spraví riadok veci s čipom „Ešte sa hodí“
+  const ulozenie =
+    upravy && v.vyskyt !== undefined && ulozitDoSpravy
+      ? ulozitDoSpravy({
+          druh: 'dlazdica',
+          modul: kod,
+          verziaId: data.verziaId,
+          vlastnaDlazdica: v.id,
+          krok: v.krok,
+          nazov: v.nazov,
+          mj: v.mj,
+          zdroj: v.mnozstvo,
+          katalog: v.katalog,
+          predajMj: konfig.prepisyCien[v.id]?.predajMj ?? null,
+          nakupMj: konfig.prepisyCien[v.id]?.nakupMj ?? null,
+        })
+      : null
   return (
     <div className={montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-vlastny={v.id} data-zapnuta={zapnuta || undefined}>
       <HlavaRiadku
@@ -424,6 +441,7 @@ export function RiadokVlastnehoMaterialu({
             )}
             <CenaRiadku cena={cena} nazov={v.nazov} kluc={`cena:${vyskyt.id}`} vlastny={null} vRiadku={montaz} />
             {odobrat}
+            {ulozenie}
           </div>
         )}
       </div>

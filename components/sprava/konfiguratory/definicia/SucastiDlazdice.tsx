@@ -145,7 +145,8 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                         onZmen={(x) => x !== null && s.mnozstvo.druh === 'hlavne' && zmenSucast(i, { ...s, mnozstvo: nastavKrat(s.mnozstvo, x) })}
                         napoveda={naKusy ? 'Koľko tohto riadku ide na jeden kus – napríklad 2 rohové ventily pri umývadle.' : undefined}
                         jednotka={mjL(s.mj ?? dl.mj)}
-                        className="max-w-48"
+                        // úzke je iba pole – nápoveda pod ním ide na šírku formulára
+                        className="[&>.relative]:max-w-48"
                         rz="pocet-na-kus"
                       />
                     )}

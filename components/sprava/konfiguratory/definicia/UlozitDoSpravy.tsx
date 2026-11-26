@@ -22,6 +22,8 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy): string {
     }
     case 'dlazdica': {
       const cena = v.predajMj !== null ? ` s cenou ${eur(v.predajMj)} za jednotku` : ''
+      // vlastná položka veci (× počet kusov) – pribudne ako riadok veci, ponúkne sa v „Ešte sa hodí“
+      if (v.zdroj === 'kusyVeci') return `Položka „${v.nazov}“${cena} pribudne v Správe pri tejto veci – ďalšie zákazky ju ponúknu v „Ešte sa hodí“.`
       return `Práca „${v.nazov}“${cena} pribudne v Správe ako dlaždica kroku – ďalšie zákazky ju ponúknu.`
     }
     case 'spotreba': {
@@ -97,7 +99,13 @@ export function UlozitDoSpravy({ vstup, onUlozene, className }: UlozitDoSpravyPr
           </>
         }
       >
-        <p className="text-sm font-medium text-ink-2">{vstup.druh === 'spotreba' ? 'Táto zákazka sa nemení – ráta ďalej tak, ako ste nastavili.' : 'Táto zákazka sa nemení – voľba v nej ostane ako vlastná.'}</p>
+        <p className="text-sm font-medium text-ink-2">
+          {vstup.druh === 'spotreba'
+            ? 'Táto zákazka sa nemení – ráta ďalej tak, ako ste nastavili.'
+            : vstup.druh === 'dlazdica' && vstup.zdroj === 'kusyVeci'
+              ? 'Táto zákazka sa nemení – položka v nej ostane ako vlastná.'
+              : 'Táto zákazka sa nemení – voľba v nej ostane ako vlastná.'}
+        </p>
         <RiadokStavu hlasenie={hlasenie} />
       </Dialog>
     </span>

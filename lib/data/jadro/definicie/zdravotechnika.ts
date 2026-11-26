@@ -159,7 +159,7 @@ export function definiciaZdravotechnika(k: OdkazyKatalogu03): DefiniciaKonfigura
   const rozvody = vec({
     id: 'rozvody',
     nazov: 'Nové rozvody vody a kanalizácie',
-    ikona: 'rura',
+    ikona: 'rozvody',
     mj: 'set',
     mnozstvo: { druh: 'vypinac' },
     parametre: [
@@ -178,7 +178,8 @@ export function definiciaZdravotechnika(k: OdkazyKatalogu03): DefiniciaKonfigura
         nazovRiadku: ['Izolácie tepelné, vnútorná kanalizácia, vnútorný vodovod spolu'],
         podmienka: { parameter: 'ako', je: ['pausal'] },
       }),
-      riadok('pripojenia', 'Rozvod vody a odpadu k pripojeniu', 'Rozvod vody a odpadu k jednému pripojeniu', {
+      // ľudský názov krátko – pod ním je položka cenníka „Rozvod vody a odpadu k jednému pripojeniu“
+      riadok('pripojenia', 'Pripojenia', 'Rozvod vody a odpadu k jednému pripojeniu', {
         // MJ položky (ks za pripojenie), nie MJ dlaždice (set) – „4 ks × 145,00 €“
         mj: 'ks',
         nazovRiadku: ['Rozvod vody a odpadu k jednému pripojeniu'],

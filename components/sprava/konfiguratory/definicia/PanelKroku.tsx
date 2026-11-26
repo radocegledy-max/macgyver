@@ -176,7 +176,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
  */
 function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: DefiniciaKonfiguratora; ine: readonly ZdrojDefinicieSpravy[]; onZmen: (o: Odporucanie) => void }) {
   const { data } = useEditor()
-  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti, def), [data.sablonaMiestnosti, def])
   const ina = o.zKonfiguratora ? ine.find((x) => x.kod === o.zKonfiguratora?.modul) : undefined
   const dl = miestoDlazdice(def, o.dlazdica)?.dlazdica
   const vybrane = ine.filter((x) => x.kod !== def.modulKod)

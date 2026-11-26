@@ -146,7 +146,7 @@ describe('načítanie a uloženie definície 03', () => {
     expect(await ulozDefiniciu(KOD, sCenou, d.verziaRiadku!)).toMatchObject({ ok: false, dovod: 'neplatne', sprava: 'Kúpeľňa a WC › WC závesné › cena: Dlaždica bez hlavného riadku nemá cenu hlavného riadku – ceny majú súčasti.' })
     const rozvody = dl(def, 'rozvody')
     const zlaZnacka = nahradDlazdicu(def, { ...rozvody, sucasti: rozvody.sucasti.map((s) => (s.id === 'pripojenia' ? { ...s, mnozstvo: { druh: 'kusyDlazdic' as const, znacka: 'elektro', tvary: ['a', 'b', 'c'] as [string, string, string] } } : s)) })
-    expect(await ulozDefiniciu(KOD, zlaZnacka, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Rozvody › Nové rozvody vody a kanalizácie › súčasť Rozvod vody a odpadu k pripojeniu: Značku „elektro“ nemá žiadna dlaždica – nie je čo rátať.' })
+    expect(await ulozDefiniciu(KOD, zlaZnacka, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Rozvody › Nové rozvody vody a kanalizácie › súčasť Pripojenia: Značku „elektro“ nemá žiadna dlaždica – nie je čo rátať.' })
     const kroky = def.kroky.map((k) => (k.id === 'kurenie' ? { ...k, odporucania: k.odporucania.map((o) => ({ ...o, zKonfiguratora: { modul: 'okna', podmienka: { krok: 'x' } } })) } : k))
     expect(await ulozDefiniciu(KOD, { ...def, kroky }, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Kúrenie › odporúčanie 1 › iba keď v inom konfigurátore: Konfigurátor „Okná“ nemá dlaždice – odporúčanie by sa neukázalo.' })
     const dvakrat = nahradDlazdicu(def, { ...wc, mnozstvo: { druh: 'kusyVMiestnostiach', predvolene: [{ okno: true }, { okno: true }] } })

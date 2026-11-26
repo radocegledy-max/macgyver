@@ -628,6 +628,14 @@ export function ulozSpotrebuDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaSpo
  * ceny podľa položky. Editor podľa toho ukáže nové polia aj tam, kde ešte nie sú vyplnené – definície bez vecí (01, 02)
  * ich nevidia (rozhoduje tvar, nie kód konfigurátora).
  */
+/**
+ * Definícia ráta z plôch miestností (01 – zdroj z miestností alebo odvodený). Bez plôch (02, 03) zadáva rozpočtár pri
+ * vlastnej položke kroku množstvo – tá istá podmienka ako `VlastnaPraca` v zákazke (`pasMiestnosti(…).plochy`).
+ */
+export function ratanieZPloch(def: DefiniciaKonfiguratora): boolean {
+  return vsetkyDlazdice(def).some(({ dlazdica: dl }) => dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene')
+}
+
 export function maVeci(def: DefiniciaKonfiguratora): boolean {
   if (def.prepisPodlaPolozky === true) return true
   return vsetkyDlazdice(def).some(({ dlazdica: dl }) => jeVec(dl) || dl.sucasti.some((s) => s.podmienka != null || s.cip !== undefined || s.mnozstvo.druh === 'kusyDlazdic' || (s.mnozstvo.druh === 'hlavne' && s.mnozstvo.krat !== undefined)))

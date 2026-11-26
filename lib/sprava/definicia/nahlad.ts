@@ -7,6 +7,7 @@ import type { Cislo, Miestnost, Suma, VypocetMiestnosti } from '@/lib/kalkulacia
 import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, mjL, plural } from '@/lib/kalkulacia/format'
 import {
+  dlazdiceModulu,
   hodnotyVyskytu,
   kdeVyskytu,
   konfigZRychlehoStartu,
@@ -36,6 +37,7 @@ import type {
   VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus } from '@/lib/konfigurator/dynamicky/pohlad'
 import { nazovZdroja } from './texty'
 import { miestoDlazdice } from './upravy'
 
@@ -60,18 +62,23 @@ export type CenaNahladu = {
 export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; texty: TextyDefinicie }): CenaNahladu {
   // materiál k práci nemá hlavný riadok – cenu majú riadky materiálu, ktoré závisia od práce v zákazke
   if (dl.mnozstvo.druh === 'zPrace') return { text: `Materiál k práci · ${plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')}`, priklad: false, bezCeny: false }
-  // vec bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka („Kusy po miestnostiach · 5 riadkov“);
-  // cenu za kus ukáže zákazka (závisí od volieb) – tu štítok „príklad“, keď má niektorá súčasť cenu príklad
-  if (dl.bezHlavnehoRiadku) {
-    const priklad = dl.sucasti.some((x) => x.cena.druh === 'katalog' && k.ceny[x.cena.katalog]?.priklad === true)
-    return { text: `${nazovZdroja(dl.mnozstvo.druh)} · ${plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')}`, priklad, bezCeny: false }
-  }
   const def: DefiniciaKonfiguratora = {
     format: 1,
     modulKod: 'nahlad',
     texty: k.texty,
     kroky: [{ id: 'k', nazov: 'Náhľad', otazka: 'Náhľad', sekcia: 'Náhľad', dlazdice: [dl], detaily: null, odporucania: [], vlastnaPraca: false }],
     rychleStarty: [],
+  }
+  // dlaždica bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka; vec ukáže to isté ako vypnutá vec
+  // v zákazke („od 141,57 € za kus“ – `cenaZaKus` cez kombinácie volieb) a počet riadkov, Rozvody „Áno / nie · 2 riadky“;
+  // štítok „príklad“, keď má niektorá súčasť cenu príklad
+  if (dl.bezHlavnehoRiadku) {
+    const priklad = dl.sucasti.some((x) => x.cena.druh === 'katalog' && k.ceny[x.cena.katalog]?.priklad === true)
+    const riadky = plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')
+    if (dl.mnozstvo.druh !== 'kusyVMiestnostiach') return { text: `${nazovZdroja(dl.mnozstvo.druh)} · ${riadky}`, priklad, bezCeny: false }
+    const z = { definicia: def, konfig: prazdnyKonfig(k.ceny), miestnosti: [], vypocet: VYCHODZI_VYPOCET_MIESTNOSTI, prirazka: k.prirazka, cenyDefinicie: k.ceny }
+    const kus = cenaZaKus(z, dl)
+    return { text: `${kus.text} · ${riadky}`, priklad, bezCeny: kus.bezCeny }
   }
   const predvolene: Record<Id, HodnotaParametra> = {}
   for (const p of dl.parametre) {
@@ -101,9 +108,15 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
   return { text: `${rozne ? 'od ' : ''}${eur(najnizsia)} / ${mjL(dl.mj)}`, priklad, bezCeny: false }
 }
 
-/** Miestnosti náhľadu rýchlych štartov: šablóny „v novej zákazke“, inak všetky s rozmermi (v poradí šablóny). */
-export function miestnostiNahladu(sablona: readonly SablonaMiestnosti[]): Miestnost[] {
-  const sRozmerom = sablona.filter((s) => s.dlzka !== null && s.sirka !== null)
+/**
+ * Miestnosti náhľadu rýchlych štartov: šablóny „v novej zákazke“, inak všetky s rozmermi (v poradí šablóny). Definícia
+ * s vecami bez plôch (03 – kusy po miestnostiach; `def`) ráta aj miestnosti bez rozmerov – pri veciach rozmery
+ * nerozhodujú.
+ */
+export function miestnostiNahladu(sablona: readonly SablonaMiestnosti[], def?: DefiniciaKonfiguratora): Miestnost[] {
+  const zdroje = def ? dlazdiceModulu(def, { vlastneDlazdice: [] }).map((x) => x.dlazdica.mnozstvo.druh) : []
+  const bezRozmerov = zdroje.includes('kusyVMiestnostiach') && !zdroje.some((z) => z === 'miestnosti' || z === 'odvodene')
+  const sRozmerom = bezRozmerov ? sablona : sablona.filter((s) => s.dlzka !== null && s.sirka !== null)
   const vNovej = sRozmerom.filter((s) => s.vNovejZakazke)
   return (vNovej.length > 0 ? vNovej : sRozmerom).map((s, i) => ({
     kod: s.kod,

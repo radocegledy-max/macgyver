@@ -42,6 +42,7 @@ import {
   nastavPolozkuVariantu,
   novaDlazdica,
   novaSucastVeci,
+  ratanieZPloch,
   riadkyVariantu,
   sucastiSCipom,
   znackyDlazdic,
@@ -64,6 +65,8 @@ describe('upravy – tvar vecí', () => {
     // samotná voľba prepisu podľa položky tiež
     expect(maVeci({ ...definicia01(), prepisPodlaPolozky: true })).toBe(true)
     expect([jeVec(dl('wc')), jeVec(dl('rozvody')), jeVec(dl('merace'))]).toEqual([true, true, false])
+    // vlastná položka kroku: z plôch ráta iba 01 – v 02 a 03 zadáva rozpočtár množstvo (karta „…, množstvo a cena“)
+    expect([ratanieZPloch(definicia01()), ratanieZPloch(definicia02()), ratanieZPloch(def)]).toEqual([true, false, false])
   })
 
   it('bez hlavného riadku: hlavný riadok sa stane prvou súčasťou (cena a názov sa nestratia); vypnutie pole odoberie', () => {
@@ -226,15 +229,19 @@ describe('nahlad – karta veci, názov riadku, výskyt štartu a rýchly štart
   const k = { ceny: snimka03(), prirazka: PRIRAZKA_03, texty: def.texty }
   const m = { miestnosti: miestnostiVzoru(), vypocet: VYCHODZI_VYPOCET_MIESTNOSTI }
 
-  it('karta: „Kusy po miestnostiach · 5 riadkov“, „Áno / nie · 2 riadky“, príklad pri cene príklad; s hlavným riadkom cena', () => {
+  it('karta: vec „od 141,57 € za kus · 5 riadkov“, „Áno / nie · 2 riadky“, príklad pri cene príklad; s hlavným riadkom cena', () => {
     const c = (id: string) => {
       const x = cenaDlazdice(dl(id), k)
       return { ...x, text: nb(x.text) }
     }
-    expect(c('wc')).toEqual({ text: 'Kusy po miestnostiach · 5 riadkov', priklad: false, bezCeny: false })
-    expect(c('radiator').text).toBe('Kusy po miestnostiach · 9 riadkov')
+    // vec: to isté „od … za kus“ ako vypnutá vec v zákazke (zlatá sada: WC 141,57 · radiátor od 93,50 · vaňa 133,50)
+    expect(c('wc')).toEqual({ text: 'od 141,57 € za kus · 5 riadkov', priklad: false, bezCeny: false })
+    expect(c('radiator').text).toBe('od 93,50 € za kus · 9 riadkov')
     expect(c('rozvody')).toEqual({ text: 'Áno / nie · 2 riadky', priklad: true, bezCeny: false })
-    expect(c('vana')).toMatchObject({ text: 'Kusy po miestnostiach · 2 riadky', priklad: true })
+    expect(c('vana')).toMatchObject({ text: 'od 133,50 € za kus · 2 riadky', priklad: true })
+    // súčasť bez ceny → „bez ceny“
+    const bezCeny = { ...dl('wc'), sucasti: dl('wc').sucasti.map((x) => ({ ...x, cena: { druh: 'ziadna' as const } })) }
+    expect(cenaDlazdice(bezCeny, k)).toMatchObject({ text: expect.stringMatching(/^bez ceny · 5\sriadkov$/) as unknown as string, bezCeny: true })
     expect(nb(cenaDlazdice(dl('merace'), k).text)).toBe('55,00 € / ks')
   })
 
@@ -293,9 +300,9 @@ describe('chyby – pravidlá vecí ľudskou vetou (§2.4)', () => {
     expect(chyby(sDlazdicou(zla))).toEqual(['Kúpeľňa a WC › Umývadlo › súčasť Podomietkový modul: Podmienka odkazuje na neznámy parameter „nie“ dlaždice „Umývadlo“.'])
     const rozvody = dl('rozvody')
     const bezZnacky = { ...rozvody, sucasti: rozvody.sucasti.map((s) => (s.id === 'pripojenia' ? { ...s, mnozstvo: { druh: 'kusyDlazdic' as const, znacka: 'elektro', tvary: ['a', 'b', 'c'] as [string, string, string] } } : s)) }
-    expect(chyby(sDlazdicou(bezZnacky))).toEqual(['Rozvody › Nové rozvody vody a kanalizácie › súčasť Rozvod vody a odpadu k pripojeniu: Značku „elektro“ nemá žiadna dlaždica – nie je čo rátať.'])
+    expect(chyby(sDlazdicou(bezZnacky))).toEqual(['Rozvody › Nové rozvody vody a kanalizácie › súčasť Pripojenia: Značku „elektro“ nemá žiadna dlaždica – nie je čo rátať.'])
     expect(chyby(sDlazdicou({ ...rozvody, znacky: ['pripojenie'] }))[0]).toBe(
-      'Rozvody › Nové rozvody vody a kanalizácie › súčasť Rozvod vody a odpadu k pripojeniu: Dlaždica „Nové rozvody vody a kanalizácie“ nesmie rátať kusy dlaždíc so svojou vlastnou značkou „pripojenie“.',
+      'Rozvody › Nové rozvody vody a kanalizácie › súčasť Pripojenia: Dlaždica „Nové rozvody vody a kanalizácie“ nesmie rátať kusy dlaždíc so svojou vlastnou značkou „pripojenie“.',
     )
     const radiator = dl('radiator')
     const sPolozkou = { ...radiator, parametre: radiator.parametre.map((p) => (p.typ === 'cena' ? { ...p, volby: p.volby.map((v) => ({ ...v, katalog: idKatalogu03('Ventil rohový') })) } : p)) }

@@ -56,11 +56,11 @@ test.describe('Admin', () => {
     await obnovDefiniciu(zaloha)
   })
 
-  test('prehľad: 5 krokov, veci „Kusy po miestnostiach · N riadkov“, rýchle štarty s náhľadom; WC – kam ide prvý kus, bez hlavného riadku', async ({ page }) => {
+  test('prehľad: 5 krokov, veci „od … € za kus · N riadkov“, rýchle štarty s náhľadom; WC – kam ide prvý kus, bez hlavného riadku', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorStranku(page, ADRESA)
     await expect(page.locator('[data-krok-id]')).toHaveCount(5)
-    await expect(page.locator('[data-dlazdica="WC závesné"] [data-rz="cena-dlazdice"]')).toHaveText(/^Kusy po miestnostiach · 5\s+riadkov$/)
+    await expect(page.locator('[data-dlazdica="WC závesné"] [data-rz="cena-dlazdice"]')).toHaveText(/^od 141,57\s€ za kus · 5\s+riadkov$/)
     await expect(page.locator('[data-dlazdica="Vaňa"] [data-rz="cena-dlazdice"]')).toContainText('príklad')
     expect(nb(await page.locator('[data-start="Kompletná zdravotechnika bytu"] [data-rz="nahlad-startu"]').textContent())).toMatch(/^28 položiek · 3 008 €$/)
     await expect(page.locator('[data-rz="odporucanie-kroku"]').first()).toContainText('a v konfigurátore Stavba – práca je vybraná')

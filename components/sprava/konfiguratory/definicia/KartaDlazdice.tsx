@@ -86,8 +86,12 @@ export function NahladKarty({ dl, cena }: { dl: Pick<Dlazdica, 'nazov' | 'ikona'
   )
 }
 
-/** „Vlastná práca“ (alebo názov z textov definície) na konci kroku (ako v zákazke) – iba na ukážku, zapína sa v nastavení kroku. */
-export function KartaVlastnejPrace({ nazov }: { nazov?: string }) {
+/**
+ * „Vlastná práca“ (alebo názov z textov definície) na konci kroku (ako v zákazke) – iba na ukážku, zapína sa v nastavení
+ * kroku. `mnozstvo` = rozpočtár zadáva množstvo (definícia bez plôch – 02, 03; tá istá podmienka ako `VlastnaPraca`),
+ * inak vyberá, odkiaľ sa množstvo vezme.
+ */
+export function KartaVlastnejPrace({ nazov, mnozstvo = false }: { nazov?: string; mnozstvo?: boolean }) {
   return (
     <div className={cx(KARTA, 'border-dashed')} data-rz="vlastna-praca">
       <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-card-2 text-ink-2">
@@ -95,7 +99,7 @@ export function KartaVlastnejPrace({ nazov }: { nazov?: string }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold text-ink">{nazov ?? 'Vlastná práca'}</span>
-        <span className="block text-sm font-medium text-ink-2">Názov, jednotka, cena a odkiaľ množstvo – doplní rozpočtár</span>
+        <span className="block text-sm font-medium text-ink-2">{mnozstvo ? 'Názov, jednotka, množstvo a cena' : 'Názov, jednotka, cena a odkiaľ množstvo'} – doplní rozpočtár</span>
       </span>
     </div>
   )

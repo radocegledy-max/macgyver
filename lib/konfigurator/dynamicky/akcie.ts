@@ -496,7 +496,8 @@ export type VysledokVlastnejPrace = { ok: true; konfig: KonfigModulu; dlazdica: 
  */
 export function pridajVlastnuPracu(k: KontextAkcie, konfig: KonfigModulu, vstup: VstupVlastnejPrace, zaklad: { prirazka: Cislo; predajKatalogu: Cislo | null }): VysledokVlastnejPrace {
   const nazov = vstup.nazov.trim().slice(0, 500)
-  if (!nazov) return { ok: false, pole: 'nazov', chyba: 'Doplňte názov práce.' }
+  // vlastná položka veci a „Vlastná položka“ kroku v definícii s vecami (03) – „položka“, inak „práca“ (01, 02)
+  if (!nazov) return { ok: false, pole: 'nazov', chyba: vstup.vyskyt !== undefined || maVeci(k.definicia) ? 'Doplňte názov položky.' : 'Doplňte názov práce.' }
   if (vstup.katalog === null && (vstup.cena === null || !vRozsahu(vstup.cena, 'cena'))) return { ok: false, pole: 'cena', chyba: 'Doplňte cenu za jednotku.' }
   if (vstup.cena !== null && !vRozsahu(vstup.cena, 'cena')) return { ok: false, pole: 'cena', chyba: 'Cena nesmie byť záporná.' }
   const mnozstvo = vstup.mnozstvo ?? null
@@ -565,6 +566,11 @@ export const NAJVIAC_KUSOV = 9999
 export type KontextKusov = Pick<KontextAkcie, 'definicia' | 'miestnosti'>
 
 /** Dlaždica definície je vec (zdroj `kusyVMiestnostiach`). */
+/** Definícia má veci (kusy po miestnostiach) – texty vlastnej položky hovoria „položka“. */
+function maVeci(definicia: DefiniciaKonfiguratora): boolean {
+  return definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((dl) => dl.mnozstvo.druh === 'kusyVMiestnostiach'))
+}
+
 function jeVec(k: Pick<KontextAkcie, 'definicia'>, id: Id): boolean {
   return najdiDlazdicu(k.definicia, id)?.mnozstvo.druh === 'kusyVMiestnostiach'
 }

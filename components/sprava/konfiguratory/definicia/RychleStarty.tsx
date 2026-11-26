@@ -37,7 +37,7 @@ const ZAVISI = 'Závisí od prác v zákazke'
  */
 export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => void }) {
   const { definicia, data, ceny, uloz } = useEditor()
-  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti, definicia), [data.sablonaMiestnosti, definicia])
   const nahlady = useMemo(
     () => Object.fromEntries(definicia.rychleStarty.map((r) => [r.id, zavisiOdPrac(definicia, r) ? null : nahladStartu(definicia, r, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })])),
     [definicia, ceny, data.prirazka, data.vypocet, miestnosti],
@@ -273,7 +273,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajRychlyStart(definicia, start) : nahradRychlyStart(definicia, start)), [definicia, start, novy])
   const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, zdrojeOverenia(data)).map(textChyby), [novaDef, definicia, data])
-  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti), [data.sablonaMiestnosti])
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti, definicia), [data.sablonaMiestnosti, definicia])
   const zavisi = zavisiOdPrac(novaDef, start)
   const nahlad = useMemo(
     () => (chyby.length || zavisi ? null : nahladStartu(novaDef, start, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet })),

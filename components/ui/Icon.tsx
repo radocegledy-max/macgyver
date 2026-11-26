@@ -120,6 +120,15 @@ const IKONY_KONFIGURATORA = {
       <path d="M6 7h12M6 17h12" />
     </>,
   ),
+  /** rozvody vody – dve rúry s kolenom a ventilom (ukážka 03 `IK.rozvody`); `rura` ostáva pre 01 a 02 */
+  rozvody: ik(
+    <>
+      <path d="M3 5h9a6 6 0 0 1 6 6v10" />
+      <path d="M3 10h9a1 1 0 0 1 1 1v10" />
+      <path d="M6.5 3.5v8" />
+      <path d="M11.5 15.5h8" />
+    </>,
+  ),
   tehly: ik(
     <>
       <path d="M3 5h18v14H3z" />

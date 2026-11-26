@@ -15,7 +15,7 @@ import { plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
 import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
-import { bezPoli, maVeci, odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, maVeci, odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, ratanieZPloch, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
@@ -259,7 +259,7 @@ function KrokDefinicie({
             <Icon name="plus" size={18} />
             Nová dlaždica<span className="sr-only"> v kroku {krok.nazov}</span>
           </Button>
-          {krok.vlastnaPraca && <KartaVlastnejPrace nazov={def.texty.vlastnaPraca} />}
+          {krok.vlastnaPraca && <KartaVlastnejPrace nazov={def.texty.vlastnaPraca} mnozstvo={!ratanieZPloch(def)} />}
         </div>
 
         {krok.detaily && (
