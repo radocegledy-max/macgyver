@@ -315,6 +315,15 @@ const CASTI_DEFINICIE: Record<string, string> = {
   rychlyStart: 'Rýchly štart',
   texty: 'Texty v názvoch riadkov',
   poradie: 'Poradie krokov a rýchlych štartov',
+  // box „Ceny a riadky v zákazke“ (prepis podľa položky, zlučovanie riadkov, predaj podľa cenníka)
+  volby: 'Ceny a riadky v zákazke',
+}
+
+/** Voľby definície v boxe „Ceny a riadky v zákazke“ – ľudský názov zapnutej voľby (ako v Správe). */
+const VOLBY_DEFINICIE: Record<string, string> = {
+  prepisPodlaPolozky: 'prepísaná cena pre položku v celom konfigurátore',
+  zlucitRiadky: 'rovnaké položky v jednom riadku',
+  predajZCennika: 'predaj podľa cenníka',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
@@ -465,6 +474,10 @@ function textCastiDefinicie(pole: string, x: unknown): string {
   if (pole.startsWith('rychlyStart:')) return skrat([o.nazov, pocet('vyskyty', 'výskyt', 'výskyty', 'výskytov')].filter(Boolean).join(' · '))
   if (pole === 'poradie') return [pocet('kroky', 'krok', 'kroky', 'krokov'), pocet('rychleStarty', 'rýchly štart', 'rýchle štarty', 'rýchlych štartov')].filter(Boolean).join(', ')
   if (pole === 'texty') return skrat([o.vsetkyMiestnosti, o.vlastneMnozstvo, o.bezMiestnosti].filter((t) => typeof t === 'string').join(' · '))
+  if (pole === 'volby') {
+    const zapnute = Object.keys(VOLBY_DEFINICIE).filter((k) => o[k] === true)
+    return zapnute.length ? zapnute.map((k) => VOLBY_DEFINICIE[k]).join(' · ') : 'nič zapnuté'
+  }
   return 'zmenené'
 }
 
@@ -496,6 +509,7 @@ const POLIA_DEFINICIE: Record<string, string> = {
   vsetkyMiestnosti: 'všetky miestnosti',
   vlastneMnozstvo: 'vlastné množstvo',
   bezMiestnosti: 'bez miestnosti',
+  ...VOLBY_DEFINICIE,
 }
 
 /** Zmenené polia časti definície (obe hodnoty objekty), ľudsky; inak prázdne. */
