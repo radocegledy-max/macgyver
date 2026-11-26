@@ -76,8 +76,17 @@ export type PolozkaCennika = {
   prirazka: Cislo
   /** efektívny nákup / MJ (pri `list` = cenník × (1 − rabat)) */
   nakupMj: Cislo | null
-  /** predaj / MJ pri predvolenej prirážke modulu (počíta engine) */
+  /**
+   * predaj / MJ pri predvolenej prirážke modulu (počíta engine); v konfigurátore s predajom z cenníka pri vlastnej
+   * prirážke položky nákup × (1 + vlastná)
+   */
   predajMj: Cislo | null
+  /**
+   * iba konfigurátor, ktorého aktívna definícia predáva podľa cenníka (04 Elektroinštalácia – docs/KONFIGURATOR-
+   * ELEKTROINSTALACIA.md §10.1 bod 11): vlastná prirážka položky (podiel, 0,38 = 38 %), null = prirážka konfigurátora.
+   * Pole chýba = konfigurátor vlastnú prirážku neberie (pole „Prirážka“ ani údaj sa v cenníku neukážu).
+   */
+  vlastnaPrirazka?: Cislo | null
   /** počet zákaziek (aj archivovaných a vzoru), ktorých niektorá verzia položku obsahuje */
   pouzitaVZakazkach: number
   /** počet zostáv konfigurátorov s touto položkou (položka zo zostavy sa nedá zmazať, iba archivovať) */

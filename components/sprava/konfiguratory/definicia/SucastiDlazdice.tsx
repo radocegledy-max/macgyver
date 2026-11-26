@@ -8,7 +8,7 @@ import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { mjL } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Odpocet, PravidloSucasti, Sucast, VelicinaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaPodlaVolby } from '@/lib/kalkulacia/konfigurator'
-import { nastavKrat, novePravidloKusov, pravidloRiadku, prepniHmotu, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
+import { nastavKrat, nastavZnackyRiadku, novePravidloKusov, pravidloRiadku, prepniHmotu, rataZnackyRiadkov, znackyRiadkovDefinicie, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
 import { nazovVeliciny, PRAVIDLA_RIADKU_MATERIALU, PRAVIDLA_SUCASTI, textCeny, textPodmienkyPrace, textPravidla, textSucastiVeci, VELICINY } from '@/lib/sprava/definicia/texty'
 import { bezPoli, jeVec, maVeci, miestoDlazdice, nahradDlazdicu, novaSpotreba, novaSucast, novyRiadokMaterialu, posunVZozname, sucastiSCipom, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
@@ -17,7 +17,7 @@ import { FormularSpotreby } from './FormularSpotreby'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { PodmienkaPraceEditor } from './PodmienkaPrace'
-import { Blok, PoleCisla, RIADOK_PANELA, RozbalovaciRiadok, TlacidlaRiadku, Zaskrtni } from './prvky'
+import { Blok, PoleCisla, PoleZnaciek, RIADOK_PANELA, RozbalovaciRiadok, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { SablonaNazvu } from './SablonaNazvu'
 import { PravidloKusovDlazdic } from './Veci'
 
@@ -59,6 +59,14 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
   const veci = maVeci(definicia) || jeVec(dl)
   const bezHlavneho = dl.bezHlavnehoRiadku === true
   const naKusy = dl.mnozstvo.druh === 'kusyVMiestnostiach' || dl.mnozstvo.druh === 'kusy'
+  // dlaždica áno / nie (Nový rozvádzač, prívod): číslo pravidla je celé množstvo riadku – „15 m“, „2 ks“
+  const vypinac = dl.mnozstvo.druh === 'vypinac'
+  // značky riadku (krabica, kabel) – iba keď ich niečo ráta (pravidlo „riadky, ktoré vzniknú“, súhrn kroku) alebo ich
+  // súčasť už má; 01 – 03 ich nevidia
+  const znackyRiadku = rataZnackyRiadkov(defTu)
+  const navrhyZnaciek = znackyRiadkovDefinicie(defTu)
+  /** Jednotka poľa „Počet na kus“: „m na kus“; pri kusoch „ks“ (ako doteraz). */
+  const jednotkaNaKus = (mj: string) => (mj === 'ks' ? mjL(mj) : `${mjL(mj)} na kus`)
   return (
     <div data-rz="sucasti-dlazdice">
       <Blok
@@ -140,11 +148,19 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                     </VyberPola>
                     {s.mnozstvo.druh === 'hlavne' && ((veci && naKusy) || s.mnozstvo.krat !== undefined) && (
                       <PoleCisla
-                        popis={naKusy ? 'Počet na kus' : 'Násobok hlavného množstva'}
+                        popis={naKusy ? 'Počet na kus' : vypinac && veci ? 'Množstvo' : 'Násobok hlavného množstva'}
                         hodnota={s.mnozstvo.krat ?? '1'}
                         onZmen={(x) => x !== null && s.mnozstvo.druh === 'hlavne' && zmenSucast(i, { ...s, mnozstvo: nastavKrat(s.mnozstvo, x) })}
-                        napoveda={naKusy ? 'Koľko tohto riadku ide na jeden kus – napríklad 2 rohové ventily pri umývadle.' : undefined}
-                        jednotka={mjL(s.mj ?? dl.mj)}
+                        napoveda={
+                          naKusy
+                            ? (s.mj ?? dl.mj) === 'ks'
+                              ? 'Koľko tohto riadku ide na jeden kus – napríklad 2 rohové ventily pri umývadle.'
+                              : 'Koľko tohto riadku ide na jeden kus – napríklad 4 m kábla na každú zásuvku. Smie mať desatinnú čiarku.'
+                            : vypinac && veci
+                              ? 'Koľko tohto riadku sa pridá, keď je dlaždica zapnutá – napríklad 15 m kábla prípojky.'
+                              : undefined
+                        }
+                        jednotka={naKusy ? jednotkaNaKus(s.mj ?? dl.mj) : mjL(s.mj ?? dl.mj)}
                         // úzke je iba pole – nápoveda pod ním ide na šírku formulára
                         className="[&>.relative]:max-w-48"
                         rz="pocet-na-kus"
@@ -205,6 +221,16 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                         )}
                       </div>
                     )}
+                    {(znackyRiadku || s.znacky !== undefined) && (
+                      <PoleZnaciek
+                        popis="Značky riadku"
+                        znacky={s.znacky ?? []}
+                        navrhy={navrhyZnaciek}
+                        onZmen={(z) => zmenSucast(i, nastavZnackyRiadku(s, z))}
+                        napoveda="Podľa značky sa riadky rátajú inde – napríklad krabice pre sadru alebo káble v súhrne pod krokom."
+                        rz="znacky-riadku"
+                      />
+                    )}
                     <div>
                       {veci ? (
                         <Zaskrtni
@@ -217,7 +243,22 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                       ) : (
                         <Zaskrtni popis="Predvolene zapnutá" checked={s.zapnuta} onZmen={(zapnuta) => zmenSucast(i, { ...s, zapnuta })} />
                       )}
-                      <Zaskrtni popis="Množstvo sa dá prepísať" napoveda="Rozpočtár ho zmení v zákazke, „prepočítať“ vráti pravidlo (soklové lišty)." checked={s.upravitelna} onZmen={(upravitelna) => zmenSucast(i, { ...s, upravitelna })} />
+                      {(s.mnozstvo.druh === 'hlavne' && s.mnozstvo.krat !== undefined) || (s.mnozstvo.druh === 'kusyDlazdic' && s.mnozstvo.delitel !== undefined) ? (
+                        // číslo pravidla (4 m na kus, 1 na každé 4) – v zákazke sa mení iba to číslo (jadro, fáza A §11 bod 4)
+                        <Zaskrtni
+                          popis="Číslo sa dá zmeniť v zákazke"
+                          napoveda={
+                            s.mnozstvo.druh === 'hlavne'
+                              ? `Rozpočtár zmení „${textPravidla(s.mnozstvo, dl, s.mj)}“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.`
+                              : 'Rozpočtár zmení „jeden na každých …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.'
+                          }
+                          checked={s.upravitelna}
+                          onZmen={(upravitelna) => zmenSucast(i, { ...s, upravitelna })}
+                          rz="cislo-v-zakazke"
+                        />
+                      ) : (
+                        <Zaskrtni popis="Množstvo sa dá prepísať" napoveda="Rozpočtár ho zmení v zákazke, „prepočítať“ vráti pravidlo (soklové lišty)." checked={s.upravitelna} onZmen={(upravitelna) => zmenSucast(i, { ...s, upravitelna })} />
+                      )}
                     </div>
                     {veci && !s.zapnuta && (
                       <Pole

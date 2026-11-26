@@ -17,6 +17,7 @@ import {
   predvolenaHodnota,
   VYCHODZI_VYPOCET_MIESTNOSTI,
   vypocetSpotreby,
+  zvycajnyPocet,
 } from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
@@ -24,6 +25,7 @@ import type {
   HodnotaParametra,
   Id,
   KonfigModulu,
+  Krok,
   ParameterCeny,
   PravidloSpotreby,
   RychlyStart,
@@ -59,7 +61,7 @@ export type CenaNahladu = {
  * Cena dlaždice na karte (ako v zákazke): predaj / MJ hlavného riadku pri predvolených voľbách; ak má cenový parameter
  * viac volieb s rôznou cenou, „od“ najnižšej. Výskyt má vlastné množstvo 1 – na miestnostiach nezáleží.
  */
-export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; texty: TextyDefinicie }): CenaNahladu {
+export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; texty: TextyDefinicie; predajZCennika?: boolean }): CenaNahladu {
   // materiál k práci nemá hlavný riadok – cenu majú riadky materiálu, ktoré závisia od práce v zákazke
   if (dl.mnozstvo.druh === 'zPrace') return { text: `Materiál k práci · ${plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')}`, priklad: false, bezCeny: false }
   const def: DefiniciaKonfiguratora = {
@@ -68,6 +70,8 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
     texty: k.texty,
     kroky: [{ id: 'k', nazov: 'Náhľad', otazka: 'Náhľad', sekcia: 'Náhľad', dlazdice: [dl], detaily: null, odporucania: [], vlastnaPraca: false }],
     rychleStarty: [],
+    // predaj z cenníka (04): položka s vlastnou prirážkou má na karte svoj predaj ako v zákazke
+    ...(k.predajZCennika ? { predajZCennika: true } : {}),
   }
   // dlaždica bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka; vec ukáže to isté ako vypnutá vec
   // v zákazke („od 141,57 € za kus“ – `cenaZaKus` cez kombinácie volieb) a počet riadkov, Rozvody „Áno / nie · 2 riadky“;
@@ -164,9 +168,60 @@ export function nahladVyskytuStartu(def: DefiniciaKonfiguratora, vs: VyskytStart
   if (!v) return { kusy: null, kde: null }
   const x = kusyVyskytu(v, k.miestnosti)
   if (d(x.spolu).isZero()) return { kusy: null, kde: null }
+  // miestnosť šablóny bez názvu (import zo vzoru – „1.01“) sa v náhľade volá kódom
   const nazvy = new Map(k.miestnosti.map((m) => [m.kod, m.nazov]))
-  const kde = kdeVyskytu({ nazvy: x.podla.map(([kod]) => nazvy.get(kod) ?? kod), pocty: x.podla.map(([, n]) => Number(n)), inde: Number(x.inde), pocetVsetkych: k.miestnosti.length, vlastne: false }, def.texty)
+  const kde = kdeVyskytu({ nazvy: x.podla.map(([kod]) => nazvy.get(kod) || kod), pocty: x.podla.map(([, n]) => Number(n)), inde: Number(x.inde), pocetVsetkych: k.miestnosti.length, vlastne: false }, def.texty)
   return { kusy: x.spolu, kde }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zvyčajné počty kroku s mriežkou (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 2)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Predložka „s“ / „so“ pred číslovkou (so 7, so 4, s 9 – podľa prvej hlásky slova). */
+function sSo(n: number): string {
+  const SO = new Set([4, 6, 7, 14, 16, 17])
+  if (n < 20) return SO.has(n) ? 'so' : 's'
+  if (n < 100) return [4, 6, 7].includes(Math.floor(n / 10)) ? 'so' : 's'
+  return n < 200 ? 'so' : 's'
+}
+
+export type NahladZvycajnych = {
+  /** veci so zvyčajnými počtami a ich súčet nad miestnosťami náhľadu */
+  veci: { id: Id; nazov: string; kusy: number }[]
+  pocetMiestnosti: number
+  /** „V novej zákazke so 7 miestnosťami: 25 zásuviek, 12 vypínačov, 16 svetiel a 3 internetové zásuvky.“ */
+  text: string
+}
+
+/** „25 zásuviek“ podľa tvarov veci (`Dlazdica.tvary`), bez tvarov „Zásuvky 25“. */
+function pocetVeci(dl: Pick<Dlazdica, 'nazov' | 'tvary'>, n: number): string {
+  return dl.tvary ? plural(n, ...dl.tvary) : `${dl.nazov} ${n}`
+}
+
+/**
+ * Náhľad zvyčajných počtov kroku nad miestnosťami šablóny (`miestnostiNahladu` – „v novej zákazke“, inak všetky):
+ * súčet zvyčajných počtov každej veci kroku (jadro `zvycajnyPocet` – prvý typ, ktorý miestnosť má, inak „Iná
+ * miestnosť“) a veta pre Admina. Veci bez zvyčajných počtov sa nerátajú.
+ */
+export function nahladZvycajnych(krok: Pick<Krok, 'dlazdice'>, sablona: readonly SablonaMiestnosti[], def?: DefiniciaKonfiguratora): NahladZvycajnych {
+  const miestnosti = miestnostiNahladu(sablona, def)
+  const vNovej = sablona.some((s) => s.vNovejZakazke)
+  const veci = krok.dlazdice.flatMap((dl) => {
+    const z = dl.mnozstvo.druh === 'kusyVMiestnostiach' ? dl.zvycajne : undefined
+    return z ? [{ dl, kusy: miestnosti.reduce((s, m) => s + zvycajnyPocet(z, m), 0) }] : []
+  })
+  const n = miestnosti.length
+  const uvod = vNovej ? `V novej zákazke ${sSo(n)} ${plural(n, 'miestnosťou', 'miestnosťami', 'miestnosťami')}` : `Na ${plural(n, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny`
+  const casti = veci.map((x) => pocetVeci(x.dl, x.kusy))
+  const zoznam = casti.length <= 1 ? (casti[0] ?? '') : `${casti.slice(0, -1).join(', ')} a ${casti[casti.length - 1]}`
+  const text =
+    n === 0
+      ? 'Šablóna miestností je prázdna – náhľad sa ukáže, keď v Správe › Jednotky a miestnosti pribudnú miestnosti.'
+      : casti.length === 0
+        ? `${uvod}: zatiaľ nič – vyplňte počty v tabuľke.`
+        : `${uvod}: ${zoznam}.`
+  return { veci: veci.map((x) => ({ id: x.dl.id, nazov: x.dl.nazov, kusy: x.kusy })), pocetMiestnosti: n, text }
 }
 
 /**

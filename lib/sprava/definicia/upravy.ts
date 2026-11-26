@@ -618,6 +618,33 @@ export function ulozSpotrebuDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaSpo
   return { definicia: nahradDlazdicu(def, nahradParameter(dl, novy)) }
 }
 
+/** Vstup „Uložiť do Správy“ čísla pravidla zo zákazky: „4 m na kus“ (`krat`) alebo „1 na každé 5“ (`delitel`). */
+export type ZmenaPravidla = { dlazdica: Id; sucast: Id; krat: Cislo | null; delitel: Cislo | null }
+
+/**
+ * Zapíše číslo pravidla zo zákazky do súčasti definície (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9): `krat` do
+ * pravidla „podľa počtu kusov“ (1 = pole preč, ako formulár) alebo pevného množstva, `delitel` do pravidla kusov so
+ * značkou. Vráti novú definíciu alebo ľudskú vetu, prečo to nejde (riadok už nie je, ráta sa inak, nič sa nezmenilo).
+ */
+export function ulozPravidloDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaPravidla): { definicia: DefiniciaKonfiguratora } | { chyba: string } {
+  const dl = miestoDlazdice(def, z.dlazdica)?.dlazdica
+  const s = dl?.sucasti.find((x) => x.id === z.sucast)
+  if (!dl || !s) return { chyba: 'Tento riadok už v Správe nie je – upravte ho v Správe › Konfigurátory.' }
+  if (z.krat === null && z.delitel === null) return { chyba: 'Číslo sa nezmenilo – nie je čo uložiť.' }
+  const inak = { chyba: `Riadok „${s.nazov}“ sa v Správe ráta inak – číslo upravte v Správe › Konfigurátory.` }
+  let mnozstvo = s.mnozstvo
+  if (z.krat !== null) {
+    if (mnozstvo.druh === 'hlavne') mnozstvo = d(z.krat).eq(1) ? { druh: 'hlavne' } : { druh: 'hlavne', krat: z.krat }
+    else if (mnozstvo.druh === 'pevne') mnozstvo = { druh: 'pevne', mnozstvo: z.krat }
+    else return inak
+  }
+  if (z.delitel !== null) {
+    if (mnozstvo.druh !== 'kusyDlazdic') return inak
+    mnozstvo = { ...mnozstvo, delitel: z.delitel }
+  }
+  return { definicia: nahradDlazdicu(def, { ...dl, sucasti: dl.sucasti.map((x) => (x.id === s.id ? { ...x, mnozstvo } : x)) }) }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Veci – kusy po miestnostiach, dlaždica bez hlavného riadku, značky (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6)
 // ---------------------------------------------------------------------------------------------------------------

@@ -26,9 +26,12 @@ import {
 import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import type { ObrazokCennika } from '@/lib/cennik/obrazok'
-import { dodavatel, katalogCena, katalogPolozka, modul, nastavenia, obrazokCennika, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
+import { dodavatel, katalogCena, katalogPolozka, konfiguratorDefinicia, modul, nastavenia, nastavenieModulu, obrazokCennika, polozka, pouzivatel, sablonaSekcie, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { ZdrojZmeny } from '@/lib/db/typy'
 import type { Cislo } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { eur, fcislo, NB, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { predajPriVlastnejPrirazke, prirazkaZPredaja } from '@/lib/kalkulacia/konfigurator/ceny'
 import { MODULY } from '@/lib/moduly'
 import type {
   CenaPolozkyCennika,
@@ -70,9 +73,24 @@ const POLIA = [
   'predvolenaVazba',
   'poznamka',
   'dodavatelId',
+  'vlastnaPrirazka',
 ] as const satisfies readonly (keyof ZmenyPolozkyCennika & keyof RiadokKatalogu)[]
 
-const CISELNE = new Set<string>(['predvoleneMnozstvo'])
+const CISELNE = new Set<string>(['predvoleneMnozstvo', 'vlastnaPrirazka'])
+
+/**
+ * Konfigurátory, ktorých aktívna definícia predáva podľa cenníka (`predajZCennika` – 04 Elektroinštalácia): iba ich
+ * položky berú vlastnú prirážku (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §10.1 bod 11) – inde by údaj „vlastná prirážka“
+ * klamal (starý konfigurátor ju neberie).
+ */
+export async function modulySPredajomZCennikaDb(tx: DbAleboTransakcia): Promise<Set<string>> {
+  const riadky = await tx
+    .select({ kod: nastavenieModulu.modulKod })
+    .from(nastavenieModulu)
+    .innerJoin(konfiguratorDefinicia, eq(konfiguratorDefinicia.id, nastavenieModulu.definiciaId))
+    .where(sql`(${konfiguratorDefinicia.dokument} ->> 'predajZCennika') = 'true'`)
+  return new Set(riadky.map((r) => r.kod))
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Načítanie
@@ -172,12 +190,18 @@ async function zostav(
   const pouzitie = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZakazkachDb(tx, ids)
   const vZostavach = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZostavachDb(tx, ids)
   const { globalna, moduly } = await prirazkyModulov(tx)
+  const sPredajomZCennika = riadky.some((r) => r.k.modulKod !== null) ? await modulySPredajomZCennikaDb(tx) : new Set<string>()
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.k.zmenilId))
   const polozky = riadky.map(({ k, dodavatelNazov, obrazok }): PolozkaCennika => {
     const historia = ceny.get(k.id) ?? []
     const cena = aktualnaCena(historia, datum)
     const prirazka = (k.modulKod ? moduly.get(k.modulKod) : undefined) ?? globalna
     const predaj = predajCennika(cena, prirazka)
+    // konfigurátor s predajom z cenníka: položka s vlastnou prirážkou má predaj nákup × (1 + vlastná) – nie pri
+    // cenníkovej cene ani bez nákupu (ako snímka cien konfigurátora, `predajPriVlastnejPrirazke`)
+    const sVlastnou = k.modulKod !== null && sPredajomZCennika.has(k.modulKod)
+    const vlastna = sVlastnou ? kanon(k.vlastnaPrirazka) : null
+    const predajVlastny = vlastna !== null && cena ? predajPriVlastnejPrirazke(cena, vlastna) : null
     return {
       id: k.id,
       kod: k.kod,
@@ -198,8 +222,9 @@ async function zostav(
       buducaCena: buducaCena(historia, datum),
       rezim: predaj.rezim,
       prirazka,
+      ...(sVlastnou ? { vlastnaPrirazka: vlastna } : {}),
       nakupMj: predaj.nakupMj,
-      predajMj: predaj.predajMj,
+      predajMj: predajVlastny ?? predaj.predajMj,
       pouzitaVZakazkach: pouzitie.get(k.id) ?? 0,
       pouzitaVZostavach: vZostavach.get(k.id) ?? 0,
       verziaRiadku: k.verziaRiadku,
@@ -471,6 +496,70 @@ export async function vlozCenuDb(
   return vlozena!.id
 }
 
+/** Cena / MJ s 2 – 4 desatinnými miestami („0,8777 €“ – ako cenník). */
+const eurMj = (x: Cislo) => `${fcislo(x, 2, 4)}${NB}€`
+
+/** Výsledok uloženia predaja zo zákazky pri položke s vlastnou prirážkou. */
+export type PredajSVlastnouPrirazkou = {
+  /** nový záznam ceny (iba keď sa zmenil nákup) */
+  cenaId: string | null
+  nakupMj: Cislo
+  /** nová vlastná prirážka položky (podiel) */
+  prirazka: Cislo
+  sprava: string
+}
+
+/**
+ * Predaj zo zákazky („Uložiť do Správy“ / „Uložiť do cenníka“) pri položke s vlastnou prirážkou v konfigurátore
+ * s predajom z cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §10.1 bod 11, rozhodnutie koordinátora (d)): nákup
+ * ostane (zo zákazky iný nákup = nový záznam ceny), vlastná prirážka položky sa zmení tak, aby predaj bol zadaná cena –
+ * round10(predaj ÷ nákup − 1). Položka bez vlastnej prirážky, s cenníkovou cenou alebo bez nákupu → null (cena sa
+ * uloží ako doteraz). Záporná alebo nezmyselná prirážka = `ChybaDat` s vetou.
+ */
+export async function predajSVlastnouPrirazkouDb(
+  tx: DbAleboTransakcia,
+  katalogPolozkaId: string,
+  c: { nakupMj: Cislo | null; predajMj: Cislo },
+  moznosti: { platnostOd: string; zdrojPopis: string; zdrojZakazkaId: string | null },
+  k: KontextZapisu,
+): Promise<PredajSVlastnouPrirazkou | null> {
+  const [p] = await tx.select({ modulKod: katalogPolozka.modulKod, vlastna: katalogPolozka.vlastnaPrirazka }).from(katalogPolozka).where(eq(katalogPolozka.id, katalogPolozkaId)).for('update')
+  if (!p || p.vlastna === null || p.modulKod === null || !(await modulySPredajomZCennikaDb(tx)).has(p.modulKod)) return null
+  const [aktualna] = await tx
+    .select({ nakupMj: katalogCena.nakupMj, cennikovaCena: katalogCena.cennikovaCena })
+    .from(katalogCena)
+    .where(and(eq(katalogCena.katalogPolozkaId, katalogPolozkaId), sql`${katalogCena.platnostOd} <= ${moznosti.platnostOd}`))
+    .orderBy(sql`${katalogCena.platnostOd} desc, ${katalogCena.vytvorene} desc, ${katalogCena.id} desc`)
+    .limit(1)
+  const nakupCennika = kanon(aktualna?.nakupMj ?? null)
+  if (!aktualna || aktualna.cennikovaCena !== null || nakupCennika === null || !d(nakupCennika).gt(0)) return null
+  const nakup = c.nakupMj !== null && d(c.nakupMj).gt(0) ? c.nakupMj : nakupCennika
+  const vlastna = kanon(p.vlastna) as Cislo
+  // predaj, ktorý vlastná prirážka už dáva (na 4 desatinné miesta ako cenník), prirážku nemení (38 % ostane 38 %)
+  const terajsi = predajPriVlastnejPrirazke({ nakupMj: nakup, cennikovaCena: null }, vlastna)
+  const prirazka = terajsi !== null && d(terajsi).eq(d(c.predajMj)) ? vlastna : prirazkaZPredaja(c.predajMj, nakup)
+  if (d(prirazka).isNeg()) {
+    throw new ChybaDat('neplatne', `Predaj ${eur(c.predajMj)} je nižší ako nákup ${eurMj(nakup)} – položka s vlastnou prirážkou by predávala so stratou. Cenu zmeňte v Správe › Cenník.`)
+  }
+  if (d(prirazka).gt(10)) throw new ChybaDat('neplatne', `Predaj ${eur(c.predajMj)} je viac ako 11-násobok nákupu ${eurMj(nakup)} – skontrolujte cenu, alebo ju zmeňte v Správe › Cenník.`)
+  const novyNakup = !d(nakup).eq(d(nakupCennika))
+  const cenaId = novyNakup
+    ? await vlozCenuDb(tx, katalogPolozkaId, { nakupMj: nakup, cennikovaCena: null, rabat: null, predajMj: c.predajMj, platnostOd: moznosti.platnostOd, zdrojPopis: moznosti.zdrojPopis, dodavatelId: null }, k, 'zakazka', moznosti.zdrojZakazkaId)
+    : null
+  const rovnaka = d(prirazka).eq(d(vlastna))
+  if (!rovnaka) await upravPolozkuCennikaDb(tx, katalogPolozkaId, { vlastnaPrirazka: prirazka }, k)
+  const text = `vlastná prirážka položky ${rovnaka ? 'ostáva' : 'je teraz'} ${prirazkaVPoli(prirazka)} %`
+  return {
+    cenaId,
+    nakupMj: nakup,
+    prirazka,
+    sprava:
+      rovnaka && !novyNakup
+        ? `Správa už má túto cenu – nákup ${eurMj(nakup)}, ${text}.`
+        : `Uložené do Správy – nákup ${novyNakup ? 'je teraz' : 'ostáva'} ${eurMj(nakup)}, ${text}; ďalšie zákazky dostanú predaj ${eurMj(c.predajMj)}.`,
+  }
+}
+
 /** Nová cena z formulára (platnosť prázdna = dnes, zdroj „rucne“). */
 export async function novaCenaDb(tx: DbAleboTransakcia, id: string, cena: NovaCena, k: KontextZapisu): Promise<string> {
   const [r] = await tx.select({ id: katalogPolozka.id, dodavatelId: katalogPolozka.dodavatelId }).from(katalogPolozka).where(eq(katalogPolozka.id, id)).for('update')
@@ -488,6 +577,7 @@ export async function novaCenaDb(tx: DbAleboTransakcia, id: string, cena: NovaCe
 /** Hodnota poľa do DB (čísla s presnosťou stĺpca). */
 function hodnotaPola(pole: (typeof POLIA)[number], x: unknown): unknown {
   if (pole === 'predvoleneMnozstvo' && typeof x === 'string') return doStlpca(x, 'mnozstvo', 'Predvolené množstvo')
+  if (pole === 'vlastnaPrirazka' && typeof x === 'string') return doStlpca(x, 'podiel', 'Vlastná prirážka')
   return x
 }
 
@@ -541,13 +631,20 @@ export async function upravPolozkuCennikaDb(
   for (const pole of POLIA) {
     const hodnota = zmeny[pole]
     if (hodnota === undefined) continue
-    const stara = pole === 'predvoleneMnozstvo' ? kanon(r.predvoleneMnozstvo) : r[pole]
+    const stara = pole === 'predvoleneMnozstvo' ? kanon(r.predvoleneMnozstvo) : pole === 'vlastnaPrirazka' ? kanon(r.vlastnaPrirazka) : r[pole]
     if (rovnakeHodnoty(stara, hodnota, CISELNE.has(pole))) continue
     nove[pole] = hodnotaPola(pole, hodnota)
     audit.push(zaznamSpravy(k, 'katalog_polozka', id, pole, stara, hodnota))
   }
   if (audit.length === 0) return r.verziaRiadku
   if (nove.dodavatelId !== undefined) await overDodavatela(tx, nove.dodavatelId as string | null)
+  // vlastnú prirážku berie iba konfigurátor s predajom z cenníka (zrušiť ju – null – sa dá vždy)
+  if (nove.vlastnaPrirazka !== undefined && nove.vlastnaPrirazka !== null) {
+    const kod = (nove.modulKod as string | null | undefined) ?? r.modulKod
+    if (kod === null || !(await modulySPredajomZCennikaDb(tx)).has(kod)) {
+      throw new ChybaDat('neplatne', 'Vlastnú prirážku berie iba konfigurátor, ktorý predáva podľa cenníka – tento ju nepoužije.', { pole: 'vlastnaPrirazka' })
+    }
+  }
   if (nove.kod !== undefined) await overKod(tx, nove.kod as string | null, id)
   const [u] = await tx
     .update(katalogPolozka)

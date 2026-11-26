@@ -13,7 +13,7 @@ import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { PodmienkaPraceEditor } from './PodmienkaPrace'
 import { Blok, ikonyNaVyber, PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
-import { KamIdePrvyKus, ZnackyDlazdice } from './Veci'
+import { KamIdePrvyKus, TvaryVeci, ZnackyDlazdice } from './Veci'
 
 /** Známe značky miestností: zo šablóny a z definície (výbery miestností, návrhy). */
 export function zname(def: DefiniciaKonfiguratora, sablona: readonly { znacky: readonly string[] }[]): string[] {
@@ -205,6 +205,8 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
   const veci = !skupina && (maVeci(def) || jeVec(dl))
   const bezHlavneho = dl.bezHlavnehoRiadku === true
   const kusyVMiestnostiach = m.druh === 'kusyVMiestnostiach'
+  // vec v kroku s mriežkou (stĺpec): „Ako sa to volá“ a odkaz na zvyčajné počty kroku – 03 ich nevidí
+  const vMriezke = kusyVMiestnostiach && krok?.zobrazenie === 'mriezka'
 
   return (
     <div data-rz="zaklad-dlazdice">
@@ -244,6 +246,14 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
             <Pole popis="Hlavný riadok medzi súčasťami" value={dl.nazovHlavnej} maxLength={120} onChange={(e) => zmen({ ...dl, nazovHlavnej: e.currentTarget.value })} napoveda="Napríklad „Pokládka“ – riadok nad prepínačmi súčastí v zákazke." />
           )}
           {veci && <ZnackyDlazdice dl={dl} def={def} onZmen={(znacky) => zmen(znacky.length > 0 ? { ...dl, znacky } : bezPoli(dl, 'znacky'))} />}
+          {(vMriezke || dl.tvary !== undefined) && <TvaryVeci dl={dl} onZmen={zmen} />}
+          {vMriezke && (
+            <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="zvycajne-veci">
+              {dl.zvycajne
+                ? `Zvyčajné počty (koľko ${dl.tvary?.[2] ?? 'kusov'} býva v kuchyni, kúpeľni …) sa nastavujú v kroku ${krok?.nazov ?? ''} – „Upraviť krok“ › Zvyčajné počty.`
+                : `Vec sa zvyčajnými počtami nevypĺňa – zapnete ich v kroku ${krok?.nazov ?? ''} („Upraviť krok“ › Zvyčajné počty).`}
+            </p>
+          )}
         </div>
       </Blok>
 

@@ -39,6 +39,9 @@ const CASTI: Record<string, { cast: CastDlazdice; text: string }> = {
   navrhMnozstva: { cast: 'zaklad', text: 'návrh množstva' },
   opakovanie: { cast: 'zaklad', text: 'viac výskytov' },
   id: { cast: 'zaklad', text: 'názov' },
+  // elektroinštalácia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.5) – zvyčajné počty sa upravujú v kroku s mriežkou
+  zvycajne: { cast: 'zaklad', text: 'zvyčajné počty' },
+  tvary: { cast: 'zaklad', text: 'ako sa to volá' },
 }
 
 /** Vety overenia pri veciach, ktoré editor povie konkrétnejšie (kde to Admin opraví). */
@@ -48,6 +51,10 @@ const VETY_VECI: readonly [RegExp, string][] = [
   [/^Kusy po miestnostiach nemajú skupinu miestností\.$/, 'Kusy po miestnostiach nemajú skupinu miestností – vymažte ju v Základe.'],
   [/^Dlaždica bez hlavného riadku potrebuje aspoň jednu súčasť\.$/, 'Dlaždica bez hlavného riadku potrebuje aspoň jeden riadok v „Z čoho sa skladá“ – pridajte ho, alebo hlavný riadok zapnite.'],
   [/^Odporúčanie musí pridávať tú istú dlaždicu, ktorú odporúča\.$/, '„Čo pridá“ musí pridávať tú istú dlaždicu, ktorú odporúčanie ponúka.'],
+  // elektroinštalácia (§2.5)
+  [/^Typ miestnosti „([^“]+)“ je v definícii dvakrát\.$/, 'Typ miestnosti „$1“ je v zvyčajných počtoch dvakrát – jeden riadok odoberte.'],
+  [/^Značku riadku „([^“]+)“ nemá žiadna súčasť – nie je čo rátať\.$/, 'Značku riadku „$1“ nemá žiadna súčasť – pridajte ju pri súčasti v „Značky riadku“ (napríklad krabici), inak nie je čo rátať.'],
+  [/^Značky riadku patria iba do materiálu k práci\.$/, 'Značku riadku tu nič neráta – ráta ju pravidlo „Rátať riadky, ktoré vzniknú“ alebo súhrn riadkov pod krokom. Pridajte ho, alebo značku odoberte.'],
 ]
 
 /**
@@ -152,8 +159,13 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
         miesto.push(`odporúčanie ${Number(casti[3]) + 1}`)
         if (casti[4] === 'zKonfiguratora') miesto.push('iba keď v inom konfigurátore')
         else if (casti[4] === 'vyskyt') miesto.push('čo pridá')
+        else if (casti[4] === 'aj') miesto.push('pridá aj')
       } else if (casti[2] === 'detaily') {
         miesto.push('detaily kroku')
+      } else if (casti[2] === 'zobrazenie') {
+        miesto.push('ako sa ukážu veci')
+      } else if (casti[2] === 'suhrnRiadkov') {
+        miesto.push('súhrn riadkov pod krokom')
       }
     } else {
       miesto.push('kroky')
@@ -164,6 +176,8 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
     miesto.push(r ? `rýchly štart ${r.nazov}` : 'rýchle štarty')
   } else if (casti[0] === 'texty') {
     miesto.push('texty v názvoch')
+  } else if (casti[0] === 'zlucitRiadky') {
+    miesto.push('rovnaké položky v jednom riadku')
   }
   out.miesto = miesto.join(' › ')
   const veta = VETY_VECI.find(([re]) => re.test(c.sprava))
@@ -190,6 +204,17 @@ export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaK
     out.push(e)
   }
   return out
+}
+
+/**
+ * Upozornenia overenia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.5 bod 1 – mriežka bez veci, vec v mriežke bez
+ * „+ Pridať ďalšie …“) ľudsky – uloženiu nebránia, editor ich ukáže pri ukladaní. Pri chybách overenia prázdne (najprv
+ * chyby).
+ */
+export function upozorneniaDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null, zdroje?: readonly ZdrojDefinicieSpravy[]): ChybaEditora[] {
+  const v = overDefiniciu(def, zdroje ? { zdroje: definicieZdrojov(zdroje) } : {})
+  if (!v.ok || !v.upozornenia) return []
+  return v.upozornenia.map((c) => chybaEditora(c, def, povodna, zdroje?.map((z) => z.definicia)))
 }
 
 /** Jedna veta pre riadok stavu: „Podlahy › Dlažba › parametre: Parameter „Formát“ nemá žiadnu voľbu.“ */
