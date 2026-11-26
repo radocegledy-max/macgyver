@@ -104,7 +104,9 @@ export function UlozitDoSpravy({ vstup, onUlozene, className }: UlozitDoSpravyPr
             ? 'Táto zákazka sa nemení – ráta ďalej tak, ako ste nastavili.'
             : vstup.druh === 'dlazdica' && vstup.zdroj === 'kusyVeci'
               ? 'Táto zákazka sa nemení – položka v nej ostane ako vlastná.'
-              : 'Táto zákazka sa nemení – voľba v nej ostane ako vlastná.'}
+              : vstup.druh === 'cena'
+                ? 'Táto zákazka sa nemení – cena v nej ostane ako upravená.'
+                : 'Táto zákazka sa nemení – voľba v nej ostane ako vlastná.'}
         </p>
         <RiadokStavu hlasenie={hlasenie} />
       </Dialog>
