@@ -31,6 +31,7 @@ import type {
   VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Cislo } from '@/lib/kalkulacia'
+import { cenaPodlaVolby } from '@/lib/kalkulacia/konfigurator/ceny'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, norm } from '@/lib/kalkulacia/format'
 
@@ -565,9 +566,15 @@ export function nastavSpotrebuVolby(p: ParameterCeny, volba: Id, zmena: { spotre
   }
 }
 
-/** Riadky skupiny, ktorých spotreba aj cena sa riadia variantom `parameter` (cena podľa toho parametra). */
+/**
+ * Riadky, ktorých cena sa riadi voľbou `parameter` (cena podľa toho parametra): v skupine materiálu riadky so spotrebou
+ * podľa toho istého variantu, vo veci bez hlavného riadku súčasti s cenou podľa voľby (`cenaPodlaVolby` – teleso
+ * radiátora podľa typu). Ich mapa voľba → položka cenníka nesie cenu voľby („Uložiť do Správy“ zo zákazky).
+ */
 export function riadkyVariantu(dl: Dlazdica, parameter: Id): Sucast[] {
-  return dl.sucasti.filter((s) => s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === parameter && s.cena.druh === 'podlaParametra' && s.cena.parameter === parameter)
+  return dl.sucasti.filter(
+    (s) => s.cena.druh === 'podlaParametra' && s.cena.parameter === parameter && ((s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === parameter) || cenaPodlaVolby(dl, s)),
+  )
 }
 
 /** Položka cenníka voľby variantu v cene všetkých riadkov, ktoré sa riadia variantom (cena podľa parametra). */
@@ -609,4 +616,99 @@ export function ulozSpotrebuDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaSpo
   if (z.balenie !== null && (volba.balenie ?? pravidlo.balenie) === null) return { chyba: bezBalenia }
   const novy = nastavSpotrebuVolby(p, volba.id, { ...(z.spotreba !== null ? { spotreba: z.spotreba } : {}), ...(z.balenie !== null ? { balenie: z.balenie } : {}) })
   return { definicia: nahradDlazdicu(def, nahradParameter(dl, novy)) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Veci – kusy po miestnostiach, dlaždica bez hlavného riadku, značky (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §6)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Definícia má tvar „vecí“ (03 Zdravotechnika, neskôr Elektroinštalácia): dlaždica s kusmi po miestnostiach, bez
+ * hlavného riadku alebo so značkami, súčasť iba pri voľbe, s čipom alebo s počtom kusov dlaždíc so značkou, alebo prepis
+ * ceny podľa položky. Editor podľa toho ukáže nové polia aj tam, kde ešte nie sú vyplnené – definície bez vecí (01, 02)
+ * ich nevidia (rozhoduje tvar, nie kód konfigurátora).
+ */
+export function maVeci(def: DefiniciaKonfiguratora): boolean {
+  if (def.prepisPodlaPolozky === true) return true
+  return vsetkyDlazdice(def).some(({ dlazdica: dl }) => jeVec(dl) || dl.sucasti.some((s) => s.podmienka != null || s.cip !== undefined || s.mnozstvo.druh === 'kusyDlazdic' || (s.mnozstvo.druh === 'hlavne' && s.mnozstvo.krat !== undefined)))
+}
+
+/** Dlaždica je vec alebo má jej tvar: kusy po miestnostiach, bez hlavného riadku alebo so značkami. */
+export function jeVec(dl: Pick<Dlazdica, 'mnozstvo' | 'bezHlavnehoRiadku' | 'znacky'>): boolean {
+  return dl.mnozstvo.druh === 'kusyVMiestnostiach' || dl.bezHlavnehoRiadku === true || (dl.znacky?.length ?? 0) > 0
+}
+
+/** Hlavný riadok dlaždice ako súčasť (pri prepnutí na „bez hlavného riadku“ sa jeho cena a názov nestratia). */
+function sucastZHlavneho(dl: Dlazdica): Sucast {
+  const nazov = dl.nazovHlavnej.trim() || 'Montáž'
+  const miestnosti = dl.nazovRiadku.some((c) => typeof c === 'object' && 'miestnosti' in c)
+  return {
+    id: idZNazvu(nazov, dl.sucasti.map((s) => s.id), 's'),
+    nazov,
+    nazovRiadku: miestnosti || dl.mnozstvo.druh !== 'kusyVMiestnostiach' ? dl.nazovRiadku : [...dl.nazovRiadku, { miestnosti: true }],
+    mj: null,
+    sekcia: null,
+    cena: dl.cena,
+    mnozstvo: { druh: 'hlavne' },
+    zapnuta: true,
+    upravitelna: false,
+  }
+}
+
+/**
+ * „Bez hlavného riadku – cenu tvoria súčasti“: zapnuté = cena hlavného riadku preč (dlaždica bez súčastí dostane
+ * hlavný riadok ako prvú súčasť – názov, cena a názov riadku sa nestratia); vypnuté = pole preč (hlavný riadok
+ * bez ceny – doplní ju Admin v Základe).
+ */
+export function nastavBezHlavnehoRiadku(dl: Dlazdica, bez: boolean): Dlazdica {
+  if (!bez) return bezPoli(dl, 'bezHlavnehoRiadku')
+  const sucasti = dl.sucasti.length > 0 ? dl.sucasti : [sucastZHlavneho(dl)]
+  return { ...dl, bezHlavnehoRiadku: true, cena: { druh: 'ziadna' }, sucasti }
+}
+
+/**
+ * Prepne dlaždicu na „Kusy po miestnostiach“: prvý kus do ktorejkoľvek miestnosti (Admin poradie zmení v „Kam ide
+ * prvý kus“), bez skupiny miestností a odpočtov, bez hlavného riadku (vec skladajú súčasti); návrh množstva ostáva.
+ */
+export function naKusyPoMiestnostiach(dl: Dlazdica): Dlazdica {
+  const zaklad: Dlazdica = { ...dl, mnozstvo: { druh: 'kusyVMiestnostiach', predvolene: [{ kazda: true }] }, odpocty: [], skupinaMiestnosti: null }
+  return nastavBezHlavnehoRiadku(zaklad, true)
+}
+
+/** Značky dlaždíc definície (návrhy pri poli „Značky dlaždice“ a pri pravidle „Počet kusov dlaždíc so značkou“). */
+export function znackyDlazdic(def: DefiniciaKonfiguratora): string[] {
+  const out = new Set<string>()
+  for (const { dlazdica } of vsetkyDlazdice(def)) {
+    for (const z of dlazdica.znacky ?? []) out.add(z)
+    for (const s of dlazdica.sucasti) if (s.mnozstvo.druh === 'kusyDlazdic') out.add(s.mnozstvo.znacka)
+  }
+  return [...out].sort()
+}
+
+/** Dlaždice so značkou (okrem `okrem`) – tie sa rátajú v pravidle „Počet kusov dlaždíc so značkou“. */
+export function dlazdiceSoZnackou(def: DefiniciaKonfiguratora, znacka: string, okrem?: Id): Dlazdica[] {
+  return vsetkyDlazdice(def)
+    .map((m) => m.dlazdica)
+    .filter((x) => x.id !== okrem && (x.znacky ?? []).includes(znacka))
+}
+
+/** Ďalšie súčasti s tým istým textom čipu „Ešte sa hodí“ (jeden čip ich pridá naraz). */
+export function sucastiSCipom(dl: Pick<Dlazdica, 'sucasti'>, s: Pick<Sucast, 'id' | 'cip'>): Sucast[] {
+  if (s.cip === undefined) return []
+  return dl.sucasti.filter((x) => x.id !== s.id && !x.zapnuta && x.cip === s.cip)
+}
+
+/**
+ * Nová súčasť veci zo zákazky („Uložiť do Správy“ pri vlastnej položke veci): vypnutá – rozpočtár ju pridá čipom
+ * „Ešte sa hodí“ s jej názvom, množstvo = počet kusov, cena = položka cenníka (bez nej doplní rozpočtár).
+ */
+export function novaSucastVeci(dl: Dlazdica, nazov: string, mj: string | null, katalog: Uuid | null): Sucast {
+  const meno = nazov.trim()
+  return {
+    ...novaSucast(dl, meno),
+    mj: mj !== null && mj !== dl.mj ? mj : null,
+    cena: katalog ? { druh: 'katalog', katalog } : { druh: 'ziadna' },
+    zapnuta: false,
+    cip: meno.slice(0, 60),
+  }
 }

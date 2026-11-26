@@ -10,6 +10,7 @@ import type {
   Cena,
   DefiniciaKonfiguratora,
   Dlazdica,
+  MiestoKusu,
   NavrhMnozstva,
   Parameter,
   PodmienkaPrace,
@@ -17,6 +18,7 @@ import type {
   PodmienkaVyskytu,
   PravidloSpotreby,
   PravidloSucasti,
+  Sucast,
   VelicinaMiestnosti,
   VyberMiestnosti,
   ZakladSpotreby,
@@ -29,6 +31,7 @@ import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 export const ZDROJE_MNOZSTVA: readonly { druh: ZdrojMnozstva['druh']; nazov: string; popis: string }[] = [
   { druh: 'miestnosti', nazov: 'Z miestností', popis: 'Plocha alebo obvod vybraných miestností zákazky.' },
   { druh: 'kusy', nazov: 'Kusy', popis: 'Počítadlo − 1 + (parapety, dvere).' },
+  { druh: 'kusyVMiestnostiach', nazov: 'Kusy po miestnostiach', popis: 'Veci v miestnostiach – WC, radiátor. Rozpočtár ťuká miestnosti, kus po kuse.' },
   { druh: 'vypinac', nazov: 'Áno / nie', popis: 'Jedna položka, keď je dlaždica zapnutá (doprava a odvoz).' },
   { druh: 'rozmer', nazov: 'Dĺžka × výška', popis: 'Rozmer steny alebo priečky v metroch.' },
   { druh: 'rucne', nazov: 'Zadané číslo', popis: 'Množstvo, ktoré rozpočtár napíše (lišty, Jolly hrana).' },
@@ -75,6 +78,7 @@ export const PRAVIDLA_SUCASTI: readonly { druh: PravidloSucasti['druh']; nazov: 
   { druh: 'pocetMiestnosti', nazov: 'Počet miestností × koeficient' },
   { druh: 'pevne', nazov: 'Pevné množstvo' },
   { druh: 'spotreba', nazov: 'Spotreba z práce' },
+  { druh: 'kusyDlazdic', nazov: 'Počet kusov dlaždíc so značkou' },
 ]
 
 /** Pravidlá riadku materiálu k práci (iné skupina nepovolí). */
@@ -96,7 +100,38 @@ export const NAVRHY_MNOZSTVA: readonly { velicina: NavrhMnozstva['velicina']; na
   { velicina: 'okna', nazov: 'Počet okien' },
   { velicina: 'dvere', nazov: 'Počet dverí' },
   { velicina: 'miestnostiSoZnackou', nazov: 'Počet miestností (so značkou)' },
+  { velicina: 'miestnostiSOknom', nazov: 'Miestnosti s oknom' },
 ]
+
+/** Druhy kritéria „Kam ide prvý kus“ (zdroj Kusy po miestnostiach) – v poradí, v akom sa skúšajú. */
+export const MIESTA_KUSU: readonly { druh: 'znacka' | 'okno' | 'kazda'; nazov: string }[] = [
+  { druh: 'znacka', nazov: 'Miestnosť so značkou' },
+  { druh: 'okno', nazov: 'Miestnosť s oknom' },
+  { druh: 'kazda', nazov: 'Ktorákoľvek miestnosť' },
+]
+
+/** Názov miesta bez miestnosti („Inde“ – texty definície, chýba = „Inde“). */
+export const textInde = (texty: Pick<DefiniciaKonfiguratora['texty'], 'inde'>) => texty.inde?.trim() || 'Inde'
+
+/**
+ * Kritérium miesta prvého kusu ľudsky: značka, ktorú má v šablóne miestností práve jedna miestnosť, jej názvom („WC“,
+ * „kúpeľňa“), inak „miestnosť so značkou kupelna“; „miestnosť s oknom“, „ktorákoľvek miestnosť“.
+ */
+export function textMiestaKusu(k: MiestoKusu, sablona: readonly { nazov: string; znacky: readonly string[] }[] = []): string {
+  if ('okno' in k) return 'miestnosť s oknom'
+  if ('kazda' in k) return 'ktorákoľvek miestnosť'
+  const s = sablona.filter((x) => x.znacky.includes(k.znacka))
+  if (s.length !== 1) return `miestnosť so značkou ${k.znacka}`
+  const n = s[0]!.nazov.trim()
+  return n.length > 1 && n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)
+}
+
+/** „najprv WC, potom kúpeľňa, inak Inde“ – kam ide prvý kus (prázdne kritériá = „vždy Inde“). */
+export function textKamIdePrvyKus(predvolene: readonly MiestoKusu[], inde = 'Inde', sablona: readonly { nazov: string; znacky: readonly string[] }[] = []): string {
+  if (predvolene.length === 0) return `vždy ${inde}`
+  const casti = predvolene.map((k) => textMiestaKusu(k, sablona))
+  return `najprv ${casti[0]}${casti.slice(1).map((c) => `, potom ${c}`).join('')}, inak ${inde}`
+}
 
 export const nazovZdroja = (druh: ZdrojMnozstva['druh']) => ZDROJE_MNOZSTVA.find((z) => z.druh === druh)?.nazov ?? druh
 export const nazovVeliciny = (v: VelicinaMiestnosti) => VELICINY.find((x) => x.velicina === v)?.nazov ?? v
@@ -144,8 +179,7 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroj
       return p ? `materiál k práci ${p.dlazdica.nazov} (${p.zdroj.nazov})` : 'materiál k práci, ktorá už nie je'
     }
     case 'kusyVMiestnostiach':
-      // kolo k14 fáza A: najkratší text – vetu „najprv WC, potom kúpeľňa“ dorobí Správa (B2)
-      return 'kusy po miestnostiach'
+      return `kusy po miestnostiach – ${textKamIdePrvyKus(m.predvolene, def ? textInde(def.texty) : 'Inde')}`
   }
 }
 
@@ -215,6 +249,9 @@ export function textPodmienkyStavu(def: DefiniciaKonfiguratora, p: PodmienkaStav
 export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null = null): string {
   switch (p.druh) {
     case 'hlavne':
+      // kusy po miestnostiach (a počet na kus pri iných zdrojoch): „2 na kus“
+      if (dl.mnozstvo.druh === 'kusyVMiestnostiach' || (p.krat !== undefined && dl.mnozstvo.druh === 'kusy')) return `${fcislo(p.krat ?? '1', 0, 3)} na kus`
+      if (p.krat !== undefined && !d(p.krat).eq(1)) return `${fcislo(p.krat, 0, 3)} × ${dl.mnozstvo.druh === 'zPrace' ? 'množstvo práce' : 'hlavné množstvo'}`
       return dl.mnozstvo.druh === 'zPrace' ? 'rovnaké ako množstvo práce' : 'rovnaké ako hlavné množstvo'
     case 'cleny': {
       const cleny = dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.cleny : []
@@ -229,9 +266,23 @@ export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null
     case 'spotreba':
       return textSpotreby(p, dl, mj)
     case 'kusyDlazdic':
-      // kolo k14 fáza A: najkratší text – dorobí Správa (B2)
-      return `počet dlaždíc so značkou ${p.znacka}`
+      return `počet kusov dlaždíc so značkou ${p.znacka}`
   }
+}
+
+/**
+ * Popis riadku veci (súčasti) do zoznamu: pravidlo, „iba keď Batéria je Stojanková“, cena, „ešte sa hodí: <čip>“ –
+ * „2 na kus · iba keď Batéria je Stojanková · položka cenníka“.
+ */
+export function textSucastiVeci(s: Pick<Sucast, 'mnozstvo' | 'podmienka' | 'cena' | 'zapnuta' | 'cip' | 'nazov' | 'mj'>, dl: Dlazdica): string {
+  return [
+    textPravidla(s.mnozstvo, dl, s.mj),
+    s.podmienka ? `iba keď ${textPodmienky(dl, s.podmienka)}` : null,
+    textCeny(s.cena, dl),
+    s.zapnuta ? null : `ešte sa hodí: ${s.cip ?? s.nazov}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 // ---------------------------------------------------------------------------------------------------------------

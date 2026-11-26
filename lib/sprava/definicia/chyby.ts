@@ -32,7 +32,23 @@ const CASTI: Record<string, { cast: CastDlazdice; text: string }> = {
   mnozstvo: { cast: 'zaklad', text: 'množstvo' },
   cena: { cast: 'zaklad', text: 'cena' },
   novyVyskyt: { cast: 'parametre', text: 'ďalší výskyt' },
+  // veci (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §2.4)
+  bezHlavnehoRiadku: { cast: 'zaklad', text: 'bez hlavného riadku' },
+  znacky: { cast: 'zaklad', text: 'značky dlaždice' },
+  skupinaMiestnosti: { cast: 'zaklad', text: 'skupina miestností' },
+  navrhMnozstva: { cast: 'zaklad', text: 'návrh množstva' },
+  opakovanie: { cast: 'zaklad', text: 'viac výskytov' },
+  id: { cast: 'zaklad', text: 'názov' },
 }
+
+/** Vety overenia pri veciach, ktoré editor povie konkrétnejšie (kde to Admin opraví). */
+const VETY_VECI: readonly [RegExp, string][] = [
+  [/^Miesto prvého kusu „([^“]+)“ je v definícii dvakrát\.$/, 'V „Kam ide prvý kus“ je „$1“ dvakrát – jedno odoberte.'],
+  [/^Kusy po miestnostiach nemajú odpočty\.$/, 'Kusy po miestnostiach nemajú odpočty – odoberte ich v záložke Odpočty alebo zmeňte zdroj množstva.'],
+  [/^Kusy po miestnostiach nemajú skupinu miestností\.$/, 'Kusy po miestnostiach nemajú skupinu miestností – vymažte ju v Základe.'],
+  [/^Dlaždica bez hlavného riadku potrebuje aspoň jednu súčasť\.$/, 'Dlaždica bez hlavného riadku potrebuje aspoň jeden riadok v „Z čoho sa skladá“ – pridajte ho, alebo hlavný riadok zapnite.'],
+  [/^Odporúčanie musí pridávať tú istú dlaždicu, ktorú odporúča\.$/, '„Čo pridá“ musí pridávať tú istú dlaždicu, ktorú odporúčanie ponúka.'],
+]
 
 /**
  * Mapa id → názov z oboch definícií (nová má prednosť) – dlaždice, kroky, rýchle štarty, parametre, voľby, súčasti;
@@ -134,6 +150,8 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
         }
       } else if (casti[2] === 'odporucania' && casti[3] !== undefined) {
         miesto.push(`odporúčanie ${Number(casti[3]) + 1}`)
+        if (casti[4] === 'zKonfiguratora') miesto.push('iba keď v inom konfigurátore')
+        else if (casti[4] === 'vyskyt') miesto.push('čo pridá')
       } else if (casti[2] === 'detaily') {
         miesto.push('detaily kroku')
       }
@@ -148,14 +166,16 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
     miesto.push('texty v názvoch')
   }
   out.miesto = miesto.join(' › ')
-  out.sprava = bezId(c.sprava, nazvy([def, povodna], dl, zdroje))
+  const veta = VETY_VECI.find(([re]) => re.test(c.sprava))
+  out.sprava = bezId(veta ? c.sprava.replace(veta[0], veta[1]) : c.sprava, nazvy([def, povodna], dl, zdroje))
   return out
 }
 
 /**
  * Overí definíciu (zod + krížové odkazy) a chyby opíše ľudsky. Prázdny zoznam = dá sa uložiť. Rovnaké hlášky sa
- * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití). So `zdroje` (editor konfigurátora s materiálom
- * k práci) aj odkazy na práce zdrojov – ako pri uložení na serveri.
+ * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití). So `zdroje` (aktívne definície ostatných
+ * konfigurátorov – `zdrojeOverenia`) aj odkazy na práce zdrojov a na iný konfigurátor v odporúčaní – ako pri uložení
+ * na serveri.
  */
 export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null, zdroje?: readonly ZdrojDefinicieSpravy[]): ChybaEditora[] {
   const v = overDefiniciu(def, zdroje ? { zdroje: definicieZdrojov(zdroje) } : {})
@@ -175,4 +195,14 @@ export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaK
 /** Jedna veta pre riadok stavu: „Podlahy › Dlažba › parametre: Parameter „Formát“ nemá žiadnu voľbu.“ */
 export function textChyby(c: ChybaEditora): string {
   return c.miesto ? `${c.miesto}: ${c.sprava}` : c.sprava
+}
+
+/**
+ * Definície ostatných konfigurátorov na overenie v editore – rovnaké ako na serveri (všetky aktívne, `ine`), doplnené
+ * o zdroje materiálu (tie sú ich podmnožinou; staršie údaje bez `ine` = iba zdroje).
+ */
+export function zdrojeOverenia(data: { zdroje: readonly ZdrojDefinicieSpravy[]; ine?: readonly ZdrojDefinicieSpravy[] }): ZdrojDefinicieSpravy[] {
+  const out = [...(data.ine ?? [])]
+  for (const z of data.zdroje) if (!out.some((x) => x.kod === z.kod)) out.push(z)
+  return out
 }
