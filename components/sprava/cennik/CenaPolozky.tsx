@@ -1,10 +1,9 @@
 'use client'
 
-import { Fragment, useState, type FormEvent } from 'react'
-import { predajCennika } from '@/lib/cennik'
+import { Fragment, useId, useState, type FormEvent } from 'react'
 import type { Cislo } from '@/lib/kalkulacia'
 import { fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
-import { novaCenaPolozky } from '@/lib/sprava/akcie'
+import { novaCenaPolozky, upravPolozkuCennika } from '@/lib/sprava/akcie'
 import type { CenaPolozkyCennika, DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import { BoxTabulky } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +11,24 @@ import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Segmented } from '@/components/ui/Segmented'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { chybyCeny, nahladCeny, poleHlaskyServera, prazdnaCena, vstupCeny, type ChybyFormulara, type DruhCeny, type FormularCeny } from './formular'
+import {
+  chybaPrirazky,
+  chybyCeny,
+  formularPrirazky,
+  maVlastnuPrirazku,
+  nahladCeny,
+  podielPrirazky,
+  poleHlaskyServera,
+  prazdnaCena,
+  predajPolozkyCennika,
+  vstupCeny,
+  vstupPrirazky,
+  zmenenaPrirazka,
+  type ChybyFormulara,
+  type DruhCeny,
+  type FormularCeny,
+  type FormularPrirazky,
+} from './formular'
 import { PoleCennika, PoleDatumuCennika } from './polia'
 import { cenaMj, textPrirazky, textRabatu, textZdroja } from './stav'
 
@@ -39,7 +55,13 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
     <div className={cx('rounded-card bg-card px-[18px] py-4 ramik', className)} data-rz="suhrn-ceny">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <p className="text-[13px] font-medium text-ink-2">{p.rezim === 'list' ? 'Predaj / MJ = cenníková cena' : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}</p>
+          <p className="text-[13px] font-medium text-ink-2" data-rz="popis-predaja">
+            {p.rezim === 'list'
+              ? 'Predaj / MJ = cenníková cena'
+              : maVlastnuPrirazku(p.cena, p) && p.vlastnaPrirazka != null
+                ? `Predaj / MJ – vlastná prirážka ${textPrirazky(p.vlastnaPrirazka)}`
+                : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}
+          </p>
           <p className="mt-0.5 text-[28px] font-extrabold leading-9 tracking-[-0.01em] num">
             {cenaMj(p.predajMj)}
             <span className="ml-1 text-base font-semibold text-ink-2">/ {mjL(p.mj)}</span>
@@ -64,7 +86,7 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
 }
 
 function BuducaCena({ p, c }: { p: PolozkaCennika; c: CenaPolozkyCennika }) {
-  const predaj = predajCennika(c, p.prirazka)
+  const predaj = predajPolozkyCennika(c, p)
   return (
     <p className="mt-3 border-t border-line-2 pt-3 text-[13px] font-medium text-ink-2">
       Od <span className="font-semibold text-ink num">{fd(c.platnostOd)}</span> platí nová cena: nákup <span className="num">{cenaMj(predaj.nakupMj)}</span>, predaj{' '}
@@ -85,6 +107,8 @@ export type PoliaCenyProps = {
   mj: string
   /** prirážka konfigurátora na náhľad predaja; null = bez náhľadu */
   prirazka: Cislo | null
+  /** vlastná prirážka položky (konfigurátor s predajom z cenníka) – nový nákup ju zachová; null / chýba = konfigurátora */
+  vlastnaPrirazka?: Cislo | null
   fokus?: boolean
   /** doterajšie ceny ako zástupný text polí */
   predosla?: { nakupMj: Cislo | null; cennikovaCena: Cislo | null }
@@ -95,8 +119,8 @@ export type PoliaCenyProps = {
 }
 
 /** Polia ceny: druh (nákup / cenník a rabat), suma, rabat, platnosť od, zdroj a náhľad predaja (engine). */
-export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null }: PoliaCenyProps) {
-  const nahlad = prirazka === null ? null : nahladCeny(f, prirazka)
+export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null }: PoliaCenyProps) {
+  const nahlad = prirazka === null ? null : nahladCeny(f, prirazka, vlastnaPrirazka)
   const naMj = mj.trim() ? mjL(mj) : 'MJ'
   const zastupny = (x: Cislo | null | undefined) => (x ? cenaMj(x).replace(/\s€$/, '') : '0,00')
   return (
@@ -159,7 +183,8 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, fokus = false, predosl
             </>
           ) : (
             <>
-              Predaj bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span> pri prirážke {textPrirazky(prirazka)}.
+              Predaj bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span>
+              {vlastnaPrirazka !== null ? ` – vlastná prirážka ${textPrirazky(vlastnaPrirazka)} ostáva.` : ` pri prirážke ${textPrirazky(prirazka)}.`}
             </>
           ))}
       </p>
@@ -229,6 +254,7 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
         chyby={chyby}
         mj={p.mj}
         prirazka={p.prirazka}
+        vlastnaPrirazka={p.vlastnaPrirazka ?? null}
         fokus={fokus}
         predosla={{ nakupMj: p.nakupMj, cennikovaCena: p.cena?.cennikovaCena ?? null }}
         rabatDodavatela={rabatDodavatela}
@@ -244,9 +270,9 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
   )
 }
 
-/** Predaj záznamu histórie pri dnešnej prirážke konfigurátora (engine). */
-function predajZaznamu(c: CenaPolozkyCennika, prirazka: Cislo) {
-  return predajCennika(c, prirazka)
+/** Predaj záznamu histórie pri dnešnej prirážke konfigurátora, pri vlastnej prirážke položky ňou (engine). */
+function predajZaznamu(c: CenaPolozkyCennika, p: PolozkaCennika) {
+  return predajPolozkyCennika(c, p)
 }
 
 export type HistoriaCienProps = {
@@ -257,7 +283,8 @@ export type HistoriaCienProps = {
 }
 
 /**
- * História cien položky: dátum platnosti, nákup, cenník a rabat, predaj (pri dnešnej prirážke konfigurátora), zdroj
+ * História cien položky: dátum platnosti, nákup, cenník a rabat, predaj (pri dnešnej prirážke konfigurátora, pri
+ * vlastnej prirážke položky ňou), zdroj
  * a kto. Najnovšia hore, platná zvýraznená, budúca označená. Na úzkom paneli sa tabuľka posúva vodorovne.
  */
 export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
@@ -294,7 +321,7 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
               {ceny.map((c) => {
                 const platna = p.cena?.id === c.id
                 const buduca = c.platnostOd > dnes
-                const v = predajZaznamu(c, p.prirazka)
+                const v = predajZaznamu(c, p)
                 return (
                   <Fragment key={c.id}>
                     <tr data-cena={c.id} data-platna={platna || undefined} className={cx('border-t border-line-2 [tbody>&:first-child]:border-t-0', platna && 'bg-vybrany')}>
@@ -324,5 +351,107 @@ export function HistoriaCien({ p, ceny, dnes }: HistoriaCienProps) {
         </BoxTabulky>
       )}
     </section>
+  )
+}
+
+export type PrirazkaPolozkyProps = {
+  p: PolozkaCennika
+  onUlozena: (p: DetailPolozkyCennika) => void
+}
+
+/**
+ * Pole **„Prirážka“** položky v konfigurátore s predajom z cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §10.1 bod 11,
+ * iba Admin): podľa konfigurátora (10 %) alebo vlastná [38] %. Ukladá sa s položkou (`upravPolozkuCennika` s verziou
+ * riadku – audit a súbeh ako ostatné polia); nová nákupná cena prirážku zachová sama. Náhľad predaja pri platnej cene.
+ */
+export function PrirazkaPolozky({ p, onUlozena }: PrirazkaPolozkyProps) {
+  const id = useId()
+  const [f, setF] = useState<FormularPrirazky>(() => formularPrirazky(p))
+  const [chyba, setChyba] = useState<string | null>(null)
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const zmenene = zmenenaPrirazka(f, p)
+  const pracuje = hlasenie?.druh === 'pracuje'
+  const podiel = podielPrirazky(f)
+  const nahlad = predajPolozkyCennika(p.cena, { prirazka: p.prirazka, vlastnaPrirazka: f.vlastna ? podiel : null })
+  const zmen = (x: FormularPrirazky) => {
+    setF(x)
+    setChyba(null)
+    setHlasenie(null)
+  }
+  const uloz = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const formular = e.currentTarget
+    if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
+    const ch = chybaPrirazky(f)
+    if (ch) {
+      setChyba(ch)
+      requestAnimationFrame(() => formular.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      return
+    }
+    setHlasenie({ druh: 'pracuje', text: 'Ukladá sa prirážka…' })
+    const v = await upravPolozkuCennika(p.id, { vlastnaPrirazka: vstupPrirazky(f) }, p.verziaRiadku)
+    if (!v.ok) {
+      if (v.pole === 'vlastnaPrirazka') {
+        setChyba(v.sprava)
+        return setHlasenie(null)
+      }
+      return setHlasenie({ druh: 'chyba', text: v.sprava })
+    }
+    setF(formularPrirazky(v.polozka))
+    setHlasenie({ druh: 'ok', text: v.polozka.vlastnaPrirazka == null ? 'Prirážka je uložená – položka sa ráta prirážkou konfigurátora.' : `Prirážka je uložená – vlastná ${textPrirazky(v.polozka.vlastnaPrirazka)}.` })
+    onUlozena(v.polozka)
+  }
+  const bezNakupu = p.rezim === 'list' || p.cena === null || p.cena.nakupMj === null
+  return (
+    <form noValidate onSubmit={uloz} aria-labelledby={`${id}-n`} className="mt-3 rounded-card bg-card px-[18px] py-3.5 ramik" data-rz="prirazka-polozky">
+      <p id={`${id}-n`} className="text-sm font-bold text-ink">
+        Prirážka
+      </p>
+      <Segmented
+        label="Prirážka položky"
+        value={f.vlastna ? 'vlastna' : 'konfigurator'}
+        onChange={(x) => zmen({ vlastna: x === 'vlastna', percento: x === 'vlastna' && f.percento === '' ? prirazkaVPoli(p.prirazka) : f.percento })}
+        options={[
+          { value: 'konfigurator', label: `Podľa konfigurátora (${textPrirazky(p.prirazka)})` },
+          { value: 'vlastna', label: 'Vlastná' },
+        ]}
+        className="mt-2"
+      />
+      {f.vlastna && (
+        <PoleCennika
+          popis="Vlastná prirážka"
+          jednotka="%"
+          inputMode="decimal"
+          value={f.percento}
+          onChange={(e) => zmen({ ...f, percento: e.currentTarget.value })}
+          chyba={chyba ?? undefined}
+          napoveda="Predaj = nákup × (1 + prirážka). Nová nákupná cena ju zachová, zmena prirážky konfigurátora ju nezmení."
+          className="mt-3 sm:max-w-56"
+          data-rz="vlastna-prirazka"
+        />
+      )}
+      {!f.vlastna && chyba && <p className="mt-2 text-sm font-semibold text-error">{chyba}</p>}
+      <p className="mt-2 min-h-5 text-[13px] font-medium text-ink-2" aria-live="polite" data-rz="nahlad-prirazky">
+        {bezNakupu ? (
+          'Položka má cenníkovú cenu alebo nemá nákup – predaj sa ráta bez prirážky položky.'
+        ) : nahlad.predajMj !== null ? (
+          <>
+            Predaj / {mjL(p.mj)} bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span>
+            {f.vlastna ? (podiel !== null ? ` – vlastná prirážka ${textPrirazky(podiel)}.` : '.') : ` – prirážka konfigurátora ${textPrirazky(p.prirazka)}; jej zmena v Správe ho prepočíta.`}
+          </>
+        ) : null}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button type="submit" variant="secondary" size="md" disabled={pracuje || !zmenene} data-rz="ulozit-prirazku">
+          Uložiť prirážku
+        </Button>
+        {zmenene && (
+          <Button variant="quiet" size="md" onClick={() => zmen(formularPrirazky(p))}>
+            Vrátiť
+          </Button>
+        )}
+      </div>
+      <RiadokStavu hlasenie={hlasenie} />
+    </form>
   )
 }
