@@ -128,10 +128,13 @@ type DlazdicaVety = { id: string; nazov: string; krok: string }
  * prvá ešte nezapnutá, ktorú pravidlo príkazu naozaj rozpozná ako ju samu (nie konfigurátor, nie nejasnú). Definícia
  * s vecami (kolo k14) ukáže najprv, čo agent s vecami vie: vec s návrhom množstva a počtom kusov návrhu v zákazke
  * („pridaj 4× radiátor“ – pravidlo ich dá podľa návrhu), inak vec bez počtu („pridaj wc závesné“ – kus na predvolené
- * miesto, bez miestností pod „Inde“). Žiadna taká → null (príklad sa vynechá).
+ * miesto, bez miestností pod „Inde“). Mriežka so zvyčajnými počtami (kolo k15) najprv „vyplň zvyčajné počty“, keď je
+ * čo vyplniť, inak „pridaj 2 zásuvky do miestnosti Obývačka“. Žiadna taká → null (príklad sa vynechá).
  */
 export function prikladPrace(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu): string | null {
   const rozpoznaj = (text: string) => rozpoznajPrikaz(text, { ...k, dlazdice })
+  const mriezka = prikladMriezky(dlazdice, k, rozpoznaj)
+  if (mriezka) return mriezka
   const veci = dlazdice.filter((d) => d.vec !== undefined && !d.zapnuta)
   for (const d of veci) {
     const n = d.vec?.kusyNavrhu ?? 0
@@ -152,11 +155,35 @@ export function prikladPrace(dlazdice: readonly DlazdicaPrikazu[], k: KontextPri
   return null
 }
 
-/** Rozpoznanie je práve jedna vec s daným počtom, bez miestnosti z príkazu a bez ničoho navyše. */
-function jeKusVeci(r: ReturnType<typeof rozpoznajPrikaz>, id: string, pocet: number | null): boolean {
-  if (r.druh !== 'dlazdice' || r.zapnut.length + r.uzZapnute.length + r.nejasne.length + r.nenajdene.length > 0) return false
+/**
+ * Príklad v mriežke miestností (kolo k15): kým má niektorá prázdna miestnosť zvyčajné počty, „vyplň zvyčajné počty“;
+ * inak „pridaj 2 zásuvky do miestnosti Obývačka“ (tvar veci z definície, prvá miestnosť zákazky – názov v 1. páde
+ * za slovom „miestnosti“, nič sa neskloňuje). Príklad musí pravidlom prejsť; definícia bez zvyčajných počtov = null.
+ */
+function prikladMriezky(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu, rozpoznaj: (text: string) => ReturnType<typeof rozpoznajPrikaz>): string | null {
+  const veci = dlazdice.filter((d) => d.vec?.zvycajne !== undefined)
+  if (veci.length === 0) return null
+  if (veci.some((d) => (d.vec?.zvycajne?.vyplni ?? 0) > 0) && rozpoznaj(PRIKLAD_ZVYCAJNYCH).druh === 'zvycajne') return PRIKLAD_ZVYCAJNYCH
+  const prva = k.miestnostiZakazky?.[0]
+  if (!prva) return null
+  for (const d of veci) {
+    const tvar = d.vec?.tvary?.[1]
+    if (!tvar) continue
+    const text = `pridaj 2 ${tvar} do miestnosti ${prva.nazov}`
+    if (jeKusVeci(rozpoznaj(text), d.id, 2, [prva.kod])) return text
+  }
+  return null
+}
+
+/** Príkaz „Vyplniť zvyčajné počty“ v paneli (príklad pod poľom, kolo k15). */
+export const PRIKLAD_ZVYCAJNYCH = 'vyplň zvyčajné počty'
+
+/** Rozpoznanie je práve jedna vec s daným počtom, s danými miestnosťami (null = bez miestnosti) a bez ničoho navyše. */
+function jeKusVeci(r: ReturnType<typeof rozpoznajPrikaz>, id: string, pocet: number | null, miestnosti: readonly string[] | null = null): boolean {
+  if (r.druh !== 'dlazdice' || r.zapnut.length + r.uzZapnute.length + r.nejasne.length + r.nenajdene.length + (r.bezMiesta?.length ?? 0) > 0) return false
   const [x, ...dalsie] = r.kusy ?? []
-  return x !== undefined && dalsie.length === 0 && x.id === id && x.pocet === pocet && x.miestnosti === null
+  if (x === undefined || dalsie.length > 0 || x.id !== id || x.pocet !== pocet) return false
+  return miestnosti === null ? x.miestnosti === null : Array.isArray(x.miestnosti) && x.miestnosti.join(',') === miestnosti.join(',')
 }
 
 /**

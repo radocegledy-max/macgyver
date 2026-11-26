@@ -11,7 +11,8 @@
  */
 import type { Cislo, Polozka, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { dlazdiceModulu } from '@/lib/kalkulacia/konfigurator'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { dlazdiceModulu, jeVecVMriezke, sucetKusov } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, MiestoKusu, Parameter, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { podmienkaSlovami, popisVyskytu } from '@/lib/konfigurator/dynamicky/prace'
 
@@ -323,6 +324,29 @@ function textMiesta(predvolene: readonly MiestoKusu[]): string {
 const VETA_VECI =
   'Dlaždica s „kde“ je vec: kusy po miestnostiach. V navrhni_prace: miestnosti = kódy miestností, kusy = počet v každej (predvolene 1), ["navrh"] = podľa „navrh“, vynechané = 1 kus podľa „kde“ (značka miestnosti, okno = miestnosť s oknom, kazda = ktorákoľvek, inde = bez miestnosti). Zapnutá vec s rovnakými voľbami dostane kusy navyše. „doplnky“ = súčasti, ktoré sa dajú zapnúť (sucasti).'
 
+/**
+ * Veta o veciach pre definíciu: celá `VETA_VECI` (03 – bajtovo rovnako), pri definícii s mriežkou (04, kolo k15) bez
+ * častí, ktoré jej veci nepoužívajú (návrh, okno, „kazda“, doplnky) – kratší text pre AI.
+ */
+function vetaVeci(definicia: DefiniciaKonfiguratora): string {
+  if (!definicia.kroky.some((k) => k.zobrazenie === 'mriezka')) return VETA_VECI
+  const veci = definicia.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).filter((dl) => !dl.skryta && dl.mnozstvo.druh === 'kusyVMiestnostiach')
+  const miesta = veci.flatMap((dl) => (dl.mnozstvo.druh === 'kusyVMiestnostiach' ? dl.mnozstvo.predvolene : []))
+  let t = VETA_VECI
+  if (!veci.some((dl) => dl.navrhMnozstva)) t = t.replace(', ["navrh"] = podľa „navrh“', '')
+  if (!miesta.some((x) => 'okno' in x)) t = t.replace(', okno = miestnosť s oknom', '')
+  if (!miesta.some((x) => 'kazda' in x)) t = t.replace(', kazda = ktorákoľvek', '')
+  if (!veci.some((dl) => dl.sucasti.some((x) => !x.zapnuta))) t = t.replace(' „doplnky“ = súčasti, ktoré sa dajú zapnúť (sucasti).', '')
+  return t
+}
+
+/**
+ * Mriežka miestností (04, kolo k15) – jedna veta do bloku konfigurátora, ktorý má krok s mriežkou (01 / 03 ju nemajú –
+ * ich blok sa nemení ani o bajt; schéma nástroja tiež nie). Počet je cieľový, aby „v kuchyni 8 zásuviek“ pri 7 nedalo 15.
+ */
+const VETA_MRIEZKY =
+  'V kroku s „mriezka“ je kusy cieľový počet v každej zadanej miestnosti (nie navyše, 0 = žiadne), miestnosti treba zadať, iné voľby = ďalší stĺpec; ["zvycajne"] = podľa zvyčajných počtov (vec so „zvycajne“) do miestností, kde ešte nie je.'
+
 /** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */
 function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> | null {
   const prazdny: KonfigModulu = { definiciaId: '', dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
@@ -348,10 +372,10 @@ function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> 
  * definície – rovnaký vstup = bajtovo rovnaký text.
  */
 export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[]): string {
-  const dlazdica = (dl: Dlazdica, detail: string | null) => {
+  const dlazdica = (dl: Dlazdica, detail: string | null, mriezka = false) => {
     const z = dl.mnozstvo
     // vec a dlaždica bez hlavného riadku (kolo k14): skrátený tvar – riadky súčastí určujú voľby, uvedú sa iba doplnky
-    if (z.druh === 'kusyVMiestnostiach' || dl.bezHlavnehoRiadku) return dlazdicaVeci(dl, detail)
+    if (z.druh === 'kusyVMiestnostiach' || dl.bezHlavnehoRiadku) return dlazdicaVeci(dl, detail, mriezka && z.druh === 'kusyVMiestnostiach')
     return {
       id: dl.id,
       nazov: dl.nazov,
@@ -369,14 +393,20 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
   const moduly = konfiguratory.map((k) => ({
     modul: k.kod,
     nazov: k.nazov,
-    ...(maVeci(k.definicia) ? { veci: VETA_VECI } : {}),
-    kroky: k.definicia.kroky.map((krok) => ({
-      krok: krok.nazov,
-      dlazdice: [
-        ...krok.dlazdice.filter((dl) => !dl.skryta).map((dl) => dlazdica(dl, null)),
-        ...(krok.detaily?.dlazdice ?? []).filter((dl) => !dl.skryta).map((dl) => dlazdica(dl, krok.detaily?.nazov ?? null)),
-      ],
-    })),
+    ...(maVeci(k.definicia) ? { veci: vetaVeci(k.definicia) } : {}),
+    // krok s mriežkou miestností (kolo k15): veta a príznak pri kroku – 01 / 03 bez zmeny
+    ...(k.definicia.kroky.some((x) => x.zobrazenie === 'mriezka') ? { mriezka: VETA_MRIEZKY } : {}),
+    kroky: k.definicia.kroky.map((krok) => {
+      const m = krok.zobrazenie === 'mriezka'
+      return {
+        krok: krok.nazov,
+        ...(m ? { mriezka: true } : {}),
+        dlazdice: [
+          ...krok.dlazdice.filter((dl) => !dl.skryta).map((dl) => dlazdica(dl, null, m)),
+          ...(krok.detaily?.dlazdice ?? []).filter((dl) => !dl.skryta).map((dl) => dlazdica(dl, krok.detaily?.nazov ?? null, m)),
+        ],
+      }
+    }),
   }))
   return `<konfiguratory_prac>${JSON.stringify(moduly)}</konfiguratory_prac>`
 }
@@ -391,19 +421,23 @@ function maVeci(definicia: DefiniciaKonfiguratora): boolean {
  * 03): bez MJ kusov, miesto prvého kusu „kde“, návrh, parametre ako pri 01, z riadkov iba tie, ktoré sa dajú zapnúť
  * („doplnky“; súčasti s rovnakým textom čipu ako jeden). Zapnuté riadky vyplývajú z volieb – model ich nepotrebuje.
  */
-function dlazdicaVeci(dl: Dlazdica, detail: string | null): Record<string, unknown> {
+function dlazdicaVeci(dl: Dlazdica, detail: string | null, mriezka = false): Record<string, unknown> {
   const z = dl.mnozstvo
   const doplnky: [string, string][] = []
   for (const s of dl.sucasti) {
     if (s.zapnuta || (s.cip !== undefined && doplnky.some(([, text]) => text === s.cip))) continue
     doplnky.push([s.id, s.cip ?? s.nazov])
   }
+  // vec v mriežke (kolo k15): miestnosti sa zadávajú vždy – „kde“ iba s predvoleným miestom; príznak zvyčajných počtov
+  const kde = z.druh === 'kusyVMiestnostiach' && !(mriezka && z.predvolene.length === 0) ? { kde: textMiesta(z.predvolene) } : {}
   return {
     id: dl.id,
     nazov: dl.nazov,
-    ...(z.druh === 'kusyVMiestnostiach' ? { kde: textMiesta(z.predvolene) } : { mj: dl.mj, mnozstvo: MNOZSTVO_DLAZDICE[z.druh] }),
+    ...(z.druh === 'kusyVMiestnostiach' ? kde : { mj: dl.mj, mnozstvo: MNOZSTVO_DLAZDICE[z.druh] }),
+    ...(mriezka && dl.zvycajne ? { zvycajne: true } : {}),
     ...(z.druh === 'kusyVMiestnostiach' && dl.navrhMnozstva ? { navrh: dl.navrhMnozstva.text } : {}),
-    ...(dl.opakovanie ? { viacVyskytov: true } : {}),
+    // v mriežke je ďalší výskyt ďalší stĺpec – povie to veta mriežky (kratší blok)
+    ...(dl.opakovanie && !mriezka ? { viacVyskytov: true } : {}),
     ...(detail ? { ibaPri: detail } : {}),
     ...(dl.parametre.length > 0 ? { parametre: dl.parametre.flatMap((p) => parameterKontextu(dl, p) ?? []) } : {}),
     ...(doplnky.length > 0 ? { doplnky } : {}),
@@ -427,7 +461,11 @@ export function textPracZakazky(r: Rozpocet, konfiguratory: readonly (Konfigurat
       for (const x of dlazdiceModulu(k.definicia, konfig)) {
         const s = konfig.dlazdice[x.dlazdica.id]
         if (!s || s.vyskyty.length === 0) continue
-        if (s.zapnuta) for (const v of s.vyskyty) zapnute.push(popisVyskytu(k.definicia, konfig, x.dlazdica.id, v, r.miestnosti))
+        // vec v mriežke (kolo k15): prázdny stĺpec sa vynechá, počty po miestnostiach (cieľový počet ráta s nimi)
+        const mriezka = x.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach' && jeVecVMriezke(k.definicia, x.dlazdica.id)
+        const vyskyty = mriezka ? s.vyskyty.filter((v) => d(sucetKusov(v)).gt(0)) : s.vyskyty
+        if (mriezka && vyskyty.length === 0) continue
+        if (s.zapnuta) for (const v of vyskyty) zapnute.push(popisVyskytu(k.definicia, konfig, x.dlazdica.id, v, r.miestnosti, { podrobne: mriezka }))
         else vypnute.push(x.dlazdica.nazov)
       }
     }

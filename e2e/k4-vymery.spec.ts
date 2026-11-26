@@ -70,10 +70,11 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
 })
 
 test('prázdna zákazka: polia potrebných bežných výmer (odvodené nie); prvý operand založí odvodenú aj chýbajúce operandy s nulou; väzba cenníka sadne; Vrátiť zmenu po dávkach', async ({ page }, testInfo) => {
-  // 01 Stavba – práca, 02 Stavba – materiál a od kola k14 aj 03 Zdravotechnika sú dynamické (výmery nepotrebujú) –
-  // Maľbu bielu potrebuje položka cenníka Elektroinštalácie (konfigurátor bez definície), laminát zostava Podlahy;
-  // ostatné konfigurátory prázdnej zákazky výmery vzoru nepotrebujú
-  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} farba biela ${testInfo.project.name}`, modulKod: 'elektroinstalacia', vazba: 'malba_biela' })
+  // 01 – 03 a od kola k15 aj 04 Elektroinštalácia sú dynamické (výmery nepotrebujú) – Maľbu bielu potrebuje položka
+  // cenníka Režijných nákladov (konfigurátor bez definície; posledný v poradí, aby sa test so stavbou ďalších
+  // dynamických konfigurátorov nesťahoval), laminát zostava Podlahy; ostatné konfigurátory prázdnej zákazky výmery
+  // vzoru nepotrebujú
+  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} farba biela ${testInfo.project.name}`, modulKod: 'rezijne-naklady', vazba: 'malba_biela' })
   try {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
     await otvorZakazku(page, id, 2)

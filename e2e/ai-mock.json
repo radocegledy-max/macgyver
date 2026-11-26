@@ -191,6 +191,29 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: elektroinstalacia)", "<prikaz>v kuchyni 8 zásuviek, v spálni 4 a indukčná doska"],
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_prace",
+              "vstup": {
+                "modul": "elektroinstalacia",
+                "prace": [
+                  { "dlazdica": "zasuvky", "miestnosti": ["Kuchyňa"], "kusy": 8 },
+                  { "dlazdica": "zasuvky", "miestnosti": ["Spálňa"], "kusy": 4 },
+                  { "dlazdica": "doska", "miestnosti": ["Kuchyňa"] }
+                ],
+                "dovod": "V kuchyni 8 zásuviek, v spálni 4 a indukčná doska v kuchyni."
+              }
+            }
+          ]
+        },
+        { "text": "V kuchyni bude 8 zásuviek a v spálni 4, pribudne indukčná varná doska v kuchyni. Ostatné miestnosti ostali, ako sú." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
     },
