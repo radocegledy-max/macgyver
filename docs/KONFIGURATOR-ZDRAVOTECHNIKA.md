@@ -805,3 +805,78 @@ odhadu §8); či `PoleCisla` ukáže prázdne pole pri predvolenom 0 (Doprava); 
 slabom zariadení; počet kontroly v `lib/ai/moduly.db.test.ts` po seede 03; či `poziadajModul(kod, { druh: 'vyskyt' })`
 po návrate z kroku 2 rozbalí výskyt aj v inom než otvorenom kroku (žiadosť existuje pre skoky, s Výmerami nevyskúšaná);
 snímky ukážky 07 – 10 a 12 som nevidel (videl som 01 – 06 a 11; ostatné podľa kódu ukážky a UKS).
+
+---
+
+## 11. Odchýlky pri stavbe – fáza A
+
+Stav 26. 11. 2026 (vetva `k14`, fáza A – jadro, bez obrazovky). Kde sa stavba od textu §2 – §7 odchýlila a prečo:
+
+1. **Kľúč prepisu – spoločná funkcia.** Namiesto `klucPrepisu(def, dl, …)` sú v `ceny.ts` dve: `klucPrepisu(def,
+   zaklad, katalog, vlastna)` (dnešný kľúč → `k-<uuid>` pri `prepisPodlaPolozky` a položke cenníka; vlastná voľba
+   a vlastná dlaždica vždy svoj kľúč) a `cenaSucasti(def, dl, s, hodnoty)` (položka, kľúč a „vaša cena“ súčasti –
+   generátor, pohľad aj Správa). `cenaVyskytu` dostal 5. parameter `prepisPodlaPolozky`. Vlastný formát s pásmom
+   (01) ostáva pri kľúči voľby aj pri zapnutej voľbe definície.
+2. **`RE_KLUC_PREPISU`** – tvar `k-<uuid>` prechádzal aj doterajším regulárnym výrazom (ako id dlaždice); pridaný je
+   výslovne a exportovaný (`RE_KLUC_PREPISU`, `RE_KLUC_POLOZKY` z `lib/operacie`). Id dlaždice v tomto tvare zakáže
+   `overDefiniciu`.
+3. **Kusy v schéme** – `^\d{1,4}$` (miestnosť ≥ 1, „Inde“ ≥ 0, ≤ 9 999); nekanonické „02“ prejde a operácia ho ustáli
+   (ako ostatné čísla volieb). Najviac 200 miestností v rozmiestnení.
+4. **Názov riadku „Radiátor“ (súčasť `teleso`)** nie je pevný text položky, ale `[„Radiátor “ ak voľba ≠ d21,
+   parameter `typ`, miestnosti]`, voľba d21 má `nazovVRiadku` = názov položky. Doskový typ 21 tak má v ponuke názov
+   položky cenníka (§10.1 bod 16), vlastný radiátor svoj názov („Radiátor Korado 22 – Obývačka“), nie názov telesa 21.
+5. **Text „Inde“** má pri viac kusoch počet ako miestnosti („WC, Inde 2×“); pri viac ako 3 menách „Obývačka,
+   Kuchyňa a 5 ďalších, Inde“.
+6. **Rozpis kusov** (`VysledokVyskytu.miestnosti`) má `chybaRozmer: false` (kusy nezávisia od rozmeru miestnosti);
+   pravidlo `pocetMiestnosti` ráta miestnosti s kusmi.
+7. **`zDlazdic.dlazdice`** = všetky dlaždice definície so značkou v poradí definície aj s počtom 0 (veta „Zatiaľ 0
+   pripojení – rátajú sa: WC závesné, Umývadlo …“); skrytá dlaždica iba s kusmi.
+8. **Vlastná položka veci** – `dlazdicaVlastnejPrace` mapuje `kusyVeci` na zdroj `kusyVMiestnostiach` a generátor jej
+   dá rozmiestnenie výskytu `VlastnaDlazdica.vyskyt` (názov „Zrkadlo – Kúpeľňa 2×“). Príprava týchto položiek čaká,
+   kým sú pripravené všetky výskyty (výskyt veci môže byť v neskoršom kroku), riadok ide na miesto položky v poradí.
+   `vyskyt` s iným zdrojom iba podmieňuje (riadok iba pri aktívnom výskyte). `existujuce` v `generujModul` = aktívne
+   dlaždice definície (nie vlastné). „Uložiť do Správy“ vlastnej položky veci zatiaľ uloží kusovú dlaždicu (B2).
+9. **`pridajZoStartu`** vracia `{ konfig, pridane: { dlazdica, vyskyty }[], preskocene: { dlazdica, dovod:
+   'zapnuta' | 'bezPrace' }[] }` – skript (`lib/agent/spustenie.ts`) z neho skladá svoje dôvody s rovnakým poradím
+   a bez duplicít ako doteraz. `akcie.rychlyStart` ho volá tiež: rozhranie ponúka štarty iba v module bez výskytu,
+   riadky sú rovnaké ako pri nahradení; vypnuté dlaždice mimo štartu si nechajú zapamätané výskyty.
+10. **Akcie nad kusmi** berú ako prvý argument kontext `{ definicia, miestnosti }` (`KontextKusov`, stačí `akcia`
+    rozhrania) – potrebujú zdroj dlaždice a miestnosti na zlúčenie zaniknutých: `pridajKus(k, konfig, id, vyskyt,
+    kod | null)`, `uberKus(…) → { konfig, odobrate }`, `rozmiestniPodlaNavrhu(k, konfig, id, vyskyt)`.
+11. **Návrh** – `rozmiestniPodlaNavrhu` pridá v miestnosti počet z rozdelenia návrhu (`rozdelenieNavrhu`: miestnosti
+    s oknom 1, okná počet okien, dvere počet dverí, miestnosti so značkou 1) iba do miestností bez kusu v žiadnom
+    výskyte (`zvysokNavrhu` – prázdny = „hotovo“). `pridajKusy` s `miestnosti: 'navrh'` pridá celé rozdelenie × kusy
+    (príkaz „pridaj …“ iba pridáva, aj tam, kde už kus je).
+12. **`pridajKusy`** – vypnutá vec so zapamätaným výskytom dostane nový výskyt (zapamätaný sa nahradí, jedno Vrátiť);
+    zhoda volieb sa porovnáva aj s predvolenou hodnotou parametra; chyby sú dôvody (`neznamaDlazdica`, `nieJeVec`,
+    `zlyPocet`, `neznamaMiestnost`, `bezNavrhu`, `inaVolba`), vety a `ChybaPrace` skladá volajúci (B3).
+13. **Kódy miestností (§4.3 bod 2)** – `EditorMiestnosti` si kódy vo voľbách prečíta z obchodu v čase kliku
+    (`useObchodAkJe` + `kodyVoVolbach`), takže pás 01 / 03 ani krok 2 nemenia volanie; agent: `pridanieMiestnosti(…,
+    pouzite)` a jeden riadok v `components/agent/AgentKontext.tsx`; AI: `obsadene` v `navrhni_miestnosti`
+    (`lib/ai/prace.ts`). `kodyVoVolbach` berie aj `Vyskyt.miestnosti` (01) – opravuje tichú nepresnosť 01 (výskyt 01
+    sa už nepridá do novej miestnosti s opakovaným kódom).
+14. **Seed 03** – sekcia kroku = najčastejšia sekcia jeho riadkov (§7.1 bod 4; §7.2 „sekcia prvej položky“ dá pri
+    dátach vzoru to isté); dlaždice s hlavným riadkom (Presun meračov, Pomocný materiál, Doprava) majú sekciu svojej
+    položky. Definícia odkazuje na **všetkých 27** položiek cenníka 03 + 3 nové (nie 24 + 3). Cena „príklad“ iba
+    položkám z `nova(…)` bez záznamu ceny (aj keď už podľa názvu v cenníku sú). Odporúčanie z iného konfigurátora, ktoré
+    pri naplnení neprejde `overDefiniciu` (01 nie je aktívna alebo Admin zmenil dlaždice), sa vynechá s hlásením
+    (`vynechaneOdporucania`) – nasadenie nespadne. Nová inštalácia dostane `wc` šablóne WC už zo `ZNACKY_MIESTNOSTI`
+    (`znackaWc: false`), existujúca ju dostane pri prvom naplnení 03. `VysledokDefinicii.zdravotechnika` = definícia,
+    nové položky, ceny príklad, doplnené MJ, chýbajúce položky, `znackaWc`, vynechané odporúčania.
+15. **Mimo územia fázy A, iba aby sa dal typ zostaviť** (B2 / B3 dorobia, správanie 01 / 02 bez zmeny):
+    `SucastiDlazdice.novePravidlo('kusyDlazdic')`, `ZakladDlazdice.novyZdroj('kusyVMiestnostiach')`,
+    `lib/sprava/definicia/texty.ts` (`textZdroja`, `textPravidla` – najkratšie texty), `lib/ai/kontext.ts`
+    (`MNOZSTVO_DLAZDICE.kusyVMiestnostiach`), `lib/data/sprava/definicie.ts` (vlastná práca `kusyVeci` → kusová
+    dlaždica). `lib/konfigurator/dynamicky/pohlad.ts` zmenu nepotreboval.
+16. **Nestavané vo fáze A (podľa §9.1 a §10.1):** `ZakladPohladu.ine` a funkcie pohľadu (B1 – jadro dáva
+    `zdrojeGenerovania(r, definicie, def, modulyOdporucani(def))`), oznam s počtom kusov pri odobratí miestnosti (B1 –
+    jadro dáva `kusyVMiestnosti(r, kod)`), návrat z Výmer do veci (§10.1 bod 14 – nestavia sa).
+17. **Výstup 01 a 02** stráži `lib/kalkulacia/konfigurator/snimka-0102.test.ts`: SHA-256 výstupu generátora,
+    rýchlych štartov, odhadov, nových výskytov a 40 náhodných volieb 01 → 02 nad rovnakými vstupmi ako pôvodný kód
+    (odtlačky vyrobené nad `k14` pred zmenou) – zhodné.
+18. **E2E po fáze A** (`desk-1440`, výber zo zadania fázy: k4-krok1, k4-vymery, k7-*, k10-agent-panel,
+    k11-agent-prace, k12-suvislosti-prace, k13-*): 93 prešlo, 3 preskočené, 1 zlyhal – `e2e/k4-vymery.spec.ts:72`
+    („prázdna zákazka: polia potrebných bežných výmer“) podľa §9.2: berie `zdravotechnika` ako konfigurátor bez definície,
+    po naplnení 03 výmery nepotrebuje (polia 1 namiesto 4). Presun na `elektroinstalacia` urobí B3. Dočasný dymový test
+    (zmazaný): 03 sa otvorí dnešným editorom výskytu, Kompletná zdravotechnika = 28 položiek · 3 008,17 €, vypnutie
+    veci a Ctrl Z, prechod krokmi – bez chyby v konzole.

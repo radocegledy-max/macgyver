@@ -141,6 +141,13 @@ describe('Kompletná zdravotechnika bytu (rýchly štart nad 7 miestnosťami vzo
     expect(odhad(prazdna, []).predaj.zaokruhlene).toBe('1596.65')
   })
 
+  it('odporúčanie v Kúrení (výskyt štartu): Zložiť a vrátiť do každej miestnosti s oknom = 4 × 93,50 = 374,00 €', () => {
+    const o = def.kroky[3]!.odporucania[0]!
+    const p = pridajZoStartu(def, { id: 'odporucanie', nazov: o.text, ikona: 'radiator', vyskyty: [o.vyskyt!] }, prazdnyKonfig03(), miestnostiVzoru(), V, idVyskytov())
+    expect(p.konfig.dlazdice.radiator!.vyskyty[0]).toMatchObject({ parametre: { co: 'zlozit' }, rozmiestnenie: { miestnosti: { m1: '1', m2: '1', m3: '1', m4: '1' }, inde: '0' } })
+    expect(suma(p.konfig)).toBe('374.00')
+  })
+
   it('ostatné štarty: Iba kúpeľňa a WC, Iba výmena radiátorov', () => {
     const kup = konfigZRychlehoStartu(def, def.rychleStarty[1]!, prazdnyKonfig03(), miestnostiVzoru(), V, idVyskytov())
     expect(Object.keys(kup.dlazdice)).toEqual(['wc', 'umyvadlo', 'sprcha', 'pracka'])
