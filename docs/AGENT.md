@@ -385,11 +385,12 @@ vlastné voľby, prepisy cien, nová miestnosť. Nový druh kroku ani zmena sch�
   v Skladaní konfigurátor ukáže prvú pridanú prácu v jej kroku.
 - **Evaluácie** (`lib/ai/evaluacie/pripady.ts`, `scripts/ai/evaluacie.ts`): `prace-skladanie`, `prace-vymery`,
   `prace-nic` (príprava zákazky operáciami, vyhodnotenie čistou funkciou `vyhodnotPrace`); suchý beh nad mockom:
-  `ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json corepack pnpm ai:evaluacie prace-skladanie prace-vymery prace-nic`.
+  `ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json corepack pnpm ai:evaluacie prace-skladanie prace-vymery prace-nic`
+  (od kola k14 aj `prace-veci` – §13).
 - **Čo nevie (zámerne):** zmeniť alebo odobrať existujúcu prácu príkazom (povie, že to treba spraviť
   v konfigurátore), založiť vlastnú voľbu alebo vlastnú prácu s cenou, upraviť cenník príkazom, iné dynamické
-  konfigurátory než tie, ktoré majú definíciu (dnes 01), mazať zákazku; pravidlo bez AI nevie práce v miestnostiach
-  (to je AI) ani vypínať dlaždice.
+  konfigurátory než tie, ktoré majú definíciu (01 a od kola k14 aj 03 – §13; 02 iba cez práce 01 – §12), mazať
+  zákazku; pravidlo bez AI nevie práce v miestnostiach (to je AI) ani vypínať dlaždice.
 
 ## 11. Kolo k12 – súvislosti ponúknu prácu, veta bez AI aj v Skladaní
 
@@ -484,3 +485,54 @@ v 01 a materiál sa prepočíta v tej istej dávke (jedno Vrátiť vráti oboje)
 - „Uložiť ako skript“ pod návrhom AI prevedie miestnosti iba ako „všetky“ alebo jednou značkou (§10.4); viac značiek
   a doplnok („bez mokrých“) iba „Uložiť zákazku ako skript“ – fráza príkazu by inak v inej zákazke vybrala iné
   miestnosti.
+
+## 13. Kolo k14 – agent, AI a skripty s vecami (03 Zdravotechnika)
+
+Konfigurátor 03 skladá montáž z **vecí** (dlaždice so zdrojom kusy po miestnostiach – WC závesné, umývadlo, radiátor …)
+– docs/KONFIGURATOR-ZDRAVOTECHNIKA.md. Všetko nižšie sa rozhoduje podľa tvaru definície (vec = zdroj
+`kusyVMiestnostiach`, návrh množstva, značky), nikde podľa kódu modulu.
+
+**Vie:**
+
+- **Pravidlo bez AI „pridaj <vec>“** (`lib/agent/prikaz.ts`, jadro `pridajZPrikazu` → `pridajKusy` v
+  `lib/konfigurator/dynamicky/prace.ts`): počet na začiatku („pridaj 4 radiátory“, „pridaj dve umývadlá“, „4×“, „4 ks“)
+  a koncovka „do / v / vo / na <miestnosť zákazky>“ („pridaj umývadlo do kúpeľne“, „v kúpeľni a vo WC“, „do kúpeľne 2“,
+  „do všetkých miestností“, text čipu návrhu „do každej miestnosti s oknom“). Počet bez miestnosti: ak má návrh v
+  zákazke presne toľko kusov → podľa návrhu, inak predvolené miesto; počet do viacerých miestností sa delí rovnako, inak
+  sa nepridá nič a veta povie prečo. Vec, ktorá už je, dostane kus („Pridané: WC závesné – WC (spolu 2 ks).“ – `spolu` =
+  kusy veci cez všetky výskyty). Jedna dávka, jedno Vrátiť; obrazovka prejde na krok veci a rozbalí ju (háčik
+  `ObsluhaDlazdic.uprav`). Kusová dlaždica s počtom nastaví kusy („pridaj 3 parapety“ v 01).
+- **Príklad pod poľom** v definícii s vecami: vec s návrhom a počtom kusov návrhu v zákazke („pridaj 4× radiátor“ –
+  `DlazdicaPrikazu.vec.kusyNavrhu`, množné číslo sa nehádá), bez miestností vec bez počtu („pridaj wc závesné“); príklad
+  musí pravidlom naozaj prejsť (`prikladPrace` v `components/agent/pohlad.ts`). Definícia bez vecí ako v k11.
+- **AI `navrhni_prace` s vecami:** `miestnosti` = kde (kódy, názvy, „vsetky“, `["navrh"]` = miestnosti návrhu veci),
+  `kusy` = počet v každej; zapnutá vec s rovnakými voľbami dostane kusy navyše, s inou voľbou bez opakovania `ChybaPrace`,
+  s opakovaním nový výskyt. Karta návrhu „Radiátor – Obývačka, Kuchyňa a 2 ďalšie · 4 ks · výmena za nový“. Text pre AI:
+  jedna veta o veciach iba v bloku definície s vecami; blok 03 má 2 356 znakov (≈ 0,7 – 0,85 tis. tokenov), blok 01,
+  kódy, nástroje a pokyny sú bajtovo rovnaké ako pred kolom.
+- **„Uložiť zákazku ako skript“ s vecami** (`lib/agent/zo-zakazky.ts`): výskyt veci → predvolené miesto (+ počet) →
+  návrh → miestnosti vymedzené značkami (+ počet v každej) → inak predvolené miesto s celkovým počtom (zarátané medzi
+  ručné úpravy; veta to povie rečou vecí – „ručné rozmiestnenie pri N veciach … skript dá kusy na predvolené miesto
+  s predvolenými riadkami“). Skript v inej zákazke rozmiestni kusy podľa jej značiek a okien (WC v byte bez WC do
+  kúpeľne, radiátory do miestností s oknom). „Uložiť ako skript – nabudúce bez AI“ s vecami iba keď sa návrh dá
+  zopakovať bez straty.
+- **Krok skriptu `rychlyStart` v zákazke bez miestností:** veci idú pod „Inde“ („Veci sú pod „Inde“, kým zákazka nemá
+  miestnosti – potom ich v konfigurátore presuniete.“); vec, ktorú skript nemá kam dať (návrh „do každej miestnosti
+  s oknom“ bez takej miestnosti), sa nepridá a veta to povie („Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“ –
+  dôvod `bezMiesta` z `pridajZoStartu`). Veta o prácach („dostanú množstvo, keď vo Výmerach doplníte miestnosti“) ostáva
+  pri definícii bez vecí alebo s plochami (01, 02).
+- **Evaluácie:** prípad `prace-veci` (Skladanie 03: „wc a umývadlo do kúpeľne, radiátory do izieb“); suchý beh nad mockom:
+  `ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json corepack pnpm ai:evaluacie prace-skladanie prace-vymery prace-nic
+  prace-veci agent-kupelna` (fáza C: 5 ✔). So skutočným API ich púšťa koordinátor.
+- Ponuka, PDF, XLSX, upozornenie „príklad“, kópia verzie a porovnanie fungujú s riadkami 03 bez zmeny kódu (riadky 03
+  sú bežné položky, rozmiestnenie sa kopíruje s voľbami).
+
+**Nevie (zámerne):**
+
+- Ubrať kus, presunúť kus medzi miestnosťami, odobrať vec ani zmeniť voľbu existujúcej veci príkazom – to je obrazovka
+  (čip miestnosti, „−“, hlavička dlaždice); pravidlo iba pridáva.
+- Hádať: počet, ktorý sa do miestností nedá rozdeliť rovnako, ani miestnosť, ktorá v zákazke nie je, sa nepridá – veta
+  povie, čo napísať.
+- Skript nenesie prepnuté riadky veci, prepísané ceny ani vlastnú položku veci (vlastné položky a voľby sa do skriptu
+  nedostanú – veta pod prehľadom ich spočíta).
+- Súvislosti (k12) pre 03 nemajú pravidlo; dlaždicu bez hlavného riadku by „Pridať prácu“ neponúkol.

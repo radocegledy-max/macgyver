@@ -808,9 +808,11 @@ snímky ukážky 07 – 10 a 12 som nevidel (videl som 01 – 06 a 11; ostatné 
 
 ---
 
-## 11. Odchýlky pri stavbe – fáza A
+## 11. Odchýlky pri stavbe
 
-Stav 26. 11. 2026 (vetva `k14`, fáza A – jadro, bez obrazovky). Kde sa stavba od textu §2 – §7 odchýlila a prečo:
+Stav 26. 11. 2026 (vetva `k14`). Kde sa stavba od textu §2 – §8 odchýlila a prečo – po fázach.
+
+### Fáza A – jadro (bez obrazovky)
 
 1. **Kľúč prepisu – spoločná funkcia.** Namiesto `klucPrepisu(def, dl, …)` sú v `ceny.ts` dve: `klucPrepisu(def,
    zaklad, katalog, vlastna)` (dnešný kľúč → `k-<uuid>` pri `prepisPodlaPolozky` a položke cenníka; vlastná voľba
@@ -880,3 +882,77 @@ Stav 26. 11. 2026 (vetva `k14`, fáza A – jadro, bez obrazovky). Kde sa stavba
     po naplnení 03 výmery nepotrebuje (polia 1 namiesto 4). Presun na `elektroinstalacia` urobí B3. Dočasný dymový test
     (zmazaný): 03 sa otvorí dnešným editorom výskytu, Kompletná zdravotechnika = 28 položiek · 3 008,17 €, vypnutie
     veci a Ctrl Z, prechod krokmi – bez chyby v konzole.
+
+### Fáza B1 – obrazovka v zákazke (§5)
+
+1. **Súčasť Rozvodov `pripojenia` má `mj: 'ks'`** (zmena dát fázy A) – položka cenníka je v ks; bez toho rozpočet písal
+   „3 sety × 145,00 €“. Sumy sa nemenia.
+2. **Spoločné prvky 01 / 02 iba s voliteľnými propmi** (`RiadokMaterialu` – rozloženie „montaz“, veta vypnutého riadku,
+   čip, parameter ceny pre „Uložiť do Správy“; `PoleCeny` v riadku; `ParameterVolby` – poznámka pod; `EsteSaHodi`,
+   `VlastnaPraca`, `VlastnaVolba`, `Odporucania`, `PasMiestnosti`, `KontextDynamicky` – `ZakladPohladu.ine`); 01 a 02 sa
+   nemenia.
+3. Riadok montáže je v jednom riadku od 640 px šírky zoznamu (1 440), pri 1 280, 1 024 a 390 dvojriadkový.
+4. Rýchly štart skočí na prvý krok (Rozvody) ako 01 / 02; oznam s Vrátiť je v spodnej lište; tlačidlo odporúčania je
+   vedľajšie („Zložiť a vrátiť · 374,00 €“); hlavičky Presunu meračov a Dopravy v štýle 01 („55,00 € / ks“, „0,44 € /
+   km“); „od … za kus“ aj pri veciach bez volieb; odobratie veci cez hlavičku s oznamom; placeholder vlastného radiátora
+   „napr. iný typ a rozmer“.
+5. Vlastná položka na konci kroku 03 má pole Množstvo (definícia bez plôch – ako materiál 02), nie „odkiaľ množstvo“;
+   oznam „Pridaná položka“. Zákazka bez miestností: „Zákazka nemá miestnosti – ťuknutím na „Inde“ pridáte jeden kus.“
+6. Nepostavené (§10.1): tichý pás „Ukážka…“ a hárok so simuláciou miestností.
+
+### Fáza B2 – Správa (§6)
+
+1. **Mení editor 01 a 02 iba možnosťami výberu:** „Kusy po miestnostiach“ v zdroji množstva a „Miestnosti s oknom“
+   v návrhu sa ponúkajú pri každej definícii; ostatné polia vecí iba podľa tvaru (`maVeci`, `jeVec`) – test overuje, že
+   01 a 02 ich nemajú. Vymazanie návrhu pri zmene zdroja platí aj v 01. Podnadpis rýchleho štartu je pre všetky
+   definície „pridá … ponúka sa, kým v konfigurátore nič nie je“.
+2. `DataDefinicieSpravy.ine` = všetky ostatné aktívne definície; editor overuje definíciu s nimi rovnako ako server.
+3. Veta pravidla „iba keď Batéria je Stojanková“; prepínač „Stačí jedna / Všetky“ iba v podmienke nad iným
+   konfigurátorom; cena súčasti veci nemá pásma ani „pri ostatných voľbách“, kým nie sú vyplnené.
+4. Výber „Práca“ v 02 neponúka veci 03 bez hlavného riadku (dlaždice 03 s hlavným riadkom áno); box „bez definície“
+   menuje aj 03.
+5. Server „Uložiť do Správy“ pri vlastnej položke veci berie vec z jej výskytu (`VlastnaDlazdica.vyskyt`), `vstup.krok`
+   ignoruje; vlastná položka veci = nová súčasť veci (vypnutá, čip s jej názvom), s cenou nová položka cenníka.
+
+### Fáza B3 – integrácie (§8)
+
+1. Návrh „do každej miestnosti s oknom“ v `navrhni_prace` ako `["navrh"]`, nie nový enum – schéma aj popis nástroja
+   ostali bajtovo rovnaké (cache 01).
+2. Blok 03 v texte pre AI je kratší (2 356 znakov ≈ 0,7 – 0,85 tis. tokenov): zapnuté súčasti sa neuvádzajú (vyplývajú
+   z volieb), iba doplnky; neznámu súčasť nástroj odmietne so zoznamom všetkých súčastí.
+3. „Bez ceny“ podľa riadkov iba pri dlaždici bez hlavného riadku (01 bez zmeny); vypnutá vec so zapamätaným výskytom
+   dostane kusy jadrom `pridajKusy` (zapamätaný výskyt sa nahradí, Vrátiť ho vráti); počet bez miestnosti sa porovná so
+   súčtom kusov návrhu; poradie výskytov v skripte = kanonický tvar volieb (ako 01).
+4. Háčik `ObsluhaDlazdic.uprav` (v súbore B1 `SkladanieDynamicke.tsx`) – zmena volieb ako klik a ukázanie výskytu
+   v jeho kroku; po zlúčení s B1 funguje aj s novým editorom veci (overené E2E vo fáze C).
+5. Nad rámec: prípad evaluácie `prace-veci` (iba mock) a oprava starej chyby `kontrolyTextu` (suchý beh evaluácií padal
+   od kola k11); `e2e/k4-vymery.spec.ts:72` presunutý na `elektroinstalacia`.
+
+### Fáza C – spojenie a záverečná kontrola
+
+1. **Vec bez miesta:** `pridajZoStartu` hlási vec, ktorú štart nemá kam dať, dôvodom `bezMiesta` s miestom (`MiestoVeci`:
+   s oknom / s dverami / vhodná; `TEXT_MIESTA_VECI`). Rýchle štarty v zákazke rátajú tým istým `pridajZoStartu` ako klik
+   (predtým `konfigZRychlehoStartu` – výsledok pri prázdnom module rovnaký): štart bez výsledku je stíšená karta bez
+   kliku s vetou „Najprv pridajte miestnosť s oknom.“, štart, z ktorého vec vypadne, má pod sumou „Radiátor sa nepridá –
+   zákazka nemá miestnosť s oknom“. 01 / 02 bez zmeny (vec nemajú).
+2. **Skript v zákazke bez miestností:** „Veci sú pod „Inde“, kým zákazka nemá miestnosti – potom ich v konfigurátore
+   presuniete.“ a „Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“; veta o prácach („dostanú množstvo, keď vo
+   Výmerach doplníte miestnosti“) ostáva iba pri definícii bez vecí alebo s plochami (01, 02 bez zmeny).
+3. **Agent:** príklad pod poľom v definícii s vecami „pridaj 4× radiátor“ (vec s návrhom, počet = kusy návrhu v zákazke –
+   `DlazdicaPrikazu.vec.kusyNavrhu`; množné číslo sa nehádá), bez miestností „pridaj wc závesné“; príklad musí pravidlom
+   prejsť ako vec s tým počtom. „(spolu N ks)“ = kusy veci cez všetky výskyty. „Uložiť zákazku ako skript“: ručné
+   rozmiestnenie pri veci jej rečou (`Nezahrnute.upravyVeci`).
+4. **„Uložiť do Správy“ pri vlastnej položke veci** v rozhraní (riadok vlastnej položky v editore veci; dialóg „Položka …
+   pribudne v Správe pri tejto veci – ďalšie zákazky ju ponúknu v „Ešte sa hodí“.“). Ďalšie uloženie do tej istej ešte
+   nepoužitej revízie ju zmení na mieste (copy-on-write iba pri revízii, ktorú používa zákazka).
+5. **Správa:** karta veci „od 141,57 € za kus · 5 riadkov“ (`cenaZaKus` nad definíciou s jednou dlaždicou); karta
+   „Vlastná položka“ v definícii bez plôch (02, 03) „Názov, jednotka, množstvo a cena“ (`ratanieZPloch`); nápoveda „Počet
+   na kus“ na šírku formulára; náhľad rýchleho štartu a odporúčania pri veciach ráta aj miestnosti šablóny bez rozmerov
+   (`miestnostiNahladu(sablona, def)`).
+6. **Texty a dáta:** chyba prázdneho názvu pri veci a v definícii s vecami „Doplňte názov položky.“; ikona Rozvodov
+   `rozvody` z ukážky (`rura` 01 a 02 sa nemení); riadok Rozvodov „Pripojenia“ (predmet riadku sa nemení – `nazovRiadku`
+   je položka cenníka).
+7. **E2E švov** `e2e/k14-zdravotechnika.spec.ts` – čo specy balíkov nevideli spojené (Uložiť do Správy zo zákazky, agent
+   na obrazovke veci, štarty bez miestností, „Vrátiť“ z oznamu miestnosti, kód miestnosti, bez ceny so skokom, vzorová
+   zákazka, klávesnica, súbeh, odoslaná verzia). Upravené očakávanie: `e2e/k14-sprava-zdravotechnika.spec.ts` – karta WC
+   „od 141,57 € za kus · 5 riadkov“ (predtým „Kusy po miestnostiach · 5 riadkov“ – zmena textu karty v bode 5).
