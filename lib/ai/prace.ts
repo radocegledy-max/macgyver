@@ -12,7 +12,7 @@ import { z } from '@/lib/zod'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { norm, parseNum } from '@/lib/kalkulacia/format'
-import { generujModul } from '@/lib/kalkulacia/konfigurator'
+import { generujModul, kodyVoVolbach } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
 import { ChybaPrace, popisVyskytu, pridajPrace, type VstupPrace } from '@/lib/konfigurator/dynamicky/prace'
@@ -43,7 +43,7 @@ export type PodkladyPrac = {
   sablonyMiestnosti: readonly SablonaMiestnosti[]
 }
 
-/** Kód novej miestnosti: prvý voľný `m1`, `m2` … (ako editor miestností). */
+/** Kód novej miestnosti: prvý voľný `m1`, `m2` … (ako editor miestností; `obsadene` aj s kódmi vo voľbách – §4.3). */
 function dalsiKod(obsadene: ReadonlySet<string>): string {
   let i = 1
   while (obsadene.has(`m${i}`)) i++
@@ -93,7 +93,8 @@ export const navrhniMiestnosti: NastrojAi = {
       if (n === null || d(n).lte(0) || d(n).gt(100)) throw new ChybaNastroja(`${co} musí byť kladné číslo v metroch (najviac 100).`)
       return naPresnost(n, 'mnozstvo')
     }
-    const obsadene = new Set(k.pracovny.miestnosti.map((m) => m.kod))
+    // kód odobratej miestnosti, na ktorý ešte odkazujú voľby konfigurátorov, nová miestnosť nedostane (§4.3)
+    const obsadene = new Set([...k.pracovny.miestnosti.map((m) => m.kod), ...kodyVoVolbach(k.pracovny)])
     const ops: Operacia[] = v.miestnosti.map((m) => {
       const kod = dalsiKod(obsadene)
       obsadene.add(kod)

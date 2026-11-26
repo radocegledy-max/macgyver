@@ -7,6 +7,7 @@ import { DEFINICIA_01_ID, definicia01, idVyskytov, prazdnyKonfig, rozpocet01, sn
 import { pridajPrace } from '@/lib/konfigurator/dynamicky/prace'
 import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { malyRozpocet } from '@/lib/testy/operacie'
+import { DEFINICIA_03_ID, definicia03, konfig03, rozpocet03, snimka03, vec } from '@/lib/testy/zdravotechnika'
 import { novaPolozka } from '@/lib/testy/tvorba'
 
 import type { KrokSkriptu } from './kroky'
@@ -273,6 +274,26 @@ describe('spustenie skriptu', () => {
     expect(v3.preskocene).toEqual([{ dovod: 'rychlyStartNeexistuje', nazov: 'Nič', modul: 'stavba-praca' }])
     const v4 = spustiSkript(rozpocet(), [{ druh: 'rychlyStart', modul: 'm1', nazov: 'X', start: { druh: 'definicia', id: 'kupelna' } }], kontext())
     expect(v4.preskocene).toEqual([{ dovod: 'bezDefinicie', nazov: 'X', modul: 'm1' }])
+  })
+
+  it('rýchly štart 03 v zákazke s inými miestnosťami: kusy podľa značiek a okien tej zákazky; zapnutá vec ostane', () => {
+    const miestnosti = [
+      { kod: 'a1', nazov: 'Izba', poradie: 1, dlzka: '4', sirka: '3', vyska: null, dvere: 1, okna: 2, znacky: ['izba'] },
+      { kod: 'a2', nazov: 'Kúpeľňa', poradie: 2, dlzka: '2', sirka: '2', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'kupelna'] },
+      { kod: 'a3', nazov: 'Kuchyňa', poradie: 3, dlzka: '3', sirka: '3', vyska: null, dvere: 1, okna: 1, znacky: ['kuchyna'] },
+    ]
+    const r = rozpocet03(konfig03({ wc: [vec('w0', { a2: 2 })] }), miestnosti)
+    const k = kontext({ cenniky: {}, definicie: { [DEFINICIA_03_ID]: definicia03() }, aktivneDefinicie: { zdravotechnika: DEFINICIA_03_ID }, cenyDefinicii: { zdravotechnika: snimka03() }, noveId: idVyskytov('z') })
+    const v = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Kompletná', start: { druh: 'definicia', id: 'kompletna' } }], k)
+    expect(v.preskocene).toEqual([{ dovod: 'dlazdicaUzMaVyskyt', nazov: 'WC závesné', modul: 'zdravotechnika' }])
+    expect(v.vyskyty).toEqual([{ modul: 'zdravotechnika', pocet: 9 }])
+    const a = aplikujDavku(r, v.operacie)
+    if (!a.ok) throw new Error(a.chyba.sprava)
+    const konfig = a.rozpocet.moduly[0]!.konfig!
+    expect(konfig.dlazdice.wc!.vyskyty.map((x) => x.id)).toEqual(['w0'])
+    expect(konfig.dlazdice.radiator!.vyskyty[0]!.rozmiestnenie).toEqual({ miestnosti: { a1: '1', a3: '1' }, inde: '0' })
+    expect(konfig.dlazdice.drez!.vyskyty[0]!.rozmiestnenie).toEqual({ miestnosti: { a3: '1' }, inde: '0' })
+    expect(a.rozpocet.moduly[0]!.polozky.find((p) => p.predmet.startsWith('Montáž vykurovacieho telesa –'))?.predmet).toBe('Montáž vykurovacieho telesa – Izba, Kuchyňa')
   })
 
   it('zákazka bez miestností – práce počkajú na miestnosti', () => {

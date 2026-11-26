@@ -24,9 +24,13 @@ export const NAJVIAC_KUSOV = 99
 /** Názov miestnosti s vlastným názvom pred prepísaním („Miestnosť 8“). */
 const VLASTNY_NAZOV = 'Miestnosť'
 
-/** Kód novej miestnosti: prvý voľný `m1`, `m2` … (kód sa nikdy nemení, voľby konfigurátorov naň odkazujú). */
-export function dalsiKodMiestnosti(miestnosti: readonly Pick<Miestnost, 'kod'>[]): string {
-  const kody = new Set(miestnosti.map((m) => m.kod))
+/**
+ * Kód novej miestnosti: prvý voľný `m1`, `m2` … (kód sa nikdy nemení, voľby konfigurátorov naň odkazujú). `pouzite` =
+ * kódy, na ktoré ešte odkazujú voľby konfigurátorov (`kodyVoVolbach` – docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.3): kód
+ * odobratej miestnosti sa novej neprizná, aby sa jej kusy a výskyty potichu nepresunuli do novej miestnosti.
+ */
+export function dalsiKodMiestnosti(miestnosti: readonly Pick<Miestnost, 'kod'>[], pouzite: ReadonlySet<string> = new Set()): string {
+  const kody = new Set([...miestnosti.map((m) => m.kod), ...pouzite])
   let i = 1
   while (kody.has(`m${i}`)) i++
   return `m${i}`
@@ -47,12 +51,15 @@ export function cipySablony(sablona: readonly SablonaMiestnosti[]): SablonaMiest
   return sablona.filter((s) => s.nazov.trim() !== '')
 }
 
-/** Pridanie miestnosti zo šablóny (rozmery, dvere, okná a značky zo Správy; výška = predvolená verzie). */
-export function pridanieZoSablony(s: SablonaMiestnosti, miestnosti: readonly Miestnost[]): Operacia {
+/**
+ * Pridanie miestnosti zo šablóny (rozmery, dvere, okná a značky zo Správy; výška = predvolená verzie); `pouzite` = kódy
+ * vo voľbách konfigurátorov (`dalsiKodMiestnosti`).
+ */
+export function pridanieZoSablony(s: SablonaMiestnosti, miestnosti: readonly Miestnost[], pouzite?: ReadonlySet<string>): Operacia {
   return {
     typ: 'miestnost.pridaj',
     miestnost: {
-      kod: dalsiKodMiestnosti(miestnosti),
+      kod: dalsiKodMiestnosti(miestnosti, pouzite),
       nazov: nazovNovejMiestnosti(s.nazov, miestnosti),
       dlzka: s.dlzka,
       sirka: s.sirka,
@@ -66,13 +73,14 @@ export function pridanieZoSablony(s: SablonaMiestnosti, miestnosti: readonly Mie
 
 /**
  * Pridanie miestnosti s vlastným názvom: „Miestnosť N“ bez rozmerov (nič vopred – rozmer zadá používateľ, dovtedy
- * miestnosť do plôch neráta), jedny dvere a žiadne okno ako predvolená šablóna v DB, bez značiek.
+ * miestnosť do plôch neráta), jedny dvere a žiadne okno ako predvolená šablóna v DB, bez značiek. `pouzite` = kódy vo
+ * voľbách konfigurátorov (`dalsiKodMiestnosti`).
  */
-export function pridanieVlastnej(miestnosti: readonly Miestnost[]): Operacia {
+export function pridanieVlastnej(miestnosti: readonly Miestnost[], pouzite?: ReadonlySet<string>): Operacia {
   return {
     typ: 'miestnost.pridaj',
     miestnost: {
-      kod: dalsiKodMiestnosti(miestnosti),
+      kod: dalsiKodMiestnosti(miestnosti, pouzite),
       nazov: nazovNovejMiestnosti(`${VLASTNY_NAZOV} ${miestnosti.length + 1}`, miestnosti),
       dlzka: null,
       sirka: null,

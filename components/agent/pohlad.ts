@@ -196,17 +196,22 @@ export function volbyPraceCiKonfiguratora(
 const rozmer = (x: string) => fcislo(x, 0, 3)
 
 /**
- * Operácie `miestnost.pridaj` pre miestnosti z príkazu: kód `m1`, `m2` … (prvý voľný), názov bez duplicity („Spálňa 2“),
- * dvere, okná a značky zo šablóny miestností s rovnakým názvom (Správa → Jednotky a miestnosti), inak jedny dvere,
- * žiadne okno a bez značiek (ako „Vlastný názov“ v editore). Zosúladenie konfigurátorov s voľbami robí volajúci
- * (`operacieKonfiguratora`).
+ * Operácie `miestnost.pridaj` pre miestnosti z príkazu: kód `m1`, `m2` … (prvý voľný, bez kódov vo voľbách
+ * konfigurátorov `pouzite` – `kodyVoVolbach`), názov bez duplicity („Spálňa 2“), dvere, okná a značky zo šablóny
+ * miestností s rovnakým názvom (Správa → Jednotky a miestnosti), inak jedny dvere, žiadne okno a bez značiek (ako
+ * „Vlastný názov“ v editore). Zosúladenie konfigurátorov s voľbami robí volajúci (`operacieKonfiguratora`).
  */
-export function pridanieMiestnosti(miestnosti: readonly MiestnostPrikazu[], existujuce: readonly Pick<Miestnost, 'kod' | 'nazov'>[], sablony: readonly SablonaMiestnosti[]): Operacia[] {
+export function pridanieMiestnosti(
+  miestnosti: readonly MiestnostPrikazu[],
+  existujuce: readonly Pick<Miestnost, 'kod' | 'nazov'>[],
+  sablony: readonly SablonaMiestnosti[],
+  pouzite: ReadonlySet<string> = new Set(),
+): Operacia[] {
   const doteraz: Pick<Miestnost, 'kod' | 'nazov'>[] = [...existujuce]
   const out: Operacia[] = []
   for (const m of miestnosti) {
     const s = sablony.find((x) => norm(x.nazov.trim()) === norm(m.nazov.trim()))
-    const kod = dalsiKodMiestnosti(doteraz)
+    const kod = dalsiKodMiestnosti(doteraz, pouzite)
     const nazov = nazovNovejMiestnosti(m.nazov, doteraz)
     doteraz.push({ kod, nazov })
     out.push({

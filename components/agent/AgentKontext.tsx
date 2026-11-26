@@ -19,7 +19,7 @@ import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
-import { zdrojeDefinicie, type DefiniciaKonfiguratora, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import { kodyVoVolbach, zdrojeDefinicie, type DefiniciaKonfiguratora, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
@@ -848,7 +848,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
             sablony.current = o?.ok ? o.sablona : []
           }
           const rozpocet = obchod.stav().rozpocet
-          const ops = pridanieMiestnosti(r.miestnosti, rozpocet.miestnosti, sablony.current)
+          // kód odobratej miestnosti, na ktorý ešte odkazujú voľby, nová miestnosť nedostane (§4.3)
+          const ops = pridanieMiestnosti(r.miestnosti, rozpocet.miestnosti, sablony.current, kodyVoVolbach(rozpocet))
           let davka: Operacia[]
           try {
             davka = operacieKonfiguratora(rozpocet, definicie, { miestnosti: ops }, () => crypto.randomUUID())

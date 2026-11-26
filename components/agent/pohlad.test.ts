@@ -85,6 +85,9 @@ describe('miestnosti z príkazu', () => {
       ['m3', 'kúpeľňa', 1, 0, ['mokra', 'kupelna']],
       ['m4', 'Obývačka 3', 1, 0, []],
     ])
+    // kód odobratej miestnosti, na ktorý odkazujú voľby konfigurátorov, sa neopakuje
+    const sPouzitymi = pridanieMiestnosti([{ nazov: 'Komora', dlzka: '2', sirka: '1', vyska: null }], [{ kod: 'm1', nazov: 'Obývačka' }], sablony, new Set(['m2']))
+    expect(sPouzitymi[0]?.typ === 'miestnost.pridaj' && sPouzitymi[0].miestnost.kod).toBe('m3')
     const v = vetyMiestnosti(ops)
     expect(v.hlavna).toBe(`Pridané miestnosti: Obývačka 2 (4${NB}×${NB}5${NB}m), kúpeľňa (2${NB}×${NB}2,5${NB}m, výška 2,6${NB}m) a Obývačka 3 (3${NB}×${NB}3${NB}m).`)
     expect(vetyMiestnosti(ops.slice(0, 1)).hlavna).toMatch(/^Pridaná miestnosť: /)
