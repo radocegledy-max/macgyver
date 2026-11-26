@@ -10,7 +10,7 @@ import { NB } from '@/lib/kalkulacia/format'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { DefiniciaKonfiguratora, KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { idVyskytov, miestnostiVzoru } from '@/lib/testy/konfigurator'
+import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { DEFINICIA_03_ID, definicia03, konfig03, prazdnyKonfig03, rozpocet03, vec, vstup03 } from '@/lib/testy/zdravotechnika'
 import { vetyVeci } from '@/lib/agent/texty'
 import { aplikujDavku } from '@/lib/operacie'
@@ -103,6 +103,14 @@ describe('pravidlo „pridaj …“ s počtom a miestnosťou (pridajZPrikazu)', 
     expect(vety(m)).toEqual(['Pridané práce: Pomocný materiál (Na záver) a Presun meračov (Rozvody) · 2 ks.'])
     // zapnutú kusovú pravidlo nemení (rozpoznanie ju dá medzi už zapnuté)
     expect(pridajZPrikazu(k(), m.konfig, { zapnut: [], kusy: [{ id: 'merace', pocet: 5, miestnosti: null }] }).konfig).toBe(m.konfig)
+  })
+
+  it('01: „pridaj 3 parapety“ – kusová dlaždica s počtom (všeobecné, bez vetvy podľa konfigurátora)', () => {
+    const d01 = definicia01()
+    const v = pridajZPrikazu({ definicia: d01, miestnosti: M, vypocet: V, noveId: idVyskytov('p') }, prazdnyKonfig(), { zapnut: [], kusy: [{ id: 'parapety', pocet: 3, miestnosti: null }] })
+    expect(v.konfig.dlazdice.parapety?.vyskyty).toMatchObject([{ kusy: '3' }])
+    const x = vetyVeci(v, { uzZapnute: [], nenajdene: [], nejasne: [] }, dlazdicePrikazu(d01, prazdnyKonfig()), M, 'Inde')
+    expect(t(x.hlavna)).toMatch(/^Pridaná práca: Parapety \([^)]+\) · 3 ks\.$/)
   })
 
   it('zákazka bez miestností: kus ide pod „Inde“; viac vecí naraz = jedna zmena, predvolené voľby s názvom', () => {
