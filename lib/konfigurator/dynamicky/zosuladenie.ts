@@ -89,21 +89,29 @@ export function pouziteKatalogy(definicia: DefiniciaKonfiguratora, konfig: Konfi
 
 /**
  * Snímka cien iba pre používané položky: zo snímky volieb, chýbajúce z cenníka definície. Názov položky
- * (`SnimkaCeny.nazov`) ostáva iba pri položkách, ktorých názov ide do riadku materiálu – snímky 01 sú bez neho.
+ * (`SnimkaCeny.nazov`) ostáva iba pri položkách, ktorých názov ide do riadku materiálu, pri definícii so
+ * `zlucitRiadky` pri všetkých (predmet zlúčeného riadku) – snímky 01 sú bez neho. Predaj položky s vlastnou cenou
+ * (`SnimkaCeny.predaj`) ostáva iba pri definícii s `predajZCennika` (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3) –
+ * voľby 01 – 03 sa nezmenia ani o bajt.
  */
 export function snimkaVolieb(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, ceny: MoznostiZosuladenia['ceny']): KonfigModulu['ceny'] {
   const out: KonfigModulu['ceny'] = {}
   const { vsetky, nazvy } = katalogyVolieb(definicia, konfig)
+  const vsetkyNazvy = definicia.zlucitRiadky === true
+  const sPredajom = definicia.predajZCennika === true
   for (const id of [...vsetky].sort()) {
     const s = konfig.ceny[id] ?? ceny?.[id]
     if (!s) continue
-    if (s.nazov === undefined || nazvy.has(id)) {
+    const bezNazvu = s.nazov !== undefined && !vsetkyNazvy && !nazvy.has(id)
+    const bezPredaja = s.predaj !== undefined && !sPredajom
+    if (!bezNazvu && !bezPredaja) {
       out[id] = s
       continue
     }
-    const bezNazvu: SnimkaCeny = { ...s }
-    delete bezNazvu.nazov
-    out[id] = bezNazvu
+    const x: SnimkaCeny = { ...s }
+    if (bezNazvu) delete x.nazov
+    if (bezPredaja) delete x.predaj
+    out[id] = x
   }
   return out
 }
