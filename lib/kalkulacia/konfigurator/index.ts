@@ -93,6 +93,7 @@ export {
   obsadeneMiestnosti,
   pridajZoStartu,
   rozmiestnenieStartu,
+  startZOdporucania,
   TEXT_MIESTA_VECI,
   vyberMiestnosti,
 } from './volby'

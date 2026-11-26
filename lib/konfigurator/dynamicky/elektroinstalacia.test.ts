@@ -6,11 +6,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Sucast } from '@/lib/kalkulacia/konfigurator/typy'
-import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator/volby'
+import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { VYCHODZI_VYPOCET_MIESTNOSTI as VYPOCET } from '@/lib/kalkulacia/konfigurator/miestnosti'
+import { najdiDlazdicu, pridajZoStartu } from '@/lib/kalkulacia/konfigurator/volby'
 import { aplikujDavku } from '@/lib/operacie'
 import { idVyskytov } from '@/lib/testy/konfigurator'
 import { definicia03 } from '@/lib/testy/zdravotechnika'
-import { DEFINICIA_04_ID, definicia04, idKatalogu04, konfig04, miestnostiSablony04, rozpocet04, snimka04, vec04, vypinac04 } from '@/lib/testy/elektroinstalacia'
+import { DEFINICIA_04_ID, definicia04, idKatalogu04, konfig04, miestnostiSablony04, prazdnyKonfig04, rozpocet04, snimka04, vec04, vypinac04 } from '@/lib/testy/elektroinstalacia'
 import { cielPolozky } from '@/lib/konfigurator/skoky'
 import { pridajKus } from './akcie'
 import { definiciaSchema, overDefiniciu } from './definicia'
@@ -164,6 +166,19 @@ describe('snímka cien, zosúladenie, strážca a skok pri zlúčených riadkoch
     expect(cielPolozky(r3, 'elektroinstalacia', krabice.id)).toMatchObject({ druh: 'tabulka', polozkaId: krabice.id })
     const zly = { ...r3, moduly: [{ ...r3.moduly[0]!, polozky: r3.moduly[0]!.polozky.map((p) => (p.id === krabice.id ? { ...p, konfigKluc: `k-${idKatalogu04('B10')}:rozvadzac` } : p)) }] }
     expect(cielPolozky(zly, 'elektroinstalacia', krabice.id, { definicie })).toMatchObject({ druh: 'tabulka' })
+  })
+
+  it('Kontrola pred odoslaním: riadky s cenou „príklad“ (own, nie fixed) dostanú upozornenie; prepísaná cena nie', () => {
+    const r = uloz(rozpocet04(), pridajZoStartu(def, def.rychleStarty[0]!, prazdnyKonfig04(), miestnostiSablony04(), VYPOCET, idVyskytov('k')).konfig)
+    const upozornenie = (x: typeof r) => {
+      const u = vypocitajZakazku(x).moduly.elektroinstalacia?.upozornenia.find((y) => y.kod === 'cenaPriklad')
+      return u && { sprava: u.sprava.replace(/\u00a0/g, ' ') }
+    }
+    // Kompletná: rámček, prístroj a kryt spínača č. 1 (3 z 5 položiek „príklad“)
+    expect(upozornenie(r)?.sprava).toBe('3 položky majú cenu „príklad“ – overte ich.')
+    const m = r.moduly[0]!
+    const k = { ...m.konfig!, prepisyCien: { [`k-${idKatalogu04('Rámček 1-násobný')}`]: { predajMj: '2.2', nakupMj: null } } }
+    expect(upozornenie(uloz(r, k))?.sprava).toBe('2 položky majú cenu „príklad“ – overte ich.')
   })
 
   it('pravidlo „na kus“ / deliteľ do Správy: vstup s číslom alebo null', () => {

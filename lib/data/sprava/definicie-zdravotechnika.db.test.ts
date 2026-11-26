@@ -89,20 +89,23 @@ afterAll(async () => {
 })
 
 describe('načítanie a uloženie definície 03', () => {
-  it('editor 03 dostane všetky ostatné konfigurátory s dlaždicami (odporúčanie) a zdroj materiálu iba 01', async () => {
+  it('editor 03 dostane všetky ostatné konfigurátory s dlaždicami (odporúčanie) a zdroje materiálu (01, 04)', async () => {
     const d = await nacitaj()
     expect(d).toMatchObject({ modulKod: KOD, revizia: 1, pouziva: 0, prirazka: '0.1' })
     expect(d.definicia?.kroky.map((k) => k.nazov)).toEqual(['Rozvody', 'Kúpeľňa a WC', 'Kuchyňa', 'Kúrenie', 'Na záver'])
     expect(d.ine.map((z) => [z.kod, z.nazov])).toEqual([
       ['stavba-praca', 'Stavba – práca'],
       ['stavba-material', 'Stavba – materiál'],
+      // od kola k15 aj 04 Elektroinštalácia
+      ['elektroinstalacia', 'Elektroinštalácia'],
     ])
     expect(miestoDlazdice(d.ine[0]!.definicia, 'malba')?.dlazdica.nazov).toBeTruthy()
-    expect(d.zdroje.map((z) => z.kod)).toEqual(['stavba-praca'])
+    // zdroj materiálu = konfigurátor, ktorý sám nepočíta z iného (od kola k15 aj 04)
+    expect(d.zdroje.map((z) => z.kod)).toEqual(['stavba-praca', 'elektroinstalacia'])
     expect(d.polozky[await idPolozky('Montáž vane')]).toMatchObject({ priklad: true, nakupMj: '86.3636' })
-    // editor 01 vidí 02 a 03, konfigurátor bez dlaždíc všetky tri
-    expect((await nacitaj('stavba-praca')).ine.map((z) => z.kod)).toEqual(['stavba-material', 'zdravotechnika'])
-    expect((await nacitaj('okna')).ine.map((z) => z.kod)).toEqual(['stavba-praca', 'stavba-material', 'zdravotechnika'])
+    // editor 01 vidí 02, 03 a 04, konfigurátor bez dlaždíc všetky štyri
+    expect((await nacitaj('stavba-praca')).ine.map((z) => z.kod)).toEqual(['stavba-material', 'zdravotechnika', 'elektroinstalacia'])
+    expect((await nacitaj('okna')).ine.map((z) => z.kod)).toEqual(['stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia'])
   })
 
   it('WC: kam ide prvý kus, nový riadok s počtom na kus 2 iba pri voľbe – uloží sa (nepoužitá revízia na mieste)', async () => {

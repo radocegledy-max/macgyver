@@ -898,3 +898,65 @@ položky s `predaj_mj` ≠ nákup × prirážka modulu (preto voľba definície)
 `silaZhody`; stabilita `key` bunky pri vzniku výskytu; výkon pohľadu pri 4× CPU; presun `k4-vymery` na `podlaha`
 (4 polia); `lib/ai/moduly.db.test.ts` po seede 04; trasa odkazu „Zvyčajné počty“ do Správy; snímky ukážky 12 – 17
 a `x-*` som videl iba 14 (videl som 04, 07, 14; ostatné podľa zadania ukážky a UKS).
+
+---
+
+## 11. Odchýlky pri stavbe – fáza A
+
+Stav 26. 11. 2026 (vetva `k15`). Kde sa jadro od textu §2 – §9 odchýlilo a prečo.
+
+1. **Vlastná prirážka je stĺpec položky cenníka (rozhodnutie koordinátora počas fázy A, prednosť pred §3.3, §7.1 a
+   §10.1 bod 1).** Porovnanie `predaj_mj` s predvolenou prirážkou modulu by sa pokazilo pri zmene prirážky
+   konfigurátora (44 položiek s historickým `predaj_mj` = nákup × 1,1 by sa tvárilo ako „vlastná 10 %“). Nový stĺpec
+   `katalog_polozka.vlastna_prirazka` (`podiel`, nullable, CHECK null alebo 0 – 100) – **migrácia
+   `0017_vlastna_prirazka`** (iba stĺpec a CHECK; jediná migrácia kola). `cenyKatalogovDb(tx, ids, datum)` dáva
+   `SnimkaCeny.predaj` = round4(nákup × (1 + vlastná)) pri položke s vlastnou prirážkou, cene bez cenníkovej ceny
+   a nákupe > 0 (`predajPriVlastnejPrirazke`); prirážky modulov nečíta. Seed 04 iba pri prvom naplnení zapíše vlastnú
+   prirážku položkám bez nej, ktorých platný predaj ≠ round4(nákup × (1 + prirážka konfigurátora)) – najkratšia
+   prirážka, ktorá dá ich predaj (`najkratsiaPrirazka`: 2, potom 4, inak 10 miest; vo vzore 7 × 0,38 vrátane
+   nepoužitej „Rámček“ a hrebeň 1,2); 5 nových položiek vznikne s 0,38. Záznamy cien sa nemenia, ručne zmenenú
+   prirážku seed neprepíše. Riadok `own` (prirážka round10(predaj ÷ nákup − 1)) a zlatá sada bez zmeny.
+2. **„Vec bez kusu sa neráta ako pridaná“ (§4.3) iba pri veci v kroku s mriežkou** (`jeVecVMriezke`). Mimo mriežky
+   (03, Spotrebiče 04) ostáva „zapnutá s výskytom“ – výstup 03 je bajtovo rovnaký aj pri výskytoch bez kusu z AI alebo
+   skriptu (snímka 03 ich obsahuje). Jadro: `jePridana`, `pridaneVyskyty`, `nicNiePridane` (pre `bezVyskytu` v pohľade
+   – B1), `platiStav` (leaf s `ak` nad pridanými výskytmi), `pridajZoStartu` (prázdne stĺpce nahradí). To isté platí pre
+   prázdny výskyt: `pridajVyskyt` a `uberKus` majú novú vetvu iba v mriežke; `pridajVyskyt` na stĺpci bez výskytu
+   (vec vypnutá) založí prázdny prvý výskyt **a** nový stĺpec (používateľ vidí stĺpec bez výskytu – „pridať ďalší“ má
+   pribudnúť vedľa neho).
+3. **Mená a podpisy akcií:** `nastavKusyVMiestnosti(k, konfig, id, vyskyt | null, kod | null, n: number)` vracia
+   `{ konfig, vyskyt, odobrate }` (mimo mriežky klesnutie na 0 ako „−“ pri poslednom kuse); voľba v stĺpci bez výskytu
+   je nová `zvolParameterStlpca(k, konfig, id, vyskyt | null, parameter, hodnota)` (`zvolParameter` kontext nemá);
+   `nastavCisloSucasti(k, konfig, id, vyskyt, sucast, hodnota | null)` si pole (`krat` / `delitel`) vyberie podľa
+   pravidla súčasti, hodnota z definície = „pôvodné“ (prepis zanikne); `vyplnZvycajne` vracia
+   `{ konfig, pridane: { dlazdica, vyskyt, kusy }[] }`, vypnutú vec zapne s novým výskytom (zapamätané nahradí – ako
+   `nastavKusyVMiestnosti`), skrytú iba zapnutú; `odoberRiadok(konfig, kluc, zlozenie?)` vracia pri zlúčenom riadku aj
+   `casti`. `zlucRiadky(riadky, konfig)` definíciu nepotrebuje; slug sekcie `slugSekcie`, kľúč `klucZluceneho(katalog,
+   sekcia, pripona?)`.
+4. **Upraviteľná súčasť s číslom pravidla** (`hlavne.krat`, `kusyDlazdic.delitel`) mení v zákazke iba to číslo –
+   `StavSucasti.mnozstvo` sa pri nej neuplatní (01 – 03 takú súčasť nemajú). `SucastVyskytu.naKus` je iba pri
+   upraviteľnej súčasti s `krat`; `zDlazdic.delitel` pri každom pravidle s deliteľom; pri `zRiadkov` je
+   `zDlazdic.dlazdice` súčet riadkov so značkou po dlaždiciach definície, ktoré takú súčasť majú (aj s 0, skrytá iba
+   s kusmi).
+5. **Odporúčanie s „pridá aj“** skladá jadro: `startZOdporucania(o)` vo `volby.ts` (výskyt odporúčania alebo
+   predvolený výskyt dlaždice + `aj`); `startOdporucania` v pohľade sa nemenil (B1 ho nahradí). **`VyskytStartu.ak`** sa
+   vyhodnotí nad voľbami zákazky spolu s ostatnými výskytmi štartu (aj v `konfigZRychlehoStartu`) – prívod sa pridá aj
+   vtedy, keď doska už v zákazke je.
+6. **`overDefiniciu`** – mriežka bez veci a vec v mriežke bez opakovania sú `upozornenia` (pole výsledku iba keď
+   nejaké sú, aj pri `ok: false`); zvyčajné počty a deliteľ sú kanonické celé čísla v zod schéme.
+7. **Značka `chodba`: `ZNACKY_MIESTNOSTI.Chodba` ostáva `[]`** (odchýlka od §7.4). So zmenou by sa zmenili vstupy
+   testov 01 – 03 (`miestnostiVzoru`, zlatý reťazec textu pre AI) a `naplnSablonyMiestnosti` by prázdnej šablóne Chodba
+   značku dopĺňal pri každom nasadení (aj keď ju Admin odoberie). Novú inštaláciu pokryje seed 04 – beží v tej istej
+   transakcii hneď po založení šablón a Chodbe značku pridá; miestnosti vzorovej zákazky ostávajú bez nej ako v ostrej.
+8. **Definícia 04 – dáta:** MJ riadkov z cenníka (`OdkazyKatalogu04.mj`, záloha v definícii); „Vlastná položka“ na
+   konci každého kroku okrem mriežky (ukážka `htmlNova`); sekcie krokov podľa najčastejšej sekcie riadkov – Miestnosti
+   „Elektromontážne práce“, Spotrebiče „Montáž svietidiel …“, Rozvádzač „Rozvádzač“, Sekanie „Elektromontážne práce“,
+   Na záver „Elektroinštalačný materiál“. Káble internetu, dosky a ventilátora sú upraviteľné a so značkou `kabel`
+   (ukážka: `KABLE`); prívod a pospojovanie upraviteľné bez značky. Ikony sú názvy z §5 (kreslí ich B1).
+9. **Zlatá sada:** všetky čísla §3.6 na cent; Kompletná presne 2 969,4041000018 (prirážky na 10 miest), Iba výmena
+   451,6946000018, Kuchyňa 717,7298000003. Nad vzorovou zákazkou (Chodba bez `chodba`) dá Kompletná v Chodbe 1 / 1 / 1 / 0.
+10. **Mimo územia fázy A, iba aby sa typ zostavil:** `components/sprava/konfiguratory/definicia/UlozitDoSpravy.tsx`
+    (veta dialógu pre `druh: 'pravidlo'`) a `lib/data/sprava/definicie.ts` (`druh: 'pravidlo'` zatiaľ hláška „ešte nie
+    je hotové“ – zápis do Správy dorobí B2). `lib/konfigurator/dynamicky/pohlad.ts` zmenu nepotreboval.
+11. **Výstup 01 – 03** stráži `snimka-0102.test.ts` (doplnená o `snimkaVolieb` 01 / 02, miestnosti bez `chodba`)
+    a nový `snimka-03.test.ts` (generátor, odhady, štarty aj bez miestností, nové výskyty, snímka cien, akcie nad
+    kusmi, 40 náhodných volieb) – odtlačky vyrobené nad `k15` 1eb51b4 pred zmenou jadra, zhodné.
