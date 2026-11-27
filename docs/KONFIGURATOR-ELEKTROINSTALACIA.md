@@ -913,7 +913,9 @@ a `x-*` som videl iba 14 (videl som 04, 07, 14; ostatné podľa zadania ukážky
 
 ---
 
-## 11. Odchýlky pri stavbe – fáza A
+## 11. Odchýlky pri stavbe
+
+### Fáza A – jadro
 
 Stav 26. 11. 2026 (vetva `k15`). Kde sa jadro od textu §2 – §9 odchýlilo a prečo.
 
@@ -979,3 +981,107 @@ Stav 26. 11. 2026 (vetva `k15`). Kde sa jadro od textu §2 – §9 odchýlilo a 
     „34 položiek · 2 969 €“, „8 · 452 €“, „21 · 718 €“, Kompletná = 34 položiek · 2 969,40 €, Vrátiť, vec a kroky bez
     chyby v konzole. **Pre B1:** sumy vecí a krokov v dnešnom pohľade sú pri zlúčených riadkoch 0 € (`suhrny` sčítava
     riadky podľa kľúča výskytu) – treba ich rátať z `castiRiadkov` / `odhadVolieb` (§3.4).
+
+### Fáza B – B1 obrazovka, B2 Správa, B3 integrácie
+
+Stav 26. 11. 2026 (vetvy `k15-b1`, `k15-b2`, `k15-b3` zlúčené do `k15` bez konfliktov, šev obrazovka – agent 73399e6).
+
+**B1 – obrazovka v zákazke (§5).**
+
+1. **Sumy zo súčtov častí:** `zakladSum` v `pohlad.ts` = `castiRiadkov` + engine nad časťami (kontext `sumy`); kroky,
+   veci a výskyty pri zlúčených riadkoch („4 · 1 632 €“, veci 743,57 · 319,18 · 365,20 · 203,62). Bez zlučovania (01 – 03)
+   je základ ten istý objekt ako predtým. Rýchle štarty podľa `nicNiePridane`, „Pridať oboje“ cez `startZOdporucania`.
+2. **Cena v poli editora a na čipe = predaj z cenníka** (`riadokCeny`, `predajKatalogu` volajú `poliaCeny`
+   s `predajZCennika`) – Kryt zásuvky 1,2112 v poli, na čipe, v hlavičke stĺpca aj v rozpočte.
+3. **Ikony:** 15 namiesto 13 (zásuvka, vypínač, svetlo, internet, doska, ventilátor, LED pás, TV, rozvádzač, prívod,
+   skrinka, pospojovanie, kábel, prieraz, suť); „sadra“ sa nekreslí (definícia ju nemá); „drazka“ ostala tvarom z 01
+   (zmena by zmenila 01 a 02).
+4. **Texty:** ďalší stĺpec s rovnakými voľbami „Zásuvky (2)“ (UKS 5; ukážka „Zásuvky 2“); súhrn karty miestnosti
+   tvarmi z definície („1 internetová zásuvka“, ukážka „1 internet“); veta deliteľa pri 1 „1 na [1] – rovnako ako
+   zásuvky“; oznam ✕ zlúčeného riadku v 1. páde („– zásuvky, vypínače a internet“); Cestovné bez výjazdov – všeobecná
+   veta „Doplňte množstvo – kým nie je, v rozpočte sa neráta.“ (ako Doprava v 03); riadok rozpočtu „40 ks × 0,33 €“
+   (formát 01 – 03); pole ceny so 4 desatinnými miestami (existujúce `PoleCeny`).
+5. **„Vyplniť zvyčajné počty“ je vedľajšie tlačidlo** (ako odporúčania 01 – 03; ukážka plné) – hlavné ostáva „Ďalej“.
+6. **Klávesnica:** Tab ide po poliach a preskočí − / + (inak 96 zastávok), šípky menia počet, Enter = ďalší riadok
+   toho istého stĺpca (iba tabuľka).
+7. **Nový rozvádzač** sa kreslí ako Rozvody v 03 (riadok výskytu s rozbalením), ukážka ukazuje zloženie hneď.
+8. **Pás miestností** pri definícii bez okien ukazuje „7 miestností“ bez ikon okna (`pasMiestnosti().okna` podľa tvaru
+   definície; 01 a 03 s oknami).
+9. **Prázdny stĺpec:** voľba alebo prepis ceny v editore prázdneho stĺpca ho „zhmotní“ (vec zapnutá bez kusu, UKS 12);
+   kým sa nič nezmení, nič sa neuloží. Kľúč stĺpca je `<vec>:<poradie>` – prvé číslo v prázdnom stĺpci nestratí focus.
+10. **Spoločné prvky 01 – 03** dostali iba voliteľné vetvy (`RiadokMaterialu` – pole na kus a veta pod riadkom,
+    `PoleCisla` – voľba `upravene`, `PasMiestnosti` – `okna`, `EditorVeci`, `SkupinaMaterialu`, `RozpocetNazivo`);
+    výstup a vzhľad 01 – 03 overujú E2E k7 / k13 / k14 a prechod očami fázy C.
+11. **Výkon:** memo bunky (pole bez odberu kontextu, stabilné akcie cez ref) a riadkov rozpočtu; cieľ < 50 ms pri 4×
+    CPU nesplnený (medián 80 – 100 ms) – fáza C pozri nižšie.
+
+**B2 – Správa (§6).**
+
+1. **Matica zvyčajných počtov:** prázdne políčko = pre typ pravidlo nie je (miestnosť sa riadi ďalším typom); prázdny
+   stĺpec = vec sa nevypĺňa (prvé číslo zvyčajné počty zapne); „Iná miestnosť“ veci s pravidlami je povinná; nový typ
+   bez čísla drží riadok, kým ho Admin neodoberie.
+2. **Náhľad:** kým žiadna šablóna nie je „v novej zákazke“ (ostrá DB), veta znie „Na N miestnostiach zo šablóny: …“
+   nad všetkými šablónami (aj Komora, Balkón – čísla sa líšia od 25 / 12 / 16 / 3); miestnosť šablóny bez mena sa volá
+   kódom.
+3. **Tvar, nie kód:** „Ako sa ukážu veci“ sa ukáže aj pri kroku 03 s vecami (03 sa nezmení, kým Admin neprepne);
+   deliteľ a „Rátať kusy / riadky“ aj pri pravidle 03 Rozvody (predvolene ako doteraz); „Číslo sa dá zmeniť v zákazke“
+   aj pri súčastiach 03 s `krat` (zodpovedá jadru, §11 fáza A bod 4).
+4. **Vlastná prirážka** sa ukladá vlastným malým formulárom „Prirážka“ v sekcii Cena (nie v „Údaje položky“); voľba
+   z §10.1 bodu 1b pri novej cene sa nestavala (bod 11 – nová nákupná cena prirážku zachová sama).
+5. **`?krok=<id>`** pri `?zalozka=dlazdice` otvorí panel kroku (cieľ odkazu „Zvyčajné počty“); pravidlo zo zákazky
+   s `krat` 1 pole `krat` odstráni (ako formulár).
+6. **Chyba z k14 opravená:** voľby definície (`prepisPodlaPolozky`, `zlucitRiadky`, `predajZCennika`) neboli časťou
+   auditu – samotná zmena voľby sa ticho neuložila; pribudla časť `volby`.
+
+**B3 – agent, AI, skripty (§8.1).**
+
+1. Príklad „vyplň zvyčajné počty“, kým má niektorá prázdna miestnosť zvyčajné počty (nie iba pri celej prázdnej
+   mriežke); druhý príklad „pridaj 2 zásuvky do miestnosti Obývačka“ – pravidlo pozná aj „do miestnosti <názov>“
+   a koncovku „inde“ (čip „Inde“).
+2. „vyplň zvyčajné počty do <miestnosť>“ do miestnosti, ktorá už niečo má, nič nedá a povie to (počty by sa zdvojili).
+3. AI pri veci v mriežke: miestnosti a kusy sú povinné (bez nich chyba pre model), 0 je dovolená (cieľ),
+   `["zvycajne"]` dopĺňa iba miestnosti, kde vec ešte nie je; „nič sa nemení“ = veta `vynechane`, nie chyba.
+4. Skript s ručne upravenými počtami v mriežke dá zvyčajné počty (nie k14 „predvolené miesto s celkovým počtom“ – pri
+   zásuvkách bez miesta by všetko išlo pod „Inde“); nové pole `Nezahrnute.upravyZvycajne` a vlastná veta.
+5. Tvary veci z definície sú ďalšie názvy v pravidle „pridaj …“ („internetové zásuvky“ by inak išli AI).
+6. Blok 04 v texte pre AI bez `viacVyskytov` a s kratšou vetou o veciach (3 484 znakov); bloky 01 a 03 bajtovo rovnaké.
+7. `e2e/k4-vymery.spec.ts` (polia výmer) presunutý na `rezijne-naklady` (posledný v poradí, bez definície; §10.1 bod 8).
+
+### Fáza C – spojenie, celá kontrola a dokumenty
+
+Stav 27. 11. 2026 (vetva `k15`). Švy medzi balíkmi overuje `e2e/k15-elektroinstalacia.spec.ts` (celá cesta v jednom
+ťahu, „Uložiť do Správy“ pravidla a ceny, odkaz „Zvyčajné počty“ a zmena kuchyne 7 → 9, prirážka konfigurátora
+10 → 15 %, agent na mriežke, staršie zákazky, súbeh, odoslaná verzia, XLSX); ostatné časti cesty `k15-skladanie-elektro`,
+`k15-sprava-elektro`, `k15-integracie`.
+
+**Opravené pri spojení:**
+
+1. **História zmien** – časť definície `volby` (B2) mala popis „Časť definície · zmenené“; teraz „Ceny a riadky
+   v zákazke – rovnaké položky v jednom riadku“ so zapnutými voľbami (`components/sprava/historia/popisy.ts`).
+2. **„Aktualizovať cenník touto cenou“** (`DialogPodrobnosti`) pri položke s vlastnou prirážkou zmenil prirážku bez
+   slova; `ulozDoCennikaDb` vracia vetu `predajSVlastnouPrirazkouDb` (`VysledokUlozeniaDoCennika.sprava`) a dialóg ju
+   ukáže pod tlačidlami.
+3. **Rámik boxu mriežky** – nepriehľadný sticky stĺpec miestností prekrýval vnútorný tieň `ramik` (box bez ľavého okraja
+   a bez horného nad stĺpcom Miestnosť); obal tabuľky má `m-px`.
+4. **Výkon** – zoznam prác pre panel Agent (`dlazdicePrikazu`, jeho prihlásenie do panela) a riadky rozpočtu naživo sa
+   skladajú z odložených volieb (`useDeferredValue`); obrazovka a suma sa prekreslia hneď. Merania v ODCHYLKY (k15).
+
+**Overené bez zmeny kódu:** agent „pridaj 6 zásuviek do obývačky“ prejde na krok s mriežkou, otvorí editor stĺpca
+a ukáže mriežku; „vyplň zvyčajné počty“ editor neotvorí; „pridaj 4 zásuvky“ → čip miestnosti → kusy v bunke (aj pri 390).
+„Uložiť do Správy“ zo zákazky: „5 m na kus sa uloží …“, „1 na každých 5 zásuviek …“, cena krytu s vlastnou prirážkou
+(nákup ostane, zmení sa prirážka položky), nová revízia, nová zákazka ich ráta, rozpracovaná ostáva, zhoda „Správa už má tieto
+hodnoty“; Rozpočtár tlačidlo nevidí. Odkaz „Zvyčajné počty“ otvorí panel kroku s maticou. Cena v poli = cena v rozpočte
+aj po zmene v Správe. Staršia zákazka (Chodba bez `chodba` 1 / 1 / 1 / 0, WC iba s `mokra` 0 / 1 / 1 / 0; vzor s pôvodnými
+položkami 04 – suma bez zmeny). Odoslaná verzia na čítanie. XLSX: zlúčené riadky 04 po sekciách, krabice jeden riadok
+40 ks.
+
+**Zistené správanie, ktoré ostáva (nie je to chyba švu):**
+
+- **„Vrátiť“ z oznamu odobratej miestnosti je spätná zmena** (miestnosť sa pridá späť), nie krok histórie – Ctrl Z po
+  ňom miestnosť znova odoberie. Platí od k7 pre krok 2 aj pás miestností; kusy v mriežke sa vrátia oboma cestami.
+- **Súbeh zmeny miestností s mriežkou nevolá konflikt:** odobratá miestnosť nemení voľby 04 (kusy ostanú pod jej
+  kódom, mriežka ich ukazuje pod „Inde“) ani zlúčené riadky (bez miestností) – zápis druhého okna prejde a nič sa
+  nestratí; druhé okno ukazuje starý zoznam miestností, kým sa neobnoví. Súbeh v tej istej veci dá vetu „… medzitým
+  zmenil … Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.“
+- **Panel Agent od 768 px prekrýva pravú časť obsahu** (pevný panel 460 px, obsah sa nezúži – rovnako v 01 – 03 od k10);
+  pri širokej mriežke 04 sú pod ním pravé stĺpce a ✕ editora stĺpca, kým sa panel nezavrie.

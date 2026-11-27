@@ -1,12 +1,120 @@
 # Odchýlky aplikácie od zadania
 
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
-materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14.** Inak
+materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k15 – štvrtý dynamický konfigurátor 04 Elektroinštalácia (26. – 27. 11. 2026)
+
+**Prečo:** elektroinštalácia sa v Exceli rátala riadkami cenníka (krabice, otvory, káble, prístroje, ističe …), ktoré
+rozpočtár musel spočítať po kusoch. Zadávateľ schválil ukážku `…/podklady/ukazka04/ukazka-04-elektroinstalacia.html`:
+rozpočtár vyplní **mriežku miestnosti × veci** (zásuvky, vypínače, svetlá, internet) počtami alebo **zvyčajnými
+počtami**, krabice, káble, ističe, sekanie a sadra sa dopočítajú a rovnaké položky cenníka sú v rozpočte jeden riadok.
+Záväzný návrh, rozhodnutia koordinátora (§10.1) a odchýlky pri stavbe po fázach (§11):
+`docs/KONFIGURATOR-ELEKTROINSTALACIA.md`. Agent a skripty s mriežkou: `docs/AGENT.md` §14.
+
+**Čo platí teraz:**
+
+- **04 Elektroinštalácia** je dynamický konfigurátor na tom istom jadre ako 01 – 03. Jadro dostalo všeobecné schopnosti
+  (rozhoduje tvar definície, nikde kód modulu): krok so zobrazením **mriežka** (stĺpec smie mať 0 kusov), **zvyčajné
+  počty** podľa značiek miestnosti, **číslo pravidla upraviteľné v zákazke** („4 m na kus“, „1 na každé 4 zásuvky“),
+  **deliteľ** (nahor) a počet **z riadkov, ktoré naozaj vznikli** (sadra z krabíc), **predaj podľa cenníka**
+  (položka s vlastnou prirážkou → riadok `own`), **zlúčené riadky** (rovnaká položka + sekcia = jeden riadok s rozpisom
+  „odkiaľ“, sumy krokov a vecí z častí), podmienka „aspoň jeden **nový vývod**“, odporúčanie **„Pridá aj“** (jedno
+  tlačidlo, dve dlaždice), podmienený výskyt štartu a stíšený štart („Zákazka nemá kuchyňu.“), box **súhrnu riadkov**
+  („Káble sa rátajú samy“).
+- **Obrazovka v zákazke:** mriežka (tabuľka od 600 px šírky boxu, užšie karty miestností), pás zvyčajných počtov
+  s „Vyplniť zvyčajné počty“ a „Navrhnúť“ v prázdnom riadku, hlavička stĺpca („od 29,74 € za kus“ / „25 ks · 743,57 €“)
+  s editorom stĺpca pod mriežkou (voľby s cenou, „Z čoho sa to skladá“, pole „na kus“, ďalší stĺpec „Zásuvky ·
+  sadrokartón“), veta deliteľa s poľom, rozpočet naživo po sekciách firmy s „odkiaľ“ a ✕ zlúčeného riadku (vypne všetky
+  časti jednou zmenou), 15 čiarových ikon.
+- **Správa → Konfigurátory → Elektroinštalácia → Dlaždice a voľby:** „Ako sa ukážu veci“, matica zvyčajných počtov
+  (typ miestnosti × veci, „Iná miestnosť“, náhľad), „Ako sa to volá“, „Počet na kus“ s jednotkou, deliteľ, „Rátať kusy
+  vecí / riadky, ktoré vzniknú“, značky riadku, „Číslo sa dá zmeniť v zákazke“, odporúčanie „Pridá aj“ a podmienka
+  „jej voľba je …“, rýchly štart „podľa zvyčajných počtov“ a „Pridať iba keď“, box „Ceny a riadky v zákazke“.
+  Admin uloží zo zákazky do Správy číslo pravidla („5 m na kus“, „1 na každých 5 zásuviek“) aj cenu.
+- **Vlastná prirážka položky** (Správa → Cenník, iba konfigurátor s predajom z cenníka): pole „Prirážka: podľa
+  konfigurátora / vlastná [38] %“, údaj „vlastná prirážka 38 %“ pri cene; nová nákupná cena ju zachová, zmena prirážky
+  konfigurátora prepočíta iba položky bez nej.
+- **Agent a skripty:** „vyplň zvyčajné počty“, „pridaj 6 zásuviek do obývačky“, „pridaj 4 zásuvky“ (otázka čipmi
+  miestností) bez AI; AI `navrhni_prace` s cieľovým počtom v miestnosti; „Uložiť zákazku ako skript“ so zvyčajnými
+  počtami (v inej zákazke podľa jej značiek).
+
+**Odchýlky od návrhu a ukážky (fázy A – C; podrobne `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` §11):**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| vlastná prirážka | stĺpec položky cenníka `katalog_polozka.vlastna_prirazka` – **migrácia 0017** (jediná v kole), nie porovnanie `predaj_mj` s prirážkou konfigurátora | `predaj_mj` je história – pri 44 z 52 položiek nákup × 1,1 z importu; po zmene prirážky konfigurátora by sa všetky tvárili ako „vlastná 10 %“ (§10.1 bod 11) |
+| predaj podľa cenníka | **iba v 04** (voľba definície `predajZCennika`); údaj a pole vlastnej prirážky ukazuje Správa iba v cenníku takého konfigurátora | ostatné cenníky (01 – 03, starý konfigurátor) predávajú ďalej nákup × prirážka konfigurátora a `predaj_mj` je pre ne iba história; v ostrej DB nemajú položku s iným predajom (0 / 0 / 0). Zjednotenie ostatných cenníkov = samostatné kolo |
+| hrebeň prepojovací 1F | ostáva **30,80 €** z cenníka (vlastná prirážka 120 %), seed ho neopravuje | chyba vzorového Excelu (správne 15,40 €); firma ho opraví v Správe prepnutím na „podľa konfigurátora“ – potom Kompletná 2 954,00 € |
+| texty | „1 na každé 4 zásuvky“ **číslicou** („každé“ 2 – 4, „každých“ 5+; pri 1 „rovnako ako zásuvky“); nadpis „Z čoho sa to skladá“ ako 03; súhrn karty „1 internetová zásuvka“; „Zásuvky (2)“ | rod výrobku („jeden / jedna“) v dátach nie je; tvary sú dáto definície |
+| mriežka | **typ miestnosti pod názvom sa nekreslí** (riadok má iba názov) | typ = značky Admina bez diakritiky („kupelna“) |
+| zvyčajné počty | hárok „Zvyčajné počty“ z ukážky je v **Správe** (matica kroku); v zákazke iba pás návrhu a tichý odkaz pre Admina | R3 / UKS 3 – nastavenie firmy patrí do Správy |
+| zvyklosti | návrh zvyčajných počtov zo zvyklostí odoslaných ponúk (§8.3) **sa nestaval** | rozsah kola (§10.1 bod 9) |
+| „Vyplniť zvyčajné počty“ | vedľajšie tlačidlo (ukážka plné) | jedno hlavné tlačidlo na obrazovke („Ďalej“) |
+| klávesnica | Tab preskočí − / + (inak 96 zastávok); šípky menia počet; Enter = ďalší riadok stĺpca | §10.1 bod 6 |
+| ikony | 15 (nie 13); Drážkovanie má tvar drážky z 01, „sadra“ sa nekreslí | rovnaké meno ikony v 01 a 02 by zmenilo ich vzhľad |
+| Nový rozvádzač | riadok výskytu s rozbalením ako Rozvody v 03 (ukážka zloženie hneď) | generické správanie 03 |
+| Cestovné | bez výjazdov veta „Doplňte množstvo – kým nie je, v rozpočte sa neráta.“, v rozpočte bez upozornenia | ako Doprava v 03 (UKS 6) |
+| riadok rozpočtu | „40 ks × 0,33 €“, pole ceny so 4 desatinnými miestami | formát 01 – 03, existujúce `PoleCeny` (UKS 8) |
+| pás miestností | „7 miestností“ bez ikon okna | definícia 04 okná nepoužíva (01 a 03 ich majú) |
+| Správa – matica | prázdne políčko = pravidlo pre typ nie je (platí ďalší typ); „Iná miestnosť“ povinná; náhľad bez šablóny „v novej zákazke“ znie „Na N miestnostiach zo šablóny“ (v ostrej DB iné čísla než 25 / 12 / 16 / 3) | ostrá DB nemá šablónu „v novej zákazke“ |
+| Správa – tvar, nie kód | „Ako sa ukážu veci“, deliteľ a „Číslo sa dá zmeniť v zákazke“ sa ukážu aj pri 03 | prvky podľa tvaru definície; 03 sa nezmení, kým Admin neprepne |
+| Správa – vlastná prirážka | vlastný malý formulár „Prirážka“ v sekcii Cena; voľba pri novej cene (§10.1 bod 1b) sa nestavala | nová nákupná cena prirážku zachová sama (§10.1 bod 11) |
+| agent | „vyplň zvyčajné počty do <miestnosť>“, ktorá niečo má, nič nedá; „pridaj 2 zásuvky do miestnosti Obývačka“ (názov v 1. páde); tvary veci = ďalšie názvy | počty by sa zdvojili; skloňovanie sa nehádá |
+| skript | ručne upravené počty v mriežke skript nezopakuje – dá zvyčajné počty a veta to povie | k14 „predvolené miesto s celkovým počtom“ by dal všetky zásuvky pod „Inde“ |
+| AI | počet v mriežke je **cieľový** („Kuchyňa 7 → 8“), miestnosti a kusy povinné, `["zvycajne"]` iba kde vec nie je | §10.1 bod 7 |
+| test výmer | `e2e/k4-vymery.spec.ts` (polia výmer) beží nad `rezijne-naklady` | 04 má po seede definíciu (§10.1 bod 8) |
+| značka `chodba` | `ZNACKY_MIESTNOSTI.Chodba` ostáva `[]`; šablóne Chodba ju pridá seed 04 | inak by sa zmenili vstupy testov 01 – 03 a značka by sa dopĺňala pri každom nasadení |
+
+**Opravené pri spojení (fáza C):** História zmien popisovala zmenu boxu „Ceny a riadky v zákazke“ ako „Časť definície ·
+zmenené“; „Aktualizovať cenník touto cenou“ pri položke s vlastnou prirážkou zmenil prirážku bez slova (teraz veta
+s nákupom a novou prirážkou); box mriežky nemal ľavý okraj a horný nad stĺpcom miestností (sticky stĺpec prekrýval
+rámik); výkon – zoznam prác pre panel Agent a riadky rozpočtu naživo z odložených volieb. Podrobne
+`docs/KONFIGURATOR-ELEKTROINSTALACIA.md` §11 „Fáza C“.
+
+**Dáta:** migrácia **0017** (stĺpec `katalog_polozka.vlastna_prirazka`, nullable – starý kód s ním funguje); bez novej
+závislosti. Seed pridá definíciu 04 (iba keď 04 nemá revíziu), 5 položiek cenníka s cenou „príklad“ (nákup a predaj ×
+1,38), značku `chodba` šablóne Chodba a pri prvom naplnení vlastnú prirážku položkám, ktorých predaj nesedí
+s prirážkou konfigurátora (vo vzore 7 × 38 % + hrebeň 120 %) a 5 novým (38 %); existujúce ceny, položky ani nastavenia
+firmy neprepíše.
+
+**Merania (vetva `k15`, build z commitu abdaea8 – po ňom už iba E2E a dokumentácia):** typecheck a lint 0 / 0;
+`db:generate` bez novej migrácie; Vitest 227 súborov, 2 387 testov (snímky 01 – 03 bajtovo rovnaké); `test:pokrytie` –
+prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 93,7 / 87,26 / 94,21 / 96,08 %). **E2E celá
+sada** nad týmto buildom (prešlo / preskočené / zlyhalo): desk-1440 393 / 6 / 0, lap-1024 169 / 230 / 0, mobil-390
+226 / 173 / 0 (preskočené = testy viazané na inú šírku). Pred fázou C (zlúčené balíky, build 73399e6, bez nového specu)
+desk-1440 383 / 6 / 0, lap-1024 168 / 221 / 0, mobil-390 225 / 173 / 0. Zlaté sumy 01 11 478,86 €, 02
+1 244,32 € a 03 3 008,17 € / 28 overujú E2E aj snímkové testy; 04 na cent: Kompletná 2 969,40 € / 34, Iba výmena
+451,69 € / 8, Kuchyňa 717,73 € / 21, po prepnutí hrebeňa na prirážku konfigurátora 2 954,00 €. **axe** (WCAG 2.2 AA +
+best-practice, axe-core 4.14): 7 stavov (04 prázdna, vyplnená, karta rozbalená pri 390, editor stĺpca, rozvádzač;
+Správa – zvyčajné počty, cena s prirážkou a formulár novej ceny) × 1 440 a 390 svetlý / tmavý + 1 024 svetlý / tmavý =
+44 behov bez vodorovného pretečenia; jediný nález `target-size` pri 390 v prázdnej zákazke na čipe „Vypínače · 0“, ktorý
+v tej chvíli prekrýva pevná spodná lišta – po posunutí do pohľadu 0 porušení. **Výkon** (zákazka po Kompletnej + druhý
+stĺpec zásuviek + doska, ventilátor, LED; CPU 4× cez CDP; Event Timing – od klávesu / ťuku po prekreslenie; mediány
+dvoch behov pred → po fáze C): písanie čísla do bunky 112 / 112 → 96 / 112 ms (max 248 → 232 – prvý kláves), šípka
+104 / 112 → 96 / 88, „+“ 104 / 104 → 80 / 88, zmena voľby v editore 152 / 152 → 136 / 128, prepnutie riadku 120 / 120 →
+112 / 104, „Vyplniť zvyčajné počty“ 160 / 200 → 128 / 144 (max 288 → 224). Všetko pod 300 ms; cieľ návrhu < 50 ms pri
+písaní nesplnený (zvyšok je generovanie, engine, zosúladenie a validácia dávky na každý kláves – zmena tých častí
+je mimo bezpečných úprav kola). Prechod očami 1 440 / 1 024 / 390, svetlý aj tmavý, vedľa snímok ukážky 01 – 17; 01, 02
+a 03 vyzerajú ako pred kolom.
+
+**Rozdiely oproti ukážke, ktoré ostali:** pás krokov sú záložky aplikácie a spodná lišta aplikácie (stav, Späť, Ďalej;
+ukážka „Pokračovať na ponuku“ v pravom stĺpci a Späť / Ďalej v obsahu), bez pásu „Ukážka…“ a „Začať odznova“; typ
+miestnosti pod názvom v mriežke; dlaždice Sekania a prípravy s MJ z cenníka („1 m × 294,80 € / m“, „1 ks × 416,90 €“;
+ukážka „294,80 € za byt“); Nový rozvádzač so zložením až po rozbalení; „Vyplniť zvyčajné počty“ ako vedľajšie tlačidlo;
+hárok zvyčajných počtov v Správe; pri otvorenom paneli Agent (od 768 px) panel prekrýva pravú časť obsahu – pri
+širokej mriežke stĺpce vpravo a ✕ editora (rovnako 01 – 03 od k10).
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; evaluácia `prace-mriezka` so skutočným
+modelom (iba mock – púšťa koordinátor); generálka seedu a aplikácie nad kópiou ostrých dát (robí koordinátor); výkon na
+skutočnom slabom zariadení (iba CPU 4× v Chromiu); veta „Aktualizovať cenník touto cenou“ v rozhraní (server overený
+DB testom; ručný riadok 04 mimo cenníka so zhodou názvu som naživo nevyrobil); súbeh dvoch rôznych používateľov (overené dve
+okná toho istého).
 
 ## Kolo k14 – tretí dynamický konfigurátor 03 Zdravotechnika (26. 11. 2026)
 
