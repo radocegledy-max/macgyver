@@ -15,20 +15,27 @@ import { plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
 import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
-import { bezPoli, maVeci, odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, ratanieZPloch, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, dlazdicaKariet, maKarty, maVeci, odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, ratanieZPloch, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { polozkyPreDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { formatujCas } from '@/lib/store/texty'
 import { useStavZoServera } from '../../useStavZoServera'
 import { KartaDlazdice, KartaVlastnejPrace } from './KartaDlazdice'
+import { KartyVyrobkov, PanelKarty } from './KartyVyrobkov'
 import { PoskytovatelEditora, useEditor, type KontextEditora, type VysledokUlozenia } from './kontext'
 import { PanelDlazdice, type CielDlazdice } from './PanelDlazdice'
 import { PanelKroku, type CielKroku } from './PanelKroku'
 import { TlacidlaRiadku } from './prvky'
 import { PanelRychlehoStartu, RychleStartyEditora } from './RychleStarty'
 
-type Panel = { druh: 'krok'; ciel: CielKroku } | { druh: 'dlazdica'; ciel: CielDlazdice } | { druh: 'start'; id: Id | null }
+type Panel =
+  | { druh: 'krok'; ciel: CielKroku }
+  | { druh: 'dlazdica'; ciel: CielDlazdice }
+  | { druh: 'start'; id: Id | null }
+  /** karta výrobku (05): nová („+ … z cenníka“, prípadne s položkou z odkazu cenníka) alebo úprava */
+  | { druh: 'karta'; dlazdica: Id; volba: Id | null; polozka: string | null }
 
 /**
  * Správa → Konfigurátory → konfigurátor → **Dlaždice a voľby** (docs/KONFIGURATOR-DYNAMICKY.md §7, iba Admin): celý
@@ -45,10 +52,15 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
   const [stav, setStav] = useStavZoServera(zoServera)
   const [extra, setExtra] = useState<{ polozky: Record<string, PolozkaDefinicieSpravy>; ceny: Record<string, SnimkaCeny> }>({ polozky: {}, ceny: {} })
   const [oznam, setOznam] = useState<Hlasenie | null>(null)
-  // „?krok=<id>“ v adrese (odkaz „Zvyčajné počty“ zo zákazky) otvorí rovno panel kroku
+  // „?krok=<id>“ v adrese (odkaz „Zvyčajné počty“ zo zákazky) otvorí rovno panel kroku; „?karta=<položka>“ (odkaz
+  // „Ponúknuť v konfigurátore“ z cenníka, 05) formulár novej karty s vybranou položkou
   const [panel, setPanel] = useState<Panel | null>(() => {
     const k = adresa.get('krok')
-    return k && zoServera.definicia?.kroky.some((x) => x.id === k) ? { druh: 'krok', ciel: { druh: 'existujuci', id: k } } : null
+    if (k && zoServera.definicia?.kroky.some((x) => x.id === k)) return { druh: 'krok', ciel: { druh: 'existujuci', id: k } }
+    const polozka = adresa.get('karta')
+    const karty = zoServera.definicia ? dlazdicaKariet(zoServera.definicia) : null
+    if (polozka && karty) return { druh: 'karta', dlazdica: karty.dlazdica.id, volba: karty.parameter.volby.find((v) => v.katalog === polozka)?.id ?? null, polozka }
+    return null
   })
   const verzia = useRef(stav.verziaRiadku)
   const fronta = useRef<Promise<void>>(Promise.resolve())
@@ -97,6 +109,19 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
     ulozRef.current = uloz
   }, [uloz])
 
+  // položka z odkazu cenníka ešte nie je medzi položkami definície – názov a cena pre formulár karty
+  const polozkaZOdkazu = panel?.druh === 'karta' ? panel.polozka : null
+  useEffect(() => {
+    if (!polozkaZOdkazu || zoServera.polozky[polozkaZOdkazu]) return
+    let zrusene = false
+    void polozkyPreDefiniciu(zoServera.modulKod, [polozkaZOdkazu]).then((v) => {
+      if (!zrusene && v.ok) setExtra((e) => ({ polozky: { ...e.polozky, ...v.polozky }, ceny: { ...e.ceny, ...v.ceny } }))
+    })
+    return () => {
+      zrusene = true
+    }
+  }, [polozkaZOdkazu, zoServera.modulKod, zoServera.polozky])
+
   // ceny na kartách (engine) – iba pri zmene definície alebo cien, nie pri každom písaní
   const cenyDlazdic = useMemo(() => {
     const out = new Map<string, CenaNahladu>()
@@ -120,7 +145,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         <TeloBoxu>
           <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
           <p className="mt-1 text-[13px] font-medium text-ink-2">
-            Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika a 04 Elektroinštalácia. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.
+            Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika, 04 Elektroinštalácia a 05 Podlaha. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.
           </p>
         </TeloBoxu>
       </BoxCasti>
@@ -172,6 +197,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
               onPosun={(smer) => void posunKroku(k, smer)}
               onUpravKrok={() => setPanel({ druh: 'krok', ciel: { druh: 'existujuci', id: k.id } })}
               onDlazdica={(ciel) => setPanel({ druh: 'dlazdica', ciel })}
+              onKarta={(dlazdica, volba) => setPanel({ druh: 'karta', dlazdica, volba, polozka: null })}
               onOznam={setOznam}
               cenyDlazdic={cenyDlazdic}
               nastavFokus={nastavFokus}
@@ -190,7 +216,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         <TextyDefinicie key={JSON.stringify(def.texty)} texty={def.texty} sInde={maVeci(def) || def.texty.inde !== undefined} uloz={(texty) => uloz({ ...def, texty })} />
         {(maVeci(def) || def.prepisPodlaPolozky !== undefined) && (
           <PrepisPodlaPolozky
-            key={`${String(def.prepisPodlaPolozky)}:${String(def.zlucitRiadky)}:${String(def.predajZCennika)}`}
+            key={`${String(def.prepisPodlaPolozky)}:${String(def.zlucitRiadky)}:${String(def.predajZCennika)}:${String(def.rozpocetPoSekciach)}:${String(def.udajeDoRiadku)}`}
             def={def}
             uloz={uloz}
           />
@@ -220,6 +246,23 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
           />
         )}
         {panel?.druh === 'start' && <PanelRychlehoStartu key={panel.id ?? 'novy'} id={panel.id} onZavri={() => setPanel(null)} />}
+        {panel?.druh === 'karta' && (
+          <PanelKarty
+            key={`${panel.dlazdica}:${panel.volba ?? 'nova'}`}
+            dlazdica={panel.dlazdica}
+            volba={panel.volba}
+            polozka={panel.polozka}
+            onZavri={() => {
+              setPanel(null)
+              // odkaz z cenníka („?karta=“) – po zatvorení sa adresa vráti bez neho
+              if (adresa.has('karta')) {
+                const u = new URL(window.location.href)
+                u.searchParams.delete('karta')
+                window.history.replaceState(null, '', u)
+              }
+            }}
+          />
+        )}
       </div>
     </PoskytovatelEditora>
   )
@@ -233,6 +276,7 @@ function KrokDefinicie({
   onPosun,
   onUpravKrok,
   onDlazdica,
+  onKarta,
   onOznam,
   cenyDlazdic,
   nastavFokus,
@@ -246,6 +290,8 @@ function KrokDefinicie({
   onPosun: (smer: -1 | 1) => void
   onUpravKrok: () => void
   onDlazdica: (c: CielDlazdice) => void
+  /** karta výrobku dlaždice s kartami (null = nová – „+ … z cenníka“) */
+  onKarta: (dlazdica: Id, volba: Id | null) => void
   onOznam: (h: Hlasenie) => void
   cenyDlazdic: ReadonlyMap<string, CenaNahladu>
   nastavFokus: (selektor: string) => void
@@ -279,6 +325,11 @@ function KrokDefinicie({
     >
       <TeloBoxu>
         <MriezkaDlazdic dlazdice={krok.dlazdice} def={def} onDlazdica={onDlazdica} onOznam={onOznam} cenyDlazdic={cenyDlazdic} nastavFokus={nastavFokus} setDefinicia={setDefinicia} />
+        {krok.dlazdice
+          .filter((dl) => dl.kartyVolieb !== undefined)
+          .map((dl) => (
+            <KartyVyrobkov key={dl.id} dl={dl} onKarta={(volba) => onKarta(dl.id, volba)} />
+          ))}
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <Button variant="pridat" size="md" className="min-h-[78px] justify-start px-4" aria-haspopup="dialog" onClick={() => onDlazdica({ druh: 'nova', krokId: krok.id, kde: 'dlazdice' })} data-rz="nova-dlazdica">
             <Icon name="plus" size={18} />
@@ -391,8 +442,11 @@ function MriezkaDlazdic({
   }
 }
 
-/** Voľby definície o cenách a riadkoch zákazky (prepis podľa položky, zlučovanie, predaj z cenníka). */
-type VolbyCien = { prepis: boolean; zlucit: boolean; predaj: boolean }
+/**
+ * Voľby definície o cenách a riadkoch zákazky (prepis podľa položky, zlučovanie, predaj z cenníka; 05 rozpočet po
+ * sekciách a údaje výrobku do ponuky – chýbajúce = ako doteraz).
+ */
+type VolbyCien = { prepis: boolean; zlucit: boolean; predaj: boolean; poSekciach?: boolean; udaje?: boolean }
 
 /**
  * Definícia s voľbami z formulára: nezapnutá voľba = pole preč (01 – 03 ostávajú bez nových polí). Zlučovanie riadkov
@@ -401,7 +455,10 @@ type VolbyCien = { prepis: boolean; zlucit: boolean; predaj: boolean }
 export function definiciaSVolbamiCien(def: DefiniciaKonfiguratora, v: VolbyCien): DefiniciaKonfiguratora {
   const zlucit = v.zlucit && v.prepis
   const zaklad = bezPoli(def, 'prepisPodlaPolozky', 'zlucitRiadky', 'predajZCennika')
-  return { ...zaklad, ...(v.prepis ? { prepisPodlaPolozky: true } : {}), ...(zlucit ? { zlucitRiadky: true } : {}), ...(v.predaj ? { predajZCennika: true } : {}) }
+  const out: DefiniciaKonfiguratora = { ...zaklad, ...(v.prepis ? { prepisPodlaPolozky: true } : {}), ...(zlucit ? { zlucitRiadky: true } : {}), ...(v.predaj ? { predajZCennika: true } : {}) }
+  // 05: rozpočet po sekciách a údaje výrobku do ponuky (nezapnuté = pole preč)
+  const sekcie = v.poSekciach === undefined ? out : v.poSekciach ? { ...out, rozpocetPoSekciach: true } : bezPoli(out, 'rozpocetPoSekciach')
+  return v.udaje === undefined ? sekcie : v.udaje ? { ...sekcie, udajeDoRiadku: true } : bezPoli(sekcie, 'udajeDoRiadku')
 }
 
 /**
@@ -411,10 +468,18 @@ export function definiciaSVolbamiCien(def: DefiniciaKonfiguratora, v: VolbyCien)
  * rozpočtu“ a „Predaj podľa cenníka“; 03 ich nevidí.
  */
 function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: (d: DefiniciaKonfiguratora) => Promise<VysledokUlozenia> }) {
-  const povodne: VolbyCien = { prepis: def.prepisPodlaPolozky === true, zlucit: def.zlucitRiadky === true, predaj: def.predajZCennika === true }
+  // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 11): rozpočet po sekciách a údaje výrobku – definícia s kartami alebo
+  // s niektorou z volieb (01 – 04 ich nevidia)
+  const podlahove = maKarty(def) || def.rozpocetPoSekciach !== undefined || def.udajeDoRiadku !== undefined
+  const povodne: VolbyCien = {
+    prepis: def.prepisPodlaPolozky === true,
+    zlucit: def.zlucitRiadky === true,
+    predaj: def.predajZCennika === true,
+    ...(podlahove ? { poSekciach: def.rozpocetPoSekciach === true, udaje: def.udajeDoRiadku === true } : {}),
+  }
   const [x, setX] = useState<VolbyCien>(povodne)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
-  const zmenene = x.prepis !== povodne.prepis || x.zlucit !== povodne.zlucit || x.predaj !== povodne.predaj
+  const zmenene = x.prepis !== povodne.prepis || x.zlucit !== povodne.zlucit || x.predaj !== povodne.predaj || x.poSekciach !== povodne.poSekciach || x.udaje !== povodne.udaje
   // zlučovanie a predaj z cenníka podľa tvaru definície (04 – mriežka alebo voľba už je), nie podľa kódu
   const rozsirene = def.zlucitRiadky !== undefined || def.predajZCennika !== undefined || def.kroky.some((k) => k.zobrazenie === 'mriezka')
   const odosli = async (e: FormEvent<HTMLFormElement>) => {
@@ -460,6 +525,28 @@ function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: 
                   <span className="block text-sm font-bold text-ink">Predaj podľa cenníka</span>
                   <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
                     Položky, ktoré majú v cenníku vlastnú prirážku, si ju nechajú (napríklad zásuvky a vypínače 38 %); ostatné sa rátajú prirážkou konfigurátora. Vlastnú prirážku nastavíte pri položke v Položkách a cenách.
+                  </span>
+                </span>
+              </label>
+            </>
+          )}
+          {podlahove && (
+            <>
+              <label className="flex min-h-11 items-start gap-3 py-2">
+                <input type="checkbox" checked={x.poSekciach === true} onChange={(e) => setX({ ...x, poSekciach: e.currentTarget.checked })} className="mt-0.5 shrink-0" data-rz="po-sekciach-zaskrtnutie" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Rozpočet naživo po sekciách cenníka</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
+                    V zákazke vpravo jedna časť za každú sekciu cenníka (napríklad „Materiál“), nie za každý krok. Riadky sa nespájajú – podlaha s miestnosťami ostane vlastným riadkom.
+                  </span>
+                </span>
+              </label>
+              <label className="flex min-h-11 items-start gap-3 py-2">
+                <input type="checkbox" checked={x.udaje === true} onChange={(e) => setX({ ...x, udaje: e.currentTarget.checked })} className="mt-0.5 shrink-0" data-rz="udaje-do-riadku-zaskrtnutie" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Údaje výrobku do ponuky</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
+                    Výrobca, dekor, rozmer a kód z položky cenníka sa prenesú do riadku ponuky – klient uvidí „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“ ako pri ručnej položke. Údaje upravíte v cenníku pri položke.
                   </span>
                 </span>
               </label>

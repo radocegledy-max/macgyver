@@ -16,6 +16,7 @@ import { TRASY } from '@/lib/moduly'
 import { trasaKonfiguratora } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
 import { archivujPolozkyCennika, detailPolozkyCennika, duplikujPolozkuCennika, upravPolozkuCennika, zalozPolozkuCennika, zmazPolozkuCennika } from '@/lib/sprava/akcie'
+import { kartaPolozky } from '@/lib/sprava/akcie-definicie'
 import type { DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import { HistoriaCien, NovaCena, PoliaCeny, PrirazkaPolozky, SuhrnCeny } from './CenaPolozky'
 import {
@@ -212,6 +213,7 @@ function DetailPanela({
           </section>
           {chybaNacitania && <RiadokStavu hlasenie={{ druh: 'chyba', text: chybaNacitania, akcia: { text: 'Skúsiť znova', onClick: () => void nacitaj() } }} />}
           <ObrazokPolozky p={p} upravy={upravy} onZmena={setDetail} onNacitaj={nacitaj} />
+          {upravy && p.aktivna && <PonuknutVKonfiguratore key={p.id} id={p.id} />}
           {upravy ? (
             <UpravaUdajov
               // formulár sa nanovo naplní, keď sa zmenia jeho údaje (uloženie, načítanie), nie pri každej verzii riadku –
@@ -530,5 +532,43 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
       </div>
       <RiadokStavu hlasenie={hlasenie} />
     </form>
+  )
+}
+
+/**
+ * Tichý odkaz **„Ponúknuť v konfigurátore“** (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 13, §10.1 bod 3) – iba Admin, iba
+ * položka konfigurátora s kartami výrobkov (05 Podlaha): otvorí v Konfigurátoroch formulár novej karty s touto
+ * položkou. Položku, ktorú karta už ponúka, iba pomenuje. Bez kariet sa nič neukáže.
+ */
+function PonuknutVKonfiguratore({ id }: { id: string }) {
+  const [karta, setKarta] = useState<{ kod: string; parameter: string; karta: string | null } | null>(null)
+  useEffect(() => {
+    let zrusene = false
+    void kartaPolozky(id).then((v) => {
+      if (!zrusene && v.ok) setKarta(v.karta)
+    })
+    return () => {
+      zrusene = true
+    }
+  }, [id])
+  if (!karta) return null
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-ink-2" data-rz="ponuknut-v-konfiguratore">
+      {karta.karta ? (
+        <>
+          V konfigurátore je kartou „{karta.karta}“.
+          <Link href={`${trasaKonfiguratora(karta.kod)}?zalozka=dlazdice`} className="inline-flex min-h-11 items-center font-bold text-accent underline-offset-2 hover:underline">
+            Otvoriť karty
+          </Link>
+        </>
+      ) : (
+        <>
+          Konfigurátor ponúka {karta.parameter.toLowerCase()} ako karty.
+          <Link href={`${trasaKonfiguratora(karta.kod)}?zalozka=dlazdice&karta=${id}`} className="inline-flex min-h-11 items-center font-bold text-accent underline-offset-2 hover:underline">
+            Ponúknuť v konfigurátore
+          </Link>
+        </>
+      )}
+    </p>
   )
 }

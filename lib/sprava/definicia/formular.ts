@@ -516,8 +516,9 @@ export function nastavHlavne(p: PravidloHlavne, x: { rezerva?: Cislo | null; del
   if (x.rezerva !== undefined) out = x.rezerva === null ? bezPoli(out, 'rezerva') : { ...out, rezerva: x.rezerva }
   if (x.delitel !== undefined) out = x.delitel === null ? bezPoli(out, 'delitel', 'textDelitela') : { ...out, delitel: x.delitel }
   if (x.textDelitela !== undefined) {
-    const t = x.textDelitela?.trim() ?? ''
-    out = t === '' || out.delitel === undefined ? bezPoli(out, 'textDelitela') : { ...out, textDelitela: t.slice(0, 60) }
+    // pri písaní sa neorezáva (medzera medzi slovami by zmizla) – prázdny text = pole preč
+    const t = x.textDelitela ?? ''
+    out = t.trim() === '' || out.delitel === undefined ? bezPoli(out, 'textDelitela') : { ...out, textDelitela: t.slice(0, 60) }
   }
   return out
 }
@@ -528,7 +529,8 @@ export function nastavHlavne(p: PravidloHlavne, x: { rezerva?: Cislo | null; del
  */
 export function nastavPlochuDlazdic(p: PravidloKusov, x: { textDelitela?: string | null; ak?: PodmienkaVyskytu | null; textMimo?: string | null }): PravidloKusov {
   let out: PravidloKusov = { ...p }
-  const text = (t: string | null | undefined, max: number) => (t?.trim() ? t.trim().slice(0, max) : null)
+  // pri písaní sa neorezáva (medzera medzi slovami by zmizla) – prázdny text = pole preč
+  const text = (t: string | null | undefined, max: number) => (t?.trim() ? t.slice(0, max) : null)
   if (x.textDelitela !== undefined) {
     const t = text(x.textDelitela, 60)
     out = t === null ? bezPoli(out, 'textDelitela') : { ...out, textDelitela: t }

@@ -13,6 +13,7 @@ import { miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkaz
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
+import { NavrhyDlazdice } from './NavrhyDlazdice'
 import { PanelEditora } from './PanelEditora'
 import { ParametreDlazdice } from './ParametreDlazdice'
 import { Blok } from './prvky'
@@ -114,6 +115,12 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   // riadku nemá záložku Názov (názvy majú jej riadky) a súčasti sú „Z čoho sa skladá“
   const skupina = dl.mnozstvo.druh === 'zPrace'
   const bezHlavneho = dl.bezHlavnehoRiadku === true
+  // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 body 6 – 8): návrhy „Naraz:“, prepojenie a vety v bloku – dlaždica z miestností
+  // s kartami alebo s niečím z toho (01 – 04 záložku nemajú)
+  const navrhy =
+    dl.mnozstvo.druh === 'miestnosti' && (dl.kartyVolieb !== undefined || dl.navrhyMiestnosti !== undefined || dl.prepojenie !== undefined || dl.poznamky !== undefined)
+      ? [{ kluc: 'navrhy' as const, nazov: 'Návrhy' }]
+      : []
   const zalozky = skupina
     ? [
         { kluc: 'zaklad' as const, nazov: 'Základ' },
@@ -132,6 +139,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
           { kluc: 'nazov' as const, nazov: 'Názov' },
           { kluc: 'parametre' as const, nazov: 'Parametre' },
           { kluc: 'sucasti' as const, nazov: 'Súčasti' },
+          ...navrhy,
           ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
         ]
   const praca = dl.mnozstvo.druh === 'zPrace' ? pracaSkupiny(data.zdroje, dl.mnozstvo) : null
@@ -197,6 +205,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
         {aktivna === 'parametre' && <ParametreDlazdice dl={dl} zmen={setDl} sekcia={sekcia} />}
         {aktivna === 'sucasti' && <SucastiDlazdice dl={dl} zmen={setDl} sekcia={sekcia} />}
         {aktivna === 'odpocty' && <OdpoctyDlazdice dl={dl} zmen={setDl} def={novaDef} />}
+        {aktivna === 'navrhy' && <NavrhyDlazdice dl={dl} zmen={setDl} def={novaDef} />}
       </div>
     </PanelEditora>
   )
