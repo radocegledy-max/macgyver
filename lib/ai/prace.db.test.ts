@@ -369,6 +369,13 @@ describe('práce z voľného textu (mock AI)', () => {
     expect(vysledky[0]!.content).toContain('„Podlaha“ potrebuje miestnosti')
     expect(vysledky[1]!.is_error).toBeUndefined()
     expect(vysledky[1]!.content).toContain('Kuchyňa už má inú podlahu (Vinyl SPC, klik)')
+    // dlaždicu s hlavnou súčasťou nesie riadok súčasti: model dostane balenia a kusy, nie m² podláh ani obvod
+    const pridane = (JSON.parse(vysledky[1]!.content) as { pridane: { praca: string; mnozstvo?: string }[] }).pridane
+    const mnozstvo = (praca: string) => pridane.find((x) => x.praca.startsWith(praca))?.mnozstvo ?? ''
+    expect(mnozstvo('Podložka pod podlahu')).toMatch(/^\d+ bal$/)
+    expect(mnozstvo('Soklové lišty')).toMatch(/^\d+ ks$/)
+    expect(mnozstvo('Prechodové lišty')).toMatch(/^\d+ ks$/)
+    expect(mnozstvo('Podlaha')).toMatch(/ m²$/)
     // cachovaný blok 05: veta o kartách a jedenVyskytNaVolbu
     const blok = (m.volania[0]!.params.system as { text: string }[])[2]!.text
     expect(blok).toContain('"jedenVyskytNaVolbu":"vyrobok"')
