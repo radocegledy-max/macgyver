@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAgentAkJe, useAgentDlazdic, type ObsluhaDlazdic } from '@/components/agent/AgentKontext'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
@@ -65,11 +65,15 @@ function Obrazovka() {
 
   // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
   // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
+  // zoznam pre panel Agent sa ráta s odloženými voľbami (kolo k15, výkon mriežky): písanie do bunky prekreslí obrazovku
+  // hneď, zoznam a prihlásenie do panela (jeho prekreslenie) prídu v ďalšom, prerušiteľnom vykreslení – zapnutie
+  // dlaždice príkazom aj tak číta uložený stav z obchodu
+  const konfigAgenta = useDeferredValue(konfig)
   const dlazdicePrikazu = useMemo(
     // práce zdrojov z kontextu (jedno generovanie pre obrazovku aj pravidlo „pridaj <práca>“)
     // miestnosti zákazky: koľko kusov dá návrh veci (príklad „pridaj 4 radiátory“ pod poľom agenta)
-    () => zoznamDlazdicPrikazu(definicia, konfig, prace, akcia.miestnosti),
-    [definicia, konfig, prace, akcia.miestnosti],
+    () => zoznamDlazdicPrikazu(definicia, konfigAgenta, prace, akcia.miestnosti),
+    [definicia, konfigAgenta, prace, akcia.miestnosti],
   )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({

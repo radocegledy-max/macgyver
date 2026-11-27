@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
 import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
@@ -35,8 +35,14 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
   const platitelDph = useVysledok((v) => v.platitelDph)
-  // zlučovanie riadkov (04): po sekciách modulu s „odkiaľ“; 01 – 03 po krokoch ako doteraz
-  const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm, { sekcie: modul.sekcie, konfig }), [definicia, gen, modul.polozky, modul.sekcie, konfig, vm])
+  // zlučovanie riadkov (04): po sekciách modulu s „odkiaľ“; 01 – 03 po krokoch ako doteraz. Riadky sa skladajú
+  // z odložených vstupov (kolo k15, výkon mriežky): písanie do bunky prekreslí obrazovku a sumu hneď, zoznam riadkov
+  // v ďalšom, prerušiteľnom vykreslení (✕ ďalej pracuje s aktuálnymi voľbami)
+  const vstupZoznamu = useDeferredValue(useMemo(() => ({ gen, polozky: modul.polozky, sekcie: modul.sekcie, konfig, vm }), [gen, modul.polozky, modul.sekcie, konfig, vm]))
+  const zoznam = useMemo(
+    () => zoznamRozpoctu(definicia, vstupZoznamu.gen, vstupZoznamu.polozky, vstupZoznamu.vm, { sekcie: vstupZoznamu.sekcie, konfig: vstupZoznamu.konfig }),
+    [definicia, vstupZoznamu],
+  )
   const meta = metaRozpoctu(vm, sadzba)
   const sumaRef = useZvyraznenie<HTMLSpanElement>('modul', vm.predaj.zaokruhlene)
   // riadky, ktoré pribudnú po prvom vykreslení zoznamu, sa zvýraznia aj pri pripojení (efekt riadku sa číta skôr)
