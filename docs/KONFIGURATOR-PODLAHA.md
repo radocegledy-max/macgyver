@@ -818,3 +818,42 @@ v dynamickom module (`spustenie.ts`), `k4-sprievodca`, `agent.db`, `zostavy.db` 
 odhad z čítania, nie z behu; zhoda slov „laminát“ / „laminátová“ / „Laminát HOME Classic“ v `silaZhody`; texty
 `jednotkaPoctu` pre „bal“; výkon pri 4× CPU; zo snímok ukážky som pozrel 01, 02 a 05 (ostatné podľa zadania ukážky,
 UKS a kódu stránky – `vypocitaj`, `AKCIE`, `html*`).
+
+### 10.1 Rozhodnutia koordinátora (27. 11. 2026) – majú prednosť pred tabuľkou
+
+Overené koordinátorom v kópii ostrej DB (iba čítanie, 27. 11. 2026): cenník `podlaha` má presne 4 aktívne položky
+v sekcii „Materiál“ s názvami, MJ, nákupom, `predaj_mj` a údajmi (výrobca, dekor, rozmer, kód) podľa zadania kola;
+`vlastna_prirazka` nemá žiadna; predvolená prirážka modulu 0,2; vzorová zákazka má v module 3 ručné položky
+(898,59 €). Šablóny miestností: 17 aktívnych, z toho 8 bez názvu (kódy 1.01 – 2.03), žiadna „v novej zákazke“.
+
+1. **Vypnutý riadok podlahy, rezerva výskytu, `kusyDlazdic` nad m², odvodené množstvo, živý návrh prechodov,
+   prepojenie, `soZnackou.okrem`, `rozpocetPoSekciach`, `Sucast.hlavna` (body 1 – 9):** prijaté podľa odporúčania.
+2. **Údaje výrobku v ponuke (bod 10): stavia sa** – `udajeDoRiadku` (výrobca, dekor, rozmer, kód z položky cenníka do
+   generovaného riadku). Dôvod: dekor je pri podlahe pre klienta podstatný a ručné položky firmy ho v ponuke majú;
+   bez neho by nový konfigurátor dával horšiu ponuku než Excel. 01 – 04 bez zmeny (voľba definície). Nepatrí medzi
+   prvé veci na odloženie.
+3. **Ako sa nová podlaha dostane do konfigurátora (bod 11):** cesta (a) – voľby v definícii, „+ Podlaha z cenníka“
+   v Správe → Konfigurátory → Podlaha a „Uložiť do Správy“ z vlastnej podlahy v zákazke. Odkaz „Ponúknuť
+   v konfigurátore“ zo Správa → Cenník sa stavia, ak B2 stíha (druhý na odloženie).
+4. **Karta podlahy (R3, UKS 9):** obrázok položky cenníka, ak ho firma nahrala; inak pokojná neutrálna plôška
+   s ikonou podlahy. Drevné vzorky z ukážky sa do aplikácie neprenášajú (pri skutočnej položke by boli vymyslené).
+5. **Agent „pridaj podložku a lišty“ (bod 12):** frázy odporúčania. Prijaté.
+6. **Presnosť (bod 13):** engine sa v k16 nemení (riadok `own` s prirážkou na 10 miest ako v 04). Zlatá sada obsahuje
+   stavy §3.5 vrátane polcentových. Ak niektorý stav ukážky vyjde o cent inak, platí číslo enginu, fáza to **napíše**
+   (nie potichu upraví) a ide to do `docs/ODCHYLKY.md`. Zaokrúhlenie predaja / MJ riadku `own` na 4 miesta je
+   samostatné rozhodnutie pre ďalšie kolo (dotklo by sa 04 a exportu XLSX).
+7. **15 m² v balení podložky (bod 14):** seed 15; zadávateľ je o predpoklade informovaný, zmení sa v Správe alebo
+   „Uložiť do Správy“ zo zákazky.
+8. **Jedna rezerva na výrobok, zostavy Podlahy ostávajú v Správe, vlastná pokládka v 01 sa nenavrhuje (body 15 – 17):**
+   prijaté. Zostavy a zmiznutie výmery „Podlaha – laminát“ z kroku 2 zapíše C do ODCHYLKY a koordinátor ich povie
+   zadávateľovi.
+9. **Testy (bod 18):** `GENERICKY = 'rezijne-naklady'` (jedna konštanta v `e2e/priprava`), DB testy presunie A, e2e B3.
+   Fáza A smie odovzdať so zlyhaniami e2e iba zo zoznamu §8.5 a vypíše ich.
+10. **Náhľady v Správe nad šablónami:** platí oprava z k15 (`miestnostiNahladu` neráta šablóny bez názvu); náhľady
+    05 musia dať nad šablónami firmy zmysluplné čísla aj vetu, keď žiadna šablóna nie je „v novej zákazke“.
+11. **Poradie odkladania pri náraste:** (1) súvislosť prepojenia v paneli 01 (opačný smer), (2) odkaz „Ponúknuť
+    v konfigurátore“ v Cenníku, (3) „Naraz: Ako pokládka“ v bloku (pás a štart ostávajú). Nikdy: karty, rezerva
+    výskytu vrátane vlastného %, podložka s `ak`, lišty s vynechaním, živý návrh prechodov, `Sucast.hlavna`,
+    `rozpocetPoSekciach`, `udajeDoRiadku`, presnosť na cent.
+12. **Rozsah:** stavia sa všetko z §5 – §8 okrem vecí vymenovaných v §1 „Čo sa nestavia“. Stavba sa spustí až po
+    reakcii zadávateľa na ukážku 05.
