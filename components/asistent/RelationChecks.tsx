@@ -83,22 +83,25 @@ export function RelationChecks() {
         })}
         {/* súvislosti prepojenia po miestnostiach (kolo k16): podlaha bez pokládky → odkaz, pokládka bez podlahy → pás návrhu */}
         {prepojenia.map(({ kod, text, cin }) => (
-          <li key={kod} data-pravidlo={kod} data-rz="suvislost-prepojenia" data-ok={false} className="flex min-h-12 flex-wrap items-center gap-3 border-t border-line-2 px-3.5 py-1.5 text-[14px] first:border-t-0">
-            <span aria-hidden="true" className={ikona(false)}>
+          <li key={kod} data-pravidlo={kod} data-rz="suvislost-prepojenia" data-ok={false} className="flex min-h-12 items-start gap-3 border-t border-line-2 px-3.5 py-2 text-[14px] first:border-t-0">
+            <span aria-hidden="true" className={cx(ikona(false), 'mt-0.5')}>
               !
             </span>
-            <span className="min-w-0 flex-1">{text}</span>
-            {cin.druh === 'odkaz' ? (
-              <ButtonLink href={cin.href} variant="secondary" size="sm" className="shrink-0">
-                {cin.text}
-              </ButtonLink>
-            ) : (
-              upravy && (
-                <Button variant="secondary" size="sm" onClick={() => pridajPrepojenie(cin.dlazdica)} disabled={pridava !== null} className="shrink-0 max-md:whitespace-normal max-md:text-left">
+            {/* veta je dlhšia než pri pravidlách – čin pod ňou (vedľa by vetu stlačil do úzkeho stĺpca) */}
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
+              <span>{text}</span>
+              {cin.druh === 'odkaz' ? (
+                <ButtonLink href={cin.href} variant="secondary" size="sm" className="max-w-full whitespace-normal text-left">
                   {cin.text}
-                </Button>
-              )
-            )}
+                </ButtonLink>
+              ) : (
+                upravy && (
+                  <Button variant="secondary" size="sm" onClick={() => pridajPrepojenie(cin.dlazdica)} disabled={pridava !== null} className="max-w-full whitespace-normal text-left">
+                    {cin.text}
+                  </Button>
+                )
+              )}
+            </span>
           </li>
         ))}
       </ul>
