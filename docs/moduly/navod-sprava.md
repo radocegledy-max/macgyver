@@ -92,7 +92,7 @@ konfigurátor.
   nemenia. Úvodné zostavy z nasadenia kola 3 (Maľovanie bytu, Pokládka podláh, Laminátová podlaha – materiál, WC
   závesné – komplet, Umývadlo s podomietkovou batériou, Vypínač – komplet) prejdite – množstvá a kódy výmer patrili
   vzorovému bytu.
-- **Dlaždice a voľby** (01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika a 04 Elektroinštalácia, iba administrátor) – ako sa konfigurátor skladá
+- **Dlaždice a voľby** (01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika, 04 Elektroinštalácia a 05 Podlaha, iba administrátor) – ako sa konfigurátor skladá
   v zákazke. Pri 02 je dlaždica **Materiál k práci** (ku ktorej práci z 01 patrí, „Iba pri“), záložky **Riadky
   materiálu** (spotreba z práce ľudskou rečou – z čoho sa počíta, koľko na m² alebo „vystačí na“, násobky, navyše na
   prácu, rezerva, balenie – s náhľadom vety výpočtu na 10 m²; pri položke cenníka v inej jednotke, než v akej riadok
@@ -151,6 +151,24 @@ konfigurátor.
     vlastnej prirážky. Po nasadení majú vlastnú prirážku zásuvky a vypínače (38 %) a hrebeň prepojovací 1F (120 % –
     30,80 € je chyba vzorového Excelu; prepnutím na **Podľa konfigurátora** bude 15,40 € a Kompletná 2 954,00 €).
     V ostatných konfigurátoroch pole nie je – predaj sa tam ráta prirážkou konfigurátora ako doteraz.
+  - **Karty výrobkov (05 Podlaha):** pod dlaždicou Podlaha je box **Podlaha: karty na výber (N)** – karty tak, ako ich
+    uvidí rozpočtár (obrázok položky, ak ho nahráte v cenníku, inak pokojná plôška s ikonou; výrobca · dekor · rozmer;
+    cena za m²; štítok **príklad**; „Ráta sa do: Podložka pod podlahu“). **+ Podlaha z cenníka** otvorí jeden krok:
+    vyberiete položku cenníka (alebo **+ Nová položka cenníka** s nákupom – predaj sa dopočíta prirážkou), názov karty
+    sa doplní z položky (dá sa zmeniť), krátky názov pre agenta („laminát“) a zaškrtnutie **Ráta sa do Podložka pod
+    podlahu** (laminát a drevená áno, vinyl s podložkou v sebe nie); náhľad ukáže kartu. Karta platí pre nové zákazky
+    (rozpracované si nechajú pôvodnú podobu). Klik na kartu = úprava alebo **Odstrániť**. Výrobcu, dekor, rozmer, kód
+    a obrázok upravíte v cenníku pri položke; pri položke podlahy, ktorú karty ešte neponúkajú, je tam odkaz
+    **Ponúknuť v konfigurátore**. Podložka má v súčasti pravidlo **Jedno balenie vystačí na [15] m²** (predpoklad
+    z Excelu – nastavte podľa svojej podložky) iba pri kartách so zaškrtnutím; soklové lišty **Rovnaké ako hlavné
+    množstvo + [5] % · Jeden kus na [2,4] m** z obvodu miestností bez dverí; prechodové lišty o jednu menej než
+    miestností. V paneli dlaždice Podlaha záložka **Návrhy**: čipy **Naraz:** (text, ktoré miestnosti – so značkou
+    a „okrem miestností so značkou“, slová pre agenta; náhľad nad šablónou „Izby · 3: Obývačka, Spálňa, Detská izba“),
+    **Návrh z iného konfigurátora** (plávajúca podlaha v Stavbe – práca: tabuľka „Laminát → Laminát HOME Classic …“,
+    veta a tlačidlo pásu, frázy agenta) a **Vety v bloku** („Pod túto podlahu patrí podložka …“). Rýchly štart vie
+    **Kde: Ako v konfigurátore Stavba – práca**; box **Ceny a riadky v zákazke** má **Rozpočet naživo po sekciách
+    cenníka** a **Údaje výrobku do ponuky**. Zostavy Podlahy (napr. „Laminátová podlaha – materiál“) ostávajú v Správe,
+    v Skladaní Podlahy sa nedajú použiť – môžete ich deaktivovať.
   - **Uložiť do Správy zo zákazky:** administrátor vidí v konfigurátore zákazky pri vlastnej voľbe (napr. formát
     90 × 90 za 50 €), vlastnej práci a upravenej cene tichý odkaz **Uložiť do Správy**. Malé okno povie, čo sa uloží
     („Voľba „90 × 90“ (90 × 90 cm) pribudne v Správe – ďalšie zákazky ju ponúknu.“); voľba sa pridá do Dlaždíc
@@ -160,7 +178,9 @@ konfigurátor.
     („5 m na kus sa uloží do Správy – nové zákazky to budú rátať takto.“, „1 na každých 5 zásuviek …“; keď Správa už to
     číslo má, povie „Správa už má tieto hodnoty – nič sa nezmenilo.“) a pri cene položky s vlastnou prirážkou (nákup
     ostane, zmení sa prirážka položky – okno to povie číslami; to isté povie „Aktualizovať cenník touto cenou“ pri
-    položke v tabuľke).
+    položke v tabuľke). V Podlahe aj pri m² v balení podložky („Podložka – jedno vystačí na 12 m²: …“), rezerve a dĺžke
+    lišty („Soklová lišta – rezerva 8 % …“, „… lišta má 2,5 m …“) a pri vlastnej podlahe (pribudne ako nová karta
+    s položkou cenníka).
 - **Kroky** – sekcie konfigurátora = záložky skladania v tomto poradí (pridať, premenovať – premenuje aj sekciu
   položiek v cenníku –, poradie, deaktivovať). Existujúce zákazky sa nemenia.
 - **Prirážka a zobrazenie** – predvolená a minimálna prirážka konfigurátora, **Predvybraný v novej zákazke** (nová

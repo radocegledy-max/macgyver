@@ -651,3 +651,35 @@ null alebo 0 – 100; `null` = položka sa ráta prirážkou konfigurátora). St
   z cenníka); `texty.ts` / `chyby.ts` – vety pravidiel („1 na každé 4 · kusy so značkou zasuvka“, „4 m na kus“)
   a overenia (typ dvakrát, značka riadku bez súčasti, zlučovanie bez prepisu); `upozornenia` z `overDefiniciu` sú
   v pätke panela (uloženie neblokujú).
+
+## Kolo k16 – 05 Podlaha: karty výrobkov v Správe (vetva `k16`, 27. 11. 2026)
+
+Záväzný návrh `docs/KONFIGURATOR-PODLAHA.md` §6 (Správa), §10.1 body 3 a 10 a §11 (odchýlky). Bez migrácie – všetko
+nové je v JSONB definície.
+
+- **Nová akcia `kartaPolozky(polozkaId)`** (`lib/sprava/akcie-definicie.ts`, iba čítanie Admina; databáza
+  `kartaPolozkyDb` v `lib/data/sprava/definicie.ts`): pri položke konfigurátora, ktorého aktívna definícia má dlaždicu
+  s kartami (05), vráti `{ karta: { kod, parameter, karta } }` – kód konfigurátora, názov parametra kariet („Podlaha“)
+  a názov karty, ktorá položku už ponúka (`null` = zatiaľ žiadna); inak `{ karta: null }` (archivovaná položka, konfigurátor
+  bez kariet). Volá ju odkaz **„Ponúknuť v konfigurátore“** v paneli položky cenníka (`PanelPolozky`, iba Admin).
+- **Adresa:** `/sprava/konfiguratory/<kód>?zalozka=dlazdice&karta=<id položky>` otvorí formulár novej karty
+  („+ Podlaha z cenníka“) s touto položkou (karta, ktorá ju už má, sa otvorí na úpravu); po zatvorení parameter zmizne.
+- **`PolozkaDefinicieSpravy.udaje?`** `{ vyrobca?, popis?, rozmer? }` (druhý riadok karty výrobku – „EGGER · Dub
+  Lausanne svetlý · 1292 × 193 × 10 mm“) a **`obrazok?`** (id obrázka pre `/api/cennik/obrazok/<id>`; chýba = bez
+  obrázka) – rovnaké polia ako `PolozkaDefinicie` v zákazke (fáza A).
+- **Audit definície – časť `volby`** má pri 05 navyše `rozpocetPoSekciach` a `udajeDoRiadku` (iba keď sú zapnuté – časť
+  01 – 04 má tvar ako doteraz); História zmien ich volá „rozpočet naživo po sekciách cenníka“ a „údaje výrobku do
+  ponuky“ (časť „Ceny a riadky v zákazke“). Nové polia dlaždice v Histórii: „karty výrobkov“, „návrhy „Naraz:““, „návrh
+  z iného konfigurátora“, „vety v bloku“.
+- **`ulozVolbuDoSpravy` (zo zákazky):** `druh: 'pravidlo'` s `rezerva` (nullable, vynechané = bez zmeny) a desatinným
+  `delitel` – m² v balení podložky (`kusyDlazdic.delitel`), dĺžka lišty a rezerva pravidla „Počet z množstva“
+  (`hlavne.delitel`, `hlavne.rezerva`); copy-on-write, ostatné polia pravidla ostanú, pri zhode („12“ = „12.0“) „Správa
+  už má tieto hodnoty – nič sa nezmenilo.“, rezerva k pravidlu bez rezervy = „… sa v Správe ráta inak …“. `druh: 'volba'`
+  pri vlastnej karte (`x-…`) = nová voľba (značky zo zákazky) + nová položka cenníka s názvom karty a predajom; druhýkrát
+  konflikt. Cena položky s vlastnou prirážkou ako k15 (nákup ostane, zmení sa prirážka).
+- **Čisté funkcie editora** (`lib/sprava/definicia/`): `upravy.ts` – `dlazdicaKariet`, `ulozKartu`, `odstranKartu`,
+  `nazovKartyZPolozky` (bez prípony „…, klik sys.“), `znackyPravidiel` / `nastavZnacku` („Ráta sa do Podložka pod
+  podlahu“), `ulozPravidloDoDefinicie` s rezervou a dĺžkou kusu; `nahlad.ts` – `kartyNahladu` (karta ako v zákazke),
+  náhľady návrhov „Naraz:“ a štartu „ako v Stavbe – práca“ nad šablónou (iba pomenované šablóny – oprava k15);
+  `texty.ts` / `chyby.ts` – vety pravidiel („rovnaké ako hlavné množstvo + 5 % · lišta má 2,4 m“, „jedno vystačí na
+  15 m² · plocha dlaždíc so značkou podlaha“) a hlášky §2.5 s miestom, kde to Admin opraví.
