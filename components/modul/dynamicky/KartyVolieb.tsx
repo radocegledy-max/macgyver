@@ -110,8 +110,8 @@ export function KartyVolieb({ dl }: { dl: Dlazdica }) {
   )
 }
 
-/** Karta voľby (`button`; pridaná s `aria-expanded`). */
-function Karta({ dl, k, otvorena, upravy, onKlik }: { dl: Dlazdica; k: KartaPohladu; otvorena: boolean; upravy: boolean; onKlik: () => void }) {
+/** Karta voľby (`button`; pridaná s `aria-expanded`; Čitateľ `div`). */
+export function Karta({ dl, k, otvorena, upravy, onKlik }: { dl: Dlazdica; k: KartaPohladu; otvorena: boolean; upravy: boolean; onKlik: () => void }) {
   const pridana = k.vyskyt !== null
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`ks:${dl.id}:${k.volba}`, k.suma ?? '')
   const obsah = (
