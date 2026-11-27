@@ -6,14 +6,18 @@ import { pridajVymeru } from './priprava/k4-skladanie'
 import { boxMiestnosti, poleMiestnosti } from './priprava/k7-miestnosti'
 import { dynamicky } from './priprava/k7-skladanie'
 import { zakazkaPodlaNazvu } from './priprava/plan'
-import { boxVymer } from './priprava/k8'
+import { boxVymer, docasnaPolozkaCennika } from './priprava/k8'
+import { GENERICKY } from './priprava/k4-skladanie'
 
 /**
  * Kolo k8 – krok 2 „Výmery“ ponúka prázdne pole bežnej výmery iba vtedy, keď ju potrebuje zapnutý konfigurátor bez
  * definície (predvolená väzba aktívnej položky jeho cenníka alebo výmera jeho aktívnej zostavy, s operandmi odvodených).
  * Nová zákazka iba s 01 Stavba – práca (dynamický – počíta z miestností) nemá box „Ďalšie výmery“ ani výmery vzorového
- * bytu; s Podlahou ponúkne iba „Podlaha – laminát“ a jej vyplnenie nič iné nezaloží; výmery, ktoré zákazka už má, sa
- * ukazujú ako doteraz. Zákazky z testu sa po ňom zmažú.
+ * bytu; s konfigurátorom bez definície, ktorého položka je naviazaná na laminát, ponúkne iba „Podlaha – laminát“ a jej
+ * vyplnenie nič iné nezaloží; výmery, ktoré zákazka už má, sa ukazujú ako doteraz. Zákazky z testu sa po ňom zmažú.
+ *
+ * Kolo k16: Podlaha je dynamický konfigurátor 05 (výmery nepotrebuje) – konfigurátor bez definície je Režijné náklady
+ * (`GENERICKY`) s dočasnou položkou cenníka s predvolenou väzbou „Podlaha – laminát“ (ako zostava Podlahy kedysi).
  */
 
 const ZAKLAD = 'K8 výmery'
@@ -76,36 +80,41 @@ test('nová zákazka iba s 01 Stavba – práca: krok 2 bez „Ďalšie výmery�
   await expect(page.locator('[data-rz="pas-miestnosti"]')).toContainText('Obývačka')
 })
 
-test('01 + Podlaha: jediné pole „Podlaha – laminát“; vyplnenie založí iba ju (bez dlažby a Podlahy spolu), Vrátiť zmenu ju vráti', async ({ page }, testInfo) => {
-  const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
-  await nastavZapnuteModuly(id, ['stavba-praca', 'podlaha'])
-  await otvorZakazku(page, id, 2)
-  const k = krok2(page)
-  await expect(k).toContainText(VETA_S_VYMERAMI)
-  await expect(boxVymer(page).getByRole('heading', { name: 'Ďalšie výmery' })).toBeVisible()
-  await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
-  const laminat = poleVymery(page, 'Podlaha – laminát')
-  await expect(laminat).toHaveValue('')
-  for (const n of VYMERY_VZORU.filter((x) => x !== 'Podlaha – laminát')) await expect(k).not.toContainText(n)
+test('01 + konfigurátor bez definície s položkou na laminát: jediné pole „Podlaha – laminát“; vyplnenie založí iba ju (bez dlažby a Podlahy spolu), Vrátiť zmenu ju vráti', async ({ page }, testInfo) => {
+  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} laminát ${testInfo.project.name}`, modulKod: GENERICKY, vazba: 'podlaha_laminat' })
+  try {
+    const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
+    await nastavZapnuteModuly(id, ['stavba-praca', GENERICKY])
+    await otvorZakazku(page, id, 2)
+    const k = krok2(page)
+    await expect(k).toContainText(VETA_S_VYMERAMI)
+    await expect(boxVymer(page).getByRole('heading', { name: 'Ďalšie výmery' })).toBeVisible()
+    await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
+    const laminat = poleVymery(page, 'Podlaha – laminát')
+    await expect(laminat).toHaveValue('')
+    for (const n of VYMERY_VZORU.filter((x) => x !== 'Podlaha – laminát')) await expect(k).not.toContainText(n)
 
-  await laminat.fill('30,24')
-  await laminat.press('Enter')
-  await expect(laminat).toHaveValue('30,24')
-  await cakajNaUlozenie(page)
-  const vymery = await vymeryZakazky(id)
-  expect(vymery.map((x) => [x.kod, x.nazov, x.vyraz])).toEqual([['podlaha_laminat', 'Podlaha – laminát', null]])
-  expect(Number(vymery[0]?.hodnota)).toBe(30.24)
-  // nič navyše: jediné pole, žiadne odvodené výmery
-  await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
-  await expect(page.locator('[data-rz="odvodene-vymery"]')).toHaveCount(0)
+    await laminat.fill('30,24')
+    await laminat.press('Enter')
+    await expect(laminat).toHaveValue('30,24')
+    await cakajNaUlozenie(page)
+    const vymery = await vymeryZakazky(id)
+    expect(vymery.map((x) => [x.kod, x.nazov, x.vyraz])).toEqual([['podlaha_laminat', 'Podlaha – laminát', null]])
+    expect(Number(vymery[0]?.hodnota)).toBe(30.24)
+    // nič navyše: jediné pole, žiadne odvodené výmery
+    await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
+    await expect(page.locator('[data-rz="odvodene-vymery"]')).toHaveCount(0)
 
-  await vratitZmenu(page).click()
-  await expect(laminat).toHaveValue('')
-  await cakajNaUlozenie(page)
-  expect(await vymeryZakazky(id)).toEqual([])
+    await vratitZmenu(page).click()
+    await expect(laminat).toHaveValue('')
+    await cakajNaUlozenie(page)
+    expect(await vymeryZakazky(id)).toEqual([])
+  } finally {
+    await zmazPolozku()
+  }
 })
 
-test('výmery, ktoré zákazka už má, ostávajú: iba 01 so stenami → jedno vyplnené pole; s Podlahou aj prázdny laminát', async ({ page }, testInfo) => {
+test('výmery, ktoré zákazka už má, ostávajú: iba 01 so stenami → jedno vyplnené pole; s konfigurátorom na laminát aj prázdny laminát', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
   await nastavZapnuteModuly(id, ['stavba-praca'])
   await pridajVymeru(id, { kod: 'steny', nazov: 'Plocha stien', hodnota: '30' })
@@ -114,11 +123,17 @@ test('výmery, ktoré zákazka už má, ostávajú: iba 01 so stenami → jedno 
   await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
   await expect(poleVymery(page, 'Plocha stien')).toHaveValue('30,00')
 
-  await nastavZapnuteModuly(id, ['stavba-praca', 'podlaha'])
-  await page.reload()
-  await pockajNaHydrataciu(page)
-  await expect(page.locator('[data-rz="polia-vymer"] label')).toHaveText([/^Plocha stien/, /^Podlaha – laminát/])
-  await expect(poleVymery(page, 'Plocha stien')).toHaveValue('30,00')
-  await expect(poleVymery(page, 'Podlaha – laminát')).toHaveValue('')
-  await expect(krok2(page)).not.toContainText('Dlažba 60 × 60')
+  // konfigurátor bez definície s položkou naviazanou na laminát (kolo k16 – Podlaha je dynamická)
+  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} laminát ostávajú ${testInfo.project.name}`, modulKod: GENERICKY, vazba: 'podlaha_laminat' })
+  try {
+    await nastavZapnuteModuly(id, ['stavba-praca', GENERICKY])
+    await page.reload()
+    await pockajNaHydrataciu(page)
+    await expect(page.locator('[data-rz="polia-vymer"] label')).toHaveText([/^Plocha stien/, /^Podlaha – laminát/])
+    await expect(poleVymery(page, 'Plocha stien')).toHaveValue('30,00')
+    await expect(poleVymery(page, 'Podlaha – laminát')).toHaveValue('')
+    await expect(krok2(page)).not.toContainText('Dlažba 60 × 60')
+  } finally {
+    await zmazPolozku()
+  }
 })

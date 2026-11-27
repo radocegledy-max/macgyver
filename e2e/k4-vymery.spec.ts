@@ -7,6 +7,7 @@ import { cakajNaUlozenie, nazovZakazky, otvorZakazku, prihlasenyAko, spodnaLista
 import { bezPretecenia, dialogVymery, idPolozky, krok2, polozkaCennikaSVazbou, poleVymery, riadokVymery, viacVymer, vymeryZakazky } from './priprava/k4-kroky12'
 import { boxMiestnosti, kodyMiestnosti } from './priprava/k7-miestnosti'
 import { boxVymer, docasnaPolozkaCennika } from './priprava/k8'
+import { GENERICKY } from './priprava/k4-skladanie'
 
 /**
  * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3): box Miestnosti nad výmerami (miestnosti zákazky – podrobne
@@ -70,11 +71,11 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
 })
 
 test('prázdna zákazka: polia potrebných bežných výmer (odvodené nie); prvý operand založí odvodenú aj chýbajúce operandy s nulou; väzba cenníka sadne; Vrátiť zmenu po dávkach', async ({ page }, testInfo) => {
-  // 01 – 03 a od kola k15 aj 04 Elektroinštalácia sú dynamické (výmery nepotrebujú) – Maľbu bielu potrebuje položka
-  // cenníka Režijných nákladov (konfigurátor bez definície; posledný v poradí, aby sa test so stavbou ďalších
-  // dynamických konfigurátorov nesťahoval), laminát zostava Podlahy; ostatné konfigurátory prázdnej zákazky výmery
-  // vzoru nepotrebujú
-  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} farba biela ${testInfo.project.name}`, modulKod: 'rezijne-naklady', vazba: 'malba_biela' })
+  // 01 – 04 a od kola k16 aj 05 Podlaha sú dynamické (výmery nepotrebujú) – Maľbu bielu a laminát potrebujú dočasné
+  // položky cenníka Režijných nákladov (`GENERICKY` – konfigurátor bez definície; posledný v poradí, aby sa test so
+  // stavbou ďalších dynamických konfigurátorov nesťahoval); ostatné konfigurátory prázdnej zákazky výmery vzoru nepotrebujú
+  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} farba biela ${testInfo.project.name}`, modulKod: GENERICKY, vazba: 'malba_biela' })
+  const zmazLaminat = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} laminát ${testInfo.project.name}`, modulKod: GENERICKY, vazba: 'podlaha_laminat' })
   try {
     const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
     await otvorZakazku(page, id, 2)
@@ -132,6 +133,7 @@ test('prázdna zákazka: polia potrebných bežných výmer (odvodené nie); prv
     expect(await vymeryZakazky(id)).toEqual([])
   } finally {
     await zmazPolozku()
+    await zmazLaminat()
   }
 })
 
