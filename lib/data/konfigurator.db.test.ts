@@ -100,8 +100,8 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(v1.definicie.sablonyMiestnosti.nove).toBe(9)
     const aktivne = await aktivneDefinicieDb(db())
     definiciaId = aktivne['stavba-praca'] as string
-    // 01, nad ňou 02 Stavba – materiál, 03 Zdravotechnika a 04 Elektroinštalácia
-    expect(Object.keys(aktivne).sort()).toEqual(['elektroinstalacia', 'stavba-material', 'stavba-praca', 'zdravotechnika'])
+    // 01, nad ňou 02 Stavba – materiál, 03 Zdravotechnika, 04 Elektroinštalácia a 05 Podlaha (k16)
+    expect(Object.keys(aktivne).sort()).toEqual(['elektroinstalacia', 'podlaha', 'stavba-material', 'stavba-praca', 'zdravotechnika'])
     const revizia = (await nacitajRevizie(db(), [definiciaId])).get(definiciaId)
     expect(revizia).toMatchObject({ modulKod: 'stavba-praca', revizia: 1 })
     definicia = revizia!.definicia
@@ -324,8 +324,11 @@ describe('seed definície 01 (naplnSpravu)', () => {
         ['hrebeň prepojovací 1F', '1.2000000000'],
       ].sort(),
     )
-    // ostatné moduly vlastnú prirážku nemajú (01 – 03 sa nedotkne)
-    const [ine] = await db().select({ n: sql<number>`count(*)::int` }).from(katalogPolozka).where(sql`${katalogPolozka.modulKod} <> 'elektroinstalacia' and ${katalogPolozka.vlastnaPrirazka} is not null`)
+    // ostatné moduly vlastnú prirážku nemajú (01 – 03 sa nedotkne; 05 Podlaha ju dostane svojím seedom – k16, test nižšie)
+    const [ine] = await db()
+      .select({ n: sql<number>`count(*)::int` })
+      .from(katalogPolozka)
+      .where(sql`${katalogPolozka.modulKod} not in ('elektroinstalacia', 'podlaha') and ${katalogPolozka.vlastnaPrirazka} is not null`)
     expect(ine?.n).toBe(0)
     const [chodba] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
     expect(chodba?.znacky).toEqual(['chodba'])
@@ -384,6 +387,99 @@ describe('seed definície 01 (naplnSpravu)', () => {
     // vzorová zákazka (Chodba bez chodba, WC so značkou wc): Chodba „inak“ – o 1 zásuvku a 2 svetlá menej, vypínač rovnako
     const kVzor = start('kompletna', vzor.rozpocet.miestnosti)
     expect(Object.fromEntries(['zasuvky', 'vypinace', 'svetla', 'internet'].map((id) => [id, kVzor.dlazdice[id]!.vyskyty[0]!.rozmiestnenie!.miestnosti.m7 ?? '0']))).toEqual({ zasuvky: '1', vypinace: '1', svetla: '1', internet: '0' })
+  })
+
+  it('definícia 05 Podlaha: revízia 1, vlastná prirážka 4 položkám firmy (spoločný pomocník s 04), 2 nové položky s cenou „príklad“ a údajmi, prepojenie na 01; ceny a údaje firmy bez zmeny', async () => {
+    const aktivne = await aktivneDefinicieDb(db())
+    const r05 = (await nacitajRevizie(db(), [aktivne.podlaha as string])).get(aktivne.podlaha as string)
+    expect(r05).toMatchObject({ modulKod: 'podlaha', revizia: 1 })
+    const def05 = r05!.definicia
+    const def01 = (await nacitajDefinicie(db(), [aktivne['stavba-praca'] as string]))[aktivne['stavba-praca'] as string]!
+    expect(overDefiniciu(def05, { zdroje: { 'stavba-praca': def01 } }).ok).toBe(true)
+    expect([def05.prepisPodlaPolozky, def05.predajZCennika, def05.rozpocetPoSekciach, def05.udajeDoRiadku, def05.zlucitRiadky]).toEqual([true, true, true, true, undefined])
+    expect(def05.kroky.map((k) => [k.id, k.dlazdice.map((x) => x.id), k.sekcia, k.vlastnaPraca])).toEqual([
+      ['podlaha', ['podlaha'], 'Materiál', false],
+      ['doplnky', ['podlozka', 'sokel', 'prechod'], 'Materiál', true],
+    ])
+    expect(def05.kroky[0]!.dlazdice[0]!.prepojenie).toMatchObject({ modul: 'stavba-praca', dlazdica: 'plavajuca', volby: { lam: 'laminat', vin: 'vinyl', drev: 'drevena' } })
+    expect(def05.rychleStarty.map((x) => x.id)).toEqual(['izby', 'byt', 'pokladka'])
+    // 4 položky firmy + 2 nové
+    expect(katalogyDefinicie(def05)).toHaveLength(6)
+    const polozky05 = await db()
+      .select({ nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, sekcia: katalogPolozka.sekcia, udaje: katalogPolozka.udaje, p: katalogPolozka.vlastnaPrirazka })
+      .from(katalogPolozka)
+      .where(eq(katalogPolozka.modulKod, 'podlaha'))
+    expect(polozky05.map((x) => [x.nazov, x.mj, x.sekcia, x.p]).sort()).toEqual(
+      [
+        ['Lišta prechodová', 'ks', 'Materiál', '0.2650000000'],
+        ['Podlaha drevená trojvrstvová', 'm2', 'Materiál', null],
+        ['Podlaha laminátová HOME Classic, klik sys.', 'm2', 'Materiál', '0.2987137302'],
+        ['Podlaha vinylová SPC, klik sys.', 'm2', 'Materiál', null],
+        ['Podložka Silenzio Duo', 'bal', 'Materiál', '0.2660000000'],
+        ['Soklová lišta', 'ks', 'Materiál', '0.3100000000'],
+      ].sort(),
+    )
+    // údaje iba novým položkám (dekor, rozmer z ukážky); údaje firmy sa nemenia
+    expect(Object.fromEntries(polozky05.map((x) => [x.nazov, x.udaje]))).toMatchObject({
+      'Podlaha vinylová SPC, klik sys.': { popis: 'Dub prírodný', rozmer: '1220x180x5' },
+      'Podlaha drevená trojvrstvová': { popis: 'Dub', rozmer: '2200x180x14' },
+      'Podlaha laminátová HOME Classic, klik sys.': { vyrobca: 'EGGER', popis: 'Dub Lausanne svetlý', rozmer: '1292x193x10', kodProduktu: 'EHL085' },
+      'Soklová lišta': { vyrobca: 'EGGER', popis: 'Dub white', rozmer: '60x17x2400', kodProduktu: '6210501' },
+    })
+    const ceny05 = await db()
+      .select({ nazov: katalogPolozka.nazov, nakup: katalogCena.nakupMj, predaj: katalogCena.predajMj, popis: katalogCena.zdrojPopis })
+      .from(katalogCena)
+      .innerJoin(katalogPolozka, eq(katalogPolozka.id, katalogCena.katalogPolozkaId))
+      .where(eq(katalogPolozka.modulKod, 'podlaha'))
+    expect(ceny05).toHaveLength(4 + 2)
+    expect(ceny05.filter((c) => c.popis === POPIS_PRIKLADU_CENY).map((c) => [c.nazov, c.nakup, c.predaj]).sort()).toEqual([
+      ['Podlaha drevená trojvrstvová', '41.0000', '49.2000'],
+      ['Podlaha vinylová SPC, klik sys.', '24.0000', '28.8000'],
+    ])
+    expect(ceny05.find((c) => c.nazov === 'Podlaha laminátová HOME Classic, klik sys.')).toMatchObject({ nakup: '16.7150', predaj: '21.7080', popis: expect.not.stringContaining('Príklad') })
+    // vzor: modul 05 bez volieb, pôvodné položky bez zmeny. Testovací vzor (Excel) má v Podlahe 4 ručné položky (aj
+    // Soklová lišta 7 ks) = 955,04 €; ostrá vzorová zákazka 3 (bez líšt) = 898,59 € (§10.1) – tie isté tri položky tu
+    const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
+    const m05 = vzor.rozpocet.moduly.find((m) => m.kod === 'podlaha')!
+    expect([m05.konfig, m05.polozky.map((p) => [p.predmet, p.mnozstvo]), m05.prirazka]).toEqual([
+      null,
+      [
+        ['Podlaha laminátová HOME Classic, klik sys.', '33.155'],
+        ['Podložka Silenzio Duo', '3'],
+        ['Soklová lišta', '7'],
+        ['Lišta prechodová', '1'],
+      ],
+      '0.2',
+    ])
+    const v05 = vypocitajZakazku(vzor.rozpocet).moduly.podlaha!
+    expect(v05.predaj.zaokruhlene).toBe('955.04')
+    const bezLiest = vypocitajZakazku({ ...vzor.rozpocet, moduly: vzor.rozpocet.moduly.map((m) => (m.kod === 'podlaha' ? { ...m, polozky: m.polozky.filter((p) => p.predmet !== 'Soklová lišta') } : m)) })
+    expect(bezLiest.moduly.podlaha?.predaj.zaokruhlene).toBe('898.59')
+  })
+
+  it('generátor 05 nad definíciou a cenníkom z DB: Laminát do izieb 1 474,05 € / 4, celý byt 2 025,69 €, ako pokládka (01 Kompletná) 1 688,32 € nad miestnosťami vzoru; snímka s predajom a údajmi', async () => {
+    const aktivne = await aktivneDefinicieDb(db(), ['podlaha'])
+    const def05 = (await nacitajDefinicie(db(), [aktivne.podlaha as string]))[aktivne.podlaha as string]!
+    const { ceny, polozky } = await cenyKatalogovDb(db(), katalogyDefinicie(def05))
+    expect(Object.values(ceny).filter((c) => c.predaj !== undefined)).toHaveLength(4)
+    expect(Object.values(ceny).filter((c) => c.priklad)).toHaveLength(2)
+    expect(Object.values(ceny).every((c) => c.udaje !== undefined)).toBe(true)
+    const laminat = Object.entries(polozky).find(([, p]) => p.nazov === 'Podlaha laminátová HOME Classic, klik sys.')!
+    expect(laminat[1]).toEqual({ nazov: 'Podlaha laminátová HOME Classic, klik sys.', mj: 'm2', aktivna: true, udaje: { vyrobca: 'EGGER', popis: 'Dub Lausanne svetlý', rozmer: '1292x193x10' } })
+    expect(ceny[laminat[0]]).toMatchObject({ predaj: '21.708', udaje: { vyrobca: 'EGGER', popis: 'Dub Lausanne svetlý', rozmer: '1292x193x10', kodProduktu: 'EHL085' } })
+    const vzor = await stavZakazky(VZOR_ZAKAZKA_ID)
+    const prazdne05: KonfigModulu = { definiciaId: aktivne.podlaha as string, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny }
+    const ine = { 'stavba-praca': { zapnuty: true, definicia, konfig: kompletna(vzor.rozpocet) } }
+    const sucet = (id: string) => {
+      const k = pridajZoStartu(def05, def05.rychleStarty.find((x) => x.id === id)!, prazdne05, vzor.rozpocet.miestnosti, vzor.rozpocet.vypocetMiestnosti, () => crypto.randomUUID(), undefined, ine).konfig
+      // snímka volieb (uloží sa do zákazky) si nechá predaj, názov aj údaje
+      const o = odhadVolieb({ definicia: def05, konfig: { ...k, ceny: snimkaVolieb(def05, k, null) }, miestnosti: vzor.rozpocet.miestnosti, vypocet: vzor.rozpocet.vypocetMiestnosti, zdroje: {}, prirazka: '0.2' })
+      expect(o.generovanie.chyby).toEqual([])
+      return { suma: [o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene], udaje: o.generovanie.riadky.map((r) => r.udaje?.vyrobca) }
+    }
+    expect(sucet('izby')).toEqual({ suma: [4, 0, '1474.05'], udaje: ['EGGER', 'EGGER', 'EGGER', 'EGGER'] })
+    expect(sucet('byt').suma).toEqual([4, 0, '2025.69'])
+    expect(sucet('pokladka').suma).toEqual([4, 0, '1688.32'])
   })
 
   it('položky cenníka 02 bez mernej jednotky dostanú MJ riadku materiálu; vyplnená MJ firmy sa neprepíše', async () => {
@@ -525,6 +621,68 @@ describe('seed definície 01 (naplnSpravu)', () => {
     }
   })
 
+  it('05 sa naplní iba bez revízie: nové položky a ceny sa nezaložia znova, prirážky, názvy, MJ ani údaje firmy sa neprepíšu; 04 s vytiahnutým pomocníkom rovnako', async () => {
+    const id05 = (await aktivneDefinicieDb(db(), ['podlaha'])).podlaha as string
+    const pocetCien = async () => (await db().execute<{ n: number }>(sql`select count(*)::int n from katalog_cena`)).rows[0]?.n
+    const pred = await pocetCien()
+    const podlaNazvu = (nazov: string) => and(eq(katalogPolozka.modulKod, 'podlaha'), eq(katalogPolozka.nazov, nazov))
+    const [vinyl] = await db().select({ id: katalogPolozka.id }).from(katalogPolozka).where(podlaNazvu('Podlaha vinylová SPC, klik sys.'))
+    // Admin by 05 vymazal (iba v teste), zmenil prirážku laminátu, MJ a údaje podložky
+    await db().update(nastavenieModulu).set({ definiciaId: null }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id05))
+    await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.3' }).where(podlaNazvu('Podlaha laminátová HOME Classic, klik sys.'))
+    await db().update(katalogPolozka).set({ mj: 'rol', udaje: { vyrobca: 'Iný' } }).where(podlaNazvu('Podložka Silenzio Duo'))
+    try {
+      const v = await naplnSpravu(db())
+      expect(v.definicie.podlaha).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], vynechanePrepojenie: false })
+      expect(popisDefinicii(v.definicie)).toEqual([
+        'definícia konfigurátora 05 Podlaha: revízia 1 (nové položky cenníka: 0, ceny „príklad“ položkám bez ceny: 0, vlastná prirážka položkám cenníka: 0, doplnené merné jednotky položkám cenníka: 0)',
+      ])
+      expect(await pocetCien()).toBe(pred)
+      const nova = (await aktivneDefinicieDb(db(), ['podlaha'])).podlaha as string
+      expect(katalogyDefinicie((await nacitajDefinicie(db(), [nova]))[nova]!)).toContain(vinyl!.id)
+      const [lam] = await db().select({ p: katalogPolozka.vlastnaPrirazka }).from(katalogPolozka).where(podlaNazvu('Podlaha laminátová HOME Classic, klik sys.'))
+      expect(lam?.p).toBe('0.3000000000')
+      const [pod] = await db().select({ mj: katalogPolozka.mj, udaje: katalogPolozka.udaje }).from(katalogPolozka).where(podlaNazvu('Podložka Silenzio Duo'))
+      expect(pod).toEqual({ mj: 'rol', udaje: { vyrobca: 'Iný' } })
+      // ďalšie naplnenie 05 už nerobí nič (revízia je)
+      expect((await naplnSpravu(db())).definicie.podlaha.definicia).toBe(false)
+    } finally {
+      await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.2987137302' }).where(podlaNazvu('Podlaha laminátová HOME Classic, klik sys.'))
+      await db().update(katalogPolozka).set({ mj: 'bal', udaje: { vyrobca: 'EGGER', kodProduktu: '5341500B' } }).where(podlaNazvu('Podložka Silenzio Duo'))
+    }
+  })
+
+  it('05 bez plávajúcej podlahy v aktívnej 01: prepojenie, návrh a štart „ako pokládka“ sa vynechajú s hlásením, definícia sa uloží', async () => {
+    const aktivne = await aktivneDefinicieDb(db())
+    const id05 = aktivne.podlaha as string
+    const id01 = aktivne['stavba-praca'] as string
+    const def01 = (await nacitajDefinicie(db(), [id01]))[id01]!
+    // Admin v 01 premenoval parameter typu plávajúcej podlahy (nová revízia 01) – prepojenie 05 na `typ` nesedí
+    const ina01 = structuredClone(def01)
+    const plavajuca = ina01.kroky.flatMap((k) => k.dlazdice).find((x) => x.id === 'plavajuca')!
+    plavajuca.parametre = plavajuca.parametre.map((p) => (p.id === 'typ' ? { ...p, id: 'druh' } : p))
+    plavajuca.nazovRiadku = plavajuca.nazovRiadku.map((c) => (typeof c === 'object' && 'parameter' in c && c.parameter === 'typ' ? { ...c, parameter: 'druh' } : c))
+    expect(overDefiniciu(ina01).ok).toBe(true)
+    const [r01] = await db().insert(konfiguratorDefinicia).values({ modulKod: 'stavba-praca', revizia: 99, format: 1, dokument: ina01 as unknown as Record<string, unknown> }).returning({ id: konfiguratorDefinicia.id })
+    await db().update(nastavenieModulu).set({ definiciaId: r01!.id }).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+    await db().update(nastavenieModulu).set({ definiciaId: null }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
+    await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id05))
+    try {
+      const v = await naplnSpravu(db())
+      expect(v.definicie.podlaha).toMatchObject({ definicia: true, vynechanePrepojenie: true })
+      expect(popisDefinicii(v.definicie)).toContain('POZOR: návrh podláh zo Stavby – práca sa v konfigurátore 05 vynechal – jeho plávajúca podlaha v aktívnej definícii nesedí')
+      const nova = (await aktivneDefinicieDb(db(), ['podlaha'])).podlaha as string
+      const def = (await nacitajDefinicie(db(), [nova]))[nova]!
+      expect(def.kroky[0]!.dlazdice[0]!.prepojenie).toBeUndefined()
+      expect(def.kroky[0]!.dlazdice[0]!.navrhyMiestnosti?.map((n) => n.id)).toEqual(['izby', 'byt'])
+      expect(def.rychleStarty.map((x) => x.id)).toEqual(['izby', 'byt'])
+    } finally {
+      await db().update(nastavenieModulu).set({ definiciaId: id01 }).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
+      await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, r01!.id))
+    }
+  })
+
   it('03 bez stierkovania v aktívnej 01: odporúčanie z iného konfigurátora sa vynechá s hlásením, definícia sa uloží', async () => {
     const aktivne = await aktivneDefinicieDb(db())
     const id03 = aktivne.zdravotechnika as string
@@ -580,7 +738,8 @@ describe('seed definície 01 (naplnSpravu)', () => {
     const s = await sablonaMiestnostiDb(db())
     expect(s.find((x) => x.nazov === 'Kúpeľňa')).toMatchObject({ kod: 'kupelna', dlzka: '2.4', sirka: '1.8', dvere: 1, okna: 0, znacky: ['mokra', 'kupelna', 'izba'], vNovejZakazke: false })
     expect(await aktivneDefinicieDb(db(), [])).toEqual({})
-    expect(await aktivneDefinicieDb(db(), ['stavba-praca', 'podlaha'])).toEqual({ 'stavba-praca': definiciaId })
+    // konfigurátor bez definície (k16: Podlaha ju má – druhý kód je posledný v poradí, `GENERICKY` z e2e/priprava)
+    expect(await aktivneDefinicieDb(db(), ['stavba-praca', 'rezijne-naklady'])).toEqual({ 'stavba-praca': definiciaId })
     expect(await cenyKatalogovDb(db(), [])).toEqual({ ceny: {}, polozky: {} })
     expect(await nacitajDefinicie(db(), [])).toEqual({})
   })

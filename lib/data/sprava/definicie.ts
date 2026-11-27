@@ -680,8 +680,9 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
   if (vstup.druh === 'pravidlo') {
     // 05 (docs/KONFIGURATOR-PODLAHA.md §9.1 krok 4): rezerva a dĺžka kusu (pravidlo `hlavne`) zatiaľ iba hláška – zápis
     // do Správy dorobí balík Správy (B2)
-    const sucast = vsetkyDlazdice(def).find((x) => x.dlazdica.id === vstup.dlazdica)?.dlazdica.sucasti.find((x) => x.id === vstup.sucast)
-    if ((vstup.rezerva ?? null) !== null || (vstup.delitel !== null && sucast?.mnozstvo.druh === 'hlavne')) {
+    const m = vsetkyDlazdice(def).find((x) => x.dlazdica.id === vstup.dlazdica)?.dlazdica.sucasti.find((x) => x.id === vstup.sucast)?.mnozstvo
+    const lista = m?.druh === 'hlavne' && (m.rezerva !== undefined || m.delitel !== undefined)
+    if ((vstup.rezerva ?? null) !== null || (lista && vstup.delitel !== null)) {
       throw new ChybaDat('neplatne', 'Uloženie rezervy a dĺžky kusu do Správy ešte nie je hotové – upravte ich v Správe › Konfigurátory.')
     }
     const v = ulozPravidloDoDefinicie(def, vstup)

@@ -96,16 +96,17 @@ describe('načítanie a uloženie definície 03', () => {
     expect(d.ine.map((z) => [z.kod, z.nazov])).toEqual([
       ['stavba-praca', 'Stavba – práca'],
       ['stavba-material', 'Stavba – materiál'],
-      // od kola k15 aj 04 Elektroinštalácia
+      // od kola k15 aj 04 Elektroinštalácia, od k16 aj 05 Podlaha
       ['elektroinstalacia', 'Elektroinštalácia'],
+      ['podlaha', 'Podlaha'],
     ])
     expect(miestoDlazdice(d.ine[0]!.definicia, 'malba')?.dlazdica.nazov).toBeTruthy()
     // zdroj materiálu = konfigurátor, ktorý sám nepočíta z iného (od kola k15 aj 04)
-    expect(d.zdroje.map((z) => z.kod)).toEqual(['stavba-praca', 'elektroinstalacia'])
+    expect(d.zdroje.map((z) => z.kod)).toEqual(['stavba-praca', 'elektroinstalacia', 'podlaha'])
     expect(d.polozky[await idPolozky('Montáž vane')]).toMatchObject({ priklad: true, nakupMj: '86.3636' })
-    // editor 01 vidí 02, 03 a 04, konfigurátor bez dlaždíc všetky štyri
-    expect((await nacitaj('stavba-praca')).ine.map((z) => z.kod)).toEqual(['stavba-material', 'zdravotechnika', 'elektroinstalacia'])
-    expect((await nacitaj('okna')).ine.map((z) => z.kod)).toEqual(['stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia'])
+    // editor 01 vidí 02 – 05, konfigurátor bez dlaždíc všetkých päť (od k16 aj 05 Podlaha)
+    expect((await nacitaj('stavba-praca')).ine.map((z) => z.kod)).toEqual(['stavba-material', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
+    expect((await nacitaj('okna')).ine.map((z) => z.kod)).toEqual(['stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
   })
 
   it('WC: kam ide prvý kus, nový riadok s počtom na kus 2 iba pri voľbe – uloží sa (nepoužitá revízia na mieste)', async () => {

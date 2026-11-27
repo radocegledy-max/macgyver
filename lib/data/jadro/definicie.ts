@@ -5,6 +5,7 @@
  */
 import { asc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { aktualnaCena, dnesnyDatum } from '@/lib/cennik/cena'
+import { udajeCennika } from '@/lib/cennik/polozka'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogCena, katalogPolozka, konfiguratorDefinicia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
 import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
@@ -68,6 +69,10 @@ export async function aktivneDefinicieDb(tx: DbAleboTransakcia, kody?: readonly 
  * prirážka položky)) – iba položka s `vlastna_prirazka` a platnou cenou bez cenníkovej ceny s nákupom > 0; prirážka
  * konfigurátora sa neporovnáva (jej zmena sa tak prejaví na všetkých ostatných položkách). Snímka volieb ho nechá iba
  * pri definícii s `predajZCennika` (`snimkaVolieb`), preto voľby 01 – 03 ostávajú bez zmeny.
+ *
+ * 05 (docs/KONFIGURATOR-PODLAHA.md §2.3, §10.1 bod 2): snímka nesie aj údaje položky (`udajeCennika` – výrobca, dekor,
+ * rozmer, kód; iba keď nejaké sú) – snímka volieb ich nechá iba pri definícii s `udajeDoRiadku`; položka definície
+ * (`PolozkaDefinicie`) dostane druhý riadok karty (výrobca, popis, rozmer) a id obrázka položky – iba keď ich má.
  */
 export async function cenyKatalogovDb(
   tx: DbAleboTransakcia,
@@ -76,7 +81,15 @@ export async function cenyKatalogovDb(
 ): Promise<{ ceny: Record<Uuid, SnimkaCeny>; polozky: Record<Uuid, PolozkaDefinicie> }> {
   if (ids.length === 0) return { ceny: {}, polozky: {} }
   const polozky = await tx
-    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, aktivna: katalogPolozka.aktivna, vlastnaPrirazka: katalogPolozka.vlastnaPrirazka })
+    .select({
+      id: katalogPolozka.id,
+      nazov: katalogPolozka.nazov,
+      mj: katalogPolozka.mj,
+      aktivna: katalogPolozka.aktivna,
+      vlastnaPrirazka: katalogPolozka.vlastnaPrirazka,
+      udaje: katalogPolozka.udaje,
+      obrazokId: katalogPolozka.obrazokId,
+    })
     .from(katalogPolozka)
     .where(inArray(katalogPolozka.id, [...ids]))
   const ceny = await tx
@@ -101,9 +114,27 @@ export async function cenyKatalogovDb(
       ...(predaj !== null ? { predaj } : {}),
       // názov do riadku materiálu (`{ material: true }`); snímka volieb si ho nechá iba tam (`snimkaVolieb`)
       nazov: p.nazov,
+      // údaje položky do riadku ponuky (`udajeDoRiadku`, 05); snímka volieb ich nechá iba tam
+      ...udajeSnimky(p.udaje),
     }
   }
-  return { ceny: out, polozky: Object.fromEntries(polozky.map((p) => [p.id, { nazov: p.nazov, mj: p.mj, aktivna: p.aktivna }])) }
+  return { ceny: out, polozky: Object.fromEntries(polozky.map((p) => [p.id, polozkaDefinicie(p)])) }
+}
+
+/** Údaje položky do snímky (`udajeCennika`), iba keď nejaké sú. */
+function udajeSnimky(udaje: Readonly<Record<string, string>>): { udaje?: Record<string, string> } {
+  const u = udajeCennika(udaje)
+  return Object.keys(u).length > 0 ? { udaje: u } : {}
+}
+
+/** Položka definície: názov, MJ, aktívna; druhý riadok karty (výrobca, popis, rozmer) a obrázok iba keď sú (05). */
+function polozkaDefinicie(p: { nazov: string; mj: string; aktivna: boolean; udaje: Readonly<Record<string, string>>; obrazokId: string | null }): PolozkaDefinicie {
+  const u = udajeCennika(p.udaje)
+  const karta: NonNullable<PolozkaDefinicie['udaje']> = {}
+  if (u.vyrobca) karta.vyrobca = u.vyrobca
+  if (u.popis) karta.popis = u.popis
+  if (u.rozmer) karta.rozmer = u.rozmer
+  return { nazov: p.nazov, mj: p.mj, aktivna: p.aktivna, ...(Object.keys(karta).length > 0 ? { udaje: karta } : {}), ...(p.obrazokId !== null ? { obrazok: p.obrazokId } : {}) }
 }
 
 /** Aktívne šablóny miestností v poradí (čipy v kroku 2 a v konfigurátore). */
