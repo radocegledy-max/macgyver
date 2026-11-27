@@ -287,7 +287,8 @@ export function TabulkaMriezky({ m, otvoreny, upravy, otazka, inde, akcie }: { m
   const bunka = 'w-[1%] border-t border-line px-0.5 py-[5px] text-center align-middle last:pr-2.5'
   return (
     <div className="hidden @min-[600px]:block" data-rz="mriezka-tabulka">
-      <div className="overflow-x-auto overscroll-x-contain rounded-card">
+      {/* m-px: rámik boxu je vnútorný tieň (`ramik`) – nepriehľadný sticky stĺpec miestností by ho inak prekryl vľavo a hore */}
+      <div className="m-px overflow-x-auto overscroll-x-contain rounded-[11px]">
         <table className="w-full border-separate border-spacing-0 num">
           <caption className="sr-only">{otazka}</caption>
           <thead>
