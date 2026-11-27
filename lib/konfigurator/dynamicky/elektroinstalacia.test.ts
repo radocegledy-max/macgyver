@@ -186,7 +186,9 @@ describe('snímka cien, zosúladenie, strážca a skok pri zlúčených riadkoch
     expect(vstupUlozeniaDoSpravySchema.safeParse({ ...zaklad, krat: '5', delitel: null }).success).toBe(true)
     expect(vstupUlozeniaDoSpravySchema.safeParse({ ...zaklad, krat: null, delitel: '5' }).success).toBe(true)
     expect(vstupUlozeniaDoSpravySchema.safeParse({ ...zaklad, krat: '0', delitel: null }).success).toBe(false)
-    expect(vstupUlozeniaDoSpravySchema.safeParse({ ...zaklad, krat: null, delitel: '1.5' }).success).toBe(false)
+    // k16 (docs/KONFIGURATOR-PODLAHA.md §2.4): deliteľ smie byť desatinný (m² v balení, dĺžka lišty), nula nie
+    expect(vstupUlozeniaDoSpravySchema.safeParse({ ...zaklad, krat: null, delitel: '1.5' }).success).toBe(true)
+    expect(vstupUlozeniaDoSpravySchema.safeParse({ ...zaklad, krat: null, delitel: '0' }).success).toBe(false)
   })
 
   it('vec bez kusu v staršej zákazke a rozvádzač bez vývodov: riadky iba podľa vzniknutých častí', () => {

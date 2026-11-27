@@ -231,7 +231,8 @@ describe('overDefiniciu – materiál z prác (docs/KONFIGURATOR-MATERIAL.md §2
     ])
   })
 
-  it('súčasti skupiny: pravidlá, spotreba a podmienky iba v skupine, názov materiálu iba v riadku materiálu', () => {
+  // k16 (docs/KONFIGURATOR-PODLAHA.md §2.5 bod 8): názov položky cenníka smie mať aj hlavný riadok a súčasť mimo skupiny
+  it('súčasti skupiny: pravidlá, spotreba a podmienky iba v skupine; názov materiálu aj mimo skupiny', () => {
     const d = k2()
     sucast(d, 'matOmietka', 'vrecia').mnozstvo = { druh: 'cleny', cleny: ['x'] }
     const vodo = dl(d, 'vodoinst')
@@ -240,9 +241,7 @@ describe('overDefiniciu – materiál z prác (docs/KONFIGURATOR-MATERIAL.md §2
     expect(chyby2(d)).toEqual([
       'Súčasť odkazuje na neznámy člen „x“.',
       'Riadok materiálu sa ráta zo spotreby, pevne alebo ako množstvo práce.',
-      // názov dlaždice aj jej súčasti mimo skupiny
-      'Názov materiálu patrí iba do riadku materiálu k práci.',
-      'Názov materiálu patrí iba do riadku materiálu k práci.',
+      // názov dlaždice aj jej súčasti mimo skupiny je dovolený (05)
       'Spotreba z práce patrí iba do materiálu k práci.',
       'Podmienka nad prácou patrí iba do materiálu k práci.',
       'Značky riadku patria iba do materiálu k práci.',
@@ -282,7 +281,8 @@ describe('overDefiniciu – materiál z prác (docs/KONFIGURATOR-MATERIAL.md §2
       'Vlastný materiál sa dá pridať iba pri variante materiálu.',
       'Rezerva smie byť najviac 100 %.',
       'Materiál k práci smie mať najviac jednu rezervu.',
-      'Rezerva patrí iba do materiálu k práci.',
+      // k16: rezerva aj pri dlaždici z miestností (05) – dlaždica na kusy ju mať nesmie
+      'Rezerva patrí iba do materiálu k práci alebo k dlaždici z miestností.',
       'Rýchly štart „ku všetkým prácam“ nemá vlastné výskyty.',
     ])
   })

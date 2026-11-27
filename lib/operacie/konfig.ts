@@ -40,6 +40,8 @@ function stavSucasti(s: StavSucasti): StavSucasti {
   // množstvo na kus a deliteľ v zákazke (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.4) – bez nich by ich operácia zahodila
   if (s.krat !== undefined) out.krat = kanonicke(s.krat)
   if (s.delitel !== undefined) out.delitel = kanonicke(s.delitel)
+  // rezerva pravidla v zákazke (docs/KONFIGURATOR-PODLAHA.md §2.4)
+  if (s.rezerva !== undefined) out.rezerva = kanonicke(s.rezerva)
   return out
 }
 
@@ -55,6 +57,10 @@ export function normalizujVyskyt(v: Vyskyt): Vyskyt {
   }
   // kusy po miestnostiach (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §2.3) – kódy zoradené, počty kanonicky
   if (v.rozmiestnenie !== undefined) out.rozmiestnenie = { miestnosti: zoradenyZaznam(v.rozmiestnenie.miestnosti, kanonicke), inde: kanonicke(v.rozmiestnenie.inde) }
+  // vypnutý hlavný riadok a vynechané miestnosti (docs/KONFIGURATOR-PODLAHA.md §2.4) – kódy zoradené, bez duplicít;
+  // prázdne pole zanikne
+  if (v.hlavnyVypnuty === true) out.hlavnyVypnuty = true
+  if (v.vynechane !== undefined && v.vynechane.length > 0) out.vynechane = [...new Set(v.vynechane)].sort()
   return out
 }
 
@@ -105,6 +111,8 @@ function snimka(c: SnimkaCeny): SnimkaCeny {
   // predaj položky s vlastnou cenou (definícia s `predajZCennika`)
   if (c.predaj !== undefined) out.predaj = kanonicke(c.predaj)
   if (c.nazov !== undefined) out.nazov = c.nazov
+  // údaje položky cenníka (definícia s `udajeDoRiadku`) – kľúče zoradené
+  if (c.udaje !== undefined) out.udaje = zoradenyZaznam(c.udaje, (x) => x)
   return out
 }
 

@@ -138,8 +138,8 @@ export function zvysokNavrhu(dl: Pick<Dlazdica, 'id' | 'navrhMnozstva'>, konfig:
 }
 
 /**
- * Kódy miestností, na ktoré odkazujú voľby konfigurátorov zákazky (výskyty s miestnosťami aj kusy po miestnostiach,
- * aj vypnuté dlaždice) – kód novej miestnosti ich vynechá (§4.3 bod 2), aby sa kusy ani výskyty odobratej miestnosti
+ * Kódy miestností, na ktoré odkazujú voľby konfigurátorov zákazky (výskyty s miestnosťami, kusy po miestnostiach aj
+ * vynechané miestnosti odvodeného množstva, aj vypnuté dlaždice) – kód novej miestnosti ich vynechá (§4.3 bod 2), aby sa kusy ani výskyty odobratej miestnosti
  * potichu nepresunuli do novej.
  */
 export function kodyVoVolbach(r: Pick<Rozpocet, 'moduly'>): Set<string> {
@@ -149,6 +149,8 @@ export function kodyVoVolbach(r: Pick<Rozpocet, 'moduly'>): Set<string> {
       for (const v of s.vyskyty) {
         v.miestnosti.forEach((kod) => out.add(kod))
         Object.keys(v.rozmiestnenie?.miestnosti ?? {}).forEach((kod) => out.add(kod))
+        // vynechané miestnosti odvodeného množstva (lišty bez Chodby) – nová miestnosť by vynechanie zdedila
+        v.vynechane?.forEach((kod) => out.add(kod))
       }
     }
   }

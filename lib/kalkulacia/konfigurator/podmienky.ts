@@ -6,13 +6,19 @@
  * - Hodnota, ktorá nie je voľbou parametra, je **neznáma** (`volba: null`): podmienka na ňu neplatí a viditeľný parameter
  *   s neznámou voľbou je chyba výskytu (generátor jeho riadky nevyrobí).
  * - Podmienky sa vyhodnocujú nad hodnotami, aj keď je parameter skrytý (ako `v.p` v ukážke).
+ * - Rezerva s vlastným percentom (`ParameterRezervy.vlastna`, docs/KONFIGURATOR-PODLAHA.md §2.3): hodnota výskytu smie
+ *   byť číslo 0 – 100 („8“) – je to voľba `{ id: '8', nazov: '8 %', percento: '8' }` s `vlastna: true` (podmienka `je`
+ *   na ňu neplatí – id volieb definície začínajú písmenom).
  */
+import { cislo, d } from '../desatinne'
+import { fcislo } from '../format'
 import type {
   Dlazdica,
   HodnotaParametra,
   Id,
   KonfigModulu,
   Parameter,
+  ParameterRezervy,
   ParameterSVolbami,
   PodmienkaStavu,
   PodmienkaVyskytu,
@@ -69,6 +75,16 @@ export function predvolenaHodnota(p: Parameter): HodnotaParametra | null {
   }
 }
 
+/**
+ * Vlastné percento rezervy výskytu (`ParameterRezervy.vlastna`): kanonické číslo 0 – 100 ako voľba („8 %“); iná hodnota
+ * alebo parameter bez `vlastna` = null.
+ */
+export function vlastnaRezerva(p: Pick<ParameterRezervy, 'vlastna'>, raw: unknown): VolbaPriplatku | null {
+  if (p.vlastna === undefined || typeof raw !== 'string' || !RE_CISLO.test(raw) || d(raw).gt(100)) return null
+  const percento = cislo(d(raw))
+  return { id: percento, nazov: `${fcislo(percento, 0, 2)} %`, kratko: null, nazovVRiadku: null, neutralna: false, znacky: [], percento }
+}
+
 /** Hodnota jedného parametra výskytu. */
 export function hodnotaParametra(
   konfig: Pick<KonfigModulu, 'vlastneVolby'>,
@@ -91,6 +107,9 @@ export function hodnotaParametra(
       const vlastne = vlastneVolbyParametra(konfig, dlazdica, p.id)
       const zDefinicie = (p.volby as Volba[]).find((o) => o.id === id)
       const vlastna = zDefinicie ? undefined : vlastne.find((o) => o.id === id)
+      // rezerva s vlastným percentom (iba ak hodnota nie je voľbou parametra ani vlastnou voľbou zákazky)
+      const percento = zDefinicie || vlastna || p.typ !== 'rezerva' ? null : vlastnaRezerva(p, raw)
+      if (percento) return { typ: 'volba', volba: percento, vlastna: true }
       return { typ: 'volba', volba: zDefinicie ?? vlastna ?? null, vlastna: vlastna !== undefined }
     }
   }
@@ -129,16 +148,21 @@ export function jeViditelny(p: Pick<Parameter, 'podmienka'>, hodnoty: HodnotyVys
 
 /**
  * Podmienka nad celými voľbami modulu (detaily, odporúčania). Leaf dlaždice s `ak` (docs/KONFIGURATOR-
- * ELEKTROINSTALACIA.md §2.3) odovzdá podmienku nad voľbami výskytu volajúcemu (`maDlazdica(id, ak)`).
+ * ELEKTROINSTALACIA.md §2.3) odovzdá podmienku nad voľbami výskytu volajúcemu (`maDlazdica(id, ak)`), so `sMiestnostou`
+ * (docs/KONFIGURATOR-PODLAHA.md §2.3) aj požiadavku, že výskyt má miestnosť (`maDlazdica(id, ak, true)`). Leaf bez
+ * nich = `maDlazdica(id)` ako doteraz.
  */
 export function platiPodmienkaStavu(
   p: PodmienkaStavu,
-  maDlazdica: (dlazdica: Id, ak?: PodmienkaVyskytu) => boolean,
+  maDlazdica: (dlazdica: Id, ak?: PodmienkaVyskytu, sMiestnostou?: true) => boolean,
   maKrok: (krok: Id) => boolean,
 ): boolean {
   if ('nie' in p) return !platiPodmienkaStavu(p.nie, maDlazdica, maKrok)
   if ('vsetky' in p) return p.vsetky.every((x) => platiPodmienkaStavu(x, maDlazdica, maKrok))
   if ('niektora' in p) return p.niektora.some((x) => platiPodmienkaStavu(x, maDlazdica, maKrok))
-  if ('dlazdica' in p) return p.ak === undefined ? maDlazdica(p.dlazdica) : maDlazdica(p.dlazdica, p.ak)
+  if ('dlazdica' in p) {
+    if (p.sMiestnostou) return maDlazdica(p.dlazdica, p.ak, true)
+    return p.ak === undefined ? maDlazdica(p.dlazdica) : maDlazdica(p.dlazdica, p.ak)
+  }
   return maKrok(p.krok)
 }
