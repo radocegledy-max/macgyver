@@ -213,7 +213,13 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         <div className="mt-10">
           <RychleStartyEditora onOtvor={(id) => setPanel({ druh: 'start', id })} />
         </div>
-        <TextyDefinicie key={JSON.stringify(def.texty)} texty={def.texty} sInde={maVeci(def) || def.texty.inde !== undefined} uloz={(texty) => uloz({ ...def, texty })} />
+        <TextyDefinicie
+          key={JSON.stringify(def.texty)}
+          texty={def.texty}
+          // „Inde“ iba pri veciach po miestnostiach (03, 04); 05 má veci iba podľa tvaru prepisu – miesto „Inde“ nemá
+          sInde={vsetkyDlazdice(def).some((m) => m.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') || def.texty.inde !== undefined}
+          uloz={(texty) => uloz({ ...def, texty })}
+        />
         {(maVeci(def) || def.prepisPodlaPolozky !== undefined) && (
           <PrepisPodlaPolozky
             key={`${String(def.prepisPodlaPolozky)}:${String(def.zlucitRiadky)}:${String(def.predajZCennika)}:${String(def.rozpocetPoSekciach)}:${String(def.udajeDoRiadku)}`}

@@ -434,8 +434,8 @@ export function ineNahladu(
 export function textPredpokladu(p: PredpokladPrepojenia): string {
   const co = `${p.dlazdica}${p.volba ? ` (${p.volba})` : ''}`
   return p.miestnosti.length > 0
-    ? `Predpokladá, že v ${p.nazovModulu} je ${co} v jej predvolených miestnostiach: ${p.miestnosti.join(', ')}.`
-    : `Predpokladá ${co} v ${p.nazovModulu}, na miestnostiach zo šablóny by však nemala žiadnu miestnosť.`
+    ? `Predpokladá, že v konfigurátore ${p.nazovModulu} je ${co} v jej predvolených miestnostiach: ${p.miestnosti.join(', ')}.`
+    : `Predpokladá ${co} v konfigurátore ${p.nazovModulu}, na miestnostiach zo šablóny by však nemala žiadnu miestnosť.`
 }
 
 /** Náhľad návrhu „Naraz:“ nad miestnosťami náhľadu: kódy, mená a veta („Izby · 3: Obývačka, Spálňa, Detská izba“). */

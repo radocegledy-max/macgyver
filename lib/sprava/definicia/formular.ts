@@ -627,7 +627,7 @@ export function novePrepojenie(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>, 
     parameter: tu.id,
     volby: mapovaniePodlaNazvu(podla.volby, tu.volby),
     inak: null,
-    veta: `V ${ina.nazov} sa robí ${prva.dlazdica.nazov.toLowerCase()}`.slice(0, 200),
+    veta: `V konfigurátore ${ina.nazov} sa robí ${prva.dlazdica.nazov.toLowerCase()}`.slice(0, 200),
     tlacidlo: '{volby} do tých istých miestností',
   }
 }

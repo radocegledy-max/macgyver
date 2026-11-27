@@ -326,7 +326,7 @@ describe('náhľady nad šablónou miestností (§6.3, §10.1 bod 10)', () => {
   it('prepojenie: pokládka 01 v predvolených miestnostiach plávajúcej podlahy (bez mokrých, kuchyne a balkóna)', () => {
     const { ine, predpoklady } = ineNahladu(def, INE, miestnosti, VYCHODZI_VYPOCET_MIESTNOSTI)
     expect(predpoklady).toEqual([{ modul: 'stavba-praca', nazovModulu: 'Stavba – práca', dlazdica: 'Plávajúca podlaha', volba: 'Laminát', miestnosti: ['Obývačka', 'Spálňa', 'Detská izba', 'Chodba', 'Komora'] }])
-    expect(textPredpokladu(predpoklady[0]!)).toBe('Predpokladá, že v Stavba – práca je Plávajúca podlaha (Laminát) v jej predvolených miestnostiach: Obývačka, Spálňa, Detská izba, Chodba, Komora.')
+    expect(textPredpokladu(predpoklady[0]!)).toBe('Predpokladá, že v konfigurátore Stavba – práca je Plávajúca podlaha (Laminát) v jej predvolených miestnostiach: Obývačka, Spálňa, Detská izba, Chodba, Komora.')
     expect(ine['stavba-praca']?.zapnuty).toBe(true)
     // bez 01 v Správe nič
     expect(ineNahladu(def, [], miestnosti, VYCHODZI_VYPOCET_MIESTNOSTI)).toEqual({ ine: {}, predpoklady: [] })
@@ -378,7 +378,7 @@ describe('návrhy, prepojenie, vety v bloku, „Kde“ štartu (formulár)', () 
       parameter: 'vyrobok',
       volby: { lam: 'laminat', vin: 'vinyl', drev: 'drevena' },
       inak: null,
-      veta: 'V Stavba – práca sa robí plávajúca podlaha',
+      veta: 'V konfigurátore Stavba – práca sa robí plávajúca podlaha',
       tlacidlo: '{volby} do tých istých miestností',
     })
     expect(nastavMapovanie(pr!, 'vin', null).volby).toEqual({ lam: 'laminat', drev: 'drevena' })

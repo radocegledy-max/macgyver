@@ -563,7 +563,7 @@ function PonuknutVKonfiguratore({ id }: { id: string }) {
         </>
       ) : (
         <>
-          Konfigurátor ponúka {karta.parameter.toLowerCase()} ako karty.
+          Konfigurátor ponúka výrobky ako karty ({karta.parameter}).
           <Link href={`${trasaKonfiguratora(karta.kod)}?zalozka=dlazdice&karta=${id}`} className="inline-flex min-h-11 items-center font-bold text-accent underline-offset-2 hover:underline">
             Ponúknuť v konfigurátore
           </Link>

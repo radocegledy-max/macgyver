@@ -20,7 +20,7 @@ import {
   zmenZdrojPrepojenia,
 } from '@/lib/sprava/definicia/formular'
 import { ineNahladu, miestnostiNahladu, nahladNavrhu, textPredpokladu, uvodNahladu } from '@/lib/sprava/definicia/nahlad'
-import { bezPoli, frazyZTextu, posunVZozname, sFrazami, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, frazyZTextu, posunVZozname, sFrazami, vsetkyDlazdice, znackyPravidiel } from '@/lib/sprava/definicia/upravy'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { Blok, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
@@ -259,7 +259,7 @@ function PrepojenieEditor({
           </div>
           <fieldset className="min-w-0" data-rz="mapovanie-prepojenia">
             <legend className="text-sm font-bold text-ink">Čo sa navrhne pri ktorej voľbe</legend>
-            <p className="mt-0.5 text-[13px] font-medium text-ink-2">Vľavo voľba v {ina?.nazov ?? 'inom konfigurátore'}, vpravo karta, ktorá sa navrhne tu.</p>
+            <p className="mt-0.5 text-[13px] font-medium text-ink-2">Vľavo voľba v {ina ? `konfigurátore ${ina.nazov}` : 'inom konfigurátore'}, vpravo karta, ktorá sa navrhne tu.</p>
             <ul className="mt-2 grid gap-2">
               {(podla?.volby ?? []).map((v) => (
                 <li key={v.id} className="grid items-center gap-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)] sm:gap-3" data-tam={v.nazov}>
@@ -330,6 +330,8 @@ function PrepojenieEditor({
 
 function PoznamkyEditor({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dlazdica) => void; def: DefiniciaKonfiguratora }) {
   const poznamky = dl.poznamky ?? []
+  // značka voľby v podmienke ľudsky: „podlozka = karty so zaškrtnutím Ráta sa do Podložka pod podlahu“
+  const pravidla = dl.parametre.filter((p) => p.typ === 'cena').flatMap((p) => znackyPravidiel(def, dl, p.id))
   const ine = vsetkyDlazdice(def).filter((m) => m.dlazdica.id !== dl.id)
   const zmenPoznamku = (i: number, p: PoznamkaVyskytu) => zmen(nastavPoznamky(dl, poznamky.map((x, j) => (j === i ? p : x))))
   const nova = novaPoznamka(dl)
@@ -356,6 +358,9 @@ function PoznamkyEditor({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dlazdica) 
               </div>
               <div className="mt-2 grid gap-2">
                 <PodmienkaVyskytuEditor popis="Pri voľbe" hodnota={p.ak} onZmen={(ak) => ak && zmenPoznamku(i, { ...p, ak })} dlazdica={dl} povinna rz="podmienka-vety" />
+                {pravidla.length > 0 && (
+                  <p className="text-[13px] font-medium text-ink-2">{pravidla.map((r) => `Značka ${r.znacka} = karty so zaškrtnutím „Ráta sa do ${r.dlazdica}“.`).join(' ')}</p>
+                )}
                 {kym === null ? (
                   <div className="rounded-xl bg-card-2 p-3">
                     <p className="text-sm font-medium text-ink">Ukáže sa, kým {p.kym ? textPodmienkyStavu(def, p.kym) : ''}.</p>

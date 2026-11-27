@@ -51,7 +51,7 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
   const popis =
     zavisia > 0 && zavisia === definicia.rychleStarty.length
       ? '„Začnite jedným klikom“ v zákazke – materiál k prácam naraz. Počet položiek a suma závisia od prác v zákazke – ukážu sa až tam.'
-      : `„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti)${zavisia > 0 ? '; materiál k práci závisí od prác v zákazke' : ''}.${ine.predpoklady.length > 0 && definicia.rychleStarty.some((r) => r.vyskyty.some((v) => v.podlaPrepojenia)) ? ` Štart „ako v prepojení“ ${ine.predpoklady.map((x) => textPredpokladu(x).replace(/^Predpokladá/, 'predpokladá')).join(' ')}` : ''}`
+      : `„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti)${zavisia > 0 ? '; materiál k práci závisí od prác v zákazke' : ''}.${ine.predpoklady.length > 0 && definicia.rychleStarty.some((r) => r.vyskyty.some((v) => v.podlaPrepojenia)) ? ` Štart podľa iného konfigurátora ${ine.predpoklady.map((x) => textPredpokladu(x).replace(/^Predpokladá/, 'predpokladá')).join(' ')}` : ''}`
   return (
     <BoxCasti
       nadpis="Rýchle štarty"
@@ -227,7 +227,7 @@ export function TeloVyskytuStartu({
             onChange={(e) => onZmen(zmenKdeMiestnosti(v, e.currentTarget.value as KdeMiestnosti, dl, navrhy))}
             napoveda={
               kdeM === 'prepojenie'
-                ? `Miestnosti a výrobok podľa ${ina?.nazov ?? 'iného konfigurátora'} – za každý navrhnutý výrobok jedna podlaha. V zákazke bez takej práce sa nepridá nič (veta, keď štart nemá kam).`
+                ? `Miestnosti a výrobok podľa ${ina ? `konfigurátora ${ina.nazov}` : 'iného konfigurátora'} – za každý navrhnutý výrobok jedna podlaha. V zákazke bez takej práce sa nepridá nič (veta, keď štart nemá kam).`
                 : kdeM === 'predvolene'
                   ? `Ako pri dlaždici: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.`
                   : 'Miestnosti zákazky podľa značiek zo šablóny – napríklad izby bez kúpeľne a kuchyne.'
@@ -236,7 +236,7 @@ export function TeloVyskytuStartu({
           >
             <option value="predvolene">Ako pri dlaždici</option>
             <option value="vybrane">Vybrané miestnosti</option>
-            {(dl.prepojenie || kdeM === 'prepojenie') && <option value="prepojenie">Ako v {ina?.nazov ?? 'inom konfigurátore'}</option>}
+            {(dl.prepojenie || kdeM === 'prepojenie') && <option value="prepojenie">Ako v {ina ? `konfigurátore ${ina.nazov}` : 'inom konfigurátore'}</option>}
           </VyberPola>
           {kdeM === 'vybrane' && v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou sOkrem />}
         </div>
@@ -335,7 +335,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   // „Pridať iba keď …“ a „Veta, keď štart nemá kam“ – definícia s mriežkou (04) alebo štart, ktorý ich už má / vkladá
   // do vybraných miestností či podľa zvyčajných počtov; 01 – 03 ich nevidia
   const sMriezkou = definicia.kroky.some((k) => k.zobrazenie === 'mriezka')
-  const sVetouBezMiesta = start.bezMiesta !== undefined || start.vyskyty.some((v) => v.miestnosti !== null || v.mnozstvo?.druh === 'zvycajne')
+  const sVetouBezMiesta = start.bezMiesta !== undefined || start.vyskyty.some((v) => v.miestnosti !== null || v.mnozstvo?.druh === 'zvycajne' || v.podlaPrepojenia === true)
   const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti, definicia), [data.sablonaMiestnosti, definicia])
   const zavisi = zavisiOdPrac(novaDef, start)
   const ine = useMemo(() => ineNahladu(novaDef, data.ine, miestnosti, data.vypocet), [novaDef, data.ine, miestnosti, data.vypocet])

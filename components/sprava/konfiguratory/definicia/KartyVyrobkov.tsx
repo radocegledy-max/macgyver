@@ -214,6 +214,9 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
           hodnota={katalog}
           onZmen={setKatalog}
           bezPolozky={false}
+          otvorene={katalog === null}
+          bezPolozkyText="Zatiaľ žiadna – vyberte položku cenníka alebo založte novú."
+
           nova={{ nazov: '', mj: m.parameter.volby.map((v) => (v.katalog ? polozky[v.katalog]?.mj : undefined)).find((x) => x !== undefined) ?? m.dlazdica.mj, sekcia: m.parameter.volby.map((v) => (v.katalog ? polozky[v.katalog]?.sekcia : undefined)).find((x) => x) ?? m.dlazdica.sekcia ?? miestoDlazdice(definicia, dlazdica)?.krok.sekcia ?? '' }}
           rz="polozka-karty"
         />
