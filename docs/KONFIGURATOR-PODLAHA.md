@@ -936,3 +936,113 @@ Stav 27. 11. 2026 (vetva `k16`). Kde sa jadro od textu §2 – §9 odchýlilo a 
     ine)`, `KontextAkcie.ine`) – `modulyOdporucani` už vracia aj moduly prepojení, takže `ine` v `ZakladPohladu` je;
     `odoberRiadok` potrebuje 4. parameter `definicia` (✕ hlavnej súčasti) a `nastavCisloSucasti` pole (`rezerva` /
     `delitel` pri lištách).
+
+### Fáza B – B1 obrazovka, B2 Správa, B3 integrácie
+
+Stav 27. 11. 2026 (vetvy `k16-b1`, `k16-b2`, `k16-b3` zlúčené do `k16` bez konfliktov – d0b9657).
+
+**B1 – obrazovka v zákazke (§5).** Postavené všetko z tabuľky §5 (karty, „+ Iná podlaha“, blok s „Kam pôjde“, „Naraz:“,
+rezervou a „Z čoho sa to skladá“, pás návrhu, tiché vety, krok 2 s telom doplnkov, rozpočet po sekciách s „odkiaľ“, tri
+ikony, Čitateľ a odoslaná verzia). Selektory pre agenta: karta `[data-rz="karta"][data-dlazdica][data-volba]`, blok
+`[data-rz="vyskyt"][data-vyskyt][data-volba]`, čipy `[data-rz="kam-miestnost"]`, „Naraz:“ `[data-rz="naraz-navrh"]`, pás
+`[data-rz="pas-prepojenia"]`; háčik `uprav` – `ukazanieZmeny` pri dlaždici s kartami vráti `otvorit` a `blok` (blok sa
+otvorí tým istým `otvor` ako klik a posunie do pohľadu).
+
+1. **Texty z tvaru definície, nie napevno „podlaha“** (rod a pády názvov definícia nemá): „Ťuknite na miestnosti, kam
+   podlaha pôjde.“ (`malym(dl.nazov)`); vypnutý riadok „Neráta sa – napríklad keď to kupuje klient sám. Podložka pod
+   podlahu, soklové lišty a prechodové lišty sa rátajú ďalej.“; podložka bez podlahy „Zatiaľ nie je z čoho rátať –
+   dopočíta sa samo.“; lišty bez miestnosti „Zatiaľ žiadna miestnosť v dlaždici „Podlaha“.“ (veta 01); „+ Iná podlaha“
+   „Ak nie je v cenníku – zadáte názov a cenu za m²“, tlačidlo „Pridať“; „Ťuknutím vypnete miestnosť, kde soklové lišty
+   netreba.“
+2. **Celé názvy volieb z definície**: „Vinyl SPC, klik má podložku v sebe“, „Obývačka: z Laminát HOME Classic do Vinyl
+   SPC, klik“ (ukážka „Vinyl SPC“).
+3. **Formát 01 – 04**: „4 bal“ (ukážka „4 balenia“), „1 bal na 15 m²“, „lišta má 2,4 m“ v „odkiaľ“; hlavička vypnutých
+   doplnkov „49,45 € / bal“, „8,06 € / ks“, „30,52 € / ks“ (ukážka „od 49,45 € za balenie“); pole ceny so 4 desatinnými
+   miestami („21,708“), karta „21,71 €“ s bublinkou presnej ceny; prechodové lišty ako jednoduchá dlaždica (pol šírky);
+   kroky ako záložky a pás miestností prvkov 01.
+4. **Druhý riadok karty** bez „príklad ·“ (štítok je pri cene) a bez „· s podložkou“ (údaj nie je v položke).
+5. **Tiché vety bez ikony ⓘ** (ikona `info` v sade nie je); poznámky aj v bloku bez miestností.
+6. **Hlavný riadok** je vlastný prvok v `EditorKarty` (z `HlavaRiadku` a mriežky riadku montáže), nie `RiadokMaterialu`
+   (jeho prepínač vypína súčasť a kľúč poľa je `cena:<výskyt>:<súčasť>`).
+7. Booleovské `data-*` majú hodnotu „true“ ako v 01 – 04.
+
+**B2 – Správa (§6).** Postavené všetkých 14 bodov rozsahu (karty výrobkov, „+ Podlaha z cenníka“, rezerva pri dlaždici
+z miestností, značky pravidiel pri voľbe, súčasti s rezervou / dĺžkou kusu / plochou, zdroj „Z inej dlaždice“, návrhy
+„Naraz:“, prepojenie s mapovaním, vety v bloku, štart „Ako v konfigurátore Stavba – práca“, box „Ceny a riadky
+v zákazke“, hlášky §2.5, „Uložiť do Správy“ zo zákazky na serveri, odkaz z Cenníka, História zmien).
+
+1. **„+ Podlaha z cenníka“** je na stránke Dlaždice a voľby pod kartou dlaždice s kartami (box „Podlaha: karty na výber
+   (N)“) – priamy jeden klik; v Základe dlaždice iba prepínač „Zoznam / Karty výrobkov“ a veta, kde karty pribúdajú.
+2. **Nová záložka „Návrhy“** v paneli dlaždice (Naraz, prepojenie, vety v bloku) – iba pri dlaždici z miestností
+   s kartami alebo s niektorým z týchto polí.
+3. **Karta dlaždice podložky / líšt** v Správe ukazuje cenu riadku („49,45 € / bal“), nie „4 bal“ (v Správe nie je
+   zákazka s miestnosťami).
+4. **Frázy a slová agenta** sa ukladajú normalizované (bez diakritiky, malými) po opustení poľa – Admin vidí „podlozku
+   a listy“.
+5. **Nová položka cenníka z vlastnej podlahy** má predaj z nákupu dopočítaného pri prirážke 20 % na 4 miesta (35 € →
+   nákup 29,1667 → predaj 35,00004) – to isté správanie ako 01 – 04, rozdiel pod pol centa na m².
+6. **Podmienka „Pri voľbe“** pri vete v bloku je povinná (schéma `ak` ju vyžaduje).
+7. **„Inde“** v Textoch sa ukáže iba pri veciach po miestnostiach (03, 04).
+8. Opravené pri tom: úprava odporúčania v Správe potichu zahodila `sMiestnostou`; „Počet na kus“ by zahodil rezervu
+   a dĺžku kusu.
+
+**B3 – integrácie (§8).** Agent bez AI (karty, „Naraz:“, „podlaha ako pokládka“, „pridaj podložku a lišty“, otázka čipmi
+pri „pridaj laminát“, príklad pod poľom), AI `navrhni_prace` s kartami (schéma nástroja bajtovo rovnaká), text pre AI
+(blok 05 1 197 znakov, 01 / 03 / 04 bez zmeny), „Uložiť zákazku ako skript“ a spustenie, súvislosti prepojenia po
+miestnostiach v paneli asistenta aj v Kontrole pred odoslaním, presun testov starého konfigurátora na `GENERICKY =
+'rezijne-naklady'`, testy „bez zmeny kódu“ (ponuka, PDF, XLSX s údajmi výrobku, príklad, kópia verzie, paleta,
+zvyklosti).
+
+1. Vety miestností sa neskloňujú: „V miestnosti Kuchyňa je nová podlaha …“ (návrh „V Kuchyni …“); slovo pokládky
+   z definície 01 („… sa tam plávajúca podlaha neráta“); tlačidlo z `prepojenie.tlacidlo`.
+2. Úvod vety pri „podlaha ako pokládka“ = text návrhu „Naraz:“ podľa prepojenia („Ako pokládka v Stavbe – práca: …“).
+3. Čip návrhu v otázke opakuje príkaz „pridaj laminát pre izby“ / „pridaj laminát ako pokládka v Stavbe – práca“
+   (predložka „pre“ a text návrhu – pravidlo ich pozná iba pri dlaždici s kartami).
+4. „Štart pre odvodené zapíše `vlastne`“ (§8.1) jadro nerobí – skript to rieši vo svojom území (`vlastneZoStartu`
+   v `zo-zakazky.ts`, volá ho aj `spustenie.ts`); rýchle štarty definície bez zmeny.
+5. Spustenie skriptu v definícii s kartami nastaví štartu `bezMiesta` (podlaha bez miestnosti výberu sa nevloží);
+   doplnky v skripte majú podmienku `ak: { dlazdica: 'podlaha' }`.
+6. Pomenované úpravy vo vete skriptu iba pri definícii s kartami (04 má vlastnú vetu).
+7. **Súvislosť prepojenia v paneli 01 (opačný smer) odložená** (§10.1 bod 11, prvá na odloženie).
+8. Mimo územia: `components/ponuka/ObrazovkaPonuky.tsx` a `KontrolaPonuky.tsx` (voliteľný prop `suvislosti` – nálezy
+   so skokom „Otvoriť“, neblokujú PDF ani odoslanie; bez propu bez zmeny).
+
+### Fáza C – spojenie, celá kontrola a dokumenty
+
+Stav 27. 11. 2026 (vetva `k16`, nad zlúčením d0b9657).
+
+**Opravené pri spojení (chyby kódu):**
+
+1. **„+ Podlaha z cenníka“ v Správe** ukazovalo pri otvorení prázdneho formulára „Neuložené zmeny“ aj červenú vetu
+   „Vyberte položku cenníka alebo založte novú.“ – chyba je teraz až po pokuse pridať kartu, „Neuložené zmeny“ až keď
+   je vybraná položka alebo niečo napísané; prázdny formulár sa zavrie bez otázky (`KartyVyrobkov.tsx`).
+2. **Súvislosť k12 „Laminátová podlaha nemá podložku a soklovú lištu“** ponúkala v paneli Agent „Pridať položku“ –
+   ručnú položku bez množstva vedľa konfigurátora. Dlaždica bez hlavného riadku s hlavnou súčasťou (`Sucast.hlavna`)
+   má v `praceSuvislosti` za hlavný riadok riadok tej súčasti → riadok ponúkne „Pridať prácu“ (Podložka pod podlahu,
+   potom Soklové lišty – zapnutie dlaždice ako v kroku 2, jedno Vrátiť). 01 – 04 hlavnú súčasť nemajú.
+3. **Obrázok položky na karte:** obrázok na výšku natiahol kartu (aj susednú) – plôška dáva výšku, obrázok je vpísaný
+   absolútne (`Vzorka` v `EditorKarty.tsx`).
+4. **Karty pri 1 024 px:** hranica `@container` 720 → 640 px – pri 1 024 px (box 672 px vedľa bočného panela) dve karty
+   vedľa seba ako ukážka 09 a §5; otvorený panel Agent pri 1 440 px (box 616 px) ostáva pri jednej.
+
+**Upravené očakávanie testu:** `components/modul/dynamicky/podlaha.test.tsx` – trieda mriežky `@min-[640px]` namiesto
+`@min-[720px]` (bod 4). Žiadne iné existujúce očakávanie sa nemenilo; 01 – 04 (E2E, snímky, zlaté sumy) bez úpravy.
+
+**Švy overené testami:** nový `e2e/k16-podlaha.spec.ts` (celá cesta v jednom ťahu, Uložiť do Správy zo zákazky,
+Správa → nová zákazka, agent na obrazovke kariet, karta bez ceny, vzor a miestnosť bez rozmerov, súbeh dvoch okien,
+odoslaná verzia) a `k16-integracie` (B3 – nad novou obrazovkou prešiel bez úpravy).
+
+**Zistené a ponechané:**
+
+- Miestnosť bez rozmerov má v „Kam pôjde“ čip „bez rozmeru“ a ráta sa 0 m² (riadok nevznikne); samostatná veta
+  „(chýba rozmer)“ ako v rozpise 01 v bloku podlahy nie je.
+- Súbeh dvoch okien (jedno zmení rozmer miestnosti, druhé ťukne na čip podlahy): druhé dostane konflikt s vetou
+  „Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.“ a nový ťuk prejde – nič sa nestratí, ťuk treba
+  zopakovať (riadky 05 závisia od miestností – na rozdiel od 04).
+- Veta podložky píše plochu bez koncovej nuly („podlaha 55,9 m²“), rozpis pod ňou „48,55 m²“ – formát čísel 01 – 04.
+- Karta dlaždice Podlaha v Správe „od 21,71 € / m²“ má štítok „príklad“, lebo príklad majú iné karty (vinyl, drevená).
+
+**Merania fázy C:** typecheck, lint 0 / 0; `db:generate` bez migrácie; Vitest 244 súborov / 2 575 testov; pokrytie
+100 % `lib/kalkulacia` (2 000 / 1 759 / 421), `lib/operacie`, `lib/store`; build OK; E2E celá sada desk-1440 416 / 6 / 0,
+lap-1024 178 / 244 / 0, mobil-390 239 / 183 / 0; axe 53 behov 0 porušení; výkon pri 4× CPU medián 64 – 112 ms, max
+200 ms (podrobne `docs/ODCHYLKY.md` kolo k16).
