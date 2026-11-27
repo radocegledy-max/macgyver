@@ -23,7 +23,23 @@ import {
   prepniDlazdicu,
   prepniVlastneMnozstvo,
 } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaHlavicky, cenaPohladu, doPolaMnozstva, hlavickaSkupiny, jednotkaPoctu, kusy, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textZapnutej, vetaBezMnozstva } from '@/lib/konfigurator/dynamicky/pohlad'
+import {
+  cenaHlavicky,
+  cenaPohladu,
+  doPolaMnozstva,
+  hlavickaDoplnku,
+  hlavickaSkupiny,
+  jednotkaPoctu,
+  jePocetSNavrhom,
+  kusy,
+  skladaSaZRiadkov,
+  sucastiPohladu,
+  textMnozstva,
+  textZapnutej,
+  udajePolozky,
+  vetaBezMnozstva,
+  vetaNavrhu,
+} from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca } from './ParameterVolby'
@@ -174,7 +190,10 @@ function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: Vlastna
   const material = prace !== null
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = suhrny.dlazdice[dl.id] ?? { presne: '0', zaokruhlene: '0' }
-  const hlavicka = zapnuta ? { text: textZapnutej(suma, vyskyty.length, dl.opakovanie !== null), bezCeny: false } : cenaHlavicky(z, dl, vlastna)
+  // počet s návrhom (05 – prechodové lišty): zapnutá „4 ks · 122,10 €“, pri nule „zatiaľ 0 ks“
+  const prvy = vyskyty[0] ? gen.vyskyty[vyskyty[0].id] : undefined
+  const doplnok = zapnuta && vlastna === null && jePocetSNavrhom(dl) ? hlavickaDoplnku(z, dl, prvy, suma) : null
+  const hlavicka = zapnuta ? (doplnok ?? { text: textZapnutej(suma, vyskyty.length, dl.opakovanie !== null), bezCeny: false }) : cenaHlavicky(z, dl, vlastna)
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, zapnuta ? suma.zaokruhlene : '')
 
   const prepni = () => {
@@ -282,8 +301,11 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
   const prepis = konfig.prepisyCien[cena.kluc]
   // ručné množstvo, ktoré ešte nikto nezadal a predvolené je 0 (Doprava): prázdne pole s vetou – riadok nevznikne
   const bezMnozstva = zdroj === 'rucne' && vyskyt.vlastne === null && d(vysledok.mnozstvo).isZero()
+  // počet miestností ako návrh (05 – prechodové lišty): počítadlo od 0 nad vlastným množstvom, veta návrhu, položka
+  const sNavrhom = jePocetSNavrhom(dl)
   return (
     <>
+      {sNavrhom && <PocetSNavrhom dl={dl} vyskyt={vyskyt} vysledok={vysledok} />}
       {zdroj === 'kusy' && (
         <div className="flex flex-wrap items-center gap-2" data-rz="pocitadlo">
           {upravy ? (
@@ -332,7 +354,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
           )}
         </div>
       )}
-      {(zdroj === 'rucne' || (zdroj === 'odvodene' && vyskyt.vlastne !== null)) && (
+      {!sNavrhom && (zdroj === 'rucne' || (zdroj === 'odvodene' && vyskyt.vlastne !== null)) && (
         <div className="flex flex-wrap items-center gap-2">
           <PoleCisla
             hodnota={bezMnozstva ? '' : doPolaMnozstva(vyskyt.vlastne ?? vysledok.mnozstvo)}
@@ -361,7 +383,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
           )}
         </div>
       )}
-      {zdroj === 'odvodene' && vyskyt.vlastne === null && (
+      {!sNavrhom && zdroj === 'odvodene' && vyskyt.vlastne === null && (
         <>
           <Rozpis dl={dl} vysledok={vysledok} />
           {upravy && (
@@ -382,6 +404,8 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
         </>
       )}
       {sucasti.length > 0 && <SucastiVyskytu dl={dl} vyskyt={vyskyt} sucasti={sucasti} />}
+      {sNavrhom && <PolozkaDlazdice katalog={vysledok.cena.katalog} nazov={cena.snimka?.nazov} />}
+      {!(sNavrhom && d(vysledok.mnozstvo).isZero()) && (
       <div className="flex flex-wrap items-center justify-between gap-2.5" data-rz="pata-dlazdice">
         <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] text-ink-2 num">
           {textMnozstva(vysledok.mnozstvo, vysledok.mj)} <span aria-hidden="true">×</span>
@@ -403,6 +427,94 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
           {eur(suma)}
         </span>
       </div>
+      )}
     </>
+  )
+}
+
+/** Riadok položky cenníka pod počtom („Lišta prechodová · EGGER“) – údaje položky ako na karte. */
+function PolozkaDlazdice({ katalog, nazov }: { katalog: string | null; nazov: string | undefined }) {
+  const { data } = useDynamicky()
+  const polozka = katalog === null ? undefined : data.konfigurator.polozkyDefinicie[katalog]
+  const meno = nazov ?? polozka?.nazov
+  if (!meno) return null
+  const udaje = udajePolozky(polozka)
+  return (
+    <p className="text-[13px] text-ink-2" data-rz="polozka-doplnku">
+      <b className="font-bold text-ink">{meno}</b>
+      {udaje && <> · {udaje}</>}
+    </p>
+  )
+}
+
+/**
+ * Počítadlo s živým návrhom (docs/KONFIGURATOR-PODLAHA.md §5 – prechodové lišty, `odvodene.pocetMiestnosti`): − číslo +
+ * od 0 nad vlastným množstvom výskytu (`nastavVlastneMnozstvo`, písanie nestratí focus), bez zmeny veta „Návrh: 2 –
+ * o jednu menej než miestností s novou podlahou“ (pri jednej miestnosti veta z definície), po zmene „upravené · návrh 2 ·
+ * podľa návrhu“ (`prepniVlastneMnozstvo` – vráti návrh). Čísla z jadra (`VysledokVyskytu.navrh`).
+ */
+function PocetSNavrhom({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vyskyt; vysledok: VysledokVyskytu }) {
+  const { konfig, zmen, upravy, definicia } = useDynamicky()
+  const n = kusy(vysledok)
+  const veta = vetaNavrhu(definicia, dl, vysledok)
+  const vetaRef = useZvyraznenie<HTMLParagraphElement>(`vn:${vyskyt.id}`, veta?.text ?? '')
+  const nastav = (q: string) => {
+    if (!d(q).isInteger() || d(q).isNeg() || !vRozsahu(q, 'mnozstvo')) return
+    zmen(nastavVlastneMnozstvo(konfig, dl.id, vyskyt.id, q))
+  }
+  const krok = (smer: 1 | -1, text: string) => {
+    const t = parseNum(text) ?? n
+    nastav(cislo(d(t).plus(smer)))
+  }
+  const tlacidlo = 'grid size-11 place-items-center rounded-xl bg-card text-ink ramik-pola transition-colors duration-150 hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:text-ink'
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <div className="flex flex-wrap items-center gap-2" data-rz="pocitadlo">
+        {upravy ? (
+          <>
+            <button type="button" aria-label={`O kus menej – ${dl.nazov}`} disabled={d(n).lte(0)} onClick={() => krok(-1, n)} className={tlacidlo} data-rz="kus-menej">
+              <Icon name="minus" size={18} />
+            </button>
+            <PoleCisla
+              hodnota={fcislo(n, 0, 3)}
+              onPotvrd={(text) => {
+                const q = parseNum(text)
+                if (q !== null && !d(q).eq(n)) nastav(q)
+              }}
+              onSipka={(smer, text) => krok(smer, text)}
+              nazov={`Počet (${jednotkaPoctu(n, vysledok.mj)}) – ${dl.nazov}`}
+              sirka="w-[44px]"
+              stred
+              inputMode="numeric"
+              upravene={vyskyt.vlastne !== null}
+              kluc={`kusy:${vyskyt.id}`}
+              rz="kusy"
+            />
+            <button type="button" aria-label={`O kus viac – ${dl.nazov}`} onClick={() => krok(1, n)} className={tlacidlo} data-rz="kus-viac">
+              <Icon name="plus" size={18} />
+            </button>
+            <span className="text-[13px] font-semibold text-ink-2">{jednotkaPoctu(n, vysledok.mj)}</span>
+          </>
+        ) : (
+          <span className="font-bold num">{textMnozstva(n, vysledok.mj)}</span>
+        )}
+      </div>
+      {veta &&
+        (veta.upravene ? (
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-2 num" data-rz="veta-navrhu">
+            <Chip tone="neutral">upravené</Chip>
+            <span>{veta.text}</span>
+            {upravy && (
+              <button type="button" className={ODKAZ_POLA} onClick={() => zmen(prepniVlastneMnozstvo(konfig, dl.id, vyskyt.id, vysledok.mnozstvo))} data-rz="podla-navrhu">
+                podľa návrhu<span className="sr-only"> – {dl.nazov}</span>
+              </button>
+            )}
+          </span>
+        ) : (
+          <p ref={vetaRef} className="-mx-1 rounded-md px-1 text-[13px] text-ink-2 num" data-rz="veta-navrhu">
+            {veta.text}
+          </p>
+        ))}
+    </div>
   )
 }
