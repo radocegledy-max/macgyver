@@ -357,7 +357,7 @@ export type PripadPrace = {
   kod: string
   nazov: string
   obrazovka: 'skladanie' | 'vymery'
-  /** dynamický konfigurátor Skladania (vynechané = 01 Stavba – práca); kolo k14: 03 Zdravotechnika s vecami */
+  /** dynamický konfigurátor Skladania (vynechané = 01 Stavba – práca); kolo k14: 03 Zdravotechnika s vecami; k16: 05 s kartami */
   modul?: string
   prikaz: string
   miestnosti: string[]
@@ -428,6 +428,23 @@ export const PRIPADY_PRACE: PripadPrace[] = [
       prace: [
         { dlazdica: 'zasuvky', miestnosti: ['Kuchyňa', 'Spálňa'], kusy: { Kuchyňa: 8, Spálňa: 4 } },
         { dlazdica: 'doska', miestnosti: ['Kuchyňa'] },
+      ],
+    },
+  },
+  {
+    kod: 'prace-karty',
+    nazov: 'Skladanie 05: „laminát do obývačky a spálne, vinyl do kuchyne, podložka a lišty“ (karty – jedna voľba = jedna podlaha)',
+    obrazovka: 'skladanie',
+    modul: 'podlaha',
+    prikaz: 'laminát do obývačky a spálne, vinyl do kuchyne, podložka a lišty',
+    miestnosti: ['Obývačka', 'Kuchyňa', 'Spálňa'],
+    ocakavane: {
+      prace: [
+        { dlazdica: 'podlaha', miestnosti: ['Obývačka', 'Spálňa'], volby: { vyrobok: 'laminat' } },
+        { dlazdica: 'podlaha', miestnosti: ['Kuchyňa'], volby: { vyrobok: 'vinyl' } },
+        { dlazdica: 'podlozka', miestnosti: [] },
+        { dlazdica: 'sokel', miestnosti: [] },
+        { dlazdica: 'prechod', miestnosti: [] },
       ],
     },
   },

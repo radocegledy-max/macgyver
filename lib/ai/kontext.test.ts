@@ -10,6 +10,7 @@ import { prepniDlazdicu, rychlyStart, zapniDlazdicu } from '@/lib/konfigurator/d
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
 import { DEFINICIA_03_ID, definicia03, konfig03, rozpocet03, vec } from '@/lib/testy/zdravotechnika'
 import { DEFINICIA_04_ID, definicia04, konfig04, rozpocet04, vec04 } from '@/lib/testy/elektroinstalacia'
+import { DEFINICIA_05_ID, definicia05, konfig05, podlaha05, rozpocet05 } from '@/lib/testy/podlaha'
 import { NASTROJE_AGENTA, NASTROJE_AGENTA_PRACE } from './agent'
 import { NASTROJE } from './nastroje'
 import { NASTROJE_DYNAMICKEHO } from './poradca'
@@ -290,5 +291,43 @@ describe('text pre AI s mriežkou 04 (kolo k15) – 01, 03 a nástroje bajtovo r
     const c = konfig04({ zasuvky: [vec04('z1', { m1: 6, m2: 7, m3: 4, m4: 4, m5: 2, m7: 2 }), vec04('z2', {})], svetla: [vec04('s', {})], doska: [vec04('d', { m2: 1 })] })
     const stav = textPracZakazky(rozpocet04(c), [{ ...k04[0]!, definiciaId: DEFINICIA_04_ID }]).replace(/[  ]/g, ' ')
     expect(stav).toContain('"prace":["Zásuvky – Obývačka 6×, Kuchyňa 7×, Spálňa 4×, Detská izba 4×, Kúpeľňa 2×, Chodba 2× · 25 ks","Indukčná varná doska (400 V) – Kuchyňa · 1 ks"]')
+  })
+})
+
+describe('text pre AI s kartami 05 (kolo k16) – 01, 03, 04 a nástroje bajtovo rovnaké (cache)', () => {
+  const odtlacok = (x: string) => createHash('sha256').update(x).digest('hex')
+  const k01 = [{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: definicia01() }]
+  const k03 = [{ kod: 'zdravotechnika', nazov: 'Zdravotechnika', definicia: definicia03() }]
+  const k04 = [{ kod: 'elektroinstalacia', nazov: 'Elektroinštalácia', definicia: definicia04() }]
+  const k05 = [{ kod: 'podlaha', nazov: 'Podlaha', definicia: definicia05() }]
+
+  it('zlaté reťazce blokov 01, 03 a 04 ako pred kolom k16; 01 + 03 + 04 + 05 v jednej zákazke = ich začiatok bez zmeny', () => {
+    // odtlačky 01 a 03 z kola k14 / k15 (vyššie), blok 04 z k15 @ a3413d8 pred zmenami B3 – zmena = zmenená predpona
+    expect(odtlacok(textKonfiguratorovPrac(k01))).toBe('5e71dfc3d117cad93fad43a639b4f3eea1c0e20eb84f80efd13226798ea0b8ad')
+    expect(odtlacok(textKonfiguratorovPrac(k03))).toBe('a396279667d600831b0cf96dd703cc9835715337666d932b3d5226d7018af2eb')
+    const blok04 = textKonfiguratorovPrac(k04)
+    expect(blok04.length).toBe(3484)
+    expect(odtlacok(blok04)).toBe('809edaf4643e83f2d56fad2e3a02174f890835396edd623b3946a6854b311f93')
+    expect(textKonfiguratorovPrac([...k01, ...k03, ...k04, ...k05]).startsWith(textKonfiguratorovPrac([...k01, ...k03, ...k04]).slice(0, -']</konfiguratory_prac>'.length))).toBe(true)
+  })
+
+  it('blok 05: veta o kartách, jedenVyskytNaVolbu pri podlahe, rezerva aj číslom; ≈ 0,35 – 0,45 tis. tokenov', () => {
+    const text = textKonfiguratorovPrac(k05)
+    // 1 197 znakov ≈ 360 – 430 tokenov (2,8 – 3,3 znaku na token pri slovenskom JSON); 04 má 3 484, 03 2 356, 01 6 708
+    expect(text.length).toBe(1197)
+    const json = JSON.parse(text.replace(/^<konfiguratory_prac>|<\/konfiguratory_prac>$/g, ''))
+    expect(json[0].karty).toBe('Dlaždica s „jedenVyskytNaVolbu“: každá voľba toho parametra má najviac jeden výskyt – tá istá voľba pridá miestnosti k nemu (nie nový výskyt); miestnosti treba zadať; miestnosť iného výskytu sa nepresúva.')
+    const podlaha = json[0].kroky[0].dlazdice[0]
+    expect(podlaha).toMatchObject({ id: 'podlaha', predvoleneMiestnosti: 'žiadne (zvolí rozpočtár)', miestnostNajviacVJednej: 'podlaha', jedenVyskytNaVolbu: 'vyrobok' })
+    expect(podlaha.parametre[1]).toEqual({ id: 'rezerva', nazov: 'Rezerva na prerez', volby: [['r5', '5 % · rovné kladenie'], ['r10', '10 % · šikmo alebo členité miestnosti']], predvolena: 'r5', vlastna: 'číslo v %' })
+    // doplnky skrátene (bez hlavného riadku – iba zapnúť)
+    expect(json[0].kroky[1].dlazdice.map((d: { id: string }) => d.id)).toEqual(['podlozka', 'sokel', 'prechod'])
+    expect(json[0].kroky[1].dlazdice[0]).toEqual({ id: 'podlozka', nazov: 'Podložka pod podlahu', mj: 'bal', mnozstvo: 'raz (zapnúť)' })
+  })
+
+  it('stav prác: podlahy slovami (karta, miestnosti, rezerva mimo predvolenej, vypnutý riadok)', () => {
+    const c = konfig05({ podlaha: [podlaha05('p1', 'laminat', ['m1', 'm3', 'm4']), podlaha05('p2', 'vinyl', ['m2', 'm7'], { parametre: { vyrobok: 'vinyl', rezerva: 'r10' } })] })
+    const stav = textPracZakazky(rozpocet05(c), [{ ...k05[0]!, definiciaId: DEFINICIA_05_ID }]).replace(/[\u00a0\u202f]/g, ' ')
+    expect(stav).toContain('"prace":["Podlaha – Obývačka, Spálňa, Detská izba · laminát","Podlaha – Kuchyňa, Chodba · vinyl, 10 %"]')
   })
 })
