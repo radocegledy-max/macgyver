@@ -6,6 +6,7 @@ import { useAgentAkJe, type ObsluhaAi } from '@/components/agent/AgentKontext'
 import type { ChybaPrikazuAi, SpustiPrikazAi } from '@/components/agent/aiAgenta'
 import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi, jePokojnaChyba } from '@/lib/ai/stream-klient'
@@ -13,7 +14,7 @@ import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
 import { UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from '@/lib/ai/ukazka'
 import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, VysledokPrikazu } from '@/lib/ai/typy'
 import { odoberajPamat, pamatAsistenta, zmenPamat } from '@/lib/asistent/pamat'
-import { praceSuvislosti } from '@/lib/konfigurator/dynamicky/suvislosti'
+import { praceSuvislosti, suvislostiPrepojenia, type SuvislostPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
 import {
   naOverenie,
   navrhCenyPolozky,
@@ -72,6 +73,14 @@ export type HodnotaAsistenta = {
   pridajPracu: (pravidlo: string) => boolean
   /** otvorený konfigurátor má práce (dynamický, obrazovka konfigurátora) – riadky môžu ponúknuť „Pridať prácu“ */
   sPracami: boolean
+  /**
+   * súvislosti prepojenia po miestnostiach (kolo k16 – 05 Podlaha a pokládka v 01): „V miestnosti Kuchyňa je nová
+   * podlaha, ale …“ (odkaz na krok 01), „V Stavbe – práca sa kladie … v miestnosti Chodba, ale podlaha pre ňu nie je.“
+   * (tlačidlo pásu návrhu)
+   */
+  prepojenia: SuvislostPrepojenia[]
+  /** tlačidlo súvislosti prepojenia – ako pás návrhu (panel Agent: jedna dávka, veta s Vrátiť); false = nedá sa */
+  pridajPrepojenie: (dlazdica: string) => boolean
 
   upozornenia: PolozkaUpozornenia[]
   /** počet na tlačidle (R30) */
@@ -169,6 +178,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const definiciaPrac = praceAgenta?.definicia ?? null
   const definiciaIdPrac = praceAgenta?.definiciaId ?? null
   const pridajPracuAgenta = agent?.pridajPracu
+  const pridajPrepojenieAgenta = agent?.pridajPrepojenie
+  const { definicie: definicieZakazky } = useKonfiguratoryZakazky()
   const zavri = useCallback((m?: { fokus?: boolean }) => zavriAgenta?.(m), [zavriAgenta])
 
   const [stavAi, setStavAi] = useState<StavAi | null>(null)
@@ -237,11 +248,13 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [kontrolySuvislosti, prace],
   )
 
+  // súvislosti prepojenia po miestnostiach (kolo k16): bez servera a bez AI, nad stavom obchodu
+  const prepojenia = useMemo(() => (modul ? suvislostiPrepojenia(rozpocet, definicieZakazky, kod) : []), [modul, rozpocet, definicieZakazky, kod])
   const upozornenia = useMemo(
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),
     [modul, vysledok, cenyMimoRozsahu],
   )
-  const pocet = useMemo(() => pocetNaTlacidle({ upozornenia, suvislosti: kontrolySuvislosti, navrhy }), [upozornenia, kontrolySuvislosti, navrhy])
+  const pocet = useMemo(() => pocetNaTlacidle({ upozornenia, suvislosti: kontrolySuvislosti, navrhy }) + prepojenia.length, [upozornenia, kontrolySuvislosti, navrhy, prepojenia.length])
 
   // ukážkový príkaz zo súčtu otvoreného modulu (R56) – iba pri otvorenom paneli (pole je v ňom)
   const ukazka = useMemo(
@@ -531,6 +544,18 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [upravy, definiciaPrac, definiciaIdPrac, pridajPracuAgenta, obchod, kod],
   )
 
+  /** Tlačidlo súvislosti prepojenia (kolo k16): pás návrhu cez panel Agent – veta s Vrátiť vo výsledku panela. */
+  const pridajPrepojenie = useCallback(
+    (dlazdica: string): boolean => {
+      if (!upravy || !pridajPrepojenieAgenta) return false
+      setChybaSuvislosti(null)
+      if (pridajPrepojenieAgenta(dlazdica)) return true
+      setChybaSuvislosti('Podlahy sa nepodarilo pridať. Skúste to znova.')
+      return false
+    },
+    [upravy, pridajPrepojenieAgenta],
+  )
+
   // ------------------------------------------------------------------------------------------------- príkaz
 
   /** Príkaz poradcu pre panel Agent: stream `/api/ai/prikaz` nad uloženým stavom (panel pred ním počká na uloženie). */
@@ -622,6 +647,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       pridajSuvislost: (p) => void pridajSuvislost(p),
       pridajPracu,
       sPracami: praceAgenta !== null,
+      prepojenia,
+      pridajPrepojenie,
       upozornenia,
       pocet,
       skocNa,
@@ -648,6 +675,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       pridajSuvislost,
       pridajPracu,
       praceAgenta,
+      prepojenia,
+      pridajPrepojenie,
       upozornenia,
       pocet,
       skocNa,

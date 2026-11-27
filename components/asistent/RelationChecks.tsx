@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { textPraceSuvislosti } from '@/lib/asistent/pohlad'
 import { useAsistent } from './AsistentKontext'
@@ -21,12 +21,16 @@ const ikona = (ok: boolean) =>
  * pridá, riadok ponúkne „Pridať prácu“ a pod textom povie, ktorá to bude („Práca: Silikónovanie (Obklady)“). Klik ju
  * zapne ako klik na dlaždicu (veta s Vrátiť je vo výsledku panela), riadok sa sám zmení na splnený a focus ostane pri
  * ňom (tlačidlo zmizlo).
+ *
+ * Kolo k16 (prepojenie 05 Podlaha na pokládku v 01): pod pravidlami riadky po miestnostiach – podlaha bez pokládky
+ * s odkazom „Otvoriť Stavbu – práca“ (krok podláh) a pokládka bez podlahy s tlačidlom pásu návrhu („Laminát do tých
+ * istých miestností“ – ako pás, veta s Vrátiť vo výsledku panela).
  */
 export function RelationChecks() {
-  const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost, pridajPracu, sPracami } = useAsistent()
+  const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost, pridajPracu, sPracami, prepojenia, pridajPrepojenie } = useAsistent()
   const zoznam = useRef<HTMLUListElement>(null)
   // bez pravidiel pre konfigurátor sa časť neukáže (pokojný panel)
-  if (suvislosti.length === 0 && !chybaSuvislosti) return null
+  if (suvislosti.length === 0 && prepojenia.length === 0 && !chybaSuvislosti) return null
   const naPracu = (pravidlo: string) => {
     if (!pridajPracu(pravidlo)) return
     requestAnimationFrame(() => zoznam.current?.querySelector<HTMLElement>(`li[data-pravidlo="${CSS.escape(pravidlo)}"]`)?.focus({ preventScroll: true }))
@@ -36,7 +40,7 @@ export function RelationChecks() {
       <h3 id="rz-a3" className="stitok-stlpca text-ink-2">
         Kontrola súvislostí
       </h3>
-      <ul ref={zoznam} className={cx('mt-1.5', suvislosti.length > 0 && 'overflow-hidden rounded-card border border-line')}>
+      <ul ref={zoznam} className={cx('mt-1.5', suvislosti.length + prepojenia.length > 0 && 'overflow-hidden rounded-card border border-line')}>
         {suvislosti.map((s) => {
           const praca = s.pridat && upravy ? s.praca : null
           const idPrace = `rz-praca-${s.pravidlo}`
@@ -77,6 +81,26 @@ export function RelationChecks() {
             </li>
           )
         })}
+        {/* súvislosti prepojenia po miestnostiach (kolo k16): podlaha bez pokládky → odkaz, pokládka bez podlahy → pás návrhu */}
+        {prepojenia.map(({ kod, text, cin }) => (
+          <li key={kod} data-pravidlo={kod} data-rz="suvislost-prepojenia" data-ok={false} className="flex min-h-12 flex-wrap items-center gap-3 border-t border-line-2 px-3.5 py-1.5 text-[14px] first:border-t-0">
+            <span aria-hidden="true" className={ikona(false)}>
+              !
+            </span>
+            <span className="min-w-0 flex-1">{text}</span>
+            {cin.druh === 'odkaz' ? (
+              <ButtonLink href={cin.href} variant="secondary" size="sm" className="shrink-0">
+                {cin.text}
+              </ButtonLink>
+            ) : (
+              upravy && (
+                <Button variant="secondary" size="sm" onClick={() => pridajPrepojenie(cin.dlazdica)} disabled={pridava !== null} className="shrink-0 max-md:whitespace-normal max-md:text-left">
+                  {cin.text}
+                </Button>
+              )
+            )}
+          </li>
+        ))}
       </ul>
       <div role="status">
         {chybaSuvislosti && <p className="mt-1 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-semibold text-warn-ink">{chybaSuvislosti}</p>}

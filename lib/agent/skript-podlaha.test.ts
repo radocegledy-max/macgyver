@@ -128,7 +128,7 @@ describe('Uložiť zákazku ako skript – podlahy (05)', () => {
     const z = { snimka: undefined, prirazka: PRIRAZKA_05 }
     const korok = pridajVlastnuKartu(ka(), sDoplnkami([podlaha05('p1', 'laminat', ['m1', 'm3', 'm4'])]), 'podlaha', { nazov: 'Korok', a: null, b: null, cena: '35', percento: null, vyska: null }, z)
     if (!korok.ok) throw new Error(korok.chyba)
-    let c = { ...korok.konfig, dlazdice: { ...korok.konfig.dlazdice, podlaha: { zapnuta: true, vyskyty: korok.konfig.dlazdice.podlaha!.vyskyty.map((v): Vyskyt => (v.id === korok.vyskyt ? { ...v, miestnosti: ['m7'] } : v)) } } }
+    let c: KonfigModulu = { ...korok.konfig, dlazdice: { ...korok.konfig.dlazdice, podlaha: { zapnuta: true, vyskyty: korok.konfig.dlazdice.podlaha!.vyskyty.map((v): Vyskyt => (v.id === korok.vyskyt ? { ...v, miestnosti: ['m7'] } : v)) } } }
     c = { ...c, dlazdice: { ...c.dlazdice, prechod: { zapnuta: true, vyskyty: [{ ...doplnok05('d3'), vlastne: '5' }] } } }
     const s = skriptZoZakazky(zakazka(c), ZO_ZAKAZKY)
     expect(vyskytyStartu(s.kroky).map((x) => [x.dlazdica, x.parametre.vyrobok ?? null, x.mnozstvo])).toEqual([
