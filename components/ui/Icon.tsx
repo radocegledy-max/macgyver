@@ -465,6 +465,30 @@ const IKONY_KONFIGURATORA = {
       <path d="M10 11v5M14 11v5" />
     </>,
   ),
+  /** podložka pod podlahu – rola s pásom (05, ukážka `IK.podlozka`) */
+  podlozka: ik(
+    <>
+      <circle cx="8" cy="10.5" r="5" />
+      <circle cx="8" cy="10.5" r="1.8" />
+      <path d="M8 15.5h13.5v3H3" />
+    </>,
+  ),
+  /** prechodová lišta medzi dvoma podlahami (05) */
+  prechod: ik(
+    <>
+      <path d="M2 17h7M15 17h7" />
+      <path d="M8 17c0-2.6 1.8-4 4-4s4 1.4 4 4" />
+      <path d="M2 20.5h20" />
+      <path d="M12 13V9.5" />
+    </>,
+  ),
+  /** prepojenie – návrh z iného konfigurátora (pás „V Stavbe – práca sa kladie …“, štart „ako pokládka“) */
+  prepoj: ik(
+    <>
+      <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+    </>,
+  ),
   /** kľúč – vlastná práca zo zákazky (predvolená ikona dlaždice) */
   nastroj: ik(<path d="M14.5 6.5a4 4 0 0 0-5.4 5.1l-5.6 5.6a1.8 1.8 0 0 0 2.5 2.5l5.6-5.6a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />),
 } satisfies Record<string, Definicia>

@@ -23,6 +23,7 @@ export function PoleNaKus({
   upravene,
   nazov,
   maly = false,
+  desatinne = false,
   onCislo,
   rz,
 }: {
@@ -34,6 +35,8 @@ export function PoleNaKus({
   nazov: string
   /** malé pole deliteľa vo vete */
   maly?: boolean
+  /** desatinné číslo vo vete (05 – „jedno vystačí na [12,5] m²“, „lišta má [2,4] m“): pole s čiarkou, širšie ako malé */
+  desatinne?: boolean
   onCislo: (hodnota: string) => void
   rz?: string
 }) {
@@ -57,8 +60,8 @@ export function PoleNaKus({
       sirka={maly ? 'w-[30px]' : 'w-[40px]'}
       stred
       upravene={upravene}
-      inputMode={maly ? 'numeric' : 'decimal'}
-      className={maly ? 'px-1.5' : undefined}
+      inputMode={maly && !desatinne ? 'numeric' : 'decimal'}
+      className={maly || desatinne ? 'px-1.5' : undefined}
       rz={rz}
     />
   )
@@ -133,7 +136,7 @@ export function VetaDelitela({ dl, vyskyt, sucast, nazovRiadku, v }: { dl: Dlazd
     <span ref={ref} className="-mx-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md px-1 text-[13px] text-ink-2 num" data-rz="veta-delitela">
       {/* medzery medzi časťami flexu sa nekreslia, ale text vety ich má (čítačka, kopírovanie) */}
       <b className="font-extrabold text-ink">{v.pocet}</b> <span>– {v.pred}</span>{' '}
-      <PoleNaKus hodnota={doPola(v.delitel)} upravene={v.upravene} nazov={`${v.nazovPola} – ${nazovRiadku}`} maly onCislo={(q) => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, sucast, q))} rz="pole-delitela" />{' '}
+      <PoleNaKus hodnota={doPola(v.delitel)} upravene={v.upravene} nazov={`${v.nazovPola} – ${nazovRiadku}`} maly={!v.desatinne} desatinne={v.desatinne === true} onCislo={(q) => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, sucast, q))} rz="pole-delitela" />{' '}
       <span>{v.po}</span> <span aria-hidden="true">·</span> <span>{v.mate}</span>
     </span>
   )

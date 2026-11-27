@@ -34,6 +34,7 @@ import {
   rychleStarty,
   suhrny,
   teloHned,
+  textPrazdnehoRozpoctu,
   textRozmeruPolozky,
   udajePolozky,
   ukazanieZmeny,
@@ -137,6 +138,7 @@ describe('karty volieb', () => {
 
   it('údaje položky: rozmer „1292x193x10“ → „1292 × 193 × 10 mm“, iný text ostane; prázdne časti vypadnú', () => {
     expect(n(textRozmeruPolozky('1292x193x10'))).toBe('1292 × 193 × 10 mm')
+    expect(textPrazdnehoRozpoctu(DEF, false)).toBe('Vyberte z kariet a ťuknite na miestnosti – hneď uvidíte cenu.')
     expect(textRozmeruPolozky('veľký')).toBe('veľký')
     expect(udajePolozky(undefined)).toBe('')
     expect(udajePolozky({ nazov: 'x', mj: 'ks', aktivna: true, udaje: { vyrobca: 'EGGER' } })).toBe('EGGER')

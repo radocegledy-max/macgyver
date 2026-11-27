@@ -1302,6 +1302,8 @@ export function suhrnMiestnostiBezPloch(miestnosti: readonly Pick<Miestnost, 'ok
 export function textPrazdnehoRozpoctu(definicia: DefiniciaKonfiguratora, material: boolean): string {
   if (material) return 'Pridajte materiál k práci a hneď uvidíte cenu.'
   if (definicia.kroky.some((k) => k.zobrazenie === 'mriezka')) return 'Zadajte kusy v miestnostiach alebo kliknite na vec a hneď uvidíte cenu.'
+  // karty volieb (05): „Vyberte z kariet a ťuknite na miestnosti – hneď uvidíte cenu.“
+  if (dlazdiceModulu(definicia, { vlastneDlazdice: [] }).some((x) => x.dlazdica.kartyVolieb !== undefined)) return 'Vyberte z kariet a ťuknite na miestnosti – hneď uvidíte cenu.'
   return maVeci(definicia) ? 'Kliknite na vec a hneď uvidíte cenu.' : 'Kliknite na prácu a hneď uvidíte cenu.'
 }
 
@@ -1956,7 +1958,7 @@ export function ukazanieZmeny(definicia: DefiniciaKonfiguratora, konfig: Pick<Ko
 /** Rozmer z cenníka „1292x193x10“ → „1292 × 193 × 10 mm“ (iba čísla oddelené „x“; iný text ostane). */
 export function textRozmeruPolozky(rozmer: string): string {
   const casti = rozmer.split(/\s*[x×]\s*/i)
-  return casti.length >= 2 && casti.every((c) => /^\d+(?:[.,]\d+)?$/.test(c)) ? `${casti.map((c) => c.replace('.', ',')).join(' × ')}${NB}mm` : rozmer
+  return casti.length >= 2 && casti.every((c) => /^\d+(?:[.,]\d+)?$/.test(c)) ? `${casti.map((c) => c.replace('.', ',')).join(`${NB}×${NB}`)}${NB}mm` : rozmer
 }
 
 /** Druhý riadok karty a riadku položky: „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“ (iba vyplnené časti). */
@@ -2260,8 +2262,8 @@ export function hlavnyRiadok(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vys
     polozka: (katalog === null ? undefined : (ceny[katalog]?.nazov ?? polozky[katalog]?.nazov)) ?? nazovVolbyKarty(z.konfig, dl, vyskyt),
     zapnuty: !vypnuty,
     veta: vetaRezervy(vysledok),
-    // vlastná voľba (karta „+ Iná …“) má štítok „vlastná“ ako jej karta
-    cena: cena.zdroj === 'vlastna' ? { ...cena, stitok: { text: 'vlastná', ton: 'neutral' } } : cena,
+    // názov voľby je v hlavičke bloku – pri poli ceny sa neopakuje; vlastná voľba (karta „+ Iná …“) má štítok „vlastná“
+    cena: { ...cena, popis: '', ...(cena.zdroj === 'vlastna' ? { stitok: { text: 'vlastná', ton: 'neutral' as const } } : {}) },
     suma: s,
     nerata: vypnuty ? `Neráta sa – napríklad keď to kupuje klient sám.${zavisle.length > 0 ? ` ${velkym(zoznam(zavisle))} sa rátajú ďalej.` : ''}` : null,
   }

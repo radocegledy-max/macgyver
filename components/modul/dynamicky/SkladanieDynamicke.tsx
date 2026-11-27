@@ -23,11 +23,14 @@ import { TRIEDA_NADPISU } from '../Skladanie'
 import { StavUkladania, TichyStavUkladania } from '../StavUkladania'
 import { UpozorneniePrirazky } from '../UpozorneniePrirazky'
 import { DlazdicaPrace, selDlazdice } from './DlazdicaPrace'
+import { selBloku } from './EditorKarty'
+import { KartyVolieb } from './KartyVolieb'
 import { DynamickyProvider, useDynamicky, type DataDynamicka, type SlotUlozenia } from './KontextDynamicky'
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
 import { MriezkaVeci, viditelnyPrvok } from './MriezkaVeci'
 import { Odporucania } from './Odporucania'
 import { PasMiestnosti } from './PasMiestnosti'
+import { PasPrepojenia } from './PasPrepojenia'
 import { PasPrac } from './PasPrac'
 import { PasZvycajnych } from './PasZvycajnych'
 import { RozpocetNazivo } from './RozpocetNazivo'
@@ -118,6 +121,9 @@ function Obrazovka() {
           if (c.krok >= 0 && c.krok !== index) prejdi({ index: c.krok }, { bezFokusu: true })
           if (c.otvorit !== undefined) otvor(c.otvorit)
           if (c.mriezka) requestAnimationFrame(() => (korenRef.current ?? document).querySelector<HTMLElement>('[data-rz="mriezka"]')?.scrollIntoView({ block: 'nearest' }))
+          // karty volieb (05): blok výskytu – otvorený tým istým `otvor` ako klik na kartu – do pohľadu
+          const blok = c.blok
+          if (blok) requestAnimationFrame(() => (korenRef.current ?? document).querySelector<HTMLElement>(selBloku(blok))?.scrollIntoView({ block: 'nearest' }))
         }
         return 'ulozene'
       },
@@ -284,12 +290,14 @@ function ObsahKroku({ krok }: { krok: Krok }) {
   // krok s mriežkou (04): veci sú stĺpce mriežky miestnosti × veci, ostatné dlaždice kroku sú pod ňou ako dlaždice
   const mriezka = krok.zobrazenie === 'mriezka'
   const veciMriezky = mriezka ? krok.dlazdice.filter((d) => jeVec(d) && ponukaDlazdicu(konfig, d, upravy, prace) && (upravy || jeZapnuta(konfig, d.id))) : []
+  // dlaždica s kartami volieb (05): karty a bloky výskytov nad mriežkou dlaždíc – Čitateľ ich vidí, iba keď je zapnutá
+  const karty = krok.dlazdice.filter((d) => d.kartyVolieb !== undefined && ponukaDlazdicu(konfig, d, upravy, prace))
   // skrytá dlaždica (Správa) sa neponúka – zákazka, ktorá ju má zapnutú, ju vidí ďalej; Čitateľ vidí iba zapnuté
-  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace) && !(mriezka && jeVec(d)))
+  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace) && !(mriezka && jeVec(d)) && d.kartyVolieb === undefined)
   const vlastnePrace = vlastne.filter((v) => upravy || jeZapnuta(konfig, v.id))
   const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace)) : []
   const dlazdiceKroku = hlavne.length + vlastnePrace.length > 0 || (upravy && krok.vlastnaPraca)
-  const prazdny = hlavne.length + vlastnePrace.length + detaily.length + veciMriezky.length === 0
+  const prazdny = hlavne.length + vlastnePrace.length + detaily.length + veciMriezky.length + karty.length === 0
   const bezPrac = prazdny && prace !== null && upravy && krok.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ? prazdnyKrokMaterialu(definicia) : null
   return (
     <div className="flex flex-col gap-3.5" data-rz="krok" data-krok={krok.id}>
@@ -302,6 +310,7 @@ function ObsahKroku({ krok }: { krok: Krok }) {
         </h2>
       </div>
       <Odporucania krok={krok} />
+      <PasPrepojenia krok={krok} />
       {bezPrac ? (
         <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-ramik bg-pas px-[18px] py-4 text-ink-2" data-rz="prazdny-krok">
           <p>{bezPrac.text}</p>
@@ -318,7 +327,10 @@ function ObsahKroku({ krok }: { krok: Krok }) {
         <>
           {mriezka && <PasZvycajnych krok={krok} />}
           {mriezka && <MriezkaVeci krok={krok} />}
-          {(!mriezka || dlazdiceKroku) && (
+          {karty.map((d) => (
+            <KartyVolieb key={d.id} dl={d} />
+          ))}
+          {(!mriezka || dlazdiceKroku) && !(karty.length > 0 && !dlazdiceKroku) && (
             <div className={MRIEZKA} data-rz="mriezka-dlazdic">
               {hlavne.map((d) => (
                 <DlazdicaPrace key={d.id} dl={d} vlastna={null} />
