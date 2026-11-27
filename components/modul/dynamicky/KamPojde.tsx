@@ -54,7 +54,7 @@ export function KamPojde({ dl, vyskyt, nazovVolby }: { dl: Dlazdica; vyskyt: Vys
           onClick={() => klik(c)}
           rz="kam-miestnost"
         >
-          <span aria-hidden="true">{c.nazov}</span>
+          <span aria-hidden="true">{c.nazov}</span>{' '}
           <span aria-hidden="true" className={cx(DOPLNOK_CIPU, c.vybrana && 'text-accent-ink')}>
             {c.doplnok}
           </span>

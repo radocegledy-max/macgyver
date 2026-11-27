@@ -29,7 +29,7 @@ export function CipyVynechania({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
           onClick={() => zmen(prepniVynechanu(konfig, dl.id, vyskyt.id, c.kod))}
           rz="kde-vynechania-miestnost"
         >
-          <span>{c.nazov}</span>
+          <span>{c.nazov}</span>{' '}
           <span className={cx(DOPLNOK_CIPU, c.zapnuta && 'text-accent-ink')}>{c.hodnota}</span>
         </CipPrepinaca>
       ))}

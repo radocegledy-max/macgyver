@@ -87,7 +87,7 @@ export function TeloDoplnku({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
                   <span>{hlavne.rezerva.pred}</span> {pole(hlavne.rezerva)} <span>{hlavne.rezerva.jednotka}</span>
                 </>
               )}
-              {hlavne.rezerva && hlavne.delitel && <span aria-hidden="true">·</span>}{' '}
+              {hlavne.rezerva && hlavne.delitel && <span aria-hidden="true"> ·</span>}{' '}
               {hlavne.delitel && (
                 <>
                   <span>{hlavne.delitel.pred}</span> {pole(hlavne.delitel)} <span>{hlavne.delitel.jednotka}</span>
