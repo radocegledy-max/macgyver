@@ -583,11 +583,12 @@ const rovnakaFraza = (t: string, f: string) => slova(f).join(' ') === t
  */
 function frazaDlazdice(n: string, k: KontextPrikazu): Rozpoznanie | null {
   if (k.obrazovka !== 'skladanie' || !k.vZakazke || !k.dlazdice) return null
-  const t = slova(textFrazy(n)).join(' ')
-  if (t === '') return null
-  const prepojenie = k.dlazdice.find((d) => d.karty?.frazy.some((f) => rovnakaFraza(t, f)) || d.karty?.frazy.some((f) => rovnakaFraza(slova(n).join(' '), f)))
+  // celý príkaz alebo príkaz bez úvodného slovesa (fráza sama môže slovesom začínať)
+  const texty = [...new Set([slova(textFrazy(n)).join(' '), slova(n).join(' ')])].filter((t) => t !== '')
+  const sedi = (frazy: readonly string[] | undefined) => (frazy ?? []).some((f) => texty.some((t) => rovnakaFraza(t, f)))
+  const prepojenie = k.dlazdice.find((d) => sedi(d.karty?.frazy))
   if (prepojenie) return { druh: 'prepojenie', dlazdica: prepojenie.id }
-  const odporucanie = k.dlazdice.find((d) => d.odporucanie?.frazy.some((f) => rovnakaFraza(t, f)))
+  const odporucanie = k.dlazdice.find((d) => sedi(d.odporucanie?.frazy))
   if (odporucanie?.odporucanie) return { druh: 'odporucanie', dlazdica: odporucanie.id, krok: odporucanie.odporucanie.krok }
   return null
 }
