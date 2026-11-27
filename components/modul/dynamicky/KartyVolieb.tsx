@@ -17,8 +17,8 @@ import { kartyVolieb, type KartaPohladu } from '@/lib/konfigurator/dynamicky/poh
 import { BlokKarty, idBloku, selBloku, Vzorka } from './EditorKarty'
 import { useDynamicky } from './KontextDynamicky'
 
-/** Mriežka kariet: od 720 px šírky boxu dve vedľa seba, užšie jedna (`@container`). */
-const MRIEZKA_KARIET = 'grid grid-cols-1 items-stretch gap-3 @min-[720px]:grid-cols-2'
+/** Mriežka kariet: od 640 px šírky boxu dve vedľa seba (pri 1 024 px okna – box 672 px – ako ukážka), užšie jedna (`@container`). */
+const MRIEZKA_KARIET = 'grid grid-cols-1 items-stretch gap-3 @min-[640px]:grid-cols-2'
 
 /** Karta (ukážka `.pk`): vzorka 72 px vľavo, text, znak + / ✓ vpravo dole. */
 const KARTA = 'group relative grid min-h-[108px] min-w-0 grid-cols-[72px_minmax(0,1fr)] items-center gap-3.5 rounded-card py-2.5 pl-2.5 pr-3.5 text-left transition-[background-color,box-shadow] duration-150 max-md:grid-cols-[64px_minmax(0,1fr)] max-md:gap-3'
@@ -55,7 +55,7 @@ function posunNaBlok(vyskyt: string): void {
  * „21,71 € / m²“ so štítkom a „+“ vpravo dole; pridaná karta „✓“ a „48,55 m² · 1 053,92 €“. Karty sú `button`: klik na
  * kartu bez výskytu ju pridá (`pridajKartu` – jedna voľba najviac v jednom výskyte) a otvorí jej blok, klik na pridanú
  * blok iba otvorí (neodoberie – UKS 4). „+ Iná …“ (čiarkovaná karta) otvorí formulár názvu a ceny. Pod kartami „Pridané
- * podlahy“ – bloky výskytov (`BlokKarty`). Od 720 px šírky boxu dve karty vedľa seba. Čitateľ vidí iba pridané karty.
+ * podlahy“ – bloky výskytov (`BlokKarty`). Od 640 px šírky boxu dve karty vedľa seba. Čitateľ vidí iba pridané karty.
  */
 export function KartyVolieb({ dl }: { dl: Dlazdica }) {
   const { z, konfig, zmen, akcia, upravy, gen, suhrny, otvoreny, otvor, data } = useDynamicky()

@@ -1,6 +1,6 @@
 /**
  * Prvky obrazovky 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §5): karty sú `button` (pridaná s `aria-expanded`), mriežka
- * dve vedľa seba od 720 px boxu, karta bez obrázka = pokojná plôška s ikonou (žiadne drevo), obrázok položky na bielej
+ * dve vedľa seba od 640 px boxu, karta bez obrázka = pokojná plôška s ikonou (žiadne drevo), obrázok položky na bielej
  * ploche; blok s rezervou (rádiá, „vlastná“ s poľom % – rovnaký prvok a kľúč počas písania, focus sa nestratí), hlavný
  * riadok s prepínačom (`role="switch"`), čipy `aria-pressed`; počítadlo prechodov od 0 s vetou návrhu; Čitateľ bez
  * ovládania. Statické vykreslenie nad kontextom s výsledkom jadra (`PrekrytieDynamicky`).
@@ -130,17 +130,19 @@ describe('Karta a vzorka', () => {
     expect(h).toContain('src="/api/cennik/obrazok/abc123"')
     expect(h).toContain('alt=""')
     expect(h).toContain('bg-white')
+    // obrázok je vpísaný absolútne – výšku plôšky dáva karta (vysoký obrázok by inak kartu natiahol)
+    expect(h).toMatch(/<span class="relative block[^"]*"[^>]*><img[^>]*class="absolute inset-0 size-full object-contain"/)
   })
 })
 
 describe('KartyVolieb, pás návrhu', () => {
-  it('prázdna zákazka: 3 karty a „+ Iná podlaha“, mriežka dve vedľa seba od 720 px boxu, bez blokov; pás návrhu s tlačidlom', () => {
+  it('prázdna zákazka: 3 karty a „+ Iná podlaha“, mriežka dve vedľa seba od 640 px boxu, bez blokov; pás návrhu s tlačidlom', () => {
     const h = vykresli(hodnota(prazdnyKonfig05()), <KartyVolieb dl={dl('podlaha')} />)
     expect(h.match(/data-rz="karta"/g)).toHaveLength(3)
     expect(h).toContain('data-rz="karta-ina"')
     expect(h).toContain('Ak nie je v cenníku – zadáte názov a cenu za m²')
     expect(h).toContain('@container')
-    expect(h).toContain('@min-[720px]:grid-cols-2')
+    expect(h).toContain('@min-[640px]:grid-cols-2')
     expect(h).not.toContain('data-rz="pridane-karty"')
     const pas = vykresli(hodnota(prazdnyKonfig05()), <PasPrepojenia krok={DEF.kroky[0]!} />)
     expect(pas).toContain('V Stavbe – práca sa kladie plávajúca podlaha v miestnostiach Obývačka, Spálňa, Detská izba a Chodba (53,24')
