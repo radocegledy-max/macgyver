@@ -38,10 +38,11 @@ export const selKarty = (dlazdica: string, volba: string) => `[data-rz="karta"][
 export function Vzorka({ obrazok, vlastna, ikona, className, velkostIkony = 24 }: { obrazok: string | null; vlastna: boolean; ikona: string; className?: string; velkostIkony?: number }) {
   if (obrazok)
     return (
-      <span className={cx('block shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line', className)} data-rz="vzorka">
-        {/* obrázok cenníka zo servera aplikácie (trasa /api/cennik/obrazok) – next/image by ho len znova zmenšoval */}
+      <span className={cx('relative block shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line', className)} data-rz="vzorka">
+        {/* obrázok cenníka zo servera aplikácie (trasa /api/cennik/obrazok) – next/image by ho len znova zmenšoval;
+            absolútne vpísaný, aby výšku plôšky dávala karta, nie obrázok (vysoký obrázok by kartu natiahol) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={adresaObrazka(obrazok)} alt="" loading="lazy" decoding="async" draggable={false} className="size-full object-contain" />
+        <img src={adresaObrazka(obrazok)} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 size-full object-contain" />
       </span>
     )
   return (
