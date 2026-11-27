@@ -133,6 +133,8 @@ type DlazdicaVety = { id: string; nazov: string; krok: string }
  */
 export function prikladPrace(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu): string | null {
   const rozpoznaj = (text: string) => rozpoznajPrikaz(text, { ...k, dlazdice })
+  const karty = prikladKariet(dlazdice, k, rozpoznaj)
+  if (karty) return karty
   const mriezka = prikladMriezky(dlazdice, k, rozpoznaj)
   if (mriezka) return mriezka
   const veci = dlazdice.filter((d) => d.vec !== undefined && !d.zapnuta)
@@ -171,6 +173,29 @@ function prikladMriezky(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu,
     if (!tvar) continue
     const text = `pridaj 2 ${tvar} do miestnosti ${prva.nazov}`
     if (jeKusVeci(rozpoznaj(text), d.id, 2, [prva.kod])) return text
+  }
+  return null
+}
+
+/**
+ * Príklad pri dlaždici s kartami (kolo k16, 05 Podlaha): „pridaj laminát do miestnosti Obývačka“ – prvá karta (krátky
+ * názov z definície) a prvá miestnosť zákazky, ktorá ešte nemá žiadnu podlahu (inak prvá, ktorú karta nemá; názov
+ * v 1. páde za slovom „miestnosti“ – nič sa neskloňuje). Príklad musí pravidlom prejsť; bez kariet či miestností null.
+ */
+function prikladKariet(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu, rozpoznaj: (text: string) => ReturnType<typeof rozpoznajPrikaz>): string | null {
+  const miestnosti = k.miestnostiZakazky ?? []
+  for (const d of dlazdice) {
+    if (!d.karty) continue
+    const obsadene = new Set(d.karty.volby.flatMap((v) => v.kody))
+    for (const v of d.karty.volby) {
+      const m = miestnosti.find((x) => !obsadene.has(x.kod)) ?? miestnosti.find((x) => !v.kody.includes(x.kod))
+      if (!m) continue
+      const text = `pridaj ${v.kratko ?? v.nazov} do miestnosti ${m.nazov}`
+      const r = rozpoznaj(text)
+      if (r.druh !== 'dlazdice' || r.zapnut.length + r.uzZapnute.length + r.nejasne.length + r.nenajdene.length + (r.kusy?.length ?? 0) > 0) continue
+      const [x, ...dalsie] = r.karty ?? []
+      if (x && dalsie.length === 0 && x.id === d.id && x.volba === v.id && Array.isArray(x.miestnosti) && x.miestnosti.join(',') === m.kod) return text
+    }
   }
   return null
 }
