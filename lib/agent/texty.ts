@@ -129,9 +129,12 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   if (v.bezMiestnosti) dalsie.push('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
   // veci (kusy po miestnostiach): kam išli kusy a čo sa nepridalo – pravdivo podľa toho, čo skript spravil
   if (v.veciInde !== null) dalsie.push(`Veci sú pod „${v.veciInde}“, kým zákazka nemá miestnosti – potom ich v konfigurátore presuniete.`)
-  for (const miesto of [...new Set(v.bezMiesta.map((x) => x.miesto))]) {
-    const nazvy = v.bezMiesta.filter((x) => x.miesto === miesto).map((x) => x.nazov)
-    dalsie.push(`Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[miesto]}.`)
+  // kolo k16: podlaha ako pokládka bez pokládky v 01 – vlastná veta („v Stavbe – práca sa podlaha nekladie“)
+  for (const kluc of [...new Set(v.bezMiesta.map((x) => x.veta ?? x.miesto))]) {
+    const tie = v.bezMiesta.filter((x) => (x.veta ?? x.miesto) === kluc)
+    const nazvy = tie.map((x) => x.nazov)
+    const veta = tie[0]?.veta
+    dalsie.push(veta ? `Nepridané: ${zoznam(nazvy)} – ${veta.charAt(0).toLocaleLowerCase('sk')}${veta.slice(1)}` : `Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[(tie[0] as (typeof tie)[number]).miesto]}.`)
   }
   if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
   if (hlavna === '') {

@@ -7,6 +7,9 @@
  *    skript“, „nová zákazka …“, „otvor …“, prechody, „vyplň zvyčajné počty“ (kolo k15, iba Skladanie definície so
  *    zvyčajnými počtami), „zapni / vypni konfigurátory“, „pridaj <práca>“ (iba Skladanie dynamického konfigurátora;
  *    keď príkaz sedí na prácu aj na konfigurátor, panel sa opýta; vec bez miesta bez miestnosti – otázka kam), miestnosti;
+ *    kolo k16 (dlaždica s kartami volieb – 05 Podlaha): karty ako kandidáti „pridaj laminát do obývačky a spálne“
+ *    (aj návrhy „Naraz:“ – „do izieb“), frázy prepojenia („podlaha ako pokládka“) a odporúčania („pridaj podložku
+ *    a lišty“); karta bez miestnosti – otázka čipmi;
  * 3. nič z toho → `nic` (panel potom skúsi AI, ak na obrazovke beží, inak pokojná veta s príkladmi).
  *
  * Nič tu nemení dáta – výsledok vykoná panel (operácie cez obchod, server actions, prechod).
