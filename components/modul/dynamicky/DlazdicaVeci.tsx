@@ -8,10 +8,11 @@ import { Icon } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaZaKus, jeVec, kusyDlazdice, textZapnutej, textZapnutejVeci } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, teloHned, textZapnutej, textZapnutejVeci } from '@/lib/konfigurator/dynamicky/pohlad'
 import { BOX_DLAZDICE, BOX_ZAPNUTEJ, HLAVICKA, ObsahHlavicky, selDlazdice } from './DlazdicaPrace'
 import { useSumaVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
+import { TeloDoplnku } from './TeloDoplnku'
 import { VyskytDlazdice } from './VyskytDlazdice'
 
 /**
@@ -26,13 +27,21 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
   const zapnuta = jeZapnuta(konfig, dl.id)
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = useSumaVeci(dl)
+  // dlaždica s hlavnou súčasťou bez opakovania (05 – podložka, lišty): telo hneď, hlavička „4 bal · 197,78 €“ /
+  // vypnutá cena položky hlavnej súčasti
+  const hned = teloHned(dl)
+  const prvy = hned ? vyskyty[0] : undefined
+  const vysledokPrveho = prvy ? (gen.vyskyty[prvy.id] as VysledokVyskytu | undefined) : undefined
+  const doplnok = useMemo(() => (hned ? hlavickaDoplnku(z, dl, zapnuta ? vysledokPrveho : undefined, suma) : null), [hned, z, dl, zapnuta, vysledokPrveho, suma])
   // cena vypnutej veci = najnižšia suma kusu cez kombinácie volieb (engine) – iba kým je vypnutá
-  const vypnuta = useMemo(() => (zapnuta ? null : cenaZaKus(z, dl)), [zapnuta, z, dl])
+  const vypnuta = useMemo(() => (zapnuta ? null : doplnok ?? cenaZaKus(z, dl)), [zapnuta, doplnok, z, dl])
   const popis = vypnuta
     ? vypnuta.text
-    : jeVec(dl)
-      ? textZapnutejVeci(suma, kusyDlazdice(gen, konfig, dl.id))
-      : textZapnutej(suma, vyskyty.length, dl.opakovanie !== null)
+    : doplnok
+      ? doplnok.text
+      : jeVec(dl)
+        ? textZapnutejVeci(suma, kusyDlazdice(gen, konfig, dl.id))
+        : textZapnutej(suma, vyskyty.length, dl.opakovanie !== null)
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, zapnuta ? popis : '')
 
   const prepni = () => {
@@ -57,12 +66,16 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
       )}
       {zapnuta && (
         <div className="mx-3.5 flex flex-col gap-3 border-t border-line pb-3.5 pt-3 max-md:mx-3" data-rz="telo-dlazdice">
-          <div className="flex flex-col gap-2">
-            {vyskyty.map((v) => {
-              const r = gen.vyskyty[v.id] as VysledokVyskytu | undefined
-              return r ? <VyskytDlazdice key={v.id} dl={dl} vyskyt={v} vysledok={r} /> : null
-            })}
-          </div>
+          {prvy && vysledokPrveho ? (
+            <TeloDoplnku dl={dl} vyskyt={prvy} vysledok={vysledokPrveho} />
+          ) : (
+            <div className="flex flex-col gap-2">
+              {vyskyty.map((v) => {
+                const r = gen.vyskyty[v.id] as VysledokVyskytu | undefined
+                return r ? <VyskytDlazdice key={v.id} dl={dl} vyskyt={v} vysledok={r} /> : null
+              })}
+            </div>
+          )}
           {upravy && dl.opakovanie && (
             <Button
               variant="pridat"

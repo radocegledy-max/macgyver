@@ -5,6 +5,10 @@
  * (rozmiestnenie, zaniknuté kódy, „Inde“, vlastná voľba, prepis `k-<uuid>`, vlastná položka veci, výskyty bez kusu) nad
  * rovnakými vstupmi ako kód pred kolom k15 (`k15` 1eb51b4 = `main` 2c9faf1 + návrh). Odtlačky sa vyrobili týmto istým
  * súborom nad pôvodným kódom. Zmena odtlačku = zmenený výstup 03 – je to chyba v kóde, nie dôvod odtlačok prepísať.
+ *
+ * Kolo k16 (docs/KONFIGURATOR-PODLAHA.md §9.1 krok 0): pribudli výbery miestností štartov 03 (`vyberMiestnosti`),
+ * ✕ v rozpočte nad každým riadkom štartov (`odoberRiadok`) a rýchle štarty bez miestností – odtlačky nad `k16` 2567918
+ * pred zmenou jadra.
  */
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
@@ -32,7 +36,7 @@ import { dlazdiceModulu, generujModul } from './generuj'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
 import { odhadVolieb } from './odhad'
 import type { KonfigModulu, SnimkaCeny, StavDlazdice, VlastnaDlazdica, VolbaCeny, Vyskyt } from './typy'
-import { konfigZRychlehoStartu, novyVyskyt, pridajZoStartu } from './volby'
+import { konfigZRychlehoStartu, novyVyskyt, pridajZoStartu, vyberMiestnosti } from './volby'
 
 const d3 = definicia03()
 /** Miestnosti vzoru tak, ako boli pred kolom k15 (šablóna Chodba bez značky `chodba`). */
@@ -201,6 +205,15 @@ function vystupy(): Record<string, unknown> {
     ],
     akcie: akcie03(),
     nahodne: nahodne03(20261126, 40),
+    // k16: výbery miestností výskytov štartov 03 nad vzorom, vzorom bez `wc` a bez miestností
+    vyberMiestnosti: [vzor(), bezWc(), []].map((mm) => d3.rychleStarty.flatMap((s) => s.vyskyty.flatMap((vs) => (vs.miestnosti ? [vyberMiestnosti(vs.miestnosti, mm)] : [])))),
+    // k16: ✕ v rozpočte nad každým riadkom štartov 03 (súčasť vypne) a neznámy kľúč
+    odoberRiadok: [...starty.flatMap((k) => gen(k).riadky.map((r) => odoberRiadok(k, r.konfigKluc))), odoberRiadok(kompletna, 'neznamy:batMont')],
+    // k16: rýchle štarty 03 bez miestností (voľby a riadky)
+    startyBezMiestnosti: d3.rychleStarty.map((s) => {
+      const k = konfigZRychlehoStartu(d3, s, prazdnyKonfig03(), [], V, idVyskytov('b'))
+      return { k, g: gen(k, []) }
+    }),
   }
 }
 
@@ -216,6 +229,10 @@ const ODTLACKY: Record<string, string> = {
   snimkaVolieb: '120286c757495b3fa037564fc9b82dc3bfdf5ab951a7f2cc790b3fe8ba7fb61f',
   akcie: '84b6f4af904c6194ddad141042f3d84c8c24e366f7db9d163ff3aa9870da170e',
   nahodne: 'c5a38819244bc797337b6831c8e7d77cbdf82423ff3fb5c4372fa44a5fa9e134',
+  // k16 (`k16` 2567918 pred zmenou jadra)
+  vyberMiestnosti: '5ae1625b488b3935122d8dd627fe575b388a5aa360378fa4407aad08baaed1e2',
+  odoberRiadok: '9aa6b48000542e4d92b1c55ed5b5296cc555328db5a15c1186a62f8dbb7065bf',
+  startyBezMiestnosti: 'd3b26c014ef4eb0add6393b3b580841b3e5d1a59d9725748c5811e8e5b3fb633',
 }
 
 describe('výstup 03 bez zmeny (bajtovo)', () => {

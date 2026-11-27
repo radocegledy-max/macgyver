@@ -14,8 +14,8 @@ import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozeni
 import type { VysledokUlozeniaDoSpravy } from '@/lib/data/sprava/definicie'
 import { RE_KLUC_POLOZKY } from '@/lib/operacie'
 import { ulozVolbuDoSpravy } from '@/lib/sprava/akcie-definicie'
-import { textDelitela, textNaKus } from '@/lib/sprava/definicia/texty'
-import { miestoDlazdice } from '@/lib/sprava/definicia/upravy'
+import { textDelitela, textDelitelaPlochy, textNaKus } from '@/lib/sprava/definicia/texty'
+import { miestoDlazdice, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 
 /** Cena / MJ s 2 – 4 desatinnými miestami („0,8777 €“ – ako cenník). */
 const eurMj = (x: string) => `${fcislo(x, 2, 4)}${NB}€`
@@ -30,6 +30,20 @@ export type KontextVetyUlozenia = { definicia: DefiniciaKonfiguratora; ceny: Rea
 function textPravidlaZoZakazky(v: Extract<VstupUlozeniaDoSpravy, { druh: 'pravidlo' }>, k: KontextVetyUlozenia | null): string {
   const dl = k ? miestoDlazdice(k.definicia, v.dlazdica)?.dlazdica : undefined
   const s = dl?.sucasti.find((x) => x.id === v.sucast)
+  // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 12): „Podložka – jedno vystačí na 12 m²“, „Soklová lišta – rezerva 8 % a lišta
+  // má 2,5 m“ (rezerva a dĺžka kusu pravidla „Počet z množstva“, plocha dlaždíc s deliteľom)
+  const m = s?.mnozstvo
+  const rezerva = v.rezerva ?? null
+  if (k && s && m && (rezerva !== null || (m.druh === 'hlavne' && m.delitel !== undefined && v.delitel !== null) || (m.druh === 'kusyDlazdic' && m.textDelitela !== undefined && v.delitel !== null))) {
+    const casti: string[] = []
+    if (rezerva !== null) casti.push(`rezerva ${fcislo(rezerva, 0, 3)} %`)
+    if (v.delitel !== null && m.druh === 'hlavne') casti.push(`${m.textDelitela?.trim() || 'jeden kus na'} ${fcislo(v.delitel, 0, 3)} ${mjL(dl!.mj)}`)
+    if (v.delitel !== null && m.druh === 'kusyDlazdic') {
+      const zdroj = vsetkyDlazdice(k.definicia).find((x) => x.dlazdica.id !== dl!.id && (x.dlazdica.znacky ?? []).includes(m.znacka))?.dlazdica
+      casti.push(textDelitelaPlochy(v.delitel, mjL(zdroj?.mj ?? m.tvary[2]), m.textDelitela))
+    }
+    return `${s.nazov} – ${casti.join(' a ')}:`
+  }
   if (v.krat !== null) {
     const mj = s?.mj ?? dl?.mj ?? null
     if (dl?.mnozstvo.druh === 'vypinac') return `${fcislo(v.krat, 0, 3)} ${mjL(mj ?? 'ks')}`
@@ -65,6 +79,12 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy, k: KontextVetyUlozenia | 
     case 'volba': {
       const detail = v.rozmer ? ` (${fcislo(v.rozmer.a, 0, 2)} × ${fcislo(v.rozmer.b, 0, 2)} cm)` : v.percento !== null ? ` (+${fcislo(v.percento, 0, 2)} %)` : v.vyska !== null ? ` (${fcislo(v.vyska, 2, 2)} m)` : ''
       const cena = v.predajMj !== null ? ` S cenou ${eur(v.predajMj)} za jednotku sa založí položka cenníka.` : ''
+      // vlastná podlaha (05 – dlaždica s kartami): nová karta s položkou cenníka
+      const dl = k ? miestoDlazdice(k.definicia, v.dlazdica)?.dlazdica : undefined
+      if (dl?.kartyVolieb?.parameter === v.parameter) {
+        const mj = mjL(dl.mj)
+        return `„${v.nazov}“ pribudne v Správe ako nová karta – nové zákazky ju ponúknu medzi kartami.${v.predajMj !== null ? ` Založí sa položka cenníka „${v.nazov}“ s predajom ${eur(v.predajMj)} / ${mj}.` : ''}`
+      }
       return `Voľba „${v.nazov}“${detail} pribudne v Správe – ďalšie zákazky ju ponúknu.${cena}`
     }
     case 'dlazdica': {
@@ -79,8 +99,11 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy, k: KontextVetyUlozenia | 
       return `${co.charAt(0).toUpperCase()}${co.slice(1)} sa ${obe ? 'uložia' : 'uloží'} do Správy ako predvolené – platí pre nové zákazky.`
     }
     // „5 m na kus“ / „1 na každých 5 zásuviek“ zo zákazky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9)
-    case 'pravidlo':
-      return `${textPravidlaZoZakazky(v, k)} sa uloží do Správy – nové zákazky to budú rátať takto.`
+    case 'pravidlo': {
+      const t = textPravidlaZoZakazky(v, k)
+      // 05: „Podložka – jedno vystačí na 12 m²: uloží sa do Správy …“ (04 ostáva „5 m na kus sa uloží …“)
+      return t.endsWith(':') ? `${t} uloží sa do Správy, nové zákazky to budú rátať takto.` : `${t} sa uloží do Správy – nové zákazky to budú rátať takto.`
+    }
   }
 }
 

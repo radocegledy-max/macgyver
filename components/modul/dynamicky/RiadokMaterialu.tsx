@@ -67,7 +67,7 @@ const VETA_MONTAZE = 'mt-1.5 flex min-w-0 flex-col items-start gap-1.5 [grid-are
 export type RozlozenieRiadku = 'material' | 'montaz'
 
 /** Hlavička riadku: prepínač (názov z textu), názov a tichá položka cenníka, suma vpravo. */
-function HlavaRiadku({
+export function HlavaRiadku({
   id,
   nazov,
   popis,

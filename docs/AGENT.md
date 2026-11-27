@@ -581,3 +581,57 @@ podľa značiek miestnosti – docs/KONFIGURATOR-ELEKTROINSTALACIA.md. Rozhoduje
 - „vyplň zvyčajné počty“ do miestnosti, ktorá už niečo má (počty by sa zdvojili) – veta povie, nech ich zmení v mriežke.
 - Skript nenesie ručné počty v mriežke ani prepísané čísla pravidiel (iba zvyčajné počty a predvolené hodnoty).
 - Zvyklosti pre zvyčajné počty z odoslaných ponúk (§8.3 návrhu) sa nestavali.
+
+## 15. Kolo k16 – agent, AI a skripty s kartami (05 Podlaha)
+
+Konfigurátor 05 má dlaždicu **s kartami výrobkov** (`Dlazdica.kartyVolieb` – jedna voľba výrobku = jeden výskyt),
+návrhy miestností **„Naraz:“** (`navrhyMiestnosti`) a **prepojenie** na plávajúcu podlahu v 01 (`Dlazdica.prepojenie`)
+– docs/KONFIGURATOR-PODLAHA.md. Rozhoduje tvar definície, nikde kód modulu. Agent, pás návrhu a obrazovka volajú tie
+isté funkcie jadra (`pridajKartu`, `pridajMiestnosti`, `pridajPodlaPrepojenia`).
+
+**Vie:**
+
+- **„pridaj laminát do obývačky a spálne“**, „pridaj vinyl do kuchyne“ (aj „vinylovú podlahu …“, plný názov karty,
+  „do miestnosti <názov>“, „do všetkých miestností“) bez AI → „Pridané: Laminát HOME Classic – Obývačka, Spálňa.“;
+  miestnosť inej podlahy sa presunie a veta to povie („Obývačka: z Laminát HOME Classic do Vinyl SPC, klik.“); karta,
+  ktorá už je, dostane miestnosti (nie druhý výskyt). Jedna dávka = jedno Vrátiť. Obrazovka prejde na krok Podlaha,
+  **otvorí blok karty** (ten istý stav ako klik na kartu) a posunie ho do pohľadu (`ukazanieZmeny` – háčik
+  `ObsluhaDlazdic.uprav`).
+- **„pridaj podlahu do izieb“**, „… v celom byte okrem kúpeľne a WC“ – slová návrhov „Naraz:“ z definície; „podlahu“ =
+  predvolená karta a veta „Laminát HOME Classic je predvolená voľba – inú vyberiete v konfigurátore.“
+- **„podlaha ako pokládka“ / „podlaha podľa stavby“** – frázy z `prepojenie.frazy` = pás návrhu
+  (`pridajPodlaPrepojenia`, stav 01 zo zákazky); bez pokládky „V Stavbe – práca sa podlaha nekladie.“; všetko už je →
+  „… – tie miestnosti tu už všetky sú.“
+- **„pridaj podložku a lišty“** – frázy odporúčania (`Odporucanie.frazy`) = klik „Pridať všetky tri“ (iba pridáva, „Už je
+  v zákazke: …“); samé „pridaj lišty“ = čipy „Soklové lišty · Prechodové lišty“.
+- **„pridaj laminát“ bez miestnosti** → „Kam mám pridať laminát?“ s čipmi miestností (s inou podlahou „Kuchyňa ·
+  vinyl“, bez tých, ktoré karta má) a návrhov „Naraz:“ s počtom („Izby · 3“); čip zopakuje príkaz („pridaj laminát do
+  miestnosti Kuchyňa“, „pridaj laminát pre izby“) a pravidlom prejde. Príklad pod poľom „pridaj laminát do miestnosti
+  <prvá bez podlahy>“.
+- **AI `navrhni_prace` s kartami:** tá istá voľba = miestnosti do existujúcej karty, nová voľba = nová karta, miestnosti
+  povinné (inak chyba pre model), miestnosť inej podlahy sa nepresúva (veta), rezerva voľbou alebo číslom v %. Karta
+  návrhu „Podlaha – Spálňa · laminát · navyše“. Schéma nástroja bajtovo rovnaká; blok 05 v texte pre AI 1 197 znakov
+  (≈ 0,36 – 0,43 tis. tokenov, odhad zo znakov), bloky 01, 03 a 04 bez zmeny (odtlačky).
+- **„Uložiť zákazku ako skript“** s podlahami: voľba a rezerva; „ako pokládka“ (`podlaPrepojenia`), keď karty presne
+  zodpovedajú plávajúcej podlahe 01, inak návrh „Naraz:“, inak značky s vylúčením (`izba` okrem `mokra`, `kuchyna`);
+  doplnky s podmienkou „s podlahou“. Vlastná karta sa nezaradí – veta „vlastná karta „Korok“ (uložte ju do Správy –
+  potom ju skript pridá)“; vynechané miestnosti líšt, upravené čísla a vypnutý riadok pomenuje veta. Spustenie v inej
+  zákazke podľa jej značiek a jej 01; podlaha bez miestnosti výberu sa nevloží a veta povie prečo.
+- **Súvislosti po miestnostiach** (panel asistenta pri 05 aj Kontrola pred odoslaním): „V miestnosti Kuchyňa je nová
+  podlaha, ale v Stavbe – práca sa tam plávajúca podlaha neráta.“ (odkaz „Otvoriť Stavbu – práca“ na krok podláh)
+  a „V Stavbe – práca sa kladie plávajúca podlaha v miestnostiach …, ale podlaha pre ne nie je.“ (tlačidlo pásu
+  návrhu). Neblokujú PDF ani odoslanie.
+- **Súvislosť k12 „Laminátová podlaha nemá podložku, soklovú lištu …“** ponúkne pri 05 **„Pridať prácu“** (Podložka pod
+  podlahu, potom Soklové lišty – zapnutie dlaždice ako v kroku 2), nie ručnú položku: dlaždica bez hlavného riadku
+  s hlavnou súčasťou (`Sucast.hlavna`) má v `praceSuvislosti` za hlavný riadok riadok tej súčasti (fáza C). Pokládka
+  ostáva poznámkou „patrí do konfigurátora Stavba – práca“.
+- **Evaluácia** `prace-karty` – suchý beh nad mockom prešiel; so skutočným modelom ju púšťa koordinátor.
+
+**Nevie (zámerne):**
+
+- Súvislosť prepojenia v paneli 01 (opačný smer – v 01 sa o chýbajúcej podlahe rozpočtár dozvie až v 05) – odložené
+  (§10.1 bod 11 návrhu).
+- Meniť rezervu, m² v balení, dĺžku lišty, vynechané miestnosti líšt ani počet prechodových líšt príkazom – to je blok
+  a krok 2 obrazovky.
+- Skript nenesie vlastnú kartu (najprv „Uložiť do Správy“), vynechané miestnosti líšt ani prepísané čísla pravidiel
+  (veta ich pomenuje).

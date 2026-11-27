@@ -323,6 +323,86 @@ describe('práce z voľného textu (mock AI)', () => {
     expect(e.polozky.some((x) => x.konfigKluc?.startsWith('k-'))).toBe(true)
   })
 
+  it('karty 05 (kolo k16): „laminát do obývačky a spálne, vinyl do kuchyne, podložka a lišty“ – jedna voľba = jedna podlaha, strážca prijme', async () => {
+    const p = await kontext()
+    const r0 = p.k.rozpocet!
+    const kod = (nazov: string) => r0.miestnosti.find((x) => x.nazov === nazov)!.kod
+    const m = vytvorMock([
+      {
+        ucel: 'poradca',
+        obsahuje: ['(kód pre nástroje: podlaha)', '<prikaz>laminát do obývačky'],
+        kroky: [
+          {
+            nastroje: [
+              // podlaha bez miestností – chyba pre model (nič sa nehádá)
+              { nazov: 'navrhni_prace', vstup: { modul: 'podlaha', prace: [{ dlazdica: 'podlaha', volby: { vyrobok: 'laminat' } }], dovod: 'x' } },
+              {
+                nazov: 'navrhni_prace',
+                vstup: {
+                  modul: 'podlaha',
+                  prace: [
+                    { dlazdica: 'podlaha', miestnosti: ['Obývačka'], volby: { vyrobok: 'laminat' } },
+                    { dlazdica: 'podlaha', miestnosti: ['Kuchyňa'], volby: { vyrobok: 'vinyl', rezerva: 8 } },
+                    // tá istá karta druhýkrát = miestnosti do nej (nie druhý laminát); Kuchyňa má vinyl – nepresúva sa
+                    { dlazdica: 'podlaha', miestnosti: ['Spálňa', 'Kuchyňa'], volby: { vyrobok: 'laminat' } },
+                    { dlazdica: 'podlozka' },
+                    { dlazdica: 'sokel' },
+                    { dlazdica: 'prechod' },
+                  ],
+                  dovod: 'Laminát do obývačky a spálne, vinyl do kuchyne, podložka a lišty.',
+                },
+              },
+            ],
+          },
+          { text: 'Laminát pôjde do obývačky a spálne, vinyl do kuchyne; pribudne podložka a lišty.' },
+        ],
+      },
+    ])
+    nastavTransport(m)
+    const podklady = await podkladyPracDb(p.k.db, p.aktivny, ['podlaha'])
+    expect(Object.keys(podklady.dynamicke)).toEqual(['podlaha'])
+    const v = await vykonajPrikaz(p.k, 'podlaha', 'laminát do obývačky a spálne, vinyl do kuchyne, podložka a lišty', podklady)
+    expect(v.stav).toBe('navrh')
+    if (v.stav !== 'navrh') return
+    const vysledky = m.volania[1]!.params.messages.at(-1)!.content as { is_error?: boolean; content: string }[]
+    expect(vysledky[0]).toMatchObject({ is_error: true })
+    expect(vysledky[0]!.content).toContain('„Podlaha“ potrebuje miestnosti')
+    expect(vysledky[1]!.is_error).toBeUndefined()
+    expect(vysledky[1]!.content).toContain('Kuchyňa už má inú podlahu (Vinyl SPC, klik)')
+    // dlaždicu s hlavnou súčasťou nesie riadok súčasti: model dostane balenia a kusy, nie m² podláh ani obvod
+    const pridane = (JSON.parse(vysledky[1]!.content) as { pridane: { praca: string; mnozstvo?: string }[] }).pridane
+    const mnozstvo = (praca: string) => pridane.find((x) => x.praca.startsWith(praca))?.mnozstvo ?? ''
+    expect(mnozstvo('Podložka pod podlahu')).toMatch(/^\d+ bal$/)
+    expect(mnozstvo('Soklové lišty')).toMatch(/^\d+ ks$/)
+    expect(mnozstvo('Prechodové lišty')).toMatch(/^\d+ ks$/)
+    expect(mnozstvo('Podlaha')).toMatch(/ m²$/)
+    // cachovaný blok 05: veta o kartách a jedenVyskytNaVolbu
+    const blok = (m.volania[0]!.params.system as { text: string }[])[2]!.text
+    expect(blok).toContain('"jedenVyskytNaVolbu":"vyrobok"')
+    expect(JSON.stringify(m.volania.map((x) => x.params))).not.toContain('Peter Tajný')
+    const r = (await nacitajVerziu(db(), verziaId))!.rozpocet
+    const povodne = r.moduly.find((x) => x.kod === 'podlaha')!.polozky.filter((x) => x.konfigKluc === null).length
+    expect(praceNavrhu(r, p.aktivny.definicie, v.navrh.operacie).prace.map((x) => x.replace(NB, ' '))).toEqual([
+      'Podlaha – Obývačka, Spálňa · laminát',
+      'Podlaha – Kuchyňa · vinyl, 8 %',
+      'Podložka pod podlahu',
+      'Soklové lišty',
+      'Prechodové lišty',
+    ])
+    expect((await prijmi(v)).ok).toBe(true)
+    const po = (await nacitajVerziu(db(), verziaId))!.rozpocet
+    const modul = po.moduly.find((x) => x.kod === 'podlaha')!
+    expect(modul.konfig!.dlazdice.podlaha!.vyskyty.map((x) => [x.parametre.vyrobok, x.miestnosti, x.parametre.rezerva])).toEqual([
+      ['laminat', [kod('Obývačka'), kod('Spálňa')], 'r5'],
+      ['vinyl', [kod('Kuchyňa')], '8'],
+    ])
+    // generované riadky (podlahy, podložka, lišty) vedľa pôvodných položiek; údaje výrobku v riadku laminátu
+    expect(modul.polozky.filter((x) => x.konfigKluc === null)).toHaveLength(povodne)
+    const laminat = modul.polozky.find((x) => x.konfigKluc !== null && x.predmet.startsWith('Podlaha laminátová HOME Classic'))
+    expect(laminat?.predmet).toBe('Podlaha laminátová HOME Classic, klik sys. – Obývačka, Spálňa')
+    expect(laminat?.udaje).toMatchObject({ vyrobca: expect.any(String) })
+  })
+
   it('agent bez zapnutého dynamického konfigurátora: nástroj prác nemá; neznámy konfigurátor v nástroji = chyba pre model', async () => {
     const p = await kontext()
     const m = vytvorMock([{ ucel: 'agent', kroky: [{ nastroje: [{ nazov: 'navrhni_prace', vstup: { modul: 'dvere', prace: [{ dlazdica: 'x' }], dovod: 'x' } }] }, { text: 'Dvere nemajú dlaždice prác.' }] }])

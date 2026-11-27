@@ -1,12 +1,115 @@
 # Odchýlky aplikácie od zadania
 
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
-materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15.** Inak
+materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k16 – piaty dynamický konfigurátor 05 Podlaha (27. 11. 2026)
+
+**Prečo:** podlaha sa v Exceli rátala ručnými riadkami cenníka (laminát v m², podložka v baleniach, lišty v kusoch),
+ktoré rozpočtár prepočítaval z výmer. Zadávateľ schválil ukážku `…/podklady/ukazka05/ukazka-05-podlaha.html`:
+rozpočtár vyberie **kartu podlahy** z cenníka a ťukne na miestnosti, rezerva na prerez sa pripočíta, **podložka
+v baleniach** a **soklové a prechodové lišty** sa dopočítajú samy a návrh sa dá vziať z pokládky v Stavbe – práca.
+Záväzný návrh, rozhodnutia koordinátora (§10.1) a odchýlky pri stavbe po fázach (§11): `docs/KONFIGURATOR-PODLAHA.md`.
+Agent a skripty s kartami: `docs/AGENT.md` §15.
+
+**Čo platí teraz:**
+
+- **05 Podlaha** je dynamický konfigurátor na tom istom jadre ako 01 – 04. Jadro dostalo desať všeobecných schopností
+  (rozhoduje tvar definície, nikde kód modulu): **karty volieb** (jedna voľba výrobku = jeden výskyt), **rezerva výskytu
+  z miestností** s vlastným % (r2(Σ plôch × (1 + r))), **vypnutý hlavný riadok** („neráta sa“), **kusy dlaždíc nad m²
+  s podmienkou** (podložka iba pod kartami so značkou, desatinný deliteľ „jedno vystačí na 15 m²“), **odvodené množstvo
+  z miestností inej dlaždice** (obvod bez dverí, počet miestností − 1, vynechané miestnosti, živý návrh), **rezerva
+  a dĺžka kusu pri pravidle „Počet z množstva“** (⌈r2(obvod × 1,05) ÷ 2,4⌉), **prepojenie na iný konfigurátor** (pás
+  návrhu, štart, „Naraz:“, agent a súvislosti z plávajúcej podlahy v 01 – iba na čítanie), **výbery miestností**
+  (`soZnackou.okrem`, návrhy „Naraz:“), **riadok a hlavička z položky** (hlavná súčasť – ✕ v rozpočte odoberie celú
+  dlaždicu) a **rozpočet naživo po sekciách bez zlučovania** s „odkiaľ“. **Údaje výrobku** (výrobca, dekor, rozmer,
+  kód) idú z položky cenníka do riadku ponuky, PDF a XLSX (`udajeDoRiadku`).
+- **Obrazovka v zákazke:** tri rýchle štarty, pás návrhu zo Stavby – práca, karty podláh (obrázok položky alebo pokojná
+  plôška, výrobca · dekor · rozmer, cena so štítkom), „+ Iná podlaha“, blok podlahy (Kam pôjde, Naraz:, rezerva,
+  „Z čoho sa to skladá“ s prepínačom, tiché vety), krok **Podložka a lišty** s „Pridať všetky tri“, vetami s poľami
+  („4 bal – jedno vystačí na [15] m²“, „28 ks – obvod … + [5] % · lišta má [2,4] m“), čipmi „Kde“ a počítadlom
+  s návrhom; rozpočet naživo v sekcii Materiál; tri nové ikony.
+- **Správa → Konfigurátory → Podlaha → Dlaždice a voľby:** box **karty na výber** s **„+ Podlaha z cenníka“** (vybrať
+  alebo založiť položku cenníka, názov, „Ráta sa do Podložka pod podlahu“), rezerva na prerez pri dlaždici z miestností,
+  pravidlá podložky a líšt ľudskou rečou, záložka **Návrhy** (Naraz:, návrh z iného konfigurátora s mapovaním typov,
+  vety v bloku), štart „Ako v konfigurátore Stavba – práca“, box „Ceny a riadky v zákazke“ (rozpočet po sekciách,
+  údaje výrobku do ponuky). V Cenníku pri položke podlahy odkaz **„Ponúknuť v konfigurátore“**. Admin uloží zo zákazky
+  m² v balení, rezervu a dĺžku lišty, cenu a vlastnú podlahu (nová karta + položka cenníka).
+- **Agent a skripty:** „pridaj laminát do obývačky a spálne“, „pridaj podlahu do izieb“, „podlaha ako pokládka“,
+  „pridaj podložku a lišty“, „pridaj laminát“ (otázka čipmi) bez AI; AI `navrhni_prace` s kartami; „Uložiť zákazku ako
+  skript“ s podlahami; súvislosti po miestnostiach (podlaha bez pokládky, pokládka bez podlahy) v paneli aj v Kontrole
+  pred odoslaním.
+
+**Odchýlky od návrhu a ukážky (fázy A – C; podrobne `docs/KONFIGURATOR-PODLAHA.md` §11):**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| zostavy Podlahy | úvodná zostava „Laminátová podlaha – materiál“ a zostavy firmy **ostávajú v Správe**, v Skladaní 05 sa **nedajú použiť** (dynamický konfigurátor zostavy nemá); skript s krokom zostavy ich pridá ako ručné položky | precedens 01 („Maľovanie bytu“, „Pokládka podláh“); Admin ich môže deaktivovať (§10.1 bod 8) |
+| krok 2 Výmery | **už nepýta „Podlaha – laminát“** (výmera úvodnej zostavy Podlahy); zákazka, ktorá ju má, ju má ďalej | podlaha sa ráta z miestností zákazky (§8.4) |
+| podložka | **15 m² v balení je predpoklad** (odvodené z Excelu: 3 balenia na 33,155 m²); balenie Silenzio Duo v cenníku nie je | zadávateľ informovaný; zmení sa v Správe alebo „Uložiť do Správy“ zo zákazky (§10.1 bod 7) |
+| rezerva | **jedna rezerva na výrobok** – šikmá chodba a rovná izba s tým istým laminátom majú tú istú rezervu | jeden výrobok = jeden výskyt (R2, UKS 4; §10.1 bod 8) |
+| vzorky dekorov | drevné vzorky z ukážky sa **neprenášajú** – karta má obrázok položky cenníka, ak ho firma nahrala, inak pokojnú plôšku s ikonou | pri skutočnej položke by boli vymyslené (§10.1 bod 4, UKS 9) |
+| vlastná pokládka v 01 | voľba „Iné“ v plávajúcej podlahe 01 sa do 05 nenavrhuje | mapovanie pozná iba voľby definície 01 (§10.1 bod 8) |
+| súvislosť v 01 | opačný smer (v 01 „pokládka bez podlahy v 05“) **sa nestaval** – rozpočtár to uvidí v 05 (pás návrhu, panel) | prvé na odloženie (§10.1 bod 11) |
+| testy starého konfigurátora | `k4-skladanie`, `k4-cesta`, `k4-vymery`, `k8-vymery`, `k7-miestnosti` bežia nad **`GENERICKY = 'rezijne-naklady'`** (Režijné náklady) – jedna konštanta v `e2e/priprava/k4-skladanie.ts` | Podlaha je po seede dynamická (§8.5, §10.1 bod 9) |
+| texty obrazovky | vety z tvaru definície („Ťuknite na miestnosti, kam podlaha pôjde.“, „Neráta sa – napríklad keď to kupuje klient sám. Podložka pod podlahu, soklové lišty a prechodové lišty sa rátajú ďalej.“), celé názvy volieb („Vinyl SPC, klik má podložku v sebe“), formát 01 – 04 („4 bal“, „1 bal na 15 m²“, „49,45 € / bal“, pole ceny so 4 desatinnými miestami); vety súvislostí bez skloňovania („V miestnosti Kuchyňa …“) | rod a pády názvov definícia nemá; poučenie k15 – nič napevno podľa vzorového bytu |
+| karta | druhý riadok bez „príklad ·“ (štítok je pri cene) a bez „· s podložkou“; tiché vety bez ikony ⓘ | údaj „s podložkou“ v položke nie je; ikona `info` v sade nie je |
+| Správa | „+ Podlaha z cenníka“ je pod kartou dlaždice (box „karty na výber“), nie v Základe; nová záložka **Návrhy**; frázy agenta sa ukladajú bez diakritiky; nová položka z vlastnej podlahy má predaj dopočítaný pri prirážke na 4 miesta (35 € → 35,00004) | jeden priamy klik; ako seed a 01 – 04 |
+| predmet riadku | od štyroch miestností skrátený („Obývačka, Kuchyňa a 3 ďalšie“) ako v 01 – aj v ponuke a PDF | UKS 7 |
+| presnosť | všetky kontrolné sumy ukážky na cent (stav „lišta 2,5 m“ presne 2 091,2250 – engine 2 091,2250000033 → 2 091,23 €); rozdiel o cent sa nevyskytol | riadok `own` s prirážkou na 10 miest ako 04 (§10.1 bod 6) |
+| PDF / náhľad | sumy riadkov sú rozpočítané na centy k súčtu modulu z enginu – pri troch podlahách má podložka v PDF 197,79 €, v rozpočte naživo 197,78 € (súčet 2 249,23 € v oboch) | existujúce pravidlo dokladu (R40, `lib/klient/zaokruhlenie.ts`), nie novinka 05 |
+| šírky | pri 1 024 px dve karty vedľa seba (hranica boxu 640 px, fáza C); pri otvorenom paneli Agent na 1 440 px jedna (panel nič nezakrýva) | ukážka 09; návrh §5 mal 720 px, čo pri bočnom paneli aplikácie dalo pri 1 024 jednu kartu |
+
+**Opravené pri spojení (fáza C):** „+ Podlaha z cenníka“ v Správe ukazovalo pri otvorení „Neuložené zmeny“ aj chybu;
+súvislosť k12 „Laminátová podlaha nemá podložku a soklovú lištu“ ponúkala v 05 „Pridať položku“ (ručná položka vedľa
+konfigurátora) – teraz „Pridať prácu“ (dlaždica Podložka, potom Soklové lišty); obrázok položky na výšku naťahoval
+kartu podlahy; pri 1 024 px boli karty jedna pod druhou. Podrobne `docs/KONFIGURATOR-PODLAHA.md` §11 „Fáza C“.
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti. Seed pridá definíciu 05 (iba keď Podlaha nemá
+revíziu), 2 položky cenníka s cenou „príklad“ (vinyl SPC 24 / 28,80 €, drevená trojvrstvová 41 / 49,20 €) a pri prvom
+naplnení vlastnú prirážku 4 existujúcim položkám podlahy tak, aby ich predaj ostal (29,87 · 26,6 · 31 · 26,5 %);
+existujúce ceny, položky, údaje ani zákazky firmy nemení. Vzorová zákazka: 3 ručné položky ostávajú „Pôvodné položky
+(3)“, 898,59 € bez zmeny (testovacia DB má 4 = 955,04 €).
+
+**Merania (vetva `k16`, build z commitu caaff3e – po ňom už iba E2E a dokumentácia):** typecheck a lint 0 / 0;
+`db:generate` bez novej migrácie; Vitest 244 súborov, 2 575 testov (snímky 01 – 04 bajtovo rovnaké); `test:pokrytie` –
+prahy 100 % `lib/kalkulacia` (2 000 / 2 000 príkazov, 1 759 / 1 759 vetiev), `lib/operacie`, `lib/store` prešli
+(celkovo 93,92 / 87,29 / 94,4 / 96,25 %). **E2E celá sada** (prešlo / preskočené / zlyhalo): desk-1440 416 / 6 / 0,
+lap-1024 178 / 244 / 0, mobil-390 239 / 183 / 0 (preskočené = testy viazané na inú šírku). Pred novým specom fázy C
+(zlúčené balíky + dve opravy) desk-1440 407 / 6 / 1 (`k4-sprava-historia` :35 – strict mode pri dvoch selectoch
+„Druh zmeny“ hneď po obnovení stránky; samostatne aj v záverečnom behu prešiel, kód sa nemenil), lap-1024 177 / 237 / 0,
+mobil-390 235 / 179 / 0. Zlaté sumy 01 11 478,86 €, 02 1 244,32 €, 03 3 008,17 € / 28 a 04 2 969,40 € / 34 overujú E2E
+a snímkové testy; 05 na cent (E2E aj jadro nad DB): Laminát do izieb 1 474,05 € / 4, celý byt okrem kúpeľne a WC
+2 025,69 €, ako pokládka 1 688,32 €, laminát + vinyl + doplnky 2 099,29 € / 5, lišta 2,5 m 2 091,23 €, drevená
+Obývačka 1 291,56 €; vzor 955,04 € (testovacia DB) bez zmeny. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14):
+10 stavov (karty, formulár „+ Iná podlaha“, blok s tromi podlahami, krok 2, krok 2 s odporúčaním, hárok rozpočtu pod
+1 280 px, panel Agent so súvislosťami, Kontrola pred odoslaním; Správa – karty, „+ Podlaha z cenníka“, Návrhy
+a prepojenie) × 1 440 a 390 svetlý / tmavý + 1 024 svetlý = 53 behov, 0 porušení, bez vodorovného pretečenia.
+**Výkon** (tri podlahy + doplnky; CPU 4× cez CDP; Event Timing – od ťuku / klávesu po prekreslenie; medián / max):
+čip miestnosti 64 / 104 ms (druhý beh 80 / 176), písanie % 64 / 80 ms, m² v balení 80 / 128 ms (88 / 168), „Pridať
+všetky tri“ 104 / 200 ms (112 / 176). Všetko pod 300 ms; cieľ < 50 ms nesplnený (ako 04 – generovanie, engine,
+zosúladenie a validácia dávky). Prechod očami 1 440 / 1 024 / 390, svetlý aj tmavý, vedľa snímok ukážky 01 – 14;
+01 – 04 vyzerajú ako pred kolom (snímky porovnané so snímkami fázy C k15).
+
+**Rozdiely oproti ukážke, ktoré ostali:** pás krokov sú záložky aplikácie a spodná lišta aplikácie (stav, Späť, Ďalej;
+ukážka „Pokračovať na ponuku“ v pravom stĺpci), bez pásu „Ukážka…“ a „Začať odznova“; pás miestností „Obývačka
+21,8 m²“ (prvok 01; ukážka 21,84); karty bez drevných vzoriek (plôška s ikonou, kým firma nenahrá obrázok); štart bez
+riadku s miestnosťami a so sumou zaokrúhlene („4 položky · 1 474 €“); tlačidlo pásu návrhu vedľajšie (ukážka plné);
+„4 bal“, „49,45 € / bal“, pole ceny so 4 desatinnými miestami; prechodové lišty ako jednoduchá dlaždica (pol šírky);
+veta podložky „podlaha 55,9 m²“ (bez koncovej nuly, rozpis pod ňou s dvoma); miestnosť bez rozmerov iba čip „bez
+rozmeru“ (bez vety „chýba rozmer“); karta Podlaha v Správe „od 21,71 € / m²“ so štítkom „príklad“ (príklad majú iné
+karty).
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; evaluácia `prace-karty` so skutočným modelom
+(iba mock – púšťa koordinátor); generálka seedu a aplikácie nad kópiou ostrých dát (robí koordinátor); výkon na
+skutočnom slabom zariadení (iba CPU 4× v Chromiu); XLSX očami (iba test – hárok Podlaha s výrobcom, dekorom, rozmerom
+a kódom); návrat na vydanie pred k16 bez obnovy databázy; súbeh dvoch rôznych používateľov (overené dve okná toho
+istého); druhé „Uložiť do Správy“ tej istej vlastnej podlahy (konflikt – iba DB test B2).
 
 ## Kolo k15 – štvrtý dynamický konfigurátor 04 Elektroinštalácia (26. – 27. 11. 2026)
 

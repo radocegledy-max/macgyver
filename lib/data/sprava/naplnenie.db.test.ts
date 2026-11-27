@@ -92,6 +92,9 @@ describe('naplnenie zo vzorovej zákazky', () => {
         // dynamický konfigurátor 04 Elektroinštalácia: 5 nových položiek s príkladom (nákup a predaj × 1,38), vlastná
         // prirážka 8 položkám vzoru (7 × 0,38, hrebeň 1,2), MJ majú všetky položky; šablóna Chodba dostane značku chodba
         elektroinstalacia: { definicia: true, novePolozky: 5, cenyPrikladu: 5, vlastnePrirazky: 8, doplneneMj: 0, chybajucePolozky: [], znackaChodba: true, vynechaneOdporucania: [] },
+        // dynamický konfigurátor 05 Podlaha (k16): vlastná prirážka 4 položkám vzoru (predaj ≠ nákup × 1,2), 2 nové
+        // položky s príkladom (vinyl, drevená), MJ majú všetky položky, prepojenie na plávajúcu podlahu 01 prejde
+        podlaha: { definicia: true, novePolozky: 2, cenyPrikladu: 2, vlastnePrirazky: 4, doplneneMj: 0, chybajucePolozky: [], vynechanePrepojenie: false },
       },
     })
     expect(popisNaplnenia(v)).toEqual([
@@ -108,6 +111,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'definícia konfigurátora 02 Stavba – materiál: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 40, doplnené merné jednotky položkám cenníka: 38)',
       'definícia konfigurátora 03 Zdravotechnika: revízia 1 (nové položky cenníka: 3, ceny „príklad“ položkám bez ceny: 3, doplnené merné jednotky položkám cenníka: 1)',
       'definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 5, vlastná prirážka položkám cenníka: 8, doplnené merné jednotky položkám cenníka: 0, šablóna miestnosti „Chodba“ dostala značku chodba)',
+      'definícia konfigurátora 05 Podlaha: revízia 1 (nové položky cenníka: 2, ceny „príklad“ položkám bez ceny: 2, vlastná prirážka položkám cenníka: 4, doplnené merné jednotky položkám cenníka: 0)',
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -189,7 +193,10 @@ describe('naplnenie zo vzorovej zákazky', () => {
     // + 7 merných jednotiek balení a definícia 02: 5 položiek, 40 cien „príklad“, 38 doplnených MJ, revízia, ukazovateľ
     // + definícia 03: 3 položky, 3 ceny „príklad“, 1 doplnená MJ, revízia, ukazovateľ
     // + definícia 04: 8 vlastných prirážok, 5 položiek, 5 cien „príklad“, značka chodba šablóne Chodba, revízia, ukazovateľ
-    expect(a?.pocet).toBe(349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1) + (3 + 3 + 1 + 1 + 1) + (8 + 5 + 5 + 1 + 1 + 1))
+    // + definícia 05 (k16): 4 vlastné prirážky, 2 položky, 2 ceny „príklad“, revízia, ukazovateľ
+    expect(a?.pocet).toBe(
+      349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1) + (3 + 3 + 1 + 1 + 1) + (8 + 5 + 5 + 1 + 1 + 1) + (4 + 2 + 2 + 1 + 1),
+    )
 
     // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy
     const zostavy = await db().select().from(zostava).orderBy(asc(zostava.modulKod), asc(zostava.poradie))

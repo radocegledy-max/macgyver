@@ -13,7 +13,7 @@ import { otvorStranku } from './hydratacia.ts'
  *
  * ```ts
  * const id = await zalozZakazku(nazov)                 // prázdna (k4.ts)
- * await nechajZapnute(id, ['podlaha', SANITA])
+ * await nechajZapnute(id, [GENERICKY, SANITA])
  * await otvorZakazku(page, id)
  * await otvorSkladanie(page, SANITA, 5)                // /modul/<kód>?krok=5
  * await pridat(riadokPolozky(page, 'Dlažba')).click()  // „+ Pridať“ (alebo zaskrtnutie(…).check())
@@ -23,6 +23,14 @@ import { otvorStranku } from './hydratacia.ts'
 
 /** Konfigurátor Batérie / sanita (7 krokov, zostavy v cenníku). */
 export const SANITA = 'baterie-sanita-obklad-dlazba-radiatory'
+
+/**
+ * Konfigurátor bez definície s jednou sekciou, posledný v poradí (Režijné náklady – 18, sekcia „Práca“, 21 položiek po
+ * 17,50 € / hod) – testy starého tabuľkového konfigurátora a väzieb na bežné výmery (krok 2). Kolo k16:
+ * Podlaha je dynamický konfigurátor 05, testy, ktoré ju brali ako tabuľkový, idú sem; ďalšie kolá menia iba toto miesto
+ * (docs/KONFIGURATOR-PODLAHA.md §8.5, §10.1 bod 9).
+ */
+export const GENERICKY = 'rezijne-naklady'
 
 async function sDatabazou<T>(akcia: (db: ReturnType<typeof vytvorDatabazu>) => Promise<T>): Promise<T> {
   const adresa = process.env.DATABASE_URL_TEST
@@ -59,7 +67,10 @@ export async function pridajVymeru(zakazkaId: string, v: { kod: string; nazov: s
   )
 }
 
-/** Položka cenníka s cenou (nákup / MJ) v konfigurátore a sekcii; voliteľne s obrázkom PNG – vráti id. */
+/**
+ * Položka cenníka s cenou (nákup / MJ) v konfigurátore a sekcii; voliteľne s obrázkom PNG a s predvolenou väzbou na
+ * bežnú výmeru (`vazba` – konfigurátor bez definície ju potom v kroku 2 ponúkne ako pole, kolo k16) – vráti id.
+ */
 export async function zalozPolozkuCennika(p: {
   nazov: string
   modul: string
@@ -67,10 +78,11 @@ export async function zalozPolozkuCennika(p: {
   mj?: string
   nakup?: string
   obrazok?: { sirka: number; vyska: number }
+  vazba?: string
 }): Promise<string> {
   return sDatabazou(async (db) => {
     const r = await db.execute<{ id: string }>(sql`
-      insert into katalog_polozka (nazov, modul_kod, sekcia, mj) values (${p.nazov}, ${p.modul}, ${p.sekcia}, ${p.mj ?? 'ks'}) returning id`)
+      insert into katalog_polozka (nazov, modul_kod, sekcia, mj, predvolena_vazba) values (${p.nazov}, ${p.modul}, ${p.sekcia}, ${p.mj ?? 'ks'}, ${p.vazba ?? null}) returning id`)
     const id = r.rows[0]?.id as string
     await db.execute(sql`insert into katalog_cena (katalog_polozka_id, platnost_od, nakup_mj, zdroj) values (${id}, '2026-01-01', ${p.nakup ?? '100'}, 'rucne')`)
     if (p.obrazok) {

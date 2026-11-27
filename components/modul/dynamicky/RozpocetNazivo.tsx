@@ -58,12 +58,15 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
     // zlúčený riadok (04): ✕ vypne všetky jeho časti jednou zmenou – oznam povie, pri čom („– zásuvky, vypínače a internet“);
     // časti z aktuálneho generovania (riadok sa nemusel prekresliť – `RiadokNazivo` je memo)
     const zlozenie = r.zlozenie ? (gen.riadky.find((x) => x.konfigKluc === r.konfigKluc)?.zlozenie ?? r.zlozenie) : undefined
-    const o = odoberRiadok(konfig, r.konfigKluc, zlozenie)
+    // s definíciou: ✕ riadku hlavnej súčasti (05 – podložka, lišty) odoberie celú dlaždicu, nie iba súčasť
+    const o = odoberRiadok(konfig, r.konfigKluc, zlozenie, definicia)
     if (o.casti) {
       zmen(o.konfig, { oznam: oznamOdobratia(definicia, r.predmet, o.casti.map((c) => c.dlazdica)) })
       return
     }
-    const nazov = o.sucast ? (gen.vyskyty[r.konfigKluc.slice(0, r.konfigKluc.lastIndexOf(':'))]?.sucasti.find((s) => s.id === o.sucast)?.nazov ?? r.predmet) : r.predmet
+    const dl = o.dlazdica ? najdiDlazdicu(definicia, o.dlazdica) : null
+    const hlavna = o.sucast !== null && dl?.sucasti.find((s) => s.id === o.sucast)?.hlavna === true
+    const nazov = hlavna && dl ? dl.nazov : o.sucast ? (gen.vyskyty[r.konfigKluc.slice(0, r.konfigKluc.lastIndexOf(':'))]?.sucasti.find((s) => s.id === o.sucast)?.nazov ?? r.predmet) : r.predmet
     zmen(o.konfig, { oznam: `Odobraté: ${nazov}` })
   }
   // stabilné ✕ pre memo riadky (vždy aktuálne voľby – ref)

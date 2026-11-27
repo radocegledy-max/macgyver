@@ -3,10 +3,12 @@
 import { useId } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
+import { Segmented } from '@/components/ui/Segmented'
 import { mjL } from '@/lib/kalkulacia/format'
 import type { ClenPlochy, DefiniciaKonfiguratora, Dlazdica, Id, VelicinaMiestnosti, VyberMiestnosti, ZdrojMnozstva } from '@/lib/kalkulacia/konfigurator/typy'
-import { NAVRHY_MNOZSTVA, textInde, VELICINY, VYBERY_MIESTNOSTI, ZDROJE_MNOZSTVA } from '@/lib/sprava/definicia/texty'
-import { bezPoli, bezSkupiny, idZNazvu, jeVec, maVeci, naKusyPoMiestnostiach, naSkupinu, nastavBezHlavnehoRiadku, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { nastavOdvodene, nastavOkrem } from '@/lib/sprava/definicia/formular'
+import { NAVRHY_MNOZSTVA, textInde, VELICINY, VELICINY_ODVODENE, VYBERY_MIESTNOSTI, ZDROJE_MNOZSTVA } from '@/lib/sprava/definicia/texty'
+import { bezPoli, bezSkupiny, idZNazvu, jeVec, maKarty, maVeci, naKusyPoMiestnostiach, naSkupinu, nastavBezHlavnehoRiadku, nastavKarty, parametreKariet, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy, type ZdrojSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { CenaEditor } from './CenaEditor'
 import { useEditor } from './kontext'
@@ -139,8 +141,11 @@ function PracaSkupiny({ dl, m, zmen }: { dl: Dlazdica; m: ZdrojSkupiny; zmen: (d
   )
 }
 
-/** Výber miestností (predvolené miestnosti dlaždice, výskyt rýchleho štartu). */
-export function VyberMiestnostiEditor({ popis, hodnota, onZmen, navrhy, sPrvou = false }: { popis: string; hodnota: VyberMiestnosti; onZmen: (v: VyberMiestnosti) => void; navrhy: readonly string[]; sPrvou?: boolean }) {
+/**
+ * Výber miestností (predvolené miestnosti dlaždice, výskyt rýchleho štartu). `sOkrem` = pri „so značkou“ aj „okrem
+ * miestností so značkou“ (05 – izby bez kúpeľne a kuchyne); ukáže sa aj vtedy, keď ho výber už má.
+ */
+export function VyberMiestnostiEditor({ popis, hodnota, onZmen, navrhy, sPrvou = false, sOkrem = false }: { popis: string; hodnota: VyberMiestnosti; onZmen: (v: VyberMiestnosti) => void; navrhy: readonly string[]; sPrvou?: boolean; sOkrem?: boolean }) {
   const druhy = VYBERY_MIESTNOSTI.filter((v) => sPrvou || v.druh !== 'prvaSoZnackou')
   return (
     <div className="grid gap-2">
@@ -168,6 +173,16 @@ export function VyberMiestnostiEditor({ popis, hodnota, onZmen, navrhy, sPrvou =
           navrhy={navrhy}
           onZmen={(znacky) => onZmen({ ...hodnota, znacky: znacky.length ? znacky : hodnota.znacky })}
           napoveda="Značky má miestnosť zo šablóny (Správa › Jednotky a miestnosti) – napríklad mokra, izba, kuchyna."
+        />
+      )}
+      {hodnota.druh === 'soZnackou' && (sOkrem || hodnota.okrem !== undefined) && (
+        <PoleZnaciek
+          popis="Okrem miestností so značkou"
+          znacky={hodnota.okrem ?? []}
+          navrhy={navrhy}
+          onZmen={(z) => onZmen(nastavOkrem(hodnota, z))}
+          napoveda="Napríklad izby bez kúpeľne a kuchyne: izba okrem mokra, kuchyna."
+          rz="okrem"
         />
       )}
       {hodnota.druh === 'prvaSoZnackou' && (
@@ -207,6 +222,11 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
   const kusyVMiestnostiach = m.druh === 'kusyVMiestnostiach'
   // vec v kroku s mriežkou (stĺpec): „Ako sa to volá“ a odkaz na zvyčajné počty kroku – 03 ich nevidí
   const vMriezke = kusyVMiestnostiach && krok?.zobrazenie === 'mriezka'
+  // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2): polia podláh podľa tvaru definície (karty) alebo dlaždice, ktorá ich má
+  const podlahova = maKarty(def)
+  const odvodeneRozsirene = m.druh === 'odvodene' && (podlahova || m.velicina !== 'obvod' || m.menej !== undefined || m.popis !== undefined || m.popisJedna !== undefined)
+  const cenoveKarty = parametreKariet(dl)
+  const sKartami = !skupina && (dl.kartyVolieb !== undefined || (podlahova && m.druh === 'miestnosti' && cenoveKarty.length > 0))
 
   return (
     <div data-rz="zaklad-dlazdice">
@@ -336,7 +356,7 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
             </div>
           )}
           {m.druh === 'zPrace' && <PracaSkupiny dl={dl} m={m} zmen={zmen} />}
-          {m.druh === 'odvodene' && (
+          {m.druh === 'odvodene' && !odvodeneRozsirene && (
             <VyberPola popis="Obvod miestností s dlaždicou" value={m.zDlazdice} onChange={(e) => zmen({ ...dl, mnozstvo: { ...m, zDlazdice: e.currentTarget.value } })}>
               {sMiestnostami.map((x) => (
                 <option key={x.dlazdica.id} value={x.dlazdica.id}>
@@ -344,6 +364,63 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                 </option>
               ))}
             </VyberPola>
+          )}
+          {m.druh === 'odvodene' && odvodeneRozsirene && (
+            // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 5): obvod / obvod bez dverí / počet miestností inej dlaždice
+            <div className="grid gap-3" data-rz="odvodene">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <VyberPola
+                  popis="Čo sa ráta"
+                  value={m.velicina}
+                  onChange={(e) => zmen({ ...dl, mnozstvo: nastavOdvodene(m, { velicina: e.currentTarget.value as typeof m.velicina }) })}
+                  napoveda={VELICINY_ODVODENE.find((v) => v.velicina === m.velicina)?.popis}
+                  data-rz="velicina-odvodena"
+                >
+                  {VELICINY_ODVODENE.map((v) => (
+                    <option key={v.velicina} value={v.velicina}>
+                      {v.nazov}
+                    </option>
+                  ))}
+                </VyberPola>
+                <VyberPola popis="Z miestností dlaždice" value={m.zDlazdice} onChange={(e) => zmen({ ...dl, mnozstvo: { ...m, zDlazdice: e.currentTarget.value } })} napoveda="Rátajú sa miestnosti, kde je táto dlaždica (vo všetkých jej výskytoch).">
+                  {sMiestnostami.map((x) => (
+                    <option key={x.dlazdica.id} value={x.dlazdica.id}>
+                      {x.dlazdica.nazov}
+                    </option>
+                  ))}
+                </VyberPola>
+              </div>
+              {m.velicina === 'pocetMiestnosti' && (
+                <>
+                  <PoleCisla
+                    popis="O koľko menej"
+                    hodnota={m.menej ?? '0'}
+                    onZmen={(x) => x !== null && zmen({ ...dl, mnozstvo: nastavOdvodene(m, { menej: x }) })}
+                    miest={0}
+                    jednotka={m.menej === '1' ? 'miestnosť' : 'miestností'}
+                    napoveda="Prechodové lišty: o jednu menej, než je miestností s novou podlahou (3 miestnosti = 2 lišty). Rozpočtár počet v zákazke zmení."
+                    className="[&>.relative]:max-w-48"
+                    rz="menej"
+                  />
+                  <Pole
+                    popis="Veta pri návrhu (nepovinné)"
+                    value={m.popis ?? ''}
+                    maxLength={160}
+                    placeholder="o jednu menej než miestností s novou podlahou"
+                    onChange={(e) => zmen({ ...dl, mnozstvo: nastavOdvodene(m, { popis: e.currentTarget.value }) })}
+                    napoveda="V zákazke za číslom: „Návrh: 2 – <veta>“."
+                  />
+                  <Pole
+                    popis="Veta pri jednej miestnosti (nepovinné)"
+                    value={m.popisJedna ?? ''}
+                    maxLength={160}
+                    placeholder="Jedna miestnosť – prechodová lišta zvyčajne netreba."
+                    onChange={(e) => zmen({ ...dl, mnozstvo: nastavOdvodene(m, { popisJedna: e.currentTarget.value }) })}
+                    napoveda="Keď má podlaha iba jednu miestnosť a návrh je 0."
+                  />
+                </>
+              )}
+            </div>
           )}
           {m.druh === 'miestnosti' && (
             <>
@@ -407,7 +484,7 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                   + Veličina
                 </Button>
               </fieldset>
-              <VyberMiestnostiEditor popis="Predvolené miestnosti" hodnota={m.predvoleneMiestnosti} onZmen={(predvoleneMiestnosti) => zmen({ ...dl, mnozstvo: { ...m, predvoleneMiestnosti } })} navrhy={navrhy} />
+              <VyberMiestnostiEditor popis="Predvolené miestnosti" hodnota={m.predvoleneMiestnosti} onZmen={(predvoleneMiestnosti) => zmen({ ...dl, mnozstvo: { ...m, predvoleneMiestnosti } })} navrhy={navrhy} sOkrem={podlahova} />
               <Zaskrtni
                 popis="Pri vlastnom množstve odhadnúť obvod"
                 napoveda="Súčasti podľa obvodu (sokel) dostanú obvod štvorca z plochy – inak 0."
@@ -463,7 +540,7 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
             checked={dl.opakovanie !== null}
             onZmen={(x) => zmen({ ...dl, opakovanie: x ? { pridatText: `ďalšiu ${dl.nazov.toLowerCase()}` } : null })}
           />
-          {dl.opakovanie && (
+          {dl.opakovanie && !dl.kartyVolieb && (
             <Pole
               popis="Text tlačidla za „Pridať“"
               value={dl.opakovanie.pridatText}
@@ -472,7 +549,53 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
               napoveda={`V zákazke: „+ Pridať ${dl.opakovanie.pridatText}“.`}
             />
           )}
+          {sKartami && <AkoSaUkazuVyskyty dl={dl} zmen={zmen} />}
         </Blok>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Viac výskytov → **„Ako sa ukážu výskyty“** (05, docs/KONFIGURATOR-PODLAHA.md §6.2 bod 1): zoznam (ako 01) alebo karty
+ * výrobkov podľa cenového parametra – každá karta je jeden výskyt, nadpis nad blokmi pridaných („Pridané podlahy“).
+ * Karty spravuje stránka Dlaždice a voľby (pod kartou dlaždice) – „+ … z cenníka“.
+ */
+function AkoSaUkazuVyskyty({ dl, zmen }: { dl: Dlazdica; zmen: (dl: Dlazdica) => void }) {
+  const cenove = parametreKariet(dl)
+  const k = dl.kartyVolieb
+  const prvy = cenove[0]
+  return (
+    <div className="mt-2 grid gap-3 border-t border-line-2 pt-3" data-rz="ako-sa-ukazu-vyskyty">
+      <div>
+        <Segmented
+          label="Ako sa ukážu výskyty"
+          value={k ? 'karty' : 'zoznam'}
+          onChange={(x) => zmen(x === 'karty' && prvy ? nastavKarty(dl, { parameter: prvy.id, nadpis: 'Pridané výrobky' }) : nastavKarty(dl, null))}
+          options={[
+            { value: 'zoznam', label: 'Zoznam' },
+            { value: 'karty', label: 'Karty výrobkov' },
+          ]}
+          className="max-w-sm"
+        />
+        <p className="mt-1.5 text-[13px] font-medium text-ink-2">
+          {k
+            ? 'Karty: rozpočtár ťukne na výrobok (kartu) a potom na miestnosti; každá karta najviac raz. Karty pribúdajú „+ … z cenníka“ pod kartou dlaždice.'
+            : 'Zoznam: rozpočtár pridá výskyt tlačidlom a voľbu vyberie v ňom.'}
+        </p>
+      </div>
+      {k && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <VyberPola popis="Karty podľa parametra" value={k.parameter} onChange={(e) => zmen(nastavKarty(dl, { ...k, parameter: e.currentTarget.value }))} napoveda="Parameter s cenou – každá jeho voľba je karta.">
+            {!cenove.some((p) => p.id === k.parameter) && <option value={k.parameter}>parameter, ktorý už nie je</option>}
+            {cenove.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nazov}
+              </option>
+            ))}
+          </VyberPola>
+          <Pole popis="Nadpis nad pridanými" value={k.nadpis} maxLength={80} onChange={(e) => zmen(nastavKarty(dl, { ...k, nadpis: e.currentTarget.value }))} napoveda="Napríklad „Pridané podlahy“ – nad blokmi pod kartami." data-rz="nadpis-kariet" />
+        </div>
       )}
     </div>
   )

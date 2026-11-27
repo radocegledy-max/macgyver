@@ -66,6 +66,10 @@ const mnozstvo = (popis: string) => schemaCisla('mnozstvo', popis)
 /** kladné množstvo (spotreba, veľkosť balenia – delí sa ním) */
 export const kladneMnozstvo = (popis: string) =>
   schemaCisla('mnozstvo', popis).refine((x) => !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(x) || d(x).gt(0), { error: 'Číslo musí byť väčšie ako 0.' })
+/** percento 0 – 100 (rezerva výskytu, rezerva pravidla súčasti) */
+export const percentoSchema = schemaCisla('mnozstvo', 'Percento 0 – 100.').refine((x) => !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(x) || d(x).lte(100), {
+  error: 'Percento smie byť najviac 100.',
+})
 /** aspoň jeden znak okrem medzier */
 export const neprazdny = (x: string) => /\S/.test(x)
 const cena = (popis: string) => schemaCisla('cena', popis)
@@ -179,10 +183,15 @@ const kusy = (min: 0 | 1, popis: string) =>
     .refine((x) => Number(x) >= min, { error: 'Počet kusov v miestnosti musí byť aspoň 1.' })
     .describe(popis)
 
-/** Deliteľ „jeden na každé N“: celé číslo 1 – 999 (desatinný reťazec). */
+/**
+ * Deliteľ „jeden na každé N“ / „jedno vystačí na 15 m²“ / „lišta má 2,4 m“: kladné číslo do 999 s najviac 3 desatinnými
+ * miestami (desatinný reťazec; celé 1 – 999 ostávajú platné – docs/KONFIGURATOR-PODLAHA.md §2.4). Celé číslo pri
+ * kusoch stráži akcia (`nastavCisloSucasti`) a `overDefiniciu`.
+ */
 export const delitelSchema = z
   .string()
-  .regex(/^[1-9]\d{0,2}$/, { error: 'Deliteľ musí byť celé číslo 1 – 999.' })
+  .regex(/^(?:0|[1-9]\d{0,2})(?:\.\d{1,3})?$/, { error: 'Deliteľ musí byť kladné číslo do 999 (najviac 3 desatinné miesta).' })
+  .refine((x) => !/^\d+(?:\.\d+)?$/.test(x) || d(x).gt(0), { error: 'Deliteľ musí byť kladné číslo do 999 (najviac 3 desatinné miesta).' })
   .describe('Deliteľ – jeden na každé N.')
 
 /** Kusy výskytu po miestnostiach (zdroj `kusyVMiestnostiach`): kód miestnosti → počet a „Inde“. */
@@ -214,12 +223,18 @@ export const vyskytSchema = z.strictObject({
         .optional(),
       /** „4 m na kus“ – množstvo na kus v zákazke (prepis `hlavne.krat`) */
       krat: kladneMnozstvo('Množstvo na kus.').optional(),
-      /** „1 na každé [5]“ – deliteľ v zákazke (prepis `kusyDlazdic.delitel`) */
+      /** „1 na každé [5]“ – deliteľ v zákazke (prepis `kusyDlazdic.delitel` alebo `hlavne.delitel`) */
       delitel: delitelSchema.optional(),
+      /** „+ [5] %“ – rezerva v zákazke (prepis `hlavne.rezerva`) */
+      rezerva: percentoSchema.optional(),
     }),
   ),
   /** kusy po miestnostiach (zdroj `kusyVMiestnostiach`) */
   rozmiestnenie: rozmiestnenieSchema.optional(),
+  /** hlavný riadok sa neráta („podlahu kupuje klient“) – docs/KONFIGURATOR-PODLAHA.md §2.4 */
+  hlavnyVypnuty: z.literal(true).optional(),
+  /** odvodené množstvo: kódy miestností, ktoré sa nerátajú (lišty bez Chodby) */
+  vynechane: z.array(kodMiestnostiSchema).max(200).optional(),
 })
 
 const stavDlazdiceSchema = z.strictObject({
@@ -258,6 +273,8 @@ export const snimkaCenySchema = z.strictObject({
   predaj: cena('Predaj / MJ položky s vlastnou cenou').optional(),
   /** názov položky cenníka z času výberu (iba položky, ktorých názov ide do riadku materiálu) */
   nazov: z.string().max(500, { error: 'Názov smie mať najviac 500 znakov.' }).optional(),
+  /** údaje položky cenníka z času výberu (iba definícia s `udajeDoRiadku`) – rovnaký tvar ako `polozka.udaje` */
+  udaje: z.record(z.string().max(60), z.string().max(4000)).optional(),
 })
 
 export const prepisCenySchema = z.strictObject({

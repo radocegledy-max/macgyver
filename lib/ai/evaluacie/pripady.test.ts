@@ -19,6 +19,7 @@ import type { Operacia } from '@/lib/operacie'
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
 import { DEFINICIA_03_ID, definicia03, prazdnyKonfig03, rozpocet03, snimka03 } from '@/lib/testy/zdravotechnika'
 import { DEFINICIA_04_ID, definicia04, miestnostiSablony04, prazdnyKonfig04, rozpocet04, snimka04 } from '@/lib/testy/elektroinstalacia'
+import { DEFINICIA_05_ID, definicia05, miestnosti05, prazdnyKonfig05, rozpocet05, snimka05 } from '@/lib/testy/podlaha'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import type { VysledokPrikazu } from '../typy'
 
@@ -108,7 +109,7 @@ describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () 
   it('práce (kolo k11): prípady idú cez AI a vyhodnotenie z operácií návrhu (čistá funkcia)', () => {
     const DEF = definicia01()
     const kody = kodyPrac([{ kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: DEF }])
-    expect(PRIPADY_PRACE.map((p) => p.kod)).toEqual(['prace-skladanie', 'prace-vymery', 'prace-nic', 'prace-veci', 'prace-mriezka'])
+    expect(PRIPADY_PRACE.map((p) => p.kod)).toEqual(['prace-skladanie', 'prace-vymery', 'prace-nic', 'prace-veci', 'prace-mriezka', 'prace-karty'])
     // zákazka s miestnosťami prípadu (z ukážky: Obývačka m1, Spálňa m3, Kúpeľňa m5)
     const sMiestnostami = (nazvy: string[]): Rozpocet => ({ ...rozpocet01(null), miestnosti: miestnostiVzoru().filter((m) => nazvy.includes(m.nazov)) })
     for (const p of PRIPADY_PRACE) {
@@ -195,5 +196,38 @@ describe('evaluácie mimo Stavby – prípady a ich vyhodnotenie (bez API)', () 
     expect(vyhodnotPrace(p5, navrh04(dobre5, 'V kuchyni bude 8 zásuviek, v spálni 4 a indukčná doska.'), r5, kody4).filter((k) => !k.ok)).toEqual([])
     const zvycajne = elektro([{ dlazdica: 'zasuvky', miestnosti: 'zvycajne' }, { dlazdica: 'doska', miestnosti: ['Kuchyňa'] }])
     expect(vyhodnotPrace(p5, navrh04(zvycajne, 'Zásuvky podľa zvyčajných počtov.'), r5, kody4).filter((k) => !k.ok).map((k) => k.nazov)).toEqual(['práca zasuvky – Kuchyňa, Spálňa · Kuchyňa 8, Spálňa 4'])
+
+    // (6) karty 05 (kolo k16): laminát v obývačke a spálni jednou podlahou, vinyl v kuchyni, podložka a obe lišty
+    const p6 = PRIPADY_PRACE[5]!
+    expect(p6.modul).toBe('podlaha')
+    const r6 = rozpocet05(null, miestnosti05().filter((m) => p6.miestnosti.includes(m.nazov)))
+    const D5 = definicia05()
+    const kody5 = kodyPrac([{ kod: 'podlaha', nazov: 'Podlaha', definicia: D5 }])
+    const podlaha = (vstup: Parameters<typeof pridajPrace>[2]) => {
+      const k = { definicia: D5, miestnosti: r6.miestnosti, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId: idVyskytov('p') }
+      return operacieKonfiguratora(r6, { [DEFINICIA_05_ID]: D5 }, { modul: 'podlaha', konfig: pridajPrace(k, prazdnyKonfig05(), vstup).konfig }, idVyskytov('o'), { ceny: snimka05() })
+    }
+    const navrh05 = (ops: Operacia[], vysvetlenie: string): VysledokPrikazu => {
+      const v = navrh(r6, ops, vysvetlenie)
+      return v.stav === 'navrh' ? { ...v, navrh: { ...v.navrh, modul: 'podlaha' } } : v
+    }
+    const dobre6 = podlaha([
+      { dlazdica: 'podlaha', miestnosti: ['Obývačka'], volby: { vyrobok: 'laminat' } },
+      { dlazdica: 'podlaha', miestnosti: ['Spálňa'], volby: { vyrobok: 'laminat' } },
+      { dlazdica: 'podlaha', miestnosti: ['Kuchyňa'], volby: { vyrobok: 'vinyl' } },
+      { dlazdica: 'podlozka' },
+      { dlazdica: 'sokel' },
+      { dlazdica: 'prechod' },
+    ])
+    expect(vyhodnotPrace(p6, navrh05(dobre6, 'Laminát pôjde do obývačky a spálne, vinyl do kuchyne; k tomu podložka a lišty.'), r6, kody5).filter((k) => !k.ok)).toEqual([])
+    // jeden laminát všade – kuchyňa bez vinylu, bez doplnkov: kontroly to chytia
+    const vsetko = podlaha([{ dlazdica: 'podlaha', miestnosti: 'vsetky', volby: { vyrobok: 'laminat' } }])
+    expect(vyhodnotPrace(p6, navrh05(vsetko, 'Laminát všade.'), r6, kody5).filter((k) => !k.ok).map((k) => k.nazov)).toEqual([
+      'práca podlaha – Obývačka, Spálňa · laminat',
+      'práca podlaha – Kuchyňa · vinyl',
+      'práca podlozka – ',
+      'práca sokel – ',
+      'práca prechod – ',
+    ])
   })
 })

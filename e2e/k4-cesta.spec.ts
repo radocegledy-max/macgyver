@@ -17,7 +17,7 @@ import {
 } from './priprava/k4'
 import { dlazdica, poleVymery, vybraneDlazdice, zapnuteModuly } from './priprava/k4-kroky12'
 import { ponuka, sledujChyby, suma, textPdf, vysledokZakazky } from './priprava/k4-ponuka'
-import { dialog, riadokPolozky, mnozstvo, nadpisKroku, SANITA, upracCennik } from './priprava/k4-skladanie'
+import { dialog, GENERICKY, riadokPolozky, mnozstvo, nadpisKroku, SANITA, upracCennik, zalozPolozkuCennika, zalozZostavu } from './priprava/k4-skladanie'
 import { zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { expect, test } from './priprava/test'
@@ -32,10 +32,28 @@ import { expect, test } from './priprava/test'
  * nová verzia → zmena množstva → porovnanie verzií → druhá vydaná ponuka. Skrátená cesta na mobile. AI sprievodca
  * (mock) s prihlásením z `/novy` a návratom: plán → založenie (súčet = stred odhadu) → skladanie. Porušenia CSP,
  * cudzie domény a `/_blob/` stráži spoločná príprava (`e2e/priprava/test.ts`), chyby konzoly `sledujChyby`.
+ *
+ * Kolo k16: Podlaha je dynamický konfigurátor 05 (výmeru „Podlaha – laminát“ nepotrebuje) – zostavu z cenníka s výmerou
+ * (laminát × 1,1) a väzbu „z výmery“ overuje konfigurátor bez definície Režijné náklady (`GENERICKY`) so skúšobnou
+ * položkou a zostavou, ktoré test založí a po sebe zmaže (docs/KONFIGURATOR-PODLAHA.md §8.5).
  */
 
 const ZAKLAD = 'K4 cesta'
 const CENNIK = 'E2E cesta'
+const GENERICKY_NAZOV = 'Režijné náklady'
+
+/**
+ * Skúšobná položka konfigurátora bez definície s väzbou na „Podlaha – laminát“ (17,50 € / m²) a zostava s ňou
+ * (výmera × 1,1 – rezerva na prerez): krok 2 ponúkne pole laminátu, krok 3 zostavu. Názvy s predponou `CENNIK` –
+ * `upracCennik` ich zmaže.
+ */
+async function laminatVGenerickom(projekt: string): Promise<{ polozka: string; zostava: string }> {
+  const polozka = `${CENNIK} laminát ${projekt}`
+  const zostava = `${CENNIK} laminát s rezervou ${projekt}`
+  const id = await zalozPolozkuCennika({ nazov: polozka, modul: GENERICKY, sekcia: 'Práca', mj: 'm2', nakup: '17.5', vazba: 'podlaha_laminat' })
+  await zalozZostavu({ modul: GENERICKY, nazov: zostava, polozky: [{ id, pravidlo: 'vymera', vymera: 'podlaha_laminat', koeficient: '1.1' }] })
+  return { polozka, zostava }
+}
 
 test.afterAll(async () => {
   await upracZakazky(ZAKLAD)
@@ -75,6 +93,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   const nazov = nazovZakazky(ZAKLAD, testInfo)
   const vlastna = `${CENNIK} vyspravenie ${testInfo.project.name}`
   const bezCeny = `${CENNIK} bez ceny ${testInfo.project.name}`
+  const genericky = await laminatVGenerickom(testInfo.project.name)
 
   // ——— Zákazky → Nová zákazka (názov, klient; adresa nie – doplní sa z kontroly ponuky)
   await otvorZakazky(page)
@@ -87,14 +106,15 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await expect(krokVPase(page, 1)).toHaveAttribute('aria-current', 'step')
   expect(await vybraneDlazdice(page)).toEqual([])
   await expect(spodnaLista(page).dalej).toBeDisabled()
-  for (const n of ['Stavba – práca', 'Podlaha', 'Okná', 'Batérie / sanita / obklad / dlažba / radiátory']) await dlazdica(page, n).click()
+  for (const n of ['Stavba – práca', GENERICKY_NAZOV, 'Okná', 'Batérie / sanita / obklad / dlažba / radiátory']) await dlazdica(page, n).click()
   await expect(spodnaLista(page).stav).toHaveText(presne('Vybrané: 4 konfigurátory'))
   await cakajNaUlozenie(page)
-  expect(await zapnuteModuly(id)).toEqual(['stavba-praca', 'podlaha', 'okna', SANITA])
+  expect(await zapnuteModuly(id)).toEqual(['stavba-praca', 'okna', SANITA, GENERICKY])
   await spodnaLista(page).dalej.click()
 
   // ——— krok 2: výmery – iba tie, ktoré potrebujú zapnuté konfigurátory bez definície (01 počíta z miestností):
-  // laminát pre zostavu Podlahy; vyplnenie založí iba ju (kolo k8 – žiadne výmery vzorového bytu navyše)
+  // laminát pre položku a zostavu Režijných nákladov; vyplnenie založí iba ju (kolo k8 – žiadne výmery vzorového
+  // bytu navyše)
   await expect(page).toHaveURL(/\/vymery$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Aké sú výmery bytu?' })).toBeVisible()
   await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
@@ -118,23 +138,25 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await expect(spodnaLista(page).stav).toContainText(obsahuje('1 položka · 67,20 €'))
   await spoluSedi(page, id)
 
-  // ďalší konfigurátor cez spodnú lištu: posledný krok 01 → „Ďalej: Podlaha“ → 05 Podlaha (z cenníka)
+  // ďalší konfigurátor cez spodnú lištu: posledný krok 01 → „Ďalej: Okná“ (prázdny, bez definície)
   await page.goto('/modul/stavba-praca?krok=posledny')
-  await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Podlaha')
+  await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Okná')
   await spodnaLista(page).dalej.click()
-  await expect(page).toHaveURL(/\/modul\/podlaha/)
-  await expect(nadpisKroku(page)).toHaveText('Podlaha – Materiál')
+  await expect(page).toHaveURL(/\/modul\/okna/)
+  await expect(nadpisKroku(page)).toHaveText('Okná – Materiál a montáž')
 
-  // zostava jedným tlačidlom; množstvo laminátu z výmery Podlaha – laminát × 1,1 (rezerva na prerez)
-  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: 'Pridať zostavu Laminátová podlaha – materiál' }).click()
-  const panel = dialog(page, 'Hotová zostava · Laminátová podlaha – materiál')
+  // konfigurátor z cenníka (Režijné náklady): zostava jedným tlačidlom; množstvo z výmery Podlaha – laminát × 1,1
+  await page.goto(`/modul/${GENERICKY}`)
+  await expect(nadpisKroku(page)).toHaveText(`${GENERICKY_NAZOV} – Práca`)
+  await page.locator('[data-rz="zostavy-kroku"]').getByRole('button', { name: `Pridať zostavu ${genericky.zostava}` }).click()
+  const panel = dialog(page, `Hotová zostava · ${genericky.zostava}`)
   await panel.getByRole('button', { name: /^Pridať do ponuky/ }).click()
   await expect(panel).toHaveCount(0)
-  await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText('Pridaná zostava „Laminátová podlaha – materiál“')
-  const laminat = riadokPolozky(page, /^Podlaha laminátová HOME Classic/)
+  await expect(page.locator('[data-rz="zostava-pridana"]')).toContainText(`Pridaná zostava „${genericky.zostava}“`)
+  const laminat = riadokPolozky(page, genericky.polozka)
   await expect(mnozstvo(laminat)).toHaveValue('33,26')
   // väzba na výmeru čipom „z výmery“ (množstvo = výmera, prepočíta sa s ňou)
-  await laminat.getByRole('button', { name: 'z výmery – Podlaha laminátová HOME Classic, klik sys.' }).click()
+  await laminat.getByRole('button', { name: `z výmery – ${genericky.polozka}` }).click()
   await laminat.getByRole('group', { name: 'Výmery zákazky' }).getByRole('button', { name: /^Podlaha – laminát/ }).click()
   await expect(laminat.locator('[data-rz="z-vymery"][data-naviazana]')).toHaveAccessibleName(/^z výmery Podlaha – laminát/)
   await expect(mnozstvo(laminat)).toHaveValue('30,24')
@@ -148,8 +170,8 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   await spoluSedi(page, id)
   await krokVPase(page, 3).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca/)
-  await page.goto('/modul/podlaha')
-  await expect(mnozstvo(riadokPolozky(page, /^Podlaha laminátová HOME Classic/))).toHaveValue('40,00')
+  await page.goto(`/modul/${GENERICKY}`)
+  await expect(mnozstvo(riadokPolozky(page, genericky.polozka))).toHaveValue('40,00')
   await page.goto(`/modul/${SANITA}`)
   await pockajNaHydrataciu(page)
 
@@ -199,7 +221,10 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
 
   // ——— krok 4: Ponuka – kontrola s opravou
   await spodnaLista(page).dalej.click()
+  // z posledného konfigurátora (Režijné náklady – za Batériami / sanitou) na ponuku
   await page.goto('/modul/' + SANITA + '?krok=posledny')
+  await expect(spodnaLista(page).dalej).toHaveText(`Ďalej: ${GENERICKY_NAZOV}`)
+  await page.goto(`/modul/${GENERICKY}?krok=posledny`)
   await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Ponuka')
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/ponuka$/)
@@ -292,14 +317,16 @@ test('skrátená cesta na mobile: nová zákazka → jeden konfigurátor → vý
   await zalozZakazkuVUi(page, { nazov, klient: 'Ján Mobilný', adresa: 'Mobilná 1, Košice' })
   const id = await idZakazky(nazov)
   await pockajNaHydrataciu(page)
-  await dlazdica(page, 'Podlaha').click()
+  // konfigurátor z cenníka s položkou naviazanou na výmeru (kolo k16 – Podlaha je dynamická)
+  await laminatVGenerickom(testInfo.project.name)
+  await dlazdica(page, GENERICKY_NAZOV).click()
   await expect(spodnaLista(page).stav).toHaveText(presne('Vybrané: 1 konfigurátor'))
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/vymery$/)
   await poleVymery(page, 'Podlaha – laminát').fill('30,24')
   await poleVymery(page, 'Podlaha – laminát').press('Enter')
   await spodnaLista(page).dalej.click()
-  await expect(page).toHaveURL(/\/modul\/podlaha/)
+  await expect(page).toHaveURL(new RegExp(`/modul/${GENERICKY}`))
   // stav lišty v jednom riadku
   await expect(spodnaLista(page).stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
   const vyska = await spodnaLista(page).stav.evaluate((el) => el.getBoundingClientRect().height)
@@ -307,7 +334,7 @@ test('skrátená cesta na mobile: nová zákazka → jeden konfigurátor → vý
   const prva = page.locator('[data-karta]').first()
   await prva.getByRole('button', { name: /^Pridať / }).click()
   await spoluSedi(page, id)
-  // Podlaha má jednu sekciu a je jediným konfigurátorom – Ďalej vedie rovno na ponuku
+  // Režijné náklady majú jednu sekciu a sú jediným konfigurátorom – Ďalej vedie rovno na ponuku
   await expect(spodnaLista(page).dalej).toHaveText('Ďalej: Ponuka')
   await spodnaLista(page).dalej.click()
   await expect(page).toHaveURL(/\/ponuka$/)

@@ -302,6 +302,9 @@ export function podielPrirazky(f: FormularPrirazky): Cislo | null {
 export function zmenenaPrirazka(f: FormularPrirazky, p: Pick<PolozkaCennika, 'vlastnaPrirazka'>): boolean {
   if (f.vlastna !== (p.vlastnaPrirazka != null)) return true
   if (!f.vlastna || p.vlastnaPrirazka == null) return false
+  // pole ukazuje prirážku na 2 miesta (laminát „29,87“ z 0,2987137302) – nedotknutý text nie je zmena, inak by
+  // „Uložiť prirážku“ bez úpravy posunulo predajnú cenu (21,7080 → 21,7078)
+  if (f.percento.trim() === prirazkaVPoli(p.vlastnaPrirazka)) return false
   const x = podielPrirazky(f)
   return x === null || !d(x).eq(d(p.vlastnaPrirazka))
 }

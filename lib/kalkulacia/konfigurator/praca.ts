@@ -59,16 +59,22 @@ export function zdrojeDefinicie(def: DefiniciaKonfiguratora): string[] {
 }
 
 /**
- * Kódy konfigurátorov, na ktorých stav sa odvolávajú odporúčania definície (`Odporucanie.zKonfiguratora`, §4.5) –
- * v poradí, bez duplicít. Iba na čítanie (pohľad): riadky definície od nich nezávisia.
+ * Kódy konfigurátorov, ktorých stav definícia číta (iba na čítanie – riadky od nich nezávisia): odporúčania z iného
+ * konfigurátora (`Odporucanie.zKonfiguratora`, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.5), potom prepojenia dlaždíc
+ * (`Dlazdica.prepojenie`, docs/KONFIGURATOR-PODLAHA.md §4.2) – v poradí, bez duplicít. Stav týchto modulov je
+ * `ZakladPohladu.ine` / `KontextAkcie.ine`.
  */
-export function modulyOdporucani(def: DefiniciaKonfiguratora): string[] {
+export function modulyNaCitanie(def: DefiniciaKonfiguratora): string[] {
   const out: string[] = []
   for (const k of def.kroky) {
     for (const o of k.odporucania) if (o.zKonfiguratora && !out.includes(o.zKonfiguratora.modul)) out.push(o.zKonfiguratora.modul)
   }
+  for (const dl of dlazdiceDefinicie(def)) if (dl.prepojenie && !out.includes(dl.prepojenie.modul)) out.push(dl.prepojenie.modul)
   return out
 }
+
+/** Staré meno `modulyNaCitanie` (03 – odporúčania z iného konfigurátora); pri definícii bez prepojenia to isté. */
+export const modulyOdporucani = modulyNaCitanie
 
 /**
  * Stav zdrojov zo zákazky pre generovanie závislej definície: `zapnuty`, voľby a ich pripnutá revízia. Zdroj, ktorý
@@ -303,7 +309,8 @@ export function velicinyPodlaKodu(miestnosti: readonly Miestnost[], vypocet: Vyp
 function vyhovujeVyberu(vyber: Extract<ZakladSpotreby, { druh: 'miestnosti' }>['vyber'], znacky: readonly string[]): boolean {
   if (vyber === null) return true
   const ma = znacky.some((z) => vyber.znacky.includes(z))
-  return vyber.druh === 'soZnackou' ? ma : !ma
+  // `okrem` (docs/KONFIGURATOR-PODLAHA.md §2.3) – miestnosť nemá žiadnu z týchto značiek
+  return vyber.druh === 'soZnackou' ? ma && !znacky.some((z) => vyber.okrem?.includes(z)) : !ma
 }
 
 /** Základ výskytu práce: hodnota, jednotka a poznámka, prečo je 0. */

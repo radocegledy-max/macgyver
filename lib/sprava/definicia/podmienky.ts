@@ -62,13 +62,19 @@ export function zCnf(c: Cnf): PodmienkaVyskytu | null {
  * Dlaždica alebo celý krok („čokoľvek v kroku“); dlaždica s `ak` = pridaná a aspoň jeden jej výskyt má takú voľbu
  * („Zásuvky – Čo sa robí je Nový vývod“, docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 5).
  */
-export type PrvokStavu = { druh: 'dlazdica'; id: Id; ak?: PodmienkaVyskytu } | { druh: 'krok'; id: Id }
+export type PrvokStavu = { druh: 'dlazdica'; id: Id; ak?: PodmienkaVyskytu; sMiestnostou?: true } | { druh: 'krok'; id: Id }
 /** `vsetky` = „keď sú vybrané všetky z“ (inak „ktorákoľvek z“) – iba editor, ktorý to dovolí (odporúčanie z iného konfigurátora). */
 export type JednoduchyStav = { je: PrvokStavu[]; nieJe: PrvokStavu[]; vsetky?: boolean }
 
+// `sMiestnostou` (05 – „Podlaha s miestnosťou“) sa pri úprave nesmie stratiť
 const prvok = (p: PodmienkaStavu): PrvokStavu | null =>
-  'dlazdica' in p ? { druh: 'dlazdica', id: p.dlazdica, ...(p.ak !== undefined ? { ak: p.ak } : {}) } : 'krok' in p ? { druh: 'krok', id: p.krok } : null
-const zPrvku = (p: PrvokStavu): PodmienkaStavu => (p.druh === 'dlazdica' ? { dlazdica: p.id, ...(p.ak !== undefined ? { ak: p.ak } : {}) } : { krok: p.id })
+  'dlazdica' in p
+    ? { druh: 'dlazdica', id: p.dlazdica, ...(p.ak !== undefined ? { ak: p.ak } : {}), ...(p.sMiestnostou ? { sMiestnostou: true as const } : {}) }
+    : 'krok' in p
+      ? { druh: 'krok', id: p.krok }
+      : null
+const zPrvku = (p: PrvokStavu): PodmienkaStavu =>
+  p.druh === 'dlazdica' ? { dlazdica: p.id, ...(p.ak !== undefined ? { ak: p.ak } : {}), ...(p.sMiestnostou ? { sMiestnostou: true as const } : {}) } : { krok: p.id }
 
 /**
  * Podmienka stavu v jednoduchom tvare, inak null (zložitú editor ukáže vetou). S `vsetky` aj „všetky z“ – dva a viac

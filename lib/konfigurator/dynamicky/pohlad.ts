@@ -29,11 +29,14 @@ import {
   nakupZoSnimky,
   najdiDlazdicu,
   navrhMnozstva,
+  navrhPrepojenia,
   novyVyskyt,
   obsadeneMiestnosti,
   odhadVolieb,
+  parameterKariet,
   parametreSpotreby,
   pasmoPravidla,
+  platiPodmienkaVyskytu,
   platiStav,
   prazdneMiestnosti,
   poliaCeny,
@@ -42,9 +45,15 @@ import {
   praceZdrojov,
   pridajZoStartu,
   startZOdporucania,
+  suctyMiestnosti,
   TEXT_MIESTA_VECI,
   veciKroku,
+  velicinyMiestnosti,
+  volbaKarty,
   volbyParametra,
+  vyberMiestnosti,
+  vyskytySPrepojenia,
+  zdrojCeny,
   zdrojeDefinicie,
   zvolenaVolba,
   zvycajnyPocet,
@@ -56,6 +65,7 @@ import {
 import type {
   CastRiadku,
   CenaVyskytu,
+  CisloPravidla,
   DefiniciaKonfiguratora,
   Dlazdica,
   Id,
@@ -581,7 +591,7 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
     const start = aj.length > 0 ? startZOdporucania(o) : o.vyskyt ? startOdporucania({ dlazdica: o.dlazdica, vyskyt: o.vyskyt }) : null
     let hypoteza: KonfigModulu
     if (start) {
-      const p = pridajZoStartu(z.definicia, start, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, k.noveId, z.zdroje)
+      const p = pridajZoStartu(z.definicia, start, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, k.noveId, z.zdroje, z.ine)
       // nič by sa nepridalo (návrh bez miestnosti s oknom) – odporúčanie sa neponúkne
       if (p.pridane.length === 0) continue
       hypoteza = p.konfig
@@ -624,7 +634,8 @@ export type RychlyStartPohladu = { id: Id; nazov: string; ikona: string; popis: 
 export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   return z.definicia.rychleStarty.flatMap((s) => {
-    const p = pridajZoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje)
+    // stav iných konfigurátorov (`ine`): štart „ako pokládka v Stavbe – práca“ (`VyskytStartu.podlaPrepojenia`, 05)
+    const p = pridajZoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje, z.ine)
     const o = odhadVolieb({ definicia: z.definicia, konfig: p.konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     if (s.vsetkyZPrace && z.zdroje && o.pocetRiadkov === 0) return []
     const bezMiesta = p.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ nazov: x.dlazdica.nazov, miesto: TEXT_MIESTA_VECI[x.miesto] }] : []))
@@ -733,7 +744,8 @@ export const SKUPINA_VLASTNYCH = 'vlastne'
  */
 export function zoznamRozpoctu(definicia: DefiniciaKonfiguratora, gen: VysledokGenerovania, polozky: readonly Polozka[], vm: VysledokModulu, kontext?: KontextRozpoctu): ZoznamRozpoctu {
   const podlaKluca = new Map(polozky.flatMap((p) => (p.konfigKluc === null ? [] : [[p.konfigKluc, p] as const])))
-  const poSekciach = definicia.zlucitRiadky === true && kontext !== undefined
+  // po sekciách: zlúčené riadky (04) aj definícia s `rozpocetPoSekciach` bez zlučovania (05 – jedna sekcia „Materiál“)
+  const poSekciach = (definicia.zlucitRiadky === true || definicia.rozpocetPoSekciach === true) && kontext !== undefined
   const vlastne = new Set(kontext?.konfig.vlastneDlazdice.map((v) => v.id) ?? [])
   const nazvySekcii = new Map((kontext?.sekcie ?? []).map((x) => [x.id, x.nazov]))
   const popisy = poSekciach && kontext ? popisyStlpcov(definicia, kontext.konfig) : new Map<string, string>()
@@ -743,10 +755,16 @@ export function zoznamRozpoctu(definicia: DefiniciaKonfiguratora, gen: VysledokG
     const p = podlaKluca.get(r.konfigKluc)
     if (!p) continue
     const vp = vm.polozky[p.id]
-    const riadok = riadokRozpoctu(p, vp, r.vzorka, r.sucast !== null)
+    // riadok hlavnej súčasti (`Sucast.hlavna` – podložka, lišty) nesie dlaždicu: ✕ odoberie celý výskyt
+    const riadok = riadokRozpoctu(p, vp, r.vzorka, r.sucast !== null && !jeHlavnaSucast(definicia, r.dlazdica, r.sucast))
     if (poSekciach && r.zlozenie) {
       riadok.zlozenie = r.zlozenie
       const odkial = rozpisOdkial(definicia, gen, r.zlozenie, popisy)
+      if (odkial) riadok.odkial = odkial
+    } else {
+      // odkiaľ dopočítaného riadku z polí výsledku 05 (rezerva výskytu, deliteľ plochy, dĺžka s rezervou, návrh) – riadky
+      // 01 – 04 také polia nemajú, ostávajú bez „odkiaľ“
+      const odkial = odkialRiadku(definicia, gen, r)
       if (odkial) riadok.odkial = odkial
     }
     const skupina = !poSekciach ? r.krok : vlastne.has(r.dlazdica) ? SKUPINA_VLASTNYCH : p.sekciaId
@@ -1153,7 +1171,7 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
     }
     const cip = def.cip === undefined ? null : dl.sucasti.filter((x) => x.cip === def.cip).map((x) => x.id)
     const naKus = naKusRiadku(dl, s)
-    const delitel = vetaDelitela(s)
+    const delitel = vetaDelitela(s, def.mnozstvo)
     riadky.push({
       ...(cip ? { cip } : {}),
       ...(parameterCeny !== null ? { parameterCeny } : {}),
@@ -1284,6 +1302,8 @@ export function suhrnMiestnostiBezPloch(miestnosti: readonly Pick<Miestnost, 'ok
 export function textPrazdnehoRozpoctu(definicia: DefiniciaKonfiguratora, material: boolean): string {
   if (material) return 'Pridajte materiál k práci a hneď uvidíte cenu.'
   if (definicia.kroky.some((k) => k.zobrazenie === 'mriezka')) return 'Zadajte kusy v miestnostiach alebo kliknite na vec a hneď uvidíte cenu.'
+  // karty volieb (05): „Vyberte z kariet a ťuknite na miestnosti – hneď uvidíte cenu.“
+  if (dlazdiceModulu(definicia, { vlastneDlazdice: [] }).some((x) => x.dlazdica.kartyVolieb !== undefined)) return 'Vyberte z kariet a ťuknite na miestnosti – hneď uvidíte cenu.'
   return maVeci(definicia) ? 'Kliknite na vec a hneď uvidíte cenu.' : 'Kliknite na prácu a hneď uvidíte cenu.'
 }
 
@@ -1671,12 +1691,36 @@ export type VetaDelitela = {
   povodne: string
   /** prístupný názov poľa („Koľko zásuviek na jeden kus – Ističe zásuvkových okruhov“ dá komponent) */
   nazovPola: string
+  /** deliteľ smie byť desatinný (plocha – „jedno vystačí na [12,5] m²“); inak celé kusy */
+  desatinne?: true
 }
 
-export function vetaDelitela(s: Pick<SucastVyskytu, 'zDlazdic' | 'mnozstvo' | 'mj'>): VetaDelitela | null {
+/**
+ * S pravidlom, ktoré má vlastný text deliteľa (`kusyDlazdic.textDelitela` – 05 podložka): „**4 bal** – jedno vystačí na
+ * [15] m² · podlaha 48,55 m²“ (súčet po dlaždiciach so značkou, ktoré sa rátajú), pôvodne „15“, desatinný deliteľ; pri
+ * nule „Zatiaľ nie je z čoho rátať – dopočíta sa samo.“ (rozpis výskytov, ktoré sa nerátajú, je pod vetou –
+ * `rozpisZDlazdic`). Bez textu deliteľa veta 04.
+ */
+export function vetaDelitela(s: Pick<SucastVyskytu, 'zDlazdic' | 'mnozstvo' | 'mj'>, pravidlo?: Sucast['mnozstvo']): VetaDelitela | null {
   const zd = s.zDlazdic
   const del = zd?.delitel
   if (!zd || !del) return null
+  const text = pravidlo?.druh === 'kusyDlazdic' ? pravidlo.textDelitela : undefined
+  if (text !== undefined) {
+    const nula = d(zd.pocet).isZero()
+    return {
+      pocet: nula ? null : textMnozstvaRiadku(s.mnozstvo, s.mj),
+      pred: text,
+      delitel: del.hodnota,
+      po: zd.tvary[2],
+      mate: zd.dlazdice.filter((x) => d(x.pocet).gt(0)).map((x) => `${malym(x.nazov)} ${fcislo(x.pocet, 0, 2)}${NB}${zd.tvary[2]}`).join(' · '),
+      nula: nula ? 'Zatiaľ nie je z čoho rátať – dopočíta sa samo.' : null,
+      upravene: del.upravene,
+      povodne: `pôvodne ${fcislo(del.povodne, 0, 3)}`,
+      nazovPola: `${velkym(text)} (${zd.tvary[2]})`,
+      desatinne: true,
+    }
+  }
   const n = Number(del.hodnota)
   const nula = d(zd.pocet).isZero()
   return {
@@ -1888,6 +1932,8 @@ export type UkazanieZmeny = {
   otvorit: string | null | undefined
   /** vec v mriežke: mriežku posunúť do pohľadu */
   mriezka: boolean
+  /** dlaždica s kartami volieb (05): blok tohto výskytu posunúť do pohľadu (otvorí sa tým istým `otvor` ako klik) */
+  blok?: string
 }
 
 /**
@@ -1899,5 +1945,484 @@ export function ukazanieZmeny(definicia: DefiniciaKonfiguratora, konfig: Pick<Ko
   const krok = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, konfig, ukaz.dlazdica))
   if (jeVecVMriezke(definicia, ukaz.dlazdica)) return { krok, otvorit: ukaz.rozbalit === false ? undefined : ukaz.vyskyt, mriezka: true }
   const dl = dlazdicaKonfigu(definicia, konfig, ukaz.dlazdica)?.dlazdica
+  // karty volieb (05 – „pridaj laminát do obývačky“): blok výskytu sa otvorí ako po kliku na kartu a posunie do pohľadu
+  if (dl?.kartyVolieb) return { krok, otvorit: ukaz.rozbalit === false ? undefined : ukaz.vyskyt, mriezka: false, blok: ukaz.vyskyt }
   return { krok, otvorit: dl && jeZlozita(dl) ? ukaz.vyskyt : undefined, mriezka: false }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Karty volieb, blok výskytu, prepojenie a doplnky (docs/KONFIGURATOR-PODLAHA.md §5) – podľa tvaru definície
+// (`kartyVolieb`, `navrhyMiestnosti`, `prepojenie`, `poznamky`, rezerva výskytu, `Sucast.hlavna`, `odvodene`)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Rozmer z cenníka „1292x193x10“ → „1292 × 193 × 10 mm“ (iba čísla oddelené „x“; iný text ostane). */
+export function textRozmeruPolozky(rozmer: string): string {
+  const casti = rozmer.split(/\s*[x×]\s*/i)
+  return casti.length >= 2 && casti.every((c) => /^\d+(?:[.,]\d+)?$/.test(c)) ? `${casti.map((c) => c.replace('.', ',')).join(`${NB}×${NB}`)}${NB}mm` : rozmer
+}
+
+/** Druhý riadok karty a riadku položky: „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“ (iba vyplnené časti). */
+export function udajePolozky(p: PolozkaDefinicie | undefined): string {
+  const u = p?.udaje
+  if (!u) return ''
+  return [u.vyrobca, u.popis, u.rozmer ? textRozmeruPolozky(u.rozmer) : undefined].filter((x): x is string => !!x && x.trim() !== '').join(' · ')
+}
+
+/** Názov voľby karty výskytu (aj vlastnej voľby zákazky); dlaždica bez kariet = názov dlaždice. */
+export function nazovVolbyKarty(konfig: Pick<KonfigModulu, 'vlastneVolby'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre'>): string {
+  const p = parameterKariet(dl)
+  const id = volbaKarty(konfig, dl, vyskyt)
+  return (p && id !== null ? volbyParametra(konfig, dl.id, p).find((v) => v.id === id)?.nazov : undefined) ?? dl.nazov
+}
+
+/** Krátky názov voľby karty („vinyl“; vlastná „korok“) – čip miestnosti inej podlahy, tlačidlo pásu návrhu. */
+function kratkoVolbyKarty(konfig: Pick<KonfigModulu, 'vlastneVolby'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre'>): string {
+  const p = parameterKariet(dl)
+  const id = volbaKarty(konfig, dl, vyskyt)
+  const v = p && id !== null ? volbyParametra(konfig, dl.id, p).find((x) => x.id === id) : undefined
+  return v ? (v.kratko ?? malym(v.nazov)) : malym(dl.nazov)
+}
+
+/** Položka cenníka voľby karty (katalóg voľby); vlastná voľba null. */
+function katalogVolby(v: { katalog?: Uuid | null }): Uuid | null {
+  return v.katalog ?? null
+}
+
+/** Veličina miestnosti, z ktorej dlaždica ráta (plocha podlahy pri 05): hodnota a jednotka čipu. */
+function velicinaDlazdice(dl: Pick<Dlazdica, 'mnozstvo'>): 'podlaha' | 'strop' | 'steny' | 'obvod' | 'obvodBezDveri' {
+  const v = dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.cleny[0]?.velicina : undefined
+  return v === 'strop' || v === 'steny' || v === 'obvod' || v === 'obvodBezDveri' ? v : 'podlaha'
+}
+
+const jednotkaVeliciny = (v: string) => (v === 'obvod' || v === 'obvodBezDveri' ? 'm' : 'm²')
+
+/** Karta voľby (`KartyVolieb`): voľba parametra kariet, cena za MJ so štítkom, obrázok položky a výskyt, ak je pridaná. */
+export type KartaPohladu = {
+  volba: Id
+  nazov: string
+  /** „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“; vlastná voľba „vlastná podlaha · zadaná v tejto zákazke“ */
+  popis: string
+  /** „21,71 € / m²“; bez ceny „— / m²“ */
+  cena: string
+  /** bublinka presnej ceny („Presne 21,708 € / m²“) – iba keď má viac ako 2 desatinné miesta */
+  presne: string | null
+  stitok: StitokCeny
+  /** id obrázka položky cenníka (`/api/cennik/obrazok/<id>`); null = pokojná plôška s ikonou */
+  obrazok: string | null
+  vlastna: boolean
+  /** výskyt s touto voľbou (karta je pridaná) */
+  vyskyt: string | null
+  /** pridaná: „48,55 m² · 1 053,92 €“, „pridaná · zatiaľ bez miestností“, „48,55 m² · neráta sa“; inak null */
+  suma: string | null
+}
+
+/**
+ * Karty dlaždice s `kartyVolieb` (§5 `KartyVolieb`): každá voľba parametra kariet (definícia, potom vlastné voľby zákazky)
+ * – názov, druhý riadok z údajov položky cenníka, cena za MJ ako v poli ceny (prepis podľa položky, predaj z cenníka),
+ * štítok pôvodu (vlastná voľba „vlastná“), obrázok položky a pri pridanej voľbe jej m² a suma (engine – `sumy`).
+ * Čitateľ (`cenyDefinicie` null) má ceny zo snímky volieb.
+ */
+export function kartyVolieb(z: ZakladPohladu, dl: Dlazdica, gen: Pick<VysledokGenerovania, 'vyskyty'>, sumy: Readonly<Record<string, Suma>>, polozky: Readonly<Record<Uuid, PolozkaDefinicie>> = {}): KartaPohladu[] {
+  const p = parameterKariet(dl)
+  if (!p) return []
+  const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
+  const stav = z.konfig.dlazdice[dl.id]
+  const vyskyty = stav?.zapnuta ? stav.vyskyty : []
+  const mj = mjL(dl.mj)
+  return volbyParametra(z.konfig, dl.id, p).map((v) => {
+    const vlastna = !p.volby.some((x) => x.id === v.id)
+    const katalog = katalogVolby(v as { katalog?: Uuid | null })
+    const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}.${p.id}.${v.id}`, katalog, vlastna)] ?? null
+    const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
+    const zdroj = zdrojCeny(katalog, prepis, vlastna, { ceny })
+    const vyskyt = vyskyty.find((x) => volbaKarty(z.konfig, dl, x) === v.id) ?? null
+    const r = vyskyt ? gen.vyskyty[vyskyt.id] : undefined
+    let suma: string | null = null
+    if (vyskyt && r) {
+      if (r.miestnosti.length === 0 && !r.vlastne) suma = 'pridaná · zatiaľ bez miestností'
+      else suma = `${textMnozstva(r.mnozstvo, r.mj)} · ${r.hlavnyVypnuty ? 'neráta sa' : eur((sumy[vyskyt.id] ?? { zaokruhlene: '0' }).zaokruhlene)}`
+    }
+    const polozka = katalog === null ? undefined : polozky[katalog]
+    return {
+      volba: v.id,
+      nazov: v.nazov,
+      popis: vlastna ? `vlastná ${malym(p.nazov)} · zadaná v tejto zákazke` : udajePolozky(polozka),
+      cena: `${c === null ? '—' : eur(c)} / ${mj}`,
+      presne: c !== null && d(c).decimalPlaces() > 2 ? `Presne ${fcislo(c, 2, 4)}${NB}€ / ${mj}` : null,
+      stitok: vlastna ? { text: 'vlastná', ton: 'neutral' } : stitokCeny(zdroj),
+      obrazok: polozka?.obrazok ?? null,
+      vlastna,
+      vyskyt: vyskyt?.id ?? null,
+      suma,
+    }
+  })
+}
+
+/** Blok výskytu karty (`EditorKarty`): hlavička otvoreného a zbalený riadok. */
+export type BlokPohladu = {
+  volba: Id | null
+  nazov: string
+  /** miestnosti výskytu („Obývačka, Spálňa, Detská izba“); bez miestností prázdne */
+  kde: string
+  /** „48,55 m²“; bez miestností null */
+  mnozstvo: string | null
+  /** zbalený riadok: „1 053,92 €“, „neráta sa“, bez miestností '' */
+  suma: string
+  /** hlavička otvoreného: „48,55 m² · spolu 1 053,92 €“, „48,55 m² · neráta sa“, „zatiaľ bez miestností“ */
+  meta: string
+  obrazok: string | null
+  vlastna: boolean
+  /** výskyt má miestnosť alebo vlastné množstvo (rezerva a „Z čoho sa to skladá“ sa ukážu) */
+  maMiestnost: boolean
+}
+
+export function blokKarty(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu, suma: Suma | undefined, polozky: Readonly<Record<Uuid, PolozkaDefinicie>> = {}): BlokPohladu {
+  const p = parameterKariet(dl)
+  const volba = volbaKarty(z.konfig, dl, vyskyt)
+  const v = p && volba !== null ? volbyParametra(z.konfig, dl.id, p).find((x) => x.id === volba) : undefined
+  const vlastna = !!p && !!v && !p.volby.some((x) => x.id === v.id)
+  const katalog = v ? katalogVolby(v as { katalog?: Uuid | null }) : null
+  const ma = vysledok.miestnosti.length > 0 || vysledok.vlastne
+  const q = textMnozstva(vysledok.mnozstvo, vysledok.mj)
+  const s = eur((suma ?? { zaokruhlene: '0' }).zaokruhlene)
+  const kde = vysledok.vlastne
+    ? z.definicia.texty.vlastneMnozstvo
+    : vysledok.miestnosti.length === 0
+      ? ''
+      : kdeVyskytu({ nazvy: vysledok.miestnosti.map((m) => m.nazov), pocetVsetkych: z.miestnosti.length, vlastne: false }, z.definicia.texty)
+  return {
+    volba,
+    nazov: v?.nazov ?? dl.nazov,
+    kde,
+    mnozstvo: ma ? q : null,
+    suma: !ma ? '' : vysledok.hlavnyVypnuty ? 'neráta sa' : s,
+    meta: !ma ? 'zatiaľ bez miestností' : `${q} · ${vysledok.hlavnyVypnuty ? 'neráta sa' : `spolu ${s}`}`,
+    obrazok: katalog === null ? null : (polozky[katalog]?.obrazok ?? null),
+    vlastna,
+    maMiestnost: ma,
+  }
+}
+
+/** Čip „Kam pôjde“: miestnosť s plochou; v inej podlahe (skupina miestností) tlmená s jej menom – ťuk ju presunie. */
+export type CipKamPojde = {
+  kod: string
+  nazov: string
+  /** „21,84 m²“, „bez rozmeru“, v inej podlahe „· vinyl“ */
+  doplnok: string
+  vybrana: boolean
+  /** výskyt inej podlahy, v ktorej miestnosť teraz je (presun) a jej názov („Vinyl SPC, klik“) */
+  inde: { dlazdica: Id; vyskyt: string; nazov: string } | null
+  /** prístupný názov („Kuchyňa, 9,52 m², teraz vinyl – presunúť sem“) */
+  nazovPristupny: string
+}
+
+/** Kde je miestnosť v skupine miestností (iný výskyt bez vlastného množstva) – dlaždica, výskyt, názov a krátky názov. */
+function vlastnikMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig'>, skupina: Id, kod: string, okrem: string): { dlazdica: Id; vyskyt: string; nazov: string; kratko: string } | null {
+  for (const { dlazdica } of dlazdiceModulu(z.definicia, { vlastneDlazdice: [] })) {
+    const stav = z.konfig.dlazdice[dlazdica.id]
+    if (dlazdica.skupinaMiestnosti !== skupina || !stav?.zapnuta) continue
+    const v = stav.vyskyty.find((x) => x.id !== okrem && x.vlastne === null && x.miestnosti.includes(kod))
+    if (v) return { dlazdica: dlazdica.id, vyskyt: v.id, nazov: nazovVolbyKarty(z.konfig, dlazdica, v), kratko: kratkoVolbyKarty(z.konfig, dlazdica, v) }
+  }
+  return null
+}
+
+/**
+ * Čipy „Kam pôjde“ (§5 `KamPojde`): všetky miestnosti zákazky v poradí s plochou (veličina dlaždice, engine
+ * `velicinyMiestnosti`); vybraná = v tomto výskyte; miestnosť inej podlahy tej istej skupiny je tlmená s krátkym menom
+ * jej voľby („Kuchyňa · vinyl“) – klik ju presunie (`prepniMiestnost`).
+ */
+export function cipyKamPojde(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti' | 'vypocet'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'id' | 'miestnosti' | 'vlastne'>): CipKamPojde[] {
+  const velicina = velicinaDlazdice(dl)
+  const jednotka = jednotkaVeliciny(velicina)
+  return [...z.miestnosti]
+    .sort((a, b) => a.poradie - b.poradie)
+    .map((m) => {
+      const vybrana = vyskyt.vlastne === null && vyskyt.miestnosti.includes(m.kod)
+      const v = velicinyMiestnosti(m, z.vypocet)
+      const plocha = v.chybaRozmer ? 'bez rozmeru' : `${fcislo(v[velicina], 2, 2)}${NB}${jednotka}`
+      const vlastnik = vybrana || dl.skupinaMiestnosti === null ? null : vlastnikMiestnosti(z, dl.skupinaMiestnosti, m.kod, vyskyt.id)
+      return {
+        kod: m.kod,
+        nazov: m.nazov,
+        doplnok: vlastnik ? `·${NB}${vlastnik.kratko}` : plocha,
+        vybrana,
+        inde: vlastnik ? { dlazdica: vlastnik.dlazdica, vyskyt: vlastnik.vyskyt, nazov: vlastnik.nazov } : null,
+        nazovPristupny: vlastnik ? `${m.nazov}, ${plocha}, teraz ${vlastnik.kratko} – presunúť sem` : `${m.nazov}, ${plocha}`,
+      }
+    })
+}
+
+/** Návrh „Naraz:“ v bloku výskytu: text s počtom miestností, kódy a či ich výskyt už má všetky. */
+export type NavrhKarty = { id: Id; text: string; pocet: number; kody: string[]; zapnuty: boolean }
+
+/**
+ * „Naraz:“ (§5): návrhy dlaždice (`navrhyMiestnosti`) nad miestnosťami zákazky – výber miestností (`vyberMiestnosti`)
+ * alebo miestnosti prepojenia (`vyskytySPrepojenia` nad `ine`); návrh bez miestnosti sa nekreslí. `zapnuty` = výskyt má
+ * všetky (`aria-pressed`).
+ */
+export function navrhyKarty(z: Pick<ZakladPohladu, 'miestnosti' | 'ine'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'miestnosti' | 'vlastne'>): NavrhKarty[] {
+  return (dl.navrhyMiestnosti ?? []).flatMap((n) => {
+    const kody =
+      n.vyber.druh === 'podlaPrepojenia'
+        ? (() => {
+            const vsetky = new Set(vyskytySPrepojenia(dl, z.ine, z.miestnosti).flatMap((g) => g.kody))
+            return [...z.miestnosti].sort((a, b) => a.poradie - b.poradie).flatMap((m) => (vsetky.has(m.kod) ? [m.kod] : []))
+          })()
+        : vyberMiestnosti(n.vyber, z.miestnosti)
+    if (kody.length === 0) return []
+    return [{ id: n.id, text: `${n.text} · ${kody.length}`, pocet: kody.length, kody, zapnuty: vyskyt.vlastne === null && kody.every((k) => vyskyt.miestnosti.includes(k)) }]
+  })
+}
+
+/** Pás návrhu z iného konfigurátora: dlaždica, veta a text tlačidla. */
+export type PasPrepojeniaPohlad = { dlazdica: Id; veta: string; tlacidlo: string }
+
+/**
+ * Pás návrhu (§5 `PasPrepojenia`) nad kartami kroku: dlaždica kroku s `prepojenie`, ktorej návrh (`navrhPrepojenia` –
+ * miestnosti iného konfigurátora, ktoré ešte nemajú výskyt skupiny) nie je prázdny. Veta „V Stavbe – práca sa kladie
+ * plávajúca podlaha v miestnostiach Obývačka, Spálňa, Detská izba a Chodba (53,24 m²).“ („aj v miestnosti …“, keď
+ * niektoré už podlahu majú; plocha z engine `suctyMiestnosti`), tlačidlo z definície („{volby}“ = krátke mená volieb
+ * s veľkým písmenom – „Laminát“, „Laminát a vinyl“). Nič na návrh = null (pás zmizne).
+ */
+export function pasPrepojenia(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti' | 'vypocet' | 'ine'>, krok: Krok): PasPrepojeniaPohlad | null {
+  for (const dl of krok.dlazdice) {
+    const p = dl.prepojenie
+    if (!p) continue
+    const navrh = navrhPrepojenia(z.definicia, z.konfig, dl, z.ine, z.miestnosti)
+    if (navrh.length === 0) continue
+    const vsetky = vyskytySPrepojenia(dl, z.ine, z.miestnosti).reduce((s, g) => s + g.kody.length, 0)
+    const kody = new Set(navrh.flatMap((g) => g.kody))
+    const miestnosti = [...z.miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => kody.has(m.kod))
+    const velicina = velicinaDlazdice(dl)
+    const s = suctyMiestnosti(miestnosti, z.vypocet)
+    const hodnota = velicina === 'obvod' || velicina === 'obvodBezDveri' ? s.obvod : velicina === 'steny' ? s.steny : s.podlaha
+    const aj = vsetky > kody.size ? 'aj ' : ''
+    const kde = `${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${zoznam(miestnosti.map((m) => m.nazov))}`
+    const par = parameterKariet(dl) ?? (dl.parametre.find((x) => x.id === p.parameter && 'volby' in x) as ParameterSVolbamiPohladu | undefined) ?? null
+    const volby = navrh.map((g) => {
+      const v = par ? volbyParametra(z.konfig, dl.id, par).find((x) => x.id === g.volba) : undefined
+      return v ? (v.kratko ?? malym(v.nazov)) : g.volba
+    })
+    return {
+      dlazdica: dl.id,
+      veta: `${p.veta} ${aj}${kde} (${fcislo(hodnota, 2, 2)}${NB}${jednotkaVeliciny(velicina)}).`,
+      tlacidlo: p.tlacidlo.replace('{volby}', velkym(zoznam([...new Set(volby)]))),
+    }
+  }
+  return null
+}
+
+type ParameterSVolbamiPohladu = Extract<Dlazdica['parametre'][number], { volby: unknown }>
+
+/** Veta rezervy výskytu: „46,24 m² + 5 % = **48,55 m²**“ (súčet miestností pred rezervou, percento, výsledok). */
+export function vetaRezervy(v: Pick<VysledokVyskytu, 'rezerva' | 'mnozstvo' | 'mj'>): CastTextu[] | null {
+  if (!v.rezerva) return null
+  const j = mjL(v.mj)
+  return [t(`${fcislo(v.rezerva.zaklad, 2, 2)}${NB}${j} + ${fcislo(v.rezerva.percento, 0, 2)}${NB}% = `), t(`${fcislo(v.mnozstvo, 2, 2)}${NB}${j}`, true)]
+}
+
+/** Dlaždice, ktoré sa rátajú z tejto (súčasť `kusyDlazdic` nad jej značkou, odvodené množstvo z nej) – v poradí definície. */
+function zavisleDlazdice(definicia: DefiniciaKonfiguratora, dl: Dlazdica): Dlazdica[] {
+  const znacky = dl.znacky ?? []
+  return dlazdiceModulu(definicia, { vlastneDlazdice: [] })
+    .map((x) => x.dlazdica)
+    .filter((x) => x.id !== dl.id && ((x.mnozstvo.druh === 'odvodene' && x.mnozstvo.zDlazdice === dl.id) || x.sucasti.some((s) => s.mnozstvo.druh === 'kusyDlazdic' && znacky.includes(s.mnozstvo.znacka))))
+}
+
+/** Hlavný riadok výskytu v bloku karty („Z čoho sa to skladá“): prepínač, položka, veta rezervy, pole ceny, suma. */
+export type HlavnyRiadokPohlad = {
+  /** „Podlaha“ (`nazovHlavnej`) */
+  nazov: string
+  /** položka cenníka („Podlaha laminátová HOME Classic, klik sys.“), vlastná voľba jej názov */
+  polozka: string
+  zapnuty: boolean
+  veta: CastTextu[] | null
+  cena: CenaPohladu
+  /** zapnutý „1 053,92 €“; vypnutý „+ 1 053,92 €“ (koľko by pridal); bez ceny '' */
+  suma: string
+  /** vypnutý: „Neráta sa – napríklad keď to kupuje klient sám. Podložka pod podlahu, … sa rátajú ďalej.“ */
+  nerata: string | null
+}
+
+export function hlavnyRiadok(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu, suma: Suma | undefined, polozky: Readonly<Record<Uuid, PolozkaDefinicie>> = {}): HlavnyRiadokPohlad {
+  const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
+  const katalog = vysledok.cena.katalog
+  const cena = cenaPohladu(z, vysledok.cena, vysledok.mj)
+  const vypnuty = vysledok.hlavnyVypnuty === true
+  let s = ''
+  if (!vypnuty) s = eur((suma ?? { zaokruhlene: '0' }).zaokruhlene)
+  else {
+    const r = riadokCeny(katalog, vysledok.cena.prepis, ceny, z.prirazka, { mnozstvo: vysledok.mnozstvo, predajZCennika: zCennika(z) })
+    s = r.predaj === null ? '' : `+${NB}${eur(r.predaj)}`
+  }
+  const zavisle = zavisleDlazdice(z.definicia, dl).map((x) => malym(x.nazov))
+  return {
+    nazov: dl.nazovHlavnej,
+    polozka: (katalog === null ? undefined : (ceny[katalog]?.nazov ?? polozky[katalog]?.nazov)) ?? nazovVolbyKarty(z.konfig, dl, vyskyt),
+    zapnuty: !vypnuty,
+    veta: vetaRezervy(vysledok),
+    // názov voľby je v hlavičke bloku – pri poli ceny sa neopakuje; vlastná voľba (karta „+ Iná …“) má štítok „vlastná“
+    cena: { ...cena, popis: '', ...(cena.zdroj === 'vlastna' ? { stitok: { text: 'vlastná', ton: 'neutral' as const } } : {}) },
+    suma: s,
+    nerata: vypnuty ? `Neráta sa – napríklad keď to kupuje klient sám.${zavisle.length > 0 ? ` ${velkym(zoznam(zavisle))} sa rátajú ďalej.` : ''}` : null,
+  }
+}
+
+/** Tiché vety bloku výskytu (`Dlazdica.poznamky`): podmienka nad voľbami výskytu a voliteľne stavom modulu („kým …“). */
+export function poznamkyVyskytu(z: Pick<ZakladPohladu, 'definicia' | 'konfig'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre'>): string[] {
+  const hodnoty = hodnotyVyskytu(z.konfig, dl, vyskyt)
+  return (dl.poznamky ?? []).filter((p) => platiPodmienkaVyskytu(p.ak, hodnoty) && (p.kym === undefined || platiStav(z.definicia, z.konfig, p.kym))).map((p) => p.text)
+}
+
+/**
+ * Rozpis pravidla `kusyDlazdic` s podmienkou (`zDlazdic.vyskyty`): „Laminát HOME Classic 48,55 m² · Vinyl SPC, klik má
+ * podložku v sebe“ – výskyt, ktorý sa ráta, s množstvom; ktorý nie, s `textMimo`. Bez rozpisu výskytov null.
+ */
+export function rozpisZDlazdic(z: Pick<ZakladPohladu, 'definicia' | 'konfig'>, s: Pick<SucastVyskytu, 'zDlazdic'>, pravidlo: Sucast['mnozstvo']): string | null {
+  const vyskyty = s.zDlazdic?.vyskyty
+  if (!vyskyty || vyskyty.length === 0) return null
+  const tvar = s.zDlazdic?.tvary[2] ?? ''
+  const mimo = pravidlo.druh === 'kusyDlazdic' ? pravidlo.textMimo : undefined
+  const casti = vyskyty.flatMap((x) => {
+    const dl = najdiDlazdicu(z.definicia, x.dlazdica)
+    const v = z.konfig.dlazdice[x.dlazdica]?.vyskyty.find((y) => y.id === x.vyskyt)
+    const nazov = dl && v ? nazovVolbyKarty(z.konfig, dl, v) : (dl?.nazov ?? x.dlazdica)
+    if (x.rata) return d(x.pocet).gt(0) ? [`${nazov} ${fcislo(x.pocet, 0, 2)}${NB}${tvar}`] : []
+    return mimo ? [`${nazov} ${mimo}`] : []
+  })
+  return casti.length > 0 ? casti.join(' · ') : null
+}
+
+/** Pole čísla pravidla `hlavne` vo vete: hodnota, pôvodná, upravené, jednotka a prístupný názov. */
+export type PoleVety = CisloPravidla & { pole: 'rezerva' | 'delitel'; pred: string; jednotka: string; nazovPola: string; povodneText: string }
+
+/** Veta dopočítaného počtu z hlavného množstva (§5): „**20 ks** – obvod miestností bez dverí 43,60 m + [5] % · lišta má [2,4] m“. */
+export type VetaHlavneho = { pocet: string; zaklad: string; rezerva: PoleVety | null; delitel: PoleVety | null }
+
+const TEXT_ZAKLADU: Readonly<Record<string, string>> = { obvod: 'obvod miestností', obvodBezDveri: 'obvod miestností bez dverí', pocetMiestnosti: 'počet miestností' }
+
+/**
+ * Veta pravidla `hlavne` s rezervou alebo deliteľom (`SucastVyskytu.zHlavneho`): počet, základ (veličina odvodeného
+ * množstva dlaždice – „obvod miestností bez dverí 43,60 m“), pole rezervy („+ [5] %“) a pole deliteľa („lišta má [2,4] m“
+ * – text z pravidla); každé pole má vlastné „upravené · pôvodne …“. Bez `zHlavneho` null.
+ */
+export function vetaHlavneho(dl: Pick<Dlazdica, 'mnozstvo' | 'mj'>, s: Pick<SucastVyskytu, 'zHlavneho' | 'mnozstvo' | 'mj'>, pravidlo: Sucast['mnozstvo']): VetaHlavneho | null {
+  const zh = s.zHlavneho
+  if (!zh) return null
+  const velicina = dl.mnozstvo.druh === 'odvodene' ? dl.mnozstvo.velicina : null
+  const jz = velicina === 'obvod' || velicina === 'obvodBezDveri' ? 'm' : mjL(dl.mj)
+  const textD = pravidlo.druh === 'hlavne' ? (pravidlo.textDelitela ?? 'jeden kus na') : 'jeden kus na'
+  return {
+    pocet: textMnozstvaRiadku(s.mnozstvo, s.mj),
+    zaklad: `${velicina ? TEXT_ZAKLADU[velicina] : 'množstvo'} ${fcislo(zh.zaklad, 2, 2)}${NB}${jz}`,
+    rezerva: zh.rezerva
+      ? { ...zh.rezerva, pole: 'rezerva', pred: '+', jednotka: '%', nazovPola: 'Rezerva v percentách', povodneText: `pôvodne ${fcislo(zh.rezerva.povodne, 0, 3)}${NB}%` }
+      : null,
+    delitel: zh.delitel
+      ? { ...zh.delitel, pole: 'delitel', pred: textD, jednotka: jz, nazovPola: `${velkym(textD)} (${jz})`, povodneText: `pôvodne ${fcislo(zh.delitel.povodne, 0, 3)}${NB}${jz}` }
+      : null,
+  }
+}
+
+/** Čip „Kde“ pri dlaždici s vynechanými miestnosťami (lišty): miestnosť s hodnotou („Obývačka 17,20 m“), zapnutá / vypnutá. */
+export type CipVynechania = { kod: string; nazov: string; hodnota: string; zapnuta: boolean }
+
+/**
+ * Čipy „Kde“ (§5 `CipyVynechania`): miestnosti odvodeného množstva v poradí zákazky – zapnuté (`VysledokVyskytu.miestnosti`
+ * s hodnotou veličiny) a vynechané (`vynechane`); ťuk vypne / zapne (`prepniVynechanu`).
+ */
+export function cipyVynechania(z: Pick<ZakladPohladu, 'miestnosti'>, dl: Pick<Dlazdica, 'mnozstvo' | 'mj'>, v: Pick<VysledokVyskytu, 'miestnosti' | 'vynechane'>): CipVynechania[] {
+  const velicina = dl.mnozstvo.druh === 'odvodene' ? dl.mnozstvo.velicina : null
+  const j = velicina === 'obvod' || velicina === 'obvodBezDveri' ? 'm' : mjL(dl.mj)
+  const poradie = new Map(z.miestnosti.map((m) => [m.kod, m.poradie]))
+  const vsetky = [...v.miestnosti.map((m) => ({ m, zapnuta: true })), ...(v.vynechane ?? []).map((m) => ({ m, zapnuta: false }))]
+  return vsetky
+    .sort((a, b) => (poradie.get(a.m.kod) ?? 0) - (poradie.get(b.m.kod) ?? 0))
+    .map(({ m, zapnuta }) => ({ kod: m.kod, nazov: m.nazov, hodnota: m.chybaRozmer ? 'bez rozmeru' : `${fcislo(m.hodnota, 2, 2)}${NB}${j}`, zapnuta }))
+}
+
+/** Dlaždica s počtom miestností ako návrhom (`odvodene.pocetMiestnosti` – prechodové lišty): počítadlo nad vlastným množstvom. */
+export function jePocetSNavrhom(dl: Pick<Dlazdica, 'mnozstvo'>): boolean {
+  return dl.mnozstvo.druh === 'odvodene' && dl.mnozstvo.velicina === 'pocetMiestnosti'
+}
+
+/** Veta pri počítadle s návrhom: „Návrh: 2 – o jednu menej než …“ / veta pri jednej miestnosti / „upravené · návrh 4“. */
+export type VetaNavrhu = { upravene: boolean; text: string }
+
+export function vetaNavrhu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, v: VysledokVyskytu): VetaNavrhu | null {
+  if (dl.mnozstvo.druh !== 'odvodene' || v.navrh === undefined) return null
+  const navrh = fcislo(v.navrh, 0, 0)
+  if (v.vlastne) return { upravene: true, text: `návrh ${navrh}` }
+  if (v.miestnosti.length === 0) return { upravene: false, text: rozpisVyskytu(definicia, dl, v).prazdne ?? '' }
+  if (v.miestnosti.length === 1 && dl.mnozstvo.popisJedna) return { upravene: false, text: dl.mnozstvo.popisJedna }
+  return { upravene: false, text: `Návrh: ${navrh}${dl.mnozstvo.popis ? ` – ${dl.mnozstvo.popis}` : ''}` }
+}
+
+/** Hlavná súčasť dlaždice (`Sucast.hlavna`) – nesie dlaždicu bez hlavného riadku (podložka, lišty). */
+export function hlavnaSucast(dl: Pick<Dlazdica, 'sucasti'>): Sucast | null {
+  return dl.sucasti.find((s) => s.hlavna === true) ?? null
+}
+
+function jeHlavnaSucast(definicia: DefiniciaKonfiguratora, dlazdica: Id, sucast: Id): boolean {
+  return najdiDlazdicu(definicia, dlazdica)?.sucasti.find((s) => s.id === sucast)?.hlavna === true
+}
+
+/** Dlaždica kreslí telo hneď (bez riadku výskytu): bez opakovania a s hlavnou súčasťou (podložka, lišty). */
+export function teloHned(dl: Pick<Dlazdica, 'opakovanie' | 'sucasti'>): boolean {
+  return dl.opakovanie === null && hlavnaSucast(dl) !== null
+}
+
+/**
+ * Hlavička dlaždice s hlavnou súčasťou alebo s počtom s návrhom (§5): zapnutá „4 bal · 197,78 €“ (množstvo hlavnej súčasti
+ * alebo výskytu a suma), pri nule „zatiaľ 0 bal“; vypnutá s hlavnou súčasťou cena jej položky „49,45 € / bal“. Inak null
+ * (hlavička ako doteraz).
+ */
+export function hlavickaDoplnku(z: ZakladPohladu, dl: Dlazdica, vysledok: VysledokVyskytu | undefined, suma: Suma | undefined): CenaHlavicky | null {
+  const s = hlavnaSucast(dl)
+  if (!s && !jePocetSNavrhom(dl)) return null
+  if (vysledok) {
+    const sv = s ? vysledok.sucasti.find((x) => x.id === s.id) : undefined
+    const q = sv ? sv.mnozstvo : vysledok.mnozstvo
+    const mj = sv ? sv.mj : vysledok.mj
+    if (d(q).isZero()) return { text: `zatiaľ ${textMnozstvaRiadku('0', mj)}`, bezCeny: false }
+    return { text: `${textMnozstvaRiadku(q, mj)} · ${eur((suma ?? { zaokruhlene: '0' }).zaokruhlene)}`, bezCeny: false }
+  }
+  if (!s) return null
+  const katalog = s.cena.druh === 'katalog' ? s.cena.katalog : null
+  const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
+  const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, `${dl.id}/${s.id}`, katalog)]
+  const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
+  if (c === null) return { text: 'bez ceny', bezCeny: true }
+  return { text: `${eur(c)} / ${mjL(s.mj ?? dl.mj)}`, bezCeny: false }
+}
+
+/**
+ * „Odkiaľ“ riadku rozpočtu (§5) z polí výsledku 05: hlavný riadok s rezervou „46,24 m² + 5 %“, počet s návrhom „návrh“ /
+ * „zadané“, súčasť s deliteľom plochy „1 bal na 15 m²“, súčasť z hlavného množstva „obvod 43,60 m + 5 %, lišta má 2,4 m“.
+ * Riadky 01 – 04 také polia nemajú – null.
+ */
+export function odkialRiadku(definicia: DefiniciaKonfiguratora, gen: Pick<VysledokGenerovania, 'vyskyty'>, r: Pick<GenerovanyRiadok, 'vyskyt' | 'dlazdica' | 'sucast'>): string | null {
+  const v = gen.vyskyty[r.vyskyt]
+  if (!v) return null
+  if (r.sucast === null) {
+    if (v.rezerva) return `${fcislo(v.rezerva.zaklad, 2, 2)}${NB}${mjL(v.mj)} + ${fcislo(v.rezerva.percento, 0, 2)}${NB}%`
+    if (v.navrh !== undefined) return v.vlastne ? 'zadané' : 'návrh'
+    return null
+  }
+  const s = v.sucasti.find((x) => x.id === r.sucast)
+  const dl = najdiDlazdicu(definicia, r.dlazdica)
+  const pravidlo = dl?.sucasti.find((x) => x.id === r.sucast)?.mnozstvo
+  if (!s || !dl || !pravidlo) return null
+  if (s.zHlavneho) {
+    const velicina = dl.mnozstvo.druh === 'odvodene' ? dl.mnozstvo.velicina : null
+    const jz = velicina === 'obvod' || velicina === 'obvodBezDveri' ? 'm' : mjL(dl.mj)
+    const zaklad = `${velicina === 'obvod' || velicina === 'obvodBezDveri' ? 'obvod ' : ''}${fcislo(s.zHlavneho.zaklad, 2, 2)}${NB}${jz}`
+    const rez = s.zHlavneho.rezerva ? ` + ${fcislo(s.zHlavneho.rezerva.hodnota, 0, 3)}${NB}%` : ''
+    const textD = pravidlo.druh === 'hlavne' ? (pravidlo.textDelitela ?? 'jeden kus na') : 'jeden kus na'
+    const del = s.zHlavneho.delitel ? `, ${textD} ${fcislo(s.zHlavneho.delitel.hodnota, 0, 3)}${NB}${jz}` : ''
+    return `${zaklad}${rez}${del}`
+  }
+  if (s.zDlazdic?.delitel && pravidlo.druh === 'kusyDlazdic' && pravidlo.textDelitela !== undefined) return `1${NB}${mjL(s.mj)} na ${fcislo(s.zDlazdic.delitel.hodnota, 0, 3)}${NB}${s.zDlazdic.tvary[2]}`
+  return null
 }

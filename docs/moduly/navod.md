@@ -324,6 +324,44 @@ káble, prístroje, ističe, sekanie a sadra sa dopočítajú; rovnaké položky
   Správy**; dialóg povie, čo sa uloží („5 m na kus sa uloží do Správy – nové zákazky to budú rátať takto.“). Táto
   zákazka sa nemení.
 
+### 4a5. Podlaha: karty podláh, miestnosti, podložka a lišty
+
+Vyberiete **kartu podlahy** (laminát, vinyl, drevená …) a ťuknete na miestnosti, kam pôjde. Plocha je z miestností
+zákazky, rezerva na prerez sa pripočíta, podložka v baleniach a soklové a prechodové lišty sa dopočítajú samy.
+
+- **Začnite jedným klikom:** **Laminát do izieb** (4 položky · 1 474 € pri 7 miestnostiach), **Laminát v celom byte okrem
+  kúpeľne a WC**, **Podlaha ako pokládka v Stavbe – práca** (miestnosti, kde sa v Stavbe – práca kladie plávajúca podlaha;
+  bez nej je karta stíšená s vetou „V Stavbe – práca sa podlaha nekladie.“). Štarty sa ukazujú, kým v Podlahe nie je
+  nič pridané.
+- **Pás návrhu:** keď sa v Stavbe – práca kladie plávajúca podlaha, nad kartami je veta „V Stavbe – práca sa kladie
+  plávajúca podlaha v miestnostiach … (53,24 m²).“ a tlačidlo **Laminát do tých istých miestností** (jedno Vrátiť);
+  keď majú podlahu všetky tie miestnosti, pás zmizne.
+- **Karty podláh:** názov, výrobca · dekor · rozmer, cena za m² so štítkom (z cenníka / príklad / vlastná / upravené /
+  bez ceny), obrázok položky, ak ho firma nahrala v cenníku. Ťuk pridá podlahu a otvorí jej **blok**; ťuk na pridanú
+  kartu blok iba otvorí. Otvorený je jeden blok, ostatné sú zbalené do riadku („Vinyl SPC, klik · Kuchyňa, Chodba ·
+  17,35 m² · 499,68 €“), krížik podlahu odoberie (s **Vrátiť**).
+- **Blok podlahy:** **Kam pôjde** – čipy miestností s plochou (miestnosť s inou podlahou je tlmená, „Kuchyňa · vinyl“;
+  ťuk ju presunie a oznam to povie); **Naraz:** – „Izby · 3“, „Celý byt okrem kúpeľne a WC · 5“, „Ako pokládka
+  v Stavbe – práca · 4“; **Rezerva na prerez** – 5 % rovné kladenie, 10 % šikmo alebo vlastná (pole %); **Z čoho sa to
+  skladá** – riadok podlahy „46,24 m² + 5 % = 48,55 m² × cena“ s prepínačom (vypnutý = „Neráta sa – napríklad keď to
+  kupuje klient sám“, podložka a lišty sa rátajú ďalej). Miestnosť bez rozmerov má na čipe „bez rozmeru“ a ráta sa
+  0 m² – rozmery doplníte v **Upraviť miestnosti** v páse hore.
+- **+ Iná podlaha:** podlaha, ktorá v cenníku nie je – názov a cena za m² (štítok „vlastná“; bez ceny ju lišta ponúkne
+  v „N bez ceny – doplňte“).
+- **Krok Podložka a lišty:** odporúčanie **Pridať všetky tri** (podložka, soklové a prechodové lišty naraz). Podložka
+  „4 bal – jedno vystačí na [15] m² · podlaha 48,55 m²“ (vinyl s podložkou v sebe sa neráta); soklové lišty „28 ks –
+  obvod miestností bez dverí 64,00 m + [5] % · lišta má [2,4] m“ s čipmi **Kde** (ťuk vypne miestnosť, kde lišty
+  netreba); prechodové lišty s návrhom „o jednu menej než miestností s novou podlahou“ (− / +, „podľa návrhu“). Zmenené
+  číslo má „upravené · pôvodne … · pôvodné“. 15 m² v balení je predpoklad z Excelu – administrátor ho zmení v Správe.
+- **Rozpočet naživo** je jedna sekcia cenníka (Materiál), pod položkou tlmene „odkiaľ“ („46,24 m² + 5 %“, „1 bal na
+  15 m²“, „obvod 43,60 m + 5 %, lišta má 2,4 m“). Krížik pri podložke alebo lištách odoberie celú dlaždicu (**Vrátiť**).
+- V ponuke, PDF a Exceli majú riadky podlahy miestnosti a údaje výrobku (výrobca, dekor, rozmer, kód). Zákazka, ktorá
+  mala v Podlahe ručné položky (napr. vzorová), ich má v rozpočte v zbalenej skupine **Pôvodné položky (N)** – suma sa
+  nemení. Krok **Výmery** už nepýta „Podlaha – laminát“ (podlaha sa ráta z miestností).
+- Administrátor vidí pri upravenej cene, m² v balení, rezerve a dĺžke lišty a pri vlastnej podlahe tichý **Uložiť do
+  Správy** („Podložka – jedno vystačí na 12 m²: uloží sa do Správy, nové zákazky to budú rátať takto.“; vlastná podlaha
+  pribudne ako nová karta s položkou cenníka). Táto zákazka sa nemení.
+
 ### 4b. Ostatné konfigurátory: položky cenníka
 
 Nadpis je názov konfigurátora a pod ním sú **záložky sekcií** (napr.

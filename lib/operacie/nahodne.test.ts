@@ -64,6 +64,10 @@ function nahodnyKonfig(g: Gen): KonfigModulu {
     sucasti: g.dalsie() < 0.5 ? { spar: { zapnuta: false }, sokel: { mnozstvo: '4.50' } } : {},
     // kusy po miestnostiach (veci 03) – nekanonické počty a kód zaniknutej miestnosti
     ...(g.dalsie() < 0.3 ? { rozmiestnenie: { miestnosti: { m9: '02', m1: '1' }, inde: '0' } } : {}),
+    // 05 (docs/KONFIGURATOR-PODLAHA.md §3.6 bod 8): vypnutý hlavný riadok, vynechané miestnosti v nekanonickom poradí,
+    // vlastné percento rezervy, rezerva a desatinný deliteľ súčasti
+    ...(g.dalsie() < 0.3 ? { hlavnyVypnuty: true as const, vynechane: ['m7', 'm2', 'm7'] } : {}),
+    ...(g.dalsie() < 0.3 ? { parametre: { vyrobok: 'laminat', rezerva: '8.50' }, sucasti: { lista: { rezerva: '10.0', delitel: '2.50' } } } : {}),
   })
   return {
     definiciaId: '11111111-1111-4111-8111-111111111111',

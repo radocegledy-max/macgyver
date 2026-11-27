@@ -347,6 +347,13 @@ function vetaVeci(definicia: DefiniciaKonfiguratora): string {
 const VETA_MRIEZKY =
   'V kroku s „mriezka“ je kusy cieľový počet v každej zadanej miestnosti (nie navyše, 0 = žiadne), miestnosti treba zadať, iné voľby = ďalší stĺpec; ["zvycajne"] = podľa zvyčajných počtov (vec so „zvycajne“) do miestností, kde ešte nie je.'
 
+/**
+ * Karty volieb (05 Podlaha, kolo k16) – jedna veta do bloku konfigurátora, ktorý má dlaždicu s kartami (01 – 04 ju
+ * nemajú – ich blok sa nemení ani o bajt; schéma nástroja tiež nie): tá istá voľba = ten istý výskyt, miestnosti povinné.
+ */
+const VETA_KARIET =
+  'Dlaždica s „jedenVyskytNaVolbu“: každá voľba toho parametra má najviac jeden výskyt – tá istá voľba pridá miestnosti k nemu (nie nový výskyt); miestnosti treba zadať; miestnosť iného výskytu sa nepresúva.'
+
 /** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */
 function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> | null {
   const prazdny: KonfigModulu = { definiciaId: '', dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
@@ -361,7 +368,15 @@ function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> 
     case 'text':
       return { id: p.id, nazov: p.nazov, typ: 'text', ...kedy }
     default:
-      return { id: p.id, nazov: p.nazov, volby: p.volby.map((o) => [o.id, o.nazov]), predvolena: p.predvolena ?? p.volby[0]?.id ?? null, ...kedy }
+      return {
+        id: p.id,
+        nazov: p.nazov,
+        volby: p.volby.map((o) => [o.id, o.nazov]),
+        predvolena: p.predvolena ?? p.volby[0]?.id ?? null,
+        // rezerva s vlastným percentom (05, kolo k16) – aj číslo; 02 a ostatné bez zmeny
+        ...(p.typ === 'rezerva' && p.vlastna !== undefined ? { vlastna: 'číslo v %' } : {}),
+        ...kedy,
+      }
   }
 }
 
@@ -385,6 +400,8 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
       ...(z.druh === 'kusy' ? { predvoleneKusy: z.predvolene } : {}),
       ...(dl.opakovanie ? { viacVyskytov: true } : {}),
       ...(dl.skupinaMiestnosti ? { miestnostNajviacVJednej: dl.skupinaMiestnosti } : {}),
+      // karty volieb (05, kolo k16): jedna voľba parametra kariet = jeden výskyt (veta `karty` pri module)
+      ...(dl.kartyVolieb ? { jedenVyskytNaVolbu: dl.kartyVolieb.parameter } : {}),
       ...(detail ? { ibaPri: detail } : {}),
       ...(dl.parametre.length > 0 ? { parametre: dl.parametre.flatMap((p) => parameterKontextu(dl, p) ?? []) } : {}),
       ...(dl.sucasti.length > 0 ? { sucasti: dl.sucasti.map((s) => [s.id, s.nazov, s.zapnuta ? 'zapnutá' : 'vypnutá']) } : {}),
@@ -396,6 +413,8 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
     ...(maVeci(k.definicia) ? { veci: vetaVeci(k.definicia) } : {}),
     // krok s mriežkou miestností (kolo k15): veta a príznak pri kroku – 01 / 03 bez zmeny
     ...(k.definicia.kroky.some((x) => x.zobrazenie === 'mriezka') ? { mriezka: VETA_MRIEZKY } : {}),
+    // dlaždica s kartami volieb (kolo k16): veta pri module – 01 – 04 bez zmeny
+    ...(k.definicia.kroky.some((x) => [...x.dlazdice, ...(x.detaily?.dlazdice ?? [])].some((dl) => !dl.skryta && dl.kartyVolieb)) ? { karty: VETA_KARIET } : {}),
     kroky: k.definicia.kroky.map((krok) => {
       const m = krok.zobrazenie === 'mriezka'
       return {

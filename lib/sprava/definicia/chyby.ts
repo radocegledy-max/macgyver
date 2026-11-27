@@ -11,7 +11,7 @@ import { vsetkyDlazdice } from './upravy'
 import { definicieZdrojov, type ZdrojDefinicieSpravy } from './zdroje'
 
 /** Časť panela dlaždice, ku ktorej chyba patrí (editor na ňu prepne). */
-export type CastDlazdice = 'zaklad' | 'nazov' | 'parametre' | 'sucasti' | 'odpocty'
+export type CastDlazdice = 'zaklad' | 'nazov' | 'parametre' | 'sucasti' | 'odpocty' | 'navrhy'
 
 export type ChybaEditora = {
   /** „Podlahy › Dlažba › parametre“ – miesto názvami; prázdne = celá definícia */
@@ -42,6 +42,11 @@ const CASTI: Record<string, { cast: CastDlazdice; text: string }> = {
   // elektroinštalácia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.5) – zvyčajné počty sa upravujú v kroku s mriežkou
   zvycajne: { cast: 'zaklad', text: 'zvyčajné počty' },
   tvary: { cast: 'zaklad', text: 'ako sa to volá' },
+  // podlaha (docs/KONFIGURATOR-PODLAHA.md §2.5) – karty v Základe, návrhy, prepojenie a vety v záložke Návrhy
+  kartyVolieb: { cast: 'zaklad', text: 'ako sa ukážu výskyty' },
+  navrhyMiestnosti: { cast: 'navrhy', text: 'návrhy „Naraz:“' },
+  prepojenie: { cast: 'navrhy', text: 'návrh z iného konfigurátora' },
+  poznamky: { cast: 'navrhy', text: 'vety v bloku' },
 }
 
 /** Vety overenia pri veciach, ktoré editor povie konkrétnejšie (kde to Admin opraví). */
@@ -55,6 +60,17 @@ const VETY_VECI: readonly [RegExp, string][] = [
   [/^Typ miestnosti „([^“]+)“ je v definícii dvakrát\.$/, 'Typ miestnosti „$1“ je v zvyčajných počtoch dvakrát – jeden riadok odoberte.'],
   [/^Značku riadku „([^“]+)“ nemá žiadna súčasť – nie je čo rátať\.$/, 'Značku riadku „$1“ nemá žiadna súčasť – pridajte ju pri súčasti v „Značky riadku“ (napríklad krabici), inak nie je čo rátať.'],
   [/^Značky riadku patria iba do materiálu k práci\.$/, 'Značku riadku tu nič neráta – ráta ju pravidlo „Rátať riadky, ktoré vzniknú“ alebo súhrn riadkov pod krokom. Pridajte ho, alebo značku odoberte.'],
+  // podlaha (docs/KONFIGURATOR-PODLAHA.md §2.5) – kde to Admin opraví
+  [/^Karty volieb potrebujú cenový parameter dlaždice „([^“]+)“ – „([^“]+)“ ním nie je\.$/, 'Karty výrobkov sa robia z parametra s cenou – „$2“ ním nie je. Vyberte iný v Základe › Ako sa ukážu výskyty.'],
+  [/^Dlaždica „([^“]+)“ s kartami volieb musí mať „\+ Pridať ďalšie …“\.$/, 'Karty výrobkov potrebujú „Dá sa pridať viackrát“ (Základ › Viac výskytov) – každá karta je ďalšia podlaha.'],
+  [/^Dlaždica „([^“]+)“ s kartami volieb nemá návrh množstva\.$/, 'Karty výrobkov nemajú návrh množstva – vypnite ho v Základe.'],
+  [/^Rezerva patrí iba do materiálu k práci alebo k dlaždici z miestností\.$/, 'Rezerva na prerez patrí iba k dlaždici s množstvom z miestností (alebo k materiálu k práci) – zmeňte zdroj množstva, alebo rezervu odoberte.'],
+  [/^Dlaždica smie mať najviac jednu rezervu\.$/, 'Dlaždica smie mať iba jednu rezervu – druhú odoberte.'],
+  [/^Hlavná súčasť patrí iba k dlaždici bez hlavného riadku \(„([^“]+)“\)\.$/, '„Riadok nesie dlaždicu“ patrí iba k dlaždici bez hlavného riadku – zapnite „Bez hlavného riadku“ v Základe, alebo zaškrtnutie zrušte.'],
+  [/^Dlaždica „([^“]+)“ smie mať najviac jednu hlavnú súčasť\.$/, '„Riadok nesie dlaždicu“ smie mať iba jeden riadok – pri ostatných ho zrušte.'],
+  [/^Dlaždica „([^“]+)“ so značkou „([^“]+)“ sa neráta na kusy – počet kusov z nej nevznikne\.$/, 'Dlaždica „$1“ sa ráta z plochy miestností – doplňte „Jedno vystačí na“ (napríklad 15 m² v balení), inak z nej počet nevznikne.'],
+  [/^„O koľko menej“ patrí iba k počtu miestností\.$/, '„O koľko menej“ patrí iba k počtu miestností – pri obvode ho vymažte.'],
+  [/^Prepojenie musí odkazovať na iný konfigurátor\.$/, 'Návrh z iného konfigurátora musí brať iný konfigurátor než tento.'],
 ]
 
 /**

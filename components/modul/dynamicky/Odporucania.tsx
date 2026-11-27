@@ -23,7 +23,7 @@ export function Odporucania({ krok }: { krok: Krok }) {
 
   const pridaj = (o: OdporucaniePohladu, nazov: string, ciel: Krok | undefined) => {
     if (o.start) {
-      const p = pridajZoStartu(definicia, o.start, konfig, akcia.miestnosti, akcia.vypocet, akcia.noveId, akcia.zdroje)
+      const p = pridajZoStartu(definicia, o.start, konfig, akcia.miestnosti, akcia.vypocet, akcia.noveId, akcia.zdroje, akcia.ine)
       // odporúčanie po pridaní zmizne – Vrátiť vráti focus na hlavičku dlaždice
       if (zmen(p.konfig, { oznam: o.oznam ?? `Pridané: ${nazov}`, fokus: selDlazdice(o.dlazdica) })) {
         requestAnimationFrame(() => document.querySelector<HTMLElement>(selDlazdice(o.dlazdica))?.focus({ preventScroll: true }))

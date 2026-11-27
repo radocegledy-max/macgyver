@@ -38,6 +38,7 @@ export {
   podmienkaPraceSchema,
   kladneMnozstvo,
   delitelSchema,
+  percentoSchema,
   RE_ID_DEFINICIE,
   RE_KOD_MIESTNOSTI,
   RE_KLUC_POLOZKY,

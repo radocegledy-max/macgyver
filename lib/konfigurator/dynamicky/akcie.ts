@@ -10,6 +10,12 @@
  * ostať bez kusu (prázdny stĺpec) – „−“ pri poslednom kuse ho nezruší, nový stĺpec je bez kusu; počet na mieste presne
  * (`nastavKusyVMiestnosti`), zvyčajné počty (`vyplnZvycajne`), číslo pravidla v zákazke (`nastavCisloSucasti`) a ✕
  * zlúčeného riadku (`odoberRiadok` so `zlozenie`). Mimo mriežky (03) sa nič z toho nemení.
+ *
+ * Konfigurátor 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §4.2): karty volieb – jedna voľba najviac v jednom výskyte
+ * (`pridajKartu`, `pridajVlastnuKartu`), „Naraz:“ s presunom z inej podlahy (`pridajMiestnosti`), pás návrhu z iného
+ * konfigurátora jednou dávkou (`pridajPodlaPrepojenia`), vypnutý hlavný riadok (`prepniHlavnyRiadok`), vynechané
+ * miestnosti líšt (`prepniVynechanu`), vlastné percento rezervy (`zvolRezervu`), číslo pravidla s výberom poľa
+ * (`nastavCisloSucasti` – `krat`, `delitel`, `rezerva`) a ✕ hlavnej súčasti, ktorý odoberie výskyt (`odoberRiadok`).
  */
 import { cislo, d, D } from '@/lib/kalkulacia/desatinne'
 import { fcislo } from '@/lib/kalkulacia/format'
@@ -25,6 +31,7 @@ import {
   najdiDlazdicu,
   novyVyskyt,
   obsadeneMiestnosti,
+  parameterKariet,
   praceZdrojov,
   praceZPrace,
   predvolenaHodnota,
@@ -34,6 +41,9 @@ import {
   rozdelenieZvycajne,
   sucetKusov,
   veciKroku,
+  navrhPrepojenia,
+  volbaKarty,
+  volbyParametra,
   zlucZaniknute,
   zvysokNavrhu,
   type VstupGenerovania,
@@ -58,6 +68,7 @@ import type {
   VolbaZakazky,
   Vyskyt,
   VyskytPrace,
+  ZdrojPrac,
   ZdrojVlastnejPrace,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
@@ -74,6 +85,12 @@ export type KontextAkcie = {
    * skupiny sa nevyhodnocujú (01)
    */
   zdroje?: VstupGenerovania['zdroje']
+  /**
+   * stav konfigurátorov, ktoré definícia iba číta (`modulyNaCitanie` – `zdrojeGenerovania(r, definicie, def,
+   * modulyNaCitanie(def))`): prepojenie dlaždice na iný konfigurátor (05 – rýchly štart „ako pokládka“, pás návrhu);
+   * vynechané = prepojenie nič nenavrhne
+   */
+  ine?: Readonly<Record<string, ZdrojPrac>>
 }
 
 /** Práce skupiny materiálu (`praceZPrace`) zo zdrojov kontextu; dlaždica, ktorá nie je skupina, alebo bez zdrojov undefined. */
@@ -244,6 +261,32 @@ export function prepniMiestnost(definicia: DefiniciaKonfiguratora, konfig: Konfi
   return uvolniMiestnost(definicia, novy, skupina, kod, vyskyt)
 }
 
+/** Miestnosť, ktorá sa presunula do výskytu z iného výskytu skupiny miestností (oznam „Kuchyňa: z Vinyl SPC do …“). */
+export type PresunMiestnosti = { kod: string; z: Presun }
+
+/**
+ * „Naraz:“ (docs/KONFIGURATOR-PODLAHA.md §4.2): pridá chýbajúce kódy do výskytu (iba pridáva – na rozdiel od
+ * prepínacieho „Všetky“), zruší vlastné množstvo a v skupine miestností ich presunie z iných výskytov (podláh). Vráti
+ * presunuté miestnosti. Neznámy výskyt alebo nič na pridanie = tie isté voľby.
+ */
+export function pridajMiestnosti(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, id: Id, vyskyt: string, kody: readonly string[]): { konfig: KonfigModulu; presunute: PresunMiestnosti[] } {
+  const v = konfig.dlazdice[id]?.vyskyty.find((x) => x.id === vyskyt)
+  if (!v) return { konfig, presunute: [] }
+  const chybajuce = [...new Set(kody)].filter((kod) => !v.miestnosti.includes(kod))
+  if (chybajuce.length === 0 && v.vlastne === null) return { konfig, presunute: [] }
+  let novy = zmenVyskyt(konfig, id, vyskyt, (x) => ({ ...x, vlastne: null, miestnosti: [...x.miestnosti, ...chybajuce] }))
+  const skupina = najdiDlazdicu(definicia, id)?.skupinaMiestnosti ?? null
+  const presunute: PresunMiestnosti[] = []
+  if (skupina !== null) {
+    for (const kod of chybajuce) {
+      const u = uvolniMiestnost(definicia, novy, skupina, kod, vyskyt)
+      if (u.presun) presunute.push({ kod, z: u.presun })
+      novy = u.konfig
+    }
+  }
+  return { konfig: novy, presunute }
+}
+
 /**
  * „Všetky“: ak má výskyt všetky miestnosti (a nie vlastné množstvo), odoberie všetky; inak pridá všetky – v skupine
  * miestností ich presunie z iných podláh (vráti počet presunutých miestností).
@@ -291,7 +334,7 @@ function sSucastou(v: Vyskyt, sucast: Id, zmena: (s: StavSucasti) => StavSucasti
   const sucasti = { ...v.sucasti }
   // prázdny stav súčasti zanikne (aj „Ako sa to ráta“ bez prepisov)
   if (nova.ako !== undefined && Object.keys(nova.ako).length === 0) delete nova.ako
-  if (nova.zapnuta === undefined && nova.mnozstvo === undefined && nova.ako === undefined && nova.krat === undefined && nova.delitel === undefined) delete sucasti[sucast]
+  if (nova.zapnuta === undefined && nova.mnozstvo === undefined && nova.ako === undefined && nova.krat === undefined && nova.delitel === undefined && nova.rezerva === undefined) delete sucasti[sucast]
   else sucasti[sucast] = nova
   return { ...v, sucasti }
 }
@@ -457,6 +500,109 @@ export function pridajVlastnuVolbu(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Karty volieb, prepojenie, vypnutý hlavný riadok, vynechané miestnosti, rezerva (docs/KONFIGURATOR-PODLAHA.md §4.2)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Výsledok kliku na kartu: voľby, výskyt karty (otvorí sa) a či vznikol nový. */
+export type VysledokKarty = { konfig: KonfigModulu; vyskyt: string | null; novy: boolean }
+
+/**
+ * Klik na kartu voľby (`Dlazdica.kartyVolieb`): výskyt s tou voľbou vráti bez zmeny (otvorí sa – jedna voľba najviac
+ * v jednom výskyte); vypnutá dlaždica so zapamätaným výskytom tej voľby sa zapne s ním (ostatné zapamätané výskyty
+ * nahradí – Vrátiť ich vráti); inak pribudne nový výskyt s voľbou (bez miestností – predvolené miestnosti dlaždice,
+ * ďalší výskyt s `novyVyskyt`). Neznáma voľba, dlaždica bez kariet = bez zmeny (`vyskyt: null`).
+ */
+export function pridajKartu(k: KontextAkcie, konfig: KonfigModulu, id: Id, volba: Id): VysledokKarty {
+  const dl = najdiDlazdicu(k.definicia, id)
+  const par = dl ? parameterKariet(dl) : null
+  if (!dl || !par || !volbyParametra(konfig, id, par).some((o) => o.id === volba)) return { konfig, vyskyt: null, novy: false }
+  const stav = konfig.dlazdice[id]
+  const ten = stav?.vyskyty.find((v) => volbaKarty(konfig, dl, v) === volba)
+  if (stav && ten) return { konfig: stav.zapnuta ? konfig : sDlazdicou(konfig, id, { zapnuta: true, vyskyty: [ten] }), vyskyt: ten.id, novy: false }
+  const zapnuta = stav !== undefined && jeZapnuta(konfig, id)
+  const v = novyVyskyt(k.definicia, dl, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: !zapnuta })
+  const vysledny: Vyskyt = { ...v, parametre: { ...v.parametre, [par.id]: volba } }
+  return { konfig: sDlazdicou(konfig, id, { zapnuta: true, vyskyty: zapnuta ? [...stav.vyskyty, vysledny] : [vysledny] }), vyskyt: vysledny.id, novy: true }
+}
+
+export type VysledokVlastnejKarty = { ok: true; konfig: KonfigModulu; vyskyt: string } | { ok: false; pole: PoleVlastnejVolby; chyba: string }
+
+/**
+ * „+ Iná podlaha“ (karta vlastnej voľby): nová vlastná voľba parametra kariet (`vlastnaVolba` – názov a cena), nový
+ * výskyt s ňou a prepis ceny pod kľúčom voľby (`pridajVlastnuVolbu`) – jedna zmena volieb. Chyba poľa ako formulár
+ * vlastnej voľby; parameter kariet bez „+ vlastná …“ = chyba názvu.
+ */
+export function pridajVlastnuKartu(k: KontextAkcie, konfig: KonfigModulu, id: Id, vstup: VstupVlastnejVolby, zaklad: ZakladPrepisu): VysledokVlastnejKarty {
+  const dl = najdiDlazdicu(k.definicia, id)
+  const par = dl ? parameterKariet(dl) : null
+  if (!dl || par?.typ !== 'cena' || par.vlastna === null) return { ok: false, pole: 'nazov', chyba: 'Vlastnú voľbu tu pridať nejde.' }
+  const r = vlastnaVolba(par, vstup, k.noveId())
+  if (!r.ok) return r
+  const zapnuta = jeZapnuta(konfig, id)
+  const v = novyVyskyt(k.definicia, dl, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: !zapnuta })
+  const stav = konfig.dlazdice[id]
+  const sVyskytom = sDlazdicou(konfig, id, { zapnuta: true, vyskyty: zapnuta && stav ? [...stav.vyskyty, v] : [v] })
+  return { ok: true, konfig: pridajVlastnuVolbu(sVyskytom, id, par.id, v.id, r.volba, r.cena, zaklad), vyskyt: v.id }
+}
+
+/** Čo pás návrhu pridal: voľba karty, výskyt a miestnosti (oznam „Laminát: Obývačka, Spálňa, Detská izba a Chodba“). */
+export type PridaneZPrepojenia = { volba: Id; vyskyt: string; kody: string[] }
+
+/**
+ * Pás návrhu z iného konfigurátora (`Dlazdica.prepojenie`): za každú mapovanú voľbu výskyt karty (`pridajKartu`) a jeho
+ * miestnosti z prepojenia, ktoré ešte nemajú výskyt skupiny (`navrhPrepojenia` – nič sa nepresúva), jednou zmenou volieb.
+ * `ine` = stav iného konfigurátora (vynechané = z kontextu). Nič na pridanie = tie isté voľby a `pridane: []`.
+ */
+export function pridajPodlaPrepojenia(k: KontextAkcie, konfig: KonfigModulu, id: Id, ine?: Readonly<Record<string, ZdrojPrac>>): { konfig: KonfigModulu; pridane: PridaneZPrepojenia[] } {
+  const dl = najdiDlazdicu(k.definicia, id)
+  if (!dl) return { konfig, pridane: [] }
+  let novy = konfig
+  const pridane: PridaneZPrepojenia[] = []
+  for (const g of navrhPrepojenia(k.definicia, konfig, dl, ine ?? k.ine, k.miestnosti)) {
+    const r = pridajKartu(k, novy, id, g.volba)
+    if (r.vyskyt === null) continue
+    novy = pridajMiestnosti(k.definicia, r.konfig, id, r.vyskyt, g.kody).konfig
+    pridane.push({ volba: g.volba, vyskyt: r.vyskyt, kody: g.kody })
+  }
+  return { konfig: novy, pridane }
+}
+
+/** Prepínač hlavného riadku výskytu (`Vyskyt.hlavnyVypnuty` – „neráta sa, podlahu kupuje klient“): vypne / zapne. */
+export function prepniHlavnyRiadok(konfig: KonfigModulu, id: Id, vyskyt: string): KonfigModulu {
+  return zmenVyskyt(konfig, id, vyskyt, (v) => {
+    const x = { ...v }
+    if (x.hlavnyVypnuty === true) delete x.hlavnyVypnuty
+    else x.hlavnyVypnuty = true
+    return x
+  })
+}
+
+/** Čip „Kde“ pri lištách: miestnosť do / z `Vyskyt.vynechane` (kódy zoradené; prázdne pole zanikne). */
+export function prepniVynechanu(konfig: KonfigModulu, id: Id, vyskyt: string, kod: string): KonfigModulu {
+  return zmenVyskyt(konfig, id, vyskyt, (v) => {
+    const pred = v.vynechane ?? []
+    const vynechane = pred.includes(kod) ? pred.filter((x) => x !== kod) : [...pred, kod].sort()
+    const x: Vyskyt = { ...v, vynechane }
+    if (vynechane.length === 0) delete x.vynechane
+    return x
+  })
+}
+
+/**
+ * Vlastné percento rezervy výskytu (čip „vlastná“ s poľom %, `ParameterRezervy.vlastna`): kanonické číslo 0 – 100 na
+ * presnosť množstva namiesto voľby; null = predvolená voľba (hodnota parametra zanikne). Neplatné číslo = bez zmeny.
+ */
+export function zvolRezervu(konfig: KonfigModulu, id: Id, vyskyt: string, parameter: Id, percento: Cislo | null): KonfigModulu {
+  if (percento !== null && (!/^\d+(?:\.\d+)?$/.test(percento) || d(percento).gt(100))) return konfig
+  return zmenVyskyt(konfig, id, vyskyt, (v) => {
+    const parametre = { ...v.parametre }
+    if (percento === null) delete parametre[parameter]
+    else parametre[parameter] = naPresnost(percento, 'mnozstvo')
+    return { ...v, parametre }
+  })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Rýchly štart, odporúčanie, začať odznova, vlastná práca, rozpočet naživo
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -468,7 +614,7 @@ export function pridajVlastnuVolbu(
  */
 export function rychlyStart(k: KontextAkcie, konfig: KonfigModulu, start: Id): KonfigModulu {
   const s = k.definicia.rychleStarty.find((x) => x.id === start)
-  return s ? pridajZoStartu(k.definicia, s, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje).konfig : konfig
+  return s ? pridajZoStartu(k.definicia, s, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje, k.ine).konfig : konfig
 }
 
 /** Začať odznova: bez dlaždíc, vlastných volieb, vlastných prác a prepisov (miestnosti ostávajú, revízia tiež). */
@@ -573,13 +719,15 @@ export type OdobratieRiadku = { konfig: KonfigModulu; dlazdica: Id | null; sucas
  * odoberie výskyt (posledný vypne dlaždicu), súčasť vypne. Vráti aj dlaždicu a súčasť (text oznamu). Zlúčený riadok
  * (`k-<uuid>:<sekcia>` so `zlozenie` z generátora, docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.4, UKS 7): to isté za
  * každú časť – jedna zmena volieb, jedno Vrátiť; `casti` = odkiaľ sa riadok odobral (oznam „… – pri zásuvkách a vypínačoch“).
+ * S definíciou (05, docs/KONFIGURATOR-PODLAHA.md §4.2): riadok **hlavnej súčasti** (`Sucast.hlavna` – podložka, lišty)
+ * odoberie výskyt ako hlavný riadok; bez definície sa súčasť iba vypne (01 – 04).
  */
-export function odoberRiadok(konfig: KonfigModulu, konfigKluc: string, zlozenie?: readonly CastRiadku[]): OdobratieRiadku {
+export function odoberRiadok(konfig: KonfigModulu, konfigKluc: string, zlozenie?: readonly CastRiadku[], definicia?: DefiniciaKonfiguratora): OdobratieRiadku {
   if (zlozenie !== undefined && zlozenie.length > 0 && konfigKluc.startsWith('k-')) {
     let novy = konfig
     const casti: { dlazdica: Id; sucast: Id | null }[] = []
     for (const c of zlozenie) {
-      const r = odoberRiadok(novy, c.kluc)
+      const r = odoberRiadok(novy, c.kluc, undefined, definicia)
       if (r.dlazdica === null) continue
       novy = r.konfig
       casti.push({ dlazdica: r.dlazdica, sucast: r.sucast })
@@ -591,6 +739,9 @@ export function odoberRiadok(konfig: KonfigModulu, konfigKluc: string, zlozenie?
   if (!najdeny) return { konfig, dlazdica: null, sucast: null }
   const cast = konfigKluc.slice(i + 1)
   if (cast === 'hl') return { konfig: odoberVyskyt(konfig, najdeny.dlazdica, najdeny.vyskyt.id), dlazdica: najdeny.dlazdica, sucast: null }
+  // hlavná súčasť nesie dlaždicu – jej ✕ odoberie výskyt (05)
+  const hlavna = definicia !== undefined && najdiDlazdicu(definicia, najdeny.dlazdica)?.sucasti.find((s) => s.id === cast)?.hlavna === true
+  if (hlavna) return { konfig: odoberVyskyt(konfig, najdeny.dlazdica, najdeny.vyskyt.id), dlazdica: najdeny.dlazdica, sucast: cast }
   return { konfig: prepniSucast(konfig, najdeny.dlazdica, najdeny.vyskyt.id, cast, false), dlazdica: najdeny.dlazdica, sucast: cast }
 }
 
@@ -867,30 +1018,64 @@ export function vyplnZvycajne(k: KontextAkcie, konfig: KonfigModulu, krok: Id, k
   return { konfig: novy, pridane }
 }
 
+/** Pole čísla pravidla súčasti v zákazke: množstvo na kus, deliteľ (kusy na každé N / m² v balení / dĺžka lišty), rezerva. */
+export type PoleCislaSucasti = 'krat' | 'delitel' | 'rezerva'
+
+/**
+ * Deliteľ pravidla ráta kusy (celé 1 – 999, ako 04): `kusyDlazdic` so `zRiadkov` alebo nad dlaždicami so zdrojom kusov;
+ * deliteľ plochy („jedno vystačí na 15 m²“) a dĺžky (`hlavne.delitel` – „lišta má 2,4 m“) smie byť desatinný.
+ */
+function delitelKusov(definicia: DefiniciaKonfiguratora, s: Pick<Dlazdica['sucasti'][number], 'mnozstvo'>): boolean {
+  const m = s.mnozstvo
+  if (m.druh !== 'kusyDlazdic') return false
+  if (m.zRiadkov === true) return true
+  const kusove = new Set<Dlazdica['mnozstvo']['druh']>(['kusy', 'kusyVMiestnostiach', 'vypinac'])
+  return definicia.kroky.every((kr) => [...kr.dlazdice, ...(kr.detaily?.dlazdice ?? [])].every((dl) => !(dl.znacky ?? []).includes(m.znacka) || kusove.has(dl.mnozstvo.druh)))
+}
+
 /**
  * „4 m na kus“ / „1 na každé [5]“ v zákazke (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.3 R4): prepis čísla pravidla
  * upraviteľnej súčasti – `hlavne.krat` (kladné číslo na presnosť množstva) alebo `kusyDlazdic.delitel` (celé 1 – 999);
  * null alebo hodnota z definície = „pôvodné“ (prepis zanikne). Súčasť bez takého čísla, neupraviteľná a neplatné číslo
- * = bez zmeny.
+ * = bez zmeny. Bez `pole` si pole vyberie podľa pravidla (`krat`, inak deliteľ kusov dlaždíc – ako 04).
+ *
+ * 05 (docs/KONFIGURATOR-PODLAHA.md §4.2): `pole` vyberie číslo pravidla s viacerými číslami (lišty: `rezerva` 0 – 100 %
+ * a `delitel` – dĺžka lišty); deliteľ plochy a dĺžky je kladné číslo do 999 na presnosť množstva (deliteľ kusov ostáva
+ * celé 1 – 999).
  */
-export function nastavCisloSucasti(k: Pick<KontextAkcie, 'definicia'>, konfig: KonfigModulu, id: Id, vyskyt: string, sucast: Id, hodnota: Cislo | null): KonfigModulu {
+export function nastavCisloSucasti(
+  k: Pick<KontextAkcie, 'definicia'>,
+  konfig: KonfigModulu,
+  id: Id,
+  vyskyt: string,
+  sucast: Id,
+  hodnota: Cislo | null,
+  vybrane?: PoleCislaSucasti,
+): KonfigModulu {
   const s = najdiDlazdicu(k.definicia, id)?.sucasti.find((x) => x.id === sucast)
   if (!s?.upravitelna) return konfig
   const m = s.mnozstvo
-  const pole = m.druh === 'hlavne' && m.krat !== undefined ? 'krat' : m.druh === 'kusyDlazdic' && m.delitel !== undefined ? 'delitel' : null
-  if (pole === null) return konfig
-  const povodne = (pole === 'krat' ? (m as { krat: Cislo }).krat : (m as { delitel: Cislo }).delitel) as Cislo
+  const pole: PoleCislaSucasti | null = vybrane ?? (m.druh === 'hlavne' && m.krat !== undefined ? 'krat' : m.druh === 'kusyDlazdic' && m.delitel !== undefined ? 'delitel' : null)
+  const povodne = pole === null ? undefined : m.druh === 'hlavne' ? m[pole] : m.druh === 'kusyDlazdic' && pole === 'delitel' ? m.delitel : undefined
+  if (pole === null || povodne === undefined) return konfig
   let nove: Cislo | null = null
   if (hodnota !== null) {
     if (!/^\d+(?:\.\d+)?$/.test(hodnota)) return konfig
     if (pole === 'krat') {
       if (!kladne(hodnota)) return konfig
       nove = naPresnost(hodnota, 'mnozstvo')
-    } else {
+    } else if (pole === 'rezerva') {
+      if (d(hodnota).gt(100)) return konfig
+      nove = naPresnost(hodnota, 'mnozstvo')
+    } else if (delitelKusov(k.definicia, s)) {
       if (!vRozsahu(hodnota, 'mnozstvo')) return konfig
       const n = d(hodnota).toDecimalPlaces(0, D.ROUND_HALF_UP)
       if (n.lt(1) || n.gt(999)) return konfig
       nove = cislo(n)
+    } else {
+      const n = naPresnost(hodnota, 'mnozstvo')
+      if (!d(n).gt(0) || d(n).gt(999)) return konfig
+      nove = n
     }
     if (d(nove).eq(d(povodne))) nove = null
   }

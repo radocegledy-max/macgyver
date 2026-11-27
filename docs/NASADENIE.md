@@ -138,6 +138,32 @@ a stĺpce nevidí, zákazky zakladá s predvolenou firmou (predvolená hodnota v
 (údaje z času pred k9; zmeny firiem urobené v k9 neuvidí). Ak by bolo treba vrátiť aj dáta, obnov databázu zo zálohy
 pred nasadením (časť 5).
 
+**Kolo k16 (konfigurátor 05 Podlaha, `docs/KONFIGURATOR-PODLAHA.md`):** **bez migrácie** (posledná ostáva 0017), bez
+novej premennej v `.env` a bez novej závislosti. Naplnenie Správy (`db:napln-spravu`) pri prvom nasadení:
+- založí definíciu konfigurátora **Podlaha** (iba keď Podlaha definíciu ešte nemá) – 2 kroky, 4 dlaždice, 3 rýchle
+  štarty, odporúčanie „Pridať všetky tri“ a prepojenie na plávajúcu podlahu v Stavbe – práca;
+- pridá **2 položky cenníka** s cenou „príklad“ (Podlaha vinylová SPC, klik sys. 24 / 28,80 €; Podlaha drevená
+  trojvrstvová 41 / 49,20 €) – firma ich má overiť (Kontrola pred odoslaním na ne upozorní);
+- 4 existujúcim položkám podlahy (laminát, podložka, soklová lišta, prechodová lišta) zapíše **vlastnú prirážku** tak,
+  aby predaj ostal ako v cenníku (29,87 · 26,6 · 31 · 26,5 %);
+- existujúce ceny, položky, názvy, MJ, údaje ani prirážky firmy neprepíše, zákazky nemení; druhé naplnenie nič
+  nezmení. Chybné prepojenie (Stavba – práca bez plávajúcej podlahy) sa vynechá s hlásením v logu nasadenia.
+
+Čo uvidí používateľ po nasadení:
+- Podlaha v zákazke je karta podláh z cenníka (Laminát HOME Classic, Vinyl SPC, Drevená trojvrstvová, „+ Iná
+  podlaha“), miestnosti s plochou, rezerva na prerez a krok **Podložka a lišty** (podložka v baleniach – predpoklad
+  15 m² v balení, soklové a prechodové lišty sa dopočítajú). Návod: `docs/moduly/navod.md` §4a5.
+- Zákazka, ktorá mala v Podlahe ručné položky (vzorová: 3 položky, 898,59 €), ich má v rozpočte v skupine **Pôvodné
+  položky (N)** – suma sa nemení, kým ich rozpočtár neodoberie.
+- Krok **Výmery** už nepýta „Podlaha – laminát“ (zákazka, ktorá výmeru má, ju má ďalej). **Zostavy Podlahy**
+  (napr. „Laminátová podlaha – materiál“) ostávajú v Správe, v Skladaní Podlahy sa však nedajú použiť; administrátor ich
+  môže deaktivovať.
+- Administrátor: Správa → Konfigurátory → Podlaha → Dlaždice a voľby – karty výrobkov a „+ Podlaha z cenníka“, v Cenníku
+  pri položke podlahy odkaz „Ponúknuť v konfigurátore“; zo zákazky „Uložiť do Správy“ (m² v balení, rezerva a dĺžka
+  lišty, cena, vlastná podlaha).
+Návrat na vydanie pred k16: staršie vydanie má prísne schémy definície a nové polia definície Podlahy nepozná – návrat
+bez obnovy databázy som neoveroval; bezpečné je obnoviť databázu zo zálohy pred nasadením (časť 5).
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

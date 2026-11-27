@@ -182,7 +182,11 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
     () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}) }),
     [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje, zavisla, ine],
   )
-  const akcia = useMemo<KontextAkcie>(() => ({ definicia, miestnosti, vypocet, noveId: uuid, ...(zavisla ? { zdroje } : {}) }), [definicia, miestnosti, vypocet, zdroje, zavisla])
+  // stav iných konfigurátorov aj do akcií (05: štart „ako pokládka“, pás návrhu – `pridajPodlaPrepojenia`); iba na čítanie
+  const akcia = useMemo<KontextAkcie>(
+    () => ({ definicia, miestnosti, vypocet, noveId: uuid, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}) }),
+    [definicia, miestnosti, vypocet, zdroje, zavisla, ine],
+  )
   const prace = useMemo(() => praceZakladu(z), [z])
   const viditelne = useMemo(() => viditelneKroky(definicia, konfig, upravy, index, prace), [definicia, konfig, upravy, index, prace])
   const pisanieRef = useRef<string | null>(null)

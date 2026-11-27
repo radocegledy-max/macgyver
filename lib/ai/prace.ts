@@ -265,16 +265,22 @@ export const navrhniPrace: NastrojAi = {
       pridane: vysledok.pridane.map((p) => {
         const r = gen.vyskyty[p.vyskyt]
         const vyskyt = ulozeny.dlazdice[p.dlazdica]?.vyskyty.find((x) => x.id === p.vyskyt)
-        const bezHlavneho = najdiDlazdicu(dyn.definicia, p.dlazdica)?.bezHlavnehoRiadku === true
+        const dlazdica = najdiDlazdicu(dyn.definicia, p.dlazdica)
+        const bezHlavneho = dlazdica?.bezHlavnehoRiadku === true
+        // dlaždicu s hlavnou súčasťou (05 – podložka, lišty) nesie riadok tej súčasti: model dostane jej množstvo
+        // („4 bal“, „20 ks“), nie hlavné množstvo výskytu (m² podláh, obvod) – inak by ho vo vysvetlení opakoval
+        const hlavna = dlazdica?.sucasti.find((s) => s.hlavna === true)
+        const riadokHlavnej = hlavna ? r?.sucasti.find((s) => s.id === hlavna.id) : undefined
+        const mnozstvo = riadokHlavnej ? { hodnota: riadokHlavnej.mnozstvo, mj: riadokHlavnej.mj } : r ? { hodnota: r.mnozstvo, mj: r.mj } : null
         const bezCeny = bezHlavneho ? (r?.riadky ?? []).some(riadokBezCeny) : r?.cena.zdroj === 'chyba'
         return {
           praca: vyskyt ? popisVyskytu(dyn.definicia, ulozeny, p.dlazdica, vyskyt, a.rozpocet.miestnosti) : p.nazov,
           krok: p.krok,
-          ...(r ? { mnozstvo: `${r.mnozstvo} ${r.mj}` } : {}),
+          ...(mnozstvo ? { mnozstvo: `${mnozstvo.hodnota} ${mnozstvo.mj}` } : {}),
           ...(p.kusy ? { pribudlo: pribudloKusov(p.kusy, a.rozpocet.miestnosti), ...(p.novy === false ? { doExistujucej: true } : {}) } : {}),
           // vec v mriežke (kolo k15): cieľové počty v miestnostiach pred → po
           ...(p.ciel ? { pocty: zmenyPoctov(p.ciel, a.rozpocet.miestnosti) } : {}),
-          ...(r && d(r.mnozstvo).isZero() ? { poznamka: 'množstvo je 0 – riadok nevznikne (miestnosti bez rozmerov alebo bez miestností)' } : {}),
+          ...(mnozstvo && d(mnozstvo.hodnota).isZero() ? { poznamka: 'množstvo je 0 – riadok nevznikne (miestnosti bez rozmerov alebo bez miestností)' } : {}),
           ...(bezCeny ? { bezCeny: true } : {}),
         }
       }),

@@ -7,7 +7,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { d, STO } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
 import { TEXT_MIESTA_VECI } from '@/lib/kalkulacia/konfigurator/volby'
-import type { VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
+import type { KartaPridana, VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import type { KrokSkriptu } from './kroky'
 import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
 
@@ -129,9 +129,12 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   if (v.bezMiestnosti) dalsie.push('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
   // veci (kusy po miestnostiach): kam išli kusy a čo sa nepridalo – pravdivo podľa toho, čo skript spravil
   if (v.veciInde !== null) dalsie.push(`Veci sú pod „${v.veciInde}“, kým zákazka nemá miestnosti – potom ich v konfigurátore presuniete.`)
-  for (const miesto of [...new Set(v.bezMiesta.map((x) => x.miesto))]) {
-    const nazvy = v.bezMiesta.filter((x) => x.miesto === miesto).map((x) => x.nazov)
-    dalsie.push(`Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[miesto]}.`)
+  // kolo k16: podlaha ako pokládka bez pokládky v 01 – vlastná veta („v Stavbe – práca sa podlaha nekladie“)
+  for (const kluc of [...new Set(v.bezMiesta.map((x) => x.veta ?? x.miesto))]) {
+    const tie = v.bezMiesta.filter((x) => (x.veta ?? x.miesto) === kluc)
+    const nazvy = tie.map((x) => x.nazov)
+    const veta = tie[0]?.veta
+    dalsie.push(veta ? `Nepridané: ${zoznam(nazvy)} – ${veta.charAt(0).toLocaleLowerCase('sk')}${veta.slice(1)}` : `Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[(tie[0] as (typeof tie)[number]).miesto]}.`)
   }
   if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
   if (hlavna === '') {
@@ -291,4 +294,103 @@ export function otazkaMiesta(cast: string, zvysok: string, miestnosti: readonly 
 export function vetaBezMiesta(cast: string, miestnosti: readonly { nazov: string }[]): string {
   const prva = miestnosti[0]?.nazov
   return `Pri „${cast}“ napíšte, kam ich dať${prva ? ` – napríklad „pridaj ${cast} do miestnosti ${prva}“` : ''}.`
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Karty volieb, prepojenie a odporúčanie (kolo k16, 05 Podlaha – docs/KONFIGURATOR-PODLAHA.md §8.1)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Miestnosti „Obývačka, Spálňa“ podľa kódov v poradí kódov (neznámy kód sa vynechá). */
+function miestnostiVety(kody: readonly string[], miestnosti: readonly { kod: string; nazov: string }[]): string {
+  return nazvyMiestnosti(kody, miestnosti).join(', ')
+}
+
+/**
+ * Vety pravidla s kartami („pridaj laminát do obývačky a spálne“, „pridaj podlahu do izieb“): „Pridané: Laminát HOME
+ * Classic – Obývačka, Spálňa.“, presun z inej podlahy („Kuchyňa: z Vinyl SPC, klik do Laminát HOME Classic.“), čo karta
+ * už mala, predvolená karta („Laminát HOME Classic je predvolená voľba – inú vyberiete v konfigurátore.“), návrh „Naraz:“
+ * bez miestnosti (`bezPrepojenia` = veta návrhu z iného konfigurátora, ktorý nič nemá), predvolené voľby nových kariet.
+ * Nič = „Nič sa nezmenilo.“
+ */
+export function vetyKariet(
+  v: { karty: readonly KartaPridana[]; ponechane: readonly string[] },
+  miestnosti: readonly { kod: string; nazov: string }[],
+  bezPrepojenia: string | null,
+): VetyVysledku {
+  const casti: string[] = []
+  const pridane = v.karty.filter((x) => x.pridane.length > 0)
+  if (pridane.length > 0) casti.push(`Pridané: ${pridane.map((x) => `${x.nazov} – ${miestnostiVety(x.pridane, miestnosti)}`).join('; ')}.`)
+  for (const x of v.karty) {
+    // presun z inej podlahy – ako oznam obrazovky („Kuchyňa: z Vinyl SPC do Laminát HOME Classic“)
+    const podlaZdroja = new Map<string, string[]>()
+    for (const p of x.presunute) podlaZdroja.set(p.z, [...(podlaZdroja.get(p.z) ?? []), p.kod])
+    for (const [z, kody] of podlaZdroja) casti.push(`${zoznam(nazvyMiestnosti(kody, miestnosti))}: z ${z} do ${x.nazov}.`)
+  }
+  for (const x of v.karty) {
+    if (x.uz.length === 0 || x.pridane.length > 0) continue
+    const nazvy = nazvyMiestnosti(x.uz, miestnosti)
+    casti.push(`${zoznam(nazvy)} už ${nazvy.length === 1 ? 'má' : 'majú'} ${x.nazov}.`)
+  }
+  for (const x of v.karty) if (x.predvolena && x.vyskyt !== null) casti.push(`${x.nazov} je predvolená voľba – inú vyberiete v konfigurátore.`)
+  for (const x of v.karty) {
+    if (!x.naraz?.prazdny) continue
+    casti.push(x.naraz.prepojenie && bezPrepojenia ? bezPrepojenia : `Pri „${x.naraz.text}“ zákazka nemá žiadnu miestnosť.`)
+  }
+  if (v.ponechane.length > 0) casti.push(`Predvolené voľby ostali: ${v.ponechane.join(', ')}. Zmeníte ich v konfigurátore.`)
+  const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
+  return { hlavna, dalsie, preskocene: [] }
+}
+
+/** Veta ku karte bez miestnosti v príkaze s ďalšími časťami („pridaj laminát a podložku“): pri nej napísať miestnosti. */
+export function vetaKartyBezMiesta(cast: string, miestnosti: readonly { nazov: string }[]): string {
+  const prva = miestnosti[0]?.nazov
+  return `Pri „${cast}“ napíšte miestnosti${prva ? ` – napríklad „pridaj ${cast} do miestnosti ${prva}“` : ''}.`
+}
+
+/**
+ * Otázka čipmi, keď karta príde bez miestnosti („pridaj laminát“, kolo k16): „Kam mám pridať laminát?“ – čipy
+ * miestností zákazky (miestnosť s inou podlahou: „Kuchyňa · vinyl“), ktoré karta ešte nemá, a návrhy „Naraz:“ s počtom
+ * („Izby · 3“). Čip príkaz zopakuje s miestnosťou („pridaj laminát do miestnosti Kuchyňa“) alebo návrhom („pridaj
+ * laminát pre izby“, `prikazy` – prvý, ktorý pravidlom prejde, vyberie volajúci). Nič sa nehádá ani nemení.
+ */
+export function otazkaKarty(
+  cast: string,
+  miestnosti: readonly { kod: string; nazov: string; ina: string | null; uz: boolean }[],
+  navrhy: readonly { id: string; text: string; pocet: number }[],
+): { text: string; volby: { kluc: string; nazov: string; prikazy: string[] }[] } {
+  const malym = (t: string) => (t ? t.charAt(0).toLocaleLowerCase('sk') + t.slice(1) : t)
+  return {
+    text: `Kam mám pridať ${cast}?`,
+    volby: [
+      ...miestnosti.filter((m) => !m.uz).map((m) => ({ kluc: m.kod, nazov: m.ina ? `${m.nazov} · ${m.ina}` : m.nazov, prikazy: [`pridaj ${cast} do miestnosti ${m.nazov}`] })),
+      ...navrhy.filter((n) => n.pocet > 0).map((n) => ({ kluc: `naraz:${n.id}`, nazov: `${n.text} · ${n.pocet}`, prikazy: [`pridaj ${cast} pre ${malym(n.text)}`, `pridaj ${cast} ${malym(n.text)}`] })),
+    ],
+  }
+}
+
+/**
+ * Vety „podlaha ako pokládka“ (pás návrhu z iného konfigurátora, kolo k16): „Ako pokládka v Stavbe – práca: Laminát
+ * HOME Classic – Obývačka, Spálňa, Detská izba, Chodba.“ (`uvod` = text návrhu „Naraz:“ podľa prepojenia, inak
+ * „Pridané“); nič na pridanie – iný konfigurátor nič nemá (`bezPrepojenia`), alebo všetky tie miestnosti už podlahu majú
+ * (`vsetkyMaju`).
+ */
+export function vetyPrepojenia(
+  pridane: readonly { nazov: string; kody: readonly string[] }[],
+  miestnosti: readonly { kod: string; nazov: string }[],
+  t: { uvod: string | null; veta: string; bezPrepojenia: string },
+  dovod: 'bezPrepojenia' | 'vsetkyMaju' | null,
+): VetyVysledku {
+  const vety = (hlavna: string): VetyVysledku => ({ hlavna, dalsie: [], preskocene: [] })
+  if (pridane.length > 0) return vety(`${t.uvod ?? 'Pridané'}: ${pridane.map((p) => `${p.nazov} – ${miestnostiVety(p.kody, miestnosti)}`).join('; ')}.`)
+  if (dovod === 'vsetkyMaju') return vety(`${t.veta} – tie miestnosti tu už všetky sú.`)
+  return vety(t.bezPrepojenia)
+}
+
+/** Vety „pridaj podložku a lišty“ (odporúčanie kroku, kolo k16): „Pridané: Podložka pod podlahu, … .“, čo už bolo. */
+export function vetyOdporucania(pridane: readonly string[], uz: readonly string[]): VetyVysledku {
+  const casti: string[] = []
+  if (pridane.length > 0) casti.push(`Pridané: ${zoznam(pridane)}.`)
+  if (uz.length > 0) casti.push(`Už ${uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam(uz)}.`)
+  const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
+  return { hlavna, dalsie, preskocene: [] }
 }

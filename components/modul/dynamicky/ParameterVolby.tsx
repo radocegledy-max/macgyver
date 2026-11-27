@@ -207,7 +207,8 @@ export function ParameterVolby({
   const h = hodnoty[p.id]
   const zvolena = h?.typ === 'volba' ? h.volba?.id : undefined
   const ceny = p.typ === 'cena' && p.ukazCenu ? cenyVolieb(z, dl, p) : {}
-  const vlastna = 'vlastna' in p ? p.vlastna : null
+  // vlastné percento rezervy (05, `ParameterRezervy.vlastna`) kreslí blok podlahy – tu iba „+ vlastná …“ s formulárom
+  const vlastna = 'vlastna' in p && p.typ !== 'rezerva' ? p.vlastna : null
   const formaOtvorena = vlastnaForma?.vyskyt === vyskyt.id && vlastnaForma.parameter === p.id
   return (
     <RiadokEditora popis={p.nazov} skupina rz={`parameter-${p.id}`}>

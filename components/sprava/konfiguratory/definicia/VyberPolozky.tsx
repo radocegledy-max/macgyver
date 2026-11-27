@@ -66,6 +66,8 @@ export type VyberPolozkyProps = {
   bezPolozkyText?: ReactNode
   /** riadok materiálu: MJ, v akej riadok počíta – položka v inej MJ dostane vetu „skontrolujte cenu“ (neblokuje) */
   mjRiadku?: string
+  /** hľadanie otvorené hneď (nová karta výrobku – výber položky je prvý krok) */
+  otvorene?: boolean
   rz?: string
 }
 
@@ -73,10 +75,10 @@ export type VyberPolozkyProps = {
  * Výber položky cenníka v editore: vybraná položka s cenou na čítanie a „Upraviť v cenníku“; „Zmeniť“ otvorí
  * hľadanie v celom cenníku (položky konfigurátora prvé) a „Nová položka cenníka“ (založí ju a hneď vyberie).
  */
-export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, bezPolozkyText, mjRiadku, rz }: VyberPolozkyProps) {
+export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, bezPolozkyText, mjRiadku, otvorene = false, rz }: VyberPolozkyProps) {
   const id = useId()
   const { kod, polozky, pridajPolozky } = useEditor()
-  const [hlada, setHlada] = useState(false)
+  const [hlada, setHlada] = useState(otvorene)
   const [dotaz, setDotaz] = useState('')
   const [vysledky, setVysledky] = useState<PolozkaKonfiguratora[] | null>(null)
   const [novaOtvorena, setNovaOtvorena] = useState(false)

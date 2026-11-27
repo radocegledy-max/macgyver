@@ -371,7 +371,8 @@ export function PrirazkaPolozky({ p, onUlozena }: PrirazkaPolozkyProps) {
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const zmenene = zmenenaPrirazka(f, p)
   const pracuje = hlasenie?.druh === 'pracuje'
-  const podiel = podielPrirazky(f)
+  // nedotknuté pole (zaokrúhlený text uloženej prirážky) = uložená prirážka v plnej presnosti – náhľad je dnešná cena
+  const podiel = f.vlastna && !zmenene && p.vlastnaPrirazka != null ? p.vlastnaPrirazka : podielPrirazky(f)
   const nahlad = predajPolozkyCennika(p.cena, { prirazka: p.prirazka, vlastnaPrirazka: f.vlastna ? podiel : null })
   const zmen = (x: FormularPrirazky) => {
     setF(x)

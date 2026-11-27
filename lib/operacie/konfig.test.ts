@@ -277,16 +277,56 @@ describe('konfigurátor 04 – nové polia volieb sa nestratia (docs/KONFIGURATO
     expect(ok(aplikujOperaciu(v.rozpocet, { typ: 'konfig.nastav', modul: 'm1', konfig: p })).rozpocet).toBe(v.rozpocet)
   })
 
-  it('schéma: kladné množstvo na kus, deliteľ celé 1 – 999, id výskytu nesmie začínať „k-“ (tvar zlúčeného riadku)', () => {
+  // k16 (docs/KONFIGURATOR-PODLAHA.md §2.4): deliteľ smie byť desatinný („15 m² v balení“, „lišta 2,5 m“) – kladné číslo
+  // do 999 s najviac 3 desatinnými miestami; celé 1 – 999 (04) ostávajú platné
+  it('schéma: kladné množstvo na kus, deliteľ kladné číslo do 999, id výskytu nesmie začínať „k-“ (tvar zlúčeného riadku)', () => {
     const chyby = (x: unknown) => konfigModuluSchema.safeParse(x).error?.issues.map((i) => i.message) ?? []
     const st = (sucast: unknown, id = 'z1') => konfig({ dlazdice: { zasuvky: { zapnuta: true, vyskyty: [{ id, parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: { kabel: sucast as never } }] } } })
     expect(chyby(st({ krat: '4' }))).toEqual([])
     expect(chyby(st({ krat: '0' }))).toEqual(['Číslo musí byť väčšie ako 0.'])
-    expect(chyby(st({ delitel: '999' }))).toEqual([])
-    for (const x of ['0', '1000', '1.5', '05']) expect(chyby(st({ delitel: x }))).toEqual(['Deliteľ musí byť celé číslo 1 – 999.'])
+    for (const x of ['999', '1.5', '2.4', '0.001']) expect(chyby(st({ delitel: x }))).toEqual([])
+    for (const x of ['0', '0.0', '1000', '05', '1.2345']) expect(chyby(st({ delitel: x }))).toEqual(['Deliteľ musí byť kladné číslo do 999 (najviac 3 desatinné miesta).'])
     expect(chyby(st({}, 'k-00000000-0000-4000-8004-000000000012'))).toEqual(['Id výskytu nesmie začínať „k-“ (tvar zlúčeného riadku).'])
     expect(chyby(st({}, 'kz1'))).toEqual([])
     expect(delitelSchema.safeParse('4').success).toBe(true)
+  })
+})
+
+describe('konfigurátor 05 – nové polia volieb sa nestratia (docs/KONFIGURATOR-PODLAHA.md §2.4)', () => {
+  const R = malyRozpocet()
+  const U = '00000000-0000-4000-8005-000000000001'
+  const vyskyt = (id: string, x: Record<string, unknown>) => ({ id, parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: {}, ...x })
+  const volby = konfig({
+    dlazdice: {
+      podlaha: { zapnuta: true, vyskyty: [vyskyt('p1', { parametre: { vyrobok: 'laminat', rezerva: '8.50' }, miestnosti: ['m3', 'm1'], hlavnyVypnuty: true }) as never] },
+      sokel: { zapnuta: true, vyskyty: [vyskyt('s1', { vynechane: ['m7', 'm2', 'm7'], sucasti: { lista: { rezerva: '10.0', delitel: '2.50' } } }) as never, vyskyt('s2', { vynechane: [] }) as never] },
+    },
+    ceny: { [U]: { nakupMj: '16.715', cennikovaCena: null, rabat: null, platnostOd: '2026-01-01', priklad: false, predaj: '21.708', nazov: 'Laminát', udaje: { vyrobca: 'EGGER', popis: 'Dub' } } },
+  })
+
+  it('konfig.nastav → JSON → schéma → späť bez straty (vypnutý riadok, vynechané zoradené bez duplicít, rezerva a desatinný deliteľ, vlastné percento, údaje v snímke)', () => {
+    const v = ok(aplikujOperaciu(R, { typ: 'konfig.nastav', modul: 'm1', konfig: volby }))
+    const k = v.rozpocet.moduly[0]?.konfig as KonfigModulu
+    expect(k.dlazdice.podlaha?.vyskyty[0]).toMatchObject({ parametre: { rezerva: '8.50', vyrobok: 'laminat' }, hlavnyVypnuty: true })
+    expect(k.dlazdice.sokel?.vyskyty.map((x) => [x.vynechane, x.sucasti])).toEqual([
+      [['m2', 'm7'], { lista: { delitel: '2.5', rezerva: '10' } }],
+      [undefined, {}],
+    ])
+    expect('vynechane' in (k.dlazdice.sokel?.vyskyty[1] as object)).toBe(false)
+    expect(Object.keys(k.ceny[U]?.udaje ?? {})).toEqual(['popis', 'vyrobca'])
+    const p = konfigModuluSchema.parse(JSON.parse(JSON.stringify(k)) as unknown)
+    expect(normalizujKonfig(p)).toEqual(k)
+    expect(ok(aplikujOperaciu(v.rozpocet, { typ: 'konfig.nastav', modul: 'm1', konfig: p })).rozpocet).toBe(v.rozpocet)
+  })
+
+  it('schéma: rezerva súčasti 0 – 100, vypnutý riadok iba true, vynechané kódy miestností', () => {
+    const chyby = (x: unknown) => konfigModuluSchema.safeParse(x).error?.issues.map((i) => i.message) ?? []
+    const st = (x: Record<string, unknown>) => konfig({ dlazdice: { sokel: { zapnuta: true, vyskyty: [vyskyt('s1', x) as never] } } })
+    expect(chyby(st({ sucasti: { lista: { rezerva: '100' } } }))).toEqual([])
+    expect(chyby(st({ sucasti: { lista: { rezerva: '100.5' } } }))).toEqual(['Percento smie byť najviac 100.'])
+    expect(chyby(st({ sucasti: { lista: { rezerva: 'x' } } })).length).toBeGreaterThan(0)
+    expect(chyby(st({ hlavnyVypnuty: false })).length).toBeGreaterThan(0)
+    expect(chyby(st({ vynechane: ['m 1'] })).length).toBeGreaterThan(0)
   })
 })
 

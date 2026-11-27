@@ -11,13 +11,15 @@
  * - `spotreba` – „Ako sa to ráta“ riadku materiálu (docs/KONFIGURATOR-MATERIAL.md §7 bod 6): spotreba a veľkosť
  *   balenia do pravidla súčasti alebo do voľby variantu aktívnej definície (null = bez zmeny tej hodnoty);
  * - `pravidlo` – „4 m na kus“ alebo „1 na každé 5“ zo zákazky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.3 R4): nové
- *   číslo do pravidla súčasti aktívnej definície (`hlavne.krat` alebo `kusyDlazdic.delitel`; null = bez zmeny).
+ *   číslo do pravidla súčasti aktívnej definície (`hlavne.krat` alebo `kusyDlazdic.delitel`; null = bez zmeny); 05
+ *   (docs/KONFIGURATOR-PODLAHA.md §2.4): deliteľ smie byť desatinný („15 m² v balení“, „lišta 2,5 m“) a `rezerva` (%)
+ *   pravidla `hlavne` (vynechané = bez zmeny – vstupy 04 pole nemajú).
  *
  * Ceny sú predaj / MJ (pred príplatkom) a nákup / MJ – nákup bez cenníka dopočíta rozhranie `nakupZPredaja`.
  */
 import { z } from '@/lib/zod'
 
-import { delitelSchema, idDefinicieSchema, kladneMnozstvo, kodModuluSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
+import { delitelSchema, idDefinicieSchema, kladneMnozstvo, kodModuluSchema, percentoSchema, uuidSchema, zdrojVlastnejPraceSchema } from '@/lib/operacie'
 import { schemaCisla } from '@/lib/operacie/cisla'
 
 const cena = (popis: string) => schemaCisla('cena', popis)
@@ -99,8 +101,10 @@ export const vstupUlozeniaDoSpravySchema = z.discriminatedUnion('druh', [
     sucast: idDefinicieSchema,
     /** nové množstvo na kus (null = bez zmeny) */
     krat: kladneMnozstvo('Množstvo na kus.').nullable(),
-    /** nový deliteľ (null = bez zmeny) */
+    /** nový deliteľ (null = bez zmeny) – „1 na každé 5“, „15 m² v balení“, „lišta má 2,5 m“ */
     delitel: delitelSchema.nullable(),
+    /** nová rezerva v % pravidla `hlavne` („+ 5 %“ pri lištách; null / vynechané = bez zmeny) */
+    rezerva: percentoSchema.nullable().optional(),
   }),
 ])
 

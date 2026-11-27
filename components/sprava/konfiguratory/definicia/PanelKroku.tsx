@@ -21,7 +21,7 @@ import {
   znackyRiadkovDefinicie,
 } from '@/lib/sprava/definicia/formular'
 import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
-import { maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { frazyZTextu, maKarty, maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, sFrazami, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
@@ -300,7 +300,32 @@ function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: Defin
         className="max-w-sm"
         data-rz="text-tlacidla"
       />
+      {(maKarty(def) || o.frazy !== undefined) && <FrazyOdporucania o={o} onZmen={onZmen} />}
     </div>
+  )
+}
+
+/**
+ * Odporúčanie → **frázy pre agenta** (05, docs/KONFIGURATOR-PODLAHA.md §6.2 bod 10): „pridaj podložku a lišty“ = klik na
+ * odporúčanie (jedno Vrátiť). Text sa uloží po opustení poľa – normalizovaný (agent porovnáva bez diakritiky).
+ */
+function FrazyOdporucania({ o, onZmen }: { o: Odporucanie; onZmen: (o: Odporucanie) => void }) {
+  const [text, setText] = useState((o.frazy ?? []).join(', '))
+  return (
+    <Pole
+      popis="Frázy pre agenta (nepovinné)"
+      value={text}
+      maxLength={600}
+      placeholder="napr. podložku a lišty"
+      onChange={(e) => setText(e.currentTarget.value)}
+      onBlur={() => {
+        const f = frazyZTextu(text)
+        setText(f.join(', '))
+        onZmen(sFrazami(o, 'frazy', f))
+      }}
+      napoveda="Keď rozpočtár agentovi napíše „pridaj podložku a lišty“, spraví sa to isté ako klik na tlačidlo. Oddeľte čiarkou; agent porovnáva bez diakritiky."
+      data-rz="frazy-odporucania"
+    />
   )
 }
 

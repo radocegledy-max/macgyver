@@ -29,6 +29,8 @@ export type SablonaNazvuProps = {
   nahradny: string
   /** riadok materiálu k práci: dá sa pridať „Názov materiálu“ (položka cenníka riadku); text je názov do náhľadu */
   sMaterialom?: boolean
+  /** názov položky cenníka aj mimo materiálu k práci (05 – riadok podlahy z položky karty) */
+  ajMaterial?: boolean
   material?: string
   rz?: string
 }
@@ -37,7 +39,7 @@ export type SablonaNazvuProps = {
  * Šablóna názvu riadku ako tokeny (text, voľba parametra, miestnosti, rozmer, text s podmienkou) s náhľadom na
  * ukážkovom výskyte (predvolené voľby, Kúpeľňa a WC). Prázdny text sa pri uložení vynechá, susedné texty sa zlúčia.
  */
-export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMaterialom = false, material, rz }: SablonaNazvuProps) {
+export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMaterialom = false, ajMaterial = false, material, rz }: SablonaNazvuProps) {
   const [tokeny, setTokeny] = useState<Token[]>(() => tokenyZoSablony(sablona))
   const [posledna, setPosledna] = useState<Sablona>(sablona)
   // šablóna zvonka (Vrátiť, iná dlaždica) – tokeny znova
@@ -134,7 +136,13 @@ export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMate
             )}
             {t.druh === 'miestnosti' && <p className="mt-1 text-[13px] font-medium text-ink-2">„ – Kúpeľňa, WC“, „ – {texty.vsetkyMiestnosti}“ alebo „ – {texty.vlastneMnozstvo}“.</p>}
             {t.druh === 'rozmer' && <p className="mt-1 text-[13px] font-medium text-ink-2">„, 5,20 × 2,60 m“ pri množstve dĺžka × výška.</p>}
-            {t.druh === 'material' && <p className="mt-1 text-[13px] font-medium text-ink-2">Názov položky cenníka riadku (pri variante zvoleného výrobku) – napríklad „Lepidlo S-line LFLEX20 flex“.</p>}
+            {t.druh === 'material' && (
+              <p className="mt-1 text-[13px] font-medium text-ink-2">
+                {ajMaterial && !sMaterialom
+                  ? 'Názov položky cenníka zvolenej voľby (karty) – napríklad „Podlaha laminátová HOME Classic, klik sys.“; vlastná voľba zo zákazky dá svoj názov.'
+                  : 'Názov položky cenníka riadku (pri variante zvoleného výrobku) – napríklad „Lepidlo S-line LFLEX20 flex“.'}
+              </p>
+            )}
             {t.druh === 'podmienka' && (
               <div className="mt-1 grid gap-2">
                 <Pole popis="Text" value={t.text} onChange={(e) => zmen(tokeny.map((x, j) => (j === i ? { ...t, text: e.currentTarget.value } : x)))} />
@@ -151,7 +159,7 @@ export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMate
         ))}
       </ol>
       <div className="mt-2 flex flex-wrap gap-2">
-        {(sMaterialom ? (['text', 'material'] as const) : (['text', 'parameter', 'miestnosti', 'rozmer', 'podmienka'] as const))
+        {(sMaterialom ? (['text', 'material'] as const) : ajMaterial ? (['text', 'material', 'parameter', 'miestnosti', 'rozmer', 'podmienka'] as const) : (['text', 'parameter', 'miestnosti', 'rozmer', 'podmienka'] as const))
           .filter((d) => (d === 'parameter' || d === 'podmienka' ? parametre.length > 0 : true))
           .map((d) => (
             <Button key={d} variant="pridat" size="sm" onClick={() => pridaj(d)}>

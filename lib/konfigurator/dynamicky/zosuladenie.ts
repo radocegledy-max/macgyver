@@ -55,11 +55,14 @@ function definiciaVolieb(definicie: Definicie, konfig: KonfigModulu): DefiniciaK
   return d
 }
 
+/** Šablóna názvu riadku má názov položky cenníka (`{ material: true }`). */
+const maMaterial = (s: DefiniciaKonfiguratora['kroky'][number]['dlazdice'][number]['nazovRiadku']) => s.some((c) => typeof c === 'object' && 'material' in c)
+
 /**
  * Položky cenníka, ktoré výskyty zapnutých dlaždíc používajú (hlavný riadok aj všetky súčasti, aj pri množstve 0 –
  * v skupine materiálu aj súčasti, ktoré práca práve neuplatní: zmena práce v zdroji prepne riadok na inú položku,
  * hoci snímka závislého modulu sa pri zosúladení nemení). `nazvy` = položky, ktorých názov ide do riadku
- * (`{ material: true }`).
+ * (`{ material: true }` – v súčasti aj v názve dlaždice, docs/KONFIGURATOR-PODLAHA.md §4.5).
  */
 function katalogyVolieb(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu): { vsetky: Set<Uuid>; nazvy: Set<Uuid> } {
   const vsetky = new Set<Uuid>()
@@ -71,11 +74,12 @@ function katalogyVolieb(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu)
       const hodnoty = hodnotyVyskytu(konfig, x.dlazdica, v)
       const hlavna = cenaVyskytu(x.dlazdica, hodnoty, konfig, x.vlastna).katalog
       if (hlavna) vsetky.add(hlavna)
+      if (hlavna && maMaterial(x.dlazdica.nazovRiadku)) nazvy.add(hlavna)
       for (const s of x.dlazdica.sucasti) {
         const k = katalogCeny(s.cena, hodnoty)
         if (!k) continue
         vsetky.add(k)
-        if (s.nazovRiadku.some((c) => typeof c === 'object' && 'material' in c)) nazvy.add(k)
+        if (maMaterial(s.nazovRiadku)) nazvy.add(k)
       }
     }
   }
@@ -92,25 +96,29 @@ export function pouziteKatalogy(definicia: DefiniciaKonfiguratora, konfig: Konfi
  * (`SnimkaCeny.nazov`) ostáva iba pri položkách, ktorých názov ide do riadku materiálu, pri definícii so
  * `zlucitRiadky` pri všetkých (predmet zlúčeného riadku) – snímky 01 sú bez neho. Predaj položky s vlastnou cenou
  * (`SnimkaCeny.predaj`) ostáva iba pri definícii s `predajZCennika` (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3) –
- * voľby 01 – 03 sa nezmenia ani o bajt.
+ * voľby 01 – 03 sa nezmenia ani o bajt. Údaje položky (`SnimkaCeny.udaje`) ostávajú iba pri definícii s `udajeDoRiadku`
+ * (05, docs/KONFIGURATOR-PODLAHA.md §10.1 bod 2) – voľby 01 – 04 bez nich.
  */
 export function snimkaVolieb(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, ceny: MoznostiZosuladenia['ceny']): KonfigModulu['ceny'] {
   const out: KonfigModulu['ceny'] = {}
   const { vsetky, nazvy } = katalogyVolieb(definicia, konfig)
   const vsetkyNazvy = definicia.zlucitRiadky === true
   const sPredajom = definicia.predajZCennika === true
+  const sUdajmi = definicia.udajeDoRiadku === true
   for (const id of [...vsetky].sort()) {
     const s = konfig.ceny[id] ?? ceny?.[id]
     if (!s) continue
     const bezNazvu = s.nazov !== undefined && !vsetkyNazvy && !nazvy.has(id)
     const bezPredaja = s.predaj !== undefined && !sPredajom
-    if (!bezNazvu && !bezPredaja) {
+    const bezUdajov = s.udaje !== undefined && !sUdajmi
+    if (!bezNazvu && !bezPredaja && !bezUdajov) {
       out[id] = s
       continue
     }
     const x: SnimkaCeny = { ...s }
     if (bezNazvu) delete x.nazov
     if (bezPredaja) delete x.predaj
+    if (bezUdajov) delete x.udaje
     out[id] = x
   }
   return out

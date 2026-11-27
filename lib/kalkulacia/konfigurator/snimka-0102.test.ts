@@ -7,10 +7,14 @@
  * Kolo k15 (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §9.1 krok 0): pribudla snímka cien volieb 01 a 02 (`snimkaVolieb`
  * – odtlačky nad `k15` 1eb51b4 pred zmenou jadra) a miestnosti vzoru bez značky `chodba` (šablóna Chodba ju dostane
  * seedom 04 – vstupy ostávajú ako pred kolom).
+ *
+ * Kolo k16 (docs/KONFIGURATOR-PODLAHA.md §9.1 krok 0): pribudli výbery miestností (`vyberMiestnosti`), ✕ v rozpočte
+ * (`odoberRiadok`) nad riadkami 01 a rýchle štarty 01 / 02 bez miestností – odtlačky nad `k16` 2567918 pred zmenou jadra.
  */
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
 import { snimkaVolieb } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, snimka01 } from '@/lib/testy/konfigurator'
 import { definicia02, prazdnyKonfig02, PRIRAZKA_02, snimka02, vstup02 } from '@/lib/testy/material'
@@ -18,14 +22,30 @@ import type { Miestnost } from '../typy'
 import { dlazdiceModulu, generujModul } from './generuj'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
 import { odhadVolieb } from './odhad'
-import type { KonfigModulu, StavDlazdice, Vyskyt } from './typy'
-import { konfigZRychlehoStartu, novyVyskyt } from './volby'
+import type { KonfigModulu, StavDlazdice, VyberMiestnosti, Vyskyt } from './typy'
+import { konfigZRychlehoStartu, novyVyskyt, pridajZoStartu, vyberMiestnosti } from './volby'
 
 const d1 = definicia01()
 const d2 = definicia02()
 /** Miestnosti vzoru tak, ako boli pred kolom k14 (šablóna WC bez značky `wc`, Chodba bez značky `chodba` – k15). */
 const vzor = (): Miestnost[] => miestnostiVzoru().map((m) => ({ ...m, znacky: m.znacky.filter((z) => z !== 'wc' && z !== 'chodba') }))
 const odtlacok = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
+
+/** Výbery miestností, ktoré definície 01 – 04 a skripty používajú (každý druh), aj s prázdnymi zoznamami značiek. */
+const VYBERY: VyberMiestnosti[] = [
+  { druh: 'vsetky' },
+  { druh: 'ziadne' },
+  { druh: 'soZnackou', znacky: ['mokra'] },
+  { druh: 'soZnackou', znacky: ['izba'] },
+  { druh: 'soZnackou', znacky: ['kuchyna', 'obyvacka'] },
+  { druh: 'soZnackou', znacky: ['neznama'] },
+  { druh: 'bezZnaciek', znacky: ['mokra'] },
+  { druh: 'bezZnaciek', znacky: ['mokra', 'kuchyna', 'vonkajsia'] },
+  { druh: 'bezZnaciek', znacky: ['neznama'] },
+  { druh: 'prvaSoZnackou', znacka: 'obyvacka' },
+  { druh: 'prvaSoZnackou', znacka: 'kuchyna' },
+  { druh: 'prvaSoZnackou', znacka: 'neznama' },
+]
 
 function nahodne01(seed0: number, behy: number): unknown[] {
   let seed = seed0
@@ -102,6 +122,28 @@ function vystupy(): Record<string, unknown> {
       ...starty02.map((k) => snimkaVolieb(d2, { ...k, ceny: {} }, snimka02())),
       ...starty02.map((k) => snimkaVolieb(d2, { ...k, ceny: Object.fromEntries(Object.entries(k.ceny).map(([id, s]) => { const b = { ...s }; delete b.nazov; return [id, b] })) }, snimka02())),
     ],
+    // k16: výbery miestností (aj v opačnom poradí miestností a bez miestností)
+    vyberMiestnosti: [m, [...m].reverse().map((x, i) => ({ ...x, poradie: 10 - i })), miestnostiVzoru(), []].map((mm) => VYBERY.map((v) => vyberMiestnosti(v, mm))),
+    // k16: ✕ v rozpočte nad každým riadkom štartov 01 (hlavný riadok odoberie výskyt, súčasť vypne) a neznámy kľúč
+    odoberRiadok01: [
+      ...starty01.flatMap((k) => generujModul({ definicia: d1, konfig: k, miestnosti: m, vypocet: { ...V }, zdroje: {} }).riadky.map((r) => odoberRiadok(k, r.konfigKluc))),
+      odoberRiadok(k01, 'neznamy:hl'),
+      odoberRiadok(k01, 's01:neznama'),
+    ],
+    // k16: rýchle štarty 01 a 02 bez miestností (aj iba pridávajúce) a ich riadky
+    startyBezMiestnosti: (() => {
+      const s01 = d1.rychleStarty.map((s) => konfigZRychlehoStartu(d1, s, prazdnyKonfig(), [], V, idVyskytov('b')))
+      const z0 = vstup02(prazdnyKonfig02(), s01[0]!, []).zdroje
+      const s02 = d2.rychleStarty.map((s) => konfigZRychlehoStartu(d2, s, prazdnyKonfig02(), [], V, idVyskytov('c'), z0))
+      return {
+        s01,
+        g01: s01.map((k) => generujModul({ definicia: d1, konfig: k, miestnosti: [], vypocet: { ...V }, zdroje: {} })),
+        p01: d1.rychleStarty.map((s) => pridajZoStartu(d1, s, prazdnyKonfig(), [], V, idVyskytov('d'))),
+        s02,
+        g02: s02.map((k) => generujModul({ ...vstup02(k, s01[0]!, []), zdroje: z0 })),
+        p02: d2.rychleStarty.map((s) => pridajZoStartu(d2, s, prazdnyKonfig02(), [], V, idVyskytov('e'), z0)),
+      }
+    })(),
   }
 }
 
@@ -118,6 +160,10 @@ const ODTLACKY: Record<string, string> = {
   // k15 (`k15` 1eb51b4 pred zmenou jadra)
   snimkaVolieb01: 'f836329f3b97675d8a83228715d61db473535b9a188f1124d2882537ccc444ac',
   snimkaVolieb02: '51f65bbe5a05377522b6bf2ba6c3649003fd6cf82d6dccf34127ce8629b5d66d',
+  // k16 (`k16` 2567918 pred zmenou jadra)
+  vyberMiestnosti: 'e42ffa4f214605d3ea194c0c626d755f82eaa837d29e64239a724de6c6c99f20',
+  odoberRiadok01: '64375fcb0aeed458e869f69ee4f6ff1a5572dde2099ff5eaf6f43f2d66ab19db',
+  startyBezMiestnosti: '78112510c2b3e8809084111f4ee1d4d2ed0acadcf8370e2944d8fc9418aa54ca',
 }
 
 describe('výstup 01 a 02 bez zmeny (bajtovo)', () => {

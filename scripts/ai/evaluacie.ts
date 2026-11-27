@@ -4,7 +4,7 @@
 // zákazku, Správu zo vzoru a používateľa „AI evaluácie“, spustí sprievodcu pre 5 prípadov, príkazy poradcu (aj mimo
 // Stavby), agenta, práce z voľného textu v dynamickom konfigurátore (kolo k11) a návrh cien s AI a vypíše kontroly
 // a spotrebu (tokeny, cache, náklad v USD). Kľúč sa nikdy nevypisuje. Výstup: tabuľka a návratový kód 0 / 1.
-// Suchý beh bez API: ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json … ai:evaluacie prace-skladanie prace-vymery prace-nic prace-veci prace-mriezka
+// Suchý beh bez API: ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json … ai:evaluacie prace-skladanie prace-vymery prace-nic prace-veci prace-mriezka prace-karty
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

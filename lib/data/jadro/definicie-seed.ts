@@ -32,7 +32,15 @@
  *    vlastná prirážka položkám cenníka 04 bez nej, ktorých platný predaj sa líši od prirážky konfigurátora (najkratšia
  *    prirážka, ktorá dá ich predaj – rozhodnutie koordinátora k15), MJ iba položkám bez MJ, šablóne „Chodba“ značka
  *    `chodba` (iba pridať), revízia 1 a `nastavenie_modulu.definicia_id`. Existujúcu cenu, položku, názov, MJ ani iné
- *    nastavenie firmy nikdy neprepíše (záznamy cien sa nemenia).
+ *    nastavenie firmy nikdy neprepíše (záznamy cien sa nemenia);
+ * 7. **definícia 05 Podlaha** (docs/KONFIGURATOR-PODLAHA.md §7.1) – iba ak `podlaha` ešte nemá žiadnu revíziu: vlastná
+ *    prirážka položkám cenníka 05 bez nej, ktorých platný predaj sa líši od prirážky konfigurátora (spoločný pomocník
+ *    `doplnVlastnePrirazky` s 04 – beží pred založením nových položiek), odkazy `kat(…)` v cenníku `podlaha` (aktívne,
+ *    názov po `trim()`), 2 nové položky `nova(…)` v sekcii „Materiál“ s údajmi z ukážky a cenou „príklad“ (nákup aj
+ *    predaj pri prirážke 20 %) iba ak položka nemá žiadny záznam ceny, MJ iba položkám bez MJ, revízia 1 (`overDefiniciu`
+ *    s aktívnymi definíciami – prepojenie na 01, ktoré neprejde, sa vynechá s hlásením spolu s návrhom a štartom „ako
+ *    pokládka“) a `nastavenie_modulu.definicia_id`. Existujúcu cenu, položku, názov, MJ, údaje ani iné nastavenie firmy
+ *    nikdy neprepíše; šablóny miestností a miestnosti vzoru sa nemenia.
  *
  * Každý zápis ide do AuditLogu so zdrojom `system` (záznamy vracia volajúcemu).
  */
@@ -43,7 +51,7 @@ import { katalogCena, katalogPolozka, konfiguratorDefinicia, miestnost, nastaven
 import { d } from '@/lib/kalkulacia/desatinne'
 import { najkratsiaPrirazka, r4 } from '@/lib/kalkulacia/konfigurator/ceny'
 import type { Cislo } from '@/lib/kalkulacia'
-import type { Cena, DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Cena, DefiniciaKonfiguratora, Dlazdica, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { norm } from '@/lib/kalkulacia'
 import type { ZaznamAuditu } from './audit'
@@ -51,6 +59,7 @@ import { aktivneDefinicieDb, nacitajDefinicie, POPIS_PRIKLADU_CENY } from './def
 import { bezChybajucichPrac, CENY_PRIKLADU_02, definiciaStavbaMaterial, KOD_MODULU_02 } from './definicie/stavba-material'
 import { definiciaZdravotechnika, KOD_MODULU_03, NOVE_POLOZKY_03, ZNACKA_WC } from './definicie/zdravotechnika'
 import { definiciaElektroinstalacia, KOD_MODULU_04, NOVE_POLOZKY_04, PRIRAZKA_PRIKLADU_04, ZNACKA_CHODBA, type NovaPolozka04 } from './definicie/elektroinstalacia'
+import { definiciaPodlaha, KOD_MODULU_05, NOVE_POLOZKY_05, SEKCIA_05, type NovaPolozka05 } from './definicie/podlaha'
 import {
   definiciaStavbaPraca,
   KOD_MODULU_01,
@@ -82,6 +91,25 @@ export type VysledokDefinicii = {
   zdravotechnika: VysledokZdravotechniky
   /** dynamický konfigurátor 04 Elektroinštalácia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §7.1) */
   elektroinstalacia: VysledokElektroinstalacie
+  /** dynamický konfigurátor 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §7.1) */
+  podlaha: VysledokPodlahy
+}
+
+export type VysledokPodlahy = {
+  /** založená revízia 1 definície 05 */
+  definicia: boolean
+  /** nové položky cenníka (Podlaha vinylová SPC, Podlaha drevená trojvrstvová) */
+  novePolozky: number
+  /** ceny „príklad“ položkám bez akejkoľvek ceny (iba nové položky z `nova(…)`) */
+  cenyPrikladu: number
+  /** existujúce položky cenníka 05, ktoré dostali vlastnú prirážku podľa svojho predaja (vo firme 4) */
+  vlastnePrirazky: number
+  /** položky cenníka bez mernej jednotky, ktorým sa doplnila MJ riadku */
+  doplneneMj: number
+  /** názvy položiek `kat(…)`, ktoré cenník 05 nemá (voľby / riadky ostali bez ceny) */
+  chybajucePolozky: string[]
+  /** prepojenie na konfigurátor 01 sa vynechalo (v jeho aktívnej definícii nesedí) – aj návrh a štart „ako pokládka“ */
+  vynechanePrepojenie: boolean
 }
 
 export type VysledokElektroinstalacie = {
@@ -146,6 +174,7 @@ export function prazdnyVysledokDefinicii(): VysledokDefinicii {
     material: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], vynechaneSkupiny: [] },
     zdravotechnika: { definicia: false, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaWc: false, vynechaneOdporucania: [] },
     elektroinstalacia: { definicia: false, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: false, vynechaneOdporucania: [] },
+    podlaha: { definicia: false, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], vynechanePrepojenie: false },
   }
 }
 
@@ -528,19 +557,7 @@ async function naplnDefiniciu04(tx: DbAleboTransakcia, v: VysledokElektroinstala
 
   // vlastná prirážka existujúcim položkám (rozhodnutie koordinátora k15): platný predaj ≠ round4(nákup × (1 + prirážka
   // konfigurátora)) → najkratšia prirážka, ktorá ho dá; ceny ani položky s prirážkou sa nemenia
-  const prirazka04 = await prirazkaModulu(tx, KOD_MODULU_04)
-  const bezPrirazky = cennik.filter((p) => p.vlastnaPrirazka === null)
-  const zaznamy =
-    bezPrirazky.length === 0 ? [] : await tx.select().from(katalogCena).where(inArray(katalogCena.katalogPolozkaId, bezPrirazky.map((p) => p.id)))
-  for (const p of [...bezPrirazky].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk') || (a.id < b.id ? -1 : 1))) {
-    const c = aktualnaCena(zaznamy.filter((x) => x.katalogPolozkaId === p.id).map((x) => ({ ...x, vytvorene: x.vytvorene.toISOString() })), dnesnyDatum())
-    if (!c || c.cennikovaCena !== null || c.nakupMj === null || c.predajMj === null || !d(c.nakupMj).gt(0)) continue
-    if (r4(d(c.nakupMj).times(d(prirazka04).plus(1))).eq(d(c.predajMj))) continue
-    const vlastna = najkratsiaPrirazka(d(c.nakupMj).toFixed(), d(c.predajMj).toFixed())
-    await tx.update(katalogPolozka).set({ vlastnaPrirazka: vlastna, zmenilId: ktoId }).where(eq(katalogPolozka.id, p.id))
-    audit.push(zaznam('katalog_polozka', p.id, 'vlastnaPrirazka', null, vlastna))
-    v.vlastnePrirazky++
-  }
+  v.vlastnePrirazky = await doplnVlastnePrirazky(tx, KOD_MODULU_04, audit, zaznam, ktoId)
   const podlaNazvu = new Map<string, { id: Uuid; sekcia: string; mj: string }>()
   for (const p of [...cennik].sort((a, b) => (a.id < b.id ? -1 : 1))) if (!podlaNazvu.has(p.nazov.trim())) podlaNazvu.set(p.nazov.trim(), { id: p.id, sekcia: p.sekcia, mj: p.mj })
   let poradie = cennik.reduce((m, p) => Math.max(m, p.poradie), 0)
@@ -625,7 +642,139 @@ async function naplnDefiniciu04(tx: DbAleboTransakcia, v: VysledokElektroinstala
   v.definicia = true
 }
 
-/** Naplní definíciu 01, šablóny miestností, miestnosti vzoru, definíciu 02, 03 a 04 (v transakcii volajúceho). */
+/**
+ * Vlastná prirážka položkám cenníka modulu (spoločné pre 04 a 05, rozhodnutie koordinátora k15): aktívnym položkám bez
+ * vlastnej prirážky, ktorých platný predaj / MJ (bez cenníkovej ceny, s nákupom > 0) sa líši od round4(nákup × (1 +
+ * prirážka konfigurátora)), zapíše najkratšiu prirážku, ktorá ich predaj dá (`najkratsiaPrirazka`). Záznamy cien ani
+ * položky s prirážkou sa nemenia. Vráti počet označených položiek.
+ */
+export async function doplnVlastnePrirazky(tx: DbAleboTransakcia, kodModulu: string, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<number> {
+  const bezPrirazky = await tx
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov })
+    .from(katalogPolozka)
+    .where(and(eq(katalogPolozka.modulKod, kodModulu), eq(katalogPolozka.aktivna, true), sql`${katalogPolozka.vlastnaPrirazka} is null`))
+  if (bezPrirazky.length === 0) return 0
+  const prirazka = await prirazkaModulu(tx, kodModulu)
+  const zaznamy = await tx.select().from(katalogCena).where(inArray(katalogCena.katalogPolozkaId, bezPrirazky.map((p) => p.id)))
+  let pocet = 0
+  for (const p of [...bezPrirazky].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk') || (a.id < b.id ? -1 : 1))) {
+    const c = aktualnaCena(zaznamy.filter((x) => x.katalogPolozkaId === p.id).map((x) => ({ ...x, vytvorene: x.vytvorene.toISOString() })), dnesnyDatum())
+    if (!c || c.cennikovaCena !== null || c.nakupMj === null || c.predajMj === null || !d(c.nakupMj).gt(0)) continue
+    if (r4(d(c.nakupMj).times(d(prirazka).plus(1))).eq(d(c.predajMj))) continue
+    const vlastna = najkratsiaPrirazka(d(c.nakupMj).toFixed(), d(c.predajMj).toFixed())
+    await tx.update(katalogPolozka).set({ vlastnaPrirazka: vlastna, zmenilId: ktoId }).where(eq(katalogPolozka.id, p.id))
+    audit.push(zaznam('katalog_polozka', p.id, 'vlastnaPrirazka', null, vlastna))
+    pocet++
+  }
+  return pocet
+}
+
+/** Definícia bez prepojenia na iný konfigurátor: bez `prepojenie`, návrhov „podľa prepojenia“ a štartov s takým výskytom. */
+export function bezPrepojenia(def: DefiniciaKonfiguratora): DefiniciaKonfiguratora {
+  const dlazdica = (dl: Dlazdica): Dlazdica => {
+    if (!dl.prepojenie) return dl
+    const x: Dlazdica = { ...dl }
+    delete x.prepojenie
+    if (x.navrhyMiestnosti) x.navrhyMiestnosti = x.navrhyMiestnosti.filter((n) => n.vyber.druh !== 'podlaPrepojenia')
+    return x
+  }
+  const sPrepojenim = (vs: { podlaPrepojenia?: true }) => vs.podlaPrepojenia === true
+  return {
+    ...def,
+    kroky: def.kroky.map((k) => ({
+      ...k,
+      dlazdice: k.dlazdice.map(dlazdica),
+      detaily: k.detaily && { ...k.detaily, dlazdice: k.detaily.dlazdice.map(dlazdica) },
+      odporucania: k.odporucania.filter((o) => !(o.vyskyt && sPrepojenim(o.vyskyt)) && !(o.aj ?? []).some(sPrepojenim)),
+    })),
+    rychleStarty: def.rychleStarty.filter((r) => !r.vyskyty.some(sPrepojenim)),
+  }
+}
+
+async function naplnDefiniciu05(tx: DbAleboTransakcia, v: VysledokPodlahy, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<void> {
+  const [ma] = await tx.select({ id: konfiguratorDefinicia.id }).from(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.modulKod, KOD_MODULU_05)).limit(1)
+  if (ma) return
+
+  // vlastná prirážka položkám firmy pred založením nových (tie predaj pri prirážke modulu majú)
+  v.vlastnePrirazky = await doplnVlastnePrirazky(tx, KOD_MODULU_05, audit, zaznam, ktoId)
+
+  const cennik = await tx
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, poradie: katalogPolozka.poradie, sekcia: katalogPolozka.sekcia })
+    .from(katalogPolozka)
+    .where(and(eq(katalogPolozka.modulKod, KOD_MODULU_05), eq(katalogPolozka.aktivna, true)))
+  const podlaNazvu = new Map<string, { id: Uuid; sekcia: string }>()
+  for (const p of [...cennik].sort((a, b) => (a.id < b.id ? -1 : 1))) if (!podlaNazvu.has(p.nazov.trim())) podlaNazvu.set(p.nazov.trim(), { id: p.id, sekcia: p.sekcia })
+  let poradie = cennik.reduce((m, p) => Math.max(m, p.poradie), 0)
+  const chybajuce = new Set<string>()
+  const nove = new Map<string, NovaPolozka05>()
+  const zNovych = new Set<string>()
+  const sekcia = (nazov: string) => podlaNazvu.get(nazov)?.sekcia ?? null
+  // 1. prechod: odkazy a nové položky (definícia sa skladá dvakrát – po založení nových položiek s ich id)
+  definiciaPodlaha({
+    kat: (nazov) => podlaNazvu.get(nazov)?.id ?? (chybajuce.add(nazov), null),
+    nova: (p) => {
+      zNovych.add(p.nazov)
+      return podlaNazvu.get(p.nazov)?.id ?? (nove.set(p.nazov, p), null)
+    },
+    sekcia,
+  })
+  for (const p of nove.values()) {
+    // údaje iba novým položkám (dekor a rozmer z ukážky); bez vlastnej prirážky – predaj pri prirážke modulu
+    const udaje = { ...p.udaje }
+    const [r] = await tx
+      .insert(katalogPolozka)
+      .values({ nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_05, sekcia: p.sekcia, poradie: ++poradie, udaje, zmenilId: ktoId })
+      .returning({ id: katalogPolozka.id })
+    const id = (r as { id: string }).id
+    podlaNazvu.set(p.nazov, { id, sekcia: p.sekcia })
+    audit.push(zaznam('katalog_polozka', id, null, null, { nazov: p.nazov, mj: p.mj, modulKod: KOD_MODULU_05, sekcia: p.sekcia, poradie, udaje }))
+  }
+  v.novePolozky = nove.size
+  v.chybajucePolozky = [...chybajuce].sort((a, b) => a.localeCompare(b, 'sk'))
+
+  // ceny „príklad“ iba položkám z `nova(…)` bez akéhokoľvek záznamu ceny – cena firmy sa nikdy neprepíše; nákup a predaj
+  // pri prirážke modulu 20 % (riadok `inherit` – štítok „príklad“ aj upozornenie pred odoslaním)
+  const dnes = dnesnyDatum()
+  const priklady = [...zNovych].map((n) => ({ nazov: n, id: (podlaNazvu.get(n) as { id: Uuid }).id }))
+  const sCenou = new Set(
+    (await tx.selectDistinct({ id: katalogCena.katalogPolozkaId }).from(katalogCena).where(inArray(katalogCena.katalogPolozkaId, priklady.map((p) => p.id)))).map((r) => r.id),
+  )
+  for (const p of priklady.sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))) {
+    if (sCenou.has(p.id)) continue
+    const x = NOVE_POLOZKY_05.find((n) => n.nazov === p.nazov) as NovaPolozka05
+    await tx.insert(katalogCena).values({ katalogPolozkaId: p.id, platnostOd: dnes, nakupMj: x.prikladNakup, predajMj: x.prikladPredaj, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU, vytvorilId: ktoId })
+    audit.push(zaznam('katalog_polozka', p.id, 'cena', null, { platnostOd: dnes, nakupMj: x.prikladNakup, predajMj: x.prikladPredaj, cennikovaCena: null, rabat: null, zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU }))
+    v.cenyPrikladu++
+  }
+
+  // definícia nad aktívnymi definíciami ostatných konfigurátorov (prepojenie na plávajúcu podlahu 01)
+  const aktivne = Object.entries(await aktivneDefinicieDb(tx)).filter(([kod]) => kod !== KOD_MODULU_05)
+  const nacitane = await nacitajDefinicie(tx, aktivne.map(([, id]) => id))
+  const zdroje = Object.fromEntries(aktivne.flatMap(([kod, id]) => (nacitane[id] ? [[kod, nacitane[id]]] : [])))
+  let definicia = definiciaPodlaha({ kat: (nazov) => podlaNazvu.get(nazov)?.id ?? null, nova: (p) => podlaNazvu.get(p.nazov)?.id ?? null, sekcia: (n) => sekcia(n) ?? SEKCIA_05 })
+  let overenie = overDefiniciu(definicia, { zdroje })
+  if (!overenie.ok && overenie.chyby.some((c) => /\.prepojenie$/.test(c.cesta))) {
+    definicia = bezPrepojenia(definicia)
+    v.vynechanePrepojenie = true
+    overenie = overDefiniciu(definicia, { zdroje })
+  }
+  if (!overenie.ok) throw new Error(`Definícia 05 neprešla overením: ${overenie.chyby.map((c) => `${c.cesta}: ${c.sprava}`).join('; ')}`)
+  v.doplneneMj = await doplnMjPoloziek(tx, overenie.definicia, audit, zaznam, ktoId)
+
+  const [zalozena] = await tx
+    .insert(konfiguratorDefinicia)
+    .values({ modulKod: KOD_MODULU_05, revizia: 1, format: 1, dokument: overenie.definicia as unknown as Record<string, unknown>, vytvorilId: ktoId, zmenilId: ktoId })
+    .returning({ id: konfiguratorDefinicia.id })
+  const definiciaId = (zalozena as { id: string }).id
+  audit.push(zaznam('konfigurator_definicia', definiciaId, null, null, { modulKod: KOD_MODULU_05, revizia: 1, zdrojovaRevizia: null }))
+  const [n] = await tx.select({ definiciaId: nastavenieModulu.definiciaId }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, KOD_MODULU_05))
+  if (n) await tx.update(nastavenieModulu).set({ definiciaId, zmenilId: ktoId }).where(eq(nastavenieModulu.modulKod, KOD_MODULU_05))
+  else await tx.insert(nastavenieModulu).values({ modulKod: KOD_MODULU_05, definiciaId, zmenilId: ktoId })
+  audit.push(zaznam('nastavenie_modulu', KOD_MODULU_05, 'definiciaId', n?.definiciaId ?? null, definiciaId))
+  v.definicia = true
+}
+
+/** Naplní definíciu 01, šablóny miestností, miestnosti vzoru, definíciu 02, 03, 04 a 05 (v transakcii volajúceho). */
 export async function naplnDefinicie(tx: DbAleboTransakcia, audit: ZaznamAuditu[], zaznam: Zaznam, ktoId: string | null): Promise<VysledokDefinicii> {
   const v = prazdnyVysledokDefinicii()
   await naplnDefiniciu01(tx, v, audit, zaznam, ktoId)
@@ -634,6 +783,7 @@ export async function naplnDefinicie(tx: DbAleboTransakcia, audit: ZaznamAuditu[
   await naplnDefiniciu02(tx, v.material, audit, zaznam, ktoId)
   await naplnDefiniciu03(tx, v.zdravotechnika, audit, zaznam, ktoId)
   await naplnDefiniciu04(tx, v.elektroinstalacia, audit, zaznam, ktoId)
+  await naplnDefiniciu05(tx, v.podlaha, audit, zaznam, ktoId)
   return v
 }
 
@@ -668,6 +818,14 @@ export function popisDefinicii(v: VysledokDefinicii): string[] {
   }
   for (const n of e.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 04 nie je – riadok ostal bez ceny (doplňte ju v cenníku)`)
   for (const n of e.vynechaneOdporucania) riadky.push(`POZOR: odporúčanie „${n}“ sa v konfigurátore 04 vynechalo – v konfigurátore, na ktorý odkazuje, jeho podmienka nesedí`)
+  const p = v.podlaha
+  if (p.definicia) {
+    riadky.push(
+      `definícia konfigurátora 05 Podlaha: revízia 1 (nové položky cenníka: ${p.novePolozky}, ceny „príklad“ položkám bez ceny: ${p.cenyPrikladu}, vlastná prirážka položkám cenníka: ${p.vlastnePrirazky}, doplnené merné jednotky položkám cenníka: ${p.doplneneMj})`,
+    )
+  }
+  for (const n of p.chybajucePolozky) riadky.push(`POZOR: položka cenníka „${n}“ v module 05 nie je – voľba alebo riadok ostali bez ceny (doplňte ju v cenníku)`)
+  if (p.vynechanePrepojenie) riadky.push('POZOR: návrh podláh zo Stavby – práca sa v konfigurátore 05 vynechal – jeho plávajúca podlaha v aktívnej definícii nesedí')
   return riadky
 }
 
