@@ -10,7 +10,7 @@ import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Parameter, PodmienkaStavu, PodmienkaVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { doCnf, jednoduchyStav, zCnf, zJednoduchehoStavu, type Atom, type Cnf, type Literal, type PrvokStavu } from '@/lib/sprava/definicia/podmienky'
 import { textPodmienky, textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
-import { znackaZTextu } from '@/lib/sprava/definicia/upravy'
+import { maKarty, znackaZTextu } from '@/lib/sprava/definicia/upravy'
 
 /** Parametre, ktoré sa dajú dať do podmienky (s voľbami alebo zaškrtnutie). */
 const doPodmienky = (p: Parameter) => 'volby' in p || p.typ === 'prepinac'
@@ -43,6 +43,8 @@ export type PodmienkaVyskytuProps = {
   bezParametra?: Id
   /** text možnosti bez podmienky (predvolene „Vždy“) */
   vzdy?: string
+  /** podmienka je povinná (veta v bloku – „Pri voľbe …“): bez prepínača „Vždy / Keď…“, iba riadky podmienky */
+  povinna?: boolean
   rz?: string
 }
 
@@ -50,7 +52,7 @@ export type PodmienkaVyskytuProps = {
  * Podmienka nad parametrami výskytu bez vnárania: „Vždy“ alebo riadky „a zároveň“, v každom „alebo“ jednoduchých
  * podmienok (parameter · je / nie je / má značku / nemá značku / zaškrtnuté · voľby).
  */
-export function PodmienkaVyskytuEditor({ popis, hodnota, onZmen, dlazdica, bezParametra, vzdy = 'Vždy', rz }: PodmienkaVyskytuProps) {
+export function PodmienkaVyskytuEditor({ popis, hodnota, onZmen, dlazdica, bezParametra, vzdy = 'Vždy', povinna = false, rz }: PodmienkaVyskytuProps) {
   const parametre = dlazdica.parametre.filter((p) => p.id !== bezParametra && doPodmienky(p))
   const c = doCnf(hodnota)
   const nastav = (n: Cnf) => onZmen(zCnf(n))
@@ -58,7 +60,7 @@ export function PodmienkaVyskytuEditor({ popis, hodnota, onZmen, dlazdica, bezPa
   return (
     <fieldset className="min-w-0" data-rz={rz ?? 'podmienka'}>
       <legend className={TRIEDA_STITKU}>{popis}</legend>
-      {parametre.length === 0 && hodnota === null ? (
+      {povinna ? null : parametre.length === 0 && hodnota === null ? (
         <p className="mt-1 text-[13px] font-medium text-ink-2">{vzdy} – podmienka potrebuje parameter s voľbami alebo zaškrtnutie.</p>
       ) : (
         <Segmented
@@ -89,7 +91,11 @@ export function PodmienkaVyskytuEditor({ popis, hodnota, onZmen, dlazdica, bezPa
                       l={l}
                       parametre={parametre}
                       onZmen={(nl) => nastav(c.map((kk, i) => (i === ki ? kk.map((ll, j) => (j === li ? nl : ll)) : kk)))}
-                      onOdober={() => nastav(c.map((kk, i) => (i === ki ? kk.filter((_, j) => j !== li) : kk)))}
+                      onOdober={() => {
+                        const n = c.map((kk, i) => (i === ki ? kk.filter((_, j) => j !== li) : kk))
+                        // povinná podmienka nesmie ostať prázdna – posledný riadok sa neodoberie
+                        if (!povinna || zCnf(n) !== null) nastav(n)
+                      }}
                     />
                   </div>
                 ))}
@@ -236,6 +242,9 @@ function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: Prvo
   const nazov = (p: PrvokStavu) => (p.druh === 'krok' ? `čokoľvek v kroku ${def.kroky.find((k) => k.id === p.id)?.nazov ?? ''}` : (dlazdica(p)?.nazov ?? 'dlaždica, ktorá už nie je'))
   const vybrane = new Set(prvky.map(kluc))
   const otvoreny = prvky.find((p) => kluc(p) === volba)
+  // „s miestnosťou“ (05 – odporúčanie podložky a líšt až pri podlahe, ktorá má miestnosť): dlaždica z miestností
+  // v definícii s kartami, alebo prvok, ktorý to už má
+  const sMiestnostou = (p: PrvokStavu) => p.druh === 'dlazdica' && (p.sMiestnostou === true || (maKarty(def) && dlazdica(p)?.mnozstvo.druh === 'miestnosti'))
   const dlOtvoreneho = otvoreny ? dlazdicaSVolbou(def, otvoreny) : null
   return (
     <div className="min-w-0">
@@ -251,6 +260,19 @@ function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: Prvo
             <span key={kluc(p)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-card-2 pl-2.5 text-[13px] font-bold text-ink ramik" data-prvok={nazov(p)}>
               {nazov(p)}
               {ak && <span className="font-medium text-ink-2">· {ak}</span>}
+              {p.druh === 'dlazdica' && sMiestnostou(p) && (
+                <button
+                  type="button"
+                  aria-pressed={p.sMiestnostou === true}
+                  onClick={() => onZmen(prvky.map((x) => (kluc(x) !== kluc(p) || x.druh !== 'dlazdica' ? x : x.sMiestnostou ? { druh: 'dlazdica', id: x.id, ...(x.ak !== undefined ? { ak: x.ak } : {}) } : { ...x, sMiestnostou: true })))}
+                  className={cx('min-h-9 rounded-lg px-2 text-[13px] font-semibold underline-offset-2 hover:underline', p.sMiestnostou ? 'text-accent-ink' : 'text-ink-2')}
+                  title="Platí, až keď má aspoň jedna jej podlaha miestnosť (alebo zadané množstvo)."
+                  data-rz="s-miestnostou"
+                >
+                  {p.sMiestnostou ? '· s miestnosťou' : '+ s miestnosťou'}
+                  <span className="sr-only"> – {nazov(p)}</span>
+                </button>
+              )}
               {dl && (
                 <button
                   type="button"

@@ -88,6 +88,13 @@ export const PRAVIDLA_RIADKU_MATERIALU: readonly { druh: PravidloSucasti['druh']
   { druh: 'hlavne', nazov: 'Rovnaké ako množstvo práce' },
 ]
 
+/** Čo sa ráta pri odvodenom množstve („Z inej dlaždice“) – 01 silikón obvod, 05 lišty obvod bez dverí a prechody počet. */
+export const VELICINY_ODVODENE: readonly { velicina: Extract<ZdrojMnozstva, { druh: 'odvodene' }>['velicina']; nazov: string; popis: string }[] = [
+  { velicina: 'obvod', nazov: 'Obvod miestností', popis: 'Napríklad silikón okolo obkladu – obvod miestností, kde je tá dlaždica.' },
+  { velicina: 'obvodBezDveri', nazov: 'Obvod miestností bez dverí', popis: 'Napríklad soklové lišty – obvod miestností s podlahou bez šírky dverí.' },
+  { velicina: 'pocetMiestnosti', nazov: 'Počet miestností', popis: 'Napríklad prechodové lišty – koľko miestností má tú dlaždicu (s „o koľko menej“).' },
+]
+
 export const VYBERY_MIESTNOSTI: readonly { druh: VyberMiestnosti['druh']; nazov: string }[] = [
   { druh: 'vsetky', nazov: 'Všetky miestnosti' },
   { druh: 'soZnackou', nazov: 'Miestnosti so značkou' },
@@ -149,7 +156,7 @@ export function textVyberu(v: VyberMiestnosti | null): string {
     case 'ziadne':
       return 'žiadna miestnosť'
     case 'soZnackou':
-      return `miestnosti so značkou ${textZnaciek(v.znacky)}`
+      return `miestnosti so značkou ${textZnaciek(v.znacky)}${v.okrem?.length ? ` okrem ${textZnaciek(v.okrem)}` : ''}`
     case 'bezZnaciek':
       return `miestnosti bez značiek ${textZnaciek(v.znacky)}`
     case 'prvaSoZnackou':
@@ -172,7 +179,10 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroj
       return `${m.cleny.map((c) => nazovVeliciny(c.velicina).toLowerCase()).join(' + ') || 'z miestností'} · ${textVyberu(m.predvoleneMiestnosti)}`
     case 'odvodene': {
       const zdroj = def ? vsetkyDlazdice(def).find((x) => x.dlazdica.id === m.zDlazdice)?.dlazdica.nazov : undefined
-      return `obvod miestností s dlaždicou ${zdroj ?? 'inou'}`
+      const s = `s dlaždicou ${zdroj ?? 'inou'}`
+      if (m.velicina === 'obvodBezDveri') return `obvod bez dverí miestností ${s}`
+      if (m.velicina === 'pocetMiestnosti') return `počet miestností ${s}${m.menej !== undefined && !d(m.menej).isZero() ? ` − ${fcislo(m.menej, 0, 0)}` : ''}`
+      return `obvod miestností ${s}`
     }
     case 'zPrace': {
       const p = pracaSkupiny(zdroje, m)
@@ -243,7 +253,7 @@ export function textPodmienkyStavu(def: DefiniciaKonfiguratora, p: PodmienkaStav
       const dl = dlazdice.get(x.dlazdica)
       // „je vybraná Zásuvky (Čo sa robí je Nový vývod)“ – dlaždica pridaná s takou voľbou (§6 bod 5)
       const ak = x.ak && dl ? ` (${textPodmienky(dl, x.ak)})` : ''
-      return `${nie ? 'nie je' : 'je'} vybraná ${dl?.nazov ?? 'dlaždica'}${ak}`
+      return `${nie ? 'nie je' : 'je'} vybraná ${dl?.nazov ?? 'dlaždica'}${ak}${x.sMiestnostou ? ' s miestnosťou' : ''}`
     }
     return `v kroku ${kroky.get(x.krok) ?? ''} ${nie ? 'nie je nič vybrané' : 'je niečo vybrané'}`
   }
@@ -260,14 +270,32 @@ export function textNaKus(krat: Cislo, mj: string | null): string {
 /** „1 na každé 4“ (2 – 4), „1 na každých 5“ (5 a viac), „1 na 1“ – deliteľ pravidla kusov so značkou. */
 export function textDelitela(delitel: Cislo): string {
   const n = d(delitel)
-  if (n.lte(1)) return `1 na ${fcislo(delitel, 0, 0)}`
-  return `1 na ${n.lt(5) ? 'každé' : 'každých'} ${fcislo(delitel, 0, 0)}`
+  if (n.lte(1)) return `1 na ${fcislo(delitel, 0, 3)}`
+  return `1 na ${n.lt(5) ? 'každé' : 'každých'} ${fcislo(delitel, 0, 3)}`
 }
 
-/** Popis pravidla súčasti pre zoznam („rovnaké ako hlavné“, „obvod bez dverí vybraných miestností“); `mj` = MJ riadku. */
-export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null = null): string {
+/** „jedno vystačí na 15 m²“ – deliteľ plochy s textom pravidla (bez textu „1 na 15 m²“). */
+export function textDelitelaPlochy(delitel: Cislo, jednotka: string, text?: string): string {
+  return `${text?.trim() || '1 na'} ${fcislo(delitel, 0, 3)} ${jednotka}`.trim()
+}
+
+/** „+ 5 % · lišta má 2,4 m“ – rezerva a dĺžka kusu pravidla „Počet z množstva“ (05); bez nich prázdne. */
+export function textRezervyADlzky(p: Extract<PravidloSucasti, { druh: 'hlavne' }>, mjDlzky: string): string {
+  const casti: string[] = []
+  if (p.rezerva !== undefined) casti.push(`+ ${fcislo(p.rezerva, 0, 3)} %`)
+  if (p.delitel !== undefined) casti.push(`${p.textDelitela?.trim() || 'jeden kus na'} ${fcislo(p.delitel, 0, 3)} ${mjL(mjDlzky)}`)
+  return casti.join(' · ')
+}
+
+/**
+ * Popis pravidla súčasti pre zoznam („rovnaké ako hlavné“, „obvod bez dverí vybraných miestností“); `mj` = MJ riadku,
+ * `def` = definícia (podmienka „iba pri voľbe“ pravidla plochy názvami parametrov dlaždíc so značkou).
+ */
+export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null = null, def?: DefiniciaKonfiguratora): string {
   switch (p.druh) {
     case 'hlavne':
+      // 05: „rovnaké ako hlavné množstvo + 5 % · lišta má 2,4 m“
+      if (p.rezerva !== undefined || p.delitel !== undefined) return `${p.krat !== undefined && !d(p.krat).eq(1) ? `${fcislo(p.krat, 0, 3)} × hlavné množstvo` : 'rovnaké ako hlavné množstvo'} ${textRezervyADlzky(p, dl.mj)}`
       // kusy po miestnostiach (a počet na kus pri iných zdrojoch): „2 na kus“, „4 m na kus“
       if (dl.mnozstvo.druh === 'kusyVMiestnostiach' || (p.krat !== undefined && dl.mnozstvo.druh === 'kusy')) return textNaKus(p.krat ?? '1', mj)
       // dlaždica áno / nie (Nový rozvádzač, Trojfázový prívod): množstvo = číslo – „2 ks“, „15 m“
@@ -286,10 +314,17 @@ export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null
       return `vždy ${fcislo(p.mnozstvo, 0, 3)}`
     case 'spotreba':
       return textSpotreby(p, dl, mj)
-    case 'kusyDlazdic':
+    case 'kusyDlazdic': {
+      // plocha (05): „jedno vystačí na 15 m² · plocha dlaždíc so značkou podlaha · iba keď Podlaha má značku podlozka“
+      if (p.textDelitela !== undefined || p.ak !== undefined) {
+        const zdroj = def ? vsetkyDlazdice(def).find((x) => x.dlazdica.id !== dl.id && (x.dlazdica.znacky ?? []).includes(p.znacka))?.dlazdica : undefined
+        const casti = [p.delitel !== undefined ? textDelitelaPlochy(p.delitel, p.tvary[2], p.textDelitela) : null, `plocha dlaždíc so značkou ${p.znacka}`, p.ak ? `iba keď ${textPodmienky(zdroj ?? { parametre: [] }, p.ak)}` : null]
+        return casti.filter(Boolean).join(' · ')
+      }
       // s deliteľom „1 na každé 4 · kusy so značkou zasuvka“, z riadkov „1 na každé 3 · riadky so značkou krabica“
       if (p.delitel !== undefined) return `${textDelitela(p.delitel)} · ${p.zRiadkov ? 'riadky' : 'kusy'} so značkou ${p.znacka}`
       return p.zRiadkov ? `počet riadkov so značkou ${p.znacka}` : `počet kusov dlaždíc so značkou ${p.znacka}`
+    }
   }
 }
 
@@ -306,9 +341,10 @@ export function miestnostiSoZnackou(znacka: string, sablona: readonly { nazov: s
  * Popis riadku veci (súčasti) do zoznamu: pravidlo, „iba keď Batéria je Stojanková“, cena, „ešte sa hodí: <čip>“ –
  * „2 na kus · iba keď Batéria je Stojanková · položka cenníka“.
  */
-export function textSucastiVeci(s: Pick<Sucast, 'mnozstvo' | 'podmienka' | 'cena' | 'zapnuta' | 'cip' | 'nazov' | 'mj'>, dl: Dlazdica): string {
+export function textSucastiVeci(s: Pick<Sucast, 'mnozstvo' | 'podmienka' | 'cena' | 'zapnuta' | 'cip' | 'nazov' | 'mj' | 'hlavna'>, dl: Dlazdica, def?: DefiniciaKonfiguratora): string {
   return [
-    textPravidla(s.mnozstvo, dl, s.mj),
+    textPravidla(s.mnozstvo, dl, s.mj, def),
+    s.hlavna ? 'nesie dlaždicu' : null,
     s.podmienka ? `iba keď ${textPodmienky(dl, s.podmienka)}` : null,
     textCeny(s.cena, dl),
     s.zapnuta ? null : `ešte sa hodí: ${s.cip ?? s.nazov}`,

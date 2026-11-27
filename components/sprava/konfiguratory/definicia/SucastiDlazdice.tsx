@@ -8,9 +8,9 @@ import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { mjL } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Odpocet, PravidloSucasti, Sucast, VelicinaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaPodlaVolby } from '@/lib/kalkulacia/konfigurator'
-import { nastavKrat, nastavZnackyRiadku, novePravidloKusov, pravidloRiadku, prepniHmotu, rataZnackyRiadkov, znackyRiadkovDefinicie, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
+import { nastavHlavne, nastavKrat, nastavZnackyRiadku, novePravidloKusov, pravidloRiadku, prepniHmotu, rataZnackyRiadkov, znackyRiadkovDefinicie, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
 import { nazovVeliciny, PRAVIDLA_RIADKU_MATERIALU, PRAVIDLA_SUCASTI, textCeny, textPodmienkyPrace, textPravidla, textSucastiVeci, VELICINY } from '@/lib/sprava/definicia/texty'
-import { bezPoli, jeVec, maVeci, miestoDlazdice, nahradDlazdicu, novaSpotreba, novaSucast, novyRiadokMaterialu, posunVZozname, sucastiSCipom, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, jeVec, maKarty, maVeci, miestoDlazdice, nahradDlazdicu, nastavHlavnu, novaSpotreba, novaSucast, novyRiadokMaterialu, posunVZozname, sucastiSCipom, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { CenaEditor } from './CenaEditor'
 import { FormularSpotreby } from './FormularSpotreby'
@@ -65,6 +65,9 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
   // súčasť už má; 01 – 03 ich nevidia
   const znackyRiadku = rataZnackyRiadkov(defTu)
   const navrhyZnaciek = znackyRiadkovDefinicie(defTu)
+  // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 4): rezerva a dĺžka kusu pri „Počet z množstva“, „Riadok nesie dlaždicu“ –
+  // definícia s kartami alebo súčasť, ktorá ich už má (01 – 04 ich nevidia)
+  const podlahova = maKarty(definicia)
   /** Jednotka poľa „Počet na kus“: „m na kus“; pri kusoch „ks“ (ako doteraz). */
   const jednotkaNaKus = (mj: string) => (mj === 'ks' ? mjL(mj) : `${mjL(mj)} na kus`)
   return (
@@ -85,7 +88,7 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
               <li key={s.id} data-sucast={s.nazov}>
                 <RozbalovaciRiadok
                   nazov={s.nazov}
-                  popis={veci ? textSucastiVeci(s, dl) : `${textPravidla(s.mnozstvo, dl)} · ${textCeny(s.cena, dl)}${s.zapnuta ? '' : ' · predvolene vypnutá'}`}
+                  popis={veci ? textSucastiVeci(s, dl, defTu) : `${textPravidla(s.mnozstvo, dl, null, defTu)} · ${textCeny(s.cena, dl)}${s.zapnuta ? '' : ' · predvolene vypnutá'}`}
                   otvoreny={otvorena === s.id}
                   onPrepni={(o) => setOtvorena(o ? s.id : null)}
                   cinnosti={
@@ -166,6 +169,9 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                         rz="pocet-na-kus"
                       />
                     )}
+                    {s.mnozstvo.druh === 'hlavne' && (s.mnozstvo.rezerva !== undefined || s.mnozstvo.delitel !== undefined || (podlahova && !naKusy && !vypinac)) && (
+                      <RezervaADlzka p={s.mnozstvo} mj={dl.mj} mjRiadku={s.mj ?? dl.mj} onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })} />
+                    )}
                     {s.mnozstvo.druh === 'kusyDlazdic' && <PravidloKusovDlazdic p={s.mnozstvo} dl={dl} def={defTu} onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })} />}
                     {s.mnozstvo.druh === 'cleny' && (
                       <fieldset>
@@ -243,14 +249,27 @@ function SucastiBezne({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdica)
                       ) : (
                         <Zaskrtni popis="Predvolene zapnutá" checked={s.zapnuta} onZmen={(zapnuta) => zmenSucast(i, { ...s, zapnuta })} />
                       )}
-                      {(s.mnozstvo.druh === 'hlavne' && s.mnozstvo.krat !== undefined) || (s.mnozstvo.druh === 'kusyDlazdic' && s.mnozstvo.delitel !== undefined) ? (
+                      {bezHlavneho && (podlahova || s.hlavna === true) && (
+                        <Zaskrtni
+                          popis="Riadok nesie dlaždicu"
+                          napoveda="Dlaždica stojí na tomto riadku: ✕ pri ňom v rozpočte odoberie celú dlaždicu a jej hlavička v zákazke ukáže jeho množstvo – napríklad „4 bal“ pri podložke. Iba jeden riadok."
+                          checked={s.hlavna === true}
+                          onZmen={(x) => zmen(nastavHlavnu(dl, x ? s.id : null))}
+                          rz="nesie-dlazdicu"
+                        />
+                      )}
+                      {(s.mnozstvo.druh === 'hlavne' && (s.mnozstvo.krat !== undefined || s.mnozstvo.rezerva !== undefined || s.mnozstvo.delitel !== undefined)) || (s.mnozstvo.druh === 'kusyDlazdic' && s.mnozstvo.delitel !== undefined) ? (
                         // číslo pravidla (4 m na kus, 1 na každé 4) – v zákazke sa mení iba to číslo (jadro, fáza A §11 bod 4)
                         <Zaskrtni
                           popis="Číslo sa dá zmeniť v zákazke"
                           napoveda={
-                            s.mnozstvo.druh === 'hlavne'
-                              ? `Rozpočtár zmení „${textPravidla(s.mnozstvo, dl, s.mj)}“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.`
-                              : 'Rozpočtár zmení „jeden na každých …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.'
+                            s.mnozstvo.druh === 'hlavne' && (s.mnozstvo.rezerva !== undefined || s.mnozstvo.delitel !== undefined)
+                              ? 'Rozpočtár pri riadku v zákazke zmení rezervu a dĺžku kusu („+ [5] % · lišta má [2,4] m“); „pôvodné“ vráti čísla zo Správy, Admin ich vie uložiť do Správy.'
+                              : s.mnozstvo.druh === 'hlavne'
+                                ? `Rozpočtár zmení „${textPravidla(s.mnozstvo, dl, s.mj)}“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.`
+                                : s.mnozstvo.textDelitela !== undefined
+                                  ? `Rozpočtár zmení „${s.mnozstvo.textDelitela} …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy, Admin ho vie uložiť do Správy.`
+                                  : 'Rozpočtár zmení „jeden na každých …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.'
                           }
                           checked={s.upravitelna}
                           onZmen={(upravitelna) => zmenSucast(i, { ...s, upravitelna })}
@@ -579,5 +598,57 @@ export function OdpoctyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dl
         </Button>
       </Blok>
     </div>
+  )
+}
+
+/**
+ * „Počet z množstva“ → **rezerva a dĺžka kusu** (05 soklové lišty, docs/KONFIGURATOR-PODLAHA.md §6.2 bod 4): „+ [5] %
+ * rezerva“ a „jeden kus na [2,4] m“ s textom pred dĺžkou („lišta má“) – počet = nahor(množstvo + rezerva ÷ dĺžka kusu).
+ * Prázdne pole = bez rezervy / bez delenia.
+ */
+function RezervaADlzka({ p, mj, mjRiadku, onZmen }: { p: Extract<PravidloSucasti, { druh: 'hlavne' }>; mj: string; mjRiadku: string; onZmen: (p: Extract<PravidloSucasti, { druh: 'hlavne' }>) => void }) {
+  return (
+    <fieldset className="grid min-w-0 gap-3 rounded-xl bg-card-2 p-3" data-rz="rezerva-a-dlzka">
+      <legend className="sr-only">Rezerva a dĺžka kusu</legend>
+      <p className="text-[13px] font-medium text-ink-2">
+        Napríklad soklové lišty: obvod miestností 43,60 m + 5 % = 45,78 m, lišta má 2,4 m → 20 ks. Počet sa zaokrúhli nahor na celé {mjL(mjRiadku)}.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PoleCisla
+          popis="Rezerva"
+          hodnota={p.rezerva ?? null}
+          prazdne
+          placeholder="bez rezervy"
+          jednotka="%"
+          onZmen={(x) => onZmen(nastavHlavne(p, { rezerva: x }))}
+          napoveda="Pripočíta sa k množstvu pred delením – na prerez a odpad."
+          className="[&>.relative]:max-w-40"
+          rz="rezerva-pravidla"
+        />
+        <PoleCisla
+          popis="Jeden kus na"
+          hodnota={p.delitel ?? null}
+          prazdne
+          placeholder="bez delenia"
+          jednotka={mjL(mj)}
+          onZmen={(x) => onZmen(nastavHlavne(p, { delitel: x }))}
+          napoveda={`Dĺžka jedného kusu v ${mjL(mj)} – napríklad lišta má 2,4 m. Prázdne = riadok v ${mjL(mj)} bez delenia.`}
+          className="[&>.relative]:max-w-40"
+          rz="dlzka-kusu"
+        />
+      </div>
+      {p.delitel !== undefined && (
+        <Pole
+          popis="Text pred dĺžkou (nepovinné)"
+          value={p.textDelitela ?? ''}
+          maxLength={60}
+          placeholder="jeden kus na"
+          onChange={(e) => onZmen(nastavHlavne(p, { textDelitela: e.currentTarget.value }))}
+          napoveda="V zákazke: „20 ks – … · lišta má [2,4] m“."
+          className="sm:max-w-sm"
+          data-rz="text-dlzky"
+        />
+      )}
+    </fieldset>
   )
 }

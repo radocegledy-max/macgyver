@@ -39,6 +39,7 @@ import { RE_KLUC_POLOZKY } from '@/lib/operacie'
 import { chybaEditora, textChyby } from '@/lib/sprava/definicia/chyby'
 import { nahladNazvu, nazovPolozkySucasti, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
 import {
+  dlazdicaKariet,
   idZNazvu,
   miestoDlazdice,
   nahradDlazdicu,
@@ -84,6 +85,10 @@ export type PolozkaDefinicieSpravy = {
   platnostOd: string | null
   /** cena je príklad zo seedu („príklad – overte“) */
   priklad: boolean
+  /** druhý riadok karty výrobku (výrobca, dekor, rozmer – docs/KONFIGURATOR-PODLAHA.md §6.2 bod 13); chýba = nič */
+  udaje?: { vyrobca?: string; popis?: string; rozmer?: string }
+  /** obrázok položky (`/api/cennik/obrazok/<id>`); chýba = bez obrázka */
+  obrazok?: string | null
 }
 
 /** Údaje editora definície (záložka „Dlaždice a voľby“). */
@@ -184,6 +189,8 @@ export async function polozkyDefinicieDb(
       predajMj: predajZCennika && c.predaj !== undefined ? c.predaj : predaj.predajMj,
       platnostOd: c.platnostOd,
       priklad: c.priklad,
+      ...(z.udaje ? { udaje: z.udaje } : {}),
+      ...(z.obrazok ? { obrazok: z.obrazok } : {}),
     }
   }
   return { polozky, ceny }
@@ -257,6 +264,23 @@ export async function nacitajDefiniciuSpravyDb(tx: DbAleboTransakcia, kod: strin
   }
 }
 
+/**
+ * Položka cenníka a karty výrobkov jej konfigurátora (Správa → Cenník, odkaz „Ponúknuť v konfigurátore“ –
+ * docs/KONFIGURATOR-PODLAHA.md §6.2 bod 13): konfigurátor položky má v aktívnej definícii dlaždicu s kartami → kód,
+ * názov parametra kariet („Podlaha“) a karta, ktorá položku už ponúka (null = zatiaľ žiadna); inak null (odkaz sa
+ * neukáže). Archivovaná položka sa neponúka.
+ */
+export async function kartaPolozkyDb(tx: DbAleboTransakcia, polozkaId: string): Promise<{ kod: string; parameter: string; karta: string | null } | null> {
+  const [p] = await tx.select({ modulKod: katalogPolozka.modulKod, aktivna: katalogPolozka.aktivna }).from(katalogPolozka).where(eq(katalogPolozka.id, polozkaId))
+  if (!p?.modulKod || !p.aktivna) return null
+  const [n] = await tx.select({ definiciaId: nastavenieModulu.definiciaId }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, p.modulKod))
+  if (!n?.definiciaId) return null
+  const def = (await nacitajDefinicie(tx, [n.definiciaId]))[n.definiciaId]
+  const m = def ? dlazdicaKariet(def) : null
+  if (!m) return null
+  return { kod: p.modulKod, parameter: m.parameter.nazov, karta: m.parameter.volby.find((v) => v.katalog === polozkaId)?.nazov ?? null }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Uloženie definície
 // ---------------------------------------------------------------------------------------------------------------
@@ -268,7 +292,15 @@ export function castiDefinicie(def: DefiniciaKonfiguratora | null): Map<string, 
   m.set('texty', def.texty)
   // voľby cien a riadkov (prepis podľa položky, zlučovanie, predaj z cenníka) – bez nich by sa samotná zmena voľby
   // neuložila (žiadna časť by sa nelíšila); chýbajúca voľba = nie
-  m.set('volby', { prepisPodlaPolozky: def.prepisPodlaPolozky === true, zlucitRiadky: def.zlucitRiadky === true, predajZCennika: def.predajZCennika === true })
+  // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 11): rozpočet po sekciách a údaje výrobku do ponuky – iba keď sú
+  // zapnuté (časť 01 – 04 má tvar ako doteraz)
+  m.set('volby', {
+    prepisPodlaPolozky: def.prepisPodlaPolozky === true,
+    zlucitRiadky: def.zlucitRiadky === true,
+    predajZCennika: def.predajZCennika === true,
+    ...(def.rozpocetPoSekciach === true ? { rozpocetPoSekciach: true } : {}),
+    ...(def.udajeDoRiadku === true ? { udajeDoRiadku: true } : {}),
+  })
   m.set('poradie', { kroky: def.kroky.map((k) => k.id), rychleStarty: def.rychleStarty.map((r) => r.id) })
   for (const k of def.kroky) {
     m.set(`krok:${k.id}`, { ...k, dlazdice: k.dlazdice.map((d) => d.id), detaily: k.detaily ? { ...k.detaily, dlazdice: k.detaily.dlazdice.map((d) => d.id) } : null })
@@ -650,7 +682,9 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
     const rovnaka = (p.volby as ParameterSVolbami['volby']).find((v) => v.nazov.trim().toLowerCase() === nazov.toLowerCase())
     if (rovnaka) throw new ChybaDat('konflikt', `Voľba „${rovnaka.nazov}“ už v Správe je – ponúkne sa v ďalších zákazkách.`, { konflikt: 'duplicita' })
     const id = idZNazvu(nazov, p.volby.map((v) => v.id), 'v')
-    const zaklad = { id, nazov, kratko: null, nazovVRiadku: null, neutralna: false, znacky: p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' ? (p.vlastna?.znacky ?? []) : [] }
+    // značky vlastnej voľby zo zákazky (vlastná podlaha „ráta sa do podložky“ – 05), inak podľa „+ vlastná“ v Správe
+    const zoZakazky = m.konfig?.vlastneVolby[`${dl.id}.${p.id}`]?.find((v) => v.id === vstup.volba)?.znacky
+    const zaklad = { id, nazov, kratko: null, nazovVRiadku: null, neutralna: false, znacky: p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' ? [...(zoZakazky ?? p.vlastna?.znacky ?? [])] : [] }
     // vlastný variant materiálu k práci: nový variant (balenie a spotreba zo zákazky), cena do mapy riadkov
     if (p.typ === 'cena' && riadkyVariantu(dl, p.id).length > 0) {
       const vlastna = vlastnyVariant(dl.id, p.id, vstup.volba)
@@ -678,13 +712,8 @@ export async function ulozVolbuDoSpravyDb(tx: DbAleboTransakcia, vstup: VstupUlo
   // „4 m na kus“ / „1 na každé 5“ / pevné množstvo do Správy (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9): nové
   // číslo do súčasti aktívnej revízie – nová revízia (copy-on-write), zákazka ostáva na svojej revízii a svojom čísle
   if (vstup.druh === 'pravidlo') {
-    // 05 (docs/KONFIGURATOR-PODLAHA.md §9.1 krok 4): rezerva a dĺžka kusu (pravidlo `hlavne`) zatiaľ iba hláška – zápis
-    // do Správy dorobí balík Správy (B2)
-    const m = vsetkyDlazdice(def).find((x) => x.dlazdica.id === vstup.dlazdica)?.dlazdica.sucasti.find((x) => x.id === vstup.sucast)?.mnozstvo
-    const lista = m?.druh === 'hlavne' && (m.rezerva !== undefined || m.delitel !== undefined)
-    if ((vstup.rezerva ?? null) !== null || (lista && vstup.delitel !== null)) {
-      throw new ChybaDat('neplatne', 'Uloženie rezervy a dĺžky kusu do Správy ešte nie je hotové – upravte ich v Správe › Konfigurátory.')
-    }
+    // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 12): aj „jedno vystačí na 12 m²“ (desatinný deliteľ plochy), „lišta má
+    // 2,5 m“ a „+ 8 %“ rezervy líšt – číslo do pravidla, ostatné polia pravidla ostávajú
     const v = ulozPravidloDoDefinicie(def, vstup)
     if ('chyba' in v) throw new ChybaDat('neplatne', v.chyba)
     const bez = { katalogPolozkaId: null, novaPolozka: false, cenaId: null }

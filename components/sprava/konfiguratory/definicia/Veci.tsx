@@ -7,9 +7,11 @@ import { Segmented } from '@/components/ui/Segmented'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { miestoKusu } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, MiestoKusu, PravidloSucasti, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
-import { dalsieMiesto, druhMiesta, duplicitneMiesta, miestoDruhu, nastavDelitel, nastavTvaryVeci, nastavZRiadkov, sucastiSoZnackouRiadku, znackyRiadkovDefinicie, type DruhMiesta } from '@/lib/sprava/definicia/formular'
+import { dalsieMiesto, druhMiesta, duplicitneMiesta, miestoDruhu, nastavDelitel, nastavPlochuDlazdic, nastavTvaryVeci, nastavZRiadkov, sucastiSoZnackouRiadku, znackyRiadkovDefinicie, type DruhMiesta } from '@/lib/sprava/definicia/formular'
 import { MIESTA_KUSU, textMiestaKusu } from '@/lib/sprava/definicia/texty'
 import { dlazdiceSoZnackou, posunVZozname, znackyDlazdic } from '@/lib/sprava/definicia/upravy'
+import { mjL } from '@/lib/kalkulacia/format'
+import { PodmienkaVyskytuEditor } from './Podmienka'
 import { PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku } from './prvky'
 
 /**
@@ -161,6 +163,8 @@ export function PravidloKusovDlazdic({
   }
   const n = p.delitel === undefined ? null : d(p.delitel)
   const tvarDelitela = n === null ? p.tvary[2] : n.eq(1) ? p.tvary[0] : n.lt(5) ? p.tvary[1] : p.tvary[2]
+  // plocha dlaždíc z miestností (05 podložka pod podlahy): m² s rezervou ÷ „jedno vystačí na“, iba pri voľbe – podľa tvaru
+  if (!riadky && ratane.length > 0 && ratane.every((x) => x.mnozstvo.druh === 'miestnosti')) return <PlochaDlazdic p={p} nazov={dl.nazov} ratane={ratane} zoznam={zoznam} onZmen={onZmen} />
   return (
     <div className="grid gap-3" data-rz="pravidlo-kusov-dlazdic">
       <Segmented
@@ -265,5 +269,82 @@ export function TvaryVeci({ dl, onZmen }: { dl: Dlazdica; onZmen: (dl: Dlazdica)
         <Pole popis="Pri 5 a viac" value={t[2]} maxLength={40} onChange={(e) => zmen(2, e.currentTarget.value)} placeholder="zásuviek" />
       </div>
     </fieldset>
+  )
+}
+
+/**
+ * Pravidlo „Počet dlaždíc so značkou“ nad **plochou** (05 Podložka, docs/KONFIGURATOR-PODLAHA.md §6.2 bod 4): m² dlaždíc
+ * so značkou (s rezervou na prerez) ÷ „jedno vystačí na [15] m²“ nahor, text pred číslom, „Iba pri voľbe …“ (podložka
+ * iba pod podlahy, ktoré ju potrebujú) a text pri ostatných („Vinyl SPC má podložku v sebe“). Deliteľ smie byť
+ * desatinný.
+ */
+function PlochaDlazdic({
+  p,
+  nazov,
+  ratane,
+  zoznam,
+  onZmen,
+}: {
+  p: Extract<PravidloSucasti, { druh: 'kusyDlazdic' }>
+  /** názov dlaždice, ktorá plochu ráta (zaškrtnutie na karte „Ráta sa do …“) */
+  nazov: string
+  ratane: readonly Dlazdica[]
+  zoznam: readonly string[]
+  onZmen: (p: Extract<PravidloSucasti, { druh: 'kusyDlazdic' }>) => void
+}) {
+  const prva = ratane[0] as Dlazdica
+  const mj = mjL(prva.mj)
+  return (
+    <div className="grid gap-3" data-rz="plocha-dlazdic">
+      <VyberPola popis="Značka dlaždíc, ktorých plocha sa ráta" value={p.znacka} onChange={(e) => onZmen({ ...p, znacka: e.currentTarget.value })} napoveda="Značku dostane dlaždica v Základe › Značky dlaždice.">
+        {zoznam.map((z) => (
+          <option key={z} value={z}>
+            {z}
+          </option>
+        ))}
+      </VyberPola>
+      <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="ratane-dlazdice">
+        Ráta sa plocha (s rezervou na prerez): <strong className="font-bold text-ink">{ratane.map((x) => x.nazov).join(', ')}</strong>
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PoleCisla
+          popis="Jedno balenie vystačí na"
+          hodnota={p.delitel ?? null}
+          prazdne
+          jednotka={mj}
+          onZmen={(x) => onZmen(nastavDelitel(p, x))}
+          napoveda={`Počet balení = plocha ÷ toto číslo, zaokrúhlené nahor – napríklad 48,55 ${mj} pri 15 ${mj} = 4 balenia. Smie mať desatinnú čiarku.`}
+          className="[&>.relative]:max-w-40"
+          rz="delitel"
+        />
+        <Pole
+          popis="Text pred číslom (nepovinné)"
+          value={p.textDelitela ?? ''}
+          maxLength={60}
+          placeholder="jedno vystačí na"
+          onChange={(e) => onZmen(nastavPlochuDlazdic(p, { textDelitela: e.currentTarget.value }))}
+          napoveda="V zákazke: „4 bal – jedno vystačí na [15] m²“."
+          data-rz="text-delitela"
+        />
+      </div>
+      <div data-rz="iba-pri-volbe-plochy">
+        <PodmienkaVyskytuEditor popis="Ráta sa iba pri voľbe" vzdy="Pri všetkých" hodnota={p.ak ?? null} onZmen={(ak) => onZmen(nastavPlochuDlazdic(p, { ak }))} dlazdica={prva} rz="ak-plochy" />
+        <p className="mt-1 text-[13px] font-medium text-ink-2">
+          Napríklad iba podlahy, pod ktoré patrí podložka – karta to dostane zaškrtnutím „Ráta sa do {nazov}“.
+        </p>
+      </div>
+      {p.ak !== undefined && (
+        <Pole
+          popis="Pri ostatných (nepovinné)"
+          value={p.textMimo ?? ''}
+          maxLength={80}
+          placeholder="má podložku v sebe"
+          onChange={(e) => onZmen(nastavPlochuDlazdic(p, { textMimo: e.currentTarget.value }))}
+          napoveda="V zákazke pri podlahe, ktorá sa neráta: „Vinyl SPC má podložku v sebe“."
+          className="sm:max-w-md"
+          data-rz="text-mimo"
+        />
+      )}
+    </div>
   )
 }

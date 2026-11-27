@@ -618,29 +618,46 @@ export function ulozSpotrebuDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaSpo
   return { definicia: nahradDlazdicu(def, nahradParameter(dl, novy)) }
 }
 
-/** Vstup „Uložiť do Správy“ čísla pravidla zo zákazky: „4 m na kus“ (`krat`) alebo „1 na každé 5“ (`delitel`). */
-export type ZmenaPravidla = { dlazdica: Id; sucast: Id; krat: Cislo | null; delitel: Cislo | null }
+/**
+ * Vstup „Uložiť do Správy“ čísla pravidla zo zákazky: „4 m na kus“ (`krat`), „1 na každé 5“ / „jedno vystačí na
+ * 15 m²“ / „lišta má 2,4 m“ (`delitel`) alebo „+ 5 %“ (`rezerva` pravidla „Počet z množstva“ – 05; chýba = bez zmeny).
+ */
+export type ZmenaPravidla = { dlazdica: Id; sucast: Id; krat: Cislo | null; delitel: Cislo | null; rezerva?: Cislo | null }
+
+/** Rovnaké číslo ako v Správe = pôvodný reťazec (zhoda „Správa už má tieto hodnoty“ aj pri „15“ a „15.0“). */
+const rovnakeCislo = (nove: Cislo, stare: Cislo | undefined): Cislo => (stare !== undefined && d(nove).eq(d(stare)) ? stare : nove)
 
 /**
- * Zapíše číslo pravidla zo zákazky do súčasti definície (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9): `krat` do
- * pravidla „podľa počtu kusov“ (1 = pole preč, ako formulár) alebo pevného množstva, `delitel` do pravidla kusov so
- * značkou. Vráti novú definíciu alebo ľudskú vetu, prečo to nejde (riadok už nie je, ráta sa inak, nič sa nezmenilo).
+ * Zapíše číslo pravidla zo zákazky do súčasti definície (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9,
+ * docs/KONFIGURATOR-PODLAHA.md §6.2 bod 12): `krat` do pravidla „podľa počtu kusov“ (1 = pole preč, ako formulár) alebo
+ * pevného množstva, `delitel` do pravidla kusov so značkou (aj desatinný – m² v balení) alebo do pravidla „Počet
+ * z množstva“ s dĺžkou kusu (lišta má 2,4 m), `rezerva` do pravidla „Počet z množstva“ s rezervou. Ostatné polia
+ * pravidla ostávajú. Vráti novú definíciu alebo ľudskú vetu, prečo to nejde (riadok už nie je, ráta sa inak, nič sa
+ * nezmenilo).
  */
 export function ulozPravidloDoDefinicie(def: DefiniciaKonfiguratora, z: ZmenaPravidla): { definicia: DefiniciaKonfiguratora } | { chyba: string } {
   const dl = miestoDlazdice(def, z.dlazdica)?.dlazdica
   const s = dl?.sucasti.find((x) => x.id === z.sucast)
   if (!dl || !s) return { chyba: 'Tento riadok už v Správe nie je – upravte ho v Správe › Konfigurátory.' }
-  if (z.krat === null && z.delitel === null) return { chyba: 'Číslo sa nezmenilo – nie je čo uložiť.' }
+  const rezerva = z.rezerva ?? null
+  if (z.krat === null && z.delitel === null && rezerva === null) return { chyba: 'Číslo sa nezmenilo – nie je čo uložiť.' }
   const inak = { chyba: `Riadok „${s.nazov}“ sa v Správe ráta inak – číslo upravte v Správe › Konfigurátory.` }
   let mnozstvo = s.mnozstvo
   if (z.krat !== null) {
-    if (mnozstvo.druh === 'hlavne') mnozstvo = d(z.krat).eq(1) ? { druh: 'hlavne' } : { druh: 'hlavne', krat: z.krat }
-    else if (mnozstvo.druh === 'pevne') mnozstvo = { druh: 'pevne', mnozstvo: z.krat }
+    if (mnozstvo.druh === 'hlavne') {
+      const zvysok = bezPoli(mnozstvo, 'krat')
+      mnozstvo = d(z.krat).eq(1) ? zvysok : { ...zvysok, krat: rovnakeCislo(z.krat, mnozstvo.krat) }
+    } else if (mnozstvo.druh === 'pevne') mnozstvo = { druh: 'pevne', mnozstvo: rovnakeCislo(z.krat, mnozstvo.mnozstvo) }
     else return inak
   }
   if (z.delitel !== null) {
-    if (mnozstvo.druh !== 'kusyDlazdic') return inak
-    mnozstvo = { ...mnozstvo, delitel: z.delitel }
+    // „Počet z množstva“ smie dostať dĺžku kusu iba vtedy, keď ju v Správe má (lišty) – „4 m na kus“ 04 deliteľ nemá
+    if (mnozstvo.druh === 'kusyDlazdic' || (mnozstvo.druh === 'hlavne' && mnozstvo.delitel !== undefined)) mnozstvo = { ...mnozstvo, delitel: rovnakeCislo(z.delitel, mnozstvo.delitel) }
+    else return inak
+  }
+  if (rezerva !== null) {
+    if (mnozstvo.druh !== 'hlavne' || mnozstvo.rezerva === undefined) return inak
+    mnozstvo = { ...mnozstvo, rezerva: rovnakeCislo(rezerva, mnozstvo.rezerva) }
   }
   return { definicia: nahradDlazdicu(def, { ...dl, sucasti: dl.sucasti.map((x) => (x.id === s.id ? { ...x, mnozstvo } : x)) }) }
 }
@@ -746,4 +763,189 @@ export function novaSucastVeci(dl: Dlazdica, nazov: string, mj: string | null, k
     zapnuta: false,
     cip: meno.slice(0, 60),
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Podlaha (docs/KONFIGURATOR-PODLAHA.md §6): karty výrobkov, „+ Podlaha z cenníka“, značky, na ktoré sa pýtajú
+// pravidlá, hlavná súčasť, rezerva výskytu – editor ukáže nové polia podľa tvaru definície (karty), nie podľa kódu
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Definícia má tvar „podláh“ (05): aspoň jedna dlaždica s kartami výrobkov. Editor podľa toho ukáže polia 05 aj tam, kde
+ * ešte nie sú vyplnené (rezerva pri dlaždici z miestností, dĺžka kusu, „Riadok nesie dlaždicu“, „okrem“ …) – definície
+ * bez kariet (01 – 04) ich nevidia, kým ich samy nemajú.
+ */
+export function maKarty(def: DefiniciaKonfiguratora): boolean {
+  return vsetkyDlazdice(def).some(({ dlazdica }) => dlazdica.kartyVolieb !== undefined)
+}
+
+/** Cenové parametre dlaždice, z ktorých sa dajú robiť karty (karty volieb – „karty výrobkov podľa …“). */
+export function parametreKariet(dl: Pick<Dlazdica, 'parametre'>): ParameterCeny[] {
+  return dl.parametre.filter((p): p is ParameterCeny => p.typ === 'cena')
+}
+
+/**
+ * „Ako sa ukážu výskyty“: zoznam (pole preč) alebo karty výrobkov podľa cenového parametra s nadpisom nad blokmi. Karty
+ * potrebujú „Dá sa pridať viackrát“ – zapnutie ho doplní; návrh množstva karty nemajú (vypne sa).
+ */
+export function nastavKarty(dl: Dlazdica, karty: { parameter: Id; nadpis: string } | null): Dlazdica {
+  if (karty === null) return bezPoli(dl, 'kartyVolieb')
+  return {
+    ...dl,
+    kartyVolieb: { parameter: karty.parameter, nadpis: karty.nadpis },
+    opakovanie: dl.opakovanie ?? { pridatText: `ďalšiu ${dl.nazov.toLowerCase()}` },
+    navrhMnozstva: null,
+  }
+}
+
+/** Názov karty z položky cenníka bez krátkej prípony za čiarkou („Podlaha vinylová SPC, klik sys.“ → „Podlaha vinylová SPC“). */
+export function nazovKartyZPolozky(nazov: string): string {
+  const n = nazov.trim()
+  const bez = n.replace(/,\s*[^,]{1,15}$/, '').trim()
+  return (bez || n).slice(0, 120)
+}
+
+/** Značka, na ktorú sa pýta pravidlo inej dlaždice („Ráta sa do Podložka pod podlahu“): značka a názov tej dlaždice. */
+export type ZnackaPravidla = { znacka: string; dlazdica: string }
+
+/** Značky voľby v podmienke výskytu nad parametrom `parameter` (aj pod „nie“, „všetky“, „niektorá“). */
+function znackyVPodmienke(p: PodmienkaVyskytu | undefined, parameter: Id, out: Set<string>): void {
+  if (!p) return
+  if ('nie' in p) return znackyVPodmienke(p.nie, parameter, out)
+  if ('vsetky' in p) return p.vsetky.forEach((x) => znackyVPodmienke(x, parameter, out))
+  if ('niektora' in p) return p.niektora.forEach((x) => znackyVPodmienke(x, parameter, out))
+  if ('znacka' in p && p.parameter === parameter) out.add(p.znacka)
+}
+
+/**
+ * Značky volieb parametra `parameter` dlaždice `dl`, na ktoré sa pýtajú pravidlá definície (`kusyDlazdic.ak` dlaždíc,
+ * ktoré rátajú plochu alebo kusy dlaždíc so značkou, ktorú `dl` má): podložka ráta iba podlahy so značkou `podlozka`.
+ * Editor ich pri voľbe ukáže ako zaškrtnutie s ľudským menom („Ráta sa do Podložka pod podlahu“), ostatné značky ako
+ * dnes. Poradie podľa definície, bez opakovania.
+ */
+export function znackyPravidiel(def: DefiniciaKonfiguratora, dl: Pick<Dlazdica, 'id' | 'znacky'>, parameter: Id): ZnackaPravidla[] {
+  const out: ZnackaPravidla[] = []
+  const vlastne = new Set(dl.znacky ?? [])
+  for (const { dlazdica } of vsetkyDlazdice(def)) {
+    if (dlazdica.id === dl.id) continue
+    for (const s of dlazdica.sucasti) {
+      if (s.mnozstvo.druh !== 'kusyDlazdic' || !vlastne.has(s.mnozstvo.znacka)) continue
+      const z = new Set<string>()
+      znackyVPodmienke(s.mnozstvo.ak, parameter, z)
+      for (const znacka of z) if (!out.some((x) => x.znacka === znacka)) out.push({ znacka, dlazdica: dlazdica.nazov })
+    }
+  }
+  return out
+}
+
+/** Značka voľby zapnutá / vypnutá (zaškrtnutie „Ráta sa do …“); poradie ostatných značiek ostáva. */
+export function nastavZnacku(znacky: readonly string[], znacka: string, ano: boolean): string[] {
+  const bez = znacky.filter((z) => z !== znacka)
+  return ano ? [...bez, znacka] : bez
+}
+
+/** Vstup „+ Podlaha z cenníka“: položka cenníka, názov karty, krátky názov (agent, popis) a značky (podložka). */
+export type NovaKarta = { katalog: Uuid; nazov: string; kratko: string | null; znacky: readonly string[] }
+
+/** Dlaždica s kartami a jej parameter kariet (cenový); inak null. */
+export function dlazdicaKariet(def: DefiniciaKonfiguratora, id?: Id): { dlazdica: Dlazdica; parameter: ParameterCeny } | null {
+  for (const { dlazdica } of vsetkyDlazdice(def)) {
+    if (id !== undefined && dlazdica.id !== id) continue
+    const k = dlazdica.kartyVolieb
+    const p = k ? dlazdica.parametre.find((x): x is ParameterCeny => x.id === k.parameter && x.typ === 'cena') : undefined
+    if (p) return { dlazdica, parameter: p }
+  }
+  return null
+}
+
+/**
+ * „+ Podlaha z cenníka“ (§6.1, §10.1 bod 3): nová karta = nová voľba parametra kariet s položkou cenníka, názvom,
+ * krátkym názvom a značkami (podložka). `upravit` = id existujúcej karty, ktorá sa nahradí (úprava karty v Správe).
+ * Vráti definíciu a id karty, alebo ľudskú vetu, prečo to nejde.
+ */
+export function ulozKartu(def: DefiniciaKonfiguratora, dlazdica: Id, k: NovaKarta, upravit: Id | null = null): { definicia: DefiniciaKonfiguratora; volba: Id } | { chyba: string } {
+  const m = dlazdicaKariet(def, dlazdica)
+  if (!m) return { chyba: 'Dlaždica s kartami už v konfigurátore nie je – načítajte stránku znova.' }
+  const { dlazdica: dl, parameter: p } = m
+  const nazov = k.nazov.trim()
+  if (!nazov) return { chyba: 'Doplňte názov karty – rozpočtár ho uvidí na karte.' }
+  const ina = p.volby.find((v) => v.id !== upravit && v.nazov.trim().toLowerCase() === nazov.toLowerCase())
+  if (ina) return { chyba: `Karta „${ina.nazov}“ už v konfigurátore je – zvoľte iný názov.` }
+  const ta = p.volby.find((v) => v.katalog === k.katalog && v.id !== upravit)
+  if (ta) return { chyba: `Položku cenníka už ponúka karta „${ta.nazov}“ – vyberte inú položku alebo upravte tú kartu.` }
+  const kratko = k.kratko?.trim() ? k.kratko.trim().slice(0, 60) : null
+  const povodna = upravit === null ? undefined : p.volby.find((v) => v.id === upravit)
+  if (upravit !== null && !povodna) return { chyba: 'Táto karta už v konfigurátore nie je – načítajte stránku znova.' }
+  const volba: VolbaCeny = povodna
+    ? { ...povodna, nazov: nazov.slice(0, 120), kratko, katalog: k.katalog, znacky: [...k.znacky] }
+    : { id: idZNazvu(nazov, p.volby.map((v) => v.id), 'v'), nazov: nazov.slice(0, 120), kratko, nazovVRiadku: null, neutralna: false, znacky: [...k.znacky], katalog: k.katalog, rozmer: null }
+  const volby = povodna ? p.volby.map((v) => (v.id === volba.id ? volba : v)) : [...p.volby, volba]
+  return { definicia: nahradDlazdicu(def, nahradParameter(dl, { ...p, volby })), volba: volba.id }
+}
+
+/**
+ * Odstráni kartu (voľbu parametra kariet): predvolená voľba prejde na prvú zvyšnú, mapovanie prepojenia na ňu zmizne
+ * (voľba tam sa potom riadi „iné“). Ostatné odkazy (rýchly štart s touto voľbou) overenie opíše vetou.
+ */
+export function odstranKartu(def: DefiniciaKonfiguratora, dlazdica: Id, volba: Id): DefiniciaKonfiguratora {
+  const m = dlazdicaKariet(def, dlazdica)
+  if (!m) return def
+  const { dlazdica: dl, parameter: p } = m
+  const volby = p.volby.filter((v) => v.id !== volba)
+  const predvolena = p.predvolena === volba ? (volby[0]?.id ?? null) : p.predvolena
+  let upravena = nahradParameter(dl, { ...p, volby, predvolena })
+  const pr = upravena.prepojenie
+  if (pr && pr.parameter === p.id) {
+    const mapa = Object.fromEntries(Object.entries(pr.volby).filter(([, tu]) => tu !== volba))
+    upravena = { ...upravena, prepojenie: { ...pr, volby: mapa, inak: pr.inak === volba ? null : pr.inak } }
+  }
+  return nahradDlazdicu(def, upravena)
+}
+
+/**
+ * „Riadok nesie dlaždicu“ (`Sucast.hlavna`): najviac jedna súčasť – zapnutie pri jednej ju zruší pri ostatných; null =
+ * žiadna (✕ v rozpočte potom iba vypne riadok).
+ */
+export function nastavHlavnu(dl: Dlazdica, sucast: Id | null): Dlazdica {
+  return { ...dl, sucasti: dl.sucasti.map((s) => (s.id === sucast ? { ...s, hlavna: true as const } : bezPoli(s, 'hlavna'))) }
+}
+
+/** Rezerva → „Dá sa zadať vlastná (%)“: zapnuté s textom čipu („vlastná“), vypnuté = pole preč. */
+export function nastavVlastnuRezervu(p: ParameterRezervy, text: string | null): ParameterRezervy {
+  return text === null ? bezPoli(p, 'vlastna') : { ...p, vlastna: { text: text.slice(0, 40) } }
+}
+
+/**
+ * Rezerva na prerez pri dlaždici z miestností (05): 5 % (predvolená, rovné kladenie) a 10 %, s vlastným percentom –
+ * rovnako ako zo seedu; Admin ju potom upraví v zozname.
+ */
+export function novaRezervaNaPrerez(dl: Pick<Dlazdica, 'parametre'>): ParameterRezervy {
+  const v = (percento: string, nazov: string, neutralna = false): VolbaPriplatku => ({ ...zakladVolby(`r${percento}`, nazov), kratko: `${percento} %`, neutralna, percento })
+  return {
+    id: idZNazvu('Rezerva na prerez', dl.parametre.map((p) => p.id), 'p'),
+    nazov: 'Rezerva na prerez',
+    podmienka: null,
+    typ: 'rezerva',
+    volby: [v('5', '5 % · rovné kladenie', true), v('10', '10 % · šikmo alebo členité miestnosti')],
+    predvolena: 'r5',
+    vlastna: { text: 'vlastná' },
+  }
+}
+
+/** Frázy alebo slová pre agenta z textu (oddelené čiarkou alebo novým riadkom) – normalizované, bez opakovania, najviac 10. */
+export function frazyZTextu(text: string, max = 120): string[] {
+  const out: string[] = []
+  for (const x of text.split(/[,\n]/)) {
+    const f = norm(x).replace(/\s+/g, ' ').trim().slice(0, max)
+    if (f && !out.includes(f)) out.push(f)
+  }
+  return out.slice(0, 10)
+}
+
+/** Pole frázy (prázdny zoznam = pole preč). */
+export function sFrazami<T extends object, K extends string>(o: T, kluc: K, frazy: readonly string[]): T {
+  const kopia = { ...o } as Record<string, unknown>
+  if (frazy.length > 0) kopia[kluc] = [...frazy]
+  else delete kopia[kluc]
+  return kopia as T
 }
