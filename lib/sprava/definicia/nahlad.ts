@@ -115,12 +115,15 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
 /**
  * Miestnosti náhľadu rýchlych štartov: šablóny „v novej zákazke“, inak všetky s rozmermi (v poradí šablóny). Definícia
  * s vecami bez plôch (03 – kusy po miestnostiach; `def`) ráta aj miestnosti bez rozmerov – pri veciach rozmery
- * nerozhodujú.
+ * nerozhodujú. Šablóna bez názvu (miestnosti z importu vzorového Excelu – iba kód „1.01“) nie je typická miestnosť:
+ * do náhľadu nejde, kým má firma aspoň jednu pomenovanú (inak by zvyčajné počty rátali aj tieto zvyšky).
  */
 export function miestnostiNahladu(sablona: readonly SablonaMiestnosti[], def?: DefiniciaKonfiguratora): Miestnost[] {
   const zdroje = def ? dlazdiceModulu(def, { vlastneDlazdice: [] }).map((x) => x.dlazdica.mnozstvo.druh) : []
   const bezRozmerov = zdroje.includes('kusyVMiestnostiach') && !zdroje.some((z) => z === 'miestnosti' || z === 'odvodene')
-  const sRozmerom = bezRozmerov ? sablona : sablona.filter((s) => s.dlzka !== null && s.sirka !== null)
+  const pomenovane = sablona.filter((s) => s.nazov.trim() !== '')
+  const zaklad = pomenovane.length > 0 ? pomenovane : sablona
+  const sRozmerom = bezRozmerov ? zaklad : zaklad.filter((s) => s.dlzka !== null && s.sirka !== null)
   const vNovej = sRozmerom.filter((s) => s.vNovejZakazke)
   return (vNovej.length > 0 ? vNovej : sRozmerom).map((s, i) => ({
     kod: s.kod,
