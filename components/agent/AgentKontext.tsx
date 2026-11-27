@@ -14,15 +14,38 @@ import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
-import { otazkaMiesta, vetaBezMiesta, vetyPoctu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
+import { otazkaKarty, otazkaMiesta, vetaBezMiesta, vetaKartyBezMiesta, vetyKariet, vetyOdporucania, vetyPoctu, vetyPrepojenia, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
-import { kodyVoVolbach, zdrojeDefinicie, type DefiniciaKonfiguratora, type KonfigModulu, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
+import {
+  kodyVoVolbach,
+  modulyNaCitanie,
+  najdiDlazdicu,
+  pridajZoStartu,
+  startZOdporucania,
+  vyskytySPrepojenia,
+  zdrojeDefinicie,
+  zdrojeGenerovania,
+  type DefiniciaKonfiguratora,
+  type KonfigModulu,
+  type SablonaMiestnosti,
+  type VysledokPridaniaZoStartu,
+  type ZdrojPrac,
+} from '@/lib/kalkulacia/konfigurator'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
-import type { KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { pridajZPrikazu, vyplnZvycajneZPrikazu, type VysledokPrikazuPrac, type VysledokZvycajnychPrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import { pridajPodlaPrepojenia, type KontextAkcie, type PridaneZPrepojenia } from '@/lib/konfigurator/dynamicky/akcie'
+import {
+  kodyNavrhuMiestnosti,
+  pridajKartyZPrikazu,
+  pridajZPrikazu,
+  vetaBezPrepojenia,
+  vyplnZvycajneZPrikazu,
+  type VysledokKarietPrikazu,
+  type VysledokPrikazuPrac,
+  type VysledokZvycajnychPrikazu,
+} from '@/lib/konfigurator/dynamicky/prace'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { TRASY } from '@/lib/moduly'
@@ -144,6 +167,12 @@ type HodnotaAgenta = {
    * Vrátiť, veta vo výsledku panela, úloha bez AI; false = práca sa nedá pridať (už je zapnutá, bez práva)
    */
   pridajPracu: (id: string) => boolean
+  /**
+   * tlačidlo súvislosti prepojenia (kolo k16 – „V Stavbe – práca sa kladie plávajúca podlaha v miestnosti Chodba, ale
+   * podlaha pre ňu nie je.“): to isté ako pás návrhu a fráza „podlaha ako pokládka“ – jedna dávka, veta s Vrátiť vo
+   * výsledku panela; false = nedá sa (bez práva, iná obrazovka)
+   */
+  pridajPrepojenie: (dlazdica: string) => boolean
 }
 
 /** Stav panela pre jeho obsah (pole, výsledok, časti). */
@@ -484,6 +513,18 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     [priklady],
   )
 
+  /**
+   * Stav konfigurátorov, ktoré definícia iba číta (prepojenie 05 na plávajúcu podlahu 01, kolo k16) – z uloženého
+   * stavu obchodu; obrazovka ho do akcií nemusí dať (`KontextAkcie.ine`).
+   */
+  const ineZakazky = useCallback(
+    (def: DefiniciaKonfiguratora): Readonly<Record<string, ZdrojPrac>> | undefined => {
+      const kody = modulyNaCitanie(def)
+      return obchod && kody.length > 0 ? zdrojeGenerovania(obchod.stav().rozpocet, definicie, def, kody) : undefined
+    },
+    [obchod, definicie],
+  )
+
   // ------------------------------------------------------------------------------------------- vykonanie
 
   /** Zmena zákazky z pravidla (konfigurátory, miestnosti): jedna dávka cez obchod = jedno Vrátiť. */
@@ -670,6 +711,189 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     [spusta, porovnanie, obchod, uloha],
   )
 
+  /**
+   * Karty volieb z príkazu (kolo k16, docs/KONFIGURATOR-PODLAHA.md §8.1): s miestnosťami jedna zmena volieb ako klik
+   * (spolu s ostatnými časťami príkazu – veci, dlaždice), veta slovami s Vrátiť; jediná karta bez miestnosti = otázka
+   * čipmi (miestnosti zákazky, návrhy „Naraz:“) – čip zopakuje príkaz a musí pravidlom prejsť; nič sa nehádá.
+   */
+  const vykonajKarty = useCallback(
+    (r: Extract<Rozpoznanie, { druh: 'dlazdice' }>, text: string, o: ObsluhaDlazdic) => {
+      if (!obchod) return
+      const uprav = o.uprav
+      if (!uprav) {
+        neviem(null)
+        return
+      }
+      const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+      const karty = r.karty ?? []
+      const bez = karty.filter((x) => x.miestnosti === null)
+      const ostatne = r.zapnut.length + r.uzZapnute.length + (r.kusy?.length ?? 0) + r.nejasne.length + r.nenajdene.length + (r.bezMiesta?.length ?? 0)
+      const ine = ineZakazky(o.definicia)
+      const prva = bez[0]
+      if (prva && bez.length === karty.length && karty.length === 1 && ostatne === 0) {
+        if (miestnosti.length === 0) {
+          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety('Zákazka zatiaľ nemá miestnosti – najprv ich pridajte (napríklad „obývačka 4x5“).'), vratit: null })
+          void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+          return
+        }
+        const d = o.dlazdice.find((x) => x.id === prva.id)
+        const dl = najdiDlazdicu(o.definicia, prva.id)
+        const volby = d?.karty?.volby ?? []
+        const ta = volby.find((v) => v.id === prva.volba)
+        const ina = (kod: string) => volby.find((v) => v.id !== prva.volba && v.kody.includes(kod))
+        const q = otazkaKarty(
+          prva.cast,
+          miestnosti.map((m) => {
+            const x = ina(m.kod)
+            return { kod: m.kod, nazov: m.nazov, ina: x ? (x.kratko ?? x.nazov) : null, uz: ta?.kody.includes(m.kod) ?? false }
+          }),
+          (dl?.navrhyMiestnosti ?? []).map((n) => {
+            const kody = dl ? kodyNavrhuMiestnosti({ miestnosti, ine }, dl, n) : []
+            return { id: n.id, text: n.text, pocet: kody.some((kod) => !ta?.kody.includes(kod)) ? kody.length : 0 }
+          }),
+        )
+        // čip musí pravidlom naozaj prejsť ako tá istá karta do tej miestnosti / toho návrhu
+        const k = kontextPrikazu(stav)
+        const prejde = (prikaz: string, kluc: string) => {
+          const x = rozpoznajPrikaz(prikaz, k)
+          if (x.druh !== 'dlazdice' || x.zapnut.length + x.uzZapnute.length + x.nejasne.length + x.nenajdene.length + (x.kusy?.length ?? 0) + (x.bezMiesta?.length ?? 0) > 0) return false
+          const [y, ...dalsie] = x.karty ?? []
+          if (!y || dalsie.length > 0 || y.id !== prva.id || y.volba !== prva.volba) return false
+          return kluc.startsWith('naraz:') ? !!y.miestnosti && typeof y.miestnosti === 'object' && 'naraz' in y.miestnosti && `naraz:${y.miestnosti.naraz}` === kluc : Array.isArray(y.miestnosti) && y.miestnosti.join(',') === kluc
+        }
+        setVysledok({
+          druh: 'volby',
+          ai: false,
+          text: q.text,
+          volby: q.volby.flatMap((x) => {
+            const prikaz = x.prikazy.find((p) => prejde(p, x.kluc))
+            return prikaz ? [{ kluc: x.kluc, nazov: x.nazov, akcia: { druh: 'prikaz' as const, text: prikaz } }] : []
+          }),
+        })
+        return
+      }
+      const drz: { x: VysledokPrikazuPrac | null; y: VysledokKarietPrikazu | null } = { x: null, y: null }
+      const vysledokUpravy = uprav((k, konfig) => {
+        const kk: KontextAkcie = { ...k, ...(k.ine ?? ine ? { ine: k.ine ?? ine } : {}) }
+        let c = konfig
+        let ukaz: { dlazdica: string; vyskyt: string } | null = null
+        if (r.zapnut.length + (r.kusy?.length ?? 0) > 0) {
+          const x = pridajZPrikazu(kk, c, { zapnut: r.zapnut, kusy: r.kusy ?? [] })
+          drz.x = x
+          c = x.konfig
+          ukaz = x.ukaz
+        }
+        const y = pridajKartyZPrikazu(kk, c, karty)
+        drz.y = y
+        return y.konfig === konfig ? null : { konfig: y.konfig, ukaz: y.ukaz ?? ukaz }
+      })
+      if (vysledokUpravy === 'chyba' || drz.y === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Nepodarilo sa to pridať – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      const dlKariet = najdiDlazdicu(o.definicia, karty[0]?.id ?? '')
+      const vk = vetyKariet(drz.y, miestnosti, dlKariet ? vetaBezPrepojenia(o.definicia, dlKariet.id) : null)
+      const prazdne = { zapnute: [], kusy: [], veci: [], nerozdelene: [], chyby: [], ponechane: [] }
+      const vv = vetyVeci(drz.x ?? prazdne, r, o.dlazdice, miestnosti, o.definicia.texty.inde ?? 'Inde')
+      const casti = [
+        ...(vk.hlavna === 'Nič sa nezmenilo.' ? [] : [vk.hlavna, ...vk.dalsie]),
+        ...(vv.hlavna === 'Nič sa nezmenilo.' ? [] : [vv.hlavna, ...vv.dalsie]),
+        ...bez.map((x) => vetaKartyBezMiesta(x.cast, miestnosti)),
+      ]
+      const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
+      const ulozene = vysledokUpravy === 'ulozene'
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.stav().historia.spat : null })
+      void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
+    },
+    [obchod, neviem, ineZakazky, kontextPrikazu, stav, uloha],
+  )
+
+  /**
+   * „podlaha ako pokládka“ (kolo k16) a tlačidlo súvislosti prepojenia: to isté ako pás návrhu z iného konfigurátora
+   * (`pridajPodlaPrepojenia`) – jedna zmena volieb, jedno Vrátiť; nič na pridanie = veta prečo (iný konfigurátor nič
+   * nemá / všetky tie miestnosti už podlahu majú).
+   */
+  const vykonajPrepojenie = useCallback(
+    (dlazdica: string, text: string) => {
+      if (!obchod) return
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      const o = obsluhaDlazdic
+      const dl = o ? najdiDlazdicu(o.definicia, dlazdica) : null
+      if (!o?.uprav || !dl?.prepojenie) {
+        neviem(null)
+        return
+      }
+      const ine = ineZakazky(o.definicia)
+      const drz: { v: { pridane: PridaneZPrepojenia[] } | null } = { v: null }
+      const vysledokUpravy = o.uprav((k, konfig) => {
+        const x = pridajPodlaPrepojenia(k, konfig, dl.id, k.ine ?? ine)
+        drz.v = x
+        const posledny = x.pridane.at(-1)
+        return posledny ? { konfig: x.konfig, ukaz: { dlazdica: dl.id, vyskyt: posledny.vyskyt } } : null
+      })
+      if (vysledokUpravy === 'chyba' || drz.v === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Nepodarilo sa to pridať – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+      const volby = o.dlazdice.find((x) => x.id === dl.id)?.karty?.volby ?? []
+      const pridane = drz.v.pridane.map((p) => ({ nazov: volby.find((v) => v.id === p.volba)?.nazov ?? p.volba, kody: p.kody }))
+      const dovod = pridane.length > 0 ? null : vyskytySPrepojenia(dl, ine, miestnosti).length === 0 ? 'bezPrepojenia' : 'vsetkyMaju'
+      const uvod = dl.navrhyMiestnosti?.find((n) => n.vyber.druh === 'podlaPrepojenia')?.text ?? null
+      const v = vetyPrepojenia(pridane, miestnosti, { uvod, veta: dl.prepojenie.veta, bezPrepojenia: vetaBezPrepojenia(o.definicia, dl.id) }, dovod)
+      const ulozene = vysledokUpravy === 'ulozene'
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.stav().historia.spat : null })
+      void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
+    },
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, ineZakazky, uloha],
+  )
+
+  /** „pridaj podložku a lišty“ (kolo k16): to isté ako klik na odporúčanie kroku („Pridať všetky tri“) – iba pridáva. */
+  const vykonajOdporucanie = useCallback(
+    (r: Extract<Rozpoznanie, { druh: 'odporucanie' }>, text: string) => {
+      if (!obchod) return
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      const o = obsluhaDlazdic
+      const odp = o?.definicia.kroky.find((x) => x.id === r.krok)?.odporucania.find((x) => x.dlazdica === r.dlazdica)
+      if (!o?.uprav || !odp) {
+        neviem(null)
+        return
+      }
+      const ine = ineZakazky(o.definicia)
+      const start = startZOdporucania(odp)
+      const drz: { v: VysledokPridaniaZoStartu | null } = { v: null }
+      const vysledokUpravy = o.uprav((k, konfig) => {
+        const x = pridajZoStartu(k.definicia, start, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje, k.ine ?? ine)
+        drz.v = x
+        const prvy = x.pridane[0]
+        const vyskyt = prvy ? x.konfig.dlazdice[prvy.dlazdica]?.vyskyty[0]?.id : undefined
+        return prvy ? { konfig: x.konfig, ukaz: vyskyt ? { dlazdica: prvy.dlazdica, vyskyt } : null } : null
+      })
+      if (vysledokUpravy === 'chyba' || drz.v === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Nepodarilo sa to pridať – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      const nazov = (id: string) => najdiDlazdicu(o.definicia, id)?.nazov ?? id
+      const v = vetyOdporucania(
+        drz.v.pridane.map((x) => nazov(x.dlazdica)),
+        drz.v.preskocene.filter((x) => x.dovod === 'zapnuta').map((x) => x.dlazdica.nazov),
+      )
+      const ulozene = vysledokUpravy === 'ulozene'
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.stav().historia.spat : null })
+      void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
+    },
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, ineZakazky, uloha],
+  )
+
   /** Práce dynamického konfigurátora: zapne dlaždice ako klik (jedna dávka, jedno Vrátiť) a povie, čo pribudlo. */
   const vykonajDlazdice = useCallback(
     (r: Extract<Rozpoznanie, { druh: 'dlazdice' }>, text: string) => {
@@ -695,6 +919,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
             return d ? [{ kluc: id, nazov: d.nazov, popis: d.krok, akcia: { druh: 'dlazdica' as const, id, nazov: d.nazov } }] : []
           }),
         })
+        return
+      }
+      // karty volieb (kolo k16, „pridaj laminát do obývačky a spálne“): karta ako klik, miestnosti / „Naraz:“ (presun
+      // z inej podlahy povie veta); karta bez miestnosti sa nehádá – otázka čipmi miestností a návrhov „Naraz:“
+      if ((r.karty?.length ?? 0) > 0) {
+        vykonajKarty(r, text, o)
         return
       }
       // vec bez miesta bez miestnosti (kolo k15, „pridaj 4 zásuvky“): iba ona → otázka čipmi miestností zákazky + „Inde“,
@@ -757,7 +987,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.stav().historia.spat : null })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },
-    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha, kontextPrikazu, stav],
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha, kontextPrikazu, stav, vykonajKarty],
   )
 
   /** „vyplň zvyčajné počty“ (kolo k15): ako tlačidlo „Vyplniť zvyčajné počty“ – jedna zmena volieb, jedno Vrátiť. */
@@ -821,6 +1051,17 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       return true
     },
     [praceObrazovky, obchod, bezPrava, zahodNavrh, zapniDlazdicu],
+  )
+
+  /** Tlačidlo súvislosti prepojenia (kolo k16): ako pás návrhu – veta s Vrátiť vo výsledku panela; čakajúci návrh AI sa zahodí. */
+  const pridajPrepojenie = useCallback(
+    (dlazdica: string): boolean => {
+      if (!praceObrazovky || !obchod || bezPrava || !najdiDlazdicu(praceObrazovky.definicia, dlazdica)?.prepojenie) return false
+      zahodNavrh()
+      vykonajPrepojenie(dlazdica, '')
+      return true
+    },
+    [praceObrazovky, obchod, bezPrava, zahodNavrh, vykonajPrepojenie],
   )
 
   const vykonaj = useCallback(
@@ -971,6 +1212,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return vykonajDlazdice(r, text)
         case 'zvycajne':
           return vykonajZvycajne(r, text)
+        case 'prepojenie':
+          return vykonajPrepojenie(r.dlazdica, text)
+        case 'odporucanie':
+          return vykonajOdporucanie(r, text)
         case 'pracaCiKonfigurator': {
           if (bezPrava) {
             setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
@@ -1006,7 +1251,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
   )
 
   const spusti = useCallback(
@@ -1090,8 +1335,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   // ------------------------------------------------------------------------------------------- hodnoty
 
   const hodnota = useMemo<HodnotaAgenta>(
-    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu }),
-    [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu],
+    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu, pridajPrepojenie }),
+    [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu, pridajPrepojenie],
   )
   const panel = useMemo<HodnotaPanela>(
     () => ({

@@ -5,8 +5,25 @@
  */
 import type { Cislo, Miestnost, Platba, Polozka, Rozpocet, Termin } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { jeVecVMriezke, konfigZRychlehoStartu, kusyVyskytu, miestoKusu, najdiDlazdicu, rozdelenieNavrhu, rozdelenieZvycajne, sucetKusov, vyberMiestnosti } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, KonfigModulu, Uuid, VyberMiestnosti, Vyskyt, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import {
+  jeVecVMriezke,
+  konfigZRychlehoStartu,
+  kusyVyskytu,
+  miestoKusu,
+  modulyNaCitanie,
+  najdiDlazdicu,
+  parameterKariet,
+  rozdelenieNavrhu,
+  rozdelenieZvycajne,
+  sucetKusov,
+  vlastneVolbyParametra,
+  volbaKarty,
+  volbyParametra,
+  vyberMiestnosti,
+  vyskytySPrepojenia,
+  zdrojeGenerovania,
+} from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, StavSucasti, Uuid, VyberMiestnosti, Vyskyt, VyskytStartu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 import { zostavaZVyberu } from '@/lib/zostavy'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
@@ -47,6 +64,16 @@ export type Nezahrnute = {
    * alebo prepnuté riadky – skript dá zvyčajné počty podľa miestností a predvolené hodnoty (iba keď je aspoň jedna)
    */
   upravyZvycajne?: number
+  /**
+   * kolo k16 (dlaždica s kartami volieb – 05): vlastné karty zákazky („Korok“) – do skriptu nejdú (skript ich v inej
+   * zákazke nemá ako založiť), veta povie „uložte ju do Správy“; v `vlastne` sa nerátajú
+   */
+  vlastneKarty?: string[]
+  /**
+   * z `upravy` úpravy, ktoré štart skriptu nenesie, pomenované (kolo k16): „Soklové lišty – vynechané miestnosti“,
+   * „Podložka pod podlahu – upravené čísla“, „Podlaha – vypnutý riadok“ – skript použije čísla z definície
+   */
+  upravyPomenovane?: string[]
 }
 
 export type NavrhSkriptuZoZakazky = { kroky: KrokSkriptu[]; nezahrnute: Nezahrnute[] }
@@ -81,7 +108,14 @@ function znackyVymedzenia(skupina: readonly Miestnost[], mimo: readonly Miestnos
  * presne vymedzí; viac značiek ani doplnok nie („vymaľuj obývačku a spálňu“ by v zákazke s jednou kúpeľňou vyšlo „bez
  * mokrých“ a skript s tou frázou by v inej zákazke vymaľoval aj kuchyňu a chodbu).
  */
-export type MoznostiVyberu = { ibaJednaZnacka?: boolean }
+export type MoznostiVyberu = {
+  ibaJednaZnacka?: boolean
+  /**
+   * kolo k16 (dlaždica s kartami – podlaha): pred „bez značiek“ aj výber so značkou a vylúčením („izba okrem mokra,
+   * kuchyna“ – aj keď Chodba nemá značku) – 01 – 04 ho nepoužívajú (ich skripty sa nemenia)
+   */
+  okrem?: boolean
+}
 
 /**
  * Výber miestností výskytu bez konkrétnych kódov: všetky miestnosti → „všetky“; miestnosti, ktoré presne vymedzujú
@@ -89,7 +123,7 @@ export type MoznostiVyberu = { ibaJednaZnacka?: boolean }
  * značiek“ (obytné = bez mokrých a kuchyne); inak null (predvolené miestnosti dlaždice – `skriptZoZakazky` taký
  * výskyt započíta medzi ručné úpravy, ak predvolené miestnosti vyjdú inak).
  */
-export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly Miestnost[], { ibaJednaZnacka = false }: MoznostiVyberu = {}): VyberMiestnosti | null {
+export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly Miestnost[], { ibaJednaZnacka = false, okrem = false }: MoznostiVyberu = {}): VyberMiestnosti | null {
   if (kody.length === 0 || miestnosti.length === 0) return null
   const vybrane = new Set(kody)
   if (miestnosti.every((m) => vybrane.has(m.kod))) return { druh: 'vsetky' }
@@ -99,9 +133,39 @@ export function vyberZMiestnosti(kody: readonly string[], miestnosti: readonly M
   const so = znackyVymedzenia(zvolene, ostatne)
   if (so !== null && (!ibaJednaZnacka || so.length === 1)) return { druh: 'soZnackou', znacky: so }
   if (ibaJednaZnacka) return null
+  if (okrem) {
+    const x = vyberSOkrem(zvolene, ostatne)
+    if (x) return x
+  }
   const bez = znackyVymedzenia(ostatne, zvolene)
   if (bez !== null) return { druh: 'bezZnaciek', znacky: bez }
   return null
+}
+
+/**
+ * Výber „so značkou … okrem …“ (kolo k16): značky, ktoré pokryjú vybrané miestnosti (aj keď ich majú aj iné), a značky,
+ * ktoré vylúčia ostatné miestnosti s nimi a žiadna vybraná ich nemá („izba okrem mokra, kuchyna“). Miestnosť bez
+ * značky sa takto vybrať nedá – null.
+ */
+function vyberSOkrem(zvolene: readonly Miestnost[], ostatne: readonly Miestnost[]): VyberMiestnosti | null {
+  const znacky: string[] = []
+  const zostava = new Set(zvolene.map((m) => m.kod))
+  while (zostava.size > 0) {
+    let najlepsia: string | null = null
+    let pokryje = 0
+    for (const z of new Set(zvolene.flatMap((m) => m.znacky))) {
+      const n = zvolene.filter((m) => zostava.has(m.kod) && m.znacky.includes(z)).length
+      if (n > pokryje) [najlepsia, pokryje] = [z, n]
+    }
+    if (najlepsia === null) return null
+    const znacka = najlepsia
+    znacky.push(znacka)
+    for (const m of zvolene) if (m.znacky.includes(znacka)) zostava.delete(m.kod)
+  }
+  const falosne = ostatne.filter((m) => m.znacky.some((z) => znacky.includes(z)))
+  if (falosne.length === 0) return { druh: 'soZnackou', znacky }
+  const okrem = znackyVymedzenia(falosne, zvolene)
+  return okrem === null ? null : { druh: 'soZnackou', znacky, okrem }
 }
 
 /**
@@ -117,7 +181,7 @@ export type VecStartu = { dlazdica: Pick<Dlazdica, 'mnozstvo' | 'navrhMnozstva'>
  * ostane predvolený), kusy ako pevné množstvo. Vec (`vec`) – miesto podľa značiek a okien, nie podľa kódov
  * (`miestoVeci`).
  */
-export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly Miestnost[], moznosti: MoznostiVyberu & { vec?: VecStartu } = {}): VyskytStartu {
+export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly Miestnost[], moznosti: MoznostiVyberu & { vec?: VecStartu; vlastne?: true } = {}): VyskytStartu {
   const parametre: Record<string, HodnotaParametra> = {}
   for (const [p, h] of Object.entries(v.parametre)) {
     // vlastná voľba zákazky (x-…) sa do skriptu nedá preniesť – parameter ostane predvolený
@@ -125,7 +189,9 @@ export function vyskytStartu(dlazdica: string, v: Vyskyt, miestnosti: readonly M
     parametre[p] = h
   }
   if (moznosti.vec && moznosti.vec.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') return { dlazdica, ...miestoVeci(v, moznosti.vec, miestnosti, moznosti), parametre }
-  return { dlazdica, miestnosti: vyberZMiestnosti(v.miestnosti, miestnosti, moznosti), parametre, mnozstvo: v.kusy !== null ? { druh: 'pevne', hodnota: v.kusy } : null }
+  // vlastné množstvo dlaždice odvodenej z kariet (05 – „prechodové lišty 5, upravené · návrh 4“, kolo k16) = pevné
+  const mnozstvo = moznosti.vlastne && v.vlastne !== null ? { druh: 'pevne' as const, hodnota: v.vlastne } : v.kusy !== null ? { druh: 'pevne' as const, hodnota: v.kusy } : null
+  return { dlazdica, miestnosti: vyberZMiestnosti(v.miestnosti, miestnosti, moznosti), parametre, mnozstvo }
 }
 
 /**
@@ -207,7 +273,113 @@ function maUpravySkupiny(v: Vyskyt): boolean {
  * pri veci aj kusy po miestnostiach (rozmiestnenie, ktoré skript nezopakuje presne).
  */
 const otlacokUprav = (v: Vyskyt) =>
-  kanonicky({ miestnosti: [...v.miestnosti].sort(), vlastne: v.vlastne, kusy: v.kusy, rozmer: v.rozmer, sucasti: v.sucasti, ...(v.rozmiestnenie ? { rozmiestnenie: v.rozmiestnenie } : {}) })
+  kanonicky({
+    miestnosti: [...v.miestnosti].sort(),
+    vlastne: v.vlastne,
+    kusy: v.kusy,
+    rozmer: v.rozmer,
+    sucasti: v.sucasti,
+    ...(v.rozmiestnenie ? { rozmiestnenie: v.rozmiestnenie } : {}),
+    // vypnutý hlavný riadok a vynechané miestnosti (05, kolo k16) – skript ich nenesie; 01 – 04 ich nemajú
+    ...(v.hlavnyVypnuty ? { hlavnyVypnuty: true } : {}),
+    ...(v.vynechane && v.vynechane.length > 0 ? { vynechane: v.vynechane } : {}),
+  })
+
+/** Čísla pravidiel súčastí upravené v zákazke (krat, deliteľ, rezerva – kolo k16). */
+const CISLA_SUCASTI = ['krat', 'delitel', 'rezerva'] as const
+
+/** Výskyt bez úprav, ktoré sa dajú pomenovať (vynechané miestnosti, vypnutý riadok, čísla pravidiel súčastí). */
+function bezPomenovanych(v: Vyskyt): Vyskyt {
+  const sucasti: Record<string, StavSucasti> = {}
+  for (const [id, x] of Object.entries(v.sucasti)) {
+    const y: StavSucasti = { ...x }
+    for (const pole of CISLA_SUCASTI) delete y[pole]
+    if (Object.keys(y).length > 0) sucasti[id] = y
+  }
+  const zvysok: Vyskyt = { ...v, sucasti }
+  delete zvysok.hlavnyVypnuty
+  delete zvysok.vynechane
+  return zvysok
+}
+
+/** Pomenované úpravy výskytu („vynechané miestnosti“, „vypnutý riadok“, „upravené čísla“), ktoré skript nenesie. */
+function pomenovaneUpravy(v: Vyskyt): string[] {
+  return [
+    ...(v.vynechane && v.vynechane.length > 0 ? ['vynechané miestnosti'] : []),
+    ...(v.hlavnyVypnuty ? ['vypnutý riadok'] : []),
+    ...(Object.values(v.sucasti).some((x) => CISLA_SUCASTI.some((pole) => x[pole] !== undefined)) ? ['upravené čísla'] : []),
+  ]
+}
+
+/**
+ * Výskyty štartu z volieb s pevným množstvom pri dlaždici odvodenej z miestností inej dlaždice (05 – prechodové lišty,
+ * kolo k16): štart dá pevné množstvo do `kusy`, ktoré odvodený zdroj nepoužíva – tu z neho je vlastné množstvo
+ * („upravené · návrh 4“). Iba výskyty, ktoré `pred` nemá; ostatné dlaždice bez zmeny (01 – 04 kusy pri odvodenej
+ * dlaždici nemajú – bez zmeny).
+ */
+export function vlastneZoStartu(definicia: DefiniciaKonfiguratora, pred: Pick<KonfigModulu, 'dlazdice'>, po: KonfigModulu): KonfigModulu {
+  let zmena = false
+  const dlazdice: KonfigModulu['dlazdice'] = {}
+  for (const [id, stav] of Object.entries(po.dlazdice)) {
+    const dl = najdiDlazdicu(definicia, id)
+    const doteraz = new Set((pred.dlazdice[id]?.vyskyty ?? []).map((v) => v.id))
+    if (dl?.mnozstvo.druh !== 'odvodene' || !stav.vyskyty.some((v) => !doteraz.has(v.id) && v.kusy !== null)) {
+      dlazdice[id] = stav
+      continue
+    }
+    zmena = true
+    dlazdice[id] = { ...stav, vyskyty: stav.vyskyty.map((v) => (!doteraz.has(v.id) && v.kusy !== null ? { ...v, vlastne: v.kusy, kusy: null } : v)) }
+  }
+  return zmena ? { ...po, dlazdice } : po
+}
+
+/**
+ * Karty volieb (05 Podlaha, kolo k16 – docs/KONFIGURATOR-PODLAHA.md §8.1) → výskyty štartu bez kódov miestností:
+ * 1. všetky karty presne ako výskyty iného konfigurátora v prepojení (podlaha = pokládka v Stavbe – práca, každá voľba
+ *    s tými istými miestnosťami, rovnaké ostatné voľby) → jeden výskyt `podlaPrepojenia` (v inej zákazke podľa jej 01);
+ * 2. inak každá karta zvlášť: miestnosti presne ako návrh „Naraz:“ (izby, celý byt okrem …) → jeho výber, inak výber
+ *    podľa značiek aj s vylúčením (`vyberZMiestnosti` s `okrem`), inak predvolené (ručná úprava);
+ * vlastná karta zákazky („Korok“) sa nezaradí – vráti jej názov (`vlastne`).
+ */
+function vyskytyKariet(r: Rozpocet, konfig: KonfigModulu, dl: Dlazdica, vyskyty: readonly Vyskyt[], ine: Readonly<Record<string, ZdrojPrac>> | undefined): { starty: VyskytStartu[]; vlastne: string[] } {
+  const par = parameterKariet(dl)
+  if (!par) return { starty: vyskyty.map((v) => vyskytStartu(dl.id, v, r.miestnosti, { okrem: true })), vlastne: [] }
+  const vlastneVolby = new Set(vlastneVolbyParametra(konfig, dl.id, par.id).map((o) => o.id))
+  const vlastne: string[] = []
+  const bezne: Vyskyt[] = []
+  for (const v of vyskyty) {
+    const volba = volbaKarty(konfig, dl, v)
+    if (volba !== null && vlastneVolby.has(volba)) vlastne.push(volbyParametra(konfig, dl.id, par).find((o) => o.id === volba)?.nazov ?? volba)
+    else bezne.push(v)
+  }
+  const rovnakeKody = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x))
+  // 1. ako pokládka: všetky skupiny prepojenia = všetky karty s tými istými miestnosťami a rovnakými ostatnými voľbami
+  const skupiny = vyskytySPrepojenia(dl, ine, r.miestnosti)
+  const ostatneVolby = (v: Vyskyt) => kanonicky(Object.fromEntries(Object.entries(v.parametre).filter(([p]) => p !== par.id)))
+  const zhodne = skupiny.length > 0 && skupiny.length === bezne.length && bezne.every((v) => v.vlastne === null && skupiny.some((g) => g.volba === volbaKarty(konfig, dl, v) && rovnakeKody(g.kody, v.miestnosti)))
+  if (zhodne && new Set(bezne.map(ostatneVolby)).size === 1) {
+    const parametre = Object.fromEntries(Object.entries((bezne[0] as Vyskyt).parametre).filter(([p]) => p !== par.id))
+    return { starty: [{ dlazdica: dl.id, miestnosti: null, parametre, mnozstvo: null, podlaPrepojenia: true }], vlastne }
+  }
+  // 2. každá karta zvlášť – návrh „Naraz:“, výber podľa značiek s vylúčením
+  const navrhy = (dl.navrhyMiestnosti ?? []).flatMap((n) => (n.vyber.druh === 'podlaPrepojenia' ? [] : [{ vyber: n.vyber, kody: vyberMiestnosti(n.vyber, r.miestnosti) }]))
+  const starty = bezne.map((v) => {
+    const s = vyskytStartu(dl.id, v, r.miestnosti, { okrem: true })
+    const navrh = v.vlastne === null ? navrhy.find((n) => n.kody.length > 0 && rovnakeKody(n.kody, v.miestnosti)) : undefined
+    return navrh ? { ...s, miestnosti: navrh.vyber } : s
+  })
+  return { starty, vlastne }
+}
+
+/** Dlaždice, ktoré sa rátajú z dlaždice s kartami (odvodené z jej miestností, podložka z jej m² – kolo k16). */
+function zKariet(definicia: DefiniciaKonfiguratora, dl: Dlazdica): Id | null {
+  const karty = definicia.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).filter((x) => x.kartyVolieb)
+  for (const x of karty) {
+    if (dl.mnozstvo.druh === 'odvodene' && dl.mnozstvo.zDlazdice === x.id) return x.id
+    if (dl.sucasti.some((s) => s.mnozstvo.druh === 'kusyDlazdic' && (x.znacky ?? []).includes(s.mnozstvo.znacka))) return x.id
+  }
+  return null
+}
 
 /**
  * Voľby dynamického konfigurátora → vložené výskyty (bez vlastných volieb a prác) a počet prác s ručnou úpravou,
@@ -216,41 +388,76 @@ const otlacokUprav = (v: Vyskyt) =>
  * ide ako výskyt s variantom a rezervou (parametre); započíta sa, keď má prepnuté riadky, ručné počty alebo „Ako sa
  * to ráta“.
  */
-function vyskytyZoZakazky(r: Rozpocet, kod: string, k: KontextZoZakazky): { vyskyty: VyskytStartu[]; vlastne: number; upravy: number; upravyVeci: number; upravyZvycajne: number } {
+function vyskytyZoZakazky(
+  r: Rozpocet,
+  kod: string,
+  k: KontextZoZakazky,
+): { vyskyty: VyskytStartu[]; vlastne: number; upravy: number; upravyVeci: number; upravyZvycajne: number; vlastneKarty: string[]; upravyPomenovane: string[] } {
   const m = r.moduly.find((x) => x.kod === kod)
   const konfig = m?.konfig
   const definicia = konfig ? k.definicie[konfig.definiciaId] : undefined
-  if (!konfig || !definicia) return { vyskyty: [], vlastne: 0, upravy: 0, upravyVeci: 0, upravyZvycajne: 0 }
-  const vlastne = konfig.vlastneDlazdice.length + Object.values(konfig.vlastneVolby).reduce((n, v) => n + v.length, 0)
+  if (!konfig || !definicia) return { vyskyty: [], vlastne: 0, upravy: 0, upravyVeci: 0, upravyZvycajne: 0, vlastneKarty: [], upravyPomenovane: [] }
+  // vlastné karty (05) idú zvlášť – veta „uložte ju do Správy“ (kolo k16)
+  const kartove = new Set(definicia.kroky.flatMap((x) => [...x.dlazdice, ...(x.detaily?.dlazdice ?? [])]).flatMap((dl) => (dl.kartyVolieb ? [`${dl.id}.${dl.kartyVolieb.parameter}`] : [])))
+  const vlastne = konfig.vlastneDlazdice.length + Object.entries(konfig.vlastneVolby).reduce((n, [kluc, v]) => n + (kartove.has(kluc) ? 0 : v.length), 0)
+  // stav konfigurátorov, ktoré definícia iba číta (prepojenie 05 na 01) – „ako pokládka“ a nanečisto štart skriptu
+  const naCitanie = modulyNaCitanie(definicia)
+  const ine = naCitanie.length > 0 ? zdrojeGenerovania(r, k.definicie, definicia, naCitanie) : undefined
   let upravy = 0
   let upravyVeci = 0
   let upravyZvycajne = 0
+  const vlastneKarty: string[] = []
+  const upravyPomenovane: string[] = []
   const vyskyty: VyskytStartu[] = []
-  const prace: { id: string; vyskyty: Vyskyt[]; vec: boolean; zvycajne: boolean }[] = []
+  const prace: { id: string; dl: Dlazdica; vyskyty: Vyskyt[]; vec: boolean; zvycajne: boolean; karty: boolean }[] = []
   for (const [id, stav] of Object.entries(konfig.dlazdice)) {
     const dl = najdiDlazdicu(definicia, id)
     if (!stav.zapnuta || !dl) continue
-    const naSkript = vyskytyNaSkript(definicia, id, stav.vyskyty)
+    let naSkript = vyskytyNaSkript(definicia, id, stav.vyskyty)
     if (naSkript.length === 0) continue
-    if (dl.mnozstvo.druh === 'kusyVMiestnostiach') vyskyty.push(...vyskytyVeci(id, dl, naSkript, r.miestnosti, {}, jeVecVMriezke(definicia, id)))
-    else for (const v of naSkript) vyskyty.push(vyskytStartu(id, v, r.miestnosti))
+    const vec = dl.mnozstvo.druh === 'kusyVMiestnostiach'
+    if (dl.kartyVolieb) {
+      const x = vyskytyKariet(r, konfig, dl, naSkript, ine)
+      vyskyty.push(...x.starty)
+      vlastneKarty.push(...x.vlastne)
+      const par = parameterKariet(dl)
+      const vlastneVolby = new Set(par ? vlastneVolbyParametra(konfig, dl.id, par.id).map((o) => o.id) : [])
+      naSkript = naSkript.filter((v) => !vlastneVolby.has(volbaKarty(konfig, dl, v) ?? ''))
+    } else if (vec) vyskyty.push(...vyskytyVeci(id, dl, naSkript, r.miestnosti, {}, jeVecVMriezke(definicia, id)))
+    else {
+      // dlaždica, ktorá sa ráta z kariet (podložka, lišty – 05): iba keď štart pridal podlahu, vlastný počet = pevné
+      const karta = zKariet(definicia, dl)
+      for (const v of naSkript) vyskyty.push({ ...vyskytStartu(id, v, r.miestnosti, karta && dl.mnozstvo.druh === 'odvodene' ? { vlastne: true } : {}), ...(karta ? { ak: { dlazdica: karta } } : {}) })
+    }
     if (dl.mnozstvo.druh === 'zPrace') upravy += naSkript.filter(maUpravySkupiny).length
-    else prace.push({ id, vyskyty: naSkript, vec: dl.mnozstvo.druh === 'kusyVMiestnostiach', zvycajne: dl.mnozstvo.druh === 'kusyVMiestnostiach' && dl.zvycajne !== undefined && jeVecVMriezke(definicia, id) })
+    else prace.push({ id, dl, vyskyty: naSkript, vec, zvycajne: vec && dl.zvycajne !== undefined && jeVecVMriezke(definicia, id), karty: dl.kartyVolieb !== undefined })
   }
   if (prace.length > 0) {
     let n = 0
+    const sKartami = prace.some((p) => p.karty)
     const prazdne: KonfigModulu = { definiciaId: konfig.definiciaId, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
     const starty = vyskyty.filter((x) => prace.some((p) => p.id === x.dlazdica))
-    const sim = konfigZRychlehoStartu(definicia, { id: 'skript', nazov: '', ikona: 'skript', vyskyty: starty }, prazdne, r.miestnosti, r.vypocetMiestnosti, () => `s${++n}`)
+    const sim = vlastneZoStartu(definicia, prazdne, konfigZRychlehoStartu(definicia, { id: 'skript', nazov: '', ikona: 'skript', vyskyty: starty }, prazdne, r.miestnosti, r.vypocetMiestnosti, () => `s${++n}`, undefined, ine))
     for (const p of prace) {
-      const zoSkriptu = (sim.dlazdice[p.id]?.vyskyty ?? []).map(otlacokUprav)
-      const n = p.vyskyty.filter((v, i) => otlacokUprav(v) !== zoSkriptu[i]).length
+      const zoSkriptu = sim.dlazdice[p.id]?.vyskyty ?? []
+      // karty (05) sa párujú podľa voľby karty, ostatné výskyty podľa poradia
+      const par = (v: Vyskyt, i: number) => (p.karty ? zoSkriptu.find((x) => volbaKarty(sim, p.dl, x) === volbaKarty(konfig, p.dl, v)) : zoSkriptu[i])
+      let n = 0
+      for (const [i, v] of p.vyskyty.entries()) {
+        const s = par(v, i)
+        if (s && otlacokUprav(v) === otlacokUprav({ ...s, parametre: v.parametre })) continue
+        n++
+        // pomenované úpravy (vynechané miestnosti, vypnutý riadok, čísla pravidiel) – iba definícia s kartami (05);
+        // 01 – 04 ich vety nemenia
+        const mena = sKartami ? pomenovaneUpravy(v) : []
+        if (!p.vec && s && mena.length > 0 && otlacokUprav(bezPomenovanych(v)) === otlacokUprav(bezPomenovanych(s))) upravyPomenovane.push(`${p.dl.nazov} – ${mena.join(' a ')}`)
+      }
       upravy += n
       if (p.zvycajne) upravyZvycajne += n
       else if (p.vec) upravyVeci += n
     }
   }
-  return { vyskyty, vlastne, upravy, upravyVeci, upravyZvycajne }
+  return { vyskyty, vlastne, upravy, upravyVeci, upravyZvycajne, vlastneKarty, upravyPomenovane }
 }
 
 /** Ručné položky konfigurátora (bez generovaných riadkov) → položky kroku s pravidlom množstva. */
@@ -277,11 +484,13 @@ export function skriptZoZakazky(r: Rozpocet, k: KontextZoZakazky): NavrhSkriptuZ
   if (zapnute.length > 0) kroky.push({ druh: 'konfiguratory', kody: zapnute.map((m) => m.kod) })
   for (const m of zapnute) {
     const n: Nezahrnute = { modul: m.kod, mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 0 }
-    const { vyskyty, vlastne, upravy, upravyVeci, upravyZvycajne } = vyskytyZoZakazky(r, m.kod, k)
+    const { vyskyty, vlastne, upravy, upravyVeci, upravyZvycajne, vlastneKarty, upravyPomenovane } = vyskytyZoZakazky(r, m.kod, k)
     n.vlastne = vlastne
     n.upravy = upravy
     if (upravyVeci > 0) n.upravyVeci = upravyVeci
     if (upravyZvycajne > 0) n.upravyZvycajne = upravyZvycajne
+    if (vlastneKarty.length > 0) n.vlastneKarty = vlastneKarty
+    if (upravyPomenovane.length > 0) n.upravyPomenovane = upravyPomenovane
     if (vyskyty.length > 0) kroky.push({ druh: 'rychlyStart', modul: m.kod, nazov: m.nazov, start: { druh: 'vyskyty', vyskyty: vyskyty.slice(0, 100) } })
     const p = polozkyZoZakazky(m.polozky, k.cenniky[m.kod] ?? new Map())
     n.mimoCennika = p.mimoCennika
@@ -294,7 +503,7 @@ export function skriptZoZakazky(r: Rozpocet, k: KontextZoZakazky): NavrhSkriptuZ
     if (pred && !rovnakyJson(m.termin, pred.termin)) texty.termin = { ...m.termin }
     if (pred && m.platby.length > 0 && !rovnakyJson(m.platby, pred.platby)) texty.platby = m.platby.map((x) => ({ ...x }))
     if (texty.poznamky || texty.termin || texty.platby) kroky.push(texty)
-    if (n.mimoCennika > 0 || n.opakovane > 0 || n.vlastne > 0 || n.upravy > 0) nezahrnute.push(n)
+    if (n.mimoCennika > 0 || n.opakovane > 0 || n.vlastne > 0 || n.upravy > 0 || (n.vlastneKarty?.length ?? 0) > 0) nezahrnute.push(n)
   }
   return { kroky, nezahrnute }
 }

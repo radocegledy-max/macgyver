@@ -30,6 +30,7 @@ import {
   najdiDlazdicu,
   obsadeneKusmi,
   obsadeneMiestnosti,
+  parameterKariet,
   prazdneMiestnosti,
   predvolenaHodnota,
   rozdelenieNavrhu,
@@ -38,10 +39,13 @@ import {
   textMiestnosti,
   textRozmeru,
   veciKroku,
+  volbaKarty,
+  vyberMiestnosti,
+  vyskytySPrepojenia,
 } from '@/lib/kalkulacia/konfigurator'
 import { jeParameterSVolbami, jeViditelny, volbyParametra } from '@/lib/kalkulacia/konfigurator/podmienky'
 import { pracaExistuje, type PraceZdrojov } from '@/lib/kalkulacia/konfigurator/praca'
-import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, Rozmiestnenie, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, NavrhMiestnosti, Parameter, ParameterSVolbami, Rozmiestnenie, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku } from '@/lib/operacie'
 import { naPresnost } from '@/lib/operacie/cisla'
@@ -54,7 +58,9 @@ import {
   nastavVlastneMnozstvo,
   NAJVIAC_KUSOV,
   prepniSucast,
+  pridajKartu,
   pridajKusy,
+  pridajMiestnosti,
   pridajVyskyt,
   vyplnZvycajne,
   zapniDlazdicu,
@@ -164,10 +170,21 @@ function hodnotaZPrikazu(konfig: KonfigModulu, dl: Dlazdica, p: Parameter, x: st
       const volby = volbyParametra(konfig, dl.id, p)
       const t = String(x)
       const v = volby.find((o) => o.id === t) ?? volby.find((o) => rovnakyNazov(o.nazov, t))
-      if (!v) throw new ChybaPrace(`Pri „${dl.nazov}“ parameter „${p.nazov}“ nemá voľbu „${t}“. Na výber: ${ponukaVolieb(konfig, dl, p)}. Inú voľbu nevymýšľaj ani nenahrádzaj – povedz rozpočtárovi, čo je na výber.`)
-      return v.id
+      if (v) return v.id
+      // rezerva s vlastným percentom (05, kolo k16): číslo v % (0 – 100) namiesto voľby
+      const percento = p.typ === 'rezerva' && p.vlastna !== undefined ? vlastnePercento(t) : null
+      if (percento !== null) return percento
+      const aleboCislo = p.typ === 'rezerva' && p.vlastna !== undefined ? ' alebo číslo v % (0 – 100)' : ''
+      throw new ChybaPrace(`Pri „${dl.nazov}“ parameter „${p.nazov}“ nemá voľbu „${t}“. Na výber: ${ponukaVolieb(konfig, dl, p)}${aleboCislo}. Inú voľbu nevymýšľaj ani nenahrádzaj – povedz rozpočtárovi, čo je na výber.`)
     }
   }
+}
+
+/** Vlastné percento rezervy z príkazu („8“, „8,5 %“) → kanonické číslo 0 – 100; iný text = null. */
+function vlastnePercento(t: string): string | null {
+  const s = t.replace(/%/g, '').replace(',', '.').trim()
+  if (!/^\d+(\.\d+)?$/.test(s) || d(s).gt(100)) return null
+  return naPresnost(s, 'mnozstvo')
 }
 
 /** Kódy miestností výskytu podľa príkazu (null = nechať, ako ich dal klik); návrh má iba vec. */
@@ -197,6 +214,15 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
     const krok = dlazdiceModulu(k.definicia, c).find((x) => x.dlazdica.id === dl.id)?.krok.nazov ?? ''
     const stav = c.dlazdice[dl.id]
     if (dl.skryta && !jeZapnuta(c, dl.id)) throw new ChybaPrace(`„${dl.nazov}“ sa v nových zákazkách neponúka (skrytá v Správe).`)
+    // karty volieb (05, kolo k16): karta, ktorá už je, dostane miestnosti – nie druhý výskyt tej istej voľby
+    if (dl.kartyVolieb) {
+      const x = pridajKartuPrace(k, c, dl, vstup, krok)
+      c = x.konfig
+      if (x.pridany) pridane.push(x.pridany)
+      if (x.ponechane) ponechane.push(x.ponechane)
+      vynechane.push(...x.vynechane)
+      continue
+    }
     // vec v mriežke (kolo k15): cieľový počet v miestnostiach, nie pripočítanie
     if (dl.mnozstvo.druh === 'kusyVMiestnostiach' && jeVecVMriezke(k.definicia, dl.id)) {
       const x = nastavVecVMriezke(k, c, dl, vstup, krok)
@@ -377,6 +403,101 @@ function pridajVec(k: KontextAkcie, c: KonfigModulu, dl: Dlazdica, vstup: VstupP
     pridany: { dlazdica: dl.id, vyskyt: r.vyskyt, nazov: dl.nazov, krok, kusy: r.pridane, novy: r.novyVyskyt },
     ponechane: r.novyVyskyt ? nechaneVolby(konfig, dl, r.vyskyt, new Set(Object.keys(volby))) : null,
   }
+}
+
+/** Názov voľby karty (aj vlastnej voľby zákazky); neznáma = id. */
+function nazovKarty(konfig: KonfigModulu, dl: Dlazdica, par: ParameterSVolbami, volba: Id | null): string {
+  return volbyParametra(konfig, dl.id, par).find((o) => o.id === volba)?.nazov ?? volba ?? dl.nazov
+}
+
+/** Názov karty výskytu, ktorý má v skupine miestností danú miestnosť (veta „Kuchyňa už má inú podlahu (Vinyl SPC)“). */
+function kartaVMiestnosti(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, skupina: Id, kod: string, okrem: string | null): string | null {
+  for (const x of dlazdiceModulu(definicia, konfig)) {
+    const s = konfig.dlazdice[x.dlazdica.id]
+    if (x.dlazdica.skupinaMiestnosti !== skupina || !s?.zapnuta) continue
+    const v = s.vyskyty.find((y) => y.id !== okrem && y.vlastne === null && y.miestnosti.includes(kod))
+    if (!v) continue
+    const par = parameterKariet(x.dlazdica)
+    return par ? nazovKarty(konfig, x.dlazdica, par, volbaKarty(konfig, x.dlazdica, v)) : x.dlazdica.nazov
+  }
+  return null
+}
+
+/**
+ * Dlaždica s kartami volieb z príkazu AI (05 Podlaha, kolo k16 – docs/KONFIGURATOR-PODLAHA.md §8.1): voľba karty
+ * (inak predvolená – veta `ponechane` ju povie) určí výskyt. Karta, ktorá v zákazke už je, dostane chýbajúce miestnosti
+ * (nie druhý výskyt tej istej voľby); nová karta pribudne ako klik na kartu (`pridajKartu`). Miestnosti sú povinné –
+ * podlaha bez miestností sa nenavrhuje (chyba pre model s tým, čo zadať). Miestnosť, ktorú má iná podlaha, sa
+ * nepresúva (veta `vynechane`); keď ju majú všetky zadané miestnosti, je to chyba. Rezerva voľbou alebo číslom v %
+ * (vlastná, `hodnotaZPrikazu`). Existujúcej karte sa iné voľby nemenia – iná rezerva je chyba pre model.
+ */
+function pridajKartuPrace(
+  k: KontextAkcie,
+  c: KonfigModulu,
+  dl: Dlazdica,
+  vstup: VstupPrace,
+  krok: string,
+): { konfig: KonfigModulu; pridany: PridanyVyskyt | null; ponechane: string | null; vynechane: string[] } {
+  const par = parameterKariet(dl) as ParameterSVolbami
+  if (vstup.kusy !== undefined || vstup.rozmer !== undefined || vstup.mnozstvo !== undefined) {
+    throw new ChybaPrace(`„${dl.nazov}“ sa ráta z plochy miestností – zadaj miestnosti (kódy alebo názvy), nie kusy, rozmer ani množstvo.`)
+  }
+  const stav = c.dlazdice[dl.id]
+  if (stav && !stav.zapnuta && stav.vyskyty.length > 0) {
+    throw new ChybaPrace(`„${dl.nazov}“ je vypnutá a pamätá si predošlé voľby – zapnutím by sa vrátili. Nenavrhuj ju; povedz rozpočtárovi, nech ju zapne v konfigurátore.`)
+  }
+  const kody = kodyMiestnosti(k, vstup.miestnosti, dl)
+  if (kody === null || kody.length === 0) {
+    const zoznam = k.miestnosti.length > 0 ? `Miestnosti zákazky: ${[...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => m.nazov).join(', ')}.` : 'Zákazka zatiaľ nemá miestnosti.'
+    throw new ChybaPrace(`„${dl.nazov}“ potrebuje miestnosti – zadaj ich (kódy alebo názvy miestností zákazky, alebo „vsetky“); bez miestností sa nenavrhuje. ${zoznam}`)
+  }
+  const volby: Record<Id, HodnotaParametra> = {}
+  for (const [pid, x] of Object.entries(vstup.volby ?? {})) {
+    const p = najdiParameter(dl, pid)
+    volby[p.id] = hodnotaZPrikazu(c, dl, p, x)
+  }
+  const volba = (volby[par.id] ?? predvolenaHodnota(par)) as Id
+  const nazov = nazovKarty(c, dl, par, volba)
+  const skupina = dl.skupinaMiestnosti
+  const existujuci = jeZapnuta(c, dl.id) ? stav?.vyskyty.find((v) => volbaKarty(c, dl, v) === volba) : undefined
+  const vyskytId = existujuci?.id ?? null
+  // miestnosti iných podláh sa nepresúvajú (povie to veta), miestnosti, ktoré karta už má, sa nezopakujú
+  const obsadene = skupina === null ? new Set<string>() : obsadeneMiestnosti(k.definicia, c, skupina, vyskytId)
+  const vynechane: string[] = []
+  for (const kod of kody.filter((x) => obsadene.has(x))) {
+    const m = k.miestnosti.find((x) => x.kod === kod)
+    const ina = skupina === null ? null : kartaVMiestnosti(k.definicia, c, skupina, kod, vyskytId)
+    vynechane.push(`${m?.nazov ?? kod} už má inú podlahu${ina ? ` (${ina})` : ''} – do „${nazov}“ sa nepridala (presun treba spraviť v konfigurátore).`)
+  }
+  const volne = kody.filter((x) => !obsadene.has(x))
+  if (volne.length === 0) {
+    throw new ChybaPrace(`„${nazov}“ sa nedá pridať: všetky zadané miestnosti už majú inú podlahu (miestnosť môže mať iba jednu). Existujúce podlahy agent nepresúva – povedz rozpočtárovi, že presun spraví v konfigurátore.`)
+  }
+  if (existujuci) {
+    // existujúca karta: iné voľby (rezerva) sa nemenia – rozdiel je chyba pre model
+    for (const [pid, h] of Object.entries(volby)) {
+      if (pid === par.id) continue
+      const p = dl.parametre.find((x) => x.id === pid) as Parameter
+      const teraz = Object.hasOwn(existujuci.parametre, pid) ? existujuci.parametre[pid] : predvolenaHodnota(p)
+      if (teraz !== h) throw new ChybaPrace(`„${nazov}“ už v zákazke je s inou voľbou „${p.nazov}“ – existujúcu podlahu agent nemení (zmenu treba spraviť v konfigurátore); pridať jej miestnosti môžeš.`)
+    }
+    const nove = volne.filter((x) => !existujuci.miestnosti.includes(x))
+    if (nove.length === 0) {
+      vynechane.push(`„${nazov}“ už je v zadaných miestnostiach – nič sa nemení.`)
+      return { konfig: c, pridany: null, ponechane: null, vynechane }
+    }
+    const konfig = pridajMiestnosti(k.definicia, c, dl.id, existujuci.id, nove).konfig
+    return { konfig, pridany: { dlazdica: dl.id, vyskyt: existujuci.id, nazov: dl.nazov, krok, novy: false }, ponechane: null, vynechane }
+  }
+  const r = pridajKartu(k, c, dl.id, volba)
+  if (r.vyskyt === null) throw new ChybaPrace(`„${dl.nazov}“ sa nepodarilo pridať.`)
+  const id = r.vyskyt
+  let konfig = r.konfig
+  const zadane = new Set<string>(Object.keys(volby))
+  for (const [pid, h] of Object.entries(volby)) if (pid !== par.id) konfig = zvolParameter(konfig, dl.id, id, pid, h)
+  overViditelnost(konfig, dl, id, zadane)
+  konfig = zmenVyskyt(konfig, dl.id, id, (x) => ({ ...x, vlastne: null, miestnosti: volne }))
+  return { konfig, pridany: { dlazdica: dl.id, vyskyt: id, nazov: dl.nazov, krok, novy: true }, ponechane: nechaneVolby(konfig, dl, id, zadane), vynechane }
 }
 
 /** Cieľový počet kusov v mriežke z príkazu AI: celé 0 – 9 999 (0 = v miestnosti nič). */
@@ -608,6 +729,8 @@ function volbySlovami(konfig: KonfigModulu, dl: Dlazdica, v: Vyskyt): string[] {
     else if (z?.typ === 'text' && z.hodnota.trim()) volby.push(z.hodnota.trim())
     else if (z?.typ === 'cislo' && p.typ === 'cislo') volby.push(`${p.nazov.toLowerCase()} ${fcislo(z.hodnota, 0, 2)}${NB}${p.jednotka}`)
   }
+  // vypnutý hlavný riadok (05 – „neráta sa, podlahu kupuje klient“); 01 – 04 ho nemajú
+  if (v.hlavnyVypnuty === true) volby.push('neráta sa')
   return volby
 }
 
@@ -673,7 +796,12 @@ export function praceNavrhu(r: Rozpocet, definicie: Definicie, operacie: readonl
           continue
         }
         if (!doteraz.has(v.id)) out.prace.push(popisVyskytu(definicia, o.konfig, x.dlazdica.id, v, a.rozpocet.miestnosti))
-        else {
+        else if (x.dlazdica.kartyVolieb) {
+          // karta (05, kolo k16): existujúca podlaha dostala miestnosti – iba tie, ktoré pribudli („… · navyše“)
+          const pred = stary?.dlazdice[x.dlazdica.id]?.vyskyty.find((y) => y.id === v.id)
+          const nove = v.miestnosti.filter((kod) => !pred?.miestnosti.includes(kod))
+          if (pred && nove.length > 0) out.prace.push(`${popisVyskytu(definicia, o.konfig, x.dlazdica.id, { ...v, miestnosti: nove }, a.rozpocet.miestnosti)} · navyše`)
+        } else {
           // vec: kusy, ktoré pribudli do existujúceho výskytu („WC závesné – Kúpeľňa · +1 ks“)
           const pred = stary?.dlazdice[x.dlazdica.id]?.vyskyty.find((y) => y.id === v.id)
           const navyse = pred && x.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach' ? pribudnuteKusy(pred, v, a.rozpocet.miestnosti) : null
@@ -720,6 +848,44 @@ export type DlazdicaPrikazu = {
   zapnuta: boolean
   vec?: { navrh: string | null; kusyNavrhu?: number; bezMiesta?: true; tvary?: readonly [string, string, string]; zvycajne?: { vyplni: number } }
   kusy?: true
+  /**
+   * dlaždica s kartami volieb (05, kolo k16): karty (voľby parametra kariet vrátane vlastných, s miestnosťami výskytu
+   * tej karty), predvolená karta („pridaj podlahu“), návrhy „Naraz:“ (koncovka „do izieb“, „v celom byte okrem …“)
+   * a frázy prepojenia („podlaha ako pokládka“) – normalizované
+   */
+  karty?: { volby: readonly KartaPrikazu[]; predvolena: Id | null; navrhy: readonly NavrhPrikazu[]; frazy: readonly string[] }
+  /** dlaždica je hlavnou dlaždicou odporúčania kroku s frázami agenta („pridaj podložku a lišty“, kolo k16) */
+  odporucanie?: { krok: Id; frazy: readonly string[] }
+}
+
+/** Karta pre pravidlo príkazu: voľba, ako ju vidí rozpočtár, krátky názov („laminát“) a miestnosti jej výskytu. */
+export type KartaPrikazu = { id: Id; nazov: string; kratko: string | null; kody: readonly string[] }
+
+/** Návrh „Naraz:“ pre pravidlo príkazu: id, text čipu a tvary pre agenta (`slova`). */
+export type NavrhPrikazu = { id: Id; text: string; slova: readonly string[] }
+
+/** Karty dlaždice pre pravidlo príkazu (`dlazdicePrikazu`); dlaždica bez kariet = undefined. */
+function kartyPrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dl: Dlazdica): DlazdicaPrikazu['karty'] {
+  const par = parameterKariet(dl)
+  if (!dl.kartyVolieb || !par) return undefined
+  const stav = konfig.dlazdice[dl.id]
+  const vyskyty = stav?.zapnuta ? stav.vyskyty.filter((v) => v.vlastne === null) : []
+  const volby = volbyParametra(konfig, dl.id, par).map((o) => ({
+    id: o.id,
+    nazov: o.nazov,
+    kratko: o.kratko,
+    kody: vyskyty.find((v) => volbaKarty(konfig, dl, v) === o.id)?.miestnosti ?? [],
+  }))
+  const navrhy = (dl.navrhyMiestnosti ?? []).map((n) => ({ id: n.id, text: n.text, slova: n.slova ?? [] }))
+  const predvolena = (predvolenaHodnota(par) as Id | null) ?? null
+  return { volby, predvolena, navrhy, frazy: dl.prepojenie?.frazy ?? [] }
+}
+
+/** Odporúčania kroku s frázami agenta podľa hlavnej dlaždice (`Odporucanie.frazy`, kolo k16). */
+function odporucaniaSFrazami(definicia: DefiniciaKonfiguratora): Map<Id, { krok: Id; frazy: readonly string[] }> {
+  const out = new Map<Id, { krok: Id; frazy: readonly string[] }>()
+  for (const k of definicia.kroky) for (const o of k.odporucania) if ((o.frazy?.length ?? 0) > 0 && !out.has(o.dlazdica)) out.set(o.dlazdica, { krok: k.id, frazy: o.frazy as string[] })
+  return out
 }
 
 /** Kusy návrhu veci v miestnostiach zákazky („Do každej miestnosti s oknom“ = počet miestností s oknom). */
@@ -736,6 +902,7 @@ function kusyNavrhu(dl: Pick<Dlazdica, 'navrhMnozstva'>, miestnosti: readonly Mi
  * väzby na práce (Ostatný materiál) a 01 sa nemenia. S `miestnosti` (zákazka) dostane vec s návrhom aj `kusyNavrhu`.
  */
 export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null, miestnosti: readonly Miestnost[] | null = null): DlazdicaPrikazu[] {
+  const odporucania = odporucaniaSFrazami(definicia)
   return dlazdiceModulu(definicia, konfig)
     .filter((x) => x.dlazdica.skryta !== true || jeZapnuta(konfig, x.dlazdica.id))
     .filter((x) => x.dlazdica.mnozstvo.druh !== 'zPrace' || (prace !== null && pracaExistuje(x.dlazdica, prace)))
@@ -756,7 +923,10 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
         ...(zvycajne ? { zvycajne } : {}),
       }
       const druh = z.druh === 'kusyVMiestnostiach' && !x.vlastna ? { vec } : z.druh === 'kusy' ? { kusy: true as const } : {}
-      return { id: dl.id, nazov: dl.nazov, krok: x.krok.nazov, zapnuta: jeZapnuta(konfig, dl.id), ...druh }
+      // karty volieb a odporúčanie s frázami (05, kolo k16) – iba pri dlaždici, ktorá ich má (01 – 04 bez zmeny)
+      const karty = x.vlastna ? undefined : kartyPrikazu(definicia, konfig, dl)
+      const odporucanie = odporucania.get(dl.id)
+      return { id: dl.id, nazov: dl.nazov, krok: x.krok.nazov, zapnuta: jeZapnuta(konfig, dl.id), ...druh, ...(karty ? { karty } : {}), ...(odporucanie && !x.vlastna ? { odporucanie } : {}) }
     })
 }
 
@@ -926,6 +1096,119 @@ export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnu
   }
   out.konfig = c
   return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pravidlo bez AI „pridaj laminát do obývačky a spálne“ (kolo k16, docs/KONFIGURATOR-PODLAHA.md §8.1)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Karta z príkazu: dlaždica s kartami, voľba (karta), či je to predvolená karta („pridaj podlahu“ – veta povie ktorá)
+ * a kam – kódy miestností zákazky, všetky, návrh „Naraz:“ dlaždice (`naraz` = id návrhu), null = príkaz miestnosť
+ * nepovedal (panel sa opýta). `cast` = časť príkazu, ako ju používateľ napísal.
+ */
+export type KartaZPrikazu = { id: Id; volba: Id; predvolena: boolean; miestnosti: readonly string[] | 'vsetky' | { naraz: Id } | null; cast: string }
+
+/**
+ * Čo pravidlo s kartou spravilo: karta a jej výskyt (`novy` = karta pribudla), miestnosti, ktoré pribudli, ktoré karta
+ * už mala, ktoré sa presunuli z inej podlahy (a z ktorej – názov karty), návrh „Naraz:“, cez ktorý prišli (a či nemal
+ * miestnosť – `prazdny`).
+ */
+export type KartaPridana = {
+  dlazdica: Id
+  volba: Id
+  nazov: string
+  vyskyt: string | null
+  novy: boolean
+  predvolena: boolean
+  pridane: string[]
+  uz: string[]
+  presunute: { kod: string; z: string }[]
+  naraz: { id: Id; text: string; prepojenie: boolean; prazdny: boolean } | null
+}
+
+export type VysledokKarietPrikazu = {
+  konfig: KonfigModulu
+  karty: KartaPridana[]
+  /** predvolené voľby nových kariet okrem samotnej karty („Rezerva na prerez – 5 % · rovné kladenie“) */
+  ponechane: string[]
+  /** výskyt, ktorý obrazovka ukáže (posledná karta s miestnosťou) */
+  ukaz: { dlazdica: Id; vyskyt: string } | null
+}
+
+/**
+ * Miestnosti návrhu „Naraz:“ v zákazke (v poradí miestností): výber miestností (izby, celý byt okrem …) alebo miestnosti
+ * výskytov iného konfigurátora (`podlaPrepojenia` – `KontextAkcie.ine`; bez neho prázdne).
+ */
+export function kodyNavrhuMiestnosti(k: Pick<KontextAkcie, 'miestnosti' | 'ine'>, dl: Pick<Dlazdica, 'prepojenie' | 'parametre'>, n: Pick<NavrhMiestnosti, 'vyber'>): string[] {
+  if (n.vyber.druh !== 'podlaPrepojenia') return vyberMiestnosti(n.vyber, k.miestnosti)
+  const kody = new Set(vyskytySPrepojenia(dl, k.ine, k.miestnosti).flatMap((g) => g.kody))
+  return [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).flatMap((m) => (kody.has(m.kod) ? [m.kod] : []))
+}
+
+/**
+ * Veta, keď návrh z iného konfigurátora nemá čo navrhnúť (kolo k16): veta „nemá kam“ rýchleho štartu podľa prepojenia
+ * tej dlaždice („V Stavbe – práca sa podlaha nekladie.“), inak všeobecná.
+ */
+export function vetaBezPrepojenia(definicia: DefiniciaKonfiguratora, dlazdica: Id): string {
+  const s = definicia.rychleStarty.find((x) => x.bezMiesta && x.vyskyty.some((v) => v.dlazdica === dlazdica && v.podlaPrepojenia === true))
+  return s?.bezMiesta ?? 'V druhom konfigurátore zatiaľ nie je nič, podľa čoho by sa to dalo navrhnúť.'
+}
+
+/**
+ * Pravidlo bez AI s kartami („pridaj laminát do obývačky a spálne“, „pridaj podlahu do izieb“, „pridaj vinyl
+ * v celom byte okrem kúpeľne a WC“): ako klik na kartu (`pridajKartu` – karta, ktorá už je, sa iba otvorí) a na
+ * miestnosti alebo čip „Naraz:“ (`pridajMiestnosti` – miestnosť inej podlahy sa **presunie**, výsledok povie odkiaľ).
+ * Karta bez miestností (príkaz ich nepovedal, návrh nemá v zákazke miestnosť) nič nepridá – nič sa nehádá. Jedna
+ * zmena volieb (jedna dávka, jedno Vrátiť).
+ */
+export function pridajKartyZPrikazu(k: KontextAkcie, konfig: KonfigModulu, karty: readonly KartaZPrikazu[]): VysledokKarietPrikazu {
+  let c = konfig
+  const out: KartaPridana[] = []
+  const ponechane: string[] = []
+  let ukaz: VysledokKarietPrikazu['ukaz'] = null
+  const poradie = [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => m.kod)
+  for (const x of karty) {
+    const dl = najdiDlazdicu(k.definicia, x.id)
+    const par = dl ? parameterKariet(dl) : null
+    if (!dl || !par || x.miestnosti === null) continue
+    let kody: string[]
+    let naraz: KartaPridana['naraz'] = null
+    const kam = x.miestnosti
+    if (kam === 'vsetky') kody = [...poradie]
+    else if ('naraz' in kam) {
+      const id = kam.naraz
+      const n = dl.navrhyMiestnosti?.find((y) => y.id === id)
+      if (!n) continue
+      kody = kodyNavrhuMiestnosti(k, dl, n)
+      naraz = { id: n.id, text: n.text, prepojenie: n.vyber.druh === 'podlaPrepojenia', prazdny: kody.length === 0 }
+    } else kody = poradie.filter((kod) => kam.includes(kod))
+    const nazov = nazovKarty(c, dl, par, x.volba)
+    const zaklad = { dlazdica: dl.id, volba: x.volba, nazov, predvolena: x.predvolena, naraz }
+    if (kody.length === 0) {
+      out.push({ ...zaklad, vyskyt: null, novy: false, pridane: [], uz: [], presunute: [] })
+      continue
+    }
+    const r = pridajKartu(k, c, dl.id, x.volba)
+    if (r.vyskyt === null) continue
+    const pred = r.konfig.dlazdice[dl.id]?.vyskyty.find((v) => v.id === r.vyskyt)?.miestnosti ?? []
+    const m = pridajMiestnosti(k.definicia, r.konfig, dl.id, r.vyskyt, kody)
+    const presunute = m.presunute.map((p) => {
+      const v = m.konfig.dlazdice[p.z.dlazdica]?.vyskyty.find((y) => y.id === p.z.vyskyt)
+      const z = najdiDlazdicu(k.definicia, p.z.dlazdica)
+      const pz = z ? parameterKariet(z) : null
+      return { kod: p.kod, z: z && pz && v ? nazovKarty(m.konfig, z, pz, volbaKarty(m.konfig, z, v)) : (z?.nazov ?? p.z.dlazdica) }
+    })
+    c = m.konfig
+    if (r.novy) {
+      // predvolené voľby novej karty (rezerva) – samotná karta je povedaná vetou „Pridané: …“
+      const volby = predvoleneVolbyVyskytu(k.definicia, c, dl.id, r.vyskyt).filter((t) => !t.startsWith(`${par.nazov} – `))
+      ponechane.push(...volby)
+    }
+    out.push({ ...zaklad, vyskyt: r.vyskyt, novy: r.novy, pridane: kody.filter((kod) => !pred.includes(kod)), uz: kody.filter((kod) => pred.includes(kod)), presunute })
+    ukaz = { dlazdica: dl.id, vyskyt: r.vyskyt }
+  }
+  return { konfig: c, karty: out, ponechane: [...new Set(ponechane)], ukaz }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

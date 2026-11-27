@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, konfiguratorVPaneli, nazovZakazky, otvorPanel, otvorZakazku, prejdiNaKrok, prihlasenyAko, upracZakazky, upracZakazkuPodlaNazvu, vratitZmenu, zalozZakazku, zalozZakazkuVUi, zavriPanel } from './priprava/k4'
-import { krok2 } from './priprava/k4-kroky12'
+import { krok2, nastavZapnuteModuly, zapnuteModuly } from './priprava/k4-kroky12'
+import { GENERICKY } from './priprava/k4-skladanie'
+import { docasnaPolozkaCennika } from './priprava/k8'
 import { otvorSpravu } from './priprava/k4-sprava'
 import { nastavVolbyModulu, zalozZakazkuSMiestnostami } from './priprava/k7'
 import {
@@ -42,14 +44,23 @@ async function sumaModulu01(page: Page): Promise<string> {
 
 test('prázdna zákazka: čipy šablóny, pridanie čipom a vlastným názvom (číslovanie, kód mN), písanie rozmerov prepočíta súhrn; uložené', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo))
-  await otvorZakazku(page, id, 2)
-  await expect(krok2(page)).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy.')
+  // box výmer pod Miestnosťami: výmeru potrebuje iba konfigurátor bez definície s väzbou na ňu (k8) – 01 a od kola k16
+  // aj Podlaha sú dynamické, preto Režijné náklady (`GENERICKY`) s dočasnou položkou naviazanou na laminát
+  const zmazPolozku = await docasnaPolozkaCennika({ nazov: `${ZAKLAD} laminát ${testInfo.project.name}`, modulKod: GENERICKY, vazba: 'podlaha_laminat' })
+  try {
+    await nastavZapnuteModuly(id, [...(await zapnuteModuly(id)), GENERICKY])
+    await otvorZakazku(page, id, 2)
+    await expect(krok2(page)).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy.')
+    const box = boxMiestnosti(page)
+    await expect(box.getByRole('heading', { level: 2, name: 'Miestnosti' })).toBeVisible()
+    await expect(box).toContainText('Zatiaľ žiadne miestnosti.')
+    // box Miestnosti stojí nad výmerami
+    const [m, v] = await Promise.all([box.boundingBox(), page.locator('[data-rz="box-vymer"]').boundingBox()])
+    expect(m && v && m.y + m.height <= v.y).toBe(true)
+  } finally {
+    await zmazPolozku()
+  }
   const box = boxMiestnosti(page)
-  await expect(box.getByRole('heading', { level: 2, name: 'Miestnosti' })).toBeVisible()
-  await expect(box).toContainText('Zatiaľ žiadne miestnosti.')
-  // box Miestnosti stojí nad výmerami
-  const [m, v] = await Promise.all([box.boundingBox(), page.locator('[data-rz="box-vymer"]').boundingBox()])
-  expect(m && v && m.y + m.height <= v.y).toBe(true)
 
   const cipy = box.getByRole('group', { name: 'Pridať miestnosť' })
   await expect(cipy.getByRole('button')).toHaveText(['Obývačka', 'Kuchyňa', 'Spálňa', 'Detská izba', 'Kúpeľňa', 'WC', 'Chodba', 'Komora', 'Balkón', 'Vlastný názov'])

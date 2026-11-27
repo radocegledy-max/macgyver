@@ -9,9 +9,10 @@
 import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { najdiDlazdicu, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
-import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
+import { modulyNaCitanie, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
+import { vetaBezPrepojenia } from '@/lib/konfigurator/dynamicky/prace'
 import { doplnZavisle, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
 import { aplikujDavku, naPresnost } from '@/lib/operacie'
@@ -19,6 +20,7 @@ import type { PolozkaKonfiguratora, SekciaKonfiguratora, Zostava } from '@/lib/s
 import { operacieZostavy, predvoleneVolby, rozvinZostavu, vybraneRiadky } from '@/lib/zostavy'
 import type { BeznaVymera, PolozkaZostavy } from '@/lib/zostavy/typy'
 import type { KrokSkriptu } from './kroky'
+import { vlastneZoStartu } from './zo-zakazky'
 
 /** Cenník konfigurátora (aktívne položky) v tvare, s ktorým pracujú zostavy. */
 export type CennikKonfiguratora = { sekcie: readonly SekciaKonfiguratora[]; podlaId: ReadonlyMap<string, PolozkaKonfiguratora> }
@@ -79,8 +81,11 @@ export type VysledokSpustenia = {
   bezMiestnosti: boolean
   /** zákazka nemá miestnosti a skript pridal veci (kusy po miestnostiach) – kusy sú pod týmto miestom („Inde“) */
   veciInde: string | null
-  /** veci, ktoré skript nemal kam dať (návrh „do každej miestnosti s oknom“ bez takej miestnosti …) */
-  bezMiesta: { nazov: string; modul: string; miesto: MiestoVeci }[]
+  /**
+   * veci, ktoré skript nemal kam dať (návrh „do každej miestnosti s oknom“ bez takej miestnosti …); kolo k16: aj podlaha
+   * bez miestnosti výberu – `veta` = prečo, keď to nie je miestnosť (podlaha ako pokládka bez pokládky v 01)
+   */
+  bezMiesta: { nazov: string; modul: string; miesto: MiestoVeci; veta?: string }[]
   preskocene: Preskocena[]
 }
 
@@ -228,13 +233,30 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
   const zdroje = zdrojeDefinicie(def.definicia).length > 0 ? zdrojeGenerovania(p.r, k.definicie, def.definicia) : undefined
   // nové dlaždice z výskytov štartu; dlaždice zákazky ostávajú (štart iba pridáva – `pridajZoStartu`); „Materiál ku
   // všetkým prácam“ sa rozvinie nad aktuálnymi prácami (skupina, ktorú zákazka už má, ostane, ako je)
-  const start: RychlyStart = { id: 'skript', nazov: krok.nazov, ikona: 'skript', vyskyty: [...vyskyty], ...(vsetkyZPrace ? { vsetkyZPrace } : {}) }
-  const v = pridajZoStartu(def.definicia, start, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId, zdroje)
+  // stav konfigurátorov, ktoré definícia iba číta (05 – podlaha ako pokládka podľa 01 tejto zákazky, kolo k16)
+  const naCitanie = modulyNaCitanie(def.definicia)
+  const ine = naCitanie.length > 0 ? zdrojeGenerovania(p.r, k.definicie, def.definicia, naCitanie) : undefined
+  // definícia s kartami (05): podlaha bez miestnosti výberu sa nevloží a veta to povie (ako rýchly štart „nemá kam“)
+  const sKartami = def.definicia.kroky.some((x) => [...x.dlazdice, ...(x.detaily?.dlazdice ?? [])].some((dl) => dl.kartyVolieb))
+  const start: RychlyStart = {
+    id: 'skript',
+    nazov: krok.nazov,
+    ikona: 'skript',
+    vyskyty: [...vyskyty],
+    ...(vsetkyZPrace ? { vsetkyZPrace } : {}),
+    ...(sKartami ? { bezMiesta: 'Skript nemá kam dať podlahu.' } : {}),
+  }
+  const pridanie = pridajZoStartu(def.definicia, start, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId, zdroje, ine)
+  // pevný počet pri dlaždici odvodenej z kariet (prechodové lišty) = vlastné množstvo („upravené · návrh“)
+  const v = { ...pridanie, konfig: vlastneZoStartu(def.definicia, konfig, pridanie.konfig) }
   for (const pr of v.preskocene) {
     const { dlazdica: dl, dovod } = pr
     // vec bez miesta – veta „Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“ (nie medzi preskočenými)
     if (pr.dovod === 'bezMiesta') {
-      if (!p.v.bezMiesta.some((y) => y.modul === krok.modul && y.nazov === dl.nazov)) p.v.bezMiesta.push({ nazov: dl.nazov, modul: krok.modul, miesto: pr.miesto })
+      const podlaPrepojenia = vyskyty.some((x) => x.dlazdica === dl.id && x.podlaPrepojenia === true)
+      if (!p.v.bezMiesta.some((y) => y.modul === krok.modul && y.nazov === dl.nazov)) {
+        p.v.bezMiesta.push({ nazov: dl.nazov, modul: krok.modul, miesto: pr.miesto, ...(podlaPrepojenia ? { veta: vetaBezPrepojenia(def.definicia, dl.id) } : {}) })
+      }
       continue
     }
     // skupina, ktorej práca v zákazke nie je, sa nepridá; zapnutá dlaždica ostane – povie sa prečo (raz)

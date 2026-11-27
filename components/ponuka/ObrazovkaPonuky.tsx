@@ -45,7 +45,8 @@ import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
 import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
-import { KontrolaPonuky } from './KontrolaPonuky'
+import { KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
+import { suvislostiPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
 import { TextyPonuky, type TextyPonuky as TextyPonukyTyp } from './TextyPonuky'
 import { Vypnute, ZoznamPonuky } from './ZoznamPonuky'
@@ -181,13 +182,24 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const veta = vetaStavuVerzie(verzia)
   const prazdna = obsah.vPonuke.length === 0
   const nalezy = smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie) : []
-  const pripravena = obsah.brzdy.length === 0 && nalezy.length === 0
+  // súvislosti prepojenia po miestnostiach (kolo k16 – podlaha 05 a pokládka v 01): skok do konfigurátora, kde sa rieši
+  const suvislosti = useMemo<NalezSuvislosti[]>(
+    () =>
+      smieOdoslatVerziu
+        ? obsah.vPonuke.flatMap((r) =>
+            suvislostiPrepojenia(rozpocet, konfiguratory.definicie, r.kod).map((x) => ({ kluc: x.kod, text: x.text, oznacenie: oznacenieKonfiguratora(r), href: x.cin.druh === 'odkaz' ? x.cin.href : TRASY.modul(r.kod) })),
+          )
+        : [],
+    [smieOdoslatVerziu, obsah.vPonuke, rozpocet, konfiguratory.definicie],
+  )
+  const pripravena = obsah.brzdy.length === 0 && nalezy.length === 0 && suvislosti.length === 0
   // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení ani ceny
   // „príklad“ medzi ne nepatria – ponuka je s nimi úplná, len ich treba overiť)
   const chybaVPdf = obsah.brzdy.some((b) => !b.ibaPriklad) || nalezy.some((n) => n.kluc !== 'icDph')
   const upozornuje = [
     obsah.brzdy.some((b) => b.ibaPriklad) && 'ceny označené „príklad“',
     nalezy.some((n) => n.kluc === 'icDph') && 'IČ DPH klienta pri prenesení daňovej povinnosti',
+    suvislosti.length > 0 && 'podlahy a ich pokládku',
   ].filter((x): x is string => typeof x === 'string')
 
   useEffect(() => {
@@ -373,6 +385,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               <KontrolaPonuky
                 brzdy={obsah.brzdy}
                 hlavicka={nalezy}
+                suvislosti={suvislosti}
                 upravy={upravy}
                 admin={admin}
                 firmaId={firma.firmaId}

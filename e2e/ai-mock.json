@@ -214,6 +214,31 @@
     },
     {
       "ucel": "poradca",
+      "obsahuje": ["(kód pre nástroje: podlaha)", "<prikaz>laminát do obývačky a spálne, vinyl do kuchyne, podložka a lišty"],
+      "kroky": [
+        {
+          "nastroje": [
+            {
+              "nazov": "navrhni_prace",
+              "vstup": {
+                "modul": "podlaha",
+                "prace": [
+                  { "dlazdica": "podlaha", "miestnosti": ["Obývačka", "Spálňa"], "volby": { "vyrobok": "laminat" } },
+                  { "dlazdica": "podlaha", "miestnosti": ["Kuchyňa"], "volby": { "vyrobok": "vinyl" } },
+                  { "dlazdica": "podlozka" },
+                  { "dlazdica": "sokel" },
+                  { "dlazdica": "prechod" }
+                ],
+                "dovod": "Laminát do obývačky a spálne, vinyl do kuchyne, k tomu podložka a lišty."
+              }
+            }
+          ]
+        },
+        { "text": "Laminát pôjde do obývačky a spálne, vinyl do kuchyne; k novej podlahe pribudne podložka, soklové aj prechodové lišty. Rezerva na prerez ostala 5 %." }
+      ]
+    },
+    {
+      "ucel": "poradca",
       "obsahuje": "(kód pre nástroje: stavba-praca)",
       "kroky": [{ "text": "Tento príkaz neviem previesť na zmenu rozpočtu. Skúste napríklad „zaokrúhli predaj na 9 000 €“." }]
     },

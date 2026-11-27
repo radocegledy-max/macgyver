@@ -24,9 +24,17 @@ const NALEZOV_SKRATENE = 5
 /** Riadok nálezu so skokom: celý riadok je čin (cieľ ≥ 44 px), pri prejdení myšou tichá plocha; obrys focusu dnu (box orezáva). */
 const RIADOK = 'flex w-full gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:-outline-offset-2'
 
+/**
+ * Súvislosť medzi konfigurátormi po miestnostiach (kolo k16 – podlaha 05 bez pokládky v 01, pokládka bez podlahy):
+ * neblokuje, celý riadok je odkaz do konfigurátora, kde sa rieši.
+ */
+export type NalezSuvislosti = { kluc: string; text: string; oznacenie: string; href: string }
+
 export type KontrolaPonukyProps = {
   brzdy: readonly Brzda[]
   hlavicka: readonly NalezHlavicky[]
+  /** súvislosti prepojenia (kolo k16); vynechané = žiadne */
+  suvislosti?: readonly NalezSuvislosti[]
   /** rola smie meniť zákazku (údaje klienta) */
   upravy: boolean
   /** Admin – údaje firmy dopĺňa v Správe */
@@ -87,8 +95,8 @@ function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; childre
  * povinnosti bez platne overeného IČ DPH klienta (kolo k9, neblokuje) → úprava klienta s rozbalenými firemnými údajmi
  * a focusom na IČ DPH (Admin a Rozpočtár). Všetko v poriadku = zelený riadok „Ponuka je pripravená.“
  */
-export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, firmaId, onBrzda, onKlient }: KontrolaPonukyProps) {
-  const pocet = brzdy.length + hlavicka.length
+export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin, firmaId, onBrzda, onKlient }: KontrolaPonukyProps) {
+  const pocet = brzdy.length + hlavicka.length + suvislosti.length
   const pripravena = pocet === 0
   // dlhý zoznam (úzky stĺpec vedľa krátkej tabuľky) – prvých 5 nálezov a „Zobraziť všetky (N)“
   const [vsetky, setVsetky] = useState(false)
@@ -166,6 +174,11 @@ export function KontrolaPonuky({ brzdy, hlavicka, upravy, admin, firmaId, onBrzd
                 <span className="font-bold">{oznacenieKonfiguratora(b)}:</span> {b.text}
               </Nalez>
             )),
+              ...suvislosti.map((x) => (
+                <Nalez key={x.kluc} kluc={x.kluc} skok={{ druh: 'odkaz', href: x.href }} cin="Otvoriť" popisCinu={`Otvoriť – ${x.oznacenie}`}>
+                  <span className="font-bold">{x.oznacenie}:</span> {x.text}
+                </Nalez>
+              )),
             ].slice(0, skratene ? NALEZOV_SKRATENE : undefined)}
           </ul>
           {skratene && (

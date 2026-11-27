@@ -48,9 +48,14 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   }
   const vlastne = n.reduce((s, x) => s + x.vlastne, 0)
   if (vlastne > 0) casti.push(`${plural(vlastne, 'vlastná voľba alebo práca', 'vlastné voľby a práce', 'vlastných volieb a prác')} dynamického konfigurátora`)
+  // vlastné karty (05 – „Korok“, kolo k16): skript ich v inej zákazke nemá ako založiť
+  const karty = n.flatMap((x) => x.vlastneKarty ?? [])
+  if (karty.length > 0) casti.push(`${karty.length === 1 ? 'vlastná karta' : 'vlastné karty'} ${zoznam(karty.map((x) => `„${x}“`))} (${karty.length === 1 ? 'uložte ju' : 'uložte ich'} do Správy – potom ${karty.length === 1 ? 'ju' : 'ich'} skript pridá)`)
   const veci = n.reduce((s, x) => s + (x.upravyVeci ?? 0), 0)
   const zvycajne = n.reduce((s, x) => s + (x.upravyZvycajne ?? 0), 0)
-  const upravy = n.reduce((s, x) => s + x.upravy, 0) - veci - zvycajne
+  // pomenované úpravy (vynechané miestnosti, vypnutý riadok, čísla pravidiel – kolo k16) ich rečou
+  const pomenovane = n.flatMap((x) => x.upravyPomenovane ?? [])
+  const upravy = n.reduce((s, x) => s + x.upravy, 0) - veci - zvycajne - pomenovane.length
   if (upravy > 0) {
     casti.push(`ručné úpravy pri ${plural(upravy, 'práci', 'prácach', 'prácach')} (vybrané miestnosti, vlastné množstvo alebo prepnuté súčasti – skript použije predvolené)`)
   }
@@ -58,6 +63,7 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   if (veci > 0) casti.push(`ručné rozmiestnenie pri ${plural(veci, 'veci', 'veciach', 'veciach')} (kusy v iných miestnostiach alebo prepnuté riadky – skript dá kusy na predvolené miesto s predvolenými riadkami)`)
   // veci v mriežke so zvyčajnými počtami (kolo k15): skript dá zvyčajné počty podľa miestností cieľovej zákazky
   if (zvycajne > 0) casti.push(`ručné úpravy pri ${plural(zvycajne, 'veci', 'veciach', 'veciach')} v mriežke (upravené počty v miestnostiach, počty na kus alebo prepnuté riadky – skript dá zvyčajné počty a predvolené hodnoty)`)
+  if (pomenovane.length > 0) casti.push(`úpravy, ktoré skript spraví podľa definície: ${zoznam(pomenovane)}`)
   const opakovane = n.reduce((s, x) => s + x.opakovane, 0)
   if (opakovane > 0) casti.push(`${plural(opakovane, 'opakovaná položka', 'opakované položky', 'opakovaných položiek')} (do skriptu ide raz)`)
   return casti.length > 0 ? `Do skriptu sa nedostanú ${zoznam(casti)}.` : null
