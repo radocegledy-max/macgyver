@@ -247,6 +247,12 @@ describe('vlastná prirážka položky (konfigurátor s predajom z cenníka – 
     expect(zmenenaPrirazka({ vlastna: false, percento: '' }, kryt)).toBe(true)
     expect(zmenenaPrirazka({ vlastna: false, percento: '' }, { vlastnaPrirazka: null })).toBe(false)
     expect(zmenenaPrirazka({ vlastna: true, percento: 'x' }, kryt)).toBe(true)
+    // prirážka s viac než 2 miestami (laminát 05): pole ukazuje „29,87“ – nedotknutý text nie je zmena
+    const laminat = { vlastnaPrirazka: '0.2987137302' }
+    expect(formularPrirazky(laminat)).toEqual({ vlastna: true, percento: '29,87' })
+    expect(zmenenaPrirazka(formularPrirazky(laminat), laminat)).toBe(false)
+    expect(zmenenaPrirazka({ vlastna: true, percento: '29,9' }, laminat)).toBe(true)
+    expect(zmenenaPrirazka({ vlastna: true, percento: '30' }, laminat)).toBe(true)
     const n = nahladZmenyCien([kryt], '10')
     // nákup 0,8777 + 10 % = 0,9655 (4 desatinné miesta) × 1,38
     expect(n.ok && n.priklad?.predajNovy).toBe('1.3324')
