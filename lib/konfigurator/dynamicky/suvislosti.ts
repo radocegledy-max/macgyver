@@ -16,7 +16,10 @@
  * pravidla, ktorá ju má; po kliku sa riadok vyhodnotí znova (zvyšok ukáže sám).
  *
  * Súčasti prác (prepínač „Špárovanie“ v Obklade) sa tu nezapínajú – požiadavku, ktorú by splnila iba súčasť, ostáva
- * „Pridať položku“. Čisté funkcie, bez peňazí – rozhodujú iba predmety generovaných riadkov.
+ * „Pridať položku“. Výnimka (kolo k16): dlaždica bez hlavného riadku s **hlavnou súčasťou** (`Sucast.hlavna` – Podložka
+ * pod podlahu, Soklové lišty v 05) – riadok hlavnej súčasti je jej hlavný riadok, takže „Laminátová podlaha nemá
+ * podložku …“ ponúkne zapnutie dlaždice Podložka (ako klik v kroku 2), nie ručnú položku vedľa konfigurátora.
+ * Čisté funkcie, bez peňazí – rozhodujú iba predmety generovaných riadkov.
  */
 import { pravidlaModulu, stavPoziadaviek, zodpoveda, type Poziadavka, type Pravidlo } from '@/lib/ai/suvislosti'
 import type { Rozpocet } from '@/lib/kalkulacia'
@@ -125,8 +128,12 @@ export function praceSuvislosti(vstup: VstupPracSuvislosti): VysledokPracSuvislo
     const z = zapniDlazdice(k, konfig, [x.dlazdica.id])
     if (z.zapnute.length === 0) continue
     const riadky = generujModul({ definicia, konfig: z.konfig, miestnosti: r.miestnosti, vypocet: r.vypocetMiestnosti, zdroje: vstup.zdroje ?? {} }).riadky
-    // hlavné riadky výskytov práce (dlaždica bola vypnutá – všetky jej riadky sú nové)
-    const hlavneRiadky = riadky.filter((g) => g.dlazdica === x.dlazdica.id && g.sucast === null)
+    // hlavné riadky výskytov práce (dlaždica bola vypnutá – všetky jej riadky sú nové); dlaždica bez hlavného riadku
+    // s hlavnou súčasťou (`Sucast.hlavna` – Podložka a Soklové lišty v 05) má za hlavný riadok riadok tej súčasti –
+    // inak by riadok ponúkol „Pridať položku“ (ručná položka vedľa konfigurátora) namiesto zapnutia jeho dlaždice;
+    // 01 – 04 hlavnú súčasť nemajú
+    const hlavna = x.dlazdica.sucasti.find((s) => s.hlavna === true)?.id
+    const hlavneRiadky = riadky.filter((g) => g.dlazdica === x.dlazdica.id && (g.sucast === null || (hlavna !== undefined && g.sucast === hlavna)))
     // rýchle sito: hlavný riadok práce musí sedieť na niektorú chýbajúcu požiadavku (inak netreba nič vyhodnocovať)
     const moze = chybajuce.filter((c) => c.poziadavky.some((p) => hlavneRiadky.some((g) => zodpoveda(g.predmet, p))))
     if (moze.length === 0) continue

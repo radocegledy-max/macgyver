@@ -5,11 +5,16 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
 import type { Rozpocet } from '@/lib/kalkulacia'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { KonfigModulu, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
-import { DEFINICIA_01_ID, definicia01, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
-import { DEFINICIA_05_ID, definicia05, konfig05, podlaha05, rozpocet05 } from '@/lib/testy/podlaha'
-import { suvislostiPrepojenia } from './suvislosti'
+import { aplikujDavku } from '@/lib/operacie'
+import { DEFINICIA_01_ID, definicia01, idVyskytov, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
+import { DEFINICIA_05_ID, definicia05, konfig05, miestnosti05, podlaha05, rozpocet05 } from '@/lib/testy/podlaha'
+import { zapniDlazdice } from './prace'
+import { praceSuvislosti, suvislostiPrepojenia } from './suvislosti'
+import { operacieKonfiguratora } from './zosuladenie'
 
 const DEFINICIE = { [DEFINICIA_01_ID]: definicia01(), [DEFINICIA_05_ID]: definicia05() }
 const pl = (miestnosti: string[], x: Partial<Vyskyt> = {}): Vyskyt => ({ id: 'pl1', parametre: { typ: 'lam' }, miestnosti, vlastne: null, kusy: null, rozmer: null, sucasti: {}, ...x })
@@ -59,5 +64,45 @@ describe('suvislostiPrepojenia – podlaha a pokládka po miestnostiach', () => 
     expect(suvislostiPrepojenia(zakazka(konfig05({}), [pl(['m1'])]), DEFINICIE, 'podlaha').map((x) => x.kod)).toEqual(['prepojenie:podlaha:bezPodlahy'])
     expect(suvislostiPrepojenia(zakazka(null, [pl(['m1'])]), DEFINICIE, 'podlaha')).toEqual([])
     expect(suvislostiPrepojenia(zakazka(c, [pl(['m3'])]), DEFINICIE, 'stavba-praca')).toEqual([])
+  })
+})
+
+describe('„Laminátová podlaha nemá podložku a soklovú lištu“ v 05 – Pridať prácu, nie ručná položka (kolo k16 C)', () => {
+  const DEF = definicia05()
+  /** Rozpočet 05 so zosúladenými riadkami z volieb (ako v aplikácii). */
+  function sVolbami(konfig: KonfigModulu): Rozpocet {
+    const r = rozpocet05()
+    let n = 0
+    const a = aplikujDavku(r, operacieKonfiguratora(r, { [DEFINICIA_05_ID]: DEF }, { modul: 'podlaha', konfig }, () => `id-${++n}`))
+    if (!a.ok) throw new Error(a.chyba.dovod)
+    return a.rozpocet
+  }
+  const prace = (r: Rozpocet) => praceSuvislosti({ rozpocet: r, modulKod: 'podlaha', definicia: DEF, definiciaId: DEFINICIA_05_ID })
+  const stav = (r: Rozpocet) => vyhodnotSuvislosti(r, 'podlaha', { noveId: () => 'n' }).find((k) => k.pravidlo === 'laminat-podlozka-lista-pokladka')
+  /** id výskytov naprieč testom jedinečné (dva výskyty s rovnakým id generátor odmietne) */
+  const noveId = idVyskytov('z')
+  const zapni = (konfig: KonfigModulu, ids: string[]) => zapniDlazdice({ definicia: DEF, miestnosti: miestnosti05(), vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, noveId }, konfig, ids).konfig
+
+  it('laminát v izbách: riadok ponúkne prácu Podložka pod podlahu (krok 2), po nej Soklové lišty; pokládka patrí do 01', () => {
+    const r = sVolbami(konfig05({ podlaha: [podlaha05('p1', 'laminat', ['m1', 'm3', 'm4'])] }))
+    expect(stav(r)).toMatchObject({ stav: 'chyba', text: 'Laminátová podlaha nemá podložku, soklovú lištu a pokládku' })
+    expect(prace(r).prace.get('laminat-podlozka-lista-pokladka')).toEqual({ dlazdica: 'podlozka', nazov: 'Podložka pod podlahu', krok: 'Podložka a lišty', poziadavky: ['podlozka'] })
+    // klik = zapnutie dlaždice ako v kroku 2: podložka z enginu (4 bal), žiadna ručná položka
+    const po = sVolbami(zapni(r.moduly[0]!.konfig!, ['podlozka']))
+    expect(po.moduly[0]!.polozky.every((p) => p.konfigKluc !== null)).toBe(true)
+    expect(po.moduly[0]!.polozky.map((p) => [p.predmet, p.mnozstvo])).toEqual([
+      ['Podlaha laminátová HOME Classic, klik sys. – Obývačka, Spálňa, Detská izba', '48.55'],
+      ['Podložka', '4'],
+    ])
+    expect(prace(po).prace.get('laminat-podlozka-lista-pokladka')).toEqual({ dlazdica: 'sokel', nazov: 'Soklové lišty', krok: 'Podložka a lišty', poziadavky: ['lista'] })
+    const vsetko = sVolbami(zapni(po.moduly[0]!.konfig!, ['sokel']))
+    expect(stav(vsetko)).toMatchObject({ text: 'Laminátová podlaha nemá pokládku', novyNavrh: null })
+    expect(prace(vsetko).prace.size).toBe(0)
+  })
+
+  it('vinyl SPC (podložku má v sebe) pravidlo laminátu nespustí', () => {
+    const r = sVolbami(konfig05({ podlaha: [podlaha05('p1', 'vinyl', ['m2', 'm7'])] }))
+    expect(stav(r)).toBeUndefined()
+    expect(prace(r).prace.size).toBe(0)
   })
 })
