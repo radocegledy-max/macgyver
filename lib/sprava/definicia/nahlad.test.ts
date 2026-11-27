@@ -35,6 +35,10 @@ describe('rýchly štart na šablóne miestností', () => {
     expect(miestnostiNahladu([s('A'), s('B', { dlzka: null, sirka: null }), s('C')], definicia03()).map((m) => m.kod)).toEqual(['A', 'B', 'C'])
     expect(miestnostiNahladu([s('A'), s('B', { dlzka: null }), s('C')], definicia01()).map((m) => m.kod)).toEqual(['A', 'C'])
     expect(miestnostiNahladu([s('A'), s('B', { dlzka: null }), s('C')], definicia02()).map((m) => m.kod)).toEqual(['A', 'C'])
+    // šablóna bez názvu (zvyšok importu vzoru – iba kód „1.01“) do náhľadu nejde, kým je aspoň jedna pomenovaná
+    expect(miestnostiNahladu([s('1.01', { nazov: '', dlzka: null, sirka: null }), s('A'), s('1.02', { nazov: ' ' })], definicia03()).map((m) => m.kod)).toEqual(['A'])
+    expect(miestnostiNahladu([s('1.01', { nazov: '' }), s('A')]).map((m) => m.kod)).toEqual(['A'])
+    expect(miestnostiNahladu([s('1.01', { nazov: '' }), s('1.02', { nazov: '' })], definicia03()).map((m) => m.kod)).toEqual(['1.01', '1.02'])
   })
 
   it('Kompletná rekonštrukcia na 7 miestnostiach ukážky: 30 riadkov, 2 bez ceny, 11 478,86 €', () => {

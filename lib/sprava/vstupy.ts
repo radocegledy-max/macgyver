@@ -187,8 +187,19 @@ export const polozkaCennikaSchema = z.strictObject({
 export type VstupPolozkyCennika = z.input<typeof polozkaCennikaSchema>
 export type NovaPolozkaCennika = z.output<typeof polozkaCennikaSchema>
 
+/**
+ * Vlastná prirážka položky v % („38“, „120“; prázdne = podľa konfigurátora) → podiel – iba konfigurátor s predajom
+ * z cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §10.1 bod 11); 0 – 1 000 % ako prirážka konfigurátora.
+ */
+export const vlastnaPrirazkaSchema = z.string().transform((t, ctx): Cislo | null => {
+  const v = podielZPercent(t.replace(/%/g, ''), 1000)
+  if (v.ok) return v.hodnota
+  ctx.addIssue({ code: 'custom', message: 'Vlastná prirážka musí byť od 0 do 1 000 %, napríklad „38“.' })
+  return z.NEVER
+})
+
 export const zmenyPolozkyCennikaSchema = z
-  .strictObject(poliaPolozky)
+  .strictObject({ ...poliaPolozky, vlastnaPrirazka: vlastnaPrirazkaSchema })
   .partial()
   .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })
 

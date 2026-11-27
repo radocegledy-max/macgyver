@@ -36,6 +36,8 @@ export type PoleCislaProps = {
   rz?: string
   inputMode?: 'decimal' | 'numeric' | 'text'
   ref?: Ref<HTMLInputElement>
+  /** číslo je upravené v zákazke („4 m na kus“, deliteľ – 04) – akcentová plocha a rámik */
+  upravene?: boolean
 }
 
 /**
@@ -45,7 +47,7 @@ export type PoleCislaProps = {
  * zmenu). Focus označí celé číslo, klik do rámika dá focus poľu (obal je `label`). S `upozornenie` (cena chýba) má
  * plochu upozornenia.
  */
-export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka = 'w-[84px]', stred = false, upozornenie = false, placeholder, kluc, id, disabled, className, rz, inputMode = 'decimal', ref }: PoleCislaProps) {
+export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka = 'w-[84px]', stred = false, upozornenie = false, placeholder, kluc, id, disabled, className, rz, inputMode = 'decimal', ref, upravene = false }: PoleCislaProps) {
   const dyn = useDynamickyAkJe()
   const znacka = `pole:${useId()}`
   // voľby modulu a hĺbka histórie pri vstupe do poľa (Esc ich vráti)
@@ -55,7 +57,7 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
       data-rz={rz}
       className={cx(
         'inline-flex h-11 min-w-0 max-w-full shrink-0 cursor-text items-center gap-1.5 rounded-xl px-2.5 transition-shadow duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
-        upozornenie ? 'bg-warn-soft shadow-[inset_0_0_0_1px_var(--color-warn)]' : 'bg-card ramik-pola',
+        upozornenie ? 'bg-warn-soft shadow-[inset_0_0_0_1px_var(--color-warn)]' : upravene ? 'bg-accent-soft shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'bg-card ramik-pola',
         disabled && 'cursor-default opacity-60',
         className,
       )}
@@ -84,7 +86,7 @@ export function PoleCisla({ hodnota, onPotvrd, onSipka, jednotka, nazov, sirka =
         data-k={kluc}
         disabled={disabled}
         inputMode={inputMode}
-        className={cx('min-w-0 bg-transparent text-[16px] font-bold text-ink num focus:outline-none md:text-[15px]', stred ? 'text-center' : 'text-right', sirka)}
+        className={cx(`min-w-0 bg-transparent text-[16px] font-bold ${upravene ? 'text-accent-ink' : 'text-ink'} num focus:outline-none md:text-[15px]`, stred ? 'text-center' : 'text-right', sirka)}
       />
       {jednotka && <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-ink-2">{jednotka}</span>}
     </label>

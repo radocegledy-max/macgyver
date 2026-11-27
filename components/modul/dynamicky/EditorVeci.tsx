@@ -4,10 +4,10 @@ import { useMemo, useId } from 'react'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { cx } from '@/components/ui/cx'
 import { eur, type Suma } from '@/lib/kalkulacia'
-import { hodnotyVyskytu, jeViditelny } from '@/lib/kalkulacia/konfigurator'
-import type { Dlazdica, KonfigModulu, Parameter, VysledokGenerovania, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
+import { hodnotyVyskytu, jeVecVMriezke, jeViditelny } from '@/lib/kalkulacia/konfigurator'
+import type { Dlazdica, Parameter, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta } from '@/lib/konfigurator/dynamicky/akcie'
-import { jeVec, parameterPodmienky, skupinaPohladu, sumaKlucov, textSpoluVeci, vetaOdvodenehoPoctu, type VetaOdvodenehoPoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { jeVec, kluceVyskytuVeci, parameterPodmienky, skupinaPohladu, sumaKlucov, textSpoluVeci, vetaOdvodenehoPoctu, type VetaOdvodenehoPoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { EsteSaHodi } from './EsteSaHodi'
 import { KdeAKolko } from './KdeAKolko'
 import { useDynamicky } from './KontextDynamicky'
@@ -15,30 +15,27 @@ import { ParameterVolby } from './ParameterVolby'
 import { RiadokMaterialu, RiadokVlastnehoMaterialu } from './RiadokMaterialu'
 import { VypocetSlovami } from './VypocetSlovami'
 
-/** Kľúče riadkov výskytu veci a jeho vlastných položiek („+ Vlastná položka“ – vlastné dlaždice s `vyskyt`). */
-function klucVyskytuVeci(konfig: KonfigModulu, gen: VysledokGenerovania, vyskyt: string): string[] {
-  const vlastne = konfig.vlastneDlazdice.filter((x) => x.vyskyt === vyskyt).flatMap((x) => konfig.dlazdice[x.id]?.vyskyty.flatMap((y) => gen.vyskyty[y.id]?.riadky ?? []) ?? [])
-  return [...(gen.vyskyty[vyskyt]?.riadky ?? []), ...vlastne]
-}
-
-/** Suma výskytu veci s jeho vlastnými položkami (engine `sucetRiadkov` nad skutočnými riadkami). */
+/**
+ * Suma výskytu veci s jeho vlastnými položkami (engine `sucetRiadkov` nad skutočnými riadkami; pri zlúčených riadkoch
+ * nad ich časťami – `sumy` kontextu).
+ */
 export function useSumaVyskytuVeci(vyskyt: string): Suma {
-  const { konfig, gen, ids, vm } = useDynamicky()
-  return useMemo(() => sumaKlucov(klucVyskytuVeci(konfig, gen, vyskyt), ids, vm), [konfig, gen, ids, vm, vyskyt])
+  const { konfig, gen, sumy } = useDynamicky()
+  return useMemo(() => sumaKlucov(kluceVyskytuVeci(konfig, gen, vyskyt), sumy.ids, sumy.vm), [konfig, gen, sumy, vyskyt])
 }
 
 /** Suma zapnutej veci – všetky výskyty s vlastnými položkami (hlavička „2 ks · spolu 283,14 €“). */
 export function useSumaVeci(dl: Dlazdica): Suma {
-  const { konfig, gen, ids, vm } = useDynamicky()
+  const { konfig, gen, sumy } = useDynamicky()
   return useMemo(() => {
     const stav = konfig.dlazdice[dl.id]
     const vyskyty = stav?.zapnuta ? stav.vyskyty : []
     return sumaKlucov(
-      vyskyty.flatMap((v) => klucVyskytuVeci(konfig, gen, v.id)),
-      ids,
-      vm,
+      vyskyty.flatMap((v) => kluceVyskytuVeci(konfig, gen, v.id)),
+      sumy.ids,
+      sumy.vm,
     )
-  }, [konfig, gen, ids, vm, dl.id])
+  }, [konfig, gen, sumy, dl.id])
 }
 
 /** Veta odvodeného počtu (Rozvody): „**4 pripojenia** – podľa toho, čo ste vybrali …“ a rozpis; blik pri zmene. */
@@ -78,7 +75,8 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
 
   // veta odvodeného počtu pri parametri, od ktorého riadok so značkou závisí („Ako počítať“), inak nad riadkami
   const vety: { parameter: string | null; veta: VetaOdvodenehoPoctu; sucast: string }[] = vysledok.sucasti.flatMap((sv) => {
-    if (sv.uplatnena === false) return []
+    // dopočítaný riadok s deliteľom má vetu v riadku („7 ks – 1 na každé [4] zásuvky“ – `RiadokMaterialu`)
+    if (sv.uplatnena === false || sv.zDlazdic?.delitel) return []
     const veta = vetaOdvodenehoPoctu(definicia, dl, sv)
     return veta ? [{ parameter: parameterPodmienky(dl.sucasti.find((x) => x.id === sv.id)?.podmienka), veta, sucast: sv.id }] : []
   })
@@ -88,7 +86,8 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
 
   return (
     <>
-      {jeVec(dl) && <KdeAKolko dl={dl} vyskyt={vyskyt} />}
+      {/* vec v mriežke (04): kusy po miestnostiach sú v mriežke nad editorom – „Kde a koľko“ sa nekreslí */}
+      {jeVec(dl) && !jeVecVMriezke(definicia, dl.id) && <KdeAKolko dl={dl} vyskyt={vyskyt} />}
       {viditelne.map((p) => {
         const v = vetaPri(p)
         return <ParameterVolby key={p.id} dl={dl} vyskyt={vyskyt} hodnoty={hodnoty} parameter={p} farba={null} poznamkaPod={v ? <VetaPoctu veta={v.veta} kluc={`${vyskyt.id}:${v.sucast}`} /> : undefined} />

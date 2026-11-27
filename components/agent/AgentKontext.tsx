@@ -14,7 +14,7 @@ import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
-import { vetyPoctu, vetyVeci, type VetyVysledku } from '@/lib/agent/texty'
+import { otazkaMiesta, vetaBezMiesta, vetyPoctu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
@@ -22,7 +22,7 @@ import { porovnajVerzie } from '@/lib/data/verzie'
 import { kodyVoVolbach, zdrojeDefinicie, type DefiniciaKonfiguratora, type KonfigModulu, type SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import type { KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { pridajZPrikazu, type VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
+import { pridajZPrikazu, vyplnZvycajneZPrikazu, type VysledokPrikazuPrac, type VysledokZvycajnychPrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { TRASY } from '@/lib/moduly'
@@ -88,13 +88,18 @@ export type ObsluhaDlazdic = {
    * pravidlo „pridaj <vec>“ s počtom a miestnosťou (kolo k14, „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“):
    * zmena volieb ako klik – `zmena` dostane kontext akcií a uložené voľby modulu a vráti nové voľby a výskyt, ktorý
    * obrazovka ukáže (krok, rozbalenie); jedna dávka, jedno Vrátiť. 'nic' = zmena nič nezmenila, 'chyba' = nepodarilo
-   * sa uložiť. Chýba (obrazovka ho neprihlásila) = vec sa zapne ako klik.
+   * sa uložiť. Chýba (obrazovka ho neprihlásila) = vec sa zapne ako klik. Kolo k15: tou istou cestou ide „vyplň
+   * zvyčajné počty“ (`ukaz.rozbalit: false`) a kusy do mriežky; pri veci v mriežke obrazovka otvorí editor stĺpca
+   * a posunie mriežku do pohľadu (obrazovka 04 – balík B1).
    */
   uprav?: (zmena: (k: KontextAkcie, konfig: KonfigModulu) => ZmenaPrikazu | null) => 'ulozene' | 'nic' | 'chyba'
 }
 
-/** Nové voľby z pravidla a výskyt, ktorý sa ukáže (krok a rozbalenie ako po kliku). */
-export type ZmenaPrikazu = { konfig: KonfigModulu; ukaz: { dlazdica: string; vyskyt: string } | null }
+/**
+ * Nové voľby z pravidla a výskyt, ktorý sa ukáže (krok a rozbalenie ako po kliku). `rozbalit: false` (kolo k15 –
+ * „vyplň zvyčajné počty“): obrazovka prejde na krok výskytu a ukáže ho (mriežku), editor výskytu neotvára.
+ */
+export type ZmenaPrikazu = { konfig: KonfigModulu; ukaz: { dlazdica: string; vyskyt: string; rozbalit?: false } | null }
 
 /** Akcia čipu vo výsledku (kandidáti skriptu, viac zákaziek, príklady, nejasná práca). */
 export type AkciaVolby =
@@ -692,6 +697,29 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         })
         return
       }
+      // vec bez miesta bez miestnosti (kolo k15, „pridaj 4 zásuvky“): iba ona → otázka čipmi miestností zákazky + „Inde“,
+      // čip zopakuje príkaz s miestnosťou; nič sa nehádá ani nemení (s ďalšími časťami ich vykoná a pri nej povie vetu)
+      const bezMiesta = r.bezMiesta ?? []
+      if (bezMiesta.length > 0 && r.zapnut.length + r.uzZapnute.length + (r.kusy?.length ?? 0) + r.nejasne.length + r.nenajdene.length === 0) {
+        const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+        const casti = zoznam(bezMiesta.map((b) => b.cast))
+        const q = otazkaMiesta(casti, casti, miestnosti, o.definicia.texty.inde ?? 'Inde')
+        // čip musí pravidlom naozaj prejsť ako tie isté veci do tej miestnosti (rovnaké názvy miestností by sa nerozlíšili)
+        const k = kontextPrikazu(stav)
+        const prejde = (prikaz: string, kluc: string) => {
+          const x = rozpoznajPrikaz(prikaz, k)
+          if (x.druh !== 'dlazdice' || x.zapnut.length + x.nejasne.length + x.nenajdene.length + (x.bezMiesta?.length ?? 0) > 0) return false
+          const kusy = x.kusy ?? []
+          return kusy.length === bezMiesta.length && kusy.every((y) => (kluc === 'inde' ? y.miestnosti === 'inde' : Array.isArray(y.miestnosti) && y.miestnosti.length === 1 && y.miestnosti[0] === kluc))
+        }
+        setVysledok({
+          druh: 'volby',
+          ai: false,
+          text: q.text,
+          volby: q.volby.filter((x) => prejde(x.prikaz, x.kluc)).map((x) => ({ kluc: x.kluc, nazov: x.nazov, akcia: { druh: 'prikaz' as const, text: x.prikaz } })),
+        })
+        return
+      }
       // veci a kusové dlaždice s počtom (kolo k14): kusy do miestností – jedna zmena volieb ako klik, jedno Vrátiť
       const uprav = o.uprav
       if (r.kusy && r.kusy.length > 0 && uprav) {
@@ -722,11 +750,49 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       const vd = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeDefinicie(o.definicia).length > 0 })
-      // počet pri dlaždici, ktorá sa nepočíta na kusy („pridaj 2 maľby“), sa iba povie
-      const poctu = vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice)
+      // počet pri dlaždici, ktorá sa nepočíta na kusy („pridaj 2 maľby“), sa iba povie; vec bez miesta (kolo k15) tiež
+      const miestnostiZakazky = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+      const poctu = [...vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice), ...(r.bezMiesta ?? []).map((b) => vetaBezMiesta(b.cast, miestnostiZakazky))]
       const vv = poctu.length === 0 ? vd : v.zapnute.length + r.uzZapnute.length + r.nenajdene.length + r.nejasne.length === 0 ? { ...vd, hlavna: poctu[0] as string, dalsie: poctu.slice(1) } : { ...vd, dalsie: [...vd.dalsie, ...poctu] }
       setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.stav().historia.spat : null })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
+    },
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha, kontextPrikazu, stav],
+  )
+
+  /** „vyplň zvyčajné počty“ (kolo k15): ako tlačidlo „Vyplniť zvyčajné počty“ – jedna zmena volieb, jedno Vrátiť. */
+  const vykonajZvycajne = useCallback(
+    (r: Extract<Rozpoznanie, { druh: 'zvycajne' }>, text: string) => {
+      if (!obchod) return
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      const uprav = obsluhaDlazdic?.uprav
+      if (!uprav) {
+        neviem(null)
+        return
+      }
+      const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+      // miestnosť, ktorú zákazka nemá, a zákazka bez miestností: veta, čo napísať (nič sa nevyplní)
+      if (r.nenajdene !== null || miestnosti.length === 0) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vetyZvycajnych(null, r, miestnosti), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+        return
+      }
+      const drz: { v: VysledokZvycajnychPrikazu | null } = { v: null }
+      const stav = uprav((k, konfig) => {
+        const x = vyplnZvycajneZPrikazu(k, konfig, r.miestnosti)
+        drz.v = x
+        return x.pridane.length === 0 ? null : { konfig: x.konfig, ukaz: x.ukaz ? { ...x.ukaz, rozbalit: false } : null }
+      })
+      if (stav === 'chyba' || drz.v === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Zvyčajné počty sa nepodarilo vyplniť – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vetyZvycajnych(drz.v, r, miestnosti), vratit: stav === 'ulozene' ? obchod.stav().historia.spat : null })
+      void uloha({ druh: 'pravidlo', vysledok: stav === 'ulozene' ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha],
   )
@@ -903,6 +969,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         }
         case 'dlazdice':
           return vykonajDlazdice(r, text)
+        case 'zvycajne':
+          return vykonajZvycajne(r, text)
         case 'pracaCiKonfigurator': {
           if (bezPrava) {
             setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
@@ -938,7 +1006,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
   )
 
   const spusti = useCallback(

@@ -17,7 +17,7 @@ import { trasaKonfiguratora } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
 import { archivujPolozkyCennika, detailPolozkyCennika, duplikujPolozkuCennika, upravPolozkuCennika, zalozPolozkuCennika, zmazPolozkuCennika } from '@/lib/sprava/akcie'
 import type { DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
-import { HistoriaCien, NovaCena, PoliaCeny, SuhrnCeny } from './CenaPolozky'
+import { HistoriaCien, NovaCena, PoliaCeny, PrirazkaPolozky, SuhrnCeny } from './CenaPolozky'
 import {
   chybyCeny,
   chybyNovejPolozky,
@@ -184,6 +184,8 @@ function DetailPanela({
               Cena
             </h3>
             <SuhrnCeny p={p} className="mt-2.5" />
+            {/* vlastná prirážka položky – iba konfigurátor s predajom z cenníka (pole `vlastnaPrirazka` je) */}
+            {upravy && p.vlastnaPrirazka !== undefined && <PrirazkaPolozky key={p.id} p={p} onUlozena={setDetail} />}
             {upravy && (
               <Rozbalenie
                 nazov={p.rezim === 'bezCeny' ? 'Doplniť cenu' : 'Zmeniť cenu'}

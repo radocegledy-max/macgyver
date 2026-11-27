@@ -7,7 +7,7 @@ import { malyRozpocet, zmraz } from '@/lib/testy/operacie'
 import { aplikujDavku, aplikujOperaciu } from './aplikuj'
 import { dotknuteEntity, klucOperacie, rozlozKluc } from './entity'
 import { normalizujKonfig, normalizujMiestnost, normalizujVypocet, normalizujVyskyt } from './konfig'
-import { kladneMnozstvo, konfigModuluSchema, miestnostSchema, podmienkaPraceSchema, podmienkaVyskytuSchema, RE_KLUC_POLOZKY, RE_KLUC_PREPISU } from './schemy-konfiguratora'
+import { delitelSchema, kladneMnozstvo, konfigModuluSchema, miestnostSchema, podmienkaPraceSchema, podmienkaVyskytuSchema, RE_KLUC_POLOZKY, RE_KLUC_PREPISU } from './schemy-konfiguratora'
 import { operaciaSchema, rozpocetSchema } from './schemy'
 import type { Operacia, VysledokAplikovania } from './typy'
 
@@ -245,6 +245,48 @@ describe('veci 03 – nové polia volieb sa nestratia (docs/KONFIGURATOR-ZDRAVOT
     expect(chyby(vl({ vyskyt: 'u-1_A' }))).toEqual([])
     expect(chyby(vl({ vyskyt: 'u 1' })).length).toBeGreaterThan(0)
     expect(chyby(vl({ mnozstvo: 'kusyIne' })).length).toBeGreaterThan(0)
+  })
+})
+
+describe('konfigurátor 04 – nové polia volieb sa nestratia (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §2.4)', () => {
+  const R = malyRozpocet()
+  const U = '00000000-0000-4000-8004-000000000012'
+  const volby = konfig({
+    dlazdice: {
+      zasuvky: {
+        zapnuta: true,
+        vyskyty: [
+          { id: 'z1', parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: { kabel: { krat: '5.50', zapnuta: true } }, rozmiestnenie: { miestnosti: {}, inde: '0' } },
+          { id: 'z2', parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: { b16: { delitel: '5' } }, rozmiestnenie: { miestnosti: { m1: '25' }, inde: '0' } },
+        ],
+      },
+    },
+    ceny: { [U]: { nakupMj: '0.8777', cennikovaCena: null, rabat: null, platnostOd: '2026-01-01', priklad: false, predaj: '1.21120', nazov: 'Kryt zásuvky s clonkami' } },
+  })
+
+  it('konfig.nastav → JSON → schéma → späť bez straty (na kus, deliteľ, prázdne rozmiestnenie, predaj v snímke)', () => {
+    const v = ok(aplikujOperaciu(R, { typ: 'konfig.nastav', modul: 'm1', konfig: volby }))
+    const k = v.rozpocet.moduly[0]?.konfig as KonfigModulu
+    expect(k.dlazdice.zasuvky?.vyskyty.map((x) => [x.sucasti, x.rozmiestnenie])).toEqual([
+      [{ kabel: { zapnuta: true, krat: '5.5' } }, { miestnosti: {}, inde: '0' }],
+      [{ b16: { delitel: '5' } }, { miestnosti: { m1: '25' }, inde: '0' }],
+    ])
+    expect(k.ceny[U]).toEqual({ nakupMj: '0.8777', cennikovaCena: null, rabat: null, platnostOd: '2026-01-01', priklad: false, predaj: '1.2112', nazov: 'Kryt zásuvky s clonkami' })
+    const p = konfigModuluSchema.parse(JSON.parse(JSON.stringify(k)) as unknown)
+    expect(normalizujKonfig(p)).toEqual(k)
+    expect(ok(aplikujOperaciu(v.rozpocet, { typ: 'konfig.nastav', modul: 'm1', konfig: p })).rozpocet).toBe(v.rozpocet)
+  })
+
+  it('schéma: kladné množstvo na kus, deliteľ celé 1 – 999, id výskytu nesmie začínať „k-“ (tvar zlúčeného riadku)', () => {
+    const chyby = (x: unknown) => konfigModuluSchema.safeParse(x).error?.issues.map((i) => i.message) ?? []
+    const st = (sucast: unknown, id = 'z1') => konfig({ dlazdice: { zasuvky: { zapnuta: true, vyskyty: [{ id, parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: { kabel: sucast as never } }] } } })
+    expect(chyby(st({ krat: '4' }))).toEqual([])
+    expect(chyby(st({ krat: '0' }))).toEqual(['Číslo musí byť väčšie ako 0.'])
+    expect(chyby(st({ delitel: '999' }))).toEqual([])
+    for (const x of ['0', '1000', '1.5', '05']) expect(chyby(st({ delitel: x }))).toEqual(['Deliteľ musí byť celé číslo 1 – 999.'])
+    expect(chyby(st({}, 'k-00000000-0000-4000-8004-000000000012'))).toEqual(['Id výskytu nesmie začínať „k-“ (tvar zlúčeného riadku).'])
+    expect(chyby(st({}, 'kz1'))).toEqual([])
+    expect(delitelSchema.safeParse('4').success).toBe(true)
   })
 })
 

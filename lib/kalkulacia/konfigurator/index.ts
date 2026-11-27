@@ -36,6 +36,9 @@ export {
   nakupZPredaja,
   pasmoPravidla,
   poliaCeny,
+  najkratsiaPrirazka,
+  predajPriVlastnejPrirazke,
+  prirazkaZPredaja,
   r4,
   zdrojCeny,
 } from './ceny'
@@ -48,9 +51,14 @@ export {
   kusyVyskytu,
   miestoKusu,
   obsadeneKusmi,
+  prazdneMiestnosti,
   rozdelenieNavrhu,
+  rozdelenieZvycajne,
   splnaMiesto,
+  sucetKusov,
+  veciKroku,
   zlucZaniknute,
+  zvycajnyPocet,
   zvysokNavrhu,
 } from './kusy'
 export type { KusyVyskytu, MiestnostKusu } from './kusy'
@@ -60,13 +68,19 @@ export type { KontextNazvu, MiestnostiNazvu } from './nazov'
 
 export {
   aktivneDlazdice,
+  delitelSucasti,
   dlazdicaVlastnejPrace,
   dlazdiceModulu,
   generujModul,
+  jePridana,
+  jeVecVMriezke,
+  kratSucasti,
   maVyskyt,
+  nicNiePridane,
   platiStav,
   POLIA_GENEROVANE,
   polozkaZRiadku,
+  pridaneVyskyty,
 } from './generuj'
 export type { DlazdicaVKroku, VstupGenerovania } from './generuj'
 
@@ -79,10 +93,13 @@ export {
   obsadeneMiestnosti,
   pridajZoStartu,
   rozmiestnenieStartu,
+  startZOdporucania,
   TEXT_MIESTA_VECI,
   vyberMiestnosti,
 } from './volby'
 export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, VysledokPridaniaZoStartu } from './volby'
+
+export { castiRiadkov, klucZluceneho, slugSekcie, zlucRiadky } from './zlucenie'
 
 export { modulZGenerovania, odhadVolieb } from './odhad'
 export type { OdhadVolieb } from './odhad'

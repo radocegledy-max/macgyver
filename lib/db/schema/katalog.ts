@@ -105,6 +105,12 @@ export const katalogPolozka = pgTable(
      * položka, sa nedá zmazať – upratovanie maže iba nepoužité, žiadna chyba ho položke potichu nevezme.
      */
     obrazokId: text('obrazok_id').references(() => obrazokCennika.id, { onDelete: 'restrict' }),
+    /**
+     * Vlastná prirážka položky (podiel, 0,38 = 38 %) – predaj = nákup × (1 + vlastná) v konfigurátore s „predajom
+     * z cenníka“ (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3, rozhodnutie koordinátora k15); `null` = prirážka
+     * konfigurátora.
+     */
+    vlastnaPrirazka: podiel('vlastna_prirazka'),
     aktivna: boolean('aktivna').notNull().default(true),
     vytvorene: casovaPeciatka('vytvorene').notNull().defaultNow(),
     ...sledovanieZmienBezOdkazu(),
@@ -118,6 +124,7 @@ export const katalogPolozka = pgTable(
     check('katalog_polozka_udaje_objekt', sql`jsonb_typeof(${t.udaje}) = 'object'`),
     check('katalog_polozka_predvolene_mnozstvo', sql`${t.predvoleneMnozstvo} is null or ${t.predvoleneMnozstvo} > 0`),
     check('katalog_polozka_predvolena_vazba', sql`${t.predvolenaVazba} is null or ${t.predvolenaVazba} ~ '^[a-z_][a-z0-9_]{0,59}$'`),
+    check('katalog_polozka_vlastna_prirazka', sql`${t.vlastnaPrirazka} is null or (${t.vlastnaPrirazka} >= 0 and ${t.vlastnaPrirazka} <= 100)`),
   ],
 )
 

@@ -1,20 +1,67 @@
 'use client'
 
 import { useState } from 'react'
+import { useDynamickyAkJe } from '@/components/modul/dynamicky/KontextDynamicky'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Dialog } from '@/components/ui/Dialog'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { eur, fcislo } from '@/lib/kalkulacia/format'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { eur, fcislo, mjL, NB, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { prirazkaZPredaja } from '@/lib/kalkulacia/konfigurator/ceny'
+import type { DefiniciaKonfiguratora, SnimkaCeny } from '@/lib/kalkulacia/konfigurator/typy'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import type { VysledokUlozeniaDoSpravy } from '@/lib/data/sprava/definicie'
+import { RE_KLUC_POLOZKY } from '@/lib/operacie'
 import { ulozVolbuDoSpravy } from '@/lib/sprava/akcie-definicie'
+import { textDelitela, textNaKus } from '@/lib/sprava/definicia/texty'
+import { miestoDlazdice } from '@/lib/sprava/definicia/upravy'
 
-/** Veta v dialógu: čo sa do Správy uloží (bez id, ľudsky). */
-export function vetaUlozenia(v: VstupUlozeniaDoSpravy): string {
+/** Cena / MJ s 2 – 4 desatinnými miestami („0,8777 €“ – ako cenník). */
+const eurMj = (x: string) => `${fcislo(x, 2, 4)}${NB}€`
+
+/** Čo veta vie zo zákazky: definícia revízie a snímka cien (jednotka čísla pravidla, vlastná prirážka položky). */
+export type KontextVetyUlozenia = { definicia: DefiniciaKonfiguratora; ceny: Readonly<Record<string, SnimkaCeny>> }
+
+/**
+ * Číslo pravidla ľudsky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9): „5 m na kus“ pri veci, „15 m“ pri dlaždici
+ * áno / nie, „1 na každých 5 zásuviek“ pri deliteli; bez kontextu bez jednotky.
+ */
+function textPravidlaZoZakazky(v: Extract<VstupUlozeniaDoSpravy, { druh: 'pravidlo' }>, k: KontextVetyUlozenia | null): string {
+  const dl = k ? miestoDlazdice(k.definicia, v.dlazdica)?.dlazdica : undefined
+  const s = dl?.sucasti.find((x) => x.id === v.sucast)
+  if (v.krat !== null) {
+    const mj = s?.mj ?? dl?.mj ?? null
+    if (dl?.mnozstvo.druh === 'vypinac') return `${fcislo(v.krat, 0, 3)} ${mjL(mj ?? 'ks')}`
+    return textNaKus(v.krat, mj)
+  }
+  const delitel = v.delitel ?? '1'
+  const tvary = s?.mnozstvo.druh === 'kusyDlazdic' ? s.mnozstvo.tvary : null
+  const n = d(delitel)
+  return tvary ? `${textDelitela(delitel)} ${n.lte(1) ? tvary[0] : n.lt(5) ? tvary[1] : tvary[2]}` : textDelitela(delitel)
+}
+
+/**
+ * Prepis ceny položky s vlastnou prirážkou (konfigurátor s predajom z cenníka, §10.1 bod 11): nákup ostane, zmení sa
+ * prirážka položky – null, keď položka vlastnú prirážku nemá (cena sa uloží ako nová cena).
+ */
+function vetaVlastnejPrirazky(v: Extract<VstupUlozeniaDoSpravy, { druh: 'cena' }>, k: KontextVetyUlozenia | null): string | null {
+  if (!k?.definicia.predajZCennika || !RE_KLUC_POLOZKY.test(v.kluc)) return null
+  const snimka = k.ceny[v.kluc.slice(2)]
+  if (!snimka || snimka.predaj === undefined || snimka.cennikovaCena !== null || snimka.nakupMj === null || !d(snimka.nakupMj).gt(0)) return null
+  const nakup = v.nakupMj !== null && d(v.nakupMj).gt(0) ? v.nakupMj : snimka.nakupMj
+  const nova = prirazkaZPredaja(v.predajMj, nakup)
+  const teraz = prirazkaZPredaja(snimka.predaj, snimka.nakupMj)
+  if (d(nova).isNeg()) return `Predaj ${eur(v.predajMj)} je nižší ako nákup ${eurMj(nakup)} – položka s vlastnou prirážkou by predávala so stratou.`
+  if (d(nakup).eq(d(snimka.nakupMj)) && d(v.predajMj).eq(d(snimka.predaj))) return `Správa už má predaj ${eur(v.predajMj)} – vlastná prirážka položky ostane ${prirazkaVPoli(teraz)} %.`
+  return `Predaj ${eur(v.predajMj)} sa uloží do cenníka: nákup ${v.nakupMj !== null && !d(nakup).eq(d(snimka.nakupMj)) ? 'bude' : 'ostane'} ${eurMj(nakup)} a vlastná prirážka položky bude ${prirazkaVPoli(nova)} % (teraz ${prirazkaVPoli(teraz)} %) – ďalšie zákazky ju dostanú.`
+}
+
+/** Veta v dialógu: čo sa do Správy uloží (bez id, ľudsky); `k` = údaje zákazky (jednotky, vlastná prirážka). */
+export function vetaUlozenia(v: VstupUlozeniaDoSpravy, k: KontextVetyUlozenia | null = null): string {
   switch (v.druh) {
     case 'cena':
-      return `Cena ${eur(v.predajMj)} za jednotku sa uloží do cenníka ako nová cena – ďalšie zákazky ju dostanú.`
+      return vetaVlastnejPrirazky(v, k) ?? `Cena ${eur(v.predajMj)} za jednotku sa uloží do cenníka ako nová cena – ďalšie zákazky ju dostanú.`
     case 'volba': {
       const detail = v.rozmer ? ` (${fcislo(v.rozmer.a, 0, 2)} × ${fcislo(v.rozmer.b, 0, 2)} cm)` : v.percento !== null ? ` (+${fcislo(v.percento, 0, 2)} %)` : v.vyska !== null ? ` (${fcislo(v.vyska, 2, 2)} m)` : ''
       const cena = v.predajMj !== null ? ` S cenou ${eur(v.predajMj)} za jednotku sa založí položka cenníka.` : ''
@@ -31,6 +78,9 @@ export function vetaUlozenia(v: VstupUlozeniaDoSpravy): string {
       const obe = v.spotreba !== null && v.balenie !== null
       return `${co.charAt(0).toUpperCase()}${co.slice(1)} sa ${obe ? 'uložia' : 'uloží'} do Správy ako predvolené – platí pre nové zákazky.`
     }
+    // „5 m na kus“ / „1 na každých 5 zásuviek“ zo zákazky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 9)
+    case 'pravidlo':
+      return `${textPravidlaZoZakazky(v, k)} sa uloží do Správy – nové zákazky to budú rátať takto.`
   }
 }
 
@@ -55,6 +105,9 @@ export type UlozitDoSpravyProps = {
  * Pri `druh: 'cena'` je `nakupMj` nákup prepisu; null = server ho dopočíta z predaja pri prirážke konfigurátora zákazky.
  */
 export function UlozitDoSpravy({ vstup, onUlozene, className }: UlozitDoSpravyProps) {
+  // v zákazke: definícia a snímka cien modulu (jednotka čísla pravidla, vlastná prirážka položky)
+  const dyn = useDynamickyAkJe()
+  const kontext: KontextVetyUlozenia | null = dyn ? { definicia: dyn.definicia, ceny: dyn.konfig.ceny } : null
   const [otvoreny, setOtvoreny] = useState(false)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [ulozene, setUlozene] = useState<string | null>(null)
@@ -86,7 +139,7 @@ export function UlozitDoSpravy({ vstup, onUlozene, className }: UlozitDoSpravyPr
         otvoreny={otvoreny}
         onZavri={() => !pracuje && setOtvoreny(false)}
         nadpis="Uložiť do Správy"
-        popis={vetaUlozenia(vstup)}
+        popis={vetaUlozenia(vstup, kontext)}
         rz="dialog-ulozit-do-spravy"
         paticka={
           <>
@@ -100,7 +153,7 @@ export function UlozitDoSpravy({ vstup, onUlozene, className }: UlozitDoSpravyPr
         }
       >
         <p className="text-sm font-medium text-ink-2">
-          {vstup.druh === 'spotreba'
+          {vstup.druh === 'spotreba' || vstup.druh === 'pravidlo'
             ? 'Táto zákazka sa nemení – ráta ďalej tak, ako ste nastavili.'
             : vstup.druh === 'dlazdica' && vstup.zdroj === 'kusyVeci'
               ? 'Táto zákazka sa nemení – položka v nej ostane ako vlastná.'

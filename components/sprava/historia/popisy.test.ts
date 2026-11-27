@@ -304,6 +304,28 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
     expect(popisOperacie(zaznam({ operacia: null, entita: 'konfigurator_definicia', pole: 'texty', stara: {}, nova: {} }))).toBe('Zmena – dlaždice a voľby')
   })
 
+  it('box „Ceny a riadky v zákazke“ (časť `volby`, k15): ľudský názov časti, čo sa zmenilo a zapnuté voľby', () => {
+    const r = riadokHistorie(
+      zaznam({
+        entita: 'konfigurator_definicia',
+        entitaId: 'd4',
+        nazovEntity: 'Elektroinštalácia · revízia 3',
+        operacia: 'definicia.uloz',
+        pole: 'volby',
+        stara: { prepisPodlaPolozky: true, zlucitRiadky: true, predajZCennika: true },
+        nova: { prepisPodlaPolozky: true, zlucitRiadky: false, predajZCennika: true },
+      }),
+    )
+    expect(r).toMatchObject({
+      pole: 'Ceny a riadky v zákazke – rovnaké položky v jednom riadku',
+      stara: 'prepísaná cena pre položku v celom konfigurátore · rovnaké položky v jednom riadku · predaj podľa cenníka',
+      nova: 'prepísaná cena pre položku v celom konfigurátore · predaj podľa cenníka',
+    })
+    expect(popisPola('konfigurator_definicia', 'volby')).toBe('Ceny a riadky v zákazke')
+    expect(hodnotaHistorie('konfigurator_definicia', 'volby', { prepisPodlaPolozky: false, zlucitRiadky: false, predajZCennika: false })).toBe('nič zapnuté')
+    expect(zmeneneVCasti({ predajZCennika: false }, { predajZCennika: true })).toEqual(['predaj podľa cenníka'])
+  })
+
   it('voľby v zákazke: iba konfigurátor (bez interných kľúčov), stav dlaždice, prepis a snímka ceny', () => {
     const r = riadokHistorie(
       zaznam({ entita: 'konfig', entitaId: 'stavba-praca/dlazba', operacia: 'konfig.nastav', pole: 'dlazdica', stara: null, nova: { zapnuta: true, vyskyty: [{}, {}] }, zakazka: { id: 'z', nazov: 'Byt', cislo: '2026-001' } }),

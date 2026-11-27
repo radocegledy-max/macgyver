@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { miestnostiVzoru } from '@/lib/testy/konfigurator'
 import { konfig03, rozpocet03, vec } from '@/lib/testy/zdravotechnika'
+import { definicia04, konfig04, miestnostiSablony04, miestnostiStarsie04, vec04 } from '@/lib/testy/elektroinstalacia'
 import type { Rozpocet } from '../typy'
 import {
   BEZ_KUSOV,
@@ -9,12 +10,18 @@ import {
   kusyVyskytu,
   miestoKusu,
   obsadeneKusmi,
+  prazdneMiestnosti,
   rozdelenieNavrhu,
+  rozdelenieZvycajne,
   splnaMiesto,
+  sucetKusov,
+  veciKroku,
   zlucZaniknute,
+  zvycajnyPocet,
   zvysokNavrhu,
 } from './kusy'
-import type { Vyskyt } from './typy'
+import type { Dlazdica, Vyskyt, ZvycajnePocty } from './typy'
+import { najdiDlazdicu } from './volby'
 
 const M = miestnostiVzoru()
 const otocene = [...M].reverse()
@@ -113,5 +120,48 @@ describe('kódy miestností vo voľbách a kusy v miestnosti', () => {
     expect(kusyVMiestnosti(r(), 'm8')).toBe('2')
     expect(kusyVMiestnosti(r(), 'm6')).toBe('1')
     expect(kusyVMiestnosti(r(), 'm7')).toBe('0')
+  })
+})
+
+describe('zvyčajné počty a mriežka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.1, §3.7 bod 6)', () => {
+  const zasuvky = () => najdiDlazdicu(definicia04(), 'zasuvky') as Dlazdica
+  const z = () => zasuvky().zvycajne as ZvycajnePocty
+
+  it('prvé pravidlo, ktorého značku miestnosť má, inak „inak“; bez značiek „inak“', () => {
+    expect(zvycajnyPocet(z(), { znacky: ['izba', 'obyvacka'] })).toBe(6)
+    expect(zvycajnyPocet(z(), { znacky: ['kuchyna', 'izba'] })).toBe(7)
+    expect(zvycajnyPocet(z(), { znacky: ['mokra', 'kupelna', 'izba'] })).toBe(2)
+    expect(zvycajnyPocet(z(), { znacky: ['mokra', 'izba', 'wc'] })).toBe(0)
+    // staršia zákazka: WC bez `wc` cez `mokra`, Chodba bez `chodba` = inak
+    expect(zvycajnyPocet(z(), { znacky: ['mokra', 'izba'] })).toBe(0)
+    expect(zvycajnyPocet(z(), { znacky: [] })).toBe(1)
+    expect(zvycajnyPocet(z(), { znacky: ['vonkajsia'] })).toBe(1)
+  })
+
+  it('zvyčajné počty nad šablónou: zásuvky 25, vypínače 12, svetlá 16, internet 3; staršia zákazka WC 0 / 1 / 1 / 0, Chodba 1 / 1 / 1 / 0', () => {
+    const def = definicia04()
+    const spolu = (id: string, m = miestnostiSablony04()) => Object.values(rozdelenieZvycajne(najdiDlazdicu(def, id) as Dlazdica, m)).reduce((s, n) => s + Number(n), 0)
+    expect(['zasuvky', 'vypinace', 'svetla', 'internet'].map((id) => spolu(id))).toEqual([25, 12, 16, 3])
+    const stare = miestnostiStarsie04()
+    const v = (id: string, kod: string) => rozdelenieZvycajne(najdiDlazdicu(def, id) as Dlazdica, stare)[kod] ?? '0'
+    expect(['zasuvky', 'vypinace', 'svetla', 'internet'].map((id) => v(id, 'm6'))).toEqual(['0', '1', '1', '0'])
+    expect(['zasuvky', 'vypinace', 'svetla', 'internet'].map((id) => v(id, 'm7'))).toEqual(['1', '1', '1', '0'])
+    // výber miestností, vec bez zvyčajných počtov nič
+    expect(rozdelenieZvycajne(zasuvky(), miestnostiSablony04(), ['m2', 'm6', 'm9'])).toEqual({ m2: '7' })
+    expect(rozdelenieZvycajne(najdiDlazdicu(def, 'doska') as Dlazdica, miestnostiSablony04())).toEqual({})
+  })
+
+  it('súčet kusov výskytu (aj „Inde“ a zaniknuté kódy), veci kroku, prázdne riadky mriežky', () => {
+    expect(sucetKusov({ rozmiestnenie: { miestnosti: { m1: '2', m99: '3' }, inde: '1' } })).toBe('6')
+    expect(sucetKusov({})).toBe('0')
+    const def = definicia04()
+    expect(veciKroku(def.kroky[0]!).map((x) => x.id)).toEqual(['zasuvky', 'vypinace', 'svetla', 'internet'])
+    expect(veciKroku(def.kroky[2]!)).toEqual([])
+    const m = miestnostiSablony04()
+    const k = konfig04({ zasuvky: [vec04('z', { m1: 1 })], svetla: [vec04('s', { m3: 1 }, 2)] })
+    expect(prazdneMiestnosti(def, k, 'miestnosti', m)).toEqual(['m2', 'm4', 'm5', 'm6', 'm7'])
+    // vypnutá vec (zapamätané kusy) sa neráta, neznámy krok nič
+    expect(prazdneMiestnosti(def, { dlazdice: { ...k.dlazdice, svetla: { zapnuta: false, vyskyty: k.dlazdice.svetla!.vyskyty } } }, 'miestnosti', m)).toEqual(['m2', 'm3', 'm4', 'm5', 'm6', 'm7'])
+    expect(prazdneMiestnosti(def, k, 'nie', m)).toEqual([])
   })
 })

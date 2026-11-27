@@ -8,7 +8,7 @@ import { katalogPolozka } from '../../lib/db/schema/katalog.ts'
  * definície (`bezneVymeryKroku`): `e2e/k8-vymery.spec.ts`, `e2e/k4-vymery.spec.ts`.
  *
  * ```ts
- * const zmaz = await docasnaPolozkaCennika({ nazov: 'K8 farba', modulKod: 'elektroinstalacia', vazba: 'malba_biela' })
+ * const zmaz = await docasnaPolozkaCennika({ nazov: 'K8 farba', modulKod: 'rezijne-naklady', vazba: 'malba_biela' })
  * try { … } finally { await zmaz() }
  * await expect(boxVymer(page)).toHaveCount(0)
  * ```

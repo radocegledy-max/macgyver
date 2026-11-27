@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
@@ -41,10 +41,15 @@ type Panel = { druh: 'krok'; ciel: CielKroku } | { druh: 'dlazdica'; ciel: CielD
  */
 export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDefinicieSpravy; nazovModulu: string }) {
   const router = useRouter()
+  const adresa = useSearchParams()
   const [stav, setStav] = useStavZoServera(zoServera)
   const [extra, setExtra] = useState<{ polozky: Record<string, PolozkaDefinicieSpravy>; ceny: Record<string, SnimkaCeny> }>({ polozky: {}, ceny: {} })
   const [oznam, setOznam] = useState<Hlasenie | null>(null)
-  const [panel, setPanel] = useState<Panel | null>(null)
+  // „?krok=<id>“ v adrese (odkaz „Zvyčajné počty“ zo zákazky) otvorí rovno panel kroku
+  const [panel, setPanel] = useState<Panel | null>(() => {
+    const k = adresa.get('krok')
+    return k && zoServera.definicia?.kroky.some((x) => x.id === k) ? { druh: 'krok', ciel: { druh: 'existujuci', id: k } } : null
+  })
   const verzia = useRef(stav.verziaRiadku)
   const fronta = useRef<Promise<void>>(Promise.resolve())
   const fokus = useRef<string | null>(null)
@@ -97,7 +102,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
     const out = new Map<string, CenaNahladu>()
     if (!stav.definicia) return out
     const ceny = { ...extra.ceny, ...stav.ceny }
-    for (const { dlazdica } of vsetkyDlazdice(stav.definicia)) out.set(dlazdica.id, cenaDlazdice(dlazdica, { ceny, prirazka: stav.prirazka, texty: stav.definicia.texty }))
+    for (const { dlazdica } of vsetkyDlazdice(stav.definicia)) out.set(dlazdica.id, cenaDlazdice(dlazdica, { ceny, prirazka: stav.prirazka, texty: stav.definicia.texty, predajZCennika: stav.definicia.predajZCennika === true }))
     return out
   }, [stav.definicia, stav.ceny, stav.prirazka, extra.ceny])
 
@@ -114,7 +119,9 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
       <BoxCasti nadpis="Dlaždice a voľby" data-rz="bez-definicie">
         <TeloBoxu>
           <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
-          <p className="mt-1 text-[13px] font-medium text-ink-2">Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál a 03 Zdravotechnika. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.</p>
+          <p className="mt-1 text-[13px] font-medium text-ink-2">
+            Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika a 04 Elektroinštalácia. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.
+          </p>
         </TeloBoxu>
       </BoxCasti>
     )
@@ -182,10 +189,28 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         </div>
         <TextyDefinicie key={JSON.stringify(def.texty)} texty={def.texty} sInde={maVeci(def) || def.texty.inde !== undefined} uloz={(texty) => uloz({ ...def, texty })} />
         {(maVeci(def) || def.prepisPodlaPolozky !== undefined) && (
-          <PrepisPodlaPolozky key={String(def.prepisPodlaPolozky)} zapnute={def.prepisPodlaPolozky === true} uloz={(x) => uloz(x ? { ...def, prepisPodlaPolozky: true } : bezPrepisu(def))} />
+          <PrepisPodlaPolozky
+            key={`${String(def.prepisPodlaPolozky)}:${String(def.zlucitRiadky)}:${String(def.predajZCennika)}`}
+            def={def}
+            uloz={uloz}
+          />
         )}
 
-        {panel?.druh === 'krok' && <PanelKroku key={JSON.stringify(panel.ciel)} ciel={panel.ciel} onZavri={() => setPanel(null)} />}
+        {panel?.druh === 'krok' && (
+          <PanelKroku
+            key={JSON.stringify(panel.ciel)}
+            ciel={panel.ciel}
+            onZavri={() => {
+              setPanel(null)
+              // panel otvorený odkazom („?krok=“) – po zatvorení sa adresa vráti bez neho (obnovenie ho neotvorí znova)
+              if (adresa.has('krok')) {
+                const u = new URL(window.location.href)
+                u.searchParams.delete('krok')
+                window.history.replaceState(null, '', u)
+              }
+            }}
+          />
+        )}
         {panel?.druh === 'dlazdica' && (
           <PanelDlazdice
             key={JSON.stringify(panel.ciel)}
@@ -286,6 +311,7 @@ function KrokDefinicie({
                   <li key={i} className="text-sm font-medium text-ink-2" data-rz="odporucanie-kroku">
                     <span className="font-bold text-ink">{o.text}</span> → {dl?.nazov ?? '—'} · keď {textPodmienkyStavu(def, o.podmienka)}
                     {o.zKonfiguratora && ` · a v konfigurátore ${ina?.nazov ?? 'bez dlaždíc'} ${ina ? textPodmienkyStavu(ina.definicia, o.zKonfiguratora.podmienka) : ''}`.trimEnd()}
+                    {o.aj && o.aj.length > 0 && ` · pridá aj ${o.aj.map((x) => def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === x.dlazdica)?.nazov ?? '—').join(', ')}`}
                     {o.tlacidlo && ` · tlačidlo „${o.tlacidlo}“`}
                   </li>
                 )
@@ -365,37 +391,80 @@ function MriezkaDlazdic({
   }
 }
 
-/** Definícia bez voľby „prepísaná cena platí pre položku“ (pole preč – kľúče prepisov ako pri 01 a 02). */
-const bezPrepisu = (def: DefiniciaKonfiguratora): DefiniciaKonfiguratora => bezPoli(def, 'prepisPodlaPolozky')
+/** Voľby definície o cenách a riadkoch zákazky (prepis podľa položky, zlučovanie, predaj z cenníka). */
+type VolbyCien = { prepis: boolean; zlucit: boolean; predaj: boolean }
+
+/**
+ * Definícia s voľbami z formulára: nezapnutá voľba = pole preč (01 – 03 ostávajú bez nových polí). Zlučovanie riadkov
+ * potrebuje prepis podľa položky – zapnutie zlučovania ho zapne, vypnutie prepisu vypne aj zlučovanie.
+ */
+export function definiciaSVolbamiCien(def: DefiniciaKonfiguratora, v: VolbyCien): DefiniciaKonfiguratora {
+  const zlucit = v.zlucit && v.prepis
+  const zaklad = bezPoli(def, 'prepisPodlaPolozky', 'zlucitRiadky', 'predajZCennika')
+  return { ...zaklad, ...(v.prepis ? { prepisPodlaPolozky: true } : {}), ...(zlucit ? { zlucitRiadky: true } : {}), ...(v.predaj ? { predajZCennika: true } : {}) }
+}
 
 /**
  * „Prepísaná cena platí pre položku cenníka v celom konfigurátore zákazky“ (docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §4.6,
- * §6 bod 8) – zaškrtnutie v boxe s pätkou; zmena platí pre nové zákazky.
+ * §6 bod 8) – zaškrtnutie v boxe s pätkou; zmena platí pre nové zákazky. Pri definícii, ktorá zlučuje riadky alebo
+ * predáva podľa cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §6 bod 7 – 04), aj „Rovnaké položky v jednom riadku
+ * rozpočtu“ a „Predaj podľa cenníka“; 03 ich nevidí.
  */
-function PrepisPodlaPolozky({ zapnute, uloz }: { zapnute: boolean; uloz: (x: boolean) => Promise<VysledokUlozenia> }) {
-  const [x, setX] = useState(zapnute)
+function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: (d: DefiniciaKonfiguratora) => Promise<VysledokUlozenia> }) {
+  const povodne: VolbyCien = { prepis: def.prepisPodlaPolozky === true, zlucit: def.zlucitRiadky === true, predaj: def.predajZCennika === true }
+  const [x, setX] = useState<VolbyCien>(povodne)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
-  const zmenene = x !== zapnute
+  const zmenene = x.prepis !== povodne.prepis || x.zlucit !== povodne.zlucit || x.predaj !== povodne.predaj
+  // zlučovanie a predaj z cenníka podľa tvaru definície (04 – mriežka alebo voľba už je), nie podľa kódu
+  const rozsirene = def.zlucitRiadky !== undefined || def.predajZCennika !== undefined || def.kroky.some((k) => k.zobrazenie === 'mriezka')
   const odosli = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const v = await uloz(x)
+    const v = await uloz(definiciaSVolbamiCien(def, x))
     setHlasenie(v.ok ? { druh: 'ok', text: v.novaRevizia ? 'Uložené. Rozpracované zákazky ostávajú na svojej podobe.' : 'Uložené.' } : { druh: 'chyba', text: v.sprava })
   }
   return (
-    <BoxCasti nadpis="Prepísaná cena v zákazke" popis="Keď rozpočtár v zákazke prepíše cenu riadku." className="mt-10" data-rz="prepis-podla-polozky">
-      <form noValidate onSubmit={odosli} aria-label="Prepísaná cena v zákazke">
+    <BoxCasti
+      nadpis={rozsirene ? 'Ceny a riadky v zákazke' : 'Prepísaná cena v zákazke'}
+      popis={rozsirene ? 'Ako sa v zákazke ráta predaj, prepísaná cena a riadky rozpočtu.' : 'Keď rozpočtár v zákazke prepíše cenu riadku.'}
+      className="mt-10"
+      data-rz="prepis-podla-polozky"
+    >
+      <form noValidate onSubmit={odosli} aria-label={rozsirene ? 'Ceny a riadky v zákazke' : 'Prepísaná cena v zákazke'}>
         <TeloBoxu>
           <label className="flex min-h-11 items-start gap-3 py-2">
-            <input type="checkbox" checked={x} onChange={(e) => setX(e.currentTarget.checked)} className="mt-0.5 shrink-0" data-rz="prepis-podla-polozky-zaskrtnutie" />
+            <input type="checkbox" checked={x.prepis} onChange={(e) => setX({ ...x, prepis: e.currentTarget.checked, zlucit: e.currentTarget.checked && x.zlucit })} className="mt-0.5 shrink-0" data-rz="prepis-podla-polozky-zaskrtnutie" />
             <span className="min-w-0">
               <span className="block text-sm font-bold text-ink">Prepísaná cena platí pre položku cenníka v celom konfigurátore zákazky</span>
               <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
                 Napríklad rohový ventil za 6,00 € sa zmení naraz pri WC, umývadle aj dreze. Bez zaškrtnutia platí prepis iba pre jednu vec. Zmena platí pre nové zákazky – rozpracované ostávajú na svojej podobe.
+                {rozsirene && x.zlucit && ' Rovnaké položky v jednom riadku to potrebujú – vypnutie vypne aj ich.'}
               </span>
             </span>
           </label>
+          {rozsirene && (
+            <>
+              <label className="flex min-h-11 items-start gap-3 py-2">
+                <input type="checkbox" checked={x.zlucit} onChange={(e) => setX({ ...x, zlucit: e.currentTarget.checked, prepis: e.currentTarget.checked || x.prepis })} className="mt-0.5 shrink-0" data-rz="zlucit-riadky-zaskrtnutie" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Rovnaké položky v jednom riadku rozpočtu</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
+                    Riadky s tou istou položkou cenníka sa v rozpočte a ponuke spoja – krabice zo zásuviek aj vypínačov sú jeden riadok. Zapnutie zapne aj „prepísaná cena platí pre položku“.
+                  </span>
+                </span>
+              </label>
+              <label className="flex min-h-11 items-start gap-3 py-2">
+                <input type="checkbox" checked={x.predaj} onChange={(e) => setX({ ...x, predaj: e.currentTarget.checked })} className="mt-0.5 shrink-0" data-rz="predaj-z-cennika-zaskrtnutie" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Predaj podľa cenníka</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
+                    Položky, ktoré majú v cenníku vlastnú prirážku, si ju nechajú (napríklad zásuvky a vypínače 38 %); ostatné sa rátajú prirážkou konfigurátora. Vlastnú prirážku nastavíte pri položke v Položkách a cenách.
+                  </span>
+                </span>
+              </label>
+            </>
+          )}
         </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť" hlasenie={hlasenie} zmenene={zmenene} />
       </form>

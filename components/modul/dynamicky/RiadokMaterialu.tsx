@@ -13,6 +13,7 @@ import { eur, fcislo } from '@/lib/kalkulacia/format'
 import { hodnotyVyskytu, volbyParametra } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VlastnaDlazdica, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import {
+  nastavCisloSucasti,
   nastavKusy,
   nastavMnozstvoSucasti,
   nastavNakupPrepisu,
@@ -30,6 +31,7 @@ import { useDynamicky } from './KontextDynamicky'
 import { CipPridat } from './ParameterVolby'
 import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
+import { NaKus, StavPravidla, VetaDelitela } from './PoleNaKus'
 import { VlastnaVolba } from './VlastnaVolba'
 import { VypocetSlovami } from './VypocetSlovami'
 
@@ -46,6 +48,20 @@ const SUMA = 'whitespace-nowrap rounded-md px-1 pt-px text-right text-[15px] num
 const RIADOK_MONTAZE =
   "grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-2.5 [grid-template-areas:'a_h_s'_'._d_d'] first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:[grid-template-areas:'a_h_s'_'d_d_d'] @min-[640px]:grid-cols-[44px_minmax(0,1fr)_minmax(0,280px)_96px] @min-[640px]:items-center @min-[640px]:[grid-template-areas:'a_h_d_s']"
 const DETAIL_MONTAZE = 'mt-1.5 flex min-w-0 flex-col gap-2 [grid-area:d] @min-[640px]:mt-0'
+/**
+ * Riadok montáže s poľom „4 m na kus → 100 m ×“ (vec 04): aj v širokom zozname je detail pod názvom cez celú šírku
+ * (ukážka `.mr.na`) – pole, výsledok a cena sa do 280 px nezmestia.
+ */
+const RIADOK_MONTAZE_NA =
+  "grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-2.5 [grid-template-areas:'a_h_s'_'._d_d'] first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:[grid-template-areas:'a_h_s'_'d_d_d'] @min-[640px]:grid-cols-[44px_minmax(0,1fr)_96px]"
+const DETAIL_MONTAZE_NA = 'mt-1.5 flex min-w-0 flex-col gap-2 [grid-area:d]'
+/**
+ * Riadok montáže s vetou pod ním (dopočítaný počet „7 ks – 1 na každé [4] zásuvky“, stav upraveného čísla): cena
+ * ostáva vpravo ako v bežnom riadku, veta je ďalší riadok cez celú šírku (ukážka `.mr-x`).
+ */
+const RIADOK_MONTAZE_X =
+  "grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-2 border-t border-line py-2.5 [grid-template-areas:'a_h_s'_'._d_d'_'._x_x'] first:border-t-0 max-md:grid-cols-[40px_minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:[grid-template-areas:'a_h_s'_'d_d_d'_'x_x_x'] @min-[640px]:grid-cols-[44px_minmax(0,1fr)_minmax(0,280px)_96px] @min-[640px]:items-center @min-[640px]:[grid-template-areas:'a_h_d_s'_'._x_x_x']"
+const VETA_MONTAZE = 'mt-1.5 flex min-w-0 flex-col items-start gap-1.5 [grid-area:x]'
 
 /** Rozloženie riadku: materiál 02 (detail pod názvom) alebo montáž veci 03 (od 640 px v jednom riadku). */
 export type RozlozenieRiadku = 'material' | 'montaz'
@@ -250,13 +266,30 @@ export function RiadokMaterialu({
   /** veta vypnutého riadku (materiál „… dodá klient alebo netreba“, montáž veci „Neráta sa.“) */
   nerata?: string
 }) {
-  const { konfig, zmen, upravy } = useDynamicky()
+  const { konfig, zmen, upravy, akcia, ulozitDoSpravy, kod, data } = useDynamicky()
   const id = useId()
   const [akoOtvorene, setAkoOtvorene] = useState(false)
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`mr:${vyskyt.id}:${r.id}`, `${r.suma}|${r.zapnuta}`)
   const textVypoctu = r.vypocet?.map((c) => c.text).join('') ?? ''
   const vypocetRef = useZvyraznenie<HTMLElement>(`mv:${vyskyt.id}:${r.id}`, textVypoctu)
   const montaz = rozlozenie === 'montaz'
+  // číslo pravidla v zákazke (04): „4 m na kus“ / RCD „2 ks“ (pole namiesto počítadla) a veta deliteľa
+  const naKus = r.zapnuta ? (r.naKus ?? null) : null
+  const delitel = r.zapnuta ? (r.delitel ?? null) : null
+  // pole „na kus“ (kábel veci, RCD) – detail pod názvom cez celú šírku; veta deliteľa a stav čísla – ďalší riadok
+  const sirokyDetail = montaz && naKus !== null
+  const pravidlo = naKus?.upravene ? { povodne: naKus.textPovodne } : delitel?.upravene ? { povodne: delitel.povodne } : null
+  const vetaPod = montaz && !sirokyDetail && (delitel !== null || pravidlo !== null)
+  const ulozeniePravidla =
+    pravidlo && ulozitDoSpravy
+      ? ulozitDoSpravy({ druh: 'pravidlo', modul: kod, verziaId: data.verziaId, dlazdica: dl.id, sucast: r.id, krat: naKus?.hodnota ?? null, delitel: naKus ? null : (delitel?.delitel ?? null) })
+      : null
+  const vetaPravidla = (delitel || pravidlo) && (
+    <>
+      {delitel && <VetaDelitela dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} v={delitel} />}
+      {pravidlo && <StavPravidla povodne={pravidlo.povodne} nazov={r.nazov} onPovodne={() => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, r.id, null))} ulozenie={ulozeniePravidla} />}
+    </>
+  )
   // riadok čipu „Ešte sa hodí“ s viacerými súčasťami (ventil s montážou) – „odobrať“ vráti medzi čipy všetky
   const nazovOdobratia = r.cip ? (dl.sucasti.find((x) => x.id === r.id)?.cip ?? r.nazov) : r.nazov
   const odobrat = r.navyse && upravy && (
@@ -280,7 +313,7 @@ export function RiadokMaterialu({
     </span>
   )
   return (
-    <div className={montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
+    <div className={sirokyDetail ? RIADOK_MONTAZE_NA : vetaPod ? RIADOK_MONTAZE_X : montaz ? RIADOK_MONTAZE : RIADOK} data-rz="riadok-materialu" data-sucast={r.id} data-zapnuta={r.zapnuta || undefined}>
       <HlavaRiadku
         id={id}
         nazov={r.nazov}
@@ -292,7 +325,7 @@ export function RiadokMaterialu({
         onPrepni={(z) => zmen(prepniSucast(konfig, dl.id, vyskyt.id, r.id, z))}
         montaz={montaz}
       />
-      <div className={cx(montaz ? DETAIL_MONTAZE : DETAIL, !r.zapnuta && 'mt-0.5')}>
+      <div className={cx(sirokyDetail ? DETAIL_MONTAZE_NA : montaz ? DETAIL_MONTAZE : DETAIL, !r.zapnuta && 'mt-0.5')}>
         {!r.zapnuta ? (
           <p id={`${id}-v`} className="text-[13px] text-ink-2" data-rz="riadok-nerata">
             {nerata}
@@ -302,7 +335,9 @@ export function RiadokMaterialu({
             {r.variant && <VariantyMaterialu dl={dl} vyskyt={vyskyt} r={{ ...r, variant: r.variant }} />}
             {!r.upravitelna && vypocet}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num" data-rz="cena-riadku">
-              {r.upravitelna && upravy ? (
+              {naKus ? (
+                <NaKus dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} n={naKus} />
+              ) : r.upravitelna && upravy && !delitel ? (
                 <>
                   <Pocitadlo q={r.mnozstvo} mj={r.cena.mj} nazov={r.nazov} minimum={0} onMnozstvo={(q) => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))} rz="pocitadlo-riadku" />
                   <span aria-hidden="true">×</span>
@@ -331,10 +366,12 @@ export function RiadokMaterialu({
               {odobrat}
             </div>
             {r.upravitelna && vypocet}
+            {!vetaPod && vetaPravidla}
             {akoOtvorene && r.ako && <AkoSaRata id={`${id}-ako`} dl={dl} vyskyt={vyskyt} sucast={r.id} nazov={r.nazov} ako={r.ako} />}
           </>
         )}
       </div>
+      {vetaPod && <div className={VETA_MONTAZE}>{vetaPravidla}</div>}
     </div>
   )
 }

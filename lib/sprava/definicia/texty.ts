@@ -233,24 +233,45 @@ function zakladna(dl: Pick<Dlazdica, 'parametre'>, p: Extract<PodmienkaVyskytu, 
 
 /** „je vybraná Obklad stien a nie je Maľba“ nad celými voľbami modulu. */
 export function textPodmienkyStavu(def: DefiniciaKonfiguratora, p: PodmienkaStavu): string {
-  const dlazdice = new Map(vsetkyDlazdice(def).map((m) => [m.dlazdica.id, m.dlazdica.nazov]))
+  const dlazdice = new Map(vsetkyDlazdice(def).map((m) => [m.dlazdica.id, m.dlazdica]))
   const kroky = new Map(def.kroky.map((k) => [k.id, k.nazov]))
   const t = (x: PodmienkaStavu, nie = false): string => {
     if ('vsetky' in x) return x.vsetky.map((y) => t(y)).join(' a ')
     if ('niektora' in x) return x.niektora.map((y) => t(y)).join(' alebo ')
     if ('nie' in x) return t(x.nie, !nie)
-    if ('dlazdica' in x) return `${nie ? 'nie je' : 'je'} vybraná ${dlazdice.get(x.dlazdica) ?? 'dlaždica'}`
+    if ('dlazdica' in x) {
+      const dl = dlazdice.get(x.dlazdica)
+      // „je vybraná Zásuvky (Čo sa robí je Nový vývod)“ – dlaždica pridaná s takou voľbou (§6 bod 5)
+      const ak = x.ak && dl ? ` (${textPodmienky(dl, x.ak)})` : ''
+      return `${nie ? 'nie je' : 'je'} vybraná ${dl?.nazov ?? 'dlaždica'}${ak}`
+    }
     return `v kroku ${kroky.get(x.krok) ?? ''} ${nie ? 'nie je nič vybrané' : 'je niečo vybrané'}`
   }
   return t(p)
+}
+
+/**
+ * Počet na kus s jednotkou riadku: „4 m na kus“; pri kusoch (MJ ks alebo bez MJ) iba „2 na kus“ (03 bez zmeny).
+ */
+export function textNaKus(krat: Cislo, mj: string | null): string {
+  return mj === null || mj === 'ks' ? `${fcislo(krat, 0, 3)} na kus` : `${fcislo(krat, 0, 3)} ${mjL(mj)} na kus`
+}
+
+/** „1 na každé 4“ (2 – 4), „1 na každých 5“ (5 a viac), „1 na 1“ – deliteľ pravidla kusov so značkou. */
+export function textDelitela(delitel: Cislo): string {
+  const n = d(delitel)
+  if (n.lte(1)) return `1 na ${fcislo(delitel, 0, 0)}`
+  return `1 na ${n.lt(5) ? 'každé' : 'každých'} ${fcislo(delitel, 0, 0)}`
 }
 
 /** Popis pravidla súčasti pre zoznam („rovnaké ako hlavné“, „obvod bez dverí vybraných miestností“); `mj` = MJ riadku. */
 export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null = null): string {
   switch (p.druh) {
     case 'hlavne':
-      // kusy po miestnostiach (a počet na kus pri iných zdrojoch): „2 na kus“
-      if (dl.mnozstvo.druh === 'kusyVMiestnostiach' || (p.krat !== undefined && dl.mnozstvo.druh === 'kusy')) return `${fcislo(p.krat ?? '1', 0, 3)} na kus`
+      // kusy po miestnostiach (a počet na kus pri iných zdrojoch): „2 na kus“, „4 m na kus“
+      if (dl.mnozstvo.druh === 'kusyVMiestnostiach' || (p.krat !== undefined && dl.mnozstvo.druh === 'kusy')) return textNaKus(p.krat ?? '1', mj)
+      // dlaždica áno / nie (Nový rozvádzač, Trojfázový prívod): množstvo = číslo – „2 ks“, „15 m“
+      if (p.krat !== undefined && dl.mnozstvo.druh === 'vypinac') return `${fcislo(p.krat, 0, 3)} ${mjL(mj ?? dl.mj)}`
       if (p.krat !== undefined && !d(p.krat).eq(1)) return `${fcislo(p.krat, 0, 3)} × ${dl.mnozstvo.druh === 'zPrace' ? 'množstvo práce' : 'hlavné množstvo'}`
       return dl.mnozstvo.druh === 'zPrace' ? 'rovnaké ako množstvo práce' : 'rovnaké ako hlavné množstvo'
     case 'cleny': {
@@ -266,8 +287,19 @@ export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null
     case 'spotreba':
       return textSpotreby(p, dl, mj)
     case 'kusyDlazdic':
-      return `počet kusov dlaždíc so značkou ${p.znacka}`
+      // s deliteľom „1 na každé 4 · kusy so značkou zasuvka“, z riadkov „1 na každé 3 · riadky so značkou krabica“
+      if (p.delitel !== undefined) return `${textDelitela(p.delitel)} · ${p.zRiadkov ? 'riadky' : 'kusy'} so značkou ${p.znacka}`
+      return p.zRiadkov ? `počet riadkov so značkou ${p.znacka}` : `počet kusov dlaždíc so značkou ${p.znacka}`
   }
+}
+
+/**
+ * Typ miestnosti (značka) s miestnosťami šablóny, ktoré ho majú: „Kúpeľňa“, „Obývačka, Kuchyňa, Spálňa …“; žiadna =
+ * prázdne (matica zvyčajných počtov – „kupelna · Kúpeľňa“).
+ */
+export function miestnostiSoZnackou(znacka: string, sablona: readonly { nazov: string; znacky: readonly string[] }[]): string {
+  const mena = sablona.filter((s) => s.znacky.includes(znacka)).map((s) => s.nazov)
+  return mena.length > 3 ? `${mena.slice(0, 3).join(', ')} …` : mena.join(', ')
 }
 
 /**

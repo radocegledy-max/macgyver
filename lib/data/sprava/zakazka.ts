@@ -18,7 +18,7 @@ import { datumZTextu, type VstupUlozeniaDoCennika } from '@/lib/sprava/vstupy'
 import { nacitajVerziuVTransakcii } from '../jadro/riadky'
 import { ulozDavkuDb } from '../jadro/ukladanie'
 import { ChybaDat } from '../jadro/zakazky'
-import { vlozCenuDb, zalozPolozkuCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
+import { predajSVlastnouPrirazkouDb, vlozCenuDb, zalozPolozkuCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
 import { kanon } from './spolocne'
 
 /** Neúspešné uloženie odkazu (konflikt, uzamknutá verzia) – vráti celú transakciu (aj položku cenníka) späť. */
@@ -71,6 +71,7 @@ export async function ulozDoCennikaDb(
   let katalogPolozkaId: string
   let cenaId: string | null = null
   let novaPolozka = false
+  let sprava: string | undefined
   if (vstup.ciel.druh === 'nova') {
     const id = vstup.ciel.katalogPolozkaId ?? crypto.randomUUID()
     const [existuje] = await tx.select({ id: katalogPolozka.id }).from(katalogPolozka).where(eq(katalogPolozka.id, id))
@@ -114,7 +115,17 @@ export async function ulozDoCennikaDb(
       .orderBy(sql`${katalogCena.platnostOd} desc, ${katalogCena.vytvorene} desc`)
       .limit(1)
     const aktualna = posledna[0] ? { nakupMj: kanon(posledna[0].nakupMj), cennikovaCena: kanon(posledna[0].cennikovaCena), rabat: kanon(posledna[0].rabat) } : null
-    if (!rovnakaCena(aktualna, cena)) cenaId = await vlozCenuDb(tx, katalogPolozkaId, zaznam, k, 'zakazka', stav.verzia.zakazkaId)
+    // položka s vlastnou prirážkou (konfigurátor s predajom z cenníka – docs/KONFIGURATOR-ELEKTROINSTALACIA.md §10.1
+    // bod 11): nákup ostane, zmení sa prirážka položky tak, aby predaj bol predaj zo zákazky
+    const vlastna =
+      cena.cennikovaCena === null && zaznam.predajMj
+        ? await predajSVlastnouPrirazkouDb(tx, katalogPolozkaId, { nakupMj: cena.nakupMj, predajMj: zaznam.predajMj }, { platnostOd, zdrojPopis: zaznam.zdrojPopis, zdrojZakazkaId: stav.verzia.zakazkaId }, k)
+        : null
+    if (vlastna) {
+      cenaId = vlastna.cenaId
+      // nákup ostal a zmenila sa prirážka položky – dialóg to povie touto vetou (inak by čakal novú nákupnú cenu)
+      sprava = vlastna.sprava
+    } else if (!rovnakaCena(aktualna, cena)) cenaId = await vlozCenuDb(tx, katalogPolozkaId, zaznam, k, 'zakazka', stav.verzia.zakazkaId)
   }
 
   const operacie: Operacia[] =
@@ -137,5 +148,5 @@ export async function ulozDoCennikaDb(
     )
     if (!ulozenie.ok) throw new OdkazNeulozeny(ulozenie)
   }
-  return { katalogPolozkaId, cenaId, novaPolozka, operacie, ulozenie }
+  return { katalogPolozkaId, cenaId, novaPolozka, operacie, ulozenie, ...(sprava ? { sprava } : {}) }
 }

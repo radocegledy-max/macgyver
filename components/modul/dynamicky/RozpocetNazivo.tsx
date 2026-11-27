@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
+import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
 import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
-import { metaRozpoctu, textBezCeny, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { malym, metaRozpoctu, textBezCeny, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useVysledok } from '@/lib/store/react'
 import { Icon } from '@/components/ui/Icon'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -34,7 +35,14 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
   const platitelDph = useVysledok((v) => v.platitelDph)
-  const zoznam = useMemo(() => zoznamRozpoctu(definicia, gen, modul.polozky, vm), [definicia, gen, modul.polozky, vm])
+  // zlučovanie riadkov (04): po sekciách modulu s „odkiaľ“; 01 – 03 po krokoch ako doteraz. Riadky sa skladajú
+  // z odložených vstupov (kolo k15, výkon mriežky): písanie do bunky prekreslí obrazovku a sumu hneď, zoznam riadkov
+  // v ďalšom, prerušiteľnom vykreslení (✕ ďalej pracuje s aktuálnymi voľbami)
+  const vstupZoznamu = useDeferredValue(useMemo(() => ({ gen, polozky: modul.polozky, sekcie: modul.sekcie, konfig, vm }), [gen, modul.polozky, modul.sekcie, konfig, vm]))
+  const zoznam = useMemo(
+    () => zoznamRozpoctu(definicia, vstupZoznamu.gen, vstupZoznamu.polozky, vstupZoznamu.vm, { sekcie: vstupZoznamu.sekcie, konfig: vstupZoznamu.konfig }),
+    [definicia, vstupZoznamu],
+  )
   const meta = metaRozpoctu(vm, sadzba)
   const sumaRef = useZvyraznenie<HTMLSpanElement>('modul', vm.predaj.zaokruhlene)
   // riadky, ktoré pribudnú po prvom vykreslení zoznamu, sa zvýraznia aj pri pripojení (efekt riadku sa číta skôr)
@@ -47,11 +55,23 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
 
   const odober = (r: RiadokRozpoctu) => {
     if (r.konfigKluc === null) return
-    const o = odoberRiadok(konfig, r.konfigKluc)
+    // zlúčený riadok (04): ✕ vypne všetky jeho časti jednou zmenou – oznam povie, pri čom („– zásuvky, vypínače a internet“);
+    // časti z aktuálneho generovania (riadok sa nemusel prekresliť – `RiadokNazivo` je memo)
+    const zlozenie = r.zlozenie ? (gen.riadky.find((x) => x.konfigKluc === r.konfigKluc)?.zlozenie ?? r.zlozenie) : undefined
+    const o = odoberRiadok(konfig, r.konfigKluc, zlozenie)
+    if (o.casti) {
+      zmen(o.konfig, { oznam: oznamOdobratia(definicia, r.predmet, o.casti.map((c) => c.dlazdica)) })
+      return
+    }
     const nazov = o.sucast ? (gen.vyskyty[r.konfigKluc.slice(0, r.konfigKluc.lastIndexOf(':'))]?.sucasti.find((s) => s.id === o.sucast)?.nazov ?? r.predmet) : r.predmet
     zmen(o.konfig, { oznam: `Odobraté: ${nazov}` })
   }
-
+  // stabilné ✕ pre memo riadky (vždy aktuálne voľby – ref)
+  const odoberRef = useRef(odober)
+  useLayoutEffect(() => {
+    odoberRef.current = odober
+  })
+  const odoberStabilne = useCallback((r: RiadokRozpoctu) => odoberRef.current(r), [])
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-rz="rozpocet-nazivo">
       <div className={cx('border-b border-line pb-4', vDialogu ? 'pt-0' : 'px-5 pt-[22px]')}>
@@ -150,7 +170,7 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
                 </h3>
                 <ul className="flex flex-col">
                   {k.riadky.map((r) => (
-                    <RiadokNazivo key={r.id} r={r} novy={jeNovy} upravy={upravy} vzdyX={vDialogu} onOdober={() => odober(r)} />
+                    <RiadokNazivo key={r.id} r={r} novy={jeNovy} upravy={upravy} vzdyX={vDialogu} onOdober={odoberStabilne} />
                   ))}
                 </ul>
               </section>
@@ -162,9 +182,30 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
   )
 }
 
-function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu; novy: () => boolean; upravy: boolean; vzdyX: boolean; onOdober: () => void }) {
+/** „Odobraté: krabičky univerzálne – zásuvky, vypínače a internet“ (názvy vecí malým, bez opakovania). */
+function oznamOdobratia(definicia: Parameters<typeof najdiDlazdicu>[0], predmet: string, dlazdice: string[]): string {
+  const nazvy = [...new Set(dlazdice)].flatMap((id) => {
+    const dl = najdiDlazdicu(definicia, id)
+    return dl ? [malym(dl.nazov)] : []
+  })
+  const kde = nazvy.length <= 1 ? (nazvy[0] ?? '') : `${nazvy.slice(0, -1).join(', ')} a ${nazvy.at(-1)}`
+  return kde ? `Odobraté: ${predmet} – ${kde}` : `Odobraté: ${predmet}`
+}
+
+type RiadokNazivoProps = { r: RiadokRozpoctu; novy: () => boolean; upravy: boolean; vzdyX: boolean; onOdober: (r: RiadokRozpoctu) => void }
+
+/** Riadok sa prekreslí iba pri zmene toho, čo ukazuje (písanie do bunky mriežky nemení ostatné riadky). */
+const POLIA_RIADKU = ['id', 'konfigKluc', 'predmet', 'mnozstvo', 'cena', 'suma', 'bezCeny', 'vzorka', 'sucast', 'odkial'] as const
+const RiadokNazivo = memo(
+  RiadokNazivoTelo,
+  (a: RiadokNazivoProps, b: RiadokNazivoProps) =>
+    a.upravy === b.upravy && a.vzdyX === b.vzdyX && a.novy === b.novy && a.onOdober === b.onOdober && (a.r.zlozenie !== undefined) === (b.r.zlozenie !== undefined) && (a.r.zlozenie?.length ?? 0) === (b.r.zlozenie?.length ?? 0) && POLIA_RIADKU.every((k) => a.r[k] === b.r[k]),
+)
+
+function RiadokNazivoTelo({ r, novy, upravy, vzdyX, onOdober }: RiadokNazivoProps) {
   const ref = useZvyraznenie<HTMLLIElement>(`roz:${r.id}`, `${r.mnozstvo}|${r.suma}`, { priPripojeni: novy })
-  const odob = r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu'
+  const viacVeci = new Set(r.zlozenie?.map((c) => c.vyskyt) ?? []).size > 1
+  const odob = viacVeci ? 'Odobrať pri všetkých veciach' : r.sucast ? 'Odobrať súčasť' : 'Odobrať celú voľbu'
   return (
     <li ref={ref} className={RIADOK_ROZPOCTU} data-rz="riadok-rozpoctu" data-kluc={r.konfigKluc ?? undefined}>
       <span className="min-w-0 pt-1.5 text-[13px] leading-snug">
@@ -173,15 +214,20 @@ function RiadokNazivo({ r, novy, upravy, vzdyX, onOdober }: { r: RiadokRozpoctu;
       </span>
       <span className="row-span-2 whitespace-nowrap pt-1.5 text-right font-bold num">{r.suma}</span>
       {upravy ? (
-        <button type="button" className={cx(X_ROZPOCTU, 'row-span-2 -mt-1', !vzdyX && 'opacity-0 group-hover:opacity-100')} aria-label={`${odob}: ${r.predmet}`} title={odob} onClick={onOdober} data-rz="odobrat-riadok">
+        <button type="button" className={cx(X_ROZPOCTU, 'row-span-2 -mt-1', !vzdyX && 'opacity-0 group-hover:opacity-100')} aria-label={`${odob}: ${r.predmet}`} title={odob} onClick={() => onOdober(r)} data-rz="odobrat-riadok">
           <Icon name="zavriet" size={14} />
         </button>
       ) : (
         <span className="row-span-2" />
       )}
-      <span className="col-start-1 mt-0.5 flex flex-wrap items-center gap-1 pb-1 text-xs text-ink-2 num">
+      <span className={cx('col-start-1 mt-0.5 flex flex-wrap items-center gap-1 text-xs text-ink-2 num', !r.odkial && 'pb-1')}>
         {r.mnozstvo} × {r.cena ?? <span className="inline-flex min-h-6 items-center rounded-lg bg-warn-soft px-2 text-xs font-extrabold text-warn-ink">bez ceny</span>}
       </span>
+      {r.odkial && (
+        <span className="col-start-1 mt-px pb-1 text-[11.5px] leading-snug text-ink-2 num" data-rz="odkial">
+          {r.odkial}
+        </span>
+      )}
     </li>
   )
 }

@@ -536,3 +536,48 @@ Konfigurátor 03 skladá montáž z **vecí** (dlaždice so zdrojom kusy po mies
 - Skript nenesie prepnuté riadky veci, prepísané ceny ani vlastnú položku veci (vlastné položky a voľby sa do skriptu
   nedostanú – veta pod prehľadom ich spočíta).
 - Súvislosti (k12) pre 03 nemajú pravidlo; dlaždicu bez hlavného riadku by „Pridať prácu“ neponúkol.
+
+## 14. Kolo k15 – agent, AI a skripty s mriežkou (04 Elektroinštalácia)
+
+Konfigurátor 04 má krok s **mriežkou** miestnosti × veci (zásuvky, vypínače, svetlá, internet) a **zvyčajné počty**
+podľa značiek miestnosti – docs/KONFIGURATOR-ELEKTROINSTALACIA.md. Rozhoduje tvar definície (`Krok.zobrazenie:
+'mriezka'`, `Dlazdica.zvycajne`, `Dlazdica.tvary`), nikde kód modulu.
+
+**Vie:**
+
+- **„vyplň zvyčajné počty“** bez AI (aj „vyplniť / vyplňte / navrhni / daj (mi) zvyčajné / obvyklé počty“, „do / v / vo /
+  pre <miestnosti>“, „do všetkých miestností“) – iba v Skladaní definície s vecami mriežky so zvyčajnými počtami.
+  Vyplní **iba prázdne miestnosti** (ako tlačidlo „Vyplniť zvyčajné počty“), aj do prázdneho stĺpca. Odpoveď slovami
+  („Vyplnené zvyčajné počty: 25 zásuviek, 12 vypínačov, 16 svetiel a 3 internetové zásuvky.“, „… Obývačka ostala, ako
+  bola.“), menovaná plná miestnosť sa nemení a veta to povie; nič = „Všetky miestnosti už niečo majú.“. Jedna dávka, jedno
+  Vrátiť. Obrazovka prejde na krok s mriežkou a posunie ju do pohľadu, **editor stĺpca neotvorí** (`ukaz.rozbalit:
+  false`).
+- **„pridaj 6 zásuviek do obývačky“** – mechanizmus k14 (pridáva kusy, aj do prázdneho stĺpca); obrazovka prejde na krok
+  s mriežkou, posunie ju do pohľadu a **otvorí editor stĺpca** (`ukazanieZmeny` v `lib/konfigurator/dynamicky/pohlad.ts`,
+  háčik `ObsluhaDlazdic.uprav`). Zhoda „zásuviek“ → Zásuvky, nie TV zásuvka (prvé slovo + tvar); tvary veci
+  z definície sú ďalšie názvy („internetové zásuvky“ = Internet, „svetiel“, „vypínačov“).
+- **„pridaj 4 zásuvky“ bez miestnosti** (vec bez predvoleného miesta, zákazka s miestnosťami): nič nepridá, opýta sa
+  „Kam mám pridať 4 zásuvky?“ s čipmi miestností zákazky a „Inde“; čip zopakuje príkaz s miestnosťou („pridaj 4 zásuvky
+  do miestnosti Kuchyňa“) a pravidlom prejde. Vec s predvoleným miestom (doska → kuchyňa) ide ako v k14.
+- **Príklad pod poľom:** kým je čo vyplniť „vyplň zvyčajné počty“, inak „pridaj 2 zásuvky do miestnosti Obývačka“
+  (tvar a prvá miestnosť z dát; skloňovanie miestností sa nehádá – preto „do miestnosti <názov>“).
+- **AI `navrhni_prace` s mriežkou:** pri veci v mriežke je `kusy` **cieľový počet** v každej zadanej miestnosti
+  (`nastavKusyVMiestnosti`) – „v kuchyni 8 zásuviek“ pri 7 dá 8 (karta „Zásuvky – Kuchyňa 7 → 8“); `["zvycajne"]` =
+  zvyčajné počty tam, kde vec ešte nie je; iná voľba = nový stĺpec; bez miestností alebo kusov chyba pre model (nič sa
+  nehádá); „nič sa nemení“ je veta, nie chyba. Schéma a popis nástroja sú bajtovo rovnaké; blok 04 v texte pre AI
+  3 484 znakov (≈ 1,05 – 1,25 tis. tokenov, odhad zo znakov), bloky 01 a 03 bez zmeny (odtlačky).
+- **„Uložiť zákazku ako skript“** s mriežkou: rozmiestnenie presne podľa zvyčajných počtov → výskyt štartu „podľa
+  zvyčajných počtov“ (skript v inej zákazke ich rozmiestni podľa jej značiek); prázdne stĺpce sa vynechajú. Ručne upravené
+  počty, „m na kus“ alebo prepnuté riadky veci v mriežke skript nezopakuje – dá zvyčajné počty a predvolené hodnoty
+  a veta pod prehľadom to povie (`Nezahrnute.upravyZvycajne`).
+- Ponuka, PDF, XLSX, upozornenie „príklad“ (skok zo zlúčeného riadku na výskyt), kópia verzie a porovnanie fungujú so
+  zlúčenými riadkami 04 bez zmeny kódu.
+- **Evaluácia** `prace-mriezka` („v kuchyni 8 zásuviek, v spálni 4 a indukčná doska“) – suchý beh nad mockom prešiel;
+  so skutočným modelom ju púšťa koordinátor.
+
+**Nevie (zámerne):**
+
+- Uberať kusy, presúvať ich, meniť voľby stĺpca ani „m na kus“ príkazom – to je mriežka a editor stĺpca.
+- „vyplň zvyčajné počty“ do miestnosti, ktorá už niečo má (počty by sa zdvojili) – veta povie, nech ich zmení v mriežke.
+- Skript nenesie ručné počty v mriežke ani prepísané čísla pravidiel (iba zvyčajné počty a predvolené hodnoty).
+- Zvyklosti pre zvyčajné počty z odoslaných ponúk (§8.3 návrhu) sa nestavali.

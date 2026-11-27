@@ -82,9 +82,10 @@ describe('veci – tvar definície rozhoduje (bez kódu modulu)', () => {
   })
 
   it('pás miestností: 03 bez plôch (štítky s oknom), 01 s plochami, 02 bez pásu; súhrn „7 miestností · 4 s oknom“', () => {
-    expect(pasMiestnosti(DEF)).toEqual({ ukaz: true, plochy: false })
-    expect(pasMiestnosti(definicia01())).toEqual({ ukaz: true, plochy: true })
-    expect(pasMiestnosti(definicia02())).toEqual({ ukaz: false, plochy: false })
+    // `okna`: definícia používa okná miestností (radiátor „do každej miestnosti s oknom“) – štítky s oknom ostávajú
+    expect(pasMiestnosti(DEF)).toEqual({ ukaz: true, plochy: false, okna: true })
+    expect(pasMiestnosti(definicia01())).toEqual({ ukaz: true, plochy: true, okna: true })
+    expect(pasMiestnosti(definicia02())).toEqual({ ukaz: false, plochy: false, okna: false })
     expect(t(suhrnMiestnostiBezPloch(M))).toBe('7 miestností · 4 s oknom')
     expect(t(suhrnMiestnostiBezPloch(M.slice(4, 5)))).toBe('1 miestnosť · bez okna')
     expect(suhrnMiestnostiBezPloch([])).toBe('')

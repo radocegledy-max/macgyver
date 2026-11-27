@@ -83,9 +83,9 @@ describe('oprávnenia', () => {
 describe('zoznam a detail', () => {
   it('filtre (konfigurátor, sekcia, nezaradené, dodávateľ, bez ceny, hľadanie bez diakritiky) a stránkovanie', async () => {
     const vsetko = ok(await zoznamCennika({ naStranu: 500 }))
-    // 349 položiek zo vzoru + 16 príkladov pre dynamický konfigurátor 01 + 5 nových pre 02 + 3 nové pre 03
-    // (naplnSpravu, definicie-seed)
-    expect(vsetko.spolu).toBe(373)
+    // 349 položiek zo vzoru + 16 príkladov pre dynamický konfigurátor 01 + 5 nových pre 02 + 3 nové pre 03 + 5 nových
+    // pre 04 (naplnSpravu, definicie-seed)
+    expect(vsetko.spolu).toBe(378)
     // poradie: modul podľa lib/moduly, sekcia podľa šablóny, poradie
     expect(vsetko.polozky[0]).toMatchObject({ modulKod: 'stavba-praca', sekcia: 'Práce búracie' })
     const stavba = ok(await zoznamCennika({ modul: 'stavba-praca', naStranu: 500 }))
@@ -95,12 +95,13 @@ describe('zoznam a detail', () => {
     expect(murarske.polozky.every((p) => p.sekcia === 'Práce murárske')).toBe(true)
     expect(ok(await zoznamCennika({ sekcia: '' })).spolu).toBe(0)
     const bezCeny = ok(await zoznamCennika({ bezCeny: true, naStranu: 500 }))
-    // s cenou: 282 zo vzoru, 16 príkladov 01, 40 príkladov 02 (35 položkám vzoru bez ceny + 5 novým)
+    // s cenou: 282 zo vzoru, 16 príkladov 01, 40 príkladov 02 (35 položkám vzoru bez ceny + 5 novým); nové položky
+    // 03 a 04 majú cenu „príklad“ (počet bez ceny sa nemení)
     expect(bezCeny.spolu).toBe(370 - 282 - 16 - 40)
     expect(bezCeny.polozky.every((p) => p.cena === null && p.rezim === 'bezCeny' && p.predajMj === null)).toBe(true)
     expect(ok(await zoznamCennika({ hladat: 'penetracia hlbkova' })).polozky.map((p) => p.nazov)).toEqual(['Penetrácia hĺbková'])
     const strana2 = ok(await zoznamCennika({ naStranu: 100, strana: 2 }))
-    expect(strana2).toMatchObject({ strana: 2, naStranu: 100, pocetStran: 4, spolu: 373 })
+    expect(strana2).toMatchObject({ strana: 2, naStranu: 100, pocetStran: 4, spolu: 378 })
     expect(strana2.polozky).toHaveLength(100)
     expect(ok(await zoznamCennika({ naStranu: 100, strana: 99 })).strana).toBe(4)
     const sDodavatelom = vsetko.polozky.find((p) => p.dodavatel)!

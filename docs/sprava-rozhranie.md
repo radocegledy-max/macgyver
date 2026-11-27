@@ -613,3 +613,41 @@ rozšírené sú existujúce:
   položka“ – „…, množstvo a cena“ v definícii bez plôch); `nahlad.ts` – `cenaDlazdice` pri veci „od … € za kus · N
   riadkov“ (`cenaZaKus` z pohľadu zákazky), `nahladVyskytuStartu`, `miestnostiNahladu(sablona, def)` (pri veciach bez
   plôch aj miestnosti šablóny bez rozmerov); `texty.ts` a `chyby.ts` – vety zdroja, pravidiel a overenia §2.4.
+
+## Kolo k15 – 04 Elektroinštalácia: mriežka v Správe a vlastná prirážka položky (vetva `k15`, 26. 11. 2026, migrácia 0017)
+
+Záväzný návrh `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` §6 (Správa), §10.1 bod 11 (vlastná prirážka) a §11 (odchýlky).
+Jediná migrácia kola: **`0017_vlastna_prirazka`** – `katalog_polozka.vlastna_prirazka numeric(14, 10)` (nullable, CHECK
+null alebo 0 – 100; `null` = položka sa ráta prirážkou konfigurátora). Starý kód s ňou funguje.
+
+- **Vlastná prirážka položky** platí iba v konfigurátore, ktorého **aktívna definícia má `predajZCennika`**
+  (`modulySPredajomZCennikaDb(tx)` – dnes iba `elektroinstalacia`). `PolozkaCennika.vlastnaPrirazka?: Cislo | null`
+  (pole **chýba** = konfigurátor ju neberie – pole „Prirážka“ ani údaj sa nekreslia); `predajMj` je pri nej
+  round4(nákup × (1 + vlastná)) – v detaile, zozname, budúcej cene, histórii cien a exporte („Predaj / MJ“; stĺpec
+  „Prirážka modulu %“ ostáva prirážkou modulu). `upravPolozkuCennika(id, { vlastnaPrirazka })` (`vlastnaPrirazkaSchema`
+  v `lib/sprava/vstupy.ts`; percentá 0 – 1 000 v poli, podiel v DB) – audit a súbeh ako ostatné polia; mimo konfigurátora
+  s predajom z cenníka server odmietne vetou. Nová nákupná cena (`novaCenaPolozky`, import existujúcej položky) vlastnú
+  prirážku zachová. Seed 04 ju zapíše iba pri prvom naplnení (7 × 0,38, hrebeň 1,2, 5 nových 0,38).
+- **Snímka cien konfigurátora** (`cenyKatalogovDb(tx, ids, datum)` v `lib/data/jadro/definicie.ts`): `SnimkaCeny.predaj`
+  = predaj pri vlastnej prirážke (iba položka s ňou, bez cenníkovej ceny, nákup > 0); generátor z nej robí riadok `own`
+  s prirážkou round10(predaj ÷ nákup − 1). Zmena prirážky konfigurátora v Správe preto prepočíta iba položky bez nej.
+- **`predajSVlastnouPrirazkouDb(tx, id, { nakupMj, predajMj }, …)`** (`lib/data/sprava/cennik.ts`): predaj zo zákazky pri
+  položke s vlastnou prirážkou – nákup ostane (iný nákup zo zákazky = nový záznam ceny), zmení sa vlastná prirážka;
+  vráti `{ cenaId, nakupMj, prirazka, sprava }` alebo `null` (položka bez nej → cena ako doteraz). Volajú ju
+  `ulozVolbuDoSpravy` (`druh: 'cena'`) a **`ulozDoCennika`** – `VysledokUlozeniaDoCennika.sprava?` nesie jej vetu
+  („… nákup ostáva 0,8777 €, vlastná prirážka položky je teraz 48,11 % …“), dialóg podrobností položky ju ukáže pod
+  tlačidlom (fáza C).
+- **`ulozVolbuDoSpravy` – `druh: 'pravidlo'`** `{ dlazdica, sucast, krat, delitel }` (pole „5 m na kus“ / deliteľ zo
+  zákazky): zapíše číslo do súčasti aktívnej revízie (copy-on-write); pri zhode „Správa už má tieto hodnoty – nič sa
+  nezmenilo.“, pri inom pravidle súčasti odmietne vetou; `krat` 1 pole odstráni.
+- **Adresa:** `/sprava/konfiguratory/<kód>?zalozka=dlazdice&krok=<id kroku>` otvorí panel kroku (odkaz „Zvyčajné počty“
+  zo zákazky; po zatvorení parameter zmizne).
+- **Audit definície:** nová časť `volby` (`prepisPodlaPolozky`, `zlucitRiadky`, `predajZCennika`) – predtým sa samotná
+  zmena voľby ticho neuložila (chyba z k14); História zmien ju volá „Ceny a riadky v zákazke“.
+- **Čisté funkcie editora** (`lib/sprava/definicia/`): `upravy.ts` – `veciMriezky`, `nastavZobrazenie`,
+  `typyZvycajnych`, `bunkaZvycajnych`, `nastavBunkuZvycajnych`, `pridajTypZvycajnych`, `odoberTypZvycajnych`,
+  `posunTypZvycajnych`, `nastavTvaryVeci`, `nastavDelitel`; `formular.ts` – „Kde“ štartu `zvycajne`, „Pridá aj“,
+  „Pridať iba keď“; `nahlad.ts` – náhľad zvyčajných počtov a štartu nad šablónou miestností (zlúčené riadky, predaj
+  z cenníka); `texty.ts` / `chyby.ts` – vety pravidiel („1 na každé 4 · kusy so značkou zasuvka“, „4 m na kus“)
+  a overenia (typ dvakrát, značka riadku bez súčasti, zlučovanie bez prepisu); `upozornenia` z `overDefiniciu` sú
+  v pätke panela (uloženie neblokujú).

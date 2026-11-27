@@ -7,6 +7,7 @@ import { asc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { aktualnaCena, dnesnyDatum } from '@/lib/cennik/cena'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { katalogCena, katalogPolozka, konfiguratorDefinicia, nastavenieModulu, sablonaMiestnosti } from '@/lib/db/schema'
+import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import type { DefiniciaKonfiguratora, PolozkaDefinicie, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { definiciaSchema } from '@/lib/konfigurator/dynamicky/definicia'
 import { kanonickeN } from './prevod'
@@ -62,6 +63,11 @@ export async function aktivneDefinicieDb(tx: DbAleboTransakcia, kody?: readonly 
  * Aktuálne ceny položiek cenníka ako snímka pre voľby (`SnimkaCeny`): posledná platná cena k dátumu; „príklad“ = cena
  * zo seedu (zdroj `rucne` s popisom príkladu), kým Admin nezadá novú; názov položky (riadok materiálu). Položka bez
  * ceny má ceny null.
+ *
+ * `predaj` (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3, rozhodnutie koordinátora k15) = round4(nákup × (1 + vlastná
+ * prirážka položky)) – iba položka s `vlastna_prirazka` a platnou cenou bez cenníkovej ceny s nákupom > 0; prirážka
+ * konfigurátora sa neporovnáva (jej zmena sa tak prejaví na všetkých ostatných položkách). Snímka volieb ho nechá iba
+ * pri definícii s `predajZCennika` (`snimkaVolieb`), preto voľby 01 – 03 ostávajú bez zmeny.
  */
 export async function cenyKatalogovDb(
   tx: DbAleboTransakcia,
@@ -70,7 +76,7 @@ export async function cenyKatalogovDb(
 ): Promise<{ ceny: Record<Uuid, SnimkaCeny>; polozky: Record<Uuid, PolozkaDefinicie> }> {
   if (ids.length === 0) return { ceny: {}, polozky: {} }
   const polozky = await tx
-    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, aktivna: katalogPolozka.aktivna })
+    .select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, mj: katalogPolozka.mj, aktivna: katalogPolozka.aktivna, vlastnaPrirazka: katalogPolozka.vlastnaPrirazka })
     .from(katalogPolozka)
     .where(inArray(katalogPolozka.id, [...ids]))
   const ceny = await tx
@@ -82,12 +88,17 @@ export async function cenyKatalogovDb(
   const out: Record<Uuid, SnimkaCeny> = {}
   for (const p of polozky) {
     const c = aktualnaCena((podla.get(p.id) ?? []).map((x) => ({ ...x, vytvorene: x.vytvorene.toISOString() })), datum)
+    const nakupMj = kanonickeN(c?.nakupMj ?? null)
+    const cennikovaCena = kanonickeN(c?.cennikovaCena ?? null)
+    const predaj = predajPriVlastnejPrirazke({ nakupMj, cennikovaCena }, kanonickeN(p.vlastnaPrirazka))
     out[p.id] = {
-      nakupMj: kanonickeN(c?.nakupMj ?? null),
-      cennikovaCena: kanonickeN(c?.cennikovaCena ?? null),
+      nakupMj,
+      cennikovaCena,
       rabat: kanonickeN(c?.rabat ?? null),
       platnostOd: c?.platnostOd ?? null,
       priklad: c?.zdroj === 'rucne' && c.zdrojPopis === POPIS_PRIKLADU_CENY,
+      // predaj položky s vlastnou cenou (riadok `own` pri `predajZCennika`)
+      ...(predaj !== null ? { predaj } : {}),
       // názov do riadku materiálu (`{ material: true }`); snímka volieb si ho nechá iba tam (`snimkaVolieb`)
       nazov: p.nazov,
     }

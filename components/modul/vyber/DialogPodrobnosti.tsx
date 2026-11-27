@@ -19,9 +19,11 @@ import { useAkcieVyberu } from './useAkcieVyberu'
 
 /**
  * „Uložiť do cenníka“ / „Aktualizovať cenník touto cenou“ pri položke mimo cenníka (server založí položku alebo cenu;
- * Admin a Rozpočtár). Výsledok sa povie pri tlačidle aj čítačke.
+ * Admin a Rozpočtár). Výsledok sa povie pri tlačidle aj čítačke. Pri položke s vlastnou prirážkou (04) povie veta
+ * servera, že nákup ostal a zmenila sa prirážka – ukáže ju dialóg (`poUlozeni`), lebo tlačidlo po uložení zmizne
+ * (položka už je v cenníku).
  */
-function UlozitDoCennika({ polozka, maCenu }: { polozka: Polozka; maCenu: boolean }) {
+function UlozitDoCennika({ polozka, maCenu, poUlozeni }: { polozka: Polozka; maCenu: boolean; poUlozeni: (veta: string | null) => void }) {
   const obchod = useObchod()
   const { kod, vykonaj, korenRef } = useKonfigurator()
   const data = useDataVyberu()
@@ -47,8 +49,10 @@ function UlozitDoCennika({ polozka, maCenu }: { polozka: Polozka; maCenu: boolea
       return
     }
     setStav({ druh: 'hotovo' })
+    // položka s vlastnou prirážkou (04): nákup ostal, zmenila sa prirážka – povie to veta servera
+    poUlozeni(v.sprava ?? null)
     vykonaj(v.operacie)
-    oznamCitacke(korenRef.current, existujuca ? 'Cena je uložená v cenníku.' : 'Položka je uložená v cenníku.')
+    oznamCitacke(korenRef.current, v.sprava ?? (existujuca ? 'Cena je uložená v cenníku.' : 'Položka je uložená v cenníku.'))
   }
 
   return (
@@ -77,6 +81,8 @@ export function DialogPodrobnosti({ spolocne }: { spolocne: SpolocneTabulky }) {
   const akcie = useAkcieVyberu()
   const p = useRozpocet((s) => (detail === null ? undefined : s.rozpocet.moduly.find((m) => m.kod === kod)?.polozky.find((x) => x.id === detail)))
   const v = useVysledok((x) => (detail === null ? undefined : x.moduly[kod]?.polozky[detail]))
+  // veta po „Aktualizovať cenník touto cenou“ pri položke s vlastnou prirážkou (patrí položke, pri ktorej vznikla)
+  const [vetaCennika, setVetaCennika] = useState<{ id: string; text: string } | null>(null)
   if (!p || !v) return null
 
   const nazov = p.predmet || 'Nová položka'
@@ -109,10 +115,15 @@ export function DialogPodrobnosti({ spolocne }: { spolocne: SpolocneTabulky }) {
               Pridať ďalšiu
             </Button>
           )}
-          {upravy && mimoCennika && <UlozitDoCennika polozka={p} maCenu={!v.bezCeny} />}
+          {upravy && mimoCennika && <UlozitDoCennika polozka={p} maCenu={!v.bezCeny} poUlozeni={(text) => setVetaCennika(text === null ? null : { id: p.id, text })} />}
           <Button variant="primary" size="md" onClick={zavri}>
             Hotovo
           </Button>
+          {vetaCennika?.id === p.id && (
+            <p className="basis-full text-sm font-medium text-ink-2" data-rz="veta-ulozenia-cennika">
+              {vetaCennika.text}
+            </p>
+          )}
         </>
       }
     >

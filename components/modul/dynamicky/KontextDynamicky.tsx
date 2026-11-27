@@ -10,7 +10,7 @@ import { generujModul, type PraceZdrojov, type VstupGenerovania } from '@/lib/ka
 import { modulyOdporucani, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { idPodlaKluca, praceZakladu, suhrny, viditelneKroky, type Suhrny, type ZakladPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { idPodlaKluca, praceZakladu, suhrny, viditelneKroky, zakladSum, type Suhrny, type ZakladPohladu, type ZakladSum } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { ChybaZosuladenia, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
@@ -60,6 +60,11 @@ export type HodnotaDynamicka = {
   gen: VysledokGenerovania
   /** id položky podľa `konfigKluc` */
   ids: ReadonlyMap<string, string>
+  /**
+   * základ súm výskytov, vecí a krokov: bez zlúčených riadkov `ids` a `vm`; pri zlúčených riadkoch (04) časti riadkov
+   * (`zakladSum` – zlúčený riadok patrí viacerým veciam)
+   */
+  sumy: ZakladSum
   suhrny: Suhrny
   z: ZakladPohladu
   upravy: boolean
@@ -93,6 +98,11 @@ export type HodnotaDynamicka = {
   /** rozbalený výskyt (jeden naraz, ako ukážka) */
   otvoreny: string | null
   otvor: (vyskyt: string | null) => void
+  /**
+   * id prázdneho stĺpca mriežky pre vec bez výskytu (`virtualnyKonfig`) – stabilné počas obrazovky, aby prvé číslo
+   * v stĺpci a voľba v jeho editore „zhmotnili“ výskyt s tým istým id (editor ostane otvorený)
+   */
+  idStlpca: (dlazdica: string) => string
   /** otvorený formulár „+ vlastný …“ */
   vlastnaForma: { vyskyt: string; parameter: string } | null
   nastavVlastnuFormu: (f: { vyskyt: string; parameter: string } | null) => void
@@ -100,6 +110,14 @@ export type HodnotaDynamicka = {
 }
 
 const Kontext = createContext<HodnotaDynamicka | null>(null)
+
+/**
+ * Prekrytie hodnôt kontextu pre časť obrazovky – editor prázdneho stĺpca mriežky pracuje nad voľbami s prázdnym
+ * výskytom (`virtualnyKonfig`): akcie editora ho zhmotnia jednou zmenou.
+ */
+export function PrekrytieDynamicky({ hodnota, children }: { hodnota: HodnotaDynamicka; children: ReactNode }) {
+  return <Kontext value={hodnota}>{children}</Kontext>
+}
 
 /** Kontext, ak je (prvok použiteľný aj samostatne – `PoleCisla` v teste prvkov). */
 export function useDynamickyAkJe(): HodnotaDynamicka | null {
@@ -148,7 +166,18 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   )
   const gen = useMemo(() => generujModul({ definicia, konfig, miestnosti, vypocet, zdroje }), [definicia, konfig, miestnosti, vypocet, zdroje])
   const ids = useMemo(() => idPodlaKluca(modul.polozky), [modul.polozky])
-  const sumy = useMemo(() => suhrny(definicia, gen, ids, vm, { riadky: zavisla }), [definicia, gen, ids, vm, zavisla])
+  // sumy vecí a krokov z častí zlúčených riadkov (04); bez zlúčenia tie isté `ids` a `vm`
+  const zaklad = useMemo(() => zakladSum(gen, ids, vm, modul.prirazka), [gen, ids, vm, modul.prirazka])
+  const sumy = useMemo(() => suhrny(definicia, gen, zaklad.ids, zaklad.vm, { riadky: zavisla }), [definicia, gen, zaklad, zavisla])
+  const stlpce = useRef(new Map<string, string>())
+  const idStlpca = useCallback((dlazdica: string) => {
+    let id = stlpce.current.get(dlazdica)
+    if (id === undefined) {
+      id = uuid()
+      stlpce.current.set(dlazdica, id)
+    }
+    return id
+  }, [])
   const z = useMemo<ZakladPohladu>(
     () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}) }),
     [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje, zavisla, ine],
@@ -262,6 +291,7 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       vm,
       gen,
       ids,
+      sumy: zaklad,
       suhrny: sumy,
       z,
       upravy,
@@ -278,11 +308,12 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       vratPisanie,
       otvoreny,
       otvor,
+      idStlpca,
       vlastnaForma,
       nastavVlastnuFormu,
       ulozitDoSpravy: data.admin ? ulozitDoSpravy : undefined,
     }),
-    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, sumy, z, upravy, interne, akcia, prace, viditelne, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, vlastnaForma, ulozitDoSpravy],
+    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, zaklad, sumy, z, upravy, interne, akcia, prace, viditelne, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, idStlpca, vlastnaForma, ulozitDoSpravy],
   )
   return <Kontext value={hodnota}>{children}</Kontext>
 }

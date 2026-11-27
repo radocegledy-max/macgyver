@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { d } from '../desatinne'
 import { definicia01, idKatalogu01, prazdnyKonfig } from '@/lib/testy/konfigurator'
-import { cenaVyskytu, katalogCeny, klucCenySucasti, maCenu, nakupZoSnimky, nakupZPredaja, pasmoPravidla, poliaCeny, r4, zdrojCeny } from './ceny'
+import { cenaVyskytu, katalogCeny, klucCenySucasti, maCenu, najkratsiaPrirazka, nakupZoSnimky, nakupZPredaja, pasmoPravidla, poliaCeny, predajPriVlastnejPrirazke, prirazkaZPredaja, r4, zdrojCeny } from './ceny'
 import { hodnotyVyskytu } from './podmienky'
 import type { Dlazdica, KonfigModulu, PravidloRozsahu, SnimkaCeny } from './typy'
 import { najdiDlazdicu } from './volby'
@@ -136,5 +136,38 @@ describe('cena výskytu', () => {
     expect(katalogCeny(sPravidlom, h('zla'))).toBeNull()
     expect(katalogCeny({ druh: 'ziadna' }, h('moz'))).toBeNull()
     expect(klucCenySucasti('obklad', 'spar')).toBe('obklad/spar')
+  })
+})
+
+describe('predaj z cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3, rozhodnutie koordinátora k15)', () => {
+  it('prirážka z predaja na 10 miest, predaj pri vlastnej prirážke, najkratšia prirážka (2, 4, inak 10 miest)', () => {
+    expect(prirazkaZPredaja('1.2112', '0.8777')).toBe('0.3799703771')
+    expect(prirazkaZPredaja('30.8', '14')).toBe('1.2')
+    expect(predajPriVlastnejPrirazke({ nakupMj: '0.8777', cennikovaCena: null }, '0.38')).toBe('1.2112')
+    expect(predajPriVlastnejPrirazke({ nakupMj: '14', cennikovaCena: null }, '1.2')).toBe('30.8')
+    expect(predajPriVlastnejPrirazke({ nakupMj: '1', cennikovaCena: null }, null)).toBeNull()
+    expect(predajPriVlastnejPrirazke({ nakupMj: '1', cennikovaCena: '2' }, '0.38')).toBeNull()
+    expect(predajPriVlastnejPrirazke({ nakupMj: null, cennikovaCena: null }, '0.38')).toBeNull()
+    expect(predajPriVlastnejPrirazke({ nakupMj: '0', cennikovaCena: null }, '0.38')).toBeNull()
+    expect(najkratsiaPrirazka('0.8777', '1.2112')).toBe('0.38')
+    expect(najkratsiaPrirazka('14', '30.8')).toBe('1.2')
+    // 2 miesta nestačia: 1 × 1,1234 → 0,1234
+    expect(najkratsiaPrirazka('1', '1.1234')).toBe('0.1234')
+    // ani 4 miesta: 3 × (1 + p) = 4,0001 → p = 0,3333666… (10 miest)
+    expect(najkratsiaPrirazka('3', '4.0001')).toBe('0.3333666667')
+  })
+
+  it('poliaCeny: pri predajZCennika položka s predajom v snímke = own (nákup × koeficient, prirážka cenníka); prepis fixed, cenník list, bez predaja inherit', () => {
+    const k = (s: SnimkaCeny): Pick<KonfigModulu, 'ceny'> => ({ ceny: { [U]: s } })
+    const own = snimka({ nakupMj: '0.8777', predaj: '1.2112' })
+    expect(poliaCeny(U, null, k(own), d('1'), true)).toEqual({ rezim: 'own', nakupMj: '0.8777', pevnaCena: null, cennikovaCena: null, rabat: null, vlastnaPrirazka: '0.3799703771' })
+    expect(poliaCeny(U, null, k(own), d('1.1'), true)).toMatchObject({ rezim: 'own', nakupMj: '0.9655', vlastnaPrirazka: '0.3799703771' })
+    // bez voľby definície ako doteraz (inherit), prepis vyhrá, cenníková cena list, nákup 0 = inherit
+    expect(poliaCeny(U, null, k(own), d('1'))).toEqual({ rezim: 'inherit', nakupMj: '0.8777', pevnaCena: null, cennikovaCena: null, rabat: null })
+    expect(poliaCeny(U, { predajMj: '2', nakupMj: null }, k(own), d('1'), true)).toMatchObject({ rezim: 'fixed', pevnaCena: '2' })
+    expect(poliaCeny(U, null, k(snimka({ cennikovaCena: '3', predaj: '9' })), d('1'), true)).toMatchObject({ rezim: 'list' })
+    expect(poliaCeny(U, null, k(snimka({ nakupMj: '0', predaj: '9' })), d('1'), true)).toMatchObject({ rezim: 'inherit', nakupMj: '0' })
+    expect(poliaCeny(U, null, k(snimka({ nakupMj: '1' })), d('1'), true)).toMatchObject({ rezim: 'inherit' })
+    expect(poliaCeny(U, null, k(snimka({ predaj: '1' })), d('1'), true)).toMatchObject({ rezim: 'inherit', nakupMj: null })
   })
 })

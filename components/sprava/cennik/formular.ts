@@ -7,6 +7,7 @@ import { cenaZmenenaOPercento, POLIA_UDAJOV_CENNIKA, predajCennika, type PoleUda
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import { upravitelnePolia } from '@/lib/konfigurator/udaje'
 import type { NahladImportuCennika, PolozkaCennika, VysledokImportuCennika } from '@/lib/sprava/typy'
 import {
@@ -19,6 +20,7 @@ import {
   type VstupNovejCeny,
   type VstupPolozkyCennika,
   type VstupZmienPolozkyCennika,
+  vlastnaPrirazkaSchema,
 } from '@/lib/sprava/vstupy'
 
 /** Chyby formulára: pole (`nazov`, `udaje.vyrobca`, `cena.nakupMj`, `cena`) → slovenská hláška. */
@@ -234,17 +236,74 @@ export function chybyCeny(f: FormularCeny): ChybyFormulara {
   return chyby
 }
 
-/** Predaj a nákup / MJ z rozpísanej ceny pri prirážke konfigurátora (počíta engine); neúplná cena → null. */
-export function nahladCeny(f: FormularCeny, prirazka: Cislo): PredajCennika | null {
+/**
+ * Predaj a nákup / MJ z rozpísanej ceny pri prirážke konfigurátora (počíta engine); pri položke s vlastnou prirážkou
+ * (`vlastna`) nákup × (1 + vlastná) – nová nákupná cena ju zachová; neúplná cena → null.
+ */
+export function nahladCeny(f: FormularCeny, prirazka: Cislo, vlastna: Cislo | null = null): PredajCennika | null {
   if (f.druh === 'nakup') {
     const n = cisloZTextu(f.nakupMj, 'cena')
     if (!n.ok || n.hodnota === null) return null
-    return predajCennika({ nakupMj: n.hodnota, cennikovaCena: null, rabat: null }, prirazka)
+    return predajPolozkyCennika({ nakupMj: n.hodnota, cennikovaCena: null, rabat: null }, { prirazka, vlastnaPrirazka: vlastna })
   }
   const c = cisloZTextu(f.cennikovaCena, 'cena')
   const r = podielZPercent(f.rabat, 100)
   if (!c.ok || c.hodnota === null || !r.ok) return null
   return predajCennika({ nakupMj: null, cennikovaCena: c.hodnota, rabat: r.hodnota }, prirazka)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Vlastná prirážka položky (konfigurátor s predajom z cenníka – docs/KONFIGURATOR-ELEKTROINSTALACIA.md §10.1 bod 11)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Predaj a nákup / MJ ceny položky: pri vlastnej prirážke (konfigurátor s predajom z cenníka) nákup × (1 + vlastná) –
+ * nie pri cenníkovej cene ani bez nákupu; inak pri prirážke konfigurátora (engine). Platná cena, budúca aj história.
+ */
+export function predajPolozkyCennika(c: ZakladCeny | null, p: Pick<PolozkaCennika, 'prirazka' | 'vlastnaPrirazka'>): PredajCennika {
+  const zaklad = predajCennika(c, p.prirazka)
+  const vlastny = c && p.vlastnaPrirazka != null ? predajPriVlastnejPrirazke(c, p.vlastnaPrirazka) : null
+  return vlastny === null ? zaklad : { ...zaklad, predajMj: vlastny }
+}
+
+/** Cena sa ráta vlastnou prirážkou položky (vlastná je a cena má nákup bez cenníkovej ceny). */
+export function maVlastnuPrirazku(c: ZakladCeny | null, p: Pick<PolozkaCennika, 'vlastnaPrirazka'>): boolean {
+  return c !== null && p.vlastnaPrirazka != null && predajPriVlastnejPrirazke(c, p.vlastnaPrirazka) !== null
+}
+
+/** Pole „Prirážka“: podľa konfigurátora, alebo vlastná v % (text tak, ako ho Admin píše). */
+export type FormularPrirazky = { vlastna: boolean; percento: string }
+
+export function formularPrirazky(p: Pick<PolozkaCennika, 'vlastnaPrirazka'>): FormularPrirazky {
+  return p.vlastnaPrirazka == null ? { vlastna: false, percento: '' } : { vlastna: true, percento: prirazkaVPoli(p.vlastnaPrirazka) }
+}
+
+/** Hodnota do `upravPolozkuCennika` (`vlastnaPrirazka` – prázdne = podľa konfigurátora). */
+export function vstupPrirazky(f: FormularPrirazky): string {
+  return f.vlastna ? f.percento : ''
+}
+
+/** Chyba poľa vlastnej prirážky (tá istá schéma ako server); vlastná bez čísla = „Doplňte prirážku“. */
+export function chybaPrirazky(f: FormularPrirazky): string | null {
+  if (!f.vlastna) return null
+  if (f.percento.trim() === '') return 'Doplňte vlastnú prirážku v %, napríklad „38“ – alebo zvoľte „Podľa konfigurátora“.'
+  const v = vlastnaPrirazkaSchema.safeParse(f.percento)
+  return v.success ? null : (v.error.issues[0]?.message ?? 'Neplatná prirážka.')
+}
+
+/** Podiel vlastnej prirážky z formulára (null = podľa konfigurátora alebo neplatné číslo). */
+export function podielPrirazky(f: FormularPrirazky): Cislo | null {
+  if (!f.vlastna) return null
+  const v = vlastnaPrirazkaSchema.safeParse(f.percento)
+  return v.success ? v.data : null
+}
+
+/** Zmenil sa formulár prirážky oproti položke (číselne – „38“ = „38,0“). */
+export function zmenenaPrirazka(f: FormularPrirazky, p: Pick<PolozkaCennika, 'vlastnaPrirazka'>): boolean {
+  if (f.vlastna !== (p.vlastnaPrirazka != null)) return true
+  if (!f.vlastna || p.vlastnaPrirazka == null) return false
+  const x = podielPrirazky(f)
+  return x === null || !d(x).eq(d(p.vlastnaPrirazka))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -278,7 +337,7 @@ export function nahladZmenyCien(vybrane: readonly PolozkaCennika[], percento: st
     bezCeny: vybrane.length - sCenou.length,
     priklad:
       prva?.cena && nova
-        ? { nazov: prva.nazov, mj: prva.mj, stara: prva.cena, nova, predajStary: prva.predajMj, predajNovy: predajCennika(nova, prva.prirazka).predajMj }
+        ? { nazov: prva.nazov, mj: prva.mj, stara: prva.cena, nova, predajStary: prva.predajMj, predajNovy: predajPolozkyCennika(nova, prva).predajMj }
         : null,
   }
 }

@@ -62,6 +62,8 @@ minutý (panel to povie jednou vetou). Čo agent v zákazke zmení, vráti jedn�
 | „zaokrúhli predaj na 9 000 €“ | v skladaní | návrh novej prirážky, **Prijať** / **Zamietnuť** |
 | „pridaj maľbu“, „zapni dlažbu“ | v konfigurátore s dlaždicami (Stavba – práca, materiál, Zdravotechnika) | zapne prácu ako klik a ukáže ju v jej kroku |
 | „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“, „pridaj wc“ | v Zdravotechnike | pridá kusy veci: počet bez miestnosti podľa návrhu („do každej miestnosti s oknom“), s miestnosťou do nej; vec, ktorá už je, dostane kus („spolu 2 ks“); obrazovka ukáže vec v jej kroku |
+| „vyplň zvyčajné počty“ (aj „do spálne“) | v Elektroinštalácii | vyplní zvyčajné počty iba do prázdnych miestností, povie koľko („25 zásuviek, 12 vypínačov …“) a ktoré miestnosti ostali, ako boli; obrazovka ukáže mriežku |
+| „pridaj 6 zásuviek do obývačky“, „pridaj 4 zásuvky“ | v Elektroinštalácii | pridá kusy do miestnosti, ukáže mriežku a otvorí nastavenie stĺpca; bez miestnosti sa opýta „Kam mám pridať 4 zásuvky?“ a ponúkne miestnosti zákazky a **Inde** |
 | „ulož ako skript Kúpeľňa Novák“ | v zákazke | otvorí Uložiť zákazku ako skript s týmto názvom |
 | „text ponuky“, „e-mail klientovi“ | na Ponuke | pripraví text pre klienta (AI), **Kopírovať** |
 | „zhrnutie zmien“ | na Ponuke | zhrnie zmeny oproti minulej verzii (bez AI; keď má zákazka aspoň dve verzie) |
@@ -285,6 +287,42 @@ miestnosti sú. Montážne riadky (osadenie, ventily, batéria …) sa z cenník
   v zbalenej skupine – rátajú sa do súčtu, ako v Stavbe – práca.
 - Administrátor vidí pri upravenej cene, vlastnom radiátore a vlastnej položke tichý **Uložiť do Správy** (ďalšie zákazky
   dostanú novú cenu, voľbu alebo riadok; táto zákazka sa nemení).
+
+### 4a4. Elektroinštalácia: mriežka miestností a zvyčajné počty
+
+Vyplníte, koľko **zásuviek, vypínačov, svetiel a internetových zásuviek** bude v ktorej miestnosti. Krabice, otvory,
+káble, prístroje, ističe, sekanie a sadra sa dopočítajú; rovnaké položky cenníka sú v rozpočte jeden riadok
+(„krabičky univerzálne 40 ks – zásuvky 25 · vypínače 12 · internet 3“).
+
+- **Začnite jedným klikom:** **Kompletná elektroinštalácia bytu** (34 položiek · 2 969 € pri 7 miestnostiach), **Iba
+  výmena zásuviek a vypínačov**, **Kuchyňa s indukčnou doskou** (zákazka bez kuchyne: karta je stíšená s vetou „Zákazka
+  nemá kuchyňu.“). Štarty sa ukazujú, kým v Elektroinštalácii nie je nič pridané.
+- **Mriežka** (krok Miestnosti): riadky sú miestnosti zákazky a „Inde / mimo miestností“, stĺpce veci; dole **Spolu**.
+  Do bunky napíšete počet (focus ostane, šípky hore / dole pridajú a uberú kus, Tab ide na ďalšiu bunku, Enter o riadok
+  nižšie) alebo ťuknete **−** / **+**. Na mobile sú miestnosti karty („6 zásuviek · 2 vypínače …“), rozbalená je jedna;
+  veci sú nad nimi ako tlačidlá „Zásuvky · 25“.
+- **Pás zvyčajných počtov** nad mriežkou: „Zvyčajne býva v takomto byte 25 zásuviek, 12 vypínačov …“ a **Vyplniť
+  zvyčajné počty** (vyplní iba prázdne miestnosti; dole „Vyplnené zvyčajnými počtami · Vrátiť“). Prázdna miestnosť má
+  v riadku **Navrhnúť**. Čísla nastavuje administrátor v Správe (tichý odkaz **Zvyčajné počty** vidí iba on).
+- **Hlavička stĺpca** („Zásuvky – od 29,74 € za kus“ / „25 ks · 743,57 €“) otvorí pod mriežkou nastavenie stĺpca:
+  voľby ako čipy s cenou (Nový vývod / Iba výmena prístroja, Betón alebo panel / Sadrokartón, typ vypínača, svietidlo),
+  **Z čoho sa to skladá** (riadky s prepínačom a cenou; kábel „[4] m na kus → 100 m × 1,54 €“ – číslo sa dá zmeniť,
+  potom **upravené · pôvodne 4 m na kus · pôvodné**), „Spolu za 25 ks · 29,74 € za kus“ a **+ Pridať ďalšie zásuvky
+  s iným nastavením** (ďalší stĺpec „Zásuvky · sadrokartón“, odoberie sa krížikom alebo **Odobrať tento stĺpec**).
+- **Spotrebiče** (doska, ventilátor, LED pás, TV zásuvka) ako veci v Zdravotechnike; odporúčanie **Trojfázový prívod**
+  pri doske. **Rozvádzač a prívod:** nový rozvádzač s ističmi, ktoré sa dopočítajú („7 ks – 1 na každé [4] zásuvky ·
+  máte 25“ – číslo v poli sa dá zmeniť). **Sekanie a príprava:** **Pridať oboje** (drážkovanie aj pokládka) a box
+  **Káble sa rátajú samy** („CYKY 3Cx2,5 · 100 m – zásuvky 25 × 4 m“). **Na záver:** pomocný materiál (sadra
+  „1 na každé [3] krabice“ z krabíc, ktoré naozaj vznikli), cestovné (bez počtu výjazdov sa neráta), odvoz sute.
+- **Rozpočet naživo** je po sekciách cenníka (Elektroinštalačný materiál, Rozvádzač, Zásuvky a vypínače,
+  Elektromontážne práce, Montáž svietidiel …), pod položkou tlmene „odkiaľ“. Krížik pri zlúčenom riadku ho vypne vo
+  všetkých veciach naraz („Odobraté: krabičky univerzálne – zásuvky, vypínače a internet“, jedno **Vrátiť**).
+- Zásuvky a vypínače sa predávajú s vlastnou prirážkou z cenníka (38 %), ostatné položky prirážkou konfigurátora.
+- Odobratá miestnosť s kusmi: kusy prejdú pod „Inde“, suma sa nemení (**Vrátiť** ich vráti). Zákazka, ktorá mala
+  v Elektroinštalácii ručné položky, ich má v rozpočte v zbalenej skupine **Pôvodné položky (N)**.
+- Administrátor vidí pri zmenenom čísle (metre na kus, „1 na každých 5“) a pri upravenej cene tichý **Uložiť do
+  Správy**; dialóg povie, čo sa uloží („5 m na kus sa uloží do Správy – nové zákazky to budú rátať takto.“). Táto
+  zákazka sa nemení.
 
 ### 4b. Ostatné konfigurátory: položky cenníka
 

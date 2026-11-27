@@ -162,10 +162,14 @@ export const volbaInfoSchema = z.strictObject(poliaVolby)
 
 const hodnotaParametraSchema = z.union([z.string().max(500, { error: 'Hodnota smie mať najviac 500 znakov.' }), z.boolean()])
 
-/** Id výskytu (UUID od klienta, v testoch „v01“) – základ `konfigKluc`. */
+/**
+ * Id výskytu (UUID od klienta, v testoch „v01“) – základ `konfigKluc`. Nesmie začínať „k-“: tvar `k-<uuid>:<sekcia>`
+ * má zlúčený riadok (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.4) – kľúč výskytu by sa s ním mohol zraziť.
+ */
 export const idVyskytuSchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{1,100}$/, { error: 'Id výskytu smie obsahovať iba písmená bez diakritiky, číslice, „-“ a „_“.' })
+  .refine((x) => !x.startsWith('k-'), { error: 'Id výskytu nesmie začínať „k-“ (tvar zlúčeného riadku).' })
 
 /** Počet kusov v rozmiestnení: celé číslo `min` – 9 999 (desatinný reťazec bez desatinnej časti). */
 const kusy = (min: 0 | 1, popis: string) =>
@@ -174,6 +178,12 @@ const kusy = (min: 0 | 1, popis: string) =>
     .regex(/^\d{1,4}$/, { error: 'Počet kusov musí byť celé číslo 0 – 9 999.' })
     .refine((x) => Number(x) >= min, { error: 'Počet kusov v miestnosti musí byť aspoň 1.' })
     .describe(popis)
+
+/** Deliteľ „jeden na každé N“: celé číslo 1 – 999 (desatinný reťazec). */
+export const delitelSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,2}$/, { error: 'Deliteľ musí byť celé číslo 1 – 999.' })
+  .describe('Deliteľ – jeden na každé N.')
 
 /** Kusy výskytu po miestnostiach (zdroj `kusyVMiestnostiach`): kód miestnosti → počet a „Inde“. */
 export const rozmiestnenieSchema = z.strictObject({
@@ -202,6 +212,10 @@ export const vyskytSchema = z.strictObject({
           z.strictObject({ spotreba: kladneMnozstvo('Spotreba.').optional(), balenie: kladneMnozstvo('Veľkosť balenia.').optional() }),
         )
         .optional(),
+      /** „4 m na kus“ – množstvo na kus v zákazke (prepis `hlavne.krat`) */
+      krat: kladneMnozstvo('Množstvo na kus.').optional(),
+      /** „1 na každé [5]“ – deliteľ v zákazke (prepis `kusyDlazdic.delitel`) */
+      delitel: delitelSchema.optional(),
     }),
   ),
   /** kusy po miestnostiach (zdroj `kusyVMiestnostiach`) */
@@ -240,6 +254,8 @@ export const snimkaCenySchema = z.strictObject({
   rabat: schemaCisla('rabat', 'Rabat ako podiel 0 – 1.').nullable(),
   platnostOd: z.string().regex(RE_DATUM, { error: 'Dátum musí byť v tvare RRRR-MM-DD.' }).nullable(),
   priklad: z.boolean(),
+  /** predaj / MJ položky s vlastnou cenou (iba definícia s `predajZCennika`) */
+  predaj: cena('Predaj / MJ položky s vlastnou cenou').optional(),
   /** názov položky cenníka z času výberu (iba položky, ktorých názov ide do riadku materiálu) */
   nazov: z.string().max(500, { error: 'Názov smie mať najviac 500 znakov.' }).optional(),
 })

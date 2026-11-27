@@ -3,12 +3,17 @@
  * o bajt: SHA-256 z `JSON.stringify` výstupu generátora, rýchlych štartov a nových výskytov nad rovnakými vstupmi ako
  * kód pred kolom k14 (`main` e853cc2). Odtlačky sa vyrobili týmto istým súborom nad pôvodným kódom. Zmena odtlačku =
  * zmenený výstup 01 / 02 – je to chyba v kóde, nie dôvod odtlačok prepísať.
+ *
+ * Kolo k15 (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §9.1 krok 0): pribudla snímka cien volieb 01 a 02 (`snimkaVolieb`
+ * – odtlačky nad `k15` 1eb51b4 pred zmenou jadra) a miestnosti vzoru bez značky `chodba` (šablóna Chodba ju dostane
+ * seedom 04 – vstupy ostávajú ako pred kolom).
  */
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
-import { definicia02, prazdnyKonfig02, PRIRAZKA_02, vstup02 } from '@/lib/testy/material'
+import { snimkaVolieb } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, snimka01 } from '@/lib/testy/konfigurator'
+import { definicia02, prazdnyKonfig02, PRIRAZKA_02, snimka02, vstup02 } from '@/lib/testy/material'
 import type { Miestnost } from '../typy'
 import { dlazdiceModulu, generujModul } from './generuj'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
@@ -18,8 +23,8 @@ import { konfigZRychlehoStartu, novyVyskyt } from './volby'
 
 const d1 = definicia01()
 const d2 = definicia02()
-/** Miestnosti vzoru tak, ako boli pred kolom k14 (šablóna WC bez značky `wc`). */
-const vzor = (): Miestnost[] => miestnostiVzoru().map((m) => ({ ...m, znacky: m.znacky.filter((z) => z !== 'wc') }))
+/** Miestnosti vzoru tak, ako boli pred kolom k14 (šablóna WC bez značky `wc`, Chodba bez značky `chodba` – k15). */
+const vzor = (): Miestnost[] => miestnostiVzoru().map((m) => ({ ...m, znacky: m.znacky.filter((z) => z !== 'wc' && z !== 'chodba') }))
 const odtlacok = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
 
 function nahodne01(seed0: number, behy: number): unknown[] {
@@ -86,6 +91,17 @@ function vystupy(): Record<string, unknown> {
     generovanie02: starty02.map((k) => generujModul({ ...vstup02(k, k01, m), zdroje })),
     odhad02: odhadVolieb({ ...vstup02(starty02[0]!, k01, m), zdroje, prirazka: PRIRAZKA_02, sadzbaDph: '0.23' }),
     nahodne: nahodne01(20261126, 40),
+    // k15: snímka cien volieb (zo snímky volieb, chýbajúce z cenníka definície; názov iba pri materiáli 02)
+    snimkaVolieb01: [
+      ...starty01.map((k) => snimkaVolieb(d1, k, null)),
+      ...starty01.map((k) => snimkaVolieb(d1, { ...k, ceny: {} }, snimka01())),
+      snimkaVolieb(d1, { ...k01, ceny: Object.fromEntries(Object.entries(snimka01()).map(([id, s]) => [id, { ...s, nazov: 'X' }])) }, null),
+    ],
+    snimkaVolieb02: [
+      ...starty02.map((k) => snimkaVolieb(d2, k, null)),
+      ...starty02.map((k) => snimkaVolieb(d2, { ...k, ceny: {} }, snimka02())),
+      ...starty02.map((k) => snimkaVolieb(d2, { ...k, ceny: Object.fromEntries(Object.entries(k.ceny).map(([id, s]) => { const b = { ...s }; delete b.nazov; return [id, b] })) }, snimka02())),
+    ],
   }
 }
 
@@ -99,6 +115,9 @@ const ODTLACKY: Record<string, string> = {
   generovanie02: '0145a1983610972711f7f33fb0a83524d1c70f8a3d65baabb49611be5dee943b',
   odhad02: '7993be206d6039f8800d895c9e998acf666ef28e7545cd247b271202eea23973',
   nahodne: '505827fa5f4fe1559244c5a62994925ddb50cf4030400ee80eca9191946da5e7',
+  // k15 (`k15` 1eb51b4 pred zmenou jadra)
+  snimkaVolieb01: 'f836329f3b97675d8a83228715d61db473535b9a188f1124d2882537ccc444ac',
+  snimkaVolieb02: '51f65bbe5a05377522b6bf2ba6c3649003fd6cf82d6dccf34127ce8629b5d66d',
 }
 
 describe('výstup 01 a 02 bez zmeny (bajtovo)', () => {

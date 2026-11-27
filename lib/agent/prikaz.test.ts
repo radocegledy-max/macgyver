@@ -360,7 +360,7 @@ describe('obrazovky', () => {
 })
 
 /** Rozpoznanie, ktoré mení zákazku alebo dáta (Čitateľ ho v príkladoch dostať nesmie). */
-const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'dlazdice', 'pracaCiKonfigurator', 'miestnosti', 'text'])
+const MENI_DATA = new Set(['skript', 'vyberSkriptu', 'ciel', 'ulozitSkript', 'novaZakazka', 'sprievodca', 'konfiguratory', 'dlazdice', 'zvycajne', 'pracaCiKonfigurator', 'miestnosti', 'text'])
 const OBRAZOVKY = ['zakazky', 'zakazka', 'konfiguratory', 'vymery', 'skladanie', 'ponuka', 'sprava', 'ucet', 'ina'] as const
 const ROLY = ['admin', 'rozpoctar', 'citatel'] as const
 

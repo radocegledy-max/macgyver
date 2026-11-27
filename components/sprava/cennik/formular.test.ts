@@ -2,21 +2,28 @@ import { describe, expect, it } from 'vitest'
 import { NB } from '@/lib/kalkulacia/format'
 import type { NahladImportuCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import {
+  chybaPrirazky,
   chybyCeny,
   chybyNovejPolozky,
   chybyZmien,
+  formularPrirazky,
   formularZPolozky,
   maCenu,
+  maVlastnuPrirazku,
   nahladCeny,
   nahladZmenyCien,
   noviDodavateliaImportu,
+  podielPrirazky,
   poleHlaskyServera,
   poliaUdajovFormulara,
   prazdnaCena,
   prazdnyFormular,
+  predajPolozkyCennika,
   textVysledkuImportu,
   vstupCeny,
   vstupNovejPolozky,
+  vstupPrirazky,
+  zmenenaPrirazka,
   zmenyFormulara,
 } from './formular'
 
@@ -203,5 +210,45 @@ describe('import', () => {
     )
     expect(t(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 2 }))).toBe('Import je hotový: 2 noví dodávatelia.')
     expect(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 0 })).toBe('Import je hotový, v cenníku sa nič nezmenilo.')
+  })
+})
+
+describe('vlastná prirážka položky (konfigurátor s predajom z cenníka – 04)', () => {
+  const kryt = polozka({ nazov: 'Kryt zásuvky s clonkami', mj: 'ks', prirazka: '0.1', vlastnaPrirazka: '0.38', cena: { ...polozka().cena!, nakupMj: '0.8777' } })
+
+  it('predaj = nákup × (1 + vlastná): platná cena, budúca aj história; cenníková cena a položka bez vlastnej ako doteraz', () => {
+    expect(predajPolozkyCennika(kryt.cena, kryt).predajMj).toBe('1.2112')
+    expect(predajPolozkyCennika({ nakupMj: '0.9', cennikovaCena: null, rabat: null }, kryt).predajMj).toBe('1.242')
+    expect(predajPolozkyCennika({ nakupMj: null, cennikovaCena: '2', rabat: null }, kryt)).toMatchObject({ rezim: 'list', predajMj: '2' })
+    expect(predajPolozkyCennika(kryt.cena, { prirazka: '0.1', vlastnaPrirazka: null }).predajMj).toBe('0.96547')
+    expect(predajPolozkyCennika(kryt.cena, { prirazka: '0.1' }).predajMj).toBe('0.96547')
+    expect([maVlastnuPrirazku(kryt.cena, kryt), maVlastnuPrirazku({ nakupMj: null, cennikovaCena: '2', rabat: null }, kryt), maVlastnuPrirazku(kryt.cena, { vlastnaPrirazka: null })]).toEqual([true, false, false])
+    // náhľad novej nákupnej ceny – vlastná prirážka ostáva
+    expect(nahladCeny({ ...prazdnaCena('2026-11-26'), nakupMj: '1' }, '0.1', '0.38')?.predajMj).toBe('1.38')
+    expect(nahladCeny({ ...prazdnaCena('2026-11-26'), nakupMj: '1' }, '0.1')?.predajMj).toBe('1.1')
+  })
+
+  it('pole „Prirážka“: podľa konfigurátora / vlastná v %, chyby, zmena, hromadná zmena cien s vlastnou prirážkou', () => {
+    expect(formularPrirazky(kryt)).toEqual({ vlastna: true, percento: '38' })
+    expect(formularPrirazky({ vlastnaPrirazka: null })).toEqual({ vlastna: false, percento: '' })
+    expect(formularPrirazky({ vlastnaPrirazka: '1.2' })).toEqual({ vlastna: true, percento: '120' })
+    expect(vstupPrirazky({ vlastna: false, percento: '38' })).toBe('')
+    expect(vstupPrirazky({ vlastna: true, percento: '38,5' })).toBe('38,5')
+    expect(chybaPrirazky({ vlastna: false, percento: '' })).toBeNull()
+    expect(chybaPrirazky({ vlastna: true, percento: '38' })).toBeNull()
+    expect(chybaPrirazky({ vlastna: true, percento: '' })).toMatch(/^Doplňte vlastnú prirážku/)
+    expect(chybaPrirazky({ vlastna: true, percento: '-5' })).toBe('Vlastná prirážka musí byť od 0 do 1 000 %, napríklad „38“.')
+    expect(chybaPrirazky({ vlastna: true, percento: '2000' })).toBe('Vlastná prirážka musí byť od 0 do 1 000 %, napríklad „38“.')
+    expect(chybaPrirazky({ vlastna: true, percento: 'veľa' })).toBe('Vlastná prirážka musí byť od 0 do 1 000 %, napríklad „38“.')
+    expect(podielPrirazky({ vlastna: true, percento: '38 %' })).toBe('0.38')
+    expect(podielPrirazky({ vlastna: false, percento: '38' })).toBeNull()
+    expect(zmenenaPrirazka({ vlastna: true, percento: '38,0' }, kryt)).toBe(false)
+    expect(zmenenaPrirazka({ vlastna: true, percento: '40' }, kryt)).toBe(true)
+    expect(zmenenaPrirazka({ vlastna: false, percento: '' }, kryt)).toBe(true)
+    expect(zmenenaPrirazka({ vlastna: false, percento: '' }, { vlastnaPrirazka: null })).toBe(false)
+    expect(zmenenaPrirazka({ vlastna: true, percento: 'x' }, kryt)).toBe(true)
+    const n = nahladZmenyCien([kryt], '10')
+    // nákup 0,8777 + 10 % = 0,9655 (4 desatinné miesta) × 1,38
+    expect(n.ok && n.priklad?.predajNovy).toBe('1.3324')
   })
 })

@@ -45,7 +45,27 @@ export type DefiniciaKonfiguratora = {
    * riadok s položkou cenníka má kľúč prepisu `k-<uuid položky>` (`klucPrepisu`); chýba = kľúč dlaždice / súčasti
    */
   prepisPodlaPolozky?: boolean
+  /**
+   * zlúčené riadky (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.4): riadky s tou istou položkou cenníka, sekciou a cenou
+   * sú v rozpočte jeden riadok `k-<uuid položky>:<sekcia>` (rozpis v `GenerovanyRiadok.zlozenie`); potrebuje
+   * `prepisPodlaPolozky`. Chýba = riadok za každú súčasť výskytu ako doteraz.
+   */
+  zlucitRiadky?: boolean
+  /**
+   * predaj z cenníka (§3.3): položka s vlastnou cenou (`SnimkaCeny.predaj` – predaj cenníka iný, než dá prirážka
+   * modulu) ide ako riadok `own` s prirážkou podľa cenníka. Chýba = nákup × (1 + prirážka modulu) ako doteraz.
+   */
+  predajZCennika?: boolean
 }
+
+/** Zvyčajné počty veci podľa značky miestnosti: pravidlá v poradí (prvá zhoda vyhráva), inak `inak`; celé 0 – 99. */
+export type ZvycajnePocty = { pravidla: { znacka: string; pocet: Cislo }[]; inak: Cislo }
+
+/** Box „Káble sa rátajú samy“: zlúčené riadky, ktorých niektorá časť je súčasť so značkou `znacka`. */
+export type SuhrnRiadkov = { znacka: string; nadpis: string; veta: string }
+
+/** Časť zlúčeného riadku: riadok súčasti jedného výskytu pred zlúčením (`kluc` = `<výskyt>:<súčasť>`). */
+export type CastRiadku = { kluc: string; vyskyt: string; dlazdica: Id; krok: Id; sucast: Id | null; mnozstvo: Cislo }
 
 export type DetailyKroku = { nazov: string; podmienka: PodmienkaStavu; dlazdice: Dlazdica[] }
 
@@ -63,6 +83,13 @@ export type Krok = {
   odporucania: Odporucanie[]
   /** dlaždica „Vlastná práca“ na konci kroku */
   vlastnaPraca: boolean
+  /**
+   * `mriezka` = veci kroku (zdroj `kusyVMiestnostiach`) ako mriežka miestnosti × výskyty: výskyt smie mať 0 kusov
+   * (prázdny stĺpec) a vec bez kusu sa neráta ako pridaná. Chýba = dlaždice ako doteraz.
+   */
+  zobrazenie?: 'mriezka'
+  /** súhrn riadkov so značkou pod krokom („Káble sa rátajú samy“) */
+  suhrnRiadkov?: SuhrnRiadkov
 }
 
 export type Dlazdica = {
@@ -103,6 +130,10 @@ export type Dlazdica = {
   bezHlavnehoRiadku?: boolean
   /** značky dlaždice („pripojenie“) – pravidlo súčasti `kusyDlazdic` inej dlaždice počíta ich kusy */
   znacky?: string[]
+  /** zvyčajné počty veci podľa značky miestnosti (iba zdroj `kusyVMiestnostiach`) – „Vyplniť zvyčajné počty“ */
+  zvycajne?: ZvycajnePocty
+  /** „zásuvka / zásuvky / zásuviek“ pre vety s počtom; chýba = „kus / kusy / kusov“ */
+  tvary?: [string, string, string]
 }
 
 /** Kritérium miesta prvého kusu: miestnosť so značkou · miestnosť s oknom (okna > 0) · ktorákoľvek miestnosť. */
@@ -279,7 +310,10 @@ export type Sucast = {
    * priečke); chýba / null = ku všetkým
    */
   ak?: PodmienkaPrace | null
-  /** iba v skupine materiálu: značky riadku (`hmota` – rýchly štart „Iba lepidlá, hmoty a farby“) */
+  /**
+   * značky riadku: v skupine materiálu (`hmota` – rýchly štart „Iba lepidlá, hmoty a farby“); inde iba značky, ktoré
+   * ráta pravidlo `kusyDlazdic` so `zRiadkov` alebo `Krok.suhrnRiadkov` (krabice pre sadru, káble)
+   */
   znacky?: string[]
   /**
    * súčasť iba pri voľbe – podmienka nad parametrami **vlastného** výskytu (batéria stojanková → rohové ventily);
@@ -302,9 +336,11 @@ export type PravidloSucasti =
   | { druh: 'hlavne'; krat?: Cislo }
   /**
    * súčet hlavných množstiev výskytov zapnutých dlaždíc toho istého modulu so značkou `znacka` (Rozvody „podľa počtu
-   * pripojení“); `tvary` = „1 pripojenie / 2 pripojenia / 5 pripojení“ pre vetu
+   * pripojení“); `tvary` = „1 pripojenie / 2 pripojenia / 5 pripojení“ pre vetu. `delitel` = počet ⌈N ÷ delitel⌉
+   * (nahor, celé – „jeden istič na každé 4 zásuvky“), chýba = N; `zRiadkov` = N je súčet množstiev riadkov, ktoré
+   * naozaj vznikli, zo súčastí so značkou `znacka` (`Sucast.znacky` – krabice pre sadru), nie kusov dlaždíc
    */
-  | { druh: 'kusyDlazdic'; znacka: string; tvary: [string, string, string] }
+  | { druh: 'kusyDlazdic'; znacka: string; tvary: [string, string, string]; delitel?: Cislo; zRiadkov?: true }
   /** časť hlavného (maľba: steny | stropy) – po odpočtoch */
   | { druh: 'cleny'; cleny: Id[] }
   /** sokel = obvod bez dverí vybraných miestností */
@@ -395,8 +431,11 @@ export type PodmienkaVyskytu =
 
 /** Podmienka nad celými voľbami modulu (detaily, odporúčania). */
 export type PodmienkaStavu =
-  /** dlaždica má aspoň jeden výskyt (a je zapnutá) */
-  | { dlazdica: Id }
+  /**
+   * dlaždica má aspoň jeden výskyt (a je zapnutá; vec v kroku s mriežkou aspoň jeden kus); s `ak` aspoň jeden taký
+   * výskyt (vec s kusmi) spĺňa podmienku nad svojimi voľbami („aspoň jeden nový vývod“)
+   */
+  | { dlazdica: Id; ak?: PodmienkaVyskytu }
   /** v kroku je aspoň jedna dlaždica s výskytom */
   | { krok: Id }
   | { nie: PodmienkaStavu }
@@ -427,7 +466,16 @@ export type PodmienkaInehoModulu = { modul: string; podmienka: PodmienkaStavu }
  * `pridajZoStartu`; chýba = zapnutie dlaždice), `tlacidlo` = text tlačidla (chýba = „Pridať“), `zKonfiguratora` =
  * odporúčanie sa ukáže, iba keď platí aj podmienka nad iným konfigurátorom.
  */
-export type Odporucanie = { podmienka: PodmienkaStavu; text: string; dlazdica: Id; zKonfiguratora?: PodmienkaInehoModulu; vyskyt?: VyskytStartu; tlacidlo?: string }
+export type Odporucanie = {
+  podmienka: PodmienkaStavu
+  text: string
+  dlazdica: Id
+  zKonfiguratora?: PodmienkaInehoModulu
+  vyskyt?: VyskytStartu
+  tlacidlo?: string
+  /** ďalšie výskyty toho istého kliku („Pridať oboje“ – drážkovanie aj pokládka) – jedno `pridajZoStartu` */
+  aj?: VyskytStartu[]
+}
 
 export type RychlyStart = {
   id: Id
@@ -439,6 +487,8 @@ export type RychlyStart = {
    * `znacka` = iba riadky so značkou (ostatné súčasti vypnuté, skupina bez uplatnenej súčasti so značkou sa nepridá)
    */
   vsetkyZPrace?: { znacka: string | null }
+  /** veta stíšenej karty, keď štart nemá čo pridať pre chýbajúce miestnosti („Zákazka nemá kuchyňu.“) */
+  bezMiesta?: string
 }
 
 /** Hodnota parametra vo výskyte: voľba | prepínač | číslo | text / farba. */
@@ -452,8 +502,13 @@ export type VyskytStartu = {
   /** null = predvolené miestnosti dlaždice */
   miestnosti: VyberMiestnosti | null
   parametre: Record<Id, HodnotaStartu>
-  /** kusy: pevne alebo podľa návrhu dlaždice; null = predvolené */
-  mnozstvo: { druh: 'pevne'; hodnota: Cislo } | { druh: 'navrh' } | null
+  /**
+   * kusy: pevne, podľa návrhu dlaždice alebo podľa zvyčajných počtov (`Dlazdica.zvycajne` v každej miestnosti výberu,
+   * `miestnosti: null` = všetky miestnosti zákazky; miestnosti s 0 sa vynechajú); null = predvolené
+   */
+  mnozstvo: { druh: 'pevne'; hodnota: Cislo } | { druh: 'navrh' } | { druh: 'zvycajne' } | null
+  /** výskyt sa vloží, iba ak podmienka platí nad voľbami po ostatných výskytoch štartu (skrinka iba pri internete) */
+  ak?: PodmienkaStavu
 }
 
 /** Názov riadku: zoznam častí (editovateľný ako „tokeny“). */
@@ -488,8 +543,13 @@ export type SnimkaCeny = {
   /** cena je príklad (zdroj „rucne“ s popisom „Príklad z ukážky konfigurátora – overte“) – štítok „príklad“ */
   priklad: boolean
   /**
-   * názov položky cenníka z času výberu – iba pri položkách, ktorých názov ide do riadku (`{ material: true }`);
-   * chýba = názov sa do riadku neberie
+   * predaj / MJ položky s vlastnou prirážkou (`katalog_polozka.vlastna_prirazka`: round4(nákup × (1 + vlastná))) –
+   * iba pri definícii s `predajZCennika` (riadok `own`, §3.3); chýba = predaj podľa prirážky konfigurátora
+   */
+  predaj?: Cislo
+  /**
+   * názov položky cenníka z času výberu – iba pri položkách, ktorých názov ide do riadku (`{ material: true }`, zlúčený
+   * riadok pri `zlucitRiadky`); chýba = názov sa do riadku neberie
    */
   nazov?: string
 }
@@ -501,7 +561,15 @@ export type PrepisCeny = { predajMj: Cislo; nakupMj: Cislo | null }
  * `ako` = „Ako sa to ráta“ (iba spotreba v skupine): prepis spotreby a balenia podľa zvoleného variantu (kľúč = id
  * voľby variantu, `'-'` = súčasť bez variantu) – po prepnutí na iný variant sa neuplatní, po návrate platí znova.
  */
-export type StavSucasti = { zapnuta?: boolean; mnozstvo?: Cislo; ako?: Record<string, PrepisSpotreby> }
+export type StavSucasti = {
+  zapnuta?: boolean
+  mnozstvo?: Cislo
+  ako?: Record<string, PrepisSpotreby>
+  /** „4 m na kus“ v zákazke – prepis `hlavne.krat` (iba upraviteľná súčasť s `krat`) */
+  krat?: Cislo
+  /** „1 na každé [5]“ v zákazke – prepis `kusyDlazdic.delitel` (iba upraviteľná súčasť s deliteľom), celé 1 – 999 */
+  delitel?: Cislo
+}
 
 export type Vyskyt = {
   /** stabilné (UUID od klienta) – základ `konfigKluc` */
@@ -582,7 +650,8 @@ export type VelicinyMiestnosti = {
 // Výstup generátora (§4.1)
 // ---------------------------------------------------------------------------------------------------------------
 
-export type RezimGenerovaneho = 'inherit' | 'list' | 'fixed'
+/** `own` = položka s vlastnou cenou pri `predajZCennika` (prirážka podľa cenníka v `vlastnaPrirazka`). */
+export type RezimGenerovaneho = 'inherit' | 'list' | 'fixed' | 'own'
 
 export type GenerovanyRiadok = {
   /** `<vyskyt>:hl` | `<vyskyt>:<sucast>` */
@@ -604,6 +673,10 @@ export type GenerovanyRiadok = {
   katalogPolozkaId: Uuid | null
   /** farba do rozpočtu naživo (do položky nejde) */
   vzorka: string | null
+  /** iba režim `own`: prirážka položky s vlastnou cenou (predaj ÷ nákup − 1, 10 desatinných miest) */
+  vlastnaPrirazka?: Cislo
+  /** iba zlúčený riadok (`zlucitRiadky`): časti, z ktorých sa skladá (do položky nejde) */
+  zlozenie?: CastRiadku[]
 }
 
 /** Odkiaľ je cena: z cenníka, príklad (cena z ukážky), upravená v zákazke, doplnená v zákazke, vlastná voľba, bez ceny. */
@@ -667,7 +740,17 @@ export type SucastVyskytu = {
    * iba pravidlo `kusyDlazdic`: počet (súčet kusov zapnutých dlaždíc so značkou), tvary vety a rozpis po dlaždiciach
    * definície so značkou v poradí definície (aj s počtom 0 – „rátajú sa: WC závesné, Umývadlo …“; skrytá iba s kusmi)
    */
-  zDlazdic?: { pocet: Cislo; tvary: [string, string, string]; dlazdice: { id: Id; nazov: string; pocet: Cislo }[] }
+  zDlazdic?: {
+    pocet: Cislo
+    tvary: [string, string, string]
+    dlazdice: { id: Id; nazov: string; pocet: Cislo }[]
+    /** iba pravidlo s deliteľom: použitý deliteľ (zákazka → definícia), definícia a či je upravený („pôvodne 1 na 4“) */
+    delitel?: { hodnota: Cislo; povodne: Cislo; upravene: boolean }
+    /** N = riadky súčastí so značkou, ktoré naozaj vznikli (`zRiadkov`); `dlazdice` = ich súčty po dlaždiciach */
+    zRiadkov?: true
+  }
+  /** iba upraviteľná súčasť s `hlavne.krat`: použité množstvo na kus, definícia a či je upravené („4 m na kus“) */
+  naKus?: { krat: Cislo; povodne: Cislo; upravene: boolean }
 }
 
 export type VysledokVyskytu = {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAgentAkJe, useAgentDlazdic, type ObsluhaDlazdic } from '@/components/agent/AgentKontext'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
@@ -13,7 +13,8 @@ import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
-import { bezVyskytu, detailyViditelne, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { nicNiePridane } from '@/lib/kalkulacia/konfigurator'
+import { detailyViditelne, jeVec, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, ukazanieZmeny, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { zZo } from '@/lib/konfigurator/skladanie'
 import { cielPolozky, type ZiadostKonfiguratora } from '@/lib/konfigurator/skoky'
 import { useObchod } from '@/lib/store/react'
@@ -24,12 +25,15 @@ import { UpozorneniePrirazky } from '../UpozorneniePrirazky'
 import { DlazdicaPrace, selDlazdice } from './DlazdicaPrace'
 import { DynamickyProvider, useDynamicky, type DataDynamicka, type SlotUlozenia } from './KontextDynamicky'
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
+import { MriezkaVeci, viditelnyPrvok } from './MriezkaVeci'
 import { Odporucania } from './Odporucania'
 import { PasMiestnosti } from './PasMiestnosti'
 import { PasPrac } from './PasPrac'
+import { PasZvycajnych } from './PasZvycajnych'
 import { RozpocetNazivo } from './RozpocetNazivo'
 import { RychleStarty } from './RychleStarty'
 import { SpodnaListaDynamicka } from './SpodnaListaDynamicka'
+import { SuhrnRiadkov } from './SuhrnRiadkov'
 import { VlastnaPraca } from './VlastnaPraca'
 
 /** Od tejto šírky okna je rozpočet naživo pravý stĺpec (bočný panel 272 px + ≥ 1 008 px obsahu), inak dialóg. */
@@ -61,11 +65,15 @@ function Obrazovka() {
 
   // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
   // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
+  // zoznam pre panel Agent sa ráta s odloženými voľbami (kolo k15, výkon mriežky): písanie do bunky prekreslí obrazovku
+  // hneď, zoznam a prihlásenie do panela (jeho prekreslenie) prídu v ďalšom, prerušiteľnom vykreslení – zapnutie
+  // dlaždice príkazom aj tak číta uložený stav z obchodu
+  const konfigAgenta = useDeferredValue(konfig)
   const dlazdicePrikazu = useMemo(
     // práce zdrojov z kontextu (jedno generovanie pre obrazovku aj pravidlo „pridaj <práca>“)
     // miestnosti zákazky: koľko kusov dá návrh veci (príklad „pridaj 4 radiátory“ pod poľom agenta)
-    () => zoznamDlazdicPrikazu(definicia, konfig, prace, akcia.miestnosti),
-    [definicia, konfig, prace, akcia.miestnosti],
+    () => zoznamDlazdicPrikazu(definicia, konfigAgenta, prace, akcia.miestnosti),
+    [definicia, konfigAgenta, prace, akcia.miestnosti],
   )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
@@ -104,15 +112,17 @@ function Obrazovka() {
         if (!zmen(z.konfig)) return 'chyba'
         const u = z.ukaz
         if (u) {
-          const i = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, z.konfig, u.dlazdica))
-          if (i >= 0 && i !== index) prejdi({ index: i }, { bezFokusu: true })
-          const dl = dlazdicaKonfigu(definicia, z.konfig, u.dlazdica)?.dlazdica
-          if (dl && jeZlozita(dl)) otvor(u.vyskyt)
+          // vec v mriežke (04): krok s mriežkou, editor stĺpca (nie pri `rozbalit: false` – „vyplň zvyčajné počty“) a
+          // mriežka do pohľadu; mimo mriežky ako doteraz (`ZmenaPrikazu.ukaz` – panel agenta)
+          const c = ukazanieZmeny(definicia, z.konfig, u)
+          if (c.krok >= 0 && c.krok !== index) prejdi({ index: c.krok }, { bezFokusu: true })
+          if (c.otvorit !== undefined) otvor(c.otvorit)
+          if (c.mriezka) requestAnimationFrame(() => (korenRef.current ?? document).querySelector<HTMLElement>('[data-rz="mriezka"]')?.scrollIntoView({ block: 'nearest' }))
         }
         return 'ulozene'
       },
     }),
-    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor],
+    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor, korenRef],
   )
   useAgentDlazdic(obsluhaDlazdic)
 
@@ -161,6 +171,8 @@ function Obrazovka() {
         (pole && sucast ? koren.querySelector<HTMLElement>(`[data-k="cena:${esc}:${CSS.escape(sucast)}"]`) : null) ??
         (pole ? koren.querySelector<HTMLElement>(`[data-k="cena:${esc}"]`) : null) ??
         koren.querySelector<HTMLElement>(`[data-rz="vyskyt"][data-vyskyt="${esc}"] [data-rz="riadok-vyskytu"]`) ??
+        // stĺpec mriežky (04): hlavička stĺpca v tabuľke alebo tlačidlo veci nad kartami – to, ktoré je vidieť
+        viditelnyPrvok(`[data-rz="hlavicka-stlpca"][data-vyskyt="${esc}"], [data-rz="vec-karty"][data-vyskyt="${esc}"]`) ??
         koren.querySelector<HTMLElement>(selDlazdice(n.dlazdica))
       if (!ciel) return
       ciel.scrollIntoView({ block: 'center' })
@@ -230,9 +242,10 @@ function Obrazovka() {
           <StavUkladania bezTichehoStavu />
           {interne && <UpozorneniePrirazky />}
           <div className="mt-5 flex flex-col gap-[18px]">
-            {pas.ukaz && <PasMiestnosti plochy={pas.plochy} />}
+            {pas.ukaz && <PasMiestnosti plochy={pas.plochy} okna={pas.okna} />}
             {prace !== null && <PasPrac />}
-            {upravy && bezVyskytu(konfig) && <RychleStarty />}
+            {/* kým nie je nič pridané – prázdny stĺpec mriežky (04) nie je nič pridané (`nicNiePridane` jadra) */}
+            {upravy && nicNiePridane(definicia, konfig) && <RychleStarty />}
             <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">
               <KrokyKonfiguratora />
               <ObsahKroku krok={krok} />
@@ -241,10 +254,14 @@ function Obrazovka() {
         </Stranka>
         <SpodnaListaDynamicka onRozpocet={() => setDialog(true)} rozpocetVzdy={!siroke} onBezCeny={dalsiaBezCeny} />
       </div>
-      {siroke && (
+      {siroke ? (
         <aside aria-label="Rozpočet naživo" className="sticky top-0 hidden h-dvh w-[360px] shrink-0 flex-col border-l border-line bg-card xl:flex" data-rz="rozpocet-stlpec">
           <RozpocetNazivo onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
         </aside>
+      ) : (
+        // otvorený panel Agent (460 px + 12 px od okraja) na širokom okne obsah neprekrýva – namiesto stĺpca rozpočtu
+        // ostane prázdne miesto v šírke panela; užšie okno má panel ako zásuvku nad obsahom
+        <div aria-hidden className="hidden w-[472px] shrink-0 xl:block" data-rz="miesto-agenta" />
       )}
       <Dialog otvoreny={dialog} onZavri={() => setDialog(false)} nadpis="Rozpočet naživo" vzhlad="harok" rz="dialog-rozpoctu">
         <RozpocetNazivo vDialogu onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
@@ -264,11 +281,15 @@ function ObsahKroku({ krok }: { krok: Krok }) {
   const n = viditelne.length
   const poradie = Math.max(0, viditelne.indexOf(index))
   const vlastne = useMemo(() => konfig.vlastneDlazdice.filter((v) => v.krok === krok.id && v.skupina === undefined), [konfig.vlastneDlazdice, krok.id])
+  // krok s mriežkou (04): veci sú stĺpce mriežky miestnosti × veci, ostatné dlaždice kroku sú pod ňou ako dlaždice
+  const mriezka = krok.zobrazenie === 'mriezka'
+  const veciMriezky = mriezka ? krok.dlazdice.filter((d) => jeVec(d) && ponukaDlazdicu(konfig, d, upravy, prace) && (upravy || jeZapnuta(konfig, d.id))) : []
   // skrytá dlaždica (Správa) sa neponúka – zákazka, ktorá ju má zapnutú, ju vidí ďalej; Čitateľ vidí iba zapnuté
-  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace))
+  const hlavne = krok.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace) && !(mriezka && jeVec(d)))
   const vlastnePrace = vlastne.filter((v) => upravy || jeZapnuta(konfig, v.id))
   const detaily = krok.detaily && detailyViditelne({ definicia, konfig }, krok) ? krok.detaily.dlazdice.filter((d) => ponukaDlazdicu(konfig, d, upravy, prace)) : []
-  const prazdny = hlavne.length + vlastnePrace.length + detaily.length === 0
+  const dlazdiceKroku = hlavne.length + vlastnePrace.length > 0 || (upravy && krok.vlastnaPraca)
+  const prazdny = hlavne.length + vlastnePrace.length + detaily.length + veciMriezky.length === 0
   const bezPrac = prazdny && prace !== null && upravy && krok.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ? prazdnyKrokMaterialu(definicia) : null
   return (
     <div className="flex flex-col gap-3.5" data-rz="krok" data-krok={krok.id}>
@@ -294,17 +315,24 @@ function ObsahKroku({ krok }: { krok: Krok }) {
           V tomto kroku nie je nič vybrané.
         </p>
       ) : (
-        <div className={MRIEZKA} data-rz="mriezka-dlazdic">
-          {hlavne.map((d) => (
-            <DlazdicaPrace key={d.id} dl={d} vlastna={null} />
-          ))}
-          {vlastnePrace.map((v) => {
-            const d = dlazdicaKonfigu(definicia, konfig, v.id)
-            return d ? <DlazdicaPrace key={v.id} dl={d.dlazdica} vlastna={v} /> : null
-          })}
-          {upravy && krok.vlastnaPraca && <VlastnaPraca krok={krok.id} />}
-        </div>
+        <>
+          {mriezka && <PasZvycajnych krok={krok} />}
+          {mriezka && <MriezkaVeci krok={krok} />}
+          {(!mriezka || dlazdiceKroku) && (
+            <div className={MRIEZKA} data-rz="mriezka-dlazdic">
+              {hlavne.map((d) => (
+                <DlazdicaPrace key={d.id} dl={d} vlastna={null} />
+              ))}
+              {vlastnePrace.map((v) => {
+                const d = dlazdicaKonfigu(definicia, konfig, v.id)
+                return d ? <DlazdicaPrace key={v.id} dl={d.dlazdica} vlastna={v} /> : null
+              })}
+              {upravy && krok.vlastnaPraca && <VlastnaPraca krok={krok.id} />}
+            </div>
+          )}
+        </>
       )}
+      {krok.suhrnRiadkov && <SuhrnRiadkov krok={krok} />}
       {detaily.length > 0 && krok.detaily && (
         <section aria-labelledby={`detaily-${krok.id}`} className="mt-1.5 flex flex-col gap-2.5" data-rz="detaily-kroku">
           <h3 id={`detaily-${krok.id}`} className="flex items-center gap-2.5 stitok-stlpca text-ink-2 after:h-px after:flex-1 after:bg-line after:content-['']">

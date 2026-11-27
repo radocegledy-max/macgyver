@@ -13,6 +13,10 @@
  *   súčasti ako doteraz; súčasť dlaždice bez hlavného riadku s cenou podľa cenového parametra (`cenaPodlaVolby`) má
  *   kľúč voľby `<dlazdica>.<parameter>.<voľba>` (vlastný radiátor – cena „cestuje“ s voľbou, nie so súčasťou).
  *
+ * - predaj z cenníka (docs/KONFIGURATOR-ELEKTROINSTALACIA.md §3.3): pri `predajZCennika` definície, bez prepisu a so
+ *   `SnimkaCeny.predaj` (položka s vlastnou cenou) ide riadok ako `own` – nákup ako inak, prirážka = predaj ÷ nákup − 1
+ *   na 10 desatinných miest (stĺpec `vlastna_prirazka`), predaj / MJ v engine = predaj cenníka (± 1e-10).
+ *
  * Generátor nečíta cenník živý, iba snímku `konfig.ceny`.
  */
 import type { Desatinne } from '../desatinne'
@@ -42,6 +46,35 @@ import type {
 /** Zaokrúhlenie ceny MJ na 4 desatinné miesta ROUND_HALF_UP. */
 export function r4(x: Desatinne): Desatinne {
   return x.toDecimalPlaces(4, D.ROUND_HALF_UP)
+}
+
+/** Prirážka položky s vlastnou cenou: predaj ÷ nákup − 1 na 10 desatinných miest (ROUND_HALF_UP, stĺpec `podiel`). */
+export function prirazkaZPredaja(predajMj: Cislo, nakupMj: Cislo): Cislo {
+  return cislo(d(predajMj).div(d(nakupMj)).minus(JEDNA).toDecimalPlaces(10, D.ROUND_HALF_UP))
+}
+
+/**
+ * Predaj / MJ položky s vlastnou prirážkou (`katalog_polozka.vlastna_prirazka`, §3.3 a rozhodnutie koordinátora k15):
+ * round4(nákup × (1 + vlastná prirážka)) – iba pri cene bez cenníkovej ceny a s nákupom > 0, inak null (položka sa
+ * ráta prirážkou konfigurátora). Snímka cien ho nesie ako `SnimkaCeny.predaj`.
+ */
+export function predajPriVlastnejPrirazke(c: { nakupMj: Cislo | null; cennikovaCena: Cislo | null }, vlastnaPrirazka: Cislo | null): Cislo | null {
+  if (vlastnaPrirazka === null || c.cennikovaCena !== null || c.nakupMj === null || !d(c.nakupMj).gt(0)) return null
+  return cislo(r4(d(c.nakupMj).times(JEDNA.plus(d(vlastnaPrirazka)))))
+}
+
+/**
+ * Najkratšia prirážka, ktorá z nákupu dá presne predaj / MJ na 4 desatinné miesta (seed 04 – vlastná prirážka položky
+ * z histórie cien): najprv na 2, potom na 4 desatinné miesta, inak round10(predaj ÷ nákup − 1). Nákup > 0.
+ */
+export function najkratsiaPrirazka(nakupMj: Cislo, predajMj: Cislo): Cislo {
+  const nakup = d(nakupMj)
+  const presna = d(predajMj).div(nakup).minus(JEDNA)
+  for (const miesta of [2, 4]) {
+    const p = presna.toDecimalPlaces(miesta, D.ROUND_HALF_UP)
+    if (r4(nakup.times(JEDNA.plus(p))).eq(d(predajMj))) return cislo(p)
+  }
+  return prirazkaZPredaja(predajMj, nakupMj)
 }
 
 /**
@@ -105,15 +138,23 @@ export type PoliaCeny = {
   pevnaCena: Cislo | null
   cennikovaCena: Cislo | null
   rabat: Cislo | null
+  /** iba režim `own` (predaj z cenníka) */
+  vlastnaPrirazka?: Cislo
 }
 
-/** Polia ceny riadku z prepisu alebo snímky cenníka, vynásobené koeficientom príplatkov. */
-export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfig: Pick<KonfigModulu, 'ceny'>, koeficient: Desatinne): PoliaCeny {
+/**
+ * Polia ceny riadku z prepisu alebo snímky cenníka, vynásobené koeficientom príplatkov. `predajZCennika` (voľba
+ * definície) = položka s vlastnou cenou (`SnimkaCeny.predaj`) ide ako `own` s jej prirážkou (§3.3).
+ */
+export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfig: Pick<KonfigModulu, 'ceny'>, koeficient: Desatinne, predajZCennika = false): PoliaCeny {
   const snimka = katalog === null ? undefined : konfig.ceny[katalog]
   const krat = (x: Desatinne | null) => (x === null ? null : cislo(r4(x.times(koeficient))))
   if (prepis) {
     const nakup = prepis.nakupMj !== null ? d(prepis.nakupMj) : nakupZoSnimky(snimka)
     return { rezim: 'fixed', nakupMj: krat(nakup), pevnaCena: krat(d(prepis.predajMj)), cennikovaCena: null, rabat: null }
+  }
+  if (predajZCennika && snimka?.predaj !== undefined && snimka.cennikovaCena === null && snimka.nakupMj !== null && d(snimka.nakupMj).gt(0)) {
+    return { rezim: 'own', nakupMj: krat(d(snimka.nakupMj)), pevnaCena: null, cennikovaCena: null, rabat: null, vlastnaPrirazka: prirazkaZPredaja(snimka.predaj, snimka.nakupMj) }
   }
   if (snimka?.cennikovaCena != null) {
     return {

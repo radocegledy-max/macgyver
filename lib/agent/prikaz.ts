@@ -4,8 +4,9 @@
  *
  * 1. **skript firmy** – zhoda s názvom alebo spúšťacou frázou (presná, alebo všetky slová frázy v krátkom texte);
  * 2. **pravidlá bez AI** – cieľový príkaz konfigurátora (iba Skladanie; vykoná ho dnešný server poradcu), „ulož ako
- *    skript“, „nová zákazka …“, „otvor …“, prechody, „zapni / vypni konfigurátory“, „pridaj <práca>“ (iba Skladanie
- *    dynamického konfigurátora; keď príkaz sedí na prácu aj na konfigurátor, panel sa opýta), miestnosti;
+ *    skript“, „nová zákazka …“, „otvor …“, prechody, „vyplň zvyčajné počty“ (kolo k15, iba Skladanie definície so
+ *    zvyčajnými počtami), „zapni / vypni konfigurátory“, „pridaj <práca>“ (iba Skladanie dynamického konfigurátora;
+ *    keď príkaz sedí na prácu aj na konfigurátor, panel sa opýta; vec bez miesta bez miestnosti – otázka kam), miestnosti;
  * 3. nič z toho → `nic` (panel potom skúsi AI, ak na obrazovke beží, inak pokojná veta s príkladmi).
  *
  * Nič tu nemení dáta – výsledok vykoná panel (operácie cez obchod, server actions, prechod).
@@ -14,23 +15,22 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { norm, parseNum } from '@/lib/kalkulacia/format'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { rozoberPrikaz } from '@/lib/ai/prikaz'
-import type { KusyPrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import type { DlazdicaPrikazu, KusyPrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { naPresnost } from '@/lib/operacie'
 import { normalizujText, slova, velkymZaciatok, vsetkySlova, vyznamneSlova, zhodaSlova, zvysokTextu } from './slova'
 
-export type { KusyPrikazu }
+export type { DlazdicaPrikazu, KusyPrikazu }
 
 /** Obrazovka, na ktorej je panel otvorený (`obrazovkaZCesty`). */
 export type ObrazovkaAgenta = 'zakazky' | 'zakazka' | 'konfiguratory' | 'vymery' | 'skladanie' | 'ponuka' | 'sprava' | 'ucet' | 'ina'
 
 export type SkriptPrikazu = { id: string; nazov: string; frazy: readonly string[] }
 export type KonfiguratorPrikazu = { kod: string; nazov: string; zapnuty: boolean }
-/**
- * Dlaždica práce otvoreného dynamického konfigurátora (Skladanie) – pravidlo „pridaj / zapni <práca>“ (kolo k11).
- * Kolo k14: `vec` = kusy po miestnostiach (počet a „do <miestnosť>“; `navrh` = text čipu návrhu), `kusy` = kusová
- * dlaždica (počet nastaví kusy).
+/*
+ * Dlaždica práce otvoreného dynamického konfigurátora (Skladanie) – `DlazdicaPrikazu` z
+ * `lib/konfigurator/dynamicky/prace.ts`: pravidlo „pridaj / zapni <práca>“ (kolo k11), `vec` = kusy po miestnostiach
+ * (kolo k14: počet a „do <miestnosť>“), `kusy` = kusová dlaždica; kolo k15: vec bez miesta, tvary, zvyčajné počty.
  */
-export type DlazdicaPrikazu = { id: string; nazov: string; krok: string; zapnuta: boolean; vec?: { navrh: string | null; kusyNavrhu?: number }; kusy?: true }
 
 /** Miestnosť otvorenej zákazky (pravidlo „pridaj umývadlo do kúpeľne“). */
 export type MiestnostZakazkyPrikazu = { kod: string; nazov: string }
@@ -93,7 +93,9 @@ export type Rozpoznanie =
    * „pridaj / zapni <práca>“ v Skladaní dynamického konfigurátora (kolo k11): dlaždice na zapnutie ako klik, už
    * zapnuté, nenájdené časti a nejasné časti (rovnako silná zhoda na viac dlaždíc – čipy, nič sa nehádá). Kolo k14:
    * `kusy` = veci (vždy – pridajú kusy aj zapnutej) a vypnuté kusové dlaždice s počtom („pridaj 4 radiátory“, „pridaj
-   * umývadlo do kúpeľne“); `pocetNepouzity` = počet pri dlaždici, ktorá sa nepočíta na kusy, alebo pri zapnutej kusovej
+   * umývadlo do kúpeľne“); `pocetNepouzity` = počet pri dlaždici, ktorá sa nepočíta na kusy, alebo pri zapnutej kusovej.
+   * Kolo k15: `bezMiesta` = vec bez predvoleného miesta bez miestnosti v príkaze („pridaj 4 zásuvky“) – nič sa nehádá,
+   * panel sa opýta čipmi miestností zákazky + „Inde“ (`cast` = časť príkazu tak, ako ju používateľ napísal)
    */
   | {
       druh: 'dlazdice'
@@ -103,7 +105,13 @@ export type Rozpoznanie =
       nejasne: { cast: string; ids: string[] }[]
       kusy?: KusyPrikazu[]
       pocetNepouzity?: { id: string; dovod: 'nieKusy' | 'zapnuta' }[]
+      bezMiesta?: { id: string; pocet: number | null; cast: string }[]
     }
+  /**
+   * „vyplň zvyčajné počty“ (kolo k15) – iba Skladanie definície so zvyčajnými počtami: `miestnosti` = menované
+   * miestnosti zákazky (kódy), null = všetky prázdne; `nenajdene` = text za „do / v“, ktorý nesedí na miestnosť zákazky
+   */
+  | { druh: 'zvycajne'; miestnosti: string[] | null; nenajdene: string | null }
   /**
    * Skladanie dynamického konfigurátora: celý príkaz sedí na prácu (dlaždicu) aj na konfigurátor („pridaj dlažbu“ =
    * práca Dlažba aj konfigurátor Batérie / sanita / obklad / dlažba …) – panel sa opýta čipmi, nič nehádá. `zvysok` =
@@ -309,21 +317,31 @@ function zhodaVolnejsia(prikaz: string, nazov: string): boolean {
  */
 function miestnostiTextu(text: string, miestnosti: readonly MiestnostZakazkyPrikazu[]): string[] | null {
   const kody: string[] = []
+  const zhodyMiestnosti = (hladane: readonly string[]) =>
+    miestnosti.filter((m) => {
+      const n = vyznamneSlova(m.nazov)
+      return n.length > 0 && hladane.every((h) => n.some((x) => zhodaVolnejsia(h, x))) && n.every((x) => hladane.some((h) => zhodaVolnejsia(h, x)))
+    })
   for (const c of castiPrikazu(text)) {
     const s = slova(c)
     while (s.length > 0 && PREDLOZKY_MIESTA.has(s[0] as string)) s.shift()
     const hladane = s.filter((x) => vyznamneSlova(x).length > 0)
     if (hladane.length === 0) return null
-    const zhody = miestnosti.filter((m) => {
-      const n = vyznamneSlova(m.nazov)
-      return n.length > 0 && hladane.every((h) => n.some((x) => zhodaVolnejsia(h, x))) && n.every((x) => hladane.some((h) => zhodaVolnejsia(h, x)))
-    })
+    let zhody = zhodyMiestnosti(hladane)
+    // „do miestnosti Obývačka“ (čip otázky kam, príklad pod poľom – kolo k15): názov miestnosti v 1. páde
+    if (zhody.length === 0 && hladane.length > 1 && SLOVO_MIESTNOSTI.has(hladane[0] as string)) zhody = zhodyMiestnosti(hladane.slice(1))
     if (zhody.length !== 1) return null
     const kod = (zhody[0] as MiestnostZakazkyPrikazu).kod
     if (!kody.includes(kod)) kody.push(kod)
   }
   return kody.length > 0 ? kody : null
 }
+
+/** Slovo „miestnosť“ pred názvom miestnosti („do miestnosti Kuchyňa“). */
+const SLOVO_MIESTNOSTI = new Set(['miestnosti', 'miestnost'])
+
+/** Koncovka bez miestnosti („pridaj 4 zásuvky inde“ – čip „Inde“ otázky kam, kolo k15). */
+const SLOVA_INDE = new Set(['inde'])
 
 /** „do všetkých miestností“, „do každej miestnosti“ (bez predložky). */
 const VSETKY_MIESTNOSTI = new Set(['vsetkych miestnosti', 'kazdej miestnosti', 'vsetky miestnosti'])
@@ -335,6 +353,7 @@ const VSETKY_MIESTNOSTI = new Set(['vsetkych miestnosti', 'kazdej miestnosti', '
  */
 function koncovkaMiestnosti(s: readonly string[], k: KontextPrikazu): { hlava: number; miestnosti: KusyPrikazu['miestnosti'] } | null {
   const navrhy = (k.dlazdice ?? []).flatMap((d) => (d.vec?.navrh ? [vyznamneSlova(d.vec.navrh).filter((x) => !PREDLOZKY_MIESTA.has(x)).join(' ')] : []))
+  if (s.length > 1 && SLOVA_INDE.has(s.at(-1) as string)) return { hlava: s.length - 1, miestnosti: 'inde' }
   for (let i = 1; i < s.length - 1; i++) {
     if (!PREDLOZKY_MIESTA.has(s[i] as string)) continue
     const za = s.slice(i + 1).join(' ')
@@ -348,11 +367,19 @@ function koncovkaMiestnosti(s: readonly string[], k: KontextPrikazu): { hlava: n
 
 type Dlazdice = Extract<Rozpoznanie, { druh: 'dlazdice' }>
 
-/** Veci, na ktorých názov sedia všetky významné slová časti voľnejšou zhodou („vaňu“ = Vaňa). */
+/** Veci, na ktorých názov (alebo tvar – kolo k15) sedia všetky významné slová časti voľnejšou zhodou („vaňu“ = Vaňa). */
 function zhodyVeci(cast: string, dlazdice: readonly DlazdicaPrikazu[]): string[] {
   const hladane = vyznamneSlova(cast).filter((s) => !SLOVA_PRACE.has(s))
   if (hladane.length === 0) return []
-  return dlazdice.filter((d) => d.vec && hladane.every((h) => vyznamneSlova(d.nazov).some((x) => zhodaVolnejsia(h, x)))).map((d) => d.id)
+  return dlazdice.filter((d) => d.vec && [d.nazov, ...(d.vec.tvary ?? [])].some((n) => hladane.every((h) => vyznamneSlova(n).some((x) => zhodaVolnejsia(h, x))))).map((d) => d.id)
+}
+
+/**
+ * Názvy dlaždíc pre zhodu: názov a pri veci s tvarmi aj tvary („zásuvka / zásuvky / zásuviek“, „internetová zásuvka …“
+ * – kolo k15); kľúč je id dlaždice (`najsilnejsieZhody` vráti každú raz).
+ */
+function kandidatiDlazdic(dlazdice: readonly DlazdicaPrikazu[]): { kluc: string; nazov: string }[] {
+  return dlazdice.flatMap((d) => [{ kluc: d.id, nazov: d.nazov }, ...(d.vec?.tvary ?? []).map((t) => ({ kluc: d.id, nazov: t }))])
 }
 
 /**
@@ -362,10 +389,13 @@ function zhodyVeci(cast: string, dlazdice: readonly DlazdicaPrikazu[]): string[]
  */
 function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikazu, miestnosti: KusyPrikazu['miestnosti']): { r: Dlazdice; veci: boolean } {
   const dlazdice = k.dlazdice ?? []
-  const kandidati = dlazdice.map((d) => ({ kluc: d.id, nazov: d.nazov }))
+  const kandidati = kandidatiDlazdic(dlazdice)
   const r: Dlazdice = { druh: 'dlazdice', zapnut: [], uzZapnute: [], nenajdene: [], nejasne: [] }
   const kusy: KusyPrikazu[] = []
+  const bezMiesta: NonNullable<Dlazdice['bezMiesta']> = []
   const pocetNepouzity: NonNullable<Dlazdice['pocetNepouzity']> = []
+  // vec bez predvoleného miesta bez miestnosti v príkaze: v zákazke s miestnosťami sa nehádá – otázka kam (kolo k15)
+  const pytatSa = miestnosti === null && (k.miestnostiZakazky?.length ?? 0) > 0
   let veci = true
   const casti = castiPrikazu(text)
   // časti tak, ako ich používateľ napísal (s diakritikou) – do viet a otázky nad čipmi
@@ -393,6 +423,10 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
     }
     const id = ids[0] as string
     const d = dlazdice.find((x) => x.id === id) as DlazdicaPrikazu
+    if (d.vec?.bezMiesta && pytatSa) {
+      bezMiesta.push({ id, pocet, cast: ako(i, c) })
+      continue
+    }
     if (d.vec) {
       kusy.push({ id, pocet, miestnosti })
       continue
@@ -408,6 +442,7 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
   }
   if (kusy.length > 0) r.kusy = kusy
   if (pocetNepouzity.length > 0) r.pocetNepouzity = pocetNepouzity
+  if (bezMiesta.length > 0) r.bezMiesta = bezMiesta
   return { r, veci: veci && kusy.length > 0 }
 }
 
@@ -438,8 +473,30 @@ function dlazdice(t: string, n: string, k: KontextPrikazu): Rozpoznanie | null {
     if (x.veci) return x.r
   }
   const { r } = castiDlazdic(zvysok, castiPrikazu(povodny), k, null)
-  if (r.zapnut.length + r.uzZapnute.length + r.nejasne.length + (r.kusy?.length ?? 0) === 0) return null
+  if (r.zapnut.length + r.uzZapnute.length + r.nejasne.length + (r.kusy?.length ?? 0) + (r.bezMiesta?.length ?? 0) === 0) return null
   return r
+}
+
+/**
+ * „vyplň zvyčajné počty“ (kolo k15) – aj „vyplniť / navrhni / daj (mi) zvyčajné / obvyklé počty“, „vyplň zvyčajnými
+ * počtami“, voliteľne „do / v / vo / pre <miestnosti zákazky>“; nad normalizovaným textom.
+ */
+const RE_ZVYCAJNE = /^(?:vypln|vyplnte|vyplnit|navrhni|navrhnite|daj|dajte)\s+(?:mi\s+)?(?:(?:zvycajne|obvykle)\s+pocty|(?:zvycajnymi|obvyklymi)\s+poctami)(?:\s+(?:do|v|vo|pre)\s+(.+))?$/
+
+/**
+ * „vyplň zvyčajné počty“ – iba v Skladaní definície, ktorá má veci mriežky so zvyčajnými počtami (inde príkaz nesedí –
+ * ďalšie pravidlá, AI). Menované miestnosti zákazky → ich kódy; „do všetkých miestností“ ani nič = všetky prázdne;
+ * text, ktorý nesedí na miestnosť zákazky, sa vráti v `nenajdene` (nič sa nehádá, nič sa nevyplní).
+ */
+function zvycajnePocty(t: string, n: string, k: KontextPrikazu): Rozpoznanie | null {
+  const m = RE_ZVYCAJNE.exec(n.replace(/[.,]+$/, ''))
+  if (!m) return null
+  if (k.obrazovka !== 'skladanie' || !k.vZakazke || !(k.dlazdice ?? []).some((d) => d.vec?.zvycajne)) return null
+  const za = m[1]
+  if (za === undefined || VSETKY_MIESTNOSTI.has(za)) return { druh: 'zvycajne', miestnosti: null, nenajdene: null }
+  const kody = miestnostiTextu(za, k.miestnostiZakazky ?? [])
+  if (kody) return { druh: 'zvycajne', miestnosti: kody, nenajdene: null }
+  return { druh: 'zvycajne', miestnosti: null, nenajdene: zvysokTextu(t, n.split(' ').length - za.split(' ').length) || za }
 }
 
 /** Príkaz výslovne povedal, čo myslí: „zapni konfigurátor podlahy“, „pridaj prácu dlažba“. */
@@ -466,7 +523,7 @@ function pracaAleboKonfigurator(t: string, n: string, konf: Konfiguratory, dl: D
   return {
     druh: 'pracaCiKonfigurator',
     zvysok: zvysokTextu(t, 1),
-    dlazdice: [...new Set([...dl.zapnut, ...dl.uzZapnute, ...(dl.kusy ?? []).map((x) => x.id), ...dl.nejasne.flatMap((x) => x.ids)])],
+    dlazdice: [...new Set([...dl.zapnut, ...dl.uzZapnute, ...(dl.kusy ?? []).map((x) => x.id), ...(dl.bezMiesta ?? []).map((x) => x.id), ...dl.nejasne.flatMap((x) => x.ids)])],
     konfiguratory: [...new Set([...konf.zapnut, ...konf.nejasne.flatMap((x) => x.kody)])],
   }
 }
@@ -586,6 +643,10 @@ export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
     const hladanie = zvysokTextu(t, pocet)
     if (hladanie) return { druh: 'otvor', hladanie }
   }
+
+  // „vyplň zvyčajné počty“ v mriežke miestností (kolo k15)
+  const zvycajne = zvycajnePocty(t, n, k)
+  if (zvycajne) return zvycajne
 
   // konfigurátory a práce otvoreného dynamického konfigurátora (kolo k11); sedí oboje → `pracaAleboKonfigurator`
   const konf = konfiguratory(n, k)

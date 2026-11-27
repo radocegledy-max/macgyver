@@ -345,7 +345,8 @@ export function vyhodnotAgenta(p: PripadAgenta, v: VysledokPrikazu): Kontrola[] 
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Očakávaná práca: dlaždica, miestnosti (názvy) a voľby (parameter → id voľby), ktoré musí mať nový výskyt. */
-export type OcakavanaPraca = { dlazdica: string; miestnosti: string[]; volby?: Readonly<Record<string, string>> }
+/** Očakávaný výskyt: dlaždica, miestnosti (názvy), voľby; vec v mriežke (kolo k15) aj kusy v miestnostiach (cieľový počet). */
+export type OcakavanaPraca = { dlazdica: string; miestnosti: string[]; volby?: Readonly<Record<string, string>>; kusy?: Readonly<Record<string, number>> }
 
 /**
  * Práce z voľného textu (nástroj `navrhni_prace`): skript evaluácií založí prázdnu zákazku so zapnutým 01 a s
@@ -416,16 +417,32 @@ export const PRIPADY_PRACE: PripadPrace[] = [
       ],
     },
   },
+  {
+    kod: 'prace-mriezka',
+    nazov: 'Skladanie 04: „v kuchyni 8 zásuviek, v spálni 4 a indukčná doska“ (mriežka – cieľový počet v miestnosti)',
+    obrazovka: 'skladanie',
+    modul: 'elektroinstalacia',
+    prikaz: 'v kuchyni 8 zásuviek, v spálni 4 a indukčná doska',
+    miestnosti: ['Obývačka', 'Kuchyňa', 'Spálňa'],
+    ocakavane: {
+      prace: [
+        { dlazdica: 'zasuvky', miestnosti: ['Kuchyňa', 'Spálňa'], kusy: { Kuchyňa: 8, Spálňa: 4 } },
+        { dlazdica: 'doska', miestnosti: ['Kuchyňa'] },
+      ],
+    },
+  },
 ]
 
 const bezDiakritiky = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /** Nové výskyty návrhu po dlaždiciach (výskyty, ktoré v module pred návrhom neboli) s miestnosťami ako názvami. */
-function noveVyskyty(pred: Rozpocet, operacie: readonly Operacia[]): { modul: string; dlazdica: string; miestnosti: string[]; parametre: Record<string, unknown> }[] {
+type NovyVyskyt = { modul: string; dlazdica: string; miestnosti: string[]; parametre: Record<string, unknown>; kusy: Record<string, number> }
+
+function noveVyskyty(pred: Rozpocet, operacie: readonly Operacia[]): NovyVyskyt[] {
   const a = aplikujDavku(pred, [...operacie])
   if (!a.ok) return []
   const nazov = (kod: string) => a.rozpocet.miestnosti.find((m) => m.kod === kod)?.nazov ?? kod
-  const out: { modul: string; dlazdica: string; miestnosti: string[]; parametre: Record<string, unknown> }[] = []
+  const out: NovyVyskyt[] = []
   for (const o of operacie) {
     if (o.typ !== 'konfig.nastav' || o.konfig === null) continue
     const stary = pred.moduly.find((m) => m.kod === o.modul)?.konfig
@@ -433,7 +450,12 @@ function noveVyskyty(pred: Rozpocet, operacie: readonly Operacia[]): { modul: st
     for (const [dl, s] of Object.entries(o.konfig.dlazdice)) {
       if (!s.zapnuta) continue
       // vec (kolo k14): miestnosti s kusmi (rozmiestnenie) – „Inde“ nemá miestnosť
-      for (const v of s.vyskyty) if (!doteraz.has(v.id)) out.push({ modul: o.modul, dlazdica: dl, miestnosti: [...v.miestnosti, ...Object.keys(v.rozmiestnenie?.miestnosti ?? {})].map(nazov), parametre: v.parametre })
+      // kolo k15: kusy po miestnostiach (názov → počet) – cieľový počet veci v mriežke
+      for (const v of s.vyskyty) {
+        if (doteraz.has(v.id)) continue
+        const kusy = Object.fromEntries(Object.entries(v.rozmiestnenie?.miestnosti ?? {}).map(([kod, n]) => [nazov(kod), Number(n)]))
+        out.push({ modul: o.modul, dlazdica: dl, miestnosti: [...v.miestnosti, ...Object.keys(v.rozmiestnenie?.miestnosti ?? {})].map(nazov), parametre: v.parametre, kusy })
+      }
     }
   }
   return out
@@ -473,9 +495,16 @@ export function vyhodnotPrace(p: PripadPrace, v: VysledokPrikazu, pred: Rozpocet
   }
   for (const e of p.ocakavane.prace ?? []) {
     const miestnosti = e.miestnosti.map((m) => (m === '*nova*' ? (novaOp?.miestnost.nazov ?? '(nová)') : m))
-    const zhoda = nove.find((x) => x.dlazdica === e.dlazdica && [...x.miestnosti].sort().join('|') === [...miestnosti].sort().join('|') && Object.entries(e.volby ?? {}).every(([k, h]) => x.parametre[k] === h))
-    const popis = `${e.dlazdica} – ${miestnosti.join(', ')}${e.volby ? ` · ${Object.values(e.volby).join(', ')}` : ''}`
-    out.push({ nazov: `práca ${popis}`, ok: zhoda !== undefined, detail: nove.filter((x) => x.dlazdica === e.dlazdica).map((x) => `${x.miestnosti.join(', ')} ${JSON.stringify(x.parametre)}`).join('; ') || 'nie je' })
+    const zhoda = nove.find(
+      (x) =>
+        x.dlazdica === e.dlazdica &&
+        [...x.miestnosti].sort().join('|') === [...miestnosti].sort().join('|') &&
+        Object.entries(e.volby ?? {}).every(([k, h]) => x.parametre[k] === h) &&
+        Object.entries(e.kusy ?? {}).every(([m, n]) => x.kusy[m] === n),
+    )
+    const kusy = e.kusy ? ` · ${Object.entries(e.kusy).map(([m, n]) => `${m} ${n}`).join(', ')}` : ''
+    const popis = `${e.dlazdica} – ${miestnosti.join(', ')}${e.volby ? ` · ${Object.values(e.volby).join(', ')}` : ''}${kusy}`
+    out.push({ nazov: `práca ${popis}`, ok: zhoda !== undefined, detail: nove.filter((x) => x.dlazdica === e.dlazdica).map((x) => `${x.miestnosti.join(', ')} ${JSON.stringify(x.parametre)}${e.kusy ? ` ${JSON.stringify(x.kusy)}` : ''}`).join('; ') || 'nie je' })
   }
   const vlastne = nove.filter((x) => Object.values(x.parametre).some((h) => typeof h === 'string' && h.startsWith('x-')))
   const mimo = nove.filter((x) => x.miestnosti.some((m) => !miestnostiPo.has(m)))
