@@ -857,3 +857,82 @@ v sekcii „Materiál“ s názvami, MJ, nákupom, `predaj_mj` a údajmi (výrob
     `rozpocetPoSekciach`, `udajeDoRiadku`, presnosť na cent.
 12. **Rozsah:** stavia sa všetko z §5 – §8 okrem vecí vymenovaných v §1 „Čo sa nestavia“. Stavba sa spustí až po
     reakcii zadávateľa na ukážku 05.
+
+---
+
+## 11. Odchýlky pri stavbe
+
+### Fáza A – jadro
+
+Stav 27. 11. 2026 (vetva `k16`). Kde sa jadro od textu §2 – §9 odchýlilo a prečo.
+
+1. **Výstup 01 – 04 bez zmeny** stráži nový `snimka-04.test.ts` (generátor, odhady, zlúčenie, štarty aj bez kuchyne
+   a bez miestností, nové výskyty, Vyplniť zvyčajné počty, počty v mriežke, číslo pravidla, ✕ zlúčeného riadku,
+   odporúčania ako štart, snímka cien, 40 náhodných volieb) a doplnené `snimka-0102` / `snimka-03` (výbery miestností,
+   ✕ v rozpočte nad riadkami štartov, štarty bez miestností) – odtlačky nad `k16` 2567918 pred zmenou jadra, zhodné.
+2. **Deliteľ.** `delitelSchema` (stav súčasti v zákazke, „Uložiť do Správy“, `hlavne.delitel`) = kladné číslo do 999
+   s najviac 3 desatinnými miestami. `kusyDlazdic.delitel` je v zod schéme nezáporné číslo a kladnosť stráži
+   `overDefiniciu`: pri kusoch (všetky dlaždice so značkou majú zdroj kusov alebo `zRiadkov`) celé 1 – 999 s hláškou 04,
+   pri ploche kladné do 999. `nastavCisloSucasti` zaokrúhľuje deliteľ kusov na celé ako 04, deliteľ plochy a dĺžky ide
+   na presnosť množstva. Testy schémy v `konfig.test.ts` a vstupu Uložiť do Správy v `elektroinstalacia.test.ts`
+   (deliteľ „1.5“) sú upravené na nové pravidlo – výstup 04 sa nemení.
+3. **Hlášky `overDefiniciu`:** rezerva mimo skupiny a mimo dlaždice z miestností „Rezerva patrí iba do materiálu
+   k práci alebo k dlaždici z miestností.“; dve rezervy mimo skupiny „Dlaždica smie mať najviac jednu rezervu.“; názov
+   položky (`{ material: true }`) je dovolený v hlavnom riadku aj súčasti mimo skupiny, v názve dlaždice skupiny (nemá
+   hlavný riadok) ostáva zakázaný; pravidlo `hlavne` s rezervou alebo deliteľom v skupine materiálu je chyba (skupina
+   má vlastnú rezervu). Dva testy 02 v `definicia.test.ts` upravené (hláška rezervy, názov materiálu mimo skupiny).
+4. **Podpisy a mená:** `vyskytySPrepojenia(dl, ine, miestnosti)` (bez definície – netreba), nové `navrhPrepojenia`
+   (skupiny bez miestností, ktoré už podlahu majú – pás aj `pridajPodlaPrepojenia`), `volbaKarty`, `parameterKariet`;
+   `kodyOdvodene(vyskyty, poradie, vynechane?)` nad jednoduchým vstupom; `platiPodmienkaStavu` odovzdá volajúcemu
+   `(dlazdica, ak, sMiestnostou)` namiesto celého leafu; `cisloSucasti(s, stav, pole)`; `volbaVyskytu` (víťazná voľba
+   ceny, inak zvolená voľba – vlastná podlaha bez ceny); `maMiestnost`; `vlastnaRezerva`; `modulyNaCitanie`
+   (`modulyOdporucani` je ten istý objekt). Akcie: `nastavCisloSucasti(…, hodnota, pole?)` a `odoberRiadok(konfig, kluc,
+   zlozenie?, definicia?)` – nové parametre voliteľné, bez nich správanie 04; ✕ hlavnej súčasti iba s definíciou.
+   `pridajPodlaPrepojenia(k, konfig, id, ine?)` – bez `ine` berie `KontextAkcie.ine`. `zvolRezervu(…, null)` hodnotu
+   parametra zmaže (platí predvolená voľba). `pridajKartu` pri vypnutej dlaždici so zapamätaným výskytom tej voľby
+   zapne dlaždicu iba s ním (ostatné zapamätané nahradí – Vrátiť ich vráti).
+5. **Rezerva výskytu** násobí iba hlavné množstvo `q`; mapa členov (pravidlo súčasti `cleny`) ostáva bez rezervy
+   (05 ju nepoužíva). Vlastné percento je hodnota parametra (kanonické číslo 0 – 100); voľba z neho má `kratko: null`
+   a názov „8 %“ / „8,5 %“.
+6. **Vynechané miestnosti:** `VysledokVyskytu.vynechane` vznikne iba pri neprázdnom `Vyskyt.vynechane` – kanonický tvar
+   prázdne pole zahodí a výsledok musí byť pred aj po `konfig.nastav` ten istý.
+7. **Karty v rýchlom štarte:** `pridajZoStartu` pridanú dlaždicu s kartami nepreskočí (`zapnuta`), ale výskyty štartu
+   do nej zlúči – tá istá voľba dostane iba voľné miestnosti (nič sa nepresúva, vlastné množstvo ustúpi), nová voľba =
+   nový výskyt, výskyt bez voľnej miestnosti nič nepridá; skrytá dlaždica s kartami sa preskočí ako doteraz.
+   V `konfigZRychlehoStartu` sa výskyty tej istej voľby zlúčia a miestnosť obsadená inou podlahou štartu sa vynechá.
+   Výskyt z miestností bez miestnosti pri štarte s `bezMiesta` je v `preskocene` ako `{ dovod: 'bezMiesta', miesto:
+   'vhodna' }` (podlaha aj pri `podlaPrepojenia` bez pokládky v 01).
+8. **Údaje položky:** snímka cien nesie `udaje` = `udajeCennika` (všetky polia cenníka – výrobca, popis, typ,
+   orientácia, rozmer, kód, profesia), riadok ich prenesie celé; `PolozkaDefinicie.udaje` (karta) = výrobca, popis,
+   rozmer; `udaje` a `obrazok` položky definície chýbajú, keď ich položka nemá. Snímka volieb údaje nechá iba pri
+   `udajeDoRiadku` (01 – 04 bez nich).
+9. **Uložiť do Správy:** `rezerva` vo vstupe `pravidlo` je `nullable().optional()` (vstupy 04 pole nemajú); server pri
+   rezerve alebo deliteľovi pravidla `hlavne` s rezervou / deliteľom odpovie „Uloženie rezervy a dĺžky kusu do Správy
+   ešte nie je hotové …“ – zápis dorobí B2 (04 – „ráta sa inak“ – bez zmeny).
+10. **Seed 05:** ceny „príklad“ nových položiek majú nákup aj predaj (24 / 28,80, 41 / 49,20 – ako 04); chybné
+    prepojenie na 01 vynechá prepojenie, návrh „Ako pokládka …“ aj štart „pokladka“ (`bezPrepojenia`) s hlásením.
+    MJ dlaždíc a riadkov sú z definície (m², bal, m, ks), nie z cenníka (m2 – rovnako ako 01); sekcia krokov =
+    najčastejšia sekcia použitých položiek, záloha „Materiál“. `nazovHlavnej`: Podlaha, Podložka, Soklová lišta,
+    Lišta prechodová.
+11. **Vzorová zákazka v testovacej DB** má v Podlahe 4 pôvodné položky (aj Soklová lišta 7 ks) = 955,04 €; ostrá
+    (§10.1) 3 = 898,59 €. DB test overuje 955,04 € a bez líšt 898,59 € – po seede 05 bez zmeny.
+12. **Zlatá sada** §3.5 na cent bez výnimky; presne 1 474,0452000048 (Laminát do izieb), lišta 2,5 m 2 091,2250000033
+    → 2 091,23 € (stav ukážky presne 2 091,2250 – pol cent; zaokrúhlenie ROUND_HALF_UP dá to isté).
+13. **Mimo územia fázy A**, iba aby sa aplikácia zostavila a Správa odpovedala: `components/modul/dynamicky/
+    ParameterVolby.tsx` (parameter rezervy s vlastným percentom neponúkne formulár vlastnej voľby – vlastné % kreslí
+    B1) a `lib/data/sprava/definicie.ts` (hláška bodu 9). DB testy Správy a AI, ktoré vymenúvajú aktívne definície
+    (`definicie-material`, `definicie-zdravotechnika`, `cennik` – počet položiek 380, `ai/material`), rátajú s 05.
+    `lib/konfigurator/dynamicky/pohlad.ts` zmenu nepotreboval.
+14. **E2E po fáze A** (`desk-1440`, výber zo zadania fázy: k7-*, k13-*, k14-*, k15-*, k11-agent-prace,
+    k12-suvislosti-prace, k4-krok1, k4-vymery, k4-ram, k10-agent-panel, k4-skladanie, k4-cesta, k8-vymery): 176 prešlo,
+    5 preskočených, 8 zlyhalo – všetky preto, že Podlaha je po seede dynamická (§8.4, §8.5): `k4-skladanie` :94, :385,
+    :501 (starý tabuľkový konfigurátor Podlahy), `k4-cesta` :71 (pole „Podlaha – laminát“ v kroku 2), `k4-vymery` :72
+    (3 polia namiesto 4), `k8-vymery` :79 a :108 (pole „Podlaha – laminát“ / veta s výmerami) a navyše `k7-miestnosti`
+    :43 (prázdna zákazka s 01 a Podlahou nemá žiadnu bežnú výmeru – box výmer sa nekreslí; tá istá príčina, v §8.5
+    chýbal). Presun na `GENERICKY` urobí B3. Dočasný dymový test (zmazaný): 05 sa otvorí dnešnými prvkami, štarty
+    „4 položky · 1 474 €“, „4 položky · 2 026 €“ (tretí stíšený – pohľad ešte neodovzdáva `ine`), Laminát do izieb =
+    4 riadky · 1 474,05 € (strážca prijal), krok 2 s dlaždicami, Vrátiť, bez chyby v konzole.
+    **Pre B1:** `rychleStarty` v pohľade a `KontextDynamicky` (akcie) musia odovzdať `ine` (`pridajZoStartu(…, zdroje,
+    ine)`, `KontextAkcie.ine`) – `modulyOdporucani` už vracia aj moduly prepojení, takže `ine` v `ZakladPohladu` je;
+    `odoberRiadok` potrebuje 4. parameter `definicia` (✕ hlavnej súčasti) a `nastavCisloSucasti` pole (`rezerva` /
+    `delitel` pri lištách).
