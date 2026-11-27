@@ -417,7 +417,8 @@ function mnozstvoOdvodene(k: Kontext, zdroj: Extract<ZdrojMnozstva, { druh: 'odv
   }
   if (p.vyskyt.vlastne !== null) Object.assign(out, { q: r2(d(p.vyskyt.vlastne)), rozpis: [], pocet: 0 })
   const vynechane = p.vyskyt.vynechane
-  if (vynechane !== undefined) out.vynechane = kodyOdvodene(vyskyty, k.poradie).filter((kod) => vynechane.includes(kod)).map(riadok)
+  // prázdne pole = bez vynechania (kanonický tvar ho zahodí – výsledok musí byť ten istý)
+  if (vynechane !== undefined && vynechane.length > 0) out.vynechane = kodyOdvodene(vyskyty, k.poradie).filter((kod) => vynechane.includes(kod)).map(riadok)
   return out
 }
 

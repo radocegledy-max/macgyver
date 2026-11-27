@@ -912,7 +912,7 @@ export type VysledokVyskytu = {
   rezerva?: { percento: Cislo; zaklad: Cislo }
   /** iba odvodené `pocetMiestnosti`: návrh podľa miestností (aj pri vlastnom množstve – „upravené · návrh 4“) */
   navrh?: Cislo
-  /** iba výskyt s `Vyskyt.vynechane`: vynechané existujúce miestnosti zjednotenia (čipy „Kde“ vypnuté) */
+  /** iba výskyt s neprázdnym `Vyskyt.vynechane`: vynechané existujúce miestnosti zjednotenia (čipy „Kde“ vypnuté) */
   vynechane?: RozpisMiestnosti[]
   /** hlavný riadok sa neráta (`Vyskyt.hlavnyVypnuty`) */
   hlavnyVypnuty?: true
