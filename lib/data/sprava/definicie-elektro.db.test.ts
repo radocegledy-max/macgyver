@@ -234,16 +234,20 @@ describe('Uložiť do Správy zo zákazky (04)', () => {
     const p = m.polozky.find((x) => x.katalogPolozkaId === kryt || x.predmet.startsWith('Kryt zásuvky s clonkami'))
     expect(p).toBeDefined()
     const cenyPred = await pocetCien(kryt)
-    ok(await ulozDoCennika({ verziaId: s.verzia.id, modulKod: KOD, polozkaId: p!.id, ciel: { druh: 'existujuca', katalogPolozkaId: kryt } }))
+    const prvy = ok(await ulozDoCennika({ verziaId: s.verzia.id, modulKod: KOD, polozkaId: p!.id, ciel: { druh: 'existujuca', katalogPolozkaId: kryt } }))
     expect(await vlastna(kryt)).toBe('0.3800000000')
+    // dialóg „Aktualizovať cenník touto cenou“ ukáže vetu servera: prirážka položky ostala
+    expect(prvy.sprava).toMatch(/vlastná prirážka položky ostáva 38\s%/)
     expect(await pocetCien(kryt)).toBe(cenyPred + (p!.nakupMj === '0.8777' ? 0 : 1))
     // položka zákazky s iným predajom (pevná cena 1,50 €)
     const ops = [{ typ: 'polozka.uprav' as const, modul: KOD, id: p!.id, zmeny: { rezim: 'fixed' as const, pevnaCena: '1.5' } }]
     const s2 = await stavZakazky(zakazkaId)
     const u = await ulozDavkuDb(db(), { id: crypto.randomUUID(), verziaRozpoctuId: s2.verzia.id, operacie: ops, ocakavaneVerzie: { [`polozka:${p!.id}`]: s2.verzieRiadkov[`polozka:${p!.id}`] ?? null }, zdroj: 'rucne', spatZnova: null, navrhId: null }, kto)
     expect(u.ok).toBe(true)
-    ok(await ulozDoCennika({ verziaId: s2.verzia.id, modulKod: KOD, polozkaId: p!.id, ciel: { druh: 'existujuca', katalogPolozkaId: kryt } }))
+    const druhy = ok(await ulozDoCennika({ verziaId: s2.verzia.id, modulKod: KOD, polozkaId: p!.id, ciel: { druh: 'existujuca', katalogPolozkaId: kryt } }))
     expect(Number(await vlastna(kryt))).toBe(Number(prirazkaZPredaja('1.5', p!.nakupMj!)))
+    // nákup ostal, zmenila sa prirážka – veta to povie číslami
+    expect(druhy.sprava).toMatch(/vlastná prirážka položky je teraz [\d,]+\s%; ďalšie zákazky dostanú predaj 1,50\s€/)
     expect(await pocetCien(kryt)).toBe(cenyPred + (p!.nakupMj === '0.8777' ? 0 : 1))
     ok(await upravPolozkuCennika(kryt, { vlastnaPrirazka: '38' }))
   })

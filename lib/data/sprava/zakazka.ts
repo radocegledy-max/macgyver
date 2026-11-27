@@ -71,6 +71,7 @@ export async function ulozDoCennikaDb(
   let katalogPolozkaId: string
   let cenaId: string | null = null
   let novaPolozka = false
+  let sprava: string | undefined
   if (vstup.ciel.druh === 'nova') {
     const id = vstup.ciel.katalogPolozkaId ?? crypto.randomUUID()
     const [existuje] = await tx.select({ id: katalogPolozka.id }).from(katalogPolozka).where(eq(katalogPolozka.id, id))
@@ -120,8 +121,11 @@ export async function ulozDoCennikaDb(
       cena.cennikovaCena === null && zaznam.predajMj
         ? await predajSVlastnouPrirazkouDb(tx, katalogPolozkaId, { nakupMj: cena.nakupMj, predajMj: zaznam.predajMj }, { platnostOd, zdrojPopis: zaznam.zdrojPopis, zdrojZakazkaId: stav.verzia.zakazkaId }, k)
         : null
-    if (vlastna) cenaId = vlastna.cenaId
-    else if (!rovnakaCena(aktualna, cena)) cenaId = await vlozCenuDb(tx, katalogPolozkaId, zaznam, k, 'zakazka', stav.verzia.zakazkaId)
+    if (vlastna) {
+      cenaId = vlastna.cenaId
+      // nákup ostal a zmenila sa prirážka položky – dialóg to povie touto vetou (inak by čakal novú nákupnú cenu)
+      sprava = vlastna.sprava
+    } else if (!rovnakaCena(aktualna, cena)) cenaId = await vlozCenuDb(tx, katalogPolozkaId, zaznam, k, 'zakazka', stav.verzia.zakazkaId)
   }
 
   const operacie: Operacia[] =
@@ -144,5 +148,5 @@ export async function ulozDoCennikaDb(
     )
     if (!ulozenie.ok) throw new OdkazNeulozeny(ulozenie)
   }
-  return { katalogPolozkaId, cenaId, novaPolozka, operacie, ulozenie }
+  return { katalogPolozkaId, cenaId, novaPolozka, operacie, ulozenie, ...(sprava ? { sprava } : {}) }
 }

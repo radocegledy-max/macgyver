@@ -179,6 +179,11 @@ export type VysledokUlozeniaDoCennika = {
   operacie: Operacia[]
   /** výsledok uloženia dávky, ak sa odkaz zapísal na serveri (`zapisatOdkaz`); inak null */
   ulozenie: VysledokUlozenia | null
+  /**
+   * veta pre používateľa pri položke s vlastnou prirážkou (konfigurátor s predajom z cenníka – 04): nákup ostal,
+   * zmenila sa prirážka položky („… nákup ostáva 0,8777 €, vlastná prirážka položky je teraz 48,11 % …“); inak chýba
+   */
+  sprava?: string
 }
 
 // ---------------------------------------------------------------------------------------------------------------
