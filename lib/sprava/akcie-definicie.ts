@@ -7,6 +7,7 @@
  * - `ulozDefiniciu(kod, dokument, ocakavanaVerzia)` – zod + `overDefiniciu` + položky cenníka a MJ v DB, zamykanie
  *   podľa verzie riadku nastavenia konfigurátora, revízie copy-on-write, audit;
  * - `polozkyPreDefiniciu(kod, ids)` – cena na čítanie a snímka novo vybraných položiek cenníka;
+ * - `kartaPolozky(id)` – karty výrobkov konfigurátora položky cenníka (odkaz „Ponúknuť v konfigurátore“, 05);
  * - `ulozVolbuDoSpravy(vstup)` – „Uložiť do Správy“ zo zákazky (cena do cenníka, vlastná voľba alebo práca do
  *   aktívnej definície) v jednej transakcii; zákazka sa nemení.
  *
@@ -16,6 +17,7 @@
 import { db } from '@/lib/db/klient'
 import { chyba, type Odpoved } from '@/lib/data/odpovede'
 import {
+  kartaPolozkyDb,
   nacitajDefiniciuSpravyDb,
   polozkyDefinicieDb,
   ulozDefiniciuDb,
@@ -69,6 +71,17 @@ export async function polozkyPreDefiniciu(kod: string, ids: string[]): Promise<O
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
       )),
     }
+  })
+}
+
+/**
+ * Správa → Cenník (Admin): konfigurátor položky má karty výrobkov (05 Podlaha) → kód a názov parametra kariet a karta,
+ * ktorá položku už ponúka – odkaz „Ponúknuť v konfigurátore“ (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 13); null = nie.
+ */
+export async function kartaPolozky(polozkaId: string): Promise<Odpoved<{ karta: { kod: string; parameter: string; karta: string | null } | null }>> {
+  return citanieAdmina('kartaPolozky', async () => {
+    if (!idSpravySchema.safeParse(polozkaId).success) return chyba('neplatne', 'Neplatná položka.')
+    return { ok: true, karta: await db().transaction((tx) => kartaPolozkyDb(tx, polozkaId), { isolationLevel: 'repeatable read', accessMode: 'read only' }) }
   })
 }
 

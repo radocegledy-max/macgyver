@@ -18,7 +18,9 @@ import {
   VYCHODZI_VYPOCET_MIESTNOSTI,
   vypocetSpotreby,
   zvycajnyPocet,
+  zvolenaVolba,
 } from '@/lib/kalkulacia/konfigurator'
+import { najdiDlazdicu, vyberMiestnosti, vyskytySPrepojenia } from '@/lib/kalkulacia/konfigurator/volby'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -26,6 +28,7 @@ import type {
   Id,
   KonfigModulu,
   Krok,
+  NavrhMiestnosti,
   ParameterCeny,
   PravidloSpotreby,
   RychlyStart,
@@ -37,11 +40,13 @@ import type {
   VolbaCeny,
   VyskytPrace,
   VyskytStartu,
+  ZdrojPrac,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
-import { cenaZaKus } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus, predajKatalogu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { nazovZdroja } from './texty'
-import { miestoDlazdice } from './upravy'
+import { miestoDlazdice, vsetkyDlazdice } from './upravy'
+import type { ZdrojDefinicieSpravy } from './zdroje'
 
 const ID_VYSKYTU = 'nahlad'
 
@@ -79,6 +84,14 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
   if (dl.bezHlavnehoRiadku) {
     const priklad = dl.sucasti.some((x) => x.cena.druh === 'katalog' && k.ceny[x.cena.katalog]?.priklad === true)
     const riadky = plural(dl.sucasti.length, 'riadok', 'riadky', 'riadkov')
+    // riadok, ktorý nesie dlaždicu (05 podložka, lišty): cena za jeho jednotku ako v zákazke („49,45 € / bal“)
+    const hlavna = dl.mnozstvo.druh !== 'kusyVMiestnostiach' ? dl.sucasti.find((x) => x.hlavna === true) : undefined
+    if (hlavna) {
+      const katalog = hlavna.cena.druh === 'katalog' ? hlavna.cena.katalog : null
+      const predaj = predajKatalogu(katalog, k.ceny, k.prirazka, k.predajZCennika === true)
+      if (predaj === null) return { text: 'bez ceny', priklad: false, bezCeny: true }
+      return { text: `${eur(predaj)} / ${mjL(hlavna.mj ?? dl.mj)}`, priklad: katalog !== null && k.ceny[katalog]?.priklad === true, bezCeny: false }
+    }
     if (dl.mnozstvo.druh !== 'kusyVMiestnostiach') return { text: `${nazovZdroja(dl.mnozstvo.druh)} · ${riadky}`, priklad, bezCeny: false }
     const z = { definicia: def, konfig: prazdnyKonfig(k.ceny), miestnosti: [], vypocet: VYCHODZI_VYPOCET_MIESTNOSTI, prirazka: k.prirazka, cenyDefinicie: k.ceny }
     const kus = cenaZaKus(z, dl)
@@ -140,14 +153,17 @@ export function miestnostiNahladu(sablona: readonly SablonaMiestnosti[], def?: D
 
 export type NahladStartu = { pocetRiadkov: number; bezCeny: number; predaj: Suma }
 
-/** Počet riadkov a suma bez DPH rýchleho štartu na miestnostiach náhľadu (engine). */
+/**
+ * Počet riadkov a suma bez DPH rýchleho štartu na miestnostiach náhľadu (engine); `ine` = stav iných konfigurátorov
+ * pre výskyt „ako v prepojení“ (`ineNahladu` – 05 „Podlaha ako pokládka v Stavbe – práca“).
+ */
 export function nahladStartu(
   def: DefiniciaKonfiguratora,
   start: RychlyStart,
-  k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti },
+  k: { ceny: Record<string, SnimkaCeny>; prirazka: Cislo; miestnosti: readonly Miestnost[]; vypocet: VypocetMiestnosti; ine?: Readonly<Record<string, ZdrojPrac>> },
 ): NahladStartu {
   let i = 0
-  const konfig = konfigZRychlehoStartu(def, start, prazdnyKonfig(k.ceny), k.miestnosti, k.vypocet, () => `n${++i}`)
+  const konfig = konfigZRychlehoStartu(def, start, prazdnyKonfig(k.ceny), k.miestnosti, k.vypocet, () => `n${++i}`, undefined, k.ine)
   const o = odhadVolieb({ definicia: def, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: {}, prirazka: k.prirazka })
   return { pocetRiadkov: o.pocetRiadkov, bezCeny: o.bezCeny, predaj: o.predaj }
 }
@@ -307,4 +323,139 @@ export function nahladSpotreby(dl: Dlazdica, s: Sucast, praca: Dlazdica | null, 
     const uvod = prvy ? `Pri ${c2(prvy.zaklad)} ${mjL(prvy.jednotkaZakladu)}: ` : ''
     return { variant: volba?.nazov ?? null, casti: [{ text: uvod, tucne: false }, ...textVypoctu(v, { bezRezervy: false, praca: praca?.nazov ?? 'Práca', zaklad: p.zaklad })] }
   })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Podlaha (docs/KONFIGURATOR-PODLAHA.md §6.2, §6.3): karty výrobkov, návrhy „Naraz:“ a prepojenie nad šablónou
+// ---------------------------------------------------------------------------------------------------------------
+
+/** „1292x193x10“ → „1292 × 193 × 10 mm“ (rozmer položky cenníka je v mm); iný text ostáva. */
+export function textRozmeruPolozky(rozmer: string): string {
+  const casti = rozmer.split(/\s*[x×]\s*/i).map((x) => x.trim())
+  return casti.length >= 2 && casti.every((x) => /^\d+(?:[.,]\d+)?$/.test(x)) ? `${casti.join(' × ')} mm` : rozmer.trim()
+}
+
+/** Druhý riadok karty: výrobca · dekor · rozmer (iba vyplnené; nič = prázdne). */
+export function textUdajovKarty(udaje: Readonly<Record<string, string>> | undefined): string {
+  if (!udaje) return ''
+  return [udaje.vyrobca, udaje.popis, udaje.rozmer ? textRozmeruPolozky(udaje.rozmer) : undefined]
+    .map((x) => x?.trim())
+    .filter((x): x is string => !!x)
+    .join(' · ')
+}
+
+/** Karta výrobku v Správe (ako ju uvidí rozpočtár): voľba, názov, položka, druhý riadok, cena a štítok. */
+export type KartaNahladu = {
+  volba: Id
+  nazov: string
+  /** položka cenníka voľby (null = bez položky – cena sa doplní v zákazke) */
+  katalog: string | null
+  /** „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“ */
+  udaje: string
+  /** „21,71 € / m²“ | „bez ceny“ */
+  cena: string
+  priklad: boolean
+  bezCeny: boolean
+  /** značky, na ktoré sa pýtajú pravidlá, ktoré voľba má („Podložka pod podlahu“ – ráta sa do nej) */
+  ratasaDo: string[]
+  obrazok: string | null
+}
+
+/**
+ * Karty výrobkov dlaždice (`kartyVolieb`) nad položkami a snímkou cien editora – cena ako v zákazke (predaj pri
+ * prirážke konfigurátora, pri `predajZCennika` položky s vlastnou prirážkou), údaje a obrázok položky. `polozky` =
+ * položky cenníka editora (údaje, obrázok), `pravidla` = značky, na ktoré sa pýtajú pravidlá (`znackyPravidiel`).
+ */
+export function kartyNahladu(
+  dl: Dlazdica,
+  k: {
+    ceny: Readonly<Record<string, SnimkaCeny>>
+    prirazka: Cislo
+    predajZCennika: boolean
+    polozky: Readonly<Record<string, { udaje?: Record<string, string>; obrazok?: string | null }>>
+    pravidla: readonly { znacka: string; dlazdica: string }[]
+  },
+): KartaNahladu[] {
+  const p = dl.kartyVolieb ? dl.parametre.find((x): x is ParameterCeny => x.id === dl.kartyVolieb?.parameter && x.typ === 'cena') : undefined
+  if (!p) return []
+  return p.volby.map((v) => {
+    const predaj = predajKatalogu(v.katalog, k.ceny, k.prirazka, k.predajZCennika)
+    const polozka = v.katalog ? k.polozky[v.katalog] : undefined
+    return {
+      volba: v.id,
+      nazov: v.nazov,
+      katalog: v.katalog,
+      udaje: textUdajovKarty(polozka?.udaje),
+      cena: predaj === null ? 'bez ceny' : `${eur(predaj)} / ${mjL(dl.mj)}`,
+      priklad: v.katalog !== null && k.ceny[v.katalog]?.priklad === true,
+      bezCeny: predaj === null,
+      ratasaDo: k.pravidla.filter((x) => v.znacky.includes(x.znacka)).map((x) => x.dlazdica),
+      obrazok: polozka?.obrazok ?? null,
+    }
+  })
+}
+
+/** Predpoklad náhľadu prepojenia: čo by bolo v inom konfigurátore („plávajúca podlaha Laminát v Obývačke, …“). */
+export type PredpokladPrepojenia = { modul: string; nazovModulu: string; dlazdica: string; volba: string | null; miestnosti: string[] }
+
+/**
+ * Stav iných konfigurátorov pre náhľady (`ine` jadra – §6.3): pri každom prepojení dlaždice výskyt dlaždice tam
+ * v jej predvolených miestnostiach s predvolenými voľbami nad miestnosťami náhľadu – tým istým jadrom ako rýchly štart
+ * v zákazke (`konfigZRychlehoStartu`). Vráti stav a predpoklady (veta „predpokladá pokládku v …“). Konfigurátor, ktorý
+ * v Správe nie je, sa vynechá.
+ */
+export function ineNahladu(
+  def: DefiniciaKonfiguratora,
+  ine: readonly ZdrojDefinicieSpravy[],
+  miestnosti: readonly Miestnost[],
+  vypocet: VypocetMiestnosti,
+): { ine: Record<string, ZdrojPrac>; predpoklady: PredpokladPrepojenia[] } {
+  const out: Record<string, ZdrojPrac> = {}
+  const predpoklady: PredpokladPrepojenia[] = []
+  let i = 0
+  for (const { dlazdica: dl } of vsetkyDlazdice(def)) {
+    const pr = dl.prepojenie
+    const ina = pr ? ine.find((x) => x.kod === pr.modul) : undefined
+    const tam = pr && ina ? najdiDlazdicu(ina.definicia, pr.dlazdica) : null
+    if (!pr || !ina || !tam || predpoklady.some((x) => x.modul === pr.modul && x.dlazdica === tam.nazov)) continue
+    const start: RychlyStart = { id: 'nahlad', nazov: 'Náhľad', ikona: 'domov', vyskyty: [{ dlazdica: tam.id, miestnosti: null, parametre: {}, mnozstvo: null }] }
+    const konfig = konfigZRychlehoStartu(ina.definicia, start, prazdnyKonfig({}), miestnosti, vypocet, () => `p${++i}`)
+    const predosly = out[pr.modul]?.konfig
+    out[pr.modul] = { zapnuty: true, definicia: ina.definicia, konfig: predosly ? { ...predosly, dlazdice: { ...predosly.dlazdice, ...konfig.dlazdice } } : konfig }
+    const v = konfig.dlazdice[tam.id]?.vyskyty[0]
+    const nazvy = new Map(miestnosti.map((m) => [m.kod, m.nazov || m.kod]))
+    const volba = v ? zvolenaVolba(hodnotyVyskytu(konfig, tam, v), pr.podla) : null
+    predpoklady.push({ modul: pr.modul, nazovModulu: ina.nazov, dlazdica: tam.nazov, volba: volba?.nazov ?? null, miestnosti: (v?.miestnosti ?? []).map((kod) => nazvy.get(kod) ?? kod) })
+  }
+  return { ine: out, predpoklady }
+}
+
+/** „predpokladá Plávajúca podlaha (Laminát) v Stavbe – práca v miestnostiach Obývačka, Spálňa …“ – z čoho náhľad vychádza. */
+export function textPredpokladu(p: PredpokladPrepojenia): string {
+  const co = `${p.dlazdica}${p.volba ? ` (${p.volba})` : ''}`
+  return p.miestnosti.length > 0
+    ? `Predpokladá, že v ${p.nazovModulu} je ${co} v jej predvolených miestnostiach: ${p.miestnosti.join(', ')}.`
+    : `Predpokladá ${co} v ${p.nazovModulu}, na miestnostiach zo šablóny by však nemala žiadnu miestnosť.`
+}
+
+/** Náhľad návrhu „Naraz:“ nad miestnosťami náhľadu: kódy, mená a veta („Izby · 3: Obývačka, Spálňa, Detská izba“). */
+export type NahladNavrhu = { kody: string[]; nazvy: string[]; text: string }
+
+export function nahladNavrhu(dl: Dlazdica, n: NavrhMiestnosti, k: { miestnosti: readonly Miestnost[]; ine: Readonly<Record<string, ZdrojPrac>> }): NahladNavrhu {
+  const kody =
+    n.vyber.druh === 'podlaPrepojenia'
+      ? (() => {
+          const v = new Set(vyskytySPrepojenia(dl, k.ine, k.miestnosti).flatMap((g) => g.kody))
+          return [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => v.has(m.kod)).map((m) => m.kod)
+        })()
+      : vyberMiestnosti(n.vyber, k.miestnosti)
+  const nazvy = new Map(k.miestnosti.map((m) => [m.kod, m.nazov || m.kod]))
+  const mena = kody.map((kod) => nazvy.get(kod) ?? kod)
+  const text = mena.length > 0 ? `${n.text} · ${mena.length}: ${mena.join(', ')}` : `${n.text} · 0 – na miestnostiach zo šablóny nič nevyberie (v zákazke bez takých miestností sa čip neukáže).`
+  return { kody, nazvy: mena, text }
+}
+
+/** Úvod vety náhľadov: „V novej zákazke so 7 miestnosťami“ / „Na 9 miestnostiach zo šablóny“ (žiadna nie je „v novej“). */
+export function uvodNahladu(sablona: readonly SablonaMiestnosti[], pocet: number): string {
+  return sablona.some((s) => s.vNovejZakazke) ? `V novej zákazke ${sSo(pocet)} ${plural(pocet, 'miestnosťou', 'miestnosťami', 'miestnosťami')}` : `Na ${plural(pocet, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny`
 }

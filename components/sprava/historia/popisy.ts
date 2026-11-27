@@ -324,6 +324,9 @@ const VOLBY_DEFINICIE: Record<string, string> = {
   prepisPodlaPolozky: 'prepísaná cena pre položku v celom konfigurátore',
   zlucitRiadky: 'rovnaké položky v jednom riadku',
   predajZCennika: 'predaj podľa cenníka',
+  // 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 11)
+  rozpocetPoSekciach: 'rozpočet naživo po sekciách cenníka',
+  udajeDoRiadku: 'údaje výrobku do ponuky',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
@@ -509,6 +512,19 @@ const POLIA_DEFINICIE: Record<string, string> = {
   vsetkyMiestnosti: 'všetky miestnosti',
   vlastneMnozstvo: 'vlastné množstvo',
   bezMiestnosti: 'bez miestnosti',
+  // veci a mriežka (03, 04) – aby neboli „iné“
+  skryta: 'skrytie v nových zákazkách',
+  bezHlavnehoRiadku: 'bez hlavného riadku',
+  znacky: 'značky dlaždice',
+  zvycajne: 'zvyčajné počty',
+  tvary: 'ako sa to volá',
+  zobrazenie: 'ako sa ukážu veci',
+  suhrnRiadkov: 'súhrn riadkov pod krokom',
+  // 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §6.2)
+  kartyVolieb: 'karty výrobkov',
+  navrhyMiestnosti: 'návrhy „Naraz:“',
+  prepojenie: 'návrh z iného konfigurátora',
+  poznamky: 'vety v bloku',
   ...VOLBY_DEFINICIE,
 }
 

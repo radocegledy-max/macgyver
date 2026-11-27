@@ -12,20 +12,26 @@ import type {
   Krok,
   MiestoKusu,
   NasobokSpotreby,
+  NavrhMiestnosti,
   Odporucanie,
   ParameterCeny,
   ParameterSVolbami,
   PodmienkaStavu,
+  PodmienkaVyskytu,
+  PoznamkaVyskytu,
   PravidloSpotreby,
   PravidloSucasti,
+  Prepojenie,
   RychlyStart,
   Sucast,
   VyberMiestnosti,
   VyskytStartu,
   ZakladSpotreby,
+  ZdrojMnozstva,
 } from '@/lib/kalkulacia/konfigurator/typy'
+import { norm } from '@/lib/kalkulacia/format'
 import { ZAKLADY_SPOTREBY } from './texty'
-import { bezPoli, posunVZozname } from './upravy'
+import { bezPoli, idZNazvu, posunVZozname } from './upravy'
 
 /** Riadok so spotrebou z práce (pravidlo `spotreba`). */
 export type RiadokSpotreby = Sucast & { mnozstvo: PravidloSpotreby }
@@ -230,7 +236,9 @@ export function duplicitneMiesta(predvolene: readonly MiestoKusu[]): Set<number>
 
 /** Počet na kus pravidla „Rovnaké ako množstvo“ (1 = pole sa nezapíše – výstup ostáva bez `krat`). */
 export function nastavKrat(p: Extract<PravidloSucasti, { druh: 'hlavne' }>, krat: Cislo): Extract<PravidloSucasti, { druh: 'hlavne' }> {
-  return krat === '1' ? { druh: 'hlavne' } : { druh: 'hlavne', krat }
+  // rezerva a dĺžka kusu (05) ostávajú; 03 / 04 ich nemajú – výstup ako doteraz
+  const zvysok = bezPoli(p, 'krat')
+  return krat === '1' ? zvysok : { ...zvysok, krat }
 }
 
 /** Nové pravidlo „Počet kusov dlaždíc so značkou“: značka inej dlaždice (prvá známa), tvary „kus / kusy / kusov“. */
@@ -489,4 +497,198 @@ export function nastavAkVyskytu(vs: VyskytStartu, ak: PodmienkaStavu | null): Vy
 /** „Veta, keď štart nemá kam“ (prázdne = pole preč – „Najprv pridajte …“). */
 export function nastavBezMiesta(r: RychlyStart, veta: string): RychlyStart {
   return veta.trim() === '' ? bezPoli(r, 'bezMiesta') : { ...r, bezMiesta: veta.slice(0, 120) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Podlaha (docs/KONFIGURATOR-PODLAHA.md §6.2): pravidlo „Počet z množstva“ s rezervou a dĺžkou kusu, plocha dlaždíc so
+// značkou (m² v balení), odvodené množstvo, návrhy „Naraz:“, prepojenie na iný konfigurátor, vety v bloku, „Kde“
+// výskytu štartu „ako v prepojení“
+// ---------------------------------------------------------------------------------------------------------------
+
+type PravidloHlavne = Extract<PravidloSucasti, { druh: 'hlavne' }>
+
+/**
+ * „Počet z množstva“: rezerva v % (null = pole preč), dĺžka kusu („jeden kus na [2,4] m“, null = preč) a text pred
+ * dĺžkou („lišta má“; prázdne = preč). Bez dĺžky text nemá zmysel – zmizne s ňou.
+ */
+export function nastavHlavne(p: PravidloHlavne, x: { rezerva?: Cislo | null; delitel?: Cislo | null; textDelitela?: string | null }): PravidloHlavne {
+  let out: PravidloHlavne = { ...p }
+  if (x.rezerva !== undefined) out = x.rezerva === null ? bezPoli(out, 'rezerva') : { ...out, rezerva: x.rezerva }
+  if (x.delitel !== undefined) out = x.delitel === null ? bezPoli(out, 'delitel', 'textDelitela') : { ...out, delitel: x.delitel }
+  if (x.textDelitela !== undefined) {
+    const t = x.textDelitela?.trim() ?? ''
+    out = t === '' || out.delitel === undefined ? bezPoli(out, 'textDelitela') : { ...out, textDelitela: t.slice(0, 60) }
+  }
+  return out
+}
+
+/**
+ * Pravidlo „Počet dlaždíc so značkou“ nad plochou (podložka): text pred číslom („jedno vystačí na“), „Iba pri voľbe …“
+ * (`ak`, null = všetky) a text pri ostatných („má podložku v sebe“). Prázdny text = pole preč.
+ */
+export function nastavPlochuDlazdic(p: PravidloKusov, x: { textDelitela?: string | null; ak?: PodmienkaVyskytu | null; textMimo?: string | null }): PravidloKusov {
+  let out: PravidloKusov = { ...p }
+  const text = (t: string | null | undefined, max: number) => (t?.trim() ? t.trim().slice(0, max) : null)
+  if (x.textDelitela !== undefined) {
+    const t = text(x.textDelitela, 60)
+    out = t === null ? bezPoli(out, 'textDelitela') : { ...out, textDelitela: t }
+  }
+  if (x.ak !== undefined) out = x.ak === null ? bezPoli(out, 'ak', 'textMimo') : { ...out, ak: x.ak }
+  if (x.textMimo !== undefined) {
+    const t = text(x.textMimo, 80)
+    out = t === null || out.ak === undefined ? bezPoli(out, 'textMimo') : { ...out, textMimo: t }
+  }
+  return out
+}
+
+type ZdrojOdvodeny = Extract<ZdrojMnozstva, { druh: 'odvodene' }>
+
+/**
+ * Odvodené množstvo: veličina (obvod / obvod bez dverí / počet miestností); „o koľko menej“ a vety návrhu patria iba
+ * k počtu miestností – pri inej veličine zmiznú.
+ */
+export function nastavOdvodene(m: ZdrojOdvodeny, x: { velicina?: ZdrojOdvodeny['velicina']; menej?: Cislo | null; popis?: string | null; popisJedna?: string | null }): ZdrojOdvodeny {
+  let out: ZdrojOdvodeny = { ...m, ...(x.velicina ? { velicina: x.velicina } : {}) }
+  if (out.velicina !== 'pocetMiestnosti') return bezPoli(out, 'menej', 'popis', 'popisJedna')
+  if (x.menej !== undefined) out = x.menej === null || x.menej === '0' ? bezPoli(out, 'menej') : { ...out, menej: x.menej }
+  for (const k of ['popis', 'popisJedna'] as const) {
+    const t = x[k]
+    if (t === undefined) continue
+    out = t === null || t.trim() === '' ? bezPoli(out, k) : { ...out, [k]: t.slice(0, 160) }
+  }
+  return out
+}
+
+/** Nový návrh „Naraz:“: izby (so značkou izba okrem mokrých a kuchyne), ak také značky šablóna pozná, inak všetky. */
+export function novyNavrhMiestnosti(dl: Pick<Dlazdica, 'navrhyMiestnosti'>, znacky: readonly string[]): NavrhMiestnosti {
+  const ids = (dl.navrhyMiestnosti ?? []).map((n) => n.id)
+  const vyber: VyberMiestnosti = znacky.includes('izba')
+    ? { druh: 'soZnackou', znacky: ['izba'], ...(znacky.includes('mokra') ? { okrem: ['mokra', ...(znacky.includes('kuchyna') ? ['kuchyna'] : [])] } : {}) }
+    : { druh: 'vsetky' }
+  const text = vyber.druh === 'soZnackou' ? 'Izby' : 'Všetky miestnosti'
+  return { id: idZNazvu(text, ids, 'n'), text, vyber }
+}
+
+/** Návrhy „Naraz:“ dlaždice (prázdny zoznam = pole preč). */
+export function nastavNavrhy(dl: Dlazdica, navrhy: readonly NavrhMiestnosti[]): Dlazdica {
+  return navrhy.length > 0 ? { ...dl, navrhyMiestnosti: [...navrhy] } : bezPoli(dl, 'navrhyMiestnosti')
+}
+
+/** Výber miestností so „okrem“ (prázdne = pole preč); iné druhy výberu ho nemajú. */
+export function nastavOkrem(v: VyberMiestnosti, okrem: readonly string[]): VyberMiestnosti {
+  if (v.druh !== 'soZnackou') return v
+  return okrem.length > 0 ? { ...v, okrem: [...okrem] } : bezPoli(v, 'okrem')
+}
+
+/** Dlaždica iného konfigurátora, z ktorej sa dá navrhovať (množstvo z miestností a parameter s voľbami). */
+export function dlazdicePrepojenia(ina: DefiniciaKonfiguratora): { dlazdica: Dlazdica; parametre: ParameterSVolbami[] }[] {
+  const out: { dlazdica: Dlazdica; parametre: ParameterSVolbami[] }[] = []
+  for (const k of ina.kroky) {
+    for (const dl of [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]) {
+      const parametre = dl.parametre.filter((p): p is ParameterSVolbami => 'volby' in p && p.volby.length > 0)
+      if (dl.mnozstvo.druh === 'miestnosti' && parametre.length > 0) out.push({ dlazdica: dl, parametre })
+    }
+  }
+  return out
+}
+
+/**
+ * Mapovanie volieb tam → voľby tu podľa názvu (krátky názov alebo prvé slovo – „Laminát“ → „Laminát HOME Classic“,
+ * „Vinyl“ → „Vinyl SPC, klik“); bez zhody voľba tam ostane nenavrhovaná (Admin ju vyberie v tabuľke).
+ */
+export function mapovaniePodlaNazvu(tam: readonly { id: Id; nazov: string; kratko: string | null }[], tu: readonly { id: Id; nazov: string; kratko: string | null }[]): Record<Id, Id> {
+  const slovo = (x: { nazov: string; kratko: string | null }) => norm((x.kratko ?? x.nazov).split(/[\s,]+/)[0] ?? '')
+  const out: Record<Id, Id> = {}
+  for (const a of tam) {
+    const s = slovo(a)
+    const b = s.length >= 3 ? tu.find((x) => slovo(x).startsWith(s.slice(0, 4)) || norm(x.nazov).startsWith(s)) : undefined
+    if (b) out[a.id] = b.id
+  }
+  return out
+}
+
+/**
+ * Nové prepojenie dlaždice na iný konfigurátor: prvá dlaždica tam s množstvom z miestností a parametrom s voľbami
+ * (najprv plávajúca podlaha – názov s „podlah“), parameter tu = parameter kariet alebo prvý cenový, mapovanie podľa
+ * názvov, „iné“ sa nenavrhujú; veta a tlačidlo ľudsky. Iný konfigurátor bez takej dlaždice = null.
+ */
+export function novePrepojenie(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>, ina: { kod: string; nazov: string; definicia: DefiniciaKonfiguratora }): Prepojenie | null {
+  const moznosti = dlazdicePrepojenia(ina.definicia)
+  const prva = moznosti.find((x) => norm(x.dlazdica.nazov).includes('podlah')) ?? moznosti[0]
+  const tu = dl.parametre.find((p) => p.id === dl.kartyVolieb?.parameter) ?? dl.parametre.find((p) => p.typ === 'cena')
+  if (!prva || !tu || !('volby' in tu)) return null
+  const podla = prva.parametre[0] as ParameterSVolbami
+  return {
+    modul: ina.kod,
+    dlazdica: prva.dlazdica.id,
+    podla: podla.id,
+    parameter: tu.id,
+    volby: mapovaniePodlaNazvu(podla.volby, tu.volby),
+    inak: null,
+    veta: `V ${ina.nazov} sa robí ${prva.dlazdica.nazov.toLowerCase()}`.slice(0, 200),
+    tlacidlo: '{volby} do tých istých miestností',
+  }
+}
+
+/** Mapovanie jednej voľby tam: voľba tu alebo null (nenavrhovať). */
+export function nastavMapovanie(pr: Prepojenie, tam: Id, tu: Id | null): Prepojenie {
+  const volby = { ...pr.volby }
+  if (tu === null) delete volby[tam]
+  else volby[tam] = tu
+  return { ...pr, volby }
+}
+
+/**
+ * Iná dlaždica alebo parameter tam: mapovanie sa prepočíta podľa názvov nových volieb (staré id tam by už nesedeli).
+ */
+export function zmenZdrojPrepojenia(pr: Prepojenie, dl: Pick<Dlazdica, 'parametre'>, ina: DefiniciaKonfiguratora, dlazdica: Id, podla?: Id): Prepojenie {
+  const m = dlazdicePrepojenia(ina).find((x) => x.dlazdica.id === dlazdica)
+  const p = m ? (m.parametre.find((x) => x.id === podla) ?? m.parametre[0]) : undefined
+  const tu = dl.parametre.find((x) => x.id === pr.parameter)
+  return { ...pr, dlazdica, podla: p?.id ?? pr.podla, volby: p && tu && 'volby' in tu ? mapovaniePodlaNazvu(p.volby, tu.volby) : {} }
+}
+
+/** Vety v bloku výskytu (prázdny zoznam = pole preč). */
+export function nastavPoznamky(dl: Dlazdica, poznamky: readonly PoznamkaVyskytu[]): Dlazdica {
+  return poznamky.length > 0 ? { ...dl, poznamky: [...poznamky] } : bezPoli(dl, 'poznamky')
+}
+
+/** Nová veta v bloku: pri prvej voľbe parametra kariet (inak prvého parametra s voľbami), vždy. */
+export function novaPoznamka(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>): PoznamkaVyskytu | null {
+  const p = dl.parametre.find((x) => x.id === dl.kartyVolieb?.parameter) ?? dl.parametre.find((x): x is ParameterSVolbami => 'volby' in x)
+  if (!p || !('volby' in p) || !p.volby[0]) return null
+  return { ak: { parameter: p.id, je: [p.volby[0].id] }, text: 'Napíšte vetu, ktorú rozpočtár uvidí v bloku.' }
+}
+
+/** „Ukázať, kým nie je pridaná …“ (`kym: { nie: { dlazdica } }`); null = vždy. */
+export function nastavKym(p: PoznamkaVyskytu, dlazdica: Id | null): PoznamkaVyskytu {
+  return dlazdica === null ? bezPoli(p, 'kym') : { ...p, kym: { nie: { dlazdica } } }
+}
+
+/** Jednoduchá podmienka „kým nie je pridaná dlaždica X“ – id dlaždice; iný tvar (null) editor ukáže vetou. */
+export function kymNiePridana(p: Pick<PoznamkaVyskytu, 'kym'>): Id | null | undefined {
+  if (p.kym === undefined) return undefined
+  const k = p.kym
+  return 'nie' in k && 'dlazdica' in k.nie && k.nie.ak === undefined && k.nie.sMiestnostou === undefined ? k.nie.dlazdica : null
+}
+
+/**
+ * „Kde“ výskytu štartu pri dlaždici z miestností (05): ako pri dlaždici (predvolené miestnosti), vybrané miestnosti,
+ * alebo ako v prepojení (miestnosti a voľba z iného konfigurátora – `podlaPrepojenia`).
+ */
+export type KdeMiestnosti = 'predvolene' | 'vybrane' | 'prepojenie'
+
+export function kdeMiestnostiStartu(vs: Pick<VyskytStartu, 'miestnosti' | 'podlaPrepojenia'>): KdeMiestnosti {
+  if (vs.podlaPrepojenia === true) return 'prepojenie'
+  return vs.miestnosti === null ? 'predvolene' : 'vybrane'
+}
+
+/** Zmena „Kde“ výskytu z miestností; „ako v prepojení“ berie voľbu z prepojenia – voľba parametra prepojenia zmizne. */
+export function zmenKdeMiestnosti(vs: VyskytStartu, kde: KdeMiestnosti, dl: Pick<Dlazdica, 'prepojenie'>, navrhy: readonly string[]): VyskytStartu {
+  const bez = bezPoli(vs, 'podlaPrepojenia')
+  if (kde === 'predvolene') return { ...bez, miestnosti: null }
+  if (kde === 'vybrane') return { ...bez, miestnosti: vs.miestnosti ?? (navrhy.includes('izba') ? { druh: 'soZnackou', znacky: ['izba'] } : { druh: 'vsetky' }) }
+  const parametre = { ...vs.parametre }
+  if (dl.prepojenie) delete parametre[dl.prepojenie.parameter]
+  return { ...bez, miestnosti: null, parametre, podlaPrepojenia: true }
 }

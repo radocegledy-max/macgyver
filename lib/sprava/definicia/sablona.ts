@@ -132,8 +132,10 @@ export function nazovPolozkySucasti(dl: Dlazdica, s: Pick<Sucast, 'nazov' | 'naz
  */
 export function nazovPolozkyVolby(dl: Dlazdica, texty: TextyDefinicie, parameter: Id, volba: Id): string {
   const bezMiestnosti: Dlazdica = { ...dl, mnozstvo: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' || dl.mnozstvo.druh === 'kusyVMiestnostiach' ? { druh: 'kusy', predvolene: '1' } : dl.mnozstvo }
-  const nazov = nahladNazvu(dl.nazovRiadku, bezMiestnosti, texty, { [parameter]: volba })
   const p = dl.parametre.find((x) => x.id === parameter)
   const v = p && 'volby' in p ? (p.volby as { id: string; nazov: string }[]).find((x) => x.id === volba) : undefined
+  // názov riadku z položky cenníka (`{ material: true }` – 05 Podlaha): položka voľby sa volá ako voľba („Korok“)
+  const material = dl.nazovRiadku.some((c) => typeof c === 'object' && 'material' in c) ? v?.nazov : undefined
+  const nazov = nahladNazvu(dl.nazovRiadku, bezMiestnosti, texty, { [parameter]: volba }, material)
   return nazov || `${dl.nazov} ${v?.nazov ?? ''}`.trim()
 }

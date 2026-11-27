@@ -326,6 +326,32 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
     expect(zmeneneVCasti({ predajZCennika: false }, { predajZCennika: true })).toEqual(['predaj podľa cenníka'])
   })
 
+  it('05 Podlaha (k16): údaje výrobku do ponuky a rozpočet po sekciách v časti `volby`, nové časti dlaždice ľudsky (nie „iné“)', () => {
+    const r = riadokHistorie(
+      zaznam({
+        entita: 'konfigurator_definicia',
+        entitaId: 'd5',
+        nazovEntity: 'Podlaha · revízia 2',
+        operacia: 'definicia.uloz',
+        pole: 'volby',
+        stara: { prepisPodlaPolozky: true, zlucitRiadky: false, predajZCennika: true, rozpocetPoSekciach: true, udajeDoRiadku: true },
+        nova: { prepisPodlaPolozky: true, zlucitRiadky: false, predajZCennika: true, rozpocetPoSekciach: true },
+      }),
+    )
+    expect(r).toMatchObject({
+      pole: 'Ceny a riadky v zákazke – údaje výrobku do ponuky',
+      stara: 'prepísaná cena pre položku v celom konfigurátore · predaj podľa cenníka · rozpočet naživo po sekciách cenníka · údaje výrobku do ponuky',
+      nova: 'prepísaná cena pre položku v celom konfigurátore · predaj podľa cenníka · rozpočet naživo po sekciách cenníka',
+    })
+    const pred = { id: 'podlaha', nazov: 'Podlaha', kartyVolieb: { parameter: 'vyrobok', nadpis: 'Pridané podlahy' }, navrhyMiestnosti: [], prepojenie: { modul: 'stavba-praca' }, poznamky: [] }
+    const po = { ...pred, kartyVolieb: { parameter: 'vyrobok', nadpis: 'Podlahy' }, navrhyMiestnosti: [{ id: 'izby' }], prepojenie: { modul: 'x' }, poznamky: [{ text: 'a' }] }
+    expect(zmeneneVCasti(pred, po)).toEqual(['karty výrobkov', 'návrhy „Naraz:“', 'návrh z iného konfigurátora', 'vety v bloku'])
+    expect(zmeneneVCasti({ skryta: true, bezHlavnehoRiadku: true, tvary: [] }, { tvary: ['a'] })).toEqual(['skrytie v nových zákazkách', 'bez hlavného riadku', 'ako sa to volá'])
+    expect(riadokHistorie(zaznam({ entita: 'konfigurator_definicia', entitaId: 'd5', operacia: 'definicia.uloz', pole: 'dlazdica:podlaha', stara: pred, nova: po })).pole).toBe(
+      'Dlaždica – karty výrobkov, návrhy „Naraz:“, návrh z iného konfigurátora, vety v bloku',
+    )
+  })
+
   it('voľby v zákazke: iba konfigurátor (bez interných kľúčov), stav dlaždice, prepis a snímka ceny', () => {
     const r = riadokHistorie(
       zaznam({ entita: 'konfig', entitaId: 'stavba-praca/dlazba', operacia: 'konfig.nastav', pole: 'dlazdica', stara: null, nova: { zapnuta: true, vyskyty: [{}, {}] }, zakazka: { id: 'z', nazov: 'Byt', cislo: '2026-001' } }),
