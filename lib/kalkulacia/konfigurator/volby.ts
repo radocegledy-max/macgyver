@@ -11,13 +11,18 @@
  * (`mnozstvo: zvycajne`), podmienený výskyt štartu (`VyskytStartu.ak` – vyhodnotí sa po ostatných výskytoch štartu),
  * odporúčanie s viacerými dlaždicami (`startZOdporucania` – `Odporucanie.aj`) a vec v mriežke bez kusu, ktorá sa
  * neráta ako pridaná (štart ju nahradí).
+ *
+ * Konfigurátor 05 (docs/KONFIGURATOR-PODLAHA.md §3.1, §4.2): výber izieb `soZnackou.okrem`, výskyty podľa prepojenia
+ * na iný konfigurátor (`vyskytySPrepojenia`, `VyskytStartu.podlaPrepojenia` so stavom iného konfigurátora `ine`), karty
+ * volieb (jedna voľba = najviac jeden výskyt – výskyt štartu s voľbou, ktorú dlaždica má, sa zlúči do jej výskytu) a štart
+ * s vetou `bezMiesta`, ktorý výskyt z miestností bez miestnosti nevloží.
  */
 import { cislo, d, D } from '../desatinne'
 import type { Miestnost, VypocetMiestnosti } from '../typy'
-import { jePridana, platiStav } from './generuj'
+import { aktivneDlazdice, jePridana, platiStav } from './generuj'
 import { miestoKusu, obsadeneKusmi, rozdelenieNavrhu, rozdelenieZvycajne } from './kusy'
 import { najcastejsiaVyska } from './miestnosti'
-import { predvolenaHodnota } from './podmienky'
+import { hodnotaParametra, hodnotyVyskytu, predvolenaHodnota, zvolenaVolba } from './podmienky'
 import type { PraceZdrojov } from './praca'
 import { odporucanyVariant, pracaExistuje, praceZdrojov, praceZPrace, vyhovujucePrace } from './praca'
 import type {
@@ -28,6 +33,7 @@ import type {
   KonfigModulu,
   NavrhMnozstva,
   Odporucanie,
+  ParameterSVolbami,
   Rozmiestnenie,
   RychlyStart,
   StavDlazdice,
@@ -47,7 +53,8 @@ export function vyberMiestnosti(vyber: VyberMiestnosti, miestnosti: readonly Mie
     case 'ziadne':
       return []
     case 'soZnackou':
-      return zoradene.filter((m) => m.znacky.some((z) => vyber.znacky.includes(z))).map((m) => m.kod)
+      // `okrem` (05): izby = `izba`, ale nie `mokra` ani `kuchyna`
+      return zoradene.filter((m) => m.znacky.some((z) => vyber.znacky.includes(z)) && !m.znacky.some((z) => vyber.okrem?.includes(z))).map((m) => m.kod)
     case 'bezZnaciek':
       return zoradene.filter((m) => !m.znacky.some((z) => vyber.znacky.includes(z))).map((m) => m.kod)
     case 'prvaSoZnackou':
@@ -160,6 +167,86 @@ export function rozmiestnenieStartu(
   return kod === undefined ? { miestnosti: {}, inde: n } : { miestnosti: { [kod]: n }, inde: '0' }
 }
 
+/** Skupina návrhu z prepojenia: voľba parametra kariet tu a kódy miestností (v poradí miestností). */
+export type SkupinaPrepojenia = { volba: Id; kody: string[] }
+
+/**
+ * Výskyty dlaždice prepojenia iného konfigurátora (`Dlazdica.prepojenie`, docs/KONFIGURATOR-PODLAHA.md §3.1): modul
+ * zapnutý s voľbami, dlaždica tam aktívna, výskyty bez vlastného množstva, existujúce miestnosti zákazky, zoskupené
+ * podľa mapovanej voľby (voľba tam bez mapovania → `inak`, null = nič) v poradí volieb parametra tu. Bez prepojenia,
+ * stavu iného modulu alebo miestností = prázdne. Iba na čítanie – riadky od toho nezávisia.
+ */
+export function vyskytySPrepojenia(
+  dl: Pick<Dlazdica, 'prepojenie' | 'parametre'>,
+  ine: Readonly<Record<string, ZdrojPrac>> | undefined,
+  miestnosti: readonly Pick<Miestnost, 'kod' | 'poradie'>[],
+): SkupinaPrepojenia[] {
+  const p = dl.prepojenie
+  const z = p ? ine?.[p.modul] : undefined
+  if (!p || !z?.zapnuty || z.definicia === null || z.konfig === null) return []
+  const zdroj = najdiDlazdicu(z.definicia, p.dlazdica)
+  if (!zdroj || !aktivneDlazdice(z.definicia, z.konfig).has(zdroj.id)) return []
+  const poradie = new Map([...miestnosti].sort((a, b) => a.poradie - b.poradie).map((m, i) => [m.kod, i]))
+  const skupiny = new Map<Id, Set<string>>()
+  for (const v of (z.konfig.dlazdice[zdroj.id] as StavDlazdice).vyskyty) {
+    if (v.vlastne !== null) continue
+    const tam = zvolenaVolba(hodnotyVyskytu(z.konfig, zdroj, v), p.podla)?.id
+    const ciel = tam !== undefined && Object.hasOwn(p.volby, tam) ? (p.volby[tam] as Id) : p.inak
+    const kody = v.miestnosti.filter((kod) => poradie.has(kod))
+    if (ciel === null || kody.length === 0) continue
+    const sk = skupiny.get(ciel) ?? new Set<string>()
+    kody.forEach((kod) => sk.add(kod))
+    skupiny.set(ciel, sk)
+  }
+  const par = dl.parametre.find((x) => x.id === p.parameter)
+  const volby = par && 'volby' in par ? par.volby.map((o) => o.id) : []
+  const index = (id: Id) => (volby.includes(id) ? volby.indexOf(id) : volby.length)
+  return [...skupiny]
+    .sort(([a], [b]) => index(a) - index(b))
+    .map(([volba, kody]) => ({ volba, kody: [...kody].sort((a, b) => (poradie.get(a) as number) - (poradie.get(b) as number)) }))
+}
+
+/**
+ * Návrh z prepojenia, ktorý zákazka ešte nemá (pás návrhu, „Ako pokládka …“ – docs/KONFIGURATOR-PODLAHA.md §4.2):
+ * skupiny `vyskytySPrepojenia` bez miestností, ktoré už majú výskyt zapnutej dlaždice tej istej skupiny miestností
+ * (bez skupiny: výskyt tejto dlaždice); skupina bez voľnej miestnosti vypadne. Prázdne = pás sa neukáže.
+ */
+export function navrhPrepojenia(
+  definicia: DefiniciaKonfiguratora,
+  konfig: Pick<KonfigModulu, 'dlazdice'>,
+  dl: Pick<Dlazdica, 'id' | 'prepojenie' | 'parametre' | 'skupinaMiestnosti'>,
+  ine: Readonly<Record<string, ZdrojPrac>> | undefined,
+  miestnosti: readonly Pick<Miestnost, 'kod' | 'poradie'>[],
+): SkupinaPrepojenia[] {
+  const stav = konfig.dlazdice[dl.id]
+  const obsadene =
+    dl.skupinaMiestnosti !== null
+      ? obsadeneMiestnosti(definicia, konfig, dl.skupinaMiestnosti)
+      : new Set(stav?.zapnuta ? stav.vyskyty.filter((v) => v.vlastne === null).flatMap((v) => v.miestnosti) : [])
+  return vyskytySPrepojenia(dl, ine, miestnosti)
+    .map((g) => ({ volba: g.volba, kody: g.kody.filter((kod) => !obsadene.has(kod)) }))
+    .filter((g) => g.kody.length > 0)
+}
+
+/**
+ * Voľba karty výskytu (`Dlazdica.kartyVolieb`, docs/KONFIGURATOR-PODLAHA.md §2.3): id zvolenej voľby parametra kariet
+ * (aj vlastnej voľby zákazky; chýbajúca hodnota = predvolená), neznáma hodnota = tá hodnota; dlaždica bez kariet = null.
+ */
+export function volbaKarty(konfig: Pick<KonfigModulu, 'vlastneVolby'>, dl: Pick<Dlazdica, 'id' | 'parametre' | 'kartyVolieb'>, v: Pick<Vyskyt, 'parametre'>): Id | null {
+  const p = dl.kartyVolieb ? dl.parametre.find((x) => x.id === (dl.kartyVolieb as { parameter: Id }).parameter) : undefined
+  if (!p) return null
+  const h = hodnotaParametra(konfig, dl.id, p, v)
+  if (h.typ === 'volba' && h.volba !== null) return h.volba.id
+  const raw = v.parametre[p.id]
+  return typeof raw === 'string' ? raw : null
+}
+
+/** Parameter kariet dlaždice (cenový parameter z `kartyVolieb`), inak null. */
+export function parameterKariet(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>): ParameterSVolbami | null {
+  const p = dl.kartyVolieb ? dl.parametre.find((x) => x.id === (dl.kartyVolieb as { parameter: Id }).parameter) : undefined
+  return p && 'volby' in p ? p : null
+}
+
 /** Dlaždica definície podľa id (aj v detailoch). */
 export function najdiDlazdicu(definicia: DefiniciaKonfiguratora, id: Id): Dlazdica | null {
   for (const krok of definicia.kroky) {
@@ -199,12 +286,20 @@ export function konfigZRychlehoStartu(
   vypocet: VypocetMiestnosti,
   noveId: () => string,
   zdroje?: Readonly<Record<string, ZdrojPrac>>,
+  ine?: Readonly<Record<string, ZdrojPrac>>,
 ): KonfigModulu {
   const novy: KonfigModulu = { ...konfig, dlazdice: {} }
   const podlaKodu = new Map(miestnosti.map((m) => [m.kod, m]))
   const prace: PraceZdrojov | null = zdroje ? praceZdrojov(definicia, zdroje, miestnosti, vypocet).prace : null
-  // výskyty s podmienkou (`ak`) až po ostatných – podmienka sa vyhodnotí nad voľbami zákazky spolu s výskytmi štartu
-  const poradie = [...start.vyskyty.filter((vs) => vs.ak === undefined), ...start.vyskyty.filter((vs) => vs.ak !== undefined)]
+  // výskyty s podmienkou (`ak`) až po ostatných – podmienka sa vyhodnotí nad voľbami zákazky spolu s výskytmi štartu;
+  // výskyt podľa prepojenia (05) = jeden výskyt za každú mapovanú voľbu s miestnosťami iného konfigurátora
+  const poradie = [...start.vyskyty.filter((vs) => vs.ak === undefined), ...start.vyskyty.filter((vs) => vs.ak !== undefined)].flatMap((vs): VyskytStartuSKodmi[] => {
+    if (vs.podlaPrepojenia !== true) return [vs]
+    const dl = najdiDlazdicu(definicia, vs.dlazdica)
+    const p = dl?.prepojenie
+    if (!dl || !p) return []
+    return vyskytySPrepojenia(dl, ine, miestnosti).map((g) => ({ ...vs, parametre: { ...vs.parametre, [p.parameter]: g.volba }, kody: g.kody }))
+  })
   for (const vs of poradie) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica)
     // skrytá dlaždica sa v novej voľbe neponúka (Správa ju skryla) – ani rýchlym štartom
@@ -220,9 +315,13 @@ export function konfigZRychlehoStartu(
       const r = rozmiestnenieStartu(dl, vs, miestnosti, vyskyt.rozmiestnenie)
       if (r === null) continue
       vyskyt.rozmiestnenie = r
+    } else if (vs.kody) {
+      vyskyt.miestnosti = [...vs.kody]
     } else if (vs.miestnosti) {
       vyskyt.miestnosti = vyberMiestnosti(vs.miestnosti, miestnosti)
       if (vs.miestnosti.druh === 'prvaSoZnackou' && vyskyt.miestnosti.length === 0) continue
+      // štart s vetou „nemá kam“ (05): výskyt z miestností bez miestnosti výberu sa nevloží
+      if (start.bezMiesta !== undefined && dl.mnozstvo.druh === 'miestnosti' && vyskyt.miestnosti.length === 0) continue
     }
     for (const [id, h] of Object.entries(vs.parametre)) {
       if (typeof h !== 'object') {
@@ -235,6 +334,11 @@ export function konfigZRychlehoStartu(
     // množstvo veci je v rozmiestnení (kusy ostávajú null)
     if (!vyskyt.rozmiestnenie && vs.mnozstvo?.druh === 'pevne') vyskyt.kusy = cislo(d(vs.mnozstvo.hodnota))
     else if (!vyskyt.rozmiestnenie && vs.mnozstvo?.druh === 'navrh' && dl.navrhMnozstva) vyskyt.kusy = String(navrhMnozstva(dl.navrhMnozstva, miestnosti))
+    if (dl.kartyVolieb) {
+      // karta (05): jedna voľba najviac v jednom výskyte – tá istá voľba sa zlúči, miestnosť inej podlahy sa nepresúva
+      novy.dlazdice[dl.id] = { zapnuta: true, vyskyty: [...pridajKartuStartu(definicia, dl, novy, stav.vyskyty, vyskyt)] }
+      continue
+    }
     novy.dlazdice[dl.id] = { zapnuta: true, vyskyty: [...stav.vyskyty, vyskyt] }
   }
   if (start.vsetkyZPrace && prace !== null) {
@@ -252,6 +356,28 @@ export function konfigZRychlehoStartu(
     }
   }
   return novy
+}
+
+/** Výskyt štartu s kódmi miestností z prepojenia (`podlaPrepojenia` rozložený po voľbách). */
+type VyskytStartuSKodmi = VyskytStartu & { kody?: string[] }
+
+/**
+ * Výskyt štartu do dlaždice s kartami (iba pridáva): miestnosti obsadené inými výskytmi skupiny miestností (`konfig`
+ * s výskytmi `vyskyty` tejto dlaždice) sa vynechajú – nič sa nepresúva; výskyt s tou istou voľbou karty dostane
+ * chýbajúce voľné miestnosti (vlastné množstvo zruší), inak pribudne nový výskyt s voľnými miestnosťami. Bez zmeny vráti
+ * to isté pole.
+ */
+function pridajKartuStartu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, konfig: Pick<KonfigModulu, 'dlazdice' | 'vlastneVolby'>, vyskyty: readonly Vyskyt[], novy: Vyskyt): readonly Vyskyt[] {
+  const sTymito = { ...konfig, dlazdice: { ...konfig.dlazdice, [dl.id]: { zapnuta: true, vyskyty: [...vyskyty] } } }
+  const obsadene = dl.skupinaMiestnosti === null ? new Set<string>() : obsadeneMiestnosti(definicia, sTymito, dl.skupinaMiestnosti)
+  const volne = novy.miestnosti.filter((kod) => !obsadene.has(kod))
+  const volba = volbaKarty(konfig, dl, novy)
+  const ten = vyskyty.find((v) => volbaKarty(konfig, dl, v) === volba)
+  if (!ten) return [...vyskyty, { ...novy, miestnosti: volne }]
+  // bez skupiny miestností obsadené nie sú – miestnosť, ktorú výskyt už má, sa nezopakuje
+  const pridat = volne.filter((kod) => !ten.miestnosti.includes(kod))
+  if (pridat.length === 0) return vyskyty
+  return vyskyty.map((v) => (v === ten ? { ...v, vlastne: null, miestnosti: [...v.miestnosti, ...pridat] } : v))
 }
 
 /** Akú miestnosť vec potrebuje, keď ju štart nemal kam dať: podľa návrhu s oknom / s dverami, inak vhodnú. */
@@ -309,16 +435,20 @@ export function pridajZoStartu(
   vypocet: VypocetMiestnosti,
   noveId: () => string,
   zdroje?: Readonly<Record<string, ZdrojPrac>>,
+  ine?: Readonly<Record<string, ZdrojPrac>>,
 ): VysledokPridaniaZoStartu {
   const prace: PraceZdrojov | null = zdroje ? praceZdrojov(definicia, zdroje, miestnosti, vypocet).prace : null
   const zapnutaSVyskytom = (k: Pick<KonfigModulu, 'dlazdice'>, id: Id) => jePridana(definicia, k, id)
   const preskocene: PreskocenieStartu[] = []
   const volne: VyskytStartu[] = []
+  // karty (05): výskyty štartu do pridanej dlaždice s kartami sa zlúčia do jej výskytov (nič sa nepreskočí)
+  const doKariet: VyskytStartu[] = []
   for (const vs of start.vyskyty) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica)
     if (!dl) continue
     if (zapnutaSVyskytom(konfig, dl.id)) {
-      preskocene.push({ dlazdica: dl, dovod: 'zapnuta' })
+      if (dl.kartyVolieb && !dl.skryta) doKariet.push(vs)
+      else preskocene.push({ dlazdica: dl, dovod: 'zapnuta' })
       continue
     }
     // skupina, ktorej práca v zákazke nie je, sa nepridá – povie sa prečo
@@ -328,16 +458,19 @@ export function pridajZoStartu(
     }
     volne.push(vs)
   }
-  if (volne.length === 0 && !(start.vsetkyZPrace && prace !== null)) return { konfig, pridane: [], preskocene }
-  const zoStartu = konfigZRychlehoStartu(definicia, { ...start, vyskyty: volne }, konfig, miestnosti, vypocet, noveId, zdroje)
-  // vec, ktorú štart nemal kam dať (návrh bez miestnosti s oknom, vybrané miestnosti, ktoré zákazka nemá) – povie sa prečo
+  const karty = doKariet.length > 0 ? pridajDoKariet(definicia, { ...start, vyskyty: doKariet }, konfig, miestnosti, vypocet, noveId, zdroje, ine) : []
+  if (volne.length === 0 && karty.length === 0 && !(start.vsetkyZPrace && prace !== null)) return { konfig, pridane: [], preskocene }
+  const zoStartu: Pick<KonfigModulu, 'dlazdice'> = volne.length === 0 && !(start.vsetkyZPrace && prace !== null) ? { dlazdice: {} } : konfigZRychlehoStartu(definicia, { ...start, vyskyty: volne }, konfig, miestnosti, vypocet, noveId, zdroje, ine)
+  // vec, ktorú štart nemal kam dať (návrh bez miestnosti s oknom, vybrané miestnosti, ktoré zákazka nemá), a výskyt
+  // z miestností štartu s vetou „nemá kam“ bez miestnosti (05) – povie sa prečo
   for (const vs of volne) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica) as Dlazdica
-    if (dl.mnozstvo.druh !== 'kusyVMiestnostiach' || dl.skryta || zoStartu.dlazdice[dl.id]) continue
+    const zMiestnosti = start.bezMiesta !== undefined && dl.mnozstvo.druh === 'miestnosti' && (vs.miestnosti !== null || vs.podlaPrepojenia === true)
+    if ((dl.mnozstvo.druh !== 'kusyVMiestnostiach' && !zMiestnosti) || dl.skryta || zoStartu.dlazdice[dl.id]) continue
     if (preskocene.some((p) => p.dovod === 'bezMiesta' && p.dlazdica.id === dl.id)) continue
     preskocene.push({ dlazdica: dl, dovod: 'bezMiesta', miesto: miestoVyskytuVeci(dl, vs) })
   }
-  const nove: [Id, StavDlazdice][] = []
+  const nove: [Id, StavDlazdice][] = [...karty]
   for (const [id, stav] of Object.entries(zoStartu.dlazdice)) {
     if (!zapnutaSVyskytom(konfig, id)) {
       nove.push([id, stav])
@@ -352,4 +485,36 @@ export function pridajZoStartu(
     pridane: nove.map(([dlazdica, stav]) => ({ dlazdica, vyskyty: stav.vyskyty.length })),
     preskocene,
   }
+}
+
+/**
+ * Výskyty štartu do pridaných dlaždíc s kartami (`pridajZoStartu`, 05): výskyty sa zložia ako v štarte a zlúčia do
+ * výskytov dlaždice (`pridajKartuStartu` – tá istá voľba dostane chýbajúce voľné miestnosti, nová voľba = nový výskyt).
+ * Vráti iba dlaždice, ktorým niečo pribudlo.
+ */
+function pridajDoKariet(
+  definicia: DefiniciaKonfiguratora,
+  start: RychlyStart,
+  konfig: KonfigModulu,
+  miestnosti: readonly Miestnost[],
+  vypocet: VypocetMiestnosti,
+  noveId: () => string,
+  zdroje: Readonly<Record<string, ZdrojPrac>> | undefined,
+  ine: Readonly<Record<string, ZdrojPrac>> | undefined,
+): [Id, StavDlazdice][] {
+  const zlozene = konfigZRychlehoStartu(definicia, start, konfig, miestnosti, vypocet, noveId, zdroje, ine)
+  const out: [Id, StavDlazdice][] = []
+  for (const [id, stav] of Object.entries(zlozene.dlazdice)) {
+    const dl = najdiDlazdicu(definicia, id) as Dlazdica
+    const pred = konfig.dlazdice[id] as StavDlazdice
+    let vyskyty: readonly Vyskyt[] = pred.vyskyty
+    for (const v of stav.vyskyty) {
+      const dalsie = pridajKartuStartu(definicia, dl, konfig, vyskyty, v)
+      // nový výskyt bez voľnej miestnosti nič nepridá
+      vyskyty = dalsie.length > vyskyty.length && (dalsie.at(-1) as Vyskyt).miestnosti.length === 0 ? vyskyty : dalsie
+    }
+    if (vyskyty === pred.vyskyty) continue
+    out.push([id, { ...pred, vyskyty: [...vyskyty] }])
+  }
+  return out
 }

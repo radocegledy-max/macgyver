@@ -85,6 +85,17 @@ export function hodnotaVeliciny(
 }
 
 /**
+ * Kódy miestností odvodeného množstva (docs/KONFIGURATOR-PODLAHA.md §3.1): zjednotenie kódov výskytov v poradí
+ * miestností verzie (`poradie` – kód mimo verzie sa vynechá), bez duplicít a bez vynechaných kódov (`Vyskyt.vynechane`).
+ */
+export function kodyOdvodene(vyskyty: readonly { kody: readonly string[] }[], poradie: ReadonlyMap<string, number>, vynechane: readonly string[] = []): string[] {
+  const out: string[] = []
+  const bez = new Set(vynechane)
+  for (const v of vyskyty) for (const kod of v.kody) if (poradie.has(kod) && !bez.has(kod) && !out.includes(kod)) out.push(kod)
+  return out.sort((a, b) => (poradie.get(a) as number) - (poradie.get(b) as number))
+}
+
+/**
  * Najčastejšia výška miestností (predvolená výška priečky). Pri zhode vyhrá výška, ktorá sa objavila skôr;
  * bez miestností predvolená výška z konštánt.
  */

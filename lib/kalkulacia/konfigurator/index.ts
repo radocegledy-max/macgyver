@@ -5,7 +5,7 @@
  */
 export type * from './typy'
 
-export { hodnotaVeliciny, najcastejsiaVyska, r2, suctyMiestnosti, velicinyMiestnosti, VYCHODZI_VYPOCET_MIESTNOSTI, vyskaMiestnosti } from './miestnosti'
+export { hodnotaVeliciny, kodyOdvodene, najcastejsiaVyska, r2, suctyMiestnosti, velicinyMiestnosti, VYCHODZI_VYPOCET_MIESTNOSTI, vyskaMiestnosti } from './miestnosti'
 export type { VstupVeliciny } from './miestnosti'
 
 export {
@@ -16,6 +16,7 @@ export {
   platiPodmienkaStavu,
   platiPodmienkaVyskytu,
   predvolenaHodnota,
+  vlastnaRezerva,
   vlastneVolbyParametra,
   volbyParametra,
   zvolenaVolba,
@@ -40,6 +41,7 @@ export {
   predajPriVlastnejPrirazke,
   prirazkaZPredaja,
   r4,
+  volbaVyskytu,
   zdrojCeny,
 } from './ceny'
 export type { CenaSucasti, PoliaCeny } from './ceny'
@@ -68,6 +70,7 @@ export type { KontextNazvu, MiestnostiNazvu } from './nazov'
 
 export {
   aktivneDlazdice,
+  cisloSucasti,
   delitelSucasti,
   dlazdicaVlastnejPrace,
   dlazdiceModulu,
@@ -75,6 +78,7 @@ export {
   jePridana,
   jeVecVMriezke,
   kratSucasti,
+  maMiestnost,
   maVyskyt,
   nicNiePridane,
   platiStav,
@@ -89,15 +93,19 @@ export {
   konfigZRychlehoStartu,
   najdiDlazdicu,
   navrhMnozstva,
+  navrhPrepojenia,
   novyVyskyt,
   obsadeneMiestnosti,
+  parameterKariet,
   pridajZoStartu,
   rozmiestnenieStartu,
   startZOdporucania,
   TEXT_MIESTA_VECI,
+  volbaKarty,
   vyberMiestnosti,
+  vyskytySPrepojenia,
 } from './volby'
-export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, VysledokPridaniaZoStartu } from './volby'
+export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, SkupinaPrepojenia, VysledokPridaniaZoStartu } from './volby'
 
 export { castiRiadkov, klucZluceneho, slugSekcie, zlucRiadky } from './zlucenie'
 
@@ -109,6 +117,7 @@ export {
   ceil6,
   klucAko,
   mnozstvoPrac,
+  modulyNaCitanie,
   modulyOdporucani,
   odporucaniaSkupiny,
   odporucanyVariant,

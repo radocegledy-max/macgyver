@@ -178,6 +178,39 @@ export function zdrojCeny(katalog: Uuid | null, prepis: PrepisCeny | null, vlast
 
 type Vyhra = { kluc: string; popis: string; katalog: Uuid | null; vlastna: boolean }
 
+/**
+ * Víťazná voľba ceny hlavného riadku (viditeľné cenové parametre od posledného k prvému, prvá s cenou – prepis, položka
+ * alebo pásmo) a zvolená voľba posledného viditeľného cenového parametra (aj bez ceny – vlastná voľba bez zadanej ceny).
+ */
+function vitazCeny(dlazdica: Dlazdica, hodnoty: HodnotyVyskytu, konfig: Pick<KonfigModulu, 'prepisyCien'>): { vyhra: Vyhra | null; volba: VolbaCeny | null; prva: VolbaCeny | null } {
+  const cenove = dlazdica.parametre.filter((p) => p.typ === 'cena' && jeViditelny(p, hodnoty))
+  let prva: VolbaCeny | null = null
+  for (let i = cenove.length - 1; i >= 0; i--) {
+    const p = cenove[i] as ParameterCeny
+    const h = hodnoty[p.id] as Extract<ZvolenaHodnota, { typ: 'volba' }>
+    const volba = h.volba as VolbaCeny | null
+    if (volba === null) continue
+    prva ??= volba
+    const kluc = `${dlazdica.id}.${p.id}.${volba.id}`
+    const katalog = volba.katalog ?? null
+    const rozmer = volba.rozmer ?? null
+    const pasmo = katalog === null && p.pravidlo !== null && rozmer !== null ? pasmoPravidla(p.pravidlo, rozmer) : null
+    if (!konfig.prepisyCien[kluc] && katalog === null && pasmo === null) continue
+    return { vyhra: { kluc, popis: pasmo ? pasmo.popis : volba.nazov, katalog: katalog ?? pasmo?.katalog ?? null, vlastna: h.vlastna }, volba, prva }
+  }
+  return { vyhra: null, volba: null, prva }
+}
+
+/**
+ * Voľba, ktorá dáva hlavnému riadku názov (`{ material: true }` mimo skupiny – docs/KONFIGURATOR-PODLAHA.md §2.3):
+ * víťazná voľba ceny (`cenaVyskytu`), inak zvolená voľba posledného viditeľného cenového parametra (vlastná podlaha
+ * bez ceny), inak null.
+ */
+export function volbaVyskytu(dlazdica: Dlazdica, hodnoty: HodnotyVyskytu, konfig: Pick<KonfigModulu, 'prepisyCien'>): VolbaCeny | null {
+  const v = vitazCeny(dlazdica, hodnoty, konfig)
+  return v.volba ?? v.prva
+}
+
 /** Kľúč prepisu ceny položky cenníka (`prepisPodlaPolozky`): `k-<uuid>`. */
 export function klucPolozky(katalog: Uuid): string {
   return `k-${katalog}`
@@ -240,21 +273,7 @@ export function cenaVyskytu(
   vlastnaDlazdica = false,
   prepisPodlaPolozky = false,
 ): CenaVyskytu {
-  let vyhra: Vyhra | null = null
-  const cenove = dlazdica.parametre.filter((p) => p.typ === 'cena' && jeViditelny(p, hodnoty))
-  for (let i = cenove.length - 1; i >= 0 && vyhra === null; i--) {
-    const p = cenove[i] as ParameterCeny
-    const h = hodnoty[p.id] as Extract<ZvolenaHodnota, { typ: 'volba' }>
-    const volba = h.volba as VolbaCeny | null
-    if (volba === null) continue
-    const kluc = `${dlazdica.id}.${p.id}.${volba.id}`
-    const katalog = volba.katalog ?? null
-    const rozmer = volba.rozmer ?? null
-    const pasmo = katalog === null && p.pravidlo !== null && rozmer !== null ? pasmoPravidla(p.pravidlo, rozmer) : null
-    if (!konfig.prepisyCien[kluc] && katalog === null && pasmo === null) continue
-    vyhra = { kluc, popis: pasmo ? pasmo.popis : volba.nazov, katalog: katalog ?? pasmo?.katalog ?? null, vlastna: h.vlastna }
-  }
-  vyhra ??= { kluc: dlazdica.id, popis: '', katalog: katalogCeny(dlazdica.cena, hodnoty), vlastna: vlastnaDlazdica }
+  const vyhra: Vyhra = vitazCeny(dlazdica, hodnoty, konfig).vyhra ?? { kluc: dlazdica.id, popis: '', katalog: katalogCeny(dlazdica.cena, hodnoty), vlastna: vlastnaDlazdica }
   vyhra.kluc = klucPrepisu({ prepisPodlaPolozky }, vyhra.kluc, vyhra.katalog, vyhra.vlastna)
 
   const priplatky: CenaVyskytu['priplatky'] = []
