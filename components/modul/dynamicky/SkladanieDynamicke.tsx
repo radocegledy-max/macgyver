@@ -254,10 +254,14 @@ function Obrazovka() {
         </Stranka>
         <SpodnaListaDynamicka onRozpocet={() => setDialog(true)} rozpocetVzdy={!siroke} onBezCeny={dalsiaBezCeny} />
       </div>
-      {siroke && (
+      {siroke ? (
         <aside aria-label="Rozpočet naživo" className="sticky top-0 hidden h-dvh w-[360px] shrink-0 flex-col border-l border-line bg-card xl:flex" data-rz="rozpocet-stlpec">
           <RozpocetNazivo onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
         </aside>
+      ) : (
+        // otvorený panel Agent (460 px + 12 px od okraja) na širokom okne obsah neprekrýva – namiesto stĺpca rozpočtu
+        // ostane prázdne miesto v šírke panela; užšie okno má panel ako zásuvku nad obsahom
+        <div aria-hidden className="hidden w-[472px] shrink-0 xl:block" data-rz="miesto-agenta" />
       )}
       <Dialog otvoreny={dialog} onZavri={() => setDialog(false)} nadpis="Rozpočet naživo" vzhlad="harok" rz="dialog-rozpoctu">
         <RozpocetNazivo vDialogu onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
