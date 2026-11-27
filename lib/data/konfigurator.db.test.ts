@@ -28,7 +28,7 @@ import { doplnMjPoloziek, mjPoloziekDefinicie, popisDefinicii, prazdnyVysledokDe
 import { NOVE_POLOZKY_03 } from './jadro/definicie/zdravotechnika'
 import { NOVE_POLOZKY_04 } from './jadro/definicie/elektroinstalacia'
 import { snimkaVolieb } from '@/lib/konfigurator/dynamicky/zosuladenie'
-import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
+import { odoberRiadok, prepniHlavnyRiadok } from '@/lib/konfigurator/dynamicky/akcie'
 import { cielPolozky } from '@/lib/konfigurator/skoky'
 import { generujModul } from '@/lib/kalkulacia/konfigurator/generuj'
 import type { Miestnost } from '@/lib/kalkulacia'
@@ -973,5 +973,59 @@ describe('konfigurátor 04 v zákazke (zlúčené riadky, predaj z cenníka, str
     } finally {
       await db().update(sablonaMiestnosti).set({ vNovejZakazke: false })
     }
+  })
+})
+
+describe('konfigurátor 05 v zákazke (údaje výrobku v riadku, strážca, hlavná súčasť, vypnutý riadok)', () => {
+  it('Laminát do izieb vo vzore: 4 generované riadky vedľa pôvodných (bez zmeny), údaje položky v riadku, strážca prijme a odmietne zmenu údajov, zosúladenie 0; ✕ podložky odoberie výskyt; vypnutý riadok podlahy ponechá lišty', async () => {
+    const id05 = (await aktivneDefinicieDb(db(), ['podlaha'])).podlaha as string
+    const def05 = (await nacitajDefinicie(db(), [id05]))[id05]!
+    const definicie = { [id05]: def05 }
+    const z = await db().transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'K16 podlaha' }, eva))
+    const s0 = await stavZakazky(z.zakazkaId)
+    const povodne = s0.rozpocet.moduly.find((m) => m.kod === 'podlaha')!.polozky
+    expect(povodne).toHaveLength(4)
+    const { ceny } = await cenyKatalogovDb(db(), katalogyDefinicie(def05))
+    const prazdne05: KonfigModulu = { definiciaId: id05, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
+    const k = pridajZoStartu(def05, def05.rychleStarty[0]!, prazdne05, s0.rozpocet.miestnosti, s0.rozpocet.vypocetMiestnosti, () => crypto.randomUUID()).konfig
+    const uloz = async (s: NacitanaVerzia, konfig: KonfigModulu) => ok(await ulozDavkuDb(db(), davka(s, operacieKonfiguratora(s.rozpocet, definicie, { modul: 'podlaha', konfig }, () => crypto.randomUUID(), { ceny })), eva))
+    await uloz(s0, k)
+    const s1 = await stavZakazky(z.zakazkaId)
+    const m05 = s1.rozpocet.moduly.find((m) => m.kod === 'podlaha')!
+    const generovane = m05.polozky.filter((p) => p.konfigKluc !== null)
+    expect(generovane.map((p) => [p.predmet, p.mnozstvo, p.rezim])).toEqual([
+      ['Podlaha laminátová HOME Classic, klik sys. – Obývačka, Spálňa, Detská izba', '48.55', 'own'],
+      ['Podložka Silenzio Duo', '4', 'own'],
+      ['Soklová lišta', '20', 'own'],
+      ['Lišta prechodová', '2', 'own'],
+    ])
+    // pôvodné položky ostávajú (vedľa generovaných v tej istej sekcii „Materiál“)
+    expect(m05.polozky.filter((p) => p.konfigKluc === null)).toEqual(povodne)
+    expect(new Set(m05.polozky.map((p) => p.sekciaId)).size).toBe(1)
+    // údaje položky cenníka v riadku (výrobca, dekor, rozmer, kód) – ponuka ich ukáže ako pri ručnej položke
+    expect(generovane[0]?.udaje).toEqual({ vyrobca: 'EGGER', popis: 'Dub Lausanne svetlý', rozmer: '1292x193x10', kodProduktu: 'EHL085' })
+    expect(generovane[3]?.udaje).toEqual({ vyrobca: 'EGGER', kodProduktu: 'EF3P00329' })
+    expect(m05.konfig?.ceny[generovane[0]!.katalogPolozkaId as string]).toMatchObject({ predaj: '21.708', nazov: 'Podlaha laminátová HOME Classic, klik sys.', udaje: { vyrobca: 'EGGER' } })
+    // modul = 955,04 € pôvodných + 1 474,05 € generovaných
+    expect(vypocitajZakazku(s1.rozpocet).moduly.podlaha?.predaj.presne).toMatch(/^2429\.08739/)
+    expect(zosuladModul(s1.rozpocet, definicie, 'podlaha', () => crypto.randomUUID())).toEqual([])
+    expect(await ulozDavkuDb(db(), davka(s1, [{ typ: 'polozka.uprav', modul: 'podlaha', id: generovane[0]!.id, zmeny: { udaje: { vyrobca: 'Iný' } } }]), eva)).toEqual({ ok: false, dovod: 'neplatne', sprava: CHYBA_GENEROVANEHO })
+    // ✕ v rozpočte pri podložke (hlavná súčasť) odoberie jej výskyt – dlaždica sa vypne, riadok zmizne
+    const bez = odoberRiadok(m05.konfig!, generovane[1]!.konfigKluc as string, undefined, def05)
+    expect(bez.konfig.dlazdice.podlozka?.zapnuta).toBe(false)
+    await uloz(s1, bez.konfig)
+    const s2 = await stavZakazky(z.zakazkaId)
+    expect(s2.rozpocet.moduly.find((m) => m.kod === 'podlaha')!.polozky.filter((p) => p.konfigKluc !== null).map((p) => p.predmet)).toEqual([
+      'Podlaha laminátová HOME Classic, klik sys. – Obývačka, Spálňa, Detská izba',
+      'Soklová lišta',
+      'Lišta prechodová',
+    ])
+    // vypnutý riadok podlahy („podlahu kupuje klient“): lišty ostávajú
+    const m2 = s2.rozpocet.moduly.find((m) => m.kod === 'podlaha')!
+    const p1 = m2.konfig!.dlazdice.podlaha!.vyskyty[0]!.id
+    await uloz(s2, prepniHlavnyRiadok(m2.konfig!, 'podlaha', p1))
+    const s3 = await stavZakazky(z.zakazkaId)
+    expect(s3.rozpocet.moduly.find((m) => m.kod === 'podlaha')!.polozky.filter((p) => p.konfigKluc !== null).map((p) => p.predmet)).toEqual(['Soklová lišta', 'Lišta prechodová'])
+    expect(s3.rozpocet.moduly.find((m) => m.kod === 'podlaha')!.konfig!.dlazdice.podlaha!.vyskyty[0]!.hlavnyVypnuty).toBe(true)
   })
 })
