@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SABLONY_MIESTNOSTI_01, ZNACKY_MIESTNOSTI } from '@/lib/data/jadro/definicie/stavba-praca'
 import type { DataDefinicieSpravy } from '@/lib/data/sprava/definicie'
 import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
@@ -11,13 +11,15 @@ import { definicia01 } from '@/lib/testy/konfigurator'
 import { definicia02 } from '@/lib/testy/material'
 import { definicia05, PRIRAZKA_05, snimka05 } from '@/lib/testy/podlaha'
 import { definicia03 } from '@/lib/testy/zdravotechnika'
-import { KartyVyrobkov } from './KartyVyrobkov'
+import { KartyVyrobkov, PanelKarty } from './KartyVyrobkov'
 import { PoskytovatelEditora, type KontextEditora } from './kontext'
 import { NavrhyDlazdice } from './NavrhyDlazdice'
 import { ParametreDlazdice } from './ParametreDlazdice'
 import { SucastiDlazdice } from './SucastiDlazdice'
 import { vetaUlozenia } from './UlozitDoSpravy'
 import { ZakladDlazdice } from './ZakladDlazdice'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }))
 
 /**
  * Editor Správy nad definíciou 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §6): každá dlaždica sa vykreslí, karty výrobkov
@@ -98,6 +100,18 @@ describe('editor definície 05 Podlaha', () => {
     expect(h).toContain('Neráta sa do podložky ani iného pravidla')
     expect(h).toContain('+ Podlaha z cenníka')
     expect(h).toContain('+ Iná podlaha')
+  })
+
+  it('„+ Podlaha z cenníka“ pri otvorení: bez „Neuložené zmeny“ a bez červenej vety (chyba až po pokuse pridať); s položkou z cenníka zmena je', () => {
+    const prazdny = nb(sEditorom(def, <PanelKarty dlazdica="podlaha" volba={null} onZavri={() => undefined} />))
+    expect(prazdny).toContain('Podlaha z cenníka')
+    expect(prazdny).toContain('Náhľad sa ukáže, keď vyberiete položku cenníka.')
+    expect(prazdny).not.toContain('Neuložené zmeny')
+    expect(prazdny).not.toContain('data-rz="chyby-definicie"')
+    expect(prazdny).not.toContain('Vyberte položku cenníka alebo založte novú.')
+    // odkaz „Ponúknuť v konfigurátore“ (položka vybraná vopred) – karta ešte nie je uložená
+    const katalog = Object.keys(snimka05())[0]!
+    expect(nb(sEditorom(def, <PanelKarty dlazdica="podlaha" volba={null} polozka={katalog} onZavri={() => undefined} />))).toContain('Neuložené zmeny')
   })
 
   it('Soklové lišty a Prechodové lišty: odvodené množstvo (obvod bez dverí, počet miestností o 1 menej), riadok „+ 5 % · lišta má 2,4 m“', () => {

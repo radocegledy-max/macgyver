@@ -135,6 +135,8 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
   const [kratko, setKratko] = useState(povodna?.kratko ?? '')
   const [znacky, setZnacky] = useState<string[]>(povodna ? [...povodna.znacky] : [])
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  // „Vyberte položku cenníka …“ až po pokuse pridať kartu bez položky (nie hneď pri otvorení formulára)
+  const [pokus, setPokus] = useState(false)
   const pravidla = useMemo(() => (m ? znackyPravidiel(definicia, m.dlazdica, m.parameter.id) : []), [definicia, m])
   const vybrana = katalog ? polozky[katalog] : undefined
   // názov karty z položky cenníka (bez prípony), kým ho Admin nezmenil – položka sa môže načítať až po výbere
@@ -144,21 +146,27 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
   const novaDef = vysledok && 'definicia' in vysledok ? vysledok.definicia : null
   const chyby = useMemo(() => {
     if (!m) return ['Dlaždica s kartami už v konfigurátore nie je – zavrite panel a načítajte stránku znova.']
-    if (!katalog) return ['Vyberte položku cenníka alebo založte novú.']
+    if (!katalog) return pokus ? ['Vyberte položku cenníka alebo založte novú.'] : []
     if (vysledok && 'chyba' in vysledok) return [vysledok.chyba]
     return novaDef ? chybyDefinicie(novaDef, definicia, zdrojeOverenia(data)).map(textChyby) : []
-  }, [m, katalog, vysledok, novaDef, definicia, data])
+  }, [m, katalog, pokus, vysledok, novaDef, definicia, data])
   const nahlad = useMemo(() => {
     if (!novaDef || !vysledok || !('volba' in vysledok)) return null
     const d = dlazdicaKariet(novaDef, dlazdica)?.dlazdica
     return d ? (kartyNahladu(d, { ceny, prirazka: data.prirazka, predajZCennika: definicia.predajZCennika === true, polozky, pravidla }).find((k) => k.volba === vysledok.volba) ?? null) : null
   }, [novaDef, vysledok, dlazdica, ceny, data.prirazka, definicia.predajZCennika, polozky, pravidla])
-  const zmenene = volba === null || katalog !== (povodna?.katalog ?? null) || nazov !== povodna?.nazov || (kratko || null) !== (povodna?.kratko ?? null) || JSON.stringify([...znacky].sort()) !== JSON.stringify([...(povodna?.znacky ?? [])].sort())
+  // nová karta: „Neuložené zmeny“ až keď je vybraná položka (aj odkazom z cenníka) alebo niečo napísané – prázdny
+  // formulár sa zavrie bez otázky; úprava karty: zmena oproti uloženej
+  const zmenene =
+    volba === null
+      ? katalog !== null || vlastnyNazov !== null || kratko !== '' || znacky.length > 0
+      : katalog !== (povodna?.katalog ?? null) || nazov !== povodna?.nazov || (kratko || null) !== (povodna?.kratko ?? null) || JSON.stringify([...znacky].sort()) !== JSON.stringify([...(povodna?.znacky ?? [])].sort())
   if (!m) return null
   const p = m.parameter
   const novaKarta = volba === null
 
   const ulozit = async (zavriet: boolean) => {
+    if (!katalog) return setPokus(true)
     if (!novaDef) return
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const v = await uloz(novaDef, { oznam: novaKarta ? `Karta „${nazov.trim()}“ pribudla – ukáže sa v nových zákazkách.` : `Karta „${nazov.trim()}“ je uložená – platí pre nové zákazky.`, vratit: definicia })
