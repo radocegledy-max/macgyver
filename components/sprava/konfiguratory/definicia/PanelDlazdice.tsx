@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
-import type { DefiniciaKonfiguratora, Dlazdica, Id } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, Id, ParameterCeny } from '@/lib/kalkulacia/konfigurator/typy'
 import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
-import { miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
@@ -55,7 +55,7 @@ export function definiciaSDlazdicou(def: DefiniciaKonfiguratora, ciel: CielDlazd
 export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice; onZavri: () => void; onUlozena: (id: Id) => void }) {
   const id = useId()
   const router = useRouter()
-  const { definicia, data, ceny, uloz } = useEditor()
+  const { definicia, data, ceny, polozky, uloz } = useEditor()
   const miesto = ciel.druh === 'existujuca' ? miestoDlazdice(definicia, ciel.id) : null
   const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? (ciel.druh === 'nova' ? novaVKroku(definicia, ciel.krokId, data.zdroje) : novaDlazdica(definicia, 'Nová práca')))
   const [dl, setDl] = useState<Dlazdica>(povodna)
@@ -143,6 +143,14 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
           ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
         ]
   const praca = dl.mnozstvo.druh === 'zPrace' ? pracaSkupiny(data.zdroje, dl.mnozstvo) : null
+  // názov položky cenníka v názve riadku mimo materiálu (05 – „Podlaha laminátová … – Kúpeľňa, WC“): položka predvolenej
+  // voľby parametra kariet (inak prvého cenového), bez nej názov voľby
+  const sMaterialom = dl.nazovRiadku.some((c) => typeof c === 'object' && 'material' in c)
+  const materialNahladu = useMemo(() => {
+    const p = dl.parametre.find((x): x is ParameterCeny => x.typ === 'cena' && x.id === dl.kartyVolieb?.parameter) ?? dl.parametre.find((x): x is ParameterCeny => x.typ === 'cena')
+    const v = p ? (p.volby.find((x) => x.id === p.predvolena) ?? p.volby[0]) : undefined
+    return (v?.katalog ? polozky[v.katalog]?.nazov : undefined) ?? v?.nazov ?? dl.nazov
+  }, [dl, polozky])
   const aktivna = zalozky.some((z) => z.kluc === zalozka) ? zalozka : 'zaklad'
 
   return (
@@ -190,7 +198,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
           </p>
         ) : (
           <p className="mt-2 text-[13px] font-medium text-ink-2">
-            Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty) || '—'}</strong>
+            Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty, {}, sMaterialom ? materialNahladu : undefined) || '—'}</strong>
           </p>
         )}
       </Blok>
@@ -199,7 +207,15 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
         {aktivna === 'zaklad' && <ZakladDlazdice dl={dl} zmen={setDl} def={novaDef} krokId={krokId} onKrok={setKrokId} />}
         {aktivna === 'nazov' && (
           <Blok nadpis="Názov riadku v rozpočte" popis="Názov sa začína ako položka cenníka („Pokládka dlažby …“) – agent podľa neho hľadá súvislosti.">
-            <SablonaNazvu sablona={dl.nazovRiadku} onZmen={(nazovRiadku) => setDl({ ...dl, nazovRiadku })} dlazdica={dl} texty={definicia.texty} nahradny={dl.nazov} />
+            <SablonaNazvu
+              sablona={dl.nazovRiadku}
+              onZmen={(nazovRiadku) => setDl({ ...dl, nazovRiadku })}
+              dlazdica={dl}
+              texty={definicia.texty}
+              nahradny={dl.nazov}
+              ajMaterial={sMaterialom || maKarty(definicia)}
+              material={materialNahladu}
+            />
           </Blok>
         )}
         {aktivna === 'parametre' && <ParametreDlazdice dl={dl} zmen={setDl} sekcia={sekcia} />}
