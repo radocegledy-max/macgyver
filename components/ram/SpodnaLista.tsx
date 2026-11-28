@@ -54,8 +54,19 @@ export const ODKAZ_STAVU =
 /** Späť: tiché tlačidlo 44 px (predloha `.ob` bez rámika). */
 const SPAT = buttonClass({ variant: 'quiet', className: 'text-ink' })
 
+/**
+ * Lišta zúžená otvoreným panelom Agent pri 768 – 1 023 px (obsah 396 – 551 px – `RamAplikacie`, kolo k18 R5): stav nad
+ * tlačidlami ako na mobile, inak by sa stav lámal po slovách vedľa tlačidiel.
+ */
+const UZKA = {
+  riadok: 'md:max-lg:group-data-[agent=otvoreny]/ram:flex-wrap',
+  stav: 'md:max-lg:group-data-[agent=otvoreny]/ram:basis-full',
+  tlacidla: 'md:max-lg:group-data-[agent=otvoreny]/ram:w-full',
+  hlavne: 'md:max-lg:group-data-[agent=otvoreny]/ram:flex-1',
+}
+
 function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; children: ReactNode }) {
-  const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg', className: 'max-md:flex-1' }) : SPAT
+  const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg', className: cx('max-md:flex-1', UZKA.hlavne) }) : SPAT
   if (cin.href !== undefined && !cin.disabled)
     return (
       <Link href={cin.href} data-rz={cin.rz} onClick={cin.onClick} className={trieda}>
@@ -88,7 +99,7 @@ function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; childr
 export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: SpodnaListaProps) {
   // veta stavu je tichá ako popis (`ink-2`); tmavé sú iba zvýraznené čísla (`strong`)
   const riadokStavu = (
-    <p role="status" data-rz="stav-listy" className={cx('min-w-0 text-[14px] font-medium text-ink-2 num [&_strong]:text-ink', cinStavu === undefined && 'basis-full md:basis-auto')}>
+    <p role="status" data-rz="stav-listy" className={cx('min-w-0 text-[14px] font-medium text-ink-2 num [&_strong]:text-ink', cinStavu === undefined && cx('basis-full md:basis-auto', UZKA.stav))}>
       {popisStavu && <span>{popisStavu} </span>}
       {stav}
     </p>
@@ -101,16 +112,16 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
           <RiadokStavu hlasenie={oznam} />
         </div>
       )}
-      <div className="flex w-full max-w-[80rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:min-h-[76px] md:flex-nowrap md:px-6 md:py-3.5 lg:px-10">
+      <div className={cx('flex w-full max-w-[80rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:min-h-[76px] md:flex-nowrap md:px-6 md:py-3.5 lg:px-10', UZKA.riadok)}>
         {cinStavu === undefined ? (
           riadokStavu
         ) : (
-          <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-2 text-[14px] md:basis-auto">
+          <div className={cx('flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-2 text-[14px] md:basis-auto', UZKA.stav)}>
             {riadokStavu}
             {cinStavu}
           </div>
         )}
-        <div className="flex w-full items-center gap-2 md:w-auto md:shrink-0">
+        <div className={cx('flex w-full items-center gap-2 md:w-auto md:shrink-0', UZKA.tlacidla)}>
           {spat && (
             <Cin cin={spat} hlavny={false}>
               {spat.text ?? 'Späť'}

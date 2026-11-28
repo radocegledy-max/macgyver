@@ -4,6 +4,8 @@
  * - `vykonaj(operacie)` aplikuje dávku optimisticky, uloží inverziu do histórie (najviac 80 krokov, rovnaká značka
  *   do 900 ms = jeden krok) a zaradí dávku na uloženie.
  * - `spat()` / `znova()` aplikujú inverznú / pôvodnú dávku a tiež ju ukladajú (zdroj „ručne“, príznak späť / znova).
+ * - Každý krok histórie má id (`poslednyKrok`, `StavObchodu.poslednyKrok`): oznam s „Vrátiť“ si pamätá krok, ku
+ *   ktorému patrí – kým je posledný, „Vrátiť“ = krok späť (to isté ako Ctrl Z, kolo k18 R4).
  * - Ukladanie: dávky idú na server v poradí, naraz letí jedna požiadavka; rýchle zmeny tých istých entít sa pred
  *   odoslaním zlúčia. Dávka nesie očakávané verzie dotknutých entít (optimistic locking).
  * - Konflikt: obchod prevezme stav servera, zahodí dávku a ďalšie neuložené zmeny tých istých (alebo inými zmenených)
@@ -84,6 +86,11 @@ export type StavObchodu = {
   readonly vysledok: VysledokZakazky
   readonly rezim: RezimUprav
   readonly historia: { readonly spat: number; readonly znova: number }
+  /**
+   * id kroku navrchu „Späť“ (null = nič na vrátenie); zlúčená zmena (rovnaká značka) id nemení, Späť / Znova ho posunú
+   * – oznam s „Vrátiť“ podľa neho vie, či patrí k poslednému kroku
+   */
+  readonly poslednyKrok: number | null
   readonly ukladanie: Ukladanie
   readonly hlaska: Hlaska | null
   /** návrhy s rozdielom voči tomuto stavu – počítajú sa lenivo pri prvom čítaní */
@@ -143,6 +150,8 @@ export type Obchod = {
   vykonaj(operacie: readonly Operacia[], moznosti?: MoznostiVykonania): VysledokVykonania
   spat(): VysledokVykonania
   znova(): VysledokVykonania
+  /** id kroku navrchu „Späť“ (to isté ako `stav().poslednyKrok`) */
+  poslednyKrok(): number | null
   /** znova pošle dávku, ktorej uloženie zlyhalo (stav „chyba“) */
   zopakujUlozenie(): void
   /** počká, kým sa front vyprázdni (aj zamknutím verzie) alebo ukladanie zlyhá na chybe siete */
@@ -171,7 +180,7 @@ export type Obchod = {
   nastavDoplnenieDavky(doplnDavku: DoplnenieDavky | null): void
 }
 
-type Krok = { dopredu: Operacia[]; spat: Operacia[]; znacka: string | null; entity: Set<KlucEntity> }
+type Krok = { id: number; dopredu: Operacia[]; spat: Operacia[]; znacka: string | null; entity: Set<KlucEntity> }
 
 type Cakajuca = {
   id: string
@@ -215,6 +224,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   let rezim: RezimUprav = pociatocny.rezim ?? 'uprava'
   let spat: Krok[] = []
   let znova: Krok[] = []
+  /** id posledného nového kroku histórie */
+  let idKroku = 0
   let posledna: { znacka: string | null; cas: number } | null = null
   let fronta: Cakajuca[] = []
   let letiaca: Cakajuca | null = null
@@ -279,6 +290,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     const historia = { spat: spat.length, znova: znova.length }
     return {
       rozpocet: r,
+      poslednyKrok: spat.at(-1)?.id ?? null,
       get vysledok() {
         return vypocitaj(r)
       },
@@ -455,7 +467,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
       vrch.spat = zlucOperacie([...v.inverzne, ...vrch.spat])
       for (const k of entity) vrch.entity.add(k)
     } else {
-      spat.push({ dopredu: ops, spat: v.inverzne, znacka, entity })
+      spat.push({ id: ++idKroku, dopredu: ops, spat: v.inverzne, znacka, entity })
       if (spat.length > maxKrokov) spat.shift()
     }
     posledna = { znacka, cas }
@@ -549,6 +561,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     vykonaj,
     spat: () => krokHistorie(spat, znova, 'spat'),
     znova: () => krokHistorie(znova, spat, 'znova'),
+    poslednyKrok: () => snimka.poslednyKrok,
     zopakujUlozenie() {
       odosli()
       zmena()

@@ -39,7 +39,8 @@ const STITOK = 'text-[11px] font-extrabold uppercase tracking-[0.08em] text-pane
 /**
  * Bočný panel Vzhľadu B (§3, predloha `aside.side`): 272 px, celá výška okna, lepkavý, tmavý v oboch režimoch – jediná
  * navigácia aplikácie od 1 024 px (pod 1 024 px je jeho obsah v zásuvke hornej lišty, `HornaListaMobil`). Je to
- * orientačný bod `banner` (logo, navigácia, účet). Obsah kreslí `ObsahPanela`.
+ * orientačný bod `banner` (logo, navigácia, účet). Obsah kreslí `ObsahPanela`. Pri 1 024 – 1 279 px sa skryje, kým je
+ * otvorený panel Agent (miesto dostane obsah – `RamAplikacie`, kolo k18 R5).
  */
 export function BocnyPanel(props: BocnyPanelProps) {
   const cesta = usePathname()
@@ -48,7 +49,7 @@ export function BocnyPanel(props: BocnyPanelProps) {
     <header
       data-rz="bocny-panel"
       data-stav={jeTrasaZakazky(cesta) && zakazka !== null ? 'zakazka' : 'mimo'}
-      className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col self-start overflow-hidden bg-panel px-5 py-6 text-panel-ink lg:flex dark:border-r dark:border-panel-line"
+      className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col self-start overflow-hidden bg-panel px-5 py-6 text-panel-ink lg:flex lg:max-xl:group-data-[agent=otvoreny]/ram:hidden dark:border-r dark:border-panel-line"
     >
       <ObsahPanela {...props} />
     </header>

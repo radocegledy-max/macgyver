@@ -46,7 +46,6 @@ import {
   pridajZoStartu,
   startZOdporucania,
   suctyMiestnosti,
-  TEXT_MIESTA_VECI,
   veciKroku,
   velicinyMiestnosti,
   volbaKarty,
@@ -95,6 +94,7 @@ import type {
   PravidloSpotreby,
   PrepisCeny,
   RychlyStart,
+  SablonaMiestnosti,
   SnimkaCeny,
   StavSucasti,
   Sucast,
@@ -116,6 +116,7 @@ import type {
 import { modulPodlaKodu } from '@/lib/moduly'
 import { adresaSkladania } from '../skladanie'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, zapniDlazdicu, type KontextAkcie } from './akcie'
+import { nepridaneZoStartu, vetyNepridania } from './nepridane'
 
 /** Čo pohľad potrebuje zo zákazky a zo servera. */
 export type ZakladPohladu = {
@@ -142,6 +143,11 @@ export type ZakladPohladu = {
    * čítanie (štart „Podľa zákazky“, pás doplnenia)
    */
   obsah?: ObsahZakazky
+  /**
+   * aktívne šablóny miestností firmy (Správa) – rýchly štart povie, čo nepridá do miestnosti bez označenia jej šablóny
+   * (kolo k18 R3, `nepridaneZoStartu`); vynechané = označenie sa neporovnáva
+   */
+  sablony?: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -687,9 +693,10 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
 
 
 /**
- * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Vec, ktorú štart nemá kam dať (`pridajZoStartu` – dôvod
- * `bezMiesta`): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť s oknom“); štart, ktorý
- * by nepridal nič, má `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
+ * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Štart, ktorý pridá menej než v zákazke so šablónami firmy
+ * (`nepridaneZoStartu` – kolo k18 R3): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť
+ * s oknom“, „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“); štart, ktorý by nepridal nič, má
+ * `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
  */
 export type RychlyStartPohladu = {
   id: Id
@@ -717,26 +724,13 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
   return z.definicia.rychleStarty.flatMap((s) => {
     // stav iných konfigurátorov (`ine`): štart „ako pokládka v Stavbe – práca“ (`VyskytStartu.podlaPrepojenia`, 05);
     // obsah zákazky (`obsah`): štart „Podľa zákazky“ (U11)
-    const p = pridajZoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje, z.ine, z.obsah)
+    const konfig = { ...z.konfig, ceny }
+    const p = pridajZoStartu(z.definicia, s, konfig, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje, z.ine, z.obsah)
     const o = odhadVolieb({ definicia: z.definicia, konfig: p.konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     if (s.vsetkyZPrace && z.zdroje && o.pocetRiadkov === 0) return []
-    // výskyt štartu podľa iného konfigurátora (kolo k17 – „Ako zdravotechnika“), ktorý tam vec nemá, nechýba miestnosť –
-    // nepíše sa „zákazka nemá vhodnú miestnosť“ (štart, ktorý by nepridal nič, má vetu z definície)
-    const podlaPrepojenia = new Set(s.vyskyty.filter((x) => x.podlaPrepojenia === true).map((x) => x.dlazdica))
-    const bezMiestaVsetky = p.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ id: x.dlazdica.id, nazov: x.dlazdica.nazov, miesto: TEXT_MIESTA_VECI[x.miesto] }] : []))
-    const bezMiesta = bezMiestaVsetky.filter((x) => !podlaPrepojenia.has(x.id) || p.pridane.length === 0)
-    const miesta = [...new Set(bezMiesta.map((x) => x.miesto))]
-    // štart, ktorý nemá kam (Kuchyňa bez kuchyne), má vetu z definície (`RychlyStart.bezMiesta`)
-    const nedostupny = p.pridane.length === 0 && bezMiesta.length > 0 ? (s.bezMiesta ?? `Najprv pridajte ${zoznam(miesta)}.`) : null
-    const nepridane =
-      nedostupny === null && bezMiesta.length > 0
-        ? miesta
-            .map((m) => {
-              const nazvy = bezMiesta.filter((x) => x.miesto === m).map((x) => x.nazov)
-              return `${zoznam(nazvy)} sa ${nazvy.length === 1 ? 'nepridá' : 'nepridajú'} – zákazka nemá ${m}`
-            })
-            .join('; ')
-        : null
+    // čo štart nepridá a prečo (kolo k18 R3 – `nepridaneZoStartu`): vec bez miesta, miestnosť bez označenia šablóny,
+    // zákazka bez miestností, výskyt podľa iného konfigurátora bez zdroja; štart, ktorý by nepridal nič, je stíšený
+    const { nepridane, nedostupny } = vetyNepridania(nepridaneZoStartu({ ...z, konfig }, s, p), s)
     const out: RychlyStartPohladu = {
       id: s.id,
       nazov: s.nazov,

@@ -29,6 +29,13 @@ import { cisloStlpca, pismenoStlpca, rozlozenieModulu, sirkaStlpca, textHlavicky
 
 const PENIAZE = '#,##0.00\\ [$€-41B];[RED]\\-#,##0.00\\ [$€-41B]'
 const CENA_MJ = '#,##0.00##\\ [$€-41B];[RED]\\-#,##0.00##\\ [$€-41B]'
+/**
+ * Riadok bez ceny / bez množstva (vec bez vybraného výrobku – kolo k17, vlastná položka bez množstva): vzorec ostáva
+ * (import ho číta), nula sa ukáže ako „—“ – tak ako v PDF ponuky, nie „0,00 €“, čo by vyzeralo ako cena (kolo k18 R6)
+ */
+const BEZ_HODNOTY = ';"—"'
+const PENIAZE_BEZ = `${PENIAZE}${BEZ_HODNOTY}`
+const CENA_MJ_BEZ = `${CENA_MJ}${BEZ_HODNOTY}`
 const MNOZSTVO = '#,##0.00#'
 const PERCENTA = '0.0%'
 const SADZBA = '0%'
@@ -57,6 +64,20 @@ function cisloAleboVyraz(hodnota: string | null, vyraz: string | undefined): Hod
     if (v !== null && d(v).eq(d(hodnota))) return { formula: vyraz.slice(1), result: Number(hodnota) }
   }
   return Number(hodnota)
+}
+
+/** Výška riadku hárku na jeden riadok textu (pt, písmo 11) a predvolená výška riadku. */
+const VYSKA_RIADKU_TEXTU = 15
+const VYSKA_RIADKU = 17
+
+/**
+ * Koľko riadkov zaberie zalomený text v stĺpci šírky `sirka` (znaky): riadky textu (`\n` – popisy svietidiel) a každý
+ * po ~1,1 znaku na jednotku šírky. Hárok má pevnú predvolenú výšku riadkov – riadok s dlhým názvom alebo popisom
+ * dostane výšku sám, inak by zalomený text prekryl riadok pod ním (kolo k18 R6).
+ */
+export function riadkyTextu(text: string, sirka: number): number {
+  const naRiadok = Math.max(1, Math.floor(sirka * 1.1))
+  return text.split('\n').reduce((s, r) => s + Math.max(1, Math.ceil(r.trimEnd().length / naRiadok)), 0)
 }
 
 /** Rozsahy riadkov pre SUM: [7, 8, 9, 12] → „G7:G9,G12“. */
@@ -169,7 +190,7 @@ function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu, plat
   const k = lay.konfig
   const ws = wb.addWorksheet(k.harok, {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
-    properties: { defaultRowHeight: 17 },
+    properties: { defaultRowHeight: VYSKA_RIADKU },
   })
   const P = r.predmet as string
   const Q = r.mnozstvo as string
@@ -259,32 +280,43 @@ function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu, plat
       const vp = v.polozky[id] as VysledokPolozky
       zacniBlok(p)
       const rr = riadok++
+      // zarovnanie riadku najprv – nastavenie riadku prepíše zarovnanie už zapísaných buniek (zalomenie dlhých názvov
+      // a popisov by sa stratilo – kolo k18 R6)
+      ws.getRow(rr).alignment = { vertical: 'top' }
+      // bez ceny: ceny za MJ aj sumy riadku „—“; bez množstva (alebo ceny): sumy riadku „—“
+      const cenaMj = vp.bezCeny ? CENA_MJ_BEZ : CENA_MJ
+      const suma = vp.predaj === null ? PENIAZE_BEZ : PENIAZE
+      let riadkov = riadkyTextu(p.predmet, ws.getColumn(P).width ?? sirkaStlpca('predmet'))
       for (const [stlpec, rola] of stlpce) {
         const t = hodnotaPopisu(p, rola)
         if (t !== null) {
           const c = nastav(stlpec, rr, t)
-          if (rola === 'popis' || rola === 'poznamkaInterna' || rola === 'poznamka') c.alignment = { wrapText: true, vertical: 'top' }
+          if (rola === 'popis' || rola === 'poznamkaInterna' || rola === 'poznamka') {
+            c.alignment = { wrapText: true, vertical: 'top' }
+            riadkov = Math.max(riadkov, riadkyTextu(t, ws.getColumn(stlpec).width ?? sirkaStlpca(rola)))
+          }
         }
       }
       nastav(P, rr, p.predmet).alignment = { wrapText: true, vertical: 'top' }
+      if (riadkov > 1) ws.getRow(rr).height = Math.max(VYSKA_RIADKU, riadkov * VYSKA_RIADKU_TEXTU)
       nastav(Q, rr, cisloAleboVyraz(vp.mnozstvo, p.udaje.mnozstvoVyraz), MNOZSTVO)
       // nákup a predaj za MJ podľa režimu ceny (importér z nich režim spozná – docs/analyza/excel.md kap. 6)
       if (p.rezim === 'list') {
-        nastav(PM, rr, cisloN(p.cennikovaCena) ?? null, CENA_MJ)
-        nastav(NM, rr, vzorec(`${PM}${rr}-(${PM}${rr}*${cislo(d(p.rabat ?? '0'))})`, vp.nakupMj), CENA_MJ)
+        nastav(PM, rr, cisloN(p.cennikovaCena) ?? null, cenaMj)
+        nastav(NM, rr, vzorec(`${PM}${rr}-(${PM}${rr}*${cislo(d(p.rabat ?? '0'))})`, vp.nakupMj), cenaMj)
       } else {
-        nastav(NM, rr, cisloAleboVyraz(p.nakupMj, p.udaje.nakupVyraz), CENA_MJ)
+        nastav(NM, rr, cisloAleboVyraz(p.nakupMj, p.udaje.nakupVyraz), cenaMj)
         if (p.rezim === 'fixed') {
-          nastav(PM, rr, cisloAleboVyraz(p.pevnaCena, p.udaje.predajVyraz), CENA_MJ)
+          nastav(PM, rr, cisloAleboVyraz(p.pevnaCena, p.udaje.predajVyraz), cenaMj)
         } else {
           const prirazka = p.rezim === 'own' ? (p.vlastnaPrirazka ?? '0') : modul.prirazka
           const kk = nasobok(prirazka)
-          nastav(PM, rr, vzorec(kk === '1' ? `${NM}${rr}` : `${NM}${rr}*${kk}`, vp.predajMj), CENA_MJ)
+          nastav(PM, rr, vzorec(kk === '1' ? `${NM}${rr}` : `${NM}${rr}*${kk}`, vp.predajMj), cenaMj)
         }
       }
-      nastav(NC, rr, vzorec(`${NM}${rr}*${Q}${rr}`, vp.nakup), PENIAZE)
-      nastav(PC, rr, vzorec(`${PM}${rr}*${Q}${rr}`, vp.predaj), PENIAZE)
-      if (r.ziskRiadku) nastav(r.ziskRiadku, rr, vzorec(`${PC}${rr}-${NC}${rr}`, vp.zisk), PENIAZE)
+      nastav(NC, rr, vzorec(`${NM}${rr}*${Q}${rr}`, vp.nakup), suma)
+      nastav(PC, rr, vzorec(`${PM}${rr}*${Q}${rr}`, vp.predaj), suma)
+      if (r.ziskRiadku) nastav(r.ziskRiadku, rr, vzorec(`${PC}${rr}-${NC}${rr}`, vp.zisk), suma)
       if (r.prirazkaRiadku && r.ziskRiadku) {
         nastav(r.prirazkaRiadku, rr, vzorec(`IF(${NC}${rr}=0,"",${r.ziskRiadku}${rr}/${NC}${rr})`, vp.prirazka), PERCENTA)
       }
@@ -294,7 +326,6 @@ function harokModulu(wb: ExcelJS.Workbook, modul: Modul, v: VysledokModulu, plat
       } else {
         vSucte.push(rr)
       }
-      ws.getRow(rr).alignment = { vertical: 'top' }
     }
     riadok++ // prázdny riadok za sekciou
     vSucteVsetky.push(...vSucte)
