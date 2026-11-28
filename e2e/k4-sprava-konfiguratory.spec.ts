@@ -61,12 +61,14 @@ test.describe('Admin', () => {
     // box tabuľky (components/ui/Tabulka) – tabuľka je v ňom vo vrstve vodorovného posunu
     await overBox(page.locator('[data-rz="zoznam-konfiguratorov"]'))
     const okna = riadokKonfiguratora(page, 'okna')
+    // počet položiek z dát (vzor + položky, ktoré pridalo naplnenie konfigurátora 07 – docs/KOLO-K17.md K4)
+    const polozkyOkien = (await sDatabazou((db) => db.execute<{ n: number }>(sql`select count(*)::int as n from katalog_polozka where modul_kod = 'okna' and aktivna`))).rows[0]!.n
     await expect(okna.locator('td').first()).toHaveText('07')
     await expect(okna.getByRole('link')).toHaveText(/^Okná/)
-    await expect(okna).toContainText(/2\spoložky · \d+\szost/)
+    await expect(okna).toContainText(new RegExp(`${polozkyOkien}\\spoložk(a|y|iek) · \\d+\\szost`))
     if (!jeMobil(page)) {
       await expect(tabulkaKonfiguratorov(page).getByRole('columnheader')).toContainText(['Č.', 'Konfigurátor', 'Položky', 'Zostavy', 'Prirážka', 'Predvybraný v novej zákazke'])
-      await expect(okna.locator('td').nth(3)).toHaveText('2')
+      await expect(okna.locator('td').nth(3)).toHaveText(String(polozkyOkien))
       await expect(okna.locator('td').nth(5)).toContainText(/\d+,\d\s%/)
     }
     // ⋯ skočí rovno na záložku nastavenia
@@ -84,7 +86,7 @@ test.describe('Admin', () => {
     // Položky a ceny = ten istý cenník, iba tohto konfigurátora (bez výberu konfigurátora)
     await expect(panelZalozky(page).getByRole('table', { name: 'Položky cenníka podľa konfigurátora a sekcie' })).toBeVisible()
     await expect(panelZalozky(page).getByLabel('Konfigurátor', { exact: true })).toHaveCount(0)
-    await expect(panelZalozky(page).locator('[data-rz="rozsah-cennika"]')).toHaveText(/^2\spoložky$/)
+    await expect(panelZalozky(page).locator('[data-rz="rozsah-cennika"]')).toHaveText(new RegExp(`^${polozkyOkien}\\spoložk(a|y|iek)$`))
 
     if (test.info().project.name === 'desk-1440') {
       // klávesnica: šípky presúvajú focus, Enter záložku vyberie; Home / End

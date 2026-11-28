@@ -8,6 +8,7 @@ import { dynamicky } from './priprava/k7-skladanie'
 import { zakazkaPodlaNazvu } from './priprava/plan'
 import { boxVymer, docasnaPolozkaCennika } from './priprava/k8'
 import { GENERICKY } from './priprava/k4-skladanie'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Kolo k8 – krok 2 „Výmery“ ponúka prázdne pole bežnej výmery iba vtedy, keď ju potrebuje zapnutý konfigurátor bez
@@ -25,6 +26,9 @@ const ZAKLAD = 'K8 výmery'
 const VYMERY_VZORU = ['Plocha stien', 'Plocha stropov', 'Podlaha – laminát', 'Dlažba 60 × 60', 'Obklad 120 × 60', 'Mozaika 30 × 30', 'Maľba zelená']
 const VETA_IBA_MIESTNOSTI = 'Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Zmeniť a doplniť ich môžete kedykoľvek.'
 const VETA_S_VYMERAMI = 'Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Ostatné výmery sú nepovinné, množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.'
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([GENERICKY])
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 

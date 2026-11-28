@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { zalozTestovacieho } from '@/lib/auth/testy/pomocky'
 import { db } from '@/lib/db/klient'
 import { auditLog, katalogCena, katalogPolozka, konfiguratorDefinicia, mernaJednotka, miestnost, modul, nastavenia, nastavenieModulu, polozka, sablonaMiestnosti, verziaRozpoctu } from '@/lib/db/schema'
+import { bezDefinicie } from '@/lib/db/testy/bez-definicie'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
@@ -24,6 +25,7 @@ import { porovnajRozpocty } from './porovnanie'
 import { jsonbAkoText } from './jadro/audit'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, nacitajRevizie, POPIS_PRIKLADU_CENY, sablonaMiestnostiDb } from './jadro/definicie'
 import { naplnSpravu } from './jadro/naplnenie-spravy'
+import { REGISTER_NAPLNENI } from './jadro/naplnenie/register'
 import { doplnMjPoloziek, mjPoloziekDefinicie, popisDefinicii, prazdnyVysledokDefinicii, type Zaznam } from './jadro/definicie-seed'
 import { NOVE_POLOZKY_03 } from './jadro/definicie/zdravotechnika'
 import { NOVE_POLOZKY_04 } from './jadro/definicie/elektroinstalacia'
@@ -100,8 +102,9 @@ describe('seed definície 01 (naplnSpravu)', () => {
     expect(v1.definicie.sablonyMiestnosti.nove).toBe(9)
     const aktivne = await aktivneDefinicieDb(db())
     definiciaId = aktivne['stavba-praca'] as string
-    // 01, nad ňou 02 Stavba – materiál, 03 Zdravotechnika, 04 Elektroinštalácia a 05 Podlaha (k16)
-    expect(Object.keys(aktivne).sort()).toEqual(['elektroinstalacia', 'podlaha', 'stavba-material', 'stavba-praca', 'zdravotechnika'])
+    // 01, nad ňou 02 Stavba – materiál, 03 Zdravotechnika, 04 Elektroinštalácia a 05 Podlaha (k16) + konfigurátory 06 – 18
+    // z registra naplnení (k17)
+    expect(Object.keys(aktivne).sort()).toEqual(['elektroinstalacia', 'podlaha', 'stavba-material', 'stavba-praca', 'zdravotechnika', ...REGISTER_NAPLNENI.map((n) => n.kod)].sort())
     const revizia = (await nacitajRevizie(db(), [definiciaId])).get(definiciaId)
     expect(revizia).toMatchObject({ modulKod: 'stavba-praca', revizia: 1 })
     definicia = revizia!.definicia
@@ -738,8 +741,14 @@ describe('seed definície 01 (naplnSpravu)', () => {
     const s = await sablonaMiestnostiDb(db())
     expect(s.find((x) => x.nazov === 'Kúpeľňa')).toMatchObject({ kod: 'kupelna', dlzka: '2.4', sirka: '1.8', dvere: 1, okna: 0, znacky: ['mokra', 'kupelna', 'izba'], vNovejZakazke: false })
     expect(await aktivneDefinicieDb(db(), [])).toEqual({})
-    // konfigurátor bez definície (k16: Podlaha ju má – druhý kód je posledný v poradí, `GENERICKY` z e2e/priprava)
-    expect(await aktivneDefinicieDb(db(), ['stavba-praca', 'rezijne-naklady'])).toEqual({ 'stavba-praca': definiciaId })
+    // konfigurátor bez definície sa vynechá (k16: Podlaha ju má – druhý kód je posledný v poradí, `GENERICKY` z e2e/priprava;
+    // od k17 má definíciu každý modul – test si ju zruší)
+    const obnov = await bezDefinicie(db(), ['rezijne-naklady'])
+    try {
+      expect(await aktivneDefinicieDb(db(), ['stavba-praca', 'rezijne-naklady'])).toEqual({ 'stavba-praca': definiciaId })
+    } finally {
+      await obnov()
+    }
     expect(await cenyKatalogovDb(db(), [])).toEqual({ ceny: {}, polozky: {} })
     expect(await nacitajDefinicie(db(), [])).toEqual({})
   })

@@ -5,12 +5,13 @@
  * odtlačok náhľadu, CSV v UTF-8 aj Windows-1250, oprávnenia.
  */
 import ExcelJS from 'exceljs'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
 import { auditLog, dodavatel, katalogCena, katalogPolozka } from '@/lib/db/schema'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika, zalozDodavatela, zoznamCennika } from '@/lib/sprava/akcie'
 import { citajCsv, citajXlsx, dekodujCsv, modulZTextu, parsujCsv, STLPCE_CENNIKA } from './import'
+import { polozkyZNaplnenia } from '@/lib/db/testy/bez-definicie'
 import { ok, pripravSpravu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -28,6 +29,20 @@ async function exportXlsx(): Promise<ExcelJS.Workbook> {
   const zosit = new ExcelJS.Workbook()
   await zosit.xlsx.load(Buffer.from(e.subor.base64, 'base64') as unknown as ArrayBuffer)
   return zosit
+}
+
+/**
+ * Položky Dverí, ktoré pridalo naplnenie konfigurátora 11 (k17, pribúdajú s definičným balíkom): export ich má, test
+ * importu pracuje s položkami vzoru (riadky súboru a počty ostávajú) – ich riadky zo zošita vynechá.
+ */
+async function noveZNaplnenia(): Promise<Set<string>> {
+  const ids = [...(await polozkyZNaplnenia(db(), 'dvere'))]
+  return new Set(ids.length === 0 ? [] : (await db().select({ nazov: katalogPolozka.nazov }).from(katalogPolozka).where(inArray(katalogPolozka.id, ids))).map((x) => x.nazov))
+}
+
+function bezRiadkov(h: ExcelJS.Worksheet, nazvy: ReadonlySet<string>): void {
+  const stlpec = STLPCE_CENNIKA.findIndex((s) => s.hlavicka === 'Názov') + 1
+  for (let i = h.rowCount; i >= 2; i--) if (nazvy.has(String(h.getRow(i).getCell(stlpec).value))) h.spliceRows(i, 1)
 }
 
 async function naBajty(zosit: ExcelJS.Workbook): Promise<Uint8Array> {
@@ -74,16 +89,18 @@ describe('export', () => {
     const harok = zosit.worksheets[0]!
     const hlavicka = (harok.getRow(1).values as unknown[]).slice(1)
     expect(hlavicka).toEqual([...STLPCE_CENNIKA.map((s) => s.hlavicka), 'Predaj / MJ', 'Prirážka modulu %', 'Použitá v zákazkách'])
-    expect(harok.actualRowCount).toBe(12)
+    // všetky položky Dverí: vzor (11) + položky, ktoré pridalo naplnenie konfigurátora 11 (k17)
+    const nove = (await noveZNaplnenia()).size
+    expect(harok.actualRowCount).toBe(12 + nove)
     const t = await citajXlsx(await naBajty(zosit))
-    expect(t.riadky).toHaveLength(11)
+    expect(t.riadky).toHaveLength(11 + nove)
     expect(t.riadky[0]!.bunky[1]).toBe('Vstupné dvere bezpečnostné – plné bezfalcové, DPB 2')
 
     const csv = ok(await exportCennika('csv', { modul: 'dvere' }))
     expect(csv.subor).toMatchObject({ nazov: expect.stringMatching(/^cennik-\d{4}-\d{2}-\d{2}\.csv$/), typ: 'text/csv; charset=utf-8' })
     const text = Buffer.from(csv.subor.base64, 'base64').toString('utf8')
     expect(text.startsWith('﻿Kód;Názov;Konfigurátor;Sekcia')).toBe(true)
-    expect(citajCsv(Buffer.from(csv.subor.base64, 'base64')).riadky).toHaveLength(11)
+    expect(citajCsv(Buffer.from(csv.subor.base64, 'base64')).riadky).toHaveLength(11 + nove)
     expect(await exportCennika('pdf' as 'csv')).toMatchObject({ ok: false, dovod: 'neplatne' })
   })
 })
@@ -125,6 +142,7 @@ describe('import', () => {
     await zalozDodavatela({ nazov: 'Drevo Import s.r.o.' })
     const zosit = await exportXlsx()
     const h = zosit.worksheets[0]!
+    bezRiadkov(h, await noveZNaplnenia())
     const stlpec = (hlavicka: string) => STLPCE_CENNIKA.findIndex((s) => s.hlavicka === hlavicka) + 1
     const riadokPodla = (nazov: string) => {
       let najdeny = 0

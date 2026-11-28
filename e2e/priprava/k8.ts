@@ -8,6 +8,7 @@ import { katalogPolozka } from '../../lib/db/schema/katalog.ts'
  * definície (`bezneVymeryKroku`): `e2e/k8-vymery.spec.ts`, `e2e/k4-vymery.spec.ts`.
  *
  * ```ts
+ * modulyBezDefinicie([GENERICKY])   // od k17 má definíciu aj 18 – bez nej iba takto (bez-definicie.ts)
  * const zmaz = await docasnaPolozkaCennika({ nazov: 'K8 farba', modulKod: GENERICKY, vazba: 'malba_biela' })   // GENERICKY z k4-skladanie
  * try { … } finally { await zmaz() }
  * await expect(boxVymer(page)).toHaveCount(0)

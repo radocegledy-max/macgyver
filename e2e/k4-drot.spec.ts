@@ -22,6 +22,7 @@ import {
 } from './priprava/k4-skladanie'
 import { rozpocetZakazky } from './priprava/plan'
 import { expect, test } from './priprava/test'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Drôty novej cesty (Koncept 3) – správanie, ktoré prestavba rozhrania nesmela pokaziť, overené na desktope (nejde
@@ -35,6 +36,9 @@ const ZAKLAD = 'K4 drôty'
 const CENNIK = 'E2E drôty'
 const SERVER = { timeout: 20_000 }
 const obsahuje = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, `[ ${NB}\u202f]`))
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([SANITA, 'calunenie'])
 
 test.beforeEach(async ({ page }, testInfo) => {
   void page

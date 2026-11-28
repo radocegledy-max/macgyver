@@ -8,6 +8,7 @@ import { dlazdica, hlavickaDlazdice, otvorDynamicky, riadokVyskytu, vyskyty as v
 import { pocetNavrhovAi, pridajRucnuPolozku } from './priprava/k12'
 import { rozpocetZakazky } from './priprava/plan'
 import { expect, test } from './priprava/test'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Kontrola súvislostí v dynamickom konfigurátore ponúkne prácu, nie položku (kolo k12, docs/AGENT.md §11): v Skladaní
@@ -22,6 +23,9 @@ const ZAKLAD = 'K12 súvislosti práce'
 const SERVER = { timeout: 20_000 }
 /** zákazka s tromi miestnosťami ukážky (Obývačka m1, Spálňa m2, Kúpeľňa m3) a zapnutým 01 bez volieb */
 const MIESTNOSTI = MIESTNOSTI_UKAZKY.filter((m) => ['Obývačka', 'Spálňa', 'Kúpeľňa'].includes(m.nazov))
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([SANITA])
 
 test.describe.configure({ mode: 'serial' })
 

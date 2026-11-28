@@ -8,6 +8,7 @@ import { riadokPolozky, konfigurator, mnozstvo, otvorSkladanie, SANITA, upracCen
 import { sDatabazou } from './priprava/k4-sprava'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E, STAV_PRIHLASENIA } from './priprava/stav'
 import { expect, test } from './priprava/test'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Bezpečnosť a celistvosť dát naprieč novou cestou (doplnky z auditu zmazaných testov starého rozhrania):
@@ -20,6 +21,9 @@ import { expect, test } from './priprava/test'
 const ZAKLAD = 'K4 bezpečnosť'
 const CENNIK = 'E2E bezpečnosť'
 const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'správanie nezávisí od šírky okna')
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([SANITA])
 
 test.afterAll(async () => {
   await upracZakazky(ZAKLAD)
