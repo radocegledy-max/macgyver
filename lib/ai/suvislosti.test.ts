@@ -105,8 +105,11 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     const kody = (kod: string) => pravidlaModulu(kod).map((p) => p.kod)
     expect(kody('stavba-praca')).toEqual(['stierkovanie-penetracia', 'obklad-sparovanie', 'dlazba-nivelizacia', 'sprcha-hydroizolacia'])
     expect(kody(SANITA)).toEqual(['umyvadlo-bateria-sifon', 'sprchovy-kut-bateria-odtok', 'zavesne-wc-modul-tlacidlo', 'dlazba-pokladka', 'obklad-montaz'])
-    expect(kody('vstavany-nabytok')).toEqual(['drez-bateria', 'nabytok-montaz-doprava'])
-    for (const kod of ['stavba-material', 'zdravotechnika', 'kamenarstvo', 'okna', 'kovovyroba', 'calunenie', 'klimatizacie', 'rezijne-naklady']) {
+    // kolo k17: linka → drez (v 12), čalúnenie → doprava, klimatizácie: potrubie v drážke → drážkovanie (dátami)
+    expect(kody('vstavany-nabytok')).toEqual(['drez-bateria', 'nabytok-montaz-doprava', 'linka-drez'])
+    expect(kody('calunenie')).toEqual(['calunenie-doprava'])
+    expect(kody('klimatizacie')).toEqual(['klimatizacia-drazka'])
+    for (const kod of ['stavba-material', 'zdravotechnika', 'kamenarstvo', 'okna', 'kovovyroba', 'rezijne-naklady']) {
       expect(kody(kod)).toEqual([])
       expect(vyhodnotSuvislosti(vzorovaZakazka(), kod)).toEqual([])
     }
@@ -136,12 +139,34 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
       [
         ['splnene', 'Drez má batériu'],
         ['splnene', 'Vstavaný nábytok má montáž a dopravu'],
+        ['splnene', 'Kuchynská linka má drez'],
       ],
     ],
     ['elektrospotrebice', [['splnene', 'Spotrebiče majú dopravu']]],
     ['mobiliar', [['splnene', 'Mobiliár má dopravu']]],
+    ['calunenie', [['splnene', 'Čalúnenie má dopravu']]],
+    ['klimatizacie', [['splnene', 'Potrubie klimatizácie v drážke má drážkovanie']]],
   ])('vzor: %s', (kod, ocakavane) => {
     expect(texty(vzorovaZakazka(), kod)).toEqual(ocakavane)
+  })
+
+  it('kolo k17 dátami: linka bez drezu (tichý riadok – patrí do 12), čalúnenie bez dopravy (návrh), drážka bez drážkovania', () => {
+    const r = vzorovaZakazka()
+    const bezDrezu = upravModul(r, 'drez-bateria-a-vybavenie-kuchyne', () => ({ zapnuty: false }))
+    expect(kontrola(bezDrezu, 'vstavany-nabytok', 'linka-drez')).toMatchObject({
+      stav: 'chyba',
+      text: 'Kuchynská linka nemá drez',
+      poznamka: 'Drez je iba v konfigurátore „Drez, batéria a vybavenie kuchyne“, ktorý je vypnutý – v ponuke nebude.',
+      novyNavrh: null,
+    })
+    expect(kontrola(bezDrezu, 'vstavany-nabytok', 'linka-drez').spustace.map((x) => x.predmet)).toEqual(['02_KUCHYNSKÁ LINKA', '11_KUCHYNSKÁ LINKA'])
+    const doprava = r.moduly.find((m) => m.kod === 'calunenie')?.polozky.find((x) => x.predmet.startsWith('Doprava'))
+    const a = aplikujDavku(r, [{ typ: 'polozka.odstran', modul: 'calunenie', id: doprava?.id ?? '' }])
+    if (!a.ok) throw new Error(a.chyba.dovod)
+    const cal = kontrola(a.rozpocet, 'calunenie', 'calunenie-doprava')
+    expect([cal.stav, cal.text, cal.novyNavrh?.nazov]).toEqual(['chyba', 'Čalúnenie nemá dopravu', 'Pridať „Doprava“'])
+    const bezDrazky = upravModul(upravModul(r, 'elektroinstalacia', () => ({ zapnuty: false })), 'stavba-praca', () => ({ zapnuty: false }))
+    expect(kontrola(bezDrazky, 'klimatizacie', 'klimatizacia-drazka')).toMatchObject({ stav: 'chyba', text: 'Potrubie klimatizácie v drážke nemá drážkovanie', novyNavrh: null })
   })
 
   it('spúšťače a splnenie na vzore: správne položky (prístroje, nie kryty; dvere, nie zárubne; svietidlá bez doplnkov)', () => {
