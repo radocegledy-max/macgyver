@@ -179,16 +179,16 @@ function vystupy(): Record<string, unknown> {
 
 /** Odtlačky výstupu 09 nad jadrom kola k17 (koniec fázy A). */
 const ODTLACKY: Record<string, string> = {
-  definicia: '797dea96a1708082454ac99bcf6960929578c85903eaab898708a97229a8aaf4',
+  definicia: '5bc9b3a5fc17686c1c4d87dce4adc1ab2365a55debfd3c35694d638c1bfea6da',
   starty: 'fe5fca27e775ffe6ea13dbfab68d78b0b7690bbe33a7b74d8ea95b61906bc3da',
   pridajZoStartu: 'fdea6bdb2e6cfe22a1d4b8fee69a484803b1f9d780731e5e47c2ccb2e97aae05',
   pridajNadZapnutymi: 'fe45d19985bb11feb0c1cbf1955f48ef6513a21c71f750535e11e15a826134b7',
-  generovanie: 'a02fa8b7cb39006b0c145bca2302901b25f41e0ad6aec499dc3f510ff2c19770',
-  odhad: '994dfd9977b495ae4345c56733caaa1ac3dbf6681c1b647978c3ae2f703d4404',
+  generovanie: '338cc0fb417698993368b5b4e5f12d457252dde075ab1c2c2f8b1f018a5cda54',
+  odhad: 'd541c03bd6bd2ca01470f7f0ccab241a8c13ebf3713912d83282bc3f28d02a4c',
   noveVyskyty: '0b0455755bca076675bacc0f5dbcbc44b8b24f99998f6853b80b10af498bc80d',
   snimkaVolieb: '0c74c296c544c9a97415bae4524137550df2f710f570353ff0438c473696651a',
   akcie: 'cb374484efbb48e8e093f76299ff4b2754d2bdba5c63bb4725c7ab6350107a05',
-  nahodne: '403d32f8090a023a180159d3d4c7fa030f5ac75747de1c2463dbbe8863244edb',
+  nahodne: '732057248aba2bf15de4a5ce0df625a73b21f602ae58d639566163466a7e556d',
 }
 
 describe('výstup 09 bez zmeny (bajtovo)', () => {

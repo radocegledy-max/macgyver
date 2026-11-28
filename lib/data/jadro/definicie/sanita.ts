@@ -285,6 +285,7 @@ export function definiciaSanita(k: OdkazyNaplnenia): DefiniciaKonfiguratora {
   }
 
   // --- 1) Dlažba a obklad – karty výrobkov nad plochami práce 01 (J-N1-1, J-N1-2) -------------------------------
+  // karty bez krátkeho názvu – pás a oznam povedia celé meno („Dlažba 60 × 60 na tie isté plochy“, §2.1)
   const vyrobok = (nazov: string, predvolena: string, vlastna: string, volby: VolbaCeny[]): Parameter => ({
     typ: 'cena',
     id: 'vyrobok',
@@ -306,7 +307,7 @@ export function definiciaSanita(k: OdkazyNaplnenia): DefiniciaKonfiguratora {
     sekcia: sekcia(P.dlazba, S.obklad),
     znacky: [ZNACKA_OBKLAD],
     mnozstvo: { druh: 'plochyPrace', modul: KOD_MODULU_01, dlazdica: 'dlazba', ak: null },
-    parametre: [vyrobok('Dlažba', 'dlazba60', 'Iná dlažba', [vCena('dlazba60', 'Dlažba 60 × 60', k.kat(P.dlazba), { kratko: '60 × 60', balenie: '1.08' })]), REZERVA_09],
+    parametre: [vyrobok('Dlažba', 'dlazba60', 'Iná dlažba', [vCena('dlazba60', 'Dlažba 60 × 60', k.kat(P.dlazba), { balenie: '1.08' })]), REZERVA_09],
     nazovRiadku: [MAT, M],
     opakovanie: { pridatText: 'ďalšiu dlažbu' },
     kartyVolieb: { parameter: 'vyrobok', nadpis: 'Pridaná dlažba' },
@@ -334,8 +335,8 @@ export function definiciaSanita(k: OdkazyNaplnenia): DefiniciaKonfiguratora {
     mnozstvo: { druh: 'plochyPrace', modul: KOD_MODULU_01, dlazdica: 'obklad', ak: null },
     parametre: [
       vyrobok('Obklad', 'obklad120', 'Iný obklad', [
-        vCena('obklad120', 'Obklad 60 × 120', k.kat(P.obklad120), { kratko: '60 × 120', balenie: '1.44' }),
-        vCena('mozaika', 'Mozaika 30 × 30', k.kat(P.mozaika), { kratko: 'mozaika', balenie: '1' }),
+        vCena('obklad120', 'Obklad 60 × 120', k.kat(P.obklad120), { balenie: '1.44' }),
+        vCena('mozaika', 'Mozaika 30 × 30', k.kat(P.mozaika), { balenie: '1' }),
       ]),
       REZERVA_09,
     ],
