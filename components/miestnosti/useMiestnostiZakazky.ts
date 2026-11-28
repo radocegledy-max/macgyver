@@ -28,14 +28,17 @@ function sKusmi(o: OznamMiestnosti, r: Pick<Rozpocet, 'moduly'>, definicie: Defi
 /**
  * Zmena miestností zákazky (krok 2 aj pás miestností konfigurátora): každá zmena z editora = jedna dávka `operacieKonfiguratora({ miestnosti })`
  * (miestnosť + zosúladené riadky všetkých konfigurátorov s voľbami) cez obchod rozpočtu – Vrátiť zmenu, Ctrl Z,
- * ukladanie a audit ako pri iných zmenách. Pridanie a odobratie má oznam s **Vrátiť** pre spodnú lištu (nová operácia,
- * nie krok histórie); oznam zmizne, keď ho Vrátiť zmenu / Ctrl Z vráti, alebo ho nahradí ďalší. Po Vrátiť ide focus
- * späť na ✕ obnoveného riadku, resp. na „Pridať miestnosť“.
+ * ukladanie a audit ako pri iných zmenách. Pridanie a odobratie má oznam s **Vrátiť** pre spodnú lištu: kým je zmena
+ * posledným krokom histórie, Vrátiť = krok späť (to isté ako Ctrl Z – Ctrl Z potom pokračuje starším krokom, miestnosť
+ * znova neodoberie; kolo k18 R4), keď medzitým pribudol iný krok, spätná zmena (nová operácia); oznam zmizne, keď ho
+ * Vrátiť zmenu / Ctrl Z vráti, alebo ho nahradí ďalší. Po Vrátiť ide focus späť na ✕ obnoveného riadku, resp. na
+ * „Pridať miestnosť“.
  */
 export function useMiestnostiZakazky(definicie: Definicie): { zmen: (ops: Operacia[], znacka?: string) => void; oznam: Hlasenie | null } {
   const obchod = useObchod()
   const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti)
-  const [oznam, setOznam] = useState<OznamMiestnosti | null>(null)
+  // oznam a krok histórie, ktorý zmena pridala
+  const [oznam, setOznam] = useState<(OznamMiestnosti & { krok: number | null }) | null>(null)
   const [chyba, setChyba] = useState<string | null>(null)
   const fokusPo = useRef<string | null>(null)
   useEffect(() => {
@@ -66,11 +69,14 @@ export function useMiestnostiZakazky(definicie: Definicie): { zmen: (ops: Operac
   const zmen = (ops: Operacia[], znacka?: string) => {
     const r = obchod.stav().rozpocet
     const o = oznamMiestnosti(ops, r.miestnosti)
-    if (vykonaj(ops, znacka) && o) setOznam(o.druh === 'odobrata' ? sKusmi(o, r, definicie) : o)
+    if (vykonaj(ops, znacka) && o) setOznam({ ...(o.druh === 'odobrata' ? sKusmi(o, r, definicie) : o), krok: obchod.poslednyKrok() })
   }
 
-  const vrat = (o: OznamMiestnosti) => {
-    if (!vykonaj(o.vratit)) return
+  const vrat = (o: OznamMiestnosti & { krok: number | null }) => {
+    // posledný krok histórie = krok späť (ako Ctrl Z), inak spätná zmena
+    const v = o.krok !== null && obchod.poslednyKrok() === o.krok ? obchod.spat() : null
+    if (v) setChyba(v.ok ? null : v.chyba)
+    if (v ? !v.ok : !vykonaj(o.vratit)) return
     setOznam(null)
     // Vrátiť zanikne – focus na ✕ obnovenej miestnosti, po vrátení pridania na „Pridať miestnosť“
     fokusPo.current = o.druh === 'odobrata' ? `[data-miestnost="${o.kod}"] [data-rz="odobrat-miestnost"]` : '[data-rz="pridat-miestnost"], [data-rz="cipy-miestnosti"] button'

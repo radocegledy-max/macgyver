@@ -152,6 +152,39 @@ describe('história', () => {
     expect(o.stav().historia.spat).toBe(0)
     expect(o.stav().ukladanie.cakajuce).toBe(0)
   })
+
+  it('id kroku navrchu (kolo k18 R4): nový krok nové id, zlúčená zmena to isté, Späť / Znova ho posunú, nahradenie ho zmaže', () => {
+    const h = hodiny()
+    const o = obchod(VZOR, simulovanyServer(VZOR).ulozit, { hodiny: h.cas })
+    expect([o.poslednyKrok(), o.stav().poslednyKrok]).toEqual([null, null])
+    ok(o.vykonaj(mnozstvo(o, r(28), '3')))
+    const prvy = o.poslednyKrok()
+    expect(prvy).not.toBeNull()
+    ok(o.vykonaj(zapisBunku(o.stav().rozpocet, S, 'mk:m', '21'), { znacka: 'mk' }))
+    const druhy = o.poslednyKrok()
+    expect(druhy).not.toBe(prvy)
+    // posuvník v tom istom kroku – id ostane, snímka ho má tiež
+    h.posun(300)
+    ok(o.vykonaj(zapisBunku(o.stav().rozpocet, S, 'mk:m', '22'), { znacka: 'mk' }))
+    expect([o.poslednyKrok(), o.stav().poslednyKrok]).toEqual([druhy, druhy])
+    // dávka bez zmeny krok nepridá
+    ok(o.vykonaj([]))
+    expect(o.poslednyKrok()).toBe(druhy)
+    // Späť = navrchu predchádzajúci krok, Znova ho vráti s tým istým id
+    ok(o.spat())
+    expect(o.poslednyKrok()).toBe(prvy)
+    ok(o.znova())
+    expect(o.poslednyKrok()).toBe(druhy)
+    ok(o.spat())
+    ok(o.spat())
+    expect(o.poslednyKrok()).toBeNull()
+    // nový krok po Späť má nové id (nie id vráteného kroku)
+    ok(o.vykonaj(mnozstvo(o, r(28), '4')))
+    const treti = o.poslednyKrok()
+    expect([treti === prvy, treti === druhy]).toEqual([false, false])
+    o.nahradStav({ rozpocet: VZOR, verziaRozpoctuId: 'v2', verzie: verzieRozpoctu(VZOR) })
+    expect(o.poslednyKrok()).toBeNull()
+  })
 })
 
 describe('ukladanie', () => {

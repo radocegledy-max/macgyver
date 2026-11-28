@@ -35,7 +35,8 @@ export type DataDynamicka = {
 /** Slot „Uložiť do Správy“ (`UlozitDoSpravy` zo Správy, zapojí ho `KonfiguratorModulu`; iba Admin). */
 export type SlotUlozenia = (vstup: VstupUlozeniaDoSpravy) => ReactNode
 
-type Oznam = { text: string; spat: number; fokus: string | null }
+/** Oznam s Vrátiť: krok histórie, ku ktorému patrí (`poslednyKrok` obchodu – kolo k18 R4). */
+type Oznam = { text: string; krok: number; fokus: string | null }
 
 export type MoznostiZmeny = {
   /** rovnaká značka do 900 ms = jeden krok Vrátiť (písanie do poľa, ťahanie farby) */
@@ -156,7 +157,8 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti)
   const vypocet = useRozpocet((s) => s.rozpocet.vypocetMiestnosti)
   const vm = useVysledok((v) => v.moduly[kod]) as VysledokModulu
-  const spat = useRozpocet((s) => s.historia.spat)
+  // krok navrchu histórie: oznam s Vrátiť platí, kým je jeho krok posledný (Vrátiť = krok späť ako Ctrl Z – kolo k18 R4)
+  const posledny = useRozpocet((s) => s.poslednyKrok)
   const { definiciaId, cenyDefinicie } = data.konfigurator
   const ulozenyKonfig = modul.konfig
   const konfig = useMemo(() => konfigModulu({ konfig: ulozenyKonfig }, definiciaId), [ulozenyKonfig, definiciaId])
@@ -213,24 +215,25 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const [otvoreny, otvor] = useState<string | null>(null)
   const [vlastnaForma, nastavVlastnuFormu] = useState<{ vyskyt: string; parameter: string } | null>(null)
 
-  // miestnosti z pásu: ten istý hák ako krok 2 (zosúladenie, oznam „Pridaná / Odobratá miestnosť“ s Vrátiť); oznam
-  // platí, kým sa história nepohla – ďalšia zmena ho nahradí ako oznamy volieb
+  // miestnosti z pásu: ten istý hák ako krok 2 (zosúladenie, oznam „Pridaná / Odobratá miestnosť“ s Vrátiť – kým je
+  // jeho krok posledný, Vrátiť = krok späť); oznam platí, kým je krok navrchu – ďalšia zmena ho nahradí ako oznamy volieb
   const miestnostiZakazky = useMiestnostiZakazky(definicie)
-  const [spatPoMiestnosti, setSpatPoMiestnosti] = useState<number | null>(null)
+  const [krokMiestnosti, setKrokMiestnosti] = useState<number | null>(null)
   const zmenMiestnosti = useCallback(
     (ops: Operacia[], znacka?: string) => {
       miestnostiZakazky.zmen(ops, znacka)
       setOznam(null)
-      setSpatPoMiestnosti(obchod.stav().historia.spat)
+      setKrokMiestnosti(obchod.poslednyKrok())
     },
     [miestnostiZakazky, obchod],
   )
 
+  /** Po čine: oznam patrí kroku, ktorý čin pridal (bez zmeny rozpočtu krok nevznikol – oznam nie je). */
   const poCine = useCallback(
-    (moznosti: MoznostiZmeny | undefined) => {
-      if (moznosti?.oznam) {
-        const o = { text: moznosti.oznam, spat: obchod.stav().historia.spat, fokus: moznosti.fokus ?? null }
-        setOznam(o)
+    (moznosti: MoznostiZmeny | undefined, pred: unknown) => {
+      const krok = obchod.poslednyKrok()
+      if (moznosti?.oznam && krok !== null && obchod.stav().rozpocet !== pred) {
+        setOznam({ text: moznosti.oznam, krok, fokus: moznosti.fokus ?? null })
         oznamCitacke(korenRef.current, moznosti.oznam)
       } else setOznam(null)
     },
@@ -247,9 +250,10 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
         throw e
       }
       const znacka = moznosti?.znacka ?? pisanieRef.current
+      const pred = obchod.stav().rozpocet
       const v = obchod.vykonaj(operacie, znacka ? { znacka } : undefined)
       if (!v.ok) return false
-      poCine(moznosti)
+      poCine(moznosti, pred)
       return true
     },
     [obchod, definicie, kod, cenyDefinicie, poCine],
@@ -269,17 +273,19 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const vykonajSOznamom = useCallback(
     (operacie: readonly Operacia[], moznosti?: MoznostiZmeny) => {
       if (operacie.length === 0) return false
+      const pred = obchod.stav().rozpocet
       const v = obchod.vykonaj(operacie, moznosti?.znacka ? { znacka: moznosti.znacka } : undefined)
       if (!v.ok) return false
-      poCine(moznosti)
+      poCine(moznosti, pred)
       return true
     },
     [obchod, poCine],
   )
 
-  // oznam platí, kým sa história nepohla (Vrátiť zmenu, Ctrl Z alebo ďalšia zmena ho skryjú)
+  // oznam platí, kým je jeho krok posledný v histórii (Vrátiť zmenu, Ctrl Z alebo ďalšia zmena ho skryjú) – jeho Vrátiť
+  // je preto vždy krok späť (to isté ako Ctrl Z; Ctrl Z potom pokračuje starším krokom)
   const oznamVolieb = useMemo<Hlasenie | null>(() => {
-    if (!oznamStav || oznamStav.spat !== spat) return null
+    if (!oznamStav || oznamStav.krok !== posledny) return null
     return {
       druh: 'ok',
       text: oznamStav.text,
@@ -296,8 +302,8 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
         },
       },
     }
-  }, [oznamStav, spat, obchod])
-  const oznam = oznamVolieb ?? (miestnostiZakazky.oznam && (miestnostiZakazky.oznam.druh === 'chyba' || spatPoMiestnosti === spat) ? miestnostiZakazky.oznam : null)
+  }, [oznamStav, posledny, obchod])
+  const oznam = oznamVolieb ?? (miestnostiZakazky.oznam && (miestnostiZakazky.oznam.druh === 'chyba' || (krokMiestnosti !== null && krokMiestnosti === posledny)) ? miestnostiZakazky.oznam : null)
 
   const hodnota = useMemo<HodnotaDynamicka>(
     () => ({
