@@ -21,14 +21,18 @@ import { otvorStranku } from './hydratacia.ts'
  * ```
  */
 
-/** Konfigurátor Batérie / sanita (7 krokov, zostavy v cenníku). */
+/**
+ * Konfigurátor Batérie / sanita (7 krokov, zostavy v cenníku) – ako tabuľkový iba s `modulyBezDefinicie([SANITA])`
+ * (`bez-definicie.ts`; od k17 má definíciu 09).
+ */
 export const SANITA = 'baterie-sanita-obklad-dlazba-radiatory'
 
 /**
- * Konfigurátor bez definície s jednou sekciou, posledný v poradí (Režijné náklady – 18, sekcia „Práca“, 21 položiek po
- * 17,50 € / hod) – testy starého tabuľkového konfigurátora a väzieb na bežné výmery (krok 2). Kolo k16:
- * Podlaha je dynamický konfigurátor 05, testy, ktoré ju brali ako tabuľkový, idú sem; ďalšie kolá menia iba toto miesto
- * (docs/KONFIGURATOR-PODLAHA.md §8.5, §10.1 bod 9).
+ * Konfigurátor s jednou sekciou, posledný v poradí (Režijné náklady – 18, sekcia „Práca“, 21 položiek po 17,50 € / hod)
+ * – testy starého tabuľkového konfigurátora a väzieb na bežné výmery (krok 2). Kolo k16: Podlaha je dynamický
+ * konfigurátor 05, testy, ktoré ju brali ako tabuľkový, idú sem (docs/KONFIGURATOR-PODLAHA.md §8.5, §10.1 bod 9).
+ * Kolo k17: definíciu má každý modul 01 – 18 – **bez definície iba s `modulyBezDefinicie([GENERICKY])`** /
+ * `bezDefinicie` (`bez-definicie.ts`, docs/KOLO-K17.md K6, docs/KONFIGURATOR-REZIA.md §6.2).
  */
 export const GENERICKY = 'rezijne-naklady'
 

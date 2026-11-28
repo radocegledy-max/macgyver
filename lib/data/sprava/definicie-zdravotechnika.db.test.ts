@@ -23,6 +23,8 @@ import { nacitajVerziu, type NacitanaVerzia } from '../jadro/riadky'
 import { ulozDavkuDb } from '../jadro/ukladanie'
 import { poslednaVerzia, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
+import { bezDefinicie } from '@/lib/db/testy/bez-definicie'
+import { bezRegistra, registraVPoradi } from '@/lib/testy/naplnenie'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -93,20 +95,27 @@ describe('načítanie a uloženie definície 03', () => {
     const d = await nacitaj()
     expect(d).toMatchObject({ modulKod: KOD, revizia: 1, pouziva: 0, prirazka: '0.1' })
     expect(d.definicia?.kroky.map((k) => k.nazov)).toEqual(['Rozvody', 'Kúpeľňa a WC', 'Kuchyňa', 'Kúrenie', 'Na záver'])
-    expect(d.ine.map((z) => [z.kod, z.nazov])).toEqual([
+    // konfigurátory 06 – 18 z registra naplnení (k17) sú za nimi v poradí modulov – tu sa rátajú iba 01 – 05
+    expect(d.ine.filter((z) => bezRegistra([z.kod]).length > 0).map((z) => [z.kod, z.nazov])).toEqual([
       ['stavba-praca', 'Stavba – práca'],
       ['stavba-material', 'Stavba – materiál'],
       // od kola k15 aj 04 Elektroinštalácia, od k16 aj 05 Podlaha
       ['elektroinstalacia', 'Elektroinštalácia'],
       ['podlaha', 'Podlaha'],
     ])
+    expect(d.ine.map((z) => z.kod).slice(4)).toEqual(registraVPoradi(KOD))
     expect(miestoDlazdice(d.ine[0]!.definicia, 'malba')?.dlazdica.nazov).toBeTruthy()
     // zdroj materiálu = konfigurátor, ktorý sám nepočíta z iného (od kola k15 aj 04)
-    expect(d.zdroje.map((z) => z.kod)).toEqual(['stavba-praca', 'elektroinstalacia', 'podlaha'])
+    expect(bezRegistra(d.zdroje.map((z) => z.kod))).toEqual(['stavba-praca', 'elektroinstalacia', 'podlaha'])
     expect(d.polozky[await idPolozky('Montáž vane')]).toMatchObject({ priklad: true, nakupMj: '86.3636' })
     // editor 01 vidí 02 – 05, konfigurátor bez dlaždíc všetkých päť (od k16 aj 05 Podlaha)
-    expect((await nacitaj('stavba-praca')).ine.map((z) => z.kod)).toEqual(['stavba-material', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
-    expect((await nacitaj('okna')).ine.map((z) => z.kod)).toEqual(['stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
+    expect(bezRegistra((await nacitaj('stavba-praca')).ine.map((z) => z.kod))).toEqual(['stavba-material', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
+    const obnov = await bezDefinicie(db(), ['okna'])
+    try {
+      expect(bezRegistra((await nacitaj('okna')).ine.map((z) => z.kod))).toEqual(['stavba-praca', 'stavba-material', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
+    } finally {
+      await obnov()
+    }
   })
 
   it('WC: kam ide prvý kus, nový riadok s počtom na kus 2 iba pri voľbe – uloží sa (nepoužitá revízia na mieste)', async () => {
@@ -152,7 +161,13 @@ describe('načítanie a uloženie definície 03', () => {
     const zlaZnacka = nahradDlazdicu(def, { ...rozvody, sucasti: rozvody.sucasti.map((s) => (s.id === 'pripojenia' ? { ...s, mnozstvo: { druh: 'kusyDlazdic' as const, znacka: 'elektro', tvary: ['a', 'b', 'c'] as [string, string, string] } } : s)) })
     expect(await ulozDefiniciu(KOD, zlaZnacka, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Rozvody › Nové rozvody vody a kanalizácie › súčasť Pripojenia: Značku „elektro“ nemá žiadna dlaždica – nie je čo rátať.' })
     const kroky = def.kroky.map((k) => (k.id === 'kurenie' ? { ...k, odporucania: k.odporucania.map((o) => ({ ...o, zKonfiguratora: { modul: 'okna', podmienka: { krok: 'x' } } })) } : k))
-    expect(await ulozDefiniciu(KOD, { ...def, kroky }, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Kúrenie › odporúčanie 1 › iba keď v inom konfigurátore: Konfigurátor „Okná“ nemá dlaždice – odporúčanie by sa neukázalo.' })
+    // konfigurátor bez dlaždíc (od k17 má definíciu každý modul – test si ju na Oknách zruší)
+    const obnov = await bezDefinicie(db(), ['okna'])
+    try {
+      expect(await ulozDefiniciu(KOD, { ...def, kroky }, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Kúrenie › odporúčanie 1 › iba keď v inom konfigurátore: Konfigurátor „Okná“ nemá dlaždice – odporúčanie by sa neukázalo.' })
+    } finally {
+      await obnov()
+    }
     const dvakrat = nahradDlazdicu(def, { ...wc, mnozstvo: { druh: 'kusyVMiestnostiach', predvolene: [{ okno: true }, { okno: true }] } })
     expect(await ulozDefiniciu(KOD, dvakrat, d.verziaRiadku!)).toMatchObject({ ok: false, sprava: 'Kúpeľňa a WC › WC závesné › množstvo: V „Kam ide prvý kus“ je „miestnosť s oknom“ dvakrát – jedno odoberte.' })
     // nič sa neuložilo

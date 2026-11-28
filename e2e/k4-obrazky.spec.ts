@@ -1,6 +1,7 @@
 import { expect, test } from './priprava/test'
 import { nazovZakazky, otvorZakazku, upracZakazky, zalozZakazku } from './priprava/k4'
 import { aktivnaZalozka, konfigurator, mnozstvo, nechajZapnute, otvorSekciu, otvorSkladanie, pridat, riadokPolozky, upracCennik, zalozPolozkuCennika } from './priprava/k4-skladanie'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Obrázky položiek cenníka v skladaní (Vzhľad B §4.4): ak má obrázok aspoň jedna položka sekcie, je pred názvom náhľad
@@ -13,6 +14,9 @@ const ZAKLAD = 'K4 obrázky'
 const P = 'E2E Obrázky K4'
 
 const chyby: string[] = []
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie(['calunenie'])
 
 test.beforeEach(async ({ page }) => {
   chyby.length = 0
