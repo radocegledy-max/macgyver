@@ -51,9 +51,9 @@ async function prikaz(page: Page, text: string): Promise<void> {
 }
 
 /** Zákazka so 7 miestnosťami ukážky, Oknami (štart „Všetky okná bytu“) a réžiou. */
-async function zakazkaSOknami(testInfo: TestInfo, nazov = ZAKLAD, okna = true): Promise<string> {
-  const id = await zalozZakazkuSMiestnostami(nazovZakazky(nazov, testInfo), MIESTNOSTI_UKAZKY, okna ? [KOD_07, KOD_18] : [KOD_18])
-  if (okna) await nastavVolbyModulu(id, KOD_07, 'vsetky')
+async function zakazkaSOknami(testInfo: TestInfo, nazov = ZAKLAD): Promise<string> {
+  const id = await zalozZakazkuSMiestnostami(nazovZakazky(nazov, testInfo), MIESTNOSTI_UKAZKY, [KOD_07, KOD_18])
+  await nastavVolbyModulu(id, KOD_07, 'vsetky')
   return id
 }
 
@@ -160,7 +160,7 @@ test('09: „kúpeľňa so sprchou“ = štart, „pridaj radiátor“ = práca 
   const po = await stavModulu(id, KOD_09)
   expect(po.dlazdice.length).toBeGreaterThan(0)
   await prikaz(page, 'pridaj radiátor do kúpeľne')
-  await expect(res(page)).toContainText(/Pridané: Radiátor/)
+  await expect(res(page)).toContainText(/Pridané: Rebríkový radiátor – Kúpeľňa/)
   await expect(res(page)).not.toContainText('alebo konfigurátor')
   await cakajNaUlozenie(page)
   expect((await stavModulu(id, KOD_09)).dlazdice).toContain('radiator')
@@ -182,11 +182,14 @@ test('Uložiť zákazku ako skript s réžiou podľa zákazky → v zákazke bez
   await expect(d).toBeVisible(SERVER)
   await expect(d.locator('[data-rz="kroky-skriptu"] [data-rz="krok-skriptu"]').filter({ hasText: 'Rýchly štart „Podľa zákazky“' })).toHaveCount(1)
   await page.screenshot({ path: `${SNIMKY}/07-skript-podla-zakazky-${testInfo.project.name}.png` })
+  // skript iba s réžiou: zapnutie konfigurátorov a Okná sa vyhodia (cieľová zákazka okná nemá)
+  await d.getByRole('button', { name: /^Vyhodiť krok: Zapnúť konfigurátor/ }).click()
+  await d.getByRole('button', { name: /^Vyhodiť krok: .* v Okná$/ }).click()
   await d.getByRole('button', { name: 'Uložiť skript' }).click()
   await expect(d).toHaveCount(0, SERVER)
 
-  // zákazka bez okien: réžia sa prispôsobí jej obsahu (bez osádzania okien)
-  const ciel = await zakazkaSOknami(testInfo, `${ZAKLAD} bez okien`, false)
+  // zákazka bez okien (iba réžia): réžia sa prispôsobí jej obsahu – bez osádzania okien
+  const ciel = await zalozZakazkuSMiestnostami(nazovZakazky(`${ZAKLAD} bez okien`, testInfo), MIESTNOSTI_UKAZKY, [KOD_18])
   await page.keyboard.press('Escape')
   await otvorZakazku(page, ciel)
   await otvorPanel(page)
