@@ -327,11 +327,12 @@ describe('seed definície 01 (naplnSpravu)', () => {
         ['hrebeň prepojovací 1F', '1.2000000000'],
       ].sort(),
     )
-    // ostatné moduly vlastnú prirážku nemajú (01 – 03 sa nedotkne; 05 Podlaha ju dostane svojím seedom – k16, test nižšie)
+    // 01 – 03 vlastnú prirážku nemajú (seed 04 sa ich nedotkne; 05 Podlaha a 06 – 18 s predajom z cenníka ju dostanú svojím
+    // naplnením – k16, k17)
     const [ine] = await db()
       .select({ n: sql<number>`count(*)::int` })
       .from(katalogPolozka)
-      .where(sql`${katalogPolozka.modulKod} not in ('elektroinstalacia', 'podlaha') and ${katalogPolozka.vlastnaPrirazka} is not null`)
+      .where(sql`${katalogPolozka.modulKod} in ('stavba-praca', 'stavba-material', 'zdravotechnika') and ${katalogPolozka.vlastnaPrirazka} is not null`)
     expect(ine?.n).toBe(0)
     const [chodba] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
     expect(chodba?.znacky).toEqual(['chodba'])
