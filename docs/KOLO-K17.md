@@ -134,3 +134,24 @@ Spoločné súbory a ich jediní vlastníci: `lib/kalkulacia/konfigurator/typy.t
 (A1); `lib/data/jadro/definicie-seed.ts` a register naplnení (A2 – D pridajú iba svoj riadok); `components/ui/Icon.tsx`
 (B-ik); `lib/konfigurator/dynamicky/pohlad.ts`, `components/modul/dynamicky/**` (B-obr); `components/sprava/**`,
 `lib/sprava/**` (B-spr); `lib/agent/**`, `lib/ai/**`, `lib/konfigurator/dynamicky/suvislosti.ts` (B-ag).
+
+## 4. Odchýlky pri stavbe – A1
+
+| U | Čo | Prečo |
+|---|---|---|
+| U4 | Výsledok návrhu `SkupinaPrepojenia` nesie pri veci `rozmiestnenie` (N1), nie `kusy` (N4); prepojenie bez parametra tu má skupinu s voľbou `BEZ_VOLBY` (`''`). `parameter` bez `podla` je dovolené (voľba iba podľa značky miestnosti). | `Rozmiestnenie` vie aj „Inde“ (vešiak 01 bez kúpeľne); typ `volba: Id` ostal, aby sa nemenil pohľad a agent. |
+| U4 | Návrh z prepojenia pri veci vynechá miestnosti, kde vec tu už má kus v ktoromkoľvek výskyte (N4), neodpočítava kusy po miestnostiach (N1). | Iba pridáva, rovnako ako 05; odpočet kusov s rôznymi voľbami by navrhoval čudné zvyšky. |
+| U4 | `overDefiniciu`: prepojenie smie mať iba dlaždica z miestností, z plôch práce alebo vec (nové pravidlo); so `zdroje` tvar miestnosti ↔ miestnosti, kusy ↔ kusy (vec ← kusy / vypínač tam). | Iné tvary generátor nevie navrhnúť; 01 – 05 to spĺňajú. |
+| U6 | Pole `hlavne.zParametra` (meno N2), nie `parameter` (N5). | Meno v tabuľke U; `parameter` je v definícii už inde. |
+| U7 | Pole `podlaPlochy` (nie `podlaMiestnosti` z N2) na `ParameterCeny` / `ParameterInfo`. | `Prepojenie.podlaMiestnosti` (značka → voľba, N4) je iné pole – dve rôzne `podlaMiestnosti` by mýlili Správu aj agenta. |
+| U7 | Nový výskyt z počtu v mriežke a zo zvyčajných počtov dostane voľbu podľa prvej miestnosti (bez rozdelenia); `rozmiestniPodlaNavrhu` rozdeľuje podľa pásiem iba s `vypocet` a `noveId` v kontexte (starý `KontextKusov` ostáva platný). Z J-N2-5 je iba `navrhPodlaPlochy` + `zmenPodlaPlochy` (veta a čip „Zmeniť na …“, K9). | K9; spätná zhoda volajúcich. |
+| U18 | `Dlazdica.slova` (N5) zlúčené do `Dlazdica.frazy` (N6), najviac 20. | K8 – jedno pole `frazy`; oba návrhy opisujú ďalšie mená dlaždice pre `kandidatiDlazdic`. |
+| U1 | `zdrojeDefinicie` zahŕňa aj `plochyPrace` (09 je závislý od 01 – zosúladenie a strážca bez ďalšej zmeny); nový `zdrojeMaterialu` (iba `zPrace`) použitý v `pasPrac`, `prazdnyKrokMaterialu` (pohľad), `lib/ai/data.ts` (výber modulov pre AI) a `AgentKontext.tsx` (texty materiálu). | Inak by 09 dostal pás „Práce Stavby – práca … materiál“ a AI by 09 vynechala ako materiál. |
+| U1 | Vlastné množstvo výskytu z plôch = presne zadané (bez rezervy a balenia, ako 05); rozpis `VysledokVyskytu.miestnosti` je pri plochách prázdny (miestnosti sú v `plochy[].miestnosti`); `zanikle` ráta aj plochu, ktorá prestala spĺňať `ak`. | Zhoda s 05; m² po miestnostiach zdroj neposiela. |
+| U2 | Balenie platí pre zdroj z miestností aj z plôch práce; vlastné množstvo sa nebalí. | Návrh N1 nechal vlastné množstvo otvorené – rozpočtár zadal presné m². |
+| U10 | Karta veci bez `predvolene` sa pridá bez kusu; `overDefiniciu` pri karte veci zakazuje aj `navrhyMiestnosti` („Naraz:“ odložené – K9). | Inak by definícia mohla použiť nepostavenú schopnosť. |
+| U11 | `obsahZakazky(r, kody)` berie aj `vymery` (množstvo naviazané na výmeru); `ZakladPohladu.obsah` je iba pole – `doplnenieZakazky` (pás) nepostavené, jadro dáva `dlazdiceNaDoplnenie`, `startDoplnenia` a akciu `doplnPodlaZakazky`. | Pohľad patrí B-obr. |
+| U13 | `udaj.pole` smie byť ktorékoľvek pole údajov cenníka okrem miestnosti (N5 menoval päť). | Netreba obmedzovať; Správa ponúkne zoznam. |
+| U16 | Bez novej funkcie jadra – cena čipu `cenaPriCipe: 'kus'` = existujúca `cenaJednehoKusu(z, dl, { id, parametre: { …výskyt, [p]: voľba }, sucasti })` v `cenyVolieb` (B-obr). | Engine už vie cenu kusu aj s číselnými parametrami. |
+| U19 | `katalogyDefinicie` nezahŕňa `zhodyPoctov.polozky`. | Patria inému konfigurátoru – do snímky cien nepatria; Správa ich overí sama. |
+| – | Doplnky koordinátora: najviac 40 súčastí dlaždice; `ParameterCeny.bezPredvolenej` – nezvolená voľba = kľúč vo výskyte chýba (nie `null`). | Schéma volieb a kanonický tvar sa nemenia. |
