@@ -13,7 +13,7 @@ import { rozpocetZRiadkov, type RiadkyVerzie } from '@/lib/data/jadro/prevod'
 import { nacitajRiadkyVerzii } from '@/lib/data/jadro/riadky'
 import { VZOR_ZAKAZKA_ID } from '@/lib/data/jadro/zakazky'
 import { cenyKatalogovDb, sablonaMiestnostiDb } from '@/lib/data/jadro/definicie'
-import { zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator/praca'
+import { zdrojeMaterialu } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 
@@ -218,7 +218,7 @@ export async function podkladyPracDb(
     const m = a.rozpocet.moduly.find((x) => x.kod === kod)
     const id = m?.konfig?.definiciaId ?? a.aktivneDefinicie[kod]
     const definicia = id ? a.definicie[id] : undefined
-    if (!m || !id || !definicia || definicia.modulKod !== kod || zdrojeDefinicie(definicia).length > 0) continue
+    if (!m || !id || !definicia || definicia.modulKod !== kod || zdrojeMaterialu(definicia).length > 0) continue
     dynamicke[kod] = { kod, nazov: m.nazov, definiciaId: id, definicia, ceny: (await cenyKatalogovDb(db, katalogyDefinicie(definicia))).ceny }
   }
   return { definicie: a.definicie, dynamicke, sablonyMiestnosti: await sablonaMiestnostiDb(db) }

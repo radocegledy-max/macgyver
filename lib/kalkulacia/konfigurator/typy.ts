@@ -427,6 +427,12 @@ export type ParameterCeny = ZakladParametra & {
   cenaPriCipe?: 'kus'
   /** voľby (názov, krátky názov) sa dajú povedať agentovi („pridaj 2-krídlové okno do kuchyne“, J-N3-6) */
   vPrikaze?: true
+  /**
+   * nič predoznačené (N5 §2.4, O-5): nový výskyt nemá zvolenú voľbu (ani prvú – `predvolena` je null); kým ju
+   * rozpočtár nezvolí, súčasť s cenou podľa tejto voľby je bez položky (riadok „bez ceny“). Chýba = predvolená, inak
+   * prvá voľba ako doteraz.
+   */
+  bezPredvolenej?: true
 }
 export type ParameterPriplatku = ZakladParametra & {
   typ: 'priplatok'
