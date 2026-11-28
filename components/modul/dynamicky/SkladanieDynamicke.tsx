@@ -29,6 +29,7 @@ import { DynamickyProvider, useDynamicky, type DataDynamicka, type SlotUlozenia 
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
 import { MriezkaVeci, viditelnyPrvok } from './MriezkaVeci'
 import { Odporucania } from './Odporucania'
+import { PasDoplnenia } from './PasDoplnenia'
 import { PasMiestnosti } from './PasMiestnosti'
 import { PasPrepojenia } from './PasPrepojenia'
 import { PasPrac } from './PasPrac'
@@ -64,7 +65,7 @@ export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: 
 function Obrazovka() {
   const obchod = useObchod()
   const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
-  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data, prace } = useDynamicky()
+  const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data, prace, material } = useDynamicky()
 
   // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
   // tou istou cestou ide „Pridať prácu“ z kontroly súvislostí (kolo k12); v 02 iba skupiny, ktorých práca je (k13)
@@ -249,7 +250,7 @@ function Obrazovka() {
           {interne && <UpozorneniePrirazky />}
           <div className="mt-5 flex flex-col gap-[18px]">
             {pas.ukaz && <PasMiestnosti plochy={pas.plochy} okna={pas.okna} />}
-            {prace !== null && <PasPrac />}
+            {material && <PasPrac />}
             {/* kým nie je nič pridané – prázdny stĺpec mriežky (04) nie je nič pridané (`nicNiePridane` jadra) */}
             {upravy && nicNiePridane(definicia, konfig) && <RychleStarty />}
             <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">
@@ -310,6 +311,7 @@ function ObsahKroku({ krok }: { krok: Krok }) {
         </h2>
       </div>
       <Odporucania krok={krok} />
+      <PasDoplnenia />
       <PasPrepojenia krok={krok} />
       {bezPrac ? (
         <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-ramik bg-pas px-[18px] py-4 text-ink-2" data-rz="prazdny-krok">

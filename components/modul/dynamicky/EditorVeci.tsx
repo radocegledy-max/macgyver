@@ -4,14 +4,28 @@ import { useMemo, useId } from 'react'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { cx } from '@/components/ui/cx'
 import { eur, type Suma } from '@/lib/kalkulacia'
-import { hodnotyVyskytu, jeVecVMriezke, jeViditelny } from '@/lib/kalkulacia/konfigurator'
+import { hodnotyVyskytu, jeVecVMriezke, jeViditelny, parameterPodlaPlochy } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, Parameter, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
-import { jeZapnuta } from '@/lib/konfigurator/dynamicky/akcie'
-import { jeVec, kluceVyskytuVeci, parameterPodmienky, skupinaPohladu, sumaKlucov, textSpoluVeci, vetaOdvodenehoPoctu, type VetaOdvodenehoPoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { jeZapnuta, zmenPodlaPlochy } from '@/lib/konfigurator/dynamicky/akcie'
+import {
+  jeVec,
+  kluceVyskytuVeci,
+  parameterPodmienky,
+  skupinaPohladu,
+  sumaKlucov,
+  textSpoluVeci,
+  vetaOdvodenehoPoctu,
+  vetaPodlaPlochy,
+  vetaVazby,
+  type VetaOdvodenehoPoctu,
+  type VetaPodlaPlochy,
+} from '@/lib/konfigurator/dynamicky/pohlad'
 import { EsteSaHodi } from './EsteSaHodi'
+import { KamPojde } from './KamPojde'
 import { KdeAKolko } from './KdeAKolko'
 import { useDynamicky } from './KontextDynamicky'
-import { ParameterVolby } from './ParameterVolby'
+import { CipPrepinaca, ParameterVolby } from './ParameterVolby'
+import { PoznamkyVyskytu } from './PoznamkyVyskytu'
 import { RiadokMaterialu, RiadokVlastnehoMaterialu } from './RiadokMaterialu'
 import { VypocetSlovami } from './VypocetSlovami'
 
@@ -61,7 +75,7 @@ export function VetaPoctu({ veta, kluc }: { veta: VetaOdvodenehoPoctu; kluc: str
  * 2 ks · 141,57 € za kus“. Čísla sú z generátora a enginu – komponent iba vykreslí.
  */
 export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vyskyt; vysledok: VysledokVyskytu }) {
-  const { z, konfig, gen, upravy, data, definicia } = useDynamicky()
+  const { z, konfig, gen, upravy, data, definicia, zmen, akcia } = useDynamicky()
   const id = useId()
   const polozky = data.konfigurator.polozkyDefinicie
   const s = useMemo(() => skupinaPohladu(z, dl, vyskyt, vysledok, { polozky }), [z, dl, vyskyt, vysledok, polozky])
@@ -83,14 +97,51 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
   const vetaPri = (p: Parameter) => vety.find((v) => v.parameter === p.id)
   const bezParametra = vety.filter((v) => v.parameter === null || !viditelne.some((p) => p.id === v.parameter))
   const riadky = s.riadky.length + vlastne.length > 0
+  // voľba podľa plochy miestnosti (kolo k17 U7): veta pod parametrom a čip „Zmeniť na …“
+  const podlaPlochy = useMemo(() => (jeVec(dl) ? vetaPodlaPlochy(z, dl, vyskyt) : null), [z, dl, vyskyt])
+  const parameterPlochy = podlaPlochy ? parameterPodlaPlochy(dl) : null
+  // väzba na obsah zákazky, ktorá neplatí (U11)
+  const vazba = vetaVazby(z, dl)
 
   return (
     <>
       {/* vec v mriežke (04): kusy po miestnostiach sú v mriežke nad editorom – „Kde a koľko“ sa nekreslí */}
+      {vazba && (
+        <p className="text-[13px] text-ink-2" data-rz="veta-vazby">
+          {vazba}
+        </p>
+      )}
       {jeVec(dl) && !jeVecVMriezke(definicia, dl.id) && <KdeAKolko dl={dl} vyskyt={vyskyt} />}
+      {/* dlaždica bez hlavného riadku z miestností (N5 O-1 – tapety): výber miestností s plochou */}
+      {!jeVec(dl) && dl.mnozstvo.druh === 'miestnosti' && <KamPojde dl={dl} vyskyt={vyskyt} nazovVolby={dl.nazov} popis="Kde" veta="Ťuknite na miestnosti, ktoré sa majú rátať." />}
       {viditelne.map((p) => {
         const v = vetaPri(p)
-        return <ParameterVolby key={p.id} dl={dl} vyskyt={vyskyt} hodnoty={hodnoty} parameter={p} farba={null} poznamkaPod={v ? <VetaPoctu veta={v.veta} kluc={`${vyskyt.id}:${v.sucast}`} /> : undefined} />
+        const plocha =
+          podlaPlochy && parameterPlochy?.id === p.id ? (
+            <VetaPlochy
+              veta={podlaPlochy}
+              kluc={vyskyt.id}
+              onZmenit={() => zmen(zmenPodlaPlochy(akcia, konfig, dl.id, vyskyt.id), { oznam: `${dl.nazov}: ${podlaPlochy.zmenit?.text.replace(/^Zmeniť na /, '') ?? ''}` })}
+            />
+          ) : null
+        return (
+          <ParameterVolby
+            key={p.id}
+            dl={dl}
+            vyskyt={vyskyt}
+            hodnoty={hodnoty}
+            parameter={p}
+            farba={null}
+            poznamkaPod={
+              v || plocha ? (
+                <>
+                  {v && <VetaPoctu veta={v.veta} kluc={`${vyskyt.id}:${v.sucast}`} />}
+                  {plocha}
+                </>
+              ) : undefined
+            }
+          />
+        )
       })}
       {bezParametra.map((v) => (
         <VetaPoctu key={v.sucast} veta={v.veta} kluc={`${vyskyt.id}:${v.sucast}`} />
@@ -116,6 +167,8 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
           <EsteSaHodi dl={dl} vyskyt={vyskyt} krok={vysledok.krok} cipy={s.esteSaHodi} />
         </div>
       )}
+      {/* tiché vety pri veci (kolo k17 U22, N5 O-2) – aj s odkazom na iný konfigurátor */}
+      <PoznamkyVyskytu dl={dl} vyskyt={vyskyt} />
       <div className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 border-t border-dashed border-line pt-2.5" data-rz="pata-veci">
         <span ref={spoluRef} className="-mx-1 rounded-md px-1 text-[13px] text-ink-2 num" data-rz="spolu-veci">
           {spolu}
@@ -125,5 +178,28 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
         </span>
       </div>
     </>
+  )
+}
+
+/**
+ * Veta pod parametrom s voľbou podľa plochy (kolo k17 U7): „Podľa plochy: Obývačka 21,84 m² – do 2,5 kW.“ alebo
+ * „Obývačka má 32,00 m² – zvyčajne sa tam dáva do 3,5 kW.“ s tichým čipom „Zmeniť na do 3,5 kW“ (jedna dávka, Vrátiť).
+ * Rozpočtár, ktorý chce iný výkon zámerne, čip ignoruje – nič neblokuje.
+ */
+function VetaPlochy({ veta, kluc, onZmenit }: { veta: VetaPodlaPlochy; kluc: string; onZmenit: () => void }) {
+  const { upravy } = useDynamicky()
+  const ref = useZvyraznenie<HTMLParagraphElement>(`vpp:${kluc}`, veta.text)
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-rz="veta-podla-plochy">
+      <p ref={ref} className="-mx-1 rounded-md px-1 text-[13px] text-ink-2 num">
+        {veta.text}
+      </p>
+      {veta.zmenit && upravy && (
+        <CipPrepinaca zapnuty={false} ticho onClick={onZmenit} rz="zmenit-podla-plochy">
+          {veta.zmenit.text}
+          <span className="sr-only"> – {veta.zmenit.nazovPristupny}</span>
+        </CipPrepinaca>
+      )}
+    </div>
   )
 }

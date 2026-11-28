@@ -15,6 +15,7 @@ import {
   vetaDelitela,
   vetaHlavneho,
   type PoleVety,
+  type VetaHlavneho as VetaHlavnehoPohlad,
 } from '@/lib/konfigurator/dynamicky/pohlad'
 import { CipyVynechania } from './CipyVynechania'
 import { useDynamicky } from './KontextDynamicky'
@@ -44,7 +45,6 @@ export function TeloDoplnku({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
   const hlavne = sv && pravidlo ? vetaHlavneho(dl, sv, pravidlo) : null
   const suma = suhrny.vyskyty[vyskyt.id]
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`td:${vyskyt.id}`, suma?.zaokruhlene ?? '')
-  const vetaRef = useZvyraznenie<HTMLParagraphElement>(`tv:${vyskyt.id}`, hlavne ? `${hlavne.pocet}|${hlavne.zaklad}` : '')
   if (!s || !sv || !pravidlo) return null
   const nastav = (q: string | null, pole?: PoleCislaSucasti) => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, s.id, q, pole))
   const ulozenie = (pole: 'rezerva' | 'delitel', hodnota: string) =>
@@ -56,9 +56,6 @@ export function TeloDoplnku({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
   const udaje = udajePolozky(polozka)
   const odvodene = dl.mnozstvo.druh === 'odvodene'
   const prazdne = odvodene && vysledok.miestnosti.length === 0 && (vysledok.vynechane ?? []).length === 0 ? rozpisVyskytu(definicia, dl, vysledok).prazdne : null
-  const pole = (p: PoleVety) => (
-    <PoleNaKus hodnota={doPola(p.hodnota)} upravene={p.upravene} nazov={`${p.nazovPola} – ${dl.nazov}`} desatinne onCislo={(q) => nastav(q, p.pole)} rz={`pole-${p.pole}`} />
-  )
   return (
     <div className="flex flex-col gap-3" data-rz="telo-doplnku">
       {delitel && (
@@ -77,28 +74,7 @@ export function TeloDoplnku({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
           {prazdne}
         </p>
       ) : (
-        hlavne && (
-          <div className="flex flex-col items-start gap-1.5">
-            <p ref={vetaRef} className="-mx-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md px-1 text-[13px] text-ink-2 num" data-rz="veta-hlavneho">
-              {/* medzery medzi časťami flexu sa nekreslia, ale text vety ich má (čítačka, kopírovanie) */}
-              <b className="font-extrabold text-ink">{hlavne.pocet}</b> <span>– {hlavne.zaklad}</span>{' '}
-              {hlavne.rezerva && (
-                <>
-                  <span>{hlavne.rezerva.pred}</span> {pole(hlavne.rezerva)} <span>{hlavne.rezerva.jednotka}</span>
-                </>
-              )}
-              {hlavne.rezerva && hlavne.delitel && <span aria-hidden="true"> ·</span>}{' '}
-              {hlavne.delitel && (
-                <>
-                  <span>{hlavne.delitel.pred}</span> {pole(hlavne.delitel)} <span>{hlavne.delitel.jednotka}</span>
-                </>
-              )}
-            </p>
-            {[hlavne.rezerva, hlavne.delitel].map((p) =>
-              p?.upravene ? <StavPravidla key={p.pole} povodne={p.povodneText} nazov={`${dl.nazov} – ${p.nazovPola}`} onPovodne={() => nastav(null, p.pole)} ulozenie={ulozenie(p.pole, p.hodnota)} /> : null,
-            )}
-          </div>
-        )
+        hlavne && <VetaHlavneho dl={dl} vyskyt={vyskyt} sucast={s.id} hlavne={hlavne} kluc={`tv:${vyskyt.id}`} />
       )}
       {odvodene && <CipyVynechania dl={dl} vyskyt={vyskyt} vysledok={vysledok} />}
       <p className="text-[13px] text-ink-2" data-rz="polozka-doplnku">
@@ -126,6 +102,45 @@ export function TeloDoplnku({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
             {eur(suma?.zaokruhlene ?? '0')}
           </span>
         </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Veta dopočítaného počtu z hlavného množstva (§5) s poľami čísel pravidla: „**20 ks** – obvod miestností bez dverí
+ * 43,60 m + [5] % · lišta má [2,4] m“, pri každom upravenom čísle „upravené · pôvodne … · pôvodné · Uložiť do Správy“.
+ * Telo doplnku (05) aj riadok veci (kolo k17 – žľab „5 ks – dĺžka trasy spolu 10 m · žľab má [2] m“, tapety „4 rol –
+ * steny 17,68 m² + [10] % · rolka vystačí na [5,3] m²“).
+ */
+export function VetaHlavneho({ dl, vyskyt, sucast, hlavne, kluc, nazov = dl.nazov }: { dl: Dlazdica; vyskyt: Vyskyt; sucast: string; hlavne: VetaHlavnehoPohlad; kluc: string; nazov?: string }) {
+  const { konfig, zmen, akcia, ulozitDoSpravy, kod, data } = useDynamicky()
+  const vetaRef = useZvyraznenie<HTMLParagraphElement>(kluc, `${hlavne.pocet}|${hlavne.zaklad}`)
+  const nastav = (q: string | null, pole?: PoleCislaSucasti) => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, sucast, q, pole))
+  const ulozenie = (pole: 'rezerva' | 'delitel', hodnota: string) =>
+    ulozitDoSpravy?.({ druh: 'pravidlo', modul: kod, verziaId: data.verziaId, dlazdica: dl.id, sucast, krat: null, delitel: pole === 'delitel' ? hodnota : null, rezerva: pole === 'rezerva' ? hodnota : null }) ?? null
+  const pole = (p: PoleVety) => (
+    <PoleNaKus hodnota={doPola(p.hodnota)} upravene={p.upravene} nazov={`${p.nazovPola} – ${nazov}`} desatinne onCislo={(q) => nastav(q, p.pole)} rz={`pole-${p.pole}`} />
+  )
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <p ref={vetaRef} className="-mx-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md px-1 text-[13px] text-ink-2 num" data-rz="veta-hlavneho">
+        {/* medzery medzi časťami flexu sa nekreslia, ale text vety ich má (čítačka, kopírovanie) */}
+        <b className="font-extrabold text-ink">{hlavne.pocet}</b> <span>– {hlavne.zaklad}</span>{' '}
+        {hlavne.rezerva && (
+          <>
+            <span>{hlavne.rezerva.pred}</span> {pole(hlavne.rezerva)} <span>{hlavne.rezerva.jednotka}</span>
+          </>
+        )}
+        {hlavne.rezerva && hlavne.delitel && <span aria-hidden="true"> ·</span>}{' '}
+        {hlavne.delitel && (
+          <>
+            <span>{hlavne.delitel.pred}</span> {pole(hlavne.delitel)} <span>{hlavne.delitel.jednotka}</span>
+          </>
+        )}
+      </p>
+      {[hlavne.rezerva, hlavne.delitel].map((p) =>
+        p?.upravene ? <StavPravidla key={p.pole} povodne={p.povodneText} nazov={`${nazov} – ${p.nazovPola}`} onPovodne={() => nastav(null, p.pole)} ulozenie={ulozenie(p.pole, p.hodnota)} /> : null,
       )}
     </div>
   )

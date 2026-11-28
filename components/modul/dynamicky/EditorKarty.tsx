@@ -9,11 +9,14 @@ import { Volba } from '@/components/ui/Volba'
 import { adresaObrazka } from '@/lib/cennik/obrazok'
 import { parseNum } from '@/lib/kalkulacia'
 import { fcislo } from '@/lib/kalkulacia/format'
-import { hodnotyVyskytu, jeViditelny, parameterKariet } from '@/lib/kalkulacia/konfigurator'
+import { hodnotyVyskytu, jeKartaVeci, jeViditelny, parameterKariet } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, ParameterRezervy, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { nastavNakupPrepisu, nastavPrepisCeny, odoberVyskyt, prepniHlavnyRiadok, zvolParameter, zvolRezervu } from '@/lib/konfigurator/dynamicky/akcie'
-import { blokKarty, hlavnyRiadok, type BlokPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { blokKarty, hlavnyRiadok, sucastiPohladu, textMnozstva, type BlokPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { KamPojde } from './KamPojde'
+import { KdeAKolko } from './KdeAKolko'
+import { NaKtorePlochy } from './NaKtorePlochy'
+import { SucastiVyskytu } from './SucastiVyskytu'
 import { useDynamicky } from './KontextDynamicky'
 import { ParameterVolby, RiadokEditora } from './ParameterVolby'
 import { PoleCeny } from './PoleCeny'
@@ -86,7 +89,7 @@ export function BlokKarty({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vysk
           </span>
           <span className="flex shrink-0 items-baseline gap-x-3">
             <span className="whitespace-nowrap text-[13px] font-bold text-ink-2 num" data-rz="mnozstvo-vyskytu">
-              {b.mnozstvo ?? 'bez miestností'}
+              {b.mnozstvo ?? b.bezMnozstva}
             </span>
             <span ref={ref} className="-mx-1 min-w-[84px] whitespace-nowrap rounded-md px-1 text-right font-extrabold num max-md:min-w-0" data-rz="suma-vyskytu">
               {b.suma}
@@ -159,16 +162,25 @@ export function BlokKarty({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vysk
  * a poľom %) a „Z čoho sa to skladá“ s hlavným riadkom; tiché vety podľa voľby (`poznamky`). Čísla z jadra.
  */
 function EditorKarty({ dl, vyskyt, vysledok, b }: { dl: Dlazdica; vyskyt: Vyskyt; vysledok: VysledokVyskytu; b: BlokPohladu }) {
-  const { konfig } = useDynamicky()
+  const { z, konfig } = useDynamicky()
   const id = useId()
   const hodnoty = hodnotyVyskytu(konfig, dl, vyskyt)
   const karty = parameterKariet(dl)
   const viditelne = dl.parametre.filter((p) => jeViditelny(p, hodnoty) && p.id !== karty?.id)
   const rezerva = viditelne.find((p): p is ParameterRezervy => p.typ === 'rezerva') ?? null
   const ostatne = viditelne.filter((p) => p !== rezerva)
+  // karta veci (kolo k17 U10): kusy po miestnostiach a súčasti s prepínačom pod hlavným riadkom
+  const vec = jeKartaVeci(dl)
+  const sucasti = vec ? sucastiPohladu(z, vysledok.sucasti) : []
   return (
     <>
-      <KamPojde dl={dl} vyskyt={vyskyt} nazovVolby={b.nazov} />
+      {vec ? (
+        <KdeAKolko dl={dl} vyskyt={vyskyt} />
+      ) : dl.mnozstvo.druh === 'plochyPrace' ? (
+        <NaKtorePlochy dl={dl} vyskyt={vyskyt} vysledok={vysledok} nazovVolby={b.nazov} />
+      ) : (
+        <KamPojde dl={dl} vyskyt={vyskyt} nazovVolby={b.nazov} />
+      )}
       {b.maMiestnost && (
         <>
           {ostatne.map((p) => (
@@ -181,6 +193,7 @@ function EditorKarty({ dl, vyskyt, vysledok, b }: { dl: Dlazdica; vyskyt: Vyskyt
             </h3>
             <div className="@container pt-1">
               <HlavnyRiadokKarty dl={dl} vyskyt={vyskyt} vysledok={vysledok} />
+              {sucasti.length > 0 && <SucastiVyskytu dl={dl} vyskyt={vyskyt} sucasti={sucasti} />}
             </div>
           </section>
         </>
@@ -316,8 +329,14 @@ function HlavnyRiadokKarty({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
       />
       <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num [grid-area:d]" data-rz="cena-riadku">
         {h.veta && (
-          <span className="whitespace-nowrap">
+          <span className="whitespace-nowrap max-md:whitespace-normal">
             <VypocetSlovami ref={vetaRef} casti={h.veta} rz="veta-rezervy" className="-mx-1 rounded-md px-1" /> <span aria-hidden="true">×</span>
+          </span>
+        )}
+        {/* karta veci a plochy bez rezervy (kolo k17): „7 ks ×“ – množstvo pred cenou */}
+        {!h.veta && (jeKartaVeci(dl) || dl.mnozstvo.druh === 'plochyPrace') && (
+          <span ref={vetaRef} className="-mx-1 whitespace-nowrap rounded-md px-1" data-rz="mnozstvo-hlavneho">
+            {textMnozstva(vysledok.mnozstvo, vysledok.mj)} <span aria-hidden="true">×</span>
           </span>
         )}
         <PoleCeny

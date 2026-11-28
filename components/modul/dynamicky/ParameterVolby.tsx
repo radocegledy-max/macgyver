@@ -8,7 +8,7 @@ import { parseNum } from '@/lib/kalkulacia'
 import { volbyParametra, type HodnotyVyskytu } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, Parameter, ParameterSVolbami, VolbaPriplatku, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { zvolParameter } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenyVolieb, doPolaMnozstva, textPriplatku } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenyVolieb, doPolaMnozstva, textPriplatku, vzorTextu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { PoleCisla } from './PoleCisla'
@@ -127,7 +127,7 @@ export function ParameterVolby({
   /** veta pod voľbami cez celú šírku (Rozvody: „4 pripojenia – podľa toho, čo ste vybrali …“) */
   poznamkaPod?: ReactNode
 }) {
-  const { z, konfig, zmen, upravy, vlastnaForma, nastavVlastnuFormu } = useDynamicky()
+  const { z, konfig, zmen, upravy, vlastnaForma, nastavVlastnuFormu, data } = useDynamicky()
   const id = useId()
   const nazovSkupiny = `${vyskyt.id}-${parameter.id}`
   const zvol = (h: string | boolean, znacka?: string) => zmen(zvolParameter(konfig, dl.id, vyskyt.id, parameter.id, h), znacka ? { znacka } : undefined)
@@ -190,7 +190,8 @@ export function ParameterVolby({
               key={`${vyskyt.id}-${text}`}
               hodnota={text}
               nazov={parameter.nazov}
-              placeholder={parameter.placeholder}
+              // text do údajov riadku (kolo k17 U13): vzor = údaj zvoleného výrobku z cenníka („Kronospan 5981 Cashmere“)
+              placeholder={vzorTextu(z, dl, vyskyt, parameter, data.konfigurator.polozkyDefinicie)}
               disabled={!upravy}
               onPotvrd={(t) => {
                 if (t.trim() !== text) zvol(t.trim().slice(0, 500))
@@ -206,7 +207,8 @@ export function ParameterVolby({
   const volby = volbyParametra(konfig, dl.id, p)
   const h = hodnoty[p.id]
   const zvolena = h?.typ === 'volba' ? h.volba?.id : undefined
-  const ceny = p.typ === 'cena' && p.ukazCenu ? cenyVolieb(z, dl, p) : {}
+  // cena celého výrobku pri čipe (kolo k17 U16 – `cenaPriCipe`) potrebuje voľby a čísla výskytu
+  const ceny = p.typ === 'cena' && p.ukazCenu ? cenyVolieb(z, dl, p, vyskyt) : {}
   // vlastné percento rezervy (05, `ParameterRezervy.vlastna`) kreslí blok podlahy – tu iba „+ vlastná …“ s formulárom
   const vlastna = 'vlastna' in p && p.typ !== 'rezerva' ? p.vlastna : null
   const formaOtvorena = vlastnaForma?.vyskyt === vyskyt.id && vlastnaForma.parameter === p.id

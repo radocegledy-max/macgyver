@@ -36,9 +36,12 @@ import {
   sucastiPohladu,
   textMnozstva,
   textZapnutej,
+  textZapnutejVMj,
   udajePolozky,
   vetaBezMnozstva,
   vetaNavrhu,
+  vetaVazby,
+  vMjSuctu,
 } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
@@ -183,17 +186,19 @@ function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
 }
 
 function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaDlazdica | null }) {
-  const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data, prace } = useDynamicky()
+  const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data, material } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const zlozita = jeZlozita(dl)
-  // materiál z prác (02): vlastný materiál namiesto vlastnej práce
-  const material = prace !== null
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = suhrny.dlazdice[dl.id] ?? { presne: '0', zaokruhlene: '0' }
   // počet s návrhom (05 – prechodové lišty): zapnutá „4 ks · 122,10 €“, pri nule „zatiaľ 0 ks“
   const prvy = vyskyty[0] ? gen.vyskyty[vyskyty[0].id] : undefined
   const doplnok = zapnuta && vlastna === null && jePocetSNavrhom(dl) ? hlavickaDoplnku(z, dl, prvy, suma) : null
-  const hlavicka = zapnuta ? (doplnok ?? { text: textZapnutej(suma, vyskyty.length, dl.opakovanie !== null), bezCeny: false }) : cenaHlavicky(z, dl, vlastna)
+  // súčty v MJ (kolo k17 U12 – réžia „4 hod · 140,00 €“): jednoduchá dlaždica v MJ súčtu ukáže množstvo pred sumou
+  const vMj = zapnuta && !zlozita && prvy ? textZapnutejVMj(z.definicia, dl, prvy.mnozstvo, suma) : null
+  const hlavicka = zapnuta ? (doplnok ?? { text: vMj ?? textZapnutej(suma, vyskyty.length, dl.opakovanie !== null), bezCeny: false }) : cenaHlavicky(z, dl, vlastna)
+  // väzba na obsah zákazky, ktorá neplatí (U11): tichá veta v tele zapnutej dlaždice
+  const vazba = zapnuta && vlastna === null ? vetaVazby(z, dl) : null
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, zapnuta ? suma.zaokruhlene : '')
 
   const prepni = () => {
@@ -223,6 +228,11 @@ function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: Vlastna
       )}
       {zapnuta && (
         <div className="mx-3.5 flex flex-col gap-3 border-t border-line pb-3.5 pt-3 max-md:mx-3" data-rz="telo-dlazdice">
+          {vazba && (
+            <p className="text-[13px] text-ink-2" data-rz="veta-vazby">
+              {vazba}
+            </p>
+          )}
           {zlozita ? (
             <>
               <div className="flex flex-col gap-2">
@@ -299,6 +309,10 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
     zmen(nastavKusy(konfig, dl.id, vyskyt.id, cislo(d(t).plus(smer))))
   }
   const prepis = konfig.prepisyCien[cena.kluc]
+  // MJ súčtu (kolo k17 U12 – réžia v hodinách): „O hodinu menej“, pole „Hodiny – …“; inak „O kus menej“ ako doteraz
+  const hodiny = vMjSuctu(z.definicia, dl.mj)
+  const menej = hodiny ? 'O hodinu menej' : 'O kus menej'
+  const viac = hodiny ? 'O hodinu viac' : 'O kus viac'
   // ručné množstvo, ktoré ešte nikto nezadal a predvolené je 0 (Doprava): prázdne pole s vetou – riadok nevznikne
   const bezMnozstva = zdroj === 'rucne' && vyskyt.vlastne === null && d(vysledok.mnozstvo).isZero()
   // počet miestností ako návrh (05 – prechodové lišty): počítadlo od 0 nad vlastným množstvom, veta návrhu, položka
@@ -312,7 +326,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
             <>
               <button
                 type="button"
-                aria-label={`O kus menej – ${dl.nazov}`}
+                aria-label={`${menej} – ${dl.nazov}`}
                 disabled={d(n).lte(1)}
                 onClick={() => krok(-1, n)}
                 className="grid size-11 place-items-center rounded-xl bg-card text-ink ramik-pola transition-colors duration-150 hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:text-ink"
@@ -327,7 +341,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
                   if (q !== null && vRozsahu(q, 'mnozstvo') && !d(q).eq(n)) zmen(nastavKusy(konfig, dl.id, vyskyt.id, q))
                 }}
                 onSipka={(smer, text) => krok(smer, text)}
-                nazov={`Množstvo (${jednotkaPoctu(n, vysledok.mj)}) – ${dl.nazov}`}
+                nazov={hodiny ? `Hodiny – ${dl.nazov}` : `Množstvo (${jednotkaPoctu(n, vysledok.mj)}) – ${dl.nazov}`}
                 sirka="w-[44px]"
                 stred
                 kluc={`kusy:${vyskyt.id}`}
@@ -335,7 +349,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
               />
               <button
                 type="button"
-                aria-label={`O kus viac – ${dl.nazov}`}
+                aria-label={`${viac} – ${dl.nazov}`}
                 onClick={() => krok(1, n)}
                 className="grid size-11 place-items-center rounded-xl bg-card text-ink ramik-pola transition-colors duration-150 hover:text-accent"
                 data-rz="kus-viac"

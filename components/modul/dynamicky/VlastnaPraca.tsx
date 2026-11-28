@@ -43,16 +43,18 @@ type Formular = { nazov: string; mj: string; cena: string; mnozstvo: string; zdr
  * „Vlastná položka“, ukážka `htmlNova`): z miestností sa tam nič neráta.
  */
 export function VlastnaPraca({ krok }: { krok: string }) {
-  const { konfig, zmen, akcia, modul, kod, definicia, prace } = useDynamicky()
+  const { konfig, zmen, akcia, modul, kod, definicia, material: zPrac } = useDynamicky()
   // materiál z prác (02) a definícia bez plôch (03 – veci): pole Množstvo namiesto „odkiaľ množstvo“ (z miestností nie)
-  const material = prace !== null || !pasMiestnosti(definicia).plochy
-  const veci = prace === null && maVeci(definicia)
+  const material = zPrac || !pasMiestnosti(definicia).plochy
+  const veci = !zPrac && maVeci(definicia)
   const nazovDlazdice = definicia.texty.vlastnaPraca ?? 'Vlastná práca'
   const data = useDataVyberu()
   const id = useId()
   const [otvorena, setOtvorena] = useState(false)
   const jednotky = data.merneJednotky.length > 0 ? data.merneJednotky : JEDNOTKY
-  const [f, setF] = useState<Formular>({ nazov: '', mj: jednotky.find((j) => j === 'ks') ?? jednotky[0] ?? 'ks', cena: '', mnozstvo: '', zdroj: 'kusy', katalog: null })
+  // predvolená MJ formulára z definície (kolo k17 U21 – réžia „hod“), inak „ks“
+  const mjVlastnej = definicia.texty.mjVlastnej
+  const [f, setF] = useState<Formular>({ nazov: '', mj: mjVlastnej ?? jednotky.find((j) => j === 'ks') ?? jednotky[0] ?? 'ks', cena: '', mnozstvo: '', zdroj: 'kusy', katalog: null })
   const [chyba, setChyba] = useState<{ pole: 'nazov' | 'cena' | 'mnozstvo'; text: string } | null>(null)
   const [navrhy, setNavrhy] = useState<{ dotaz: string; polozky: PolozkaKonfiguratora[] } | null>(null)
   const poradie = useRef(0)

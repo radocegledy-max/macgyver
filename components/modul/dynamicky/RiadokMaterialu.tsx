@@ -32,6 +32,7 @@ import { CipPridat } from './ParameterVolby'
 import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
 import { NaKus, StavPravidla, VetaDelitela } from './PoleNaKus'
+import { VetaHlavneho } from './TeloDoplnku'
 import { VlastnaVolba } from './VlastnaVolba'
 import { VypocetSlovami } from './VypocetSlovami'
 
@@ -317,7 +318,19 @@ export function RiadokMaterialu({
       <HlavaRiadku
         id={id}
         nazov={r.nazov}
-        popis={r.polozka}
+        popis={
+          r.naTrase ? (
+            <>
+              {r.polozka}
+              {/* násobok číselným parametrom (kolo k17 U6): „2 ks × 5 m (dĺžka trasy)“ */}
+              <span className="mt-px block num" data-rz="veta-na-trase">
+                {r.naTrase}
+              </span>
+            </>
+          ) : (
+            r.polozka
+          )
+        }
         zapnuta={r.zapnuta}
         suma={r.suma}
         sumaRef={sumaRef}
@@ -337,7 +350,7 @@ export function RiadokMaterialu({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num" data-rz="cena-riadku">
               {naKus ? (
                 <NaKus dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} n={naKus} />
-              ) : r.upravitelna && upravy && !delitel ? (
+              ) : r.upravitelna && upravy && !delitel && !r.hlavne ? (
                 <>
                   <Pocitadlo q={r.mnozstvo} mj={r.cena.mj} nazov={r.nazov} minimum={0} onMnozstvo={(q) => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))} rz="pocitadlo-riadku" />
                   <span aria-hidden="true">×</span>
@@ -348,7 +361,14 @@ export function RiadokMaterialu({
                   {montaz ? fcislo(r.mnozstvo, 0, 2) : r.mnozstvoText} <span aria-hidden="true">×</span>
                 </span>
               )}
-              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} vRiadku={montaz} />
+              {r.bezVolby ? (
+                // cenu nesie voľba, ktorá ešte nie je zvolená (N5 O-5) – pole ceny by zapísalo cenu súčasti, nie výrobku
+                <span className="text-[13px] font-semibold text-warn-ink" data-rz="veta-bez-volby">
+                  {r.bezVolby}
+                </span>
+              ) : (
+                <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} vRiadku={montaz} />
+              )}
               {r.ako && (
                 <button
                   type="button"
@@ -367,6 +387,8 @@ export function RiadokMaterialu({
             </div>
             {r.upravitelna && vypocet}
             {!vetaPod && vetaPravidla}
+            {/* pravidlo `hlavne` s rezervou alebo deliteľom pri veci (kolo k17 U6, N5 O-1 / O-6) */}
+            {r.hlavne && <VetaHlavneho dl={dl} vyskyt={vyskyt} sucast={r.id} hlavne={r.hlavne} kluc={`mh:${vyskyt.id}:${r.id}`} nazov={r.nazov} />}
             {akoOtvorene && r.ako && <AkoSaRata id={`${id}-ako`} dl={dl} vyskyt={vyskyt} sucast={r.id} nazov={r.nazov} ako={r.ako} />}
           </>
         )}

@@ -5,6 +5,7 @@ import { ODKAZ_STAVU, SpodnaLista, type CinListy } from '@/components/ram/Spodna
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { eur, NB, pct } from '@/lib/kalkulacia'
+import { mnozstvoModulu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { castiStavu, navigaciaKroku, textDalej, zapnuteKonfiguratory, type CielKroku } from '@/lib/konfigurator/skladanie'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -19,7 +20,9 @@ import { useDynamicky } from './KontextDynamicky'
  */
 export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { onRozpocet: () => void; rozpocetVzdy: boolean; onBezCeny: () => void }) {
   const { kod, index, kroky, prejdi, interne, nastavPrirazku } = useKonfigurator()
-  const { vm, oznam, viditelne } = useDynamicky()
+  const { vm, oznam, viditelne, definicia, modul } = useDynamicky()
+  // súčet v MJ (kolo k17 U12 – „33 hod“): od 768 px v stave lišty, na mobile je v hárku rozpočtu
+  const hodiny = useMemo(() => mnozstvoModulu(definicia, modul.polozky), [definicia, modul.polozky])
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const poradie = useVysledok((v) => v.poradieModulov)
   const zapnute = useMemo(() => zapnuteKonfiguratory(moduly, poradie), [moduly, poradie])
@@ -38,6 +41,11 @@ export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { 
           <span className={cx(!rozpocetVzdy && 'max-xl:sr-only')}>
             <strong className="font-bold">{casti.polozky}</strong> ·{' '}
           </span>
+          {hodiny && (
+            <span className="max-md:sr-only" data-rz="hodiny-listy">
+              <strong className="font-bold">{hodiny}</strong> ·{' '}
+            </span>
+          )}
           <strong className="text-base font-extrabold">{casti.suma}</strong>
           {vm.bezCeny > 0 && (
             <>

@@ -10,7 +10,7 @@ import { fcislo, mjL } from '@/lib/kalkulacia/format'
 import type { Dlazdica, ParameterSVolbami, VlastnaVolbaDef, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { pridajVlastnuVolbu, vlastnaVolba, type PoleVlastnejVolby } from '@/lib/konfigurator/dynamicky/akcie'
 import { pasmoPravidla } from '@/lib/kalkulacia/konfigurator'
-import { cenyOdhadu, doPolaCeny, predajKatalogu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenyOdhadu, doPolaCeny, mjVlastnejVolby, predajKatalogu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDynamicky } from './KontextDynamicky'
 
 type Pole = { kluc: PoleVlastnejVolby; popis: string; placeholder: string; jednotka?: string; sirka: string; cislo: boolean }
@@ -19,7 +19,7 @@ type Pole = { kluc: PoleVlastnejVolby; popis: string; placeholder: string; jedno
 export type MaterialVolby = { jednotka: string; balenie: Cislo | null; mj: string }
 
 /** Polia formulára podľa druhu vlastnej voľby (texty a placeholdery z ukážok `htmlVlForm` a 02 `htmlVfForm`). */
-function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, material?: MaterialVolby, vec = false): Pole[] {
+function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, material?: MaterialVolby, vec = false, vzor?: string): Pole[] {
   switch (druh) {
     case 'material':
       return [
@@ -45,7 +45,8 @@ function polia(druh: VlastnaVolbaDef['druh'], mj: string, parameter: string, mat
     default:
       return [
         // vec bez hlavného riadku (vlastný radiátor): názov výrobku, nie príklad z 01
-        { kluc: 'nazov', popis: 'Názov', placeholder: vec ? 'napr. iný typ a rozmer' : parameter === 'farba' ? 'napr. Umývateľná' : parameter === 'typ' ? 'napr. Korok' : 'napr. 20 cm', sirka: vec ? 'w-[190px]' : 'w-[150px]', cislo: false },
+        // vzor z definície (kolo k17 U17 – „napr. Šatník podľa výkresu 06“) má prednosť pred vzormi podľa parametra
+        { kluc: 'nazov', popis: 'Názov', placeholder: vzor ?? (vec ? 'napr. iný typ a rozmer' : parameter === 'farba' ? 'napr. Umývateľná' : parameter === 'typ' ? 'napr. Korok' : 'napr. 20 cm'), sirka: vec || vzor ? 'w-[220px] max-w-full' : 'w-[150px]', cislo: false },
         { kluc: 'cena', popis: `Cena za ${mj}`, placeholder: '0,00', jednotka: '€', sirka: 'w-[84px]', cislo: true },
       ]
   }
@@ -63,7 +64,8 @@ export function VlastnaVolba({ dl, vyskyt, parameter, material }: { dl: Dlazdica
   const [hodnoty, setHodnoty] = useState<Record<PoleVlastnejVolby, string>>({ nazov: '', a: '', b: '', cena: '', percento: '', vyska: '', balenie: '' })
   const [chyba, setChyba] = useState<{ pole: PoleVlastnejVolby; text: string } | null>(null)
   const { obal, poOdoslani } = useFocusNaChybu<HTMLDivElement>()
-  const zoznam = polia(parameter.vlastna.druh, dl.mj, parameter.id, material, dl.bezHlavnehoRiadku === true)
+  // MJ ceny = MJ súčasti s cenou podľa tohto parametra (N5 O-3 – koľajnica „Cena za bm“), inak MJ dlaždice
+  const zoznam = polia(parameter.vlastna.druh, mjVlastnejVolby(dl, parameter.id), parameter.id, material, dl.bezHlavnehoRiadku === true, parameter.vlastna.placeholder)
   // formát: cena pásma cenníka pre zadaný rozmer ako placeholder ceny („46,00“ pri 90 × 90), inak „–“
   const a = parseNum(hodnoty.a)
   const b = parseNum(hodnoty.b)
