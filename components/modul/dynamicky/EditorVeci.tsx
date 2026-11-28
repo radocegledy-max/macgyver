@@ -8,6 +8,7 @@ import { hodnotyVyskytu, jeVecVMriezke, jeViditelny, parameterPodlaPlochy } from
 import type { Dlazdica, Parameter, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, zmenPodlaPlochy } from '@/lib/konfigurator/dynamicky/akcie'
 import {
+  bezCenyKlucov,
   jeVec,
   kluceVyskytuVeci,
   parameterPodmienky,
@@ -36,6 +37,26 @@ import { VypocetSlovami } from './VypocetSlovami'
 export function useSumaVyskytuVeci(vyskyt: string): Suma {
   const { konfig, gen, sumy } = useDynamicky()
   return useMemo(() => sumaKlucov(kluceVyskytuVeci(konfig, gen, vyskyt), sumy.ids, sumy.vm), [konfig, gen, sumy, vyskyt])
+}
+
+/** Výskyt veci má všetky riadky bez ceny (riadok výskytu „bez ceny“ namiesto „0,00 €“ – kolo k17). */
+export function useBezCenyVyskytuVeci(vyskyt: string): boolean {
+  const { konfig, gen, sumy } = useDynamicky()
+  return useMemo(() => bezCenyKlucov(kluceVyskytuVeci(konfig, gen, vyskyt), sumy.ids, sumy.vm), [konfig, gen, sumy, vyskyt])
+}
+
+/** Zapnutá vec má všetky riadky bez ceny (hlavička „bez ceny“ namiesto „1 ks · spolu 0,00 €“ – kolo k17). */
+export function useBezCenyVeci(dl: Dlazdica): boolean {
+  const { konfig, gen, sumy } = useDynamicky()
+  return useMemo(() => {
+    const stav = konfig.dlazdice[dl.id]
+    const vyskyty = stav?.zapnuta ? stav.vyskyty : []
+    return bezCenyKlucov(
+      vyskyty.flatMap((v) => kluceVyskytuVeci(konfig, gen, v.id)),
+      sumy.ids,
+      sumy.vm,
+    )
+  }, [konfig, gen, sumy, dl.id])
 }
 
 /** Suma zapnutej veci – všetky výskyty s vlastnými položkami (hlavička „2 ks · spolu 283,14 €“). */

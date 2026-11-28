@@ -364,6 +364,21 @@ export function sumaKlucov(kluce: readonly string[], ids: ReadonlyMap<string, st
   )
 }
 
+/**
+ * Všetky riadky kľúčov sú bez ceny (aspoň jeden riadok) – vec, ktorej výrobok nie je vybraný (kolo k17 – 16 Mobiliár:
+ * nič predoznačené): hlavička a riadok výskytu povedia „bez ceny“, nie „0,00 €“. Zmiešaná vec ukazuje sumu (lišta „N bez
+ * ceny“). Iba pri veci s parametrom bez predvolenej voľby (`vecBezVyberu`) – 01 – 05 sa nemenia.
+ */
+export function vecBezVyberu(dl: Pick<Dlazdica, 'parametre'>): boolean {
+  return dl.parametre.some((p) => p.typ === 'cena' && p.bezPredvolenej === true)
+}
+
+export function bezCenyKlucov(kluce: readonly string[], ids: ReadonlyMap<string, string>, vm: VysledokModulu): boolean {
+  if (kluce.length === 0) return false
+  const polozky = kluce.flatMap((k) => ids.get(k) ?? [])
+  return polozky.length > 0 && polozky.every((id) => vm.polozky[id]?.bezCeny === true)
+}
+
 /** Sumy a počty kroku (pás krokov „3 · 1 338 €“) a dlaždíc (hlavička „spolu …“). */
 export type Suhrny = {
   kroky: Record<Id, { pocet: number; suma: Suma; text: string }>

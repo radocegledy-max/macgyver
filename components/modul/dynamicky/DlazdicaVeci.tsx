@@ -9,9 +9,9 @@ import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, teloHned, textZapnutej, textZapnutejVeci } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, teloHned, textZapnutej, textZapnutejVeci, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { BOX_DLAZDICE, BOX_ZAPNUTEJ, HLAVICKA, ObsahHlavicky, selDlazdice } from './DlazdicaPrace'
-import { useSumaVeci } from './EditorVeci'
+import { useBezCenyVeci, useSumaVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
 import { TeloDoplnku } from './TeloDoplnku'
 import { VyskytDlazdice } from './VyskytDlazdice'
@@ -28,6 +28,7 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
   const zapnuta = jeZapnuta(konfig, dl.id)
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = useSumaVeci(dl)
+  const bezCenyVeci = useBezCenyVeci(dl)
   // dlaždica s hlavnou súčasťou bez opakovania (05 – podložka, lišty): telo hneď, hlavička „4 bal · 197,78 €“ /
   // vypnutá cena položky hlavnej súčasti
   const hned = teloHned(dl)
@@ -58,11 +59,11 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
     <div data-rz="dlazdica" data-dlazdica={dl.id} data-zapnuta={zapnuta || undefined} data-vec="" className={cx(BOX_DLAZDICE, zapnuta && BOX_ZAPNUTEJ, zapnuta && 'col-span-full')}>
       {upravy ? (
         <button type="button" aria-pressed={zapnuta} onClick={prepni} title={zapnuta ? `Odobrať: ${dl.nazov}` : undefined} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id} className={HLAVICKA}>
-          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? false} priklad={vypnuta?.priklad === true} popisRef={sumaRef} />
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? (jeVec(dl) && vecBezVyberu(dl) && !doplnok && bezCenyVeci)} priklad={vypnuta?.priklad === true} popisRef={sumaRef} />
         </button>
       ) : (
         <div className={HLAVICKA} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id}>
-          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? false} />
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? (jeVec(dl) && vecBezVyberu(dl) && !doplnok && bezCenyVeci)} />
         </div>
       )}
       {zapnuta && (

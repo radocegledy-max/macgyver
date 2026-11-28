@@ -2,6 +2,7 @@
 
 import { useId } from 'react'
 import { flushSync } from 'react-dom'
+import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { eur, parseNum } from '@/lib/kalkulacia'
@@ -17,9 +18,9 @@ import {
   prepniVlastneMnozstvo,
   vsetkyMiestnosti,
 } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaPohladu, cipyMiestnosti, doPolaMnozstva, riadokVeci, rozpisVyskytu, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textSpolu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaPohladu, cipyMiestnosti, doPolaMnozstva, riadokVeci, rozpisVyskytu, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textSpolu, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
-import { EditorVeci, useSumaVyskytuVeci } from './EditorVeci'
+import { EditorVeci, useBezCenyVyskytuVeci, useSumaVyskytuVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca, ParameterVolby, RiadokEditora } from './ParameterVolby'
 import { PoleCeny } from './PoleCeny'
@@ -43,6 +44,8 @@ export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
   const otvoreny_ = upravy && otvoreny === vyskyt.id
   const veci = skladaSaZRiadkov(dl)
   const sumaVeci = useSumaVyskytuVeci(vyskyt.id)
+  // vec bez vybraného výrobku (všetky riadky bez ceny – 16) – „bez ceny“, nie „0,00 €“
+  const bezCenyVeci = useBezCenyVyskytuVeci(vyskyt.id) && veci && vecBezVyberu(dl)
   const suma = veci ? sumaVeci.zaokruhlene : (suhrny.vyskyty[vyskyt.id]?.zaokruhlene ?? '0')
   const riadok = veci ? riadokVeci(z, dl, vyskyt, vysledok) : { kratko: vysledok.kratko, mnozstvo: textMnozstva(vysledok.mnozstvo, vysledok.mj) }
   const riadokRef = useZvyraznenie<HTMLDivElement>(`vy:${vyskyt.id}`, `${riadok.mnozstvo}|${suma}`)
@@ -57,7 +60,7 @@ export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
         {mnozstvo}
       </span>
       <span className="min-w-[88px] whitespace-nowrap text-right font-extrabold num" data-rz="suma-vyskytu">
-        {eur(suma)}
+        {bezCenyVeci ? <Chip tone="upozornenie">bez ceny</Chip> : eur(suma)}
       </span>
     </>
   )

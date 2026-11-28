@@ -5,11 +5,12 @@
 import { describe, expect, it } from 'vitest'
 import { vypocitajModul } from '@/lib/kalkulacia'
 import { generujModul, modulZGenerovania, VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, ObsahZakazky, PolozkaDefinicie, Vyskyt, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, KonfigModulu, ObsahZakazky, PolozkaDefinicie, Vyskyt, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia03, konfig03, vec } from '@/lib/testy/zdravotechnika'
 import { definicia04, konfig04, vec04 } from '@/lib/testy/elektroinstalacia'
 import { definicia01, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { definicia17, konfig17, vstup17 } from '@/lib/testy/klimatizacie'
+import { definiciaVyrobkov, konfigVyrobkov, vecV, vstupVyrobkov } from '@/lib/testy/vyrobky'
 import { BEZ_01, definiciaK17, dlazdicaK17, KATALOG_K17, konfigK17, snimkaK17, sucastK17, vecK17, vstupK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 import {
   akuzativ,
@@ -33,8 +34,11 @@ import {
   mnozstvoModulu,
   odkialRiadku,
   pasPrepojenia,
+  bezCenyKlucov,
+  kluceVyskytuVeci,
   popisyStlpcov,
   rozpisOdkial,
+  vecBezVyberu,
   rychleStarty,
   skupinaPohladu,
   suhrny,
@@ -363,5 +367,26 @@ describe('„odkiaľ“ zlúčeného riadku pri veci mimo mriežky (fáza C – 
     expect(t(rozpisOdkial(D17, gen, jednotka.zlozenie!, popisy))).toBe('Obývačka · 2,5 kW')
     // bez volieb vo výskyte iba miestnosti, aj tak oddelené bodkočiarkou
     expect(t(rozpisOdkial(D17, gen, rura.zlozenie!, new Map()))).toBe('Obývačka; Spálňa, Detská izba')
+  })
+})
+
+describe('vec bez vybraného výrobku (fáza C – 16 Mobiliár): „bez ceny“ namiesto „0,00 €“', () => {
+  it('všetky riadky bez ceny = bez ceny; s výrobkom suma; vec bez parametra bez predvolenej voľby sa nemení (01 – 05)', () => {
+    const D16 = definiciaVyrobkov('mobiliar')
+    const sedacka = dl(D16, 'sedacka')
+    const p = sedacka.parametre.find((x) => x.typ === 'cena' && x.bezPredvolenej === true)!
+    expect(vecBezVyberu(sedacka)).toBe(true)
+    expect(vecBezVyberu(dl(definicia03(), 'umyvadlo'))).toBe(false)
+    const stav = (parametre: Record<string, HodnotaParametra>) => {
+      const k = konfigVyrobkov('mobiliar', { sedacka: [vecV('s1', { m1: 1 }, parametre)] })
+      const gen = generujModul(vstupVyrobkov('mobiliar', k))
+      const mod = modulZGenerovania(gen, '0')
+      const vm = vypocitajModul(mod, { vymery: null, sadzbaDph: '0' })
+      return bezCenyKlucov(kluceVyskytuVeci(k, gen, 's1'), idPodlaKluca(mod.polozky), vm)
+    }
+    expect(stav({})).toBe(true)
+    const volba = (p as Extract<Dlazdica['parametre'][number], { typ: 'cena' }>).volby[0]!.id
+    expect(stav({ [p.id]: volba })).toBe(false)
+    expect(bezCenyKlucov([], new Map(), { polozky: {} } as never)).toBe(false)
   })
 })
