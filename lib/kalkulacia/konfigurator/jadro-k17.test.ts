@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 import type { DefiniciaKonfiguratora, Dlazdica, ParameterCeny, ParameterCislo, VolbaCeny } from './typy'
 import { generujModul } from './generuj'
 import { miestoKusu, rozdelenieNavrhu, splnaMiesto } from './kusy'
+import { rovnakaMjKonfiguratora, sucetMnozstiev, sucetRiadkovVMj } from './sucty'
 import { konfigZRychlehoStartu, navrhMnozstva, pridajZoStartu } from './volby'
+import { novaPolozka } from '@/lib/testy/tvorba'
 import { idVyskytov, miestnostiVzoru } from '@/lib/testy/konfigurator'
 import { definiciaK17, konfigK17, vecK17, vstupK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 
@@ -207,5 +209,32 @@ describe('U14 – štart „dlhšia strana miestnosti“ pri veci', () => {
   it('prvá miestnosť s kusom (Obývačka 5,2 m); vec „Inde“ = predvolená hodnota', () => {
     expect(start()?.parametre.trasa).toBe('5.2')
     expect(start([])?.parametre.trasa).toBe('5')
+  })
+})
+
+describe('U12 – súčty v MJ', () => {
+  it('súčet položiek v MJ: iba započítané, MJ bez ohľadu na bodku a veľkosť, naviazané na výmeru vyhodnotené', () => {
+    const polozky = [
+      novaPolozka({ id: 'a', mj: 'hod', mnozstvo: '2' }),
+      novaPolozka({ id: 'b', mj: 'Hod.', mnozstvo: '1.5' }),
+      novaPolozka({ id: 'c', mj: 'm²', mnozstvo: '3' }),
+      novaPolozka({ id: 'd', mj: 'hod', mnozstvo: '5', zapocitana: false }),
+      novaPolozka({ id: 'e', mj: 'hod', mnozstvo: null, vazba: 'v1' }),
+      novaPolozka({ id: 'f', mj: 'hod', mnozstvo: null, vazba: 'nic' }),
+      novaPolozka({ id: 'g', mj: 'hod', mnozstvo: null }),
+      novaPolozka({ id: 'h', mj: 'hod', mnozstvo: '9', vazba: 'v1', vazbaPrerusena: true }),
+    ]
+    expect(sucetMnozstiev(polozky, 'hod', [{ kod: 'v1', nazov: 'V', mj: 'hod', poradie: 1, hodnota: '4', vyraz: null }])).toBe('16.5')
+    expect(sucetMnozstiev(polozky.slice(0, 4), 'hod')).toBe('3.5')
+    expect(sucetMnozstiev(polozky, 'm2')).toBe('3')
+    expect(rovnakaMjKonfiguratora('m²', 'M2')).toBe(true)
+  })
+
+  it('súčet generovaných riadkov v MJ za modul a za krok', () => {
+    const g = generujModul(vstupK17(konfigK17({ dohlad: [vyskytK17('r1', { kusy: '3' })], koordinacia: [vyskytK17('r2')], klima: [vecK17('k1', { m1: 1 })] })))
+    expect(sucetRiadkovVMj(g.riadky, 'hod')).toBe('7')
+    expect(sucetRiadkovVMj(g.riadky, 'hod', 'rezia')).toBe('7')
+    expect(sucetRiadkovVMj(g.riadky, 'hod', 'veci')).toBe('0')
+    expect(sucetRiadkovVMj(g.riadky, 'm', 'veci')).toBe('5')
   })
 })

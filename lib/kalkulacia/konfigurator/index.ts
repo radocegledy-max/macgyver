@@ -73,6 +73,8 @@ export type { KusyVyskytu, MiestnostKusu, NavrhPodlaPlochy, SkupinaPodlaPlochy }
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
 
 export { modulyVazieb, normalizujSlovo, obsahZakazky, platiVazba, zodpovedaZaciatku } from './zakazka'
+
+export { rovnakaMjKonfiguratora, sucetMnozstiev, sucetRiadkovVMj } from './sucty'
 export type { KontextNazvu, MiestnostiNazvu } from './nazov'
 
 export {
