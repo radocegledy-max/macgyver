@@ -688,3 +688,29 @@ neukáže (`skupinaPohladu`, `pohlad.ts:1124`); počet na karte štartu je zo zl
 sekcií v novej zákazke; presné texty `kratkyPopis` pri neutrálnych voľbách a čísle (riadok výskytu „Obývačka, Spálňa ·
 2,5 kW“ je odhad); správanie existujúcich DB a E2E testov z §6.2 po seede; ceny súprav na trhu (§4.1 – odhad bez
 overenia v e-shope); obsah ostrej databázy (čítal som iba kópiu).
+
+---
+
+## § Odchýlky pri stavbe – D2
+
+Stavba kola k17, definičný balík D2 (vetva `k17-d2`). Zlatá sada vyšla **na cent presne podľa `sumy.mjs`** vo všetkých
+stavoch §2.4 (štarty 2 254,35 / 3 353,27 / 1 172,62 € · 22 riadkov, rozpis jednotky 1 098,92 € · 20, T1 2 303,08 · 27,
+T2 2 926,24 · 24, T3 3 758,40 · 25, Z0 1 186,92 · 20, kazetová 1 745,76 · 13, sekcie materiál / práce) – v testoch aj
+nad cenníkom a šablónami miestností testovacej DB po naplnení.
+
+| # | Návrh | Stavba | Prečo |
+|---|---|---|---|
+| 1 | §4 `naplnDefiniciu17` v `definicie-seed.ts` (J-N2-7) | riadok registra `lib/data/jadro/naplnenie/klimatizacie.ts` nad spoločným pomocníkom A2 (nové súpravy, `priklady` 6 prácam, `znackySablon: { Spálňa: ['spalna'] }`); definícia `lib/data/jadro/definicie/klimatizacie.ts` nad `OdkazyNaplnenia` | rozhodnutie koordinátora K5 |
+| 2 | J-N2-2 `podlaMiestnosti` pri parametri | `podlaPlochy` (meno A1 – U7) | `Prepojenie.podlaMiestnosti` je iné pole |
+| 3 | §5 ikona `kazeta` pri Kazetovej klimatizácii | `klima` | `K17/ik/IKONY.md` – jedna ikona pre ten istý predmet |
+| 4 | §2.2 tiché vety „vždy“ cez podmienku `vykon je [všetky voľby]` | veta bez `ak` (U15 – `ak` je voliteľné) | jednoduchšie, rovnaký výsledok |
+| 5 | §2.2 kazetová – vedenie `zlab` bez textu | `zlab` „V žľabe na stene“ s krátkym textom „v žľabe“ (nie neutrálna) | pri kazetovej je predvolené „Nad podhľadom“ – žľab sa musí v riadku výskytu povedať |
+| 6 | §2.2 31 / 29 súčastí | rovnako (31 / 29) – zod jadra dovoľoval 20 súčastí na dlaždicu; A1 limit zvýšil na 40 (hlásenie D2 č. 3, pokyn koordinátora) | návrh limit nepoznal |
+| 7 | §6.1 testy | `lib/kalkulacia/konfigurator/klimatizacie.test.ts` (zlatá sada, rozpis, typické zostavenia, hraničné prípady), `lib/data/jadro/definicie/klimatizacie.test.ts` (overenie aj so zdrojmi 01 – 05, zod, tvar, štarty nad šablónami firmy, riadok registra), `snimka-17.test.ts` (odtlačky výstupu), `lib/data/sprava/definicie-klimatizacie.db.test.ts` (naplnenie, ceny „príklad“ iba bez ceny, značka šablóny, štarty nad šablónami z DB, vzor 0,00 € / 36 položiek bez zmeny, druhé naplnenie bez zmeny); prípravok `lib/testy/klimatizacie.ts` | `akcie-klimatizacie.test.ts` (každá cesta kladenia kusov) a `pohlad-klimatizacie.test.ts` sú vrstvy A1 / B-obr |
+
+Existujúci test mimo územia: `lib/data/sprava/miestnosti.db.test.ts` – zoznam značiek šablón má po naplnení aj `spalna`
+(K3). `lib/ai/moduly.db.test.ts` („klimatizacie 6 bez zdroja“, §6.2) netreba meniť – nad databázou bez naplnenia
+registra; v zákazke po naplnení poradca ponúkne ceny „príklad“ šiestim prácam vzoru (K4, overené v prechode očami).
+
+Kontrola Excelu sa neaplikuje (§2.4 – hárok nemá množstvá ani ceny prác); DB test overuje, že vzorová zákazka ostáva
+0,00 € s 36 pôvodnými položkami.
