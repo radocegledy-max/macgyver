@@ -5,14 +5,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Rozpocet } from '@/lib/kalkulacia'
-import { maMiestnost, plochyPreKartu, pridajZoStartu, VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
-import { aplikujDavku, type Operacia } from '@/lib/operacie'
+import { generujModul, maMiestnost, plochyPreKartu, predvolenaHodnota, pridajZoStartu, VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, Vyskyt, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import { aplikujDavku, normalizujVyskyt, type Operacia } from '@/lib/operacie'
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
-import { DEFINICIA_K17_ID, definiciaK17, konfigK17, vyskytK17 } from '@/lib/testy/jadro-k17'
+import { BEZ_01, DEFINICIA_K17_ID, definiciaK17, konfigK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 import { DEFINICIA_02_ID, definicie0102, konfig02, rozpocet0102, vyskyt } from '@/lib/testy/material'
 import type { KontextAkcie } from './akcie'
-import { pridajKartu, pridajPodlaPrepojenia, prepniPlochu } from './akcie'
+import { pridajKartu, pridajPodlaPrepojenia, prepniPlochu, zapniDlazdicu, zvolParameter } from './akcie'
+import { overDefiniciu } from './definicia'
 import { chybaStrazcu } from './overenie'
 import { doplnZavisle, operacieKonfiguratora, zavisleModuly } from './zosuladenie'
 
@@ -155,5 +156,65 @@ describe('09 ako druhý závislý modul od 01 (zosúladenie a strážca s 02)', 
     const bez09 = doplnene.filter((o) => (o as { modul?: string }).modul !== KOD_09)
     expect(chybaStrazcu(r, aplikuj(r, bez09), DEF, AKTIVNE)).toEqual({ sprava: 'Riadok vzniká z voľby konfigurátora – zmeňte voľbu.', modul: KOD_09, zavisla: true })
     expect(riadok09(aplikuj(r, doplnene), 'd1:hl')).toBeUndefined()
+  })
+})
+
+describe('doplnky koordinátora: 40 súčastí, bez predvolenej voľby', () => {
+  const KOD_09 = 'baterie-sanita-obklad-dlazba-radiatory'
+  const bezPredvolenej = () => {
+    const d = definiciaK17()
+    const typ = dl(d, 'umyvadlo').parametre[0] as Extract<Dlazdica['parametre'][number], { typ: 'cena' }>
+    typ.predvolena = null
+    typ.bezPredvolenej = true
+    return d
+  }
+
+  it('dlaždica smie mať 31 aj 40 súčastí, 41 nie', () => {
+    const d = definiciaK17()
+    const u = dl(d, 'umyvadlo')
+    const sucast = u.sucasti[1]!
+    u.sucasti = [u.sucasti[0]!, ...Array.from({ length: 30 }, (_, i) => ({ ...sucast, id: `s${i}` }))]
+    expect(overDefiniciu(d).ok).toBe(true)
+    u.sucasti.push(...Array.from({ length: 9 }, (_, i) => ({ ...sucast, id: `t${i}` })))
+    expect(overDefiniciu(d).ok).toBe(true)
+    u.sucasti.push({ ...sucast, id: 'navyse' })
+    expect(overDefiniciu(d).ok).toBe(false)
+  })
+
+  it('bez predvolenej: overenie iba s `predvolena: null`; nový výskyt bez voľby, riadok súčasti bez ceny; po voľbe s cenou', () => {
+    expect(overDefiniciu(bezPredvolenej()).ok).toBe(true)
+    const zla = bezPredvolenej()
+    ;(dl(zla, 'umyvadlo').parametre[0] as { predvolena: string | null }).predvolena = 'doska'
+    expect(overDefiniciu(zla)).toMatchObject({ ok: false, chyby: [{ sprava: 'Bez predvolenej voľby nemôže mať parameter predvolenú voľbu.' }] })
+    const d = bezPredvolenej()
+    expect(predvolenaHodnota(dl(d, 'umyvadlo').parametre[0]!)).toBeNull()
+    const k = kontext({ definicia: d })
+    const z = zapniDlazdicu(k, konfigK17(), 'umyvadlo')
+    const v = z.konfig.dlazdice.umyvadlo?.vyskyty[0] as Vyskyt
+    expect(Object.hasOwn(v.parametre, 'typ')).toBe(false)
+    const g = generujModul({ definicia: d, konfig: z.konfig, miestnosti: m, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, zdroje: BEZ_01 })
+    expect(g.chyby).toEqual([])
+    expect(g.riadky.find((r) => r.konfigKluc === `${v.id}:umyvadlo`)).toMatchObject({ katalogPolozkaId: null, nakupMj: null })
+    const zvolene = zvolParameter(z.konfig, 'umyvadlo', v.id, 'typ', 'doska')
+    const g2 = generujModul({ definicia: d, konfig: zvolene, miestnosti: m, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, zdroje: BEZ_01 })
+    expect(g2.riadky.find((r) => r.konfigKluc === `${v.id}:umyvadlo`)?.nakupMj).toBe('75')
+    // neznáma hodnota je chyba ako doteraz
+    const zla2 = zvolParameter(z.konfig, 'umyvadlo', v.id, 'typ', 'nic')
+    expect(generujModul({ definicia: d, konfig: zla2, miestnosti: m, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, zdroje: BEZ_01 }).chyby.map((c) => c.kod)).toEqual(['neznamaVolba'])
+  })
+
+  it('bez predvolenej: zosúladenie a strážca unesú výskyt bez voľby (kanonický tvar bez kľúča)', () => {
+    const d = bezPredvolenej()
+    const DEF = { [DEFINICIA_K17_ID]: d }
+    const r0 = rozpocet0102()
+    const r: Rozpocet = { ...r0, moduly: [{ ...(r0.moduly[0] as Rozpocet['moduly'][number]), kod: KOD_09, nazov: 'Batérie / sanita', konfig: null }] }
+    let n = 0
+    const konfig = konfigK17({ umyvadlo: [vyskytK17('u1', { rozmiestnenie: { miestnosti: { m5: '1' }, inde: '0' } })] })
+    const ops = operacieKonfiguratora(r, DEF, { modul: KOD_09, konfig }, () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`)
+    const v = aplikujDavku(r, ops)
+    expect(v.ok).toBe(true)
+    if (!v.ok) return
+    expect(chybaStrazcu(r, v.rozpocet, DEF, { [KOD_09]: DEFINICIA_K17_ID })).toBeNull()
+    expect(normalizujVyskyt(konfig.dlazdice.umyvadlo!.vyskyty[0]!).parametre).toEqual({})
   })
 })

@@ -314,6 +314,8 @@ function priprav(k: Kontext, x: DlazdicaVKroku, vyskyt: Vyskyt): Pripraveny | Ch
   const hodnoty = hodnotyVyskytu(k.vstup.konfig, dl, vyskyt)
   for (const p of dl.parametre) {
     if (!jeParameterSVolbami(p) || !jeViditelny(p, hodnoty)) continue
+    // nezvolená voľba parametra bez predvolenej (nič predoznačené): výskyt sa ráta, cena podľa voľby je bez položky
+    if (p.typ === 'cena' && p.bezPredvolenej === true && !Object.hasOwn(vyskyt.parametre, p.id)) continue
     if ((hodnoty[p.id] as { volba: Volba | null }).volba === null) {
       return {
         kod: 'neznamaVolba',

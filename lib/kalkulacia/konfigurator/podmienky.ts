@@ -59,8 +59,12 @@ export function volbyParametra(konfig: Pick<KonfigModulu, 'vlastneVolby'>, dlazd
   return [...(p.volby as Volba[]), ...vlastneVolbyParametra(konfig, dlazdica, p.id)]
 }
 
-/** Predvolená hodnota parametra nového výskytu (bez `novyVyskyt`). */
+/**
+ * Predvolená hodnota parametra nového výskytu (bez `novyVyskyt`); cenový parameter `bezPredvolenej` = null (nič
+ * predoznačené – voľba vo výskyte chýba, `hodnotaParametra` dá voľbu null).
+ */
 export function predvolenaHodnota(p: Parameter): HodnotaParametra | null {
+  if (p.typ === 'cena' && p.bezPredvolenej === true) return null
   switch (p.typ) {
     case 'prepinac':
       return false
