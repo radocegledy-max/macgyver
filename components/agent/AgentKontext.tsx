@@ -35,7 +35,7 @@ import {
 import { odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
-import { nepridaneZoStartu, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
+import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
@@ -949,6 +949,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       const ine = ineZakazky(o.definicia)
+      // zdroj bez tej veci, ale s pôvodnými položkami (staršia zákazka): pravdivá veta namiesto „zatiaľ nie je nič“ (fáza C k19)
+      const povodneIne = new Set(obchod.stav().rozpocet.moduly.filter((m) => m.kod !== o.kod && m.polozky.some((p) => p.konfigKluc === null)).map((m) => m.kod))
+      const bezPrepojenia = (id: string) => {
+        const x = najdiDlazdicu(o.definicia, id)
+        return (x && vetaPrepojeniaPriPovodnych(x, ine, povodneIne)) ?? vetaBezPrepojenia(o.definicia, id)
+      }
       // vec bez kariet (kolo k17, U4): pás prepojenia za krok – „predmety podľa zdravotechniky“; tlačidlo súvislosti
       // (bez kroku) pridá iba svoju dlaždicu
       if (krok !== undefined || (!dl.kartyVolieb && dl.mnozstvo.druh === 'kusyVMiestnostiach')) {
@@ -978,7 +984,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         const v = vetyPrepojeniaVeci(
           drz.v.flatMap((x) => x.pridane.map((p) => ({ nazov: nazovSkupiny(x.dlazdica, p.volba), pridane: [p] }))),
           miestnosti,
-          { bezPrepojenia: vetaBezPrepojenia(o.definicia, dl.id), inde: o.definicia.texty.inde ?? 'Inde' },
+          { bezPrepojenia: bezPrepojenia(dl.id), inde: o.definicia.texty.inde ?? 'Inde' },
           drz.v.length > 0 ? null : maCo ? 'vsetkyMaju' : 'bezPrepojenia',
         )
         const ulozene = vysledokUpravy === 'ulozene'
@@ -1003,7 +1009,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const pridane = drz.v.pridane.map((p) => ({ nazov: volby.find((v) => v.id === p.volba)?.nazov ?? p.volba, kody: p.kody }))
       const dovod = pridane.length > 0 ? null : vyskytySPrepojenia(dl, ine, miestnosti).length === 0 ? 'bezPrepojenia' : 'vsetkyMaju'
       const uvod = dl.navrhyMiestnosti?.find((n) => n.vyber.druh === 'podlaPrepojenia')?.text ?? null
-      const v = vetyPrepojenia(pridane, miestnosti, { uvod, veta: dl.prepojenie.veta, bezPrepojenia: vetaBezPrepojenia(o.definicia, dl.id) }, dovod)
+      const v = vetyPrepojenia(pridane, miestnosti, { uvod, veta: dl.prepojenie.veta, bezPrepojenia: bezPrepojenia(dl.id) }, dovod)
       const ulozene = vysledokUpravy === 'ulozene'
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })

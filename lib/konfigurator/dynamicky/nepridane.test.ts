@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { konfigZRychlehoStartu, modulyOdporucani, VYCHODZI_VYPOCET_MIESTNOSTI, zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, KonfigModulu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost } from '@/lib/kalkulacia/typy'
 import { SABLONY_MIESTNOSTI_01, ZNACKY_MIESTNOSTI } from '@/lib/data/jadro/definicie/stavba-praca'
 import { definicia01, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
@@ -16,7 +16,7 @@ import { definicia04, prazdnyKonfig04 } from '@/lib/testy/elektroinstalacia'
 import { definiciaVyrobkov, prazdnyKonfigVyrobkov } from '@/lib/testy/vyrobky'
 import { definicia09, prazdnyKonfig09 } from '@/lib/testy/sanita'
 import { definicia17, prazdnyKonfig17 } from '@/lib/testy/klimatizacie'
-import { malym, miestnostiSoZnackamiSablon, nepridaneZoStartu, sablonaMiestnosti, textDovodu, vetyNepridania } from './nepridane'
+import { malym, miestnostiSoZnackamiSablon, nepridaneZoStartu, sablonaMiestnosti, textDovodu, vetaPrepojeniaPriPovodnych, vetyNepridania } from './nepridane'
 import { rychleStarty, type ZakladPohladu } from './pohlad'
 
 const V = { ...VYCHODZI_VYPOCET_MIESTNOSTI }
@@ -193,6 +193,15 @@ describe('výskyt podľa iného konfigurátora (iba v štarte, ktorý pridáva a
     expect(vety({ ...z({ zapnuty: false, definicia: null, konfig: null }), povodneIne })[0]).toEqual(['sprcha', 'Nepridané: Dlažba a Obklad – konfigurátor „Stavba – práca“ je v tejto zákazke vypnutý', null])
     // Zdravotechnika s vecami (zrkadlí ju): veta definície ani pôvodné nie sú treba
     expect(vety({ ...z(s01, zdroj(d03, prazdnyKonfig03(), 'kupelna', SO_SABLONAMI)), povodneIne })[2]).toEqual(['zdravotechnika', null, null])
+  })
+
+  it('fáza C k19 – fráza / pás prepojenia bez výsledku: zdroj s pôvodnými položkami dostane tú istú vetu, inak null', () => {
+    const dlazba = d.kroky.flatMap((k) => k.dlazdice).find((x) => x.prepojenie?.modul === 'stavba-praca') as Dlazdica
+    const prazdny = { 'stavba-praca': { zapnuty: true, definicia: null, konfig: null } }
+    expect(vetaPrepojeniaPriPovodnych(dlazba, prazdny, new Set(['stavba-praca']))).toBe('V konfigurátore „Stavba – práca“ nie je zvolené nič, z čoho by sa to navrhlo – pôvodné položky sa nerátajú.')
+    expect(vetaPrepojeniaPriPovodnych(dlazba, prazdny, new Set())).toBeNull()
+    expect(vetaPrepojeniaPriPovodnych(dlazba, { 'stavba-praca': zdroj(d01, prazdnyKonfig(), 'kupelna', SO_SABLONAMI) }, new Set(['stavba-praca']))).toBeNull()
+    expect(vetaPrepojeniaPriPovodnych({ ...dlazba, prepojenie: undefined } as unknown as Dlazdica, prazdny, new Set(['stavba-praca']))).toBeNull()
   })
 })
 

@@ -168,6 +168,16 @@ function dovodZdroja(dl: Dlazdica, ine: Readonly<Record<string, ZdrojPrac>> | un
 }
 
 /**
+ * Veta frázy alebo pásu prepojenia, ktoré nič nepridali, keď zdroj tú vec nemá, ale má pôvodné položky (fáza C k19 –
+ * staršia zákazka: „dlažba a obklad podľa stavby“ vo VZOR); inak null (ostáva veta definície `vetaBezPrepojenia`).
+ */
+export function vetaPrepojeniaPriPovodnych(dl: Dlazdica, ine: Readonly<Record<string, ZdrojPrac>> | undefined, povodneIne: ReadonlySet<string>): string | null {
+  if (!dl.prepojenie || !povodneIne.has(dl.prepojenie.modul)) return null
+  const d = dovodZdroja(dl, ine, povodneIne)
+  return d.stav === 'povodne' ? `${velkym(textDovodu(d))}.` : null
+}
+
+/**
  * Čo štart `start` v zákazke `z` nepridá a prečo; `p` = výsledok `pridajZoStartu` nad tým istým vstupom (karta ho už
  * má – vynechané = spočíta sa). Zákazka so šablónami firmy (miestnosti majú značky šablón) a štart, ktorý pridá všetko,
  * dajú prázdne `casti`.
