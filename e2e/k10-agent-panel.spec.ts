@@ -63,8 +63,10 @@ test('panel na každej obrazovke rámu: rovnaká stavba, počet iba v Skladaní,
     await otvorStranku(page, url)
     await expect(tlacidlo(page), url).toBeVisible()
     await expect(tlacidlo(page)).toHaveAttribute('aria-haspopup', 'dialog')
-    // počet upozornení iba v Skladaní (konfigurátor ho prihlási), inde tlačidlo bez čísla
-    if (url.startsWith('/modul/')) await expect(tlacidlo(page).getByRole('img')).toHaveAccessibleName(/upozorn/, SERVER)
+    // počet upozornení iba v Skladaní (konfigurátor ho prihlási), inde tlačidlo bez čísla; kolo k19 (B7): položky bez
+    // ceny / bez množstva ukazuje spodná lišta, do čísla sa nerátajú – Svietidlá vzoru (iba bez ceny) číslo nemajú,
+    // Stavba – práca áno (chýbajúca hydroizolácia)
+    if (url === '/modul/stavba-praca') await expect(tlacidlo(page).getByRole('img')).toHaveAccessibleName(/upozorn/, SERVER)
     else await expect(tlacidlo(page).getByRole('img')).toHaveCount(0)
     await otvorPanel(page)
     await expect(panel(page).getByRole('heading', { name: 'Agent', level: 2 })).toBeVisible()

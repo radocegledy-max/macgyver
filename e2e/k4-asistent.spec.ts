@@ -194,13 +194,15 @@ test.describe('s mockom AI', () => {
 test('upozornenia: klik skočí na sekciu položky; „bez ceny“ v lište skočí na ďalšiu položku bez ceny a otvorí Nákup / MJ', async ({ page }, testInfo) => {
   await otvor(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorPanel(page)
-  const upozornenie = panel(page).getByRole('button', { name: /^Revízne dvierka/ })
+  // kolo k19 (B7): položka bez ceny s návrhom ceny („Revízne dvierka“) je iba v Návrhoch cien – upozornenie mimo súčtu
+  // ostáva medzi upozorneniami (nezávisí od toho, kedy dobehne hľadanie cien)
+  const upozornenie = panel(page).getByRole('button', { name: /^Sifón vaňový automat/ })
   await expect(upozornenie).toBeVisible(SERVER)
   await upozornenie.click()
   if (mobil(page)) await expect(panel(page)).toHaveCount(0)
   else await page.keyboard.press('Escape')
-  await expect(riadokPolozky(page, 'Revízne dvierka')).toBeVisible()
-  await expect(aktivnaZalozka(page)).toHaveText(/^Radiátor \/ Ventilátor/)
+  await expect(riadokPolozky(page, 'Sifón vaňový automat')).toBeVisible()
+  await expect(aktivnaZalozka(page)).toHaveText(/^Vaňa \/ Batéria/)
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=\\d+$`))
 
   // „2 bez ceny“ v spodnej lište: Podrobnosti položky s focusom v Nákup / MJ

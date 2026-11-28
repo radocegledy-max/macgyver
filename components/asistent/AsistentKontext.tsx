@@ -274,11 +274,10 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),
     [modul, vysledok, cenyMimoRozsahu],
   )
-  // kolo k19 (B7): položky, ktoré ukazuje už spodná lišta (iba bez ceny / bez množstva) a ktoré ukazuje návrh ceny
+  // kolo k19 (B7): položky, ktoré ukazuje už spodná lišta (iba bez ceny / bez množstva)
   const ibaZListy = useMemo(() => (vysledok ? polozkyIbaSKodmi(vysledok, KODY_LISTY, cenyMimoRozsahu) : new Set<string>()), [vysledok, cenyMimoRozsahu])
-  const ibaBezCeny = useMemo(() => (vysledok ? polozkyIbaSKodmi(vysledok, new Set(['bezCeny'] as const), cenyMimoRozsahu) : new Set<string>()), [vysledok, cenyMimoRozsahu])
   // v paneli sa upozornenie neopakuje, keď tú istú položku ukazuje návrh ceny (Prijať, Ukázať položku)
-  const upozorneniaPanela = useMemo(() => upozorneniaBezNavrhov(upozornenia, navrhyCien, ibaBezCeny), [upozornenia, navrhyCien, ibaBezCeny])
+  const upozorneniaPanela = useMemo(() => upozorneniaBezNavrhov(upozornenia, navrhyCien), [upozornenia, navrhyCien])
   // spätné súvislosti (R2) sú pripomienky na neskôr – cieľ má vlastný pás návrhu; v zákazke so všetkými 18 by po prvom
   // štarte 01 svietilo „Agent 5“, kým rozpočtár neprejde ďalšie konfigurátory (fáza C kola k18) – v paneli ostávajú,
   // na tlačidle nie. Kolo k19 (B7): ani položky bez ceny / bez množstva – tie ukazuje spodná lišta (v starej zákazke

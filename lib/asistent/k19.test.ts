@@ -77,13 +77,11 @@ describe('B7 – návrhy cien a upozornenia v paneli bez opakovania', () => {
     expect(suhrnBezNavrhu([riadok('a', 'bezZdroja')])[0]?.text).toBe(`1${NB}položka bez podkladu na cenu`)
   })
 
-  it('upozornenie položky iba bez ceny s návrhom ceny sa neopakuje; bez navrhnutej ceny alebo s ďalším dôvodom ostáva', () => {
+  it('upozornenie položky s návrhom ceny sa neopakuje; položka bez navrhnutej ceny ostáva (odkaz na riadok)', () => {
     const u = zoznamUpozorneni(m, v)
     const ids = u.flatMap((x) => (x.ciel.druh === 'polozka' ? [x.ciel.id] : []))
-    const ibaBezCeny = polozkyIbaSKodmi(v, new Set(['bezCeny'] as const))
     const navrhy = [riadok(ids[0] as string, 'navrh'), riadok(ids[1] as string, 'bezZdroja'), riadok(ids[2] as string, 'hlada')]
-    expect(upozorneniaBezNavrhov(u, navrhy, ibaBezCeny).map((x) => x.nazov)).toEqual(['Osadenie interiérových dverí', 'Montáž kovania', 'Skrátenie/úprava dverí'])
-    expect(upozorneniaBezNavrhov(u, navrhy, new Set()).map((x) => x.nazov)).toHaveLength(4)
-    expect(upozorneniaBezNavrhov(u, [], ibaBezCeny)).toEqual(u)
+    expect(upozorneniaBezNavrhov(u, navrhy).map((x) => x.nazov)).toEqual(['Osadenie interiérových dverí', 'Montáž kovania', 'Skrátenie/úprava dverí'])
+    expect(upozorneniaBezNavrhov(u, [])).toEqual(u)
   })
 })

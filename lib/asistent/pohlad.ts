@@ -166,16 +166,12 @@ export function pocetNaTlacidleAgenta(o: Parameters<typeof pocetNaTlacidle>[0] &
 }
 
 /**
- * Upozornenia v paneli bez tých, ktoré už ukazuje návrh ceny (kolo k19 B7): položka iba „bez ceny“ s návrhom ceny
- * (riadok „Návrhy cien“ s Prijať a Ukázať položku) sa medzi upozorneniami neopakuje; položka bez navrhnutej ceny ostáva
- * (návrhy ju ukážu iba v súhrnnom riadku).
+ * Upozornenia v paneli bez tých, ktoré už ukazuje návrh ceny (kolo k19 B7 – rozhodnutie koordinátora): položka
+ * s návrhom ceny (riadok „Návrhy cien“ s Prijať a Ukázať položku) sa medzi upozorneniami neopakuje; položka bez
+ * navrhnutej ceny ostáva (návrhy ju ukážu iba v súhrnnej vete, odkaz na riadok má upozornenie).
  */
-export function upozorneniaBezNavrhov(
-  upozornenia: readonly PolozkaUpozornenia[],
-  navrhyCien: readonly Pick<RiadokNavrhuCeny, 'polozkaId' | 'stav'>[],
-  ibaBezCeny: ReadonlySet<string>,
-): PolozkaUpozornenia[] {
-  const sNavrhom = new Set(navrhyCien.flatMap((r) => (r.stav === 'navrh' && ibaBezCeny.has(r.polozkaId) ? [r.polozkaId] : [])))
+export function upozorneniaBezNavrhov(upozornenia: readonly PolozkaUpozornenia[], navrhyCien: readonly Pick<RiadokNavrhuCeny, 'polozkaId' | 'stav'>[]): PolozkaUpozornenia[] {
+  const sNavrhom = new Set(navrhyCien.flatMap((r) => (r.stav === 'navrh' ? [r.polozkaId] : [])))
   return upozornenia.filter((u) => !(u.ciel.druh === 'polozka' && sNavrhom.has(u.ciel.id)))
 }
 
