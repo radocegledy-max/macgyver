@@ -11,6 +11,15 @@ import { definicia04, konfig04, vec04 } from '@/lib/testy/elektroinstalacia'
 import { definicia01, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { BEZ_01, definiciaK17, dlazdicaK17, KATALOG_K17, konfigK17, snimkaK17, sucastK17, vecK17, vstupK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 import {
+  akuzativ,
+  hlavnyRiadok,
+  jePocetSNavrhom,
+  naKusRiadku,
+  pasMiestnosti,
+  teloHned,
+  textKusov,
+  textSpoluVeci,
+  vetaNavrhu,
   blokKarty,
   cenaHlavicky,
   cenaZaKus,
@@ -216,7 +225,7 @@ describe('U4 – pás prepojenia za krok', () => {
     expect(obe && [obe.dlazdice, obe.tlacidlo]).toEqual([['umyvadlo', 'svietidlo'], 'Pridať to isté'])
     // už pridané kusy: „aj v …“
     const uz = pasPrepojenia(z(konfigK17({ umyvadlo: [vecK17('u1', { m5: 1 })] }), { ine: ine03 }), krok)
-    expect(uz && t(uz.veta)).toBe('V Zdravotechnike sú umývadlá aj v miestnosti WC 1 (1 ks).')
+    expect(uz && t(uz.veta)).toBe('V Zdravotechnike sú umývadlá aj v miestnosti WC (1 ks).')
   })
 
   it('plochy práce: miestnosti a m² plôch bez výrobku', () => {
@@ -298,5 +307,43 @@ describe('U15, U13, O-5, O-3 – vety s odkazom, vzor textu, voľba bez ceny, MJ
     expect(vetaBezVolby(u, { parametre: {} }, konfigK17(), 'bateria')).toBeNull()
     expect(mjVlastnejVolby(dl(D, 'klima'), 'vykon')).toBe('ks')
     expect(mjVlastnejVolby({ mj: 'ks', sucasti: [sucastK17('k', 'K', null, { mj: 'bm', cena: { druh: 'podlaParametra', parameter: 'v', volby: {}, pravidlo: null, inak: null } })] }, 'v')).toBe('bm')
+  })
+})
+
+describe('prechod nad skutočnými definíciami (D1 – D4): vec s tvarmi, hlavná súčasť pri veci, počet dverí, pás miestností', () => {
+  it('tvary veci mimo mriežky: „1 pás“, „2 m na pás“, 4. pád; vec s hlavnou súčasťou nie je doplnok; dvere s návrhom', () => {
+    expect(akuzativ('klimatizácia')).toBe('klimatizáciu')
+    expect(akuzativ('kazetová klimatizácia')).toBe('kazetovú klimatizáciu')
+    expect(akuzativ('pás')).toBe('pás')
+    expect(t(textKusov('2', ['pás', 'pásy', 'pásov']))).toBe('2 pásy')
+    expect(t(textKusov('2'))).toBe('2 ks')
+    expect(t(textKusov('2.5', ['pás', 'pásy', 'pásov']))).toBe('2,5 ks')
+    expect(naKusRiadku({ mnozstvo: { druh: 'kusyVMiestnostiach', predvolene: [] } }, { naKus: { krat: '2', povodne: '2', upravene: false }, mnozstvo: '2', mj: 'm' }, ['pás', 'pásy', 'pásov'])?.jednotka).toBe('m na pás')
+    expect(teloHned(dl(D, 'umyvadlo'))).toBe(false)
+    expect(teloHned(dl(D, 'skarovacia'))).toBe(true)
+    expect(jePocetSNavrhom(dl(D, 'lista'))).toBe(true)
+    const k = konfigK17({ dlazba: [vyskytK17('d1', { parametre: { vyrobok: 'd60' }, plochy: ['pl1'] })], lista: [vyskytK17('l1')] })
+    const r = modul(k, zdroje01())
+    expect(t(vetaNavrhu(D, dl(D, 'lista'), r.gen.vyskyty.l1!)?.text ?? '')).toMatch(/^Návrh: \d+$/)
+    expect(vetaNavrhu(D, dl(D, 'lista'), { ...r.gen.vyskyty.l1!, vlastne: true })).toEqual({ upravene: true, text: 'zadané ručne' })
+    expect(odkialRiadku(D, r.gen, { vyskyt: 'l1', dlazdica: 'lista', sucast: null })).toBe('návrh')
+    // 09 (odvodené počty) bez plôch v páse; 17 s voľbou podľa plochy s plochami
+    expect(pasMiestnosti(definiciaK17({ kroky: D.kroky.filter((x) => x.id === 'doplnky') })).plochy).toBe(false)
+    expect(pasMiestnosti(definiciaK17({ kroky: D.kroky.filter((x) => x.id === 'veci') })).plochy).toBe(true)
+  })
+
+  it('hlavný riadok karty so súčasťami má iba svoju sumu; päta „Spolu za 1 klimatizáciu“', () => {
+    const d = definiciaK17()
+    const sv = dl(d, 'svietidlo')
+    sv.sucasti = [sucastK17('tienidlo', 'Tienidlá', KATALOG_K17.zavesne, { mnozstvo: { druh: 'hlavne', krat: '2' } })]
+    const k = konfigK17({ svietidlo: [vecK17('s1', { m1: 1 }, 0, { parametre: { typ: 'plafon' } })] })
+    const r = modul(k, BEZ_01, d)
+    const h = hlavnyRiadok(z(k, { definicia: d }), sv, k.dlazdice.svietidlo!.vyskyty[0]!, r.gen.vyskyty.s1!, r.suhrny.vyskyty.s1)
+    expect(t(h.suma)).toBe('48,00 €')
+    const kl = { ...dl(D, 'klima'), tvary: ['klimatizácia', 'klimatizácie', 'klimatizácií'] as [string, string, string] }
+    const dk = definiciaK17({ kroky: D.kroky.map((x) => ({ ...x, dlazdice: x.dlazdice.map((y) => (y.id === 'klima' ? kl : y)) })) })
+    const kk = konfigK17({ klima: [vecK17('k1', { m1: 1 }, 0, { parametre: { vykon: 'k25' } })] })
+    const rk = modul(kk, BEZ_01, dk)
+    expect(t(textSpoluVeci(z(kk, { definicia: dk }), kl, kk.dlazdice.klima!.vyskyty[0]!, rk.gen.vyskyty.k1!))).toBe('Spolu za 1 klimatizáciu · 888,00 € za klimatizáciu')
   })
 })

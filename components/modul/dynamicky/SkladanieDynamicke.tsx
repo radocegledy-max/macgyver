@@ -330,7 +330,7 @@ function ObsahKroku({ krok }: { krok: Krok }) {
           {mriezka && <PasZvycajnych krok={krok} />}
           {mriezka && <MriezkaVeci krok={krok} />}
           {karty.map((d) => (
-            <KartyVolieb key={d.id} dl={d} />
+            <KartyVolieb key={d.id} dl={d} nadpis={karty.length > 1} />
           ))}
           {(!mriezka || dlazdiceKroku) && !(karty.length > 0 && !dlazdiceKroku) && (
             <div className={MRIEZKA} data-rz="mriezka-dlazdic">

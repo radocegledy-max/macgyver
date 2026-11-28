@@ -113,7 +113,7 @@ export function EditorVeci({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vys
       )}
       {jeVec(dl) && !jeVecVMriezke(definicia, dl.id) && <KdeAKolko dl={dl} vyskyt={vyskyt} />}
       {/* dlaždica bez hlavného riadku z miestností (N5 O-1 – tapety): výber miestností s plochou */}
-      {!jeVec(dl) && dl.mnozstvo.druh === 'miestnosti' && <KamPojde dl={dl} vyskyt={vyskyt} nazovVolby={dl.nazov} popis="Kde" veta="Ťuknite na miestnosti, ktoré sa majú rátať." />}
+      {!jeVec(dl) && dl.mnozstvo.druh === 'miestnosti' && <KamPojde dl={dl} vyskyt={vyskyt} nazovVolby={dl.nazov} popis="Miestnosti" veta="Ťuknite na miestnosti, ktoré sa majú rátať." />}
       {viditelne.map((p) => {
         const v = vetaPri(p)
         const plocha =

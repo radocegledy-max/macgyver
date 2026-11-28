@@ -1300,7 +1300,7 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
     const naKus = naKusRiadku(dl, s, mriezka ? undefined : dl.tvary)
     const delitel = vetaDelitela(s, def.mnozstvo)
     // kolo k17 – iba pri veci a dlaždici bez hlavného riadku (01 – 05 tieto polia nemajú: bez zmeny)
-    const naTrase = riadkyVeci ? vetaNaTrase(s, vysledok.mnozstvo) : null
+    const naTrase = riadkyVeci ? vetaNaTrase(s, vysledok.mnozstvo, mriezka || !jeVec(dl) ? undefined : dl.tvary) : null
     const hlavne = riadkyVeci && s.zHlavneho ? vetaHlavneho(dl, s, def.mnozstvo) : null
     const bezVolby = riadkyVeci && parameterCeny !== null ? vetaBezVolby(dl, vyskyt, z.konfig, s.id) : null
     riadky.push({
@@ -1411,7 +1411,11 @@ export function pasMiestnosti(definicia: DefiniciaKonfiguratora): { ukaz: boolea
   const dlazdice = dlazdiceModulu(definicia, { vlastneDlazdice: [] }).map((x) => x.dlazdica)
   const zdroje = dlazdice.map((dl) => dl.mnozstvo.druh)
   // voľba podľa plochy miestnosti (kolo k17 U7 – výkon klimatizácie): pás ukáže plochy aj pri definícii s vecami
-  const plochy = zdroje.some((z) => z === 'miestnosti' || z === 'odvodene') || dlazdice.some((dl) => parameterPodlaPlochy(dl) !== null)
+  // odvodené množstvo potrebuje rozmery iba pri obvode (počet miestností a dverí nie – 09 silikón a lišta)
+  const plochy =
+    zdroje.includes('miestnosti') ||
+    dlazdice.some((dl) => dl.mnozstvo.druh === 'odvodene' && dl.mnozstvo.velicina !== 'pocetMiestnosti' && dl.mnozstvo.velicina !== 'dvere') ||
+    dlazdice.some((dl) => parameterPodlaPlochy(dl) !== null)
   // okná miestností sú v páse, iba keď ich definícia používa (návrh „do každej miestnosti s oknom“, miesto prvého kusu)
   const okna = dlazdice.some(
     (dl) =>
@@ -1672,7 +1676,9 @@ export function textSpoluVeci(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vy
   const kus = cenaJednehoKusu(z, dl, vyskyt, { vlastne: true })
   // vec mimo mriežky s tvarmi (kolo k17): „Spolu za 1 pás · 66,00 € za pás“
   const tvary = jeVecVMriezke(z.definicia, dl.id) ? undefined : dl.tvary
-  return `Spolu za ${textKusov(vysledok.mnozstvo, tvary)}${kus ? ` · ${eur(kus.zaokruhlene)} za ${tvary ? akuzativ(tvary[0]) : 'kus'}` : ''}`
+  // „za“ + 4. pád: „za 1 klimatizáciu“, „za 2 klimatizácie“, „za 5 klimatizácií“ (množné tvary sa zhodujú)
+  const pocet = tvary && d(vysledok.mnozstvo).eq(1) ? `1${NB}${akuzativ(tvary[0])}` : textKusov(vysledok.mnozstvo, tvary)
+  return `Spolu za ${pocet}${kus ? ` · ${eur(kus.zaokruhlene)} za ${tvary ? akuzativ(tvary[0]) : 'kus'}` : ''}`
 }
 
 /** Pole ručného množstva bez hodnoty (Doprava s predvolenými 0 km): veta v dlaždici – v rozpočte sa riadok neráta. */
@@ -2434,9 +2440,11 @@ export function pasPrepojenia(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'm
   return { dlazdica: prva.dlazdica, dlazdice: casti.map((c) => c.dlazdica), veta: casti.map((c) => c.veta).join(' '), tlacidlo: 'Pridať to isté' }
 }
 
-/** Miestnosti s počtom („Obývačka 2, Kuchyňa 3 a Chodba 3“) – počet 1 sa píše tiež (rovnaký tvar celej vety). */
+/** Miestnosti s počtom („Obývačka 2, Kuchyňa 3 a WC 1“); keď je všade jeden kus, iba mená. */
 function miestnostiSPoctom(miestnosti: readonly Miestnost[], kusy: Readonly<Record<string, Cislo>>): string {
-  return zoznam(miestnosti.flatMap((m) => (kusy[m.kod] === undefined ? [] : [`${m.nazov}${NB}${fcislo(kusy[m.kod] as Cislo, 0, 0)}`])))
+  // všade po jednom kuse („v miestnosti Kúpeľňa (1 ks)“) bez čísel pri menách
+  const pocty = miestnosti.some((m) => d(kusy[m.kod] ?? '0').gt(1))
+  return zoznam(miestnosti.flatMap((m) => (kusy[m.kod] === undefined ? [] : [pocty ? `${m.nazov}${NB}${fcislo(kusy[m.kod] as Cislo, 0, 0)}` : m.nazov])))
 }
 
 /**
@@ -2526,8 +2534,13 @@ export function hlavnyRiadok(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vys
   const katalog = vysledok.cena.katalog
   const cena = cenaPohladu(z, vysledok.cena, vysledok.mj)
   const vypnuty = vysledok.hlavnyVypnuty === true
+  // výskyt s ďalšími riadkami (kolo k17 – karta veci so súčasťami, sada s tienidlami): suma iba hlavného riadku
+  const ineRiadky = vysledok.riadky.some((k) => !k.endsWith(':hl'))
   let s = ''
-  if (!vypnuty) s = eur((suma ?? { zaokruhlene: '0' }).zaokruhlene)
+  if (!vypnuty && ineRiadky) {
+    const r = riadokCeny(katalog, vysledok.cena.prepis, ceny, z.prirazka, { mnozstvo: vysledok.mnozstvo, predajZCennika: zCennika(z) })
+    s = r.predaj === null ? '' : eur(r.predaj)
+  } else if (!vypnuty) s = eur((suma ?? { zaokruhlene: '0' }).zaokruhlene)
   else {
     const r = riadokCeny(katalog, vysledok.cena.prepis, ceny, z.prirazka, { mnozstvo: vysledok.mnozstvo, predajZCennika: zCennika(z) })
     s = r.predaj === null ? '' : `+${NB}${eur(r.predaj)}`
@@ -2579,12 +2592,12 @@ export type VetaHlavneho = { pocet: string; zaklad: string; rezerva: PoleVety | 
 const TEXT_ZAKLADU: Readonly<Record<string, string>> = { obvod: 'obvod miestností', obvodBezDveri: 'obvod miestností bez dverí', pocetMiestnosti: 'počet miestností' }
 
 /** Základ vety hlavného pri zdroji z miestností (N5 O-6): veličina členov plochy („steny 17,68 m²“). */
-const VELICINA_CLENA: Readonly<Record<string, string>> = { podlaha: 'podlaha', strop: 'strop', steny: 'steny', obvod: 'obvod miestností', obvodBezDveri: 'obvod miestností bez dverí', obkladStien: 'steny' }
+const VELICINA_CLENA: Readonly<Record<string, string>> = { podlaha: 'podlaha', strop: 'strop', steny: 'steny', jednaStena: 'steny', obvod: 'obvod miestností', obvodBezDveri: 'obvod miestností bez dverí', obkladStien: 'steny' }
 
-/** Veličina všetkých členov plochy, ak je jedna (steny a jedna stena = steny); inak null. */
+/** Veličina všetkých členov plochy, ak je ich text jeden (steny a jedna stena = steny); inak null. */
 function jednaVelicina(cleny: readonly { velicina: string }[]): string | null {
-  const v = new Set(cleny.map((c) => c.velicina))
-  return v.size === 1 ? ([...v][0] as string) : null
+  const texty = new Set(cleny.map((c) => VELICINA_CLENA[c.velicina] ?? c.velicina))
+  return texty.size === 1 ? (cleny[0]?.velicina ?? null) : null
 }
 
 /**
@@ -2714,6 +2727,9 @@ export function odkialRiadku(definicia: DefiniciaKonfiguratora, gen: Pick<Vysled
     if (v.rezerva) return `${fcislo(v.rezerva.zaklad, 2, 2)}${NB}${mjL(v.mj)} + ${fcislo(v.rezerva.percento, 0, 2)}${NB}%${balenie}`
     if (balenie) return balenie
     if (v.navrh !== undefined) return v.vlastne ? 'zadané' : 'návrh'
+    // počet dverí (kolo k17 – lišta pri dverách 09) – počítadlo s návrhom
+    const dlo = najdiDlazdicu(definicia, r.dlazdica)
+    if (dlo?.mnozstvo.druh === 'odvodene' && dlo.mnozstvo.velicina === 'dvere') return v.vlastne ? 'zadané' : 'návrh'
     return null
   }
   const s = v.sucasti.find((x) => x.id === r.sucast)
@@ -2902,10 +2918,10 @@ export function vetyPloch(z: ZakladPohladu, dl: Dlazdica, vyskyt: Pick<Vyskyt, '
  * Tichá veta riadku s násobkom číselným parametrom (U6): „2 ks × 5 m (dĺžka trasy)“ – kusy výskytu a hodnota parametra;
  * riadok s rezervou alebo deliteľom má vetu hlavného (`vetaHlavneho`). Bez `zParametra` null.
  */
-export function vetaNaTrase(s: Pick<SucastVyskytu, 'zParametra' | 'zHlavneho'>, kusy: Cislo): string | null {
+export function vetaNaTrase(s: Pick<SucastVyskytu, 'zParametra' | 'zHlavneho'>, kusy: Cislo, tvary?: Dlazdica['tvary']): string | null {
   const p = s.zParametra
   if (!p || s.zHlavneho) return null
-  return `${textMnozstva(kusy, 'ks')} × ${fcislo(p.hodnota, 0, 2)}${NB}${p.jednotka} (${malym(p.nazov)})`
+  return `${textKusov(kusy, tvary)} × ${fcislo(p.hodnota, 0, 2)}${NB}${p.jednotka} (${malym(p.nazov)})`
 }
 
 // --- voľba podľa plochy miestnosti (U7, J-N2-2 a zúžené J-N2-5) --------------------------------------------------

@@ -280,13 +280,17 @@ export function RiadokMaterialu({
   // pole „na kus“ (kábel veci, RCD) – detail pod názvom cez celú šírku; veta deliteľa a stav čísla – ďalší riadok
   const sirokyDetail = montaz && naKus !== null
   const pravidlo = naKus?.upravene ? { povodne: naKus.textPovodne } : delitel?.upravene ? { povodne: delitel.povodne } : null
-  const vetaPod = montaz && !sirokyDetail && (delitel !== null || pravidlo !== null)
+  // veta hlavného pri veci (kolo k17 – žľab, tapety) ide tiež pod riadok cez celú šírku
+  const hlavne = r.zapnuta ? (r.hlavne ?? null) : null
+  const vetaPod = montaz && !sirokyDetail && (delitel !== null || pravidlo !== null || hlavne !== null)
   const ulozeniePravidla =
     pravidlo && ulozitDoSpravy
       ? ulozitDoSpravy({ druh: 'pravidlo', modul: kod, verziaId: data.verziaId, dlazdica: dl.id, sucast: r.id, krat: naKus?.hodnota ?? null, delitel: naKus ? null : (delitel?.delitel ?? null) })
       : null
-  const vetaPravidla = (delitel || pravidlo) && (
+  const vetaPravidla = (delitel || pravidlo || hlavne) && (
     <>
+      {/* pravidlo `hlavne` s rezervou alebo deliteľom pri veci (kolo k17 U6, N5 O-1 / O-6) */}
+      {hlavne && <VetaHlavneho dl={dl} vyskyt={vyskyt} sucast={r.id} hlavne={hlavne} kluc={`mh:${vyskyt.id}:${r.id}`} nazov={r.nazov} />}
       {delitel && <VetaDelitela dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} v={delitel} />}
       {pravidlo && <StavPravidla povodne={pravidlo.povodne} nazov={r.nazov} onPovodne={() => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, r.id, null))} ulozenie={ulozeniePravidla} />}
     </>
@@ -378,7 +382,7 @@ export function RiadokMaterialu({
                   <Pocitadlo q={r.mnozstvo} mj={r.cena.mj} nazov={r.nazov} minimum={0} onMnozstvo={(q) => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))} rz="pocitadlo-riadku" />
                   <span aria-hidden="true">×</span>
                 </>
-              ) : (
+              ) : r.bezVolby ? null : (
                 <span className={montaz ? 'whitespace-nowrap' : undefined} data-rz="mnozstvo-riadku">
                   {/* montáž: „2 ×“ – jednotka je pri cene („€ / ks“) */}
                   {montaz ? fcislo(r.mnozstvo, 0, 2) : r.mnozstvoText} <span aria-hidden="true">×</span>
@@ -410,8 +414,6 @@ export function RiadokMaterialu({
             </div>
             {r.upravitelna && vypocet}
             {!vetaPod && vetaPravidla}
-            {/* pravidlo `hlavne` s rezervou alebo deliteľom pri veci (kolo k17 U6, N5 O-1 / O-6) */}
-            {r.hlavne && <VetaHlavneho dl={dl} vyskyt={vyskyt} sucast={r.id} hlavne={r.hlavne} kluc={`mh:${vyskyt.id}:${r.id}`} nazov={r.nazov} />}
             {akoOtvorene && r.ako && <AkoSaRata id={`${id}-ako`} dl={dl} vyskyt={vyskyt} sucast={r.id} nazov={r.nazov} ako={r.ako} />}
           </>
         )}
