@@ -12,7 +12,7 @@ import { odtlackySnimky } from '@/lib/testy/snimka-modulu'
 
 /** Odtlačky výstupu (vyrobené pri stavbe definície, kolo k17). */
 const ODTLACKY: Record<string, string> = {
-  definicia: '0e14814b534b6b20d830f0ceccb246e168d6dddc1d81fb9fe2fadfe94ed621e9',
+  definicia: 'e07a7f89df0842ab3740c3302e49f2ee86e1cbcd5f9ce2dec68b66938340cecd',
   starty: 'b7c2463cd93091d60214d776cef3d6bfd981c26bad741435ccd2ff1f461830ef',
   generovanie: '1637874c79fde10bef9124746104b479f26d5aa5120a059952cbbdfb87530f04',
   odhad: '3e6660016c74075a45882d8fd73d5ff5906415439af91498fae18f3e278fd80b',

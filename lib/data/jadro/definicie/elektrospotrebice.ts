@@ -79,6 +79,8 @@ export function definiciaElektrospotrebice(k: OdkazyNaplnenia): DefiniciaKonfigu
           pravidlo: null,
           ukazCenu: true,
           vlastna: { druh: 'nazovCena', text: 'iný model', znacky: [] },
+          // viac modelov = model sa dá povedať agentovi („pridaj umývačku 45 cm“, J-N3-6 / U18)
+          ...(modely.length > 1 ? { vPrikaze: true as const } : {}),
           volby: modely.map(([v, text]) => volba(v, text)),
         },
       ],

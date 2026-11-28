@@ -93,6 +93,8 @@ export function definiciaDrez(k: OdkazyNaplnenia): DefiniciaKonfiguratora {
     pravidlo: null,
     ukazCenu: true,
     vlastna: { druh: 'nazovCena', text: vlastna, znacky: [] },
+    // typ sa dá povedať agentovi („pridaj nerezový drez“, J-N3-6 / U18)
+    vPrikaze: true,
     volby,
   })
 
