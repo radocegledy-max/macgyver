@@ -10,7 +10,7 @@ import { d } from '../desatinne'
 import { norm } from '../format'
 import type { Rozpocet } from '../typy'
 import { vyhodnotVymery } from '../vymery'
-import type { DefiniciaKonfiguratora, ObsahModulu, ObsahZakazky, VazbaNaZakazku, VysledokVazby } from './typy'
+import type { DefiniciaKonfiguratora, Dlazdica, Id, KonfigModulu, ObsahModulu, ObsahZakazky, RychlyStart, VazbaNaZakazku, VysledokVazby } from './typy'
 
 /** Malé písmená bez diakritiky, čokoľvek okrem písmen a číslic = medzera, jedna medzera („Pokládka dlažby“ → „pokladka dlazby“). */
 export function normalizujSlovo(text: string): string {
@@ -87,4 +87,41 @@ export function modulyVazieb(def: Pick<DefiniciaKonfiguratora, 'kroky'>): string
     }
   }
   return [...out]
+}
+
+/**
+ * Obsah zákazky pre definíciu (`ZakladPohladu.obsah`, `KontextAkcie.obsah` – vedľa `ine`): obsah modulov, na ktoré
+ * odkazujú väzby jej dlaždíc (`modulyVazieb`). Definícia bez väzieb = prázdny obsah.
+ */
+export function obsahDefinicie(r: Pick<Rozpocet, 'moduly' | 'vymery'>, def: Pick<DefiniciaKonfiguratora, 'kroky'>): ObsahZakazky {
+  return obsahZakazky(r, modulyVazieb(def))
+}
+
+/** Dlaždica, ktorú zákazka podľa obsahu potrebuje a modul ju ešte nemá: id, názov a obsahy, ktoré väzbu splnili. */
+export type DlazdicaNaDoplnenie = { id: Id; nazov: string; zdroje: VysledokVazby['zdroje'] }
+
+/**
+ * Dlaždice na doplnenie (pás doplnenia, J-N6-3): dlaždice s väzbou na zákazku, ktorá platí, ktoré nie sú skryté a nemajú
+ * v module žiadny stav (`konfig.dlazdice` – odobratá či vypnutá dlaždica sa už neponúkne), v poradí krokov.
+ */
+export function dlazdiceNaDoplnenie(definicia: Pick<DefiniciaKonfiguratora, 'kroky'>, konfig: Pick<KonfigModulu, 'dlazdice'>, obsah: ObsahZakazky): DlazdicaNaDoplnenie[] {
+  const out: DlazdicaNaDoplnenie[] = []
+  for (const k of definicia.kroky) {
+    for (const dl of [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])] as Dlazdica[]) {
+      if (!dl.kZakazke || dl.skryta || Object.hasOwn(konfig.dlazdice, dl.id)) continue
+      const v = platiVazba(dl.kZakazke, obsah)
+      if (v.plati) out.push({ id: dl.id, nazov: dl.nazov, zdroje: v.zdroje })
+    }
+  }
+  return out
+}
+
+/**
+ * Syntetický štart doplnenia (`pridajZoStartu` – akcia `doplnPodlaZakazky` aj odhad pásu): predvolený výskyt každej
+ * dlaždice na doplnenie; nič na doplnenie = null.
+ */
+export function startDoplnenia(definicia: Pick<DefiniciaKonfiguratora, 'kroky'>, konfig: Pick<KonfigModulu, 'dlazdice'>, obsah: ObsahZakazky): RychlyStart | null {
+  const dlazdice = dlazdiceNaDoplnenie(definicia, konfig, obsah)
+  if (dlazdice.length === 0) return null
+  return { id: 'doplnenie-zakazky', nazov: '', ikona: '', vyskyty: dlazdice.map((x) => ({ dlazdica: x.id, miestnosti: null, parametre: {}, mnozstvo: null })) }
 }

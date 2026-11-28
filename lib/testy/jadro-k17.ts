@@ -6,7 +6,11 @@
  * návrh do miestností s dverami, text do údajov riadku, dlaždice réžie s väzbou na zákazku, štart „Podľa zákazky“,
  * súčet v MJ a zhoda počtov.
  */
-import type { DefiniciaKonfiguratora, Dlazdica, Krok, Parameter, Sucast, Uuid, VolbaCeny } from '@/lib/kalkulacia/konfigurator/typy'
+import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
+import type { VstupGenerovania } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Krok, Parameter, Rozmiestnenie, SnimkaCeny, Sucast, Uuid, VolbaCeny, Vyskyt, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Miestnost } from '@/lib/kalkulacia/typy'
+import { miestnostiVzoru } from './konfigurator'
 
 /** Pevné id položky cenníka testovacej definície k17 (`k17(1)` …). */
 export function k17(n: number): Uuid {
@@ -255,4 +259,71 @@ export function definiciaK17(zmena: Partial<DefiniciaKonfiguratora> = {}): Defin
     zhodyPoctov: [{ id: 'osadenie', nazov: 'Osadenie dverí', dlazdice: ['zarubna'], modul: 'stavba-praca', polozky: [KATALOG_K17.osadenieDveri], dlazdicaTam: 'dlazba' }],
     ...zmena,
   }
+}
+
+export const DEFINICIA_K17_ID = '17171717-1717-4717-8717-171717171717'
+
+/** Nákup položiek testovacej definície (predaj = nákup × 1,2 – prirážka modulu). */
+export const NAKUP_K17: Readonly<Record<keyof typeof KATALOG_K17, string>> = {
+  dlazba60: '32',
+  obklad120: '45.5',
+  mozaika: '135',
+  hmota: '15.25',
+  silikon: '9.133',
+  lista: '10.267',
+  umyvadloDoska: '75',
+  umyvadloZavesne: '90',
+  bateria: '78',
+  vesiak: '12',
+  klima25: '650',
+  klima35: '780',
+  klima50: '990',
+  rura: '18',
+  plafon: '40',
+  nastenne: '35',
+  zavesne: '60',
+  zarubna: '85',
+  dohlad: '35',
+  koordinacia: '35',
+  osadenieDveri: '30',
+  linka: '200',
+}
+
+/** Snímka cien všetkých položiek testovacej definície. */
+export function snimkaK17(): Record<Uuid, SnimkaCeny> {
+  const out: Record<Uuid, SnimkaCeny> = {}
+  for (const [k, nakup] of Object.entries(NAKUP_K17)) out[KATALOG_K17[k as keyof typeof KATALOG_K17]] = { nakupMj: nakup, cennikovaCena: null, rabat: null, platnostOd: '2026-11-28', priklad: false }
+  return out
+}
+
+/** Výskyt s predvolenými poľami. */
+export function vyskytK17(id: string, x: Partial<Vyskyt> = {}): Vyskyt {
+  return { id, parametre: {}, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti: {}, ...x }
+}
+
+/** Výskyt veci s kusmi po miestnostiach (`{ m5: 1 }`, „Inde“). */
+export function vecK17(id: string, kusy: Record<string, number>, inde = 0, x: Partial<Vyskyt> = {}): Vyskyt {
+  const rozmiestnenie: Rozmiestnenie = { miestnosti: Object.fromEntries(Object.entries(kusy).map(([k, n]) => [k, String(n)])), inde: String(inde) }
+  return vyskytK17(id, { rozmiestnenie, ...x })
+}
+
+/** Voľby testovacej definície so zapnutými dlaždicami (id dlaždice → výskyty). */
+export function konfigK17(dlazdice: Record<string, Vyskyt[]> = {}, x: Partial<KonfigModulu> = {}): KonfigModulu {
+  return {
+    definiciaId: DEFINICIA_K17_ID,
+    dlazdice: Object.fromEntries(Object.entries(dlazdice).map(([id, vyskyty]) => [id, { zapnuta: true, vyskyty }])),
+    vlastneVolby: {},
+    vlastneDlazdice: [],
+    prepisyCien: {},
+    ceny: snimkaK17(),
+    ...x,
+  }
+}
+
+/** Vypnutý zdroj 01 (plochy práce nie sú) – generovanie testovacej definície bez chyby `chybaZdroj`. */
+export const BEZ_01: Readonly<Record<string, ZdrojPrac>> = { 'stavba-praca': { zapnuty: false, definicia: null, konfig: null } }
+
+/** Vstup generátora testovacej definície (miestnosti vzoru, predvolené konštanty, zdroje predvolene bez 01). */
+export function vstupK17(konfig: KonfigModulu, zdroje: Readonly<Record<string, ZdrojPrac>> = BEZ_01, definicia = definiciaK17(), miestnosti: Miestnost[] = miestnostiVzoru()): VstupGenerovania {
+  return { definicia, konfig, miestnosti, vypocet: { ...VYCHODZI_VYPOCET_MIESTNOSTI }, zdroje }
 }
