@@ -28,15 +28,17 @@ function sKusmi(o: OznamMiestnosti, r: Pick<Rozpocet, 'moduly'>, definicie: Defi
 /**
  * Zmena miestností zákazky (krok 2 aj pás miestností konfigurátora): každá zmena z editora = jedna dávka `operacieKonfiguratora({ miestnosti })`
  * (miestnosť + zosúladené riadky všetkých konfigurátorov s voľbami) cez obchod rozpočtu – Vrátiť zmenu, Ctrl Z,
- * ukladanie a audit ako pri iných zmenách. Pridanie a odobratie má oznam s **Vrátiť** pre spodnú lištu: kým je zmena
- * posledným krokom histórie, Vrátiť = krok späť (to isté ako Ctrl Z – Ctrl Z potom pokračuje starším krokom, miestnosť
- * znova neodoberie; kolo k18 R4), keď medzitým pribudol iný krok, spätná zmena (nová operácia); oznam zmizne, keď ho
- * Vrátiť zmenu / Ctrl Z vráti, alebo ho nahradí ďalší. Po Vrátiť ide focus späť na ✕ obnoveného riadku, resp. na
- * „Pridať miestnosť“.
+ * ukladanie a audit ako pri iných zmenách. Pridanie a odobratie má oznam s **Vrátiť** pre spodnú lištu: platí, kým je
+ * zmena posledným krokom histórie – Vrátiť = krok späť (to isté ako Ctrl Z – Ctrl Z potom pokračuje starším krokom,
+ * miestnosť znova neodoberie; kolo k18 R4). Pri ďalšej zmene zákazky (premenovanie, rozmer, iný čin) oznam zmizne –
+ * „Vrátiť“ by inak odobral celú už upravenú miestnosť (kolo k19 B6); zmizne aj vtedy, keď ho Vrátiť zmenu / Ctrl Z vráti.
+ * Po Vrátiť ide focus späť na ✕ obnoveného riadku, resp. na „Pridať miestnosť“.
  */
 export function useMiestnostiZakazky(definicie: Definicie): { zmen: (ops: Operacia[], znacka?: string) => void; oznam: Hlasenie | null } {
   const obchod = useObchod()
   const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti)
+  // krok navrchu histórie – oznam platí, kým je jeho krok posledný (kolo k19 B6)
+  const posledny = useRozpocet((s) => s.poslednyKrok)
   // oznam a krok histórie, ktorý zmena pridala
   const [oznam, setOznam] = useState<(OznamMiestnosti & { krok: number | null }) | null>(null)
   const [chyba, setChyba] = useState<string | null>(null)
@@ -73,7 +75,7 @@ export function useMiestnostiZakazky(definicie: Definicie): { zmen: (ops: Operac
   }
 
   const vrat = (o: OznamMiestnosti & { krok: number | null }) => {
-    // posledný krok histórie = krok späť (ako Ctrl Z), inak spätná zmena
+    // posledný krok histórie = krok späť (ako Ctrl Z); spätná zmena iba ako poistka (oznam po ďalšej zmene nie je vidno)
     const v = o.krok !== null && obchod.poslednyKrok() === o.krok ? obchod.spat() : null
     if (v) setChyba(v.ok ? null : v.chyba)
     if (v ? !v.ok : !vykonaj(o.vratit)) return
@@ -85,7 +87,7 @@ export function useMiestnostiZakazky(definicie: Definicie): { zmen: (ops: Operac
   const hlasenie: Hlasenie | null =
     chyba !== null
       ? { druh: 'chyba', text: chyba }
-      : oznam && oznamPlati(oznam, miestnosti)
+      : oznam && oznam.krok !== null && oznam.krok === posledny && oznamPlati(oznam, miestnosti)
         ? { druh: 'ok', text: oznam.text, akcia: { text: 'Vrátiť', onClick: () => vrat(oznam) } }
         : null
   return { zmen, oznam: hlasenie }
