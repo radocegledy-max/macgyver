@@ -149,7 +149,7 @@ describe('hraničné prípady 11 (§3.3)', () => {
   it('zákazka bez miestností: „Celý byt“ pridá vstupné a dopravu, otočné nie (veta), „Iba interiérové“ nič; posuvné ťukom pod „Inde“', () => {
     const p = start('byt', prazdnyKonfig11(), [])
     expect(p.pridane.map((x) => x.dlazdica)).toEqual(['vstupneDvere', 'doprava'])
-    expect(p.preskocene.map((x) => [x.dlazdica.id, x.dovod])).toEqual([['otocne', 'bezMiesta']])
+    expect(p.preskocene.map((x) => [x.dlazdica.id, x.dovod, 'miesto' in x ? x.miesto : null])).toEqual([['otocne', 'bezMiesta', 'sDverami']])
     expect(start('interierove', prazdnyKonfig11(), []).pridane).toEqual([])
     const posuvne = def.kroky[1]!.dlazdice[1]!
     const v = novyVyskyt(def, posuvne, prazdnyKonfig11(), [], V, { id: 'n', prvy: true })
@@ -158,6 +158,13 @@ describe('hraničné prípady 11 (§3.3)', () => {
       'Interiérové dvere posuvné do púzdra – KLASIK plné – Inde',
       'Kovanie – PR - Mušľa WC – Inde',
     ])
+  })
+
+  it('návrh „do miestností s dverami“ (J-N3-1): otvorená kuchyňa (0 dverí) ho nedostane, Chodba s 5 dverami bez značky `izba` tiež nie', () => {
+    const m = miestnostiVzoru().map((x) => (x.nazov === 'Kuchyňa' ? { ...x, dvere: 0 } : x))
+    const p = start('interierove', prazdnyKonfig11(), m)
+    expect(p.konfig.dlazdice.otocne!.vyskyty[0]!.rozmiestnenie).toEqual({ miestnosti: { m1: '1', m3: '1', m4: '1', m5: '1', m6: '1' }, inde: '0' })
+    expect(odhad(p.konfig, m).predaj.zaokruhlene).toBe('1540.19')
   })
 
   it('prvý kus: otočné do prvej izby (Obývačka), posuvné do Kúpeľne, v staršej zákazke bez kúpeľne do WC, inak do prvej miestnosti', () => {
