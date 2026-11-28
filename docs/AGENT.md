@@ -209,6 +209,12 @@ v skrytom držiaku. Stavba panela je všade rovnaká: pole „Čo mám spraviť?
 Ponuka „Texty pre klienta“; Zákazky a Správa pre Admina „Návrhy zo zvyklostí (n)“) · tichý riadok „Skripty a kontroly
 bežia bez AI. AI sa použije iba pri voľnom príkaze.“
 
+**Miesto panela podľa šírky okna** (kolo k18 R5, `components/ram/RamAplikacie.tsx` – `data-agent="otvoreny"`): od
+1 280 px panel pri pravom okraji a Skladanie mu uvoľní stĺpec rozpočtu (k15); **1 024 – 1 279 px** rám zúži obsah
+o 472 px a bočný panel sa, kým je panel otvorený, skryje (zavretím sa vráti); **768 – 1 023 px** je panel
+`min(460 px, 100vw − 408 px)` a obsah o neho + 12 px užší, spodná lišta má stav nad tlačidlami; pod 768 px modálny cez
+celé okno. Panel tak pri 768 – 1 279 px neprekrýva dlaždice, spodnú lištu ani Späť / Ďalej (E2E `k18-obrazovka`).
+
 **Menu Správy:** položka „AI“ → **„Agent“** (`/sprava/agent`, záložky Skripty · Zvyklosti · AI a kredit,
 `?zalozka=skripty|zvyklosti|ai`, bez parametra Skripty); `/sprava/ai` a `/nastavenia/ai` presmerujú (trvalo) na
 `/sprava/agent?zalozka=ai`. Detail skriptu `/sprava/agent/<id>`, nový skript `/sprava/agent/novy`, „Upraviť a prijať“
@@ -387,10 +393,10 @@ vlastné voľby, prepisy cien, nová miestnosť. Nový druh kroku ani zmena sch�
   `prace-nic` (príprava zákazky operáciami, vyhodnotenie čistou funkciou `vyhodnotPrace`); suchý beh nad mockom:
   `ANTHROPIC_API_KEY= AI_MOCK_SUBOR=e2e/ai-mock.json corepack pnpm ai:evaluacie prace-skladanie prace-vymery prace-nic`
   (od kola k14 aj `prace-veci` – §13).
-- **Čo nevie (zámerne):** zmeniť alebo odobrať existujúcu prácu príkazom (povie, že to treba spraviť
-  v konfigurátore), založiť vlastnú voľbu alebo vlastnú prácu s cenou, upraviť cenník príkazom, iné dynamické
+- **Čo nevie (zámerne):** založiť vlastnú voľbu alebo vlastnú prácu s cenou, upraviť cenník príkazom, iné dynamické
   konfigurátory než tie, ktoré majú definíciu (01 a od kola k14 aj 03 – §13; 02 iba cez práce 01 – §12), mazať
-  zákazku; pravidlo bez AI nevie práce v miestnostiach (to je AI) ani vypínať dlaždice.
+  zákazku; pravidlo bez AI nevie pridať práce v miestnostiach (to je AI). Odobrať, vypnúť a zmeniť existujúcu prácu
+  vie od kola k18 pravidlo bez AI (§17); AI iba pridáva.
 
 ## 11. Kolo k12 – súvislosti ponúknu prácu, veta bez AI aj v Skladaní
 
@@ -529,8 +535,8 @@ Konfigurátor 03 skladá montáž z **vecí** (dlaždice so zdrojom kusy po mies
 
 **Nevie (zámerne):**
 
-- Ubrať kus, presunúť kus medzi miestnosťami, odobrať vec ani zmeniť voľbu existujúcej veci príkazom – to je obrazovka
-  (čip miestnosti, „−“, hlavička dlaždice); pravidlo iba pridáva.
+- Presunúť kus medzi miestnosťami príkazom – to je obrazovka (čip miestnosti). Ubrať kus, odobrať vec a zmeniť voľbu
+  existujúcej veci vie od kola k18 pravidlo bez AI (§17).
 - Hádať: počet, ktorý sa do miestností nedá rozdeliť rovnako, ani miestnosť, ktorá v zákazke nie je, sa nepridá – veta
   povie, čo napísať.
 - Skript nenesie prepnuté riadky veci, prepísané ceny ani vlastnú položku veci (vlastné položky a voľby sa do skriptu
@@ -577,7 +583,8 @@ podľa značiek miestnosti – docs/KONFIGURATOR-ELEKTROINSTALACIA.md. Rozhoduje
 
 **Nevie (zámerne):**
 
-- Uberať kusy, presúvať ich, meniť voľby stĺpca ani „m na kus“ príkazom – to je mriežka a editor stĺpca.
+- Presúvať kusy a meniť „m na kus“ príkazom – to je mriežka a editor stĺpca. Ubrať kusy („odober 2 zásuvky
+  z kuchyne“) a zmeniť voľbu stĺpca v miestnosti vie od kola k18 pravidlo bez AI (§17).
 - „vyplň zvyčajné počty“ do miestnosti, ktorá už niečo má (počty by sa zdvojili) – veta povie, nech ich zmení v mriežke.
 - Skript nenesie ručné počty v mriežke ani prepísané čísla pravidiel (iba zvyčajné počty a predvolené hodnoty).
 - Zvyklosti pre zvyčajné počty z odoslaných ponúk (§8.3 návrhu) sa nestavali.
@@ -629,8 +636,9 @@ isté funkcie jadra (`pridajKartu`, `pridajMiestnosti`, `pridajPodlaPrepojenia`)
 
 **Nevie (zámerne):**
 
-- Súvislosť prepojenia v paneli 01 (opačný smer – v 01 sa o chýbajúcej podlahe rozpočtár dozvie až v 05) – odložené
-  (§10.1 bod 11 návrhu).
+- Súvislosť prepojenia v paneli 01 (opačný smer) – postavená v kole k18 (§17, R2: „V konfigurátore Podlaha ešte chýba:
+  podlaha – …“). Odobrať kartu a zmeniť podlahu v miestnosti („laminát v obývačke zmeň na vinyl“) vie od k18 pravidlo
+  bez AI (§17).
 - Meniť rezervu, m² v balení, dĺžku lišty, vynechané miestnosti líšt ani počet prechodových líšt príkazom – to je blok
   a krok 2 obrazovky.
 - Skript nenesie vlastnú kartu (najprv „Uložiť do Správy“), vynechané miestnosti líšt ani prepísané čísla pravidiel
@@ -684,3 +692,47 @@ v Tabuľke a bez práva meniť, v Kontrole pred odoslaním vždy.
 **Nevie (zámerne):** „Naraz:“ pri kartách veci a skript „návrh vo výbere“ (K9); pravidlá `drez-montaz`
 a `spotrebice-zapojenie` z návrhu N4 (zmenili by Kontrolu aj v starých zákazkách – otázka pre zadávateľa); evaluácie AI
 06 – 18 so skutočným modelom (koordinátor).
+
+## 17. Kolo k18 – agent odoberie a zmení, spätná súvislosť
+
+Dorobky po 18 dynamických konfigurátoroch (docs/KOLO-K18.md R1, R2; odchýlky „§ Odchýlky pri stavbe – A“ a §4 „Fáza
+C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení** (schéma nástrojov, predpona a zlaté reťazce bajtovo
+rovnaké – odoberanie cez AI je odložené).
+
+**Vie bez AI (R1)** – v Skladaní dynamického konfigurátora, v zákazke s miestnosťami aj bez nich:
+
+- **Odobratie:** odober / odstráň / zruš / vypni / daj preč – „odober radiátor zo spálne“, „odober 2 zásuvky
+  z kuchyne“ (mriežka 04), „vypni sušičku“, „zruš búracie práce“, „odober vinyl“ (karta 05). Vec na jednom mieste =
+  to miesto; na viacerých bez miestnosti v príkaze = otázka čipmi miestností, kde vec je („Spálňa · 2 ks“) + „Všade“;
+  počet väčší, než je, odoberie všetky a povie to; čo v rozpočte nie je, povie vetou („V rozpočte nie je: Sušička
+  bielizne.“).
+- **Zmena:** zmeň / nastav / prepni … na – „zmeň batériu v kúpeľni na podomietkovú“, „laminát v obývačke zmeň na
+  vinyl“, „zmeň výkon klimatizácie v spálni na 5 kW“, „dohľad nastav na 5 hodín“. Zmena v časti miestností výskytu =
+  presun do výskytu s novou voľbou (`presunDoVyskytu` v `lib/konfigurator/dynamicky/akcie.ts`); nejasná voľba alebo viac
+  vecí = čipy („Čo presne mám zmeniť?“).
+- Každý príkaz je jedna zmena volieb = **jedno Vrátiť**; veta slovami oznamov obrazovky („Odobraté: Radiátor –
+  Spálňa.“, „Umývadlo – Kúpeľňa: batéria stojanková → podomietková.“). Vrátiť vo výsledku platí, kým je zmena panela
+  posledným krokom histórie (`Obchod.poslednyKrok` – R4), a robí krok späť ako Ctrl Z.
+- Odobratie a fráza štartu ukážu krok dlaždice bez otvorenia editora výskytu (`ukaz.rozbalit: false`), zmena otvorí
+  zmenený výskyt.
+- **Fráza rýchleho štartu** (k17 U18) povie to isté, čo karta štartu (R3 – `vetyNepridania`): „Nepridané: Otočné dvere –
+  zákazka nemá miestnosť s dverami.“, „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa.“
+
+Rozpoznanie `lib/agent/prikaz.ts` (druhy `odobrat`, `zmenit`; `KontextPrikazu.zmeny`), vykonanie `lib/agent/upravy.ts`
+(`odoberZPrikazu`, `zmenZPrikazu`, `zmenyPrikazu` – tie isté prechody ako obrazovka: hlavička dlaždice, ✕ výskytu,
+„−“ / bunka mriežky, čip miestnosti, voľba parametra, počítadlo), panel `vykonajUpravu` v
+`components/agent/AgentKontext.tsx` cez `ObsluhaDlazdic.uprav`.
+
+**Spätná súvislosť (R2)** – `suvislostiSpatne` v `lib/konfigurator/dynamicky/suvislosti.ts`: v paneli **zdrojového**
+konfigurátora najviac jedna veta za cieľový konfigurátor, keď je cieľ zapnutý, pás návrhu alebo odporúčanie tam by
+niečo pridali a dlaždica tam nie je zapnutá – „V konfigurátore Podlaha ešte chýba: podlaha – podľa toho, čo je tu
+(Plávajúca podlaha).“ s odkazom „Otvoriť konfigurátor Podlaha“ (tam čaká pás návrhu). Rodina = `Dlazdica.prepojenie`
+aj `Odporucanie.zKonfiguratora` (01 → 03 / 05 / 07 / 09 / 11, 03 → 06 / 09 / 12 / 14, 04 → 10 / 14, 13 → 06 / 12).
+Iba panel – Kontrola pred odoslaním, PDF ani staré zákazky ju nemajú; **do počtu na tlačidle Agent sa nepočíta**
+(fáza C – v zákazke so všetkými 18 by po prvom štarte 01 svietilo „Agent 5“).
+
+**Nevie (zámerne):** odoberanie a zmena cez AI; súčasti (prepínače „Špárovanie“, „S elektrickou tyčou“), prepisy cien,
+„m na kus“, dĺžky líšt; presun kusu medzi miestnosťami; počet pri viacerých výskytoch v tej istej miestnosti a plochu
+práce spoločnú pre viac miestností (09) – veta, zmení sa v konfigurátore; rozdelenie dlaždice bez opakovania po
+miestnostiach („…: Obývačka a Spálňa majú spoločnú voľbu – zmeníte ju pre všetky naraz: „zmeň … všade na …““); zmenu
+vlastnej práce zákazky (iba ju odoberie). Frázu majú iba štarty s `RychlyStart.frazy` (07, 09, 10, 11, 12, 14, 18).

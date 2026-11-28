@@ -1077,11 +1077,14 @@ položkami 04 – suma bez zmeny). Odoslaná verzia na čítanie. XLSX: zlúčen
 
 **Zistené správanie, ktoré ostáva (nie je to chyba švu):**
 
-- **„Vrátiť“ z oznamu odobratej miestnosti je spätná zmena** (miestnosť sa pridá späť), nie krok histórie – Ctrl Z po
-  ňom miestnosť znova odoberie. Platí od k7 pre krok 2 aj pás miestností; kusy v mriežke sa vrátia oboma cestami.
+- ~~„Vrátiť“ z oznamu odobratej miestnosti je spätná zmena~~ – **od kola k18 (R4) neplatí:** kým je odobratie
+  posledným krokom histórie, „Vrátiť“ z oznamu je krok späť (ako Ctrl Z) a Ctrl Z potom vráti staršiu zmenu; spätná
+  zmena ostáva iba vtedy, keď medzitým pribudol iný krok (docs/KOLO-K18.md R4). Kusy v mriežke sa vrátia oboma cestami.
 - **Súbeh zmeny miestností s mriežkou nevolá konflikt:** odobratá miestnosť nemení voľby 04 (kusy ostanú pod jej
   kódom, mriežka ich ukazuje pod „Inde“) ani zlúčené riadky (bez miestností) – zápis druhého okna prejde a nič sa
   nestratí; druhé okno ukazuje starý zoznam miestností, kým sa neobnoví. Súbeh v tej istej veci dá vetu „… medzitým
   zmenil … Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.“
-- **Panel Agent od 768 px prekrýva pravú časť obsahu** (pevný panel 460 px, obsah sa nezúži – rovnako v 01 – 03 od k10);
-  pri širokej mriežke 04 sú pod ním pravé stĺpce a ✕ editora stĺpca, kým sa panel nezavrie.
+- ~~Panel Agent od 768 px prekrýva pravú časť obsahu~~ – **od kola k18 (R5) neplatí:** pri 768 – 1 279 px rám obsahu
+  uvoľní miesto (1 024 – 1 279 px sa skryje bočný panel, 768 – 1 023 px je panel užší), dlaždice, mriežka, spodná lišta
+  ani Späť / Ďalej nie sú pod ním (docs/AGENT.md §6); mriežka 04 sa v užšom obsahu (552 px pri 1 024 px) ukáže ako na
+  mobile – čipy vecí a zoznam miestností, bez vodorovného posunu (overené fázou C kola k18).

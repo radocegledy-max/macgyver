@@ -15,6 +15,7 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 | `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` | **návrh a stav konfigurátora 03 Zdravotechnika** (veci po miestnostiach: kusy, „Inde“, riadky montáže, prepis ceny podľa položky, odporúčanie z iného konfigurátora, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` | **návrh a stav konfigurátora 04 Elektroinštalácia** (mriežka miestnosti × veci, zvyčajné počty, číslo pravidla v zákazke, deliteľ, zlúčené riadky, predaj podľa cenníka s vlastnou prirážkou položky – migrácia 0017; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-PODLAHA.md` | **návrh a stav konfigurátora 05 Podlaha** (karty výrobkov z cenníka, rezerva výskytu, podložka v baleniach, lišty z obvodu, prepojenie na pokládku v 01, údaje výrobku do ponuky, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
+| `docs/KOLO-K18.md` | **dorobky kola k18**: agent odoberie a zmení bez AI, spätná súvislosť prepojení, štarty povedia, čo nepridajú, „Vrátiť“ z oznamu = krok späť, panel Agent pri 768 – 1 279 px, XLSX 06 – 18; §4 fáza C |
 | `docs/KOLO-K17.md` | **konfigurátory 06 – 18 (kolo k17)**: rozhodnutia K1 – K11, zjednotené schopnosti jadra U1 – U28, odchýlky pri stavbe po balíkoch; návrhy skupín `docs/KONFIGURATOR-SANITA.md` (09), `-KLIMATIZACIE.md` (17), `-OKNA-DVERE.md` (07, 11), `-SVIETIDLA-KUCHYNA.md` (10, 12, 14), `-VYROBKY.md` (06, 08, 13, 15, 16), `-REZIA.md` (18) |
 | `docs/dizajn/koncept-3/navrh-sprievodca.dc.html` | schválená predloha postupu a textov (vzhľad nahradil smer B) |
 | `docs/KONCEPT-2.md` | dáta a pravidlá (Správa, cenník, konfigurátor ako výber z cenníka, ponuka a verzie) |
@@ -67,17 +68,23 @@ components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, 
                 · vies (PoleIcDph – IČ DPH s „Overiť vo VIES“ pri firme, dodávateľovi a klientovi)
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
                 z volieb, miestnosti, ceny, odhady (100 % pokrytie)
-lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z)
+lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z); `Obchod.poslednyKrok()` / `StavObchodu.poslednyKrok`
+                = id kroku navrchu histórie – oznam s „Vrátiť“ aj výsledok panela Agent si pamätajú svoj krok a kým je
+                posledný, Vrátiť = krok späť (kolo k18 R4; hĺbka histórie na to nestačí)
 lib/db          schéma Drizzle, dotazy, migrácie
 lib/operacie    Zod schémy operácií + ich aplikovanie (zdieľa klient, server, AI)
 lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov)
 lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = definícia (zod), zosúladenie, strážca,
-                akcie a pohľad dynamického konfigurátora
+                akcie a pohľad dynamického konfigurátora; dynamicky/nepridane.ts = čo rýchly štart v zákazke nepridá
+                a prečo (`nepridaneZoStartu`, `vetyNepridania` – karta, oznam aj panel Agent, kolo k18 R3);
+                dynamicky/suvislosti.ts = súvislosti prepojení (`suvislostiModulu` – panel aj Kontrola pred
+                odoslaním, `suvislostiSpatne` – spätná súvislosť iba v paneli, kolo k18 R2)
 lib/sprava      server actions Správy; definicia/ = čisté úpravy definície pre editor Dlaždíc a volieb (k17.ts – polia
                 kola k17, ukáže ich iba definícia, ktorá ich má – `maPoliaK17`)
 lib/ai          Claude API, nástroje, prompty
-lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI, spustenie skriptu, zvyklosti, server actions;
-                databáza v lib/data/agent
+lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI (prikaz.ts), odobratie a zmena bez AI
+                (upravy.ts – `odoberZPrikazu`, `zmenZPrikazu`, kolo k18 R1), spustenie skriptu, zvyklosti, server
+                actions; databáza v lib/data/agent
 lib/import      importér Excelu a seed
 lib/export      PDF a XLSX
 lib/klient      objekt ponuky pre klienta (bez interných údajov); hlavička z firmy zákazky

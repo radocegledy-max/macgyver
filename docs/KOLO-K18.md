@@ -136,3 +136,41 @@ v `lib/konfigurator/dynamicky/suvislosti.ts` a jedno zapojenie v `components/asi
 | R5 | Ponuka pri 1 024 px s panelom: tabuľka konfigurátorov (512 px) sa vo svojom boxe (472 px) posúva vodorovne (stĺpec ⋯ na okraji) – správanie `Tabulka`, nemenené. V `components/shell/Obsah.tsx` ostalo mŕtve pravidlo `xl:has-[[data-rz=asst]]` (panel tú značku od k10 nemá). | Mimo územia; od 1 280 px sa nemá nič meniť. |
 | R6 | XLSX: zalomenie názvu a popisu sa strácalo (zarovnanie riadku `vertical: top` prepísalo už zapísané bunky – aj 01 – 05) – riadok sa zarovná najprv a dlhý riadok dostane výšku podľa odhadu (`riadkyTextu`, ~1,1 znaku na jednotku šírky, 15 pt na riadok; hárok má pevnú predvolenú výšku); riadok bez ceny / bez množstva ukáže „—“ (formát bunky, vzorec ostáva – import bez zmeny) ako PDF ponuky. | Svietidlá (popis na 5 riadkov) a dlhé názvy 17 sa prekrývali / boli orezané; „0,00 €“ pri výrobku bez voľby (16) vyzeralo ako cena. |
 | R6 | Nemenené: prázdne sekcie zo šablóny modulu (spiatočná cesta importu), prázdny stĺpec „miestnosť“ pri generovaných riadkoch (miestnosť je v predmete ako v PDF), cena MJ na 4 miesta (PDF tiež „1,0780 €“), „príklad“ sa v XLSX ani v PDF nevyznačuje, súčet hodín réžie (nie je ani v PDF), polcentové rozdiely riadku pri prepočte Excelom (K1). LibreOffice ukazuje oddeľovače podľa svojho jazyka (en-US). | Mení sa iba to, čo je nečitateľné, orezané alebo iné než PDF. |
+
+## 4. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k18`) prešiel ako celok: brány, prechod očami v zákazke so šablónami firmy (všetkých 18
+zapnutých a naplnených prvým štartom), v staršej zákazke (miestnosti bez `chodba`, `wc`, `spalna`) a v zákazke bez
+miestností pri 1 440, 1 024, 800 a 390 px, svetlý aj tmavý, XLSX cez LibreOffice a celá sada E2E pri troch šírkach.
+Opravené najmenšou zmenou:
+
+| Šev / nález | Čo | Prečo |
+|---|---|---|
+| R3 × fráza štartu v paneli (B × A, k17 U18) | `vykonajStart` povie **vetu karty štartu** (`nepridaneZoStartu` / `vetyNepridania` nad tým istým vstupom; šablóny firmy dá obrazovka – `ObsluhaDlazdic.sablony`) namiesto viet o veciach bez miesta (`vetyStartu(…, nepridane)`); štart, ktorý nepridá nič, vetu stíšenej karty | panel hovoril menej než karta (miestnosť bez označenia, zákazka bez miestností, iný konfigurátor bez zdroja); 11 „dvere v celom byte“ bez miestností: „Pridané: Vstupné bezpečnostné dvere a Doprava. Nepridané: Otočné dvere – zákazka nemá miestnosť s dverami.“ = karta |
+| R3 texty | sloveso sa neriadi počtom názvov: „**Nepridané:** Otočné dvere – zákazka nemá miestnosť s dverami“ (viac dôvodov v jednej vete bodkočiarkou), dlaždice z plôch bez miestností „**Bez výmery:** Dlažba a Obklad stien – zákazka nemá miestnosti“, miestnosť bez označenia ostáva „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“; druhy oddelí bodka | „Otočné dvere sa nepridá“ – definícia gramatické číslo nemá; dvojbodka je ten istý tvar ako oznamy („Pridané: …“) a panel („Nepridané: …“ od k17), takže karta a panel majú rovnaké slová. Mení aj vetu 03 z k14 v zákazke bez miestností („Nepridané: Radiátor – zákazka nemá miestnosť s oknom“) |
+| R1 texty (A) | rovnaký jav: „V rozpočte nie je: Búracie práce.“, „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v miestnostiach …“, „Po miestnostiach sa neráta: …“, „V miestnosti … je vo viacerých výskytoch: …“, pri jednom kuse „bol iba 1 kus – je odobratý“ (od piatich „bolo iba N“), dlaždica bez opakovania „…: Obývačka a Spálňa majú spoločnú voľbu – …“, otázka pri viacerých možnostiach „Čo presne mám zmeniť?“ | „Búracie práce v rozpočte nie je“, „Zásuvky v miestnosti Spálňa nie je“ (04 – časté), „Klimatizácia je jeden pre …“, „bol iba jeden“ pri klimatizácii; „Na čo mám zmeniť dohľad?“ nad čipmi dvanástich rôznych dohľadov pýtal hodnotu, nie vec |
+| R4 × R1 Vrátiť v paneli | výsledok panela si pamätá **id kroku** (`Obchod.poslednyKrok`), nie hĺbku histórie; Vrátiť je, kým je zmena panela posledným krokom | po Späť a novej zmene (aj pri strope 80 krokov) dáva hĺbka to isté číslo – Vrátiť v paneli by vrátil cudzí krok |
+| R1 `ukaz.rozbalit: false` | `ukazanieZmeny` ho rešpektuje aj mimo mriežky a kariet: odobratie z panela a fráza štartu editor výskytu neotvoria; zmena („zmeň …“) ho otvorí ako doteraz | pokojnejšie; klik na štart editor tiež zatvorí – fráza štartu sa správa ako klik |
+| R2 × počet na tlačidle Agent | spätná súvislosť ostáva v paneli, **do počtu na tlačidle sa nepočíta** | v zákazke so všetkými 18 po prvom štarte 01 svietilo „Agent 5“, v 03 „Agent 4“ – pripomienky na konfigurátory, ku ktorým sa rozpočtár ešte nedostal (tie majú vlastný pás návrhu) |
+| R5 lišta pri 1 024 px | s otvoreným panelom Agent popis „V tomto konfigurátore“ iba pre čítačku (ako so stĺpcom rozpočtu od 1 280 px) | obsah má 552 px – stav sa lámal na tri riadky, lišta zaberala tretinu okna 1 024 × 768 |
+
+**Overené bez zmeny:** história ako jeden krok – príkaz agenta (odober / zmeň), Ctrl Z skryje Vrátiť v paneli, Ctrl
+Shift Z ho vráti, Vrátiť v paneli = krok späť, ďalší Ctrl Z vráti štart; ťuk na obrazovke s oznamom („Odobraté:
+Práčka · Vrátiť“) → Vrátiť z oznamu → Vrátiť v paneli sa znova ukáže a Ctrl Z vráti zmenu agenta (03, 17). Panel
+s otázkou čipmi (17) a so spätnou súvislosťou (01) pri 1 024 a 800 px neprekrýva dlaždice, štarty, pás miestností,
+stav lišty ani Späť / Ďalej (merané `boundingBox`), bez vodorovného pretečenia; pri 390 px modálny ako doteraz. Spätná
+súvislosť zmizne, keď sa cieľ vypne („vypni konfigurátor podlaha“), a vráti sa s Vrátiť. XLSX so všetkými 18 – dlhé
+popisy svietidiel zalomené s výškou riadku, „—“ pri mobiliári bez ceny. 01 – 05 vyzerajú ako pred kolom, zlaté sumy
+prvého štartu bez zmeny (01 11 478,86 €, 03 3 008,17 €, 04 2 969,40 €, 05 1 474,05 €); v staršej zákazke 04 2 862,60 €
+s vetou „Do miestnosti Chodba sa pridá menej – nie je označená ako chodba“ (R3), 01, 03, 05 rovnako ako so šablónami.
+
+**Merania** (build 46d73ce, podrobne `docs/ODCHYLKY.md` „Kolo k18“): Vitest 302 súborov / 3 186 testov, prahy pokrytia
+100 % prešli; E2E celá sada desk-1440 452 / 6 / 0, lap-1024 201 / 257 / 0, mobil-390 266 / 192 / 0 (prešlo /
+preskočené / zlyhalo); axe 17 behov, 0 porušení.
+
+**Ostalo vedome:** frázu majú iba štarty s `RychlyStart.frazy` (07, 09, 10, 11, 12, 14, 18) – štarty 08 „Háčiky do
+chodby a kúpeľne“, 13 a 17 „Obývačka a spálňa“, pri ktorých staršia zákazka dáva vetu R3, agent nespustí (frázy sú dáta
+definície – doplní ich Admin v Správe alebo ďalšie kolo); dôvod iného konfigurátora „zatiaľ nie je dlažba ani obklad
+stien“ ostáva so zápornou väzbou „nie je … ani …“ (zdrojové dlaždice prepojení sú dnes v jednotnom čísle); veta k17
+„Koordinácia už má 4 hod.“ (aj R1 „Osádzanie okien už má 2 hod.“) ostáva – hodiny majú dnes dlaždice v jednotnom
+čísle; pri 800 px s panelom má lišta tri riadky (stav, Rozpočet, Späť / Ďalej – B).

@@ -206,6 +206,32 @@ s **obnovou zálohy databázy pred nasadením** (`pred-nasadenim-…-<verzia k17
 rýchly štart a Vrátiť (lišta 0 položiek), PDF ponuky s riadkami 06 – 18; existujúca zákazka – suma rovnaká ako pred
 nasadením a moduly 06 – 18 s „Pôvodné položky (N)“; Cenník – štítok „príklad“ pri nových položkách.
 
+**Kolo k18 (dorobky po 18 dynamických konfigurátoroch, `docs/KOLO-K18.md`):** **bez migrácie** (posledná ostáva 0017),
+bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** – `db:napln-spravu` nad naplnenou
+databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou po celej sade E2E). Kód dát (`lib/operacie`, `lib/kalkulacia`, `lib/db`,
+`lib/data`, `lib/sprava`) sa nezmenil; agent mení zákazku tými istými operáciami ako klik.
+
+Čo uvidí používateľ po nasadení:
+- Agent v Skladaní vie bez AI aj **odobrať a zmeniť** („odober radiátor zo spálne“, „zmeň batériu v kúpeľni na
+  podomietkovú“, „laminát v obývačke zmeň na vinyl“); pri veci na viacerých miestach sa spýta čipmi; jedno Vrátiť.
+- V paneli zdrojového konfigurátora **spätná súvislosť** („V konfigurátore Podlaha ešte chýba: podlaha – …“ s odkazom);
+  počet na tlačidle Agent sa tým nemení.
+- **Rýchle štarty povedia, čo nepridajú** (staršia zákazka bez označenia Spálne / Chodby / WC, zákazka bez miestností,
+  iný konfigurátor bez zdroja) – na karte, v ozname aj v paneli. Sumy štartov v zákazke so šablónami firmy sa nemenia.
+- „Vrátiť“ z oznamu je krok späť (ako Ctrl Z); panel Agent pri šírke 768 – 1 279 px nezakryje dlaždice ani spodnú lištu
+  (pri 1 024 px sa kým je otvorený skryje bočný panel); XLSX so zalomenými popismi a „—“ pri riadku bez ceny.
+
+**Návrat na vydanie pred k18 (`20261128-153633-d3984ae`):** `scripts/navrat.sh 20261128-153633-d3984ae` **bez obnovy
+databázy** – k18 nemá migráciu ani nové polia definícií či volieb, zákazky upravené po nasadení (aj príkazmi agenta)
+majú tvar, ktorý d3984ae číta (overené porovnaním kódu dát a schém medzi d3984ae a k18, nie spustením starého vydania
+nad novými dátami).
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; v existujúcej zákazke
+v Klimatizáciách alebo Zdravotechnike príkaz „odober …“ z panela Agent a jeho Vrátiť (suma späť); v staršej zákazke
+(pred k17, Spálňa bez označenia) karta štartu 17 „Obývačka a spálňa“ s vetou „Do miestnosti Spálňa sa nepridá – …“;
+pri šírke okna ~1 024 px otvorený panel Agent vedľa obsahu (bočný panel skrytý, Späť / Ďalej viditeľné); export XLSX
+otvoriť v Exceli (výška riadkov s dlhým popisom – v Exceli neoverené).
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

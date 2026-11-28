@@ -2,12 +2,69 @@
 
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
 materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16,
-pre 06 – 18 kolo k17.** Inak
+pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k18 – dorobky po 18 dynamických konfigurátoroch (28. 11. 2026)
+
+**Prečo:** Peter 28. 11. 2026 po nasadení k17 – dorobiť, čo nečaká na zadávateľa. Rozhodnutia R1 – R8, odchýlky pri
+stavbe balíkov A (agent) a B (obrazovka) a §4 fáza C: `docs/KOLO-K18.md`. Agent: `docs/AGENT.md` §17 a §6 (miesto
+panela podľa šírky).
+
+**Čo platí teraz:**
+
+- **Agent odoberie a zmení bez AI (R1)** vo všetkých 18 dynamických konfigurátoroch podľa tvaru definície: „odober
+  radiátor zo spálne“, „odober 2 zásuvky z kuchyne“, „vypni sušičku“, „zmeň batériu v kúpeľni na podomietkovú“,
+  „laminát v obývačke zmeň na vinyl“, „dohľad nastav na 5 hodín“; vec na viacerých miestach = otázka čipmi miestností,
+  kde je, + „Všade“; jeden príkaz = jedno Vrátiť; AI sa nemení.
+- **Spätná súvislosť prepojenia (R2):** v paneli zdrojového konfigurátora veta „V konfigurátore Podlaha ešte chýba:
+  podlaha – podľa toho, čo je tu (Plávajúca podlaha).“ s odkazom do cieľa (najviac jedna za cieľ, iba keď je cieľ
+  zapnutý); iba panel, nie počet na tlačidle, nie Kontrola pred odoslaním ani PDF.
+- **Štart povie, čo nepridá (R3)** – na karte, v ozname po ťuku aj v paneli pri fráze štartu: „Nepridané: Otočné dvere –
+  zákazka nemá miestnosť s dverami“, „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“ (staršia zákazka),
+  „Bez výmery: Dlažba a Obklad stien – zákazka nemá miestnosti“. Značky sa do starých zákaziek nedopĺňajú.
+- **„Vrátiť“ z oznamu = krok späť (R4)**, kým je zmena posledným krokom histórie (oznamy konfigurátorov, miestnosti
+  v kroku 2 aj v páse, výsledok panela Agent); inak spätná zmena ako doteraz.
+- **Panel Agent pri 768 – 1 279 px neprekrýva prácu (R5):** 1 024 – 1 279 px obsah o 472 px užší a bočný panel skrytý,
+  kým je panel otvorený; 768 – 1 023 px užší panel a lišta so stavom nad tlačidlami. Od 1 280 px a pod 768 px bez zmeny.
+- **XLSX (R6):** dlhé názvy a popisy sa zalomia a riadok dostane výšku, riadok bez ceny ukáže „—“ ako PDF ponuky. PDF
+  sa nemení.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K18.md` § Odchýlky – A, – B a §4):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| Veta štartu | R3 príklad „Do spálne sa nepridá …“ | „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“; veci „Nepridané: …“, plochy bez miestností „Bez výmery: …“ | definícia nemá pády ani gramatické číslo – „Otočné dvere sa nepridá“ (fáza C) |
+| „Menej než so šablónami“ | R3 | štart sa zopakuje nad tými istými miestnosťami so značkami ich šablón | rozlíši staršiu zákazku od bytu, ktorý spálňu naozaj nemá |
+| Veta „nie je v rozpočte“ | R1 príklad „Sušička v rozpočte nie je.“ | „V rozpočte nie je: Sušička bielizne.“, „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v …“ | „Búracie práce v rozpočte nie je“ (fáza C) |
+| Veta R2 | R2 príklad „Pokládka podlahy je v rozpočte, …“ | „V konfigurátore Podlaha ešte chýba: podlaha – podľa toho, čo je tu (…)“ | bez zhody v čísle; rodina aj odporúčania z iného konfigurátora |
+| Počet na tlačidle Agent | (A: veta R2 v počte) | R2 sa do počtu nepočíta | v zákazke so všetkými 18 „Agent 5“ po prvom štarte 01 (fáza C) |
+| Panel pri 1 024 px | R5 „obsah sa zúži alebo preusporiada“ | obsah o 472 px užší a bočný panel skrytý, kým je panel otvorený; popis lišty „V tomto konfigurátore“ iba pre čítačku | vedľa bočného panela by obsahu ostalo 280 px |
+| Fráza štartu | R3 + k17 U18 | frázu majú iba štarty s `frazy` (07, 09, 10, 11, 12, 14, 18) – 08, 13, 17 (vety R3 v staršej zákazke) agent nespustí | frázy sú dáta definície |
+| Odobratie a zmena | R1 | nie cez AI; nie súčasti, prepisy cien, „m na kus“, dĺžky líšt, presun kusu medzi miestnosťami | odložené / obrazovka |
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; `lib/operacie`,
+`lib/kalkulacia`, `lib/db`, `lib/data` ani `lib/sprava` sa nezmenili – zákazky uložené k18 má staré vydanie
+(d3984ae) v rovnakom tvare (zmena volieb agentom = tie isté operácie ako klik). Naplnenie Správy nič nepridáva.
+Snímky výstupu a zlaté sady 01 – 18 bez úpravy očakávaní.
+
+**Merania** (fáza C, build 46d73ce): typecheck a lint 0 / 0; `db:generate` bez novej migrácie; Vitest 302 súborov,
+3 186 testov (snímky 01 – 18 a zlaté sady bez úpravy očakávaní); `test:pokrytie` – prahy 100 % `lib/kalkulacia`,
+`lib/operacie`, `lib/store` prešli (celkovo 93,9 / 87,1 / 94,41 / 96,26 %). **E2E celá sada** na čerstvej testovacej
+databáze (prešlo / preskočené / zlyhalo): desk-1440 452 / 6 / 0 (19,9 min), lap-1024 201 / 257 / 0 (9,3 min),
+mobil-390 266 / 192 / 0 (11,1 min); preskočené = testy viazané na inú šírku; žiadny nestály test. **axe** (WCAG 2.2 AA
++ best-practice, axe-core 4.14): panel Agent s otázkou čipmi (17) a so spätnou súvislosťou (01) × 1 440 svetlý,
+1 024 svetlý aj tmavý, 800 svetlý, 390 tmavý; karty štartov s vetou R3 (01 bez miestností 1 440, 17 staršia 390
+tmavý) a oznam po ťuku (390 tmavý); 18 (1 440) a 03 (390) s novými vetami agenta; 03 a mriežka 04 s panelom pri 1 024 – 17 behov,
+0 porušení, bez vodorovného pretečenia. `db:napln-spravu` nad naplnenou databázou: „Nič nebolo treba doplniť.“
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; XLSX v skutočnom Exceli (iba LibreOffice –
+odhad výšky riadku); R5 iba pri 800 a 1 024 px (nie každá šírka 768 – 1 279); skutočné AI (mock); generálka nad kópiou
+ostrej (koordinátor).
 
 ## Kolo k17 – konfigurátory 06 – 18 naraz (28. 11. 2026)
 
@@ -305,7 +362,7 @@ ukážka „Pokračovať na ponuku“ v pravom stĺpci a Späť / Ďalej v obsah
 miestnosti pod názvom v mriežke; dlaždice Sekania a prípravy s MJ z cenníka („1 m × 294,80 € / m“, „1 ks × 416,90 €“;
 ukážka „294,80 € za byt“); Nový rozvádzač so zložením až po rozbalení; „Vyplniť zvyčajné počty“ ako vedľajšie tlačidlo;
 hárok zvyčajných počtov v Správe; pri otvorenom paneli Agent (od 768 px) panel prekrýva pravú časť obsahu – pri
-širokej mriežke stĺpce vpravo a ✕ editora (rovnako 01 – 03 od k10).
+širokej mriežke stĺpce vpravo a ✕ editora (rovnako 01 – 03 od k10) – od kola k18 (R5) pri 768 – 1 279 px neplatí.
 
 **Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; evaluácia `prace-mriezka` so skutočným
 modelom (iba mock – púšťa koordinátor); generálka seedu a aplikácie nad kópiou ostrých dát (robí koordinátor); výkon na
@@ -1073,7 +1130,7 @@ sa nemenili (`docs/KONCEPT-3.md` §1, §4 – §7 platia ďalej).
 | pätky dialógov, panelov a formulárov | tlačidlá vpravo, vedľajšie (Zrušiť) vľavo od hlavného; stav („Neuložené zmeny“, hlášky) vľavo | predloha ukazuje iba spodnú lištu (Späť · Ďalej vpravo) – rovnaké pravidlo všade (`Dialog`, `PataFormulara`) |
 | Správa – Uložiť | Uložiť je hlavné (akcent) iba pri neuložených zmenách, inak vedľajšie | najviac jedno hlavné tlačidlo na obrazovke aj pri viacerých formulároch (Firma, Ceny a prirážky) |
 | tabuľky | riadok aspoň 64 px aj v Správe (cenník, číselníky, dodávatelia, história); hlavička cenníka s „Vybrať všetky“ 45 px (ostatné 37 px) | jedna výška riadku ako v predlohe; zaškrtnutie v hlavičke má cieľ 44 px |
-| panel asistenta | od 1 280 px zúži obsah o svoju šírku (tabuľka položiek prejde do zalomených riadkov, spodná lišta sa skráti), pod 1 280 px obsah prekrýva | predloha panel nekreslí; prekrytie skrývalo polia množstva, Spolu a Upraviť |
+| panel asistenta | od 1 280 px zúži obsah o svoju šírku (tabuľka položiek prejde do zalomených riadkov, spodná lišta sa skráti), pod 1 280 px obsah prekrýval (od kola k18 R5 pri 768 – 1 279 px rám obsahu uvoľní miesto, pod 768 px modálny) | predloha panel nekreslí; prekrytie skrývalo polia množstva, Spolu a Upraviť |
 | Ponuka – Kontrola pred odoslaním | so 7 a viac nálezmi prvých 5 a „Zobraziť všetky (N)“ | úzky stĺpec vedľa krátkej tabuľky bol niekoľkonásobne dlhší než tabuľka |
 | Správa – časti | nadpis časti (18 px / 800) a veta **nad** boxom, časti 32 px od seba | predloha Správu nemá; ten istý systém ako nadpis a obsah obrazovky |
 | Cenník – História cien | zdroj a autor ceny v druhom riadku záznamu | tabuľka sa zmestí do panela (432 px) aj na mobil bez rezania textu |
