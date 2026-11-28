@@ -72,6 +72,8 @@ describe('obsah ponuky vzorovej zákazky', () => {
     expect(o.sucty).toEqual({
       platitelDph: true,
       bezDph: '66131.21',
+      // zo zaokrúhlených konfigurátorov by vyšlo 66 131,20 € (kolo k19 B1 – riadok „Zaokrúhlenie“ ako v Náhľade a PDF)
+      zaokruhlenie: '0.01',
       dph: '15210.18',
       sDph: '81341.39',
       textDph: `DPH 23${NB}%`,

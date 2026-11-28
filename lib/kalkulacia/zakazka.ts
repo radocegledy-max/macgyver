@@ -5,12 +5,12 @@
  * Zákazka = zaokrúhlený súčet nezaokrúhlených modulov (zo zaokrúhlených by vyšlo 66 131,20 € namiesto 66 131,21 €).
  */
 import type { Desatinne } from './desatinne'
-import { d, NULA, podiel, suma } from './desatinne'
+import { centy, d, NULA, podiel, suma } from './desatinne'
 import { efektivnaSadzba, vypocitajDph } from './dph'
 import { minimumModulu, type MinimalnaPrirazka } from './kontroly'
 import { vypocitajModul } from './modul'
 import type { KontextModulu } from './modul'
-import type { Modul, Rozpocet, Skupina, SuctySkupiny, VysledokModulu, VysledokZakazky } from './typy'
+import type { Cislo, Modul, Rozpocet, Skupina, SuctySkupiny, VysledokModulu, VysledokZakazky } from './typy'
 import { vyhodnotVymery } from './vymery'
 
 export type MoznostiZakazky = {
@@ -106,4 +106,14 @@ export function vypocitajZakazku(rozpocet: Rozpocet, moznosti: MoznostiZakazky =
     pocetModulovBezUpozornenia: pocetZapnutych - pocetSUpozornenim,
     pocetModulovSUpozornenim: pocetSUpozornenim,
   }
+}
+
+/**
+ * Zaokrúhlenie, ktoré dorovná sumy zobrazené na centy (moduly ponuky, každý zaokrúhlený zvlášť) na súčet z enginu
+ * (zákazka = zaokrúhlený súčet nezaokrúhlených modulov – môže sa líšiť o cent): `ciel − Σ casti` na centy; nula →
+ * null (riadok „Zaokrúhlenie“ sa nezobrazí). Ten istý rozdiel dorovnávajú riadky „Zaokrúhlenie“ Náhľadu a PDF.
+ */
+export function zaokruhlenieSuctu(ciel: Cislo, casti: readonly Cislo[]): Cislo | null {
+  const r = casti.reduce((s, x) => s.minus(d(x)), d(ciel))
+  return r.isZero() ? null : centy(r)
 }
