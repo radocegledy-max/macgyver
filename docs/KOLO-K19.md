@@ -52,8 +52,45 @@ istým činom ako ✕ v zozname Pôvodné položky** (jedna operácia cez obchod
 |---|---|---|---|
 | **P – prechod očami** | žiadna (iba čítanie kódu) · server `/srv/macguyver/wt/k19-gen` (main c81b26c) | 3320 · `macguyver_stavba_test` (kópia ostrej) | iba scratch `K19/p/` – **kód nemení** |
 | **A – agent** | `k19-a` · `/srv/macguyver/wt/k19-a` | 3324 · `macguyver_w3_test` | `lib/agent/**`, `components/agent/**`, `e2e/k19-agent*.spec.ts`; pôvodné položky iba cez existujúce operácie / akcie obrazovky |
-| **B – opravy z nálezov** | `k19-b` (po P) | 3323 · `macguyver_w4_test` | podľa `§4` |
+| **B1 – konfigurátor** | `k19-b1` · `/srv/macguyver/wt/k19-b1` | 3323 · `macguyver_w4_test` | `lib/konfigurator/dynamicky/**`, `components/modul/dynamicky/**`, `e2e/k19-konfigurator*.spec.ts` – nálezy A1 – A5, B2, B3, C1, C9 |
+| **B2 – obrazovky** | `k19-b2` · `/srv/macguyver/wt/k19-b2` | 3322 · `macguyver_w5_test` | `components/ponuka/**`, `components/vymery/**`, `components/miestnosti/**`, `components/ram/**`, `components/modul/useKlavesyHistorie.ts`, `components/modul/TabulkaKonfiguratora.tsx`, `e2e/k19-obrazovky*.spec.ts` – nálezy B1, B4 – B6, B9, C3 – C5, C8 |
 
 ## 3. Odchýlky pri stavbe
 
 ## 4. Nálezy prechodu očami a čo sa opraví
+
+Prechod očami (P, 28. 11. 2026 21:10 UTC, plné znenie so snímkami a príčinami v kóde v scratchi koordinátora
+`k19/p/NALEZY.md`): 23 nálezov (A 5 · B 9 · C 9). Dáta firmy: všetky 4 zákazky, najmä 2026-001 „VZOR“ – 364 položiek,
+všetky ako pôvodné položky.
+
+| Nález | Čo | Rozhodnutie | Balík |
+|---|---|---|---|
+| A1 | v module s pôvodnými položkami štart / dlaždica pridajú tie isté práce druhýkrát, nič neupozorní | **veta** na kartách štartov (nad nimi) a v ozname po štarte / dlaždici: „V tomto konfigurátore sú pôvodné položky (51 · 9 133,58 €). Štart sa pridá k nim – ak ich chcete nahradiť, najprv ich odoberte.“ (krátko, pokojne); či má štart pôvodné nahradiť = otázka pre zadávateľa | B1 |
+| A2 | spätná súvislosť (R2) a pás prepojenia tvrdia „ešte chýba: okno“, hoci okno je v pôvodných položkách cieľa | cieľ s pôvodnými položkami: veta „V konfigurátore Okná sú pôvodné položky – či je medzi nimi okno, skontrolujte tam.“ + Otvoriť; pás prepojenia v module s pôvodnými položkami povie, že návrh sa pridá k nim | B1 |
+| A3 | „Nepridané: Dlažba a Obklad – v Stavbe – práca zatiaľ nie je nič …“, hoci dlažba aj obklad sú | `nepridane.ts` – zapnutá dlaždica prepojenia patrí do „Už sú v zákazke“ | B1 |
+| A4 | 02: „V Stavbe – práca zatiaľ nie je zvolená žiadna práca“, hoci v 01 práce sú | pravdivá veta (práca, ku ktorej sa ráta materiál; pôvodné položky 01 sa do materiálu nerátajú) | B1 |
+| A5 | miestnosť pridaná neskôr nie je v prácach „celý byt“, text sa potichu zmení | pás v konfigurátore, keď miestnosť nie je v žiadnom výskyte konfigurátora a iný výskyt má všetky ostatné: „Šatník zatiaľ nie je v: Stará omietka, Stierkovanie, Maľba – Pridať“ (jeden krok); popis výskytu „celý byt okrem: Šatník“; či má „celý byt“ rásť sám = otázka pre zadávateľa | B1 |
+| B1 | Ponuka: súčet riadkov ≠ Spolu o 0,01 €, riadok „Zaokrúhlenie“ iba v PDF a Náhľade | rovnaký tichý riadok aj na obrazovke Ponuka | B2 |
+| B2 | Rozpočet naživo: cena MJ na 2 miesta („64,19 m² × 7,79 € = 500,14 €“) | cena MJ ako v PDF / Tabuľke (2 – 4 desatinné miesta) | B1 |
+| B3 | lišta a Rozpočet naživo nespomenú „bez množstva“ (VZOR 17: „36 položiek · 0,00 € · 6 bez ceny“) | „· 36 bez množstva“ so skokom na prvú, ako stará lišta | B1 |
+| B4 | Ctrl Z po Enter / Tab v poli nerobí nič, vo Výmerách sa klávesnicou nedá vrátiť | pole bez rozpísanej zmeny → Ctrl Z / Ctrl Shift Z patria histórii zákazky | B2 |
+| B5 | Výmery: „Zákazka zatiaľ nemá žiadne výmery.“ pod 9 miestnosťami | „Ďalšie výmery (mimo miestností) zatiaľ nie sú.“ | B2 |
+| B6 | oznam „Pridaná miestnosť: Miestnosť 8 · Vrátiť“ ostane po premenovaní, Vrátiť zmaže celú miestnosť | oznam zmizne pri ďalšej zmene (Vrátiť iba k poslednému kroku – R4) | B2 |
+| B7 | číslo na tlačidle Agent opakuje bez ceny / bez množstva, návrhy cien dvakrát | do čísla iba súvislosti; návrhy bez ceny zlúčiť, upozornenia neopakovať; Kontrola sa nemení | A |
+| B8 | prázdny návrh AI bez vety | „Všetko z návrhu už v rozpočte je.“ | A |
+| B9 | 2 kliky na každú ďalšiu miestnosť zo šablóny | čipy šablón ostanú viditeľné | B2 |
+| C1 | 18: „ešte chýba k: elektroinštalácia …“ | veta bez predložky s 1. pádom | B1 |
+| C2 | príklad „zapni podlahy“ pri zapnutej Podlahe | vynechať zapnuté | A |
+| C3 | bočný panel „Výmery · 7 vyplnených“ ráta staré výmery | rátať miestnosti | B2 |
+| C4 | 390 px: useknutá hlavička a „Ďalej: Murovanie a omie…“ | kratšie „1 z 10“ a „Ďalej“ na mobile | B2 |
+| C5 | bočný panel: 11 konfigurátorov skrytých v posuvnom zozname | tichý text „a ďalších 11“ | B2 |
+| C6 | PDF „Moduly 1 – 17 spolu“ | **neopravuje sa** – výstup PDF sa v kole nemení; otázka pre zadávateľa | – |
+| C7 | „zmeň výkon …“ bez veci → cituje voľbu ako vec | veta o voľbe veci | A |
+| C8 | Čitateľ: „Doplniť“, „bunky upravíte priamo“ | texty pre Čitateľa („Ukázať“, bez „upravíte“) | B2 |
+| C9 | „✓ … má drážkovanie“ pri module, kde všetko má množstvo 0 | súvislosť nerátať pre položky s množstvom 0 | B1 |
+
+Neopravuje sa: väčšie nápady P (prevod staršej zákazky na dlaždice, nová miestnosť naprieč konfigurátormi, upozornenie
+na chýbajúci materiál k prácam, vypnutie konfigurátora za 0 € z ponuky, zhoda tej istej veci medzi konfigurátormi) –
+na rozhodnutie zadávateľa. Dáta firmy v ostrej (názov, adresa, IČO, logo → PDF „[NÁZOV FIRMY]“) doplní zadávateľ
+v Správe.
+
