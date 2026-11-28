@@ -15,6 +15,7 @@ import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky,
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
 import { otazkaKarty, otazkaMiesta, vetaBezMiesta, vetaKartyBezMiesta, vetyKariet, vetyOdporucania, vetyPoctu, vetyPrepojenia, vetyPrepojeniaVeci, vetyStartu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
+import { odoberZPrikazu, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
@@ -41,7 +42,7 @@ import {
 } from '@/lib/kalkulacia/konfigurator'
 import { fcislo, NB } from '@/lib/kalkulacia/format'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
-import { jeZapnuta, prepniDlazdicu, pridajPodlaPrepojenia, pridajPodlaPrepojeniaKroku, type KontextAkcie, type PridaneZPrepojenia, type PridaneZPrepojeniaKroku } from '@/lib/konfigurator/dynamicky/akcie'
+import { jeZapnuta, konfigModulu, prepniDlazdicu, pridajPodlaPrepojenia, pridajPodlaPrepojeniaKroku, type KontextAkcie, type PridaneZPrepojenia, type PridaneZPrepojeniaKroku } from '@/lib/konfigurator/dynamicky/akcie'
 import {
   kodyNavrhuMiestnosti,
   pridajKartyZPrikazu,
@@ -456,6 +457,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         // kolo k17: otvorený konfigurátor nesúperí so svojimi dlaždicami (J-N1-7), frázy rýchlych štartov (U18)
         ...(praceObrazovky ? { otvoreny: praceObrazovky.kod } : {}),
         ...(startyObrazovky.length > 0 ? { starty: startyObrazovky } : {}),
+        // kolo k18 (R1): parametre a voľby dlaždíc pre „zmeň … na …“ – z uloženého stavu obchodu
+        ...(praceObrazovky && r
+          ? { zmeny: zmenyPrikazu(praceObrazovky.definicia, konfigModulu(r.rozpocet.moduly.find((m) => m.kod === praceObrazovky.kod) ?? { konfig: null }, praceObrazovky.definiciaId)) }
+          : {}),
       }
     },
     [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky],
@@ -1172,6 +1177,62 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha],
   )
 
+  /**
+   * „odober …“ / „zmeň … na …“ (kolo k18, R1): to isté ako kliky na obrazovke (`odoberZPrikazu`, `zmenZPrikazu` – hlavička
+   * dlaždice, ✕ výskytu, „−“, čip miestnosti, voľba parametra) – jedna zmena volieb, jedno Vrátiť, veta slovami oznamov
+   * obrazovky („Odobraté: Radiátor – Spálňa.“). Vec na viacerých miestach bez miestnosti a nejasná voľba = otázka čipmi
+   * (čip musí pravidlom prejsť ako jednoznačný príkaz), nič sa nehádá ani nemení.
+   */
+  const vykonajUpravu = useCallback(
+    (r: Extract<Rozpoznanie, { druh: 'odobrat' | 'zmenit' }>, text: string) => {
+      if (!obchod) return
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      const o = obsluhaDlazdic
+      if (!o?.uprav) {
+        neviem(null)
+        return
+      }
+      const drz: { v: VysledokUpravy | null } = { v: null }
+      const vysledokUpravy = o.uprav((k0, konfig) => {
+        const k = sKontextom(k0, o.definicia)
+        const v = r.druh === 'odobrat' ? odoberZPrikazu(k, konfig, r) : zmenZPrikazu(k, konfig, r)
+        drz.v = v
+        return v.konfig === konfig ? null : { konfig: v.konfig, ukaz: v.ukaz }
+      })
+      const v = drz.v
+      if (vysledokUpravy === 'chyba' || v === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Nepodarilo sa to zmeniť – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return
+      }
+      if (v.otazka && vysledokUpravy !== 'ulozene') {
+        // čip musí pravidlom prejsť ako jednoznačný príkaz (jedna vec, miesto alebo voľba) – inak sa neukáže
+        const kp = kontextPrikazu(stav)
+        const prejde = (prikaz: string) => {
+          const x = rozpoznajPrikaz(prikaz, kp)
+          if (x.druh === 'odobrat') return r.druh === 'odobrat' && x.casti.length === 1 && x.nejasne.length + x.nenajdene.length + x.mimo.length === 0 && x.bezMiestnosti === undefined
+          return x.druh === 'zmenit' && r.druh === 'zmenit' && x.ciel !== null && x.bezMiestnosti === undefined
+        }
+        setVysledok({
+          druh: 'volby',
+          ai: false,
+          text: v.otazka.text,
+          volby: v.otazka.volby.filter((x) => prejde(x.prikaz)).map((x) => ({ kluc: x.kluc, nazov: x.nazov, ...(x.popis ? { popis: x.popis } : {}), akcia: { druh: 'prikaz' as const, text: x.prikaz } })),
+        })
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+        return
+      }
+      const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = v.vety
+      const ulozene = vysledokUpravy === 'ulozene'
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.stav().historia.spat : null })
+      void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
+    },
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, sKontextom, kontextPrikazu, stav, uloha],
+  )
+
   const zapniDlazdicu = useCallback(
     (id: string) => {
       const d = obsluhaDlazdic?.dlazdice.find((x) => x.id === id)
@@ -1402,6 +1463,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return vykonajStart(r, text)
         case 'odporucanie':
           return vykonajOdporucanie(r, text)
+        case 'odobrat':
+        case 'zmenit':
+          return vykonajUpravu(r, text)
         case 'pracaCiKonfigurator': {
           if (bezPrava) {
             setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
@@ -1437,7 +1501,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, vykonajUpravu, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
   )
 
   const spusti = useCallback(

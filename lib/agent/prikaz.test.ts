@@ -232,7 +232,9 @@ describe('pridaj / zapni <práca> – dynamický konfigurátor (kolo k11)', () =
     expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ obrazovka: 'vymery' }))).toEqual({ druh: 'nic' })
     expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ dlazdice: [] }))).toEqual({ druh: 'nic' })
     expect(rozpoznajPrikaz('pridaj nivelizáciu', sk({ vZakazke: false }))).toEqual({ druh: 'nic' })
-    expect(rozpoznajPrikaz('odober nivelizáciu', sk())).toEqual({ druh: 'nic' })
+    // kolo k18 (R1): odobratie je pravidlo – práca, ktorá v rozpočte nie je, sa povie vetou (`mimo`); mimo Skladania nie
+    expect(rozpoznajPrikaz('odober nivelizáciu', sk())).toMatchObject({ druh: 'odobrat', casti: [], mimo: ['nivelizacia'] })
+    expect(rozpoznajPrikaz('odober nivelizáciu', sk({ obrazovka: 'vymery' }))).toEqual({ druh: 'nic' })
     expect(rozpoznajPrikaz('pridaj xyz', sk())).toEqual({ druh: 'nic' })
   })
 
