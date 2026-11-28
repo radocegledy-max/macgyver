@@ -15,6 +15,10 @@ import { definicia10 } from '@/lib/testy/svietidla'
 import { definicia12 } from '@/lib/testy/drez'
 import { definicia14 } from '@/lib/testy/elektrospotrebice'
 import { definicia18 } from '@/lib/testy/rezia'
+import { definicia07 } from '@/lib/testy/okna'
+import { definicia09 } from '@/lib/testy/sanita'
+import { definicia11 } from '@/lib/testy/dvere'
+import { definicia17 } from '@/lib/testy/klimatizacie'
 import { definiciaVyrobkov, KODY_VYROBKOV } from '@/lib/testy/vyrobky'
 import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { DlazdiceAVolby } from './DlazdiceAVolby'
@@ -191,6 +195,14 @@ describe('editor definície – polia kola k17', () => {
     expect(p).toContain('data-rz="balenie-karty"')
   })
 
+  it('štart s vecou „ako v inom konfigurátore“ – voľba Kde, bez počtu kusov', () => {
+    const d = { ...def, rychleStarty: [{ id: 'sv', nazov: 'Svietidlá podľa elektroinštalácie', ikona: 'ikona', vyskyty: [{ dlazdica: 'svietidlo', miestnosti: null, parametre: {}, mnozstvo: null, podlaPrepojenia: true as const }] }] }
+    const h = sEditorom(d, <PanelRychlehoStartu id="sv" onZavri={() => undefined} />)
+    expect(h).toContain('Ako v konfigurátore Elektroinštalácia')
+    expect(h).toMatch(/data-rz="kde-vyskytu-veci"[^>]*>/)
+    expect(h).not.toContain('data-rz="kusy-vyskytu"')
+  })
+
   it('štart: frázy a „Podľa zákazky“ s vetou namiesto sumy', () => {
     const h = sEditorom(def, <PanelRychlehoStartu id="zakazka" onZavri={() => undefined} />)
     expect(h).toContain('data-rz="podla-zakazky"')
@@ -234,6 +246,10 @@ describe('01 – 05 polia kola k17 nevidia', () => {
  * vykreslí vo všetkých záložkách (aj rozbalené súčasti), celá stránka Dlaždice a voľby aj panel každého rýchleho štartu.
  */
 const SKUTOCNE: [string, () => DefiniciaKonfiguratora][] = [
+  ['07 Okná', () => definicia07()],
+  ['09 Sanita', () => definicia09()],
+  ['11 Dvere', () => definicia11()],
+  ['17 Klimatizácie', () => definicia17()],
   ['10 Svietidlá', definicia10],
   ['12 Drez', definicia12],
   ['14 Elektrospotrebiče', definicia14],

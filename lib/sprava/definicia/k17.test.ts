@@ -60,6 +60,7 @@ import {
   nastavZhody,
   nastavZParametra,
   novaVetaVzdy,
+  odkazyZInych,
   novaZhoda,
   novePrepojenieK17,
   novyObsah,
@@ -527,6 +528,17 @@ describe('N5 S-7 – „+ Výrobok z cenníka“', () => {
     const v = pridajVyrobokZCennika(linka, 'typ', { katalog: KATALOG_K17.linka, nazov: 'X', sucasti: ['kus'] })
     if ('chyba' in v) throw new Error(v.chyba)
     expect(pridajVyrobokZCennika(v.dlazdica, 'typ', { katalog: KATALOG_K17.linka, nazov: 'Y', sucasti: ['kus'] })).toEqual({ chyba: 'Položku cenníka už ponúka iná voľba v riadku „Linka podľa výkresu alebo cenníka“ – vyberte inú položku.' })
+  })
+})
+
+describe('odkazy iných konfigurátorov na dlaždicu', () => {
+  it('výrobok na plochy, návrh a odkaz zhody počtov bránia odstrániť dlaždicu zdroja', () => {
+    const z = [ZDROJ_09, { kod: 'okna', nazov: 'Okná', definicia: { ...definicia01(), modulKod: 'okna', zhodyPoctov: [{ id: 'z', nazov: 'Parapety', dlazdice: [], modul: 'stavba-praca', polozky: [], dlazdicaTam: 'parapety' }] } }]
+    expect(odkazyZInych(z, 'stavba-praca', 'dlazba')).toEqual(['Sanita – výrobok Dlažba', 'Sanita – návrh pri Dlažba'])
+    expect(odkazyZInych(z, 'stavba-praca', 'vesiak')).toEqual(['Sanita – návrh pri Vešiak'])
+    expect(odkazyZInych(z, 'stavba-praca', 'parapety')).toEqual(['Okná – porovnanie Parapety'])
+    expect(odkazyZInych(z, 'stavba-praca', 'nic')).toEqual([])
+    expect(odkazyZInych(z, def.modulKod, 'dlazba')).toEqual([])
   })
 })
 

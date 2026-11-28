@@ -206,8 +206,12 @@ export function TeloVyskytuStartu({
   const podlahove = dl.mnozstvo.druh === 'miestnosti' && (dl.prepojenie !== undefined || maKarty(def) || v.podlaPrepojenia === true)
   const kdeM = kdeMiestnostiStartu(v)
   const ina = dl.prepojenie ? data.ine.find((x) => x.kod === dl.prepojenie?.modul) : undefined
-  const napovedaKde =
-    kde === 'predvolene' && kusyV
+  // vec „ako v inom konfigurátore“ (k17 U4 – svietidlá podľa elektroinštalácie, umývadlá podľa zdravotechniky): kusy
+  // a miestnosti z prepojenia dlaždice
+  const vecZPrepojenia = kusyV !== null && v.podlaPrepojenia === true
+  const napovedaKde = vecZPrepojenia
+    ? `Kusy a miestnosti podľa ${ina ? `konfigurátora ${ina.nazov}` : 'iného konfigurátora'} – kde je tam vec, tam sa pridá aj tu. V zákazke bez nej sa nepridá nič (veta, keď štart nemá kam).`
+    : kde === 'predvolene' && kusyV
       ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty), data.sablonaMiestnosti)}.`
       : kde === 'navrh'
         ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.'
@@ -248,21 +252,25 @@ export function TeloVyskytuStartu({
         <div className="grid gap-2" data-rz="kde-vyskytu">
           <VyberPola
             popis="Kde"
-            value={kde}
+            value={vecZPrepojenia ? 'prepojenie' : kde}
             onChange={(e) => {
+              const x = e.currentTarget.value
+              if (x === 'prepojenie') return onZmen({ ...zmenKdeMiestnosti(v, 'prepojenie', dl, navrhy), mnozstvo: null })
               // vybrané miestnosti začnú značkou, kam ide prvý kus (WC → wc), inak prvou známou
               const prve = kusyV.predvolene.flatMap((k) => ('znacka' in k ? [k.znacka] : []))
-              onZmen(zmenKdeStartu(v, e.currentTarget.value as KdeStartu, [...prve, ...navrhy]))
+              onZmen(zmenKdeStartu(bezPoli(v, 'podlaPrepojenia'), x as KdeStartu, [...prve, ...navrhy]))
             }}
             napoveda={napovedaKde}
+            data-rz="kde-vyskytu-veci"
           >
             <option value="predvolene">Ako pri dlaždici (kam ide prvý kus)</option>
             {(dl.navrhMnozstva || kde === 'navrh') && <option value="navrh">Podľa návrhu – {dl.navrhMnozstva?.text ?? 'dlaždica návrh nemá'}</option>}
             <option value="vybrane">Vybrané miestnosti</option>
             {zvycajne && <option value="zvycajne">Podľa zvyčajných počtov</option>}
+            {(dl.prepojenie || vecZPrepojenia) && <option value="prepojenie">Ako v {ina ? `konfigurátore ${ina.nazov}` : 'inom konfigurátore'}</option>}
           </VyberPola>
-          {kde === 'vybrane' && v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
-          {kde === 'zvycajne' && (
+          {!vecZPrepojenia && kde === 'vybrane' && v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
+          {!vecZPrepojenia && kde === 'zvycajne' && (
             <div className="grid gap-2" data-rz="zvycajne-kde">
               <Segmented
                 label="V ktorých miestnostiach"
@@ -277,7 +285,7 @@ export function TeloVyskytuStartu({
               {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
             </div>
           )}
-          {kde !== 'navrh' && kde !== 'zvycajne' && (
+          {!vecZPrepojenia && kde !== 'navrh' && kde !== 'zvycajne' && (
             <PoleCisla
               popis={kde === 'vybrane' ? 'Kusov v každej' : 'Koľko kusov'}
               hodnota={kusyStartu(v)}
@@ -287,7 +295,7 @@ export function TeloVyskytuStartu({
               rz="kusy-vyskytu"
             />
           )}
-          {nahlad && (
+          {nahlad && !vecZPrepojenia && (
             <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-vyskytu">
               {nahlad.kusy !== null ? (
                 <>
@@ -300,7 +308,7 @@ export function TeloVyskytuStartu({
           )}
         </div>
       )}
-      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => onZmen({ ...v, parametre })} bezParametra={kdeM === 'prepojenie' && dl.mnozstvo.druh === 'miestnosti' ? dl.prepojenie?.parameter : undefined} />
+      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => onZmen({ ...v, parametre })} bezParametra={(kdeM === 'prepojenie' && dl.mnozstvo.druh === 'miestnosti') || vecZPrepojenia ? dl.prepojenie?.parameter : undefined} />
       {dl.mnozstvo.druh === 'kusy' && (
         <div className="flex flex-wrap items-end gap-2">
           <VyberPola

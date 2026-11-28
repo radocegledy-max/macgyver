@@ -10,7 +10,7 @@ import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type C
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
 import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
-import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
+import { maPoliaK17, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
@@ -114,6 +114,9 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     if (odkazy.length > 0) {
       return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
     }
+    // k17: iný konfigurátor z nej ráta plochy, navrhuje alebo porovnáva počty – bez nej by prestal platiť
+    const zInych = odkazyZInych(data.ine, definicia.modulKod, dl.id)
+    if (zInych.length > 0) return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ používa iný konfigurátor: ${zInych.join(', ')} – najprv ju odoberte tam.` })
     const po = odstranDlazdicu(definicia, dl.id)
     const ch = chybyDefinicie(po, definicia, zdroje)
     if (ch.length > 0) return setHlasenie({ druh: 'chyba', text: textChyby(ch[0]!) })

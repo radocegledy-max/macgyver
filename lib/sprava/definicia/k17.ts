@@ -698,3 +698,26 @@ export function textKratZParametra(dl: Pick<Dlazdica, 'parametre' | 'mj'>, s: Pi
   const jednotka = par?.typ === 'cislo' && par.jednotka ? par.jednotka : 'jednotku'
   return `${s.nazov} – ${fcislo(krat, 0, 3)} ${mjL(s.mj ?? dl.mj)} na 1 ${jednotka} (${(par?.nazov ?? 'číslo').toLowerCase()}):`
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Odkazy iných konfigurátorov na dlaždicu (plochy práce, prepojenie, zhoda počtov)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Kde dlaždicu `dlazdica` konfigurátora `kod` používa iný konfigurátor cez polia kola k17 – výrobok na jej plochy
+ * („Sanita – výrobok Dlažba“), návrh z nej (prepojenie) alebo odkaz zhody počtov. Prázdne = dá sa odstrániť; inak by
+ * iný konfigurátor prestal platiť (naplnenie aj jeho uloženie by zlyhali). Materiál k práci (02) to rieši server
+ * varovaním ako doteraz.
+ */
+export function odkazyZInych(ine: readonly ZdrojDefinicieSpravy[], kod: string, dlazdica: Id): string[] {
+  const out: string[] = []
+  for (const z of ine) {
+    if (z.kod === kod) continue
+    for (const { dlazdica: dl } of vsetkyDlazdice(z.definicia)) {
+      if (dl.mnozstvo.druh === 'plochyPrace' && dl.mnozstvo.modul === kod && dl.mnozstvo.dlazdica === dlazdica) out.push(`${z.nazov} – výrobok ${dl.nazov}`)
+      else if (dl.prepojenie?.modul === kod && dl.prepojenie.dlazdica === dlazdica) out.push(`${z.nazov} – návrh pri ${dl.nazov}`)
+    }
+    for (const x of z.definicia.zhodyPoctov ?? []) if (x.modul === kod && x.dlazdicaTam === dlazdica) out.push(`${z.nazov} – porovnanie ${x.nazov}`)
+  }
+  return [...new Set(out)]
+}

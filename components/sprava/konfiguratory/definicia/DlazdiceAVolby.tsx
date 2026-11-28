@@ -30,7 +30,7 @@ import { PanelKroku, type CielKroku } from './PanelKroku'
 import { TlacidlaRiadku } from './prvky'
 import { PanelRychlehoStartu, RychleStartyEditora } from './RychleStarty'
 import { ZhodyPoctovEditor } from './ZhodyPoctov'
-import { dlazdiceNaKusy, maPoliaK17, mjDlazdic, nastavMjVlastnej, nastavSucetMnozstva } from '@/lib/sprava/definicia/k17'
+import { dlazdiceNaKusy, maPoliaK17, mjDlazdic, nastavMjVlastnej, nastavSucetMnozstva, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { mjL } from '@/lib/kalkulacia/format'
 import { VyberPola } from '@/components/ui/Pole'
 
@@ -408,7 +408,7 @@ function MriezkaDlazdic({
   nastavFokus: (selektor: string) => void
   setDefinicia: (d: DefiniciaKonfiguratora) => void
 }) {
-  const { kod, uloz } = useEditor()
+  const { kod, uloz, data } = useEditor()
   if (dlazdice.length === 0) return <p className="text-sm font-medium text-ink-2">Krok zatiaľ nemá dlaždice.</p>
   return (
     <ul className="grid gap-3 md:grid-cols-2" aria-label="Dlaždice" data-modul={kod}>
@@ -453,6 +453,9 @@ function MriezkaDlazdic({
   async function odstran(dl: Dlazdica) {
     const odkazy = odkazyNa(def, dl.id)
     if (odkazy.length > 0) return onOznam({ druh: 'chyba', text: `Dlaždicu „${dl.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
+    // k17: iný konfigurátor z nej ráta plochy, navrhuje alebo porovnáva počty
+    const zInych = odkazyZInych(data.ine, def.modulKod, dl.id)
+    if (zInych.length > 0) return onOznam({ druh: 'chyba', text: `Dlaždicu „${dl.nazov}“ používa iný konfigurátor: ${zInych.join(', ')} – najprv ju odoberte tam.` })
     await uloz(odstranDlazdicu(def, dl.id), { oznam: `Dlaždica „${dl.nazov}“ je odstránená.`, vratit: def })
   }
 }
