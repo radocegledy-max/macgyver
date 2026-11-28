@@ -704,8 +704,9 @@ rovnaké – odoberanie cez AI je odložené).
 - **Odobratie:** odober / odstráň / zruš / vypni / daj preč – „odober radiátor zo spálne“, „odober 2 zásuvky
   z kuchyne“ (mriežka 04), „vypni sušičku“, „zruš búracie práce“, „odober vinyl“ (karta 05). Vec na jednom mieste =
   to miesto; na viacerých bez miestnosti v príkaze = otázka čipmi miestností, kde vec je („Spálňa · 2 ks“) + „Všade“;
-  počet väčší, než je, odoberie všetky a povie to; čo v rozpočte nie je, povie vetou („V rozpočte nie je: Sušička
-  bielizne.“).
+  počet väčší, než je, odoberie všetky a povie to; čo v konfigurátore nie je, povie vetou („V konfigurátore nie je: Sušička
+  bielizne.“); pôvodné položky (zákazka spred dynamického konfigurátora) agent nemení – keď ich modul má, pridá „Pôvodné
+  položky (36) agent nemení – upravíte ich v zozname Pôvodné položky.“ (generálka k18).
 - **Zmena:** zmeň / nastav / prepni … na – „zmeň batériu v kúpeľni na podomietkovú“, „laminát v obývačke zmeň na
   vinyl“, „zmeň výkon klimatizácie v spálni na 5 kW“, „dohľad nastav na 5 hodín“. Zmena v časti miestností výskytu =
   presun do výskytu s novou voľbou (`presunDoVyskytu` v `lib/konfigurator/dynamicky/akcie.ts`); nejasná voľba alebo viac

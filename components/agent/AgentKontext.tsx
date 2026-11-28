@@ -15,7 +15,7 @@ import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky,
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
 import { otazkaKarty, otazkaMiesta, vetaBezMiesta, vetaKartyBezMiesta, vetyKariet, vetyOdporucania, vetyPoctu, vetyPrepojenia, vetyPrepojeniaVeci, vetyStartu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
-import { odoberZPrikazu, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { odoberZPrikazu, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { nepridaneZoStartu, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -1237,7 +1237,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return
       }
-      const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = v.vety
+      const povodnych = obchod.stav().rozpocet.moduly.find((m) => m.kod === o.kod)?.polozky.filter((p) => p.konfigKluc === null).length ?? 0
+      const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = vetyPovodnych(v.vety, povodnych)
       const ulozene = vysledokUpravy === 'ulozene'
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })

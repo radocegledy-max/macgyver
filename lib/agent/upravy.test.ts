@@ -21,7 +21,7 @@ import { definicia17, konfig17, miestnosti17 } from '@/lib/testy/klimatizacie'
 import { definicia18, prazdnyKonfig18 } from '@/lib/testy/rezia'
 import { cielePrechodov } from './obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu, type Rozpoznanie } from './prikaz'
-import { odoberZPrikazu, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from './upravy'
+import { odoberZPrikazu, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from './upravy'
 
 const KONFIGURATORY = [
   { kod: 'stavba-praca', nazov: 'Stavba – práca', zapnuty: true },
@@ -112,7 +112,7 @@ describe('03 Zdravotechnika – vec po kusoch v miestnostiach', () => {
     expect(v.vety).toEqual(['Odobraté: Radiátor 2\u00a0ks – Spálňa.', 'V miestnosti Spálňa boli iba 2 – odobraté sú všetky.'])
   })
   it('čo v rozpočte nie je, povie veta; miestnosť bez veci tiež; miestnosť, ktorú zákazka nemá, sa nehádá', () => {
-    expect(t.vykonaj('odober práčku', c).vety).toEqual(['V rozpočte nie je: Práčka.'])
+    expect(t.vykonaj('odober práčku', c).vety).toEqual(['V konfigurátore nie je: Práčka.'])
     expect(t.vykonaj('odober radiátor z kuchyne', c).vety).toEqual(['V miestnosti Kuchyňa nie je: Radiátor. Nájdete v miestnostiach Obývačka a Spálňa.'])
     const v = t.vykonaj('odober radiátor z garáže', c)
     expect(v.konfig).toBe(c)
@@ -207,7 +207,7 @@ describe('09 Batérie / sanita – voľba batérie, karty z plôch', () => {
   })
   it('„odober sprchový kút“ a čo nie je', () => {
     expect(jeZapnuta(t.vykonaj('odober sprchový kút', c).konfig, 'sprcha')).toBe(false)
-    expect(t.vykonaj('odober vaňu', c).vety).toEqual(['V rozpočte nie je: Vaňa.'])
+    expect(t.vykonaj('odober vaňu', c).vety).toEqual(['V konfigurátore nie je: Vaňa.'])
   })
 })
 
@@ -240,7 +240,7 @@ describe('14 Elektrospotrebiče – vypni spotrebič', () => {
     expect(jeZapnuta(v.konfig, 'susicka')).toBe(false)
     expect(v.vety).toEqual(['Odobraté: Sušička bielizne – Kúpeľňa.'])
     expect(t.rozpoznaj('vypni elektrospotrebiče', c)).toMatchObject({ druh: 'konfiguratory', vypnut: ['elektrospotrebice'] })
-    expect(t.vykonaj('odober mikrovlnku', c).vety).toEqual(['V rozpočte nie je: Mikrovlnná rúra.'])
+    expect(t.vykonaj('odober mikrovlnku', c).vety).toEqual(['V konfigurátore nie je: Mikrovlnná rúra.'])
   })
 })
 
@@ -311,5 +311,20 @@ describe('01 Stavba – práca – dlaždica s plochou, zákazka bez miestností
     const v = t0.vykonaj('odober wc', c0)
     expect(jeZapnuta(v.konfig, 'wc')).toBe(false)
     expect(v.vety).toEqual(['Odobraté: WC závesné.'])
+  })
+})
+
+describe('vetyPovodnych – zákazka s pôvodnými položkami (generálka k18 nad kópiou dát firmy)', () => {
+  it('pri „nie je“ a pôvodných položkách povie, kde ich rozpočtár upraví', () => {
+    expect(vetyPovodnych(['V konfigurátore nie je: Klimatizácia.'], 36)).toEqual([
+      'V konfigurátore nie je: Klimatizácia.',
+      'Pôvodné položky (36) agent nemení – upravíte ich v zozname Pôvodné položky.',
+    ])
+    expect(vetyPovodnych(['Odobraté: Práčka.', 'V miestnosti Kuchyňa nie je: Radiátor.'], 2)).toHaveLength(3)
+  })
+  it('bez pôvodných položiek alebo keď sa niečo našlo, vety ostanú', () => {
+    expect(vetyPovodnych(['V konfigurátore nie je: Práčka.'], 0)).toEqual(['V konfigurátore nie je: Práčka.'])
+    expect(vetyPovodnych(['Odobraté: Radiátor – Spálňa.'], 36)).toEqual(['Odobraté: Radiátor – Spálňa.'])
+    expect(vetyPovodnych(['Miestnosť „garáž“ v zákazke nie je. Miestnosti zákazky: Kuchyňa.'], 5)).toHaveLength(1)
   })
 })

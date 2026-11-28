@@ -40,7 +40,7 @@ panela podľa šírky).
 |---|---|---|---|
 | Veta štartu | R3 príklad „Do spálne sa nepridá …“ | „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“; veci „Nepridané: …“, plochy bez miestností „Bez výmery: …“ | definícia nemá pády ani gramatické číslo – „Otočné dvere sa nepridá“ (fáza C) |
 | „Menej než so šablónami“ | R3 | štart sa zopakuje nad tými istými miestnosťami so značkami ich šablón | rozlíši staršiu zákazku od bytu, ktorý spálňu naozaj nemá |
-| Veta „nie je v rozpočte“ | R1 príklad „Sušička v rozpočte nie je.“ | „V rozpočte nie je: Sušička bielizne.“, „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v …“ | „Búracie práce v rozpočte nie je“ (fáza C) |
+| Veta „nie je v rozpočte“ | R1 príklad „Sušička v rozpočte nie je.“ | „V konfigurátore nie je: Sušička bielizne.“ (+ „Pôvodné položky (N) agent nemení – …“, keď ich modul má), „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v …“ | „Búracie práce v rozpočte nie je“ (fáza C) |
 | Veta R2 | R2 príklad „Pokládka podlahy je v rozpočte, …“ | „V konfigurátore Podlaha ešte chýba: podlaha – podľa toho, čo je tu (…)“ | bez zhody v čísle; rodina aj odporúčania z iného konfigurátora |
 | Počet na tlačidle Agent | (A: veta R2 v počte) | R2 sa do počtu nepočíta | v zákazke so všetkými 18 „Agent 5“ po prvom štarte 01 (fáza C) |
 | Panel pri 1 024 px | R5 „obsah sa zúži alebo preusporiada“ | obsah o 472 px užší a bočný panel skrytý, kým je panel otvorený; popis lišty „V tomto konfigurátore“ iba pre čítačku | vedľa bočného panela by obsahu ostalo 280 px |

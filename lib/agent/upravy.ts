@@ -182,7 +182,18 @@ function vetaBezMiestnosti(k: KontextAkcie, text: string): string {
  * Vety bez zhody slovesa s názvom (fáza C kola k18): názov z definície môže byť v množnom čísle („Búracie práce“,
  * „Zásuvky“) – názov ide za dvojbodku ako v oznamoch („Odobraté: …“), sloveso sa riadi miestom vety.
  */
-const nieJe = (nazov: string) => `V rozpočte nie je: ${nazov}.`
+const nieJe = (nazov: string) => `V konfigurátore nie je: ${nazov}.`
+
+/**
+ * Pôvodné položky (bez kľúča konfigurátora – zákazka spred dynamického konfigurátora, položky z AI) agent nemení. Keď
+ * vec medzi položkami konfigurátora nenašiel („… nie je: …“) a modul pôvodné položky má, povie, kde ich rozpočtár
+ * upraví – inak by „nie je“ odporovalo rozpočtu, v ktorom tú vec vidí (generálka k18 nad kópiou dát firmy).
+ */
+export function vetyPovodnych(vety: readonly string[], povodnych: number): string[] {
+  if (povodnych <= 0 || !vety.some((x) => x.includes(' nie je: '))) return [...vety]
+  return [...vety, `Pôvodné položky (${povodnych}) agent nemení – upravíte ich v zozname Pôvodné položky.`]
+}
+
 /** „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v miestnostiach Obývačka a Spálňa.“ */
 const nieJeV = (nazov: string, chyba: readonly string[], je: readonly string[]) =>
   `${vMiestnostiach(chyba).replace(/^v/, 'V')} nie je: ${nazov}.${je.length > 0 ? ` Nájdete ${vMiestnostiach(je)}.` : ''}`
