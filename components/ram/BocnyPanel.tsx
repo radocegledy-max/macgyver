@@ -287,7 +287,7 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
       pozorovatel.disconnect()
     }
   }, [zapnute.length])
-  // aktuálny konfigurátor do výhľadu (iba posun boxu, stránka sa nehýbe)
+  // aktuálny konfigurátor do výhľadu (iba posun boxu, stránka sa nehýbe) – znova, keď riadok „a ďalších N“ zoznam skráti
   useEffect(() => {
     const z = zoznam.current
     const a = z?.querySelector<HTMLElement>('[aria-current="page"]')
@@ -295,7 +295,7 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
     // odkaz je v `relative` zozname – offsetTop je od jeho vrchu
     const hore = a.offsetTop
     if (hore < z.scrollTop || hore + a.offsetHeight > z.scrollTop + z.clientHeight) z.scrollTo({ top: Math.max(0, hore - (z.clientHeight - a.offsetHeight) / 2) })
-  }, [aktualny])
+  }, [aktualny, pretece])
   if (zapnute.length === 0) return null
   return (
     <>
