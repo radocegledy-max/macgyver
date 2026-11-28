@@ -95,7 +95,7 @@ test('R3: štart v staršej zákazke povie, čo nepridá – na karte aj v oznam
   await expect(lista(page).stav).toContainText(sumaEura(s.predaj))
 
   await otvorDynamicky(page, undefined, 'vstavany-nabytok')
-  await expect(start(page, 'skrine').locator('[data-rz="start-nepridane"]')).toHaveText('Chodbová skriňa sa nepridá – v zákazke nie je miestnosť označená ako chodba')
+  await expect(start(page, 'skrine').locator('[data-rz="start-nepridane"]')).toHaveText('Nepridané: Chodbová skriňa – v zákazke nie je miestnosť označená ako chodba')
 
   // zákazka so šablónami firmy: bez vety, 17 „Obývačka a spálňa“ = zlatá sada 2 254,35 €
   const sablony = await zalozZakazkuSMiestnostami(nazovZakazky(`${ZAKLAD} šablóny`, testInfo), SABLONY, ['klimatizacie', 'vstavany-nabytok'])

@@ -276,10 +276,14 @@ export function textDovodu(dovod: DovodNepridania): string {
 }
 
 /**
- * Vety štartu: `nepridane` = časti oddelené bodkočiarkou („Chodbová skriňa sa nepridá – v zákazke nie je miestnosť
- * označená ako chodba; Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“), `nedostupny` = štart by nepridal nič – veta definície
- * (`RychlyStart.bezMiesta`), pri chýbajúcom označení „V zákazke nie je miestnosť označená ako kuchyňa.“ (veta
- * definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv pridajte …“. Bez ničoho null / null.
+ * Vety štartu: `nepridane` = čo štart nepridá, bez zhody slovesa s názvom (názov z definície môže byť v množnom čísle –
+ * „Otočné dvere“; definícia gramatické číslo nemá): zoznam za dvojbodkou ako oznamy obrazovky („Pridané: …“) –
+ * „Nepridané: Radiátor – zákazka nemá miestnosť s oknom; Otočné dvere – zákazka nemá miestnosť s dverami“, dlaždice
+ * z plôch v zákazke bez miestností „Bez výmery: Dlažba a Obklad stien – zákazka nemá miestnosti“, miestnosť bez
+ * označenia vlastnou vetou („Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“); druhy oddelí bodka.
+ * `nedostupny` = štart by nepridal nič – veta definície (`RychlyStart.bezMiesta`), pri chýbajúcom označení „V zákazke
+ * nie je miestnosť označená ako kuchyňa.“ (veta definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv
+ * pridajte …“. Bez ničoho null / null.
  */
 export function vetyNepridania(n: NepridaneZoStartu, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
   if (n.casti.length === 0) return { nepridane: null, nedostupny: null }
@@ -291,14 +295,12 @@ export function vetyNepridania(n: NepridaneZoStartu, start: Pick<RychlyStart, 'b
     const miesta = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'miesto' ? [TEXT_MIESTA_VECI[c.dovod.miesto]] : ['miestnosti'])))]
     return { nepridane: null, nedostupny: `Najprv pridajte ${zoznam(miesta)}.` }
   }
-  const vety = n.casti.map((c) => {
-    if (c.druh === 'dlazdice') {
-      const nazvy = c.dlazdice.map((x) => x.nazov)
-      return `${zoznam(nazvy)} sa ${nazvy.length === 1 ? 'nepridá' : 'nepridajú'} – ${textDovodu(c.dovod)}`
-    }
+  const dlazdice = n.casti.flatMap((c) => (c.druh === 'dlazdice' ? [`${zoznam(c.dlazdice.map((x) => x.nazov))} – ${textDovodu(c.dovod)}`] : []))
+  const vety = dlazdice.length > 0 ? [`Nepridané: ${dlazdice.join('; ')}`] : []
+  for (const c of n.casti) {
     // miestnosť je v zákazke – chýba iba jej označenie („Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“)
-    if (c.druh === 'miestnost') return `Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – nie je označená ako ${malym(c.sablona)}`
-    return `${kratkyZoznam(c.dlazdice.map((x) => x.nazov))} sa ${c.dlazdice.length === 1 ? 'neráta' : 'nerátajú'} – zákazka nemá miestnosti`
-  })
-  return { nepridane: vety.join('; '), nedostupny: null }
+    if (c.druh === 'miestnost') vety.push(`Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – nie je označená ako ${malym(c.sablona)}`)
+    else if (c.druh === 'nulove') vety.push(`Bez výmery: ${kratkyZoznam(c.dlazdice.map((x) => x.nazov))} – zákazka nemá miestnosti`)
+  }
+  return { nepridane: vety.join('. '), nedostupny: null }
 }

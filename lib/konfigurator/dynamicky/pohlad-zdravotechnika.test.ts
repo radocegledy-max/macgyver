@@ -305,13 +305,13 @@ describe('rýchle štarty s vecami (výsledok pridajZoStartu)', () => {
     ])
     const bez = rychleStarty(z(prazdnyKonfig03(), { miestnosti: [] }))
     expect(bez.map((x) => [x.id, t(x.popis), x.nepridane, x.nedostupny])).toEqual([
-      ['kompletna', '20 položiek · 1 597 €', 'Radiátor sa nepridá – zákazka nemá miestnosť s oknom', null],
+      ['kompletna', '20 položiek · 1 597 €', 'Nepridané: Radiátor – zákazka nemá miestnosť s oknom', null],
       ['kupelna', '12 položiek · 454 €', null, null],
       ['radiatory', '0 položiek · 0 €', null, 'Najprv pridajte miestnosť s oknom.'],
     ])
   })
 
-  it('viac vecí bez miesta: „A a B sa nepridajú“; rôzne miesta oddelené bodkočiarkou a v stíšenom štarte spolu', () => {
+  it('viac vecí bez miesta: „Nepridané: A a B – …“; rôzne miesta oddelené bodkočiarkou a v stíšenom štarte spolu', () => {
     const rebrikNavrh = { ...dl('rebrik'), navrhMnozstva: { text: 'Pri dverách', velicina: 'dvere' as const, znacka: null } }
     const d = { ...DEF, kroky: DEF.kroky.map((k) => ({ ...k, dlazdice: k.dlazdice.map((x) => (x.id === 'rebrik' ? rebrikNavrh : x)) })) }
     const navrh = (dlazdica: string) => ({ dlazdica, miestnosti: null, parametre: {}, mnozstvo: { druh: 'navrh' as const } })
@@ -322,10 +322,10 @@ describe('rýchle štarty s vecami (výsledok pridajZoStartu)', () => {
     const bezOkien = M.map((m) => ({ ...m, okna: 0, dvere: 0 }))
     const s = rychleStarty(z(prazdnyKonfig03(), { definicia: { ...d, rychleStarty: starty }, miestnosti: bezOkien }))
     expect(s.map((x) => [x.nepridane, x.nedostupny])).toEqual([
-      ['Radiátor sa nepridá – zákazka nemá miestnosť s oknom; Elektrický rebríkový radiátor sa nepridá – zákazka nemá miestnosť s dverami', null],
+      ['Nepridané: Radiátor – zákazka nemá miestnosť s oknom; Elektrický rebríkový radiátor – zákazka nemá miestnosť s dverami', null],
       [null, 'Najprv pridajte miestnosť s oknom a miestnosť s dverami.'],
     ])
     const dve = rychleStarty(z(prazdnyKonfig03(), { definicia: { ...DEF, rychleStarty: [{ id: 'c', nazov: 'C', ikona: 'x', vyskyty: [navrh('radiator'), { ...navrh('wc'), mnozstvo: null, miestnosti: { druh: 'soZnackou', znacky: ['garaz'] } }, { dlazdica: 'drez', miestnosti: null, parametre: {}, mnozstvo: null }] }] }, miestnosti: bezOkien }))
-    expect(dve[0]?.nepridane).toBe('Radiátor sa nepridá – zákazka nemá miestnosť s oknom; WC závesné sa nepridá – zákazka nemá vhodnú miestnosť')
+    expect(dve[0]?.nepridane).toBe('Nepridané: Radiátor – zákazka nemá miestnosť s oknom; WC závesné – zákazka nemá vhodnú miestnosť')
   })
 })

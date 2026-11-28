@@ -286,7 +286,7 @@ test('zákazka bez miestností: rýchle štarty povedia pravdu – čo vypadne a
   await expect(starty).toHaveCount(3)
   const kompletna = starty.filter({ hasText: 'Kompletná zdravotechnika bytu' })
   await expect(kompletna).toHaveText(obsahuje('20 položiek · 1 597 €'))
-  await expect(kompletna.locator('[data-rz="start-nepridane"]')).toHaveText('Radiátor sa nepridá – zákazka nemá miestnosť s oknom')
+  await expect(kompletna.locator('[data-rz="start-nepridane"]')).toHaveText('Nepridané: Radiátor – zákazka nemá miestnosť s oknom')
   await expect(starty.filter({ hasText: 'Iba kúpeľňa a WC' }).locator('[data-rz="start-nepridane"]')).toHaveCount(0)
   // „Iba výmena radiátorov“ by nepridal nič: stíšená karta bez kliku, namiesto „0 položiek · 0 €“ čo urobiť
   const radiatory = starty.filter({ hasText: 'Iba výmena radiátorov' })

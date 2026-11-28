@@ -86,21 +86,21 @@ describe('staršia zákazka – miestnosti bez označenia šablóny', () => {
     expect(p).toEqual({ nic: false, casti: [{ druh: 'miestnost', miestnost: { kod: 'm3', nazov: 'Spálňa' }, nic: true, sablona: 'Spálňa' }] })
   })
 
-  it('08 Háčiky do chodby a kúpeľne: do Chodby sa nepridajú; 13 Chodbová skriňa sa nepridá (namiesto „vhodnú miestnosť“)', () => {
+  it('08 Háčiky do chodby a kúpeľne: do Chodby sa nepridajú; 13 „Nepridané: Chodbová skriňa“ (namiesto „vhodnú miestnosť“)', () => {
     expect(vety(zaklad(definiciaVyrobkov('kovovyroba'), prazdnyKonfigVyrobkov('kovovyroba'), STARSIA))[0]).toEqual([
       'haciky',
       'Do miestnosti Chodba sa nepridá – nie je označená ako chodba',
       null,
     ])
     const d13 = definiciaVyrobkov('vstavany-nabytok')
-    const chodbova = 'Chodbová skriňa sa nepridá – v zákazke nie je miestnosť označená ako chodba'
+    const chodbova = 'Nepridané: Chodbová skriňa – v zákazke nie je miestnosť označená ako chodba'
     expect(vety(zaklad(d13, prazdnyKonfigVyrobkov('vstavany-nabytok'), STARSIA))).toEqual([
       ['linka', null, null],
       ['skrine', chodbova, null],
       ['vsetko', chodbova, null],
     ])
     // bez šablón firmy ostáva veta jadra
-    expect(vety(zaklad(d13, prazdnyKonfigVyrobkov('vstavany-nabytok'), STARSIA, { sablony: [] }))[1]).toEqual(['skrine', 'Chodbová skriňa sa nepridá – zákazka nemá vhodnú miestnosť', null])
+    expect(vety(zaklad(d13, prazdnyKonfigVyrobkov('vstavany-nabytok'), STARSIA, { sablony: [] }))[1]).toEqual(['skrine', 'Nepridané: Chodbová skriňa – zákazka nemá vhodnú miestnosť', null])
   })
 
   it('13 linka v kuchyni bez označenia: stíšená karta povie označenie, nie vetu definície „Zákazka nemá kuchyňu.“', () => {
@@ -128,17 +128,17 @@ describe('staršia zákazka – miestnosti bez označenia šablóny', () => {
 describe('zákazka bez miestností', () => {
   it('01: plochy z miestností sa nerátajú (najviac tri názvy); 03 radiátor ako doteraz', () => {
     expect(vety(zaklad(definicia01(), prazdnyKonfig(), []))).toEqual([
-      ['kompletna', 'Stará omietka, Stierkovanie, Nivelizácia a ďalšie 4 sa nerátajú – zákazka nemá miestnosti', null],
-      ['kupelna', 'Dlažba a Obklad stien sa nerátajú – zákazka nemá miestnosti', null],
-      ['malpod', 'Plávajúca podlaha a Maľba sa nerátajú – zákazka nemá miestnosti', null],
+      ['kompletna', 'Bez výmery: Stará omietka, Stierkovanie, Nivelizácia a ďalšie 4 – zákazka nemá miestnosti', null],
+      ['kupelna', 'Bez výmery: Dlažba a Obklad stien – zákazka nemá miestnosti', null],
+      ['malpod', 'Bez výmery: Plávajúca podlaha a Maľba – zákazka nemá miestnosti', null],
     ])
-    expect(vety(zaklad(definicia03(), prazdnyKonfig03(), []))[0]).toEqual(['kompletna', 'Radiátor sa nepridá – zákazka nemá miestnosť s oknom', null])
+    expect(vety(zaklad(definicia03(), prazdnyKonfig03(), []))[0]).toEqual(['kompletna', 'Nepridané: Radiátor – zákazka nemá miestnosť s oknom', null])
   })
 
   it('vec s výberom miestností: „zákazka nemá miestnosti“; štart bez vety definície „Najprv pridajte miestnosti.“', () => {
-    expect(vety(zaklad(definiciaVyrobkov('kamenarstvo'), prazdnyKonfigVyrobkov('kamenarstvo'), []))[1]).toEqual(['kuchynaKupelna', 'Pracovná doska sa nepridá – zákazka nemá miestnosti', null])
+    expect(vety(zaklad(definiciaVyrobkov('kamenarstvo'), prazdnyKonfigVyrobkov('kamenarstvo'), []))[1]).toEqual(['kuchynaKupelna', 'Nepridané: Pracovná doska – zákazka nemá miestnosti', null])
     expect(vety(zaklad(definiciaVyrobkov('vstavany-nabytok'), prazdnyKonfigVyrobkov('vstavany-nabytok'), []))[2]).toEqual(['vsetko', null, 'Najprv pridajte miestnosti.'])
-    expect(vety(zaklad(definicia04(), prazdnyKonfig04(), []))[0]).toEqual(['kompletna', 'Zásuvky, Vypínače, Svetlá a Internet sa nepridajú – zákazka nemá miestnosti', null])
+    expect(vety(zaklad(definicia04(), prazdnyKonfig04(), []))[0]).toEqual(['kompletna', 'Nepridané: Zásuvky, Vypínače, Svetlá a Internet – zákazka nemá miestnosti', null])
   })
 
   it('09 plochy práce: bez miestností sa nerátajú, plocha s vlastným množstvom v Stavbe – práca sa ráta', () => {
@@ -146,11 +146,11 @@ describe('zákazka bez miestností', () => {
     const d01 = definicia01()
     const s01 = zdroj(d01, prazdnyKonfig(), 'kupelna', [])
     const z = (x: ZdrojPrac) => zaklad(d, prazdnyKonfig09(), [], { zdroje: { 'stavba-praca': x }, ine: { 'stavba-praca': x, zdravotechnika: { zapnuty: false, definicia: null, konfig: null } } })
-    expect(vety(z(s01))[0]).toEqual(['sprcha', 'Dlažba a Obklad sa nerátajú – zákazka nemá miestnosti', null])
+    expect(vety(z(s01))[0]).toEqual(['sprcha', 'Bez výmery: Dlažba a Obklad – zákazka nemá miestnosti', null])
     // dlažba tam s vlastným množstvom – plocha má m² aj bez miestností
     const k = s01.konfig as KonfigModulu
     const vlastne: ZdrojPrac = { ...s01, konfig: { ...k, dlazdice: { ...k.dlazdice, dlazba: { zapnuta: true, vyskyty: k.dlazdice.dlazba!.vyskyty.map((v) => ({ ...v, vlastne: '8' })) } } } }
-    expect(vety(z(vlastne))[0]).toEqual(['sprcha', 'Obklad sa neráta – zákazka nemá miestnosti', null])
+    expect(vety(z(vlastne))[0]).toEqual(['sprcha', 'Bez výmery: Obklad – zákazka nemá miestnosti', null])
   })
 })
 
@@ -164,10 +164,10 @@ describe('výskyt podľa iného konfigurátora (iba v štarte, ktorý pridáva a
   it('09 Kúpeľňa so sprchou: Stavba – práca vypnutá, bez volieb, bez dlažby a obkladu; s nimi nič', () => {
     expect(modulyOdporucani(d)).toEqual(expect.arrayContaining(['stavba-praca', 'zdravotechnika']))
     expect(zdrojeDefinicie(d)).toEqual(['stavba-praca'])
-    expect(vety(z({ zapnuty: false, definicia: null, konfig: null }))[0]).toEqual(['sprcha', 'Dlažba a Obklad sa nepridajú – konfigurátor „Stavba – práca“ je v tejto zákazke vypnutý', null])
-    expect(vety(z({ zapnuty: true, definicia: null, konfig: null }))[0]).toEqual(['sprcha', 'Dlažba a Obklad sa nepridajú – v konfigurátore „Stavba – práca“ zatiaľ nie je nič', null])
+    expect(vety(z({ zapnuty: false, definicia: null, konfig: null }))[0]).toEqual(['sprcha', 'Nepridané: Dlažba a Obklad – konfigurátor „Stavba – práca“ je v tejto zákazke vypnutý', null])
+    expect(vety(z({ zapnuty: true, definicia: null, konfig: null }))[0]).toEqual(['sprcha', 'Nepridané: Dlažba a Obklad – v konfigurátore „Stavba – práca“ zatiaľ nie je nič', null])
     const malpod = zdroj(d01, prazdnyKonfig(), 'malpod', SO_SABLONAMI)
-    expect(vety(z(malpod))[0]).toEqual(['sprcha', 'Dlažba a Obklad sa nepridajú – v konfigurátore „Stavba – práca“ zatiaľ nie je dlažba ani obklad stien', null])
+    expect(vety(z(malpod))[0]).toEqual(['sprcha', 'Nepridané: Dlažba a Obklad – v konfigurátore „Stavba – práca“ zatiaľ nie je dlažba ani obklad stien', null])
     expect(vety(z(zdroj(d01, prazdnyKonfig(), 'kupelna', SO_SABLONAMI)))[0]).toEqual(['sprcha', null, null])
   })
 
@@ -187,6 +187,22 @@ describe('vety', () => {
     expect(vetyNepridania({ nic: false, casti: [] }, {})).toEqual({ nepridane: null, nedostupny: null })
     expect(vetyNepridania({ nic: false, casti: [{ druh: 'miestnost', miestnost: { kod: 'm1', nazov: 'Obývačka' }, nic: false, sablona: 'Obývačka' }] }, {}).nepridane).toBe(
       'Do miestnosti Obývačka sa pridá menej – nie je označená ako obývačka',
+    )
+  })
+
+  it('bez zhody slovesa s názvom (fáza C): názov v množnom čísle za dvojbodkou, viac dôvodov jednou vetou, druhy oddelí bodka', () => {
+    const dl = (nazov: string) => ({ ...definicia03().kroky[0]!.dlazdice[0]!, nazov })
+    const n = {
+      nic: false,
+      casti: [
+        { druh: 'dlazdice' as const, dlazdice: [dl('Otočné dvere')], dovod: { druh: 'miesto' as const, miesto: 'sDverami' as const } },
+        { druh: 'dlazdice' as const, dlazdice: [dl('Radiátor'), dl('Parapety')], dovod: { druh: 'miesto' as const, miesto: 'sOknom' as const } },
+        { druh: 'miestnost' as const, miestnost: { kod: 'm3', nazov: 'Spálňa' }, nic: true, sablona: 'Spálňa' },
+        { druh: 'nulove' as const, dlazdice: [dl('Dlažba')] },
+      ],
+    }
+    expect(vetyNepridania(n, {}).nepridane).toBe(
+      'Nepridané: Otočné dvere – zákazka nemá miestnosť s dverami; Radiátor a Parapety – zákazka nemá miestnosť s oknom. Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa. Bez výmery: Dlažba – zákazka nemá miestnosti',
     )
   })
 })
