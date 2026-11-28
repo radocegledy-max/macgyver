@@ -78,7 +78,7 @@ test.describe('Admin', () => {
     // počty z dát (vzor + položky, ktoré pridalo naplnenie konfigurátora 07 – docs/KOLO-K17.md K4), nie napevno
     const okna = await sDatabazou(async (db) => (await db.execute<{ nazov: string; sekcia: string }>(sql`select nazov, sekcia from katalog_polozka where modul_kod = 'okna' and aktivna`)).rows)
     const plastove = okna.filter((p) => p.sekcia === 'Materiál a montáž' && norm(p.nazov).includes('plastove')).length
-    const polozky = (n: number) => new RegExp(`^${n}\\spoložk(a|y|iek)$`)
+    const polozky = (n: number) => new RegExp(`^${n}\\spolož(ka|ky|iek)$`)
     await otvorSpravu(page, 'cennik')
     await expect(rozsah(page)).toHaveText(/^1–50 z \d+\spoložiek$/)
     const konfigurator = page.getByLabel('Konfigurátor', { exact: true })
@@ -98,7 +98,8 @@ test.describe('Admin', () => {
     await hladat(page).fill('plastove')
     await expect(page).toHaveURL(/hladat=plastove/)
     await expect(rozsah(page)).toHaveText(polozky(plastove))
-    await expect(riadok(page, 'Plastové okno')).toHaveCount(plastove)
+    // „plastove“ nájde aj balkónové dvere 07 (nie sú „Plastové okno“) – riadky podľa začiatku „Plastové“
+    await expect(riadok(page, 'Plastové')).toHaveCount(plastove)
     await viacFiltrov(page)
     await page.getByRole('group', { name: 'Zobraziť' }).getByRole('button', { name: /^Bez ceny/ }).click()
     await expect(page).toHaveURL(/zobrazit=bez-ceny/)
@@ -107,7 +108,7 @@ test.describe('Admin', () => {
     await expect(page.locator('[data-rz="viac-filtrov"]')).toContainText('1')
     await page.goBack()
     await expect(page).not.toHaveURL(/zobrazit=/)
-    await expect(rozsah(page)).toHaveText(/^1\spoložka$/)
+    await expect(rozsah(page)).toHaveText(polozky(plastove))
 
     // dodávateľ „bez dodávateľa“ a zrušenie filtrov
     await viacFiltrov(page)
@@ -122,7 +123,7 @@ test.describe('Admin', () => {
     await otvorSpravu(page, 'cennik', '?modul=okna&hladat=plast')
     await expect(konfigurator).toHaveValue('okna')
     await expect(hladat(page)).toHaveValue('plast')
-    await expect(rozsah(page)).toHaveText(/^1\spoložka$/)
+    await expect(rozsah(page)).toHaveText(polozky(okna.filter((p) => norm(p.nazov).includes('plast')).length))
 
     // „67 bez ceny“ v súhrne prepne zobrazenie
     await otvorSpravu(page, 'cennik')

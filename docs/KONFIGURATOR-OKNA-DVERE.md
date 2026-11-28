@@ -776,3 +776,29 @@ zákazke budú „Pôvodné položky“ ako pri 01 – 05); výkon (2 – 4 dla�
 5. **Ceny „príklad“** okien 2-krídlových (592,80 €), 1-krídlových (376,20 €), balkónových dverí (547,20 €), vnútorného
    parapetu (54,72 €) a kľučky (30 €) – nahradíte ich cenníkom dodávateľa? Marža nových okien je 14 % ako pri vašom okne.
 6. **3-dielne okno v obývačke, 2-krídlové inde** – zodpovedá to vašim bytom, alebo chcete v štarte jeden typ všade?
+
+---
+
+## § Odchýlky pri stavbe – D2
+
+Stavba kola k17, definičný balík D2 (vetva `k17-d2`). Zlatá sada vyšla **na cent presne podľa `sumy.mjs`** vo všetkých
+stavoch §2.4 a §3.4 (07 A 3 233,28 · B 2 501,97 · C 4 137,87 · D 2 648,21 · Excel 2 078,69; 11 A 2 618,78 · B 1 844,62 ·
+C 792,15 · D 3 518,02 · Excel 2 739,80) – v testoch aj nad cenníkom testovacej DB po naplnení.
+
+| # | Návrh | Stavba | Prečo |
+|---|---|---|---|
+| 1 | §5.1 `naplnDefiniciu07`, `naplnDefiniciu11` v `definicie-seed.ts` (J-N3-8) | riadky registra `lib/data/jadro/naplnenie/okna.ts`, `dvere.ts` nad spoločným pomocníkom A2 (K5, U25); definície `lib/data/jadro/definicie/okna.ts`, `dvere.ts` nad `OdkazyNaplnenia` (`kat(…)` vidí aj nové položky) | rozhodnutie koordinátora K5 |
+| 2 | §5.1 bod 4 – chybná zhoda počtov sa vynechá s hlásením | vlastný `vynechaj` riadku – `vynechajZhody` (`lib/data/jadro/naplnenie/zhody-poctov.ts`, spoločný pre 07 a 11): zhoda, ktorej `dlazdicaTam` v aktívnej 01 nie je, sa vynechá s vetou „porovnanie počtu „…“ s konfigurátorom 01 Stavba – práca“; zhoda, ktorej položku 01 cenník nemá (`kat(…, 'stavba-praca')` → null), sa do definície vôbec nedá (a pomocník ju zapíše medzi chýbajúce položky) | spoločný pomocník pozná iba odporúčania a prepojenia (MILNIK-1 A2) |
+| 3 | §5.3 vlastná prirážka nových okien 0,14 „pri založení“ | dopočíta ju pomocník (`doplnVlastnePrirazky` z predaja „príklad“ 592,80 / 376,20 / 547,20 / 54,72) – výsledok rovnaký (0,1400000000) | `NovaPolozkaModulu.vlastnaPrirazka` netreba |
+| 4 | §3.2 návrh otočných `miestnostiSoZnackou` (bez J-N3-1) | rovno `velicina: 'miestnostiSDverami'`, `znacka: 'izba'` (U9 je v jadre) – otvorená kuchyňa (0 dverí) návrh nedostane; štart bez miestnosti hovorí „miestnosť s dverami“ | návrh to uvádza „s J-N3-1“ |
+| 5 | §5.2 údaje balkónových dverí „… vrátane vonkajšieho parapetu …“ | „6-komorový profil, trojsklo, cca 900 × 2200 mm“ | balkónové dvere vonkajší parapet nemajú (pri nich sa neponúka ani vnútorný) |
+| 6 | §2.3 / §3.3 „položka bez ceny → riadok bez ceny“ | riadok bez ceny nesie názov zvolenej voľby („2-krídlové – Kuchyňa“) alebo názov súčasti („Kľučka – Spálňa“) – `{ material: true }` bez položky | správanie jadra (MAT bez snímky) |
+| 7 | §2.3 štart bez miestností – „oba výskyty sa nevložia“ | `preskocene` má pri dvoch výskytoch tej istej veci jednu vetu (`pridajZoStartu` ich zlúči) | správanie jadra |
+| 8 | J-N3-3 – J-N3-6 (frázy štartov, slová návrhu, `vPrikaze`) | sú v dátach definície (`RychlyStart.frazy`, `NavrhMnozstva.slova`, `ParameterCeny.vPrikaze` pri type okna) – pravidlá agenta stavia B-ag | U18 |
+| 9 | testy | `lib/kalkulacia/konfigurator/okna.test.ts`, `dvere.test.ts` (zlatá sada, hraničné prípady), `lib/data/jadro/definicie/okna-dvere.test.ts` (overenie aj so zdrojmi 01 – 05, zod, štarty nad šablónami firmy, riadky registra, `vynechajZhody`), `snimka-07-11.test.ts` (odtlačky výstupu), `lib/data/sprava/definicie-okna-dvere.db.test.ts` (naplnenie, druhé bez zmeny, zmenená cena sa neprepíše, štarty nad vzorom, vzor 2 078,69 / 2 739,80 bez zmeny); prípravky `lib/testy/okna.ts`, `dvere.ts`, `snimka-vystupu.ts` | §7.1 – snímka je v jednom súbore pre oba moduly |
+
+Existujúce testy (§7.2): počty v `konfigurator.db.test.ts`, `cennik.db.test.ts`, `import.db.test.ts` urobil A2 nezávislé
+od registra (K6). Po zlúčení D2 upravil najmenšou zmenou ešte: `konfigurator.db.test.ts` (test seedu 04 overuje
+vlastné prirážky iba pri 01 – 03 – 07 a 11 ich majú), `e2e/k4-sprava-cennik.spec.ts` (riadky „Plastové“ – balkónové
+dvere nie sú „Plastové okno“; počty „plast“ / „plastove“ z dát) a v oboch `e2e/k4-sprava-{cennik,konfiguratory}.spec.ts`
+regulárny výraz počtu („polož(ka|ky|iek)“ – Okná majú 7 položiek).
