@@ -277,7 +277,7 @@ export function textDovodu(dovod: DovodNepridania): string {
 
 /**
  * Vety štartu: `nepridane` = časti oddelené bodkočiarkou („Chodbová skriňa sa nepridá – v zákazke nie je miestnosť
- * označená ako chodba; Do miestnosti Spálňa sa nepridá – …“), `nedostupny` = štart by nepridal nič – veta definície
+ * označená ako chodba; Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“), `nedostupny` = štart by nepridal nič – veta definície
  * (`RychlyStart.bezMiesta`), pri chýbajúcom označení „V zákazke nie je miestnosť označená ako kuchyňa.“ (veta
  * definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv pridajte …“. Bez ničoho null / null.
  */
@@ -296,7 +296,8 @@ export function vetyNepridania(n: NepridaneZoStartu, start: Pick<RychlyStart, 'b
       const nazvy = c.dlazdice.map((x) => x.nazov)
       return `${zoznam(nazvy)} sa ${nazvy.length === 1 ? 'nepridá' : 'nepridajú'} – ${textDovodu(c.dovod)}`
     }
-    if (c.druh === 'miestnost') return `Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – ${oznacena([c.sablona])}`
+    // miestnosť je v zákazke – chýba iba jej označenie („Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“)
+    if (c.druh === 'miestnost') return `Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – nie je označená ako ${malym(c.sablona)}`
     return `${kratkyZoznam(c.dlazdice.map((x) => x.nazov))} sa ${c.dlazdice.length === 1 ? 'neráta' : 'nerátajú'} – zákazka nemá miestnosti`
   })
   return { nepridane: vety.join('; '), nedostupny: null }

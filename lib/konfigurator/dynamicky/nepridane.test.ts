@@ -74,7 +74,7 @@ describe('šablóna miestnosti a značky šablón', () => {
 describe('staršia zákazka – miestnosti bez označenia šablóny', () => {
   it('17 „Obývačka a spálňa“: do Spálne sa nepridá; so šablónami ani bez šablón firmy (test) nič nové', () => {
     const d = definicia17()
-    const veta = 'Do miestnosti Spálňa sa nepridá – v zákazke nie je miestnosť označená ako spálňa'
+    const veta = 'Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa'
     expect(vety(zaklad(d, prazdnyKonfig17(), STARSIA))).toEqual([
       ['obyvackaSpalna', veta, null],
       ['izby', null, null],
@@ -89,7 +89,7 @@ describe('staršia zákazka – miestnosti bez označenia šablóny', () => {
   it('08 Háčiky do chodby a kúpeľne: do Chodby sa nepridajú; 13 Chodbová skriňa sa nepridá (namiesto „vhodnú miestnosť“)', () => {
     expect(vety(zaklad(definiciaVyrobkov('kovovyroba'), prazdnyKonfigVyrobkov('kovovyroba'), STARSIA))[0]).toEqual([
       'haciky',
-      'Do miestnosti Chodba sa nepridá – v zákazke nie je miestnosť označená ako chodba',
+      'Do miestnosti Chodba sa nepridá – nie je označená ako chodba',
       null,
     ])
     const d13 = definiciaVyrobkov('vstavany-nabytok')
@@ -114,8 +114,8 @@ describe('staršia zákazka – miestnosti bez označenia šablóny', () => {
 
   it('04 zvyčajné počty: do Chodby bez označenia pribudne menej; WC bez `wc` má tie isté počty ako mokrá miestnosť', () => {
     expect(vety(zaklad(definicia04(), prazdnyKonfig04(), STARSIA))).toEqual([
-      ['kompletna', 'Do miestnosti Chodba sa pridá menej – v zákazke nie je miestnosť označená ako chodba', null],
-      ['vymena', 'Do miestnosti Chodba sa pridá menej – v zákazke nie je miestnosť označená ako chodba', null],
+      ['kompletna', 'Do miestnosti Chodba sa pridá menej – nie je označená ako chodba', null],
+      ['vymena', 'Do miestnosti Chodba sa pridá menej – nie je označená ako chodba', null],
       ['kuchyna', null, null],
     ])
   })
@@ -186,7 +186,7 @@ describe('vety', () => {
     expect(textDovodu({ druh: 'oznacenie', sablony: ['Spálňa', 'Chodba'] })).toBe('v zákazke nie je miestnosť označená ako spálňa ani chodba')
     expect(vetyNepridania({ nic: false, casti: [] }, {})).toEqual({ nepridane: null, nedostupny: null })
     expect(vetyNepridania({ nic: false, casti: [{ druh: 'miestnost', miestnost: { kod: 'm1', nazov: 'Obývačka' }, nic: false, sablona: 'Obývačka' }] }, {}).nepridane).toBe(
-      'Do miestnosti Obývačka sa pridá menej – v zákazke nie je miestnosť označená ako obývačka',
+      'Do miestnosti Obývačka sa pridá menej – nie je označená ako obývačka',
     )
   })
 })
