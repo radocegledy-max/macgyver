@@ -136,8 +136,8 @@ export const NAPLNENIE_TEST_17: NaplnenieModulu = {
           [
             dlazdica('jednotka', 'Jednotka', cenaKat(k.kat(NAZVY_TESTU.jednotka))),
             dlazdica('montaz', 'Montáž', cenaKat(k.kat(NAZVY_TESTU.montaz)), { sekcia: k.sekcia(NAZVY_TESTU.montaz) }),
-            dlazdica('konzola', 'Konzola', { druh: 'ziadna' }, { parametre: [typ], prepojenie: prepojenie('kovovyroba', 'haciky', { x: 'a' }) }),
-            dlazdica('podlahovka', 'Podlahovka', { druh: 'ziadna' }, { parametre: [typ], prepojenie: prepojenie('stavba-praca', 'plavajuca', { lam: 'a' }) }),
+            dlazdica('konzola', 'Konzola', { druh: 'ziadna' }, { mnozstvo: { druh: 'miestnosti', cleny: [{ id: 'plocha', velicina: 'podlaha', parameter: null, podmienka: null }], predvoleneMiestnosti: { druh: 'ziadne' }, odhadPriVlastnom: null }, parametre: [typ], prepojenie: prepojenie('kovovyroba', 'haciky', { x: 'a' }) }),
+            dlazdica('podlahovka', 'Podlahovka', { druh: 'ziadna' }, { mnozstvo: { druh: 'miestnosti', cleny: [{ id: 'plocha', velicina: 'podlaha', parameter: null, podmienka: null }], predvoleneMiestnosti: { druh: 'ziadne' }, odhadPriVlastnom: null }, parametre: [typ], prepojenie: prepojenie('stavba-praca', 'plavajuca', { lam: 'a' }) }),
           ],
           [{ podmienka: { nie: { dlazdica: 'jednotka' } }, text: 'Test A2: ku háčikom sa hodí klimatizácia', dlazdica: 'jednotka', zKonfiguratora: { modul: 'kovovyroba', podmienka: { dlazdica: 'haciky' } } }],
         ),
