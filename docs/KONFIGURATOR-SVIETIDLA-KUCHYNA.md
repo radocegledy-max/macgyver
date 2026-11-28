@@ -966,3 +966,41 @@ inej dlaždici než Podlaha (`KartyVyrobkov.tsx`); pravidlo bez AI s viacerými 
 `k10-agent-panel` po seede 10; pomocník stavu 03 v `lib/testy`; výskyt „Inde“ v karte veci pri zákazke bez miestností
 v pohľade; dĺžky blokov pre AI (odhad zo znakov 03 / 05, nie z `textKonfiguratorovPrac`); obsah ostrej DB (iba kópia
 `macguyver_stavba_test`); ceny príkladov (odhad, nie cenník dodávateľa).
+
+---
+
+## 12. Odchýlky pri stavbe – D3
+
+Stavba definícií, naplnenia a zlatých sád (kolo k17, balík D3, vetva `k17-d3`). Definície:
+`lib/data/jadro/definicie/{svietidla,drez,elektrospotrebice}.ts`, naplnenie `lib/data/jadro/naplnenie/{svietidla,drez,
+elektrospotrebice}.ts`, prípravky `lib/testy/{svietidla,drez,elektrospotrebice,cennik-modulu,snimka-modulu,
+naplnenie-db}.ts`, zlaté sady `lib/kalkulacia/konfigurator/{svietidla,drez,elektrospotrebice}.test.ts`, odtlačky
+`snimka-10/12/14.test.ts`, DB testy `lib/data/sprava/definicie-{svietidla,drez,elektrospotrebice}.db.test.ts`.
+
+| # | Návrh | Stavba | Prečo |
+|---|---|---|---|
+| D3-1 | 10: návrhy „Naraz:“ pri karte svietidla (J-N4-4) | **bez `navrhyMiestnosti`** | K9 odložilo; `overDefiniciu` (A1, U10) karte veci „Naraz:“ zakazuje |
+| D3-2 | 10: riadok „… – Obývačka 2×, Spálňa 2×, Detská izba 2×, Chodba 3×“ (§3.3 rozpočet naživo) | „… – Obývačka 2×, Spálňa 2× a 2 ďalšie“, kusy pod „Inde“ = „– Inde 3×“ | dnešné skracovanie názvu riadku veci (03) – generátor sa nemenil; sumy rovnaké |
+| D3-3 | 10: „+ Iné svietidlo“ – formulár „napr. Luster Maria“ | `vlastna.placeholder: 'napr. Luster Maria'` (U17) | pole jadra k17 existuje |
+| D3-4 | 10: tvary iba pri LED páse | aj Svietidlo `svietidlo / svietidlá / svietidiel`; LED pás `pás / pásy / pásov` | vety s počtom (pás prepojenia „16 svetiel“ berie tvary 04) |
+| D3-5 | 12: ikona koša `kos` | **`sut`** | `K17/ik/IKONY.md` §1 (B-ik) |
+| D3-6 | 12: voľby drezu a batérie bez `kratko` | `kratko` „granitový drez“, „nerezový drez“, „stojanková batéria“, „batéria so sprškou“, „batéria pod okno“ | krátky popis výskytu a agent; názvy volieb sú dlhé |
+| D3-7 | 12: odporúčanie zo 13 (linka) | v definícii je; **pri naplnení bez 13 sa vynechá** (pomocník A2 – `vynechane`) | 13 definuje D4 v tom istom behu; dvojprechod A2 ho nechá, keď 13 má dlaždicu `linka` |
+| D3-8 | 12, 14: súčasť výrobku | **bez `hlavna: true`** (U5 nepoužité) | vzor 03 (✕ riadku vypne súčasť, vec ostane); `hlavna` by ✕ odobralo celú vec – na rozhodnutie koordinátora / B-obr |
+| D3-8a | 12 / 14: voľba slovom v príkaze „neoverené / AI“ | `vPrikaze: true` pri type drezu a batérie a pri modeli umývačky (iba parameter s viac voľbami) | schopnosť U18 / J-N3-6 je v jadre; vykonanie je posledné v poradí B-ag (K8) – dáta sú pripravené |
+| D3-9 | 14: ikona štartu „Práčka do kúpeľne“ neuvedená | `pracka` | odporúčanie `K17/ik/IKONY.md` §3 |
+| D3-10 | 14: krok „Doprava“ | bez „Vlastná položka“ | tabuľka §5.3 ju pri kroku Doprava nemá |
+| D3-11 | 10 / 12 / 14: zlatá sada „nad značkami spoločnej časti“ | `miestnostiSablony04()` (WC `wc`, Chodba `chodba`) | ten istý vstup ako zlatá sada 04 (štart „Podľa elektroinštalácie“ nad stavom 04 z tých istých miestností) |
+| D3-12 | §9.1 `snimka-n4.test.ts`, `definicie-n4.db.test.ts` | jeden súbor na modul (`snimka-10/12/14`, `definicie-<kod>.db.test.ts`) | zadanie D (`snimka-<NN>.test.ts`, `definicie-<kod>.db.test.ts`) |
+| D3-13 | snímka 10 | bez štartu „Podľa elektroinštalácie“ a bez nových výskytov karty veci | menia ich schopnosti J-N4-1 / J-N4-3 v míľniku 2 jadra – odtlačok by sa zmenil oprávnene |
+
+**Zlatá sada – výsledky (všetko na cent so `sumy.mjs`):** 10 B 242,61 · C 308,61 · D (Excel) 983,61 (presne
+983,608000000408) · E 974,36 · F 297,32 · LED kuchyňa 66,00 / kúpeľňa 64,50; 12 A 553,55 · B 90,00 · C (Excel) 653,35 ·
+D 379,50 · odporúčania 444,05 / 553,55 / 109,50; 14 A 2 176,92 · B 627,40 · C 811,16 · D (Excel) 2 798,58 · E 3 765,58 ·
+F 1 482,42 · odporúčania 525,00 / 256,26 / 701,16 / 110,00. Nad databázou (definícia a ceny po naplnení): 10 B 242,61 aj
+nad šablónami firmy, D 983,61; 12 A 553,55, C 653,35; 14 A 2 176,92, D 2 798,58 – vzorová zákazka po naplnení bez zmeny
+(11 / 3 / 7 pôvodných položiek, 983,61 / 653,35 / 2 798,58 €).
+
+**Čaká na míľnik 2 jadra (A1):** 10 štart A „Podľa elektroinštalácie“ (526,21 €), G (495,54 €), H (453,70 €) – prepojenie
+s kusmi (J-N4-1); štart do pridanej karty, „−“ na poslednom kuse, karta bez kusu v akciách (J-N4-3). Definícia ich má,
+dnešné jadro pri kusoch nič nenavrhne (štart je stíšený vetou `bezMiesta`).
