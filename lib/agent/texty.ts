@@ -424,17 +424,22 @@ export function vetyOdporucania(pridane: readonly string[], uz: readonly string[
  * Vety frázy rýchleho štartu: „Pridané: Umývadlo, Sprchový kút a WC.“ (dlaždica na kusy s MJ inou než ks aj s číslom
  * – „Osádzanie okien (2 hod)“), pri štarte „Podľa zákazky“ odkiaľ („Podľa zákazky: okná a stavebné práce.“), čo už je
  * („Už je v zákazke: …“) a čo nemalo kam ísť („Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“). Nič na pridanie
- * pri „Podľa zákazky“ = „Už je tu všetko, čo sa k zákazke hodí.“, inak „Nič sa nezmenilo.“
+ * pri „Podľa zákazky“ = „Už je tu všetko, čo sa k zákazke hodí.“, inak „Nič sa nezmenilo.“ `nepridane` (kolo k18 R3) =
+ * veta karty štartu (`vetyNepridania` – aj miestnosť bez označenia šablóny, zákazka bez miestností, iný konfigurátor bez
+ * zdroja) – povie sa namiesto viet o veciach bez miesta, aby panel povedal to isté, čo karta.
  */
 export function vetyStartu(
-  v: { pridane: readonly { nazov: string; mnozstvo: string | null }[]; uz: readonly string[]; bezMiesta: readonly { nazov: string; miesto: MiestoVeci }[]; zdroje: readonly string[] },
+  v: { pridane: readonly { nazov: string; mnozstvo: string | null }[]; uz: readonly string[]; bezMiesta: readonly { nazov: string; miesto: MiestoVeci }[]; zdroje: readonly string[]; nepridane?: string | null },
   podlaZakazky: boolean,
 ): VetyVysledku {
   const casti: string[] = []
   if (v.pridane.length > 0) casti.push(`Pridané: ${zoznam(v.pridane.map((x) => (x.mnozstvo ? `${x.nazov} (${x.mnozstvo})` : x.nazov)))}.`)
   if (v.pridane.length > 0 && v.zdroje.length > 0) casti.push(`Podľa zákazky: ${zoznam([...v.zdroje])}.`)
-  for (const miesto of [...new Set(v.bezMiesta.map((x) => x.miesto))]) {
-    casti.push(`Nepridané: ${zoznam(v.bezMiesta.filter((x) => x.miesto === miesto).map((x) => x.nazov))} – zákazka nemá ${TEXT_MIESTA_VECI[miesto]}.`)
+  if (v.nepridane) casti.push(v.nepridane)
+  else {
+    for (const miesto of [...new Set(v.bezMiesta.map((x) => x.miesto))]) {
+      casti.push(`Nepridané: ${zoznam(v.bezMiesta.filter((x) => x.miesto === miesto).map((x) => x.nazov))} – zákazka nemá ${TEXT_MIESTA_VECI[miesto]}.`)
+    }
   }
   if (v.uz.length > 0 && (v.pridane.length > 0 || !podlaZakazky)) casti.push(`Už ${v.uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam([...v.uz])}.`)
   const [hlavna = podlaZakazky ? 'Už je tu všetko, čo sa k zákazke hodí.' : 'Nič sa nezmenilo.', ...dalsie] = casti

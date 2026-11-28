@@ -391,5 +391,7 @@ describe('ukázanie zmeny od agenta (`uprav` – `ukaz`)', () => {
     expect(ukazanieZmeny(DEF, k, { dlazdica: 'sut', vyskyt: 's1' })).toEqual({ krok: 4, otvorit: undefined, mriezka: false })
     const d3 = definicia03()
     expect(ukazanieZmeny(d3, k, { dlazdica: 'wc', vyskyt: 'w1' })).toMatchObject({ otvorit: 'w1', mriezka: false })
+    // `rozbalit: false` aj mimo mriežky a kariet: krok áno, editor výskytu nie (kolo k18 fáza C)
+    expect(ukazanieZmeny(d3, k, { dlazdica: 'wc', vyskyt: 'w1', rozbalit: false })).toMatchObject({ otvorit: undefined, mriezka: false })
   })
 })

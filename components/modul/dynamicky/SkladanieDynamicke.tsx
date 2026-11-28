@@ -128,8 +128,10 @@ function Obrazovka() {
         }
         return 'ulozene'
       },
+      // fráza rýchleho štartu povie to isté, čo karta (čo nepridá pre chýbajúce označenie miestnosti – kolo k18 R3)
+      sablony: data.konfigurator.sablonaMiestnosti,
     }),
-    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, zmen, definicia, index, prejdi, otvor, korenRef],
+    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, data.konfigurator.sablonaMiestnosti, zmen, definicia, index, prejdi, otvor, korenRef],
   )
   useAgentDlazdic(obsluhaDlazdic)
 

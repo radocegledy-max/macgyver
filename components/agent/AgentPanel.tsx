@@ -278,11 +278,14 @@ function Volby({ volby }: { volby: readonly Volba[] }) {
   )
 }
 
-/** Kým je zmena panela posledným krokom histórie (a nič sa nevrátilo dopredu), dá sa vrátiť. */
+/**
+ * Kým je zmena panela posledným krokom histórie, dá sa vrátiť (krok späť ako Ctrl Z). `vratit` = id kroku
+ * (`Obchod.poslednyKrok` – kolo k18 R4): hĺbka histórie nestačí (strop 80 krokov, Späť a nová zmena dajú tú istú hĺbku).
+ */
 function useMozeVratit(obchod: Obchod | null, vratit: number | null, vratene: boolean | undefined): boolean {
-  const historia = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().historia ?? null, () => null)
+  const posledny = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().poslednyKrok ?? null, () => null)
   const upravy = useSyncExternalStore(obchod ? obchod.prihlas : bezOdberu, () => obchod?.stav().rezim === 'uprava', () => false)
-  return !vratene && vratit !== null && upravy && historia !== null && historia.spat === vratit && historia.znova === 0
+  return !vratene && vratit !== null && upravy && posledny === vratit
 }
 
 const TON_HLAVNEJ = { ok: 'text-ink', tichy: 'text-ink', upozornenie: 'text-warn-ink' } as const

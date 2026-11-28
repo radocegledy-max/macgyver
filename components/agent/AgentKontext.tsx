@@ -17,6 +17,7 @@ import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type Obrazo
 import { otazkaKarty, otazkaMiesta, vetaBezMiesta, vetaKartyBezMiesta, vetyKariet, vetyOdporucania, vetyPoctu, vetyPrepojenia, vetyPrepojeniaVeci, vetyStartu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
 import { odoberZPrikazu, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
+import { nepridaneZoStartu, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
@@ -124,6 +125,11 @@ export type ObsluhaDlazdic = {
    * a posunie mriežku do pohľadu (obrazovka 04 – balík B1).
    */
   uprav?: (zmena: (k: KontextAkcie, konfig: KonfigModulu) => ZmenaPrikazu | null) => 'ulozene' | 'nic' | 'chyba'
+  /**
+   * aktívne šablóny miestností firmy (to isté, čo dostane karta rýchleho štartu) – fráza štartu povie to isté, čo karta:
+   * čo štart nepridá a prečo (kolo k18 R3, `nepridaneZoStartu`); vynechané = označenie miestností sa neporovnáva
+   */
+  sablony?: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]
 }
 
 /**
@@ -578,7 +584,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
         return
       }
-      setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: v, vratit: obchod.stav().historia.spat })
+      setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: v, vratit: obchod.poslednyKrok() })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },
     [obchod, uloha],
@@ -625,7 +631,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(`Skript „${o.nazov}“ sa nepodarilo použiť: ${v.chyba}`), vratit: null })
         return
       }
-      setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: o.vety, vratit: obchod.stav().historia.spat })
+      setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: o.vety, vratit: obchod.poslednyKrok() })
     },
     [obchod, vZakazke, obrazovka, router, zavri, bezPrava, rezim],
   )
@@ -845,7 +851,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       ]
       const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, neviem, ineZakazky, kontextPrikazu, stav, uloha],
@@ -903,7 +909,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           drz.v.length > 0 ? null : maCo ? 'vsetkyMaju' : 'bezPrepojenia',
         )
         const ulozene = vysledokUpravy === 'ulozene'
-        setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.stav().historia.spat : null })
+        setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.poslednyKrok() : null })
         void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
         return
       }
@@ -926,7 +932,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const uvod = dl.navrhyMiestnosti?.find((n) => n.vyber.druh === 'podlaPrepojenia')?.text ?? null
       const v = vetyPrepojenia(pridane, miestnosti, { uvod, veta: dl.prepojenie.veta, bezPrepojenia: vetaBezPrepojenia(o.definicia, dl.id) }, dovod)
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, ineZakazky, uloha],
@@ -951,7 +957,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
-      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined } = { v: null, obsah: undefined }
+      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null } = { v: null, obsah: undefined, nepridane: null }
       const vysledokUpravy = o.uprav((k0, konfig) => {
         const k = sKontextom(k0, o.definicia)
         drz.obsah = k.obsah
@@ -963,6 +969,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         }
         const x = pridajZoStartu(k.definicia, start, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje, k.ine, k.obsah)
         drz.v = x
+        // čo štart nepridá a prečo – tie isté slová ako karta štartu a oznam po ťuku (kolo k18 R3); pás doplnenia nie
+        if (r !== null) {
+          const n = vetyNepridania(nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony }, start, x), start)
+          drz.nepridane = n.nepridane !== null ? `${n.nepridane}.` : n.nedostupny
+        }
         const prvy = x.pridane[0]
         const vyskyt = prvy ? x.konfig.dlazdice[prvy.dlazdica]?.vyskyty[0]?.id : undefined
         return prvy ? { konfig: x.konfig, ukaz: vyskyt ? { dlazdica: prvy.dlazdica, vyskyt, rozbalit: false } : null } : null
@@ -992,11 +1003,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           uz: v.preskocene.filter((x) => x.dovod === 'zapnuta').map((x) => x.dlazdica.nazov),
           bezMiesta: v.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ nazov: x.dlazdica.nazov, miesto: x.miesto }] : [])),
           zdroje: s.podlaZakazky ? zdroje : [],
+          nepridane: drz.nepridane,
         },
         s.podlaZakazky === true,
       )
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: vv, vratit: ulozene ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: vv, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, sKontextom, uloha],
@@ -1037,7 +1049,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         drz.v.preskocene.filter((x) => x.dovod === 'zapnuta').map((x) => x.dlazdica.nazov),
       )
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, ineZakazky, uloha],
@@ -1117,7 +1129,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         }
         const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
         const vv = vetyVeci(v, r, o.dlazdice, miestnosti, o.definicia.texty.inde ?? 'Inde')
-        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vv, vratit: stav === 'ulozene' ? obchod.stav().historia.spat : null })
+        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vv, vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
         void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
         return
       }
@@ -1134,7 +1146,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const miestnostiZakazky = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
       const poctu = [...vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice), ...(r.bezMiesta ?? []).map((b) => vetaBezMiesta(b.cast, miestnostiZakazky))]
       const vv = poctu.length === 0 ? vd : v.zapnute.length + r.uzZapnute.length + r.nenajdene.length + r.nejasne.length === 0 ? { ...vd, hlavna: poctu[0] as string, dalsie: poctu.slice(1) } : { ...vd, dalsie: [...vd.dalsie, ...poctu] }
-      setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha, kontextPrikazu, stav, vykonajKarty],
@@ -1171,7 +1183,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
         return
       }
-      setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vetyZvycajnych(drz.v, r, miestnosti), vratit: stav === 'ulozene' ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vetyZvycajnych(drz.v, r, miestnosti), vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: stav === 'ulozene' ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, uloha],
@@ -1227,7 +1239,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       }
       const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = v.vety
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, sKontextom, kontextPrikazu, stav, uloha],
@@ -1286,7 +1298,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: vety(ulozene ? `Odobraté: ${dl.nazov}.` : 'Nič sa nezmenilo.'), vratit: ulozene ? obchod.stav().historia.spat : null })
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: vety(ulozene ? `Odobraté: ${dl.nazov}.` : 'Nič sa nezmenilo.'), vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text: '' })
     },
     [obchod, obsluhaDlazdic, uloha],
@@ -1541,7 +1553,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     navrh.current = null
     drzany?.obsluha?.poPrijati?.(operacie)
     void drzany?.uloha.then((u) => (u ? oznacUlohu(u, 'prijaty', kroky ? { kroky } : undefined) : null)).catch(() => {})
-    setVysledok({ druh: 'prijaty', ai: vysledok.ai, prikaz: vysledok.prikaz, nazov: vysledok.stav.nazov, kroky, vratit: obchod.stav().historia.spat, ulozene: null })
+    setVysledok({ druh: 'prijaty', ai: vysledok.ai, prikaz: vysledok.prikaz, nazov: vysledok.stav.nazov, kroky, vratit: obchod.poslednyKrok(), ulozene: null })
     ulohaPrijateho.current = drzany?.uloha ?? null
   }, [obchod, vysledok, definicie])
 
@@ -1558,8 +1570,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     poleRef.current?.focus({ preventScroll: true })
   }, [obchod, vysledok])
 
+  // „Vrátiť“ vo výsledku = krok späť (ako Ctrl Z), kým je zmena panela posledným krokom histórie (`poslednyKrok` – kolo
+  // k18 R4); inak tlačidlo nie je (useMozeVratit)
   const vratit = useCallback(() => {
-    if (!obchod || (vysledok.druh !== 'vety' && vysledok.druh !== 'prijaty') || vysledok.vratit === null) return
+    if (!obchod || (vysledok.druh !== 'vety' && vysledok.druh !== 'prijaty') || vysledok.vratit === null || obchod.poslednyKrok() !== vysledok.vratit) return
     const v = obchod.spat()
     if (v.ok) setVysledok({ ...vysledok, vratene: true })
   }, [obchod, vysledok])

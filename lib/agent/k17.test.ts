@@ -204,6 +204,11 @@ describe('k17 – vykonanie pravidla a vety', () => {
     expect(vetyStartu({ pridane: [], uz: ['Murovanie'], bezMiesta: [], zdroje: [] }, true).hlavna).toBe('Už je tu všetko, čo sa k zákazke hodí.')
     expect(vetyStartu({ pridane: [], uz: ['Umývadlo'], bezMiesta: [], zdroje: [] }, false).hlavna).toBe('Už je v zákazke: Umývadlo.')
     expect(vetyStartu({ pridane: [], uz: [], bezMiesta: [], zdroje: [] }, false).hlavna).toBe('Nič sa nezmenilo.')
+    // kolo k18 R3: veta karty štartu namiesto viet o veciach bez miesta (panel povie to isté, čo karta)
+    const r3 = vetyStartu({ pridane: [{ nazov: 'Klimatizácia', mnozstvo: null }], uz: [], bezMiesta: [{ nazov: 'Radiátor', miesto: 'sOknom' }], zdroje: [], nepridane: 'Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa.' }, false)
+    expect(r3).toEqual({ hlavna: 'Pridané: Klimatizácia.', dalsie: ['Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa.'], preskocene: [] })
+    expect(vetyStartu({ pridane: [], uz: [], bezMiesta: [{ nazov: 'Kuchynská linka', miesto: 'vhodna' }], zdroje: [], nepridane: 'V zákazke nie je miestnosť označená ako kuchyňa.' }, false).hlavna).toBe('V zákazke nie je miestnosť označená ako kuchyňa.')
+    expect(vetyStartu({ pridane: [], uz: [], bezMiesta: [{ nazov: 'Radiátor', miesto: 'sOknom' }], zdroje: [], nepridane: null }, false).hlavna).toBe('Nepridané: Radiátor – zákazka nemá miestnosť s oknom.')
   })
 
   it('vety pásu prepojenia pri veciach: kusy po miestnostiach a „Inde“; nič – prečo', () => {

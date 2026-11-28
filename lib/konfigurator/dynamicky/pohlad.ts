@@ -694,7 +694,7 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
 
 /**
  * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Štart, ktorý pridá menej než v zákazke so šablónami firmy
- * (`nepridaneZoStartu` – kolo k18 R3): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť
+ * (`nepridaneZoStartu` – kolo k18 R3): `nepridane` = čo vypadne a prečo („Nepridané: Radiátor – zákazka nemá miestnosť
  * s oknom“, „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“); štart, ktorý by nepridal nič, má
  * `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
  */
@@ -2148,8 +2148,8 @@ export type UkazanieZmeny = {
 
 /**
  * Kam ukázať zmenu od agenta (B3): krok dlaždice; vec v mriežke (04) – mriežku do pohľadu a editor stĺpca výskytu, pri
- * `rozbalit: false` („vyplň zvyčajné počty“) editor neotvárať; mimo mriežky (01 – 03) ako doteraz – zložitá dlaždica
- * rozbalí výskyt.
+ * `rozbalit: false` („vyplň zvyčajné počty“) editor neotvárať; mimo mriežky (01 – 03) zložitá dlaždica rozbalí výskyt,
+ * okrem `rozbalit: false` (kolo k18 – odobratie a zmena z panela Agent, rýchly štart).
  */
 export function ukazanieZmeny(definicia: DefiniciaKonfiguratora, konfig: Pick<KonfigModulu, 'vlastneDlazdice'>, ukaz: { dlazdica: string; vyskyt: string; rozbalit?: false }): UkazanieZmeny {
   const krok = definicia.kroky.findIndex((k) => k.id === krokDlazdice(definicia, konfig, ukaz.dlazdica))
@@ -2157,7 +2157,9 @@ export function ukazanieZmeny(definicia: DefiniciaKonfiguratora, konfig: Pick<Ko
   const dl = dlazdicaKonfigu(definicia, konfig, ukaz.dlazdica)?.dlazdica
   // karty volieb (05 – „pridaj laminát do obývačky“): blok výskytu sa otvorí ako po kliku na kartu a posunie do pohľadu
   if (dl?.kartyVolieb) return { krok, otvorit: ukaz.rozbalit === false ? undefined : ukaz.vyskyt, mriezka: false, blok: ukaz.vyskyt }
-  return { krok, otvorit: dl && jeZlozita(dl) ? ukaz.vyskyt : undefined, mriezka: false }
+  // `rozbalit: false` (zvyčajné počty, rýchly štart, odobratie a zmena z panela Agent – kolo k18 fáza C): krok áno, editor
+  // výskytu sa neotvorí – rovnako ako mriežka a karty (pokojnejšie; klik na štart editor tiež zatvorí)
+  return { krok, otvorit: dl && jeZlozita(dl) && ukaz.rozbalit !== false ? ukaz.vyskyt : undefined, mriezka: false }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
