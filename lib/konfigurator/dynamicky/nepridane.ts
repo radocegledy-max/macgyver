@@ -244,6 +244,15 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     }
   }
 
+  // 3b. štart, ktorý nepridal nič (všetko už je): zapnuté karty prepojenia patria aj tak do „Už sú v zákazke“ (fáza C k19 –
+  // „kúpeľňa s vaňou“ po druhýkrát menovala všetko okrem Dlažby a Obkladu)
+  if (zmiesany && vysledok.pridane.length === 0) {
+    for (const vs of start.vyskyty) {
+      const dl = vs.podlaPrepojenia === true && vs.ak === undefined ? najdiDlazdicu(z.definicia, vs.dlazdica) : undefined
+      if (dl?.prepojenie && !dl.skryta && !uz.some((x) => x.id === dl.id) && jePridana(z.definicia, z.konfig, dl.id)) uz.push(dl)
+    }
+  }
+
   // 4. miestnosti, do ktorých pribudne menej pre chýbajúce označenie
   for (const [kod, sablona] of strateneMiestnosti) {
     const m = z.miestnosti.find((x) => x.kod === kod) as Miestnost

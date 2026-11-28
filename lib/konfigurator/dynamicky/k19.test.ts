@@ -225,6 +225,11 @@ describe('A3 – štart s kartou prepojenia, ktorú modul už má', () => {
     expect(vetyNepridania(r, vana).nepridane ?? '').not.toContain('Dlažba')
     // prázdny 09 – karty štart pridá, nič „už v zákazke“ nie je
     expect(nepridaneZoStartu({ definicia: d, konfig: prazdnyKonfig09(), miestnosti: M, vypocet: V, zdroje: { 'stavba-praca': s01 }, ine }, vana).uz).toEqual([])
+    // fáza C: druhýkrát (vaňa už je, štart nepridá nič) – Dlažba a Obklad ostávajú „už v zákazke“
+    const sVanou = konfigZRychlehoStartu(d, vana, sprcha, M, V, id, { 'stavba-praca': s01 }, ine)
+    const znova = nepridaneZoStartu({ definicia: d, konfig: sVanou, miestnosti: M, vypocet: V, zdroje: { 'stavba-praca': s01 }, ine }, vana)
+    expect(znova.nic).toBe(true)
+    expect(znova.uz.map((x) => x.nazov)).toEqual(['Dlažba', 'Obklad'])
   })
 })
 
