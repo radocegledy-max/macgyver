@@ -84,8 +84,8 @@ describe('03 Zdravotechnika – vec po kusoch v miestnostiach', () => {
     expect(v.otazka).toEqual({
       text: 'Odkiaľ mám odobrať radiátor?',
       volby: [
-        { kluc: 'm1', nazov: 'Obývačka', popis: '1 ks', prikaz: 'odober radiátor z miestnosti Obývačka' },
-        { kluc: 'm3', nazov: 'Spálňa', popis: '2 ks', prikaz: 'odober radiátor z miestnosti Spálňa' },
+        { kluc: 'm1', nazov: 'Obývačka · 1\u00a0ks', prikaz: 'odober radiátor z miestnosti Obývačka' },
+        { kluc: 'm3', nazov: 'Spálňa · 2\u00a0ks', prikaz: 'odober radiátor z miestnosti Spálňa' },
         { kluc: 'vsade', nazov: 'Všade', prikaz: 'odober radiátor všade' },
       ],
     })
@@ -106,10 +106,10 @@ describe('03 Zdravotechnika – vec po kusoch v miestnostiach', () => {
   })
   it('počet: o toľko menej; väčší počet odoberie všetky a povie to', () => {
     expect(kusy(t.vykonaj('odober 1 radiátor zo spálne', c).konfig, 'radiator')).toEqual([{ m1: '1', m3: '1' }])
-    expect(t.vykonaj('odober 1 radiátor zo spálne', c).vety).toEqual(['Odobraté: Radiátor 1 ks – Spálňa (zostáva 1).'])
+    expect(t.vykonaj('odober 1 radiátor zo spálne', c).vety).toEqual(['Odobraté: Radiátor 1\u00a0ks – Spálňa (zostáva 1).'])
     const v = t.vykonaj('odober 5 radiátorov zo spálne', c)
     expect(kusy(v.konfig, 'radiator')).toEqual([{ m1: '1' }])
-    expect(v.vety).toEqual(['Odobraté: Radiátor 2 ks – Spálňa.', 'V miestnosti Spálňa boli iba 2 – odobraté sú všetky.'])
+    expect(v.vety).toEqual(['Odobraté: Radiátor 2\u00a0ks – Spálňa.', 'V miestnosti Spálňa boli iba 2 – odobraté sú všetky.'])
   })
   it('čo v rozpočte nie je, povie veta; miestnosť bez veci tiež; miestnosť, ktorú zákazka nemá, sa nehádá', () => {
     expect(t.vykonaj('odober práčku', c).vety).toEqual(['Práčka v rozpočte nie je.'])
@@ -278,11 +278,11 @@ describe('18 Réžia – hodiny', () => {
     const v = t.vykonaj('dohľad nastav na 5 hodín', lenOkna)
     expect(v.r).toMatchObject({ druh: 'zmenit', ciel: { druh: 'cislo', dlazdica: 'okna', parameter: null, hodnota: '5' } })
     expect(v.konfig.dlazdice.okna?.vyskyty[0]?.kusy).toBe('5')
-    expect(v.vety).toEqual(['Osádzanie okien: 2 → 5 hod.'])
+    expect(v.vety).toEqual(['Osádzanie okien: 2\u00a0→\u00a05\u00a0hod.'])
     const z = t.vykonaj('zruš búracie práce', c)
     expect(jeZapnuta(z.konfig, 'buranie')).toBe(false)
     expect(z.vety).toEqual(['Odobraté: Búracie práce.'])
-    expect(t.vykonaj('nastav dohľad pri osádzaní okien na 2 hodiny', c).vety).toEqual(['Osádzanie okien už má 2 hod.'])
+    expect(t.vykonaj('nastav dohľad pri osádzaní okien na 2 hodiny', c).vety).toEqual(['Osádzanie okien už má 2\u00a0hod.'])
   })
 })
 

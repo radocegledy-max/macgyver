@@ -243,7 +243,8 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
               ...kde.flatMap((kod) => {
                 if (kod === null) return []
                 const pocet = [...miesta.values()].reduce((s, m) => s + (m.kusy.get(kod) ?? 0), 0)
-                return [{ kluc: kod, nazov: nazovMiesta(k, kod), ...(pocet > 0 ? { popis: `${pocet}${NB}ks` } : {}), prikaz: `odober ${x.cast}${koncovka(k, [kod], 'z')}` }]
+                // počet kusov na čipe („Spálňa · 2 ks“, ako „Kuchyňa · vinyl“ pri kartách)
+                return [{ kluc: kod, nazov: pocet > 0 ? `${nazovMiesta(k, kod)} · ${pocet}${NB}ks` : nazovMiesta(k, kod), prikaz: `odober ${x.cast}${koncovka(k, [kod], 'z')}` }]
               }),
               ...(x.pocet === null ? [{ kluc: 'vsade', nazov: 'Všade', prikaz: `odober ${x.cast} všade` }] : []),
             ],
